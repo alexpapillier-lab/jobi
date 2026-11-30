@@ -105,9 +105,11 @@ export function useFiltrSeznamu({
 
 
   /**
-   * Zakázky v zásilce nebo fyzicky na jiné pobočce se v běžných záložkách
-   * neukazují (jen v Přesunech a při hledání). Bez záložky Přesuny by byly
-   * nedostupné, proto se skrývá jen když záložka existuje.
+   * Zakázky v zásilce nebo fyzicky na jiné pobočce se v záložkách Aktivní,
+   * Moje a Termíny neukazují (jen v Přesunech, ve Vše a při hledání). „Vše“
+   * má ukázat opravdu všechno z pobočky, i zakázky, které jsou zrovna na
+   * cestě nebo na druhé pobočce – u řádku je štítek, kde jsou. Bez záložky
+   * Přesuny by byly nedostupné, proto se skrývá jen když záložka existuje.
    */
   const filtrPresunu = zasilkyZapnuty && hasBranches && nastaveniZasilek.filtr;
   const hledam = query.trim() !== "";
@@ -121,7 +123,7 @@ export function useFiltrSeznamu({
     (t: TicketEx, st: string | null): boolean => {
       // If statuses are not ready, show all tickets
       if (st === null) return true;
-      if (activeGroup !== "presun" && !hledam && skrytaMimoPobocku(t)) return false;
+      if (activeGroup !== "presun" && activeGroup !== "all" && !hledam && skrytaMimoPobocku(t)) return false;
       if (activeGroup === "all") return true;
       if (activeGroup === "final") return isFinal(st);
       // „Moje“ = co mám dodělat: přidělené mně a ještě nedokončené.

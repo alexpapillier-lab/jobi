@@ -111,7 +111,7 @@ export function ZasilkySettingsSection({ activeServiceId }: { activeServiceId: s
             <SettingRow
               clickable
               label="Rychlý filtr „Přesuny“ v seznamu zakázek"
-              description="Vedle Aktivní / Vše přibude záložka se zakázkami, které jsou na cestě nebo leží na jiné pobočce."
+              description="Vedle Aktivní / Vše přibude záložka se zakázkami, které jsou na cestě nebo leží na jiné pobočce. Z Aktivních se skryjí; ve Vše zůstávají vidět (se štítkem, kde jsou)."
               control={<input type="checkbox" checked={volby.filtr} disabled={!nacteno} aria-label="Rychlý filtr Přesuny" onChange={(e) => { setVolby({ ...volby, filtr: e.target.checked }); void ulozPatch({ zasilky_filtr: e.target.checked }); }} />}
             />
             <SettingRow
