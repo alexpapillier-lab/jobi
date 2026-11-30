@@ -10,6 +10,7 @@ import type { ZaznamHistorie } from "../HistorieZakazkyModal";
 import { historiePrepravy, nactiZasilkyZakazky } from "../../../lib/zasilky";
 import { nactiObjednavkyDpdZasilek } from "../../../lib/prepravaDpd";
 import { getCachedBranch } from "../../../lib/branches";
+import { nactiPrezdivkyClenu } from "../../../lib/profilyClenu";
 
 /**
  * Přeprava zakázky (zásilky mezi pobočkami, DPD) jako řádky historie.
@@ -80,15 +81,7 @@ export function useHistorieZakazky(ticketHistoryModalOpen: boolean, detailId: st
           .map((e) => ({ ...e, changed_by: autorProOstatni(e.changed_by, mojeId) }))
           .sort((a, b) => b.created_at.localeCompare(a.created_at));
         const userIds = [...new Set(entries.map((e) => e.changed_by).filter(Boolean))] as string[];
-        const nicknames: Record<string, string> = {};
-        if (userIds.length > 0) {
-          const { data: profiles } = await (supabase as any).from("profiles").select("id, nickname").in("id", userIds);
-          if (profiles) {
-            for (const p of profiles) {
-              if (p.nickname) nicknames[p.id] = p.nickname;
-            }
-          }
-        }
+        const nicknames = await nactiPrezdivkyClenu(activeServiceId, userIds);
         setTicketHistoryEntries(
           entries.map((e) => ({ ...e, nickname: (e.changed_by && nicknames[e.changed_by]) || null }))
         );

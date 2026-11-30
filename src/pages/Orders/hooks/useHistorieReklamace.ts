@@ -7,6 +7,7 @@ import { supabase } from "../../../lib/supabaseClient";
 import { useAuth } from "../../../auth/AuthProvider";
 import { autorProOstatni } from "../../../lib/rootOwner";
 import type { ZaznamHistorie } from "../HistorieZakazkyModal";
+import { nactiPrezdivkyClenu } from "../../../lib/profilyClenu";
 
 export function useHistorieReklamace(claimHistoryModalOpen: boolean, detailClaimId: string | null, activeServiceId: string | null) {
   const { session } = useAuth();
@@ -38,15 +39,7 @@ export function useHistorieReklamace(claimHistoryModalOpen: boolean, detailClaim
         const entries = ((rows || []) as Array<{ id: string; action: string; changed_by: string | null; created_at: string; details: Record<string, unknown> }>)
           .map((e) => ({ ...e, changed_by: autorProOstatni(e.changed_by, mojeId) }));
         const userIds = [...new Set(entries.map((e) => e.changed_by).filter(Boolean))] as string[];
-        const nicknames: Record<string, string> = {};
-        if (userIds.length > 0) {
-          const { data: profiles } = await (supabase as any).from("profiles").select("id, nickname").in("id", userIds);
-          if (profiles) {
-            for (const p of profiles) {
-              if (p.nickname) nicknames[p.id] = p.nickname;
-            }
-          }
-        }
+        const nicknames = await nactiPrezdivkyClenu(activeServiceId, userIds);
         setClaimHistoryEntries(
           entries.map((e) => ({ ...e, nickname: (e.changed_by && nicknames[e.changed_by]) || null }))
         );

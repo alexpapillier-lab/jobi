@@ -365,7 +365,7 @@ export function InventuraTab({
     const chybi = [...ids].filter((id) => !(id in jmena));
     if (chybi.length === 0) return;
     let zruseno = false;
-    void nactiPrezdivky(chybi).then((m) => {
+    void nactiPrezdivky(chybi, activeServiceId).then((m) => {
       if (zruseno) return;
       setJmena((prev) => {
         const next = { ...prev };
@@ -376,7 +376,7 @@ export function InventuraTab({
     return () => {
       zruseno = true;
     };
-  }, [inventury, polozky, jmena]);
+  }, [inventury, polozky, jmena, activeServiceId]);
 
   /* ---------- odvozené ---------- */
 
@@ -626,7 +626,7 @@ export function InventuraTab({
     if (inv.uzavrel) ids.add(inv.uzavrel);
     for (const p of radky) if (p.napocital) ids.add(p.napocital);
     const chybi = [...ids].filter((id) => !(id in jmena));
-    const dalsi = chybi.length > 0 ? await nactiPrezdivky(chybi) : {};
+    const dalsi = chybi.length > 0 ? await nactiPrezdivky(chybi, activeServiceId) : {};
     stahnoutCsv(protokolCsv(inv, radky, { ...jmena, ...dalsi }), nazevProtokolu(inv));
   };
 

@@ -1,4 +1,5 @@
 import { supabase } from "./supabaseClient";
+import { nactiPrezdivkyClenu } from "./profilyClenu";
 
 /**
  * Čas na opravě – stopky technika na zakázce (tabulka ticket_work_sessions).
@@ -43,14 +44,8 @@ export async function zastavPraci(): Promise<void> {
 }
 
 /** Přezdívky lidí z úseků – ať karta říká, kdo pracuje, ne jen „Kolega“. */
-export async function nactiPrezdivky(userIds: string[]): Promise<Record<string, string>> {
-  if (!supabase || userIds.length === 0) return {};
-  const { data } = await (supabase.from("profiles") as any).select("id, nickname").in("id", userIds);
-  const out: Record<string, string> = {};
-  for (const p of (data ?? []) as Array<{ id: string; nickname: string | null }>) {
-    if (p.nickname) out[p.id] = p.nickname;
-  }
-  return out;
+export async function nactiPrezdivky(userIds: string[], serviceId?: string | null): Promise<Record<string, string>> {
+  return nactiPrezdivkyClenu(serviceId, userIds);
 }
 
 export async function smazUsek(usekId: string): Promise<void> {

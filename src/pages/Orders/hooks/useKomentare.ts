@@ -14,6 +14,7 @@ import type { TicketComment } from "../../../components/tickets";
 import type { UserProfile } from "../../../hooks/useUserProfile";
 import { type SupabaseTicketCommentRow, mapSupabaseCommentRow } from "../mapovani";
 import { JMENO_SYSTEM, skrytyRootOwner } from "../../../lib/rootOwner";
+import { nactiProfilyClenu } from "../../../lib/profilyClenu";
 
 /**
  * Komentář majitele aplikace se ostatním ukáže jako od „Systému“ – bez
@@ -180,14 +181,12 @@ export function useKomentare({ activeServiceId, session, userProfile }: Vstup) {
     const ids = commentAuthorIdsKey.split(",");
     let cancelled = false;
     (async () => {
-      const { data, error } = await (supabase.from("profiles") as any).select("id, nickname, avatar_url").in("id", ids);
-      if (cancelled || error || !Array.isArray(data)) return;
-      const map: Record<string, { nickname: string | null; avatarUrl: string | null }> = {};
-      for (const p of data) map[p.id] = { nickname: p.nickname ?? null, avatarUrl: p.avatar_url ?? null };
+      const map = await nactiProfilyClenu(activeServiceId, ids);
+      if (cancelled) return;
       setCommentAuthorProfiles(map);
     })();
     return () => { cancelled = true; };
-  }, [commentAuthorIdsKey]);
+  }, [commentAuthorIdsKey, activeServiceId]);
 
   const togglePin = async (ticketId: string, commentId: string) => {
     if (!supabase) return;

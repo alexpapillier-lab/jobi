@@ -59,7 +59,7 @@ export function CasNaOprave({
       const ids = [...new Set(radky.map((u) => u.user_id))];
       const chybi = ids.filter((id) => !(id in prezdivkyRef.current));
       if (chybi.length > 0) {
-        const nove = await nactiPrezdivky(chybi);
+        const nove = await nactiPrezdivky(chybi, serviceId);
         if (aktualniTicket.current !== pro) return;
         setPrezdivky((prev) => ({ ...prev, ...nove }));
       }
