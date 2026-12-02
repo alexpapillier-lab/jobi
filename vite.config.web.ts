@@ -45,8 +45,17 @@ const cloudflareHeaders = () => ({
     const content = [
       "# Cloudflare Pages – webová verze Jobi",
       "",
+      // Assety se NESMÍ kešovat natrvalo: chybějící soubor (stará záložka,
+      // právě probíhající nasazení) Pages nevrátí jako 404, ale jako HTML
+      // s kódem 200. S „immutable“ si ho prohlížeč uložil na rok pod adresou
+      // skriptu a appka u něj zůstala prázdná bílá (2. 12. 2026). Revalidace
+      // stojí jen odpověď 304 a chybnou odpověď sama opraví.
+      `${prefix}/static/*`,
+      "  Cache-Control: public, max-age=0, must-revalidate",
+      "",
+      // Staré adresy: otevřené záložky ze starší verze si o ně ještě říkají.
       `${prefix}/assets/*`,
-      "  Cache-Control: public, max-age=31536000, immutable",
+      "  Cache-Control: public, max-age=0, must-revalidate",
       "",
       `${prefix}/index.html`,
       "  Cache-Control: public, max-age=0, must-revalidate",
@@ -109,6 +118,9 @@ export default mergeConfig(
     build: {
       outDir: "dist-web",
       emptyOutDir: true,
+      // Dřív „assets“. Nový název = každý soubor má novou adresu, takže se
+      // obejde i to, co si prohlížeče uložily špatně (viz hlavičky výše).
+      assetsDir: "static",
     },
     // Jiný port než desktop (1420), ať se dají spustit vedle sebe.
     server: {

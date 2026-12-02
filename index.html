@@ -25,6 +25,60 @@
 
   <body>
     <div id="root"></div>
+    <!-- Prázdné okno: když se soubor appky nenačte nebo spadne ještě před
+         prvním vykreslením (třeba chybná odpověď v mezipaměti prohlížeče),
+         nabídne nápravu. Schválně bez závislostí. React obsah #root při
+         prvním vykreslení nahradí, takže pomalé načtení nic nerozbije. -->
+    <script>
+      (function () {
+        if (window.__TAURI_INTERNALS__) return;
+        // Fronta neodeslaných změn (src/lib/frontaZapisu.ts) se nikdy nemaže.
+        var FRONTA = "jobi_neulozene_zmeny_v1";
+
+        function znovu() {
+          var prvky = document.querySelectorAll("script[src], link[rel=stylesheet], link[rel=modulepreload]");
+          // cache: "reload" přepíše i to, co si prohlížeč uložil špatně.
+          Promise.all([].map.call(prvky, function (el) {
+            return fetch(el.src || el.href, { cache: "reload" }).catch(function () {});
+          })).then(function () { location.reload(); });
+        }
+
+        function vymazat() {
+          if (!window.confirm("Vymazat uložené přihlášení a nastavení v tomhle prohlížeči? Budete se muset znovu přihlásit.")) return;
+          try {
+            Object.keys(localStorage).forEach(function (k) { if (k !== FRONTA) localStorage.removeItem(k); });
+            sessionStorage.clear();
+          } catch (e) { /* úložiště nedostupné */ }
+          znovu();
+        }
+
+        function tlacitko(text, akce) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.textContent = text;
+          b.setAttribute("style", "padding:10px 16px;border-radius:10px;border:1px solid #98a2b3;background:#fff;color:#101828;font:inherit;font-weight:600;cursor:pointer");
+          b.onclick = akce;
+          return b;
+        }
+
+        function ukaz() {
+          var root = document.getElementById("root");
+          if (!root || root.firstChild) return;
+          var box = document.createElement("div");
+          box.id = "jobi-zachrana";
+          box.setAttribute("style", "position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;background:#f6f7f9;color:#475467;font:15px system-ui,-apple-system,sans-serif");
+          var text = document.createElement("div");
+          text.textContent = "Jobi se nenačítá, jak má.";
+          box.appendChild(text);
+          box.appendChild(tlacitko("Zkusit znovu", znovu));
+          box.appendChild(tlacitko("Vymazat přihlášení a načíst znovu", vymazat));
+          root.appendChild(box);
+        }
+
+        window.addEventListener("error", function () { setTimeout(ukaz, 1500); }, true);
+        setTimeout(ukaz, 15000);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
