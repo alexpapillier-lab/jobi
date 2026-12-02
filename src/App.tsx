@@ -1640,6 +1640,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
             <div data-tour="page-odmeny" style={{ display: activePage === "odmeny" ? "block" : "none", minHeight: "100%" }} aria-hidden={activePage !== "odmeny"}>
               <Odmeny
                 activeServiceId={activeServiceId}
+                pokladnaDostupna={pokladnaAvailable}
                 onOpenTicket={(ticketId) => {
                   setOpenTicketIntent({ ticketId, mode: "detail", returnToPage: "odmeny" });
                   setActivePage("orders");

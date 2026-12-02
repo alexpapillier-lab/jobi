@@ -26,6 +26,31 @@ function radekPravidla(page: Page, hledat: string) {
   return page.locator("tr").filter({ has: page.locator(`input[aria-label="Text v názvu opravy"][value="${hledat}"]`) });
 }
 
+/** Sbalené oddíly stránky Odměny (rozpis, čekající, žebříček) rozbalí, pokud jsou na stránce. */
+async function rozbalOddily(page: Page) {
+  for (const klic of ["rozpis", "ceka", "zebricek"]) {
+    const hlavicka = page.locator(`[data-tour="odmeny-hlavicka-${klic}"]`);
+    if ((await hlavicka.count()) > 0 && (await hlavicka.getAttribute("aria-expanded")) === "false") await hlavicka.click();
+  }
+}
+
+function tlacitkoObnovit(page: Page) {
+  return page.locator('[data-tour="odmeny-obnovit"]');
+}
+
+/** Počká na načtenou stránku a přejde na aktuální měsíc (správci se může otevřít minulý nevyplacený). */
+async function pripravOdmeny(page: Page) {
+  await expect(page.locator('[data-tour="odmeny-hlavni"]')).toBeVisible({ timeout: 30_000 });
+  const dalsi = page.locator('[data-tour="odmeny-mesic"]').getByRole("button", { name: "Další měsíc" });
+  await page.waitForTimeout(500); // volba výchozího měsíce proběhne hned po prvním načtení
+  while (await dalsi.isEnabled()) {
+    await dalsi.click();
+    await expect(page.locator('[data-tour="odmeny-hlavni"]')).toBeVisible({ timeout: 30_000 });
+  }
+  await expect(tlacitkoObnovit(page)).toBeEnabled({ timeout: 30_000 });
+  await rozbalOddily(page);
+}
+
 function prepinacNavigace(page: Page) {
   return page.getByRole("checkbox", { name: /Zobrazit Odměny v navigaci/ });
 }
@@ -77,18 +102,16 @@ test("pravidlo odměn se uloží, zapne stránku Odměny a po úklidu zmizí", a
     await expect(radekPravidla(page, hledat)).toHaveCount(1, { timeout: 30_000 });
     await expect(prepinacNavigace(page)).toBeChecked();
 
-    // Stránka Odměny s dlaždicí zaměstnance měsíce (i když zatím nikdo odměnu nemá).
+    // Stránka Odměny: správce má nahoře Vyplácení, žebříček s dlaždicemi je sbalený.
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "odmeny" } })));
-    // Texty dlaždic se kontrolují přes obsah stránky: getByText s regexem
+    await pripravOdmeny(page);
+    await expect(page.locator('[data-tour="odmeny-vyplaceni"]')).toContainText("Vyplácení za");
+    // Texty dlaždic se kontrolují přes obsah oddílu: getByText s regexem
     // je v CI nenašel, i když na snímku byly (přístupový strom je slévá
     // do jednoho textu), toContainText čte textContent kontejneru.
-    const stranka = page.locator('[data-tour="page-odmeny"]');
-    await expect(stranka).toContainText(/Zaměstnan(ec|ci) měsíce/, { timeout: 30_000 });
-    await expect(stranka).toContainText("Celkem odměn za měsíc");
-    // Správce má schvalování vždy na jednom místě nahoře – i když nic nečeká.
-    const keSchvaleni = page.locator('[data-tour="odmeny-ke-schvaleni"]');
-    await expect(keSchvaleni).toContainText("Ke schválení");
-    await expect(keSchvaleni).toContainText(/Nic nečeká na schválení|Schválit/);
+    const zebricek = page.locator('[data-tour="odmeny-soucty"]');
+    await expect(zebricek).toContainText(/Zaměstnan(ec|ci) měsíce/, { timeout: 30_000 });
+    await expect(zebricek).toContainText("Celkem odměn za měsíc");
   } finally {
     // Úklid: pravidlo pryč, přepínač jak byl. Smazání se potvrzuje oknem prohlížeče.
     await otevriOdmenyVNastaveni(page);
@@ -144,14 +167,14 @@ async function smazPravidlo(page: Page, hledat: string) {
 /** Stránka Odměny; vrací odpověď odmeny_prehled, ať test pozná, co server umí. */
 async function otevriStrankuOdmeny(page: Page): Promise<Record<string, unknown>> {
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "odmeny" } })));
-  await expect(page.locator('[data-tour="page-odmeny"]')).toContainText("Celkem odměn za měsíc", { timeout: 30_000 });
+  await pripravOdmeny(page);
   // Stránka zůstává připojená a podruhé nic nenačte sama – proto vždy Obnovit.
-  const obnovit = page.locator('[data-tour="odmeny-filtr"]').getByRole("button", { name: "Obnovit", exact: true });
-  await expect(obnovit).toBeEnabled({ timeout: 30_000 });
+  const obnovit = tlacitkoObnovit(page);
   const odpoved = page.waitForResponse((r) => r.url().includes("/rpc/odmeny_prehled") && r.request().method() === "POST", { timeout: 30_000 });
   await obnovit.click();
   const json = await (await odpoved).json().catch(() => null);
   await expect(obnovit).toBeEnabled({ timeout: 30_000 });
+  await rozbalOddily(page);
   return json && typeof json === "object" ? (json as Record<string, unknown>) : {};
 }
 
@@ -211,7 +234,7 @@ test("označená oprava z příjmu čeká na vydání, po vydání se připíše
       await expect(radky).not.toContainText(kod);
 
       // Ruční odměna se stejným pravidlem k téže zakázce = upozornění na dvojí odměnu.
-      await page.getByRole("button", { name: "+ Přidat s poznámkou" }).click();
+      await page.getByRole("button", { name: "+ Přidat odměnu" }).click();
       const dialog = page.getByRole("dialog", { name: "Přidat odměnu" });
       await dialog.getByLabel("Pravidlo").selectOption({ label: `${nazev} – 150 Kč` });
       await expect(dialog).toContainText("se počítají samy");
@@ -283,30 +306,32 @@ const POBOCKY = { hlavni: "Hlavní pobočka", brno: "Brno – E2E" };
 
 /**
  * Na stránce Odměn přepne pobočku v horní liště (null = Všechny pobočky)
- * a počká, až stránka přenačte přehled. Vrací parametry prvního volání
- * odmeny_prehled (s pobočkou, nebo bez ní) a poslední úspěšnou odpověď –
- * se starší databází první volání s pobočkou selže a stránka zavolá znovu bez ní.
+ * a počká, až stránka přenačte přehled. S pobočkou se volá dvakrát (za
+ * pobočku i za celý servis kvůli vyplácení) – vrací parametry a odpověď
+ * volání, které odpovídá volbě.
  */
 async function prepniPobockuNaOdmenach(page: Page, pobocka: string | null): Promise<{ parametry: Record<string, unknown>; odpoved: Record<string, unknown> }> {
   const lista = page.getByRole("group", { name: "Přepnout pobočku" }).filter({ visible: true }).first();
   await expect(lista).toBeVisible({ timeout: 20_000 });
   const tlacitko = lista.getByRole("button", { name: pobocka ?? "Všechny pobočky", exact: true });
-  const parametry: Record<string, unknown>[] = [];
-  const zachyt = (r: Request) => {
-    if (r.url().includes("/rpc/odmeny_prehled") && r.method() === "POST") parametry.push((r.postDataJSON() ?? {}) as Record<string, unknown>);
-  };
-  page.on("request", zachyt);
-  const odpoved = page.waitForResponse((r) => r.url().includes("/rpc/odmeny_prehled") && r.request().method() === "POST" && r.ok(), { timeout: 30_000 });
+  const sedi = (r: Request) => r.url().includes("/rpc/odmeny_prehled") && r.method() === "POST"
+    && ("p_branch_id" in ((r.postDataJSON() ?? {}) as Record<string, unknown>)) === (pobocka !== null);
+  const cekani = page.waitForResponse((r) => sedi(r.request()) && r.ok(), { timeout: 30_000 });
   if ((await tlacitko.getAttribute("aria-pressed")) === "true") {
     // Už vybraná – přenačíst ručně.
-    await page.locator('[data-tour="odmeny-filtr"]').getByRole("button", { name: "Obnovit", exact: true }).click();
+    await tlacitkoObnovit(page).click();
   } else {
     await tlacitko.click();
   }
-  const json = await (await odpoved).json().catch(() => null);
-  page.off("request", zachyt);
-  await expect(page.locator('[data-tour="odmeny-filtr"]').getByRole("button", { name: "Obnovit", exact: true })).toBeEnabled({ timeout: 30_000 });
-  return { parametry: parametry[0] ?? {}, odpoved: json && typeof json === "object" ? (json as Record<string, unknown>) : {} };
+  const odpoved = await cekani;
+  const json = await odpoved.json().catch(() => null);
+  await expect(tlacitkoObnovit(page)).toBeEnabled({ timeout: 30_000 });
+  await expect(page.locator('[data-tour="odmeny-hlavni"]')).toBeVisible({ timeout: 30_000 });
+  await rozbalOddily(page);
+  return {
+    parametry: (odpoved.request().postDataJSON() ?? {}) as Record<string, unknown>,
+    odpoved: json && typeof json === "object" ? (json as Record<string, unknown>) : {},
+  };
 }
 
 /*
@@ -372,20 +397,20 @@ test("stránka Odměny se řídí pobočkou z horní lišty", async ({ page }) =
     expect(brno.parametry.p_branch_id).not.toBe(hlavni.parametry.p_branch_id);
     await expect(nadpis).toContainText(POBOCKY.brno);
     if (serverUmi) {
-      await expect(page.locator('[data-tour="odmeny-soucty"]')).toContainText(`Součty – `);
+      await expect(page.locator('[data-tour="odmeny-soucty"]')).toContainText(`Žebříček a síň slávy – `);
       await expect(page.locator('[data-tour="odmeny-soucty"]')).toContainText(`· ${POBOCKY.brno}`);
       await expect(page.locator(`[data-tour="odmeny-ceka"]:has-text("${kod}")`)).toHaveCount(0);
 
-      // Ruční odměna jedním klikem v Brně patří Brnu: v Brně je, v Hlavní ne.
-      await page.locator('[data-tour="odmeny-rychle"]').getByRole("button", { name: new RegExp(`^\\+ ${nazev} · `) }).click();
+      // Ruční odměna přidaná v Brně patří Brnu: v Brně je, v Hlavní ne.
+      await page.getByRole("button", { name: "+ Přidat odměnu" }).click();
+      const dialog = page.getByRole("dialog", { name: "Přidat odměnu" });
+      await dialog.getByLabel("Pravidlo").selectOption({ label: `${nazev} – 150 Kč` });
+      await dialog.getByRole("button", { name: "Přidat odměnu", exact: true }).click();
       pridanaRucni = true;
-      await expect(page.getByText(new RegExp(`${nazev} · .* – přidáno`)).first()).toBeVisible({ timeout: 20_000 });
+      await expect(dialog).toHaveCount(0, { timeout: 20_000 });
+      await rozbalOddily(page);
       const rucni = page.locator('[data-tour="odmeny-rucni"]');
       await expect(rucni).toContainText(nazev, { timeout: 20_000 });
-      // Trvalá hláška „přidáno / Vzít zpět“ leží přes pobočky v horní liště – zavřít.
-      // (Trvalá hláška má role="alert", ostatní role="button".)
-      await page.getByRole("alert").filter({ hasText: new RegExp(`${nazev} · .* – přidáno`) }).first()
-        .getByRole("button", { name: "Zavřít" }).click({ timeout: 10_000 });
       await prepniPobockuNaOdmenach(page, POBOCKY.hlavni);
       await expect(page.locator(`[data-tour="odmeny-rucni"]:has-text("${nazev}")`)).toHaveCount(0);
       await expect(ceka).toContainText(kod);
@@ -403,6 +428,22 @@ test("stránka Odměny se řídí pobočkou z horní lišty", async ({ page }) =
     await expect(veta).toContainText("Čísla za všechny pobočky.");
     await expect(ceka).toContainText(kod, { timeout: 20_000 });
     if (serverUmi) await expect(page.locator('[data-tour="odmeny-rucni"]')).toContainText(nazev);
+
+    // Vyplacení z karty nahoře (bez pokladny) a zpět – po testu nic nezůstane.
+    if (pridanaRucni) {
+      const volny = page.getByTestId("vyplaceni-radek").filter({ has: page.getByRole("button", { name: "Označit vyplaceno" }) }).first();
+      const jmeno = (await volny.locator("button[aria-expanded] span").nth(1).textContent()) ?? "";
+      await volny.getByRole("button", { name: "Označit vyplaceno" }).click();
+      const okno = page.getByRole("dialog", { name: "Označit jako vyplacené" });
+      await okno.getByRole("button", { name: /^Vyplaceno / }).click();
+      await expect(okno).toHaveCount(0, { timeout: 20_000 });
+      const radekVyplaty = page.getByTestId("vyplaceni-radek").filter({ hasText: jmeno });
+      await expect(radekVyplaty).toHaveAttribute("data-vyplaceno", "ano", { timeout: 20_000 });
+      page.once("dialog", (d) => void d.accept());
+      await radekVyplaty.getByRole("button", { name: "Zpět", exact: true }).click();
+      await expect(radekVyplaty).toHaveAttribute("data-vyplaceno", "ne", { timeout: 20_000 });
+      await rozbalOddily(page);
+    }
   } finally {
     // Úklid ruční odměny (je jen se serverem, který pobočku umí) – správce ji smaže ve Všech pobočkách.
     if (pridanaRucni) await prepniPobockuNaOdmenach(page, null).catch(() => {});
