@@ -404,6 +404,8 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
         const payload = {
           service_id: activeServiceId,
           branch_id: branch?.id ?? null,
+          // Firma jen když je vybraná – hlavní firma je null.
+          ...(newDraft.firmaId ? { firma_id: newDraft.firmaId } : {}),
           code,
           title: (dev.deviceLabel || "").trim() || "Nová zakázka",
           status: statusKey,

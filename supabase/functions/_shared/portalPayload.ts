@@ -38,12 +38,14 @@ export const TICKET_COLUMNS_ZAKLAD =
  * nemusí trefit do stejné minuty – při opačném pořadí by portál přestal
  * vydávat cokoli a zákazník by neměl jinou cestu k zakázce.
  */
-export const TICKET_COLUMNS = `${TICKET_COLUMNS_ZAKLAD}, portal_token_expires_at, location_branch_id, transit_shipment_id`;
+export const TICKET_COLUMNS = `${TICKET_COLUMNS_ZAKLAD}, portal_token_expires_at, location_branch_id, transit_shipment_id, firma_id`;
 
 export type TicketRow = {
   id: string;
   service_id: string;
   branch_id?: string | null;
+  /** Firma (IČO) zakázky – migrace 20261203190000; null = hlavní firma. */
+  firma_id?: string | null;
   code: string | null;
   status: string;
   notes: string | null;
@@ -89,6 +91,13 @@ export type PobockaRow = {
   is_default: boolean;
   company_name: string | null;
   ico: string | null;
+  bank_account: string | null;
+  iban: string | null;
+} | null;
+
+/** Firma zakázky (Nastavení → Firmy): v portálu název a účet pro QR platbu. */
+export type FirmaRow = {
+  nazev: string;
   bank_account: string | null;
   iban: string | null;
 } | null;
@@ -199,6 +208,8 @@ export type Zdroje = {
   /** `services.name` – použije se, když firemní ani pobočkový název nejsou vyplněné. */
   nazevServisu: string | null;
   pobocka: PobockaRow;
+  /** Firma zakázky; bez ní hlavní firma / pobočka jako dřív. */
+  firma?: FirmaRow;
 };
 
 /**
@@ -217,7 +228,9 @@ export function sestavPayload(z: Zdroje) {
     ? z.config.companyData
     : {}) as Record<string, unknown>;
   // Pobočka jako vlastní subjekt: název a účet pobočky mají přednost před firemními.
-  const serviceName = (branch && strOrNull(branch.company_name)) ?? strOrNull(cd.name) ?? strOrNull(z.nazevServisu) ?? "";
+  // Firma zakázky (víc IČO v servisu) má přednost: platí se na její účet.
+  const firma = z.firma ?? null;
+  const serviceName = (firma && strOrNull(firma.nazev)) ?? (branch && strOrNull(branch.company_name)) ?? strOrNull(cd.name) ?? strOrNull(z.nazevServisu) ?? "";
   const branchHasBank = !!(branch && (strOrNull(branch.bank_account) || strOrNull(branch.iban)));
 
   const service = {
@@ -231,8 +244,8 @@ export function sestavPayload(z: Zdroje) {
     addressStreet: branchHasAddress ? strOrNull(branch!.address_street) : strOrNull(cd.addressStreet),
     addressCity: branchHasAddress ? strOrNull(branch!.address_city) : strOrNull(cd.addressCity),
     addressZip: branchHasAddress ? strOrNull(branch!.address_zip) : strOrNull(cd.addressZip),
-    bankAccount: branchHasBank ? strOrNull(branch!.bank_account) : strOrNull(cd.bankAccount),
-    iban: branchHasBank ? strOrNull(branch!.iban) : strOrNull(cd.iban),
+    bankAccount: firma ? strOrNull(firma.bank_account) : branchHasBank ? strOrNull(branch!.bank_account) : strOrNull(cd.bankAccount),
+    iban: firma ? strOrNull(firma.iban) : branchHasBank ? strOrNull(branch!.iban) : strOrNull(cd.iban),
   };
 
   const repairs = parseRepairs(t.performed_repairs);

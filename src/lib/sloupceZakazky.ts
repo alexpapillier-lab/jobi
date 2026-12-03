@@ -46,6 +46,8 @@ export const SLOUPCE_SEZNAMU = [
   "created_at",
   "version",
   "branch_id",
+  // Firma (IČO) zakázky – migrace 20261203190000; null = hlavní firma.
+  "firma_id",
   "assigned_to",
   // Zásilky mezi pobočkami: kde zakázka fyzicky je a jestli právě cestuje;
   // updated_at kvůli upozornění „leží jinde X dní bez změny“.
@@ -109,6 +111,8 @@ export const SLOUPCE_DETAILU = [
   "updated_at",
   "version",
   "branch_id",
+  // Firma (IČO) zakázky – migrace 20261203190000; null = hlavní firma.
+  "firma_id",
   "assigned_to",
   "location_branch_id",
   "transit_shipment_id",

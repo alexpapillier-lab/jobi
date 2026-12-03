@@ -60,6 +60,8 @@ export type KonceptReklamace = {
   /** Uživatel zvolil „Reklamace bez propojení na zakázku“ (oprava odjinud). */
   bezZakazky: boolean;
   branchId: string | null;
+  /** Firma (IČO) reklamace bez zakázky; u reklamace k zakázce ji převezme databáze ze zakázky. */
+  firmaId?: string | null;
   customerId: string | null;
   customerName: string;
   customerPhone: string;
@@ -136,6 +138,7 @@ export function nactiKoncept(raw: unknown, handoffMethod = ""): KonceptReklamace
       : null,
     bezZakazky: r.bezZakazky === true,
     branchId: typeof r.branchId === "string" ? r.branchId : null,
+    firmaId: typeof r.firmaId === "string" ? r.firmaId : null,
     customerId: typeof r.customerId === "string" ? r.customerId : null,
     customerName: text(r.customerName, ""),
     customerPhone: text(r.customerPhone, ""),
@@ -338,6 +341,8 @@ export function konceptNaReklamaci(k: KonceptReklamace, prijato: Date = new Date
     handoff_method: n(k.handoffMethod),
     claimed_repairs: vybrane,
     ...(k.branchId ? { branch_id: k.branchId } : {}),
+    // Reklamace k zakázce dostane firmu zakázky z databáze (trigger reklamace_firma).
+    ...(!zdroj && k.firmaId ? { firma_id: k.firmaId } : {}),
   };
 }
 

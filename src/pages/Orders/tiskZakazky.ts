@@ -9,6 +9,7 @@ import { supabase } from "../../lib/supabaseClient";
 import { fotkyDoDokumentu } from "../../lib/podepsaneFotky";
 import { isWeb } from "../../lib/platform";
 import { companyDataForBranch, getCachedBranch } from "../../lib/branches";
+import { companyDataForFirma, getCachedFirma } from "../../lib/firmy";
 import { printDocumentInBrowser, type WebPrintDocType } from "../../lib/webPrint";
 import { stahnoutDokumentJakoPdf } from "../../lib/pdfServer";
 import { spustDesktopovyDokument, spustWebovyDokument, type ZavislostiDokumentu } from "../../lib/tiskDokumentu";
@@ -35,7 +36,9 @@ export function ticketDocData(ticket: TicketEx, docType: DocTypeForPrint): Docum
   // zůstávala na záručním listu ve větě „poskytuje servis záruku … měsíců“
   // díra místo čísla.
   const zaruka = zarucniDobaProTisk(serviceId);
-  return ticketDocumentData(ticket, companyDataForBranch(safeLoadCompanyData(), branch), {
+  // Firma zakázky (Nastavení → Firmy) přepíše subjekt: název, IČO, DIČ, sídlo a účet.
+  const firma = getCachedFirma(serviceId, ticket.firmaId);
+  return ticketDocumentData(ticket, companyDataForFirma(companyDataForBranch(safeLoadCompanyData(), branch), firma), {
     completedAt,
     warrantyMonths: zaruka?.months,
     warrantyDays: zaruka?.days,

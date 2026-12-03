@@ -10,6 +10,8 @@
  * by jeho pole se stejnými popisky kolidovala se schovaným příjmem zakázky.
  */
 import { useMemo, useState } from "react";
+import { VyberFirmy } from "../../components/orders/VyberFirmy";
+import type { Firma } from "../../lib/firmy";
 import { createPortal } from "react-dom";
 import { Button } from "../../components/ui";
 import { SectionHeading } from "../../components/SectionHeading";
@@ -37,6 +39,9 @@ type Props = {
   hasBranches: boolean;
   branches: Branch[];
   branchForNew: Branch | null;
+  /** Další firmy servisu; výběr se ukáže jen u reklamace bez zakázky. */
+  firmy?: Firma[];
+  nazevHlavniFirmy?: string;
   cloudTickets: TicketEx[];
   searchCustomers: (q: string) => Promise<CustomerMatch[]>;
   /** Telefon je povinný (Nastavení → Zakázky → Povinná pole). */
@@ -62,7 +67,7 @@ function najdiZakazky(tickets: TicketEx[], dotaz: string): TicketEx[] {
     .slice(0, 12);
 }
 
-export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branches, branchForNew, cloudTickets, searchCustomers, customerPhoneRequired, onPlacenaOprava }: Props) {
+export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branches, branchForNew, firmy = [], nazevHlavniFirmy = "", cloudTickets, searchCustomers, customerPhoneRequired, onPlacenaOprava }: Props) {
   const [dotaz, setDotaz] = useState("");
   const k = r.koncept;
   const set = <K extends keyof KonceptReklamace>(pole: K, hodnota: KonceptReklamace[K]) => r.setKoncept((p) => ({ ...p, [pole]: hodnota }));
@@ -135,6 +140,15 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
                 <option key={b.id} value={b.id}>{b.name}</option>
               ))}
             </select>
+          )}
+          {!k.zdroj && (
+            <VyberFirmy
+              firmy={firmy}
+              hodnota={k.firmaId}
+              nazevHlavni={nazevHlavniFirmy}
+              ariaLabel="Firma reklamace"
+              onZmena={(firmaId) => r.setKoncept((p) => ({ ...p, firmaId }))}
+            />
           )}
           <Button variant="soft" iconOnly icon={<XIcon size={16} />} aria-label="Zavřít" title="Zavřít (rozpracované údaje zůstanou uložené)" onClick={r.zavri} />
         </div>

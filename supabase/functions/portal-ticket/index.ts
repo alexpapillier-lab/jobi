@@ -19,6 +19,7 @@ import {
   smiVydatZakazku,
   TICKET_COLUMNS,
   TICKET_COLUMNS_ZAKLAD,
+  type FirmaRow,
   type PobockaRow,
   type StavRow,
   type TicketRow,
@@ -108,7 +109,7 @@ async function loadTicket(svc: SupabaseClient, token: string): Promise<TicketRow
     .eq("portal_token", token)
     .is("deleted_at", null)
     .maybeSingle();
-  if (error && /portal_token_expires_at|location_branch_id|transit_shipment_id/.test(error.message ?? "")) {
+  if (error && /portal_token_expires_at|location_branch_id|transit_shipment_id|firma_id/.test(error.message ?? "")) {
     // Migrace s platností odkazu ještě není nasazená. Bez tohohle ústupu by
     // funkce nasazená dřív než migrace přestala vydávat cokoli a zákazník
     // by neměl jinou cestu ke své zakázce.
@@ -150,7 +151,7 @@ const POBOCKA_SLOUPCE =
   "name, phone, email, address_street, address_city, address_zip, opening_hours, is_default, company_name, ico, bank_account, iban";
 
 async function buildPayload(svc: SupabaseClient, t: TicketRow) {
-  const [statusRes, settingsRes, serviceRes, branchRes] = await Promise.all([
+  const [statusRes, settingsRes, serviceRes, branchRes, firmaRes] = await Promise.all([
     svc
       .from("service_statuses")
       .select("key, label, bg, fg, is_final")
@@ -163,6 +164,10 @@ async function buildPayload(svc: SupabaseClient, t: TicketRow) {
     t.branch_id
       ? svc.from("branches").select(POBOCKA_SLOUPCE).eq("id", t.branch_id).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
+    // Firma zakázky (víc IČO v servisu): název a účet pro QR platbu.
+    t.firma_id
+      ? svc.from("firmy").select("nazev, bank_account, iban").eq("id", t.firma_id).eq("service_id", t.service_id).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
   ]);
 
   const payload = sestavPayload({
@@ -171,6 +176,7 @@ async function buildPayload(svc: SupabaseClient, t: TicketRow) {
     config: (settingsRes.data?.config ?? {}) as Record<string, unknown>,
     nazevServisu: (serviceRes.data?.name ?? null) as string | null,
     pobocka: (branchRes?.data ?? null) as PobockaRow,
+    firma: (firmaRes?.data ?? null) as FirmaRow,
   });
 
   /* Odkazy na fotky a podpis se podepisují až tady, na poslední chvíli.

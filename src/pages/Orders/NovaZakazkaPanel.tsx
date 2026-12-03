@@ -9,6 +9,8 @@
  * (jen se skrývá), takže rozepsané údaje přežijí zavření.
  */
 import type React from "react";
+import { VyberFirmy } from "../../components/orders/VyberFirmy";
+import type { Firma } from "../../lib/firmy";
 import { createPortal } from "react-dom";
 import { Button } from "../../components/ui";
 import { SectionHeading } from "../../components/SectionHeading";
@@ -46,6 +48,9 @@ type Props = {
   hasBranches: boolean;
   branches: Branch[];
   branchForNew: Branch | null;
+  /** Další firmy servisu (Nastavení → Firmy); prázdné = výběr se neukáže. */
+  firmy: Firma[];
+  nazevHlavniFirmy: string;
   closeNewOrder: () => void;
   discardNewOrder: () => void;
   createTicket: () => void;
@@ -118,6 +123,8 @@ export function NovaZakazkaPanel({
   hasBranches,
   branches,
   branchForNew,
+  firmy,
+  nazevHlavniFirmy,
   closeNewOrder,
   discardNewOrder,
   createTicket,
@@ -254,6 +261,13 @@ export function NovaZakazkaPanel({
           ))}
         </select>
       )}
+      <VyberFirmy
+        firmy={firmy}
+        hodnota={newDraft.firmaId}
+        nazevHlavni={nazevHlavniFirmy}
+        ariaLabel="Firma nové zakázky"
+        onZmena={(firmaId) => setNewDraft((p) => ({ ...p, firmaId }))}
+      />
       <Button variant="soft" iconOnly icon={<XIcon size={16} />} aria-label="Zavřít" title="Zavřít (rozpracované údaje zůstanou uložené)" onClick={closeNewOrder} />
     </div>
 

@@ -53,11 +53,13 @@ export type ZakazkaProSouhrn = {
   discountType: TypSlevy;
   discountValue: number | null;
   branchId: string | null;
+  /** Firma (IČO) zakázky; null = hlavní firma. Jedna faktura = jedna firma. */
+  firmaId: string | null;
 };
 
 /** Sloupce `tickets`, které dialog načítá – jedno místo pro select i mapování. */
 export const SLOUPCE_ZAKAZKY =
-  "id, code, status, created_at, updated_at, completed_at, customer_id, customer_name, customer_company, customer_ico, device_label, device_brand, device_model, performed_repairs, discount_type, discount_value, branch_id";
+  "id, code, status, created_at, updated_at, completed_at, customer_id, customer_name, customer_company, customer_ico, device_label, device_brand, device_model, performed_repairs, discount_type, discount_value, branch_id, firma_id";
 
 type RadekZakazky = {
   id: string;
@@ -77,6 +79,7 @@ type RadekZakazky = {
   discount_type: string | null;
   discount_value: number | null;
   branch_id: string | null;
+  firma_id?: string | null;
 };
 
 function cislo(v: unknown): number | null {
@@ -125,6 +128,7 @@ export function zakazkaZRadku(r: RadekZakazky): ZakazkaProSouhrn {
     discountType: typ,
     discountValue: r.discount_value,
     branchId: r.branch_id,
+    firmaId: r.firma_id ?? null,
   };
 }
 

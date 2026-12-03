@@ -5,6 +5,8 @@
  * Vyneseno z Orders.tsx beze změny obsahu.
  */
 import type React from "react";
+import { VyberFirmy } from "../../components/orders/VyberFirmy";
+import type { Firma } from "../../lib/firmy";
 import { Button } from "../../components/ui";
 import { StatusPicker, PrintMenu, OverflowMenu } from "../../components/orders";
 import { CopyButton } from "../../components/CopyButton";
@@ -62,6 +64,10 @@ type Props = {
   hasBranches: boolean;
   branchById: (id: string | null | undefined) => Branch | null;
   setMoveBranchOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  /** Další firmy servisu; prázdné = výběr firmy se neukáže. */
+  firmy: Firma[];
+  nazevHlavniFirmy: string;
+  onZmenaFirmy: (druh: "zakazka" | "reklamace", id: string, firmaId: string | null) => void;
   onOpenCustomer?: (customerId: string) => void;
   saveClaimChanges: () => Promise<boolean>;
   setIsEditingClaim: React.Dispatch<React.SetStateAction<boolean>>;
@@ -121,6 +127,9 @@ export function DetailHlavicka({
   hasBranches,
   branchById,
   setMoveBranchOpen,
+  firmy,
+  nazevHlavniFirmy,
+  onZmenaFirmy,
   onOpenCustomer,
   saveClaimChanges,
   setIsEditingClaim,
@@ -221,6 +230,19 @@ export function DetailHlavicka({
               </span>
             );
           })()}
+          {(detailedClaim || detailedTicket) && (
+            <VyberFirmy
+              jakoStitek
+              firmy={firmy}
+              nazevHlavni={nazevHlavniFirmy}
+              ariaLabel={detailedClaim ? "Firma reklamace" : "Firma zakázky"}
+              hodnota={detailedClaim ? (detailedClaim as { firma_id?: string | null }).firma_id : detailedTicket?.firmaId}
+              onZmena={(firmaId) => {
+                if (detailedClaim) onZmenaFirmy("reklamace", detailedClaim.id, firmaId);
+                else if (detailedTicket) onZmenaFirmy("zakazka", detailedTicket.id, firmaId);
+              }}
+            />
+          )}
           {!detailedClaim && detailedTicket && hasBranches && (() => {
             const b = branchById(detailedTicket.branchId);
             return (
@@ -502,6 +524,7 @@ export function DetailHlavicka({
                       customerIco: t.customerIco || undefined,
                       customerAddress: [t.customerAddressStreet, t.customerAddressCity, t.customerAddressZip].filter(Boolean).join(", ") || undefined,
                       branchId: t.branchId ?? null,
+                      firmaId: t.firmaId ?? null,
                       items: repairs.length > 0 ? repairs.map((r) => ({
                         // Hodinová práce jde na fakturu jako hodiny × sazba, ne 1 ks.
                         // Před opravu model zařízení: „iPhone 13 · Výměna displeje“.

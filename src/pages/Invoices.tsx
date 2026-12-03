@@ -5,6 +5,8 @@ import { XIcon } from "../components/icons";
 import { typedSupabase } from "../lib/typedSupabase";
 import { useAuth } from "../auth/AuthProvider";
 import { companyDataForBranch, getCachedBranch } from "../lib/branches";
+import { companyDataForFirma, getCachedFirma, prefixFaktury, useFirmy } from "../lib/firmy";
+import { VyberFirmy } from "../components/orders/VyberFirmy";
 import { supabase } from "../lib/supabaseClient";
 import { showToast } from "../components/Toast";
 import { reportError, reportSilent } from "../lib/reportError";
@@ -75,6 +77,8 @@ type Props = {
     customerAddress?: string;
     /** Pobočka zakázky – faktura zůstane na stejné pobočce. */
     branchId?: string | null;
+    /** Firma (IČO) zakázky – faktura vyjde na ni a z její řady. */
+    firmaId?: string | null;
     items?: InvoiceLineItem[];
   } | null;
   onPrefillConsumed?: () => void;
@@ -132,6 +136,8 @@ function toValidationData(inv: Partial<Invoice>) {
 function hlavickaZDokladu(zdroj: Invoice) {
   return {
     branch_id: zdroj.branch_id,
+    // Dobropis / vyúčtování zálohy vystavuje stejná firma jako původní doklad.
+    firma_id: zdroj.firma_id ?? null,
     currency: zdroj.currency,
     supplier_name: zdroj.supplier_name,
     supplier_ico: zdroj.supplier_ico,
@@ -232,6 +238,8 @@ function snapshot(inv: Partial<Invoice>, items: EditorLineItem[]): string {
  * protože pracují se stejnými akcemi jako detail.
  */
 export default function Invoices({ activeServiceId, prefillFromTicket, onPrefillConsumed, openInvoiceId, onOpenInvoiceIdConsumed, onOpenTicket }: Props) {
+  /* Další firmy servisu: výběr firmy faktury a cache pro doklady a číselné řady. */
+  const { firmy } = useFirmy(activeServiceId);
   const dph = useServiceVat(activeServiceId);
   const { activeBranchId, branchForNew } = useBranches();
   /** Sazba pro nové položky – neplátce DPH má 0. */
@@ -379,7 +387,9 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
       // (samostatná pobočka má vlastní název, IČO, DIČ a účet). Stejně jako
       // zakázkové doklady (companyDataForBranch v tiskZakazky.ts).
       const pobockaFaktury = getCachedBranch(activeServiceId, prefill?.branchId ?? branchForNew?.id ?? null);
-      const cd = companyDataForBranch(safeLoadCompanyData(), pobockaFaktury);
+      // Firma zakázky (Nastavení → Firmy) přepíše dodavatele: název, IČO, DIČ, sídlo, účet.
+      const firmaFaktury = getCachedFirma(activeServiceId, prefill?.firmaId ?? null);
+      const cd = companyDataForFirma(companyDataForBranch(safeLoadCompanyData(), pobockaFaktury), firmaFaktury);
       const token = ++novyDokladTokenRef.current;
 
       // Číslo se přiděluje až při prvním uložení – rozpracovaná a zavřená
@@ -404,6 +414,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         ticket_id: prefill?.ticketId || null,
         customer_id: prefill?.customerId || null,
         branch_id: prefill?.branchId ?? branchForNew?.id ?? null,
+        firma_id: firmaFaktury?.id ?? null,
         ...(souhrn?.poznamka ? { notes: souhrn.poznamka } : {}),
       };
       const items: EditorLineItem[] = prefill?.items?.length ? prefill.items.map((i) => ({ ...i })) : [emptyLineItem(sazbaNoveVPolozky)];
@@ -417,7 +428,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
 
       dodavatelNacitaniRef.current = null;
       if (!(cd.name && companyCacheBelongsTo(activeServiceId))) {
-        const nacitani = nactiFirmuServisu(activeServiceId).then((firma) => dodavatelZFirmy(companyDataForBranch(firma, pobockaFaktury)));
+        const nacitani = nactiFirmuServisu(activeServiceId).then((firma) => dodavatelZFirmy(companyDataForFirma(companyDataForBranch(firma, pobockaFaktury), firmaFaktury)));
         dodavatelNacitaniRef.current = nacitani;
         void nacitani.then((dodavatel) => {
           if (novyDokladTokenRef.current !== token) return;
@@ -656,7 +667,8 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           }
         }
         // Každý druh má vlastní řadu (FV / ZF / DB), aby dobropisy nedělaly díry ve fakturách.
-        const cislo = bezCisla ? await generateInvoiceNumber(activeServiceId, KIND_PREFIX[kind]) : editorInvoice.number!.trim();
+        // Každá firma (IČO) má vlastní řadu: FV, FVB, FVC…
+        const cislo = bezCisla ? await generateInvoiceNumber(activeServiceId, prefixFaktury(KIND_PREFIX[kind], getCachedFirma(activeServiceId, editorInvoice.firma_id))) : editorInvoice.number!.trim();
         const faktura: Partial<Invoice> = {
           ...editorInvoice,
           kind,
@@ -948,7 +960,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
     ) => {
       if (!activeServiceId) return;
       try {
-        const number = await generateInvoiceNumber(activeServiceId, KIND_PREFIX[kind]);
+        const number = await generateInvoiceNumber(activeServiceId, prefixFaktury(KIND_PREFIX[kind], getCachedFirma(activeServiceId, zdroj.firma_id)));
         const today = todayIso();
 
         const { data: puvodni, error: itemsLoadErr } = await typedSupabase.from("invoice_items").select("*").eq("invoice_id", zdroj.id).order("sort_order");
@@ -1098,7 +1110,10 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         const { data } = await typedSupabase.from("invoices").select("number").eq("id", inv.related_invoice_id).maybeSingle();
         souvisejici = data?.number ?? undefined;
       }
-      return invoiceDocumentData(inv, items, safeLoadCompanyData(), dph.vatPayer, undefined, souvisejici);
+      // Prázdné pole dodavatele doplní doklad z firemních údajů – musí to být údaje
+      // firmy faktury, jinak by neplátci bez DIČ přibylo DIČ hlavní firmy.
+      const cdFaktury = companyDataForFirma(companyDataForBranch(safeLoadCompanyData(), getCachedBranch(activeServiceId, inv.branch_id)), getCachedFirma(activeServiceId, inv.firma_id));
+      return invoiceDocumentData(inv, items, cdFaktury, dph.vatPayer, undefined, souvisejici);
     },
     [loadItemsFor, dph.vatPayer],
   );
@@ -1385,6 +1400,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           customerDic: z.dic || undefined,
           customerAddress: z.address || undefined,
           branchId: p.branchId,
+          firmaId: p.firmaId,
           items: p.polozky,
         },
         { vazby: p.vazby, zakazky: p.zakazky, ulozeno: false, poznamka: p.poznamka },
@@ -1436,6 +1452,18 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           onIssue={issueFromEditor}
           onCancel={leaveEditor}
           souhrn={editorSouhrn}
+          vyberFirmy={firmy.length > 0 && !editorInvoice.number?.trim() ? (
+            <VyberFirmy
+              firmy={firmy}
+              hodnota={editorInvoice.firma_id}
+              nazevHlavni={safeLoadCompanyData().name}
+              ariaLabel="Firma faktury"
+              onZmena={(firmaId) => {
+                const cdNova = companyDataForFirma(companyDataForBranch(safeLoadCompanyData(), getCachedBranch(activeServiceId, editorInvoice.branch_id)), getCachedFirma(activeServiceId, firmaId));
+                setEditorInvoice({ ...editorInvoice, firma_id: firmaId, ...dodavatelZFirmy(cdNova) });
+              }}
+            />
+          ) : undefined}
         />
         {confirmDialog}
       </>

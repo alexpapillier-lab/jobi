@@ -41,6 +41,8 @@ export type SouhrnnaFakturaPrefill = {
   poznamka: string;
   /** Pobočka, když jsou všechny vybrané zakázky z jedné. */
   branchId: string | null;
+  /** Firma vybraných zakázek (vždy jedna – víc firem na jedné faktuře nejde). */
+  firmaId: string | null;
 };
 
 /** Dotaz `in (…)` po dávkách – dlouhá URL s tisícem id by PostgREST odmítl. */
@@ -214,8 +216,12 @@ export function SouhrnnaFakturaDialog({
 
   /* Jeden objekt pro daný výběr: rodič podle něj pozná dvojklik na
      Vytvořit a editor neotevře podruhé (viz Invoices.otevritSouhrnnou). */
+  /* Faktura je doklad jedné firmy (IČO): zakázky různých firem se na jednu
+     fakturu dát nesmí. */
+  const ruzneFirmy = useMemo(() => new Set(zaskrtnute.map((k) => k.zakazka.firmaId ?? "")).size > 1, [zaskrtnute]);
   const prefill = useMemo<SouhrnnaFakturaPrefill | null>(() => {
     if (!zakaznik || !obdobi || zaskrtnute.length === 0) return null;
+    if (new Set(zaskrtnute.map((k) => k.zakazka.firmaId ?? "")).size > 1) return null;
     const pobocky = new Set(zaskrtnute.map((k) => k.zakazka.branchId));
     return {
       zakaznik,
@@ -224,6 +230,7 @@ export function SouhrnnaFakturaDialog({
       zakazky: zaskrtnute.map((k) => ({ id: k.zakazka.id, code: k.zakazka.code })),
       poznamka: poznamkaSouhrnu(obdobi, zaskrtnute.length),
       branchId: pobocky.size === 1 ? [...pobocky][0] : null,
+      firmaId: zaskrtnute[0]?.zakazka.firmaId ?? null,
     };
   }, [zakaznik, obdobi, zaskrtnute, polozky]);
 
@@ -431,11 +438,16 @@ export function SouhrnnaFakturaDialog({
               "Nic není vybráno"
             )}
           </div>
+          {ruzneFirmy && (
+            <div role="alert" data-testid="souhrnna-ruzne-firmy" style={{ color: "var(--danger-text)", fontSize: "var(--text-sm)" }}>
+              Vybrané zakázky patří různým firmám. Jedna faktura může být jen za jednu firmu – vyberte zakázky jedné firmy.
+            </div>
+          )}
           <div style={{ display: "flex", gap: "var(--space-2)" }}>
             <Button variant="ghost" onClick={onClose}>
               Zrušit
             </Button>
-            <Button data-tour="souhrnna-vytvorit" variant="primary" onClick={vytvorit} disabled={zaskrtnute.length === 0 || nacitam || !!chyba}>
+            <Button data-tour="souhrnna-vytvorit" variant="primary" onClick={vytvorit} disabled={zaskrtnute.length === 0 || nacitam || !!chyba || ruzneFirmy}>
               Vytvořit fakturu
             </Button>
           </div>

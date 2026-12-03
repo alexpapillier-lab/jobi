@@ -59,6 +59,8 @@ export type OrdersProps = {
     customerDic?: string;
     customerAddress?: string;
     branchId?: string | null;
+    /** Firma (IČO) zakázky – faktura vyjde na ni. */
+    firmaId?: string | null;
     items?: { name: string; qty: number; unit: string; unit_price: number; vat_rate: number }[];
   }) => void;
   /** When ticket already has an invoice, open that invoice (navigate to Faktury and open editor). */
@@ -127,6 +129,8 @@ export type TicketEx = Ticket & {
   version?: number; // optimistic locking version
   /** Pobočka, kde zakázka leží (null = bez pobočky / starší záznam). */
   branchId?: string | null;
+  /** Firma (IČO) na dokladech zakázky; null = hlavní firma servisu. */
+  firmaId?: string | null;
   /**
    * Má řádek všechny sloupce (detail), nebo jen ty pro seznam?
    *
@@ -182,6 +186,8 @@ export type NewOrderDraft = {
   diagnosticPhotosBefore?: string[]; // data URLs – fotky při příjmu (před vytvořením zakázky)
   /** Pobočka nové zakázky; bez hodnoty se použije aktivní / domovská / výchozí. */
   branchId?: string | null;
+  /** Firma nových zakázek; null / bez hodnoty = hlavní firma. */
+  firmaId?: string | null;
   /** Rezervace z webu, ze které zakázka vzniká – po založení se označí jako převedená. */
   rezervaceId?: string;
   /** Objednávka z webu (web_objednavky), ze které zakázka vzniká – po založení se převede (webhook order.converted). */

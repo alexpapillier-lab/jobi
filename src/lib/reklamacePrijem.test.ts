@@ -48,6 +48,7 @@ const zakazka = (o: Partial<ZakazkaProReklamaci> = {}): ZakazkaProReklamaci => (
 const reklamace = (o: Partial<WarrantyClaimRow> = {}): WarrantyClaimRow => ({
   id: "w-1",
   service_id: "s-1",
+  firma_id: null,
   branch_id: "b-1",
   source_ticket_id: "t-1",
   code: "R26000007",

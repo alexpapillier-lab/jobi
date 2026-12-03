@@ -34,6 +34,7 @@ function zakazka(o: Partial<ZakazkaProSouhrn> = {}): ZakazkaProSouhrn {
   n += 1;
   return {
     id: `t${n}`,
+    firmaId: null,
     code: `SRV26${String(n).padStart(6, "0")}`,
     status: "done",
     createdAt: "2026-09-01T08:00:00",

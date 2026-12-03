@@ -1,0 +1,240 @@
+/**
+ * Více firem (právních subjektů) v jednom servisu – migrace 20261203190000.
+ *
+ * Hlavní firma jsou dál Údaje firmy v Nastavení (`firmaId = null`). Další
+ * firmy jsou v tabulce `firmy` a zakázka, reklamace i faktura nesou
+ * `firma_id`. Doklady skládají údaje ve vrstvách: firma servisu → pobočka
+ * (adresa provozovny, telefon) → firma zakázky (název, IČO, DIČ, sídlo, účet).
+ *
+ * Servis bez dalších firem se nechová nijak jinak než dřív.
+ */
+import { useEffect, useState } from "react";
+import { supabase } from "./supabaseClient";
+import type { CompanyData } from "./companyData";
+
+export type Firma = {
+  id: string;
+  serviceId: string;
+  nazev: string;
+  /** Zkratka do čísla faktury (FV + kód), A–Z, nejvýš 3. */
+  kod: string;
+  ico: string;
+  dic: string;
+  adresaUlice: string;
+  adresaMesto: string;
+  adresaPsc: string;
+  email: string;
+  telefon: string;
+  bankAccount: string;
+  iban: string;
+  swift: string;
+  /** RRRR-MM-DD, od kdy firma doklady vystavuje; prázdné = bez omezení. */
+  platnaOd: string;
+  archivovana: boolean;
+  poradi: number;
+};
+
+export type FirmaInput = Omit<Firma, "id" | "serviceId" | "poradi" | "archivovana"> & { id?: string; poradi?: number; archivovana?: boolean };
+
+const str = (v: unknown): string => (typeof v === "string" ? v : "");
+
+export function mapFirma(r: Record<string, unknown>): Firma {
+  return {
+    id: String(r.id),
+    serviceId: String(r.service_id),
+    nazev: str(r.nazev),
+    kod: str(r.kod),
+    ico: str(r.ico),
+    dic: str(r.dic),
+    adresaUlice: str(r.adresa_ulice),
+    adresaMesto: str(r.adresa_mesto),
+    adresaPsc: str(r.adresa_psc),
+    email: str(r.email),
+    telefon: str(r.telefon),
+    bankAccount: str(r.bank_account),
+    iban: str(r.iban),
+    swift: str(r.swift),
+    platnaOd: str(r.platna_od),
+    archivovana: r.archivovana === true,
+    poradi: typeof r.poradi === "number" ? r.poradi : 0,
+  };
+}
+
+/** Zkratka firmy: velká písmena bez diakritiky, nejvýš 3. */
+export function normalizujKodFirmy(raw: string): string {
+  return raw.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3);
+}
+
+/** Řada faktur firmy: „FV“ + kód („FVB“). Hlavní firma má řadu beze změny. */
+export function prefixFaktury(prefixDruhu: string, firma: Pick<Firma, "kod"> | null | undefined): string {
+  return firma?.kod ? `${prefixDruhu}${firma.kod}` : prefixDruhu;
+}
+
+/** Chyby formuláře firmy; prázdný objekt = v pořádku. */
+export function chybyFirmy(f: Pick<FirmaInput, "nazev" | "kod" | "ico">, ostatniKody: string[]): Partial<Record<"nazev" | "kod" | "ico", string>> {
+  const out: Partial<Record<"nazev" | "kod" | "ico", string>> = {};
+  if (!f.nazev.trim()) out.nazev = "Chybí název firmy.";
+  const kod = normalizujKodFirmy(f.kod);
+  if (!kod) out.kod = "Zkratka je povinná (1–3 písmena), dává se do čísla faktury.";
+  else if (ostatniKody.includes(kod)) out.kod = "Tuhle zkratku už má jiná firma.";
+  if (f.ico.trim() && !/^\d{8}$/.test(f.ico.replace(/\s/g, ""))) out.ico = "IČO má 8 číslic.";
+  return out;
+}
+
+/**
+ * Údaje pro doklad: firma zakázky přepíše název, IČO, DIČ a účet; sídlo
+ * jen když je vyplněné (jinak zůstane adresa pobočky / servisu). Telefon
+ * a e-mail přepíše jen vyplněné – zákazník volá do prodejny.
+ */
+export function companyDataForFirma<T extends CompanyData | Record<string, unknown>>(cd: T, firma: Firma | null | undefined): T {
+  if (!firma) return cd;
+  const out: Record<string, unknown> = { ...(cd as Record<string, unknown>) };
+  out.name = firma.nazev;
+  // Jiné IČO = jiný subjekt; IČO a DIČ hlavní firmy by na dokladu byly špatně i prázdné.
+  out.ico = firma.ico;
+  out.dic = firma.dic;
+  out.bankAccount = firma.bankAccount;
+  out.iban = firma.iban;
+  out.swift = firma.swift;
+  if (firma.adresaUlice.trim() || firma.adresaMesto.trim() || firma.adresaPsc.trim()) {
+    out.addressStreet = firma.adresaUlice;
+    out.addressCity = firma.adresaMesto;
+    out.addressZip = firma.adresaPsc;
+  }
+  if (firma.telefon.trim()) out.phone = firma.telefon;
+  if (firma.email.trim()) out.email = firma.email;
+  return out as T;
+}
+
+export async function nactiFirmy(serviceId: string): Promise<{ firmy: Firma[]; error?: string }> {
+  if (!supabase) return { firmy: [] };
+  const { data, error } = await (supabase.from("firmy") as any)
+    .select("*")
+    .eq("service_id", serviceId)
+    .order("poradi", { ascending: true })
+    .order("created_at", { ascending: true });
+  if (error) {
+    // Starší databáze tabulku nezná – aplikace se chová jako s jednou firmou.
+    return { firmy: [], error: String(error.message ?? error) };
+  }
+  return { firmy: ((data ?? []) as Record<string, unknown>[]).map(mapFirma) };
+}
+
+function lidskaChyba(msg: string): string {
+  if (/firmy_service_id_kod_key|duplicate key/i.test(msg)) return "Tuhle zkratku už má jiná firma.";
+  if (/foreign key|violates foreign key/i.test(msg)) return "Firma už má zakázky nebo doklady – smazat ji nejde, můžete ji archivovat.";
+  if (/row-level security/i.test(msg)) return "Firmy může měnit jen majitel nebo správce servisu.";
+  if (/kod_check/i.test(msg)) return "Zkratka smí mít jen velká písmena A–Z, nejvýš tři.";
+  return msg;
+}
+
+export async function ulozFirmu(serviceId: string, f: FirmaInput): Promise<{ firma?: Firma; error?: string }> {
+  if (!supabase) return { error: "Supabase není k dispozici" };
+  const n = (v: string) => v.trim() || null;
+  const row: Record<string, unknown> = {
+    service_id: serviceId,
+    nazev: f.nazev.trim(),
+    kod: normalizujKodFirmy(f.kod),
+    ico: f.ico.replace(/\s/g, "") || null,
+    dic: n(f.dic.toUpperCase()),
+    adresa_ulice: n(f.adresaUlice),
+    adresa_mesto: n(f.adresaMesto),
+    adresa_psc: n(f.adresaPsc),
+    email: n(f.email),
+    telefon: n(f.telefon),
+    bank_account: n(f.bankAccount),
+    iban: f.iban.replace(/\s/g, "").toUpperCase() || null,
+    swift: n(f.swift.toUpperCase()),
+    platna_od: f.platnaOd || null,
+  };
+  if (typeof f.archivovana === "boolean") row.archivovana = f.archivovana;
+  if (typeof f.poradi === "number") row.poradi = f.poradi;
+  if (f.id) row.id = f.id;
+  const { data, error } = await (supabase.from("firmy") as any).upsert(row, { onConflict: "id" }).select("*").single();
+  if (error) return { error: lidskaChyba(String(error.message ?? error)) };
+  return { firma: mapFirma(data as Record<string, unknown>) };
+}
+
+export async function archivujFirmu(id: string, archivovana: boolean): Promise<{ error?: string }> {
+  if (!supabase) return { error: "Supabase není k dispozici" };
+  const { error } = await (supabase.from("firmy") as any).update({ archivovana }).eq("id", id);
+  return error ? { error: lidskaChyba(String(error.message ?? error)) } : {};
+}
+
+export async function smazFirmu(id: string): Promise<{ error?: string }> {
+  if (!supabase) return { error: "Supabase není k dispozici" };
+  const { error } = await (supabase.from("firmy") as any).delete().eq("id", id);
+  return error ? { error: lidskaChyba(String(error.message ?? error)) } : {};
+}
+
+/** Firma zakázky / reklamace; null = hlavní firma. */
+export async function nastavFirmuZakazky(tabulka: "tickets" | "warranty_claims", id: string, firmaId: string | null): Promise<{ error?: string }> {
+  if (!supabase) return { error: "Supabase není k dispozici" };
+  const { error } = await (supabase.from(tabulka) as any).update({ firma_id: firmaId }).eq("id", id);
+  return error ? { error: lidskaChyba(String(error.message ?? error)) } : {};
+}
+
+// ---------------------------------------------------------------------------
+// Synchronní cache pro skládání dokladů (stejně jako pobočky v branches.ts).
+
+let cache = new Map<string, Firma[]>();
+const UDALOST = "jobi:firmy";
+
+export function setCachedFirmy(serviceId: string, firmy: Firma[]): void {
+  cache = new Map(cache);
+  cache.set(serviceId, firmy);
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(UDALOST, { detail: { serviceId } }));
+}
+
+export function getCachedFirma(serviceId: string | null | undefined, firmaId: string | null | undefined): Firma | null {
+  if (!serviceId || !firmaId) return null;
+  return cache.get(serviceId)?.find((f) => f.id === firmaId) ?? null;
+}
+
+export function getCachedFirmy(serviceId: string | null | undefined): Firma[] {
+  if (!serviceId) return [];
+  return cache.get(serviceId) ?? [];
+}
+
+/**
+ * Firmy servisu s živou aktualizací. Plní i synchronní cache pro doklady,
+ * takže stačí, aby hook běžel někde nahoře (App).
+ */
+export function useFirmy(serviceId: string | null): { firmy: Firma[]; nacteno: boolean; obnov: () => void } {
+  const [firmy, setFirmy] = useState<Firma[]>(() => getCachedFirmy(serviceId));
+  const [nacteno, setNacteno] = useState(false);
+  const [verze, setVerze] = useState(0);
+
+  useEffect(() => {
+    if (!serviceId || !supabase) { setFirmy([]); setNacteno(true); return; }
+    let zruseno = false;
+    const nacti = () => void nactiFirmy(serviceId).then(({ firmy: f }) => {
+      if (zruseno) return;
+      setCachedFirmy(serviceId, f);
+      setFirmy(f);
+      setNacteno(true);
+    });
+    nacti();
+    const kanal = supabase
+      .channel(`firmy:${serviceId}:${Math.random().toString(36).slice(2, 8)}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "firmy", filter: `service_id=eq.${serviceId}` }, () => nacti())
+      .subscribe();
+    const zJinehoMista = (e: Event) => {
+      const d = (e as CustomEvent<{ serviceId?: string }>).detail;
+      if (d?.serviceId === serviceId) setFirmy(getCachedFirmy(serviceId));
+    };
+    window.addEventListener(UDALOST, zJinehoMista);
+    return () => {
+      zruseno = true;
+      window.removeEventListener(UDALOST, zJinehoMista);
+      try { supabase?.removeChannel(kanal); } catch { /* ignore */ }
+    };
+  }, [serviceId, verze]);
+
+  return { firmy, nacteno, obnov: () => setVerze((v) => v + 1) };
+}
+
+/** Popisek firmy do výběru: „Název (IČO …)“. */
+export function popisFirmy(f: Pick<Firma, "nazev" | "ico" | "archivovana">): string {
+  return `${f.nazev}${f.ico ? ` (IČO ${f.ico})` : ""}${f.archivovana ? " – archivovaná" : ""}`;
+}

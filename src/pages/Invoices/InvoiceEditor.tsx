@@ -44,6 +44,7 @@ export function InvoiceEditor({
   onIssue,
   onCancel,
   souhrn,
+  vyberFirmy,
 }: {
   invoice: Partial<Invoice>;
   setInvoice: (i: Partial<Invoice>) => void;
@@ -63,6 +64,8 @@ export function InvoiceEditor({
   onCancel: () => void;
   /** Souhrnná faktura: zakázky, které doklad kryje (jen informace, v editoru se nemění). */
   souhrn?: { zakazky: { id: string; code: string | null }[] } | null;
+  /** Výběr firmy (IČO) dokladu – jen když má servis víc firem a doklad ještě nemá číslo. */
+  vyberFirmy?: React.ReactNode;
 }) {
   const isDraft = (invoice.status || "draft") === "draft";
   const kind = asKind(invoice);
@@ -376,6 +379,12 @@ export function InvoiceEditor({
           </Collapsible>
 
           {/* Dodavatel */}
+          {vyberFirmy && (
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: "var(--text-sm)", color: "var(--muted)" }}>
+              <span>Firma dokladu:</span>
+              {vyberFirmy}
+            </div>
+          )}
           <Collapsible title="Dodavatel" summary={invoice.supplier_name || "Údaje z nastavení servisu"} defaultOpen={false}>
             <Field label="Název" value={invoice.supplier_name || ""} onChange={(v) => updateField("supplier_name", v)} />
             <FieldGrid>

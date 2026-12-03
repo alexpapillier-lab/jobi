@@ -40,6 +40,7 @@ import { dniBezZmenyJinde, stitekUmisteni, umisteniZakazky, type Zasilka } from 
 import { ensurePortalToken, portalUrl } from "../lib/portal";
 import { useBranches, filterByBranch } from "../context/BranchContext";
 import { companyDataForBranch, getCachedBranch, setTicketBranch, type Branch } from "../lib/branches";
+import { companyDataForFirma, getCachedFirma, nastavFirmuZakazky, useFirmy } from "../lib/firmy";
 import { BranchPickerDialog } from "../components/orders/BranchPickerDialog";
 import {
   reserveForRepair,
@@ -339,6 +340,9 @@ export default function Orders({
 
   // Cloud mode only: show only cloud tickets
   const { activeBranchId, isMulti: hasBranches, branches, branchById, branchForNew } = useBranches();
+  /* Další firmy (IČO) servisu – výběr u zakázky a doklady na firmu zakázky. */
+  const { firmy } = useFirmy(activeServiceId);
+  const nazevHlavniFirmy = safeLoadCompanyData().name;
   const [moveBranchOpen, setMoveBranchOpen] = useState(false);
   const tickets = useMemo(() => filterByBranch(cloudTickets, activeBranchId), [cloudTickets, activeBranchId]);
 
@@ -903,7 +907,7 @@ export default function Orders({
       const config = await loadDocumentsConfigFromDB(activeServiceId);
       if (config?.autoPrint?.prijetiReklamaceOnCreate && activeServiceId) {
         const zdrojKod = claim.source_ticket_id ? (cloudTicketsRef.current.find((t) => t.id === claim.source_ticket_id)?.code ?? "") : "";
-        const data = claimDocumentData(claim, companyDataForBranch(safeLoadCompanyData(), getCachedBranch(activeServiceId, claim.branch_id)), zdrojKod);
+        const data = claimDocumentData(claim, companyDataForFirma(companyDataForBranch(safeLoadCompanyData(), getCachedBranch(activeServiceId, claim.branch_id)), getCachedFirma(activeServiceId, claim.firma_id)), zdrojKod);
         if (isWeb()) await runWebDocument("print", "prijemka_reklamace", activeServiceId, data);
         else await runDesktopDocument("print", "prijemka_reklamace", activeServiceId, data, `prijemka-reklamace-${claim.code}.pdf`);
       }
@@ -1137,6 +1141,31 @@ export default function Orders({
     odlozenaDiagnostikaRef,
     odlozenaSlevaRef,
   });
+
+  /* Změna firmy (IČO) u zakázky nebo reklamace. Už vytištěné doklady a
+     vystavená faktura zůstávají na původní firmu – proto potvrzení. */
+  const zmenFirmu = useCallback((druh: "zakazka" | "reklamace", id: string, firmaId: string | null) => {
+    const nazev = firmaId ? (firmy.find((f) => f.id === firmaId)?.nazev ?? "vybraná firma") : (nazevHlavniFirmy || "hlavní firma");
+    const maFakturu = druh === "zakazka" && !!invoiceIdByTicketId[id];
+    if (!window.confirm(`Převést ${druh === "zakazka" ? "zakázku" : "reklamaci"} na firmu „${nazev}“?\n\nNové doklady vyjdou na tuto firmu. Co už je vytištěné${maFakturu ? " a vystavená faktura" : ""}, zůstává na původní firmu.`)) return;
+    if (druh === "zakazka") {
+      const prev = cloudTicketsRef.current.find((t) => t.id === id)?.firmaId ?? null;
+      setCloudTickets((list) => list.map((x) => (x.id === id ? { ...x, firmaId } : x)));
+      void nastavFirmuZakazky("tickets", id, firmaId).then((res) => {
+        if (!res.error) { showToast(`Zakázka převedena na firmu ${nazev}.`, "success"); return; }
+        setCloudTickets((list) => list.map((x) => (x.id === id ? { ...x, firmaId: prev } : x)));
+        showToast(`Změna firmy se nepodařila: ${res.error}`, "error");
+      });
+    } else {
+      const prev = cloudClaims.find((c) => c.id === id)?.firma_id ?? null;
+      setCloudClaims((list) => list.map((c) => (c.id === id ? { ...c, firma_id: firmaId } : c)));
+      void nastavFirmuZakazky("warranty_claims", id, firmaId).then((res) => {
+        if (!res.error) { showToast(`Reklamace převedena na firmu ${nazev}.`, "success"); return; }
+        setCloudClaims((list) => list.map((c) => (c.id === id ? { ...c, firma_id: prev } : c)));
+        showToast(`Změna firmy se nepodařila: ${res.error}`, "error");
+      });
+    }
+  }, [firmy, nazevHlavniFirmy, invoiceIdByTicketId, cloudClaims, setCloudClaims]);
 
   const setClaimStatus = async (claimId: string, next: string) => {
     const prev = cloudClaims.find((c) => c.id === claimId);
@@ -1947,7 +1976,8 @@ export default function Orders({
       });
       const pobocka = branchById(claim.branch_id) ?? branchForNew;
       zalozeno = await createTicketAction({
-        newDraft: draft,
+        // Placená oprava z reklamace patří stejné firmě jako reklamace.
+        newDraft: { ...draft, firmaId: claim.firma_id ?? null },
         branch: pobocka ? { id: pobocka.id, code: pobocka.code } : null,
         customerMatchDecision: claim.customer_id ? "accepted" : "undecided",
         onSuccess: async (tickets) => {
@@ -2031,7 +2061,7 @@ export default function Orders({
     const zaruka = docType === "vydejka_reklamace" ? zarucniDobaProTisk(sid) : undefined;
     const data = claimDocumentData(
       claim,
-      companyDataForBranch(safeLoadCompanyData(), getCachedBranch(sid, claim.branch_id)),
+      companyDataForFirma(companyDataForBranch(safeLoadCompanyData(), getCachedBranch(sid, claim.branch_id)), getCachedFirma(sid, claim.firma_id)),
       original?.code ?? "",
       docType === "vydejka_reklamace" ? { warrantyMonths: zaruka?.months, warrantyDays: zaruka?.days, releasedAt: new Date().toISOString() } : undefined
     );
@@ -2170,6 +2200,8 @@ export default function Orders({
         hasBranches={hasBranches}
         branches={branches}
         branchForNew={branchForNew}
+        firmy={firmy}
+        nazevHlavniFirmy={nazevHlavniFirmy}
         closeNewOrder={closeNewOrder}
         discardNewOrder={discardNewOrder}
         createTicket={createTicket}
@@ -2261,6 +2293,9 @@ export default function Orders({
             hasBranches={hasBranches}
             branchById={branchById}
             setMoveBranchOpen={setMoveBranchOpen}
+            firmy={firmy}
+            nazevHlavniFirmy={nazevHlavniFirmy}
+            onZmenaFirmy={zmenFirmu}
             onOpenCustomer={onOpenCustomer}
             saveClaimChanges={saveClaimChanges}
             setIsEditingClaim={setIsEditingClaim}
@@ -2559,6 +2594,8 @@ export default function Orders({
         hasBranches={hasBranches}
         branches={branches}
         branchForNew={branchForNew}
+        firmy={firmy}
+        nazevHlavniFirmy={nazevHlavniFirmy}
         cloudTickets={cloudTickets}
         searchCustomers={searchCustomers}
         customerPhoneRequired={uiCfg.orders.customerPhoneRequired}
