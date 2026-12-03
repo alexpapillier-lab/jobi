@@ -8,7 +8,8 @@
  *   1) Build zapíše otisk (`__JOBI_BUILD__`, viz vite.config.ts) do kódu
  *      i do `version.json` vedle index.html. Aplikace ho jednou za čas a
  *      při návratu do okna porovná se svým.
- *   2) Když je na serveru novější, obnoví se sama – ale jen v klidné
+ *   2) Když je na serveru novější a její hlavní skript se opravdu stáhne
+ *      jako JavaScript (novaVerzeJeKompletni), obnoví se sama – ale jen v klidné
  *      chvíli: záložka je schovaná, nebo uživatel pár minut nic nedělal,
  *      není otevřený žádný dialog (detail zakázky, nová zakázka…) a fronta
  *      neuložených změn je prázdná. Jinak visí nenápadná lišta „Obnovit“.
@@ -55,6 +56,36 @@ export async function nactiNasazenyBuild(base = import.meta.env.BASE_URL): Promi
     return typeof j.build === "string" && j.build ? j.build : null;
   } catch {
     return null;
+  }
+}
+
+/** Hlavní skript appky z index.html (`/servis/static/index-….js`); null, když tam není. */
+export function hlavniSkriptZIndexu(html: string): string | null {
+  const m = html.match(/<script[^>]*type="module"[^>]*src="([^"]+)"/i) ?? html.match(/<script[^>]*src="([^"]+)"[^>]*type="module"/i);
+  return m ? m[1] : null;
+}
+
+/**
+ * Je nová verze opravdu celá na serveru? Stáhne nový index.html a jeho hlavní
+ * skript a ověří, že přišel JavaScript, ne náhradní HTML stránka.
+ *
+ * 2. 12. 2026 se po nasazení otevřené záložky obnovily ve chvíli, kdy jim
+ * server místo skriptu vrátil HTML; prohlížeč si ho uložil a zůstalo prázdné
+ * okno. Teď se obnovuje, až když tahle kontrola projde – a `cache: "reload"`
+ * zároveň uloží do mezipaměti správný soubor.
+ */
+export async function novaVerzeJeKompletni(base = import.meta.env.BASE_URL): Promise<boolean> {
+  try {
+    const koren = base.endsWith("/") ? base : `${base}/`;
+    const r = await fetch(`${koren}?v=${Date.now()}`, { cache: "no-store", credentials: "omit" });
+    if (!r.ok) return false;
+    const skript = hlavniSkriptZIndexu(await r.text());
+    if (!skript) return false;
+    const js = await fetch(skript, { cache: "reload", credentials: "omit" });
+    const typ = js.headers.get("content-type") ?? "";
+    return js.ok && /javascript/i.test(typ);
+  } catch {
+    return false;
   }
 }
 
@@ -140,6 +171,8 @@ export function useAktualizaceWebu(stranka: () => string): { novaVerze: boolean;
       posledniKontrola.current = ted;
       const build = await nactiNasazenyBuild();
       if (zruseno || !build || build === AKTUALNI_BUILD) return;
+      // Nasazení ještě nemusí být celé venku – jinak se zkusí při další kontrole.
+      if (!(await novaVerzeJeKompletni()) || zruseno) return;
       setNovaVerze(true);
     };
 
