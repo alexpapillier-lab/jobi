@@ -22,7 +22,7 @@ export type UIConfig = {
   app: { fabNewOrderEnabled: boolean; uiScale: number; postupZakazky?: boolean };
   sidebar: { position: "left" | "right" | "bottom" };
   home: { orderFilters: { selectedQuickStatusFilters: string[] } };
-  orders: { displayMode: DisplayMode; pageSize: number; customerPhoneRequired: boolean; statusGroupedOrder?: string[]; zvyrazneniStavu?: ZvyrazneniStavu };
+  orders: { displayMode: DisplayMode; pageSize: number; customerPhoneRequired: boolean; statusGroupedOrder?: string[]; zvyrazneniStavu?: ZvyrazneniStavu; rucniPoradi?: boolean };
 };
 export type OpenTicketIntent = {
   ticketId: string;

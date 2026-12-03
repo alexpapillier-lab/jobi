@@ -5,6 +5,7 @@ import type { StatusMeta } from "../../state/StatusesStore";
 import { type TicketCardData, computeFinalPrice, korunami } from "./types";
 import { WrenchIcon } from "./icons";
 import { TicketCode, TicketCustomer, TicketDate, TicketDevice, TicketStitky } from "./fields";
+import { seraditSkupinu, useTahRadku, type RucniPoradiSkupin } from "./RucniPoradi";
 import { promenneOvladani, promenneRadku, stylStavu, type StylStavu, type ZvyrazneniStavu } from "../../lib/zvyrazneniStavu";
 
 export type ClaimLike = {
@@ -32,6 +33,8 @@ type Props = {
   smsUnreadByTicketId?: Record<string, number>;
   /** Jak výrazně se propíše barva stavu do řádku. */
   zvyrazneni?: ZvyrazneniStavu;
+  /** Ruční pořadí uvnitř stavů; zakázky i reklamace se řadí společně podle id. */
+  rucniPoradi?: RucniPoradiSkupin;
 };
 
 const smsBadge = (n: number) =>
@@ -256,7 +259,9 @@ export function CombinedStatusGrouped({
   customOrder,
   smsUnreadByTicketId = {},
   zvyrazneni = "jemne",
+  rucniPoradi,
 }: Props) {
+  const obal = useTahRadku(rucniPoradi);
   const groups = useMemo(() => {
     const items: Item[] = [
       ...tickets.map((t) => ({ type: "ticket" as const, data: t })),
@@ -276,7 +281,8 @@ export function CombinedStatusGrouped({
         .filter((it) => normalizeStatus(it.data.status) === s.key)
         .sort((a, b) => itemCreatedAtMs(b) - itemCreatedAtMs(a));
       if (matching.length > 0) {
-        result.push({ status: s, items: matching });
+        const serazene = seraditSkupinu(rucniPoradi, s.key, matching.map((it) => ({ it, id: it.data.id, createdMs: itemCreatedAtMs(it) })));
+        result.push({ status: s, items: serazene.map((x) => x.it) });
       }
     }
 
@@ -296,7 +302,7 @@ export function CombinedStatusGrouped({
     }
 
     return result;
-  }, [tickets, claims, statuses, normalizeStatus, customOrder]);
+  }, [tickets, claims, statuses, normalizeStatus, customOrder, rucniPoradi]);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
@@ -327,7 +333,7 @@ export function CombinedStatusGrouped({
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingLeft: 6, borderLeft: `3px solid ${color}25` }}>
-              {groupItems.map((it) =>
+              {groupItems.map((it, index) => obal(status.key, groupItems.map((x) => x.data.id), index,
                 it.type === "ticket" ? (
                   <TicketRow
                     key={`t-${it.data.id}`}
@@ -350,7 +356,7 @@ export function CombinedStatusGrouped({
                     printButton={printButtonForClaim(it.data)}
                   />
                 )
-              )}
+              ))}
             </div>
           </div>
         );

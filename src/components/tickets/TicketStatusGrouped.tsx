@@ -5,6 +5,7 @@ import type { StatusMeta } from "../../state/StatusesStore";
 import { type TicketCardData, computeFinalPrice, korunami } from "./types";
 import { TicketCode, TicketCustomer, TicketDate, TicketDevice, TicketStitky } from "./fields";
 import { WrenchIcon } from "./icons";
+import { seraditSkupinu, useTahRadku, type RucniPoradiSkupin } from "./RucniPoradi";
 import { promenneOvladani, promenneRadku, stylStavu, type StylStavu, type ZvyrazneniStavu } from "../../lib/zvyrazneniStavu";
 
 type Props = {
@@ -18,6 +19,8 @@ type Props = {
   smsUnreadByTicketId?: Record<string, number>;
   /** Jak výrazně se propíše barva stavu do řádku. */
   zvyrazneni?: ZvyrazneniStavu;
+  /** Ruční pořadí uvnitř stavů (Nastavení → Rozhraní); bez něj výchozí řazení. */
+  rucniPoradi?: RucniPoradiSkupin;
 };
 
 const smsBadge = (n: number) =>
@@ -137,7 +140,8 @@ function GroupedCard({
   );
 }
 
-export function TicketStatusGrouped({ tickets, statuses, normalizeStatus, onClickDetail, statusPickerFor, printButtonFor, customOrder, smsUnreadByTicketId = {}, zvyrazneni = "jemne" }: Props) {
+export function TicketStatusGrouped({ tickets, statuses, normalizeStatus, onClickDetail, statusPickerFor, printButtonFor, customOrder, smsUnreadByTicketId = {}, zvyrazneni = "jemne", rucniPoradi }: Props) {
+  const obal = useTahRadku(rucniPoradi);
   const groups = useMemo(() => {
     const result: { status: StatusMeta; tickets: TicketCardData[] }[] = [];
     const unassigned: TicketCardData[] = [];
@@ -151,7 +155,7 @@ export function TicketStatusGrouped({ tickets, statuses, normalizeStatus, onClic
     for (const s of orderedStatuses) {
       const matching = tickets.filter((t) => normalizeStatus(t.status) === s.key);
       if (matching.length > 0) {
-        result.push({ status: s, tickets: matching });
+        result.push({ status: s, tickets: seraditSkupinu(rucniPoradi, s.key, matching.map((t) => ({ ...t, createdMs: new Date(t.createdAt || 0).getTime() || 0 }))) });
       }
     }
 
@@ -170,13 +174,14 @@ export function TicketStatusGrouped({ tickets, statuses, normalizeStatus, onClic
     }
 
     return result;
-  }, [tickets, statuses, normalizeStatus, customOrder]);
+  }, [tickets, statuses, normalizeStatus, customOrder, rucniPoradi]);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       {groups.map(({ status, tickets: groupTickets }) => {
         const color = status.bg || "var(--muted)";
         const stav = stylStavu(status.bg, zvyrazneni, status.isFinal);
+        const ids = groupTickets.map((t) => t.id);
         return (
           <div key={status.key}>
             {/* Status section header */}
@@ -203,9 +208,9 @@ export function TicketStatusGrouped({ tickets, statuses, normalizeStatus, onClic
 
             {/* Tickets in this group */}
             <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingLeft: 6, borderLeft: `3px solid ${color}25` }}>
-              {groupTickets.map((t) => {
+              {groupTickets.map((t, index) => {
                 const currentStatus = normalizeStatus(t.status);
-                return (
+                return obal(status.key, ids, index,
                   <GroupedCard
                     key={t.id}
                     ticket={t}
@@ -216,7 +221,7 @@ export function TicketStatusGrouped({ tickets, statuses, normalizeStatus, onClic
                     statusPicker={statusPickerFor(t, currentStatus)}
                     printButton={printButtonFor(t)}
                     smsUnread={smsUnreadByTicketId[t.id] ?? 0}
-                  />
+                  />,
                 );
               })}
             </div>

@@ -58,6 +58,7 @@ export function safeLoadUIConfig(): UIConfig {
         // Bez tohohle řádku se volba z Nastavení sem nikdy nedostala a karty
         // dostaly vždy výchozí „jemné“ – „Výrazné“ i „Plné“ nedělaly nic.
         zvyrazneniStavu: jeZvyrazneni(parsed?.orders?.zvyrazneniStavu) ? parsed.orders.zvyrazneniStavu : VYCHOZI_ZVYRAZNENI,
+        rucniPoradi: parsed?.orders?.rucniPoradi === true,
       },
     };
   } catch {

@@ -64,6 +64,7 @@ import { ThemeLogo } from "../components/ThemeLogo";
 import { getVersion } from "@tauri-apps/api/app";
 import { useAppUpdate } from "../context/AppUpdateContext";
 import { useAuth } from "../auth/AuthProvider";
+import { zrusitVsechnoPoradi } from "../lib/poradiZakazek";
 
 
 /**
@@ -210,6 +211,8 @@ type UIConfig = {
     customerPhoneRequired: boolean;
     statusGroupedOrder?: string[];
     zvyrazneniStavu?: ZvyrazneniStavu;
+    /** Ruční pořadí zakázek uvnitř stavů (zobrazení Podle statusu). */
+    rucniPoradi?: boolean;
   };
   /** Zapnutý modul Faktury. Vypnout, pokud používáte vlastní fakturační systém. */
   invoicingEnabled?: boolean;
@@ -285,6 +288,7 @@ function safeLoadUIConfig(): UIConfig {
           : VYCHOZI_ZVYRAZNENI,
         customerPhoneRequired: typeof customerPhoneRequired === "boolean" ? customerPhoneRequired : d.orders.customerPhoneRequired,
         statusGroupedOrder: Array.isArray(parsed?.orders?.statusGroupedOrder) ? parsed.orders.statusGroupedOrder.filter((x: any) => typeof x === "string") : undefined,
+        rucniPoradi: parsed?.orders?.rucniPoradi === true,
       },
       invoicingEnabled: typeof invoicingEnabled === "boolean" ? invoicingEnabled : true,
     };
@@ -934,6 +938,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
   const hintZobrazeni = useSavedHint();
   const hintZvyrazneni = useSavedHint();
   const hintPoradi = useSavedHint();
+  const hintRucniPoradi = useSavedHint();
   const hintSidebar = useSavedHint();
   const hintModuly = useSavedHint();
   const hintStrankovani = useSavedHint();
@@ -2478,6 +2483,41 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                   </div>
                 );
               })()}
+            </Card>
+          )}
+
+          {uiCfg.orders?.displayMode === "status-grouped" && (
+            <Card>
+              <CardHeader title="Pořadí zakázek ve stavech" description="Jen pro vás – ostatní v týmu mají své vlastní pořadí." right={hintRucniPoradi.node} />
+              <SettingRows>
+                <SettingRow
+                  clickable
+                  dataTour="settings-rucni-poradi"
+                  label="Řadit zakázky ručně"
+                  description="Na počítači zakázku přetáhnete za úchyt ⋮⋮ vlevo, na telefonu šipkami. Nová zakázka, nebo zakázka přepnutá do stavu, se zařadí na konec."
+                  control={
+                    <input
+                      type="checkbox"
+                      checked={uiCfg.orders?.rucniPoradi === true}
+                      onChange={(e) => updateUi({ ...uiCfg, orders: { ...uiCfg.orders, rucniPoradi: e.target.checked } }, hintRucniPoradi)}
+                    />
+                  }
+                />
+              </SettingRows>
+              {uiCfg.orders?.rucniPoradi === true && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  style={{ marginTop: "var(--space-2)" }}
+                  onClick={() => {
+                    if (!window.confirm("Zapomenout ruční pořadí zakázek? Zakázky se seřadí zase od nejnovější.")) return;
+                    zrusitVsechnoPoradi();
+                    hintRucniPoradi.show();
+                  }}
+                >
+                  Zrušit ruční pořadí
+                </Button>
+              )}
             </Card>
           )}
         </>

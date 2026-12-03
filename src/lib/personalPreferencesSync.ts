@@ -22,6 +22,7 @@ import { supabase } from "./supabaseClient";
 import { STORAGE_KEYS } from "../constants/storageKeys";
 import { SHORTCUTS_CHANGED_EVENT } from "./keyboardShortcuts";
 import { THEME_PREFERENCE_STORAGE_KEY } from "../theme/ThemeProvider";
+import { KLIC_PORADI_ZAKAZEK, UDALOST_PORADI_ZAKAZEK } from "./poradiZakazek";
 
 /** Klíče v localStorage, které se sdílí. Přidat další stačí sem. */
 const SYNCED_KEYS = [
@@ -33,6 +34,8 @@ const SYNCED_KEYS = [
   THEME_PREFERENCE_STORAGE_KEY,
   STORAGE_KEYS.INVENTORY_DISPLAY_MODE,
   STORAGE_KEYS.KEYBOARD_SHORTCUTS,
+  // Ruční pořadí zakázek ve stavech – každý má své, ať ho má i na telefonu.
+  KLIC_PORADI_ZAKAZEK,
 ] as const;
 type SyncedKey = (typeof SYNCED_KEYS)[number];
 
@@ -44,6 +47,7 @@ const REFRESH_EVENT: Record<SyncedKey, string> = {
   [THEME_PREFERENCE_STORAGE_KEY]: "jobsheet:theme-changed",
   [STORAGE_KEYS.INVENTORY_DISPLAY_MODE]: "jobsheet:inventory-display-mode-changed",
   [STORAGE_KEYS.KEYBOARD_SHORTCUTS]: SHORTCUTS_CHANGED_EVENT,
+  [KLIC_PORADI_ZAKAZEK]: UDALOST_PORADI_ZAKAZEK,
 };
 
 /**

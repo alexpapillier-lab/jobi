@@ -7,7 +7,7 @@
  * stránkování, počty) zůstávají v kontejneru a přicházejí jako props; tady
  * jsou jen vykreslovací pomocníci karet, které nikdo jiný nepotřebuje.
  */
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useEffect, useMemo } from "react";
 import { Button, Segmented } from "../../components/ui";
 import { TicketCardList, TicketCardGrid, TicketCardCompact, TicketCardCompactExtra, TicketCardStripe, TicketTimeline, TicketStatusGrouped, ClaimStatusGrouped, CombinedStatusGrouped, ClaimCard, type TicketCardData } from "../../components/tickets";
 import { PrintMenu, StatusPicker } from "../../components/orders";
@@ -23,6 +23,8 @@ import type { ClaimsSubGroup, GroupKey, TicketEx, UIConfig } from "./typy";
 import { inputStyle } from "./styly";
 import type { DocMode } from "./tiskZakazky";
 import { META_PREVEDENO, STAV_PREVEDENO } from "../../lib/reklamacePrijem";
+import { usePoradiZakazek } from "../../lib/poradiZakazek";
+import type { RucniPoradiSkupin } from "../../components/tickets/RucniPoradi";
 
 /** Řádek smíšeného seznamu (Vše / Dokončené se zapnutým míšením reklamací). */
 export type RadekSeznamu =
@@ -168,6 +170,19 @@ export function SeznamZakazek({
      zakázku“ – mezi stavy servisu není, a reklamace by jinak spadly do
      „Bez statusu“. Do přepínačů stavu se schválně nedává. */
   const statusyReklamaci = useMemo(() => [...statuses, META_PREVEDENO], [statuses]);
+  /* Ruční pořadí zakázek ve stavech (Nastavení → Rozhraní, jen pro tohoto
+     člověka). Zakázka viděná v jiném stavu, než ve kterém má uložené místo,
+     se ze seznamu vyhodí – po návratu půjde na konec. */
+  const rucniZapnuto = ordersCfg.displayMode === "status-grouped" && ordersCfg.rucniPoradi === true;
+  const { poradi: poradiZakazek, presun: presunZakazku, vycisti: vycistiPoradi } = usePoradiZakazek(rucniZapnuto ? activeServiceId : null);
+  const rucniPoradi = useMemo<RucniPoradiSkupin | undefined>(
+    () => (rucniZapnuto ? { poradi: poradiZakazek, presun: presunZakazku } : undefined),
+    [rucniZapnuto, poradiZakazek, presunZakazku],
+  );
+  useEffect(() => {
+    if (!rucniZapnuto) return;
+    vycistiPoradi(filtered.map((t) => ({ id: t.id, stav: normalizeStatus((t.status as string) ?? statusById[t.id] ?? "") })));
+  }, [rucniZapnuto, filtered, normalizeStatus, statusById, vycistiPoradi]);
   const poradiReklamaci = useMemo(
     () => (ordersCfg.statusGroupedOrder && ordersCfg.statusGroupedOrder.length > 0 ? [...ordersCfg.statusGroupedOrder, STAV_PREVEDENO] : ordersCfg.statusGroupedOrder),
     [ordersCfg.statusGroupedOrder]
@@ -527,6 +542,7 @@ export function SeznamZakazek({
               customOrder={poradiReklamaci}
               smsUnreadByTicketId={smsUnreadByTicketIdDisplay}
               zvyrazneni={ordersCfg.zvyrazneniStavu}
+              rucniPoradi={rucniPoradi}
             />
           ) : (
             <TicketStatusGrouped
@@ -539,6 +555,7 @@ export function SeznamZakazek({
               customOrder={ordersCfg.statusGroupedOrder}
               smsUnreadByTicketId={smsUnreadByTicketIdDisplay}
               zvyrazneni={ordersCfg.zvyrazneniStavu}
+              rucniPoradi={rucniPoradi}
             />
           )
         )}
