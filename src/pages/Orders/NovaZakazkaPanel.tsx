@@ -51,6 +51,8 @@ type Props = {
   /** Další firmy servisu (Nastavení → Firmy); prázdné = výběr se neukáže. */
   firmy: Firma[];
   nazevHlavniFirmy: string;
+  /** Firma zařízení podle pravidel (Nastavení → Firmy); bez pravidel undefined. */
+  firmaPodlePravidel?: (deviceLabel: string) => string | null;
   closeNewOrder: () => void;
   discardNewOrder: () => void;
   createTicket: () => void;
@@ -125,6 +127,7 @@ export function NovaZakazkaPanel({
   branchForNew,
   firmy,
   nazevHlavniFirmy,
+  firmaPodlePravidel,
   closeNewOrder,
   discardNewOrder,
   createTicket,
@@ -267,11 +270,27 @@ export function NovaZakazkaPanel({
         nazevHlavni={nazevHlavniFirmy}
         ariaLabel="Firma nové zakázky"
         onZmena={(firmaId) => setNewDraft((p) => ({ ...p, firmaId }))}
+        auto={firmaPodlePravidel ? { jeVybrana: newDraft.firmaId === undefined, onVyber: () => setNewDraft((p) => { const { firmaId: _f, ...bez } = p; return bez; }) } : undefined}
       />
       <Button variant="soft" iconOnly icon={<XIcon size={16} />} aria-label="Zavřít" title="Zavřít (rozpracované údaje zůstanou uložené)" onClick={closeNewOrder} />
     </div>
 
     <div ref={newOrderBodyRef} style={{ marginTop: 14, display: "grid", gap: 14 }}>
+      {/* Firma podle pravidel: u každého zařízení je vidět, na kterou firmu připadne. */}
+      {firmaPodlePravidel && newDraft.firmaId === undefined && (() => {
+        const radky = (newDraft.devices ?? [])
+          .map((d) => (d.deviceLabel || "").trim())
+          .filter(Boolean)
+          .map((label) => {
+            const id = firmaPodlePravidel(label);
+            return `${label} → ${id ? (firmy.find((f) => f.id === id)?.nazev ?? "neznámá firma") : (nazevHlavniFirmy || "hlavní firma")}`;
+          });
+        return radky.length > 0 ? (
+          <div data-testid="firma-podle-pravidel" style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.5 }}>
+            Firma podle pravidel: {radky.join(" · ")}
+          </div>
+        ) : null;
+      })()}
       {/* ===== ZÁKAZNÍK – rychlá část ===== */}
       <div data-tour="nova-zakaznik" style={{ ...card, ...stylSekce("zakaznik") }}>
         <SectionHeading icon={<UserIcon size={16} />} size="sm" barva={BARVA_SEKCE.zakaznik}>Zákazník</SectionHeading>

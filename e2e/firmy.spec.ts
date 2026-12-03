@@ -25,7 +25,7 @@ function nahodnyKod(): string {
   return Array.from({ length: 3 }, () => a[Math.floor(Math.random() * a.length)]).join("");
 }
 
-test("firma se přidá, vybere u zakázky, změní a smaže", async ({ page }) => {
+test("firma se přidá, pravidlo ji vybere u zakázky, jde změnit a smazat", async ({ page }) => {
   test.setTimeout(240_000);
   const nazev = testovaciJmeno("E2E firma");
   const kod = nahodnyKod();
@@ -45,14 +45,25 @@ test("firma se přidá, vybere u zakázky, změní a smaže", async ({ page }) =
     await expect(radek).toBeVisible({ timeout: 20_000 });
     await expect(radek).toContainText(`FV${kod}`);
 
-    // Nová zakázka na tuto firmu.
+    // Pravidlo „vše ostatní → tahle firma“: nezávisí na katalogu testovacího servisu.
+    const pravidla = page.locator('[data-tour="firmy-pravidla"]');
+    await expect(pravidla).toBeVisible({ timeout: 20_000 });
+    await pravidla.getByRole("button", { name: "Přidat pravidlo" }).click();
+    const pravidlo = pravidla.getByTestId("pravidlo-firmy").last();
+    await pravidlo.getByLabel("Druh pravidla").selectOption("vse");
+    await pravidlo.getByLabel("Firma pravidla").selectOption({ label: nazev });
+    await pravidla.getByRole("button", { name: "Uložit pravidla" }).click();
+    await expect(page.getByText("Pravidla uložena.").first()).toBeVisible({ timeout: 20_000 });
+
+    // Nová zakázka bez ručního výběru – firmu doplní pravidlo.
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "orders" } })));
     await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeVisible({ timeout: 45_000 });
     kodZakazky = await zalozZakazku(page, {
       zakaznik,
       zarizeni: "Dyson V15 (firmy)",
       predVytvorenim: async () => {
-        await page.getByLabel("Firma nové zakázky").selectOption({ label: nazev });
+        await expect(page.getByLabel("Firma nové zakázky")).toHaveValue("__auto__");
+        await expect(page.getByTestId("firma-podle-pravidel")).toContainText(nazev);
       },
     });
 
@@ -68,6 +79,17 @@ test("firma se přidá, vybere u zakázky, změní a smaže", async ({ page }) =
     await expect(vyber).toHaveValue("");
   } finally {
     await otevriFirmy(page).catch(() => {});
+    // Úklid pravidla s touto firmou (jiná pravidla testovacího servisu zůstanou).
+    const pravidla = page.locator('[data-tour="firmy-pravidla"]');
+    if (await pravidla.isVisible().catch(() => false)) {
+      const nase = pravidla.getByTestId("pravidlo-firmy").filter({ has: page.locator(`select[aria-label="Firma pravidla"] option:checked:text-is("${nazev}")`) });
+      const pocet = await nase.count().catch(() => 0);
+      for (let i = 0; i < pocet; i++) await nase.first().getByRole("button", { name: "Smazat pravidlo" }).click();
+      if (pocet > 0) {
+        await pravidla.getByRole("button", { name: "Uložit pravidla" }).click();
+        await expect(page.getByText("Pravidla uložena.").first()).toBeVisible({ timeout: 20_000 }).catch(() => {});
+      }
+    }
     const radek = page.getByTestId("firma-radek").filter({ hasText: nazev });
     if ((await radek.count().catch(() => 0)) > 0) {
       await radek.getByRole("button", { name: "Smazat firmu" }).click();

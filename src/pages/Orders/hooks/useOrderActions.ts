@@ -266,6 +266,11 @@ type CreateTicketParams = {
   onSuccess: (tickets: TicketEx[]) => void;
   /** Token z draft capture (QR bez vytvoření zakázky); po vytvoření zakázky se fotky claimnou do první zakázky */
   draftCaptureToken?: string;
+  /**
+   * Firma zařízení podle pravidel (Nastavení → Firmy), když ji člověk
+   * nevybral ručně (`newDraft.firmaId === undefined`). null = hlavní firma.
+   */
+  firmaProZarizeni?: (deviceLabel: string) => string | null;
 };
 
 type SaveTicketChangesParams = {
@@ -339,7 +344,7 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
   } = deps;
 
   const vytvorZakazku = useCallback(async (params: CreateTicketParams): Promise<boolean> => {
-    const { newDraft, branch, customerMatchDecision, onSuccess, draftCaptureToken } = params;
+    const { newDraft, branch, customerMatchDecision, onSuccess, draftCaptureToken, firmaProZarizeni } = params;
 
     if (!activeServiceId || !supabase) {
       showToast("Vytváření zakázek vyžaduje přihlášení a aktivní službu", "error");
@@ -404,8 +409,11 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
         const payload = {
           service_id: activeServiceId,
           branch_id: branch?.id ?? null,
-          // Firma jen když je vybraná – hlavní firma je null.
-          ...(newDraft.firmaId ? { firma_id: newDraft.firmaId } : {}),
+          // Firma: ručně vybraná, jinak podle pravidel pro zařízení; hlavní firma je null.
+          ...(() => {
+            const firmaId = newDraft.firmaId !== undefined ? newDraft.firmaId : (firmaProZarizeni?.((dev.deviceLabel || "").trim()) ?? null);
+            return firmaId ? { firma_id: firmaId } : {};
+          })(),
           code,
           title: (dev.deviceLabel || "").trim() || "Nová zakázka",
           status: statusKey,

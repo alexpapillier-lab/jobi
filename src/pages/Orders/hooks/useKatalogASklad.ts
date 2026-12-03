@@ -122,6 +122,7 @@ export function useKatalogASklad(activeServiceId: string | null, detailId: strin
           ...model,
           categoryName,
           brandName,
+          brandId: brand?.id ?? null,
           fullName: nazevSeZnackou(brand?.name, model.name),
         } satisfies ModelWithHierarchy;
       })

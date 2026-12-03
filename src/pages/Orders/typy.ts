@@ -196,6 +196,8 @@ export type NewOrderDraft = {
   zapujcka?: ZapujckaData | null;
 };
 export type ModelWithHierarchy = DeviceModel & {
+  /** Značka modelu (pro pravidla firem). */
+  brandId: string | null;
   fullName: string;
   brandName: string;
   categoryName: string;

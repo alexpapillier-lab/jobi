@@ -5,7 +5,7 @@ import type { Firma } from "../../lib/firmy";
  * v Nastavení → Firmy aspoň jednu další firmu. Prázdná hodnota = hlavní firma.
  * Archivovaná firma se nabízí jen tam, kde už je vybraná.
  */
-export function VyberFirmy({ firmy, hodnota, nazevHlavni, onZmena, ariaLabel, jakoStitek = false, disabled = false }: {
+export function VyberFirmy({ firmy, hodnota, nazevHlavni, onZmena, ariaLabel, jakoStitek = false, disabled = false, auto }: {
   firmy: Firma[];
   hodnota: string | null | undefined;
   nazevHlavni: string;
@@ -14,6 +14,8 @@ export function VyberFirmy({ firmy, hodnota, nazevHlavni, onZmena, ariaLabel, ja
   /** Malý štítek v hlavičce detailu místo běžného pole. */
   jakoStitek?: boolean;
   disabled?: boolean;
+  /** Volba „Podle pravidel“ (příjem): vybraná, když `jeVybrana`; `onVyber` ji zapne. */
+  auto?: { jeVybrana: boolean; onVyber: () => void };
 }) {
   const nabidka = firmy.filter((f) => !f.archivovana || f.id === hodnota);
   if (nabidka.length === 0) return null;
@@ -27,12 +29,16 @@ export function VyberFirmy({ firmy, hodnota, nazevHlavni, onZmena, ariaLabel, ja
       aria-label={ariaLabel}
       title="Firma (IČO), na kterou vyjdou doklady zakázky"
       data-testid="vyber-firmy"
-      value={hodnota ?? ""}
+      value={auto?.jeVybrana ? "__auto__" : (hodnota ?? "")}
       disabled={disabled}
       onClick={(e) => e.stopPropagation()}
-      onChange={(e) => onZmena(e.target.value || null)}
+      onChange={(e) => {
+        if (e.target.value === "__auto__") auto?.onVyber();
+        else onZmena(e.target.value || null);
+      }}
       style={styl}
     >
+      {auto && <option value="__auto__">Firma podle pravidel</option>}
       <option value="">{nazevHlavni || "Hlavní firma"}</option>
       {nabidka.map((f) => (
         <option key={f.id} value={f.id}>{f.nazev}{f.archivovana ? " (archivovaná)" : ""}</option>

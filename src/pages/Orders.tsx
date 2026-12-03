@@ -41,6 +41,7 @@ import { ensurePortalToken, portalUrl } from "../lib/portal";
 import { useBranches, filterByBranch } from "../context/BranchContext";
 import { companyDataForBranch, getCachedBranch, setTicketBranch, type Branch } from "../lib/branches";
 import { companyDataForFirma, getCachedFirma, nastavFirmuZakazky, useFirmy } from "../lib/firmy";
+import { firmaProZarizeni as firmaPodlePravidel, usePravidlaFirem, type ModelKatalogu } from "../lib/firmyPravidla";
 import { BranchPickerDialog } from "../components/orders/BranchPickerDialog";
 import {
   reserveForRepair,
@@ -343,6 +344,8 @@ export default function Orders({
   /* Další firmy (IČO) servisu – výběr u zakázky a doklady na firmu zakázky. */
   const { firmy } = useFirmy(activeServiceId);
   const nazevHlavniFirmy = safeLoadCompanyData().name;
+  /* Pravidla firem podle zařízení (Nastavení → Firmy) – předvyplní firmu při příjmu. */
+  const pravidlaFirem = usePravidlaFirem(firmy.length > 0 ? activeServiceId : null);
   const [moveBranchOpen, setMoveBranchOpen] = useState(false);
   const tickets = useMemo(() => filterByBranch(cloudTickets, activeBranchId), [cloudTickets, activeBranchId]);
 
@@ -585,6 +588,11 @@ export default function Orders({
     modelsWithHierarchy,
     repairsForDeviceLabel,
   } = useKatalogASklad(activeServiceId, detailId);
+  /** Katalog pro pravidla firem: model → kategorie → značka. */
+  const modelyProPravidla = useMemo<ModelKatalogu[]>(
+    () => modelsWithHierarchy.map((m) => ({ id: m.id, name: m.name, categoryId: m.categoryId, brandId: m.brandId ?? null, brandName: m.brandName, fullName: m.fullName })),
+    [modelsWithHierarchy],
+  );
 
   const {
     isNewOpen,
@@ -1864,6 +1872,7 @@ export default function Orders({
       branch: chosenBranch ? { id: chosenBranch.id, code: chosenBranch.code } : null,
       customerMatchDecision,
       draftCaptureToken: draftCaptureTokenRef.current ?? undefined,
+      firmaProZarizeni: pravidlaFirem.length > 0 ? (label) => firmaPodlePravidel(label, chosenBranch?.id ?? null, pravidlaFirem, modelyProPravidla) : undefined,
       onSuccess: async (tickets) => {
         draftCaptureTokenRef.current = null;
         setDraftCapturePreviewUrls([]);
@@ -2202,6 +2211,7 @@ export default function Orders({
         branchForNew={branchForNew}
         firmy={firmy}
         nazevHlavniFirmy={nazevHlavniFirmy}
+        firmaPodlePravidel={pravidlaFirem.length > 0 ? (label) => firmaPodlePravidel(label, (branchById(newDraft.branchId) ?? branchForNew)?.id ?? null, pravidlaFirem, modelyProPravidla) : undefined}
         closeNewOrder={closeNewOrder}
         discardNewOrder={discardNewOrder}
         createTicket={createTicket}
