@@ -17,6 +17,12 @@ describe("pravidla firem", () => {
     // Mimo katalog aspoň značka.
     expect(zarazZarizeni("Dyson V6 Absolute", modely)).toEqual({ modelId: null, kategorieId: null, znackaId: "dyson" });
     expect(zarazZarizeni("Sluchátka", modely).znackaId).toBeNull();
+    // Starší zdvojená značka a dovětek za názvem modelu.
+    expect(zarazZarizeni("Dyson Dyson V12", modely).modelId).toBe("v12");
+    expect(zarazZarizeni("Dyson V15 + kartáč", modely).modelId).toBe("v15");
+    expect(zarazZarizeni("Dyson V12 - kartáč", modely).modelId).toBe("v12");
+    // Bez hranice slova to model není („Dyson V150“ ≠ V15).
+    expect(zarazZarizeni("Dyson V150", modely)).toMatchObject({ modelId: null, znackaId: "dyson" });
   });
 
   it("nejpřesnější pravidlo vyhrává", () => {

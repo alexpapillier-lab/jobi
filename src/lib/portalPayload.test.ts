@@ -610,3 +610,15 @@ describe("pojistky ve zdrojáku portal-ticket", () => {
     expect(s).toMatch(/Method not allowed/);
   });
 });
+
+describe("firma zakázky v portálu (víc IČO v servisu)", () => {
+  it("název a účet pro QR platbu jsou firmy zakázky", () => {
+    const p = sestavPayload(zdroje({ firma: { nazev: "Opravy B s.r.o.", bank_account: "999/0300", iban: "CZ6503000000000000000999" } })) as unknown as { service: { name: string; bankAccount: string | null; iban: string | null; phone: string | null } };
+    expect(p.service).toMatchObject({ name: "Opravy B s.r.o.", bankAccount: "999/0300", iban: "CZ6503000000000000000999", phone: "+420111222333" });
+  });
+
+  it("bez firmy zůstává hlavní firma", () => {
+    const p = sestavPayload(zdroje()) as unknown as { service: { name: string; bankAccount: string | null } };
+    expect(p.service).toMatchObject({ name: "Servis Novák", bankAccount: "123456789/0100" });
+  });
+});

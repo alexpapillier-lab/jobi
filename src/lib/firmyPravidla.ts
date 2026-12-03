@@ -69,9 +69,17 @@ const norm = (s: string) => s.normalize("NFC").trim().replace(/\s+/g, " ").toLow
  * (ručně napsané zařízení mimo katalog).
  */
 export function zarazZarizeni(label: string, modely: readonly ModelKatalogu[]): { modelId: string | null; kategorieId: string | null; znackaId: string | null } {
-  const n = norm(label);
+  let n = norm(label);
   if (!n) return { modelId: null, kategorieId: null, znackaId: null };
-  const model = modely.find((m) => norm(m.fullName) === n) ?? modely.find((m) => norm(m.name) === n);
+  // Starší zakázky mají značku dvakrát („Dyson Dyson V12“, opraveno 23. 11. 2026).
+  for (const z of new Set(modely.map((m) => norm(m.brandName)).filter(Boolean))) {
+    if (n.startsWith(`${z} ${z} `)) n = n.slice(z.length + 1);
+  }
+  const model = modely.find((m) => norm(m.fullName) === n) ?? modely.find((m) => norm(m.name) === n)
+    // Název s dovětkem („Dyson V8 kartáč“, „Dyson Gen5detect + kartáč“): nejdelší model, kterým začíná.
+    ?? [...modely]
+      .filter((m) => [norm(m.fullName), norm(m.name)].some((x) => x.length >= 3 && n.startsWith(x) && /^[\s+\-–(,/]/.test(n.slice(x.length))))
+      .sort((a, b) => norm(b.fullName).length - norm(a.fullName).length)[0];
   if (model) return { modelId: model.id, kategorieId: model.categoryId, znackaId: model.brandId };
   const znacka = modely.find((m) => m.brandName && (n === norm(m.brandName) || n.startsWith(`${norm(m.brandName)} `)));
   return { modelId: null, kategorieId: null, znackaId: znacka?.brandId ?? null };
