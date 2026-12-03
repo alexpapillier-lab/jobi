@@ -715,3 +715,25 @@ export function subscribePokladna(serviceId: string, onChange: () => void): () =
     .subscribe();
   return () => { void client.removeChannel(kanal); };
 }
+
+/**
+ * Tržba po firmách (víc IČO v servisu): pokladna je jedna, ale platba za
+ * zakázku nebo fakturu patří firmě dokladu. Ruční příjmy a výdaje bez dokladu
+ * jdou pod `bezDokladu`. `firmaZakazky` / `firmaFaktury` vrací klíč firmy
+ * („hlavni“ = hlavní firma), undefined = nevíme (nenačteno).
+ */
+export function trzbaPoFirmach(
+  pohyby: readonly PohybPokladny[],
+  firmaZakazky: (ticketId: string) => string | undefined,
+  firmaFaktury: (invoiceId: string) => string | undefined,
+  bezDokladu = "bez",
+): Map<string, SouhrnPohybu> {
+  const skupiny = new Map<string, PohybPokladny[]>();
+  for (const p of pohyby) {
+    const klic = (p.invoiceId ? firmaFaktury(p.invoiceId) : undefined) ?? (p.ticketId ? firmaZakazky(p.ticketId) : undefined) ?? bezDokladu;
+    const l = skupiny.get(klic) ?? [];
+    l.push(p);
+    skupiny.set(klic, l);
+  }
+  return new Map([...skupiny.entries()].map(([k, l]) => [k, souhrnPohybu(l)]));
+}

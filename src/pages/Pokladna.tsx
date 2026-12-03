@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useFirmy } from "../lib/firmy";
+import { safeLoadCompanyData } from "../lib/companyData";
 import { Button, Input, PageHeader, Segmented } from "../components/ui";
 import { StatusBadge } from "../components/tickets/StatusBadge";
 import { showToast } from "../components/Toast";
@@ -103,6 +105,8 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
   const { activeBranchId, branchById, isMulti } = useBranches();
   const { statuses, getByKey } = useStatuses();
   const { jmeno } = useClenoveServisu(activeServiceId, true);
+  /* Víc firem (IČO): rozpad tržby v Přehledu. */
+  const { firmy } = useFirmy(activeServiceId);
   const nazevPobocky = useCallback((id: string | null) => (id ? branchById(id)?.name ?? null : null), [branchById]);
 
   const [vsechnyPokladny, setVsechnyPokladny] = useState<PokladnaTyp[]>([]);
@@ -471,6 +475,8 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
           nazevPobocky={nazevPobocky}
           uzaverky={uzaverky}
           jmeno={jmeno}
+          firmy={firmy}
+          nazevHlavniFirmy={safeLoadCompanyData().name}
         />
       )}
 

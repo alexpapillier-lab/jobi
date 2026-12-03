@@ -238,3 +238,73 @@ export function useFirmy(serviceId: string | null): { firmy: Firma[]; nacteno: b
 export function popisFirmy(f: Pick<Firma, "nazev" | "ico" | "archivovana">): string {
   return `${f.nazev}${f.ico ? ` (IČO ${f.ico})` : ""}${f.archivovana ? " – archivovaná" : ""}`;
 }
+
+// ---------------------------------------------------------------------------
+// Obrat firem a limit plátce DPH (krok 3).
+
+/** Limit obratu za kalendářní rok, nad kterým se firma stává plátcem DPH od 1. 1. dalšího roku. */
+export const LIMIT_DPH = 2_000_000;
+/** Při překročení se firma stává plátcem hned (od následujícího dne). */
+export const LIMIT_DPH_IHNED = 2_536_500;
+/** Kde upozornit: 70, 85 a 95 % limitu. */
+export const PRAHY_UPOZORNENI = [0.7, 0.85, 0.95] as const;
+
+/** Klíč hlavní firmy v mapách obratu (firma_id = null). */
+export const HLAVNI = "hlavni";
+export const KLIC_OBRATU_MIMO = "firmyObratMimo";
+
+export type ObratFirmy = { klic: string; obratJobi: number; zakazek: number; faktur: number };
+
+/** `{ [firmaId | "hlavni"]: { [rok]: Kč } }` z configu; vadné hodnoty pryč. */
+export function normalizujObratMimo(raw: unknown): Record<string, Record<string, number>> {
+  const out: Record<string, Record<string, number>> = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [k, roky] of Object.entries(raw as Record<string, unknown>)) {
+    if (!roky || typeof roky !== "object" || Array.isArray(roky)) continue;
+    for (const [rok, v] of Object.entries(roky as Record<string, unknown>)) {
+      const n = typeof v === "number" ? v : Number(v);
+      if (/^\d{4}$/.test(rok) && Number.isFinite(n) && n >= 0) (out[k] ??= {})[rok] = n;
+    }
+  }
+  return out;
+}
+
+export type StavLimitu = { podil: number; uroven: 0 | 1 | 2 | 3 | 4; zbyva: number };
+
+/** Jak blízko je obrat limitu: úroveň 0 = pod 70 %, 1–3 = prahy, 4 = přes limit. */
+export function stavLimitu(obrat: number, limit = LIMIT_DPH): StavLimitu {
+  const podil = limit > 0 ? obrat / limit : 0;
+  const uroven = (podil >= 1 ? 4 : PRAHY_UPOZORNENI.filter((p) => podil >= p).length) as StavLimitu["uroven"];
+  return { podil, uroven, zbyva: Math.max(0, Math.round((limit - obrat) * 100) / 100) };
+}
+
+export async function nactiObratFirem(serviceId: string, rok: number): Promise<{ obraty: ObratFirmy[]; error?: string }> {
+  if (!supabase) return { obraty: [] };
+  const { data, error } = await (supabase as any).rpc("firmy_obrat", { p_service_id: serviceId, p_rok: rok });
+  if (error) return { obraty: [], error: String(error.message ?? error) };
+  return {
+    obraty: ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+      klic: typeof r.firma_id === "string" ? r.firma_id : HLAVNI,
+      obratJobi: Number(r.obrat) || 0,
+      zakazek: Number(r.zakazek) || 0,
+      faktur: Number(r.faktur) || 0,
+    })),
+  };
+}
+
+/** Firma pohybu pokladny: přes zakázku nebo fakturu; bez nich `null` (ruční pohyb). */
+export async function nactiFirmyPohybu(ticketIds: string[], invoiceIds: string[]): Promise<{ zakazky: Map<string, string>; faktury: Map<string, string> }> {
+  const zakazky = new Map<string, string>();
+  const faktury = new Map<string, string>();
+  if (!supabase) return { zakazky, faktury };
+  const davky = <T,>(xs: T[]) => Array.from({ length: Math.ceil(xs.length / 150) }, (_, i) => xs.slice(i * 150, i * 150 + 150));
+  for (const d of davky([...new Set(ticketIds)])) {
+    const { data } = await (supabase.from("tickets") as any).select("id, firma_id").in("id", d);
+    for (const r of (data ?? []) as { id: string; firma_id: string | null }[]) zakazky.set(r.id, r.firma_id ?? HLAVNI);
+  }
+  for (const d of davky([...new Set(invoiceIds)])) {
+    const { data } = await (supabase.from("invoices") as any).select("id, firma_id").in("id", d);
+    for (const r of (data ?? []) as { id: string; firma_id: string | null }[]) faktury.set(r.id, r.firma_id ?? HLAVNI);
+  }
+  return { zakazky, faktury };
+}

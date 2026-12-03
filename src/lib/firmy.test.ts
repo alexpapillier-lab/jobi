@@ -36,3 +36,19 @@ describe("firmy", () => {
     expect(chybyFirmy({ nazev: "A", kod: "C", ico: "1234 5678" }, ["B"])).toEqual({});
   });
 });
+
+describe("limit plátce DPH", () => {
+  it("prahy 70 / 85 / 95 % a přes limit", async () => {
+    const { stavLimitu } = await import("./firmy");
+    expect(stavLimitu(1_000_000)).toMatchObject({ uroven: 0, zbyva: 1_000_000 });
+    expect(stavLimitu(1_400_000).uroven).toBe(1);
+    expect(stavLimitu(1_700_000).uroven).toBe(2);
+    expect(stavLimitu(1_900_000).uroven).toBe(3);
+    expect(stavLimitu(2_100_000)).toMatchObject({ uroven: 4, zbyva: 0 });
+  });
+
+  it("obrat mimo Jobi z configu bez nesmyslů", async () => {
+    const { normalizujObratMimo } = await import("./firmy");
+    expect(normalizujObratMimo({ hlavni: { "2027": 1000, x: 5, "2026": -1 }, f1: { "2027": "250" }, spatne: 3 })).toEqual({ hlavni: { "2027": 1000 }, f1: { "2027": 250 } });
+  });
+});

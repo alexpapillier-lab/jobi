@@ -1,18 +1,38 @@
-import { useMemo } from "react";
-import { poDnech, souhrnPohybu, type PohybPokladny, type Pokladna, type Uzaverka } from "../../lib/pokladna";
+import { useEffect, useMemo, useState } from "react";
+import { HLAVNI, nactiFirmyPohybu, type Firma } from "../../lib/firmy";
+import { poDnech, souhrnPohybu, trzbaPoFirmach, type PohybPokladny, type Pokladna, type Uzaverka } from "../../lib/pokladna";
 import { denNadpis, kc } from "./format";
 
 /**
  * Přehled za období: hlavní čísla, tržba po dnech (sloupce), rozpad po
  * pokladnách a poslední uzávěrky vybrané pokladny.
  */
-export function Prehled({ pohyby, pokladny, nazevPobocky, uzaverky, jmeno }: {
+export function Prehled({ pohyby, pokladny, nazevPobocky, uzaverky, jmeno, firmy = [], nazevHlavniFirmy = "" }: {
   pohyby: PohybPokladny[];
   pokladny: Pokladna[];
   nazevPobocky: (id: string | null) => string | null;
   uzaverky: Uzaverka[];
   jmeno: (userId: string | null) => string | null;
+  /** Další firmy servisu – když jsou, ukáže se rozpad tržby po firmách. */
+  firmy?: Firma[];
+  nazevHlavniFirmy?: string;
 }) {
+  /* Firma platby = firma zakázky / faktury, za kterou se platilo. */
+  const [firmyPohybu, setFirmyPohybu] = useState<{ zakazky: Map<string, string>; faktury: Map<string, string> } | null>(null);
+  useEffect(() => {
+    if (firmy.length === 0) { setFirmyPohybu(null); return; }
+    let zruseno = false;
+    void nactiFirmyPohybu(pohyby.map((p) => p.ticketId).filter((x): x is string => !!x), pohyby.map((p) => p.invoiceId).filter((x): x is string => !!x))
+      .then((m) => { if (!zruseno) setFirmyPohybu(m); });
+    return () => { zruseno = true; };
+  }, [pohyby, firmy.length]);
+  const poFirmach = useMemo(() => {
+    if (!firmyPohybu) return [];
+    const m = trzbaPoFirmach(pohyby, (t) => firmyPohybu.zakazky.get(t), (i) => firmyPohybu.faktury.get(i));
+    const nazev = (k: string) => (k === HLAVNI ? (nazevHlavniFirmy || "Hlavní firma") : k === "bez" ? "Bez zakázky / faktury" : (firmy.find((f) => f.id === k)?.nazev ?? "Neznámá firma"));
+    return [...m.entries()].map(([k, s]) => ({ k, nazev: nazev(k), s })).filter((x) => x.s.trzbaCelkem !== 0 || x.s.vydaje !== 0)
+      .sort((a, b) => (a.k === "bez" ? 1 : b.k === "bez" ? -1 : b.s.trzbaCelkem - a.s.trzbaCelkem));
+  }, [firmyPohybu, pohyby, firmy, nazevHlavniFirmy]);
   const s = useMemo(() => souhrnPohybu(pohyby), [pohyby]);
   const dny = useMemo(() => poDnech(pohyby).reverse(), [pohyby]);
   const max = Math.max(1, ...dny.map((d) => d.trzba));
@@ -67,6 +87,25 @@ export function Prehled({ pohyby, pokladny, nazevPobocky, uzaverky, jmeno }: {
                   <td style={{ ...td, textAlign: "right" }}>{kc(x.trzba.cash)}</td>
                   <td style={{ ...td, textAlign: "right" }}>{kc(x.trzba.card)}</td>
                   <td style={{ ...td, textAlign: "right" }}>{kc(x.vydaje)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {poFirmach.length > 0 && (
+        <div data-testid="trzba-po-firmach" style={{ borderRadius: 14, border: "1px solid var(--border)", background: "var(--panel)", overflowX: "auto" }}>
+          <table style={{ borderCollapse: "collapse", width: "100%" }}>
+            <thead><tr><th style={th}>Firma</th><th style={{ ...th, textAlign: "right" }}>Tržba</th><th style={{ ...th, textAlign: "right" }}>Hotově</th><th style={{ ...th, textAlign: "right" }}>Kartou</th><th style={{ ...th, textAlign: "right" }}>Převodem</th></tr></thead>
+            <tbody>
+              {poFirmach.map(({ k, nazev, s: x }) => (
+                <tr key={k}>
+                  <td style={{ ...td, fontWeight: 700, color: k === "bez" ? "var(--muted)" : undefined }}>{nazev}</td>
+                  <td style={{ ...td, textAlign: "right", fontWeight: 800 }}>{kc(x.trzbaCelkem)}</td>
+                  <td style={{ ...td, textAlign: "right" }}>{kc(x.trzba.cash)}</td>
+                  <td style={{ ...td, textAlign: "right" }}>{kc(x.trzba.card)}</td>
+                  <td style={{ ...td, textAlign: "right" }}>{kc(x.trzba.transfer)}</td>
                 </tr>
               ))}
             </tbody>

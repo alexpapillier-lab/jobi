@@ -55,6 +55,11 @@ test("firma se přidá, pravidlo ji vybere u zakázky, jde změnit a smazat", as
     await pravidla.getByRole("button", { name: "Uložit pravidla" }).click();
     await expect(page.getByText("Pravidla uložena.").first()).toBeVisible({ timeout: 20_000 });
 
+    // Obrat a limit DPH: řádek hlavní firmy i nové firmy (databázová funkce firmy_obrat).
+    const obrat = page.locator('[data-tour="firmy-obrat"]');
+    await expect(obrat.getByTestId("obrat-firmy").filter({ hasText: nazev })).toBeVisible({ timeout: 20_000 });
+    await expect(obrat).not.toContainText("nepodařilo načíst");
+
     // Nová zakázka bez ručního výběru – firmu doplní pravidlo.
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "orders" } })));
     await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeVisible({ timeout: 45_000 });

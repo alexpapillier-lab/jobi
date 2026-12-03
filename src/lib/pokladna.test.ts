@@ -182,3 +182,18 @@ describe("chybí uzávěrka", () => {
     expect(chybiUzaverka("2026-11-02T18:00:00Z", "2026-11-03T10:00:00Z")).toBe(true);
   });
 });
+
+describe("tržba po firmách", () => {
+  it("platba jde firmě zakázky nebo faktury, ruční příjem bez dokladu", async () => {
+    const { trzbaPoFirmach } = await import("./pokladna");
+    const pohyb = (o: Record<string, unknown>) => ({ id: String(Math.random()), pokladnaId: "p", smer: "prijem", castka: 100, zpusob: "cash", druh: "zakazka", puvodniDruh: null, kategorie: null, popis: null, ticketId: null, invoiceId: null, zaokrouhleni: 0, prevodId: null, stornoId: null, uzaverkaId: null, createdAt: "2027-01-02T10:00:00Z", createdBy: null, ...o }) as never;
+    const m = trzbaPoFirmach(
+      [pohyb({ ticketId: "t1" }), pohyb({ ticketId: "t2", castka: 50 }), pohyb({ invoiceId: "i1", druh: "faktura", castka: 30 }), pohyb({ druh: "prijem", castka: 7 })],
+      (t) => ({ t1: "hlavni", t2: "B" } as Record<string, string>)[t],
+      (i) => ({ i1: "B" } as Record<string, string>)[i],
+    );
+    expect(m.get("hlavni")?.trzbaCelkem).toBe(100);
+    expect(m.get("B")?.trzbaCelkem).toBe(80);
+    expect(m.get("bez")?.trzbaCelkem).toBe(7);
+  });
+});

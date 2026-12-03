@@ -8,6 +8,7 @@ import { useIsNarrow } from "../../hooks/useIsNarrow";
 import { archivujFirmu, chybyFirmy, normalizujKodFirmy, prefixFaktury, smazFirmu, ulozFirmu, useFirmy, type Firma, type FirmaInput } from "../../lib/firmy";
 import { FieldLabel, TextInput } from "../../lib/settingsUi";
 import { PravidlaFiremSettings } from "./PravidlaFiremSettings";
+import { ObratFiremSettings } from "./ObratFiremSettings";
 
 function prazdna(): FirmaInput {
   return { nazev: "", kod: "", ico: "", dic: "", adresaUlice: "", adresaMesto: "", adresaPsc: "", email: "", telefon: "", bankAccount: "", iban: "", swift: "", platnaOd: "" };
@@ -172,6 +173,7 @@ export function FirmySettings({ activeServiceId, hlavniFirma }: { activeServiceI
       )}
 
       {firmy.length > 0 && <PravidlaFiremSettings activeServiceId={activeServiceId} firmy={firmy} nazevHlavni={hlavniFirma.nazev} />}
+      {firmy.length > 0 && <ObratFiremSettings activeServiceId={activeServiceId} firmy={firmy} nazevHlavni={hlavniFirma.nazev} />}
 
       <ConfirmDialog
         open={!!smazat}
