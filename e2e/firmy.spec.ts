@@ -66,6 +66,8 @@ test("firma se přidá, pravidlo ji vybere u zakázky, jde změnit a smazat", as
     kodZakazky = await zalozZakazku(page, {
       zakaznik,
       zarizeni: "Dyson V15 (firmy)",
+      // Detail zůstane otevřený – v jeho hlavičce se kontroluje firma.
+      nechatOtevrene: true,
       predVytvorenim: async () => {
         await expect(page.getByLabel("Firma nové zakázky")).toHaveValue("__auto__");
         await expect(page.getByTestId("firma-podle-pravidel")).toContainText(nazev);
