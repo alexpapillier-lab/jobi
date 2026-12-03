@@ -80,6 +80,7 @@ import { useAppUpdate } from "./context/AppUpdateContext";
 import { BranchProvider } from "./context/BranchContext";
 import { setAppIconFromPreset } from "./lib/setAppIcon";
 import { startPersonalPreferencesSync } from "./lib/personalPreferencesSync";
+import { odhlasitTotoZarizeni } from "./lib/odhlaseni";
 import {
   getShortcut,
   formatShortcutForDisplay,
@@ -1324,7 +1325,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
               setActiveServiceId(serviceId);
               void refreshServices();
             }}
-            onSignOut={() => { void supabase?.auth.signOut(); }}
+            onSignOut={() => { void odhlasitTotoZarizeni(); }}
           />
         </OnlineGate>
       </ThemeProvider>
@@ -1368,7 +1369,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
             serviceName={aktivni?.service_name ?? "Servis"}
             services={services}
             onSwitchService={(id) => setActiveServiceId(id)}
-            onSignOut={() => { void supabase?.auth.signOut(); }}
+            onSignOut={() => { void odhlasitTotoZarizeni(); }}
           />
         </OnlineGate>
       </ThemeProvider>

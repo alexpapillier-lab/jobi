@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Sidebar, type NavKey, type SidebarProps } from "./Sidebar";
-import { supabase } from "../lib/supabaseClient";
 import { clearOnSignOut } from "../lib/storageInvalidation";
 import { TrialBanner } from "../components/TrialBanner";
 import { JobiDocsGuideModal } from "../components/JobiDocsGuideModal";
@@ -10,6 +9,7 @@ import { BranchBar } from "./BranchBar";
 import { STORAGE_KEYS } from "../constants/storageKeys";
 import { useBranches } from "../context/BranchContext";
 import { usePrichoziZasilky } from "../hooks/usePrichoziZasilky";
+import { odhlasitTotoZarizeni } from "../lib/odhlaseni";
 
 type SidebarPosition = "left" | "right" | "bottom";
 
@@ -96,9 +96,7 @@ export function AppLayout({
   const handleSignOut = async () => {
     clearOnSignOut();
     
-    if (supabase) {
-      await supabase.auth.signOut();
-    }
+    await odhlasitTotoZarizeni();
     await onSignOut();
   };
   /** Rozbalení najetím myší / fokusem. Připnutá lišta ho nepotřebuje. */

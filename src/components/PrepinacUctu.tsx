@@ -8,10 +8,11 @@ import {
   cekaNaPin, dokonciPrepnuti, jePlatnyPin, jinyClovekVUlozisti, maPin, nactiZaparkovane, nastavPin, odeberZaparkovanyUcet, odemkniAktualni,
   prepniNaUcet, pridejUcetHeslem, zahodCekaniNaPin, zamcenaObrazovka, zamekPoMinutach, zamkniObrazovku, type ZaparkovanyUcet,
 } from "../lib/prepinaniUctu";
-import { klicRelace, supabase } from "../lib/supabaseClient";
+import { klicRelace } from "../lib/supabaseClient";
 import { clearOnSignOut } from "../lib/storageInvalidation";
 
 import { textChyby } from "../utils/errorNormalizer";
+import { odhlasitTotoZarizeni } from "../lib/odhlaseni";
 /**
  * Přepínač účtů a zámek obrazovky na sdíleném počítači.
  *
@@ -302,7 +303,7 @@ export function PrepinacUctu({ userId, email, profil }: {
     setPracuje(true);
     try {
       clearOnSignOut();
-      await supabase?.auth.signOut({ scope: "local" });
+      await odhlasitTotoZarizeni();
     } catch (err) {
       setChyba(textChyby(err));
     } finally {
