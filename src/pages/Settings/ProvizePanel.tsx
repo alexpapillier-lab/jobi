@@ -148,6 +148,21 @@ export function ProvizePanel({ services }: { services: Service[] }) {
   // deno-lint-ignore no-explicit-any
   const db = supabase as any;
 
+  /* Servisy se zapnutými provizemi – mezi nimi se jen překlikává.
+     Výběr ze všech servisů zůstane jen dokud žádné provize zapnuté nejsou. */
+  const [sProvizemi, setSProvizemi] = useState<string[] | null>(null);
+  useEffect(() => {
+    let zruseno = false;
+    void db.from("provize_nastaveni").select("service_id").eq("zapnuto", true).then(({ data: d }: { data: { service_id: string }[] | null }) => {
+      if (!zruseno) setSProvizemi((d ?? []).map((x) => x.service_id));
+    });
+    return () => { zruseno = true; };
+  }, [db]);
+  const zalozky = useMemo(() => services.filter((s) => sProvizemi?.includes(s.service_id)), [services, sProvizemi]);
+  useEffect(() => {
+    if (zalozky.length > 0 && !zalozky.some((s) => s.service_id === serviceId)) setServiceId(zalozky[0].service_id);
+  }, [zalozky, serviceId]);
+
   const nacti = useCallback(
     async (sid: string, sync: boolean) => {
       if (!db || !sid) return;
@@ -501,14 +516,34 @@ export function ProvizePanel({ services }: { services: Service[] }) {
           <div style={{ fontWeight: 950, fontSize: 14, marginBottom: 4, color: "var(--text)" }}>Provize</div>
           <div style={{ fontSize: 13, color: "var(--muted)" }}>Provize ze zakázek servisu. Vidí jen majitel aplikace – ani vlastník servisu k nim nemá přístup.</div>
         </div>
-        <select value={serviceId} onChange={(e) => setServiceId(e.target.value)} style={{ ...pole, minWidth: 220 }}>
-          <option value="">Vyber servis…</option>
-          {services.map((s) => (
-            <option key={s.service_id} value={s.service_id}>
-              {s.service_name}
-            </option>
-          ))}
-        </select>
+        {zalozky.length > 0 ? (
+          <div role="tablist" aria-label="Servis" style={{ display: "inline-flex", gap: 4, padding: 4, borderRadius: 12, border, background: "var(--panel-2)", flexWrap: "wrap" }}>
+            {zalozky.map((s) => {
+              const vybrany = s.service_id === serviceId;
+              return (
+                <button
+                  key={s.service_id}
+                  type="button"
+                  role="tab"
+                  aria-selected={vybrany}
+                  onClick={() => setServiceId(s.service_id)}
+                  style={{ padding: "7px 14px", borderRadius: 9, border: "none", cursor: "pointer", fontSize: 13, fontWeight: 700, background: vybrany ? "var(--accent)" : "transparent", color: vybrany ? "white" : "var(--text)" }}
+                >
+                  {s.service_name}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <select value={serviceId} onChange={(e) => setServiceId(e.target.value)} style={{ ...pole, minWidth: 220 }}>
+            <option value="">Vyber servis…</option>
+            {services.map((s) => (
+              <option key={s.service_id} value={s.service_id}>
+                {s.service_name}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
       {serviceId && nacitam && !data && <div style={{ fontSize: 13, color: "var(--muted)" }}>Načítám…</div>}
