@@ -359,9 +359,11 @@ export function AppLayout({
             paddingTop: isNarrow ? "var(--pad-16)" : "var(--pad-24)",
             paddingRight: isNarrow ? "var(--pad-12)" : "var(--pad-24)",
             paddingLeft: isNarrow ? "var(--pad-12)" : "var(--pad-24)",
+            /* + 64 px: dole vpravo visí plovoucí „+“ (56 px) a chat. Bez
+               rezervy překrývaly poslední řádek a pod ně se nedalo sjet. */
             paddingBottom: isNarrow
-              ? "calc(var(--bottom-nav-h) + var(--safe-bottom) + 12px)"
-              : "calc(var(--pad-24) + 8px)",
+              ? "calc(var(--bottom-nav-h) + var(--safe-bottom) + 12px + 64px)"
+              : "calc(var(--pad-24) + 8px + 64px)",
             overflow: "auto",
             transform: "translateZ(0)",
             contain: "paint",
