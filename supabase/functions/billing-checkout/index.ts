@@ -114,9 +114,33 @@ serve(async (req) => {
     // Zákazník Stripe patří servisu, ne uživateli – předplatné platí za dílnu.
     const { data: billing } = await svc
       .from("service_billing")
-      .select("stripe_customer_id")
+      .select("stripe_customer_id, stripe_subscription_id, status")
       .eq("service_id", serviceId)
       .maybeSingle();
+
+    // Druhé předplatné na stejnou dílnu = dvojí platba. Změna tarifu, karty
+    // nebo zrušení patří do portálu Stripe („Karta, faktury a zrušení“).
+    if (billing?.stripe_subscription_id && ["active", "trialing", "past_due", "unpaid"].includes(String(billing.status))) {
+      return json({ error: "Servis už předplatné má. Tarif změníte v části Karta, faktury a zrušení." }, 409);
+    }
+
+    /*
+     * Kdo zaplatí ještě ve zkušebním období, o zbytek nepřijde: první platba
+     * proběhne až v den, kdy by zkušební období skončilo. Stripe chce konec
+     * zkušební doby aspoň 48 hodin dopředu, takže v posledních dvou dnech se
+     * platí hned. Jen u servisu, který ještě nikdy předplatné neměl.
+     */
+    let konecZkusebni: number | null = null;
+    if (!billing?.stripe_subscription_id) {
+      const { data: pristup } = await svc
+        .from("service_entitlements")
+        .select("valid_until, active")
+        .eq("service_id", serviceId)
+        .eq("module", "access")
+        .maybeSingle();
+      const doKdy = pristup?.active && pristup.valid_until ? Date.parse(pristup.valid_until as string) : NaN;
+      if (Number.isFinite(doKdy) && doKdy - Date.now() > 49 * 3_600_000) konecZkusebni = Math.floor(doKdy / 1000);
+    }
 
     const { data: service } = await svc.from("services").select("name").eq("id", serviceId).maybeSingle();
 
@@ -145,7 +169,11 @@ serve(async (req) => {
       // Ať se dá vyplnit IČO/DIČ a faktura sedí na firmu.
       tax_id_collection: { enabled: true },
       billing_address_collection: "required",
-      subscription_data: { metadata: { service_id: serviceId } },
+      // U existujícího zákazníka Stripe bez tohohle sbírání IČO odmítne
+      // („customer_update[name] must be auto“) a adresa z pokladny by se
+      // k zákazníkovi neuložila – faktury by šly bez adresy.
+      customer_update: { name: "auto", address: "auto" },
+      subscription_data: { metadata: { service_id: serviceId }, ...(konecZkusebni ? { trial_end: konecZkusebni } : {}) },
       metadata: { service_id: serviceId },
     });
 

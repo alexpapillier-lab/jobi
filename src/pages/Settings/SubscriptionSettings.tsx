@@ -329,7 +329,7 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
               )}
 
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
-                <Button variant="soft" onClick={() => window.open("https://appjobi.com/cenik", "_blank", "noopener")}>
+                <Button variant="soft" onClick={() => window.open("https://appjobi.com/#cenik", "_blank", "noopener")}>
                   Ceník na webu
                 </Button>
                 <Button data-tour="predplatne-pokracovat" variant="primary" onClick={() => void koupit()} disabled={busy !== null}>

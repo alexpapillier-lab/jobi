@@ -376,7 +376,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
   const { preference, setPreference } = useTheme();
   const appUpdate = useAppUpdate();
   const updateAvailable = !!(appUpdate?.update);
-  const { isAdmin, hasCapability } = useActiveRole(activeServiceId);
+  const { isAdmin, hasCapability, loaded: roleNactena } = useActiveRole(activeServiceId);
   const { has: maModul } = useEntitlements(activeServiceId);
   /** Sekce API se ukazuje, jen když servis aspoň jeden z modulů má. */
   const maApi = maModul("api_catalog") || maModul("api_inventory");
@@ -1140,10 +1140,10 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
 
   // Member nemá přístup k Tým/Přístupy ani SMS – při výběru servisu kde je member přesměruj
   useEffect(() => {
-    if ((section.subsection === "service_team" || section.subsection === "service_odmeny" || section.subsection === "service_sms" || section.subsection === "communication_automations" || section.subsection === "communication_chat" || section.subsection === "communication_report" || section.subsection === "service_branches" || section.subsection === "service_firmy" || section.subsection === "service_pokladna" || section.subsection === "service_subscription" || section.subsection === "service_migrace" || section.subsection === "service_gdpr") && !isAdmin) {
+    if ((section.subsection === "service_team" || section.subsection === "service_odmeny" || section.subsection === "service_sms" || section.subsection === "communication_automations" || section.subsection === "communication_chat" || section.subsection === "communication_report" || section.subsection === "service_branches" || section.subsection === "service_firmy" || section.subsection === "service_pokladna" || section.subsection === "service_subscription" || section.subsection === "service_migrace" || section.subsection === "service_gdpr") && roleNactena && !isAdmin) {
       setSection(sectionFor("service_basic"));
     }
-  }, [section.subsection, isAdmin]);
+  }, [section.subsection, isAdmin, roleNactena]);
 
   // Owner záložka jen pro root ownera – admin/member ji nevidí ani na ni nesmí zůstat (např. po přepnutí servisu)
   useEffect(() => {
@@ -1159,10 +1159,10 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
 
   // Bez can_manage_documents skrýt Kontaktní údaje – při přepnutí role přesměruj
   useEffect(() => {
-    if (!canManageDocuments && section.subsection === "service_contact") {
+    if (roleNactena && !canManageDocuments && section.subsection === "service_contact") {
       setSection(sectionFor("service_basic"));
     }
-  }, [section.subsection, canManageDocuments]);
+  }, [section.subsection, canManageDocuments, roleNactena]);
 
   const pendingHandle = pendingSection ? currentUnsaved() : null;
 

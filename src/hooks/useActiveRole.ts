@@ -12,12 +12,21 @@ type UseActiveRoleReturn = {
   capabilities: Record<string, boolean>;
   /** Owner/admin vždy true, u membera podle capabilities */
   hasCapability: (key: string) => boolean;
+  /**
+   * Role pro aktuální servis už je načtená. Do té doby je `isAdmin` false
+   * i u majitele – kdo podle toho přesměrovává (Nastavení), musí počkat,
+   * jinak odkaz rovnou na Předplatné skončil na Údajích firmy.
+   */
+  loaded: boolean;
 };
 
 export function useActiveRole(activeServiceId: string | null): UseActiveRoleReturn {
   const { session } = useAuth();
   const [role, setRole] = useState<Role>(null);
   const [capabilities, setCapabilities] = useState<Record<string, boolean>>({});
+  /** Pro který servis a uživatele je role načtená (`servis|uživatel`). */
+  const [nactenoPro, setNactenoPro] = useState<string | null>(null);
+  const klic = activeServiceId && session?.user?.id ? `${activeServiceId}|${session.user.id}` : null;
 
   useEffect(() => {
     if (!activeServiceId || !session?.user?.id || !supabase) {
@@ -28,6 +37,7 @@ export function useActiveRole(activeServiceId: string | null): UseActiveRoleRetu
       return;
     }
 
+    const k = `${activeServiceId}|${session.user.id}`;
     (async () => {
       try {
         const { data, error } = await supabase
@@ -50,6 +60,8 @@ export function useActiveRole(activeServiceId: string | null): UseActiveRoleRetu
         console.error("[useActiveRole] Error fetching membership:", err);
         setRole(null);
         setCapabilities({});
+      } finally {
+        setNactenoPro(k);
       }
     })();
   }, [activeServiceId, session?.user?.id]);
@@ -66,6 +78,7 @@ export function useActiveRole(activeServiceId: string | null): UseActiveRoleRetu
     canManageTickets,
     capabilities,
     hasCapability,
+    loaded: klic !== null && nactenoPro === klic,
   };
 }
 

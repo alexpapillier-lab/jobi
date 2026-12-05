@@ -38,7 +38,17 @@ serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const serviceId = typeof body?.service_id === "string" ? body.service_id : "";
-    const returnUrl = typeof body?.return_url === "string" && body.return_url.startsWith("http")
+    // Stejně jako v billing-checkout: zpátky jen na naši adresu.
+    const povolenyNavrat = (u: string): boolean => {
+      try {
+        const url = new URL(u);
+        if (url.protocol !== "https:") return url.hostname === "localhost" || url.hostname === "127.0.0.1";
+        return url.hostname === "appjobi.com" || url.hostname.endsWith(".appjobi.com");
+      } catch {
+        return false;
+      }
+    };
+    const returnUrl = typeof body?.return_url === "string" && povolenyNavrat(body.return_url)
       ? body.return_url
       : "https://appjobi.com/servis/";
     if (!serviceId) return json({ error: "Chybí service_id." }, 400);

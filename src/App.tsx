@@ -270,7 +270,7 @@ export default function App() {
       return null;
     }
   });
-  const { isAdmin, hasCapability, capabilities } = useActiveRole(activeServiceId);
+  const { isAdmin, hasCapability, capabilities, loaded: roleNactena } = useActiveRole(activeServiceId);
 
   // Přítomnost v týmu (zelená tečka v Nastavení → Tým, bubliny „kdo tu je“
   // u zakázky). Jeden kanál na servis, spuštěný tady, aby byl online každý,
@@ -1368,6 +1368,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
             serviceId={activeServiceId}
             serviceName={aktivni?.service_name ?? "Servis"}
             services={services}
+            muzePlatit={!roleNactena || isAdmin}
             onSwitchService={(id) => setActiveServiceId(id)}
             onSignOut={() => { void odhlasitTotoZarizeni(); }}
           />

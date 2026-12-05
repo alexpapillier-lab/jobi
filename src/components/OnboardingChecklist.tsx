@@ -239,8 +239,8 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", borderTop: "1px solid var(--border)", paddingTop: 10 }}>
         <span style={{ fontSize: 12, color: "var(--muted)", flex: 1, minWidth: 180 }}>
           {maDemo
-            ? "Ukázkový ceník a zakázka jsou v aplikaci. Až si vše vyzkoušíte, smažte je jedním klikem."
-            : "Nechcete zkoušet na ostrých datech? Přidáme pár zařízení s cenami a jednu vzorovou zakázku."}
+            ? "Ukázkový ceník a zakázky jsou v aplikaci. Až si vše vyzkoušíte, smažte je jedním klikem."
+            : "Nechcete zkoušet na ostrých datech? Přidáme pár zařízení s cenami a několik vzorových zakázek."}
         </span>
         <button
           type="button"

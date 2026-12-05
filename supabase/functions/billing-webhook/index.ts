@@ -10,6 +10,9 @@
  *   Události: customer.subscription.created, .updated, .deleted,
  *             invoice.payment_failed
  *   Tajemství uložit jako STRIPE_WEBHOOK_SECRET.
+ *
+ * Na verzi API endpointu nezáleží: předplatné se po každé události načte
+ * znovu přes `stripe()` s pevnou verzí a konec období umí obě podoby.
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -25,11 +28,40 @@ type Subscription = {
   id: string;
   status: string;
   customer: string;
-  current_period_end: number;
+  /** Do API 2025-03-31 je tady; od té verze jen u položek (viz konecObdobi). */
+  current_period_end?: number | null;
   cancel_at_period_end?: boolean;
   metadata?: Record<string, string>;
-  items?: { data?: Array<{ quantity?: number; price?: { lookup_key?: string | null } }> };
+  items?: { data?: Array<{ quantity?: number; current_period_end?: number | null; price?: { lookup_key?: string | null } }> };
 };
+
+/**
+ * Konec zaplaceného období. Stripe ho od API 2025-03-31 („basil“) posílá
+ * jen u položek předplatného, ne u předplatného. Webhook endpoint má verzi
+ * API podle toho, kdy vznikl – bez téhle pojistky by `current_period_end`
+ * chybělo, nárok by dostal platnost „teď“ a zákazník by o přístup přišel
+ * hned po zaplacení.
+ */
+function konecObdobi(sub: Subscription): number {
+  if (sub.current_period_end) return sub.current_period_end;
+  const zPolozek = (sub.items?.data ?? []).map((i) => i.current_period_end ?? 0);
+  return zPolozek.length ? Math.max(...zPolozek) : 0;
+}
+
+/**
+ * Aktuální stav předplatného přímo ze Stripe (verze API je v `stripe()`
+ * pevná). Události chodí v libovolném pořadí a Stripe je opakuje – starší
+ * „updated: active“ doručené po „deleted“ by jinak přístup znovu zapnulo.
+ * Když se dotaz nepovede, vezme se obsah události.
+ */
+async function cerstvePredplatne(sub: Subscription): Promise<Subscription> {
+  try {
+    return await stripe<Subscription>("GET", `/subscriptions/${sub.id}`);
+  } catch (e) {
+    console.error("[billing-webhook] nepodařilo se načíst předplatné, beru obsah události:", sub.id, e instanceof Error ? e.message : e);
+    return sub;
+  }
+}
 
 /** Ke které dílně předplatné patří: metadata, jinak zákazník v naší tabulce. */
 async function najitServis(svc: SupabaseClient, sub: Subscription): Promise<string | null> {
@@ -95,8 +127,9 @@ async function zapsatNaroky(svc: SupabaseClient, serviceId: string, sub: Subscri
   if (plan?.membersIncluded != null) moduly.add("members");
 
   const plati = sub.status === "active" || sub.status === "trialing" || sub.status === "past_due";
-  const konec = new Date((sub.current_period_end || 0) * 1000);
-  const platiDo = plati && sub.current_period_end
+  const konecS = konecObdobi(sub);
+  const konec = new Date(konecS * 1000);
+  const platiDo = plati && konecS
     ? new Date(konec.getTime() + GRACE_DAYS * 86_400_000).toISOString()
     : new Date().toISOString();
 
@@ -107,10 +140,15 @@ async function zapsatNaroky(svc: SupabaseClient, serviceId: string, sub: Subscri
     status: sub.status,
     plan: planKey ?? null,
     branches_quantity: pobocekNavic,
-    current_period_end: sub.current_period_end ? konec.toISOString() : null,
+    current_period_end: konecS ? konec.toISOString() : null,
     cancel_at_period_end: sub.cancel_at_period_end === true,
   }, { onConflict: "service_id" });
   if (chybaBilling) throw new ZapisError(`service_billing: ${chybaBilling.message}`);
+
+  // Platba v pokladně čeká na potvrzení (3-D Secure, převod). Nic se ještě
+  // nezaplatilo, ale ani nic nekončí – zkušební přístup musí zůstat, jinak
+  // by ho servis ztratil už otevřením platby.
+  if (sub.status === "incomplete") return;
 
   // Platící předplatné s neznámým tarifem: aspoň `access`, ať se dílna
   // nezamkne uprostřed zaplaceného období. Bez toho by přejmenovaný lookup key
@@ -179,13 +217,28 @@ serve(async (req) => {
     const svc: SupabaseClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
     if (udalost.type.startsWith("customer.subscription.")) {
-      const sub = udalost.data.object as unknown as Subscription;
+      const sub = await cerstvePredplatne(udalost.data.object as unknown as Subscription);
       const serviceId = await najitServis(svc, sub);
       if (!serviceId) {
         console.error("[billing-webhook] předplatné bez servisu:", sub.id);
         return json({ ok: true, ignorovano: "neznámý servis" });
       }
-      if (udalost.type === "customer.subscription.deleted") {
+      const skoncilo = udalost.type === "customer.subscription.deleted" || sub.status === "canceled" || sub.status === "incomplete_expired";
+      if (skoncilo) {
+        // Konec staršího předplatného nesmí vypnout novější, které servis
+        // mezitím sjednal (třeba po zrušení a novém nákupu).
+        const { data: ted } = await svc.from("service_billing").select("stripe_subscription_id, status").eq("service_id", serviceId).maybeSingle();
+        if (ted?.stripe_subscription_id && ted.stripe_subscription_id !== sub.id && ted.status !== "canceled") {
+          console.log("[billing-webhook] konec starého předplatného, servis má jiné:", sub.id, ted.stripe_subscription_id);
+          return json({ ok: true, ignorovano: "starší předplatné" });
+        }
+        // Nedokončená platba propadla: předplatné nikdy nic nezapnulo, takže
+        // nemá co vypínat – zkušební období běží dál, jak běželo.
+        if (sub.status === "incomplete_expired") {
+          const { error } = await svc.from("service_billing").upsert({ service_id: serviceId, stripe_customer_id: sub.customer, stripe_subscription_id: null, status: null, plan: null }, { onConflict: "service_id" });
+          if (error) throw new ZapisError(`service_billing: ${error.message}`);
+          return json({ ok: true, ignorovano: "nedokončená platba" });
+        }
         // Zrušeno: přístup končí teď, data zůstávají.
         // Přepsat i tarif a počty: jinak obrazovka Předplatné dál ukazuje
         // „Business, 2 pobočky, obnoví se…“ u předplatného, které už neběží.
@@ -197,7 +250,7 @@ serve(async (req) => {
           plan: null,
           branches_quantity: 0,
           cancel_at_period_end: false,
-          current_period_end: sub.current_period_end ? new Date(sub.current_period_end * 1000).toISOString() : null,
+          current_period_end: konecObdobi(sub) ? new Date(konecObdobi(sub) * 1000).toISOString() : null,
         }, { onConflict: "service_id" });
         if (chybaBilling) throw new ZapisError(`service_billing: ${chybaBilling.message}`);
         // Vypnout jen nároky z předplatného, tedy ty s koncem platnosti.

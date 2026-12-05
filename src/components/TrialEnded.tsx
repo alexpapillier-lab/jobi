@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ThemeLogo } from "./ThemeLogo";
-import { startCheckout, PODPORA_EMAIL } from "../lib/billing";
+import { castka, loadCenik, startCheckout, PODPORA_EMAIL, SLEVA_ROCNE, TARIFY, type Plan } from "../lib/billing";
 
 /**
  * Konec zkušebního období: aplikace se zamkne, dokud si servis nevybere plán.
@@ -14,12 +14,15 @@ export function TrialEnded({
   serviceId,
   serviceName,
   services,
+  muzePlatit = true,
   onSwitchService,
   onSignOut,
 }: {
   serviceId: string;
   serviceName: string;
   services: Array<{ service_id: string; service_name: string }>;
+  /** Majitel nebo správce. Člen platit nemůže (billing-checkout vrátí 403) – jen se mu řekne, koho požádat. */
+  muzePlatit?: boolean;
   onSwitchService: (serviceId: string) => void;
   onSignOut: () => void;
 }) {
@@ -27,11 +30,26 @@ export function TrialEnded({
   const [busy, setBusy] = useState(false);
   const [platbyVypnute, setPlatbyVypnute] = useState(false);
   const [chyba, setChyba] = useState<string | null>(null);
+  /*
+   * Ceník ze Stripe. Dřív tu bylo jen „Vybrat plán“, které poslalo do
+   * pokladny vždycky Business měsíčně – kdo chtěl Starter nebo platit ročně,
+   * neměl kde to zvolit (do Nastavení → Předplatné se zamčený servis
+   * nedostane). `null` = platby ještě nejsou spuštěné.
+   */
+  const [plany, setPlany] = useState<Plan[] | null>(null);
+  const [tarif, setTarif] = useState<Plan["tier"]>("business");
+  const [obdobi, setObdobi] = useState<Plan["interval"]>("month");
+  useEffect(() => {
+    let zruseno = false;
+    void loadCenik().then((c) => { if (!zruseno && c && c.plans.length > 0) setPlany(c.plans); });
+    return () => { zruseno = true; };
+  }, []);
+  const vybrany = plany?.find((p) => p.tier === tarif && p.interval === obdobi) ?? null;
 
   const vybratPlan = async () => {
     setBusy(true);
     setChyba(null);
-    const res = await startCheckout(serviceId);
+    const res = await startCheckout(serviceId, vybrany ? { plan: vybrany.lookup_key } : undefined);
     setBusy(false);
     if (res.url) { window.location.href = res.url; return; }
     // Než budou platby spuštěné, plán zapíná majitel aplikace ručně.
@@ -53,7 +71,11 @@ export function TrialEnded({
           Zakázky, zákazníci i sklad zůstávají uložené. Jakmile bude plán aktivní, najdete všechno přesně tak, jak jste to nechali.
         </p>
 
-        {platbyVypnute ? (
+        {!muzePlatit ? (
+          <div style={{ padding: "12px 14px", borderRadius: 12, background: "var(--panel-2)", border: "1px solid var(--border)", fontSize: 14, color: "var(--text)", lineHeight: 1.5 }}>
+            Tarif vybírá majitel nebo správce servisu. Dejte mu vědět – jakmile ho zaplatí, můžete pokračovat.
+          </div>
+        ) : platbyVypnute ? (
           <a
             href={`mailto:${PODPORA_EMAIL}?subject=Jobi%20%E2%80%93%20v%C3%BDb%C4%9Br%20pl%C3%A1nu`}
             style={{ display: "block", padding: "12px 16px", borderRadius: 12, background: "var(--accent)", color: "#fff", fontWeight: 800, fontSize: 15, textDecoration: "none" }}
@@ -61,14 +83,53 @@ export function TrialEnded({
             Napsat nám o plán
           </a>
         ) : (
+          <>
+          {plany && (
+            <div style={{ display: "grid", gap: 10, marginBottom: 14, textAlign: "left" }}>
+              <div style={{ display: "flex", gap: 6, justifyContent: "center", flexWrap: "wrap" }}>
+                {([["month", "Měsíčně"], ["year", `Ročně (−${SLEVA_ROCNE} %)`]] as const).map(([hodnota, popis]) => (
+                  <button
+                    key={hodnota}
+                    type="button"
+                    aria-pressed={obdobi === hodnota}
+                    onClick={() => setObdobi(hodnota)}
+                    style={{ padding: "5px 12px", borderRadius: 999, border: `1px solid ${obdobi === hodnota ? "var(--accent)" : "var(--border)"}`, background: obdobi === hodnota ? "var(--accent-soft)" : "var(--panel)", color: obdobi === hodnota ? "var(--accent)" : "var(--text)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+                  >
+                    {popis}
+                  </button>
+                ))}
+              </div>
+              {TARIFY.map((t) => {
+                const p = plany.find((x) => x.tier === t.tier && x.interval === obdobi);
+                const zvoleny = tarif === t.tier;
+                return (
+                  <button
+                    key={t.tier}
+                    type="button"
+                    aria-pressed={zvoleny}
+                    onClick={() => setTarif(t.tier)}
+                    disabled={!p}
+                    style={{ display: "grid", gap: 2, padding: "10px 12px", borderRadius: 12, border: `1px solid ${zvoleny ? "var(--accent)" : "var(--border)"}`, background: zvoleny ? "var(--accent-soft)" : "var(--panel)", cursor: p ? "pointer" : "not-allowed", opacity: p ? 1 : 0.5, textAlign: "left" }}
+                  >
+                    <span style={{ display: "flex", justifyContent: "space-between", gap: 8, fontWeight: 800, fontSize: 14, color: zvoleny ? "var(--accent)" : "var(--text)" }}>
+                      {t.label}
+                      <span style={{ color: "var(--text)" }}>{p?.amount != null ? `${castka(p.amount, p.currency)} / ${obdobi === "year" ? "rok" : "měsíc"}` : "—"}</span>
+                    </span>
+                    <span style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.4 }}>{t.popis}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <button
             type="button"
             onClick={() => void vybratPlan()}
             disabled={busy}
             style={{ width: "100%", padding: "12px 16px", borderRadius: 12, border: "none", background: busy ? "var(--muted)" : "var(--accent)", color: "#fff", fontWeight: 800, fontSize: 15, cursor: busy ? "wait" : "pointer" }}
           >
-            {busy ? "Otevírám…" : "Vybrat plán"}
+            {busy ? "Otevírám…" : plany ? `Zaplatit tarif ${TARIFY.find((t) => t.tier === tarif)?.label ?? ""}` : "Vybrat plán"}
           </button>
+          </>
         )}
         {chyba && <div style={{ marginTop: 10, fontSize: 12, color: "var(--danger-text)" }}>{chyba}</div>}
 
