@@ -1,14 +1,21 @@
 import { useEffect, useState } from "react";
 import { ThemeLogo } from "./ThemeLogo";
-import { castka, loadCenik, startCheckout, PODPORA_EMAIL, SLEVA_ROCNE, TARIFY, type Plan } from "../lib/billing";
+import { PODPORA_EMAIL } from "../lib/billing";
+import { supabase } from "../lib/supabaseClient";
+import { TARIFY, nactiMojePredplatne, nazevTarifu, pozadatOTarif, type TarifKod } from "../lib/fakturyJobi";
+import { formatCurrency } from "../lib/invoiceMath";
+import { textChyby } from "../utils/errorNormalizer";
 
 /**
  * Konec zkušebního období: aplikace se zamkne, dokud si servis nevybere plán.
  *
  * Zkušební období není „měsíc placených modulů a pak se jede zadarmo dál“ –
  * po jeho konci se v Jobi nepracuje. Data zůstávají netknutá, jen se do nich
- * nedá, dokud majitel Jobi nárok neprodlouží (Owner → Placené moduly →
- * Přístup do aplikace).
+ * nedá, dokud majitel Jobi nevystaví fakturu (ta prodlouží nároky tarifu).
+ *
+ * Předplatné se platí měsíční fakturou převodem: servis tu vybere tarif
+ * a e-mail pro faktury, majitel aplikace dostane upozornění a v Owner →
+ * Faktury za Jobi vystaví první fakturu.
  */
 export function TrialEnded({
   serviceId,
@@ -21,40 +28,46 @@ export function TrialEnded({
   serviceId: string;
   serviceName: string;
   services: Array<{ service_id: string; service_name: string }>;
-  /** Majitel nebo správce. Člen platit nemůže (billing-checkout vrátí 403) – jen se mu řekne, koho požádat. */
+  /** Majitel nebo správce. Člen tarif vybrat nemůže – jen se mu řekne, koho požádat. */
   muzePlatit?: boolean;
   onSwitchService: (serviceId: string) => void;
   onSignOut: () => void;
 }) {
   const jine = services.filter((s) => s.service_name !== serviceName);
   const [busy, setBusy] = useState(false);
-  const [platbyVypnute, setPlatbyVypnute] = useState(false);
   const [chyba, setChyba] = useState<string | null>(null);
-  /*
-   * Ceník ze Stripe. Dřív tu bylo jen „Vybrat plán“, které poslalo do
-   * pokladny vždycky Business měsíčně – kdo chtěl Starter nebo platit ročně,
-   * neměl kde to zvolit (do Nastavení → Předplatné se zamčený servis
-   * nedostane). `null` = platby ještě nejsou spuštěné.
-   */
-  const [plany, setPlany] = useState<Plan[] | null>(null);
-  const [tarif, setTarif] = useState<Plan["tier"]>("business");
-  const [obdobi, setObdobi] = useState<Plan["interval"]>("month");
+  const [tarif, setTarif] = useState<TarifKod>("business");
+  const [email, setEmail] = useState("");
+  /** Žádost už je odeslaná (teď nebo dřív) – čeká se na fakturu. */
+  const [odeslano, setOdeslano] = useState<{ tarif: TarifKod | null; email: string | null } | null>(null);
+
   useEffect(() => {
     let zruseno = false;
-    void loadCenik().then((c) => { if (!zruseno && c && c.plans.length > 0) setPlany(c.plans); });
+    void nactiMojePredplatne(serviceId).then((p) => {
+      if (zruseno || !p) return;
+      if (p.zadostAt) setOdeslano({ tarif: p.tarif, email: p.fakturacniEmail });
+      if (p.tarif) setTarif(p.tarif);
+      if (p.fakturacniEmail) setEmail(p.fakturacniEmail);
+    });
+    void supabase?.auth.getUser().then(({ data }) => {
+      if (!zruseno && data?.user?.email) setEmail((e) => e || data.user!.email!);
+    });
     return () => { zruseno = true; };
-  }, []);
-  const vybrany = plany?.find((p) => p.tier === tarif && p.interval === obdobi) ?? null;
+  }, [serviceId]);
 
-  const vybratPlan = async () => {
+  const emailOk = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
+  const pozadat = async () => {
+    if (!emailOk) { setChyba("Vyplňte e-mail, kam máme posílat faktury."); return; }
     setBusy(true);
     setChyba(null);
-    const res = await startCheckout(serviceId, vybrany ? { plan: vybrany.lookup_key } : undefined);
-    setBusy(false);
-    if (res.url) { window.location.href = res.url; return; }
-    // Než budou platby spuštěné, plán zapíná majitel aplikace ručně.
-    if (res.notConfigured) { setPlatbyVypnute(true); return; }
-    setChyba(res.error ?? "Platbu se nepodařilo otevřít.");
+    try {
+      await pozadatOTarif(serviceId, tarif, email);
+      setOdeslano({ tarif, email: email.trim() });
+    } catch (e) {
+      setChyba(textChyby(e));
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <div style={{ position: "fixed", inset: 0, display: "grid", placeItems: "center", background: "var(--bg)", padding: 24, overflow: "auto" }}>
@@ -73,62 +86,55 @@ export function TrialEnded({
 
         {!muzePlatit ? (
           <div style={{ padding: "12px 14px", borderRadius: 12, background: "var(--panel-2)", border: "1px solid var(--border)", fontSize: 14, color: "var(--text)", lineHeight: 1.5 }}>
-            Tarif vybírá majitel nebo správce servisu. Dejte mu vědět – jakmile ho zaplatí, můžete pokračovat.
+            Tarif vybírá majitel nebo správce servisu. Dejte mu vědět – jakmile bude předplatné aktivní, můžete pokračovat.
           </div>
-        ) : platbyVypnute ? (
-          <a
-            href={`mailto:${PODPORA_EMAIL}?subject=Jobi%20%E2%80%93%20v%C3%BDb%C4%9Br%20pl%C3%A1nu`}
-            style={{ display: "block", padding: "12px 16px", borderRadius: 12, background: "var(--accent)", color: "#fff", fontWeight: 800, fontSize: 15, textDecoration: "none" }}
-          >
-            Napsat nám o plán
-          </a>
+        ) : odeslano ? (
+          <div style={{ padding: "14px 16px", borderRadius: 12, background: "var(--accent-soft)", border: "1px solid var(--accent)", fontSize: 14, color: "var(--text)", lineHeight: 1.6, textAlign: "left" }}>
+            <b>Žádost o tarif {nazevTarifu(odeslano.tarif)} je odeslaná.</b><br />
+            Fakturu s QR platbou pošleme na <b>{odeslano.email || "e-mail z údajů firmy"}</b>. Jakmile ji vystavíme, Jobi se samo odemkne – stačí stránku obnovit.
+            <div style={{ marginTop: 8 }}>
+              <button type="button" onClick={() => setOdeslano(null)} style={{ background: "none", border: "none", padding: 0, color: "var(--accent)", fontSize: 13, textDecoration: "underline", cursor: "pointer" }}>Změnit tarif nebo e-mail</button>
+              {" · "}
+              <a href={`mailto:${PODPORA_EMAIL}?subject=Jobi%20%E2%80%93%20p%C5%99edplatn%C3%A9`} style={{ color: "var(--accent)", fontSize: 13 }}>Napsat nám</a>
+            </div>
+          </div>
         ) : (
           <>
-          {plany && (
             <div style={{ display: "grid", gap: 10, marginBottom: 14, textAlign: "left" }}>
-              <div style={{ display: "flex", gap: 6, justifyContent: "center", flexWrap: "wrap" }}>
-                {([["month", "Měsíčně"], ["year", `Ročně (−${SLEVA_ROCNE} %)`]] as const).map(([hodnota, popis]) => (
-                  <button
-                    key={hodnota}
-                    type="button"
-                    aria-pressed={obdobi === hodnota}
-                    onClick={() => setObdobi(hodnota)}
-                    style={{ padding: "5px 12px", borderRadius: 999, border: `1px solid ${obdobi === hodnota ? "var(--accent)" : "var(--border)"}`, background: obdobi === hodnota ? "var(--accent-soft)" : "var(--panel)", color: obdobi === hodnota ? "var(--accent)" : "var(--text)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
-                  >
-                    {popis}
-                  </button>
-                ))}
-              </div>
               {TARIFY.map((t) => {
-                const p = plany.find((x) => x.tier === t.tier && x.interval === obdobi);
-                const zvoleny = tarif === t.tier;
+                const zvoleny = tarif === t.kod;
                 return (
                   <button
-                    key={t.tier}
+                    key={t.kod}
                     type="button"
                     aria-pressed={zvoleny}
-                    onClick={() => setTarif(t.tier)}
-                    disabled={!p}
-                    style={{ display: "grid", gap: 2, padding: "10px 12px", borderRadius: 12, border: `1px solid ${zvoleny ? "var(--accent)" : "var(--border)"}`, background: zvoleny ? "var(--accent-soft)" : "var(--panel)", cursor: p ? "pointer" : "not-allowed", opacity: p ? 1 : 0.5, textAlign: "left" }}
+                    onClick={() => setTarif(t.kod)}
+                    style={{ display: "grid", gap: 2, padding: "10px 12px", borderRadius: 12, border: `1px solid ${zvoleny ? "var(--accent)" : "var(--border)"}`, background: zvoleny ? "var(--accent-soft)" : "var(--panel)", cursor: "pointer", textAlign: "left" }}
                   >
                     <span style={{ display: "flex", justifyContent: "space-between", gap: 8, fontWeight: 800, fontSize: 14, color: zvoleny ? "var(--accent)" : "var(--text)" }}>
-                      {t.label}
-                      <span style={{ color: "var(--text)" }}>{p?.amount != null ? `${castka(p.amount, p.currency)} / ${obdobi === "year" ? "rok" : "měsíc"}` : "—"}</span>
+                      {t.nazev}
+                      <span style={{ color: "var(--text)" }}>{t.kod === "enterprise" ? "od " : ""}{formatCurrency(t.cena, "CZK")} / měsíc</span>
                     </span>
                     <span style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.4 }}>{t.popis}</span>
                   </button>
                 );
               })}
+              <label style={{ display: "grid", gap: 4, fontSize: 13, color: "var(--muted)" }}>
+                E-mail pro faktury
+                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="faktury@vasservis.cz" style={{ padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)", fontSize: 14, fontFamily: "inherit" }} />
+              </label>
+              <div style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.5 }}>
+                Platí se měsíční fakturou převodem (QR platba), splatnost 14 dní. Na fakturu dáme název, adresu a IČO z Nastavení → Údaje firmy. Předplatné jde kdykoli zrušit ke konci měsíce.
+              </div>
             </div>
-          )}
-          <button
-            type="button"
-            onClick={() => void vybratPlan()}
-            disabled={busy}
-            style={{ width: "100%", padding: "12px 16px", borderRadius: 12, border: "none", background: busy ? "var(--muted)" : "var(--accent)", color: "#fff", fontWeight: 800, fontSize: 15, cursor: busy ? "wait" : "pointer" }}
-          >
-            {busy ? "Otevírám…" : plany ? `Zaplatit tarif ${TARIFY.find((t) => t.tier === tarif)?.label ?? ""}` : "Vybrat plán"}
-          </button>
+            <button
+              type="button"
+              onClick={() => void pozadat()}
+              disabled={busy}
+              style={{ width: "100%", padding: "12px 16px", borderRadius: 12, border: "none", background: busy ? "var(--muted)" : "var(--accent)", color: "#fff", fontWeight: 800, fontSize: 15, cursor: busy ? "wait" : "pointer" }}
+            >
+              {busy ? "Odesílám…" : `Objednat tarif ${nazevTarifu(tarif)}`}
+            </button>
           </>
         )}
         {chyba && <div style={{ marginTop: 10, fontSize: 12, color: "var(--danger-text)" }}>{chyba}</div>}

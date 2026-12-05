@@ -1,107 +1,105 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, Pill } from "../../components/ui";
 import { Card } from "../../lib/settingsUi";
 import { SectionHeading } from "../../components/SectionHeading";
 import { showToast } from "../../components/Toast";
 import { CheckIcon, XIcon } from "../../components/icons";
 import { useEntitlements } from "../../hooks/useEntitlements";
+import { MODUL_POPIS, PODPORA_EMAIL, TARIFY } from "../../lib/billing";
 import {
-  castka,
-  loadBilling,
-  loadCenik,
-  openPortal,
-  startCheckout,
-  MODUL_POPIS,
-  PODPORA_EMAIL,
-  SLEVA_ROCNE,
-  STATUS_LABELS,
-  TARIFY,
-  type BillingRow,
-  type Plan,
-  type TarifInfo,
-} from "../../lib/billing";
+  CENA_POBOCKY,
+  CENA_SMS_BALICKU,
+  POPIS_STAVU_FAKTURY,
+  cenaTarifu,
+  nactiMojePredplatne,
+  nazevTarifu,
+  pozadatOTarif,
+  stahnoutFakturuPdf,
+  stavFaktury,
+  type MojePredplatne,
+  type TarifKod,
+} from "../../lib/fakturyJobi";
+import { formatCurrency } from "../../lib/invoiceMath";
+import { textChyby } from "../../utils/errorNormalizer";
 
 /**
  * Nastavení → Firma → Předplatné.
  *
- * Obrazovka odpovídá na dvě otázky, každou ve své kartě: co mám teď zapnuté
- * a do kdy, a co bych dostal, kdybych si vybral jiný tarif. Dřív to byl jeden
- * odstavec s výčtem oddělovaným tečkami a tři tlačítka bez popisu, takže z ní
- * nešlo poznat, co si člověk kupuje.
+ * Obrazovka odpovídá na tři otázky, každou ve své kartě: co mám teď zapnuté
+ * a do kdy, jaké mi přišly faktury, a co bych dostal, kdybych si vybral jiný
+ * tarif.
  *
- * Ceny se v aplikaci neopisují – načítají se ze Stripe funkcí `billing-prices`.
- * Dokud platby neběží, ukáže se odkaz na ceník a nabídka zapnout plán ručně.
+ * Předplatné se platí měsíční fakturou převodem s QR platbou (bez platební
+ * brány). Výběr tarifu je žádost: majitel aplikace dostane upozornění a
+ * vystaví fakturu, ta pak prodlouží moduly tarifu.
  */
 const VSECHNY_MODULY = ["access", "invoices", "accounting", "sms", "branches", "api_catalog", "api_inventory", "consolidated"] as const;
 
+const kc = (n: number) => formatCurrency(Number(n) || 0, "CZK");
+const datum = (iso: string | null) => (iso ? new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString("cs-CZ") : "");
+
 export function SubscriptionSettings({ activeServiceId }: { activeServiceId: string }) {
   const { trialEndsAt, trialDaysLeft, has, quota } = useEntitlements(activeServiceId);
-  const [row, setRow] = useState<BillingRow | null>(null);
+  const [predplatne, setPredplatne] = useState<MojePredplatne | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
-  const [platbyVypnute, setPlatbyVypnute] = useState(false);
-  const [obdobi, setObdobi] = useState<"month" | "year">("month");
-  const [tarif, setTarif] = useState<"starter" | "business" | "enterprise">("business");
+  const [tarif, setTarif] = useState<TarifKod>("business");
   const [pobockyNavic, setPobockyNavic] = useState(0);
-  const [smsNavic, setSmsNavic] = useState(false);
-  const [plany, setPlany] = useState<Plan[]>([]);
+  const [smsBalicky, setSmsBalicky] = useState(0);
+  const [email, setEmail] = useState("");
+  const [menim, setMenim] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    void loadBilling(activeServiceId).then((r) => { if (!cancelled) { setRow(r); setLoading(false); } });
-    void loadCenik().then((c) => { if (!cancelled && c) setPlany(c.plans); });
-    return () => { cancelled = true; };
+  const nacti = useCallback(async () => {
+    const p = await nactiMojePredplatne(activeServiceId);
+    setPredplatne(p);
+    if (p?.tarif) setTarif(p.tarif);
+    if (p) { setPobockyNavic(p.pobockyNavic ?? 0); setSmsBalicky(p.smsBalicky ?? 0); }
+    if (p?.fakturacniEmail) setEmail(p.fakturacniEmail);
+    setLoading(false);
   }, [activeServiceId]);
 
-  /** Cena tarifu ze Stripe, pokud už ceník existuje. */
-  const cena = (t: TarifInfo["tier"]): string | null => {
-    const p = plany.find((x) => x.tier === t && x.interval === obdobi);
-    return p?.amount != null ? castka(p.amount, p.currency) : null;
-  };
+  useEffect(() => { setLoading(true); void nacti(); }, [nacti]);
 
-  const vybrany = plany.find((p) => p.tier === tarif && p.interval === obdobi);
   const vybranyInfo = TARIFY.find((t) => t.tier === tarif)!;
-  const klicTarifu = vybrany?.lookup_key ?? `jobi_${tarif}_${obdobi === "year" ? "yearly" : "monthly"}`;
-  const maSmsVCene = (vybrany?.modules ?? vybranyInfo.modules).includes("sms");
-  /**
-   * Umí vybraný tarif vůbec pobočky? Starter je nemá, takže se u něj pole
-   * „Pobočky navíc" nenabízí – dřív se nabízelo a zákazník si připlatil za
-   * pobočku, kterou mu pak databáze stejně nedovolila založit.
-   */
-  const maPobocky = (vybrany?.modules ?? vybranyInfo.modules).includes("branches");
+  const maSmsVCene = vybranyInfo.modules.includes("sms");
+  const maPobocky = vybranyInfo.modules.includes("branches");
+  const cenaVyberu = cenaTarifu(tarif, maPobocky ? pobockyNavic : 0, smsBalicky);
 
-  const koupit = async () => {
-    setBusy("checkout");
-    // Když tarif pobočky neumí, neposílá se ani počet – jinak by checkout
-    // skončil chybou kvůli hodnotě, kterou už uživatel nevidí.
-    const res = await startCheckout(activeServiceId, { plan: klicTarifu, branches: maPobocky ? pobockyNavic : 0, sms: smsNavic && !maSmsVCene });
-    setBusy(null);
-    if (res.url) { window.location.href = res.url; return; }
-    if (res.notConfigured) { setPlatbyVypnute(true); return; }
-    showToast(res.error ?? "Nepodařilo se otevřít platbu.", "error");
-  };
-
-  const spravovat = async () => {
-    setBusy("portal");
-    const res = await openPortal(activeServiceId);
-    setBusy(null);
-    if (res.url) { window.location.href = res.url; return; }
-    if (res.notConfigured) { setPlatbyVypnute(true); return; }
-    showToast(res.error ?? "Nepodařilo se otevřít správu předplatného.", "error");
-  };
-
-  const maPredplatne = !!row?.stripe_subscription_id && row.status !== "canceled";
-  const stav = row?.status ? STATUS_LABELS[row.status] ?? row.status : null;
+  const faktury = predplatne?.faktury ?? [];
+  const maPredplatne = !!predplatne?.aktivni && faktury.length > 0;
+  const cekaNaFakturu = !!predplatne?.zadostAt;
   const pobocek = quota("branches");
   const smsStrop = quota("sms");
   const dnyDoKonce = trialDaysLeft ?? 0;
+  const emailOk = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
+
+  const objednat = async () => {
+    if (!emailOk) { showToast("Vyplňte e-mail, kam máme posílat faktury.", "error"); return; }
+    setBusy("zadost");
+    try {
+      await pozadatOTarif(activeServiceId, tarif, email, { pobocky: maPobocky ? pobockyNavic : 0, sms: smsBalicky });
+      showToast(maPredplatne ? "Změnu tarifu jsme dostali – projeví se na příští faktuře." : "Objednávku jsme dostali. Fakturu s QR platbou pošleme e-mailem.", "success");
+      setMenim(false);
+      await nacti();
+    } catch (e) {
+      showToast(textChyby(e), "error");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const pdf = async (f: { id: string; cislo: string }) => {
+    setBusy(`pdf:${f.id}`);
+    try { await stahnoutFakturuPdf(f); } catch (e) { showToast(textChyby(e), "error"); } finally { setBusy(null); }
+  };
 
   /** Řádky přehledu „co mám zapnuté". Vypnuté se ukazují taky – jinak není vidět, co si lze dokoupit. */
   const stavModulu = useMemo(
     () => VSECHNY_MODULY.map((m) => ({ modul: m, popis: MODUL_POPIS[m] ?? m, zapnuty: has(m) })),
     [has]
   );
+
+  const ukazatVyber = !loading && (!maPredplatne || menim);
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
@@ -114,9 +112,11 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
           <div style={{ marginTop: 14, display: "grid", gap: 16 }}>
             <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
               {maPredplatne ? (
-                <Pill color={row?.status === "past_due" ? "var(--danger-text)" : "var(--success-text, #16a34a)"}>
-                  {row?.plan ? `${STATUS_LABELS[row.status ?? ""] ?? stav} · ${popisTarifu(row.plan)}` : stav}
+                <Pill color="var(--success-text, #16a34a)">
+                  Předplatné{predplatne?.tarif ? ` · ${nazevTarifu(predplatne.tarif)}` : ""}, měsíčně fakturou
                 </Pill>
+              ) : cekaNaFakturu ? (
+                <Pill color="var(--accent)">Objednáno {nazevTarifu(predplatne?.tarif)} · čeká na první fakturu</Pill>
               ) : trialEndsAt ? (
                 <Pill color={dnyDoKonce > 0 ? "var(--warning-text)" : "var(--danger-text)"}>
                   {dnyDoKonce > 0 ? `Zkušební období, ${dnyText(dnyDoKonce)}` : "Zkušební období skončilo"}
@@ -124,31 +124,22 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
               ) : (
                 <Pill color="var(--success-text, #16a34a)">Aktivní bez omezení</Pill>
               )}
-              {maPredplatne && (
-                <Button size="sm" variant="soft" onClick={() => void spravovat()} disabled={busy !== null}>
-                  {busy === "portal" ? "Otevírám…" : "Karta, faktury a zrušení"}
-                </Button>
+              {maPredplatne && !menim && (
+                <Button size="sm" variant="soft" onClick={() => setMenim(true)}>Změnit tarif</Button>
               )}
             </div>
 
             <dl style={{ display: "grid", gap: 8, margin: 0, fontSize: "var(--text-sm)" }}>
-              {row?.current_period_end && (
-                <Radek
-                  popisek={row.cancel_at_period_end ? "Předplatné končí" : "Další platba"}
-                  hodnota={new Date(row.current_period_end).toLocaleDateString("cs-CZ")}
-                />
+              {(maPredplatne || cekaNaFakturu) && predplatne?.cenaMesicne != null && (
+                <Radek popisek="Měsíčně" hodnota={kc(predplatne.cenaMesicne)} />
               )}
-              {trialEndsAt && !maPredplatne && (
-                <Radek popisek="Zkušební období do" hodnota={new Date(trialEndsAt).toLocaleDateString("cs-CZ")} />
+              {(maPredplatne || cekaNaFakturu) && (
+                <Radek popisek="Faktury chodí na" hodnota={predplatne?.fakturacniEmail || "e-mail z údajů firmy"} />
               )}
-              <Radek
-                popisek="Pobočky"
-                hodnota={
-                  pobocek === null
-                    ? "bez omezení"
-                    : `${pobocek}${row && row.branches_quantity > 0 ? ` (z toho ${row.branches_quantity} navíc)` : ""}`
-                }
-              />
+              {trialEndsAt && (
+                <Radek popisek={maPredplatne ? "Zaplaceno do" : "Zkušební období do"} hodnota={new Date(trialEndsAt).toLocaleDateString("cs-CZ")} />
+              )}
+              <Radek popisek="Pobočky" hodnota={pobocek === null ? "bez omezení" : String(pobocek)} />
               {has("sms") && (
                 <Radek popisek="SMS za měsíc" hodnota={smsStrop === null ? "bez omezení" : `${smsStrop} zpráv`} />
               )}
@@ -185,159 +176,156 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
         )}
       </Card>
 
-      {!loading && !maPredplatne && (
+      {!loading && faktury.length > 0 && (
+        <Card>
+          <SectionHeading size="sm">Faktury</SectionHeading>
+          <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
+            {faktury.map((f) => {
+              const s = stavFaktury(f);
+              const barva = s === "zaplacena" ? "var(--success-text, #16a34a)" : s === "po_splatnosti" ? "var(--danger-text)" : "var(--muted)";
+              return (
+                <div key={f.id} style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)", fontSize: "var(--text-sm)" }}>
+                  <div style={{ flex: "1 1 220px" }}>
+                    <div style={{ fontWeight: 700, color: "var(--text)" }}>{f.cislo} · {kc(f.castka)}</div>
+                    <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>{f.popis}</div>
+                  </div>
+                  <div style={{ fontSize: "var(--text-xs)", color: barva, fontWeight: 700, minWidth: 120 }}>
+                    {POPIS_STAVU_FAKTURY[s]}
+                    <div style={{ fontWeight: 500, color: "var(--muted)" }}>{s === "zaplacena" ? `zaplaceno ${datum(f.zaplaceno)}` : `splatnost ${datum(f.splatnost)}`}</div>
+                  </div>
+                  <Button size="sm" variant="soft" onClick={() => void pdf(f)} disabled={busy !== null}>
+                    {busy === `pdf:${f.id}` ? "Stahuji…" : "PDF"}
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
+
+      {ukazatVyber && (
         <Card data-tour="predplatne-tarif">
-          <SectionHeading size="sm">Vyberte tarif</SectionHeading>
+          <SectionHeading size="sm">{maPredplatne ? "Změnit tarif" : cekaNaFakturu ? "Objednaný tarif" : "Vyberte tarif"}</SectionHeading>
           <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", marginTop: "calc(-1 * var(--space-2))" }}>
-            Platí se kartou. Fakturu a správu karty řeší platební brána, tarif se dá kdykoli změnit.
+            Platí se měsíční fakturou převodem s QR platbou, splatnost 14 dní. Fakturu dostanete e-mailem na začátku měsíce. Předplatné jde kdykoli zrušit ke konci měsíce.
           </div>
 
-          {platbyVypnute ? (
-            <div style={{ marginTop: 16, padding: "12px 14px", borderRadius: 10, background: "var(--panel-2)", border: "1px solid var(--border)", fontSize: "var(--text-sm)", color: "var(--text)" }}>
-              Platby zatím nejsou spuštěné. Napište nám na{" "}
-              <a href={`mailto:${PODPORA_EMAIL}?subject=Jobi%20%E2%80%93%20p%C5%99edplatn%C3%A9`} style={{ color: "var(--accent)", fontWeight: 700 }}>{PODPORA_EMAIL}</a>{" "}
-              a plán vám zapneme ručně.
-            </div>
-          ) : (
-            <div style={{ marginTop: 16, display: "grid", gap: 16 }}>
-              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                {([["month", "Platit měsíčně"], ["year", "Platit ročně"]] as const).map(([hodnota, popis]) => (
+          <div style={{ marginTop: 16, display: "grid", gap: 16 }}>
+            <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))" }}>
+              {TARIFY.map((t) => {
+                const vybrano = tarif === t.tier;
+                return (
                   <button
-                    key={hodnota}
+                    key={t.tier}
                     type="button"
-                    onClick={() => setObdobi(hodnota)}
-                    aria-pressed={obdobi === hodnota}
+                    onClick={() => setTarif(t.tier)}
+                    aria-pressed={vybrano}
                     style={{
-                      padding: "6px 14px",
-                      borderRadius: 999,
-                      border: `1px solid ${obdobi === hodnota ? "var(--accent)" : "var(--border)"}`,
-                      background: obdobi === hodnota ? "var(--accent-soft)" : "var(--panel)",
-                      color: obdobi === hodnota ? "var(--accent)" : "var(--text)",
-                      fontSize: "var(--text-sm)",
-                      fontWeight: 700,
+                      textAlign: "left",
+                      padding: 14,
+                      borderRadius: 12,
+                      border: `1px solid ${vybrano ? "var(--accent)" : "var(--border)"}`,
+                      background: vybrano ? "var(--accent-soft)" : "var(--panel)",
                       cursor: "pointer",
+                      display: "grid",
+                      gap: 10,
+                      alignContent: "start",
                     }}
                   >
-                    {popis}
+                    <div>
+                      <div style={{ fontWeight: 800, fontSize: "var(--text-md, 15px)", color: vybrano ? "var(--accent)" : "var(--text)" }}>
+                        {t.label}
+                      </div>
+                      <div style={{ fontWeight: 800, fontSize: 20, color: "var(--text)", marginTop: 2 }}>
+                        {kc(cenaTarifu(t.tier))}
+                        <span style={{ fontWeight: 600, fontSize: "var(--text-xs)", color: "var(--muted)" }}> / měsíc</span>
+                      </div>
+                    </div>
+                    <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", lineHeight: 1.5 }}>{t.popis}</div>
+                    <div style={{ display: "grid", gap: 4 }}>
+                      {t.modules.map((m) => (
+                        <div key={m} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--text-xs)", color: "var(--text)" }}>
+                          <CheckIcon size={11} />
+                          <span>{MODUL_POPIS[m] ?? m}</span>
+                        </div>
+                      ))}
+                      <div style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--text-xs)", color: "var(--muted)" }}>
+                        <CheckIcon size={11} />
+                        <span>
+                          {t.branchesIncluded === 1 ? "1 pobočka" : `${t.branchesIncluded} pobočky`} v ceně
+                          {t.smsIncluded > 0 ? `, ${t.smsIncluded} SMS měsíčně` : ""}
+                        </span>
+                      </div>
+                      <div style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--text-xs)", color: "var(--muted)" }}>
+                        <CheckIcon size={11} />
+                        <span>
+                          {t.membersIncluded == null
+                            ? "libovolný počet členů týmu"
+                            : t.membersIncluded === 1
+                              ? "pro jednoho člověka (bez dalších členů)"
+                              : `až ${t.membersIncluded} členů týmu`}
+                        </span>
+                      </div>
+                    </div>
                   </button>
-                ))}
-                <span style={{ fontSize: "var(--text-xs)", color: "var(--success-text, #16a34a)", fontWeight: 700 }}>
-                  Ročně ušetříte {SLEVA_ROCNE} %
-                </span>
-              </div>
+                );
+              })}
+            </div>
 
-              <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))" }}>
-                {TARIFY.map((t) => {
-                  const vybrano = tarif === t.tier;
-                  const c = cena(t.tier);
-                  return (
-                    <button
-                      key={t.tier}
-                      type="button"
-                      onClick={() => setTarif(t.tier)}
-                      aria-pressed={vybrano}
-                      style={{
-                        textAlign: "left",
-                        padding: 14,
-                        borderRadius: 12,
-                        border: `1px solid ${vybrano ? "var(--accent)" : "var(--border)"}`,
-                        background: vybrano ? "var(--accent-soft)" : "var(--panel)",
-                        cursor: "pointer",
-                        display: "grid",
-                        gap: 10,
-                        alignContent: "start",
-                      }}
-                    >
-                      <div>
-                        <div style={{ fontWeight: 800, fontSize: "var(--text-md, 15px)", color: vybrano ? "var(--accent)" : "var(--text)" }}>
-                          {t.label}
-                        </div>
-                        <div style={{ fontWeight: 800, fontSize: 20, color: "var(--text)", marginTop: 2 }}>
-                          {c ?? "—"}
-                          <span style={{ fontWeight: 600, fontSize: "var(--text-xs)", color: "var(--muted)" }}>
-                            {c ? ` / ${obdobi === "year" ? "rok" : "měsíc"}` : ""}
-                          </span>
-                        </div>
-                      </div>
-                      <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", lineHeight: 1.5 }}>{t.popis}</div>
-                      <div style={{ display: "grid", gap: 4 }}>
-                        {t.modules.map((m) => (
-                          <div key={m} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--text-xs)", color: "var(--text)" }}>
-                            <CheckIcon size={11} />
-                            <span>{MODUL_POPIS[m] ?? m}</span>
-                          </div>
-                        ))}
-                        <div style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--text-xs)", color: "var(--muted)" }}>
-                          <CheckIcon size={11} />
-                          <span>
-                            {t.branchesIncluded === 1 ? "1 pobočka" : `${t.branchesIncluded} pobočky`} v ceně
-                            {t.smsIncluded > 0 ? `, ${t.smsIncluded} SMS měsíčně` : ""}
-                          </span>
-                        </div>
-                        <div style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--text-xs)", color: "var(--muted)" }}>
-                          <CheckIcon size={11} />
-                          <span>
-                            {t.membersIncluded == null
-                              ? "libovolný počet členů týmu"
-                              : t.membersIncluded === 1
-                                ? "pro jednoho člověka (bez dalších členů)"
-                                : `až ${t.membersIncluded} členů týmu`}
-                          </span>
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div style={{ display: "grid", gap: 10, padding: "12px 14px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--panel-2)" }}>
-                <div style={{ fontSize: "var(--text-sm)", fontWeight: 700, color: "var(--text)" }}>Připlatit si</div>
-                {maPobocky ? (
-                  <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--text-sm)", color: "var(--text)", flexWrap: "wrap" }}>
-                    Pobočky navíc
-                    <input
-                      type="number"
-                      min={0}
-                      max={50}
-                      value={pobockyNavic}
-                      onChange={(e) => setPobockyNavic(Math.max(0, Math.min(50, Number(e.target.value) || 0)))}
-                      className="ui-input"
-                      style={{ width: 70, padding: "4px 8px", textAlign: "center" }}
-                    />
-                    <span style={{ color: "var(--muted)", fontSize: "var(--text-xs)" }}>
-                      nad {vybranyInfo.branchesIncluded === 1 ? "jednu pobočku" : `${vybranyInfo.branchesIncluded} pobočky`}, které tarif {vybranyInfo.label} zahrnuje
-                    </span>
-                  </label>
-                ) : (
-                  <div style={{ color: "var(--muted)", fontSize: "var(--text-xs)" }}>
-                    Tarif {vybranyInfo.label} má jednu pobočku a další se k němu dokoupit nedají. Víc poboček umí Business a vyšší.
-                  </div>
-                )}
-                {!maSmsVCene && (
-                  <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--text-sm)", color: "var(--text)", cursor: "pointer", flexWrap: "wrap" }}>
-                    <input type="checkbox" checked={smsNavic} onChange={(e) => setSmsNavic(e.target.checked)} />
-                    SMS zákazníkům
-                    <span style={{ color: "var(--muted)", fontSize: "var(--text-xs)" }}>balíček 100 zpráv měsíčně</span>
-                  </label>
-                )}
-              </div>
-
-              {plany.length === 0 && (
-                <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>
-                  Ceny se načtou z platební brány, až bude spuštěná. Aktuální ceník je na appjobi.com.
+            <div style={{ display: "grid", gap: 10, padding: "12px 14px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--panel-2)" }}>
+              <div style={{ fontSize: "var(--text-sm)", fontWeight: 700, color: "var(--text)" }}>Připlatit si</div>
+              {maPobocky ? (
+                <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--text-sm)", color: "var(--text)", flexWrap: "wrap" }}>
+                  Pobočky navíc
+                  <input
+                    type="number"
+                    min={0}
+                    max={50}
+                    value={pobockyNavic}
+                    onChange={(e) => setPobockyNavic(Math.max(0, Math.min(50, Number(e.target.value) || 0)))}
+                    className="ui-input"
+                    style={{ width: 70, padding: "4px 8px", textAlign: "center" }}
+                  />
+                  <span style={{ color: "var(--muted)", fontSize: "var(--text-xs)" }}>
+                    {kc(CENA_POBOCKY)} / měsíc za každou nad {vybranyInfo.branchesIncluded === 1 ? "jednu pobočku" : `${vybranyInfo.branchesIncluded} pobočky`} v tarifu
+                  </span>
+                </label>
+              ) : (
+                <div style={{ color: "var(--muted)", fontSize: "var(--text-xs)" }}>
+                  Tarif {vybranyInfo.label} má jednu pobočku a další se k němu dokoupit nedají. Víc poboček umí Business a vyšší.
                 </div>
               )}
-
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
-                <Button variant="soft" onClick={() => window.open("https://appjobi.com/#cenik", "_blank", "noopener")}>
-                  Ceník na webu
-                </Button>
-                <Button data-tour="predplatne-pokracovat" variant="primary" onClick={() => void koupit()} disabled={busy !== null}>
-                  {busy === "checkout" ? "Otevírám…" : `Pokračovat s tarifem ${vybranyInfo.label}`}
-                </Button>
-              </div>
+              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--text-sm)", color: "var(--text)", flexWrap: "wrap" }}>
+                {maSmsVCene ? "SMS navíc" : "SMS zákazníkům"}
+                <input
+                  type="number"
+                  min={0}
+                  max={20}
+                  value={smsBalicky}
+                  onChange={(e) => setSmsBalicky(Math.max(0, Math.min(20, Number(e.target.value) || 0)))}
+                  className="ui-input"
+                  style={{ width: 70, padding: "4px 8px", textAlign: "center" }}
+                />
+                <span style={{ color: "var(--muted)", fontSize: "var(--text-xs)" }}>× balíček 100 zpráv měsíčně za {kc(CENA_SMS_BALICKU)}</span>
+              </label>
             </div>
-          )}
+
+            <label style={{ display: "grid", gap: 4, fontSize: "var(--text-sm)", color: "var(--muted)", maxWidth: 360 }}>
+              E-mail pro faktury
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="faktury@vasservis.cz" className="ui-input" />
+            </label>
+
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center" }}>
+              <span style={{ marginRight: "auto", fontSize: "var(--text-sm)", color: "var(--text)", fontWeight: 700 }}>
+                Celkem {kc(cenaVyberu)} / měsíc
+              </span>
+              <a href={`mailto:${PODPORA_EMAIL}?subject=Jobi%20%E2%80%93%20p%C5%99edplatn%C3%A9`} style={{ color: "var(--muted)", fontSize: "var(--text-xs)" }}>Dotaz k ceně</a>
+              {menim && <Button variant="soft" onClick={() => setMenim(false)}>Zrušit</Button>}
+              <Button data-tour="predplatne-pokracovat" variant="primary" onClick={() => void objednat()} disabled={busy !== null}>
+                {busy === "zadost" ? "Odesílám…" : maPredplatne ? `Změnit na ${vybranyInfo.label}` : cekaNaFakturu ? "Upravit objednávku" : `Objednat tarif ${vybranyInfo.label}`}
+              </Button>
+            </div>
+          </div>
         </Card>
       )}
     </div>
@@ -351,13 +339,6 @@ function Radek({ popisek, hodnota }: { popisek: string; hodnota: string }) {
       <dd style={{ margin: 0, color: "var(--text)", fontWeight: 600, textAlign: "right" }}>{hodnota}</dd>
     </div>
   );
-}
-
-/** Z lookup key („jobi_business_yearly") udělá „Business, ročně". */
-function popisTarifu(plan: string): string {
-  const info = TARIFY.find((t) => plan.includes(t.tier));
-  const rocne = plan.includes("yearly");
-  return `${info?.label ?? plan}, ${rocne ? "ročně" : "měsíčně"}`;
 }
 
 /** 1 den zbývá / 2 dny zbývají / 5 dní zbývá */

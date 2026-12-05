@@ -1,0 +1,506 @@
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { supabase } from "../../lib/supabaseClient";
+import { Card } from "../../lib/settingsUi";
+import { showToast } from "../../components/Toast";
+import { formatCurrency } from "../../lib/invoiceMath";
+import { ibanZCislaUctu } from "../../lib/banka";
+import { nazevMesice, posunKlicMesice } from "../../lib/odmeny";
+import { obdobiZData } from "../../lib/platbyServisu";
+import {
+  TARIFY, cenaTarifu, nazevTarifu, odeslatFakturu, stahnoutFakturuPdf, stavFaktury, POPIS_STAVU_FAKTURY,
+  type FakturaJobi, type StavZobrazeni, type TarifKod,
+} from "../../lib/fakturyJobi";
+import { textChyby } from "../../utils/errorNormalizer";
+
+/**
+ * Owner → Faktury za Jobi: tarif a měsíční cena servisů, vystavení faktury
+ * (jednotlivě i všem), odeslání e-mailem s PDF a QR platbou, stav faktury
+ * a historie. Jen root owner (RLS + kontrola v databázových funkcích).
+ *
+ * Sdílí platby_nastaveni a platby s panelem Platby servisů: „zaplaceno“
+ * u faktury zapíše platbu za měsíc tam.
+ */
+
+type Firma = { nazev?: string | null; ulice?: string | null; mesto?: string | null; psc?: string | null; ico?: string | null; dic?: string | null; email?: string | null };
+type ServisFakturace = {
+  serviceId: string;
+  nazev: string;
+  aktivniServis: boolean;
+  maNastaveni: boolean;
+  aktivni: boolean;
+  tarif: TarifKod | null;
+  cenaMesicne: number;
+  pobockyNavic: number;
+  smsBalicky: number;
+  fakturacniEmail: string | null;
+  zadostAt: string | null;
+  firma: Firma;
+  zkusebniDo: string | null;
+};
+type Dodavatel = {
+  dodavatel_nazev: string; dodavatel_ulice: string; dodavatel_mesto: string; dodavatel_psc: string;
+  dodavatel_ico: string; rejstrik: string; splatnost_dni: number; kopie_email: string | null;
+};
+
+const kc = (n: number) => formatCurrency(Number(n) || 0, "CZK");
+const datum = (iso: string | null) => (iso ? new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString("cs-CZ") : "");
+
+const BARVA: Record<StavZobrazeni, string> = {
+  vystavena: "var(--text)",
+  odeslana: "#2563eb",
+  zaplacena: "#15803d",
+  stornovana: "var(--muted)",
+  po_splatnosti: "#b91c1c",
+};
+
+/** Co na faktuře bude chybět – ať se nevystaví faktura bez adresy nebo IČO. */
+function chybiUdaje(s: ServisFakturace): string[] {
+  const c: string[] = [];
+  if (!s.firma.ulice || !s.firma.mesto) c.push("adresa");
+  if (!s.firma.ico) c.push("IČO");
+  if (!(s.fakturacniEmail || s.firma.email)) c.push("e-mail");
+  return c;
+}
+
+export function FakturyJobiPanel() {
+  const [obdobi, setObdobi] = useState(() => obdobiZData(new Date()));
+  const [servisy, setServisy] = useState<ServisFakturace[] | null>(null);
+  const [faktury, setFaktury] = useState<FakturaJobi[]>([]);
+  const [chyba, setChyba] = useState<string | null>(null);
+  const [vsechny, setVsechny] = useState(false);
+  const [historie, setHistorie] = useState<string | null>(null);
+  const [prace, setPrace] = useState<string | null>(null);
+  const [dodavatel, setDodavatel] = useState<Dodavatel | null>(null);
+  const [ucet, setUcet] = useState("");
+  const [ucetUlozeny, setUcetUlozeny] = useState("");
+  const [nastaveniOtevrene, setNastaveniOtevrene] = useState(false);
+  const [cenaPole, setCenaPole] = useState<Record<string, string>>({});
+
+  const nacti = useCallback(async () => {
+    if (!supabase) return;
+    // deno-lint-ignore no-explicit-any
+    const sb = supabase as any;
+    const [s, f, d, u] = await Promise.all([
+      sb.rpc("jobi_faktury_servisy"),
+      sb.from("jobi_faktury").select("*").order("vystaveno", { ascending: false }).order("cislo", { ascending: false }),
+      sb.from("jobi_fakturace").select("*").maybeSingle(),
+      sb.from("platby_prijem").select("ucet").maybeSingle(),
+    ]);
+    if (s.error) { setChyba(s.error.message); return; }
+    if (f.error) { setChyba(f.error.message); return; }
+    setChyba(null);
+    setServisy(Array.isArray(s.data) ? s.data : []);
+    setFaktury((f.data ?? []).map((x: FakturaJobi) => ({ ...x, castka: Number(x.castka) })));
+    if (d.data) setDodavatel(d.data as Dodavatel);
+    const uc = (u.data as { ucet?: string } | null)?.ucet ?? "";
+    setUcet(uc);
+    setUcetUlozeny(uc);
+    setCenaPole({});
+  }, []);
+
+  useEffect(() => { void nacti(); }, [nacti]);
+
+  const fakturyServisu = useMemo(() => {
+    const m = new Map<string, FakturaJobi[]>();
+    for (const f of faktury) {
+      if (!f.service_id) continue;
+      const arr = m.get(f.service_id) ?? [];
+      arr.push(f);
+      m.set(f.service_id, arr);
+    }
+    return m;
+  }, [faktury]);
+
+  const zaObdobi = useCallback((serviceId: string) =>
+    (fakturyServisu.get(serviceId) ?? []).find((f) => f.obdobi === obdobi && f.stav !== "stornovana") ?? null,
+  [fakturyServisu, obdobi]);
+
+  const zobrazene = useMemo(() => (servisy ?? []).filter((s) => vsechny || (s.aktivni && s.aktivniServis) || s.zadostAt || zaObdobi(s.serviceId)), [servisy, vsechny, zaObdobi]);
+  const kVystaveni = useMemo(() => (servisy ?? []).filter((s) => s.aktivni && s.aktivniServis && s.cenaMesicne > 0 && !zaObdobi(s.serviceId)), [servisy, zaObdobi]);
+  const kOdeslani = useMemo(() => faktury.filter((f) => f.obdobi === obdobi && f.stav === "vystavena"), [faktury, obdobi]);
+  const dnes = new Date();
+  const poSplatnosti = useMemo(() => faktury.filter((f) => stavFaktury(f, dnes) === "po_splatnosti"), [faktury]); // eslint-disable-line react-hooks/exhaustive-deps
+  const zadosti = (servisy ?? []).filter((s) => s.zadostAt);
+  const mesicneCelkem = (servisy ?? []).filter((s) => s.aktivni && s.aktivniServis).reduce((a, s) => a + (Number(s.cenaMesicne) || 0), 0);
+  const zaplacenoZaObdobi = faktury.filter((f) => f.obdobi === obdobi && f.stav === "zaplacena").reduce((a, f) => a + f.castka, 0);
+  const bezUctu = !ucetUlozeny.trim();
+
+  const ulozServis = useCallback(async (s: ServisFakturace, zmena: Partial<{ tarif: TarifKod | null; pobocky_navic: number; sms_balicky: number; cena_mesicne: number; fakturacni_email: string | null; aktivni: boolean }>) => {
+    if (!supabase) return;
+    const tarif = zmena.tarif !== undefined ? zmena.tarif : s.tarif;
+    const pob = zmena.pobocky_navic ?? s.pobockyNavic;
+    const sms = zmena.sms_balicky ?? s.smsBalicky;
+    // Změna tarifu nebo doplňků přepočítá cenu podle ceníku; ruční cena (sleva) se pak dá přepsat.
+    const prepocet = (zmena.tarif !== undefined || zmena.pobocky_navic !== undefined || zmena.sms_balicky !== undefined) && tarif;
+    const radek = {
+      service_id: s.serviceId,
+      tarif,
+      pobocky_navic: pob,
+      sms_balicky: sms,
+      cena_mesicne: zmena.cena_mesicne ?? (prepocet ? cenaTarifu(tarif, pob, sms) : s.cenaMesicne),
+      fakturacni_email: zmena.fakturacni_email !== undefined ? zmena.fakturacni_email : s.fakturacniEmail,
+      aktivni: zmena.aktivni ?? (s.maNastaveni ? s.aktivni : true),
+      updated_at: new Date().toISOString(),
+    };
+    // deno-lint-ignore no-explicit-any
+    const { error } = await (supabase as any).from("platby_nastaveni").upsert(radek, { onConflict: "service_id" });
+    if (error) { showToast(`Uložení selhalo: ${error.message}`, "error"); return; }
+    void nacti();
+  }, [nacti]);
+
+  const vystav = useCallback(async (s: ServisFakturace) => {
+    if (!supabase) return;
+    const chybi = chybiUdaje(s);
+    if (chybi.length > 0 && !window.confirm(`${s.nazev}: chybí ${chybi.join(", ")}. Vystavit fakturu i tak?`)) return;
+    setPrace(`vystav:${s.serviceId}`);
+    // deno-lint-ignore no-explicit-any
+    const { data, error } = await (supabase as any).rpc("jobi_faktura_vystav", { p_service_id: s.serviceId, p_obdobi: obdobi });
+    setPrace(null);
+    if (error) { showToast(error.message, "error"); return; }
+    showToast(`Faktura ${(data as FakturaJobi).cislo} vystavena.`, "success");
+    void nacti();
+  }, [obdobi, nacti]);
+
+  const vystavVsem = useCallback(async () => {
+    if (!supabase || kVystaveni.length === 0) return;
+    if (!window.confirm(`Vystavit faktury za ${nazevMesice(obdobi).toLowerCase()} ${kVystaveni.length} servisům (${kVystaveni.map((s) => s.nazev).join(", ")})?`)) return;
+    setPrace("vse");
+    // deno-lint-ignore no-explicit-any
+    const { data, error } = await (supabase as any).rpc("jobi_faktury_vystav_vse", { p_obdobi: obdobi });
+    setPrace(null);
+    if (error) { showToast(error.message, "error"); return; }
+    const d = data as { vystaveno: unknown[]; chyby: Array<{ nazev: string; chyba: string }> };
+    if (d.chyby.length > 0) showToast(`Vystaveno ${d.vystaveno.length}, nepovedlo se: ${d.chyby.map((c) => `${c.nazev} (${c.chyba})`).join("; ")}`, "error");
+    else showToast(`Vystaveno ${d.vystaveno.length} faktur.`, "success");
+    void nacti();
+  }, [kVystaveni, obdobi, nacti]);
+
+  const odesli = useCallback(async (f: FakturaJobi, potvrdit = true) => {
+    if (potvrdit && !window.confirm(`Poslat fakturu ${f.cislo} na ${f.email || "e-mail servisu"}?`)) return false;
+    setPrace(`odeslat:${f.id}`);
+    try {
+      const kam = await odeslatFakturu(f.id);
+      showToast(`Faktura ${f.cislo} odeslána na ${kam}.`, "success");
+      return true;
+    } catch (e) {
+      showToast(`${f.cislo}: ${textChyby(e)}`, "error");
+      return false;
+    } finally {
+      setPrace(null);
+    }
+  }, []);
+
+  const odesliVse = useCallback(async () => {
+    if (kOdeslani.length === 0) return;
+    if (!window.confirm(`Poslat e-mailem ${kOdeslani.length} faktur (${kOdeslani.map((f) => `${f.cislo} → ${f.email || "?"}`).join(", ")})?`)) return;
+    let ok = 0;
+    for (const f of kOdeslani) {
+      // Postupně – PDF na Cloudflare zvládne jeden požadavek za ~10 s.
+      if (await odesli(f, false)) ok++;
+    }
+    showToast(`Odesláno ${ok} z ${kOdeslani.length} faktur.`, ok === kOdeslani.length ? "success" : "error");
+    void nacti();
+  }, [kOdeslani, odesli, nacti]);
+
+  const nastavStav = useCallback(async (f: FakturaJobi, stav: "zaplacena" | "nezaplacena" | "stornovana") => {
+    if (!supabase) return;
+    if (stav === "stornovana" && !window.confirm(`Stornovat fakturu ${f.cislo}? Číslo zůstane v řadě, servis za měsíc můžete vyfakturovat znovu.`)) return;
+    // deno-lint-ignore no-explicit-any
+    const { error } = await (supabase as any).rpc("jobi_faktura_nastav_stav", { p_id: f.id, p_stav: stav, p_datum: null });
+    if (error) { showToast(error.message, "error"); return; }
+    void nacti();
+  }, [nacti]);
+
+  const pdf = useCallback(async (f: FakturaJobi) => {
+    setPrace(`pdf:${f.id}`);
+    try { await stahnoutFakturuPdf(f); } catch (e) { showToast(textChyby(e), "error"); } finally { setPrace(null); }
+  }, []);
+
+  const ulozDodavatele = useCallback(async () => {
+    if (!supabase || !dodavatel) return;
+    const u = ucet.trim().replace(/\s+/g, "");
+    if (u && !ibanZCislaUctu(u)) { showToast("Číslo účtu nejde převést na IBAN – zadejte ho jako 123456789/0100 nebo IBAN.", "error"); return; }
+    // deno-lint-ignore no-explicit-any
+    const sb = supabase as any;
+    const { error } = await sb.from("jobi_fakturace").upsert({ id: true, ...dodavatel, kopie_email: dodavatel.kopie_email?.trim() || null, updated_at: new Date().toISOString() });
+    if (error) { showToast(`Uložení selhalo: ${error.message}`, "error"); return; }
+    if (u && u !== ucetUlozeny) {
+      const r = await sb.from("platby_prijem").upsert({ id: true, ucet: u, updated_at: new Date().toISOString() });
+      if (r.error) { showToast(`Účet se neuložil: ${r.error.message}`, "error"); return; }
+    }
+    showToast("Údaje pro faktury uloženy.", "success");
+    void nacti();
+  }, [dodavatel, ucet, ucetUlozeny, nacti]);
+
+  const border = "1px solid var(--border)";
+  const th: React.CSSProperties = { padding: "8px 10px", borderBottom: border, fontWeight: 600, whiteSpace: "nowrap", textAlign: "left", color: "var(--muted)", fontSize: 12 };
+  const td: React.CSSProperties = { padding: "8px 10px", borderBottom: border, fontSize: 13, whiteSpace: "nowrap", verticalAlign: "top" };
+  const pole: React.CSSProperties = { padding: "6px 8px", borderRadius: 8, border, background: "var(--panel)", color: "var(--text)", fontSize: 13, fontFamily: "inherit" };
+  const tl: React.CSSProperties = { padding: "5px 9px", borderRadius: 8, border, background: "var(--panel)", color: "var(--text)", fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" };
+  const tlHlavni: React.CSSProperties = { ...tl, background: "var(--accent)", color: "var(--accent-fg, #fff)", borderColor: "transparent" };
+  const dlazdice: React.CSSProperties = { flex: "1 1 160px", padding: 12, borderRadius: 12, border, background: "var(--panel)" };
+  const tentoMesic = obdobiZData(new Date());
+
+  const akceFaktury = (f: FakturaJobi) => (
+    <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap" }}>
+      <button type="button" style={tl} disabled={prace === `pdf:${f.id}`} onClick={() => void pdf(f)}>{prace === `pdf:${f.id}` ? "…" : "PDF"}</button>
+      {f.stav !== "stornovana" && f.stav !== "zaplacena" && (
+        <button type="button" style={tl} disabled={prace === `odeslat:${f.id}`} onClick={() => void odesli(f).then((ok) => { if (ok) void nacti(); })}>
+          {prace === `odeslat:${f.id}` ? "Posílám…" : f.odeslano_at ? "Poslat znovu" : "Odeslat"}
+        </button>
+      )}
+      {f.stav !== "stornovana" && (f.stav === "zaplacena"
+        ? <button type="button" style={tl} onClick={() => void nastavStav(f, "nezaplacena")} title="Zrušit označení zaplaceno">Nezaplaceno</button>
+        : <button type="button" style={{ ...tl, color: "#15803d" }} onClick={() => void nastavStav(f, "zaplacena")}>Zaplaceno</button>)}
+      {(f.stav === "vystavena" || f.stav === "odeslana") && (
+        <button type="button" style={{ ...tl, color: "var(--muted)" }} onClick={() => void nastavStav(f, "stornovana")}>Storno</button>
+      )}
+    </span>
+  );
+
+  const stavChip = (f: FakturaJobi) => {
+    const s = stavFaktury(f, dnes);
+    return (
+      <span style={{ color: BARVA[s], fontWeight: s === "po_splatnosti" || s === "zaplacena" ? 700 : 600 }}>
+        {POPIS_STAVU_FAKTURY[s]}
+        <span style={{ display: "block", fontSize: 11, fontWeight: 500, color: "var(--muted)" }}>
+          {s === "zaplacena" ? `zaplaceno ${datum(f.zaplaceno)}` : f.odeslano_at ? `odesláno ${datum(f.odeslano_at)}` : `splatnost ${datum(f.splatnost)}`}
+        </span>
+      </span>
+    );
+  };
+
+  return (
+    <Card>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12, marginBottom: 14 }}>
+        <div>
+          <div style={{ fontWeight: 950, fontSize: 14, marginBottom: 4, color: "var(--text)" }}>Faktury za Jobi</div>
+          <div style={{ fontSize: 13, color: "var(--muted)", maxWidth: 640 }}>
+            Předplatné servisů měsíční fakturou převodem s QR platbou. Faktura se vystavuje předem za daný měsíc a prodlouží servisu tarif do konce měsíce + splatnost. Pouze root owner.
+          </div>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+          <button type="button" style={tl} onClick={() => setObdobi((o) => posunKlicMesice(o, -1))} aria-label="Předchozí měsíc">‹</button>
+          <span style={{ fontWeight: 800, minWidth: 120, textAlign: "center" }}>{nazevMesice(obdobi)}</span>
+          <button type="button" style={tl} onClick={() => setObdobi((o) => posunKlicMesice(o, 1))} disabled={obdobi > tentoMesic} aria-label="Další měsíc">›</button>
+        </div>
+      </div>
+
+      {bezUctu && (
+        <div style={{ padding: 12, borderRadius: 10, border: "1px solid rgba(217,119,6,0.35)", background: "rgba(217,119,6,0.08)", fontSize: 13, marginBottom: 12 }}>
+          Chybí číslo účtu pro faktury – bez něj nejde fakturu vystavit. Doplňte ho v <b>Údajích na fakturách</b> níž.
+        </div>
+      )}
+      {chyba && <div style={{ padding: 12, borderRadius: 10, border: "1px solid rgba(239,68,68,0.3)", background: "rgba(239,68,68,0.08)", fontSize: 13, marginBottom: 12 }}>{chyba}</div>}
+
+      {servisy && (
+        <>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
+            <div style={dlazdice}>
+              <div style={{ fontSize: 12, color: "var(--muted)" }}>Měsíčně celkem</div>
+              <div style={{ fontSize: 20, fontWeight: 900 }}>{kc(mesicneCelkem)}</div>
+              <div style={{ fontSize: 12, color: "var(--muted)" }}>{servisy.filter((s) => s.aktivni && s.aktivniServis).length} servisů s předplatným</div>
+            </div>
+            <div style={dlazdice}>
+              <div style={{ fontSize: 12, color: "var(--muted)" }}>Zaplaceno za {nazevMesice(obdobi).toLowerCase()}</div>
+              <div style={{ fontSize: 20, fontWeight: 900 }}>{kc(zaplacenoZaObdobi)}</div>
+              <div style={{ fontSize: 12, color: "var(--muted)" }}>{faktury.filter((f) => f.obdobi === obdobi && f.stav !== "stornovana").length} faktur za měsíc</div>
+            </div>
+            <div style={{ ...dlazdice, borderColor: poSplatnosti.length > 0 ? "#b91c1c" : undefined }}>
+              <div style={{ fontSize: 12, color: "var(--muted)" }}>Po splatnosti</div>
+              <div style={{ fontSize: 20, fontWeight: 900, color: poSplatnosti.length > 0 ? "#b91c1c" : "var(--text)" }}>{poSplatnosti.length}</div>
+              <div style={{ fontSize: 12, color: "var(--muted)" }}>{poSplatnosti.map((f) => `${f.cislo} ${f.odberatel?.nazev ?? ""}`).join(", ") || "nikdo nedluží"}</div>
+            </div>
+            {zadosti.length > 0 && (
+              <div style={{ ...dlazdice, borderColor: "#2563eb" }}>
+                <div style={{ fontSize: 12, color: "var(--muted)" }}>Žádosti o tarif</div>
+                <div style={{ fontSize: 20, fontWeight: 900, color: "#2563eb" }}>{zadosti.length}</div>
+                <div style={{ fontSize: 12, color: "var(--muted)" }}>{zadosti.map((s) => `${s.nazev} (${nazevTarifu(s.tarif)})`).join(", ")}</div>
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
+            <button type="button" style={tlHlavni} disabled={kVystaveni.length === 0 || prace !== null || bezUctu} onClick={() => void vystavVsem()}>
+              {prace === "vse" ? "Vystavuji…" : `Vystavit faktury za ${nazevMesice(obdobi).toLowerCase()} (${kVystaveni.length})`}
+            </button>
+            <button type="button" style={tl} disabled={kOdeslani.length === 0 || prace !== null} onClick={() => void odesliVse()}>
+              Odeslat nevyslané ({kOdeslani.length})
+            </button>
+            <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--muted)", marginLeft: "auto", cursor: "pointer" }}>
+              <input type="checkbox" checked={vsechny} onChange={(e) => setVsechny(e.target.checked)} />
+              Ukázat všechny servisy
+            </label>
+          </div>
+
+          <div style={{ overflowX: "auto", border, borderRadius: 12 }}>
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead>
+                <tr>{["Servis", "Předplatné", "Tarif", "Navíc", "Kč / měsíc", "E-mail pro faktury", `Faktura – ${nazevMesice(obdobi).toLowerCase()}`, ""].map((h) => <th key={h} style={th}>{h}</th>)}</tr>
+              </thead>
+              <tbody>
+                {zobrazene.map((s) => {
+                  const f = zaObdobi(s.serviceId);
+                  const chybi = chybiUdaje(s);
+                  const vse = fakturyServisu.get(s.serviceId) ?? [];
+                  const otevrena = historie === s.serviceId;
+                  return (
+                    <Fragment key={s.serviceId}>
+                      <tr style={{ opacity: s.aktivniServis ? 1 : 0.55 }}>
+                        <td style={{ ...td, whiteSpace: "normal", minWidth: 170 }}>
+                          <div style={{ fontWeight: 700 }}>{s.nazev}</div>
+                          <div style={{ fontSize: 11, color: "var(--muted)" }}>
+                            {s.firma.nazev && s.firma.nazev !== s.nazev ? `${s.firma.nazev} · ` : ""}{s.firma.ico ? `IČO ${s.firma.ico}` : ""}
+                          </div>
+                          {s.zadostAt && <div style={{ fontSize: 11, fontWeight: 700, color: "#2563eb" }}>žádá o tarif {nazevTarifu(s.tarif)} ({datum(s.zadostAt)})</div>}
+                          {chybi.length > 0 && <div style={{ fontSize: 11, color: "#b45309" }}>chybí: {chybi.join(", ")}</div>}
+                          {!s.aktivni && s.zkusebniDo && <div style={{ fontSize: 11, color: "var(--muted)" }}>přístup do {datum(s.zkusebniDo)}</div>}
+                        </td>
+                        <td style={td}>
+                          <input type="checkbox" checked={s.maNastaveni && s.aktivni} onChange={(e) => void ulozServis(s, { aktivni: e.target.checked })} aria-label={`Servis ${s.nazev} má předplatné`} />
+                        </td>
+                        <td style={td}>
+                          <select value={s.tarif ?? ""} onChange={(e) => void ulozServis(s, { tarif: (e.target.value || null) as TarifKod | null })} style={pole} aria-label="Tarif">
+                            <option value="">bez tarifu</option>
+                            {TARIFY.map((t) => <option key={t.kod} value={t.kod}>{t.nazev}</option>)}
+                          </select>
+                        </td>
+                        <td style={td}>
+                          {s.tarif && s.tarif !== "starter" ? (
+                            <div style={{ display: "grid", gap: 4, fontSize: 12 }}>
+                              <label>pobočky <input type="number" min={0} value={s.pobockyNavic} onChange={(e) => void ulozServis(s, { pobocky_navic: Math.max(0, parseInt(e.target.value, 10) || 0) })} style={{ ...pole, width: 52, padding: "3px 6px" }} /></label>
+                              <label>SMS ×100 <input type="number" min={0} value={s.smsBalicky} onChange={(e) => void ulozServis(s, { sms_balicky: Math.max(0, parseInt(e.target.value, 10) || 0) })} style={{ ...pole, width: 52, padding: "3px 6px" }} /></label>
+                            </div>
+                          ) : s.tarif === "starter" ? (
+                            <label style={{ fontSize: 12 }}>SMS ×100 <input type="number" min={0} value={s.smsBalicky} onChange={(e) => void ulozServis(s, { sms_balicky: Math.max(0, parseInt(e.target.value, 10) || 0) })} style={{ ...pole, width: 52, padding: "3px 6px" }} /></label>
+                          ) : <span style={{ color: "var(--muted)" }}>—</span>}
+                        </td>
+                        <td style={td}>
+                          <input
+                            inputMode="decimal"
+                            value={cenaPole[s.serviceId] ?? String(s.cenaMesicne || "")}
+                            onChange={(e) => setCenaPole((x) => ({ ...x, [s.serviceId]: e.target.value }))}
+                            onBlur={() => {
+                              const v = cenaPole[s.serviceId];
+                              if (v === undefined) return;
+                              const n = Number(v.replace(/\s/g, "").replace(",", "."));
+                              if (Number.isFinite(n) && n >= 0 && n !== s.cenaMesicne) void ulozServis(s, { cena_mesicne: n });
+                            }}
+                            style={{ ...pole, width: 80, textAlign: "right" }}
+                            aria-label="Měsíční cena"
+                            placeholder="0"
+                          />
+                          {s.tarif && cenaTarifu(s.tarif, s.pobockyNavic, s.smsBalicky) !== Number(s.cenaMesicne) && (
+                            <div style={{ fontSize: 11, color: "var(--muted)" }}>ceník {kc(cenaTarifu(s.tarif, s.pobockyNavic, s.smsBalicky))}</div>
+                          )}
+                        </td>
+                        <td style={td}>
+                          <input
+                            key={`${s.serviceId}:${s.fakturacniEmail ?? ""}`}
+                            defaultValue={s.fakturacniEmail ?? ""}
+                            placeholder={s.firma.email || "e-mail"}
+                            onBlur={(e) => { const v = e.target.value.trim() || null; if (v !== (s.fakturacniEmail ?? null)) void ulozServis(s, { fakturacni_email: v }); }}
+                            style={{ ...pole, width: 190 }}
+                            aria-label="E-mail pro faktury"
+                          />
+                        </td>
+                        <td style={td}>
+                          {f ? (
+                            <div>
+                              <div style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{f.cislo} · {kc(f.castka)}</div>
+                              {stavChip(f)}
+                            </div>
+                          ) : s.aktivni && s.aktivniServis ? (
+                            <button type="button" style={tlHlavni} disabled={prace !== null || bezUctu || !(s.cenaMesicne > 0)} onClick={() => void vystav(s)}>
+                              {prace === `vystav:${s.serviceId}` ? "Vystavuji…" : "Vystavit"}
+                            </button>
+                          ) : <span style={{ color: "var(--muted)" }}>—</span>}
+                        </td>
+                        <td style={td}>
+                          <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+                            {f && akceFaktury(f)}
+                            {vse.length > 0 && (
+                              <button type="button" style={{ ...tl, color: "var(--muted)" }} onClick={() => setHistorie(otevrena ? null : s.serviceId)}>
+                                Historie ({vse.length}) {otevrena ? "▴" : "▾"}
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                      {otevrena && (
+                        <tr>
+                          <td colSpan={8} style={{ padding: "4px 10px 12px 24px", borderBottom: border, background: "var(--bg)" }}>
+                            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                              <thead><tr>{["Číslo", "Období", "Částka", "Vystaveno", "Stav", ""].map((h) => <th key={h} style={{ ...th, fontSize: 11 }}>{h}</th>)}</tr></thead>
+                              <tbody>
+                                {vse.map((x) => (
+                                  <tr key={x.id} style={{ opacity: x.stav === "stornovana" ? 0.55 : 1 }}>
+                                    <td style={{ ...td, fontWeight: 700 }}>{x.cislo}</td>
+                                    <td style={td}>{nazevMesice(x.obdobi)}</td>
+                                    <td style={td}>{kc(x.castka)}</td>
+                                    <td style={td}>{datum(x.vystaveno)}</td>
+                                    <td style={td}>{stavChip(x)}</td>
+                                    <td style={td}>{akceFaktury(x)}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+                {zobrazene.length === 0 && (
+                  <tr><td colSpan={8} style={{ padding: 16, textAlign: "center", color: "var(--muted)" }}>Žádný servis s předplatným. Zapněte „Ukázat všechny servisy“ a nastavte tarif.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
+      <div style={{ marginTop: 14 }}>
+        <button type="button" style={tl} onClick={() => setNastaveniOtevrene((x) => !x)}>
+          Údaje na fakturách {nastaveniOtevrene ? "▴" : "▾"}
+        </button>
+        {nastaveniOtevrene && dodavatel && (
+          <div style={{ marginTop: 10, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 10, fontSize: 13 }}>
+            {([
+              ["dodavatel_nazev", "Dodavatel"],
+              ["dodavatel_ulice", "Ulice"],
+              ["dodavatel_mesto", "Město"],
+              ["dodavatel_psc", "PSČ"],
+              ["dodavatel_ico", "IČO"],
+            ] as Array<[keyof Dodavatel, string]>).map(([k, popis]) => (
+              <label key={k} style={{ display: "grid", gap: 4 }}>
+                <span style={{ color: "var(--muted)", fontSize: 12 }}>{popis}</span>
+                <input value={String(dodavatel[k] ?? "")} onChange={(e) => setDodavatel({ ...dodavatel, [k]: e.target.value })} style={pole} />
+              </label>
+            ))}
+            <label style={{ display: "grid", gap: 4 }}>
+              <span style={{ color: "var(--muted)", fontSize: 12 }}>Číslo účtu (faktury i QR v okně servisu)</span>
+              <input value={ucet} onChange={(e) => setUcet(e.target.value)} placeholder="123456789/0100" style={pole} />
+            </label>
+            <label style={{ display: "grid", gap: 4 }}>
+              <span style={{ color: "var(--muted)", fontSize: 12 }}>Splatnost (dní)</span>
+              <input type="number" min={1} max={90} value={dodavatel.splatnost_dni} onChange={(e) => setDodavatel({ ...dodavatel, splatnost_dni: Math.min(90, Math.max(1, parseInt(e.target.value, 10) || 14)) })} style={pole} />
+            </label>
+            <label style={{ display: "grid", gap: 4 }}>
+              <span style={{ color: "var(--muted)", fontSize: 12 }}>Kopie odeslaných faktur (a odpovědi) na</span>
+              <input value={dodavatel.kopie_email ?? ""} onChange={(e) => setDodavatel({ ...dodavatel, kopie_email: e.target.value })} placeholder="váš e-mail" style={pole} />
+            </label>
+            <label style={{ display: "grid", gap: 4, gridColumn: "1 / -1" }}>
+              <span style={{ color: "var(--muted)", fontSize: 12 }}>Text o zápisu</span>
+              <input value={dodavatel.rejstrik} onChange={(e) => setDodavatel({ ...dodavatel, rejstrik: e.target.value })} style={pole} />
+            </label>
+            <div style={{ gridColumn: "1 / -1", display: "flex", gap: 8, alignItems: "center" }}>
+              <button type="button" style={tlHlavni} onClick={() => void ulozDodavatele()}>Uložit údaje</button>
+              <span style={{ fontSize: 12, color: "var(--muted)" }}>Na faktuře je vždy „Nejsem plátce DPH“, bez DIČ a DPH. Už vystavené faktury se nemění.</span>
+            </div>
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
