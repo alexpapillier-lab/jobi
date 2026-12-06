@@ -42,6 +42,8 @@
   </script>
   <script src="/site-config.js?v=202612062001" defer></script>
   <link rel="stylesheet" href="/kalibr-v3.css?v=202612071200">
+  <link rel="stylesheet" href="/ukazky.css?v=202612061800">
+  <script src="/ukazky.js?v=202612061800" defer></script>
   <script src="/app.js?v=202612070900" defer></script>
 </head>
 <body>
@@ -103,9 +105,60 @@
       <p class="small">30&nbsp;dní zdarma, potom od 590&nbsp;Kč měsíčně. Platba se sama nespustí.</p>
     </div>
     <figure class="hero-stage">
-      <div class="app-frame">
-        <picture><source media="(max-width: 720px)" type="image/webp" srcset="/img/mobil-zakazky.webp"><source type="image/webp" srcset="/img/zakazky.webp 1x, /img/zakazky@2x.webp 2x"><img src="/img/zakazky.png" width="1440" height="900" alt="Přehled zakázek v Jobi: navigace aplikace vlevo a karty zakázek s číslem, zařízením, zákazníkem, stavem a cenou" fetchpriority="high" decoding="async"></picture>
+      <div class="app-frame jd" data-demo-zakazky role="region" aria-label="Ukázka přehledu zakázek v Jobi s fiktivními daty">
+        <div class="jd-app">
+          <div class="jd-side" aria-hidden="true"><span class="jd-logo"></span><i style="--i:var(--ic-grid)"></i><i class="on" style="--i:var(--ic-zak)"></i><i style="--i:var(--ic-users)"></i><i style="--i:var(--ic-doc)"></i><i style="--i:var(--ic-box)"></i><i style="--i:var(--ic-fin)"></i></div>
+          <div class="jd-main">
+            <div class="jd-top">
+              <div class="jd-title">Zakázky</div>
+              <div class="jd-view" role="group" aria-label="Režim zobrazení zakázek"><button type="button" data-view="karty" aria-pressed="true">Karty</button><button type="button" data-view="seznam" aria-pressed="false">Seznam</button></div>
+              <span class="jd-new" aria-hidden="true">+ Nová zakázka</span>
+            </div>
+            <div class="jd-filters" role="group" aria-label="Filtr zakázek"><button type="button" data-f="vse" aria-pressed="true">Vše <b>6</b></button><button type="button" data-f="aktivni" aria-pressed="false">Aktivní <b>5</b></button><button type="button" data-f="terminy" aria-pressed="false">Termíny <b>3</b></button><button type="button" data-f="dokoncene" aria-pressed="false">Dokončené <b>1</b></button></div>
+            <ul class="jd-list" data-mode="karty">
+            <li class="jd-card" data-s="prijato" data-termin style="--c:#3B82F6">
+              <div class="jd-h"><b>SN26000124</b><span>5. 12. 2026</span></div>
+              <div class="jd-b"><i class="jd-ico jd-phone" aria-hidden="true"></i><div class="jd-who"><b>Apple iPhone 14 Pro</b><span>Jan Novák <em class="jd-t jd-t-g">termín zítra</em></span></div></div>
+              <p class="jd-rep">Prasklý displej po pádu, dotyk funguje.</p>
+              <div class="jd-f"><label class="jd-sel"><span class="sr-only">Stav zakázky SN26000124</span><select data-code="SN26000124"><option value="prijato">Přijato</option></select></label><span class="jd-print" aria-hidden="true"></span><span class="jd-price">3 490,00 Kč</span></div>
+            </li>
+            <li class="jd-card" data-s="oprava" data-termin style="--c:#F59E0B">
+              <div class="jd-h"><b>SN26000123</b><span>5. 12. 2026</span></div>
+              <div class="jd-b"><i class="jd-ico jd-phone" aria-hidden="true"></i><div class="jd-who"><b>Samsung Galaxy S23</b><span>Eva Dvořáková <em class="jd-t jd-t-o">termín dnes</em></span></div></div>
+              <p class="jd-rep">Nenabíjí, uvolněný konektor.</p>
+              <div class="jd-f"><label class="jd-sel"><span class="sr-only">Stav zakázky SN26000123</span><select data-code="SN26000123"><option value="oprava">Oprava</option></select></label><span class="jd-print" aria-hidden="true"></span><span class="jd-price">1 290,00 Kč</span></div>
+            </li>
+            <li class="jd-card" data-s="diagnostika" style="--c:#8B5CF6">
+              <div class="jd-h"><b>SN26000122</b><span>4. 12. 2026</span></div>
+              <div class="jd-b"><i class="jd-ico jd-laptop" aria-hidden="true"></i><div class="jd-who"><b>Lenovo ThinkPad T14</b><span>Petr Svoboda</span></div></div>
+              <p class="jd-rep">Přehřívá se a vypíná při zátěži.</p>
+              <div class="jd-f"><label class="jd-sel"><span class="sr-only">Stav zakázky SN26000122</span><select data-code="SN26000122"><option value="diagnostika">Diagnostika</option></select></label><span class="jd-print" aria-hidden="true"></span><span class="jd-price">890,00 Kč</span></div>
+            </li>
+            <li class="jd-card" data-s="testovani" data-termin style="--c:#10B981">
+              <div class="jd-h"><b>SN26000121</b><span>3. 12. 2026</span></div>
+              <div class="jd-b"><i class="jd-ico jd-phone" aria-hidden="true"></i><div class="jd-who"><b>Apple iPad Air</b><span>Lucie Černá <em class="jd-t jd-t-r">po termínu · 1 d</em></span></div></div>
+              <p class="jd-rep">Výměna baterie, drží jen pár hodin.</p>
+              <div class="jd-f"><label class="jd-sel"><span class="sr-only">Stav zakázky SN26000121</span><select data-code="SN26000121"><option value="testovani">Testování</option></select></label><span class="jd-print" aria-hidden="true"></span><span class="jd-price">2 190,00 Kč</span></div>
+            </li>
+            <li class="jd-card" data-s="pripraveno" style="--c:#06B6D4">
+              <div class="jd-h"><b>SN26000120</b><span>2. 12. 2026</span></div>
+              <div class="jd-b"><i class="jd-ico jd-phone" aria-hidden="true"></i><div class="jd-who"><b>Xiaomi Redmi Note 13</b><span>Tomáš Král</span></div></div>
+              <p class="jd-rep">Výměna zadního skla.</p>
+              <div class="jd-f"><label class="jd-sel"><span class="sr-only">Stav zakázky SN26000120</span><select data-code="SN26000120"><option value="pripraveno">Připraveno</option></select></label><span class="jd-print" aria-hidden="true"></span><span class="jd-price">990,00 Kč</span></div>
+            </li>
+            <li class="jd-card" data-s="dokonceno" style="--c:#059669">
+              <div class="jd-h"><b>SN26000119</b><span>1. 12. 2026</span></div>
+              <div class="jd-b"><i class="jd-ico jd-laptop" aria-hidden="true"></i><div class="jd-who"><b>Apple MacBook Air M2</b><span>Martina Veselá <em class="jd-t jd-t-f">FV2026-0042</em></span></div></div>
+              <p class="jd-rep">Nefunguje část klávesnice.</p>
+              <div class="jd-f"><label class="jd-sel"><span class="sr-only">Stav zakázky SN26000119</span><select data-code="SN26000119"><option value="dokonceno">Dokončeno</option></select></label><span class="jd-print" aria-hidden="true"></span><span class="jd-price">4 750,00 Kč</span></div>
+            </li>
+            </ul>
+            <div class="jd-tabbar" aria-hidden="true"><span style="--i:var(--ic-grid)">Dnes</span><span class="on" style="--i:var(--ic-zak)">Zakázky</span><span style="--i:var(--ic-users)">Zákazníci</span><span style="--i:var(--ic-doc)">Kalendář</span><span style="--i:var(--ic-sliders)">Více</span></div>
+          </div>
+        </div>
+        <p class="sr-only" role="status" data-jd-live></p>
       </div>
+      <figcaption class="jd-hint"><span class="jd-hint-t">Zkuste změnit stav zakázky</span><span class="jd-hint-n">Ukázková data, nic se neukládá.</span><button type="button" class="jd-reset" hidden>Obnovit ukázku</button></figcaption>
     </figure>
   </div>
   <div class="wrap">
@@ -140,7 +193,23 @@
       </div>
       <div class="flow-step">
         <div class="flow-text"><span class="flow-badge" aria-hidden="true">3</span><h3>Vydání</h3><p>Přepnete zakázku do stavu Připraveno. Pokud si to nastavíte, zákazníkovi v&nbsp;tu chvíli odejde SMS nebo e-mail, že si může zařízení vyzvednout. Fakturu vystavíte ze zakázky a&nbsp;položky se převezmou z&nbsp;provedených oprav. Zákazník dostane záruční list. Po dokončení zakázky se díl odepíše ze skladu a&nbsp;ve statistikách vidíte zisk a&nbsp;marži.</p></div>
-        <div class="flow-stage"><div class="shot-main crop-c"><picture><source media="(max-width: 720px)" type="image/webp" srcset="/img/vyrez-faktury-dlazdice.webp"><source type="image/webp" srcset="/img/faktury.webp"><img src="/img/faktury.png" width="1600" height="1000" alt="Přehled faktur v Jobi s dlaždicemi souhrnů a seznamem vystavených faktur" loading="lazy" decoding="async"></picture></div></div>
+        <div class="flow-stage ad" data-demo-sms role="region" aria-label="Ukázka automatické SMS při změně stavu, fiktivní data">
+          <div class="ad-order">
+            <div class="ad-head"><b>SN26000124</b><span class="ad-badge" style="--c:#10B981" data-ad-badge>Testování</span></div>
+            <dl class="ad-dl"><div><dt>Zařízení</dt><dd>Apple iPhone 14 Pro</dd></div><div><dt>Zákazník</dt><dd>Jan Novák</dd></div><div><dt>Oprava</dt><dd>Výměna displeje · 3&nbsp;490&nbsp;Kč</dd></div></dl>
+            <div class="ad-lbl" id="ad-stav-l">Stav zakázky</div>
+            <div class="ad-steps" role="group" aria-labelledby="ad-stav-l"><button type="button" data-st="oprava" style="--c:#F59E0B" aria-pressed="false">Oprava</button><button type="button" data-st="testovani" style="--c:#10B981" aria-pressed="true">Testování</button><button type="button" data-st="pripraveno" style="--c:#06B6D4" aria-pressed="false">Připraveno</button></div>
+            <label class="ad-rule"><input type="checkbox" checked data-ad-rule><span class="ad-sw" aria-hidden="true"></span><span><b>Pravidlo: stav Připraveno → SMS zákazníkovi</b><small>Bez nastaveného pravidla se nic neodešle.</small></span></label>
+            <p class="ad-toast" role="status" data-ad-toast>Přepněte zakázku do stavu Připraveno.</p>
+          </div>
+          <div class="ad-phone" aria-label="Telefon zákazníka">
+            <div class="ad-screen">
+              <div class="ad-sbar" aria-hidden="true"><span>9:41</span></div>
+              <div class="ad-from"><span class="ad-av" aria-hidden="true">S</span><b>Servis Ukázka</b><small>SMS</small></div>
+              <div class="ad-msgs" data-ad-msgs><p class="ad-empty">Zatím žádná zpráva</p></div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
