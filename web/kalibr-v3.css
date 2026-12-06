@@ -418,3 +418,74 @@ h1, h2 { letter-spacing: -0.028em; font-stretch: 92%; }
   .feat.big .shot:not(.phones) .app { overflow-x: auto; }
   .feat.big .shot:not(.phones) .app img { width: 640px; max-width: none; }
 }
+
+/* ===== Úpravy po schválení v3: stíny, hero, průběh, /funkce, konzultace ===== */
+:root { --shadow-card: 0 1px 2px rgba(16,24,32,.05); }
+.btn-primary, .btn-primary:hover { box-shadow: none; }
+.facts > div, .mini-ex li, .feat, .plan, .mod, .um-card, .um-cases .ex, .um-consult .c-form { box-shadow: 0 1px 2px rgba(16,24,32,.05); }
+.plan.rec { box-shadow: 0 1px 2px rgba(16,24,32,.06); }
+.mod:hover { box-shadow: 0 6px 16px -8px rgba(16,24,32,.18); }
+.nav { box-shadow: none; }
+/* výraznější stín jen pod ukázkami produktu, jemnější než dřív */
+:root { --shadow-app: 0 1px 2px rgba(16,24,32,.06), 0 14px 32px -12px rgba(16,24,32,.16); }
+
+/* hero: bez dekorativní plochy, větší obsah ukázky */
+.hero-stage::before { display: none !important; }
+.hero-stage .app-frame picture { aspect-ratio: 1440 / 700; }
+.hero-stage .app-frame img { width: 116%; max-width: none; height: auto; object-fit: initial; }
+@media (max-width: 860px) {
+  .hero-stage { margin-right: 0; }
+  .hero-stage .app-frame { width: min(78%, 330px); margin: 0 auto; border-radius: 30px; border: 7px solid #101820; background: #F5F7F9; }
+  .hero-stage .app-frame::before { display: none; }
+  .hero-stage .app-frame picture { aspect-ratio: 1170 / 1560; }
+  .hero-stage .app-frame img { width: 100%; height: 100%; object-fit: cover; object-position: center bottom; }
+}
+
+/* průběh zakázky: kratší */
+.flow { gap: 64px; margin-top: 40px; }
+.flow-stage { padding: 24px; border-radius: 20px; }
+.flow-step:nth-child(1) .flow-stage { padding-inline: 20%; }
+.flow-step:nth-child(2) .flow-stage { padding-right: 18%; margin-bottom: 20px; }
+.flow-step:nth-child(3) .flow-stage { margin-bottom: 0; }
+.crop-a picture { aspect-ratio: 1060 / 780; }
+.crop-b picture { aspect-ratio: 1240 / 820; }
+.crop-c picture { display: block; overflow: hidden; aspect-ratio: 1600 / 700; }
+.crop-c img { width: 100%; }
+.flow-text h3 { margin: 18px 0 10px; }
+@media (max-width: 1100px) { .flow-step:nth-child(1) .flow-stage { padding-inline: 14%; } .flow-step:nth-child(2) .flow-stage { padding-right: 24px; } }
+@media (max-width: 860px) { .flow { gap: 48px; } }
+@media (max-width: 720px) {
+  .crop-a picture, .crop-b picture, .crop-c picture { aspect-ratio: auto; }
+  .crop-c img { width: 760px; }
+}
+
+/* /funkce: mřížka 3 × 3, na mobilu kompaktní seznam */
+.mod-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 1000px) { .mod-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+  .mod-grid { grid-template-columns: 1fr; gap: 0; border: 1px solid var(--c-line); border-radius: 14px; overflow: hidden; background: #fff; }
+  .mod { flex-direction: row; align-items: center; gap: 14px; padding: 14px 16px; border: 0; border-radius: 0; border-bottom: 1px solid var(--c-line); box-shadow: none; }
+  .mod:last-child { border-bottom: 0; }
+  .mod .ic { width: 40px; height: 40px; margin: 0; background-size: 20px; flex: none; }
+  .mod h2 { font-size: 18px; line-height: 24px; flex: 1; }
+  .mod p, .mod .go { display: none; }
+  .mod::after { content: ""; width: 14px; height: 10px; background: var(--c-accent-text); -webkit-mask: var(--arrow) center / contain no-repeat; mask: var(--arrow) center / contain no-repeat; }
+}
+
+/* konzultace: levá část jako textový blok, formulář jako bílá karta */
+.um-consult .consult { align-items: start; gap: 56px; grid-template-columns: 5fr 7fr; }
+.um-consult .c-mail { padding: 8px 0 0; background: transparent; box-shadow: none; border-radius: 0; }
+.um-consult .c-mail h4 { font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.02em; }
+.um-consult .c-mail p { font-size: 18px; line-height: 28px; }
+.um-consult .c-mail .c-addr { font-size: 22px; line-height: 30px; }
+.um-consult .c-mail .btn { margin-top: 12px; }
+@media (max-width: 1000px) { .um-consult .consult { grid-template-columns: 1fr; gap: 28px; } }
+
+/* sjednocená primární CTA */
+.btn-primary, .btn-inverse, .final .btn-primary { min-height: 50px; padding: 0 24px; font-size: 17px; font-weight: 600; border-radius: 10px; }
+.btn-inverse { background: var(--c-brand); color: var(--c-ink); border-color: var(--c-brand); }
+.btn-inverse:hover { background: #62D8FF; border-color: #62D8FF; }
+.nav .btn-primary { min-height: 44px; }
+.hero-stage { background: transparent !important; padding: 0 !important; }
+.hero-stage .app-frame img { width: 110%; }
+@media (max-width: 860px) { .hero-stage .app-frame { width: min(86%, 340px); } .hero-stage .app-frame img { width: 100%; } }
