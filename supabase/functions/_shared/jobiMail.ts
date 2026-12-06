@@ -1,0 +1,130 @@
+/**
+ * Vzhled e-mailů, které Jobi posílá svým uživatelům (pozvánka do servisu,
+ * obnovení hesla). Barvy jsou stejné jako web appjobi.com a přihlašovací
+ * obrazovka – dřív byly oba e-maily fialové, ve vzhledu, který aplikace
+ * dávno opustila.
+ *
+ * Logo je odkaz na obrázek na webu, ne `data:` adresa: Gmail ani Outlook
+ * obrázky vložené jako data: nezobrazí a místo loga zůstalo prázdné místo.
+ *
+ * Čisté funkce bez Deno API, aby šly testovat ve vitestu.
+ */
+
+export const LOGO_URL = "https://appjobi.com/servis/mail-logo.png";
+export const WEB_APLIKACE = "https://appjobi.com/servis/";
+
+export function escapeHtml(s: string): string {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+const PISMO = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
+
+type Obsah = {
+  /** Titulek okna e-mailu a nadpis. */
+  nadpis: string;
+  /** Odstavce nad kódem (už bezpečné HTML). */
+  uvod: string[];
+  /** Tlačítko s odkazem – jen když vede někam, kde se dá akce dokončit. */
+  tlacitko?: { text: string; url: string };
+  /** Kód, který se opisuje do aplikace. */
+  kod?: { popisek: string; hodnota: string; predKodem?: string };
+  /** Drobné poznámky pod kódem (už bezpečné HTML). */
+  poznamky?: string[];
+};
+
+/** Celý HTML e-mail v jednotném vzhledu. */
+export function jobiMailHtml(o: Obsah): string {
+  const odstavec = (html: string) =>
+    `<p style="margin:0 0 16px;font-size:15px;line-height:1.55;color:#34414B">${html}</p>`;
+  const casti = [
+    `<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(o.nadpis)}</title></head>`,
+    `<body style="margin:0;padding:0;font-family:${PISMO};background:#F5F7F9;-webkit-text-size-adjust:100%">`,
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F7F9;padding:32px 16px"><tr><td align="center">`,
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #E1E7EC;border-radius:16px"><tr><td style="padding:32px 28px">`,
+    `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 24px"><tr>`,
+    `<td style="vertical-align:middle"><img src="${LOGO_URL}" alt="" width="36" height="36" style="display:block;width:36px;height:36px;border:0" /></td>`,
+    `<td style="vertical-align:middle;padding-left:10px;font-size:20px;font-weight:800;letter-spacing:-0.02em;color:#101820">jobi</td>`,
+    `</tr></table>`,
+    `<h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;font-weight:700;color:#101820">${escapeHtml(o.nadpis)}</h1>`,
+    ...o.uvod.map(odstavec),
+  ];
+  if (o.tlacitko) {
+    casti.push(
+      `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px"><tr><td style="background:#2EC8FF;border-radius:10px">`,
+      `<a href="${escapeHtml(o.tlacitko.url)}" style="display:inline-block;padding:14px 22px;font-size:15px;font-weight:700;color:#101820;text-decoration:none">${escapeHtml(o.tlacitko.text)}</a>`,
+      `</td></tr></table>`,
+    );
+  }
+  if (o.kod) {
+    if (o.kod.predKodem) casti.push(odstavec(o.kod.predKodem));
+    casti.push(
+      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EAF8FF;border:1px solid #B8E9FF;border-radius:12px;margin:0 0 16px"><tr><td style="padding:18px 16px;text-align:center">`,
+      `<p style="margin:0 0 6px;font-size:11px;font-weight:600;color:#00698F;text-transform:uppercase;letter-spacing:0.06em">${escapeHtml(o.kod.popisek)}</p>`,
+      `<p style="margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:17px;font-weight:700;color:#101820;word-break:break-all">${escapeHtml(o.kod.hodnota)}</p>`,
+      `</td></tr></table>`,
+    );
+  }
+  for (const p of o.poznamky ?? []) {
+    casti.push(`<p style="margin:0 0 8px;font-size:13px;line-height:1.5;color:#5B6872">${p}</p>`);
+  }
+  casti.push(
+    `</td></tr></table>`,
+    `<p style="text-align:center;margin:20px 0 0;font-size:12px;line-height:1.6;color:#5B6872">Jobi – servisní systém pro opravny · <a href="https://appjobi.com" style="color:#00698F;text-decoration:none">appjobi.com</a><br>Potřebujete poradit? <a href="mailto:info@appjobi.com" style="color:#00698F;text-decoration:none">info@appjobi.com</a></p>`,
+    `</td></tr></table></body></html>`,
+  );
+  return casti.join("");
+}
+
+/** Odkaz, který otevře registraci s vyplněným kódem z pozvánky. */
+export function odkazNaRegistraciSPozvankou(kod: string): string {
+  return `${WEB_APLIKACE}?registrace=1&pozvanka=${encodeURIComponent(kod)}`;
+}
+
+/** Pozvánka do servisu: předmět, text a HTML. */
+export function mailPozvanky(servis: string, kod: string, uzMaUcet: boolean): { predmet: string; text: string; html: string } {
+  const nazev = servis.trim() || "Servis";
+  const predmet = `Pozvánka do servisu ${nazev}`;
+  const bezpecny = `<strong style="color:#101820">${escapeHtml(nazev)}</strong>`;
+  if (uzMaUcet) {
+    return {
+      predmet,
+      text: `Pozvánka do servisu ${nazev}\n\nÚčet v Jobi už máte. Přihlaste se a kód zadejte v Nastavení → Můj profil:\n\n${kod}\n\nKód platí 14 dní.`,
+      html: jobiMailHtml({
+        nadpis: predmet,
+        uvod: [`Servis ${bezpecny} vás zve mezi své členy. Účet v Jobi už máte, stačí se přihlásit a kód zadat v <strong style="color:#101820">Nastavení → Můj profil</strong>.`],
+        kod: { popisek: "Kód z pozvánky", hodnota: kod },
+        poznamky: ["Kód platí 14 dní."],
+      }),
+    };
+  }
+  const odkaz = odkazNaRegistraciSPozvankou(kod);
+  return {
+    predmet,
+    text: `Pozvánka do servisu ${nazev}\n\nZaložte si účet v Jobi a přidáte se k servisu. Tento odkaz otevře registraci s vyplněným kódem:\n${odkaz}\n\nNebo kód zadejte při registraci ručně (odkaz „Mám kód z pozvánky“):\n\n${kod}\n\nKód platí 14 dní a je vázaný na tento e-mail.`,
+    html: jobiMailHtml({
+      nadpis: predmet,
+      uvod: [`Servis ${bezpecny} vás zve mezi své členy. Založte si účet v Jobi a po registraci budete rovnou v servisu.`],
+      tlacitko: { text: "Založit účet a přidat se", url: odkaz },
+      kod: {
+        predKodem: "Tlačítko otevře registraci s vyplněným kódem. Kdyby nefungovalo, zvolte při registraci „Mám kód z pozvánky“ a vložte ho ručně:",
+        popisek: "Kód z pozvánky",
+        hodnota: kod,
+      },
+      poznamky: ["Kód platí 14 dní a je vázaný na tento e-mail – zaregistrujte se stejnou adresou."],
+    }),
+  };
+}
+
+/** Obnovení hesla: předmět, text a HTML. */
+export function mailObnovyHesla(kod: string): { predmet: string; text: string; html: string } {
+  return {
+    predmet: "Obnovení hesla – Jobi",
+    text: `Obnovení hesla v Jobi\n\nVáš kód pro obnovu hesla: ${kod}\n\nKód platí 1 hodinu. Zadejte ho v Jobi (Zapomněl jsem heslo → kód a nové heslo).\n\nPokud jste o obnovu nežádali, e-mail ignorujte – heslo zůstává stejné.`,
+    html: jobiMailHtml({
+      nadpis: "Obnovení hesla",
+      uvod: ["V Jobi na přihlašovací obrazovce zvolte „Zapomněl jsem heslo“ a zadejte tento kód spolu s novým heslem."],
+      kod: { popisek: "Kód pro obnovu hesla", hodnota: kod },
+      poznamky: ["Kód platí 1 hodinu.", "Pokud jste o obnovu nežádali, e-mail ignorujte – heslo zůstává stejné."],
+    }),
+  };
+}

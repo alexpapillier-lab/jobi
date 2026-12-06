@@ -197,6 +197,46 @@ describe("registrace z odkazu (?registrace=1)", () => {
   });
 });
 
+describe("odkaz z e-mailu s pozvánkou (?registrace=1&pozvanka=KÓD)", () => {
+  async function nacist(search: string) {
+    vi.resetModules();
+    const replaceState = vi.fn();
+    const ulozeno = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => ulozeno.get(k) ?? null,
+      setItem: (k: string, v: string) => void ulozeno.set(k, v),
+      removeItem: (k: string) => void ulozeno.delete(k),
+    });
+    vi.stubGlobal("window", {
+      location: { pathname: "/servis/", search, hash: "" },
+      history: { state: null, replaceState },
+    });
+    const modul = await import("../lib/registraceZOdkazu");
+    return { ...modul, replaceState, ulozeno };
+  }
+
+  it("kód uloží jako rozdělanou pozvánku, zapne registraci a z adresy ho smaže", async () => {
+    const { registraceZOdkazu, replaceState, ulozeno } = await nacist("?registrace=1&pozvanka=AbCd-1234_xyzXYZ");
+    expect(registraceZOdkazu()).toBe(true);
+    expect(ulozeno.get("jobsheet_pending_invite_token")).toBe("AbCd-1234_xyzXYZ");
+    expect(replaceState).toHaveBeenCalledWith(null, "", "/servis/");
+  });
+
+  it("samotný kód bez registrace=1 stačí", async () => {
+    const { registraceZOdkazu, replaceState } = await nacist("?pozvanka=AbCd-1234_xyzXYZ&utm_source=mail");
+    expect(registraceZOdkazu()).toBe(true);
+    expect(replaceState).toHaveBeenCalledWith(null, "", "/servis/?utm_source=mail");
+  });
+
+  it("nesmysl místo kódu se neuloží, ale z adresy zmizí", async () => {
+    const { registraceZOdkazu, replaceState, ulozeno, kodPozvankyZAdresy } = await nacist("?pozvanka=<script>");
+    expect(registraceZOdkazu()).toBe(false);
+    expect(ulozeno.size).toBe(0);
+    expect(replaceState).toHaveBeenCalledWith(null, "", "/servis/");
+    expect(kodPozvankyZAdresy("?pozvanka=kratky")).toBeNull();
+  });
+});
+
 describe("potvrzení načtené pozvánky", () => {
   it("jmenuje servis, do kterého se člověk přidá", async () => {
     const { textNactenePozvanky } = await import("./Login");
