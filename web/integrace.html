@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Integrace Jobi: DPD, iDoklad, Fakturoid, API a web servisu</title>
+  <meta name="description" content="DPD, Zásilkovna, iDoklad, Fakturoid, rezervace z webu, ceník na webu a veřejné API s webhooky. Co Jobi umí a ve kterém tarifu." />
+  <link rel="canonical" href="https://appjobi.com/integrace.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Jobi" />
+  <meta property="og:locale" content="cs_CZ" />
+  <meta property="og:url" content="https://appjobi.com/integrace.html" />
+  <meta property="og:title" content="Integrace Jobi: DPD, iDoklad, Fakturoid, API a web servisu" />
+  <meta property="og:description" content="DPD, Zásilkovna, iDoklad, Fakturoid, rezervace z webu, ceník na webu a veřejné API s webhooky. Co Jobi umí a ve kterém tarifu." />
+  <meta property="og:image" content="https://appjobi.com/img/og.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/site.css?v=202612061800" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Jobi","item":"https://appjobi.com/"},{"@type":"ListItem","position":2,"name":"Integrace","item":"https://appjobi.com/integrace.html"}]}</script>
+</head>
+<body>
+  <a href="#obsah" class="skip-link">Přeskočit na obsah</a>
+
+  <!-- SDÍLENÁ HLAVIČKA – stejný blok použijí všechny podstránky -->
+  <header class="site-header" id="site-header">
+    <div class="site-header-inner">
+      <a href="/" class="site-logo" aria-label="Jobi – domů">
+        <img src="/logo.svg" alt="" width="30" height="30" />
+        <span>Jobi</span>
+      </a>
+      <nav class="nav-links" id="nav-links" aria-label="Hlavní navigace">
+        <a href="/funkce.html">Funkce</a>
+        <a href="/integrace.html" aria-current="page">Integrace</a>
+        <a href="/#cenik">Ceník</a>
+        <a href="/napoveda.html">Nápověda</a>
+      </nav>
+      <div class="nav-actions">
+        <a href="/servis/" class="nav-login">Přihlásit se</a>
+        <a href="/servis/" class="btn btn-primary btn-sm">Vyzkoušet zdarma</a>
+      </div>
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Otevřít menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="obsah">
+    <section class="hero">
+      <div class="wrap">
+        <div class="hero-text">
+          <p class="eyebrow">Integrace</p>
+          <h1>Propojeno s nástroji, které už používáte</h1>
+          <p class="lead">Přeprava, fakturace a váš vlastní web. Co Jobi s jednotlivými službami skutečně umí, a ve kterém tarifu.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head"><p class="eyebrow">Přeprava</p><h2>Zásilky a doprava</h2>
+          <p>Zakázky putují mezi pobočkami i k zákazníkům. Jobi eviduje zásilky a umí objednat dopravu u DPD.</p></div>
+        <dl class="facts">
+          <div><dt>DPD</dt><dd>Objednání přepravy přímo ze zásilky: buď štítek, nebo svoz kurýrem na vybraný den. Po objednání vidíte stav, čísla balíků a odkaz na sledování. Svoz lze v Jobi zrušit, pokud to DPD dovolí.</dd></div>
+          <div><dt>Zásilkovna</dt><dd>Sledování zásilek: do zásilky zapíšete dopravce a sledovací číslo, u příchozích objednávek z webu nabídne Jobi odkaz na sledování zásilky Zásilkovny. Štítky ani svozy přes Zásilkovnu Jobi zatím neobjednává.</dd></div>
+          <div><dt>Přesuny mezi pobočkami</dt><dd>Zásilka drží seznam zakázek a v historii je vidět, kdo ji založil, odeslal, převzal nebo stornoval.</dd></div>
+          <div><dt>Kde je zakázka</dt><dd>Karta zakázky ukazuje její pohyb mezi pobočkami a zásilkami.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="section section-alt">
+      <div class="wrap">
+        <div class="section-head"><p class="eyebrow">Fakturace</p><h2>Faktury a účetnictví</h2>
+          <p>Fakturu, zálohovou fakturu i dobropis vystavíte přímo ze zakázky. Napojení na účetní program je od tarifu Business.</p></div>
+        <ul class="tags">
+          <li>iDoklad<small>od tarifu Business</small></li>
+          <li>Fakturoid<small>od tarifu Business</small></li>
+        </ul>
+        <p class="pricing-note">Napojení používá váš vlastní účet u iDokladu nebo Fakturoidu a jeho API přístup, který v nastavení Jobi zadáte. Faktury umí Jobi vystavovat i samo, napojení je volitelné. Také u iDokladu a Fakturoidu záleží na jejich tarifu: API přístup nemusí být dostupný ve všech.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head"><p class="eyebrow">Váš web</p><h2>Jobi a web vašeho servisu</h2>
+          <p>Zákazníci si mohou objednat opravu přímo z webu a data putují rovnou do Jobi.</p></div>
+        <ol class="steps">
+          <li><h3>Online rezervace</h3><p>Formulář k vložení na web servisu, otevírací doba a termíny nastavíte v Jobi. Rezervace se zobrazí v kalendáři a jedním kliknutím z ní založíte zakázku. Je v každém tarifu.</p></li>
+          <li><h3>Formulář „Pošlete nám zařízení“</h3><p>Vložitelný formulář nebo napojení vlastního webu či e-shopu. Objednávka se objeví v Zakázkách mezi příchozími objednávkami a po doručení zařízení z ní založíte zakázku. Od tarifu Enterprise.</p></li>
+          <li><h3>Ceník oprav na webu</h3><p>Jedním skriptem vložíte na web ceník, který se aktualizuje z Jobi. Ve formuláři rezervace pak zákazník vybere opravu s cenou. Od tarifu Enterprise.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section section-alt">
+      <div class="wrap">
+        <div class="section-head"><p class="eyebrow">Pro vývojáře</p><h2>Veřejné API a webhooky</h2>
+          <p>Pokud web servisu staví vývojář, dostane dokumentované API. Je součástí tarifu Enterprise.</p></div>
+        <dl class="facts">
+          <div><dt>Ceník a sklad</dt><dd>Čtení ceníku oprav a skladu servisu pro použití na vlastním webu.</dd></div>
+          <div><dt>Objednávky z webu</dt><dd>Zápis objednávek opravy přes API. Opakované odeslání téže objednávky ji pouze aktualizuje.</dd></div>
+          <div><dt>Webhooky</dt><dd>Web dostane upozornění, když z objednávky vznikne zakázka, zakázka změní stav nebo se dokončí. Zprávy jsou podepsané a při výpadku se zkouší znovu.</dd></div>
+          <div><dt>Dokumentace</dt><dd>Popis API (OpenAPI) včetně ukázek je veřejně k dispozici.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="band">
+          <div>
+            <h3>Potřebujete jiné propojení?</h3>
+            <p>Individuální integrace a úpravy řešíme po vzájemné domluvě. Rozsah, termín a případnou cenu stanovíme podle zadání.</p>
+          </div>
+          <a href="mailto:info@appjobi.com?subject=Integrace%20na%20m%C3%ADru" class="btn btn-primary">Probrat požadavky</a>
+        </div>
+      </div>
+    </section>
+    <section class="section cta-final">
+      <div class="wrap">
+        <h2>Vyzkoušejte Jobi 30 dní zdarma</h2>
+        <p>Po zkušebním období se aplikace uzamkne, dokud si nezvolíte tarif.</p>
+        <div class="hero-actions">
+          <a href="/servis/" class="btn btn-primary">Vyzkoušet zdarma</a>
+          <a href="/#cenik" class="btn btn-ghost">Ceník</a>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- SDÍLENÁ PATIČKA – stejný blok použijí všechny podstránky -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <a href="/" class="site-logo" aria-label="Jobi – domů"><img src="/logo.svg" alt="" width="30" height="30" /><span>Jobi</span></a>
+        <p>Servisní software pro opravy elektroniky.</p>
+      </div>
+      <div class="footer-col">
+        <h2>Produkt</h2>
+        <a href="/funkce.html">Přehled funkcí</a>
+        <a href="/funkce/zakazky.html">Zakázky</a>
+        <a href="/funkce/komunikace.html">Komunikace</a>
+        <a href="/funkce/fakturace.html">Fakturace</a>
+        <a href="/funkce/sklad.html">Sklad</a>
+        <a href="/funkce/pobocky.html">Tým a pobočky</a>
+      </div>
+      <div class="footer-col">
+        <h2>Další informace</h2>
+        <a href="/integrace.html">Integrace</a>
+        <a href="/#cenik">Ceník</a>
+        <a href="/#prechod">Migrace dat</a>
+        <a href="/bezpecnost.html">Bezpečnost dat</a>
+        <a href="/novinky.html">Novinky</a>
+      </div>
+      <div class="footer-col">
+        <h2>Společnost</h2>
+        <a href="/o-nas.html">O nás</a>
+        <a href="/kontakt.html">Kontakt</a>
+        <a href="/napoveda.html">Nápověda</a>
+        <a href="/status.html">Stav služeb</a>
+      </div>
+      <div class="footer-bottom">
+        © 2026 Jobi · Provozovatel Alex Papillier, IČO 08902844 ·
+        <a href="/obchodni-podminky">Obchodní podmínky</a> ·
+        <a href="/ochrana-osobnich-udaju">Ochrana osobních údajů</a> ·
+        <a href="/zpracovani-udaju">Zpracování osobních údajů</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/app.js?v=202612061800"></script>
+</body>
+</html>

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Novinky v Jobi: nové funkce a změny</title>
+  <meta name="description" content="Vybrané novinky v Jobi: pokladna, doprava DPD, objednávky z webu a webhooky, reklamace, faktury e-mailem a další." />
+  <link rel="canonical" href="https://appjobi.com/novinky.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Jobi" />
+  <meta property="og:locale" content="cs_CZ" />
+  <meta property="og:url" content="https://appjobi.com/novinky.html" />
+  <meta property="og:title" content="Novinky v Jobi: nové funkce a změny" />
+  <meta property="og:description" content="Vybrané novinky v Jobi: pokladna, doprava DPD, objednávky z webu a webhooky, reklamace, faktury e-mailem a další." />
+  <meta property="og:image" content="https://appjobi.com/img/og.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/site.css?v=202612061800" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Jobi","item":"https://appjobi.com/"},{"@type":"ListItem","position":2,"name":"Novinky","item":"https://appjobi.com/novinky.html"}]}</script>
+</head>
+<body>
+  <a href="#obsah" class="skip-link">Přeskočit na obsah</a>
+
+  <!-- SDÍLENÁ HLAVIČKA – stejný blok použijí všechny podstránky -->
+  <header class="site-header" id="site-header">
+    <div class="site-header-inner">
+      <a href="/" class="site-logo" aria-label="Jobi – domů">
+        <img src="/logo.svg" alt="" width="30" height="30" />
+        <span>Jobi</span>
+      </a>
+      <nav class="nav-links" id="nav-links" aria-label="Hlavní navigace">
+        <a href="/funkce.html">Funkce</a>
+        <a href="/integrace.html">Integrace</a>
+        <a href="/#cenik">Ceník</a>
+        <a href="/napoveda.html">Nápověda</a>
+      </nav>
+      <div class="nav-actions">
+        <a href="/servis/" class="nav-login">Přihlásit se</a>
+        <a href="/servis/" class="btn btn-primary btn-sm">Vyzkoušet zdarma</a>
+      </div>
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Otevřít menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="obsah">
+    <section class="hero">
+      <div class="wrap">
+        <div class="hero-text">
+          <p class="eyebrow">Novinky</p>
+          <h1>Co je v Jobi nového</h1>
+          <p class="lead">Přehled vybraných novinek. Jobi se vyvíjí průběžně.</p>
+        </div>
+      </div>
+    </section>
+
+    <style>
+      .changelog { border-top: 1px solid var(--border); }
+      .changelog-item { display: grid; grid-template-columns: 150px 1fr; gap: 24px; padding: 24px 0; border-bottom: 1px solid var(--border); }
+      .changelog-item time { color: var(--muted); font-size: 15px; font-weight: 500; }
+      .changelog-item p { margin: 6px 0 0; color: var(--muted); font-size: 16px; }
+      @media (max-width: 600px) { .changelog-item { grid-template-columns: 1fr; gap: 6px; } }
+    </style>
+    <section class="section">
+      <div class="wrap-narrow">
+        <div class="changelog">
+        <article class="changelog-item"><time datetime="2026-12-03">3. 12. 2026</time><div><h3>Více firem a IČO v jednom servisu</h3><p>Doklady a obrat se vedou za jednotlivé firmy, včetně tržby pokladny po firmách.</p></div></article>
+        <article class="changelog-item"><time datetime="2026-11-04">4. 11. 2026</time><div><h3>Pokladna s více pokladnami</h3><p>Volitelný modul: více pokladen, platby zakázek, historie a denní uzávěrka. U zakázky přibylo tlačítko Zaplatit.</p></div></article>
+        <article class="changelog-item"><time datetime="2026-11-03">3. 11. 2026</time><div><h3>Historie zásilek</h3><p>U zásilky je vidět, kdo ji založil, odeslal, převzal nebo stornoval. Zakázka ukazuje svůj pohyb v kartě Kde je zakázka.</p></div></article>
+        <article class="changelog-item"><time datetime="2026-10-23">23. 10. 2026</time><div><h3>Objednání přepravy DPD</h3><p>Z přesunu zakázek mezi pobočkami lze objednat DPD: štítek, nebo svoz kurýrem.</p></div></article>
+        <article class="changelog-item"><time datetime="2026-10-14">14. 10. 2026</time><div><h3>Faktura e-mailem s PDF přílohou</h3><p>Fakturu odešlete zákazníkovi přímo z Jobi jako PDF v příloze.</p></div></article>
+        <article class="changelog-item"><time datetime="2026-10-13">13. 10. 2026</time><div><h3>Objednávky z webu a webhooky</h3><p>Objednávky opravy z webu nebo e-shopu se objeví mezi příchozími objednávkami. Web dostává webhooky o změnách zakázky. Součástí tarifu Enterprise.</p></div></article>
+        <article class="changelog-item"><time datetime="2026-10-09">9. 10. 2026</time><div><h3>Odměny zaměstnanců</h3><p>Přehlednější stránka: vyplácení, pohled člena týmu a výdej z pokladny.</p></div></article>
+        <article class="changelog-item"><time datetime="2026-10-06">6. 10. 2026</time><div><h3>Reklamace jako samostatný formulář</h3><p>Příjem reklamace je plný formulář. Reklamaci lze převést na běžnou zakázku, když nejde o reklamaci.</p></div></article>
+        <article class="changelog-item"><time datetime="2026-09-27">27. 9. 2026</time><div><h3>Průvodci stránkami krok za krokem</h3><p>Interaktivní průvodci ke kalendáři, zařízením, SMS, fakturám, zákazníkům, skladu, statistikám a odměnám.</p></div></article>
+        </div>
+        <p class="pricing-note">Nejde o úplný seznam. Zde jsou vybrané změny, které zákazníci vidí v aplikaci.</p>
+      </div>
+    </section>
+    <section class="section cta-final">
+      <div class="wrap">
+        <h2>Vyzkoušejte aktuální Jobi</h2>
+        <p>Prvních 30 dní zdarma.</p>
+        <div class="hero-actions">
+          <a href="/servis/" class="btn btn-primary">Vyzkoušet zdarma</a>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- SDÍLENÁ PATIČKA – stejný blok použijí všechny podstránky -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <a href="/" class="site-logo" aria-label="Jobi – domů"><img src="/logo.svg" alt="" width="30" height="30" /><span>Jobi</span></a>
+        <p>Servisní software pro opravy elektroniky.</p>
+      </div>
+      <div class="footer-col">
+        <h2>Produkt</h2>
+        <a href="/funkce.html">Přehled funkcí</a>
+        <a href="/funkce/zakazky.html">Zakázky</a>
+        <a href="/funkce/komunikace.html">Komunikace</a>
+        <a href="/funkce/fakturace.html">Fakturace</a>
+        <a href="/funkce/sklad.html">Sklad</a>
+        <a href="/funkce/pobocky.html">Tým a pobočky</a>
+      </div>
+      <div class="footer-col">
+        <h2>Další informace</h2>
+        <a href="/integrace.html">Integrace</a>
+        <a href="/#cenik">Ceník</a>
+        <a href="/#prechod">Migrace dat</a>
+        <a href="/bezpecnost.html">Bezpečnost dat</a>
+        <a href="/novinky.html">Novinky</a>
+      </div>
+      <div class="footer-col">
+        <h2>Společnost</h2>
+        <a href="/o-nas.html">O nás</a>
+        <a href="/kontakt.html">Kontakt</a>
+        <a href="/napoveda.html">Nápověda</a>
+        <a href="/status.html">Stav služeb</a>
+      </div>
+      <div class="footer-bottom">
+        © 2026 Jobi · Provozovatel Alex Papillier, IČO 08902844 ·
+        <a href="/obchodni-podminky">Obchodní podmínky</a> ·
+        <a href="/ochrana-osobnich-udaju">Ochrana osobních údajů</a> ·
+        <a href="/zpracovani-udaju">Zpracování osobních údajů</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/app.js?v=202612061800"></script>
+</body>
+</html>
