@@ -41,6 +41,7 @@
   }
   </script>
   <script src="/site-config.js?v=202612062001" defer></script>
+  <link rel="stylesheet" href="/kalibr-v3.css?v=202612071200">
   <script src="/app.js?v=202612070900" defer></script>
 </head>
 <body>
@@ -54,7 +55,6 @@
         <svg class="mark" viewBox="0 0 260 260" aria-hidden="true" focusable="false"><rect width="260" height="260" rx="58" fill="#2ec8ff"/><path fill="#fff" transform="translate(130 130) scale(0.7) translate(-132.8 -159.5) scale(1,-1) translate(0,-260) translate(46.55,15.48)" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></svg>
         <b>Jobi</b>
       </a>
-      <span class="brand-tag mono">servisní systém pro opravy elektroniky</span>
     </div>
     <nav class="nav-links" aria-label="Hlavní navigace">
       <a href="/funkce">Funkce</a>
@@ -92,10 +92,10 @@
 
 <!-- ============ HERO ============ -->
 <section class="hero" aria-labelledby="hero-h">
-  <div class="hero-grid">
+  <div class="wrap hero-grid2">
     <div class="hero-text">
-      <h1 id="hero-h">Váš servis. Pod&nbsp;kontrolou.</h1>
-      <p class="lead">Jobi spojuje zakázky, sklad, faktury i&nbsp;komunikaci se zákazníky v&nbsp;jednom systému a&nbsp;část rutiny dělá za vás: SMS a&nbsp;<span class="nowrap">e-maily</span> podle stavu zakázky, upomínky, rezervaci dílů. Vzniklo v&nbsp;provozu našeho servisu a&nbsp;upravíme ho podle toho, jak pracujete vy.</p>
+      <h1 id="hero-h">Váš servis.<br>Pod&nbsp;kontrolou.</h1>
+      <p class="lead">Zakázky, sklad, fakturace a&nbsp;komunikace v&nbsp;jednom systému. Jobi vzniklo přímo v&nbsp;servisním provozu a&nbsp;přizpůsobí se tomu, jak pracujete.</p>
       <div class="actions">
         <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
         <a class="btn btn-outline" href="/upravy-na-miru">Úpravy na míru</a>
@@ -103,11 +103,8 @@
       <p class="small">30&nbsp;dní zdarma, potom od 590&nbsp;Kč měsíčně. Platba se sama nespustí.</p>
     </div>
     <figure class="hero-stage">
-      <!-- Do 720 px se načítá snímek aplikace z telefonu, výš z počítače; výřez řídí třídy .cr-hero-* (stejná hranice je v kalibr.css). -->
-      <div class="break-v frame hero-shot">
-        <div class="crop cr-hero-a"><picture><source media="(max-width: 720px)" type="image/webp" srcset="/img/mobil-zakazky.webp" width="1170" height="2532"><source media="(max-width: 720px)" srcset="/img/mobil-zakazky.png" width="1170" height="2532"><source type="image/webp" srcset="/img/zakazky.webp 1x, /img/zakazky@2x.webp 2x"><img src="/img/zakazky.png" width="1440" height="900" alt="Seznam zakázek v Jobi: karty s číslem zakázky, zařízením, zákazníkem, termínem, stavem a cenou" fetchpriority="high" decoding="async"></picture></div>
-        <div class="gap d-hero" aria-hidden="true">···</div>
-        <div class="crop cr-hero-b d-hero"><picture><source type="image/webp" srcset="/img/zakazky.webp 1x, /img/zakazky@2x.webp 2x"><img src="/img/zakazky.png" width="1440" height="900" alt="" decoding="async"></picture></div>
+      <div class="app-frame">
+        <picture><source media="(max-width: 720px)" type="image/webp" srcset="/img/mobil-zakazky.webp"><source type="image/webp" srcset="/img/zakazky.webp 1x, /img/zakazky@2x.webp 2x"><img src="/img/zakazky.png" width="1440" height="900" alt="Přehled zakázek v Jobi: navigace aplikace vlevo a karty zakázek s číslem, zařízením, zákazníkem, stavem a cenou" fetchpriority="high" decoding="async"></picture>
       </div>
     </figure>
   </div>
@@ -115,7 +112,7 @@
     <dl class="facts">
       <div><dt>Vzniklo v&nbsp;servisu</dt><dd>Jobi sami používáme</dd></div>
       <div><dt>Úpravy na míru</dt><dd>domlouváte přímo s&nbsp;vývojářem</dd></div>
-      <div><dt>Pro jednu pobočku i&nbsp;pro několik</dt><dd>další pobočky od tarifu Business, více firem (IČO) v&nbsp;každém tarifu</dd></div>
+      <div><dt>Pro jednu i&nbsp;více poboček</dt><dd>další pobočky od tarifu Business, více firem (IČO) v&nbsp;každém tarifu</dd></div>
       <!-- Počet servisů: skrytý, dokud majitel nedoplní číslo do /site-config.js (POCET_SERVISU). -->
       <div hidden data-pocet-servisu><dt></dt><dd></dd></div>
     </dl>
@@ -129,82 +126,21 @@
       <h2 id="prubeh-h">Jedna zakázka od&nbsp;příjmu po&nbsp;vydání</h2>
       <p class="lead">Takhle vypadá běžná oprava. Co zadáte při příjmu, použije se v&nbsp;nabídce, na dokladech i&nbsp;na faktuře.</p>
     </div>
-
-    <p class="sr-only">Stavy zakázky v&nbsp;demo servisu: Přijato, Diagnostika, Oprava, Testování, Připraveno, Dokončeno.</p>
-    <div class="statusline" aria-hidden="true">
-      <span class="grp g1">1 Příjem</span><span class="grp g2">2 Oprava</span><span class="grp g3">3 Vydání</span>
-      <span class="seg st-prijato">Přijato</span><span class="seg st-diagnostika">Diagnostika</span><span class="seg st-oprava">Oprava</span><span class="seg st-testovani">Testování</span><span class="seg st-pripraveno">Připraveno</span><span class="seg st-dokonceno">Dokončeno</span>
-    </div>
-
-    <div class="steps">
-      <div class="step grid">
-        <div class="step-text">
-          <span class="mono">1 / 3</span>
-          <h3>Příjem zařízení</h3>
-          <p>Zákazník přinese telefon s&nbsp;rozbitým displejem. Začnete psát jeho jméno nebo telefonní <span class="nowrap">číslo<span class="ref" data-n="1" aria-hidden="true">1</span></span> a&nbsp;Jobi ho najde mezi zákazníky. Zařízení vyberete z&nbsp;katalogu a&nbsp;opravu z&nbsp;<span class="nowrap">ceníku<span class="ref" data-n="2" aria-hidden="true">2</span>,</span> cena se doplní. Když u&nbsp;vás zařízení se stejným IMEI už bylo, Jobi na to upozorní. Stav při převzetí vyfotíte telefonem přes QR kód a&nbsp;zákazník dostane zakázkový list.</p>
-        </div>
-        <figure class="stage bleed">
-          <div class="shot">
-            <div class="break-v frame">
-              <div class="crop cr-prijem-a"><picture><source type="image/webp" srcset="/img/vyrez-nova-zakazka-zakaznik.webp 1x, /img/vyrez-nova-zakazka-zakaznik@2x.webp 2x"><img src="/img/vyrez-nova-zakazka-zakaznik.png" width="882" height="369" alt="Formulář nové zakázky: zákazník Pavel Šimek vybraný z adresáře; níže zařízení Apple iPhone 14 Pro, popis závady, termín a oprava Výměna displeje vybraná z ceníku za 6 990 Kč" loading="lazy" decoding="async"></picture></div>
-              <div class="gap" aria-hidden="true">···</div>
-              <div class="crop cr-prijem-b"><picture><source type="image/webp" srcset="/img/vyrez-nova-zakazka-zarizeni.webp 1x, /img/vyrez-nova-zakazka-zarizeni@2x.webp 2x"><img src="/img/vyrez-nova-zakazka-zarizeni.png" width="882" height="903" alt="" loading="lazy" decoding="async"></picture></div>
-            </div>
-            <span class="callout co-prijem-1" data-n="1" aria-hidden="true">1</span>
-            <span class="callout co-prijem-2" data-n="2" aria-hidden="true">2</span>
-          </div>
-        </figure>
+    <div class="flow-status" aria-label="Stavy zakázky v demo servisu"><span style="--d:#3B82F6">Přijato</span><span style="--d:#8B5CF6">Diagnostika</span><span style="--d:#F59E0B">Oprava</span><span style="--d:#10B981">Testování</span><span style="--d:#06B6D4">Připraveno</span><span style="--d:#059669">Dokončeno</span></div>
+    <p class="flow-note">Názvy, barvy a&nbsp;pořadí stavů si nastavíte sami.</p>
+    <div class="flow">
+      <div class="flow-step">
+        <div class="flow-text"><span class="flow-badge" aria-hidden="true">1</span><h3>Příjem zařízení</h3><p>Zákazník přinese telefon s&nbsp;rozbitým displejem. Začnete psát jeho jméno nebo telefonní číslo a&nbsp;Jobi ho najde mezi zákazníky. Zařízení vyberete z&nbsp;katalogu a&nbsp;opravu z&nbsp;ceníku, cena se doplní. Když u&nbsp;vás zařízení se stejným IMEI už bylo, Jobi na to upozorní. Stav při převzetí vyfotíte telefonem přes QR kód a&nbsp;zákazník dostane zakázkový list.</p></div>
+        <div class="flow-stage"><div class="shot-main crop-a"><picture><source media="(max-width: 720px)" type="image/webp" srcset="/img/vyrez-nova-zakazka-zakaznik.webp"><source type="image/webp" srcset="/img/nova-zakazka.webp"><img src="/img/nova-zakazka.png" width="1600" height="1000" alt="Formulář nové zakázky: zákazník dohledaný z adresáře, zařízení, požadovaná oprava z ceníku a předpokládaný termín" loading="lazy" decoding="async"></picture></div></div>
       </div>
-
-      <div class="step grid">
-        <div class="step-text">
-          <span class="mono">2 / 3</span>
-          <h3>Oprava</h3>
-          <p>Technik zařízení prohlédne a&nbsp;cenu pošle zákazníkovi ke schválení jako cenovou <span class="nowrap">nabídku<span class="ref" data-n="1" aria-hidden="true">1</span>.</span> Zákazník ji schválí nebo zamítne z&nbsp;<span class="nowrap">telefonu<span class="ref" data-n="2" aria-hidden="true">2</span></span> a&nbsp;rozhodnutí se uloží k&nbsp;zakázce i&nbsp;s&nbsp;časem. Díl ze skladu se na zakázku rezervuje a&nbsp;provedenou opravu technik zapíše s&nbsp;cenou a&nbsp;náklady.</p>
-        </div>
-        <figure class="stage duo bleed">
-          <div class="shot d-only">
-            <div class="frame crop cr-zarizeni"><picture><source type="image/webp" srcset="/img/vyrez-detail-zakaznik-zarizeni-prijem.webp 1x, /img/vyrez-detail-zakaznik-zarizeni-prijem@2x.webp 2x"><img src="/img/vyrez-detail-zakaznik-zarizeni-prijem.png" width="1042" height="217" alt="Detail zakázky: zařízení Apple iPhone 14 Pro, popis závady, předpokládaná cena 7 340 Kč a termín dokončení" loading="lazy" decoding="async"></picture></div>
-          </div>
-          <div class="shot">
-            <div class="break frame">
-              <div class="crop cr-nabidka-a"><picture><source type="image/webp" srcset="/img/vyrez-detail-nabidka-ceka.webp 1x, /img/vyrez-detail-nabidka-ceka@2x.webp 2x"><img src="/img/vyrez-detail-nabidka-ceka.png" width="1042" height="148" alt="Cenová nabídka v detailu zakázky: čeká na schválení, odeslána 5. 9. ve 12:16, výměna displeje a diagnostika, celkem 7 340 Kč" loading="lazy" decoding="async"></picture></div>
-              <div class="gap" aria-hidden="true">···</div>
-              <div class="crop cr-nabidka-b"><picture><source type="image/webp" srcset="/img/vyrez-detail-nabidka-ceka.webp 1x, /img/vyrez-detail-nabidka-ceka@2x.webp 2x"><img src="/img/vyrez-detail-nabidka-ceka.png" width="1042" height="148" alt="" loading="lazy" decoding="async"></picture></div>
-            </div>
-            <span class="callout co-nabidka-1" data-n="1" aria-hidden="true">1</span>
-          </div>
-          <div class="shot phone">
-            <div class="crop cr-portal"><picture><source type="image/webp" srcset="/img/portal-mobil-nabidka.webp"><img src="/img/portal-mobil-nabidka.png" width="1170" height="2532" alt="Zákaznický portál na telefonu: cenová nabídka 7 340 Kč s tlačítky Schválit opravu a Nesouhlasím" loading="lazy" decoding="async"></picture></div>
-            <span class="callout co-portal-2" data-n="2" aria-hidden="true">2</span>
-          </div>
-        </figure>
+      <div class="flow-step">
+        <div class="flow-text"><span class="flow-badge" aria-hidden="true">2</span><h3>Oprava</h3><p>Technik zařízení prohlédne a&nbsp;cenu pošle zákazníkovi ke schválení jako cenovou nabídku. Zákazník ji schválí nebo zamítne z&nbsp;telefonu a&nbsp;rozhodnutí se uloží k&nbsp;zakázce i&nbsp;s&nbsp;časem. Díl ze skladu se na zakázku rezervuje a&nbsp;provedenou opravu technik zapíše s&nbsp;cenou a&nbsp;náklady.</p></div>
+        <div class="flow-stage"><div class="shot-main crop-b"><picture><source media="(max-width: 720px)" type="image/webp" srcset="/img/portal-mobil-nabidka.webp"><source type="image/webp" srcset="/img/detail-zakazky.webp"><img src="/img/detail-zakazky.png" width="1600" height="1000" alt="Detail zakázky: zákazník, zařízení, popis závady, provedené opravy s cenou a náklady" loading="lazy" decoding="async"></picture></div>
+          <div class="over phone"><picture><source type="image/webp" srcset="/img/portal-mobil-nabidka.webp"><img src="/img/portal-mobil-nabidka.png" width="1170" height="2532" alt="Cenová nabídka v zákaznickém portálu na telefonu s tlačítky Schválit opravu a Nesouhlasím" loading="lazy" decoding="async"></picture></div></div>
       </div>
-
-      <div class="step grid">
-        <div class="step-text">
-          <span class="mono">3 / 3</span>
-          <h3>Vydání</h3>
-          <p>Přepnete zakázku do stavu <span class="nowrap">Připraveno<span class="ref" data-n="1" aria-hidden="true">1</span>.</span> Pokud si to nastavíte, zákazníkovi v&nbsp;tu chvíli odejde SMS nebo <span class="nowrap">e-mail</span>, že si může zařízení vyzvednout. Fakturu vystavíte ze <span class="nowrap">zakázky<span class="ref" data-n="2" aria-hidden="true">2</span></span> a&nbsp;položky se převezmou z&nbsp;provedených oprav. Zákazník dostane záruční list. Po dokončení zakázky se díl odepíše ze skladu a&nbsp;ve statistikách vidíte zisk a&nbsp;<span class="nowrap">marži<span class="ref" data-n="3" aria-hidden="true">3</span>.</span></p>
-        </div>
-        <figure class="stage vyd bleed">
-          <div class="shot">
-            <div class="frame crop cr-karta"><picture><source type="image/webp" srcset="/img/vyrez-karta-zakazky-po-oprave.webp 1x, /img/vyrez-karta-zakazky-po-oprave@2x.webp 2x"><img src="/img/vyrez-karta-zakazky-po-oprave.png" width="330" height="172" alt="Karta zakázky SN26000017 v seznamu: stav Připraveno, číslo faktury FV2026-0005, cena 7 340 Kč" loading="lazy" decoding="async"></picture></div>
-            <span class="callout co-karta-1" data-n="1" aria-hidden="true">1</span>
-          </div>
-          <div class="shot">
-            <div class="break frame">
-              <div class="crop cr-fa-a"><picture><source type="image/webp" srcset="/img/vyrez-faktura-radek.webp 1x, /img/vyrez-faktura-radek@2x.webp 2x"><img src="/img/vyrez-faktura-radek.png" width="1284" height="80" alt="Faktura FV2026-0005 v seznamu faktur: Pavel Šimek, vystaveno 7. 9. 2026, zaplaceno, 7 340 Kč" loading="lazy" decoding="async"></picture></div>
-              <div class="gap" aria-hidden="true">···</div>
-              <div class="crop cr-fa-b"><picture><source type="image/webp" srcset="/img/vyrez-faktura-radek.webp 1x, /img/vyrez-faktura-radek@2x.webp 2x"><img src="/img/vyrez-faktura-radek.png" width="1284" height="80" alt="" loading="lazy" decoding="async"></picture></div>
-            </div>
-            <span class="callout co-fa-2" data-n="2" aria-hidden="true">2</span>
-          </div>
-          <div class="shot">
-            <div class="frame crop cr-zisk"><picture><source type="image/webp" srcset="/img/vyrez-statistiky-cisla.webp 1x, /img/vyrez-statistiky-cisla@2x.webp 2x"><img src="/img/vyrez-statistiky-cisla.png" width="1276" height="347" alt="Statistiky servisu: zisk 9 770 Kč a marže 55 % (9 770 Kč z 17 610 Kč)" loading="lazy" decoding="async"></picture></div>
-            <span class="callout co-zisk-3" data-n="3" aria-hidden="true">3</span>
-          </div>
-        </figure>
+      <div class="flow-step">
+        <div class="flow-text"><span class="flow-badge" aria-hidden="true">3</span><h3>Vydání</h3><p>Přepnete zakázku do stavu Připraveno. Pokud si to nastavíte, zákazníkovi v&nbsp;tu chvíli odejde SMS nebo e-mail, že si může zařízení vyzvednout. Fakturu vystavíte ze zakázky a&nbsp;položky se převezmou z&nbsp;provedených oprav. Zákazník dostane záruční list. Po dokončení zakázky se díl odepíše ze skladu a&nbsp;ve statistikách vidíte zisk a&nbsp;marži.</p></div>
+        <div class="flow-stage"><div class="shot-main"><picture><source media="(max-width: 720px)" type="image/webp" srcset="/img/vyrez-faktury-dlazdice.webp"><source type="image/webp" srcset="/img/faktury.webp"><img src="/img/faktury.png" width="1600" height="1000" alt="Přehled faktur v Jobi s dlaždicemi souhrnů a seznamem vystavených faktur" loading="lazy" decoding="async"></picture></div></div>
       </div>
     </div>
   </div>
@@ -217,108 +153,42 @@
       <h2 id="funkce-h">Co v&nbsp;Jobi najdete</h2>
       <p class="lead">Všechny části pracují se stejnými údaji. Zákazníka, zařízení ani cenu nezadáváte dvakrát.</p>
     </div>
-
-    <div class="spec">
-      <details open>
-        <summary class="row grid"><span class="n mono">01</span><h3 class="area">Zakázky</h3><span class="claim">Každá oprava má svého technika, stav a&nbsp;historii</span><span class="tog" aria-hidden="true"></span></summary>
-        <div class="grid spec-body">
-          <div class="txt">
-            <p>V&nbsp;seznamu zakázek je vidět, co čeká na díl, co je hotové a&nbsp;co si zákazník ještě nevyzvedl. V&nbsp;detailu najdete zákazníka, zařízení, provedené opravy, náklady i&nbsp;to, kdo co změnil.</p>
-            <a class="link arrow" href="/funkce/zakazky">Více o&nbsp;zakázkách</a>
-          </div>
-          <figure class="bleed">
-            <div class="shot">
-              <div class="break frame">
-                <div class="crop cr-ko-a"><picture><source type="image/webp" srcset="/img/vyrez-kontrola-po-oprave.webp 1x, /img/vyrez-kontrola-po-oprave@2x.webp 2x"><img src="/img/vyrez-kontrola-po-oprave.png" width="1042" height="551" alt="Kontrola po opravě telefonu: osm kontrolovaných bodů s výsledky OK, Chyba a Neověřeno; u bodu Tlačítka a vibrace je chyba s poznámkou o slabší vibraci" loading="lazy" decoding="async"></picture></div>
-                <div class="gap" aria-hidden="true">···</div>
-                <div class="crop cr-ko-b"><picture><source type="image/webp" srcset="/img/vyrez-kontrola-po-oprave.webp 1x, /img/vyrez-kontrola-po-oprave@2x.webp 2x"><img src="/img/vyrez-kontrola-po-oprave.png" width="1042" height="551" alt="" loading="lazy" decoding="async"></picture></div>
-              </div>
-            </div>
-          </figure>
-        </div>
-      </details>
-
-      <details>
-        <summary class="row grid"><span class="n mono">02</span><h3 class="area">Komunikace</h3><span class="claim">Zákazník schválí cenovou nabídku z&nbsp;telefonu</span><span class="tog" aria-hidden="true"></span></summary>
-        <div class="grid spec-body">
-          <div class="txt">
-            <p>Ke každé zakázce patří odkaz do zákaznického portálu. Zákazník v&nbsp;něm vidí termín, kde zařízení je, cenovou nabídku, cenu s&nbsp;QR platbou a&nbsp;fotografie. Nabídku schválí nebo zamítne a&nbsp;nemusí kvůli tomu volat.</p>
-            <a class="link arrow" href="/funkce/komunikace">Více o&nbsp;komunikaci</a>
-          </div>
-        </div>
-      </details>
-
-      <details>
-        <summary class="row grid"><span class="n mono">03</span><h3 class="area">Finance</h3><span class="claim">Faktura ze zakázky, zisk a&nbsp;marže ve statistikách</span><span class="tog" aria-hidden="true"></span></summary>
-        <div class="grid spec-body">
-          <div class="txt">
-            <p>Fakturu vystavíte ze zakázky, položky se převezmou z&nbsp;provedených oprav. Jobi zná cenu opravy i&nbsp;náklady na díl, takže vedle obratu ukáže zisk a&nbsp;marži.</p>
-            <a class="link arrow" href="/funkce/fakturace">Více o&nbsp;fakturaci</a>
-          </div>
-        </div>
-      </details>
-
-      <details>
-        <summary class="row grid"><span class="n mono">04</span><h3 class="area">Sklad</h3><span class="claim">Díl rezervovaný na zakázku nikdo nepoužije jinde</span><span class="tog" aria-hidden="true"></span></summary>
-        <div class="grid spec-body">
-          <div class="txt">
-            <p>Technik vybere díl ze skladu a&nbsp;ten se na zakázku rezervuje. Ze skladu se odepíše, až je zakázka dokončená. Do té doby je vidět, že je zamluvený.</p>
-            <a class="link arrow" href="/funkce/sklad">Více o&nbsp;skladu</a>
-          </div>
-        </div>
-      </details>
-
-      <details>
-        <summary class="row grid"><span class="n mono">05</span><h3 class="area">Tým a&nbsp;pobočky</h3><span class="claim">Každý člen týmu vidí a&nbsp;dělá jen to, co mu povolíte</span><span class="tog" aria-hidden="true"></span></summary>
-        <div class="grid spec-body">
-          <div class="txt">
-            <p>Každému členovi týmu nastavíte, co smí vidět a&nbsp;dělat. Brigádník může třeba jen přijímat zakázky a&nbsp;do statistik, pokladny ani nastavení se nedostane. Pobočky mají vlastní adresu na dokladech a&nbsp;vlastní zkratku v&nbsp;čísle zakázky.</p>
-            <a class="link arrow" href="/funkce/pobocky">Více o&nbsp;týmu a&nbsp;pobočkách</a>
-          </div>
-        </div>
-      </details>
-
-      <details id="integrace">
-        <summary class="row grid"><span class="n mono">06</span><h3 class="area">Propojení</h3><span class="claim">Rezervace a&nbsp;objednávky z&nbsp;webu přijdou rovnou do&nbsp;Jobi</span><span class="tog" aria-hidden="true"></span></summary>
-        <div class="grid spec-body">
-          <div class="txt">
-            <p>Na web servisu vložíte formulář a&nbsp;zákazník si sám zamluví termín. Rezervace se objeví v&nbsp;Jobi a&nbsp;založíte z&nbsp;ní zakázku s&nbsp;předvyplněnými údaji. U&nbsp;každého propojení je uvedeno, ve kterém tarifu je.</p>
-            <a class="link arrow" href="/integrace">Přehled integrací</a>
-          </div>
-          <figure class="fig-row bleed">
-            <div class="shot">
-              <div class="break frame">
-                <div class="crop cr-rez-a"><picture><source type="image/webp" srcset="/img/vyrez-rezervace-z-webu.webp 1x, /img/vyrez-rezervace-z-webu@2x.webp 2x"><img src="/img/vyrez-rezervace-z-webu.png" width="1324" height="201" alt="Rezervace z webu v Jobi: dvě rezervace se zařízením, opravou a termínem, u každé tlačítko Založit zakázku" loading="lazy" decoding="async"></picture></div>
-                <div class="gap" aria-hidden="true">···</div>
-                <div class="crop cr-rez-b"><picture><source type="image/webp" srcset="/img/vyrez-rezervace-z-webu.webp 1x, /img/vyrez-rezervace-z-webu@2x.webp 2x"><img src="/img/vyrez-rezervace-z-webu.png" width="1324" height="201" alt="" loading="lazy" decoding="async"></picture></div>
-              </div>
-            </div>
-          </figure>
-        </div>
-      </details>
+    <div class="feat-grid">
+      <article class="feat big"><span class="ic" style="--i:var(--ic-zak)" aria-hidden="true"></span><h3>Zakázky</h3><p class="claim">Každá oprava má svého technika, stav a&nbsp;historii</p><p>V&nbsp;seznamu zakázek je vidět, co čeká na díl, co je hotové a&nbsp;co si zákazník ještě nevyzvedl. V&nbsp;detailu najdete zákazníka, zařízení, provedené opravy, náklady i&nbsp;to, kdo co změnil.</p><a class="link arrow" href="/funkce/zakazky">Více o&nbsp;zakázkách</a>
+        <div class="shot"><div class="app"><picture><source type="image/webp" srcset="/img/vyrez-kontrola-po-oprave.webp 1x, /img/vyrez-kontrola-po-oprave@2x.webp 2x"><img src="/img/vyrez-kontrola-po-oprave.png" width="1042" height="551" alt="Kontrola po opravě telefonu: kontrolované body s výsledky OK, Chyba a Neověřeno" loading="lazy" decoding="async"></picture></div></div></article>
+      <article class="feat big"><span class="ic" style="--i:var(--ic-chat)" aria-hidden="true"></span><h3>Komunikace</h3><p class="claim">Zákazník schválí cenovou nabídku z&nbsp;telefonu</p><p>Ke každé zakázce patří odkaz do zákaznického portálu. Zákazník v&nbsp;něm vidí termín, kde zařízení je, cenovou nabídku, cenu s&nbsp;QR platbou a&nbsp;fotografie. Nabídku schválí nebo zamítne a&nbsp;nemusí kvůli tomu volat.</p><a class="link arrow" href="/funkce/komunikace">Více o&nbsp;komunikaci</a>
+        <div class="shot phones"><div class="app"><picture><source type="image/webp" srcset="/img/portal-mobil.webp"><img src="/img/portal-mobil.png" width="1170" height="2532" alt="Zákaznický portál na telefonu: stav zakázky, termín a cena s QR platbou" loading="lazy" decoding="async"></picture></div></div></article>
+      <article class="feat sm"><span class="ic" style="--i:var(--ic-fin)" aria-hidden="true"></span><h3>Finance</h3><p class="claim">Faktura ze zakázky, zisk a&nbsp;marže ve statistikách</p><p>Fakturu vystavíte ze zakázky a položky se převezmou z&nbsp;provedených oprav. Jobi zná cenu opravy i&nbsp;náklad na díl, takže ukáže zisk a&nbsp;marži.</p><a class="link arrow" href="/funkce/fakturace">Více o&nbsp;fakturaci</a></article>
+      <article class="feat sm"><span class="ic" style="--i:var(--ic-box)" aria-hidden="true"></span><h3>Sklad</h3><p class="claim">Díl rezervovaný na zakázku nikdo nepoužije jinde</p><p>Technik vybere díl ze skladu a&nbsp;ten se na zakázku rezervuje. Ze skladu se odepíše, až je zakázka dokončená.</p><a class="link arrow" href="/funkce/sklad">Více o&nbsp;skladu</a></article>
+      <article class="feat sm"><span class="ic" style="--i:var(--ic-users)" aria-hidden="true"></span><h3>Tým a&nbsp;pobočky</h3><p class="claim">Každý člen týmu dělá jen to, co mu povolíte</p><p>Každému členovi týmu nastavíte, co smí vidět a&nbsp;dělat. Brigádník může třeba jen přijímat zakázky.</p><a class="link arrow" href="/funkce/pobocky">Více o&nbsp;týmu a&nbsp;pobočkách</a></article>
+      <article class="feat sm"><span class="ic" style="--i:var(--ic-link)" aria-hidden="true"></span><h3>Propojení</h3><p class="claim">Rezervace a&nbsp;objednávky z&nbsp;webu přijdou do&nbsp;Jobi</p><p>Na web servisu vložíte formulář a&nbsp;zákazník si sám zamluví termín. Rezervace se objeví v&nbsp;Jobi a&nbsp;založíte z&nbsp;ní zakázku.</p><a class="link arrow" href="/integrace">Přehled integrací</a></article>
     </div>
-    <p class="spec-foot">Dokumenty, reklamace a&nbsp;další funkce jsou v <a class="link" href="/funkce">přehledu funkcí</a>.</p>
+    <p class="feat-foot">Dokumenty, reklamace a&nbsp;další funkce jsou v&nbsp;<a class="link" href="/funkce">přehledu funkcí</a>.</p>
   </div>
 </section>
 
 <!-- ============ ÚPRAVY NA MÍRU ============ -->
-<section class="sec brand-sec" id="na-miru" aria-labelledby="na-miru-h">
+<section class="sec fit-sec" id="na-miru" aria-labelledby="na-miru-h">
   <div class="wrap">
-    <div class="grid brand-head">
-      <h2 class="statement" id="na-miru-h">Co nejde nastavit, můžeme do&nbsp;Jobi doprogramovat</h2>
-      <p class="lead">Většinu věcí si nastavíte sami. Na zbytek se domluvíte přímo s&nbsp;vývojářem, který Jobi programuje, a&nbsp;ten řekne, jestli a&nbsp;jak to jde.</p>
+    <div class="fit-head">
+      <h2 id="na-miru-h">Jobi se přizpůsobí vašemu servisu.</h2>
+      <p class="lead">Většinu věcí si v&nbsp;Jobi nastavíte sami: stavy zakázek, povinná pole, dokumenty, pravidla pro SMS nebo oprávnění týmu. Co nastavit nejde, doprogramuje vývojář po&nbsp;domluvě.</p>
+    </div>
+    <div class="fit-two">
+      <div><h3>Nastavíte sami</h3><p>Je součástí aplikace a&nbsp;zvládnete to bez nás.</p></div>
+      <div><h3>Vyvineme po domluvě</h3><p>Vyžaduje vývoj, proto se nejdřív domluvíme na rozsahu, termínu i&nbsp;ceně.</p></div>
     </div>
     <ul class="mini-ex" aria-label="Příklady úprav na míru">
-      <li><h3>DPD mezi pobočkami</h3><p>Štítky, svoz a&nbsp;sledování zásilek mezi pobočkami servisu přímo v&nbsp;zakázce.</p></li>
-      <li><h3>Objednávky oprav z&nbsp;webu</h3><p>Zákazník objedná na webu servisu a&nbsp;pošle zařízení třeba Zásilkovnou. Údaje o&nbsp;zásilce se uloží k&nbsp;objednávce.</p></li>
-      <li><h3>Zobrazení zakázek</h3><p>Sedm zobrazení seznamu zakázek, každý uživatel si vybere to své.</p></li>
-      <li><h3>Formulář „Pošlete nám zařízení“</h3><p>Hotový formulář pro web servisu. Zákazník vyplní závadu a&nbsp;způsob doručení.</p></li>
+      <li><span class="ic" style="--i:var(--ic-truck)" aria-hidden="true"></span><h3>DPD mezi pobočkami</h3><p>Štítky, svoz a&nbsp;sledování zásilek mezi pobočkami servisu přímo v&nbsp;zakázce.</p></li>
+      <li><span class="ic" style="--i:var(--ic-send)" aria-hidden="true"></span><h3>Objednávky oprav z&nbsp;webu</h3><p>Zákazník objedná na webu servisu a&nbsp;pošle zařízení třeba Zásilkovnou. Údaje o&nbsp;zásilce se uloží k&nbsp;objednávce.</p></li>
+      <li><span class="ic" style="--i:var(--ic-grid)" aria-hidden="true"></span><h3>Zobrazení zakázek</h3><p>Sedm zobrazení seznamu zakázek, každý uživatel si vybere to své.</p></li>
+      <li><span class="ic" style="--i:var(--ic-doc)" aria-hidden="true"></span><h3>Formulář „Pošlete nám zařízení“</h3><p>Hotový formulář pro web servisu. Zákazník vyplní závadu a&nbsp;způsob doručení.</p></li>
     </ul>
-    <div class="actions brand-actions">
+    <div class="brand-actions">
       <a class="btn btn-inverse" href="/upravy-na-miru#konzultace">Domluvit konzultaci</a>
       <a class="link arrow" href="/upravy-na-miru">Podrobné příklady</a>
     </div>
-    <p class="caveat">Rozsah, termín a&nbsp;cenu domlouváme u&nbsp;každé úpravy zvlášť. Ne každý požadavek zařadíme.</p>
+    <p class="caveat">Rozsah, termín a&nbsp;cenu domlouváme u&nbsp;každé úpravy zvlášť. Ne každý požadavek zařadíme. Píšete si přímo s&nbsp;vývojářem, který Jobi programuje.</p>
   </div>
 </section>
 

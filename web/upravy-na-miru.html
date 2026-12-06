@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="/kalibr.css?v=202612070100">
   <link rel="stylesheet" href="/kalibr-pages-b.css?v=202612062200">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Jobi","item":"https://appjobi.com/"},{"@type":"ListItem","position":2,"name":"Úpravy na míru","item":"https://appjobi.com/upravy-na-miru"}]}</script>
+  <link rel="stylesheet" href="/kalibr-v3.css?v=202612071200">
   <script src="/app.js?v=202612070900" defer></script>
 </head>
 <body>
@@ -37,7 +38,6 @@
         <svg class="mark" viewBox="0 0 260 260" aria-hidden="true" focusable="false"><rect width="260" height="260" rx="58" fill="#2ec8ff"/><path fill="#fff" transform="translate(130 130) scale(0.7) translate(-132.8 -159.5) scale(1,-1) translate(0,-260) translate(46.55,15.48)" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></svg>
         <b>Jobi</b>
       </a>
-      <span class="brand-tag mono">servisní systém pro opravy elektroniky</span>
     </div>
     <nav class="nav-links" aria-label="Hlavní navigace">
       <a href="/funkce">Funkce</a>
@@ -73,15 +73,18 @@
 
 <main id="obsah" tabindex="-1">
 
-<section class="sec brand-sec" id="na-miru" aria-labelledby="na-miru-h">
+<section class="um-hero" aria-labelledby="na-miru-h">
   <div class="wrap">
-    <div class="grid brand-head">
-      <h1 class="statement" id="na-miru-h">Úpravy na míru: co nejde nastavit, můžeme do&nbsp;Jobi doprogramovat</h1>
-      <p class="lead">Většinu věcí si v&nbsp;Jobi nastavíte sami. Když narazíte na něco, co nastavit nejde, napíšete vývojáři, co potřebujete, a&nbsp;probereme, jestli a&nbsp;jak to do Jobi doplnit.</p>
-    </div>
+    <nav class="crumbs mono" aria-label="Drobečková navigace"><ol><li><a href="/">Jobi</a></li><li><span aria-current="page">Úpravy na míru</span></li></ol></nav>
+    <h1 id="na-miru-h">Jobi se přizpůsobí vašemu servisu.</h1>
+    <p class="lead">Většinu věcí si v&nbsp;Jobi nastavíte sami. Co nastavit nejde, doprogramuje vývojář po&nbsp;domluvě. Píšete si přímo s&nbsp;ním, ne s&nbsp;podporou.</p>
+    <div class="actions"><a class="btn btn-primary" href="#konzultace">Domluvit konzultaci</a><a class="btn btn-outline" href="#priklady-h">Příklady úprav</a></div>
+  </div>
+</section>
 
-    <div class="grid two">
-      <div class="self">
+<section class="sec um-two" aria-label="Nastavení a vývoj na míru">
+  <div class="wrap um-two-grid">
+    <div class="um-card um-self"><span class="ic" style="--i:var(--ic-sliders)" aria-hidden="true"></span>
         <h3>Nastavíte sami</h3>
         <p class="sub">Je součástí aplikace a&nbsp;zvládnete to bez nás.</p>
         <ul>
@@ -94,7 +97,7 @@
           <li>ceník oprav a&nbsp;katalog zařízení</li>
         </ul>
       </div>
-      <div class="custom">
+    <div class="um-card um-custom"><span class="ic" style="--i:var(--ic-tool)" aria-hidden="true"></span>
         <h3>Vyvineme po domluvě</h3>
         <p class="sub">Vyžaduje vývoj, a&nbsp;proto se na tom nejdřív domluvíme.</p>
         <ol>
@@ -104,54 +107,62 @@
           <li><span class="n" aria-hidden="true">04</span><span>převod dat z&nbsp;dosavadního systému</span></li>
         </ol>
       </div>
-    </div>
+  </div>
+</section>
 
-    <div class="examples">
-      <h3 class="ex-title" id="priklady-h">Příklady toho, co vzniklo úpravou na míru</h3>
-      <p class="ex-lead">Tyhle funkce dnes v&nbsp;Jobi jsou. U&nbsp;každé je napsané, jak ji dostanete.</p>
-      <ol class="ex-list" aria-labelledby="priklady-h">
+<section class="sec um-cases" aria-labelledby="priklady-h">
+  <div class="wrap">
+    <h2 class="ex-title" id="priklady-h">Příklady toho, co vzniklo úpravou na míru</h2>
+    <p class="lead">Tyhle funkce dnes v&nbsp;Jobi jsou. U&nbsp;každé je napsané, jak ji dostanete.</p>
+    <ol class="ex-list" aria-labelledby="priklady-h">
         <li class="ex">
-          <span class="n mono" aria-hidden="true">A</span>
+          <span class="ic" style="--i:var(--ic-truck)" aria-hidden="true"></span>
           <h4>Přeprava zařízení mezi pobočkami přes DPD</h4>
           <p>Servis s&nbsp;několika pobočkami posílá zařízení z&nbsp;jedné pobočky na druhou. K&nbsp;zásilce v&nbsp;Jobi objednáte u&nbsp;DPD štítek k&nbsp;vytištění, nebo svoz kurýrem z&nbsp;pobočky, a&nbsp;stav zásilky Jobi průběžně načítá ze sledování DPD. U&nbsp;zakázky je vidět, na které pobočce zařízení je.</p>
           <p class="ex-limit">Jen mezi pobočkami vašeho servisu, zákazníkům se přes DPD neposílá. Na vaši smlouvu s&nbsp;DPD.</p>
           <p class="ex-how"><span>Jak ji dostanete</span> Zapínáme na vyžádání. Tarif Business nebo Enterprise, aspoň dvě pobočky.</p>
         </li>
         <li class="ex">
-          <span class="n mono" aria-hidden="true">B</span>
+          <span class="ic" style="--i:var(--ic-send)" aria-hidden="true"></span>
           <h4>Objednávky oprav z&nbsp;webu i&nbsp;se zásilkou</h4>
           <p>Zákazník objedná opravu na webu servisu a&nbsp;zařízení pošle přes dopravce, třeba Zásilkovnu. Web objednávku předá do Jobi přes API. U&nbsp;objednávky Jobi eviduje dopravce, výdejní místo, adresu pro vrácení a&nbsp;sledovací číslo s&nbsp;odkazem na veřejné sledování zásilky. Když zásilka dorazí, založíte z&nbsp;objednávky zakázku a&nbsp;údaje se převezmou.</p>
           <p class="ex-limit">Zásilky u&nbsp;dopravce Jobi nevytváří a&nbsp;jejich stav nesleduje, uloží jen údaje a&nbsp;odkaz.</p>
           <p class="ex-how"><span>Jak ji dostanete</span> Tarif Enterprise. Potřebuje web, který objednávky posílá do Jobi přes API.</p>
         </li>
         <li class="ex">
-          <span class="n mono" aria-hidden="true">C</span>
+          <span class="ic" style="--i:var(--ic-grid)" aria-hidden="true"></span>
           <h4>Zobrazení seznamu zakázek</h4>
           <p>Seznam zakázek má sedm zobrazení: seznam, mřížka karet, kompaktní, kompaktní extra s&nbsp;jedním řádkem na zakázku, barevné pruhy, seskupení podle stavu a&nbsp;časová osa. U&nbsp;seskupení podle stavu určíte pořadí stavů, nepotřebné skryjete a&nbsp;zakázky můžete řadit ručně. Barva stavu se do řádku propíše ve čtyřech stupních, od tenkého proužku po plnou barvu celého řádku.</p>
           <p class="ex-how"><span>Jak ji dostanete</span> Nastavíte sami v&nbsp;Nastavení, ve všech tarifech. Každý uživatel si zobrazení volí zvlášť.</p>
         </li>
         <li class="ex">
-          <span class="n mono" aria-hidden="true">D</span>
+          <span class="ic" style="--i:var(--ic-doc)" aria-hidden="true"></span>
           <h4>Formulář „Pošlete nám zařízení“ na webu servisu</h4>
           <p>Hotový formulář, který vložíte na svůj web. Zákazník vyplní kontakt, zařízení a&nbsp;závadu, může vybrat model a&nbsp;opravu z&nbsp;vašeho ceníku a&nbsp;zvolí, jestli zařízení přinese osobně, nebo pošle poštou či přepravcem. Souhlas s&nbsp;podmínkami se uloží s&nbsp;časem odeslání a&nbsp;vytiskne se na zakázkovém listu. Objednávka se objeví v&nbsp;Jobi a&nbsp;založíte z&nbsp;ní zakázku.</p>
           <p class="ex-limit">Formulář má skryté pole proti robotům a&nbsp;omezený počet odeslání za hodinu.</p>
           <p class="ex-how"><span>Jak ji dostanete</span> Zapnete sami v&nbsp;Nastavení. Tarif Enterprise.</p>
         </li>
       </ol>
-    </div>
+    
+  </div>
+</section>
 
-    <div class="grid protocol-wrap">
-      <h3 class="protocol-h">Jak to probíhá</h3>
-      <ol class="protocol">
+<section class="sec um-how" aria-labelledby="postup-h">
+  <div class="wrap">
+    <h2 id="postup-h">Jak to probíhá</h2>
+    <ol class="protocol">
         <li><span class="mono" aria-hidden="true">1</span><p>Napíšete, co potřebujete a&nbsp;k&nbsp;čemu to má sloužit.</p></li>
         <li><span class="mono" aria-hidden="true">2</span><p>Odpoví vám vývojář, který Jobi programuje. Řekne, jestli úprava dává smysl, co obnáší a&nbsp;kolik by stála.</p></li>
         <li><span class="mono" aria-hidden="true">3</span><p>Teprve potom se rozhodnete, jestli do toho jít.</p></li>
       </ol>
-      <p class="caveat">Rozsah, termín a&nbsp;cenu domlouváme u&nbsp;každé úpravy zvlášť. Ne každý požadavek do Jobi zařadíme. Když to nepůjde, řekneme to rovnou.</p>
-    </div>
+    <p class="caveat">Rozsah, termín a&nbsp;cenu domlouváme u&nbsp;každé úpravy zvlášť. Ne každý požadavek do Jobi zařadíme. Když to nepůjde, řekneme to rovnou.</p>
+  </div>
+</section>
 
-    <div class="grid consult" id="konzultace">
-      <h3 class="consult-h">Napište, co potřebujete</h3>
+<section class="sec um-consult" aria-labelledby="konzultace-h">
+  <div class="wrap">
+    <h2 id="konzultace-h">Napište, co potřebujete</h2>
+    <div class="consult" id="konzultace">
       <div class="c-mail">
         <h4>E-mailem</h4>
         <p>Napište z&nbsp;vlastní pošty. Odpovídá vývojář, který Jobi programuje.</p>
@@ -193,7 +204,6 @@
     </div>
   </div>
 </section>
-
 </main>
 
 <!-- ============ PATIČKA (sdílená komponenta) ============ -->
