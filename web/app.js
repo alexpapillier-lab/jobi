@@ -108,6 +108,90 @@
   window.addEventListener("hashchange", otevriCil);
   otevriCil();
 
+  /* ---- 6. Výřezy, které se nevejdou a posouvají se do strany ----
+     Oblast, kterou jde posouvat, musí jít ovládat i klávesnicí: dostane fokus
+     a popisek z popisku obrázku. Jen dokud se opravdu posouvá. */
+  var posuvne = doc.querySelectorAll(".break, .break-v");
+  if (posuvne.length) {
+    var oznac = function () {
+      posuvne.forEach(function (el) {
+        var posouva = el.scrollWidth > el.clientWidth + 1;
+        if (posouva && !el.hasAttribute("tabindex")) {
+          var fig = el.closest("figure");
+          var popis = fig && fig.querySelector("figcaption");
+          el.setAttribute("tabindex", "0");
+          el.setAttribute("role", "region");
+          el.setAttribute("aria-label", "Posuvný výřez" + (popis ? ": " + popis.textContent.replace(/\s+/g, " ").trim().replace(/^obr\.\s*\d+\s*–\s*/, "").split(/[.:(]/)[0].trim() : ""));
+        } else if (!posouva && el.getAttribute("role") === "region") {
+          el.removeAttribute("tabindex");
+          el.removeAttribute("role");
+          el.removeAttribute("aria-label");
+        }
+      });
+    };
+    window.addEventListener("load", oznac);
+    window.addEventListener("resize", oznac);
+    doc.querySelectorAll(".spec details").forEach(function (d) { d.addEventListener("toggle", oznac); });
+    oznac();
+  }
+
+  /* ---- 7. Formulář konzultace ----
+     Web nemá vlastní odesílání pošty. Formulář proto po kontrole složí zprávu
+     a otevře ji v poštovním programu návštěvníka (mailto:); odešle ji on sám.
+     Bez JavaScriptu funguje totéž přes action="mailto:" s enctype text/plain.
+     Žádná data se nikam jinam neposílají a nic se neměří. */
+  var form = doc.getElementById("konzultace-form");
+  if (form) {
+    var stav = form.querySelector(".f-status");
+    var pole = [
+      { el: form.querySelector("#k-jmeno"), min: 2 },
+      { el: form.querySelector("#k-kontakt"), min: 5 },
+      { el: form.querySelector("#k-text"), min: 10 }
+    ];
+    var hp = form.querySelector("#k-web");
+    pole.forEach(function (p) {
+      if (!p.el) return;
+      p.el.addEventListener("input", function () {
+        if (p.el.getAttribute("aria-invalid") === "true" && p.el.value.trim().length >= p.min) {
+          p.el.removeAttribute("aria-invalid");
+          var chyba = doc.getElementById(p.el.id + "-err");
+          if (chyba) chyba.hidden = true;
+        }
+      });
+    });
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var prvni = null;
+      pole.forEach(function (p) {
+        if (!p.el) return;
+        var spatne = p.el.value.trim().length < p.min;
+        var chyba = doc.getElementById(p.el.id + "-err");
+        if (spatne) { p.el.setAttribute("aria-invalid", "true"); if (!prvni) prvni = p.el; }
+        else p.el.removeAttribute("aria-invalid");
+        if (chyba) chyba.hidden = !spatne;
+      });
+      if (prvni) {
+        stav.textContent = "Zkontrolujte prosím zvýrazněná pole.";
+        prvni.focus();
+        return;
+      }
+      // Vyplněná past na roboty: tvářit se jako úspěch, nic neotevírat.
+      if (hp && hp.value) { stav.textContent = "Děkujeme."; return; }
+      var hodnota = function (id) { var x = form.querySelector(id); return x ? x.value.trim().slice(0, 2000) : ""; };
+      var servis = hodnota("#k-servis");
+      var telo = [
+        hodnota("#k-text"),
+        "",
+        "Jméno: " + hodnota("#k-jmeno"),
+        "Kontakt: " + hodnota("#k-kontakt"),
+        servis ? "Servis: " + servis : ""
+      ].filter(function (r, i) { return r !== "" || i === 1; }).join("\n");
+      var adresa = "mailto:info@appjobi.com?subject=" + encodeURIComponent("Úprava Jobi na míru") + "&body=" + encodeURIComponent(telo);
+      stav.textContent = "Otevírá se váš poštovní program s předvyplněnou zprávou. Pokud se neotevřel, napište nám přímo na info@appjobi.com.";
+      window.location.href = adresa;
+    });
+  }
+
   /* ---- Starší podstránky (site.css): mobilní menu v původní hlavičce ----
      Zůstává do převodu podstránek na nový vzhled. */
   var header = doc.getElementById("site-header");

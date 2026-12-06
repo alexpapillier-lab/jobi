@@ -106,10 +106,19 @@
   --c-action-text:     #FFFFFF;
   --c-action-border:   #111412;
   --c-action-hover-bg: #3D423E;
-  --c-accent:          #111412;  /* směr A nemá akcentní odstín */
-  --c-accent-text:     #111412;
-  --c-accent-soft:     #F3F5F2;
-  --c-focus:           #111412;  /* 2px obrys + 2px odsazení */
+  /* Akcent = světle modrá z ikony Jobi (public/logos/logopic.svg, #2ec8ff).
+     Na bílé má jen 1,9 : 1, proto se používá jen jako PLOCHA s tmavým textem
+     (inkoust #111412 na ní 9,6 : 1, --c-text-2 5,3 : 1). Pro text a obrysy na
+     světlém pozadí je odvozený tmavší odstín --c-accent-text (stejný tón 196°):
+     6,2 : 1 na bílé, 5,6 : 1 na --c-surface. */
+  --c-brand:           #2ec8ff;  /* plocha: značka, sekce Úpravy na míru, číslované značky */
+  --c-on-brand:        #111412;  /* 9,6:1 na --c-brand */
+  --c-on-brand-2:      #1F3B45;  /* sekundární text na --c-brand */
+  --c-brand-line:      rgba(17, 20, 18, .28);
+  --c-accent:          #2ec8ff;
+  --c-accent-text:     #00698F;  /* odkazy a obrysy na světlém pozadí, 6,2:1 na bílé */
+  --c-accent-soft:     #E6F8FF;
+  --c-focus:           #00698F;  /* 2px obrys + 2px odsazení */
   --c-danger:          #B42318;  /* chyba ve formuláři; vždy i slovem, nikdy jen barvou */
 
   /* --- Barvy: stavy zakázek (převzaté z aplikace, nemění se) -------------- */
@@ -135,7 +144,7 @@
   /* --- Měřítko písma (desktop ≥ 861 px) ---------------------------------- */
   --fs-statement: 56px;  --lh-statement: 60px;  --ls-statement: -0.022em;
   --fs-h1:        60px;  --lh-h1:        64px;  --ls-h1:        -0.02em;
-  --fs-h2:        34px;  --lh-h2:        40px;  --ls-h2:        -0.015em;
+  --fs-h2:        46px;  --lh-h2:        52px;  --ls-h2:        -0.02em;
   --fs-h3:        20px;  --lh-h3:        28px;  --ls-h3:        -0.005em;
   --fs-title:     22px;  --lh-title:     28px;                             /* název položky: oblast funkcí, tarif (řez 600) */
   --fs-lead:      19px;  --lh-lead:      30px;
@@ -181,6 +190,7 @@
 @media (min-width: 861px) and (max-width: 1100px) {
   :root {
     --fs-h1: 48px; --lh-h1: 52px;
+    --fs-h2: 40px; --lh-h2: 46px;
     --fs-statement: 46px; --lh-statement: 50px;
   }
 }
@@ -189,7 +199,7 @@
   :root {
     --fs-statement: 32px; --lh-statement: 36px;
     --fs-h1: 36px; --lh-h1: 40px;
-    --fs-h2: 26px; --lh-h2: 32px;
+    --fs-h2: 30px; --lh-h2: 36px;
     --fs-h3: 19px; --lh-h3: 26px;
     --fs-lead: 17px; --lh-lead: 27px;
     --fs-price: 36px; --lh-price: 40px;
@@ -323,7 +333,7 @@ p { text-wrap: pretty; }
 .btn-sm { min-height: var(--control-h-sm); padding: 0 14px; font-size: 15px; }
 
 .link {
-  font-weight: 500;
+  font-weight: 500; color: var(--c-accent-text);
   text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px;
 }
 .link:hover { text-decoration-thickness: 2px; }
@@ -352,7 +362,8 @@ p { text-wrap: pretty; }
 
 .brand-box { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .brand { display: inline-flex; align-items: center; gap: 10px; flex: none; min-height: 24px; color: var(--c-text); text-decoration: none; }
-.brand svg { width: 22px; height: 22px; }
+.brand svg { width: 26px; height: 26px; }
+.brand .mark { border-radius: 6px; }
 .brand b { font: 600 19px/1 var(--font-display); letter-spacing: -0.01em; }
 .brand-tag { padding-left: 14px; border-left: 1px solid var(--c-line); white-space: nowrap; }
 
@@ -434,10 +445,10 @@ figcaption { margin-top: var(--space-3); }
 /* Číslované odkazy: kroužek v textu (.ref) a stejné číslo na okraji výřezu (.callout). */
 .callout, .ref {
   display: inline-block; width: 20px; height: 20px; border-radius: 50%;
-  background: var(--c-text); color: #fff;
+  background: var(--c-brand); color: var(--c-on-brand);
   font: 500 11.5px/20px var(--font-mono); text-align: center; letter-spacing: 0;
 }
-.callout { position: absolute; left: -10px; z-index: 2; box-shadow: 0 0 0 3px var(--c-surface); }
+.callout { position: absolute; left: -10px; z-index: 2; box-shadow: 0 0 0 1px var(--c-on-brand), 0 0 0 4px var(--c-surface); }
 .ref { margin: 0 1px 0 5px; vertical-align: 2px; }
 /* Najetí na číslo v textu zvýrazní číslo ve výřezu a naopak. */
 .step:has(.ref[data-n="1"]:hover) .callout[data-n="1"],
@@ -446,13 +457,14 @@ figcaption { margin-top: var(--space-3); }
 .step:has(.callout[data-n="1"]:hover) .ref[data-n="1"],
 .step:has(.callout[data-n="2"]:hover) .ref[data-n="2"],
 .step:has(.callout[data-n="3"]:hover) .ref[data-n="3"] {
-  outline: 2px solid var(--c-text); outline-offset: 2px;
+  outline: 2px solid var(--c-accent-text); outline-offset: 2px;
 }
 
 /* Zalomený výřez: oba konce širokého řádku v měřítku 1 : 1, střed vynechán. */
-.break { display: flex; align-items: stretch; width: fit-content; max-width: 100%; overflow: hidden; background: #fff; }
-.break > .crop:first-child { flex: 0 1 auto; min-width: 0; }
-.break > .crop:last-child { flex: none; }
+/* Výřezy se nezmenšují ani neořezávají uprostřed slova: když se nevejdou,
+   dají se posunout do strany (app.js pak oblasti přidá fokus a popisek). */
+.break { display: flex; align-items: stretch; width: fit-content; max-width: 100%; overflow-x: auto; overflow-y: hidden; background: #fff; }
+.break > .crop { flex: none; max-width: none; }
 .break > .gap {
   flex: none; width: 40px; margin: 0 -1px;
   display: flex; align-items: center; justify-content: center;
@@ -462,7 +474,8 @@ figcaption { margin-top: var(--space-3); }
   position: relative; z-index: 1;
 }
 /* Svislá varianta pro dlouhé formuláře. */
-.break-v { display: flex; flex-direction: column; width: fit-content; max-width: 100%; overflow: hidden; background: #fff; }
+.break-v { display: flex; flex-direction: column; width: fit-content; max-width: 100%; overflow-x: auto; overflow-y: hidden; background: #fff; }
+.break-v > .crop { flex: none; max-width: none; }
 .break-v > .gap {
   flex: none; height: 28px;
   display: flex; align-items: center; justify-content: center;
@@ -477,7 +490,8 @@ figcaption { margin-top: var(--space-3); }
 
 /* --- Registr výřezů (desktop) --------------------------------------------
    třída          zdroj a okno ve zdrojových px                              */
-.cr-hero      { --iw: 1440; --x: 76;   --y: 0;   --w: 1364; --h: 546; }   /* zakazky: seznam bez postranního menu */
+.cr-hero-a    { --iw: 1440; --x: 80;   --y: 0;   --w: 678;  --h: 112; }   /* zakazky: hlavička seznamu (název, hledání, tlačítka) */
+.cr-hero-b    { --iw: 1440; --x: 80;   --y: 190; --w: 678;  --h: 358; }   /* zakazky: první dva sloupce karet, dva řádky */
 .cr-prijem-a  { --iw: 882;  --x: 0;    --y: 0;   --w: 882;  --h: 112; }   /* vyrez-nova-zakazka-zakaznik: vybraný zákazník */
 .cr-prijem-b  { --iw: 882;  --x: 0;    --y: 0;   --w: 882;  --h: 252; }   /* vyrez-nova-zakazka-zarizeni: zařízení, závada, ceník */
 .cr-zarizeni  { --iw: 1042; --x: 526;  --y: 0;   --w: 488;  --h: 217; }   /* vyrez-detail-zakaznik-zarizeni-prijem: karta Zařízení */
@@ -487,7 +501,7 @@ figcaption { margin-top: var(--space-3); }
 .cr-karta     { --iw: 330;  --x: 0;    --y: 0;   --w: 330;  --h: 172; }   /* vyrez-karta-zakazky-po-oprave */
 .cr-fa-a      { --iw: 1284; --x: 0;    --y: 0;   --w: 298;  --h: 80; }    /* vyrez-faktura-radek: číslo, stav, odběratel */
 .cr-fa-b      { --iw: 1284; --x: 1150; --y: 0;   --w: 134;  --h: 80; }    /* vyrez-faktura-radek: částka */
-.cr-zisk      { --iw: 1276; --x: 0;    --y: 119; --w: 830;  --h: 128; }   /* vyrez-statistiky-cisla: zisk, marže, průměrná cena */
+.cr-zisk      { --iw: 1276; --x: 0;    --y: 119; --w: 638;  --h: 128; }   /* vyrez-statistiky-cisla: dlaždice Zisk a Marže */
 .cr-ko-a      { --iw: 1042; --x: 0;    --y: 0;   --w: 408;  --h: 551; }   /* vyrez-kontrola-po-oprave: body kontroly */
 .cr-ko-b      { --iw: 1042; --x: 800;  --y: 0;   --w: 242;  --h: 551; }   /* vyrez-kontrola-po-oprave: výsledky */
 .cr-rez-a     { --iw: 1324; --x: 0;    --y: 0;   --w: 570;  --h: 197; }   /* vyrez-rezervace-z-webu: rezervace */
@@ -509,13 +523,14 @@ figcaption { margin-top: var(--space-3); }
 /* ---------- 7.1 Hero a pruh faktů ---------- */
 .hero { padding-top: var(--space-9); }
 /* Mřížka přes celé okno: text drží kontejner, výřez přetéká k pravému okraji. */
+/* Text 5 sloupců, snímek 7 sloupců: výřez 1 : 1 (678 px) se tak vejde celý od 1240 px. */
 .hero-grid {
   display: grid;
   grid-template-columns:
     minmax(var(--margin), 1fr)
-    minmax(0, calc((var(--container) - var(--gutter)) / 2))
+    minmax(0, calc((var(--container) - 11 * var(--gutter)) / 12 * 5 + 4 * var(--gutter)))
     var(--gutter)
-    minmax(0, calc((var(--container) - var(--gutter)) / 2))
+    minmax(0, calc((var(--container) - 11 * var(--gutter)) / 12 * 7 + 6 * var(--gutter)))
     minmax(var(--margin), 1fr);
 }
 .hero-text { grid-column: 2; padding-top: var(--space-5); }
@@ -523,8 +538,9 @@ figcaption { margin-top: var(--space-3); }
 .hero-text .lead-strong { margin-top: var(--space-3); color: var(--c-text); font-weight: 500; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-6); }
 .hero-text .small { margin-top: var(--space-4); max-width: 37em; }
-.hero-stage { grid-column: 4 / -1; min-width: 0; }
-.hero-stage .frame { width: 100%; border-right: 0; border-radius: var(--radius-frame) 0 0 var(--radius-frame); }
+.hero-stage { grid-column: 4; min-width: 0; }
+.hero-text h1 { font-size: 54px; line-height: 58px; }
+.hero-shot .gap { height: 24px; }
 
 .facts {
   display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
@@ -540,11 +556,22 @@ figcaption { margin-top: var(--space-3); }
 /* ---------- 7.2 Obecná sekce, hlavička sekce, kolejnice ---------- */
 .sec { padding: var(--section-y) 0; }
 .sec + .sec { border-top: 1px solid var(--c-line); }
+.sec.tint { background: var(--c-surface); border-top: 0; }
+.sec.tint + .sec { border-top: 0; }
 .head { align-items: end; margin-bottom: var(--space-8); }
 .head h2 { grid-column: 1 / span 5; }
 .head .lead { grid-column: 7 / -1; }
 .rail { grid-column: 1 / span 4; }
 .rail .link { display: inline-block; margin-top: var(--space-5); }
+.rail .btn { margin-top: var(--space-6); }
+.rail-links { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); margin-top: var(--space-5); }
+.rail-links .link { margin-top: 0; }
+.ask { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--c-line); max-width: 22em; color: var(--c-text-2); }
+.ask p + p { margin-top: var(--space-2); }
+.ask .link { margin-top: 0; }
+.op { margin-top: var(--space-6); max-width: 24em; }
+.op th { width: auto; color: var(--c-text-3); font-weight: 400; font-size: 15px; }
+.op td { color: var(--c-text); font-size: 15px; }
 .body { grid-column: 6 / -1; min-width: 0; }
 
 /* ---------- 7.3 Průběh zakázky ---------- */
@@ -630,40 +657,90 @@ details[open] > summary .tog::before { content: "\2212"; }
 .pin .w { font-size: 15px; line-height: 24px; color: var(--c-text-2); }
 .pin .t { width: 21%; padding-right: 0; font: 400 var(--fs-mono)/20px var(--font-mono); color: var(--c-text); padding-top: 17px; }
 
-/* ---------- 7.5 Úpravy na míru (jediná inverzní sekce) ---------- */
+/* ---------- 7.5 Úpravy na míru (jediná barevná sekce, plocha --c-brand) ---------- */
 .inverse { background: var(--c-inverse-bg); color: var(--c-inverse-text); border-top: 0 !important; }
 .inverse + .sec { border-top: 0; }
 .inverse :focus-visible { outline-color: var(--c-inverse-text); }
-.inverse ::selection { background: var(--c-inverse-text); color: var(--c-text); }
+
+.brand-sec { background: var(--c-brand); color: var(--c-on-brand); border-top: 0 !important; }
+.brand-sec + .sec { border-top: 0; }
+.brand-sec :focus-visible { outline-color: var(--c-on-brand); }
+.brand-sec ::selection { background: var(--c-on-brand); color: #fff; }
+.brand-sec .link { color: var(--c-on-brand); }
 .statement {
-  max-width: 17em;
   font-size: var(--fs-statement); line-height: var(--lh-statement);
   letter-spacing: var(--ls-statement); font-stretch: 85%;
 }
-.inverse .lead { max-width: 36em; margin-top: var(--space-5); color: var(--c-inverse-text-2); }
+.brand-head { align-items: end; }
+.brand-head .statement { grid-column: 1 / span 7; }
+.brand-head .lead { grid-column: 8 / -1; color: var(--c-on-brand-2); }
 .two { margin-top: var(--space-8); }
 .two h3 { margin-bottom: 4px; }
-.two .sub { margin-bottom: var(--space-4); font-size: var(--fs-small); line-height: var(--lh-small); color: var(--c-inverse-text-2); }
+.two .sub { margin-bottom: var(--space-4); font-size: var(--fs-small); line-height: var(--lh-small); color: var(--c-on-brand-2); }
 .self { grid-column: 1 / span 5; }
-.self li { padding: 9px 0; border-top: 1px solid var(--c-inverse-line); font-size: 15px; line-height: 23px; color: var(--c-inverse-text-2); }
-.self li:last-child { border-bottom: 1px solid var(--c-inverse-line); }
+.self li { padding: 9px 0; border-top: 1px solid var(--c-brand-line); font-size: 15px; line-height: 23px; color: var(--c-on-brand); }
+.self li:last-child { border-bottom: 1px solid var(--c-brand-line); }
 .custom { grid-column: 7 / -1; }
 .custom li {
   display: grid; grid-template-columns: 40px 1fr;
-  padding: 14px 0; border-top: 1px solid var(--c-inverse-line-strong);
+  padding: 14px 0; border-top: 1px solid var(--c-on-brand);
   font-size: 22px; line-height: 30px; font-stretch: 92%;
 }
-.custom li:last-child { border-bottom: 1px solid var(--c-inverse-line-strong); }
-.custom .n { font: 400 var(--fs-mono)/30px var(--font-mono); font-stretch: 100%; color: var(--c-inverse-text-2); }
-.protocol { margin-top: var(--space-8); border-top: 1px solid var(--c-inverse-line-strong); }
-.protocol > li { grid-column: span 4; padding-top: var(--space-4); }
-.protocol .mono { display: block; margin-bottom: 6px; color: var(--c-inverse-text-2); }
+.custom li:last-child { border-bottom: 1px solid var(--c-on-brand); }
+.custom .n { font: 400 var(--fs-mono)/30px var(--font-mono); font-stretch: 100%; color: var(--c-on-brand-2); }
+
+/* Příklady úprav: bílé karty na barevné ploše, uvnitř běžné barvy textu. */
+.examples { margin-top: var(--space-9); }
+.ex-title { font-size: 30px; line-height: 36px; font-weight: var(--wght-display); font-stretch: var(--wdth-display); letter-spacing: -0.015em; }
+.ex-lead { margin-top: var(--space-2); color: var(--c-on-brand-2); }
+.ex-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gutter); margin-top: var(--space-6); }
+.ex {
+  display: flex; flex-direction: column; gap: var(--space-3);
+  padding: var(--space-6); border-radius: var(--radius-frame);
+  background: var(--c-bg); color: var(--c-text);
+}
+.ex .n { color: var(--c-text-3); }
+.ex h4 { font: var(--wght-strong) var(--fs-title)/var(--lh-title) var(--font-display); letter-spacing: -0.01em; text-wrap: balance; }
+.ex p { font-size: 15px; line-height: 24px; color: var(--c-text-2); }
+.ex .ex-limit { color: var(--c-text-2); padding-left: var(--space-3); border-left: 2px solid var(--c-line); }
+.ex .ex-how { margin-top: auto; padding-top: var(--space-4); border-top: 1px solid var(--c-line); color: var(--c-text); }
+.ex .ex-how span { display: block; margin-bottom: 2px; font: 400 var(--fs-mono)/var(--lh-mono) var(--font-mono); color: var(--c-text-3); }
+
+.protocol-wrap { margin-top: var(--space-8); padding-top: var(--space-5); border-top: 1px solid var(--c-on-brand); row-gap: var(--space-5); }
+.protocol-h { grid-column: 1 / span 3; }
+.protocol { grid-column: 4 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gutter); }
+.protocol .mono { display: block; margin-bottom: 6px; color: var(--c-on-brand-2); font-size: 15px; }
 .protocol p { font-size: 17px; line-height: 26px; }
-.consult { align-items: center; margin-top: var(--space-7); padding-top: var(--space-6); border-top: 1px solid var(--c-inverse-line); }
-.consult .small { grid-column: 1 / span 6; color: var(--c-inverse-text-2); }
-.consult-act { grid-column: 8 / -1; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-3) var(--space-5); }
-.consult-act .mono { color: var(--c-inverse-text-2); }
-.consult-act .mono a { color: var(--c-inverse-text); text-underline-offset: 3px; }
+.caveat { grid-column: 4 / -1; font-size: 17px; line-height: 26px; font-weight: 500; }
+
+/* Konzultace: dvě cesty vedle sebe, e-mail a formulář. */
+.consult { margin-top: var(--space-8); row-gap: var(--space-5); align-items: stretch; }
+.consult-h { grid-column: 1 / -1; font-size: 30px; line-height: 36px; font-weight: var(--wght-display); font-stretch: var(--wdth-display); letter-spacing: -0.015em; }
+.c-mail, .c-form { padding: var(--space-6); border-radius: var(--radius-frame); background: var(--c-bg); color: var(--c-text); }
+.c-mail { grid-column: 1 / span 5; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+.c-mail p { color: var(--c-text-2); }
+.c-mail .c-addr { font-size: 20px; line-height: 28px; }
+.c-mail .btn { margin-top: auto; }
+.c-form { grid-column: 6 / -1; }
+.c-mail h4, .c-form h4 { font: var(--wght-strong) var(--fs-title)/var(--lh-title) var(--font-display); }
+.c-note { margin: var(--space-2) 0 var(--space-5); font-size: 15px; line-height: 23px; color: var(--c-text-2); }
+.f-row { display: grid; gap: 6px; margin-bottom: var(--space-4); }
+.f-row label { font-size: 15px; line-height: 20px; font-weight: 500; }
+.f-row .opt { font-weight: 400; color: var(--c-text-3); }
+.f-row input, .f-row textarea {
+  width: 100%; min-height: var(--control-h); padding: 10px 12px;
+  border: 1px solid var(--c-line-strong); border-radius: var(--radius-control);
+  background: #fff; color: var(--c-text); font: 400 16px/24px var(--font-text);
+}
+.f-row textarea { min-height: 120px; resize: vertical; }
+.f-row input:focus-visible, .f-row textarea:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 1px; border-color: var(--c-focus); }
+.f-row [aria-invalid="true"] { border-color: var(--c-danger); }
+.f-hint { font-size: 14px; line-height: 20px; color: var(--c-text-3); }
+.f-err { font-size: 14px; line-height: 20px; color: var(--c-danger); font-weight: 500; }
+.f-status { margin-top: var(--space-3); font-size: 15px; line-height: 23px; color: var(--c-text-2); }
+.f-status:empty { display: none; }
+/* Past na roboty: lidé pole nevidí ani k němu nedojdou klávesnicí. */
+.hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 
 /* ---------- 7.6 Příběh ---------- */
 .story { grid-column: 6 / span 6; }
@@ -700,7 +777,7 @@ details[open] > summary .tog::before { content: "\2212"; }
   margin-top: -1px; padding: var(--space-5) var(--col-pad) var(--space-6) 0;
   border-top: var(--border-rule) solid transparent;
 }
-.plan.rec { padding-left: var(--col-pad); background: var(--c-surface); border-top-color: var(--c-text); }
+.plan.rec { padding-left: var(--col-pad); background: var(--c-surface); border-top-color: var(--c-brand); border-top-width: 4px; margin-top: -3px; }
 .plan.rec + .plan { padding-left: var(--col-pad); }
 .plan:last-child { padding-right: 0; }
 .plan h3 { font-size: var(--fs-title); line-height: var(--lh-title); letter-spacing: -0.01em; }
@@ -799,10 +876,20 @@ details[open] > summary .tog::before { content: "\2212"; }
 }
 
 /* ---------- 7.11 Závěrečná výzva ---------- */
-.final { border-top: var(--border-rule) solid var(--c-text) !important; }
-.final h2 { grid-column: 1 / span 6; font-size: var(--fs-price); line-height: var(--lh-price); letter-spacing: -0.02em; }
+/* Tmavý pruh před patičkou; tlačítka a odkazy se v něm přebarví. */
+.final { background: var(--c-inverse-bg); color: var(--c-inverse-text); border-top: 0 !important; }
+.final + .sec { border-top: 0; }
+.final h2 { grid-column: 1 / span 6; font-size: var(--fs-h2); line-height: var(--lh-h2); letter-spacing: -0.02em; }
 .final .r { grid-column: 8 / -1; }
+.final .lead { color: var(--c-inverse-text-2); }
 .final .actions { margin-top: var(--space-5); }
+.final :focus-visible { outline-color: var(--c-brand); }
+.final ::selection { background: var(--c-inverse-text); color: var(--c-text); }
+.final .link { color: var(--c-inverse-text); }
+.final .btn-primary { background: var(--c-brand); border-color: var(--c-brand); color: var(--c-on-brand); }
+.final .btn-primary:hover { background: #7ADCFF; border-color: #7ADCFF; }
+.final .btn-outline { color: var(--c-inverse-text); border-color: var(--c-inverse-line-strong); }
+.final .btn-outline:hover { background: var(--c-inverse-line); }
 
 /* ==========================================================================
    8. Patička
@@ -840,6 +927,12 @@ details[open] > summary .tog::before { content: "\2212"; }
   .step { display: block; }
   .step-text { max-width: var(--measure); }
   .step .stage { margin-top: var(--space-5); }
+
+  /* Hero: text nad snímkem, výřez 1 : 1 na šedé ploše přes celou šířku. */
+  .hero-grid { display: block; }
+  .hero-text { padding: 0 var(--margin); }
+  .hero-text h1 { max-width: 14em; }
+  .hero-stage { margin-top: var(--space-7); padding: var(--space-6) var(--margin) var(--space-5); background: var(--c-surface); }
 }
 
 /* Pod 1000 px: menu místo odkazů, hero a text funkcí pod sebou. */
@@ -853,11 +946,7 @@ details[open] > summary .tog::before { content: "\2212"; }
   html:has(.menu[open]) { overflow: hidden; }
 
   .hero { padding-top: var(--space-8); }
-  .hero-grid { display: block; }
-  .hero-text { padding: 0 var(--margin); }
-  .hero-text h1 { max-width: 13em; }
-  .hero-stage { margin-top: var(--space-7); padding: var(--space-6) 0 var(--space-5) var(--margin); background: var(--c-surface); }
-  .hero-stage figcaption { padding-right: var(--margin); }
+  .hero-text h1 { font-size: var(--fs-h1); line-height: var(--lh-h1); }
 
   /* Méně místa vedle telefonu: z pravé části nabídky zůstanou jen částky. */
   .cr-nabidka-b { --x: 930; --w: 112; }
@@ -926,15 +1015,24 @@ details[open] > summary .tog::before { content: "\2212"; }
   .pin .t { margin-top: 4px; color: var(--c-text-3); }
 
   .statement { font-stretch: var(--wdth-display); }
+  .brand-head .lead { margin-top: var(--space-4); }
   .two { margin-top: var(--space-7); }
   .custom { margin-top: var(--space-7); }
   .custom li { font-size: 19px; line-height: 27px; }
   .custom .n { line-height: 27px; }
-  .protocol { margin-top: var(--space-6); border-top: 0; }
-  .protocol > li { margin-top: var(--space-4); border-top: 1px solid var(--c-inverse-line); }
-  .consult { margin-top: var(--space-6); padding-top: var(--space-5); }
-  .consult-act { flex-direction: column-reverse; align-items: stretch; gap: var(--space-3); margin-top: var(--space-5); }
-  .consult-act .mono { text-align: center; }
+  .examples { margin-top: var(--space-8); }
+  .ex-title, .consult-h { font-size: 24px; line-height: 30px; }
+  .ex-list { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+  .ex { padding: var(--space-5); }
+  .protocol-wrap { margin-top: var(--space-7); }
+  .protocol { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); margin-top: var(--space-4); }
+  .protocol > li { padding-top: var(--space-3); border-top: 1px solid var(--c-brand-line); }
+  .caveat { margin-top: var(--space-5); }
+  .consult { margin-top: var(--space-7); }
+  .c-mail, .c-form { margin-top: var(--space-4); padding: var(--space-5); }
+  .c-mail .btn, .c-form .btn { width: 100%; }
+  .rail .btn { margin-top: var(--space-5); width: 100%; }
+  .op { max-width: none; }
 
   .story { margin-top: var(--space-5); }
 
@@ -997,45 +1095,45 @@ details[open] > summary .tog::before { content: "\2212"; }
      Okna široká 358 px (šířka telefonu 390 px bez okrajů). U zalomených
      výřezů se levá část roztáhne na zbylé místo. --ms zmenšuje výřezy na
      telefonech užších než 390 px. */
-  .cr-prijem-a, .cr-prijem-b { --w: 358; --s: var(--ms); }
-  .cr-nabidka-a { --s: calc(.85 * var(--ms)); }
-  .cr-nabidka-b { --x: 930; --w: 112; --s: calc(.85 * var(--ms)); }
+  .cr-prijem-a, .cr-prijem-b { --s: var(--ms); }                       /* celý formulář 1 : 1, posouvá se */
+  .cr-nabidka-a { --s: calc(.84 * var(--ms)); }
+  .cr-nabidka-b { --x: 930; --w: 112; --s: calc(.84 * var(--ms)); }
   .cr-portal   { --s: calc(.2564 * var(--ms)); }
   .cr-karta    { --s: var(--ms); }
-  .cr-fa-a     { --s: calc(.85 * var(--ms)); }
+  .cr-fa-a     { --w: 230; --s: calc(.85 * var(--ms)); }                 /* číslo, stav a odběratel bez prázdného místa */
   .cr-fa-b     { --s: calc(.85 * var(--ms)); }
-  .cr-zisk     { --x: 298; --w: 358; --s: var(--ms); }                    /* dlaždice Marže uprostřed */
+  .cr-zisk     { --x: 316; --w: 322; --s: var(--ms); }                    /* celá dlaždice Marže, bez sousedních */
   .cr-ko-a     { --h: 392; --s: calc(.85 * var(--ms)); }
-  .cr-ko-b     { --x: 830; --w: 115; --h: 392; --s: calc(.85 * var(--ms)); }
-  .cr-rez-a    { --w: 358; --s: var(--ms); }
-  .cr-rez-b, .cr-rez-a + .gap { display: none; }
+  .cr-ko-b     { --x: 830; --w: 200; --h: 392; --s: calc(.85 * var(--ms)); } /* OK, Chyba i Neověřeno */
+  .cr-rez-a, .cr-rez-b { --s: var(--ms); }
   .break > .gap { width: 28px; }
-  .bleed .break { width: 100%; }
-  .bleed .break > .crop:first-child { flex: 1 1 0; width: auto; }
 }
 
-/* Telefon (do 600 px): v hero je snímek aplikace z telefonu, na ploše přes celou šířku.
+/* Telefon (do 720 px): v hero je snímek aplikace z telefonu, na ploše přes celou šířku.
    Stejnou hranici má <picture> v index.html. */
-@media (max-width: 600px) {
+@media (max-width: 720px) {
   .hero-stage { padding: var(--space-4) var(--space-2); }
-  .hero-stage .frame { width: calc(var(--w) * var(--s) * 1px); margin-inline: auto; border: 0; border-radius: 0; background: none; }
+  .hero-stage .frame { width: fit-content; margin-inline: auto; border: 0; border-radius: 0; background: none; overflow: hidden; }
   .hero-stage figcaption { padding: 0 var(--space-3); }
-  .cr-hero { --iw: 1170; --x: 24; --y: 988; --w: 1122; --h: 1024; --s: calc(var(--ms) / 3); } /* mobil-zakazky: dvě karty, hustota 3 */
+  .d-hero { display: none !important; }
+  .cr-hero-a { --iw: 1170; --x: 24; --y: 988; --w: 1122; --h: 1024; --s: calc(var(--ms) / 3); } /* mobil-zakazky: dvě karty, hustota 3 */
 }
 
-/* Tablet na výšku (601–860 px): rozvržení jako na telefonu, výřezy využijí celou šířku. */
-@media (min-width: 601px) and (max-width: 860px) {
-  .cr-prijem-a, .cr-prijem-b { --w: 882; }
-  .cr-zisk  { --x: 0; --w: 830; }
-  .cr-rez-a { --w: 1324; }
+/* Tablet na výšku (721–860 px): rozvržení jako na telefonu, výřezy využijí celou šířku. */
+@media (min-width: 721px) and (max-width: 860px) {
+  .cr-zisk  { --x: 0; --w: 638; }
+  .cr-fa-a  { --w: 298; }
 }
 
-/* Výřez v hero má vpravo vlastní okraj až na obrazovkách širších než snímek. */
-@media (min-width: 2480px) {
-  .hero-stage .frame { max-width: 1512px; border-right: 1px solid var(--c-line); border-radius: var(--radius-frame); }
-}
 
 @media print {
   .nav, .menu, .skip { display: none; }
   .sec { padding: 32px 0; }
 }
+
+/* Doplněk: tabulka provozovatele a e-mailová karta konzultace. */
+.kv.op th { width: 9em; font-weight: 400; color: var(--c-text-3); }
+.kv.op td { color: var(--c-text); }
+.rail .op .link { margin-top: 0; display: inline; }
+.consult { align-items: start; }
+.c-mail .btn { margin-top: var(--space-3); }
