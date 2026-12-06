@@ -325,7 +325,7 @@
               <li>Přesuny zařízení mezi pobočkami: u&nbsp;zakázky vidíte, na které pobočce zařízení je</li>
               <li>Přeprava DPD mezi pobočkami: štítky, objednání svozu a&nbsp;sledování zásilek (zapínáme na vyžádání)</li>
               <li>Týmový chat s&nbsp;odkazy na zakázky</li>
-              <li>Souhrnné statistiky za více servisů (Enterprise)</li>
+              <li>Souhrnné statistiky za několik samostatných servisů (Enterprise)</li>
             </ul>
             <p class="small">Starter je pro jednoho uživatele a&nbsp;jednu pobočku. Od tarifu Business je počet uživatelů neomezený a&nbsp;pobočky se dají přidávat. Přesuny, sklady po pobočkách a&nbsp;DPD potřebují aspoň dvě pobočky.</p>
           </div>
@@ -345,7 +345,7 @@
               <tbody>
                 <tr><td class="g">Web servisu</td><th class="s" scope="row">Online rezervace</th><td class="w">Formulář na váš web. Otevírací dobu a&nbsp;termíny nastavíte v&nbsp;Jobi.</td><td class="t">všechny tarify</td></tr>
                 <tr><td class="g"></td><th class="s" scope="row">Objednávky a&nbsp;ceník</th><td class="w">Formulář „Pošlete nám zařízení“, ceník oprav načítaný z&nbsp;Jobi, rezervace s&nbsp;výběrem opravy a&nbsp;cenou.</td><td class="t">Enterprise</td></tr>
-                <tr><td class="g">Účetnictví</td><th class="s" scope="row">iDoklad, Fakturoid</th><td class="w">Export vystavených faktur přes váš účet a&nbsp;jeho API klíč.</td><td class="t">od Business</td></tr>
+                <tr><td class="g">Účetnictví</td><th class="s" scope="row">iDoklad, Fakturoid</th><td class="w">Export jednotlivých faktur přes váš účet a&nbsp;jeho API klíč. Zálohové faktury a&nbsp;dobropisy se neexportují.</td><td class="t">od Business</td></tr>
                 <tr><td class="g">Doprava</td><th class="s" scope="row">DPD</th><td class="w">Přeprava zařízení mezi vašimi pobočkami: štítky, objednání svozu a&nbsp;sledování zásilek. Na vaši smlouvu s&nbsp;DPD.</td><td class="t">od Business, aspoň dvě pobočky, zapínáme na vyžádání</td></tr>
                 <tr><td class="g"></td><th class="s" scope="row">Evidence přepravy</th><td class="w">U&nbsp;objednávek z&nbsp;webu eviduje Jobi dopravce, například Zásilkovnu, výdejní místo a&nbsp;odkaz na sledování. Zásilky u&nbsp;dopravce nevytváří.</td><td class="t">Enterprise</td></tr>
                 <tr><td class="g">Pro vývojáře</td><th class="s" scope="row">API a&nbsp;webhooky</th><td class="w">Čtení ceníku a&nbsp;skladu, zápis objednávek, podepsané webhooky.</td><td class="t">Enterprise</td></tr>
@@ -506,13 +506,13 @@
         <tr role="row"><th role="rowheader" scope="row">Formulář „Pošlete nám zařízení“</th><td role="cell" class="no" data-t="Starter"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" class="rec no" data-t="Business"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" data-t="Enterprise">ano</td></tr>
         <tr role="row"><th role="rowheader" scope="row">Ceník oprav na webu, veřejné API a&nbsp;webhooky</th><td role="cell" class="no" data-t="Starter"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" class="rec no" data-t="Business"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" data-t="Enterprise">ano</td></tr>
         <tr role="row"><th role="rowheader" scope="row">Rezervace s&nbsp;výběrem opravy a&nbsp;cenou</th><td role="cell" class="no" data-t="Starter"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" class="rec no" data-t="Business"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" data-t="Enterprise">ano</td></tr>
-        <tr role="row"><th role="rowheader" scope="row">Souhrnné statistiky za více servisů</th><td role="cell" class="no" data-t="Starter"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" class="rec no" data-t="Business"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" data-t="Enterprise">ano</td></tr>
+        <tr role="row"><th role="rowheader" scope="row">Souhrnné statistiky za několik samostatných servisů</th><td role="cell" class="no" data-t="Starter"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" class="rec no" data-t="Business"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" data-t="Enterprise">ano</td></tr>
         <tr role="row" class="all"><th role="rowheader" scope="row">Ve všech tarifech</th><td role="cell" colspan="3">Zakázky, zákazníci a&nbsp;sklad&nbsp;· faktury, zálohové faktury a&nbsp;dobropisy&nbsp;· pokladna s&nbsp;denní uzávěrkou&nbsp;· více firem (IČO)&nbsp;· tisk dokumentů a&nbsp;fotografie z&nbsp;telefonu&nbsp;· zákaznický portál a&nbsp;cenové nabídky&nbsp;· <span class="nowrap">e-maily</span> zákazníkům&nbsp;· online rezervace z&nbsp;vašeho webu&nbsp;· kontrola po opravě, hodinová práce a&nbsp;zápůjčky&nbsp;· zákazníci v&nbsp;kontaktech telefonu</td></tr>
       </tbody>
     </table>
 
     <dl class="grid terms">
-      <div><dt>Zkušební období</dt><dd>Trvá 30&nbsp;dní od založení servisu. Nejsou v&nbsp;něm SMS ani souhrnné statistiky. Tarif si můžete vybrat už během něj. Po 30&nbsp;dnech se aplikace uzamkne a&nbsp;odemkne se, jakmile vám po výběru tarifu vystavíme fakturu. Platba se sama nespustí a&nbsp;data zůstávají uložená.</dd></div>
+      <div><dt>Zkušební období</dt><dd>Trvá 30&nbsp;dní od založení servisu. Nejsou v&nbsp;něm SMS ani souhrnné statistiky za několik servisů. Tarif si můžete vybrat už během něj. Po 30&nbsp;dnech se aplikace uzamkne a&nbsp;odemkne se, jakmile vám po výběru tarifu vystavíme fakturu. Platba se sama nespustí a&nbsp;data zůstávají uložená.</dd></div>
       <div><dt>Platba</dt><dd>Fakturu s&nbsp;QR platbou dostanete <span class="nowrap">e-mailem</span>, splatnost je 14&nbsp;dní. Při měsíční platbě ji vystavujeme na každý měsíc, při roční jednou na 12&nbsp;měsíců.</dd></div>
       <div><dt>Pobočky</dt><dd>Business má v&nbsp;ceně jednu pobočku, Enterprise dvě. Každá další stojí 490&nbsp;Kč měsíčně: Enterprise s&nbsp;pěti pobočkami vychází na 3&nbsp;960&nbsp;Kč, s&nbsp;deseti na 6&nbsp;410&nbsp;Kč měsíčně. Starter je pro jednu pobočku.</dd></div>
       <div><dt>SMS</dt><dd>Počítají se odeslané SMS za kalendářní měsíc, nevyčerpané se nepřevádějí. Jedna SMS má 160&nbsp;znaků bez diakritiky nebo 70 s&nbsp;diakritikou, delší zpráva se počítá jako několik SMS. Když balíček dojde, další zprávy se neodešlou a&nbsp;nic se nedoúčtuje. Větší balíček platí od další faktury.</dd></div>
@@ -569,7 +569,7 @@
       </details>
       <details>
         <summary><span>Jak funguje zkušební období?</span><span class="tog" aria-hidden="true"></span></summary>
-        <p>Trvá 30&nbsp;dní od založení servisu a&nbsp;je zdarma. Nejsou v&nbsp;něm SMS ani souhrnné statistiky. Po 30&nbsp;dnech se aplikace uzamkne a&nbsp;odemkne se, jakmile vám po výběru tarifu vystavíme fakturu. Platba se sama nespustí a&nbsp;data zůstávají uložená.</p>
+        <p>Trvá 30&nbsp;dní od založení servisu a&nbsp;je zdarma. Nejsou v&nbsp;něm SMS ani souhrnné statistiky za několik servisů. Po 30&nbsp;dnech se aplikace uzamkne a&nbsp;odemkne se, jakmile vám po výběru tarifu vystavíme fakturu. Platba se sama nespustí a&nbsp;data zůstávají uložená.</p>
       </details>
       <details>
         <summary><span>Jak se za Jobi platí?</span><span class="tog" aria-hidden="true"></span></summary>
