@@ -136,19 +136,24 @@
   }
 
   /* ---- 7. Formulář konzultace ----
-     Web nemá vlastní odesílání pošty. Formulář proto po kontrole složí zprávu
-     a otevře ji v poštovním programu návštěvníka (mailto:); odešle ji on sám.
-     Bez JavaScriptu funguje totéž přes action="mailto:" s enctype text/plain.
-     Žádná data se nikam jinam neposílají a nic se neměří. */
+     S JavaScriptem se zpráva po kontrole polí odešle na edge funkci kontakt-web
+     (data-endpoint formuláře), která ji pošle e-mailem na info@appjobi.com.
+     Když odeslání selže (výpadek, limit, síť), nabídne se záloha: stejná
+     zpráva předvyplněná v poštovním programu návštěvníka (mailto:).
+     Bez JavaScriptu funguje rovnou action="mailto:" s enctype text/plain.
+     Nic se neměří, údaje jdou jen do toho jednoho e-mailu. */
   var form = doc.getElementById("konzultace-form");
   if (form) {
     var stav = form.querySelector(".f-status");
+    var tlacitko = form.querySelector('button[type="submit"]');
+    var endpoint = form.getAttribute("data-endpoint");
     var pole = [
       { el: form.querySelector("#k-jmeno"), min: 2 },
       { el: form.querySelector("#k-kontakt"), min: 5 },
       { el: form.querySelector("#k-text"), min: 10 }
     ];
     var hp = form.querySelector("#k-web");
+    var odesilam = false;
     pole.forEach(function (p) {
       if (!p.el) return;
       p.el.addEventListener("input", function () {
@@ -159,8 +164,38 @@
         }
       });
     });
+    var hodnota = function (id) { var x = form.querySelector(id); return x ? x.value.trim().slice(0, 2000) : ""; };
+    var mailtoZpravy = function () {
+      var servis = hodnota("#k-servis");
+      var telo = [
+        hodnota("#k-text"),
+        "",
+        "Jméno: " + hodnota("#k-jmeno"),
+        "Kontakt: " + hodnota("#k-kontakt"),
+        servis ? "Servis: " + servis : ""
+      ].filter(function (r, i) { return r !== "" || i === 1; }).join("\n");
+      return "mailto:info@appjobi.com?subject=" + encodeURIComponent("Úprava Jobi na míru") + "&body=" + encodeURIComponent(telo);
+    };
+    var hlaseni = function (text) { stav.textContent = text; };
+    // Chyba odeslání: text + odkaz na zálohu přes poštovní program (zpráva se neztratí).
+    var hlaseniChyby = function (text) {
+      stav.textContent = text + " ";
+      var a = doc.createElement("a");
+      a.className = "link";
+      a.href = mailtoZpravy();
+      a.textContent = "Otevřít zprávu ve vlastní poště";
+      stav.appendChild(a);
+      stav.appendChild(doc.createTextNode(", nebo napište přímo na info@appjobi.com."));
+    };
+    var nastavOdesilani = function (ano) {
+      odesilam = ano;
+      if (!tlacitko) return;
+      tlacitko.disabled = ano;
+      tlacitko.textContent = ano ? "Odesílám…" : "Odeslat zprávu";
+    };
     form.addEventListener("submit", function (e) {
       e.preventDefault();
+      if (odesilam) return;
       var prvni = null;
       pole.forEach(function (p) {
         if (!p.el) return;
@@ -171,24 +206,53 @@
         if (chyba) chyba.hidden = !spatne;
       });
       if (prvni) {
-        stav.textContent = "Zkontrolujte prosím zvýrazněná pole.";
+        hlaseni("Zkontrolujte prosím zvýrazněná pole.");
         prvni.focus();
         return;
       }
-      // Vyplněná past na roboty: tvářit se jako úspěch, nic neotevírat.
-      if (hp && hp.value) { stav.textContent = "Děkujeme."; return; }
-      var hodnota = function (id) { var x = form.querySelector(id); return x ? x.value.trim().slice(0, 2000) : ""; };
-      var servis = hodnota("#k-servis");
-      var telo = [
-        hodnota("#k-text"),
-        "",
-        "Jméno: " + hodnota("#k-jmeno"),
-        "Kontakt: " + hodnota("#k-kontakt"),
-        servis ? "Servis: " + servis : ""
-      ].filter(function (r, i) { return r !== "" || i === 1; }).join("\n");
-      var adresa = "mailto:info@appjobi.com?subject=" + encodeURIComponent("Úprava Jobi na míru") + "&body=" + encodeURIComponent(telo);
-      stav.textContent = "Otevírá se váš poštovní program s předvyplněnou zprávou. Pokud se neotevřel, napište nám přímo na info@appjobi.com.";
-      window.location.href = adresa;
+      // Vyplněná past na roboty: tvářit se jako úspěch, nic neodesílat.
+      if (hp && hp.value) { hlaseni("Děkujeme."); return; }
+      // Starý prohlížeč bez fetch: rovnou záloha přes poštovní program.
+      if (!endpoint || !window.fetch) {
+        hlaseni("Otevírá se váš poštovní program s předvyplněnou zprávou. Pokud se neotevřel, napište nám přímo na info@appjobi.com.");
+        window.location.href = mailtoZpravy();
+        return;
+      }
+      nastavOdesilani(true);
+      hlaseni("Odesílám zprávu…");
+      var ovladac = window.AbortController ? new AbortController() : null;
+      var casovac = ovladac ? setTimeout(function () { ovladac.abort(); }, 15000) : null;
+      fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jmeno: hodnota("#k-jmeno"),
+          kontakt: hodnota("#k-kontakt"),
+          servis: hodnota("#k-servis"),
+          text: hodnota("#k-text"),
+          web: hp ? hp.value : ""
+        }),
+        signal: ovladac ? ovladac.signal : undefined,
+        credentials: "omit",
+        referrerPolicy: "no-referrer"
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (data) { return { ok: r.ok, status: r.status, data: data }; });
+      }).then(function (v) {
+        if (casovac) clearTimeout(casovac);
+        nastavOdesilani(false);
+        if (v.ok && v.data && v.data.ok) {
+          form.reset();
+          hlaseni("Děkujeme, zpráva odešla. Odpovíme na kontakt, který jste uvedli.");
+          return;
+        }
+        if (v.status === 400 && v.data && v.data.error) { hlaseni(v.data.error); return; }
+        if (v.status === 429) { hlaseniChyby("Zpráv teď přišlo příliš mnoho najednou."); return; }
+        hlaseniChyby("Zprávu se nepodařilo odeslat.");
+      }, function () {
+        if (casovac) clearTimeout(casovac);
+        nastavOdesilani(false);
+        hlaseniChyby("Zprávu se nepodařilo odeslat, spojení selhalo.");
+      });
     });
   }
 
