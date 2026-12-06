@@ -42,8 +42,8 @@
   </script>
   <script src="/site-config.js?v=202612062001" defer></script>
   <link rel="stylesheet" href="/kalibr-v3.css?v=202612071200">
-  <link rel="stylesheet" href="/ukazky.css?v=202612071600">
-  <script src="/ukazky.js?v=202612071600" defer></script>
+  <link rel="stylesheet" href="/ukazky.css?v=202612071800">
+  <script src="/ukazky.js?v=202612071800" defer></script>
   <script src="/app.js?v=202612070900" defer></script>
 </head>
 <body>
@@ -189,7 +189,22 @@
       <div class="flow-step">
         <div class="flow-text"><span class="flow-badge" aria-hidden="true">2</span><h3>Oprava</h3><p>Technik zařízení prohlédne a&nbsp;cenu pošle zákazníkovi ke schválení jako cenovou nabídku. Zákazník ji schválí nebo zamítne z&nbsp;telefonu a&nbsp;rozhodnutí se uloží k&nbsp;zakázce i&nbsp;s&nbsp;časem. Díl ze skladu se na zakázku rezervuje a&nbsp;provedenou opravu technik zapíše s&nbsp;cenou a&nbsp;náklady.</p></div>
         <div class="flow-stage"><div class="shot-main crop-b"><picture><source media="(max-width: 720px)" type="image/webp" srcset="/img/portal-mobil-nabidka.webp"><source type="image/webp" srcset="/img/detail-zakazky.webp"><img src="/img/detail-zakazky.png" width="1600" height="1000" alt="Detail zakázky: zákazník, zařízení, popis závady, provedené opravy s cenou a náklady" loading="lazy" decoding="async"></picture></div>
-          <div class="over phone"><picture><source type="image/webp" srcset="/img/portal-mobil-nabidka.webp"><img src="/img/portal-mobil-nabidka.png" width="1170" height="2532" alt="Cenová nabídka v zákaznickém portálu na telefonu s tlačítky Schválit opravu a Nesouhlasím" loading="lazy" decoding="async"></picture></div></div>
+          <div class="over phone pt" data-demo-portal role="region" aria-label="Ukázka zákaznického portálu s cenovou nabídkou, fiktivní data">
+            <div class="pt-screen">
+              <div class="pt-card"><div class="pt-code">Zakázka SN26000001</div><div class="pt-row"><span>Předpokládané dokončení</span><span>16. 7. 2026</span></div></div>
+              <div class="pt-card">
+                <div class="pt-title">Cenová nabídka</div>
+                <ul class="pt-list"><li><span>Výměna displeje – iPhone 13</span><span>3&nbsp;140&nbsp;Kč</span></li><li><span>Diagnostika zařízení</span><span>350&nbsp;Kč</span></li></ul>
+                <div class="pt-amount">3&nbsp;490&nbsp;Kč</div>
+                <p class="pt-note">Odesláno 13. 7. 2026 15:02</p>
+                <div class="pt-body" data-pt-body>
+                  <p class="pt-sub">Prosíme o vyjádření k cenové nabídce. Bez schválení opravu nezahájíme.</p>
+                  <div class="pt-btns"><button type="button" class="pt-btn pt-primary" data-pt="approve">Schválit opravu</button><button type="button" class="pt-btn pt-secondary" data-pt="reject">Nesouhlasím</button></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="pt-log" data-pt-log role="status"></p></div>
       </div>
       <div class="flow-step">
         <div class="flow-text"><span class="flow-badge" aria-hidden="true">3</span><h3>Připraveno k&nbsp;vyzvednutí</h3><p>Přepnete zakázku do stavu Připraveno. Pokud si to nastavíte, zákazníkovi v&nbsp;tu chvíli odejde SMS nebo e-mail, že si může zařízení vyzvednout. Pravidla si nastavíte podle stavů zakázky, včetně textu zprávy. SMS jsou v&nbsp;tarifech Business a&nbsp;Enterprise, ve Starteru si je dokoupíte.</p></div>

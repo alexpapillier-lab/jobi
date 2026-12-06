@@ -156,4 +156,51 @@
         : "Pravidlo je vypnuté: změna stavu žádnou zprávu neodešle.", "");
     });
   }
+  /* ---------- Průběh zakázky: schválení nabídky v portálu ---------- */
+  var pt = document.querySelector("[data-demo-portal]");
+  if (pt) {
+    var body = pt.querySelector("[data-pt-body]");
+    var log = document.querySelector("[data-pt-log]");
+    var orig = body.innerHTML;
+    var AMOUNT = "3\u00a0490\u00a0Kč";
+    var ICON_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>';
+    var ICON_NO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>';
+    var now = function () {
+      var d = new Date();
+      return d.getDate() + ". " + (d.getMonth() + 1) + ". " + d.getFullYear() + " " + d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0");
+    };
+    var toastPt = function (t) {
+      var old = pt.querySelector(".pt-toast"); if (old) old.remove();
+      var n = document.createElement("div"); n.className = "pt-toast"; n.setAttribute("aria-hidden", "true"); n.textContent = t;
+      pt.appendChild(n); setTimeout(function () { n.remove(); }, 2700);
+    };
+    var focusFirst = function () { var b = body.querySelector("button"); if (b) b.focus({ preventScroll: true }); };
+    var view = function (mode) {
+      if (mode === "approve") {
+        body.innerHTML = '<div class="pt-confirm" role="group" aria-label="Potvrzení schválení"><p>Schválením souhlasíte s opravou za ' + AMOUNT + '.</p><div class="pt-btns"><button type="button" class="pt-btn pt-primary" data-pt="approve-ok">Potvrdit</button><button type="button" class="pt-btn pt-secondary" data-pt="back">Zpět</button></div></div>';
+        focusFirst();
+      } else if (mode === "reject") {
+        body.innerHTML = '<div class="pt-confirm" role="group" aria-label="Zamítnutí nabídky"><p>Nabídku zamítnete a servis se vám ozve s dalším postupem.</p><div class="pt-btns"><button type="button" class="pt-btn pt-danger" data-pt="reject-ok">Potvrdit zamítnutí</button><button type="button" class="pt-btn pt-secondary" data-pt="back">Zpět</button></div></div>';
+        focusFirst();
+      } else if (mode === "approve-ok") {
+        var t = now();
+        body.innerHTML = '<div class="pt-result pt-ok" tabindex="-1">' + ICON_OK + "<div>Schváleno " + t + "</div></div>";
+        toastPt("Nabídka schválena");
+        log.className = "pt-log"; log.innerHTML = 'Zákazník schválil nabídku <small>· v historii zakázky</small>';
+        requestAnimationFrame(function () { log.classList.add("on"); });
+        body.firstChild.focus({ preventScroll: true });
+      } else if (mode === "reject-ok") {
+        body.innerHTML = '<div class="pt-result pt-no" tabindex="-1">' + ICON_NO + "<div>Zamítnuto " + now().replace(/ \d+:\d+$/, "") + "<small>Ozveme se vám.</small></div></div>";
+        log.className = "pt-log no"; log.innerHTML = 'Zákazník nabídku zamítl <small>· v historii zakázky</small>';
+        requestAnimationFrame(function () { log.classList.add("on"); });
+        body.firstChild.focus({ preventScroll: true });
+      } else {
+        body.innerHTML = orig; focusFirst();
+      }
+    };
+    pt.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-pt]");
+      if (b) view(b.dataset.pt === "back" ? "" : b.dataset.pt);
+    });
+  }
 })();
