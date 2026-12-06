@@ -183,7 +183,7 @@ async function exportToIdoklad(token: string, inv: InvoiceRow, items: ItemRow[])
 // User-Agent s kontaktním e-mailem, jinak odpoví 400.
 
 function fakturoidUA(cfg: Record<string, unknown>): string {
-  const mail = typeof cfg.contact_email === "string" && cfg.contact_email.trim() ? cfg.contact_email.trim() : "podpora@appjobi.com";
+  const mail = typeof cfg.contact_email === "string" && cfg.contact_email.trim() ? cfg.contact_email.trim() : "info@appjobi.com";
   return `Jobi (${mail})`;
 }
 

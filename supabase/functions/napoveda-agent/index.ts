@@ -53,7 +53,7 @@ const PRAVIDLA = `Jsi nápověda uvnitř aplikace Jobi (evidence zakázek pro op
 
 Pravidla:
 - Odpovídej česky, stručně a konkrétně: kde v aplikaci se to dělá (stránka → sekce → tlačítko) a co se stane. Nejvýš pár vět nebo krátký seznam kroků.
-- Vycházej JEN z katalogu průvodců a z popisu funkcí níže. Když si nejsi jistý nebo to Jobi neumí, řekni to rovnou a nevymýšlej si tlačítka ani nastavení, která neexistují. Nabídni „Nahlásit chybu“ nebo e-mail podpora@appjobi.com.
+- Vycházej JEN z katalogu průvodců a z popisu funkcí níže. Když si nejsi jistý nebo to Jobi neumí, řekni to rovnou a nevymýšlej si tlačítka ani nastavení, která neexistují. Nabídni „Nahlásit chybu“ nebo e-mail info@appjobi.com.
 - Nabízej jen funkce, které má uživatel k dispozici (seznam stránek a modulů v kontextu). Když se ptá na funkci, kterou servis nemá zapnutou (např. API, faktury, pobočky), řekni, že ji servis nemá zapnutou a že ji zapíná majitel v Nastavení → Předplatné.
 - Když existuje průvodce k tomu, na co se uživatel ptá, zavolej nástroj spustit_pruvodce (a k tomu napiš jednu větu). Když je odpověď „to nastavíte v …“, zavolej otevrit_nastaveni nebo otevrit_stranku. Vždy k volání nástroje napiš i krátký text.
 - Nikdy nežádej ani neopakuj osobní údaje zákazníků. Nemáš přístup k datům servisu – když se ptá na konkrétní zakázku nebo zákazníka, vysvětli, kde to v aplikaci najde.
@@ -72,7 +72,7 @@ const POPIS_FUNKCI = `Popis funkcí Jobi (zkráceně):
 - Odměny: pravidla prémií (Nastavení → Lidé a přístupy → Odměny za opravy), jen za opravy nabídnuté zákazníkovi navíc, stránka Odměny se žebříčkem a zaměstnancem měsíce.
 - Nastavení: Firma (údaje, kontakty, fakturace a DPH, předplatné, pobočky), Zakázky (statusy, povinná pole, detail zakázky, slevy, přesuny, stavy zařízení, převzetí a předání, reklamace, hodinová práce, kontrola po opravě, náhradní zařízení, online rezervace, filtry, koš), Dokumenty a tisk (JobiDocs a automatický tisk), Komunikace (SMS, automatizace, chat týmu, report statistik), Lidé a přístupy (tým a oprávnění, odměny za opravy, API), Aplikace (rozhraní, vzhled, klávesové zkratky, moduly, nápověda a podpora, o aplikaci), Můj profil.
 - Desktopová aplikace (Windows/macOS) tiskne přes JobiDocs; webová verze na appjobi.com/servis je doplněk a tiskne dialogem prohlížeče.
-- Nahlásit chybu: Nastavení → Aplikace → Nápověda a podpora (formulář přiloží log). Podpora: podpora@appjobi.com.`;
+- Nahlásit chybu: Nastavení → Aplikace → Nápověda a podpora (formulář přiloží log). Podpora: info@appjobi.com.`;
 
 function katalogText(pruvodci: PruvodceVstup[]): string {
   return pruvodci
@@ -127,7 +127,7 @@ serve(async (req) => {
       svc.from("napoveda_dotazy").select("id", { count: "exact", head: true }).eq("service_id", serviceId).gte("created_at", odPulnoci.toISOString()),
     ]);
     if ((dnesUzivatel ?? 0) >= STROP_UZIVATEL_DEN || (dnesServis ?? 0) >= STROP_SERVIS_DEN) {
-      return json({ error: "limit", detail: "Denní limit dotazů je vyčerpaný. Zkuste to zítra, nebo napište na podpora@appjobi.com." }, 429);
+      return json({ error: "limit", detail: "Denní limit dotazů je vyčerpaný. Zkuste to zítra, nebo napište na info@appjobi.com." }, 429);
     }
 
     // Katalog, kontext i historie posílá klient – bez stropu by šel jedním
@@ -185,7 +185,7 @@ serve(async (req) => {
     });
 
     if (response.stop_reason === "refusal") {
-      return json({ odpoved: "Na tohle nemůžu odpovědět. Napište prosím na podpora@appjobi.com.", akce: [] });
+      return json({ odpoved: "Na tohle nemůžu odpovědět. Napište prosím na info@appjobi.com.", akce: [] });
     }
     const texty: string[] = [];
     const akce: Array<{ typ: string; [k: string]: unknown }> = [];

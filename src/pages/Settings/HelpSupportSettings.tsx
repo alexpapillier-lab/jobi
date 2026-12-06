@@ -17,7 +17,7 @@ import { useStavPruvodcu } from "../../lib/pruvodci";
  * co se stalo; zbytek si server dohledá sám.
  */
 const NAPOVEDA_URL = "https://appjobi.com/napoveda";
-export const PODPORA_MAIL = "podpora@appjobi.com";
+export const PODPORA_MAIL = "info@appjobi.com";
 
 const KAPITOLY: { kotva: string; nazev: string }[] = [
   { kotva: "prvni-kroky", nazev: "První kroky" },

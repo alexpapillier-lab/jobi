@@ -25,7 +25,7 @@ const PODLE_KODU: Record<string, string> = {
   email_not_confirmed: "E-mail ještě není potvrzený. Otevřete odkaz z e-mailu, který jsme vám poslali.",
   over_email_send_rate_limit: "Zkoušíte to moc často. Zkuste to prosím za chvíli znovu.",
   over_request_rate_limit: "Zkoušíte to moc často. Zkuste to prosím za chvíli znovu.",
-  signup_disabled: "Registrace jsou dočasně vypnuté. Napište nám na podpora@appjobi.com.",
+  signup_disabled: "Registrace jsou dočasně vypnuté. Napište nám na info@appjobi.com.",
   same_password: "Nové heslo se musí lišit od toho dosavadního.",
 };
 

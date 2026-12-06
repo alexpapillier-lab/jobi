@@ -18,7 +18,7 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-const PODPORA = Deno.env.get("SUPPORT_EMAIL")?.trim() || "podpora@appjobi.com";
+const PODPORA = Deno.env.get("SUPPORT_EMAIL")?.trim() || "info@appjobi.com";
 const MAX_ZPRAVA = 4000;
 /** Kolik hlášení smí jeden účet poslat za hodinu, ať se z formuláře nestane odesílač spamu. */
 const MAX_ZA_HODINU = 5;

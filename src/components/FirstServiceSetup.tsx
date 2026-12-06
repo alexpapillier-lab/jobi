@@ -100,8 +100,8 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
             }}
           >
             {vypnutychServisu === 1
-              ? "Váš servis je dočasně vypnutý provozovatelem Jobi. Data jsou v pořádku uložená a vrátí se, jakmile se servis zase zapne – nezakládejte kvůli tomu nový. Napište nám na podpora@appjobi.com."
-              : `Máte ${vypnutychServisu} dočasně vypnuté servisy. Data zůstávají uložená; napište nám na podpora@appjobi.com.`}
+              ? "Váš servis je dočasně vypnutý provozovatelem Jobi. Data jsou v pořádku uložená a vrátí se, jakmile se servis zase zapne – nezakládejte kvůli tomu nový. Napište nám na info@appjobi.com."
+              : `Máte ${vypnutychServisu} dočasně vypnuté servisy. Data zůstávají uložená; napište nám na info@appjobi.com.`}
           </div>
         )}
 

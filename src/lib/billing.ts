@@ -22,7 +22,7 @@ export type BillingRow = {
   cancel_at_period_end: boolean;
 };
 
-export const PODPORA_EMAIL = "podpora@appjobi.com";
+export const PODPORA_EMAIL = "info@appjobi.com";
 
 export async function loadBilling(serviceId: string): Promise<BillingRow | null> {
   if (!supabase) return null;

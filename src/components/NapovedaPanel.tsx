@@ -170,7 +170,7 @@ export function NapovedaPanel({
         if (telo?.error === "nenastaveno") {
           setAgentVypnuty(true);
           try { localStorage.setItem(KLIC_NENASTAVENO, String(Date.now())); } catch { /* ignorovat */ }
-          setZpravy((z) => [...z, { role: "assistant", content: "Agent nápovědy zatím není zapnutý. Použijte průvodce výše, nebo napište na podpora@appjobi.com." }]);
+          setZpravy((z) => [...z, { role: "assistant", content: "Agent nápovědy zatím není zapnutý. Použijte průvodce výše, nebo napište na info@appjobi.com." }]);
           return;
         }
         const detail = telo?.detail ?? telo?.error ?? error?.message ?? "Neznámá chyba";
