@@ -1,10 +1,10 @@
-/* Jobi – veřejný web: ruční nastavení.
+/* jobi – veřejný web: ruční nastavení.
    Jediné místo pro údaje, které nesmí vzniknout odhadem ani se samy načítat.
 
    POCET_SERVISU
-     Počet servisů, které Jobi aktuálně používají. Doplňuje ho výhradně majitel
+     Počet servisů, které jobi aktuálně používají. Doplňuje ho výhradně majitel
      skutečným celým číslem (nezaokrouhlovat nahoru). Dokud je tu null, zůstává
-     prvek „… servisů aktuálně používá Jobi“ v pruhu faktů na úvodní stránce
+     prvek „… servisů aktuálně používá jobi“ v pruhu faktů na úvodní stránce
      skrytý – v HTML má atribut hidden, takže se neukáže ani bez JavaScriptu.
      Po doplnění čísla ho zobrazí app.js i se správným tvarem
      (1 servis používá, 2–4 servisy používají, 5 a více servisů používá).

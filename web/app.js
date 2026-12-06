@@ -1,4 +1,4 @@
-/* Jobi – veřejný web.
+/* jobi – veřejný web.
    Stránka funguje i bez tohoto skriptu: menu a rozbalovací řádky jsou <details>,
    přepínač měsíční/roční ceny řeší CSS (:has) a počet servisů je skrytý
    atributem hidden. Skript jen doplňuje drobnosti a zálohy pro starší
@@ -61,7 +61,7 @@
     nastavObdobi();
   }
 
-  /* ---- 4. „Jobi aktuálně používá X servisů“ ----
+  /* ---- 4. „jobi aktuálně používá X servisů“ ----
      Číslo doplňuje majitel v /site-config.js. Bez platného celého čísla ≥ 1
      zůstává prvek skrytý. Číslo se nepočítá od nuly ani se neanimuje. */
   var nastaveni = window.JOBI_WEB || {};
@@ -79,7 +79,7 @@
       dt.textContent = "";
       dt.appendChild(cislo);
       dt.appendChild(doc.createTextNode(" " + tvar));
-      dd.textContent = malo ? "aktuálně používají Jobi" : "aktuálně používá Jobi";
+      dd.textContent = malo ? "aktuálně používají jobi" : "aktuálně používá jobi";
       var kDatu = nastaveni.POCET_SERVISU_K_DATU;
       if (typeof kDatu === "string" && /^\d{1,2}\/\d{4}$/.test(kDatu)) {
         var datum = doc.createElement("span");
@@ -174,7 +174,7 @@
         "Kontakt: " + hodnota("#k-kontakt"),
         servis ? "Servis: " + servis : ""
       ].filter(function (r, i) { return r !== "" || i === 1; }).join("\n");
-      return "mailto:info@appjobi.com?subject=" + encodeURIComponent("Úprava Jobi na míru") + "&body=" + encodeURIComponent(telo);
+      return "mailto:info@appjobi.com?subject=" + encodeURIComponent("Úprava jobi na míru") + "&body=" + encodeURIComponent(telo);
     };
     var hlaseni = function (text) { stav.textContent = text; };
     // Chyba odeslání: text + odkaz na zálohu přes poštovní program (zpráva se neztratí).
