@@ -1095,7 +1095,7 @@ details[open] > summary .tog::before { content: "\2212"; }
      Okna široká 358 px (šířka telefonu 390 px bez okrajů). U zalomených
      výřezů se levá část roztáhne na zbylé místo. --ms zmenšuje výřezy na
      telefonech užších než 390 px. */
-  .cr-prijem-a, .cr-prijem-b { --s: var(--ms); }                       /* celý formulář 1 : 1, posouvá se */
+  .cr-prijem-a, .cr-prijem-b { --w: 500; --s: calc(.69 * var(--ms)); } /* levá část formuláře, bez posouvání */
   .cr-nabidka-a { --s: calc(.84 * var(--ms)); }
   .cr-nabidka-b { --x: 930; --w: 112; --s: calc(.84 * var(--ms)); }
   .cr-portal   { --s: calc(.2564 * var(--ms)); }
@@ -1103,9 +1103,10 @@ details[open] > summary .tog::before { content: "\2212"; }
   .cr-fa-a     { --w: 230; --s: calc(.85 * var(--ms)); }                 /* číslo, stav a odběratel bez prázdného místa */
   .cr-fa-b     { --s: calc(.85 * var(--ms)); }
   .cr-zisk     { --x: 316; --w: 322; --s: var(--ms); }                    /* celá dlaždice Marže, bez sousedních */
-  .cr-ko-a     { --h: 392; --s: calc(.85 * var(--ms)); }
-  .cr-ko-b     { --x: 830; --w: 200; --h: 392; --s: calc(.85 * var(--ms)); } /* OK, Chyba i Neověřeno */
-  .cr-rez-a, .cr-rez-b { --s: var(--ms); }
+  .cr-ko-a     { --w: 300; --h: 392; --s: calc(.64 * var(--ms)); }      /* názvy bodů */
+  .cr-ko-b     { --x: 836; --w: 194; --h: 392; --s: calc(.64 * var(--ms)); } /* OK, Chyba i Neověřeno */
+  .cr-rez-a    { --w: 350; --s: calc(.49 * var(--ms)); }                 /* jméno, telefon, zařízení a oprava */
+  .cr-rez-b    { --x: 1012; --w: 292; --s: calc(.49 * var(--ms)); }      /* Založit zakázku, Potvrdit, Zrušit */
   .break > .gap { width: 28px; }
 }
 

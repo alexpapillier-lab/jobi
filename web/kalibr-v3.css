@@ -499,3 +499,29 @@ h1, h2 { letter-spacing: -0.028em; font-stretch: 92%; }
 }
 @keyframes menu-in { from { opacity: 0; transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { .menu-sheet { animation: none; } }
+
+/* Telefon: snímky bez vodorovného posouvání. Místo zmenšení celé obrazovky
+   se ukáže zvětšený výřez podstatné části (okna ve zdrojových px). */
+@media (max-width: 720px) {
+  .flow-stage:has(> .shot-main.crop-a), .flow-stage:has(> .shot-main.crop-c) { padding: 14px; }
+  .flow-stage .shot-main.crop-a, .flow-stage .shot-main.crop-c { overflow: hidden; }
+  .flow-stage .shot-main.crop-a picture, .flow-stage .shot-main.crop-c picture { display: block; overflow: hidden; }
+  .flow-stage .shot-main.crop-a img, .flow-stage .shot-main.crop-c img { display: block; max-width: none; height: auto; }
+  /* krok 1: vyrez-nova-zakazka-zakaznik, okno x 0–442, celá výška */
+  .flow-stage .shot-main.crop-a picture { aspect-ratio: 442 / 369; }
+  .flow-stage .shot-main.crop-a img { width: 199.55%; margin: 0; }
+  /* krok 4: faktury, okno x 112–482, y 36–442 (souhrn, hledání, první faktury) */
+  .flow-stage .shot-main.crop-c picture { aspect-ratio: 370 / 406; }
+  .flow-stage .shot-main.crop-c img { width: 432.43%; margin: -9.73% 0 0 -30.27%; }
+  /* Zakázky: kontrola po opravě – vlevo názvy bodů (x 0–300), vpravo výsledky (x 836–1030) */
+  .feat.big .shot:not(.phones) .app { position: relative; overflow: hidden; }
+  .feat.big .shot:not(.phones) .app picture { display: block; overflow: hidden; aspect-ratio: 494 / 551; }
+  .feat.big .shot:not(.phones) .app img { display: block; width: 210.93%; max-width: none; height: auto; }
+  .feat.big .shot:not(.phones) .app::after {
+    content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 39.27%;
+    border-left: 1px dashed var(--c-line-strong);
+    background: #fff url("/img/vyrez-kontrola-po-oprave.png") no-repeat;
+    background-image: image-set(url("/img/vyrez-kontrola-po-oprave.webp") 1x, url("/img/vyrez-kontrola-po-oprave@2x.webp") 2x);
+    background-size: 537.11% auto; background-position: 98.58% 0;
+  }
+}
