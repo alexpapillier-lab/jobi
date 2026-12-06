@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Jobi – servisní systém pro opravy elektroniky</title>
-  <meta name="description" content="Zakázky, sklad, fakturace a komunikace se zákazníky v jednom systému. Jobi vzniklo v servisu elektroniky a po domluvě se dá upravit na míru. 30 dní zdarma.">
+  <title>Jobi – servisní software pro servisy a opravny</title>
+  <meta name="description" content="Kompletní software pro řízení servisu. Zakázky, zákazníci, sklad, fakturace a automatizace v jednom systému s možností individuálních úprav.">
   <link rel="canonical" href="https://appjobi.com/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Jobi">
   <meta property="og:locale" content="cs_CZ">
   <meta property="og:url" content="https://appjobi.com/">
-  <meta property="og:title" content="Jobi – servisní systém pro opravy elektroniky">
-  <meta property="og:description" content="Zakázky, sklad, fakturace a komunikace se zákazníky v jednom systému. Jobi vzniklo v servisu elektroniky a po domluvě se dá upravit na míru. 30 dní zdarma.">
+  <meta property="og:title" content="Jobi – servisní software pro servisy a opravny">
+  <meta property="og:description" content="Kompletní software pro řízení servisu. Zakázky, zákazníci, sklad, fakturace a automatizace v jednom systému s možností individuálních úprav.">
   <meta property="og:image" content="https://appjobi.com/img/og.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#ffffff">
@@ -31,7 +31,7 @@
     "applicationCategory": "BusinessApplication",
     "operatingSystem": "Webový prohlížeč",
     "inLanguage": "cs",
-    "description": "Servisní systém pro opravy elektroniky: zakázky, zákazníci, sklad, fakturace a komunikace se zákazníky.",
+    "description": "Software pro řízení servisů a opraven: servisní zakázky, zákazníci, sklad, fakturace, komunikace a automatizace v jednom systému s možností individuálních úprav. Vzniklo v servisu elektroniky, hodí se i pro servisy kol, spotřebičů, kávovarů a další servisní provozy.",
     "offers": [
       { "@type": "Offer", "name": "Starter", "price": "590", "priceCurrency": "CZK" },
       { "@type": "Offer", "name": "Business", "price": "1490", "priceCurrency": "CZK" },
@@ -42,8 +42,8 @@
   </script>
   <script src="/site-config.js?v=202612062001" defer></script>
   <link rel="stylesheet" href="/kalibr-v3.css?v=202612071200">
-  <link rel="stylesheet" href="/ukazky.css?v=202612071000">
-  <script src="/ukazky.js?v=202612061800" defer></script>
+  <link rel="stylesheet" href="/ukazky.css?v=202612071400">
+  <script src="/ukazky.js?v=202612071400" defer></script>
   <script src="/app.js?v=202612070900" defer></script>
 </head>
 <body>
@@ -82,7 +82,7 @@
           <div class="menu-foot">
             <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
             <a class="btn btn-outline" href="/upravy-na-miru#konzultace">Domluvit konzultaci</a>
-            <p class="mono">servisní systém pro opravy elektroniky</p>
+            <p class="mono">software pro řízení servisů</p>
           </div>
         </div>
       </details>
@@ -105,6 +105,7 @@
       <p class="small">30&nbsp;dní zdarma, potom od 590&nbsp;Kč měsíčně. Platba se sama nespustí.</p>
     </div>
     <figure class="hero-stage">
+      <div class="jd-obor" role="group" aria-label="Typ servisu v ukázce"><span class="jd-obor-l" aria-hidden="true">Ukázka pro</span><button type="button" data-obor="mix" aria-pressed="true">Různé</button><button type="button" data-obor="elektronika" aria-pressed="false">Elektronika</button><button type="button" data-obor="kola" aria-pressed="false">Kola</button><button type="button" data-obor="spotrebice" aria-pressed="false">Spotřebiče</button><button type="button" data-obor="dalsi" aria-pressed="false">Další obory</button></div>
       <div class="app-frame jd" data-demo-zakazky role="region" aria-label="Ukázka přehledu zakázek v Jobi s fiktivními daty">
         <div class="jd-app">
           <div class="jd-side" aria-hidden="true"><span class="jd-logo"></span><i style="--i:var(--ic-grid)"></i><i class="on" style="--i:var(--ic-zak)"></i><i style="--i:var(--ic-users)"></i><i style="--i:var(--ic-doc)"></i><i style="--i:var(--ic-box)"></i><i style="--i:var(--ic-fin)"></i></div>
@@ -118,37 +119,37 @@
             <ul class="jd-list" data-mode="karty">
             <li class="jd-card" data-s="prijato" data-termin style="--c:#3B82F6">
               <div class="jd-h"><b>SN26000124</b><span>5. 12. 2026</span></div>
-              <div class="jd-b"><i class="jd-ico jd-phone" aria-hidden="true"></i><div class="jd-who"><b>Apple iPhone 14 Pro</b><span>Jan Novák <em class="jd-t jd-t-g">termín zítra</em></span></div></div>
-              <p class="jd-rep">Prasklý displej po pádu, dotyk funguje.</p>
+              <div class="jd-b"><i class="jd-ico" style="--i:var(--ic-phone)" aria-hidden="true"></i><div class="jd-who"><b>Apple iPhone 13</b><span>Jan Novák <em class="jd-t jd-t-g">termín zítra</em></span></div></div>
+              <p class="jd-rep">Výměna displeje, prasklé sklo.</p>
               <div class="jd-f"><label class="jd-sel"><span class="sr-only">Stav zakázky SN26000124</span><select data-code="SN26000124"><option value="prijato">Přijato</option></select></label><span class="jd-print" aria-hidden="true"></span><span class="jd-price">3 490,00 Kč</span></div>
             </li>
             <li class="jd-card" data-s="oprava" data-termin style="--c:#F59E0B">
               <div class="jd-h"><b>SN26000123</b><span>5. 12. 2026</span></div>
-              <div class="jd-b"><i class="jd-ico jd-phone" aria-hidden="true"></i><div class="jd-who"><b>Samsung Galaxy S23</b><span>Eva Dvořáková <em class="jd-t jd-t-o">termín dnes</em></span></div></div>
-              <p class="jd-rep">Nenabíjí, uvolněný konektor.</p>
-              <div class="jd-f"><label class="jd-sel"><span class="sr-only">Stav zakázky SN26000123</span><select data-code="SN26000123"><option value="oprava">Oprava</option></select></label><span class="jd-print" aria-hidden="true"></span><span class="jd-price">1 290,00 Kč</span></div>
+              <div class="jd-b"><i class="jd-ico" style="--i:var(--ic-bike)" aria-hidden="true"></i><div class="jd-who"><b>Jízdní kolo Author Grand</b><span>Eva Dvořáková <em class="jd-t jd-t-o">termín dnes</em></span></div></div>
+              <p class="jd-rep">Seřízení přehazovačky, přeskakuje řetěz.</p>
+              <div class="jd-f"><label class="jd-sel"><span class="sr-only">Stav zakázky SN26000123</span><select data-code="SN26000123"><option value="oprava">Oprava</option></select></label><span class="jd-print" aria-hidden="true"></span><span class="jd-price">650,00 Kč</span></div>
             </li>
             <li class="jd-card" data-s="diagnostika" style="--c:#8B5CF6">
               <div class="jd-h"><b>SN26000122</b><span>4. 12. 2026</span></div>
-              <div class="jd-b"><i class="jd-ico jd-laptop" aria-hidden="true"></i><div class="jd-who"><b>Lenovo ThinkPad T14</b><span>Petr Svoboda</span></div></div>
-              <p class="jd-rep">Přehřívá se a vypíná při zátěži.</p>
-              <div class="jd-f"><label class="jd-sel"><span class="sr-only">Stav zakázky SN26000122</span><select data-code="SN26000122"><option value="diagnostika">Diagnostika</option></select></label><span class="jd-print" aria-hidden="true"></span><span class="jd-price">890,00 Kč</span></div>
+              <div class="jd-b"><i class="jd-ico" style="--i:var(--ic-appliance)" aria-hidden="true"></i><div class="jd-who"><b>Pračka Bosch Serie 4</b><span>Petr Svoboda</span></div></div>
+              <p class="jd-rep">Diagnostika závady, nevypouští vodu.</p>
+              <div class="jd-f"><label class="jd-sel"><span class="sr-only">Stav zakázky SN26000122</span><select data-code="SN26000122"><option value="diagnostika">Diagnostika</option></select></label><span class="jd-print" aria-hidden="true"></span><span class="jd-price">490,00 Kč</span></div>
             </li>
             <li class="jd-card" data-s="testovani" data-termin style="--c:#10B981">
               <div class="jd-h"><b>SN26000121</b><span>3. 12. 2026</span></div>
-              <div class="jd-b"><i class="jd-ico jd-phone" aria-hidden="true"></i><div class="jd-who"><b>Apple iPad Air</b><span>Lucie Černá <em class="jd-t jd-t-r">po termínu · 1 d</em></span></div></div>
-              <p class="jd-rep">Výměna baterie, drží jen pár hodin.</p>
-              <div class="jd-f"><label class="jd-sel"><span class="sr-only">Stav zakázky SN26000121</span><select data-code="SN26000121"><option value="testovani">Testování</option></select></label><span class="jd-print" aria-hidden="true"></span><span class="jd-price">2 190,00 Kč</span></div>
+              <div class="jd-b"><i class="jd-ico" style="--i:var(--ic-stroller)" aria-hidden="true"></i><div class="jd-who"><b>Kočárek Cybex Priam</b><span>Lucie Černá <em class="jd-t jd-t-r">po termínu · 1 d</em></span></div></div>
+              <p class="jd-rep">Oprava skládacího mechanismu.</p>
+              <div class="jd-f"><label class="jd-sel"><span class="sr-only">Stav zakázky SN26000121</span><select data-code="SN26000121"><option value="testovani">Testování</option></select></label><span class="jd-print" aria-hidden="true"></span><span class="jd-price">1 290,00 Kč</span></div>
             </li>
             <li class="jd-card" data-s="pripraveno" style="--c:#06B6D4">
               <div class="jd-h"><b>SN26000120</b><span>2. 12. 2026</span></div>
-              <div class="jd-b"><i class="jd-ico jd-phone" aria-hidden="true"></i><div class="jd-who"><b>Xiaomi Redmi Note 13</b><span>Tomáš Král</span></div></div>
-              <p class="jd-rep">Výměna zadního skla.</p>
+              <div class="jd-b"><i class="jd-ico" style="--i:var(--ic-coffee)" aria-hidden="true"></i><div class="jd-who"><b>Kávovar De&#x27;Longhi Magnifica</b><span>Tomáš Král</span></div></div>
+              <p class="jd-rep">Servis a čištění, odvápnění.</p>
               <div class="jd-f"><label class="jd-sel"><span class="sr-only">Stav zakázky SN26000120</span><select data-code="SN26000120"><option value="pripraveno">Připraveno</option></select></label><span class="jd-print" aria-hidden="true"></span><span class="jd-price">990,00 Kč</span></div>
             </li>
             <li class="jd-card" data-s="dokonceno" style="--c:#059669">
               <div class="jd-h"><b>SN26000119</b><span>1. 12. 2026</span></div>
-              <div class="jd-b"><i class="jd-ico jd-laptop" aria-hidden="true"></i><div class="jd-who"><b>Apple MacBook Air M2</b><span>Martina Veselá <em class="jd-t jd-t-f">FV2026-0042</em></span></div></div>
+              <div class="jd-b"><i class="jd-ico" style="--i:var(--ic-pc)" aria-hidden="true"></i><div class="jd-who"><b>Apple MacBook Air M2</b><span>Martina Veselá <em class="jd-t jd-t-f">FV2026-0042</em></span></div></div>
               <p class="jd-rep">Nefunguje část klávesnice.</p>
               <div class="jd-f"><label class="jd-sel"><span class="sr-only">Stav zakázky SN26000119</span><select data-code="SN26000119"><option value="dokonceno">Dokončeno</option></select></label><span class="jd-print" aria-hidden="true"></span><span class="jd-price">4 750,00 Kč</span></div>
             </li>
@@ -237,6 +238,28 @@
       <article class="feat sm"><span class="ic" style="--i:var(--ic-link)" aria-hidden="true"></span><h3>Propojení</h3><p class="claim">Rezervace a&nbsp;objednávky z&nbsp;webu přijdou do&nbsp;Jobi</p><p>Na web servisu vložíte formulář a&nbsp;zákazník si sám zamluví termín. Rezervace se objeví v&nbsp;Jobi a&nbsp;založíte z&nbsp;ní zakázku.</p><a class="link arrow" href="/integrace">Přehled integrací</a></article>
     </div>
     <p class="feat-foot">Dokumenty, reklamace a&nbsp;další funkce jsou v&nbsp;<a class="link" href="/funkce">přehledu funkcí</a>.</p>
+  </div>
+</section>
+
+<!-- ============ RŮZNÉ SERVISY ============ -->
+<section class="sec" id="obory" aria-labelledby="obory-h">
+  <div class="wrap">
+    <div class="grid head">
+      <h2 id="obory-h">Různé servisy. Jeden systém.</h2>
+      <p class="lead">Jobi eviduje servisní zakázky obecně: co jste přijali, co na tom děláte, kolik to stojí a&nbsp;v&nbsp;jakém je to stavu. Katalog zařízení, ceník oprav, stavy zakázek, dokumenty i&nbsp;texty zpráv si nastavíte podle svého oboru.</p>
+    </div>
+    <ul class="ob-grid" aria-label="Příklady servisních provozů">
+      <li><span class="ob-ic" style="--i:var(--ic-phone)" aria-hidden="true"></span><b>Mobilní telefony</b><small>výměna displeje, baterie, konektoru</small></li>
+      <li><span class="ob-ic" style="--i:var(--ic-pc)" aria-hidden="true"></span><b>Počítače a&nbsp;IT</b><small>diagnostika, čištění, upgrade</small></li>
+      <li><span class="ob-ic" style="--i:var(--ic-bike)" aria-hidden="true"></span><b>Jízdní kola a&nbsp;elektrokola</b><small>seřízení, sezónní servis, pohon</small></li>
+      <li><span class="ob-ic" style="--i:var(--ic-appliance)" aria-hidden="true"></span><b>Domácí spotřebiče</b><small>diagnostika závady, výměna dílů</small></li>
+      <li><span class="ob-ic" style="--i:var(--ic-stroller)" aria-hidden="true"></span><b>Kočárky a&nbsp;dětské vybavení</b><small>skládací mechanismy, kola, brzdy</small></li>
+      <li><span class="ob-ic" style="--i:var(--ic-coffee)" aria-hidden="true"></span><b>Kávovary</b><small>čištění, odvápnění, těsnění</small></li>
+      <li><span class="ob-ic" style="--i:var(--ic-tool)" aria-hidden="true"></span><b>Nářadí a&nbsp;technika</b><small>aku nářadí, zahradní technika</small></li>
+      <li><span class="ob-ic" style="--i:var(--ic-watch)" aria-hidden="true"></span><b>Hodinky</b><small>baterie, těsnění, řemínky</small></li>
+      <li class="ob-other"><span class="ob-ic" style="--i:var(--ic-other)" aria-hidden="true"></span><b>Ostatní servisní provozy</b><small>vlastní katalog, ceník i&nbsp;stavy</small></li>
+    </ul>
+    <p class="ob-note">Oborové moduly Jobi nemá, evidence je pro všechny obory stejná. Když váš provoz potřebuje něco navíc, doplníme to v&nbsp;rámci <a class="link arrow" href="#na-miru">úprav na míru</a>.</p>
   </div>
 </section>
 
@@ -414,7 +437,7 @@
     <div class="body faq">
       <details open>
         <summary><span>Pro jaké servisy je Jobi určené?</span><span class="tog" aria-hidden="true"></span></summary>
-        <p>Pro servisy, které opravují elektroniku, typicky telefony a&nbsp;počítače. Katalog zařízení a&nbsp;ceník oprav si sestavujete sami, takže v&nbsp;něm můžete mít i&nbsp;jiná zařízení.</p>
+        <p>Pro servisy a&nbsp;opravny, které přijímají zakázky na opravu: elektronika, jízdní kola, domácí spotřebiče, kávovary, hodinky, nářadí a&nbsp;další. Katalog zařízení, ceník oprav, stavy zakázek i&nbsp;texty zpráv si nastavíte podle svého oboru. Oborové moduly Jobi nemá. Vzniklo v&nbsp;servisu elektroniky, a&nbsp;co vašemu provozu chybí, můžeme doplnit v&nbsp;rámci <a class="link" href="/upravy-na-miru">úprav na míru</a>.</p>
       </details>
             <details id="prechod">
         <summary><span>Přecházíme z&nbsp;jiného systému. Dá se převést zakázky a&nbsp;zákazníky?</span><span class="tog" aria-hidden="true"></span></summary>
@@ -469,7 +492,7 @@
           <svg class="mark" viewBox="0 0 260 260" aria-hidden="true" focusable="false"><rect width="260" height="260" rx="58" fill="#2ec8ff"/><path fill="#fff" transform="translate(130 130) scale(0.7) translate(-132.8 -159.5) scale(1,-1) translate(0,-260) translate(46.55,15.48)" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></svg>
           <b>jobi</b>
         </a>
-        <p>Servisní systém pro opravy elektroniky.</p>
+        <p>Software pro řízení servisů a&nbsp;opraven.</p>
         <p class="mail"><a class="link" href="mailto:info@appjobi.com">info@appjobi.com</a></p>
       </div>
       <nav class="col" aria-labelledby="pat-produkt">
