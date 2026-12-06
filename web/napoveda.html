@@ -3,9 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Nápověda | Jobi</title>
-  <meta name="description" content="Jak se v Jobi dělá příjem zakázky, tisk, cenová nabídka, SMS, faktury, sklad a tým." />
+  <title>Nápověda Jobi – návody k zakázkám, skladu a fakturám</title>
   <meta name="robots" content="index,follow" />
+  <link rel="canonical" href="https://appjobi.com/napoveda" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Jobi" />
+  <meta property="og:locale" content="cs_CZ" />
+  <meta property="og:title" content="Nápověda Jobi – návody k zakázkám, skladu a fakturám" />
+  <meta property="og:description" content="Návody k Jobi: příjem zakázky, tisk, cenová nabídka a zákaznický portál, SMS, faktury, sklad, tým, pobočky, import dat, reklamace, pokladna a zásilky." />
+  <meta property="og:url" content="https://appjobi.com/napoveda" />
+  <meta property="og:image" content="https://appjobi.com/img/og.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <meta name="description" content="Návody k Jobi: příjem zakázky, tisk, cenová nabídka a zákaznický portál, SMS, faktury, sklad, tým, pobočky, import dat, reklamace, pokladna a zásilky." />
   <link rel="icon" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -58,14 +68,15 @@
       <a class="brand" href="/"><img src="logo.svg" alt="" width="26" height="26" />Jobi</a>
       <nav>
         <a href="/napoveda" aria-current="page">Nápověda</a>
-        <a href="/#vyhody">Co umí</a>
+        <a href="/funkce">Funkce</a>
+        <a href="/integrace">Integrace</a>
         <a href="/#cenik">Ceník</a>
         <a href="/servis/">Přihlásit se</a>
       </nav>
     </div>
 
     <h1>Nápověda</h1>
-    <p class="lead">Deset kapitol, které pokryjí většinu toho, co v Jobi budete dělat.</p>
+    <p class="lead">Jedenáct kapitol, které pokryjí většinu toho, co v Jobi budete dělat.</p>
 
     <nav class="obsah" aria-label="Obsah nápovědy">
       <ol>
@@ -79,6 +90,7 @@
 <li><a href="#sklad">Sklad, díly a marže</a></li>
 <li><a href="#tym-a-pobocky">Tým, oprávnění a pobočky</a></li>
 <li><a href="#import-a-api">Import dat a veřejné API</a></li>
+<li><a href="#dalsi-moduly">Reklamace, pokladna, zásilky a týmový chat</a></li>
       </ol>
     </nav>
 
@@ -160,7 +172,7 @@
 <p>Technik, který má pracovat jen se svou pobočkou, dostane v <b>Nastavení → Tým</b> oprávnění „Jen vlastní pobočka“: vidí a mění jen zakázky, reklamace a faktury své domovské pobočky a přepínač poboček se mu neukáže. Správce a majitel vidí vždy všechno. Hlídá to databáze, ne jen aplikace.</p>
 <p>Kolegy pozvete v <b>Nastavení → Lidé a přístupy → Tým a oprávnění</b>. Přijde jim e-mail s odkazem, heslo si nastaví sami.</p>
 <p>Role jsou tři. <b>Owner</b> může všechno včetně smazání servisu. <b>Administrátor</b> spravuje tým, nastavení a ceník oprav. <b>Člen</b> dělá zakázky; co přesně smí, se zapíná po jednotlivých právech: zakládat zakázky, měnit stavy, upravovat zákazníky, vidět ceny a náklady, vystavovat faktury.</p>
-<p>Počet uživatelů není omezený a neplatí se za ně. Přístup můžete dát i brigádníkovi jen na příjem zakázek.</p>
+<p>Tarif Starter je pro jednoho uživatele. Od tarifu Business není počet uživatelů omezený a za jednotlivé uživatele se nepřiplácí. Přístup můžete dát i brigádníkovi jen na příjem zakázek.</p>
 <p><b>Pobočky</b> jsou placený modul. Zakázky, sklad a faktury se dají vést odděleně po pobočkách, každá může mít vlastní IČO, bankovní účet a hlavičku dokumentů. Člověk má domovskou pobočku, ale může se přepnout na kteroukoli, ke které má přístup.</p>
 </section>
 
@@ -169,10 +181,18 @@
 <p><b>Online rezervace</b> má každý tarif a nastavíte je v <b>Nastavení → Zakázky → Online rezervace</b>: zapnete přijímání, vyplníte adresu servisu, otevírací dny a hodiny a zkopírujete kód formuláře na svůj web. Zákazník napíše, co má za zařízení a kdy chce přijít; rezervace přistane v <b>Kalendáři</b>, kde ji potvrdíte nebo z ní jedním kliknutím založíte zakázku s předvyplněnými údaji. S modulem veřejného API formulář navíc nabídne model a opravy z vašeho ceníku: zákazník si může zaškrtnout i víc oprav najednou a hned vidí předběžnou cenu, jak dlouho to potrvá a kdy bude hotovo. Zakázka založená z takové rezervace už má opravy připravené.</p>
 <p>Veřejné API má i <b>zápis</b> s tokenem: přes něj jde zakládat, upravovat a mazat produkty a opravy a spravovat značky, kategorie a modely. Kdo má vlastní pokladnu, e-shop nebo si chce udělat vlastní rozhraní na sklad, nemusí nic klikat v Jobi. Dokumentace je v Nastavení → Firma → Veřejné API.</p>
 <p><b>Zákazníky</b> z jiného systému nahrajete v <b>Zákazníci → Import z CSV</b>: stačí export z předchozí aplikace nebo tabulka z Excelu uložená jako CSV. Sloupce se poznají podle názvů v hlavičce (jméno, telefon, e-mail, firma, IČO, adresa, poznámka) a jdou ručně opravit; zákazník s telefonem, který už v Jobi máte, se přeskočí, takže import jde spustit i opakovaně.</p>
-<p>Katalog zařízení a oprav jde nahrát hromadně: v <b>Zařízení</b> je tlačítko Import, které bere textový soubor se značkami, kategoriemi, modely a opravami. Vzorový soubor si stáhnete tamtéž a duplicity se přeskočí samy.</p>
+<p>Katalog zařízení a oprav jde nahrát hromadně: v <b>Zařízení</b> je tlačítko Import, které bere soubor CSV (případně textový soubor) se značkami, kategoriemi, modely a opravami. Soubor ve formátu XLSX se nenahrává, tabulku z Excelu je potřeba nejdřív uložit jako CSV. Vzorový soubor si stáhnete tamtéž a duplicity se přeskočí samy.</p>
 <p>Stejným způsobem jde nahrát <b>produkty do skladu</b> ze sekce Sklad.</p>
 <p>Přecházíte-li z jiného programu, napište nám. Převod zakázek a zákazníků děláme jako službu, abyste nezačínali s prázdnou databází.</p>
 <p><b>Veřejné API</b> (placený modul) umí vystavit váš ceník oprav nebo dostupnost skladu na vlastní web, takže se ceny nikde neopisují. Tokeny se spravují v <b>Nastavení → Lidé a přístupy → API</b>; každý token jde kdykoli odvolat.</p>
+</section>
+
+<section id="dalsi-moduly">
+  <h2>11. Reklamace, pokladna, zásilky a týmový chat</h2>
+<p><b>Reklamace</b> se zakládají tlačítkem <b>Nová reklamace</b> na stránce Zakázky a mají vlastní filtr v seznamu. Najdete je i v oprávněních týmu a v omezení „Jen vlastní pobočka“.</p>
+<p><b>Pokladna</b> je samostatná stránka v levém menu. Eviduje pohyby hotovosti včetně záloh a doplatků k zakázkám, odvodů a storen (storno vrací pohyb zpět tlačítkem u řádku) a nabízí denní uzávěrku. Můžete mít více pokladen a mezi nimi přepínat.</p>
+<p><b>Zásilky</b> se v levém menu objeví po zapnutí modulu <b>Přesuny mezi pobočkami</b> v Nastavení → Zakázky. V detailu zásilky objednáte přepravu DPD: vyberete štítek nebo kurýra, počet balíků a pracovní den svozu, a pak uvidíte stav, čísla balíků a můžete vytisknout štítek nebo přepravu zrušit.</p>
+<p><b>Týmový chat</b> slouží ke komunikaci uvnitř servisu: kanály, soukromé zprávy mezi kolegy a zmínky zakázek nebo zákazníků, které po kliknutí otevřou odpovídající detail.</p>
 </section>
 
     <div class="box">

@@ -50,7 +50,33 @@ cat > "$OUT/robots.txt" <<ROBOTS
 # Webová verze Jobi (/servis/) je neveřejný záložní nástroj pro servisy.
 User-agent: *
 Disallow: /$APP_PATH/
+Disallow: /z/
+
+Sitemap: https://appjobi.com/sitemap.xml
 ROBOTS
+
+echo "==> sitemap.xml z existujících stránek ve web/"
+# Cloudflare Pages servíruje stránky bez přípony (/funkce), proto je tak
+# uvádíme i tady. Do mapy nepatří: 404, /status (noindex), portál /z/ a
+# soubory, které nejsou stránky. Stránka, která ve web/ neexistuje, se do
+# mapy nedostane sama.
+SITEMAP="$OUT/sitemap.xml"
+{
+  echo '<?xml version="1.0" encoding="UTF-8"?>'
+  echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+  (cd web && find . -name '*.html' ! -path './z/*' ! -name '404.html' ! -name 'status.html' | sed 's|^\./||' | sort) | while read -r f; do
+    case "$f" in
+      index.html) loc="/" ;;
+      */index.html) loc="/${f%/index.html}" ;;
+      *) loc="/${f%.html}" ;;
+    esac
+    mod="$(git log -1 --format=%cs -- "web/$f" 2>/dev/null || true)"
+    [ -z "$mod" ] && mod="$(date +%Y-%m-%d)"
+    echo "  <url><loc>https://appjobi.com${loc}</loc><lastmod>${mod}</lastmod></url>"
+  done
+  echo '</urlset>'
+} > "$SITEMAP"
+echo "  $(grep -c '<loc>' "$SITEMAP") adres v sitemap.xml"
 
 echo ""
 echo "Hotovo: $OUT"

@@ -17,6 +17,10 @@
 /index.html
   Cache-Control: public, max-age=0, must-revalidate
 
+# Stav služeb: veřejný, ale mimo vyhledávač (noindex je i v meta značce).
+/status
+  X-Robots-Tag: noindex, follow
+
 # Celý web: HTTPS napevno a zákaz hádání typu obsahu.
 #
 # X-Frame-Options tu schválně NENÍ. Portál potřebuje DENY a webová verze
