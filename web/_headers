@@ -14,6 +14,19 @@
 /style.css
   Cache-Control: public, max-age=300, must-revalidate
 
+# Nový vzhled úvodní stránky (kalibr.css) a ruční nastavení webu (site-config.js,
+# počet servisů): stejně krátká keš jako u app.js, v index.html mají navíc ?v=.
+/kalibr.css
+  Cache-Control: public, max-age=300, must-revalidate
+
+/site-config.js
+  Cache-Control: public, max-age=300, must-revalidate
+
+# Písma hostujeme sami (IBM Plex, licence OFL ve stejné složce). Soubory se
+# nemění, proto dlouhá keš; nová verze písma musí dostat nový název souboru.
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
 /index.html
   Cache-Control: public, max-age=0, must-revalidate
 
