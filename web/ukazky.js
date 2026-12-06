@@ -27,8 +27,6 @@
     var fBtns = root.querySelectorAll(".jd-filters button");
     var vBtns = root.querySelectorAll(".jd-view button");
     var live = root.querySelector("[data-jd-live]");
-    var reset = fig.querySelector(".jd-reset");
-    var init = cards.map(function (c) { return c.dataset.s; });
     var filter = "vse";
     var opts = Object.keys(ST).map(function (k) { return '<option value="' + k + '">' + ST[k][0] + "</option>"; }).join("");
 
@@ -70,7 +68,6 @@
       setStatus(c, sel.value);
       live.textContent = "Zakázka " + sel.dataset.code + " je ve stavu " + ST[sel.value][0] + ".";
       counts();
-      reset.hidden = false;
       fig.classList.add("was-used");
       if (!match(c, filter)) {
         c.classList.add("is-out");
@@ -82,22 +79,14 @@
     each(fBtns, function (b) {
       b.addEventListener("click", function () {
         filter = b.dataset.f; press(fBtns, "f", filter); apply(true);
-        fig.classList.add("was-used"); reset.hidden = false;
+        fig.classList.add("was-used");
       });
     });
     each(vBtns, function (b) {
       b.addEventListener("click", function () {
         list.dataset.mode = b.dataset.view; press(vBtns, "view", b.dataset.view);
-        fig.classList.add("was-used"); reset.hidden = false;
+        fig.classList.add("was-used");
       });
-    });
-    reset.addEventListener("click", function () {
-      cards.forEach(function (c, i) { setStatus(c, init[i]); });
-      filter = "vse"; press(fBtns, "f", "vse");
-      list.dataset.mode = "karty"; press(vBtns, "view", "karty");
-      counts(); apply(false); list.scrollTop = 0;
-      reset.hidden = true; fig.classList.remove("was-used");
-      live.textContent = "Ukázka je obnovená do výchozího stavu.";
     });
   }
 
