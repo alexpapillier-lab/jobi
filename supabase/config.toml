@@ -508,3 +508,9 @@ verify_jwt = false
 [functions.kontakty]
 # Telefony (CardDAV přes Worker api.appjobi.com) se přihlašují jménem a heslem z Jobi, ne JWT.
 verify_jwt = false
+
+# Konzultační formulář na appjobi.com – návštěvník webu nemá přihlášení.
+# Pouští jen původ https://appjobi.com, chrání ho skryté pole a limit na
+# otisk IP i celkový denní (rate_hits). Viz supabase/functions/kontakt-web.
+[functions.kontakt-web]
+verify_jwt = false

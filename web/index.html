@@ -41,7 +41,7 @@
   }
   </script>
   <script src="/site-config.js?v=202612062001" defer></script>
-  <script src="/app.js?v=202612062230" defer></script>
+  <script src="/app.js?v=202612070900" defer></script>
 </head>
 <body>
 <a class="skip" href="#obsah">Přeskočit na obsah</a>
@@ -460,9 +460,11 @@
         <p class="c-addr"><a class="link" href="mailto:info@appjobi.com">info@appjobi.com</a></p>
         <a class="btn btn-primary" href="mailto:info@appjobi.com?subject=%C3%9Aprava%20Jobi%20na%20m%C3%ADru">Napsat e-mail</a>
       </div>
-      <form class="c-form" id="konzultace-form" action="mailto:info@appjobi.com?subject=%C3%9Aprava%20Jobi%20na%20m%C3%ADru" method="post" enctype="text/plain" novalidate>
+      <!-- Odesílá app.js na edge funkci kontakt-web (e-mail na info@appjobi.com). Bez JavaScriptu
+           zůstává action="mailto:" – zprávu pak odešle návštěvník ze své pošty. -->
+      <form class="c-form" id="konzultace-form" action="mailto:info@appjobi.com?subject=%C3%9Aprava%20Jobi%20na%20m%C3%ADru" method="post" enctype="text/plain" data-endpoint="https://ijtvcgolsdsrquqbvjrz.supabase.co/functions/v1/kontakt-web" novalidate>
         <h4>Formulářem</h4>
-        <p class="c-note" id="c-pozn">Po odeslání se otevře váš poštovní program s&nbsp;předvyplněnou zprávou. Odešlete ji odtamtud.</p>
+        <p class="c-note" id="c-pozn">Zpráva odejde e-mailem na info@appjobi.com a&nbsp;odpovíme na kontakt, který uvedete. Údaje použijeme jen k&nbsp;odpovědi; do databáze Jobi se neukládají. Více v&nbsp;<a class="link" href="/ochrana-osobnich-udaju">zásadách ochrany osobních údajů</a>.</p>
         <div class="f-row">
           <label for="k-jmeno">Jméno</label>
           <input id="k-jmeno" name="Jméno" type="text" autocomplete="name" maxlength="120" required aria-describedby="k-jmeno-err">
@@ -487,7 +489,7 @@
           <label for="k-web">Nevyplňujte</label>
           <input id="k-web" name="web" type="text" tabindex="-1" autocomplete="off">
         </div>
-        <button class="btn btn-primary" type="submit">Připravit e-mail</button>
+        <button class="btn btn-primary" type="submit">Odeslat zprávu</button>
         <p class="f-status" role="status" aria-live="polite"></p>
       </form>
     </div>
