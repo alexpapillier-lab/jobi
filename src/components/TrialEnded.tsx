@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { ThemeLogo } from "./ThemeLogo";
 import { PODPORA_EMAIL } from "../lib/billing";
 import { supabase } from "../lib/supabaseClient";
-import { TARIFY, nactiMojePredplatne, nazevTarifu, pozadatOTarif, type TarifKod } from "../lib/fakturyJobi";
+import { SLEVA_ROCNI_PCT, TARIFY, cenaRocni, nactiMojePredplatne, nazevTarifu, pozadatOTarif, type TarifKod } from "../lib/fakturyJobi";
+import { PrepinacPlatby } from "./PrepinacPlatby";
 import { formatCurrency } from "../lib/invoiceMath";
 import { textChyby } from "../utils/errorNormalizer";
 
@@ -13,8 +14,8 @@ import { textChyby } from "../utils/errorNormalizer";
  * po jeho konci se v Jobi nepracuje. Data zůstávají netknutá, jen se do nich
  * nedá, dokud majitel Jobi nevystaví fakturu (ta prodlouží nároky tarifu).
  *
- * Předplatné se platí měsíční fakturou převodem: servis tu vybere tarif
- * a e-mail pro faktury, majitel aplikace dostane upozornění a v Owner →
+ * Předplatné se platí fakturou převodem, měsíčně nebo ročně se slevou:
+ * servis tu vybere tarif, způsob platby a e-mail pro faktury, majitel aplikace dostane upozornění a v Owner →
  * Faktury za Jobi vystaví první fakturu.
  */
 export function TrialEnded({
@@ -38,15 +39,19 @@ export function TrialEnded({
   const [chyba, setChyba] = useState<string | null>(null);
   const [tarif, setTarif] = useState<TarifKod>("business");
   const [email, setEmail] = useState("");
+  const [rocne, setRocne] = useState(false);
+  const [sleva, setSleva] = useState(SLEVA_ROCNI_PCT);
   /** Žádost už je odeslaná (teď nebo dřív) – čeká se na fakturu. */
-  const [odeslano, setOdeslano] = useState<{ tarif: TarifKod | null; email: string | null } | null>(null);
+  const [odeslano, setOdeslano] = useState<{ tarif: TarifKod | null; email: string | null; rocne: boolean } | null>(null);
 
   useEffect(() => {
     let zruseno = false;
     void nactiMojePredplatne(serviceId).then((p) => {
       if (zruseno || !p) return;
-      if (p.zadostAt) setOdeslano({ tarif: p.tarif, email: p.fakturacniEmail });
+      if (p.zadostAt) setOdeslano({ tarif: p.tarif, email: p.fakturacniEmail, rocne: p.rocne });
       if (p.tarif) setTarif(p.tarif);
+      setRocne(p.rocne === true);
+      if (typeof p.slevaRocniPct === "number") setSleva(p.slevaRocniPct);
       if (p.fakturacniEmail) setEmail(p.fakturacniEmail);
     });
     void supabase?.auth.getUser().then(({ data }) => {
@@ -61,8 +66,8 @@ export function TrialEnded({
     setBusy(true);
     setChyba(null);
     try {
-      await pozadatOTarif(serviceId, tarif, email);
-      setOdeslano({ tarif, email: email.trim() });
+      await pozadatOTarif(serviceId, tarif, email, { rocne });
+      setOdeslano({ tarif, email: email.trim(), rocne });
     } catch (e) {
       setChyba(textChyby(e));
     } finally {
@@ -90,7 +95,7 @@ export function TrialEnded({
           </div>
         ) : odeslano ? (
           <div style={{ padding: "14px 16px", borderRadius: 12, background: "var(--accent-soft)", border: "1px solid var(--accent)", fontSize: 14, color: "var(--text)", lineHeight: 1.6, textAlign: "left" }}>
-            <b>Žádost o tarif {nazevTarifu(odeslano.tarif)} je odeslaná.</b><br />
+            <b>Žádost o tarif {nazevTarifu(odeslano.tarif)}{odeslano.rocne ? " s roční platbou" : ""} je odeslaná.</b><br />
             Fakturu s QR platbou pošleme na <b>{odeslano.email || "e-mail z údajů firmy"}</b>. Jakmile ji vystavíme, Jobi se samo odemkne – stačí stránku obnovit.
             <div style={{ marginTop: 8 }}>
               <button type="button" onClick={() => setOdeslano(null)} style={{ background: "none", border: "none", padding: 0, color: "var(--accent)", fontSize: 13, textDecoration: "underline", cursor: "pointer" }}>Změnit tarif nebo e-mail</button>
@@ -101,6 +106,7 @@ export function TrialEnded({
         ) : (
           <>
             <div style={{ display: "grid", gap: 10, marginBottom: 14, textAlign: "left" }}>
+              <PrepinacPlatby rocne={rocne} onChange={setRocne} slevaPct={sleva} />
               {TARIFY.map((t) => {
                 const zvoleny = tarif === t.kod;
                 return (
@@ -113,7 +119,7 @@ export function TrialEnded({
                   >
                     <span style={{ display: "flex", justifyContent: "space-between", gap: 8, fontWeight: 800, fontSize: 14, color: zvoleny ? "var(--accent)" : "var(--text)" }}>
                       {t.nazev}
-                      <span style={{ color: "var(--text)" }}>{t.kod === "enterprise" ? "od " : ""}{formatCurrency(t.cena, "CZK")} / měsíc</span>
+                      <span style={{ color: "var(--text)" }}>{t.kod === "enterprise" ? "od " : ""}{rocne ? `${formatCurrency(cenaRocni(t.cena, sleva), "CZK")} / rok` : `${formatCurrency(t.cena, "CZK")} / měsíc`}</span>
                     </span>
                     <span style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.4 }}>{t.popis}</span>
                   </button>
@@ -124,7 +130,10 @@ export function TrialEnded({
                 <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="faktury@vasservis.cz" style={{ padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)", fontSize: 14, fontFamily: "inherit" }} />
               </label>
               <div style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.5 }}>
-                Platí se měsíční fakturou převodem (QR platba), splatnost 14 dní. Na fakturu dáme název, adresu a IČO z Nastavení → Údaje firmy. Předplatné jde kdykoli zrušit ke konci měsíce.
+                {rocne
+                  ? `Platí se jednou roční fakturou převodem (QR platba) na 12 měsíců, o ${sleva} % levněji než měsíčně; splatnost 14 dní.`
+                  : "Platí se měsíční fakturou převodem (QR platba), splatnost 14 dní. Předplatné jde kdykoli zrušit ke konci měsíce."}{" "}
+                Na fakturu dáme název, adresu a IČO z Nastavení → Údaje firmy.
               </div>
             </div>
             <button

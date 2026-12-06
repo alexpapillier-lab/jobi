@@ -10,6 +10,8 @@ import {
   CENA_POBOCKY,
   CENA_SMS_BALICKU,
   POPIS_STAVU_FAKTURY,
+  SLEVA_ROCNI_PCT,
+  cenaRocni,
   cenaTarifu,
   nactiMojePredplatne,
   nazevTarifu,
@@ -20,6 +22,7 @@ import {
   type TarifKod,
 } from "../../lib/fakturyJobi";
 import { formatCurrency } from "../../lib/invoiceMath";
+import { PrepinacPlatby } from "../../components/PrepinacPlatby";
 import { textChyby } from "../../utils/errorNormalizer";
 
 /**
@@ -29,7 +32,8 @@ import { textChyby } from "../../utils/errorNormalizer";
  * a do kdy, jaké mi přišly faktury, a co bych dostal, kdybych si vybral jiný
  * tarif.
  *
- * Předplatné se platí měsíční fakturou převodem s QR platbou (bez platební
+ * Předplatné se platí fakturou převodem s QR platbou, měsíčně nebo ročně
+ * se slevou (bez platební
  * brány). Výběr tarifu je žádost: majitel aplikace dostane upozornění a
  * vystaví fakturu, ta pak prodlouží moduly tarifu.
  */
@@ -48,6 +52,7 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
   const [smsBalicky, setSmsBalicky] = useState(0);
   const [email, setEmail] = useState("");
   const [menim, setMenim] = useState(false);
+  const [rocne, setRocne] = useState(false);
 
   const nacti = useCallback(async () => {
     const p = await nactiMojePredplatne(activeServiceId);
@@ -55,6 +60,7 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
     if (p?.tarif) setTarif(p.tarif);
     if (p) { setPobockyNavic(p.pobockyNavic ?? 0); setSmsBalicky(p.smsBalicky ?? 0); }
     if (p?.fakturacniEmail) setEmail(p.fakturacniEmail);
+    if (p) setRocne(p.rocne === true);
     setLoading(false);
   }, [activeServiceId]);
 
@@ -64,6 +70,7 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
   const maSmsVCene = vybranyInfo.modules.includes("sms");
   const maPobocky = vybranyInfo.modules.includes("branches");
   const cenaVyberu = cenaTarifu(tarif, maPobocky ? pobockyNavic : 0, smsBalicky);
+  const sleva = predplatne?.slevaRocniPct ?? SLEVA_ROCNI_PCT;
 
   const faktury = predplatne?.faktury ?? [];
   const maPredplatne = !!predplatne?.aktivni && faktury.length > 0;
@@ -77,7 +84,7 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
     if (!emailOk) { showToast("Vyplňte e-mail, kam máme posílat faktury.", "error"); return; }
     setBusy("zadost");
     try {
-      await pozadatOTarif(activeServiceId, tarif, email, { pobocky: maPobocky ? pobockyNavic : 0, sms: smsBalicky });
+      await pozadatOTarif(activeServiceId, tarif, email, { pobocky: maPobocky ? pobockyNavic : 0, sms: smsBalicky, rocne });
       showToast(maPredplatne ? "Změnu tarifu jsme dostali – projeví se na příští faktuře." : "Objednávku jsme dostali. Fakturu s QR platbou pošleme e-mailem.", "success");
       setMenim(false);
       await nacti();
@@ -113,7 +120,7 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
             <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
               {maPredplatne ? (
                 <Pill color="var(--success-text, #16a34a)">
-                  Předplatné{predplatne?.tarif ? ` · ${nazevTarifu(predplatne.tarif)}` : ""}, měsíčně fakturou
+                  Předplatné{predplatne?.tarif ? ` · ${nazevTarifu(predplatne.tarif)}` : ""}, {predplatne?.rocne ? "ročně" : "měsíčně"} fakturou
                 </Pill>
               ) : cekaNaFakturu ? (
                 <Pill color="var(--accent)">Objednáno {nazevTarifu(predplatne?.tarif)} · čeká na první fakturu</Pill>
@@ -131,7 +138,9 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
 
             <dl style={{ display: "grid", gap: 8, margin: 0, fontSize: "var(--text-sm)" }}>
               {(maPredplatne || cekaNaFakturu) && predplatne?.cenaMesicne != null && (
-                <Radek popisek="Měsíčně" hodnota={kc(predplatne.cenaMesicne)} />
+                predplatne.rocne && predplatne.cenaRocne != null
+                  ? <Radek popisek="Ročně" hodnota={`${kc(predplatne.cenaRocne)} (sleva ${sleva} %)`} />
+                  : <Radek popisek="Měsíčně" hodnota={kc(predplatne.cenaMesicne)} />
               )}
               {(maPredplatne || cekaNaFakturu) && (
                 <Radek popisek="Faktury chodí na" hodnota={predplatne?.fakturacniEmail || "e-mail z údajů firmy"} />
@@ -207,10 +216,15 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
         <Card data-tour="predplatne-tarif">
           <SectionHeading size="sm">{maPredplatne ? "Změnit tarif" : cekaNaFakturu ? "Objednaný tarif" : "Vyberte tarif"}</SectionHeading>
           <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", marginTop: "calc(-1 * var(--space-2))" }}>
-            Platí se měsíční fakturou převodem s QR platbou, splatnost 14 dní. Fakturu dostanete e-mailem na začátku měsíce. Předplatné jde kdykoli zrušit ke konci měsíce.
+            {rocne
+              ? `Platí se jednou roční fakturou převodem s QR platbou na 12 měsíců, o ${sleva} % levněji než měsíčně; splatnost 14 dní.`
+              : "Platí se měsíční fakturou převodem s QR platbou, splatnost 14 dní. Fakturu dostanete e-mailem na začátku měsíce. Předplatné jde kdykoli zrušit ke konci měsíce."}
           </div>
 
           <div style={{ marginTop: 16, display: "grid", gap: 16 }}>
+            <div style={{ maxWidth: 320 }}>
+              <PrepinacPlatby rocne={rocne} onChange={setRocne} slevaPct={sleva} />
+            </div>
             <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))" }}>
               {TARIFY.map((t) => {
                 const vybrano = tarif === t.tier;
@@ -237,8 +251,8 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
                         {t.label}
                       </div>
                       <div style={{ fontWeight: 800, fontSize: 20, color: "var(--text)", marginTop: 2 }}>
-                        {kc(cenaTarifu(t.tier))}
-                        <span style={{ fontWeight: 600, fontSize: "var(--text-xs)", color: "var(--muted)" }}> / měsíc</span>
+                        {kc(rocne ? cenaRocni(cenaTarifu(t.tier), sleva) : cenaTarifu(t.tier))}
+                        <span style={{ fontWeight: 600, fontSize: "var(--text-xs)", color: "var(--muted)" }}>{rocne ? " / rok" : " / měsíc"}</span>
                       </div>
                     </div>
                     <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", lineHeight: 1.5 }}>{t.popis}</div>
@@ -317,7 +331,7 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
 
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center" }}>
               <span style={{ marginRight: "auto", fontSize: "var(--text-sm)", color: "var(--text)", fontWeight: 700 }}>
-                Celkem {kc(cenaVyberu)} / měsíc
+                {rocne ? `Celkem ${kc(cenaRocni(cenaVyberu, sleva))} / rok` : `Celkem ${kc(cenaVyberu)} / měsíc`}
               </span>
               <a href={`mailto:${PODPORA_EMAIL}?subject=Jobi%20%E2%80%93%20p%C5%99edplatn%C3%A9`} style={{ color: "var(--muted)", fontSize: "var(--text-xs)" }}>Dotaz k ceně</a>
               {menim && <Button variant="soft" onClick={() => setMenim(false)}>Zrušit</Button>}

@@ -10,7 +10,7 @@ import { buildSpayd } from "./spayd.ts";
 
 export type Adresa = { nazev?: string; ulice?: string; mesto?: string; psc?: string; ico?: string; dic?: string; rejstrik?: string };
 export type Faktura = {
-  id: string; cislo: string; vs: string; service_id: string | null; obdobi: string; popis: string; castka: number;
+  id: string; cislo: string; vs: string; service_id: string | null; obdobi: string; mesicu?: number; popis: string; castka: number;
   odberatel: Adresa; dodavatel: Adresa; ucet: string; email: string | null;
   vystaveno: string; splatnost: string; stav: string; odeslano_at: string | null;
 };

@@ -7,7 +7,7 @@ import { ibanZCislaUctu } from "../../lib/banka";
 import { nazevMesice, posunKlicMesice } from "../../lib/odmeny";
 import { obdobiZData } from "../../lib/platbyServisu";
 import {
-  TARIFY, cenaTarifu, nazevTarifu, odeslatFakturu, stahnoutFakturuPdf, stavFaktury, POPIS_STAVU_FAKTURY,
+  TARIFY, cenaTarifu, nazevTarifu, odeslatFakturu, fakturaPokryva, obdobiFaktury, stahnoutFakturuPdf, stavFaktury, POPIS_STAVU_FAKTURY,
   type FakturaJobi, type StavZobrazeni, type TarifKod,
 } from "../../lib/fakturyJobi";
 import { textChyby } from "../../utils/errorNormalizer";
@@ -30,6 +30,8 @@ type ServisFakturace = {
   aktivni: boolean;
   tarif: TarifKod | null;
   cenaMesicne: number;
+  rocne: boolean;
+  cenaRocne: number;
   pobockyNavic: number;
   smsBalicky: number;
   fakturacniEmail: string | null;
@@ -39,7 +41,7 @@ type ServisFakturace = {
 };
 type Dodavatel = {
   dodavatel_nazev: string; dodavatel_ulice: string; dodavatel_mesto: string; dodavatel_psc: string;
-  dodavatel_ico: string; rejstrik: string; splatnost_dni: number; kopie_email: string | null;
+  dodavatel_ico: string; rejstrik: string; splatnost_dni: number; kopie_email: string | null; sleva_rocni_pct: number;
 };
 
 const kc = (n: number) => formatCurrency(Number(n) || 0, "CZK");
@@ -90,7 +92,7 @@ export function FakturyJobiPanel() {
     if (f.error) { setChyba(f.error.message); return; }
     setChyba(null);
     setServisy(Array.isArray(s.data) ? s.data : []);
-    setFaktury((f.data ?? []).map((x: FakturaJobi) => ({ ...x, castka: Number(x.castka) })));
+    setFaktury((f.data ?? []).map((x: FakturaJobi) => ({ ...x, castka: Number(x.castka), mesicu: Number(x.mesicu) || 1 })));
     if (d.data) setDodavatel(d.data as Dodavatel);
     const uc = (u.data as { ucet?: string } | null)?.ucet ?? "";
     setUcet(uc);
@@ -112,7 +114,7 @@ export function FakturyJobiPanel() {
   }, [faktury]);
 
   const zaObdobi = useCallback((serviceId: string) =>
-    (fakturyServisu.get(serviceId) ?? []).find((f) => f.obdobi === obdobi && f.stav !== "stornovana") ?? null,
+    (fakturyServisu.get(serviceId) ?? []).find((f) => f.stav !== "stornovana" && fakturaPokryva(f, obdobi)) ?? null,
   [fakturyServisu, obdobi]);
 
   const zobrazene = useMemo(() => (servisy ?? []).filter((s) => vsechny || (s.aktivni && s.aktivniServis) || s.zadostAt || zaObdobi(s.serviceId)), [servisy, vsechny, zaObdobi]);
@@ -121,11 +123,12 @@ export function FakturyJobiPanel() {
   const dnes = new Date();
   const poSplatnosti = useMemo(() => faktury.filter((f) => stavFaktury(f, dnes) === "po_splatnosti"), [faktury]); // eslint-disable-line react-hooks/exhaustive-deps
   const zadosti = (servisy ?? []).filter((s) => s.zadostAt);
-  const mesicneCelkem = (servisy ?? []).filter((s) => s.aktivni && s.aktivniServis).reduce((a, s) => a + (Number(s.cenaMesicne) || 0), 0);
+  // Roční plátce se počítá jednou dvanáctinou roční ceny – ať dlaždice ukazuje skutečný měsíční příjem.
+  const mesicneCelkem = (servisy ?? []).filter((s) => s.aktivni && s.aktivniServis).reduce((a, s) => a + (s.rocne ? (Number(s.cenaRocne) || 0) / 12 : Number(s.cenaMesicne) || 0), 0);
   const zaplacenoZaObdobi = faktury.filter((f) => f.obdobi === obdobi && f.stav === "zaplacena").reduce((a, f) => a + f.castka, 0);
   const bezUctu = !ucetUlozeny.trim();
 
-  const ulozServis = useCallback(async (s: ServisFakturace, zmena: Partial<{ tarif: TarifKod | null; pobocky_navic: number; sms_balicky: number; cena_mesicne: number; fakturacni_email: string | null; aktivni: boolean }>) => {
+  const ulozServis = useCallback(async (s: ServisFakturace, zmena: Partial<{ tarif: TarifKod | null; pobocky_navic: number; sms_balicky: number; cena_mesicne: number; fakturacni_email: string | null; aktivni: boolean; rocne: boolean }>) => {
     if (!supabase) return;
     const tarif = zmena.tarif !== undefined ? zmena.tarif : s.tarif;
     const pob = zmena.pobocky_navic ?? s.pobockyNavic;
@@ -140,6 +143,7 @@ export function FakturyJobiPanel() {
       cena_mesicne: zmena.cena_mesicne ?? (prepocet ? cenaTarifu(tarif, pob, sms) : s.cenaMesicne),
       fakturacni_email: zmena.fakturacni_email !== undefined ? zmena.fakturacni_email : s.fakturacniEmail,
       aktivni: zmena.aktivni ?? (s.maNastaveni ? s.aktivni : true),
+      rocne: zmena.rocne ?? s.rocne,
       updated_at: new Date().toISOString(),
     };
     // deno-lint-ignore no-explicit-any
@@ -276,7 +280,7 @@ export function FakturyJobiPanel() {
         <div>
           <div style={{ fontWeight: 950, fontSize: 14, marginBottom: 4, color: "var(--text)" }}>Faktury za Jobi</div>
           <div style={{ fontSize: 13, color: "var(--muted)", maxWidth: 640 }}>
-            Předplatné servisů měsíční fakturou převodem s QR platbou. Faktura se vystavuje předem za daný měsíc a prodlouží servisu tarif do konce měsíce + splatnost. Pouze root owner.
+            Předplatné servisů fakturou převodem s QR platbou. Faktura se vystavuje předem – měsíční za daný měsíc, roční na 12 měsíců od něj se slevou – a prodlouží servisu tarif do konce posledního zaplaceného měsíce + splatnost. Pouze root owner.
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
@@ -390,6 +394,10 @@ export function FakturyJobiPanel() {
                             aria-label="Měsíční cena"
                             placeholder="0"
                           />
+                          <label style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 11, marginTop: 4, color: s.rocne ? "var(--text)" : "var(--muted)", cursor: "pointer" }}>
+                            <input type="checkbox" checked={s.rocne} onChange={(e) => void ulozServis(s, { rocne: e.target.checked })} />
+                            ročně{s.cenaMesicne > 0 ? ` ${kc(s.cenaRocne)}` : ""}
+                          </label>
                           {s.tarif && cenaTarifu(s.tarif, s.pobockyNavic, s.smsBalicky) !== Number(s.cenaMesicne) && (
                             <div style={{ fontSize: 11, color: "var(--muted)" }}>ceník {kc(cenaTarifu(s.tarif, s.pobockyNavic, s.smsBalicky))}</div>
                           )}
@@ -408,11 +416,12 @@ export function FakturyJobiPanel() {
                           {f ? (
                             <div>
                               <div style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{f.cislo} · {kc(f.castka)}</div>
+                              {f.mesicu > 1 && <div style={{ fontSize: 11, color: "var(--muted)" }}>roční: {obdobiFaktury(f).toLowerCase()}</div>}
                               {stavChip(f)}
                             </div>
                           ) : s.aktivni && s.aktivniServis ? (
                             <button type="button" style={tlHlavni} disabled={prace !== null || bezUctu || !(s.cenaMesicne > 0)} onClick={() => void vystav(s)}>
-                              {prace === `vystav:${s.serviceId}` ? "Vystavuji…" : "Vystavit"}
+                              {prace === `vystav:${s.serviceId}` ? "Vystavuji…" : s.rocne ? "Vystavit roční" : "Vystavit"}
                             </button>
                           ) : <span style={{ color: "var(--muted)" }}>—</span>}
                         </td>
@@ -436,7 +445,7 @@ export function FakturyJobiPanel() {
                                 {vse.map((x) => (
                                   <tr key={x.id} style={{ opacity: x.stav === "stornovana" ? 0.55 : 1 }}>
                                     <td style={{ ...td, fontWeight: 700 }}>{x.cislo}</td>
-                                    <td style={td}>{nazevMesice(x.obdobi)}</td>
+                                    <td style={td}>{obdobiFaktury(x)}</td>
                                     <td style={td}>{kc(x.castka)}</td>
                                     <td style={td}>{datum(x.vystaveno)}</td>
                                     <td style={td}>{stavChip(x)}</td>
@@ -485,6 +494,10 @@ export function FakturyJobiPanel() {
             <label style={{ display: "grid", gap: 4 }}>
               <span style={{ color: "var(--muted)", fontSize: 12 }}>Splatnost (dní)</span>
               <input type="number" min={1} max={90} value={dodavatel.splatnost_dni} onChange={(e) => setDodavatel({ ...dodavatel, splatnost_dni: Math.min(90, Math.max(1, parseInt(e.target.value, 10) || 14)) })} style={pole} />
+            </label>
+            <label style={{ display: "grid", gap: 4 }}>
+              <span style={{ color: "var(--muted)", fontSize: 12 }}>Sleva při roční platbě (%)</span>
+              <input type="number" min={0} max={50} value={dodavatel.sleva_rocni_pct ?? 15} onChange={(e) => setDodavatel({ ...dodavatel, sleva_rocni_pct: Math.min(50, Math.max(0, parseInt(e.target.value, 10) || 0)) })} style={pole} />
             </label>
             <label style={{ display: "grid", gap: 4 }}>
               <span style={{ color: "var(--muted)", fontSize: 12 }}>Kopie odeslaných faktur (a odpovědi) na</span>

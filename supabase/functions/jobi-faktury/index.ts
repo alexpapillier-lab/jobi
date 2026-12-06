@@ -83,10 +83,13 @@ function base64(bajty: Uint8Array): string {
 
 const nazevSouboru = (f: Faktura) => `faktura-jobi-${f.cislo}.pdf`;
 
-function obdobiText(obdobi: string): string {
+function obdobiText(obdobi: string, mesicu = 1): string {
   const m = ["leden", "únor", "březen", "duben", "květen", "červen", "červenec", "srpen", "září", "říjen", "listopad", "prosinec"];
   const [r, mm] = obdobi.split("-").map(Number);
-  return `${m[(mm || 1) - 1]} ${r}`;
+  const od = `${m[(mm || 1) - 1]} ${r}`;
+  if (mesicu <= 1) return od;
+  const konec = (mm || 1) - 1 + mesicu - 1;
+  return `${od} až ${m[konec % 12]} ${r + Math.floor(konec / 12)}`;
 }
 
 serve(async (req) => {
@@ -102,7 +105,7 @@ serve(async (req) => {
     const { data: jeRoot } = await uzivatel.rpc("je_root_owner");
     const majitel = jeRoot === true;
 
-    const telo = await req.json().catch(() => ({})) as { action?: string; fakturaId?: string; email?: string; serviceId?: string; tarif?: string; pobocky?: number; sms?: number };
+    const telo = await req.json().catch(() => ({})) as { action?: string; fakturaId?: string; email?: string; serviceId?: string; tarif?: string; pobocky?: number; sms?: number; rocne?: boolean };
     const akce = telo.action ?? "";
     const svc = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
@@ -116,7 +119,7 @@ serve(async (req) => {
       if (!serviceId || !tarif) return json({ error: "Chybí servis nebo tarif." }, 400);
       const pobocky = Math.max(0, Math.floor(Number(telo.pobocky) || 0));
       const sms = Math.max(0, Math.floor(Number(telo.sms) || 0));
-      const { error: eZ } = await uzivatel.rpc("jobi_predplatne_pozadat", { p_service_id: serviceId, p_tarif: tarif, p_email: email || null, p_pobocky: pobocky, p_sms: sms });
+      const { error: eZ } = await uzivatel.rpc("jobi_predplatne_pozadat", { p_service_id: serviceId, p_tarif: tarif, p_email: email || null, p_pobocky: pobocky, p_sms: sms, p_rocne: telo.rocne === true });
       if (eZ) return json({ error: eZ.message }, 400);
       try {
         const key = Deno.env.get("RESEND_API_KEY")?.trim();
@@ -136,7 +139,7 @@ serve(async (req) => {
               from,
               to: [komu],
               subject: `${nazev} žádá o tarif ${tarifNazev}`,
-              text: `Servis ${nazev} si vybral tarif ${tarifNazev}${pobocky ? `, pobočky navíc: ${pobocky}` : ""}${sms ? `, SMS balíčky: ${sms}` : ""}.\nFaktury na: ${email || "(e-mail z údajů firmy)"}\nPožádal: ${kdo.user.email ?? kdo.user.id}\n\nVystavte první fakturu v Jobi: Nastavení → Owner → Faktury za Jobi.`,
+              text: `Servis ${nazev} si vybral tarif ${tarifNazev}${pobocky ? `, pobočky navíc: ${pobocky}` : ""}${sms ? `, SMS balíčky: ${sms}` : ""}, platba ${telo.rocne === true ? "ročně" : "měsíčně"}.\nFaktury na: ${email || "(e-mail z údajů firmy)"}\nPožádal: ${kdo.user.email ?? kdo.user.id}\n\nVystavte první fakturu v Jobi: Nastavení → Owner → Faktury za Jobi.`,
             }),
           });
         }
@@ -187,7 +190,7 @@ serve(async (req) => {
 
       const spayd = spaydFaktury(f);
       const qrGif = spayd ? qrKod(spayd).createDataURL(4, 2).replace(/^data:image\/gif;base64,/, "") : null;
-      const mesic = obdobiText(f.obdobi);
+      const mesic = obdobiText(f.obdobi, f.mesicu ?? 1);
       const radky: Array<[string, string]> = [
         ["Částka", kc(f.castka)],
         ["Splatnost", formatujDatum(f.splatnost)],

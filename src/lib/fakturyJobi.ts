@@ -9,6 +9,7 @@
  */
 import { supabase, supabaseUrl, supabaseAnonKey, supabaseFetch } from "./supabaseClient";
 import { stahnoutSoubor } from "./stahnoutSoubor";
+import { nazevMesice, posunKlicMesice } from "./odmeny";
 
 export type TarifKod = "starter" | "business" | "enterprise";
 
@@ -29,6 +30,26 @@ export function cenaTarifu(kod: TarifKod | null, pobocky = 0, sms = 0): number {
   return (TARIFY.find((t) => t.kod === kod)?.cena ?? 0) + CENA_POBOCKY * pobocky + CENA_SMS_BALICKU * sms;
 }
 
+/** Sleva při roční platbě (web: „ročně o 15 % levněji“). Skutečnou hodnotu drží jobi_fakturace.sleva_rocni_pct. */
+export const SLEVA_ROCNI_PCT = 15;
+
+/** Roční cena z měsíční – stejně jako jobi_cena_rocni v databázi (celé koruny). */
+export function cenaRocni(cenaMesicne: number, slevaPct = SLEVA_ROCNI_PCT): number {
+  return Math.round((cenaMesicne * 12 * (100 - slevaPct)) / 100);
+}
+
+/** Pokrývá faktura daný měsíc? Roční faktura (mesicu 12) pokrývá 12 měsíců od svého období. */
+export function fakturaPokryva(f: Pick<FakturaJobi, "obdobi" | "mesicu">, obdobi: string): boolean {
+  return f.obdobi <= obdobi && obdobi < posunKlicMesice(f.obdobi, f.mesicu ?? 1);
+}
+
+/** „Prosinec 2026“, u roční faktury „Prosinec 2026 – listopad 2027“. */
+export function obdobiFaktury(f: Pick<FakturaJobi, "obdobi" | "mesicu">): string {
+  const od = nazevMesice(f.obdobi);
+  if ((f.mesicu ?? 1) <= 1) return od;
+  return `${od} – ${nazevMesice(posunKlicMesice(f.obdobi, (f.mesicu ?? 1) - 1)).toLowerCase()}`;
+}
+
 export type StavFaktury = "vystavena" | "odeslana" | "zaplacena" | "stornovana";
 export type StavZobrazeni = StavFaktury | "po_splatnosti";
 
@@ -38,6 +59,8 @@ export type FakturaJobi = {
   vs: string;
   service_id: string | null;
   obdobi: string;
+  /** 1 = měsíční faktura, 12 = roční. */
+  mesicu: number;
   tarif: string | null;
   popis: string;
   castka: number;
@@ -111,11 +134,14 @@ export type MojePredplatne = {
   tarif: TarifKod | null;
   aktivni: boolean;
   cenaMesicne: number | null;
+  rocne: boolean;
+  cenaRocne: number | null;
+  slevaRocniPct: number;
   pobockyNavic: number;
   smsBalicky: number;
   fakturacniEmail: string | null;
   zadostAt: string | null;
-  faktury: Array<{ id: string; cislo: string; obdobi: string; popis: string; castka: number; vystaveno: string; splatnost: string; stav: StavFaktury; zaplaceno: string | null }>;
+  faktury: Array<{ id: string; cislo: string; obdobi: string; mesicu: number; popis: string; castka: number; vystaveno: string; splatnost: string; stav: StavFaktury; zaplaceno: string | null }>;
 };
 
 export async function nactiMojePredplatne(serviceId: string): Promise<MojePredplatne | null> {
@@ -126,8 +152,8 @@ export async function nactiMojePredplatne(serviceId: string): Promise<MojePredpl
   return data as MojePredplatne;
 }
 
-export async function pozadatOTarif(serviceId: string, tarif: TarifKod, email: string, doplnky: { pobocky?: number; sms?: number } = {}): Promise<void> {
+export async function pozadatOTarif(serviceId: string, tarif: TarifKod, email: string, doplnky: { pobocky?: number; sms?: number; rocne?: boolean } = {}): Promise<void> {
   // Přes edge funkci: zapíše žádost a pošle upozornění majiteli aplikace.
-  const r = await volej({ action: "zadost", serviceId, tarif, email: email.trim(), pobocky: doplnky.pobocky ?? 0, sms: doplnky.sms ?? 0 });
+  const r = await volej({ action: "zadost", serviceId, tarif, email: email.trim(), pobocky: doplnky.pobocky ?? 0, sms: doplnky.sms ?? 0, rocne: doplnky.rocne === true });
   if (!r.ok) throw new Error(await chybaZOdpovedi(r));
 }

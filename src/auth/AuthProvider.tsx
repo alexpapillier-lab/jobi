@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, ReactNode } from "react
 import { supabase } from "../lib/supabaseClient";
 import type { Session } from "@supabase/supabase-js";
 import { odemkniObrazovku } from "../lib/prepinaniUctu";
+import { odhlasitTotoZarizeni } from "../lib/odhlaseni";
 
 type AuthContextType = {
   session: Session | null;
@@ -40,7 +41,7 @@ async function odhlasitSmazanyUcet(): Promise<void> {
     kod === "session_not_found" ||
     /sub claim in JWT does not exist|session.*does not exist/i.test(zprava);
   if (!neexistuje) return;
-  await supabase.auth.signOut({ scope: "local" });
+  await odhlasitTotoZarizeni();
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
