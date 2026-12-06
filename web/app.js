@@ -1,135 +1,42 @@
+/* Jobi – veřejný web. Skript je záměrně malý: stránka funguje i bez něj
+   (menu na mobilu a přepínač ceny jsou jediné věci, které ho potřebují). */
 (function () {
   "use strict";
 
-  // ---- Loading screen ----
-  var loaderMessages = [
-    "Připravuji stránku…",
-    "Načítám komponenty…",
-    "Skoro hotovo…",
-  ];
-  var loaderEl = document.getElementById("page-loader");
-  var loaderMsgEl = document.getElementById("loader-msg");
-  var loaderBarEl = document.getElementById("loader-bar-fill");
-  var loaderStart = Date.now();
-  /* Loader držel stránku minimálně 1,8 s i tehdy, když bylo dávno načteno.
-     Ta doba nikomu nic nepřinesla, jen zdržela. 300 ms stačí na to, aby
-     přechod nebyl trhnutí. */
-  var loaderMinMs = 300;
-  var loaderMsgIdx = 0;
-
-  function setLoaderMsg(text, barPct) {
-    if (!loaderMsgEl) return;
-    loaderMsgEl.style.opacity = "0";
-    if (loaderBarEl && barPct !== undefined) loaderBarEl.style.width = barPct + "%";
-    setTimeout(function () {
-      if (loaderMsgEl) {
-        loaderMsgEl.textContent = text;
-        loaderMsgEl.style.opacity = "1";
-      }
-    }, 220);
-  }
-
-  // Single interval – no race conditions
-  var loaderMsgInterval = setInterval(function () {
-    loaderMsgIdx++;
-    if (loaderMsgIdx >= loaderMessages.length) {
-      clearInterval(loaderMsgInterval);
-      return;
-    }
-    var pct = Math.round((loaderMsgIdx / (loaderMessages.length - 1)) * 75) + 20;
-    setLoaderMsg(loaderMessages[loaderMsgIdx], pct);
-  }, 750);
-
-  function hideLoader() {
-    clearInterval(loaderMsgInterval);
-    if (loaderBarEl) loaderBarEl.style.width = "100%";
-    setTimeout(function () {
-      if (loaderEl) {
-        loaderEl.classList.add("loader-out");
-        setTimeout(function () { if (loaderEl) loaderEl.remove(); }, 500);
-      }
-    }, 120); // Jen aby stihl doběhnout pruh na 100 %. Dřív 320 ms – další zdržení navíc.
-  }
-
-  window.addEventListener("load", function () {
-    var elapsed = Date.now() - loaderStart;
-    var wait = Math.max(0, loaderMinMs - elapsed);
-    setTimeout(hideLoader, wait);
-  });
-
-  var GITHUB_RELEASE = "https://api.github.com/repos/alexpapillier-lab/jobi/releases/latest";
-
-  // ---- Mockup scroll parallax + rotation ----
-  /* Komu se z pohybu dělá špatně, ten si omezený pohyb zapne v systému.
-     Parallax s otáčením je ozdoba, takže se prostě nespustí. */
-  var omezenyPohyb = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  var mockupWin = document.querySelector(".mockup-window");
-  var heroEl = document.querySelector(".hero");
-  if (mockupWin && heroEl && window.innerWidth > 920 && !omezenyPohyb) {
-    mockupWin.style.willChange = "transform";
-    function updateMockup() {
-      var heroH = heroEl.offsetHeight;
-      var scrollY = window.scrollY;
-      var p = Math.min(1, scrollY / (heroH * 0.75));
-      var ease = 1 - Math.pow(1 - p, 2); // ease-out
-      var ry = -5 + ease * 5;       // -5° → 0°
-      var rx = 1.5 - ease * 1.5;    // 1.5° → 0°
-      var sc = 0.97 + ease * 0.03;  // 0.97 → 1.0
-      var ty = -scrollY * 0.06;     // parallax up
-      mockupWin.style.transform =
-        "perspective(1200px) translateY(" + ty + "px) rotateY(" + ry + "deg) rotateX(" + rx + "deg) scale(" + sc + ")";
-    }
-    window.addEventListener("scroll", updateMockup, { passive: true });
-    updateMockup();
-  }
-
-  // ---- Scroll reveal ----
-  var reveals = document.querySelectorAll(".reveal, .feature-card");
-  function reveal() {
-    reveals.forEach(function (el) {
-      var top = el.getBoundingClientRect().top;
-      if (top < window.innerHeight - 80) el.classList.add("visible");
+  // ---- Mobilní menu ----
+  var header = document.getElementById("site-header");
+  var toggle = document.getElementById("nav-toggle");
+  if (header && toggle) {
+    toggle.addEventListener("click", function () {
+      var open = header.classList.toggle("open");
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      toggle.setAttribute("aria-label", open ? "Zavřít menu" : "Otevřít menu");
+    });
+    header.querySelectorAll(".nav-links a").forEach(function (a) {
+      a.addEventListener("click", function () {
+        header.classList.remove("open");
+        toggle.setAttribute("aria-expanded", "false");
+      });
     });
   }
-  window.addEventListener("scroll", reveal);
-  window.addEventListener("load", reveal);
-  reveal();
-  /* Od téhle chvíle má rozsvěcení obsahu na starosti skript. Dokud tu třída
-     není, style.css obsah po třech vteřinách zobrazí sám – viz nouzové
-     animace na konci style.css. */
-  document.documentElement.classList.add("js");
 
-  // ---- Pricing toggle (měsíčně / ročně) ----
-  var pricingToggle = document.getElementById("pricing-toggle");
-  if (pricingToggle) {
-    var monthlyEls = document.querySelectorAll(".pricing-monthly");
-    var yearlyEls = document.querySelectorAll(".pricing-yearly");
-    var priceEls = document.querySelectorAll(".pricing-price");
-    var labelMonthly = document.querySelector(".pricing-toggle-label[data-period='monthly']");
-    var labelYearly = document.querySelector(".pricing-toggle-label[data-period='yearly']");
-    var yearlyActive = false;
-    var toggling = false;
-    function updatePricing() {
-      if (toggling) return;
-      toggling = true;
-      // Fade out prices
-      priceEls.forEach(function (el) { el.classList.add("price-fade"); });
-      setTimeout(function () {
-        yearlyActive = !yearlyActive;
-        pricingToggle.setAttribute("aria-checked", yearlyActive ? "true" : "false");
-        pricingToggle.classList.toggle("pricing-toggle-yearly", yearlyActive);
-        monthlyEls.forEach(function (el) { el.hidden = yearlyActive; });
-        yearlyEls.forEach(function (el) { el.hidden = !yearlyActive; });
-        if (labelMonthly) labelMonthly.classList.toggle("pricing-toggle-label-active", !yearlyActive);
-        if (labelYearly) labelYearly.classList.toggle("pricing-toggle-label-active", yearlyActive);
-        // Fade back in
-        priceEls.forEach(function (el) { el.classList.remove("price-fade"); });
-        toggling = false;
-      }, 160);
-    }
-    pricingToggle.addEventListener("click", updatePricing);
+  // ---- Ceník: měsíčně / ročně ----
+  var tlacitka = document.querySelectorAll(".billing-toggle button");
+  if (tlacitka.length) {
+    var texty = document.querySelectorAll("[data-m][data-y]");
+    tlacitka.forEach(function (b) {
+      b.addEventListener("click", function () {
+        var rocne = b.getAttribute("data-period") === "yearly";
+        tlacitka.forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+        texty.forEach(function (el) {
+          var t = el.getAttribute(rocne ? "data-y" : "data-m");
+          el.innerHTML = t === "" ? "&nbsp;" : t;
+        });
+      });
+    });
   }
+
+  var GITHUB_RELEASE = "https://api.github.com/repos/alexpapillier-lab/jobi/releases/latest";
 
   // ---- Stáhnout Jobi nebo JobiDocs DMG z GitHub ----
   var downloadLoading = document.getElementById("download-loading");
@@ -229,30 +136,4 @@
   if (jobidocsBtn) {
     jobidocsBtn.addEventListener("click", function () { fetchReleaseAndDownload("jobidocs", jobidocsBtn); });
   }
-})();
-
-
-/* Ukázky obrazovek: přepínání záložek. Bez skriptu zůstane vidět první snímek
-   a ostatní jsou `hidden`, takže stránka funguje i tak. */
-(function () {
-  var seznam = document.querySelector(".ukazky-tabs");
-  if (!seznam) return;
-  var taby = Array.prototype.slice.call(seznam.querySelectorAll('[role="tab"]'));
-  function vyber(tab) {
-    taby.forEach(function (t) {
-      var aktivni = t === tab;
-      t.setAttribute("aria-selected", aktivni ? "true" : "false");
-      t.tabIndex = aktivni ? 0 : -1;
-      var panel = document.getElementById(t.getAttribute("aria-controls"));
-      if (panel) panel.hidden = !aktivni;
-    });
-    tab.focus();
-  }
-  taby.forEach(function (t, i) {
-    t.addEventListener("click", function () { vyber(t); });
-    t.addEventListener("keydown", function (e) {
-      if (e.key === "ArrowRight") vyber(taby[(i + 1) % taby.length]);
-      if (e.key === "ArrowLeft") vyber(taby[(i - 1 + taby.length) % taby.length]);
-    });
-  });
 })();
