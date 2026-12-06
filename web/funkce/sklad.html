@@ -1,107 +1,204 @@
 <!DOCTYPE html>
 <html lang="cs">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Skladový systém pro servis | Jobi</title>
-  <meta name="description" content="Rezervace dílů na zakázky, hlídání minimálních zásob, objednávky dodavatelům a inventury. Skladový systém pro servis elektroniky v Jobi." />
-  <link rel="canonical" href="https://appjobi.com/funkce/sklad" />
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Jobi" />
-  <meta property="og:locale" content="cs_CZ" />
-  <meta property="og:url" content="https://appjobi.com/funkce/sklad" />
-  <meta property="og:title" content="Skladový systém pro servis | Jobi" />
-  <meta property="og:description" content="Rezervace dílů na zakázky, hlídání minimálních zásob, objednávky dodavatelům a inventury. Skladový systém pro servis elektroniky v Jobi." />
-  <meta property="og:image" content="https://appjobi.com/img/og.png" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/site.css?v=202612061800" />
-  <link rel="stylesheet" href="/funkce/funkce-pages.css?v=1" />
+  <meta name="description" content="Rezervace dílů na zakázky, hlídání minimálních zásob, objednávky dodavatelům a inventury. Skladový systém pro servis elektroniky v Jobi.">
+  <link rel="canonical" href="https://appjobi.com/funkce/sklad">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Jobi">
+  <meta property="og:locale" content="cs_CZ">
+  <meta property="og:url" content="https://appjobi.com/funkce/sklad">
+  <meta property="og:title" content="Skladový systém pro servis | Jobi">
+  <meta property="og:description" content="Rezervace dílů na zakázky, hlídání minimálních zásob, objednávky dodavatelům a inventury. Skladový systém pro servis elektroniky v Jobi.">
+  <meta property="og:image" content="https://appjobi.com/img/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/kalibr.css?v=202612062001">
+  <link rel="stylesheet" href="/kalibr-pages.css?v=202612062200">
   <script type="application/ld+json">
   {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Jobi", "item": "https://appjobi.com/"}, {"@type": "ListItem", "position": 2, "name": "Funkce", "item": "https://appjobi.com/funkce"}, {"@type": "ListItem", "position": 3, "name": "Sklad", "item": "https://appjobi.com/funkce/sklad"}]}
   </script>
+  <script src="/app.js?v=202612062001" defer></script>
 </head>
 <body>
-  <a href="#obsah" class="skip-link">Přeskočit na obsah</a>
+<a class="skip" href="#obsah">Přeskočit na obsah</a>
 
-  <!-- SDÍLENÁ HLAVIČKA – stejný blok použijí všechny podstránky -->
-  <header class="site-header" id="site-header">
-    <div class="site-header-inner">
-      <a href="/" class="site-logo" aria-label="Jobi – domů">
-        <img src="/logo.svg" alt="" width="30" height="30" />
-        <span>Jobi</span>
+<!-- ============ HLAVIČKA (sdílená komponenta) ============ -->
+<header class="nav" id="hlavicka">
+  <div class="wrap nav-in">
+    <div class="brand-box">
+      <a class="brand" href="/" aria-label="Jobi – domů">
+        <svg viewBox="0 0 260 260" aria-hidden="true" focusable="false"><g transform="scale(1,-1) translate(0,-260)"><path transform="translate(46.55,15.48)" fill="currentColor" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></g></svg>
+        <b>Jobi</b>
       </a>
-      <nav class="nav-links" id="nav-links" aria-label="Hlavní navigace">
-        <a href="/funkce" aria-current="page">Funkce</a>
-        <a href="/#integrace">Integrace</a>
-        <a href="/#cenik">Ceník</a>
-        <a href="/napoveda">Nápověda</a>
-      </nav>
-      <div class="nav-actions">
-        <a href="/servis/" class="nav-login">Přihlásit se</a>
-        <a href="/servis/" class="btn btn-primary btn-sm">Vyzkoušet zdarma</a>
-      </div>
-      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Otevřít menu">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
-      </button>
+      <span class="brand-tag mono">servisní systém pro opravy elektroniky</span>
     </div>
-  </header>
+    <nav class="nav-links" aria-label="Hlavní navigace">
+      <a href="/funkce" aria-current="true">Funkce</a>
+      <a href="/#na-miru">Úpravy na míru</a>
+      <a href="/#cenik">Ceník</a>
+      <a href="/#prechod">Přechod na Jobi</a>
+      <a href="/o-nas">O&nbsp;nás</a>
+    </nav>
+    <div class="nav-act">
+      <a class="nav-login" href="/servis/">Přihlásit se</a>
+      <a class="btn btn-primary btn-sm" href="/servis/?registrace=1"><span class="cta-long">Vyzkoušet zdarma</span><span class="cta-short">Vyzkoušet</span></a>
+      <details class="menu" id="menu">
+        <summary class="menu-btn"><span class="t-open">Menu</span><span class="t-close">Zavřít</span></summary>
+        <div class="menu-sheet">
+          <nav aria-label="Hlavní navigace">
+            <a href="/funkce" aria-current="true">Funkce</a>
+            <a href="/#na-miru">Úpravy na míru</a>
+            <a href="/#cenik">Ceník</a>
+            <a href="/#prechod">Přechod na Jobi</a>
+            <a href="/o-nas">O&nbsp;nás</a>
+            <a href="/servis/">Přihlásit se</a>
+          </nav>
+          <div class="menu-foot">
+            <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
+            <a class="btn btn-outline" href="mailto:info@appjobi.com?subject=Konzultace%20k%20Jobi">Domluvit konzultaci</a>
+            <p class="mono">servisní systém pro opravy elektroniky</p>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</header>
 
-  <main id="obsah">
-    <section class="page-hero"><div class="wrap">
-      <nav class="crumbs" aria-label="Drobečková navigace"><a href="/">Jobi</a> / <a href="/funkce">Funkce</a> / <span>Sklad</span></nav>
-      <p class="eyebrow">Sklad</p><h1>Skladový systém pro servis</h1><p class="lead">Díl rezervujete na zakázku a Jobi ho odepíše po dokončení. Hlídá minimální zásoby, objednávky u dodavatelů i inventury.</p>
-      <div class="hero-actions"><a href="/servis/" class="btn btn-primary">Vyzkoušet zdarma</a><a href="mailto:info@appjobi.com" class="btn btn-ghost">Zeptat se na funkci</a></div>
-    </div></section>
-    <section class="section"><div class="wrap">
-<div class="split"><div class="split-text"><p class="eyebrow">Díly</p><h2>Díly navázané na zakázky</h2><p>Technik vybere díl ze skladu a ten se na zakázku rezervuje. Po dokončení zakázky se odepíše.</p><ul><li>Automatické rezervace dílů na zakázky</li><li>Automatické odepisování ze skladu</li><li>Evidence nákupních cen a marží</li><li>Hlídání minimálních zásob, díly k objednání jsou označené</li></ul></div><div class="shot"><img src="/img/sklad.png" alt="Sklad dílů s počty kusů, nákupními cenami a minimem" width="1600" height="1000" loading="lazy" /></div></div><div class="wrap-narrow-block"><div class="split-text"><p class="eyebrow">Objednávky a inventury</p><h2>Objednávky dodavatelům a inventury</h2><p>Objednávky evidujete včetně dodavatele a příjem na sklad potvrdíte v aplikaci. Inventura ukáže, co v počtech nesedí.</p><ul><li>Objednávky náhradních dílů u dodavatelů</li><li>Příjem objednávky na sklad</li><li>Inventury skladu</li><li>Evidence manka a přebytků</li></ul></div></div><div class="wrap-narrow-block"><div class="split-text"><p class="eyebrow">Katalog a ceník</p><h2>Katalog zařízení a ceník oprav</h2><p>Značky, modely a opravy s cenami máte u sebe. Ceník se při příjmu zakázky nabízí sám.</p><ul><li>Vlastní katalog zařízení a ceník oprav</li><li>Export ceníku a jeho import či aktualizace ze souboru</li><li>Ceník lze zveřejnit na vašem webu (tarif Enterprise nabízí i výběr opravy s cenou)</li></ul></div></div><div class="spacer"></div><div class="section-head"><p class="eyebrow">Další funkce</p><h2>Související</h2></div><div class="extras"><div class="extra"><h3>Další oblasti</h3><ul><li><a href="/funkce/zakazky">Zakázky a dokumenty</a></li><li><a href="/funkce/fakturace">Fakturace a pokladna</a></li><li><a href="/funkce/pobocky">Tým a pobočky</a></li></ul></div></div>
-    </div></section>
-<section class="section section-alt"><div class="wrap"><div class="section-head"><p class="eyebrow">Další oblasti</p><h2>Prohlédněte si i ostatní funkce</h2></div><div class="related"><a href="/funkce/zakazky"><strong>Zakázky a dokumenty</strong><span>Příjem, stavy, reklamace, tisk.</span></a><a href="/funkce/komunikace"><strong>Komunikace a automatizace</strong><span>SMS, portál, recenze, automatizace.</span></a><a href="/funkce/fakturace"><strong>Fakturace a pokladna</strong><span>Faktury, QR platby, statistiky.</span></a><a href="/funkce/pobocky"><strong>Tým a pobočky</strong><span>Oprávnění, přesuny, zásilky.</span></a><a href="/funkce"><strong>Přehled všech funkcí</strong><span>Kompletní katalog podle oblastí.</span></a></div></div></section><section class="section cta-final"><div class="wrap"><h2>Vyzkoušejte Jobi ve svém servisu.</h2><p>Prvních 30&nbsp;dní zdarma. Jobi běží v prohlížeči.</p><div class="hero-actions"><a href="/servis/" class="btn btn-primary">Vyzkoušet zdarma</a><a href="mailto:info@appjobi.com" class="btn btn-ghost">Napsat nám</a></div></div></section>  </main>
+<main id="obsah" tabindex="-1">
 
-  <!-- SDÍLENÁ PATIČKA – stejný blok použijí všechny podstránky -->
-  <footer class="site-footer">
-    <div class="footer-inner">
-      <div class="footer-brand">
-        <a href="/" class="site-logo" aria-label="Jobi – domů"><img src="/logo.svg" alt="" width="30" height="30" /><span>Jobi</span></a>
-        <p>Servisní software pro opravy elektroniky.</p>
+<section class="ph" aria-labelledby="ph-h">
+  <div class="wrap">
+    <nav class="crumbs mono" aria-label="Drobečková navigace"><ol><li><a href="/">Jobi</a></li><li><a href="/funkce">Funkce</a></li><li><span aria-current="page">Sklad</span></li></ol></nav>
+    <h1 id="ph-h">Sklad dílů pro servis</h1>
+    <p class="lead">Díl rezervujete na zakázku a&nbsp;po jejím dokončení se odepíše. Jobi označí díly pod minimální zásobou a&nbsp;vede objednávky u&nbsp;dodavatelů i&nbsp;inventury.</p>
+    <div class="actions">
+      <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet zdarma</a>
+      <a class="btn btn-outline" href="mailto:info@appjobi.com?subject=Dotaz%20k%20funkc%C3%ADm%20Jobi">Zeptat se na funkci</a>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="dily" aria-labelledby="dily-h">
+  <div class="wrap grid area-sec">
+    <div class="rail"><span class="mono">01 / 03</span><h2 id="dily-h">Díly navázané na zakázky</h2></div>
+    <div class="body">
+      <p>Technik vybere díl ze skladu a&nbsp;ten se na zakázku rezervuje. Ze skladu se odepíše, až zakázka dosáhne konečného stavu. Do té doby je vidět, že je zamluvený.</p>
+      <ul class="pts-list"><li>Minimální zásoba u&nbsp;každého dílu, díly k&nbsp;objednání jsou označené</li><li>Návrh objednávky z&nbsp;dílů pod minimem</li><li>Nákupní ceny a&nbsp;marže</li><li>Sklady po pobočkách (od tarifu Business, od dvou poboček)</li></ul>
+    </div>
+    <figure class="stage bleed area-fig"><div class="shot"><div class="break-v frame"><div class="crop cr-sklad-a"><picture><source type="image/webp" srcset="/img/sklad.webp 1x, /img/sklad@2x.webp 2x"><img src="/img/sklad.png" width="1440" height="900" alt="Sklad v Jobi: 12 produktů, z toho 1 pod minimem a 0 vyprodaných; záložky Produkty, Objednávky, Dodavatelé a Inventura" loading="lazy" decoding="async"></picture></div><div class="gap" aria-hidden="true">···</div><div class="crop cr-sklad-b"><picture><source type="image/webp" srcset="/img/sklad.webp 1x, /img/sklad@2x.webp 2x"><img src="/img/sklad.png" width="1440" height="900" alt="Díly ve skladu: displej iPhone 13 za 3 490 Kč s nákupní cenou 1 450 Kč, 4 kusy; displej iPhone 14 Pro za 6 990 Kč s nákupní cenou 3 800 Kč, 2 kusy" loading="lazy" decoding="async"></picture></div></div></div><figcaption class="mono">obr.&nbsp;1&nbsp;— Sklad dílů. Štítek „v&nbsp;API“ u&nbsp;dílu znamená, že je zveřejněný přes veřejné API (tarif Enterprise). Skutečná aplikace, demo servis.<span class="d-only"> Výřezy 1&nbsp;:&nbsp;1.</span></figcaption></figure>
+  </div>
+</section>
+
+<section class="sec" id="objednavky" aria-labelledby="objednavky-h">
+  <div class="wrap grid area-sec">
+    <div class="rail"><span class="mono">02 / 03</span><h2 id="objednavky-h">Objednávky dodavatelům a&nbsp;inventury</h2></div>
+    <div class="body">
+      <p>Objednávku sestavíte v&nbsp;Jobi a&nbsp;dodavateli ji pošlete e-mailem ze svého poštovního programu. Příjem zboží potvrdíte v&nbsp;aplikaci a&nbsp;díly přibudou na skladě. Inventura ukáže, co v&nbsp;počtech nesedí.</p>
+      <ul class="pts-list"><li>Dodavatelé a&nbsp;jejich objednávky</li><li>Inventura s&nbsp;přehledem manka a&nbsp;přebytků</li><li>Protokol inventury stáhnete do CSV</li></ul>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="cenik" aria-labelledby="cenik-h">
+  <div class="wrap grid area-sec">
+    <div class="rail"><span class="mono">03 / 03</span><h2 id="cenik-h">Katalog zařízení a&nbsp;ceník oprav</h2></div>
+    <div class="body">
+      <p>Značky, modely a&nbsp;opravy s&nbsp;cenami spravujete sami. Při příjmu zakázky se k&nbsp;modelu nabídnou opravy z&nbsp;ceníku.</p>
+      <ul class="pts-list"><li>Ceník stáhnete do XLSX</li><li>Ceny a&nbsp;náklady oprav hromadně změníte nahráním souboru XLSX</li><li>Ceník oprav na webu servisu a&nbsp;výběr opravy s&nbsp;cenou v&nbsp;rezervaci jsou v&nbsp;tarifu Enterprise</li></ul>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="tarify" aria-labelledby="tarify-h">
+  <div class="wrap grid area-sec">
+    <div class="rail"><h2 id="tarify-h">Co je ve kterém tarifu</h2><a class="link arrow" href="/#cenik">Ceník a&nbsp;porovnání tarifů</a></div>
+    <div class="body">
+      <table class="pin tiers">
+        <caption class="sr-only">Dostupnost funkcí podle tarifu</caption>
+        <tbody><tr><th class="s" scope="row">Sklad, objednávky, inventury</th><td class="w">Rezervace dílů na zakázky, minimum zásoby, nákupní ceny.</td><td class="t">všechny tarify</td></tr><tr><th class="s" scope="row">Katalog zařízení a&nbsp;ceník oprav</th><td class="w">Export do XLSX, hromadná změna cen.</td><td class="t">všechny tarify</td></tr><tr><th class="s" scope="row">Sklady po pobočkách</th><td class="w">Každá pobočka má vlastní sklad.</td><td class="t">od Business, od dvou poboček</td></tr><tr><th class="s" scope="row">Ceník a&nbsp;sklad pro váš web</th><td class="w">Ceník oprav na webu, výběr opravy s&nbsp;cenou v&nbsp;rezervaci, čtení ceníku a&nbsp;skladu přes API.</td><td class="t">Enterprise</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="dalsi-h">
+  <div class="wrap">
+    <div class="grid head"><h2 id="dalsi-h">Další oblasti</h2></div>
+    <nav class="areas" aria-labelledby="dalsi-h"><a href="/funkce/zakazky"><strong>Zakázky a&nbsp;dokumenty</strong><span>Příjem, stavy, kontrola po opravě, reklamace, dokumenty.</span></a><a href="/funkce/komunikace"><strong>Komunikace se zákazníky</strong><span>Zákaznický portál, cenové nabídky, SMS, pravidla.</span></a><a href="/funkce/fakturace"><strong>Fakturace a&nbsp;pokladna</strong><span>Faktury, QR platby, pokladna, statistiky.</span></a><a href="/funkce/pobocky"><strong>Tým a&nbsp;pobočky</strong><span>Oprávnění, PIN, pobočky, přesuny mezi nimi.</span></a><a href="/funkce"><strong>Přehled funkcí</strong><span>Všechny funkce podle oblastí a&nbsp;tarifů.</span></a></nav>
+  </div>
+</section>
+
+<!-- ============ ZÁVĚREČNÁ VÝZVA ============ -->
+<section class="sec final" aria-labelledby="final-h">
+  <div class="wrap grid">
+    <h2 id="final-h">Vyzkoušejte Jobi na vlastních zakázkách</h2>
+    <div class="r">
+      <p class="lead">Zkušební období trvá 30&nbsp;dní. Když si nebudete jistí, jestli Jobi pokryje to, co váš servis potřebuje, napište nám předem.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
+        <a class="btn btn-outline" href="mailto:info@appjobi.com?subject=Konzultace%20k%20Jobi">Domluvit konzultaci</a>
       </div>
-      <div class="footer-col">
-        <h2>Produkt</h2>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ============ PATIČKA (sdílená komponenta) ============ -->
+<footer class="site-foot" id="paticka">
+  <div class="wrap">
+    <div class="grid">
+      <div class="fb">
+        <a class="brand" href="/" aria-label="Jobi – domů">
+          <svg viewBox="0 0 260 260" aria-hidden="true" focusable="false"><g transform="scale(1,-1) translate(0,-260)"><path transform="translate(46.55,15.48)" fill="currentColor" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></g></svg>
+          <b>Jobi</b>
+        </a>
+        <p>Servisní systém pro opravy elektroniky.</p>
+        <p class="mail"><a class="link" href="mailto:info@appjobi.com">info@appjobi.com</a></p>
+      </div>
+      <nav class="col" aria-labelledby="pat-produkt">
+        <h2 id="pat-produkt">Produkt</h2>
         <a href="/funkce">Přehled funkcí</a>
         <a href="/funkce/zakazky">Zakázky</a>
         <a href="/funkce/komunikace">Komunikace</a>
         <a href="/funkce/fakturace">Fakturace</a>
         <a href="/funkce/sklad">Sklad</a>
-        <a href="/funkce/pobocky">Tým a pobočky</a>
-      </div>
-      <div class="footer-col">
-        <h2>Další informace</h2>
+        <a href="/funkce/pobocky">Tým a&nbsp;pobočky</a>
+      </nav>
+      <nav class="col col-wide" aria-labelledby="pat-dalsi">
+        <h2 id="pat-dalsi">Další informace</h2>
+        <a href="/#na-miru">Úpravy na míru</a>
         <a href="/integrace">Integrace</a>
         <a href="/#cenik">Ceník</a>
-        <a href="/#prechod">Migrace dat</a>
+        <a href="/#prechod">Přechod na Jobi</a>
         <a href="/bezpecnost">Bezpečnost dat</a>
         <a href="/novinky">Novinky</a>
-      </div>
-      <div class="footer-col">
-        <h2>Společnost</h2>
-        <a href="/o-nas">O nás</a>
+      </nav>
+      <nav class="col" aria-labelledby="pat-jobi">
+        <h2 id="pat-jobi">Jobi</h2>
+        <a href="/o-nas">O&nbsp;nás</a>
         <a href="/kontakt">Kontakt</a>
         <a href="/napoveda">Nápověda</a>
         <a href="/status">Stav služeb</a>
-      </div>
-      <div class="footer-bottom">
-        © 2026 Jobi · Provozovatel Alex Papillier, IČO 08902844 ·
-        <a href="/obchodni-podminky">Obchodní podmínky</a> ·
-        <a href="/ochrana-osobnich-udaju">Ochrana osobních údajů</a> ·
-        <a href="/zpracovani-udaju">Zpracování osobních údajů</a>
-      </div>
+      </nav>
     </div>
-  </footer>
+    <div class="legal mono">
+      <p><span>© 2026 Jobi</span> <span>Provozovatel Alex Papillier, IČO&nbsp;08902844</span></p>
+      <nav aria-label="Právní dokumenty">
+        <a href="/obchodni-podminky">Obchodní podmínky</a>
+        <a href="/ochrana-osobnich-udaju">Ochrana osobních údajů</a>
+        <a href="/zpracovani-udaju">Zpracování osobních údajů</a>
+      </nav>
+    </div>
+  </div>
+</footer>
 
-  <script src="/app.js?v=202612061800"></script>
 </body>
 </html>

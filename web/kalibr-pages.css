@@ -1,0 +1,118 @@
+/* ==========================================================================
+   Jobi – veřejný web, směr „Kalibr“: podstránky
+   --------------------------------------------------------------------------
+   Načítá se až po kalibr.css a používá jen jeho tokeny a komponenty
+   (hlavička, patička, tlačítka, .pts-list, .pin, výřezy snímků, závěrečná
+   výzva). Tady jsou jen prvky, které úvodní stránka nemá: úvod podstránky,
+   sekce oblasti, katalog funkcí, tabulka tarifů a odkazy na další oblasti.
+
+   Obsah:
+     1. Hlavička: aktivní položka
+     2. Úvod podstránky a drobečková navigace
+     3. Sekce oblasti (text vlevo/vpravo, snímek přes celou šířku)
+     4. Tabulka „Co je ve kterém tarifu“ a štítek tarifu
+     5. Katalog funkcí (/funkce)
+     6. Další oblasti
+     7. Registr výřezů podstránek
+     8. Mobil a mezišířky
+   ========================================================================== */
+
+/* ---------- 1. Hlavička: aktivní položka ---------- */
+.nav-links a[aria-current] {
+  color: var(--c-text);
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px;
+}
+.menu-sheet nav a[aria-current] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+
+/* ---------- 2. Úvod podstránky ---------- */
+.ph { padding: var(--space-9) 0 var(--space-8); }
+.crumbs ol { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); }
+.crumbs li + li::before { content: "/"; margin-right: var(--space-2); }
+.crumbs a { color: var(--c-text-3); text-underline-offset: 3px; }
+.crumbs a:hover { color: var(--c-text); }
+.crumbs [aria-current] { color: var(--c-text-2); }
+.ph h1 { margin-top: var(--space-5); max-width: 15em; }
+.ph .kicker { margin-top: var(--space-3); color: var(--c-text-2); font-weight: 500; }
+.ph .lead { margin-top: var(--space-5); max-width: 36em; }
+.ph .small { margin-top: var(--space-4); max-width: 44em; }
+.ph + .sec { border-top: 1px solid var(--c-line); }
+
+/* ---------- 3. Sekce oblasti ---------- */
+.area-sec { align-items: start; }
+.area-sec .rail > .mono { display: block; margin-bottom: var(--space-3); }
+.area-sec .body > p { max-width: var(--measure); color: var(--c-text-2); }
+.area-sec .body > p + p { margin-top: var(--space-3); }
+.area-sec .body .pts-list { margin-top: var(--space-5); }
+.area-sec .body .small { margin-top: var(--space-3); max-width: var(--measure); }
+.area-fig { grid-column: 1 / -1; margin-top: var(--space-7); }
+.area-fig .shot + .shot { margin-top: var(--space-5); }
+
+/* ---------- 4. Tarify ---------- */
+.pin.tiers .s { width: 34%; padding-left: var(--space-5); }
+.pin.tiers .t { width: 30%; }
+.tier {
+  display: inline-block; margin-left: 6px; padding: 0 6px;
+  border: 1px solid var(--c-line-strong); border-radius: var(--radius-control);
+  font: 400 var(--fs-mono)/20px var(--font-mono); color: var(--c-text-2);
+  white-space: nowrap; vertical-align: 1px;
+}
+
+/* ---------- 5. Katalog funkcí ---------- */
+.cat { border-top: var(--border-rule) solid var(--c-text); }
+.cat-row { align-items: start; padding: var(--space-6) 0; border-bottom: 1px solid var(--c-line); scroll-margin-top: var(--nav-h); }
+.cat-row .n { grid-column: 1; padding-top: 5px; }
+.cat-row .cat-h { grid-column: 2 / span 3; }
+.cat-row h2 {
+  font: var(--wght-strong) var(--fs-title)/var(--lh-title) var(--font-display);
+  font-stretch: 100%; letter-spacing: -0.01em;
+}
+.cat-row .cat-h .link { display: inline-block; margin-top: var(--space-3); font-size: 15px; }
+.cat-row ul { grid-column: 5 / -1; columns: 2; column-gap: var(--gutter); }
+.cat-row li { break-inside: avoid; padding: 8px 0; border-top: 1px solid var(--c-line); font-size: 15px; line-height: 23px; }
+.cat-foot { margin-top: var(--space-6); max-width: var(--measure); color: var(--c-text-2); }
+
+/* ---------- 6. Další oblasti ---------- */
+.areas {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--gutter);
+  border-top: var(--border-rule) solid var(--c-text);
+}
+.areas a { display: block; padding: var(--space-5) 0; border-bottom: 1px solid var(--c-line); text-decoration: none; }
+.areas strong { display: block; font-weight: var(--wght-strong); }
+.areas span { display: block; margin-top: var(--space-1); font-size: var(--fs-small); line-height: var(--lh-small); color: var(--c-text-2); }
+.areas a:hover strong { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+
+/* ---------- 7. Registr výřezů podstránek ----------
+   Stejný princip jako registr v kalibr.css (kap. 6): zdroj a okno ve
+   zdrojových px, --s měřítko. Výřezy z úvodní stránky se tu jen znovu použijí. */
+.cr-opravy    { --iw: 1042; --x: 0;   --y: 0;   --w: 1042; --h: 639; }   /* vyrez-detail-opravy: provedené opravy a součet */
+.cr-nahradni  { --iw: 1042; --x: 0;   --y: 0;   --w: 1042; --h: 140; }   /* vyrez-nahradni-zarizeni */
+.cr-dlazdice  { --iw: 1276; --x: 0;   --y: 0;   --w: 954;  --h: 83; }    /* vyrez-faktury-dlazdice: první tři dlaždice */
+.cr-sklad-a   { --iw: 1440; --x: 92;  --y: 84;  --w: 1000; --h: 138; }   /* sklad: záložky a dlaždice */
+.cr-sklad-b   { --iw: 1440; --x: 110; --y: 461; --w: 1000; --h: 230; }   /* sklad: první dva díly s cenou a počtem */
+
+/* ---------- 8. Mobil a mezišířky ---------- */
+@media (max-width: 1000px) {
+  .areas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cat-row .cat-h { grid-column: 2 / span 4; }
+  .cat-row ul { grid-column: 6 / -1; columns: 1; }
+}
+
+@media (max-width: 860px) {
+  .ph { padding: var(--space-7) 0 var(--space-6); }
+  .area-sec .body { margin-top: var(--space-4); }
+  .area-fig { margin-top: var(--space-5); }
+  .area-fig .shot + .shot { margin-top: var(--space-4); }
+
+  .cat-row { padding: var(--space-5) 0; }
+  .cat-row .n { display: block; padding-top: 0; }
+  .cat-row .cat-h { margin-top: var(--space-1); }
+  .cat-row ul { margin-top: var(--space-4); }
+
+  .areas { grid-template-columns: minmax(0, 1fr); }
+
+  /* Okna 358 px (telefon 390 px bez okrajů), --ms zmenšuje na užších telefonech. */
+  .cr-opravy   { --w: 421; --h: 470; --s: calc(.85 * var(--ms)); }       /* název opravy, cena, náklady, čas */
+  .cr-dlazdice { --x: 644; --w: 310; --s: var(--ms); }                     /* dlaždice Zaplaceno za 30 dní */
+  .cr-sklad-a  { --x: 426; --y: 150; --w: 322; --h: 66; --s: var(--ms); }  /* dlaždice Pod minimem */
+  .cr-sklad-b  { --w: 421; --s: calc(.85 * var(--ms)); }                   /* názvy dílů */
+}

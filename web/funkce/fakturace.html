@@ -1,107 +1,216 @@
 <!DOCTYPE html>
 <html lang="cs">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Fakturace a pokladna pro servis | Jobi</title>
-  <meta name="description" content="Faktury ze zakázek, QR platby, zálohové faktury, dobropisy, pokladna a statistiky obratu a marže. Napojení na iDoklad a Fakturoid. Fakturace v Jobi." />
-  <link rel="canonical" href="https://appjobi.com/funkce/fakturace" />
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Jobi" />
-  <meta property="og:locale" content="cs_CZ" />
-  <meta property="og:url" content="https://appjobi.com/funkce/fakturace" />
-  <meta property="og:title" content="Fakturace a pokladna pro servis | Jobi" />
-  <meta property="og:description" content="Faktury ze zakázek, QR platby, zálohové faktury, dobropisy, pokladna a statistiky obratu a marže. Napojení na iDoklad a Fakturoid. Fakturace v Jobi." />
-  <meta property="og:image" content="https://appjobi.com/img/og.png" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/site.css?v=202612061800" />
-  <link rel="stylesheet" href="/funkce/funkce-pages.css?v=1" />
+  <meta name="description" content="Faktury ze zakázek, QR platby, zálohové faktury, dobropisy, pokladna a statistiky obratu a marže. Napojení na iDoklad a Fakturoid. Fakturace v Jobi.">
+  <link rel="canonical" href="https://appjobi.com/funkce/fakturace">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Jobi">
+  <meta property="og:locale" content="cs_CZ">
+  <meta property="og:url" content="https://appjobi.com/funkce/fakturace">
+  <meta property="og:title" content="Fakturace a pokladna pro servis | Jobi">
+  <meta property="og:description" content="Faktury ze zakázek, QR platby, zálohové faktury, dobropisy, pokladna a statistiky obratu a marže. Napojení na iDoklad a Fakturoid. Fakturace v Jobi.">
+  <meta property="og:image" content="https://appjobi.com/img/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/kalibr.css?v=202612062001">
+  <link rel="stylesheet" href="/kalibr-pages.css?v=202612062200">
   <script type="application/ld+json">
   {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Jobi", "item": "https://appjobi.com/"}, {"@type": "ListItem", "position": 2, "name": "Funkce", "item": "https://appjobi.com/funkce"}, {"@type": "ListItem", "position": 3, "name": "Fakturace", "item": "https://appjobi.com/funkce/fakturace"}]}
   </script>
+  <script src="/app.js?v=202612062001" defer></script>
 </head>
 <body>
-  <a href="#obsah" class="skip-link">Přeskočit na obsah</a>
+<a class="skip" href="#obsah">Přeskočit na obsah</a>
 
-  <!-- SDÍLENÁ HLAVIČKA – stejný blok použijí všechny podstránky -->
-  <header class="site-header" id="site-header">
-    <div class="site-header-inner">
-      <a href="/" class="site-logo" aria-label="Jobi – domů">
-        <img src="/logo.svg" alt="" width="30" height="30" />
-        <span>Jobi</span>
+<!-- ============ HLAVIČKA (sdílená komponenta) ============ -->
+<header class="nav" id="hlavicka">
+  <div class="wrap nav-in">
+    <div class="brand-box">
+      <a class="brand" href="/" aria-label="Jobi – domů">
+        <svg viewBox="0 0 260 260" aria-hidden="true" focusable="false"><g transform="scale(1,-1) translate(0,-260)"><path transform="translate(46.55,15.48)" fill="currentColor" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></g></svg>
+        <b>Jobi</b>
       </a>
-      <nav class="nav-links" id="nav-links" aria-label="Hlavní navigace">
-        <a href="/funkce" aria-current="page">Funkce</a>
-        <a href="/#integrace">Integrace</a>
-        <a href="/#cenik">Ceník</a>
-        <a href="/napoveda">Nápověda</a>
-      </nav>
-      <div class="nav-actions">
-        <a href="/servis/" class="nav-login">Přihlásit se</a>
-        <a href="/servis/" class="btn btn-primary btn-sm">Vyzkoušet zdarma</a>
-      </div>
-      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Otevřít menu">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
-      </button>
+      <span class="brand-tag mono">servisní systém pro opravy elektroniky</span>
     </div>
-  </header>
+    <nav class="nav-links" aria-label="Hlavní navigace">
+      <a href="/funkce" aria-current="true">Funkce</a>
+      <a href="/#na-miru">Úpravy na míru</a>
+      <a href="/#cenik">Ceník</a>
+      <a href="/#prechod">Přechod na Jobi</a>
+      <a href="/o-nas">O&nbsp;nás</a>
+    </nav>
+    <div class="nav-act">
+      <a class="nav-login" href="/servis/">Přihlásit se</a>
+      <a class="btn btn-primary btn-sm" href="/servis/?registrace=1"><span class="cta-long">Vyzkoušet zdarma</span><span class="cta-short">Vyzkoušet</span></a>
+      <details class="menu" id="menu">
+        <summary class="menu-btn"><span class="t-open">Menu</span><span class="t-close">Zavřít</span></summary>
+        <div class="menu-sheet">
+          <nav aria-label="Hlavní navigace">
+            <a href="/funkce" aria-current="true">Funkce</a>
+            <a href="/#na-miru">Úpravy na míru</a>
+            <a href="/#cenik">Ceník</a>
+            <a href="/#prechod">Přechod na Jobi</a>
+            <a href="/o-nas">O&nbsp;nás</a>
+            <a href="/servis/">Přihlásit se</a>
+          </nav>
+          <div class="menu-foot">
+            <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
+            <a class="btn btn-outline" href="mailto:info@appjobi.com?subject=Konzultace%20k%20Jobi">Domluvit konzultaci</a>
+            <p class="mono">servisní systém pro opravy elektroniky</p>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</header>
 
-  <main id="obsah">
-    <section class="page-hero"><div class="wrap">
-      <nav class="crumbs" aria-label="Drobečková navigace"><a href="/">Jobi</a> / <a href="/funkce">Funkce</a> / <span>Fakturace</span></nav>
-      <p class="eyebrow">Fakturace a finance</p><h1>Fakturace a pokladna pro servis</h1><p class="lead">Fakturu vystavíte ze zakázky, položky se převezmou z provedených oprav. K tomu pokladna, přehled marží a výkonu týmu.</p>
-      <div class="hero-actions"><a href="/servis/" class="btn btn-primary">Vyzkoušet zdarma</a><a href="mailto:info@appjobi.com" class="btn btn-ghost">Zeptat se na funkci</a></div>
-    </div></section>
-    <section class="section"><div class="wrap">
-<div class="split"><div class="split-text"><p class="eyebrow">Faktury</p><h2>Faktury ze zakázky</h2><p>Položky se převezmou z provedených oprav a faktura nese QR platbu. Zálohy a opravy dokladů řešíte ve stejném místě.</p><ul><li>Faktura přímo ze zakázky</li><li>QR platby na fakturách</li><li>Zálohové faktury a dobropisy</li><li>Odeslání faktury e-mailem</li></ul></div><div class="shot"><img src="/img/faktury.png" alt="Přehled faktur s částkami po splatnosti a zaplacenými" width="1600" height="1000" loading="lazy" /></div></div><div class="wrap-narrow-block"><div class="split-text"><p class="eyebrow">Firmy a účetnictví</p><h2>Více firem a napojení na účetní programy</h2><p>Faktury můžete vystavovat za různé společnosti servisu a firemním zákazníkům posílat souhrnnou měsíční fakturu.</p><ul><li>Správa více firem a IČO v jednom systému</li><li>Automatický výběr fakturující společnosti</li><li>Souhrnná měsíční fakturace firemním zákazníkům</li><li>Napojení na iDoklad a Fakturoid od tarifu Business (vyžaduje vlastní účet)</li></ul></div></div><div class="wrap-narrow-block"><div class="split-text"><p class="eyebrow">Pokladna</p><h2>Pokladna a denní uzávěrky</h2><p>Hotovost a platby kartou evidujete u zakázek a v pokladně.</p><ul><li>Pokladní systém s příjmy, výdeji, odvody hotovosti a storny</li><li>Denní pokladní uzávěrka</li></ul></div></div><div class="split reverse"><div class="split-text"><p class="eyebrow">Statistiky</p><h2>Víte, kolik vám servis vydělává</h2><p>U každé opravy je vidět nákup dílu i cena, takže statistiky ukazují marži, nejen obrat.</p><ul><li>Statistiky obratu, nákladů, zisku a marže za zvolené období</li><li>Výkonnost zaměstnanců a žebříčky</li><li>Odměny a evidence prémií</li><li>Týdenní nebo měsíční PDF report e-mailem</li></ul></div><div class="shot"><img src="/img/statistiky.png" alt="Statistiky: příjem, náklady, zisk, marže a zakázky podle stavu" width="1600" height="1000" loading="lazy" /></div></div><div class="spacer"></div><div class="section-head"><p class="eyebrow">Další funkce</p><h2>Dobré vědět</h2></div><div class="extras"><div class="extra"><h3>Tarify</h3><ul><li>Napojení na iDoklad a Fakturoid je od tarifu Business</li><li>Souhrnné statistiky napříč servisy jsou v tarifu Enterprise</li></ul></div><div class="extra"><h3>Související</h3><ul><li><a href="/funkce/zakazky">Zakázky a dokumenty</a></li><li><a href="/funkce/sklad">Sklad</a></li></ul></div></div>
-    </div></section>
-<section class="section section-alt"><div class="wrap"><div class="section-head"><p class="eyebrow">Další oblasti</p><h2>Prohlédněte si i ostatní funkce</h2></div><div class="related"><a href="/funkce/zakazky"><strong>Zakázky a dokumenty</strong><span>Příjem, stavy, reklamace, tisk.</span></a><a href="/funkce/komunikace"><strong>Komunikace a automatizace</strong><span>SMS, portál, recenze, automatizace.</span></a><a href="/funkce/sklad"><strong>Sklad</strong><span>Díly, objednávky, inventury.</span></a><a href="/funkce/pobocky"><strong>Tým a pobočky</strong><span>Oprávnění, přesuny, zásilky.</span></a><a href="/funkce"><strong>Přehled všech funkcí</strong><span>Kompletní katalog podle oblastí.</span></a></div></div></section><section class="section cta-final"><div class="wrap"><h2>Vyzkoušejte Jobi ve svém servisu.</h2><p>Prvních 30&nbsp;dní zdarma. Jobi běží v prohlížeči.</p><div class="hero-actions"><a href="/servis/" class="btn btn-primary">Vyzkoušet zdarma</a><a href="mailto:info@appjobi.com" class="btn btn-ghost">Napsat nám</a></div></div></section>  </main>
+<main id="obsah" tabindex="-1">
 
-  <!-- SDÍLENÁ PATIČKA – stejný blok použijí všechny podstránky -->
-  <footer class="site-footer">
-    <div class="footer-inner">
-      <div class="footer-brand">
-        <a href="/" class="site-logo" aria-label="Jobi – domů"><img src="/logo.svg" alt="" width="30" height="30" /><span>Jobi</span></a>
-        <p>Servisní software pro opravy elektroniky.</p>
+<section class="ph" aria-labelledby="ph-h">
+  <div class="wrap">
+    <nav class="crumbs mono" aria-label="Drobečková navigace"><ol><li><a href="/">Jobi</a></li><li><a href="/funkce">Funkce</a></li><li><span aria-current="page">Fakturace</span></li></ol></nav>
+    <h1 id="ph-h">Fakturace a&nbsp;pokladna pro servis</h1>
+    <p class="lead">Fakturu vystavíte ze zakázky, položky se převezmou z&nbsp;provedených oprav. K&nbsp;tomu pokladna, přehled marží a&nbsp;práce týmu.</p>
+    <div class="actions">
+      <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet zdarma</a>
+      <a class="btn btn-outline" href="mailto:info@appjobi.com?subject=Dotaz%20k%20funkc%C3%ADm%20Jobi">Zeptat se na funkci</a>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="faktury" aria-labelledby="faktury-h">
+  <div class="wrap grid area-sec">
+    <div class="rail"><span class="mono">01 / 04</span><h2 id="faktury-h">Faktury ze zakázky</h2></div>
+    <div class="body">
+      <p>Položky se převezmou z&nbsp;provedených oprav a&nbsp;faktura nese QR platbu. Zálohovou fakturu i&nbsp;dobropis k&nbsp;vystavené faktuře vystavíte na stejném místě.</p>
+      <ul class="pts-list"><li>Faktura, zálohová faktura a&nbsp;její vyúčtování, dobropis</li><li>Číselné řady FV, ZF a&nbsp;DB</li><li>QR platba na faktuře</li><li>Odeslání faktury e-mailem s&nbsp;PDF</li><li>Souhrnná faktura za měsíc nebo za zvolené období, například pro firemního zákazníka. Vystavujete ji ručně</li></ul>
+    </div>
+    <figure class="stage bleed area-fig"><div class="shot"><div class="frame crop cr-dlazdice"><picture><source type="image/webp" srcset="/img/vyrez-faktury-dlazdice.webp 1x, /img/vyrez-faktury-dlazdice@2x.webp 2x"><img src="/img/vyrez-faktury-dlazdice.png" width="1276" height="83" alt="Souhrn nad seznamem faktur: nezaplaceno 3 880,47 Kč, po splatnosti 3 880,47 Kč, zaplaceno za 30 dní 7 340 Kč" loading="lazy" decoding="async"></picture></div></div><div class="shot"><div class="break frame"><div class="crop cr-fa-a"><picture><source type="image/webp" srcset="/img/vyrez-faktura-radek.webp 1x, /img/vyrez-faktura-radek@2x.webp 2x"><img src="/img/vyrez-faktura-radek.png" width="1284" height="80" alt="Faktura FV2026-0005 v seznamu faktur: Pavel Šimek, vystaveno 7. 9. 2026, zaplaceno, 7 340 Kč" loading="lazy" decoding="async"></picture></div><div class="gap" aria-hidden="true">···</div><div class="crop cr-fa-b"><picture><source type="image/webp" srcset="/img/vyrez-faktura-radek.webp 1x, /img/vyrez-faktura-radek@2x.webp 2x"><img src="/img/vyrez-faktura-radek.png" width="1284" height="80" alt="" loading="lazy" decoding="async"></picture></div></div></div><figcaption class="mono">obr.&nbsp;1&nbsp;— Souhrn nad seznamem faktur a&nbsp;faktura vystavená ze zakázky<span class="d-only"> (střed řádku vynechán). Výřezy 1&nbsp;:&nbsp;1</span>. Skutečná aplikace, demo servis.</figcaption></figure>
+  </div>
+</section>
+
+<section class="sec" id="firmy" aria-labelledby="firmy-h">
+  <div class="wrap grid area-sec">
+    <div class="rail"><span class="mono">02 / 04</span><h2 id="firmy-h">Více firem a&nbsp;export do účetnictví</h2></div>
+    <div class="body">
+      <p>V&nbsp;jednom servisu můžete fakturovat za několik firem (IČO). Podle pravidel, která nastavíte, Jobi vybere, za kterou firmu se doklad vystaví.</p>
+      <ul class="pts-list"><li>Export faktur do iDokladu a&nbsp;Fakturoidu přes váš účet a&nbsp;jeho API klíč (od tarifu Business)</li><li>Exportují se běžné faktury, po jedné. Zálohové faktury a&nbsp;dobropisy se neexportují</li></ul>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="pokladna" aria-labelledby="pokladna-h">
+  <div class="wrap grid area-sec">
+    <div class="rail"><span class="mono">03 / 04</span><h2 id="pokladna-h">Pokladna a&nbsp;denní uzávěrka</h2></div>
+    <div class="body">
+      <p>V&nbsp;pokladně evidujete příjem, výdej, vklad, výběr, odvod do banky, převod mezi pokladnami i&nbsp;storno. Pokladnu zapíná správce v&nbsp;nastavení.</p>
+      <ul class="pts-list"><li>Víc pokladen v&nbsp;jednom servisu</li><li>Denní uzávěrka pokladny</li><li>Denní uzávěrka zaplacených dokladů podle způsobu platby</li><li>Pohyby pokladny stáhnete do CSV</li></ul>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="statistiky" aria-labelledby="statistiky-h">
+  <div class="wrap grid area-sec">
+    <div class="rail"><span class="mono">04 / 04</span><h2 id="statistiky-h">Obrat, náklady a&nbsp;marže za zvolené období</h2></div>
+    <div class="body">
+      <p>U&nbsp;každé opravy je nákupní cena dílu i&nbsp;prodejní cena, takže ve statistikách vidíte vedle obratu i&nbsp;marži.</p>
+      <ul class="pts-list"><li>Obrat, náklady, zisk a&nbsp;marže, žebříček oprav podle marže</li><li>Přehled techniků: přijaté a&nbsp;dokončené zakázky, hodinová práce</li><li>PDF report e-mailem každý týden nebo měsíc</li><li>Zakázky za období stáhnete do CSV</li><li>Kdo statistiky vidí, určíte v&nbsp;oprávněních</li><li>Odměny týmu podle pravidel u&nbsp;oprav, se schválením a&nbsp;vyplacením z&nbsp;pokladny</li><li>Souhrnné statistiky za několik samostatných servisů (Enterprise)</li></ul>
+    </div>
+    <figure class="stage bleed area-fig"><div class="shot"><div class="frame crop cr-zisk"><picture><source type="image/webp" srcset="/img/vyrez-statistiky-cisla.webp 1x, /img/vyrez-statistiky-cisla@2x.webp 2x"><img src="/img/vyrez-statistiky-cisla.png" width="1276" height="347" alt="Statistiky servisu: zisk 9 770 Kč, marže 55 % a průměrná cena zakázky 2 935 Kč" loading="lazy" decoding="async"></picture></div></div><figcaption class="mono">obr.&nbsp;2&nbsp;— Statistiky servisu za zvolené období.<span class="d-only"> Výřez 1&nbsp;:&nbsp;1.</span></figcaption></figure>
+  </div>
+</section>
+
+<section class="sec" id="tarify" aria-labelledby="tarify-h">
+  <div class="wrap grid area-sec">
+    <div class="rail"><h2 id="tarify-h">Co je ve kterém tarifu</h2><a class="link arrow" href="/#cenik">Ceník a&nbsp;porovnání tarifů</a></div>
+    <div class="body">
+      <table class="pin tiers">
+        <caption class="sr-only">Dostupnost funkcí podle tarifu</caption>
+        <tbody><tr><th class="s" scope="row">Faktury, zálohové faktury, dobropisy</th><td class="w">QR platba, odeslání e-mailem, souhrnná faktura, více firem (IČO).</td><td class="t">všechny tarify</td></tr><tr><th class="s" scope="row">Pokladna a&nbsp;uzávěrky</th><td class="w">Víc pokladen, denní uzávěrka, export pohybů.</td><td class="t">všechny tarify</td></tr><tr><th class="s" scope="row">Statistiky a&nbsp;odměny týmu</th><td class="w">Obrat, náklady, zisk, marže, přehled techniků, PDF report.</td><td class="t">všechny tarify</td></tr><tr><th class="s" scope="row">Export do iDokladu a&nbsp;Fakturoidu</th><td class="w">Na váš účet a&nbsp;API klíč, běžné faktury po jedné.</td><td class="t">Business, Enterprise</td></tr><tr><th class="s" scope="row">Souhrnné statistiky za několik servisů</th><td class="w">Pro toho, kdo je členem víc samostatných servisů.</td><td class="t">Enterprise</td></tr></tbody>
+      </table>
+      <p class="small">Ve zkušebním období nejsou souhrnné statistiky za několik servisů.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="dalsi-h">
+  <div class="wrap">
+    <div class="grid head"><h2 id="dalsi-h">Další oblasti</h2></div>
+    <nav class="areas" aria-labelledby="dalsi-h"><a href="/funkce/zakazky"><strong>Zakázky a&nbsp;dokumenty</strong><span>Příjem, stavy, kontrola po opravě, reklamace, dokumenty.</span></a><a href="/funkce/komunikace"><strong>Komunikace se zákazníky</strong><span>Zákaznický portál, cenové nabídky, SMS, pravidla.</span></a><a href="/funkce/sklad"><strong>Sklad</strong><span>Díly na zakázky, objednávky, inventury, ceník.</span></a><a href="/funkce/pobocky"><strong>Tým a&nbsp;pobočky</strong><span>Oprávnění, PIN, pobočky, přesuny mezi nimi.</span></a><a href="/funkce"><strong>Přehled funkcí</strong><span>Všechny funkce podle oblastí a&nbsp;tarifů.</span></a></nav>
+  </div>
+</section>
+
+<!-- ============ ZÁVĚREČNÁ VÝZVA ============ -->
+<section class="sec final" aria-labelledby="final-h">
+  <div class="wrap grid">
+    <h2 id="final-h">Vyzkoušejte Jobi na vlastních zakázkách</h2>
+    <div class="r">
+      <p class="lead">Zkušební období trvá 30&nbsp;dní. Když si nebudete jistí, jestli Jobi pokryje to, co váš servis potřebuje, napište nám předem.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
+        <a class="btn btn-outline" href="mailto:info@appjobi.com?subject=Konzultace%20k%20Jobi">Domluvit konzultaci</a>
       </div>
-      <div class="footer-col">
-        <h2>Produkt</h2>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ============ PATIČKA (sdílená komponenta) ============ -->
+<footer class="site-foot" id="paticka">
+  <div class="wrap">
+    <div class="grid">
+      <div class="fb">
+        <a class="brand" href="/" aria-label="Jobi – domů">
+          <svg viewBox="0 0 260 260" aria-hidden="true" focusable="false"><g transform="scale(1,-1) translate(0,-260)"><path transform="translate(46.55,15.48)" fill="currentColor" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></g></svg>
+          <b>Jobi</b>
+        </a>
+        <p>Servisní systém pro opravy elektroniky.</p>
+        <p class="mail"><a class="link" href="mailto:info@appjobi.com">info@appjobi.com</a></p>
+      </div>
+      <nav class="col" aria-labelledby="pat-produkt">
+        <h2 id="pat-produkt">Produkt</h2>
         <a href="/funkce">Přehled funkcí</a>
         <a href="/funkce/zakazky">Zakázky</a>
         <a href="/funkce/komunikace">Komunikace</a>
         <a href="/funkce/fakturace">Fakturace</a>
         <a href="/funkce/sklad">Sklad</a>
-        <a href="/funkce/pobocky">Tým a pobočky</a>
-      </div>
-      <div class="footer-col">
-        <h2>Další informace</h2>
+        <a href="/funkce/pobocky">Tým a&nbsp;pobočky</a>
+      </nav>
+      <nav class="col col-wide" aria-labelledby="pat-dalsi">
+        <h2 id="pat-dalsi">Další informace</h2>
+        <a href="/#na-miru">Úpravy na míru</a>
         <a href="/integrace">Integrace</a>
         <a href="/#cenik">Ceník</a>
-        <a href="/#prechod">Migrace dat</a>
+        <a href="/#prechod">Přechod na Jobi</a>
         <a href="/bezpecnost">Bezpečnost dat</a>
         <a href="/novinky">Novinky</a>
-      </div>
-      <div class="footer-col">
-        <h2>Společnost</h2>
-        <a href="/o-nas">O nás</a>
+      </nav>
+      <nav class="col" aria-labelledby="pat-jobi">
+        <h2 id="pat-jobi">Jobi</h2>
+        <a href="/o-nas">O&nbsp;nás</a>
         <a href="/kontakt">Kontakt</a>
         <a href="/napoveda">Nápověda</a>
         <a href="/status">Stav služeb</a>
-      </div>
-      <div class="footer-bottom">
-        © 2026 Jobi · Provozovatel Alex Papillier, IČO 08902844 ·
-        <a href="/obchodni-podminky">Obchodní podmínky</a> ·
-        <a href="/ochrana-osobnich-udaju">Ochrana osobních údajů</a> ·
-        <a href="/zpracovani-udaju">Zpracování osobních údajů</a>
-      </div>
+      </nav>
     </div>
-  </footer>
+    <div class="legal mono">
+      <p><span>© 2026 Jobi</span> <span>Provozovatel Alex Papillier, IČO&nbsp;08902844</span></p>
+      <nav aria-label="Právní dokumenty">
+        <a href="/obchodni-podminky">Obchodní podmínky</a>
+        <a href="/ochrana-osobnich-udaju">Ochrana osobních údajů</a>
+        <a href="/zpracovani-udaju">Zpracování osobních údajů</a>
+      </nav>
+    </div>
+  </div>
+</footer>
 
-  <script src="/app.js?v=202612061800"></script>
 </body>
 </html>

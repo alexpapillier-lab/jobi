@@ -1,107 +1,226 @@
 <!DOCTYPE html>
 <html lang="cs">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Komunikace se zákazníky a automatizace | Jobi</title>
-  <meta name="description" content="Obousměrné SMS, automatické zprávy při změně stavu, žádosti o recenze a zákaznický portál s online schválením nabídky. Komunikace se zákazníky v Jobi." />
-  <link rel="canonical" href="https://appjobi.com/funkce/komunikace" />
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Jobi" />
-  <meta property="og:locale" content="cs_CZ" />
-  <meta property="og:url" content="https://appjobi.com/funkce/komunikace" />
-  <meta property="og:title" content="Komunikace se zákazníky a automatizace | Jobi" />
-  <meta property="og:description" content="Obousměrné SMS, automatické zprávy při změně stavu, žádosti o recenze a zákaznický portál s online schválením nabídky. Komunikace se zákazníky v Jobi." />
-  <meta property="og:image" content="https://appjobi.com/img/og.png" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/site.css?v=202612061800" />
-  <link rel="stylesheet" href="/funkce/funkce-pages.css?v=1" />
+  <meta name="description" content="Obousměrné SMS, automatické zprávy při změně stavu, žádosti o recenze a zákaznický portál s online schválením nabídky. Komunikace se zákazníky v Jobi.">
+  <link rel="canonical" href="https://appjobi.com/funkce/komunikace">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Jobi">
+  <meta property="og:locale" content="cs_CZ">
+  <meta property="og:url" content="https://appjobi.com/funkce/komunikace">
+  <meta property="og:title" content="Komunikace se zákazníky a automatizace | Jobi">
+  <meta property="og:description" content="Obousměrné SMS, automatické zprávy při změně stavu, žádosti o recenze a zákaznický portál s online schválením nabídky. Komunikace se zákazníky v Jobi.">
+  <meta property="og:image" content="https://appjobi.com/img/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/kalibr.css?v=202612062001">
+  <link rel="stylesheet" href="/kalibr-pages.css?v=202612062200">
   <script type="application/ld+json">
   {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Jobi", "item": "https://appjobi.com/"}, {"@type": "ListItem", "position": 2, "name": "Funkce", "item": "https://appjobi.com/funkce"}, {"@type": "ListItem", "position": 3, "name": "Komunikace", "item": "https://appjobi.com/funkce/komunikace"}]}
   </script>
+  <script src="/app.js?v=202612062001" defer></script>
 </head>
 <body>
-  <a href="#obsah" class="skip-link">Přeskočit na obsah</a>
+<a class="skip" href="#obsah">Přeskočit na obsah</a>
 
-  <!-- SDÍLENÁ HLAVIČKA – stejný blok použijí všechny podstránky -->
-  <header class="site-header" id="site-header">
-    <div class="site-header-inner">
-      <a href="/" class="site-logo" aria-label="Jobi – domů">
-        <img src="/logo.svg" alt="" width="30" height="30" />
-        <span>Jobi</span>
+<!-- ============ HLAVIČKA (sdílená komponenta) ============ -->
+<header class="nav" id="hlavicka">
+  <div class="wrap nav-in">
+    <div class="brand-box">
+      <a class="brand" href="/" aria-label="Jobi – domů">
+        <svg viewBox="0 0 260 260" aria-hidden="true" focusable="false"><g transform="scale(1,-1) translate(0,-260)"><path transform="translate(46.55,15.48)" fill="currentColor" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></g></svg>
+        <b>Jobi</b>
       </a>
-      <nav class="nav-links" id="nav-links" aria-label="Hlavní navigace">
-        <a href="/funkce" aria-current="page">Funkce</a>
-        <a href="/#integrace">Integrace</a>
-        <a href="/#cenik">Ceník</a>
-        <a href="/napoveda">Nápověda</a>
-      </nav>
-      <div class="nav-actions">
-        <a href="/servis/" class="nav-login">Přihlásit se</a>
-        <a href="/servis/" class="btn btn-primary btn-sm">Vyzkoušet zdarma</a>
-      </div>
-      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Otevřít menu">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
-      </button>
+      <span class="brand-tag mono">servisní systém pro opravy elektroniky</span>
     </div>
-  </header>
+    <nav class="nav-links" aria-label="Hlavní navigace">
+      <a href="/funkce" aria-current="true">Funkce</a>
+      <a href="/#na-miru">Úpravy na míru</a>
+      <a href="/#cenik">Ceník</a>
+      <a href="/#prechod">Přechod na Jobi</a>
+      <a href="/o-nas">O&nbsp;nás</a>
+    </nav>
+    <div class="nav-act">
+      <a class="nav-login" href="/servis/">Přihlásit se</a>
+      <a class="btn btn-primary btn-sm" href="/servis/?registrace=1"><span class="cta-long">Vyzkoušet zdarma</span><span class="cta-short">Vyzkoušet</span></a>
+      <details class="menu" id="menu">
+        <summary class="menu-btn"><span class="t-open">Menu</span><span class="t-close">Zavřít</span></summary>
+        <div class="menu-sheet">
+          <nav aria-label="Hlavní navigace">
+            <a href="/funkce" aria-current="true">Funkce</a>
+            <a href="/#na-miru">Úpravy na míru</a>
+            <a href="/#cenik">Ceník</a>
+            <a href="/#prechod">Přechod na Jobi</a>
+            <a href="/o-nas">O&nbsp;nás</a>
+            <a href="/servis/">Přihlásit se</a>
+          </nav>
+          <div class="menu-foot">
+            <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
+            <a class="btn btn-outline" href="mailto:info@appjobi.com?subject=Konzultace%20k%20Jobi">Domluvit konzultaci</a>
+            <p class="mono">servisní systém pro opravy elektroniky</p>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</header>
 
-  <main id="obsah">
-    <section class="page-hero"><div class="wrap">
-      <nav class="crumbs" aria-label="Drobečková navigace"><a href="/">Jobi</a> / <a href="/funkce">Funkce</a> / <span>Komunikace</span></nav>
-      <p class="eyebrow">Komunikace a automatizace</p><h1>Komunikace se zákazníky a automatizace</h1><p class="lead">Zákazník dostává informace sám, stav opravy sleduje online a nabídku schválí z telefonu. Vám ubývá telefonátů a ručního psaní zpráv.</p>
-      <div class="hero-actions"><a href="/servis/" class="btn btn-primary">Vyzkoušet zdarma</a><a href="mailto:info@appjobi.com" class="btn btn-ghost">Zeptat se na funkci</a></div>
-    </div></section>
-    <section class="section"><div class="wrap">
-<div class="split"><div class="split-text"><p class="eyebrow">Zákaznický portál</p><h2>Zákazník vidí stav opravy bez telefonování</h2><p>K zakázce patří odkaz, který zákazník otevře v telefonu. Nemusí se přihlašovat.</p><ul><li>Stav opravy a fotografie z příjmu</li><li>Online schválení cenové nabídky</li><li>Digitální podpis převzetí zařízení</li><li>Odkaz se posílá v SMS</li></ul></div><div class="shot shot-phone"><img src="/img/portal-mobil.png" alt="Zákaznický portál na telefonu se stavem zakázky a cenovou nabídkou" width="416" height="900" loading="lazy" /></div></div><div class="wrap-narrow-block"><div class="split-text"><p class="eyebrow">SMS a e-maily</p><h2>Zprávy zákazníkům přímo z Jobi</h2><p>S zákazníkem si píšete v aplikaci, odpovědi se ukládají k zakázce. Počet SMS v měsíci určuje tarif, další balíčky jsou za příplatek.</p><ul><li>Obousměrná SMS komunikace</li><li>Automatické SMS a e-maily při změně stavu zakázky</li><li>Žádost o recenzi po vydání zařízení</li><li>Zprávy se řadí k zákazníkovi a zakázce</li></ul></div></div><div class="wrap-narrow-block"><div class="split-text"><p class="eyebrow">Automatizace</p><h2>Pravidla, která udělají rutinu za vás</h2><p>V nastavení určíte, co se má stát, když se zakázka dostane do určitého stavu. Jobi pak sám pošle zprávu nebo provede další krok.</p><ul><li>Automatizace servisních procesů podle stavu zakázky</li><li>Automatické účtování poplatků, například skladného</li><li>Automatická žádost o recenzi</li><li>Pravidla si nastavujete sami a můžete je kdykoli upravit</li></ul></div></div><div class="wrap-narrow-block"><div class="split-text"><p class="eyebrow">Interní komunikace</p><h2>Týmový chat v Jobi</h2><p>Zaměstnanci si píšou v aplikaci a nemusí používat další nástroj.</p><ul><li>Týmový chat servisu</li><li>Kanály poboček a soukromé zprávy</li><li>Odkazování na zakázky v chatu</li></ul></div></div><div class="spacer"></div><div class="section-head"><p class="eyebrow">Další funkce</p><h2>Dobré vědět</h2></div><div class="extras"><div class="extra"><h3>Co určuje tarif</h3><ul><li>Počet SMS za měsíc závisí na tarifu, další SMS balíčky jsou za příplatek</li><li>Podrobnosti najdete v <a href="/#cenik">ceníku</a></li></ul></div><div class="extra"><h3>Související</h3><ul><li><a href="/funkce/zakazky">Zakázky a dokumenty</a></li><li><a href="/funkce/fakturace">Fakturace a pokladna</a></li></ul></div></div>
-    </div></section>
-<section class="section section-alt"><div class="wrap"><div class="section-head"><p class="eyebrow">Další oblasti</p><h2>Prohlédněte si i ostatní funkce</h2></div><div class="related"><a href="/funkce/zakazky"><strong>Zakázky a dokumenty</strong><span>Příjem, stavy, reklamace, tisk.</span></a><a href="/funkce/fakturace"><strong>Fakturace a pokladna</strong><span>Faktury, QR platby, statistiky.</span></a><a href="/funkce/sklad"><strong>Sklad</strong><span>Díly, objednávky, inventury.</span></a><a href="/funkce/pobocky"><strong>Tým a pobočky</strong><span>Oprávnění, přesuny, zásilky.</span></a><a href="/funkce"><strong>Přehled všech funkcí</strong><span>Kompletní katalog podle oblastí.</span></a></div></div></section><section class="section cta-final"><div class="wrap"><h2>Vyzkoušejte Jobi ve svém servisu.</h2><p>Prvních 30&nbsp;dní zdarma. Jobi běží v prohlížeči.</p><div class="hero-actions"><a href="/servis/" class="btn btn-primary">Vyzkoušet zdarma</a><a href="mailto:info@appjobi.com" class="btn btn-ghost">Napsat nám</a></div></div></section>  </main>
+<main id="obsah" tabindex="-1">
 
-  <!-- SDÍLENÁ PATIČKA – stejný blok použijí všechny podstránky -->
-  <footer class="site-footer">
-    <div class="footer-inner">
-      <div class="footer-brand">
-        <a href="/" class="site-logo" aria-label="Jobi – domů"><img src="/logo.svg" alt="" width="30" height="30" /><span>Jobi</span></a>
-        <p>Servisní software pro opravy elektroniky.</p>
+<section class="ph" aria-labelledby="ph-h">
+  <div class="wrap">
+    <nav class="crumbs mono" aria-label="Drobečková navigace"><ol><li><a href="/">Jobi</a></li><li><a href="/funkce">Funkce</a></li><li><span aria-current="page">Komunikace</span></li></ol></nav>
+    <h1 id="ph-h">Komunikace se zákazníky</h1>
+    <p class="kicker">Zákaznický portál, SMS, e-maily a&nbsp;pravidla podle stavu zakázky</p>
+    <p class="lead">Zákazník v&nbsp;zákaznickém portálu vidí termín, cenovou nabídku a&nbsp;fotografie a&nbsp;nabídku schválí z&nbsp;telefonu. Zprávy při změně stavu posílá Jobi podle pravidel, která si nastavíte.</p>
+    <div class="actions">
+      <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet zdarma</a>
+      <a class="btn btn-outline" href="mailto:info@appjobi.com?subject=Dotaz%20k%20funkc%C3%ADm%20Jobi">Zeptat se na funkci</a>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="portal" aria-labelledby="portal-h">
+  <div class="wrap grid area-sec">
+    <div class="rail"><span class="mono">01 / 05</span><h2 id="portal-h">Zákaznický portál: nabídku zákazník schválí z&nbsp;telefonu</h2></div>
+    <div class="body">
+      <p>Ke každé zakázce patří odkaz s&nbsp;omezenou platností. Zákazník ho otevře v&nbsp;telefonu a&nbsp;nemusí se přihlašovat. Vidí v&nbsp;něm datum přijetí, předpokládané dokončení, na které pobočce zařízení je, požadovanou opravu, odhad ceny a&nbsp;fotografie z&nbsp;příjmu a&nbsp;diagnostiky.</p><p>Interní stavy zakázky portál neukazuje. Co zákazník uvidí, určují údaje u&nbsp;zakázky.</p>
+      <ul class="pts-list"><li>Cenová nabídka jako rozpis položek: zákazník ji schválí nebo zamítne a&nbsp;rozhodnutí se uloží i&nbsp;s&nbsp;časem</li><li>Schválené položky převedete jedním tlačítkem do provedených oprav</li><li>Cena s&nbsp;QR platbou</li><li>Podpis převzetí do opravy prstem nebo myší</li><li>Odkaz zkopírujete, nebo ho zákazníkovi pošlete v&nbsp;SMS</li></ul>
+    </div>
+    <figure class="stage duo bleed area-fig"><div class="shot"><div class="break frame"><div class="crop cr-nabidka-a"><picture><source type="image/webp" srcset="/img/vyrez-detail-nabidka-ceka.webp 1x, /img/vyrez-detail-nabidka-ceka@2x.webp 2x"><img src="/img/vyrez-detail-nabidka-ceka.png" width="1042" height="148" alt="Cenová nabídka v detailu zakázky: čeká na schválení, odeslána 5. 9. ve 12:16, výměna displeje a diagnostika, celkem 7 340 Kč" loading="lazy" decoding="async"></picture></div><div class="gap" aria-hidden="true">···</div><div class="crop cr-nabidka-b"><picture><source type="image/webp" srcset="/img/vyrez-detail-nabidka-ceka.webp 1x, /img/vyrez-detail-nabidka-ceka@2x.webp 2x"><img src="/img/vyrez-detail-nabidka-ceka.png" width="1042" height="148" alt="" loading="lazy" decoding="async"></picture></div></div></div><div class="shot phone"><div class="crop cr-portal"><picture><source type="image/webp" srcset="/img/portal-mobil-nabidka.webp"><img src="/img/portal-mobil-nabidka.png" width="1170" height="2532" alt="Zákaznický portál na telefonu: cenová nabídka 7 340 Kč s tlačítky Schválit opravu a Nesouhlasím" loading="lazy" decoding="async"></picture></div></div><figcaption class="mono">obr.&nbsp;1&nbsp;— Cenová nabídka v&nbsp;detailu zakázky<span class="d-only"> (1&nbsp;:&nbsp;1, střed řádku vynechán)</span> a&nbsp;stejná nabídka v&nbsp;zákaznickém portálu na telefonu<span class="d-only"> (0,77&nbsp;:&nbsp;1)</span>. Skutečná aplikace, demo servis.</figcaption></figure>
+  </div>
+</section>
+
+<section class="sec" id="zpravy" aria-labelledby="zpravy-h">
+  <div class="wrap grid area-sec">
+    <div class="rail"><span class="mono">02 / 05</span><h2 id="zpravy-h">SMS a&nbsp;e-maily přímo z&nbsp;Jobi</h2></div>
+    <div class="body">
+      <p>Se zákazníkem si píšete přímo v&nbsp;Jobi. Odpověď na SMS se uloží k&nbsp;zakázce, ne do telefonu technika.</p>
+      <ul class="pts-list"><li>Obousměrné SMS u&nbsp;zákazníka a&nbsp;zakázky</li><li>E-maily s&nbsp;odkazem do zákaznického portálu</li><li>Zpráva do 160 znaků bez diakritiky je jedna SMS, s&nbsp;diakritikou do 70 znaků. Delší zpráva se počítá jako víc SMS</li></ul>
+      <p class="small">SMS jsou v&nbsp;ceně tarifů Business (300 měsíčně) a&nbsp;Enterprise (600 měsíčně), ve Starteru se dokupují. Ve zkušebním období SMS nejsou. E-maily odesílá Jobi ve všech tarifech.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="pravidla" aria-labelledby="pravidla-h">
+  <div class="wrap grid area-sec">
+    <div class="rail"><span class="mono">03 / 05</span><h2 id="pravidla-h">Pravidla podle stavu zakázky</h2></div>
+    <div class="body">
+      <p>V&nbsp;nastavení určíte, co se má stát, když zakázka přejde do určitého stavu nebo v&nbsp;něm zůstane příliš dlouho. Jobi pošle SMS nebo e-mail, připíše poplatek, třeba skladné, nebo po vydání požádá o&nbsp;recenzi.</p>
+      <ul class="pts-list"><li>Podmínky a&nbsp;šablony zpráv s&nbsp;proměnnými, včetně odkazu do portálu</li><li>Upomínka, když zařízení čeká na vyzvednutí déle, než si nastavíte</li><li>Poplatek za každý den, například skladné</li><li>Žádost o&nbsp;recenzi přes SMS, jinak e-mailem. Mezi žádostmi je odstup a&nbsp;zákazník je může odmítnout</li><li>U&nbsp;jednotlivého zákazníka žádosti o&nbsp;recenzi vypnete</li></ul>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="kontakty" aria-labelledby="kontakty-h">
+  <div class="wrap grid area-sec">
+    <div class="rail"><span class="mono">04 / 05</span><h2 id="kontakty-h">Zákazníci v&nbsp;kontaktech telefonu</h2></div>
+    <div class="body">
+      <p>Zákazníky z&nbsp;Jobi máte v&nbsp;Kontaktech na iPhonu i&nbsp;na Androidu. Adresář je jen pro čtení: mění se v&nbsp;Jobi a&nbsp;telefon si změny načte sám. V&nbsp;poznámce u&nbsp;kontaktu je až deset posledních zakázek.</p>
+      <ul class="pts-list"><li>Na iPhonu přes konfigurační profil nebo ručně přidaný účet CardDAV, na Androidu přes aplikaci DAVx⁵</li><li>Přístup si zapne každý člen týmu sám, heslo k&nbsp;němu vygeneruje Jobi</li><li>Člen týmu vidí jen zákazníky z&nbsp;poboček, ke kterým má přístup</li></ul>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="chat" aria-labelledby="chat-h">
+  <div class="wrap grid area-sec">
+    <div class="rail"><span class="mono">05 / 05</span><h2 id="chat-h">Týmový chat</h2></div>
+    <div class="body">
+      <p>Tým se domlouvá přímo v&nbsp;Jobi. Zmínka zakázky v&nbsp;chatu otevře její detail. Chat zapíná správce v&nbsp;nastavení.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="tarify" aria-labelledby="tarify-h">
+  <div class="wrap grid area-sec">
+    <div class="rail"><h2 id="tarify-h">Co je ve kterém tarifu</h2><a class="link arrow" href="/#cenik">Ceník a&nbsp;porovnání tarifů</a></div>
+    <div class="body">
+      <table class="pin tiers">
+        <caption class="sr-only">Dostupnost funkcí podle tarifu</caption>
+        <tbody><tr><th class="s" scope="row">Zákaznický portál a&nbsp;cenové nabídky</th><td class="w">Odkaz bez přihlášení, schválení nabídky, cena s&nbsp;QR platbou, fotografie.</td><td class="t">všechny tarify</td></tr><tr><th class="s" scope="row">E-maily a&nbsp;pravidla podle stavu</th><td class="w">Zprávy, upomínky, poplatky, žádosti o&nbsp;recenzi e-mailem.</td><td class="t">všechny tarify</td></tr><tr><th class="s" scope="row">SMS</th><td class="w">Obousměrné SMS, SMS v&nbsp;pravidlech a&nbsp;žádostech o&nbsp;recenzi. Business 300, Enterprise 600 SMS měsíčně, Starter dokupuje 199 Kč za 100 SMS.</td><td class="t">Business, Enterprise; Starter s&nbsp;dokupem</td></tr><tr><th class="s" scope="row">Kontakty v&nbsp;telefonu</th><td class="w">Adresář zákazníků pro iPhone a&nbsp;Android, jen pro čtení.</td><td class="t">všechny tarify</td></tr><tr><th class="s" scope="row">Týmový chat</th><td class="w">Chat s&nbsp;odkazy na zakázky.</td><td class="t">všechny tarify</td></tr></tbody>
+      </table>
+      <p class="small">Ve zkušebním období SMS nejsou.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="dalsi-h">
+  <div class="wrap">
+    <div class="grid head"><h2 id="dalsi-h">Další oblasti</h2></div>
+    <nav class="areas" aria-labelledby="dalsi-h"><a href="/funkce/zakazky"><strong>Zakázky a&nbsp;dokumenty</strong><span>Příjem, stavy, kontrola po opravě, reklamace, dokumenty.</span></a><a href="/funkce/fakturace"><strong>Fakturace a&nbsp;pokladna</strong><span>Faktury, QR platby, pokladna, statistiky.</span></a><a href="/funkce/sklad"><strong>Sklad</strong><span>Díly na zakázky, objednávky, inventury, ceník.</span></a><a href="/funkce/pobocky"><strong>Tým a&nbsp;pobočky</strong><span>Oprávnění, PIN, pobočky, přesuny mezi nimi.</span></a><a href="/funkce"><strong>Přehled funkcí</strong><span>Všechny funkce podle oblastí a&nbsp;tarifů.</span></a></nav>
+  </div>
+</section>
+
+<!-- ============ ZÁVĚREČNÁ VÝZVA ============ -->
+<section class="sec final" aria-labelledby="final-h">
+  <div class="wrap grid">
+    <h2 id="final-h">Vyzkoušejte Jobi na vlastních zakázkách</h2>
+    <div class="r">
+      <p class="lead">Zkušební období trvá 30&nbsp;dní. Když si nebudete jistí, jestli Jobi pokryje to, co váš servis potřebuje, napište nám předem.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
+        <a class="btn btn-outline" href="mailto:info@appjobi.com?subject=Konzultace%20k%20Jobi">Domluvit konzultaci</a>
       </div>
-      <div class="footer-col">
-        <h2>Produkt</h2>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ============ PATIČKA (sdílená komponenta) ============ -->
+<footer class="site-foot" id="paticka">
+  <div class="wrap">
+    <div class="grid">
+      <div class="fb">
+        <a class="brand" href="/" aria-label="Jobi – domů">
+          <svg viewBox="0 0 260 260" aria-hidden="true" focusable="false"><g transform="scale(1,-1) translate(0,-260)"><path transform="translate(46.55,15.48)" fill="currentColor" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></g></svg>
+          <b>Jobi</b>
+        </a>
+        <p>Servisní systém pro opravy elektroniky.</p>
+        <p class="mail"><a class="link" href="mailto:info@appjobi.com">info@appjobi.com</a></p>
+      </div>
+      <nav class="col" aria-labelledby="pat-produkt">
+        <h2 id="pat-produkt">Produkt</h2>
         <a href="/funkce">Přehled funkcí</a>
         <a href="/funkce/zakazky">Zakázky</a>
         <a href="/funkce/komunikace">Komunikace</a>
         <a href="/funkce/fakturace">Fakturace</a>
         <a href="/funkce/sklad">Sklad</a>
-        <a href="/funkce/pobocky">Tým a pobočky</a>
-      </div>
-      <div class="footer-col">
-        <h2>Další informace</h2>
+        <a href="/funkce/pobocky">Tým a&nbsp;pobočky</a>
+      </nav>
+      <nav class="col col-wide" aria-labelledby="pat-dalsi">
+        <h2 id="pat-dalsi">Další informace</h2>
+        <a href="/#na-miru">Úpravy na míru</a>
         <a href="/integrace">Integrace</a>
         <a href="/#cenik">Ceník</a>
-        <a href="/#prechod">Migrace dat</a>
+        <a href="/#prechod">Přechod na Jobi</a>
         <a href="/bezpecnost">Bezpečnost dat</a>
         <a href="/novinky">Novinky</a>
-      </div>
-      <div class="footer-col">
-        <h2>Společnost</h2>
-        <a href="/o-nas">O nás</a>
+      </nav>
+      <nav class="col" aria-labelledby="pat-jobi">
+        <h2 id="pat-jobi">Jobi</h2>
+        <a href="/o-nas">O&nbsp;nás</a>
         <a href="/kontakt">Kontakt</a>
         <a href="/napoveda">Nápověda</a>
         <a href="/status">Stav služeb</a>
-      </div>
-      <div class="footer-bottom">
-        © 2026 Jobi · Provozovatel Alex Papillier, IČO 08902844 ·
-        <a href="/obchodni-podminky">Obchodní podmínky</a> ·
-        <a href="/ochrana-osobnich-udaju">Ochrana osobních údajů</a> ·
-        <a href="/zpracovani-udaju">Zpracování osobních údajů</a>
-      </div>
+      </nav>
     </div>
-  </footer>
+    <div class="legal mono">
+      <p><span>© 2026 Jobi</span> <span>Provozovatel Alex Papillier, IČO&nbsp;08902844</span></p>
+      <nav aria-label="Právní dokumenty">
+        <a href="/obchodni-podminky">Obchodní podmínky</a>
+        <a href="/ochrana-osobnich-udaju">Ochrana osobních údajů</a>
+        <a href="/zpracovani-udaju">Zpracování osobních údajů</a>
+      </nav>
+    </div>
+  </div>
+</footer>
 
-  <script src="/app.js?v=202612061800"></script>
 </body>
 </html>
