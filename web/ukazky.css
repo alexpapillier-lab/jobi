@@ -26,7 +26,7 @@
 .jd-side i.on { background: rgba(37,99,235,.10); box-shadow: inset 0 0 0 1px rgba(37,99,235,.25); }
 .jd-side i.on::after { background: var(--jd-accent); }
 
-.jd-main { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 16px 16px 0; }
+.jd-main { position: relative; flex: 1; min-width: 0; container-type: inline-size; display: flex; flex-direction: column; padding: 16px 16px 0; }
 .jd-top { display: flex; align-items: center; gap: 10px; }
 .jd-title { margin-right: auto; font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
 .jd-view { display: inline-flex; padding: 2px; border-radius: 9px; background: rgba(17,24,39,.06); }
@@ -85,13 +85,23 @@
   .jd-list[data-mode="seznam"] .jd-card { flex-direction: row; align-items: center; border-radius: 10px; border-left: 6px solid var(--c); }
   .jd-list[data-mode="seznam"] .jd-h { flex: none; padding: 0 0 0 10px; background: none; border: 0; }
   .jd-list[data-mode="seznam"] .jd-h span { display: none; }
-  .jd-list[data-mode="seznam"] .jd-b { flex: 0 1 165px; padding: 0 0 0 8px; }
+  .jd-list[data-mode="seznam"] .jd-b { flex: none; padding: 0 0 0 8px; }
+  .jd-list[data-mode="seznam"] .jd-who span { overflow: visible; }
   .jd-list[data-mode="seznam"] .jd-print { display: none; }
   .jd-list[data-mode="seznam"] .jd-ico { display: none; }
   .jd-list[data-mode="seznam"] .jd-rep { flex: 1; min-width: 0; margin: 0 0 0 6px; color: var(--jd-muted); }
   .jd-list[data-mode="seznam"] .jd-f { flex: none; margin: 0; padding: 6px 8px 6px 6px; border: 0; }
   .jd-list[data-mode="seznam"] .jd-sel { flex-basis: 132px; width: 132px; }
   .jd-list[data-mode="seznam"] .jd-price { order: -1; margin-right: 4px; }
+}
+
+/* úzký seznam (menší okna): místo zkrácených textů skrýt opravu a cenu, štítky zůstanou celé */
+@container (max-width: 660px) {
+  .jd-list[data-mode="seznam"] .jd-rep { display: none; }
+  .jd-list[data-mode="seznam"] .jd-f { margin-left: auto; }
+}
+@container (max-width: 530px) {
+  .jd-list[data-mode="seznam"] .jd-price { display: none; }
 }
 
 /* popisek pod ukázkou (jen s JS) */
