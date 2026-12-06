@@ -1,180 +1,254 @@
 <!DOCTYPE html>
 <html lang="cs">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Zpracování osobních údajů (zpracovatelská smlouva) | Jobi</title>
-  <meta name="robots" content="index,follow" />
-  <link rel="canonical" href="https://appjobi.com/zpracovani-udaju" />
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Jobi" />
-  <meta property="og:locale" content="cs_CZ" />
-  <meta property="og:title" content="Zpracování osobních údajů (zpracovatelská smlouva) | Jobi" />
-  <meta property="og:description" content="Zpracovatelská smlouva podle GDPR mezi servisem a poskytovatelem Jobi." />
-  <meta property="og:url" content="https://appjobi.com/zpracovani-udaju" />
-  <meta property="og:image" content="https://appjobi.com/img/og.png" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-  <meta name="description" content="Zpracovatelská smlouva podle GDPR mezi servisem a poskytovatelem Jobi." />
-  <link rel="icon" href="/favicon.svg" />
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-
-  <style>
-    :root {
-      --bg: #0b0d14; --panel: #12151f; --border: rgba(255,255,255,0.08);
-      --text: #e8eaf2; --muted: rgba(232,234,242,0.6); --accent: #5b7cff;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; background: var(--bg); color: var(--text);
-      font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-      line-height: 1.7; font-size: 16px;
-    }
-    .wrap { max-width: 780px; margin: 0 auto; padding: 40px 20px 80px; }
-    .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 40px; flex-wrap: wrap; }
-    .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 700; }
-    .brand img { width: 26px; height: 26px; }
-    .top nav { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.9rem; }
-    .top nav a { color: var(--muted); text-decoration: none; }
-    .top nav a:hover, .top nav a[aria-current] { color: var(--text); }
-    h1 { font-size: 1.9rem; line-height: 1.25; margin: 0 0 8px; }
-    .lead { color: var(--muted); margin: 0 0 8px; }
-    .updated { color: var(--muted); font-size: 0.85rem; margin: 0 0 32px; }
-    h2 { font-size: 1.15rem; margin: 36px 0 10px; }
-    h3 { font-size: 1rem; margin: 24px 0 8px; }
-    p, li { color: rgba(232,234,242,0.88); }
-    ul, ol { padding-left: 22px; }
-    li { margin-bottom: 6px; }
-    a { color: var(--accent); }
-    table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 0.92rem; }
-    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
-    th { color: var(--muted); font-weight: 600; }
-    .box { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; margin: 20px 0; }
-    .todo { border-color: rgba(250,204,21,0.4); background: rgba(250,204,21,0.07); }
-    footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.85rem; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-    footer a { color: var(--muted); }
-  </style>
+  <meta name="description" content="Zpracovatelská smlouva podle GDPR mezi servisem a poskytovatelem Jobi.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://appjobi.com/zpracovani-udaju">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Jobi">
+  <meta property="og:locale" content="cs_CZ">
+  <meta property="og:url" content="https://appjobi.com/zpracovani-udaju">
+  <meta property="og:title" content="Zpracování osobních údajů (zpracovatelská smlouva) | Jobi">
+  <meta property="og:description" content="Zpracovatelská smlouva podle GDPR mezi servisem a poskytovatelem Jobi.">
+  <meta property="og:image" content="https://appjobi.com/img/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <!-- Písma jsou vlastní soubory ve /fonts, web nenačítá nic z cizích serverů. -->
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/kalibr.css?v=202612062001">
+  <link rel="stylesheet" href="/kalibr-pages-b.css?v=202612062200">
+  <script src="/app.js?v=202612062001" defer></script>
 </head>
 <body>
-  <div class="wrap">
+<a class="skip" href="#obsah">Přeskočit na obsah</a>
 
-    <div class="top">
-      <a class="brand" href="/"><img src="logo.svg" alt="" width="26" height="26" />Jobi</a>
-      <nav>
-        <a href="/obchodni-podminky">Obchodní podmínky</a>
-        <a href="/zpracovani-udaju" aria-current="page">Zpracování osobních údajů</a>
-        <a href="/ochrana-osobnich-udaju">Ochrana osobních údajů</a>
-        <a href="/napoveda">Nápověda</a>
-        <a href="/#cenik">Ceník</a>
-      </nav>
+<!-- ============ HLAVIČKA (sdílená komponenta) ============ -->
+<header class="nav" id="hlavicka">
+  <div class="wrap nav-in">
+    <div class="brand-box">
+      <a class="brand" href="/" aria-label="Jobi – domů">
+        <svg viewBox="0 0 260 260" aria-hidden="true" focusable="false"><g transform="scale(1,-1) translate(0,-260)"><path transform="translate(46.55,15.48)" fill="currentColor" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></g></svg>
+        <b>Jobi</b>
+      </a>
+      <span class="brand-tag mono">servisní systém pro opravy elektroniky</span>
     </div>
+    <nav class="nav-links" aria-label="Hlavní navigace">
+      <a href="/funkce">Funkce</a>
+      <a href="/#na-miru">Úpravy na míru</a>
+      <a href="/#cenik">Ceník</a>
+      <a href="/#prechod">Přechod na Jobi</a>
+      <a href="/o-nas">O&nbsp;nás</a>
+    </nav>
+    <div class="nav-act">
+      <a class="nav-login" href="/servis/">Přihlásit se</a>
+      <a class="btn btn-primary btn-sm" href="/servis/?registrace=1"><span class="cta-long">Vyzkoušet zdarma</span><span class="cta-short">Vyzkoušet</span></a>
+      <details class="menu" id="menu">
+        <summary class="menu-btn"><span class="t-open">Menu</span><span class="t-close">Zavřít</span></summary>
+        <div class="menu-sheet">
+          <nav aria-label="Hlavní navigace">
+            <a href="/funkce">Funkce</a>
+            <a href="/#na-miru">Úpravy na míru</a>
+            <a href="/#cenik">Ceník</a>
+            <a href="/#prechod">Přechod na Jobi</a>
+            <a href="/o-nas">O&nbsp;nás</a>
+            <a href="/servis/">Přihlásit se</a>
+          </nav>
+          <div class="menu-foot">
+            <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
+            <a class="btn btn-outline" href="mailto:info@appjobi.com?subject=Konzultace%20k%20Jobi">Domluvit konzultaci</a>
+            <p class="mono">servisní systém pro opravy elektroniky</p>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</header>
 
+<main id="obsah" tabindex="-1">
 
+<header class="page-head">
+  <div class="wrap">
+    <p class="mono eyebrow">Právní dokumenty</p>
     <h1>Zpracování osobních údajů</h1>
     <p class="lead">Zpracovatelská smlouva podle článku 28 GDPR. Je součástí obchodních podmínek
-      a uzavírá se automaticky se zřízením servisu v Jobi.</p>
-    <p class="updated">Účinné od 5. 12. 2026 · verze 1.0</p>
+      a&nbsp;uzavírá se automaticky se zřízením servisu v&nbsp;Jobi.</p>
+    <p class="mono meta">Účinné od 5. 12. 2026 · verze 1.0</p>
+  </div>
+</header>
 
-
-    <h2>1. Kdo je kdo</h2>
+<section class="sec" aria-label="Zpracování osobních údajů">
+  <div class="wrap grid">
+    <div class="rail">
+      <nav class="toc" aria-label="Obsah">
+        <span class="mono">Obsah</span>
+        <ol>
+          <li><a href="#kdo-je-kdo"><span class="n">01</span><span>Kdo je kdo</span></a></li>
+          <li><a href="#predmet-povaha-a-ucel"><span class="n">02</span><span>Předmět, povaha a&nbsp;účel</span></a></li>
+          <li><a href="#kategorie-subjektu-a-udaju"><span class="n">03</span><span>Kategorie subjektů a&nbsp;údajů</span></a></li>
+          <li><a href="#povinnosti-zpracovatele"><span class="n">04</span><span>Povinnosti zpracovatele</span></a></li>
+          <li><a href="#dalsi-zpracovatele"><span class="n">05</span><span>Další zpracovatelé</span></a></li>
+          <li><a href="#predavani-mimo-eu"><span class="n">06</span><span>Předávání mimo EU</span></a></li>
+          <li><a href="#zabezpeceni"><span class="n">07</span><span>Zabezpečení</span></a></li>
+          <li><a href="#kontrola"><span class="n">08</span><span>Kontrola</span></a></li>
+          <li><a href="#konec-zpracovani"><span class="n">09</span><span>Konec zpracování</span></a></li>
+          <li><a href="#kontakt"><span class="n">10</span><span>Kontakt</span></a></li>
+        </ol>
+      </nav>
+    </div>
+    <div class="body prose-body">
+      <div class="prose">
+<h2 id="kdo-je-kdo">1. Kdo je kdo</h2>
     <p><strong>Správcem</strong> je servis, který Jobi používá. Rozhoduje, čí údaje do aplikace
-      vloží a proč.</p>
+      vloží a&nbsp;proč.</p>
     <p><strong>Zpracovatelem</strong> je Alex Papillier, IČO 08902844, se sídlem Gagarinova 1785/68, 680 01 Boskovice,
-      zapsaný v živnostenském rejstříku, e-mail
+      zapsaný v&nbsp;živnostenském rejstříku, e-mail
       <a href="mailto:info@appjobi.com">info@appjobi.com</a>. Údaje zpracovává výhradně podle pokynů
-      správce, kterými se rozumí i používání aplikace jejími běžnými funkcemi.</p>
+      správce, kterými se rozumí i&nbsp;používání aplikace jejími běžnými funkcemi.</p>
 
-    <h2>2. Předmět, povaha a účel</h2>
+    <h2 id="predmet-povaha-a-ucel">2. Předmět, povaha a&nbsp;účel</h2>
     <p>Zpracování probíhá proto, aby správce mohl vést evidenci servisních zakázek: přijmout
-      zařízení, informovat zákazníka o průběhu, vystavit doklady a vést historii oprav.
-      Zpracování trvá po dobu smlouvy o užívání Jobi.</p>
+      zařízení, informovat zákazníka o&nbsp;průběhu, vystavit doklady a&nbsp;vést historii oprav.
+      Zpracování trvá po dobu smlouvy o&nbsp;užívání Jobi.</p>
 
-    <h2>3. Kategorie subjektů a údajů</h2>
+    <h2 id="kategorie-subjektu-a-udaju">3. Kategorie subjektů a&nbsp;údajů</h2>
     <table>
       <thead><tr><th>Koho se týkají</th><th>Jaké údaje</th></tr></thead>
       <tbody>
         <tr>
-          <td>Zákazníci servisu</td>
-          <td>jméno, telefon, e-mail, adresa, IČO a DIČ u firem, údaje o zařízení včetně
-            výrobního čísla a IMEI, popis závady, fotografie zařízení, podpis při převzetí,
-            historie oprav, doklady a platby, obsah SMS a e-mailů odeslaných z aplikace</td>
+          <td data-t="Koho se týkají">Zákazníci servisu</td>
+          <td data-t="Jaké údaje">jméno, telefon, e-mail, adresa, IČO a&nbsp;DIČ u&nbsp;firem, údaje o&nbsp;zařízení včetně
+            výrobního čísla a&nbsp;IMEI, popis závady, fotografie zařízení, podpis při převzetí,
+            historie oprav, doklady a&nbsp;platby, obsah SMS a&nbsp;e-mailů odeslaných z&nbsp;aplikace</td>
         </tr>
         <tr>
-          <td>Zaměstnanci a spolupracovníci správce</td>
-          <td>jméno nebo přezdívka, e-mail, profilová fotografie, role a oprávnění,
-            záznam o tom, kdo provedl kterou změnu</td>
+          <td data-t="Koho se týkají">Zaměstnanci a&nbsp;spolupracovníci správce</td>
+          <td data-t="Jaké údaje">jméno nebo přezdívka, e-mail, profilová fotografie, role a&nbsp;oprávnění,
+            záznam o&nbsp;tom, kdo provedl kterou změnu</td>
         </tr>
       </tbody>
     </table>
     <p>Zvláštní kategorie údajů podle článku 9 GDPR se do Jobi nevkládají. Pokud je tam správce
       přesto vloží, činí tak na vlastní odpovědnost.</p>
 
-    <h2>4. Povinnosti zpracovatele</h2>
+    <h2 id="povinnosti-zpracovatele">4. Povinnosti zpracovatele</h2>
     <ul>
       <li>Zpracovávat údaje jen podle doložených pokynů správce.</li>
-      <li>Zavázat mlčenlivostí každého, kdo má k údajům přístup.</li>
-      <li>Přijmout přiměřená technická a organizační opatření (viz článek 7).</li>
-      <li>Být správci nápomocen při odpovídání na žádosti subjektů údajů a při posouzení vlivu.</li>
+      <li>Zavázat mlčenlivostí každého, kdo má k&nbsp;údajům přístup.</li>
+      <li>Přijmout přiměřená technická a&nbsp;organizační opatření (viz článek 7).</li>
+      <li>Být správci nápomocen při odpovídání na žádosti subjektů údajů a&nbsp;při posouzení vlivu.</li>
       <li>Ohlásit správci porušení zabezpečení bez zbytečného odkladu, nejpozději do 48&nbsp;hodin
-        od zjištění, a poskytnout informace potřebné pro ohlášení dozorovému úřadu.</li>
+        od zjištění, a&nbsp;poskytnout informace potřebné pro ohlášení dozorovému úřadu.</li>
       <li>Po skončení smlouvy údaje na pokyn správce vrátit nebo smazat, viz článek 9.</li>
     </ul>
 
-    <h2>5. Další zpracovatelé</h2>
-    <p>Správce dává obecné svolení k zapojení dalších zpracovatelů. Zpracovatel je zavazuje
-      stejnými povinnostmi a odpovídá za jejich činnost. Aktuální seznam:</p>
+    <h2 id="dalsi-zpracovatele">5. Další zpracovatelé</h2>
+    <p>Správce dává obecné svolení k&nbsp;zapojení dalších zpracovatelů. Zpracovatel je zavazuje
+      stejnými povinnostmi a&nbsp;odpovídá za jejich činnost. Aktuální seznam:</p>
     <table>
-      <thead><tr><th>Kdo</th><th>K čemu</th><th>Kde jsou data</th></tr></thead>
+      <thead><tr><th>Kdo</th><th>K&nbsp;čemu</th><th>Kde jsou data</th></tr></thead>
       <tbody>
-        <tr><td>Supabase</td><td>databáze, přihlašování, úložiště fotografií</td><td>Evropská unie (Irsko)</td></tr>
-        <tr><td>Cloudflare</td><td>provoz webu a webové verze aplikace</td><td>EU a další (síť CDN)</td></tr>
-        <tr><td>Twilio</td><td>odesílání a příjem SMS</td><td>USA (standardní smluvní doložky)</td></tr>
-        <tr><td>Resend</td><td>odesílání e-mailů z aplikace</td><td>USA (standardní smluvní doložky)</td></tr>
+        <tr><td data-t="Kdo">Supabase</td><td data-t="K čemu">databáze, přihlašování, úložiště fotografií</td><td data-t="Kde jsou data">Evropská unie (Irsko)</td></tr>
+        <tr><td data-t="Kdo">Cloudflare</td><td data-t="K čemu">provoz webu a&nbsp;webové verze aplikace</td><td data-t="Kde jsou data">EU a&nbsp;další (síť CDN)</td></tr>
+        <tr><td data-t="Kdo">Twilio</td><td data-t="K čemu">odesílání a&nbsp;příjem SMS</td><td data-t="Kde jsou data">USA (standardní smluvní doložky)</td></tr>
+        <tr><td data-t="Kdo">Resend</td><td data-t="K čemu">odesílání e-mailů z&nbsp;aplikace</td><td data-t="Kde jsou data">USA (standardní smluvní doložky)</td></tr>
       </tbody>
     </table>
-    <p>Změnu seznamu oznámí zpracovatel nejméně 30&nbsp;dní předem e-mailem nebo v aplikaci.
-      Správce může proti změně vznést námitku; nedojde-li k dohodě, může smlouvu vypovědět
+    <p>Změnu seznamu oznámí zpracovatel nejméně 30&nbsp;dní předem e-mailem nebo v&nbsp;aplikaci.
+      Správce může proti změně vznést námitku; nedojde-li k&nbsp;dohodě, může smlouvu vypovědět
       ke dni účinnosti změny.</p>
 
-    <h2>6. Předávání mimo EU</h2>
-    <p>Databáze i fotografie jsou uložené v Evropské unii. K předání do USA dochází jen
-      u služeb uvedených výše a jen v rozsahu nutném pro odeslání zprávy nebo platbu;
-      opírá se o standardní smluvní doložky Evropské komise.</p>
+    <h2 id="predavani-mimo-eu">6. Předávání mimo EU</h2>
+    <p>Databáze i&nbsp;fotografie jsou uložené v&nbsp;Evropské unii. K&nbsp;předání do USA dochází jen
+      u&nbsp;služeb uvedených výše a&nbsp;jen v&nbsp;rozsahu nutném pro odeslání zprávy nebo platbu;
+      opírá se o&nbsp;standardní smluvní doložky Evropské komise.</p>
 
-    <h2>7. Zabezpečení</h2>
+    <h2 id="zabezpeceni">7. Zabezpečení</h2>
     <ul>
-      <li>Veškerá komunikace je šifrovaná (TLS), data v databázi jsou šifrovaná při uložení.</li>
-      <li>Přístup k datům je oddělený na úrovni databáze, takže servis vidí jen svoje záznamy.</li>
-      <li>Uvnitř servisu se práva řídí rolí a nastavenými oprávněními jednotlivých členů.</li>
-      <li>Přístup k produkčnímu prostředí má jen poskytovatel, přihlašování je chráněné heslem
-        a klíči uloženými odděleně od kódu.</li>
+      <li>Veškerá komunikace je šifrovaná (TLS), data v&nbsp;databázi jsou šifrovaná při uložení.</li>
+      <li>Přístup k&nbsp;datům je oddělený na úrovni databáze, takže servis vidí jen svoje záznamy.</li>
+      <li>Uvnitř servisu se práva řídí rolí a&nbsp;nastavenými oprávněními jednotlivých členů.</li>
+      <li>Přístup k&nbsp;produkčnímu prostředí má jen poskytovatel, přihlašování je chráněné heslem
+        a&nbsp;klíči uloženými odděleně od kódu.</li>
       <li>Databáze se pravidelně zálohuje; zálohy jsou šifrované.</li>
-      <li>Zaznamenává se, kdo provedl podstatné změny v zakázkách.</li>
+      <li>Zaznamenává se, kdo provedl podstatné změny v&nbsp;zakázkách.</li>
     </ul>
 
-    <h2>8. Kontrola</h2>
-    <p>Zpracovatel poskytne správci na vyžádání informace potřebné k doložení plnění povinností.
-      Kontrolu na místě lze provést po předchozí dohodě, nejvýše jednou ročně a na náklady správce,
+    <h2 id="kontrola">8. Kontrola</h2>
+    <p>Zpracovatel poskytne správci na vyžádání informace potřebné k&nbsp;doložení plnění povinností.
+      Kontrolu na místě lze provést po předchozí dohodě, nejvýše jednou ročně a&nbsp;na náklady správce,
       pokud se neprokáže porušení povinností.</p>
 
-    <h2>9. Konec zpracování</h2>
-    <p>Po skončení smlouvy má správce 30&nbsp;dní na export dat přímo z aplikace nebo na vyžádání.
-      Poté zpracovatel údaje smaže; ze záloh zmizí nejpozději do dalších 30&nbsp;dní. O provedeném
-      výmazu vydá potvrzení, pokud o ně správce požádá.</p>
+    <h2 id="konec-zpracovani">9. Konec zpracování</h2>
+    <p>Po skončení smlouvy si správce může do 30&nbsp;dní vyžádat export dat.
+      Poté zpracovatel údaje smaže; ze záloh zmizí nejpozději do dalších 30&nbsp;dní. O&nbsp;provedeném
+      výmazu vydá potvrzení, pokud o&nbsp;ně správce požádá.</p>
 
-    <h2>10. Kontakt</h2>
+    <h2 id="kontakt">10. Kontakt</h2>
     <p>Ve věcech ochrany osobních údajů pište na
       <a href="mailto:info@appjobi.com">info@appjobi.com</a>. Pověřenec pro ochranu osobních
-      údajů nebyl jmenován, protože k tomu nejsou zákonné důvody.</p>
-
-
-    <footer>
-      <span>© 2026 Jobi</span>
-      <span><a href="mailto:info@appjobi.com">info@appjobi.com</a></span>
-    </footer>
-
+      údajů nebyl jmenován, protože k&nbsp;tomu nejsou zákonné důvody.</p>
+      </div>
+    </div>
   </div>
+</section>
+
+
+</main>
+
+<!-- ============ PATIČKA (sdílená komponenta) ============ -->
+<footer class="site-foot" id="paticka">
+  <div class="wrap">
+    <div class="grid">
+      <div class="fb">
+        <a class="brand" href="/" aria-label="Jobi – domů">
+          <svg viewBox="0 0 260 260" aria-hidden="true" focusable="false"><g transform="scale(1,-1) translate(0,-260)"><path transform="translate(46.55,15.48)" fill="currentColor" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></g></svg>
+          <b>Jobi</b>
+        </a>
+        <p>Servisní systém pro opravy elektroniky.</p>
+        <p class="mail"><a class="link" href="mailto:info@appjobi.com">info@appjobi.com</a></p>
+      </div>
+      <nav class="col" aria-labelledby="pat-produkt">
+        <h2 id="pat-produkt">Produkt</h2>
+        <a href="/funkce">Přehled funkcí</a>
+        <a href="/funkce/zakazky">Zakázky</a>
+        <a href="/funkce/komunikace">Komunikace</a>
+        <a href="/funkce/fakturace">Fakturace</a>
+        <a href="/funkce/sklad">Sklad</a>
+        <a href="/funkce/pobocky">Tým a&nbsp;pobočky</a>
+      </nav>
+      <nav class="col col-wide" aria-labelledby="pat-dalsi">
+        <h2 id="pat-dalsi">Další informace</h2>
+        <a href="/#na-miru">Úpravy na míru</a>
+        <a href="/integrace">Integrace</a>
+        <a href="/#cenik">Ceník</a>
+        <a href="/#prechod">Přechod na Jobi</a>
+        <a href="/bezpecnost">Bezpečnost dat</a>
+        <a href="/novinky">Novinky</a>
+      </nav>
+      <nav class="col" aria-labelledby="pat-jobi">
+        <h2 id="pat-jobi">Jobi</h2>
+        <a href="/o-nas">O&nbsp;nás</a>
+        <a href="/kontakt">Kontakt</a>
+        <a href="/napoveda">Nápověda</a>
+        <a href="/status">Stav služeb</a>
+      </nav>
+    </div>
+    <div class="legal mono">
+      <p><span>© 2026 Jobi</span> <span>Provozovatel Alex Papillier, IČO&nbsp;08902844</span></p>
+      <nav aria-label="Právní dokumenty">
+        <a href="/obchodni-podminky">Obchodní podmínky</a>
+        <a href="/ochrana-osobnich-udaju">Ochrana osobních údajů</a>
+        <a href="/zpracovani-udaju" aria-current="page">Zpracování osobních údajů</a>
+      </nav>
+    </div>
+  </div>
+</footer>
+
 </body>
 </html>

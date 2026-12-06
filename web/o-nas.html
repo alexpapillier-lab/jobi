@@ -1,157 +1,191 @@
 <!DOCTYPE html>
 <html lang="cs">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>O Jobi: servisní software vytvořený v servisu elektroniky</title>
-  <meta name="description" content="Jobi vzniklo v servisu, protože dostupné systémy byly buď příliš komplikované, nebo příliš jednoduché. Poznejte, na čem stojí a kdo za ním je." />
-  <link rel="canonical" href="https://appjobi.com/o-nas" />
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Jobi" />
-  <meta property="og:locale" content="cs_CZ" />
-  <meta property="og:url" content="https://appjobi.com/o-nas" />
-  <meta property="og:title" content="O Jobi: servisní software vytvořený v servisu elektroniky" />
-  <meta property="og:description" content="Jobi vzniklo v servisu, protože dostupné systémy byly buď příliš komplikované, nebo příliš jednoduché. Poznejte, na čem stojí a kdo za ním je." />
-  <meta property="og:image" content="https://appjobi.com/img/og.png" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/site.css?v=202612061800" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>O Jobi: servisní systém, který vznikl v servisu</title>
+  <meta name="description" content="Jobi vzniklo v servisu elektroniky, protože nám dostupné systémy nevyhovovaly. Sami ho používáme a dál rozvíjíme.">
+  <link rel="canonical" href="https://appjobi.com/o-nas">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Jobi">
+  <meta property="og:locale" content="cs_CZ">
+  <meta property="og:url" content="https://appjobi.com/o-nas">
+  <meta property="og:title" content="O Jobi: servisní systém, který vznikl v servisu">
+  <meta property="og:description" content="Jobi vzniklo v servisu elektroniky, protože nám dostupné systémy nevyhovovaly. Sami ho používáme a dál rozvíjíme.">
+  <meta property="og:image" content="https://appjobi.com/img/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <!-- Písma jsou vlastní soubory ve /fonts, web nenačítá nic z cizích serverů. -->
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/kalibr.css?v=202612062001">
+  <link rel="stylesheet" href="/kalibr-pages-b.css?v=202612062200">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Jobi","item":"https://appjobi.com/"},{"@type":"ListItem","position":2,"name":"O nás","item":"https://appjobi.com/o-nas"}]}</script>
+  <script src="/app.js?v=202612062001" defer></script>
 </head>
 <body>
-  <a href="#obsah" class="skip-link">Přeskočit na obsah</a>
+<a class="skip" href="#obsah">Přeskočit na obsah</a>
 
-  <!-- SDÍLENÁ HLAVIČKA – stejný blok použijí všechny podstránky -->
-  <header class="site-header" id="site-header">
-    <div class="site-header-inner">
-      <a href="/" class="site-logo" aria-label="Jobi – domů">
-        <img src="/logo.svg" alt="" width="30" height="30" />
-        <span>Jobi</span>
+<!-- ============ HLAVIČKA (sdílená komponenta) ============ -->
+<header class="nav" id="hlavicka">
+  <div class="wrap nav-in">
+    <div class="brand-box">
+      <a class="brand" href="/" aria-label="Jobi – domů">
+        <svg viewBox="0 0 260 260" aria-hidden="true" focusable="false"><g transform="scale(1,-1) translate(0,-260)"><path transform="translate(46.55,15.48)" fill="currentColor" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></g></svg>
+        <b>Jobi</b>
       </a>
-      <nav class="nav-links" id="nav-links" aria-label="Hlavní navigace">
-        <a href="/funkce">Funkce</a>
-        <a href="/integrace">Integrace</a>
-        <a href="/#cenik">Ceník</a>
-        <a href="/napoveda">Nápověda</a>
-      </nav>
-      <div class="nav-actions">
-        <a href="/servis/" class="nav-login">Přihlásit se</a>
-        <a href="/servis/" class="btn btn-primary btn-sm">Vyzkoušet zdarma</a>
-      </div>
-      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Otevřít menu">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
-      </button>
+      <span class="brand-tag mono">servisní systém pro opravy elektroniky</span>
     </div>
-  </header>
-
-  <main id="obsah">
-    <section class="hero">
-      <div class="wrap">
-        <div class="hero-text">
-          <p class="eyebrow">O nás</p>
-          <h1>Vzniklo v servisu. Pro servisy.</h1>
-          <p class="lead">Jobi není systém od stolu. Vznikl, protože jsme v našem servisu nenašli software, se kterým bychom chtěli pracovat.</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="wrap-narrow">
-        <h2>Proč Jobi vzniklo</h2>
-        <p class="lead">V našem servisu jsme vyzkoušeli dostupné systémy. Byly buď příliš komplikované, nebo příliš jednoduché. Rozhodli jsme se proto vytvořit vlastní, který bude splňovat vše, co servis může potřebovat, a zároveň nebude tak drahý jako konkurence.</p>
-        <!-- Místo pro fotografii servisu nebo zakladatele; zatím nemáme. -->
-        <p class="lead">Jobi dál rozvíjíme podle toho, co servisy při práci skutečně potřebují.</p>
-      </div>
-    </section>
-
-    <section class="section section-alt">
-      <div class="wrap">
-        <div class="section-head"><h2>Na čem Jobi stojí</h2></div>
-        <dl class="pillars">
-          <div><dt>Komplexnost</dt><dd>Zakázky, zákazníci, sklad, fakturace i komunikace v jednom systému.</dd></div>
-          <div><dt>Automatizace</dt><dd>Méně administrativy a rutinních úkolů, třeba zprávy při změně stavu zakázky.</dd></div>
-          <div><dt>Přizpůsobitelnost</dt><dd>Vlastní stavy, dokumenty a postupy. Další úpravy po vzájemné domluvě.</dd></div>
-          <div><dt>Důvěryhodnost</dt><dd>Transparentní ceny a popsané zacházení s daty. <a href="/bezpecnost">Bezpečnost dat</a></dd></div>
-          <div><dt>Osobní přístup</dt><dd>Požadavky můžete řešit přímo s lidmi, kteří Jobi vyvíjejí.</dd></div>
-        </dl>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="wrap">
-        <div class="band">
-          <div>
-            <h3>Úpravy podle potřeb vašeho servisu</h3>
-            <p>Pokud vám něco chybí, napište nám. Individuální úpravy řešíme po vzájemné domluvě. Rozsah, termín i případnou cenu stanovíme podle zadání.</p>
+    <nav class="nav-links" aria-label="Hlavní navigace">
+      <a href="/funkce">Funkce</a>
+      <a href="/#na-miru">Úpravy na míru</a>
+      <a href="/#cenik">Ceník</a>
+      <a href="/#prechod">Přechod na Jobi</a>
+      <a href="/o-nas" aria-current="page">O&nbsp;nás</a>
+    </nav>
+    <div class="nav-act">
+      <a class="nav-login" href="/servis/">Přihlásit se</a>
+      <a class="btn btn-primary btn-sm" href="/servis/?registrace=1"><span class="cta-long">Vyzkoušet zdarma</span><span class="cta-short">Vyzkoušet</span></a>
+      <details class="menu" id="menu">
+        <summary class="menu-btn"><span class="t-open">Menu</span><span class="t-close">Zavřít</span></summary>
+        <div class="menu-sheet">
+          <nav aria-label="Hlavní navigace">
+            <a href="/funkce">Funkce</a>
+            <a href="/#na-miru">Úpravy na míru</a>
+            <a href="/#cenik">Ceník</a>
+            <a href="/#prechod">Přechod na Jobi</a>
+            <a href="/o-nas" aria-current="page">O&nbsp;nás</a>
+            <a href="/servis/">Přihlásit se</a>
+          </nav>
+          <div class="menu-foot">
+            <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
+            <a class="btn btn-outline" href="mailto:info@appjobi.com?subject=Konzultace%20k%20Jobi">Domluvit konzultaci</a>
+            <p class="mono">servisní systém pro opravy elektroniky</p>
           </div>
-          <a href="mailto:info@appjobi.com?subject=Individu%C3%A1ln%C3%AD%20%C3%BAprava%20Jobi" class="btn btn-primary">Probrat požadavky</a>
         </div>
-      </div>
-    </section>
+      </details>
+    </div>
+  </div>
+</header>
 
-    <section class="section section-alt">
-      <div class="wrap-narrow">
-        <h2>Provozovatel</h2>
-        <p class="lead">Alex Papillier, IČO 08902844, Gagarinova 1785/68, 680 01 Boskovice. Nejsme plátci DPH.</p>
-        <p><a href="/kontakt">Kontakt</a> · <a href="/obchodni-podminky">Obchodní podmínky</a></p>
-      </div>
-    </section>
-    <section class="section cta-final">
-      <div class="wrap">
-        <h2>Vyzkoušejte Jobi ve svém servisu</h2>
-        <p>Prvních 30 dní zdarma.</p>
-        <div class="hero-actions">
-          <a href="/servis/" class="btn btn-primary">Vyzkoušet zdarma</a>
-        </div>
-      </div>
-    </section>
+<main id="obsah" tabindex="-1">
 
-  </main>
+<header class="page-head">
+  <div class="wrap">
+    <p class="mono eyebrow">O&nbsp;nás</p>
+    <h1>Jobi vzniklo v&nbsp;našem servisu</h1>
+  </div>
+</header>
 
-  <!-- SDÍLENÁ PATIČKA – stejný blok použijí všechny podstránky -->
-  <footer class="site-footer">
-    <div class="footer-inner">
-      <div class="footer-brand">
-        <a href="/" class="site-logo" aria-label="Jobi – domů"><img src="/logo.svg" alt="" width="30" height="30" /><span>Jobi</span></a>
-        <p>Servisní software pro opravy elektroniky.</p>
+<section class="sec" id="proc" aria-labelledby="proc-h">
+  <div class="wrap grid">
+    <header class="rail"><h2 id="proc-h">Proč jsme Jobi vytvořili</h2></header>
+    <div class="story">
+      <p>V&nbsp;našem servisu jsme vyzkoušeli dostupné systémy. Některé byly příliš komplikované, jiné příliš jednoduché a&nbsp;nepokrývaly, co jsme potřebovali. U&nbsp;těch komplexnějších nám nevyhovovala cena.</p>
+      <p>Rozhodli jsme se proto vytvořit vlastní systém, který pokryje skutečné potřeby servisů, bude příjemný na používání a&nbsp;cenově dostupný.</p>
+      <p>Jobi sami používáme a&nbsp;dál rozvíjíme.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="pro-vas" aria-labelledby="pro-vas-h">
+  <div class="wrap">
+    <div class="grid head"><h2 id="pro-vas-h">Co z&nbsp;toho plyne pro vás</h2></div>
+    <div class="grid trio">
+      <div><h3>Pokrývá práci servisu od příjmu po fakturu</h3><p>Zakázky, zákazníci, sklad, fakturace a&nbsp;komunikace se zákazníky jsou v&nbsp;jednom systému a&nbsp;pracují se stejnými údaji.</p><a class="link arrow" href="/funkce">Přehled funkcí</a></div>
+      <div><h3>Cena je na webu</h3><p>Tarify i&nbsp;příplatky za SMS a&nbsp;další pobočky jsou uvedené v&nbsp;ceníku. Od tarifu Business se neplatí za jednotlivé uživatele.</p><a class="link arrow" href="/#cenik">Ceník</a></div>
+      <div><h3>Dá se upravit</h3><p>Stavy zakázek, dokumenty, pravidla a&nbsp;oprávnění si nastavíte sami. Co nastavit nejde, můžeme po domluvě doprogramovat. Píšete si přitom přímo s&nbsp;vývojářem.</p><a class="link arrow" href="/#na-miru">Úpravy na míru</a></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="upravy" aria-labelledby="upravy-h">
+  <div class="wrap grid">
+    <header class="rail"><h2 id="upravy-h">Úpravy podle vašeho servisu</h2></header>
+    <div class="body flow">
+      <p class="lead">Pokud vám v&nbsp;Jobi něco chybí, napište, co potřebujete a&nbsp;k čemu to má sloužit. Vývojář vám odpoví, jestli úprava dává smysl a&nbsp;co by obnášela.</p>
+      <p class="small">Rozsah, termín a&nbsp;cenu domlouváme u&nbsp;každé úpravy zvlášť.</p>
+      <a class="btn btn-outline" href="mailto:info@appjobi.com?subject=%C3%9Aprava%20Jobi%20na%20m%C3%ADru">Napsat, co potřebujete</a>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="provozovatel" aria-labelledby="provozovatel-h">
+  <div class="wrap grid">
+    <header class="rail"><h2 id="provozovatel-h">Provozovatel</h2></header>
+    <div class="body flow">
+      <div class="addr"><p>Alex Papillier, IČO&nbsp;08902844</p><p>Gagarinova 1785/68, 680&nbsp;01 Boskovice</p><p>Nejsme plátci DPH.</p></div>
+      <p class="links"><a class="link" href="/kontakt">Kontakt</a> <a class="link" href="/obchodni-podminky">Obchodní podmínky</a></p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ZÁVĚREČNÁ VÝZVA ============ -->
+<section class="sec final" aria-labelledby="final-h">
+  <div class="wrap grid">
+    <h2 id="final-h">Vyzkoušejte Jobi na vlastních zakázkách</h2>
+    <div class="r">
+      <p class="lead">Zkušební období trvá 30&nbsp;dní. Když si nebudete jistí, jestli Jobi pokryje to, co váš servis potřebuje, napište nám předem.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
+        <a class="btn btn-outline" href="mailto:info@appjobi.com?subject=Konzultace%20k%20Jobi">Domluvit konzultaci</a>
       </div>
-      <div class="footer-col">
-        <h2>Produkt</h2>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ============ PATIČKA (sdílená komponenta) ============ -->
+<footer class="site-foot" id="paticka">
+  <div class="wrap">
+    <div class="grid">
+      <div class="fb">
+        <a class="brand" href="/" aria-label="Jobi – domů">
+          <svg viewBox="0 0 260 260" aria-hidden="true" focusable="false"><g transform="scale(1,-1) translate(0,-260)"><path transform="translate(46.55,15.48)" fill="currentColor" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></g></svg>
+          <b>Jobi</b>
+        </a>
+        <p>Servisní systém pro opravy elektroniky.</p>
+        <p class="mail"><a class="link" href="mailto:info@appjobi.com">info@appjobi.com</a></p>
+      </div>
+      <nav class="col" aria-labelledby="pat-produkt">
+        <h2 id="pat-produkt">Produkt</h2>
         <a href="/funkce">Přehled funkcí</a>
         <a href="/funkce/zakazky">Zakázky</a>
         <a href="/funkce/komunikace">Komunikace</a>
         <a href="/funkce/fakturace">Fakturace</a>
         <a href="/funkce/sklad">Sklad</a>
-        <a href="/funkce/pobocky">Tým a pobočky</a>
-      </div>
-      <div class="footer-col">
-        <h2>Další informace</h2>
+        <a href="/funkce/pobocky">Tým a&nbsp;pobočky</a>
+      </nav>
+      <nav class="col col-wide" aria-labelledby="pat-dalsi">
+        <h2 id="pat-dalsi">Další informace</h2>
+        <a href="/#na-miru">Úpravy na míru</a>
         <a href="/integrace">Integrace</a>
         <a href="/#cenik">Ceník</a>
-        <a href="/#prechod">Migrace dat</a>
+        <a href="/#prechod">Přechod na Jobi</a>
         <a href="/bezpecnost">Bezpečnost dat</a>
         <a href="/novinky">Novinky</a>
-      </div>
-      <div class="footer-col">
-        <h2>Společnost</h2>
-        <a href="/o-nas">O nás</a>
+      </nav>
+      <nav class="col" aria-labelledby="pat-jobi">
+        <h2 id="pat-jobi">Jobi</h2>
+        <a href="/o-nas" aria-current="page">O&nbsp;nás</a>
         <a href="/kontakt">Kontakt</a>
         <a href="/napoveda">Nápověda</a>
         <a href="/status">Stav služeb</a>
-      </div>
-      <div class="footer-bottom">
-        © 2026 Jobi · Provozovatel Alex Papillier, IČO 08902844 ·
-        <a href="/obchodni-podminky">Obchodní podmínky</a> ·
-        <a href="/ochrana-osobnich-udaju">Ochrana osobních údajů</a> ·
-        <a href="/zpracovani-udaju">Zpracování osobních údajů</a>
-      </div>
+      </nav>
     </div>
-  </footer>
+    <div class="legal mono">
+      <p><span>© 2026 Jobi</span> <span>Provozovatel Alex Papillier, IČO&nbsp;08902844</span></p>
+      <nav aria-label="Právní dokumenty">
+        <a href="/obchodni-podminky">Obchodní podmínky</a>
+        <a href="/ochrana-osobnich-udaju">Ochrana osobních údajů</a>
+        <a href="/zpracovani-udaju">Zpracování osobních údajů</a>
+      </nav>
+    </div>
+  </div>
+</footer>
 
-  <script src="/app.js?v=202612061800"></script>
 </body>
 </html>

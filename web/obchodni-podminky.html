@@ -1,144 +1,169 @@
 <!DOCTYPE html>
 <html lang="cs">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Obchodní podmínky | Jobi</title>
-  <meta name="robots" content="index,follow" />
-  <link rel="canonical" href="https://appjobi.com/obchodni-podminky" />
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Jobi" />
-  <meta property="og:locale" content="cs_CZ" />
-  <meta property="og:title" content="Obchodní podmínky | Jobi" />
-  <meta property="og:description" content="Obchodní podmínky používání servisního systému Jobi: služba, tarify, platba fakturou, odpovědnost a ukončení." />
-  <meta property="og:url" content="https://appjobi.com/obchodni-podminky" />
-  <meta property="og:image" content="https://appjobi.com/img/og.png" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-  <meta name="description" content="Obchodní podmínky používání servisního systému Jobi: služba, tarify, platba fakturou, odpovědnost a ukončení." />
-  <link rel="icon" href="/favicon.svg" />
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-
-  <style>
-    :root {
-      --bg: #0b0d14; --panel: #12151f; --border: rgba(255,255,255,0.08);
-      --text: #e8eaf2; --muted: rgba(232,234,242,0.6); --accent: #5b7cff;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; background: var(--bg); color: var(--text);
-      font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-      line-height: 1.7; font-size: 16px;
-    }
-    .wrap { max-width: 780px; margin: 0 auto; padding: 40px 20px 80px; }
-    .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 40px; flex-wrap: wrap; }
-    .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 700; }
-    .brand img { width: 26px; height: 26px; }
-    .top nav { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.9rem; }
-    .top nav a { color: var(--muted); text-decoration: none; }
-    .top nav a:hover, .top nav a[aria-current] { color: var(--text); }
-    h1 { font-size: 1.9rem; line-height: 1.25; margin: 0 0 8px; }
-    .lead { color: var(--muted); margin: 0 0 8px; }
-    .updated { color: var(--muted); font-size: 0.85rem; margin: 0 0 32px; }
-    h2 { font-size: 1.15rem; margin: 36px 0 10px; }
-    h3 { font-size: 1rem; margin: 24px 0 8px; }
-    p, li { color: rgba(232,234,242,0.88); }
-    ul, ol { padding-left: 22px; }
-    li { margin-bottom: 6px; }
-    a { color: var(--accent); }
-    table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 0.92rem; }
-    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
-    th { color: var(--muted); font-weight: 600; }
-    .box { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; margin: 20px 0; }
-    .todo { border-color: rgba(250,204,21,0.4); background: rgba(250,204,21,0.07); }
-    footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.85rem; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-    footer a { color: var(--muted); }
-  </style>
+  <meta name="description" content="Obchodní podmínky používání servisního systému Jobi: služba, tarify, platba fakturou, odpovědnost a ukončení.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://appjobi.com/obchodni-podminky">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Jobi">
+  <meta property="og:locale" content="cs_CZ">
+  <meta property="og:url" content="https://appjobi.com/obchodni-podminky">
+  <meta property="og:title" content="Obchodní podmínky | Jobi">
+  <meta property="og:description" content="Obchodní podmínky používání servisního systému Jobi: služba, tarify, platba fakturou, odpovědnost a ukončení.">
+  <meta property="og:image" content="https://appjobi.com/img/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <!-- Písma jsou vlastní soubory ve /fonts, web nenačítá nic z cizích serverů. -->
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/kalibr.css?v=202612062001">
+  <link rel="stylesheet" href="/kalibr-pages-b.css?v=202612062200">
+  <script src="/app.js?v=202612062001" defer></script>
 </head>
 <body>
-  <div class="wrap">
+<a class="skip" href="#obsah">Přeskočit na obsah</a>
 
-    <div class="top">
-      <a class="brand" href="/"><img src="logo.svg" alt="" width="26" height="26" />Jobi</a>
-      <nav>
-        <a href="/obchodni-podminky" aria-current="page">Obchodní podmínky</a>
-        <a href="/zpracovani-udaju">Zpracování osobních údajů</a>
-        <a href="/ochrana-osobnich-udaju">Ochrana osobních údajů</a>
-        <a href="/napoveda">Nápověda</a>
-        <a href="/#cenik">Ceník</a>
-      </nav>
+<!-- ============ HLAVIČKA (sdílená komponenta) ============ -->
+<header class="nav" id="hlavicka">
+  <div class="wrap nav-in">
+    <div class="brand-box">
+      <a class="brand" href="/" aria-label="Jobi – domů">
+        <svg viewBox="0 0 260 260" aria-hidden="true" focusable="false"><g transform="scale(1,-1) translate(0,-260)"><path transform="translate(46.55,15.48)" fill="currentColor" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></g></svg>
+        <b>Jobi</b>
+      </a>
+      <span class="brand-tag mono">servisní systém pro opravy elektroniky</span>
     </div>
+    <nav class="nav-links" aria-label="Hlavní navigace">
+      <a href="/funkce">Funkce</a>
+      <a href="/#na-miru">Úpravy na míru</a>
+      <a href="/#cenik">Ceník</a>
+      <a href="/#prechod">Přechod na Jobi</a>
+      <a href="/o-nas">O&nbsp;nás</a>
+    </nav>
+    <div class="nav-act">
+      <a class="nav-login" href="/servis/">Přihlásit se</a>
+      <a class="btn btn-primary btn-sm" href="/servis/?registrace=1"><span class="cta-long">Vyzkoušet zdarma</span><span class="cta-short">Vyzkoušet</span></a>
+      <details class="menu" id="menu">
+        <summary class="menu-btn"><span class="t-open">Menu</span><span class="t-close">Zavřít</span></summary>
+        <div class="menu-sheet">
+          <nav aria-label="Hlavní navigace">
+            <a href="/funkce">Funkce</a>
+            <a href="/#na-miru">Úpravy na míru</a>
+            <a href="/#cenik">Ceník</a>
+            <a href="/#prechod">Přechod na Jobi</a>
+            <a href="/o-nas">O&nbsp;nás</a>
+            <a href="/servis/">Přihlásit se</a>
+          </nav>
+          <div class="menu-foot">
+            <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
+            <a class="btn btn-outline" href="mailto:info@appjobi.com?subject=Konzultace%20k%20Jobi">Domluvit konzultaci</a>
+            <p class="mono">servisní systém pro opravy elektroniky</p>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</header>
 
+<main id="obsah" tabindex="-1">
 
+<header class="page-head">
+  <div class="wrap">
+    <p class="mono eyebrow">Právní dokumenty</p>
     <h1>Obchodní podmínky</h1>
     <p class="lead">Podmínky používání služby Jobi.</p>
-    <p class="updated">Účinné od 5. 12. 2026 · verze 1.0</p>
+    <p class="mono meta">Účinné od 5. 12. 2026 · verze 1.0</p>
+  </div>
+</header>
 
-
-    <h2>1. Kdo službu poskytuje</h2>
+<section class="sec" aria-label="Obchodní podmínky">
+  <div class="wrap grid">
+    <div class="rail">
+      <nav class="toc" aria-label="Obsah">
+        <span class="mono">Obsah</span>
+        <ol>
+          <li><a href="#kdo-sluzbu-poskytuje"><span class="n">01</span><span>Kdo službu poskytuje</span></a></li>
+          <li><a href="#co-je-jobi"><span class="n">02</span><span>Co je Jobi</span></a></li>
+          <li><a href="#vznik-smlouvy-a-zkusebni-obdobi"><span class="n">03</span><span>Vznik smlouvy a&nbsp;zkušební období</span></a></li>
+          <li><a href="#tarify-ceny-a-platba"><span class="n">04</span><span>Tarify, ceny a&nbsp;platba</span></a></li>
+          <li><a href="#trvani-a-ukonceni"><span class="n">05</span><span>Trvání a&nbsp;ukončení</span></a></li>
+          <li><a href="#povinnosti-zakaznika"><span class="n">06</span><span>Povinnosti zákazníka</span></a></li>
+          <li><a href="#dostupnost-a-podpora"><span class="n">07</span><span>Dostupnost a&nbsp;podpora</span></a></li>
+          <li><a href="#data-zakaznika-a-zalohy"><span class="n">08</span><span>Data zákazníka a&nbsp;zálohy</span></a></li>
+          <li><a href="#odpovednost"><span class="n">09</span><span>Odpovědnost</span></a></li>
+          <li><a href="#zmeny-podminek"><span class="n">10</span><span>Změny podmínek</span></a></li>
+          <li><a href="#zaverecna-ustanoveni"><span class="n">11</span><span>Závěrečná ustanovení</span></a></li>
+        </ol>
+      </nav>
+    </div>
+    <div class="body prose-body">
+      <div class="prose">
+<h2 id="kdo-sluzbu-poskytuje">1. Kdo službu poskytuje</h2>
     <p>Službu Jobi poskytuje Alex Papillier, IČO 08902844, se sídlem Gagarinova 1785/68, 680 01 Boskovice,
-      zapsaný v živnostenském rejstříku, e-mail
+      zapsaný v&nbsp;živnostenském rejstříku, e-mail
       <a href="mailto:info@appjobi.com">info@appjobi.com</a> (dále jen „poskytovatel“).</p>
     <p>Uživatelem je podnikatel, který si Jobi zřídí pro svůj servis (dále jen „zákazník“).
-      Jobi je určené k podnikání, nikoli spotřebitelům; ustanovení o spotřebitelských smlouvách
+      Jobi je určené k&nbsp;podnikání, nikoli spotřebitelům; ustanovení o&nbsp;spotřebitelských smlouvách
       se proto neuplatní.</p>
 
-    <h2>2. Co je Jobi</h2>
+    <h2 id="co-je-jobi">2. Co je Jobi</h2>
     <p>Jobi je software pro evidenci servisních zakázek: zakázky, zákazníci, sklad, dokumenty,
-      faktury, komunikace se zákazníkem a navazující funkce podle zvoleného tarifu. Je to
-      webová aplikace, která běží v prohlížeči; k dispozici je i volitelná aplikace pro macOS
-      a doplněk JobiDocs pro tisk bez dialogu.</p>
+      faktury, komunikace se zákazníkem a&nbsp;navazující funkce podle zvoleného tarifu. Je to
+      webová aplikace, která běží v&nbsp;prohlížeči.</p>
 
-    <h2>3. Vznik smlouvy a zkušební období</h2>
+    <h2 id="vznik-smlouvy-a-zkusebni-obdobi">3. Vznik smlouvy a&nbsp;zkušební období</h2>
     <ul>
-      <li>Smlouva vzniká registrací zákazníka a založením servisu v aplikaci.</li>
-      <li>Prvních 30&nbsp;dní je Jobi zdarma a v plném rozsahu, bez zadání platební karty.</li>
+      <li>Smlouva vzniká registrací zákazníka a&nbsp;založením servisu v&nbsp;aplikaci.</li>
+      <li>Prvních 30&nbsp;dní od založení servisu je Jobi zdarma. Ve zkušebním období nejsou k&nbsp;dispozici SMS a&nbsp;souhrnné statistiky za více servisů.</li>
       <li>Po skončení zkušebního období se aplikace uzamkne, dokud si zákazník nezvolí tarif.
-        Data zůstávají uložená a po zaplacení jsou opět přístupná.</li>
+        Data zůstávají uložená a&nbsp;po zaplacení jsou opět přístupná.</li>
       <li>Poskytovatel může zkušební období prodloužit; nárok na to není.</li>
     </ul>
 
-    <h2>4. Tarify, ceny a platba</h2>
+    <h2 id="tarify-ceny-a-platba">4. Tarify, ceny a&nbsp;platba</h2>
     <ul>
-      <li>Aktuální tarify a ceny jsou na <a href="/#cenik">appjobi.com</a>. Rozhodná je cena
-        platná v okamžiku objednávky.</li>
+      <li>Aktuální tarify a&nbsp;ceny jsou na <a href="/#cenik">appjobi.com</a>. Rozhodná je cena
+        platná v&nbsp;okamžiku objednávky.</li>
       <li>Poskytovatel není plátcem DPH. Uvedené ceny jsou konečné.</li>
       <li>Platí se předem na období (měsíc nebo rok) bankovním převodem na základě faktury,
-        kterou poskytovatel vystaví a zákazníkovi doručí. Splatnost faktury je 14&nbsp;dní.</li>
+        kterou poskytovatel vystaví a&nbsp;zákazníkovi doručí. Splatnost faktury je 14&nbsp;dní.</li>
       <li>Předplatné se obnovuje na další období, dokud ho zákazník nezruší; za každé období poskytovatel vystaví novou fakturu.</li>
       <li>Příplatkové položky (pobočka navíc, balíček SMS) se účtují ve stejném období jako tarif.</li>
       <li>Balíček SMS je měsíční limit odeslaných zpráv. Po jeho vyčerpání se zprávy neodesílají
-        a nedoúčtovávají; limit se nepřevádí do dalšího měsíce.</li>
-      <li>Při prodlení s platbou může poskytovatel po předchozím upozornění přístup pozastavit.</li>
+        a&nbsp;nedoúčtovávají; limit se nepřevádí do dalšího měsíce.</li>
+      <li>Při prodlení s&nbsp;platbou může poskytovatel po předchozím upozornění přístup pozastavit.</li>
     </ul>
 
-    <h2>5. Trvání a ukončení</h2>
+    <h2 id="trvani-a-ukonceni">5. Trvání a&nbsp;ukončení</h2>
     <ul>
       <li>Smlouva se uzavírá na dobu neurčitou.</li>
       <li>Zákazník může předplatné kdykoli zrušit oznámením na <a href="mailto:info@appjobi.com">info@appjobi.com</a>; končí uplynutím zaplaceného
         období, poměrná část se nevrací.</li>
-      <li>Poskytovatel může smlouvu vypovědět s výpovědní dobou dvou měsíců, nebo okamžitě,
+      <li>Poskytovatel může smlouvu vypovědět s&nbsp;výpovědní dobou dvou měsíců, nebo okamžitě,
         pokud zákazník službu zneužívá nebo porušuje tyto podmínky.</li>
-      <li>Po skončení má zákazník 30&nbsp;dní na export dat. Poté je poskytovatel smaže; zálohy
+      <li>Po skončení si zákazník může do 30&nbsp;dní vyžádat export dat. Poté je poskytovatel smaže; zálohy
         se přemazávají nejpozději do dalších 30&nbsp;dní.</li>
     </ul>
 
-    <h2>6. Povinnosti zákazníka</h2>
+    <h2 id="povinnosti-zakaznika">6. Povinnosti zákazníka</h2>
     <ul>
-      <li>Uvádět pravdivé údaje a udržovat je aktuální.</li>
+      <li>Uvádět pravdivé údaje a&nbsp;udržovat je aktuální.</li>
       <li>Chránit přístupové údaje; za jednání osob, kterým dá přístup, odpovídá zákazník.</li>
-      <li>Nepoužívat Jobi k rozesílání nevyžádaných sdělení ani k nezákonnému obsahu.</li>
+      <li>Nepoužívat Jobi k&nbsp;rozesílání nevyžádaných sdělení ani k&nbsp;nezákonnému obsahu.</li>
       <li>Mít vyřešený právní základ pro zpracování údajů svých zákazníků; poskytovatel
         je pouze zpracovatelem, viz <a href="/zpracovani-udaju">zpracovatelská smlouva</a>.</li>
-      <li>Nezasahovat do technického řešení, nezatěžovat službu neúměrně a nepokoušet se
+      <li>Nezasahovat do technického řešení, nezatěžovat službu neúměrně a&nbsp;nepokoušet se
         obejít omezení tarifu.</li>
     </ul>
 
-    <h2>7. Dostupnost a podpora</h2>
+    <h2 id="dostupnost-a-podpora">7. Dostupnost a&nbsp;podpora</h2>
     <ul>
-      <li>Poskytovatel usiluje o nepřetržitou dostupnost, negarantuje ji však. Plánovanou
+      <li>Poskytovatel usiluje o&nbsp;nepřetržitou dostupnost, negarantuje ji však. Plánovanou
         odstávku oznámí předem, je-li to možné.</li>
       <!-- „Tarif s prioritní podporou“ tu byla věta navíc: žádný tarif ji nemá,
            v ceníku na /#cenik se řádek prioritní podpory schválně nenabízí (není
@@ -146,45 +171,94 @@
            něco, co ceník nenabízí, je vymahatelný závazek bez krytí. Až reakční
            doba vznikne, patří sem zpátky i s číslem – a stejné číslo do ceníku. -->
       <li>Podpora se poskytuje e-mailem na <a href="mailto:info@appjobi.com">info@appjobi.com</a>
-        v pracovní dny. Poskytovatel nezaručuje reakční dobu; žádný tarif prioritní podporu neobsahuje.</li>
-      <li>Poskytovatel službu průběžně vyvíjí. Funkce mohou přibývat i se měnit; podstatné
+        v&nbsp;pracovní dny. Poskytovatel nezaručuje reakční dobu; žádný tarif prioritní podporu neobsahuje.</li>
+      <li>Poskytovatel službu průběžně vyvíjí. Funkce mohou přibývat i&nbsp;se měnit; podstatné
         omezení funkcí oznámí předem.</li>
     </ul>
 
-    <h2>8. Data zákazníka a zálohy</h2>
+    <h2 id="data-zakaznika-a-zalohy">8. Data zákazníka a&nbsp;zálohy</h2>
     <ul>
-      <li>Data zůstávají zákazníkovi. Poskytovatel je používá jen k provozu služby.</li>
-      <li>Zákazník si může data kdykoli exportovat z aplikace.</li>
+      <li>Data zůstávají zákazníkovi. Poskytovatel je používá jen k&nbsp;provozu služby.</li>
+      <li>Zákazník si může z&nbsp;aplikace kdykoli exportovat dílčí přehledy (statistiky, pokladnu, inventury a&nbsp;ceník). Úplný export dat mu poskytovatel předá na vyžádání.</li>
       <li>Poskytovatel provádí pravidelné zálohy, nenahrazují však vlastní zálohy zákazníka.</li>
     </ul>
 
-    <h2>9. Odpovědnost</h2>
+    <h2 id="odpovednost">9. Odpovědnost</h2>
     <ul>
       <li>Poskytovatel odpovídá za škodu způsobenou porušením svých povinností do výše
         částky zaplacené zákazníkem za posledních 12&nbsp;měsíců.</li>
       <li>Neodpovídá za ušlý zisk, nepřímé škody ani za výpadky způsobené třetími stranami
         (poskytovatel serverů, platební brána, operátoři) či vyšší mocí.</li>
-      <li>Neodpovídá za obsah, který do Jobi vloží zákazník, ani za jeho soulad s právem.</li>
+      <li>Neodpovídá za obsah, který do Jobi vloží zákazník, ani za jeho soulad s&nbsp;právem.</li>
     </ul>
 
-    <h2>10. Změny podmínek</h2>
-    <p>Poskytovatel může podmínky změnit. Změnu oznámí e-mailem nebo v aplikaci nejméně
+    <h2 id="zmeny-podminek">10. Změny podmínek</h2>
+    <p>Poskytovatel může podmínky změnit. Změnu oznámí e-mailem nebo v&nbsp;aplikaci nejméně
       30&nbsp;dní předem. Pokud zákazník se změnou nesouhlasí, může do dne účinnosti předplatné
-      zrušit; pokračováním v používání změnu přijímá. Cena už zaplaceného období se nemění.</p>
+      zrušit; pokračováním v&nbsp;používání změnu přijímá. Cena už zaplaceného období se nemění.</p>
 
-    <h2>11. Závěrečná ustanovení</h2>
+    <h2 id="zaverecna-ustanoveni">11. Závěrečná ustanovení</h2>
     <ul>
       <li>Vztah se řídí českým právem. Spory rozhodují české soudy.</li>
-      <li>Je-li některé ustanovení neplatné, ostatní zůstávají v platnosti.</li>
+      <li>Je-li některé ustanovení neplatné, ostatní zůstávají v&nbsp;platnosti.</li>
       <li>Nedílnou součástí je <a href="/zpracovani-udaju">zpracovatelská smlouva</a>.</li>
     </ul>
-
-
-    <footer>
-      <span>© 2026 Jobi</span>
-      <span><a href="mailto:info@appjobi.com">info@appjobi.com</a></span>
-    </footer>
-
+      </div>
+    </div>
   </div>
+</section>
+
+
+</main>
+
+<!-- ============ PATIČKA (sdílená komponenta) ============ -->
+<footer class="site-foot" id="paticka">
+  <div class="wrap">
+    <div class="grid">
+      <div class="fb">
+        <a class="brand" href="/" aria-label="Jobi – domů">
+          <svg viewBox="0 0 260 260" aria-hidden="true" focusable="false"><g transform="scale(1,-1) translate(0,-260)"><path transform="translate(46.55,15.48)" fill="currentColor" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></g></svg>
+          <b>Jobi</b>
+        </a>
+        <p>Servisní systém pro opravy elektroniky.</p>
+        <p class="mail"><a class="link" href="mailto:info@appjobi.com">info@appjobi.com</a></p>
+      </div>
+      <nav class="col" aria-labelledby="pat-produkt">
+        <h2 id="pat-produkt">Produkt</h2>
+        <a href="/funkce">Přehled funkcí</a>
+        <a href="/funkce/zakazky">Zakázky</a>
+        <a href="/funkce/komunikace">Komunikace</a>
+        <a href="/funkce/fakturace">Fakturace</a>
+        <a href="/funkce/sklad">Sklad</a>
+        <a href="/funkce/pobocky">Tým a&nbsp;pobočky</a>
+      </nav>
+      <nav class="col col-wide" aria-labelledby="pat-dalsi">
+        <h2 id="pat-dalsi">Další informace</h2>
+        <a href="/#na-miru">Úpravy na míru</a>
+        <a href="/integrace">Integrace</a>
+        <a href="/#cenik">Ceník</a>
+        <a href="/#prechod">Přechod na Jobi</a>
+        <a href="/bezpecnost">Bezpečnost dat</a>
+        <a href="/novinky">Novinky</a>
+      </nav>
+      <nav class="col" aria-labelledby="pat-jobi">
+        <h2 id="pat-jobi">Jobi</h2>
+        <a href="/o-nas">O&nbsp;nás</a>
+        <a href="/kontakt">Kontakt</a>
+        <a href="/napoveda">Nápověda</a>
+        <a href="/status">Stav služeb</a>
+      </nav>
+    </div>
+    <div class="legal mono">
+      <p><span>© 2026 Jobi</span> <span>Provozovatel Alex Papillier, IČO&nbsp;08902844</span></p>
+      <nav aria-label="Právní dokumenty">
+        <a href="/obchodni-podminky" aria-current="page">Obchodní podmínky</a>
+        <a href="/ochrana-osobnich-udaju">Ochrana osobních údajů</a>
+        <a href="/zpracovani-udaju">Zpracování osobních údajů</a>
+      </nav>
+    </div>
+  </div>
+</footer>
+
 </body>
 </html>

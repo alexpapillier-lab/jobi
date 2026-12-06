@@ -19,6 +19,9 @@
 /kalibr.css
   Cache-Control: public, max-age=300, must-revalidate
 
+/kalibr-pages-b.css
+  Cache-Control: public, max-age=300, must-revalidate
+
 /site-config.js
   Cache-Control: public, max-age=300, must-revalidate
 

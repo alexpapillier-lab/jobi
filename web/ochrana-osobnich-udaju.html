@@ -1,133 +1,204 @@
 <!DOCTYPE html>
 <html lang="cs">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ochrana osobních údajů | Jobi</title>
-  <meta name="robots" content="index,follow" />
-  <link rel="canonical" href="https://appjobi.com/ochrana-osobnich-udaju" />
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Jobi" />
-  <meta property="og:locale" content="cs_CZ" />
-  <meta property="og:title" content="Ochrana osobních údajů | Jobi" />
-  <meta property="og:description" content="Jak Jobi nakládá s osobními údaji návštěvníků webu a uživatelů aplikace." />
-  <meta property="og:url" content="https://appjobi.com/ochrana-osobnich-udaju" />
-  <meta property="og:image" content="https://appjobi.com/img/og.png" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-  <meta name="description" content="Jak Jobi nakládá s osobními údaji návštěvníků webu a uživatelů aplikace." />
-  <link rel="icon" href="/favicon.svg" />
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-
-  <style>
-    :root {
-      --bg: #0b0d14; --panel: #12151f; --border: rgba(255,255,255,0.08);
-      --text: #e8eaf2; --muted: rgba(232,234,242,0.6); --accent: #5b7cff;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; background: var(--bg); color: var(--text);
-      font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-      line-height: 1.7; font-size: 16px;
-    }
-    .wrap { max-width: 780px; margin: 0 auto; padding: 40px 20px 80px; }
-    .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 40px; flex-wrap: wrap; }
-    .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 700; }
-    .brand img { width: 26px; height: 26px; }
-    .top nav { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.9rem; }
-    .top nav a { color: var(--muted); text-decoration: none; }
-    .top nav a:hover, .top nav a[aria-current] { color: var(--text); }
-    h1 { font-size: 1.9rem; line-height: 1.25; margin: 0 0 8px; }
-    .lead { color: var(--muted); margin: 0 0 8px; }
-    .updated { color: var(--muted); font-size: 0.85rem; margin: 0 0 32px; }
-    h2 { font-size: 1.15rem; margin: 36px 0 10px; }
-    h3 { font-size: 1rem; margin: 24px 0 8px; }
-    p, li { color: rgba(232,234,242,0.88); }
-    ul, ol { padding-left: 22px; }
-    li { margin-bottom: 6px; }
-    a { color: var(--accent); }
-    table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 0.92rem; }
-    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
-    th { color: var(--muted); font-weight: 600; }
-    .box { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; margin: 20px 0; }
-    .todo { border-color: rgba(250,204,21,0.4); background: rgba(250,204,21,0.07); }
-    footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.85rem; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-    footer a { color: var(--muted); }
-  </style>
+  <meta name="description" content="Jak Jobi nakládá s osobními údaji návštěvníků webu a uživatelů aplikace.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://appjobi.com/ochrana-osobnich-udaju">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Jobi">
+  <meta property="og:locale" content="cs_CZ">
+  <meta property="og:url" content="https://appjobi.com/ochrana-osobnich-udaju">
+  <meta property="og:title" content="Ochrana osobních údajů | Jobi">
+  <meta property="og:description" content="Jak Jobi nakládá s osobními údaji návštěvníků webu a uživatelů aplikace.">
+  <meta property="og:image" content="https://appjobi.com/img/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <!-- Písma jsou vlastní soubory ve /fonts, web nenačítá nic z cizích serverů. -->
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/kalibr.css?v=202612062001">
+  <link rel="stylesheet" href="/kalibr-pages-b.css?v=202612062200">
+  <script src="/app.js?v=202612062001" defer></script>
 </head>
 <body>
-  <div class="wrap">
+<a class="skip" href="#obsah">Přeskočit na obsah</a>
 
-    <div class="top">
-      <a class="brand" href="/"><img src="logo.svg" alt="" width="26" height="26" />Jobi</a>
-      <nav>
-        <a href="/obchodni-podminky">Obchodní podmínky</a>
-        <a href="/zpracovani-udaju">Zpracování osobních údajů</a>
-        <a href="/ochrana-osobnich-udaju" aria-current="page">Ochrana osobních údajů</a>
-        <a href="/napoveda">Nápověda</a>
-        <a href="/#cenik">Ceník</a>
+<!-- ============ HLAVIČKA (sdílená komponenta) ============ -->
+<header class="nav" id="hlavicka">
+  <div class="wrap nav-in">
+    <div class="brand-box">
+      <a class="brand" href="/" aria-label="Jobi – domů">
+        <svg viewBox="0 0 260 260" aria-hidden="true" focusable="false"><g transform="scale(1,-1) translate(0,-260)"><path transform="translate(46.55,15.48)" fill="currentColor" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></g></svg>
+        <b>Jobi</b>
+      </a>
+      <span class="brand-tag mono">servisní systém pro opravy elektroniky</span>
+    </div>
+    <nav class="nav-links" aria-label="Hlavní navigace">
+      <a href="/funkce">Funkce</a>
+      <a href="/#na-miru">Úpravy na míru</a>
+      <a href="/#cenik">Ceník</a>
+      <a href="/#prechod">Přechod na Jobi</a>
+      <a href="/o-nas">O&nbsp;nás</a>
+    </nav>
+    <div class="nav-act">
+      <a class="nav-login" href="/servis/">Přihlásit se</a>
+      <a class="btn btn-primary btn-sm" href="/servis/?registrace=1"><span class="cta-long">Vyzkoušet zdarma</span><span class="cta-short">Vyzkoušet</span></a>
+      <details class="menu" id="menu">
+        <summary class="menu-btn"><span class="t-open">Menu</span><span class="t-close">Zavřít</span></summary>
+        <div class="menu-sheet">
+          <nav aria-label="Hlavní navigace">
+            <a href="/funkce">Funkce</a>
+            <a href="/#na-miru">Úpravy na míru</a>
+            <a href="/#cenik">Ceník</a>
+            <a href="/#prechod">Přechod na Jobi</a>
+            <a href="/o-nas">O&nbsp;nás</a>
+            <a href="/servis/">Přihlásit se</a>
+          </nav>
+          <div class="menu-foot">
+            <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
+            <a class="btn btn-outline" href="mailto:info@appjobi.com?subject=Konzultace%20k%20Jobi">Domluvit konzultaci</a>
+            <p class="mono">servisní systém pro opravy elektroniky</p>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</header>
+
+<main id="obsah" tabindex="-1">
+
+<header class="page-head">
+  <div class="wrap">
+    <p class="mono eyebrow">Právní dokumenty</p>
+    <h1>Ochrana osobních údajů</h1>
+    <p class="lead">Jak nakládáme s&nbsp;údaji návštěvníků webu a&nbsp;uživatelů Jobi.</p>
+    <p class="mono meta">Účinné od 5. 12. 2026 · verze 1.0</p>
+  </div>
+</header>
+
+<section class="sec" aria-label="Ochrana osobních údajů">
+  <div class="wrap grid">
+    <div class="rail">
+      <nav class="toc" aria-label="Obsah">
+        <span class="mono">Obsah</span>
+        <ol>
+          <li><a href="#kdo-je-spravce"><span class="n">01</span><span>Kdo je správce</span></a></li>
+          <li><a href="#co-zpracovavame"><span class="n">02</span><span>Co zpracováváme</span></a></li>
+          <li><a href="#cookies-a-mereni"><span class="n">03</span><span>Cookies a&nbsp;měření</span></a></li>
+          <li><a href="#komu-udaje-predavame"><span class="n">04</span><span>Komu údaje předáváme</span></a></li>
+          <li><a href="#vase-prava"><span class="n">05</span><span>Vaše práva</span></a></li>
+          <li><a href="#zakaznici-servisu-ktere-pouzivaji-jobi"><span class="n">06</span><span>Zákazníci servisů, které používají Jobi</span></a></li>
+        </ol>
       </nav>
     </div>
-
-
-    <h1>Ochrana osobních údajů</h1>
-    <p class="lead">Jak nakládáme s údaji návštěvníků webu a uživatelů Jobi.</p>
-    <p class="updated">Účinné od 5. 12. 2026 · verze 1.0</p>
-
-
-    <h2>Kdo je správce</h2>
+    <div class="body prose-body">
+      <div class="prose">
+<h2 id="kdo-je-spravce">Kdo je správce</h2>
     <p>Správcem údajů popsaných na této stránce je Alex Papillier, IČO 08902844, se sídlem Gagarinova 1785/68, 680 01 Boskovice,
-      zapsaný v živnostenském rejstříku, e-mail
+      zapsaný v&nbsp;živnostenském rejstříku, e-mail
       <a href="mailto:info@appjobi.com">info@appjobi.com</a>.</p>
-    <p>Údaje, které do Jobi vkládají servisy o svých zákaznících, spravuje daný servis;
-      my jsme u nich pouze zpracovatelem, viz
+    <p>Údaje, které do Jobi vkládají servisy o&nbsp;svých zákaznících, spravuje daný servis;
+      my jsme u&nbsp;nich pouze zpracovatelem, viz
       <a href="/zpracovani-udaju">zpracovatelská smlouva</a>.</p>
 
-    <h2>Co zpracováváme</h2>
+    <h2 id="co-zpracovavame">Co zpracováváme</h2>
     <table>
       <thead><tr><th>Údaj</th><th>Proč</th><th>Právní základ</th><th>Jak dlouho</th></tr></thead>
       <tbody>
-        <tr><td>E-mail, jméno nebo přezdívka, profilová fotografie</td><td>zřízení a provoz účtu</td><td>plnění smlouvy</td><td>po dobu účtu a 30&nbsp;dní poté</td></tr>
-        <tr><td>Fakturační údaje a historie plateb</td><td>vystavení dokladů</td><td>právní povinnost</td><td>10&nbsp;let podle zákona o účetnictví</td></tr>
-        <tr><td>Technické záznamy o chybách aplikace</td><td>hledání a oprava chyb</td><td>oprávněný zájem na funkčnosti</td><td>30&nbsp;dní</td></tr>
-        <tr><td>E-mailová komunikace s podporou</td><td>vyřízení dotazu</td><td>oprávněný zájem</td><td>2&nbsp;roky</td></tr>
+        <tr><td data-t="Údaj">E-mail, jméno nebo přezdívka, profilová fotografie</td><td data-t="Proč">zřízení a&nbsp;provoz účtu</td><td data-t="Právní základ">plnění smlouvy</td><td data-t="Jak dlouho">po dobu účtu a&nbsp;30&nbsp;dní poté</td></tr>
+        <tr><td data-t="Údaj">Fakturační údaje a&nbsp;historie plateb</td><td data-t="Proč">vystavení dokladů</td><td data-t="Právní základ">právní povinnost</td><td data-t="Jak dlouho">10&nbsp;let podle zákona o&nbsp;účetnictví</td></tr>
+        <tr><td data-t="Údaj">Technické záznamy o&nbsp;chybách aplikace</td><td data-t="Proč">hledání a&nbsp;oprava chyb</td><td data-t="Právní základ">oprávněný zájem na funkčnosti</td><td data-t="Jak dlouho">30&nbsp;dní</td></tr>
+        <tr><td data-t="Údaj">E-mailová komunikace s&nbsp;podporou</td><td data-t="Proč">vyřízení dotazu</td><td data-t="Právní základ">oprávněný zájem</td><td data-t="Jak dlouho">2&nbsp;roky</td></tr>
       </tbody>
     </table>
 
-    <h2>Cookies a měření</h2>
-    <p>Na appjobi.com neběží žádná analytika ani reklamní nástroje a web neukládá cookies.
+    <h2 id="cookies-a-mereni">Cookies a&nbsp;měření</h2>
+    <p>Na appjobi.com neběží žádná analytika ani reklamní nástroje a&nbsp;web neukládá cookies.
+      Písma web načítá z&nbsp;vlastního serveru, ne od třetích stran.
       Aplikace na <a href="/servis/">appjobi.com/servis</a> ukládá do prohlížeče jen to,
-      co potřebuje k provozu: přihlášení a osobní nastavení vzhledu. Nejde o sledování
-      a souhlas se pro ně nevyžaduje.</p>
+      co potřebuje k&nbsp;provozu: přihlášení, nastavení a&nbsp;rozpracované koncepty, například nově zakládanou zakázku. Nejde o&nbsp;sledování
+      a&nbsp;souhlas se pro ně nevyžaduje.</p>
 
-    <h2>Komu údaje předáváme</h2>
-    <p>Jen dodavatelům, bez kterých by služba nefungovala: Supabase (databáze a přihlašování,
-      Evropská unie), Cloudflare (provoz webu), Resend (e-maily), Twilio (SMS). Údaje neprodáváme a nepředáváme pro marketing třetích stran.</p>
+    <h2 id="komu-udaje-predavame">Komu údaje předáváme</h2>
+    <p>Jen dodavatelům, bez kterých by služba nefungovala: Supabase (databáze a&nbsp;přihlašování,
+      Evropská unie), Cloudflare (provoz webu), Resend (e-maily), Twilio (SMS). Údaje neprodáváme a&nbsp;nepředáváme pro marketing třetích stran.</p>
 
-    <h2>Vaše práva</h2>
+    <h2 id="vase-prava">Vaše práva</h2>
     <ul>
-      <li>Přístup k údajům, které o vás vedeme, a jejich kopii.</li>
+      <li>Přístup k&nbsp;údajům, které o&nbsp;vás vedeme, a&nbsp;jejich kopii.</li>
       <li>Opravu nepřesných údajů.</li>
-      <li>Výmaz, pokud pominul důvod zpracování a nebrání tomu zákon.</li>
-      <li>Omezení zpracování a námitku proti zpracování z oprávněného zájmu.</li>
+      <li>Výmaz, pokud pominul důvod zpracování a&nbsp;nebrání tomu zákon.</li>
+      <li>Omezení zpracování a&nbsp;námitku proti zpracování z&nbsp;oprávněného zájmu.</li>
       <li>Přenositelnost údajů, které jste nám poskytli.</li>
-      <li>Stížnost u Úřadu pro ochranu osobních údajů (<a href="https://www.uoou.cz" target="_blank" rel="noopener">uoou.cz</a>).</li>
+      <li>Stížnost u&nbsp;Úřadu pro ochranu osobních údajů (<a href="https://www.uoou.cz" target="_blank" rel="noopener">uoou.cz</a>).</li>
     </ul>
     <p>Žádosti vyřizujeme do 30&nbsp;dní na
       <a href="mailto:info@appjobi.com">info@appjobi.com</a>.</p>
 
-    <h2>Zákazníci servisů, které používají Jobi</h2>
-    <p>Se svými právy se obraťte na daný servis. My mu s vyřízením pomůžeme, ale sami
-      o vašich údajích nerozhodujeme.</p>
-
-
-    <footer>
-      <span>© 2026 Jobi</span>
-      <span><a href="mailto:info@appjobi.com">info@appjobi.com</a></span>
-    </footer>
-
+    <h2 id="zakaznici-servisu-ktere-pouzivaji-jobi">Zákazníci servisů, které používají Jobi</h2>
+    <p>Se svými právy se obraťte na daný servis. My mu s&nbsp;vyřízením pomůžeme, ale sami
+      o&nbsp;vašich údajích nerozhodujeme.</p>
+      </div>
+    </div>
   </div>
+</section>
+
+
+</main>
+
+<!-- ============ PATIČKA (sdílená komponenta) ============ -->
+<footer class="site-foot" id="paticka">
+  <div class="wrap">
+    <div class="grid">
+      <div class="fb">
+        <a class="brand" href="/" aria-label="Jobi – domů">
+          <svg viewBox="0 0 260 260" aria-hidden="true" focusable="false"><g transform="scale(1,-1) translate(0,-260)"><path transform="translate(46.55,15.48)" fill="currentColor" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></g></svg>
+          <b>Jobi</b>
+        </a>
+        <p>Servisní systém pro opravy elektroniky.</p>
+        <p class="mail"><a class="link" href="mailto:info@appjobi.com">info@appjobi.com</a></p>
+      </div>
+      <nav class="col" aria-labelledby="pat-produkt">
+        <h2 id="pat-produkt">Produkt</h2>
+        <a href="/funkce">Přehled funkcí</a>
+        <a href="/funkce/zakazky">Zakázky</a>
+        <a href="/funkce/komunikace">Komunikace</a>
+        <a href="/funkce/fakturace">Fakturace</a>
+        <a href="/funkce/sklad">Sklad</a>
+        <a href="/funkce/pobocky">Tým a&nbsp;pobočky</a>
+      </nav>
+      <nav class="col col-wide" aria-labelledby="pat-dalsi">
+        <h2 id="pat-dalsi">Další informace</h2>
+        <a href="/#na-miru">Úpravy na míru</a>
+        <a href="/integrace">Integrace</a>
+        <a href="/#cenik">Ceník</a>
+        <a href="/#prechod">Přechod na Jobi</a>
+        <a href="/bezpecnost">Bezpečnost dat</a>
+        <a href="/novinky">Novinky</a>
+      </nav>
+      <nav class="col" aria-labelledby="pat-jobi">
+        <h2 id="pat-jobi">Jobi</h2>
+        <a href="/o-nas">O&nbsp;nás</a>
+        <a href="/kontakt">Kontakt</a>
+        <a href="/napoveda">Nápověda</a>
+        <a href="/status">Stav služeb</a>
+      </nav>
+    </div>
+    <div class="legal mono">
+      <p><span>© 2026 Jobi</span> <span>Provozovatel Alex Papillier, IČO&nbsp;08902844</span></p>
+      <nav aria-label="Právní dokumenty">
+        <a href="/obchodni-podminky">Obchodní podmínky</a>
+        <a href="/ochrana-osobnich-udaju" aria-current="page">Ochrana osobních údajů</a>
+        <a href="/zpracovani-udaju">Zpracování osobních údajů</a>
+      </nav>
+    </div>
+  </div>
+</footer>
+
 </body>
 </html>

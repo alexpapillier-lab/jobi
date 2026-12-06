@@ -1,139 +1,163 @@
 <!DOCTYPE html>
 <html lang="cs">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="description" content="Stav služeb Jobi – jestli právě běží web, aplikace a databáze. Kontrola probíhá přímo z vašeho prohlížeče." />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Stav služeb | Jobi</title>
-  <meta name="robots" content="noindex,follow" />
-  <link rel="canonical" href="https://appjobi.com/status" />
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-  <link rel="stylesheet" href="style.css?v=202609062100" />
-  <!-- Stránka je schválně bez app.js: ten řídí loader a animace hlavní
-       stránky a na cizí stránce by hledal prvky, které tu nejsou. Kontroly
-       jsou v krátkém skriptu dole. Stejné kontroly dělá každých 10 minut
-       .github/workflows/uptime.yml – když ležíme, sem se návštěvník
-       podívá dřív, než napíše podpoře. -->
-  <style>
-    .stav-wrap { max-width: 720px; margin: 0 auto; padding: clamp(48px, 8vw, 80px) var(--pad); }
-    .stav-souhrn {
-      display: flex; align-items: center; gap: 12px;
-      padding: 14px 18px; margin-bottom: 20px;
-      border-radius: var(--radius-md); border: 1px solid var(--border);
-      background: var(--panel); font-weight: 600;
-    }
-    .stav-seznam { list-style: none; display: grid; gap: 12px; }
-    .stav-radek {
-      display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px;
-      padding: 18px 20px; border-radius: var(--radius-md);
-      border: 1px solid var(--border); background: var(--panel); box-shadow: var(--shadow-soft);
-    }
-    .stav-radek h2 { font-size: 1rem; font-weight: 700; margin-bottom: 2px; }
-    .stav-radek p { font-size: 13px; color: var(--muted); line-height: 1.5; }
-    .stav-detail { font-size: 13px; color: var(--muted); text-align: right; white-space: nowrap; }
-    /* Tečka: šedá = ještě nevíme, zelená = odpovídá, červená = neodpovídá.
-       Text vedle ní říká totéž slovy – barva sama nestačí. */
-    .tecka { width: 14px; height: 14px; border-radius: 50%; background: rgba(255, 255, 255, 0.25); flex: none; }
-    .tecka.ok { background: #22c55e; box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.18); }
-    .tecka.chyba { background: #ef4444; box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.18); }
-    .tecka.kontrola { animation: stav-pulz 1.2s ease-in-out infinite; }
-    @keyframes stav-pulz { 50% { opacity: 0.35; } }
-    @media (prefers-reduced-motion: reduce) { .tecka.kontrola { animation: none; } }
-    .stav-pata { margin-top: 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-    .stav-cas { font-size: 13px; color: var(--muted); }
-    .stav-pozn { margin-top: 28px; font-size: 14px; color: var(--muted); line-height: 1.6; }
-    .stav-pozn a { color: var(--accent); }
-    @media (max-width: 560px) {
-      .stav-radek { grid-template-columns: auto 1fr; }
-      .stav-detail { grid-column: 2; text-align: left; white-space: normal; }
-    }
-  </style>
+  <meta name="description" content="Stav služeb Jobi – jestli právě běží web, aplikace a databáze. Kontrola probíhá přímo z vašeho prohlížeče.">
+  <meta name="robots" content="noindex,follow">
+  <link rel="canonical" href="https://appjobi.com/status">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <!-- Písma jsou vlastní soubory ve /fonts, web nenačítá nic z cizích serverů. -->
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/kalibr.css?v=202612062001">
+  <link rel="stylesheet" href="/kalibr-pages-b.css?v=202612062200">
+  <!-- Kontroly jsou v krátkém skriptu dole. Stejné kontroly dělá každých 10 minut
+       .github/workflows/uptime.yml – když ležíme, sem se návštěvník podívá dřív, než napíše. -->
+  <script src="/app.js?v=202612062001" defer></script>
 </head>
 <body>
+<a class="skip" href="#obsah">Přeskočit na obsah</a>
 
-  <header class="site-header">
-    <div class="site-header-inner">
-      <a href="/" class="site-logo" aria-label="Jobi – domů">
-        <img src="logo.svg" alt="" width="36" height="36" />
-        <span>Jobi</span>
+<!-- ============ HLAVIČKA (sdílená komponenta) ============ -->
+<header class="nav" id="hlavicka">
+  <div class="wrap nav-in">
+    <div class="brand-box">
+      <a class="brand" href="/" aria-label="Jobi – domů">
+        <svg viewBox="0 0 260 260" aria-hidden="true" focusable="false"><g transform="scale(1,-1) translate(0,-260)"><path transform="translate(46.55,15.48)" fill="currentColor" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></g></svg>
+        <b>Jobi</b>
       </a>
-      <nav class="nav-links" aria-label="Hlavní navigace">
-        <a href="/funkce">Funkce</a>
+      <span class="brand-tag mono">servisní systém pro opravy elektroniky</span>
+    </div>
+    <nav class="nav-links" aria-label="Hlavní navigace">
+      <a href="/funkce">Funkce</a>
+      <a href="/#na-miru">Úpravy na míru</a>
+      <a href="/#cenik">Ceník</a>
+      <a href="/#prechod">Přechod na Jobi</a>
+      <a href="/o-nas">O&nbsp;nás</a>
+    </nav>
+    <div class="nav-act">
+      <a class="nav-login" href="/servis/">Přihlásit se</a>
+      <a class="btn btn-primary btn-sm" href="/servis/?registrace=1"><span class="cta-long">Vyzkoušet zdarma</span><span class="cta-short">Vyzkoušet</span></a>
+      <details class="menu" id="menu">
+        <summary class="menu-btn"><span class="t-open">Menu</span><span class="t-close">Zavřít</span></summary>
+        <div class="menu-sheet">
+          <nav aria-label="Hlavní navigace">
+            <a href="/funkce">Funkce</a>
+            <a href="/#na-miru">Úpravy na míru</a>
+            <a href="/#cenik">Ceník</a>
+            <a href="/#prechod">Přechod na Jobi</a>
+            <a href="/o-nas">O&nbsp;nás</a>
+            <a href="/servis/">Přihlásit se</a>
+          </nav>
+          <div class="menu-foot">
+            <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
+            <a class="btn btn-outline" href="mailto:info@appjobi.com?subject=Konzultace%20k%20Jobi">Domluvit konzultaci</a>
+            <p class="mono">servisní systém pro opravy elektroniky</p>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</header>
+
+<main id="obsah" tabindex="-1">
+
+<header class="page-head">
+  <div class="wrap">
+    <p class="mono eyebrow">Provoz</p>
+    <h1>Stav služeb Jobi</h1>
+    <p class="lead">Kontrola proběhne přímo z&nbsp;vašeho prohlížeče, takže ukazuje, co vidíte právě vy – ne co hlásíme my.</p>
+  </div>
+</header>
+
+<section class="sec" aria-label="Výsledek kontroly">
+  <div class="wrap grid">
+    <div class="status-body">
+      <div class="status-sum" id="souhrn" aria-live="polite">
+        <span class="tecka kontrola" id="souhrn-tecka" aria-hidden="true"></span>
+        <span id="souhrn-text">Kontroluji…</span>
+      </div>
+      <ul class="status-list">
+        <li data-sluzba="web">
+          <span class="tecka kontrola" aria-hidden="true"></span>
+          <div><h2>Web</h2><p>appjobi.com – tahle stránka, ceník, nápověda.</p></div>
+          <span class="stav-detail">Kontroluji…</span>
+        </li>
+        <li data-sluzba="aplikace">
+          <span class="tecka kontrola" aria-hidden="true"></span>
+          <div><h2>Aplikace</h2><p>Webová verze na appjobi.com/servis/ a&nbsp;zákaznický portál.</p></div>
+          <span class="stav-detail">Kontroluji…</span>
+        </li>
+        <li data-sluzba="databaze">
+          <span class="tecka kontrola" aria-hidden="true"></span>
+          <div><h2>Databáze a&nbsp;API</h2><p>Supabase – data zakázek, přihlašování, veřejné API a&nbsp;tisk dokumentů.</p></div>
+          <span class="stav-detail">Kontroluji…</span>
+        </li>
+      </ul>
+      <div class="status-foot">
+        <span class="mono" id="cas"></span>
+        <button type="button" class="btn btn-outline btn-sm" id="znovu">Zkontrolovat znovu</button>
+      </div>
+      <p class="status-note">Když tu svítí červená, už o&nbsp;tom nejspíš víme – služby hlídáme každých deset minut i&nbsp;zvenčí. Svítí-li všechno zeleně a&nbsp;Jobi vám přesto nejde, napište na <a href="mailto:info@appjobi.com">info@appjobi.com</a> a&nbsp;přidejte, co přesně se děje.</p>
+    </div>
+  </div>
+</section>
+
+
+</main>
+
+<!-- ============ PATIČKA (sdílená komponenta) ============ -->
+<footer class="site-foot" id="paticka">
+  <div class="wrap">
+    <div class="grid">
+      <div class="fb">
+        <a class="brand" href="/" aria-label="Jobi – domů">
+          <svg viewBox="0 0 260 260" aria-hidden="true" focusable="false"><g transform="scale(1,-1) translate(0,-260)"><path transform="translate(46.55,15.48)" fill="currentColor" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></g></svg>
+          <b>Jobi</b>
+        </a>
+        <p>Servisní systém pro opravy elektroniky.</p>
+        <p class="mail"><a class="link" href="mailto:info@appjobi.com">info@appjobi.com</a></p>
+      </div>
+      <nav class="col" aria-labelledby="pat-produkt">
+        <h2 id="pat-produkt">Produkt</h2>
+        <a href="/funkce">Přehled funkcí</a>
+        <a href="/funkce/zakazky">Zakázky</a>
+        <a href="/funkce/komunikace">Komunikace</a>
+        <a href="/funkce/fakturace">Fakturace</a>
+        <a href="/funkce/sklad">Sklad</a>
+        <a href="/funkce/pobocky">Tým a&nbsp;pobočky</a>
+      </nav>
+      <nav class="col col-wide" aria-labelledby="pat-dalsi">
+        <h2 id="pat-dalsi">Další informace</h2>
+        <a href="/#na-miru">Úpravy na míru</a>
         <a href="/integrace">Integrace</a>
         <a href="/#cenik">Ceník</a>
-        <a href="/napoveda">Nápověda</a>
-        <a href="/servis/" class="nav-cta" rel="nofollow" title="Otevřít Jobi v prohlížeči">Přihlásit se</a>
+        <a href="/#prechod">Přechod na Jobi</a>
+        <a href="/bezpecnost">Bezpečnost dat</a>
+        <a href="/novinky">Novinky</a>
       </nav>
-    </div>
-  </header>
-
-  <main class="stav-wrap">
-    <p class="section-eyebrow">Provoz</p>
-    <h1 class="section-title">Stav služeb Jobi</h1>
-    <p class="section-desc">Kontrola proběhne přímo z vašeho prohlížeče, takže ukazuje, co vidíte právě vy – ne co hlásíme my.</p>
-
-    <div class="stav-souhrn" id="souhrn" aria-live="polite">
-      <span class="tecka kontrola" id="souhrn-tecka" aria-hidden="true"></span>
-      <span id="souhrn-text">Kontroluji…</span>
-    </div>
-
-    <ul class="stav-seznam">
-      <li class="stav-radek" data-sluzba="web">
-        <span class="tecka kontrola" aria-hidden="true"></span>
-        <div>
-          <h2>Web</h2>
-          <p>appjobi.com – tahle stránka, ceník, nápověda.</p>
-        </div>
-        <span class="stav-detail">Kontroluji…</span>
-      </li>
-      <li class="stav-radek" data-sluzba="aplikace">
-        <span class="tecka kontrola" aria-hidden="true"></span>
-        <div>
-          <h2>Aplikace</h2>
-          <p>Webová verze na appjobi.com/servis/ a zákaznický portál.</p>
-        </div>
-        <span class="stav-detail">Kontroluji…</span>
-      </li>
-      <li class="stav-radek" data-sluzba="databaze">
-        <span class="tecka kontrola" aria-hidden="true"></span>
-        <div>
-          <h2>Databáze a API</h2>
-          <p>Supabase – data zakázek, přihlašování, veřejné API a tisk dokumentů.</p>
-        </div>
-        <span class="stav-detail">Kontroluji…</span>
-      </li>
-    </ul>
-
-    <div class="stav-pata">
-      <span class="stav-cas" id="cas"></span>
-      <button type="button" class="btn btn-ghost" id="znovu">Zkontrolovat znovu</button>
-    </div>
-
-    <p class="stav-pozn">
-      Když tu svítí červená, už o tom nejspíš víme – služby hlídáme každých deset minut i zvenčí.
-      Svítí-li všechno zeleně a Jobi vám přesto nejde, napište na
-      <a href="mailto:info@appjobi.com">info@appjobi.com</a> a přidejte, co přesně se děje.
-    </p>
-  </main>
-
-  <footer class="site-footer">
-    <div class="footer-inner">
-      <a href="/" class="footer-logo" aria-label="Jobi – domů">
-        <img src="logo.svg" alt="" width="22" height="22" />
-        Jobi
-      </a>
-      <p class="footer-copy">© 2026 Jobi</p>
-      <div class="footer-links">
+      <nav class="col" aria-labelledby="pat-jobi">
+        <h2 id="pat-jobi">Jobi</h2>
+        <a href="/o-nas">O&nbsp;nás</a>
+        <a href="/kontakt">Kontakt</a>
         <a href="/napoveda">Nápověda</a>
         <a href="/status" aria-current="page">Stav služeb</a>
+      </nav>
+    </div>
+    <div class="legal mono">
+      <p><span>© 2026 Jobi</span> <span>Provozovatel Alex Papillier, IČO&nbsp;08902844</span></p>
+      <nav aria-label="Právní dokumenty">
         <a href="/obchodni-podminky">Obchodní podmínky</a>
         <a href="/ochrana-osobnich-udaju">Ochrana osobních údajů</a>
         <a href="/zpracovani-udaju">Zpracování osobních údajů</a>
-        <a href="mailto:info@appjobi.com">Kontakt</a>
-      </div>
+      </nav>
     </div>
-  </footer>
+  </div>
+</footer>
 
   <script>
     (function () {

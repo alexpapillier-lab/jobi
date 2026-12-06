@@ -1,145 +1,200 @@
 <!DOCTYPE html>
 <html lang="cs">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Bezpečnost dat v Jobi: uložení v EU, šifrování, zálohy, oprávnění</title>
-  <meta name="description" content="Jak Jobi chrání data servisu: uložení v EU, šifrování, zálohy, oddělení dat jednotlivých servisů, oprávnění týmu a anonymizace starých údajů." />
-  <link rel="canonical" href="https://appjobi.com/bezpecnost" />
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Jobi" />
-  <meta property="og:locale" content="cs_CZ" />
-  <meta property="og:url" content="https://appjobi.com/bezpecnost" />
-  <meta property="og:title" content="Bezpečnost dat v Jobi: uložení v EU, šifrování, zálohy, oprávnění" />
-  <meta property="og:description" content="Jak Jobi chrání data servisu: uložení v EU, šifrování, zálohy, oddělení dat jednotlivých servisů, oprávnění týmu a anonymizace starých údajů." />
-  <meta property="og:image" content="https://appjobi.com/img/og.png" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/site.css?v=202612061800" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Jobi","item":"https://appjobi.com/"},{"@type":"ListItem","position":2,"name":"Bezpečnost dat","item":"https://appjobi.com/bezpecnost.html"}]}</script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bezpečnost dat v Jobi: oddělení servisů, PIN a anonymizace</title>
+  <meta name="description" content="Jak Jobi chrání data servisu: oddělení servisů přímo v databázi, PIN na společném počítači, šifrovaný přenos a nastavitelná anonymizace starých údajů.">
+  <link rel="canonical" href="https://appjobi.com/bezpecnost">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Jobi">
+  <meta property="og:locale" content="cs_CZ">
+  <meta property="og:url" content="https://appjobi.com/bezpecnost">
+  <meta property="og:title" content="Bezpečnost dat v Jobi: oddělení servisů, PIN a anonymizace">
+  <meta property="og:description" content="Jak Jobi chrání data servisu: oddělení servisů přímo v databázi, PIN na společném počítači, šifrovaný přenos a nastavitelná anonymizace starých údajů.">
+  <meta property="og:image" content="https://appjobi.com/img/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <!-- Písma jsou vlastní soubory ve /fonts, web nenačítá nic z cizích serverů. -->
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/kalibr.css?v=202612062001">
+  <link rel="stylesheet" href="/kalibr-pages-b.css?v=202612062200">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Jobi","item":"https://appjobi.com/"},{"@type":"ListItem","position":2,"name":"Bezpečnost dat","item":"https://appjobi.com/bezpecnost"}]}</script>
+  <script src="/app.js?v=202612062001" defer></script>
 </head>
 <body>
-  <a href="#obsah" class="skip-link">Přeskočit na obsah</a>
+<a class="skip" href="#obsah">Přeskočit na obsah</a>
 
-  <!-- SDÍLENÁ HLAVIČKA – stejný blok použijí všechny podstránky -->
-  <header class="site-header" id="site-header">
-    <div class="site-header-inner">
-      <a href="/" class="site-logo" aria-label="Jobi – domů">
-        <img src="/logo.svg" alt="" width="30" height="30" />
-        <span>Jobi</span>
+<!-- ============ HLAVIČKA (sdílená komponenta) ============ -->
+<header class="nav" id="hlavicka">
+  <div class="wrap nav-in">
+    <div class="brand-box">
+      <a class="brand" href="/" aria-label="Jobi – domů">
+        <svg viewBox="0 0 260 260" aria-hidden="true" focusable="false"><g transform="scale(1,-1) translate(0,-260)"><path transform="translate(46.55,15.48)" fill="currentColor" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></g></svg>
+        <b>Jobi</b>
       </a>
-      <nav class="nav-links" id="nav-links" aria-label="Hlavní navigace">
-        <a href="/funkce">Funkce</a>
-        <a href="/integrace">Integrace</a>
-        <a href="/#cenik">Ceník</a>
-        <a href="/napoveda">Nápověda</a>
-      </nav>
-      <div class="nav-actions">
-        <a href="/servis/" class="nav-login">Přihlásit se</a>
-        <a href="/servis/" class="btn btn-primary btn-sm">Vyzkoušet zdarma</a>
-      </div>
-      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Otevřít menu">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
-      </button>
+      <span class="brand-tag mono">servisní systém pro opravy elektroniky</span>
     </div>
-  </header>
-
-  <main id="obsah">
-    <section class="hero">
-      <div class="wrap">
-        <div class="hero-text">
-          <p class="eyebrow">Bezpečnost dat</p>
-          <h1>Vaše data zůstávají vaše</h1>
-          <p class="lead">Zákaznická a provozní data jsou pro servis klíčová. Tady je stručně, jak s nimi Jobi zachází.</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="wrap">
-        <dl class="facts">
-          <div><dt>Uložení v EU</dt><dd>Databáze, přihlašování a úložiště fotografií jsou v Evropské unii (Irsko). Provoz webu a webové aplikace zajišťuje Cloudflare. Plný seznam dodavatelů je ve zpracovatelské smlouvě.</dd></div>
-          <div><dt>Šifrování</dt><dd>Komunikace je šifrovaná (TLS) a data v databázi jsou šifrovaná při uložení.</dd></div>
-          <div><dt>Oddělení dat servisů</dt><dd>Přístup k datům je oddělený na úrovni databáze, takže každý servis vidí jen svoje záznamy.</dd></div>
-          <div><dt>Zálohování</dt><dd>Databáze se pravidelně zálohuje, zálohy jsou šifrované.</dd></div>
-          <div><dt>Oprávnění týmu</dt><dd>Každému členovi týmu nastavíte vlastní oprávnění. U zakázek se zaznamenává, kdo provedl podstatné změny.</dd></div>
-          <div><dt>Přepínání lidí na jednom počítači</dt><dd>Zaměstnance přepnete pomocí PINu a obrazovka se po nastavené době nečinnosti zamkne.</dd></div>
-          <div><dt>Anonymizace starých údajů</dt><dd>Zákazníky, u kterých uplynula nastavená doba bez aktivity (výchozí 5 let, lze 3 až 10), umí Jobi anonymizovat. Zákazníci s otevřenou zakázkou nebo nezaplacenou fakturou se nemění. Faktury zůstávají beze změny.</dd></div>
-          <div><dt>Export a konec spolupráce</dt><dd>Po skončení smlouvy máte 30 dní na export dat z aplikace nebo na vyžádání. Poté se data smažou a ze záloh zmizí nejpozději do dalších 30 dní.</dd></div>
-        </dl>
-        <p class="pricing-note">Jobi nemá žádné bezpečnostní certifikace a neslibuje garantovanou dostupnost. Popisujeme jen to, co skutečně platí a co je závazně uvedeno v dokumentech níže.</p>
-      </div>
-    </section>
-
-    <section class="section section-alt">
-      <div class="wrap">
-        <div class="band">
-          <div>
-            <h3>Dokumenty o zpracování dat</h3>
-            <p>Zpracovatelská smlouva podle GDPR, zásady ochrany osobních údajů a obchodní podmínky.</p>
+    <nav class="nav-links" aria-label="Hlavní navigace">
+      <a href="/funkce">Funkce</a>
+      <a href="/#na-miru">Úpravy na míru</a>
+      <a href="/#cenik">Ceník</a>
+      <a href="/#prechod">Přechod na Jobi</a>
+      <a href="/o-nas">O&nbsp;nás</a>
+    </nav>
+    <div class="nav-act">
+      <a class="nav-login" href="/servis/">Přihlásit se</a>
+      <a class="btn btn-primary btn-sm" href="/servis/?registrace=1"><span class="cta-long">Vyzkoušet zdarma</span><span class="cta-short">Vyzkoušet</span></a>
+      <details class="menu" id="menu">
+        <summary class="menu-btn"><span class="t-open">Menu</span><span class="t-close">Zavřít</span></summary>
+        <div class="menu-sheet">
+          <nav aria-label="Hlavní navigace">
+            <a href="/funkce">Funkce</a>
+            <a href="/#na-miru">Úpravy na míru</a>
+            <a href="/#cenik">Ceník</a>
+            <a href="/#prechod">Přechod na Jobi</a>
+            <a href="/o-nas">O&nbsp;nás</a>
+            <a href="/servis/">Přihlásit se</a>
+          </nav>
+          <div class="menu-foot">
+            <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
+            <a class="btn btn-outline" href="mailto:info@appjobi.com?subject=Konzultace%20k%20Jobi">Domluvit konzultaci</a>
+            <p class="mono">servisní systém pro opravy elektroniky</p>
           </div>
-          <a href="/zpracovani-udaju" class="btn btn-primary">Zpracování osobních údajů</a>
         </div>
-        <p class="pricing-note"><a href="/ochrana-osobnich-udaju">Ochrana osobních údajů</a> · <a href="/obchodni-podminky">Obchodní podmínky</a></p>
-      </div>
-    </section>
-    <section class="section cta-final">
-      <div class="wrap">
-        <h2>Máte otázku k ochraně dat?</h2>
-        <p>Napište nám a rádi odpovíme.</p>
-        <div class="hero-actions">
-          <a href="/servis/" class="btn btn-primary">Vyzkoušet zdarma</a>
-          <a href="/kontakt" class="btn btn-ghost">Kontakt</a>
-        </div>
-      </div>
-    </section>
+      </details>
+    </div>
+  </div>
+</header>
 
-  </main>
+<main id="obsah" tabindex="-1">
 
-  <!-- SDÍLENÁ PATIČKA – stejný blok použijí všechny podstránky -->
-  <footer class="site-footer">
-    <div class="footer-inner">
-      <div class="footer-brand">
-        <a href="/" class="site-logo" aria-label="Jobi – domů"><img src="/logo.svg" alt="" width="30" height="30" /><span>Jobi</span></a>
-        <p>Servisní software pro opravy elektroniky.</p>
+<header class="page-head">
+  <div class="wrap">
+    <p class="mono eyebrow">Bezpečnost dat</p>
+    <h1>Jak Jobi chrání data vašeho servisu</h1>
+    <p class="lead">Co Jobi dělá pro oddělení a&nbsp;ochranu dat servisu. Závazné znění je v&nbsp;dokumentech dole na stránce.</p>
+  </div>
+</header>
+
+<section class="sec" id="pristup" aria-labelledby="pristup-h">
+  <div class="wrap grid">
+    <header class="rail"><h2 id="pristup-h">Kdo se k&nbsp;datům dostane</h2></header>
+    <div class="body">
+      <table class="kv">
+        <tbody>
+          <tr><th scope="row">Oddělené servisy</th><td>Každý servis vidí jen své záznamy. Oddělení hlídají pravidla přímo v&nbsp;databázi (Row Level Security), ne jen aplikace.</td></tr>
+          <tr><th scope="row">PIN na společném počítači</th><td>Členové týmu se na společném počítači přepínají PINem. PIN se ukládá jen jako otisk (bcrypt) a&nbsp;po pěti chybných pokusech se přepínání na pět minut zamkne. Po nastavené době nečinnosti se obrazovka zamkne.</td></tr>
+          <tr><th scope="row">Šifrovaný přenos</th><td>Web i&nbsp;aplikace běží jen přes HTTPS a&nbsp;prohlížeč si šifrované spojení vynucuje (HSTS).</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="zakaznici" aria-labelledby="zakaznici-h">
+  <div class="wrap grid">
+    <header class="rail"><h2 id="zakaznici-h">Údaje vašich zákazníků</h2></header>
+    <div class="body">
+      <table class="kv">
+        <tbody>
+          <tr><th scope="row">Anonymizace starých údajů</th><td><p>Zákazníky bez aktivity můžete po nastavené době anonymizovat. Lhůtu volíte od 3 do 10&nbsp;let, výchozí je 5&nbsp;let. Před spuštěním uvidíte náhled. Pravidelně se anonymizace spouští, až ji poprvé spustíte ručně.</p><p>Zákazníků s&nbsp;otevřenou zakázkou nebo nezaplacenou fakturou se netýká a&nbsp;faktury zůstávají beze změny.</p></td></tr>
+          <tr><th scope="row">Kdo za údaje odpovídá</th><td>Správcem osobních údajů svých zákazníků je servis. Jobi je zpracovatel, podmínky popisuje <a class="link" href="/zpracovani-udaju">zpracovatelská smlouva</a>.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="neslibujeme" aria-labelledby="neslibujeme-h">
+  <div class="wrap grid">
+    <header class="rail"><h2 id="neslibujeme-h">Co neslibujeme</h2></header>
+    <div class="body flow">
+      <p class="lead">Jobi nemá bezpečnostní certifikace a&nbsp;nezaručuje dostupnost služby.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="dokumenty" aria-labelledby="dokumenty-h">
+  <div class="wrap grid">
+    <header class="rail"><h2 id="dokumenty-h">Dokumenty</h2></header>
+    <div class="body">
+      <ul class="doc-list">
+        <li><a class="link" href="/zpracovani-udaju">Zpracování osobních údajů</a><span>Zpracovatelská smlouva podle GDPR mezi servisem a&nbsp;provozovatelem Jobi.</span></li>
+        <li><a class="link" href="/ochrana-osobnich-udaju">Ochrana osobních údajů</a><span>Jak nakládáme s&nbsp;údaji návštěvníků webu a&nbsp;uživatelů Jobi.</span></li>
+        <li><a class="link" href="/obchodni-podminky">Obchodní podmínky</a><span>Podmínky používání služby Jobi.</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ZÁVĚREČNÁ VÝZVA ============ -->
+<section class="sec final" aria-labelledby="final-h">
+  <div class="wrap grid">
+    <h2 id="final-h">Máte otázku k&nbsp;ochraně dat?</h2>
+    <div class="r">
+      <p class="lead">Odpovíme na <a class="link" href="mailto:info@appjobi.com">info@appjobi.com</a>.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="mailto:info@appjobi.com?subject=Ochrana%20dat%20v%20Jobi">Napsat nám</a>
+        <a class="btn btn-outline" href="/servis/?registrace=1">Vyzkoušet zdarma</a>
       </div>
-      <div class="footer-col">
-        <h2>Produkt</h2>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ============ PATIČKA (sdílená komponenta) ============ -->
+<footer class="site-foot" id="paticka">
+  <div class="wrap">
+    <div class="grid">
+      <div class="fb">
+        <a class="brand" href="/" aria-label="Jobi – domů">
+          <svg viewBox="0 0 260 260" aria-hidden="true" focusable="false"><g transform="scale(1,-1) translate(0,-260)"><path transform="translate(46.55,15.48)" fill="currentColor" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></g></svg>
+          <b>Jobi</b>
+        </a>
+        <p>Servisní systém pro opravy elektroniky.</p>
+        <p class="mail"><a class="link" href="mailto:info@appjobi.com">info@appjobi.com</a></p>
+      </div>
+      <nav class="col" aria-labelledby="pat-produkt">
+        <h2 id="pat-produkt">Produkt</h2>
         <a href="/funkce">Přehled funkcí</a>
         <a href="/funkce/zakazky">Zakázky</a>
         <a href="/funkce/komunikace">Komunikace</a>
         <a href="/funkce/fakturace">Fakturace</a>
         <a href="/funkce/sklad">Sklad</a>
-        <a href="/funkce/pobocky">Tým a pobočky</a>
-      </div>
-      <div class="footer-col">
-        <h2>Další informace</h2>
+        <a href="/funkce/pobocky">Tým a&nbsp;pobočky</a>
+      </nav>
+      <nav class="col col-wide" aria-labelledby="pat-dalsi">
+        <h2 id="pat-dalsi">Další informace</h2>
+        <a href="/#na-miru">Úpravy na míru</a>
         <a href="/integrace">Integrace</a>
         <a href="/#cenik">Ceník</a>
-        <a href="/#prechod">Migrace dat</a>
-        <a href="/bezpecnost">Bezpečnost dat</a>
+        <a href="/#prechod">Přechod na Jobi</a>
+        <a href="/bezpecnost" aria-current="page">Bezpečnost dat</a>
         <a href="/novinky">Novinky</a>
-      </div>
-      <div class="footer-col">
-        <h2>Společnost</h2>
-        <a href="/o-nas">O nás</a>
+      </nav>
+      <nav class="col" aria-labelledby="pat-jobi">
+        <h2 id="pat-jobi">Jobi</h2>
+        <a href="/o-nas">O&nbsp;nás</a>
         <a href="/kontakt">Kontakt</a>
         <a href="/napoveda">Nápověda</a>
         <a href="/status">Stav služeb</a>
-      </div>
-      <div class="footer-bottom">
-        © 2026 Jobi · Provozovatel Alex Papillier, IČO 08902844 ·
-        <a href="/obchodni-podminky">Obchodní podmínky</a> ·
-        <a href="/ochrana-osobnich-udaju">Ochrana osobních údajů</a> ·
-        <a href="/zpracovani-udaju">Zpracování osobních údajů</a>
-      </div>
+      </nav>
     </div>
-  </footer>
+    <div class="legal mono">
+      <p><span>© 2026 Jobi</span> <span>Provozovatel Alex Papillier, IČO&nbsp;08902844</span></p>
+      <nav aria-label="Právní dokumenty">
+        <a href="/obchodni-podminky">Obchodní podmínky</a>
+        <a href="/ochrana-osobnich-udaju">Ochrana osobních údajů</a>
+        <a href="/zpracovani-udaju">Zpracování osobních údajů</a>
+      </nav>
+    </div>
+  </div>
+</footer>
 
-  <script src="/app.js?v=202612061800"></script>
 </body>
 </html>
