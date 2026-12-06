@@ -196,3 +196,28 @@ describe("registrace z odkazu (?registrace=1)", () => {
     expect(registraceZOdkazu()).toBe(false);
   });
 });
+
+describe("potvrzení načtené pozvánky", () => {
+  it("jmenuje servis, do kterého se člověk přidá", async () => {
+    const { textNactenePozvanky } = await import("./Login");
+    expect(textNactenePozvanky("Servis Novák")).toBe(
+      "Pozvánka načtena – přidáte se do servisu Servis Novák. E-mail jsme doplnili podle pozvánky.",
+    );
+  });
+
+  it("bez názvu servisu nenechá ve větě díru", async () => {
+    const { textNactenePozvanky } = await import("./Login");
+    expect(textNactenePozvanky("  ")).toBe("Pozvánka načtena. E-mail jsme doplnili podle pozvánky.");
+  });
+});
+
+describe("kód z pozvánky se doplňuje jen z kódu, ne z e-mailu", () => {
+  // Účty vznikají bez potvrzení e-mailu: kód je jediný důkaz, že pozvánku
+  // dostal ten, komu patří. Dotaz „jaký kód má tento e-mail“ by ho vydal komukoli.
+  it("přihlašovací obrazovka posílá funkci invite-info jen kód", async () => {
+    const { readFileSync } = await import("node:fs");
+    const zdroj = readFileSync(new URL("./Login.tsx", import.meta.url), "utf8");
+    const volani = [...zdroj.matchAll(/functions\.invoke\("invite-info",\s*\{\s*body:\s*\{([^}]*)\}/g)].map((m) => m[1].trim());
+    expect(volani).toEqual(["token"]);
+  });
+});

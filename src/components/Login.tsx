@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "../auth/AuthProvider";
 import { getPendingInviteToken, setPendingInviteToken, clearPendingInviteToken } from "../lib/pendingInvite";
 import { registraceZOdkazu, zrusRegistraciZOdkazu } from "../lib/registraceZOdkazu";
@@ -7,6 +7,30 @@ import { setRememberSession } from "../lib/authStorage";
 import { prelozAuthChybu } from "../lib/authChyby";
 import { ThemeLogo } from "./ThemeLogo";
 import { textChybyFunkce } from "../lib/edgeFunctionError";
+
+/** Kratší text kód z pozvánky být nemůže – při psaní se na server neptáme po každém znaku. */
+const MIN_DELKA_KODU = 8;
+
+/** Potvrzení pod polem s kódem. Bez názvu servisu (starší pozvánky) stačí obecná věta. */
+export function textNactenePozvanky(servis: string): string {
+  const nazev = servis.trim();
+  return nazev
+    ? `Pozvánka načtena – přidáte se do servisu ${nazev}. E-mail jsme doplnili podle pozvánky.`
+    : "Pozvánka načtena. E-mail jsme doplnili podle pozvánky.";
+}
+
+/** Barvy přihlašovací obrazovky = barvy webu appjobi.com (web/kalibr-v3.css). */
+const B = {
+  ink: "#101820",
+  brand: "#2EC8FF",
+  brandHover: "#62D8FF",
+  /** Text a obrysy na světlém pozadí; samotná --c-brand má na bílé jen 1,9 : 1. */
+  accentText: "#00698F",
+  soft: "#EAF8FF",
+  surface: "#F5F7F9",
+  line: "#E1E7EC",
+  focusRing: "0 0 0 3px rgba(46, 200, 255, 0.3)",
+};
 
 export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
   const { signIn, signUp, configError } = useAuth();
@@ -31,6 +55,11 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
   const [isLoading, setIsLoading] = useState(false);
   const [prefillLoading, setPrefillLoading] = useState(false);
   const [prefillError, setPrefillError] = useState("");
+  /** Pole pro kód z pozvánky je schované za odkazem „Mám kód z pozvánky“. */
+  const [ukazKod, setUkazKod] = useState(false);
+  /** Název servisu z načtené pozvánky; `null` = pozvánka načtená není. */
+  const [pozvankaServis, setPozvankaServis] = useState<string | null>(null);
+  const nactenyKod = useRef("");
   const [rememberMe, setRememberMe] = useState(true);
 
   // Check for pending invite token
@@ -38,27 +67,49 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
     const pending = getPendingInviteToken();
     if (pending) {
       setInviteToken(pending);
+      setUkazKod(true);
       setIsSignUp(true); // Auto-switch to signup if invite token exists
     }
   }, []);
 
 
-  const fetchInvitePrefill = async () => {
+  /*
+   * Pozvánka se načte sama, jakmile kód v poli chvíli stojí – tlačítko
+   * „Načíst pozvánku“ bylo navíc a většina lidí kód vloží ze schránky.
+   * Stejný kód se podruhé nenačítá (ref), ať se při psaní e-mailu nebo hesla
+   * dotaz neopakuje.
+   */
+  useEffect(() => {
     const token = inviteToken.trim();
-    if (!token || !supabase) return;
-    setPrefillError("");
-    setPrefillLoading(true);
-    try {
-      const { data, error: fnError } = await supabase.functions.invoke("invite-info", { body: { token } });
-      if (fnError) throw fnError;
-      if (data?.error) throw new Error(data.error);
-      if (data?.email) setEmail(data.email);
-    } catch (err: any) {
-      setPrefillError(await textChybyFunkce(err, "Nepodařilo načíst pozvánku"));
-    } finally {
-      setPrefillLoading(false);
-    }
-  };
+    if (!isSignUp || !ukazKod || !supabase || token.length < MIN_DELKA_KODU) return;
+    if (nactenyKod.current === token) return;
+    let zruseno = false;
+    const casovac = setTimeout(async () => {
+      nactenyKod.current = token;
+      setPrefillError("");
+      setPrefillLoading(true);
+      try {
+        const { data, error: fnError } = await supabase!.functions.invoke("invite-info", { body: { token } });
+        if (zruseno) return;
+        if (fnError) throw fnError;
+        if (data?.error) throw new Error(data.error);
+        if (data?.email) setEmail(data.email);
+        setPozvankaServis(typeof data?.serviceName === "string" ? data.serviceName : "");
+      } catch (err: unknown) {
+        if (zruseno) return;
+        // Po chybě jde tentýž kód zkusit znovu (výpadek sítě), stačí ho přepsat.
+        nactenyKod.current = "";
+        setPozvankaServis(null);
+        setPrefillError(await textChybyFunkce(err, "Nepodařilo načíst pozvánku"));
+      } finally {
+        if (!zruseno) setPrefillLoading(false);
+      }
+    }, 600);
+    return () => {
+      zruseno = true;
+      clearTimeout(casovac);
+    };
+  }, [inviteToken, isSignUp, ukazKod]);
 
   const handleForgotPasswordRequest = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -193,57 +244,45 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
         left: 0,
         right: 0,
         bottom: 0,
-        background: "linear-gradient(135deg, #1e1b4b 0%, #312e81 25%, #4c1d95 50%, #6d28d9 75%, #8b5cf6 100%)",
+        /*
+         * Světlé pozadí v barvách webu appjobi.com – z webu sem vede odkaz
+         * „Vyzkoušet“ a fialový přechod s modrým logem působil jako jiný
+         * produkt.
+         */
+        background: `
+          radial-gradient(900px 520px at 10% -8%, #D9F3FF 0%, transparent 62%),
+          radial-gradient(760px 520px at 100% 100%, ${B.soft} 0%, transparent 60%),
+          ${B.surface}
+        `,
+        /*
+         * Karta se středí okrajem `margin: auto`, ne `align-items: center`.
+         * Registrace je vyšší než okno notebooku a vystředěná karta přetekla
+         * nahoru i dolů: logo bylo uříznuté a nešlo k němu dojet, protože
+         * obal měl `overflow: hidden`. S okrajem `auto` zůstane karta
+         * uprostřed, dokud se vejde, a jinak začíná nahoře a obal se posouvá.
+         */
         display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
         padding: 24,
         zIndex: 99999,
-        overflow: "hidden",
+        overflowY: "auto",
+        WebkitOverflowScrolling: "touch",
       }}
     >
-      {/*
-        Statická hloubka pozadí.
-
-        Dřív tu byl canvas s 50 poletujícími částicemi a k tomu překryv,
-        který navíc pulzoval a zvětšoval se. Kromě toho, že to působilo
-        neklidně, se pro každou částici při KAŽDÉM snímku vytvářel nový
-        radiální gradient a kreslil kruh o poloměru až 80 px – tedy
-        50 gradientů a 50 výplní šedesátkrát za sekundu.
-
-        Tři statické radiální přechody dají stejný dojem hloubky
-        a nestojí po vykreslení nic.
-      */}
-      <div
-        aria-hidden="true"
-        style={{
-          position: "absolute",
-          inset: 0,
-          pointerEvents: "none",
-          background: `
-            radial-gradient(circle at 18% 42%, rgba(139, 92, 246, 0.32) 0%, transparent 55%),
-            radial-gradient(circle at 82% 78%, rgba(109, 40, 217, 0.28) 0%, transparent 55%),
-            radial-gradient(circle at 45% 12%, rgba(76, 29, 149, 0.22) 0%, transparent 50%)
-          `,
-        }}
-      />
-
       <div
         style={{
           width: "100%",
           maxWidth: 440,
-          background: "rgba(255, 255, 255, 0.95)",
-          backdropFilter: "var(--blur)",
-          WebkitBackdropFilter: "var(--blur)",
-          borderRadius: 28,
-          padding: "48px 40px",
-          boxShadow: "0 25px 80px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.1)",
-          border: "1px solid rgba(255, 255, 255, 0.2)",
+          margin: "auto",
+          background: "#ffffff",
+          borderRadius: 20,
+          padding: "clamp(28px, 6vw, 44px) clamp(20px, 6vw, 40px)",
+          boxShadow: "0 1px 2px rgba(16, 24, 32, 0.04), 0 16px 48px rgba(16, 24, 32, 0.08)",
+          border: `1px solid ${B.line}`,
           position: "relative",
           zIndex: 1,
         }}
       >
-        <div style={{ textAlign: "center", marginBottom: 36 }}>
+        <div style={{ textAlign: "center", marginBottom: 32 }}>
           <div style={{ margin: "0 auto 20px", display: "flex", justifyContent: "center" }}>
             {/*
               Bez colors= si AppLogo načte motiv i uložený preset loga sám,
@@ -257,7 +296,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
             style={{
               fontSize: 36,
               fontWeight: 800,
-              color: "#1e1b4b",
+              color: B.ink,
               margin: 0,
               marginBottom: 8,
               letterSpacing: "-0.02em",
@@ -306,9 +345,9 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                     width: "100%",
                     padding: "16px",
                     borderRadius: 12,
-                    border: "1px solid #8b5cf6",
+                    border: `1px solid ${B.accentText}`,
                     background: "transparent",
-                    color: "#8b5cf6",
+                    color: B.accentText,
                     fontSize: 15,
                     fontWeight: 600,
                     cursor: "pointer",
@@ -323,9 +362,9 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                   style={{
                     padding: "14px 18px",
                     borderRadius: 12,
-                    background: "rgba(139, 92, 246, 0.08)",
-                    border: "1px solid rgba(139, 92, 246, 0.3)",
-                    color: "#5b21b6",
+                    background: B.soft,
+                    border: "1px solid rgba(0, 105, 143, 0.25)",
+                    color: "#0B4A61",
                     fontSize: 13,
                     lineHeight: 1.5,
                   }}
@@ -427,8 +466,8 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                     padding: "18px",
                     borderRadius: 12,
                     border: "none",
-                    background: isLoading ? "#cbd5e1" : "linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)",
-                    color: "white",
+                    background: isLoading ? "#cbd5e1" : B.brand,
+                    color: B.ink,
                     fontSize: 16,
                     fontWeight: 700,
                     cursor: isLoading ? "not-allowed" : "pointer",
@@ -533,8 +572,8 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                     padding: "18px",
                     borderRadius: 12,
                     border: "none",
-                    background: isLoading ? "#cbd5e1" : "linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)",
-                    color: "white",
+                    background: isLoading ? "#cbd5e1" : B.brand,
+                    color: B.ink,
                     fontSize: 16,
                     fontWeight: 700,
                     cursor: isLoading ? "not-allowed" : "pointer",
@@ -595,84 +634,6 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                     marginBottom: 8,
                   }}
                 >
-                  Kód z pozvánky <span style={{ fontWeight: 500, color: "#64748b" }}>· nepovinné</span>
-                </label>
-                <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
-                  <input
-                    type="text"
-                    value={inviteToken}
-                    onChange={(e) => {
-                      const newToken = e.target.value;
-                      setInviteToken(newToken);
-                      setPrefillError("");
-                      if (newToken.trim()) {
-                        setPendingInviteToken(newToken.trim());
-                      } else {
-                        clearPendingInviteToken();
-                      }
-                    }}
-                    placeholder="Zadejte kód z e-mailu"
-                    style={{
-                      flex: 1,
-                      // Bez toho pole nejde pod svou výchozí šířku a na mobilu
-                      // vytlačilo tlačítko „Načíst pozvánku“ z karty.
-                      minWidth: 0,
-                      padding: "16px 18px",
-                      borderRadius: 12,
-                      border: "1px solid #e2e8f0",
-                      background: "#ffffff",
-                      color: "#1e293b",
-                      fontSize: 15,
-                      fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif",
-                      outline: "none",
-                      transition: "all 0.2s ease",
-                      boxShadow: "none",
-                    }}
-                    onFocus={(e) => {
-                      e.currentTarget.style.borderColor = "#8b5cf6";
-                      e.currentTarget.style.boxShadow = "0 0 0 3px rgba(139, 92, 246, 0.1)";
-                    }}
-                    onBlur={(e) => {
-                      e.currentTarget.style.borderColor = "#e2e8f0";
-                      e.currentTarget.style.boxShadow = "none";
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={fetchInvitePrefill}
-                    disabled={!inviteToken.trim() || prefillLoading}
-                    style={{
-                      padding: "16px 18px",
-                      borderRadius: 12,
-                      border: "1px solid #8b5cf6",
-                      background: prefillLoading ? "#e2e8f0" : "#8b5cf6",
-                      color: "#fff",
-                      fontWeight: 600,
-                      fontSize: 14,
-                      cursor: prefillLoading ? "not-allowed" : "pointer",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {prefillLoading ? "…" : "Načíst pozvánku"}
-                  </button>
-                </div>
-                {prefillError && (
-                  <div style={{ marginTop: 6, fontSize: 12, color: "#dc2626" }}>{prefillError}</div>
-                )}
-                <div style={{ marginTop: 6, fontSize: 12, color: "#64748b", lineHeight: 1.5 }}>
-                  Máte kód od kolegy? Vyplňte ho a přidáte se do jeho servisu. Zakládáte si Jobi sami? Nechte pole prázdné – vlastní servis si založíte hned po registraci.
-                </div>
-              </div>
-              <div>
-                <label
-                  style={{
-                    display: "block",
-                    fontSize: 13,
-                    fontWeight: 600,
-                    color: "#1e293b",
-                    marginBottom: 8,
-                  }}
-                >
                   Email
                 </label>
                 <input
@@ -680,6 +641,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="vas@email.cz"
+                  autoComplete="email"
                   required
                   style={{
                     width: "100%",
@@ -695,8 +657,8 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                     boxShadow: error ? "0 0 0 3px rgba(239, 68, 68, 0.1)" : "none",
                   }}
                   onFocus={(e) => {
-                    e.currentTarget.style.borderColor = "#8b5cf6";
-                    e.currentTarget.style.boxShadow = "0 0 0 3px rgba(139, 92, 246, 0.1)";
+                    e.currentTarget.style.borderColor = B.accentText;
+                    e.currentTarget.style.boxShadow = B.focusRing;
                   }}
                   onBlur={(e) => {
                     e.currentTarget.style.borderColor = error ? "#ef4444" : "#e2e8f0";
@@ -704,6 +666,148 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                   }}
                 />
               </div>
+              {/*
+                Kód z pozvánky je pod e-mailem a schovaný za odkazem. Dřív byl
+                první věcí na obrazovce a nový zákazník, který si Jobi zakládá
+                sám, nejdřív četl o kódu, který nemá a mít nemusí.
+
+                Doplňuje se jedním směrem: z kódu e-mail, nikdy z e-mailu kód.
+                Účty se zakládají bez potvrzení e-mailu, takže kód z pozvánky je
+                jediný důkaz, že zprávu dostal ten, komu byla určená. Kdyby ho
+                aplikace vydala každému, kdo napíše pozvaný e-mail, přidal by se
+                do cizího servisu kdokoli, kdo adresu kolegy zná.
+              */}
+              {!ukazKod ? (
+                <button
+                  type="button"
+                  onClick={() => setUkazKod(true)}
+                  style={{
+                    alignSelf: "flex-start",
+                    marginTop: -8,
+                    padding: "4px 0",
+                    background: "none",
+                    border: "none",
+                    color: B.accentText,
+                    fontSize: 13,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif",
+                  }}
+                >
+                  Mám kód z pozvánky
+                </button>
+              ) : (
+                <div>
+                  <label
+                    htmlFor="login-kod-pozvanky"
+                    style={{
+                      display: "block",
+                      fontSize: 13,
+                      fontWeight: 600,
+                      color: "#1e293b",
+                      marginBottom: 8,
+                    }}
+                  >
+                    Kód z pozvánky
+                  </label>
+                  <input
+                    id="login-kod-pozvanky"
+                    type="text"
+                    value={inviteToken}
+                    autoFocus={!inviteToken}
+                    autoComplete="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    onChange={(e) => {
+                      const newToken = e.target.value;
+                      setInviteToken(newToken);
+                      setPrefillError("");
+                      setPozvankaServis(null);
+                      if (newToken.trim()) {
+                        setPendingInviteToken(newToken.trim());
+                      } else {
+                        clearPendingInviteToken();
+                      }
+                    }}
+                    placeholder="Vložte kód z e-mailu"
+                    style={{
+                      width: "100%",
+                      boxSizing: "border-box",
+                      padding: "16px 18px",
+                      borderRadius: 12,
+                      border: "1px solid #e2e8f0",
+                      background: "#ffffff",
+                      color: "#1e293b",
+                      fontSize: 15,
+                      fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif",
+                      outline: "none",
+                      transition: "all 0.2s ease",
+                      boxShadow: "none",
+                    }}
+                    onFocus={(e) => {
+                      e.currentTarget.style.borderColor = B.accentText;
+                      e.currentTarget.style.boxShadow = B.focusRing;
+                    }}
+                    onBlur={(e) => {
+                      e.currentTarget.style.borderColor = "#e2e8f0";
+                      e.currentTarget.style.boxShadow = "none";
+                    }}
+                  />
+                  <div aria-live="polite">
+                    {prefillLoading && (
+                      <div style={{ marginTop: 6, fontSize: 12, color: "#64748b" }}>Načítám pozvánku…</div>
+                    )}
+                    {prefillError && (
+                      <div style={{ marginTop: 6, fontSize: 12, color: "#dc2626" }}>{prefillError}</div>
+                    )}
+                    {pozvankaServis !== null && (
+                      <div
+                        data-pozvanka-nactena
+                        style={{
+                          marginTop: 8,
+                          padding: "10px 12px",
+                          borderRadius: 10,
+                          background: "rgba(16, 185, 129, 0.1)",
+                          border: "1px solid rgba(16, 185, 129, 0.35)",
+                          color: "#047857",
+                          fontSize: 13,
+                          fontWeight: 600,
+                          lineHeight: 1.45,
+                        }}
+                      >
+                        {textNactenePozvanky(pozvankaServis)}
+                      </div>
+                    )}
+                  </div>
+                  {pozvankaServis === null && !prefillLoading && !prefillError && (
+                    <div style={{ marginTop: 6, fontSize: 12, color: "#64748b", lineHeight: 1.5 }}>
+                      Kód vám přišel e-mailem od kolegy. Po vložení se pozvánka načte sama a doplní e-mail.{" "}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUkazKod(false);
+                          setInviteToken("");
+                          setPrefillError("");
+                          setPozvankaServis(null);
+                          clearPendingInviteToken();
+                        }}
+                        style={{
+                          padding: 0,
+                          background: "none",
+                          border: "none",
+                          color: B.accentText,
+                          fontSize: 12,
+                          fontWeight: 600,
+                          cursor: "pointer",
+                          fontFamily: "inherit",
+                        }}
+                      >
+                        Kód nemám
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </>
           )}
 
@@ -741,8 +845,8 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                   boxShadow: error ? "0 0 0 3px rgba(239, 68, 68, 0.1)" : "none",
                 }}
                 onFocus={(e) => {
-                  e.currentTarget.style.borderColor = "#8b5cf6";
-                  e.currentTarget.style.boxShadow = "0 0 0 3px rgba(139, 92, 246, 0.1)";
+                  e.currentTarget.style.borderColor = B.accentText;
+                  e.currentTarget.style.boxShadow = B.focusRing;
                 }}
                 onBlur={(e) => {
                   e.currentTarget.style.borderColor = error ? "#ef4444" : "#e2e8f0";
@@ -784,8 +888,8 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                 boxShadow: error ? "0 0 0 3px rgba(239, 68, 68, 0.1)" : "none",
               }}
               onFocus={(e) => {
-                e.currentTarget.style.borderColor = "#8b5cf6";
-                e.currentTarget.style.boxShadow = "0 0 0 3px rgba(139, 92, 246, 0.1)";
+                e.currentTarget.style.borderColor = B.accentText;
+                e.currentTarget.style.boxShadow = B.focusRing;
               }}
               onBlur={(e) => {
                 e.currentTarget.style.borderColor = error ? "#ef4444" : "#e2e8f0";
@@ -827,8 +931,8 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                   boxShadow: error && password !== confirmPassword ? "0 0 0 3px rgba(239, 68, 68, 0.1)" : "none",
                 }}
                 onFocus={(e) => {
-                  e.currentTarget.style.borderColor = "#8b5cf6";
-                  e.currentTarget.style.boxShadow = "0 0 0 3px rgba(139, 92, 246, 0.1)";
+                  e.currentTarget.style.borderColor = B.accentText;
+                  e.currentTarget.style.boxShadow = B.focusRing;
                 }}
                 onBlur={(e) => {
                   e.currentTarget.style.borderColor = error && password !== confirmPassword ? "#ef4444" : "#e2e8f0";
@@ -851,7 +955,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                       width: 18,
                       height: 18,
                       cursor: "pointer",
-                      accentColor: "#8b5cf6",
+                      accentColor: B.accentText,
                     }}
                   />
                   <label
@@ -876,7 +980,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                   style={{
                     background: "none",
                     border: "none",
-                    color: "#8b5cf6",
+                    color: B.accentText,
                     fontSize: 13,
                     cursor: "pointer",
                     fontWeight: 500,
@@ -953,13 +1057,13 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                 border: "none",
                 background: isLoading
                   ? "#cbd5e1"
-                  : "linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)",
-                color: "white",
+                  : B.brand,
+                color: B.ink,
                 fontSize: 16,
                 fontWeight: 700,
                 cursor: isLoading ? "not-allowed" : "pointer",
                 fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif",
-                boxShadow: isLoading ? "none" : "0 8px 24px rgba(139, 92, 246, 0.4)",
+                boxShadow: isLoading ? "none" : "0 1px 2px rgba(16, 24, 32, 0.12)",
                 transition: "all 0.2s ease",
                 opacity: isLoading ? 0.7 : 1,
                 marginTop: 8,
@@ -967,13 +1071,13 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
               onMouseEnter={(e) => {
                 if (!isLoading) {
                   e.currentTarget.style.transform = "translateY(-2px)";
-                  e.currentTarget.style.boxShadow = "0 12px 32px rgba(139, 92, 246, 0.5)";
+                  e.currentTarget.style.boxShadow = "0 6px 18px rgba(46, 200, 255, 0.45)";
                 }
               }}
               onMouseLeave={(e) => {
                 if (!isLoading) {
                   e.currentTarget.style.transform = "translateY(0)";
-                  e.currentTarget.style.boxShadow = "0 8px 24px rgba(139, 92, 246, 0.4)";
+                  e.currentTarget.style.boxShadow = "0 1px 2px rgba(16, 24, 32, 0.12)";
                 }
               }}
             >
@@ -993,13 +1097,13 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                 border: "none",
                 background: isLoading
                   ? "#cbd5e1"
-                  : "linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)",
-                color: "white",
+                  : B.brand,
+                color: B.ink,
                 fontSize: 16,
                 fontWeight: 700,
                 cursor: isLoading ? "not-allowed" : "pointer",
                 fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif",
-                boxShadow: isLoading ? "none" : "0 8px 24px rgba(139, 92, 246, 0.4)",
+                boxShadow: isLoading ? "none" : "0 1px 2px rgba(16, 24, 32, 0.12)",
                 transition: "all 0.2s ease",
                 opacity: isLoading ? 0.7 : 1,
                 marginTop: 8,
@@ -1007,13 +1111,13 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
               onMouseEnter={(e) => {
                 if (!isLoading) {
                   e.currentTarget.style.transform = "translateY(-2px)";
-                  e.currentTarget.style.boxShadow = "0 12px 32px rgba(139, 92, 246, 0.5)";
+                  e.currentTarget.style.boxShadow = "0 6px 18px rgba(46, 200, 255, 0.45)";
                 }
               }}
               onMouseLeave={(e) => {
                 if (!isLoading) {
                   e.currentTarget.style.transform = "translateY(0)";
-                  e.currentTarget.style.boxShadow = "0 8px 24px rgba(139, 92, 246, 0.4)";
+                  e.currentTarget.style.boxShadow = "0 1px 2px rgba(16, 24, 32, 0.12)";
                 }
               }}
             >
@@ -1037,7 +1141,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
             style={{
               background: "none",
               border: "none",
-              color: "#8b5cf6",
+              color: B.accentText,
               fontSize: 14,
               cursor: "pointer",
               fontWeight: 600,
@@ -1048,7 +1152,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
             }}
             onMouseEnter={(e) => {
               e.currentTarget.style.opacity = "0.8";
-              e.currentTarget.style.background = "rgba(139, 92, 246, 0.1)";
+              e.currentTarget.style.background = "rgba(46, 200, 255, 0.14)";
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.opacity = "1";
@@ -1058,8 +1162,8 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
             {isSignUp ? "Mám už účet – přihlásit se" : "Nemám účet – vytvořit nový"}
           </button>
         </div>
-        {isSignUp && (
-          <p style={{ marginTop: 12, fontSize: 13, color: "var(--muted)", textAlign: "center", maxWidth: 320 }}>
+        {isSignUp && ukazKod && (
+          <p style={{ margin: "12px auto 0", fontSize: 13, color: "#64748b", textAlign: "center", maxWidth: 320, lineHeight: 1.5 }}>
             Už účet máte a dostali jste kód z pozvánky? Vyplňte kód, přepněte na „Mám už účet“ a přihlaste se – do servisu se přidáte bez nové registrace.
           </p>
         )}
