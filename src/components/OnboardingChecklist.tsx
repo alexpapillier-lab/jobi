@@ -6,8 +6,12 @@ import { demoStopa, smazatDemoData, vytvoritDemoData } from "../lib/demoData";
 import { showToast } from "./Toast";
 import { isDesktop } from "../lib/platform";
 import { isJobiDocsRunning, JOBIDOCS_DOWNLOAD_URL } from "../lib/jobidocs";
+import { TABULKA_SABLON } from "../lib/sablonyDokumentuWeb";
 import { onboardingKroky, pocetHotovych, vsePovinneHotovo as vsePovinneHotovoZ } from "../lib/onboardingKroky";
 import { rootOwnerId } from "../lib/rootOwner";
+
+/** Kde jde ukázka smazat, i když jsou První kroky zavřené (HelpSupportSettings). */
+export const KDE_SMAZAT_UKAZKU = "Nastavení → Nápověda a podpora";
 
 /**
  * První kroky nového servisu.
@@ -47,6 +51,26 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
     const t = window.setInterval(zjisti, 15_000);
     return () => { cancelled = true; window.clearInterval(t); };
   }, []);
+
+  /* Ve webové verzi se krok o dokumentech odškrtne, jakmile má servis uložené
+     vlastní šablony. Editor je v Nastavení a tahle karta mezitím zůstává
+     namontovaná, proto se stav přečte znovu při každém návratu do okna
+     a jednou za čas – dokud hotovo není. */
+  const [sablonyUlozene, setSablonyUlozene] = useState(false);
+  useEffect(() => {
+    if (isDesktop() || !supabase || sablonyUlozene) return;
+    let cancelled = false;
+    const zjisti = () => {
+      void (supabase!.from(TABULKA_SABLON) as any)
+        .select("service_id", { count: "exact", head: true })
+        .eq("service_id", activeServiceId)
+        .then(({ count }: { count: number | null }) => { if (!cancelled && (count ?? 0) > 0) setSablonyUlozene(true); }, () => {});
+    };
+    zjisti();
+    const t = window.setInterval(zjisti, 20_000);
+    window.addEventListener("focus", zjisti);
+    return () => { cancelled = true; window.clearInterval(t); window.removeEventListener("focus", zjisti); };
+  }, [activeServiceId, sablonyUlozene]);
 
   useEffect(() => {
     let cancelled = false;
@@ -97,7 +121,7 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
         return;
       }
       setMaDemo(true);
-      showToast("Připravili jsme ukázkové zakázky, ceník a díly, ať máte na čem zkoušet. Smažete je jedním tlačítkem v Prvních krocích.", "info");
+      showToast(`Připravili jsme ukázkové zakázky, ceník a díly, ať máte na čem zkoušet. Smažete je jedním tlačítkem v Prvních krocích nebo v ${KDE_SMAZAT_UKAZKU}.`, "info");
     })();
   }, [config, ticketCount, activeServiceId]);
 
@@ -124,8 +148,9 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
         jobiDocsBezi,
         desktop: isDesktop(),
         odkazJobiDocs: JOBIDOCS_DOWNLOAD_URL,
+        sablonyUlozene,
       }),
-    [config, ticketCount, ukazkovych, clenu, jobiDocsBezi],
+    [config, ticketCount, ukazkovych, clenu, jobiDocsBezi, sablonyUlozene],
   );
 
   const hotovych = pocetHotovych(kroky);
@@ -133,8 +158,10 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
 
   const schovat = useCallback(async () => {
     setSkryto(true);
+    // S kartou mizí i tlačítko na smazání ukázky – říct, kde zůstává.
+    if (maDemo) showToast(`Ukázková data zůstávají. Smažete je v ${KDE_SMAZAT_UKAZKU}.`, "info");
     await mergeServiceConfig(activeServiceId, { onboarding_hidden: true });
-  }, [activeServiceId]);
+  }, [activeServiceId, maDemo]);
 
   // Jakmile je hotovo všechno povinné, seznam se schová sám (a už se nevrátí).
   useEffect(() => {

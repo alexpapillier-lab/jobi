@@ -18,7 +18,7 @@ export type OnboardingKrok = {
   hotovo: boolean;
   /** Kam odskočit; podsekce Nastavení. */
   cil?: string;
-  /** Externí odkaz místo odskoku do Nastavení (stažení JobiDocs z webu). */
+  /** Externí odkaz místo odskoku do Nastavení. */
   odkaz?: string;
   akce?: string;
   /** Nepovinný krok nedrží seznam otevřený – bez něj se dá dojít do konce. */
@@ -47,8 +47,13 @@ export type OnboardingStav = {
   jobiDocsBezi: boolean;
   /** Desktopová aplikace (Tauri), ne prohlížeč. */
   desktop: boolean;
-  /** Odkaz na stažení JobiDocs pro webovou verzi. */
+  /** Odkaz na stažení JobiDocs – webová verze ho už nepoužívá, nechává se kvůli volajícím. */
   odkazJobiDocs: string;
+  /**
+   * Má servis uložené vlastní šablony dokumentů (řádek v service_document_settings)?
+   * Podle toho se ve webové verzi odškrtne krok o dokumentech. Nepovinné kvůli starším volajícím.
+   */
+  sablonyUlozene?: boolean;
 };
 
 function jeVyplneno(v: unknown): boolean {
@@ -102,20 +107,34 @@ export function onboardingKroky(stav: OnboardingStav): OnboardingKrok[] {
       akce: "Doplnit kontakt",
       pruvodce: { id: "nastaveni-firma", krok: 6 },
     },
-    {
-      id: "jobidocs",
-      label: "Nainstalujte JobiDocs pro tisk dokumentů",
-      popis: stav.desktop
-        ? "Zakázkový a záruční list se tisknou jedním kliknutím, bez dialogu. Webová verze na appjobi.com je pak doplněk, třeba na tabletu u příjmu."
-        : "Tisk dokumentů funguje v desktopové aplikaci s doplňkem JobiDocs. V prohlížeči dokumenty nevytisknete.",
-      hotovo: stav.jobiDocsBezi,
-      cil: stav.desktop ? "orders_tisk_dokumentu" : undefined,
-      odkaz: stav.desktop ? undefined : stav.odkazJobiDocs,
-      akce: stav.desktop ? "Nastavit tisk" : "Stáhnout aplikaci",
-      // V prohlížeči se splnit nedá; kdyby byl povinný, seznam by se nikdy nezavřel sám.
-      volitelny: !stav.desktop,
-      pruvodce: { id: "nastaveni-tisk", krok: 1 },
-    },
+    /*
+     * Dokumenty. Na desktopu je tiskne JobiDocs a bez něj se doklad
+     * nevytiskne, proto je krok povinný. Ve webové verzi jsou šablony
+     * i tisk přímo v prohlížeči (Nastavení → Šablony dokumentů), takže krok
+     * nevede na stažení aplikace, ale do editoru – dřív tu stálo „v prohlížeči
+     * dokumenty nevytisknete“, což už dávno neplatí.
+     */
+    stav.desktop
+      ? {
+          id: "jobidocs",
+          label: "Nainstalujte JobiDocs pro tisk dokumentů",
+          popis: "Zakázkový a záruční list se tisknou jedním kliknutím, bez dialogu. Webová verze na appjobi.com je pak doplněk, třeba na tabletu u příjmu.",
+          hotovo: stav.jobiDocsBezi,
+          cil: "orders_tisk_dokumentu",
+          akce: "Nastavit tisk",
+          pruvodce: { id: "nastaveni-tisk", krok: 1 },
+        }
+      : {
+          id: "jobidocs",
+          label: "Upravte si vzhled dokumentů",
+          popis: "Zakázkový list, záruční list i faktura s vaším logem a texty. Upravíte je přímo tady a tisknete z detailu zakázky.",
+          hotovo: stav.sablonyUlozene === true,
+          cil: "documents_sablony",
+          akce: "Upravit dokumenty",
+          // Výchozí šablony fungují i bez úprav; krok nesmí držet seznam otevřený.
+          volitelny: true,
+          pruvodce: { id: "nastaveni-sablony", krok: 1 },
+        },
     {
       id: "zakazka",
       label: "Založte první zakázku",
@@ -146,8 +165,8 @@ export function pocetHotovych(kroky: OnboardingKrok[]): number {
 /**
  * Je hotovo všechno, co seznam drží otevřený?
  *
- * Nepovinné kroky se nepočítají – jinak by se karta ve webové verzi
- * (kde JobiDocs splnit nejde) nezavřela nikdy.
+ * Nepovinné kroky se nepočítají – výchozí šablony dokumentů ani práce
+ * v jednom člověku nejsou důvod držet kartu otevřenou.
  */
 export function vsePovinneHotovo(kroky: OnboardingKrok[]): boolean {
   return kroky.every((k) => k.hotovo || k.volitelny);

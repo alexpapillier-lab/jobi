@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "../../components/ui";
 import { Card } from "../../lib/settingsUi";
 import { SectionHeading } from "../../components/SectionHeading";
@@ -7,6 +7,7 @@ import { reportError } from "../../lib/reportError";
 import { detectPlatform } from "../../lib/errorLog";
 import { supabase, supabaseUrl, supabaseFetch } from "../../lib/supabaseClient";
 import { useStavPruvodcu } from "../../lib/pruvodci";
+import { demoStopa, smazatDemoData } from "../../lib/demoData";
 
 /**
  * Nastavení → Aplikace → Nápověda a podpora.
@@ -53,8 +54,33 @@ async function odeslatHlaseni(zprava: string, serviceId: string | null): Promise
   return { ok: true };
 }
 
-export function HelpSupportSettings({ activeServiceId, onSpustitPruvodce }: { activeServiceId: string | null; onSpustitPruvodce?: (id: string) => void }) {
+export function HelpSupportSettings({ activeServiceId, onSpustitPruvodce, muzeSpravovat = false }: { activeServiceId: string | null; onSpustitPruvodce?: (id: string) => void; muzeSpravovat?: boolean }) {
   const pruvodci = useStavPruvodcu();
+  /*
+   * Ukázkové zakázky, ceník a díly, které dostane nový servis. Tlačítko na
+   * jejich smazání bylo jen v kartě První kroky – kdo ji zavřel (nebo se
+   * zavřela sama po dokončení), neměl ukázku jak smazat jinak než po kusech.
+   */
+  const [maUkazku, setMaUkazku] = useState(false);
+  const [mazeUkazku, setMazeUkazku] = useState(false);
+  useEffect(() => {
+    if (!activeServiceId || !muzeSpravovat) { setMaUkazku(false); return; }
+    let zruseno = false;
+    void demoStopa(activeServiceId).then((st) => { if (!zruseno) setMaUkazku(!!st); });
+    return () => { zruseno = true; };
+  }, [activeServiceId, muzeSpravovat]);
+  const smazatUkazku = async () => {
+    if (!activeServiceId) return;
+    setMazeUkazku(true);
+    const res = await smazatDemoData(activeServiceId);
+    setMazeUkazku(false);
+    if (res.error) {
+      showToast(res.error, "error");
+      return;
+    }
+    setMaUkazku(false);
+    showToast("Ukázková data smazána", "success");
+  };
   const [zprava, setZprava] = useState("");
   const [odesila, setOdesila] = useState(false);
   const [odeslano, setOdeslano] = useState(false);
@@ -96,6 +122,20 @@ export function HelpSupportSettings({ activeServiceId, onSpustitPruvodce }: { ac
 
   return (
     <>
+      {maUkazku && (
+        <Card>
+          <SectionHeading size="sm">Ukázková data</SectionHeading>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginTop: "calc(-1 * var(--space-2))" }}>
+            <div style={{ flex: "1 1 260px", color: "var(--muted)", fontSize: "var(--text-sm)" }}>
+              V servisu jsou ukázkové zakázky, ceník a díly, které jsme připravili na vyzkoušení. Smazání odstraní jen je, vaše vlastní zakázky a zákazníci zůstanou.
+            </div>
+            <Button size="sm" variant="soft" onClick={() => void smazatUkazku()} disabled={mazeUkazku} data-tour="smazat-ukazkova-data">
+              {mazeUkazku ? "Mažu…" : "Smazat ukázková data"}
+            </Button>
+          </div>
+        </Card>
+      )}
+
       <Card>
         <SectionHeading size="sm">Průvodci a novinky</SectionHeading>
         <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", marginTop: "calc(-1 * var(--space-2))" }}>

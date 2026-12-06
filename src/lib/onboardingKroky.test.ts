@@ -134,10 +134,21 @@ describe("kam krok odkazuje", () => {
     expect(krok(stav(), "kontakt").pruvodce).toEqual({ id: "nastaveni-firma", krok: 6 });
   });
 
-  it("ve webové verzi vede krok o tisku na stažení aplikace, ne do Nastavení", () => {
+  it("ve webové verzi vede krok o dokumentech do editoru šablon, ne na stažení aplikace", () => {
     const k = krok(stav({ desktop: false }), "jobidocs");
-    expect(k.odkaz).toBe("https://appjobi.com/stazeni");
-    expect(k.cil).toBeUndefined();
+    expect(k.cil).toBe("documents_sablony");
+    expect(k.odkaz).toBeUndefined();
+    expect(k.akce).toBe("Upravit dokumenty");
+    expect(k.pruvodce).toEqual({ id: "nastaveni-sablony", krok: 1 });
+    // Šablony i tisk jsou v prohlížeči – věta o tom, že tu tisknout nejde, už neplatí.
+    expect(`${k.label} ${k.popis}`).not.toMatch(/nevytisknete|Nainstalujte|Stáhn/);
+  });
+
+  it("ve webové verzi se krok o dokumentech odškrtne uloženými šablonami", () => {
+    expect(krok(stav({ desktop: false }), "jobidocs").hotovo).toBe(false);
+    expect(krok(stav({ desktop: false, sablonyUlozene: true }), "jobidocs").hotovo).toBe(true);
+    // Na desktopu rozhoduje běžící JobiDocs, ne šablony.
+    expect(krok(stav({ desktop: true, sablonyUlozene: true }), "jobidocs").hotovo).toBe(false);
   });
 
   it("na desktopu vede do Nastavení tisku, ne na web", () => {

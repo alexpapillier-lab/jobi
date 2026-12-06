@@ -1117,7 +1117,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
         { key: "appearance_modules", label: "Moduly", keywords: ["moduly", "faktury", "fakturační systém", "vypnout faktury", "modul"] },
         // Aktualizace jsou jen pro desktop – web je vždy aktuální.
         ...(isDesktop() ? [{ key: "about_updates" as const, label: "Aktualizace", keywords: ["aktualizace", "verze", "update", "nová verze", "nainstalovat"], badge: updateAvailable ? 1 : undefined }] : []),
-        { key: "about_help", label: "Nápověda a podpora", keywords: ["nápověda", "napoveda", "help", "podpora", "nahlásit chybu", "chyba", "nefunguje", "návod", "manuál", "kontakt"] },
+        { key: "about_help", label: "Nápověda a podpora", keywords: ["nápověda", "napoveda", "help", "podpora", "nahlásit chybu", "chyba", "nefunguje", "návod", "manuál", "kontakt", "ukázková data", "ukázka", "demo", "smazat ukázku"] },
         { key: "about_app", label: "O aplikaci", keywords: ["o aplikaci", "verze", "podpora", "průvodce", "id relace", "tour", "userid", "serviceid"] },
       ],
     },
@@ -2945,7 +2945,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       )}
 
       {/* O APLIKACI */}
-      {section.subsection === "about_help" && <HelpSupportSettings activeServiceId={activeServiceId ?? null} onSpustitPruvodce={onSpustitPruvodce} />}
+      {section.subsection === "about_help" && <HelpSupportSettings activeServiceId={activeServiceId ?? null} onSpustitPruvodce={onSpustitPruvodce} muzeSpravovat={!!isAdmin} />}
 
       {section.subsection === "about_app" && (
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
