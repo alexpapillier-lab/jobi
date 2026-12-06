@@ -21,7 +21,7 @@
   <!-- Písma jsou vlastní soubory ve /fonts, web nenačítá nic z cizích serverů. -->
   <link rel="preload" href="/fonts/ibm-plex-sans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/ibm-plex-sans-var-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/kalibr.css?v=202612062230">
+  <link rel="stylesheet" href="/kalibr.css?v=202612070100">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -58,7 +58,7 @@
     </div>
     <nav class="nav-links" aria-label="Hlavní navigace">
       <a href="/funkce">Funkce</a>
-      <a href="/#na-miru">Úpravy na míru</a>
+      <a href="/upravy-na-miru">Úpravy na míru</a>
       <a href="/#cenik">Ceník</a>
       <a href="/#prechod">Přechod na Jobi</a>
       <a href="/o-nas">O&nbsp;nás</a>
@@ -71,7 +71,7 @@
         <div class="menu-sheet">
           <nav aria-label="Hlavní navigace">
             <a href="/funkce">Funkce</a>
-            <a href="/#na-miru">Úpravy na míru</a>
+            <a href="/upravy-na-miru">Úpravy na míru</a>
             <a href="/#cenik">Ceník</a>
             <a href="/#prechod">Přechod na Jobi</a>
             <a href="/o-nas">O&nbsp;nás</a>
@@ -79,7 +79,7 @@
           </nav>
           <div class="menu-foot">
             <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
-            <a class="btn btn-outline" href="mailto:info@appjobi.com?subject=Konzultace%20k%20Jobi">Napsat vývojáři</a>
+            <a class="btn btn-outline" href="/upravy-na-miru#konzultace">Domluvit konzultaci</a>
             <p class="mono">servisní systém pro opravy elektroniky</p>
           </div>
         </div>
@@ -94,12 +94,11 @@
 <section class="hero" aria-labelledby="hero-h">
   <div class="hero-grid">
     <div class="hero-text">
-      <h1 id="hero-h">Systém pro servisy elektroniky: zakázky, sklad a&nbsp;fakturace</h1>
-      <p class="lead">Jobi vede zakázku od příjmu zařízení po vydání. Zákazník, díly, cenová nabídka, SMS i&nbsp;faktura jsou u&nbsp;jedné zakázky.</p>
-      <p class="lead lead-strong">Co si nenastavíte sami, můžeme doprogramovat. Píšete si přímo s&nbsp;vývojářem.</p>
+      <h1 id="hero-h">Váš servis. Pod&nbsp;kontrolou.</h1>
+      <p class="lead">Jobi spojuje zakázky, sklad, faktury i&nbsp;komunikaci se zákazníky v&nbsp;jednom systému a&nbsp;část rutiny dělá za vás: SMS a&nbsp;<span class="nowrap">e-maily</span> podle stavu zakázky, upomínky, rezervaci dílů. Vzniklo v&nbsp;provozu našeho servisu a&nbsp;upravíme ho podle toho, jak pracujete vy.</p>
       <div class="actions">
         <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
-        <a class="btn btn-outline" href="#na-miru">Úpravy na míru</a>
+        <a class="btn btn-outline" href="/upravy-na-miru">Úpravy na míru</a>
       </div>
       <p class="small">30&nbsp;dní zdarma, potom od 590&nbsp;Kč měsíčně. Platba se sama nespustí.</p>
     </div>
@@ -110,7 +109,6 @@
         <div class="gap d-hero" aria-hidden="true">···</div>
         <div class="crop cr-hero-b d-hero"><picture><source type="image/webp" srcset="/img/zakazky.webp 1x, /img/zakazky@2x.webp 2x"><img src="/img/zakazky.png" width="1440" height="900" alt="" decoding="async"></picture></div>
       </div>
-      <figcaption class="mono">obr.&nbsp;1 – Seznam zakázek, skutečná aplikace s&nbsp;daty demo servisu.<span class="d-hero"> Výřez 1&nbsp;:&nbsp;1, řádek filtrů vynechán.</span></figcaption>
     </figure>
   </div>
   <div class="wrap">
@@ -137,7 +135,6 @@
       <span class="grp g1">1 Příjem</span><span class="grp g2">2 Oprava</span><span class="grp g3">3 Vydání</span>
       <span class="seg st-prijato">Přijato</span><span class="seg st-diagnostika">Diagnostika</span><span class="seg st-oprava">Oprava</span><span class="seg st-testovani">Testování</span><span class="seg st-pripraveno">Připraveno</span><span class="seg st-dokonceno">Dokončeno</span>
     </div>
-    <p class="mono">Stavy z&nbsp;demo servisu. Názvy, barvy a&nbsp;pořadí stavů si nastavíte sami. Obrázky 2 až 4 sledují jednu zakázku, SN26000017.</p>
 
     <div class="steps">
       <div class="step grid">
@@ -156,7 +153,6 @@
             <span class="callout co-prijem-1" data-n="1" aria-hidden="true">1</span>
             <span class="callout co-prijem-2" data-n="2" aria-hidden="true">2</span>
           </div>
-          <figcaption class="mono">obr.&nbsp;2 – Nová zakázka: zákazník z&nbsp;adresáře, zařízení a&nbsp;oprava z&nbsp;ceníku.<span class="d-only"> Výřez 1&nbsp;:&nbsp;1, střed formuláře vynechán.</span><span class="m-only"> Střed formuláře vynechán, výřez se dá posunout do strany.</span></figcaption>
         </figure>
       </div>
 
@@ -182,7 +178,6 @@
             <div class="crop cr-portal"><picture><source type="image/webp" srcset="/img/portal-mobil-nabidka.webp"><img src="/img/portal-mobil-nabidka.png" width="1170" height="2532" alt="Zákaznický portál na telefonu: cenová nabídka 7 340 Kč s tlačítky Schválit opravu a Nesouhlasím" loading="lazy" decoding="async"></picture></div>
             <span class="callout co-portal-2" data-n="2" aria-hidden="true">2</span>
           </div>
-          <figcaption class="mono">obr.&nbsp;3 – Cenová nabídka v&nbsp;detailu zakázky<span class="d-only"> (1&nbsp;:&nbsp;1, střed řádku vynechán)</span> a&nbsp;stejná nabídka v&nbsp;zákaznickém portálu na telefonu<span class="d-only"> (0,77&nbsp;:&nbsp;1)</span>.</figcaption>
         </figure>
       </div>
 
@@ -209,11 +204,9 @@
             <div class="frame crop cr-zisk"><picture><source type="image/webp" srcset="/img/vyrez-statistiky-cisla.webp 1x, /img/vyrez-statistiky-cisla@2x.webp 2x"><img src="/img/vyrez-statistiky-cisla.png" width="1276" height="347" alt="Statistiky servisu: zisk 9 770 Kč a marže 55 % (9 770 Kč z 17 610 Kč)" loading="lazy" decoding="async"></picture></div>
             <span class="callout co-zisk-3" data-n="3" aria-hidden="true">3</span>
           </div>
-          <figcaption class="mono">obr.&nbsp;4 – Stejná zakázka po opravě: karta v&nbsp;seznamu, faktura<span class="d-only"> (střed řádku vynechán)</span> a&nbsp;statistiky servisu<span class="m-only">, z&nbsp;nich dlaždice Marže</span>.<span class="d-only"> Výřezy 1&nbsp;:&nbsp;1.</span></figcaption>
         </figure>
       </div>
     </div>
-    <p class="small steps-note">SMS jsou v&nbsp;ceně tarifů Business a&nbsp;Enterprise, ve Starteru se dokupují. Ve zkušebním období SMS nejsou. E-maily odesílá Jobi ve všech tarifech.</p>
   </div>
 </section>
 
@@ -231,15 +224,6 @@
         <div class="grid spec-body">
           <div class="txt">
             <p>V&nbsp;seznamu zakázek je vidět, co čeká na díl, co je hotové a&nbsp;co si zákazník ještě nevyzvedl. V&nbsp;detailu najdete zákazníka, zařízení, provedené opravy, náklady i&nbsp;to, kdo co změnil.</p>
-            <ul class="pts-list">
-              <li>Příjem jedním formulářem, i&nbsp;když zákazník přinese víc zařízení</li>
-              <li>Zákazníka najdete podle jména nebo telefonu</li>
-              <li>Fotografie z&nbsp;telefonu přes QR kód, podpis převzetí do opravy v&nbsp;zákaznickém portálu</li>
-              <li>Vlastní stavy zakázek, reklamace s&nbsp;vazbou na původní zakázku</li>
-              <li>Hodinová práce technika jako položka zakázky</li>
-              <li>Kontrola po opravě podle typu zařízení, výsledek se tiskne do protokolu</li>
-              <li>Náhradní zařízení se smlouvou o&nbsp;zápůjčce a&nbsp;kaucí</li>
-            </ul>
             <a class="link arrow" href="/funkce/zakazky">Více o&nbsp;zakázkách</a>
           </div>
           <figure class="bleed">
@@ -250,7 +234,6 @@
                 <div class="crop cr-ko-b"><picture><source type="image/webp" srcset="/img/vyrez-kontrola-po-oprave.webp 1x, /img/vyrez-kontrola-po-oprave@2x.webp 2x"><img src="/img/vyrez-kontrola-po-oprave.png" width="1042" height="551" alt="" loading="lazy" decoding="async"></picture></div>
               </div>
             </div>
-            <figcaption class="mono">obr.&nbsp;5 – Kontrola po opravě, telefon a&nbsp;tablet.<span class="d-only"> Výřez 1&nbsp;:&nbsp;1, střed řádku vynechán.</span><span class="m-only"> Střed řádku vynechán, výřez se dá posunout do strany.</span></figcaption>
           </figure>
         </div>
       </details>
@@ -262,16 +245,6 @@
             <p>Ke každé zakázce patří odkaz do zákaznického portálu. Zákazník v&nbsp;něm vidí termín, kde zařízení je, cenovou nabídku, cenu s&nbsp;QR platbou a&nbsp;fotografie. Nabídku schválí nebo zamítne a&nbsp;nemusí kvůli tomu volat.</p>
             <a class="link arrow" href="/funkce/komunikace">Více o&nbsp;komunikaci</a>
           </div>
-          <div class="pts">
-            <ul class="pts-list">
-              <li>Obousměrné SMS: odpověď zákazníka se uloží k&nbsp;zakázce, ne do telefonu technika</li>
-              <li>Pravidla podle stavu zakázky: při změně stavu odejde SMS nebo <span class="nowrap">e-mail</span></li>
-              <li>Upomínka, když zařízení čeká na vyzvednutí déle, než si nastavíte</li>
-              <li>Žádost o&nbsp;recenzi po vydání zařízení</li>
-              <li>Zákazníci z&nbsp;Jobi v&nbsp;kontaktech telefonu, na iPhonu i&nbsp;na Androidu, jen pro čtení</li>
-            </ul>
-            <p class="small">SMS jsou v&nbsp;ceně tarifů Business a&nbsp;Enterprise, ve Starteru se dokupují. E-maily, portál a&nbsp;kontakty v&nbsp;telefonu jsou ve všech tarifech.</p>
-          </div>
         </div>
       </details>
 
@@ -281,16 +254,6 @@
           <div class="txt">
             <p>Fakturu vystavíte ze zakázky, položky se převezmou z&nbsp;provedených oprav. Jobi zná cenu opravy i&nbsp;náklady na díl, takže vedle obratu ukáže zisk a&nbsp;marži.</p>
             <a class="link arrow" href="/funkce/fakturace">Více o&nbsp;fakturaci</a>
-          </div>
-          <div class="pts">
-            <ul class="pts-list">
-              <li>Faktury a&nbsp;zálohové faktury s&nbsp;QR platbou, dobropisy k&nbsp;vystaveným fakturám</li>
-              <li>Více firem (IČO) v&nbsp;jednom servisu, doklad se vystaví za správnou firmu</li>
-              <li>Pokladna s&nbsp;denní uzávěrkou</li>
-              <li>Obrat, náklady, zisk a&nbsp;marže za zvolené období</li>
-              <li>Přehled práce techniků a&nbsp;PDF report <span class="nowrap">e-mailem</span> každý týden nebo měsíc</li>
-              <li>Export faktur do iDokladu a&nbsp;Fakturoidu (od tarifu Business)</li>
-            </ul>
           </div>
         </div>
       </details>
@@ -302,16 +265,6 @@
             <p>Technik vybere díl ze skladu a&nbsp;ten se na zakázku rezervuje. Ze skladu se odepíše, až je zakázka dokončená. Do té doby je vidět, že je zamluvený.</p>
             <a class="link arrow" href="/funkce/sklad">Více o&nbsp;skladu</a>
           </div>
-          <div class="pts">
-            <ul class="pts-list">
-              <li>Minimální zásoba: Jobi označí díly, které je potřeba doobjednat</li>
-              <li>Objednávky u&nbsp;dodavatelů a&nbsp;příjem na sklad</li>
-              <li>Inventura s&nbsp;přehledem manka a&nbsp;přebytků</li>
-              <li>Nákupní ceny a&nbsp;marže</li>
-              <li>Vlastní ceník oprav a&nbsp;katalog zařízení</li>
-              <li>Sklady po pobočkách a&nbsp;přesuny mezi nimi (od tarifu Business, od dvou poboček)</li>
-            </ul>
-          </div>
         </div>
       </details>
 
@@ -321,18 +274,6 @@
           <div class="txt">
             <p>Každému členovi týmu nastavíte, co smí vidět a&nbsp;dělat. Brigádník může třeba jen přijímat zakázky a&nbsp;do statistik, pokladny ani nastavení se nedostane. Pobočky mají vlastní adresu na dokladech a&nbsp;vlastní zkratku v&nbsp;čísle zakázky.</p>
             <a class="link arrow" href="/funkce/pobocky">Více o&nbsp;týmu a&nbsp;pobočkách</a>
-          </div>
-          <div class="pts">
-            <ul class="pts-list">
-              <li>Oprávnění pro každého člena týmu zvlášť</li>
-              <li>Členovi týmu vyberete pobočky, ke kterým má přístup</li>
-              <li>Přepnutí člena týmu PINem na společném počítači</li>
-              <li>Přesuny zařízení mezi pobočkami: u&nbsp;zakázky vidíte, na které pobočce zařízení je</li>
-              <li>Přeprava DPD mezi pobočkami: štítky, objednání svozu a&nbsp;sledování zásilek (zapínáme na vyžádání)</li>
-              <li>Týmový chat s&nbsp;odkazy na zakázky</li>
-              <li>Souhrnné statistiky za několik samostatných servisů (Enterprise)</li>
-            </ul>
-            <p class="small">Starter je pro jednoho uživatele a&nbsp;jednu pobočku. Od tarifu Business je počet uživatelů neomezený a&nbsp;pobočky se dají přidávat. Přesuny, sklady po pobočkách a&nbsp;DPD potřebují aspoň dvě pobočky.</p>
           </div>
         </div>
       </details>
@@ -344,19 +285,6 @@
             <p>Na web servisu vložíte formulář a&nbsp;zákazník si sám zamluví termín. Rezervace se objeví v&nbsp;Jobi a&nbsp;založíte z&nbsp;ní zakázku s&nbsp;předvyplněnými údaji. U&nbsp;každého propojení je uvedeno, ve kterém tarifu je.</p>
             <a class="link arrow" href="/integrace">Přehled integrací</a>
           </div>
-          <div class="wide">
-            <table class="pin">
-              <caption class="sr-only">Propojení Jobi s&nbsp;webem servisu, účetnictvím a&nbsp;dopravou</caption>
-              <tbody>
-                <tr><td class="g">Web servisu</td><th class="s" scope="row">Online rezervace</th><td class="w">Formulář na váš web. Otevírací dobu a&nbsp;termíny nastavíte v&nbsp;Jobi.</td><td class="t">všechny tarify</td></tr>
-                <tr><td class="g"></td><th class="s" scope="row">Objednávky a&nbsp;ceník</th><td class="w">Formulář „Pošlete nám zařízení“, ceník oprav načítaný z&nbsp;Jobi, rezervace s&nbsp;výběrem opravy a&nbsp;cenou.</td><td class="t">Enterprise</td></tr>
-                <tr><td class="g">Účetnictví</td><th class="s" scope="row">iDoklad, Fakturoid</th><td class="w">Export jednotlivých faktur přes váš účet a&nbsp;jeho API klíč. Zálohové faktury a&nbsp;dobropisy se neexportují.</td><td class="t">od Business</td></tr>
-                <tr><td class="g">Doprava</td><th class="s" scope="row">DPD</th><td class="w">Přeprava zařízení mezi vašimi pobočkami: štítky, objednání svozu a&nbsp;sledování zásilek. Na vaši smlouvu s&nbsp;DPD.</td><td class="t">od Business, 2+&nbsp;pobočky, na vyžádání</td></tr>
-                <tr><td class="g"></td><th class="s" scope="row">Evidence přepravy</th><td class="w">U&nbsp;objednávek z&nbsp;webu eviduje Jobi dopravce, například Zásilkovnu, výdejní místo a&nbsp;odkaz na sledování. Zásilky u&nbsp;dopravce nevytváří.</td><td class="t">Enterprise</td></tr>
-                <tr><td class="g">Pro vývojáře</td><th class="s" scope="row">API a&nbsp;webhooky</th><td class="w">Čtení ceníku a&nbsp;skladu, zápis objednávek, podepsané webhooky.</td><td class="t">Enterprise</td></tr>
-              </tbody>
-            </table>
-          </div>
           <figure class="fig-row bleed">
             <div class="shot">
               <div class="break frame">
@@ -365,7 +293,6 @@
                 <div class="crop cr-rez-b"><picture><source type="image/webp" srcset="/img/vyrez-rezervace-z-webu.webp 1x, /img/vyrez-rezervace-z-webu@2x.webp 2x"><img src="/img/vyrez-rezervace-z-webu.png" width="1324" height="201" alt="" loading="lazy" decoding="async"></picture></div>
               </div>
             </div>
-            <figcaption class="mono">obr.&nbsp;6 – Seznam rezervací z&nbsp;webu v&nbsp;Jobi.<span class="d-only"> Výřez 1&nbsp;:&nbsp;1, střed řádku vynechán.</span><span class="m-only"> Střed řádku vynechán, výřez se dá posunout do strany.</span></figcaption>
           </figure>
         </div>
       </details>
@@ -379,118 +306,19 @@
   <div class="wrap">
     <div class="grid brand-head">
       <h2 class="statement" id="na-miru-h">Co nejde nastavit, můžeme do&nbsp;Jobi doprogramovat</h2>
-      <p class="lead">Většinu věcí si v&nbsp;Jobi nastavíte sami. Když narazíte na něco, co nastavit nejde, napíšete vývojáři, co potřebujete, a&nbsp;probereme, jestli a&nbsp;jak to do Jobi doplnit.</p>
+      <p class="lead">Většinu věcí si nastavíte sami. Na zbytek se domluvíte přímo s&nbsp;vývojářem, který Jobi programuje, a&nbsp;ten řekne, jestli a&nbsp;jak to jde.</p>
     </div>
-
-    <div class="grid two">
-      <div class="self">
-        <h3>Nastavíte sami</h3>
-        <p class="sub">Je součástí aplikace a&nbsp;zvládnete to bez nás.</p>
-        <ul>
-          <li>stavy zakázek: názvy, barvy a&nbsp;pořadí</li>
-          <li>která pole jsou při příjmu povinná</li>
-          <li>vzhled a&nbsp;texty dokumentů</li>
-          <li>pravidla pro SMS a&nbsp;<span class="nowrap">e-maily</span>, upomínky a&nbsp;poplatky, například skladné</li>
-          <li>kontrolní seznamy po opravě</li>
-          <li>oprávnění jednotlivých členů týmu</li>
-          <li>ceník oprav a&nbsp;katalog zařízení</li>
-        </ul>
-      </div>
-      <div class="custom">
-        <h3>Vyvineme po domluvě</h3>
-        <p class="sub">Vyžaduje vývoj, a&nbsp;proto se na tom nejdřív domluvíme.</p>
-        <ol>
-          <li><span class="n" aria-hidden="true">01</span><span>funkce, kterou Jobi zatím nemá</span></li>
-          <li><span class="n" aria-hidden="true">02</span><span>postup, který u&nbsp;vás běží jinak, než s&nbsp;jakým Jobi počítá</span></li>
-          <li><span class="n" aria-hidden="true">03</span><span>propojení s&nbsp;vaším <span class="nowrap">e-shopem</span>, účetnictvím nebo jiným systémem</span></li>
-          <li><span class="n" aria-hidden="true">04</span><span>převod dat z&nbsp;dosavadního systému</span></li>
-        </ol>
-      </div>
+    <ul class="mini-ex" aria-label="Příklady úprav na míru">
+      <li><h3>DPD mezi pobočkami</h3><p>Štítky, svoz a&nbsp;sledování zásilek mezi pobočkami servisu přímo v&nbsp;zakázce.</p></li>
+      <li><h3>Objednávky oprav z&nbsp;webu</h3><p>Zákazník objedná na webu servisu a&nbsp;pošle zařízení třeba Zásilkovnou. Údaje o&nbsp;zásilce se uloží k&nbsp;objednávce.</p></li>
+      <li><h3>Zobrazení zakázek</h3><p>Sedm zobrazení seznamu zakázek, každý uživatel si vybere to své.</p></li>
+      <li><h3>Formulář „Pošlete nám zařízení“</h3><p>Hotový formulář pro web servisu. Zákazník vyplní závadu a&nbsp;způsob doručení.</p></li>
+    </ul>
+    <div class="actions brand-actions">
+      <a class="btn btn-inverse" href="/upravy-na-miru#konzultace">Domluvit konzultaci</a>
+      <a class="link arrow" href="/upravy-na-miru">Podrobné příklady</a>
     </div>
-
-    <div class="examples">
-      <h3 class="ex-title" id="priklady-h">Příklady toho, co vzniklo úpravou na míru</h3>
-      <p class="ex-lead">Tyhle funkce dnes v&nbsp;Jobi jsou. U&nbsp;každé je napsané, jak ji dostanete.</p>
-      <ol class="ex-list" aria-labelledby="priklady-h">
-        <li class="ex">
-          <span class="n mono" aria-hidden="true">A</span>
-          <h4>Přeprava zařízení mezi pobočkami přes DPD</h4>
-          <p>Servis s&nbsp;několika pobočkami posílá zařízení z&nbsp;jedné pobočky na druhou. K&nbsp;zásilce v&nbsp;Jobi objednáte u&nbsp;DPD štítek k&nbsp;vytištění, nebo svoz kurýrem z&nbsp;pobočky, a&nbsp;stav zásilky Jobi průběžně načítá ze sledování DPD. U&nbsp;zakázky je vidět, na které pobočce zařízení je.</p>
-          <p class="ex-limit">Jen mezi pobočkami vašeho servisu, zákazníkům se přes DPD neposílá. Na vaši smlouvu s&nbsp;DPD.</p>
-          <p class="ex-how"><span>Jak ji dostanete</span> Zapínáme na vyžádání. Tarif Business nebo Enterprise, aspoň dvě pobočky.</p>
-        </li>
-        <li class="ex">
-          <span class="n mono" aria-hidden="true">B</span>
-          <h4>Objednávky oprav z&nbsp;webu i&nbsp;se zásilkou</h4>
-          <p>Zákazník objedná opravu na webu servisu a&nbsp;zařízení pošle přes dopravce, třeba Zásilkovnu. Web objednávku předá do Jobi přes API. U&nbsp;objednávky Jobi eviduje dopravce, výdejní místo, adresu pro vrácení a&nbsp;sledovací číslo s&nbsp;odkazem na veřejné sledování zásilky. Když zásilka dorazí, založíte z&nbsp;objednávky zakázku a&nbsp;údaje se převezmou.</p>
-          <p class="ex-limit">Zásilky u&nbsp;dopravce Jobi nevytváří a&nbsp;jejich stav nesleduje, uloží jen údaje a&nbsp;odkaz.</p>
-          <p class="ex-how"><span>Jak ji dostanete</span> Tarif Enterprise. Potřebuje web, který objednávky posílá do Jobi přes API.</p>
-        </li>
-        <li class="ex">
-          <span class="n mono" aria-hidden="true">C</span>
-          <h4>Zobrazení seznamu zakázek</h4>
-          <p>Seznam zakázek má sedm zobrazení: seznam, mřížka karet, kompaktní, kompaktní extra s&nbsp;jedním řádkem na zakázku, barevné pruhy, seskupení podle stavu a&nbsp;časová osa. U&nbsp;seskupení podle stavu určíte pořadí stavů, nepotřebné skryjete a&nbsp;zakázky můžete řadit ručně. Barva stavu se do řádku propíše ve čtyřech stupních, od tenkého proužku po plnou barvu celého řádku.</p>
-          <p class="ex-how"><span>Jak ji dostanete</span> Nastavíte sami v&nbsp;Nastavení, ve všech tarifech. Každý uživatel si zobrazení volí zvlášť.</p>
-        </li>
-        <li class="ex">
-          <span class="n mono" aria-hidden="true">D</span>
-          <h4>Formulář „Pošlete nám zařízení“ na webu servisu</h4>
-          <p>Hotový formulář, který vložíte na svůj web. Zákazník vyplní kontakt, zařízení a&nbsp;závadu, může vybrat model a&nbsp;opravu z&nbsp;vašeho ceníku a&nbsp;zvolí, jestli zařízení přinese osobně, nebo pošle poštou či přepravcem. Souhlas s&nbsp;podmínkami se uloží s&nbsp;časem odeslání a&nbsp;vytiskne se na zakázkovém listu. Objednávka se objeví v&nbsp;Jobi a&nbsp;založíte z&nbsp;ní zakázku.</p>
-          <p class="ex-limit">Formulář má skryté pole proti robotům a&nbsp;omezený počet odeslání za hodinu.</p>
-          <p class="ex-how"><span>Jak ji dostanete</span> Zapnete sami v&nbsp;Nastavení. Tarif Enterprise.</p>
-        </li>
-      </ol>
-    </div>
-
-    <div class="grid protocol-wrap">
-      <h3 class="protocol-h">Jak to probíhá</h3>
-      <ol class="protocol">
-        <li><span class="mono" aria-hidden="true">1</span><p>Napíšete, co potřebujete a&nbsp;k&nbsp;čemu to má sloužit.</p></li>
-        <li><span class="mono" aria-hidden="true">2</span><p>Odpoví vám vývojář, který Jobi programuje. Řekne, jestli úprava dává smysl, co obnáší a&nbsp;kolik by stála.</p></li>
-        <li><span class="mono" aria-hidden="true">3</span><p>Teprve potom se rozhodnete, jestli do toho jít.</p></li>
-      </ol>
-      <p class="caveat">Rozsah, termín a&nbsp;cenu domlouváme u&nbsp;každé úpravy zvlášť. Ne každý požadavek do Jobi zařadíme. Když to nepůjde, řekneme to rovnou.</p>
-    </div>
-
-    <div class="grid consult" id="konzultace">
-      <h3 class="consult-h">Napište, co potřebujete</h3>
-      <div class="c-mail">
-        <h4>E-mailem</h4>
-        <p>Napište z&nbsp;vlastní pošty. Odpovídá vývojář, který Jobi programuje.</p>
-        <p class="c-addr"><a class="link" href="mailto:info@appjobi.com">info@appjobi.com</a></p>
-        <a class="btn btn-primary" href="mailto:info@appjobi.com?subject=%C3%9Aprava%20Jobi%20na%20m%C3%ADru">Napsat e-mail</a>
-      </div>
-      <form class="c-form" id="konzultace-form" action="mailto:info@appjobi.com?subject=%C3%9Aprava%20Jobi%20na%20m%C3%ADru" method="post" enctype="text/plain" novalidate>
-        <h4>Formulářem</h4>
-        <p class="c-note" id="c-pozn">Po odeslání se otevře váš poštovní program s&nbsp;předvyplněnou zprávou. Odešlete ji odtamtud.</p>
-        <div class="f-row">
-          <label for="k-jmeno">Jméno</label>
-          <input id="k-jmeno" name="Jméno" type="text" autocomplete="name" maxlength="120" required aria-describedby="k-jmeno-err">
-          <p class="f-err" id="k-jmeno-err" hidden>Vyplňte prosím jméno.</p>
-        </div>
-        <div class="f-row">
-          <label for="k-kontakt">E-mail nebo telefon</label>
-          <input id="k-kontakt" name="Kontakt" type="text" autocomplete="email" maxlength="160" required aria-describedby="k-kontakt-err">
-          <p class="f-err" id="k-kontakt-err" hidden>Vyplňte e-mail nebo telefon, ať vám můžeme odpovědět.</p>
-        </div>
-        <div class="f-row">
-          <label for="k-servis">Servis <span class="opt">(nepovinné)</span></label>
-          <input id="k-servis" name="Servis" type="text" autocomplete="organization" maxlength="160">
-        </div>
-        <div class="f-row">
-          <label for="k-text">Co potřebujete</label>
-          <textarea id="k-text" name="Požadavek" rows="5" maxlength="2000" required aria-describedby="k-text-err k-text-hint"></textarea>
-          <p class="f-hint" id="k-text-hint">Stačí pár vět: co chcete v&nbsp;Jobi dělat a&nbsp;k&nbsp;čemu to má sloužit.</p>
-          <p class="f-err" id="k-text-err" hidden>Popište prosím aspoň jednou větou, co potřebujete.</p>
-        </div>
-        <div class="hp" aria-hidden="true">
-          <label for="k-web">Nevyplňujte</label>
-          <input id="k-web" name="web" type="text" tabindex="-1" autocomplete="off">
-        </div>
-        <button class="btn btn-primary" type="submit">Připravit e-mail</button>
-        <p class="f-status" role="status" aria-live="polite"></p>
-      </form>
-    </div>
+    <p class="caveat">Rozsah, termín a&nbsp;cenu domlouváme u&nbsp;každé úpravy zvlášť. Ne každý požadavek zařadíme.</p>
   </div>
 </section>
 
@@ -541,6 +369,7 @@
         <p class="price-note mono"><span class="per-m">při roční platbě 6&nbsp;018&nbsp;Kč</span><span class="per-y">vychází na 501,50&nbsp;Kč měsíčně, ušetříte 1&nbsp;062&nbsp;Kč</span></p>
         <p class="desc">Pro servis, kde pracuje jeden člověk na jedné pobočce.</p>
         <ul>
+          <li>zakázky, sklad, faktury, pokladna a&nbsp;zákaznický portál</li>
           <li>1&nbsp;uživatel, 1&nbsp;pobočka</li>
           <li>SMS se dokupují: 199&nbsp;Kč měsíčně za 100&nbsp;zpráv</li>
         </ul>
@@ -553,7 +382,8 @@
         <p class="price-note mono"><span class="per-m">při roční platbě 15&nbsp;198&nbsp;Kč</span><span class="per-y">vychází na 1&nbsp;266,50&nbsp;Kč měsíčně, ušetříte 2&nbsp;682&nbsp;Kč</span></p>
         <p class="desc">Pro servis s&nbsp;týmem, který posílá zákazníkům SMS a&nbsp;účtuje přes iDoklad nebo Fakturoid.</p>
         <ul>
-          <li>neomezený počet uživatelů</li>
+          <li>vše ze Starteru a&nbsp;neomezený počet uživatelů</li>
+          <li>SMS podle stavu zakázky a&nbsp;upomínky</li>
           <li>300&nbsp;SMS měsíčně v&nbsp;ceně</li>
           <li>export faktur do iDokladu a&nbsp;Fakturoidu</li>
           <li>1&nbsp;pobočka v&nbsp;ceně, každá další 490&nbsp;Kč měsíčně</li>
@@ -567,16 +397,16 @@
         <p class="price-note mono"><span class="per-m">při roční platbě od 25&nbsp;398&nbsp;Kč</span><span class="per-y">vychází od 2&nbsp;116,50&nbsp;Kč měsíčně, ušetříte 4&nbsp;482&nbsp;Kč</span></p>
         <p class="desc">Pro servis s&nbsp;více pobočkami a&nbsp;webem napojeným na Jobi. Cena se odvíjí od počtu poboček.</p>
         <ul>
-          <li>600&nbsp;SMS měsíčně v&nbsp;ceně</li>
+          <li>vše z&nbsp;Businessu a&nbsp;600&nbsp;SMS měsíčně v&nbsp;ceně</li>
           <li>2&nbsp;pobočky v&nbsp;ceně, každá další 490&nbsp;Kč měsíčně</li>
           <li>formulář „Pošlete nám zařízení“, ceník na webu, veřejné API a&nbsp;webhooky</li>
           <li>souhrnné statistiky za několik samostatných servisů</li>
         </ul>
-        <div class="plan-act"><a class="btn btn-outline" href="/servis/?registrace=1">Vyzkoušet zdarma</a><a class="link" href="mailto:info@appjobi.com?subject=Konzultace%20k%20Jobi">Napsat vývojáři</a></div>
+        <div class="plan-act"><a class="btn btn-outline" href="/servis/?registrace=1">Vyzkoušet zdarma</a><a class="link" href="/upravy-na-miru#konzultace">Domluvit konzultaci</a></div>
       </article>
     </div>
 
-    <details class="cmp-toggle"><summary><span>Porovnat tarify podrobně</span><span class="tog" aria-hidden="true"></span></summary></details>
+    <details class="cmp"><summary><span>Porovnat tarify podrobně</span><span class="tog" aria-hidden="true"></span></summary>
     <table class="compare" role="table">
       <caption class="sr-only">Porovnání tarifů Starter, Business a&nbsp;Enterprise</caption>
       <thead role="rowgroup">
@@ -597,34 +427,13 @@
         <tr role="row" class="all"><th role="rowheader" scope="row">Ve všech tarifech</th><td role="cell" colspan="3">Zakázky, zákazníci a&nbsp;sklad&nbsp;· faktury, zálohové faktury a&nbsp;dobropisy&nbsp;· pokladna s&nbsp;denní uzávěrkou&nbsp;· více firem (IČO)&nbsp;· tisk dokumentů a&nbsp;fotografie z&nbsp;telefonu&nbsp;· zákaznický portál a&nbsp;cenové nabídky&nbsp;· <span class="nowrap">e-maily</span> zákazníkům&nbsp;· online rezervace z&nbsp;vašeho webu&nbsp;· kontrola po opravě, hodinová práce a&nbsp;zápůjčky&nbsp;· zákazníci v&nbsp;kontaktech telefonu</td></tr>
       </tbody>
     </table>
+    </details>
 
     <dl class="grid terms">
       <div><dt>Zkušební období</dt><dd>Trvá 30&nbsp;dní od založení servisu v&nbsp;Jobi. Nejsou v&nbsp;něm SMS ani souhrnné statistiky za několik servisů. Tarif si můžete vybrat už během něj. Po 30&nbsp;dnech se aplikace uzamkne a&nbsp;odemkne se, jakmile vám po výběru tarifu vystavíme fakturu. Platba se sama nespustí a&nbsp;data zůstávají uložená.</dd></div>
       <div><dt>Platba</dt><dd>Fakturu s&nbsp;QR platbou dostanete <span class="nowrap">e-mailem</span>, splatnost je 14&nbsp;dní. Při měsíční platbě ji vystavujeme na každý měsíc, při roční jednou na 12&nbsp;měsíců.</dd></div>
-      <div><dt>Pobočky</dt><dd>Business má v&nbsp;ceně jednu pobočku, Enterprise dvě. Každá další stojí 490&nbsp;Kč měsíčně: Enterprise s&nbsp;pěti pobočkami vychází na 3&nbsp;960&nbsp;Kč, s&nbsp;deseti na 6&nbsp;410&nbsp;Kč měsíčně. Starter je pro jednu pobočku.</dd></div>
-      <div><dt>SMS</dt><dd>Počítají se odeslané SMS za kalendářní měsíc, nevyčerpané se nepřevádějí. Jedna SMS má 160&nbsp;znaků bez diakritiky nebo 70 s&nbsp;diakritikou, delší zpráva se počítá jako několik SMS. Když balíček dojde, další zprávy se neodešlou a&nbsp;nic se nedoúčtuje. Větší balíček platí od další faktury.</dd></div>
-      <div><dt>Zrušení</dt><dd>Předplatné je na dobu neurčitou. Zrušíte ho <span class="nowrap">e-mailem</span> a&nbsp;skončí uplynutím zaplaceného období.</dd></div>
       <div><dt>Úpravy na míru</dt><dd>Nejsou součástí tarifů. Rozsah, termín a&nbsp;cenu domlouváme u&nbsp;každé úpravy zvlášť.</dd></div>
     </dl>
-  </div>
-</section>
-
-<!-- ============ PŘECHOD ============ -->
-<section class="sec" id="prechod" aria-labelledby="prechod-h">
-  <div class="wrap grid">
-    <header class="rail">
-      <h2 id="prechod-h">Přecházíte z&nbsp;jiného systému?</h2>
-      <a class="btn btn-outline" href="mailto:info@appjobi.com?subject=P%C5%99echod%20do%20Jobi">Napsat o&nbsp;přechodu</a>
-    </header>
-    <div class="body">
-      <p class="lead">Napište nám, z&nbsp;jakého systému přecházíte a&nbsp;v&nbsp;jaké podobě z&nbsp;něj umíte data dostat. Podíváme se na ně a&nbsp;řekneme, co se dá převést a&nbsp;jak.</p>
-      <ol class="need" aria-label="Na čem převod závisí">
-        <li><span class="mono" aria-hidden="true">01</span>z&nbsp;jakého systému přecházíte</li>
-        <li><span class="mono" aria-hidden="true">02</span>jestli z&nbsp;něj jde data vyexportovat a&nbsp;v&nbsp;jaké struktuře</li>
-        <li><span class="mono" aria-hidden="true">03</span>co chcete přenést: zákazníky, ceník oprav, sklad, zakázky</li>
-      </ol>
-      <p class="small">Převod řešíme individuálně. Co půjde přenést, záleží na tom, jaká data z&nbsp;původního systému dostanete.</p>
-    </div>
   </div>
 </section>
 
@@ -641,10 +450,6 @@
           <tr><th scope="row">Oddělené servisy</th><td>Každý servis vidí jen svá data. Hlídá to samotná databáze, ne jen aplikace.</td></tr>
           <tr><th scope="row">Kde data leží</th><td>Databáze a&nbsp;soubory aplikace, třeba fotky z&nbsp;příjmu, jsou u&nbsp;poskytovatele Supabase v&nbsp;datovém centru v&nbsp;Irsku.</td></tr>
           <tr><th scope="row">Zálohy</th><td>Databáze se každý den zálohuje mimo Supabase. Záloha je zašifrovaná a&nbsp;hned po vytvoření se zkouší obnovit do prázdné databáze. Fotky a&nbsp;další soubory se každý den kopírují do úložiště Cloudflare.</td></tr>
-          <tr><th scope="row">Export dat</th><td>Statistiky, pohyby pokladny, inventury a&nbsp;ceník si stáhnete sami. Úplný export všech dat servisu vám připravíme na vyžádání.</td></tr>
-          <tr><th scope="row">PIN na společném počítači</th><td>Členové týmu se na společném počítači přepínají PINem. PIN se neukládá v&nbsp;čitelné podobě a&nbsp;po pěti chybných pokusech se přepínání na pět minut zamkne.</td></tr>
-          <tr><th scope="row">Šifrované spojení</th><td>Web i&nbsp;aplikace běží jen přes zabezpečené spojení HTTPS.</td></tr>
-          <tr><th scope="row">Údaje vašich zákazníků</th><td>Zákazníky bez aktivity můžete po nastavené době anonymizovat. Lhůtu volíte od 3 do 10&nbsp;let, faktury zůstávají beze změny.</td></tr>
           <tr><th scope="row">Co neslibujeme</th><td>Nemáme bezpečnostní certifikace a&nbsp;nezaručujeme dostupnost služby.</td></tr>
         </tbody>
       </table>
@@ -668,11 +473,11 @@
         <summary><span>Pro jaké servisy je Jobi určené?</span><span class="tog" aria-hidden="true"></span></summary>
         <p>Pro servisy, které opravují elektroniku, typicky telefony a&nbsp;počítače. Katalog zařízení a&nbsp;ceník oprav si sestavujete sami, takže v&nbsp;něm můžete mít i&nbsp;jiná zařízení.</p>
       </details>
-      <details>
-        <summary><span>Na jakých zařízeních Jobi funguje?</span><span class="tog" aria-hidden="true"></span></summary>
-        <p>Jobi je webová aplikace a&nbsp;běží v&nbsp;internetovém prohlížeči, na počítači i&nbsp;na telefonu.</p>
+            <details id="prechod">
+        <summary><span>Přecházíme z&nbsp;jiného systému. Dá se převést zakázky a&nbsp;zákazníky?</span><span class="tog" aria-hidden="true"></span></summary>
+        <p>Převod řešíme individuálně. Napište, z&nbsp;jakého systému přecházíte a&nbsp;v&nbsp;jaké podobě z&nbsp;něj umíte data dostat. Podíváme se na ně a&nbsp;řekneme, co se dá převést a&nbsp;jak. <a class="link" href="mailto:info@appjobi.com?subject=P%C5%99echod%20do%20Jobi">Napsat o&nbsp;přechodu</a></p>
       </details>
-      <details>
+<details>
         <summary><span>Jak funguje zkušební období?</span><span class="tog" aria-hidden="true"></span></summary>
         <p>Trvá 30&nbsp;dní od založení servisu v&nbsp;Jobi a&nbsp;je zdarma. SMS a&nbsp;souhrnné statistiky za několik servisů v&nbsp;něm nejsou. Po 30&nbsp;dnech se aplikace uzamkne a&nbsp;odemkne se, jakmile vám po výběru tarifu vystavíme fakturu. Platba se sama nespustí a&nbsp;data zůstávají uložená.</p>
       </details>
@@ -681,24 +486,12 @@
         <p>Převodem na fakturu, měsíčně nebo ročně. Roční platba je o&nbsp;15&nbsp;% levnější. Faktura přijde <span class="nowrap">e-mailem</span> s&nbsp;QR platbou a&nbsp;má splatnost 14&nbsp;dní. Ceny jsou konečné, nejsme plátci DPH.</p>
       </details>
       <details>
-        <summary><span>Platí se za každého člena týmu?</span><span class="tog" aria-hidden="true"></span></summary>
-        <p>Ne. Starter je pro jednoho uživatele. V&nbsp;tarifech Business a&nbsp;Enterprise je počet uživatelů neomezený a&nbsp;za jednotlivé uživatele se nepřiplácí.</p>
-      </details>
-      <details>
         <summary><span>Funguje Jobi pro více poboček a&nbsp;více firem?</span><span class="tog" aria-hidden="true"></span></summary>
         <p>Ano. Další pobočky přidáte od tarifu Business: ten má v&nbsp;ceně jednu pobočku, Enterprise dvě a&nbsp;každá další stojí 490&nbsp;Kč měsíčně. Členům týmu vyberete pobočky, ke kterým mají přístup. Více firem (IČO) můžete mít v&nbsp;jednom servisu v&nbsp;každém tarifu a&nbsp;doklady se vystavují za tu správnou.</p>
       </details>
       <details>
         <summary><span>Dá se Jobi upravit podle našeho servisu?</span><span class="tog" aria-hidden="true"></span></summary>
         <p>Většinu věcí si nastavíte sami: stavy zakázek, povinná pole, dokumenty, pravidla pro SMS a&nbsp;<span class="nowrap">e-maily</span> nebo oprávnění týmu. Co nastavit nejde, můžeme doprogramovat. Rozsah, termín a&nbsp;cenu domlouváme u&nbsp;každé úpravy zvlášť. Příklady najdete v&nbsp;části <a class="link" href="#na-miru">Úpravy na míru</a>.</p>
-      </details>
-      <details>
-        <summary><span>Dá se Jobi napojit na náš web nebo <span class="nowrap">e-shop</span>?</span><span class="tog" aria-hidden="true"></span></summary>
-        <p>Online rezervace z&nbsp;vašeho webu jsou ve všech tarifech. Formulář „Pošlete nám zařízení“, ceník oprav na webu, veřejné API a&nbsp;webhooky jsou v&nbsp;tarifu Enterprise. Jiné propojení můžeme vyvinout jako úpravu na míru.</p>
-      </details>
-      <details>
-        <summary><span>Co se stane, když nám dojdou SMS?</span><span class="tog" aria-hidden="true"></span></summary>
-        <p>Další zprávy se neodešlou a&nbsp;nic se nedoúčtuje. O&nbsp;větší balíček můžete požádat kdykoli, platit začne od další faktury. 100&nbsp;zpráv navíc stojí 199&nbsp;Kč měsíčně.</p>
       </details>
       <details>
         <summary><span>S&nbsp;kým budu řešit dotazy a&nbsp;požadavky?</span><span class="tog" aria-hidden="true"></span></summary>
@@ -716,7 +509,7 @@
       <p class="lead">30&nbsp;dní zdarma, potom od 590&nbsp;Kč měsíčně. Když si nebudete jistí, jestli Jobi pokryje to, co váš servis potřebuje, napište nám předem.</p>
       <div class="actions">
         <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
-        <a class="btn btn-outline" href="mailto:info@appjobi.com?subject=Konzultace%20k%20Jobi">Napsat vývojáři</a>
+        <a class="btn btn-outline" href="/upravy-na-miru#konzultace">Domluvit konzultaci</a>
       </div>
     </div>
   </div>
@@ -747,7 +540,7 @@
       </nav>
       <nav class="col col-wide" aria-labelledby="pat-dalsi">
         <h2 id="pat-dalsi">Další informace</h2>
-        <a href="/#na-miru">Úpravy na míru</a>
+        <a href="/upravy-na-miru">Úpravy na míru</a>
         <a href="/integrace">Integrace</a>
         <a href="/#cenik">Ceník</a>
         <a href="/#prechod">Přechod na Jobi</a>
