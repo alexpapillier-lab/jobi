@@ -7,6 +7,7 @@ import { setRememberSession } from "../lib/authStorage";
 import { prelozAuthChybu } from "../lib/authChyby";
 import { ThemeLogo } from "./ThemeLogo";
 import { textChybyFunkce } from "../lib/edgeFunctionError";
+import { B, OBAL, KARTA } from "./vstupniVzhled";
 
 /** Kratší text kód z pozvánky být nemůže – při psaní se na server neptáme po každém znaku. */
 const MIN_DELKA_KODU = 8;
@@ -18,19 +19,6 @@ export function textNactenePozvanky(servis: string): string {
     ? `Pozvánka načtena – přidáte se do servisu ${nazev}. E-mail jsme doplnili podle pozvánky.`
     : "Pozvánka načtena. E-mail jsme doplnili podle pozvánky.";
 }
-
-/** Barvy přihlašovací obrazovky = barvy webu appjobi.com (web/kalibr-v3.css). */
-const B = {
-  ink: "#101820",
-  brand: "#2EC8FF",
-  brandHover: "#62D8FF",
-  /** Text a obrysy na světlém pozadí; samotná --c-brand má na bílé jen 1,9 : 1. */
-  accentText: "#00698F",
-  soft: "#EAF8FF",
-  surface: "#F5F7F9",
-  line: "#E1E7EC",
-  focusRing: "0 0 0 3px rgba(46, 200, 255, 0.3)",
-};
 
 export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
   const { signIn, signUp, configError } = useAuth();
@@ -237,51 +225,8 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
   }, [isSignUp]);
 
   return (
-    <div
-      style={{
-        position: "fixed",
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        /*
-         * Světlé pozadí v barvách webu appjobi.com – z webu sem vede odkaz
-         * „Vyzkoušet“ a fialový přechod s modrým logem působil jako jiný
-         * produkt.
-         */
-        background: `
-          radial-gradient(900px 520px at 10% -8%, #D9F3FF 0%, transparent 62%),
-          radial-gradient(760px 520px at 100% 100%, ${B.soft} 0%, transparent 60%),
-          ${B.surface}
-        `,
-        /*
-         * Karta se středí okrajem `margin: auto`, ne `align-items: center`.
-         * Registrace je vyšší než okno notebooku a vystředěná karta přetekla
-         * nahoru i dolů: logo bylo uříznuté a nešlo k němu dojet, protože
-         * obal měl `overflow: hidden`. S okrajem `auto` zůstane karta
-         * uprostřed, dokud se vejde, a jinak začíná nahoře a obal se posouvá.
-         */
-        display: "flex",
-        padding: 24,
-        zIndex: 99999,
-        overflowY: "auto",
-        WebkitOverflowScrolling: "touch",
-      }}
-    >
-      <div
-        style={{
-          width: "100%",
-          maxWidth: 440,
-          margin: "auto",
-          background: "#ffffff",
-          borderRadius: 20,
-          padding: "clamp(28px, 6vw, 44px) clamp(20px, 6vw, 40px)",
-          boxShadow: "0 1px 2px rgba(16, 24, 32, 0.04), 0 16px 48px rgba(16, 24, 32, 0.08)",
-          border: `1px solid ${B.line}`,
-          position: "relative",
-          zIndex: 1,
-        }}
-      >
+    <div style={{ ...OBAL, zIndex: 99999 }}>
+      <div style={KARTA}>
         <div style={{ textAlign: "center", marginBottom: 32 }}>
           <div style={{ margin: "0 auto 20px", display: "flex", justifyContent: "center" }}>
             {/*

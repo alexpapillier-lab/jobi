@@ -1,8 +1,11 @@
+import type React from "react";
 import { useState, useEffect } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { zalozServis } from "../lib/servisy";
 import { ThemeLogo } from "./ThemeLogo";
 import { showToast } from "./Toast";
+import { textChybyFunkce } from "../lib/edgeFunctionError";
+import { B, OBAL, KARTA, POLE, HLAVNI_TLACITKO, PISMO, priZamereni } from "./vstupniVzhled";
 
 import { textChyby } from "../utils/errorNormalizer";
 /**
@@ -27,6 +30,12 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
    * data jsou na místě a stačí servis zase zapnout. Tady se to řekne nahlas.
    */
   const [vypnutychServisu, setVypnutychServisu] = useState(0);
+  /** Účet starší než hodina – nejde o čerstvou registraci, viz hláška níže. */
+  const [starsiUcet, setStarsiUcet] = useState(false);
+  const [ukazKod, setUkazKod] = useState(false);
+  const [kod, setKod] = useState("");
+  const [kodBusy, setKodBusy] = useState(false);
+  const [kodChyba, setKodChyba] = useState<string | null>(null);
 
   useEffect(() => {
     if (!supabase) return;
@@ -35,6 +44,8 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
       const { data: uzivatel } = await supabase!.auth.getUser();
       const uid = uzivatel?.user?.id;
       if (!uid || zruseno) return;
+      const zalozen = Date.parse(uzivatel?.user?.created_at ?? "");
+      setStarsiUcet(Number.isFinite(zalozen) && Date.now() - zalozen > 60 * 60 * 1000);
       const { data } = await supabase!
         .from("service_memberships")
         .select("service_id, services!inner(active)")
@@ -70,31 +81,75 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
     }
   };
 
+  /*
+   * Kód z pozvánky jde zadat i tady. Kdo se zaregistroval bez něj (odkaz
+   * z e-mailu neotevřel, kód přehlédl), skončil na této obrazovce a kód neměl
+   * kam napsat – pole pro něj je až v Nastavení, kam se bez servisu nedostane.
+   */
+  const prijmoutPozvanku = async () => {
+    const token = kod.trim();
+    if (!token || !supabase) return;
+    setKodBusy(true);
+    setKodChyba(null);
+    try {
+      const { data, error: fnError } = await supabase.functions.invoke("invite-accept", { body: { token } });
+      if (fnError) throw fnError;
+      if (data?.error) throw new Error(data.error);
+      if (!data?.serviceId) throw new Error("Pozvánku se nepodařilo přijmout.");
+      showToast("Pozvánka přijata – servis je přidaný", "success");
+      onCreated(data.serviceId);
+    } catch (e) {
+      setKodChyba(await textChybyFunkce(e, "Pozvánku se nepodařilo přijmout."));
+    } finally {
+      setKodBusy(false);
+    }
+  };
+
+  const odkaz: React.CSSProperties = {
+    padding: 0,
+    background: "none",
+    border: "none",
+    color: B.accentText,
+    fontSize: 13,
+    fontWeight: 600,
+    fontFamily: PISMO,
+    cursor: "pointer",
+  };
+
   return (
-    <div style={{ position: "fixed", inset: 0, display: "grid", placeItems: "center", background: "var(--bg)", padding: 24, overflow: "auto" }}>
-      <div style={{ width: "100%", maxWidth: 440, background: "var(--panel)", border: "1px solid var(--border)", borderRadius: 20, padding: 28, boxShadow: "var(--shadow-soft)" }}>
-        <div style={{ display: "flex", justifyContent: "center", marginBottom: 18 }}>
-          <ThemeLogo size={64} />
+    <div style={OBAL}>
+      <div style={{ ...KARTA, fontFamily: PISMO }}>
+        <div style={{ textAlign: "center", marginBottom: 28 }}>
+          <div style={{ display: "flex", justifyContent: "center", marginBottom: 16 }}>
+            <ThemeLogo size={64} />
+          </div>
+          <h1 style={{ margin: 0, fontSize: 28, fontWeight: 800, letterSpacing: "-0.02em", color: B.ink }}>Založte si servis</h1>
+          <p style={{ margin: "8px 0 0", fontSize: 15, lineHeight: 1.5, color: B.text3 }}>
+            Stačí název. Zbytek doplníte později v Nastavení.
+          </p>
         </div>
-        <h1 style={{ margin: 0, fontSize: 22, fontWeight: 900, color: "var(--text)", textAlign: "center" }}>Založte si servis</h1>
-        {/* Říct rovnou, PROČ je tu tahle obrazovka – i člověk, kterého ze servisu odebrali, má vědět, že jde o členství, ne o chybu. */}
-        <p style={{ margin: "10px 0 0", fontSize: 14, fontWeight: 700, color: "var(--text)", textAlign: "center" }}>
-          Účet {email ? <span style={{ fontWeight: 900 }}>{email}</span> : "zatím"} není členem žádného servisu.
-        </p>
-        <p style={{ margin: "10px 0 22px", fontSize: 14, lineHeight: 1.6, color: "var(--muted)", textAlign: "center" }}>
-          Servis je vaše provozovna: zakázky, zákazníci, sklad i ceník patří k němu. Stačí název, zbytek doplníte později v Nastavení. Prvních 30 dní máte celou aplikaci bez omezení a bez karty, pak si vyberete tarif.
-        </p>
+
+        {/* Jen u účtu, který tu není poprvé: člověk, kterého ze servisu odebrali, má vědět, že jde o členství, ne o chybu.
+            Čerstvě zaregistrovanému by tatáž věta zněla jako závada hned na první obrazovce. */}
+        {starsiUcet && vypnutychServisu === 0 && (
+          <div
+            role="status"
+            style={{ margin: "0 0 20px", padding: "12px 14px", borderRadius: 12, background: B.soft, border: "1px solid rgba(0, 105, 143, 0.25)", color: "#0B4A61", fontSize: 13, lineHeight: 1.5 }}
+          >
+            Tento účet teď není členem žádného servisu. Založte si vlastní, nebo se přidejte ke kolegům kódem z pozvánky.
+          </div>
+        )}
 
         {vypnutychServisu > 0 && (
           <div
             role="status"
             style={{
               margin: "0 0 20px",
-              padding: "10px 14px",
-              borderRadius: 10,
-              border: "1px solid var(--warning-border, #f59e0b)",
-              background: "var(--warning-bg, #fffbeb)",
-              color: "var(--warning-text, #92400e)",
+              padding: "12px 14px",
+              borderRadius: 12,
+              border: "1px solid #f59e0b",
+              background: "#fffbeb",
+              color: "#92400e",
               fontSize: 13,
               lineHeight: 1.5,
             }}
@@ -105,23 +160,24 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
           </div>
         )}
 
-        <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--muted)", marginBottom: 6 }}>Název servisu</label>
+        <label htmlFor="prvni-servis-nazev" style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1e293b", marginBottom: 8 }}>Název servisu</label>
         <input
-          className="ui-input"
+          id="prvni-servis-nazev"
           value={name}
           onChange={(e) => { setName(e.target.value); setError(null); }}
           onKeyDown={(e) => { if (e.key === "Enter" && !busy) void create(); }}
           placeholder="např. Servis Novák"
           autoFocus
           maxLength={80}
-          style={{ width: "100%", marginBottom: 6 }}
+          style={POLE}
+          {...priZamereni}
         />
-        <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 16 }}>
+        <div style={{ margin: "8px 0 20px", fontSize: 12, lineHeight: 1.5, color: B.text3 }}>
           Uvidí ho zákazníci na dokumentech a v odkazu na stav zakázky. Změnit ho jde kdykoli.
         </div>
 
         {error && (
-          <div style={{ padding: "10px 12px", borderRadius: 10, background: "var(--danger-soft)", color: "var(--danger-text)", fontSize: 13, marginBottom: 14 }}>
+          <div role="alert" style={{ padding: "12px 14px", borderRadius: 12, background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.3)", color: "#dc2626", fontSize: 13, fontWeight: 500, marginBottom: 16 }}>
             {error}
           </div>
         )}
@@ -130,21 +186,74 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
           type="button"
           onClick={() => void create()}
           disabled={busy}
-          style={{ width: "100%", padding: "12px 16px", borderRadius: 12, border: "none", background: busy ? "var(--muted)" : "var(--accent)", color: "#fff", fontWeight: 800, fontSize: 15, cursor: busy ? "wait" : "pointer" }}
+          style={{ ...HLAVNI_TLACITKO, background: busy ? "#cbd5e1" : B.brand, cursor: busy ? "wait" : "pointer", opacity: busy ? 0.7 : 1 }}
         >
           {busy ? "Zakládám…" : "Založit servis"}
         </button>
 
-        <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 12, color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis" }}>
+        <ul style={{ listStyle: "none", margin: "20px 0 0", padding: 0, display: "grid", gap: 8 }}>
+          {[
+            "30 dní celá aplikace bez omezení",
+            "Bez platební karty, tarif si vyberete až potom",
+            "Ukázkové zakázky a ceník na vyzkoušení, smažete je jedním klikem",
+          ].map((t) => (
+            <li key={t} style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 13, lineHeight: 1.45, color: B.text2 }}>
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style={{ flex: "none", marginTop: 1 }}>
+                <circle cx="8" cy="8" r="8" fill={B.soft} />
+                <path d="M4.6 8.3l2.2 2.2 4.6-4.9" fill="none" stroke={B.accentText} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              {t}
+            </li>
+          ))}
+        </ul>
+
+        <div style={{ marginTop: 24, paddingTop: 20, borderTop: `1px solid ${B.line}` }}>
+          {!ukazKod ? (
+            <div style={{ fontSize: 13, color: B.text3 }}>
+              Zve vás kolega do svého servisu?{" "}
+              <button type="button" onClick={() => setUkazKod(true)} style={odkaz}>Mám kód z pozvánky</button>
+            </div>
+          ) : (
+            <div>
+              <label htmlFor="prvni-servis-kod" style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1e293b", marginBottom: 8 }}>Kód z pozvánky</label>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <input
+                  id="prvni-servis-kod"
+                  value={kod}
+                  onChange={(e) => { setKod(e.target.value); setKodChyba(null); }}
+                  onKeyDown={(e) => { if (e.key === "Enter" && !kodBusy) void prijmoutPozvanku(); }}
+                  placeholder="Vložte kód z e-mailu"
+                  autoFocus
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  style={{ ...POLE, flex: "1 1 180px", width: "auto", minWidth: 0, padding: "13px 14px" }}
+                  {...priZamereni}
+                />
+                <button
+                  type="button"
+                  onClick={() => void prijmoutPozvanku()}
+                  disabled={!kod.trim() || kodBusy}
+                  style={{ flex: "none", padding: "13px 16px", borderRadius: 12, border: `1px solid ${B.accentText}`, background: "#ffffff", color: B.accentText, fontSize: 14, fontWeight: 700, fontFamily: PISMO, cursor: !kod.trim() || kodBusy ? "not-allowed" : "pointer", opacity: !kod.trim() || kodBusy ? 0.55 : 1 }}
+                >
+                  {kodBusy ? "Přidávám…" : "Přidat se"}
+                </button>
+              </div>
+              {kodChyba && <div role="alert" style={{ marginTop: 8, fontSize: 12, lineHeight: 1.5, color: "#dc2626" }}>{kodChyba}</div>}
+              <div style={{ marginTop: 8, fontSize: 12, lineHeight: 1.5, color: B.text3 }}>
+                Pozvánka platí pro e-mail, na který přišla{email ? <> – přihlášeni jste jako <strong style={{ color: B.text2 }}>{email}</strong></> : null}.
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div style={{ marginTop: 16, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 12, color: B.text3 }}>
+          <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
             Přihlášen{email ? ` jako ${email}` : ""}
           </span>
-          <button type="button" onClick={onSignOut} style={{ background: "none", border: "none", color: "var(--muted)", fontSize: 12, textDecoration: "underline", cursor: "pointer", padding: 0 }}>
+          <button type="button" onClick={onSignOut} style={{ ...odkaz, fontSize: 12, color: B.text3, textDecoration: "underline", fontWeight: 500 }}>
             Odhlásit se
           </button>
-        </div>
-        <div style={{ marginTop: 10, fontSize: 12, color: "var(--muted)", textAlign: "center" }}>
-          Máte pozvánku do cizího servisu? Otevřete odkaz z e-mailu, servis se přidá sám.
         </div>
       </div>
     </div>
