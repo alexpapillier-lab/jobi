@@ -143,3 +143,56 @@ describe("ruční nastavení přihlášení", () => {
     expect(isAuthenticated()).toBe(false);
   });
 });
+
+/**
+ * Odkaz z webu /servis/?registrace=1 má otevřít rovnou registraci. Parametr
+ * se při načtení z adresy smaže, aby po přepnutí na „Mám už účet“ a obnovení
+ * stránky (nebo po odhlášení přihlášeného) nenaskočila registrace znovu.
+ */
+describe("registrace z odkazu (?registrace=1)", () => {
+  it("rozpozná parametr a ostatní ne", async () => {
+    const { chceRegistraci } = await import("../lib/registraceZOdkazu");
+    expect(chceRegistraci("?registrace=1")).toBe(true);
+    expect(chceRegistraci("registrace=1")).toBe(true);
+    expect(chceRegistraci("?registrace")).toBe(true);
+    expect(chceRegistraci("?utm_source=web&registrace=true")).toBe(true);
+    expect(chceRegistraci("")).toBe(false);
+    expect(chceRegistraci("?registrace=0")).toBe(false);
+    expect(chceRegistraci("?utm_source=web")).toBe(false);
+  });
+
+  it("z adresy smaže jen parametr registrace, cesta, ostatní parametry i hash zůstanou", async () => {
+    const { adresaBezRegistrace } = await import("../lib/registraceZOdkazu");
+    expect(adresaBezRegistrace("/servis/", "?registrace=1", "")).toBe("/servis/");
+    expect(adresaBezRegistrace("/servis/", "?utm_source=web&registrace=1", "#/zakazky")).toBe("/servis/?utm_source=web#/zakazky");
+  });
+
+  async function nacistSAdresou(search: string) {
+    vi.resetModules();
+    const replaceState = vi.fn();
+    vi.stubGlobal("window", {
+      location: { pathname: "/servis/", search, hash: "" },
+      history: { state: null, replaceState },
+    });
+    const modul = await import("../lib/registraceZOdkazu");
+    return { ...modul, replaceState };
+  }
+
+  it("při načtení s ?registrace=1 zapne registraci a parametr z adresy smaže", async () => {
+    const { registraceZOdkazu, replaceState } = await nacistSAdresou("?registrace=1");
+    expect(registraceZOdkazu()).toBe(true);
+    expect(replaceState).toHaveBeenCalledWith(null, "", "/servis/");
+  });
+
+  it("bez parametru zůstane přihlášení a adresa se nemění", async () => {
+    const { registraceZOdkazu, replaceState } = await nacistSAdresou("");
+    expect(registraceZOdkazu()).toBe(false);
+    expect(replaceState).not.toHaveBeenCalled();
+  });
+
+  it("přepnutí na přihlášení (nebo přihlášený uživatel) volbu zruší", async () => {
+    const { registraceZOdkazu, zrusRegistraciZOdkazu } = await nacistSAdresou("?registrace=1");
+    zrusRegistraciZOdkazu();
+    expect(registraceZOdkazu()).toBe(false);
+  });
+});

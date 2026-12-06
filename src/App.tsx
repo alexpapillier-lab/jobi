@@ -81,6 +81,7 @@ import { BranchProvider } from "./context/BranchContext";
 import { setAppIconFromPreset } from "./lib/setAppIcon";
 import { startPersonalPreferencesSync } from "./lib/personalPreferencesSync";
 import { odhlasitTotoZarizeni } from "./lib/odhlaseni";
+import { zrusRegistraciZOdkazu } from "./lib/registraceZOdkazu";
 import {
   getShortcut,
   formatShortcutForDisplay,
@@ -213,6 +214,11 @@ function safeLoadUIConfig(): UIConfig {
 export default function App() {
   const isNarrowFab = useIsNarrow();
   const { session, initializing: authInitializing } = useAuth();
+  // Přihlášenému odkaz /servis/?registrace=1 registraci nevnutí – ani po
+  // pozdějším odhlášení v téže záložce.
+  useEffect(() => {
+    if (session) zrusRegistraciZOdkazu();
+  }, [session]);
   const { profile: userProfile } = useUserProfile();
   const [, setAuthenticatedState] = useState(() => isAuthenticated());
   const [startovni] = useState<{ stranka: NavKey; obnovena: boolean }>(() => {

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "../auth/AuthProvider";
 import { getPendingInviteToken, setPendingInviteToken, clearPendingInviteToken } from "../lib/pendingInvite";
+import { registraceZOdkazu, zrusRegistraciZOdkazu } from "../lib/registraceZOdkazu";
 import { supabase } from "../lib/supabaseClient";
 import { setRememberSession } from "../lib/authStorage";
 import { prelozAuthChybu } from "../lib/authChyby";
@@ -13,7 +14,8 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [inviteToken, setInviteToken] = useState("");
-  const [isSignUp, setIsSignUp] = useState(false);
+  // Odkaz z webu /servis/?registrace=1 otevře rovnou registraci (viz registraceZOdkazu).
+  const [isSignUp, setIsSignUp] = useState(() => registraceZOdkazu());
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [forgotPasswordStep, setForgotPasswordStep] = useState<"email" | "code" | "done">("email");
   const [resetCode, setResetCode] = useState("");
@@ -612,6 +614,9 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                     placeholder="Zadejte kód z e-mailu"
                     style={{
                       flex: 1,
+                      // Bez toho pole nejde pod svou výchozí šířku a na mobilu
+                      // vytlačilo tlačítko „Načíst pozvánku“ z karty.
+                      minWidth: 0,
                       padding: "16px 18px",
                       borderRadius: 12,
                       border: "1px solid #e2e8f0",
@@ -1021,6 +1026,8 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
           <button
             type="button"
             onClick={() => {
+              // Ruční volba platí i po obnovení obrazovky – odkaz už registraci nevnutí.
+              zrusRegistraciZOdkazu();
               setIsSignUp(!isSignUp);
               setError("");
               setInfo("");
