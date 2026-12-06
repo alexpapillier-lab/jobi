@@ -22,6 +22,27 @@ type AuthContextType = {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
+/**
+ * Relace uložená v prohlížeči přežije smazání účtu: token je podepsaný a
+ * platí, dokud nevyprší, takže aplikace dál „přihlášeně“ ukazovala
+ * „Účet … není členem žádného servisu“. Při startu se proto zeptáme serveru,
+ * jestli účet a relace ještě existují, a když ne, odhlásíme se. Jen na
+ * jednoznačnou odpověď serveru – bez sítě (offline, výpadek) se nic neděje.
+ */
+async function odhlasitSmazanyUcet(): Promise<void> {
+  if (!supabase) return;
+  const { error } = await supabase.auth.getUser();
+  if (!error) return;
+  const kod = (error as { code?: string }).code;
+  const zprava = error.message ?? "";
+  const neexistuje =
+    kod === "user_not_found" ||
+    kod === "session_not_found" ||
+    /sub claim in JWT does not exist|session.*does not exist/i.test(zprava);
+  if (!neexistuje) return;
+  await supabase.auth.signOut({ scope: "local" });
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [initializing, setInitializing] = useState(true);
@@ -38,6 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .getSession()
       .then(({ data: { session } }) => {
         setSession(session);
+        if (session) void odhlasitSmazanyUcet();
       })
       .finally(() => setInitializing(false));
 
