@@ -1,0 +1,33 @@
+/* Doplňkové styly podstránek funkcí (/funkce/*.html a /funkce.html). Základ je v /site.css. */
+.page-hero { padding: clamp(40px, 6vw, 72px) 0 clamp(36px, 5vw, 56px); background: var(--bg-alt); border-bottom: 1px solid var(--border); }
+.page-hero h1 { font-size: clamp(34px, 5vw, 52px); max-width: 20ch; }
+.page-hero .lead { max-width: 62ch; }
+.crumbs { font-size: 14px; color: var(--muted); margin-bottom: 22px; }
+.crumbs a { color: var(--muted); text-decoration: none; }
+.crumbs a:hover { color: var(--accent); }
+.wrap-narrow-block { max-width: 760px; margin-top: clamp(64px, 9vw, 110px); }
+.split + .wrap-narrow-block, .wrap-narrow-block + .split, .wrap-narrow-block + .wrap-narrow-block { margin-top: clamp(64px, 9vw, 110px); }
+.spacer { height: clamp(48px, 7vw, 88px); }
+.extras { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0 48px; }
+.extra { padding: 20px 0; border-top: 1px solid var(--border); }
+.extra ul { list-style: none; margin: 12px 0 0; padding: 0; }
+.extra li { padding: 5px 0; color: var(--muted); font-size: 16px; }
+.related { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
+.related a { display: block; padding: 20px 22px; background: #fff; border: 1px solid var(--border); border-radius: var(--radius-lg); text-decoration: none; color: var(--text); }
+.related a:hover { border-color: var(--accent); }
+.related strong { display: block; font-size: 17px; }
+.related span { display: block; color: var(--muted); font-size: 15px; margin-top: 4px; }
+.area-links { display: flex; flex-wrap: wrap; gap: 10px; list-style: none; margin: 0 0 48px; padding: 0; }
+.area-links a { display: block; padding: 9px 16px; background: #fff; border: 1px solid var(--border); border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 15px; color: var(--text); }
+.area-links a:hover { border-color: var(--accent); color: var(--accent); }
+.cat { padding: 32px 0; border-top: 1px solid var(--border); }
+.cat-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.cat-head h2 { font-size: clamp(24px, 3vw, 30px); }
+.cat-head .more { margin-top: 0; font-size: 15px; }
+.cat-cols { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 0 40px; margin-top: 18px; }
+.cat-col h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; margin-bottom: 8px; }
+.cat-col ul { list-style: none; margin: 0; padding: 0; }
+.cat-col li { padding: 5px 0; font-size: 16px; }
+.cat-col:first-child li { font-weight: 600; }
+.cat-col:not(:first-child) li { color: var(--muted); font-weight: 400; }
+@media (max-width: 860px) { .cat-cols { grid-template-columns: 1fr; gap: 20px; } }
