@@ -49,7 +49,10 @@ concurrency:
   # Testy pracují se společným testovacím servisem – dva běhy naráz by si
   # navzájem přepisovaly data. Běžící běh se nikdy neruší; z čekajících
   # zůstane jen nejnovější, takže main vždy otestuje svůj poslední commit.
-  group: e2e
+  # Concurrency se vyhodnocuje dřív než `if` jobu: PR bez štítku „e2e“ by se
+  # jinak zařadil do skupiny, zrušil čekající běh na main a teprve pak se
+  # přeskočil (prosinec 2026). Proto dostane vlastní jednorázovou skupinu.
+  group: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'e2e')) && 'e2e' || format('e2e-bez-stitku-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
