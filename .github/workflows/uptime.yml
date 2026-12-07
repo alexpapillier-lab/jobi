@@ -13,7 +13,7 @@ name: Dostupnost zvenčí
 # appjobi.com/status.
 #
 # Co kontroluje (scripts/uptime/kontrola.sh, každá kontrola 3 pokusy po 20 s):
-#   a) https://appjobi.com/               200 a v těle „Jobi“
+#   a) https://appjobi.com/               200 a v těle kanonická adresa titulní stránky
 #   b) /servis/version.json               200 a JSON s polem build – Cloudflare
 #                                         Pages vrací pro neznámou cestu
 #                                         index.html s 200, proto nestačí kód
@@ -108,7 +108,12 @@ jobs:
         id: web
         continue-on-error: true
         timeout-minutes: 3
-        run: scripts/uptime/kontrola.sh "Web appjobi.com" 200 "$WEB/" --obsahuje Jobi
+        # Značka je kanonická adresa titulní stránky: je jen na ní (ne na 404,
+        # ne v aplikaci /servis/ ani na chybové stránce Cloudflare), patří
+        # k SEO, takže se nemění s designem ani s textem. Dřív se hledalo
+        # slovo „Jobi“ – po přechodu webu na „jobi“ (7. 12. 2026) chodily
+        # falešné alerty. Že značka na webu je, hlídá src/lib/uptimeZnacka.test.ts.
+        run: scripts/uptime/kontrola.sh "Web appjobi.com" 200 "$WEB/" --obsahuje '<link rel="canonical" href="https://appjobi.com/">'
 
       - name: b) Aplikace /servis/version.json
         id: aplikace

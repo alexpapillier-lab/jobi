@@ -1,0 +1,34 @@
+# Tabulky se sloupcem service_id, které NEMAJÍ zápisovou bránu tarifů
+# (trigger trg_brana_zapisu → public._brana_zapisu()).
+#
+# Každá jiná tabulka se service_id ji mít musí – jinak by do ní šlo zapisovat
+# i v servisu, který je jen pro čtení (konec předplatného, nad limitem,
+# pozastavený člen). Hlídají to:
+#   - src/lib/branaZapisu.test.ts (CI, statická kontrola migrací),
+#   - scripts/test-migrace-na-cisto.sh (databáze postavená od nuly),
+#   - kontrolní dotaz v docs/MIGRATIONS_SAFETY.md (ostrá databáze).
+#
+# Výjimka patří jen tabulce, do které přihlášený uživatel servisu nezapisuje
+# (píše ji server, majitel aplikace nebo je čistě technická). Jeden řádek =
+# jedna tabulka, za # důvod. Seznam odpovídá poli `vynechat`
+# v 20261208110000_tarify_doplneni.sql.
+
+service_entitlements        # nároky – jen majitel aplikace a edge funkce
+service_billing             # fakturace Jobi
+platby                      # platby servisu majiteli aplikace
+platby_nastaveni            # předplatné servisu – Owner panel
+platby_nahlaseni            # nahlášení platby
+jobi_faktury                # faktury za Jobi
+provize_nastaveni           # provize – jen majitel aplikace
+provize_polozky
+provize_sdileni
+provize_vyuctovani
+api_idempotency             # technické tabulky edge funkcí
+api_read_hits
+error_logs                  # log chyb musí jít zapsat i v uzamčeném servisu
+napoveda_dotazy             # dotazy na nápovědu
+statistiky_report_odeslani  # evidence odeslaných reportů (cron)
+chat_reads                  # přečtení chatu – jen čtení
+sms_rezervace               # rezervace SMS kvóty – jen edge funkce
+naroky_prevody              # převody ručních nároků – Owner panel
+uloziste_spotreba           # denní měření úložiště – cron

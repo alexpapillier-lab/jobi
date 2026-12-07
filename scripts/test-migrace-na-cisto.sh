@@ -145,6 +145,27 @@ select
      join pg_namespace n on n.oid=r.relnamespace
      where n.nspname='public' and not t.tgisinternal) as triggery;"
 
+# --- Zápisová brána tarifů -------------------------------------------
+# Každá tabulka se service_id musí mít trigger trg_brana_zapisu, jinak se do
+# ní dá zapisovat i v servisu, který je jen pro čtení. Výjimky (tabulky, kam
+# přihlášený uživatel nepíše) jsou v supabase/tests/brana_zapisu_vyjimky.txt.
+echo ""
+echo "=== Zápisová brána u tabulek se service_id ==="
+VYJIMKY="$(grep -v '^\s*#' "$REPO_ROOT/supabase/tests/brana_zapisu_vyjimky.txt" | sed 's/#.*//' | awk 'NF{printf "%s'"'"'%s'"'"'", (n++?",":""), $1}')"
+BEZ_BRANY="$($PSQL -tA -c "
+select string_agg(c.relname, ', ' order by c.relname)
+  from pg_class c
+  join pg_attribute a on a.attrelid = c.oid and a.attname = 'service_id' and not a.attisdropped
+ where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
+   and c.relname not in ($VYJIMKY)
+   and not exists (select 1 from pg_trigger t where t.tgrelid = c.oid and t.tgname = 'trg_brana_zapisu');")"
+if [ -n "$BEZ_BRANY" ]; then
+  echo "CHYBA: tabulky se service_id bez zápisové brány: $BEZ_BRANY"
+  echo "       Doplň trigger (docs/MIGRATIONS_SAFETY.md, bod 5) nebo zdůvodněnou výjimku."
+  exit 1
+fi
+echo "OK – všechny tabulky se service_id mají bránu nebo výjimku."
+
 # --- Kouřová zkouška ---------------------------------------------------
 # Že migrace projdou, ještě neznamená, že databáze funguje. Tohle ověří
 # to, co Jobi opravdu potřebuje: RLS pouští jen členy servisu, verze
