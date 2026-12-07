@@ -6,6 +6,7 @@ import { type TicketCardData, computeFinalPrice, korunami } from "./types";
 import { TicketCode, TicketCustomer, TicketDate, TicketDevice, TicketStitky } from "./fields";
 import { WrenchIcon } from "./icons";
 import { seraditSkupinu, useTahRadku, type RucniPoradiSkupin } from "./RucniPoradi";
+import { DalsiVeSkupine, useLimitSkupin } from "./limitSkupin";
 import { promenneOvladani, promenneRadku, stylStavu, type StylStavu, type ZvyrazneniStavu } from "../../lib/zvyrazneniStavu";
 
 type Props = {
@@ -142,6 +143,7 @@ function GroupedCard({
 
 export function TicketStatusGrouped({ tickets, statuses, normalizeStatus, onClickDetail, statusPickerFor, printButtonFor, customOrder, smsUnreadByTicketId = {}, zvyrazneni = "jemne", rucniPoradi }: Props) {
   const obal = useTahRadku(rucniPoradi);
+  const { limit, pridej } = useLimitSkupin();
   const groups = useMemo(() => {
     const result: { status: StatusMeta; tickets: TicketCardData[] }[] = [];
     const unassigned: TicketCardData[] = [];
@@ -208,7 +210,7 @@ export function TicketStatusGrouped({ tickets, statuses, normalizeStatus, onClic
 
             {/* Tickets in this group */}
             <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingLeft: 6, borderLeft: `3px solid ${color}25` }}>
-              {groupTickets.map((t, index) => {
+              {groupTickets.slice(0, limit(status.key)).map((t, index) => {
                 const currentStatus = normalizeStatus(t.status);
                 return obal(status.key, ids, index,
                   <GroupedCard
@@ -224,6 +226,7 @@ export function TicketStatusGrouped({ tickets, statuses, normalizeStatus, onClic
                   />,
                 );
               })}
+              <DalsiVeSkupine zobrazeno={Math.min(limit(status.key), groupTickets.length)} celkem={groupTickets.length} onDalsi={() => pridej(status.key)} />
             </div>
           </div>
         );

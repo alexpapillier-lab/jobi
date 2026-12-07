@@ -344,19 +344,27 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
     loadInvoices();
   }, [loadInvoices]);
 
-  // Faktury po splatnosti se označí automaticky.
+  // Faktury po splatnosti se označí automaticky. Každá jen jednou za
+  // otevření obrazovky: když zápis tiše nezmění nic (servis jen pro čtení –
+  // RLS řádky odfiltruje bez chyby), stav se nezmění a bez téhle pojistky
+  // se zápis + nové načtení všech faktur opakovaly donekonečna.
+  const zkusenePoSplatnostiRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (!activeServiceId || invoices.length === 0) return;
     const today = todayIso();
-    const overdueIds = invoices.filter((i) => ["issued", "sent"].includes(i.status) && i.due_date < today).map((i) => i.id);
+    const zkusene = zkusenePoSplatnostiRef.current;
+    const overdueIds = invoices
+      .filter((i) => ["issued", "sent"].includes(i.status) && i.due_date < today && !zkusene.has(i.id))
+      .map((i) => i.id);
     if (overdueIds.length === 0) return;
+    for (const id of overdueIds) zkusene.add(id);
     (async () => {
       try {
         // Chyba se vrací, nevyhazuje – bez tohohle by se zápis opakoval při
         // každém načtení seznamu a nikdo by se o něm nedozvěděl.
-        const { error } = await typedSupabase.from("invoices").update({ status: "overdue" }).in("id", overdueIds);
+        const { data, error } = await typedSupabase.from("invoices").update({ status: "overdue" }).in("id", overdueIds).select("id");
         if (error) throw error;
-        loadInvoices();
+        if ((data?.length ?? 0) > 0) loadInvoices();
       } catch (e) {
         // Když selže, uživatel uvidí zastaralý stav a nepozná proč – proto se to zaloguje.
         reportSilent({ code: "invoices.mark_overdue_failed", error: e, source: "Invoices.markOverdue" });

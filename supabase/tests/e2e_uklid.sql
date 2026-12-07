@@ -52,11 +52,16 @@ insert into public.service_statuses (service_id, key, label, order_index) values
 insert into public.customers (id, service_id, name, created_at) values
   ('c0000000-0000-0000-0000-0000000000a1', '882beee7-4564-4d10-8ac6-16dc19240b57', 'Souběh mtoj31r5', now() - interval '3 days'),
   ('c0000000-0000-0000-0000-0000000000a2', '882beee7-4564-4d10-8ac6-16dc19240b57', 'Souběh mxd0mnjv', now() - interval '1 hour'),
-  ('c0000000-0000-0000-0000-0000000000b1', 'c1200000-0000-0000-0000-000000000001', 'Skutečný zákazník', now() - interval '3 days');
+  ('c0000000-0000-0000-0000-0000000000b1', 'c1200000-0000-0000-0000-000000000001', 'Skutečný zákazník', now() - interval '3 days'),
+  ('c0000000-0000-0000-0000-0000000000f1', '882beee7-4564-4d10-8ac6-16dc19240b57', 'Zákazník fixtury', now() - interval '30 days');
 insert into public.tickets (id, service_id, title, status, customer_id, created_at) values
   ('70000000-0000-0000-0000-0000000000a1', '882beee7-4564-4d10-8ac6-16dc19240b57', 'stará', 'received', 'c0000000-0000-0000-0000-0000000000a1', now() - interval '3 days'),
   ('70000000-0000-0000-0000-0000000000a2', '882beee7-4564-4d10-8ac6-16dc19240b57', 'čerstvá', 'received', 'c0000000-0000-0000-0000-0000000000a2', now() - interval '1 hour'),
-  ('70000000-0000-0000-0000-0000000000b1', 'c1200000-0000-0000-0000-000000000001', 'cizí stará', 'received', 'c0000000-0000-0000-0000-0000000000b1', now() - interval '3 days');
+  ('70000000-0000-0000-0000-0000000000b1', 'c1200000-0000-0000-0000-000000000001', 'cizí stará', 'received', 'c0000000-0000-0000-0000-0000000000b1', now() - interval '3 days'),
+  -- Trvalá fixtura (e2e/README.md) – stará, ale úklid ji nesmí smazat.
+  ('70000000-0000-0000-0000-0000000000f1', '882beee7-4564-4d10-8ac6-16dc19240b57', 'FIXTURE zakazka bez cisla', 'received', 'c0000000-0000-0000-0000-0000000000f1', now() - interval '30 days'),
+  -- 5 h stará: mimo 24 h výchozího ponechání, ale pod 6h minimem.
+  ('70000000-0000-0000-0000-0000000000a5', '882beee7-4564-4d10-8ac6-16dc19240b57', 'pět hodin', 'received', null, now() - interval '5 hours');
 insert into public.ticket_comments (ticket_id, service_id, content)
   select '70000000-0000-0000-0000-0000000000a1', '882beee7-4564-4d10-8ac6-16dc19240b57', 'komentář';
 insert into public.repairs (service_id, name, created_at) values
@@ -79,9 +84,21 @@ select testy.rovno(array['Výměna baterie'], (select array_agg(name) from publi
 select testy.rovno(array['Apple QA'], (select array_agg(name) from public.device_brands where service_id = '882beee7-4564-4d10-8ac6-16dc19240b57'), '1 katalog: zůstala jen netestovací značka');
 select testy.rovno(2::bigint, (select count(*) from public.service_memberships where service_id = '882beee7-4564-4d10-8ac6-16dc19240b57' and user_id::text like 'e2e%'), '1 členové zůstali');
 select testy.rovno(1::bigint, (select count(*) from public.service_statuses where service_id = '882beee7-4564-4d10-8ac6-16dc19240b57'), '1 statusy zůstaly');
--- Ponechání se nedá stáhnout pod 2 hodiny.
+select testy.rovno(1::bigint, (select count(*) from public.tickets where id = '70000000-0000-0000-0000-0000000000f1'), '1 fixtura FIXTURE… zůstala');
+select testy.rovno(1::bigint, (select count(*) from public.customers where id = 'c0000000-0000-0000-0000-0000000000f1'), '1 zákazník fixtury zůstal');
+-- Ponechání se nedá stáhnout pod 6 hodin (nejdelší E2E běh ~2 h).
 select public.e2e_uklid(interval '0');
 select testy.rovno(1::bigint, (select count(*) from public.tickets where id = '70000000-0000-0000-0000-0000000000a2'), '1 ani s 0 se nesmaže hodinu stará zakázka');
+select testy.rovno(1::bigint, (select count(*) from public.tickets where id = '70000000-0000-0000-0000-0000000000a5'), '1 ani s 0 se nesmaže pět hodin stará zakázka');
+
+-- Běžící E2E běh (zakázka před 5 minutami): úklid se přeskočí, nic nesmaže.
+savepoint bezi;
+insert into public.tickets (id, service_id, title, status, created_at) values
+  ('70000000-0000-0000-0000-0000000000e1', '882beee7-4564-4d10-8ac6-16dc19240b57', 'stará během běhu', 'received', now() - interval '3 days'),
+  ('70000000-0000-0000-0000-0000000000e2', '882beee7-4564-4d10-8ac6-16dc19240b57', 'právě založená', 'received', now() - interval '5 minutes');
+select testy.rovno(true, (public.e2e_uklid() ->> 'preskoceno') like '%běží testy%', '1 během E2E běhu se úklid přeskočí');
+select testy.rovno(1::bigint, (select count(*) from public.tickets where id = '70000000-0000-0000-0000-0000000000e1'), '1 během E2E běhu nic nesmazáno');
+rollback to savepoint bezi;
 
 -- 2. Pojistky
 savepoint p;

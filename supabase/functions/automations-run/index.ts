@@ -502,7 +502,7 @@ async function actionSms(
   if ((smi as { smi?: boolean }).smi !== true) {
     const duvod = (smi as { duvod?: string }).duvod;
     return ["skipped", duvod === "bez_souhlasu"
-      ? `Zákazník nemá souhlas se SMS (${ucel === "recenze" ? "žádost o recenzi" : "marketing"}).`
+      ? `Zákazník nemá souhlas se SMS (${ucel === "recenze" ? "žádost o recenzi" : ucel === "marketing" ? "marketing" : "servisní SMS"}).`
       : "Zákazník SMS odvolal."];
   }
 
@@ -816,11 +816,16 @@ async function actionReviewRequest(
     ? stavSpoustiRecenzi(ticket.status, [...ctx.statuses.values()], rule.trigger.status_keys)
     : true;
 
-  let smsReason = phoneE164 ? await smsUnavailableReason(svc, ctx) : null;
-  // Žádost o recenzi SMS jen se samostatným souhlasem; jinak zkusí e-mail.
+  const smsReason = phoneE164 ? await smsUnavailableReason(svc, ctx) : null;
+  // Žádost o recenzi SMS jen se samostatným výslovným souhlasem. Bez něj se
+  // NEPŘESMĚRUJE na e-mail – oprávnění k jinému kanálu se tím neověřuje;
+  // žádost se přeskočí.
   if (phoneE164 && smsReason === null) {
-    const { data: smi } = await svc.rpc("sms_smi_poslat", { p_service: ctx.serviceId, p_telefon: phoneE164, p_ucel: "recenze", p_odpoved: false });
-    if ((smi as { smi?: boolean } | null)?.smi !== true) smsReason = "Zákazník nemá souhlas se SMS se žádostí o recenzi";
+    const { data: smi, error: smiErr } = await svc.rpc("sms_smi_poslat", { p_service: ctx.serviceId, p_telefon: phoneE164, p_ucel: "recenze", p_odpoved: false });
+    if (smiErr) return ["error", "Souhlas se SMS se nepodařilo ověřit"];
+    if ((smi as { smi?: boolean } | null)?.smi !== true) {
+      return ["skipped", "Zákazník nemá souhlas se SMS se žádostí o recenzi (e-mailem se automaticky nenahrazuje)"];
+    }
   }
 
   const verdict = posudKandidata({

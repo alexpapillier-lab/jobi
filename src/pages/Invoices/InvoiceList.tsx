@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Button, Card, Input, PageHeader, Pill, Segmented, Toolbar } from "../../components/ui";
 import { DocumentIcon, PlusIcon } from "../../components/icons";
 import { formatCurrency } from "../../lib/invoiceMath";
@@ -40,6 +40,10 @@ const KIND_FILTER_OPTIONS: { value: KindFilter; label: string }[] = [
  * a vykresluje. Dlaždice i filtr se ukazují teprve, když nějaká faktura
  * existuje – prázdná obrazovka místo nul říká, co udělat.
  */
+
+/** Kolik faktur se vykreslí hned a kolik přidá „Zobrazit další“. */
+const FAKTUR_NAPOPRVE = 100;
+const FAKTUR_DALSI = 200;
 export function InvoiceList({
   invoices,
   loading,
@@ -112,6 +116,13 @@ export function InvoiceList({
     }
     return list;
   }, [invoices, filter, kindFilter, search]);
+
+  // Vykresluje se jen začátek výsledku: tisíce řádků najednou blokovaly
+  // obrazovku na sekundy (5 000 faktur ≈ 4 s na pomalejším stroji). Filtry
+  // a hledání dál běží nad všemi fakturami; po jejich změně se začíná znovu.
+  const [limit, setLimit] = useState(FAKTUR_NAPOPRVE);
+  useEffect(() => setLimit(FAKTUR_NAPOPRVE), [filter, kindFilter, search]);
+  const videt = filtered.length > limit ? filtered.slice(0, limit) : filtered;
 
   const hasAny = invoices.length > 0;
   // Filtr druhu se ukáže, teprve když servis zálohy nebo dobropisy skutečně používá.
@@ -245,9 +256,19 @@ export function InvoiceList({
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
-            {filtered.map((inv, i) => (
+            {videt.map((inv, i) => (
               <InvoiceRow key={inv.id} invoice={inv} today={today} onOpen={() => onOpen(inv)} dataTour={i === 0 ? "invoices-prvni" : undefined} />
             ))}
+            {filtered.length > videt.length && (
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "var(--space-3)", padding: "var(--space-3)", color: "var(--muted)", fontSize: "var(--text-sm)" }}>
+                <span>
+                  Zobrazeno {videt.length} z {filtered.length}
+                </span>
+                <Button variant="soft" size="sm" data-testid="faktury-dalsi" onClick={() => setLimit((l) => l + FAKTUR_DALSI)}>
+                  Zobrazit další ({Math.min(FAKTUR_DALSI, filtered.length - videt.length)})
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </div>

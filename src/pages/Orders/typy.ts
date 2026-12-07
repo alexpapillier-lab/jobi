@@ -196,6 +196,12 @@ export type NewOrderDraft = {
   objednavkaId?: string;
   /** Náhradní zařízení půjčené hned při příjmu – uloží se k první zakázce a vytiskne se smlouva. */
   zapujcka?: ZapujckaData | null;
+  /**
+   * Souhlasy se SMS udělené při příjmu: druh → přesné znění, které obsluha
+   * zákazníkovi ukázala. Dobrovolné, výchozí stav prázdný (nic nezaškrtnuto).
+   * Po založení se zapíšou do evidence `sms_souhlasy` s dokladem = zakázka.
+   */
+  smsSouhlasy?: Partial<Record<"servisni" | "recenze" | "marketing", string>>;
 };
 export type ModelWithHierarchy = DeviceModel & {
   /** Značka modelu (pro pravidla firem). */
