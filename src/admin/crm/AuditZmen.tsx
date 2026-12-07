@@ -77,7 +77,7 @@ export function AuditZmen({ cesta, souhrny }: { cesta: Cesta; souhrny: SouhrnSer
             {zaznamy.map((a) => {
               const popis = popisAuditu(a);
               const lzeVratit = a.vratitelne && !vracene.has(a.id) && a.akce !== "vraceni";
-              const cil = a.serviceId ? { text: nazvy.get(a.serviceId) ?? `servis ${a.serviceId.slice(0, 8)}`, href: sestavHash({ sekce: "servisy", servis: a.serviceId, zalozka: "crm" }) }
+              const cil = a.serviceId ? { text: nazvy.get(a.serviceId) ?? `servis ${a.serviceId.slice(0, 8)}`, href: sestavHash({ sekce: "servisy", servis: a.serviceId }) }
                 : a.zajemceId ? { text: zajemci.get(a.zajemceId) ?? "archivovaný zájemce", href: sestavHash({ sekce: "obchod", cast: "zajemci", parametry: { z: a.zajemceId, faze: "vse" } }) } : null;
               return (
                 <details key={a.id} className="crm-audit-radek">

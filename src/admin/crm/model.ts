@@ -196,7 +196,7 @@ export function ukolyKVyrizeni(
       klic: `crm-kontakt:${z.serviceId}`, ton: "klid", druh: "Úkol", skupina: "crm", castka: null,
       text: `${nazev}: naplánovaný kontakt`, detail: dni === 0 ? "Další kontakt naplánovaný na dnešek" : `Další kontakt měl být ${dni === 1 ? "včera" : `před ${dni} dny`}`,
       stari: dni === 0 ? "dnes" : `${dni} ${dni === 1 ? "den" : dni < 5 ? "dny" : "dní"}`, servis: z.serviceId,
-      akce: "CRM zákazníka", cil: { sekce: "servisy", servis: z.serviceId, zalozka: "crm" },
+      akce: "CRM zákazníka", cil: { sekce: "servisy", servis: z.serviceId },
     });
   }
   return out;
@@ -526,7 +526,7 @@ export function udalostiChyb(chyby: readonly { code: string; created_at: string 
   return [...m.entries()].map(([k, x]) => ({ id: `chyba:${k}`, at: x.posledni, druh: "technika" as const, nazev: `Chyba ${x.kod}`, detail: `${x.pocet}× v ten den`, ton: "pozor" as Ton }));
 }
 
-// ── Uložené pohledy a oblíbené servisy (localStorage) ──────────────────────
+// ── Uložené pohledy (localStorage) ──────────────────────
 
 export type OblastPohledu = "servisy" | "zajemci";
 export type UlozenyPohled = { id: string; nazev: string; parametry: Record<string, string>; skryteSloupce?: string[] };
@@ -565,11 +565,4 @@ export function jeAktivniPohled(p: UlozenyPohled, oblast: OblastPohledu, paramet
   if (ka.length !== kb.length || ka.some((k) => a[k] !== b[k])) return false;
   if (p.skryteSloupce && skryte) return [...p.skryteSloupce].sort().join(",") === [...skryte].sort().join(",");
   return true;
-}
-
-export function prepniOblibeny(seznam: readonly string[], id: string): string[] {
-  return seznam.includes(id) ? seznam.filter((x) => x !== id) : [...seznam, id].slice(-30);
-}
-export function parsujOblibene(text: string | null): string[] {
-  try { const d = JSON.parse(text ?? "[]"); return Array.isArray(d) ? d.filter((x): x is string => typeof x === "string").slice(0, 30) : []; } catch { return []; }
 }

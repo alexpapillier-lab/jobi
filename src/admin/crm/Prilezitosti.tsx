@@ -21,10 +21,10 @@ import { vstupSignalu } from "./signaly";
 import { Dialog, Pole, StavCrm, VysledekZapisu } from "./prvky";
 import { datumCz, nebo, useKlic } from "./pomocne";
 
-export function PrilezitostiServisu({ serviceId, souhrn, data, sms }: { serviceId: string; souhrn: SouhrnServisu; data: AdminData; sms?: { segmenty: number; limit: number | null } | null }) {
+export function PrilezitostiServisu({ serviceId, souhrn, data, sms }: { serviceId: string; souhrn?: SouhrnServisu | null; data?: AdminData | null; sms?: { segmenty: number; limit: number | null } | null }) {
   const crm = useCrm();
   const moje = crm.prilezitosti.filter((p) => p.serviceId === serviceId);
-  const signaly = useMemo(() => (crm.nacteno ? signalyPrilezitosti(vstupSignalu(souhrn, data, crm, sms)) : []), [souhrn, data, crm, sms]);
+  const signaly = useMemo(() => (crm.nacteno && souhrn && data?.nacteno ? signalyPrilezitosti(vstupSignalu(souhrn, data, crm, sms)) : []), [souhrn, data, crm, sms]);
   const [form, setForm] = useState<{ p?: Prilezitost; signal?: SignalPrilezitosti } | null>(null);
   const [uzavrene, setUzavrene] = useState(false);
   const otevrene = moje.filter((p) => jeOtevrenaPrilezitost(p.stav));
@@ -49,7 +49,7 @@ function RadekSignalu({ g, onZalozit, bezServisu }: { g: SignalPrilezitosti; onZ
   return (
     <div className="ow-row crm-signal">
       <span className="ow-row-text" data-zalom>
-        <b>{bezServisu ? g.nazev : <><a className="crm-odkaz-tucny" href={sestavHash({ sekce: "servisy", servis: g.serviceId, zalozka: "crm" })}>{g.servis}</a> · {g.nazev}</>}</b>
+        <b>{bezServisu ? g.nazev : <><a className="crm-odkaz-tucny" href={sestavHash({ sekce: "servisy", servis: g.serviceId })}>{g.servis}</a> · {g.nazev}</>}</b>
         <small>{g.duvod} <span className="ow-dim" title={g.pravidlo}>· signál z dat</span></small>
       </span>
       <span className="ow-stitek">{NAZEV_TYPU_PRILEZITOSTI[g.typ]}</span>
@@ -160,7 +160,7 @@ export function PrilezitostiPrehled({ souhrny, data }: { souhrny: SouhrnServisu[
         {!crm.nacteno ? <div className="ow-row"><Skelet sirka={240} /></div>
           : seznam.length === 0 ? <Prazdno nadpis={filtr === "otevrene" ? "Žádná otevřená příležitost" : "Zatím žádná příležitost"} />
           : seznam.map((p) => <RadekPrilezitosti key={p.id} p={p} onUprav={() => setForm({ p })}
-            servis={p.serviceId ? { nazev: nazvy.get(p.serviceId) ?? "servis", href: sestavHash({ sekce: "servisy", servis: p.serviceId, zalozka: "crm" }) } : p.zajemceId ? { nazev: zajemci.get(p.zajemceId) ?? "zájemce", href: sestavHash({ sekce: "obchod", cast: "zajemci", parametry: { z: p.zajemceId, faze: "vse" } }) } : null} />)}
+            servis={p.serviceId ? { nazev: nazvy.get(p.serviceId) ?? "servis", href: sestavHash({ sekce: "servisy", servis: p.serviceId }) } : p.zajemceId ? { nazev: zajemci.get(p.zajemceId) ?? "zájemce", href: sestavHash({ sekce: "obchod", cast: "zajemci", parametry: { z: p.zajemceId, faze: "vse" } }) } : null} />)}
       </section>
       {form && <FormularPrilezitosti p={form.p} signal={form.signal} servisy={servisy} onZavrit={() => setForm(null)} />}
     </>

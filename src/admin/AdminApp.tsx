@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "../auth/AuthProvider";
 import { useIsRootOwner } from "../hooks/useIsRootOwner";
 import { Login } from "../components/Login";
-import { OwnerSettings } from "../pages/Settings/OwnerSettings";
 import { useAdminData } from "./data";
 import { sestavSouhrny, sestavUkoly } from "./prehled";
 import { CASTI, NAZEV_SEKCE, ZALOZKY_SERVISU, parseCestu, sestavHash, type Cesta, type Sekce } from "./smerovani";
@@ -11,6 +10,7 @@ import { Paleta } from "./Paleta";
 import { Prehled } from "./obrazovky/Prehled";
 import { Servisy } from "./obrazovky/Servisy";
 import { DetailServisu } from "./obrazovky/DetailServisu";
+import { ZalozeniServisu } from "./servis/ZalozeniServisu";
 import { Ekonomika } from "./obrazovky/Ekonomika";
 import { useUkolyEkonomiky } from "./ekonomika/ukoly";
 import { PuvodniPanel } from "./obrazovky/Puvodni";
@@ -24,7 +24,8 @@ import { Prazdno } from "./ui";
 import { Platby } from "./obrazovky/Platby";
 import { ZapisPlatbyProvider } from "./finance/ZapisPlatby";
 import { ObchodObrazovka } from "./crm/ObchodObrazovka";
-import { useUkolyCrm } from "./crm/ukoly";
+import { usePropojeniCrm } from "./crm/ukoly";
+import "./crm/sloty";
 import { OblibeneVNavigaci } from "./crm/Oblibene";
 
 const IKONY: Record<Sekce, ReactNode> = {
@@ -84,7 +85,7 @@ function Owner() {
   const ted = useMemo(() => data.nacteno ?? new Date(), [data.nacteno]);
   const souhrny = useMemo(() => sestavSouhrny(data, ted), [data, ted]);
   const ukolyNakladu = useUkolyEkonomiky(data);
-  const ukolyCrm = useUkolyCrm(souhrny);
+  const ukolyCrm = usePropojeniCrm(data, souhrny);
   const ukoly = useMemo(() => [...sestavUkoly(data, souhrny, ted), ...ukolyNakladu, ...ukolyCrm], [data, souhrny, ted, ukolyNakladu, ukolyCrm]);
   const nalehavych = ukoly.filter((u) => u.ton !== "klid").length;
   const servisyProPanely = useMemo(() => data.servisy.map((s) => ({ ...s, role: s.role ?? "owner" })), [data.servisy]);
@@ -114,7 +115,7 @@ function Owner() {
       <>
         <Servisy cesta={cesta} souhrny={souhrny} data={data} />
         {cesta.servis === "novy" && !jeDemo() && (
-          <OwnerSettings jen="zalozeni" services={servisyProPanely} refreshServices={data.obnov} onZavrit={() => { window.location.hash = sestavHash({ sekce: "servisy" }); }} />
+          <ZalozeniServisu poZalozeni={data.obnov} onZavrit={() => { window.location.hash = sestavHash({ sekce: "servisy" }); }} />
         )}
       </>
     );

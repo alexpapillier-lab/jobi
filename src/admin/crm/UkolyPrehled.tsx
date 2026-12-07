@@ -28,7 +28,7 @@ export function UkolyPrehled({ cesta, souhrny }: { cesta: Cesta; souhrny: Souhrn
   const uprava = upravaStav ?? (p.ukol ? crm.ukoly.find((u) => u.id === p.ukol) ?? null : null);
   const zavriUpravu = () => { setUprava(null); if (p.ukol) nastavParametry(cesta, { ukol: null }); };
 
-  const vazba = (u: UkolCrm) => u.serviceId ? { text: nazvy.get(u.serviceId) ?? "servis", href: sestavHash({ sekce: "servisy", servis: u.serviceId, zalozka: "crm" }) }
+  const vazba = (u: UkolCrm) => u.serviceId ? { text: nazvy.get(u.serviceId) ?? "servis", href: sestavHash({ sekce: "servisy", servis: u.serviceId }) }
     : u.zajemceId ? { text: zajemci.get(u.zajemceId) ?? "zájemce", href: sestavHash({ sekce: "obchod", cast: "zajemci", parametry: { z: u.zajemceId, faze: "vse" } }) } : null;
 
   const skupina = (id: SkupinaUkoluCrm, nazev: string) => {

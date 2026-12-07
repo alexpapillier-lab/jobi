@@ -149,9 +149,8 @@
 .ow-lista .crm-pohled-novy .ow-input { width: auto; flex: 1; min-width: 0; height: 28px; }
 
 /* Oblíbené */
-.crm-hvezda { vertical-align: middle; }
-.crm-hvezda[data-zapnuto] { color: var(--accent); }
-.crm-hvezda[data-zapnuto] svg { fill: currentColor; }
+.crm-akce-vysledek { align-self: center; font-size: 12px; color: var(--ow-ok); }
+.crm-akce-vysledek[data-ton="problem"] { color: var(--ow-bad); }
 .crm-oblibeny-nazev { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (max-width: 1100px) {

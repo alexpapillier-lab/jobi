@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  denPraha, filtrujZajemce, jeAktivniPohled, mozneDuplicity, normalizujNazev, parsujOblibene, parsujPohledy, poDnech, popisAuditu, potencialPrilezitosti,
-  prepniOblibeny, pridejPohled, rozdelUkoly, seradZajemce, signalyPrilezitosti, skupinaUkolu, slozCasovouOsu, souhrnPipeline, udalostiAuditu, udalostiCen,
+  denPraha, filtrujZajemce, jeAktivniPohled, mozneDuplicity, normalizujNazev, parsujPohledy, poDnech, popisAuditu, potencialPrilezitosti,
+  pridejPohled, rozdelUkoly, seradZajemce, signalyPrilezitosti, skupinaUkolu, slozCasovouOsu, souhrnPipeline, udalostiAuditu, udalostiCen,
   udalostiChyb, udalostiFaktur, udalostiPlateb, ukolyKVyrizeni, vyberParametry,
   type Prilezitost, type UkolCrm, type VstupSignalu, type Zajemce, type Zakaznik,
 } from "./model";
@@ -54,7 +54,7 @@ describe("CRM – úkoly", () => {
     expect(u[0].detail).toContain("Alfa");
     expect(u[1]).toMatchObject({ ton: "pozor", stari: "dnes" });
     expect(u[1].detail).toContain("Zájemce Beta");
-    expect(u[2].cil).toEqual({ sekce: "servisy", servis: "s1", zalozka: "crm" });
+    expect(u[2].cil).toEqual({ sekce: "servisy", servis: "s1" });
   });
 });
 
@@ -189,12 +189,10 @@ describe("CRM – časová osa", () => {
   });
 });
 
-describe("CRM – uložené pohledy a oblíbené", () => {
+describe("CRM – uložené pohledy", () => {
   it("parsování je odolné vůči poškozenému úložišti", () => {
     expect(parsujPohledy("nesmysl")).toEqual([]);
     expect(parsujPohledy('[{"id":"a","nazev":"Dluží","parametry":{"pohled":"dluzici","x":1}},{"id":5}]')).toEqual([{ id: "a", nazev: "Dluží", parametry: { pohled: "dluzici" } }]);
-    expect(parsujOblibene('["a",1,"b"]')).toEqual(["a", "b"]);
-    expect(parsujOblibene("{")).toEqual([]);
   });
 
   it("ukládá jen parametry pohledu (ne náhled a stránku), stejný název přepíše", () => {
@@ -211,10 +209,5 @@ describe("CRM – uložené pohledy a oblíbené", () => {
     expect(jeAktivniPohled(p, "servisy", { pohled: "dluzici", nahled: "abc" }, ["clenu", "chyby"])).toBe(true);
     expect(jeAktivniPohled(p, "servisy", { pohled: "dluzici" }, ["clenu"])).toBe(false);
     expect(jeAktivniPohled(p, "servisy", { pohled: "platici" }, ["clenu", "chyby"])).toBe(false);
-  });
-
-  it("oblíbené se přepínají", () => {
-    expect(prepniOblibeny(["a"], "b")).toEqual(["a", "b"]);
-    expect(prepniOblibeny(["a", "b"], "a")).toEqual(["b"]);
   });
 });

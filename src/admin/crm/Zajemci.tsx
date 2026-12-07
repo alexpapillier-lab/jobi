@@ -281,7 +281,7 @@ export function DetailZajemce({ z, souhrny, nazevServisu, onZavrit, onFaze }: { 
           <div><dt>Očekávaná hodnota</dt><dd>{z.hodnotaMesicne !== null ? `${kc(z.hodnotaMesicne)}/měs. (odhad)` : "–"}</dd></div>
           {z.duvodNeuspechu && <div><dt>Důvod neúspěchu</dt><dd>{z.duvodNeuspechu}</dd></div>}
           {z.web && <div><dt>Web</dt><dd>{z.web}</dd></div>}
-          <div><dt>Servis v Jobi</dt><dd>{z.serviceId ? <a className="ow-odkaz crm-odkaz" href={sestavHash({ sekce: "servisy", servis: z.serviceId, zalozka: "crm" })}>{nazevServisu.get(z.serviceId) ?? "otevřít servis"}</a> : "nepropojeno"}</dd></div>
+          <div><dt>Servis v Jobi</dt><dd>{z.serviceId ? <a className="ow-odkaz crm-odkaz" href={sestavHash({ sekce: "servisy", servis: z.serviceId })}>{nazevServisu.get(z.serviceId) ?? "otevřít servis"}</a> : "nepropojeno"}</dd></div>
           <div><dt>Založeno</dt><dd>{datumCz(z.createdAt)}</dd></div>
         </dl>
         {z.poznamka && <p className="crm-text-blok">{z.poznamka}</p>}

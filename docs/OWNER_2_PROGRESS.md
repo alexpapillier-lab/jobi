@@ -23,7 +23,7 @@ jen své migrace přes psql a testovací data maže.
 | Proud | Stav | Větev / commity | Poznámka |
 |---|---|---|---|
 | A | spuštěno | – | |
-| B | spuštěno | – | |
+| B | hotovo, čeká na integraci | `admin/proud-b-servis` | docs/owner2/proud-B.md; migrace 20261222100000 (owner_servis_profil) |
 | C | spuštěno | – | |
 | D | spuštěno | – | |
 | F | spuštěno | – | |
@@ -35,3 +35,18 @@ jen své migrace přes psql a testovací data maže.
   slučování do `admin/kostra` nekonfliktovalo; sdílené soubory (`smerovani.ts`,
   `AdminApp.tsx`, `admin.css`, `data.ts`) mění proudy jen minimálně, slučuje hlavní session.
 - Migrace etap 5–8 mají časová razítka **po** všech migracích etapy 4 (žádné předbíhání).
+
+## Lint – vysvětlení „2 vs. 837 varování“ (bod 35)
+
+- „2 varování“ z dřívějších etap = `npx eslint src/admin` (jen adresář adminu).
+- „837 varování“ = `npm run lint` nad celým `src` (CI hlídá jen chyby, `--max-warnings=9999`).
+- Stejný příkaz na aktuálním `main` (7ff530c, 7. 12. 2026): **818 varování, 0 chyb**.
+  Rozdíl +19 je celý v `src/admin`: 2 starší v `data.ts` (`set-state-in-effect`) + 17
+  v Ekonomice (`only-export-components`, „memoization could not be preserved“).
+  Opravu Ekonomiky dostal proud F; `data.ts` opraví hlavní session při integraci.
+  Zbytek (`no-explicit-any` 651 atd.) je mimo Owner – nemění se.
+
+## Hotovo v hlavní session
+
+- `docs/OWNER_2_ZASADY_TELEMETRIE.md` – samostatný návrh zásad (bod 33).
+- 7. 12. 2026: majitel v chatu schválil text zásad pro telemetrii beze změn → zapracováno do `web/ochrana-osobnich-udaju.html` (v1.2). Telemetrie (migrace `20261218110000` + klient) může jít do nasazovacího plánu; spuštění migrace dál jen přes koordinační session.

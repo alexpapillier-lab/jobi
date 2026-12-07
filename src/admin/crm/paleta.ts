@@ -7,7 +7,7 @@ import { bezDiakritiky } from "../prehled";
 import type { Cesta } from "../smerovani";
 import { NAZEV_FAZE, jeHotovy } from "./model";
 import { hledejFaktury, useCrm } from "./data";
-import { useOblibene } from "./oblibeneStav";
+import { useOblibene } from "../servis/oblibene";
 
 export type PolozkaPalety = { klic: string; nazev: string; druh: string; cil: Cesta };
 
@@ -20,7 +20,7 @@ const AKCE: PolozkaPalety[] = [
 
 export function usePolozkyCrm(dotaz: string, servisy: readonly { id: string; nazev: string }[]): { pred: PolozkaPalety[]; po: PolozkaPalety[] } {
   const crm = useCrm();
-  const oblibene = useOblibene();
+  const { oblibene } = useOblibene();
   const d = bezDiakritiky(dotaz);
   const [faktury, setFaktury] = useState<{ dotaz: string; seznam: Awaited<ReturnType<typeof hledejFaktury>> }>({ dotaz: "", seznam: [] });
 
