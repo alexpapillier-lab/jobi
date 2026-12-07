@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import index from "../../web/napoveda/index.json";
-import { NAPOVEDA_K_CHYBE, napovedaKChybe, urlNapovedy } from "./napovedaOdkazy";
+import { KAPITOLY, NAPOVEDA_K_CHYBE, napovedaKChybe, urlNapovedy } from "./napovedaOdkazy";
 import { clankyKObrazovce } from "./napovedaHledani";
-import { KAPITOLY } from "../pages/Settings/HelpSupportSettings";
+
 
 type C = { id: string; obrazovky: string[]; sekce: Array<{ id: string }> };
 const clanky = (index as unknown as { clanky: C[] }).clanky;

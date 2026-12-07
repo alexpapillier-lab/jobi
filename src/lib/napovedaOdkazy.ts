@@ -27,3 +27,17 @@ export function napovedaKChybe(code: string): OdkazNapovedy | null {
 export function urlNapovedy(o: OdkazNapovedy): string {
   return `${NAPOVEDA_WEB}/napoveda/${o.clanek}${o.kotva ? `#${o.kotva}` : ""}`;
 }
+
+/** Hlavní návody v Nastavení → Nápověda a podpora; že články existují, hlídá src/lib/napovedaOdkazy.test.ts. */
+export const KAPITOLY: { id: string; nazev: string }[] = [
+  { id: "prvni-kroky", nazev: "První kroky" },
+  { id: "prijem-zakazky", nazev: "Příjem zakázky" },
+  { id: "stavy-a-automatizace", nazev: "Stavy a automatizace" },
+  { id: "nabidka-a-portal", nazev: "Nabídka a portál" },
+  { id: "tisk-dokumentu", nazev: "Tisk a JobiDocs" },
+  { id: "sms", nazev: "SMS zákazníkům" },
+  { id: "faktury", nazev: "Faktury" },
+  { id: "sklad", nazev: "Sklad a marže" },
+  { id: "tym-a-pobocky", nazev: "Tým a oprávnění" },
+  { id: "predplatne", nazev: "Předplatné" },
+];

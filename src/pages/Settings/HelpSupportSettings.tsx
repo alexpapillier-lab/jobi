@@ -9,6 +9,7 @@ import { supabase, supabaseUrl, supabaseFetch } from "../../lib/supabaseClient";
 import { useStavPruvodcu } from "../../lib/pruvodci";
 import { demoStopa, smazatDemoData } from "../../lib/demoData";
 import { otevriVProhlizeci } from "../../lib/platform";
+import { KAPITOLY } from "../../lib/napovedaOdkazy";
 
 /**
  * Nastavení → Aplikace → Nápověda a podpora.
@@ -21,19 +22,6 @@ import { otevriVProhlizeci } from "../../lib/platform";
 const NAPOVEDA_URL = "https://appjobi.com/napoveda";
 export const PODPORA_MAIL = "info@appjobi.com";
 
-/** Hlavní návody; že články existují, hlídá src/lib/napovedaOdkazy.test.ts. */
-export const KAPITOLY: { id: string; nazev: string }[] = [
-  { id: "prvni-kroky", nazev: "První kroky" },
-  { id: "prijem-zakazky", nazev: "Příjem zakázky" },
-  { id: "stavy-a-automatizace", nazev: "Stavy a automatizace" },
-  { id: "nabidka-a-portal", nazev: "Nabídka a portál" },
-  { id: "tisk-dokumentu", nazev: "Tisk a JobiDocs" },
-  { id: "sms", nazev: "SMS zákazníkům" },
-  { id: "faktury", nazev: "Faktury" },
-  { id: "sklad", nazev: "Sklad a marže" },
-  { id: "tym-a-pobocky", nazev: "Tým a oprávnění" },
-  { id: "predplatne", nazev: "Předplatné" },
-]
 
 async function odeslatHlaseni(zprava: string, serviceId: string | null): Promise<{ ok?: boolean; error?: string }> {
   if (!supabase || !supabaseUrl) return { error: "Aplikace není připojená ke cloudu." };
