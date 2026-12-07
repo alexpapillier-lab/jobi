@@ -7,6 +7,7 @@
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -154,6 +155,14 @@ serve(async (req) => {
         );
       }
       serviceId = ticket.service_id;
+    }
+
+    {
+      // Platné předplatné, servis v limitu a člen není pozastavený.
+      const zamceni = await zamceniServisu(svc, serviceId, userId);
+      if (zamceni.zamceno) {
+        return new Response(JSON.stringify({ error: zamceni.duvod }), { status: statusZamceni(zamceni), headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
     }
 
     const token = generateToken();

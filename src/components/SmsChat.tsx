@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase, supabaseUrl, supabaseFetch } from "../lib/supabaseClient";
 import { getTypedSupabaseClient } from "../lib/typedSupabase";
 import { showToast } from "./Toast";
+import { novyKlicPozadavku } from "../lib/idempotence";
 
 /** E.164 for Twilio. Czech: +420 + 9 digits (no leading 0). */
 function normalizeE164(phone: string): string {
@@ -217,6 +218,7 @@ export function SmsChat({
       if (!token) {
         throw new Error("Nejste přihlášeni");
       }
+      const idempotencyKey = novyKlicPozadavku();
       const res = await supabaseFetch(`${supabaseUrl}/functions/v1/sms-send`, {
         method: "POST",
         headers: {
@@ -229,6 +231,8 @@ export function SmsChat({
           body,
           ticket_id: ticketId ?? null,
           customer_name: _customerName?.trim() || undefined,
+          // Stejný klíč při opakování téhož odeslání → server zprávu nepošle dvakrát.
+          idempotency_key: idempotencyKey,
         }),
       });
       const raw = await res.text();

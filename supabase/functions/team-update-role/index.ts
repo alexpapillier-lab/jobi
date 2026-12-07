@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -106,6 +107,18 @@ serve(async (req) => {
       }
 
       callerRole = callerMembership.role;
+    }
+
+    // Platné předplatné, servis v limitu tarifu a člen není pozastavený.
+    // Majitel aplikace projde (potřebuje servis spravovat i po konci předplatného).
+    if (!isRootOwner) {
+      const zamceni = await zamceniServisu(svc, serviceId, userId);
+      if (zamceni.zamceno) {
+        return new Response(
+          JSON.stringify({ error: zamceni.duvod }),
+          { status: statusZamceni(zamceni), headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
     }
 
     // Only owner (or root owner) can promote someone to owner.

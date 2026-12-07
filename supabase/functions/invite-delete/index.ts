@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { clenJePozastaveny } from "../_shared/pristup.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -105,6 +106,15 @@ serve(async (req) => {
 
     // Verify invite exists and belongs to this service
     const adminClient = createClient(supabaseUrl, serviceKey);
+
+    // Pozastavený člen (servis nad limitem tarifu) tým nespravuje. Předplatné se
+    // tu neověřuje: zrušit pozvánku / odebrat člena pomáhá servisu do limitu.
+    if (await clenJePozastaveny(adminClient, serviceId, userId)) {
+      return new Response(
+        JSON.stringify({ error: "Váš účet je v tomto servisu pozastavený." }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
     const { data: invite, error: inviteErr } = await adminClient
       .from("service_invites")
       .select("id, service_id, email")

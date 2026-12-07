@@ -569,7 +569,10 @@ async function zapisZpravu(p: NeodeslanaZprava): Promise<ZpravaChatu> {
 
 /** Chyba, kterou opakování nespraví: RLS, špatná data. Taková zpráva se z fronty vyhodí. */
 export function jeTrvalaChybaChatu(err: unknown): boolean {
+  const kod = typeof err === "object" && err !== null && "code" in err ? String((err as { code: unknown }).code) : "";
+  if (kod === "42501") return true;
   const t = textChyby(err).toLowerCase();
+  if (t.includes("jen pro čtení")) return true;
   return t.includes("row-level security") || t.includes("violates") || t.includes("not authorized") || t.includes("permission denied");
 }
 

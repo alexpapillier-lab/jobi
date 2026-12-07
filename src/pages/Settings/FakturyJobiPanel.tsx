@@ -42,6 +42,7 @@ type ServisFakturace = {
 type Dodavatel = {
   dodavatel_nazev: string; dodavatel_ulice: string; dodavatel_mesto: string; dodavatel_psc: string;
   dodavatel_ico: string; rejstrik: string; splatnost_dni: number; kopie_email: string | null; sleva_rocni_pct: number;
+  tolerance_nezaplaceni_dni?: number;
 };
 
 const kc = (n: number) => formatCurrency(Number(n) || 0, "CZK");
@@ -77,17 +78,26 @@ export function FakturyJobiPanel() {
   const [ucetUlozeny, setUcetUlozeny] = useState("");
   const [nastaveniOtevrene, setNastaveniOtevrene] = useState(false);
   const [cenaPole, setCenaPole] = useState<Record<string, string>>({});
+  // Trvalý ruční přístup (zdroj rucne, bez konce): servis funguje bez ohledu na faktury.
+  const [rucniPristup, setRucniPristup] = useState<Set<string>>(new Set());
+  // Servisy s převodem ručních nároků na fakturaci, který jde vrátit.
+  const [prevedene, setPrevedene] = useState<Set<string>>(new Set());
 
   const nacti = useCallback(async () => {
     if (!supabase) return;
     // deno-lint-ignore no-explicit-any
     const sb = supabase as any;
-    const [s, f, d, u] = await Promise.all([
+    const [s, f, d, u, r, p] = await Promise.all([
       sb.rpc("jobi_faktury_servisy"),
       sb.from("jobi_faktury").select("*").order("vystaveno", { ascending: false }).order("cislo", { ascending: false }),
       sb.from("jobi_fakturace").select("*").maybeSingle(),
       sb.from("platby_prijem").select("ucet").maybeSingle(),
+      sb.from("service_entitlements").select("service_id").eq("module", "access").eq("zdroj", "rucne").eq("active", true).is("valid_until", null),
+      sb.from("naroky_prevody").select("service_id").is("vraceno_at", null),
     ]);
+    // Bez migrace (starší DB) dotazy selžou – panel funguje dál bez upozornění.
+    setRucniPristup(new Set(r.error ? [] : (r.data ?? []).map((x: { service_id: string }) => x.service_id)));
+    setPrevedene(new Set(p.error ? [] : (p.data ?? []).map((x: { service_id: string }) => x.service_id)));
     if (s.error) { setChyba(s.error.message); return; }
     if (f.error) { setChyba(f.error.message); return; }
     setChyba(null);
@@ -212,6 +222,40 @@ export function FakturyJobiPanel() {
     // deno-lint-ignore no-explicit-any
     const { error } = await (supabase as any).rpc("jobi_faktura_nastav_stav", { p_id: f.id, p_stav: stav, p_datum: null });
     if (error) { showToast(error.message, "error"); return; }
+    void nacti();
+  }, [nacti]);
+
+  /**
+   * Převod trvalého ručního přístupu na fakturaci: od teď přístup závisí na
+   * zaplacení faktur (splatnost + tolerance). Ostatní individuální podmínky
+   * (SMS, pobočky…) zůstávají ruční. Vratné tlačítkem „Vrátit ruční přístup“.
+   */
+  const prevestNaFakturaci = useCallback(async (s: ServisFakturace) => {
+    if (!supabase) return;
+    if (!window.confirm(
+      `${s.nazev} má trvalý ruční přístup – funguje i bez zaplacení faktur.\n\n` +
+      "Převést přístup na fakturaci? Od teď bude servis fungovat jen se zaplacenou fakturou (po splatnosti ještě po dobu tolerance). " +
+      "Ostatní individuální podmínky zůstanou. Převod jde vrátit.",
+    )) return;
+    setPrace(`prevod:${s.serviceId}`);
+    // deno-lint-ignore no-explicit-any
+    const { data, error } = await (supabase as any).rpc("jobi_prevest_na_fakturaci", { p_service_id: s.serviceId, p_moduly: null });
+    setPrace(null);
+    if (error) { showToast(error.message, "error"); return; }
+    const zustava = Array.isArray(data?.ponechanoRucne) && data.ponechanoRucne.length > 0 ? ` Ručně zůstává: ${data.ponechanoRucne.join(", ")}.` : "";
+    showToast(`Přístup servisu ${s.nazev} se teď řídí fakturou ${data?.faktura ?? ""}.${zustava}`, "success");
+    void nacti();
+  }, [nacti]);
+
+  const vratitRucni = useCallback(async (s: ServisFakturace) => {
+    if (!supabase) return;
+    if (!window.confirm(`Vrátit servisu ${s.nazev} původní ruční nároky (přístup bez ohledu na platby)?`)) return;
+    setPrace(`prevod:${s.serviceId}`);
+    // deno-lint-ignore no-explicit-any
+    const { error } = await (supabase as any).rpc("jobi_vratit_rucni_naroky", { p_service_id: s.serviceId });
+    setPrace(null);
+    if (error) { showToast(error.message, "error"); return; }
+    showToast(`Servisu ${s.nazev} se vrátily ruční nároky.`, "success");
     void nacti();
   }, [nacti]);
 
@@ -359,6 +403,22 @@ export function FakturyJobiPanel() {
                           {s.zadostAt && <div style={{ fontSize: 11, fontWeight: 700, color: "#2563eb" }}>žádá o tarif {nazevTarifu(s.tarif)} ({datum(s.zadostAt)})</div>}
                           {chybi.length > 0 && <div style={{ fontSize: 11, color: "#b45309" }}>chybí: {chybi.join(", ")}</div>}
                           {!s.aktivni && s.zkusebniDo && <div style={{ fontSize: 11, color: "var(--muted)" }}>přístup do {datum(s.zkusebniDo)}</div>}
+                          {rucniPristup.has(s.serviceId) && s.maNastaveni && s.aktivni && (
+                            <div style={{ fontSize: 11, color: "#b45309", display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                              <span title="Ruční výjimka má přednost před fakturami – nezaplacení přístup neukončí.">trvalý ruční přístup – nezávisí na platbě</span>
+                              <button type="button" disabled={prace === `prevod:${s.serviceId}`} onClick={() => void prevestNaFakturaci(s)} style={{ fontSize: 11, padding: "1px 6px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--panel-2)", color: "var(--text)", cursor: "pointer" }}>
+                                Převést na fakturaci
+                              </button>
+                            </div>
+                          )}
+                          {prevedene.has(s.serviceId) && (
+                            <div style={{ fontSize: 11, color: "var(--muted)", display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                              <span>přístup převeden na fakturaci</span>
+                              <button type="button" disabled={prace === `prevod:${s.serviceId}`} onClick={() => void vratitRucni(s)} style={{ fontSize: 11, padding: "1px 6px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--panel-2)", color: "var(--text)", cursor: "pointer" }}>
+                                Vrátit ruční přístup
+                              </button>
+                            </div>
+                          )}
                         </td>
                         <td style={td}>
                           <input type="checkbox" checked={s.maNastaveni && s.aktivni} onChange={(e) => void ulozServis(s, { aktivni: e.target.checked })} aria-label={`Servis ${s.nazev} má předplatné`} />
@@ -494,6 +554,10 @@ export function FakturyJobiPanel() {
             <label style={{ display: "grid", gap: 4 }}>
               <span style={{ color: "var(--muted)", fontSize: 12 }}>Splatnost (dní)</span>
               <input type="number" min={1} max={90} value={dodavatel.splatnost_dni} onChange={(e) => setDodavatel({ ...dodavatel, splatnost_dni: Math.min(90, Math.max(1, parseInt(e.target.value, 10) || 14)) })} style={pole} />
+            </label>
+            <label style={{ display: "grid", gap: 4 }}>
+              <span style={{ color: "var(--muted)", fontSize: 12 }} title="Jak dlouho po splatnosti nezaplacené faktury servis ještě funguje. Změna se projeví hned u všech servisů.">Tolerance nezaplacení (dní, 0–60)</span>
+              <input type="number" min={0} max={60} value={dodavatel.tolerance_nezaplaceni_dni ?? 7} onChange={(e) => { const n = parseInt(e.target.value, 10); setDodavatel({ ...dodavatel, tolerance_nezaplaceni_dni: Math.min(60, Math.max(0, Number.isNaN(n) ? 7 : n)) }); }} style={pole} />
             </label>
             <label style={{ display: "grid", gap: 4 }}>
               <span style={{ color: "var(--muted)", fontSize: 12 }}>Sleva při roční platbě (%)</span>

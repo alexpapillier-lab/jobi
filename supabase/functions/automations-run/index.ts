@@ -29,7 +29,7 @@
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { SMS_MAX_BODY_LENGTH, normalizeE164, segmentu, textProSms, zkontrolujBalicek, type SmsKlient } from "../_shared/sms.ts";
+import { SMS_MAX_BODY_LENGTH, dokonciRezervaciSms, normalizeE164, odesliPresTwilio, rezervujSms, segmentu, textProSms, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
 import { escapeHtml } from "../_shared/html.ts";
 import { castkaBezMeny, cenaZakazky, formatujCastku, naHalere } from "../_shared/penize.ts";
 import {
@@ -54,7 +54,6 @@ const corsHeaders = {
 };
 
 const PORTAL_BASE_URL = "https://appjobi.com/z/";
-const TWILIO_BASE = "https://api.twilio.com/2010-04-01";
 /** Kolik zakázek na pravidlo a tik – ať jeden servis s tisíci zakázkami nezablokuje ostatní. */
 const MAX_TICKETS_PER_RULE = 200;
 /** Události portálu se berou o něco starší než interval tiku (15 min), překryv řeší dedupe. */
@@ -481,16 +480,18 @@ async function actionSms(
   const body = textProSms(substituteTemplate(template, vars)).trim().slice(0, SMS_MAX_BODY_LENGTH);
   if (!body) return ["skipped", "Prázdná zpráva po dosazení proměnných"];
 
-  /* Balíček SMS. Tohle tu dřív nebylo: automatizace posílaly mimo strop, a
-     protože přes ně jde většina zpráv (změna stavu → SMS zákazníkovi), byl
-     zaplacený balíček jen číslo na obrazovce. Servis se stovkou zakázek za
-     měsíc tak mohl protelefonovat mnohonásobek toho, co si koupil. */
+  /* Balíček SMS – atomická rezervace pod zámkem servisu, stejná jako
+     v sms-send (souběžné odeslání z chatu a z automatizace strop
+     nepřetáhne). Automatizace dřív posílaly úplně mimo strop. */
   const potreba = segmentu(body);
-  const balicek = await zkontrolujBalicek(svc as unknown as SmsKlient, ctx.serviceId, potreba);
-  // Když se balíček nepodařilo spočítat, zpráva se neodesílá – běh skončí
+  const rezervace = await rezervujSms(svc as unknown as SmsKlient & SmsRpc, ctx.serviceId, potreba, `auto:${crypto.randomUUID()}`, "automatizace");
+  // Když se balíček nepodařilo ověřit, zpráva se neodesílá – běh skončí
   // jako chyba, ať je to v `automation_runs` vidět a dá se to zopakovat.
-  if (balicek.chyba) return ["error", `Balíček SMS se nepodařilo ověřit: ${balicek.chyba}`];
-  if (balicek.prekroceno) return ["skipped", balicek.zprava ?? "Balíček SMS je vyčerpaný"];
+  if (rezervace.vysledek === "chyba") return ["error", `Balíček SMS se nepodařilo ověřit: ${rezervace.chyba}`];
+  if (rezervace.vysledek === "vycerpano") return ["skipped", rezervace.zprava];
+  if (rezervace.vysledek === "bez_naroku") return ["skipped", "Modul SMS není pro servis aktivní"];
+  if (rezervace.vysledek !== "rezervovano") return ["skipped", "SMS se už odesílá"];
+  const rezervaceId = rezervace.id;
 
   const to = normalizeE164(phoneRaw);
 
@@ -519,42 +520,36 @@ async function actionSms(
       })
       .select("id")
       .single();
-    if (convErr || !newConv) return ["error", `Nepodařilo se založit konverzaci: ${convErr?.message ?? "?"}`];
+    if (convErr || !newConv) {
+      await dokonciRezervaciSms(svc, rezervaceId, "uvolneno", null, "Konverzaci se nepodařilo založit.");
+      return ["error", `Nepodařilo se založit konverzaci: ${convErr?.message ?? "?"}`];
+    }
     conversationId = (newConv as { id: string }).id;
   }
 
-  let twilioData: Record<string, unknown> = {};
-  let twilioOk = false;
-  let twilioStatusText = "";
-  try {
-    const res = await fetch(`${TWILIO_BASE}/Accounts/${accountSid}/Messages.json`, {
-      method: "POST",
-      headers: {
-        Authorization: `Basic ${btoa(`${accountSid}:${authToken}`)}`,
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams({ From: ctx.twilioNumber, To: to, Body: body }).toString(),
-    });
-    twilioOk = res.ok;
-    twilioStatusText = res.statusText;
-    twilioData = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  } catch (e) {
-    return ["error", `Twilio: ${errMsg(e)}`];
+  const odeslani = await odesliPresTwilio({ accountSid, authToken, from: ctx.twilioNumber, to, body });
+  if (odeslani.vysledek === "nejiste") {
+    /* Zpráva mohla odejít. Neopakuje se (zákazník by dostal dvě), proto
+       se běh nehlásí jako chyba – ta by spustila další pokus. Kvóta
+       zůstává započítaná. */
+    await dokonciRezervaciSms(svc, rezervaceId, "nejiste", null, odeslani.chyba);
+    return ["ok", `SMS možná odeslána – ${odeslani.chyba}. Neopakuje se, aby zákazník nedostal zprávu dvakrát.`];
+  }
+  if (odeslani.vysledek === "odmitnuto") {
+    await dokonciRezervaciSms(svc, rezervaceId, "uvolneno", null, `Twilio ${odeslani.httpStatus}: ${odeslani.zprava}`);
+    const code = odeslani.code != null ? ` (${odeslani.code})` : "";
+    return ["error", `Twilio${code}: ${odeslani.zprava}`];
   }
 
-  if (!twilioOk) {
-    const msg = strOrNull(twilioData.message) ?? twilioStatusText ?? "neznámá chyba";
-    const code = twilioData.code != null ? ` (${twilioData.code})` : "";
-    return ["error", `Twilio${code}: ${msg}`];
-  }
-
-  const twilioSid = strOrNull(twilioData.sid);
+  const twilioSid = odeslani.sid;
+  await dokonciRezervaciSms(svc, rezervaceId, "odeslano", twilioSid);
   const { error: msgErr } = await svc.from("sms_messages").insert({
     conversation_id: conversationId,
     direction: "outbound",
     body,
     twilio_sid: twilioSid,
-    status: strOrNull(twilioData.status),
+    status: odeslani.status,
+    sms_rezervace_id: rezervaceId,
   });
   if (msgErr) return ["ok", `SMS odeslána (${twilioSid ?? "bez SID"}), ale nezapsala se do chatu: ${msgErr.message}`];
   return ["ok", `SMS na ${to}${twilioSid ? ` (${twilioSid})` : ""}`];

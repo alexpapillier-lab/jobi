@@ -27,6 +27,11 @@ export function normalizeError(error: unknown): string {
   const errorMessage = textChyby(error);
   const errorCode = getErrorCode(error);
   
+  // Servis bez předplatného, nad limitem tarifu nebo pozastavený člen (zápisová brána v DB).
+  if (errorMessage.includes("Servis je jen pro čtení")) {
+    return "Servis je jen pro čtení – předplatné skončilo, servis je nad limitem tarifu, nebo je váš účet pozastavený.";
+  }
+
   // Permission errors
   if (errorMessage.includes("Not authorized") || errorMessage.includes("permission") || errorCode === "PGRST301") {
     return "Nemáte oprávnění k této akci";

@@ -50,6 +50,7 @@ export function NadLimitem({
   onUlozeno,
   onSwitchService,
   onSignOut,
+  onZavrit,
 }: {
   serviceId: string;
   serviceName: string;
@@ -60,6 +61,8 @@ export function NadLimitem({
   onUlozeno: (l: LimityServisu) => void;
   onSwitchService: (serviceId: string) => void;
   onSignOut: () => void;
+  /** Otevřeno jako okno nad aplikací (servis nad limitem jde dál číst). */
+  onZavrit?: () => void;
 }) {
   const stav = stavLimitu(limity);
   const [vyber, setVyber] = useState(() => vychoziVyber(limity, jaUserId));
@@ -88,7 +91,11 @@ export function NadLimitem({
   const nadPobocek = limity.limitPobocek != null && limity.aktivnichPobocek > limity.limitPobocek;
 
   return (
-    <div style={ramecek}>
+    <div
+      style={onZavrit ? { ...ramecek, zIndex: 10000, background: "rgba(0,0,0,0.45)" } : ramecek}
+      role={onZavrit ? "dialog" : undefined}
+      aria-modal={onZavrit ? true : undefined}
+    >
       <div style={karta}>
         <div style={{ display: "flex", justifyContent: "center", marginBottom: 16 }}>
           <ThemeLogo size={48} />
@@ -172,7 +179,14 @@ export function NadLimitem({
         )}
         {chyba && <div style={{ marginTop: 10, fontSize: 12, color: "var(--danger-text)", textAlign: "center" }}>{chyba}</div>}
 
-        {jine.length > 0 && (
+        {onZavrit && (
+          <div style={{ textAlign: "center" }}>
+            <button type="button" onClick={onZavrit} style={{ marginTop: 12, background: "none", border: "none", color: "var(--muted)", fontSize: 13, textDecoration: "underline", cursor: "pointer" }}>
+              Zavřít a dál jen číst
+            </button>
+          </div>
+        )}
+        {!onZavrit && jine.length > 0 && (
           <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid var(--border)", textAlign: "center" }}>
             <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 8 }}>Přepnout na jiný servis</div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, justifyContent: "center" }}>
@@ -189,12 +203,56 @@ export function NadLimitem({
             </div>
           </div>
         )}
-        <div style={{ textAlign: "center" }}>
+        {!onZavrit && <div style={{ textAlign: "center" }}>
           <button type="button" onClick={onSignOut} style={{ marginTop: 16, background: "none", border: "none", color: "var(--muted)", fontSize: 12, textDecoration: "underline", cursor: "pointer" }}>
             Odhlásit se
           </button>
-        </div>
+        </div>}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Servis nad limitem tarifu: aplikace běží dál jen pro čtení (zápisy
+ * odmítne databáze). Lišta to vysvětlí; vlastník nebo správce z ní otevře
+ * výběr aktivních členů a poboček.
+ */
+export function NadLimitemPruh({
+  limity,
+  onVybrat,
+}: {
+  limity: LimityServisu;
+  onVybrat: () => void;
+}) {
+  const stav = stavLimitu(limity);
+  if (stav !== "vybrat" && stav !== "cekat-na-vlastnika") return null;
+  return (
+    <div
+      role="status"
+      style={{
+        position: "fixed", left: "50%", bottom: 16, transform: "translateX(-50%)", zIndex: 9000,
+        display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", justifyContent: "center",
+        maxWidth: "calc(100vw - 32px)", padding: "10px 14px", borderRadius: 14,
+        background: "var(--panel)", border: "1px solid var(--border)", boxShadow: "var(--shadow-soft)",
+        fontSize: 13, color: "var(--text)",
+      }}
+    >
+      <span>
+        <b>Servis je nad limitem tarifu – jen pro čtení.</b>{" "}
+        {stav === "vybrat"
+          ? "Vyberte, kdo a které pobočky zůstanou aktivní."
+          : "Vlastník nebo správce musí vybrat aktivní členy a pobočky."}
+      </span>
+      {stav === "vybrat" && (
+        <button
+          type="button"
+          onClick={onVybrat}
+          style={{ padding: "6px 12px", borderRadius: 10, border: "none", background: "var(--accent)", color: "#fff", fontWeight: 800, fontSize: 13, cursor: "pointer" }}
+        >
+          Vybrat aktivní
+        </button>
+      )}
     </div>
   );
 }

@@ -23,6 +23,7 @@ import { supabase, supabaseUrl, supabaseFetch } from "../../../lib/supabaseClien
 import { reportSilent } from "../../../lib/reportError";
 import { normalizePhone } from "../../../lib/phone";
 import { showToast } from "../../../components/Toast";
+import { novyKlicPozadavku } from "../../../lib/idempotence";
 
 /** Interval pravidelného obnovení nápovědy stavů (5 minut). */
 const REFRESH_MS = 5 * 60 * 1000;
@@ -230,7 +231,7 @@ export async function legacySmsAutomation(input: LegacySmsInput): Promise<void> 
     supabaseFetch(`${supabaseUrl}/functions/v1/sms-send`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ service_id: serviceId, to: phoneNorm, body, ticket_id: ticketId }),
+      body: JSON.stringify({ service_id: serviceId, to: phoneNorm, body, ticket_id: ticketId, idempotency_key: novyKlicPozadavku() }),
     }).then(async (res) => {
       const raw = await res.text();
       let data: { error?: string } = {};

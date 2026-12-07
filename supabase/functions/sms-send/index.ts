@@ -1,11 +1,12 @@
 /**
  * Edge Function: sms-send
  * Send an SMS via Twilio. Caller must be a member of the service.
- * POST body: { service_id, to (E.164), body, ticket_id? }
+ * POST body: { service_id, to (E.164), body, ticket_id?, idempotency_key? }
+ * idempotency_key: stejný při opakování téhož odeslání → zpráva neodejde dvakrát.
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { SMS_MAX_BODY_LENGTH, normalizeE164, segmentu, textProSms, zkontrolujBalicek, type SmsKlient } from "../_shared/sms.ts";
+import { SMS_MAX_BODY_LENGTH, dokonciRezervaciSms, normalizeE164, odesliPresTwilio, rezervujSms, segmentu, textProSms, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
 import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
 
 const corsHeaders = {
@@ -13,13 +14,6 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-
-const TWILIO_BASE = "https://api.twilio.com/2010-04-01";
-
-function twilioAuthHeader(accountSid: string, authToken: string): string {
-  const encoded = btoa(`${accountSid}:${authToken}`);
-  return `Basic ${encoded}`;
-}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -138,34 +132,65 @@ serve(async (req) => {
       );
     }
 
-    /* Balíček SMS: kolik segmentů má servis na měsíc. Počítání i strop jsou
-       v _shared/sms.ts, aby automatizace (automations-run) braly z téhož
-       balíčku a stejně je počítaly – dřív šly mimo něj úplně. */
+    const accountSid = Deno.env.get("TWILIO_ACCOUNT_SID");
+    const authToken = Deno.env.get("TWILIO_AUTH_TOKEN");
+    if (!accountSid || !authToken) {
+      return new Response(
+        JSON.stringify({ error: "SMS not configured" }),
+        { status: 503, headers: jsonHeaders }
+      );
+    }
+
+    /* Balíček SMS: atomická rezervace pod zámkem servisu (sms_rezervuj).
+       Dřív se spotřeba jen přečetla a dvě souběžná odeslání (chat
+       + automatizace) prošla obě nad strop.
+
+       Idempotence: klient posílá `idempotency_key` (stejný při opakování
+       téhož odeslání). Opakovaný požadavek pak zprávu znovu neodešle.
+       Starší klient klíč neposílá – chová se jako dřív (každý požadavek
+       je nové odeslání), jen už nepřetáhne strop. */
     const textProOdeslani = textProSms(messageBody);
     const potreba = segmentu(textProOdeslani);
-    // Přetypování: _shared/sms.ts schválně nezná typy z esm.sh, aby se dal
-    // v testu poslat i pár řádků místo celého klienta.
-    const balicek = await zkontrolujBalicek(svc as unknown as SmsKlient, serviceId, potreba);
-    // Rozbité počítadlo neznamená „posílej“: zpráva se neodešle a je to
-    // v logu. Zákazník uvidí, že to teď nejde, ne tichý přesah balíčku.
-    if (balicek.chyba) {
-      console.error("[sms-send] balíček se nepodařilo spočítat:", serviceId, balicek.chyba);
+    const klicKlienta = typeof body?.idempotency_key === "string" && /^[A-Za-z0-9_-]{8,100}$/.test(body.idempotency_key)
+      ? body.idempotency_key
+      : null;
+    const klic = `chat:${klicKlienta ?? crypto.randomUUID()}`;
+    const rezervace = await rezervujSms(svc as unknown as SmsKlient & SmsRpc, serviceId, potreba, klic, "chat");
+    if (rezervace.vysledek === "chyba") {
+      // Rozbité počítadlo neznamená „posílej“ (fail closed).
+      console.error("[sms-send] rezervace kvóty:", serviceId, rezervace.chyba);
       return new Response(
         JSON.stringify({ error: "Zprávu teď nejde odeslat: nepodařilo se ověřit balíček SMS. Zkuste to prosím za chvíli." }),
         { status: 503, headers: jsonHeaders },
       );
     }
-    if (balicek.prekroceno) {
+    if (rezervace.vysledek === "bez_naroku") {
+      return new Response(JSON.stringify({ error: "Modul SMS není pro tento servis aktivní." }), { status: 403, headers: jsonHeaders });
+    }
+    if (rezervace.vysledek === "vycerpano") {
       return new Response(
-        JSON.stringify({
-          error: balicek.zprava,
-          quota_exceeded: true,
-          used: balicek.spotrebovano,
-          limit: balicek.limit,
-        }),
+        JSON.stringify({ error: rezervace.zprava, quota_exceeded: true, used: rezervace.spotrebovano, limit: rezervace.limit }),
         { status: 402, headers: jsonHeaders },
       );
     }
+    if (rezervace.vysledek === "uz_odeslano") {
+      // Opakovaný požadavek: zpráva už odešla, vrátí se původní výsledek.
+      const { data: puvodni } = await svc.from("sms_messages").select("id, conversation_id").eq("sms_rezervace_id", rezervace.id).maybeSingle();
+      return new Response(
+        JSON.stringify({ message_id: puvodni?.id ?? null, conversation_id: puvodni?.conversation_id ?? null, twilio_sid: rezervace.twilio_sid ?? null, opakovani: true }),
+        { status: 200, headers: jsonHeaders },
+      );
+    }
+    if (rezervace.vysledek === "probiha") {
+      return new Response(JSON.stringify({ error: "Tahle zpráva se právě odesílá." }), { status: 409, headers: jsonHeaders });
+    }
+    if (rezervace.vysledek === "nejiste") {
+      return new Response(
+        JSON.stringify({ error: "U předchozího pokusu o odeslání není jisté, jestli zpráva odešla. Znovu ji neposíláme, aby zákazník nedostal dvě – zkontrolujte chat." }),
+        { status: 409, headers: jsonHeaders },
+      );
+    }
+    const rezervaceId = rezervace.id;
 
     // Find or create conversation
     let conversationId: string;
@@ -201,6 +226,8 @@ serve(async (req) => {
         .select("id")
         .single();
       if (insertConvErr || !newConv) {
+        // Nic neodešlo – kvóta se vrací.
+        await dokonciRezervaciSms(svc, rezervaceId, "uvolneno", null, "Konverzaci se nepodařilo založit.");
         return new Response(
           JSON.stringify({ error: "Failed to create conversation", detail: insertConvErr?.message }),
           { status: 500, headers: jsonHeaders }
@@ -209,43 +236,29 @@ serve(async (req) => {
       conversationId = newConv.id;
     }
 
-    const accountSid = Deno.env.get("TWILIO_ACCOUNT_SID");
-    const authToken = Deno.env.get("TWILIO_AUTH_TOKEN");
-    if (!accountSid || !authToken) {
+    const odeslani = await odesliPresTwilio({ accountSid, authToken, from: phoneRow.twilio_number, to, body: textProOdeslani });
+
+    if (odeslani.vysledek === "nejiste") {
+      // Zpráva mohla odejít: kvóta zůstává započítaná a stejný klíč ji znovu nepošle.
+      await dokonciRezervaciSms(svc, rezervaceId, "nejiste", null, odeslani.chyba);
       return new Response(
-        JSON.stringify({ error: "SMS not configured" }),
-        { status: 503, headers: jsonHeaders }
+        JSON.stringify({ error: "Twilio neodpověděl včas. Zpráva možná odešla – neposílejte ji hned znovu, zkontrolujte chat.", detail: odeslani.chyba, uncertain: true }),
+        { status: 504, headers: jsonHeaders },
       );
     }
 
-    const messagesUrl = `${TWILIO_BASE}/Accounts/${accountSid}/Messages.json`;
-    const form = new URLSearchParams({
-      From: phoneRow.twilio_number,
-      To: to,
-      Body: textProOdeslani,
-    });
-
-    const twilioRes = await fetch(messagesUrl, {
-      method: "POST",
-      headers: {
-        Authorization: twilioAuthHeader(accountSid, authToken),
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: form.toString(),
-    });
-
-    const twilioData = await twilioRes.json().catch(() => ({}));
-
-    if (!twilioRes.ok) {
-      const code = twilioData?.code;
-      const more = twilioData?.message ?? twilioData?.more_info ?? "";
+    if (odeslani.vysledek === "odmitnuto") {
+      // Twilio zprávu jistě nepřijal – kvóta se vrací.
+      await dokonciRezervaciSms(svc, rezervaceId, "uvolneno", null, `Twilio ${odeslani.httpStatus}: ${odeslani.zprava}`);
+      const code = odeslani.code;
+      const more = String(odeslani.data?.message ?? odeslani.data?.more_info ?? "");
       if (code === 21211) {
         return new Response(
           JSON.stringify({ error: "Invalid phone number", detail: more }),
           { status: 400, headers: jsonHeaders }
         );
       }
-      const detail = twilioData?.message ?? twilioRes.statusText;
+      const detail = odeslani.zprava;
       let detailWithHint = detail;
       if (String(more).includes("current combination") && (String(more).includes("To") || String(more).includes("From"))) {
         const fromIsUs = /^\+?1\d/.test(phoneRow.twilio_number?.trim() ?? "");
@@ -264,7 +277,8 @@ serve(async (req) => {
       );
     }
 
-    const twilioSid = twilioData?.sid ?? null;
+    const twilioSid = odeslani.sid;
+    await dokonciRezervaciSms(svc, rezervaceId, "odeslano", twilioSid);
 
     const { data: msgRow, error: msgErr } = await svc
       .from("sms_messages")
@@ -273,7 +287,8 @@ serve(async (req) => {
         direction: "outbound",
         body: textProOdeslani,
         twilio_sid: twilioSid,
-        status: twilioData?.status ?? null,
+        status: odeslani.status,
+        sms_rezervace_id: rezervaceId,
       })
       .select("id")
       .single();

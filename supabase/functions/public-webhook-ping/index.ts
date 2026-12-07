@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { zkontrolujWebhook } from "../_shared/webhook.ts";
+import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
 
 /**
  * Ping na webhook servisu po změně veřejného ceníku nebo skladu.
@@ -82,6 +83,9 @@ serve(async (req) => {
     .eq("user_id", kdo.user.id)
     .maybeSingle();
   if (!clenstvi) return json({ error: "Nejsi členem tohohle servisu" }, 403);
+  // Veřejné API (Enterprise) jen s platným předplatným; pozastavený člen ne.
+  const zamceni = await zamceniServisu(svc, serviceId, kdo.user.id);
+  if (zamceni.zamceno) return json({ error: zamceni.duvod }, statusZamceni(zamceni));
 
   const { data: servis } = await svc
     .from("services")

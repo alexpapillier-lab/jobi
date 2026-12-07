@@ -9,6 +9,7 @@
  */
 import { supabase, supabaseUrl, supabaseFetch } from "./supabaseClient";
 import { reportSilent } from "./reportError";
+import { novyKlicPozadavku } from "./idempotence";
 
 export const PORTAL_BASE_URL = "https://appjobi.com/z/";
 
@@ -273,7 +274,7 @@ export async function sendPortalSms(params: { serviceId: string; to: string; bod
   const res = await supabaseFetch(`${supabaseUrl}/functions/v1/sms-send`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ service_id: params.serviceId, to: params.to, body: params.body, ticket_id: params.ticketId }),
+    body: JSON.stringify({ service_id: params.serviceId, to: params.to, body: params.body, ticket_id: params.ticketId, idempotency_key: novyKlicPozadavku() }),
   });
   const raw = await res.text();
   let data: { error?: string } = {};

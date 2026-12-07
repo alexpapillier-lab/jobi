@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { kodPozvanky } from "../_shared/pozvanka.ts";
 import { resendFetch } from "../_shared/resend.ts";
 import { mailPozvanky } from "../_shared/jobiMail.ts";
+import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -208,6 +209,18 @@ serve(async (req) => {
       }
 
       targetServiceId = serviceId;
+    }
+
+    // Platné předplatné, servis v limitu tarifu a člen není pozastavený.
+    // Majitel aplikace projde (potřebuje servis spravovat i po konci předplatného).
+    if (userId.toLowerCase() !== (Deno.env.get("ROOT_OWNER_ID")?.trim().toLowerCase() ?? "")) {
+      const zamceni = await zamceniServisu(svc, targetServiceId, userId);
+      if (zamceni.zamceno) {
+        return new Response(
+          JSON.stringify({ error: zamceni.duvod }),
+          { status: statusZamceni(zamceni), headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
     }
 
     // Pozvánka je jedna na dvojici (servis, e-mail). Čekající pozvánka si kód nechává,

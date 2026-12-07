@@ -915,10 +915,12 @@ describe("pojistky ve zdrojácích edge funkcí", () => {
   const FAKTURA = "supabase/functions/invoice-send-email/index.ts";
   const REZERVACE = "supabase/functions/public-booking/index.ts";
 
+  // Balíček se hlídá atomickou rezervací (sms_rezervuj pod zámkem servisu),
+  // samotné volání Twilia je v _shared/sms.ts (odesliPresTwilio).
   it("sms-send kontroluje balíček dřív, než zavolá Twilio", () => {
     const s = zdrojBezKomentaru(SMS_SEND);
-    const kontrola = s.indexOf("await zkontrolujBalicek");
-    const odeslani = s.indexOf("Messages.json");
+    const kontrola = s.indexOf("await rezervujSms");
+    const odeslani = s.indexOf("odesliPresTwilio(");
     expect(kontrola, "chybí kontrola balíčku").toBeGreaterThan(-1);
     expect(odeslani).toBeGreaterThan(-1);
     expect(kontrola, "balíček se musí kontrolovat před odesláním").toBeLessThan(odeslani);
@@ -928,8 +930,8 @@ describe("pojistky ve zdrojácích edge funkcí", () => {
     const s = zdrojBezKomentaru(SMS_SEND);
     const narok = s.indexOf('p_module: "sms"');
     expect(narok).toBeGreaterThan(-1);
-    expect(narok).toBeLessThan(s.indexOf("await zkontrolujBalicek"));
-    expect(narok).toBeLessThan(s.indexOf("Messages.json"));
+    expect(narok).toBeLessThan(s.indexOf("await rezervujSms"));
+    expect(narok).toBeLessThan(s.indexOf("odesliPresTwilio("));
   });
 
   it("sms-send vrací při vyčerpaném balíčku 402, ne obecnou chybu", () => {
@@ -942,8 +944,8 @@ describe("pojistky ve zdrojácích edge funkcí", () => {
     // Tudy jde většina zpráv (změna stavu → SMS zákazníkovi). Dokud tu
     // kontrola nebyla, byl zaplacený balíček jen číslo na obrazovce.
     const s = zdrojBezKomentaru(AUTOMATIZACE);
-    const kontrola = s.indexOf("await zkontrolujBalicek");
-    const odeslani = s.indexOf("Messages.json");
+    const kontrola = s.indexOf("await rezervujSms");
+    const odeslani = s.indexOf("odesliPresTwilio(");
     expect(kontrola, "automations-run musí kontrolovat balíček").toBeGreaterThan(-1);
     expect(kontrola).toBeLessThan(odeslani);
   });

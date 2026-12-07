@@ -263,6 +263,143 @@ export async function zkontrolujBalicek(
 }
 
 // ---------------------------------------------------------------------------
+// Rezervace kvóty a odeslání (sms_rezervuj / sms_rezervace_dokonci)
+// ---------------------------------------------------------------------------
+
+/**
+ * Segmenty zpráv odeslaných tento měsíc BEZ rezervace kvóty – tedy starším
+ * kódem před zavedením rezervací. Zprávy s rezervací se počítají v databázi
+ * (sms_rezervace), tady by se započítaly dvakrát.
+ *
+ * Při chybě vrací `chyba` – volající nesmí odeslat (fail closed).
+ */
+export async function spoctiZakladSms(
+  svc: SmsKlient,
+  serviceId: string,
+  ted: Date = new Date(),
+): Promise<{ segmenty: number; chyba?: string }> {
+  let segmenty = 0;
+  const VELIKOST = 1000;
+  for (let od = 0; ; od += VELIKOST) {
+    const { data, error } = await svc
+      .from("sms_messages")
+      .select("body, conversation_id, sms_conversations!inner(service_id)")
+      .eq("direction", "outbound")
+      .eq("sms_conversations.service_id", serviceId)
+      .is("sms_rezervace_id", null)
+      .gte("sent_at", zacatekMesice(ted))
+      .order("sent_at", { ascending: true })
+      .range(od, od + VELIKOST - 1);
+    if (error) return { segmenty, chyba: String((error as { message?: string }).message ?? error) };
+    const davka = (data as Array<{ body?: string | null }> | null) ?? [];
+    for (const m of davka) segmenty += segmentu(m.body ?? "");
+    if (davka.length < VELIKOST) break;
+  }
+  return { segmenty };
+}
+
+// deno-lint-ignore no-explicit-any
+export type SmsRpc = { rpc: (...args: any[]) => any };
+
+export type Rezervace =
+  | { vysledek: "rezervovano"; id: string; spotrebovano?: number; limit?: number | null }
+  | { vysledek: "uz_odeslano"; id: string; twilio_sid?: string | null }
+  | { vysledek: "probiha" | "nejiste"; id: string }
+  | { vysledek: "vycerpano"; spotrebovano: number; limit: number; zprava: string }
+  | { vysledek: "bez_naroku" }
+  | { vysledek: "chyba"; chyba: string };
+
+/**
+ * Zarezervuje segmenty pod zámkem servisu. Souběžná odeslání tak nepřetáhnou
+ * strop a opakovaný požadavek se stejným `klic` zprávu neodešle dvakrát.
+ */
+export async function rezervujSms(
+  svc: SmsKlient & SmsRpc,
+  serviceId: string,
+  segmenty: number,
+  klic: string,
+  zdroj: "chat" | "automatizace",
+  ted: Date = new Date(),
+): Promise<Rezervace> {
+  const zaklad = await spoctiZakladSms(svc, serviceId, ted);
+  if (zaklad.chyba) return { vysledek: "chyba", chyba: zaklad.chyba };
+  const { data, error } = await svc.rpc("sms_rezervuj", {
+    p_service_id: serviceId,
+    p_segmenty: segmenty,
+    p_klic: klic,
+    p_zaklad: zaklad.segmenty,
+    p_zdroj: zdroj,
+  });
+  if (error) return { vysledek: "chyba", chyba: String(error.message ?? error) };
+  const r = (data ?? {}) as Record<string, unknown>;
+  if (r.vysledek === "vycerpano") {
+    const spotrebovano = Number(r.spotrebovano ?? 0);
+    const limit = Number(r.limit ?? 0);
+    return { vysledek: "vycerpano", spotrebovano, limit, zprava: zpravaOVycerpani(spotrebovano, limit) };
+  }
+  if (typeof r.vysledek !== "string") return { vysledek: "chyba", chyba: "Neočekávaná odpověď rezervace SMS." };
+  return r as unknown as Rezervace;
+}
+
+/** Dokončení rezervace. Chyba se jen zaloguje: nedokončená rezervace zůstává započítaná (bezpečná strana). */
+export async function dokonciRezervaciSms(
+  svc: SmsRpc,
+  id: string,
+  stav: "odeslano" | "nejiste" | "uvolneno",
+  twilioSid: string | null = null,
+  chyba: string | null = null,
+): Promise<void> {
+  try {
+    const { error } = await svc.rpc("sms_rezervace_dokonci", { p_id: id, p_stav: stav, p_twilio_sid: twilioSid, p_chyba: chyba });
+    if (error) console.error("[sms] dokončení rezervace:", id, stav, error.message ?? error);
+  } catch (e) {
+    console.error("[sms] dokončení rezervace:", id, stav, e);
+  }
+}
+
+export const TWILIO_BASE = "https://api.twilio.com/2010-04-01";
+/** Jak dlouho se čeká na Twilio. Potom je stav zprávy nejistý. */
+export const TWILIO_TIMEOUT_MS = 15_000;
+
+export type VysledekTwilia =
+  /** Twilio zprávu přijal. */
+  | { vysledek: "odeslano"; sid: string | null; status: string | null }
+  /** Twilio zprávu jistě odmítl (4xx) – kvóta se uvolní. */
+  | { vysledek: "odmitnuto"; httpStatus: number; code: unknown; zprava: string; data: Record<string, unknown> }
+  /** Nevíme (timeout, výpadek sítě, 5xx) – zpráva mohla odejít; neopakovat, kvóta zůstává. */
+  | { vysledek: "nejiste"; chyba: string };
+
+export async function odesliPresTwilio(
+  p: { accountSid: string; authToken: string; from: string; to: string; body: string; timeoutMs?: number },
+  f: typeof fetch = fetch,
+): Promise<VysledekTwilia> {
+  let res: Response;
+  try {
+    res = await f(`${TWILIO_BASE}/Accounts/${p.accountSid}/Messages.json`, {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${btoa(`${p.accountSid}:${p.authToken}`)}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams({ From: p.from, To: p.to, Body: p.body }).toString(),
+      signal: AbortSignal.timeout(p.timeoutMs ?? TWILIO_TIMEOUT_MS),
+    });
+  } catch (e) {
+    return { vysledek: "nejiste", chyba: `Twilio neodpověděl: ${e instanceof Error ? e.message : String(e)}` };
+  }
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (res.ok) {
+    return { vysledek: "odeslano", sid: typeof data.sid === "string" ? data.sid : null, status: typeof data.status === "string" ? data.status : null };
+  }
+  const zprava = String(data.message ?? data.more_info ?? res.statusText ?? "neznámá chyba");
+  // 408 = vypršení na straně Twilia: zpráva mohla být přijata.
+  if (res.status >= 400 && res.status < 500 && res.status !== 408) {
+    return { vysledek: "odmitnuto", httpStatus: res.status, code: data.code, zprava, data };
+  }
+  return { vysledek: "nejiste", chyba: `Twilio HTTP ${res.status}: ${zprava}` };
+}
+
+// ---------------------------------------------------------------------------
 // Příchozí zpráva → servis
 // ---------------------------------------------------------------------------
 

@@ -13,6 +13,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { klientskaIp, otiskKlienta } from "../_shared/limity.ts";
 import { PLATNOST_PORTAL_S, podepsFotku, podepsFotky } from "../_shared/podepsaneFotky.ts";
+import { zamceniServisu } from "../_shared/pristup.ts";
 import {
   otiskAkce,
   sestavPayload,
@@ -317,6 +318,15 @@ serve(async (req) => {
 
     const ticket = await loadTicket(svc, token);
     if (!ticket) return neplatnyOdkaz();
+
+    /* Zápisy zákazníka (schválení, podpis, vyzvednutí) jen u servisu
+       s platným přístupem. Čtení zakázky (GET) zůstává – zákazník vidí stav
+       své opravy i po konci předplatného servisu. Limit členů/poboček
+       zákazníka neomezuje. */
+    const zamceni = await zamceniServisu(svc, ticket.service_id, undefined, { bezLimitu: true });
+    if (zamceni.zamceno) {
+      return json({ error: zamceni.chyba ? "Teď to nejde ověřit, zkuste to prosím za chvíli." : "Servis teď změny přes portál nepřijímá. Ozvěte se mu prosím přímo." }, zamceni.chyba ? 503 : 403);
+    }
 
     /*
      * Poznámka se dřív mlčky ořízla na 2 000 znaků. Zákazník, který do ní

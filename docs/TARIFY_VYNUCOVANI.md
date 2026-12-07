@@ -1,7 +1,7 @@
 # Vynucování tarifů – implementační plán a stav (7. 12. 2026)
 
 Navazuje na `jobi-plan-audit.md`. Ceny, rozdělení funkcí ani marketingový web se nemění.
-Větev `tarify/vynucovani`, **nic není nasazené ani pushnuté**.
+Větev `tarify/vynucovani`, **nic není nasazené ani pushnuté** (kolo 1 + kolo 2).
 
 ## Hlavní záruka: existujícím servisům se nic nemění
 
@@ -75,12 +75,9 @@ Proč se nic nezmění:
     - Základ je hotový: sloupec `zdroj` (rucne / zkusebni / faktura / stripe) a tooltip v Owner panelu.
     - Návrh dál: v Owner → Nároky barevně odlišit zdroj, ukázat „platí do“ a pro fakturu odkaz na číslo faktury. Filtr „výjimky bez konce platnosti“ (= seznam z bodu 8).
 11. **Měření SMS, e-mailů a úložiště.**
-    - **SMS:** strop se kontroluje čtením odeslaných zpráv za měsíc (`zkontrolujBalicek`). Je stránkovaný a fail closed, ale **bez rezervace**: dvě souběžná odeslání (aplikace + automatizace) mohou strop přetáhnout o pár segmentů.
-      - Návrh: RPC `sms_rezervuj(service, segmenty)` s `pg_advisory_xact_lock` a čítačem `sms_spotreba(service, mesic, segmenty)`. Rezervace před odesláním; když Twilio selže, vrátí se.
-      - **Zatím neimplementováno**, čekám na tvé OK.
+    - **SMS:** atomická rezervace kvóty – viz kolo 2, bod 1.
     - **E-maily:** jen limity proti zneužití (počítadla událostí), bez tarifního stropu – tarif žádný nedefinuje.
-    - **Úložiště:** bez měření na servis. Dnes: MajkaPajka 201 MB, TEST2 19 MB, iSwap 7,5 MB, E2E 0,5 MB.
-      - Návrh: denní výpočet do tabulky a varování v Owner panelu. Strop až po rozhodnutí o ceně.
+    - **Úložiště:** denní měření po servisech a přehled v Owner panelu – viz kolo 2, bod 11. Bez limitu.
 12. **Faktury vs. Stripe (Stripe se neaktivuje).** Opraveno:
     - Stripe webhook přepisoval ruční nároky a úklid vypínal všechno s `valid_until`, tedy i zkušební a fakturové nároky. Teď ruční výjimky přeskočí, píše `zdroj = stripe` a uklízí jen své.
     - Rozdíl, který zůstává: Stripe nezná toleranci nezaplacení (řídí se stavem `past_due`/`unpaid`). Faktury mají 7 dní. Před případným spuštěním Stripe sjednotit.
@@ -96,31 +93,64 @@ Proč se nic nezmění:
   - Ke každému serverová kontrola ve stejném místě jako dnes `has_entitlement`.
   - Stávající servisy dostanou moduly jako `rucne`.
 
+## Kolo 2 (doplnění před nasazením) – migrace `20261208110000_tarify_doplneni.sql`
+
+1. **Atomická rezervace SMS kvóty** (`sms_rezervace`, `sms_rezervuj`, `sms_rezervace_dokonci`, `_shared/sms.ts`).
+   - Rezervace pod zámkem servisu (`pg_advisory_xact_lock`) před voláním Twilia; souběžná odeslání strop nepřetáhnou (ověřeno 12 paralelními spojeními).
+   - Idempotence: klíč požadavku (`idempotency_key` z aplikace, portálu a automatizací; starší klienti dostanou náhodný). Opakování se stejným klíčem: odesláno → vrátí původní zprávu, probíhá/nejisté → 409, nic se neodešle znovu.
+   - Twilio 4xx (jisté odmítnutí) → rezervace se uvolní. Timeout 15 s, výpadek sítě, 5xx, 408 → stav „nejisté“: zůstává započítaná a znovu se neposílá (aplikace dostane 504 `uncertain`).
+   - Rezervace, kterou nikdo nedokončil (pád funkce), po 10 minutách přejde na „odesláno“ (zpráva je v chatu) nebo „nejisté“; nikdy se sama neuvolní.
+   - Zprávy odeslané před nasazením (bez rezervace) se do měsíční spotřeby počítají dál.
+2. **Převod trvalého ručního přístupu na fakturaci** – Owner → Faktury za Jobi: u servisu s předplatným a trvalým ručním přístupem je upozornění „trvalý ruční přístup – nezávisí na platbě“ a tlačítko **Převést na fakturaci** (`jobi_prevest_na_fakturaci`).
+   - Převádí se jen `access` (ostatní individuální podmínky zůstávají ruční). Jen root, jen ručně, nikdy automaticky.
+   - Odmítne se, když servis nemá fakturu za začaté období, nebo když je faktura po splatnosti + toleranci (servis by se okamžitě zamkl).
+   - Původní řádky se ukládají (`naroky_prevody`) a jdou vrátit tlačítkem **Vrátit ruční přístup**.
+3. **Vypršení bez další události.** Konec platnosti je uložený v nároku (`valid_until`) a porovnává se s `now()` – nezaplacená faktura přestane platit sama. Hodinový přepočet (`jobi-naroky-prepocet`, pg_cron) uplatní faktury vystavené dopředu až začátkem jejich období a konec zkušební doby. Testováno: faktura dopředu, překryv období (odmítnut), změna tarifu, storno, zaplacení po splatnosti, změna tolerance.
+4. **Tolerance 7 dní, nastavitelná 0–60** (Owner → Faktury za Jobi → Údaje pro faktury). Změna se hned přepočítá u všech servisů.
+5. **Nad limitem jen čtení.** Aktivní členové čtou data i soubory, nic nemění; aplikace ukazuje lištu „jen pro čtení“ a vlastník z ní otevře výběr aktivních. Pozastavený člen nevidí nic (data, soubory, historie, chat, realtime).
+6. **Veřejný ceník a sklad** fungují i nad limitem členů/poboček, pokud servis má platný přístup a modul (`servis_zamceni_duvod(…, p_bez_limitu => true)`). Objednávky, rezervace a zápisy z portálu nad limitem stojí.
+7. **Portál zákazníka:** čtení zakázky beze změny; zápisy (schválení, podpis, zpráva…) jen s platným předplatným. Další edge funkce s kontrolou: capture-create-token, capture-claim-draft, public-webhook-ping, team-set-capabilities, team-update-role, invite_create (+ pozastavený člen: invite-delete, team-remove-member).
+   - **SECURITY DEFINER RPC** (38 funkcí obcházelo RLS) řeší jednotná zápisová brána: trigger `trg_brana_zapisu` na všech tabulkách se `service_id` (kromě fakturace Jobi, nároků a interních tabulek). Platí pro přihlášené uživatele (ne root, ne edge funkce).
+   - Žádné RPC volatelné anonymně nezapisuje.
+8. **Pozastavení přes REST/RPC/úložiště/realtime:** brána a restriktivní politiky na podřízených tabulkách (zprávy SMS, reakce chatu, položky zásilek a objednávek skladu), čtecí politiky na historii, automatizacích, DPD, recenzích, pozvánkách…; úložiště (`storage.objects`) pro fotky, dokumenty a přílohy chatu. Realtime používá jen `postgres_changes`, tedy RLS.
+9. **Souběh kvót:** členové, pozvánky a pobočky pod zámkem servisu (`kvota_clenu`, `kvota_pobocek`). Test `supabase/tests/soubeh_kvot.sh`: 12 souběžných vložení nepřetáhne limit.
+10. **Rollback:** `supabase/rollback/20261208_tarify_rollback.sql` (generátor `scripts/rollback-tarify-generuj.py`). Vrací 11 změněných funkcí, 2 triggery, maže 33 nových funkcí, 34 politik, 70 triggerů a 2 cron úlohy. Tabulky, sloupce a data nechává. Lokálně ověřeno: po rollbacku je katalog shodný se stavem před migrací, opětovné nasazení dá přesně nasazený stav.
+11. **Spotřeba:** `uloziste_spotreba` (denně 2:40, `jobi-uloziste-spotreba`) a Owner → **Spotřeba servisů** (úložiště, nárůst za 30 dní, SMS tento měsíc / strop). Žádné limity úložiště ani e-mailů.
+12. **Starší klienti** (desktop i web bez aktualizace):
+    - Žádná RPC nezmizela ani nezměnila podpis, práva funkcí beze změny.
+    - Zápis do zamčeného servisu skončí chybou 42501 s textem „… (row-level security)“ – podle něj ji starší fronta zápisů i chatu bere jako trvalou a neopakuje donekonečna.
+    - SMS bez klíče idempotence: rezervace atomická dál. Rozdíl: po timeoutu (504) může uživatel ve starém klientu kliknout znovu – to je nový požadavek a odešle se (jako dnes).
+    - Existujících servisů se netýká nic z toho (všechny v limitu, platný přístup) – ověřeno čtením produkce 7. 12.
+
 ## Testy
 
-- `supabase/tests/vynucovani_tarifu.sql` – 56 kontrol proti lokální DB se všemi 218 migracemi:
-  - stávající servis beze změny;
-  - přechod na Starter (jen čtení, výběr, pozastavený člen, pobočka, pozvánka, opětovné zapnutí);
-  - zamčení edge funkcí;
-  - consolidated;
-  - přesuny;
-  - faktury (nezaplacená, zaplacená, storno, přechod Business → Starter a storno zpět, objednávka ve zkušebním období);
-  - práva.
-- `src/lib/vynucovaniTarifu.test.ts` – helper předplatného, všech 16 funkcí ho volá, automatizace, nároky a Stripe, pravidla výběru.
-- `npx tsc --noEmit -p .` čisté. `npx vitest run src`: 2248 prošlo.
-- `deno check` u upravených funkcí: žádné nové chyby oproti původnímu stavu (staré typové chyby v public-booking a statistics-report-send zůstávají).
+- `supabase/tests/vynucovani_tarifu.sql` – 120 kontrol (scénáře 1–12) proti lokální DB se všemi 219 migracemi.
+- `supabase/tests/soubeh_kvot.sh` – souběh SMS, členů a poboček.
+- `src/lib/vynucovaniTarifu.test.ts`, `src/lib/sms.test.ts` – helper předplatného, rezervace SMS, klasifikace odpovědí Twilia, kontrola ve všech edge funkcích.
+- `npx tsc --noEmit -p .` čisté; `npx vitest run src`: 2269 prošlo.
+- `deno check` u všech upravených funkcí: žádné nové chyby oproti původnímu stavu.
+
+## Zbývající rizika
+
+- **Nová tabulka se `service_id`** v budoucí migraci bránu automaticky nedostane – při přidání tabulky zavolat stejný `create trigger trg_brana_zapisu`.
+- **Nejisté SMS** (timeout Twilia) se počítají do stropu, i když možná neodešly – na stranu servisu nanejvýš pár segmentů.
+- **Výkon brány:** jeden dotaz na oprávnění na příkaz (cache v rámci příkazu). U hromadných importů zanedbatelné, sledovat po nasazení.
+- **Podpisy z portálu** (`signatures/…`) se k servisu nepřiřazují – v přehledu úložiště jako „mimo servisy“.
+- Stripe dál bez tolerance (beze změny, Stripe neaktivní).
 
 ## Pořadí nasazení (čeká na schválení)
 
-1. `supabase db push` – migrace `20261208100000_vynucovani_tarifu.sql`. Má pojistku proti servisu nad limitem.
-2. Nasadit edge funkce (helper volá RPC z migrace; bez migrace by fail closed zamkl placené funkce, proto až po ní):
-   - sms-send, sms-provision, automations-run
-   - invoice-send-email, invoice-export
-   - api-write, api-orders, api-tokens-manage, api-webhooks
-   - public-order-form, public-catalog, public-inventory, public-booking
-   - statistics-report-send, zasilka-dpd, capture-upload
-   - service-create, entitlements-manage, billing-webhook
-3. Push větve → web aplikace (obrazovka výběru, pobočky, Owner panel).
-4. Ověření: Owner → Nároky ukáže u všech servisů zdroj `ruční`. Zkouška SMS a API u iSwap Praha musí projít. Prošlé zkušební servisy dostanou 403.
+0. **Záloha těsně před migrací.** Denní fyzická záloha Supabase (poslední 6. 12. 03:06, PITR vypnutý) a denní logická záloha v GitHubu (6. 12., 11 MB) existují. Před migrací navíc spustit ručně workflow „Záloha databáze“ (`gh workflow run backup-db.yml`) a počkat na úspěch, případně `scripts/backup-db.sh` (potřebuje heslo DB – spouští majitel).
+1. `supabase db push` – migrace `20261208100000_vynucovani_tarifu.sql` a `20261208110000_tarify_doplneni.sql` (každá v transakci; první má pojistku proti servisu nad limitem).
+2. Hned ověřit (jen čtení): všech 9 servisů `servis_zamceni_duvod` = null kromě 2 prošlých zkušebních; cron úlohy `jobi-naroky-prepocet` a `jobi-uloziste-spotreba` existují.
+3. Nasadit edge funkce (změnil se `_shared`, proto všechny, které ho importují):
+   api-orders, api-tokens-manage, api-webhooks, api-write, automations-run, capture-claim-draft, capture-create-token, capture-upload, invite-delete, invite_create, invoice-export, invoice-send-email, portal-ticket, public-booking, public-catalog, public-inventory, public-order-form, public-webhook-ping, sms-incoming, sms-provision, sms-send, statistics-report-send, team-remove-member, team-set-capabilities, team-update-role, zasilka-dpd, service-create, entitlements-manage, billing-webhook.
+4. Push větve → web (lišta „jen pro čtení“, Owner: spotřeba, převod, tolerance). Desktop se aktualizuje běžným vydáním; starší verze fungují (bod 12).
+5. Ověření: Owner → Nároky u všech servisů zdroj `ruční`; SMS a API u iSwap Praha projdou; prošlé zkušební servisy dostanou 403; Owner → Spotřeba se naplní po prvním nočním měření (nebo ručně `select uloziste_spotreba_zaznamenej()` jako service_role).
 
-Rollback: funkce lze vrátit předchozí verzí. Migrace jen přidává sloupce a funkce; staré chování lze vrátit novou migrací (žádná data se nemažou).
+## Rollback
+
+1. Edge funkce: znovu nasadit verze z `main` (commit b4b96d4) – nové volají RPC, které rollback odstraní.
+2. Web: revert merge commitu a push.
+3. DB: `supabase db query --linked -f supabase/rollback/20261208_tarify_rollback.sql` (jedna transakce, lock_timeout 10 s). Data, sloupce a tabulky zůstávají, ruční nároky se nemění.
+4. Krajní případ (poškozená data): obnova ze zálohy z kroku 0 podle `docs/OBNOVA_ZE_ZALOHY.md`.

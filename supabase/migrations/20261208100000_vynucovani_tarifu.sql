@@ -238,7 +238,9 @@ $$;
 -- Pro edge funkce (service_role): smí servis dělat placené operace?
 -- Null = ano, jinak důvod pro uživatele. Stejná pravidla jako hradba výš,
 -- jen bez členství (edge funkce jednají za servis, ne za člověka).
-create or replace function public.servis_zamceni_duvod(p_service_id uuid)
+-- p_bez_limitu: limit členů a poboček se nehodnotí (veřejný ceník a sklad
+-- servisu nad limitem fungují dál; nové objednávky ne).
+create or replace function public.servis_zamceni_duvod(p_service_id uuid, p_bez_limitu boolean default false)
 returns text
 language sql
 stable
@@ -254,12 +256,12 @@ as $$
        where e.service_id = p_service_id and e.module = 'access' and e.active
          and (e.valid_until is null or e.valid_until > now())
     ) then 'Servis nemá platné předplatné.'
-    when not public.servis_v_limitu(p_service_id) then 'Servis překračuje limit tarifu. Vlastník musí vybrat aktivní členy a pobočky.'
+    when not coalesce(p_bez_limitu, false) and not public.servis_v_limitu(p_service_id) then 'Servis překračuje limit tarifu. Vlastník musí vybrat aktivní členy a pobočky.'
   end;
 $$;
-revoke all on function public.servis_zamceni_duvod(uuid) from public, anon, authenticated;
-grant execute on function public.servis_zamceni_duvod(uuid) to service_role;
-comment on function public.servis_zamceni_duvod(uuid) is
+revoke all on function public.servis_zamceni_duvod(uuid, boolean) from public, anon, authenticated;
+grant execute on function public.servis_zamceni_duvod(uuid, boolean) to service_role;
+comment on function public.servis_zamceni_duvod(uuid, boolean) is
   'Null = servis smí dělat placené operace (SMS, e-maily, API, automatizace, export). Jinak důvod. Volají edge funkce přes _shared/pristup.ts.';
 
 -- Pro edge funkce: je člen v servisu pozastavený? (Výběr aktivních členů.)
@@ -326,6 +328,9 @@ begin
     -- Upsert existujícího členství (invite_create tak zakládá ownera) není nové místo.
     return new;
   end if;
+  -- Souběžné přidání členů: bez zámku obě transakce napočítají stejný stav
+  -- a obě projdou nad limit. Stejný klíč jako pozvánky a výběr aktivních.
+  perform pg_advisory_xact_lock(hashtext('kvota_clenu:' || new.service_id::text));
   v_count := public._aktivnich_clenu(new.service_id);
   -- První člen je zakladatel servisu – toho nikdy neblokovat.
   if v_count = 0 then
@@ -366,6 +371,8 @@ begin
   if tg_op = 'UPDATE' and not old.pozastavena then
     return new;
   end if;
+  -- Souběžné přidání poboček nesmí projít nad limit.
+  perform pg_advisory_xact_lock(hashtext('kvota_pobocek:' || new.service_id::text));
   v_count := public._aktivnich_pobocek(new.service_id);
   -- První (výchozí) pobočku zakládá databáze sama při vzniku servisu – tu nikdy neblokovat.
   if v_count = 0 then
@@ -526,7 +533,12 @@ begin
     raise exception 'Aktivní členy a pobočky vybírá vlastník nebo správce servisu.' using errcode = '42501';
   end if;
   -- Souběžný výběr ze dvou oken nesmí projít oběma.
-  perform pg_advisory_xact_lock(hashtext('servis_vyber_aktivni:' || p_service_id::text));
+  -- Stejné zámky jako triggery kvót: výběr a souběžné přidání se nepotkají.
+  perform pg_advisory_xact_lock(hashtext('kvota_clenu:' || p_service_id::text));
+  perform pg_advisory_xact_lock(hashtext('kvota_pobocek:' || p_service_id::text));
+  -- Brána zápisu (trigger _brana_zapisu) pustí jen tyhle změny: servis nad
+  -- limitem je jinak jen pro čtení i pro vlastníka.
+  perform set_config('jobi.vyber_aktivni', '1', true);
 
   if p_clenove is not null then
     p_clenove := array(select distinct x from unnest(p_clenove) x);
@@ -581,6 +593,7 @@ begin
      where b.service_id = p_service_id and b.pozastavena and b.id = any (p_pobocky);
   end if;
 
+  perform set_config('jobi.vyber_aktivni', '', true);
   return public.servis_limity(p_service_id);
 end;
 $$;
@@ -705,20 +718,32 @@ language sql
 immutable
 as $$ select array['access', 'invoices', 'accounting', 'branches', 'api_catalog', 'api_inventory'] $$;
 
+-- Začátek fakturovaného období (půlnoc 1. dne měsíce v Praze).
+create or replace function public.jobi_obdobi_od(p_obdobi text)
+returns timestamptz
+language sql
+immutable
+as $$ select (to_date(p_obdobi || '-01', 'YYYY-MM-DD'))::timestamp at time zone 'Europe/Prague' $$;
+
 -- Přepočet nároků servisu z faktur (a zkušebního období).
 --
 -- Pravidla:
---   * Tarif a kvóty určuje nejnovější nestornovaná faktura s tarifem.
---   * Platnost modulu = nejzazší „plati_do“ ze všech nestornovaných faktur,
---     které modul dávají; nezaplacená faktura jen do splatnosti + tolerance.
+--   * Počítají se jen nestornované faktury, jejichž období už začalo.
+--     Faktura vystavená dopředu se projeví až začátkem svého období
+--     (přepočet běží i plánovačem každou hodinu, viz jobi_naroky_prepocitej_vse).
+--   * Tarif a kvóty určuje nejnovější taková faktura s tarifem.
+--   * Platnost modulu = nejzazší „plati_do“ těchto faktur, které modul dávají;
+--     nezaplacená faktura jen do splatnosti + tolerance. Vyprší časem
+--     samo (has_entitlement porovnává s now()), bez další události.
 --   * Modul, který nejnovější faktura nedává (přechod na nižší tarif),
 --     končí začátkem jejího období.
---   * Zkušební moduly se nezkrátí pod konec zkušebního období.
+--   * Zkušební moduly se nezkrátí pod konec zkušebního období a do jeho
+--     konce se neuplatní ani limit členů z objednaného tarifu.
 --   * Ruční nárok (zdroj rucne) a nárok ze Stripe, pokud platí, se nemění.
---     Ruční výjimka má vždy přednost.
+--     Ruční výjimka má vždy přednost (převod na fakturaci: jobi_prevest_na_fakturaci).
 --   * Nic se nemaže kromě řádku members u tarifu bez omezení členů (bez
 --     řádku = bez omezení) – a to jen řádku z faktury nebo zkušební doby.
-create or replace function public.jobi_naroky_prepocitej(p_service_id uuid)
+create or replace function public._jobi_naroky_prepocitej(p_service_id uuid)
 returns void
 language plpgsql
 security definer
@@ -736,21 +761,18 @@ declare
   v_radek public.service_entitlements%rowtype;
   v_zdroj text;
 begin
-  -- Volá ho jobi_faktura_vystav / jobi_faktura_nastav_stav (majitel aplikace).
-  if auth.role() is distinct from 'service_role' and not public.je_root_owner() then
-    raise exception 'Jen majitel aplikace.' using errcode = '42501';
-  end if;
   perform pg_advisory_xact_lock(hashtext('jobi_naroky:' || p_service_id::text));
 
   select coalesce(tolerance_nezaplaceni_dni, 7) into v_tol from public.jobi_fakturace where id;
+  v_tol := coalesce(v_tol, 7);
   select zkusebni_do into v_zkus_do from public.services where id = p_service_id;
 
   select * into v_posl from public.jobi_faktury f
    where f.service_id = p_service_id and f.stav <> 'stornovana' and f.naroky is not null
+     and public.jobi_obdobi_od(f.obdobi) <= now()
    order by f.obdobi desc, f.created_at desc
    limit 1;
-  v_posl_od := case when v_posl.id is not null
-    then (to_date(v_posl.obdobi || '-01', 'YYYY-MM-DD'))::timestamp at time zone 'Europe/Prague' end;
+  v_posl_od := case when v_posl.id is not null then public.jobi_obdobi_od(v_posl.obdobi) end;
 
   for v_modul in
     select distinct k from (
@@ -769,10 +791,18 @@ begin
       continue;
     end if;
 
-    -- Platnost z faktur.
+    -- Limit členů se během zkušebního období neuplatní.
+    if v_modul = 'members' and v_zkus_do is not null and v_zkus_do > now() then
+      delete from public.service_entitlements
+       where service_id = p_service_id and module = 'members' and zdroj in ('faktura', 'zkusebni');
+      continue;
+    end if;
+
+    -- Platnost z faktur, jejichž období začalo.
     select max(public.jobi_faktura_plati_do(f, v_tol)) into v_do
       from public.jobi_faktury f
-     where f.service_id = p_service_id and f.naroky ? v_modul;
+     where f.service_id = p_service_id and f.naroky ? v_modul
+       and public.jobi_obdobi_od(f.obdobi) <= now();
     if v_posl.id is not null and not (v_posl.naroky ? v_modul) and v_do is not null then
       v_do := least(v_do, v_posl_od);
     end if;
@@ -784,29 +814,31 @@ begin
       v_zdroj := 'zkusebni';
     end if;
 
-    -- Kvóta: z nejnovější faktury, která modul dává.
+    -- Kvóta: z nejnovější započítané faktury, která modul dává.
     v_ma_quota := false;
+    v_quota := null;
     if v_zdroj = 'faktura' then
       select true, (f.naroky ->> v_modul)::integer into v_ma_quota, v_quota
         from public.jobi_faktury f
        where f.service_id = p_service_id and f.stav <> 'stornovana' and f.naroky ? v_modul
+         and public.jobi_obdobi_od(f.obdobi) <= now()
        order by f.obdobi desc, f.created_at desc
        limit 1;
     end if;
     v_ma_quota := coalesce(v_ma_quota, false);
 
     if v_do is null then
-      -- Žádný zdroj (např. storno jediné faktury): nárok z faktury končí teď.
+      -- Žádný zdroj (storno jediné faktury, faktura jen dopředu): nárok z faktury končí teď.
       if v_radek.id is not null and v_radek.zdroj = 'faktura' then
         update public.service_entitlements
            set valid_until = least(coalesce(valid_until, now()), now()), updated_at = now()
-         where id = v_radek.id;
+         where id = v_radek.id and (valid_until is null or valid_until > now());
       end if;
       continue;
     end if;
 
     -- members bez omezení = bez řádku.
-    if v_modul = 'members' and v_ma_quota and v_quota is null then
+    if v_modul = 'members' and (not v_ma_quota or v_quota is null) then
       delete from public.service_entitlements
        where service_id = p_service_id and module = 'members' and zdroj in ('faktura', 'zkusebni');
       continue;
@@ -824,10 +856,31 @@ begin
       set active = true,
           valid_until = excluded.valid_until,
           quota = excluded.quota,
-          note = excluded.note,
+          -- Stávající poznámku zkušebního období nepřepisovat (beze změny dat).
+          note = case when service_entitlements.zdroj = 'zkusebni' and excluded.zdroj = 'zkusebni'
+                      then service_entitlements.note else excluded.note end,
           zdroj = excluded.zdroj,
-          updated_at = now();
+          updated_at = now()
+    -- Hodinový přepočet nepřepisuje beze změny (žádný šum v realtime ani updated_at).
+    where (service_entitlements.active, service_entitlements.valid_until, service_entitlements.quota, service_entitlements.zdroj)
+          is distinct from (true, excluded.valid_until, excluded.quota, excluded.zdroj);
   end loop;
+end;
+$$;
+revoke all on function public._jobi_naroky_prepocitej(uuid) from public, anon, authenticated;
+
+create or replace function public.jobi_naroky_prepocitej(p_service_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  -- Volá ho jobi_faktura_vystav / jobi_faktura_nastav_stav (majitel aplikace).
+  if auth.role() is distinct from 'service_role' and not public.je_root_owner() then
+    raise exception 'Jen majitel aplikace.' using errcode = '42501';
+  end if;
+  perform public._jobi_naroky_prepocitej(p_service_id);
 end;
 $$;
 revoke all on function public.jobi_naroky_prepocitej(uuid) from public, anon, authenticated;

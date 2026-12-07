@@ -81,8 +81,9 @@ serve(async (req) => {
   const platny = modul?.active === true &&
     (!modul.valid_until || new Date(modul.valid_until).getTime() > Date.now());
   if (!platny) return nenalezeno();
-  // Vypnutý servis, konec předplatného nebo servis nad limitem tarifu.
-  if ((await zamceniServisu(svc, servis.id)).zamceno) return nenalezeno();
+  // Vypnutý servis nebo konec předplatného. Limit členů/poboček veřejné
+  // čtení neblokuje – zákazníci servisu nad limitem vidí ceník dál.
+  if ((await zamceniServisu(svc, servis.id, undefined, { bezLimitu: true })).zamceno) return nenalezeno();
 
   // Limit se počítá až tady – neexistující slug nesmí jít použít k tomu,
   // aby někomu vyčerpal jeho limit.
