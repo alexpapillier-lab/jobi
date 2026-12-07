@@ -672,4 +672,11 @@ html[data-theme*="dark"] .ow, html[data-theme="synthwave"] .ow { --ow-inv-check:
 @media (max-width: 360px) {
   .ow-profil .ow-head-akce > .ow-btn { flex: 1 1 calc(50% - 3px); }
   .ow-tabulka th, .ow-tabulka td { padding-left: 8px; padding-right: 8px; }
+  .ow-tabs.ow-tabs-detail .ow-tab { padding: 0 3px; font-size: 12px; letter-spacing: -0.01em; }
+}
+/* Úzký tablet: čtyři ukazatele ve dvou řadách místo čtyř zúžených sloupců. */
+@media (max-width: 900px) and (min-width: 761px) {
+  .ow-kpis:not([data-sest]):not(.ow-kpis-5) { grid-template-columns: 1fr 1fr; }
+  .ow-kpis:not([data-sest]):not(.ow-kpis-5) .ow-kpi:nth-child(3) { border-left: 0; }
+  .ow-kpis:not([data-sest]):not(.ow-kpis-5) .ow-kpi:nth-child(n+3) { border-top: 1px solid var(--ow-line-soft); }
 }
