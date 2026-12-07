@@ -170,7 +170,10 @@ export function dostupnost(co: string): string | null {
     return `SMS jsou v ceně ${tarifyText(v)}${bez.length ? `, ve ${bez.map((b) => b + "u").join(" a ")} se dokupují` : ""}.`;
   }
   if (co === "uzivatele") {
-    return TARIFY.map((t) => `${t.nazev} ${t.uzivatelu === null ? "nemá počet uživatelů omezený" : `je pro ${t.uzivatelu === 1 ? "jednoho uživatele" : `${t.uzivatelu} uživatele`}`}`).join(", ") + ". Za jednotlivé uživatele se nepřiplácí.";
+    const omezene = TARIFY.filter((t) => t.uzivatelu !== null).map((t) => `${t.nazev} je pro ${t.uzivatelu === 1 ? "jednoho uživatele" : `${t.uzivatelu} uživatele`}`);
+    const neomezene = TARIFY.filter((t) => t.uzivatelu === null).map((t) => t.nazev);
+    if (neomezene.length) omezene.push(`${neomezene.length > 1 ? `${neomezene.slice(0, -1).join(", ")} a ${neomezene[neomezene.length - 1]} nemají` : `${neomezene[0]} nemá`} počet uživatelů omezený`);
+    return omezene.join(", ") + ". Za jednotlivé uživatele se nepřiplácí.";
   }
   if (co === "pobocky") {
     return TARIFY.map((t) => {
