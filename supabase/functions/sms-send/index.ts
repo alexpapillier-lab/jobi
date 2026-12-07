@@ -106,6 +106,19 @@ serve(async (req) => {
 
     const svc = createClient(supabaseUrl, serviceKey);
 
+    // Ukázková zakázka z Prvních kroků: SMS se k ní nikdy neposílá (ani na
+    // ručně zadané číslo). Databáze to hlídá i u konverzace, tady se to ale
+    // zastaví dřív, než se rezervuje kvóta nebo cokoli odejde.
+    if (ticketId) {
+      const { data: ukazka } = await svc.from("tickets").select("id").eq("id", ticketId).eq("ukazka", true).maybeSingle();
+      if (ukazka) {
+        return new Response(
+          JSON.stringify({ error: "Ukázková zakázka – SMS se k ní neposílají.", code: "ukazka" }),
+          { status: 409, headers: jsonHeaders }
+        );
+      }
+    }
+
     // Nárok na modul SMS. Kontrola členství výš nestačí – schování modulu
     // v UI obejde každý, kdo si otevře vývojářské nástroje a zavolá tuhle
     // funkci přímo. Placený modul se proto ověřuje tady, na serveru.

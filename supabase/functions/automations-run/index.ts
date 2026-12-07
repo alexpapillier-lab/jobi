@@ -317,8 +317,10 @@ async function loadServiceCtx(svc: SupabaseClient, serviceId: string): Promise<S
   };
 }
 
+/** Zakázka pro pravidla. Ukázková zakázka (`ukazka`) se nevrací – automatizace
+ *  ji nikdy nesmí zpracovat (žádná SMS, e-mail ani změna stavu). */
 async function loadTicket(svc: SupabaseClient, ticketId: string): Promise<TicketRow | null> {
-  const { data, error } = await svc.from("tickets").select(TICKET_COLUMNS).eq("id", ticketId).maybeSingle();
+  const { data, error } = await svc.from("tickets").select(TICKET_COLUMNS).eq("id", ticketId).eq("ukazka", false).maybeSingle();
   if (error || !data) return null;
   return data as unknown as TicketRow;
 }
@@ -986,6 +988,7 @@ async function runStatusAgeRule(svc: SupabaseClient, ctx: ServiceCtx, rule: Rule
     .eq("service_id", ctx.serviceId)
     .eq("status", t.status_key)
     .is("deleted_at", null)
+    .eq("ukazka", false)
     .order("updated_at", { ascending: true })
     .limit(MAX_TICKETS_PER_RULE);
   if (error) {
@@ -1399,6 +1402,11 @@ async function handleImmediate(req: Request, svc: SupabaseClient, body: Record<s
   if (memErr || !membership) return json({ error: "Nejste členem tohoto servisu" }, 403);
 
   const ticket = await loadTicket(svc, ticketId);
+  if (!ticket) {
+    // Ukázková zakázka: pravidla se schválně nespouští, to není chyba.
+    const { data: ukazka } = await svc.from("tickets").select("id").eq("id", ticketId).eq("service_id", serviceId).eq("ukazka", true).maybeSingle();
+    if (ukazka) return json({ ok: true, ran: 0, skipped: 0, errors: 0, ukazka: true });
+  }
   if (!ticket || ticket.service_id !== serviceId) return json({ error: "Zakázka nenalezena" }, 404);
 
   /* Zakázka se načítá pod `service_role`, tedy mimo RLS – členství samo

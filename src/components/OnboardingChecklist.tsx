@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { loadServiceConfig, mergeServiceConfig, subscribeServiceConfig, type ServiceConfig } from "../lib/serviceSettingsSync";
 import { CheckIcon, XIcon } from "./icons";
@@ -102,28 +102,9 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
     return () => { cancelled = true; };
   }, [activeServiceId, config]);
 
-  /* Nový servis dostane ukázková data sám: prázdná aplikace nemá co ukázat
-     a průvodci by neměli na co ukazovat. Jen jednou (příznak demo_auto),
-     jen když servis ještě nemá žádnou zakázku ani ukázku. Smazání je
-     tlačítkem níž; po něm se ukázka znovu nezakládá. */
-  const autoDemoRef = useRef(false);
-  useEffect(() => {
-    if (!config || autoDemoRef.current) return;
-    if (config.demo_auto === true || config.demo_data || ticketCount > 0 || config.onboarding_hidden === true) return;
-    autoDemoRef.current = true;
-    void (async () => {
-      await mergeServiceConfig(activeServiceId, { demo_auto: true });
-      setDemoBezi(true);
-      const res = await vytvoritDemoData(activeServiceId);
-      setDemoBezi(false);
-      if (res.error) {
-        showToast(`Ukázková data se nepodařilo založit: ${res.error}`, "error");
-        return;
-      }
-      setMaDemo(true);
-      showToast(`Připravili jsme ukázkové zakázky, ceník a díly, ať máte na čem zkoušet. Smažete je jedním tlačítkem v Prvních krocích nebo v ${KDE_SMAZAT_UKAZKU}.`, "info");
-    })();
-  }, [config, ticketCount, activeServiceId]);
+  /* Ukázková data se zakládají jen na kliknutí (tlačítko níž), nikdy sama:
+     dřív je nový servis dostal automaticky (příznak demo_auto) a míchala se
+     mu do statistik a automatizací. Viz lib/demoData a tickets.ukazka. */
 
   const prepnoutDemo = useCallback(async () => {
     setDemoBezi(true);
@@ -134,7 +115,7 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
       return;
     }
     setMaDemo((p) => !p);
-    showToast(maDemo ? "Ukázková data smazána" : "Ukázková data přidána – najdete je v Zařízeních a v Zakázkách", "success");
+    showToast(maDemo ? "Ukázková data smazána" : "Ukázkové zakázky přidány – najdete je v Zakázkách. Nic se z nich neodešle ani nezapočítá.", "success");
     // Ceník i seznam zakázek se překreslí z realtime; sklad si načte své.
   }, [activeServiceId, maDemo]);
 
@@ -266,8 +247,8 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", borderTop: "1px solid var(--border)", paddingTop: 10 }}>
         <span style={{ fontSize: 12, color: "var(--muted)", flex: 1, minWidth: 180 }}>
           {maDemo
-            ? "Ukázkový ceník a zakázky jsou v aplikaci. Až si vše vyzkoušíte, smažte je jedním klikem."
-            : "Nechcete zkoušet na ostrých datech? Přidáme pár zařízení s cenami a několik vzorových zakázek."}
+            ? "Ukázkové zakázky jsou v aplikaci. Nic se z nich neodešle ani nezapočítá. Až si vše vyzkoušíte, smažte je jedním klikem."
+            : "Nechcete zkoušet na ostrých datech? Přidáme několik vzorových zakázek, ze kterých se nic neodešle ani nezapočítá."}
         </span>
         <button
           type="button"
