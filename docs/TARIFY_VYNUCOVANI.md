@@ -132,13 +132,21 @@ Proč se nic nezmění:
 
 ## Zbývající rizika
 
-- **Nová tabulka se `service_id`** v budoucí migraci bránu automaticky nedostane – při přidání tabulky zavolat stejný `create trigger trg_brana_zapisu`.
+- **Nová tabulka se `service_id`** v budoucí migraci bránu automaticky nedostane – při přidání tabulky zavolat stejný `create trigger trg_brana_zapisu`. Postup a kontrolní dotaz jsou v [MIGRATIONS_SAFETY.md](MIGRATIONS_SAFETY.md) (bod 5).
+- **Duplicitní SMS ze starého klienta:** desktop/web bez aktualizace neposílá klíč idempotence. Když Twilio neodpoví včas (aplikace dostane 504 „nejisté“) a uživatel klikne znovu, je to nový požadavek a SMS může odejít dvakrát – stejně jako před nasazením. Nová verze klienta posílá klíč a duplicitu nedovolí. Zmizí s rozšířením aktualizace; serverem to vynutit nejde, aniž by se starým klientům rozbilo odesílání.
 - **Nejisté SMS** (timeout Twilia) se počítají do stropu, i když možná neodešly – na stranu servisu nanejvýš pár segmentů.
 - **Výkon brány:** jeden dotaz na oprávnění na příkaz (cache v rámci příkazu). U hromadných importů zanedbatelné, sledovat po nasazení.
 - **Podpisy z portálu** (`signatures/…`) se k servisu nepřiřazují – v přehledu úložiště jako „mimo servisy“.
 - Stripe dál bez tolerance (beze změny, Stripe neaktivní).
 
-## Pořadí nasazení (čeká na schválení)
+## Nasazení 7. 12. 2026 (proběhlo)
+
+- Záloha `zaloha-db-20261207` (běh 47756273177, zkouška obnovy a porovnání s ostrou DB prošly).
+- Staging projekt zatím neexistuje (STAGING.md) – místo něj generálka obou migrací přímo na produkci v jedné transakci ukončené výjimkou (nic se neuložilo): nároky beze změny, zamčené jen 2 prošlé zkušební servisy, zápisy vlastníků a členů aktivních servisů prošly, root a service_role prošly, faktura → zaplaceno odemkne, storno zamkne, přepočet nic nemění.
+- `db push` obou migrací, 29 edge funkcí, main `56e6cf7` (web).
+- Po nasazení: 54/54 nároků beze změny, stejné ověření jako generálka, veřejný ceník a sklad odpovídají jako dřív.
+
+## Pořadí nasazení (archiv – schválený plán)
 
 0. **Záloha těsně před migrací.** Denní fyzická záloha Supabase (poslední 6. 12. 03:06, PITR vypnutý) a denní logická záloha v GitHubu (6. 12., 11 MB) existují. Před migrací navíc spustit ručně workflow „Záloha databáze“ (`gh workflow run backup-db.yml`) a počkat na úspěch, případně `scripts/backup-db.sh` (potřebuje heslo DB – spouští majitel).
 1. `supabase db push` – migrace `20261208100000_vynucovani_tarifu.sql` a `20261208110000_tarify_doplneni.sql` (každá v transakci; první má pojistku proti servisu nad limitem).

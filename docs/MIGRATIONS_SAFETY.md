@@ -51,6 +51,27 @@ ALTER TABLE public.tickets ADD COLUMN IF NOT EXISTS flag boolean DEFAULT false;
 - **Každá nová tabulka se `service_id`** patří do hradby přístupu (restriktivní
   politiky `<tabulka>_jen_zapnuty_servis` a `_jen_s_pristupem_*`, vzor
   `20260912130000_hradba_levneji_a_uplne.sql`) a nedostane granty pro `anon`.
+- **Každá nová tabulka se `service_id` potřebuje i zápisovou bránu tarifů**
+  (od 7. 12. 2026, `20261208110000_tarify_doplneni.sql`). Brána se automaticky
+  nepřidává – bez ní by šlo do nové tabulky zapisovat i v servisu, který je jen
+  pro čtení (konec předplatného, nad limitem, pozastavený člen). Do migrace:
+  ```sql
+  drop trigger if exists trg_brana_zapisu on public.<tabulka>;
+  create trigger trg_brana_zapisu
+    before insert or update or delete on public.<tabulka>
+    for each row execute function public._brana_zapisu();
+  ```
+  Výjimka jen pro tabulky, které píše výhradně server nebo majitel aplikace
+  (fakturace, nároky, provize, logy – pole `vynechat` v
+  `20261208110000_tarify_doplneni.sql`; novou výjimku zdůvodni v komentáři
+  své migrace). Kontrola:
+  `select c.relname from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attname = 'service_id'
+  where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and not exists
+  (select 1 from pg_trigger t where t.tgrelid = c.oid and t.tgname = 'trg_brana_zapisu');`
+  – výsledek smí obsahovat jen výjimky (7. 12. 2026: api_idempotency, api_read_hits,
+  chat_reads, error_logs, jobi_faktury, napoveda_dotazy, naroky_prevody, platby,
+  platby_nahlaseni, platby_nastaveni, provize_*, service_billing,
+  service_entitlements, sms_rezervace, statistiky_report_odeslani, uloziste_spotreba).
 - Po každé migraci s politikou spusť `scripts/rls-probe.sql` (3. kolo = člen omezený
   na pobočku) a přidej sondu pro novou tabulku.
 
