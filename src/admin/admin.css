@@ -482,6 +482,10 @@ a.ow-row:hover { background: var(--ow-hover); }
 /* ── Graf ─────────────────────────────────────────────────────────────── */
 .ow-graf { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; padding: 12px 14px 10px; }
 .ow-graf-osa-y { display: flex; flex-direction: column; justify-content: space-between; height: 120px; color: var(--ow-faint); font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; transform: translateY(-6px); }
+/* Jednotka nad osou Y (proud F – sjednocení s grafy Ekonomiky). */
+.ow-graf:has(.ow-graf-jednotka) { padding-top: 26px; }
+.ow-graf-osa-y { position: relative; }
+.ow-graf-jednotka { position: absolute; left: 0; top: -16px; white-space: nowrap; text-align: left; }
 .ow-graf-plocha { position: relative; min-width: 0; }
 .ow-graf-mrizka { position: absolute; inset: 0 0 auto 0; height: 120px; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
 .ow-graf-mrizka i { display: block; border-top: 1px dashed var(--ow-line-soft); }

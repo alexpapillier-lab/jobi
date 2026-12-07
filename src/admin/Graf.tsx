@@ -2,6 +2,8 @@
  * Sloupcový graf Owneru bez knihovny: osa Y s jednotkou, popisky dat na ose X,
  * tooltip s přesnou hodnotou a rozsahem dat (myš i klávesnice), značka
  * předchozího období a odlišení neúplného sloupce šrafou – ne jen barvou.
+ * Stejná pravidla jako GrafToku v Ekonomice: jednotka nad osou Y, „neúplné období“
+ * šrafou a v legendě, tooltip „období → hodnota s jednotkou“.
  */
 import { useState } from "react";
 import { cislo, zmena } from "./format";
@@ -55,10 +57,12 @@ export function Graf({ body, predtim, jednotka, mesicne = false, popisPredtim = 
   const a = aktivni !== null ? body[aktivni] : null;
   const ap = aktivni !== null && srovnani ? srovnani[aktivni] : null;
   const z = a && ap !== null ? zmena(a.hodnota, ap) : null;
+  const castecny = body.some((b) => b.castecny);
 
   return (
     <div className="ow-graf" onMouseLeave={() => setAktivni(null)}>
       <div className="ow-graf-osa-y" aria-hidden="true">
+        <span className="ow-graf-jednotka">{jednotka(max)}</span>
         <span>{cislo(max)}</span><span>{cislo(max / 2)}</span><span>0</span>
       </div>
       <div className="ow-graf-plocha">
@@ -78,7 +82,7 @@ export function Graf({ body, predtim, jednotka, mesicne = false, popisPredtim = 
         </div>
         {a && (
           <div className="ow-graf-tip" role="status" style={{ left: `${((aktivni! + 0.5) / body.length) * 100}%` }} data-strana={aktivni! > body.length / 2 ? "vlevo" : "vpravo"}>
-            <small>{rozsahBodu(a, mesicne)}{a.castecny ? " · neúplné" : ""}</small>
+            <small>{rozsahBodu(a, mesicne)}{a.castecny ? " · neúplné období" : ""}</small>
             <strong className="ow-num">{cislo(a.hodnota)} <span>{jednotka(a.hodnota)}</span></strong>
             {ap !== null && <small>{popisPredtim}: <span className="ow-num">{cislo(ap)}</span>{z && <> · <span className="ow-trend" data-smer={z.smer}>{z.text}</span></>}</small>}
           </div>
@@ -87,7 +91,12 @@ export function Graf({ body, predtim, jednotka, mesicne = false, popisPredtim = 
           {body.map((b, i) => <span key={b.od}>{(i % krokPopisku === 0 && body.length - 1 - i >= krokPopisku * 0.8) || i === body.length - 1 ? popisOsy(b, mesicne) : ""}</span>)}
         </div>
       </div>
-      {srovnani && <div className="ow-graf-legenda"><span><i data-druh="ted" />toto období</span><span><i data-druh="predtim" />{popisPredtim}</span><span><i data-druh="castecny" />neúplné období</span></div>}
+      {(srovnani || castecny) && (
+        <div className="ow-graf-legenda">
+          {srovnani && <><span><i data-druh="ted" />toto období</span><span><i data-druh="predtim" />{popisPredtim}</span></>}
+          {castecny && <span><i data-druh="castecny" />neúplné období</span>}
+        </div>
+      )}
     </div>
   );
 }

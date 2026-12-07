@@ -101,7 +101,7 @@ export function VolbaObdobi({ cesta, o }: { cesta: Cesta; o: Obdobi }) {
 /** Graf toku: příjmy × náklady (doložené + šrafované očekávané) a čára výsledku. Tooltip myší i klávesnicí. */
 export function GrafToku({ body, popisPrijmu, popisNakladu }: { body: readonly BodToku[]; popisPrijmu: string; popisNakladu: string }) {
   const [aktivni, setAktivni] = useState<number | null>(null);
-  const W = 720, H = 230, L = 46, T = 8, B = 22;
+  const W = 720, H = 230, L = 46, T = 18, B = 22;
   const ph = H - T - B, pw = W - L;
   const hodnoty = body.flatMap((b) => [b.prijmy, b.naklady + b.ocekavane, b.vysledek ?? 0]);
   const maxV = Math.max(1, ...hodnoty), minV = Math.min(0, ...hodnoty);
@@ -115,20 +115,23 @@ export function GrafToku({ body, popisPrijmu, popisNakladu }: { body: readonly B
   const vys = body.map((b, i) => (b.vysledek === null ? null : [L + sirka * i + sirka / 2, y(b.vysledek)] as const));
   const cesta = vys.reduce((s, p, i) => (p ? `${s}${s && vys[i - 1] ? " L" : " M"}${p[0].toFixed(1)},${p[1].toFixed(1)}` : s), "").trim();
   const a = aktivni !== null ? body[aktivni] : null;
+  const neuplny = body.some((b) => b.neuplny);
+  const chybiVysledek = body.some((b) => b.vysledek === null && !b.mimo);
   return (
     <div className="ek-graf" onMouseLeave={() => setAktivni(null)}>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`Graf ${body.length} měsíců: příjmy, náklady a výsledek`}>
         <defs><pattern id="ek-sraf" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="5" fill="currentColor" opacity="0.28" /></pattern></defs>
         <g className="mrizka">{cary.map((v) => <line key={v} x1={L} x2={W} y1={y(v)} y2={y(v)} />)}</g>
-        <g className="osa">{cary.map((v) => <text key={v} x={L - 8} y={y(v) + 4} textAnchor="end">{kcOsa(v)}</text>)}</g>
+        <g className="osa">{cary.map((v) => <text key={v} x={L - 8} y={y(v) + 4} textAnchor="end">{kcOsa(v)}</text>)}<text x={L - 8} y={8} textAnchor="end">Kč</text></g>
         <line className="nula" x1={L} x2={W} y1={y(0)} y2={y(0)} />
         {body.map((b, i) => {
           const x = L + sirka * i;
           const stred = x + sirka / 2;
           return (
             <g key={b.mesic} data-mimo={b.mimo ? "" : undefined}>
+              {b.neuplny && <rect className="neuplny" x={x + 1} y={T} width={sirka - 2} height={ph} rx={4} pointerEvents="none" style={{ color: "var(--text)" }} />}
               <rect className="sloupec-hit" x={x + 1} y={T} width={sirka - 2} height={ph} rx={4} data-aktivni={aktivni === i ? "" : undefined} tabIndex={0}
-                aria-label={`${nazevMesice(b.mesic)}: příjmy ${kc(b.prijmy)}, náklady ${kc(b.naklady)}${b.ocekavane ? `, očekávané ${kc(b.ocekavane)}` : ""}${b.vysledek !== null ? `, výsledek ${kc(b.vysledek)}` : ""}`}
+                aria-label={`${nazevMesice(b.mesic)}${b.neuplny ? " (neúplné období)" : ""}: příjmy ${kc(b.prijmy)}, náklady ${kc(b.naklady)}${b.ocekavane ? `, očekávané ${kc(b.ocekavane)}` : ""}${b.vysledek !== null ? `, výsledek ${kc(b.vysledek)}` : ", výsledek nedostupný"}`}
                 onMouseEnter={() => setAktivni(i)} onFocus={() => setAktivni(i)} onBlur={() => setAktivni(null)} />
               <rect className="prijem" x={stred - bw - 1} y={y(Math.max(0, b.prijmy))} width={bw} height={Math.max(0, y(0) - y(b.prijmy))} rx={2} pointerEvents="none" />
               <rect className="naklad" x={stred + 1} y={y(b.naklady)} width={bw} height={Math.max(0, y(0) - y(b.naklady))} rx={2} pointerEvents="none" />
@@ -142,15 +145,18 @@ export function GrafToku({ body, popisPrijmu, popisNakladu }: { body: readonly B
       </svg>
       {a && (
         <div className="ek-graf-tip" role="status" style={aktivni! > body.length / 2 ? { right: `${((body.length - aktivni!) / body.length) * 92}%` } : { left: `${(L / W) * 100 + ((aktivni! + 1) / body.length) * 92}%` }}>
-          <b>{nazevMesice(a.mesic)}{a.neuplny ? " · probíhá" : ""}</b>
+          <b>{nazevMesice(a.mesic)}{a.neuplny ? " · neúplné období" : ""}</b>
           <div><span><i style={{ background: "var(--ek-prijem)" }} />{popisPrijmu}</span>{kc(a.prijmy)}</div>
           <div><span><i style={{ background: "var(--ek-naklad)" }} />{popisNakladu}</span>{kc(a.naklady)}</div>
           {a.ocekavane > 0 && <div><span><i style={{ background: "var(--ek-sraf)" }} />očekávané</span>{kc(a.ocekavane)}</div>}
-          <div style={{ marginTop: 4, paddingTop: 4, borderTop: "1px solid var(--ow-line-soft)" }}><span>Výsledek</span><b style={{ margin: 0, color: a.vysledek !== null && a.vysledek < 0 ? "var(--ow-bad)" : undefined }}>{a.vysledek === null ? "–" : kc(a.vysledek)}</b></div>
+          <div style={{ marginTop: 4, paddingTop: 4, borderTop: "1px solid var(--ow-line-soft)" }}><span>Výsledek</span><b style={{ margin: 0, color: a.vysledek !== null && a.vysledek < 0 ? "var(--ow-bad)" : undefined }}>{a.vysledek === null ? "nedostupné" : kc(a.vysledek)}</b></div>
         </div>
       )}
       <div className="ek-legenda" style={{ padding: "6px 0 0" }}>
         <span><i data-druh="prijem" />{popisPrijmu}</span><span><i data-druh="naklad" />{popisNakladu}</span><span><i data-druh="ocekavany" />očekávané, nepotvrzené</span><span><i data-druh="vysledek" />výsledek</span>
+        {neuplny && <span><i data-druh="neuplny" />neúplné období</span>}
+        {body.some((b) => b.mimo) && <span><i data-druh="mimo" />mimo zvolené období, jen pro srovnání</span>}
+        {chybiVysledek && <span>výsledek chybí = nedostupná data</span>}
       </div>
     </div>
   );
