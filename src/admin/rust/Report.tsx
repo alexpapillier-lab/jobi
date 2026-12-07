@@ -21,6 +21,7 @@ import { spocitejObdobi, useEkonomikaObdobi } from "../ekonomika/vypocet";
 import { Info } from "../ekonomika/prvky";
 import { klicMiry, prehledZdravi, reportCsv, reportMarkdown, sestavReport, type VstupReportu } from "./model";
 import { hraniceMesicu, mesicTed, nactiAdopciMesicne, nactiAktivitu, nactiChyby, stahni, zacatekMesice, useNacteni } from "./data";
+import { useVstupCrm } from "../crm/proAnalytiku";
 import { useZdravi } from "./zdraviData";
 
 const JE_MESIC = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -46,7 +47,8 @@ export function Report({ cesta, souhrny, data, kontext }: { cesta: Cesta; souhrn
   const aktPred = useNacteni(hodina ? `rust:aktivita:${predM}:${predM}:${hodina}` : null, () => nactiAktivitu(hp.od, hp.do));
   const adopce = useNacteni(hodina && ids.length ? `rust:adopce-report:${predM}:${ids.length}:${hodina}` : null, () => nactiAdopciMesicne(zacatekMesice(predM), ids));
   const chyby = useNacteni(hodina ? `rust:chyby:${mesic}:${mesic}:${hodina}` : null, () => nactiChyby(h.od, h.do));
-  const z = useZdravi(souhrny, data, kontext);
+  const crm = useVstupCrm();
+  const z = useZdravi(souhrny, data, kontext, crm);
 
   const report = useMemo(() => {
     const ekHotovo = !!(stav.fin.data && stav.ek.data) || !!(stav.fin.chyba || stav.ek.chyba);
@@ -66,7 +68,10 @@ export function Report({ cesta, souhrny, data, kontext }: { cesta: Cesta; souhrn
       const x = chybyMap.get(c.kod) ?? { pocet: 0, servisy: new Set() }; x.pocet += c.pocet; x.servisy.add(c.serviceId); chybyMap.set(c.kod, x);
     }
     const zd = z.vysledek ? prehledZdravi(z.vysledek) : null;
-    const prilezitosti = z.vysledek ? z.vysledek.flatMap((x) => x.signaly.filter((g) => g.id === "zkusebni-konci" || g.oblast === "kapacita").map((g) => ({ nazev: x.servis.nazev, pozn: `${g.nazev}: ${g.duvod}` }))).slice(0, 15) : null;
+    const nazevServisu = new Map(souhrny.map((x) => [x.id, x.nazev]));
+    const zCrm = (crm?.prilezitosti ?? []).map((p) => ({ nazev: p.serviceId ? `${nazevServisu.get(p.serviceId) ?? "Servis"} – ${p.nazev}` : p.nazev, pozn: `CRM, ${p.stav}${p.hodnota ? ` · potenciál +${p.hodnota.toLocaleString("cs-CZ")} Kč/měs. (není v MRR)` : ""}` }));
+    const zeSignalu = z.vysledek ? z.vysledek.flatMap((x) => x.signaly.filter((g) => g.id === "zkusebni-konci" || g.oblast === "kapacita").map((g) => ({ nazev: x.servis.nazev, pozn: `${g.nazev}: ${g.duvod}` }))) : null;
+    const prilezitosti = zeSignalu === null && !crm ? null : [...zCrm, ...(zeSignalu ?? [])].slice(0, 25);
     const zalozenoVMesici = z.milniky ? [...z.milniky.values()].filter((m) => m.zalozen?.slice(0, 7) === mesic && souhrny.some((s) => s.id === m.serviceId && s.obchod !== "interni" && s.obchod !== "testovaci")).length : null;
     const v: VstupReportu = {
       obdobi: { nazev: nazevMesice(mesic), mesic, obsahujeDnes: h.obsahujeDnes },
@@ -83,10 +88,10 @@ export function Report({ cesta, souhrny, data, kontext }: { cesta: Cesta; souhrn
       chyby: chyby.data ? { celkem: chybCelkem, servisu: chybServisy.size, top: [...chybyMap.entries()].sort((a, b) => b[1].pocet - a[1].pocet).slice(0, 5).map(([kod, x]) => ({ kod, pocet: x.pocet, servisu: x.servisy.size })) } : null,
       pozornost: zd ? zd.pozornost.slice(0, 20).map((x) => { const g = x.signaly.find((s) => s.vaha !== "info")!; return { id: x.servis.id, nazev: x.servis.nazev, duvod: `${g.nazev} – ${g.duvod}${x.signaly.filter((s) => s.vaha !== "info").length > 1 ? ` (+${x.signaly.filter((s) => s.vaha !== "info").length - 1})` : ""}` }; }) : null,
       prilezitosti,
-      crmPripojeno: false,
+      crmPripojeno: !!crm,
     };
     return sestavReport(v);
-  }, [stav.fin.data, stav.ek.data, stav.fin.chyba, stav.ek.chyba, akt.data, akt.nacitam, aktPred.data, aktPred.nacitam, adopce.data, adopce.nacitam, chyby.data, chyby.nacitam, z.vysledek, z.milniky, z.nacitam, data, o, pred, dnes, mesic, predM, mnozina, h.obsahujeDnes, obchodni, souhrny]);
+  }, [stav.fin.data, stav.ek.data, stav.fin.chyba, stav.ek.chyba, akt.data, akt.nacitam, aktPred.data, aktPred.nacitam, adopce.data, adopce.nacitam, chyby.data, chyby.nacitam, z.vysledek, z.milniky, z.nacitam, data, o, pred, dnes, mesic, predM, mnozina, h.obsahujeDnes, obchodni, souhrny, crm]);
 
   const posun = (k: number) => { const n = posunMesic(mesic, k); nastavParametry(cesta, { k: n === posunMesic(tento, -1) ? null : n }); };
   const soubor = `jobi-report-${mesic}`;

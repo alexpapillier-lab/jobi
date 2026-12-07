@@ -68,6 +68,7 @@ export const ZALOZKY_SERVISU = [
   { id: "moduly", nazev: "Předplatné a moduly" },
   { id: "tym", nazev: "Tým a integrace" },
   { id: "analytika", nazev: "Aktivita" },
+  { id: "diagnostika", nazev: "Diagnostika" },
 ] as const;
 
 /** Starší adresy záložek (odkazy a záložky v prohlížeči fungují dál). */

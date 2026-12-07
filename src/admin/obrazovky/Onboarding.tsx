@@ -12,11 +12,13 @@ import { Prazdno, Skelet } from "../ui";
 import { onboardingKroky } from "../../lib/onboardingKroky";
 import { useOnboardingVsech } from "../analytika/hooky";
 import { Konverze } from "../rust/Konverze";
+import { useVstupCrm } from "../crm/proAnalytiku";
 
 const POVINNE = ["firma", "zkratka", "kontakt"];
 
 export function Onboarding({ souhrny, data }: { souhrny: SouhrnServisu[]; data: AdminData }) {
   const o = useOnboardingVsech(!!data.nacteno);
+  const crm = useVstupCrm();
   const servisy = useMemo(() => souhrny.filter((s) => s.obchodni), [souhrny]);
   const vyhodnoceni = useMemo(() => {
     if (!o.data) return null;
@@ -66,7 +68,7 @@ export function Onboarding({ souhrny, data }: { souhrny: SouhrnServisu[]; data: 
             </a>
           ))}
       </section>
-      <Konverze souhrny={souhrny} data={data} />
+      <Konverze souhrny={souhrny} data={data} crm={crm} />
     </>
   );
 }

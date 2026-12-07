@@ -19,7 +19,7 @@ import { Faktury } from "./obrazovky/Faktury";
 import { Live } from "./obrazovky/Live";
 import { Adopce } from "./obrazovky/Adopce";
 import { Onboarding } from "./obrazovky/Onboarding";
-import { Zdravi } from "./rust/Zdravi";
+import { ZdraviSCrm } from "./crm/proAnalytikuUi";
 import { Porovnani } from "./rust/Porovnani";
 import { Feedback } from "./rust/Feedback";
 import { Oznameni } from "./rust/Oznameni";
@@ -133,7 +133,7 @@ function Owner() {
   else if (cesta.sekce === "analytika" && cesta.cast === "adopce") obsah = <Adopce cesta={cesta} souhrny={souhrny} data={data} kontext={kontext} />;
   else if (cesta.sekce === "analytika" && cesta.cast === "onboarding") obsah = <Onboarding souhrny={souhrny} data={data} />;
   else if (cesta.sekce === "analytika" && RUST.has(cesta.cast ?? "") && jeDemo()) obsah = <div className="ow-box"><Prazdno nadpis="V ukázkovém režimu nedostupné">Tahle obrazovka počítá ze serverových agregací nad ostrými daty, ukázková data je nemají.</Prazdno></div>;
-  else if (cesta.sekce === "analytika" && cesta.cast === "zdravi") obsah = <Zdravi cesta={cesta} souhrny={souhrny} data={data} kontext={kontext} />;
+  else if (cesta.sekce === "analytika" && cesta.cast === "zdravi") obsah = <ZdraviSCrm cesta={cesta} souhrny={souhrny} data={data} kontext={kontext} />;
   else if (cesta.sekce === "analytika" && cesta.cast === "porovnani") obsah = <Porovnani cesta={cesta} souhrny={souhrny} data={data} />;
   else if (cesta.sekce === "analytika" && cesta.cast === "feedback") obsah = <Feedback cesta={cesta} souhrny={souhrny} data={data} />;
   else if (cesta.sekce === "analytika" && cesta.cast === "oznameni") obsah = <Oznameni cesta={cesta} souhrny={souhrny} data={data} />;

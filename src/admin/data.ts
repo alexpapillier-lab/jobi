@@ -92,7 +92,8 @@ export function useAdminData(zapnuto: boolean): AdminData & { obnov: () => Promi
 
   const obnov = useCallback(async () => {
     const demo = demoData();
-    if (demo) { setData(demo); return; }
+    // Odložit o mikroúlohu: obnov() se volá i z efektu a synchronní setState v něm vadí.
+    if (demo) { await Promise.resolve(); setData(demo); return; }
     if (!supabase) return;
     const client = supabase;
     setData((d) => ({ ...d, nacitam: true }));
@@ -137,6 +138,8 @@ export function useAdminData(zapnuto: boolean): AdminData & { obnov: () => Promi
     setData({ servisy, naroky, platby, chyby, sms, fakturace, zakazky, pobocek, selhalo, nacteno: new Date(), nacitam: false });
   }, []);
 
+  // obnov() nastavuje stav až po await (načtení dat), ne synchronně v efektu.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (zapnuto) void obnov(); }, [zapnuto, obnov]);
 
   return { ...data, obnov };
@@ -169,8 +172,9 @@ export function useDetailServisu(id: string): DetailData {
       if (p?.zaplacenoAt) platby[p.obdobi] = p.cenaMesicne;
       // Stejné pravidlo jako ukázková analytika: SMS posílá jen servis s nárokem.
       const smsNarok = d.naroky.some((n) => n.service_id === id && n.module === "sms" && n.active);
-      setStav({ id, data: { platby, spotreba: { smsSegmenty: smsNarok ? zak.length * 2 : 0, smsLimit: smsNarok ? 500 : null, smsZapnuto: smsNarok, bajtu: zak.length * 3_400_000 }, zalozen: new Date(Date.now() - (40 + (parseInt(id.slice(-3), 16) % 700)) * 86_400_000).toISOString(), nacitam: false } });
-      return;
+      const data: DetailData = { platby, spotreba: { smsSegmenty: smsNarok ? zak.length * 2 : 0, smsLimit: smsNarok ? 500 : null, smsZapnuto: smsNarok, bajtu: zak.length * 3_400_000 }, zalozen: new Date(Date.now() - (40 + (parseInt(id.slice(-3), 16) % 700)) * 86_400_000).toISOString(), nacitam: false };
+      void Promise.resolve().then(() => { if (zije) setStav({ id, data }); });
+      return () => { zije = false; };
     }
     if (!supabase) return;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- tabulky a RPC mimo generované typy

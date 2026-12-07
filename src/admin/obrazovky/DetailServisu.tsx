@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from "react";
 import { POPIS_STAVU, obdobiZData } from "../../lib/platbyServisu";
 import { nazevTarifu } from "../../lib/cenik";
 import { NAZEV_AKTIVITY, NAZEV_OBCHODU, TON_AKTIVITY, TON_OBCHODU, TON_PLATBY, seskupChyby, type SouhrnServisu } from "../prehled";
+import { DiagnostikaServisu } from "../provoz/DiagnostikaServisu";
 import { ZALOZKY_SERVISU, nastavParametry, sestavHash, type Cesta } from "../smerovani";
 import { AnalytikaServisu } from "./AnalytikaServisu";
 import { useAnalytikaServisu } from "../analytika/hooky";
@@ -141,6 +142,7 @@ export function DetailServisu({ id, zalozka, souhrn, data, servisy, obnov, cesta
       {zalozka === "moduly" ? <PredplatneModuly id={id} nazev={souhrn.nazev} sprava={sprava} funkce={an.data?.funkce ?? null} vyuzitiSms={d.spotreba?.smsSegmenty ?? null} dialog={dialog} nastavDialog={nastavDialog} ted={ted} />
         : zalozka === "tym" ? <TymIntegrace id={id} nazev={souhrn.nazev} sprava={sprava} servisy={servisy} obnovVse={obnovVse} dialog={dialog} nastavDialog={nastavDialog} ted={ted} />
         : zalozka === "analytika" ? <AnalytikaServisu id={id} s={souhrn} data={data} cesta={cesta} kontext={kontext} />
+        : zalozka === "diagnostika" ? <DiagnostikaServisu serviceId={id} />
         : <>
           <Profil id={id} s={souhrn} data={data} d={d} sprava={sprava} an={an} slotProps={slotProps} ted={ted} />
           {sprava.demo ? null : (
