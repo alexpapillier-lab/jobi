@@ -94,6 +94,9 @@ test("odpověď neobsahuje nic z vnitřku servisu", async ({ request }) => {
     "handoffMethod",
     "intakeSignatureUrl",
     "intakeSignedAt",
+    // Přesuny mezi pobočkami (b6e0bbb, #28): jen pevná věta, nikdy interní
+    // poznámka ani název pobočky – hlídá to kontrola hodnoty níž.
+    "locationNote",
     "performedRepairs",
     "photos",
     "photosBefore",
@@ -102,6 +105,7 @@ test("odpověď neobsahuje nic z vnitřku servisu", async ({ request }) => {
     "status",
     "totalPrice",
   ]);
+  expect([null, "Zařízení je v opravně. K vyzvednutí bude na pobočce, kde jste ho předali."]).toContain(data.ticket.locationNote);
 
   // A totéž po hodnotách: jméno zákazníka, telefon ani sériové číslo tam
   // nesmí být ani schované v nějakém poli, kterého si nikdo nevšiml.
