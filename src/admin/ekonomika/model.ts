@@ -10,6 +10,7 @@
  * Nejde o účetní ani daňový výsledek. Odhad se nikdy neukazuje jako přesná částka.
  */
 import { jePoSplatnosti, posunMesic, type Mesic, type Povinnost } from "../finance/model";
+import { csvBunka } from "../csv";
 
 export type { Mesic };
 
@@ -672,7 +673,7 @@ export function scenar(a: { servisu: number; prumernaCena: number; variabilniNaS
 /** CSV nákladů (středník, UTF-8 s BOM pro Excel). */
 export function csvNakladu(naklady: readonly Naklad[], kat: ReadonlyMap<string, string>, dod: ReadonlyMap<string, string>, servisy: ReadonlyMap<string, string>): string {
   const h = ["Název", "Dodavatel", "Kategorie", "Stav", "Druh", "Částka", "Měna", "Částka Kč", "Kurz", "Zdroj kurzu", "Datum kurzu", "Doklad přijat", "Uhrazeno", "Období od", "Období do", "Rozpočítat", "Servis", "DPH režim", "Sazba DPH", "Poznámka"];
-  const e = (v: unknown) => { const s = v === null || v === undefined ? "" : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const e = (v: unknown) => csvBunka(v);
   const num = (v: number | null) => (v === null ? "" : String(v).replace(".", ","));
   const r = naklady.map((n) => [n.nazev, n.dodavatelId ? dod.get(n.dodavatelId) : "", kat.get(n.kategorieId), POPIS_STAVU_NAKLADU[n.stav], n.druh === "pravidelny" ? "pravidelný" : "jednorázový", num(n.castka), n.mena, num(n.castkaCzk), num(n.kurz), n.kurzZdroj ? POPIS_KURZU[n.kurzZdroj] : "", n.kurzDatum, n.dokladPrijat, n.uhrazeno, n.obdobiOd, n.obdobiDo, n.rozpocitat ? "ano" : "ne", n.serviceId ? servisy.get(n.serviceId) ?? n.serviceId : "", POPIS_DPH[n.dphRezim], num(n.dphSazba), n.poznamka].map(e).join(";"));
   return `\uFEFF${[h.join(";"), ...r].join("\r\n")}`;
