@@ -13,7 +13,7 @@
  * Každá z nich sama ověřuje majitele Jobi (ROOT_OWNER_ID / je_root_owner).
  *
  * Audit: Owner Audit Trail (owner_audit) dodá proud A. Místo, kde se má
- * volat, je `zapisAudit` – dnes nic nezapisuje (viz docs/owner2/proud-B.md).
+ * volat, je `zapisAudit` – zapisuje do Owner Audit Trail přes `owner_audit_zapis`.
  * Tajemství (klíč DPD, tokeny pozvánek) se do auditu ani logu nikdy nepředávají.
  */
 import { supabase, supabaseAnonKey, supabaseFetch, supabaseUrl } from "../../lib/supabaseClient";
@@ -93,9 +93,14 @@ export async function nactiPredplatne(serviceId: string): Promise<{ predplatne: 
 // ── Zápisy ──────────────────────────────────────────────────────────────
 
 /** Místo pro Owner Audit Trail (proud A). Do té doby nic nezapisuje. */
-export function zapisAudit(_u: { serviceId: string; typ: string; pred?: unknown; po?: unknown; duvod?: string | null }): void {
-  // Záměrně prázdné: vlastní auditní tabulku proud B nevytváří. Až bude
-  // public.owner_audit_zapis(…), zavolá se odsud (viz docs/owner2/proud-B.md).
+export function zapisAudit(u: { serviceId: string; typ: string; pred?: unknown; po?: unknown; duvod?: string | null }): void {
+  // Owner Audit Trail (migrace 20261221120000_owner_audit_spravy): jen root, tajemství se
+  // odstraní na serveru. Fire-and-forget – chyba auditu (např. migrace ještě není na
+  // serveru) nesmí zablokovat akci, která už proběhla.
+  if (!supabase) return;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- RPC mimo generované typy
+  void (supabase as any).rpc("owner_audit_zapis", { p_service_id: u.serviceId, p_typ: u.typ, p_pred: u.pred ?? null, p_po: u.po ?? null, p_duvod: u.duvod ?? null })
+    .then(() => undefined, () => undefined);
 }
 
 export async function zmenNarok(telo: Record<string, unknown>): Promise<{ vLimitu?: boolean }> {
