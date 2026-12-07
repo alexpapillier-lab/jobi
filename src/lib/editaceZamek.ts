@@ -60,6 +60,7 @@ export const POLE_ZAKAZKY: readonly PoleZakazky[] = [
   { popisek: "stav zařízení", klice: ["deviceCondition"], sloupce: ["device_condition"] },
   { popisek: "příslušenství", klice: ["deviceAccessories"], sloupce: ["device_accessories"] },
   { popisek: "poznámka k zařízení", klice: ["deviceNote"], sloupce: ["device_note"] },
+  { popisek: "typ a údaje zařízení", klice: ["deviceType", "deviceFields"], sloupce: ["device_type", "device_fields"] },
   {
     popisek: "záruka",
     klice: ["warrantyClaim", "purchaseDate", "purchaseProof"],

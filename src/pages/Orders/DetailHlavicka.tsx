@@ -163,6 +163,9 @@ export function DetailHlavicka({
   setDeleteDialogOpen,
   handleCloseDetail,
 }: Props) {
+  /* Ukázková zakázka z Prvních kroků: SMS, platba ani faktura se u ní
+     nenabízí – databáze by je stejně odmítla (tickets.ukazka). */
+  const ukazka = !detailedClaim && !!(detailedTicket?.ukazka ?? otevrenaZeSeznamu?.ukazka);
   return (
     <div style={{ flex: "0 0 auto", display: "flex", flexDirection: isNarrow ? "column" : "row", justifyContent: "space-between", gap: isNarrow ? 10 : 12, alignItems: isNarrow ? "stretch" : "flex-start", zIndex: 5, background: "var(--panel)", padding: 18, paddingBottom: 12, borderBottom: "1px solid var(--border)" }}>
       <div style={{ minWidth: 0, paddingRight: 44 }}>
@@ -172,6 +175,14 @@ export function DetailHlavicka({
           {detailedClaim ? detailedClaim.code : (otevrenaZeSeznamu?.code ?? "—")}
           <CopyButton value={detailedClaim ? detailedClaim.code : otevrenaZeSeznamu?.code} label={detailedClaim ? "číslo reklamace" : "číslo zakázky"} size={14} />
           {detailedClaim && <span style={{ fontSize: 12, padding: "4px 10px", borderRadius: 8, background: "linear-gradient(180deg, rgba(20,184,166,0.4) 0%, rgba(15,118,110,0.3) 100%)", color: "#134e4a", fontWeight: 800, border: "1px solid rgba(13,148,136,0.5)", boxShadow: "0 1px 3px rgba(0,0,0,0.08)" }}>Reklamace</span>}
+          {ukazka && (
+            <span
+              title="Ukázková zakázka na vyzkoušení. Nic se z ní neodešle (SMS, e-mail), nezapočítá do statistik ani nevyfakturuje. Smažete ji v Prvních krocích."
+              style={{ fontSize: 12, padding: "4px 10px", borderRadius: 8, background: "var(--panel-2, rgba(234,179,8,0.15))", color: "var(--text)", fontWeight: 800, border: "1px dashed var(--border)" }}
+            >
+              Ukázka
+            </span>
+          )}
           {/* Stav přímo v hlavičce – pilulka je zároveň přepínač stavu. */}
           {detailedClaim && !isEditingClaim && (
             detailedClaim.converted_ticket_id || detailedClaim.status === STAV_PREVEDENO ? (
@@ -413,7 +424,7 @@ export function DetailHlavicka({
               Upravit
             </Button>
 
-            {detailedTicket && pokladna && activeServiceId && (
+            {detailedTicket && !ukazka && pokladna && activeServiceId && (
               <ZaplatitZakazku
                 ticketId={detailedTicket.id}
                 serviceId={activeServiceId}
@@ -463,7 +474,7 @@ export function DetailHlavicka({
               />
             )}
 
-            {detailedTicket && smsAvailable && (
+            {detailedTicket && !ukazka && smsAvailable && (
               <Button variant="soft"
                 onClick={() => { setSmsPanelOpen(true); }} style={{ position: "relative" }}
                 title="SMS chat se zákazníkem"
@@ -496,7 +507,7 @@ export function DetailHlavicka({
               </Button>
             )}
 
-            {detailedTicket && (onCreateInvoice || onOpenInvoice) && (() => {
+            {detailedTicket && !ukazka && (onCreateInvoice || onOpenInvoice) && (() => {
               const existingInvoiceId = invoiceIdByTicketId[detailedTicket.id];
               return existingInvoiceId && onOpenInvoice ? (
                 <Button

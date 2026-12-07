@@ -46,3 +46,68 @@ export function setDeviceOptions(options: Partial<DeviceOptions>): void {
 export function getDefaultDeviceOptions(): DeviceOptions {
   return { ...DEFAULT_OPTIONS };
 }
+
+/**
+ * Sjednocení seznamů bez duplicit (bez ohledu na velikost písmen), pořadí:
+ * nejdřív první seznam, pak co v něm chybí z druhého.
+ */
+export function sjednotMoznosti(a: Partial<DeviceOptions> | null | undefined, b: Partial<DeviceOptions> | null | undefined): DeviceOptions {
+  const spoj = (x?: unknown, y?: unknown) => {
+    const vysledek: string[] = [];
+    const videno = new Set<string>();
+    for (const s of [...(Array.isArray(x) ? x : []), ...(Array.isArray(y) ? y : [])]) {
+      if (typeof s !== "string" || !s.trim()) continue;
+      const k = s.trim().toLocaleLowerCase("cs");
+      if (videno.has(k)) continue;
+      videno.add(k);
+      vysledek.push(s.trim());
+    }
+    return vysledek;
+  };
+  return {
+    deviceConditions: spoj(a?.deviceConditions, b?.deviceConditions),
+    deviceAccessories: spoj(a?.deviceAccessories, b?.deviceAccessories),
+  };
+}
+
+const KLIC_PRESUNUTO = (serviceId: string) => `jobsheet_device_options_presunuto_${serviceId}`;
+
+/**
+ * Jednorázový přesun seznamů z tohoto počítače do nastavení servisu (E2).
+ *
+ * Dřív žily seznamy jen v localStorage a do configu se dostaly, až když
+ * někdo otevřel jejich sekci v Nastavení – a to místní seznam přepsalo.
+ * Teď se při prvním načtení servisu na tomhle počítači sjednotí: co je
+ * jen tady, přibude do servisu, nic se neztratí. Potom je zdrojem pravdy
+ * config (smazání v Nastavení se už místním seznamem nevrátí).
+ *
+ * Vrací sjednocený seznam, který má aplikace hned použít. `uloz` dostane
+ * patch configu jen tehdy, když místní seznam něco přidal; když uložení
+ * selže (člověk bez práva měnit nastavení), přesun se zkusí příště znovu.
+ */
+export async function presunMistniMoznosti(
+  serviceId: string,
+  config: Record<string, unknown> | null | undefined,
+  uloz: (patch: { deviceOptions: DeviceOptions }) => Promise<{ error?: string }>,
+): Promise<DeviceOptions> {
+  const vzdalene = sjednotMoznosti((config?.deviceOptions ?? null) as Partial<DeviceOptions> | null, null);
+  let presunuto = false;
+  try {
+    presunuto = localStorage.getItem(KLIC_PRESUNUTO(serviceId)) === "1";
+  } catch {
+    presunuto = true;
+  }
+  if (presunuto) return vzdalene;
+  const mistni = getDeviceOptions();
+  const spojene = sjednotMoznosti(vzdalene, mistni);
+  const pribylo = spojene.deviceConditions.length !== vzdalene.deviceConditions.length
+    || spojene.deviceAccessories.length !== vzdalene.deviceAccessories.length;
+  if (pribylo) {
+    const r = await uloz({ deviceOptions: spojene });
+    if (r.error) return spojene; // uvidí je aspoň tenhle počítač, uloží se příště
+  }
+  try {
+    localStorage.setItem(KLIC_PRESUNUTO(serviceId), "1");
+  } catch { /* soukromý režim – zkusí se příště */ }
+  return spojene;
+}

@@ -77,6 +77,11 @@
   <div class="wrap">
     <h1>Nápověda</h1>
     <p class="lead">Návody k&nbsp;tomu, co v&nbsp;jobi budete dělat každý den. U&nbsp;většiny je i&nbsp;interaktivní průvodce přímo v&nbsp;aplikaci.</p>
+    <form role="search" action="/napoveda" method="get" style="margin-top:20px;max-width:640px">
+      <label for="napoveda-hledani" class="mono">Hledat v&nbsp;nápovědě</label>
+      <input id="napoveda-hledani" name="q" type="search" autocomplete="off" placeholder="Např. faktura, tisk, SMS, pozvat kolegu" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:12px 14px;font:inherit;font-size:16px;border:1px solid currentColor;border-radius:10px;background:transparent;color:inherit">
+    </form>
+    <div id="napoveda-vysledky" class="prose" aria-live="polite" style="max-width:640px;margin-top:12px"></div>
   </div>
 </header>
 
@@ -88,15 +93,21 @@
         <ol>
           <li><a href="#prvni-kroky"><span class="n">01</span><span>První kroky</span></a></li>
           <li><a href="#zakazky"><span class="n">02</span><span>Zakázky</span></a></li>
-          <li><a href="#nabidky"><span class="n">03</span><span>Cenové nabídky a portál</span></a></li>
-          <li><a href="#automatizace"><span class="n">04</span><span>Stavy a automatizace</span></a></li>
-          <li><a href="#sms-a-emaily"><span class="n">05</span><span>SMS a e-maily</span></a></li>
-          <li><a href="#faktury-a-pokladna"><span class="n">06</span><span>Faktury a pokladna</span></a></li>
-          <li><a href="#sklad"><span class="n">07</span><span>Sklad a náhradní díly</span></a></li>
-          <li><a href="#tym"><span class="n">08</span><span>Zaměstnanci a oprávnění</span></a></li>
-          <li><a href="#dokumenty"><span class="n">09</span><span>Dokumenty a JobiDocs</span></a></li>
-          <li><a href="#jobi-web"><span class="n">10</span><span>Jobi Web a rezervace</span></a></li>
-          <li><a href="#predplatne"><span class="n">11</span><span>Předplatné, tarify a doplňky</span></a></li>
+          <li><a href="#zakaznici"><span class="n">03</span><span>Zákazníci</span></a></li>
+          <li><a href="#procesy"><span class="n">04</span><span>Nastavení servisních procesů</span></a></li>
+          <li><a href="#nabidky"><span class="n">05</span><span>Cenové nabídky a portál</span></a></li>
+          <li><a href="#automatizace"><span class="n">06</span><span>Stavy a automatizace</span></a></li>
+          <li><a href="#sms-a-emaily"><span class="n">07</span><span>SMS a e-maily</span></a></li>
+          <li><a href="#faktury-a-pokladna"><span class="n">08</span><span>Faktury a pokladna</span></a></li>
+          <li><a href="#sklad"><span class="n">09</span><span>Sklad a náhradní díly</span></a></li>
+          <li><a href="#tym"><span class="n">10</span><span>Zaměstnanci a oprávnění</span></a></li>
+          <li><a href="#pobocky"><span class="n">11</span><span>Pobočky</span></a></li>
+          <li><a href="#dokumenty"><span class="n">12</span><span>Dokumenty a JobiDocs</span></a></li>
+          <li><a href="#portal"><span class="n">13</span><span>Zákaznický portál</span></a></li>
+          <li><a href="#jobi-web"><span class="n">14</span><span>Jobi Web a rezervace</span></a></li>
+          <li><a href="#api-a-ucetnictvi"><span class="n">15</span><span>API a účetní integrace</span></a></li>
+          <li><a href="#predplatne"><span class="n">16</span><span>Předplatné, tarify a doplňky</span></a></li>
+          <li><a href="#problemy"><span class="n">17</span><span>Nejčastější problémy</span></a></li>
         </ol>
       </nav>
     </div>
@@ -112,6 +123,18 @@
 <ul>
 <li><a href="/napoveda/dalsi-moduly"><b>Reklamace, pokladna, zásilky a týmový chat</b></a> – Reklamace, pokladna s&nbsp;denní uzávěrkou, zásilky mezi pobočkami s&nbsp;DPD a&nbsp;týmový chat.</li>
 <li><a href="/napoveda/prijem-zakazky"><b>Příjem a zpracování zakázky</b></a> – Nová zakázka, zařízení, řádek kroků, hodinová práce, kontrola po opravě, náhradní zařízení a&nbsp;povinná pole.</li>
+</ul>
+<h2 id="zakaznici">Zákazníci</h2>
+<p>Evidence zákazníků, historie a&nbsp;import.</p>
+<ul>
+<li><a href="/napoveda/zakaznici"><b>Zákazníci – adresář, historie a import</b></a> – Jak vzniká karta zákazníka, úpravy s&nbsp;historií, všechny jeho zakázky, zákazníci v&nbsp;kontaktech telefonu, import z&nbsp;CSV a&nbsp;anonymizace.</li>
+</ul>
+<h2 id="procesy">Nastavení servisních procesů</h2>
+<p>Jak si jobi přizpůsobit vašemu provozu.</p>
+<ul>
+<li><a href="/napoveda/nastaveni-procesu"><b>Přizpůsobení zakázek vašemu provozu</b></a> – Povinná pole, sekce detailu, technik, slevy, hodinová práce, kontrola po opravě, náhradní zařízení, záruka a&nbsp;koš smazaných zakázek.</li>
+<li><a href="/napoveda/pripominky-servisu"><b>Připomínky pravidelného servisu</b></a> – Připomeňte zákazníkovi SMS nebo e-mailem příští servis zařízení – za rok, za půl roku nebo k&nbsp;přesnému datu.</li>
+<li><a href="/napoveda/typy-zarizeni"><b>Obory, typy zařízení a vlastní pole</b></a> – Obor servisu přednastaví stavy a&nbsp;typy zařízení. U&nbsp;typu si nastavíte vlastní pole, třeba číslo rámu, chybový kód nebo motohodiny.</li>
 </ul>
 <h2 id="nabidky">Cenové nabídky a portál</h2>
 <p>Nabídka, schválení zákazníkem a&nbsp;zákaznický portál.</p>
@@ -143,20 +166,40 @@
 <ul>
 <li><a href="/napoveda/tym-a-pobocky"><b>Tým, oprávnění a pobočky</b></a> – Pozvání kolegů, role a&nbsp;práva, přístup k&nbsp;pobočkám a&nbsp;tarify podle počtu uživatelů.</li>
 </ul>
+<h2 id="pobocky">Pobočky</h2>
+<p>Více provozoven, zásilky mezi nimi.</p>
+<ul>
+<li><a href="/napoveda/pobocky-a-zasilky"><b>Pobočky a zásilky mezi nimi</b></a> – Více provozoven v&nbsp;jednom servisu, přepínání poboček, přístup kolegů a&nbsp;zásilky zakázek mezi pobočkami s&nbsp;předávacím protokolem.</li>
+</ul>
 <h2 id="dokumenty">Dokumenty a JobiDocs</h2>
 <p>Tisk zakázkových listů, protokolů a&nbsp;faktur.</p>
 <ul>
 <li><a href="/napoveda/tisk-dokumentu"><b>Tisk dokumentů a JobiDocs</b></a> – Které dokumenty jobi umí, tisk z&nbsp;prohlížeče a&nbsp;tisk bez dialogu přes JobiDocs.</li>
+</ul>
+<h2 id="portal">Zákaznický portál</h2>
+<p>Co zákazník vidí a&nbsp;jak mu poslat odkaz.</p>
+<ul>
+<li><a href="/napoveda/zakaznicky-portal"><b>Co zákazník vidí v portálu</b></a> – Odkaz na stav zakázky bez přihlášení: stav, termín, cena, nabídka ke schválení, fotky, podpis převzetí, souhlasy se SMS a&nbsp;QR platba.</li>
 </ul>
 <h2 id="jobi-web">Jobi Web a rezervace</h2>
 <p>Formuláře, ceník a&nbsp;rezervace na vašem webu.</p>
 <ul>
 <li><a href="/napoveda/import-a-api"><b>Online rezervace, Jobi Web, import dat a API</b></a> – Rezervace z&nbsp;webu, Jobi Web, API a&nbsp;webhooky a&nbsp;nahrání zákazníků, katalogu a&nbsp;skladu ze souboru.</li>
 </ul>
+<h2 id="api-a-ucetnictvi">API a účetní integrace</h2>
+<p>iDoklad, Fakturoid, API a&nbsp;webhooky.</p>
+<ul>
+<li><a href="/napoveda/ucetnictvi-a-api"><b>Napojení na iDoklad, Fakturoid a vlastní systémy</b></a> – Odeslání faktur do iDokladu a&nbsp;Fakturoidu, veřejný ceník a&nbsp;sklad pro váš web, zápis přes token a&nbsp;oznámení o&nbsp;změnách.</li>
+</ul>
 <h2 id="predplatne">Předplatné, tarify a doplňky</h2>
 <p>Předplatné jobi a&nbsp;jeho faktury.</p>
 <ul>
 <li><a href="/napoveda/predplatne"><b>Předplatné, tarify a doplňky</b></a> – Zkušební období, výběr tarifu, doplňky, platba fakturou a&nbsp;kde najdete faktury za předplatné jobi.</li>
+</ul>
+<h2 id="problemy">Nejčastější problémy</h2>
+<p>Když něco nejde, jak dál.</p>
+<ul>
+<li><a href="/napoveda/nejcastejsi-problemy"><b>Když něco nejde – nejčastější problémy</b></a> – Zapomenuté heslo, chybějící stránka nebo zakázky, neodeslaná SMS, tisk, smazaná zakázka, ukázková data a&nbsp;jak nahlásit chybu.</li>
 </ul>
       </div>
       <aside class="note" aria-labelledby="nenasli-h">
@@ -166,10 +209,11 @@
     </div>
   </div>
 </section>
+<script type="module" src="/napoveda/hledani-web.js"></script>
 <script>
 /* Staré odkazy /napoveda#kapitola vedou na nové články. */
 (function () {
-  var mapa = {"dalsi-moduly":"/napoveda/dalsi-moduly","faktury":"/napoveda/faktury","import-a-api":"/napoveda/import-a-api","nabidka-a-portal":"/napoveda/nabidka-a-portal","predplatne":"/napoveda/predplatne","prijem-zakazky":"/napoveda/prijem-zakazky","prvni-kroky":"/napoveda/prvni-kroky","sklad":"/napoveda/sklad","sms":"/napoveda/sms","stavy-a-automatizace":"/napoveda/stavy-a-automatizace","tisk-dokumentu":"/napoveda/tisk-dokumentu","tisk-a-jobidocs":"/napoveda/tisk-dokumentu","tym-a-pobocky":"/napoveda/tym-a-pobocky"};
+  var mapa = {"dalsi-moduly":"/napoveda/dalsi-moduly","faktury":"/napoveda/faktury","import-a-api":"/napoveda/import-a-api","nabidka-a-portal":"/napoveda/nabidka-a-portal","nastaveni-procesu":"/napoveda/nastaveni-procesu","nejcastejsi-problemy":"/napoveda/nejcastejsi-problemy","pobocky-a-zasilky":"/napoveda/pobocky-a-zasilky","predplatne":"/napoveda/predplatne","prijem-zakazky":"/napoveda/prijem-zakazky","pripominky-servisu":"/napoveda/pripominky-servisu","prvni-kroky":"/napoveda/prvni-kroky","sklad":"/napoveda/sklad","sms":"/napoveda/sms","stavy-a-automatizace":"/napoveda/stavy-a-automatizace","tisk-dokumentu":"/napoveda/tisk-dokumentu","tisk-a-jobidocs":"/napoveda/tisk-dokumentu","tym-a-pobocky":"/napoveda/tym-a-pobocky","typy-zarizeni":"/napoveda/typy-zarizeni","ucetnictvi-a-api":"/napoveda/ucetnictvi-a-api","zakaznici":"/napoveda/zakaznici","zakaznicky-portal":"/napoveda/zakaznicky-portal"};
   var h = location.hash.slice(1);
   if (mapa[h] && !document.getElementById(h)) location.replace(mapa[h]);
 })();

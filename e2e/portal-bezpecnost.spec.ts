@@ -86,6 +86,9 @@ test("odpověď neobsahuje nic z vnitřku servisu", async ({ request }) => {
   expect(Object.keys(data.ticket).sort()).toEqual([
     "code",
     "createdAt",
+    // Vlastní pole zařízení (E1+E2, #68): jen pole, která má servis u typu
+    // výslovně zapnutá pro portál, citlivá (heslo, kód) nikdy – viz radkyPoli.
+    "deviceFields",
     "deviceLabel",
     "discount",
     "estimatedPrice",
@@ -118,6 +121,10 @@ test("odpověď neobsahuje nic z vnitřku servisu", async ({ request }) => {
   }
   for (const polozka of data.ticket.quote.items as Array<Record<string, unknown>>) {
     expect(Object.keys(polozka).sort()).toEqual(["name", "price"]);
+  }
+  // Pole zařízení: jen dvojice popisek–hodnota, žádné id, typ ani příznak citlivosti.
+  for (const pole of data.ticket.deviceFields as Array<Record<string, unknown>>) {
+    expect(Object.keys(pole).sort()).toEqual(["label", "value"]);
   }
   // Ze stavu jde ven jen „uzavřeno / neuzavřeno“, ne interní název a barva.
   expect(Object.keys(data.ticket.status)).toEqual(["isFinal"]);

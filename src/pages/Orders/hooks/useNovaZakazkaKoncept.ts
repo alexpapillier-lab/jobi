@@ -8,6 +8,7 @@
  * zakázky (createTicket) zůstává v kontejneru – spojuje koncept s useOrderActions,
  * pobočkami a rezervací dílů; sem míří přes createTicketRef (⌘/Ctrl+Enter).
  */
+import { chybyHodnot, type TypZarizeni } from "../../../../supabase/functions/_shared/obory";
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase, supabaseUrl, supabaseAnonKey, supabaseFetch } from "../../../lib/supabaseClient";
@@ -46,6 +47,8 @@ type Vstup = {
   setDraftCaptureLiveCount: Dispatch<SetStateAction<number>>;
   captureQRItems: PolozkaQrFoceni[] | null;
   setCaptureQRItems: Dispatch<SetStateAction<PolozkaQrFoceni[] | null>>;
+  /** Typy zařízení servisu (config.typyZarizeni) – povinná pole a jejich hodnoty. */
+  typyZarizeni?: TypZarizeni[];
 };
 
 export function useNovaZakazkaKoncept({
@@ -61,6 +64,7 @@ export function useNovaZakazkaKoncept({
   setDraftCaptureLiveCount,
   captureQRItems,
   setCaptureQRItems,
+  typyZarizeni = [],
 }: Vstup) {
   const [isNewOpen, setIsNewOpen] = useState(false);
   const [newDraft, setNewDraft] = useState<NewOrderDraft>(() => safeLoadDraft() ?? defaultDraft());
@@ -543,6 +547,11 @@ export function useNovaZakazkaKoncept({
       if (!dev.deviceLabel.trim()) e[`deviceLabel_${i}`] = "Vyplňte zařízení.";
       // Záruční oprava bez data nákupu ani dokladu se u dodavatele neuplatní.
       if (chybiPodkladZaruky(dev)) e[`zaruka_${i}`] = "U záruční opravy vyplňte datum nákupu nebo doklad o koupi.";
+      // Vlastní pole typu: povinné jde vždy splnit „zákazník neví“.
+      if (dev.deviceType) {
+        const typ = typyZarizeni.find((t) => t.id === dev.deviceType);
+        if (Object.keys(chybyHodnot(typ, dev.deviceFields ?? {})).length > 0) e[`poleZarizeni_${i}`] = "Doplňte údaje zařízení, nebo zaškrtněte „zákazník neví“.";
+      }
     });
     const phoneRequired = customerPhoneRequired;
     if (phoneRequired && !newDraft.customerPhone.trim()) e.customerPhone = "Telefon je povinný.";
@@ -551,7 +560,7 @@ export function useNovaZakazkaKoncept({
     if (!isZipValid(newDraft.addressZip)) e.addressZip = "PSČ musí mít 5 číslic.";
     if (!isIcoValid(newDraft.ico)) e.ico = "IČO musí mít 8 číslic.";
     return e;
-  }, [newDraft, customerPhoneRequired]);
+  }, [newDraft, customerPhoneRequired, typyZarizeni]);
 
   const canCreate = Object.keys(errors).length === 0;
   const showError = (field: string) => submitAttempted && !!errors[field];
@@ -563,6 +572,7 @@ export function useNovaZakazkaKoncept({
     if (keys.length === 0) return null;
     if (keys.some((k) => k.startsWith("deviceLabel_"))) return "Chybí zařízení";
     if (keys.some((k) => k.startsWith("zaruka_"))) return "Chybí podklad záruky";
+    if (keys.some((k) => k.startsWith("poleZarizeni_"))) return "Chybí údaj zařízení";
     if (errors.customerPhone) return errors.customerPhone === "Telefon je povinný." ? "Chybí telefon" : "Neplatný telefon";
     if (errors.customerEmail) return "Neplatný e-mail";
     if (errors.addressZip) return "Neplatné PSČ";
@@ -575,7 +585,7 @@ export function useNovaZakazkaKoncept({
    * do prvního chybného pole. Pořadí odpovídá pořadí polí ve formuláři.
    */
   const focusFirstInvalidField = () => {
-    const deviceIdx = newDraft.devices.findIndex((_, i) => !!errors[`deviceLabel_${i}`]);
+    const deviceIdx = newDraft.devices.findIndex((_, i) => !!errors[`deviceLabel_${i}`] || !!errors[`poleZarizeni_${i}`]);
     let selector: string | null = null;
     // E-mail, PSČ a IČO leží v kartě Zákazník pod sbalitelnými „Dalšími údaji zákazníka“.
     let needsCustomerMore = false;
