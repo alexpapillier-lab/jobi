@@ -147,11 +147,14 @@ select public.crm_prilezitost_uloz(null, '{"nazev":"Přechod na Enterprise","typ
 select testy.rovno((public.crm_prilezitost_uloz((select id from public.crm_prilezitosti where nazev like 'Přechod%'), '{"stav":"vyhrana"}', 1, 'klic-prilez-02') ->> 'verze')::int, 2, 'příležitost vyhrána');
 select testy.ma_selhat($$select public.crm_prilezitost_uloz((select id from public.crm_prilezitosti where nazev like 'Přechod%'), '{"stav":"prohrana"}', 2, 'klic-prilez-03')$$, 'důvod', 'prohra bez důvodu odmítnuta');
 
--- Nic z toho nezměnilo tarif, nároky, členství ani platby.
+-- Nic z toho nezměnilo tarif, nároky, členství ani platby (porovnání bez RLS, jako vlastník DB).
+reset role;
 select testy.rovno((select platby_nastaveni from stav_pred), (select md5(coalesce(string_agg(t::text, '|' order by t.service_id), '')) from public.platby_nastaveni t), 'tarif a cena beze změny');
 select testy.rovno((select naroky from stav_pred), (select md5(coalesce(string_agg(t::text, '|' order by t.id), '')) from public.service_entitlements t), 'nároky beze změny');
 select testy.rovno((select clenstvi from stav_pred), (select md5(coalesce(string_agg(t::text, '|' order by t.service_id, t.user_id), '')) from public.service_memberships t), 'členství beze změny');
 select testy.rovno((select platby from stav_pred), (select count(*) from public.platby), 'platby beze změny');
+set local role authenticated;
+select testy.jako('00000000-0000-0000-0000-0000000000a1');
 
 -- ── Audit je jen pro zápis ─────────────────────────────────────────────────
 select testy.ma_selhat($$insert into public.owner_audit (entita, akce) values ('crm_zakaznik', 'podvrh')$$, 'permission denied', 'root nezapíše audit přímo');
