@@ -12,6 +12,7 @@ import { Prehled } from "./obrazovky/Prehled";
 import { Servisy } from "./obrazovky/Servisy";
 import { DetailServisu } from "./obrazovky/DetailServisu";
 import { Ekonomika } from "./obrazovky/Ekonomika";
+import { useUkolyEkonomiky } from "./ekonomika/ukoly";
 import { PuvodniPanel } from "./obrazovky/Puvodni";
 import { Faktury } from "./obrazovky/Faktury";
 import { Live } from "./obrazovky/Live";
@@ -78,7 +79,8 @@ function Owner() {
 
   const ted = useMemo(() => data.nacteno ?? new Date(), [data.nacteno]);
   const souhrny = useMemo(() => sestavSouhrny(data, ted), [data, ted]);
-  const ukoly = useMemo(() => sestavUkoly(data, souhrny, ted), [data, souhrny, ted]);
+  const ukolyNakladu = useUkolyEkonomiky(data);
+  const ukoly = useMemo(() => [...sestavUkoly(data, souhrny, ted), ...ukolyNakladu], [data, souhrny, ted, ukolyNakladu]);
   const nalehavych = ukoly.filter((u) => u.ton !== "klid").length;
   const servisyProPanely = useMemo(() => data.servisy.map((s) => ({ ...s, role: s.role ?? "owner" })), [data.servisy]);
 
@@ -116,7 +118,7 @@ function Owner() {
   else if (cesta.sekce === "analytika" && cesta.cast === "onboarding") obsah = <Onboarding souhrny={souhrny} data={data} />;
   else if (cesta.sekce === "penize" && cesta.cast === "platby") obsah = <Platby cesta={cesta} data={data} />;
   else if (cesta.sekce === "penize" && cesta.cast === "faktury") obsah = <Faktury cesta={cesta} data={data} servisy={servisyProPanely} />;
-  else if (cesta.sekce === "penize" && cesta.cast === "ekonomika") obsah = <Ekonomika data={data} souhrny={souhrny} />;
+  else if (cesta.sekce === "penize" && cesta.cast === "ekonomika") obsah = <Ekonomika data={data} souhrny={souhrny} cesta={cesta} />;
   else obsah = jeDemo()
     ? <div className="ow-box"><Prazdno nadpis="V ukázkovém režimu nedostupné">Tahle obrazovka zatím používá původní panel, který pracuje jen s ostrými daty. V ukázkovém režimu je proto vypnutá.</Prazdno></div>
     : <PuvodniPanel sekce={cesta.sekce} cast={cesta.cast ?? ""} servisy={servisyProPanely} />;

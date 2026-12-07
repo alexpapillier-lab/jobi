@@ -1,3 +1,4 @@
+import { EkonomikaServisu } from "../ekonomika/EkonomikaServisu";
 import { useEffect, useMemo, useState } from "react";
 import { EntitlementsPanel, MODULE_LABELS } from "../../pages/Settings/EntitlementsPanel";
 import { OwnerSettings } from "../../pages/Settings/OwnerSettings";
@@ -152,6 +153,8 @@ function Souhrn({ id, s, data, kontext, d }: { id: string; s: SouhrnServisu; dat
         <Kpi nazev="SMS tento měsíc" nacitam={d.nacitam} hodnota={cislo(d.spotreba?.smsSegmenty ?? 0)} neni={!d.spotreba ? "Nedostupné" : !d.spotreba.smsZapnuto ? "Vypnuto" : null}
           napoveda="Odeslané SMS segmenty v aktuálním měsíci (rezervace spotřeby)." poznamka={d.spotreba?.smsLimit ? `z limitu ${cislo(d.spotreba.smsLimit)}` : d.spotreba?.smsZapnuto ? "bez limitu" : "modul SMS není zapnutý"} />
       </div>
+
+      <EkonomikaServisu id={id} data={data} />
 
       {signaly.length > 0 && (
         <section className="ow-box" style={{ marginTop: 16 }}>

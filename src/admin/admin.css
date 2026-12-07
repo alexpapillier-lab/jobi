@@ -16,6 +16,8 @@ body { background: var(--bg); }
   --ow-r: 8px;
   /* Text na tmavém (resp. v tmavém režimu světlém) hlavním tlačítku. */
   --ow-inv: color-mix(in srgb, var(--panel) 100%, #fff 0%);
+  /* Neprůhledná plocha pro překryvy (dialog, popover, tooltip): --panel bývá poloprůhledný. */
+  --ow-plne: linear-gradient(var(--panel), var(--panel)), var(--bg);
   display: grid; grid-template-columns: 224px minmax(0, 1fr); height: 100dvh;
   color: var(--text);
   font-size: 13px; line-height: 1.45; -webkit-font-smoothing: antialiased;
@@ -162,7 +164,7 @@ a.ow-row:hover { background: var(--ow-hover); }
 .ow-menu { position: relative; display: inline-block; }
 .ow-menu > summary { list-style: none; }
 .ow-menu > summary::-webkit-details-marker { display: none; }
-.ow-menu-obsah { position: absolute; right: 0; top: calc(100% + 4px); z-index: 40; min-width: 190px; padding: 4px; border: 1px solid var(--ow-line); border-radius: 9px; background: var(--panel); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14), 0 1px 2px rgba(0, 0, 0, 0.06); }
+.ow-menu-obsah { position: absolute; right: 0; top: calc(100% + 4px); z-index: 40; min-width: 190px; padding: 4px; border: 1px solid var(--ow-line); border-radius: 9px; background: var(--ow-plne); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14), 0 1px 2px rgba(0, 0, 0, 0.06); }
 .ow-menu-polozka { display: flex; align-items: center; gap: 8px; width: 100%; height: 30px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
 .ow-menu-polozka:hover { background: var(--ow-hover); }
 .ow-menu-polozka input { margin: 0; accent-color: var(--text); }
@@ -403,13 +405,13 @@ a.ow-row:hover { background: var(--ow-hover); }
 .ow-legenda .ow-bunka { width: 20px; height: 18px; cursor: default; }
 
 /* Dialog (zápis platby, upomínka) */
-.ow-dialog { width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--ow-line); border-radius: 12px; background: var(--panel); color: var(--text); box-shadow: 0 24px 64px rgb(0 0 0 / 0.22); }
+.ow-dialog { width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--ow-line); border-radius: 12px; background: linear-gradient(var(--panel), var(--panel)), var(--bg); color: var(--text); box-shadow: 0 24px 64px rgb(0 0 0 / 0.22); }
 .ow-dialog::backdrop { background: rgb(0 0 0 / 0.32); }
 .ow-dialog form { display: contents; }
 .ow-dialog-hlava { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px 10px; }
 .ow-dialog-hlava h2 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: -0.01em; }
 .ow-dialog-telo { display: grid; gap: 12px; padding: 4px 16px 14px; overflow-y: auto; }
-.ow-dialog-pata { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--ow-line-soft); position: sticky; bottom: 0; background: var(--panel); }
+.ow-dialog-pata { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--ow-line-soft); position: sticky; bottom: 0; background: linear-gradient(var(--panel), var(--panel)), var(--bg); }
 .ow-pole { display: grid; gap: 5px; min-width: 0; }
 .ow-pole > span { color: var(--ow-dim); font-size: 12px; font-weight: 550; }
 .ow-pole .ow-input { width: 100%; height: 34px; }

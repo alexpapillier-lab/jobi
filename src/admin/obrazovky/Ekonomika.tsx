@@ -1,73 +1,77 @@
 /**
- * Ekonomika – první etapa ukazuje jen to, co má skutečný zdroj dat: příjmy
- * z tarifů. Náklady se zatím neevidují, takže výsledek ani marže se
- * nepočítají (žádná falešná nula). Evidence nákladů je návrh v docs/OWNER_2.md.
+ * Peníze → Ekonomika: řídicí pohled na příjmy, náklady, ziskovost servisů a SaaS metriky.
+ * Čtyři pohledy (parametr z): Přehled, Náklady, Ziskovost servisů, SaaS analytika.
+ * Období je v adrese (o, k, od, do), pohled peněžní/manažerský v parametru p.
+ * Není to účetní ani daňový výsledek – metodika je v popoverech „i“ a v docs/OWNER_2.md.
  */
 import { useMemo } from "react";
-import { cisla, type SouhrnServisu } from "../prehled";
-import { sestavHash } from "../smerovani";
+import "../ekonomika/ekonomika.css";
 import type { AdminData } from "../data";
-import { kc } from "../format";
-import { Kpi, Prazdno, Skelet } from "../ui";
-import { useZdrojePrijmu } from "../finance/zdrojePrijmu";
+import type { SouhrnServisu } from "../prehled";
+import { nastavParametry, type Cesta } from "../smerovani";
+import { Prazdno } from "../ui";
+import { obdobiZParametru, predchoziObdobi } from "../ekonomika/model";
+import { Info, VolbaObdobi } from "../ekonomika/prvky";
+import { useEkonomikaObdobi } from "../ekonomika/vypocet";
+import { PrehledEkonomiky } from "../ekonomika/PrehledEkonomiky";
+import { Naklady } from "../ekonomika/Naklady";
+import { Ziskovost } from "../ekonomika/Ziskovost";
+import { SaasAnalytika } from "../ekonomika/SaasAnalytika";
 
-export function Ekonomika({ data, souhrny }: { data: AdminData; souhrny: SouhrnServisu[] }) {
-  const prvni = data.nacitam && !data.nacteno;
-  const c = useMemo(() => cisla(data, souhrny, "Platby" in data.selhalo), [data, souhrny]);
-  const platici = useMemo(() => souhrny.filter((s) => s.obchod === "platici").sort((a, b) => (b.cenaMesicne ?? 0) - (a.cenaMesicne ?? 0)), [souhrny]);
-  const mrr = c.mrr ?? 0;
-  const zdroje = useZdrojePrijmu(data);
-  const z = zdroje.data;
+const POHLEDY = [
+  { id: "prehled", nazev: "Přehled" },
+  { id: "naklady", nazev: "Náklady" },
+  { id: "ziskovost", nazev: "Ziskovost servisů" },
+  { id: "saas", nazev: "SaaS analytika" },
+] as const;
+type Zalozka = (typeof POHLEDY)[number]["id"];
+
+export function Ekonomika({ data, souhrny, cesta }: { data: AdminData; souhrny: SouhrnServisu[]; cesta: Cesta }) {
+  const par = cesta.parametry ?? {};
+  const zalozka: Zalozka = POHLEDY.some((p) => p.id === par.z) ? (par.z as Zalozka) : "prehled";
+  const dnes = useMemo(() => data.nacteno ?? new Date(), [data.nacteno]);
+  const o = useMemo(() => obdobiZParametru(par, dnes), [par.o, par.k, par.od, par.do, dnes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pred = useMemo(() => predchoziObdobi(o), [o]);
+  const stav = useEkonomikaObdobi(data, o, pred);
+  const kPotvrzeni = useMemo(() => {
+    const t = `${dnes.getFullYear()}-${String(dnes.getMonth() + 1).padStart(2, "0")}`;
+    return (stav.ek.data?.naklady ?? []).filter((n) => n.stav === "ocekavany" && n.obdobiOd.slice(0, 7) <= t).length;
+  }, [stav.ek.data, dnes]);
+  const ukazObdobi = zalozka !== "saas";
 
   return (
     <>
-      <div className="ow-head"><div><h1>Ekonomika</h1><p>Kolik Jobi vydělává. Náklady a provozní výsledek přibudou s evidencí nákladů.</p></div></div>
-      <div className="ow-kpis">
-        <Kpi nazev="MRR" nacitam={prvni} neni={c.mrr === null ? "Nedostupné" : null} hodnota={kc(mrr)} napoveda="Součet měsíčních cen servisů s aktivní platbou, bez interních a testovacích. Provize se nezapočítávají." poznamka={`ARR ${kc(mrr * 12)}`} />
-        <Kpi nazev="Přijato tento měsíc" nacitam={prvni} neni={c.prijato === null ? "Nedostupné" : null} hodnota={kc(c.prijato ?? 0)} napoveda="Platby zapsané jako přijaté za aktuální kalendářní měsíc." poznamka={c.ocekavano ? `zbývá ${kc(Math.max(0, c.ocekavano - (c.prijato ?? 0)))}` : ""} href={sestavHash({ sekce: "penize", cast: "platby" })} />
-        <Kpi nazev="Náklady" neni="Neevidují se" hodnota={null} napoveda="Provozní náklady (Twilio, Supabase, domény…). Evidence zatím neexistuje." poznamka="ruční evidence – druhá etapa" />
-        <Kpi nazev="Provozní výsledek" neni="Chybí náklady" hodnota={null} napoveda="Přijaté platby minus náklady. Bez evidence nákladů nejde spočítat." poznamka="marže se dopočítá z nákladů" />
+      <div className="ek-hlava">
+        <div>
+          <h1>Ekonomika
+            <Info nadpis="Co Ekonomika je a není">
+              <p>Řídicí pohled majitele Jobi: kolik peněz přišlo a odešlo, z čeho a kolik zbývá. Není to účetní ani daňový výsledek – nezná odpisy, DPH přiznání ani časové rozlišení podle zákona.</p>
+              <p>Peněžní pohled = kdy peníze skutečně přišly a odešly. Manažerský pohled = k jakému měsíci se příjem nebo náklad vztahuje (roční licence se může rozpočítat po 1/12).</p>
+              <p>Provize jsou proměnlivý příjem: do přijatých se počítají jen doložené platby, nikdy do MRR.</p>
+            </Info>
+          </h1>
+          <p>Příjmy, náklady, ziskovost servisů a růst předplatného.</p>
+        </div>
+        {ukazObdobi && <div className="ek-hlava-akce"><VolbaObdobi cesta={cesta} o={o} /></div>}
       </div>
-
-      <div className="ow-sec"><h2>Příjem podle servisů</h2><span>měsíční cena platících zákazníků</span></div>
-      <div className="ow-box">
-        {platici.length === 0 ? <Prazdno nadpis={prvni ? "Načítám…" : "Žádný platící servis"} />
-          : platici.map((s) => (
-            <a key={s.id} className="ow-row" href={sestavHash({ sekce: "servisy", servis: s.id })} style={{ minHeight: 38 }}>
-              <span className="ow-row-text"><b>{s.nazev}</b></span>
-              <span className="ow-podil" aria-hidden="true"><i style={{ width: `${mrr > 0 ? Math.round(((s.cenaMesicne ?? 0) / mrr) * 100) : 0}%` }} /></span>
-              <span className="ow-dim ow-num" style={{ width: 44, textAlign: "right" }}>{mrr > 0 ? Math.round(((s.cenaMesicne ?? 0) / mrr) * 100) : 0} %</span>
-              <span className="ow-num" style={{ width: 88, textAlign: "right", fontWeight: 550 }}>{kc(s.cenaMesicne ?? 0)}</span>
-            </a>
-          ))}
+      <div className="ow-tabs ek-tabs" role="tablist" aria-label="Pohledy Ekonomiky">
+        {POHLEDY.map((p) => (
+          <button key={p.id} type="button" role="tab" className="ow-tab" aria-selected={zalozka === p.id} aria-pressed={zalozka === p.id} onClick={() => nastavParametry(cesta, { z: p.id === "prehled" ? null : p.id, f: null, n: null, q: null })}>
+            {p.nazev}{p.id === "naklady" && kPotvrzeni > 0 && <b title="Očekávané platby čekají na potvrzení">{kPotvrzeni}</b>}
+          </button>
+        ))}
       </div>
-
-      <div className="ow-sec"><h2>Zdroje příjmů</h2><span>posledních 12 měsíců{z ? ` od ${z.od.split("-").reverse().join(". ").replace(/^0/, "")}` : ""} · každý zdroj zvlášť, nesčítají se</span></div>
-      <div className="ow-box">
-        {zdroje.chyba ? <Prazdno nadpis="Zdroje příjmů se nepodařilo načíst">{zdroje.chyba}</Prazdno>
-          : !z ? <div style={{ padding: 14 }}><Skelet sirka={320} /></div>
-          : (
-            <div className="ow-tabulka-obal" style={{ border: 0 }}><table className="ow-tabulka">
-              <thead><tr><th>Zdroj</th><th className="ow-r">Částka</th><th data-desktop>Základ</th><th data-desktop>Data</th></tr></thead>
-              <tbody>
-                <tr><td><b>Předplatné a doplňky</b><div className="ow-dim">faktury Jobi → servis, položky předplatné a doplatek</div></td><td className="ow-r ow-num">{kc(z.faktury.predplatne)}</td><td data-desktop>vyfakturováno (podle data vystavení)</td><td data-desktop className="ow-dim">{z.faktury.pocetFaktur} {z.faktury.pocetFaktur === 1 ? "faktura" : z.faktury.pocetFaktur >= 2 && z.faktury.pocetFaktur <= 4 ? "faktury" : "faktur"}, bez storen</td></tr>
-                <tr><td><b>Jednorázové služby</b><div className="ow-dim">položky jednorázových faktur</div></td><td className="ow-r ow-num">{kc(z.faktury.jednorazove)}</td><td data-desktop>vyfakturováno</td><td data-desktop className="ow-dim">{z.cekaNaFakturu.pocet ? `${kc(z.cekaNaFakturu.castka)} čeká na příští fakturu (${z.cekaNaFakturu.pocet}×)` : "nic nečeká na fakturu"}</td></tr>
-                <tr><td><b>Opravné doklady</b><div className="ow-dim">dobropisy snižují vyfakturované</div></td><td className="ow-r ow-num">{kc(z.faktury.opravy)}</td><td data-desktop>vyfakturováno</td><td data-desktop className="ow-dim">–</td></tr>
-                <tr><td><b>Měsíční platby bez faktury</b><div className="ow-dim">ruční evidence plateb servisů</div></td><td className="ow-r ow-num">{kc(z.evidence.castka)}</td><td data-desktop>přijato (podle data zápisu)</td><td data-desktop className="ow-dim">{z.evidence.pocet} {z.evidence.pocet === 1 ? "platba" : z.evidence.pocet >= 2 && z.evidence.pocet <= 4 ? "platby" : "plateb"}, bez zrcadlových řádků faktur</td></tr>
-                <tr><td><b>Provize ze zakázek</b><div className="ow-dim">servis → majitel aplikace, mimo tržby Jobi a MRR</div></td><td className="ow-r ow-num">{kc(z.provize.vzniklo)}</td><td data-desktop>vyúčtováno · vyplaceno {kc(z.provize.vyplaceno)}</td><td data-desktop className="ow-dim">{z.provize.vyuctovani} vyúčtování, {z.provize.servisu} {z.provize.servisu === 1 ? "servis" : "servisy"}{z.provize.zInternich ? ` · ${kc(z.provize.zInternich)} z interního servisu` : ""}</td></tr>
-              </tbody>
-            </table></div>
-          )}
-      </div>
-      <details className="ow-definice">
-        <summary>Proč se zdroje nesčítají</summary>
-        <ul>
-          <li>Faktury se počítají akruálně (kdy vznikl nárok), ruční evidence podle data zápisu platby. Sečíst je by míchalo dvě různé věci; peněžní tok po měsících je v Platbách (Přijato v období).</li>
-          <li>Moduly a doplňky jsou na fakturách v položkách předplatného (cena tarifu se počítá včetně doplňků) – samostatný řádek přibude, až budou položky doplňků označené zvlášť (návrh v docs/OWNER_2.md).</li>
-          <li>Provize jsou procento z cen zakázek servisu, které servis vyplácí majiteli aplikace. Nejsou to tržby Jobi za software, proto nejsou v MRR ani v tržbách. Jestli je má Ekonomika vést jako příjem Jobi, je rozhodnutí majitele.</li>
-          <li>Interní a testovací servisy se do tržeb nepočítají; provize se ukazují vždy (údaj „z interního servisu“).</li>
-        </ul>
-      </details>
+      {stav.ek.data?.nenasazeno.length ? (
+        <div className="ek-upozorneni" style={{ marginTop: 0, marginBottom: 14 }}>
+          <div data-ton="klid"><span>Na tomto serveru ještě nejsou migrace Ekonomiky ({stav.ek.data.nenasazeno.join(", ")}). Ukazuje se jen to, co má zdroj – nic se nedopočítává.</span></div>
+        </div>
+      ) : null}
+      {stav.ek.chyba || stav.fin.chyba
+        ? <div className="ow-box"><Prazdno nadpis="Ekonomiku se nepodařilo načíst">{stav.ek.chyba ?? stav.fin.chyba}</Prazdno></div>
+        : zalozka === "naklady" ? <Naklady data={data} cesta={cesta} o={o} stav={stav} />
+        : zalozka === "ziskovost" ? <Ziskovost data={data} cesta={cesta} o={o} stav={stav} />
+        : zalozka === "saas" ? <SaasAnalytika data={data} souhrny={souhrny} stav={stav} />
+        : <PrehledEkonomiky data={data} souhrny={souhrny} cesta={cesta} o={o} pred={pred} stav={stav} />}
     </>
   );
 }
