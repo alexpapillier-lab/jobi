@@ -57,17 +57,29 @@ export function StatusesProvider({ children, activeServiceId }: { children: Reac
       return;
     }
 
+    /*
+     * Při startu je activeServiceId nejdřív z localStorage a teprve po načtení
+     * seznamu servisů se případně opraví (App.tsx). Odpověď pro ten starý
+     * servis pak dobíhá až po přepnutí – bez zrušení by přepsala stavy
+     * správného servisu prázdným seznamem nebo chybou (500 z 7. 12. 2026,
+     * docs/NASAZENI_A_ROLLBACK.md).
+     */
+    let zruseno = false;
+    const nastavStatuses = (v: StatusMeta[]) => { if (!zruseno) setStatuses(v); };
+    const nastavLoading = (v: boolean) => { if (!zruseno) setLoading(v); };
+    const nastavError = (v: string | null) => { if (!zruseno) setError(v); };
+
     (async () => {
       try {
-        setLoading(true);
-        setError(null);
+        nastavLoading(true);
+        nastavError(null);
 
         const { data: sessionData } = await supabase.auth.getSession();
         const accessToken = sessionData?.session?.access_token;
         if (!accessToken) {
-          setStatuses([]);
-          setLoading(false);
-          setError(null);
+          nastavStatuses([]);
+          nastavLoading(false);
+          nastavError(null);
           return;
         }
 
@@ -80,9 +92,9 @@ export function StatusesProvider({ children, activeServiceId }: { children: Reac
 
         if (dbError) {
           console.error("[Statuses] load failed", dbError);
-          setStatuses([]);
-          setLoading(false);
-          setError(normalizeError(dbError) || "Chyba při načítání statusů z databáze");
+          nastavStatuses([]);
+          nastavLoading(false);
+          nastavError(normalizeError(dbError) || "Chyba při načítání statusů z databáze");
           return;
         }
 
@@ -95,9 +107,9 @@ export function StatusesProvider({ children, activeServiceId }: { children: Reac
             fg: typeof s.fg === "string" ? s.fg : undefined,
             isFinal: !!s.is_final,
           }));
-          setStatuses(mappedStatuses);
-          setLoading(false);
-          setError(null);
+          nastavStatuses(mappedStatuses);
+          nastavLoading(false);
+          nastavError(null);
           return;
         }
 
@@ -130,9 +142,9 @@ export function StatusesProvider({ children, activeServiceId }: { children: Reac
             .eq("service_id", activeServiceId)
             .order("order_index");
           if (!poSouboji || poSouboji.length === 0) {
-            setStatuses([]);
-            setLoading(false);
-            setError(
+            nastavStatuses([]);
+            nastavLoading(false);
+            nastavError(
               (initError ? normalizeError(initError) : "") || "Chyba při inicializaci výchozích statusů",
             );
             return;
@@ -148,9 +160,9 @@ export function StatusesProvider({ children, activeServiceId }: { children: Reac
 
         if (reloadError) {
           console.error("[Statuses] load failed", reloadError);
-          setStatuses([]);
-          setLoading(false);
-          setError(normalizeError(reloadError) || "Chyba při načítání statusů po inicializaci");
+          nastavStatuses([]);
+          nastavLoading(false);
+          nastavError(normalizeError(reloadError) || "Chyba při načítání statusů po inicializaci");
           return;
         }
 
@@ -162,19 +174,20 @@ export function StatusesProvider({ children, activeServiceId }: { children: Reac
             fg: typeof s.fg === "string" ? s.fg : undefined,
             isFinal: !!s.is_final,
           }));
-          setStatuses(mappedStatuses);
+          nastavStatuses(mappedStatuses);
         } else {
-          setStatuses([]);
+          nastavStatuses([]);
         }
-        setLoading(false);
-        setError(null);
+        nastavLoading(false);
+        nastavError(null);
       } catch (err: any) {
         console.error("[Statuses] load failed", err);
-        setStatuses([]);
-        setLoading(false);
-        setError(normalizeError(err) || "Neznámá chyba při načítání statusů");
+        nastavStatuses([]);
+        nastavLoading(false);
+        nastavError(normalizeError(err) || "Neznámá chyba při načítání statusů");
       }
     })();
+    return () => { zruseno = true; };
   }, [activeServiceId]);
 
   // Realtime: při změně statusů v Nastavení (jiná záložka/zařízení) přenačíst;

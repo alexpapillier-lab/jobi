@@ -185,3 +185,18 @@ jobs:
           path: zaloha-*.tar.gz.gpg
           retention-days: 90
           if-no-files-found: error
+
+      # Selhání → error_logs (kód zaloha.db); alerts-check pošle e-mail při
+      # nejbližším hodinovém běhu, s tlumením 6 h. Jen kód a odkaz na běh.
+      - name: Nahlásit selhání do hlídače provozu
+        if: failure()
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BEH: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -n "$DB_URL" ] || { echo "::warning::Bez SUPABASE_DB_URL se selhání nedá nahlásit."; exit 0; }
+          psql "$DB_URL" -qX -v ON_ERROR_STOP=1 -v beh="$BEH" <<'SQL'
+          insert into public.error_logs (code, message, source, context)
+          values ('zaloha.db', 'Noční záloha databáze selhala.', 'github-actions', jsonb_build_object('beh', :'beh'));
+          SQL
+

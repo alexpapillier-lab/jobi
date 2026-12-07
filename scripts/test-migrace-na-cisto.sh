@@ -279,6 +279,53 @@ end $$;
 reset role;
 SMOKE
 
+# --- RLS u všech tabulek, na které smí klient ---------------------------
+# Tabulka bez RLS, ke které má anon nebo authenticated právo, je čitelná
+# (a často i zapisovatelná) pro kohokoli přes REST. Kontrola běží nad
+# databází z migrací – v CI už před mergem a bez produkčních secrets.
+echo ""
+echo "=== RLS ==="
+BEZ_RLS="$($PSQL -t -A -c "
+select string_agg(c.relname, ', ' order by c.relname)
+  from pg_class c join pg_namespace n on n.oid = c.relnamespace
+ where n.nspname = 'public' and c.relkind in ('r', 'p') and not c.relrowsecurity
+   and (has_table_privilege('anon', c.oid, 'select,insert,update,delete')
+        or has_table_privilege('authenticated', c.oid, 'select,insert,update,delete'));")"
+if [ -n "$BEZ_RLS" ]; then
+  echo "CHYBA: tabulky bez RLS, na které má přístup anon/authenticated: $BEZ_RLS"
+  exit 1
+fi
+echo "OK – každá tabulka přístupná klientům má zapnuté RLS."
+
+# --- SQL testy izolace servisů (SQL_TESTY=1, v CI vždy) ----------------
+# supabase/tests/*.sql: oprávnění, brány tarifů, směrování SMS mezi servisy…
+# Každý test běží ve vlastní transakci s ROLLBACK; soubeh_*.sh zkouší souběh.
+if [ "${SQL_TESTY:-0}" = "1" ]; then
+  echo ""
+  echo "=== SQL testy ==="
+  # Testy počítají s tím, že bez JWT je volající backend (service_role) –
+  # stejně jako edge funkce. Scénáře klientů si roli přepínají samy.
+  export PGOPTIONS="-c request.jwt.claim.role=service_role"
+  for t in "$REPO_ROOT"/supabase/tests/*.sql; do
+    if out="$($PSQL -f "$t" 2>&1)"; then
+      echo "OK    $(basename "$t")"
+    else
+      echo "CHYBA $(basename "$t")"
+      echo "$out" | grep -E "ERROR|FAIL" | head -5 | sed 's/^/      /'
+      exit 1
+    fi
+  done
+  for t in "$REPO_ROOT"/supabase/tests/soubeh_*.sh; do
+    if out="$(PSQL="$PGBIN/psql -h 127.0.0.1 -p $PORT -U postgres -d $DB" bash "$t" 2>&1)"; then
+      echo "OK    $(basename "$t")"
+    else
+      echo "CHYBA $(basename "$t")"
+      echo "$out" | tail -5 | sed 's/^/      /'
+      exit 1
+    fi
+  done
+fi
+
 echo ""
 echo "Databáze Jobi se z migrací postaví od nuly a funguje."
 exit 0

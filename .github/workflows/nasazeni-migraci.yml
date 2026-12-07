@@ -1,0 +1,85 @@
+name: Nasazení migrací na produkci
+
+# Migrace databáze na ostrý projekt jen přes schválený běh (docs/NASAZENI_A_ROLLBACK.md).
+#
+# 1. Run workflow (jen z main) → job čeká v prostředí „produkce“ na schválení
+#    majitelem (Review deployments → Approve). Secrets prostředí vidí až
+#    schválený běh.
+# 2. Vždy nejdřív `db push --dry-run`: v logu je seznam migrací, které se pustí.
+# 3. Jen když je `nanecisto` vypnuté a potvrzení je „produkce“, pustí se
+#    skutečný `db push`. Před tím musí projít čerstvá záloha (backup-db.yml),
+#    kontroluje se poslední úspěšný běh ne starší než 24 h.
+#
+# Migrace se nikdy nevracejí zpět („down“ neexistuje). Oprava = nová migrace
+# vpřed přes stejný workflow.
+#
+# Potřebné secrets (prostředí „produkce“, dočasně ještě repozitář):
+#   SUPABASE_DB_URL   connection string produkce (session pooler, 5432)
+
+on:
+  workflow_dispatch:
+    inputs:
+      nanecisto:
+        description: "Jen ukázat, co by se pustilo (db push --dry-run)"
+        type: boolean
+        default: true
+      potvrzeni:
+        description: "Pro skutečné nasazení napiš produkce"
+        type: string
+        default: ""
+
+concurrency:
+  group: produkce-migrace
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  migrace:
+    name: db push na produkci
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: produkce
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Kontrola vstupů a secrets
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          NANECISTO: ${{ github.event.inputs.nanecisto }}
+          POTVRZENI: ${{ github.event.inputs.potvrzeni }}
+        run: |
+          [ -n "$DB_URL" ] || { echo "::error::Chybí secret SUPABASE_DB_URL."; exit 1; }
+          if [ "$NANECISTO" != "true" ] && [ "$POTVRZENI" != "produkce" ]; then
+            echo "::error::Skutečné nasazení: do pole potvrzení napiš přesně „produkce“."
+            exit 1
+          fi
+
+      - name: Čerstvá záloha (poslední úspěšný backup-db do 24 h)
+        if: github.event.inputs.nanecisto != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          posledni=$(gh api "repos/${{ github.repository }}/actions/workflows/backup-db.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].updated_at // empty')
+          [ -n "$posledni" ] || { echo "::error::Žádná úspěšná záloha. Spusť Záloha databáze (backup-db.yml)."; exit 1; }
+          stari=$(( $(date +%s) - $(date -d "$posledni" +%s) ))
+          echo "Poslední úspěšná záloha: $posledni (před $((stari / 3600)) h)"
+          [ "$stari" -le 86400 ] || { echo "::error::Záloha je starší než 24 h. Spusť backup-db.yml a pak znovu tento workflow."; exit 1; }
+
+      - uses: actions/checkout@v7
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.119.0
+
+      - name: Nanečisto (db push --dry-run)
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: supabase db push --db-url "$DB_URL" --dry-run
+
+      - name: Nasazení (db push)
+        if: github.event.inputs.nanecisto != 'true'
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: supabase db push --db-url "$DB_URL"
