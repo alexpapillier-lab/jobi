@@ -8,10 +8,12 @@ import { nastavParametry, sestavHash, type Cesta } from "../smerovani";
 import type { AdminData } from "../data";
 import { kc, kratkeDatum, predCasem, zmena } from "../format";
 import { Ikona, Nabidka, Neni, Prazdno, Skelet, Stav, TRI_TECKY } from "../ui";
+import { signalySeznamu, type Signal } from "../analytika/signaly";
 
-type Sloupec = "obchod" | "cena" | "platba" | "aktivita" | "zakazky" | "clenu" | "chyby";
+type Sloupec = "obchod" | "pozornost" | "cena" | "platba" | "aktivita" | "zakazky" | "clenu" | "chyby";
 const SLOUPCE: { id: Sloupec; nazev: string; vpravo?: boolean }[] = [
   { id: "obchod", nazev: "Stav" },
+  { id: "pozornost", nazev: "Pozornost" },
   { id: "cena", nazev: "Tarif", vpravo: true },
   { id: "platba", nazev: "Platba" },
   { id: "aktivita", nazev: "Poslední zakázka" },
@@ -51,11 +53,19 @@ export function Servisy({ cesta, souhrny, data }: { cesta: Cesta; souhrny: Souhr
     return () => window.removeEventListener("keydown", klavesa);
   });
 
-  const pocty = useMemo(() => Object.fromEntries(POHLEDY.map((f) => [f, souhrny.filter((s) => odpovidaPohledu(s, f)).length])) as Record<Pohled, number>, [souhrny]);
+  // Signály zdraví z dat seznamu (pravidla v analytika/signaly.ts); jen varovné, ne informační.
+  const signaly = useMemo(() => {
+    const ted = data.nacteno ?? new Date();
+    return new Map(souhrny.map((s) => [s.id, signalySeznamu(s, ted).filter((g) => g.vaha !== "info")]));
+  }, [souhrny, data.nacteno]);
+  const odpovida = (s: SouhrnServisu, f: Pohled) => (f === "pozornost" ? (signaly.get(s.id)?.length ?? 0) > 0 : odpovidaPohledu(s, f));
+  const pocty = useMemo(() => Object.fromEntries(POHLEDY.map((f) => [f, souhrny.filter((s) => odpovida(s, f)).length])) as Record<Pohled, number>,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- odpovida závisí jen na signálech
+    [souhrny, signaly]);
   // Hledání jde vždy přes všechny servisy – pohled by hledaný servis schoval.
-  const nalezene = useMemo(() => seradServisy(souhrny.filter((s) => (dotaz.trim() ? odpovidaHledani(s, dotaz) : odpovidaPohledu(s, pohled))), razeni),
+  const nalezene = useMemo(() => seradServisy(souhrny.filter((s) => (dotaz.trim() ? odpovidaHledani(s, dotaz) : odpovida(s, pohled))), razeni),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- razeni je odvozené z adresy
-    [souhrny, dotaz, pohled, razeni.sloupec, razeni.sestupne]);
+    [souhrny, signaly, dotaz, pohled, razeni.sloupec, razeni.sestupne]);
   const videt = nalezene.slice(0, stranek * NA_STRANKU);
   const nahled = p.nahled ? souhrny.find((s) => s.id === p.nahled) : undefined;
   const vidim = (s: Sloupec) => !skryte.has(s);
@@ -90,7 +100,7 @@ export function Servisy({ cesta, souhrny, data }: { cesta: Cesta; souhrny: Souhr
 
       <div className="ow-lista">
         <input ref={pole} className="ow-input" type="search" value={dotaz} onChange={(e) => nastavParametry(cesta, { q: e.target.value, strana: null })} placeholder="Hledat název nebo ID…  /" aria-label="Hledat servis" />
-        {data.zakazky && !data.zakazky.uplne && <span className="ow-dim" title="Zakázek za 60 dní je víc, než se načítá najednou. Počty jsou dolní odhad.">Počty zakázek jsou neúplné</span>}
+        {data.zakazky && !data.zakazky.uplne && <span className="ow-dim" title="Zakázek za 60 dní je víc, než prohlížeč načte najednou. Počty se proto neukazují vůbec – dolní odhad by vypadal jako pokles. Řeší to serverová agregace (docs/OWNER_2.md).">Aktivita: nutná serverová agregace</span>}
         <span className="ow-lista-pocet">{prvni ? "" : dotaz.trim() ? `${nalezene.length} nalezeno` : `${nalezene.length} servisů`}</span>
         <span className="ow-sloupce-volba"><Nabidka popis="Sloupce" nechOtevrene tlacitko="Sloupce">
           {SLOUPCE.map((s) => (
@@ -104,7 +114,9 @@ export function Servisy({ cesta, souhrny, data }: { cesta: Cesta; souhrny: Souhr
           <thead>
             <tr>
               <Th id="nazev" nazev="Servis" />
-              {SLOUPCE.filter((s) => vidim(s.id)).map((s) => <Th key={s.id} id={s.id === "aktivita" ? "aktivita" : s.id} nazev={s.nazev} vpravo={s.vpravo} />)}
+              {SLOUPCE.filter((s) => vidim(s.id)).map((s) => (s.id === "pozornost"
+                ? <th key={s.id} data-sloupec={s.id} title="Nejzávažnější varovný signál podle pravidel zdraví"><span style={{ padding: "0 0" }}>{s.nazev}</span></th>
+                : <Th key={s.id} id={s.id} nazev={s.nazev} vpravo={s.vpravo} />))}
               <th aria-label="Akce" />
             </tr>
           </thead>
@@ -118,6 +130,7 @@ export function Servisy({ cesta, souhrny, data }: { cesta: Cesta; souhrny: Souhr
                 <tr key={s.id} data-vybrany={p.nahled === s.id ? "" : undefined} onClick={() => nastavParametry(cesta, { nahled: p.nahled === s.id ? null : s.id })}>
                   <td className="ow-nazev"><a href={sestavHash({ sekce: "servisy", servis: s.id })} onClick={(e) => e.stopPropagation()}>{s.nazev}</a></td>
                   {vidim("obchod") && <td data-sloupec="obchod">{s.obchod === "zkusebni" ? <Stav ton="pozor">Zkušební{s.zkusebniDo ? ` do ${kratkeDatum(s.zkusebniDo)}` : ""}</Stav> : <span className={s.obchod === "platici" ? undefined : "ow-dim"}>{NAZEV_OBCHODU[s.obchod]}</span>}</td>}
+                  {vidim("pozornost") && <td data-sloupec="pozornost"><SignalBunka signaly={signaly.get(s.id) ?? []} /></td>}
                   {vidim("cena") && <td data-sloupec="cena" className="ow-vpravo">{s.cenaMesicne !== null ? kc(s.cenaMesicne) : <Neni proc="Servis nemá nastavenou měsíční platbu" />}</td>}
                   {vidim("platba") && <td data-sloupec="platba">{s.platba === "neaktivni" ? <Neni proc="Servis neplatí" /> : s.platba === "ceka" && !s.platbaOverit ? <span className="ow-dim">čeká na den platby</span> : <Stav ton={s.platbaOverit ? "pozor" : TON_PLATBY[s.platba]}>{s.platbaOverit ? "k ověření" : POPIS_STAVU[s.platba]}{s.platba === "po_splatnosti" ? ` ${s.dniPoSplatnosti} d` : ""}</Stav>}</td>}
                   {vidim("aktivita") && <td data-sloupec="aktivita">{s.zakazky30 === null ? <Neni /> : s.posledniZakazka ? (s.aktivita === "klesa" ? <Stav ton="pozor">{predCasem(s.posledniZakazka)}</Stav> : predCasem(s.posledniZakazka)) : <span className="ow-dim" title="Za posledních 60 dní servis nezaložil žádnou zakázku">déle než 60 dní</span>}</td>}
@@ -185,5 +198,16 @@ function Nahled({ s, onZavrit }: { s: SouhrnServisu; onZavrit: () => void }) {
         <a className="ow-btn" href={sestavHash({ sekce: "servisy", servis: s.id, zalozka: "moduly" })}>Tarif a moduly</a>
       </div>
     </aside>
+  );
+}
+
+function SignalBunka({ signaly }: { signaly: Signal[] }) {
+  if (!signaly.length) return <span className="ow-neni" title="Žádný varovný signál">–</span>;
+  const prvni = signaly[0];
+  return (
+    <span title={signaly.map((g) => `${g.nazev}: ${g.duvod}`).join("\n")}>
+      <Stav ton={prvni.vaha === "problem" ? "problem" : "pozor"}>{prvni.nazev}</Stav>
+      {signaly.length > 1 && <span className="ow-dim" style={{ marginLeft: 6 }}>+{signaly.length - 1}</span>}
+    </span>
   );
 }

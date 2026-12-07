@@ -13,10 +13,17 @@ import { Servisy } from "./obrazovky/Servisy";
 import { DetailServisu } from "./obrazovky/DetailServisu";
 import { Ekonomika } from "./obrazovky/Ekonomika";
 import { PuvodniPanel } from "./obrazovky/Puvodni";
+import { Live } from "./obrazovky/Live";
+import { Adopce } from "./obrazovky/Adopce";
+import { Onboarding } from "./obrazovky/Onboarding";
+import { useKontext } from "./analytika/hooky";
+import { jeDemo } from "./demoRezim";
+import { Prazdno } from "./ui";
 
 const IKONY: Record<Sekce, ReactNode> = {
   prehled: <><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></>,
   servisy: <><path d="M3 9.5 12 4l9 5.5" /><path d="M5 10v9h14v-9" /><path d="M10 19v-5h4v5" /></>,
+  analytika: <><path d="M4 19V9" /><path d="M10 19V5" /><path d="M16 19v-7" /><path d="M21 19H3" /></>,
   penize: <><rect x="3" y="6" width="18" height="13" rx="2" /><path d="M3 10.5h18" /><path d="M7 15h3" /></>,
   provoz: <path d="M3 12h4l3-7 4 14 3-7h4" />,
   nastaveni: <><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></>,
@@ -38,6 +45,9 @@ export function AdminApp() {
   const { session, initializing } = useAuth();
   const jeMajitel = useIsRootOwner();
 
+  // Ukázkový režim (jen vývojový server) nepotřebuje přihlášení: data jsou
+  // smyšlená a požadavky na backend blokuje demoRezim.ts.
+  if (jeDemo()) return <Owner />;
   if (initializing) return <div className="ow ow-stred" style={{ display: "grid" }}>Načítám…</div>;
   if (!session) return <Login onLogin={() => {}} />;
   // Skrytí rozhraní není ochrana: každé čtení i zápis znovu ověřuje databáze
@@ -59,6 +69,7 @@ export function AdminApp() {
 function Owner() {
   const cesta = useCesta();
   const data = useAdminData(true);
+  const kontext = useKontext(data);
   const [paleta, setPaleta] = useState(false);
   const hlavni = useRef<HTMLElement>(null);
 
@@ -87,18 +98,23 @@ function Owner() {
   let obsah: ReactNode;
   if (cesta.sekce === "prehled") obsah = <Prehled data={data} souhrny={souhrny} ukoly={ukoly} />;
   else if (cesta.sekce === "servisy" && cesta.servis && cesta.servis !== "novy") {
-    obsah = <DetailServisu id={cesta.servis} zalozka={cesta.zalozka ?? "souhrn"} souhrn={vybrany} data={data} servisy={servisyProPanely} obnov={data.obnov} />;
+    obsah = <DetailServisu id={cesta.servis} zalozka={cesta.zalozka ?? "souhrn"} souhrn={vybrany} data={data} servisy={servisyProPanely} obnov={data.obnov} cesta={cesta} kontext={kontext} />;
   } else if (cesta.sekce === "servisy") {
     obsah = (
       <>
         <Servisy cesta={cesta} souhrny={souhrny} data={data} />
-        {cesta.servis === "novy" && (
+        {cesta.servis === "novy" && !jeDemo() && (
           <OwnerSettings jen="zalozeni" services={servisyProPanely} refreshServices={data.obnov} onZavrit={() => { window.location.hash = sestavHash({ sekce: "servisy" }); }} />
         )}
       </>
     );
-  } else if (cesta.sekce === "penize" && cesta.cast === "ekonomika") obsah = <Ekonomika data={data} souhrny={souhrny} />;
-  else obsah = <PuvodniPanel sekce={cesta.sekce} cast={cesta.cast ?? ""} servisy={servisyProPanely} />;
+  } else if (cesta.sekce === "analytika" && cesta.cast === "live") obsah = <Live cesta={cesta} souhrny={souhrny} />;
+  else if (cesta.sekce === "analytika" && cesta.cast === "adopce") obsah = <Adopce cesta={cesta} souhrny={souhrny} data={data} kontext={kontext} />;
+  else if (cesta.sekce === "analytika" && cesta.cast === "onboarding") obsah = <Onboarding souhrny={souhrny} data={data} />;
+  else if (cesta.sekce === "penize" && cesta.cast === "ekonomika") obsah = <Ekonomika data={data} souhrny={souhrny} />;
+  else obsah = jeDemo()
+    ? <div className="ow-box"><Prazdno nadpis="V ukázkovém režimu nedostupné">Tahle obrazovka zatím používá původní panel, který pracuje jen s ostrými daty. V ukázkovém režimu je proto vypnutá.</Prazdno></div>
+    : <PuvodniPanel sekce={cesta.sekce} cast={cesta.cast ?? ""} servisy={servisyProPanely} />;
 
   const polozka = (s: Sekce, c?: { id: string; nazev: string }) => (
     <a key={`${s}/${c?.id ?? ""}`} className={`ow-nav-item${c ? " ow-nav-sub" : ""}`} href={sestavHash({ sekce: s, cast: c?.id })} aria-current={cesta.sekce === s && (!c || cesta.cast === c.id) ? "page" : undefined}>
@@ -121,7 +137,7 @@ function Owner() {
         </button>
         {polozka("prehled")}
         {polozka("servisy")}
-        {(["penize", "provoz", "nastaveni"] as const).map((s) => (
+        {(["analytika", "penize", "provoz", "nastaveni"] as const).map((s) => (
           <div className="ow-nav-group" key={s}>
             <div className="ow-nav-label">{NAZEV_SEKCE[s]}</div>
             {/* Na telefonu jedna položka na sekci; podstránky jsou v záložkách obrazovky. */}

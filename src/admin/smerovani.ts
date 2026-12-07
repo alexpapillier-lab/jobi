@@ -5,12 +5,13 @@
  *
  * Tvar: #/<sekce>[/<část>][/<záložka>][?klíč=hodnota&…]
  */
-export const SEKCE = ["prehled", "servisy", "penize", "provoz", "nastaveni"] as const;
+export const SEKCE = ["prehled", "servisy", "analytika", "penize", "provoz", "nastaveni"] as const;
 export type Sekce = (typeof SEKCE)[number];
 
 export const NAZEV_SEKCE: Record<Sekce, string> = {
   prehled: "Přehled",
   servisy: "Servisy",
+  analytika: "Analytika",
   penize: "Peníze",
   provoz: "Provoz",
   nastaveni: "Nastavení",
@@ -20,6 +21,11 @@ export const NAZEV_SEKCE: Record<Sekce, string> = {
 export const CASTI: Record<Sekce, readonly { id: string; nazev: string }[]> = {
   prehled: [],
   servisy: [],
+  analytika: [
+    { id: "live", nazev: "Jobi Live" },
+    { id: "adopce", nazev: "Využití funkcí" },
+    { id: "onboarding", nazev: "Onboarding" },
+  ],
   penize: [
     { id: "platby", nazev: "Platby" },
     { id: "faktury", nazev: "Faktury" },
@@ -41,6 +47,7 @@ export const CASTI: Record<Sekce, readonly { id: string; nazev: string }[]> = {
 /** Záložky detailu servisu. */
 export const ZALOZKY_SERVISU = [
   { id: "souhrn", nazev: "Souhrn" },
+  { id: "analytika", nazev: "Aktivita a analytika" },
   { id: "moduly", nazev: "Tarif a moduly" },
   { id: "integrace", nazev: "Integrace" },
   { id: "sprava", nazev: "Tým a správa" },
