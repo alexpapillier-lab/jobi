@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getTypedSupabaseClient } from "../../../lib/typedSupabase";
 import { normalizePhone } from "../../../lib/phone";
 import type { TicketEx } from "../typy";
+import { naSmsPrecteno } from "../../../lib/smsPrecteni";
 
 type Vstup = {
   smsAvailable: boolean;
@@ -35,7 +36,10 @@ export function useSmsNeprecteneSeznamu({ smsAvailable, activeServiceId, tickets
         }
       )
       .subscribe();
+    // Přečtení kdekoli v aplikaci (detail, SMS chaty) přepočítá i odznaky řádků.
+    const odhlasPrecteni = naSmsPrecteno(() => setSmsUnreadListBump((n) => n + 1));
     return () => {
+      odhlasPrecteni();
       client.removeChannel(channel);
     };
   }, [smsAvailable, activeServiceId]);
