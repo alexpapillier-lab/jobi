@@ -47,3 +47,5 @@ naklady_pravidelne          # šablony pravidelných nákladů Jobi – jen maji
 platby_ceny                 # historie cen předplatného – zapisuje jen trigger na platby_nastaveni, čte jen majitel aplikace
 platby_audit                # audit ručních plateb za Jobi – zapisuje jen trigger, musí jít i u zamčeného servisu (dluh)
 platby_casti                # části plateb za Jobi – jen majitel aplikace (RPC); platba musí jít zapsat i u zamčeného servisu
+feature_skupiny_servisu     # cílení feature flags – jen majitel aplikace (RPC owner_flag_skupina)
+feature_flagy_vybrane       # vybrané servisy feature flagů – jen majitel aplikace (RPC owner_flag_uloz)
