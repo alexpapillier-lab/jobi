@@ -236,6 +236,11 @@ První tři měsíce: body 1, 2, 4.
   ověří `npm run platby:kontrola`. Před spuštěním je potřeba rozhodnout roční
   ceny obou příplatků, které ceník na webu neuvádí. Faktury za předplatné
   vystaví Stripe nebo Fakturoid.
+- `[~]` **Jobi Owner 2.0** (nová administrace na `appjobi.com/servisadmin`, za Cloudflare Access;
+  stará záložka Owner běží souběžně). Etapa 1 (Přehled, Servisy, souhrn detailu) v konceptu PR #92,
+  etapa 2 Service Intelligence (analytika servisu, využití funkcí, zdraví jako signály, Jobi Live,
+  onboarding) hotová lokálně ve větvi `admin/kostra`, nenasazeno. Další: Platby nově, pak serverová
+  agregace (návrh migrace čeká na schválení). Podrobně v `docs/OWNER_2.md`.
 - `[x]` Stránka Předplatné v Nastavení (5. 9.): stav, konec zkušebního období,
   další platba, počet poboček, odkaz do Stripe Checkout a zákaznického portálu.
 
