@@ -86,7 +86,7 @@ export async function nactiEkonomiku(d: AdminData, od: string): Promise<Ekonomik
     cti(sb.from("provize_polozky").select("service_id, provize, vyuctovani_id, vyrazeno, zapsano_at").gte("zapsano_at", od).limit(50000), "Položky provizí", n),
     cti(sb.from("platby_ceny").select("service_id, platne_od, zdroj, cena_mesicne, aktivni, rezim, zruseno_k").order("platne_od").limit(50000), "Historie cen", n),
     cti(sb.from("platby_nastaveni").select("service_id, cena_mesicne, tarif, rocne, pobocky_navic, sms_balicky, doplnky, doplnky_zdarma, rezim, aktivni"), "Složení předplatného", n),
-    cti(sb.from("jobi_faktury_polozky").select("castka, druh, jobi_faktury!inner(vystaveno, stav, service_id)").in("druh", ["jednorazova", "oprava"]).gte("jobi_faktury.vystaveno", od).limit(20000), "Jednorázové položky faktur", n),
+    cti(sb.from("jobi_faktury_polozky").select("castka, druh, jobi_faktury!inner(id, vystaveno, stav, service_id, druh, obdobi, splatnost)").in("druh", ["jednorazova", "oprava"]).gte("jobi_faktury.vystaveno", od).limit(20000), "Jednorázové položky faktur", n),
   ]);
   return {
     kategorie: kat.map((r) => ({ id: r.id as string, kod: (r.kod as string | null) ?? null, nazev: r.nazev as string, poradi: Number(r.poradi), rozpocet: cislo(r.rozpocet_mesicne_czk), aktivni: !!r.aktivni })),
@@ -102,7 +102,10 @@ export async function nactiEkonomiku(d: AdminData, od: string): Promise<Ekonomik
     jednorazove: jed.flatMap((r) => {
       const f = r.jobi_faktury as R | null;
       if (!f || f.stav === "stornovana" || !f.service_id) return [];
-      return [{ serviceId: f.service_id as string, castka: Number(r.castka), vystaveno: f.vystaveno as string, druh: r.druh as JednorazovaPolozka["druh"] }];
+      // Měsíc povinnosti faktury (stejně jako finance/model: předplatné → období, jednorázová → splatnost).
+      const druhF = f.druh as string | null;
+      const mesic = druhF === "predplatne" || druhF === "doplatek" ? String(f.obdobi ?? "").slice(0, 7) || null : druhF === "jednorazova" ? String(f.splatnost ?? "").slice(0, 7) || null : null;
+      return [{ serviceId: f.service_id as string, castka: Number(r.castka), vystaveno: f.vystaveno as string, druh: r.druh as JednorazovaPolozka["druh"], fakturaId: (f.id as string | null) ?? null, mesic }];
     }),
     nenasazeno: n,
   };

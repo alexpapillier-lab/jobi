@@ -10,7 +10,7 @@ import { useFinance } from "../finance/data";
 import { jeMimoFinance, posunMesic, prijatoVObdobi, sestavPovinnosti, type Povinnost, type Vstup } from "../finance/model";
 import { servisyEkonomiky, useEkonomika, useSpotreba, type EkonomikaData } from "./data";
 import {
-  mesiceObdobi, nakladyPoMesicich, pohybyMrr, sestavPrehled, sestavZiskovost, souhrnNakladu, souhrnProvizi, vyhledPravidelnych,
+  mesiceObdobi, nakladyPoMesicich, pohybyMrr, predpisAJednorazove, sestavPrehled, sestavZiskovost, souhrnNakladu, souhrnProvizi, vyhledPravidelnych,
   type Mesic, type Obdobi, type Pravidelny, type Prehled, type SouhrnNakladu,
 } from "./model";
 import { mesiceGrafu, type BodToku } from "./formatEk";
@@ -55,7 +55,7 @@ export function spocitejObdobi(fin: Vstup, e: EkonomikaData, d: AdminData, o: Ob
     const naklady = souhrnNakladu(e.naklady, pravidelne, obd, dnes);
     const nakladyMan = souhrnNakladu(e.naklady, pravidelne, oMan, dnes);
     const provize = souhrnProvizi(e.vyuctovani, e.prijmyProvizi, e.polozkyProvizi, interni, obd);
-    const base = sestavPrehled({ prijatoPredplatne: prijatoExterni(fin, interni, obd), povinnosti, jednorazove: e.jednorazove, provize, vcetneInternich, naklady: nakladyMan, o: oMan, dnes });
+    const base = sestavPrehled({ prijatoPredplatne: prijatoExterni(fin, interni, obd), povinnosti, jednorazove: e.jednorazove.filter((j) => vcetneInternich || !interni.has(j.serviceId)), provize, vcetneInternich, naklady: nakladyMan, o: oMan, dnes });
     // Peněžní část bere zaplacené náklady za celé období (budoucí úhrady prostě ještě nejsou).
     const pen = { ...base.penezni, naklady: naklady.zaplaceno };
     const bez = base.penezni.vysledek === null;
@@ -77,6 +77,7 @@ export function bodyToku(fin: Vstup, e: EkonomikaData, d: AdminData, o: Obdobi, 
   const prazdne = !e.naklady.some((n) => n.stav !== "storno");
   const vObdobi = new Set(mesiceObdobi(o));
   const povVse = sestavPovinnosti(fin, mesice, dnes);
+  const jedEx = e.jednorazove.filter((j) => vcetneInternich || !interni.has(j.serviceId));
   return mesice.map((m, i) => {
     const om = M(m);
     const pr = souhrnProvizi(e.vyuctovani, e.prijmyProvizi, e.polozkyProvizi, interni, om);
@@ -87,8 +88,8 @@ export function bodyToku(fin: Vstup, e: EkonomikaData, d: AdminData, o: Obdobi, 
       naklady = souhrnNakladu(e.naklady, pravidelne, om, dnes).zaplaceno;
       ocekavane = rada[i].ocekavano;
     } else {
-      prijmy = povVse.filter((p) => p.obdobi === m && p.stav !== "bez_povinnosti" && p.stav !== "nedostupne").reduce((s, p) => s + (p.ocekavano ?? 0), 0)
-        + e.jednorazove.filter((j) => j.vystaveno.slice(0, 7) === m).reduce((s, j) => s + j.castka, 0) + prov("vyuctovano");
+      const pj = predpisAJednorazove(povVse.filter((p) => p.obdobi === m), jedEx, om);
+      prijmy = pj.predepsano + pj.jednorazove + prov("vyuctovano");
       naklady = rada[i].evidovano;
       ocekavane = rada[i].ocekavano;
     }

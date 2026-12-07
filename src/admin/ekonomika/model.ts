@@ -406,7 +406,34 @@ export function souhrnProvizi(v: readonly Vyuctovani[], prijmy: readonly Provize
 
 // ── Příjmy a výsledek ──────────────────────────────────────────────────────
 
-export type JednorazovaPolozka = { serviceId: string; castka: number; vystaveno: string; druh: "jednorazova" | "oprava" };
+/**
+ * Jednorázová položka / oprava na faktuře. `fakturaId` a `mesic` (měsíc povinnosti faktury: období u předplatného,
+ * měsíc splatnosti u jednorázové faktury) dovolí nezapočítat ji dvakrát – částka faktury je už v povinnosti.
+ */
+export type JednorazovaPolozka = { serviceId: string; castka: number; vystaveno: string; druh: "jednorazova" | "oprava"; fakturaId?: string | null; mesic?: Mesic | null };
+
+/** Měsíc, do kterého položka manažersky patří: měsíc povinnosti faktury, jinak měsíc vystavení. */
+export const mesicPolozky = (j: JednorazovaPolozka): Mesic => j.mesic ?? mesicZIso(j.vystaveno);
+
+/**
+ * Manažerský příjem z povinností a jednorázových položek BEZ dvojího započtení.
+ * Povinnost podle faktury nese celou částku faktury (předplatné + jednorázové položky + opravy na ní);
+ * proto se položky faktury, která už je povinností v období, z „předepsáno“ jen přesunou do „jednorázové“.
+ * Ostatní položky se počítají podle měsíce povinnosti své faktury (ne podle data vystavení),
+ * aby tatáž faktura nespadla do dvou různých měsíců.
+ */
+export function predpisAJednorazove(povinnosti: readonly Povinnost[], jednorazove: readonly JednorazovaPolozka[], o: Obdobi): { predepsano: number; jednorazove: number } {
+  const platne = povinnosti.filter((p) => p.stav !== "bez_povinnosti" && p.stav !== "nedostupne");
+  const vPovinnosti = new Set(platne.flatMap((p) => (p.faktura ? [p.faktura.id] : [])));
+  let predepsano = platne.reduce((s, p) => s + (p.ocekavano ?? 0), 0);
+  let jed = 0;
+  for (const j of jednorazove) {
+    if (j.fakturaId && vPovinnosti.has(j.fakturaId)) { predepsano -= j.castka; jed += j.castka; continue; }
+    const m = mesicPolozky(j);
+    if (m >= o.od && m <= o.do) jed += j.castka;
+  }
+  return { predepsano: Math.round(predepsano * 100) / 100, jednorazove: Math.round(jed * 100) / 100 };
+}
 
 export type Prehled = {
   penezni: { prijmy: number; predplatne: number; provize: number; naklady: number; vysledek: number | null; marze: number | null };
@@ -424,8 +451,7 @@ export function sestavPrehled(a: {
   provize: { externi: CastiProvizi; interni: CastiProvizi }; vcetneInternich: boolean; naklady: SouhrnNakladu; o: Obdobi; dnes: Date;
 }): Prehled {
   const prov = (k: keyof CastiProvizi) => a.provize.externi[k] + (a.vcetneInternich ? a.provize.interni[k] : 0);
-  const predepsano = a.povinnosti.reduce((s, p) => s + (p.stav !== "bez_povinnosti" && p.stav !== "nedostupne" ? p.ocekavano ?? 0 : 0), 0);
-  const jednorazove = a.jednorazove.filter((j) => vObdobi(j.vystaveno, a.o)).reduce((s, j) => s + j.castka, 0);
+  const { predepsano, jednorazove } = predpisAJednorazove(a.povinnosti, a.jednorazove, a.o);
   // Stejná definice „po splatnosti“ jako Platby (3denní tolerance ruční evidence, bez „k ověření“).
   const otevrene = a.povinnosti.filter(jePoSplatnosti);
   const bezNakladu = a.naklady.neuplnost.length > 0 && a.naklady.evidovano === 0 && a.naklady.zaplaceno === 0;
@@ -509,14 +535,13 @@ export function sestavZiskovost(a: {
   const spot = new Map(a.spotreba.map((s) => [s.serviceId, s]));
   const radky: Ziskovost[] = a.servisy.map((s) => {
     const pov = a.povinnosti.filter((p) => p.serviceId === s.serviceId && p.stav !== "bez_povinnosti" && p.stav !== "nedostupne");
-    const predepsano = pov.reduce((x, p) => x + (p.ocekavano ?? 0), 0);
+    const { predepsano, jednorazove } = predpisAJednorazove(pov, a.jednorazove.filter((j) => j.serviceId === s.serviceId), a.o);
     const prijato = pov.reduce((x, p) => x + p.uhrazeno, 0);
     const sl = s.slozeni;
     const zaklad = sl ? sl.tarif + sl.moduly + sl.individualni : 0;
     const podil = (c: number) => (zaklad > 0 ? (predepsano * c) / zaklad : 0);
     const tarif = sl ? podil(sl.tarif) : 0, moduly = sl ? podil(sl.moduly) : 0;
     const individualni = predepsano - tarif - moduly;
-    const jednorazove = a.jednorazove.filter((j) => j.serviceId === s.serviceId && vObdobi(j.vystaveno, a.o)).reduce((x, j) => x + j.castka, 0);
     const provize = s.interni ? 0 : a.vyuctovani.filter((v) => v.serviceId === s.serviceId && vObdobi(v.createdAt, a.o)).reduce((x, v) => x + v.soucetProvize, 0);
     const primeDolozene = a.naklady.filter((n) => n.serviceId === s.serviceId && n.stav !== "ocekavany").reduce((x, n) => x + (vObdobiManazersky(n, a.o) ?? 0), 0);
     const sp = spot.get(s.serviceId) ?? null;

@@ -4,9 +4,9 @@
  */
 import { describe, expect, it } from "vitest";
 import type { AdminData } from "../data";
-import { posunMesic, type Vstup } from "../finance/model";
+import { posunMesic, type Povinnost, type Vstup } from "../finance/model";
 import { demoEkonomika } from "./demo";
-import { jednotkovaEkonomika, souhrnNakladu, uplnostVysledku, type MesicNakladu, type Obdobi, type PohybMrr, type Pravidelny } from "./model";
+import { jednotkovaEkonomika, predpisAJednorazove, sestavZiskovost, souhrnNakladu, uplnostVysledku, type MesicNakladu, type Obdobi, type PohybMrr, type Pravidelny } from "./model";
 import { spocitejObdobi } from "./vypocet";
 
 const DNES = new Date("2026-12-07T12:00:00");
@@ -88,5 +88,49 @@ describe("CAC, LTV a bod zvratu jen s dostatečnou historií", () => {
     const j = jednotkovaEkonomika({ ...plne, naklady: plne.naklady.map((x) => ({ ...x, marketing: 0 })) });
     expect(j.cac).toBeNull();
     expect(j.cacDuvod).toMatch(/marketingový/);
+  });
+});
+
+describe("jednorázové položky faktur se nezapočítají dvakrát", () => {
+  const pov = (z: Partial<Povinnost>): Povinnost => ({
+    klic: Math.random().toString(), serviceId: "s1", nazev: "S1", obdobi: "2026-11", ocekavano: 1490, uhrazeno: 0, zbyva: 1490, splatnost: "2026-11-15",
+    zaplacenoAt: null, nahlasenoAt: null, stav: "ceka_splatnost", dniPo: null, zdroj: "evidence", faktura: null, duvod: "", ...z,
+  });
+  const Q: Obdobi = { druh: "ctvrtleti", od: "2026-10", do: "2026-12", nazev: "Q4" };
+
+  it("položka na faktuře předplatného se jen přesune z předepsaného do jednorázových", () => {
+    // Faktura za listopad: tarif 1 490 + jednorázová instalace 500 = 1 990 v povinnosti.
+    const p = [pov({ ocekavano: 1990, zdroj: "faktura", faktura: { id: "F1", cislo: "2026110001", stav: "vystavena" } })];
+    const r = predpisAJednorazove(p, [{ serviceId: "s1", castka: 500, vystaveno: "2026-10-28", druh: "jednorazova", fakturaId: "F1", mesic: "2026-11" }], M("2026-11"));
+    expect(r).toEqual({ predepsano: 1490, jednorazove: 500 });
+    expect(r.predepsano + r.jednorazove).toBe(1990); // dřív 2 490
+  });
+
+  it("jednorázová faktura vystavená v jiném měsíci než splatnost patří jen do měsíce povinnosti", () => {
+    const j = [{ serviceId: "s1", castka: 2900, vystaveno: "2026-10-30", druh: "jednorazova" as const, fakturaId: "F2", mesic: "2026-11" }];
+    const p = [pov({ obdobi: "2026-11", ocekavano: 2900, zdroj: "faktura", faktura: { id: "F2", cislo: "2026100009", stav: "vystavena" } })];
+    expect(predpisAJednorazove([], j, M("2026-10")).jednorazove).toBe(0); // říjen: povinnost až v listopadu
+    expect(predpisAJednorazove(p, j, M("2026-11"))).toEqual({ predepsano: 0, jednorazove: 2900 });
+    expect(predpisAJednorazove(p, j, Q)).toEqual({ predepsano: 0, jednorazove: 2900 }); // čtvrtletí: jednou, ne 5 800
+  });
+
+  it("opravná položka (záporná) snižuje jednorázové, starší data bez faktury podle vystavení", () => {
+    const p = [pov({ ocekavano: 1290, zdroj: "faktura", faktura: { id: "F3", cislo: "2026110002", stav: "vystavena" } })];
+    const r = predpisAJednorazove(p, [
+      { serviceId: "s1", castka: -200, vystaveno: "2026-11-01", druh: "oprava", fakturaId: "F3", mesic: "2026-11" },
+      { serviceId: "s1", castka: 800, vystaveno: "2026-11-20", druh: "jednorazova" },
+    ], M("2026-11"));
+    expect(r).toEqual({ predepsano: 1490, jednorazove: 600 });
+  });
+
+  it("ziskovost servisu používá stejné pravidlo", () => {
+    const p = [pov({ ocekavano: 1990, zdroj: "faktura", faktura: { id: "F1", cislo: "2026110001", stav: "vystavena" } })];
+    const r = sestavZiskovost({
+      servisy: [{ serviceId: "s1", nazev: "S1", interni: false, slozeni: null, slozeniOdhadem: false, smsKvotaMesicne: null } as never],
+      povinnosti: p, jednorazove: [{ serviceId: "s1", castka: 500, vystaveno: "2026-11-02", druh: "jednorazova", fakturaId: "F1", mesic: "2026-11" }],
+      vyuctovani: [], naklady: [], spotreba: [], sazby: [], o: M("2026-11"),
+    });
+    expect(r.radky[0].prijmy).toBe(1990);
+    expect(r.radky[0].jednorazove).toBe(500);
   });
 });
