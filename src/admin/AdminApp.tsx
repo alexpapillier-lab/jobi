@@ -57,6 +57,8 @@ function useCesta(): Cesta {
 
 /** Obrazovky růstu (proud D) – v ukázkovém režimu nemají data. */
 const RUST = new Set(["zdravi", "porovnani", "feedback", "oznameni", "report"]);
+/** Sekce, které jsou na telefonu ve spodním listu „Další“ (spodní lišta má 5 položek). */
+const V_DALSIM: readonly Sekce[] = ["analytika", "provoz", "nastaveni"];
 const MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
 export function AdminApp() {
@@ -89,6 +91,7 @@ function Owner() {
   const data = useAdminData(true);
   const kontext = useKontext(data);
   const [paleta, setPaleta] = useState(false);
+  const [dalsi, setDalsi] = useState(false);
   const hlavni = useRef<HTMLElement>(null);
 
   const ted = useMemo(() => data.nacteno ?? new Date(), [data.nacteno]);
@@ -111,6 +114,12 @@ function Owner() {
   const cast = cesta.cast ? CASTI[cesta.sekce].find((c) => c.id === cesta.cast) : undefined;
   const klicObrazovky = `${cesta.sekce}/${cesta.cast ?? ""}/${cesta.servis ?? ""}`;
   useEffect(() => { hlavni.current?.scrollTo({ top: 0 }); }, [klicObrazovky]);
+  useEffect(() => {
+    if (!dalsi) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setDalsi(false); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [dalsi]);
   useEffect(() => {
     document.title = `${vybrany?.nazev ?? cast?.nazev ?? NAZEV_SEKCE[cesta.sekce]} – Jobi Owner`;
   }, [cesta.sekce, cast?.nazev, vybrany?.nazev]);
@@ -173,11 +182,16 @@ function Owner() {
         {(["obchod", "analytika", "penize", "provoz", "nastaveni"] as const).map((s) => (
           <div className="ow-nav-group" key={s}>
             <div className="ow-nav-label">{NAZEV_SEKCE[s]}</div>
-            {/* Na telefonu jedna položka na sekci; podstránky jsou v záložkách obrazovky. */}
-            <a className="ow-nav-item ow-jen-mobil" href={sestavHash({ sekce: s })} aria-current={cesta.sekce === s ? "page" : undefined}><Ikona>{IKONY[s]}</Ikona>{NAZEV_SEKCE[s]}</a>
+            {/* Na telefonu jedna položka na sekci (méně časté sekce jsou v „Další“);
+                podstránky jsou v záložkách obrazovky. */}
+            <a className={`ow-nav-item ow-jen-mobil${V_DALSIM.includes(s) ? " ow-v-dalsim" : ""}`} href={sestavHash({ sekce: s })} aria-current={cesta.sekce === s ? "page" : undefined}><Ikona>{IKONY[s]}</Ikona>{NAZEV_SEKCE[s]}</a>
             {CASTI[s].map((c) => polozka(s, c))}
           </div>
         ))}
+        <button type="button" className="ow-nav-item ow-jen-mobil ow-dalsi-btn" aria-expanded={dalsi} aria-haspopup="dialog" aria-current={V_DALSIM.includes(cesta.sekce) ? "page" : undefined} onClick={() => setDalsi(true)}>
+          <Ikona><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></Ikona>
+          Další
+        </button>
         <div className="ow-side-foot">
           <a className="ow-nav-item" href="/servis/"><Ikona><path d="M15 6 9 12l6 6" /></Ikona>Zpět do Jobi</a>
         </div>
@@ -192,6 +206,9 @@ function Owner() {
             ) : <b>{NAZEV_SEKCE[cesta.sekce]}</b>}
           </div>
           <div className="ow-top-akce">
+            <button type="button" className="ow-btn ow-jen-mobil" data-tichy data-ikona onClick={() => setPaleta(true)} aria-label="Hledat servis, zájemce, fakturu nebo obrazovku" title="Hledat">
+              <Ikona><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></Ikona>
+            </button>
             {data.nacteno && <span className="ow-dim ow-num ow-skryt-mobil">Stav k {data.nacteno.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" })}</span>}
             <button type="button" className="ow-btn" data-tichy data-ikona onClick={() => void data.obnov()} disabled={data.nacitam} aria-label="Obnovit data" title="Obnovit data">
               <Ikona><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></Ikona>
@@ -201,6 +218,31 @@ function Owner() {
         <div className="ow-page" key={klicObrazovky} data-uzka={cesta.sekce === "prehled" || (cesta.sekce === "servisy" && !!cesta.servis) ? "" : undefined}>{obsah}</div>
       </main>
       {paleta && <Paleta servisy={souhrny} onZavrit={() => setPaleta(false)} />}
+      {dalsi && (
+        <div className="ow-sheet-pozadi" onClick={(e) => { if (e.target === e.currentTarget) setDalsi(false); }}>
+          <div className="ow-sheet" role="dialog" aria-modal="true" aria-label="Další sekce">
+            <div className="ow-sheet-uchyt" aria-hidden="true" />
+            <div className="ow-sheet-hlava">
+              <b>Další</b>
+              <button type="button" className="ow-btn" data-tichy data-ikona onClick={() => setDalsi(false)} aria-label="Zavřít" autoFocus>✕</button>
+            </div>
+            {V_DALSIM.map((s) => (
+              <section key={s} className="ow-sheet-sekce" aria-label={NAZEV_SEKCE[s]}>
+                <div className="ow-sheet-nazev"><Ikona>{IKONY[s]}</Ikona>{NAZEV_SEKCE[s]}</div>
+                <div className="ow-sheet-mrizka">
+                  {CASTI[s].map((c) => (
+                    <a key={c.id} className="ow-sheet-odkaz" href={sestavHash({ sekce: s, cast: c.id })} aria-current={cesta.sekce === s && cesta.cast === c.id ? "page" : undefined} onClick={() => setDalsi(false)}>{c.nazev}</a>
+                  ))}
+                </div>
+              </section>
+            ))}
+            <div className="ow-sheet-pata">
+              <button type="button" className="ow-btn" onClick={() => { setDalsi(false); setPaleta(true); }}>Hledat…</button>
+              <a className="ow-btn" href="/servis/">Zpět do Jobi</a>
+            </div>
+          </div>
+        </div>
+      )}
     </ZapisPlatbyProvider>
     </div>
   );
