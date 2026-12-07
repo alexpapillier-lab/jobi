@@ -169,3 +169,19 @@ export function dokumentyZIndexu(index) {
         ...((_a = index.pruvodci) !== null && _a !== void 0 ? _a : []).map((p) => ({ typ: "pruvodce", id: p.id, nazev: p.nazev, shrnuti: p.popis, ...(p.clanek ? { url: `/napoveda/${p.clanek}` } : {}) })),
     ];
 }
+/**
+ * Články k obrazovce, kde uživatel právě je (panel „?“). Klíč je stránka
+ * z navigace (`orders`), v Nastavení `settings:<podsekce>`. Přednost mají
+ * články vázané na méně obrazovek – jsou o téhle obrazovce konkrétněji.
+ */
+export function clankyKObrazovce(clanky, page, subsection, limit = 3) {
+    const klic = page === "settings" ? (subsection ? `settings:${subsection}` : null) : page;
+    if (!klic)
+        return [];
+    return clanky
+        .map((c, i) => { var _a, _b; return ({ c, i, n: (_b = (_a = c.obrazovky) === null || _a === void 0 ? void 0 : _a.length) !== null && _b !== void 0 ? _b : 0 }); })
+        .filter((x) => { var _a; return (_a = x.c.obrazovky) === null || _a === void 0 ? void 0 : _a.includes(klic); })
+        .sort((a, b) => a.n - b.n || a.i - b.i)
+        .slice(0, limit)
+        .map((x) => x.c);
+}

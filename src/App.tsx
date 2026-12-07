@@ -562,6 +562,19 @@ export default function App() {
     window.addEventListener("jobsheet:pruvodce", onPruvodce);
     return () => window.removeEventListener("jobsheet:pruvodce", onPruvodce);
   }, [spustPruvodceId]);
+
+  /* Odkaz z veřejné nápovědy: /servis/?pruvodce=<id> spustí průvodce, jakmile
+     jsou průvodci po přihlášení načtení. Parametr se z adresy hned odebere,
+     aby se průvodce nespouštěl při každém obnovení stránky. */
+  useEffect(() => {
+    if (typeof window === "undefined" || pruvodciDostupni.length === 0) return;
+    const url = new URL(window.location.href);
+    const id = url.searchParams.get("pruvodce");
+    if (!id) return;
+    url.searchParams.delete("pruvodce");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    spustPruvodceId(id);
+  }, [pruvodciDostupni, spustPruvodceId]);
   const kontextAgenta = useMemo(
     () => ({
       role: jeRootOwner ? "majitel aplikace" : isAdmin ? "majitel/správce servisu" : "člen týmu",
