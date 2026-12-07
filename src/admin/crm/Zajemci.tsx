@@ -62,7 +62,7 @@ export function Zajemci({ cesta, souhrny }: { cesta: Cesta; souhrny: SouhrnServi
       <StavCrm nenasazeno={crm.nenasazeno} chyba={crm.chyba} obnov={() => void crm.obnov()} />
 
       <div className="crm-souhrn" aria-label="Souhrn pipeline">
-        <div><span>Otevřené příležitosti</span><b className="ow-num">{crm.nacteno ? souhrn.otevrenych : <Skelet sirka={30} />}</b></div>
+        <div><span>Otevření zájemci</span><b className="ow-num">{crm.nacteno ? souhrn.otevrenych : <Skelet sirka={30} />}</b></div>
         <div title="Součet očekávané měsíční hodnoty otevřených zájemců. Je to odhad – nikdy se nezapočítává do MRR."><span>Očekávaná hodnota</span><b className="ow-num">{crm.nacteno ? `${kc(souhrn.potencial)}/měs.` : <Skelet sirka={80} />}</b><small>odhad, není MRR</small></div>
         <div><span>Po termínu dalšího kroku</span><b className="ow-num" data-ton={souhrn.poTerminu ? "pozor" : undefined}>{crm.nacteno ? souhrn.poTerminu : <Skelet sirka={30} />}</b>{souhrn.poTerminu > 0 && <button type="button" className="ow-odkaz crm-odkaz" onClick={() => nastavParametry(cesta, { termin: p.termin === "po" ? null : "po" })}>{p.termin === "po" ? "zobrazit vše" : "zobrazit"}</button>}</div>
       </div>

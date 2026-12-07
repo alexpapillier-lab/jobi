@@ -70,7 +70,7 @@
 
 /* Detail zájemce (boční panel) */
 .crm-drawer { width: min(520px, 100vw); }
-.crm-drawer-telo { display: grid; gap: 0; align-content: start; padding: 14px 16px 24px; }
+.crm-drawer-telo { display: block; padding: 14px 16px 24px; }
 .crm-drawer-telo > .ow-fakta { padding: 0; margin-bottom: 12px; }
 .crm-drawer-telo .crm-sekce { margin-top: 14px; }
 .crm-faze-volba { display: grid; gap: 4px; margin-bottom: 12px; }

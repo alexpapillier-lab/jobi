@@ -11,6 +11,8 @@ export function Dialog({ nadpis, popis, onZavrit, children, pata, siroky }: { na
   useEffect(() => {
     const d = ref.current;
     if (d && !d.open) { try { d.showModal(); } catch { d.setAttribute("open", ""); } }
+    // showModal přesune fokus na první prvek (zavírací křížek) – vrátíme ho na první pole formuláře.
+    d?.querySelector<HTMLElement>(".ow-dialog-telo input:not([type=checkbox]), .ow-dialog-telo textarea, .ow-dialog-telo select")?.focus();
   }, []);
   return (
     <dialog ref={ref} className="ow-dialog crm-dialog" data-siroky={siroky ? "" : undefined} aria-label={nadpis} onClose={onZavrit} onCancel={(e) => { e.preventDefault(); onZavrit(); }}
