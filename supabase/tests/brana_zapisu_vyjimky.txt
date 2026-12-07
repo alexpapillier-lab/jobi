@@ -42,3 +42,5 @@ jobi_kredity                # kredity za Jobi – zapisují jen funkce fakturace
 jobi_fakturace_audit        # audit fakturace Jobi – musí jít zapsat i u uzamčeného servisu
 clen_aktivita               # Owner telemetrie – zápis jen přes RPC; poslední den aktivity se má zapsat i u zamčeného servisu
 onboarding_kroky            # Owner telemetrie – zápis jen přes RPC, jednou na krok; i u zamčeného servisu
+naklady                     # náklady Jobi (Owner) – jen majitel aplikace; service_id je jen přiřazení nákladu, ne data servisu
+naklady_pravidelne          # šablony pravidelných nákladů Jobi – jen majitel aplikace
