@@ -35,3 +35,4 @@ uloziste_spotreba           # denní měření úložiště – cron
 sms_vazby                   # SMS vazby číslo+telefon – jen server, i u zamčeného servisu
 sms_neprirazene             # zadržené příchozí SMS – jen server / Owner panel
 sms_kolize                  # kolize SMS – jen server / Owner panel
+sms_souhlasy                # kniha souhlasů se SMS – zápis jen přes RPC/server, i STOP u zamčeného servisu

@@ -297,7 +297,7 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
       {!unavailable && <RunsCard serviceId={activeServiceId} rules={rules} />}
 
       {editing && (
-        <RuleEditor initial={editing} statuses={statuses} saving={saving} onCancel={() => setEditing(null)} onSave={(d) => void save(d)} />
+        <RuleEditor serviceId={activeServiceId} initial={editing} statuses={statuses} saving={saving} onCancel={() => setEditing(null)} onSave={(d) => void save(d)} />
       )}
 
       <ConfirmDialog

@@ -679,6 +679,25 @@
     }
 
     card.appendChild(h('p', { class: 'card-sub', text: 'Podpisem potvrzujete převzetí zařízení do opravy dle příjmového protokolu.' }));
+
+    // Souhlasy se SMS – dobrovolné, nic není předvyplněné. Znění musí
+    // odpovídat zneniSouhlasu() v supabase/functions/_shared/smsSouhlas.ts
+    // (server jiné nepřijme; hlídá test src/lib/smsSouhlas.test.ts).
+    const nazev = ((state.data && state.data.service && state.data.service.name) || '').trim() || 'servisu';
+    const zneni = {
+      servisni: 'Souhlasím se zasíláním servisních SMS k mým zakázkám (stav opravy, vyzvednutí) od ' + nazev + '.',
+      recenze: 'Souhlasím se zasláním SMS se žádostí o hodnocení služeb ' + nazev + '.',
+      marketing: 'Souhlasím se zasíláním obchodních sdělení (nabídky, akce) formou SMS od ' + nazev + '.',
+    };
+    const souhlasy = {};
+    const souhlasBox = h('div', { class: 'card-sub' });
+    Object.keys(zneni).forEach((druh) => {
+      const vstup = h('input', { type: 'checkbox' });
+      souhlasy[druh] = vstup;
+      souhlasBox.appendChild(h('label', { class: 'sms-souhlas' }, [vstup, h('span', { text: zneni[druh] })]));
+    });
+    souhlasBox.appendChild(h('p', { class: 'sig-hint', text: 'Nepovinné. Souhlas můžete kdykoli odvolat odpovědí STOP nebo u servisu.' }));
+    card.appendChild(souhlasBox);
     const canvas = h('canvas', { class: 'sig-pad', 'aria-label': 'Pole pro podpis – podepište se prstem nebo myší', role: 'img' });
     card.appendChild(h('div', { class: 'sig-pad-wrap' }, [canvas, h('p', { class: 'sig-hint', text: 'Podepište se prstem do rámečku.' })]));
 
@@ -717,7 +736,9 @@
       submitBtn.disabled = true;
       clearBtn.disabled = true;
       canvas.style.pointerEvents = 'none';
-      await doAction('sign', { signature: dataUrl });
+      const smsSouhlasy = {};
+      Object.keys(souhlasy).forEach((druh) => { if (souhlasy[druh].checked) smsSouhlasy[druh] = zneni[druh]; });
+      await doAction('sign', { signature: dataUrl, sms_souhlasy: smsSouhlasy });
     });
   }
 

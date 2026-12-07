@@ -155,19 +155,35 @@ Tabulky se nemažou; historie zůstává.
 Volitelně (změna konfigurace Twilia, jen se schválením): k URL webhooku přidat
 `#rc=2`, aby Twilio při chybě 5xx doručení zopakoval – idempotence to unese.
 
-## Identifikace odesílatele, STOP a souhlas (12. 2026)
+## Identifikace odesílatele, STOP a souhlasy (12. 2026)
 
 Číslo patří platformě Jobi (SaaS/ISV), zprávy posílají servisy.
 
-- **Odesílatel:** každá odchozí SMS (chat i automatizace) začíná „Název servisu: “,
-  pokud název už v textu není (porovnání bez diakritiky a velikosti písmen, nic se
-  nezdvojí). Název = obchodní název z údajů firmy, jinak název servisu.
-- **STOP:** první odchozí zpráva servisu danému telefonu končí
-  „Odhlaseni SMS: odpovezte STOP.“ (pokud text STOP už obsahuje, nepřidává se).
-  STOP/START zpracovává Twilio i `sms_klicove_slovo` (stejná slova).
-- **Segmenty:** počítají se z výsledného textu (`identifikovanaSms` → `segmentu`),
-  takže balíček i spotřeba odpovídají tomu, co skutečně odešlo. Doplnění může
-  zprávu prodloužit o jeden segment.
-- **Souhlas:** samostatná evidence souhlasu se SMS v Jobi není. Servisní SMS k zakázce
-  (stav opravy, vyzvednutí) se opírají o plnění smlouvy se zákazníkem; marketingové
-  zprávy by souhlas vyžadovaly – viz report 7. 12. 2026.
+### Text SMS (`rozborSms` v `_shared/sms.ts`, stejná funkce v aplikaci i na serveru)
+- **Odesílatel:** zpráva musí servis uvádět jako odesílatele – začínat jeho názvem
+  („Servis Novák: …“) nebo jím končit jako podpis (poslední věta/řádek, i „S pozdravem …“).
+  Název uprostřed věty podpis není → doplní se „Název: “ na začátek.
+- **STOP:** první odchozí zpráva servisu danému telefonu musí obsahovat pokyn k odhlášení
+  (STOP jako slovo + „odhlášení“/„nechcete“… ve stejné větě). Jinak se doplní
+  „Odhlaseni SMS: odpovezte STOP.“
+- **Délka:** nic se nezkracuje. Nad 1 600 znaků (po doplnění) se zpráva neodešle;
+  chat a editor automatizací to ukážou předem a odeslání zablokují.
+- **Segmenty:** z výsledného textu – GSM-7 160/153, rozšířené znaky (€ [ ] { } ~ …) po dvou
+  septetech a nedělí se mezi díly, Unicode 70/67 jednotek, emoji = 2 jednotky. Chat i editor
+  ukazují skutečný počet včetně podpisu a STOP.
+
+### Souhlasy (`sms_souhlasy`, migrace 20261212100000)
+- Kniha událostí (jen přidávání): servis, telefon, druh, udělen/odvolán, způsob, přesné znění,
+  doklad, kdo, kdy. Platí poslední událost; historie zůstává. Existujícím zákazníkům se nic nevytvořilo.
+- **Druhy:** `servisni` (posílá se do odvolání – plnění smlouvy), `recenze` a `marketing`
+  (jen s výslovným souhlasem). Žádost o recenzi je samostatný druh; bez souhlasu jde e-mailem.
+  Automatizace „SMS“ má volbu Servisní / Marketing.
+- **Získání:** příjem zakázky (SMS panel zakázky, doklad = zakázka), elektronický podpis
+  zakázkového listu v portálu (zaškrtnutí, doklad = zakázka, čas, IP, prohlížeč), webový
+  formulář objednávky (doklad = číslo objednávky, IP, prohlížeč), karta zákazníka (doklad
+  = popis, např. podepsaný formulář). API objednávek (`api-orders`) zatím souhlasy nepřijímá.
+- **Odeslání:** `sms_smi_poslat` před každou SMS (chat, automatizace, recenze). Výjimka:
+  ruční odpověď na zprávu, kterou zákazník sám poslal v posledních 24 h, i po odvolání
+  v kartě – ne po STOP (to blokuje i Twilio).
+- **STOP/START:** STOP odvolá všechny tři druhy u vázaného servisu; START obnoví jen servisní,
+  recenze a marketing ne.

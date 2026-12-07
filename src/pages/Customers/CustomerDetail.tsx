@@ -8,6 +8,7 @@ import { CustomerRecord } from "./CustomerList";
 import { useCustomerActions } from "./hooks/useCustomerActions";
 import { useSmsEnabled } from "../../hooks/useSmsEnabled";
 import { NeposilatRecenze } from "./NeposilatRecenze";
+import { SmsSouhlasy } from "../../components/SmsSouhlasy";
 
 type TicketLite = {
   id: string;
@@ -346,6 +347,8 @@ export function CustomerDetail({
                 activeServiceId={activeServiceId}
                 onVersion={(version) => onSave({ ...customer, version }, customer.id)}
               />
+
+              <SmsSouhlasy serviceId={activeServiceId} telefon={customer.phone} zpusob="karta_zakaznika" />
 
               <div data-tour="customers-zakazky" style={{ marginTop: 12, fontWeight: 900, fontSize: 13 }}>Zakázky</div>
 

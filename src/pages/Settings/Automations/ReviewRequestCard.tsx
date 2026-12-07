@@ -1,3 +1,4 @@
+import { useNazevServisuProSms } from "../../../lib/smsNahled";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Button, Card, Input, Label, Pill } from "../../../components/ui";
 import { SectionHeading } from "../../../components/SectionHeading";
@@ -82,6 +83,7 @@ export function ReviewRequestCard({
 }) {
   const narrow = useIsNarrow();
   const smsEnabled = useSmsEnabled(serviceId);
+  const nazevServisu = useNazevServisuProSms(serviceId);
   const initial = useMemo(
     () => (rule ? recenzeZPravidla(rule, statuses) : vychoziRecenzeDraft(statuses)),
     // Znovu jen při jiném pravidle nebo po uložení (updated_at), ne při každém renderu.
@@ -213,6 +215,7 @@ export function ReviewRequestCard({
             counter
             variables={REVIEW_TEMPLATE_VARIABLES}
             preview={nahledRecenze(draft.smsTemplate, draft.reviewUrl)}
+            nazevServisu={nazevServisu}
             placeholder={RECENZE_VYCHOZI.sms}
           />
         </Field>

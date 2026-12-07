@@ -46,6 +46,9 @@ import {
   zpravaOVycerpani,
   SMS_MAX_BODY_LENGTH,
   identifikovanaSms,
+  rozborSms,
+  maIdentifikaci,
+  maOdhlaseni,
   DOVETEK_STOP,
   type SmsDotaz,
   type SmsKlient,
@@ -1185,33 +1188,76 @@ describe("testy samy neodešlou ani jednu zprávu", () => {
 });
 
 describe("identifikace odesílatele na sdíleném čísle", () => {
-  it("doplní název servisu, když v textu není", () => {
+  it("doplní název servisu, když zpráva odesílatele neuvádí", () => {
     expect(identifikovanaSms("Zakazka 123 je hotova.", "Servis Novák", false)).toBe("Servis Novak: Zakazka 123 je hotova.");
   });
-  it("název nezdvojí – ani s jinou diakritikou a velikostí písmen", () => {
-    const t = textProSms("Dobrý den, zakázka je hotová. SERVIS NOVÁK, 777 000 000");
-    expect(identifikovanaSms(t, "Servis Novák", false)).toBe(t);
+  it("podpis na začátku nebo na konci se nezdvojí (bez ohledu na diakritiku a velikost písmen)", () => {
+    for (const t of [
+      "SERVIS NOVÁK: zakázka je hotová.",
+      "Dobrý den, zakázka je hotová. Servis Novák, 777 000 000",
+      "Dobrý den, zakázka je hotová.\nS pozdravem Servis Novák",
+    ]) {
+      const r = rozborSms(t, "Servis Novák", false);
+      expect(r.doplnenaIdentifikace, t).toBe(false);
+      expect(r.text).toBe(textProSms(t).trim());
+    }
+  });
+  it("název uprostřed věty není podpis → doplní se", () => {
+    const r = rozborSms("Děkujeme, že jste opravu svěřili Servis Novák. Ohodnoťte nás: https://g.co/r/abc", "Servis Novák", false);
+    expect(r.doplnenaIdentifikace).toBe(true);
+    expect(r.text.startsWith("Servis Novak: ")).toBe(true);
+  });
+  it("název jako část jiného slova se nepočítá", () => {
+    expect(maIdentifikaci("Novakovi: zakazka hotova", "Novak")).toBe(false);
+    expect(maIdentifikaci("Novak: zakazka hotova", "Novak")).toBe(true);
+  });
+  it("STOP se počítá jen jako pokyn k odhlášení", () => {
+    expect(maOdhlaseni("Pro odhlášení odpovězte STOP.")).toBe(true);
+    expect(maOdhlaseni("Nechcete-li další SMS, pošlete STOP")).toBe(true);
+    expect(maOdhlaseni("Zařízení má rozbitou STOP tlačítko.")).toBe(false);
+    expect(maOdhlaseni("Stopka je hotová, odhlásit se můžete na webu.")).toBe(false);
   });
   it("STOP jen v první zprávě a jen jednou", () => {
     expect(identifikovanaSms("Ahoj", "X", true)).toBe(`X: Ahoj ${DOVETEK_STOP}`);
     expect(identifikovanaSms("Ahoj", "X", false)).toBe("X: Ahoj");
-    expect(identifikovanaSms("Pro odhlaseni napiste STOP.", "X", true)).toBe("X: Pro odhlaseni napiste STOP.");
+    expect(identifikovanaSms("X: Pro odhlaseni napiste STOP.", "X", true)).toBe("X: Pro odhlaseni napiste STOP.");
   });
-  it("bez názvu servisu nic nepředřadí", () => {
-    expect(identifikovanaSms("Ahoj", "  ", false)).toBe("Ahoj");
+  it("segmenty z výsledného textu – doplnění může přidat SMS", () => {
+    const r = rozborSms("a".repeat(150), "Servis Novak", true);
+    expect(segmentu("a".repeat(150))).toBe(1);
+    expect(r.znaku).toBe(150 + "Servis Novak: ".length + 1 + DOVETEK_STOP.length);
+    expect(r.segmentu).toBe(2);
+    expect(r.gsm7).toBe(true);
   });
-  it("segmenty se počítají z výsledného textu – doplnění může přidat SMS", () => {
-    const text = "a".repeat(150);
-    expect(segmentu(text)).toBe(1);
-    const vysledek = identifikovanaSms(text, "Servis Novak", true);
-    expect(vysledek.length).toBe(150 + "Servis Novak: ".length + 1 + DOVETEK_STOP.length);
-    expect(segmentu(vysledek)).toBe(2);
+  it("příliš dlouhý text se nezkracuje, jen se označí", () => {
+    const t = "b".repeat(SMS_MAX_BODY_LENGTH);
+    const r = rozborSms(t, "Servis Novak", true);
+    expect(r.prilisDlouha).toBe(true);
+    expect(r.text).toContain(t);
+    expect(r.text.endsWith(DOVETEK_STOP)).toBe(true);
   });
-  it("výsledek se vejde do stropu; zkrátí se text, ne identifikace", () => {
-    const v = identifikovanaSms("b".repeat(SMS_MAX_BODY_LENGTH), "Servis Novak", true);
-    expect(v.length).toBeLessThanOrEqual(SMS_MAX_BODY_LENGTH);
-    expect(v.startsWith("Servis Novak: ")).toBe(true);
-    expect(v.endsWith(DOVETEK_STOP)).toBe(true);
-    expect(jeGsm7(v)).toBe(true);
+});
+
+describe("segmenty: GSM-7, rozšíření a Unicode", () => {
+  it("GSM-7: 160 / 153 na díl", () => {
+    expect(segmentu("a".repeat(160))).toBe(1);
+    expect(segmentu("a".repeat(161))).toBe(2);
+    expect(segmentu("a".repeat(306))).toBe(2);
+    expect(segmentu("a".repeat(307))).toBe(3);
+  });
+  it("rozšířený znak zabírá dva septety a escape se nedělí mezi díly", () => {
+    expect(segmentu("€".repeat(80))).toBe(1);
+    expect(segmentu("€".repeat(81))).toBe(2);
+    // 152 septetů + € (2) by se do 153 nevešel celý → € jde do dalšího dílu.
+    expect(segmentu("a".repeat(152) + "€" + "a".repeat(10))).toBe(2);
+    expect(segmentu("a".repeat(152) + "€" + "a".repeat(152))).toBe(3);
+  });
+  it("Unicode: 70 / 67 jednotek, emoji je dvojice, která se nedělí", () => {
+    expect(segmentu("ř".repeat(70))).toBe(1);
+    expect(segmentu("ř".repeat(71))).toBe(2);
+    expect(segmentu("😀".repeat(35))).toBe(1);
+    expect(segmentu("ř" + "😀".repeat(35))).toBe(2);
+    // 66 jednotek + emoji (2) se do 67 nevejde → emoji jde do dalšího dílu.
+    expect(segmentu("ř".repeat(66) + "😀" + "ř".repeat(66))).toBe(3);
   });
 });
