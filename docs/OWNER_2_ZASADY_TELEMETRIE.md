@@ -1,7 +1,7 @@
 # Návrh doplnění zásad ochrany osobních údajů – provozní telemetrie Jobi
 
 **Stav:** text kap. 5 **schválil majitel v chatu 7. 12. 2026 beze změn** (rozsah, právní základ, 400 dní). Text je zapracovaný ve `web/ochrana-osobnich-udaju.html` (verze 1.2) ve větvi `admin/kostra`; zveřejní se až nasazením webu. Nic není zveřejněné a telemetrie na
-produkci neběží. Migrace `20261218110000_owner_telemetrie.sql` je nespuštěná. Klient
+produkci neběží. Migrace `20261218140000_owner_telemetrie.sql` je nespuštěná. Klient
 `src/lib/telemetrie.ts` bez ní nic neodešle.
 
 Tento dokument jde číst samostatně. Technické podrobnosti jsou v `docs/OWNER_2.md`,

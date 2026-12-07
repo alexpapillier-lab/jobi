@@ -256,7 +256,7 @@ function Pouziti({ f }: { f: FunkceServisu }) {
 
 /** Telemetrie členů: kolik členů mělo aplikaci otevřenou, na čem a v jaké verzi (bez jmen). */
 function Clenove({ c, clenu, ted }: { c: { den: string; platforma: string | null; verze: string | null }[] | null; clenu: number | null; ted: Date }) {
-  if (c === null) return <div><dt>Otevřená aplikace</dt><dd><Neni proc="Telemetrie ještě není na serveru (migrace 20261218110000) nebo se nenačetla" /></dd></div>;
+  if (c === null) return <div><dt>Otevřená aplikace</dt><dd><Neni proc="Telemetrie ještě není na serveru (migrace 20261218140000) nebo se nenačetla" /></dd></div>;
   if (!c.length) return <div><dt>Otevřená aplikace</dt><dd><span className="ow-dim">zatím nikdo nezapsán</span></dd></div>;
   const dnes = denPraha(ted);
   const za7 = denPraha(new Date(ted.getTime() - 6 * 86_400_000));

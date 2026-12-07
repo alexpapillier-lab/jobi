@@ -12,7 +12,7 @@ telemetrie, nový klient `/servisadmin`).
 
 | Část | Commit v `admin/kostra` | Commit ve větvi k nasazení | Soubory |
 |---|---|---|---|
-| Migrace agregací | `c9ae94c` | `d3c82a1` (cherry-pick `-x`) | `supabase/migrations/20261218100000_owner_agregace.sql`, `supabase/tests/owner_agregace.sql` |
+| Migrace agregací | `c9ae94c` | `d3c82a1` (cherry-pick `-x`) | `supabase/migrations/20261218130000_owner_agregace.sql`, `supabase/tests/owner_agregace.sql` |
 | Test na čisté DB | `f0147cf` (jen tento soubor) | `8f85f58` | `supabase/tests/owner_agregace.sql`: `auth.users` bez `aud`/`role` |
 | Oprava edge funkce `services-list` | `3269bf5` | `8f8a22b` (cherry-pick `-x`) | `supabase/functions/services-list/index.ts`: čtení po dávkách, u stovek servisů jinak 414 „URI too long“ |
 
@@ -27,7 +27,7 @@ d3c82a1 Owner: serverové agregace aktivity a využití funkcí (migrace, nespu�
 
 git diff --stat origin/main...nasazeni/owner-agregace
  supabase/functions/services-list/index.ts          |  45 +++-
- .../migrations/20261218100000_owner_agregace.sql   | 285 +++++++++++++++++++++
+ .../migrations/20261218130000_owner_agregace.sql   | 285 +++++++++++++++++++++
  supabase/tests/owner_agregace.sql                  | 131 ++++++++++
 ```
 
@@ -35,7 +35,7 @@ git diff --stat origin/main...nasazeni/owner-agregace
 
 - klient `31d6a61`, tedy čtení agregací v novém Owneru. Owner 2.0 na produkci není
   a na funkce se dnes neptá nikdo;
-- telemetrie `20261218110000_owner_telemetrie.sql` (`a80898a`): čeká na schválení
+- telemetrie `20261218140000_owner_telemetrie.sql` (`a80898a`): čeká na schválení
   doplnění zásad (OWNER_2.md, 9);
 - Ekonomika a finance etapy 4 (`20261219*`, `20261220*`).
 
@@ -163,7 +163,7 @@ historie): čekejte jednotky ms. Ověřit po nasazení (bod 5).
 ## 4. Postup nasazení (koordinační session)
 
 1. Majitel v chatu koordinační session výslovně schválí: „migrace
-   `20261218100000_owner_agregace` a funkce `services-list`“.
+   `20261218130000_owner_agregace` a funkce `services-list`“.
 2. PR z `nasazeni/owner-agregace` do `main`.
    - Předtím ověřit `git log --oneline origin/main..HEAD`: jen tři commity výše.
    - CI musí být zelené, včetně čisté DB s `SQL_TESTY=1`.
@@ -172,7 +172,7 @@ historie): čekejte jednotky ms. Ověřit po nasazení (bod 5).
 4. Záloha: `gh workflow run backup-db.yml --ref main`, počkat na úspěch.
 5. Nanečisto: `gh workflow run nasazeni-migraci.yml --ref main` (výchozí
    `nanecisto=true`). V logu `db push --dry-run` musí být **jen**
-   `20261218100000_owner_agregace.sql` (a případně jiné migrace už schválené
+   `20261218130000_owner_agregace.sql` (a případně jiné migrace už schválené
    v témže schválení).
 6. Ostře: `gh workflow run nasazeni-migraci.yml --ref main -f nanecisto=false -f potvrzeni=produkce`.
    Schválení prostředí `produkce` provede jen koordinační session (pravidlo 11).
@@ -256,8 +256,8 @@ Stav 7. 12. 2026:
 | # | Migrace | Větev | Obsah | Závisí na | Stav / doporučení |
 |---|---|---|---|---|---|
 | – | `20261218090000_zakazky_seznam` | `vykon/strankovani` (jiná session) | stránkovaný seznam zakázek | – | mimo Owner. Pokud se nasadí **až po** agregacích, `db push` ji uvidí jako starší než poslední spuštěnou → v nanečisto ověřit, že ji workflow zahrne (jinak `--include-all`); nejjednodušší je nasadit ji dřív nebo spolu |
-| 1 | `20261218100000_owner_agregace` | `nasazeni/owner-agregace` | 3 RPC jen pro čtení, 3 indexy | – | **připraveno k nasazení** (tento dokument) |
-| 2 | `20261218110000_owner_telemetrie` | `admin/kostra` | `clen_aktivita`, `onboarding_kroky`, zápis z aplikace | 1 ne; potřebuje schválené zásady (OWNER_2.md, 9) a klient aplikace | čeká na schválení zásad a majitele |
+| 1 | `20261218130000_owner_agregace` | `nasazeni/owner-agregace` | 3 RPC jen pro čtení, 3 indexy | – | **připraveno k nasazení** (tento dokument) |
+| 2 | `20261218140000_owner_telemetrie` | `admin/kostra` | `clen_aktivita`, `onboarding_kroky`, zápis z aplikace | 1 ne; potřebuje schválené zásady (OWNER_2.md, 9) a klient aplikace | čeká na schválení zásad a majitele |
 | 3 | `20261219100000_owner_naklady` | `admin/kostra` | evidence nákladů, audit, pravidelné náklady | – | s Ekonomikou (etapa 4) |
 | 4 | `20261219110000_owner_provize_prijmy` | `admin/kostra` | doložený příjem provize | `jobi_faktury` (main) | s Ekonomikou |
 | 5 | `20261219120000_owner_ceny_historie` | `admin/kostra` | snímky cen předplatného (trigger na `platby_nastaveni`) | – | s Ekonomikou; historie začíná dnem spuštění, takže **čím dřív, tím víc historie** – kandidát na samostatné dřívější nasazení |

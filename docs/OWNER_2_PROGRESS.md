@@ -49,5 +49,6 @@ jen své migrace přes psql a testovací data maže.
 ## Hotovo v hlavní session
 
 - `docs/OWNER_2_ZASADY_TELEMETRIE.md` – samostatný návrh zásad (bod 33).
-- 7. 12. 2026: majitel v chatu schválil text zásad pro telemetrii beze změn → zapracováno do `web/ochrana-osobnich-udaju.html` (v1.2). Telemetrie (migrace `20261218110000` + klient) může jít do nasazovacího plánu; spuštění migrace dál jen přes koordinační session.
+- 7. 12. 2026: majitel v chatu schválil text zásad pro telemetrii beze změn → zapracováno do `web/ochrana-osobnich-udaju.html` (v1.2). Telemetrie (migrace `20261218140000` + klient) může jít do nasazovacího plánu; spuštění migrace dál jen přes koordinační session.
 - Sloučeno: proud B (5fa8f54), proud F (c285e12). Úkoly pro integraci z F: A11 roční faktura manažersky po 1/12; `prehled.ts` „po splatnosti“ na definici Plateb; sdílené `.ow-dialog form { display: contents }`.
+- Sloučeny všechny proudy (A, B, C, D, F) a `origin/main` (7ff530c). **Přejmenování migrací**: `main` mezitím dostal `20261218120000_sms_dorucenky` (nasazenou), takže nespuštěné `20261218100000_owner_agregace` a `20261218110000_owner_telemetrie` by byly starší než už nasazená migrace (`db push` by je bez `--include-all` odmítl). Přejmenováno na `20261218130000_owner_agregace` a `20261218140000_owner_telemetrie` (obsah beze změny); totéž ve větvi `nasazeni/owner-agregace`.

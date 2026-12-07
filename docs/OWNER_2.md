@@ -41,8 +41,8 @@ Etapa nemění databázi, edge funkce, ceny, nároky ani fakturaci a nic nezapis
 
 | Obrazovka / část | Stav | Poznámka |
 |---|---|---|
-| Serverové agregace | **migrace připravená, nespuštěná** | `20261218100000_owner_agregace.sql`: `owner_aktivita_servisu`, `owner_denni_rada`, `owner_pouziti_funkci`; klient je volá a při chybě se vrátí ke čtení v prohlížeči (dnes na produkci fallback) |
-| Minimální telemetrie | **migrace připravená, nespuštěná** | `20261218110000_owner_telemetrie.sql`: poslední den aktivity člena (platforma, verze), časy kroků onboardingu; zápis nejvýš 1× denně, úklid po 400 dnech; žádné kliky ani obsah |
+| Serverové agregace | **migrace připravená, nespuštěná** | `20261218130000_owner_agregace.sql`: `owner_aktivita_servisu`, `owner_denni_rada`, `owner_pouziti_funkci`; klient je volá a při chybě se vrátí ke čtení v prohlížeči (dnes na produkci fallback) |
+| Minimální telemetrie | **migrace připravená, nespuštěná** | `20261218140000_owner_telemetrie.sql`: poslední den aktivity člena (platforma, verze), časy kroků onboardingu; zápis nejvýš 1× denně, úklid po 400 dnech; žádné kliky ani obsah |
 | Peníze → **Platby** | **nové** | jeden logický záznam „povinnost servisu za měsíc“; Přehled (5 KPI, období měsíc/rok/vlastní, rychlé pohledy), Roční historie (servis × měsíc), Pohledávky (stáří, morálka, ruční upomínka), Původní evidence beze změny |
 | **Zapsat platbu** | **nové** | jeden sdílený formulář z Přehledu, seznamu, detailu, Plateb i Faktur; datum přijetí, skutečná částka, poznámka; ochrana proti dvojkliku, opakování po chybě sítě bez duplicity |
 | Peníze → **Faktury** | **nové** | Přehled faktur (rok, KPI, pohledy, platby k faktuře, vazba na servis a historii) + Správa a vystavení = původní panel beze změny |
@@ -563,7 +563,7 @@ a 730 dní 45–83 ms, `owner_pouziti_funkci` 27–45 ms.
 
 ## 6. Navržené migrace (nenasazené, čekají na samostatné schválení)
 
-Migrace 6.1 (`20261218100000_owner_agregace.sql`) a telemetrie (`20261218110000_owner_telemetrie.sql`,
+Migrace 6.1 (`20261218130000_owner_agregace.sql`) a telemetrie (`20261218140000_owner_telemetrie.sql`,
 nahrazuje řádek „Platforma a verze“ a „Časy kroků onboardingu“ v 6.4) jsou ve složce
 `supabase/migrations` v samostatných commitech, **nespuštěné** – rollback je v hlavičce
 každé z nich. V etapě 4 přibyly migrace nákladů (6.2), provizí, historie cen, spotřeby
@@ -737,7 +737,7 @@ Zásady: nová položka v navigaci až s funkční obrazovkou; hodnota bez dat j
 
 ## 9. Telemetrie – rozsah a návrh doplnění zásad (k odsouhlasení, nic nezveřejněno)
 
-Migrace `20261218110000_owner_telemetrie.sql` (nespuštěná) a klient `src/lib/telemetrie.ts`.
+Migrace `20261218140000_owner_telemetrie.sql` (nespuštěná) a klient `src/lib/telemetrie.ts`.
 
 **Rozsah (přesně a nic víc):**
 

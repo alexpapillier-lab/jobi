@@ -1,4 +1,4 @@
--- Testy minimální telemetrie Owneru (migrace 20261218110000_owner_telemetrie.sql).
+-- Testy minimální telemetrie Owneru (migrace 20261218140000_owner_telemetrie.sql).
 --
 -- Běží proti LOKÁLNÍ databázi se všemi migracemi (npx supabase db start), NIKDY proti produkci:
 --   PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -d postgres -f supabase/tests/owner_telemetrie.sql

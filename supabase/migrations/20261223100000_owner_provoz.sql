@@ -22,7 +22,7 @@
 --   (kontroly integrity jen čtou a vracejí problémy k prověření – nic neopravují).
 -- Čtečka pro běžnou aplikaci (člen servisu): feature_flagy_servisu(p_service_id).
 --
--- Telemetrie (clen_aktivita, migrace 20261218110000) nemusí být na serveru: funkce se
+-- Telemetrie (clen_aktivita, migrace 20261218140000) nemusí být na serveru: funkce se
 -- na ni ptají přes to_regclass a bez ní vracejí null („neevidováno“), nikdy nulu.
 -- error_logs se čte jen uvnitř těchto funkcí; hlášky a stacky se před vrácením znovu
 -- čistí (_provoz_sanitizuj: JWT, tokeny, klíče, hesla, e-maily, telefony, dlouhá čísla).

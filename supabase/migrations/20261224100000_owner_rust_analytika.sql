@@ -18,7 +18,7 @@
 --   rust_chyby_obdobi       – hlášení chyb po servisech a kódech (jen počty)
 --
 -- METODIKA: míry funkcí jsou PŘESNĚ míry owner_pouziti_funkci
--- (20261218100000_owner_agregace.sql) a src/admin/analytika/funkce.ts. Aby se
+-- (20261218130000_owner_agregace.sql) a src/admin/analytika/funkce.ts. Aby se
 -- definice nerozešly, test supabase/tests/owner_rust_analytika.sql porovnává
 -- rust_pouziti_obdobi s owner_pouziti_funkci a rust_aktivita_obdobi
 -- s owner_denni_rada. Zakázky bez ukázkových a smazaných, dny a měsíce
@@ -29,8 +29,8 @@
 -- vůbec (jen z těchto funkcí). Vrací jen identifikátory servisů, počty,
 -- časy a kódy chyb – žádný obsah zakázek, zpráv ani hlášek.
 --
--- ZÁVISLOSTI: 20261218100000 (indexy), 20261219120000 (platby_ceny).
--- Telemetrie onboarding_kroky (20261218110000) se čte, jen pokud tabulka
+-- ZÁVISLOSTI: 20261218130000 (indexy), 20261219120000 (platby_ceny).
+-- Telemetrie onboarding_kroky (20261218140000) se čte, jen pokud tabulka
 -- existuje – migrace na ní nezávisí.
 --
 -- ROLLBACK:
