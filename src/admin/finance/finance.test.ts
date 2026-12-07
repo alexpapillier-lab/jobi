@@ -113,3 +113,30 @@ describe("pohledávky", () => {
     expect(moralka(sestavPovinnosti(v, ["2026-10", "2026-11", "2026-12"], DNES))).toEqual({ vcas: 1, pozde: 1, otevrenePo: 1, podleZapisu: true });
   });
 });
+
+describe("částečné ruční platby (platby_casti)", () => {
+  const cast = (id: string, castka: number, prijato: string, uzavreno = false) => ({ id, serviceId: "a", obdobi: "2026-11", castka, prijato, poznamka: null, uzavreno });
+  it("otevřené části: měsíc je částečně, zbývá rozdíl, poslední datum", () => {
+    const p = jedna(vstup({ nastaveni: [n({ serviceId: "a" })], casti: [cast("1", 150, "2026-11-03"), cast("2", 100, "2026-11-20")] }), "2026-11");
+    expect(p).toMatchObject({ stav: "castecne", uhrazeno: 250, zbyva: 150, zaplacenoAt: "2026-11-20", evidence: null });
+    expect(p.casti).toHaveLength(2);
+  });
+  it("uzavřené části neotevírají měsíc znovu – platí řádek platby", () => {
+    const p = jedna(vstup({ nastaveni: [n({ serviceId: "a" })], platby: [{ serviceId: "a", obdobi: "2026-11", castka: 400, zaplacenoAt: "2026-11-20T11:00:00Z", poznamka: "Částečné platby (2)" }],
+      casti: [cast("1", 150, "2026-10-30", true), cast("2", 250, "2026-11-20", true)] }), "2026-11");
+    expect(p).toMatchObject({ stav: "zaplaceno", uhrazeno: 400, evidence: { castka: 400, poznamka: "Částečné platby (2)" } });
+  });
+  it("peníze z částí se počítají v den přijetí, ne celé k poslední části (žádné dvojí započtení)", () => {
+    const v = vstup({ platby: [{ serviceId: "a", obdobi: "2026-11", castka: 400, zaplacenoAt: "2026-11-20T11:00:00Z", poznamka: "Částečné platby (2)" }],
+      casti: [cast("1", 150, "2026-10-30", true), cast("2", 250, "2026-11-20", true)] });
+    expect(prijatoVObdobi(v, new Date(2026, 9, 1), new Date(2026, 10, 1)).celkem).toBe(150);
+    expect(prijatoVObdobi(v, new Date(2026, 10, 1), new Date(2026, 11, 1)).celkem).toBe(250);
+    expect(prijatoVObdobi(v, new Date(2026, 9, 1), new Date(2026, 11, 1)).celkem).toBe(400);
+    // Bez nasazené migrace (casti chybí) se řádek počítá celý jako dřív.
+    expect(prijatoVObdobi({ ...v, casti: undefined }, new Date(2026, 10, 1), new Date(2026, 11, 1)).celkem).toBe(400);
+  });
+  it("zapsaná ruční platba nese údaj pro opravu, faktura ne", () => {
+    const p = jedna(vstup({ nastaveni: [n({ serviceId: "a" })], platby: [{ serviceId: "a", obdobi: "2026-12", castka: 300, zaplacenoAt: "2026-12-01T09:00:00Z", poznamka: null }] }));
+    expect(p.evidence).toEqual({ castka: 300, poznamka: null });
+  });
+});

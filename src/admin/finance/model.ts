@@ -38,6 +38,10 @@ export type NastaveniPlatby = {
   zrusenoK: string | null;
 };
 export type ZapsanaPlatba = { serviceId: string; obdobi: Mesic; castka: number; zaplacenoAt: string; poznamka: string | null };
+/** Otevřená část ruční platby (platby_casti, ještě neuzavřená do zaplaceného měsíce). */
+export type CastPlatby = { id: string; serviceId: string; obdobi: Mesic; castka: number; prijato: string; poznamka: string | null; uzavreno: boolean };
+/** Platba měsíce vzniklá z částí (owner_platba_cast) – peníze se počítají po částech podle data přijetí. */
+export const jeZCasti = (p: { poznamka: string | null }) => !!p.poznamka?.startsWith("Částečné platby (");
 export type Nahlaseni = { serviceId: string; obdobi: Mesic; nahlasenoAt: string };
 export type Faktura = {
   id: string; cislo: string; serviceId: string | null; druh: string; obdobi: Mesic; mesicu: number;
@@ -52,6 +56,8 @@ export type Vstup = {
   faktury: Faktura[];
   prijate: PrijataPlatba[];
   kredity: Record<string, number>;
+  /** Platné (nezrušené) části ručních plateb; chybí, dokud není nasazená migrace částečných plateb. */
+  casti?: CastPlatby[];
 };
 
 export type StavPovinnosti =
@@ -89,6 +95,10 @@ export type Povinnost = {
   faktura: { id: string; cislo: string; stav: string } | null;
   /** Vysvětlení pro tooltip (proč tenhle stav). */
   duvod: string;
+  /** Ruční záznam v `platby` (jde opravit s důvodem); null u faktur a nezapsaných měsíců. */
+  evidence?: { castka: number; poznamka: string | null } | null;
+  /** Otevřené části platby měsíce (měsíc ještě není zaplacený). */
+  casti?: CastPlatby[];
 };
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -121,6 +131,8 @@ export function sestavPovinnosti(v: Vstup, mesice: readonly Mesic[], dnes: Date)
   const out: Povinnost[] = [];
   const platby = new Map(v.platby.map((p) => [`${p.serviceId}|${p.obdobi}`, p]));
   const nahl = new Map(v.nahlaseni.map((p) => [`${p.serviceId}|${p.obdobi}`, p.nahlasenoAt]));
+  const casti = new Map<string, CastPlatby[]>();
+  for (const c of v.casti ?? []) if (!c.uzavreno) casti.set(`${c.serviceId}|${c.obdobi}`, [...(casti.get(`${c.serviceId}|${c.obdobi}`) ?? []), c]);
   const fakturyServisu = new Map<string, Faktura[]>();
   for (const f of v.faktury) if (f.serviceId && !zrusenaFaktura(f)) fakturyServisu.set(f.serviceId, [...(fakturyServisu.get(f.serviceId) ?? []), f]);
   const prvniZapsana = new Map<string, Mesic>();
@@ -167,7 +179,16 @@ export function sestavPovinnosti(v: Vstup, mesice: readonly Mesic[], dnes: Date)
         // Záznam v evidenci = majitel potvrdil platbu. Menší částka = částečně.
         const castecne = uhrazeno > 0 && uhrazeno < ocekavano;
         out.push({ ...zaklad2, uhrazeno, zbyva: castecne ? ocekavano - uhrazeno : 0, zaplacenoAt: p.zaplacenoAt, stav: castecne ? "castecne" : "zaplaceno", dniPo: null,
-          duvod: castecne ? `Zapsáno ${uhrazeno} Kč z ${ocekavano} Kč.` : "Platba zapsaná v evidenci." });
+          duvod: castecne ? `Zapsáno ${uhrazeno} Kč z ${ocekavano} Kč.` : "Platba zapsaná v evidenci.", evidence: { castka: uhrazeno, poznamka: p.poznamka } });
+        continue;
+      }
+      // Otevřené části platby: měsíc je částečně zaplacený, dokud součet nedosáhne ceny.
+      const cm = casti.get(`${n.serviceId}|${m}`) ?? [];
+      if (cm.length) {
+        const soucet = Math.round(cm.reduce((a, c) => a + c.castka, 0) * 100) / 100;
+        const posledni = cm.reduce((a, c) => (c.prijato > a ? c.prijato : a), cm[0].prijato);
+        out.push({ ...zaklad2, uhrazeno: soucet, zbyva: Math.max(0, ocekavano - soucet), zaplacenoAt: posledni, stav: "castecne", dniPo: null, casti: cm, evidence: null,
+          duvod: `Přijato ${soucet} Kč z ${ocekavano} Kč ve ${cm.length} ${cm.length === 1 ? "části" : "částech"}. Měsíc bude zaplacený po doplacení.` });
         continue;
       }
       const dni = dniPoSplatnosti(n.denPlatby, m, dnes);
@@ -205,13 +226,16 @@ function zFaktury(f: Faktura, z: { serviceId: string; nazev: string; obdobi: Mes
 }
 
 /** Peníze, které skutečně přišly v intervalu [od, do) – bez zrcadel faktur, bez použití kreditu. */
-export function prijatoVObdobi(v: Pick<Vstup, "platby" | "prijate">, od: Date, doDate: Date): { celkem: number; evidence: number; faktury: number; pocet: number } {
+export function prijatoVObdobi(v: Pick<Vstup, "platby" | "prijate" | "casti">, od: Date, doDate: Date): { celkem: number; evidence: number; faktury: number; pocet: number } {
   const v_ = (s: string) => { const t = new Date(s).getTime(); return t >= od.getTime() && t < doDate.getTime(); };
-  const ev = v.platby.filter((p) => !jeZrcadloFaktury(p) && v_(p.zaplacenoAt));
+  // Platba složená z částí se počítá po částech (každá v den, kdy přišla), ne celá k datu poslední části.
+  const poCastech = !!v.casti;
+  const ev = v.platby.filter((p) => !jeZrcadloFaktury(p) && !(poCastech && jeZCasti(p)) && v_(p.zaplacenoAt));
+  const ca = (v.casti ?? []).filter((c) => v_(`${c.prijato}T12:00:00`));
   const fa = v.prijate.filter((p) => !neplatnaPrijata(p) && p.zdroj !== "kredit" && v_(p.prijato));
-  const evidence = ev.reduce((s, p) => s + (Number(p.castka) || 0), 0);
+  const evidence = ev.reduce((s, p) => s + (Number(p.castka) || 0), 0) + ca.reduce((s, c) => s + c.castka, 0);
   const faktury = fa.reduce((s, p) => s + (Number(p.castka) || 0), 0);
-  return { celkem: evidence + faktury, evidence, faktury, pocet: ev.length + fa.length };
+  return { celkem: evidence + faktury, evidence, faktury, pocet: ev.length + ca.length + fa.length };
 }
 
 export type Souhrn = {

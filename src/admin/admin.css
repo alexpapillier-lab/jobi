@@ -521,3 +521,7 @@ a.ow-row:hover { background: var(--ow-hover); }
 }
 /* Patička dialogu má záporné okraje přes celou šířku; bez tohohle šel dialog vodorovně posunout (fokus na tlačítku v patičce odsunul obsah o 16 px). */
 .ow-dialog { overflow-x: hidden; }
+/* Části ruční platby ve formuláři zápisu */
+.ow-casti { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--ow-line-soft); border-radius: 8px; font-size: 12.5px; }
+.ow-cast { display: grid; grid-template-columns: 88px 90px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 28px; }
+.ow-cast b { text-align: right; }

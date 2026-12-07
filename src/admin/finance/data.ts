@@ -41,13 +41,19 @@ export async function nactiFinance(d: AdminData, od: string): Promise<Vstup> {
     if (error) throw new Error(`${nazev}: ${error.message}`);
     return data ?? [];
   };
-  const [nast, platby, nahl, fakt, prij, kred] = await Promise.all([
+  const [nast, platby, nahl, fakt, prij, kred, cas] = await Promise.all([
     cti(sb.from("platby_nastaveni").select("service_id, rezim, objednano_at, zruseno_k"), "Nastavení plateb"),
     cti(sb.from("platby").select("service_id, obdobi, castka, zaplaceno_at, poznamka").gte("obdobi", od).limit(20000), "Platby"),
     cti(sb.from("platby_nahlaseni").select("service_id, obdobi, nahlaseno_at").gte("obdobi", od).limit(20000), "Nahlášené platby"),
     cti(sb.from("jobi_faktury").select("id, cislo, service_id, druh, obdobi, mesicu, castka, uhrazeno, splatnost, stav, zaplaceno").or(`obdobi.gte.${od},splatnost.gte.${odDatum}`).limit(20000), "Faktury"),
     cti(sb.from("jobi_platby_prijate").select("id, service_id, prijato, castka, stav, zdroj").gte("prijato", odDatum).limit(20000), "Přijaté platby"),
     cti(sb.from("jobi_kredity").select("service_id, castka").limit(50000), "Kredity"),
+    // Části ručních plateb: tabulka existuje až po migraci 20261220110000 – do té doby prázdné, ne chyba.
+    (async () => {
+      const { data, error } = await sb.from("platby_casti").select("id, service_id, obdobi, castka, prijato, poznamka, uzavreno_platba_id").is("zruseno_at", null).gte("obdobi", od).limit(20000);
+      if (error) { if (/PGRST205|42P01|does not exist|schema cache/i.test(`${(error as { code?: string }).code ?? ""} ${error.message}`)) return null; throw new Error(`Části plateb: ${error.message}`); }
+      return (data ?? []) as R[];
+    })(),
   ]);
   const kredity: Record<string, number> = {};
   for (const k of kred) kredity[k.service_id as string] = (kredity[k.service_id as string] ?? 0) + Number(k.castka);
@@ -58,6 +64,7 @@ export async function nactiFinance(d: AdminData, od: string): Promise<Vstup> {
     faktury: fakt.map((f) => ({ id: f.id as string, cislo: f.cislo as string, serviceId: (f.service_id as string | null) ?? null, druh: f.druh as string, obdobi: f.obdobi as string, mesicu: Number(f.mesicu ?? 1), castka: Number(f.castka), uhrazeno: Number(f.uhrazeno ?? 0), splatnost: f.splatnost as string, stav: f.stav as string, zaplaceno: (f.zaplaceno as string | null) ?? null }) satisfies Faktura),
     prijate: prij.map((p) => ({ id: p.id as string, serviceId: (p.service_id as string | null) ?? null, prijato: p.prijato as string, castka: Number(p.castka), stav: p.stav as string, zdroj: p.zdroj as string })),
     kredity,
+    ...(cas ? { casti: cas.map((c) => ({ id: c.id as string, serviceId: c.service_id as string, obdobi: c.obdobi as string, castka: Number(c.castka), prijato: c.prijato as string, poznamka: (c.poznamka as string | null) ?? null, uzavreno: c.uzavreno_platba_id != null })) } : {}),
   };
 }
 

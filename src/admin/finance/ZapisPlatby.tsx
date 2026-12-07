@@ -10,7 +10,7 @@ import { Stav } from "../ui";
 import { useFinance } from "./data";
 import { POPIS_POVINNOSTI, mesicZData, posunMesic, sestavPovinnosti, type Povinnost } from "./model";
 import { novyKlic } from "../../lib/fakturyJobi";
-import { zapsatPlatbu, zkontroluj, type VysledekZapisu } from "./zapis";
+import { opravitPlatbu, zapsatPlatbu, zkontroluj, zrusitCastPlatby, type VysledekZapisu } from "./zapis";
 import { KontextZapisu, TON_POVINNOSTI, type CilZapisu } from "./kontext";
 
 export function ZapisPlatbyProvider({ data, children, poZapisu }: { data: AdminData; children: ReactNode; poZapisu: () => void }) {
@@ -59,7 +59,7 @@ function Formular({ data, cil, zavri, hotovo }: { data: AdminData; cil: CilZapis
     <dialog ref={dialog} className="ow-dialog" aria-labelledby="zapis-nadpis" onClose={zavri} onCancel={(e) => { if (odesilam) e.preventDefault(); }}>
       <div className="ow-dialog-obsah">
         <div className="ow-dialog-hlava">
-          <h2 id="zapis-nadpis">Zapsat přijatou platbu</h2>
+          <h2 id="zapis-nadpis">{pov && !pov.faktura && pov.evidence && pov.zbyva <= 0 ? "Opravit zapsanou platbu" : "Zapsat přijatou platbu"}</h2>
           <button type="button" className="ow-btn" data-tichy data-maly onClick={zavri} disabled={odesilam} aria-label="Zavřít">✕</button>
         </div>
         <div className="ow-dialog-telo">
@@ -93,9 +93,10 @@ function Pole({ pov, dnes, odesilam, setOdesilam, hotovo, zavri }: { pov: Povinn
   // Jeden klíč pro všechna opakování téže platby: po chybě sítě se nezapíše dvakrát.
   const [klic] = useState(novyKlic);
   const castkaCislo = Number(castka.replace(/\s/g, "").replace(",", "."));
-  // Ruční evidence má jeden záznam na měsíc: k částečně zapsanému měsíci druhý zápis nejde (doplatek = oprava / faktura).
-  const nelze = !pov.faktura && pov.uhrazeno > 0 ? "Za tento měsíc už je v evidenci zapsaná částečná platba. Ruční evidence má jeden záznam na měsíc – doplatek zapište opravou v Platby → Původní evidence, nebo vystavte fakturu (ta umí víc úhrad)." : null;
-  const chyba = nelze ?? zkontroluj({ castka: castkaCislo, prijato }, dnes);
+  // Zaplacený ruční měsíc se znovu neplatí – jen opravuje s důvodem.
+  const [oprava, setOprava] = useState(!pov.faktura && !!pov.evidence && pov.zbyva <= 0);
+  const chyba = zkontroluj({ castka: castkaCislo, prijato }, dnes);
+  const jakoCast = !pov.faktura && !pov.evidence && ((pov.casti?.length ?? 0) > 0 || (pov.ocekavano !== null && castkaCislo > 0 && castkaCislo < pov.ocekavano));
   const hotovoOk = vysledek?.ok === true;
   // Synchronní pojistka: dvě kliknutí v jednom okamžiku stav Reactu nestihne zablokovat.
   const bezi = useRef(false);
@@ -109,6 +110,7 @@ function Pole({ pov, dnes, odesilam, setOdesilam, hotovo, zavri }: { pov: Povinn
     setVysledek(r);
     if (r.ok) hotovo();
   };
+  if (oprava && pov.evidence) return <OpravaPlatby pov={pov} dnes={dnes} odesilam={odesilam} setOdesilam={setOdesilam} hotovo={hotovo} zavri={zavri} zpet={pov.zbyva > 0 ? () => setOprava(false) : null} />;
   return (
     <form className="ow-dialog-form" onSubmit={(e) => { e.preventDefault(); void odeslat(); }}>
                 {(
@@ -116,9 +118,14 @@ function Pole({ pov, dnes, odesilam, setOdesilam, hotovo, zavri }: { pov: Povinn
                     <div><dt>Stav</dt><dd><Stav ton={TON_POVINNOSTI[pov.stav]}>{POPIS_POVINNOSTI[pov.stav]}</Stav></dd></div>
                     <div><dt>Očekáváno</dt><dd className="ow-num">{pov.ocekavano !== null ? kc(pov.ocekavano) : "–"}{pov.splatnost ? <span className="ow-dim"> · splatnost {datum(pov.splatnost)}</span> : null}</dd></div>
                     {pov.uhrazeno > 0 && <div><dt>Už uhrazeno</dt><dd className="ow-num">{kc(pov.uhrazeno)}</dd></div>}
-                    <div><dt>Zapíše se do</dt><dd>{pov.faktura ? `úhrady faktury ${pov.faktura.cislo} (částečná i přeplatek do kreditu)` : "ruční evidence plateb (jeden záznam na měsíc)"}</dd></div>
+                    <div><dt>Zapíše se do</dt><dd>{pov.faktura ? `úhrady faktury ${pov.faktura.cislo} (částečná i přeplatek do kreditu)`
+                      : pov.evidence ? "doplatek k zapsané platbě – auditovaná oprava s důvodem „Doplatek…“"
+                      : jakoCast ? "části platby – měsíc bude zaplacený až po doplacení"
+                      : "ruční evidence plateb"}</dd></div>
                   </dl>
                 )}
+                {pov.casti && pov.casti.length > 0 && <CastiPlatby casti={pov.casti} hotovo={hotovo} />}
+                {pov.evidence && !hotovoOk && <button type="button" className="ow-btn" data-tichy data-maly onClick={() => setOprava(true)} disabled={odesilam} style={{ justifySelf: "start" }}>Opravit nebo zrušit zapsanou platbu…</button>}
                 {pov?.nahlasenoAt && pov.zbyva > 0 && (
                   <p className="ow-hlaska" data-ton="pozor">Servis {datum(pov.nahlasenoAt)} nahlásil „Zaplaceno“. To není přijatá platba – zapište ji, až peníze uvidíte na účtu.</p>
                 )}
@@ -133,8 +140,8 @@ function Pole({ pov, dnes, odesilam, setOdesilam, hotovo, zavri }: { pov: Povinn
                 <label className="ow-pole"><span>Poznámka <i className="ow-dim">(nepovinné)</i></span>
                   <input className="ow-input" value={poznamka} onChange={(e) => setPoznamka(e.target.value)} maxLength={200} disabled={odesilam || hotovoOk} placeholder="např. VS, převod z účtu…" />
                 </label>
-                {pov && !pov.faktura && pov.ocekavano !== null && castkaCislo > 0 && castkaCislo !== pov.ocekavano && !chyba && (
-                  <p className="ow-hlaska" data-ton="pozor">{castkaCislo < pov.ocekavano ? `Částka je nižší než očekávaných ${kc(pov.ocekavano)} – měsíc bude „Částečně“.` : `Částka je vyšší než očekávaných ${kc(pov.ocekavano)}. Ruční evidence přeplatek do kreditu nepřevádí.`}</p>
+                {pov && !pov.faktura && pov.ocekavano !== null && castkaCislo > 0 && (castkaCislo !== pov.ocekavano || pov.uhrazeno > 0) && !chyba && !hotovoOk && (
+                  <p className="ow-hlaska" data-ton="pozor">{castkaCislo < pov.zbyva ? `Částka je nižší než zbývajících ${kc(pov.zbyva)} – zapíše se jako část, měsíc zůstane „Částečně“.` : castkaCislo > pov.zbyva ? `Částka je vyšší než zbývajících ${kc(pov.zbyva)}. Ruční evidence přeplatek do kreditu nepřevádí.` : `Doplatí zbývajících ${kc(pov.zbyva)}.`}</p>
                 )}
                 {chyba && castka !== "" && <p className="ow-hlaska" data-ton="problem" role="alert">{chyba}</p>}
       {vysledek && <p className="ow-hlaska" data-ton={vysledek.ok ? "ok" : "problem"} role="status">{vysledek.zprava}</p>}
@@ -145,6 +152,92 @@ function Pole({ pov, dnes, odesilam, setOdesilam, hotovo, zavri }: { pov: Povinn
             <button type="submit" className="ow-btn" data-hlavni disabled={!!chyba || odesilam || (vysledek?.ok === false && vysledek.trvale)}>
               {odesilam ? "Zapisuji…" : vysledek && !vysledek.ok && !vysledek.trvale ? "Zkusit znovu" : `Zapsat ${castkaCislo > 0 ? kc(castkaCislo) : "platbu"}`}
             </button>
+          </>
+        )}
+      </div>
+    </form>
+  );
+}
+
+/** Otevřené části platby měsíce se zrušením chybné části (s důvodem). */
+function CastiPlatby({ casti, hotovo }: { casti: NonNullable<Povinnost["casti"]>; hotovo: () => void }) {
+  const [rusim, setRusim] = useState<{ id: string; duvod: string } | null>(null);
+  const [vysledek, setVysledek] = useState<VysledekZapisu | null>(null);
+  const [bezi, setBezi] = useState(false);
+  const zrus = async () => {
+    if (!rusim || rusim.duvod.trim().length < 3 || bezi) return;
+    setBezi(true);
+    const r = await zrusitCastPlatby(rusim.id, rusim.duvod.trim());
+    setBezi(false); setVysledek(r);
+    if (r.ok) { setRusim(null); hotovo(); }
+  };
+  return (
+    <div className="ow-casti">
+      <span className="ow-dim">Přijaté části</span>
+      {casti.map((c) => (
+        <div key={c.id} className="ow-cast">
+          <span>{datum(c.prijato)}</span><b className="ow-num">{kc(c.castka)}</b><span className="ow-dim">{c.poznamka ?? ""}</span>
+          {rusim?.id !== c.id && <button type="button" className="ow-btn" data-tichy data-maly onClick={() => setRusim({ id: c.id, duvod: "" })}>Zrušit…</button>}
+        </div>
+      ))}
+      {rusim && (
+        <div className="ow-pole-radek">
+          <input className="ow-input" value={rusim.duvod} onChange={(e) => setRusim({ ...rusim, duvod: e.target.value })} placeholder="Důvod zrušení části" maxLength={500} autoFocus />
+          <button type="button" className="ow-btn" data-maly onClick={() => void zrus()} disabled={bezi || rusim.duvod.trim().length < 3}>Zrušit část</button>
+        </div>
+      )}
+      {vysledek && <p className="ow-hlaska" data-ton={vysledek.ok ? "ok" : "problem"} role="status">{vysledek.zprava}</p>}
+    </div>
+  );
+}
+
+/** Auditovaná oprava nebo zrušení ruční platby měsíce (povinný důvod). Platby z faktur se opravují na faktuře. */
+function OpravaPlatby({ pov, dnes, odesilam, setOdesilam, hotovo, zavri, zpet }: { pov: Povinnost; dnes: Date; odesilam: boolean; setOdesilam: (v: boolean) => void; hotovo: () => void; zavri: () => void; zpet: (() => void) | null }) {
+  const ev = pov.evidence!;
+  const zFaktury = ev.poznamka?.startsWith("Faktura ") ?? false;
+  const [akce, setAkce] = useState<"oprava" | "zruseni">("oprava");
+  const [castka, setCastka] = useState(String(ev.castka));
+  const [zaplaceno, setZaplaceno] = useState(pov.zaplacenoAt ? dnesIso(new Date(pov.zaplacenoAt)) : dnesIso(dnes));
+  const [duvod, setDuvod] = useState("");
+  const [klic] = useState(novyKlic);
+  const [vysledek, setVysledek] = useState<VysledekZapisu | null>(null);
+  const bezi = useRef(false);
+  const c = Number(castka.replace(/\s/g, "").replace(",", "."));
+  const chyba = zFaktury ? "Platba pochází z faktury – opravte ji na faktuře (storno úhrady nebo opravný doklad)."
+    : duvod.trim().length < 3 ? "Napište důvod opravy (zůstane v historii)."
+    : akce === "oprava" && (!Number.isFinite(c) || c <= 0) ? "Zadejte kladnou částku."
+    : akce === "oprava" && c === ev.castka && zaplaceno === (pov.zaplacenoAt ? dnesIso(new Date(pov.zaplacenoAt)) : "") ? "Nic se nemění."
+    : zaplaceno > dnesIso(dnes) ? "Datum nesmí být v budoucnosti." : null;
+  const hotovoOk = vysledek?.ok === true;
+  const odeslat = async () => {
+    if (chyba || bezi.current || hotovoOk) return;
+    bezi.current = true; setOdesilam(true);
+    const r = await opravitPlatbu({ serviceId: pov.serviceId, obdobi: pov.obdobi, castka: akce === "zruseni" ? null : c, zaplaceno: akce === "zruseni" ? null : zaplaceno, duvod: duvod.trim(), klic });
+    bezi.current = false; setOdesilam(false); setVysledek(r);
+    if (r.ok) hotovo();
+  };
+  return (
+    <form className="ow-dialog-form" onSubmit={(e) => { e.preventDefault(); void odeslat(); }}>
+      <p className="ow-hlaska" data-ton="pozor">Oprava zapsané platby za {pov.obdobi}: zapsáno {kc(ev.castka)}{pov.zaplacenoAt ? ` (${datum(pov.zaplacenoAt)})` : ""}. Původní hodnoty, nové hodnoty a důvod zůstanou v historii.</p>
+      <div className="ow-segment" role="group" aria-label="Co udělat">
+        <button type="button" aria-pressed={akce === "oprava"} onClick={() => setAkce("oprava")} disabled={odesilam || hotovoOk}>Opravit částku nebo datum</button>
+        <button type="button" aria-pressed={akce === "zruseni"} onClick={() => setAkce("zruseni")} disabled={odesilam || hotovoOk}>Zrušit platbu</button>
+      </div>
+      {akce === "oprava" ? (
+        <div className="ow-pole-radek">
+          <label className="ow-pole"><span>Správná částka (Kč)</span><input className="ow-input ow-num" inputMode="decimal" value={castka} onChange={(e) => setCastka(e.target.value)} disabled={odesilam || hotovoOk} /></label>
+          <label className="ow-pole"><span>Datum přijetí</span><input className="ow-input" type="date" value={zaplaceno} max={dnesIso(dnes)} onChange={(e) => setZaplaceno(e.target.value)} disabled={odesilam || hotovoOk} /></label>
+        </div>
+      ) : <p className="ow-hlaska">Měsíc bude znovu nezaplacený (otevřená povinnost). Použijte, když platba patřila jinému servisu nebo měsíci.</p>}
+      <label className="ow-pole"><span>Důvod (povinný)</span><input className="ow-input" value={duvod} onChange={(e) => setDuvod(e.target.value)} maxLength={500} disabled={odesilam || hotovoOk} placeholder="např. servis poslal 900 Kč, ne 990 Kč" /></label>
+      {chyba && (duvod !== "" || zFaktury) && !hotovoOk && <p className="ow-hlaska" data-ton="problem" role="alert">{chyba}</p>}
+      {vysledek && <p className="ow-hlaska" data-ton={vysledek.ok ? "ok" : "problem"} role="status">{vysledek.zprava}</p>}
+      <div className="ow-dialog-pata">
+        {hotovoOk ? <button type="button" className="ow-btn" data-hlavni onClick={zavri}>Hotovo</button> : (
+          <>
+            {zpet && <button type="button" className="ow-btn" data-tichy onClick={zpet} disabled={odesilam} style={{ marginRight: "auto" }}>Zpět k zápisu</button>}
+            <button type="button" className="ow-btn" onClick={zavri} disabled={odesilam}>Zavřít</button>
+            <button type="submit" className="ow-btn" data-hlavni disabled={!!chyba || odesilam}>{odesilam ? "Ukládám…" : akce === "zruseni" ? "Zrušit platbu" : "Uložit opravu"}</button>
           </>
         )}
       </div>

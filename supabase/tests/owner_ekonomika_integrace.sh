@@ -26,6 +26,9 @@ uklid() {
     delete from naklady where nazev like 'ITEST%';
     delete from naklady_pravidelne where nazev like 'ITEST%';
     delete from naklady_dodavatele where nazev like 'ITEST%';
+    delete from platby_casti where service_id = '$SA' and obdobi = '2025-01';
+    delete from platby where service_id = '$SA' and obdobi in ('2025-01', '2025-02');
+    delete from platby_audit where service_id = '$SA' and obdobi in ('2025-01', '2025-02');
     commit;" >/dev/null
 }
 # volání: popis, token, metoda, cesta, tělo, očekávaný kód (regex), [vzor v odpovědi]
@@ -79,6 +82,18 @@ rest "zbytek 300 Kč" "$TR" POST provize_prijmy "{\"vyuctovani_id\":$V_ID,\"prij
 over "přijato celkem bez zrušeného = vyúčtováno" "$(q "select sum(castka)::int from provize_prijmy where vyuctovani_id = $V_ID and zruseno_at is null")" 600
 rest "zdroj faktura bez faktury odmítnut" "$TR" POST provize_prijmy "{\"vyuctovani_id\":$V_ID,\"prijato\":\"$DNES\",\"castka\":1,\"zdroj\":\"faktura\"}" 400 "check"
 over "značka vyplaceno zůstala netknutá" "$(q "select vyplaceno_at is not null from provize_vyuctovani where id = $V_ID")" t
+
+echo "── Platby: částečná platba a oprava chybné platby"
+rest "část 400 Kč za 2025-01" "$TR" POST rpc/owner_platba_cast "{\"p_service_id\":\"$SA\",\"p_obdobi\":\"2025-01\",\"p_castka\":400,\"p_prijato\":\"2025-01-10\",\"p_poznamka\":null,\"p_klic\":\"ITEST-$(date +%s)-c1\"}" 200 '"zbyva" *: *590'
+over "měsíc po části není zaplacený" "$(q "select count(*) from platby where service_id = '$SA' and obdobi = '2025-01'")" 0
+rest "doplatek 590 Kč" "$TR" POST rpc/owner_platba_cast "{\"p_service_id\":\"$SA\",\"p_obdobi\":\"2025-01\",\"p_castka\":590,\"p_prijato\":\"2025-01-25\",\"p_poznamka\":null,\"p_klic\":\"ITEST-$(date +%s)-c2\"}" 200 '"zaplaceno" *: *true'
+over "měsíc zaplacený součtem" "$(q "select castka::int from platby where service_id = '$SA' and obdobi = '2025-01'")" 990
+rest "chybná platba 2025-02 (Původní evidence)" "$TR" POST platby "{\"service_id\":\"$SA\",\"obdobi\":\"2025-02\",\"castka\":9900}" 201
+rest "oprava bez důvodu odmítnuta" "$TR" POST rpc/owner_oprav_platbu "{\"p_service_id\":\"$SA\",\"p_obdobi\":\"2025-02\",\"p_castka\":990,\"p_zaplaceno\":null,\"p_duvod\":\"\",\"p_klic\":\"ITEST-$(date +%s)-o0\"}" 400 "důvod"
+rest "oprava 9 900 → 990 s důvodem" "$TR" POST rpc/owner_oprav_platbu "{\"p_service_id\":\"$SA\",\"p_obdobi\":\"2025-02\",\"p_castka\":990,\"p_zaplaceno\":null,\"p_duvod\":\"ITEST překlep o nulu\",\"p_klic\":\"ITEST-$(date +%s)-o1\"}" 200
+over "audit opravy" "$(q "select (puvodni->>'castka') || '>' || (nove->>'castka') || ':' || duvod from platby_audit where service_id = '$SA' and obdobi = '2025-02' and zdroj = 'oprava'")" "9900>990:ITEST překlep o nulu"
+rest "vlastník: oprava platby odmítnuta" "$TV" POST rpc/owner_oprav_platbu "{\"p_service_id\":\"$SA\",\"p_obdobi\":\"2025-02\",\"p_castka\":1,\"p_zaplaceno\":null,\"p_duvod\":\"cizí\",\"p_klic\":\"ITEST-$(date +%s)-o2\"}" "400|401|403" "majitel"
+rest "vlastník: audit plateb nevidí" "$TV" GET "platby_audit?select=id&limit=1" "" 200 '^\[\]$'
 
 echo "── Neoprávnění"
 rest "vlastník servisu: náklady nevidí (RLS → prázdné)" "$TV" GET "naklady?select=id&nazev=like.ITEST*" "" 200 '^\[\]$'
