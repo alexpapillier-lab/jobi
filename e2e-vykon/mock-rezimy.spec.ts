@@ -8,7 +8,7 @@ import { pripojBackend, SERVIS, vytvorData, type Statistika } from "./mock/backe
  * rozbalit. Žádná chyba stránky.
  *
  * Každý režim se projde dvakrát: se seznamem v prohlížeči (dnes) a se
- * serverovým stránkováním zapnutým v configu servisu (serverovySeznam.ts) –
+ * serverovým stránkováním zapnutým pro servis (serverovySeznam.ts) –
  * chování musí být stejné a celý seznam se pak nesmí stahovat.
  *
  *   npx playwright test -c playwright.vykon-mock.config.ts mock-rezimy
@@ -38,7 +38,7 @@ for (const rezim of REZIMY) {
     }, rezim);
     const stat: Statistika = { dotazu: 0, bajtu: 0, podleCesty: new Map(), osa: [] };
     const data = vytvorData(N);
-    if (server) data.service_settings = [{ service_id: SERVIS, config: { serverove_strankovani: true } }];
+    if (server) data.serverove_strankovani = [{ id: SERVIS, service_id: SERVIS, rezim: "zapnuto" }];
     await pripojBackend(page, data, stat);
     await page.goto("/");
     await page.locator('input[type="email"]').first().fill("vykon@jobi.test");
@@ -108,7 +108,7 @@ for (const rezim of REZIMY) {
 
     if (server) {
       // Celý seznam se nestahuje: dotazy na tabulku tickets jen do 200 řádků
-      // (první dávka před načtením configu), stránky a počty přes RPC.
+      // (první dávka před načtením režimu), stránky a počty přes RPC.
       const rpc = stat.podleCesty.get("POST /rest/v1/rpc/zakazky_seznam")?.n ?? 0;
       expect(rpc, "seznam ze serveru").toBeGreaterThan(0);
       const tickets = stat.podleCesty.get("GET /rest/v1/tickets");

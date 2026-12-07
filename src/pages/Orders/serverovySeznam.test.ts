@@ -2,16 +2,16 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { SLOUPCE_SEZNAMU } from "../../lib/sloupceZakazky";
-import { hraniceTerminu, rezimZConfigu, rozdilStinu } from "./serverovySeznam";
+import { hraniceTerminu, rezimZRadku, rozdilStinu } from "./serverovySeznam";
 
 describe("serverovySeznam", () => {
-  it("přepínač: jen true zapíná, \"stin\" porovnává, cokoli jiného = vypnuto", () => {
-    expect(rezimZConfigu(null)).toBe("vypnuto");
-    expect(rezimZConfigu({})).toBe("vypnuto");
-    expect(rezimZConfigu({ serverove_strankovani: false })).toBe("vypnuto");
-    expect(rezimZConfigu({ serverove_strankovani: "true" })).toBe("vypnuto");
-    expect(rezimZConfigu({ serverove_strankovani: "stin" })).toBe("stin");
-    expect(rezimZConfigu({ serverove_strankovani: true })).toBe("zapnuto");
+  it("přepínač: jen \"zapnuto\" a \"stin\", cokoli jiného = vypnuto", () => {
+    expect(rezimZRadku(null)).toBe("vypnuto");
+    expect(rezimZRadku({})).toBe("vypnuto");
+    expect(rezimZRadku({ rezim: "vypnuto" })).toBe("vypnuto");
+    expect(rezimZRadku({ rezim: true })).toBe("vypnuto");
+    expect(rezimZRadku({ rezim: "stin" })).toBe("stin");
+    expect(rezimZRadku({ rezim: "zapnuto" })).toBe("zapnuto");
   });
 
   it("hranice Termínů = místní půlnoc dne dnes + 3 (práh 2 dny)", () => {

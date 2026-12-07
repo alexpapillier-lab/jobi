@@ -10,6 +10,7 @@ import { TeamSettings } from "./TeamSettings";
 import { ErrorLogsPanel } from "./ErrorLogsPanel";
 import { EntitlementsPanel } from "./EntitlementsPanel";
 import { ProvizePanel } from "./ProvizePanel";
+import { StrankovaniPanel } from "./StrankovaniPanel";
 import { PlatbyServisuPanel } from "./PlatbyServisuPanel";
 import { FakturyJobiPanel } from "./FakturyJobiPanel";
 import { FinanceJobiPanel } from "./FinanceJobiPanel";
@@ -587,6 +588,7 @@ export function OwnerSettings({ services, refreshServices, setActiveServiceId }:
                     {exportSummary && (
                       <div style={{ marginTop: 10, fontSize: 12, color: "var(--muted)" }}>{exportSummary}</div>
                     )}
+                    {ownerSelectedServiceId && <StrankovaniPanel serviceId={ownerSelectedServiceId} />}
                   </div>
                   <TeamSettings
                     activeServiceId={ownerSelectedServiceId}

@@ -40,3 +40,4 @@ jobi_jednorazove            # jednorázové služby za Jobi – jen majitel apli
 jobi_platby_prijate         # přijaté platby za Jobi – majitel / budoucí bankovní import
 jobi_kredity                # kredity za Jobi – zapisují jen funkce fakturace
 jobi_fakturace_audit        # audit fakturace Jobi – musí jít zapsat i u uzamčeného servisu
+serverove_strankovani       # režim seznamu zakázek – jen majitel aplikace (Owner panel, RPC)

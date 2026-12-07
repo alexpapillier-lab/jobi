@@ -12,8 +12,8 @@ Návrh (schválený majitelem): `docs/NAVRH_SERVEROVE_STRANKOVANI.md` ve větvi
 | Test parity prohlížeč × server | `pravidlaSeznamu.parita.test.ts` → `supabase/tests/zakazky_seznam_parita.sql` | 1 650 kombinací + stránkování + počty + RLS |
 | Klient za přepínačem | `serverovySeznam.ts`, `useServerovySeznam.ts`, `useFiltrSeznamu.ts`, `Orders.tsx` | hotovo, výchozí stav vypnuto |
 
-Migrace jen vytváří funkce: nesahá na tabulky ani indexy, nebere zámky
-tabulek. Funkce jsou `SECURITY INVOKER` – čtou pod RLS přihlášeného,
+Migrace vytváří funkce a jednu novou tabulku přepínače (bez cizího klíče):
+na existující tabulky ani indexy nesahá a nezamyká je. Funkce jsou `SECURITY INVOKER` – čtou pod RLS přihlášeného,
 stejně jako dnešní `select` z klienta. Anon je volat nesmí (hlídá test).
 
 ### Parita
@@ -75,20 +75,26 @@ u 100 000 zakázek trvá 351 ms bez něj, přidal by se až podle provozu.
 
 ## Přepínač a chování klienta
 
-`service_settings.config.serverove_strankovani` u jednoho servisu:
+Přepínač je **jen v Owner panelu** (Nastavení → Owner → vybraný servis →
+„Serverové stránkování seznamu zakázek“), zvlášť pro každý servis. Servis
+ani jeho admin ho nevidí ani nezmění – a nejen v UI: režim je v tabulce
+`serverove_strankovani`, kam nemá nikdo zápisovou politiku, a jediná cesta
+zápisu je RPC `nastav_serverove_strankovani`, které ověřuje `je_root_owner()`
+(test `supabase/tests/serverove_strankovani_prepinac.sql`). Členové servisu
+režim jen čtou, aby aplikace věděla, kterou cestu použít.
 
-| Hodnota | Seznam | Co se děje navíc |
+| Režim | Seznam | Co se děje navíc |
 |---|---|---|
-| chybí / `false` | jako dřív: celý seznam v prohlížeči | nic – kód serverového stránkování se nevolá |
-| `"stin"` | jako dřív | server se ptá na stejnou stránku a počty; rozdíl → `error_logs` (`orders.strankovani_rozdil`), nejvýš 20 záznamů za běh aplikace |
-| `true` | stránka a počty ze serveru | celý seznam se nestahuje |
+| žádný řádek / `vypnuto` (**výchozí**) | jako dřív: celý seznam v prohlížeči | nic – kód serverového stránkování se nevolá |
+| `stin` | jako dřív | server se ptá na stejnou stránku a počty; rozdíl → `error_logs` (`orders.strankovani_rozdil`), nejvýš 20 záznamů za běh aplikace |
+| `zapnuto` | stránka a počty ze serveru | celý seznam se nestahuje |
 
-Změna configu se projeví hned (odběr změn configu), bez obnovení stránky.
-Vypnutí (`false` nebo smazání klíče) načte celý seznam znovu jako dřív.
-Klient nic nezapisuje, takže zapnutí ani vypnutí nemůže ztratit data.
-Přepínač nemá v aplikaci tlačítko – nastavuje ho majitel (SQL / správa).
+Změna se projeví hned (realtime na `serverove_strankovani`), bez obnovení
+stránky. Vypnutí načte celý seznam znovu jako dřív. Klient nic nezapisuje,
+takže zapnutí ani vypnutí nemůže ztratit data. Když tabulku nejde přečíst
+(chyba, starší databáze), platí `vypnuto`.
 
-Doporučený postup: E2E servis `"stin"` → bez rozdílů → `true` v E2E servisu
+Doporučený postup: E2E servis `stin` → bez rozdílů → `zapnuto` v E2E servisu
 → další servisy podle velikosti.
 
 **Stínový log neobsahuje osobní údaje:** jen počty, index první neshody,
@@ -119,7 +125,8 @@ záložku, klíč stavu, délku hledaného textu (ne text), číslo stránky.
 
 ### Testy
 
-- `src/pages/Orders/serverovySeznam.test.ts` – přepínač, hranice Termínů, obsah stínového logu.
+- `src/pages/Orders/serverovySeznam.test.ts` – přepínač, hranice Termínů, obsah stínového logu, sloupce řádku.
+- `supabase/tests/serverove_strankovani_prepinac.sql` – přepnout smí jen majitel aplikace (RPC i přímý zápis), člen čte, cizí ne.
 - `e2e-vykon/mock-rezimy.spec.ts` – 7 režimů × (prohlížeč, server).
 - `e2e-vykon/mock-strankovani.spec.ts` – realtime založení a změna stavu, okamžité vypnutí.
 - Mock RPC (`e2e-vykon/mock/seznamServeru.ts`) je přepis SQL jen pro napojení klienta;

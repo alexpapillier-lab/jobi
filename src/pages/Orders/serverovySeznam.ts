@@ -1,14 +1,16 @@
 /**
  * Serverové stránkování seznamu zakázek (docs/SERVEROVE_STRANKOVANI.md).
  *
- * Přepínač na úrovni servisu: `service_settings.config.serverove_strankovani`
- *   – chybí / false → „vypnuto“: seznam se stahuje celý a filtruje v prohlížeči
+ * Přepínač pro jednotlivý servis: tabulka `serverove_strankovani` (rezim),
+ * mění ho JEN majitel aplikace v Owner panelu (RPC nastav_serverove_strankovani,
+ * databáze zápis nikomu jinému nepustí):
+ *   – žádný řádek / "vypnuto" → seznam se stahuje celý a filtruje v prohlížeči
  *     přesně jako dřív,
- *   – "stin"        → „stín“: zobrazuje se dnešní seznam, server se jen
- *     dotazuje stejně a rozdíly se zalogují (bez osobních údajů),
- *   – true          → „zapnuto“: stránka a počty se berou ze serveru.
- * Vypnutí se projeví hned (odběr změn configu) a nic se nezapisuje, takže
- * vrácení zpět je bez ztráty dat.
+ *   – "stin"    → zobrazuje se dnešní seznam, server se jen dotazuje stejně
+ *     a rozdíly se zalogují (bez osobních údajů),
+ *   – "zapnuto" → stránka a počty se berou ze serveru.
+ * Vypnutí se projeví hned (realtime) a nic se nezapisuje, takže vrácení
+ * zpět je bez ztráty dat.
  *
  * Pravidla jsou na serveru kopií pravidlaSeznamu.ts – shodu hlídá test
  * parity (pravidlaSeznamu.parita.test.ts → supabase/tests/zakazky_seznam_parita.sql).
@@ -19,11 +21,9 @@ import { PRAH_TERMINU_DNI } from "../../lib/terminZakazky";
 
 export type RezimStrankovani = "vypnuto" | "stin" | "zapnuto";
 
-export function rezimZConfigu(config: unknown): RezimStrankovani {
-  const v = (config as { serverove_strankovani?: unknown } | null)?.serverove_strankovani;
-  if (v === true) return "zapnuto";
-  if (v === "stin") return "stin";
-  return "vypnuto";
+export function rezimZRadku(radek: unknown): RezimStrankovani {
+  const v = (radek as { rezim?: unknown } | null)?.rezim;
+  return v === "zapnuto" || v === "stin" ? v : "vypnuto";
 }
 
 /** Nejvíc řádků na jeden dotaz (stejný strop jako v SQL). */

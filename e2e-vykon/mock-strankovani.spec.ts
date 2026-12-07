@@ -4,7 +4,7 @@ import { pripojBackend, posliZmenu, SERVIS, vytvorData, type Statistika } from "
 /**
  * Serverové stránkování (Orders/serverovySeznam.ts) nad falešným backendem:
  * realtime změna se v seznamu i v počtech projeví, zakázka změnou stavu
- * opustí záložku, a vypnutí přepínače v configu servisu vrátí seznam
+ * opustí záložku, a vypnutí přepínače (Owner panel) vrátí seznam
  * z prohlížeče hned, bez obnovení stránky a bez ztráty dat.
  *
  *   npx playwright test -c playwright.vykon-mock.config.ts mock-strankovani
@@ -31,7 +31,7 @@ test("serverové stránkování: realtime, změna záložky, okamžité vypnutí
   });
   const stat: Statistika = { dotazu: 0, bajtu: 0, podleCesty: new Map(), osa: [] };
   const data = vytvorData(N);
-  data.service_settings = [{ id: "5e771111-0000-4000-8000-000000000001", service_id: SERVIS, config: { serverove_strankovani: true } }];
+  data.serverove_strankovani = [{ id: SERVIS, service_id: SERVIS, rezim: "zapnuto" }];
   await pripojBackend(page, data, stat);
   await page.goto("/");
   await page.locator('input[type="email"]').first().fill("vykon@jobi.test");
@@ -39,6 +39,9 @@ test("serverové stránkování: realtime, změna záložky, okamžité vypnutí
   await page.getByRole("button", { name: "Přihlásit se" }).click();
   await page.locator('[data-tour="orders-list"]').locator("text=/^ZK\\d{6}$/").first().waitFor({ timeout: 60_000 });
 
+  // Serverový režim je aktivní (režim servisu se čte se zpožděním).
+  await expect.poll(() => stat.podleCesty.get("POST /rest/v1/rpc/zakazky_seznam")?.n ?? 0, { timeout: 10_000 }).toBeGreaterThan(0);
+  expect(stat.podleCesty.get("GET /rest/v1/tickets")?.b ?? 0, "celý seznam se nestáhl").toBeLessThan(N * 150);
   await page.getByRole("button", { name: /^Aktivní\s*\d+$/ }).first().click();
   await expect.poll(() => pocetVZalozce(page, "Aktivní")).toBeGreaterThan(0);
   const aktivnichPred = await pocetVZalozce(page, "Aktivní");
@@ -57,10 +60,12 @@ test("serverové stránkování: realtime, změna záložky, okamžité vypnutí
 
   // 3) Vypnutí přepínače: seznam se načte celý v prohlížeči, data jsou stejná.
   const radkuPred = stat.podleCesty.get("GET /rest/v1/tickets")?.b ?? 0;
-  posliZmenu(data, "service_settings", { ...data.service_settings[0], config: {} });
+  posliZmenu(data, "serverove_strankovani", { ...data.serverove_strankovani[0], rezim: "vypnuto" });
   await page.getByRole("button", { name: /^Vše\s*\d+$/ }).first().click();
+  await expect
+    .poll(() => (stat.podleCesty.get("GET /rest/v1/tickets")?.b ?? 0) - radkuPred, { message: "celý seznam stažený po vypnutí", timeout: 30_000 })
+    .toBeGreaterThan(N * 150);
   await expect.poll(() => pocetVZalozce(page, "Vše"), { timeout: 30_000 }).toBe(N + 1);
-  expect((stat.podleCesty.get("GET /rest/v1/tickets")?.b ?? 0) - radkuPred, "celý seznam stažený po vypnutí").toBeGreaterThan(N * 150);
   expect((await kodyNaStrance(page))[0]).toBe("ZK999999");
 
   expect(chyby, "chyby stránky").toEqual([]);

@@ -285,6 +285,9 @@ export async function pripojBackend(page: Page, data: Tabulky, stat: Statistika)
     if (!p.startsWith("/rest/v1/")) return odpovez(route, {});
 
     const tabulka = p.slice("/rest/v1/".length);
+    // Režim seznamu přijde pomaleji než první dávka zakázek – jako na
+    // pomalém spojení. Zbytek seznamu na něj musí počkat (useNacitaniZakazek).
+    if (tabulka === "serverove_strankovani") await new Promise((r) => setTimeout(r, 1_000));
     if (req.method() !== "GET" && req.method() !== "HEAD") return odpovez(route, [], {}, 201);
     let radky = data[tabulka] ?? [];
     let select: string | null = null;

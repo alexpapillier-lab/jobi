@@ -19,12 +19,18 @@
 -- BEZPEČNOST: SECURITY INVOKER – čte se pod RLS přihlášeného (servis,
 -- pobočka, vypnutý servis), stejně jako dnešní `select` z klienta.
 --
--- ZÁMKY: migrace jen vytváří funkce, nesahá na tabulky ani indexy
--- (řazení pokrývá idx_tickets_service_deleted_at). Žádný zámek tabulky,
--- žádné riziko jako u nasazení 20261213090000.
+-- ZÁMKY: migrace vytváří funkce a jednu novou tabulku (přepínač níže, bez
+-- cizího klíče). Na existující tabulky ani indexy nesahá (řazení pokrývá
+-- idx_tickets_service_deleted_at), žádný zámek existující tabulky, žádné
+-- riziko jako u nasazení 20261213090000.
 --
--- Klient je používá jen se zapnutým přepínačem na úrovni servisu
--- a dá se kdykoli vypnout bez ztráty dat (čte se, nic se nezapisuje).
+-- PŘEPÍNAČ: public.serverove_strankovani – režim pro jednotlivý servis
+-- (vypnuto / stin / zapnuto), výchozí = žádný řádek = vypnuto. Mění ho JEN
+-- majitel aplikace v Owner panelu přes nastav_serverove_strankovani();
+-- servis ani jeho admin do tabulky zapsat nemůže (žádná zápisová politika,
+-- RPC kontroluje je_root_owner). Členové servisu režim jen čtou – aplikace
+-- podle něj volí cestu. Vypnutí platí hned (realtime) a nic se neztratí:
+-- seznam jen čte.
 
 -- Společná část obou funkcí: zakázky servisu (a pobočky) s vyhodnocenými
 -- pravidly. Inline SQL funkce – planner ji rozbalí do volajícího dotazu.
@@ -337,3 +343,70 @@ grant execute on function public.zakazky_seznam_pravidla(uuid, uuid, text, text[
 grant execute on function public.zakazky_seznam_reklamace(uuid, uuid, text, text[], text, text[]) to authenticated, service_role;
 grant execute on function public.zakazky_seznam(uuid, uuid, text, text, text, text[], text, text[], text[], uuid, boolean, timestamptz, boolean, text, int, int) to authenticated, service_role;
 grant execute on function public.zakazky_pocty(uuid, uuid, text, text, text, text[], text, text[], text[], uuid, boolean, timestamptz, boolean) to authenticated, service_role;
+
+-- ── Přepínač serverového stránkování (jen majitel aplikace) ─────────────
+-- Bez cizího klíče na services: jeho založení by krátce zamklo tabulku
+-- services. Řádek smazaného servisu nikomu nevadí (čte ho jen člen servisu).
+create table if not exists public.serverove_strankovani (
+  service_id uuid primary key,
+  rezim text not null default 'vypnuto' check (rezim in ('vypnuto', 'stin', 'zapnuto')),
+  zmeneno_at timestamptz not null default now(),
+  zmenil uuid
+);
+
+comment on table public.serverove_strankovani is
+  'Režim seznamu zakázek pro servis (docs/SERVEROVE_STRANKOVANI.md). Mění jen majitel aplikace (nastav_serverove_strankovani); členové servisu čtou.';
+
+alter table public.serverove_strankovani enable row level security;
+
+drop policy if exists serverove_strankovani_cteni on public.serverove_strankovani;
+create policy serverove_strankovani_cteni on public.serverove_strankovani for select to authenticated
+  using (
+    exists (select 1 from public.service_memberships m
+             where m.service_id = serverove_strankovani.service_id and m.user_id = (select auth.uid()))
+    or (select public.je_root_owner())
+  );
+
+-- Žádná politika pro insert/update/delete: zapisuje jen funkce níže.
+revoke all on table public.serverove_strankovani from public, anon, authenticated;
+grant select on table public.serverove_strankovani to authenticated;
+grant all on table public.serverove_strankovani to service_role;
+
+create or replace function public.nastav_serverove_strankovani(p_service uuid, p_rezim text)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.je_root_owner() then
+    raise exception 'Serverové stránkování může přepnout jen majitel aplikace.' using errcode = '42501';
+  end if;
+  if p_rezim is null or p_rezim not in ('vypnuto', 'stin', 'zapnuto') then
+    raise exception 'Neznámý režim: %', p_rezim using errcode = '22023';
+  end if;
+  if not exists (select 1 from public.services where id = p_service) then
+    raise exception 'Servis neexistuje.' using errcode = 'P0002';
+  end if;
+  insert into public.serverove_strankovani (service_id, rezim, zmeneno_at, zmenil)
+  values (p_service, p_rezim, now(), auth.uid())
+  on conflict (service_id) do update set rezim = excluded.rezim, zmeneno_at = excluded.zmeneno_at, zmenil = excluded.zmenil;
+  return p_rezim;
+end
+$$;
+
+revoke all on function public.nastav_serverove_strankovani(uuid, text) from public, anon;
+grant execute on function public.nastav_serverove_strankovani(uuid, text) to authenticated, service_role;
+
+comment on function public.nastav_serverove_strankovani(uuid, text) is
+  'Owner panel: režim seznamu zakázek servisu (vypnuto / stin / zapnuto). Jen majitel aplikace (je_root_owner).';
+
+-- Realtime: vypnutí se projeví v otevřených aplikacích hned.
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'serverove_strankovani') then
+    execute 'alter publication supabase_realtime add table public.serverove_strankovani';
+  end if;
+end
+$$;

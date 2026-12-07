@@ -211,7 +211,9 @@ export default function Orders({
   /* Serverové stránkování (Orders/serverovySeznam.ts): „vypnuto“ = seznam
      jako dřív, „stin“ = jako dřív + porovnání se serverem, „zapnuto“ =
      stránka a počty ze serveru, celý seznam se nestahuje. */
-  const rezimStrankovani = useRezimStrankovani(activeServiceId);
+  const rezimStrankovaniZnamy = useRezimStrankovani(activeServiceId);
+  /** Dokud není režim známý, chová se seznam jako dřív (jen zbytek seznamu počká). */
+  const rezimStrankovani = rezimStrankovaniZnamy ?? "vypnuto";
   const serverSeznamRef = useRef(false);
   serverSeznamRef.current = rezimStrankovani === "zapnuto";
 
@@ -228,7 +230,7 @@ export default function Orders({
     claimsLoading,
     claimsError,
     refetchClaims,
-  } = useNacitaniZakazek(activeServiceId, rezimStrankovani !== "zapnuto");
+  } = useNacitaniZakazek(activeServiceId, rezimStrankovaniZnamy === null ? null : rezimStrankovaniZnamy !== "zapnuto");
 
   const {
     commentAuthorProfiles,
