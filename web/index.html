@@ -21,7 +21,7 @@
   <!-- Písma jsou vlastní soubory ve /fonts, web nenačítá nic z cizích serverů. -->
   <link rel="preload" href="/fonts/ibm-plex-sans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/ibm-plex-sans-var-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/kalibr.css?v=202612072000">
+  <link rel="stylesheet" href="/kalibr.css?v=202612101000">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -45,6 +45,7 @@
   <link rel="stylesheet" href="/ukazky.css?v=202612071800">
   <script src="/ukazky.js?v=202612071800" defer></script>
   <script src="/app.js?v=202612070900" defer></script>
+  <script src="/kalkulacka.js?v=202612101000" defer></script>
 </head>
 <body>
 <a class="skip" href="#obsah">Přeskočit na obsah</a>
@@ -347,11 +348,11 @@
         <h3>Starter</h3>
         <p class="price"><span class="per-m">590&nbsp;Kč <small>měsíčně</small></span><span class="per-y">6&nbsp;018&nbsp;Kč <small>ročně</small></span></p>
         <p class="price-note mono"><span class="per-m">při roční platbě 6&nbsp;018&nbsp;Kč</span><span class="per-y">vychází na 501,50&nbsp;Kč měsíčně, ušetříte 1&nbsp;062&nbsp;Kč</span></p>
-        <p class="desc">Pro servis, kde pracuje jeden člověk na jedné pobočce.</p>
+        <p class="desc">Pro samostatné techniky. Kompletní servisní systém pro jednoho člověka na jedné pobočce.</p>
         <ul>
-          <li>zakázky, sklad, faktury, pokladna a&nbsp;zákaznický portál</li>
+          <li>zakázky, reklamace, sklad, faktury, pokladna a&nbsp;zákaznický portál</li>
           <li>1&nbsp;uživatel, 1&nbsp;pobočka</li>
-          <li>SMS se dokupují: 199&nbsp;Kč měsíčně za 100&nbsp;zpráv</li>
+          <li>doplňky: Jobi Web a&nbsp;účetní integrace po 199&nbsp;Kč, 100&nbsp;SMS za 199&nbsp;Kč měsíčně</li>
         </ul>
         <div class="plan-act"><a class="btn btn-outline" href="/servis/?registrace=1">Vyzkoušet zdarma</a></div>
       </article>
@@ -360,12 +361,13 @@
         <h3>Business</h3>
         <p class="price"><span class="per-m">1&nbsp;490&nbsp;Kč <small>měsíčně</small></span><span class="per-y">15&nbsp;198&nbsp;Kč <small>ročně</small></span></p>
         <p class="price-note mono"><span class="per-m">při roční platbě 15&nbsp;198&nbsp;Kč</span><span class="per-y">vychází na 1&nbsp;266,50&nbsp;Kč měsíčně, ušetříte 2&nbsp;682&nbsp;Kč</span></p>
-        <p class="desc">Pro servis s&nbsp;týmem, který posílá zákazníkům SMS a&nbsp;účtuje přes iDoklad nebo Fakturoid.</p>
+        <p class="desc">Pro servisní týmy. Neomezeně uživatelů, SMS zákazníkům, účetní napojení a&nbsp;Jobi Web v&nbsp;ceně.</p>
         <ul>
           <li>vše ze Starteru a&nbsp;neomezený počet uživatelů</li>
-          <li>SMS podle stavu zakázky a&nbsp;upomínky</li>
           <li>300&nbsp;SMS měsíčně v&nbsp;ceně</li>
-          <li>export faktur do iDokladu a&nbsp;Fakturoidu</li>
+          <li>týmový chat, odměny, přepínání PINem a&nbsp;pokročilá oprávnění</li>
+          <li>více IČO a&nbsp;automatické PDF reporty statistik</li>
+          <li>iDoklad, Fakturoid a&nbsp;Jobi Web v&nbsp;ceně</li>
           <li>1&nbsp;pobočka v&nbsp;ceně, každá další 490&nbsp;Kč měsíčně</li>
         </ul>
         <div class="plan-act"><a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet zdarma</a></div>
@@ -373,13 +375,13 @@
 
       <article class="plan">
         <h3>Enterprise</h3>
-        <p class="price"><span class="per-m"><small>od</small> 2&nbsp;490&nbsp;Kč <small>měsíčně</small></span><span class="per-y"><small>od</small> 25&nbsp;398&nbsp;Kč <small>ročně</small></span></p>
-        <p class="price-note mono"><span class="per-m">při roční platbě od 25&nbsp;398&nbsp;Kč</span><span class="per-y">vychází od 2&nbsp;116,50&nbsp;Kč měsíčně, ušetříte 4&nbsp;482&nbsp;Kč</span></p>
-        <p class="desc">Pro servis s&nbsp;více pobočkami a&nbsp;webem napojeným na jobi. Cena se odvíjí od počtu poboček.</p>
+        <p class="price"><span class="per-m">2&nbsp;490&nbsp;Kč <small>měsíčně</small></span><span class="per-y">25&nbsp;398&nbsp;Kč <small>ročně</small></span></p>
+        <p class="price-note mono"><span class="per-m">při roční platbě 25&nbsp;398&nbsp;Kč</span><span class="per-y">vychází na 2&nbsp;116,50&nbsp;Kč měsíčně, ušetříte 4&nbsp;482&nbsp;Kč</span></p>
+        <p class="desc">Pro servisní sítě a&nbsp;pokročilé integrace. Dvě pobočky, API a&nbsp;webhooky v&nbsp;ceně.</p>
         <ul>
           <li>vše z&nbsp;Businessu a&nbsp;600&nbsp;SMS měsíčně v&nbsp;ceně</li>
           <li>2&nbsp;pobočky v&nbsp;ceně, každá další 490&nbsp;Kč měsíčně</li>
-          <li>formulář „Pošlete nám zařízení“, ceník na webu, veřejné API a&nbsp;webhooky</li>
+          <li>API a&nbsp;webhooky pro e-shopy a&nbsp;vlastní integrace</li>
           <li>souhrnné statistiky za několik samostatných servisů</li>
         </ul>
         <div class="plan-act"><a class="btn btn-outline" href="/servis/?registrace=1">Vyzkoušet zdarma</a><a class="link" href="/upravy-na-miru#konzultace">Domluvit konzultaci</a></div>
@@ -394,26 +396,91 @@
       </thead>
       <tbody role="rowgroup">
         <tr role="row"><th role="rowheader" scope="row">Uživatelé</th><td role="cell" data-t="Starter">1</td><td role="cell" class="rec" data-t="Business">neomezeně</td><td role="cell" data-t="Enterprise">neomezeně</td></tr>
-        <tr role="row"><th role="rowheader" scope="row">SMS zákazníkům</th><td role="cell" data-t="Starter">dokoupíte, 199&nbsp;Kč/měs. za 100&nbsp;zpráv</td><td role="cell" class="rec" data-t="Business">300 měsíčně</td><td role="cell" data-t="Enterprise">600 měsíčně</td></tr>
-        <tr role="row"><th role="rowheader" scope="row">Export do iDokladu a&nbsp;Fakturoidu</th><td role="cell" class="no" data-t="Starter"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" class="rec" data-t="Business">ano</td><td role="cell" data-t="Enterprise">ano</td></tr>
+        <tr role="row"><th role="rowheader" scope="row">SMS segmentů měsíčně</th><td role="cell" data-t="Starter">dokoupíte, 199&nbsp;Kč za 100</td><td role="cell" class="rec" data-t="Business">300</td><td role="cell" data-t="Enterprise">600</td></tr>
         <tr role="row"><th role="rowheader" scope="row">Pobočky v&nbsp;ceně</th><td role="cell" data-t="Starter">1</td><td role="cell" class="rec" data-t="Business">1</td><td role="cell" data-t="Enterprise">2</td></tr>
-        <tr role="row"><th role="rowheader" scope="row">Pobočka navíc</th><td role="cell" class="no" data-t="Starter"><span aria-hidden="true">–</span><span class="sr-only">nelze</span></td><td role="cell" class="rec" data-t="Business">490&nbsp;Kč/měs.</td><td role="cell" data-t="Enterprise">490&nbsp;Kč/měs.</td></tr>
+        <tr role="row"><th role="rowheader" scope="row">Další pobočka</th><td role="cell" class="no" data-t="Starter"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" class="rec" data-t="Business">490&nbsp;Kč/měs.</td><td role="cell" data-t="Enterprise">490&nbsp;Kč/měs.</td></tr>
         <tr role="row"><th role="rowheader" scope="row">Sklady po pobočkách a&nbsp;přesuny mezi nimi</th><td role="cell" class="no" data-t="Starter"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" class="rec" data-t="Business">od dvou poboček</td><td role="cell" data-t="Enterprise">ano</td></tr>
         <tr role="row"><th role="rowheader" scope="row">Přeprava DPD mezi pobočkami</th><td role="cell" class="no" data-t="Starter"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" class="rec" data-t="Business">na vyžádání, od dvou poboček</td><td role="cell" data-t="Enterprise">na vyžádání</td></tr>
-        <tr role="row"><th role="rowheader" scope="row">Formulář „Pošlete nám zařízení“</th><td role="cell" class="no" data-t="Starter"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" class="rec no" data-t="Business"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" data-t="Enterprise">ano</td></tr>
-        <tr role="row"><th role="rowheader" scope="row">Ceník oprav na webu, veřejné API a&nbsp;webhooky</th><td role="cell" class="no" data-t="Starter"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" class="rec no" data-t="Business"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" data-t="Enterprise">ano</td></tr>
-        <tr role="row"><th role="rowheader" scope="row">Rezervace s&nbsp;výběrem opravy a&nbsp;cenou</th><td role="cell" class="no" data-t="Starter"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" class="rec no" data-t="Business"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" data-t="Enterprise">ano</td></tr>
+        <tr role="row"><th role="rowheader" scope="row">Týmový chat, odměny, přepínání PINem, pokročilá oprávnění</th><td role="cell" class="no" data-t="Starter"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" class="rec" data-t="Business">ano</td><td role="cell" data-t="Enterprise">ano</td></tr>
+        <tr role="row"><th role="rowheader" scope="row">Více IČO v&nbsp;jednom servisu</th><td role="cell" class="no" data-t="Starter"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" class="rec" data-t="Business">ano</td><td role="cell" data-t="Enterprise">ano</td></tr>
+        <tr role="row"><th role="rowheader" scope="row">Automatické PDF reporty statistik</th><td role="cell" class="no" data-t="Starter"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" class="rec" data-t="Business">ano</td><td role="cell" data-t="Enterprise">ano</td></tr>
+        <tr role="row"><th role="rowheader" scope="row">Účetní integrace (iDoklad, Fakturoid)</th><td role="cell" data-t="Starter">doplněk 199&nbsp;Kč/měs.</td><td role="cell" class="rec" data-t="Business">v&nbsp;ceně</td><td role="cell" data-t="Enterprise">v&nbsp;ceně</td></tr>
+        <tr role="row"><th role="rowheader" scope="row">Jobi Web: formulář, ceník na webu, rezervace s&nbsp;cenou</th><td role="cell" data-t="Starter">doplněk 199&nbsp;Kč/měs.</td><td role="cell" class="rec" data-t="Business">v&nbsp;ceně</td><td role="cell" data-t="Enterprise">v&nbsp;ceně</td></tr>
+        <tr role="row"><th role="rowheader" scope="row">API a&nbsp;webhooky</th><td role="cell" class="no" data-t="Starter"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" class="rec" data-t="Business">doplněk 490&nbsp;Kč/měs.</td><td role="cell" data-t="Enterprise">v&nbsp;ceně</td></tr>
         <tr role="row"><th role="rowheader" scope="row">Souhrnné statistiky za několik samostatných servisů</th><td role="cell" class="no" data-t="Starter"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" class="rec no" data-t="Business"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" data-t="Enterprise">ano</td></tr>
-        <tr role="row" class="all"><th role="rowheader" scope="row">Ve všech tarifech</th><td role="cell" colspan="3">Zakázky, zákazníci a&nbsp;sklad&nbsp;· faktury, zálohové faktury a&nbsp;dobropisy&nbsp;· pokladna s&nbsp;denní uzávěrkou&nbsp;· více firem (IČO)&nbsp;· tisk dokumentů a&nbsp;fotografie z&nbsp;telefonu&nbsp;· zákaznický portál a&nbsp;cenové nabídky&nbsp;· <span class="nowrap">e-maily</span> zákazníkům&nbsp;· online rezervace z&nbsp;vašeho webu&nbsp;· kontrola po opravě, hodinová práce a&nbsp;zápůjčky&nbsp;· zákazníci v&nbsp;kontaktech telefonu</td></tr>
+        <tr role="row" class="all"><th role="rowheader" scope="row">Ve všech tarifech</th><td role="cell" colspan="3">Neomezené zakázky, reklamace a&nbsp;záruky&nbsp;· zákazníci, kalendář, vlastní stavy a&nbsp;povinná pole&nbsp;· fotodokumentace, podpisy, hodinová práce a&nbsp;zápůjčky&nbsp;· kontrolní seznamy&nbsp;· zákaznický portál, cenové nabídky a&nbsp;jejich schvalování&nbsp;· automatizace, <span class="nowrap">e-maily</span> a&nbsp;žádosti o&nbsp;recenze&nbsp;· dokumenty, editor šablon a&nbsp;JobiDocs&nbsp;· faktury včetně souhrnných a&nbsp;pokladna&nbsp;· sklad, inventury a&nbsp;objednávky dodavatelům&nbsp;· katalog zařízení a&nbsp;oprav&nbsp;· statistiky servisu&nbsp;· základní online rezervace&nbsp;· zákazníci v&nbsp;kontaktech telefonu&nbsp;· import a&nbsp;export dat</td></tr>
       </tbody>
     </table>
     </details>
 
     <dl class="grid terms">
-      <div><dt>Zkušební období</dt><dd>Trvá 30&nbsp;dní od založení servisu v&nbsp;jobi. Nejsou v&nbsp;něm SMS ani souhrnné statistiky za několik servisů. Tarif si můžete vybrat už během něj. Po 30&nbsp;dnech se aplikace uzamkne a&nbsp;odemkne se, jakmile vám po výběru tarifu vystavíme fakturu. Platba se sama nespustí a&nbsp;data zůstávají uložená.</dd></div>
-      <div><dt>Platba</dt><dd>Fakturu s&nbsp;QR platbou dostanete <span class="nowrap">e-mailem</span>, splatnost je 14&nbsp;dní. Při měsíční platbě ji vystavujeme na každý měsíc, při roční jednou na 12&nbsp;měsíců.</dd></div>
+      <div><dt>Zkušební období</dt><dd>Trvá 30&nbsp;dní od založení servisu v&nbsp;Jobi a&nbsp;nepotřebujete k&nbsp;němu platební kartu. Vyzkoušíte v&nbsp;něm i&nbsp;Jobi Web, účetní integrace a&nbsp;API, nejsou v&nbsp;něm jen SMS a&nbsp;souhrnné statistiky za několik servisů. Po 30&nbsp;dnech se aplikace uzamkne a&nbsp;odemkne se, jakmile vám po výběru tarifu vystavíme fakturu. Platba se sama nespustí a&nbsp;data zůstávají uložená.</dd></div>
+      <div><dt>Platba</dt><dd>Fakturu s&nbsp;QR platbou dostanete <span class="nowrap">e-mailem</span>, splatnost je 14&nbsp;dní. Při měsíční platbě ji vystavujeme na každý měsíc, při roční jednou na 12&nbsp;měsíců. Roční sleva platí i&nbsp;pro doplňky.</dd></div>
       <div><dt>Úpravy na míru</dt><dd>Nejsou součástí tarifů. Rozsah, termín a&nbsp;cenu domlouváme u&nbsp;každé úpravy zvlášť.</dd></div>
     </dl>
+  </div>
+</section>
+
+<section class="sec" id="doplnky" aria-labelledby="doplnky-h">
+  <div class="wrap">
+    <div class="grid head">
+      <h2 id="doplnky-h">Rozšiřte si Jobi podle potřeby</h2>
+      <p class="lead">Doplněk platíte jen k&nbsp;tarifu, který ho nemá v&nbsp;ceně. Přejdete-li na tarif, který ho obsahuje, přestane se účtovat.</p>
+    </div>
+
+    <table class="compare addons" role="table">
+      <caption class="sr-only">Doplňky k&nbsp;tarifům</caption>
+      <thead role="rowgroup">
+        <tr role="row"><th role="columnheader" scope="col">Doplněk</th><th role="columnheader" scope="col">Cena měsíčně</th><th role="columnheader" scope="col">Pro koho</th></tr>
+      </thead>
+      <tbody role="rowgroup">
+        <tr role="row"><th role="rowheader" scope="row">100&nbsp;SMS segmentů</th><td role="cell">199&nbsp;Kč</td><td role="cell">ke všem tarifům</td></tr>
+        <tr role="row"><th role="rowheader" scope="row">Další pobočka</th><td role="cell">490&nbsp;Kč</td><td role="cell">Business, Enterprise</td></tr>
+        <tr role="row"><th role="rowheader" scope="row">Jobi Web</th><td role="cell">199&nbsp;Kč</td><td role="cell">Starter; v&nbsp;Businessu a&nbsp;Enterprise v&nbsp;ceně</td></tr>
+        <tr role="row"><th role="rowheader" scope="row">Účetní integrace</th><td role="cell">199&nbsp;Kč</td><td role="cell">Starter; v&nbsp;Businessu a&nbsp;Enterprise v&nbsp;ceně</td></tr>
+        <tr role="row"><th role="rowheader" scope="row">API a&nbsp;webhooky</th><td role="cell">490&nbsp;Kč</td><td role="cell">Business; v&nbsp;Enterprise v&nbsp;ceně</td></tr>
+      </tbody>
+    </table>
+
+    <dl class="grid terms">
+      <div><dt>Jobi Web</dt><dd>Hotové formuláře, ceník a&nbsp;rezervace pro vlastní web servisu: formulář pro zaslání zařízení do servisu, automaticky aktualizovaný ceník oprav a&nbsp;rezervace s&nbsp;výběrem konkrétní opravy a&nbsp;ceny. Na web je vložíte kouskem kódu, bez programování.</dd></div>
+      <div><dt>API a&nbsp;webhooky</dt><dd>Pro vlastní integrace s&nbsp;e-shopy, externími systémy a&nbsp;individuálně vyvíjenými řešeními: API tokeny, čtení a&nbsp;zápis ceníku a&nbsp;skladu, objednávky z&nbsp;webu a&nbsp;webhooky, které vás upozorní na změnu.</dd></div>
+      <div><dt>Účetní integrace</dt><dd>Faktury z&nbsp;Jobi pošlete do iDokladu nebo Fakturoidu bez ručního přepisování.</dd></div>
+    </dl>
+
+    <form class="calc" id="kalkulacka" aria-labelledby="kalkulacka-h" onsubmit="return false">
+      <h3 id="kalkulacka-h">Kalkulačka předplatného</h3>
+      <div class="calc-grid">
+        <div class="calc-in">
+          <fieldset>
+            <legend class="mono">Tarif</legend>
+            <div class="seg-toggle">
+              <input type="radio" name="k-tarif" id="k-starter" value="starter" checked><label for="k-starter">Starter</label>
+              <input type="radio" name="k-tarif" id="k-business" value="business"><label for="k-business">Business</label>
+              <input type="radio" name="k-tarif" id="k-enterprise" value="enterprise"><label for="k-enterprise">Enterprise</label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend class="mono">Doplňky</legend>
+            <label class="calc-check"><input type="checkbox" name="k-doplnek" value="web"> Jobi Web <span class="calc-state" data-stav></span></label>
+            <label class="calc-check"><input type="checkbox" name="k-doplnek" value="ucetni"> Účetní integrace <span class="calc-state" data-stav></span></label>
+            <label class="calc-check"><input type="checkbox" name="k-doplnek" value="api"> API a&nbsp;webhooky <span class="calc-state" data-stav></span></label>
+          </fieldset>
+          <div class="calc-nums">
+            <label>Další pobočky <input type="number" name="k-pobocky" min="0" max="50" value="0" inputmode="numeric"></label>
+            <label>Balíčky 100&nbsp;SMS <input type="number" name="k-sms" min="0" max="20" value="0" inputmode="numeric"></label>
+          </div>
+          <fieldset>
+            <legend class="mono">Platba</legend>
+            <div class="seg-toggle">
+              <input type="radio" name="k-obdobi" id="k-m" value="mesicne" checked><label for="k-m">Měsíčně</label>
+              <input type="radio" name="k-obdobi" id="k-y" value="rocne"><label for="k-y">Ročně −15&nbsp;%</label>
+            </div>
+          </fieldset>
+        </div>
+        <output class="calc-out" data-vystup aria-live="polite"></output>
+      </div>
+    </form>
   </div>
 </section>
 
