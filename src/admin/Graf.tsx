@@ -31,9 +31,10 @@ function popisOsy(b: Bod, mesicne: boolean): string {
 
 /** Hezké maximum osy: 1, 2, 5 × 10^k. */
 function hezkeMaximum(max: number): number {
-  if (max <= 1) return 1;
+  // Sudé maximum, aby polovina osy byla celé číslo (počty nejsou zlomky).
+  if (max <= 2) return 2;
   const rad = 10 ** Math.floor(Math.log10(max));
-  for (const k of [1, 2, 5, 10]) if (k * rad >= max) return k * rad;
+  for (const k of [1, 2, 4, 5, 6, 8, 10]) if (k * rad >= max && (k * rad) % 2 === 0) return k * rad;
   return 10 * rad;
 }
 
@@ -83,7 +84,7 @@ export function Graf({ body, predtim, jednotka, mesicne = false, popisPredtim = 
           </div>
         )}
         <div className="ow-graf-osa-x" aria-hidden="true">
-          {body.map((b, i) => <span key={b.od}>{(i % krokPopisku === 0 && body.length - i > krokPopisku / 2) || i === body.length - 1 ? popisOsy(b, mesicne) : ""}</span>)}
+          {body.map((b, i) => <span key={b.od}>{(i % krokPopisku === 0 && body.length - 1 - i >= krokPopisku * 0.8) || i === body.length - 1 ? popisOsy(b, mesicne) : ""}</span>)}
         </div>
       </div>
       {srovnani && <div className="ow-graf-legenda"><span><i data-druh="ted" />toto období</span><span><i data-druh="predtim" />{popisPredtim}</span><span><i data-druh="castecny" />neúplné období</span></div>}

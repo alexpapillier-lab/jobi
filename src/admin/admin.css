@@ -510,3 +510,10 @@ a.ow-row:hover { background: var(--ow-hover); }
 .ow-box > .ow-definice { margin: 0; padding: 9px 14px 11px; border-top: 1px solid var(--ow-line-soft); font-size: 12.5px; }
 .ow-box > .ow-definice p { margin: 6px 0 0; max-width: 70ch; }
 .ow-platby-faktury { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+@media (max-width: 760px) {
+  .ow-nav-item { min-width: 0; padding: 0 2px; letter-spacing: -0.01em; }
+  .ow-box-hlava { height: auto; min-height: 38px; flex-wrap: wrap; padding: 6px 14px; }
+  .ow-box-hlava .ow-segment { max-width: 100%; overflow-x: auto; }
+  .ow-box-hlava .ow-segment[aria-label="Seskupení grafu"] { margin-left: 0 !important; }
+  .ow-graf { padding: 10px 10px 8px; }
+}

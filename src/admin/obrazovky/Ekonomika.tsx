@@ -47,7 +47,7 @@ export function Ekonomika({ data, souhrny }: { data: AdminData; souhrny: SouhrnS
         {zdroje.chyba ? <Prazdno nadpis="Zdroje příjmů se nepodařilo načíst">{zdroje.chyba}</Prazdno>
           : !z ? <div style={{ padding: 14 }}><Skelet sirka={320} /></div>
           : (
-            <table className="ow-tabulka">
+            <div className="ow-tabulka-obal" style={{ border: 0 }}><table className="ow-tabulka">
               <thead><tr><th>Zdroj</th><th className="ow-r">Částka</th><th data-desktop>Základ</th><th data-desktop>Data</th></tr></thead>
               <tbody>
                 <tr><td><b>Předplatné a doplňky</b><div className="ow-dim">faktury Jobi → servis, položky předplatné a doplatek</div></td><td className="ow-r ow-num">{kc(z.faktury.predplatne)}</td><td data-desktop>vyfakturováno (podle data vystavení)</td><td data-desktop className="ow-dim">{z.faktury.pocetFaktur} {z.faktury.pocetFaktur === 1 ? "faktura" : z.faktury.pocetFaktur >= 2 && z.faktury.pocetFaktur <= 4 ? "faktury" : "faktur"}, bez storen</td></tr>
@@ -56,7 +56,7 @@ export function Ekonomika({ data, souhrny }: { data: AdminData; souhrny: SouhrnS
                 <tr><td><b>Měsíční platby bez faktury</b><div className="ow-dim">ruční evidence plateb servisů</div></td><td className="ow-r ow-num">{kc(z.evidence.castka)}</td><td data-desktop>přijato (podle data zápisu)</td><td data-desktop className="ow-dim">{z.evidence.pocet} {z.evidence.pocet === 1 ? "platba" : z.evidence.pocet >= 2 && z.evidence.pocet <= 4 ? "platby" : "plateb"}, bez zrcadlových řádků faktur</td></tr>
                 <tr><td><b>Provize ze zakázek</b><div className="ow-dim">servis → majitel aplikace, mimo tržby Jobi a MRR</div></td><td className="ow-r ow-num">{kc(z.provize.vzniklo)}</td><td data-desktop>vyúčtováno · vyplaceno {kc(z.provize.vyplaceno)}</td><td data-desktop className="ow-dim">{z.provize.vyuctovani} vyúčtování, {z.provize.servisu} {z.provize.servisu === 1 ? "servis" : "servisy"}{z.provize.zInternich ? ` · ${kc(z.provize.zInternich)} z interního servisu` : ""}</td></tr>
               </tbody>
-            </table>
+            </table></div>
           )}
       </div>
       <details className="ow-definice">
