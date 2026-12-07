@@ -131,5 +131,27 @@ select testy.rovno('bez_souhlasu', public.sms_smi_poslat('a1000000-0000-0000-000
 select testy.rovno('bez_souhlasu', public.sms_smi_poslat('a1000000-0000-0000-0000-000000000001', '+420602000009', 'recenze', true) ->> 'duvod', '5 recenze bez souhlasu ne');
 select testy.rovno(0::bigint, (select count(*) from public.sms_souhlasy where customer_phone = '+420602000009'), '5 výjimka nezapsala souhlas');
 
+-- ── 6. Pozastavený člen a vypnutý servis: nic nečtou ani nezapíší; server (STOP/START, historie) dál
+update public.service_memberships set pozastaveno = true
+ where service_id = 'a1000000-0000-0000-0000-000000000001' and user_id = '00000000-0000-0000-0000-0000000000a1';
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', true), set_config('request.jwt.claim.role', 'authenticated', true);
+set local role authenticated;
+select testy.rovno(0::bigint, (select count(*) from public.sms_souhlasy), '6 pozastavený člen nevidí souhlasy');
+select testy.ma_selhat($$select public.sms_souhlasy_stav('a1000000-0000-0000-0000-000000000001', '+420602000001')$$, 'pozastavené', '6 pozastavený nečte stav');
+select testy.ma_selhat($$select public.sms_souhlas_zapis('a1000000-0000-0000-0000-000000000001', '+420602000001', 'marketing', false, 'karta_zakaznika')$$, 'pozastavené', '6 pozastavený nezapíše');
+reset role;
+select set_config('request.jwt.claim.role', 'service_role', true);
+update public.service_memberships set pozastaveno = false
+ where service_id = 'a1000000-0000-0000-0000-000000000001' and user_id = '00000000-0000-0000-0000-0000000000a1';
+update public.services set active = false where id = 'a1000000-0000-0000-0000-000000000001';
+select set_config('request.jwt.claim.role', 'authenticated', true);
+set local role authenticated;
+select testy.rovno(0::bigint, (select count(*) from public.sms_souhlasy), '6 člen vypnutého servisu nevidí souhlasy');
+select testy.ma_selhat($$select public.sms_souhlasy_stav('a1000000-0000-0000-0000-000000000001', '+420602000001')$$, 'vypnutý', '6 vypnutý servis nečte stav');
+reset role;
+select set_config('request.jwt.claim.role', 'service_role', true);
+select public.sms_prijmi('SMSOUHLAS6', '+420700000101', '+420602000001', 'STOP');
+select testy.rovno(true, (select count(*) from public.sms_souhlasy where service_id = 'a1000000-0000-0000-0000-000000000001') > 0, '6 historie zůstává');
+
 rollback;
 \echo 'sms_souhlasy: vše prošlo'

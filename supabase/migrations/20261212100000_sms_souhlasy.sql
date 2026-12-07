@@ -48,7 +48,9 @@ grant all on public.sms_souhlasy to service_role;
 drop policy if exists sms_souhlasy_cteni on public.sms_souhlasy;
 create policy sms_souhlasy_cteni on public.sms_souhlasy for select to authenticated
   using (exists (select 1 from public.service_memberships m
-                  where m.service_id = sms_souhlasy.service_id and m.user_id = auth.uid()));
+                  where m.service_id = sms_souhlasy.service_id and m.user_id = auth.uid())
+         -- Vypnutý servis a pozastavený člen nevidí nic (jako tickets, invoices).
+         and not (service_id = any ((select public.vypnute_servisy())::uuid[])));
 
 -- Kniha událostí se nepřepisuje (mazání jen kaskádou se servisem).
 create or replace function public._sms_souhlasy_bez_zmen()
@@ -77,6 +79,9 @@ begin
     raise exception 'Telefon musí být v mezinárodním tvaru (+420…).' using errcode = '22023';
   end if;
   if not v_server then
+    if p_service = any (public.vypnute_servisy()::uuid[]) then
+      raise exception 'Servis je vypnutý nebo je vaše členství pozastavené.' using errcode = '42501';
+    end if;
     if not (public.has_capability(p_service, auth.uid(), 'can_manage_customers')
             or public.has_capability(p_service, auth.uid(), 'can_manage_tickets_basic')) then
       raise exception 'Nemáte oprávnění spravovat souhlasy zákazníků.' using errcode = '42501';
@@ -114,6 +119,9 @@ begin
   if coalesce(auth.role(), '') <> 'service_role' and not exists (
        select 1 from public.service_memberships m where m.service_id = p_service and m.user_id = auth.uid()) then
     raise exception 'Nejste členem servisu.' using errcode = '42501';
+  end if;
+  if coalesce(auth.role(), '') <> 'service_role' and p_service = any (public.vypnute_servisy()::uuid[]) then
+    raise exception 'Servis je vypnutý nebo je vaše členství pozastavené.' using errcode = '42501';
   end if;
   return jsonb_build_object(
     'aktualni', coalesce((
