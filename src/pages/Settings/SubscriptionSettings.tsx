@@ -22,16 +22,20 @@ import {
 import {
   CENA_POBOCKY,
   CENA_SMS_BALICKU,
+  POPIS_DRUHU_FAKTURY,
   POPIS_STAVU_FAKTURY,
   SLEVA_ROCNI_PCT,
   cenaRocni,
   cenaTarifu,
   nactiMojePredplatne,
+  nahledObjednavky,
   nazevTarifu,
   pozadatOTarif,
+  zrusitPredplatne,
   stahnoutFakturuPdf,
   stavFaktury,
   type MojePredplatne,
+  type PlanObjednavky,
   type TarifKod,
 } from "../../lib/fakturyJobi";
 import { formatCurrency } from "../../lib/invoiceMath";
@@ -46,9 +50,12 @@ import { textChyby } from "../../utils/errorNormalizer";
  * tarif.
  *
  * Předplatné se platí fakturou převodem s QR platbou, měsíčně nebo ročně
- * se slevou (bez platební
- * brány). Výběr tarifu je žádost: majitel aplikace dostane upozornění a
- * vystaví fakturu, ta pak prodlouží moduly tarifu.
+ * se slevou (bez platební brány). Objednávka je závazná: první faktura přijde
+ * 14 dní před koncem zkušební doby (nebo hned, je-li do konce méně), placené
+ * funkce zapne až úhrada. Co přesně objednávka udělá (od kdy, doplatek, od
+ * dalšího období), ukáže náhled z databáze – jobi_predplatne_objednat
+ * s p_nanecisto. Bez ostrého automatu (nebo s individuální cenou) zůstává
+ * objednávka žádostí, kterou potvrdí Jobi.
  */
 const VSECHNY_MODULY = [
   "access", "invoices", "tym", "vice_ico", "pdf_reporty", "accounting",
@@ -71,6 +78,8 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
   const [menim, setMenim] = useState(false);
   const [rocne, setRocne] = useState(false);
   const [doplnky, setDoplnky] = useState<DoplnekKod[]>([]);
+  const [nahled, setNahled] = useState<PlanObjednavky | null>(null);
+  const [chybaNahledu, setChybaNahledu] = useState<string | null>(null);
 
   const nacti = useCallback(async () => {
     const p = await nactiMojePredplatne(activeServiceId);
@@ -99,19 +108,70 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
   const sleva = predplatne?.slevaRocniPct ?? SLEVA_ROCNI_PCT;
 
   const faktury = predplatne?.faktury ?? [];
-  const maPredplatne = !!predplatne?.aktivni && faktury.length > 0;
-  const cekaNaFakturu = !!predplatne?.zadostAt;
+  const zaplacenoDo = predplatne?.zaplacenoDo ?? null;
+  const maPredplatne = (!!zaplacenoDo && new Date(zaplacenoDo) > new Date()) || (!!predplatne?.aktivni && faktury.some((f) => f.druh === "predplatne" && f.stav === "zaplacena"));
+  const cekaNaFakturu = !maPredplatne && (!!predplatne?.zadostAt || !!predplatne?.objednanoAt);
+  const zrusenoK = predplatne?.zrusenoK ?? null;
+  const zmenaDalsi = predplatne?.zmenaDalsi ?? null;
+  const kredit = Number(predplatne?.kredit ?? 0);
   const pobocek = quota("branches");
   const smsStrop = quota("sms");
   const dnyDoKonce = trialDaysLeft ?? 0;
   const emailOk = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
 
+  const volby = useMemo(
+    () => ({ pobocky: maPobocky ? pobockyNavic : 0, sms: smsBalicky, rocne, doplnky: doplnkyVyberu }),
+    // doplnkyVyberu je nové pole při každém renderu – klíčem je jeho obsah.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [maPobocky, pobockyNavic, smsBalicky, rocne, doplnkyVyberu.join(",")]
+  );
+
+  // Náhled objednávky: co se stane a kolik se zaplatí. Nic nezapisuje.
+  const ukazatVyber = !loading && (!maPredplatne || menim);
+  useEffect(() => {
+    if (!ukazatVyber) return;
+    let platne = true;
+    const t = setTimeout(() => {
+      nahledObjednavky(activeServiceId, tarif, volby)
+        .then((n) => { if (platne) { setNahled(n); setChybaNahledu(null); } })
+        .catch((e) => {
+          if (!platne) return;
+          setNahled(null);
+          // Databáze bez migrace automatu (web nasazený dřív): objednávka funguje postaru.
+          const zprava = e instanceof Error ? e.message : String(e);
+          setChybaNahledu(/schema cache|does not exist|Could not find the function/i.test(zprava) ? null : textChyby(e));
+        });
+    }, 300);
+    return () => { platne = false; clearTimeout(t); };
+  }, [activeServiceId, tarif, volby, ukazatVyber]);
+
+  const zrusit = async (zrusitTo: boolean) => {
+    if (zrusitTo && !window.confirm(`Zrušit předplatné? Platí do ${datum(zaplacenoDo)}, pak zůstane přístup jen ke čtení a exportu dat. Nic se nesmaže a předplatné můžete kdykoli obnovit.`)) return;
+    setBusy("zrusit");
+    try {
+      const r = await zrusitPredplatne(activeServiceId, zrusitTo);
+      showToast(r.zruseno ? `Předplatné skončí ${datum(r.k ?? zaplacenoDo)}. Další faktura už nepřijde.` : "Předplatné pokračuje.", "success");
+      await nacti();
+    } catch (e) {
+      showToast(textChyby(e), "error");
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const objednat = async () => {
     if (!emailOk) { showToast("Vyplňte e-mail, kam máme posílat faktury.", "error"); return; }
     setBusy("zadost");
     try {
-      await pozadatOTarif(activeServiceId, tarif, email, { pobocky: maPobocky ? pobockyNavic : 0, sms: smsBalicky, rocne, doplnky: doplnkyVyberu });
-      showToast(maPredplatne ? "Změnu tarifu jsme dostali – projeví se na příští faktuře." : "Objednávku jsme dostali. Fakturu s QR platbou pošleme e-mailem.", "success");
+      const r = await pozadatOTarif(activeServiceId, tarif, email, volby);
+      const zprava: Record<PlanObjednavky["plan"], string> = {
+        zadost: maPredplatne ? "Žádost o změnu jsme dostali – Jobi ji potvrdí." : "Objednávku jsme dostali. Fakturu s QR platbou pošleme e-mailem.",
+        ihned: r.cislo ? `Objednáno. Faktura ${r.cislo} odešla e-mailem; předplatné začne po úhradě.` : "Objednáno. Fakturu pošleme e-mailem 14 dní před koncem zkušební doby.",
+        doplatek: `Faktura na doplatek${r.cislo ? ` ${r.cislo}` : ""} odešla e-mailem. Nový tarif se zapne hned po úhradě.`,
+        od_dalsiho: "Změna platí od dalšího období – bude na příští faktuře.",
+        beze_zmeny: "Předplatné zůstává beze změny.",
+      };
+      showToast(zprava[r.plan] ?? zprava.zadost, "success");
       setMenim(false);
       await nacti();
     } catch (e) {
@@ -132,7 +192,24 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
     [has]
   );
 
-  const ukazatVyber = !loading && (!maPredplatne || menim);
+  const textTlacitka = (() => {
+    if (busy === "zadost") return "Odesílám…";
+    switch (nahled?.plan) {
+      case "doplatek": return `Změnit na ${vybranyInfo.label} – doplatek ${kc(nahled.doplatek ?? 0)}`;
+      case "od_dalsiho": return `Změnit na ${vybranyInfo.label} od ${datum(nahled.odDne ?? null)}`;
+      case "beze_zmeny": return "Beze změny";
+      default: return maPredplatne ? `Změnit na ${vybranyInfo.label}` : cekaNaFakturu ? "Upravit objednávku" : `Závazně objednat ${vybranyInfo.label}`;
+    }
+  })();
+  const popisPlanu = (() => {
+    switch (nahled?.plan) {
+      case "ihned": return "Objednávka je závazná. Fakturu pošleme 14 dní před koncem zkušební doby (nebo hned, je-li do konce méně). Placené funkce zapne až úhrada; zaplatíte-li včas, předplatné naváže na zkušební dobu.";
+      case "doplatek": return `Za zbytek zaplaceného období do ${datum(nahled.zaplacenoDo ?? null)} doplatíte poměrnou část rozdílu. Nový tarif se zapne hned po úhradě doplatku.`;
+      case "od_dalsiho": return `Snížení se projeví od dalšího období (${datum(nahled.odDne ?? null)}). Do té doby máte vše, co jste zaplatili. Rozdíl se automaticky nevrací.`;
+      case "zadost": return "Objednávku potvrdí Jobi a pošle fakturu.";
+      default: return null;
+    }
+  })();
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
@@ -157,8 +234,13 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
               ) : (
                 <Pill color="var(--success-text, #16a34a)">Aktivní bez omezení</Pill>
               )}
-              {maPredplatne && !menim && (
+              {maPredplatne && !menim && !zrusenoK && (
                 <Button size="sm" variant="soft" onClick={() => setMenim(true)}>Změnit tarif</Button>
+              )}
+              {maPredplatne && !menim && (
+                zrusenoK
+                  ? <Button size="sm" variant="soft" onClick={() => void zrusit(false)} disabled={busy !== null}>Obnovit předplatné</Button>
+                  : <Button size="sm" variant="ghost" onClick={() => void zrusit(true)} disabled={busy !== null}>Zrušit předplatné</Button>
               )}
             </div>
 
@@ -180,11 +262,20 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
               {!trialEndsAt && predplatne?.platnostDo && (
                 <Radek popisek="Platí do" hodnota={datum(predplatne.platnostDo)} />
               )}
+              {maPredplatne && zaplacenoDo && (
+                <Radek popisek={zrusenoK ? "Předplatné skončí" : "Zaplaceno do"} hodnota={datum(zrusenoK ?? zaplacenoDo)} />
+              )}
+              {zmenaDalsi && (
+                <Radek popisek="Od dalšího období" hodnota={`${nazevTarifu(zmenaDalsi.tarif)}${zmenaDalsi.rocne ? ", ročně" : ""} od ${datum(zaplacenoDo)}`} />
+              )}
+              {kredit > 0 && (
+                <Radek popisek="Kredit" hodnota={`${kc(kredit)} – odečte se z příští faktury`} />
+              )}
               {(maPredplatne || cekaNaFakturu) && (
                 <Radek popisek="Faktury chodí na" hodnota={predplatne?.fakturacniEmail || "e-mail z údajů firmy"} />
               )}
-              {trialEndsAt && (
-                <Radek popisek={maPredplatne ? "Zaplaceno do" : "Zkušební období do"} hodnota={new Date(trialEndsAt).toLocaleDateString("cs-CZ")} />
+              {trialEndsAt && !maPredplatne && (
+                <Radek popisek="Zkušební období do" hodnota={new Date(trialEndsAt).toLocaleDateString("cs-CZ")} />
               )}
               <Radek popisek="Pobočky" hodnota={!has("branches") ? "1" : pobocek === null ? "bez omezení" : String(pobocek)} />
               {has("sms") && (
@@ -233,12 +324,15 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
               return (
                 <div key={f.id} style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)", fontSize: "var(--text-sm)" }}>
                   <div style={{ flex: "1 1 220px" }}>
-                    <div style={{ fontWeight: 700, color: "var(--text)" }}>{f.cislo} · {kc(f.castka)}</div>
+                    <div style={{ fontWeight: 700, color: "var(--text)" }}>
+                      {f.cislo} · {kc(f.castka)}
+                      {f.druh && f.druh !== "predplatne" && <span style={{ fontWeight: 500, color: "var(--muted)" }}> · {POPIS_DRUHU_FAKTURY[f.druh]}</span>}
+                    </div>
                     <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>{f.popis}</div>
                   </div>
                   <div style={{ fontSize: "var(--text-xs)", color: barva, fontWeight: 700, minWidth: 120 }}>
                     {POPIS_STAVU_FAKTURY[s]}
-                    <div style={{ fontWeight: 500, color: "var(--muted)" }}>{s === "zaplacena" ? `zaplaceno ${datum(f.zaplaceno)}` : `splatnost ${datum(f.splatnost)}`}</div>
+                    <div style={{ fontWeight: 500, color: "var(--muted)" }}>{s === "zaplacena" ? `zaplaceno ${datum(f.zaplaceno)}` : Number(f.uhrazeno) > 0 && f.druh !== "opravna" ? `zbývá ${kc(Number(f.castka) - Number(f.uhrazeno))}, splatnost ${datum(f.splatnost)}` : `splatnost ${datum(f.splatnost)}`}</div>
                   </div>
                   <Button size="sm" variant="soft" onClick={() => void pdf(f)} disabled={busy !== null}>
                     {busy === `pdf:${f.id}` ? "Stahuji…" : "PDF"}
@@ -255,8 +349,8 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
           <SectionHeading size="sm">{maPredplatne ? "Změnit tarif" : cekaNaFakturu ? "Objednaný tarif" : "Vyberte tarif"}</SectionHeading>
           <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", marginTop: "calc(-1 * var(--space-2))" }}>
             {rocne
-              ? `Platí se jednou roční fakturou převodem s QR platbou na 12 měsíců, o ${sleva} % levněji než měsíčně; splatnost 14 dní.`
-              : "Platí se měsíční fakturou převodem s QR platbou, splatnost 14 dní. Fakturu dostanete e-mailem na začátku měsíce. Předplatné jde kdykoli zrušit ke konci měsíce."}
+              ? `Platí se jednou roční fakturou převodem s QR platbou na 12 měsíců, o ${sleva} % levněji než měsíčně. Fakturu dostanete e-mailem 14 dní před začátkem období, splatnost 14 dní.`
+              : "Platí se měsíční fakturou převodem s QR platbou. Fakturu dostanete e-mailem 14 dní před začátkem období, splatnost 14 dní. Předplatné jde kdykoli zrušit ke konci zaplaceného období."}
           </div>
 
           <div style={{ marginTop: 16, display: "grid", gap: 16 }}>
@@ -435,14 +529,20 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="faktury@vasservis.cz" className="ui-input" />
             </label>
 
+            {(popisPlanu || chybaNahledu) && (
+              <div role={chybaNahledu ? "alert" : undefined} style={{ fontSize: "var(--text-xs)", lineHeight: 1.5, color: chybaNahledu ? "var(--danger-text)" : "var(--muted)" }}>
+                {chybaNahledu ?? popisPlanu}
+              </div>
+            )}
+
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center" }}>
               <span style={{ marginRight: "auto", fontSize: "var(--text-sm)", color: "var(--text)", fontWeight: 700 }}>
                 {rocne ? `Celkem ${kc(cenaRocni(cenaVyberu, sleva))} / rok` : `Celkem ${kc(cenaVyberu)} / měsíc`}
               </span>
               <a href={`mailto:${PODPORA_EMAIL}?subject=Jobi%20%E2%80%93%20p%C5%99edplatn%C3%A9`} style={{ color: "var(--muted)", fontSize: "var(--text-xs)" }}>Dotaz k ceně</a>
               {menim && <Button variant="soft" onClick={() => setMenim(false)}>Zrušit</Button>}
-              <Button data-tour="predplatne-pokracovat" variant="primary" onClick={() => void objednat()} disabled={busy !== null}>
-                {busy === "zadost" ? "Odesílám…" : maPredplatne ? `Změnit na ${vybranyInfo.label}` : cekaNaFakturu ? "Upravit objednávku" : `Objednat tarif ${vybranyInfo.label}`}
+              <Button data-tour="predplatne-pokracovat" variant="primary" onClick={() => void objednat()} disabled={busy !== null || !!chybaNahledu || nahled?.plan === "beze_zmeny"}>
+                {textTlacitka}
               </Button>
             </div>
           </div>
