@@ -29,14 +29,26 @@ let nazevTokenu = "";
 let nazevPravidla = "";
 let kodZakazky = "";
 
-/** Nastavení → Servis → API. Přes hledání, stejně jako ostatní testy nastavení. */
-async function otevriApi(page: Page): Promise<void> {
+/**
+ * Nastavení → Tým → Jobi Web a API. Přes hledání, stejně jako ostatní testy
+ * nastavení. Sekce se ukazuje jen servisu s modulem webu nebo API – bez něj
+ * ji hledání nenajde a vrátí se false.
+ */
+async function otevriApi(page: Page): Promise<boolean> {
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "settings" } })));
   const hledani = page.getByPlaceholder("Hledat v nastavení…");
   await expect(hledani).toBeVisible({ timeout: 20_000 });
   await hledani.fill("token");
-  await page.getByRole("button", { name: /› API$/ }).first().click();
+  const sekce = page.getByRole("button", { name: /› Jobi Web a API$/ }).first();
+  const nic = page.getByText("Nic nenalezeno");
+  await expect(sekce.or(nic).first()).toBeVisible({ timeout: 20_000 });
+  if (!(await sekce.isVisible())) {
+    await hledani.fill("");
+    return false;
+  }
+  await sekce.click();
   await hledani.fill("");
+  return true;
 }
 
 /** Nastavení → Komunikace → Automatizace. */
@@ -55,7 +67,7 @@ async function otevriAutomatizace(page: Page): Promise<void> {
  * a přeskočí se s důvodem, místo aby padal na něčem, co je v pořádku.
  */
 async function apiJeZapnute(page: Page): Promise<boolean> {
-  const vypnuto = page.getByText("Veřejné API není pro tenhle servis zapnuté");
+  const vypnuto = page.getByText("Jobi Web ani API nejsou pro tenhle servis zapnuté");
   return !(await vypnuto.isVisible().catch(() => false));
 }
 
@@ -83,8 +95,8 @@ test.describe.configure({ mode: "serial" });
 test("token se ukáže jedinkrát a v seznamu už nikde není", async ({ page }) => {
   test.setTimeout(150_000);
   await prihlasSe(page);
-  await otevriApi(page);
-  test.skip(!(await apiJeZapnute(page)), "Servis nemá zapnutý modul veřejného API.");
+  const sekce = await otevriApi(page);
+  test.skip(!sekce || !(await apiJeZapnute(page)), "Servis nemá zapnutý modul veřejného API.");
 
   await uklidStareTokeny(page);
 
@@ -115,7 +127,7 @@ test("token se ukáže jedinkrát a v seznamu už nikde není", async ({ page })
   // A po znovunačtení taky – v databázi je jen otisk, není odkud ho vzít.
   await page.reload();
   await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeVisible({ timeout: 45_000 });
-  await otevriApi(page);
+  expect(await otevriApi(page), "sekce Jobi Web a API").toBe(true);
   await expect(page.getByText(nazevTokenu).first()).toBeVisible({ timeout: 20_000 });
   expect(await page.content()).not.toContain(token);
 });
@@ -221,7 +233,7 @@ test("odvolaný token přestane zapisovat okamžitě", async ({ page, request })
   test.skip(!token, "Token se nepodařilo vytvořit (modul API je vypnutý).");
   test.setTimeout(120_000);
   await prihlasSe(page);
-  await otevriApi(page);
+  expect(await otevriApi(page), "sekce Jobi Web a API").toBe(true);
 
   const radek = page
     .locator("div")
