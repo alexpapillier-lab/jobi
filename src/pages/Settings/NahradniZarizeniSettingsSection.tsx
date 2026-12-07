@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Card, Button } from "../../components/ui";
 import { nactiServiceConfig, mergeServiceConfig, subscribeServiceConfig } from "../../lib/serviceSettingsSync";
 import { useConfigNacteno } from "./useConfigNacteno";
-import { normalizujNahradni, type NahradniZarizeni } from "../../lib/zapujcka";
+import { kdyPridano, normalizujNahradni, pridejDoHistorie, type NahradniZarizeni } from "../../lib/zapujcka";
+import { useAuth } from "../../auth/AuthProvider";
+import { useClenoveServisu } from "../../hooks/useClenoveServisu";
 import { showToast } from "../../components/Toast";
 import { useBranches } from "../../context/BranchContext";
 
@@ -21,6 +23,34 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
   const { isMulti: pobocky, branches } = useBranches();
   const { nacteno, oznacNacteno } = useConfigNacteno(activeServiceId);
   const [chybaNacteni, setChybaNacteni] = useState(false);
+  const { session } = useAuth();
+  const mojeId = session?.user?.id ?? null;
+  const { jmeno: jmenoClena } = useClenoveServisu(activeServiceId, true);
+  /** Kdo a kdy – do historie zařízení (přidání, přesun mezi pobočkami). */
+  const zaznam = (akce: "pridano" | "presun", branchId: string | undefined) => ({
+    akce, kdy: new Date().toISOString(), kdo: mojeId ?? undefined, jmeno: jmenoClena(mojeId) ?? undefined, branchId,
+  });
+  const nazevPobocky = (id: string | undefined) => (id ? branches.find((b) => b.id === id)?.name ?? "smazaná pobočka" : "Společné");
+  const kdoTo = (kdo: string | undefined, jmeno: string | undefined) => jmenoClena(kdo) ?? jmeno ?? (kdo ? "kolega" : null);
+  const cas = (d: Date) => d.toLocaleString("cs-CZ", { day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const popisHistorie = (z: NahradniZarizeni): string | null => {
+    const casti: string[] = [];
+    const pridano = z.historie?.find((h) => h.akce === "pridano");
+    const kdy = kdyPridano(z);
+    if (pridano && kdy) {
+      const kdo = kdoTo(pridano.kdo, pridano.jmeno);
+      casti.push(`Přidáno ${cas(kdy)}${kdo ? ` (${kdo})` : ""}${pobocky ? ` → ${nazevPobocky(pridano.branchId)}` : ""}`);
+    } else if (kdy) {
+      casti.push(`Přidáno ${cas(kdy)} (kdo, se tehdy neukládalo)`);
+    }
+    const presuny = (z.historie ?? []).filter((h) => h.akce === "presun");
+    for (const h of presuny.slice(-3)) {
+      const kdo = kdoTo(h.kdo, h.jmeno);
+      casti.push(`přesun ${cas(new Date(h.kdy))}${kdo ? ` (${kdo})` : ""} → ${nazevPobocky(h.branchId)}`);
+    }
+    if (presuny.length > 3) casti.splice(1, 0, `… (${presuny.length - 3} starších přesunů)`);
+    return casti.length ? casti.join(" · ") : null;
+  };
 
   useEffect(() => {
     if (!activeServiceId) return;
@@ -58,7 +88,8 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
 
   const pridat = () => {
     if (!novy.nazev.trim()) return;
-    void ulozit([...seznam, { ...novy, id: `n_${Date.now().toString(36)}`, nazev: novy.nazev.trim(), seriove: novy.seriove?.trim() || undefined, prislusenstvi: novy.prislusenstvi?.trim() || undefined, kauce: novy.kauce && novy.kauce > 0 ? novy.kauce : undefined, branchId: novy.branchId || undefined }]);
+    const branchId = novy.branchId || undefined;
+    void ulozit([...seznam, { ...novy, historie: [zaznam("pridano", branchId)], id: `n_${Date.now().toString(36)}`, nazev: novy.nazev.trim(), seriove: novy.seriove?.trim() || undefined, prislusenstvi: novy.prislusenstvi?.trim() || undefined, kauce: novy.kauce && novy.kauce > 0 ? novy.kauce : undefined, branchId }]);
     setNovy({ id: "", nazev: "", branchId: novy.branchId });
   };
 
@@ -94,13 +125,16 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
           </div>
         )}
         {seznam.map((z, i) => (
-          <div key={z.id} style={mrizka} data-tour={i === 0 ? "settings-nahradni-prvni" : undefined}>
+          <div key={z.id} data-tour={i === 0 ? "settings-nahradni-prvni" : undefined}>
+          <div style={mrizka}>
             <input type="text" defaultValue={z.nazev} aria-label="Zařízení" onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== z.nazev) void ulozit(seznam.map((x) => (x.id === z.id ? { ...x, nazev: v } : x))); }} style={input} />
             <input type="text" defaultValue={z.seriove ?? ""} aria-label="Sériové číslo" onBlur={(e) => void ulozit(seznam.map((x) => (x.id === z.id ? { ...x, seriove: e.target.value.trim() || undefined } : x)))} style={input} />
             <input type="text" defaultValue={z.prislusenstvi ?? ""} aria-label="Příslušenství" onBlur={(e) => void ulozit(seznam.map((x) => (x.id === z.id ? { ...x, prislusenstvi: e.target.value.trim() || undefined } : x)))} style={input} />
             <input type="number" min={0} step={100} defaultValue={z.kauce ?? ""} aria-label="Kauce" onBlur={(e) => { const n = Number(e.target.value); void ulozit(seznam.map((x) => (x.id === z.id ? { ...x, kauce: n > 0 ? n : undefined } : x))); }} style={input} />
-            {pobocky && vyberPobocky(z.branchId, `Pobočka – ${z.nazev}`, (id) => void ulozit(seznam.map((x) => (x.id === z.id ? { ...x, branchId: id } : x))))}
+            {pobocky && vyberPobocky(z.branchId, `Pobočka – ${z.nazev}`, (id) => { if (id !== z.branchId) void ulozit(seznam.map((x) => (x.id === z.id ? pridejDoHistorie({ ...x, branchId: id }, zaznam("presun", id)) : x))); })}
             <Button size="sm" variant="ghost" onClick={() => void ulozit(seznam.filter((x) => x.id !== z.id))}>Smazat</Button>
+          </div>
+          {popisHistorie(z) && <div data-testid="nahradni-historie" style={{ fontSize: 11.5, color: "var(--muted)", padding: "2px 4px 0" }}>{popisHistorie(z)}</div>}
           </div>
         ))}
         <div data-tour="settings-nahradni-nove" style={{ ...mrizka, paddingTop: 8, borderTop: seznam.length > 0 ? "1px solid var(--border)" : "none" }}>
