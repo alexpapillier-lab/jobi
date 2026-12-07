@@ -151,17 +151,23 @@ begin
    where service_id = p_service and customer_phone = p_telefon and druh = 'servisni'
    order by poradi desc limit 1;
 
+  -- Servisní SMS jen s předchozím výslovným souhlasem (Twilio: i informační
+  -- zprávy). Bez záznamu = bez souhlasu; existujícím zákazníkům se nic
+  -- nedomýšlí. Jediná výjimka: RUČNÍ přímá odpověď obsluhy na zprávu, kterou
+  -- zákazník sám poslal za posledních 24 h (a po posledním odvolání) – nikdy
+  -- automatizace, recenze ani marketing (p_odpoved posílá jen ruční chat a
+  -- platí jen pro účel servisni). Po STOP ani to.
   if p_ucel = 'servisni' then
-    if v_servisni.id is null or v_servisni.udelen then
+    if v_servisni.id is not null and v_servisni.udelen then
       return jsonb_build_object('smi', true);
     end if;
-    if p_odpoved and v_servisni.zpusob <> 'sms_stop' and exists (
+    if p_odpoved and coalesce(v_servisni.zpusob, '') <> 'sms_stop' and exists (
          select 1 from public.sms_messages m join public.sms_conversations c on c.id = m.conversation_id
           where c.service_id = p_service and c.customer_phone = p_telefon and m.direction = 'inbound'
             and m.sent_at > greatest(v_servisni.created_at, now() - interval '24 hours')) then
       return jsonb_build_object('smi', true, 'vyjimka', 'odpoved_zakaznikovi');
     end if;
-    return jsonb_build_object('smi', false, 'duvod', 'odvolano');
+    return jsonb_build_object('smi', false, 'duvod', case when v_servisni.id is null then 'bez_souhlasu' else 'odvolano' end);
   end if;
 
   -- Recenze a marketing: jen s výslovným platným souhlasem a bez odvolaných servisních.

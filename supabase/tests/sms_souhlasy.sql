@@ -56,8 +56,9 @@ insert into public.tickets (id, service_id, customer_phone) values
   ('b1000000-0000-0000-0000-0000000000f1', 'b1000000-0000-0000-0000-000000000001', '+420602000001');
 set client_min_messages = notice;
 
--- ── 1. Bez evidence: servisní ano, recenze a marketing ne (žádné fiktivní souhlasy)
-select testy.rovno(true, (public.sms_smi_poslat('a1000000-0000-0000-0000-000000000001', '+420602000001', 'servisni') ->> 'smi')::boolean, '1 servisní bez evidence smí');
+-- ── 1. Bez evidence nic: ani servisní (předchozí výslovný souhlas), žádné fiktivní souhlasy
+select testy.rovno('bez_souhlasu', public.sms_smi_poslat('a1000000-0000-0000-0000-000000000001', '+420602000001', 'servisni') ->> 'duvod', '1 servisní bez souhlasu ne');
+select testy.rovno('bez_souhlasu', public.sms_smi_poslat('a1000000-0000-0000-0000-000000000001', '+420602000001', 'servisni', true) ->> 'duvod', '1 ani ruční zpráva bez podnětu zákazníka');
 select testy.rovno('bez_souhlasu', public.sms_smi_poslat('a1000000-0000-0000-0000-000000000001', '+420602000001', 'recenze') ->> 'duvod', '1 recenze bez souhlasu ne');
 select testy.rovno('bez_souhlasu', public.sms_smi_poslat('a1000000-0000-0000-0000-000000000001', '+420602000001', 'marketing') ->> 'duvod', '1 marketing bez souhlasu ne');
 select testy.rovno(0::bigint, (select count(*) from public.sms_souhlasy), '1 migrace nic nevytvořila');
@@ -117,6 +118,18 @@ select id, 'inbound', 'Dobrý den, je hotovo?', now() + interval '1 second' from
  where service_id = 'a1000000-0000-0000-0000-000000000001' and customer_phone = '+420602000001';
 select testy.rovno('odpoved_zakaznikovi', public.sms_smi_poslat('a1000000-0000-0000-0000-000000000001', '+420602000001', 'servisni', true) ->> 'vyjimka', '4 ruční odpověď na zprávu zákazníka smí');
 select testy.rovno('odvolano', public.sms_smi_poslat('a1000000-0000-0000-0000-000000000001', '+420602000001', 'servisni', false) ->> 'duvod', '4 automatizace ani tak ne');
+select testy.rovno('odvolano', public.sms_smi_poslat('a1000000-0000-0000-0000-000000000001', '+420602000001', 'recenze', true) ->> 'duvod', '4 výjimka neplatí pro recenze');
+select testy.rovno('odvolano', public.sms_smi_poslat('a1000000-0000-0000-0000-000000000001', '+420602000001', 'marketing', true) ->> 'duvod', '4 výjimka neplatí pro marketing');
+
+-- ── 5. Zákazník bez jakéhokoli záznamu napíše sám: jen ruční odpověď, nic víc
+insert into public.sms_conversations (service_id, customer_phone) values ('a1000000-0000-0000-0000-000000000001', '+420602000009');
+insert into public.sms_messages (conversation_id, direction, body, sent_at)
+select id, 'inbound', 'Dotaz', now() from public.sms_conversations
+ where service_id = 'a1000000-0000-0000-0000-000000000001' and customer_phone = '+420602000009';
+select testy.rovno('odpoved_zakaznikovi', public.sms_smi_poslat('a1000000-0000-0000-0000-000000000001', '+420602000009', 'servisni', true) ->> 'vyjimka', '5 ruční odpověď bez evidence smí');
+select testy.rovno('bez_souhlasu', public.sms_smi_poslat('a1000000-0000-0000-0000-000000000001', '+420602000009', 'servisni', false) ->> 'duvod', '5 automatizace bez souhlasu ne');
+select testy.rovno('bez_souhlasu', public.sms_smi_poslat('a1000000-0000-0000-0000-000000000001', '+420602000009', 'recenze', true) ->> 'duvod', '5 recenze bez souhlasu ne');
+select testy.rovno(0::bigint, (select count(*) from public.sms_souhlasy where customer_phone = '+420602000009'), '5 výjimka nezapsala souhlas');
 
 rollback;
 \echo 'sms_souhlasy: vše prošlo'
