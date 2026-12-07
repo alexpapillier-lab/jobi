@@ -86,17 +86,19 @@ export function textProSms(text: string): string {
  *
  * Text se NIKDY nezkracuje: příliš dlouhá zpráva se neodešle a obsluha ji
  * musí upravit (`rozborSms().prilisDlouha`). Segmenty se počítají z textu,
- * který skutečně odejde, včetně doplněného podpisu a dovětku.
+ * který skutečně odejde, včetně doplněné identifikace a dovětku.
  */
+/** Odchází bez diakritiky (GSM-7, levnější segmenty) jako celý text SMS. */
 export const DOVETEK_STOP = "Pro odhlaseni odpovezte STOP.";
-/** Oddělovač doplněného podpisu: nový řádek a spojovník (GSM-7, 3 septety). */
-export const PODPIS_ODDELOVAC = "\n- ";
-/** Dovětek o odhlášení jde na vlastní řádek. */
-export const ODDELOVAC_DOVETKU = "\n";
 
 function proPorovnani(t: string): string {
   return textProSms(t).toLowerCase().replace(/\s+/g, " ").trim();
 }
+
+/** Oddělovač doplněného podpisu: nový řádek a spojovník (GSM-7, 3 septety). */
+export const PODPIS_ODDELOVAC = "\n- ";
+/** Dovětek o odhlášení jde na vlastní řádek. */
+export const ODDELOVAC_DOVETKU = "\n";
 
 function escRe(t: string): string {
   return t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
