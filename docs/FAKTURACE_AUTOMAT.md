@@ -4,7 +4,7 @@ Plně automatické předplatné a fakturace za Jobi: objednávka, faktury, platb
 kredity, upomínky, jednorázové služby, přehledy a export. Stripe zůstává
 vypnutý – platí se převodem s QR platbou.
 
-- Migrace: `supabase/migrations/20261212110000_fakturace_automat.sql`
+- Migrace: `supabase/migrations/20261214090000_fakturace_automat.sql`
 - Test: `supabase/tests/fakturace_automat.sql` (+ regresní `vynucovani_tarifu.sql`, `tarify_doplnky.sql`)
 - Edge funkce: `jobi-faktury` (ruční PDF / odeslání, objednávka), `jobi-fakturace-automat` (fronta e-mailů, nová)
 - Frontend: `src/lib/fakturyJobi.ts`, Nastavení → Předplatné (`SubscriptionSettings.tsx`),
@@ -118,7 +118,7 @@ Na staré databázi: Faktury za Jobi a Předplatné fungují postaru, Finance Jo
 
 1. Merge PR do `main` (CI zelené) → Cloudflare Pages nasadí web; se starou DB běží postaru.
 2. Workflow „Nasazení migrací“ z `main` (záloha ≤ 24 h, dry-run, schválení majitele) →
-   `20261212110000_fakturace_automat.sql`. Automat je po ní **vypnutý**, MajkaPajka `individualni` bez automatu.
+   `20261214090000_fakturace_automat.sql`. Automat je po ní **vypnutý**, MajkaPajka `individualni` bez automatu.
 3. Workflow „Nasazení funkcí“: `jobi-faktury` a nová `jobi-fakturace-automat` (`verify_jwt = false`, chrání ji tajemství z Vaultu).
 4. Ověření: Owner → Finance Jobi se načte, režim „Vypnuto“, náhled dávky odpovídá očekávání.
 

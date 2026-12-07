@@ -2,7 +2,7 @@
  * Faktury za předplatné Jobi – měsíční faktura převodem s QR platbou.
  *
  * Servis si sám závazně objedná předplatné; automat (migrace
- * 20261212110000_fakturace_automat.sql) vystaví fakturu 14 dní předem,
+ * 20261214090000_fakturace_automat.sql) vystaví fakturu 14 dní předem,
  * pošle ji e-mailem a hlídá upomínky. Majitel aplikace jen potvrzuje
  * přijaté platby v Owner → Faktury za Jobi. PDF a e-mail: edge funkce
  * jobi-faktury (ručně) a jobi-fakturace-automat (fronta).

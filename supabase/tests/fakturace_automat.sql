@@ -1,4 +1,4 @@
--- Testy automatické fakturace (migrace 20261212110000_fakturace_automat.sql).
+-- Testy automatické fakturace (migrace 20261214090000_fakturace_automat.sql).
 --
 -- Běží proti LOKÁLNÍ databázi se stuby Supabase a všemi migracemi, NIKDY proti produkci:
 --   psql -d <lokalni_db> -f supabase/tests/fakturace_automat.sql
