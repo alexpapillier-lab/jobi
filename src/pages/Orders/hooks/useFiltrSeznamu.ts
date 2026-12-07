@@ -8,7 +8,7 @@
  * nastavují vlastní stav (stav mimo nabídku, stránka po změně filtru), takže
  * jejich dřívější místo v pořadí efektů nic nemění.
  */
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { StatusMeta } from "../../../state/StatusesStore";
 import type { StatusFilterOption } from "../../../components/orders/StatusFilter";
 import type { NastaveniZasilek } from "../../../lib/zasilky";
@@ -19,10 +19,15 @@ import {
   patriDoSkupiny as patriDoSkupinyPravidlo,
   reklamaceProZalozku,
   smichejSReklamacemi,
+  type PolozkaSeznamu,
   skrytaMimoPobocku as skrytaMimoPobockuPravidlo,
   spoctiSkupiny,
 } from "../pravidlaSeznamu";
 import { rozpoznejRoleStavu } from "../../../lib/dnes";
+import { STAV_PREVEDENO } from "../../../lib/reklamacePrijem";
+import { reportSilent } from "../../../lib/reportError";
+import { hraniceTerminu, rozdilStinu, type DotazSeznamu, type RadekStranky, type RezimStrankovani } from "../serverovySeznam";
+import { useServerovySeznam } from "./useServerovySeznam";
 import { hlasiTermin, stavTerminu, type StavTerminu } from "../../../lib/terminZakazky";
 import type { WarrantyClaimRow } from "./useWarrantyClaims";
 import type { ClaimsSubGroup, GroupKey, TicketEx, UIConfig } from "../typy";
@@ -43,7 +48,25 @@ type Vstup = {
   hasBranches: boolean;
   nastaveniZasilek: NastaveniZasilek;
   pridelovaniTechnika: boolean;
+  /**
+   * Serverové stránkování (serverovySeznam.ts). Bez něj / „vypnuto“ se vše
+   * počítá v prohlížeči přesně jako dřív.
+   */
+  server?: {
+    rezim: RezimStrankovani;
+    serviceId: string | null;
+    /** Zvýší se při změně zakázek (realtime) – stránka se načte znovu. */
+    verze: number;
+    /** Řádky ze serveru k doplnění do paměti (cloudTickets). */
+    onRadky: (polozky: RadekStranky[]) => void;
+    /** Celý seznam je v paměti (pro stínové porovnání). */
+    seznamKompletni: boolean;
+  };
 };
+
+/** Stínové porovnání: nejvýš tolik záznamů do logu za běh aplikace. */
+const MAX_ZAZNAMU_STINU = 20;
+let zaznamuStinu = 0;
 
 /**
  * Zakázky od nejnovějších (podle `createdAt`, při shodě v původním pořadí).
@@ -81,6 +104,7 @@ export function useFiltrSeznamu({
   hasBranches,
   nastaveniZasilek,
   pridelovaniTechnika,
+  server,
 }: Vstup) {
   const [activeGroup, setActiveGroup] = useState<GroupKey>("active");
   const [activeStatusKey, setActiveStatusKey] = useState<string | null>(null);
@@ -184,8 +208,14 @@ export function useFiltrSeznamu({
   }, [tickets, statusById, normalizeStatus, patriDoSkupiny, statuses, activeStatusKey]);
 
   // Po přepnutí záložky stav, který v ní není (např. „Vydáno“ v Aktivních), nedává smysl držet.
+  // V serverovém režimu se rozhodne až podle počtů ze serveru (níže).
+  const zmenaSkupinyRef = useRef(false);
   useEffect(() => {
     if (!activeStatusKey) return;
+    if (server?.rezim === "zapnuto") {
+      zmenaSkupinyRef.current = true;
+      return;
+    }
     const o = statusFilterOptions.options.find((x) => x.key === activeStatusKey);
     if (!o || o.count === 0) setActiveStatusKey(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- jen při změně záložky, ne při každém přepočtu nabídky
@@ -276,25 +306,154 @@ export function useFiltrSeznamu({
   }, [pridelovaniTechnika, filtrPresunu, activeGroup]);
 
   const pageSize = uiCfg.orders.pageSize ?? 50;
-  const listLength = activeGroup === "reklamace"
-    ? filteredClaimsForTab.length
-    : showClaimsInOrdersList
-      ? combinedList.length
-      : filtered.length;
+
+  // ── Serverové stránkování ────────────────────────────────────────────
+  const rezim = server?.rezim ?? "vypnuto";
+  const nahradniStav = normalizeStatus("\u0000neznamy-stav");
+  const dotazServeru = useMemo((): DotazSeznamu | null => {
+    if (rezim === "vypnuto" || !server?.serviceId || nahradniStav === null) return null;
+    const znameStavy = [...statusKeysSet, STAV_PREVEDENO];
+    return {
+      serviceId: server.serviceId,
+      pobockaId: activeBranchId,
+      skupina: activeGroup,
+      // V záložce Reklamace se podle stavu zakázek nefiltruje (jako v prohlížeči).
+      stav: activeGroup === "reklamace" ? null : activeStatusKey,
+      hledani: hledanyText,
+      znameStavy,
+      nahradniStav,
+      finalniStavy: znameStavy.filter((k) => isFinal(k)),
+      stavyKPrevzeti: [...kPrevzeti],
+      mojeId,
+      filtrPresunu,
+      // Hranice se mění jen o půlnoci, ne s každou minutou `ted`.
+      hraniceTerminu: hraniceTerminu(ted),
+      sReklamacemi: ordersShowClaimsInList,
+      podskupinaReklamaci: claimsSubGroup,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- ted jen přes datum (hranice)
+  }, [rezim, server?.serviceId, nahradniStav, statusKeysSet, activeBranchId, activeGroup, activeStatusKey, hledanyText, isFinal, kPrevzeti, mojeId, filtrPresunu, ted.toDateString(), ordersShowClaimsInList, claimsSubGroup]);
+  /* Režimy bez stránkování (vše na jedné stránce, seskupení podle stavů)
+     potřebují celý odpovídající seznam – ten se načte po dávkách. */
+  const serverVse = pageSize <= 0 || (uiCfg.orders.displayMode === "status-grouped" && activeGroup !== "reklamace");
+  const serverovy = useServerovySeznam({
+    aktivni: dotazServeru !== null,
+    dotaz: dotazServeru,
+    offset: serverVse ? 0 : ordersPage * pageSize,
+    limit: serverVse ? 0 : pageSize,
+    vse: serverVse,
+    verze: server?.verze ?? 0,
+    onRadky: server?.onRadky ?? (() => {}),
+  });
+  const zeServeru = rezim === "zapnuto" && serverovy.stranka !== null;
+  useEffect(() => {
+    if (!zmenaSkupinyRef.current || rezim !== "zapnuto" || serverovy.nacita || !serverovy.pocty) return;
+    zmenaSkupinyRef.current = false;
+    if (activeStatusKey && (serverovy.pocty.stavy[activeStatusKey] ?? 0) === 0) setActiveStatusKey(null);
+  }, [rezim, serverovy.nacita, serverovy.pocty, activeStatusKey]);
+
+  /** Řádky stránky v aktuální podobě z paměti (realtime, vlastní úpravy); co v paměti není, ze stránky zmizelo. */
+  const serverovePolozky = useMemo(() => {
+    if (!zeServeru || !serverovy.stranka) return null;
+    const zakazky = new Map(tickets.map((t) => [t.id, t] as const));
+    const reklamace = new Map(claimsInBranch.map((c) => [c.id, c] as const));
+    const vse: PolozkaSeznamu[] = [];
+    for (const p of serverovy.stranka.polozky) {
+      if (p.typ === "ticket") {
+        const t = zakazky.get(p.id);
+        if (t) vse.push({ type: "ticket", data: t, created_at: t.createdAt ?? "" });
+      } else {
+        const c = reklamace.get(p.id);
+        if (c) vse.push({ type: "claim", data: c, created_at: c.created_at ?? "" });
+      }
+    }
+    return vse;
+  }, [zeServeru, serverovy.stranka, tickets, claimsInBranch]);
+  const serverZakazky = useMemo(
+    () => serverovePolozky?.flatMap((p) => (p.type === "ticket" ? [p.data] : [])) ?? null,
+    [serverovePolozky],
+  );
+  const serverReklamace = useMemo(
+    () => serverovePolozky?.flatMap((p) => (p.type === "claim" ? [p.data] : [])) ?? null,
+    [serverovePolozky],
+  );
+  const serverStrankuje = zeServeru && !serverVse;
+
+  /* Výsledné seznamy: ze serveru (zapnuto), jinak z prohlížeče jako dřív.
+     Když server stránkuje, jsou to rovnou řádky aktuální stránky. */
+  const filteredV = zeServeru && serverZakazky ? serverZakazky : filtered;
+  const filteredClaimsForTabV = zeServeru && serverReklamace ? serverReklamace : filteredClaimsForTab;
+  const combinedListV = zeServeru && serverovePolozky ? (showClaimsInOrdersList ? serverovePolozky : []) : combinedList;
+  const groupCountsV = useMemo(() => {
+    if (rezim !== "zapnuto" || !serverovy.pocty) return groupCounts;
+    const { stavy: _stavy, ...pocty } = serverovy.pocty;
+    return pocty;
+  }, [rezim, serverovy.pocty, groupCounts]);
+  const statusFilterOptionsV = useMemo(() => {
+    if (rezim !== "zapnuto" || !serverovy.pocty) return statusFilterOptions;
+    const pocty = serverovy.pocty.stavy;
+    const options = statuses
+      .filter((s) => (pocty[s.key] ?? 0) > 0 || s.key === activeStatusKey)
+      .map((s) => ({ key: s.key, label: s.label, bg: s.bg, count: pocty[s.key] ?? 0 }));
+    return { options, total: Object.values(pocty).reduce((a, b) => a + b, 0) };
+  }, [rezim, serverovy.pocty, statusFilterOptions, statuses, activeStatusKey]);
+
+  const listLength = serverStrankuje && serverovy.stranka
+    ? serverovy.stranka.celkem
+    : activeGroup === "reklamace"
+      ? filteredClaimsForTabV.length
+      : showClaimsInOrdersList
+        ? combinedListV.length
+        : filteredV.length;
   const effectivePageSize = pageSize <= 0 ? listLength || 1 : pageSize;
   const totalOrdersPages = Math.max(1, Math.ceil(listLength / effectivePageSize));
-  const paginatedTickets = useMemo(
-    () => (pageSize <= 0 ? filtered : filtered.slice(ordersPage * effectivePageSize, (ordersPage + 1) * effectivePageSize)),
-    [filtered, ordersPage, pageSize, effectivePageSize]
+  const vyrez = useCallback(
+    <T,>(a: T[]): T[] => (pageSize <= 0 || serverStrankuje ? a : a.slice(ordersPage * effectivePageSize, (ordersPage + 1) * effectivePageSize)),
+    [pageSize, serverStrankuje, ordersPage, effectivePageSize],
   );
-  const paginatedClaims = useMemo(
-    () => (pageSize <= 0 ? filteredClaimsForTab : filteredClaimsForTab.slice(ordersPage * effectivePageSize, (ordersPage + 1) * effectivePageSize)),
-    [filteredClaimsForTab, ordersPage, pageSize, effectivePageSize]
-  );
-  const paginatedCombined = useMemo(
-    () => (pageSize <= 0 ? combinedList : combinedList.slice(ordersPage * effectivePageSize, (ordersPage + 1) * effectivePageSize)),
-    [combinedList, ordersPage, pageSize, effectivePageSize]
-  );
+  const paginatedTickets = useMemo(() => vyrez(filteredV), [vyrez, filteredV]);
+  const paginatedClaims = useMemo(() => vyrez(filteredClaimsForTabV), [vyrez, filteredClaimsForTabV]);
+  const paginatedCombined = useMemo(() => vyrez(combinedListV), [vyrez, combinedListV]);
+
+  /* Stínový režim: zobrazuje se seznam z prohlížeče, server se ptá stejně
+     a rozdíl se zaloguje – jen počty a pozice, žádné údaje ze zakázek. */
+  const klientStranka = activeGroup === "reklamace" ? paginatedClaims : showClaimsInOrdersList ? paginatedCombined.map((x) => x.data) : paginatedTickets;
+  useEffect(() => {
+    if (rezim !== "stin" || !server?.seznamKompletni || serverovy.nacita || !serverovy.stranka || !serverovy.pocty) return;
+    if (zaznamuStinu >= MAX_ZAZNAMU_STINU) return;
+    const serverIds = serverovy.stranka.polozky.map((p) => p.id);
+    const klientIds = (serverVse ? (activeGroup === "reklamace" ? filteredClaimsForTab : showClaimsInOrdersList ? combinedList.map((x) => x.data) : filtered) : klientStranka).map((x) => x.id);
+    const { stavy, ...poctyServeru } = serverovy.pocty;
+    const klientStavy = Object.fromEntries(statusFilterOptions.options.map((o) => [`stav_${o.key}`, o.count]));
+    const rozdil = rozdilStinu({
+      klientIds,
+      serverIds,
+      klientCelkem: listLength,
+      serverCelkem: serverovy.stranka.celkem,
+      klientPocty: { ...groupCounts, ...klientStavy },
+      serverPocty: { ...poctyServeru, ...Object.fromEntries(Object.entries(stavy).map(([k, v]) => [`stav_${k}`, v])) },
+    });
+    if (!rozdil) return;
+    zaznamuStinu += 1;
+    reportSilent({
+      code: "orders.strankovani_rozdil",
+      error: new Error("Serverový seznam zakázek se liší od prohlížeče"),
+      source: "useFiltrSeznamu.stin",
+      serviceId: server.serviceId,
+      context: {
+        ...rozdil,
+        skupina: activeGroup,
+        stav: activeStatusKey,
+        delka_hledani: hledanyText.trim().length,
+        pobocka: activeBranchId !== null,
+        stranka: ordersPage,
+        na_stranku: pageSize,
+        reklamace_v_seznamu: showClaimsInOrdersList,
+      },
+    });
+    // Porovnává se, až když server odpoví na aktuální dotaz.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serverovy.klic, serverovy.nacita, server?.seznamKompletni]);
 
   /** Zakázky, u kterých má smysl načíst SMS badge (shodné s tím, co je ve výpisu) */
   const ticketsForSmsUnread = useMemo(() => {
@@ -304,7 +463,7 @@ export function useFiltrSeznamu({
       if (showClaimsInOrdersList) {
         return paginatedCombined.filter((r) => r.type === "ticket").map((r) => r.data);
       }
-      return filtered;
+      return filteredV;
     }
     return paginatedTickets;
   }, [
@@ -312,7 +471,7 @@ export function useFiltrSeznamu({
     uiCfg.orders.displayMode,
     showClaimsInOrdersList,
     paginatedCombined,
-    filtered,
+    filteredV,
     paginatedTickets,
   ]);
   useEffect(() => {
@@ -342,12 +501,12 @@ export function useFiltrSeznamu({
     setOrdersPage,
     quickStatuses,
     showSecondaryFiltersRow,
-    statusFilterOptions,
-    filtered,
+    statusFilterOptions: statusFilterOptionsV,
+    filtered: filteredV,
     showClaimsInOrdersList,
     aktivniReklamace,
-    combinedList,
-    groupCounts,
+    combinedList: combinedListV,
+    groupCounts: groupCountsV,
     filtrPresunu,
     terminById,
     pageSize,
@@ -358,5 +517,9 @@ export function useFiltrSeznamu({
     paginatedClaims,
     paginatedCombined,
     ticketsForSmsUnread,
+    /** Stav serverového seznamu (jen v režimu „zapnuto“). */
+    serverNacita: rezim === "zapnuto" && (serverovy.stranka === null || serverovy.nacita),
+    serverPrvniNacteni: rezim === "zapnuto" && serverovy.stranka === null && serverovy.chyba === null,
+    serverChyba: rezim === "zapnuto" ? serverovy.chyba : null,
   };
 }

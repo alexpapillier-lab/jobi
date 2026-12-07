@@ -31,6 +31,7 @@ import { formatIco, formatPhoneNumber, formatZipCode } from "./formatovani";
 import { border, borderError, card, fieldLabel, fieldHint, fieldMuted, subHeading, baseFieldInput, baseFieldTextArea } from "./styly";
 import { CaptureQrModal } from "./CaptureQrModal";
 import type { useNovaReklamaceKoncept } from "./hooks/useNovaReklamaceKoncept";
+import { useDotazeniZakazek } from "./hooks/useDotazeniZakazek";
 
 type Props = {
   r: ReturnType<typeof useNovaReklamaceKoncept>;
@@ -43,6 +44,8 @@ type Props = {
   firmy?: Firma[];
   nazevHlavniFirmy?: string;
   cloudTickets: TicketEx[];
+  /** Serverové stránkování: dotáhne zakázky k hledanému textu (jinak chybí). */
+  dotahniZakazky?: (hledani: string) => Promise<void>;
   searchCustomers: (q: string) => Promise<CustomerMatch[]>;
   /** Telefon je povinný (Nastavení → Zakázky → Povinná pole). */
   customerPhoneRequired: boolean;
@@ -67,8 +70,9 @@ function najdiZakazky(tickets: TicketEx[], dotaz: string): TicketEx[] {
     .slice(0, 12);
 }
 
-export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branches, branchForNew, firmy = [], nazevHlavniFirmy = "", cloudTickets, searchCustomers, customerPhoneRequired, onPlacenaOprava }: Props) {
+export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branches, branchForNew, firmy = [], nazevHlavniFirmy = "", cloudTickets, dotahniZakazky, searchCustomers, customerPhoneRequired, onPlacenaOprava }: Props) {
   const [dotaz, setDotaz] = useState("");
+  useDotazeniZakazek(dotahniZakazky, [dotaz]);
   const k = r.koncept;
   const set = <K extends keyof KonceptReklamace>(pole: K, hodnota: KonceptReklamace[K]) => r.setKoncept((p) => ({ ...p, [pole]: hodnota }));
   // U reklamace z objednávky jsou bez hledání nahoře navržené zakázky (shoda SN/telefonu).

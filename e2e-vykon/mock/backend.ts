@@ -12,6 +12,7 @@
  * se počítají z odpovědí, takže je vidět i objem dat.
  */
 import type { Page, Route } from "@playwright/test";
+import { zakazkyPocty, zakazkySeznam } from "./seznamServeru";
 
 export const MOCK_URL = "http://jobi-mock.test";
 export const SERVIS = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -276,6 +277,9 @@ export async function pripojBackend(page: Page, data: Tabulky, stat: Statistika)
     if (p.startsWith("/functions/v1/")) return odpovez(route, {});
     // Token portálu vzniká líně při prvním otevření detailu (PortalCard).
     if (p === "/rest/v1/rpc/ensure_portal_token") return odpovez(route, "mock-portal-token");
+    // Serverové stránkování (seznamServeru.ts) – jen když ho servis zapnul v configu.
+    if (p === "/rest/v1/rpc/zakazky_seznam") return odpovez(route, zakazkySeznam(req.postDataJSON() ?? {}, data.tickets ?? [], data.warranty_claims ?? []));
+    if (p === "/rest/v1/rpc/zakazky_pocty") return odpovez(route, zakazkyPocty(req.postDataJSON() ?? {}, data.tickets ?? [], data.warranty_claims ?? []));
     if (p.startsWith("/rest/v1/rpc/")) return odpovez(route, null);
     if (p.startsWith("/storage/v1/")) return odpovez(route, []);
     if (!p.startsWith("/rest/v1/")) return odpovez(route, {});

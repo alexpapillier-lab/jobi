@@ -39,6 +39,7 @@ import { border, borderError, card, fieldLabel, fieldHint, fieldMuted, subHeadin
 import { NovaZakazkaZarizeni } from "./NovaZakazkaZarizeni";
 import { useNazevServisuProSms } from "../../lib/smsNahled";
 import { DRUHY_SOUHLASU, zneniSouhlasu } from "../../../supabase/functions/_shared/smsSouhlas";
+import { useDotazeniZakazek } from "./hooks/useDotazeniZakazek";
 
 type Props = {
   /** Typy zařízení a jejich pole (config.typyZarizeni). */
@@ -107,6 +108,8 @@ type Props = {
   kdyOdmen: KdyOdmenyText;
   prednastaveneSlevy: PrednastavenaSleva[];
   cloudTickets: TicketEx[];
+  /** Serverové stránkování: dotáhne zakázky k hledanému textu (jinak chybí). */
+  dotahniZakazky?: (hledani: string) => Promise<void>;
   /** Fotky z telefonu k rozepsanému příjmu (QR focení ke konceptu). */
   draftCapturePreviewUrls: string[];
   setDraftCapturePreviewUrls: React.Dispatch<React.SetStateAction<string[]>>;
@@ -182,6 +185,7 @@ export function NovaZakazkaPanel({
   kdyOdmen,
   prednastaveneSlevy,
   cloudTickets,
+  dotahniZakazky,
   draftCapturePreviewUrls,
   setDraftCapturePreviewUrls,
   setDraftCaptureLiveCount,
@@ -194,6 +198,8 @@ export function NovaZakazkaPanel({
   skryteSekce,
 }: Props) {
   const nazevSms = useNazevServisuProSms(activeServiceId);
+  // „Tenhle telefon už tu byl“ hledá v paměti – při stránkování se dotáhne.
+  useDotazeniZakazek(dotahniZakazky, (newDraft.devices ?? []).map((d) => d.serialOrImei));
   return createPortal(
     <>
   <div

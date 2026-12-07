@@ -46,7 +46,12 @@ export function bezDuplicitnichZakazek(seznam: TicketEx[]): TicketEx[] {
   return seznam.filter((t) => (videno.has(t.id) ? false : (videno.add(t.id), true)));
 }
 
-export function useNacitaniZakazek(activeServiceId: string | null) {
+/**
+ * @param celySeznam false = serverové stránkování (serverovySeznam.ts): celý
+ *   seznam se nestahuje, zakázky do paměti doplňuje stránka ze serveru,
+ *   detail a realtime. Při přepnutí zpět (true) se celý seznam hned načte.
+ */
+export function useNacitaniZakazek(activeServiceId: string | null, celySeznam = true) {
   const [cloudTickets, setCloudTicketsSurove] = useState<TicketEx[]>([]);
   /* Každá změna seznamu – odkudkoli – projde kontrolou duplicit. */
   const setCloudTickets = useCallback<Dispatch<SetStateAction<TicketEx[]>>>((akce) => {
@@ -73,6 +78,8 @@ export function useNacitaniZakazek(activeServiceId: string | null) {
   // Refs for race condition protection
   const ticketsReqIdRef = useRef(0);
   const claimsReqIdRef = useRef(0);
+  /** Servis, ke kterému patří zakázky v paměti (při serverovém stránkování se nepřepisují celé). */
+  const servisVPametiRef = useRef<string | null>(null);
   // Load tickets from cloud when activeServiceId changes
   //
   // Čtou se jen sloupce, ze kterých se skládá seznam (SLOUPCE_SEZNAMU).
@@ -96,6 +103,17 @@ export function useNacitaniZakazek(activeServiceId: string | null) {
     }
 
     const myReqId = ++ticketsReqIdRef.current;
+
+    if (!celySeznam) {
+      // Jiný servis = zakázky v paměti k němu nepatří.
+      if (servisVPametiRef.current !== activeServiceId) setCloudTickets([]);
+      servisVPametiRef.current = activeServiceId;
+      setTicketsLoading(false);
+      setTicketsPartial(false);
+      setTicketsError(null);
+      return;
+    }
+    servisVPametiRef.current = activeServiceId;
 
     setTicketsLoading(true);
     setTicketsPartial(false);
@@ -175,7 +193,7 @@ export function useNacitaniZakazek(activeServiceId: string | null) {
     return () => {
       ticketsReqIdRef.current++;
     };
-  }, [activeServiceId, supabase]);
+  }, [activeServiceId, supabase, celySeznam]);
 
   // Load warranty claims when activeServiceId changes
   useEffect(() => {

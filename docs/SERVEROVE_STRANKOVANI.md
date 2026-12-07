@@ -8,9 +8,9 @@ Návrh (schválený majitelem): `docs/NAVRH_SERVEROVE_STRANKOVANI.md` ve větvi
 | Část | Kde | Stav |
 |---|---|---|
 | Pravidla seznamu bez Reactu | `src/pages/Orders/pravidlaSeznamu.ts` | hotovo, aplikace je používá |
-| SQL funkce `zakazky_seznam`, `zakazky_pocty` | `supabase/migrations/20261218090000_zakazky_seznam.sql` | hotovo, klient je zatím nevolá |
+| SQL funkce `zakazky_seznam`, `zakazky_pocty` | `supabase/migrations/20261218090000_zakazky_seznam.sql` | hotovo, klient je volá jen se zapnutým přepínačem |
 | Test parity prohlížeč × server | `pravidlaSeznamu.parita.test.ts` → `supabase/tests/zakazky_seznam_parita.sql` | 1 650 kombinací + stránkování + počty + RLS |
-| Klient za přepínačem | – | další krok |
+| Klient za přepínačem | `serverovySeznam.ts`, `useServerovySeznam.ts`, `useFiltrSeznamu.ts`, `Orders.tsx` | hotovo, výchozí stav vypnuto |
 
 Migrace jen vytváří funkce: nesahá na tabulky ani indexy, nebere zámky
 tabulek. Funkce jsou `SECURITY INVOKER` – čtou pod RLS přihlášeného,
@@ -72,3 +72,61 @@ megabajty a filtruje v paměti tisíce řádků při každém úhozu.
 
 Další index (trigramy pro hledání) se zatím nepřidává: hledání „novák“
 u 100 000 zakázek trvá 351 ms bez něj, přidal by se až podle provozu.
+
+## Přepínač a chování klienta
+
+`service_settings.config.serverove_strankovani` u jednoho servisu:
+
+| Hodnota | Seznam | Co se děje navíc |
+|---|---|---|
+| chybí / `false` | jako dřív: celý seznam v prohlížeči | nic – kód serverového stránkování se nevolá |
+| `"stin"` | jako dřív | server se ptá na stejnou stránku a počty; rozdíl → `error_logs` (`orders.strankovani_rozdil`), nejvýš 20 záznamů za běh aplikace |
+| `true` | stránka a počty ze serveru | celý seznam se nestahuje |
+
+Změna configu se projeví hned (odběr změn configu), bez obnovení stránky.
+Vypnutí (`false` nebo smazání klíče) načte celý seznam znovu jako dřív.
+Klient nic nezapisuje, takže zapnutí ani vypnutí nemůže ztratit data.
+Přepínač nemá v aplikaci tlačítko – nastavuje ho majitel (SQL / správa).
+
+Doporučený postup: E2E servis `"stin"` → bez rozdílů → `true` v E2E servisu
+→ další servisy podle velikosti.
+
+**Stínový log neobsahuje osobní údaje:** jen počty, index první neshody,
+záložku, klíč stavu, délku hledaného textu (ne text), číslo stránky.
+
+### Zapnuto – jak se chovají jednotlivé části
+
+- **7 režimů zobrazení**: stránkované režimy berou jednu stránku. „Vše na
+  jedné stránce“ a seskupení podle stavů načtou celý odpovídající seznam
+  po dávkách 500 (stejný objem jako dřív, ale filtruje server).
+- **Hledání**: úhozy se slévají (200 ms) do jednoho dotazu.
+- **Počty v záložkách a v nabídce stavů**: `zakazky_pocty`, paralelně se stránkou.
+- **Realtime**: změna zakázky (i dotažení po výpadku spojení) a změna
+  reklamací načtou stránku a počty znovu (slité po 300 ms). Řádky na
+  stránce se do té doby ukazují v aktuální podobě z paměti; zakázka, která
+  z paměti zmizela (smazání), zmizí hned.
+- **Detail, tisky, akce**: řádky stránky se doplňují do paměti, plný řádek
+  se dotahuje jako dřív (`zajistiPlnouZakazku`) – nově i pro zakázku, která
+  v paměti není (původní zakázka reklamace, převedená reklamace).
+- **Hledání mimo stránku** („toto zařízení u vás už bylo“, výběr původní
+  zakázky v nové reklamaci, návrh z objednávky): odpovídající zakázky se
+  dotáhnou ze serveru (`dotahniZakazky`, nejvýš 100) a dosavadní funkce je
+  najdou v paměti.
+- **Záložní číslování zakázek** (když selže `dalsi_cislo_zakazky`): ptá se
+  databáze, ne neúplné paměti.
+- **Reklamace** se načítají celé jako dřív (jsou jich řádově méně).
+- **Oprávnění**: funkce jsou SECURITY INVOKER – vidí přesně to, co RLS.
+
+### Testy
+
+- `src/pages/Orders/serverovySeznam.test.ts` – přepínač, hranice Termínů, obsah stínového logu.
+- `e2e-vykon/mock-rezimy.spec.ts` – 7 režimů × (prohlížeč, server).
+- `e2e-vykon/mock-strankovani.spec.ts` – realtime založení a změna stavu, okamžité vypnutí.
+- Mock RPC (`e2e-vykon/mock/seznamServeru.ts`) je přepis SQL jen pro napojení klienta;
+  shodu pravidel hlídá test parity proti databázi.
+
+### Známá omezení zapnutého režimu
+
+- „Toto zařízení už bylo“ dotahuje podle zadaného textu sériového čísla;
+  stejné číslo uložené v jiném tvaru (mezery, pomlčky) server substringem nenajde.
+- Karta Prvních kroků počítá ze zakázek v paměti (stránka a dotažené).

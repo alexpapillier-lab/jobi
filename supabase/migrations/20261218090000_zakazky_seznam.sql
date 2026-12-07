@@ -23,7 +23,7 @@
 -- (řazení pokrývá idx_tickets_service_deleted_at). Žádný zámek tabulky,
 -- žádné riziko jako u nasazení 20261213090000.
 --
--- Klient je zatím nepoužívá; zapne se přepínačem na úrovni servisu
+-- Klient je používá jen se zapnutým přepínačem na úrovni servisu
 -- a dá se kdykoli vypnout bez ztráty dat (čte se, nic se nezapisuje).
 
 -- Společná část obou funkcí: zakázky servisu (a pobočky) s vyhodnocenými
