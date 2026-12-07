@@ -37,6 +37,71 @@ dělají původní panely.
 
 Etapa nemění databázi, edge funkce, ceny, nároky ani fakturaci a nic nezapisuje.
 
+## 1c. Stav třetí etapy – finanční centrum (lokálně, migrace nespuštěné)
+
+| Obrazovka / část | Stav | Poznámka |
+|---|---|---|
+| Serverové agregace | **migrace připravená, nespuštěná** | `20261218100000_owner_agregace.sql`: `owner_aktivita_servisu`, `owner_denni_rada`, `owner_pouziti_funkci`; klient je volá a při chybě se vrátí ke čtení v prohlížeči (dnes na produkci fallback) |
+| Minimální telemetrie | **migrace připravená, nespuštěná** | `20261218110000_owner_telemetrie.sql`: poslední den aktivity člena (platforma, verze), časy kroků onboardingu; zápis nejvýš 1× denně, úklid po 400 dnech; žádné kliky ani obsah |
+| Peníze → **Platby** | **nové** | jeden logický záznam „povinnost servisu za měsíc“; Přehled (5 KPI, období měsíc/rok/vlastní, rychlé pohledy), Roční historie (servis × měsíc), Pohledávky (stáří, morálka, ruční upomínka), Původní evidence beze změny |
+| **Zapsat platbu** | **nové** | jeden sdílený formulář z Přehledu, seznamu, detailu, Plateb i Faktur; datum přijetí, skutečná částka, poznámka; ochrana proti dvojkliku, opakování po chybě sítě bez duplicity |
+| Peníze → **Faktury** | **nové** | Přehled faktur (rok, KPI, pohledy, platby k faktuře, vazba na servis a historii) + Správa a vystavení = původní panel beze změny |
+| Peníze → **Ekonomika** | rozšířeno | zdroje příjmů zvlášť (faktury po položkách, evidence, jednorázové, provize mimo tržby Jobi) |
+| Přehled → **K vyřízení** | přepracováno | skupiny podle typu s počtem, závažností a finančním dopadem, kritické rozbalené |
+| Detail servisu | upraveno | hlavička profilu (stav, tarif, platba, délka vztahu, poslední zakázka), akce jako tlačítka, předchozí/další v rámci filtru (‹ › nebo J/K) |
+| Grafy | přepracováno | osa s jednotkou, tooltip s hodnotou a datem (i klávesnicí), srovnání s předchozím obdobím, dny/týdny/měsíce, šrafa = neúplné období, chybějící data se nekreslí |
+| Telefon | upraveno | spodní navigace v 375 px, zalamování hlaviček, tabulky v posuvném obalu |
+
+Nic z toho nemění ceny, tarify, nároky ani fakturaci. Automatická fakturace
+i upomínky zůstávají vypnuté, nic se neodesílá automaticky.
+
+### 1c.1 Metodika finančního centra
+
+- **Povinnost** = měsíční platba z `platby_nastaveni`, nebo faktura Jobi → servis,
+  která měsíc kryje (faktura má přednost; roční faktura má povinnost jen v prvním měsíci,
+  jednorázová faktura je samostatná povinnost). Interní a testovací servisy: bez povinnosti.
+- **Začátek** povinností = nejdřív z objednání, první platby a první faktury; bez
+  známého začátku jsou minulé měsíce „nedostupná data“, ne dluh. `zruseno_k` povinnosti ukončí.
+- **Stavy** jsou oddělené: platba (zaplaceno / částečně / k ověření / po splatnosti /
+  čeká na splatnost), faktura (vystavená / odeslaná / zaplacená / stornovaná) a nárok na
+  moduly (řídí databáze podle pravidel tarifu). Přehled žádný z nich ručně nemění.
+- **Po splatnosti**: měsíční platba víc než 3 dny po dni platby (stejná tolerance jako dosud),
+  faktura den po splatnosti.
+- **Nahlášení servisu „Zaplaceno“** je jen „k ověření“, nikdy přijaté peníze.
+- **Akruál vs. peněžní tok**: „Očekáváno“ a míra inkasa patří k období povinnosti,
+  „Přijato v období“ k datu přijetí. Úhrada faktury se zrcadlí do `platby` řádkem
+  „Faktura …“ – ten se jako příjem nepočítá (žádný dvojí příjem). Použití kreditu není příjem.
+- **Zdroje dat**: `platby_nastaveni`, `platby`, `platby_nahlaseni`, `jobi_faktury`,
+  `jobi_faktury_polozky`, `jobi_platby_prijate`, `jobi_platby_alokace`, `jobi_kredity`,
+  `jobi_jednorazove`, `provize_vyuctovani` (vše jen čtení přes RLS „jen majitel Jobi“).
+
+### 1c.2 Ochrana proti duplicitám při zápisu platby
+
+| Cesta | Ochrana |
+|---|---|
+| Povinnost z faktury | RPC `jobi_platba_prijmi` s idempotentním `klic` (vznikne při otevření formuláře, při opakování se nemění) – stejný klíč = stejná platba; částečná úhrada i přeplatek → kredit, audit v `jobi_fakturace_audit` |
+| Měsíc bez faktury | INSERT do `platby` s unikátem (`service_id`, `obdobi`); kolize 23505 = „už zapsáno“, ne chyba |
+| Dvojklik | synchronní zámek (`useRef`) – druhé kliknutí se neodešle |
+| Chyba sítě | formulář zůstane otevřený se stejným klíčem, „Zkusit znovu“ je bezpečné |
+| Částečně zaplacený měsíc bez faktury | formulář zápis odmítne a pošle do Původní evidence (jeden záznam na měsíc) – žádné tiché přepsání |
+
+### 1c.3 Testy etapy 3
+
+- Jednotkové testy Owneru: 59 (finance, faktury, zdroje příjmů, seskupení grafu,
+  centrum úkolů, analytika); celá sada projektu prošla (2 640+ testů).
+- SQL testy na lokální databázi s rollbackem: `supabase/tests/owner_agregace.sql`
+  (oprávnění: vlastník, zaměstnanec, anon odmítnuti; security definer + pevný search_path;
+  bez ukázkových a smazaných; pražský den přes přechod času; nula vs. chybějící),
+  `supabase/tests/owner_telemetrie.sql` (15 kontrol: členství, root se nezapisuje,
+  1× denně, zápis jen přes RPC, mazání s členstvím, úklid).
+- Zápis plateb na lokální databázi: běžná platba (1 řádek s autorem), výpadek sítě →
+  opakování (stále 1 řádek), faktura 500 + 700 → zaplaceno, 210 Kč do kreditu, 2 záznamy auditu,
+  „Přijato v období“ 2 190 Kč bez zrcadlového řádku.
+- Scénáře ověřené v ukázce a na lokálních datech: běžná, k ověření, po splatnosti,
+  opakovaný zápis, jiná částka (částečně / přeplatek), platba v jiném měsíci, faktura,
+  kredit, interní/testovací servis (bez povinnosti), výpadek backendu (chybové stavy
+  s „Zkusit znovu“), oddělení ukázky (ukázkový režim neposílá nic na ostrý backend).
+
 ## 2. Matice zachování funkcí
 
 Každá funkce staré záložky Owner a kde je v novém Owneru.
@@ -234,11 +299,58 @@ Root owner (kontrola opačným směrem) data vidí – shoda s čísly v aplikac
 | `jobi-web.pages.dev/servisadmin/…`, náhledové adresy větví (`<větev>.jobi-web.pages.dev`), `jobi-eq4.pages.dev` | 404 – nový Owner **zatím není nasazený** nikde |
 
 **Riziko po nasazení:** `jobi-web.pages.dev` a náhledové adresy větví Access
-nechrání, statický balíček adminu by tam byl ke stažení. Data zůstanou
-chráněná (4.1, 4.2), ale doporučuji před nasazením přidat do **stávající**
-Access aplikace „Jobi admin“ i cesty `jobi-web.pages.dev/servisadmin` a
-`*.jobi-web.pages.dev/servisadmin` (týká se jen admin cesty, běžné aplikace
-Jobi se nedotkne). Změna Cloudflare čeká na schválení – nic jsem neměnil.
+nechrání, statický balíček adminu by tam byl ke stažení (data zůstávají chráněná
+podle 4.1 a 4.2).
+
+#### 4.4 Návrh: ochrana alternativních adres (etapa 3, nic neprovedeno)
+
+Stav 7. 12. 2026 (curl): `jobi-web.pages.dev/` 200, `jobi-web.pages.dev/servis/` 200,
+`jobi-web.pages.dev/servisadmin/` 404, `jobi-eq4.pages.dev/` 200. V repozitáři na
+`pages.dev` nic neodkazuje (CI, uptime, e2e ani přesměrování Supabase Auth).
+
+Co říká dokumentace Cloudflare (Pages → Preview deployments, Known issues,
+Redirect to custom domain, Access → Application paths):
+
+- Náhledy (`<hash>.<projekt>.pages.dev`, aliasy větví) chrání podporovaný
+  přepínač **Workers & Pages → projekt → Settings → General → Enable access policy**.
+  Vytvoří Access aplikaci na `*.<projekt>.pages.dev`; produkční `<projekt>.pages.dev`
+  ani vlastní doménu nechrání.
+- Produkční `<projekt>.pages.dev` jde do Access jen obejitím z „Known issues“
+  (smazat `*` v Subdomain vygenerované aplikace) – chránil by se celý host včetně
+  běžné aplikace `/servis/`. Ruční přidání hostu `pages.dev` do vlastní aplikace
+  dokumentace nepopisuje (Domain musí být aktivní zóna účtu), kombinace
+  „wildcard subdoména + cesta“ (`*.x.pages.dev/servisadmin`) není zdokumentovaná.
+- Oficiální cesta pro produkční `pages.dev` je **Bulk Redirect na vlastní doménu**.
+
+**Doporučená konfigurace (běžná aplikace na appjobi.com se nemění):**
+
+| # | Kde | Nastavení | Dopad |
+|---|---|---|---|
+| 1 | Workers & Pages → `jobi-web` → Settings → General | **Enable access policy**; v vytvořené aplikaci ponechat jen politiku „Majitel Jobi“ (stejná jako u „Jobi admin“) | Náhledy větví jen po přihlášení majitele. Nikdo jiný je nepoužívá. |
+| 2 | Bulk Redirects → nový seznam `jobi-pages-dev` | Source `jobi-web.pages.dev`, Target `https://appjobi.com`, **302** (prvních 14 dní, pak 301), Preserve query string, Subpath matching, Preserve path suffix; **Include subdomains vypnuto** (náhledy řeší bod 1) | `jobi-web.pages.dev/servisadmin` → `appjobi.com/servisadmin` (za Access). `…/servis/` → `appjobi.com/servis/` – stejná aplikace; kdo by ji používal přes pages.dev, přihlásí se jednou znovu (jiný origin = jiné localStorage). |
+| 3 | Bulk Redirects → pravidlo | Pravidlo nad seznamem `jobi-pages-dev`, zapnuté | – |
+| 4 | `jobi-eq4.pages.dev` | Nejdřív zjistit, který projekt to je (Workers & Pages). Pokud je to starý projekt bez použití: smazat ho; jinak body 1–3 i pro něj | Majitel rozhodne |
+
+Pořadí: 1 → ověřit → 2+3 → ověřit → 4. Nic z toho nemění DNS, `appjobi.com`,
+politiku „Jobi admin“ ani přihlášení přes GitHub / PIN.
+
+**Ověření po změně** (bez přihlášení, `curl -s -o /dev/null -w "%{http_code} %{redirect_url}"`):
+`jobi-web.pages.dev/servisadmin/` → 302 na `appjobi.com/servisadmin/` → 302 Access;
+`jobi-web.pages.dev/servis/` → 302 na `appjobi.com/servis/`; náhled větve → 302 na
+`appjobi.cloudflareaccess.com`; `appjobi.com/` a `appjobi.com/servis/` → 200 beze změny.
+
+**Rollback:** vypnout pravidlo Bulk Redirect (okamžitě; proto nejdřív 302, ne 301,
+které si prohlížeče pamatují); Pages → Settings → General → vypnout access policy.
+
+**Volitelná pojistka v kódu (návrh, neimplementováno):** Pages Function
+`functions/servisadmin/_middleware.ts`, která bez platného `Cf-Access-Jwt-Assertion`
+(ověřeného proti `https://appjobi.cloudflareaccess.com/cdn-cgi/access/certs` a AUD
+aplikace „Jobi admin“) vrátí 404 na jakémkoli hostu. Chrání admin i při chybě
+v konfiguraci výše; vyžaduje AUD tag jako proměnnou prostředí projektu a změnu
+sestavení `build:site` (adresář `functions`). Spotřeba: jen požadavky na `/servisadmin`.
+
+Poznámka: `appjobi.com/servisadmin.html` dnes vrací 404 (dříve 302 na Access) –
+Owner na produkci není; po nasazení ověřit, že Access kryje i `.html` variantu.
 
 Ukázkový režim: existuje jen ve vývojovém serveru (`import.meta.env.DEV`),
 v produkčním buildu není (ověřeno v `dist`). V ukázce se požadavky na ostrý
@@ -276,9 +388,31 @@ roste s počtem řádků** (čtou se všechny události období) – při stovk�
 servisů nebo dlouhé historii narazí na rozpočet a ukáže „nutná serverová
 agregace“. Řešení je 6.1.
 
+### 5.1 Po serverové agregaci (lokální databáze, 7. 12. 2026)
+
+Měřeno na lokálním Supabase se spuštěnými migracemi 6.1/telemetrie, vývojový server
+(StrictMode = každý požadavek 2×; čísla níže jsou jedinečné požadavky):
+
+| Obrazovka | Před (produkce, prohlížeč) | Po (lokálně, agregace) |
+|---|---|---|
+| Start + Přehled | 11 požadavků, aktivita = stránkované čtení zakázek (~200 kB) | 7 požadavků, aktivita = 1× `owner_aktivita_servisu` |
+| Detail – Souhrn | ~26 | 10 (řada aktivity z `owner_denni_rada` místo čtení zakázek) |
+| Využití funkcí 30 dní | 34 požadavků, 932 kB | 1× `owner_pouziti_funkci` + společná data (velikost nezávisí na počtu událostí) |
+
+Přenesené bajty lokálně změřit nejde (jiný původ bez `Timing-Allow-Origin`, malá
+testovací data) a lokálně neběží edge funkce (seznam servisů vrací 503), takže
+Analytika a Využití funkcí se lokálně nedají projít celé. **Skutečné porovnání
+je potřeba udělat po schváleném spuštění migrace na produkci** – klient do té doby
+běží přes fallback se stejnými čísly jako v tabulce výše. Plán dotazu (EXPLAIN, lokálně)
+na zakázkách používá existující index `idx_tickets_service_created_id (service_id, created_at desc)`;
+na historii index `ticket_history_owner_servis_cas (service_id, created_at)`, který přidává migrace 6.1.
+
 ## 6. Navržené migrace (nenasazené, čekají na samostatné schválení)
 
-Žádná z nich není ve složce `supabase/migrations` a nic z toho se nespustilo.
+Migrace 6.1 (`20261218100000_owner_agregace.sql`) a telemetrie (`20261218110000_owner_telemetrie.sql`,
+nahrazuje řádek „Platforma a verze“ a „Časy kroků onboardingu“ v 6.4) jsou ve složce
+`supabase/migrations` v samostatných commitech, **nespuštěné** – rollback je v hlavičce
+každé z nich. Ostatní návrhy níže v migracích nejsou.
 
 ### 6.1 Serverová agregace aktivity a využití (doporučeno jako první)
 
@@ -347,14 +481,30 @@ v `entitlements-manage`, `service-manage` a u zápisu plateb.
 | Časy kroků onboardingu | karta První kroky při splnění kroku zapíše čas do `service_settings.config.onboarding` (`{krok: čas}`) | ne (jsonb) – koordinovat se session onboardingu |
 | Historický trychtýř | z bodu výše; zpětně jen první zakázka a první dokončená (z `tickets`) | ne |
 
+### 6.5 Finance – návrhy změn datového modelu (etapa 3, nic neprovedeno)
+
+| Návrh | Proč | Tvar | Rollback |
+|---|---|---|---|
+| **Auditovaná oprava platby** | dnes se ruční platba opravuje přepsáním v Původní evidenci; chybí kdo/kdy/proč | `platby_opravy(id, platba_service_id, obdobi, puvodni jsonb, nove jsonb, duvod text not null, kdo, at)` + RPC `owner_oprav_platbu` (jen root, zapíše opravu i nový stav v jedné transakci); mazání nahradit stornem | drop RPC + tabulky; data v `platby` zůstávají |
+| **Částečné ruční platby** | evidence má jeden řádek na měsíc → doplatek bez faktury nejde zapsat | povolit více řádků: unikát (`service_id`, `obdobi`) nahradit idempotentním `klic`; součet řádků = uhrazeno | vrátit unikát (jen pokud v měsíci zůstal 1 řádek) |
+| **Historie cen** | změna ceny přepíše `cena_mesicne` → staré měsíce se počítají novou cenou | `platby_ceny(service_id, od date, cena)`; povinnost bere cenu platnou v daném měsíci | drop tabulky, výpočet se vrátí k aktuální ceně |
+| **Doplňky na faktuře zvlášť** | Ekonomika nerozliší tarif a moduly (oboje je položka „předplatné“) | `jobi_faktury_polozky.doplnek text null` (kód z `cenik.ts`) plněný při vystavení | drop sloupce |
+| **Provize jako zdroj příjmu** | dnes vedené mimo tržby Jobi | rozhodnutí majitele: jsou provize příjmem Jobi (pak řádek v tržbách), nebo osobním příjmem majitele z interního servisu (pak zůstává zvlášť jako teď) | – |
+
+**Směr provizí (ověřeno čtením produkce 7. 12.)**: `provize_*` počítá procento z cen
+zakázek servisu (sazba 7,5 %), které servis vyplácí majiteli aplikace. Za 12 měsíců
+42 vyúčtování, ~270 tis. Kč, vše označené jako vyplacené – **všechno z interního
+servisu**; jediný platící servis má sazbu 5 % nastavenou, ale zatím žádnou položku.
+Proto je Ekonomika ukazuje odděleně a nepočítá je do MRR ani tržeb.
+
 ## 7. Roadmapa
 
 | Etapa | Obsah | Stav |
 |---|---|---|
 | 1 | shell, design, Přehled, Servisy, souhrn detailu | hotovo (PR #92, koncept) |
 | 2 | Service Intelligence: analytika servisu, využití funkcí, zdraví, Live, onboarding | **hotovo lokálně**, nepushnuto (zákaz pushování) |
-| 3 | **Platby nově**: kompaktní tabulka, pohledy Čeká / K ověření / Po splatnosti / Zaplaceno, zápis jedním klikem s potvrzením, pás 12 měsíců, úprava v bočním panelu; Tarif a moduly nově | další na řadě |
-| 4 | serverová agregace 6.1 (po schválení), sběr 6.4 | čeká na schválení |
+| 3 | finanční centrum (Platby, Faktury, roční historie, pohledávky, zápis platby), K vyřízení po skupinách, grafy, profil detailu; migrace agregací a telemetrie připravené | **hotovo lokálně**, migrace nespuštěné |
+| 4 | spuštění migrací 6.1 + telemetrie (po schválení), měření na produkci, ochrana pages.dev (4.4) | čeká na schválení |
 | 5 | Ekonomika: náklady, kurzy ČNB, ziskovost | migrace 6.2 |
 | 6 | Historie servisu, poznámky, Owner Audit Trail | migrace 6.3 |
 | 7 | Provize, Faktury, Provoz nově; zrušení staré záložky Owner | po akceptaci |
@@ -372,7 +522,19 @@ Zásady: nová položka v navigaci až s funkční obrazovkou; hodnota bez dat j
 - **Globální čísla nad rozpočet čtení** (stovky servisů, dlouhá historie) – zobrazí „nutná serverová agregace“ do schválení 6.1.
 - **Health score 0–100** – záměrně není (3.4).
 - **Doporučení „přejít na novou verzi“** – bez sběru verzí nejde.
-- **Ochrana `*.pages.dev` přes Access** – doporučeno, čeká na schválení (4.3).
+- **Ochrana `*.pages.dev`** – konkrétní návrh v 4.4 (Access na náhledy + Bulk Redirect produkčního pages.dev), čeká na schválení.
+
+### 7.2 Nedokončené ve třetí etapě (přesně)
+
+- **Migrace agregací a telemetrie** – připravené a otestované lokálně, na produkci nespuštěné (čeká na schválení koordinační session a majitele).
+- **Telemetrie v aplikaci** – klient zapisuje jen po spuštění migrace; do té doby volání tiše selže (bez dopadu na aplikaci). Doplnit zmínku do zásad zpracování osobních údajů (verze aplikace, platforma, den poslední aktivity člena).
+- **Výkon po agregaci na produkci** – změřit po spuštění (5.1).
+- **Hromadné upomínky** – jen ruční upomínka jednomu servisu (text + kopírovat / e-mail z vlastního klienta). Hromadné odeslání s náhledem příjemců záměrně není, automatické upomínky vypnuté.
+- **Částečná ruční platba, auditovaná oprava, historie cen, doplňky na faktuře** – návrhy 6.5, bez migrace.
+- **Provize v Ekonomice** – čeká na rozhodnutí majitele (6.5).
+- **Hromadné akce faktur** – zůstávají v původním panelu (potvrzení s výčtem faktur a příjemců); nový přehled je jen čte.
+- **Scénáře QA bez reálných dat**: zkušební období a provizní servis jsou ověřené jen v ukázce (na produkci žádný servis ve zkušebním období a žádná provizní položka platícího servisu); neoprávněný uživatel ověřený SQL testy (RPC odmítnou), ne v prohlížeči.
+- **Ochrana `*.pages.dev`** – návrh 4.4, v Cloudflare nic nezměněno.
 
 ## 8. Vývoj a kontrola
 
