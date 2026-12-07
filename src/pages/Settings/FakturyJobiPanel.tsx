@@ -8,7 +8,8 @@ import { nazevMesice, posunKlicMesice } from "../../lib/odmeny";
 import { obdobiZData } from "../../lib/platbyServisu";
 import {
   TARIFY, cenaTarifu, nazevTarifu, odeslatFakturu, fakturaPokryva, obdobiFaktury, stahnoutFakturuPdf, stavFaktury, POPIS_STAVU_FAKTURY,
-  type FakturaJobi, type StavZobrazeni, type TarifKod,
+  POPIS_DRUHU_FAKTURY, POPIS_REZIMU_SERVISU, fakturaceAutomatNasazena, nastavitRezimServisu, novyKlic, prijmoutPlatbu, vystavitDalsiPredplatne, vystavitDobropis,
+  type FakturaJobi, type RezimServisu, type StavZobrazeni, type TarifKod,
 } from "../../lib/fakturyJobi";
 import { textChyby } from "../../utils/errorNormalizer";
 import { DOPLNKY, MAX_POBOCEK_NAVIC, MAX_SMS_BALICKU, doplnekKDokoupeni, doplnekVCene, normalizujDoplnky, type DoplnekKod } from "../../lib/cenik";
@@ -20,6 +21,12 @@ import { DOPLNKY, MAX_POBOCEK_NAVIC, MAX_SMS_BALICKU, doplnekKDokoupeni, doplnek
  *
  * Sdílí platby_nastaveni a platby s panelem Platby servisů: „zaplaceno“
  * u faktury zapíše platbu za měsíc tam.
+ *
+ * Automatická fakturace (docs/FAKTURACE_AUTOMAT.md): období běží od začátku
+ * placeného předplatného, ne po kalendářních měsících. „Vystavit další
+ * období“ založí fakturu stejně jako automat (jen dřív). Platba se potvrzuje
+ * skutečnou částkou a datem – přeplatek jde do kreditu, nedoplatek je
+ * částečná úhrada. Přehled, export a hlavní vypínač jsou v panelu Finance.
  */
 
 type Firma = { nazev?: string | null; ulice?: string | null; mesto?: string | null; psc?: string | null; ico?: string | null; dic?: string | null; email?: string | null };
@@ -41,6 +48,13 @@ type ServisFakturace = {
   doplnkyZdarma?: DoplnekKod[];
   /** Cena podle ceníku (bez ruční ceny). */
   cenaCenik?: number | null;
+  /** standard | individualni | interni | testovaci */
+  rezim?: RezimServisu;
+  /** Automatická fakturace servisu (jen standard/individuální). */
+  automat?: boolean;
+  zaplacenoDo?: string | null;
+  zrusenoK?: string | null;
+  kredit?: number;
   /** Individuální výjimka z limitů 50 poboček / 20 SMS balíčků. */
   vyjimkaLimitu?: boolean;
   fakturacniEmail: string | null;
@@ -92,8 +106,12 @@ export function FakturyJobiPanel() {
   // Servisy s převodem ručních nároků na fakturaci, který jde vrátit.
   const [prevedene, setPrevedene] = useState<Set<string>>(new Set());
 
+  // Databáze s migrací automatu? Bez ní (přechod: web dřív než migrace) panel jede postaru.
+  const [automat, setAutomat] = useState(false);
+
   const nacti = useCallback(async () => {
     if (!supabase) return;
+    setAutomat(await fakturaceAutomatNasazena());
     // deno-lint-ignore no-explicit-any
     const sb = supabase as any;
     const [s, f, d, u, r, p] = await Promise.all([
@@ -137,7 +155,6 @@ export function FakturyJobiPanel() {
   [fakturyServisu, obdobi]);
 
   const zobrazene = useMemo(() => (servisy ?? []).filter((s) => vsechny || (s.aktivni && s.aktivniServis) || s.zadostAt || zaObdobi(s.serviceId)), [servisy, vsechny, zaObdobi]);
-  const kVystaveni = useMemo(() => (servisy ?? []).filter((s) => s.aktivni && s.aktivniServis && s.cenaMesicne > 0 && !zaObdobi(s.serviceId)), [servisy, zaObdobi]);
   const kOdeslani = useMemo(() => faktury.filter((f) => f.obdobi === obdobi && f.stav === "vystavena"), [faktury, obdobi]);
   const dnes = new Date();
   const poSplatnosti = useMemo(() => faktury.filter((f) => stavFaktury(f, dnes) === "po_splatnosti"), [faktury]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -187,32 +204,89 @@ export function FakturyJobiPanel() {
     void nacti();
   }, [nacti]);
 
+  /** Další období předplatného (navazuje na poslední zaplacené, ne na kalendářní měsíc). */
   const vystav = useCallback(async (s: ServisFakturace) => {
-    if (!supabase) return;
     const chybi = chybiUdaje(s);
     if (chybi.length > 0 && !window.confirm(`${s.nazev}: chybí ${chybi.join(", ")}. Vystavit fakturu i tak?`)) return;
+    if (automat && !window.confirm(`${s.nazev}: vystavit fakturu za další období předplatného? Vystavený doklad už nejde změnit, jen stornovat nebo opravit dobropisem.`)) return;
     setPrace(`vystav:${s.serviceId}`);
-    // deno-lint-ignore no-explicit-any
-    const { data, error } = await (supabase as any).rpc("jobi_faktura_vystav", { p_service_id: s.serviceId, p_obdobi: obdobi });
-    setPrace(null);
-    if (error) { showToast(error.message, "error"); return; }
-    showToast(`Faktura ${(data as FakturaJobi).cislo} vystavena.`, "success");
-    void nacti();
-  }, [obdobi, nacti]);
+    try {
+      let f: FakturaJobi;
+      if (automat) {
+        f = await vystavitDalsiPredplatne(s.serviceId);
+      } else {
+        // Stará databáze: faktura za vybraný kalendářní měsíc jako dosud.
+        // deno-lint-ignore no-explicit-any
+        const { data, error } = await (supabase as any).rpc("jobi_faktura_vystav", { p_service_id: s.serviceId, p_obdobi: obdobi });
+        if (error) throw new Error(error.message);
+        f = data as FakturaJobi;
+      }
+      showToast(`Faktura ${f.cislo} vystavena.`, "success");
+      void nacti();
+    } catch (e) {
+      showToast(textChyby(e), "error");
+    } finally {
+      setPrace(null);
+    }
+  }, [automat, obdobi, nacti]);
 
-  const vystavVsem = useCallback(async () => {
-    if (!supabase || kVystaveni.length === 0) return;
-    if (!window.confirm(`Vystavit faktury za ${nazevMesice(obdobi).toLowerCase()} ${kVystaveni.length} servisům (${kVystaveni.map((s) => s.nazev).join(", ")})?`)) return;
-    setPrace("vse");
-    // deno-lint-ignore no-explicit-any
-    const { data, error } = await (supabase as any).rpc("jobi_faktury_vystav_vse", { p_obdobi: obdobi });
-    setPrace(null);
-    if (error) { showToast(error.message, "error"); return; }
-    const d = data as { vystaveno: unknown[]; chyby: Array<{ nazev: string; chyba: string }> };
-    if (d.chyby.length > 0) showToast(`Vystaveno ${d.vystaveno.length}, nepovedlo se: ${d.chyby.map((c) => `${c.nazev} (${c.chyba})`).join("; ")}`, "error");
-    else showToast(`Vystaveno ${d.vystaveno.length} faktur.`, "success");
-    void nacti();
-  }, [kVystaveni, obdobi, nacti]);
+  const zbyva = (f: FakturaJobi) => Math.max(0, Math.round((Number(f.castka) - Number(f.uhrazeno ?? 0)) * 100) / 100);
+
+  /** Potvrzení platby: skutečná částka a datum. Klíč chrání proti dvojímu zápisu. */
+  const zaplaceno = useCallback(async (f: FakturaJobi) => {
+    const castkaText = window.prompt(`Faktura ${f.cislo}: přijatá částka v Kč (zbývá ${kc(zbyva(f))}). Přeplatek se uloží jako kredit, nižší částka je částečná úhrada.`, String(zbyva(f)));
+    if (castkaText == null) return;
+    const castka = Number(castkaText.replace(/\s/g, "").replace(",", "."));
+    if (!Number.isFinite(castka) || castka <= 0) { showToast("Neplatná částka.", "error"); return; }
+    const d = new Date();
+    const dnesIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const datumText = window.prompt("Datum připsání na účet (RRRR-MM-DD):", dnesIso);
+    if (datumText == null) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(datumText.trim())) { showToast("Datum ve tvaru RRRR-MM-DD.", "error"); return; }
+    setPrace(`platba:${f.id}`);
+    try {
+      const r = await prijmoutPlatbu({ castka, prijato: datumText.trim(), fakturaId: f.id, vs: f.vs, klic: novyKlic() });
+      const kred = Number(r.kredit ?? 0);
+      const zb = Number(r.zbyva ?? 0);
+      showToast(zb > 0 ? `Částečná úhrada – zbývá ${kc(zb)}.` : kred > 0 ? `Zaplaceno, přeplatek ${kc(kred)} je v kreditu.` : `Faktura ${f.cislo} zaplacena.`, zb > 0 ? "info" : "success");
+      void nacti();
+    } catch (e) {
+      showToast(textChyby(e), "error");
+    } finally {
+      setPrace(null);
+    }
+  }, [nacti]);
+
+  /** Opravný doklad (dobropis): vystavená faktura se nemění, rozdíl jde do kreditu. */
+  const dobropis = useCallback(async (f: FakturaJobi) => {
+    const castkaText = window.prompt(`Opravný doklad k faktuře ${f.cislo} (${kc(f.castka)}): částka k vrácení / započtení v Kč`);
+    if (castkaText == null) return;
+    const castka = Number(castkaText.replace(/\s/g, "").replace(",", "."));
+    if (!Number.isFinite(castka) || castka <= 0) { showToast("Neplatná částka.", "error"); return; }
+    const duvod = window.prompt("Důvod opravy (bude na dokladu):")?.trim();
+    if (!duvod) return;
+    setPrace(`dobropis:${f.id}`);
+    try {
+      await vystavitDobropis(f.id, castka, duvod);
+      showToast("Opravný doklad vystaven, částka je v kreditu servisu.", "success");
+      void nacti();
+    } catch (e) {
+      showToast(textChyby(e), "error");
+    } finally {
+      setPrace(null);
+    }
+  }, [nacti]);
+
+  const nastavRezim = useCallback(async (s: ServisFakturace, rezim: RezimServisu, automat: boolean) => {
+    if (automat && rezim !== "standard" && rezim !== "individualni") automat = false;
+    if (automat && !window.confirm(`${s.nazev}: zapnout automatickou fakturaci? Faktury a upomínky pak půjdou bez schvalování (až bude hlavní vypínač v ostrém režimu).`)) return;
+    try {
+      await nastavitRezimServisu(s.serviceId, rezim, automat);
+      void nacti();
+    } catch (e) {
+      showToast(textChyby(e), "error");
+    }
+  }, [nacti]);
 
   const odesli = useCallback(async (f: FakturaJobi, potvrdit = true) => {
     if (potvrdit && !window.confirm(`Poslat fakturu ${f.cislo} na ${f.email || "e-mail servisu"}?`)) return false;
@@ -243,7 +317,8 @@ export function FakturyJobiPanel() {
 
   const nastavStav = useCallback(async (f: FakturaJobi, stav: "zaplacena" | "nezaplacena" | "stornovana") => {
     if (!supabase) return;
-    if (stav === "stornovana" && !window.confirm(`Stornovat fakturu ${f.cislo}? Číslo zůstane v řadě, servis za měsíc můžete vyfakturovat znovu.`)) return;
+    if (stav === "stornovana" && !window.confirm(`Stornovat fakturu ${f.cislo}? Číslo zůstane v řadě, servis za období můžete vyfakturovat znovu.`)) return;
+    if (stav === "nezaplacena" && !window.confirm(`Zrušit platby u faktury ${f.cislo}? Platby se označí jako zrušené (v auditu zůstanou) a přístup se přepočítá.`)) return;
     // deno-lint-ignore no-explicit-any
     const { error } = await (supabase as any).rpc("jobi_faktura_nastav_stav", { p_id: f.id, p_stav: stav, p_datum: null });
     if (error) { showToast(error.message, "error"); return; }
@@ -322,10 +397,13 @@ export function FakturyJobiPanel() {
           {prace === `odeslat:${f.id}` ? "Posílám…" : f.odeslano_at ? "Poslat znovu" : "Odeslat"}
         </button>
       )}
-      {f.stav !== "stornovana" && (f.stav === "zaplacena"
-        ? <button type="button" style={tl} onClick={() => void nastavStav(f, "nezaplacena")} title="Zrušit označení zaplaceno">Nezaplaceno</button>
-        : <button type="button" style={{ ...tl, color: "#15803d" }} onClick={() => void nastavStav(f, "zaplacena")}>Zaplaceno</button>)}
-      {(f.stav === "vystavena" || f.stav === "odeslana") && (
+      {f.stav !== "stornovana" && f.druh !== "opravna" && (f.stav === "zaplacena"
+        ? <button type="button" style={tl} onClick={() => void nastavStav(f, "nezaplacena")} title="Zrušit zapsané platby">Nezaplaceno</button>
+        : <button type="button" style={{ ...tl, color: "#15803d" }} disabled={prace === `platba:${f.id}`} onClick={() => void (automat ? zaplaceno(f) : nastavStav(f, "zaplacena"))}>{automat ? "Přijata platba" : "Zaplaceno"}</button>)}
+      {automat && f.stav !== "stornovana" && f.druh !== "opravna" && Number(f.uhrazeno ?? 0) > 0 && (
+        <button type="button" style={{ ...tl, color: "var(--muted)" }} disabled={prace === `dobropis:${f.id}`} onClick={() => void dobropis(f)} title="Opravný doklad – původní faktura se nemění">Dobropis</button>
+      )}
+      {(f.stav === "vystavena" || f.stav === "odeslana") && Number(f.uhrazeno ?? 0) === 0 && (
         <button type="button" style={{ ...tl, color: "var(--muted)" }} onClick={() => void nastavStav(f, "stornovana")}>Storno</button>
       )}
     </span>
@@ -337,7 +415,8 @@ export function FakturyJobiPanel() {
       <span style={{ color: BARVA[s], fontWeight: s === "po_splatnosti" || s === "zaplacena" ? 700 : 600 }}>
         {POPIS_STAVU_FAKTURY[s]}
         <span style={{ display: "block", fontSize: 11, fontWeight: 500, color: "var(--muted)" }}>
-          {s === "zaplacena" ? `zaplaceno ${datum(f.zaplaceno)}` : f.odeslano_at ? `odesláno ${datum(f.odeslano_at)}` : `splatnost ${datum(f.splatnost)}`}
+          {f.druh && f.druh !== "predplatne" ? `${POPIS_DRUHU_FAKTURY[f.druh]} · ` : ""}
+          {s === "zaplacena" ? `zaplaceno ${datum(f.zaplaceno)}` : Number(f.uhrazeno ?? 0) > 0 ? `zbývá ${kc(zbyva(f))}` : f.odeslano_at ? `odesláno ${datum(f.odeslano_at)}` : `splatnost ${datum(f.splatnost)}`}
         </span>
       </span>
     );
@@ -349,7 +428,9 @@ export function FakturyJobiPanel() {
         <div>
           <div style={{ fontWeight: 950, fontSize: 14, marginBottom: 4, color: "var(--text)" }}>Faktury za Jobi</div>
           <div style={{ fontSize: 13, color: "var(--muted)", maxWidth: 640 }}>
-            Předplatné servisů fakturou převodem s QR platbou. Faktura se vystavuje předem – měsíční za daný měsíc, roční na 12 měsíců od něj se slevou – a prodlouží servisu tarif do konce posledního zaplaceného měsíce + splatnost. Pouze root owner.
+            {automat
+              ? "Předplatné servisů fakturou převodem s QR platbou. Období běží od začátku placeného předplatného (měsíčně, nebo ročně se slevou); faktura vzniká 14 dní předem a tarif zapne až úhrada. Přehledy a automat jsou v panelu Finance Jobi. Pouze root owner."
+              : "Předplatné servisů fakturou převodem s QR platbou. Faktura se vystavuje předem – měsíční za daný měsíc, roční na 12 měsíců od něj se slevou – a prodlouží servisu tarif do konce posledního zaplaceného měsíce + splatnost. Pouze root owner."}
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
@@ -394,9 +475,9 @@ export function FakturyJobiPanel() {
           </div>
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
-            <button type="button" style={tlHlavni} disabled={kVystaveni.length === 0 || prace !== null || bezUctu} onClick={() => void vystavVsem()}>
-              {prace === "vse" ? "Vystavuji…" : `Vystavit faktury za ${nazevMesice(obdobi).toLowerCase()} (${kVystaveni.length})`}
-            </button>
+            <span style={{ fontSize: 12, color: "var(--muted)" }}>
+              Hromadné vystavení dělá automat (náhled dávky v panelu Finance). Ručně: „Vystavit další období“ u servisu.
+            </span>
             <button type="button" style={tl} disabled={kOdeslani.length === 0 || prace !== null} onClick={() => void odesliVse()}>
               Odeslat nevyslané ({kOdeslani.length})
             </button>
@@ -427,6 +508,19 @@ export function FakturyJobiPanel() {
                           </div>
                           {s.zadostAt && <div style={{ fontSize: 11, fontWeight: 700, color: "#2563eb" }}>žádá o tarif {nazevTarifu(s.tarif)} ({datum(s.zadostAt)})</div>}
                           {chybi.length > 0 && <div style={{ fontSize: 11, color: "#b45309" }}>chybí: {chybi.join(", ")}</div>}
+                          {automat && s.maNastaveni && (
+                            <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", fontSize: 11, marginTop: 4 }}>
+                              <select value={s.rezim ?? "standard"} onChange={(e) => void nastavRezim(s, e.target.value as RezimServisu, !!s.automat)} style={{ ...pole, padding: "1px 4px", fontSize: 11 }} aria-label="Režim fakturace">
+                                {(Object.keys(POPIS_REZIMU_SERVISU) as RezimServisu[]).map((r) => <option key={r} value={r}>{POPIS_REZIMU_SERVISU[r]}</option>)}
+                              </select>
+                              <label style={{ display: "flex", gap: 4, alignItems: "center", color: s.automat ? "var(--text)" : "var(--muted)" }} title="Faktury a upomínky bez schvalování (interní a testovací servisy nikdy)">
+                                <input type="checkbox" checked={!!s.automat} disabled={s.rezim === "interni" || s.rezim === "testovaci"} onChange={(e) => void nastavRezim(s, s.rezim ?? "standard", e.target.checked)} />
+                                automat
+                              </label>
+                            </div>
+                          )}
+                          {s.zaplacenoDo && <div style={{ fontSize: 11, color: "var(--muted)" }}>zaplaceno do {datum(s.zaplacenoDo)}{s.zrusenoK ? ` · zrušeno k ${datum(s.zrusenoK)}` : ""}</div>}
+                          {Number(s.kredit ?? 0) > 0 && <div style={{ fontSize: 11, color: "#15803d" }}>kredit {kc(Number(s.kredit))}</div>}
                           {!s.aktivni && s.zkusebniDo && <div style={{ fontSize: 11, color: "var(--muted)" }}>přístup do {datum(s.zkusebniDo)}</div>}
                           {rucniPristup.has(s.serviceId) && s.maNastaveni && s.aktivni && (
                             <div style={{ fontSize: 11, color: "#b45309", display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
@@ -546,13 +640,18 @@ export function FakturyJobiPanel() {
                             </div>
                           ) : s.aktivni && s.aktivniServis ? (
                             <button type="button" style={tlHlavni} disabled={prace !== null || bezUctu || !(s.cenaMesicne > 0)} onClick={() => void vystav(s)}>
-                              {prace === `vystav:${s.serviceId}` ? "Vystavuji…" : s.rocne ? "Vystavit roční" : "Vystavit"}
+                              {prace === `vystav:${s.serviceId}` ? "Vystavuji…" : !automat ? (s.rocne ? "Vystavit roční" : "Vystavit") : s.rocne ? "Vystavit další rok" : "Vystavit další období"}
                             </button>
                           ) : <span style={{ color: "var(--muted)" }}>—</span>}
                         </td>
                         <td style={td}>
                           <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
                             {f && akceFaktury(f)}
+                            {automat && f && s.aktivni && s.aktivniServis && s.rezim !== "interni" && s.rezim !== "testovaci" && (
+                              <button type="button" style={tl} disabled={prace !== null || bezUctu} onClick={() => void vystav(s)} title="Faktura za období navazující na poslední zaplacené">
+                                {prace === `vystav:${s.serviceId}` ? "Vystavuji…" : "Další období"}
+                              </button>
+                            )}
                             {vse.length > 0 && (
                               <button type="button" style={{ ...tl, color: "var(--muted)" }} onClick={() => setHistorie(otevrena ? null : s.serviceId)}>
                                 Historie ({vse.length}) {otevrena ? "▴" : "▾"}
