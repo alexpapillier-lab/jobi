@@ -46,12 +46,14 @@ export const CASTI: Record<Sekce, readonly { id: string; nazev: string }[]> = {
 
 /** Záložky detailu servisu. */
 export const ZALOZKY_SERVISU = [
-  { id: "souhrn", nazev: "Souhrn" },
-  { id: "analytika", nazev: "Aktivita a analytika" },
-  { id: "moduly", nazev: "Tarif a moduly" },
-  { id: "integrace", nazev: "Integrace" },
-  { id: "sprava", nazev: "Tým a správa" },
+  { id: "souhrn", nazev: "Profil" },
+  { id: "moduly", nazev: "Předplatné a moduly" },
+  { id: "tym", nazev: "Tým a integrace" },
+  { id: "analytika", nazev: "Aktivita" },
 ] as const;
+
+/** Starší adresy záložek (odkazy a záložky v prohlížeči fungují dál). */
+const ALIAS_ZALOZEK: Record<string, string> = { integrace: "tym", sprava: "souhrn" };
 
 export type Cesta = {
   sekce: Sekce;
@@ -84,7 +86,8 @@ export function parseCestu(hash: string): Cesta {
     const servis = casti[1];
     if (servis === "novy") return { sekce, servis: "novy" };
     if (servis && UUID.test(servis)) {
-      const zalozka = ZALOZKY_SERVISU.some((z) => z.id === casti[2]) ? casti[2] : "souhrn";
+      const z = ALIAS_ZALOZEK[casti[2]] ?? casti[2];
+      const zalozka = ZALOZKY_SERVISU.some((x) => x.id === z) ? z : "souhrn";
       return { sekce, servis: servis.toLowerCase(), zalozka, ...p };
     }
     return { sekce, ...p };

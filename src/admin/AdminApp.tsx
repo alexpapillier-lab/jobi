@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "../auth/AuthProvider";
 import { useIsRootOwner } from "../hooks/useIsRootOwner";
 import { Login } from "../components/Login";
-import { OwnerSettings } from "../pages/Settings/OwnerSettings";
 import { useAdminData } from "./data";
 import { sestavSouhrny, sestavUkoly } from "./prehled";
 import { CASTI, NAZEV_SEKCE, ZALOZKY_SERVISU, parseCestu, sestavHash, type Cesta, type Sekce } from "./smerovani";
@@ -11,6 +10,7 @@ import { Paleta } from "./Paleta";
 import { Prehled } from "./obrazovky/Prehled";
 import { Servisy } from "./obrazovky/Servisy";
 import { DetailServisu } from "./obrazovky/DetailServisu";
+import { ZalozeniServisu } from "./servis/ZalozeniServisu";
 import { Ekonomika } from "./obrazovky/Ekonomika";
 import { useUkolyEkonomiky } from "./ekonomika/ukoly";
 import { PuvodniPanel } from "./obrazovky/Puvodni";
@@ -109,7 +109,7 @@ function Owner() {
       <>
         <Servisy cesta={cesta} souhrny={souhrny} data={data} />
         {cesta.servis === "novy" && !jeDemo() && (
-          <OwnerSettings jen="zalozeni" services={servisyProPanely} refreshServices={data.obnov} onZavrit={() => { window.location.hash = sestavHash({ sekce: "servisy" }); }} />
+          <ZalozeniServisu poZalozeni={data.obnov} onZavrit={() => { window.location.hash = sestavHash({ sekce: "servisy" }); }} />
         )}
       </>
     );

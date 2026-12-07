@@ -14,6 +14,7 @@ import {
   type DoplnekKod, type TarifKod,
 } from "../../lib/cenik";
 import type { Ton } from "../prehled";
+import type { FunkceServisu } from "../analytika/funkce";
 
 // ── Moduly a oblasti ─────────────────────────────────────────────────────────
 
@@ -191,7 +192,7 @@ export const NAZEV_OBLASTI_DOPADU: Record<Dopad["oblast"], string> = {
   cena: "Cena", fakturace: "Fakturace", pristup: "Přístup zákazníka", limit: "Limity", zdroj: "Zdroj nároku", historie: "Historie",
 };
 
-const kcText = (n: number) => `${Math.round(n).toLocaleString("cs-CZ")} Kč`;
+const kcText = (n: number) => `${Math.round(n).toLocaleString("cs-CZ")}\u00a0Kč`;
 const znamenko = (n: number) => (n > 0 ? `+${kcText(n)}` : `−${kcText(-n)}`);
 
 /** Přesný dopad změny předplatného na cenu, fakturaci a přístup. */
@@ -210,7 +211,7 @@ export function dopadZmenyPredplatneho(p: Predplatne, z: ZmenaPredplatneho, k: {
   const zmenaSkladby = z.tarif !== undefined || z.pobockyNavic !== undefined || z.smsBalicky !== undefined || z.doplnky !== undefined || z.doplnkyZdarma !== undefined;
   if (zmenaSkladby && z.cenaMesicne === undefined && z.prepocitat !== true && maIndividualniCenu(p) && t) {
     const cenik = cenaMesicne({ tarif: t, pobocky: radek.pobocky_navic as number, sms: radek.sms_balicky as number, doplnky: radek.doplnky as string[], zdarma: radek.doplnky_zdarma as string[] });
-    d.push({ oblast: "cena", text: `Servis má individuální cenu – zůstává ${kcText(cena)} (ceník by byl ${kcText(cenik)}). Ceník použije až „Přepočítat podle ceníku“.`, ton: "pozor" });
+    d.push({ oblast: "cena", text: `Servis má individuální cenu – zůstává ${kcText(cena)} (ceník by byl ${kcText(cenik)}). Cenu podle ceníku nastavíte zrušením volby „individuální“.`, ton: "pozor" });
   }
 
   // Fakturace
@@ -576,8 +577,8 @@ export function nazevSouhlasi(zadany: string, nazev: string): boolean {
 
 export function dusledkyDeaktivace(k: { clenu: number | null; maPredplatne: boolean }): string[] {
   return [
-    `Všichni členové (${k.clenu ?? "?"}) ztratí přístup do servisu; data zůstanou beze změny.`,
-    "Servis zmizí z výběru servisů v aplikaci, zákaznický portál a veřejné formuláře přestanou přijímat nové požadavky.",
+    `Všichni členové (${k.clenu ?? "?"}) se do servisu nedostanou ani ke čtení; data zůstanou beze změny.`,
+    "Zákaznický portál, veřejné formuláře, rezervace, katalog a API servisu přestanou odpovídat.",
     k.maPredplatne ? "Předplatné ani faktury se nemění – pokud nemá platit, vypněte ho v Předplatném." : "Servis nemá aktivní předplatné.",
     "Jde vrátit tlačítkem Aktivovat.",
   ];
@@ -648,4 +649,17 @@ export function prectiOblibene(raw: string | null): string[] {
     const v = raw ? JSON.parse(raw) : [];
     return Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && /^[0-9a-f-]{36}$/i.test(x)))] : [];
   } catch { return []; }
+}
+
+/** Použití modulů z analytiky servisu (funkce s nárokem → modul). */
+export function pouzitiZAnalytiky(funkce: FunkceServisu[] | null | undefined): Partial<Record<string, PouzitiModulu>> {
+  const out: Partial<Record<string, PouzitiModulu>> = {};
+  for (const f of funkce ?? []) {
+    for (const m of f.funkce.narok ?? []) {
+      if (out[m]) continue;
+      const p = f.pouziti && "pocet" in f.pouziti ? f.pouziti : null;
+      out[m] = { stav: f.stav, aktivni: f.aktivni, nastaveno: f.nastaveno, pocet: p?.pocet ?? null, posledni: p?.posledni ?? null, definice: f.funkce.mira?.definice ?? null };
+    }
+  }
+  return out;
 }
