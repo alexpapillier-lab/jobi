@@ -67,6 +67,12 @@ async function jedenPruchod(browser: Browser, n: number, i: number): Promise<Pru
   try {
     if (process.env.VYKON_DOTAZY === "1") page.on("console", (m) => { if (m.type() === "error") console.log("  konzole:", m.text().slice(0, 300)); });
     const data = vytvorData(n);
+    // VYKON_REZIM=status-grouped … – režim zobrazení zakázek (výchozí list).
+    if (process.env.VYKON_REZIM) {
+      await page.addInitScript((r) => {
+        localStorage.setItem("jobsheet_ui_settings_v1", JSON.stringify({ orders: { displayMode: r, pageSize: 50, customerPhoneRequired: true } }));
+      }, process.env.VYKON_REZIM);
+    }
     await pripojBackend(page, data, stat);
     await page.goto("/");
     await page.locator('input[type="email"]').first().fill("vykon@jobi.test");
@@ -167,7 +173,7 @@ for (const n of VELIKOSTI) {
       },
       pruchody,
     };
-    console.log(`VYKON ${JSON.stringify(vysledek.median)} n=${n} cpu=${CPU} latence=${process.env.VYKON_LATENCE ?? 0} zmeny/s=${ZMEN_ZA_S}`);
+    console.log(`VYKON ${JSON.stringify(vysledek.median)} n=${n} rezim=${process.env.VYKON_REZIM ?? "list"} cpu=${CPU} latence=${process.env.VYKON_LATENCE ?? 0} zmeny/s=${ZMEN_ZA_S}`);
     await info.attach(`vykon-mock-${n}.json`, { body: JSON.stringify(vysledek, null, 2), contentType: "application/json" });
 
     // Správnost: seznam je celý a hledání něco našlo.

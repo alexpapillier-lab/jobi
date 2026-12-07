@@ -658,7 +658,11 @@ jen se secrets.
    blokované obrazovky při CPU 4×).
 5. **Kalendář stahoval `select *` všech zakázek a reklamací** při každém
    otevření a po každé realtime změně (77 MB při 50k).
-6. Drobnosti: řazení seznamu při každé změně (O(n log n) i u už seřazeného
+6. **Seskupení podle stavu vykreslovalo všechny zakázky** (stránkování se
+   ukazovalo, ale nic nedělalo) a u každé karty znovu skládalo seznam id
+   skupiny (n²). 10 000 zakázek: úhoz 472 ms, detail 654 ms, 63 MB i bez
+   zpomalení CPU.
+7. Drobnosti: řazení seznamu při každé změně (O(n log n) i u už seřazeného
    pole), `Intl.NumberFormat` vytvářený pro každou cenu na kartě, dva
    postupné dotazy SMS v detailu.
 
@@ -669,6 +673,7 @@ jen se secrets.
 | Aktivní reklamace | prvních 20, „Zobrazit další“ po 50; všechny dál v záložce Reklamace |
 | RLS (migrace `20261213090000`, **nenasazená**) | `vypnute_servisy()` jednou za dotaz (InitPlan) ve všech politikách; rychlá cesta poboček `servisy_bez_omezeni_pobocek()` pro čtení tickets/claims/invoices. Co pravidla říkají, se nemění – test `supabase/tests/rls_jednou_za_dotaz.sql` (7 rolí × 3 tabulky + vypnutý servis) |
 | Faktury | značení po splatnosti jen jednou na fakturu, nové načtení jen když se něco změnilo; seznam 100 + „Zobrazit další“ po 200 (filtry a hledání nad všemi) |
+| Seskupení podle stavu | v každé skupině 50 karet + „Zobrazit další“ po 100, id skupiny jednou; stránky skryté (stránkují se jen reklamace) |
 | Kalendář | jen potřebné sloupce (sada seznamu + `completed_at`; u reklamací 11 sloupců) |
 | Seznam | řazení jen když pole seřazené není; cache formátovačů měny; SMS dotazy detailu souběžně |
 
@@ -687,6 +692,10 @@ medián 3 průchodů:
 Před optimalizací 50k neprošlo rozpočtem, po ní projdou všechny velikosti.
 Lokálně se zpomalením CPU 4× (slabší notebook): úhoz při 50k 742 → 113–191 ms.
 Data seznamu se nezměnila – načítá se celý seznam (viz rizika).
+
+Seskupení podle stavu (lokálně, CPU 1×, 10 000 zakázek): úhoz 472 → 126–180 ms,
+paměť 63 → 22 MB. Všech sedm režimů ověřuje `e2e-vykon/mock-rezimy.spec.ts`
+(stránkování, hledání proti datům, záložky, Zobrazit další, bez chyb stránky).
 
 Ostatní obrazovky, 50 000 zakázek, CPU 4× (od kliknutí do klidu):
 
@@ -716,6 +725,8 @@ stránka 1 000 řádků 383 → 34 ms. Kompromis: úplně první stránka 1,6 �
   poloviční objem).
 - Reklamace v seznamu stále `select *`; sklad se znovu načítá při každém
   otevření detailu.
+- Seskupení podle stavu načítá SMS odznaky pro všechny zakázky (po 180,
+  jen se zapnutými SMS).
 - Úhoz do hledání pořád překresluje karty synchronně (≈ 120 ms při CPU 4×).
 
 ## Co provoz tlumí a co ne

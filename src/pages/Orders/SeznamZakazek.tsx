@@ -601,7 +601,9 @@ export function SeznamZakazek({
             : null
         }
 
-        {pageSize > 0 && listLength > pageSize && (() => {
+        {/* Seskupení podle stavu stránkuje jen reklamace; zakázky ukazuje po
+            skupinách s vlastním „Zobrazit další“ – stránky by tam nic nedělaly. */}
+        {pageSize > 0 && listLength > pageSize && !(ordersCfg.displayMode === "status-grouped" && activeGroup !== "reklamace") && (() => {
           const from = ordersPage * effectivePageSize + 1;
           const to = Math.min((ordersPage + 1) * effectivePageSize, listLength);
           const label = activeGroup === "reklamace" ? "reklamací" : "zakázek";
