@@ -318,6 +318,7 @@ export default function Statistics({ activeServiceId, onOpenTicket }: Statistics
           .select("id, status, created_at, completed_at, branch_id, handoff_method, handback_method")
           .in("service_id", idsServisu)
           .is("deleted_at", null)
+          .eq("ukazka", false) // ukázkové zakázky do statistik nepatří
           .order("created_at", { ascending: false })
           .order("id", { ascending: false })
           .range(from, to)
@@ -359,6 +360,7 @@ export default function Statistics({ activeServiceId, onOpenTicket }: Statistics
             .select(TICKETS_SELECT)
             .in("service_id", idsServisu)
             .is("deleted_at", null)
+            .eq("ukazka", false) // ukázkové zakázky do statistik nepatří
             .order("created_at", { ascending: false })
             .order("id", { ascending: false })
             .range(from, to)
