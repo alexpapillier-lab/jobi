@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dokoncenaVOkne, obdobiVOkne, oknoNacitani, zapracujZmenu } from "./nacitani";
+import { dokoncenaVOkne, obdobiVOkne, oknoNacitani, prehrajZmeny, zapracujZmenu } from "./nacitani";
 
 const finalni = new Set(["done", "returned"]);
 const okno = { od: new Date("2026-12-01T00:00:00Z"), do: new Date("2026-12-31T00:00:00Z") };
@@ -93,5 +93,25 @@ describe("realtime změna od kolegy", () => {
     const v = zapracujZmenu(a, d, z("DELETE", null, { id: "neni" }), o);
     expect(v.aktivni).toBe(a);
     expect(v.dokoncene).toBe(d);
+  });
+});
+
+describe("souběh realtime a načítání", () => {
+  const o = { finalni, okno, mapuj };
+  it("změna během načítání přežije starší snímek z databáze", () => {
+    // Snímek ještě obsahuje a1 jako aktivní a nemá novou n; mezitím přišlo:
+    const zmeny = [
+      z("INSERT", { id: "n", status: "received", created_at: "2026-12-07T10:00:00Z" }),
+      z("UPDATE", { id: "a1", status: "done", created_at: "2026-12-01T10:00:00Z", completed_at: "2026-12-07T10:00:00Z" }),
+      z("DELETE", null, { id: "d1" }),
+    ];
+    const v = prehrajZmeny({ aktivni: [{ id: "a1", status: "received" }], dokoncene: [{ id: "d1", status: "done" }] }, zmeny, o);
+    expect(v.aktivni.map((x) => x.id)).toEqual(["n"]);
+    expect(v.dokoncene.map((x) => x.id)).toEqual(["a1"]);
+  });
+  it("snímek, který změnu už obsahuje, se opakováním nepokazí", () => {
+    const radek = { id: "a1", status: "in_progress", created_at: "2026-12-01T10:00:00Z" };
+    const v = prehrajZmeny({ aktivni: [{ id: "x", status: "received" }, { id: "a1", status: "in_progress" }], dokoncene: [] }, [z("UPDATE", radek)], o);
+    expect(v.aktivni).toEqual([{ id: "x", status: "received" }, { id: "a1", status: "in_progress" }]);
   });
 });

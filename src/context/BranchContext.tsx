@@ -26,6 +26,8 @@ export type BranchContextValue = {
   activeBranch: Branch | null;
   defaultBranch: Branch | null;
   homeBranchId: string | null;
+  /** Člen vidí jen některé pobočky (branch_ids / branch_only); hlídá i RLS. */
+  omezenyNaPobocky: boolean;
   isMulti: boolean;
   branchById: (id: string | null | undefined) => Branch | null;
   /** Pobočka pro novou zakázku: aktivní, jinak domovská, jinak výchozí. */
@@ -42,6 +44,7 @@ const EMPTY: BranchContextValue = {
   activeBranch: null,
   defaultBranch: null,
   homeBranchId: null,
+  omezenyNaPobocky: false,
   isMulti: false,
   branchById: () => null,
   branchForNew: null,
@@ -89,6 +92,8 @@ export function BranchProvider({ serviceId, userId, enabled = true, children }: 
    * člen pak stahoval pobočky a své členství pořád dokola (stovky dotazů za s).
    */
   const povoleneRef = useRef<string[] | null>(null);
+  /** Jen příznak pro ostatní (Kalendář: častější pojistka); boolean, ať nevyvolá smyčku. */
+  const [omezeny, setOmezeny] = useState(false);
   const [activeBranchId, setActiveState] = useState<string | null>(null);
   const initializedFor = useRef<string | null>(null);
 
@@ -129,6 +134,7 @@ export function BranchProvider({ serviceId, userId, enabled = true, children }: 
       // Omezený člen dostane jen své pobočky; s jedinou pak nemá co přepínat.
       const viditelne = allowed ? res.branches.filter((b) => allowed.includes(b.id)) : res.branches;
       povoleneRef.current = allowed;
+      setOmezeny(allowed !== null);
       setZamcena(allowed !== null && viditelne.length <= 1);
       setBranches(viditelne);
       setUnavailable(res.unavailable === true);
@@ -179,12 +185,13 @@ export function BranchProvider({ serviceId, userId, enabled = true, children }: 
       activeBranch: byId(effectiveActive),
       defaultBranch,
       homeBranchId,
+      omezenyNaPobocky: omezeny,
       isMulti,
       branchById: byId,
       branchForNew,
       reload,
     };
-  }, [branches, loading, unavailable, activeBranchId, homeBranchId, setActiveBranchId, reload, enabled]);
+  }, [branches, loading, unavailable, activeBranchId, homeBranchId, omezeny, setActiveBranchId, reload, enabled]);
 
   return <BranchContext.Provider value={value}>{children}</BranchContext.Provider>;
 }

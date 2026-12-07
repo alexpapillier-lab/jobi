@@ -85,3 +85,26 @@ Zbývá: přepnutí na časovou osu vykresluje pruh pro každou aktivní
 položku (falešná data mají ~27 % aktivních → 100k: 8 s bez jediného
 dotazu, stejně jako dřív). Skutečné servisy mají aktivních zakázek
 řádově stovky; řešit jen pokud to potvrdí měření na stagingu.
+
+### Kalendář – cílené ověření realtime (7. 12. 2026)
+
+`e2e-vykon/mock-kalendar-opravneni.spec.ts`. Falešný backend napodobuje RLS
+poboček: řádek mimo povolené pobočky dotaz nevrátí a realtime změnu, po
+které řádek není vidět, nepošle (jako Supabase Realtime).
+
+| scénář | výsledek |
+|---|---|
+| Přesun do jiné povolené pobočky | změna přijde, filtr aktivní (domovské) pobočky ji schová; přesun zpět ji hned ukáže |
+| Přesun do pobočky, kterou člen nevidí | realtime nepošle nic (RLS). Položka zmizí **pojistkou omezeného člena po 60 s** (`POJISTKA_OMEZENY_MS`, jedno načtení aktivních, 18 dotazů); u neomezeného po 5 min nebo hned po návratu do kalendáře. Přesun zpět přijde jako nová položka. |
+| Ztráta oprávnění (správce odebere pobočku) | po návratu do kalendáře položky pobočky zmizí; jinak nejpozději pojistka |
+| Výpadek spojení | po opětovném přihlášení odběru se načte znovu, změna z doby výpadku je vidět |
+| Změna během načítání (obnova i nové období) | změny přijaté během dotazu se po odpovědi zapracují znovu (`prehrajZmeny`) – starší snímek je nepřepíše; ověřeno pro novou zakázku při obnově a smazání dokončené při přechodu na týden mimo okno |
+
+**Nalezená chyba mimo Kalendář:** u člena omezeného na pobočky
+(`branch_ids` / `branch_only`) se `BranchContext` zacyklil – pobočky
+a členství se stahovaly pořád dokola (> 1 000 dotazů za 8 s). V produkci
+se týká 1 člena v 1 servisu. Oprava je samostatný commit (a samostatné PR
+do `main`), tady převzatá kvůli ověření.
+
+Měření `mock-kalendar` při 10 000 beze změny (otevření 8 dotazů / 1,8 MB,
+změna od kolegy 0 dotazů / 0 kB).

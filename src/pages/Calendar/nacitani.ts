@@ -101,3 +101,17 @@ function vlozNaMisto<P extends { id: string }>(puvodni: P[], bez: P[], polozka: 
   kopie[i] = polozka;
   return kopie;
 }
+
+/**
+ * Souběh: změny od kolegy, které dorazily, zatímco běželo načítání (nové
+ * období, obnova po výpadku), se po příchodu odpovědi zapracují znovu – jinak
+ * by je starší snímek z databáze přepsal. Opakované zapracování je bezpečné:
+ * řádek se nahradí podle id, smazaný zůstane smazaný.
+ */
+export function prehrajZmeny<R extends RadekCasu & { id: string; status?: string | null; deleted_at?: string | null }, P extends { id: string }>(
+  sady: { aktivni: P[]; dokoncene: P[] },
+  zmeny: readonly Zmena<R>[],
+  o: { finalni: ReadonlySet<string>; okno: Okno | null; mapuj: (r: R) => P },
+): { aktivni: P[]; dokoncene: P[] } {
+  return zmeny.reduce((s, z) => zapracujZmenu(s.aktivni, s.dokoncene, z, o), sady);
+}

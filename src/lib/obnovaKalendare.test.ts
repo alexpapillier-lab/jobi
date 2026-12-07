@@ -5,7 +5,7 @@
  * přenačítat pořád dokola. Přesně to se dělo ve verzi 0.6.2.
  */
 import { describe, it, expect } from "vitest";
-import { maSeObnovit, STARE_PO_MS, POJISTKA_MS, type StavObnovy } from "./obnovaKalendare";
+import { maSeObnovit, STARE_PO_MS, POJISTKA_MS, POJISTKA_OMEZENY_MS, type StavObnovy } from "./obnovaKalendare";
 
 const zaklad: StavObnovy = { videt: true, bylVidet: true, zastarale: false, stari: 0, nacita: false };
 
@@ -47,5 +47,11 @@ describe("maSeObnovit", () => {
 
   it("do rozběhnutého načítání nepustí druhé", () => {
     expect(maSeObnovit({ ...zaklad, nacita: true, zastarale: true, stari: POJISTKA_MS + 1 })).toBe(false);
+  });
+
+  it("člen omezený na pobočky: pojistka po minutě (zakázka přesunutá mimo jeho pobočky realtime nepřijde)", () => {
+    expect(maSeObnovit({ ...zaklad, pojistka: POJISTKA_OMEZENY_MS, stari: POJISTKA_OMEZENY_MS - 1 })).toBe(false);
+    expect(maSeObnovit({ ...zaklad, pojistka: POJISTKA_OMEZENY_MS, stari: POJISTKA_OMEZENY_MS + 1 })).toBe(true);
+    expect(POJISTKA_OMEZENY_MS).toBeGreaterThan(STARE_PO_MS * 10);
   });
 });
