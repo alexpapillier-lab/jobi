@@ -21,6 +21,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { naplanujZmeny, normalizujVyberOboru } from "../_shared/obory.ts";
+import { normalizujIco } from "../_shared/ares.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -71,6 +72,19 @@ serve(async (req) => {
     if (nazev.length > 80) return json({ error: "Název servisu je příliš dlouhý." }, 400);
     // Starší klient obory neposílá – pak se chová jako dřív (bez šablony).
     const obory = normalizujVyberOboru(body?.obory);
+    // Nepovinné údaje firmy (z ARES nebo ručně, E4). Neplatné IČO se zahodí, zakládání to nezastaví.
+    const f = body?.firma && typeof body.firma === "object" ? body.firma as Record<string, unknown> : {};
+    const kratce = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+    const ico = normalizujIco(kratce(f.ico, 12));
+    const firma: Record<string, string> = ico
+      ? Object.fromEntries(Object.entries({
+          ico,
+          dic: kratce(f.dic, 14),
+          addressStreet: kratce(f.addressStreet, 120),
+          addressCity: kratce(f.addressCity, 80),
+          addressZip: kratce(f.addressZip, 10),
+        }).filter(([, v]) => v))
+      : {};
 
     const svc = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
@@ -130,7 +144,7 @@ serve(async (req) => {
     // Název servisu rovnou i do firemních údajů, ať se objeví na dokumentech
     // dřív, než je majitel doplní celé. Tohle si majitel doplní i sám, takže
     // se kvůli tomu zakládání neruší – jen ať je chyba vidět v logu.
-    let config: Record<string, unknown> = { companyData: { name: nazev } };
+    let config: Record<string, unknown> = { companyData: { name: nazev, ...firma } };
     let sablona: { obory: string[]; stavy: number; ok: boolean } = { obory, stavy: 0, ok: true };
     try {
       const plan = naplanujZmeny({ klicoveStavu: [], config }, obory);
@@ -150,7 +164,7 @@ serve(async (req) => {
       }
     } catch (e) {
       console.error("[service-create] šablona oboru:", e instanceof Error ? e.message : String(e));
-      config = { companyData: { name: nazev } };
+      config = { companyData: { name: nazev, ...firma } };
       sablona = { ...sablona, ok: false };
     }
 

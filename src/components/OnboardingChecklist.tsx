@@ -7,7 +7,7 @@ import { showToast } from "./Toast";
 import { isDesktop } from "../lib/platform";
 import { isJobiDocsRunning, JOBIDOCS_DOWNLOAD_URL } from "../lib/jobidocs";
 import { TABULKA_SABLON } from "../lib/sablonyDokumentuWeb";
-import { onboardingKroky, pocetHotovych, vsePovinneHotovo as vsePovinneHotovoZ } from "../lib/onboardingKroky";
+import { NAPOVEDA_WEB, onboardingKroky, pocetHotovych, vsePovinneHotovo as vsePovinneHotovoZ } from "../lib/onboardingKroky";
 import { rootOwnerId } from "../lib/rootOwner";
 
 /** Kde jde ukázka smazat, i když jsou První kroky zavřené (HelpSupportSettings). */
@@ -229,6 +229,16 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
                 >
                   Ukázat, jak
                 </button>
+                {k.napoveda && (
+                  <button
+                    type="button"
+                    onClick={() => window.open(NAPOVEDA_WEB + k.napoveda, "_blank", "noopener")}
+                    title="Otevřít návod v nápovědě"
+                    style={{ border: "none", background: "transparent", color: "var(--muted)", fontSize: 12, fontWeight: 600, cursor: "pointer", padding: "5px 2px", textDecoration: "underline", textUnderlineOffset: 3, fontFamily: "inherit" }}
+                  >
+                    Návod
+                  </button>
+                )}
                 {(k.cil || k.odkaz) && (
                   <button
                     type="button"
