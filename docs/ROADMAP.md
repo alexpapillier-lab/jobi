@@ -244,10 +244,17 @@ První tři měsíce: body 1, 2, 4.
   a manažerským pohledem, Náklady včetně pravidelných a cizích měn, Ziskovost servisů, SaaS analytika
   s odděleným hypotetickým scénářem, doložené přijetí provizí, částečné ruční platby a auditovaná oprava
   platby, interní rozpis předplatného na faktuře) ve větvi `admin/kostra`, nenasazeno.
-  Migrace (agregace, telemetrie, 7 migrací etapy 4) jsou otestované na čisté DB, na produkci
-  nespuštěné. Agregace mají samostatný balíček k nasazení (`docs/OWNER_NASAZENI_AGREGACI.md`, větev
-  `nasazeni/owner-agregace`); telemetrie čeká na schválení doplnění zásad (OWNER_2.md, 9), ochrana
-  `*.pages.dev` na schválení návrhu Access (OWNER_2.md, 4.4–4.5). Podrobně v `docs/OWNER_2.md`.
+  Etapy 5–8 (8. 12. 2026): CRM (zájemci, pipeline, úkoly, příležitosti, audit změn), profil servisu
+  s diagnostikou, provozní centrum (chyby, verze, feature flags, SMS, spotřeba, incidenty a integrita),
+  analytika růstu (zdraví, porovnání, adopce, onboarding a konverze, Feedback Center, oznámení bez
+  zveřejnění, měsíční report), bezpečnostní audit, výkon, vizuální a mobilní průchod, integrační testy.
+  19 migrací otestovaných na čisté DB, na produkci nespuštěné; nasazení po krocích
+  v `docs/OWNER_2_NASAZENI.md`, akceptace v `docs/OWNER_2_AKCEPTACE.md`, návod `docs/OWNER_2_NAVOD.md`.
+  Zásady telemetrie schválené 7. 12. 2026 (zveřejní se s nasazením telemetrie). Cloudflare: ruční
+  kroky majitele v `docs/OWNER_2_BEZPECNOST.md`. Podrobně v `docs/OWNER_2.md`.
+  - `[ ]` Později: audit změn nároků, předplatného a týmu zapisovat na serveru (v edge funkcích),
+    ne až z prohlížeče po akci (rozhodnutí majitele 8. 12. 2026: odloženo).
+  - `[ ]` Zapojit oznámení zákazníkům a feature flags do zákaznické aplikace (samostatné schválení).
 - `[x]` Stránka Předplatné v Nastavení (5. 9.): stav, konec zkušebního období,
   další platba, počet poboček, odkaz do Stripe Checkout a zákaznického portálu.
 

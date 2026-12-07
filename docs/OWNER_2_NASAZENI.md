@@ -78,6 +78,7 @@ Na pozor:
   do `main` až po kroku 1, `db push` ji odmítne jako „mimo pořadí“. Musí se
   přejmenovat na čas po `20261226110000`, nebo nasadit dřív. Koordinuje
   koordinační session.
+- PR [#102](https://github.com/alexpapillier-lab/jobi/pull/102) (`20261218125000_bez_truncate`, TRUNCATE plošně jen pro backend) má čas **před** Owner migracemi – nasadit dřív než krok 1, jinak ho přejmenovat.
 - Mezi kroky 1 a 3 neměnit názvy Owner migrací.
 
 ## 3. Edge funkce
