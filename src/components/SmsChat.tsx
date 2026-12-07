@@ -4,6 +4,7 @@ import { supabase, supabaseUrl, supabaseFetch } from "../lib/supabaseClient";
 import { getTypedSupabaseClient } from "../lib/typedSupabase";
 import { showToast } from "./Toast";
 import { novyKlicPozadavku } from "../lib/idempotence";
+import { oznacKonverzaciPrectenou, chatJeVidet, maNeprectenePrichozi, type KlientPrecteni } from "../lib/smsPrecteni";
 
 /** E.164 for Twilio. Czech: +420 + 9 digits (no leading 0). */
 function normalizeE164(phone: string): string {
@@ -95,6 +96,28 @@ export function SmsChat({
     messagesEndRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "end" });
   }, []);
 
+  /**
+   * Označí příchozí zprávy TÉTO konverzace jako přečtené (jiné konverzace
+   * zůstávají) a srovná je i v zobrazeném seznamu. Odznaky v menu, seznamu
+   * zakázek, detailu a SMS chatech se přepočítají přes událost ze smsPrecteni.
+   */
+  const oznacPrectene = useCallback(async (convId: string) => {
+    const client = getTypedSupabaseClient();
+    if (!client) return;
+    const r = await oznacKonverzaciPrectenou(client as unknown as KlientPrecteni, convId);
+    if (!r.ok) {
+      console.warn("[sms] označení přečtení:", r.chyba);
+      return;
+    }
+    const ted = new Date().toISOString();
+    setMessages((prev) =>
+      maNeprectenePrichozi(prev)
+        ? prev.map((m) => (m.direction === "inbound" && !m.read_at ? { ...m, read_at: ted } : m))
+        : prev
+    );
+    onInboundMarkedReadRef.current?.();
+  }, []);
+
   useEffect(() => {
     const client = getTypedSupabaseClient();
     if (!client || !serviceId) {
@@ -148,20 +171,15 @@ export function SmsChat({
           .order("sent_at", { ascending: true });
         if (!cancelled) setMessages((rows ?? []).map((r) => ({ ...r, direction: r.direction as "inbound" | "outbound", pending: false })));
 
-        const { error: readErr } = await client
-          .from("sms_messages")
-          .update({ read_at: new Date().toISOString() })
-          .eq("conversation_id", convId)
-          .is("read_at", null)
-          .eq("direction", "inbound");
-        if (!readErr) onInboundMarkedReadRef.current?.();
+        if (cancelled) return;
+        await oznacPrectene(convId);
       } else {
         if (!cancelled) setMessages([]);
       }
       if (!cancelled) setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [serviceId, phoneNorm, conversationIdProp]);
+  }, [serviceId, phoneNorm, conversationIdProp, oznacPrectene]);
 
   useEffect(() => {
     const client = getTypedSupabaseClient();
@@ -188,11 +206,34 @@ export function SmsChat({
             }];
           });
           scrollToBottom();
+          // Zpráva přišla do otevřeného chatu: obsluha ji má před očima, takže
+          // je přečtená. Dřív zůstala nepřečtená a odznak „1“ nezmizel.
+          if (row.direction === "inbound" && !row.read_at && chatJeVidet()) {
+            void oznacPrectene(conversationId);
+          }
         }
       )
       .subscribe();
     return () => { client.removeChannel(channel); };
-  }, [conversationId, scrollToBottom]);
+  }, [conversationId, scrollToBottom, oznacPrectene]);
+
+  // Zpráva, která přišla, když bylo okno na pozadí, se označí po návratu.
+  const messagesRef = useRef(messages);
+  useEffect(() => {
+    messagesRef.current = messages;
+  });
+  useEffect(() => {
+    if (!conversationId || typeof document === "undefined") return;
+    const poNavratu = () => {
+      if (chatJeVidet() && maNeprectenePrichozi(messagesRef.current)) void oznacPrectene(conversationId);
+    };
+    document.addEventListener("visibilitychange", poNavratu);
+    window.addEventListener("focus", poNavratu);
+    return () => {
+      document.removeEventListener("visibilitychange", poNavratu);
+      window.removeEventListener("focus", poNavratu);
+    };
+  }, [conversationId, oznacPrectene]);
 
   useEffect(() => {
     scrollToBottom(false);
@@ -204,13 +245,16 @@ export function SmsChat({
   const sendMessage = useCallback(async () => {
     const body = input.trim();
     if (!body || !active || !phoneNorm || sending || !supabase || rozbor.prilisDlouha) return;
+    // V chatu se hned ukáže to, co skutečně odejde (s podpisem a STOP) –
+    // server skládá text stejnou funkcí rozborSms a stejný text uloží.
+    const odejde = rozbor.text;
 
     setInput("");
     const tempId = `pending-${Date.now()}`;
     const optimistic: SmsMessage = {
       id: tempId,
       direction: "outbound",
-      body,
+      body: odejde,
       sent_at: new Date().toISOString(),
       read_at: null,
       pending: true,
@@ -277,7 +321,7 @@ export function SmsChat({
     } finally {
       setSending(false);
     }
-  }, [active, conversationId, input, phoneNorm, sending, serviceId, ticketId ?? null, scrollToBottom, rozbor.prilisDlouha]);
+  }, [active, conversationId, input, phoneNorm, sending, serviceId, ticketId ?? null, scrollToBottom, rozbor.prilisDlouha, rozbor.text]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -413,8 +457,17 @@ export function SmsChat({
             {rozbor.prilisDlouha
               ? `${hlaskaPrilisDlouha(rozbor)} Zpráva se neodešle.`
               : `${rozbor.znaku} znaků · ${rozbor.segmentu} SMS${rozbor.gsm7 ? "" : " (znaky mimo GSM – 70 na SMS)"}`}
-            {!rozbor.prilisDlouha && rozbor.doplnenaIdentifikace && ` · doplní se podpis „${nazevServisu}:“`}
-            {!rozbor.prilisDlouha && rozbor.doplnenoOdhlaseni && " · první zpráva: doplní se odhlášení STOP"}
+            {!rozbor.prilisDlouha && rozbor.doplnenaIdentifikace && ` · na konec se doplní podpis „- ${rozbor.podpis}“`}
+            {!rozbor.prilisDlouha && rozbor.doplnenoOdhlaseni && " · první zpráva: na konec se doplní odhlášení STOP"}
+          </div>
+        )}
+        {input.trim() && !rozbor.prilisDlouha && (rozbor.doplnenaIdentifikace || rozbor.doplnenoOdhlaseni) && (
+          <div
+            data-testid="sms-nahled-odeslani"
+            style={{ marginTop: 4, padding: "6px 8px", borderRadius: 8, border: "1px dashed var(--border)", background: "var(--panel-2)", fontSize: 12, color: "var(--text)", whiteSpace: "pre-wrap", wordBreak: "break-word" }}
+          >
+            <div style={{ fontSize: 11, color: "var(--muted)", fontWeight: 700, marginBottom: 2 }}>Odejde přesně takto</div>
+            {rozbor.text}
           </div>
         )}
       </div>
