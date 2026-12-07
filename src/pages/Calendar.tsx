@@ -4,6 +4,17 @@ import { Button, PageHeader, Segmented } from "../components/ui";
 import { showToast } from "../components/Toast";
 import { supabase } from "../lib/supabaseClient";
 import { fetchAllPages } from "../lib/fetchAllPages";
+import { SLOUPCE_SEZNAMU } from "../lib/sloupceZakazky";
+
+/*
+ * Kalendář jen zobrazuje a mění termín (update jediného sloupce), takže
+ * nepotřebuje celé řádky. Dřív `select *` u všech zakázek a reklamací:
+ * u 50 000 zakázek ~77 MB při každém otevření a po každé realtime změně.
+ * Zakázky: sada seznamu (pobočkový filtr, termín, text karty) + completed_at.
+ */
+const SLOUPCE_KALENDARE_ZAKAZKY = `${SLOUPCE_SEZNAMU},completed_at`;
+const SLOUPCE_KALENDARE_REKLAMACE =
+  "id,code,status,device_label,notes,customer_name,created_at,expected_completion_at,completed_at,converted_ticket_id,branch_id";
 import { maSeObnovit } from "../lib/obnovaKalendare";
 import { reportError } from "../lib/reportError";
 import { ulozNaPozdeji, jeTrvalaChyba } from "../lib/frontaZapisu";
@@ -199,7 +210,7 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
       try {
         const { data: tData, error: tErr } = await fetchAllPages((from, to) =>
           (supabase!.from("tickets") as any)
-            .select("*")
+            .select(SLOUPCE_KALENDARE_ZAKAZKY)
             .eq("service_id", activeServiceId)
             .is("deleted_at", null)
             .order("created_at", { ascending: false })
@@ -210,7 +221,7 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
 
         const { data: cData, error: cErr } = await fetchAllPages((from, to) =>
           (supabase!.from("warranty_claims") as any)
-            .select("*")
+            .select(SLOUPCE_KALENDARE_REKLAMACE)
             .eq("service_id", activeServiceId)
             .order("created_at", { ascending: false })
             .order("id", { ascending: false })

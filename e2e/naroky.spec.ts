@@ -100,9 +100,8 @@ test.describe("Vypršení přístupu", () => {
     await expect(page.getByRole("heading", { name: "Zkušební období skončilo" })).toBeVisible();
     // Zákazník musí vidět, co má dělat, a že o data nepřišel.
     await expect(page.getByText(/Zakázky, zákazníci i sklad zůstávají uložené/)).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Vybrat plán" }).or(page.getByRole("link", { name: "Napsat nám o plán" })),
-    ).toBeVisible();
+    // Cesta dál: objednávka tarifu fakturou (od 09bc1ca místo „Vybrat plán“).
+    await expect(page.getByRole("button", { name: /^Objednat tarif / })).toBeVisible();
     await expect(page.getByRole("button", { name: "Odhlásit se" })).toBeVisible();
     // Zamčeno znamená zamčeno: pod obrazovkou nesmí zůstat použitelná aplikace.
     await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toHaveCount(0);

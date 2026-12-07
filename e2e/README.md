@@ -264,3 +264,8 @@ a secret se přepíše – nic jiného na starém hesle nezávisí.
   drží ji test „zakázka bez čísla nesundá hledání“ (`hledani.spec.ts`). Zakázka
   bez čísla vzniká importem nebo veřejným API a filtr hledání na ní kdysi
   shodil celou stránku Zakázky.
+- **Noční úklid (`e2e_uklid`, cron 02:20 UTC)** maže jen data starší než 24 h
+  (ručně nejméně 6 h) a nesahá na nic, co začíná `FIXTURE` (zakázky podle
+  názvu nebo jména zákazníka, zákazníci podle jména). Když v servisu za
+  posledních 15 minut vznikla zakázka (běží E2E), úklid se přeskočí. Novou
+  trvalou fixturu proto pojmenujte `FIXTURE …`.
