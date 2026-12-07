@@ -1,4 +1,4 @@
--- Test migrace 20261210100000_rls_jednou_za_dotaz.sql: RLS po optimalizaci
+-- Test migrace 20261213090000_rls_jednou_za_dotaz.sql: RLS po optimalizaci
 -- pustí každého uživatele ke STEJNÝM řádkům jako původní pravidla.
 --   psql … -f supabase/tests/rls_jednou_za_dotaz.sql   (DB ze všech migrací)
 -- Vše v transakci s rollbackem – databázi to nezmění.

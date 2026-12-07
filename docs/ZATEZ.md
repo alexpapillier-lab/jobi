@@ -667,7 +667,7 @@ jen se secrets.
 | oblast | změna |
 |---|---|
 | Aktivní reklamace | prvních 20, „Zobrazit další“ po 50; všechny dál v záložce Reklamace |
-| RLS (migrace `20261210100000`, **nenasazená**) | `vypnute_servisy()` jednou za dotaz (InitPlan) ve všech politikách; rychlá cesta poboček `servisy_bez_omezeni_pobocek()` pro čtení tickets/claims/invoices. Co pravidla říkají, se nemění – test `supabase/tests/rls_jednou_za_dotaz.sql` (7 rolí × 3 tabulky + vypnutý servis) |
+| RLS (migrace `20261213090000`, **nenasazená**) | `vypnute_servisy()` jednou za dotaz (InitPlan) ve všech politikách; rychlá cesta poboček `servisy_bez_omezeni_pobocek()` pro čtení tickets/claims/invoices. Co pravidla říkají, se nemění – test `supabase/tests/rls_jednou_za_dotaz.sql` (7 rolí × 3 tabulky + vypnutý servis) |
 | Faktury | značení po splatnosti jen jednou na fakturu, nové načtení jen když se něco změnilo; seznam 100 + „Zobrazit další“ po 200 (filtry a hledání nad všemi) |
 | Kalendář | jen potřebné sloupce (sada seznamu + `completed_at`; u reklamací 11 sloupců) |
 | Seznam | řazení jen když pole seřazené není; cache formátovačů měny; SMS dotazy detailu souběžně |
