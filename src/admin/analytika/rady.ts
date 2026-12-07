@@ -90,3 +90,48 @@ export function obdobiAPredtim(hodnoty: readonly number[], n: number): { ted: nu
 export function aktivnichDni(hodnoty: readonly number[]): number {
   return hodnoty.filter((h) => h > 0).length;
 }
+
+/** Seskupení grafu. */
+export type Seskupeni = "den" | "tyden" | "mesic";
+export const NAZEV_SESKUPENI: Record<Seskupeni, string> = { den: "Dny", tyden: "Týdny", mesic: "Měsíce" };
+
+/** Jeden sloupec grafu: rozsah dnů (včetně) a součet; `castecny` = neúplný měsíc na okraji řady. */
+export type Bod = { od: string; do: string; hodnota: number; castecny?: boolean };
+
+/** Která seskupení dávají pro délku období smysl (aspoň 2 a nejvýš ~100 sloupců). */
+export function seskupeniProObdobi(dni: number): Seskupeni[] {
+  const out: Seskupeni[] = [];
+  if (dni <= 92) out.push("den");
+  if (dni >= 28) out.push("tyden");
+  if (dni >= 90) out.push("mesic");
+  return out;
+}
+
+/**
+ * Seskupí denní řadu do sloupců. Týdny jdou po 7 dnech od konce (poslední
+ * sloupec končí dneškem, stejně jako „posledních 7 dní“), měsíce podle
+ * kalendáře; první měsíc bývá neúplný a je označený.
+ */
+export function seskup(dny: readonly string[], hodnoty: readonly number[], po: Seskupeni): Bod[] {
+  if (po === "den") return dny.map((d, i) => ({ od: d, do: d, hodnota: hodnoty[i] }));
+  const out: Bod[] = [];
+  if (po === "tyden") {
+    for (let konec = dny.length; konec > 0; konec -= 7) {
+      const z = Math.max(0, konec - 7);
+      out.unshift({ od: dny[z], do: dny[konec - 1], hodnota: hodnoty.slice(z, konec).reduce((a, b) => a + b, 0), castecny: konec - z < 7 || undefined });
+    }
+    return out;
+  }
+  for (let i = 0; i < dny.length; i++) {
+    const m = dny[i].slice(0, 7);
+    const posl = out[out.length - 1];
+    if (posl && posl.od.slice(0, 7) === m) { posl.do = dny[i]; posl.hodnota += hodnoty[i]; }
+    else out.push({ od: dny[i], do: dny[i], hodnota: hodnoty[i] });
+  }
+  for (const b of out) {
+    const [r, mm] = b.od.split("-").map(Number);
+    const posledniDen = new Date(Date.UTC(r, mm, 0)).getUTCDate();
+    if (!b.od.endsWith("-01") || Number(b.do.slice(8)) !== posledniDen) b.castecny = true;
+  }
+  return out;
+}

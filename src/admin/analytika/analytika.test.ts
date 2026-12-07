@@ -132,3 +132,17 @@ describe("období v kalendářních dnech", () => {
     expect(radaZeDnu({ "2026-12-07": 2, "2026-12-01": 1 }, TED, 7).hodnoty).toEqual([1, 0, 0, 0, 0, 0, 2]);
   });
 });
+
+describe("seskupení grafu", () => {
+  it("dny, týdny od konce a kalendářní měsíce", async () => {
+    const { seskup, seskupeniProObdobi, radaZeDnu } = await import("./rady");
+    const r = radaZeDnu({ "2026-12-07": 2, "2026-12-01": 1, "2026-11-30": 4 }, TED, 10);
+    expect(seskup(r.dny, r.hodnoty, "den")).toHaveLength(10);
+    const t = seskup(r.dny, r.hodnoty, "tyden");
+    expect(t.map((b) => [b.od, b.do, b.hodnota, !!b.castecny])).toEqual([["2026-11-28", "2026-11-30", 4, true], ["2026-12-01", "2026-12-07", 3, false]]);
+    const m = seskup(r.dny, r.hodnoty, "mesic");
+    expect(m.map((b) => [b.od.slice(0, 7), b.hodnota, !!b.castecny])).toEqual([["2026-11", 4, true], ["2026-12", 3, true]]);
+    expect(seskupeniProObdobi(7)).toEqual(["den"]);
+    expect(seskupeniProObdobi(365)).toEqual(["tyden", "mesic"]);
+  });
+});

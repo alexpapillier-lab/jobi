@@ -72,15 +72,3 @@ export function Nabidka({ tlacitko, popis, children, nechOtevrene }: { tlacitko:
 
 export const TRI_TECKY = <Ikona><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></Ikona>;
 
-/** Sloupcový graf bez knihovny; hodnoty zleva nejstarší. */
-export function Sloupce({ hodnoty, popisky, mini }: { hodnoty: number[]; popisky?: [string, string]; mini?: boolean }) {
-  const max = Math.max(1, ...hodnoty);
-  const sloupce = hodnoty.map((h, i) => <i key={i} data-ted={!mini && i === hodnoty.length - 1 ? "" : undefined} style={{ height: `${Math.round((h / max) * 100)}%` }} title={mini ? undefined : String(h)} />);
-  if (mini) return <span className="ow-mini" aria-hidden="true">{sloupce}</span>;
-  return (
-    <>
-      <div className="ow-sloupce" role="img" aria-label={`Vývoj: ${hodnoty.join(", ")}`}>{sloupce}</div>
-      {popisky && <div className="ow-sloupce-osa"><span>{popisky[0]}</span><span>{popisky[1]}</span></div>}
-    </>
-  );
-}

@@ -476,3 +476,36 @@ a.ow-row:hover { background: var(--ow-hover); }
   .ow-ukol .ow-row-text { flex: 1 1 100%; }
   .ow-row.ow-ukol .ow-btn { display: inline-flex; margin-left: auto; }
 }
+
+/* ── Graf ─────────────────────────────────────────────────────────────── */
+.ow-graf { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; padding: 12px 14px 10px; }
+.ow-graf-osa-y { display: flex; flex-direction: column; justify-content: space-between; height: 120px; color: var(--ow-faint); font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; transform: translateY(-6px); }
+.ow-graf-plocha { position: relative; min-width: 0; }
+.ow-graf-mrizka { position: absolute; inset: 0 0 auto 0; height: 120px; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+.ow-graf-mrizka i { display: block; border-top: 1px dashed var(--ow-line-soft); }
+.ow-graf-mrizka i:last-child { border-top: 1px solid var(--ow-line); }
+.ow-graf-sloupce { position: relative; display: flex; align-items: flex-end; gap: 2px; height: 120px; }
+.ow-graf-sloupec { position: relative; flex: 1; height: 100%; display: flex; align-items: flex-end; outline: none; cursor: default; min-width: 2px; }
+.ow-graf-sloupec i { display: block; width: 100%; min-height: 0; border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--text) 30%, transparent); }
+.ow-graf-sloupec[data-ted] i { background: color-mix(in srgb, var(--text) 62%, transparent); }
+.ow-graf-sloupec i[data-castecny] { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--text) 32%, transparent) 0 3px, color-mix(in srgb, var(--text) 12%, transparent) 3px 6px); }
+.ow-graf-sloupec i[data-nula] { height: 1px !important; background: color-mix(in srgb, var(--text) 30%, transparent); }
+.ow-graf-sloupec b { position: absolute; left: 15%; right: 15%; height: 0; border-top: 2px solid var(--accent); pointer-events: none; }
+.ow-graf-sloupec[data-aktivni] { background: var(--ow-hover); }
+.ow-graf-sloupec[data-aktivni] i { background: var(--text); }
+.ow-graf-sloupec:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.ow-graf-osa-x { display: flex; gap: 2px; margin-top: 5px; color: var(--ow-faint); font-size: 11px; white-space: nowrap; }
+.ow-graf-osa-x span { flex: 1; min-width: 2px; overflow: visible; }
+.ow-graf-osa-x span:last-child { display: flex; justify-content: flex-end; }
+.ow-graf-tip { position: absolute; top: -4px; z-index: 3; display: grid; gap: 2px; min-width: 150px; padding: 7px 10px; border: 1px solid var(--ow-line); border-radius: 6px; background: linear-gradient(var(--ow-surface), var(--ow-surface)), var(--bg); box-shadow: 0 6px 18px rgb(0 0 0 / 0.12); pointer-events: none; transform: translateX(8px); }
+.ow-graf-tip[data-strana="vlevo"] { transform: translateX(calc(-100% - 8px)); }
+.ow-graf-tip small { color: var(--ow-dim); font-size: 11.5px; white-space: nowrap; }
+.ow-graf-tip strong { font-size: 16px; font-weight: 650; }
+.ow-graf-tip strong span { font-size: 12px; font-weight: 500; color: var(--ow-dim); }
+.ow-graf-legenda { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; color: var(--ow-dim); font-size: 11.5px; }
+.ow-graf-legenda span { display: inline-flex; align-items: center; gap: 5px; }
+.ow-graf-legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: color-mix(in srgb, var(--text) 30%, transparent); }
+.ow-graf-legenda i[data-druh="predtim"] { height: 0; border-top: 2px solid var(--accent); border-radius: 0; }
+.ow-graf-legenda i[data-druh="castecny"] { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--text) 32%, transparent) 0 3px, color-mix(in srgb, var(--text) 12%, transparent) 3px 6px); }
+.ow-box > .ow-definice { margin: 0; padding: 9px 14px 11px; border-top: 1px solid var(--ow-line-soft); font-size: 12.5px; }
+.ow-box > .ow-definice p { margin: 6px 0 0; max-width: 70ch; }

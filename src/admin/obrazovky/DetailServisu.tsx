@@ -8,12 +8,13 @@ import { ZALOZKY_SERVISU, sestavHash, type Cesta } from "../smerovani";
 import { AnalytikaServisu } from "./AnalytikaServisu";
 import { jeDemo } from "../demoRezim";
 import { useAnalytikaServisu } from "../analytika/hooky";
-import { obdobiAPredtim, poTydnech, radaZeDnu } from "../analytika/rady";
+import { obdobiAPredtim, radaZeDnu, seskup } from "../analytika/rady";
 import { signalyDetailu } from "../analytika/signaly";
 import type { Kontext } from "../analytika/zdroj";
 import { useDetailServisu, type AdminData, type DetailData } from "../data";
 import { cislo, datum, kc, predCasem, zmena } from "../format";
-import { Kpi, Nabidka, Prazdno, Skelet, Sloupce, Stav, TRI_TECKY } from "../ui";
+import { Kpi, Nabidka, Prazdno, Skelet, Stav, TRI_TECKY } from "../ui";
+import { Graf } from "../Graf";
 import { useZapisPlatby } from "../finance/kontext";
 import { sousede } from "../seznamServisu";
 
@@ -124,7 +125,7 @@ function Souhrn({ id, s, data, kontext, d }: { id: string; s: SouhrnServisu; dat
   const an = useAnalytikaServisu(id, 90, kontext, !!data.nacteno);
   const zal = an.data?.zalozene ?? null;
   // Posledních 91 pražských kalendářních dnů včetně dneška (stejně jako seznam a analytika).
-  const rada91 = useMemo(() => (zal?.uplne ? radaZeDnu(zal.dny, ted, 91).hodnoty : null), [zal, ted]);
+  const rada91 = useMemo(() => (zal?.uplne ? radaZeDnu(zal.dny, ted, 91) : null), [zal, ted]);
   const anNacitam = !an.data && !an.chyba;
   const signaly = useMemo(() => (an.data ? signalyDetailu(s, an.data, { clenu: s.clenu, sms: d.spotreba ? { segmenty: d.spotreba.smsSegmenty, limit: d.spotreba.smsLimit } : null }, ted).filter((g) => g.akce) : []), [an.data, s, d.spotreba, ted]);
   const naroky = data.naroky.filter((n) => n.service_id === id && platnyNarok(n, ted));
@@ -133,7 +134,7 @@ function Souhrn({ id, s, data, kontext, d }: { id: string; s: SouhrnServisu; dat
   const chyby = useMemo(() => seskupChyby(data.chyby.filter((ch) => ch.service_id === id), ted), [data.chyby, id, ted]);
   const platba = data.platby.find((p) => p.serviceId === id);
 
-  const pocet = (dni: number) => (rada91 ? obdobiAPredtim(rada91, dni).ted : null);
+  const pocet = (dni: number) => (rada91 ? obdobiAPredtim(rada91.hodnoty, dni).ted : null);
   const z7 = pocet(7), z30 = pocet(30), z90 = pocet(90);
   const t30 = zmena(s.zakazky30 ?? 0, s.zakazkyPred30);
   const mesice = useMemo(() => Array.from({ length: 12 }, (_, i) => { const m = new Date(ted.getFullYear(), ted.getMonth() - 11 + i, 1); return { obdobi: obdobiZData(m), nazev: m.toLocaleDateString("cs-CZ", { month: "short" }) }; }), [ted]);
@@ -172,7 +173,7 @@ function Souhrn({ id, s, data, kontext, d }: { id: string; s: SouhrnServisu; dat
             : zal && !zal.uplne ? <Prazdno nadpis="Neúplná data">Zakázek je víc, než prohlížeč načte; čísla se neukazují (nutná serverová agregace).</Prazdno>
             : !rada91 ? <Prazdno nadpis="Aktivita není k dispozici">Zakázky servisu se nepodařilo načíst.</Prazdno>
             : pocet(91) === 0 ? <Prazdno nadpis="Žádná zakázka za 90 dní">Servis za poslední tři měsíce nezaložil žádnou zakázku.</Prazdno>
-            : <div style={{ paddingTop: 14 }}><Sloupce hodnoty={poTydnech(rada91)} popisky={["před 13 týdny", "tento týden"]} /></div>}
+            : <Graf body={seskup(rada91.dny, rada91.hodnoty, "tyden")} jednotka={(n) => n === 1 ? "nová zakázka" : n >= 2 && n <= 4 ? "nové zakázky" : "nových zakázek"} />}
           <dl className="ow-fakta" style={{ borderTop: "1px solid var(--ow-line-soft)" }}>
             <div><dt>Stav</dt><dd><Stav ton={TON_AKTIVITY[s.aktivita]}>{NAZEV_AKTIVITY[s.aktivita]}</Stav></dd></div>
             <div><dt>Poslední zakázka</dt><dd>{zal?.posledni ? predCasem(zal.posledni, ted) : rada91 ? "žádná" : "–"}</dd></div>

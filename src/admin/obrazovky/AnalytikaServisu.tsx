@@ -6,10 +6,11 @@ import { Fragment, useMemo, useState } from "react";
 import type { SouhrnServisu } from "../prehled";
 import { nastavParametry, type Cesta } from "../smerovani";
 import { cislo, datum, predCasem, zmena } from "../format";
-import { Kpi, Neni, Prazdno, Skelet, Sloupce, Stav } from "../ui";
+import { Kpi, Neni, Prazdno, Skelet, Stav } from "../ui";
+import { Graf } from "../Graf";
 import type { AdminData } from "../data";
 import { useAnalytikaServisu } from "../analytika/hooky";
-import { NAZEV_OBDOBI, OBDOBI, aktivnichDni, denPraha, jeObdobi, radaZeDnu, obdobiAPredtim, poTydnech, type Obdobi } from "../analytika/rady";
+import { NAZEV_OBDOBI, NAZEV_SESKUPENI, OBDOBI, aktivnichDni, denPraha, jeObdobi, radaZeDnu, obdobiAPredtim, seskup, seskupeniProObdobi, type Obdobi, type Seskupeni } from "../analytika/rady";
 import { NAZEV_STAVU, tvar, type FunkceServisu, type StavFunkce } from "../analytika/funkce";
 import { chybiVNastaveni, fazeCyklu, krokyCyklu } from "../analytika/cyklus";
 import { NAZEV_OBLASTI, celkovyStav, signalyDetailu } from "../analytika/signaly";
@@ -94,8 +95,16 @@ function Obsah({ id, s, data, a, obdobi, metrika, cesta, ted, otevrena, setOtevr
   const vyber = (m: Metrika) => nastavParametry(cesta, { metrika: m === "zalozene" ? null : m });
 
   const graf = metrika === "ukony" ? uk : metrika === "dokoncene" ? dok : zal;
-  const grafHodnoty = graf ? (metrika === "ukony" ? graf.hodnoty : graf.hodnoty.slice(-obdobi)) : null;
-  const sloupce = grafHodnoty ? (obdobi === 365 ? poTydnech(grafHodnoty) : grafHodnoty) : null;
+  const moznosti = seskupeniProObdobi(obdobi);
+  const po: Seskupeni = moznosti.includes(cesta.parametry?.po as Seskupeni) ? (cesta.parametry!.po as Seskupeni) : obdobi === 365 ? "mesic" : obdobi === 90 ? "tyden" : "den";
+  const body = graf ? seskup(graf.dny.slice(-obdobi), graf.hodnoty.slice(-obdobi), po) : null;
+  // Předchozí stejně dlouhé období (jen u řad, které ho mají načtené); úkony se načítají jen za období.
+  const predtimBody = graf && metrika !== "ukony" && graf.dny.length >= 2 * obdobi
+    ? seskup(graf.dny.slice(-2 * obdobi, -obdobi), graf.hodnoty.slice(-2 * obdobi, -obdobi), po) : null;
+  const predtim = predtimBody && body && predtimBody.length === body.length ? predtimBody.map((b) => b.hodnota) : null;
+  const soucet = body ? body.reduce((x, b) => x + b.hodnota, 0) : null;
+  const soucetPred = predtimBody ? predtimBody.reduce((x, b) => x + b.hodnota, 0) : null;
+  const jednotkaGrafu = (n: number) => tvar(n, metrika === "ukony" ? ["úkon", "úkony", "úkonů"] : metrika === "dokoncene" ? ["dokončená zakázka", "dokončené zakázky", "dokončených zakázek"] : ["zakázka", "zakázky", "zakázek"]);
 
   return (
     <>
@@ -120,19 +129,26 @@ function Obsah({ id, s, data, a, obdobi, metrika, cesta, ted, otevrena, setOtevr
             <div className="ow-segment" data-maly role="group" aria-label="Metrika grafu">
               {(Object.keys(METRIKY) as Metrika[]).map((m) => <button key={m} type="button" aria-pressed={metrika === m} onClick={() => vyber(m)}>{METRIKY[m]}</button>)}
             </div>
-            <span>{obdobi === 365 ? "po týdnech" : "po dnech"}, {NAZEV_OBDOBI[obdobi]}</span>
+            {moznosti.length > 1 && (
+              <div className="ow-segment" data-maly role="group" aria-label="Seskupení grafu" style={{ marginLeft: "auto" }}>
+                {moznosti.map((m) => <button key={m} type="button" aria-pressed={po === m} onClick={() => nastavParametry(cesta, { po: m })}>{NAZEV_SESKUPENI[m]}</button>)}
+              </div>
+            )}
           </div>
           {nacitam ? <div style={{ padding: 14 }}><Skelet sirka={420} /></div>
-            : !graf ? <Prazdno nadpis="Data nejsou k dispozici">Zdroj se nepodařilo načíst.</Prazdno>
+            : !graf ? <Prazdno nadpis="Data nejsou k dispozici">Zdroj se nepodařilo načíst. Chybějící data nejsou nula – graf se proto nekreslí.</Prazdno>
             : !graf.uplne ? <Prazdno nadpis="Neúplná data">{neuplne}</Prazdno>
-            : sloupce!.every((h) => h === 0) ? <Prazdno nadpis="Nulová aktivita">Za {NAZEV_OBDOBI[obdobi]} žádný záznam. To je doložená nula, ne chybějící data.</Prazdno>
-            : <div style={{ paddingTop: 14 }}><Sloupce hodnoty={sloupce!} popisky={[obdobi === 365 ? "před rokem" : `před ${obdobi} dny`, "dnes"]} /></div>}
+            : soucet === 0 && !soucetPred ? <Prazdno nadpis="Nulová aktivita">Za {NAZEV_OBDOBI[obdobi]} žádný záznam. To je doložená nula, ne chybějící data.</Prazdno>
+            : <Graf body={body!} predtim={predtim} jednotka={jednotkaGrafu} mesicne={po === "mesic"} popisPredtim="předchozí období" />}
           <dl className="ow-fakta" style={{ borderTop: "1px solid var(--ow-line-soft)" }}>
-            <div><dt>Definice</dt><dd style={{ textAlign: "right", maxWidth: 420 }}>{metrika === "zalozene" ? "Zakázky založené v daný den." : metrika === "dokoncene" ? "Zakázky dokončené v daný den." : "Záznamy v historii zakázek (vytvoření, změny, smazání) – bez úkonů majitele Jobi."}</dd></div>
-            <div><dt>Zdroj</dt><dd className="ow-mono">{metrika === "ukony" ? "ticket_history.created_at" : metrika === "dokoncene" ? "tickets.completed_at" : "tickets.created_at"}</dd></div>
+            <div><dt>Součet za {NAZEV_OBDOBI[obdobi]}</dt><dd className="ow-num">{soucet !== null && graf?.uplne ? cislo(soucet) : "–"}{soucetPred !== null && soucet !== null && graf?.uplne && <> · předtím {cislo(soucetPred)} {(() => { const z = zmena(soucet, soucetPred); return z ? <span className="ow-trend" data-smer={z.smer}>{z.text}</span> : null; })()}</>}</dd></div>
             <div><dt>Úplnost</dt><dd>{graf ? (graf.uplne ? "úplná (načteno vše za období)" : "neúplná") : "–"}</dd></div>
-            <div><dt>Součet v období</dt><dd className="ow-num">{sloupce ? cislo(sloupce.reduce((x, y) => x + y, 0)) : "–"}</dd></div>
           </dl>
+          <details className="ow-definice">
+            <summary>Definice a zdroj</summary>
+            <p>{metrika === "zalozene" ? "Zakázky založené v daný den (pražský čas), bez ukázkových a smazaných." : metrika === "dokoncene" ? "Zakázky s časem dokončení v daný den (pražský čas)." : "Záznamy v historii zakázek (vytvoření, změny, smazání) – bez úkonů majitele Jobi."} Sloupec bez záznamu je skutečná nula; když data chybí, graf se nekreslí vůbec. Týdny jdou po 7 dnech od dneška, měsíce podle kalendáře; neúplný týden nebo měsíc je šrafovaný.{predtim ? " Modrá čárka = stejný sloupec v předchozím stejně dlouhém období." : ""}</p>
+            <p>Zdroj: <span className="ow-mono">{metrika === "ukony" ? "ticket_history.created_at" : metrika === "dokoncene" ? "tickets.completed_at" : "tickets.created_at"}</span>{a?.zdroj === "server" ? " (serverová agregace)" : ""}.</p>
+          </details>
         </section>
 
         <section className="ow-box" style={{ gridColumn: "span 4" }}>
