@@ -148,13 +148,22 @@ function Prehled({ v, obdobi, dnes, cesta, nacitam }: { v: Vstup | null; obdobi:
           poznamka={s ? `${kc(s.uhrazeno)} uhrazeno · zbývá ${kc(s.zbyva)}` : null} />
         <Kpi nazev="Přijato v období" nacitam={ladimNacitani} hodnota={cash ? kc(cash.celkem) : "–"} napoveda="Peníze, které skutečně přišly ve zvoleném období – bez ohledu na to, ke kterému měsíci patří. Úhrada faktury se počítá jednou (zrcadlový řádek v evidenci se vynechá), použití kreditu není příjem."
           poznamka={cash ? `${cislo(cash.pocet)} plateb${cash.faktury ? ` · ${kc(cash.faktury)} k fakturám` : ""}` : null} />
-        <Kpi nazev="Po splatnosti" nacitam={ladimNacitani} hodnota={k ? <span data-ton={k.poSplatnosti.pocet ? "problem" : undefined}>{kc(k.poSplatnosti.castka)}</span> : "–"} napoveda="K dnešku, za posledních 12 měsíců: nezaplacené povinnosti víc než 3 dny po dni platby (faktury po dni splatnosti), u částečných zbývající část."
+        <Kpi nazev="Po splatnosti" nacitam={ladimNacitani} hodnota={k ? <span data-ton={k.poSplatnosti.pocet ? "problem" : undefined}>{kc(k.poSplatnosti.castka)}</span> : "–"} napoveda="K dnešku, za posledních 12 měsíců – bez ohledu na zvolené období: nezaplacené povinnosti víc než 3 dny po dni platby (faktury po dni splatnosti), u částečných zbývající část. Nahlášené „Zaplaceno“ je zvlášť v K ověření. Stejnou definici používá Ekonomika."
           poznamka={k ? `${cislo(k.poSplatnosti.pocet)} ${k.poSplatnosti.pocet === 1 ? "položka" : "položek"} · k dnešku` : null} />
         <Kpi nazev="K ověření" nacitam={ladimNacitani} hodnota={k ? kc(k.kOvereni.castka) : "–"} napoveda="Servis klikl „Zaplaceno“, ale platba ještě není zapsaná. Nahlášení není přijatá platba – ověřte ji v bance."
           poznamka={k ? `${cislo(k.kOvereni.pocet)} nahlášení · k dnešku` : null} />
         <Kpi nazev="Míra inkasa" nacitam={ladimNacitani} neni={s && s.miraInkasa === null ? "Nic splatného" : null} hodnota={s?.miraInkasa != null ? `${Math.round(s.miraInkasa * 100)} %` : "–"}
-          napoveda="Uhrazeno ÷ očekáváno u povinností období, které už jsou splatné nebo předem uhrazené. Budoucí nezaplacené dny platby se nepočítají." poznamka={k ? `brzy splatné ${kc(k.brzy.castka)} (7 dní)` : null} />
+          napoveda="Uhrazeno ÷ očekáváno jen u povinností období, které už jsou splatné (nebo předem uhrazené). Proto se nerovná Přijato ÷ Očekáváno: Očekáváno zahrnuje i ještě nesplatné dny platby a Přijato je peněžní tok podle data příchodu peněz (může obsahovat platby za jiné měsíce)."
+          poznamka={s && s.miraInkasa !== null ? `${kc(s.inkaso.uhrazeno)} z ${kc(s.inkaso.ocekavano)} splatných` : k ? `brzy splatné ${kc(k.brzy.castka)} (7 dní)` : null} />
       </div>
+      {s && cash && !ladimNacitani && (
+        <p className="ow-rovnice" aria-label="Jak spolu čísla souvisí">
+          <span><b>Očekáváno</b> {kc(s.ocekavano)} = uhrazeno {kc(s.uhrazeno)} + zbývá {kc(s.zbyva)}</span>
+          <span><b>Míra inkasa</b> počítá jen splatné: {kc(s.inkaso.uhrazeno)} ÷ {kc(s.inkaso.ocekavano)}{s.inkaso.nesplatnych ? ` (${cislo(s.inkaso.nesplatnych)} ${s.inkaso.nesplatnych === 1 ? "povinnost ještě není splatná" : "povinností ještě není splatných"})` : ""}</span>
+          <span><b>Přijato</b> {kc(cash.celkem)} jsou peníze podle data příchodu{Math.abs(cash.celkem - s.uhrazeno) >= 1 ? " – liší se od „uhrazeno“, protože zahrnuje platby předem či pozdě za jiné měsíce" : ""}</span>
+          <span><b>Po splatnosti</b> je k dnešku za 12 měsíců – nezávisí na zvoleném období</span>
+        </p>
+      )}
 
       <div className="ow-lista">
         <div className="ow-chips" role="group" aria-label="Rychlé pohledy">
@@ -184,8 +193,8 @@ function Prehled({ v, obdobi, dnes, cesta, nacitam }: { v: Vstup | null; obdobi:
                   <td className="ow-num" data-desktop>{x.zaplacenoAt ? datum(x.zaplacenoAt) : x.nahlasenoAt ? <span className="ow-dim">nahlášeno {datum(x.nahlasenoAt)}</span> : "–"}</td>
                   <td><Stav ton={TON_POVINNOSTI[x.stav]}>{POPIS_POVINNOSTI[x.stav]}{x.dniPo && x.zbyva > 0 ? ` · ${x.dniPo} d` : ""}</Stav></td>
                   <td data-desktop>{x.faktura ? <a href={sestavHash({ sekce: "penize", cast: "faktury", parametry: { q: x.faktura.cislo, rok: x.obdobi.slice(0, 4) } })} onClick={(e) => e.stopPropagation()} title="Faktura Jobi → servis">{x.faktura.cislo}</a> : <span className="ow-dim">evidence</span>}</td>
-                  <td className="ow-r">{x.zbyva > 0 ? <button type="button" className="ow-btn" data-maly data-hlavni={x.stav === "k_overeni" ? "" : undefined} onClick={(e) => { e.stopPropagation(); otevri({ serviceId: x.serviceId, obdobi: x.obdobi }); }}>Zapsat platbu</button>
-                    : x.evidence && !x.evidence.poznamka?.startsWith("Faktura ") ? <button type="button" className="ow-btn" data-maly data-tichy title="Opravit nebo zrušit zapsanou platbu s důvodem (zůstane v historii)" onClick={(e) => { e.stopPropagation(); otevri({ serviceId: x.serviceId, obdobi: x.obdobi }); }}>Opravit</button> : null}</td>
+                  <td className="ow-r">{x.zbyva > 0 ? <button type="button" className="ow-btn" data-maly data-hlavni={x.stav === "k_overeni" ? "" : undefined} onClick={(e) => { e.stopPropagation(); otevri({ serviceId: x.serviceId, obdobi: x.obdobi, fakturaId: x.faktura?.id }); }}>Zapsat platbu</button>
+                    : x.evidence && !x.evidence.poznamka?.startsWith("Faktura ") ? <button type="button" className="ow-btn" data-maly data-tichy title="Opravit nebo zrušit zapsanou platbu s důvodem (zůstane v historii)" onClick={(e) => { e.stopPropagation(); otevri({ serviceId: x.serviceId, obdobi: x.obdobi, fakturaId: x.faktura?.id }); }}>Opravit</button> : null}</td>
                 </tr>
               ))}
           </tbody>
@@ -236,11 +245,11 @@ function RocniHistorie({ v, rok, dnes, cesta }: { v: Vstup | null; rok: number; 
   const souhrn = radky?.reduce((a, r) => ({ ocekavano: a.ocekavano + r.ocekavano, uhrazeno: a.uhrazeno + r.uhrazeno }), { ocekavano: 0, uhrazeno: 0 });
 
   const bunka = (p: Povinnost[] | undefined, m: Mesic, servis: string): ReactNode => {
-    const x = p?.[0];
+    const x = p?.find((y) => y.zbyva > 0) ?? p?.[0];
     if (!x) return <td key={m} />;
     const vic = p!.length > 1 ? ` (+${p!.length - 1} další doklad)` : "";
     const popis = `${nazevMesice(m)}: ${POPIS_POVINNOSTI[x.stav]}${x.ocekavano !== null ? ` · očekáváno ${kc(x.ocekavano)}, uhrazeno ${kc(x.uhrazeno)}` : ""}${x.splatnost ? ` · splatnost ${datum(x.splatnost)}` : ""}. ${x.duvod}${vic}`;
-    const klik = x.zbyva > 0 ? () => otevri({ serviceId: servis, obdobi: m }) : () => nastavParametry(cesta, { z: null, o: m, q: x.nazev, p: null });
+    const klik = x.zbyva > 0 ? () => otevri({ serviceId: servis, obdobi: m, fakturaId: x.faktura?.id }) : () => nastavParametry(cesta, { z: null, o: m, q: x.nazev, p: null });
     return (
       <td key={m} className="ow-bunka-obal">
         <button type="button" className="ow-bunka" data-stav={x.stav} data-budouci={m > tento ? "" : undefined} title={popis} aria-label={popis} onClick={klik} disabled={x.stav === "bez_povinnosti"}>
@@ -314,7 +323,7 @@ function Pohledavky({ v, dnes, data }: { v: Vstup | null; dnes: Date; data: Admi
       <div className="ow-kpis">
         {(Object.keys(POPIS_KOSE) as Kos[]).map((k) => (
           <Kpi key={k} nazev={POPIS_KOSE[k]} nacitam={!kose} hodnota={kose ? <span data-ton={k === "nad_30" && kose[k].pocet ? "problem" : undefined}>{kc(kose[k].castka)}</span> : "–"}
-            napoveda={k === "do_splatnosti" ? "Otevřené povinnosti, jejichž splatnost ještě nenastala." : `Otevřené povinnosti ${POPIS_KOSE[k]} po dni splatnosti (k dnešku, posledních 12 měsíců).`}
+            napoveda={k === "do_splatnosti" ? "Otevřené povinnosti, jejichž splatnost ještě nenastala." : `Otevřené povinnosti ${POPIS_KOSE[k]} po dni splatnosti (k dnešku, posledních 12 měsíců). Stáří se počítá od dne splatnosti bez 3denní tolerance a včetně nahlášených k ověření – součet košů proto může být vyšší než „Po splatnosti“ v Přehledu.`}
             poznamka={kose ? `${cislo(kose[k].pocet)} položek` : null} />
         ))}
       </div>
@@ -339,7 +348,7 @@ function Pohledavky({ v, dnes, data }: { v: Vstup | null; dnes: Date; data: Admi
                     <td className="ow-r ow-num">{kc(dluh)}</td>
                     <td className="ow-r ow-num">{nejstarsi > 0 ? `${nejstarsi} dní po` : "před splatností"}</td>
                     <td data-desktop title={s.mor.podleZapisu ? "U ruční evidence se počítá podle data zápisu platby." : undefined}>{s.mor.vcas + s.mor.pozde === 0 ? <span className="ow-dim">bez zaplacené historie</span> : `${s.mor.vcas}× včas, ${s.mor.pozde}× pozdě${s.mor.podleZapisu ? "*" : ""}`}</td>
-                    <td className="ow-r"><button type="button" className="ow-btn" data-maly onClick={() => otevri({ serviceId: s.id, obdobi: s.otevrene[0].obdobi })}>Zapsat platbu</button></td>
+                    <td className="ow-r"><button type="button" className="ow-btn" data-maly onClick={() => otevri({ serviceId: s.id, obdobi: s.otevrene[0].obdobi, fakturaId: s.otevrene[0].faktura?.id })}>Zapsat platbu</button></td>
                   </tr>
                 );
               })}

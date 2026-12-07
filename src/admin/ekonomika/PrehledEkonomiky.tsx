@@ -4,7 +4,7 @@ import type { AdminData } from "../data";
 import { cisla, type SouhrnServisu } from "../prehled";
 import { kc } from "../format";
 import { nastavParametry, sestavHash, type Cesta } from "../smerovani";
-import { posunMesic, sestavPovinnosti } from "../finance/model";
+import { posunMesic, sestavPovinnosti, souhrnPovinnosti } from "../finance/model";
 import { Skelet } from "../ui";
 import { obdobiPlateb, odkazEk } from "./odkazy";
 import { mesiceMezi, nazevMesice, posledniKurzy, prekroceniRozpoctu, uplnostVysledku, vyhledPravidelnych, type Obdobi } from "./model";
@@ -29,6 +29,12 @@ export function PrehledEkonomiky({ data, souhrny, cesta, o, pred, stav }: { data
     const int = interniServisy(fin.data, data);
     return sestavPovinnosti(fin.data, [posunMesic(tento, 1)], dnes).filter((p) => !int.has(p.serviceId) && p.stav !== "bez_povinnosti").reduce((s, p) => s + (p.ocekavano ?? 0), 0);
   }, [fin.data, data, tento, dnes]);
+  // Po splatnosti: stejné číslo i rozsah jako Platby → Po splatnosti (k dnešku, posledních 12 měsíců).
+  const poSplatnosti = useMemo(() => {
+    if (!fin.data) return null;
+    const pov = sestavPovinnosti(fin.data, mesiceMezi(posunMesic(tento, -12), tento), dnes);
+    return souhrnPovinnosti(pov, dnes).poSplatnosti;
+  }, [fin.data, tento, dnes]);
   const vyhled = useMemo(() => (ek.data ? vyhledPravidelnych(ek.data.pravidelne, ek.data.naklady, mesiceMezi(tento, posunMesic(tento, 2)), posledniKurzy(ek.data.naklady)) : null), [ek.data, tento]);
   const prekroceni = useMemo(() => (ek.data ? prekroceniRozpoctu(ek.data.kategorie, ek.data.naklady, tento) : []), [ek.data, tento]);
   const nacitam = !v;
@@ -55,7 +61,7 @@ export function PrehledEkonomiky({ data, souhrny, cesta, o, pred, stav }: { data
     for (const x of prekroceni) upozorneni.push({ ton: "problem", text: `${x.kategorie.nazev}: ${nazevMesice(tento)} ${kc(x.skutecnost)} z limitu ${kc(x.limit)} (+${kc(x.skutecnost - x.limit)}).`, akce: { text: "Zobrazit", href: odkazEk("naklady", { druh: "mesic", od: tento, do: tento, nazev: "" }, { kat: x.kategorie.id }) } });
     const ceka = v.provize.externi.cekaNaZaplaceni;
     if (ceka > 0) upozorneni.push({ ton: "klid", text: `Vyúčtované provize čekají na doložení příjmu: ${kc(ceka)}. Značka „vyplaceno“ ve vyúčtování příjmem není.`, akce: { text: "Doložit", onClick: () => document.getElementById("ek-provize")?.scrollIntoView({ behavior: "smooth", block: "start" }) } });
-    if (v.prehled.pohledavky.pocet) upozorneni.push({ ton: "pozor", text: `Pohledávky po splatnosti v období: ${kc(v.prehled.pohledavky.castka)} (${v.prehled.pohledavky.pocet}×).`, akce: { text: "Platby", href: sestavHash({ sekce: "penize", cast: "platby", parametry: { p: "po_splatnosti", o: obdobiPlateb(v.oMan) } }) } });
+    if (poSplatnosti?.pocet) upozorneni.push({ ton: "pozor", text: `Po splatnosti k dnešku (posledních 12 měsíců): ${kc(poSplatnosti.castka)} (${poSplatnosti.pocet}×) – stejné číslo jako v Platbách.`, akce: { text: "Pohledávky", href: sestavHash({ sekce: "penize", cast: "platby", parametry: { z: "pohledavky" } }) } });
   }
 
   const prijmyStr = v ? (pohled === "penezni"
@@ -120,7 +126,8 @@ export function PrehledEkonomiky({ data, souhrny, cesta, o, pred, stav }: { data
         <Mini nazev="ARR" hodnota={c.mrr !== null ? kc(c.mrr * 12) : null} neni={c.mrr === null ? "Nedostupné" : null} href={odkazEk("saas", o)} />
         <Mini nazev="ARPA" hodnota={arpa !== null ? kc(arpa) : null} neni={arpa === null ? "–" : null} info={<Info nadpis="ARPA"><p>Průměrný měsíční příjem z předplatného na platící servis (MRR ÷ počet platících).</p></Info>} />
         <Mini nazev={`Očekáváno ${nazevMesice(posunMesic(tento, 1)).split(" ")[0]}`} hodnota={pristi !== null ? kc(pristi) : null} neni={pristi === null ? "…" : null} href={sestavHash({ sekce: "penize", cast: "platby", parametry: { o: posunMesic(tento, 1) } })} info={<Info nadpis="Očekávaný pravidelný příjem"><p>Předepsané předplatné příštího měsíce (faktury a ceny), bez interních servisů. Nejsou to přijaté peníze.</p></Info>} />
-        <Mini nazev="Pohledávky po splatnosti" hodnota={v ? kc(v.prehled.pohledavky.castka) : null} neni={!v ? "…" : null} href={sestavHash({ sekce: "penize", cast: "platby", parametry: { p: "po_splatnosti" } })} />
+        <Mini nazev="Po splatnosti · k dnešku" hodnota={poSplatnosti ? kc(poSplatnosti.castka) : null} neni={!poSplatnosti ? "…" : null} href={sestavHash({ sekce: "penize", cast: "platby", parametry: { z: "pohledavky" } })}
+          info={<Info nadpis="Po splatnosti"><p>K dnešku za posledních 12 měsíců, bez ohledu na zvolené období – stejná definice i číslo jako Platby → Po splatnosti (ruční evidence po 3denní toleranci, faktury den po splatnosti, nahlášené „Zaplaceno“ zvlášť).</p></Info>} />
         <Mini nazev="Náklady k úhradě" hodnota={n ? kc(n.kUhrade.castka) : null} neni={!n ? "…" : null} href={odkazEk("naklady", o, { f: "k_uhrade" })} />
       </div>
 

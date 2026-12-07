@@ -245,7 +245,16 @@ export type Souhrn = {
   brzy: { castka: number; pocet: number };
   /** Uhrazeno / očekáváno u povinností, které už jsou splatné nebo už (i předem) uhrazené; null = nic takového. */
   miraInkasa: number | null;
+  /** Základ míry inkasa (jen splatné nebo předem uhrazené povinnosti) – kvůli vysvětlení v UI. */
+  inkaso: { ocekavano: number; uhrazeno: number; nesplatnych: number };
 };
+
+/**
+ * Jediná definice „po splatnosti“ pro Platby, Pohledávky (KPI) i Ekonomiku: nezaplacená
+ * povinnost po splatnosti (u ruční evidence po 3denní toleranci), nebo částečně zaplacená
+ * po splatnosti. Nahlášené „Zaplaceno“ (k ověření) sem nepatří – čeká na ověření v bance.
+ */
+export const jePoSplatnosti = (x: Povinnost) => x.zbyva > 0 && (x.stav === "po_splatnosti" || (x.stav === "castecne" && (x.dniPo ?? 0) > 0));
 
 /** KPI z povinností období. Očekáváno zahrnuje i budoucí měsíce období (výhled); míra inkasa jen splatné. */
 export function souhrnPovinnosti(p: readonly Povinnost[], dnes: Date): Souhrn {
@@ -255,7 +264,7 @@ export function souhrnPovinnosti(p: readonly Povinnost[], dnes: Date): Souhrn {
   const sum = (a: readonly Povinnost[], f: (x: Povinnost) => number) => a.reduce((s, x) => s + f(x), 0);
   // Míra inkasa: splatné povinnosti + ty, které už někdo zaplatil předem (jinak by placení předem snižovalo míru).
   const splatne = platne.filter((x) => (x.splatnost !== null && x.splatnost <= dnesIso) || x.uhrazeno > 0);
-  const po = platne.filter((x) => x.stav === "po_splatnosti" || (x.stav === "castecne" && (x.dniPo ?? 0) > 0));
+  const po = platne.filter(jePoSplatnosti);
   const ov = platne.filter((x) => x.stav === "k_overeni");
   const brzy = platne.filter((x) => x.stav === "ceka_splatnost" && x.splatnost !== null && x.splatnost >= dnesIso && x.splatnost <= zaTyden);
   const ocSplatne = sum(splatne, (x) => x.ocekavano ?? 0);
@@ -267,6 +276,7 @@ export function souhrnPovinnosti(p: readonly Povinnost[], dnes: Date): Souhrn {
     kOvereni: { castka: sum(ov, (x) => x.zbyva), pocet: ov.length },
     brzy: { castka: sum(brzy, (x) => x.zbyva), pocet: brzy.length },
     miraInkasa: ocSplatne > 0 ? sum(splatne, (x) => x.uhrazeno) / ocSplatne : null,
+    inkaso: { ocekavano: ocSplatne, uhrazeno: sum(splatne, (x) => x.uhrazeno), nesplatnych: platne.length - splatne.length },
   };
 }
 
@@ -325,4 +335,24 @@ export function odpovidaPohledu(x: Povinnost, pohled: Pohled, dnes: Date, kredit
   }
   if (pohled === "kredity") return (kredity[x.serviceId] ?? 0) > 0;
   return x.stav === pohled;
+}
+
+/**
+ * Kterou povinnost předvybrat ve formuláři „Zapsat platbu“. Faktura má přednost (kontext
+ * z faktury, roční historie, pohledávky); pak zadaný měsíc. Když byl kontext zadaný, ale
+ * mezi povinnostmi není, NEpředvybere se nic jiného – formulář to řekne a nechá výběr na
+ * majiteli (jinak by se platba mohla tiše zapsat k jiné faktuře nebo měsíci).
+ */
+export function vyberPovinnost(p: readonly Povinnost[], cil: { obdobi?: Mesic; fakturaId?: string }, tento: Mesic): { klic: string | null; nenalezeno: boolean } {
+  if (cil.fakturaId) {
+    const f = p.find((x) => x.faktura?.id === cil.fakturaId);
+    return f ? { klic: f.klic, nenalezeno: false } : { klic: null, nenalezeno: true };
+  }
+  if (cil.obdobi) {
+    const v = p.filter((x) => x.obdobi === cil.obdobi);
+    const z = v.find((x) => x.zbyva > 0) ?? v[0];
+    return z ? { klic: z.klic, nenalezeno: false } : { klic: null, nenalezeno: true };
+  }
+  const otevrena = p.filter((x) => x.zbyva > 0).sort((a, b) => (a.obdobi < b.obdobi ? -1 : 1))[0];
+  return { klic: (otevrena ?? p.find((x) => x.obdobi === tento) ?? null)?.klic ?? null, nenalezeno: false };
 }

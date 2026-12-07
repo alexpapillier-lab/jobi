@@ -9,7 +9,7 @@
  *
  * Nejde o účetní ani daňový výsledek. Odhad se nikdy neukazuje jako přesná částka.
  */
-import { posunMesic, type Mesic, type Povinnost } from "../finance/model";
+import { jePoSplatnosti, posunMesic, type Mesic, type Povinnost } from "../finance/model";
 
 export type { Mesic };
 
@@ -426,8 +426,8 @@ export function sestavPrehled(a: {
   const prov = (k: keyof CastiProvizi) => a.provize.externi[k] + (a.vcetneInternich ? a.provize.interni[k] : 0);
   const predepsano = a.povinnosti.reduce((s, p) => s + (p.stav !== "bez_povinnosti" && p.stav !== "nedostupne" ? p.ocekavano ?? 0 : 0), 0);
   const jednorazove = a.jednorazove.filter((j) => vObdobi(j.vystaveno, a.o)).reduce((s, j) => s + j.castka, 0);
-  const dnesIso = a.dnes.toISOString().slice(0, 10);
-  const otevrene = a.povinnosti.filter((p) => p.zbyva > 0 && p.splatnost !== null && p.splatnost <= dnesIso);
+  // Stejná definice „po splatnosti“ jako Platby (3denní tolerance ruční evidence, bez „k ověření“).
+  const otevrene = a.povinnosti.filter(jePoSplatnosti);
   const bezNakladu = a.naklady.neuplnost.length > 0 && a.naklady.evidovano === 0 && a.naklady.zaplaceno === 0;
   const pen = a.prijatoPredplatne + prov("prijato");
   const man = predepsano + jednorazove + prov("vyuctovano");
