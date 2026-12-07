@@ -72,7 +72,8 @@ export function Report({ cesta, souhrny, data, kontext }: { cesta: Cesta; souhrn
     const zCrm = (crm?.prilezitosti ?? []).map((p) => ({ nazev: p.serviceId ? `${nazevServisu.get(p.serviceId) ?? "Servis"} – ${p.nazev}` : p.nazev, pozn: `CRM, ${p.stav}${p.hodnota ? ` · potenciál +${p.hodnota.toLocaleString("cs-CZ")} Kč/měs. (není v MRR)` : ""}` }));
     const zeSignalu = z.vysledek ? z.vysledek.flatMap((x) => x.signaly.filter((g) => g.id === "zkusebni-konci" || g.oblast === "kapacita").map((g) => ({ nazev: x.servis.nazev, pozn: `${g.nazev}: ${g.duvod}` }))) : null;
     const prilezitosti = zeSignalu === null && !crm ? null : [...zCrm, ...(zeSignalu ?? [])].slice(0, 25);
-    const zalozenoVMesici = z.milniky ? [...z.milniky.values()].filter((m) => m.zalozen?.slice(0, 7) === mesic && souhrny.some((s) => s.id === m.serviceId && s.obchod !== "interni" && s.obchod !== "testovaci")).length : null;
+    const obchodniIds = new Set(souhrny.filter((s) => s.obchod !== "interni" && s.obchod !== "testovaci").map((s) => s.id));
+    const zalozenoVMesici = z.milniky ? [...z.milniky.values()].filter((m) => m.zalozen?.slice(0, 7) === mesic && obchodniIds.has(m.serviceId)).length : null;
     const v: VstupReportu = {
       obdobi: { nazev: nazevMesice(mesic), mesic, obsahujeDnes: h.obsahujeDnes },
       ted: dnes, kc,

@@ -143,6 +143,14 @@ async function nactiFakta(servisIds: string[], k: Kontext, jen?: string): Promis
     for (const x of r.radky) if (ok(x)) m.set(x.service_id as string, (m.get(x.service_id as string) ?? 0) + 1);
     return m;
   };
+  // Řádky po servisech jedním průchodem – `.find`/`.filter` uvnitř smyčky přes
+  // servisy byl O(servisů × řádků) (1 000 servisů × 1 000 řádků nastavení).
+  const poServisu = (r: { radky: R[] }) => {
+    const m = new Map<string, R[]>();
+    for (const x of r.radky) { const a = m.get(x.service_id as string); if (a) a.push(x); else m.set(x.service_id as string, [x]); }
+    return m;
+  };
+  const dpdPodle = poServisu(dpd), integPodle = poServisu(integ), nastPodle = poServisu(nast);
   const pProd = pocty(prod), pApi = pocty(api, (x) => !x.revoked_at), pPrav = pocty(prav, (x) => x.active === true), pSmsA = pocty(smsA, (x) => x.active === true), pCisla = pocty(cisla, (x) => x.active === true);
   for (const [id, f] of mapa) {
     if (pProd) f.produktu = pProd.get(id) ?? 0;
@@ -150,13 +158,13 @@ async function nactiFakta(servisIds: string[], k: Kontext, jen?: string): Promis
     if (pPrav) f.pravidelAutomatizaci = pPrav.get(id) ?? 0;
     if (pSmsA) f.smsAutomaci = pSmsA.get(id) ?? 0;
     if (pCisla) f.smsCislo = (pCisla.get(id) ?? 0) > 0;
-    if (dpd.uplne) { const d = dpd.radky.find((x) => x.service_id === id); f.dpd = d ? { zapnuto: d.zapnuto === true, maKlic: d.ma_klic === true } : { zapnuto: false, maKlic: false }; }
+    if (dpd.uplne) { const d = dpdPodle.get(id)?.[0]; f.dpd = d ? { zapnuto: d.zapnuto === true, maKlic: d.ma_klic === true } : { zapnuto: false, maKlic: false }; }
     if (integ.uplne) {
-      const u = integ.radky.filter((x) => x.service_id === id && x.provider !== "dpd");
+      const u = (integPodle.get(id) ?? []).filter((x) => x.provider !== "dpd");
       f.ucetni = u.length ? { aktivni: u.some((x) => x.active === true), chyba: (u.find((x) => x.last_error)?.last_error as string | undefined) ?? null } : { aktivni: false, chyba: null };
     }
     // Nastavení servisu: když řádek chybí nebo ho RLS nepustí, nevíme (ne „vypnuto“).
-    const n = nast.uplne ? nast.radky.find((x) => x.service_id === id) : undefined;
+    const n = nast.uplne ? nastPodle.get(id)?.[0] : undefined;
     if (n) {
       f.rezervaceZapnuto = n.rez === "true";
       f.pokladnaZapnuto = n.pokl === "true";

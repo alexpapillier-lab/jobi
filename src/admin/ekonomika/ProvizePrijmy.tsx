@@ -9,7 +9,7 @@ import { datum, kc } from "../format";
 import { novyKlic } from "../../lib/fakturyJobi";
 import { Stav } from "../ui";
 import type { Faktura } from "../finance/model";
-import { POPIS_STAVU_PROVIZE, stavVyuctovani, type ProvizePrijem, type Vyuctovani } from "./model";
+import { POPIS_STAVU_PROVIZE, prijmyPodleVyuctovani, stavVyuctovani, type ProvizePrijem, type Vyuctovani } from "./model";
 import { prijmoutProvizi, zrusitPrijemProvize, type EkonomikaData } from "./data";
 import { Info } from "./prvky";
 
@@ -24,8 +24,12 @@ export function ProvizePrijmy({ ek, faktury, nazvy, interni, obnov, dnes, servic
 }) {
   const [vse, setVse] = useState(false);
   const [dialog, setDialog] = useState<Vyuctovani | null>(null);
-  const radky = useMemo(() => ek.vyuctovani.filter((v) => !serviceId || v.serviceId === serviceId).map((v) => ({ v, ...stavVyuctovani(v, ek.prijmyProvizi), prijmy: ek.prijmyProvizi.filter((p) => p.vyuctovaniId === v.id) }))
-    .sort((a, b) => (a.stav === "prijato" ? 1 : 0) - (b.stav === "prijato" ? 1 : 0) || (interni.has(a.v.serviceId) ? 1 : 0) - (interni.has(b.v.serviceId) ? 1 : 0) || b.v.createdAt.localeCompare(a.v.createdAt)), [ek, interni, serviceId]);
+  const radky = useMemo(() => {
+    // Příjmy po vyúčtováních jedním průchodem (dřív dva filtry přes všechny příjmy pro každé vyúčtování).
+    const prijmyPodle = prijmyPodleVyuctovani(ek.prijmyProvizi);
+    return ek.vyuctovani.filter((v) => !serviceId || v.serviceId === serviceId).map((v) => { const prijmy = prijmyPodle.get(v.id) ?? []; return { v, ...stavVyuctovani(v, prijmy), prijmy }; })
+    .sort((a, b) => (a.stav === "prijato" ? 1 : 0) - (b.stav === "prijato" ? 1 : 0) || (interni.has(a.v.serviceId) ? 1 : 0) - (interni.has(b.v.serviceId) ? 1 : 0) || b.v.createdAt.localeCompare(a.v.createdAt));
+  }, [ek, interni, serviceId]);
   const otevrene = radky.filter((r) => r.stav !== "prijato");
   const zobrazit = vse ? radky : otevrene.slice(0, 8);
   const zbyva = otevrene.filter((r) => !interni.has(r.v.serviceId)).reduce((s, r) => s + r.zbyva, 0);

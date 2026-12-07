@@ -355,6 +355,13 @@ export type PolozkaProvize = { serviceId: string; provize: number; vyuctovaniId:
 export type StavVyuctovani = "ceka_na_zaplaceni" | "castecne" | "prijato";
 export const POPIS_STAVU_PROVIZE: Record<StavVyuctovani, string> = { ceka_na_zaplaceni: "Čeká na zaplacení", castecne: "Částečně přijato", prijato: "Přijato" };
 
+/** Příjmy seskupené podle vyúčtování – pro stavVyuctovani ve smyčce (jinak O(vyúčtování × příjmů)). */
+export function prijmyPodleVyuctovani(prijmy: readonly ProvizePrijem[]): Map<number, ProvizePrijem[]> {
+  const m = new Map<number, ProvizePrijem[]>();
+  for (const p of prijmy) { const a = m.get(p.vyuctovaniId); if (a) a.push(p); else m.set(p.vyuctovaniId, [p]); }
+  return m;
+}
+
 export function stavVyuctovani(v: Vyuctovani, prijmy: readonly ProvizePrijem[]): { stav: StavVyuctovani; prijato: number; zbyva: number } {
   const prijato = prijmy.filter((p) => p.vyuctovaniId === v.id && !p.zruseno).reduce((a, p) => a + p.castka, 0);
   const zbyva = Math.max(0, Math.round((v.soucetProvize - prijato) * 100) / 100);
@@ -384,6 +391,7 @@ export function souhrnProvizi(v: readonly Vyuctovani[], prijmy: readonly Provize
   const out = { externi: nulaProvizi(), interni: nulaProvizi() };
   const kam = (sid: string) => (interni.has(sid) ? out.interni : out.externi);
   const servisVyuct = new Map(v.map((x) => [x.id, x.serviceId]));
+  const prijmyPodle = prijmyPodleVyuctovani(prijmy);
   for (const p of polozky) {
     if (p.vyrazeno) continue;
     const c = kam(p.serviceId);
@@ -393,7 +401,7 @@ export function souhrnProvizi(v: readonly Vyuctovani[], prijmy: readonly Provize
   for (const x of v) {
     const c = kam(x.serviceId);
     if (vObdobi(x.createdAt, o)) c.vyuctovano += x.soucetProvize;
-    c.cekaNaZaplaceni += stavVyuctovani(x, prijmy).zbyva;
+    c.cekaNaZaplaceni += stavVyuctovani(x, prijmyPodle.get(x.id) ?? []).zbyva;
     if (x.vyplacenoAt && vObdobi(x.vyplacenoAt, o)) c.oznacenoVyplaceno += x.soucetProvize;
   }
   for (const p of prijmy) {
