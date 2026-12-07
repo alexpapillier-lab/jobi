@@ -74,9 +74,20 @@ aktivitou a zdrojem (faktura/stripe → rucne se stejným koncem; produkce nemá
 Nic se nemaže, dočasné nároky zůstávají dočasné, existující řádky se nepřepisují (on conflict
 do nothing). Funkce sama ověří, že žádný dříve platný nárok nezmizel.
 
-Uložené ceny (`platby_nastaveni.cena_mesicne`, individuální podmínky) migrace nemění. Nová
-cena SMS se projeví jen při novém výpočtu: když servis nebo Owner změní tarif, pobočky, SMS
-nebo doplňky. Do té doby se fakturuje uložená cena.
+Uložené ceny (`platby_nastaveni.cena_mesicne`) migrace nemění. Individuální cena (jiná než
+ceník, nebo servis bez tarifu) zůstává i při změně tarifu, poboček, SMS a doplňků – v žádosti
+servisu (`jobi_predplatne_pozadat`) i v Owner panelu. Přepočet podle ceníku je jen výslovný
+(tlačítko „přepočítat“ v Owner → Faktury za Jobi); majitel dostane v e-mailu o žádosti
+upozornění. Servis, který platil přesně ceník, se po změně přepočítá podle ceníku.
+
+Limity: nejvýš 50 dalších poboček a 20 balíčků SMS (check `platby_nastaveni_limity_check`,
+kontrola v `jobi_predplatne_pozadat`). Výš jen s individuální výjimkou
+`platby_nastaveni.vyjimka_limitu` (Owner panel, zapisuje jen root); servis s výjimkou si
+dosavadní počet ponechá, sám ho nad limit nezvýší.
+
+Pokročilá oprávnění: přidat oprávnění členovi (RPC `set_member_capabilities` i edge
+`team-set-capabilities`) jde jen s nárokem `tym`, odebrat vždy (trigger `_brana_opravneni`).
+Odměny: nové i měněné záznamy jen s `tym`.
 
 Srovnání produkce (jen čtení, 7. 12. 2026): 9 servisů, 0 faktur, 1 řádek `platby_nastaveni`
 (MajkaPajka, bez tarifu, 400 Kč, zůstává). Přibude 48 nároků, žádný neubude:
@@ -95,8 +106,7 @@ Dotaz: `docs/tarify_doplnky_dopad.sql` (jen čtení) – zopakovat před a po mi
 2. **Starý desktopový klient** skrývá nastavení webu podle `api_catalog`. Server funguje
    správně, ale Business/Starter+Web na staré verzi nastavení formuláře neuvidí. Návrh:
    vydat novou verzi aplikace spolu s migrací.
-3. **Ořez množství:** TS omezuje pobočky na 50 a SMS na 20 balíčků, SQL ne. Owner může
-   v DB zadat víc. Návrh: sjednotit (check v SQL), pokud je limit obchodně žádoucí.
+3. ~~Ořez množství~~ – vyřešeno: limity hlídá databáze, výš jen s výjimkou majitele.
 4. **Web: Enterprise už neříká „od“** – cena je pevná 2 490 Kč podle zadání.
 5. **Stripe** (neaktivní): ceník ve Stripe je při spuštění potřeba založit znovu (SMS 249 Kč,
    doplňky Jobi Web, účetní, API).
@@ -122,3 +132,17 @@ Dotaz: `docs/tarify_doplnky_dopad.sql` (jen čtení) – zopakovat před a po mi
   `delete from service_entitlements where module in ('web_formulare','web_cenik','rezervace_ceny','tym','vice_ico','pdf_reporty')`,
   drop triggerů `trg_modul_*` a `platby_nastaveni_doplnky`, obnovit původní definice funkcí
   z migrací `20261205120000`, `20261206*`, `20261208100000` (sloupce `doplnky*` mohou zůstat).
+
+## Záznam nasazení 7. 12. 2026
+
+- Záloha před migrací: Supabase fyzická záloha 7. 12. 04:06 + logická záloha dotčených tabulek
+  a funkcí (`~/jobi-zalohy/20261207-pred-tarify-doplnky/zaloha.json`, mimo repo; `pg_dump`
+  bez Dockeru nešel).
+- Kontrola před/po (`docs/tarify_doplnky_kontrola.sql`): 9 servisů, žádný nárok neubyl, žádná
+  cena ani existující řádek se nezměnily, přibylo 48 nároků.
+- Migrace `20261210100000` aplikovaná; edge funkce public-order-form, public-catalog,
+  public-booking, statistics-report-send, team-set-capabilities, entitlements-manage,
+  service-create, jobi-faktury nasazené (předtím ověřeno, že produkce = main).
+- main `1e698d6` → appjobi.com a /servis/ (version.json ověřen).
+- Desktop 0.9.0: verze a poznámky připravené (`docs/RELEASE_NOTES_v0.9.0.md`); build
+  a notarizaci spouští majitel (přihlašovací údaje Apple).
