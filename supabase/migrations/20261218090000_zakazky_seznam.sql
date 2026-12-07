@@ -1,0 +1,326 @@
+-- ════════════════════════════════════════════════════════════════════════
+-- Seznam zakázek po stránkách na serveru (docs/NAVRH_SERVEROVE_STRANKOVANI.md)
+-- ════════════════════════════════════════════════════════════════════════
+--
+-- Dnes prohlížeč stahuje CELÝ seznam (10 000 zakázek ≈ 8,7 MB, 50 000 ≈
+-- 43 MB) a hledá, filtruje, počítá i stránkuje v paměti. Tyto dvě funkce
+-- dělají totéž na serveru a vrací jen jednu stránku a počty:
+--
+--   zakazky_seznam(…)  → stránka řádků (zakázky, případně promíchané
+--                        reklamace) + celkový počet odpovídajících
+--   zakazky_pocty(…)   → počty v záložkách a v nabídce stavů
+--
+-- PRAVIDLA JSOU KOPIÍ src/pages/Orders/pravidlaSeznamu.ts (+ mapování řádku
+-- v src/pages/Orders/mapovani.ts) – shodu hlídá test parity
+-- (supabase/tests/zakazky_seznam_parita.sql, generovaný z vitest). Klient
+-- posílá to, co zná jen on: známé a finální stavy, náhradní stav, stavy
+-- „k převzetí“ a hranici záložky Termíny (půlnoc v jeho časovém pásmu).
+--
+-- BEZPEČNOST: SECURITY INVOKER – čte se pod RLS přihlášeného (servis,
+-- pobočka, vypnutý servis), stejně jako dnešní `select` z klienta.
+--
+-- ZÁMKY: migrace jen vytváří funkce, nesahá na tabulky ani indexy
+-- (řazení pokrývá idx_tickets_service_deleted_at). Žádný zámek tabulky,
+-- žádné riziko jako u nasazení 20261213090000.
+--
+-- Klient je zatím nepoužívá; zapne se přepínačem na úrovni servisu
+-- a dá se kdykoli vypnout bez ztráty dat (čte se, nic se nezapisuje).
+
+-- Společná část obou funkcí: zakázky servisu (a pobočky) s vyhodnocenými
+-- pravidly. Inline SQL funkce – planner ji rozbalí do volajícího dotazu.
+create or replace function public.zakazky_seznam_pravidla(
+  p_service uuid,
+  p_pobocka uuid,
+  p_hledani text,
+  p_znama text[],
+  p_nahradni text,
+  p_finalni text[],
+  p_k_prevzeti text[],
+  p_moje uuid,
+  p_filtr_presunu boolean,
+  p_hranice_terminu timestamptz
+)
+returns table (
+  id uuid,
+  created_at timestamptz,
+  expected_completion_at timestamptz,
+  st text,
+  finalni boolean,
+  presun boolean,
+  skryta boolean,
+  termin boolean,
+  moje boolean,
+  hledani boolean,
+  radek jsonb
+)
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  with q as (
+    select lower(regexp_replace(coalesce(p_hledani, ''), '^\s+|\s+$', '', 'g')) as q
+  ), q2 as (
+    select q, regexp_replace(q, '\D', '', 'g') as qd from q
+  ), z as (
+    select t.*,
+           case when t.status = any (p_znama) then t.status else p_nahradni end as st
+      from public.tickets t
+     where t.service_id = p_service
+       and t.deleted_at is null
+       -- Zakázky aktivní pobočky (filterByBranch): bez pobočky, přijaté na ní,
+       -- nebo na ní fyzicky ležící.
+       and (p_pobocka is null or t.branch_id is null or t.branch_id = p_pobocka or t.location_branch_id = p_pobocka)
+  )
+  select z.id,
+         z.created_at,
+         z.expected_completion_at,
+         z.st,
+         z.st = any (p_finalni) as finalni,
+         -- umisteniZakazky(t).druh <> 'doma'
+         ((z.transit_shipment_id is not null and (z.location_branch_id is not null or z.branch_id is not null))
+           or (z.location_branch_id is not null and z.location_branch_id is distinct from z.branch_id)) as presun,
+         -- skrytaMimoPobocku: filtr přesunů + vybraná pobočka + jeMimoPobocku
+         (coalesce(p_filtr_presunu, false) and p_pobocka is not null
+           and (z.branch_id is not null or z.location_branch_id is not null)
+           and (z.transit_shipment_id is not null or coalesce(z.location_branch_id, z.branch_id) <> p_pobocka)) as skryta,
+         -- hlasiTermin(stavTerminu(...)): termín před hranicí, ne koncový ani k převzetí
+         (z.expected_completion_at is not null
+           and not (z.st = any (p_finalni))
+           and not (z.st = any (coalesce(p_k_prevzeti, '{}')))
+           and z.expected_completion_at < p_hranice_terminu) as termin,
+         (p_moje is not null and z.assigned_to = p_moje) as moje,
+         -- odpovidaHledaniZakazky nad mapovaným řádkem (mapovani.ts):
+         -- prázdné jméno = „Cloud Customer“, název = „Nová zakázka“, popis = „—“.
+         (q2.q = ''
+           or strpos(lower(coalesce(z.code, '')), q2.q) > 0
+           or strpos(lower(coalesce(nullif(z.customer_name, ''), 'Cloud Customer')), q2.q) > 0
+           or strpos(lower(coalesce(z.customer_phone, '')), q2.q) > 0
+           or (length(q2.qd) >= 3 and strpos(regexp_replace(coalesce(z.customer_phone, ''), '\D', '', 'g'), q2.qd) > 0)
+           or strpos(lower(coalesce(nullif(z.title, ''), 'Nová zakázka')), q2.q) > 0
+           -- jen device_serial: seznam device_imei nenačítá (SLOUPCE_SEZNAMU)
+           or strpos(lower(coalesce(z.device_serial, '')), q2.q) > 0
+           or strpos(lower(coalesce(nullif(z.notes, ''), '—')), q2.q) > 0
+           or strpos(lower(coalesce(z.external_id, '')), q2.q) > 0) as hledani,
+         jsonb_build_object(
+           'id', z.id, 'service_id', z.service_id, 'code', z.code, 'title', z.title, 'status', z.status,
+           'notes', z.notes, 'customer_name', z.customer_name, 'customer_phone', z.customer_phone,
+           'device_serial', z.device_serial, 'external_id', z.external_id,
+           'performed_repairs', z.performed_repairs, 'discount_type', z.discount_type,
+           'discount_value', z.discount_value, 'created_at', z.created_at, 'version', z.version,
+           'branch_id', z.branch_id, 'firma_id', z.firma_id, 'assigned_to', z.assigned_to,
+           'location_branch_id', z.location_branch_id, 'transit_shipment_id', z.transit_shipment_id,
+           'updated_at', z.updated_at, 'expected_completion_at', z.expected_completion_at
+         ) as radek
+    from z cross join q2
+$$;
+
+comment on function public.zakazky_seznam_pravidla(uuid, uuid, text, text[], text, text[], text[], uuid, boolean, timestamptz) is
+  'Pravidla seznamu zakázek (kopie src/pages/Orders/pravidlaSeznamu.ts). Pomocná pro zakazky_seznam a zakazky_pocty; RLS přihlášeného.';
+
+-- Reklamace servisu (a pobočky) s vyhodnocenými pravidly.
+create or replace function public.zakazky_seznam_reklamace(
+  p_service uuid,
+  p_pobocka uuid,
+  p_hledani text,
+  p_znama text[],
+  p_nahradni text,
+  p_finalni text[]
+)
+returns table (id uuid, created_at timestamptz, st text, finalni boolean, hledani boolean, radek jsonb)
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  with q as (
+    select lower(regexp_replace(coalesce(p_hledani, ''), '^\s+|\s+$', '', 'g')) as q
+  )
+  select c.id,
+         c.created_at,
+         s.st,
+         s.st = any (p_finalni),
+         -- odpovidaHledaniReklamace: telefon bez mezer (bez převodu na malá)
+         (q.q = ''
+           or strpos(lower(coalesce(c.code, '')), q.q) > 0
+           or strpos(lower(coalesce(c.customer_name, '')), q.q) > 0
+           or strpos(regexp_replace(coalesce(c.customer_phone, ''), '\s', '', 'g'), regexp_replace(q.q, '\s', '', 'g')) > 0
+           or strpos(lower(coalesce(c.device_serial, '')), q.q) > 0
+           or strpos(lower(coalesce(c.device_label, '')), q.q) > 0
+           or strpos(lower(coalesce(c.notes, '')), q.q) > 0),
+         to_jsonb(c)
+    from public.warranty_claims c
+    cross join q
+    cross join lateral (select case when c.status = any (p_znama) then c.status else p_nahradni end as st) s
+   where c.service_id = p_service
+     and (p_pobocka is null or c.branch_id is null or c.branch_id = p_pobocka)
+$$;
+
+comment on function public.zakazky_seznam_reklamace(uuid, uuid, text, text[], text, text[]) is
+  'Reklamace pro seznam zakázek (kopie pravidel z pravidlaSeznamu.ts). Pomocná; RLS přihlášeného.';
+
+/*
+  Stránka seznamu.
+    p_skupina   all | active | final | moje | presun | termin | reklamace
+    p_stav      filtr podle stavu (null = všechny)
+    p_s_reklamacemi        míchat reklamace do Vše a Dokončené (nastavení)
+    p_reklamace_podskupina all | active | final (záložka Reklamace)
+  Řazení jako dnes: od nejnovější (při shodě zakázka před reklamací, pak id);
+  Termíny od nejdřívějšího termínu, při shodě starší přijetí, pak id.
+  Stránkování offsetem – zachová čísla stránek; `celkem` = počet odpovídajících.
+*/
+create or replace function public.zakazky_seznam(
+  p_service uuid,
+  p_pobocka uuid,
+  p_skupina text,
+  p_stav text,
+  p_hledani text,
+  p_znama text[],
+  p_nahradni text,
+  p_finalni text[],
+  p_k_prevzeti text[],
+  p_moje uuid,
+  p_filtr_presunu boolean,
+  p_hranice_terminu timestamptz,
+  p_s_reklamacemi boolean,
+  p_reklamace_podskupina text,
+  p_offset int,
+  p_limit int
+)
+returns table (typ text, id uuid, radek jsonb, celkem bigint)
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  with hledam as (
+    select regexp_replace(coalesce(p_hledani, ''), '^\s+|\s+$', '', 'g') <> '' as h
+  ), zak as (
+    select 'ticket'::text as typ, r.id, r.created_at, r.expected_completion_at, r.radek
+      from public.zakazky_seznam_pravidla(p_service, p_pobocka, p_hledani, p_znama, p_nahradni, p_finalni,
+                                          p_k_prevzeti, p_moje, p_filtr_presunu, p_hranice_terminu) r
+      cross join hledam
+     where p_skupina <> 'reklamace'
+       and r.hledani
+       and (p_stav is null or r.st = p_stav)
+       -- patriDoSkupiny
+       and (p_skupina in ('presun', 'all') or hledam.h or not r.skryta)
+       and case p_skupina
+             when 'all' then true
+             when 'final' then r.finalni
+             when 'moje' then r.moje and not r.finalni
+             when 'presun' then r.presun
+             when 'termin' then r.termin
+             else not r.finalni
+           end
+  ), rek as (
+    select 'claim'::text as typ, c.id, c.created_at, null::timestamptz as expected_completion_at, c.radek
+      from public.zakazky_seznam_reklamace(p_service, p_pobocka, p_hledani, p_znama, p_nahradni, p_finalni) c
+     where c.hledani
+       and (
+         -- záložka Reklamace (bez filtru stavu, jako dnes)
+         (p_skupina = 'reklamace'
+           and (coalesce(p_reklamace_podskupina, 'all') = 'all'
+             or (p_reklamace_podskupina = 'final' and c.finalni)
+             or (p_reklamace_podskupina = 'active' and not c.finalni)))
+         -- míchání do Vše a Dokončené
+         or (coalesce(p_s_reklamacemi, false) and p_skupina in ('all', 'final')
+           and (p_stav is null or c.st = p_stav)
+           and (p_skupina = 'all' or c.finalni))
+       )
+  ), vse as (
+    select * from zak union all select * from rek
+  )
+  select v.typ, v.id, v.radek, count(*) over () as celkem
+    from vse v
+   order by
+     case when p_skupina = 'termin' then v.expected_completion_at end asc,
+     case when p_skupina = 'termin' then v.created_at end asc,
+     -- při shodě termínu i přijetí zůstává pořadí od nejnovějších (stabilní řazení v prohlížeči)
+     v.created_at desc,
+     (v.typ = 'ticket') desc,
+     v.id desc
+  offset greatest(coalesce(p_offset, 0), 0)
+  limit least(greatest(coalesce(p_limit, 50), 1), 500)
+$$;
+
+comment on function public.zakazky_seznam(uuid, uuid, text, text, text, text[], text, text[], text[], uuid, boolean, timestamptz, boolean, text, int, int) is
+  'Stránka seznamu zakázek (server). Stejná pravidla jako src/pages/Orders/pravidlaSeznamu.ts; RLS přihlášeného.';
+
+/*
+  Počty: záložky (spoctiSkupiny – bez textového hledání) a nabídka stavů
+  ve zvolené záložce (statusFilterOptions – bez hledání, ale hledání
+  vypíná skrývání mimo pobočku).
+*/
+create or replace function public.zakazky_pocty(
+  p_service uuid,
+  p_pobocka uuid,
+  p_skupina text,
+  p_stav text,
+  p_hledani text,
+  p_znama text[],
+  p_nahradni text,
+  p_finalni text[],
+  p_k_prevzeti text[],
+  p_moje uuid,
+  p_filtr_presunu boolean,
+  p_hranice_terminu timestamptz,
+  p_s_reklamacemi boolean
+)
+returns jsonb
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  with r as (
+    select *
+      from public.zakazky_seznam_pravidla(p_service, p_pobocka, null, p_znama, p_nahradni, p_finalni,
+                                          p_k_prevzeti, p_moje, p_filtr_presunu, p_hranice_terminu)
+  ), hledam as (
+    select regexp_replace(coalesce(p_hledani, ''), '^\s+|\s+$', '', 'g') <> '' as h
+  ), zs as (
+    select r.* from r where p_stav is null or r.st = p_stav
+  ), c as (
+    select * from public.zakazky_seznam_reklamace(p_service, p_pobocka, null, p_znama, p_nahradni, p_finalni)
+  ), cs as (
+    select * from c where p_stav is null or c.st = p_stav
+  ), stavy as (
+    select r.st, count(*) as n
+      from r cross join hledam
+     where (p_skupina in ('presun', 'all') or hledam.h or not r.skryta)
+       and case p_skupina
+             when 'all' then true
+             when 'final' then r.finalni
+             when 'moje' then r.moje and not r.finalni
+             when 'presun' then r.presun
+             when 'termin' then r.termin
+             else not r.finalni
+           end
+     group by r.st
+  )
+  select jsonb_build_object(
+    'all', (select count(*) filter (where not skryta) from zs)
+           + case when coalesce(p_s_reklamacemi, false) then (select count(*) from cs) else 0 end,
+    'active', (select count(*) filter (where not skryta and not finalni) from zs) + (select count(*) filter (where not finalni) from cs),
+    'final', (select count(*) filter (where not skryta and finalni) from zs)
+             + case when coalesce(p_s_reklamacemi, false) then (select count(*) filter (where finalni) from cs) else 0 end,
+    'moje', (select count(*) filter (where not skryta and not finalni and moje) from zs),
+    'presun', (select count(*) filter (where presun) from zs),
+    'termin', (select count(*) filter (where not skryta and termin) from zs),
+    'reklamace', (select count(*) from c),
+    'stavy', coalesce((select jsonb_object_agg(st, n) from stavy), '{}'::jsonb)
+  )
+$$;
+
+comment on function public.zakazky_pocty(uuid, uuid, text, text, text, text[], text, text[], text[], uuid, boolean, timestamptz, boolean) is
+  'Počty v záložkách seznamu zakázek a v nabídce stavů (server). Pravidla jako spoctiSkupiny; RLS přihlášeného.';
+
+revoke all on function public.zakazky_seznam_pravidla(uuid, uuid, text, text[], text, text[], text[], uuid, boolean, timestamptz) from public, anon;
+revoke all on function public.zakazky_seznam_reklamace(uuid, uuid, text, text[], text, text[]) from public, anon;
+revoke all on function public.zakazky_seznam(uuid, uuid, text, text, text, text[], text, text[], text[], uuid, boolean, timestamptz, boolean, text, int, int) from public, anon;
+revoke all on function public.zakazky_pocty(uuid, uuid, text, text, text, text[], text, text[], text[], uuid, boolean, timestamptz, boolean) from public, anon;
+grant execute on function public.zakazky_seznam_pravidla(uuid, uuid, text, text[], text, text[], text[], uuid, boolean, timestamptz) to authenticated, service_role;
+grant execute on function public.zakazky_seznam_reklamace(uuid, uuid, text, text[], text, text[]) to authenticated, service_role;
+grant execute on function public.zakazky_seznam(uuid, uuid, text, text, text, text[], text, text[], text[], uuid, boolean, timestamptz, boolean, text, int, int) to authenticated, service_role;
+grant execute on function public.zakazky_pocty(uuid, uuid, text, text, text, text[], text, text[], text[], uuid, boolean, timestamptz, boolean) to authenticated, service_role;

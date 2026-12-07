@@ -7,7 +7,8 @@
  * test parity rozdíl ohlásí.
  */
 import { jeMimoPobocku, umisteniZakazky } from "../../lib/zasilky";
-import type { GroupKey, TicketEx } from "./typy";
+import { podleTerminu, type StavTerminu } from "../../lib/terminZakazky";
+import type { ClaimsSubGroup, GroupKey, TicketEx } from "./typy";
 import type { WarrantyClaimRow } from "./hooks/useWarrantyClaims";
 
 /** Hledaný text tak, jak ho porovnává seznam (ořezaný, malými písmeny). */
@@ -130,4 +131,82 @@ export function spoctiSkupiny(o: {
     }
   }
   return { all, active, final, moje, presun, termin, reklamace: o.claimsInBranch.length };
+}
+
+/** Zakázky záložky: skupina, filtr stavu, hledání; v Termínech řazené podle termínu. Vstup od nejnovějších. */
+export function filtrujZakazky(o: {
+  ticketsOdNejnovejsich: TicketEx[];
+  stavZakazky: (t: TicketEx) => string | null;
+  kontext: KontextSkupiny;
+  activeStatusKey: string | null;
+  q: string;
+  terminZakazky: (t: TicketEx) => StavTerminu | null;
+}): TicketEx[] {
+  const base = o.ticketsOdNejnovejsich
+    .filter((t) => patriDoSkupiny(t, o.stavZakazky(t), o.kontext))
+    .filter((t) => {
+      if (!o.activeStatusKey) return true;
+      const st = o.stavZakazky(t);
+      // Stavy ještě nejsou načtené – nefiltrovat podle stavu.
+      if (st === null) return true;
+      return st === o.activeStatusKey;
+    })
+    .filter((t) => odpovidaHledaniZakazky(t, o.q));
+  // V Termínech nejdřívější termín nahoře – to, co hoří nejvíc, je první.
+  if (o.kontext.skupina === "termin") {
+    return base
+      .map((t) => ({ t, termin: o.terminZakazky(t), createdAt: t.createdAt }))
+      .sort(podleTerminu)
+      .map((x) => x.t);
+  }
+  return base;
+}
+
+/** Reklamace odpovídající hledání, od nejnovějších. */
+export function filtrujReklamace(claimsInBranch: WarrantyClaimRow[], q: string): WarrantyClaimRow[] {
+  const base = !q ? claimsInBranch : claimsInBranch.filter((c) => odpovidaHledaniReklamace(c, q));
+  return [...base].sort((a, b) => new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime());
+}
+
+/** Záložka Reklamace: podskupina Vše / Aktivní / Dokončené. */
+export function reklamaceProZalozku(
+  filteredClaims: WarrantyClaimRow[],
+  claimsSubGroup: ClaimsSubGroup,
+  stavReklamace: (c: WarrantyClaimRow) => string | null,
+  isFinal: (st: string) => boolean,
+): WarrantyClaimRow[] {
+  if (claimsSubGroup === "all") return filteredClaims;
+  return filteredClaims.filter((c) => {
+    const st = stavReklamace(c);
+    if (st === null) return claimsSubGroup === "active";
+    if (claimsSubGroup === "final") return isFinal(st);
+    return !isFinal(st);
+  });
+}
+
+export type PolozkaSeznamu =
+  | { type: "ticket"; data: TicketEx; created_at: string }
+  | { type: "claim"; data: WarrantyClaimRow; created_at: string };
+
+/** Vše / Dokončené s promíchanými reklamacemi podle data přijetí. */
+export function smichejSReklamacemi(o: {
+  filtered: TicketEx[];
+  filteredClaims: WarrantyClaimRow[];
+  skupina: GroupKey;
+  activeStatusKey: string | null;
+  stavReklamace: (c: WarrantyClaimRow) => string | null;
+  isFinal: (st: string) => boolean;
+}): PolozkaSeznamu[] {
+  const ticketItems = o.filtered.map((t) => ({ type: "ticket" as const, data: t, created_at: t.createdAt ?? "" }));
+  const claimsForGroup = o.filteredClaims.filter((c) => {
+    const st = o.stavReklamace(c);
+    // Filtr podle stavu platí i pro reklamace.
+    if (o.activeStatusKey && st !== o.activeStatusKey) return false;
+    if (st === null) return o.skupina !== "final";
+    if (o.skupina === "all") return true;
+    if (o.skupina === "final") return o.isFinal(st);
+    return !o.isFinal(st);
+  });
+  const claimItems = claimsForGroup.map((c) => ({ type: "claim" as const, data: c, created_at: c.created_at ?? "" }));
+  return [...ticketItems, ...claimItems].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 }

@@ -13,15 +13,17 @@ import type { StatusMeta } from "../../../state/StatusesStore";
 import type { StatusFilterOption } from "../../../components/orders/StatusFilter";
 import type { NastaveniZasilek } from "../../../lib/zasilky";
 import {
+  filtrujReklamace,
+  filtrujZakazky,
   normalizujHledani,
-  odpovidaHledaniReklamace,
-  odpovidaHledaniZakazky,
   patriDoSkupiny as patriDoSkupinyPravidlo,
+  reklamaceProZalozku,
+  smichejSReklamacemi,
   skrytaMimoPobocku as skrytaMimoPobockuPravidlo,
   spoctiSkupiny,
 } from "../pravidlaSeznamu";
 import { rozpoznejRoleStavu } from "../../../lib/dnes";
-import { hlasiTermin, podleTerminu, stavTerminu, type StavTerminu } from "../../../lib/terminZakazky";
+import { hlasiTermin, stavTerminu, type StavTerminu } from "../../../lib/terminZakazky";
 import type { WarrantyClaimRow } from "./useWarrantyClaims";
 import type { ClaimsSubGroup, GroupKey, TicketEx, UIConfig } from "../typy";
 
@@ -193,54 +195,36 @@ export function useFiltrSeznamu({
   // Filtr pořadí zachová, takže výsledek je stejný jako řazení až po filtru.
   const ticketsOdNejnovejsich = useMemo(() => serazeneOdNejnovejsich(tickets), [tickets]);
 
-  const filtered = useMemo(() => {
-    const q = normalizujHledani(hledanyText);
-
-    const base = ticketsOdNejnovejsich
-      .filter((t) => patriDoSkupiny(t, normalizeStatus((t.status as any) ?? statusById[t.id])))
-      .filter((t) => {
-        if (!activeStatusKey) return true;
-        const raw = (t.status as any) ?? statusById[t.id];
-        const st = normalizeStatus(raw);
-        // If statuses are not ready, don't filter by status
-        if (st === null) return true;
-        return st === activeStatusKey;
-      })
-      .filter((t) => odpovidaHledaniZakazky(t, q));
-    // V Termínech nejdřívější termín nahoře – to, co hoří nejvíc, je první.
-    if (activeGroup === "termin") {
-      return base
-        .map((t) => ({ t, termin: terminById.get(t.id) ?? null, createdAt: t.createdAt }))
-        .sort(podleTerminu)
-        .map((x) => x.t);
-    }
-    // Od nejnovějších (ticketsOdNejnovejsich), aby stránkování bylo konzistentní.
-    return base;
-  }, [ticketsOdNejnovejsich, patriDoSkupiny, hledanyText, statusById, activeStatusKey, normalizeStatus, activeGroup, terminById]);
+  const filtered = useMemo(
+    () =>
+      filtrujZakazky({
+        ticketsOdNejnovejsich,
+        stavZakazky: (t) => normalizeStatus((t.status as any) ?? statusById[t.id]),
+        kontext: {
+          skupina: activeGroup,
+          isFinal,
+          mojeId,
+          hlasiTermin: (x) => hlasiTermin(terminById.get(x.id) ?? null),
+          hledam,
+          skrytaMimoPobocku,
+        },
+        activeStatusKey,
+        q: normalizujHledani(hledanyText),
+        terminZakazky: (t) => terminById.get(t.id) ?? null,
+      }),
+    [ticketsOdNejnovejsich, hledanyText, statusById, activeStatusKey, normalizeStatus, activeGroup, terminById, isFinal, mojeId, hledam, skrytaMimoPobocku],
+  );
 
   /** Reklamace podle aktivní pobočky – stejné pravidlo jako u zakázek (bez pobočky = vidět všude). */
   const claimsInBranch = useMemo(
     () => (activeBranchId ? cloudClaims.filter((c) => !(c as any).branch_id || (c as any).branch_id === activeBranchId) : cloudClaims),
     [cloudClaims, activeBranchId],
   );
-  const filteredClaims = useMemo(() => {
-    const q = normalizujHledani(hledanyText);
-    const base = !q ? claimsInBranch : claimsInBranch.filter((c) => odpovidaHledaniReklamace(c, q));
-    // Explicitně řadit od nejnovějších kvůli konzistentnímu stránkování
-    return [...base].sort(
-      (a, b) => new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime()
-    );
-  }, [claimsInBranch, hledanyText]);
+  const filteredClaims = useMemo(() => filtrujReklamace(claimsInBranch, normalizujHledani(hledanyText)), [claimsInBranch, hledanyText]);
 
   const filteredClaimsForTab = useMemo(() => {
     if (activeGroup !== "reklamace") return filteredClaims;
-    if (claimsSubGroup === "all") return filteredClaims;
-    return filteredClaims.filter((c) => {
-      const st = normalizeStatus((c.status as string) ?? "");
-      if (st === null) return claimsSubGroup === "active";
-      if (claimsSubGroup === "final") return isFinal(st);
-      return !isFinal(st);
-    });
+    return reklamaceProZalozku(filteredClaims, claimsSubGroup, (c) => normalizeStatus((c.status as string) ?? ""), isFinal);
   }, [activeGroup, claimsSubGroup, filteredClaims, normalizeStatus, isFinal]);
 
   /* Aktivní: reklamace se do stránkovaného seznamu nemíchají – jsou vždy
@@ -257,21 +241,14 @@ export function useFiltrSeznamu({
   );
   const combinedList = useMemo(() => {
     if (!showClaimsInOrdersList) return [];
-    const ticketItems = filtered.map((t) => ({ type: "ticket" as const, data: t, created_at: t.createdAt ?? "" }));
-    const claimsForGroup = filteredClaims.filter((c) => {
-      const st = normalizeStatus((c.status as string) ?? "");
-      // Filtr podle stavu platí i pro reklamace – dřív se do vyfiltrovaného
-      // seznamu pletly reklamace, které ten stav vůbec neměly.
-      if (activeStatusKey && st !== activeStatusKey) return false;
-      if (st === null) return activeGroup !== "final";
-      if (activeGroup === "all") return true;
-      if (activeGroup === "final") return isFinal(st);
-      return !isFinal(st);
+    return smichejSReklamacemi({
+      filtered,
+      filteredClaims,
+      skupina: activeGroup,
+      activeStatusKey,
+      stavReklamace: (c) => normalizeStatus((c.status as string) ?? ""),
+      isFinal,
     });
-    const claimItems = claimsForGroup.map((c) => ({ type: "claim" as const, data: c, created_at: c.created_at ?? "" }));
-    return [...ticketItems, ...claimItems].sort(
-      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-    );
   }, [showClaimsInOrdersList, filtered, filteredClaims, activeGroup, activeStatusKey, normalizeStatus, isFinal]);
 
   /** Počty do přepínače skupin – stejná pravidla jako seznam, jen bez textového hledání. */
