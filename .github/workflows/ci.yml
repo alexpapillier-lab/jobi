@@ -72,6 +72,31 @@ jobs:
             supabase/functions/automations-run/index.ts \
             supabase/functions/alerts-check/index.ts
 
+  # Databáze z migrací na čisto + RLS + izolace servisů, UŽ PŘED MERGEM.
+  # Žádné secrets: lokální PostgreSQL 17 v runneru se stuby Supabase
+  # (supabase/bootstrap-test.sql). Kód z PR tak nemá k čemu produkčnímu se dostat.
+  #   – každá tabulka přístupná anon/authenticated má RLS,
+  #   – tabulky se service_id mají zápisovou bránu,
+  #   – supabase/tests/*.sql (oprávnění mezi servisy, tarify, SMS směrování)
+  #     a soubeh_*.sh (souběžné požadavky).
+  migrace:
+    name: Migrace, RLS a izolace servisů
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: PostgreSQL 17 (jako produkce)
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-17
+      - name: Migrace na čisto, RLS, SQL testy
+        env:
+          PGBIN: /usr/lib/postgresql/17/bin
+          SQL_TESTY: "1"
+        run: bash scripts/test-migrace-na-cisto.sh
+
   # Kontrola, že s anon klíčem není zvenčí vidět nic, co vidět nemá.
   # Dívá se na SKUTEČNOU databázi, ne na migrace – ty můžou být v pořádku
   # a produkce přesto ne, když se nenasadily.
