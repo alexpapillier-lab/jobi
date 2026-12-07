@@ -1,7 +1,7 @@
 /**
  * Počet nepřečtených příchozích SMS k otevřené zakázce: konverzace podle
  * ticket_id nebo stejného telefonu zákazníka (sdílené vlákno).
- * Vyneseno z Orders.tsx beze změny obsahu.
+ * Vyneseno z Orders.tsx.
  */
 import { useEffect, useState } from "react";
 import { getTypedSupabaseClient } from "../../../lib/typedSupabase";
@@ -19,14 +19,18 @@ export function useSmsNeprecteneDetailu(detailId: string | null, activeServiceId
     let cancelled = false;
     (async () => {
       const convIdSet = new Set<string>();
-      const { data: convsTicket } = await client.from("sms_conversations").select("id").eq("ticket_id", detailId);
+      // Konverzace zakázky a telefon zákazníka na sobě nezávisí – oba dotazy
+      // naráz, ať otevření detailu nečeká o jedno kolo se serverem déle.
+      const [{ data: convsTicket }, { data: tick }] = await Promise.all([
+        client.from("sms_conversations").select("id").eq("ticket_id", detailId),
+        client
+          .from("tickets")
+          .select("customer_phone")
+          .eq("id", detailId)
+          .eq("service_id", activeServiceId)
+          .maybeSingle(),
+      ]);
       convsTicket?.forEach((c) => convIdSet.add(c.id));
-      const { data: tick } = await client
-        .from("tickets")
-        .select("customer_phone")
-        .eq("id", detailId)
-        .eq("service_id", activeServiceId)
-        .maybeSingle();
       const phoneNorm = tick?.customer_phone ? normalizePhone(String(tick.customer_phone)) : null;
       if (phoneNorm) {
         const { data: convPhone } = await client

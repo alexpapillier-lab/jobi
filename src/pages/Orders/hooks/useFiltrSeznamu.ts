@@ -35,6 +35,27 @@ type Vstup = {
   pridelovaniTechnika: boolean;
 };
 
+/**
+ * Zakázky od nejnovějších (podle `createdAt`, při shodě v původním pořadí).
+ *
+ * Server je vrací už seřazené a realtime přidává nové nahoru, takže se
+ * nejdřív v O(n) ověří, jestli řadit vůbec je potřeba – při 50 000
+ * zakázkách to při každé změně seznamu ušetří řazení i 50 000 řetězců
+ * navíc. Když pořadí nesedí, seřadí se stabilně jako dřív.
+ */
+export function serazeneOdNejnovejsich<T extends { createdAt?: string | null }>(zakazky: T[]): T[] {
+  const cas = new Float64Array(zakazky.length);
+  let serazene = true;
+  for (let i = 0; i < zakazky.length; i++) {
+    const t = new Date(zakazky[i].createdAt ?? 0).getTime();
+    cas[i] = Number.isNaN(t) ? 0 : t;
+    if (i > 0 && cas[i] > cas[i - 1]) serazene = false;
+  }
+  if (serazene) return zakazky;
+  const poradi = Array.from(zakazky.keys()).sort((a, b) => cas[b] - cas[a] || a - b);
+  return poradi.map((i) => zakazky[i]);
+}
+
 export function useFiltrSeznamu({
   tickets,
   cloudClaims,
@@ -167,11 +188,7 @@ export function useFiltrSeznamu({
 
   // Od nejnovějších – seřadit jednou při změně dat, ne při každém úhozu.
   // Filtr pořadí zachová, takže výsledek je stejný jako řazení až po filtru.
-  const ticketsOdNejnovejsich = useMemo(() => {
-    const cas = new Map<string, number>();
-    for (const t of tickets) cas.set(t.id, new Date(t.createdAt ?? 0).getTime());
-    return [...tickets].sort((a, b) => (cas.get(b.id) ?? 0) - (cas.get(a.id) ?? 0));
-  }, [tickets]);
+  const ticketsOdNejnovejsich = useMemo(() => serazeneOdNejnovejsich(tickets), [tickets]);
 
   const filtered = useMemo(() => {
     const q = hledanyText.trim().toLowerCase();

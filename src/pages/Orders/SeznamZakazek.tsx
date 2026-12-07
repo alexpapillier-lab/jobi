@@ -7,7 +7,7 @@
  * stránkování, počty) zůstávají v kontejneru a přicházejí jako props; tady
  * jsou jen vykreslovací pomocníci karet, které nikdo jiný nepotřebuje.
  */
-import React, { useCallback, useEffect, useMemo } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, Segmented } from "../../components/ui";
 import { TicketCardList, TicketCardGrid, TicketCardCompact, TicketCardCompactExtra, TicketCardStripe, TicketTimeline, TicketStatusGrouped, ClaimStatusGrouped, CombinedStatusGrouped, ClaimCard, type TicketCardData } from "../../components/tickets";
 import { PrintMenu, StatusPicker } from "../../components/orders";
@@ -101,6 +101,10 @@ type Props = {
   smsUnreadByTicketId: Record<string, number>;
 };
 
+/** Kolik aktivních reklamací blok pod zakázkami ukáže hned a kolik přidá tlačítko. */
+export const AKTIVNI_REKLAMACE_NAPOPRVE = 20;
+export const AKTIVNI_REKLAMACE_DALSI = 50;
+
 export function SeznamZakazek({
   activeServiceId,
   isAdmin,
@@ -166,6 +170,18 @@ export function SeznamZakazek({
   detailId,
   smsUnreadByTicketId,
 }: Props) {
+  /* Blok „Aktivní reklamace“ ukazuje nejdřív AKTIVNI_REKLAMACE_NAPOPRVE
+     nejnovějších, další po tlačítku. Bez stropu se v servisu s tisíci
+     neuzavřených reklamací (E2E servis jich měl 2 300) při každém úhozu,
+     změně od kolegy i otevření detailu překreslovaly všechny – to byla
+     hlavní příčina 0,7 s na úhoz a 6–7 s na otevření detailu (docs/ZATEZ.md,
+     oddíl 8). Běžný servis s pár reklamacemi vidí všechny jako dřív. */
+  const [aktivnichReklamaciVidet, setAktivnichReklamaciVidet] = useState(AKTIVNI_REKLAMACE_NAPOPRVE);
+  useEffect(() => { setAktivnichReklamaciVidet(AKTIVNI_REKLAMACE_NAPOPRVE); }, [activeGroup]);
+  const aktivniReklamaceVidet = useMemo(
+    () => aktivniReklamace.length > aktivnichReklamaciVidet ? aktivniReklamace.slice(0, aktivnichReklamaciVidet) : aktivniReklamace,
+    [aktivniReklamace, aktivnichReklamaciVidet],
+  );
   /* Seskupení reklamací podle stavu zná i systémový stav „Převedeno na
      zakázku“ – mezi stavy servisu není, a reklamace by jinak spadly do
      „Bez statusu“. Do přepínačů stavu se schválně nedává. */
@@ -726,7 +742,7 @@ export function SeznamZakazek({
             </SectionHeading>
             {ordersCfg.displayMode === "status-grouped" ? (
               <ClaimStatusGrouped
-                claims={aktivniReklamace}
+                claims={aktivniReklamaceVidet}
                 statuses={statuses as any}
                 normalizeStatus={normalizeStatus}
                 onClickDetail={(id) => { setDetailClaimId(id); setDetailId(null); }}
@@ -744,7 +760,21 @@ export function SeznamZakazek({
                   : 6,
                 minWidth: 0,
               }}>
-                {aktivniReklamace.map((c) => renderClaimCard(c, "aktivni-"))}
+                {aktivniReklamaceVidet.map((c) => renderClaimCard(c, "aktivni-"))}
+              </div>
+            )}
+            {aktivniReklamace.length > aktivniReklamaceVidet.length && (
+              <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 10, flexWrap: "wrap" }}>
+                <Button
+                  variant="soft"
+                  data-testid="aktivni-reklamace-dalsi"
+                  onClick={() => setAktivnichReklamaciVidet((n) => n + AKTIVNI_REKLAMACE_DALSI)}
+                >
+                  Zobrazit další ({Math.min(AKTIVNI_REKLAMACE_DALSI, aktivniReklamace.length - aktivniReklamaceVidet.length)})
+                </Button>
+                <span style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>
+                  Zobrazeno {aktivniReklamaceVidet.length} z {aktivniReklamace.length} · všechny jsou i v záložce Reklamace
+                </span>
               </div>
             )}
           </div>

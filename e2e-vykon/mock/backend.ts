@@ -96,6 +96,24 @@ export function vytvorData(pocetZakazek: number): Tabulky {
       handoff_method: null, converted_ticket_id: null, converted_at: null, deleted_at: null, version: 1,
     });
   }
+  // Faktury: ke každé desáté zakázce.
+  const invoices: Radek[] = [];
+  for (let i = 0; i < tickets.length; i += 10) {
+    const t = tickets[i];
+    const celkem = t.estimated_price;
+    const den = t.created_at.slice(0, 10);
+    invoices.push({
+      id: uuid("aaaa1111", i), service_id: SERVIS, branch_id: POBOCKA, firma_id: null, customer_id: t.customer_id, ticket_id: t.id,
+      number: `2026${String(i / 10 + 1).padStart(5, "0")}`, variable_symbol: `2026${String(i / 10 + 1).padStart(5, "0")}`,
+      status: r() < 0.9 ? "paid" : "issued", issue_date: den, due_date: den, taxable_date: den, paid_at: t.created_at, sent_at: null,
+      currency: "CZK", subtotal: celkem, vat_amount: 0, total: celkem, rounding: 0,
+      supplier_name: "Výkonnostní servis", supplier_ico: null, supplier_dic: null, supplier_address: null, supplier_email: null, supplier_phone: null,
+      supplier_bank_account: null, supplier_iban: null, supplier_swift: null,
+      customer_name: t.customer_name, customer_ico: null, customer_dic: null, customer_address: null, customer_email: t.customer_email, customer_phone: t.customer_phone,
+      notes: null, internal_note: null, created_at: t.created_at, updated_at: t.created_at, deleted_at: null,
+      external_provider: null, external_id: null, external_number: null, external_url: null, exported_at: null,
+    });
+  }
   return {
     services: [{ id: SERVIS, name: "Výkonnostní servis", active: true, created_at: "2025-01-01T00:00:00Z", owner_id: UZIVATEL }],
     service_memberships: [{ service_id: SERVIS, user_id: UZIVATEL, role: "owner", capabilities: {}, created_at: "2025-01-01T00:00:00Z", services: { active: true, name: "Výkonnostní servis" } }],
@@ -105,6 +123,7 @@ export function vytvorData(pocetZakazek: number): Tabulky {
     customers,
     tickets,
     warranty_claims,
+    invoices,
     // Platný přístup bez konce (jako zaplacený servis) – jinak by aplikace
     // ukázala „Zkušební období skončilo“.
     service_entitlements: ["access", "sms", "invoices", "branches", "accounting"].map((module) => ({
@@ -255,6 +274,8 @@ export async function pripojBackend(page: Page, data: Tabulky, stat: Statistika)
     if (p.startsWith("/auth/v1/")) return odpovez(route, {});
     if (p === "/functions/v1/services-list") return odpovez(route, { services: [{ service_id: SERVIS, service_name: "Výkonnostní servis", role: "owner" }] });
     if (p.startsWith("/functions/v1/")) return odpovez(route, {});
+    // Token portálu vzniká líně při prvním otevření detailu (PortalCard).
+    if (p === "/rest/v1/rpc/ensure_portal_token") return odpovez(route, "mock-portal-token");
     if (p.startsWith("/rest/v1/rpc/")) return odpovez(route, null);
     if (p.startsWith("/storage/v1/")) return odpovez(route, []);
     if (!p.startsWith("/rest/v1/")) return odpovez(route, {});

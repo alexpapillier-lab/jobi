@@ -65,6 +65,7 @@ async function jedenPruchod(browser: Browser, n: number, i: number): Promise<Pru
   if (CPU > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: CPU });
   const stat: Statistika = { dotazu: 0, bajtu: 0, podleCesty: new Map(), osa: [] };
   try {
+    if (process.env.VYKON_DOTAZY === "1") page.on("console", (m) => { if (m.type() === "error") console.log("  konzole:", m.text().slice(0, 300)); });
     const data = vytvorData(n);
     await pripojBackend(page, data, stat);
     await page.goto("/");

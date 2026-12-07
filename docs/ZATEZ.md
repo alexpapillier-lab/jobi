@@ -624,6 +624,98 @@ Po úklidu E2E servisu (`e2e_uklid`, 7. 12. 2026) žádný servis 10 000+
 zakázek nemá. Pro další měření je potřeba velký syntetický servis – nejlépe
 na stagingu, ne v produkci.
 
+## 8. Optimalizace výkonu nad 10 000+ zakázkami (7. 12. 2026, větev vykon/optimalizace)
+
+### Jak se měří
+
+Falešný backend v prohlížeči (`e2e-vykon/mock/`): deterministická data
+(zakázky, zákazníci 0,8×N, reklamace 20 %, faktury 10 %), PostgREST filtry,
+realtime přes WebSocket. Žádná produkční data, žádná síť – měří se čistě
+klient, stejně před i po. Rozpočty (`e2e-vykon/rozpocty.ts`) se neměnily.
+
+    npm run test:vykon:mock                                  # seznam, hledání, detail
+    VYKON_VELIKOSTI=50000 VYKON_CPU=4 npx playwright test -c playwright.vykon-mock.config.ts mock-obrazovky
+    VYKON_PROFIL=1 / VYKON_DOTAZY=1 / VYKON_ZMENY=5          # CPU profil, dotazy, realtime změny
+
+CI (`vykon.yml`) pouští měření nad falešným backendem vždy, proti Supabase
+jen se secrets.
+
+### Skutečné příčiny
+
+1. **Blok „Aktivní reklamace“ v záložce Aktivní vykresloval všechny aktivní
+   reklamace bez stránkování.** E2E servis jich měl 2 348 – každý úhoz do
+   hledání a každé otevření detailu přepočítal a překreslil tisíce karet.
+   Hlavní příčina 710–850 ms na úhoz a 6–7 s u detailu v CI (k tomu souběžný
+   E2E běh, který generoval realtime změny).
+2. **RLS vyhodnocovalo kontrolu servisu a pobočky po řádcích.** Při
+   stránkování offsetem prošla každá stránka všechny zakázky servisu
+   (`vypnute_servisy()`, `zakazka_viditelna_podle_mista()` v PL/pgSQL):
+   383 ms na stránku při 50 000 zakázek, celý seznam ≈ 18 s času DB.
+3. **Faktury po splatnosti – nekonečná smyčka.** Když zápis `status=overdue`
+   tiše nezměnil nic (servis jen pro čtení – RLS bez chyby odfiltruje
+   řádky), aplikace dokola zapisovala a znovu načítala všechny faktury.
+4. **Seznam faktur vykresloval všechny faktury** (5 000 při 50k zakázek ≈ 4 s
+   blokované obrazovky při CPU 4×).
+5. **Kalendář stahoval `select *` všech zakázek a reklamací** při každém
+   otevření a po každé realtime změně (77 MB při 50k).
+6. Drobnosti: řazení seznamu při každé změně (O(n log n) i u už seřazeného
+   pole), `Intl.NumberFormat` vytvářený pro každou cenu na kartě, dva
+   postupné dotazy SMS v detailu.
+
+### Změny
+
+| oblast | změna |
+|---|---|
+| Aktivní reklamace | prvních 20, „Zobrazit další“ po 50; všechny dál v záložce Reklamace |
+| RLS (migrace `20261210100000`, **nenasazená**) | `vypnute_servisy()` jednou za dotaz (InitPlan) ve všech politikách; rychlá cesta poboček `servisy_bez_omezeni_pobocek()` pro čtení tickets/claims/invoices. Co pravidla říkají, se nemění – test `supabase/tests/rls_jednou_za_dotaz.sql` (7 rolí × 3 tabulky + vypnutý servis) |
+| Faktury | značení po splatnosti jen jednou na fakturu, nové načtení jen když se něco změnilo; seznam 100 + „Zobrazit další“ po 200 (filtry a hledání nad všemi) |
+| Kalendář | jen potřebné sloupce (sada seznamu + `completed_at`; u reklamací 11 sloupců) |
+| Seznam | řazení jen když pole seřazené není; cache formátovačů měny; SMS dotazy detailu souběžně |
+
+### Před a po (falešný backend)
+
+Seznam, hledání, detail – CPU 4× (runner GitHubu / slabší notebook), medián 3 průchodů:
+
+| zakázek | úhoz před | úhoz po | detail před | detail po | halda před | halda po |
+|---|---|---|---|---|---|---|
+| 1 000 | 69 ms* | 123 ms | 159 ms* | 203 ms | 11 MB* | 10 MB |
+| 10 000 | 115 ms* | 122 ms | 275 ms* | 202 ms | 27 MB* | 18 MB |
+| 50 000 | 742 ms | 113–191 ms | 1 070 ms* | 213 ms | 100 MB | 55 MB |
+
+\* „před“ z runneru GitHubu (běh 47807087693), ostatní lokálně (M-series se
+zpomalením 4×) – stroje se liší, porovnávat jen řádově. Data seznamu: 10k
+8,7 MB, 50k 43 MB (beze změny – načítá se celý seznam, viz rizika).
+
+Ostatní obrazovky, 50 000 zakázek, CPU 4× (od kliknutí do klidu):
+
+| obrazovka | před | po | data před → po |
+|---|---|---|---|
+| Faktury | nekonečná smyčka (mock), po opravě smyčky 4,6 s | 0,9 s | 5,7 MB |
+| Kalendář | 5,7 s | 4,1 s | 77 → 37 MB |
+| Statistiky | 8,3 s | 6,4 s (beze změny kódu) | 67 MB |
+| Zákazníci | 0,35 s | 0,12 s | 0 (z paměti) |
+| Sklad | 0,6 s | 0,6 s | – |
+| Dnes | v mocku se nezobrazuje (podmíněná položka) – nezměřeno | | |
+
+Databáze (lokální Postgres 17, 50 000 zakázek, pod RLS jako vlastník):
+stránka 1 000 řádků 383 → 34 ms. Kompromis: úplně první stránka 1,6 → 21 ms
+(plánovač volí bitmapový sken + top-N řazení místo indexu).
+
+### Zbývající rizika
+
+- Migrace RLS čeká na schválení a nasazení – bez ní zůstává 11 s na celý
+  seznam u 10k na Supabase.
+- Seznam zakázek se pořád načítá celý do paměti (stránky offsetem).
+  Serverové stránkování by vyžadovalo přepsat hledání, filtry, počty
+  v záložkách a sedm režimů zobrazení – mimo rozsah „jen prokazatelné“.
+- Statistiky stahují dvě sady zakázek (časy pro grafy, široké řádky pro
+  tabulku a export pro AI) – 67 MB při 50k.
+- Kalendář dál načítá vše znovu po každé realtime změně zakázky (teď
+  poloviční objem).
+- Reklamace v seznamu stále `select *`; sklad se znovu načítá při každém
+  otevření detailu.
+- Úhoz do hledání pořád překresluje karty synchronně (≈ 120 ms při CPU 4×).
+
 ## Co provoz tlumí a co ne
 
 Všechna čísla výš jsou z **originu**. Skutečný provoz jde přes
