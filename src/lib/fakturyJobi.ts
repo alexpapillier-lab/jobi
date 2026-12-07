@@ -232,6 +232,23 @@ async function rpc<T = any>(nazev: string, args: Record<string, unknown>): Promi
   return data as T;
 }
 
+/**
+ * Přepínač přechodu (feature flag podle schématu): web z main se nasazuje
+ * sám, migrace až schváleným workflow. Dokud v databázi není migrace
+ * automatu (sloupec jobi_faktury.druh), Owner panely jedou postaru a panel
+ * Finance jen oznámí, že čeká na databázi. Kladná odpověď se pamatuje,
+ * záporná ne – po nasazení migrace stačí obrazovku otevřít znovu.
+ */
+let automatNasazen = false;
+export async function fakturaceAutomatNasazena(): Promise<boolean> {
+  if (automatNasazen) return true;
+  if (!supabase) return false;
+  // deno-lint-ignore no-explicit-any
+  const { error } = await (supabase as any).from("jobi_faktury").select("druh").limit(1);
+  automatNasazen = !error;
+  return automatNasazen;
+}
+
 export type RezimAutomatu = "vypnuto" | "nahled" | "ostry";
 export type RezimServisu = "standard" | "individualni" | "interni" | "testovaci";
 export const POPIS_REZIMU_SERVISU: Record<RezimServisu, string> = {

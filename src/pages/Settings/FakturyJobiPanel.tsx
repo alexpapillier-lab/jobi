@@ -8,7 +8,7 @@ import { nazevMesice, posunKlicMesice } from "../../lib/odmeny";
 import { obdobiZData } from "../../lib/platbyServisu";
 import {
   TARIFY, cenaTarifu, nazevTarifu, odeslatFakturu, fakturaPokryva, obdobiFaktury, stahnoutFakturuPdf, stavFaktury, POPIS_STAVU_FAKTURY,
-  POPIS_DRUHU_FAKTURY, POPIS_REZIMU_SERVISU, nastavitRezimServisu, novyKlic, prijmoutPlatbu, vystavitDalsiPredplatne, vystavitDobropis,
+  POPIS_DRUHU_FAKTURY, POPIS_REZIMU_SERVISU, fakturaceAutomatNasazena, nastavitRezimServisu, novyKlic, prijmoutPlatbu, vystavitDalsiPredplatne, vystavitDobropis,
   type FakturaJobi, type RezimServisu, type StavZobrazeni, type TarifKod,
 } from "../../lib/fakturyJobi";
 import { textChyby } from "../../utils/errorNormalizer";
@@ -106,8 +106,12 @@ export function FakturyJobiPanel() {
   // Servisy s převodem ručních nároků na fakturaci, který jde vrátit.
   const [prevedene, setPrevedene] = useState<Set<string>>(new Set());
 
+  // Databáze s migrací automatu? Bez ní (přechod: web dřív než migrace) panel jede postaru.
+  const [automat, setAutomat] = useState(false);
+
   const nacti = useCallback(async () => {
     if (!supabase) return;
+    setAutomat(await fakturaceAutomatNasazena());
     // deno-lint-ignore no-explicit-any
     const sb = supabase as any;
     const [s, f, d, u, r, p] = await Promise.all([
@@ -204,10 +208,19 @@ export function FakturyJobiPanel() {
   const vystav = useCallback(async (s: ServisFakturace) => {
     const chybi = chybiUdaje(s);
     if (chybi.length > 0 && !window.confirm(`${s.nazev}: chybí ${chybi.join(", ")}. Vystavit fakturu i tak?`)) return;
-    if (!window.confirm(`${s.nazev}: vystavit fakturu za další období předplatného? Vystavený doklad už nejde změnit, jen stornovat nebo opravit dobropisem.`)) return;
+    if (automat && !window.confirm(`${s.nazev}: vystavit fakturu za další období předplatného? Vystavený doklad už nejde změnit, jen stornovat nebo opravit dobropisem.`)) return;
     setPrace(`vystav:${s.serviceId}`);
     try {
-      const f = await vystavitDalsiPredplatne(s.serviceId);
+      let f: FakturaJobi;
+      if (automat) {
+        f = await vystavitDalsiPredplatne(s.serviceId);
+      } else {
+        // Stará databáze: faktura za vybraný kalendářní měsíc jako dosud.
+        // deno-lint-ignore no-explicit-any
+        const { data, error } = await (supabase as any).rpc("jobi_faktura_vystav", { p_service_id: s.serviceId, p_obdobi: obdobi });
+        if (error) throw new Error(error.message);
+        f = data as FakturaJobi;
+      }
       showToast(`Faktura ${f.cislo} vystavena.`, "success");
       void nacti();
     } catch (e) {
@@ -215,7 +228,7 @@ export function FakturyJobiPanel() {
     } finally {
       setPrace(null);
     }
-  }, [nacti]);
+  }, [automat, obdobi, nacti]);
 
   const zbyva = (f: FakturaJobi) => Math.max(0, Math.round((Number(f.castka) - Number(f.uhrazeno ?? 0)) * 100) / 100);
 
@@ -386,8 +399,8 @@ export function FakturyJobiPanel() {
       )}
       {f.stav !== "stornovana" && f.druh !== "opravna" && (f.stav === "zaplacena"
         ? <button type="button" style={tl} onClick={() => void nastavStav(f, "nezaplacena")} title="Zrušit zapsané platby">Nezaplaceno</button>
-        : <button type="button" style={{ ...tl, color: "#15803d" }} disabled={prace === `platba:${f.id}`} onClick={() => void zaplaceno(f)}>Přijata platba</button>)}
-      {f.stav !== "stornovana" && f.druh !== "opravna" && Number(f.uhrazeno ?? 0) > 0 && (
+        : <button type="button" style={{ ...tl, color: "#15803d" }} disabled={prace === `platba:${f.id}`} onClick={() => void (automat ? zaplaceno(f) : nastavStav(f, "zaplacena"))}>{automat ? "Přijata platba" : "Zaplaceno"}</button>)}
+      {automat && f.stav !== "stornovana" && f.druh !== "opravna" && Number(f.uhrazeno ?? 0) > 0 && (
         <button type="button" style={{ ...tl, color: "var(--muted)" }} disabled={prace === `dobropis:${f.id}`} onClick={() => void dobropis(f)} title="Opravný doklad – původní faktura se nemění">Dobropis</button>
       )}
       {(f.stav === "vystavena" || f.stav === "odeslana") && Number(f.uhrazeno ?? 0) === 0 && (
@@ -415,7 +428,9 @@ export function FakturyJobiPanel() {
         <div>
           <div style={{ fontWeight: 950, fontSize: 14, marginBottom: 4, color: "var(--text)" }}>Faktury za Jobi</div>
           <div style={{ fontSize: 13, color: "var(--muted)", maxWidth: 640 }}>
-            Předplatné servisů fakturou převodem s QR platbou. Faktura se vystavuje předem – měsíční za daný měsíc, roční na 12 měsíců od něj se slevou – a prodlouží servisu tarif do konce posledního zaplaceného měsíce + splatnost. Pouze root owner.
+            {automat
+              ? "Předplatné servisů fakturou převodem s QR platbou. Období běží od začátku placeného předplatného (měsíčně, nebo ročně se slevou); faktura vzniká 14 dní předem a tarif zapne až úhrada. Přehledy a automat jsou v panelu Finance Jobi. Pouze root owner."
+              : "Předplatné servisů fakturou převodem s QR platbou. Faktura se vystavuje předem – měsíční za daný měsíc, roční na 12 měsíců od něj se slevou – a prodlouží servisu tarif do konce posledního zaplaceného měsíce + splatnost. Pouze root owner."}
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
@@ -493,7 +508,7 @@ export function FakturyJobiPanel() {
                           </div>
                           {s.zadostAt && <div style={{ fontSize: 11, fontWeight: 700, color: "#2563eb" }}>žádá o tarif {nazevTarifu(s.tarif)} ({datum(s.zadostAt)})</div>}
                           {chybi.length > 0 && <div style={{ fontSize: 11, color: "#b45309" }}>chybí: {chybi.join(", ")}</div>}
-                          {s.maNastaveni && (
+                          {automat && s.maNastaveni && (
                             <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", fontSize: 11, marginTop: 4 }}>
                               <select value={s.rezim ?? "standard"} onChange={(e) => void nastavRezim(s, e.target.value as RezimServisu, !!s.automat)} style={{ ...pole, padding: "1px 4px", fontSize: 11 }} aria-label="Režim fakturace">
                                 {(Object.keys(POPIS_REZIMU_SERVISU) as RezimServisu[]).map((r) => <option key={r} value={r}>{POPIS_REZIMU_SERVISU[r]}</option>)}
@@ -625,14 +640,14 @@ export function FakturyJobiPanel() {
                             </div>
                           ) : s.aktivni && s.aktivniServis ? (
                             <button type="button" style={tlHlavni} disabled={prace !== null || bezUctu || !(s.cenaMesicne > 0)} onClick={() => void vystav(s)}>
-                              {prace === `vystav:${s.serviceId}` ? "Vystavuji…" : s.rocne ? "Vystavit další rok" : "Vystavit další období"}
+                              {prace === `vystav:${s.serviceId}` ? "Vystavuji…" : !automat ? (s.rocne ? "Vystavit roční" : "Vystavit") : s.rocne ? "Vystavit další rok" : "Vystavit další období"}
                             </button>
                           ) : <span style={{ color: "var(--muted)" }}>—</span>}
                         </td>
                         <td style={td}>
                           <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
                             {f && akceFaktury(f)}
-                            {f && s.aktivni && s.aktivniServis && s.rezim !== "interni" && s.rezim !== "testovaci" && (
+                            {automat && f && s.aktivni && s.aktivniServis && s.rezim !== "interni" && s.rezim !== "testovaci" && (
                               <button type="button" style={tl} disabled={prace !== null || bezUctu} onClick={() => void vystav(s)} title="Faktura za období navazující na poslední zaplacené">
                                 {prace === `vystav:${s.serviceId}` ? "Vystavuji…" : "Další období"}
                               </button>

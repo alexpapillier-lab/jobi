@@ -109,7 +109,7 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
 
   const faktury = predplatne?.faktury ?? [];
   const zaplacenoDo = predplatne?.zaplacenoDo ?? null;
-  const maPredplatne = (!!zaplacenoDo && new Date(zaplacenoDo) > new Date()) || (!!predplatne?.aktivni && faktury.some((f) => f.druh === "predplatne" && f.stav === "zaplacena"));
+  const maPredplatne = (!!zaplacenoDo && new Date(zaplacenoDo) > new Date()) || (!!predplatne?.aktivni && faktury.some((f) => (f.druh ?? "predplatne") === "predplatne" && f.stav === "zaplacena"));
   const cekaNaFakturu = !maPredplatne && (!!predplatne?.zadostAt || !!predplatne?.objednanoAt);
   const zrusenoK = predplatne?.zrusenoK ?? null;
   const zmenaDalsi = predplatne?.zmenaDalsi ?? null;
@@ -166,8 +166,8 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
       const r = await pozadatOTarif(activeServiceId, tarif, email, volby);
       const zprava: Record<PlanObjednavky["plan"], string> = {
         zadost: maPredplatne ? "Žádost o změnu jsme dostali – Jobi ji potvrdí." : "Objednávku jsme dostali. Fakturu s QR platbou pošleme e-mailem.",
-        ihned: r.cislo ? `Objednáno. Faktura ${r.cislo} odešla e-mailem; předplatné začne po úhradě.` : "Objednáno. Fakturu pošleme e-mailem 14 dní před koncem zkušební doby.",
-        doplatek: `Faktura na doplatek${r.cislo ? ` ${r.cislo}` : ""} odešla e-mailem. Nový tarif se zapne hned po úhradě.`,
+        ihned: r.cislo ? `Objednáno. Faktura ${r.cislo} vám přijde e-mailem; předplatné začne po úhradě.` : "Objednáno. Fakturu pošleme e-mailem 14 dní před koncem zkušební doby.",
+        doplatek: `Faktura na doplatek${r.cislo ? ` ${r.cislo}` : ""} vám přijde e-mailem. Nový tarif se zapne hned po úhradě.`,
         od_dalsiho: "Změna platí od dalšího období – bude na příští faktuře.",
         beze_zmeny: "Předplatné zůstává beze změny.",
       };

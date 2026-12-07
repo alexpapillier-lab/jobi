@@ -390,4 +390,158 @@ select testy.rovno(public.jobi_den_ts((public.jobi_dnes() + interval '12 months'
 select testy.rovno(1683::numeric, (public.jobi_fakturace_prehled() ->> 'mrr')::numeric, '10 MRR = roční / 12');
 rollback;
 
+-- ════════════════════════════════════════════════════════════════════════
+-- 11. Izolace tabulek mimo zápisovou bránu (platby, kredity, jednorázové
+--     služby, audit) a dalších tabulek fakturace: servis ani anonym nic
+--     nevidí a přímo nic nezapíše; mění je jen funkce fakturace.
+-- ════════════════════════════════════════════════════════════════════════
+begin;
+update public.jobi_fakturace set udaje_overeny_at = now(), automat = 'ostry' where id;
+select testy.servis('a0000000-0000-0000-0000-0000000000b1', 'Izolace M', null);
+insert into public.platby_nastaveni (service_id, tarif, cena_mesicne, aktivni, objednano_at, automat) values ('a0000000-0000-0000-0000-0000000000b1', 'starter', 590, true, now(), true);
+select testy.root();
+select public.jobi_jednorazove_vystav('a0000000-0000-0000-0000-0000000000b1', '[{"nazev":"Školení","cena":800}]', 'k_predplatnemu', null, 'interní poznámka');
+select public.jobi_predplatne_vystav('a0000000-0000-0000-0000-0000000000b1');
+select public.jobi_platba_prijmi(2000, public.jobi_dnes(), (select vs from public.jobi_faktury where service_id = 'a0000000-0000-0000-0000-0000000000b1'), null, 'rucne', 'izolace-1');
+select public.jobi_jednorazove_vystav('a0000000-0000-0000-0000-0000000000b1', '[{"nazev":"Čeká","cena":100}]', 'k_predplatnemu');
+select public.jobi_faktura_interni_poznamka((select id from public.jobi_faktury where service_id = 'a0000000-0000-0000-0000-0000000000b1' limit 1), 'jen pro majitele');
+select testy.rovno(true, (select count(*) > 0 from public.jobi_kredity where service_id = 'a0000000-0000-0000-0000-0000000000b1')
+                     and (select count(*) > 0 from public.jobi_fakturace_audit where service_id = 'a0000000-0000-0000-0000-0000000000b1'), '11 data k servisu existují');
+
+
+do $$
+declare
+  v_role text; v_t text; v_n bigint; v_radek jsonb; v_pred bigint;
+begin
+  foreach v_role in array array['authenticated', 'anon'] loop
+    foreach v_t in array array['jobi_jednorazove', 'jobi_platby_prijate', 'jobi_kredity', 'jobi_fakturace_audit',
+                               'jobi_platby_alokace', 'jobi_faktury_emaily', 'jobi_faktury_interni', 'jobi_faktury_polozky'] loop
+      execute format('select to_jsonb(x) from (select * from public.%I limit 1) x', v_t) into v_radek;
+      execute format('select count(*) from public.%I', v_t) into v_pred;
+      if v_radek is null then raise exception 'FAIL 11 % nemá testovací řádek', v_t; end if;
+      -- Vlastník servisu (nebo anonym) s rolí klienta, jako přes PostgREST.
+      perform set_config('request.jwt.claim.sub', case when v_role = 'anon' then '' else '00000000-0000-0000-0000-0000000000d1' end, true);
+      perform set_config('request.jwt.claim.role', v_role, true);
+      perform set_config('request.jwt.claims', case when v_role = 'anon' then '{"role":"anon"}' else '{"role":"authenticated","sub":"00000000-0000-0000-0000-0000000000d1"}' end, true);
+      execute format('set local role %I', v_role);
+      begin
+        execute format('select count(*) from public.%I', v_t) into v_n;
+      exception when insufficient_privilege then v_n := 0;
+      end;
+      -- Položky vlastních faktur vlastník vidět má (RLS přes fakturu); cizí servis ne – níž.
+      if v_n <> 0 and not (v_t = 'jobi_faktury_polozky' and v_role = 'authenticated') then
+        raise exception 'FAIL 11 % vidí % řádků v %', v_role, v_n, v_t;
+      end if;
+      -- Zápis: insert kopie řádku, update, delete, truncate – vše musí selhat oprávněním.
+      begin
+        execute format('insert into public.%I select * from jsonb_populate_record(null::public.%I, $1)', v_t, v_t)
+          using case when v_radek ? 'id' and jsonb_typeof(v_radek -> 'id') = 'string' then jsonb_set(v_radek, '{id}', to_jsonb(gen_random_uuid())) else v_radek - 'id' end;
+        raise exception 'FAIL 11 % zapsal do %', v_role, v_t;
+      exception when insufficient_privilege then null;
+      end;
+      begin
+        execute format('update public.%I set created_at = created_at', v_t);
+        raise exception 'FAIL 11 % smí update v %', v_role, v_t;
+      exception when insufficient_privilege or undefined_column then null;
+      end;
+      begin
+        execute format('delete from public.%I', v_t);
+        raise exception 'FAIL 11 % smí delete v %', v_role, v_t;
+      exception when insufficient_privilege then null;
+      end;
+      begin
+        execute format('truncate public.%I', v_t);
+        raise exception 'FAIL 11 % smí truncate v %', v_role, v_t;
+      exception when insufficient_privilege then null;
+      end;
+      reset role;
+      execute format('select count(*) from public.%I', v_t) into v_n;
+      if v_n <> v_pred then raise exception 'FAIL 11 % změnil počet řádků v %', v_role, v_t; end if;
+    end loop;
+  end loop;
+  raise notice 'ok  11 servis ani anonym nezapisuje do 8 tabulek fakturace (insert/update/delete/truncate) a 7 z nich ani nečte';
+end $$;
+
+-- Servis vidí jen své faktury a vlastní souhrn; vlastník jiného servisu nic.
+select testy.servis('a0000000-0000-0000-0000-0000000000b2', 'Cizí N', null);
+select testy.majitel();
+set local role authenticated;
+select testy.rovno(true, (select count(*) > 0 from public.jobi_faktury where service_id = 'a0000000-0000-0000-0000-0000000000b1'), '11 vlastník vidí své faktury');
+select testy.rovno(true, (public.jobi_predplatne_moje('a0000000-0000-0000-0000-0000000000b1') ->> 'kredit')::numeric > 0, '11 vlastník vidí svůj kredit přes funkci');
+reset role;
+select testy.server();
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000d2', 'cizi@example.com') on conflict do nothing;
+insert into public.service_memberships (service_id, user_id, role) values ('a0000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000000d2', 'owner');
+-- Přihlášen vlastník jiného servisu (d2).
+select set_config('request.jwt.claim.role', 'authenticated', true), set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d2', true),
+       set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-0000-0000-0000000000d2"}', true);
+set local role authenticated;
+select testy.rovno(0::bigint, (select count(*) from public.jobi_faktury where service_id = 'a0000000-0000-0000-0000-0000000000b1'), '11 cizí servis faktury nevidí');
+select testy.rovno(0::bigint, (select count(*) from public.jobi_faktury_polozky), '11 cizí servis položky nevidí');
+select testy.rovno(null::jsonb, public.jobi_predplatne_moje('a0000000-0000-0000-0000-0000000000b1'), '11 cizí servis souhrn nedostane');
+select testy.ma_selhat($$select public.jobi_platba_prijmi(1, current_date, null, null, 'rucne', 'x')$$, 'majitel', '11 servis nezapíše platbu');
+select testy.ma_selhat($$select public.jobi_kredit_pouzij((select id from public.jobi_faktury limit 1))$$, 'majitel', '11 servis nepoužije kredit');
+reset role;
+rollback;
+
+-- ════════════════════════════════════════════════════════════════════════
+-- 12. Nový komerční servis v ostrém režimu: objedná sám, bez schválení
+--     majitelem; faktura → platba podle VS (jako z banky) → nároky tarifu
+-- ════════════════════════════════════════════════════════════════════════
+begin;
+update public.jobi_fakturace set udaje_overeny_at = now(), automat = 'ostry' where id;
+select testy.servis('a0000000-0000-0000-0000-0000000000c1', 'Komerční O', now() + interval '5 days');
+select testy.majitel();
+select testy.rovno('ihned', public.jobi_predplatne_objednat('a0000000-0000-0000-0000-0000000000c1', 'business', 1, 0, array[]::text[], false, 'ucetni@example.com') ->> 'plan', '12 samoobsluha: plán ihned');
+select testy.rovno(true, (select rezim = 'standard' and automat and objednano_at is not null and zadost_at is null from public.platby_nastaveni where service_id = 'a0000000-0000-0000-0000-0000000000c1'), '12 žádná žádost čekající na majitele, automat zapnutý');
+select testy.root();
+select testy.rovno(1::bigint, (select count(*) from public.jobi_faktury where service_id = 'a0000000-0000-0000-0000-0000000000c1'), '12 méně než 14 dní do konce trialu → faktura hned');
+select testy.rovno(true, (select f.castka = public.jobi_predplatne_cena('business', 1, 0, '{}', '{}') and f.email = 'ucetni@example.com' and f.automat
+                            from public.jobi_faktury f where service_id = 'a0000000-0000-0000-0000-0000000000c1'), '12 částka podle ceníku vč. pobočky, fakturační e-mail');
+select testy.rovno(1::bigint, (select count(*) from public.jobi_faktury_emaily e join public.jobi_faktury f on f.id = e.faktura_id where f.service_id = 'a0000000-0000-0000-0000-0000000000c1' and e.druh = 'faktura'), '12 faktura ve frontě k odeslání');
+select testy.rovno(false, exists (select 1 from public.service_entitlements where service_id = 'a0000000-0000-0000-0000-0000000000c1' and zdroj = 'faktura'), '12 před úhradou žádné placené nároky');
+-- Částečná platba podle VS (zdroj banka, bankovní id) → nic neaktivuje.
+select testy.server();
+select testy.rovno('sparovana', public.jobi_platba_prijmi(500, public.jobi_dnes(), (select vs from public.jobi_faktury where service_id = 'a0000000-0000-0000-0000-0000000000c1'), null, 'banka', null, '19-123/0800', 'Jobi', 'TX-1') ->> 'stav', '12 bankovní platba podle VS spárována');
+select testy.rovno('sparovana', public.jobi_platba_prijmi(500, public.jobi_dnes(), (select vs from public.jobi_faktury where service_id = 'a0000000-0000-0000-0000-0000000000c1'), null, 'banka', null, '19-123/0800', 'Jobi', 'TX-1') ->> 'stav', '12 opakovaný import téže transakce');
+select testy.rovno(1::bigint, (select count(*) from public.jobi_platby_prijate where bankovni_id = 'TX-1'), '12 bankovní transakce jen jednou');
+select testy.rovno(false, exists (select 1 from public.service_entitlements where service_id = 'a0000000-0000-0000-0000-0000000000c1' and zdroj = 'faktura'), '12 částečná úhrada nic neaktivuje');
+-- Doplacení zbytku → včas → navazuje na trial, nároky Business (pobočky).
+select public.jobi_platba_prijmi((select castka - uhrazeno from public.jobi_faktury where service_id = 'a0000000-0000-0000-0000-0000000000c1'), public.jobi_dnes(),
+  (select vs from public.jobi_faktury where service_id = 'a0000000-0000-0000-0000-0000000000c1'), null, 'banka', null, null, null, 'TX-2');
+select testy.root();
+select testy.rovno('zaplacena', (select stav from public.jobi_faktury where service_id = 'a0000000-0000-0000-0000-0000000000c1'), '12 doplacením zaplaceno');
+select testy.rovno(public.jobi_den_ts((public.jobi_ts_den(now() + interval '5 days') + interval '1 month')::date), testy.pristup_do('a0000000-0000-0000-0000-0000000000c1'), '12 přístup do konce měsíce po trialu');
+select testy.rovno(true, exists (select 1 from public.service_entitlements where service_id = 'a0000000-0000-0000-0000-0000000000c1' and module = 'branches' and zdroj = 'faktura' and active), '12 nárok Business (pobočky) z faktury');
+select testy.rovno(true, (select count(*) = 2 from public.jobi_fakturace_audit where service_id = 'a0000000-0000-0000-0000-0000000000c1' and akce = 'platba_prijata'), '12 obě platby v auditu');
+rollback;
+
+-- ════════════════════════════════════════════════════════════════════════
+-- 13. Kredit se automaticky odečte z příští faktury předplatného
+-- ════════════════════════════════════════════════════════════════════════
+begin;
+update public.jobi_fakturace set udaje_overeny_at = now(), automat = 'ostry' where id;
+select testy.servis('a0000000-0000-0000-0000-0000000000d3', 'Kredit P', null);
+insert into public.platby_nastaveni (service_id, tarif, cena_mesicne, aktivni, objednano_at, automat) values ('a0000000-0000-0000-0000-0000000000d3', 'starter', 590, true, now(), true);
+select testy.root();
+select public.jobi_fakturace_tik(public.jobi_dnes());
+-- Přeplatek 100 Kč na první faktuře.
+select public.jobi_platba_prijmi(690, public.jobi_dnes(), f.vs, f.id, 'rucne', 'kredit-1') from public.jobi_faktury f where f.service_id = 'a0000000-0000-0000-0000-0000000000d3';
+select testy.rovno(100::numeric, public.jobi_kredit_zustatek('a0000000-0000-0000-0000-0000000000d3'), '13 přeplatek 100 Kč v kreditu');
+select public.jobi_fakturace_tik((public.jobi_dnes() + interval '1 month')::date - 14);
+select testy.rovno(true, (select uhrazeno = 100 and castka = 590 and stav <> 'zaplacena' from public.jobi_faktury
+                            where service_id = 'a0000000-0000-0000-0000-0000000000d3' order by obdobi_od desc limit 1), '13 obnovení: kredit 100 Kč odečten, zbývá 490');
+select testy.rovno(0::numeric, public.jobi_kredit_zustatek('a0000000-0000-0000-0000-0000000000d3'), '13 kredit vyčerpán');
+select testy.rovno(1::bigint, (select count(*) from public.jobi_fakturace_audit where service_id = 'a0000000-0000-0000-0000-0000000000d3' and akce = 'kredit_pouzit'), '13 započtení v auditu');
+-- Kredit pokryje celé další období → faktura rovnou zaplacená, bez upomínek.
+select public.jobi_platba_prijmi(490 + 600, public.jobi_dnes(), f.vs, f.id, 'rucne', 'kredit-2')
+  from public.jobi_faktury f where f.service_id = 'a0000000-0000-0000-0000-0000000000d3' and f.stav <> 'zaplacena';
+select public.jobi_fakturace_tik((public.jobi_dnes() + interval '2 months')::date - 14);
+select testy.rovno('zaplacena', (select stav from public.jobi_faktury where service_id = 'a0000000-0000-0000-0000-0000000000d3' order by obdobi_od desc limit 1), '13 kredit pokryl celé období');
+select testy.rovno(10::numeric, public.jobi_kredit_zustatek('a0000000-0000-0000-0000-0000000000d3'), '13 zbytek kreditu zůstává');
+select public.jobi_fakturace_tik((public.jobi_dnes() + interval '2 months')::date + 2);
+select testy.rovno(0::bigint, (select count(*) from public.jobi_faktury_emaily e join public.jobi_faktury f on f.id = e.faktura_id
+  where f.service_id = 'a0000000-0000-0000-0000-0000000000d3' and e.druh like 'upominka%' and e.stav = 'ceka'), '13 zaplacená kreditem: žádná upomínka');
+rollback;
+
 \echo 'fakturace_automat: vše prošlo'

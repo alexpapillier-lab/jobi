@@ -153,8 +153,7 @@ create table if not exists public.jobi_faktury_polozky (
 comment on table public.jobi_faktury_polozky is
   'Řádky faktur za Jobi. Neměnné. dph_rezim je příprava na plátcovství (dnes vždy neplatce).';
 alter table public.jobi_faktury_polozky enable row level security;
-revoke all on public.jobi_faktury_polozky from anon;
-revoke insert, update, delete on public.jobi_faktury_polozky from authenticated;
+revoke all on public.jobi_faktury_polozky from anon, authenticated;
 grant select on public.jobi_faktury_polozky to authenticated;
 drop policy if exists jobi_faktury_polozky_cteni on public.jobi_faktury_polozky;
 create policy jobi_faktury_polozky_cteni on public.jobi_faktury_polozky
@@ -853,6 +852,12 @@ begin
   update public.jobi_jednorazove j set stav = 'vyfakturovano', faktura_id = r.id
    where j.id in (select (x ->> 'jednorazova_id')::uuid from jsonb_array_elements(v -> 'polozky') x where x ->> 'jednorazova_id' is not null);
   update public.platby_nastaveni set zadost_at = null where service_id = p_service_id and zadost_at is not null;
+  -- Kredit (přeplatek, dobropis) se odečte automaticky, ještě před odesláním –
+  -- doklad pak ukáže jen zbývající částku.
+  if public.jobi_kredit_zustatek(p_service_id) > 0 then
+    perform public._jobi_kredit_zapocti(r.id, null);
+    select * into r from public.jobi_faktury where id = r.id;
+  end if;
   if (select automat from public.jobi_fakturace where id) = 'ostry' then
     perform public._jobi_email_do_fronty(r.id, 'faktura');
   end if;
@@ -1203,8 +1208,10 @@ returns numeric language sql stable security definer set search_path = public as
 $$;
 revoke all on function public.jobi_kredit_zustatek(uuid) from public, anon, authenticated;
 
--- Použití kreditu na fakturu (jako platba se zdrojem kredit).
-create or replace function public.jobi_kredit_pouzij(p_faktura_id uuid, p_castka numeric default null)
+-- Započtení kreditu na fakturu (jako platba se zdrojem kredit). Interní:
+-- volá ji ruční použití kreditu i vystavení faktury předplatného (kredit se
+-- odečte automaticky). Vrací null, když není co započítat.
+create or replace function public._jobi_kredit_zapocti(p_faktura_id uuid, p_castka numeric default null)
 returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
@@ -1213,14 +1220,13 @@ declare
   v_c numeric;
   p public.jobi_platby_prijate%rowtype;
 begin
-  if not public.je_root_owner() then raise exception 'Jen majitel aplikace.' using errcode = '42501'; end if;
   perform pg_advisory_xact_lock(hashtext('jobi_platby'));
   select * into r from public.jobi_faktury where id = p_faktura_id for update;
   if r.id is null or r.service_id is null then raise exception 'Faktura neexistuje.'; end if;
   if r.stav = 'stornovana' or r.druh = 'opravna' then raise exception 'Na tuto fakturu kredit použít nejde.'; end if;
   v_k := public.jobi_kredit_zustatek(r.service_id);
   v_c := least(coalesce(p_castka, v_k), v_k, r.castka - r.uhrazeno);
-  if v_c <= 0 then raise exception 'Není co započítat (kredit %, zbývá %).', v_k, r.castka - r.uhrazeno; end if;
+  if v_c <= 0 then return null; end if;
   insert into public.jobi_platby_prijate (prijato, castka, zdroj, service_id, stav, poznamka, created_by)
   values (public.jobi_dnes(), v_c, 'kredit', r.service_id, 'sparovana', 'Kredit na fakturu ' || r.cislo, auth.uid())
   returning * into p;
@@ -1230,6 +1236,23 @@ begin
   r := public._jobi_faktura_po_uhrade(r.id, p.prijato);
   perform public._jobi_audit('kredit_pouzit', r.service_id, r.id, p.id, jsonb_build_object('castka', v_c));
   return jsonb_build_object('zapocteno', v_c, 'stav', r.stav, 'zbyva', r.castka - r.uhrazeno);
+end $$;
+revoke all on function public._jobi_kredit_zapocti(uuid, numeric) from public, anon, authenticated;
+
+-- Ruční použití kreditu majitelem.
+create or replace function public.jobi_kredit_pouzij(p_faktura_id uuid, p_castka numeric default null)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v jsonb;
+begin
+  if not public.je_root_owner() then raise exception 'Jen majitel aplikace.' using errcode = '42501'; end if;
+  v := public._jobi_kredit_zapocti(p_faktura_id, p_castka);
+  if v is null then
+    raise exception 'Není co započítat (kredit %, zbývá %).',
+      public.jobi_kredit_zustatek((select service_id from public.jobi_faktury where id = p_faktura_id)),
+      (select castka - uhrazeno from public.jobi_faktury where id = p_faktura_id);
+  end if;
+  return v;
 end $$;
 revoke all on function public.jobi_kredit_pouzij(uuid, numeric) from public, anon;
 grant execute on function public.jobi_kredit_pouzij(uuid, numeric) to authenticated;

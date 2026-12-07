@@ -5,7 +5,7 @@ import { showToast } from "../../components/Toast";
 import { formatCurrency } from "../../lib/invoiceMath";
 import { textChyby } from "../../utils/errorNormalizer";
 import {
-  exportUcetnictvi, nahledVarky, nactiFinancniPrehled, nastavitAutomat, novyKlic, overitUdajeDodavatele, prijmoutPlatbu,
+  exportUcetnictvi, fakturaceAutomatNasazena, nahledVarky, nactiFinancniPrehled, nastavitAutomat, novyKlic, overitUdajeDodavatele, prijmoutPlatbu,
   priraditPlatbu, vratitKredit, vystavitJednorazove, zrusitJednorazove, zrusitPlatbu,
   type FinancniPrehled, type NavrhFaktury, type PolozkaJednorazova, type RezimAutomatu,
 } from "../../lib/fakturyJobi";
@@ -23,6 +23,8 @@ import {
 
 const kc = (n: number) => formatCurrency(Number(n) || 0, "CZK");
 const datum = (iso: string | null | undefined) => (iso ? new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString("cs-CZ") : "—");
+/** 1 faktura / 2 faktury / 5 faktur */
+const tvar = (n: number, jedna: string, dve: string, pet: string) => `${n} ${n === 1 ? jedna : n >= 2 && n <= 4 ? dve : pet}`;
 const isoDnes = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -83,7 +85,12 @@ export function FinanceJobiPanel() {
   const [jPoznamka, setJPoznamka] = useState("");
   const [jNahled, setJNahled] = useState<{ klic: string; castka: number; splatnost?: string } | null>(null);
 
+  const [nasazeno, setNasazeno] = useState<boolean | null>(null);
+
   const nacti = useCallback(async () => {
+    const ok = await fakturaceAutomatNasazena();
+    setNasazeno(ok);
+    if (!ok) return;
     try {
       setP(await nactiFinancniPrehled());
       setChyba(null);
@@ -226,12 +233,22 @@ export function FinanceJobiPanel() {
   const pole: React.CSSProperties = { padding: "5px 8px", borderRadius: 8, border, background: "var(--panel)", color: "var(--text)", fontSize: 13, fontFamily: "inherit" };
   const tl: React.CSSProperties = { padding: "5px 9px", borderRadius: 8, border, background: "var(--panel)", color: "var(--text)", fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" };
   const tlHlavni: React.CSSProperties = { ...tl, background: "var(--accent)", color: "var(--accent-fg, #fff)", borderColor: "transparent" };
+  const zakazane = (styl: React.CSSProperties, ne: boolean): React.CSSProperties => (ne ? { ...styl, opacity: 0.45, cursor: "not-allowed" } : styl);
   const dlazdice: React.CSSProperties = { flex: "1 1 150px", padding: 12, borderRadius: 12, border, background: "var(--panel)" };
   const sekce: React.CSSProperties = { marginTop: 18, paddingTop: 14, borderTop: border };
   const nadpis: React.CSSProperties = { fontWeight: 800, fontSize: 13, marginBottom: 8, color: "var(--text)" };
   const male: React.CSSProperties = { fontSize: 12, color: "var(--muted)" };
 
   const maxPrijem = Math.max(1, ...(p?.prijmyMesice ?? []).map((m) => Number(m.predplatne) + Number(m.jednorazove)));
+
+  if (nasazeno === false) {
+    return (
+      <Card>
+        <div style={{ fontWeight: 950, fontSize: 14, marginBottom: 4, color: "var(--text)" }}>Finance Jobi</div>
+        <div style={{ ...male, fontSize: 13 }}>Automatická fakturace čeká na nasazení databáze. Faktury zatím fungují postaru v panelu Faktury za Jobi.</div>
+      </Card>
+    );
+  }
 
   return (
     <Card>
@@ -249,7 +266,7 @@ export function FinanceJobiPanel() {
               <b style={{ fontSize: 13 }}>Automatická fakturace</b>
               {(Object.keys(POPIS_AUTOMATU) as RezimAutomatu[]).map((r) => (
                 <button key={r} type="button" aria-pressed={p.automat === r} disabled={prace !== null || (r === "ostry" && !p.udajeOvereny)}
-                  style={p.automat === r ? tlHlavni : tl} onClick={() => void nastavRezim(r)} title={POPIS_AUTOMATU[r]}>
+                  style={zakazane(p.automat === r ? tlHlavni : tl, r === "ostry" && !p.udajeOvereny)} onClick={() => void nastavRezim(r)} title={r === "ostry" && !p.udajeOvereny ? "Nejdřív potvrďte údaje dodavatele" : POPIS_AUTOMATU[r]}>
                   {r === "vypnuto" ? "Vypnuto" : r === "nahled" ? "Náhled" : "Ostrý"}
                 </button>
               ))}
@@ -292,12 +309,12 @@ export function FinanceJobiPanel() {
 
           {/* Čísla */}
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <div style={dlazdice}><div style={male}>MRR</div><div style={{ fontSize: 20, fontWeight: 900 }}>{kc(p.mrr)}</div><div style={male}>{p.aktivniPredplatne.length} aktivních předplatných</div></div>
+            <div style={dlazdice}><div style={male}>MRR</div><div style={{ fontSize: 20, fontWeight: 900 }}>{kc(p.mrr)}</div><div style={male}>{tvar(p.aktivniPredplatne.length, "aktivní předplatné", "aktivní předplatná", "aktivních předplatných")}</div></div>
             <div style={dlazdice}><div style={male}>ARR</div><div style={{ fontSize: 20, fontWeight: 900 }}>{kc(p.arr)}</div></div>
             <div style={dlazdice}><div style={male}>Přijato tento měsíc</div><div style={{ fontSize: 20, fontWeight: 900 }}>{kc(p.prijatoTentoMesic)}</div></div>
-            <div style={dlazdice}><div style={male}>Vystaveno tento měsíc</div><div style={{ fontSize: 20, fontWeight: 900 }}>{kc(p.vystavenoTentoMesic.castka)}</div><div style={male}>{p.vystavenoTentoMesic.pocet} dokladů</div></div>
-            <div style={dlazdice}><div style={male}>Nezaplacené</div><div style={{ fontSize: 20, fontWeight: 900 }}>{kc(p.nezaplacene.castka)}</div><div style={male}>{p.nezaplacene.pocet} faktur</div></div>
-            <div style={{ ...dlazdice, borderColor: p.poSplatnosti.pocet > 0 ? "#b91c1c" : undefined }}><div style={male}>Po splatnosti</div><div style={{ fontSize: 20, fontWeight: 900, color: p.poSplatnosti.pocet > 0 ? "#b91c1c" : "var(--text)" }}>{kc(p.poSplatnosti.castka)}</div><div style={male}>{p.poSplatnosti.pocet} faktur</div></div>
+            <div style={dlazdice}><div style={male}>Vystaveno tento měsíc</div><div style={{ fontSize: 20, fontWeight: 900 }}>{kc(p.vystavenoTentoMesic.castka)}</div><div style={male}>{tvar(p.vystavenoTentoMesic.pocet, "doklad", "doklady", "dokladů")}</div></div>
+            <div style={dlazdice}><div style={male}>Nezaplacené</div><div style={{ fontSize: 20, fontWeight: 900 }}>{kc(p.nezaplacene.castka)}</div><div style={male}>{tvar(p.nezaplacene.pocet, "faktura", "faktury", "faktur")}</div></div>
+            <div style={{ ...dlazdice, borderColor: p.poSplatnosti.pocet > 0 ? "#b91c1c" : undefined }}><div style={male}>Po splatnosti</div><div style={{ fontSize: 20, fontWeight: 900, color: p.poSplatnosti.pocet > 0 ? "#b91c1c" : "var(--text)" }}>{kc(p.poSplatnosti.castka)}</div><div style={male}>{tvar(p.poSplatnosti.pocet, "faktura", "faktury", "faktur")}</div></div>
             <div style={dlazdice}><div style={male}>Očekávané příjmy 30 dní</div><div style={{ fontSize: 20, fontWeight: 900 }}>{kc(p.ocekavane30)}</div></div>
           </div>
 
@@ -410,7 +427,7 @@ export function FinanceJobiPanel() {
               </div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                 <button type="button" style={tl} disabled={prace !== null} onClick={() => void jNahledni()}>{prace === "jnahled" ? "Kontroluji…" : "Náhled"}</button>
-                <button type="button" style={tlHlavni} disabled={prace !== null || !jNahled || jNahled.klic !== jKlic} onClick={() => void jVystav()}>
+                <button type="button" style={zakazane(tlHlavni, prace !== null || !jNahled || jNahled.klic !== jKlic)} disabled={prace !== null || !jNahled || jNahled.klic !== jKlic} onClick={() => void jVystav()}>
                   {jZpusob === "samostatne" ? "Vystavit fakturu" : "Přidat k předplatnému"}
                 </button>
                 {jNahled && jNahled.klic === jKlic && <span style={male}>Náhled v pořádku: {kc(jNahled.castka)}{jNahled.splatnost ? `, splatnost ${datum(jNahled.splatnost)}` : ""}.</span>}

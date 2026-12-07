@@ -112,16 +112,27 @@ Okamžité zastavení: Finance Jobi → **Vypnuto** (cron dál běží, ale nic 
 
 ## Nasazení (koordinuje určená session, jen se schválením majitele)
 
-1. Migrace `20261212100000_fakturace_automat.sql` (`supabase db push`). Automat je po ní **vypnutý**.
-2. Edge funkce `jobi-faktury` a nová `jobi-fakturace-automat` (`verify_jwt = false`, chrání ji tajemství z Vaultu).
-3. Web (Cloudflare Pages z `main`).
+Web se z `main` nasazuje automaticky hned po merge, migrace až ručním workflow – proto má web
+feature flag `fakturaceAutomatNasazena()` (`src/lib/fakturyJobi.ts`, zkouší sloupec `jobi_faktury.druh`).
+Na staré databázi: Faktury za Jobi a Předplatné fungují postaru, Finance Jobi ukáže „čeká na nasazení databáze“.
+
+1. Merge PR do `main` (CI zelené) → Cloudflare Pages nasadí web; se starou DB běží postaru.
+2. Workflow „Nasazení migrací“ z `main` (záloha ≤ 24 h, dry-run, schválení majitele) →
+   `20261212100000_fakturace_automat.sql`. Automat je po ní **vypnutý**, MajkaPajka `individualni` bez automatu.
+3. Workflow „Nasazení funkcí“: `jobi-faktury` a nová `jobi-fakturace-automat` (`verify_jwt = false`, chrání ji tajemství z Vaultu).
 4. Ověření: Owner → Finance Jobi se načte, režim „Vypnuto“, náhled dávky odpovídá očekávání.
 
-Pořadí je důležité: nový web volá RPC z migrace; stará edge funkce `jobi-faktury` s novou migrací funguje
-(`jobi_predplatne_pozadat` zůstává).
+Stará edge funkce `jobi-faktury` s novou migrací funguje (`jobi_predplatne_pozadat` zůstává).
 
 Rollback: přepnout automat na **Vypnuto**; web a edge funkce lze vrátit na předchozí verzi. Migraci nevracet –
 přidává sloupce a tabulky, vystavené doklady se nesmí měnit.
+
+### Izolace tabulek mimo zápisovou bránu
+
+`jobi_jednorazove`, `jobi_platby_prijate`, `jobi_kredity`, `jobi_fakturace_audit` (a nové `jobi_platby_alokace`,
+`jobi_faktury_emaily`, `jobi_faktury_interni`, `jobi_faktury_polozky`): klienti (`anon`, `authenticated`) mají jen
+SELECT, RLS jen pro root (položky i majiteli vlastní faktury). Zápis výhradně přes `security definer` funkce s kontrolou
+root. Ověřuje scénář 11 testu `fakturace_automat.sql` (insert/update/delete/truncate selžou, cizí servis nic nevidí).
 
 ## Testování bez skutečných faktur a e-mailů
 
