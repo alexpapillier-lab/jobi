@@ -336,6 +336,8 @@
    "shrnuti": "Jak si založit účet a servis, co najdete v aplikaci hned po registraci a co nastavit jako první.",
    "klicova_slova": [
     "registrace",
+    "ares",
+    "ičo",
     "založení účtu",
     "začátek",
     "zkušební verze",
@@ -363,12 +365,12 @@
     {
      "id": "zalozeni-uctu",
      "nadpis": "Založení účtu",
-     "text": "Na appjobi.com klikněte na Vyzkoušet zdarma. Vyplníte e-mail a heslo (alespoň 6 znaků) a potvrdíte ho. Účet se založí hned, potvrzovací e-mail nečekejte. Hned potom jobi nabídne Založte si servis: napíšete název servisu, tak jak ho mají vidět zákazníci na dokumentech, a vyberete, čím se zabýváte. Oborů jde vybrat víc, a když žádný nesedí, zvolte Něco jiného nebo Vlastní nastavení. Obor přednastaví stavy zakázek a typy zařízení, víc v návodu Obory, typy zařízení a vlastní pole. Pokud vás do jobi zve kolega z už existujícího servisu, zvolte místo toho Mám kód z pozvánky a vložte kód z e-mailu."
+     "text": "Na appjobi.com klikněte na Vyzkoušet zdarma. Vyplníte e-mail a heslo (alespoň 6 znaků) a potvrdíte ho. Účet se založí hned, potvrzovací e-mail nečekejte. Hned potom jobi nabídne Založte si servis: napíšete název servisu, tak jak ho mají vidět zákazníci na dokumentech, a vyberete, čím se zabýváte. Pokud máte IČO, můžete ho rovnou zadat a kliknout na Načíst z ARES: jobi doplní název firmy, DIČ a adresu z veřejného rejstříku, takže je pak nemusíte vypisovat v nastavení. IČO je nepovinné a vše jde později změnit. Oborů jde vybrat víc, a když žádný nesedí, zvolte Něco jiného nebo Vlastní nastavení. Obor přednastaví stavy zakázek a typy zařízení, víc v návodu Obory, typy zařízení a vlastní pole. Pokud vás do jobi zve kolega z už existujícího servisu, zvolte místo toho Mám kód z pozvánky a vložte kód z e-mailu."
     },
     {
      "id": "co-najdete-hned-po-registraci",
      "nadpis": "Co najdete hned po registraci",
-     "text": "Aplikace začíná prázdná, nic se do ní samo nepřidá. Kdo si chce nejdřív vše vyzkoušet, klikne na kartě První kroky na Přidat ukázková data: přibude několik ukázkových zakázek v různých stavech, označených štítkem Ukázka. Nemají telefon ani e-mail, nechodí k nim SMS ani e-maily, nedají se zaplatit ani vyfakturovat a nepočítají se do statistik. Můžete na nich vyzkoušet příjem, stavy a tisk. Smažete je stejným tlačítkem nebo v Nastavení → Aplikace → Nápověda a podpora – smaže se jen to, co jobi přidalo, nic z vašeho. Nad seznamem zakázek je karta První kroky. Odškrtává se sama, jak věci plníte: vyplnit údaje firmy (název, IČO, adresa – tisknou se na příjemce a faktuře), nastavit zkratku servisu, ze které se skládají čísla zakázek, doplnit telefon a e-mail servisu, připravit tisk dokumentů, založit první vlastní zakázku, pozvat kolegu (nepovinné). U každého bodu je tlačítko Ukázat, jak, které spustí průvodce přímo na správné obrazovce. Kartu jde křížkem schovat; nic tím neblokujete."
+     "text": "Aplikace začíná prázdná, nic se do ní samo nepřidá. Kdo si chce nejdřív vše vyzkoušet, klikne na kartě První kroky na Přidat ukázková data: přibude několik ukázkových zakázek v různých stavech podle vašeho oboru (servis kol uvidí kola, servis spotřebičů pračky a kávovary), označených štítkem Ukázka. Nemají telefon ani e-mail, nechodí k nim SMS ani e-maily, nedají se zaplatit ani vyfakturovat a nepočítají se do statistik. Můžete na nich vyzkoušet příjem, stavy a tisk. Smažete je stejným tlačítkem nebo v Nastavení → Aplikace → Nápověda a podpora – smaže se jen to, co jobi přidalo, nic z vašeho. Nad seznamem zakázek je karta První kroky. Odškrtává se sama, jak věci plníte: vyplnit údaje firmy (název, IČO, adresa – tisknou se na příjemce a faktuře), nastavit zkratku servisu, ze které se skládají čísla zakázek, doplnit telefon a e-mail servisu, připravit tisk dokumentů, založit první vlastní zakázku, pozvat kolegu (nepovinné). U každého bodu je tlačítko Ukázat, jak, které spustí průvodce přímo na správné obrazovce, a odkaz Návod na podrobný článek v nápovědě. Kartu jde křížkem schovat; nic tím neblokujete."
     },
     {
      "id": "zkusebni-obdobi",

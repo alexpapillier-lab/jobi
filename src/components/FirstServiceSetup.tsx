@@ -6,6 +6,7 @@ import { ThemeLogo } from "./ThemeLogo";
 import { showToast } from "./Toast";
 import { textChybyFunkce } from "../lib/edgeFunctionError";
 import { VyberOboru } from "./VyberOboru";
+import { nactiFirmuZAres, normalizujIco, type FirmaZAres } from "../lib/ares";
 import type { OborKlic } from "../../supabase/functions/_shared/obory";
 import { B, OBAL, KARTA, POLE, HLAVNI_TLACITKO, PISMO, priZamereni } from "./vstupniVzhled";
 
@@ -24,6 +25,11 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
   onSignOut: () => void;
 }) {
   const [name, setName] = useState("");
+  /** Nepovinné IČO; z ARES se doplní název, DIČ a adresa (E4). */
+  const [ico, setIco] = useState("");
+  const [firma, setFirma] = useState<FirmaZAres | null>(null);
+  const [aresBusy, setAresBusy] = useState(false);
+  const [aresChyba, setAresChyba] = useState<string | null>(null);
   /** Obor je povinný (rozhodnutí majitele, PR #59): šablona přednastaví stavy, typy zařízení a pole. */
   const [obory, setObory] = useState<OborKlic[]>(() => {
     // Odkaz z webu oboru (?obor=kola) obor rovnou předvybere.
@@ -87,7 +93,9 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
     setBusy(true);
     setError(null);
     try {
-      const serviceId = await zalozServis(nazev, obory);
+      const serviceId = await zalozServis(nazev, obory, firma
+        ? { ico: firma.ico, dic: firma.dic, addressStreet: firma.addressStreet, addressCity: firma.addressCity, addressZip: firma.addressZip }
+        : normalizujIco(ico) ? { ico: normalizujIco(ico)! } : undefined);
       showToast(`Servis „${nazev}“ je připravený`, "success");
       onCreated(serviceId);
     } catch (e) {
@@ -118,6 +126,22 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
       setKodChyba(await textChybyFunkce(e, "Pozvánku se nepodařilo přijmout."));
     } finally {
       setKodBusy(false);
+    }
+  };
+
+  const nactiAres = async () => {
+    setAresBusy(true);
+    setAresChyba(null);
+    try {
+      const f = await nactiFirmuZAres(ico);
+      setFirma(f);
+      setIco(f.ico);
+      if (!name.trim()) setName(f.nazev.slice(0, 80));
+    } catch (e) {
+      setFirma(null);
+      setAresChyba(textChyby(e));
+    } finally {
+      setAresBusy(false);
     }
   };
 
@@ -190,6 +214,38 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
         />
         <div style={{ margin: "8px 0 20px", fontSize: 12, lineHeight: 1.5, color: B.text3 }}>
           Uvidí ho zákazníci na dokumentech a v odkazu na stav zakázky. Změnit ho jde kdykoli.
+        </div>
+
+        <label htmlFor="prvni-servis-ico" style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1e293b", marginBottom: 8 }}>
+          IČO <span style={{ fontWeight: 500, color: B.text3 }}>(nepovinné)</span>
+        </label>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <input
+            id="prvni-servis-ico"
+            value={ico}
+            onChange={(e) => { setIco(e.target.value); setFirma(null); setAresChyba(null); }}
+            onKeyDown={(e) => { if (e.key === "Enter" && !aresBusy && ico.trim()) { e.preventDefault(); void nactiAres(); } }}
+            placeholder="12345678"
+            inputMode="numeric"
+            maxLength={12}
+            autoComplete="off"
+            style={{ ...POLE, flex: "1 1 160px", width: "auto", minWidth: 0 }}
+            {...priZamereni}
+          />
+          <button
+            type="button"
+            onClick={() => void nactiAres()}
+            disabled={!ico.trim() || aresBusy || busy}
+            style={{ flex: "none", padding: "13px 16px", borderRadius: 12, border: `1px solid ${B.accentText}`, background: "#ffffff", color: B.accentText, fontSize: 14, fontWeight: 700, fontFamily: PISMO, cursor: !ico.trim() || aresBusy ? "not-allowed" : "pointer", opacity: !ico.trim() || aresBusy ? 0.55 : 1 }}
+          >
+            {aresBusy ? "Načítám…" : "Načíst z ARES"}
+          </button>
+        </div>
+        <div style={{ margin: "8px 0 20px", fontSize: 12, lineHeight: 1.5, color: aresChyba ? "#dc2626" : B.text3 }} role={aresChyba ? "alert" : undefined}>
+          {aresChyba
+            ?? (firma
+              ? `Načteno z ARES: ${firma.nazev}${firma.addressStreet ? `, ${[firma.addressStreet, firma.addressZip, firma.addressCity].filter(Boolean).join(", ")}` : ""}. Uloží se do údajů firmy.`
+              : "Doplní název, DIČ a adresu na dokumenty. Jde to i později v Nastavení.")}
         </div>
 
         <div id="prvni-servis-obor" style={{ fontSize: 13, fontWeight: 600, color: "#1e293b", marginBottom: 8 }}>Čím se servis zabývá</div>
