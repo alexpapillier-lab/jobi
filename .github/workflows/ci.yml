@@ -67,6 +67,9 @@ jobs:
           deno check \
             supabase/functions/_shared/sms.ts \
             supabase/functions/sms-incoming/index.ts \
+            supabase/functions/sms-status/index.ts \
+            supabase/functions/_shared/twilioPodpis.ts \
+            supabase/functions/_shared/smsDorucenky.ts \
             supabase/functions/sms-send/index.ts \
             supabase/functions/sms-provision/index.ts \
             supabase/functions/automations-run/index.ts \

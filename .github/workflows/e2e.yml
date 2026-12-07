@@ -1,42 +1,43 @@
 name: E2E testy
 
-# Projdou hlavní cestu servisu v prohlížeči: přihlášení, založení zakázky,
-# přidání provedené opravy. Jezdí proti ostrému Supabase, ale ve vlastním
-# servisu pod účtem e2e@jobi.test – RLS ho odděluje stejně jako kterékoli dva
-# zákaznické servisy, takže se nemůže dotknout cizích dat.
+# Projdou hlavní cesty servisu v prohlížeči: přihlášení, založení zakázky,
+# opravy, portál, sklad, faktury… (~200 testů, popis v e2e/README.md).
 #
-# Potřebuje secrets E2E_PASSWORD a E2E_PASSWORD_TECHNIK (hesla dvou účtů ve
-# stejném servisu – majitel a technik; ten druhý je na testy souběžné práce).
-# Bez nich se testy přeskočí, ať workflow nepadá lidem, kteří secrets nemají.
+# Jezdí proti LOKÁLNÍMU Supabase, který si každý běh postaví v runneru:
+# `supabase start` (Docker) aplikuje všechny migrace ze supabase/migrations,
+# `supabase functions serve` pustí edge funkce z repozitáře a
+# e2e/seed-lokalni.sql založí testovací účty, „E2E testovaci servis“ a data,
+# se kterými testy počítají. Na produkci se nesahá: job nemá žádné produkční
+# secrets a adresu i klíč bere z `supabase status`.
 #
-# Kromě pushe/PR na main jede sada i každou noc (po záloze databáze, viz
-# backup-db.yml) – to odchytí regresi, kterou nikdo nepustil ručně, a testy,
-# co se dřív spouštěly jen výjimečně. Ruční běh (workflow_dispatch) umí přes
-# vstup „spec“ spustit jen vybraný soubor/glob, což se hodí na ověření
-# jednoho nového testu bez čekání na celou sadu.
+# Do 12/2026 sada jezdila proti ostrému Supabase. Během běhu pak skuteční
+# uživatelé dostávali 503 a „Kontrola připojení k cloudu…“ a testy samy
+# narážely na limity (běh 47892036242). Proto vlastní databáze.
+#
+# Hesla testovacích účtů se generují při každém běhu (`openssl rand`) a nikde
+# jinde neexistují – žádné secrets, nic se nepřeskakuje.
+#
+# Kromě pushe/PR na main jede sada i každou noc – to odchytí regresi, kterou
+# nikdo nepustil ručně. Ruční běh (workflow_dispatch) umí přes vstup „spec“
+# spustit jen vybraný soubor/glob.
 #
 # Pozor na dvě věci kolem plánovaného běhu:
 #  - Když noční běh spadne, GitHub o tom pošle e-mail tomu, kdo naposledy
 #    upravil tenhle soubor workflow (ne vlastníkovi repa ani celému týmu) –
 #    kdo sem sahá, dědí i tohle upozornění.
 #  - GitHub sám vypne `schedule` spouštění u workflow, do jehož repozitáře
-#    60 dní nepřijde žádný commit (jakýkoli, ne nutně do tohohle souboru).
-#    U aktivně vyvíjeného repa se to neděje, ale při dlouhé pauze je potřeba
-#    plán po návratu ručně znovu povolit v záložce Actions.
+#    60 dní nepřijde žádný commit. Při dlouhé pauze je potřeba plán po návratu
+#    ručně znovu povolit v záložce Actions.
 
 on:
   push:
     branches: [main]
-  # PR jen se štítkem „e2e“. Běhy sdílejí jednu skupinu (společný testovací
-  # servis) a GitHub v ní drží jen jeden čekající běh – nový ho zruší. Každý
-  # push do PR tak rušil čekající běh na main a main sada (1,2 h) skoro nikdy
-  # nedoběhla (říjen 2026). Kdo chce E2E na PR, dá štítek „e2e“.
+  # PR jen se štítkem „e2e“ – sada trvá desítky minut a většina PR ji
+  # nepotřebuje. Kdo chce E2E na PR, dá štítek „e2e“.
   pull_request:
     branches: [main]
     types: [labeled, synchronize, opened, reopened]
   schedule:
-    # 3:30 UTC – půl hodiny po denní záloze databáze (backup-db.yml v 2:30
-    # UTC), ať noční běhy na sobě nestojí frontu na stejných útratách CI minut.
     - cron: "30 3 * * *"
   workflow_dispatch:
     inputs:
@@ -45,87 +46,139 @@ on:
         type: string
         default: ""
 
+permissions:
+  contents: read
+
 concurrency:
-  # Testy pracují se společným testovacím servisem – dva běhy naráz by si
-  # navzájem přepisovaly data. Běžící běh se nikdy neruší; z čekajících
-  # zůstane jen nejnovější, takže main vždy otestuje svůj poslední commit.
-  # Concurrency se vyhodnocuje dřív než `if` jobu: PR bez štítku „e2e“ by se
-  # jinak zařadil do skupiny, zrušil čekající běh na main a teprve pak se
-  # přeskočil (prosinec 2026). Proto dostane vlastní jednorázovou skupinu.
-  group: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'e2e')) && 'e2e' || format('e2e-bez-stitku-{0}', github.run_id) }}
-  cancel-in-progress: false
+  # Každý běh má vlastní databázi v runneru, takže si běhy nemůžou přepisovat
+  # data a společná skupina „e2e“ (dřív kvůli sdílenému testovacímu servisu
+  # v produkci) už není potřeba. Skupina je proto po větvi/PR a jen kvůli
+  # minutám: nový push do PR zruší rozjetý běh téhož PR, který by stejně
+  # testoval starý commit. Push na main, noční a ruční běh mají skupinu
+  # unikátní (run_id), takže se nic neruší ani nečeká – každý commit na main
+  # má mít svůj výsledek.
+  group: e2e-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   e2e:
     name: Hlavní cesty v prohlížeči
     runs-on: ubuntu-latest
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'e2e')
-    # Sada roste (přes 150 testů, ~15 min); 20 minut už těsně nestačilo a job
-    # zabitý timeoutem nechá v databázi rozdělaná testovací data.
     timeout-minutes: 100
     steps:
       - uses: actions/checkout@v7
 
-      - name: Je nastavené heslo k testovacímu účtu?
-        id: secrets
-        env:
-          HESLO: ${{ secrets.E2E_PASSWORD }}
-          HESLO_TECHNIK: ${{ secrets.E2E_PASSWORD_TECHNIK }}
-        run: |
-          if [ -z "$HESLO" ] || [ -z "$HESLO_TECHNIK" ]; then
-            echo "::notice::Chybí secret E2E_PASSWORD nebo E2E_PASSWORD_TECHNIK, E2E testy se přeskočí. Postup je v e2e/README.md."
-            echo "mame=ne" >> "$GITHUB_OUTPUT"
-          else
-            echo "mame=ano" >> "$GITHUB_OUTPUT"
-          fi
-
       - uses: actions/setup-node@v7
-        if: steps.secrets.outputs.mame == 'ano'
         with:
           node-version: 20
           cache: npm
 
       - name: Instalace závislostí
-        if: steps.secrets.outputs.mame == 'ano'
         run: npm ci
 
       - name: Prohlížeč pro Playwright
-        if: steps.secrets.outputs.mame == 'ano'
         run: npx playwright install --with-deps chromium
 
+      - uses: supabase/setup-cli@v1
+        with:
+          # Pevná verze: „latest“ se hledá přes GitHub API a to má limit
+          # (viz nasazeni-funkci.yml). S touhle verzí je sada ověřená.
+          version: 2.75.0
+
+      - name: Lokální Supabase (migrace)
+        run: |
+          # Jen v runneru, do repozitáře se nic nezapisuje: přihlášení v sadě
+          # je víc, než pustí výchozí limit Auth (30 za 5 minut z jedné adresy),
+          # a všechny požadavky tu chodí z 127.0.0.1.
+          sed -i -E 's/^(sign_in_sign_ups|token_refresh|token_verifications) = [0-9]+/\1 = 10000/' supabase/config.toml
+          # Studio, logy (logflare/vector), imgproxy, pooler, meta a pošta
+          # testy nepotřebují – ušetří RAM a čas stahování.
+          supabase start -x studio,imgproxy,vector,logflare,supavisor,postgres-meta,mailpit
+
+      - name: Adresa, klíče a hesla pro tenhle běh
+        run: |
+          supabase status -o env > /tmp/supabase.env
+          set -a; . /tmp/supabase.env; set +a
+          echo "::add-mask::$SERVICE_ROLE_KEY"
+          heslo_majitel="$(openssl rand -base64 24)"
+          heslo_technik="$(openssl rand -base64 24)"
+          echo "::add-mask::$heslo_majitel"
+          echo "::add-mask::$heslo_technik"
+          {
+            echo "VITE_SUPABASE_URL=$API_URL"
+            echo "VITE_SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "DB_URL=$DB_URL"
+            echo "E2E_PASSWORD=$heslo_majitel"
+            echo "E2E_PASSWORD_TECHNIK=$heslo_technik"
+          } >> "$GITHUB_ENV"
+          # Pojistka: E2E smí jet jen proti Supabase v runneru.
+          case "$API_URL" in
+            http://127.0.0.1:*|http://localhost:*) ;;
+            *) echo "::error::Supabase není lokální ($API_URL)."; exit 1 ;;
+          esac
+
+      - name: Testovací data (seed)
+        run: |
+          psql "$DB_URL" -v ON_ERROR_STOP=1 \
+            -v heslo_majitel="$E2E_PASSWORD" -v heslo_technik="$E2E_PASSWORD_TECHNIK" \
+            -f e2e/seed-lokalni.sql
+          # Majitel aplikace (root owner) je ten z app_nastaveni, který
+          # zakládají migrace – aplikace i edge funkce ho musí znát stejně.
+          root="$(psql "$DB_URL" -At -c 'select public.root_owner_id()')"
+          echo "VITE_ROOT_OWNER_ID=$root" >> "$GITHUB_ENV"
+          echo "ROOT_OWNER_ID=$root" > /tmp/funkce.env
+
+      - name: Edge funkce
+        run: |
+          # --no-verify-jwt: v produkci má ověřování JWT na bráně vypnuté víc
+          # funkcí, než uvádí config.toml (např. public-booking, kterou volá
+          # rezervace.spec.ts bez přihlášení). Funkce si oprávnění kontrolují
+          # samy; RESEND/TWILIO klíče tu nejsou, takže nic neodejde.
+          nohup supabase functions serve --no-verify-jwt --env-file /tmp/funkce.env > /tmp/funkce.log 2>&1 &
+          for i in $(seq 1 60); do
+            kod="$(curl -s -o /dev/null -w '%{http_code}' "$VITE_SUPABASE_URL/functions/v1/public-catalog?service=e2e-servis" || true)"
+            if [ "$kod" = "200" ]; then echo "Funkce běží."; exit 0; fi
+            sleep 2
+          done
+          echo "::error::Edge funkce nenaběhly (poslední odpověď $kod)."
+          tail -50 /tmp/funkce.log
+          exit 1
+
       - name: Testy
-        if: steps.secrets.outputs.mame == 'ano'
         env:
-          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
-          E2E_PASSWORD_TECHNIK: ${{ secrets.E2E_PASSWORD_TECHNIK }}
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-          VITE_ROOT_OWNER_ID: ${{ secrets.VITE_ROOT_OWNER_ID }}
           SPEC: ${{ github.event.inputs.spec }}
         run: |
-          # Vstup „spec" existuje jen u ručního spuštění; u pushe/PR/plánu je
-          # prázdný a jede se celá sada přes npm skript (respektuje testIgnore
-          # v playwright.config.ts).
+          # Vstup „spec" existuje jen u ručního spuštění; jinak jede celá sada
+          # přes npm skript (respektuje testIgnore v playwright.config.ts).
           if [ -n "$SPEC" ]; then
-            # Bez uvozovek schválně: vstup může nést víc souborů oddělených
-            # mezerou; v uvozovkách by byl jeden neexistující název („No tests found“).
+            # Bez uvozovek schválně: vstup může nést víc souborů oddělených mezerou.
             # shellcheck disable=SC2086
             npx playwright test $SPEC
           else
             npm run test:e2e
           fi
 
+      - name: Logy Supabase
+        if: failure() || cancelled()
+        run: |
+          mkdir -p supabase-logy
+          cp /tmp/funkce.log supabase-logy/ 2>/dev/null || true
+          for c in $(docker ps -a --format '{{.Names}}' | grep '^supabase_'); do
+            docker logs --tail 2000 "$c" > "supabase-logy/$c.log" 2>&1 || true
+          done
+
       - name: Záznam z neúspěšných testů
         # `cancelled()` navíc: když se sada nevejde do timeout-minutes, GitHub
         # krok označí jako zrušený, ne jako neúspěšný, a `failure()` je pak
-        # false – bez týhle podmínky by timeout nenechal žádnou stopu, co se
-        # vlastně počítalo (ověřeno na běhu 36294588193, 27. 9., 45 min bez artefaktu).
-        if: (failure() || cancelled()) && steps.secrets.outputs.mame == 'ano'
+        # false – bez téhle podmínky by timeout nenechal žádnou stopu.
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-vysledky
           path: |
             test-results/
             playwright-report/
+            supabase-logy/
           retention-days: 3
           if-no-files-found: ignore

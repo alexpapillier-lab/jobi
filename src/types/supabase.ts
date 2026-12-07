@@ -810,6 +810,8 @@ export type Database = {
           twilio_sid: string | null
           status: string | null
           read_at: string | null
+          chyba_kod: string | null
+          status_zmenen_at: string | null
         }
         Insert: {
           id?: string
@@ -820,6 +822,8 @@ export type Database = {
           twilio_sid?: string | null
           status?: string | null
           read_at?: string | null
+          chyba_kod?: string | null
+          status_zmenen_at?: string | null
         }
         Update: {
           id?: string
@@ -830,6 +834,8 @@ export type Database = {
           twilio_sid?: string | null
           status?: string | null
           read_at?: string | null
+          chyba_kod?: string | null
+          status_zmenen_at?: string | null
         }
         Relationships: []
       }
