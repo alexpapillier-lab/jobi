@@ -23,7 +23,7 @@ kdykoli změnit bez zásahu do aplikace.
 | Business ročně | 15 198 Kč / rok | `jobi_business_yearly` |
 | Enterprise měsíčně | od 2 490 Kč / měsíc (u větších sítí dohodou) | `jobi_enterprise_monthly` |
 | Enterprise ročně | 25 398 Kč / rok | `jobi_enterprise_yearly` |
-| SMS k Starteru měsíčně | 199 Kč / měsíc | `jobi_sms_addon_monthly` |
+| SMS k Starteru měsíčně | 249 Kč / měsíc (od 12/2026; Stripe není aktivní, cenu v něm je při spuštění potřeba založit nově) | `jobi_sms_addon_monthly` |
 | SMS k Starteru ročně | 2 030 Kč / rok (k rozhodnutí, web ji neuvádí) | `jobi_sms_addon_yearly` |
 | Pobočka navíc měsíčně | 490 Kč / měsíc (Business i Enterprise) | `jobi_branch_addon_monthly` |
 | Pobočka navíc ročně | 4 998 Kč / rok (k rozhodnutí, web ji neuvádí) | `jobi_branch_addon_yearly` |

@@ -4,7 +4,7 @@ Sepsáno 4. 9. 2026 po srovnání s MyRepair.app (390–6 990 Kč/měs plus př�
 a ZakázkovýList.cz (499 Kč/měs, jen evidence). Ceník (5. 9.): Starter 590,
 Business 1 490, Enterprise od 2 490 Kč/měs za servis, ročně o 15 % levněji,
 bez příplatků za uživatele. Příplatky jen za pobočku navíc (490) a balíček
-SMS (199 za 100 zpráv).
+SMS (249 Kč za 100 segmentů, od 12/2026).
 
 Stav: `[ ]` nezačato · `[~]` rozděláno · `[x]` hotovo
 

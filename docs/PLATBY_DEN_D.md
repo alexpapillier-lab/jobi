@@ -24,7 +24,7 @@ Tohle za vás nikdo neudělá a bez toho se ceny do Stripe zadat nedají.
 
 | # | Otázka | Proč to nejde odložit |
 |---|---|---|
-| 1 | **Roční cena balíčku SMS** (`jobi_sms_addon_yearly`) | Ceník na webu uvádí jen měsíční 199 Kč. Sleva 15 % z 12 × 199 dává 2 029,80 Kč, tedy nejspíš **2 030 Kč**. Bez rozhodnutí nejde roční Starter s SMS vůbec koupit – Checkout vrátí chybu „chybí cena s lookup key“. |
+| 1 | **Roční cena balíčku SMS** (`jobi_sms_addon_yearly`) | Ceník uvádí měsíčně 249 Kč (od 12/2026). Sleva 15 % z 12 × 249 dává 2 539,80 Kč, tedy **2 540 Kč** (aplikace zaokrouhluje jako jobi_cena_rocni). Bez rozhodnutí nejde roční Starter s SMS vůbec koupit – Checkout vrátí chybu „chybí cena s lookup key“. |
 | 2 | **Roční cena pobočky navíc** (`jobi_branch_addon_yearly`) | Totéž: měsíčně 490 Kč, po slevě **4 998 Kč**. Bez ní se nedá koupit roční Business ani Enterprise s pobočkou navíc. |
 | 3 | **Enterprise „od 2 490 Kč“** | Ve Stripe musí být konkrétní číslo. Doporučení: založit cenu na 2 490 Kč a větším sítím dávat individuální cenu vlastní cenou nebo slevovým kódem (Checkout je má zapnuté). Web pak nelže. |
 | 4 | **DPH** | Ceník na webu tvrdí „nejsme plátci DPH, ceny jsou konečné“. Obchodní podmínky mají na tom místě `[je / není – doplňte]`. Buď se doplní „není“, nebo se musí přepsat ceník i zapnout Stripe Tax. |
@@ -66,7 +66,7 @@ Enterprise) po dvou cenách, a dva produkty na příplatky po dvou cenách.
 | Jobi Business | 15 198 Kč | ročně | `jobi_business_yearly` |
 | Jobi Enterprise | 2 490 Kč | měsíčně | `jobi_enterprise_monthly` |
 | Jobi Enterprise | 25 398 Kč | ročně | `jobi_enterprise_yearly` |
-| Balíček 100 SMS | 199 Kč | měsíčně | `jobi_sms_addon_monthly` |
+| Balíček 100 SMS | 249 Kč (od 12/2026, dříve 199 Kč) | měsíčně | `jobi_sms_addon_monthly` |
 | Balíček 100 SMS | rozhodnutí č. 1 (2 030 Kč) | ročně | `jobi_sms_addon_yearly` |
 | Pobočka navíc | 490 Kč | měsíčně | `jobi_branch_addon_monthly` |
 | Pobočka navíc | rozhodnutí č. 2 (4 998 Kč) | ročně | `jobi_branch_addon_yearly` |
