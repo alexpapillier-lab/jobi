@@ -13,7 +13,7 @@ cd "$(dirname "$0")/.."
 SB="npx -y supabase@2"
 $SB start -x studio,imgproxy,inbucket,logflare,vector,realtime,supavisor,postgres-meta >/dev/null
 DB="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
-psql "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/owner_lokalni_data.sql
+psql "$DB" -q -v ON_ERROR_STOP=1 -f supabase/lokalni/owner_lokalni_data.sql
 ROOT=$(psql "$DB" -tAc "select hodnota from public.app_nastaveni where klic = 'root_owner_id'")
 if ! grep -q "^ROOT_OWNER_ID=$ROOT$" supabase/functions/.env 2>/dev/null; then
   grep -v '^ROOT_OWNER_ID=' supabase/functions/.env 2>/dev/null > supabase/functions/.env.tmp || true

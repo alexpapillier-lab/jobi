@@ -40,10 +40,10 @@ grant usage on schema testy to authenticated, anon;
 grant execute on all functions in schema testy to authenticated, anon;
 
 -- ── Data ───────────────────────────────────────────────────────────────────
-insert into auth.users (id, email, aud, role) values
- ('00000000-0000-0000-0000-0000000000a1', 'root@test.local', 'authenticated', 'authenticated'),
- ('00000000-0000-0000-0000-0000000000b1', 'vlastnik@test.local', 'authenticated', 'authenticated'),
- ('00000000-0000-0000-0000-0000000000c1', 'clen@test.local', 'authenticated', 'authenticated')
+insert into auth.users (id, email) values
+ ('00000000-0000-0000-0000-0000000000a1', 'root@test.local'),
+ ('00000000-0000-0000-0000-0000000000b1', 'vlastnik@test.local'),
+ ('00000000-0000-0000-0000-0000000000c1', 'clen@test.local')
 on conflict do nothing;
 insert into public.app_nastaveni (klic, hodnota) values ('root_owner_id', '00000000-0000-0000-0000-0000000000a1')
 on conflict (klic) do update set hodnota = excluded.hodnota;

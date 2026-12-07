@@ -20,8 +20,8 @@ create or replace function testy.jako(p uuid) returns void language plpgsql as $
 begin perform set_config('request.jwt.claims', json_build_object('sub', p, 'role', 'authenticated')::text, true); end $$;
 grant usage on schema testy to authenticated, anon; grant execute on all functions in schema testy to authenticated, anon;
 
-insert into auth.users (id, email, aud, role) values ('00000000-0000-0000-0000-0000000000a1', 'root@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000b1', 'vlastnik@test.local', 'authenticated', 'authenticated') on conflict do nothing;
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a1', 'root@test.local'),
+  ('00000000-0000-0000-0000-0000000000b1', 'vlastnik@test.local') on conflict do nothing;
 insert into public.app_nastaveni (klic, hodnota) values ('root_owner_id', '00000000-0000-0000-0000-0000000000a1') on conflict (klic) do update set hodnota = excluded.hodnota;
 
 -- ── Oprávnění ──
