@@ -162,6 +162,25 @@ describe("web/kalkulacka.js má stejný ceník a počítá stejně jako aplikace
     });
   }
 
+  it("kalkulačka: všechny kombinace tarifů, doplňků, poboček, SMS a ročního předplatného", () => {
+    // Doplněk, který se k tarifu nedokupuje (zvolený u jiného tarifu), se nikdy nezapočítá.
+    const kody = DOPLNKY.map((d) => d.kod);
+    let n = 0;
+    for (const t of TARIFY) for (let m = 0; m < 1 << kody.length; m++) for (const pobocky of [0, 1, 3]) for (const sms of [0, 2]) {
+      const doplnky = kody.filter((_, i) => m & (1 << i));
+      const p: Predplatne = { tarif: t.kod, doplnky, pobocky, sms };
+      const r = k.spocitej(p);
+      const mesicne = cenaMesicne({ ...p, doplnky: normalizujDoplnky(t.kod, doplnky) });
+      expect(r.mesicne, JSON.stringify(p)).toBe(mesicne);
+      expect(r.rocne).toBe(cenaRocni(mesicne));
+      expect(r.uspora).toBe(usporaRocne(mesicne));
+      const nekupovane = DOPLNKY.filter((d) => doplnky.includes(d.kod) && !d.dokoupitK.includes(t.kod));
+      for (const d of nekupovane) expect(JSON.stringify(r)).not.toContain(`"nazev":"${d.nazev}","cena"`);
+      n++;
+    }
+    expect(n).toBe(TARIFY.length * 8 * 6);
+  });
+
   it("kalkulačka doporučuje stejně jako aplikace", () => {
     for (const p of [
       { tarif: "starter", doplnky: ["web", "ucetni"], sms: 3 },
@@ -195,6 +214,13 @@ describe("ceník na webu odpovídá ceníku aplikace", () => {
   it("kalkulačka je na stránce", () => {
     expect(html).toContain('id="kalkulacka"');
     expect(html).toMatch(/<script src="\/kalkulacka\.js/);
+  });
+  it("kalkulačka: karta pro každý tarif a doplněk, tlačítka −/+ a CTA", () => {
+    for (const t of TARIFY) expect(html).toContain(`name="k-tarif" value="${t.kod}"`);
+    for (const d of DOPLNKY) expect(html).toContain(`name="k-doplnek" value="${d.kod}"`);
+    expect(html.match(/class="cp-btn" data-krok/g)?.length).toBe(4);
+    expect(html).toMatch(/class="btn btn-primary calc-cta" href="\/servis\/\?registrace=1">Vyzkoušet na 30 dní zdarma/);
+    expect(html).toMatch(/<link rel="stylesheet" href="\/kalkulacka\.css/);
   });
 });
 
