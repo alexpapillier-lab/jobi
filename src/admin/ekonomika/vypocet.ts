@@ -1,0 +1,112 @@
+/**
+ * Sestavení Ekonomiky za období z načtených podkladů (čisté funkce + hook).
+ *
+ * Manažerský pohled se omezuje na měsíce do aktuálního (budoucí předpis ani rozpočítaná
+ * část roční licence za budoucí měsíce se nepočítají – srovnávají se jen uplynulé měsíce).
+ */
+import { useMemo } from "react";
+import type { AdminData } from "../data";
+import { useFinance } from "../finance/data";
+import { jeMimoFinance, posunMesic, prijatoVObdobi, sestavPovinnosti, type Povinnost, type Vstup } from "../finance/model";
+import { servisyEkonomiky, useEkonomika, useSpotreba, type EkonomikaData } from "./data";
+import {
+  mesiceObdobi, nakladyPoMesicich, pohybyMrr, sestavPrehled, sestavZiskovost, souhrnNakladu, souhrnProvizi, vyhledPravidelnych,
+  type Mesic, type Obdobi, type Pravidelny, type Prehled, type SouhrnNakladu,
+} from "./model";
+import type { BodToku } from "./prvky";
+import { mesiceGrafu } from "./prvky";
+
+export type Pohled = "penezni" | "manazersky";
+const mesicDnes = (d: Date): Mesic => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+export const M = (m: Mesic): Obdobi => ({ druh: "mesic", od: m, do: m, nazev: m });
+
+export function interniServisy(fin: Vstup | null, d: AdminData): Set<string> {
+  const s = new Set((d.fakturace ?? []).filter((f) => f.rezim === "interni" || f.rezim === "testovaci").map((f) => f.serviceId));
+  for (const n of fin?.nastaveni ?? []) if (jeMimoFinance(n)) s.add(n.serviceId);
+  return s;
+}
+
+/** Peníze přijaté v období bez interních a testovacích servisů (zrcadlové řádky faktur se nepočítají – řeší prijatoVObdobi). */
+export function prijatoExterni(fin: Vstup, interni: ReadonlySet<string>, o: Obdobi): number {
+  const od = new Date(`${o.od}-01T00:00:00`), doD = new Date(`${posunMesic(o.do, 1)}-01T00:00:00`);
+  return prijatoVObdobi({ platby: fin.platby.filter((p) => !interni.has(p.serviceId)), prijate: fin.prijate.filter((p) => !p.serviceId || !interni.has(p.serviceId)) }, od, doD).celkem;
+}
+
+/** Období omezené na uplynulé a aktuální měsíce (manažerský pohled). */
+export function doDneska(o: Obdobi, dnes: Date): Obdobi {
+  const t = mesicDnes(dnes);
+  return o.do <= t ? o : { ...o, do: t < o.od ? o.od : t };
+}
+
+export type VysledekObdobi = {
+  o: Obdobi; oMan: Obdobi;
+  povinnosti: Povinnost[];
+  naklady: SouhrnNakladu; nakladyMan: SouhrnNakladu;
+  prehled: Prehled; prehledPred: Prehled;
+  provize: ReturnType<typeof souhrnProvizi>;
+  interni: Set<string>;
+};
+
+export function spocitejObdobi(fin: Vstup, e: EkonomikaData, d: AdminData, o: Obdobi, pred: Obdobi, dnes: Date, vcetneInternich: boolean): VysledekObdobi {
+  const interni = interniServisy(fin, d);
+  const pravidelne = new Map<string, Pravidelny>(e.pravidelne.map((p) => [p.id, p]));
+  const jeden = (obd: Obdobi) => {
+    const oMan = doDneska(obd, dnes);
+    const povinnosti = sestavPovinnosti(fin, mesiceObdobi(oMan), dnes);
+    const naklady = souhrnNakladu(e.naklady, pravidelne, obd, dnes);
+    const nakladyMan = souhrnNakladu(e.naklady, pravidelne, oMan, dnes);
+    const provize = souhrnProvizi(e.vyuctovani, e.prijmyProvizi, e.polozkyProvizi, interni, obd);
+    const base = sestavPrehled({ prijatoPredplatne: prijatoExterni(fin, interni, obd), povinnosti, jednorazove: e.jednorazove, provize, vcetneInternich, naklady: nakladyMan, o: oMan, dnes });
+    // Peněžní část bere zaplacené náklady za celé období (budoucí úhrady prostě ještě nejsou).
+    const pen = { ...base.penezni, naklady: naklady.zaplaceno };
+    const bez = base.penezni.vysledek === null;
+    pen.vysledek = bez ? null : pen.prijmy - pen.naklady;
+    pen.marze = bez || pen.prijmy <= 0 ? null : (pen.prijmy - pen.naklady) / pen.prijmy;
+    return { oMan, povinnosti, naklady, nakladyMan, provize, prehled: { ...base, penezni: pen } };
+  };
+  const t = jeden(o), p = jeden(pred);
+  return { o, oMan: t.oMan, povinnosti: t.povinnosti, naklady: t.naklady, nakladyMan: t.nakladyMan, prehled: t.prehled, prehledPred: p.prehled, provize: t.provize, interni };
+}
+
+/** Body grafu toku po měsících (posledních 12, nebo měsíce delšího období). */
+export function bodyToku(fin: Vstup, e: EkonomikaData, d: AdminData, o: Obdobi, dnes: Date, pohled: Pohled, vcetneInternich: boolean): BodToku[] {
+  const tento = mesicDnes(dnes);
+  const mesice = mesiceGrafu(o).filter((m) => m <= tento);
+  const interni = interniServisy(fin, d);
+  const pravidelne = new Map<string, Pravidelny>(e.pravidelne.map((p) => [p.id, p]));
+  const rada = nakladyPoMesicich(e.naklady, mesice);
+  const prazdne = !e.naklady.some((n) => n.stav !== "storno");
+  const vObdobi = new Set(mesiceObdobi(o));
+  const povVse = sestavPovinnosti(fin, mesice, dnes);
+  return mesice.map((m, i) => {
+    const om = M(m);
+    const pr = souhrnProvizi(e.vyuctovani, e.prijmyProvizi, e.polozkyProvizi, interni, om);
+    const prov = (k: "prijato" | "vyuctovano") => pr.externi[k] + (vcetneInternich ? pr.interni[k] : 0);
+    let prijmy: number, naklady: number, ocekavane: number;
+    if (pohled === "penezni") {
+      prijmy = prijatoExterni(fin, interni, om) + prov("prijato");
+      naklady = souhrnNakladu(e.naklady, pravidelne, om, dnes).zaplaceno;
+      ocekavane = rada[i].ocekavano;
+    } else {
+      prijmy = povVse.filter((p) => p.obdobi === m && p.stav !== "bez_povinnosti" && p.stav !== "nedostupne").reduce((s, p) => s + (p.ocekavano ?? 0), 0)
+        + e.jednorazove.filter((j) => j.vystaveno.slice(0, 7) === m).reduce((s, j) => s + j.castka, 0) + prov("vyuctovano");
+      naklady = rada[i].evidovano;
+      ocekavane = rada[i].ocekavano;
+    }
+    return { mesic: m, prijmy, naklady, ocekavane, vysledek: prazdne ? null : prijmy - naklady, mimo: !vObdobi.has(m), neuplny: m === tento };
+  });
+}
+
+/** Hook: všechna data Ekonomiky pro období (finance, náklady, spotřeba). */
+export function useEkonomikaObdobi(d: AdminData, o: Obdobi, pred: Obdobi) {
+  const dnes = useMemo(() => d.nacteno ?? new Date(), [d.nacteno]);
+  const tento = mesicDnes(dnes);
+  const odGrafu = mesiceGrafu(o)[0];
+  const nejdriv = [pred.od, odGrafu, posunMesic(tento, -12)].sort()[0];
+  const fin = useFinance(d, posunMesic(nejdriv, -1));
+  const ek = useEkonomika(d, `${posunMesic(nejdriv, -1)}-01`);
+  const spot = useSpotreba(d, doDneska(o, dnes));
+  return { dnes, fin, ek, spot };
+}
+
+export { servisyEkonomiky, sestavZiskovost, pohybyMrr, vyhledPravidelnych };
