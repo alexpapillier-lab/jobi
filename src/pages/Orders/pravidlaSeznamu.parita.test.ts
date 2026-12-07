@@ -87,6 +87,7 @@ function vytvorData() {
       customer_phone: pick(telefony),
       device_serial: pick(serialy),
       external_id: i % 11 === 0 ? `ext-${i}` : null,
+      device_fields_hledani: i % 7 === 2 ? `Rám ŠK${i} baterie B${i % 3}` : null,
       created_at: new Date(zaklad + (i % 17 === 3 ? i - 1 : i) * 3_600_000).toISOString(),
       branch_id: branch,
       location_branch_id: location,
@@ -212,7 +213,7 @@ const jsonKlice = (o: Record<string, number>) =>
 function pripady(): Pripad[] {
   const out: Pripad[] = [];
   const skupiny: GroupKey[] = ["all", "active", "final", "moje", "presun", "termin", "reklamace"];
-  const hledani = ["", "čížek", "ŘEHOŘ", "cloud", "777 123", "nová zakázka", "—", "imei35", "EXT-1", "  displej ", "r2610"];
+  const hledani = ["", "čížek", "ŘEHOŘ", "cloud", "777 123", "nová zakázka", "—", "imei35", "EXT-1", "  displej ", "r2610", "šk1"];
   for (const skupina of skupiny)
     for (const stav of [null, "in_progress", "done", "received"])
       for (const h of hledani)
@@ -242,7 +243,7 @@ end $$;`);
   // Data bez triggerů a FK (neznámý stav „stary_stav“ by trigger odmítl – přesně ten ale zkoušíme).
   r.push(`set local session_replication_role = replica;`);
   r.push(`insert into public.services (id, name) values ('${SERVIS}', 'Parita seznamu');`);
-  const sloupceT = ["id", "service_id", "code", "title", "status", "notes", "customer_name", "customer_phone", "device_serial", "external_id", "created_at", "branch_id", "location_branch_id", "transit_shipment_id", "assigned_to", "expected_completion_at", "deleted_at"];
+  const sloupceT = ["id", "service_id", "code", "title", "status", "notes", "customer_name", "customer_phone", "device_serial", "external_id", "device_fields_hledani", "created_at", "branch_id", "location_branch_id", "transit_shipment_id", "assigned_to", "expected_completion_at", "deleted_at"];
   r.push(`insert into public.tickets (${sloupceT.join(", ")}) values`);
   r.push(data.tickets.map((t) => `  (${sloupceT.map((c) => sqlText((t[c] as string | null) ?? null)).join(", ")})`).join(",\n") + ";");
   const sloupceC = ["id", "service_id", "code", "status", "customer_name", "customer_phone", "device_serial", "device_label", "notes", "created_at", "branch_id"];

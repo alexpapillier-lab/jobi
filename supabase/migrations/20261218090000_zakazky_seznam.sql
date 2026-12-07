@@ -110,7 +110,9 @@ as $$
            -- jen device_serial: seznam device_imei nenačítá (SLOUPCE_SEZNAMU)
            or strpos(lower(coalesce(z.device_serial, '')), q2.q) > 0
            or strpos(lower(coalesce(nullif(z.notes, ''), '—')), q2.q) > 0
-           or strpos(lower(coalesce(z.external_id, '')), q2.q) > 0) end as hledani
+           or strpos(lower(coalesce(z.external_id, '')), q2.q) > 0
+           -- vlastní pole zařízení (necitlivé hodnoty, plní trigger tickets_pole_zarizeni)
+           or strpos(lower(coalesce(z.device_fields_hledani, '')), q2.q) > 0) end as hledani
     from z cross join q2
 $$;
 
@@ -255,7 +257,7 @@ as $$
              'branch_id', t.branch_id, 'firma_id', t.firma_id, 'assigned_to', t.assigned_to,
              'location_branch_id', t.location_branch_id, 'transit_shipment_id', t.transit_shipment_id,
              'updated_at', t.updated_at, 'expected_completion_at', t.expected_completion_at,
-             'ukazka', t.ukazka)
+             'ukazka', t.ukazka, 'device_type', t.device_type, 'device_fields_hledani', t.device_fields_hledani)
              from public.tickets t where t.id = s.id)
          else (select to_jsonb(c) from public.warranty_claims c where c.id = s.id) end as radek,
          s.celkem

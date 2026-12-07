@@ -28,7 +28,7 @@ function pravidla(a: Radek, tickets: Radek[]) {
         q === "" ||
         obs(t.code) || obs(t.customer_name || "Cloud Customer") || obs(t.customer_phone) ||
         (qd.length >= 3 && String(t.customer_phone ?? "").replace(/\D/g, "").includes(qd)) ||
-        obs(t.title || "Nová zakázka") || obs(t.device_serial) || obs(t.notes || "—") || obs(t.external_id);
+        obs(t.title || "Nová zakázka") || obs(t.device_serial) || obs(t.notes || "—") || obs(t.external_id) || obs(t.device_fields_hledani);
       return { t, st, finalni, presun, skryta, termin, moje, hledani };
     });
 }
