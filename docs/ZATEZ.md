@@ -674,17 +674,19 @@ jen se secrets.
 
 ### Před a po (falešný backend)
 
-Seznam, hledání, detail – CPU 4× (runner GitHubu / slabší notebook), medián 3 průchodů:
+Seznam, hledání, detail – runner GitHubu, stejný workflow před
+(běh 47807087693, commit 2001178) i po (běh 47812646949, commit 5e6dff8),
+medián 3 průchodů:
 
-| zakázek | úhoz před | úhoz po | detail před | detail po | halda před | halda po |
-|---|---|---|---|---|---|---|
-| 1 000 | 69 ms* | 123 ms | 159 ms* | 203 ms | 11 MB* | 10 MB |
-| 10 000 | 115 ms* | 122 ms | 275 ms* | 202 ms | 27 MB* | 18 MB |
-| 50 000 | 742 ms | 113–191 ms | 1 070 ms* | 213 ms | 100 MB | 55 MB |
+| zakázek | úhoz | detail | celý seznam | halda | data |
+|---|---|---|---|---|---|
+| 1 000 | 69 → 63 ms | 159 → 171 ms | 0,5 → 0,5 s | 11 → 10 MB | 0,9 MB |
+| 10 000 | 115 → 81 ms | 275 → 169 ms | 1,1 → 0,96 s | 27 → 18 MB | 8,7 MB |
+| 50 000 | 382 → 102 ms | 1 070 → 259 ms | 4,6 → 4,0 s | 100 → 55 MB | 43 MB |
 
-\* „před“ z runneru GitHubu (běh 47807087693), ostatní lokálně (M-series se
-zpomalením 4×) – stroje se liší, porovnávat jen řádově. Data seznamu: 10k
-8,7 MB, 50k 43 MB (beze změny – načítá se celý seznam, viz rizika).
+Před optimalizací 50k neprošlo rozpočtem, po ní projdou všechny velikosti.
+Lokálně se zpomalením CPU 4× (slabší notebook): úhoz při 50k 742 → 113–191 ms.
+Data seznamu se nezměnila – načítá se celý seznam (viz rizika).
 
 Ostatní obrazovky, 50 000 zakázek, CPU 4× (od kliknutí do klidu):
 
