@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { SLOUPCE_SEZNAMU } from "../../lib/sloupceZakazky";
 import { hraniceTerminu, rezimZConfigu, rozdilStinu } from "./serverovySeznam";
 
 describe("serverovySeznam", () => {
@@ -21,5 +24,14 @@ describe("serverovySeznam", () => {
     const r = rozdilStinu({ klientIds: ["a", "b", "c"], serverIds: ["a", "c"], klientCelkem: 3, serverCelkem: 2, klientPocty: { all: 3, active: 1 }, serverPocty: { all: 2, active: 1 } })!;
     expect(r).toEqual({ celkem_klient: 3, celkem_server: 2, prvni_neshoda_na_radku: 1, radku_klient: 3, radku_server: 2, pocty_lisi: "all:3/2" });
     expect(JSON.stringify(r)).not.toMatch(/"[abc]"/);
+  });
+
+  it("server vrací v řádku stránky všechny sloupce seznamu (SLOUPCE_SEZNAMU)", () => {
+    const sql = readFileSync(resolve(__dirname, "../../../supabase/migrations/20261218090000_zakazky_seznam.sql"), "utf8");
+    const zacatek = sql.indexOf("select jsonb_build_object(\n             'id'");
+    const radek = sql.slice(zacatek, sql.indexOf("from public.tickets t", zacatek));
+    const klice = [...radek.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
+    expect(zacatek, "sestavení řádku v migraci").toBeGreaterThan(0);
+    expect(SLOUPCE_SEZNAMU.split(",").filter((c) => !klice.includes(c))).toEqual([]);
   });
 });

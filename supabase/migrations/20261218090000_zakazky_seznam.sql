@@ -236,7 +236,7 @@ as $$
     offset greatest(coalesce(p_offset, 0), 0)
      limit least(greatest(coalesce(p_limit, 50), 1), 500)
   )
-  -- Řádek (sloupce SLOUPCE_SEZNAMU) se sestaví jen pro stránku, ne pro
+  -- Řádek (sloupce SLOUPCE_SEZNAMU – hlídá serverovySeznam.test.ts) se sestaví jen pro stránku, ne pro
   -- všechny odpovídající – to byla polovina času u 100 000 zakázek.
   select s.typ, s.id,
          case when s.typ = 'ticket' then (
@@ -248,7 +248,8 @@ as $$
              'discount_value', t.discount_value, 'created_at', t.created_at, 'version', t.version,
              'branch_id', t.branch_id, 'firma_id', t.firma_id, 'assigned_to', t.assigned_to,
              'location_branch_id', t.location_branch_id, 'transit_shipment_id', t.transit_shipment_id,
-             'updated_at', t.updated_at, 'expected_completion_at', t.expected_completion_at)
+             'updated_at', t.updated_at, 'expected_completion_at', t.expected_completion_at,
+             'ukazka', t.ukazka)
              from public.tickets t where t.id = s.id)
          else (select to_jsonb(c) from public.warranty_claims c where c.id = s.id) end as radek,
          s.celkem
