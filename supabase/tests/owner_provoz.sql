@@ -54,6 +54,8 @@ select testy.rovno(public._provoz_sanitizuj('klic sk_live_ABCDEFGHIJKLMNOPQR kon
 select testy.rovno(public._provoz_sanitizuj('HTTP 500 po 3 pokusech'), 'HTTP 500 po 3 pokusech', 'sanitizace: běžná čísla zůstanou');
 select testy.rovno(public._chyba_otisk('a.b', 'Zakázka 1 pro x@y.cz'), public._chyba_otisk('A.B', 'zakázka 22 pro z@w.com'), 'otisk: čísla, e-maily a velikost písmen nerozhodují');
 select testy.rovno(public._chyba_otisk('a.b', 'x') = public._chyba_otisk('a.c', 'x'), false, 'otisk: jiný kód = jiná skupina');
+select testy.rovno(public._chyba_otisk('sms.x', 'Číslo +420777123456 token=abc1'), public._chyba_otisk('sms.x', 'Číslo +420 777 999 888 token=zz'), 'otisk: telefon s mezerami a hodnota tajemství nerozhodují');
+select testy.rovno(public._chyba_normalizace('Authorization: Bearer abc.def password=Tajne1') ~ '(abc|tajne)', false, 'normalizace: bez hodnot tajemství');
 select testy.rovno(public._chyba_otisk('a.b', 'tajne@x.cz') ~ '^[0-9a-f]{16}$', true, 'otisk: 16 hex znaků, nic z hlášky');
 select testy.rovno(public._chyba_testovaci(null, '{}'), false, 'testovací: chyba bez uživatele není testovací');
 

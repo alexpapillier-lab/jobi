@@ -79,7 +79,7 @@ returns text language sql immutable parallel safe set search_path = public as $$
       -- dlouhé náhodné řetězce (klíče, tokeny bez prefixu)
       '[A-Za-z0-9_-]{40,}', '[klic]', 'g'),
       -- telefony, IMEI, čísla účtů: 9 a víc číslic (smí být oddělené jednou mezerou)
-      '\+?[0-9](?:[ ]?[0-9]){8,}', '[cislo]', 'g'),
+      '(?<![A-Za-z0-9])\+?[0-9](?:[ ]?[0-9]){8,}(?![A-Za-z0-9])', '[cislo]', 'g'),
     greatest(1, coalesce(p_max, 500)))
 $$;
 revoke all on function public._provoz_sanitizuj(text, integer) from public, anon, authenticated;
@@ -95,18 +95,22 @@ returns boolean language sql immutable parallel safe set search_path = public as
 $$;
 revoke all on function public._chyba_testovaci(uuid, jsonb) from public, anon, authenticated;
 
--- Normalizace hlášky pro seskupení: malá písmena, bez tokenů, ID, e-mailů, čísel.
+-- Normalizace hlášky pro seskupení: malá písmena, bez tajemství (klíč=hodnota, bearer),
+-- tokenů, ID, e-mailů a čísel; souvislé skupiny čísel (telefon s mezerami) = jedno <n>.
 create or replace function public._chyba_normalizace(p text)
 returns text language sql immutable parallel safe set search_path = public as $$
-  select left(btrim(regexp_replace(
-    regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(
+  select left(btrim(regexp_replace(regexp_replace(
+    regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(
       lower(coalesce(p, '')),
+      'bearer\s+[a-z0-9._~+/=-]+', 'bearer <s>', 'g'),
+      '((password|passwd|pwd|heslo|token|secret|apikey|api_key|api-key|authorization|access_token|refresh_token|client_secret|service_role|private_key)["'']?\s*[:=]\s*["'']?)[^\s"'',;&}]+', '\1<s>', 'g'),
       'eyj[a-z0-9_-]+\.[a-z0-9_-]+\.?[a-z0-9_-]*', '<jwt>', 'g'),
       '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', '<id>', 'g'),
       '[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}', '<email>', 'g'),
       '\[(email|telefon|imei|cislo|jwt|klic|token|skryto)\]', '<\1>', 'g'),
       '\m[0-9a-f]{16,}\M', '<hex>', 'g'),
       '[0-9]+', '<n>', 'g'),
+    '\+?<n>(?:[ .-]?<n>)*', '<n>', 'g'),
     '\s+', ' ', 'g')), 200)
 $$;
 revoke all on function public._chyba_normalizace(text) from public, anon, authenticated;

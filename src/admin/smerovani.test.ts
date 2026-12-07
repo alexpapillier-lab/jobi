@@ -11,7 +11,7 @@ describe("adresy Owneru", () => {
   it("sekce s podstránkami mají vždy platnou podstránku", () => {
     expect(parseCestu("#/penize")).toEqual({ sekce: "penize", cast: "platby" });
     expect(parseCestu("#/penize/ekonomika")).toEqual({ sekce: "penize", cast: "ekonomika" });
-    expect(parseCestu("#/provoz/neexistuje")).toEqual({ sekce: "provoz", cast: "chyby" });
+    expect(parseCestu("#/provoz/neexistuje")).toEqual({ sekce: "provoz", cast: "stav" });
   });
 
   it("detail servisu bere jen UUID nebo „novy“", () => {

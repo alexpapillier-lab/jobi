@@ -24,7 +24,7 @@ jen své migrace přes psql a testovací data maže.
 |---|---|---|---|
 | A | spuštěno | – | |
 | B | spuštěno | – | |
-| C | spuštěno | – | |
+| C | hotovo (čeká na sloučení) | `admin/proud-c-provoz` | Provoz 11–18, docs/owner2/proud-C.md; migrace 20261223100000 čeká na schválení nasazení |
 | D | spuštěno | – | |
 | F | spuštěno | – | |
 | Integrace | čeká na proudy | – | |

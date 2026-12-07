@@ -23,6 +23,7 @@ import { jeDemo } from "./demoRezim";
 import { Prazdno } from "./ui";
 import { Platby } from "./obrazovky/Platby";
 import { ZapisPlatbyProvider } from "./finance/ZapisPlatby";
+import { Provoz } from "./provoz/Provoz";
 
 const IKONY: Record<Sekce, ReactNode> = {
   prehled: <><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></>,
@@ -119,6 +120,7 @@ function Owner() {
   else if (cesta.sekce === "penize" && cesta.cast === "platby") obsah = <Platby cesta={cesta} data={data} />;
   else if (cesta.sekce === "penize" && cesta.cast === "faktury") obsah = <Faktury cesta={cesta} data={data} servisy={servisyProPanely} />;
   else if (cesta.sekce === "penize" && cesta.cast === "ekonomika") obsah = <Ekonomika data={data} souhrny={souhrny} cesta={cesta} />;
+  else if (cesta.sekce === "provoz") obsah = <Provoz cesta={cesta} data={data} servisy={servisyProPanely} />;
   else obsah = jeDemo()
     ? <div className="ow-box"><Prazdno nadpis="V ukázkovém režimu nedostupné">Tahle obrazovka zatím používá původní panel, který pracuje jen s ostrými daty. V ukázkovém režimu je proto vypnutá.</Prazdno></div>
     : <PuvodniPanel sekce={cesta.sekce} cast={cesta.cast ?? ""} servisy={servisyProPanely} />;
