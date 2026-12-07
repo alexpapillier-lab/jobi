@@ -119,6 +119,12 @@ export const MODUL_POPIS: Record<string, string> = {
   api_catalog: "Veřejné API – ceník",
   api_inventory: "Veřejné API – sklad",
   consolidated: "Statistiky přes všechny servisy",
+  web_formulare: "Jobi Web – formulář na web",
+  web_cenik: "Jobi Web – ceník na web",
+  rezervace_ceny: "Jobi Web – rezervace s cenou",
+  tym: "Týmový chat, odměny, PIN, oprávnění",
+  vice_ico: "Více IČO",
+  pdf_reporty: "Automatické PDF reporty",
 };
 
 /**

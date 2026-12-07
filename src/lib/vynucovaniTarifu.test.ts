@@ -131,10 +131,12 @@ describe("nároky: zdroje a ruční výjimky", () => {
 
   it("zkušební moduly v SQL odpovídají service-create", () => {
     const kod = cti("supabase/functions/service-create/index.ts");
-    const ts = JSON.parse((kod.match(/const TRIAL_MODULES = (\[[^\]]*\])/)?.[1] ?? "[]"));
-    const sql = cti("supabase/migrations/20261208100000_vynucovani_tarifu.sql");
+    const ts = [...(kod.match(/const TRIAL_MODULES = \[([^\]]*)\]/)?.[1] ?? "").matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
+    // Platí poslední definice (tarify a doplňky 12/2026).
+    const sql = cti("supabase/migrations/20261210100000_tarify_doplnky.sql");
     const pole = sql.match(/jobi_zkusebni_moduly\(\)[\s\S]*?select array\[([^\]]*)\]/)?.[1] ?? "";
     expect(pole.split(",").map((x) => x.trim().replace(/'/g, ""))).toEqual(ts);
+    expect(ts.length).toBeGreaterThan(6);
   });
 
   it("Stripe webhook nepřepisuje ruční výjimky a uklízí jen své nároky", () => {
