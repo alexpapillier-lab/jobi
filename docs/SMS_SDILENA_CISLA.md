@@ -196,3 +196,64 @@ Volitelně (změna konfigurace Twilia, jen se schválením): k URL webhooku při
   a ve výchozím stavu nezaškrtnutá; podpis ani objednávka na nich nezávisí.
 - **STOP/START:** STOP odvolá všechny tři druhy u vázaného servisu; START obnoví jen servisní,
   recenze a marketing ne.
+
+## Doručenky SMS (7. 12. 2026)
+
+**Problém:** do `sms_messages.status` se ukládala jen první odpověď Twilia (vždy
+`queued`) a nic ji neměnilo – v produkci bylo všech 18 odchozích SMS `queued`
+i po doručení. Servis nevěděl, že zpráva nedorazila.
+
+**Jak to funguje teď**
+
+1. `odesliPresTwilio` (`_shared/sms.ts`) posílá s každou zprávou `StatusCallback`
+   – v `sms-send` (chat) i `automations-run` (automatizace). URL skládá
+   `urlDorucenek` (`_shared/smsDorucenky.ts`): Edge secret
+   `TWILIO_STATUS_CALLBACK_URL`, jinak `${SUPABASE_URL}/functions/v1/sms-status`.
+   Lokální adresa (http, `kong`, localhost) se nepředává – Twilio by na ni
+   nedosáhlo. Nic se nemění v konfiguraci Twilia ani čísel; callback je
+   parametr jednotlivé zprávy.
+2. Edge funkce `sms-status` (`verify_jwt = false`) ověří `X-Twilio-Signature`
+   sdíleným `_shared/twilioPodpis.ts` (stejný kód teď používá `sms-incoming`),
+   bez platného podpisu 403 a nic se nezapíše. Pak zavolá
+   `sms_dorucenka(sid, status, chyba_kod)` a odpoví 204.
+3. `sms_dorucenka` (migrace `20261218120000_sms_dorucenky.sql`, jen `service_role`):
+   - podle `twilio_sid` najde odchozí zprávu a posune stav **jen dopředu**
+     (`sms_stav_poradi`: accepted/scheduled 1 < queued 2 < sending 3 < sent 4 <
+     delivered/undelivered/failed/canceled 5 < read 6). Pozdní `sent` nepřepíše
+     `delivered`, konečné stavy se mezi sebou nepřepisují, opakovaný webhook
+     vrátí `beze_zmeny` (idempotence);
+   - u nedoručené uloží `chyba_kod` (Twilio ErrorCode, např. 30003 nedostupný
+     telefon, 30005 neexistující číslo, 30007 filtr operátora) a `status_zmenen_at`;
+   - když řádek zprávy ještě neexistuje (doručenka předběhla zápis – `sms-send`
+     zapisuje až po odpovědi Twilia), odloží ji do `sms_dorucenky_cekajici`
+     (bez práv pro anon/authenticated, úklid po 7 dnech). Trigger
+     `trg_sms_dorucenka_pri_zapisu` ji při insertu převezme. Obě cesty berou
+     `pg_advisory_xact_lock` na SID, takže se souběh nemine.
+4. Aplikace (`SmsChat.tsx`): pod poslední odchozí zprávou nenápadně
+   „Odesláno“ / „✓ Doručeno“ (tooltip s vysvětlením), nedoručená zpráva má vždy
+   červený rámeček „Nedoručeno“ s důvodem (`popisStavuSms`). Stav se mění přes
+   realtime (UPDATE na `sms_messages`) a po návratu do okna se znovu načte.
+   Starší zprávy bez doručenky (`queued`) se ukazují jako „Odesláno“.
+
+**Testy:** `supabase/tests/sms_dorucenky.sql` (pořadí, idempotence, odložení a
+převzetí při insertu, práva), `src/lib/smsDorucenky.test.ts` (podpis proti
+nezávislému HMAC, kandidáti URL, parsování webhooku, shoda pořadí TS × SQL,
+StatusCallback v požadavku na Twilio, popisky).
+
+**Nasazení (až po schválení), pořadí:**
+
+1. Migrace `20261218120000_sms_dorucenky.sql` samostatně (web čte `chyba_kod`).
+2. Funkce `sms-status` (musí běžet dřív, než na ni Twilio začne posílat).
+3. Funkce `sms-send` a `automations-run` (začnou posílat `StatusCallback`).
+   `sms-incoming` jen přešel na sdílený podpis beze změny chování – nasadit
+   s nimi, nebo později.
+4. Web (zobrazení stavu + nápověda).
+5. Ověření: SMS z TEST2 na vlastní telefon → stav `sent` → `delivered`
+   (`select status, chyba_kod from sms_messages where twilio_sid = …`, jen čtení);
+   v Twilio logu u zprávy bez chyb 11200.
+
+**Návrat:** předchozí `sms-send`/`automations-run` callback neposílají – stav
+pak zase zůstane `queued`. Sloupce a funkce migrace nikomu nevadí.
+
+`sms-voice` má vlastní (starší) kontrolu podpisu s porovnáním `===`; převod na
+`_shared/twilioPodpis.ts` je samostatná drobná úprava.

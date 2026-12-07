@@ -30,6 +30,10 @@ const ZAKAZANO = [
   // Štítek „v API / mimo API“ u ceníku mění veřejný ceník testovacího
   // servisu; náhodné přepnutí schovalo značky a test rezervací pak padal.
   /\bv API\b/i, /mimo API/i,
+  // Hromadné „Skrýt vše / Zveřejnit vše“ v ceníku: jedno náhodné kliknutí
+  // schovalo všechny opravy z veřejného ceníku a rezervace.spec.ts pak neměl
+  // z čeho vybírat (lokální běh CI, 12/2026).
+  /skrýt vše/i, /zveřejnit vše/i,
 ];
 
 /** Nesmysly, které se cpou do polí. */
