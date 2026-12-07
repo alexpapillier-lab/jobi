@@ -1,21 +1,47 @@
 ---
 id: prvni-kroky
 kategorie: prvni-kroky
-nazev: První kroky v jobi
-shrnuti: Založení servisu, karta První kroky, ukázková data a zkušební období.
-obrazovky: [dnes, settings:service_basic, settings:service_subscription]
-pruvodci: [uvod, dnes, nastaveni-firma]
-klicova_slova: [registrace, začátek, zkušební verze, trial, ukázková data, zkratka]
+nazev: Registrace a první kroky v jobi
+shrnuti: Jak si založit účet a servis, co najdete v aplikaci hned po registraci a co nastavit jako první.
+obrazovky: [dnes, orders, settings:service_basic, settings:service_subscription, settings:about_help]
+pruvodci: [uvod, dnes, nastaveni-firma, nova-zakazka]
+klicova_slova: [registrace, založení účtu, začátek, zkušební verze, trial, zdarma, ukázková data, zkratka, první kroky]
 overeno: 2026-12-07
 ---
 
-Po registraci si založíte servis: název, který uvidí zákazníci na dokumentech, a zkratku, ze které se skládají čísla zakázek. Obojí jde později změnit v **{{nastaveni:service_basic}}**.
+## Založení účtu
 
+Na appjobi.com klikněte na **Vyzkoušet zdarma**. Vyplníte e-mail a heslo (alespoň 6 znaků) a potvrdíte ho. Účet se založí hned, potvrzovací e-mail nečekejte.
 
-Nad seznamem zakázek se správci ukáže karta **První kroky** s pěti body: údaje firmy, zkratka, kontaktní údaje, první zakázka a pozvání kolegy. Odškrtávají se samy, jak je plníte, a po dokončení zmizí. Křížkem je schováte i pro kolegy.
+Hned potom jobi nabídne **Založte si servis**: stačí napsat název servisu, tak jak ho mají vidět zákazníci na dokumentech. Pokud vás do jobi zve kolega z už existujícího servisu, zvolte místo toho **Mám kód z pozvánky** a vložte kód z e-mailu.
 
+## Co najdete hned po registraci
 
-Než si na jobi zvyknete, můžete si přidat **ukázková data**: značku, pár oprav s cenami a jednu zakázku. Smazat je jde stejným tlačítkem a nic dalšího to nezmění.
+Aby aplikace nebyla prázdná, jobi do nového servisu samo přidá **ukázková data**: pár značek, modelů a oprav s cenami, díly na skladě a několik zakázek v různých stavech. Můžete na nich vyzkoušet příjem, tisk i fakturu, aniž byste sahali na skutečné zákazníky. Smažete je jedním tlačítkem na kartě První kroky nebo v **{{nastaveni:about_help}}** – smaže se jen to, co jobi přidalo, nic z vašeho.
 
+Nad seznamem zakázek je karta **První kroky**. Odškrtává se sama, jak věci plníte:
 
-Prvních 30 dní od založení servisu máte jobi zdarma. SMS a souhrnné statistiky za více servisů ve zkušebním období nejsou. Kolik dní zbývá, uvidíte v **{{nastaveni:service_subscription}}**. Co obsahuje který tarif a které doplňky jde přikoupit, najdete v [ceníku](/#cenik). Faktury za předplatné Jobi jsou něco jiného než faktury, které vystavujete svým zákazníkům – najdete je také v Předplatném.
+- vyplnit údaje firmy (název, IČO, adresa – tisknou se na příjemce a faktuře),
+- nastavit zkratku servisu, ze které se skládají čísla zakázek,
+- doplnit telefon a e-mail servisu,
+- připravit tisk dokumentů,
+- založit první vlastní zakázku,
+- pozvat kolegu (nepovinné).
+
+U každého bodu je tlačítko **Ukázat, jak**, které spustí průvodce přímo na správné obrazovce. Kartu jde křížkem schovat; nic tím neblokujete.
+
+## Zkušební období
+
+Prvních 30 dní od založení servisu máte jobi zdarma se všemi standardními funkcemi. Ve zkušebním období nejsou jen SMS a souhrnné statistiky za více servisů. Kolik dní zbývá, uvidíte v **{{nastaveni:service_subscription}}**, kde si také vyberete tarif. Platba se sama nespustí. Podrobnosti v návodu [Předplatné, tarify a doplňky](/napoveda/predplatne).
+
+## Co nastavit jako první
+
+Doporučujeme tohle pořadí, zabere asi 15 minut:
+
+- **{{nastaveni:service_basic}}** – název, IČO, adresa a zkratka.
+- **{{nastaveni:orders_statuses}}** – přejmenujte stavy, aby odpovídaly vašemu provozu.
+- **{{nastaveni:orders_required_fields}}** – nechte povinný alespoň telefon zákazníka.
+- Tisk dokumentů – viz [Tisk dokumentů a JobiDocs](/napoveda/tisk-dokumentu).
+- Zpráva zákazníkovi, když je oprava hotová – viz [Stavy zakázek a automatizace](/napoveda/stavy-a-automatizace).
+
+Pak už jen [první zakázka](/napoveda/prijem-zakazky).
