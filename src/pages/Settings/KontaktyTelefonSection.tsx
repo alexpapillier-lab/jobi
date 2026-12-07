@@ -67,7 +67,7 @@ export function KontaktyTelefonSection({ serviceId, serviceName }: { serviceId: 
         <div style={{ fontWeight: 900, fontSize: 16, color: "var(--text)" }}>Zákazníci v telefonu</div>
         <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4, maxWidth: 640 }}>
           Zákazníci servisu {serviceName} se objeví v Kontaktech telefonu a aktualizují se sami – i s firmou, adresou a posledními zakázkami
-          v poznámce. Když zákazník volá, hned vidíte, kdo to je. Kontakty jsou jen pro čtení, upravují se v Jobi.
+          v poznámce. Když zákazník volá, hned vidíte, kdo to je. Kontakty jsou jen pro čtení, upravují se v jobi.
         </div>
       </div>
 

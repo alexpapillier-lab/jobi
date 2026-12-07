@@ -436,7 +436,7 @@ export function NapovedaPanel({
                 void odeslat();
               }
             }}
-            placeholder="Zeptejte se, jak se v Jobi něco dělá…"
+            placeholder="Zeptejte se, jak se v jobi něco dělá…"
             rows={1}
             aria-label="Dotaz na nápovědu"
             style={{ flex: 1, resize: "none", padding: "9px 12px", borderRadius: 12, border, background: "var(--panel-2)", color: "var(--text)", font: "inherit", fontSize: 13, lineHeight: 1.35, outline: "none", maxHeight: 120 }}
@@ -455,7 +455,7 @@ export function NapovedaPanel({
         </div>
       )}
       <div style={{ padding: "0 12px 8px", fontSize: 11, color: "var(--muted)" }}>
-        {agentVypnuty ? "Nenašli jste odpověď? Napište nám v Nastavení → Nápověda a podpora." : "Odpovídá z nápovědy Jobi; nevidí vaše zakázky ani zákazníky."}
+        {agentVypnuty ? "Nenašli jste odpověď? Napište nám v Nastavení → Nápověda a podpora." : "Odpovídá z nápovědy jobi; nevidí vaše zakázky ani zákazníky."}
       </div>
     </div>
   );

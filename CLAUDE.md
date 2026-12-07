@@ -38,3 +38,14 @@ dostala na `main` a krátce do produkce (viz [docs/INCIDENT_2026-12-07_TARIFY_NA
   ověření, nebo v popisu PR potvrdit „Nápověda: netýká se“. Rozpracované funkce se do
   nápovědy nepíšou před produkčním nasazením. Ceny a dostupnost v tarifech se nepíšou
   ručně, berou se z `src/lib/cenik.ts`.
+- **Název značky „Jobi / jobi“** (rozhodnutí majitele 7. 12. 2026) platí pro marketingový web,
+  nápovědu, uživatelské texty aplikace, e-maily a SMS:
+  - na začátku věty „Jobi“ („Jobi vzniklo v servisu…“), uprostřed věty „jobi“ („Fakturu vystavíte v jobi.“),
+  - stejně názvy modulů: „Jobi Web je v ceně…“, ale „ke Starteru dokoupíte jobi Web“,
+  - nadpisy formulované jako věty začínají velkým písmenem („Jobi se přizpůsobí vašemu servisu.“),
+  - logo a samostatný název značky (logo v hlavičce a e-mailech, `<title>`/`og:title` typu „jobi – …“,
+    sloupec „jobi“ v patičce, `og:site_name`) zůstávají vždy „jobi“,
+  - beze změny zůstávají právní názvy a technické identifikátory: JobiDocs, doména appjobi.com,
+    klíče a události (`jobi:…`), hlavičky `X-Jobi-*`, id/třídy v HTML, uložené hodnoty v databázi
+    (např. zdroj objednávky „formulář Jobi“) a štítky, podle kterých se filtruje pošta („[web Jobi]“).
+  Při slučování větví nevracej opravený tvar značky zpět; při pochybnosti se zeptej majitele.

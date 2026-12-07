@@ -510,7 +510,7 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
 
             {predplatne?.cenaMesicne != null && (!predplatne.tarif || (predplatne.cenaCenik != null && predplatne.cenaCenik !== predplatne.cenaMesicne)) && (
               <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", lineHeight: 1.5 }}>
-                Máte individuální cenu {kc(predplatne.cenaMesicne)} měsíčně. Po změně zůstává, dokud ji Jobi s vámi neupraví.
+                Máte individuální cenu {kc(predplatne.cenaMesicne)} měsíčně. Po změně zůstává, dokud ji jobi s vámi neupraví.
               </div>
             )}
 

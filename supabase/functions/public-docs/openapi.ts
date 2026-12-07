@@ -6,9 +6,9 @@ export const POPIS = {
     "title": "Jobi – veřejné API servisu",
     "version": "1.1.0",
     "license": {
-      "name": "Proprietární – součást aplikace Jobi"
+      "name": "Proprietární – součást aplikace jobi"
     },
-    "description": "Ceník oprav a sklad servisu pro použití na vlastním webu.\n\nČtení je veřejné a bez tokenu – token v JavaScriptu na stránce stejně\nnení tajemství a rozbíjel by cachování. Servis se identifikuje slugem\nv parametru `service`.\n\nZápis token vyžaduje (`Authorization: Bearer jobi_…`).\n\nObjednávky oprav z webu (`/orders`) taky – token se scope `orders`.\nServis se o nich dozví v Jobi a web dostává zpět webhooky o zakázce\n(viz sekce Webhooks). Česky podrobně: docs/API_OBJEDNAVKY.md.\n\nCeník a sklad jsou samostatné moduly. Servis, který má zapnutý jen\njeden z nich, dostane u druhého 404 – stejně jako když slug neexistuje.\nJe to schválně: přes API nemá jít zjišťovat, které servisy existují.\n"
+    "description": "Ceník oprav a sklad servisu pro použití na vlastním webu.\n\nČtení je veřejné a bez tokenu – token v JavaScriptu na stránce stejně\nnení tajemství a rozbíjel by cachování. Servis se identifikuje slugem\nv parametru `service`.\n\nZápis token vyžaduje (`Authorization: Bearer jobi_…`).\n\nObjednávky oprav z webu (`/orders`) taky – token se scope `orders`.\nServis se o nich dozví v jobi a web dostává zpět webhooky o zakázce\n(viz sekce Webhooks). Česky podrobně: docs/API_OBJEDNAVKY.md.\n\nCeník a sklad jsou samostatné moduly. Servis, který má zapnutý jen\njeden z nich, dostane u druhého 404 – stejně jako když slug neexistuje.\nJe to schválně: přes API nemá jít zjišťovat, které servisy existují.\n"
   },
   "security": [],
   "servers": [
@@ -186,7 +186,7 @@ export const POPIS = {
       },
       "post": {
         "summary": "Nová rezervace",
-        "description": "Nezávazná rezervace termínu. Bez tokenu; chrání ji limit 10 rezervací za hodinu\nz jedné adresy a 60 za hodinu na servis (429) a skryté pole `web`, které musí\nzůstat prázdné. Servis dostane e-mail a rezervaci vidí v Jobi v Kalendáři.\n",
+        "description": "Nezávazná rezervace termínu. Bez tokenu; chrání ji limit 10 rezervací za hodinu\nz jedné adresy a 60 za hodinu na servis (429) a skryté pole `web`, které musí\nzůstat prázdné. Servis dostane e-mail a rezervaci vidí v jobi v Kalendáři.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -450,7 +450,7 @@ export const POPIS = {
     "/orders": {
       "post": {
         "summary": "Poslat nebo aktualizovat objednávky opravy",
-        "description": "Objednávka opravy z formuláře na webu nebo z e-shopu („Pošlete nám\nzařízení“). V Jobi se objeví v Zakázkách → Příchozí objednávky\na na stránce Dnes; když zařízení dorazí, servis z ní jedním\nkliknutím založí zakázku a web dostane webhook `order.converted`.\n\n**Idempotence:** `external_id` je v servisu jedinečné. Stejné číslo\nposlané znovu objednávku jen aktualizuje (PATCH – mění se jen\nposlaná pole, `null` hodnotu smaže). Když se nic nezměnilo, výsledek\nje `unchanged`. Opakovat požadavek po výpadku sítě je tedy bezpečné.\n\n**Stav:** `new` → `in_transit` (předáno dopravci) → `arrived`; zrušit\njde `cancelled`. `converted` nastavuje jen Jobi (vznik zakázky); pak\njde měnit už jen `shipping.tracking`, `note` a `data`.\n\nLimit 60 požadavků za minutu na token, nejvýš 50 objednávek\nv požadavku, tělo do 512 kB.\n\n```bash\ncurl -X POST https://api.appjobi.com/v1/orders \\\n  -H \"Authorization: Bearer jobi_…\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"orders\":[{\"external_id\":\"SRV-2026-0123\",\"customer\":{\"name\":\"Jan Novák\",\"phone\":\"+420777123456\"},\"device\":{\"name\":\"iPhone 13\"},\"issue\":\"Prasklý displej\",\"shipping\":{\"inbound\":\"DPD\",\"outbound\":\"Zásilkovna\"}}]}'\n```\n",
+        "description": "Objednávka opravy z formuláře na webu nebo z e-shopu („Pošlete nám\nzařízení“). V jobi se objeví v Zakázkách → Příchozí objednávky\na na stránce Dnes; když zařízení dorazí, servis z ní jedním\nkliknutím založí zakázku a web dostane webhook `order.converted`.\n\n**Idempotence:** `external_id` je v servisu jedinečné. Stejné číslo\nposlané znovu objednávku jen aktualizuje (PATCH – mění se jen\nposlaná pole, `null` hodnotu smaže). Když se nic nezměnilo, výsledek\nje `unchanged`. Opakovat požadavek po výpadku sítě je tedy bezpečné.\n\n**Stav:** `new` → `in_transit` (předáno dopravci) → `arrived`; zrušit\njde `cancelled`. `converted` nastavuje jen jobi (vznik zakázky); pak\njde měnit už jen `shipping.tracking`, `note` a `data`.\n\nLimit 60 požadavků za minutu na token, nejvýš 50 objednávek\nv požadavku, tělo do 512 kB.\n\n```bash\ncurl -X POST https://api.appjobi.com/v1/orders \\\n  -H \"Authorization: Bearer jobi_…\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"orders\":[{\"external_id\":\"SRV-2026-0123\",\"customer\":{\"name\":\"Jan Novák\",\"phone\":\"+420777123456\"},\"device\":{\"name\":\"iPhone 13\"},\"issue\":\"Prasklý displej\",\"shipping\":{\"inbound\":\"DPD\",\"outbound\":\"Zásilkovna\"}}]}'\n```\n",
         "security": [
           {
             "TokenApi": []
@@ -608,7 +608,7 @@ export const POPIS = {
         }
       },
       "get": {
-        "summary": "Stav objednávky a zakázky v Jobi",
+        "summary": "Stav objednávky a zakázky v jobi",
         "description": "```bash\ncurl \"https://api.appjobi.com/v1/orders?external_id=SRV-2026-0123\" -H \"Authorization: Bearer jobi_…\"\n```\nOdpověď se necachuje.\n",
         "security": [
           {
@@ -698,7 +698,7 @@ export const POPIS = {
         }
       },
       "post": {
-        "summary": "Objednávka opravy z formuláře Jobi",
+        "summary": "Objednávka opravy z formuláře jobi",
         "description": "Bez tokenu, pro servisy bez vlastního formuláře. Objednávka vznikne se zdrojem\n„formulář Jobi“ a číslem JOBI-RRMMDD-XXXXXX; zaškrtnutý souhlas (`consent: true`)\nse uloží jako elektronické odsouhlasení (čas, IP, prohlížeč). Limit 10 objednávek\nza hodinu z jedné adresy a 60 na servis (429), skryté pole `web` musí zůstat prázdné.\n",
         "requestBody": {
           "required": true,
@@ -1611,7 +1611,7 @@ export const POPIS = {
                         },
                         "url": {
                           "type": "string",
-                          "description": "Vlastní odkaz na sledování (https); jinak ho Jobi sestaví podle dopravce"
+                          "description": "Vlastní odkaz na sledování (https); jinak ho jobi sestaví podle dopravce"
                         }
                       }
                     }
@@ -1700,7 +1700,7 @@ export const POPIS = {
           },
           "signature_image": {
             "type": "string",
-            "description": "Podpis nakreslený na displeji: `data:image/png;base64,…` (nebo jpeg), nejvýš 200 kB,\nnebo https odkaz, odkud si ho Jobi stáhne. Uloží se do soukromého úložiště servisu.\n"
+            "description": "Podpis nakreslený na displeji: `data:image/png;base64,…` (nebo jpeg), nejvýš 200 kB,\nnebo https odkaz, odkud si ho jobi stáhne. Uloží se do soukromého úložiště servisu.\n"
           }
         }
       },
@@ -1891,7 +1891,7 @@ export const POPIS = {
           "object",
           "null"
         ],
-        "description": "Zakázka v Jobi, která z objednávky vznikla.",
+        "description": "Zakázka v jobi, která z objednávky vznikla.",
         "properties": {
           "code": {
             "type": "string",
@@ -2001,7 +2001,7 @@ export const POPIS = {
     "objednavka": {
       "post": {
         "summary": "Oznámení o objednávce a zakázce (POST na adresu z Nastavení → API)",
-        "description": "Události: `order.converted` (z objednávky vznikla zakázka),\n`ticket.status_changed` (zakázka změnila stav), `ticket.completed`\n(zakázka přešla do koncového stavu), `order.cancelled` (servis\nobjednávku zrušil v Jobi), `ping` (tlačítko Poslat zkušební webhook).\n\nHlavičky: `X-Jobi-Event`, `X-Jobi-Delivery` (id doručení – stejné při\nopakování, podle něj poznáte duplicitu) a `X-Jobi-Signature:\nsha256=<hex HMAC-SHA256 surového těla tajemstvím webhooku>`.\n\nOvěření v Node.js:\n```js\nimport crypto from \"node:crypto\";\nconst ocekavany = \"sha256=\" + crypto.createHmac(\"sha256\", process.env.JOBI_WEBHOOK_SECRET).update(surovéTělo).digest(\"hex\");\nconst ok = ocekavany.length === podpis.length && crypto.timingSafeEqual(Buffer.from(ocekavany), Buffer.from(podpis));\n```\n\nOdpovězte 2xx do 10 s. Výpadek, 5xx, 408 a 429 Jobi zkusí znovu\n3× (po 1, 5 a 30 minutách); ostatní 4xx neopakuje.\n",
+        "description": "Události: `order.converted` (z objednávky vznikla zakázka),\n`ticket.status_changed` (zakázka změnila stav), `ticket.completed`\n(zakázka přešla do koncového stavu), `order.cancelled` (servis\nobjednávku zrušil v jobi), `ping` (tlačítko Poslat zkušební webhook).\n\nHlavičky: `X-Jobi-Event`, `X-Jobi-Delivery` (id doručení – stejné při\nopakování, podle něj poznáte duplicitu) a `X-Jobi-Signature:\nsha256=<hex HMAC-SHA256 surového těla tajemstvím webhooku>`.\n\nOvěření v Node.js:\n```js\nimport crypto from \"node:crypto\";\nconst ocekavany = \"sha256=\" + crypto.createHmac(\"sha256\", process.env.JOBI_WEBHOOK_SECRET).update(surovéTělo).digest(\"hex\");\nconst ok = ocekavany.length === podpis.length && crypto.timingSafeEqual(Buffer.from(ocekavany), Buffer.from(podpis));\n```\n\nOdpovězte 2xx do 10 s. Výpadek, 5xx, 408 a 429 jobi zkusí znovu\n3× (po 1, 5 a 30 minutách); ostatní 4xx neopakuje.\n",
         "requestBody": {
           "content": {
             "application/json": {

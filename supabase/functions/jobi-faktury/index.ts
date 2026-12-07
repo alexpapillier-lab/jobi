@@ -5,7 +5,7 @@ import { nactiFakturu, nazevSouboru, pdfZHtml, sestavEmail } from "../_shared/fa
 import { resendFetch } from "../_shared/resend.ts";
 
 /**
- * Faktury za předplatné Jobi (majitel aplikace → servis).
+ * Faktury za předplatné jobi (majitel aplikace → servis).
  *
  *   POST { action: "pdf", fakturaId }       → application/pdf
  *        – majitel aplikace, nebo vlastník/admin servisu, kterému faktura patří
@@ -95,7 +95,7 @@ serve(async (req) => {
               from,
               to: [komu],
               subject: `${nazev} žádá o tarif ${tarifNazev}`,
-              text: `Servis ${nazev} si vybral tarif ${tarifNazev}${pobocky ? `, pobočky navíc: ${pobocky}` : ""}${sms ? `, SMS balíčky: ${sms}` : ""}${ulozeneDoplnky.length ? `, doplňky: ${ulozeneDoplnky.map((d) => NAZVY[d] ?? d).join(", ")}` : ""}, platba ${telo.rocne === true ? "ročně" : "měsíčně"}.${individualni ? `\nPOZOR: servis má individuální cenu ${radek!.cena_mesicne} Kč/měs., ta zůstala. Podle ceníku by to bylo ${cenik} Kč/měs. Přepočet schválíte v Owner → Faktury za Jobi.` : ""}\nFaktury na: ${email || "(e-mail z údajů firmy)"}\nPožádal: ${kdo.user.email ?? kdo.user.id}\n\nVystavte první fakturu v Jobi: Nastavení → Owner → Faktury za Jobi.`,
+              text: `Servis ${nazev} si vybral tarif ${tarifNazev}${pobocky ? `, pobočky navíc: ${pobocky}` : ""}${sms ? `, SMS balíčky: ${sms}` : ""}${ulozeneDoplnky.length ? `, doplňky: ${ulozeneDoplnky.map((d) => NAZVY[d] ?? d).join(", ")}` : ""}, platba ${telo.rocne === true ? "ročně" : "měsíčně"}.${individualni ? `\nPOZOR: servis má individuální cenu ${radek!.cena_mesicne} Kč/měs., ta zůstala. Podle ceníku by to bylo ${cenik} Kč/měs. Přepočet schválíte v Owner → Faktury za Jobi.` : ""}\nFaktury na: ${email || "(e-mail z údajů firmy)"}\nPožádal: ${kdo.user.email ?? kdo.user.id}\n\nVystavte první fakturu v jobi: Nastavení → Owner → Faktury za Jobi.`,
             }),
           });
         }

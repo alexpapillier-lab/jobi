@@ -151,7 +151,7 @@ export function odpovezDav(p: { metoda: string; cesta: string; depth: string; te
 
   if (metoda === "OPTIONS") return { status: 200, headers: davHlavicky(), body: null };
   if (["PUT", "DELETE", "MKCOL", "MOVE", "COPY", "PROPPATCH", "LOCK", "UNLOCK"].includes(metoda)) {
-    return { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8" }, body: "Adresář je jen pro čtení – zákazníky upravte v Jobi." };
+    return { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8" }, body: "Adresář je jen pro čtení – zákazníky upravte v jobi." };
   }
 
   if (metoda === "GET" && cesta.endsWith(".vcf")) {

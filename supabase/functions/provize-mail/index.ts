@@ -92,7 +92,7 @@ serve(async (req) => {
         ? `<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border-top:1px solid #e2e8f0"><tr><th align="left" style="padding:8px 8px 4px 0;font-size:11px;color:#94a3b8;font-weight:600">Zakázka</th><th align="left" style="padding:8px 8px 4px;font-size:11px;color:#94a3b8;font-weight:600">Zařízení</th><th align="right" style="padding:8px 0 4px 8px;font-size:11px;color:#94a3b8;font-weight:600">Základ</th><th align="right" style="padding:8px 0 4px 12px;font-size:11px;color:#94a3b8;font-weight:600">Provize</th></tr>${radkyHtml}</table>`
         : "",
       "</td></tr></table>",
-      '<p style="text-align:center;margin-top:16px;font-size:11px;color:#94a3b8">Odesláno z Jobi · Nastavení → Owner → Provize</p>',
+      '<p style="text-align:center;margin-top:16px;font-size:11px;color:#94a3b8">Odesláno z jobi · Nastavení → Owner → Provize</p>',
       "</td></tr></table></body></html>",
     ].join("");
 

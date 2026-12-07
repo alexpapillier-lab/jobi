@@ -594,9 +594,9 @@ export async function odesliPresTwilio(
 
 /** Hláška při kolizi – nesmí prozradit nic o jiném servisu ani zákazníkovi. */
 export const HLASKA_KOLIZE =
-  "Tomuto zákazníkovi teď nejde poslat SMS ze sdíleného čísla Jobi. Ozvěte se prosím podpoře Jobi, problém vyřešíme.";
+  "Tomuto zákazníkovi teď nejde poslat SMS ze sdíleného čísla jobi. Ozvěte se prosím podpoře jobi, problém vyřešíme.";
 export const HLASKA_ODHLASENO =
-  "Zákazník si odhlásil SMS z čísla Jobi (odpověděl STOP). Znovu je dostane, až sám pošle START.";
+  "Zákazník si odhlásil SMS z čísla jobi (odpověděl STOP). Znovu je dostane, až sám pošle START.";
 
 export type VazbaOdeslani =
   | { stav: "ok"; nova: boolean }
@@ -626,7 +626,7 @@ export function odmitnutiVazbou(v: VazbaOdeslani): { status: number; error: stri
     case "ok": return null;
     case "kolize": return { status: 409, error: HLASKA_KOLIZE, code: "kolize_cisla" };
     case "odhlaseno": return { status: 409, error: HLASKA_ODHLASENO, code: "odhlaseno" };
-    case "nezname_cislo": return { status: 503, error: "SMS číslo servisu není v poolu Jobi. Ozvěte se prosím podpoře Jobi.", code: "nezname_cislo" };
+    case "nezname_cislo": return { status: 503, error: "SMS číslo servisu není v poolu jobi. Ozvěte se prosím podpoře jobi.", code: "nezname_cislo" };
     default: return { status: 503, error: "Zprávu teď nejde odeslat. Zkuste to prosím za chvíli.", code: "chyba" };
   }
 }
