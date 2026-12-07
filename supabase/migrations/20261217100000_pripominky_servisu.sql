@@ -78,7 +78,7 @@ create policy pripominky_servisu_cteni on public.pripominky_servisu for select t
 drop policy if exists pripominky_servisu_jen_zapnuty_servis on public.pripominky_servisu;
 create policy pripominky_servisu_jen_zapnuty_servis on public.pripominky_servisu
   as restrictive for select to authenticated
-  using (not (service_id = any (public.vypnute_servisy())));
+  using (not (service_id = any ((select public.vypnute_servisy())::uuid[])));
 -- Člen omezený na pobočku vidí jen připomínky viditelných zakázek.
 drop policy if exists pripominky_servisu_jen_viditelne_zakazky on public.pripominky_servisu;
 create policy pripominky_servisu_jen_viditelne_zakazky on public.pripominky_servisu
@@ -142,6 +142,11 @@ begin
   end if;
   if not public.has_capability(t.service_id, auth.uid(), 'can_manage_tickets_basic') then
     raise exception 'Nemáte oprávnění upravovat zakázky.' using errcode = '42501';
+  end if;
+  -- SECURITY DEFINER obchází RLS zakázek: člen omezený na pobočku smí jen
+  -- zakázky, které vidí (stejné pravidlo jako tickets_jen_vlastni_pobocka).
+  if not public.zakazka_viditelna_podle_mista(t.service_id, t.branch_id, t.location_branch_id) then
+    raise exception 'Zakázka neexistuje.' using errcode = '22023';
   end if;
   if t.ukazka then
     raise exception 'Ukázkové zakázce se servis nepřipomíná.' using errcode = '22023';
@@ -219,6 +224,10 @@ begin
   if p.service_id = any (public.vypnute_servisy()::uuid[])
      or not public.has_capability(p.service_id, auth.uid(), 'can_manage_tickets_basic') then
     raise exception 'Nemáte oprávnění upravovat zakázky.' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.tickets t where t.id = p.ticket_id
+                    and public.zakazka_viditelna_podle_mista(t.service_id, t.branch_id, t.location_branch_id)) then
+    raise exception 'Připomínka neexistuje.' using errcode = '22023';
   end if;
   update public.pripominky_servisu
      set stav = 'zruseno', detail = 'Zrušeno obsluhou', updated_by = auth.uid(), updated_at = now()

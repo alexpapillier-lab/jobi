@@ -120,6 +120,35 @@ select testy.ma_selhat($$select public.pripominka_ulozit('e5000000-0000-0000-000
   '640', '1 prázdný text neprojde');
 rollback;
 
+-- Člen omezený na pobočku: zakázku jiné pobočky nenaplánuje ani nezruší.
+begin;
+select testy.pripominka_servis(true);
+insert into public.service_entitlements (service_id, module, valid_until, quota, zdroj) values
+  ('e5000000-0000-0000-0000-000000000001', 'branches', null, null, 'rucne');
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000e8', 'pripominka-pobocka@example.com') on conflict do nothing;
+insert into public.branches (id, service_id, name) values
+  ('e5000000-0000-0000-0000-0000000000b1', 'e5000000-0000-0000-0000-000000000001', 'Pobočka A'),
+  ('e5000000-0000-0000-0000-0000000000b2', 'e5000000-0000-0000-0000-000000000001', 'Pobočka B');
+insert into public.service_memberships (service_id, user_id, role, capabilities, home_branch_id, branch_ids) values
+  ('e5000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000e8', 'member',
+   '{"branch_only":"true","can_manage_tickets_basic":true}', 'e5000000-0000-0000-0000-0000000000b1',
+   array['e5000000-0000-0000-0000-0000000000b1'::uuid]);
+update public.tickets set branch_id = 'e5000000-0000-0000-0000-0000000000b2' where id = 'e5000000-0000-0000-0000-0000000000a1';
+update public.tickets set branch_id = 'e5000000-0000-0000-0000-0000000000b1' where id = 'e5000000-0000-0000-0000-0000000000a3';
+set local role authenticated;
+select testy.pripominka_jako('00000000-0000-0000-0000-0000000000e8');
+select testy.ma_selhat($$select public.pripominka_ulozit('e5000000-0000-0000-0000-0000000000a1', current_date + 365, 'sms', 'Servis')$$,
+  'neexistuje', '1 člen pobočky A nenaplánuje zakázku pobočky B');
+select testy.projde($$select public.pripominka_ulozit('e5000000-0000-0000-0000-0000000000a3', current_date + 365, 'sms', 'Servis')$$,
+  '1 člen pobočky A naplánuje zakázku své pobočky');
+select testy.pripominka_jako('00000000-0000-0000-0000-0000000000e5');
+create temp table _p on commit drop as
+  select public.pripominka_ulozit('e5000000-0000-0000-0000-0000000000a1', current_date + 365, 'sms', 'Servis') as id;
+select testy.pripominka_jako('00000000-0000-0000-0000-0000000000e8');
+select testy.ma_selhat(format('select public.pripominka_zrusit(%L)', (select id from _p)),
+  'neexistuje', '1 člen pobočky A nezruší připomínku pobočky B');
+rollback;
+
 -- ════════════════════════════════════════════════════════════════════════
 -- 2. Duplicity: sériové číslo přesouvá, bez něj se nic nepřepisuje samo
 -- ════════════════════════════════════════════════════════════════════════

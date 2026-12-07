@@ -1402,15 +1402,21 @@ async function processPripominka(
   if (row.kanal === "sms") {
     outcome = await actionSms(svc, ctx, ticket, row.text, 0, {}, "marketing");
   } else {
+    // Odkaz v textu vede na stránku appjobi.com/odhlaseni (Supabase na své
+    // doméně HTML nezobrazí, jen jako text). Hlavička List-Unsubscribe míří
+    // přímo na funkci: poštovní klient tam pošle POST jedním kliknutím (RFC 8058).
     const zaklad = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, "");
-    const odkaz = `${zaklad}/functions/v1/email-odhlaseni?t=${encodeURIComponent(row.odhlaseni_token)}`;
+    const web = (Deno.env.get("JOBI_WEB_URL") ?? "https://appjobi.com").replace(/\/$/, "");
+    const t = encodeURIComponent(row.odhlaseni_token);
+    const odkaz = `${web}/odhlaseni/?t=${t}`;
+    const odkazPost = `${zaklad}/functions/v1/email-odhlaseni?t=${t}`;
     // Adresa se uloží před odesláním: odhlašovací odkaz musí fungovat, i kdyby
     // zápis výsledku po odeslání selhal.
     await svc.from("pripominky_servisu").update({ odeslano_na: kontakt }).eq("id", row.id);
     outcome = await actionEmail(svc, ctx, ticket, nastaveni.predmet, row.text, 0, {}, {
       komu: kontakt,
       paticka: patickaOdhlaseni(odkaz),
-      hlavicky: { "List-Unsubscribe": `<${odkaz}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+      hlavicky: { "List-Unsubscribe": `<${odkazPost}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
       idempotencyKey: `pripominka-${row.id}`,
     });
   }

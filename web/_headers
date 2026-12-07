@@ -60,6 +60,15 @@
 #    nemá kam odtéct.
 # Fotky se nahrávají do Supabase Storage; img-src proto pouští https
 #  obecně, ať přenesení úložiště nezhasne zákazníkovi fotky.
+# Odhlášení z připomínek servisu (/odhlaseni/?t=<token>) – stejně přísné jako portál.
+/odhlaseni/*
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+  Cache-Control: public, max-age=300, must-revalidate
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://ijtvcgolsdsrquqbvjrz.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+
 /z/*
   X-Robots-Tag: noindex, nofollow
   Referrer-Policy: no-referrer
