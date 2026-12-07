@@ -40,3 +40,5 @@ jobi_jednorazove            # jednorázové služby za Jobi – jen majitel apli
 jobi_platby_prijate         # přijaté platby za Jobi – majitel / budoucí bankovní import
 jobi_kredity                # kredity za Jobi – zapisují jen funkce fakturace
 jobi_fakturace_audit        # audit fakturace Jobi – musí jít zapsat i u uzamčeného servisu
+clen_aktivita               # Owner telemetrie – zápis jen přes RPC; poslední den aktivity se má zapsat i u zamčeného servisu
+onboarding_kroky            # Owner telemetrie – zápis jen přes RPC, jednou na krok; i u zamčeného servisu

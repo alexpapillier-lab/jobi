@@ -17,7 +17,7 @@ export type KrokCyklu = {
   volitelny?: boolean;
   popis: string;
   /** Podkroky (základní nastavení). */
-  podkroky?: { nazev: string; hotovo: boolean; volitelny?: boolean }[];
+  podkroky?: { nazev: string; hotovo: boolean; volitelny?: boolean; kdy?: string | null }[];
 };
 
 /** Pravidelné používání = aspoň 8 dní se založenou zakázkou za posledních 30 (≈ 2 dny týdně). */
@@ -26,13 +26,18 @@ export const PRAVIDELNE_DNI = 8;
 export function krokyCyklu(c: CyklusData, o: { clenu: number | null; plati: boolean | null; dnyZakazek: Dny | null; ted: Date }): KrokCyklu[] {
   const onboard = c.config ? onboardingKroky({ config: c.config as never, zakazek: c.zakazekCelkem ?? 0, ukazkovych: 0, clenu: o.clenu ?? 0, jobiDocsBezi: false, desktop: false, odkazJobiDocs: "", sablonyUlozene: c.sablonyUlozene ?? false }) : null;
   const povinne = onboard?.filter((k) => !k.volitelny && ["firma", "zkratka", "kontakt"].includes(k.id)) ?? null;
+  // Čas prvního splnění kroku (telemetrie onboarding_kroky); nastavení je hotové posledním z povinných.
+  const kdyKroku = (id: string) => c.krokyHotovo?.[id] ?? null;
+  const casyPovinnych = povinne?.every((k) => k.hotovo) ? povinne.map((k) => kdyKroku(k.id)) : null;
+  const nastaveniKdy = casyPovinnych && casyPovinnych.every(Boolean) ? (casyPovinnych as string[]).sort().at(-1) ?? null : null;
   const pravidelne = o.dnyZakazek ? aktivnichDni(radaZeDnu(o.dnyZakazek, o.ted, 30).hodnoty) : null;
   return [
     { id: "zalozeni", nazev: "Založení servisu", stav: c.zalozen ? "hotovo" : "nevime", kdy: c.zalozen, popis: "Registrace majitele a založení servisu (v datech je jeden okamžik)." },
     {
       id: "nastaveni", nazev: "Základní nastavení", stav: povinne ? (povinne.every((k) => k.hotovo) ? "hotovo" : "ceka") : "nevime",
+      kdy: nastaveniKdy,
       popis: "Údaje firmy, zkratka a kontakt – stejné kroky jako karta První kroky v aplikaci.",
-      podkroky: onboard?.map((k) => ({ nazev: k.label, hotovo: k.hotovo, volitelny: k.volitelny || !["firma", "zkratka", "kontakt"].includes(k.id) })),
+      podkroky: onboard?.map((k) => ({ nazev: k.label, hotovo: k.hotovo, volitelny: k.volitelny || !["firma", "zkratka", "kontakt"].includes(k.id), kdy: k.hotovo ? kdyKroku(k.id) : null })),
     },
     { id: "prvni-zakazka", nazev: "První zakázka", stav: c.zakazekCelkem === null ? "nevime" : c.prvniZakazka ? "hotovo" : "ceka", kdy: c.prvniZakazka, popis: "První skutečná zakázka (bez ukázkových a smazaných)." },
     { id: "prvni-dokoncena", nazev: "První dokončená zakázka", stav: c.zakazekCelkem === null ? "nevime" : c.prvniDokoncena ? "hotovo" : "ceka", kdy: c.prvniDokoncena, popis: "První zakázka s vyplněným časem dokončení." },

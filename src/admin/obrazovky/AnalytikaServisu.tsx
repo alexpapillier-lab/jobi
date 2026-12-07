@@ -9,7 +9,7 @@ import { cislo, datum, predCasem, zmena } from "../format";
 import { Kpi, Neni, Prazdno, Skelet, Sloupce, Stav } from "../ui";
 import type { AdminData } from "../data";
 import { useAnalytikaServisu } from "../analytika/hooky";
-import { NAZEV_OBDOBI, OBDOBI, aktivnichDni, jeObdobi, radaZeDnu, obdobiAPredtim, poTydnech, type Obdobi } from "../analytika/rady";
+import { NAZEV_OBDOBI, OBDOBI, aktivnichDni, denPraha, jeObdobi, radaZeDnu, obdobiAPredtim, poTydnech, type Obdobi } from "../analytika/rady";
 import { NAZEV_STAVU, tvar, type FunkceServisu, type StavFunkce } from "../analytika/funkce";
 import { chybiVNastaveni, fazeCyklu, krokyCyklu } from "../analytika/cyklus";
 import { NAZEV_OBLASTI, celkovyStav, signalyDetailu } from "../analytika/signaly";
@@ -199,7 +199,7 @@ function Obsah({ id, s, data, a, obdobi, metrika, cesta, ted, otevrena, setOtevr
                     <b>{k.nazev}{k.volitelny && <span className="ow-stitek" style={{ marginLeft: 8 }}>volitelné</span>}</b>
                     <small>{k.kdy ? `${datum(k.kdy)} · ` : ""}{k.stav === "nevime" ? "nedostupné" : k.popis}</small>
                     {k.podkroky && (
-                      <ul>{k.podkroky.map((p) => <li key={p.nazev} data-hotovo={p.hotovo ? "" : undefined}>{p.hotovo ? "✓" : "○"} {p.nazev}{p.volitelny ? " (volitelné)" : ""}</li>)}</ul>
+                      <ul>{k.podkroky.map((p) => <li key={p.nazev} data-hotovo={p.hotovo ? "" : undefined}>{p.hotovo ? "✓" : "○"} {p.nazev}{p.volitelny ? " (volitelné)" : ""}{p.kdy ? <span className="ow-dim"> · {datum(p.kdy)}</span> : null}</li>)}</ul>
                     )}
                   </div>
                 </li>
@@ -209,15 +209,16 @@ function Obsah({ id, s, data, a, obdobi, metrika, cesta, ted, otevrena, setOtevr
         </section>
 
         <section className="ow-box" style={{ gridColumn: "span 5" }}>
-          <div className="ow-box-hlava">Platformy a verze <span>podle hlášení chyb, {NAZEV_OBDOBI[obdobi]}</span></div>
+          <div className="ow-box-hlava">Platformy a verze</div>
           {nacitam ? <div style={{ padding: 14 }}><Skelet sirka={200} /></div> : (
             <>
               <dl className="ow-fakta">
-                <div><dt>Platformy</dt><dd>{a!.platformy === null ? <Neni proc="Hlášení chyb se nepodařilo načíst" /> : a!.platformy.length ? a!.platformy.map((x) => `${x.platforma} (${x.pocet}×)`).join(", ") : <span className="ow-dim">žádné hlášení v období</span>}</dd></div>
-                <div><dt>Verze aplikace</dt><dd>{a!.verze && a!.verze.length ? a!.verze.map((x) => `${x.verze} (${x.pocet}×)`).join(", ") : <span className="ow-dim" title="Sloupec verze v hlášení chyb je dnes prázdný – aplikace verzi neposílá.">neevidováno</span>}</dd></div>
+                <Clenove c={a!.clenove ?? null} clenu={s.clenu} ted={ted} />
+                <div><dt>Platformy v hlášení chyb</dt><dd>{a!.platformy === null ? <Neni proc="Hlášení chyb se nepodařilo načíst" /> : a!.platformy.length ? a!.platformy.map((x) => `${x.platforma} (${x.pocet}×)`).join(", ") : <span className="ow-dim">žádné hlášení v období</span>}</dd></div>
+                <div><dt>Verze v hlášení chyb</dt><dd>{a!.verze && a!.verze.length ? a!.verze.map((x) => `${x.verze} (${x.pocet}×)`).join(", ") : <span className="ow-dim" title="Sloupec verze v hlášení chyb je dnes prázdný – aplikace verzi neposílá.">neevidováno</span>}</dd></div>
                 <div><dt>Hlášení chyb za 24 h</dt><dd className="ow-num">{cislo(s.chyb24h)}</dd></div>
               </dl>
-              <div className="ow-box-pata ow-dim" style={{ fontSize: 12 }}>Platforma a verze jsou známé jen z hlášení chyb. Servis bez chyb tu nic nemá – to neznamená, že aplikaci nepoužívá. Návrh telemetrie je v docs/OWNER_2.md.</div>
+              <div className="ow-box-pata ow-dim" style={{ fontSize: 12 }}>Otevřená aplikace: člen se zapíše nejvýš jednou denně (den, platforma, verze – žádné kliky ani obsah, mazání po 400 dnech). Hlášení chyb za {NAZEV_OBDOBI[obdobi]} jsou zvlášť: servis bez chyb tam nic nemá.</div>
             </>
           )}
         </section>
@@ -235,4 +236,26 @@ function Pouziti({ f }: { f: FunkceServisu }) {
   if (!f.pouziti) return <Neni />;
   if ("chyba" in f.pouziti) return <Neni proc={f.pouziti.chyba} />;
   return <span className="ow-num" title={f.funkce.mira.definice}>{cislo(f.pouziti.pocet)} <span className="ow-dim">{tvar(f.pouziti.pocet, f.funkce.mira.jednotka)}</span></span>;
+}
+
+/** Telemetrie členů: kolik členů mělo aplikaci otevřenou, na čem a v jaké verzi (bez jmen). */
+function Clenove({ c, clenu, ted }: { c: { den: string; platforma: string | null; verze: string | null }[] | null; clenu: number | null; ted: Date }) {
+  if (c === null) return <div><dt>Otevřená aplikace</dt><dd><Neni proc="Telemetrie ještě není na serveru (migrace 20261218110000) nebo se nenačetla" /></dd></div>;
+  if (!c.length) return <div><dt>Otevřená aplikace</dt><dd><span className="ow-dim">zatím nikdo nezapsán</span></dd></div>;
+  const dnes = denPraha(ted);
+  const za7 = denPraha(new Date(ted.getTime() - 6 * 86_400_000));
+  const posledni = c.map((x) => x.den).sort().at(-1)!;
+  const tyden = c.filter((x) => x.den >= za7).length;
+  const secti = (k: "platforma" | "verze") => {
+    const m = new Map<string, number>();
+    for (const x of c) { const v = x[k]; if (v) m.set(v, (m.get(v) ?? 0) + 1); }
+    return [...m].sort((a, b) => b[1] - a[1]).map(([v, n]) => `${v} (${n})`).join(", ") || "–";
+  };
+  return (
+    <>
+      <div><dt>Otevřená aplikace</dt><dd>{posledni === dnes ? "dnes" : datum(posledni)} · <span className="ow-num">{tyden}</span>{clenu ? ` z ${clenu}` : ""} členů za 7 dní</dd></div>
+      <div><dt>Platformy členů</dt><dd>{secti("platforma")}</dd></div>
+      <div><dt>Verze u členů</dt><dd>{secti("verze")}</dd></div>
+    </>
+  );
 }

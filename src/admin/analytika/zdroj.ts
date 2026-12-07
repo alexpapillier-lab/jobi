@@ -23,6 +23,8 @@ export type AnalytikaServisu = {
   dokoncene: Rada;
   /** Úkony v historii zakázek po dnech, bez úkonů majitele Jobi; `lide` = různí autoři v období. */
   cinnost: { dny: Record<string, number>; lide: number; posledni: string | null; uplne: boolean } | null;
+  /** Členové podle telemetrie: poslední den s otevřenou aplikací, platforma, verze. null = nedostupné. */
+  clenove?: { den: string; platforma: string | null; verze: string | null }[] | null;
   /** Odkud čísla jsou: serverová agregace, nebo čtení z prohlížeče. */
   zdroj: "server" | "prohlizec" | "ukazka";
   /** Platformy z hlášení chyb za období – jiná telemetrie zatím není. */
@@ -37,6 +39,8 @@ export type AnalytikaServisu = {
 };
 
 export type CyklusData = {
+  /** Kdy servis poprvé splnil krok První kroky (telemetrie); null = nedostupné. */
+  krokyHotovo?: Record<string, string> | null;
   zalozen: string | null;
   config: Record<string, unknown> | null;
   prvniZakazka: string | null;
@@ -190,6 +194,13 @@ async function chybyServisu(id: string, obdobi: number) {
   };
 }
 
+/** Telemetrie členů (bez jmen): poslední den, platforma, verze. null = tabulka ještě není / chyba. */
+async function nactiClenove(id: string) {
+  const sb = klient();
+  const r = sb ? await jeden<R[]>(() => sb.from("clen_aktivita").select("den, platforma, verze").eq("service_id", id)) : null;
+  return r ? r.map((x) => ({ den: x.den as string, platforma: (x.platforma as string | null) ?? null, verze: (x.verze as string | null) ?? null })) : null;
+}
+
 const ostry: ZdrojAnalytiky = {
   async servis(id, obdobi, k) {
     const ted = new Date();
@@ -205,7 +216,7 @@ const ostry: ZdrojAnalytiky = {
       agregace<RadekPouziti[]>("owner_pouziti_funkci", { p_od: odObdobi.toISOString(), p_service_id: id }),
     ]);
     if ("data" in rada && "data" in pouz) {
-      const [fakta, chyby, cyk] = await Promise.all([nactiFakta([id], k, id), chybyServisu(id, obdobi), nactiCyklus(id)]);
+      const [fakta, chyby, cyk, clenove] = await Promise.all([nactiFakta([id], k, id), chybyServisu(id, obdobi), nactiCyklus(id), nactiClenove(id)]);
       const f = fakta.fakta.get(id) ?? PRAZDNA_FAKTA;
       const mapa = new Map((pouz.data ?? []).map((r) => [r.mira, r]));
       const r = rada.data;
@@ -221,13 +232,14 @@ const ostry: ZdrojAnalytiky = {
           return vyhodnot(fn, f, { pocet: x?.pocet ?? 0, posledni: x?.posledni ?? null });
         }),
         cyklus: cyk.data,
-        dotazu: 2 + fakta.dotazu + 1 + cyk.dotazu,
+        clenove,
+        dotazu: 2 + fakta.dotazu + 1 + cyk.dotazu + 1,
       };
     }
 
     // 2) Bez agregací: čtení řádků z tabulek (jako v etapě 2).
     const zakFiltr: Filtr[] = [["service_id", "eq", id], ...ZAKAZKY_FILTR];
-    const [zal, dok, cin, fakta, pouziti, chyby, cyk] = await Promise.all([
+    const [zal, dok, cin, fakta, pouziti, chyby, cyk, clenove] = await Promise.all([
       nactiVse<{ created_at: string }>({ tabulka: "tickets", sloupce: "id, created_at", cas: "created_at", od: odRady, filtry: zakFiltr, rozpocet: ROZPOCET_SERVIS }),
       nactiVse<{ completed_at: string }>({ tabulka: "tickets", sloupce: "id, completed_at", cas: "completed_at", od: odRady, filtry: zakFiltr, rozpocet: ROZPOCET_SERVIS }),
       nactiVse<{ created_at: string; changed_by: string | null }>({ tabulka: "ticket_history", sloupce: "id, created_at, changed_by", cas: "created_at", od: odObdobi, filtry: [["service_id", "eq", id]], rozpocet: ROZPOCET_SERVIS }),
@@ -235,6 +247,7 @@ const ostry: ZdrojAnalytiky = {
       Promise.all(FUNKCE.map((f) => pouzitiMiry(f.mira, id, odObdobi))),
       chybyServisu(id, obdobi),
       nactiCyklus(id),
+      nactiClenove(id),
     ]);
     const f = fakta.fakta.get(id) ?? PRAZDNA_FAKTA;
     const cinRadky = cin.chyba ? [] : cin.radky.filter((r) => !k.majitelId || r.changed_by !== k.majitelId);
@@ -251,7 +264,8 @@ const ostry: ZdrojAnalytiky = {
       fakta: f,
       funkce: FUNKCE.map((fn, i) => vyhodnot(fn, f, pouziti[i])),
       cyklus: cyk.data,
-      dotazu: zal.dotazu + dok.dotazu + cin.dotazu + fakta.dotazu + FUNKCE.length * 2 + 1 + cyk.dotazu,
+      clenove,
+      dotazu: 1 + zal.dotazu + dok.dotazu + cin.dotazu + fakta.dotazu + FUNKCE.length * 2 + 1 + cyk.dotazu,
     };
   },
 
@@ -365,7 +379,7 @@ async function nactiCyklus(id: string): Promise<{ data: CyklusData; dotazu: numb
   const prazdne: CyklusData = { zalozen: null, config: null, prvniZakazka: null, prvniDokoncena: null, zakazekCelkem: null, sablonyUlozene: null, moduly: null, prvniPlatba: null };
   if (!sb) return { data: prazdne, dotazu: 0 };
   const zak = () => sb.from("tickets").select("created_at, completed_at", { count: "exact" }).eq("service_id", id).eq("ukazka", false).is("deleted_at", null);
-  const [svc, cfg, prvni, prvniDok, sabl, mod, plat] = await Promise.all([
+  const [svc, cfg, prvni, prvniDok, sabl, mod, plat, krk] = await Promise.all([
     jeden<R[]>(() => sb.from("services").select("created_at").eq("id", id).limit(1)),
     jeden<R[]>(() => sb.from("service_settings").select("config").eq("service_id", id).limit(1)),
     sb.from("tickets").select("created_at", { count: "exact" }).eq("service_id", id).eq("ukazka", false).is("deleted_at", null).order("created_at", { ascending: true }).limit(1),
@@ -373,9 +387,10 @@ async function nactiCyklus(id: string): Promise<{ data: CyklusData; dotazu: numb
     jeden<R[]>(() => sb.from("service_document_settings").select("service_id").eq("service_id", id).limit(1)),
     jeden<R[]>(() => sb.from("service_entitlements").select("module, created_at, active").eq("service_id", id)),
     jeden<R[]>(() => sb.from("platby").select("obdobi").eq("service_id", id).order("obdobi", { ascending: true }).limit(1)),
+    jeden<R[]>(() => sb.from("onboarding_kroky").select("krok, hotovo_at").eq("service_id", id)),
   ]);
   return {
-    dotazu: 7,
+    dotazu: 8,
     data: {
       zalozen: (svc?.[0]?.created_at as string | undefined) ?? null,
       config: (cfg?.[0]?.config as Record<string, unknown> | undefined) ?? null,
@@ -385,6 +400,7 @@ async function nactiCyklus(id: string): Promise<{ data: CyklusData; dotazu: numb
       sablonyUlozene: sabl ? sabl.length > 0 : null,
       moduly: mod ? mod.filter((m) => m.active === true && m.module !== "access").map((m) => ({ module: m.module as string, od: m.created_at as string })).sort((a, b) => (a.od < b.od ? -1 : 1)) : null,
       prvniPlatba: plat?.[0] ? `${plat[0].obdobi as string}-01` : null,
+      krokyHotovo: krk ? Object.fromEntries(krk.map((r) => [r.krok as string, r.hotovo_at as string])) : null,
     },
   };
 }

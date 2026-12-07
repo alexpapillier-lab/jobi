@@ -6,7 +6,7 @@
 import { demoData } from "../demo";
 import { FUNKCE, vyhodnot, type Fakta, type Pouziti } from "./funkce";
 import type { AdopceVsech, AnalytikaServisu, LiveVysledek, TypUdalosti, Udalost, ZdrojAnalytiky } from "./zdroj";
-import { naDny, type Obdobi } from "./rady";
+import { denPraha, naDny, type Obdobi } from "./rady";
 
 const DEN = 86_400_000;
 
@@ -102,6 +102,8 @@ export const demoZdroj: ZdrojAnalytiky = {
       zalozene: { dny: naDny(zal), posledni: zal[0] ?? null, uplne: true },
       dokoncene: { dny: naDny(dok), posledni: [...dok].sort().at(-1) ?? null, uplne: true },
       cinnost: { dny: naDny(cinnost.map((c) => c.created_at)), lide: new Set(cinnost.map((c) => c.changed_by).filter(Boolean)).size, posledni: cinnost.map((c) => c.created_at).sort().at(-1) ?? null, uplne: true },
+      // Telemetrie: každý člen má poslední den, většina v posledním týdnu.
+      clenove: lide.map((_, i) => ({ den: denPraha(new Date(ted.getTime() - Math.floor(r() * (i === 0 ? 2 : 12)) * DEN)), platforma: ["macos", "web", "windows"][(p.index + i) % 3], verze: (p.index + i) % 5 === 0 ? "2.13.2" : "2.14.0" })),
       platformy: chybovy ? [{ platforma: "web", pocet: 14 }, { platforma: "macos", pocet: 3 }] : [],
       verze: chybovy ? [{ verze: "2.13.2", pocet: 12 }, { verze: "2.14.0", pocet: 5 }] : [],
       fakta: f,

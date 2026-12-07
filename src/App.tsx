@@ -52,6 +52,7 @@ import { NapovedaPanel } from "./components/NapovedaPanel";
 import { PRUVODCI, dostupniPruvodci, nactiStavPruvodcu, nastavStavPruvodcu, oznacProsly, pruvodciProMisto, ulozStavPruvodcu, useStavPruvodcu, zahodNovinky, zjistiNovinky, type KontextPruvodcu, type Pruvodce } from "./lib/pruvodci";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { supabase } from "./lib/supabaseClient";
+import { zaznamenejAktivitu } from "./lib/telemetrie";
 import { startServicePresence } from "./lib/presence";
 import { jeZvyrazneni, VYCHOZI_ZVYRAZNENI, type ZvyrazneniStavu } from "./lib/zvyrazneniStavu";
 import { getPendingInviteToken, clearPendingInviteToken } from "./lib/pendingInvite";
@@ -289,6 +290,10 @@ export default function App() {
     if (!activeServiceId || !presenceUserId) return;
     return startServicePresence(activeServiceId, presenceUserId, { nickname: presenceNickname, avatarUrl: presenceAvatarUrl });
   }, [activeServiceId, presenceUserId, presenceNickname, presenceAvatarUrl]);
+  // Poslední den aktivity člena pro majitele Jobi – nejvýš 1 zápis denně (lib/telemetrie).
+  useEffect(() => {
+    if (activeServiceId && presenceUserId) zaznamenejAktivitu(activeServiceId);
+  }, [activeServiceId, presenceUserId]);
   const canManageDocuments = isAdmin || hasCapability("can_manage_documents");
   /* Statistiky ukazují peníze celého servisu – člen je vidí, dokud mu právo
      can_view_statistics někdo neodebere (Nastavení → Tým). Chybějící klíč
