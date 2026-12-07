@@ -11,7 +11,7 @@ import { dostupnost, inline, odTarifu, sestav, telo, ZAKAZANA_SLOVA } from "../.
 const koren = new URL("../../", import.meta.url);
 const cti = (p: string) => readFileSync(new URL(p, koren), "utf8");
 const clanky = Object.fromEntries(readdirSync(new URL("docs/napoveda/clanky/", koren)).filter((f) => f.endsWith(".md")).map((f) => [f, cti(`docs/napoveda/clanky/${f}`)]));
-const zdroje = { settings: cti("src/pages/Settings.tsx"), pruvodci: cti("src/lib/pruvodci.ts"), sidebar: cti("src/layout/Sidebar.tsx"), sablona: cti("docs/napoveda/_sablona.html"), clanky };
+const zdroje = { settings: cti("src/pages/Settings.tsx"), pruvodci: cti("src/lib/pruvodci.ts"), sidebar: cti("src/layout/Sidebar.tsx"), sablona: cti("docs/napoveda/_sablona.html"), clanky, synonyma: cti("docs/napoveda/synonyma.txt"), hledani: cti("src/lib/napovedaHledani.ts"), hledaniWeb: cti("src/lib/napovedaHledaniWeb.ts") };
 const v = sestav(zdroje);
 
 describe("nápověda – generování", () => {

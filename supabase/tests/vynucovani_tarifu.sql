@@ -441,6 +441,7 @@ select testy.rovno(1, public.jobi_vratit_rucni_naroky('a0000000-0000-0000-0000-0
 select testy.rovno('rucne', (select zdroj from public.service_entitlements where service_id = 'a0000000-0000-0000-0000-00000000000a' and module = 'access'), '10 po vrácení zase ruční');
 select testy.rovno(null::timestamptz, (select valid_until from public.service_entitlements where service_id = 'a0000000-0000-0000-0000-00000000000a' and module = 'access'), '10 po vrácení zase bez konce');
 -- Faktura po splatnosti a toleranci: převod by servis zamkl → odmítnut, nic se nezmění.
+set local jobi.uprava_dokladu = 'test';
 update public.jobi_faktury set splatnost = current_date - 30, vystaveno = current_date - 44 where service_id = 'a0000000-0000-0000-0000-00000000000a';
 select testy.ma_selhat($$select public.jobi_prevest_na_fakturaci('a0000000-0000-0000-0000-00000000000a')$$, 'Převod se neprovedl', '10 převod na propadlou fakturu odmítnut');
 select testy.rovno('rucne', (select zdroj from public.service_entitlements where service_id = 'a0000000-0000-0000-0000-00000000000a' and module = 'access'), '10 po odmítnutí zůstal ruční');
@@ -476,6 +477,7 @@ select testy.rovno(
 select testy.ma_selhat($$update public.jobi_fakturace set tolerance_nezaplaceni_dni = 61 where id$$, 'tolerance_check', '11 tolerance nad 60 dní nejde');
 update public.jobi_fakturace set tolerance_nezaplaceni_dni = 7 where id;
 -- Propadlá faktura (splatnost před 30 dny) → hodinový přepočet přístup ukončí.
+set local jobi.uprava_dokladu = 'test';
 update public.jobi_faktury set splatnost = current_date - 30, vystaveno = current_date - 44 where service_id = 'b0000000-0000-0000-0000-00000000000b';
 select public.jobi_naroky_prepocitej_vse();
 select testy.rovno(false, public.has_entitlement('b0000000-0000-0000-0000-00000000000b', 'access'), '11 po splatnosti + toleranci bez přístupu');
@@ -486,8 +488,9 @@ select testy.rovno(true, public.has_entitlement('b0000000-0000-0000-0000-0000000
 update public.platby_nastaveni set tarif = 'business', cena_mesicne = 1490 where service_id = 'b0000000-0000-0000-0000-00000000000b';
 select public.jobi_faktura_vystav('b0000000-0000-0000-0000-00000000000b', to_char(now() + interval '1 month', 'YYYY-MM'));
 select testy.rovno(1, (select quota from public.service_entitlements where service_id = 'b0000000-0000-0000-0000-00000000000b' and module = 'members'), '11 Business dopředu: zatím platí Starter');
-update public.jobi_faktury set obdobi = to_char(now() - interval '1 month', 'YYYY-MM') where service_id = 'b0000000-0000-0000-0000-00000000000b' and tarif = 'starter';
-update public.jobi_faktury set obdobi = to_char(now(), 'YYYY-MM') where service_id = 'b0000000-0000-0000-0000-00000000000b' and tarif = 'business';
+set local jobi.uprava_dokladu = 'test';
+update public.jobi_faktury set obdobi = to_char(now() - interval '1 month', 'YYYY-MM'), pokryti_od = public.jobi_obdobi_od(to_char(now() - interval '1 month', 'YYYY-MM')) where service_id = 'b0000000-0000-0000-0000-00000000000b' and tarif = 'starter';
+update public.jobi_faktury set obdobi = to_char(now(), 'YYYY-MM'), pokryti_od = public.jobi_obdobi_od(to_char(now(), 'YYYY-MM')) where service_id = 'b0000000-0000-0000-0000-00000000000b' and tarif = 'business';
 select public.jobi_naroky_prepocitej_vse();
 select testy.rovno(0::bigint, (select count(*) from public.service_entitlements where service_id = 'b0000000-0000-0000-0000-00000000000b' and module = 'members'), '11 po začátku období platí Business (bez limitu členů)');
 rollback;

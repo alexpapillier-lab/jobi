@@ -12,6 +12,7 @@ import { EntitlementsPanel } from "./EntitlementsPanel";
 import { ProvizePanel } from "./ProvizePanel";
 import { PlatbyServisuPanel } from "./PlatbyServisuPanel";
 import { FakturyJobiPanel } from "./FakturyJobiPanel";
+import { FinanceJobiPanel } from "./FinanceJobiPanel";
 import { SpotrebaPanel } from "./SpotrebaPanel";
 import { SmsPoolPanel } from "./SmsPoolPanel";
 import { PrepravaDpdPanel } from "./PrepravaDpdPanel";
@@ -310,6 +311,8 @@ export function OwnerSettings({ services, refreshServices, setActiveServiceId }:
   return (
     <>
       <EntitlementsPanel services={services} />
+
+      <FinanceJobiPanel />
 
       <FakturyJobiPanel />
 

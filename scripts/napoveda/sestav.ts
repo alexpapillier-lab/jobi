@@ -14,7 +14,9 @@
  *   {{od_tarifu:modul}}      → „od tarifu Business“ podle narokyTarifu
  * Ceny se do nápovědy nepíšou vůbec (odkaz na /#cenik).
  */
+import ts from "typescript";
 import { DOPLNKY, TARIFY, narokyTarifu, type DoplnekKod, type TarifKod } from "../../src/lib/cenik.ts";
+import { nactiSynonyma } from "../../src/lib/napovedaHledani.ts";
 
 export type Clanek = {
   id: string;
@@ -68,6 +70,11 @@ export type Zdroje = {
   sablona: string;
   /** Soubory článků: název → obsah */
   clanky: Record<string, string>;
+  /** docs/napoveda/synonyma.txt */
+  synonyma: string;
+  /** Zdrojáky hledání pro web: src/lib/napovedaHledani.ts a napovedaHledaniWeb.ts */
+  hledani: string;
+  hledaniWeb: string;
 };
 
 // ---------------------------------------------------------------- vstupy
@@ -86,10 +93,20 @@ export function nactiNastaveni(src: string): Map<string, string> {
 }
 
 export function nactiPruvodce(src: string): Map<string, string> {
-  const mapa = new Map<string, string>();
-  const re = /\bid: "([a-z0-9-]+)",\s*\n\s*nazev: "([^"]+)"/g;
-  for (let m; (m = re.exec(src)); ) mapa.set(m[1], m[2]);
+  return new Map([...nactiPruvodceSPopisem(src)].map(([id, p]) => [id, p.nazev]));
+}
+
+export function nactiPruvodceSPopisem(src: string): Map<string, { nazev: string; popis: string }> {
+  const mapa = new Map<string, { nazev: string; popis: string }>();
+  const re = /\bid: "([a-z0-9-]+)",\s*\n\s*nazev: "([^"]+)",\s*\n(?:\s*\/\*\*[^\n]*\n)?\s*popis: "([^"]*)"/g;
+  for (let m; (m = re.exec(src)); ) mapa.set(m[1], { nazev: m[2], popis: m[3] });
   return mapa;
+}
+
+/** Přeloží zdroják hledání do JS pro prohlížeč (bez bundleru, ES modul). */
+export function prelozDoJs(src: string): string {
+  const out = ts.transpileModule(src, { compilerOptions: { target: ts.ScriptTarget.ES2019, module: ts.ModuleKind.ESNext, removeComments: false } }).outputText;
+  return "// Vygenerováno ze src/lib – needitovat, spusť npm run napoveda.\n" + out.replace(/from "\.\/napovedaHledani\.ts"/g, 'from "./hledani.js"');
 }
 
 export function nactiStranky(sidebar: string): Set<string> {
@@ -286,6 +303,8 @@ export function sestav(z: Zdroje): Vystup {
   const chyby: string[] = [];
   const nastaveni = nactiNastaveni(z.settings);
   const pruvodci = nactiPruvodce(z.pruvodci);
+  const pruvodciPopis = nactiPruvodceSPopisem(z.pruvodci);
+  if (pruvodciPopis.size !== pruvodci.size) chyby.push(`pruvodci.ts: ${pruvodci.size - pruvodciPopis.size} průvodců bez načteného popisu`);
   const stranky = nactiStranky(z.sidebar);
   if (nastaveni.size < 20) chyby.push(`Settings.tsx: načteno jen ${nastaveni.size} podsekcí – změnil se formát?`);
   if (pruvodci.size < 40) chyby.push(`pruvodci.ts: načteno jen ${pruvodci.size} průvodců – změnil se formát?`);
@@ -393,6 +412,11 @@ ${NENASLI}
   <div class="wrap">
     <h1>Nápověda</h1>
     <p class="lead">Návody k&nbsp;tomu, co v&nbsp;jobi budete dělat každý den. U&nbsp;většiny je i&nbsp;interaktivní průvodce přímo v&nbsp;aplikaci.</p>
+    <form role="search" action="/napoveda" method="get" style="margin-top:20px;max-width:640px">
+      <label for="napoveda-hledani" class="mono">Hledat v&nbsp;nápovědě</label>
+      <input id="napoveda-hledani" name="q" type="search" autocomplete="off" placeholder="Např. faktura, tisk, SMS, pozvat kolegu" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:12px 14px;font:inherit;font-size:16px;border:1px solid currentColor;border-radius:10px;background:transparent;color:inherit">
+    </form>
+    <div id="napoveda-vysledky" class="prose" aria-live="polite" style="max-width:640px;margin-top:12px"></div>
   </div>
 </header>
 
@@ -418,6 +442,7 @@ ${NENASLI}
     </div>
   </div>
 </section>
+<script type="module" src="/napoveda/hledani-web.js"></script>
 <script>
 /* Staré odkazy /napoveda#kapitola vedou na nové články. */
 (function () {
@@ -435,7 +460,15 @@ ${NENASLI}
     ogTyp: "website",
     obsah: uvod,
   });
-  soubory["web/napoveda/index.json"] = JSON.stringify({ verze: 1, clanky: index }, null, 1) + "\n";
+  const synonyma = [...nactiSynonyma(z.synonyma)];
+  if (synonyma.length < 10) chyby.push("synonyma.txt: slovník je prázdný nebo se nenačetl");
+  const katalogPruvodcu = [...pruvodciPopis].map(([id, p]) => {
+    const clanek = clanky.find((c) => c.pruvodci.includes(id));
+    return { id, nazev: p.nazev, popis: p.popis, ...(clanek ? { clanek: clanek.id } : {}) };
+  });
+  soubory["web/napoveda/index.json"] = JSON.stringify({ verze: 1, clanky: index, pruvodci: katalogPruvodcu, synonyma }) + "\n";
+  soubory["web/napoveda/hledani.js"] = prelozDoJs(z.hledani);
+  soubory["web/napoveda/hledani-web.js"] = prelozDoJs(z.hledaniWeb);
   return { soubory, chyby, index };
 }
 
@@ -449,7 +482,7 @@ async function main() {
   const dir = path.join(koren, "docs/napoveda/clanky");
   const clanky: Record<string, string> = {};
   for (const f of fs.readdirSync(dir)) if (f.endsWith(".md")) clanky[f] = fs.readFileSync(path.join(dir, f), "utf8");
-  const v = sestav({ settings: cti("src/pages/Settings.tsx"), pruvodci: cti("src/lib/pruvodci.ts"), sidebar: cti("src/layout/Sidebar.tsx"), sablona: cti("docs/napoveda/_sablona.html"), clanky });
+  const v = sestav({ settings: cti("src/pages/Settings.tsx"), pruvodci: cti("src/lib/pruvodci.ts"), sidebar: cti("src/layout/Sidebar.tsx"), sablona: cti("docs/napoveda/_sablona.html"), clanky, synonyma: cti("docs/napoveda/synonyma.txt"), hledani: cti("src/lib/napovedaHledani.ts"), hledaniWeb: cti("src/lib/napovedaHledaniWeb.ts") });
   if (v.chyby.length) { console.error(v.chyby.join("\n")); process.exit(1); }
   const cil = path.join(koren, "web/napoveda");
   fs.mkdirSync(cil, { recursive: true });
