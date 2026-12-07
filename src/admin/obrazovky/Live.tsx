@@ -6,7 +6,7 @@
 import { useMemo } from "react";
 import type { SouhrnServisu } from "../prehled";
 import { nastavParametry, sestavHash, type Cesta } from "../smerovani";
-import { MODULE_LABELS } from "../../pages/Settings/EntitlementsPanel";
+import { MODULE_LABELS } from "../../pages/Settings/moduleLabels";
 import { cislo } from "../format";
 import { Prazdno, Skelet } from "../ui";
 import { useLive } from "../analytika/hooky";

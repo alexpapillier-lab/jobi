@@ -75,7 +75,10 @@ select testy.rovno((select zalozene[cardinality(zalozene)] from public.rust_tyde
 select testy.rovno((select cardinality(zalozene) from public.rust_tydenni_rady(20, array['dddddddd-0000-0000-0000-000000000001'::uuid])), 20, 'týdenní řada má požadovaný počet týdnů');
 select testy.rovno((select (select sum(x) from unnest(zalozene) x)::int from public.rust_tydenni_rady(20, array['dddddddd-0000-0000-0000-000000000001'::uuid])), 12, 'týdenní řada: součet všech zakázek');
 select testy.rovno((select aktivni_dny[cardinality(aktivni_dny)] from public.rust_tydenni_rady(20, array['dddddddd-0000-0000-0000-000000000001'::uuid])),
-  (select count(distinct (created_at at time zone 'Europe/Prague')::date)::int from public.ticket_history where service_id = 'dddddddd-0000-0000-0000-000000000001' and changed_by <> '00000000-0000-0000-0000-0000000000a1'),
+  -- Stejně jako funkce: jen poslední týden a „is distinct from“ (záznamy triggeru bez autora se počítají) –
+  -- s „<>“ a bez omezení na týden test kolem půlnoci padal (historie z triggeru je už z dalšího dne).
+  (select count(distinct (created_at at time zone 'Europe/Prague')::date)::int from public.ticket_history where service_id = 'dddddddd-0000-0000-0000-000000000001' and changed_by is distinct from '00000000-0000-0000-0000-0000000000a1'
+      and (created_at at time zone 'Europe/Prague')::date > (now() at time zone 'Europe/Prague')::date - 7),
   'aktivní dny bez úkonů majitele Jobi');
 select testy.rovno((select count(*)::int from public.rust_tydenni_rady(20, array['dddddddd-0000-0000-0000-000000000002'::uuid])), 0, 'prázdný servis nemá řádek (klient doplní nuly)');
 select testy.ma_selhat($$select * from public.rust_tydenni_rady(0)$$, '1 až 110', 'neplatný počet týdnů');

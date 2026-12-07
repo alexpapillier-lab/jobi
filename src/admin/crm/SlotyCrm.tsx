@@ -5,7 +5,7 @@
  * Registrace je v crm/sloty.ts.
  */
 import { useMemo, useState } from "react";
-import { MODULE_LABELS } from "../../pages/Settings/EntitlementsPanel";
+import { MODULE_LABELS } from "../../pages/Settings/moduleLabels";
 import type { CrmSlotProps } from "../servis/crmSloty";
 import { Nabidka } from "../ui";
 import { ulozZakaznika, useCrm, type Vysledek } from "./data";
