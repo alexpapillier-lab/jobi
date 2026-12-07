@@ -109,6 +109,8 @@ export type DocumentData = {
     purchaseProof?: string;
     /** Apple: Find My vypnuto při příjmu (true) / nevypnuto (false); undefined = netýká se. */
     findMyOff?: boolean;
+    /** Vlastní pole zařízení podle typu („Číslo rámu: …, Najeto: 1 200 km“), jen ta viditelná na daném dokladu. */
+    fields?: string;
   };
   /** Data jako ISO řetězce nebo už naformátovaná (renderer pozná). */
   dates?: {

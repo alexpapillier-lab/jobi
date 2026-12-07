@@ -325,21 +325,37 @@ if [ "${SQL_TESTY:-0}" = "1" ]; then
     fi
   done
 
-  # Optimalizace RLS (jednou za dotaz) nesmí změnit, kdo co vidí a smí:
-  # druhá databáze bez té migrace, stejný scénář, totožný výstup.
-  RLS_MIGRACE=20261213090000_rls_jednou_za_dotaz.sql
-  if [ -f "$MIGRATIONS_DIR/$RLS_MIGRACE" ]; then
+  # Optimalizace RLS (jednou za dotaz, migrace 20261213090000–090104) nesmí
+  # změnit, kdo co vidí a smí: druhá databáze bez těch migrací, stejný
+  # scénář, totožný výstup – na konci i po každém dílčím kroku. Třetí kopie
+  # zkouší migraci za provozu (souběžné zápisy s FK zámky, deadlock 7. 12.).
+  if ls "$MIGRATIONS_DIR"/2026121309*_rls_jednou_za_dotaz*.sql >/dev/null 2>&1; then
     "$PGBIN/psql" -h 127.0.0.1 -p "$PORT" -U postgres -q -c "create database ${DB}_pred;"
     PSQL_PRED="$PGBIN/psql -h 127.0.0.1 -p $PORT -U postgres -d ${DB}_pred -v ON_ERROR_STOP=1 -X -q"
     $PSQL_PRED -f "$BOOTSTRAP" >/dev/null 2>&1
     for f in $(ls "$MIGRATIONS_DIR"/*.sql | sort); do
-      [ "$(basename "$f")" = "$RLS_MIGRACE" ] && continue
-      $PSQL_PRED -f "$f" >/dev/null 2>&1 || { echo "CHYBA při stavbě DB bez $RLS_MIGRACE: $(basename "$f")"; exit 1; }
+      case "$(basename "$f")" in 2026121309*_rls_jednou_za_dotaz*) continue ;; esac
+      $PSQL_PRED -f "$f" >/dev/null 2>&1 || { echo "CHYBA při stavbě DB bez RLS migrací: $(basename "$f")"; exit 1; }
     done
+    "$PGBIN/psql" -h 127.0.0.1 -p "$PORT" -U postgres -q -c "create database ${DB}_soubeh template ${DB}_pred;"
     if out="$(bash "$REPO_ROOT/supabase/tests/rls_jednou_za_dotaz_porovnani.sh" "$PSQL_PRED" "$PSQL" 2>&1)"; then
       echo "OK    rls_jednou_za_dotaz_porovnani.sh – $(echo "$out" | tail -1)"
     else
       echo "CHYBA rls_jednou_za_dotaz_porovnani.sh"
+      echo "$out" | tail -20 | sed 's/^/      /'
+      exit 1
+    fi
+    if out="$(bash "$REPO_ROOT/supabase/tests/rls_migrace_kroky.sh" "$PSQL_PRED" "$MIGRATIONS_DIR" 2>&1)"; then
+      echo "OK    rls_migrace_kroky.sh – $(echo "$out" | tail -1)"
+    else
+      echo "CHYBA rls_migrace_kroky.sh"
+      echo "$out" | tail -20 | sed 's/^/      /'
+      exit 1
+    fi
+    if out="$(bash "$REPO_ROOT/supabase/tests/rls_migrace_soubeh.sh" "$PGBIN/psql -h 127.0.0.1 -p $PORT -U postgres" "${DB}_soubeh" "$MIGRATIONS_DIR" 2>&1)"; then
+      echo "OK    rls_migrace_soubeh.sh – $(echo "$out" | tail -2 | head -1)"
+    else
+      echo "CHYBA rls_migrace_soubeh.sh"
       echo "$out" | tail -20 | sed 's/^/      /'
       exit 1
     fi

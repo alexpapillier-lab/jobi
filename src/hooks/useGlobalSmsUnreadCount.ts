@@ -3,6 +3,7 @@ import { showIncomingSmsToast } from "../components/Toast";
 import { getTypedSupabaseClient } from "../lib/typedSupabase";
 import { normalizePhone } from "../lib/phone";
 import { smsDoNotNotifyRef } from "./useSmsNotifications";
+import { naSmsPrecteno } from "../lib/smsPrecteni";
 
 export type InboundSmsNavigatePayload = {
   phone: string;
@@ -136,8 +137,13 @@ export function useGlobalSmsUnreadCount(
       )
       .subscribe();
 
+    // Přečtení v této aplikaci se nepřepočítává jen přes realtime UPDATE:
+    // ten při výpadku spojení nepřijde a odznak by zůstal svítit.
+    const odhlasPrecteni = naSmsPrecteno(() => { void load(); });
+
     return () => {
       cancelled = true;
+      odhlasPrecteni();
       void client.removeChannel(channel);
     };
   }, [activeServiceId]);

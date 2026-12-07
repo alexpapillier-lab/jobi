@@ -112,6 +112,7 @@ function zakazkovyList(): Template {
         row("Sériové číslo / IMEI", "{{device.serialOrImei}}"),
         row("Heslo / kód obrazovky", "{{device.passcode}}"),
         row("Příslušenství", "{{device.accessories}}"),
+        row("Údaje zařízení", "{{device.fields}}"),
         row("Stav při převzetí", "{{device.condition}}"),
         row("Požadovaná oprava", "{{device.issue}}"),
       ],
@@ -144,7 +145,7 @@ function diagnostika(): Template {
   const t = base("diagnosticky_protokol");
   t.blocks = [
     // „Původní zakázka“ jen u protokolu tištěného z reklamace (číslo dokladu je pak číslo reklamace); jinak je řádek prázdný a skryje se.
-    fields([row("Zákazník", "{{customer.name}}"), row("Zařízení", "{{device.name}}"), row("Sériové číslo / IMEI", "{{device.serialOrImei}}"), row("Stav při převzetí", "{{device.condition}}"), row("Přijato", "{{dates.received}}"), row("Diagnostika provedena", "{{dates.diagnosed}}"), row("Původní zakázka", "{{relatedNumber}}")], "Zakázka"),
+    fields([row("Zákazník", "{{customer.name}}"), row("Zařízení", "{{device.name}}"), row("Sériové číslo / IMEI", "{{device.serialOrImei}}"), row("Údaje zařízení", "{{device.fields}}"), row("Stav při převzetí", "{{device.condition}}"), row("Přijato", "{{dates.received}}"), row("Diagnostika provedena", "{{dates.diagnosed}}"), row("Původní zakázka", "{{relatedNumber}}")], "Zakázka"),
     text("{{diagnostic}}", { title: "Zjištěný stav a závady", when: "notEmpty" }),
     { id: id("b"), type: "items", title: "Doporučený postup a cena", columns: ["name", "total"], showTotal: true, when: "notEmpty" },
     { id: id("b"), type: "photos", mode: "pages", when: "notEmpty" },
