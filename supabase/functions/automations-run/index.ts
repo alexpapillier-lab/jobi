@@ -29,7 +29,7 @@
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { SMS_MAX_BODY_LENGTH, dokonciRezervaciSms, normalizeE164, odesliPresTwilio, rezervujSms, segmentu, textProSms, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
+import { SMS_MAX_BODY_LENGTH, dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, segmentu, textProSms, vazbaProOdeslani, HLASKA_ODHLASENO, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
 import { escapeHtml } from "../_shared/html.ts";
 import { castkaBezMeny, cenaZakazky, formatujCastku, naHalere } from "../_shared/penize.ts";
 import {
@@ -495,6 +495,14 @@ async function actionSms(
 
   const to = normalizeE164(phoneRaw);
 
+  // Sdílené číslo: telefon s vazbou na jiný servis se nepřebírá (sms-send totéž).
+  const vazba = await vazbaProOdeslani(svc as unknown as SmsRpc, ctx.serviceId, ctx.twilioNumber, to);
+  const zamitnuti = odmitnutiVazbou(vazba);
+  if (zamitnuti) {
+    await dokonciRezervaciSms(svc, rezervaceId, "uvolneno", null, `Vazba čísla: ${zamitnuti.code}`);
+    return [zamitnuti.code === "chyba" ? "error" : "skipped", zamitnuti.error];
+  }
+
   // Konverzace – stejně jako sms-send, ať se zpráva ukáže v chatu.
   let conversationId: string | null = null;
   const { data: existingConv } = await svc
@@ -522,6 +530,7 @@ async function actionSms(
       .single();
     if (convErr || !newConv) {
       await dokonciRezervaciSms(svc, rezervaceId, "uvolneno", null, "Konverzaci se nepodařilo založit.");
+      await poOdmitnutiTwilia(svc as unknown as SmsRpc, ctx.serviceId, ctx.twilioNumber, to, vazba, null);
       return ["error", `Nepodařilo se založit konverzaci: ${convErr?.message ?? "?"}`];
     }
     conversationId = (newConv as { id: string }).id;
@@ -537,6 +546,8 @@ async function actionSms(
   }
   if (odeslani.vysledek === "odmitnuto") {
     await dokonciRezervaciSms(svc, rezervaceId, "uvolneno", null, `Twilio ${odeslani.httpStatus}: ${odeslani.zprava}`);
+    await poOdmitnutiTwilia(svc as unknown as SmsRpc, ctx.serviceId, ctx.twilioNumber, to, vazba, odeslani.code);
+    if (jeOdhlaseniTwilio(odeslani.code)) return ["skipped", HLASKA_ODHLASENO];
     const code = odeslani.code != null ? ` (${odeslani.code})` : "";
     return ["error", `Twilio${code}: ${odeslani.zprava}`];
   }

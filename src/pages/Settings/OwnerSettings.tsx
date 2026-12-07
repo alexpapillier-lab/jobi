@@ -13,6 +13,7 @@ import { ProvizePanel } from "./ProvizePanel";
 import { PlatbyServisuPanel } from "./PlatbyServisuPanel";
 import { FakturyJobiPanel } from "./FakturyJobiPanel";
 import { SpotrebaPanel } from "./SpotrebaPanel";
+import { SmsPoolPanel } from "./SmsPoolPanel";
 import { PrepravaDpdPanel } from "./PrepravaDpdPanel";
 import { formatInviteEmailReason } from "../../utils/errorNormalizer";
 
@@ -313,6 +314,8 @@ export function OwnerSettings({ services, refreshServices, setActiveServiceId }:
       <FakturyJobiPanel />
 
       <SpotrebaPanel />
+
+      <SmsPoolPanel />
 
       <PlatbyServisuPanel />
 

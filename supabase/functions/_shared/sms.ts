@@ -400,66 +400,75 @@ export async function odesliPresTwilio(
 }
 
 // ---------------------------------------------------------------------------
-// Příchozí zpráva → servis
+// Sdílené číslo: vazba (číslo Jobi, telefon zákazníka) → servis
 // ---------------------------------------------------------------------------
+//
+// Jedno Twilio číslo obsluhuje víc servisů. Komu patří odpověď zákazníka,
+// určuje JEN vazba v DB (sms_vazby), která vzniká první odchozí zprávou
+// servisu. Příchozí zprávy směruje sms_prijmi() v DB; bez vazby se zpráva
+// zadrží (Owner → SMS), nikdy se neodhaduje podle zákazníků či zakázek.
+// Pravidla a testy: docs/SMS_SDILENA_CISLA.md, supabase/tests/sms_smerovani.sql.
 
-export type CisloServisu = { service_id: string; is_pool_primary?: boolean | null; twilio_number?: string };
+/** Hláška při kolizi – nesmí prozradit nic o jiném servisu ani zákazníkovi. */
+export const HLASKA_KOLIZE =
+  "Tomuto zákazníkovi teď nejde poslat SMS ze sdíleného čísla Jobi. Ozvěte se prosím podpoře Jobi, problém vyřešíme.";
+export const HLASKA_ODHLASENO =
+  "Zákazník si odhlásil SMS z čísla Jobi (odpověděl STOP). Znovu je dostane, až sám pošle START.";
+
+export type VazbaOdeslani =
+  | { stav: "ok"; nova: boolean }
+  | { stav: "kolize" | "odhlaseno" | "nezname_cislo" | "chyba" };
+
+/** Smí servis psát na telefon z čísla? Vytvoří vazbu, pokud ještě není. Chyba = neposílat. */
+export async function vazbaProOdeslani(svc: SmsRpc, serviceId: string, cislo: string, telefon: string): Promise<VazbaOdeslani> {
+  try {
+    const { data, error } = await svc.rpc("sms_vazba_pro_odeslani", { p_service: serviceId, p_cislo: cislo, p_telefon: telefon });
+    if (error || !data || typeof data !== "object") {
+      console.error("[sms] vazba pro odeslání:", serviceId, error);
+      return { stav: "chyba" };
+    }
+    const d = data as { stav?: string; nova?: boolean };
+    if (d.stav === "ok") return { stav: "ok", nova: d.nova === true };
+    if (d.stav === "kolize" || d.stav === "odhlaseno" || d.stav === "nezname_cislo") return { stav: d.stav };
+    return { stav: "chyba" };
+  } catch (e) {
+    console.error("[sms] vazba pro odeslání:", serviceId, e);
+    return { stav: "chyba" };
+  }
+}
+
+/** Odpověď klientovi, když vazba odeslání nepustí (null = smí se poslat). */
+export function odmitnutiVazbou(v: VazbaOdeslani): { status: number; error: string; code: string } | null {
+  switch (v.stav) {
+    case "ok": return null;
+    case "kolize": return { status: 409, error: HLASKA_KOLIZE, code: "kolize_cisla" };
+    case "odhlaseno": return { status: 409, error: HLASKA_ODHLASENO, code: "odhlaseno" };
+    case "nezname_cislo": return { status: 503, error: "SMS číslo servisu není v poolu Jobi. Ozvěte se prosím podpoře Jobi.", code: "nezname_cislo" };
+    default: return { status: 503, error: "Zprávu teď nejde odeslat. Zkuste to prosím za chvíli.", code: "chyba" };
+  }
+}
+
+/** Twilio chyba 21610: příjemce poslal STOP (blokuje Twilio). */
+export function jeOdhlaseniTwilio(code: unknown): boolean {
+  return code === 21610 || code === "21610";
+}
 
 /**
- * Ke kterému servisu příchozí zpráva patří.
- *
- * Jedno Twilio číslo obsluhuje víc servisů (kupovat každému vlastní české
- * číslo se nevyplatí), takže se podle čísla samotného servis určit nedá.
- * Pořadí vodítek je od nejjistějšího: rozepsaná konverzace → zakázka se
- * stejným telefonem → zákazník v kartotéce → primární servis čísla.
- *
- * Špatná odpověď tady znamená, že si dva servisy vidí do zpráv. Proto se
- * bere jen to, co je vážně z **jednoho** ze servisů daného čísla.
+ * Twilio zprávu JISTĚ odmítl. Nová vazba, ze které nic neodešlo, se zruší,
+ * aby telefon nezůstal zablokovaný pro ostatní servisy; 21610 se zapíše
+ * jako odhlášení. Při nejistém výsledku se nevolá – zpráva mohla odejít.
  */
-export async function vyberServis(
-  svc: SmsKlient,
-  cisla: readonly CisloServisu[],
-  odesilatelNorm: string,
-): Promise<string | null> {
-  if (cisla.length === 0) return null;
-  if (cisla.length === 1) return cisla[0].service_id;
-
-  const serviceIds = cisla.map((r) => r.service_id);
-
-  const { data: konverzace } = await svc
-    .from("sms_conversations")
-    .select("service_id, updated_at")
-    .in("service_id", serviceIds)
-    .eq("customer_phone", odesilatelNorm)
-    .order("updated_at", { ascending: false })
-    .limit(1);
-  const prvni = (konverzace as Array<{ service_id: string }> | null)?.[0];
-  if (prvni && serviceIds.includes(prvni.service_id)) return prvni.service_id;
-
-  const { data: zakazky } = await svc
-    .from("tickets")
-    .select("service_id, customer_phone, updated_at")
-    .in("service_id", serviceIds)
-    .is("deleted_at", null)
-    .not("customer_phone", "is", null)
-    .order("updated_at", { ascending: false })
-    .limit(1000);
-  for (const z of (zakazky as Array<{ service_id: string; customer_phone: string | null }> | null) ?? []) {
-    if (telefonSediZakazce(z.customer_phone, odesilatelNorm) && serviceIds.includes(z.service_id)) {
-      return z.service_id;
+export async function poOdmitnutiTwilia(
+  svc: SmsRpc, serviceId: string, cislo: string, telefon: string, vazba: VazbaOdeslani, code: unknown,
+): Promise<void> {
+  try {
+    if (jeOdhlaseniTwilio(code)) {
+      await svc.rpc("sms_zaznamenej_odhlaseni", { p_cislo: cislo, p_telefon: telefon });
     }
+    if (vazba.stav === "ok" && vazba.nova) {
+      await svc.rpc("sms_vazba_zrus_novou", { p_service: serviceId, p_cislo: cislo, p_telefon: telefon });
+    }
+  } catch (e) {
+    console.error("[sms] úklid vazby po odmítnutí:", serviceId, e);
   }
-
-  const { data: zakaznici } = await svc
-    .from("customers")
-    .select("service_id, updated_at")
-    .in("service_id", serviceIds)
-    .eq("phone_norm", odesilatelNorm)
-    .order("updated_at", { ascending: false })
-    .limit(5);
-  const zakaznik = (zakaznici as Array<{ service_id: string }> | null)?.[0];
-  if (zakaznik && serviceIds.includes(zakaznik.service_id)) return zakaznik.service_id;
-
-  const primarni = cisla.find((r) => r.is_pool_primary);
-  return (primarni ?? cisla[0]).service_id;
 }

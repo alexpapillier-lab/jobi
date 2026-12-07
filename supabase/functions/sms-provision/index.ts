@@ -1,12 +1,13 @@
 /**
  * Edge Function: sms-provision
- * Provision a Twilio phone number for a service (SMS + voice). Requires owner/admin.
+ * Přidělí servisu místo na sdíleném SMS čísle Jobi. Jen vlastník/admin servisu.
  * POST body: { service_id: string, forwarding_number?: string }
  *
- * Number assignment strategy (automatic):
- *   1. If service already has a number → return it.
- *   2. If an existing CZ number has capacity (< SMS_POOL_MAX_SERVICES, default 20) → join that pool.
- *   3. Otherwise → purchase a new number from Twilio (CZ first, US fallback).
+ * Přidělení dělá DB (sms_pridel_cislo) pod zámkem poolu:
+ *   1. Servis už číslo má → vrátí ho.
+ *   2. Nejplnější číslo z poolu (sms_cisla) pod kapacitou (Owner → SMS, výchozí 20).
+ *   3. Jinak 409 „bez kapacity“. Čísla se NIKDY nekupují automaticky (ani česká,
+ *      ani zahraniční) – další číslo přidává majitel aplikace ručně do sms_cisla.
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -17,13 +18,6 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-
-const TWILIO_BASE = "https://api.twilio.com/2010-04-01";
-
-function twilioAuthHeader(accountSid: string, authToken: string): string {
-  const encoded = btoa(`${accountSid}:${authToken}`);
-  return `Basic ${encoded}`;
-}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -123,292 +117,35 @@ serve(async (req) => {
       );
     }
 
-    // Already provisioned?
-    const { data: existing, error: existingErr } = await svc
-      .from("service_phone_numbers")
-      .select("id, twilio_number, service_id, country_code")
-      .eq("service_id", serviceId)
-      .maybeSingle();
-
-    if (existingErr) {
-      return new Response(
-        JSON.stringify({ error: "Failed to check existing number", detail: existingErr.message }),
-        { status: 500, headers: jsonHeaders }
-      );
+    const { data: prideleni, error: prErr } = await svc.rpc("sms_pridel_cislo", { p_service: serviceId });
+    const vysledek = prideleni as { stav?: string; twilio_number?: string; obsazeno?: number; kapacita?: number } | null;
+    if (prErr || !vysledek?.stav) {
+      console.error("[sms-provision] přidělení čísla:", serviceId, prErr?.message);
+      return new Response(JSON.stringify({ error: "Číslo se teď nepodařilo přidělit. Zkuste to prosím za chvíli." }), { status: 500, headers: jsonHeaders });
     }
-    if (existing) {
-      const existingRow = existing as { twilio_number: string; service_id: string; country_code?: string };
+    if (vysledek.stav === "bez_kapacity") {
+      // Žádný nákup: majitel aplikace dostane upozornění z alerts-check
+      // (Owner → SMS ukazuje obsazenost) a číslo přidá ručně.
+      console.warn("[sms-provision] pool SMS čísel je plný, servis:", serviceId);
       return new Response(
-        JSON.stringify({
-          twilio_number: existingRow.twilio_number,
-          service_id: existingRow.service_id,
-          country_code: existingRow.country_code ?? "CZ",
-          already_existed: true,
-        }),
-        { status: 200, headers: jsonHeaders }
+        JSON.stringify({ error: "SMS teď nejde zapnout: sdílené číslo Jobi je plně obsazené. Ozvěte se prosím podpoře Jobi.", code: "bez_kapacity" }),
+        { status: 409, headers: jsonHeaders },
       );
     }
 
-    // ---- Auto pool: join existing CZ number if capacity available ----
-    // Env var SMS_POOL_MAX_SERVICES controls max services per shared number (default 20).
-    const poolMax = parseInt(Deno.env.get("SMS_POOL_MAX_SERVICES") ?? "20");
-
-    const { data: czRows } = await svc
-      .from("service_phone_numbers")
-      .select("twilio_number, twilio_sid")
-      .eq("active", true)
-      .eq("country_code", "CZ");
-
-    if (czRows && czRows.length > 0) {
-      // Count services per number
-      const counts: Record<string, { twilio_number: string; twilio_sid: string | null; count: number }> = {};
-      for (const row of czRows as { twilio_number: string; twilio_sid: string | null }[]) {
-        const n = row.twilio_number;
-        if (!counts[n]) counts[n] = { twilio_number: n, twilio_sid: row.twilio_sid ?? null, count: 0 };
-        counts[n].count++;
-      }
-      // Pick the most-filled pool that still has capacity (pack existing pools first)
-      const available = Object.values(counts)
-        .filter((c) => c.count < poolMax)
-        .sort((a, b) => b.count - a.count)[0];
-
-      if (available) {
-        const { error: insertErr } = await svc.from("service_phone_numbers").insert({
-          service_id: serviceId,
-          twilio_number: available.twilio_number,
-          forwarding_number: forwardingNumber,
-          twilio_sid: available.twilio_sid,
-          active: true,
-          country_code: "CZ",
-          is_pool_primary: false,
-        });
-
-        if (insertErr) {
-          return new Response(
-            JSON.stringify({ error: "Failed to join number pool", detail: insertErr.message }),
-            { status: 500, headers: jsonHeaders }
-          );
-        }
-
-        return new Response(
-          JSON.stringify({
-            twilio_number: available.twilio_number,
-            service_id: serviceId,
-            country_code: "CZ",
-            shared: true,
-            pool_size: available.count + 1,
-          }),
-          { status: 200, headers: jsonHeaders }
-        );
-      }
-    }
-
-    const accountSid = Deno.env.get("TWILIO_ACCOUNT_SID");
-    const authToken = Deno.env.get("TWILIO_AUTH_TOKEN");
-    if (!accountSid || !authToken) {
-      return new Response(
-        JSON.stringify({ error: "SMS provisioning not configured (missing Twilio credentials)" }),
-        { status: 503, headers: jsonHeaders }
-      );
-    }
-    const twilioAuth = twilioAuthHeader(accountSid, authToken);
-    const functionsBase = `${supabaseUrl.replace(/\/$/, "")}/functions/v1`;
-    const smsUrl = `${functionsBase}/sms-incoming`;
-    const voiceUrl = `${functionsBase}/sms-voice`;
-
-    // ---- Use already-owned Twilio +420 number (e.g. bought manually in Console) ----
-    // DB pool above only sees numbers already in service_phone_numbers; manual CZ buys are invisible there,
-    // which previously led to "purchase" and US fallback when CZ catalog was empty.
-    let pageUri: string | null = `${TWILIO_BASE}/Accounts/${accountSid}/IncomingPhoneNumbers.json?PageSize=100`;
-    const ownedCz: { phone_number: string; sid: string }[] = [];
-    while (pageUri) {
-      const listOwned = await fetch(pageUri, { headers: { Authorization: twilioAuth } });
-      if (!listOwned.ok) break;
-      const ownedJson = await listOwned.json();
-      for (const inn of ownedJson.incoming_phone_numbers ?? []) {
-        const pn = inn.phone_number as string;
-        if (pn?.startsWith("+420")) ownedCz.push({ phone_number: pn, sid: inn.sid as string });
-      }
-      const next = ownedJson.next_page_uri as string | null;
-      pageUri = next ? (next.startsWith("http") ? next : `https://api.twilio.com${next}`) : null;
-    }
-    if (ownedCz.length > 0) {
-      const byNumber = new Map<string, { sid: string; count: number }>();
-      for (const o of ownedCz) {
-        if (!byNumber.has(o.phone_number)) byNumber.set(o.phone_number, { sid: o.sid, count: 0 });
-      }
-      const { data: countRows } = await svc
-        .from("service_phone_numbers")
-        .select("twilio_number")
-        .eq("active", true);
-      for (const row of countRows ?? []) {
-        const e = byNumber.get(row.twilio_number as string);
-        if (e) e.count++;
-      }
-      const ownedCandidates = [...byNumber.entries()]
-        .filter(([, v]) => v.count < poolMax)
-        .sort((a, b) => b[1].count - a[1].count);
-      if (ownedCandidates.length > 0) {
-        const [twilioNumber, { sid, count: _c }] = ownedCandidates[0];
-        const { count: liveCount } = await svc
-          .from("service_phone_numbers")
-          .select("id", { count: "exact", head: true })
-          .eq("twilio_number", twilioNumber)
-          .eq("active", true);
-        const count = liveCount ?? 0;
-        if (count < poolMax) {
-          const hookRes = await fetch(`${TWILIO_BASE}/Accounts/${accountSid}/IncomingPhoneNumbers/${sid}.json`, {
-            method: "POST",
-            headers: {
-              Authorization: twilioAuth,
-              "Content-Type": "application/x-www-form-urlencoded",
-            },
-            body: new URLSearchParams({
-              SmsUrl: smsUrl,
-              SmsMethod: "POST",
-              VoiceUrl: voiceUrl,
-              VoiceMethod: "POST",
-            }).toString(),
-          });
-          if (!hookRes.ok) {
-            const errText = await hookRes.text();
-            return new Response(
-              JSON.stringify({
-                error: "Could not point your Czech Twilio number to Jobi webhooks",
-                detail: errText.slice(0, 500),
-              }),
-              { status: 502, headers: jsonHeaders }
-            );
-          }
-          const { error: insertOwnedErr } = await svc.from("service_phone_numbers").insert({
-            service_id: serviceId,
-            twilio_number: twilioNumber,
-            forwarding_number: forwardingNumber,
-            twilio_sid: sid,
-            active: true,
-            country_code: "CZ",
-            is_pool_primary: count === 0,
-          });
-          if (insertOwnedErr) {
-            return new Response(
-              JSON.stringify({ error: "Failed to assign owned CZ number", detail: insertOwnedErr.message }),
-              { status: 500, headers: jsonHeaders }
-            );
-          }
-          return new Response(
-            JSON.stringify({
-              twilio_number: twilioNumber,
-              service_id: serviceId,
-              country_code: "CZ",
-              shared: count > 0,
-              pool_size: count + 1,
-              from_owned_twilio: true,
-            }),
-            { status: 200, headers: jsonHeaders }
-          );
-        }
-      }
-    }
-
-    // ---- Purchase new number ----
-    // Fetch available numbers: CZ (Local, Mobile) first, then US (Local, Mobile) as fallback
-    const countryTypes: { country: string; types: ("Local" | "Mobile")[] }[] = [
-      { country: "CZ", types: ["Local", "Mobile"] },
-      { country: "US", types: ["Local", "Mobile"] },
-    ];
-    let phoneNumber: string | null = null;
-    let countryCode = "CZ";
-    for (const { country, types } of countryTypes) {
-      for (const type of types) {
-        const listUrl = `${TWILIO_BASE}/Accounts/${accountSid}/AvailablePhoneNumbers/${country}/${type}.json?SmsEnabled=true&VoiceEnabled=true`;
-        const listRes = await fetch(listUrl, {
-          method: "GET",
-          headers: { Authorization: twilioAuth },
-        });
-        if (!listRes.ok) {
-          const errText = await listRes.text();
-          return new Response(
-            JSON.stringify({
-              error: `Twilio API error (available ${country} ${type} numbers)`,
-              detail: errText.slice(0, 500),
-            }),
-            { status: 502, headers: jsonHeaders }
-          );
-        }
-        const listData = await listRes.json();
-        const available = listData?.available_phone_numbers;
-        if (Array.isArray(available) && available.length > 0) {
-          phoneNumber = available[0].phone_number;
-          countryCode = country;
-          break;
-        }
-      }
-      if (phoneNumber) break;
-    }
-    if (!phoneNumber) {
-      return new Response(
-        JSON.stringify({ error: "No available phone numbers (tried CZ and US)" }),
-        { status: 503, headers: jsonHeaders }
-      );
-    }
-
-    // Purchase the number and set webhooks
-    const buyUrl = `${TWILIO_BASE}/Accounts/${accountSid}/IncomingPhoneNumbers.json`;
-    const buyBody = new URLSearchParams({
-      PhoneNumber: phoneNumber,
-      SmsUrl: smsUrl,
-      SmsMethod: "POST",
-      VoiceUrl: voiceUrl,
-      VoiceMethod: "POST",
-    });
-
-    const buyRes = await fetch(buyUrl, {
-      method: "POST",
-      headers: {
-        Authorization: twilioAuth,
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: buyBody.toString(),
-    });
-
-    if (!buyRes.ok) {
-      const errText = await buyRes.text();
-      return new Response(
-        JSON.stringify({
-          error: "Twilio API error (purchase number)",
-          detail: errText.slice(0, 500),
-        }),
-        { status: 502, headers: jsonHeaders }
-      );
-    }
-
-    const buyData = await buyRes.json();
-    const sid = buyData?.sid ?? null;
-    const twilioNumber = buyData?.phone_number ?? phoneNumber;
-
-    const { error: insertErr } = await svc.from("service_phone_numbers").insert({
-      service_id: serviceId,
-      twilio_number: twilioNumber,
-      forwarding_number: forwardingNumber,
-      twilio_sid: sid,
-      active: true,
-      country_code: countryCode,
-      is_pool_primary: true,
-    });
-
-    if (insertErr) {
-      return new Response(
-        JSON.stringify({
-          error: "Number purchased but failed to save. Contact support.",
-          detail: insertErr.message,
-        }),
-        { status: 500, headers: jsonHeaders }
-      );
+    if (vysledek.stav === "ok" && forwardingNumber) {
+      await svc.from("service_phone_numbers").update({ forwarding_number: forwardingNumber }).eq("service_id", serviceId);
     }
 
     return new Response(
-      JSON.stringify({ twilio_number: twilioNumber, service_id: serviceId, country_code: countryCode }),
-      { status: 200, headers: jsonHeaders }
+      JSON.stringify({
+        twilio_number: vysledek.twilio_number,
+        service_id: serviceId,
+        country_code: "CZ",
+        shared: true,
+        already_existed: vysledek.stav === "existuje",
+      }),
+      { status: 200, headers: jsonHeaders },
     );
   } catch (e) {
     return new Response(

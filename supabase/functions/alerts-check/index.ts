@@ -211,6 +211,30 @@ async function zjistitPodnety(
     });
   }
 
+  // Sdílená SMS čísla: obsazenost od hranice upozornění (výchozí 80 %),
+  // zadržené zprávy a kolize čekají na majitele aplikace (Owner → SMS).
+  // Tlumení zařizuje alert_events stejně jako u ostatních podnětů.
+  const { data: sms, error: smsErr } = await svc.rpc("sms_pool_podnety");
+  if (smsErr) {
+    console.error("[alerts-check] sms_pool_podnety:", smsErr.message);
+  } else if (sms) {
+    const p = sms as { kapacita: number; upozorneni_pct: number; plna: { twilio_number: string; obsazeno: number }[]; neprirazene: number; kolize: number };
+    for (const c of p.plna ?? []) {
+      podnety.push({
+        druh: `sms_kapacita:${c.twilio_number}`,
+        nadpis: `SMS číslo ${c.twilio_number} je obsazené z ${Math.round((c.obsazeno / p.kapacita) * 100)} % (${c.obsazeno} z ${p.kapacita} servisů)`,
+        podrobnosti: ["Čísla se nekupují automaticky. Další číslo přidej ručně (docs/SMS_SDILENA_CISLA.md), nebo zvyš kapacitu v Owner → SMS."],
+      });
+    }
+    if (p.neprirazene > 0 || p.kolize > 0) {
+      podnety.push({
+        druh: "sms_zadrzene",
+        nadpis: `SMS čekají na rozhodnutí: ${p.neprirazene} zadržených zpráv, ${p.kolize} kolizí`,
+        podrobnosti: ["Owner → SMS čísla Jobi. Zprávy se nikomu nedoručily, dokud je nepřiřadíš."],
+      });
+    }
+  }
+
   return podnety;
 }
 

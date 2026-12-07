@@ -6,7 +6,7 @@
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { SMS_MAX_BODY_LENGTH, dokonciRezervaciSms, normalizeE164, odesliPresTwilio, rezervujSms, segmentu, textProSms, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
+import { SMS_MAX_BODY_LENGTH, dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, segmentu, textProSms, vazbaProOdeslani, HLASKA_ODHLASENO, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
 import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
 
 const corsHeaders = {
@@ -192,6 +192,16 @@ serve(async (req) => {
     }
     const rezervaceId = rezervace.id;
 
+    /* Sdílené číslo: smí tenhle servis psát na tenhle telefon? Telefon, který
+       má vazbu na jiný servis, se nikdy nepřevezme – odpovědi by šly jinam.
+       Hláška nic neprozradí o druhém servisu (code kolize_cisla). */
+    const vazba = await vazbaProOdeslani(svc as unknown as SmsRpc, serviceId, phoneRow.twilio_number, to);
+    const zamitnuti = odmitnutiVazbou(vazba);
+    if (zamitnuti) {
+      await dokonciRezervaciSms(svc, rezervaceId, "uvolneno", null, `Vazba čísla: ${zamitnuti.code}`);
+      return new Response(JSON.stringify({ error: zamitnuti.error, code: zamitnuti.code }), { status: zamitnuti.status, headers: jsonHeaders });
+    }
+
     // Find or create conversation
     let conversationId: string;
     const { data: existingConv } = await svc
@@ -226,8 +236,9 @@ serve(async (req) => {
         .select("id")
         .single();
       if (insertConvErr || !newConv) {
-        // Nic neodešlo – kvóta se vrací.
+        // Nic neodešlo – kvóta se vrací, nová vazba se ruší.
         await dokonciRezervaciSms(svc, rezervaceId, "uvolneno", null, "Konverzaci se nepodařilo založit.");
+        await poOdmitnutiTwilia(svc as unknown as SmsRpc, serviceId, phoneRow.twilio_number, to, vazba, null);
         return new Response(
           JSON.stringify({ error: "Failed to create conversation", detail: insertConvErr?.message }),
           { status: 500, headers: jsonHeaders }
@@ -251,6 +262,10 @@ serve(async (req) => {
       // Twilio zprávu jistě nepřijal – kvóta se vrací.
       await dokonciRezervaciSms(svc, rezervaceId, "uvolneno", null, `Twilio ${odeslani.httpStatus}: ${odeslani.zprava}`);
       const code = odeslani.code;
+      await poOdmitnutiTwilia(svc as unknown as SmsRpc, serviceId, phoneRow.twilio_number, to, vazba, code);
+      if (jeOdhlaseniTwilio(code)) {
+        return new Response(JSON.stringify({ error: HLASKA_ODHLASENO, code: "odhlaseno" }), { status: 409, headers: jsonHeaders });
+      }
       const more = String(odeslani.data?.message ?? odeslani.data?.more_info ?? "");
       if (code === 21211) {
         return new Response(
