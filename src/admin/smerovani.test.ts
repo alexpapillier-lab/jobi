@@ -17,6 +17,9 @@ describe("adresy Owneru", () => {
   it("detail servisu bere jen UUID nebo „novy“", () => {
     expect(parseCestu(`#/servisy/${ID.toUpperCase()}/moduly`)).toEqual({ sekce: "servisy", servis: ID, zalozka: "moduly" });
     expect(parseCestu(`#/servisy/${ID}/cokoli`)).toEqual({ sekce: "servisy", servis: ID, zalozka: "souhrn" });
+    // Starší adresy záložek detailu (Integrace, Tým a správa) vedou na nové místo.
+    expect(parseCestu(`#/servisy/${ID}/integrace`)).toEqual({ sekce: "servisy", servis: ID, zalozka: "tym" });
+    expect(parseCestu(`#/servisy/${ID}/sprava`)).toEqual({ sekce: "servisy", servis: ID, zalozka: "souhrn" });
     expect(parseCestu("#/servisy/novy")).toEqual({ sekce: "servisy", servis: "novy" });
     expect(parseCestu("#/servisy/<script>")).toEqual({ sekce: "servisy" });
   });

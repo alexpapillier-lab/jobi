@@ -23,7 +23,7 @@ jen své migrace přes psql a testovací data maže.
 | Proud | Stav | Větev / commity | Poznámka |
 |---|---|---|---|
 | A | spuštěno | – | |
-| B | spuštěno | – | |
+| B | hotovo, čeká na integraci | `admin/proud-b-servis` | docs/owner2/proud-B.md; migrace 20261222100000 (owner_servis_profil) |
 | C | spuštěno | – | |
 | D | spuštěno | – | |
 | F | spuštěno | – | |
