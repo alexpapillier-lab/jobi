@@ -1,5 +1,5 @@
 import { Card } from "../../lib/settingsUi";
-import { getDeviceOptions, setDeviceOptions, type DeviceOptions } from "../../lib/deviceOptions";
+import { getDeviceOptions, presunMistniMoznosti, setDeviceOptions, type DeviceOptions } from "../../lib/deviceOptions";
 import { useCallback, useEffect, useState } from "react";
 import { showToast } from "../../components/Toast";
 import { nactiServiceConfig, mergeServiceConfig, subscribeServiceConfig } from "../../lib/serviceSettingsSync";
@@ -40,8 +40,14 @@ export function DeviceOptionsSettingsSection({ activeServiceId }: { activeServic
         return;
       }
       setChybaNacteni(false);
-      if (r.stav === "ok" && (r.config as any)?.deviceOptions) applyRemote((r.config as any).deviceOptions as DeviceOptions);
-      oznacNacteno();
+      // Seznamy jen z tohoto počítače nejdřív přenést do servisu, ať je
+      // načtení nastavení nepřepíše (presunMistniMoznosti, jednou na servis).
+      void presunMistniMoznosti(activeServiceId, r.stav === "ok" ? (r.config as Record<string, unknown>) : null, (patch) => mergeServiceConfig(activeServiceId, patch))
+        .then((spojene) => {
+          if (zruseno) return;
+          applyRemote(spojene);
+          oznacNacteno();
+        });
     });
     const unsubscribe = subscribeServiceConfig(activeServiceId, (config) => {
       if (config.deviceOptions) applyRemote(config.deviceOptions as DeviceOptions);

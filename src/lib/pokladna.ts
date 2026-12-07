@@ -617,7 +617,7 @@ async function zaplacenoNaZakazky(ticketIds: string[]): Promise<Map<string, numb
 /** Zakázky připravené k vydání a nezaplacené faktury – nabídka „K zaplacení“. */
 export async function nactiKZaplaceni(serviceId: string, stavyKVydani: string[]): Promise<KZaplaceni[]> {
   if (!supabase || stavyKVydani.length === 0) return [];
-  const { data, error } = await db().from("tickets").select(SLOUPCE_ZAKAZKY).eq("service_id", serviceId).is("deleted_at", null).in("status", stavyKVydani).order("updated_at", { ascending: false }).limit(300);
+  const { data, error } = await db().from("tickets").select(SLOUPCE_ZAKAZKY).eq("service_id", serviceId).eq("ukazka", false).is("deleted_at", null).in("status", stavyKVydani).order("updated_at", { ascending: false }).limit(300);
   if (error) throw chyba(error, "Zakázky k zaplacení se nepodařilo načíst.");
   const zakazky = ((data ?? []) as Record<string, unknown>[]).map(mapZakazka);
   const ids = zakazky.map((z) => z.id);
@@ -630,7 +630,7 @@ export async function nactiKZaplaceni(serviceId: string, stavyKVydani: string[])
 export async function hledejZakazky(serviceId: string, dotaz: string): Promise<KZaplaceni[]> {
   const q = dotaz.trim().replace(/[%,()]/g, " ").trim();
   if (!supabase || q.length < 2) return [];
-  const { data, error } = await db().from("tickets").select(SLOUPCE_ZAKAZKY).eq("service_id", serviceId).is("deleted_at", null)
+  const { data, error } = await db().from("tickets").select(SLOUPCE_ZAKAZKY).eq("service_id", serviceId).eq("ukazka", false).is("deleted_at", null)
     .or(`code.ilike.%${q}%,customer_name.ilike.%${q}%,customer_phone.ilike.%${q}%,title.ilike.%${q}%`)
     .order("created_at", { ascending: false }).limit(20);
   if (error) throw chyba(error, "Hledání se nepovedlo.");
@@ -659,7 +659,7 @@ async function zakazkyNaPolozky(serviceId: string, zakazky: ZakazkaProPokladnu[]
 /** Jedna zakázka jako položka k zaplacení – pro tlačítko „Zaplatit“ přímo v detailu zakázky. */
 export async function nactiPolozkuZakazky(serviceId: string, ticketId: string): Promise<KZaplaceni | null> {
   if (!supabase) return null;
-  const { data, error } = await db().from("tickets").select(SLOUPCE_ZAKAZKY).eq("service_id", serviceId).eq("id", ticketId).is("deleted_at", null).maybeSingle();
+  const { data, error } = await db().from("tickets").select(SLOUPCE_ZAKAZKY).eq("service_id", serviceId).eq("ukazka", false).eq("id", ticketId).is("deleted_at", null).maybeSingle();
   if (error) throw chyba(error, "Platbu zakázky se nepodařilo načíst.");
   if (!data) return null;
   return (await zakazkyNaPolozky(serviceId, [mapZakazka(data as Record<string, unknown>)]))[0] ?? null;
@@ -671,7 +671,7 @@ export async function nactiPolozkuZakazky(serviceId: string, ticketId: string): 
  */
 export async function nactiVydaneBezPlatby(serviceId: string, od: string, vydaneStavy: string[]): Promise<ZakazkaProPokladnu[]> {
   if (!supabase || !vydaneStavy.length) return [];
-  const { data, error } = await db().from("tickets").select(SLOUPCE_ZAKAZKY).eq("service_id", serviceId).is("deleted_at", null)
+  const { data, error } = await db().from("tickets").select(SLOUPCE_ZAKAZKY).eq("service_id", serviceId).eq("ukazka", false).is("deleted_at", null)
     .in("status", vydaneStavy).gte("completed_at", `${od}T00:00:00`).order("completed_at", { ascending: false }).limit(200);
   if (error) return [];
   const zakazky = ((data ?? []) as Record<string, unknown>[]).map(mapZakazka).filter((t) => cenaZakazky(t) > 0);

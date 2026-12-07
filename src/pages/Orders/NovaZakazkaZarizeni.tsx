@@ -23,6 +23,10 @@ import { BARVA_SEKCE, stylSekce } from "../../lib/sekceDetailu";
 import { chybiPodkladZaruky, najdiStejneZarizeni, odkazKontrolaImei, stavSerioveho } from "../../lib/zarizeniHistorie";
 import type { DeviceRepair } from "../../lib/catalogStorage";
 import type { ModelWithHierarchy, NewOrderDraft, TicketEx } from "./typy";
+import type { TypZarizeni } from "../../../supabase/functions/_shared/obory";
+import type { DeviceOptions } from "../../lib/deviceOptions";
+import { sjednotMoznosti } from "../../lib/deviceOptions";
+import { FormularPoliZarizeni, VyberTypuZarizeni } from "../../components/PoleZarizeni";
 import { defaultDeviceRow } from "./koncept";
 import { border, card, fieldLabel, fieldHint, fieldMuted, subHeading, baseFieldInput, baseFieldTextArea } from "./styly";
 
@@ -56,6 +60,8 @@ type Props = {
   setNewOrderDeviceMoreOpen: React.Dispatch<React.SetStateAction<boolean>>;
   /** Všechny zakázky servisu – pro upozornění „zařízení už u vás bylo“. */
   cloudTickets: TicketEx[];
+  typyZarizeni: TypZarizeni[];
+  moznostiZarizeni: DeviceOptions;
 };
 
 export function NovaZakazkaZarizeni({
@@ -83,7 +89,10 @@ export function NovaZakazkaZarizeni({
   newOrderDeviceMoreOpen,
   setNewOrderDeviceMoreOpen,
   cloudTickets,
+  typyZarizeni,
+  moznostiZarizeni,
 }: Props) {
+  const aktivniTypy = typyZarizeni.filter((t) => !t.archivovano);
   return (
     <div data-tour="nova-zarizeni" style={{ ...card, ...stylSekce("zarizeni") }}>
       <SectionHeading icon={<DeviceIcon size={16} />} size="sm" barva={BARVA_SEKCE.zarizeni}>Zařízení</SectionHeading>
@@ -92,6 +101,8 @@ export function NovaZakazkaZarizeni({
           const multi = newDraft.devices.length > 1;
           const expanded = !multi || idx === expandedDeviceIdx;
           const summary = [dev.deviceLabel.trim(), dev.requestedRepair.trim().split("\n")[0]].filter(Boolean).join(" · ") || `Zařízení ${idx + 1}`;
+          const typ = dev.deviceType ? typyZarizeni.find((t) => t.id === dev.deviceType) : undefined;
+          const nabidkaStavu = sjednotMoznosti({ deviceConditions: typ?.stavPriPrijmu, deviceAccessories: typ?.prislusenstvi }, moznostiZarizeni);
           return (
             <div
               key={idx}
@@ -124,6 +135,22 @@ export function NovaZakazkaZarizeni({
               )}
               {expanded && (
                 <div style={{ marginTop: multi ? 8 : 0 }}>
+                  {aktivniTypy.length > 0 && (
+                    <>
+                      <div style={{ ...fieldLabel, marginTop: 0 }}>Typ zařízení</div>
+                      <VyberTypuZarizeni
+                        typy={typyZarizeni}
+                        hodnota={dev.deviceType}
+                        onZmena={(typId) =>
+                          setNewDraft((p) => ({
+                            ...p,
+                            // Hodnoty polí patří k typu – při změně typu se zahodí.
+                            devices: p.devices.map((d, i) => (i === idx ? { ...d, deviceType: typId, deviceFields: {} } : d)),
+                          }))
+                        }
+                      />
+                    </>
+                  )}
                   <div style={{ ...fieldLabel, marginTop: 0 }}>Zařízení *</div>
                   <DeviceAutocomplete
                     value={dev.deviceLabel}
@@ -137,6 +164,22 @@ export function NovaZakazkaZarizeni({
                     error={showDeviceError(idx)}
                   />
                   {showDeviceError(idx) && <div style={fieldHint}>{errors[`deviceLabel_${idx}`]}</div>}
+                  {typ && (
+                    <div style={{ marginTop: 10 }}>
+                      <FormularPoliZarizeni
+                        typ={typ}
+                        hodnoty={dev.deviceFields ?? {}}
+                        ukazChyby={showError(`poleZarizeni_${idx}`)}
+                        idPrefix={`new-order-pole-${idx}`}
+                        onZmena={(hodnoty) =>
+                          setNewDraft((p) => ({
+                            ...p,
+                            devices: p.devices.map((d, i) => (i === idx ? { ...d, deviceFields: hodnoty } : d)),
+                          }))
+                        }
+                      />
+                    </div>
+                  )}
 
                   <div style={{ display: "grid", gridTemplateColumns: isNarrow ? "1fr" : "1fr 260px", gap: 10 }}>
                     <div data-tour="nova-pozadovana-oprava">
@@ -150,7 +193,7 @@ export function NovaZakazkaZarizeni({
                           }))
                         }
                         style={{ ...baseFieldTextArea, minHeight: 64 }}
-                        placeholder="Výměna displeje, výměna baterie, diagnostika"
+                        placeholder={typ?.napovedaOprava ?? (aktivniTypy.length > 0 && !typyZarizeni.some((t) => t.id === "telefon") ? "Co je potřeba opravit" : "Výměna displeje, výměna baterie, diagnostika")}
                       />
                       {(() => {
                         const catalog = repairsForDeviceLabel(dev.deviceLabel);
@@ -426,7 +469,7 @@ export function NovaZakazkaZarizeni({
                       <span style={{ ...subHeading, marginBottom: 0 }}>Další údaje zařízení</span>
                       {!newOrderDeviceMoreOpen && (
                         <span style={{ color: "var(--muted)", fontSize: 12, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                          IMEI, heslo, stav, příslušenství, převzetí, cena
+                          {[typ?.serioveCislo ?? "IMEI", typ?.skrytHeslo ? null : "heslo", "stav, příslušenství, převzetí, cena"].filter(Boolean).join(", ")}
                         </span>
                       )}
                     </button>
@@ -434,13 +477,14 @@ export function NovaZakazkaZarizeni({
                       <div id={`new-order-device-more-${idx}`}>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 10 }}>
                 <div>
-                  <div style={{ ...fieldLabel, marginTop: 0 }}>IMEI / SN</div>
+                  <div style={{ ...fieldLabel, marginTop: 0 }}>{typ?.serioveCislo ?? "IMEI / SN"}</div>
                   {/* Překlep v IMEI, tvar Apple sériového čísla a „tenhle telefon už tu byl“ –
                       všechno chce servis vědět hned při příjmu, ne až u stolu. */}
                   {(() => {
                     const sn = dev.serialOrImei;
-                    const stav = stavSerioveho(sn);
-                    const odkaz = odkazKontrolaImei(sn);
+                    // Číslo rámu nebo výrobní číslo spotřebiče se nekontroluje jako IMEI.
+                    const stav: ReturnType<typeof stavSerioveho> = typ?.skrytImei ? { druh: "prazdne", platne: true } : stavSerioveho(sn);
+                    const odkaz = typ?.skrytImei ? null : odkazKontrolaImei(sn);
                     const barva = !stav.platne ? "#dc2626" : stav.hlaska ? "#16a34a" : undefined;
                     const drive = najdiStejneZarizeni(cloudTickets, sn);
                     return (
@@ -455,7 +499,7 @@ export function NovaZakazkaZarizeni({
                           }
                           aria-invalid={!stav.platne || undefined}
                           style={barva ? { ...baseFieldInput, border: `1px solid ${barva}` } : baseFieldInput}
-                          placeholder="35-123456-789012-3"
+                          placeholder={typ?.skrytImei ? "" : "35-123456-789012-3"}
                         />
                         {(stav.hlaska || drive.length > 0) && (
                       <div style={{ marginTop: 6, display: "grid", gap: 4, fontSize: 12 }}>
@@ -485,7 +529,7 @@ export function NovaZakazkaZarizeni({
                     );
                   })()}
                 </div>
-                <div>
+                {(!typ?.skrytHeslo || !!dev.devicePasscode) && <div>
                   <div style={{ ...fieldLabel, marginTop: 0 }}>Heslo / kód</div>
                   <input
                     value={dev.devicePasscode}
@@ -498,7 +542,7 @@ export function NovaZakazkaZarizeni({
                     style={baseFieldInput}
                     placeholder="1234"
                   />
-                </div>
+                </div>}
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 10 }}>
@@ -514,8 +558,11 @@ export function NovaZakazkaZarizeni({
                       }))
                     }
                     style={baseFieldInput}
-                    placeholder="Rozbitý displej, oděrky"
+                    placeholder={typ?.napovedaStav ?? "Rozbitý displej, oděrky"}
                   />
+                  <datalist id="new-order-device-condition-list">
+                    {nabidkaStavu.deviceConditions.map((c) => <option key={c} value={c} />)}
+                  </datalist>
                 </div>
                 <div>
                   <div style={fieldLabel}>Příslušenství</div>
@@ -529,8 +576,11 @@ export function NovaZakazkaZarizeni({
                       }))
                     }
                     style={baseFieldInput}
-                    placeholder="Nabíječka, pouzdro"
+                    placeholder={typ?.prislusenstvi?.slice(0, 2).join(", ") ?? "Nabíječka, pouzdro"}
                   />
+                  <datalist id="new-order-device-accessories-list">
+                    {nabidkaStavu.deviceAccessories.map((a) => <option key={a} value={a} />)}
+                  </datalist>
                 </div>
               </div>
 

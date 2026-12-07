@@ -3,9 +3,12 @@
  * první načtení, ruční událost jobsheet:ui-updated i realtime.
  * Vyneseno z Orders.tsx beze změny obsahu; názvy stavů zůstávají.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { nastavTypyZarizeni } from "../../../lib/typyZarizeniCache";
 import { supabase } from "../../../lib/supabaseClient";
-import { subscribeServiceConfig } from "../../../lib/serviceSettingsSync";
+import { mergeServiceConfig, subscribeServiceConfig } from "../../../lib/serviceSettingsSync";
+import { presunMistniMoznosti, setDeviceOptions, sjednotMoznosti, type DeviceOptions } from "../../../lib/deviceOptions";
+import { typyZarizeniZConfigu, type TypZarizeni } from "../../../../supabase/functions/_shared/obory";
 import { VYCHOZI_ZAOKROUHLENI_PRACE, normalizujZaokrouhleni } from "../../../lib/usekyPrace";
 import { type SablonaKontroly, normalizujSablony } from "../../../lib/kontrolniSeznamy";
 import { type NahradniZarizeni, normalizujNahradni } from "../../../lib/zapujcka";
@@ -15,6 +18,10 @@ import { normalizujSkryteSekce, type SkrytelnaSekce } from "../../../lib/sekceDe
 import { normalizujNastaveniZasilek, type NastaveniZasilek } from "../../../lib/zasilky";
 
 export function useNastaveniServisu(activeServiceId: string | null) {
+  const serviceIdRef = useRef(activeServiceId);
+  useEffect(() => {
+    serviceIdRef.current = activeServiceId;
+  }, [activeServiceId]);
   const [ordersShowClaimsInList, setOrdersShowClaimsInList] = useState(false);
   /** Hodinová sazba servisu (Kč/h) pro položku „Hodinová práce“; null = nenastavena. */
   const [hodinovaSazba, setHodinovaSazba] = useState<number | null>(null);
@@ -41,6 +48,10 @@ export function useNastaveniServisu(activeServiceId: string | null) {
   const [nastaveniZasilek, setNastaveniZasilek] = useState<NastaveniZasilek>(() => normalizujNastaveniZasilek(undefined));
   /** Chat týmu (config.chat) – kvůli položce „Sdílet do chatu“ v detailu. */
   const [chatZapnuty, setChatZapnuty] = useState(true);
+  /** Typy zařízení a jejich pole (config.typyZarizeni), včetně archivovaných – kvůli starým zakázkám. */
+  const [typyZarizeni, setTypyZarizeni] = useState<TypZarizeni[]>([]);
+  /** Nabídka stavu zařízení a příslušenství (config.deviceOptions), společná pro celý servis. */
+  const [moznostiZarizeni, setMoznostiZarizeni] = useState<DeviceOptions>({ deviceConditions: [], deviceAccessories: [] });
   /* Nastavení servisu do stavu stránky. Jedno místo pro první načtení,
      ruční událost i realtime – dřív to byly dvě skoro stejné kopie a na
      realtime se zapomnělo. Kvůli tomu se nově přidané náhradní zařízení
@@ -62,6 +73,15 @@ export function useNastaveniServisu(activeServiceId: string | null) {
     setSkryteSekce(normalizujSkryteSekce(config?.skryte_sekce_detailu));
     setZasilkyZapnuty(config?.zasilky === true);
     setNastaveniZasilek(normalizujNastaveniZasilek(config ?? undefined));
+    const typy = typyZarizeniZConfigu(config, true);
+    setTypyZarizeni(typy);
+    nastavTypyZarizeni(serviceIdRef.current, typy);
+    if (config && typeof config === "object") {
+      const moznosti = sjednotMoznosti(config.deviceOptions, null);
+      // Místní cache (localStorage) se tu nepřepisuje: dokud se seznamy
+      // z tohoto počítače nepřenesou do servisu, byly by ztracené.
+      setMoznostiZarizeni(moznosti);
+    }
   }, []);
 
   const nactiConfigServisu = useCallback(() => {
@@ -70,7 +90,14 @@ export function useNastaveniServisu(activeServiceId: string | null) {
       .select("config")
       .eq("service_id", activeServiceId)
       .maybeSingle()
-      .then(({ data }: any) => pouzijConfigServisu(data?.config))
+      .then(async ({ data, error }: any) => {
+        pouzijConfigServisu(data?.config);
+        if (error) return;
+        // Seznamy z tohoto počítače jednou přenést do servisu (nic se neztratí).
+        const spojene = await presunMistniMoznosti(activeServiceId, data?.config, (patch) => mergeServiceConfig(activeServiceId, patch));
+        setMoznostiZarizeni(spojene);
+        setDeviceOptions(spojene);
+      })
       .catch(() => {});
   }, [activeServiceId, pouzijConfigServisu]);
 
@@ -108,5 +135,7 @@ export function useNastaveniServisu(activeServiceId: string | null) {
     zasilkyZapnuty,
     nastaveniZasilek,
     chatZapnuty,
+    typyZarizeni,
+    moznostiZarizeni,
   };
 }
