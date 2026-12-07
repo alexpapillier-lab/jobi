@@ -37,7 +37,7 @@ export type Trigger =
   | { type: "ticket_issued"; after_hours: number; status_keys?: string[] };
 
 export type Action =
-  | { type: "sms"; template: string }
+  | { type: "sms"; template: string; ucel?: "servisni" | "marketing" }
   | { type: "email"; subject: string; body: string }
   | { type: "set_status"; status_key: string }
   /** Připíše položku do provedených oprav; `per_day` = částka × dny od spuštěče. */

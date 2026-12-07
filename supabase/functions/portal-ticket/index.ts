@@ -14,6 +14,8 @@ import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-
 import { klientskaIp, otiskKlienta } from "../_shared/limity.ts";
 import { PLATNOST_PORTAL_S, podepsFotku, podepsFotky } from "../_shared/podepsaneFotky.ts";
 import { zamceniServisu } from "../_shared/pristup.ts";
+import { DRUHY_SOUHLASU, jePlatneZneni } from "../_shared/smsSouhlas.ts";
+import { normalizeE164 } from "../_shared/sms.ts";
 import {
   otiskAkce,
   sestavPayload,
@@ -103,6 +105,36 @@ async function prekrocenLimitKlienta(
  * i pro odkaz, kterému vypršela platnost – volající pak odpoví stejným
  * „Odkaz není platný.“, aby se přes portál nedalo zjišťovat, co existuje.
  */
+/**
+ * Souhlasy se SMS zaškrtnuté při elektronickém podpisu převzetí
+ * (`sms_souhlasy: { servisni: "<znění>", … }`). Ukládá se jen oficiální
+ * znění (jePlatneZneni) s dokladem: zakázka, čas podpisu, IP a prohlížeč.
+ * Chyba souhlas nezapíše, ale podpis nevrací – ten už platí.
+ */
+async function zapisSouhlasyPodpisu(
+  svc: SupabaseClient,
+  ticket: TicketRow,
+  body: Record<string, unknown>,
+  signedAt: string,
+  meta: { ip: string | null; userAgent: string | null },
+): Promise<void> {
+  const volba = body.sms_souhlasy;
+  if (!volba || typeof volba !== "object") return;
+  const { data: t } = await svc.from("tickets").select("customer_phone").eq("id", ticket.id).maybeSingle();
+  const telefon = typeof t?.customer_phone === "string" && t.customer_phone.trim() ? normalizeE164(t.customer_phone) : null;
+  if (!telefon || !/^\+[0-9]{8,15}$/.test(telefon)) return;
+  for (const druh of DRUHY_SOUHLASU) {
+    const zneni = (volba as Record<string, unknown>)[druh];
+    if (!jePlatneZneni(druh, zneni)) continue;
+    const { error } = await svc.rpc("sms_souhlas_zapis", {
+      p_service: ticket.service_id, p_telefon: telefon, p_druh: druh, p_udelen: true,
+      p_zpusob: "podpis_zakazkoveho_listu", p_zneni: zneni,
+      p_doklad: { ticket_id: ticket.id, signed_at: signedAt, ip: meta.ip, user_agent: meta.userAgent },
+    });
+    if (error) console.error("[portal-ticket] souhlas se SMS:", error.code);
+  }
+}
+
 async function loadTicket(svc: SupabaseClient, token: string): Promise<TicketRow | null> {
   let { data, error } = await svc
     .from("tickets")
@@ -443,6 +475,7 @@ serve(async (req) => {
       // zákazníka je osobní údaj, který stačí mít na jednom místě (sloupec
       // intake_signature_url).
       await insertEvent(svc, ticket, "signed", meta);
+      await zapisSouhlasyPodpisu(svc, ticket, body, signedAt, meta);
     } else if (action === "pickup") {
       // Bez pojistky by opakované odeslání založilo druhé potvrzení převzetí
       // a servis by v historii viděl dvě různá vyzvednutí téhož zařízení.

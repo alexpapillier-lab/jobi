@@ -338,3 +338,7 @@ label.lbl { display: block; font-size: 15px; font-weight: 600; margin-top: 8px; 
 }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Souhlasy se SMS u podpisu převzetí */
+.sms-souhlas { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; }
+.sms-souhlas input { margin-top: 3px; flex: none; }

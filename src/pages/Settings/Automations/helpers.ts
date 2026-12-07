@@ -35,6 +35,8 @@ export type RuleDraft = {
   event: AutomationEvent;
   actionType: ActionType;
   smsTemplate: string;
+  /** Servisní oznámení (do odvolání) / marketing (jen se souhlasem). */
+  smsUcel: "servisni" | "marketing";
   emailSubject: string;
   emailBody: string;
   actionStatusKey: string;
@@ -97,6 +99,7 @@ export function emptyDraft(firstStatusKey: string): RuleDraft {
     event: "quote_approved",
     actionType: "sms",
     smsTemplate: "",
+    smsUcel: "servisni",
     emailSubject: "",
     emailBody: "",
     actionStatusKey: firstStatusKey,
@@ -129,7 +132,7 @@ export function ruleToDraft(rule: AutomationRule, firstStatusKey: string): RuleD
   if (t.type === "event") d.event = t.event;
   const a = rule.action;
   d.actionType = a.type;
-  if (a.type === "sms") d.smsTemplate = a.template;
+  if (a.type === "sms") { d.smsTemplate = a.template; d.smsUcel = a.ucel === "marketing" ? "marketing" : "servisni"; }
   if (a.type === "email") { d.emailSubject = a.subject; d.emailBody = a.body; }
   if (a.type === "set_status") d.actionStatusKey = a.status_key;
   if (a.type === "add_fee") { d.feeName = a.name; d.feeAmount = String(a.amount); d.feePerDay = !!a.per_day; }
@@ -162,7 +165,9 @@ export function draftTrigger(d: RuleDraft): Trigger | null {
 export function draftAction(d: RuleDraft): Action | null {
   switch (d.actionType) {
     case "sms":
-      return d.smsTemplate.trim() ? { type: "sms", template: d.smsTemplate.trim() } : null;
+      return d.smsTemplate.trim()
+        ? { type: "sms", template: d.smsTemplate.trim(), ...(d.smsUcel === "marketing" ? { ucel: "marketing" as const } : {}) }
+        : null;
     case "email":
       return d.emailSubject.trim() && d.emailBody.trim()
         ? { type: "email", subject: d.emailSubject.trim(), body: d.emailBody.trim() }
