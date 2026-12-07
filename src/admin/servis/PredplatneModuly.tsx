@@ -10,7 +10,7 @@ import { cislo, datum, kc, predCasem } from "../format";
 import { Prazdno, Skelet, Stav } from "../ui";
 import type { FunkceServisu } from "../analytika/funkce";
 import { textChyby } from "../../utils/errorNormalizer";
-import { nastavRezim, ulozPredplatne, zapisAudit, zmenNarok } from "./api";
+import { nastavRezim, prodlouzZkusebni, ulozPredplatne, zapisAudit, zmenNarok } from "./api";
 import { useHistorieCen, useHlaska, type SpravaServisu } from "./hooky";
 import {
   JEDNOTKA_LIMITU, NAZEV_REZIMU, NAZEV_STAVU_NAROKU, NAZEV_ZDROJE, POPIS_ZDROJE, dopadZmenyNaroku, dopadZmenyPredplatneho, dopadZmenyRezimu,
@@ -352,21 +352,19 @@ function DialogZkusebni({ id, naroky, onZavrit, poUlozeni, ted }: { id: string; 
   const konec = naroky.filter((n) => n.zdroj === "zkusebni" && n.active && n.valid_until).map((n) => n.valid_until!).sort().at(-1);
   const navrh = new Date(Math.max(konec ? new Date(konec).getTime() : ted.getTime(), ted.getTime()) + 14 * 86_400_000).toISOString().slice(0, 10);
   const [doDatum, setDoDatum] = useState(navrh);
+  const [duvod, setDuvod] = useState("");
   const [ukladam, setUkladam] = useState(false);
   const [hlaska, nastavHlasku] = useHlaska();
   const v = useMemo(() => navrhProdlouzeniZkusebniho(naroky, doDatum, { serviceId: id, ted }), [naroky, doDatum, id, ted]);
   const uloz = async () => {
-    if (!v.tela.length || ukladam) return;
+    if (!v.prodlouzit || ukladam) return;
     setUkladam(true);
-    let hotovo = 0;
     try {
-      for (const telo of v.tela) { await zmenNarok(telo); hotovo += 1; }
-      zapisAudit({ serviceId: id, typ: "narok.zkusebni_prodlouzeni", po: { do: doDatum, moduly: v.tela.map((t) => t.module) } });
+      await prodlouzZkusebni(v.prodlouzit.serviceId, v.prodlouzit.do, duvod.trim() || undefined);
       await poUlozeni();
       onZavrit();
     } catch (e) {
-      nastavHlasku(false, `${textChyby(e)}${hotovo ? ` (prodlouženo ${hotovo} z ${v.tela.length}, zbytek ne – zkontrolujte moduly)` : ""}`);
-      if (hotovo) await poUlozeni();
+      nastavHlasku(false, textChyby(e));
     } finally { setUkladam(false); }
   };
   return (
@@ -379,6 +377,9 @@ function DialogZkusebni({ id, naroky, onZavrit, poUlozeni, ted }: { id: string; 
         <input className="ow-input" type="date" value={doDatum} min={new Date(ted.getTime() + 86_400_000).toISOString().slice(0, 10)} onChange={(e) => setDoDatum(e.target.value)} disabled={ukladam} />
       </label>
       {v.chyba && <p className="ow-hlaska" data-ton="problem" role="alert">{v.chyba}</p>}
+      <label className="ow-pole"><span>Důvod (do historie, nepovinné)</span>
+        <input className="ow-input" value={duvod} maxLength={500} onChange={(e) => setDuvod(e.target.value)} disabled={ukladam} placeholder="např. domluva po telefonu" />
+      </label>
       <VypisDopadu dopady={v.dopady} />
       <Hlaska h={hlaska} />
     </Dialog>

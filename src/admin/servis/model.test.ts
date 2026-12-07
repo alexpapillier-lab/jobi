@@ -85,11 +85,13 @@ describe("prodloužení zkušebního období", () => {
     { module: "invoices", active: true, valid_until: "2026-12-20T00:00:00Z", zdroj: "zkusebni" },
     { module: "sms", active: true, valid_until: null, zdroj: "rucne" },
   ];
-  it("převede jen zkušební nároky na ruční výjimku do data", () => {
+  it("prodlouží zkušební období servisu (zdroj zůstává zkušební)", () => {
     const r = navrhProdlouzeniZkusebniho(naroky, "2027-01-15", { serviceId: SID, ted: TED });
     expect(r.chyba).toBeNull();
-    expect(r.tela.map((t) => t.module)).toEqual(["access", "invoices"]);
-    expect(r.dopady.some((d) => d.oblast === "zdroj")).toBe(true);
+    expect(r.prodlouzit?.serviceId).toBe(SID);
+    expect(new Date(r.prodlouzit!.do).getTime()).toBeGreaterThan(new Date("2027-01-15T00:00:00Z").getTime());
+    expect(r.dopady[0].text).toMatch(/2 moduly/);
+    expect(r.dopady.some((d) => /Zůstává zkušební/.test(d.text))).toBe(true);
   });
   it("nedovolí zkrátit ani minulost", () => {
     expect(navrhProdlouzeniZkusebniho(naroky, "2026-12-10", { serviceId: SID, ted: TED }).chyba).toMatch(/dřív/);

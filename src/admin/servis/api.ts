@@ -103,6 +103,10 @@ export function zapisAudit(u: { serviceId: string; typ: string; pred?: unknown; 
     .then(() => undefined, () => undefined);
 }
 
+/** Prodlouží zkušební období (services.zkusebni_do) a přepočte nároky; audit zapisuje DB. */
+export const prodlouzZkusebni = (serviceId: string, doIso: string, duvod?: string) =>
+  rpc<string>("owner_zkusebni_prodlouzit", { p_service_id: serviceId, p_do: doIso, p_duvod: duvod ?? null });
+
 export async function zmenNarok(telo: Record<string, unknown>): Promise<{ vLimitu?: boolean }> {
   return edge<{ vLimitu?: boolean }>("entitlements-manage", telo);
 }

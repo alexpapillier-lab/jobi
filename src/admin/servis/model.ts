@@ -367,22 +367,26 @@ export function dopadZmenyNaroku(pred: NarokRadek | undefined, z: ZmenaNaroku, k
   return { dopady: d, telo, chyba: null };
 }
 
-/** Prodloužení zkušebního období: nároky se zdrojem „zkusebni“ → ruční výjimka do data. */
-export function navrhProdlouzeniZkusebniho(naroky: NarokRadek[], noveDo: string, k: { serviceId: string; ted: Date }): { tela: Record<string, unknown>[]; dopady: Dopad[]; chyba: string | null } {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(noveDo)) return { tela: [], dopady: [], chyba: "Zadejte datum." };
+/**
+ * Prodloužení zkušebního období: posune konec zkoušky servisu (services.zkusebni_do)
+ * a nároky se přepočtou – zdroj zůstává „zkušební období“ (RPC owner_zkusebni_prodlouzit).
+ */
+export function navrhProdlouzeniZkusebniho(naroky: NarokRadek[], noveDo: string, k: { serviceId: string; ted: Date }): { prodlouzit: { serviceId: string; do: string } | null; dopady: Dopad[]; chyba: string | null } {
+  const nic = (chyba: string) => ({ prodlouzit: null, dopady: [], chyba });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(noveDo)) return nic("Zadejte datum.");
   const iso = konecDne(noveDo);
-  if (new Date(iso).getTime() <= k.ted.getTime()) return { tela: [], dopady: [], chyba: "Datum musí být v budoucnu." };
-  const zkusebni = naroky.filter((n) => n.zdroj === "zkusebni" && n.active && (ZKUSEBNI_MODULY as readonly string[]).includes(n.module));
-  if (zkusebni.length === 0) return { tela: [], dopady: [], chyba: "Servis nemá žádný nárok ze zkušebního období." };
+  if (new Date(iso).getTime() <= k.ted.getTime()) return nic("Datum musí být v budoucnu.");
+  const zkusebni = naroky.filter((n) => n.zdroj === "zkusebni" && (ZKUSEBNI_MODULY as readonly string[]).includes(n.module));
+  if (zkusebni.length === 0) return nic("Servis nemá žádný nárok ze zkušebního období.");
   const kratsi = zkusebni.filter((n) => n.valid_until && new Date(n.valid_until).getTime() > new Date(iso).getTime());
-  if (kratsi.length) return { tela: [], dopady: [], chyba: `Nové datum je dřív než současný konec (${new Date(kratsi[0].valid_until!).toLocaleDateString("cs-CZ")}). Zkrácení se dělá u jednotlivých modulů.` };
+  if (kratsi.length) return nic(`Nové datum je dřív než současný konec (${new Date(kratsi[0].valid_until!).toLocaleDateString("cs-CZ")}). Zkrácení se dělá u jednotlivých modulů.`);
   const datumText = new Date(iso).toLocaleDateString("cs-CZ");
   return {
     chyba: null,
-    tela: zkusebni.map((n) => ({ action: "grant", serviceId: k.serviceId, module: n.module, validUntil: iso })),
+    prodlouzit: { serviceId: k.serviceId, do: iso },
     dopady: [
       { oblast: "pristup", text: `${zkusebni.length} ${zkusebni.length === 1 ? "modul" : zkusebni.length < 5 ? "moduly" : "modulů"} bude fungovat do ${datumText}: ${zkusebni.map((n) => nazevModulu(n.module)).join(", ")}.`, ton: "ok" },
-      { oblast: "zdroj", text: `Zdroj se změní ze zkušebního období na ruční výjimku do ${datumText} (jediná existující cesta prodloužení). Po tomto datu servis bez zaplacené faktury ztratí přístup.`, ton: "pozor" },
+      { oblast: "zdroj", text: `Zůstává zkušební období, jen s novým koncem ${datumText}. Ruční výjimky se nemění. Fakturace (pokud je zapnutá) začne až po novém konci.`, ton: "klid" },
       { oblast: "cena", text: "Cena, faktury ani platby se nemění.", ton: "klid" },
     ],
   };

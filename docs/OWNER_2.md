@@ -221,7 +221,7 @@ Každá funkce staré záložky Owner a kde je v novém Owneru.
 | Přeprava DPD na servis | Detail → Tým a integrace → Přeprava DPD (nový dialog, klíč jako heslo); všechny Nastavení → Přeprava DPD | nové + původní |
 | Ruční výjimka nároku (přednost před nezaplacením) | Detail → Předplatné a moduly → dialog modulu (zdroj „ruční výjimka“) | nové, stejná pravidla |
 | Zkušební období – zobrazení, konec, signál | Detail → Profil, Přehled (úkol), Zdraví | nové |
-| Zkušební období – prodloužení | Detail → „Prodloužit zkušební“ = ruční výjimka do data | **rozhodnutí majitele** (viz OWNER_2_AKCEPTACE.md) |
+| Zkušební období – prodloužení | Detail → „Prodloužit zkušební“: posune konec zkoušky servisu, zdroj zůstává zkušební (RPC `owner_zkusebni_prodlouzit`, s důvodem do auditu) | nové (rozhodnutí majitele 8. 12. 2026) |
 | Lhůta funkčnosti po splatnosti (tolerance) | Peníze → Faktury (původní panel) | původní |
 | Kontrola chybějících fakturačních údajů | Detail → Profil (upozornění) + Faktury | nové + původní |
 | Jednorázové služby, chyby e-mailů, audit fakturace, export pro účetnictví | Nastavení → Fakturace a automat | původní |
