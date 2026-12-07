@@ -164,6 +164,7 @@ export function TemplateArea({
           {seg.unicode
             ? `Text obsahuje diakritiku, do jedné SMS se vejde ${SMS_UNICODE_LIMIT} znaků.`
             : `Bez diakritiky se do jedné SMS vejde ${SMS_SINGLE_LIMIT} znaků, s diakritikou ${SMS_UNICODE_LIMIT}.`}
+          {" Pokud text neobsahuje název servisu, doplní se na začátek; první zpráva zákazníkovi končí „Odhlaseni SMS: odpovezte STOP.“ Do počtu SMS se to započítá."}
         </div>
       )}
       {value.trim() && (

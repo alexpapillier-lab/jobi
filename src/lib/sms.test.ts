@@ -45,6 +45,8 @@ import {
   zkontrolujBalicek,
   zpravaOVycerpani,
   SMS_MAX_BODY_LENGTH,
+  identifikovanaSms,
+  DOVETEK_STOP,
   type SmsDotaz,
   type SmsKlient,
 } from "../../supabase/functions/_shared/sms";
@@ -1179,5 +1181,37 @@ describe("testy samy neodešlou ani jednu zprávu", () => {
     });
     expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();
+  });
+});
+
+describe("identifikace odesílatele na sdíleném čísle", () => {
+  it("doplní název servisu, když v textu není", () => {
+    expect(identifikovanaSms("Zakazka 123 je hotova.", "Servis Novák", false)).toBe("Servis Novak: Zakazka 123 je hotova.");
+  });
+  it("název nezdvojí – ani s jinou diakritikou a velikostí písmen", () => {
+    const t = textProSms("Dobrý den, zakázka je hotová. SERVIS NOVÁK, 777 000 000");
+    expect(identifikovanaSms(t, "Servis Novák", false)).toBe(t);
+  });
+  it("STOP jen v první zprávě a jen jednou", () => {
+    expect(identifikovanaSms("Ahoj", "X", true)).toBe(`X: Ahoj ${DOVETEK_STOP}`);
+    expect(identifikovanaSms("Ahoj", "X", false)).toBe("X: Ahoj");
+    expect(identifikovanaSms("Pro odhlaseni napiste STOP.", "X", true)).toBe("X: Pro odhlaseni napiste STOP.");
+  });
+  it("bez názvu servisu nic nepředřadí", () => {
+    expect(identifikovanaSms("Ahoj", "  ", false)).toBe("Ahoj");
+  });
+  it("segmenty se počítají z výsledného textu – doplnění může přidat SMS", () => {
+    const text = "a".repeat(150);
+    expect(segmentu(text)).toBe(1);
+    const vysledek = identifikovanaSms(text, "Servis Novak", true);
+    expect(vysledek.length).toBe(150 + "Servis Novak: ".length + 1 + DOVETEK_STOP.length);
+    expect(segmentu(vysledek)).toBe(2);
+  });
+  it("výsledek se vejde do stropu; zkrátí se text, ne identifikace", () => {
+    const v = identifikovanaSms("b".repeat(SMS_MAX_BODY_LENGTH), "Servis Novak", true);
+    expect(v.length).toBeLessThanOrEqual(SMS_MAX_BODY_LENGTH);
+    expect(v.startsWith("Servis Novak: ")).toBe(true);
+    expect(v.endsWith(DOVETEK_STOP)).toBe(true);
+    expect(jeGsm7(v)).toBe(true);
   });
 });

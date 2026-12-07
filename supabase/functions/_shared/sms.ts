@@ -64,6 +64,64 @@ export function textProSms(text: string): string {
   return out;
 }
 
+/**
+ * Identifikace skutečného odesílatele (servisu) a možnost odhlášení.
+ *
+ * Číslo patří platformě Jobi a sdílí ho víc servisů, takže zákazník z čísla
+ * nepozná, kdo píše. Proto:
+ *   - když text název servisu neobsahuje, přidá se na začátek „Název: “
+ *     (porovnává se bez diakritiky a velikosti písmen – nic se nezdvojí),
+ *   - první zpráva servisu tomuto zákazníkovi dostane na konec, jak se
+ *     odhlásit (STOP), pokud tam STOP už není.
+ *
+ * Volá se na text už převedený `textProSms` a segmenty se počítají až
+ * z výsledku – balíček i cena odpovídají tomu, co skutečně odejde. Když by
+ * doplnění přetáhlo strop délky, zkrátí se text zprávy, ne identifikace.
+ */
+export const DOVETEK_STOP = "Odhlaseni SMS: odpovezte STOP.";
+
+function proPorovnani(t: string): string {
+  return textProSms(t).toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+export function identifikovanaSms(text: string, nazevServisu: string, prvniZprava: boolean): string {
+  const nazev = textProSms(nazevServisu ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+  const t = text.trim();
+  const predpona = nazev && !proPorovnani(t).includes(proPorovnani(nazev)) ? `${nazev}: ` : "";
+  const dovetek = prvniZprava && !/\bSTOP\b/i.test(t) ? ` ${DOVETEK_STOP}` : "";
+  const mista = SMS_MAX_BODY_LENGTH - predpona.length - dovetek.length;
+  return `${predpona}${t.slice(0, Math.max(0, mista)).trimEnd()}${dovetek}`;
+}
+
+/** Název servisu pro SMS: obchodní název z údajů firmy, jinak název servisu. */
+// deno-lint-ignore no-explicit-any
+export async function nazevServisuProSms(svc: { from: (t: string) => any }, serviceId: string): Promise<string> {
+  const [nastaveni, servis] = await Promise.all([
+    svc.from("service_settings").select("config").eq("service_id", serviceId).maybeSingle(),
+    svc.from("services").select("name").eq("id", serviceId).maybeSingle(),
+  ]);
+  const cd = (nastaveni?.data?.config as { companyData?: { name?: unknown } } | null)?.companyData;
+  const zFirmy = typeof cd?.name === "string" ? cd.name.trim() : "";
+  const zeServisu = typeof servis?.data?.name === "string" ? servis.data.name.trim() : "";
+  return zFirmy || zeServisu;
+}
+
+/**
+ * Je to první odchozí zpráva tohoto servisu tomuto telefonu? (Pak patří na
+ * konec informace o STOP.) Při chybě dotazu radši ano – delší zpráva je
+ * menší škoda než první zpráva bez možnosti odhlášení.
+ */
+// deno-lint-ignore no-explicit-any
+export async function jePrvniZprava(svc: { from: (t: string) => any }, serviceId: string, telefon: string): Promise<boolean> {
+  const { data: konv, error } = await svc
+    .from("sms_conversations").select("id").eq("service_id", serviceId).eq("customer_phone", telefon).maybeSingle();
+  if (error || !konv?.id) return true;
+  const { data: odchozi, error: e2 } = await svc
+    .from("sms_messages").select("id").eq("conversation_id", konv.id).eq("direction", "outbound").limit(1);
+  if (e2) return true;
+  return !Array.isArray(odchozi) || odchozi.length === 0;
+}
+
 /** Vejde se text do GSM abecedy, nebo poletí jako UCS-2? */
 export function jeGsm7(text: string): boolean {
   for (const znak of text) {

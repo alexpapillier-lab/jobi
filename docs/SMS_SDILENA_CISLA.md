@@ -154,3 +154,20 @@ Tabulky se nemažou; historie zůstává.
 
 Volitelně (změna konfigurace Twilia, jen se schválením): k URL webhooku přidat
 `#rc=2`, aby Twilio při chybě 5xx doručení zopakoval – idempotence to unese.
+
+## Identifikace odesílatele, STOP a souhlas (12. 2026)
+
+Číslo patří platformě Jobi (SaaS/ISV), zprávy posílají servisy.
+
+- **Odesílatel:** každá odchozí SMS (chat i automatizace) začíná „Název servisu: “,
+  pokud název už v textu není (porovnání bez diakritiky a velikosti písmen, nic se
+  nezdvojí). Název = obchodní název z údajů firmy, jinak název servisu.
+- **STOP:** první odchozí zpráva servisu danému telefonu končí
+  „Odhlaseni SMS: odpovezte STOP.“ (pokud text STOP už obsahuje, nepřidává se).
+  STOP/START zpracovává Twilio i `sms_klicove_slovo` (stejná slova).
+- **Segmenty:** počítají se z výsledného textu (`identifikovanaSms` → `segmentu`),
+  takže balíček i spotřeba odpovídají tomu, co skutečně odešlo. Doplnění může
+  zprávu prodloužit o jeden segment.
+- **Souhlas:** samostatná evidence souhlasu se SMS v Jobi není. Servisní SMS k zakázce
+  (stav opravy, vyzvednutí) se opírají o plnění smlouvy se zákazníkem; marketingové
+  zprávy by souhlas vyžadovaly – viz report 7. 12. 2026.

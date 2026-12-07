@@ -6,7 +6,7 @@
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { SMS_MAX_BODY_LENGTH, dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, segmentu, textProSms, vazbaProOdeslani, HLASKA_ODHLASENO, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
+import { SMS_MAX_BODY_LENGTH, dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, segmentu, textProSms, vazbaProOdeslani, identifikovanaSms, jePrvniZprava, nazevServisuProSms, HLASKA_ODHLASENO, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
 import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
 import { zapisChybu } from "../_shared/chyby.ts";
 
@@ -151,7 +151,13 @@ serve(async (req) => {
        téhož odeslání). Opakovaný požadavek pak zprávu znovu neodešle.
        Starší klient klíč neposílá – chová se jako dřív (každý požadavek
        je nové odeslání), jen už nepřetáhne strop. */
-    const textProOdeslani = textProSms(messageBody);
+    // Sdílené číslo platformy: zpráva musí říct, který servis píše, a první
+    // zpráva zákazníkovi i jak se odhlásit. Segmenty až z výsledného textu.
+    const [nazevServisu, prvniZprava] = await Promise.all([
+      nazevServisuProSms(svc, serviceId),
+      jePrvniZprava(svc, serviceId, to),
+    ]);
+    const textProOdeslani = identifikovanaSms(textProSms(messageBody), nazevServisu, prvniZprava);
     const potreba = segmentu(textProOdeslani);
     const klicKlienta = typeof body?.idempotency_key === "string" && /^[A-Za-z0-9_-]{8,100}$/.test(body.idempotency_key)
       ? body.idempotency_key
