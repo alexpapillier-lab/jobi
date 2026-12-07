@@ -9,6 +9,8 @@ import type { AdminData } from "../data";
 import { kc, kratkeDatum, predCasem, zmena } from "../format";
 import { Ikona, Nabidka, Neni, Prazdno, Skelet, Stav, TRI_TECKY } from "../ui";
 import { signalySeznamu, type Signal } from "../analytika/signaly";
+import { useZapisPlatby } from "../finance/kontext";
+import { ulozSeznam } from "../seznamServisu";
 
 type Sloupec = "obchod" | "pozornost" | "cena" | "platba" | "aktivita" | "zakazky" | "clenu" | "chyby";
 const SLOUPCE: { id: Sloupec; nazev: string; vpravo?: boolean }[] = [
@@ -67,6 +69,9 @@ export function Servisy({ cesta, souhrny, data }: { cesta: Cesta; souhrny: Souhr
     // eslint-disable-next-line react-hooks/exhaustive-deps -- razeni je odvozené z adresy
     [souhrny, signaly, dotaz, pohled, razeni.sloupec, razeni.sestupne]);
   const videt = nalezene.slice(0, stranek * NA_STRANKU);
+  const { otevri } = useZapisPlatby();
+  // Detail servisu nabízí předchozí/další v tomto (filtrovaném a seřazeném) seznamu.
+  useEffect(() => { if (!prvni) ulozSeznam(nalezene.map((s) => s.id), dotaz.trim() ? `hledání „${dotaz.trim()}“` : NAZEV_POHLEDU[pohled]); }, [nalezene, prvni, dotaz, pohled]);
   const nahled = p.nahled ? souhrny.find((s) => s.id === p.nahled) : undefined;
   const vidim = (s: Sloupec) => !skryte.has(s);
 
@@ -141,7 +146,7 @@ export function Servisy({ cesta, souhrny, data }: { cesta: Cesta; souhrny: Souhr
                     <Nabidka popis={`Akce pro ${s.nazev}`} tlacitko={TRI_TECKY}>
                       <a className="ow-menu-polozka" href={sestavHash({ sekce: "servisy", servis: s.id })}>Otevřít detail</a>
                       <a className="ow-menu-polozka" href={sestavHash({ sekce: "servisy", servis: s.id, zalozka: "moduly" })}>Tarif a moduly</a>
-                      <a className="ow-menu-polozka" href={sestavHash({ sekce: "penize", cast: "platby" })}>Zapsat platbu</a>
+                      <button type="button" className="ow-menu-polozka" onClick={() => otevri({ serviceId: s.id })}>Zapsat platbu</button>
                       <div className="ow-menu-oddel" />
                       <button type="button" className="ow-menu-polozka" onClick={() => void navigator.clipboard?.writeText(s.id)}>Kopírovat ID</button>
                     </Nabidka>

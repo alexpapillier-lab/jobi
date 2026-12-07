@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { EntitlementsPanel, MODULE_LABELS } from "../../pages/Settings/EntitlementsPanel";
 import { OwnerSettings } from "../../pages/Settings/OwnerSettings";
 import { PrepravaDpdPanel } from "../../pages/Settings/PrepravaDpdPanel";
@@ -14,6 +14,19 @@ import type { Kontext } from "../analytika/zdroj";
 import { useDetailServisu, type AdminData, type DetailData } from "../data";
 import { cislo, datum, kc, predCasem, zmena } from "../format";
 import { Kpi, Nabidka, Prazdno, Skelet, Sloupce, Stav, TRI_TECKY } from "../ui";
+import { useZapisPlatby } from "../finance/kontext";
+import { sousede } from "../seznamServisu";
+
+/** „3 roky 2 měsíce“, „5 měsíců“, „12 dní“. */
+function delkaVztahu(od: string, ted: Date): string {
+  const a = new Date(od);
+  let m = (ted.getFullYear() - a.getFullYear()) * 12 + ted.getMonth() - a.getMonth() - (ted.getDate() < a.getDate() ? 1 : 0);
+  if (m < 1) { const dni = Math.max(0, Math.floor((ted.getTime() - a.getTime()) / 86_400_000)); return `${dni} ${dni === 1 ? "den" : dni < 5 && dni > 0 ? "dny" : "dní"}`; }
+  const r = Math.floor(m / 12); m %= 12;
+  const tr = r ? `${r} ${r === 1 ? "rok" : r < 5 ? "roky" : "let"}` : "";
+  const tm = m ? `${m} ${m === 1 ? "měsíc" : m < 5 ? "měsíce" : "měsíců"}` : "";
+  return [tr, tm].filter(Boolean).join(" ");
+}
 
 type ServisProPanel = { service_id: string; service_name: string; role: string; active?: boolean; member_count?: number };
 
@@ -24,6 +37,21 @@ export function DetailServisu({ id, zalozka, souhrn, data, servisy, obnov, cesta
 }) {
   const [zkopirovano, setZkopirovano] = useState(false);
   const jeden = useMemo(() => servisy.filter((s) => s.service_id === id), [servisy, id]);
+  const d = useDetailServisu(id);
+  const { otevri } = useZapisPlatby();
+  const ted = useMemo(() => data.nacteno ?? new Date(), [data.nacteno]);
+  // Klávesy J / K = další / předchozí servis v posledním seznamu.
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement)?.closest("input, textarea, select, dialog, [contenteditable]")) return;
+      if (e.key !== "j" && e.key !== "k") return;
+      const o = sousede(id);
+      const cil = e.key === "j" ? o?.dalsi : o?.predchozi;
+      if (cil) window.location.hash = sestavHash({ sekce: "servisy", servis: cil, zalozka: zalozka === "souhrn" ? undefined : zalozka });
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [id, zalozka]);
 
   if (!souhrn) {
     return (
@@ -37,28 +65,38 @@ export function DetailServisu({ id, zalozka, souhrn, data, servisy, obnov, cesta
   const kopiruj = async () => {
     try { await navigator.clipboard.writeText(id); setZkopirovano(true); window.setTimeout(() => setZkopirovano(false), 1600); } catch { /* ID je vidět a dá se označit */ }
   };
-  // Hlavní akce podle toho, co servis právě potřebuje.
-  const hlavni = souhrn.platbaOverit || souhrn.platba === "po_splatnosti" || souhrn.platba === "splatne"
-    ? { text: "Zapsat platbu", href: sestavHash({ sekce: "penize", cast: "platby" }) }
-    : souhrn.obchod === "zkusebni" || souhrn.obchod === "bez_tarifu"
-      ? { text: "Nastavit tarif", href: sestavHash({ sekce: "servisy", servis: id, zalozka: "moduly" }) }
-      : null;
+  const potrebujePlatbu = souhrn.platbaOverit || souhrn.platba === "po_splatnosti" || souhrn.platba === "splatne";
+  const bezTarifu = souhrn.obchod === "zkusebni" || souhrn.obchod === "bez_tarifu";
+  const vztah = d.zalozen ? delkaVztahu(d.zalozen, ted) : null;
+  const okoli = sousede(id);
 
   return (
     <>
-      <div className="ow-head">
-        <div style={{ minWidth: 0 }}>
+      <div className="ow-profil">
+        <div className="ow-profil-id">
           <h1>{souhrn.nazev}</h1>
-          <p style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
-            <Stav ton={TON_OBCHODU[souhrn.obchod]}>{NAZEV_OBCHODU[souhrn.obchod]}{souhrn.tarif ? ` · ${souhrn.tarif}` : ""}</Stav>
-            <button type="button" className="ow-mono ow-dim" onClick={() => void kopiruj()} title="Zkopírovat ID servisu" style={{ border: 0, background: "none", padding: 0, cursor: "pointer" }}>{zkopirovano ? "zkopírováno" : id.slice(0, 8)}</button>
-          </p>
+          <div className="ow-profil-meta">
+            <Stav ton={TON_OBCHODU[souhrn.obchod]}>{NAZEV_OBCHODU[souhrn.obchod]}</Stav>
+            <span title="Tarif">{souhrn.tarif ?? <span className="ow-dim">bez tarifu</span>}{souhrn.cenaMesicne ? <> · <b className="ow-num">{kc(souhrn.cenaMesicne)}</b>/měs.</> : null}</span>
+            {souhrn.obchodni && souhrn.platba !== "neaktivni" && <Stav ton={souhrn.platbaOverit ? "pozor" : TON_PLATBY[souhrn.platba]}>{souhrn.platbaOverit ? "platba k ověření" : POPIS_STAVU[souhrn.platba]}</Stav>}
+            <span title={d.zalozen ? `Servis založen ${datum(d.zalozen)}` : "Datum založení se nenačetlo"}>{vztah ? `v Jobi ${vztah}` : d.nacitam ? <Skelet sirka={70} /> : <span className="ow-dim">založení neznámé</span>}</span>
+            <span title="Poslední založená zakázka (bez ukázkových a smazaných)">{souhrn.posledniZakazka ? `poslední zakázka ${predCasem(souhrn.posledniZakazka, ted)}` : <span className="ow-dim">žádná zakázka</span>}</span>
+            <button type="button" className="ow-mono ow-dim ow-id" onClick={() => void kopiruj()} title="Zkopírovat ID servisu">{zkopirovano ? "zkopírováno" : id.slice(0, 8)}</button>
+          </div>
         </div>
         <div className="ow-head-akce">
-          {hlavni && <a className="ow-btn" data-hlavni href={hlavni.href}>{hlavni.text}</a>}
+          {okoli && (
+            <div className="ow-sousede" aria-label={`Servis ${okoli.poradi} z ${okoli.celkem} (${okoli.popis})`}>
+              <a className="ow-btn" data-maly href={okoli.predchozi ? sestavHash({ sekce: "servisy", servis: okoli.predchozi, zalozka: zalozka === "souhrn" ? undefined : zalozka }) : undefined} aria-disabled={!okoli.predchozi} title="Předchozí v seznamu (K)">‹</a>
+              <span className="ow-num ow-dim" title={okoli.popis}>{okoli.poradi}/{okoli.celkem}</span>
+              <a className="ow-btn" data-maly href={okoli.dalsi ? sestavHash({ sekce: "servisy", servis: okoli.dalsi, zalozka: zalozka === "souhrn" ? undefined : zalozka }) : undefined} aria-disabled={!okoli.dalsi} title="Další v seznamu (J)">›</a>
+            </div>
+          )}
+          <button type="button" className="ow-btn" data-hlavni={potrebujePlatbu ? "" : undefined} onClick={() => otevri({ serviceId: id })}>Zapsat platbu</button>
+          <a className="ow-btn" data-hlavni={!potrebujePlatbu && bezTarifu ? "" : undefined} href={sestavHash({ sekce: "servisy", servis: id, zalozka: "moduly" })}>{bezTarifu ? "Nastavit tarif" : "Upravit tarif"}</a>
           <Nabidka popis="Další akce" tlacitko={TRI_TECKY}>
-            <a className="ow-menu-polozka" href={sestavHash({ sekce: "servisy", servis: id, zalozka: "moduly" })}>Tarif a moduly</a>
-            <a className="ow-menu-polozka" href={sestavHash({ sekce: "penize", cast: "platby" })}>Platby</a>
+            <a className="ow-menu-polozka" href={sestavHash({ sekce: "penize", cast: "platby", parametry: { q: souhrn.nazev, o: String(ted.getFullYear()) } })}>Platby servisu</a>
+            <a className="ow-menu-polozka" href={sestavHash({ sekce: "penize", cast: "platby", parametry: { z: "rocni", q: souhrn.nazev } })}>Roční historie plateb</a>
             <a className="ow-menu-polozka" href={sestavHash({ sekce: "penize", cast: "faktury" })}>Faktury</a>
             <div className="ow-menu-oddel" />
             <a className="ow-menu-polozka" href={sestavHash({ sekce: "servisy", servis: id, zalozka: "sprava" })}>Export, deaktivace, smazání…</a>
@@ -75,14 +113,13 @@ export function DetailServisu({ id, zalozka, souhrn, data, servisy, obnov, cesta
         : zalozka === "integrace" ? <div className="ow-puvodni"><PrepravaDpdPanel services={jeden} /></div>
         : zalozka === "sprava" ? <div className="ow-puvodni"><OwnerSettings jen="sprava" vybranyServisId={id} services={servisy} refreshServices={obnov} /></div>
         : zalozka === "analytika" ? <AnalytikaServisu id={id} s={souhrn} data={data} cesta={cesta} kontext={kontext} />
-        : <Souhrn id={id} s={souhrn} data={data} kontext={kontext} />}
+        : <Souhrn id={id} s={souhrn} data={data} kontext={kontext} d={d} />}
     </>
   );
 }
 
-function Souhrn({ id, s, data, kontext }: { id: string; s: SouhrnServisu; data: AdminData; kontext: Kontext }) {
+function Souhrn({ id, s, data, kontext, d }: { id: string; s: SouhrnServisu; data: AdminData; kontext: Kontext; d: DetailData }) {
   const ted = useMemo(() => data.nacteno ?? new Date(), [data.nacteno]);
-  const d: DetailData = useDetailServisu(id);
   // Stejná data jako záložka Aktivita a analytika (90 dní) – po přepnutí z cache.
   const an = useAnalytikaServisu(id, 90, kontext, !!data.nacteno);
   const zal = an.data?.zalozene ?? null;

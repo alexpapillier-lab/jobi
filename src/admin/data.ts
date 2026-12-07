@@ -149,10 +149,12 @@ export type DetailData = {
   platby: Record<string, number> | null;
   /** SMS segmenty tento měsíc, limit a úložiště; null = nedostupné. */
   spotreba: { smsSegmenty: number; smsLimit: number | null; smsZapnuto: boolean; bajtu: number | null } | null;
+  /** Kdy byl servis založen (začátek vztahu); null = nedostupné. */
+  zalozen: string | null;
   nacitam: boolean;
 };
 
-const PRAZDNY_DETAIL: DetailData = { platby: null, spotreba: null, nacitam: true };
+const PRAZDNY_DETAIL: DetailData = { platby: null, spotreba: null, zalozen: null, nacitam: true };
 
 export function useDetailServisu(id: string): DetailData {
   const [stav, setStav] = useState<{ id: string; data: DetailData }>({ id, data: PRAZDNY_DETAIL });
@@ -167,7 +169,7 @@ export function useDetailServisu(id: string): DetailData {
       if (p?.zaplacenoAt) platby[p.obdobi] = p.cenaMesicne;
       // Stejné pravidlo jako ukázková analytika: SMS posílá jen servis s nárokem.
       const smsNarok = d.naroky.some((n) => n.service_id === id && n.module === "sms" && n.active);
-      setStav({ id, data: { platby, spotreba: { smsSegmenty: smsNarok ? zak.length * 2 : 0, smsLimit: smsNarok ? 500 : null, smsZapnuto: smsNarok, bajtu: zak.length * 3_400_000 }, nacitam: false } });
+      setStav({ id, data: { platby, spotreba: { smsSegmenty: smsNarok ? zak.length * 2 : 0, smsLimit: smsNarok ? 500 : null, smsZapnuto: smsNarok, bajtu: zak.length * 3_400_000 }, zalozen: new Date(Date.now() - (40 + (parseInt(id.slice(-3), 16) % 700)) * 86_400_000).toISOString(), nacitam: false } });
       return;
     }
     if (!supabase) return;
@@ -177,7 +179,8 @@ export function useDetailServisu(id: string): DetailData {
     void Promise.all([
       sb.from("platby").select("obdobi, castka").eq("service_id", id).gte("obdobi", obdobiZData(od12)),
       sb.rpc("jobi_spotreba_prehled"),
-    ]).then(([p, s]) => {
+      sb.from("services").select("created_at").eq("id", id).limit(1),
+    ]).then(([p, s, sv]) => {
       if (!zije) return;
       const radek = s.error ? null : ((s.data?.servisy ?? []) as Array<{ serviceId: string; smsSegmenty?: number; smsLimit?: number | null; smsZapnuto?: boolean; bajtu?: number | null }>).find((x) => x.serviceId === id);
       setStav({
@@ -185,6 +188,7 @@ export function useDetailServisu(id: string): DetailData {
         data: {
           platby: p.error ? null : Object.fromEntries(((p.data ?? []) as { obdobi: string; castka: number }[]).map((r) => [r.obdobi, Number(r.castka) || 0])),
           spotreba: radek ? { smsSegmenty: Number(radek.smsSegmenty) || 0, smsLimit: radek.smsLimit ?? null, smsZapnuto: !!radek.smsZapnuto, bajtu: radek.bajtu ?? null } : null,
+          zalozen: sv.error ? null : ((sv.data?.[0] as { created_at?: string } | undefined)?.created_at ?? null),
           nacitam: false,
         },
       });
