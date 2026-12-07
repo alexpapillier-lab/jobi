@@ -29,7 +29,7 @@
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { SMS_MAX_BODY_LENGTH, dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, segmentu, textProSms, vazbaProOdeslani, identifikovanaSms, jePrvniZprava, HLASKA_ODHLASENO, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
+import { dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, textProSms, vazbaProOdeslani, rozborSms, hlaskaPrilisDlouha, jePrvniZprava, HLASKA_ODHLASENO, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
 import { escapeHtml } from "../_shared/html.ts";
 import { castkaBezMeny, cenaZakazky, formatujCastku, naHalere } from "../_shared/penize.ts";
 import {
@@ -82,12 +82,15 @@ type Trigger =
   | { type: "ticket_issued"; after_hours: number; status_keys?: string[] };
 
 type Action =
-  | { type: "sms"; template: string }
+  | { type: "sms"; template: string; ucel?: "servisni" | "marketing" }
   | { type: "email"; subject: string; body: string }
   | { type: "set_status"; status_key: string }
   | { type: "add_fee"; name: string; amount: number; per_day?: boolean }
   | { type: "notify"; message: string }
   | { type: "review_request"; review_url: string; template: string; email_subject: string; email_body: string };
+
+/** Účel SMS pro komunikační preference (sms_souhlasy). */
+type UcelSms = "servisni" | "recenze" | "marketing";
 
 type Conditions = {
   skip_final?: boolean;
@@ -468,6 +471,7 @@ async function actionSms(
   template: string,
   days: number,
   extraVars: Record<string, string> = {},
+  ucel: UcelSms = "servisni",
 ): Promise<ActionOutcome> {
   const phoneRaw = strOrNull(ticket.customer_phone);
   if (!phoneRaw) return ["skipped", "Zákazník nemá telefon"];
@@ -483,16 +487,33 @@ async function actionSms(
   /* Text se posílá stejně jako z chatu: bez diakritiky a bez typografických
      znaků. Automatizace to dřív nedělala, takže česká zpráva letěla v UCS-2
      po 70 znacích – dvakrát dražší, než co ukazoval chat u téhož textu. */
-  const text = textProSms(substituteTemplate(template, vars)).trim().slice(0, SMS_MAX_BODY_LENGTH);
+  const text = textProSms(substituteTemplate(template, vars)).trim();
   if (!text) return ["skipped", "Prázdná zpráva po dosazení proměnných"];
-  // Identifikace servisu a STOP v první zprávě (viz identifikovanaSms);
-  // segmenty a balíček se počítají z toho, co skutečně odejde.
-  const body = identifikovanaSms(text, ctx.serviceName, await jePrvniZprava(svc, ctx.serviceId, normalizeE164(phoneRaw)));
+
+  // Komunikační preference (sms_souhlasy): servisní SMS do odvolání,
+  // recenze a marketing jen s výslovným souhlasem. Chyba ověření = neposílat.
+  const telefon = normalizeE164(phoneRaw);
+  const { data: smi, error: smiErr } = await svc.rpc("sms_smi_poslat", {
+    p_service: ctx.serviceId, p_telefon: telefon, p_ucel: ucel, p_odpoved: false,
+  });
+  if (smiErr || !smi) return ["error", "Souhlas zákazníka se SMS se nepodařilo ověřit."];
+  if ((smi as { smi?: boolean }).smi !== true) {
+    const duvod = (smi as { duvod?: string }).duvod;
+    return ["skipped", duvod === "bez_souhlasu"
+      ? `Zákazník nemá souhlas se SMS (${ucel === "recenze" ? "žádost o recenzi" : "marketing"}).`
+      : "Zákazník SMS odvolal."];
+  }
+
+  // Identifikace servisu a STOP v první zprávě; segmenty a balíček se
+  // počítají z toho, co skutečně odejde. Text se nezkracuje.
+  const rozbor = rozborSms(text, ctx.serviceName, await jePrvniZprava(svc, ctx.serviceId, telefon));
+  if (rozbor.prilisDlouha) return ["error", `${hlaskaPrilisDlouha(rozbor)} Upravte šablonu automatizace.`];
+  const body = rozbor.text;
 
   /* Balíček SMS – atomická rezervace pod zámkem servisu, stejná jako
      v sms-send (souběžné odeslání z chatu a z automatizace strop
      nepřetáhne). Automatizace dřív posílaly úplně mimo strop. */
-  const potreba = segmentu(body);
+  const potreba = rozbor.segmentu;
   const rezervace = await rezervujSms(svc as unknown as SmsKlient & SmsRpc, ctx.serviceId, potreba, `auto:${crypto.randomUUID()}`, "automatizace");
   // Když se balíček nepodařilo ověřit, zpráva se neodesílá – běh skončí
   // jako chyba, ať je to v `automation_runs` vidět a dá se to zopakovat.
@@ -793,7 +814,12 @@ async function actionReviewRequest(
     ? stavSpoustiRecenzi(ticket.status, [...ctx.statuses.values()], rule.trigger.status_keys)
     : true;
 
-  const smsReason = phoneE164 ? await smsUnavailableReason(svc, ctx) : null;
+  let smsReason = phoneE164 ? await smsUnavailableReason(svc, ctx) : null;
+  // Žádost o recenzi SMS jen se samostatným souhlasem; jinak zkusí e-mail.
+  if (phoneE164 && smsReason === null) {
+    const { data: smi } = await svc.rpc("sms_smi_poslat", { p_service: ctx.serviceId, p_telefon: phoneE164, p_ucel: "recenze", p_odpoved: false });
+    if ((smi as { smi?: boolean } | null)?.smi !== true) smsReason = "Zákazník nemá souhlas se SMS se žádostí o recenzi";
+  }
 
   const verdict = posudKandidata({
     ted: now,
@@ -813,7 +839,7 @@ async function actionReviewRequest(
   const extraVars = { review_url: link ?? "" };
   let outcome: ActionOutcome;
   if (verdict.kanal === "sms") {
-    outcome = await actionSms(svc, ctx, ticket, sablonaSOdkazem(String(a.template ?? "") || RECENZE_VYCHOZI.sms), 0, extraVars);
+    outcome = await actionSms(svc, ctx, ticket, sablonaSOdkazem(String(a.template ?? "") || RECENZE_VYCHOZI.sms), 0, extraVars, "recenze");
   } else {
     outcome = await actionEmail(
       svc,
@@ -893,7 +919,7 @@ async function evaluateRule(
     let outcome: ActionOutcome;
     switch (a.type) {
       case "sms":
-        outcome = await actionSms(svc, ctx, ticket, String(a.template ?? ""), days);
+        outcome = await actionSms(svc, ctx, ticket, String(a.template ?? ""), days, {}, a.ucel === "marketing" ? "marketing" : "servisni");
         break;
       case "email":
         outcome = await actionEmail(svc, ctx, ticket, String(a.subject ?? ""), String(a.body ?? ""), days);

@@ -68,15 +68,18 @@ export function textProSms(text: string): string {
  * Identifikace skutečného odesílatele (servisu) a možnost odhlášení.
  *
  * Číslo patří platformě Jobi a sdílí ho víc servisů, takže zákazník z čísla
- * nepozná, kdo píše. Proto:
- *   - když text název servisu neobsahuje, přidá se na začátek „Název: “
- *     (porovnává se bez diakritiky a velikosti písmen – nic se nezdvojí),
- *   - první zpráva servisu tomuto zákazníkovi dostane na konec, jak se
- *     odhlásit (STOP), pokud tam STOP už není.
+ * nepozná, kdo píše. Rozhoduje VÝZNAM textu, ne výskyt slova:
+ *   - odesílatel je uvedený, když zpráva názvem servisu začíná („Servis
+ *     Novák: …“) nebo jím končí jako podpis (poslední věta/řádek „Servis
+ *     Novák, 777…“, „S pozdravem Servis Novák“). Název uprostřed věty
+ *     („opravu jste svěřili Servis Novák“) podpis není → doplní se na začátek;
+ *   - odhlášení je uvedené, jen když jedna věta obsahuje STOP jako slovo
+ *     a zároveň pokyn k odhlášení („Pro odhlášení odpovězte STOP“).
+ *     Samotné „STOP“ nebo „stopka“ nestačí → doplní se dovětek.
  *
- * Volá se na text už převedený `textProSms` a segmenty se počítají až
- * z výsledku – balíček i cena odpovídají tomu, co skutečně odejde. Když by
- * doplnění přetáhlo strop délky, zkrátí se text zprávy, ne identifikace.
+ * Text se NIKDY nezkracuje: příliš dlouhá zpráva se neodešle a obsluha ji
+ * musí upravit (`rozborSms().prilisDlouha`). Segmenty se počítají z textu,
+ * který skutečně odejde, včetně doplněné identifikace a dovětku.
  */
 export const DOVETEK_STOP = "Odhlaseni SMS: odpovezte STOP.";
 
@@ -84,13 +87,69 @@ function proPorovnani(t: string): string {
   return textProSms(t).toLowerCase().replace(/\s+/g, " ").trim();
 }
 
-export function identifikovanaSms(text: string, nazevServisu: string, prvniZprava: boolean): string {
+function escRe(t: string): string {
+  return t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Věty/řádky textu (tečka, ! nebo ? následované mezerou, konec řádku). URL zůstane celá. */
+function vety(t: string): string[] {
+  return t.split(/(?<=[.!?])\s+|\n+/).map((v) => v.trim()).filter(Boolean);
+}
+
+const POZDRAV = "(?:s pozdravem|s pozdravy|dekujeme|dekuji|vas tym|tym|vas|vase)?[\\s,]*";
+
+export function maIdentifikaci(text: string, nazevServisu: string): boolean {
+  const nazev = proPorovnani(nazevServisu ?? "");
+  if (!nazev) return true;
+  const t = proPorovnani(text);
+  const hranice = "(?=$|[\\s:,.;!?()\\-])";
+  if (new RegExp(`^${escRe(nazev)}${hranice}`).test(t)) return true;
+  const posledni = proPorovnani(vety(textProSms(text)).at(-1) ?? "");
+  return new RegExp(`^${POZDRAV}${escRe(nazev)}${hranice}`).test(posledni);
+}
+
+const POKYN_ODHLASENI = /(odhlas|odhlaseni|nechcete|neprejete|zrusit odber|zruseni odberu|unsubscribe|opt.?out)/i;
+
+export function maOdhlaseni(text: string): boolean {
+  return vety(textProSms(text)).some((v) => /(^|[^\p{L}\p{N}])STOP($|[^\p{L}\p{N}])/iu.test(v) && POKYN_ODHLASENI.test(v));
+}
+
+export type RozborSms = {
+  /** Text, který skutečně odejde. */
+  text: string;
+  znaku: number;
+  segmentu: number;
+  gsm7: boolean;
+  doplnenaIdentifikace: boolean;
+  doplnenoOdhlaseni: boolean;
+  /** Nad stropem Twilia – neodesílat, uživatel musí text zkrátit. */
+  prilisDlouha: boolean;
+};
+
+export function rozborSms(text: string, nazevServisu: string, prvniZprava: boolean): RozborSms {
   const nazev = textProSms(nazevServisu ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
-  const t = text.trim();
-  const predpona = nazev && !proPorovnani(t).includes(proPorovnani(nazev)) ? `${nazev}: ` : "";
-  const dovetek = prvniZprava && !/\bSTOP\b/i.test(t) ? ` ${DOVETEK_STOP}` : "";
-  const mista = SMS_MAX_BODY_LENGTH - predpona.length - dovetek.length;
-  return `${predpona}${t.slice(0, Math.max(0, mista)).trimEnd()}${dovetek}`;
+  const t = textProSms(text).trim();
+  const doplnitNazev = !!nazev && !maIdentifikaci(t, nazev);
+  const doplnitStop = prvniZprava && !maOdhlaseni(t);
+  const vysledek = `${doplnitNazev ? `${nazev}: ` : ""}${t}${doplnitStop ? ` ${DOVETEK_STOP}` : ""}`;
+  return {
+    text: vysledek,
+    znaku: vysledek.length,
+    segmentu: segmentu(vysledek),
+    gsm7: jeGsm7(vysledek),
+    doplnenaIdentifikace: doplnitNazev,
+    doplnenoOdhlaseni: doplnitStop,
+    prilisDlouha: vysledek.length > SMS_MAX_BODY_LENGTH,
+  };
+}
+
+/** Výsledný text (bez zkracování). Délku hlídá volající přes `rozborSms`. */
+export function identifikovanaSms(text: string, nazevServisu: string, prvniZprava: boolean): string {
+  return rozborSms(text, nazevServisu, prvniZprava).text;
+}
+
+export function hlaskaPrilisDlouha(r: RozborSms): string {
+  return `Zpráva je po doplnění podpisu servisu a odhlášení příliš dlouhá (${r.znaku} znaků, max. ${SMS_MAX_BODY_LENGTH}). Zkraťte ji prosím.`;
 }
 
 /** Název servisu pro SMS: obchodní název z údajů firmy, jinak název servisu. */
@@ -141,13 +200,31 @@ export function jeGsm7(text: string): boolean {
 export function segmentu(text: string): number {
   if (text.length === 0) return 1;
   if (jeGsm7(text)) {
+    // GSM-7: 160 septetů v jedné zprávě, ve spojené 153 na díl. Znak
+    // z rozšíření zabírá dva septety a escape se nesmí rozdělit mezi díly.
     let septetu = 0;
     for (const znak of text) septetu += GSM_ROZSIRENI.includes(znak) ? 2 : 1;
-    return septetu <= 160 ? 1 : Math.ceil(septetu / 153);
+    if (septetu <= 160) return 1;
+    return rozdel(text, 153, (z) => (GSM_ROZSIRENI.includes(z) ? 2 : 1));
   }
-  // UCS-2 se počítá na 16bitové jednotky – emoji je jedna „písmenka“, ale
-  // dvě jednotky, a Twilio účtuje jednotky.
-  return text.length <= 70 ? 1 : Math.ceil(text.length / 67);
+  // UCS-2 se počítá na 16bitové jednotky – emoji je jeden znak, ale dvě
+  // jednotky (a pár se nesmí rozdělit mezi díly). Twilio účtuje jednotky.
+  if (text.length <= 70) return 1;
+  return rozdel(text, 67, (z) => z.length);
+}
+
+function rozdel(text: string, naDil: number, cena: (znak: string) => number): number {
+  let dilu = 1;
+  let obsazeno = 0;
+  for (const znak of text) {
+    const c = cena(znak);
+    if (obsazeno + c > naDil) {
+      dilu += 1;
+      obsazeno = 0;
+    }
+    obsazeno += c;
+  }
+  return dilu;
 }
 
 /** Začátek aktuálního měsíce – balíček SMS se počítá po kalendářních měsících. */

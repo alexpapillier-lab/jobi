@@ -555,13 +555,15 @@ describe("pojistky ve zdrojáku portal-ticket", () => {
     expect(s).toMatch(/jizPotvrzeno && jizPotvrzeno\.length > 0/);
   });
 
-  it("z těla požadavku se čte JEN token, akce, poznámka a podpis", () => {
+  it("z těla požadavku se čte JEN token, akce, poznámka, podpis a souhlasy se SMS", () => {
     // Portál běží pod service_role, takže databázový trigger
     // `enforce_ticket_basic_update_permissions` se na něj nevztahuje
     // (auth.uid() je null) – co portál zapíše, hlídá jen tenhle kód.
     const s = zdrojBezKomentaru(PORTAL);
     const pouzita = new Set([...s.matchAll(/\bbody[?]?\.(\w+)/g)].map((m) => m[1]));
-    expect([...pouzita].sort()).toEqual(["action", "note", "signature", "t"]);
+    // sms_souhlasy jdou jen do evidence sms_souhlasy přes sms_souhlas_zapis
+    // a jen v oficiálním znění (jePlatneZneni) – do tickets nic.
+    expect([...pouzita].sort()).toEqual(["action", "note", "signature", "sms_souhlasy", "t"]);
   });
 
   it("do tickets se zapisují jen sloupce, které portál smí měnit", () => {

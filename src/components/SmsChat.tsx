@@ -1,3 +1,4 @@
+import { rozborSms, hlaskaPrilisDlouha, useNazevServisuProSms } from "../lib/smsNahled";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase, supabaseUrl, supabaseFetch } from "../lib/supabaseClient";
 import { getTypedSupabaseClient } from "../lib/typedSupabase";
@@ -84,6 +85,9 @@ export function SmsChat({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // Co skutečně odejde (stejně jako server): podpis servisu, STOP v první
+  // zprávě a skutečný počet segmentů. Příliš dlouhá zpráva se neodešle.
+  const nazevServisu = useNazevServisuProSms(serviceId);
 
   const phoneNorm = customerPhone ? normalizeE164(customerPhone) : "";
 
@@ -194,9 +198,12 @@ export function SmsChat({
     scrollToBottom(false);
   }, [messages.length, scrollToBottom]);
 
+  const prvniZprava = !messages.some((m) => m.direction === "outbound" && !m.pending);
+  const rozbor = rozborSms(input, nazevServisu ?? "", prvniZprava);
+
   const sendMessage = useCallback(async () => {
     const body = input.trim();
-    if (!body || !active || !phoneNorm || sending || !supabase) return;
+    if (!body || !active || !phoneNorm || sending || !supabase || rozbor.prilisDlouha) return;
 
     setInput("");
     const tempId = `pending-${Date.now()}`;
@@ -270,7 +277,7 @@ export function SmsChat({
     } finally {
       setSending(false);
     }
-  }, [active, conversationId, input, phoneNorm, sending, serviceId, ticketId ?? null, scrollToBottom]);
+  }, [active, conversationId, input, phoneNorm, sending, serviceId, ticketId ?? null, scrollToBottom, rozbor.prilisDlouha]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -379,7 +386,7 @@ export function SmsChat({
           <button
             data-tour="sms-odeslat"
             type="button"
-            disabled={!input.trim() || sending}
+            disabled={!input.trim() || sending || rozbor.prilisDlouha}
             onClick={sendMessage}
             style={{
               width: 40,
@@ -387,9 +394,9 @@ export function SmsChat({
               borderRadius: "50%",
               border: "none",
               // Bílá ikona na modré i bez textu (jen světlejší modrá), stejně jako „+“ v Zakázkách.
-              background: input.trim() && !sending ? "linear-gradient(135deg, var(--accent), var(--accent-hover))" : "color-mix(in srgb, var(--accent) 45%, var(--panel))",
+              background: input.trim() && !sending && !rozbor.prilisDlouha ? "linear-gradient(135deg, var(--accent), var(--accent-hover))" : "color-mix(in srgb, var(--accent) 45%, var(--panel))",
               color: "#fff",
-              cursor: input.trim() && !sending ? "pointer" : "not-allowed",
+              cursor: input.trim() && !sending && !rozbor.prilisDlouha ? "pointer" : "not-allowed",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -401,6 +408,15 @@ export function SmsChat({
             </svg>
           </button>
         </div>
+        {input.trim() && (
+          <div style={{ marginTop: 6, fontSize: 12, color: rozbor.prilisDlouha ? "var(--danger)" : rozbor.segmentu > 1 ? "var(--warning-text)" : "var(--muted)" }}>
+            {rozbor.prilisDlouha
+              ? `${hlaskaPrilisDlouha(rozbor)} Zpráva se neodešle.`
+              : `${rozbor.znaku} znaků · ${rozbor.segmentu} SMS${rozbor.gsm7 ? "" : " (znaky mimo GSM – 70 na SMS)"}`}
+            {!rozbor.prilisDlouha && rozbor.doplnenaIdentifikace && ` · doplní se podpis „${nazevServisu}:“`}
+            {!rozbor.prilisDlouha && rozbor.doplnenoOdhlaseni && " · první zpráva: doplní se odhlášení STOP"}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -6,7 +6,7 @@
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { SMS_MAX_BODY_LENGTH, dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, segmentu, textProSms, vazbaProOdeslani, identifikovanaSms, jePrvniZprava, nazevServisuProSms, HLASKA_ODHLASENO, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
+import { SMS_MAX_BODY_LENGTH, dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, vazbaProOdeslani, rozborSms, hlaskaPrilisDlouha, jePrvniZprava, nazevServisuProSms, HLASKA_ODHLASENO, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
 import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
 import { zapisChybu } from "../_shared/chyby.ts";
 
@@ -157,8 +157,34 @@ serve(async (req) => {
       nazevServisuProSms(svc, serviceId),
       jePrvniZprava(svc, serviceId, to),
     ]);
-    const textProOdeslani = identifikovanaSms(textProSms(messageBody), nazevServisu, prvniZprava);
-    const potreba = segmentu(textProOdeslani);
+    const rozbor = rozborSms(messageBody, nazevServisu, prvniZprava);
+    if (rozbor.prilisDlouha) {
+      // Nezkracuje se – obsluha musí text upravit sama.
+      return new Response(
+        JSON.stringify({ error: hlaskaPrilisDlouha(rozbor), code: "prilis_dlouha", znaku: rozbor.znaku, segmentu: rozbor.segmentu }),
+        { status: 400, headers: jsonHeaders },
+      );
+    }
+
+    // Komunikační preference zákazníka (sms_souhlasy). Ruční zpráva z chatu
+    // je servisní; na zprávu, kterou zákazník sám poslal, smí obsluha
+    // odpovědět i po odvolání (ne po STOP). Chyba ověření = neposílat.
+    const { data: smi, error: smiErr } = await svc.rpc("sms_smi_poslat", {
+      p_service: serviceId, p_telefon: to, p_ucel: "servisni", p_odpoved: true,
+    });
+    if (smiErr || !smi) {
+      await zapisChybu(svc, "sms-send", "souhlas", "Komunikační preference se nepodařilo ověřit.", { serviceId, userId: userRes.user.id, detail: { kod: smiErr?.code } });
+      return new Response(JSON.stringify({ error: "Zprávu teď nejde odeslat: nepodařilo se ověřit souhlas zákazníka. Zkuste to prosím za chvíli." }), { status: 503, headers: jsonHeaders });
+    }
+    if ((smi as { smi?: boolean }).smi !== true) {
+      return new Response(
+        JSON.stringify({ error: "Zákazník servisní SMS odvolal. Zprávu lze poslat jen jako odpověď na jeho vlastní zprávu (do 24 h), po STOP vůbec.", code: "odvolano" }),
+        { status: 409, headers: jsonHeaders },
+      );
+    }
+
+    const textProOdeslani = rozbor.text;
+    const potreba = rozbor.segmentu;
     const klicKlienta = typeof body?.idempotency_key === "string" && /^[A-Za-z0-9_-]{8,100}$/.test(body.idempotency_key)
       ? body.idempotency_key
       : null;
