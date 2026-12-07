@@ -220,8 +220,30 @@ export function nakladyPoMesicich(naklady: readonly Naklad[], mesice: readonly M
 }
 
 /** Výhled pravidelných nákladů: existující očekávané položky + projekce šablon (bez duplicit). */
-export function vyhledPravidelnych(pravidelne: readonly Pravidelny[], naklady: readonly Naklad[], mesice: readonly Mesic[]): { mesic: Mesic; castka: number; neznamych: number; polozky: { nazev: string; castka: number | null; mena: string; zdroj: "polozka" | "sablona" }[] }[] {
-  const out = mesice.map((mesic) => ({ mesic, castka: 0, neznamych: 0, polozky: [] as { nazev: string; castka: number | null; mena: string; zdroj: "polozka" | "sablona" }[] }));
+/** Poslední skutečně použitý kurz každé měny (z uložených přepočtů) – jen pro ODHAD výhledu. */
+export function posledniKurzy(naklady: readonly Naklad[]): Map<string, number> {
+  const m = new Map<string, { kurz: number; kdy: string }>();
+  for (const n of naklady) {
+    if (n.mena === "CZK" || n.stav === "storno" || n.castkaCzk === null || !n.castka) continue;
+    const kdy = n.kurzDatum ?? n.uhrazeno ?? n.obdobiOd;
+    const p = m.get(n.mena);
+    if (!p || p.kdy < kdy) m.set(n.mena, { kurz: n.castkaCzk / n.castka, kdy });
+  }
+  return new Map([...m].map(([k, v]) => [k, v.kurz]));
+}
+
+export type VyhledMesice = { mesic: Mesic; castka: number; odhadem: number; neznamych: number; polozky: { nazev: string; castka: number | null; mena: string; zdroj: "polozka" | "sablona" }[] };
+/**
+ * Výhled pravidelných nákladů: existující očekávané položky + projekce šablon (bez duplicit).
+ * `castka` = známé Kč; `odhadem` = cizí měna přepočtená posledním použitým kurzem (≈, v `castka` je zahrnutá).
+ */
+export function vyhledPravidelnych(pravidelne: readonly Pravidelny[], naklady: readonly Naklad[], mesice: readonly Mesic[], kurzy: ReadonlyMap<string, number> = new Map()): VyhledMesice[] {
+  const out: VyhledMesice[] = mesice.map((mesic) => ({ mesic, castka: 0, odhadem: 0, neznamych: 0, polozky: [] }));
+  const pridej = (o: VyhledMesice, castka: number | null, mena: string, czkZnama: number | null) => {
+    if (czkZnama !== null) { o.castka += czkZnama; return; }
+    const k = kurzy.get(mena);
+    if (castka !== null && k) { o.castka += castka * k; o.odhadem += castka * k; } else o.neznamych++;
+  };
   const idx = new Map(mesice.map((m, i) => [m, i]));
   const kryto = new Set<string>();
   for (const n of naklady) {
@@ -229,9 +251,8 @@ export function vyhledPravidelnych(pravidelne: readonly Pravidelny[], naklady: r
     kryto.add(`${n.pravidelnyId}|${mesicZIso(n.obdobiOd)}`);
     const i = idx.get(mesicZIso(n.obdobiOd));
     if (i === undefined || n.stav === "uhrazeny") continue;
-    const c = czk(n);
     out[i].polozky.push({ nazev: n.nazev, castka: n.castka, mena: n.mena, zdroj: "polozka" });
-    if (c === null) out[i].neznamych++; else out[i].castka += c;
+    pridej(out[i], n.castka, n.mena, czk(n));
   }
   const posledni = mesice[mesice.length - 1];
   for (const p of pravidelne) {
@@ -239,9 +260,8 @@ export function vyhledPravidelnych(pravidelne: readonly Pravidelny[], naklady: r
     for (let m = mesicZIso(p.dalsiPlatba), k = 0; m <= posledni && k < 60; m = posunMesic(m, MESICU_PERIODY[p.perioda]), k++) {
       const i = idx.get(m);
       if (i === undefined || kryto.has(`${p.id}|${m}`)) continue;
-      const c = p.mena === "CZK" ? p.castka : null;
       out[i].polozky.push({ nazev: p.nazev, castka: p.castka, mena: p.mena, zdroj: "sablona" });
-      if (c === null) out[i].neznamych++; else out[i].castka += c;
+      pridej(out[i], p.castka, p.mena, p.mena === "CZK" ? p.castka : null);
     }
   }
   return out;
@@ -462,7 +482,7 @@ export type Ziskovost = {
 export function sestavZiskovost(a: {
   servisy: readonly ServisEkonomiky[]; povinnosti: readonly Povinnost[]; jednorazove: readonly JednorazovaPolozka[];
   vyuctovani: readonly Vyuctovani[]; naklady: readonly Naklad[]; spotreba: readonly Spotreba[]; sazby: readonly Sazba[]; o: Obdobi;
-}): { radky: Ziskovost[]; sdileny: { celkem: number; odhadyCelkem: number; alokovano: number; nepriirazeno: number; klic: string } } {
+}): { radky: Ziskovost[]; sdileny: { celkem: number; odhadyCelkem: number; alokovano: number; nepriirazeno: number; klic: string; odhadyNadSdilenymi: boolean } } {
   const mesicu = mesiceObdobi(a.o).length;
   const spot = new Map(a.spotreba.map((s) => [s.serviceId, s]));
   const radky: Ziskovost[] = a.servisy.map((s) => {
@@ -496,7 +516,7 @@ export function sestavZiskovost(a: {
   const platici = radky.filter((r) => !r.interni && r.prijmy > 0);
   const naServis = platici.length ? fond / platici.length : 0;
   for (const r of platici) { r.sdilene = naServis; r.vysledek = r.prispevek - naServis; }
-  return { radky, sdileny: { celkem: sdileneCelkem, odhadyCelkem, alokovano: platici.length ? fond : 0, nepriirazeno: platici.length ? 0 : fond, klic: "rovným dílem mezi platící servisy" } };
+  return { radky, sdileny: { celkem: sdileneCelkem, odhadyCelkem, alokovano: platici.length ? fond : 0, nepriirazeno: platici.length ? 0 : fond, klic: "rovným dílem mezi platící servisy", odhadyNadSdilenymi: odhadyCelkem > sdileneCelkem && odhadyCelkem > 0 } };
 }
 
 // ── SaaS metriky ───────────────────────────────────────────────────────────
@@ -556,5 +576,5 @@ export function csvNakladu(naklady: readonly Naklad[], kat: ReadonlyMap<string, 
   const e = (v: unknown) => { const s = v === null || v === undefined ? "" : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const num = (v: number | null) => (v === null ? "" : String(v).replace(".", ","));
   const r = naklady.map((n) => [n.nazev, n.dodavatelId ? dod.get(n.dodavatelId) : "", kat.get(n.kategorieId), POPIS_STAVU_NAKLADU[n.stav], n.druh === "pravidelny" ? "pravidelný" : "jednorázový", num(n.castka), n.mena, num(n.castkaCzk), num(n.kurz), n.kurzZdroj ? POPIS_KURZU[n.kurzZdroj] : "", n.kurzDatum, n.dokladPrijat, n.uhrazeno, n.obdobiOd, n.obdobiDo, n.rozpocitat ? "ano" : "ne", n.serviceId ? servisy.get(n.serviceId) ?? n.serviceId : "", POPIS_DPH[n.dphRezim], num(n.dphSazba), n.poznamka].map(e).join(";"));
-  return `﻿${[h.join(";"), ...r].join("\r\n")}`;
+  return `\uFEFF${[h.join(";"), ...r].join("\r\n")}`;
 }
