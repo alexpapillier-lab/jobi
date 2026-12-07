@@ -347,7 +347,7 @@ export function FakturyJobiPanel() {
     <Card>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12, marginBottom: 14 }}>
         <div>
-          <div style={{ fontWeight: 950, fontSize: 14, marginBottom: 4, color: "var(--text)" }}>Faktury za Jobi</div>
+          <div style={{ fontWeight: 950, fontSize: 14, marginBottom: 4, color: "var(--text)" }}>Faktury za jobi</div>
           <div style={{ fontSize: 13, color: "var(--muted)", maxWidth: 640 }}>
             Předplatné servisů fakturou převodem s QR platbou. Faktura se vystavuje předem – měsíční za daný měsíc, roční na 12 měsíců od něj se slevou – a prodlouží servisu tarif do konce posledního zaplaceného měsíce + splatnost. Pouze root owner.
           </div>

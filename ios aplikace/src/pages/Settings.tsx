@@ -1602,7 +1602,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
           </Card>
 
           <Card>
-            <div style={{ fontWeight: 950, fontSize: 14, marginBottom: 12, color: "var(--text)" }}>Barvy loga Jobi</div>
+            <div style={{ fontWeight: 950, fontSize: 14, marginBottom: 12, color: "var(--text)" }}>Barvy loga jobi</div>
             <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 16 }}>
               Ikona aplikace v Docku, Finderu atd.
             </div>

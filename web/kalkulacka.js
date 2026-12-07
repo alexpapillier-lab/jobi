@@ -137,7 +137,7 @@
       var r = spocitej(v);
       var html = '<ul class="calc-items">';
       r.polozky.forEach(function (p) { html += "<li><span>" + p.nazev + "</span><span>" + kc(p.cena) + "</span></li>"; });
-      if (r.vCene.length) html += '<li class="calc-incl"><span>V ceně: ' + r.vCene.join(", ") + "</span><span></span></li>";
+      if (r.vCene.length) html += '<li class="calc-incl"><span>V ceně: ' + r.vCene.map(function (n) { return n.replace(/^Jobi\b/, "jobi"); }).join(", ") + "</span><span></span></li>";
       html += "</ul>";
       html += '<p class="calc-total">' + (v.rocne ? kc(r.rocne) + " <small>ročně</small>" : kc(r.mesicne) + " <small>měsíčně</small>") + "</p>";
       html += '<p class="calc-note mono">' + (v.rocne

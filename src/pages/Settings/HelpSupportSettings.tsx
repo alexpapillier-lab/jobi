@@ -165,7 +165,7 @@ export function HelpSupportSettings({ activeServiceId, onSpustitPruvodce, muzeSp
       <Card>
         <SectionHeading size="sm">Nápověda</SectionHeading>
         <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", marginTop: "calc(-1 * var(--space-2))" }}>
-          Deset kapitol o tom, jak se v Jobi dělá příjem, tisk, nabídka, SMS, faktury a sklad.
+          Deset kapitol o tom, jak se v jobi dělá příjem, tisk, nabídka, SMS, faktury a sklad.
         </div>
         <div style={{ marginTop: 14, display: "flex", gap: 8, flexWrap: "wrap" }}>
           {KAPITOLY.map((k) => (

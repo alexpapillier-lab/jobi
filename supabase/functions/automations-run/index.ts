@@ -623,7 +623,7 @@ async function actionEmail(
     '<div style="max-width:520px;margin:0 auto;background:#fff;border-radius:12px;padding:32px 24px;font-size:14px;color:#374151;line-height:1.6">',
     escapeHtml(text).replace(/\n/g, "<br>"),
     "</div>",
-    `<p style="text-align:center;margin-top:16px;font-size:11px;color:#9ca3af">${escapeHtml(ctx.serviceName || "Odesláno přes Jobi")}</p>`,
+    `<p style="text-align:center;margin-top:16px;font-size:11px;color:#9ca3af">${escapeHtml(ctx.serviceName || "Odesláno přes jobi")}</p>`,
     "</body></html>",
   ].join("");
 

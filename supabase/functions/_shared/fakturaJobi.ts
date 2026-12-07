@@ -75,7 +75,7 @@ export function htmlFaktury(f: Faktura): string {
   .pata { margin-top: 12mm; color: #64748b; font-size: 9pt; border-top: 1px solid #e2e8f0; padding-top: 3mm; }
 </style></head><body>
 <div class="hlava">
-  <div><h1>Faktura ${escapeHtml(f.cislo)}</h1><div class="sub">Předplatné aplikace Jobi</div></div>
+  <div><h1>Faktura ${escapeHtml(f.cislo)}</h1><div class="sub">Předplatné aplikace jobi</div></div>
   <div class="sub r">Nejsem plátce DPH</div>
 </div>
 <div class="strany">

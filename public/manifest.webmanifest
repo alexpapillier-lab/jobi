@@ -1,7 +1,7 @@
 {
   "name": "Jobi – sledování zakázek",
   "short_name": "Jobi",
-  "description": "Webové rozhraní Jobi pro zadávání a sledování servisních zakázek.",
+  "description": "Webové rozhraní jobi pro zadávání a sledování servisních zakázek.",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",

@@ -280,7 +280,7 @@ async function zjistitPodnety(
       podnety.push({
         druh: "sms_zadrzene",
         nadpis: `SMS čekají na rozhodnutí: ${p.neprirazene} zadržených zpráv, ${p.kolize} kolizí`,
-        podrobnosti: ["Owner → SMS čísla Jobi. Zprávy se nikomu nedoručily, dokud je nepřiřadíš."],
+        podrobnosti: ["Owner → SMS čísla jobi. Zprávy se nikomu nedoručily, dokud je nepřiřadíš."],
       });
     }
   }
@@ -327,12 +327,12 @@ async function odeslat(komu: string, podnety: Podnet[], uvod: string): Promise<{
   if (!key) return { ok: false, error: "Chybí RESEND_API_KEY." };
   const from = Deno.env.get("RESEND_FROM_EMAIL")?.trim() || "Jobi <onboarding@resend.dev>";
 
-  const nadpis = podnety.length === 1 ? podnety[0].nadpis : `${podnety.length} upozornění z Jobi`;
+  const nadpis = podnety.length === 1 ? podnety[0].nadpis : `${podnety.length} upozornění z jobi`;
   const telo = podnety
     .map((p) => `<h3 style="margin:20px 0 6px;font-size:15px">${esc(p.nadpis)}</h3><ul style="margin:0;padding-left:18px;color:#444">${p.podrobnosti.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>`)
     .join("");
   const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:14px;line-height:1.6;color:#111">
-<p style="margin:0 0 4px"><strong>Hlídač provozu Jobi</strong></p>
+<p style="margin:0 0 4px"><strong>Hlídač provozu jobi</strong></p>
 <p style="margin:0;color:#666">${esc(uvod)} Stejné upozornění se neopakuje dřív než za ${TICHO_HODIN} hodin.</p>
 ${telo}
 <p style="margin:24px 0 0;color:#666;font-size:12px">Podrobnosti jsou v aplikaci v Nastavení → Owner → Chyby.</p>

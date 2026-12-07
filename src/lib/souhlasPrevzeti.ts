@@ -89,7 +89,7 @@ export function detailSouhlasu(c: SouhlasZakazky): Array<[string, string]> {
     ["Verze dokumentu", c.document_version],
     ["Otisk textu", c.text_hash],
     ["Podmínky", c.terms_url],
-    ["Přijato do Jobi", formatDateTime(c.received_at)],
+    ["Přijato do jobi", formatDateTime(c.received_at)],
     ["Přeneseno na zakázku", formatDateTime(c.transferred_at)],
   ];
   return radky.filter((r): r is [string, string] => typeof r[1] === "string" && r[1].trim() !== "");

@@ -11,7 +11,7 @@ overeno: 2026-12-07
 
 ## Zkušební období
 
-Nový servis má 30 dní zdarma se všemi standardními funkcemi, včetně Jobi Webu, účetních integrací a API. Ve zkušebním období nejsou SMS a souhrnné statistiky za více servisů. Kolik dní zbývá, ukazuje **{{nastaveni:service_subscription}}**. Předplatné vidí a spravuje majitel a správce servisu. Nic se neplatí automaticky – tarif si objednáte sami.
+Nový servis má 30 dní zdarma se všemi standardními funkcemi, včetně jobi Webu, účetních integrací a API. Ve zkušebním období nejsou SMS a souhrnné statistiky za více servisů. Kolik dní zbývá, ukazuje **{{nastaveni:service_subscription}}**. Předplatné vidí a spravuje majitel a správce servisu. Nic se neplatí automaticky – tarif si objednáte sami.
 
 ## Tarify
 

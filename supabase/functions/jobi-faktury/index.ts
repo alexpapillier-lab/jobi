@@ -153,7 +153,7 @@ serve(async (req) => {
               from,
               to: [komu],
               subject: `${nazev} žádá o tarif ${tarifNazev}`,
-              text: `Servis ${nazev} si vybral tarif ${tarifNazev}${pobocky ? `, pobočky navíc: ${pobocky}` : ""}${sms ? `, SMS balíčky: ${sms}` : ""}${ulozeneDoplnky.length ? `, doplňky: ${ulozeneDoplnky.map((d) => NAZVY[d] ?? d).join(", ")}` : ""}, platba ${telo.rocne === true ? "ročně" : "měsíčně"}.${individualni ? `\nPOZOR: servis má individuální cenu ${radek!.cena_mesicne} Kč/měs., ta zůstala. Podle ceníku by to bylo ${cenik} Kč/měs. Přepočet schválíte v Owner → Faktury za Jobi.` : ""}\nFaktury na: ${email || "(e-mail z údajů firmy)"}\nPožádal: ${kdo.user.email ?? kdo.user.id}\n\nVystavte první fakturu v Jobi: Nastavení → Owner → Faktury za Jobi.`,
+              text: `Servis ${nazev} si vybral tarif ${tarifNazev}${pobocky ? `, pobočky navíc: ${pobocky}` : ""}${sms ? `, SMS balíčky: ${sms}` : ""}${ulozeneDoplnky.length ? `, doplňky: ${ulozeneDoplnky.map((d) => NAZVY[d] ?? d).join(", ")}` : ""}, platba ${telo.rocne === true ? "ročně" : "měsíčně"}.${individualni ? `\nPOZOR: servis má individuální cenu ${radek!.cena_mesicne} Kč/měs., ta zůstala. Podle ceníku by to bylo ${cenik} Kč/měs. Přepočet schválíte v Owner → Faktury za jobi.` : ""}\nFaktury na: ${email || "(e-mail z údajů firmy)"}\nPožádal: ${kdo.user.email ?? kdo.user.id}\n\nVystavte první fakturu v jobi: Nastavení → Owner → Faktury za jobi.`,
             }),
           });
         }
@@ -214,14 +214,14 @@ serve(async (req) => {
       const html = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;padding:24px;background:#f8fafc;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0f172a">
 <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:24px">
 <h1 style="font-size:20px;margin:0 0 6px">Faktura ${escapeHtml(f.cislo)}</h1>
-<p style="margin:0 0 18px;color:#475569;font-size:14px">Předplatné Jobi za ${escapeHtml(mesic)} – ${escapeHtml(f.odberatel?.nazev ?? "")}. Fakturu najdete v příloze.</p>
+<p style="margin:0 0 18px;color:#475569;font-size:14px">Předplatné jobi za ${escapeHtml(mesic)} – ${escapeHtml(f.odberatel?.nazev ?? "")}. Fakturu najdete v příloze.</p>
 <table style="border-collapse:collapse;width:100%;font-size:14px;margin-bottom:18px">${radky.map(([k, h]) => `<tr><td style="padding:6px 0;color:#64748b">${escapeHtml(k)}</td><td style="padding:6px 0;text-align:right;font-weight:700">${escapeHtml(h)}</td></tr>`).join("")}</table>
 ${qrGif ? `<div style="text-align:center;margin-bottom:12px"><img src="cid:qr-platba" alt="QR platba" width="180" height="180" style="display:inline-block"><div style="font-size:12px;color:#64748b;margin-top:6px">QR Platba – načtěte v aplikaci banky</div></div>` : ""}
 <p style="margin:18px 0 0;font-size:12px;color:#94a3b8">${escapeHtml(f.dodavatel?.nazev ?? "")}, IČO ${escapeHtml(f.dodavatel?.ico ?? "")} · Nejsem plátce DPH.</p>
 </div></body></html>`;
 
       const text = [
-        `Faktura ${f.cislo} – předplatné Jobi za ${mesic}`,
+        `Faktura ${f.cislo} – předplatné jobi za ${mesic}`,
         "",
         ...radky.map(([k, h]) => `${k}: ${h}`),
         "",
@@ -238,7 +238,7 @@ ${qrGif ? `<div style="text-align:center;margin-bottom:12px"><img src="cid:qr-pl
           from,
           to: [prijemce],
           ...(kopie ? { bcc: [kopie], reply_to: kopie } : {}),
-          subject: `Faktura ${f.cislo} – předplatné Jobi (${mesic})`,
+          subject: `Faktura ${f.cislo} – předplatné jobi (${mesic})`,
           html,
           text,
           attachments,
