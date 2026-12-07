@@ -77,6 +77,11 @@
   <div class="wrap">
     <h1>Nápověda</h1>
     <p class="lead">Návody k&nbsp;tomu, co v&nbsp;jobi budete dělat každý den. U&nbsp;většiny je i&nbsp;interaktivní průvodce přímo v&nbsp;aplikaci.</p>
+    <form role="search" action="/napoveda" method="get" style="margin-top:20px;max-width:640px">
+      <label for="napoveda-hledani" class="mono">Hledat v&nbsp;nápovědě</label>
+      <input id="napoveda-hledani" name="q" type="search" autocomplete="off" placeholder="Např. faktura, tisk, SMS, pozvat kolegu" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:12px 14px;font:inherit;font-size:16px;border:1px solid currentColor;border-radius:10px;background:transparent;color:inherit">
+    </form>
+    <div id="napoveda-vysledky" class="prose" aria-live="polite" style="max-width:640px;margin-top:12px"></div>
   </div>
 </header>
 
@@ -166,6 +171,7 @@
     </div>
   </div>
 </section>
+<script type="module" src="/napoveda/hledani-web.js"></script>
 <script>
 /* Staré odkazy /napoveda#kapitola vedou na nové články. */
 (function () {
