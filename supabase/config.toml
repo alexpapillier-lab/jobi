@@ -518,3 +518,8 @@ verify_jwt = false
 # Automatická fakturace: odeslání fronty faktur a upomínek. Volá ji pg_cron bez uživatelského JWT (tajemství v těle).
 [functions.jobi-fakturace-automat]
 verify_jwt = false
+
+# Odhlášení z marketingových e-mailů (připomínky servisu, E5): zákazník nemá
+# přihlášení, chrání to jednorázový token připomínky. Stránka je na appjobi.com/odhlaseni.
+[functions.email-odhlaseni]
+verify_jwt = false

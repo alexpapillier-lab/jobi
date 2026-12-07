@@ -82,7 +82,9 @@ jobs:
             supabase/functions/_shared/ares.ts \
             supabase/functions/ares-firma/index.ts \
             supabase/functions/_shared/obory.ts \
-            supabase/functions/service-create/index.ts
+            supabase/functions/service-create/index.ts \
+            supabase/functions/_shared/pripominky.ts \
+            supabase/functions/email-odhlaseni/index.ts
 
   # Databáze z migrací na čisto + RLS + izolace servisů, UŽ PŘED MERGEM.
   # Žádné secrets: lokální PostgreSQL 17 v runneru se stuby Supabase
