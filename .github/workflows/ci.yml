@@ -70,7 +70,10 @@ jobs:
             supabase/functions/sms-send/index.ts \
             supabase/functions/sms-provision/index.ts \
             supabase/functions/automations-run/index.ts \
-            supabase/functions/alerts-check/index.ts
+            supabase/functions/alerts-check/index.ts \
+            supabase/functions/_shared/chyby.ts \
+            supabase/functions/statuses-init-defaults/index.ts \
+            supabase/functions/invoice-send-email/index.ts
 
   # Databáze z migrací na čisto + RLS + izolace servisů, UŽ PŘED MERGEM.
   # Žádné secrets: lokální PostgreSQL 17 v runneru se stuby Supabase

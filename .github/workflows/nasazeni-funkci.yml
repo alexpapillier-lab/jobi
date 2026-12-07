@@ -10,9 +10,12 @@ name: Nasazení edge funkcí na produkci
 # v SUPABASE_ACCESS_TOKEN (CLI ji čte samo). verify_jwt se bere ze
 # supabase/config.toml, takže se nasadí přesně to, co je ve větvi.
 #
-# Potřebné secrets (Settings → Secrets and variables → Actions):
-#   SUPABASE_ACCESS_TOKEN   osobní token (Dashboard → Account → Access Tokens);
-#                           je společný se staging-migrace.yml
+# Schválení: job běží v GitHub Environment „produkce“ – po Run workflow čeká,
+# dokud majitel v GitHubu neklikne Review deployments → Approve. Jen z main.
+# Postup a rollback: docs/NASAZENI_A_ROLLBACK.md.
+#
+# Potřebné secrets (prostředí „produkce“, dočasně ještě repozitář):
+#   SUPABASE_ACCESS_TOKEN   osobní token (Dashboard → Account → Access Tokens)
 #
 # Ref produkce není tajný (je i v infra/cloudflare/jobi-api-worker.js),
 # proto je tady natvrdo a ne v secrets – ať se nedá omylem nasadit jinam.
@@ -45,6 +48,10 @@ jobs:
     name: functions deploy na produkci
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Prostředí „produkce“: běh čeká na schválení majitelem (Review deployments)
+    # a smí jen z main. Secrets prostředí vidí jen schválený běh.
+    environment: produkce
+    if: github.ref == 'refs/heads/main'
     steps:
       - name: Kontrola vstupů a secrets
         env:

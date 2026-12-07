@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { zapisChybu } from "../_shared/chyby.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -43,7 +44,7 @@ serve(async (req) => {
     const { data: userRes, error: userErr } = await userClient.auth.getUser();
     if (userErr || !userRes?.user) {
       return new Response(
-        JSON.stringify({ error: "Unauthorized", detail: userErr?.message }),
+        JSON.stringify({ error: "Unauthorized" }),
         { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -83,6 +84,32 @@ serve(async (req) => {
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const adminClient = createClient(supabaseUrl, serviceKey);
 
+    /*
+     * Servis musí existovat. 7. 12. 2026 vrátila funkce 500: aplikace při
+     * startu vzala activeServiceId z localStorage (servis mezitím smazaný,
+     * např. úklidem E2E) dřív, než ho ověřila proti seznamu servisů. Root
+     * owner prošel kontrolou členství, stavy pro neexistující servis
+     * nenašel a insert spadl na cizím klíči. Teď 404 a nic se nevkládá.
+     */
+    const { data: servis, error: servisErr } = await adminClient
+      .from("services")
+      .select("id")
+      .eq("id", serviceId)
+      .maybeSingle();
+    if (servisErr) {
+      await zapisChybu(adminClient, "statuses-init-defaults", "servis", "Nepodařilo se ověřit servis.", { userId, detail: { kod: servisErr.code } });
+      return new Response(
+        JSON.stringify({ error: "Failed to check service" }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+    if (!servis) {
+      return new Response(
+        JSON.stringify({ error: "Service not found" }),
+        { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     // Check if statuses already exist
     const { data: existing, error: checkError } = await adminClient
       .from("service_statuses")
@@ -91,8 +118,9 @@ serve(async (req) => {
       .limit(1);
 
     if (checkError) {
+      await zapisChybu(adminClient, "statuses-init-defaults", "cteni", "Nepodařilo se přečíst stavy servisu.", { serviceId, userId, detail: { kod: checkError.code } });
       return new Response(
-        JSON.stringify({ error: `Failed to check existing statuses: ${checkError.message}` }),
+        JSON.stringify({ error: "Failed to check existing statuses" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -115,14 +143,18 @@ serve(async (req) => {
       order_index: idx,
     }));
 
+    // Dva klienti nad čerstvým servisem (dvě záložky) projdou kontrolou
+    // „už tam jsou?“ oba. Upsert s ignorováním duplicit pak druhému nevrátí
+    // 500 na unikátním klíči (service_id, key), ale prostě nic nevloží.
     const { data: inserted, error: insertError } = await adminClient
       .from("service_statuses")
-      .insert(toInsert)
+      .upsert(toInsert, { onConflict: "service_id,key", ignoreDuplicates: true })
       .select("key, label");
 
     if (insertError) {
+      await zapisChybu(adminClient, "statuses-init-defaults", "vlozeni", "Nepodařilo se založit výchozí stavy.", { serviceId, userId, detail: { kod: insertError.code } });
       return new Response(
-        JSON.stringify({ error: `Failed to create default statuses: ${insertError.message}` }),
+        JSON.stringify({ error: "Failed to create default statuses" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -142,16 +174,10 @@ serve(async (req) => {
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error) {
-    console.error("[statuses-init-defaults] exception", error);
+    console.error("[statuses-init-defaults] exception", error instanceof Error ? error.name : "unknown");
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : "Unknown error" }),
+      JSON.stringify({ error: "Internal error" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }
 });
-
-
-
-
-
-

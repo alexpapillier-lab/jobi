@@ -5,6 +5,7 @@ import { formatujCastku, formatujDatum } from "../_shared/penize.ts";
 import { buildSpayd } from "../_shared/spayd.ts";
 import { resendFetch } from "../_shared/resend.ts";
 import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
+import { zapisChybu } from "../_shared/chyby.ts";
 
 /** PDF z aplikace (base64). Kontroluje se velikost a hlavička %PDF-, nic víc. */
 const MAX_PDF_BAJTU = 8 * 1024 * 1024;
@@ -277,6 +278,7 @@ serve(async (req) => {
     // Send email via Resend
     const resendKey = Deno.env.get("RESEND_API_KEY")?.trim();
     if (!resendKey) {
+      await zapisChybu(svc, "invoice-send-email", "konfigurace", "Chybí RESEND_API_KEY.", { serviceId: service_id, userId });
       return new Response(
         JSON.stringify({ error: "RESEND_API_KEY is not configured in Edge Function secrets" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
@@ -355,7 +357,9 @@ serve(async (req) => {
         .from("invoices")
         .update({ status: "sent", sent_at: new Date().toISOString() })
         .eq("id", invoice_id);
-      if (chybaStavu) console.error("[invoice-send-email] stav faktury:", invoice_id, chybaStavu.message);
+      if (chybaStavu) {
+        await zapisChybu(svc, "invoice-send-email", "stav", "E-mail odešel, stav faktury se neuložil.", { serviceId: service_id, userId, detail: { kod: chybaStavu.code } });
+      }
 
       // Log event
       const { error: chybaUdalosti } = await svc.from("invoice_events").insert({
@@ -379,6 +383,8 @@ serve(async (req) => {
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     } else {
+      // Do error_logs jen HTTP status Resendu – text odpovědi může obsahovat adresu příjemce.
+      await zapisChybu(svc, "invoice-send-email", "resend", "Odeslání faktury e-mailem selhalo.", { serviceId: service_id, userId, detail: { status: resendRes.status } });
       // Log failure
       await svc.from("invoice_events").insert({
         invoice_id,

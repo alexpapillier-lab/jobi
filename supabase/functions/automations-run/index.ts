@@ -46,6 +46,7 @@ import {
 } from "../_shared/recenze.ts";
 import { resendFetch } from "../_shared/resend.ts";
 import { zamceniServisu } from "../_shared/pristup.ts";
+import { zapisChybu } from "../_shared/chyby.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -346,7 +347,12 @@ async function logRun(
 ): Promise<void> {
   if (result === "ok") counters.ran += 1;
   else if (result === "skipped") counters.skipped += 1;
-  else counters.errors += 1;
+  else {
+    counters.errors += 1;
+    // Podrobnosti (často s telefonem nebo e-mailem) zůstávají jen
+    // v automation_runs servisu; do error_logs jde jen to, že to selhalo.
+    await zapisChybu(svc, "automations-run", "akce", "Automatizace selhala (detail v historii automatizací servisu).", { serviceId: rule.service_id });
+  }
 
   const { error } = await svc.from("automation_runs").insert({
     rule_id: rule.id,
@@ -1265,7 +1271,7 @@ async function handleScheduled(svc: SupabaseClient, body: Record<string, unknown
   const secret = typeof body.secret === "string" ? body.secret : "";
   const { data: expected, error: secretErr } = await svc.rpc("automations_cron_secret");
   if (secretErr || typeof expected !== "string" || !expected) {
-    console.error("[automations-run] automations_cron_secret:", secretErr?.message ?? "prázdné");
+    await zapisChybu(svc, "automations-run", "planovac", "Plánovač automatizací nemá tajemství.");
     return json({ error: "Plánovač není nastaven" }, 503);
   }
   if (!secret || !secretsEqual(secret, expected)) return json({ error: "Forbidden" }, 403);
@@ -1277,6 +1283,7 @@ async function handleScheduled(svc: SupabaseClient, body: Record<string, unknown
   try {
     rules = (await loadActiveRules(svc)).filter((r) => r.trigger.type === "status_age" || r.trigger.type === "event");
   } catch (e) {
+    await zapisChybu(svc, "automations-run", "pravidla", "Pravidla automatizací se nepodařilo načíst.");
     return json({ error: errMsg(e) }, 500);
   }
 
@@ -1294,7 +1301,7 @@ async function handleScheduled(svc: SupabaseClient, body: Record<string, unknown
       ctx = await loadServiceCtx(svc, serviceId);
       ctxCache.set(serviceId, ctx);
     } catch (e) {
-      console.error(`[automations-run] kontext servisu ${serviceId}:`, errMsg(e));
+      await zapisChybu(svc, "automations-run", "kontext", "Kontext servisu pro automatizace se nepodařilo načíst.", { serviceId });
       counters.errors += 1;
       continue;
     }
@@ -1322,7 +1329,7 @@ async function handleScheduled(svc: SupabaseClient, body: Record<string, unknown
   try {
     await runSchedule(svc, ctxCache, now, counters);
   } catch (e) {
-    console.error("[automations-run] fronta automation_schedule:", errMsg(e));
+    await zapisChybu(svc, "automations-run", "fronta", "Fronta naplánovaných akcí selhala.");
     counters.errors += 1;
   }
 
@@ -1416,7 +1423,11 @@ serve(async (req) => {
     if (body.mode === "scheduled") return await handleScheduled(svc, body);
     return await handleImmediate(req, svc, body);
   } catch (e) {
-    console.error("[automations-run]", e);
+    await zapisChybu(
+      createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!),
+      "automations-run", "vyjimka", "Neočekávaná chyba automatizací.",
+      { detail: { kod: e instanceof Error ? e.name : undefined } },
+    );
     return json({ error: "Internal error", detail: errMsg(e) }, 500);
   }
 });

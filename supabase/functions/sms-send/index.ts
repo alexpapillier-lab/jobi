@@ -8,6 +8,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { SMS_MAX_BODY_LENGTH, dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, segmentu, textProSms, vazbaProOdeslani, HLASKA_ODHLASENO, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
 import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
+import { zapisChybu } from "../_shared/chyby.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -135,6 +136,7 @@ serve(async (req) => {
     const accountSid = Deno.env.get("TWILIO_ACCOUNT_SID");
     const authToken = Deno.env.get("TWILIO_AUTH_TOKEN");
     if (!accountSid || !authToken) {
+      await zapisChybu(svc, "sms-send", "konfigurace", "Chybí přístup k Twiliu (secrets).", { serviceId, userId: userRes.user.id });
       return new Response(
         JSON.stringify({ error: "SMS not configured" }),
         { status: 503, headers: jsonHeaders }
@@ -158,7 +160,7 @@ serve(async (req) => {
     const rezervace = await rezervujSms(svc as unknown as SmsKlient & SmsRpc, serviceId, potreba, klic, "chat");
     if (rezervace.vysledek === "chyba") {
       // Rozbité počítadlo neznamená „posílej“ (fail closed).
-      console.error("[sms-send] rezervace kvóty:", serviceId, rezervace.chyba);
+      await zapisChybu(svc, "sms-send", "rezervace", "Rezervace balíčku SMS selhala.", { serviceId, userId: userRes.user.id });
       return new Response(
         JSON.stringify({ error: "Zprávu teď nejde odeslat: nepodařilo se ověřit balíček SMS. Zkuste to prosím za chvíli." }),
         { status: 503, headers: jsonHeaders },
@@ -199,6 +201,9 @@ serve(async (req) => {
     const zamitnuti = odmitnutiVazbou(vazba);
     if (zamitnuti) {
       await dokonciRezervaciSms(svc, rezervaceId, "uvolneno", null, `Vazba čísla: ${zamitnuti.code}`);
+      if (zamitnuti.status >= 500) {
+        await zapisChybu(svc, "sms-send", "vazba", "Ověření vazby sdíleného čísla selhalo.", { serviceId, userId: userRes.user.id, detail: { status: zamitnuti.status } });
+      }
       return new Response(JSON.stringify({ error: zamitnuti.error, code: zamitnuti.code }), { status: zamitnuti.status, headers: jsonHeaders });
     }
 
@@ -239,6 +244,7 @@ serve(async (req) => {
         // Nic neodešlo – kvóta se vrací, nová vazba se ruší.
         await dokonciRezervaciSms(svc, rezervaceId, "uvolneno", null, "Konverzaci se nepodařilo založit.");
         await poOdmitnutiTwilia(svc as unknown as SmsRpc, serviceId, phoneRow.twilio_number, to, vazba, null);
+        await zapisChybu(svc, "sms-send", "konverzace", "Konverzaci se nepodařilo založit.", { serviceId, userId: userRes.user.id, detail: { kod: insertConvErr?.code } });
         return new Response(
           JSON.stringify({ error: "Failed to create conversation", detail: insertConvErr?.message }),
           { status: 500, headers: jsonHeaders }
@@ -252,6 +258,7 @@ serve(async (req) => {
     if (odeslani.vysledek === "nejiste") {
       // Zpráva mohla odejít: kvóta zůstává započítaná a stejný klíč ji znovu nepošle.
       await dokonciRezervaciSms(svc, rezervaceId, "nejiste", null, odeslani.chyba);
+      await zapisChybu(svc, "sms-send", "twilio_nejiste", "Twilio neodpověděl včas.", { serviceId, userId: userRes.user.id });
       return new Response(
         JSON.stringify({ error: "Twilio neodpověděl včas. Zpráva možná odešla – neposílejte ji hned znovu, zkontrolujte chat.", detail: odeslani.chyba, uncertain: true }),
         { status: 504, headers: jsonHeaders },
@@ -273,6 +280,8 @@ serve(async (req) => {
           { status: 400, headers: jsonHeaders }
         );
       }
+      // Odhlášení (409) a neplatné číslo (400) jsou běžný provoz, tohle už ne.
+      await zapisChybu(svc, "sms-send", "twilio", "Twilio zprávu odmítl.", { serviceId, userId: userRes.user.id, detail: { status: odeslani.httpStatus, kod: typeof code === "number" ? code : undefined } });
       const detail = odeslani.zprava;
       let detailWithHint = detail;
       if (String(more).includes("current combination") && (String(more).includes("To") || String(more).includes("From"))) {
@@ -309,6 +318,7 @@ serve(async (req) => {
       .single();
 
     if (msgErr) {
+      await zapisChybu(svc, "sms-send", "ulozeni", "SMS odešla, ale neuložila se do chatu.", { serviceId, userId: userRes.user.id, detail: { kod: msgErr.code } });
       return new Response(
         JSON.stringify({
           error: "Message sent but failed to save locally",
@@ -328,6 +338,11 @@ serve(async (req) => {
       { status: 200, headers: jsonHeaders }
     );
   } catch (e) {
+    await zapisChybu(
+      createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!),
+      "sms-send", "vyjimka", "Neočekávaná chyba při odesílání SMS.",
+      { detail: { kod: e instanceof Error ? e.name : undefined } },
+    );
     return new Response(
       JSON.stringify({ error: "Internal error", detail: String(e) }),
       { status: 500, headers: jsonHeaders }
