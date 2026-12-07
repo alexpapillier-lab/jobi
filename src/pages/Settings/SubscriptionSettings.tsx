@@ -15,6 +15,7 @@ import {
   doporuceniTarifu,
   normalizujDoplnky,
   rozpisCeny,
+  tarif as tarifCeniku,
   usporaRocne,
   type DoplnekKod,
 } from "../../lib/cenik";
@@ -185,7 +186,7 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
               {trialEndsAt && (
                 <Radek popisek={maPredplatne ? "Zaplaceno do" : "Zkušební období do"} hodnota={new Date(trialEndsAt).toLocaleDateString("cs-CZ")} />
               )}
-              <Radek popisek="Pobočky" hodnota={pobocek === null ? "bez omezení" : String(pobocek)} />
+              <Radek popisek="Pobočky" hodnota={!has("branches") ? "1" : pobocek === null ? "bez omezení" : String(pobocek)} />
               {has("sms") && (
                 <Radek popisek="SMS za měsíc" hodnota={smsStrop === null ? "bez omezení" : `${smsStrop} zpráv`} />
               )}
@@ -292,7 +293,7 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
                         <span style={{ fontWeight: 600, fontSize: "var(--text-xs)", color: "var(--muted)" }}>{rocne ? " / rok" : " / měsíc"}</span>
                       </div>
                     </div>
-                    <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", lineHeight: 1.5 }}>{t.popis}</div>
+                    <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", lineHeight: 1.5 }}>{tarifCeniku(t.tier)?.proKoho ?? t.popis}</div>
                     <div style={{ display: "grid", gap: 4 }}>
                       {FUNKCE_TARIFU[t.tier].map((f) => (
                         <div key={f} style={{ display: "flex", gap: 6, alignItems: "flex-start", fontSize: "var(--text-xs)", color: "var(--text)" }}>

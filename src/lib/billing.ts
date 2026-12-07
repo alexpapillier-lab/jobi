@@ -153,7 +153,7 @@ export const TARIFY: TarifInfo[] = [
   {
     tier: "starter",
     label: "Starter",
-    popis: "Pro jednoho člověka a jednu provozovnu – pořádek v zakázkách a fakturách. Víc lidí v týmu má Business.",
+    popis: "Pro samostatné techniky",
     modules: ZAKLAD,
     branchesIncluded: 1,
     smsIncluded: 0,
@@ -162,7 +162,7 @@ export const TARIFY: TarifInfo[] = [
   {
     tier: "business",
     label: "Business",
-    popis: "Pro servis, který posílá zákazníkům SMS a účtuje přes iDoklad nebo Fakturoid.",
+    popis: "Pro servisní týmy",
     modules: BUSINESS,
     branchesIncluded: 1,
     smsIncluded: 300,
@@ -171,7 +171,7 @@ export const TARIFY: TarifInfo[] = [
   {
     tier: "enterprise",
     label: "Enterprise",
-    popis: "Pro víc poboček, veřejné API a přehled přes všechny servisy dohromady.",
+    popis: "Pro servisní sítě a pokročilé integrace",
     modules: ENTERPRISE,
     branchesIncluded: 2,
     smsIncluded: 600,
