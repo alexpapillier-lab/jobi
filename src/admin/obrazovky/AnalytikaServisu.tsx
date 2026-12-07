@@ -142,7 +142,7 @@ function Obsah({ id, s, data, a, obdobi, metrika, cesta, ted, otevrena, setOtevr
             : signaly.map((g) => (
               <div key={g.id} className="ow-row" style={{ alignItems: "flex-start", paddingTop: 10, paddingBottom: 10 }}>
                 <span className="ow-tecka" data-ton={g.vaha === "info" ? "klid" : g.vaha} style={{ marginTop: 5 }} />
-                <span className="ow-row-text" title={`Pravidlo: ${g.pravidlo}`}><b>{g.nazev}</b><small>{NAZEV_OBLASTI[g.oblast]} · {g.duvod}</small></span>
+                <span className="ow-row-text" data-zalom title={`Pravidlo: ${g.pravidlo}`}><b>{g.nazev}</b><small>{NAZEV_OBLASTI[g.oblast]} · {g.duvod}</small></span>
                 {g.akce && <a className="ow-btn" href={g.akce.href}>{g.akce.text}</a>}
               </div>
             ))}
@@ -154,22 +154,23 @@ function Obsah({ id, s, data, a, obdobi, metrika, cesta, ted, otevrena, setOtevr
           {nacitam ? <div style={{ padding: 14 }}><Skelet sirka={480} /></div> : (
             <div className="ow-tabulka-obal" style={{ border: 0, borderRadius: 0 }}>
               <table className="ow-tabulka" data-husta>
-                <thead><tr><th>Funkce</th><th>Nárok</th><th>Zapnuto</th><th>Nastavení</th><th className="ow-vpravo">Použití</th><th>Naposledy</th><th>Stav</th></tr></thead>
+                <thead><tr><th>Funkce</th><th data-desktop>Nárok</th><th data-desktop>Zapnuto</th><th data-desktop>Nastavení</th><th className="ow-vpravo">Použití</th><th data-desktop>Naposledy</th><th>Stav</th></tr></thead>
                 <tbody>
                   {a!.funkce.map((f) => (
                     <Fragment key={f.funkce.id}>
                       <tr onClick={() => setOtevrena(otevrena === f.funkce.id ? null : f.funkce.id)} aria-expanded={otevrena === f.funkce.id}>
-                        <td className="ow-nazev">{f.funkce.nazev}<span className="ow-dim" style={{ marginLeft: 8, fontWeight: 400 }}>{f.funkce.skupina}</span></td>
-                        <td>{f.narok === null ? <span className="ow-dim">základ</span> : ano(f.narok)}</td>
-                        <td>{f.funkce.aktivace ? ano(f.aktivni) : <span className="ow-dim">–</span>}</td>
-                        <td>{f.funkce.konfigurace ? ano(f.nastaveno) : <span className="ow-dim">–</span>}</td>
+                        <td className="ow-nazev">{f.funkce.nazev}<span className="ow-dim" data-desktop style={{ marginLeft: 8, fontWeight: 400 }}>{f.funkce.skupina}</span></td>
+                        <td data-desktop>{f.narok === null ? <span className="ow-dim">základ</span> : ano(f.narok)}</td>
+                        <td data-desktop>{f.funkce.aktivace ? ano(f.aktivni) : <span className="ow-dim">–</span>}</td>
+                        <td data-desktop>{f.funkce.konfigurace ? ano(f.nastaveno) : <span className="ow-dim">–</span>}</td>
                         <td className="ow-vpravo"><Pouziti f={f} /></td>
-                        <td>{f.pouziti && "posledni" in f.pouziti && f.pouziti.posledni ? predCasem(f.pouziti.posledni, ted) : f.pouziti && "pocet" in f.pouziti ? <span className="ow-dim">nikdy</span> : <Neni />}</td>
+                        <td data-desktop>{f.pouziti && "posledni" in f.pouziti && f.pouziti.posledni ? predCasem(f.pouziti.posledni, ted) : f.pouziti && "pocet" in f.pouziti ? <span className="ow-dim">nikdy</span> : <Neni />}</td>
                         <td><Stav ton={TON_STAVU[f.stav]}>{NAZEV_STAVU[f.stav]}</Stav></td>
                       </tr>
                       {otevrena === f.funkce.id && (
                         <tr className="ow-rozbaleno"><td colSpan={7}>
                           <dl className="ow-fakta">
+                            <div><dt>Nárok · zapnuto · nastaveno</dt><dd>{f.narok === null ? "v základu" : f.narok ? "nárok má" : "bez nároku"} · {f.funkce.aktivace ? (f.aktivni === null ? "nevíme" : f.aktivni ? "zapnuto" : "vypnuto") : "nezapíná se"} · {f.funkce.konfigurace ? (f.nastaveno === null ? "nevíme" : f.nastaveno ? "nastaveno" : "nenastaveno") : "bez nastavení"}</dd></div>
                             <div><dt>Jednotka použití</dt><dd>{f.funkce.mira.definice}</dd></div>
                             <div><dt>Zdroj</dt><dd className="ow-mono">{f.funkce.mira.tabulka}.{f.funkce.mira.cas}</dd></div>
                             {f.funkce.aktivace && <div><dt>Zapnuto znamená</dt><dd>{f.funkce.aktivace.popis}</dd></div>}

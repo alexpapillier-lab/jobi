@@ -60,7 +60,7 @@ export function Live({ cesta, souhrny }: { cesta: Cesta; souhrny: SouhrnServisu[
         <button type="button" className="ow-btn" onClick={live.obnov} disabled={live.nacitam}>{live.nacitam ? "Načítám…" : "Obnovit"}</button>
       </div>
 
-      <div className="ow-tabs" role="group" aria-label="Typ události" style={{ marginBottom: 12 }}>
+      <div className="ow-tabs" data-zalom role="group" aria-label="Typ události" style={{ marginBottom: 12 }}>
         <button type="button" className="ow-tab" aria-pressed={!typ} onClick={() => nastavParametry(cesta, { typ: null })}>Vše <span className="ow-tab-pocet">{cislo(viditelne.length)}</span></button>
         {TYPY.filter((t) => pocty.get(t)).map((t) => (
           <button key={t} type="button" className="ow-tab" aria-pressed={typ === t} onClick={() => nastavParametry(cesta, { typ: t })}>{NAZEV_UDALOSTI[t]} <span className="ow-tab-pocet">{cislo(pocty.get(t) ?? 0)}</span></button>

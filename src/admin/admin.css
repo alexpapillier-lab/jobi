@@ -337,3 +337,19 @@ a.ow-row:hover { background: var(--ow-hover); }
 .ow-row-text[data-radek] b { flex: none; }
 .ow-row-text[data-radek] small { flex: 1; min-width: 0; }
 .ow-row[data-husty] { min-height: 36px; }
+/* Signály a doporučení: celý text, žádné ořezání důvodu. */
+.ow-row-text[data-zalom] b, .ow-row-text[data-zalom] small { white-space: normal; overflow: visible; }
+.ow-row-text[data-zalom] small { margin-top: 2px; line-height: 1.4; }
+/* Filtr typů v Live: na širokém displeji se zalomí, nic se neschová za okraj. */
+@media (min-width: 761px) { .ow-tabs[data-zalom] { flex-wrap: wrap; overflow: visible; } }
+@media (max-width: 760px) {
+  /* Na telefonu jen podstatné sloupce; zbytek je v rozbaleném řádku. */
+  .ow-tabulka [data-desktop] { display: none; }
+  .ow-box-hlava { height: auto; min-height: 38px; flex-wrap: wrap; row-gap: 2px; padding-top: 8px; padding-bottom: 8px; }
+  .ow-box-hlava span { font-size: 12px; }
+}
+@media (max-width: 760px) {
+  .ow-tabulka[data-husta] td { padding: 6px 8px; white-space: normal; }
+  .ow-tabulka[data-husta] td .ow-stav { white-space: normal; }
+}
+@media (max-width: 760px) { .ow-tabulka[data-husta] th { white-space: normal; line-height: 1.25; padding: 6px 8px; height: auto; } }

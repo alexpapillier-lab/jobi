@@ -98,8 +98,8 @@ zkreslených hodnot.
 
 | Ukazatel | Definice | Zdroj | Období |
 |---|---|---|---|
-| Poslední doložená aktivita | nejnovější z: založená/dokončená zakázka, úkon v historii zakázky (ne majitel Jobi) | `tickets`, `ticket_history` | celá historie |
-| Aktivní dny | dny (Praha) s aspoň jednou založenou zakázkou | `tickets.created_at` | zvolené |
+| Poslední doložená aktivita | nejnovější z: úkon v historii zakázek (ne majitel Jobi), založená/dokončená zakázka, použití funkce | `ticket_history`, `tickets`, tabulky funkcí | celá historie |
+| Aktivní dny | dny (Praha) s aspoň jedním úkonem v historii zakázek, bez úkonů majitele Jobi | `ticket_history.created_at` | zvolené |
 | Založené / dokončené | počet zakázek s časem založení / dokončení v období | `tickets.created_at` / `completed_at` | zvolené + předchozí stejně dlouhé |
 | Aktivní členové | různí autoři úkonů v historii zakázek (bez majitele Jobi) | `ticket_history.changed_by` | zvolené |
 | Týden / měsíc | posledních 7 (30) dní proti předchozím 7 (30) | `tickets` | 7 a 30 dní |
@@ -116,21 +116,21 @@ nesčítají ani nepřevádějí na procenta.
 | Zakázky | základ | – | `tickets.created_at` (zakázka), navíc dokončené |
 | Zákaznický portál | základ | – | `ticket_portal_events` typ `opened` (otevření), navíc schválení, podpisy |
 | SMS | `sms` | číslo servisu, automatizace | `sms_messages` odchozí přes `sms_conversations` (odeslaná SMS) |
-| Recenze | modul | – | `zadosti_o_recenzi.odeslano_at` |
-| Sklad | `sklad` | aspoň 1 produkt | `inventory_reservations` (rezervace dílu), navíc objednávky |
-| Pobočky | `pobocky` | aspoň 2 pobočky | `ticket_shipments` (přesun) |
+| Recenze | základ | – | `zadosti_o_recenzi.odeslano_at` |
+| Sklad | základ | aspoň 1 produkt | `inventory_reservations` (rezervace dílu), navíc objednávky |
+| Pobočky | `branches` | aspoň 2 pobočky | `ticket_shipments` (přesun) |
 | Reklamace | základ | – | `warranty_claims` |
-| Tým | základ | – | `ticket_work_sessions.started_at` (měření času); **týmový chat se záměrně neměří** (RLS ho majiteli neukazuje celý) |
-| Automatizace | modul | pravidla | `automation_runs.ran_at` |
-| Dokumenty | základ | – | `ticket_documents.updated_at` |
-| PDF reporty | modul | nastavený report | `statistiky_report_odeslani` ok |
-| DPD | `dpd` | nastavení DPD | `ticket_shipment_dpd` mimo testovací |
-| Rezervace termínů | `rezervace` | zapnuto v nastavení | `bookings` |
-| Webový formulář | modul | – | `web_objednavky` |
-| API | `api` | aspoň 1 token | `api_read_hits.minuta` (minuta s voláním, ne počet volání) |
-| Faktury | `faktury` | IČO | `invoices` kind invoice mimo koncepty a smazané |
-| Účetnictví | `ucetnictvi` | integrace | `invoices.exported_at` |
-| Pokladna | `pokladna` | zapnuto v nastavení | `pokladna_pohyby` |
+| Týmové funkce | `tym` | – | `ticket_work_sessions.started_at` (měření času); **týmový chat se záměrně neměří** (RLS ho majiteli neukazuje celý) |
+| Automatizace | základ | pravidla | `automation_runs.ran_at` |
+| PDF doklady | základ | – | `ticket_documents.updated_at` |
+| Automatické PDF reporty | `pdf_reporty` | nastavený report | `statistiky_report_odeslani` ok |
+| Přeprava DPD | základ | nastavení DPD | `ticket_shipment_dpd` mimo testovací |
+| Online rezervace | základ | zapnuto v nastavení | `bookings` |
+| Jobi Web – formulář | `web_formulare` | – | `web_objednavky` |
+| Veřejné API | `api_catalog` nebo `api_inventory` | aspoň 1 token | `api_read_hits.minuta` (minuta s voláním, ne počet volání) |
+| Faktury | `invoices` | IČO | `invoices` kind invoice mimo koncepty a smazané |
+| Napojení na účetnictví | `accounting` | integrace | `invoices.exported_at` |
+| Pokladna | základ | zapnuto v nastavení | `pokladna_pohyby` |
 
 Stavy: **používá** (doložené použití v období) · **bez nároku** · **vypnuto** ·
 **nedokončené nastavení** · **bez použití v období** · **nevíme** (data se

@@ -121,7 +121,7 @@ function Souhrn({ id, s, data, kontext }: { id: string; s: SouhrnServisu; data: 
           {signaly.slice(0, 4).map((g) => (
             <div key={g.id} className="ow-row">
               <span className="ow-tecka" data-ton={g.vaha === "info" ? "klid" : g.vaha} />
-              <span className="ow-row-text" title={`Pravidlo: ${g.pravidlo}`}><b>{g.nazev}</b><small>{g.duvod}</small></span>
+              <span className="ow-row-text" data-zalom title={`Pravidlo: ${g.pravidlo}`}><b>{g.nazev}</b><small>{g.duvod}</small></span>
               <a className="ow-btn" href={g.akce!.href}>{g.akce!.text}</a>
             </div>
           ))}

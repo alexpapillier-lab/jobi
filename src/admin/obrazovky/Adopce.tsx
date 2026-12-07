@@ -69,25 +69,25 @@ export function Adopce({ cesta, souhrny, data, kontext }: { cesta: Cesta; souhrn
         <table className="ow-tabulka" data-husta>
           <thead><tr>
             <th>Funkce</th>
-            <th className="ow-vpravo" title="Servisy s platným nárokem (u funkcí v základu prázdné)">Nárok</th>
-            <th className="ow-vpravo" title="Funkce je u servisu zapnutá (jen kde se zapíná)">Zapnuto</th>
+            <th className="ow-vpravo" data-desktop title="Servisy s platným nárokem (u funkcí v základu prázdné)">Nárok</th>
+            <th className="ow-vpravo" data-desktop title="Funkce je u servisu zapnutá (jen kde se zapíná)">Zapnuto</th>
             <th className="ow-vpravo" title="Servisy s doloženým použitím v období">Používá</th>
             <th className="ow-vpravo" title="Má nárok i zapnuto, ale v období ji nepoužil">Zapnuto, nepoužívá</th>
             <th className="ow-vpravo" title="Zapnuto nebo zaplaceno, chybí nastavení">Nedokončené</th>
-            <th className="ow-vpravo">Použití celkem</th>
+            <th className="ow-vpravo" data-desktop>Použití celkem</th>
           </tr></thead>
           <tbody>
             {a.chyba ? <tr style={{ cursor: "default" }}><td colSpan={7}><Prazdno nadpis="Využití se nepodařilo načíst">{a.chyba}</Prazdno></td></tr>
               : !souhrnFunkci ? Array.from({ length: 8 }, (_, i) => <tr key={i} style={{ cursor: "default" }}><td><Skelet sirka={140} /></td>{Array.from({ length: 6 }, (_, j) => <td key={j} className="ow-vpravo"><Skelet sirka={28} /></td>)}</tr>)
               : souhrnFunkci.map((r) => (
                 <tr key={r.fn.id} aria-selected={vybrana === r.fn.id} onClick={() => vyber(r.fn.id, null)}>
-                  <td className="ow-nazev">{r.fn.nazev}<span className="ow-dim" style={{ marginLeft: 8, fontWeight: 400 }}>{r.fn.skupina}</span></td>
-                  <td className="ow-vpravo">{r.narok === null ? <span className="ow-dim">základ</span> : cislo(r.narok)}</td>
-                  <td className="ow-vpravo">{r.zapnuto === null ? <span className="ow-dim">–</span> : cislo(r.zapnuto)}</td>
+                  <td className="ow-nazev">{r.fn.nazev}<span className="ow-dim" data-desktop style={{ marginLeft: 8, fontWeight: 400 }}>{r.fn.skupina}</span></td>
+                  <td className="ow-vpravo" data-desktop>{r.narok === null ? <span className="ow-dim">základ</span> : cislo(r.narok)}</td>
+                  <td className="ow-vpravo" data-desktop>{r.zapnuto === null ? <span className="ow-dim">–</span> : cislo(r.zapnuto)}</td>
                   <td className="ow-vpravo" onClick={(e) => e.stopPropagation()}>{r.neuplne ? <Neni proc="Nutná serverová agregace" /> : <Bunka n={r.pouziva} funkce={r.fn.id} f="pouziva" />}</td>
                   <td className="ow-vpravo" onClick={(e) => e.stopPropagation()}>{r.neuplne ? <Neni proc="Nutná serverová agregace" /> : <Bunka n={r.nepouziva} funkce={r.fn.id} f="aktivni_nepouziva" />}</td>
                   <td className="ow-vpravo" onClick={(e) => e.stopPropagation()}><Bunka n={r.nenastaveno} funkce={r.fn.id} f="nenastaveno" /></td>
-                  <td className="ow-vpravo ow-num">{r.neuplne ? <Neni proc="Nutná serverová agregace" /> : <>{cislo(r.celkem)} <span className="ow-dim">{tvar(r.celkem, r.fn.mira.jednotka)}</span></>}</td>
+                  <td className="ow-vpravo ow-num" data-desktop>{r.neuplne ? <Neni proc="Nutná serverová agregace" /> : <>{cislo(r.celkem)} <span className="ow-dim">{tvar(r.celkem, r.fn.mira.jednotka)}</span></>}</td>
                 </tr>
               ))}
           </tbody>
