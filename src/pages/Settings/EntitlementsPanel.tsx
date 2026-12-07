@@ -76,6 +76,12 @@ const MODULE_LABELS: Record<string, string> = {
   consolidated: "Konsolidované statistiky",
   motiv_zl: "Motiv ZL (vzhled Zakázkového listu)",
   members: "Limit členů",
+  web_formulare: "Jobi Web – formulář",
+  web_cenik: "Jobi Web – ceník na webu",
+  rezervace_ceny: "Jobi Web – rezervace s cenou",
+  tym: "Týmové funkce (chat, odměny, PIN, oprávnění)",
+  vice_ico: "Více IČO",
+  pdf_reporty: "Automatické PDF reporty",
 };
 
 /** Popisek jednotky u modulů prodávaných po kusech. */
@@ -125,7 +131,7 @@ export function EntitlementsPanel({ services }: { services: Service[] }) {
     try {
       const data = await callManage({ action: "list" });
       setRows(data.entitlements ?? []);
-      setModules(data.modules ?? ["access", "sms", "invoices", "api_catalog", "api_inventory", "branches", "accounting", "consolidated", "motiv_zl", "members"]);
+      setModules(data.modules ?? ["access", "sms", "invoices", "api_catalog", "api_inventory", "branches", "accounting", "consolidated", "motiv_zl", "members", "web_formulare", "web_cenik", "rezervace_ceny", "tym", "vice_ico", "pdf_reporty"]);
       setQuotaModules(data.quotaModules ?? ["branches"]);
       setBranchCounts(data.branchCounts ?? {});
       setMemberCounts(data.memberCounts ?? {});

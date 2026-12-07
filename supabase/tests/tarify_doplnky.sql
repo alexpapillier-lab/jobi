@@ -71,8 +71,10 @@ select testy.rovno(2490::numeric, public.jobi_predplatne_cena('enterprise', 0, 0
 select testy.rovno(590::numeric, public.jobi_predplatne_cena('starter', 0, 0, array['api']), '1 Starter: API se nedokupuje, neúčtuje se');
 select testy.rovno(590::numeric, public.jobi_predplatne_cena('starter', 3, 0), '1 Starter: pobočky navíc nejdou');
 select testy.rovno(590::numeric, public.jobi_predplatne_cena('starter', 0, 0, array['web'], array['web']), '1 doplněk zdarma se neúčtuje');
-select testy.rovno((1490 + 2 * 490 + 3 * 199 + 490)::numeric, public.jobi_predplatne_cena('business', 2, 3, array['api', 'api']), '1 Business + 2 pobočky + 3× SMS + API');
-select testy.rovno(2490::numeric + 199, public.jobi_predplatne_cena('enterprise', 0, 1), '1 Enterprise + 100 SMS');
+select testy.rovno((1490 + 2 * 490 + 3 * 249 + 490)::numeric, public.jobi_predplatne_cena('business', 2, 3, array['api', 'api']), '1 Business + 2 pobočky + 3× SMS + API');
+select testy.rovno(2490::numeric + 249, public.jobi_predplatne_cena('enterprise', 0, 1), '1 Enterprise + 100 SMS');
+select testy.rovno(839::numeric, public.jobi_predplatne_cena('starter', 0, 1), '1 Starter + 100 SMS: 839');
+select testy.rovno(8558::numeric, public.jobi_cena_rocni(839::numeric), '1 Starter + 100 SMS ročně: 8558');
 select testy.rovno(public.jobi_tarif_cena('business', 1, 1), public.jobi_predplatne_cena('business', 1, 1), '1 původní jobi_tarif_cena = tarif bez doplňků');
 -- Roční sleva 15 % i z příplatků, zaokrouhluje se až součet.
 select testy.rovno(6018::numeric, public.jobi_cena_rocni(590), '1 roční Starter 6018');
@@ -141,7 +143,7 @@ select testy.ma_selhat($$select public.jobi_predplatne_pozadat('70000000-0000-00
 select public.jobi_predplatne_pozadat('70000000-0000-0000-0000-000000000002', 'starter', null, 0, 1, true);
 reset role;
 select testy.rovno(array['ucetni', 'web'], (select doplnky from public.platby_nastaveni where service_id = '70000000-0000-0000-0000-000000000002'), '4 starší klient bez doplňků: doplňky zůstaly');
-select testy.rovno(988::numeric + 199, (select cena_mesicne from public.platby_nastaveni where service_id = '70000000-0000-0000-0000-000000000002'), '4 + SMS balíček přepočítal cenu');
+select testy.rovno(988::numeric + 249, (select cena_mesicne from public.platby_nastaveni where service_id = '70000000-0000-0000-0000-000000000002'), '4 + SMS balíček přepočítal cenu');
 -- Individuální cena majitele zůstává, dokud se nezmění tarif nebo doplňky.
 update public.platby_nastaveni set cena_mesicne = 700 where service_id = '70000000-0000-0000-0000-000000000002';
 set local role authenticated;

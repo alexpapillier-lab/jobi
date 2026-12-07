@@ -35,7 +35,7 @@ export const TARIFY: Tarif[] = [
 ];
 
 export const CENA_POBOCKY = 490;
-export const CENA_SMS_BALICKU = 199;
+export const CENA_SMS_BALICKU = 249;
 export const SMS_V_BALICKU = 100;
 export const MAX_POBOCEK_NAVIC = 50;
 export const MAX_SMS_BALICKU = 20;

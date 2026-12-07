@@ -21,7 +21,7 @@
       { "kod": "api", "nazev": "API a webhooky", "cena": 490, "dokoupitK": ["business"], "vCene": ["enterprise"] }
     ],
     "cenaPobocky": 490,
-    "cenaSmsBalicku": 199,
+    "cenaSmsBalicku": 249,
     "smsVBalicku": 100,
     "slevaRocniPct": 15
   };

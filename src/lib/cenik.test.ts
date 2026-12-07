@@ -36,8 +36,9 @@ const SCENARE: Array<[string, Predplatne, number]> = [
   ["Enterprise + všechny doplňky (v ceně)", { tarif: "enterprise", doplnky: ["web", "ucetni", "api"] }, 2490],
   ["Starter + API (nelze)", { tarif: "starter", doplnky: ["api"] }, 590],
   ["Starter + pobočky (nelze)", { tarif: "starter", pobocky: 3 }, 590],
-  ["Business + 2 pobočky + 3× SMS + API", { tarif: "business", pobocky: 2, sms: 3, doplnky: ["api", "api"] }, 1490 + 980 + 597 + 490],
-  ["Enterprise + 100 SMS", { tarif: "enterprise", sms: 1 }, 2689],
+  ["Business + 2 pobočky + 3× SMS + API", { tarif: "business", pobocky: 2, sms: 3, doplnky: ["api", "api"] }, 1490 + 980 + 747 + 490],
+  ["Enterprise + 100 SMS", { tarif: "enterprise", sms: 1 }, 2739],
+  ["Starter + 100 SMS", { tarif: "starter", sms: 1 }, 839],
 ];
 
 describe("ceník: zadané scénáře", () => {
@@ -53,6 +54,21 @@ describe("ceník: zadané scénáře", () => {
     expect(cenaRocni(1980)).toBe(20196);
     expect(cenaRocni(2490)).toBe(25398);
     expect(usporaRocne(1490)).toBe(2682);
+  });
+
+  it("balíček 100 SMS segmentů stojí 249 Kč, v ceně zůstává 300 (Business) a 600 (Enterprise)", () => {
+    expect(CENA_SMS_BALICKU).toBe(249);
+    expect(SMS_V_BALICKU).toBe(100);
+    expect(TARIFY.map((t) => t.smsVCene)).toEqual([0, 300, 600]);
+    expect(cenaRocni(839)).toBe(8558);
+    expect(cenaRocni(2739)).toBe(27938);
+  });
+
+  it("migrace nepřepočítává uložené ceny servisů (individuální podmínky zůstávají)", () => {
+    const sql = readFileSync(join(koren, "supabase", "migrations", "20261210100000_tarify_doplnky.sql"), "utf8");
+    // Jediný zápis do platby_nastaveni je uvnitř jobi_faktura_vystav (smaže žádost), cenu nemění nic.
+    const zapisy = [...sql.matchAll(/update\s+public\.platby_nastaveni\s+set\s+([^;]*);/gi)].map((m) => m[1]);
+    expect(zapisy.every((z) => /^zadost_at = null/.test(z))).toBe(true);
   });
 
   it("doplněk zdarma dává nárok, ale neúčtuje se", () => {
@@ -109,7 +125,7 @@ describe("doporučení vyššího tarifu", () => {
     const d = doporuceniTarifu({ tarif: "starter", doplnky: ["web", "ucetni"], sms: 3 });
     expect(d?.tarif).toBe("business");
     expect(d?.mesicne).toBe(1490);
-    expect(d?.soucasne).toBe(590 + 398 + 597);
+    expect(d?.soucasne).toBe(590 + 398 + 747);
   });
   it("Business s API a pobočkami: Enterprise vyjde levněji", () => {
     const d = doporuceniTarifu({ tarif: "business", doplnky: ["api"], pobocky: 1, sms: 3 });

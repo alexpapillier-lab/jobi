@@ -11,6 +11,7 @@ import {
   type FakturaJobi, type StavZobrazeni, type TarifKod,
 } from "../../lib/fakturyJobi";
 import { textChyby } from "../../utils/errorNormalizer";
+import { DOPLNKY, doplnekKDokoupeni, doplnekVCene, normalizujDoplnky, type DoplnekKod } from "../../lib/cenik";
 
 /**
  * Owner → Faktury za Jobi: tarif a měsíční cena servisů, vystavení faktury
@@ -34,6 +35,12 @@ type ServisFakturace = {
   cenaRocne: number;
   pobockyNavic: number;
   smsBalicky: number;
+  /** Dokoupené doplňky (bez těch, které má tarif v ceně). */
+  doplnky?: DoplnekKod[];
+  /** Doplňky zdarma: nárok dávají, na faktuře se neúčtují. */
+  doplnkyZdarma?: DoplnekKod[];
+  /** Cena podle ceníku (bez ruční ceny). */
+  cenaCenik?: number | null;
   fakturacniEmail: string | null;
   zadostAt: string | null;
   firma: Firma;
@@ -138,19 +145,25 @@ export function FakturyJobiPanel() {
   const zaplacenoZaObdobi = faktury.filter((f) => f.obdobi === obdobi && f.stav === "zaplacena").reduce((a, f) => a + f.castka, 0);
   const bezUctu = !ucetUlozeny.trim();
 
-  const ulozServis = useCallback(async (s: ServisFakturace, zmena: Partial<{ tarif: TarifKod | null; pobocky_navic: number; sms_balicky: number; cena_mesicne: number; fakturacni_email: string | null; aktivni: boolean; rocne: boolean }>) => {
+  const ulozServis = useCallback(async (s: ServisFakturace, zmena: Partial<{ tarif: TarifKod | null; pobocky_navic: number; sms_balicky: number; doplnky: DoplnekKod[]; doplnky_zdarma: DoplnekKod[]; cena_mesicne: number; fakturacni_email: string | null; aktivni: boolean; rocne: boolean }>) => {
     if (!supabase) return;
     const tarif = zmena.tarif !== undefined ? zmena.tarif : s.tarif;
     const pob = zmena.pobocky_navic ?? s.pobockyNavic;
     const sms = zmena.sms_balicky ?? s.smsBalicky;
+    // Doplňky, které nový tarif má v ceně, se vyřadí (databáze to hlídá taky) –
+    // změna tarifu tak nikdy neúčtuje doplněk dvakrát a nic nemaže.
+    const doplnky = normalizujDoplnky(tarif, zmena.doplnky ?? s.doplnky ?? []);
+    const zdarma = (zmena.doplnky_zdarma ?? s.doplnkyZdarma ?? []).filter((d) => doplnky.includes(d));
     // Změna tarifu nebo doplňků přepočítá cenu podle ceníku; ruční cena (sleva) se pak dá přepsat.
-    const prepocet = (zmena.tarif !== undefined || zmena.pobocky_navic !== undefined || zmena.sms_balicky !== undefined) && tarif;
+    const prepocet = (zmena.tarif !== undefined || zmena.pobocky_navic !== undefined || zmena.sms_balicky !== undefined || zmena.doplnky !== undefined || zmena.doplnky_zdarma !== undefined) && tarif;
     const radek = {
       service_id: s.serviceId,
       tarif,
       pobocky_navic: pob,
       sms_balicky: sms,
-      cena_mesicne: zmena.cena_mesicne ?? (prepocet ? cenaTarifu(tarif, pob, sms) : s.cenaMesicne),
+      doplnky,
+      doplnky_zdarma: zdarma,
+      cena_mesicne: zmena.cena_mesicne ?? (prepocet ? cenaTarifu(tarif, pob, sms, doplnky, zdarma) : s.cenaMesicne),
       fakturacni_email: zmena.fakturacni_email !== undefined ? zmena.fakturacni_email : s.fakturacniEmail,
       aktivni: zmena.aktivni ?? (s.maNastaveni ? s.aktivni : true),
       rocne: zmena.rocne ?? s.rocne,
@@ -438,6 +451,30 @@ export function FakturyJobiPanel() {
                           ) : s.tarif === "starter" ? (
                             <label style={{ fontSize: 12 }}>SMS ×100 <input type="number" min={0} value={s.smsBalicky} onChange={(e) => void ulozServis(s, { sms_balicky: Math.max(0, parseInt(e.target.value, 10) || 0) })} style={{ ...pole, width: 52, padding: "3px 6px" }} /></label>
                           ) : <span style={{ color: "var(--muted)" }}>—</span>}
+                          {s.tarif && (
+                            <div style={{ display: "grid", gap: 2, fontSize: 11, marginTop: 4 }} aria-label="Doplňky">
+                              {DOPLNKY.map((d) => {
+                                if (doplnekVCene(s.tarif, d.kod)) return <span key={d.kod} style={{ color: "var(--muted)" }}>{d.nazev}: v tarifu</span>;
+                                if (!doplnekKDokoupeni(s.tarif, d.kod)) return null;
+                                const ma = (s.doplnky ?? []).includes(d.kod);
+                                const free = (s.doplnkyZdarma ?? []).includes(d.kod);
+                                return (
+                                  <span key={d.kod} style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                                    <label style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                                      <input type="checkbox" checked={ma} onChange={(e) => void ulozServis(s, { doplnky: e.target.checked ? [...(s.doplnky ?? []), d.kod] : (s.doplnky ?? []).filter((x) => x !== d.kod) })} />
+                                      {d.nazev} {kc(d.cena)}
+                                    </label>
+                                    {ma && (
+                                      <label style={{ display: "flex", gap: 4, alignItems: "center", color: "var(--muted)" }} title="Nárok dává, na faktuře se neúčtuje">
+                                        <input type="checkbox" checked={free} onChange={(e) => void ulozServis(s, { doplnky_zdarma: e.target.checked ? [...(s.doplnkyZdarma ?? []), d.kod] : (s.doplnkyZdarma ?? []).filter((x) => x !== d.kod) })} />
+                                        zdarma
+                                      </label>
+                                    )}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          )}
                         </td>
                         <td style={td}>
                           <input
@@ -458,9 +495,12 @@ export function FakturyJobiPanel() {
                             <input type="checkbox" checked={s.rocne} onChange={(e) => void ulozServis(s, { rocne: e.target.checked })} />
                             ročně{s.cenaMesicne > 0 ? ` ${kc(s.cenaRocne)}` : ""}
                           </label>
-                          {s.tarif && cenaTarifu(s.tarif, s.pobockyNavic, s.smsBalicky) !== Number(s.cenaMesicne) && (
-                            <div style={{ fontSize: 11, color: "var(--muted)" }}>ceník {kc(cenaTarifu(s.tarif, s.pobockyNavic, s.smsBalicky))}</div>
-                          )}
+                          {s.tarif && (() => {
+                            const cenik = s.cenaCenik ?? cenaTarifu(s.tarif, s.pobockyNavic, s.smsBalicky, s.doplnky ?? [], s.doplnkyZdarma ?? []);
+                            return cenik !== Number(s.cenaMesicne)
+                              ? <div style={{ fontSize: 11, color: "#b45309" }}>individuální cena · ceník {kc(cenik)}</div>
+                              : <div style={{ fontSize: 11, color: "var(--muted)" }}>podle ceníku</div>;
+                          })()}
                         </td>
                         <td style={td}>
                           <input

@@ -9,7 +9,10 @@
 --     web     Jobi Web            199 Kč  Starter       (Business, Enterprise v ceně)
 --     ucetni  Účetní integrace    199 Kč  Starter       (Business, Enterprise v ceně)
 --     api     API a webhooky      490 Kč  Business      (Enterprise v ceně)
---   Pobočka 490 Kč (Business, Enterprise) a 100 SMS 199 Kč (všechny) beze změny.
+--   Pobočka 490 Kč (Business, Enterprise) beze změny. Balíček 100 SMS segmentů
+--   zdražuje z 199 na 249 Kč (všechny tarify; v ceně dál Business 300 a
+--   Enterprise 600). Platí pro nové výpočty ceny – uložené ceny servisů
+--   (platby_nastaveni.cena_mesicne, individuální podmínky) migrace nemění.
 --   Doplněk v ceně tarifu se nikdy neúčtuje – trigger ho z doplnky vyřadí.
 --   doplnky_zdarma: doplněk poskytnutý zdarma majitelem aplikace.
 --
@@ -110,7 +113,7 @@ as $$
   select case when p_tarif in ('starter', 'business', 'enterprise') then
       (case p_tarif when 'starter' then 590 when 'business' then 1490 else 2490 end)
     + case when p_tarif = 'starter' then 0 else 490 * greatest(coalesce(p_pobocky, 0), 0) end
-    + 199 * greatest(coalesce(p_sms, 0), 0)
+    + 249 * greatest(coalesce(p_sms, 0), 0)
     + coalesce((select sum(public.jobi_doplnek_cena(d))
                   from unnest(public.jobi_doplnky_normalizuj(p_tarif, p_doplnky)) d
                  where not (d = any (coalesce(p_zdarma, '{}'::text[])))), 0)
