@@ -49,3 +49,4 @@ jen své migrace přes psql a testovací data maže.
 ## Hotovo v hlavní session
 
 - `docs/OWNER_2_ZASADY_TELEMETRIE.md` – samostatný návrh zásad (bod 33).
+- 7. 12. 2026: majitel v chatu schválil text zásad pro telemetrii beze změn → zapracováno do `web/ochrana-osobnich-udaju.html` (v1.2). Telemetrie (migrace `20261218110000` + klient) může jít do nasazovacího plánu; spuštění migrace dál jen přes koordinační session.

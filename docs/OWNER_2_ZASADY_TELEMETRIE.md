@@ -1,6 +1,6 @@
 # Návrh doplnění zásad ochrany osobních údajů – provozní telemetrie Jobi
 
-**Stav:** návrh k odsouhlasení majitelem. Nic není zveřejněné a telemetrie na
+**Stav:** text kap. 5 **schválil majitel v chatu 7. 12. 2026 beze změn** (rozsah, právní základ, 400 dní). Text je zapracovaný ve `web/ochrana-osobnich-udaju.html` (verze 1.2) ve větvi `admin/kostra`; zveřejní se až nasazením webu. Nic není zveřejněné a telemetrie na
 produkci neběží. Migrace `20261218110000_owner_telemetrie.sql` je nespuštěná. Klient
 `src/lib/telemetrie.ts` bez ní nic neodešle.
 
@@ -119,7 +119,7 @@ Změna jde do stejného PR jako zapnutí telemetrie v aplikaci.
 
 ## 7. Co majitel rozhoduje
 
-- [ ] Souhlas s rozsahem v kap. 1, případně jeho zúžení (např. bez verze).
-- [ ] Souhlas s právním základem (oprávněný zájem) a s 400 dny uchování.
-- [ ] Schválení textu v kap. 5.
-- [ ] Teprve potom: spuštění migrace a vydání klienta.
+- [x] Souhlas s rozsahem v kap. 1, případně jeho zúžení (např. bez verze).
+- [x] Souhlas s právním základem (oprávněný zájem) a s 400 dny uchování.
+- [x] Schválení textu (7. 12. 2026, beze změn) v kap. 5.
+- [ ] Teprve potom: spuštění migrace (koordinační session) a vydání klienta. Datum „poslední změna“ na stránce (8. 12. 2026) upravit na skutečný den zveřejnění, pokud se liší.
