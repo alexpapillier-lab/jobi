@@ -84,20 +84,41 @@
 <section class="sec" aria-label="Příjem a zpracování zakázky">
   <div class="wrap grid">
     <div class="rail">
-
+      <nav class="toc" aria-label="Obsah článku">
+        <span class="mono">V článku</span>
+        <ol>
+          <li><a href="#nova-zakazka"><span class="n">01</span><span>Nová zakázka</span></a></li>
+          <li><a href="#detail-zakazky-a-radek-kroku"><span class="n">02</span><span>Detail zakázky a řádek kroků</span></a></li>
+          <li><a href="#hodinova-prace-a-stopky"><span class="n">03</span><span>Hodinová práce a stopky</span></a></li>
+          <li><a href="#kontrola-po-oprave"><span class="n">04</span><span>Kontrola po opravě</span></a></li>
+          <li><a href="#nahradni-zarizeni"><span class="n">05</span><span>Náhradní zařízení</span></a></li>
+          <li><a href="#fotky-z-telefonu"><span class="n">06</span><span>Fotky z telefonu</span></a></li>
+          <li><a href="#povinna-pole"><span class="n">07</span><span>Povinná pole</span></a></li>
+          <li><a href="#co-dal"><span class="n">08</span><span>Co dál</span></a></li>
+        </ol>
+      </nav>
     </div>
     <div class="body prose-body">
       <div class="prose">
+<h2 id="nova-zakazka">Nová zakázka</h2>
 <p>Novou zakázku založíte tlačítkem <b>+ Nová zakázka</b> nad seznamem, nebo klávesou <kbd>n</kbd>.</p>
 <p>Zákazníka stačí začít psát a&nbsp;jobi napoví z&nbsp;těch, které už máte. U&nbsp;firmy vyplníte název a&nbsp;IČO ručně; jobi u&nbsp;něj jen ohlídá, že má osm číslic. Zařízení vyberete z&nbsp;katalogu, nebo napíšete ručně; když je model v&nbsp;katalogu, nabídnou se k&nbsp;němu rovnou opravy i&nbsp;s cenami.</p>
 <p>Do jedné zakázky se vejde víc zařízení. U&nbsp;každého se zvlášť eviduje stav při převzetí, příslušenství a&nbsp;fotky.</p>
+<h2 id="detail-zakazky-a-radek-kroku">Detail zakázky a&nbsp;řádek kroků</h2>
 <p>Nahoře v&nbsp;detailu zakázky je <b>řádek kroků</b> od přijetí po předání se zvýrazněným dalším krokem a&nbsp;tlačítkem, které na něj skočí. Fotky, kontrola, nabídka a&nbsp;faktura jsou nepovinné; jakmile je hotové všechno povinné, řádek zmizí. Kdo ho už nepotřebuje, skryje ho křížkem nebo v&nbsp;<b>Nastavení → Aplikace → Rozhraní</b>.</p>
+<h2 id="hodinova-prace-a-stopky">Hodinová práce a&nbsp;stopky</h2>
 <p>Kdo chce vědět, kolik času oprava skutečně stála, zapne v&nbsp;<b>Nastavení → Zakázky → Hodinová práce</b> <b>stopky na zakázce</b>: technik v&nbsp;detailu spustí a&nbsp;zastaví práci, vidí se, kdo právě pracuje, a&nbsp;odpracovaný čas jde do KPI techniků ve Statistikách. Ve výchozím stavu je to vypnuté, aby to nikoho nenutilo klikat.</p>
 <p>K&nbsp;opravám z&nbsp;ceníku a&nbsp;ručním položkám se přidává i&nbsp;<b>hodinová práce</b>: hodiny × sazba a&nbsp;technik, který ji odvedl. Výchozí sazbu nastavíte v&nbsp;<b>Nastavení → Zakázky → Hodinová práce</b>, u&nbsp;konkrétní práce ji jde přepsat. Na fakturu i&nbsp;dokumenty jde položka jako hodiny × Kč/h.</p>
+<h2 id="kontrola-po-oprave">Kontrola po opravě</h2>
 <p>Před předáním projde technik <b>kontrolu po opravě</b>: šablona se vybere podle zařízení (telefon, počítač, obecná), každá položka je OK, Chyba nebo Neověřeno, u&nbsp;chyby poznámka. Výsledek se tiskne do protokolu. Vlastní šablony jsou v&nbsp;<b>Nastavení → Zakázky → Kontrola po opravě</b>.</p>
+<h2 id="nahradni-zarizeni">Náhradní zařízení</h2>
 <p>Když zákazníkovi půjčíte <b>náhradní zařízení</b>, zapíšete ho v&nbsp;detailu zakázky včetně kauce a&nbsp;vytisknete <b>smlouvu o&nbsp;zápůjčce</b>. Při vrácení stačí jedno tlačítko.</p>
+<h2 id="fotky-z-telefonu">Fotky z&nbsp;telefonu</h2>
 <p><b>Fotky před opravou</b> se dají nafotit telefonem: v&nbsp;detailu zakázky vygenerujete odkaz, otevřete ho v&nbsp;mobilu a&nbsp;fotky se objeví v&nbsp;zakázce. Odkaz se otevře v&nbsp;prohlížeči telefonu.</p>
+<h2 id="povinna-pole">Povinná pole</h2>
 <p>Které údaje jsou povinné, si nastavíte v&nbsp;<b>Nastavení → Zakázky → Povinná pole</b>. Doporučujeme nechat povinný alespoň telefon, jinak nejde poslat SMS ani odkaz na zákaznický portál.</p>
+<h2 id="co-dal">Co dál</h2>
+<p>Když potřebujete se zákazníkem odsouhlasit cenu, pošlete mu <a href="/napoveda/nabidka-a-portal">cenovou nabídku ke schválení</a>. Až je oprava hotová, přepněte zakázku do stavu Připraveno – zákazníkovi může zpráva odejít sama, viz <a href="/napoveda/stavy-a-automatizace">Stavy zakázek a&nbsp;automatizace</a>. Při výdeji vystavíte <a href="/napoveda/faktury">fakturu</a>.</p>
 <h2 id="pruvodce-v-aplikaci">Ukázat přímo v aplikaci</h2>
 <p>V&nbsp;jobi klikněte na <b>?</b> v&nbsp;levém menu a&nbsp;spusťte průvodce, který vás provede obrazovkou krok za krokem:</p>
 <ul>
