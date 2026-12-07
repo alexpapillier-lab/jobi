@@ -92,6 +92,23 @@ select testy.ma_selhat($$select * from public.nastaveni_otisk('f3000000-0000-000
 select testy.ma_selhat($$select public.obor_pridat('f3000000-0000-0000-0000-000000000001', 'x', '[]', '{}')$$, 'vlastník nebo správce', '1 technik obor nepřidá');
 select testy.obor_jako('00000000-0000-0000-0000-0000000000f5');
 select testy.ma_selhat($$select public.obor_pridat('f3000000-0000-0000-0000-000000000001', 'x', '[]', '{}')$$, 'vlastník nebo správce', '1 cizí uživatel obor nepřidá');
+reset role;
+select set_config('request.jwt.claim.role', 'service_role', true);
+update public.service_memberships set pozastaveno = true
+ where service_id = 'f3000000-0000-0000-0000-000000000001' and user_id = '00000000-0000-0000-0000-0000000000f3';
+set local role authenticated;
+select testy.obor_jako('00000000-0000-0000-0000-0000000000f3');
+select testy.ma_selhat($$select * from public.nastaveni_otisk('f3000000-0000-0000-0000-000000000001')$$, 'pozastavené', '1 pozastavený vlastník náhled nedostane');
+select testy.ma_selhat($$select public.obor_pridat('f3000000-0000-0000-0000-000000000001', 'x', '[]', '{}')$$, 'pozastavené', '1 pozastavený vlastník obor nepřidá');
+reset role;
+select set_config('request.jwt.claim.role', 'service_role', true);
+update public.service_memberships set pozastaveno = false
+ where service_id = 'f3000000-0000-0000-0000-000000000001' and user_id = '00000000-0000-0000-0000-0000000000f3';
+update public.services set active = false where id = 'f3000000-0000-0000-0000-000000000001';
+set local role authenticated;
+select testy.obor_jako('00000000-0000-0000-0000-0000000000f3');
+select testy.ma_selhat($$select * from public.nastaveni_otisk('f3000000-0000-0000-0000-000000000001')$$, 'vypnutý', '1 vlastník vypnutého servisu náhled nedostane');
+select testy.ma_selhat($$select public.obor_pridat('f3000000-0000-0000-0000-000000000001', 'x', '[]', '{}')$$, 'vypnutý', '1 vlastník vypnutého servisu obor nepřidá');
 rollback;
 
 -- ════════════════════════════════════════════════════════════════════════
