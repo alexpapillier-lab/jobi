@@ -33,6 +33,11 @@ export const CASTI: Record<Sekce, readonly { id: string; nazev: string }[]> = {
     { id: "live", nazev: "Jobi Live" },
     { id: "adopce", nazev: "Využití funkcí" },
     { id: "onboarding", nazev: "Onboarding" },
+    { id: "zdravi", nazev: "Zdraví zákazníků" },
+    { id: "porovnani", nazev: "Porovnání servisů" },
+    { id: "feedback", nazev: "Feedback Center" },
+    { id: "oznameni", nazev: "Oznámení" },
+    { id: "report", nazev: "Měsíční report" },
   ],
   penize: [
     { id: "platby", nazev: "Platby" },

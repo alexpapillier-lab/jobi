@@ -56,3 +56,5 @@ crm_ukoly                   # CRM Jobi – interní úkoly majitele aplikace, z�
 crm_prilezitosti            # CRM Jobi – obchodní příležitosti (nemění tarif ani MRR), zápis jen RPC crm_*
 feature_skupiny_servisu     # cílení feature flags – jen majitel aplikace (RPC owner_flag_skupina)
 feature_flagy_vybrane       # vybrané servisy feature flagů – jen majitel aplikace (RPC owner_flag_uloz)
+feedback_zdroje             # Feedback Center (Owner) – jen majitel aplikace přes RPC; service_id = kdo požádal, ne data servisu
+oznameni_prijemci           # příjemci oznámení Jobi – zapisuje jen zveřejňovací RPC majitele aplikace

@@ -14,9 +14,9 @@ import { MODULE_LABELS } from "../../pages/Settings/EntitlementsPanel";
 import type { AnalytikaServisu } from "./zdroj";
 import { poTydnech, radaZeDnu, type Dny } from "./rady";
 
-export type Oblast = "platba" | "aktivita" | "onboarding" | "adopce" | "technika" | "kapacita";
+export type Oblast = "platba" | "aktivita" | "onboarding" | "adopce" | "technika" | "kapacita" | "pozadavky";
 export const NAZEV_OBLASTI: Record<Oblast, string> = {
-  platba: "Platby", aktivita: "Aktivita", onboarding: "Onboarding", adopce: "Využití funkcí", technika: "Technika", kapacita: "Limity",
+  platba: "Platby", aktivita: "Aktivita", onboarding: "Onboarding", adopce: "Využití funkcí", technika: "Technika", kapacita: "Limity", pozadavky: "Požadavky",
 };
 
 export type Vaha = "problem" | "pozor" | "info";
