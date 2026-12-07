@@ -656,6 +656,8 @@ html[data-theme*="dark"] .ow, html[data-theme="synthwave"] .ow { --ow-inv-check:
   .ow .ow-definice summary { display: inline-flex; align-items: center; min-height: 40px; }
   .ow label:has(> input[type="checkbox"]) { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; }
   .ow .ow-cislo-odkaz { min-width: 40px; min-height: 40px; }
+  .ow .crm-rozbal { min-height: 44px; }
+  .ow .crm-odkaz-tucny { display: inline-flex; align-items: center; min-height: 40px; }
   .ow input[type="checkbox"]::after { width: 6px; height: 11px; }
   .ow a.ow-row-text { display: flex; flex-direction: column; justify-content: center; min-height: 40px; }
   .ow .ow-vic { min-height: 44px; }
