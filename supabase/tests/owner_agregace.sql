@@ -1,4 +1,4 @@
--- Testy serverových agregací Owneru (migrace 20261218100000_owner_agregace.sql).
+-- Testy serverových agregací Owneru (migrace 20261218130000_owner_agregace.sql).
 --
 -- Běží proti LOKÁLNÍ databázi se všemi migracemi (npx supabase db start), NIKDY proti produkci:
 --   PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -d postgres -f supabase/tests/owner_agregace.sql
