@@ -68,6 +68,18 @@ select testy.rovno((select count(*)::int from public.oznameni), 1, 'člen cílov
 select testy.ma_selhat($$select cil_servisy from public.oznameni$$, 'permission denied', 'člen nevidí cílení');
 select testy.jako('00000000-0000-0000-0000-0000000000b2');
 select testy.rovno((select count(*)::int from public.oznameni), 0, 'člen jiného servisu nevidí');
+-- Aplikace: jen pro otevřený servis (člen A i B vidí oznámení pro A jen v A).
+reset role;
+insert into public.service_memberships (service_id, user_id, role) values ('ffffffff-0000-0000-0000-000000000002', '00000000-0000-0000-0000-0000000000b1', 'member');
+set local role authenticated;
+select testy.jako('00000000-0000-0000-0000-0000000000b1');
+select testy.rovno((select count(*)::int from public.oznameni_pro_servis('ffffffff-0000-0000-0000-000000000001')), 1, 'člen A+B: v servisu A oznámení vidí');
+select testy.rovno((select count(*)::int from public.oznameni_pro_servis('ffffffff-0000-0000-0000-000000000002')), 0, 'člen A+B: v servisu B oznámení pro A nevidí');
+select testy.jako('00000000-0000-0000-0000-0000000000b2');
+select testy.ma_selhat($$select * from public.oznameni_pro_servis('ffffffff-0000-0000-0000-000000000001')$$, 'Nejste členem', 'cizí servis přes funkci nečte');
+reset role;
+delete from public.service_memberships where service_id = 'ffffffff-0000-0000-0000-000000000002' and user_id = '00000000-0000-0000-0000-0000000000b1';
+set local role authenticated;
 
 -- Stažení.
 select testy.jako('00000000-0000-0000-0000-0000000000a1');

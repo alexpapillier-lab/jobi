@@ -37,6 +37,7 @@
 --   drop function if exists public.rust_oznameni_uloz(uuid, jsonb, text);
 --   drop function if exists public.rust_oznameni_prijemci(uuid);
 --   drop function if exists public.rust_oznameni_zverejnit(uuid, integer, text);
+--   drop function if exists public.oznameni_pro_servis(uuid);
 --   drop function if exists public.rust_oznameni_stahnout(uuid, text);
 --   drop function if exists public.rust_oznameni_seznam();
 --   drop function if exists public._oznameni_cil(uuid);
@@ -185,6 +186,34 @@ revoke all on public.oznameni, public.oznameni_prijemci from anon, authenticated
 -- Člen vidí jen veřejné sloupce; cílení, příjemce ani autora ne.
 grant select (id, typ, nazev, text, odkaz, zobrazit_od, zobrazit_do, stav) on public.oznameni to authenticated;
 grant select on public.oznameni_prijemci to authenticated;
+
+-- Aplikace čte oznámení JEN pro právě otevřený servis (rozhodnutí majitele
+-- 8. 12. 2026): člen více servisů vidí oznámení servisu A jen v servisu A.
+-- Přímé čtení tabulky (politika výše) zůstává jen jako „jsem příjemcem“.
+create or replace function public.oznameni_pro_servis(p_service_id uuid)
+returns table (id uuid, typ text, nazev text, text text, odkaz text, zobrazit_od timestamptz, zobrazit_do timestamptz)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null or not exists (
+    select 1 from public.service_memberships m
+     where m.service_id = p_service_id and m.user_id = auth.uid() and m.pozastaveno = false) then
+    raise exception 'Nejste členem tohoto servisu.' using errcode = '42501';
+  end if;
+  return query
+    select o.id, o.typ, o.nazev, o.text, o.odkaz, o.zobrazit_od, o.zobrazit_do
+      from public.oznameni o
+     where o.stav = 'zverejneno' and now() >= o.zobrazit_od and now() < o.zobrazit_do
+       and exists (select 1 from public.oznameni_prijemci p where p.oznameni_id = o.id and p.service_id = p_service_id)
+     order by o.zobrazit_od desc
+     limit 20;
+end;
+$$;
+revoke all on function public.oznameni_pro_servis(uuid) from public, anon;
+grant execute on function public.oznameni_pro_servis(uuid) to authenticated;
 
 -- ── RPC majitele Jobi ───────────────────────────────────────────────────────
 create or replace function public.rust_oznameni_seznam()

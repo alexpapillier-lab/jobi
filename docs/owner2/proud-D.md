@@ -143,7 +143,7 @@ v localStorage) a `src/components/OznameniZakaznikum.tsx` – **nikde nevykresle
 (test `oznameni.test.ts` hlídá, že komponentu nikdo neimportuje; při zapojení se ten
 test smaže vědomě). Člen vidí přes RLS jen zveřejněná oznámení v období, jejichž
 zmrazení příjemci obsahují jeho servis (pozastavení členové ne), a jen veřejné sloupce.
-Pozn.: člen více servisů vidí oznámení, pokud je příjemcem kterýkoli z nich.
+Pozn.: aplikace čte oznámení jen pro otevřený servis (RPC `oznameni_pro_servis`, rozhodnutí majitele 8. 12. 2026) – člen více servisů vidí oznámení servisu A jen v servisu A.
 
 ### Měsíční report (25)
 

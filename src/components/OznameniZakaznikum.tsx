@@ -6,23 +6,23 @@ import { aktualniOznameni, nactiOznameniProClena, nactiZavrena, zavritOznameni, 
  *
  * ZATÍM NEZAPOJENO: komponentu nikde nevykreslujeme. Zapojení (např. pod
  * TrialBanner v App) je samostatný krok se schválením majitele. Data čte
- * jen přes RLS (`src/lib/oznameni.ts`), zavření si pamatuje prohlížeč.
+ * jen pro otevřený servis (`src/lib/oznameni.ts`, RPC oznameni_pro_servis), zavření si pamatuje prohlížeč.
  */
 const NAZEV_TYPU: Record<string, string> = { novinka: "Novinka", udrzba: "Plánovaná údržba", zmena: "Důležitá změna" };
 
-export function OznameniZakaznikum({ prihlasen }: { prihlasen: boolean }) {
+export function OznameniZakaznikum({ prihlasen, serviceId }: { prihlasen: boolean; serviceId: string | null }) {
   const [seznam, setSeznam] = useState<OznameniProClena[]>([]);
   const [zavrena, setZavrena] = useState<Set<string>>(() => nactiZavrena());
   const [ted, setTed] = useState(() => new Date());
 
   useEffect(() => {
-    if (!prihlasen) return;
+    if (!prihlasen || !serviceId) return;
     let zije = true;
-    nactiOznameniProClena().then((s) => { if (zije) { setSeznam(s); setTed(new Date()); } });
+    nactiOznameniProClena(serviceId).then((s) => { if (zije) { setSeznam(s); setTed(new Date()); } });
     return () => { zije = false; };
-  }, [prihlasen]);
+  }, [prihlasen, serviceId]);
 
-  const zobrazit = useMemo(() => (prihlasen ? aktualniOznameni(seznam, ted, zavrena).slice(0, 2) : []), [prihlasen, seznam, ted, zavrena]);
+  const zobrazit = useMemo(() => (prihlasen && serviceId ? aktualniOznameni(seznam, ted, zavrena).slice(0, 2) : []), [prihlasen, serviceId, seznam, ted, zavrena]);
   if (!zobrazit.length) return null;
 
   return (
