@@ -21,4 +21,4 @@ Role jsou tři. **Owner** může všechno včetně smazání servisu. **Administ
 {{dostupnost:uzivatele}} Přístup můžete dát i brigádníkovi jen na příjem zakázek.
 
 
-**Pobočky:** {{dostupnost:pobocky}} Zakázky, sklad a faktury se dají vést odděleně po pobočkách, každá může mít vlastní IČO, bankovní účet a hlavičku dokumentů. Člověk má domovskou pobočku, ale může se přepnout na kteroukoli, ke které má přístup.
+**Pobočky:** {{dostupnost:pobocky}} Zakázky, sklad a faktury se dají vést odděleně po pobočkách, každá může mít vlastní IČO, bankovní účet a hlavičku dokumentů. Člověk má domovskou pobočku, ale může se přepnout na kteroukoli, ke které má přístup. Zakládání poboček a zásilky zakázek mezi nimi popisuje článek [Pobočky a zásilky mezi nimi](/napoveda/pobocky-a-zasilky).

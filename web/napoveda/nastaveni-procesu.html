@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Přizpůsobení zakázek vašemu provozu – nápověda jobi</title>
+  <meta name="description" content="Povinná pole, sekce detailu, technik, slevy, hodinová práce, kontrola po opravě, náhradní zařízení, záruka a koš smazaných zakázek.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://appjobi.com/napoveda/nastaveni-procesu">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="jobi">
+  <meta property="og:locale" content="cs_CZ">
+  <meta property="og:url" content="https://appjobi.com/napoveda/nastaveni-procesu">
+  <meta property="og:title" content="Přizpůsobení zakázek vašemu provozu – nápověda jobi">
+  <meta property="og:description" content="Povinná pole, sekce detailu, technik, slevy, hodinová práce, kontrola po opravě, náhradní zařízení, záruka a koš smazaných zakázek.">
+  <meta property="og:image" content="https://appjobi.com/img/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <!-- Písma jsou vlastní soubory ve /fonts, web nenačítá nic z cizích serverů. -->
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/kalibr.css?v=202612101000">
+  <link rel="stylesheet" href="/kalibr-pages-b.css?v=202612062200">
+  <link rel="stylesheet" href="/kalibr-v3.css?v=202612072000">
+  <script src="/app.js?v=202612070900" defer></script>
+</head>
+<body>
+<a class="skip" href="#obsah">Přeskočit na obsah</a>
+
+<!-- ============ HLAVIČKA (sdílená komponenta) ============ -->
+<header class="nav" id="hlavicka">
+  <div class="wrap nav-in">
+    <div class="brand-box">
+      <a class="brand" href="/" aria-label="jobi – domů">
+        <svg class="mark" viewBox="0 0 260 260" aria-hidden="true" focusable="false"><rect width="260" height="260" rx="58" fill="#2ec8ff"/><path fill="#fff" transform="translate(130 130) scale(0.7) translate(-132.8 -159.5) scale(1,-1) translate(0,-260) translate(46.55,15.48)" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></svg>
+        <b>jobi</b>
+      </a>
+    </div>
+    <nav class="nav-links" aria-label="Hlavní navigace">
+      <a href="/funkce">Funkce</a>
+      <a href="/upravy-na-miru">Úpravy na míru</a>
+      <a href="/#cenik">Ceník</a>
+      <a href="/#prechod">Přechod na jobi</a>
+      <a href="/o-nas">O&nbsp;nás</a>
+    </nav>
+    <div class="nav-act">
+      <a class="nav-login" href="/servis/">Přihlásit se</a>
+      <a class="btn btn-primary btn-sm" href="/servis/?registrace=1"><span class="cta-long">Vyzkoušet zdarma</span><span class="cta-short">Vyzkoušet</span></a>
+      <details class="menu" id="menu">
+        <summary class="menu-btn"><span class="t-open">Menu</span><span class="t-close">Zavřít</span></summary>
+        <div class="menu-sheet">
+          <nav aria-label="Hlavní navigace">
+            <a href="/funkce">Funkce</a>
+            <a href="/upravy-na-miru">Úpravy na míru</a>
+            <a href="/#cenik">Ceník</a>
+            <a href="/#prechod">Přechod na jobi</a>
+            <a href="/o-nas">O&nbsp;nás</a>
+            <a href="/servis/">Přihlásit se</a>
+          </nav>
+          <div class="menu-foot">
+            <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
+            <a class="btn btn-outline" href="/upravy-na-miru#konzultace">Domluvit konzultaci</a>
+            <p class="mono">software pro řízení servisů</p>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</header>
+
+<main id="obsah" tabindex="-1">
+
+<header class="page-head">
+  <div class="wrap">
+    <p class="mono"><a href="/napoveda">Nápověda</a> / <a href="/napoveda#procesy">Nastavení servisních procesů</a></p>
+    <h1>Přizpůsobení zakázek vašemu provozu</h1>
+    <p class="lead">Povinná pole, sekce detailu, technik, slevy, hodinová práce, kontrola po opravě, náhradní zařízení, záruka a&nbsp;koš smazaných zakázek.</p>
+  </div>
+</header>
+
+<section class="sec" aria-label="Přizpůsobení zakázek vašemu provozu">
+  <div class="wrap grid">
+    <div class="rail">
+      <nav class="toc" aria-label="Obsah článku">
+        <span class="mono">V článku</span>
+        <ol>
+          <li><a href="#povinna-pole"><span class="n">01</span><span>Povinná pole</span></a></li>
+          <li><a href="#detail-zakazky-a-pridelovani-technika"><span class="n">02</span><span>Detail zakázky a přidělování technika</span></a></li>
+          <li><a href="#stavy-zarizeni-prislusenstvi-a-zpusob-predani"><span class="n">03</span><span>Stavy zařízení, příslušenství a způsob předání</span></a></li>
+          <li><a href="#slevy-na-jedno-kliknuti"><span class="n">04</span><span>Slevy na jedno kliknutí</span></a></li>
+          <li><a href="#hodinova-prace-a-stopky"><span class="n">05</span><span>Hodinová práce a stopky</span></a></li>
+          <li><a href="#kontrola-po-oprave"><span class="n">06</span><span>Kontrola po opravě</span></a></li>
+          <li><a href="#nahradni-zarizeni"><span class="n">07</span><span>Náhradní zařízení</span></a></li>
+          <li><a href="#zaruka-na-opravu-a-reklamace"><span class="n">08</span><span>Záruka na opravu a reklamace</span></a></li>
+          <li><a href="#stavy-zakazek"><span class="n">09</span><span>Stavy zakázek</span></a></li>
+          <li><a href="#smazana-zakazka"><span class="n">10</span><span>Smazaná zakázka</span></a></li>
+        </ol>
+      </nav>
+    </div>
+    <div class="body prose-body">
+      <div class="prose">
+<p>Jobi funguje hned po založení, ale každý servis pracuje trochu jinak. Všechno níže najdete v&nbsp;Nastavení v&nbsp;části <b>Zakázky</b> a&nbsp;ke každé položce je v&nbsp;aplikaci průvodce „Ukázat, jak“.</p>
+<h2 id="povinna-pole">Povinná pole</h2>
+<p>V&nbsp;<b>Nastavení → Zakázky → Povinná pole</b> určíte, bez čeho nejde zakázku uložit. Typicky telefon zákazníka, abyste se mu vždy dovolali. Platí pro novou zakázku i&nbsp;úpravu.</p>
+<h2 id="detail-zakazky-a-pridelovani-technika">Detail zakázky a&nbsp;přidělování technika</h2>
+<p>V&nbsp;<b>Nastavení → Zakázky → Detail zakázky</b> schováte sekce detailu, které nepoužíváte, takže je detail kratší pro všechny v&nbsp;servisu. Data ve vypnutých sekcích zůstávají a&nbsp;sekce jde kdykoli zapnout zpátky.</p>
+<p>Zapnete-li <b>Technika</b>, objeví se v&nbsp;detailu karta s&nbsp;tlačítkem „Přidělit mně“, v&nbsp;přehledu zakázek skupina Moje a&nbsp;na kartě zakázky jméno technika. Každý tak hned vidí, co má na stole.</p>
+<h2 id="stavy-zarizeni-prislusenstvi-a-zpusob-predani">Stavy zařízení, příslušenství a&nbsp;způsob předání</h2>
+<p>V&nbsp;<b>Nastavení → Zakázky → Stavy zařízení a&nbsp;příslušenství</b> si připravíte seznamy stavů zařízení (například poškrábaný displej) a&nbsp;příslušenství (nabíječka, obal). Při příjmu je pak jen zaškrtáte a&nbsp;na zakázkovém listu je černé na bílém, v&nbsp;jakém stavu zařízení přišlo.</p>
+<p>V&nbsp;<b>Nastavení → Zakázky → Převzetí a&nbsp;předání</b> nastavíte způsoby převzetí a&nbsp;vrácení zařízení, třeba osobně, poštou nebo kurýrem. Zákazník je vidí i&nbsp;v portálu.</p>
+<h2 id="slevy-na-jedno-kliknuti">Slevy na jedno kliknutí</h2>
+<p>Slevy, které dáváte často (stálý zákazník, dlouhé čekání), si uložíte v&nbsp;<b>Nastavení → Zakázky → Slevy</b> v&nbsp;procentech nebo v&nbsp;korunách. V&nbsp;detailu zakázky se u&nbsp;ceny oprav ukážou jako tlačítka. Ruční zadání slevy zůstává.</p>
+<h2 id="hodinova-prace-a-stopky">Hodinová práce a&nbsp;stopky</h2>
+<p>Opravu bez pevné ceny účtujete jako hodiny × sazba. V&nbsp;<b>Nastavení → Zakázky → Hodinová práce</b> nastavíte výchozí hodinovou sazbu a&nbsp;můžete zapnout <b>stopky</b>: technik na zakázce spustí a&nbsp;zastaví práci a&nbsp;naměřený čas se přidá jako práce, zaokrouhlený nahoru na zvolený krok. Odpracovaný čas se promítne i&nbsp;do výkonu techniků ve Statistikách.</p>
+<h2 id="kontrola-po-oprave">Kontrola po opravě</h2>
+<p>V&nbsp;<b>Nastavení → Zakázky → Kontrola po opravě</b> připravíte kontrolní seznamy, co technik ověří před předáním (displej, nabíjení, kamera…). Šablona se v&nbsp;zakázce vybere sama podle názvu zařízení a&nbsp;výsledek jde do protokolu. Méně reklamací typu „po opravě nefunguje kamera“ a&nbsp;doklad, že při předání fungovala.</p>
+<h2 id="nahradni-zarizeni">Náhradní zařízení</h2>
+<p>Půjčujete zákazníkům telefon na dobu opravy? V&nbsp;<b>Nastavení → Zakázky → Náhradní zařízení</b> si vedete seznam zápůjčních zařízení s&nbsp;kaucí. V&nbsp;zakázce pak zařízení vyberete, vyplní se smlouva o&nbsp;zápůjčce a&nbsp;je vidět, u&nbsp;koho právě je.</p>
+<h2 id="zaruka-na-opravu-a-reklamace">Záruka na opravu a&nbsp;reklamace</h2>
+<p>V&nbsp;<b>Nastavení → Zakázky → Reklamace</b> nastavíte délku záruky zvlášť pro spotřebitele a&nbsp;pro firmy (zákazníky s&nbsp;IČO). Při vydání se na zakázku zapíše „Záruka na opravu do …“ podle nejdelší záruky z&nbsp;provedených oprav. Když zákazník přijde reklamovat, jobi hned ukáže, jestli je oprava v&nbsp;záruce, a&nbsp;po záruce nabídne placenou opravu. Oprava v&nbsp;ceníku může mít vlastní délku záruky.</p>
+<h2 id="stavy-zakazek">Stavy zakázek</h2>
+<p>Stavy a&nbsp;automatické zprávy zákazníkům popisuje článek <a href="/napoveda/stavy-a-automatizace">Stavy zakázek a&nbsp;automatizace</a>.</p>
+<h2 id="smazana-zakazka">Smazaná zakázka</h2>
+<p>Smazaná zakázka nezmizí hned. Najdete ji v&nbsp;<b>Nastavení → Zakázky → Koš smazaných zakázek</b> a&nbsp;odtud ji obnovíte. Smazat a&nbsp;obnovit zakázku může jen ten, kdo k&nbsp;tomu má oprávnění.</p>
+<h2 id="pruvodce-v-aplikaci">Ukázat přímo v aplikaci</h2>
+<p>Průvodce vás provede obrazovkou krok za krokem. Odkaz ho spustí ve webové verzi jobi po přihlášení; v&nbsp;desktopové aplikaci ho najdete pod <b>?</b> v&nbsp;levém menu.</p>
+<ul>
+<li><a href="/servis/?pruvodce=nastaveni-povinna-pole">Povinná pole</a></li>
+<li><a href="/servis/?pruvodce=nastaveni-detail">Nastavení detailu zakázky</a></li>
+<li><a href="/servis/?pruvodce=nastaveni-slevy">Slevy</a></li>
+<li><a href="/servis/?pruvodce=nastaveni-prace">Hodinová práce</a></li>
+<li><a href="/servis/?pruvodce=nastaveni-kontrola">Kontrola po opravě</a></li>
+<li><a href="/servis/?pruvodce=nastaveni-nahradni">Náhradní zařízení</a></li>
+<li><a href="/servis/?pruvodce=nastaveni-reklamace">Reklamace a záruka na opravu</a></li>
+<li><a href="/servis/?pruvodce=nastaveni-statusy">Statusy zakázek</a></li>
+</ul>
+
+<p class="mono">Ověřeno v&nbsp;aplikaci 7.&nbsp;12.&nbsp;2026</p>
+      </div>
+      <aside class="note" aria-labelledby="nenasli-h">
+        <h2 id="nenasli-h">Když tu odpověď nenajdete</h2>
+        <p>Napište na <a href="mailto:info@appjobi.com">info@appjobi.com</a>. Když jde o&nbsp;chybu v&nbsp;aplikaci, použijte raději <b>Nahlásit chybu</b> přímo v&nbsp;jobi. Přiloží se technické údaje a&nbsp;chyba se najde rychleji.</p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ============ PATIČKA (sdílená komponenta) ============ -->
+<footer class="site-foot" id="paticka">
+  <div class="wrap">
+    <div class="grid">
+      <div class="fb">
+        <a class="brand" href="/" aria-label="jobi – domů">
+          <svg class="mark" viewBox="0 0 260 260" aria-hidden="true" focusable="false"><rect width="260" height="260" rx="58" fill="#2ec8ff"/><path fill="#fff" transform="translate(130 130) scale(0.7) translate(-132.8 -159.5) scale(1,-1) translate(0,-260) translate(46.55,15.48)" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></svg>
+          <b>jobi</b>
+        </a>
+        <p>Software pro řízení servisů a&nbsp;opraven.</p>
+        <p class="mail"><a class="link" href="mailto:info@appjobi.com">info@appjobi.com</a></p>
+      </div>
+      <nav class="col" aria-labelledby="pat-produkt">
+        <h2 id="pat-produkt">Produkt</h2>
+        <a href="/funkce">Přehled funkcí</a>
+        <a href="/funkce/zakazky">Zakázky</a>
+        <a href="/funkce/komunikace">Komunikace</a>
+        <a href="/funkce/fakturace">Fakturace</a>
+        <a href="/funkce/sklad">Sklad</a>
+        <a href="/funkce/pobocky">Tým a&nbsp;pobočky</a>
+      </nav>
+      <nav class="col col-wide" aria-labelledby="pat-dalsi">
+        <h2 id="pat-dalsi">Další informace</h2>
+        <a href="/upravy-na-miru">Úpravy na míru</a>
+        <a href="/integrace">Integrace</a>
+        <a href="/#cenik">Ceník</a>
+        <a href="/#prechod">Přechod na jobi</a>
+        <a href="/bezpecnost">Bezpečnost dat</a>
+        <a href="/novinky">Novinky</a>
+      </nav>
+      <nav class="col" aria-labelledby="pat-jobi">
+        <h2 id="pat-jobi">jobi</h2>
+        <a href="/o-nas">O&nbsp;nás</a>
+        <a href="/kontakt">Kontakt</a>
+        <a href="/napoveda" aria-current="page">Nápověda</a>
+        <a href="/status">Stav služeb</a>
+      </nav>
+    </div>
+    <div class="legal mono">
+      <p><span>© 2026 jobi</span> <span>Provozovatel Alex Papillier, IČO&nbsp;08902844</span></p>
+      <nav aria-label="Právní dokumenty">
+        <a href="/obchodni-podminky">Obchodní podmínky</a>
+        <a href="/ochrana-osobnich-udaju">Ochrana osobních údajů</a>
+        <a href="/zpracovani-udaju">Zpracování osobních údajů</a>
+      </nav>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
