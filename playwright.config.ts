@@ -28,7 +28,8 @@ export default defineConfig({
    *    (aplikace na to rozhraní nemá), takže by každý push nechal v Auth další
    *    adresu. Pouští se ručně: `npm run test:e2e:onboarding`.
    */
-  testIgnore: [/servisy\.spec\.ts$/, /prohlizece\.spec\.ts$/, /onboarding\.spec\.ts$/],
+  // e2e/videa točí videa do nápovědy (playwright.videa.config.ts), nejsou to testy.
+  testIgnore: [/servisy\.spec\.ts$/, /prohlizece\.spec\.ts$/, /onboarding\.spec\.ts$/, /[\\/]videa[\\/]/],
   // Jedna zakázka se zakládá a pak se s ní pracuje – paralelně by si testy
   // přepisovaly stav pod rukama.
   fullyParallel: false,
