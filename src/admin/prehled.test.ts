@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlatbaServisu } from "../lib/platbyServisu";
-import { cisla, odpovidaHledani, odpovidaPohledu, seradServisy, seskupChyby, sestavSouhrny, sestavUkoly, type Narok, type Servis, type Zdroje } from "./prehled";
+import { cisla, odpovidaHledani, odpovidaPohledu, seradServisy, seskupChyby, seskupUkoly, sestavSouhrny, sestavUkoly, type Narok, type Servis, type Zdroje } from "./prehled";
 
 const TED = new Date(2026, 11, 20, 12, 0);
 const A = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -96,6 +96,18 @@ describe("k vyřízení", () => {
     expect(ukoly[1].cil).toEqual({ sekce: "servisy", servis: B, zalozka: "moduly" });
     expect(ukoly[2].text).toBe("2 zadržené zprávy čekají na rozhodnutí");
     expect(ukoly[3]).toMatchObject({ text: "ui.neco · 2×", detail: "Alfa", servis: A });
+  });
+
+  it("skupiny: kritické první, počty, finanční dopad a dotčené servisy", () => {
+    const ukoly = ukolyZ({
+      servisy, naroky: [pristup(A), pristup(B, "2026-12-22T12:00:00Z")], platby: [platba(A)],
+      chyby: [{ service_id: A, service_name: "Alfa", code: "edge.sms_send_failed", created_at: pred(0.2) }],
+      sms: { kolize: [], neprirazene: [{}] },
+    });
+    const g = seskupUkoly(ukoly);
+    expect(g.map((x) => x.id)).toEqual(["po_splatnosti", "technicke", "zkusebni", "sms"]);
+    expect(g[0]).toMatchObject({ ton: "problem", castka: 990, servisu: 1 });
+    expect(g[1]).toMatchObject({ ton: "problem", castka: null });
   });
 
   it("nahlášené zaplacení je úkol k ověření, ne dluh", () => {

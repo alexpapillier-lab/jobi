@@ -451,3 +451,28 @@ a.ow-row:hover { background: var(--ow-hover); }
 }
 .ow-dialog-obsah { display: flex; flex-direction: column; max-height: inherit; }
 .ow-dialog-telo .ow-dialog-pata { margin: 2px -16px -14px; }
+
+/* Centrum K vyřízení: skupiny podle typu, kritické otevřené */
+.ow-skupina + .ow-skupina { border-top: 1px solid var(--ow-line); }
+.ow-skupina-hlava { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 14px; border: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.ow-skupina-hlava:hover { background: var(--ow-hover); }
+.ow-skupina[data-ton="problem"] > .ow-skupina-hlava { box-shadow: inset 3px 0 0 var(--ow-bad); }
+.ow-skupina[data-ton="pozor"] > .ow-skupina-hlava { box-shadow: inset 3px 0 0 var(--ow-warn); }
+.ow-skupina-nazev { flex: 1; min-width: 0; }
+.ow-skupina-nazev b { display: block; font-weight: 600; }
+.ow-skupina-nazev small { display: block; color: var(--ow-dim); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ow-skupina-cisla { display: grid; justify-items: end; line-height: 1.2; }
+.ow-skupina-cisla b { font-size: 16px; font-weight: 650; }
+.ow-skupina-cisla small { color: var(--ow-dim); font-size: 11px; white-space: nowrap; }
+.ow-skupina-castka { width: 96px; text-align: right; font-weight: 600; }
+.ow-chevron { width: 14px; color: var(--ow-faint); }
+.ow-ukol { padding-left: 34px; }
+.ow-ukol .ow-row-text:hover b { text-decoration: underline; }
+@media (max-width: 760px) {
+  .ow-skupina-hlava { gap: 10px; padding: 8px 12px; }
+  .ow-skupina-nazev small { white-space: normal; }
+  .ow-skupina-castka { width: auto; font-size: 12px; }
+  .ow-ukol { padding-left: 12px; flex-wrap: wrap; }
+  .ow-ukol .ow-row-text { flex: 1 1 100%; }
+  .ow-row.ow-ukol .ow-btn { display: inline-flex; margin-left: auto; }
+}

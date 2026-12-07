@@ -244,10 +244,26 @@ export function seradServisy(seznam: SouhrnServisu[], r: Razeni): SouhrnServisu[
 
 // ── K vyřízení ──────────────────────────────────────────────────────────────
 
+/** Skupiny úkolů v centru K vyřízení (pořadí = priorita zobrazení). */
+export const SKUPINY_UKOLU = [
+  { id: "po_splatnosti", nazev: "Platby po splatnosti", popis: "Tento měsíc nezaplaceno víc než 3 dny po dni platby. Starší dluhy jsou v Platby → Pohledávky." },
+  { id: "k_overeni", nazev: "Platby k ověření", popis: "Servis nahlásil „Zaplaceno“ – ověřte v bance a zapište." },
+  { id: "splatne", nazev: "Splatné platby", popis: "Den platby tohoto měsíce nastal, běží tolerance 3 dnů." },
+  { id: "technicke", nazev: "Technické problémy", popis: "Chyby hlášené aplikací za 24 h." },
+  { id: "zkusebni", nazev: "Končící zkušební období", popis: "Zkušební období skončí do 7 dní a servis nemá tarif." },
+  { id: "pokles", nazev: "Pokles aktivity", popis: "Platící servis zakládá výrazně méně zakázek než v předchozích 30 dnech, nebo žádné." },
+  { id: "sms", nazev: "Zadržené SMS a kolize", popis: "Příchozí SMS čekají na přiřazení, nebo kolize telefonů." },
+  { id: "konfigurace", nazev: "Chybějící konfigurace", popis: "Chybí fakturační údaje potřebné k fakturaci." },
+] as const;
+export type SkupinaUkolu = (typeof SKUPINY_UKOLU)[number]["id"];
+
 export type Ukol = {
   klic: string;
   ton: Exclude<Ton, "ok">;
-  druh: "Platba" | "Zkušební" | "SMS" | "Chyba" | "Fakturace";
+  druh: "Platba" | "Zkušební" | "SMS" | "Chyba" | "Fakturace" | "Aktivita";
+  skupina: SkupinaUkolu;
+  /** Finanční dopad (Kč), kde dává smysl; null = bez přímého dopadu / nevíme. */
+  castka: number | null;
   text: string;
   detail: string;
   /** Jak dlouho to čeká, lidsky („10 dní“, „dnes“). */
@@ -276,34 +292,54 @@ export function sestavUkoly(z: Zdroje, souhrny: SouhrnServisu[], ted: Date): Uko
     const p = platby.get(s.id);
     const platbyCil: Cesta = { sekce: "penize", cast: "platby" };
     if (p && s.platbaOverit) {
-      ukoly.push({ klic: `overit:${s.id}`, ton: "pozor", druh: "Platba", text: `${s.nazev} nahlásil zaplacení`, detail: `${kc(p.cenaMesicne)} · ověřte v bance a zapište`, stari: pred(p.nahlasenoAt!, ted), servis: s.id, akce: "Zapsat platbu", cil: platbyCil });
+      ukoly.push({ klic: `overit:${s.id}`, ton: "pozor", druh: "Platba", skupina: "k_overeni", castka: p.cenaMesicne, text: `${s.nazev} nahlásil zaplacení`, detail: `${kc(p.cenaMesicne)} · ověřte v bance a zapište`, stari: pred(p.nahlasenoAt!, ted), servis: s.id, akce: "Zapsat platbu", cil: platbyCil });
     } else if (p && s.platba === "po_splatnosti") {
-      ukoly.push({ klic: `platba:${s.id}`, ton: "problem", druh: "Platba", text: `${s.nazev} je po splatnosti`, detail: kc(p.cenaMesicne), stari: sklonuj(s.dniPoSplatnosti, "den", "dny", "dní"), servis: s.id, akce: "Otevřít platby", cil: platbyCil });
+      ukoly.push({ klic: `platba:${s.id}`, ton: "problem", druh: "Platba", skupina: "po_splatnosti", castka: p.cenaMesicne, text: `${s.nazev} je po splatnosti`, detail: kc(p.cenaMesicne), stari: sklonuj(s.dniPoSplatnosti, "den", "dny", "dní"), servis: s.id, akce: "Otevřít platby", cil: platbyCil });
     } else if (p && s.platba === "splatne") {
-      ukoly.push({ klic: `platba:${s.id}`, ton: "pozor", druh: "Platba", text: `${s.nazev} má zaplatit`, detail: kc(p.cenaMesicne), stari: s.dniPoSplatnosti === 0 ? "dnes" : sklonuj(s.dniPoSplatnosti, "den", "dny", "dní"), servis: s.id, akce: "Otevřít platby", cil: platbyCil });
+      ukoly.push({ klic: `platba:${s.id}`, ton: "pozor", druh: "Platba", skupina: "splatne", castka: p.cenaMesicne, text: `${s.nazev} má zaplatit`, detail: kc(p.cenaMesicne), stari: s.dniPoSplatnosti === 0 ? "dnes" : sklonuj(s.dniPoSplatnosti, "den", "dny", "dní"), servis: s.id, akce: "Otevřít platby", cil: platbyCil });
     }
     if (s.obchod === "zkusebni" && s.zkusebniDo) {
       const zbyva = Math.ceil((new Date(s.zkusebniDo).getTime() - ted.getTime()) / DEN);
       if (zbyva >= 0 && zbyva <= 7) {
-        ukoly.push({ klic: `zkusebni:${s.id}`, ton: "pozor", druh: "Zkušební", text: `${s.nazev}: zkušební období končí ${zbyva === 0 ? "dnes" : `za ${sklonuj(zbyva, "den", "dny", "dní")}`}`, detail: s.zakazky30 === null ? "Zatím bez placeného tarifu" : `${sklonuj(s.zakazky30, "zakázka", "zakázky", "zakázek")} za 30 dní · zatím bez tarifu`, stari: null, servis: s.id, akce: "Nastavit tarif", cil: { sekce: "servisy", servis: s.id, zalozka: "moduly" } });
+        ukoly.push({ klic: `zkusebni:${s.id}`, ton: "pozor", druh: "Zkušební", skupina: "zkusebni", castka: null, text: `${s.nazev}: zkušební období končí ${zbyva === 0 ? "dnes" : `za ${sklonuj(zbyva, "den", "dny", "dní")}`}`, detail: s.zakazky30 === null ? "Zatím bez placeného tarifu" : `${sklonuj(s.zakazky30, "zakázka", "zakázky", "zakázek")} za 30 dní · zatím bez tarifu`, stari: null, servis: s.id, akce: "Nastavit tarif", cil: { sekce: "servisy", servis: s.id, zalozka: "moduly" } });
       }
     }
+    // Pokles aktivity jen u platících zákazníků (stejné pravidlo jako pohled „Bez aktivity“ v Servisech).
+    if (s.obchodni && s.obchod === "platici" && (s.aktivita === "klesa" || s.aktivita === "neaktivni")) {
+      ukoly.push({ klic: `aktivita:${s.id}`, ton: s.aktivita === "klesa" ? "pozor" : "klid", druh: "Aktivita", skupina: "pokles", castka: s.cenaMesicne,
+        text: s.aktivita === "klesa" ? `${s.nazev}: aktivita klesá` : `${s.nazev}: žádná zakázka za 30 dní`,
+        detail: `${sklonuj(s.zakazky30 ?? 0, "zakázka", "zakázky", "zakázek")} za 30 dní, předtím ${s.zakazkyPred30 ?? "–"} · platí ${s.cenaMesicne ? kc(s.cenaMesicne) : "–"}/měs.`,
+        stari: s.posledniZakazka ? pred(s.posledniZakazka, ted) : null, servis: s.id, akce: "Analytika", cil: { sekce: "servisy", servis: s.id, zalozka: "analytika" } });
+    }
     if (s.chybiFakturacni.length > 0) {
-      ukoly.push({ klic: `udaje:${s.id}`, ton: "klid", druh: "Fakturace", text: `${s.nazev}: chybí fakturační údaje`, detail: `Chybí ${s.chybiFakturacni.join(", ")}`, stari: null, servis: s.id, akce: "Doplnit", cil: { sekce: "penize", cast: "faktury" } });
+      ukoly.push({ klic: `udaje:${s.id}`, ton: "klid", druh: "Fakturace", skupina: "konfigurace", castka: null, text: `${s.nazev}: chybí fakturační údaje`, detail: `Chybí ${s.chybiFakturacni.join(", ")}`, stari: null, servis: s.id, akce: "Doplnit", cil: { sekce: "penize", cast: "faktury" } });
     }
   }
 
   const zadrzene = z.sms?.neprirazene.length ?? 0;
-  if (zadrzene > 0) ukoly.push({ klic: "sms:zadrzene", ton: "pozor", druh: "SMS", text: `${sklonuj(zadrzene, "zadržená zpráva čeká", "zadržené zprávy čekají", "zadržených zpráv čeká")} na rozhodnutí`, detail: "Příchozí SMS, které nešly bezpečně přiřadit servisu", stari: null, servis: null, akce: "Rozhodnout", cil: { sekce: "provoz", cast: "sms" } });
+  if (zadrzene > 0) ukoly.push({ klic: "sms:zadrzene", ton: "pozor", druh: "SMS", skupina: "sms", castka: null, text: `${sklonuj(zadrzene, "zadržená zpráva čeká", "zadržené zprávy čekají", "zadržených zpráv čeká")} na rozhodnutí`, detail: "Příchozí SMS, které nešly bezpečně přiřadit servisu", stari: null, servis: null, akce: "Rozhodnout", cil: { sekce: "provoz", cast: "sms" } });
   const kolizi = z.sms?.kolize.length ?? 0;
-  if (kolizi > 0) ukoly.push({ klic: "sms:kolize", ton: "pozor", druh: "SMS", text: `${sklonuj(kolizi, "kolize telefonu", "kolize telefonů", "kolizí telefonů")} mezi servisy`, detail: "Stejný zákazník u více servisů na sdíleném čísle", stari: null, servis: null, akce: "Zobrazit", cil: { sekce: "provoz", cast: "sms" } });
+  if (kolizi > 0) ukoly.push({ klic: "sms:kolize", ton: "pozor", druh: "SMS", skupina: "sms", castka: null, text: `${sklonuj(kolizi, "kolize telefonu", "kolize telefonů", "kolizí telefonů")} mezi servisy`, detail: "Stejný zákazník u více servisů na sdíleném čísle", stari: null, servis: null, akce: "Zobrazit", cil: { sekce: "provoz", cast: "sms" } });
 
   for (const sk of seskupChyby(z.chyby, ted).slice(0, 4)) {
     const nazev = sk.servisu === 1 && sk.servis ? (podleId.get(sk.servis)?.nazev ?? "1 servis") : sklonuj(sk.servisu, "servis", "servisy", "servisů");
-    ukoly.push({ klic: `chyba:${sk.kod}`, ton: sk.vazna ? "problem" : "klid", druh: "Chyba", text: `${sk.kod} · ${sk.pocet}×`, detail: sk.servisu === 0 ? "Bez servisu" : nazev, stari: pred(sk.posledni, ted), servis: sk.servisu === 1 ? sk.servis : null, akce: "Zobrazit chyby", cil: { sekce: "provoz", cast: "chyby" } });
+    ukoly.push({ klic: `chyba:${sk.kod}`, ton: sk.vazna ? "problem" : "klid", druh: "Chyba", skupina: "technicke", castka: null, text: `${sk.kod} · ${sk.pocet}×`, detail: sk.servisu === 0 ? "Bez servisu" : nazev, stari: pred(sk.posledni, ted), servis: sk.servisu === 1 ? sk.servis : null, akce: "Zobrazit chyby", cil: { sekce: "provoz", cast: "chyby" } });
   }
 
   return ukoly.sort((a, b) => PORADI[a.ton] - PORADI[b.ton]);
+}
+
+export type Skupina = { id: SkupinaUkolu; nazev: string; popis: string; ton: Exclude<Ton, "ok">; ukoly: Ukol[]; castka: number | null; servisu: number };
+
+/** Úkoly po skupinách; nejzávažnější skupina první, kritické (problém) nikdy nezapadnou. */
+export function seskupUkoly(ukoly: readonly Ukol[]): Skupina[] {
+  return SKUPINY_UKOLU.map((g) => {
+    const u = ukoly.filter((x) => x.skupina === g.id);
+    const castky = u.map((x) => x.castka).filter((x): x is number => x !== null);
+    const ton = u.some((x) => x.ton === "problem") ? "problem" : u.some((x) => x.ton === "pozor") ? "pozor" : "klid";
+    return { ...g, ton, ukoly: u, castka: castky.length ? castky.reduce((a, b) => a + b, 0) : null, servisu: new Set(u.map((x) => x.servis).filter(Boolean)).size } as Skupina;
+  }).filter((g) => g.ukoly.length > 0)
+    .sort((a, b) => PORADI[a.ton] - PORADI[b.ton] || SKUPINY_UKOLU.findIndex((x) => x.id === a.id) - SKUPINY_UKOLU.findIndex((x) => x.id === b.id));
 }
 
 export type SkupinaChyb = { kod: string; pocet: number; posledni: string; servisu: number; servis: string | null; vazna: boolean; verze: string[]; hlaska: string | null };

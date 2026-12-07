@@ -1,16 +1,30 @@
 import { useMemo, useState } from "react";
-import { cisla, sklonuj, type SouhrnServisu, type Ukol } from "../prehled";
+import { cisla, seskupUkoly, sklonuj, type SouhrnServisu, type Ukol } from "../prehled";
+import { useZapisPlatby } from "../finance/kontext";
 import { sestavHash } from "../smerovani";
 import type { AdminData } from "../data";
 import { kc, zmena } from "../format";
 import { Kpi, Prazdno, Skelet, Stav } from "../ui";
 
-/** Kolik úkolů je vidět hned; zbytek je na jedno kliknutí. */
-const STROP = 8;
+/** Kolik úkolů skupiny je vidět hned; zbytek je na jedno kliknutí. */
+const STROP = 6;
 const MESIC = new Date().toLocaleDateString("cs-CZ", { month: "long" });
 
 export function Prehled({ data, souhrny, ukoly }: { data: AdminData & { obnov: () => Promise<void> }; souhrny: SouhrnServisu[]; ukoly: Ukol[] }) {
-  const [vse, setVse] = useState(false);
+  const [vse, setVse] = useState<Set<string>>(new Set());
+  const skupiny = useMemo(() => seskupUkoly(ukoly), [ukoly]);
+  // Kritické skupiny jsou otevřené vždy na začátku; ostatní na kliknutí.
+  const [prepnute, setPrepnute] = useState<Set<string>>(new Set());
+  const otevrene = useMemo(() => {
+    const s = new Set<string>(skupiny.filter((g) => g.ton === "problem").map((g) => g.id));
+    if (s.size === 0 && skupiny[0]) s.add(skupiny[0].id);
+    for (const id of prepnute) { if (s.has(id)) s.delete(id); else s.add(id); }
+    return s;
+  }, [skupiny, prepnute]);
+  const prepni = (id: string) => setPrepnute((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const nalehavych = ukoly.filter((u) => u.ton !== "klid").length;
+  const servisu = new Set(ukoly.map((u) => u.servis).filter(Boolean)).size;
+  const { otevri } = useZapisPlatby();
   const prvni = data.nacitam && !data.nacteno;
   const selhalo = Object.keys(data.selhalo);
   const c = useMemo(() => cisla(data, souhrny, "Platby" in data.selhalo), [data, souhrny]);
@@ -54,21 +68,50 @@ export function Prehled({ data, souhrny, ukoly }: { data: AdminData & { obnov: (
           poznamka={c.zkusebnich > 0 ? `+ ${c.zkusebnich} ve zkušebním období` : "žádný ve zkušebním období"} href={sestavHash({ sekce: "servisy", parametry: { pohled: "platici" } })} />
       </div>
 
-      <div className="ow-sec"><h2>K vyřízení</h2>{!prvni && ukoly.length > 0 && <span className="ow-num">{ukoly.length}</span>}</div>
-      <div className="ow-box">
-        {prvni ? [0, 1, 2].map((i) => <div className="ow-row" key={i}><Skelet sirka={56} /><div className="ow-row-text"><Skelet sirka={220 + i * 40} /></div></div>)
-          : ukoly.length === 0 ? <Prazdno nadpis="Nic nečeká">Žádná platba, rozhodnutí ani chyba, která by vás potřebovala.</Prazdno>
-          : (vse ? ukoly : ukoly.slice(0, STROP)).map((u) => (
-            <a key={u.klic} className="ow-row" href={sestavHash(u.cil)}>
-              <span className="ow-druh"><Stav ton={u.ton}>{""}</Stav><span>{u.druh}</span></span>
-              <span className="ow-row-text"><b>{u.text}</b><small>{u.detail}</small></span>
-              {u.stari && <span className="ow-row-stari">{u.stari}</span>}
-              <span className="ow-btn" data-maly aria-hidden="true">{u.akce}</span>
-            </a>
-          ))}
-        {!prvni && ukoly.length > STROP && (
-          <button type="button" className="ow-row ow-vic" onClick={() => setVse((v) => !v)}>{vse ? "Zobrazit jen nejdůležitější" : `Zobrazit všech ${ukoly.length}`}</button>
+      <div className="ow-sec">
+        <h2>K vyřízení</h2>
+        {!prvni && ukoly.length > 0 && (
+          <span title="Číslo v menu u Přehledu = naléhavé úkoly (problém a pozor). Pohled „K pozornosti“ v Servisech počítá servisy se signálem zdraví – jeden servis může mít víc úkolů a některé úkoly (SMS, chyby bez servisu) se netýkají žádného servisu.">
+            <b className="ow-num">{ukoly.length}</b> {ukoly.length === 1 ? "úkol" : ukoly.length < 5 ? "úkoly" : "úkolů"} · {nalehavych} naléhavých · {servisu} {servisu === 1 ? "servis" : servisu < 5 ? "servisy" : "servisů"}
+          </span>
         )}
+      </div>
+      <div className="ow-box ow-ukoly">
+        {prvni ? [0, 1, 2].map((i) => <div className="ow-row" key={i}><Skelet sirka={56} /><div className="ow-row-text"><Skelet sirka={220 + i * 40} /></div></div>)
+          : skupiny.length === 0 ? <Prazdno nadpis="Nic nečeká">Žádná platba, rozhodnutí ani chyba, která by vás potřebovala.</Prazdno>
+          : skupiny.map((g) => {
+            const otevrena = otevrene.has(g.id);
+            const vidim = vse.has(g.id) ? g.ukoly : g.ukoly.slice(0, STROP);
+            return (
+              <section key={g.id} className="ow-skupina" data-ton={g.ton}>
+                <button type="button" className="ow-skupina-hlava" aria-expanded={otevrena} aria-controls={`skupina-${g.id}`} onClick={() => prepni(g.id)}>
+                  <Stav ton={g.ton}>{""}</Stav>
+                  <span className="ow-skupina-nazev"><b>{g.nazev}</b><small>{g.popis}</small></span>
+                  <span className="ow-skupina-cisla">
+                    <b className="ow-num">{g.ukoly.length}</b>
+                    {g.servisu > 0 && <small>{g.servisu} {g.servisu === 1 ? "servis" : g.servisu < 5 ? "servisy" : "servisů"}</small>}
+                  </span>
+                  <span className="ow-skupina-castka ow-num" title={g.castka !== null ? "Součet měsíčních cen dotčených servisů" : "Bez přímého finančního dopadu"}>{g.castka !== null ? kc(g.castka) : ""}</span>
+                  <span className="ow-chevron" aria-hidden="true">{otevrena ? "▾" : "▸"}</span>
+                </button>
+                {otevrena && (
+                  <div id={`skupina-${g.id}`}>
+                    {vidim.map((u) => (
+                      <div key={u.klic} className="ow-row ow-ukol">
+                        <a className="ow-row-text" href={sestavHash(u.cil)}><b>{u.text}</b><small>{u.detail}</small></a>
+                        {u.stari && <span className="ow-row-stari">{u.stari}</span>}
+                        {u.druh === "Platba" && u.servis
+                          ? <button type="button" className="ow-btn" data-maly data-hlavni={u.skupina === "k_overeni" ? "" : undefined} onClick={() => otevri({ serviceId: u.servis! })}>Zapsat platbu</button>
+                          : <a className="ow-btn" data-maly href={sestavHash(u.cil)}>{u.akce}</a>}
+                      </div>
+                    ))}
+                    {g.id === "po_splatnosti" && <a className="ow-row ow-vic" href={sestavHash({ sekce: "penize", cast: "platby", parametry: { z: "pohledavky" } })}>Všechny pohledávky včetně starších měsíců →</a>}
+                    {g.ukoly.length > STROP && !vse.has(g.id) && <button type="button" className="ow-row ow-vic" onClick={() => setVse((v) => new Set(v).add(g.id))}>Zobrazit všech {g.ukoly.length}</button>}
+                  </div>
+                )}
+              </section>
+            );
+          })}
       </div>
 
       <div className="ow-sec">
