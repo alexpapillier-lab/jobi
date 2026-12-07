@@ -1,8 +1,8 @@
 # Onboarding a oborové šablony Jobi: analýza, návrh a implementační plán
 
-Stav: **návrh ke schválení** (7. 12. 2026), etapa 1 obsahuje jen průzkum a dokument.
-Nic z návrhu není implementované. Neobsahuje žádné migrace ani změny produkce.
-Větev: `onboarding/oborove-sablony`.
+Stav: **schváleno majitelem 7. 12. 2026** s upřesněními v oddílu 15. Implementuje se po
+etapách E0 → E5, každá v samostatném PR. E0 (izolace ukázkových dat) je v PR #64.
+Větev dokumentu: `onboarding/oborove-sablony`.
 
 **Vztah k PR #53** (`docs/ONBOARDING_OBORY.md`, větev `onboarding/obory-navrh`): tento
 dokument na PR #53 **navazuje a rozšiřuje ho**. Přebírá jeho audit registrace, princip
@@ -129,7 +129,7 @@ Přesnost tvrzení u nich odpovídá jejich webům.
 | Zahlcující menu a příliš mnoho modulů | MyRepair (ROADMAP) | Obor nic nevypíná, jen předvyplní. Menu zůstane stejné. |
 | Smazání pole smaže data | Orderry [ověřeno v dokumentaci] | Pole se jen archivují a hodnoty zůstanou. |
 | Vlastní pole nejdou omezit podle typu zakázky ani na tisk | RepairShopr [ověřeno, feature requesty] | Pole patří k typu zařízení a u každého jde zapnout „na doklad“. |
-| Platba za uživatele | MyRepair, Cykloon (do 5 účtů) | Jobi nemá příplatek za uživatele (ROADMAP). |
+| Platba za uživatele | MyRepair, Cykloon (do 5 účtů) | Jobi Business a Enterprise nemají limit uživatelů. Starter je omezený (viz `docs/TARIFY_VYNUCOVANI.md`). |
 | Online schválení nabídky chybí | JewelIntake [ověřeno] | Jobi ho má v portálu. |
 
 ---
@@ -1032,20 +1032,67 @@ Pořadí nasazení každé etapy (podle `docs/NASAZENI_A_ROLLBACK.md`): migrace 
 
 ---
 
-## 15. Otázky k rozhodnutí (pro majitele)
+## 15. Rozhodnutí majitele (7. 12. 2026)
 
-1. **PR #53:** souhlasíte, že tento dokument PR #53 nahradí, PR #53 se zavře a kočárky
-   odložíme?
-2. **Obor povinný?** Návrh: povinný výběr, kde „Něco jiného“ a „Nastavit sám“ jsou
-   rovnocenné volby. Alternativa: výchozí „Něco jiného“.
-3. **Ukázka:** souhlasíte, že se už nebude zakládat automaticky (jen na klik)?
-4. **Obsah šablon:** máte 2–3 servisy na obor (kola, nářadí), se kterými obsah ověříme
-   před E1?
-5. **Typy úkonů bez cen:** potvrzujete, že žádné navržené ceny (na rozdíl od SerwisOS)?
-6. **Připomínka servisu (E5):** zařadit hned za E4, nebo až podle zájmu?
-7. **Pořadí:** souhlasíte s pořadím E0 → E1 → E2 před oslovením kol a nářadí?
+1. PR #59 nahrazuje PR #53. PR #53 se zavírá a jeho poznatky jsou převzaté (oddíl 17).
+2. Výběr oboru je **povinný**. „Něco jiného“ a „Vlastní nastavení“ jsou rovnocenné volby.
+3. Obory jde **kombinovat**.
+4. Kočárky a autoservisy zatím vynecháváme.
+5. Ukázková data vznikají **jen na výslovné kliknutí**.
+6. Šablony se ověřují u servisů postupně a implementaci to neblokuje.
+7. Typy úkonů jsou **bez navržených cen**.
+8. Připomínky pravidelného servisu se dělají v E5 hned po E4.
+9. Pořadí etap je E0 → E1 → E2 → E3 → E4 → E5.
 
----
+**Upřesnění k E0 (bezpečnost ukázky):**
+- Žádné automatické zakládání, žádné reálně vypadající telefony ani doručitelné e-maily.
+- Izolace se vynucuje na serveru: ukázka nespouští SMS, e-maily, webhooky, faktury,
+  skladové pohyby, odměny ani jiné automatizace a neovlivní statistiky, tarifní limity
+  ani exporty.
+- Stávající ukázky se označí jen tehdy, když jsou jednoznačné. Nic se automaticky nemaže.
+- Klient příznak nesmí změnit. Ošetřit kopírování a navázané záznamy. Připravit
+  regresní testy.
+
+**Upřesnění k E1 a E2 (obory a vlastní pole):**
+- Vlastní pole jsou dostupná i servisům elektroniky.
+- Pole má vlastní název, jednotku, výběrové hodnoty, povinnost a jednoduché podmíněné
+  zobrazení.
+- Povinná pole nesmí zbytečně blokovat příjem, proto jsou výchozí šablony konzervativní.
+- **Viditelnost se nastavuje zvlášť pro každé pole:** zákaznický portál, zakázkový list
+  a diagnostický protokol. Tím se nahrazuje jediný příznak `naDoklad` z oddílu 8.2.
+- **Citlivá pole** (hesla, přístupové kódy, interní poznámky) jsou ve výchozím stavu
+  jen interní.
+- Archivace ani přejmenování pole nepoškodí historii ani dokumenty. U historické hodnoty
+  se ukládá i název, **jednotka a formát** pole.
+- Validace vlastních polí se vynucuje i na serveru.
+- Vyhledávání podle relevantních polí respektuje oprávnění.
+- Seznamy příjmu a příslušenství se synchronizují mezi počítači a zaměstnanci. Přesun
+  z localStorage zachová dosavadní individuální nastavení.
+- Vše musí fungovat i při kombinaci více oborů.
+- E1 a E2 se zákazníkům zpřístupní společně, aby nikdo nedostal nekompletní šablonu.
+
+**Upřesnění k E3 a E4:**
+- Přidání oboru proběhne s náhledem a bez automatického přepisování.
+- ARES je nepovinný.
+- Checklist jde skrýt a má kontextové odkazy do nápovědy. Obsah se koordinuje se session
+  nápovědy (knowledge base).
+
+**Upřesnění k E5 (připomínky pravidelného servisu):**
+- Připomínky jsou univerzální pro všechny obory.
+- Umožní interval nebo konkrétní datum, vlastní text, kanál SMS nebo e-mail, přehled
+  nadcházejících termínů, změnu i zrušení a zabrání duplicitám při opakovaných opravách.
+- Použije se **existující evidence komunikačních souhlasů a STOP** (migrace
+  `sms_souhlasy`) a tarifní oprávnění. Druhý systém souhlasů nevznikne.
+- Výchozí stav je vypnuto.
+
+**Další mantinely:**
+- Žádná samostatná evidence zařízení, výjezdy ani mapy.
+- Žádné placené závislosti.
+- Beze změn tarifů a automatické fakturace.
+- Nezveřejňovat neveřejné postupy migrace z konkurenčních systémů.
+- V marketingu uvádět jen dostupné funkce. Neomezený počet uživatelů se týká jen tarifů
+  Business a Enterprise.
+- Zachovat současný vizuální styl.
 
 ## 16. Manažerské shrnutí
 
@@ -1058,8 +1105,8 @@ Pořadí nasazení každé etapy (podle `docs/NASAZENI_A_ROLLBACK.md`): migrace 
 - sklad s objednávkami, kalendář, rezervace, zápůjčky, faktury a pokladnu,
 - import z CSV.
 
-Řada konkurentů má méně, například JewelIntake nemá online schválení a Bikebook i Cykloon
-platí za uživatele. Problém není v chybějících funkcích, ale v tom, že **aplikace se
+Řada konkurentů má méně, například JewelIntake nemá online schválení a Cykloon platí do
+5 účtů. Problém není v chybějících funkcích, ale v tom, že **aplikace se
 nového zákazníka na nic neptá a tváří se jako servis telefonů.** Popisky IMEI a heslo jsou
 natvrdo, ukázka obsahuje iPhony, vlastní pole chybí a řadu silných funkcí nový zákazník
 neobjeví.
@@ -1092,7 +1139,7 @@ neobjeví.
 **Konkurenční výhody Jobi:**
 
 - jeden systém pro více oborů najednou (SerwisOS dovolí při založení jen jeden),
-- neomezení uživatelé,
+- neomezený počet uživatelů v tarifech Business a Enterprise (Starter je omezený),
 - online schválení nabídky a portál,
 - česká SMS infrastruktura,
 - tisk bez dialogu,
@@ -1102,3 +1149,36 @@ neobjeví.
 **Co implementovat první:** **E0 (bezpečná ukázka)**. Je krátká a řeší skutečné riziko
 i u dnešních servisů elektroniky. Hned po ní **E1 a E2**, po kterých lze oslovit kola,
 nářadí a dílny spotřebičů. Elektroniku a univerzální servisy lze oslovovat už dnes.
+
+---
+
+## 17. Převzato z PR #53 (`docs/ONBOARDING_OBORY.md`)
+
+PR #53 se zavírá. Jeho relevantní poznatky jsou zapracované tady:
+
+- **Audit registrace:** popis dnešního toku (`Login.tsx` → `FirstServiceSetup.tsx` →
+  `service-create` → `statuses-init-defaults` → průvodci, checklist a ukázka) je v oddílu
+  5.1.
+- **Místa laděná na elektroniku:** tabulka z PR #53 je v oddílu 3.2 (příjem, kontrolní
+  seznamy, ukázka, prázdné `deviceOptions`, chybějící stavy Čeká na díl a Čeká na
+  schválení, katalog s povinnou cenou).
+- **Stabilní klíče stavů** (`received`, `diagnosis`, `repair`, `ready`, `completed`,
+  `cancelled`), na kterých stojí odměny, statistiky a stránka Dnes: oddíl 7, společný
+  základ.
+- **Šablony jako jeden verzovaný soubor** `supabase/functions/_shared/obory.ts`, který
+  čte edge funkce i klient a hlídá vitest (unikátní klíče, `received` a koncový stav,
+  žádné ceny): oddíly 10.2 a 12.
+- **Šablonu zakládá jen `service-create`** pro právě vzniklý servis. Chyba šablony servis
+  neruší, protože vznikne s obecnými stavy a chyba se zaloguje: oddíl 10.2.
+- **Odkaz z oborové stránky webu** `/servis/?registrace=1&obor=kola` předvybere obor:
+  oddíl 5.2.
+- **Obor se volí v kroku servisu, ne v registraci účtu.** Pozvaný technik obor nevybírá
+  a jeden účet může mít víc servisů: oddíl 5.2.
+- **Záznam použité šablony v configu** (v PR #53 `config.oborSablona`) se rozšiřuje na
+  seznam `config.obory[]` s verzí a částmi: oddíl 8.2.
+- **„Doplnit šablonu oboru“** je jen additivní a jen pro owner a admin: oddíl 10.3.
+- **Rollback:** nové klíče configu a sloupce starý kód ignoruje: oddíl 11.
+- **Kočárky:** návrh šablony z PR #53 (stavy, typy oprav, kontrola: brzda, zámky skládání,
+  kola, popruhy, korba) zůstává v historii PR #53 pro pozdější rozšíření. Teď se podle
+  rozhodnutí neimplementuje.
+
