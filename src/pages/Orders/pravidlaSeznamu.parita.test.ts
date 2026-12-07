@@ -1,0 +1,357 @@
+/**
+ * Parita seznamu zakázek: prohlížeč (pravidlaSeznamu.ts, jak je skládá
+ * useFiltrSeznamu) × server (zakazky_seznam / zakazky_pocty).
+ *
+ * Test vygeneruje data a ~1 500 kombinací záložky, stavu, hledání, pobočky,
+ * filtru přesunů a míchání reklamací, spočítá výsledek v JS a zapíše SQL test
+ * supabase/tests/zakazky_seznam_parita.sql, který totéž ověří na databázi
+ * (CI: scripts/test-migrace-na-cisto.sh). Tady se kontroluje, že zapsaný
+ * soubor odpovídá dnešním pravidlům – po změně pravidel:
+ *
+ *   PARITA_ZAPIS=1 npx vitest run src/pages/Orders/pravidlaSeznamu.parita.test.ts
+ */
+import { describe, expect, it } from "vitest";
+
+// Termíny počítají s místními dny – soubor musí vyjít stejně na Macu i v CI.
+process.env.TZ = "Europe/Prague";
+import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { mapSupabaseTicketToTicketEx } from "./mapovani";
+import { filterByBranch } from "../../context/BranchContext";
+import { hlasiTermin, PRAH_TERMINU_DNI, stavTerminu } from "../../lib/terminZakazky";
+import {
+  filtrujReklamace,
+  filtrujZakazky,
+  normalizujHledani,
+  patriDoSkupiny,
+  reklamaceProZalozku,
+  skrytaMimoPobocku,
+  smichejSReklamacemi,
+  spoctiSkupiny,
+  type KontextSkupiny,
+} from "./pravidlaSeznamu";
+import type { ClaimsSubGroup, GroupKey, TicketEx } from "./typy";
+import type { WarrantyClaimRow } from "./hooks/useWarrantyClaims";
+
+const SOUBOR = resolve(__dirname, "../../../supabase/tests/zakazky_seznam_parita.sql");
+const SERVIS = "5e000000-0000-4000-8000-000000000001";
+const B1 = "b1000000-0000-4000-8000-000000000001";
+const B2 = "b2000000-0000-4000-8000-000000000002";
+const JA = "a0000000-0000-4000-8000-000000000001";
+const KOLEGA = "a0000000-0000-4000-8000-000000000002";
+const PREVEDENO = "prevedeno_na_zakazku";
+const ZNAME = ["received", "in_progress", "ready", "done"];
+const FINALNI = ["done", PREVEDENO];
+const K_PREVZETI = ["ready"];
+const NAHRADNI = "received";
+const TED = new Date(2026, 11, 7, 10, 0, 0); // místní čas běhu
+
+const HRANICE = new Date(TED.getFullYear(), TED.getMonth(), TED.getDate() + PRAH_TERMINU_DNI + 1);
+
+/** Deterministický generátor (žádné Math.random – soubor musí být stabilní). */
+function rng(seed: number) {
+  let s = seed >>> 0;
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+}
+const uuid = (pre: string, i: number) => `${pre}-0000-4000-8000-${String(i).padStart(12, "0")}`;
+
+function vytvorData() {
+  const r = rng(7);
+  const pick = <T,>(a: readonly T[]) => a[Math.floor(r() * a.length)];
+  const jmena = ["Štěpán Čížek", "Jana Nováková", "", null, "ŽANETA ŘEHOŘOVÁ", "Petr Dvořák"];
+  const telefony = ["+420 777 123 456", "777123456", null, "602 111 222", ""];
+  const tituly = ["iPhone 13", "", null, "Samsung Galaxy S22", "MacBook – displej"];
+  const poznamky = ["Rozbitý displej", "", null, "Nejde nabíjet; výměna konektoru"];
+  const serialy = ["SN-ABC123", null, "", "imei35XYZ"];
+  const stavy = ["received", "in_progress", "ready", "done", "stary_stav", null];
+  const pobocky = [B1, B2, null];
+  const zaklad = Date.UTC(2026, 10, 1, 8, 0, 0);
+  const tickets: Record<string, unknown>[] = [];
+  for (let i = 0; i < 140; i++) {
+    const branch = pick(pobocky);
+    const druh = r();
+    // Přesuny: na cestě, fyzicky jinde, nebo doma.
+    const location = druh < 0.12 ? pick([B1, B2]) : druh < 0.18 ? branch : null;
+    const transit = druh > 0.92 ? uuid("aaaa0000", i) : null;
+    const termin = r() < 0.6 ? new Date(TED.getTime() + Math.round((r() * 10 - 4) * 86_400_000)).toISOString() : null;
+    tickets.push({
+      id: uuid("70000000", i),
+      service_id: SERVIS,
+      // Občas zakázka bez čísla (import, API) a shodné časy přijetí (řazení podle id).
+      code: i % 23 === 5 ? null : `ZK26${String(1000 + i)}`,
+      title: pick(tituly),
+      status: pick(stavy),
+      notes: pick(poznamky),
+      customer_name: pick(jmena),
+      customer_phone: pick(telefony),
+      device_serial: pick(serialy),
+      external_id: i % 11 === 0 ? `ext-${i}` : null,
+      created_at: new Date(zaklad + (i % 17 === 3 ? i - 1 : i) * 3_600_000).toISOString(),
+      branch_id: branch,
+      location_branch_id: location,
+      transit_shipment_id: transit,
+      assigned_to: pick([JA, KOLEGA, null]),
+      expected_completion_at: termin,
+      deleted_at: i % 29 === 7 ? new Date(zaklad).toISOString() : null,
+    });
+  }
+  const claims: Record<string, unknown>[] = [];
+  for (let i = 0; i < 24; i++) {
+    claims.push({
+      id: uuid("c1000000", i),
+      service_id: SERVIS,
+      code: i === 4 ? null : `R26${String(100 + i)}`,
+      status: pick(["received", "in_progress", "done", PREVEDENO, "stary_stav", null]),
+      customer_name: pick(jmena),
+      customer_phone: pick(telefony),
+      device_serial: pick(serialy),
+      device_label: pick(tituly),
+      notes: pick(poznamky),
+      // Stejný čas jako zakázka (zakázka první) i dvě reklamace naráz.
+      created_at: new Date(zaklad + (i === 6 ? 12 : i === 7 ? 30 : i * 6 + 1) * 3_600_000 + (i === 7 ? 0 : 0)).toISOString(),
+      branch_id: pick(pobocky),
+    });
+  }
+  // Sloupce NOT NULL v databázi: null tam nastat nemůže, prázdný text ano.
+  for (const t of tickets) {
+    t.title ??= "";
+    t.notes ??= "";
+    t.status ??= "";
+  }
+  for (const c of claims) {
+    c.code ??= "";
+    c.notes ??= "";
+    c.status ??= "";
+  }
+  return { tickets, claims };
+}
+
+const normalizeStatus = (key: string | null | undefined): string => (key === PREVEDENO ? key : key && ZNAME.includes(key) ? key : NAHRADNI);
+const isFinal = (st: string) => FINALNI.includes(st);
+
+type Pripad = {
+  skupina: GroupKey;
+  stav: string | null;
+  hledani: string;
+  pobocka: string | null;
+  filtrPresunu: boolean;
+  sReklamacemi: boolean;
+  podskupina: ClaimsSubGroup;
+};
+
+function vypocti(data: ReturnType<typeof vytvorData>, p: Pripad) {
+  // Jako seznam: bez smazaných, od nejnovějších (created_at desc, id desc).
+  const radky = data.tickets
+    .filter((t) => !t.deleted_at)
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)) || String(b.id).localeCompare(String(a.id)));
+  const vsechny = radky.map((t) => mapSupabaseTicketToTicketEx(t)) as TicketEx[];
+  const tickets = filterByBranch(vsechny, p.pobocka);
+  const claimsSerazene = [...data.claims].sort(
+    (a, b) => String(b.created_at).localeCompare(String(a.created_at)) || String(b.id).localeCompare(String(a.id)),
+  ) as unknown as WarrantyClaimRow[];
+  const claimsInBranch = p.pobocka ? claimsSerazene.filter((c) => !c.branch_id || c.branch_id === p.pobocka) : claimsSerazene;
+  const stavZakazky = (t: TicketEx) => normalizeStatus(t.status as string);
+  const stavReklamace = (c: WarrantyClaimRow) => normalizeStatus((c.status as string) ?? "");
+  const termin = (t: TicketEx) => {
+    const st = stavZakazky(t);
+    return stavTerminu(t.expectedDoneAt, { ted: TED, koncovy: isFinal(st), pripraveno: K_PREVZETI.includes(st) });
+  };
+  const q = normalizujHledani(p.hledani);
+  const skryta = (t: TicketEx) => skrytaMimoPobocku(t, p.filtrPresunu, p.pobocka);
+  const kontext: KontextSkupiny = {
+    skupina: p.skupina,
+    isFinal,
+    mojeId: JA,
+    hlasiTermin: (t) => hlasiTermin(termin(t)),
+    hledam: p.hledani.trim() !== "",
+    skrytaMimoPobocku: skryta,
+  };
+  // Stejné skládání jako useFiltrSeznamu.
+  const filtered = filtrujZakazky({ ticketsOdNejnovejsich: tickets, stavZakazky, kontext, activeStatusKey: p.stav, q, terminZakazky: termin });
+  const filteredClaims = filtrujReklamace(claimsInBranch, q);
+  const showClaims = (p.skupina === "all" || p.skupina === "final") && p.sReklamacemi;
+  let polozky: string[];
+  if (p.skupina === "reklamace") {
+    polozky = reklamaceProZalozku(filteredClaims, p.podskupina, stavReklamace, isFinal).map((c) => `claim:${c.id}`);
+  } else if (showClaims) {
+    polozky = smichejSReklamacemi({ filtered, filteredClaims, skupina: p.skupina, activeStatusKey: p.stav, stavReklamace, isFinal }).map(
+      (x) => `${x.type}:${x.type === "ticket" ? x.data.id : x.data.id}`,
+    );
+  } else {
+    polozky = filtered.map((t) => `ticket:${t.id}`);
+  }
+  const pocty = spoctiSkupiny({
+    tickets,
+    stavZakazky,
+    claimsInBranch,
+    stavReklamace,
+    activeStatusKey: p.stav,
+    isFinal,
+    mojeId: JA,
+    hlasiTermin: (t) => hlasiTermin(termin(t)),
+    skrytaMimoPobocku: skryta,
+    ordersShowClaimsInList: p.sReklamacemi,
+  });
+  // Nabídka stavů (statusFilterOptions): v záložce, bez hledání a filtru stavu.
+  const stavy: Record<string, number> = {};
+  // Platí i v záložce Reklamace: patriDoSkupiny tam spadne do „aktivní“ (jako v aplikaci).
+  for (const t of tickets) {
+    const st = stavZakazky(t);
+    if (!patriDoSkupiny(t, st, kontext)) continue;
+    stavy[st] = (stavy[st] ?? 0) + 1;
+  }
+  return { polozky, pocty, stavy };
+}
+
+const sqlText = (v: string | null) => (v === null ? "null" : `'${v.replace(/'/g, "''")}'`);
+const sqlPole = (a: string[]) => `array[${a.map(sqlText).join(",")}]::text[]`;
+const jsonKlice = (o: Record<string, number>) =>
+  JSON.stringify(Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b))));
+
+function pripady(): Pripad[] {
+  const out: Pripad[] = [];
+  const skupiny: GroupKey[] = ["all", "active", "final", "moje", "presun", "termin", "reklamace"];
+  const hledani = ["", "čížek", "ŘEHOŘ", "cloud", "777 123", "nová zakázka", "—", "imei35", "EXT-1", "  displej ", "r2610"];
+  for (const skupina of skupiny)
+    for (const stav of [null, "in_progress", "done", "received"])
+      for (const h of hledani)
+        for (const pobocka of [null, B1])
+          for (const filtrPresunu of pobocka ? [false, true] : [false])
+            for (const sReklamacemi of [false, true]) {
+              if (skupina === "reklamace") {
+                if (stav || sReklamacemi || filtrPresunu) continue;
+                for (const podskupina of ["all", "active", "final"] as ClaimsSubGroup[]) out.push({ skupina, stav, hledani: h, pobocka, filtrPresunu, sReklamacemi, podskupina });
+              } else out.push({ skupina, stav, hledani: h, pobocka, filtrPresunu, sReklamacemi, podskupina: "all" });
+            }
+  return out;
+}
+
+function vygeneruj(): string {
+  const data = vytvorData();
+  const r: string[] = [];
+  r.push(`-- VYGENEROVÁNO src/pages/Orders/pravidlaSeznamu.parita.test.ts – needitovat ručně.`);
+  r.push(`-- Parita seznamu zakázek: zakazky_seznam / zakazky_pocty = pravidla v prohlížeči.`);
+  r.push(`-- Očekávané pořadí je uložené jako md5 seznamu „typ:id,…“; vše v transakci s rollbackem.`);
+  r.push(`\\set ON_ERROR_STOP 1`, `\\set QUIET 1`, `begin;`);
+  r.push(`do $$ begin
+  if lower('ŠŤĚ') <> 'šťě' then
+    raise exception 'FAIL: lower() v této databázi nepřevádí češtinu (lc_ctype %); produkce má en_US.UTF-8', current_setting('lc_ctype');
+  end if;
+end $$;`);
+  // Data bez triggerů a FK (neznámý stav „stary_stav“ by trigger odmítl – přesně ten ale zkoušíme).
+  r.push(`set local session_replication_role = replica;`);
+  r.push(`insert into public.services (id, name) values ('${SERVIS}', 'Parita seznamu');`);
+  const sloupceT = ["id", "service_id", "code", "title", "status", "notes", "customer_name", "customer_phone", "device_serial", "external_id", "created_at", "branch_id", "location_branch_id", "transit_shipment_id", "assigned_to", "expected_completion_at", "deleted_at"];
+  r.push(`insert into public.tickets (${sloupceT.join(", ")}) values`);
+  r.push(data.tickets.map((t) => `  (${sloupceT.map((c) => sqlText((t[c] as string | null) ?? null)).join(", ")})`).join(",\n") + ";");
+  const sloupceC = ["id", "service_id", "code", "status", "customer_name", "customer_phone", "device_serial", "device_label", "notes", "created_at", "branch_id"];
+  r.push(`insert into public.warranty_claims (${sloupceC.join(", ")}) values`);
+  r.push(data.claims.map((c) => `  (${sloupceC.map((k) => sqlText((c[k] as string | null) ?? null)).join(", ")})`).join(",\n") + ";");
+  r.push(`set local session_replication_role = origin;`);
+  // Případy: n, skupina, stav, hledání, pobočka, přesuny, reklamace, podskupina,
+  // md5 celého seznamu, výřez 5..11 + celkem (stránkování), počty (jen u části).
+  r.push(`create temp table parita_pripady (n int, skupina text, stav text, hledani text, pobocka uuid, presuny boolean, rekl boolean, podskupina text, md5 text, stranka text, pocty jsonb) on commit drop;`);
+  r.push(`insert into parita_pripady values`);
+  const vse = pripady();
+  const md5 = (x: string) => createHash("md5").update(x).digest("hex");
+  r.push(
+    vse
+      .map((p, i) => {
+        const v = vypocti(data, p);
+        const stranka = i % 13 === 0 && v.polozky.length > 12 ? md5(v.polozky.slice(5, 12).join(",")) + "|" + v.polozky.length : null;
+        const pocty = i % 7 === 0 ? JSON.stringify({ ...v.pocty, stavy: JSON.parse(jsonKlice(v.stavy)) }) : null;
+        return `(${i},${sqlText(p.skupina)},${sqlText(p.stav)},${sqlText(p.hledani)},${p.pobocka ? `'${p.pobocka}'` : "null"},${p.filtrPresunu},${p.sReklamacemi},${sqlText(p.podskupina)},'${md5(v.polozky.join(","))}',${sqlText(stranka)},${sqlText(pocty)})`;
+      })
+      .join(",\n") + ";",
+  );
+  const spolecne = `${sqlPole(ZNAME.concat(PREVEDENO))}, ${sqlText(NAHRADNI)}, ${sqlPole(FINALNI)}, ${sqlPole(K_PREVZETI)}, '${JA}'::uuid`;
+  const arg = `'${SERVIS}'::uuid, p.pobocka, p.skupina, p.stav, p.hledani, ${spolecne}, p.presuny, '${HRANICE.toISOString()}'::timestamptz`;
+  r.push(`do $$
+declare
+  p record; v_je text; v_n int := 0; v_chyby text[] := '{}';
+begin
+  for p in select * from parita_pripady order by n loop
+    select md5(coalesce(string_agg(s.typ || ':' || s.id, ',' order by s.k), '')) into v_je
+      from public.zakazky_seznam(${arg}, p.rekl, p.podskupina, 0, 500) with ordinality as s(typ, id, radek, celkem, k);
+    if v_je is distinct from p.md5 then v_chyby := v_chyby || format('%s seznam', p.n); end if;
+    if p.stranka is not null then
+      select md5(string_agg(s.typ || ':' || s.id, ',' order by s.k)) || '|' || max(s.celkem) into v_je
+        from public.zakazky_seznam(${arg}, p.rekl, p.podskupina, 5, 7) with ordinality as s(typ, id, radek, celkem, k);
+      if v_je is distinct from p.stranka then v_chyby := v_chyby || format('%s stránka', p.n); end if;
+    end if;
+    if p.pocty is not null and public.zakazky_pocty(${arg}, p.rekl) is distinct from p.pocty then
+      v_chyby := v_chyby || format('%s počty: %s ≠ %s', p.n, public.zakazky_pocty(${arg}, p.rekl), p.pocty);
+    end if;
+    v_n := v_n + 1;
+  end loop;
+  if cardinality(v_chyby) > 0 then
+    raise exception 'FAIL parita seznamu: % rozdílů z % případů, první: %', cardinality(v_chyby), v_n, array_to_string(v_chyby[1:5], '; ');
+  end if;
+  raise notice 'ok  parita seznamu zakázek: % případů', v_n;
+end $$;`);
+  // Oprávnění: funkce jsou SECURITY INVOKER, takže vidí jen to, co RLS tabulek.
+  const VLASTNIK = "c5000000-0000-4000-8000-000000000001";
+  const OMEZENY = "c5000000-0000-4000-8000-000000000002";
+  const CIZI = "c5000000-0000-4000-8000-000000000003";
+  const SERVIS2 = "5e000000-0000-4000-8000-000000000002";
+  r.push(`set local session_replication_role = replica;
+insert into public.services (id, name) values ('${SERVIS2}', 'Cizí servis');
+insert into auth.users (id, email) values ('${VLASTNIK}', 'vlastnik@parita.test'), ('${OMEZENY}', 'omezeny@parita.test'), ('${CIZI}', 'cizi@parita.test');
+insert into public.service_memberships (service_id, user_id, role, capabilities, home_branch_id, branch_ids, pozastaveno) values
+  ('${SERVIS}', '${VLASTNIK}', 'owner', '{}', null, null, false),
+  ('${SERVIS}', '${OMEZENY}', 'member', '{"branch_only":"true"}', '${B2}', null, false),
+  ('${SERVIS2}', '${CIZI}', 'owner', '{}', null, null, false);
+set local session_replication_role = origin;
+create temp table parita_rls (uzivatel text, seznam bigint, pocty int, tabulka bigint) on commit drop;
+grant all on parita_rls to authenticated;`);
+  const argRls = `'${SERVIS}'::uuid, null, 'all', null, '', ${spolecne}, false, '${HRANICE.toISOString()}'::timestamptz`;
+  for (const [jmeno, uid] of [["vlastnik", VLASTNIK], ["omezeny", OMEZENY], ["cizi", CIZI]] as const) {
+    r.push(`select set_config('request.jwt.claims', json_build_object('sub', '${uid}', 'role', 'authenticated')::text, true), set_config('request.jwt.claim.sub', '${uid}', true) \\g /dev/null
+set local role authenticated;
+insert into parita_rls select '${jmeno}',
+  (select count(*) from public.zakazky_seznam(${argRls}, false, 'all', 0, 500)),
+  (public.zakazky_pocty(${argRls}, false) ->> 'all')::int,
+  (select count(*) from public.tickets where service_id = '${SERVIS}' and deleted_at is null);
+reset role;`);
+  }
+  r.push(`do $$
+declare v record;
+begin
+  for v in select * from parita_rls loop
+    if v.seznam <> v.tabulka then
+      raise exception 'FAIL parita RLS: % vidí přes zakazky_seznam % zakázek, v tabulce %', v.uzivatel, v.seznam, v.tabulka;
+    end if;
+  end loop;
+  if (select tabulka from parita_rls where uzivatel = 'cizi') <> 0 or (select pocty from parita_rls where uzivatel = 'cizi') <> 0 then
+    raise exception 'FAIL parita RLS: člen cizího servisu vidí zakázky';
+  end if;
+  if (select seznam from parita_rls where uzivatel = 'omezeny') >= (select seznam from parita_rls where uzivatel = 'vlastnik') then
+    raise exception 'FAIL parita RLS: člen omezený na pobočku vidí všechno (test by nic neověřil)';
+  end if;
+  if has_function_privilege('anon', 'public.zakazky_seznam(uuid,uuid,text,text,text,text[],text,text[],text[],uuid,boolean,timestamptz,boolean,text,integer,integer)', 'execute')
+     or has_function_privilege('anon', 'public.zakazky_pocty(uuid,uuid,text,text,text,text[],text,text[],text[],uuid,boolean,timestamptz,boolean)', 'execute') then
+    raise exception 'FAIL parita RLS: anon smí volat seznam zakázek';
+  end if;
+  raise notice 'ok  seznam zakázek pod RLS: vlastník %, omezený %, cizí %',
+    (select seznam from parita_rls where uzivatel = 'vlastnik'), (select seznam from parita_rls where uzivatel = 'omezeny'), (select seznam from parita_rls where uzivatel = 'cizi');
+end $$;`);
+  r.push(`rollback;`);
+  return r.join("\n") + "\n";
+}
+
+describe("parita seznamu zakázek (prohlížeč × server)", () => {
+  it("supabase/tests/zakazky_seznam_parita.sql odpovídá dnešním pravidlům", () => {
+    const obsah = vygeneruj();
+    if (process.env.PARITA_ZAPIS === "1") writeFileSync(SOUBOR, obsah);
+    expect(readFileSync(SOUBOR, "utf8"), "pravidla se změnila – PARITA_ZAPIS=1 a znovu spustit SQL test").toBe(obsah);
+  });
+
+  it("data pokrývají všechny záložky (žádný případ není triviálně prázdný)", () => {
+    const data = vytvorData();
+    for (const skupina of ["all", "active", "final", "moje", "presun", "termin", "reklamace"] as GroupKey[]) {
+      const v = vypocti(data, { skupina, stav: null, hledani: "", pobocka: null, filtrPresunu: false, sReklamacemi: true, podskupina: "all" });
+      expect(v.polozky.length, skupina).toBeGreaterThan(2);
+    }
+  });
+});
