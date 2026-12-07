@@ -61,6 +61,7 @@ export const VARIABLES: VariableDef[] = [
   { key: "device.purchaseDate", label: "Datum nákupu zařízení", group: G.device, sample: "12. 3. 2025" },
   { key: "device.purchaseProof", label: "Doklad o koupi", group: G.device, sample: "Účtenka Alza č. 2025-0312" },
   { key: "device.findMy", label: "Find My (Apple) při příjmu", group: G.device, sample: "vypnuto" },
+  { key: "device.fields", label: "Údaje zařízení (vlastní pole podle typu)", group: G.device, sample: "Typ kola: Horské · Kapacita baterie: 500 Wh" },
 
   { key: "dates.received", label: "Přijetí zařízení do opravy", group: G.dates, sample: "1. 9. 2026" },
   { key: "dates.eta", label: "Předpokládané dokončení", group: G.dates, sample: "5. 9. 2026" },

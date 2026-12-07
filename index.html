@@ -75,7 +75,28 @@
           root.appendChild(box);
         }
 
-        window.addEventListener("error", function () { setTimeout(ukaz, 1500); }, true);
+        // Chybějící skript nebo styl aplikace (404 po vydání nové verze, když
+        // prohlížeč vzal starou index.html z paměti) spraví jedno obnovení
+        // s čerstvými soubory. Až když se to do minuty opakuje, ukáže se nabídka.
+        function chybiSoubor(e) {
+          var el = e && e.target;
+          return !!el && (el.tagName === "SCRIPT" || el.tagName === "LINK");
+        }
+        function smimeSamo() {
+          try {
+            var KLIC = "jobi:obnova-po-chybe-souboru";
+            if (Date.now() - Number(sessionStorage.getItem(KLIC) || 0) < 60000) return false;
+            sessionStorage.setItem(KLIC, String(Date.now()));
+            return true;
+          } catch (x) { return false; }
+        }
+        window.addEventListener("error", function (e) {
+          if (chybiSoubor(e)) {
+            var root = document.getElementById("root");
+            if (root && !root.firstChild && smimeSamo()) { znovu(); return; }
+          }
+          setTimeout(ukaz, 1500);
+        }, true);
         setTimeout(ukaz, 15000);
       })();
     </script>

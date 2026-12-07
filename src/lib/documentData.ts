@@ -5,6 +5,7 @@
  * renderer v JobiDocs, takže vypadá stejně v náhledu, na tiskárně
  * i ve webové verzi.
  */
+import { radkyPoli, textPoli, type TypZarizeni } from "../../supabase/functions/_shared/obory";
 import type { DocumentData, LineItem, Party } from "../../jobidocs/core/types";
 import { hrubaCena, konecnaCena } from "./slevaZakazky";
 import { computeTotals } from "./invoiceMath";
@@ -83,7 +84,14 @@ export function pridejDny(d: Date, dnu: number): Date {
 }
 
 /** Zakázkový list, záruční list, diagnostika. */
-export function ticketDocumentData(ticket: TicketEx, cd: CompanyData | Record<string, unknown>, opts?: { completedAt?: string; warrantyMonths?: number; warrantyDays?: number }): DocumentData {
+export function ticketDocumentData(ticket: TicketEx, cd: CompanyData | Record<string, unknown>, opts?: {
+  completedAt?: string;
+  warrantyMonths?: number;
+  warrantyDays?: number;
+  /** Typy zařízení servisu a doklad, pro který se vlastní pole vybírají (viditelnost pole). */
+  typyZarizeni?: TypZarizeni[];
+  misto?: "zakazkovyList" | "protokol";
+}): DocumentData {
   const items = repairsToItems(ticket);
   const hruba = hrubaCena(items.map((it) => ({ price: it.total })));
   // Stejný výpočet jako itemsTotal() v jobidocs/core – jinak by řádek Sleva byl
@@ -133,6 +141,8 @@ export function ticketDocumentData(ticket: TicketEx, cd: CompanyData | Record<st
       purchaseDate: s(ticket.purchaseDate),
       purchaseProof: s(ticket.purchaseProof),
       findMyOff: ticket.findMyOff ?? undefined,
+      // Citlivá pole a pole skrytá pro tenhle doklad sem nikdy nejdou (radkyPoli).
+      fields: s(textPoli(radkyPoli(opts?.typyZarizeni ?? [], ticket.deviceType, ticket.deviceFields, opts?.misto ?? "protokol"))),
     },
     dates: {
       received: ticket.createdAt,

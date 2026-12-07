@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+import { readFileSync, existsSync } from "node:fs";
+import { slug } from "../../scripts/napoveda/sestav";
 import { onboardingKroky, pocetHotovych, vsePovinneHotovo, type OnboardingStav } from "./onboardingKroky";
 
 /**
@@ -155,5 +157,22 @@ describe("kam krok odkazuje", () => {
     const k = krok(stav({ desktop: true }), "jobidocs");
     expect(k.cil).toBe("orders_tisk_dokumentu");
     expect(k.odkaz).toBeUndefined();
+  });
+});
+
+describe("odkazy na nápovědu", () => {
+  it("každý krok má návod a vede na existující článek i nadpis", () => {
+    for (const desktop of [true, false]) {
+      for (const k of onboardingKroky(stav({ desktop }))) {
+        expect(k.napoveda, k.id).toMatch(/^\/napoveda\/[a-z0-9-]+(#[a-z0-9-]+)?$/);
+        const [cesta, kotva] = k.napoveda!.split("#");
+        const soubor = `docs/napoveda/clanky/${cesta.replace("/napoveda/", "")}.md`;
+        expect(existsSync(soubor), soubor).toBe(true);
+        if (kotva) {
+          const nadpisy = readFileSync(soubor, "utf8").split("\n").filter((r) => /^#{2,3} /.test(r)).map((r) => slug(r.replace(/^#+ /, "")));
+          expect(nadpisy, `${soubor}#${kotva}`).toContain(kotva);
+        }
+      }
+    }
   });
 });

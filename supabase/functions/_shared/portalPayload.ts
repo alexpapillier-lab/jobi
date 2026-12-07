@@ -18,6 +18,7 @@
  */
 import { buildSpayd } from "./spayd.ts";
 import { cenaZakazky, type TypSlevy } from "./penize.ts";
+import { radkyPoli, typyZarizeniZConfigu, type HodnotyPoli } from "./obory.ts";
 
 /**
  * Sloupce `tickets`, které portál vůbec načítá. Nic mimo tenhle seznam
@@ -38,7 +39,7 @@ export const TICKET_COLUMNS_ZAKLAD =
  * nemusí trefit do stejné minuty – při opačném pořadí by portál přestal
  * vydávat cokoli a zákazník by neměl jinou cestu k zakázce.
  */
-export const TICKET_COLUMNS = `${TICKET_COLUMNS_ZAKLAD}, portal_token_expires_at, location_branch_id, transit_shipment_id, firma_id`;
+export const TICKET_COLUMNS = `${TICKET_COLUMNS_ZAKLAD}, portal_token_expires_at, location_branch_id, transit_shipment_id, firma_id, device_type, device_fields`;
 
 export type TicketRow = {
   id: string;
@@ -46,6 +47,9 @@ export type TicketRow = {
   branch_id?: string | null;
   /** Firma (IČO) zakázky – migrace 20261203190000; null = hlavní firma. */
   firma_id?: string | null;
+  /** Typ zařízení a vlastní pole – migrace 20261215100000 (jen v TICKET_COLUMNS). */
+  device_type?: string | null;
+  device_fields?: unknown;
   code: string | null;
   status: string;
   notes: string | null;
@@ -269,6 +273,13 @@ export function sestavPayload(z: Zdroje) {
     createdAt: t.created_at,
     expectedCompletionAt: t.expected_completion_at,
     deviceLabel: deviceLabel(t),
+    // Jen pole, která má servis u typu zapnutá pro portál; citlivá nikdy.
+    deviceFields: radkyPoli(
+      typyZarizeniZConfigu(z.config, true),
+      t.device_type,
+      t.device_fields && typeof t.device_fields === "object" && !Array.isArray(t.device_fields) ? (t.device_fields as HodnotyPoli) : null,
+      "portal",
+    ).map((r) => ({ label: r.nazev, value: r.hodnota })),
     requestedRepair: t.notes ?? "",
     status,
     locationNote,
