@@ -17,13 +17,15 @@ const dnesIso = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 
 const cisloZ = (t: string): number => { const s = t.replace(/\s/g, "").replace(",", "."); return s ? Number(s) : NaN; };
 const ZDROJ: Record<ProvizePrijem["zdroj"], string> = { ucet: "na účet", hotove: "hotově", faktura: "fakturou Jobi" };
 
-export function ProvizePrijmy({ ek, faktury, nazvy, interni, obnov, dnes }: {
+export function ProvizePrijmy({ ek, faktury, nazvy, interni, obnov, dnes, serviceId, nadpis = "Provize k doložení" }: {
   ek: EkonomikaData; faktury: readonly Faktura[]; nazvy: ReadonlyMap<string, string>; interni: ReadonlySet<string>; obnov: () => void; dnes: Date;
+  /** Jen vyúčtování jednoho servisu (obrazovka Provize). */
+  serviceId?: string; nadpis?: string;
 }) {
   const [vse, setVse] = useState(false);
   const [dialog, setDialog] = useState<Vyuctovani | null>(null);
-  const radky = useMemo(() => ek.vyuctovani.map((v) => ({ v, ...stavVyuctovani(v, ek.prijmyProvizi), prijmy: ek.prijmyProvizi.filter((p) => p.vyuctovaniId === v.id) }))
-    .sort((a, b) => (a.stav === "prijato" ? 1 : 0) - (b.stav === "prijato" ? 1 : 0) || (interni.has(a.v.serviceId) ? 1 : 0) - (interni.has(b.v.serviceId) ? 1 : 0) || b.v.createdAt.localeCompare(a.v.createdAt)), [ek, interni]);
+  const radky = useMemo(() => ek.vyuctovani.filter((v) => !serviceId || v.serviceId === serviceId).map((v) => ({ v, ...stavVyuctovani(v, ek.prijmyProvizi), prijmy: ek.prijmyProvizi.filter((p) => p.vyuctovaniId === v.id) }))
+    .sort((a, b) => (a.stav === "prijato" ? 1 : 0) - (b.stav === "prijato" ? 1 : 0) || (interni.has(a.v.serviceId) ? 1 : 0) - (interni.has(b.v.serviceId) ? 1 : 0) || b.v.createdAt.localeCompare(a.v.createdAt)), [ek, interni, serviceId]);
   const otevrene = radky.filter((r) => r.stav !== "prijato");
   const zobrazit = vse ? radky : otevrene.slice(0, 8);
   const zbyva = otevrene.filter((r) => !interni.has(r.v.serviceId)).reduce((s, r) => s + r.zbyva, 0);
@@ -32,7 +34,7 @@ export function ProvizePrijmy({ ek, faktury, nazvy, interni, obnov, dnes }: {
   return (
     <section className="ek-karta ek-s12" id="ek-provize">
       <div className="ek-karta-hlava">
-        <h2>Provize k doložení</h2>
+        <h2>{nadpis}</h2>
         <span>{otevrene.length ? `${otevrene.length} vyúčtování · externí zbývá ${kc(zbyva)}` : "vše doloženo"}</span>
         <span className="ek-vpravo"><Info nadpis="Doložený příjem provize" vpravo>
           <p>Značka „vyplaceno“ ve vyúčtování příjmem není – nastavuje se ručně a neříká kdy ani kolik. Do přijatých příjmů jde provize až se zápisem přijetí.</p>
@@ -40,20 +42,20 @@ export function ProvizePrijmy({ ek, faktury, nazvy, interni, obnov, dnes }: {
           <p>Provize zaplacená fakturou Jobi je už v platbách faktur – v příjmech se ukáže jen jednou.</p>
         </Info></span>
       </div>
-      {radky.length === 0 ? <div className="ek-prazdno"><b>Zatím žádná vyúčtování provizí</b>Vyúčtování vznikají na obrazovce Provize.</div> : (
+      {radky.length === 0 ? <div className="ek-prazdno"><b>Zatím žádná vyúčtování provizí</b>Vyúčtování vznikají v kroku 2 na obrazovce Provize.</div> : (
         <div className="ek-tab-obal">
-          <table className="ow-tabulka ek-tab" data-husta>
-            <thead><tr><th>Vyúčtování</th><th>Servis</th><th className="r">Vyúčtováno</th><th className="r">Přijato</th><th className="r">Zbývá</th><th>Stav</th><th /></tr></thead>
+          <table className="ow-tabulka ek-tab" data-husta data-karty>
+            <thead><tr><th>Vyúčtování</th>{!serviceId && <th>Servis</th>}<th className="r">Vyúčtováno</th><th className="r">Přijato</th><th className="r">Zbývá</th><th>Stav</th><th /></tr></thead>
             <tbody>
               {zobrazit.map((r) => (
                 <tr key={r.v.id}>
                   <td><b>{r.v.oznaceni}</b><span className="ek-pod">{datum(r.v.createdAt)}{r.v.vyplacenoAt ? " · značka „vyplaceno“" : ""}</span></td>
-                  <td>{nazvy.get(r.v.serviceId) ?? "?"}{interni.has(r.v.serviceId) && <span className="ek-pod">interní – mimo výsledek</span>}</td>
-                  <td className="r">{kc(r.v.soucetProvize)}</td>
-                  <td className="r">{r.prijato ? kc(r.prijato) : "–"}{r.prijmy.filter((p) => !p.zruseno).map((p) => <span key={p.id} className="ek-pod">{datum(p.prijato)} {ZDROJ[p.zdroj]}</span>)}</td>
-                  <td className="r">{r.zbyva ? kc(r.zbyva) : "–"}</td>
-                  <td><Stav ton={r.stav === "prijato" ? "ok" : r.stav === "castecne" ? "pozor" : "klid"}>{POPIS_STAVU_PROVIZE[r.stav]}</Stav></td>
-                  <td className="r"><button type="button" className="ow-btn" data-maly onClick={() => setDialog(r.v)}>{r.stav === "prijato" ? "Historie" : "Zapsat přijetí"}</button></td>
+                  {!serviceId && <td data-k="Servis">{nazvy.get(r.v.serviceId) ?? "?"}{interni.has(r.v.serviceId) && <span className="ek-pod">interní – mimo výsledek</span>}</td>}
+                  <td className="r" data-k="Vyúčtováno">{kc(r.v.soucetProvize)}</td>
+                  <td className="r" data-k="Přijato">{r.prijato ? kc(r.prijato) : "–"}{r.prijmy.filter((p) => !p.zruseno).map((p) => <span key={p.id} className="ek-pod">{datum(p.prijato)} {ZDROJ[p.zdroj]}</span>)}</td>
+                  <td className="r" data-k="Zbývá">{r.zbyva ? kc(r.zbyva) : "–"}</td>
+                  <td data-k="Stav"><Stav ton={r.stav === "prijato" ? "ok" : r.stav === "castecne" ? "pozor" : "klid"}>{POPIS_STAVU_PROVIZE[r.stav]}</Stav></td>
+                  <td className="r ek-karta-akce"><button type="button" className="ow-btn" data-maly onClick={() => setDialog(r.v)}>{r.stav === "prijato" ? "Historie" : "Zapsat přijetí"}</button></td>
                 </tr>
               ))}
             </tbody>

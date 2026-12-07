@@ -11,7 +11,8 @@ import {
 } from "./model";
 import { kurzCnb, nastavRozpocet, novaKategorie, novyDodavatel, pripravitOcekavane, ulozPravidelny, ulozSazbu, type EkonomikaData } from "./data";
 import { FormularNakladu, type RezimFormulare } from "./FormularNakladu";
-import { Info, Pruh, kcPresne, vMene } from "./prvky";
+import { Info, Pruh } from "./prvky";
+import { kcPresne, vMene } from "./formatEk";
 import type { useEkonomikaObdobi } from "./vypocet";
 
 type Stav_ = ReturnType<typeof useEkonomikaObdobi>;
@@ -59,7 +60,7 @@ function Polozky({ ek, cesta, o, dnes, servisy, otevri, obnov }: { ek: Ekonomika
   const srv = new Map(servisy.map((s) => [s.id, s.nazev]));
   const kPotvrzeni = ek.naklady.filter((n) => n.stav === "ocekavany" && mesicZIso(n.obdobiOd) <= tento).sort((a, b) => (a.obdobiOd < b.obdobiOd ? -1 : 1));
   const vObd = (n: Naklad) => (vObdobiManazersky(n, o) ?? 0) !== 0 || (!!n.uhrazeno && mesicZIso(n.uhrazeno) >= o.od && mesicZIso(n.uhrazeno) <= o.do) || (mesicZIso(n.obdobiOd) >= o.od && mesicZIso(n.obdobiOd) <= o.do);
-  const radky = useMemo(() => ek.naklady.filter((n) => {
+  const radky = ek.naklady.filter((n) => {
     if (filtr === "potvrdit") { if (n.stav !== "ocekavany") return false; }
     else if (filtr === "k_uhrade") { if (n.stav !== "k_uhrade") return false; }
     else if (filtr === "storno") { if (n.stav !== "storno" || !vObd(n)) return false; }
@@ -70,7 +71,7 @@ function Polozky({ ek, cesta, o, dnes, servisy, otevri, obnov }: { ek: Ekonomika
     if (par.sv && (par.sv === "-" ? n.serviceId !== null : n.serviceId !== par.sv)) return false;
     if (dotaz && !`${n.nazev} ${n.popis ?? ""} ${n.poznamka ?? ""} ${dod.get(n.dodavatelId ?? "") ?? ""}`.toLowerCase().includes(dotaz)) return false;
     return true;
-  }).sort((a, b) => ((b.uhrazeno ?? b.obdobiOd) < (a.uhrazeno ?? a.obdobiOd) ? -1 : 1)), [ek.naklady, filtr, par.kat, par.dod, par.sv, dotaz, o]); // eslint-disable-line react-hooks/exhaustive-deps
+  }).sort((a, b) => ((b.uhrazeno ?? b.obdobiOd) < (a.uhrazeno ?? a.obdobiOd) ? -1 : 1));
   const soucet = radky.reduce((s, n) => s + (czk(n) ?? 0), 0);
   const nepr = radky.filter((n) => czk(n) === null).length;
   const pocty = { potvrdit: ek.naklady.filter((n) => n.stav === "ocekavany").length, k_uhrade: ek.naklady.filter((n) => n.stav === "k_uhrade").length };
@@ -264,7 +265,7 @@ function FormularPravidelneho({ ek, servisy, p, dnes, zavri, hotovo }: { ek: Eko
 function Kategorie({ ek, dnes, obnov, cesta, o }: { ek: EkonomikaData; dnes: Date; obnov: () => void; cesta: Cesta; o: Obdobi }) {
   const tento = mesicDnes(dnes);
   const mesice = mesiceMezi(posunMesic(tento, -3), tento);
-  const rada = useMemo(() => nakladyPoMesicich(ek.naklady, mesice), [ek.naklady]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rada = nakladyPoMesicich(ek.naklady, mesice);
   const [edit, setEdit] = useState<Record<string, string>>({});
   const [zprava, setZprava] = useState<string | null>(null);
   const [nova, setNova] = useState("");

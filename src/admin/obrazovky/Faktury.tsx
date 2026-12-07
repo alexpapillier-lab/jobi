@@ -92,7 +92,7 @@ function Prehled({ cesta, data, servisy }: { cesta: Cesta; data: AdminData; serv
             <Kpi nazev="Vystaveno" nacitam={f.nacitam} hodnota={souhrn ? kc(souhrn.vystaveno) : "–"} napoveda="Součet faktur vystavených v roce, bez stornovaných a opravných dokladů." poznamka={souhrn ? `${cislo(sStavem.filter((x) => x.s !== "stornovana" && x.s !== "opravna").length)} faktur` : null} />
             <Kpi nazev="Uhrazeno" nacitam={f.nacitam} hodnota={souhrn ? kc(souhrn.uhrazeno) : "–"} napoveda="Kolik z těchto faktur je uhrazeno (přijaté platby a kredit započtené na fakturu). Přeplatek se nepočítá – jde do kreditu." poznamka={mira !== null ? `${Math.round(mira * 100)} % vystaveného` : null} />
             <Kpi nazev="Zbývá uhradit" nacitam={f.nacitam} hodnota={souhrn ? kc(souhrn.zbyva) : "–"} napoveda="Neuhrazená část faktur (včetně ještě nesplatných)." poznamka={souhrn ? `${cislo(pocty.neuhrazene)} neuhrazených` : null} />
-            <Kpi nazev="Po splatnosti" nacitam={f.nacitam} hodnota={souhrn ? <span data-ton={souhrn.poSplatnostiPocet ? "problem" : undefined}>{kc(souhrn.poSplatnosti)}</span> : "–"} napoveda="Neuhrazená část faktur po dni splatnosti, k dnešku." poznamka={souhrn ? `${cislo(souhrn.poSplatnostiPocet)} faktur` : null} href={sestavHash({ sekce: "penize", cast: "platby", parametry: { z: "pohledavky" } })} />
+            <Kpi nazev="Po splatnosti" nacitam={f.nacitam} hodnota={souhrn ? <span data-ton={souhrn.poSplatnostiPocet ? "problem" : undefined}>{kc(souhrn.poSplatnosti)}</span> : "–"} napoveda="Neuhrazená část faktur vystavených ve zvoleném roce, po dni splatnosti, k dnešku. Platby → Po splatnosti počítá posledních 12 měsíců a zahrnuje i ruční evidenci bez faktury – proto se částky mohou lišit." poznamka={souhrn ? `${cislo(souhrn.poSplatnostiPocet)} faktur` : null} href={sestavHash({ sekce: "penize", cast: "platby", parametry: { z: "pohledavky" } })} />
             <Kpi nazev="Opravné doklady" nacitam={f.nacitam} hodnota={souhrn ? kc(souhrn.opravy) : "–"} napoveda="Součet dobropisů (záporné částky). Snižují tržby, nejsou to vrácené peníze." poznamka="dobropisy v roce" />
           </div>
 
@@ -135,7 +135,7 @@ function Prehled({ cesta, data, servisy }: { cesta: Cesta; data: AdminData; serv
                             : <span className="ow-num" title={x.platby.map((p) => `${datum(p.prijato)}: ${kc(p.castka)}`).join("\n")}>{x.platby.length}× · {datum(x.platby[x.platby.length - 1].prijato)}</span>}
                         </td>
                         <td className="ow-r" onClick={(e) => e.stopPropagation()}>
-                          {lzeZapsat ? <button type="button" className="ow-btn" data-maly onClick={() => otevri({ serviceId: x.serviceId!, obdobi: x.obdobi })}>Zapsat platbu</button>
+                          {lzeZapsat ? <button type="button" className="ow-btn" data-maly onClick={() => otevri({ serviceId: x.serviceId!, obdobi: x.obdobi, fakturaId: x.id })}>Zapsat platbu</button>
                             : x.serviceId && x.druh !== "jednorazova" && x.druh !== "opravna" ? <a className="ow-odkaz" href={sestavHash({ sekce: "penize", cast: "platby", parametry: { z: "rocni", rok: x.obdobi.slice(0, 4), q: nazev(x.serviceId) } })}>V historii</a> : null}
                         </td>
                       </tr>

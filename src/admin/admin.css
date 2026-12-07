@@ -482,6 +482,10 @@ a.ow-row:hover { background: var(--ow-hover); }
 /* ── Graf ─────────────────────────────────────────────────────────────── */
 .ow-graf { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; padding: 12px 14px 10px; }
 .ow-graf-osa-y { display: flex; flex-direction: column; justify-content: space-between; height: 120px; color: var(--ow-faint); font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; transform: translateY(-6px); }
+/* Jednotka nad osou Y (proud F – sjednocení s grafy Ekonomiky). */
+.ow-graf:has(.ow-graf-jednotka) { padding-top: 26px; }
+.ow-graf-osa-y { position: relative; }
+.ow-graf-jednotka { position: absolute; left: 0; top: -16px; white-space: nowrap; text-align: left; }
 .ow-graf-plocha { position: relative; min-width: 0; }
 .ow-graf-mrizka { position: absolute; inset: 0 0 auto 0; height: 120px; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
 .ow-graf-mrizka i { display: block; border-top: 1px dashed var(--ow-line-soft); }
@@ -525,3 +529,7 @@ a.ow-row:hover { background: var(--ow-hover); }
 .ow-casti { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--ow-line-soft); border-radius: 8px; font-size: 12.5px; }
 .ow-cast { display: grid; grid-template-columns: 88px 90px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 28px; }
 .ow-cast b { text-align: right; }
+
+/* Platby: vysvětlení vztahu Očekáváno / uhrazeno / Přijato / míra inkasa (proud F). */
+.ow-rovnice { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: -6px 0 14px; color: var(--ow-dim); font-size: 12.5px; line-height: 1.45; }
+.ow-rovnice b { color: var(--text); font-weight: 620; }

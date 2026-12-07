@@ -102,6 +102,7 @@
 .ek-graf .sloupec-hit { fill: transparent; cursor: default; }
 .ek-graf .sloupec-hit:hover, .ek-graf .sloupec-hit[data-aktivni] { fill: var(--ow-hover); }
 .ek-graf [data-mimo] { opacity: 0.45; }
+.ek-graf .neuplny { fill: url(#ek-sraf); opacity: 0.5; }
 .ek-legenda { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 0 14px 12px; color: var(--ow-dim); font-size: 12px; }
 .ek-legenda span { display: inline-flex; align-items: center; gap: 6px; }
 .ek-legenda i { width: 10px; height: 10px; border-radius: 2px; }
@@ -109,6 +110,8 @@
 .ek-legenda i[data-druh="naklad"] { background: var(--ek-naklad); }
 .ek-legenda i[data-druh="ocekavany"] { background: var(--ek-sraf); border: 1px solid var(--ek-naklad-svetly); }
 .ek-legenda i[data-druh="vysledek"] { height: 2px; border-radius: 1px; background: var(--text); }
+.ek-legenda i[data-druh="mimo"] { background: var(--ek-prijem); opacity: 0.45; }
+.ek-legenda i[data-druh="neuplny"] { background: var(--ek-sraf); border: 1px dashed var(--ow-line); }
 .ek-graf-tip { position: absolute; top: 8px; z-index: 5; min-width: 190px; padding: 9px 11px; border: 1px solid var(--ow-line); border-radius: 8px; background: var(--ow-plne); box-shadow: 0 10px 28px -12px rgb(0 0 0 / 0.3); pointer-events: none; font-size: 12px; }
 .ek-graf-tip b { display: block; margin-bottom: 5px; font-weight: 650; }
 .ek-graf-tip div { display: flex; align-items: center; gap: 8px; justify-content: space-between; font-variant-numeric: tabular-nums; }
@@ -180,12 +183,17 @@ button.ek-pruh { width: 100%; border-left: 0; border-right: 0; border-bottom: 0;
 .ek-fronta-radek .ek-castka { font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Hypotéza – vizuálně oddělená od skutečnosti */
-.ek-hypoteza { border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, var(--ow-line)); border-radius: 12px; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--accent) 3%, transparent) 0 10px, transparent 10px 20px), var(--ow-surface); }
+/* Hypotéza: jen čárkovaný rámeček + štítek (bez šrafy přes celý panel – čitelnost čísel). */
+.ek-hypoteza { border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, var(--ow-line)); border-radius: 12px; background: var(--ow-surface); }
 .ek-hypoteza .ek-karta-hlava { border-bottom-style: dashed; }
 .ek-stitek-hyp { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
 .ek-posuvniky { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 20px; padding: 14px; }
 .ek-posuvnik label { display: flex; justify-content: space-between; gap: 8px; color: var(--ow-dim); font-size: 12px; font-weight: 550; }
 .ek-posuvnik label b { color: var(--text); font-variant-numeric: tabular-nums; font-size: 13px; }
+.ek-posuvnik-radek { display: flex; align-items: center; gap: 10px; }
+.ek-posuvnik-radek input[type="range"] { flex: 1; min-width: 0; }
+.ek-posuvnik-radek .ow-input { width: 96px; flex: none; text-align: right; font-variant-numeric: tabular-nums; padding: 5px 8px; }
+.ek-duvody { margin: 10px 0 0; padding: 0 0 0 16px; color: var(--ow-dim); font-size: 12.5px; display: grid; gap: 4px; }
 .ek-posuvnik input[type="range"] { width: 100%; margin: 8px 0 2px; accent-color: var(--accent); }
 .ek-posuvnik small { color: var(--ow-faint); font-size: 11.5px; }
 .ek-vysledky { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px dashed color-mix(in srgb, var(--accent) 30%, var(--ow-line)); }
@@ -230,6 +238,9 @@ button.ek-pruh { width: 100%; border-left: 0; border-right: 0; border-bottom: 0;
 .ek-zaskrt { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; }
 .ek-zaskrt input { margin-top: 2px; accent-color: var(--text); }
 .ek-zaskrt small { display: block; color: var(--ow-dim); }
+.ek-dalsi { border-top: 1px solid var(--ow-line-soft); padding-top: 10px; }
+.ek-dalsi > summary { cursor: pointer; font-weight: 620; font-size: 13px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.ek-dalsi > summary span { font-weight: 450; font-size: 12px; }
 .ek-prepocet { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--ow-line); font-variant-numeric: tabular-nums; }
 .ek-prepocet strong { font-size: 16px; }
 .ek-audit { margin: 0; padding: 0; list-style: none; }
@@ -296,3 +307,20 @@ button.ek-pruh { width: 100%; border-left: 0; border-right: 0; border-bottom: 0;
 .ek-hist-radek b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 .ek-hist-radek + .ek-hist-radek { border-top: 1px solid var(--ow-line-soft); }
 @media (max-width: 760px) { .ek-hist-radek { grid-template-columns: 80px 1fr auto; } .ek-hist-radek > span:nth-child(3) { grid-column: 1 / -1; } }
+.ek-uhrazeno { grid-column: span 1; align-self: end; padding-bottom: 7px; white-space: nowrap; }
+
+/* Telefon: tabulka s data-karty se složí do kompaktních řádků (popisek z data-k). */
+@media (max-width: 640px) {
+  .ek-tab[data-karty] thead { display: none; }
+  .ek-tab[data-karty], .ek-tab[data-karty] tbody { display: block; }
+  .ek-tab[data-karty] tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; padding: 10px 12px; border-bottom: 1px solid var(--ow-line-soft); }
+  .ek-tab[data-karty] tbody td { display: block; padding: 0; border: 0; text-align: left; height: auto; }
+  .ek-tab[data-karty] tbody td:first-child { grid-column: 1 / -1; }
+  .ek-tab[data-karty] tbody td[data-k]::before { content: attr(data-k); display: block; font-size: 11px; color: var(--ow-dim); }
+  .ek-tab[data-karty] tbody td.ek-karta-akce { grid-column: 1 / -1; }
+  .ek-tab[data-karty] tbody td[colspan] { grid-column: 1 / -1; }
+}
+
+/* Formulář, který je sám tělem dialogu, nesmí převzít `.ow-dialog form { display: contents }`
+   (přišel by o odsazení a posuvník). */
+.ow-dialog form.ow-dialog-telo { display: grid; }

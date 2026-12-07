@@ -7,12 +7,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { datum, kc } from "../format";
 import { novyKlic } from "../../lib/fakturyJobi";
 import { Stav } from "../ui";
+import { posunMesic } from "../finance/model";
 import {
-  POPIS_DPH, POPIS_KURZU, POPIS_STAVU_NAKLADU, mesicZIso, mesiceMezi, prepocet, zkontrolujNaklad,
-  type DphRezim, type KurzZdroj, type Naklad, type StavNakladu,
+  MESICU_PERIODY, POPIS_DPH, POPIS_KURZU, POPIS_STAVU_NAKLADU, mesicZIso, mesiceMezi, prepocet, zkontrolujNaklad,
+  type DphRezim, type KurzZdroj, type Naklad, type Perioda, type StavNakladu,
 } from "./model";
 import { kurzCnb, nactiAudit, novaKategorie, novyDodavatel, stornovatNaklad, ulozNaklad, type AuditNakladu, type EkonomikaData, type ZapisNakladu } from "./data";
-import { Info, vMene } from "./prvky";
+import { Info } from "./prvky";
+import { vMene } from "./formatEk";
 
 export type RezimFormulare = "novy" | "upravit" | "potvrdit";
 const dnesIso = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -60,9 +62,28 @@ export function FormularNakladu({ ek, servisy, naklad, rezim, zavri, hotovo, dne
   const [audit, setAudit] = useState<AuditNakladu[] | null>(null);
   const [klic] = useState(novyKlic);
   const bezi = useRef(false);
+  // Rychlý režim: dodavatel, kategorie, částka, měna, datum, uhrazeno. Ostatní volby se ukážou podle
+  // relevance (kurz u cizí měny, rozpočítání u čtvrtletí/roku) nebo v „Další volby“.
+  const mesicuPuv = n ? mesiceMezi(mesicZIso(n.obdobiOd), mesicZIso(n.obdobiDo)).length : 1;
+  const [perioda, setPerioda] = useState<Perioda | "vlastni">(mesicuPuv === 1 ? "mesic" : mesicuPuv === 3 ? "ctvrtleti" : mesicuPuv === 12 ? "rok" : "vlastni");
+  const [dalsi, setDalsi] = useState(() => !!n && (!!n.serviceId || n.dphRezim !== "bez_dph" || !!n.poznamka || !!n.popis || n.stav === "ocekavany" || ![1, 3, 12].includes(mesicuPuv)));
 
   useEffect(() => { if (n && rezim === "upravit") nactiAudit(n.id).then(setAudit, () => setAudit([])); }, [n, rezim]);
 
+  const nazevVychozi = dodavatele.find((d) => d.id === dodavatelId)?.nazev ?? kategorie.find((k) => k.id === kategorieId)?.nazev ?? "";
+  const nazevEf = nazev.trim() || nazevVychozi;
+  /** Datum v rychlém režimu: u uhrazeného datum úhrady, jinak datum dokladu. */
+  const datumZakl = stav === "uhrazeny" ? uhrazeno : dokladPrijat;
+  const nastavObdobi = (p: Perioda, zDatumu: string) => {
+    const od = `${(zDatumu || obdobiOd).slice(0, 7)}-01`;
+    setObdobiOd(od);
+    setObdobiDo(konecMesice(`${posunMesic(od.slice(0, 7), MESICU_PERIODY[p] - 1)}-01`));
+    setRozpocitat(p !== "mesic");
+  };
+  const nastavDatum = (d: string) => {
+    if (stav === "uhrazeny") setUhrazeno(d); else setDokladPrijat(d);
+    if (d && perioda !== "vlastni") nastavObdobi(perioda, d);
+  };
   const castkaN = cisloZ(castka);
   const cizi = mena !== "CZK";
   const prep = useMemo(() => (cizi ? prepocet(castkaN === null || Number.isNaN(castkaN) ? null : castkaN, kurzZdroj, { czkZVypisu: cisloZ(czkVypis), kurz: cisloZ(kurz) }) : { castkaCzk: castkaN, kurz: null }), [cizi, castkaN, kurzZdroj, czkVypis, kurz]);
@@ -70,7 +91,7 @@ export function FormularNakladu({ ek, servisy, naklad, rezim, zavri, hotovo, dne
   const mesicu = obdobiOd && obdobiDo && obdobiDo >= obdobiOd ? mesiceMezi(mesicZIso(obdobiOd), mesicZIso(obdobiDo)).length : 1;
   const datumKurzu = (stav === "uhrazeny" ? uhrazeno : dokladPrijat) || obdobiOd;
   const zapis: ZapisNakladu = {
-    nazev, popis: popis.trim() || null, dodavatelId: dodavatelId || null, kategorieId, stav,
+    nazev: nazevEf, popis: popis.trim() || null, dodavatelId: dodavatelId || null, kategorieId, stav,
     castka: castkaN === null || Number.isNaN(castkaN) ? null : castkaN, mena,
     castkaCzk: cizi ? (pouzitPrepocet ? prep.castkaCzk : null) : castkaN, kurz: cizi && pouzitPrepocet ? prep.kurz : null,
     kurzZdroj: cizi ? (pouzitPrepocet ? kurzZdroj : null) : "czk", kurzDatum: cizi && pouzitPrepocet ? (kurzZdroj === "cnb" ? kurzDatum || datumKurzu : datumKurzu) : null,
@@ -134,15 +155,9 @@ export function FormularNakladu({ ek, servisy, naklad, rezim, zavri, hotovo, dne
           {rezim === "potvrdit" && n && <p className="ow-hlaska">Platba z pravidelného nákladu „{n.nazev}“ za {datum(n.obdobiOd)} – {datum(n.obdobiDo)}. Zkontrolujte skutečnou částku a datum úhrady. Nic se nezaplatí – jen zapíšete, co se stalo.</p>}
           {n?.stav === "uhrazeny" && rezim === "upravit" && <p className="ow-hlaska" data-ton="pozor">Náklad je uhrazený. Změna částky, data, období, kategorie nebo servisu je oprava – vyžaduje důvod a zůstane v auditu s původními hodnotami.</p>}
           <div className="ek-form-mriz">
-            <label className="ek-pole s4"><span>Název</span><input className="ow-input" value={nazev} onChange={(e) => setNazev(e.target.value)} maxLength={200} required disabled={zamceno} placeholder="např. Supabase Pro" autoFocus={rezim === "novy"} /></label>
-            <label className="ek-pole s2"><span>Stav</span>
-              <select className="ow-input" value={stav} onChange={(e) => setStav(e.target.value as typeof stav)} disabled={zamceno}>
-                <option value="uhrazeny">Uhrazený</option><option value="k_uhrade">K úhradě (doklad je)</option><option value="ocekavany">Očekávaný</option>
-              </select>
-            </label>
             <div className="ek-pole s3"><span>Dodavatel</span>
               {novyDod === null ? (
-                <select className="ow-input" value={dodavatelId} onChange={(e) => (e.target.value === "+" ? setNovyDod("") : setDodavatelId(e.target.value))} disabled={zamceno}>
+                <select className="ow-input" value={dodavatelId} onChange={(e) => (e.target.value === "+" ? setNovyDod("") : setDodavatelId(e.target.value))} disabled={zamceno} autoFocus={rezim === "novy"}>
                   <option value="">— bez dodavatele —</option>
                   {dodavatele.filter((d) => d.aktivni || d.id === dodavatelId).map((d) => <option key={d.id} value={d.id}>{d.nazev}</option>)}
                   <option value="+">+ Nový dodavatel…</option>
@@ -162,15 +177,33 @@ export function FormularNakladu({ ek, servisy, naklad, rezim, zavri, hotovo, dne
               )}
             </div>
             <label className="ek-pole s2"><span>Částka{stav === "ocekavany" ? " (nepovinné)" : ""}</span><input className="ow-input ow-num" inputMode="decimal" value={castka} onChange={(e) => setCastka(e.target.value)} disabled={zamceno} placeholder="0,00" aria-invalid={castkaN !== null && Number.isNaN(castkaN)} /></label>
-            <label className="ek-pole s1" style={{ gridColumn: "span 1" }}><span>Měna</span>
+            <label className="ek-pole" style={{ gridColumn: "span 1" }}><span>Měna</span>
               <select className="ow-input" value={MENY.includes(mena) ? mena : "jina"} onChange={(e) => setMena(e.target.value === "jina" ? "CHF" : e.target.value)} disabled={zamceno}>
                 {MENY.map((m) => <option key={m}>{m}</option>)}<option value="jina">Jiná…</option>
               </select>
             </label>
             {!MENY.includes(mena) && <label className="ek-pole" style={{ gridColumn: "span 1" }}><span>Kód</span><input className="ow-input" value={mena} maxLength={3} onChange={(e) => setMena(e.target.value.toUpperCase())} disabled={zamceno} /></label>}
-            {stav === "uhrazeny" && <label className="ek-pole s2"><span>Datum úhrady</span><input className="ow-input" type="date" value={uhrazeno} max={dnesIso(dnes)} onChange={(e) => setUhrazeno(e.target.value)} disabled={zamceno} required /></label>}
-            <label className="ek-pole s2"><span>Doklad přijat</span><input className="ow-input" type="date" value={dokladPrijat} onChange={(e) => setDokladPrijat(e.target.value)} disabled={zamceno} /></label>
+            <label className="ek-pole s2"><span>{stav === "uhrazeny" ? "Datum úhrady" : "Datum dokladu"}</span><input className="ow-input" type="date" value={datumZakl} max={stav === "uhrazeny" ? dnesIso(dnes) : undefined} onChange={(e) => nastavDatum(e.target.value)} disabled={zamceno} required={stav === "uhrazeny"} /></label>
+            {stav !== "ocekavany" && (
+              <label className="ek-zaskrt ek-uhrazeno">
+                <input type="checkbox" checked={stav === "uhrazeny"} disabled={zamceno} onChange={(e) => { const u = e.target.checked; setStav(u ? "uhrazeny" : "k_uhrade"); if (u && !uhrazeno) setUhrazeno(dokladPrijat || dnesIso(dnes)); if (!u && !dokladPrijat) setDokladPrijat(uhrazeno); }} />
+                <span>Uhrazeno</span>
+              </label>
+            )}
           </div>
+          <div className="ek-volba" role="radiogroup" aria-label="Za jaké období">
+            {(["mesic", "ctvrtleti", "rok", "vlastni"] as const).map((p) => (
+              <label key={p}><input type="radio" name="perioda" checked={perioda === p} disabled={zamceno} onChange={() => { setPerioda(p); if (p === "vlastni") { setDalsi(true); setRozpocitat(true); } else nastavObdobi(p, datumZakl); }} />
+                {p === "mesic" ? "Za měsíc" : p === "ctvrtleti" ? "Za čtvrtletí" : p === "rok" ? "Za rok" : "Vlastní období"}</label>
+            ))}
+            <span className="ow-dim" style={{ alignSelf: "center", fontSize: 12 }}>{datum(obdobiOd)} – {datum(obdobiDo)}</span>
+          </div>
+          {mesicu > 1 && (
+            <label className="ek-zaskrt">
+              <input type="checkbox" checked={rozpocitat} disabled={zamceno} onChange={(e) => setRozpocitat(e.target.checked)} />
+              <span>Rozpočítat do {mesicu} měsíců (manažersky {zapis.castkaCzk ? kc(zapis.castkaCzk / mesicu) : `1/${mesicu}`} měsíčně)<small>Peněžně zůstane celý náklad v měsíci úhrady.</small></span>
+            </label>
+          )}
 
           {cizi && (
             <div className="ek-cast">
@@ -195,31 +228,37 @@ export function FormularNakladu({ ek, servisy, naklad, rezim, zavri, hotovo, dne
             </div>
           )}
 
-          <div className="ek-form-mriz">
-            <label className="ek-pole s2"><span>Období od</span><input className="ow-input" type="date" value={obdobiOd} onChange={(e) => { setObdobiOd(e.target.value); if (e.target.value > obdobiDo) setObdobiDo(konecMesice(e.target.value)); }} disabled={zamceno} required /></label>
-            <label className="ek-pole s2"><span>Období do</span><input className="ow-input" type="date" value={obdobiDo} min={obdobiOd} onChange={(e) => setObdobiDo(e.target.value)} disabled={zamceno} required /></label>
-            <div className="ek-pole s2" style={{ justifyContent: "flex-end" }}>
-              <label className="ek-zaskrt" style={{ opacity: mesicu > 1 ? 1 : 0.5 }}>
-                <input type="checkbox" checked={mesicu > 1 && rozpocitat} disabled={zamceno || mesicu <= 1} onChange={(e) => setRozpocitat(e.target.checked)} />
-                <span>Rozpočítat do {mesicu} měs.<small>jen manažersky; peněžně celé v měsíci úhrady</small></span>
+          <details className="ek-dalsi" open={dalsi} onToggle={(e) => setDalsi((e.currentTarget as HTMLDetailsElement).open)}>
+            <summary>Další volby <span className="ow-dim">název, stav, období, DPH, servis, poznámka</span></summary>
+            <div className="ek-form-mriz" style={{ marginTop: 10 }}>
+              <label className="ek-pole s4"><span>Název</span><input className="ow-input" value={nazev} onChange={(e) => setNazev(e.target.value)} maxLength={200} disabled={zamceno} placeholder={nazevVychozi ? `výchozí: ${nazevVychozi}` : "např. Supabase Pro"} /></label>
+              <label className="ek-pole s2"><span>Stav</span>
+                <select className="ow-input" value={stav} onChange={(e) => setStav(e.target.value as typeof stav)} disabled={zamceno}>
+                  <option value="uhrazeny">Uhrazený</option><option value="k_uhrade">K úhradě (doklad je)</option><option value="ocekavany">Očekávaný (bez dokladu)</option>
+                </select>
               </label>
+              {perioda === "vlastni" && <>
+                <label className="ek-pole s2"><span>Období od</span><input className="ow-input" type="date" value={obdobiOd} onChange={(e) => { setObdobiOd(e.target.value); if (e.target.value > obdobiDo) setObdobiDo(konecMesice(e.target.value)); }} disabled={zamceno} required /></label>
+                <label className="ek-pole s2"><span>Období do</span><input className="ow-input" type="date" value={obdobiDo} min={obdobiOd} onChange={(e) => setObdobiDo(e.target.value)} disabled={zamceno} required /></label>
+              </>}
+              {stav === "uhrazeny" && <label className="ek-pole s2"><span>Doklad přijat</span><input className="ow-input" type="date" value={dokladPrijat} onChange={(e) => setDokladPrijat(e.target.value)} disabled={zamceno} /></label>}
+              <label className="ek-pole s3"><span>Přímý náklad servisu <Info nadpis="Přímý náklad servisu"><p>Náklad, který vznikl jen kvůli jednomu servisu (individuální integrace, vlastní číslo…). Započte se do ziskovosti toho servisu jako doložený přímý náklad. Ostatní náklady jsou sdílené.</p></Info></span>
+                <select className="ow-input" value={serviceId} onChange={(e) => setServiceId(e.target.value)} disabled={zamceno}>
+                  <option value="">— sdílený náklad —</option>
+                  {servisy.map((x) => <option key={x.id} value={x.id}>{x.nazev}</option>)}
+                </select>
+              </label>
+              <label className="ek-pole s2"><span>DPH</span>
+                <select className="ow-input" value={dphRezim} onChange={(e) => setDphRezim(e.target.value as DphRezim)} disabled={zamceno}>
+                  {Object.entries(POPIS_DPH).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </label>
+              {dphRezim === "vcetne_dph" && <label className="ek-pole" style={{ gridColumn: "span 1" }}><span>Sazba %</span><input className="ow-input ow-num" inputMode="decimal" value={dphSazba} onChange={(e) => setDphSazba(e.target.value)} disabled={zamceno} placeholder="21" /></label>}
+              <label className="ek-pole s6"><span>Poznámka</span><input className="ow-input" value={poznamka} onChange={(e) => setPoznamka(e.target.value)} maxLength={2000} disabled={zamceno} placeholder="číslo dokladu, VS, k čemu…" /></label>
+              <label className="ek-pole s6"><span>Popis</span><textarea className="ow-input" value={popis} onChange={(e) => setPopis(e.target.value)} maxLength={2000} disabled={zamceno} /></label>
             </div>
-            <label className="ek-pole s3"><span>Přímý náklad servisu <Info nadpis="Přímý náklad servisu"><p>Náklad, který vznikl jen kvůli jednomu servisu (individuální integrace, vlastní číslo…). Započte se do ziskovosti toho servisu jako doložený přímý náklad. Ostatní náklady jsou sdílené.</p></Info></span>
-              <select className="ow-input" value={serviceId} onChange={(e) => setServiceId(e.target.value)} disabled={zamceno}>
-                <option value="">— sdílený náklad —</option>
-                {servisy.map((s) => <option key={s.id} value={s.id}>{s.nazev}</option>)}
-              </select>
-            </label>
-            <label className="ek-pole s2"><span>DPH</span>
-              <select className="ow-input" value={dphRezim} onChange={(e) => setDphRezim(e.target.value as DphRezim)} disabled={zamceno}>
-                {Object.entries(POPIS_DPH).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
-            </label>
-            <label className="ek-pole" style={{ gridColumn: "span 1" }}><span>Sazba %</span><input className="ow-input ow-num" inputMode="decimal" value={dphSazba} onChange={(e) => setDphSazba(e.target.value)} disabled={zamceno || dphRezim !== "vcetne_dph"} placeholder="21" /></label>
-            <label className="ek-pole s6"><span>Poznámka</span><input className="ow-input" value={poznamka} onChange={(e) => setPoznamka(e.target.value)} maxLength={2000} disabled={zamceno} placeholder="číslo dokladu, VS, k čemu…" /></label>
-            {popis || rezim === "upravit" ? <label className="ek-pole s6"><span>Popis</span><textarea className="ow-input" value={popis} onChange={(e) => setPopis(e.target.value)} maxLength={2000} disabled={zamceno} /></label> : null}
-            {citliveZmeny && <label className="ek-pole s6"><span>Důvod opravy (povinné)</span><input className="ow-input" value={duvod} onChange={(e) => setDuvod(e.target.value)} maxLength={500} disabled={zamceno} placeholder="např. chybně zadaná částka, správně 625 Kč dle výpisu" /></label>}
-          </div>
+          </details>
+          {citliveZmeny && <label className="ek-pole"><span>Důvod opravy (povinné)</span><input className="ow-input" value={duvod} onChange={(e) => setDuvod(e.target.value)} maxLength={500} disabled={zamceno} placeholder="např. chybně zadaná částka, správně 625 Kč dle výpisu" /></label>}
           <p className="ow-dim" style={{ margin: 0, fontSize: 12 }}>Doklady (PDF) se zatím nenahrávají – bezpečné neveřejné úložiště je navržené v docs/OWNER_2.md. Číslo dokladu pište do poznámky.</p>
 
           {audit && audit.length > 0 && (
@@ -235,7 +274,7 @@ export function FormularNakladu({ ek, servisy, naklad, rezim, zavri, hotovo, dne
               <div style={{ display: "flex", gap: 6 }}><input className="ow-input" style={{ flex: 1 }} value={storno} onChange={(e) => setStorno(e.target.value)} placeholder="Důvod storna" maxLength={500} autoFocus /><button type="button" className="ow-btn" onClick={() => void stornovat()} disabled={storno.trim().length < 3 || odesilam}>Stornovat</button></div>
             </div>
           )}
-          {chyba && (castka !== "" || nazev !== "") && !hotovoOk && <p className="ow-hlaska" data-ton="problem" role="alert">{chyba}</p>}
+          {chyba && (castka !== "" || nazev !== "" || dodavatelId !== "") && !hotovoOk && <p className="ow-hlaska" data-ton="problem" role="alert">{chyba}</p>}
           {vysledek && <p className="ow-hlaska" data-ton={vysledek.ok ? "ok" : "problem"} role="status">{vysledek.zprava}</p>}
           <div className="ow-dialog-pata">
             {n && rezim === "upravit" && n.stav !== "storno" && storno === null && !hotovoOk && <button type="button" className="ow-btn" data-tichy onClick={() => setStorno("")} style={{ marginRight: "auto" }}>Stornovat…</button>}

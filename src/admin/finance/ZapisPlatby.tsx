@@ -8,7 +8,7 @@ import type { AdminData } from "../data";
 import { kc, datum } from "../format";
 import { Stav } from "../ui";
 import { useFinance } from "./data";
-import { POPIS_POVINNOSTI, mesicZData, posunMesic, sestavPovinnosti, type Povinnost } from "./model";
+import { POPIS_POVINNOSTI, mesicZData, posunMesic, sestavPovinnosti, vyberPovinnost, type Povinnost } from "./model";
 import { novyKlic } from "../../lib/fakturyJobi";
 import { opravitPlatbu, zapsatPlatbu, zkontroluj, zrusitCastPlatby, type VysledekZapisu } from "./zapis";
 import { KontextZapisu, TON_POVINNOSTI, type CilZapisu } from "./kontext";
@@ -33,21 +33,19 @@ function Formular({ data, cil, zavri, hotovo }: { data: AdminData; cil: CilZapis
   const tento = mesicZData(dnes);
   const fin = useFinance(data, posunMesic(tento, -12));
   const nazev = data.platby.find((p) => p.serviceId === cil.serviceId)?.nazev ?? "Servis";
-  // Měsíce k výběru: otevřené povinnosti za 12 měsíců + aktuální; výchozí = zadaný, jinak nejstarší otevřený.
+  // Měsíce k výběru: otevřené povinnosti za 12 měsíců + aktuální (a zadaný měsíc, i když je starší);
+  // výchozí = zadaná faktura, jinak zadaný měsíc, jinak nejstarší otevřený (vyberPovinnost).
   const povinnosti = useMemo(() => {
     if (!fin.data) return null;
     const mesice = Array.from({ length: 13 }, (_, i) => posunMesic(tento, i - 12));
+    if (cil.obdobi && !mesice.includes(cil.obdobi)) mesice.unshift(cil.obdobi);
     return sestavPovinnosti({ ...fin.data, nastaveni: fin.data.nastaveni.filter((n) => n.serviceId === cil.serviceId) }, mesice, dnes)
       // Jen otevřené měsíce (+ výslovně zadaný): zaplacený měsíc se znovu platit nedá.
-      .filter((p) => p.stav !== "bez_povinnosti" && p.stav !== "nedostupne" && (p.zbyva > 0 || p.obdobi === cil.obdobi));
-  }, [fin.data, cil.serviceId, cil.obdobi, tento, dnes]);
+      .filter((p) => p.stav !== "bez_povinnosti" && p.stav !== "nedostupne" && (p.zbyva > 0 || p.obdobi === cil.obdobi || (!!cil.fakturaId && p.faktura?.id === cil.fakturaId)));
+  }, [fin.data, cil.serviceId, cil.obdobi, cil.fakturaId, tento, dnes]);
   const [volba, setVolba] = useState<string | null>(null);
-  const vychozi = useMemo(() => {
-    if (!povinnosti) return null;
-    const zadany = cil.obdobi ? povinnosti.find((p) => p.obdobi === cil.obdobi) : null;
-    const otevrena = povinnosti.filter((p) => p.zbyva > 0).sort((a, b) => (a.obdobi < b.obdobi ? -1 : 1))[0];
-    return (zadany ?? otevrena ?? povinnosti.find((p) => p.obdobi === tento) ?? null)?.klic ?? null;
-  }, [povinnosti, cil.obdobi, tento]);
+  const vyber = useMemo(() => (povinnosti ? vyberPovinnost(povinnosti, cil, tento) : null), [povinnosti, cil, tento]);
+  const vychozi = vyber?.klic ?? null;
   const klicPov = volba ?? vychozi;
   const pov: Povinnost | null = povinnosti?.find((p) => p.klic === klicPov) ?? null;
   const [odesilam, setOdesilam] = useState(false);
@@ -71,9 +69,11 @@ function Formular({ data, cil, zavri, hotovo }: { data: AdminData; cil: CilZapis
               <>
                 <label className="ow-pole"><span>Období</span>
                   <select className="ow-input" value={klicPov ?? ""} onChange={(e) => setVolba(e.target.value)} disabled={odesilam || hotovoOk}>
+                    {!klicPov && <option value="">Vyberte období…</option>}
                     {povinnosti.map((p) => <option key={p.klic} value={p.klic}>{p.obdobi}{p.faktura ? ` · faktura ${p.faktura.cislo}` : ""} · {POPIS_POVINNOSTI[p.stav].toLowerCase()}{p.zbyva > 0 ? ` · zbývá ${kc(p.zbyva)}` : ""}</option>)}
                   </select>
                 </label>
+                {vyber?.nenalezeno && !volba && <p className="ow-hlaska" data-ton="pozor" role="alert">{cil.fakturaId ? "Faktura, ze které jste formulář otevřeli," : `Měsíc ${cil.obdobi}`} není mezi otevřenými povinnostmi servisu (je uhrazená, stornovaná, nebo ji servis neplatí). Nic jsem nepředvybral – zkontrolujte, kam platba patří.</p>}
                 {pov && <Pole key={pov.klic} pov={pov} dnes={dnes} odesilam={odesilam} setOdesilam={setOdesilam} hotovo={() => { setHotovoOk(true); setVolba(pov.klic); hotovo(); }} zavri={zavri} />}
               </>
             )}

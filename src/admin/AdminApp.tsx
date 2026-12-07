@@ -12,6 +12,7 @@ import { Servisy } from "./obrazovky/Servisy";
 import { DetailServisu } from "./obrazovky/DetailServisu";
 import { ZalozeniServisu } from "./servis/ZalozeniServisu";
 import { Ekonomika } from "./obrazovky/Ekonomika";
+import { Provize } from "./provize/Provize";
 import { useUkolyEkonomiky } from "./ekonomika/ukoly";
 import { PuvodniPanel } from "./obrazovky/Puvodni";
 import { Faktury } from "./obrazovky/Faktury";
@@ -119,6 +120,7 @@ function Owner() {
   else if (cesta.sekce === "penize" && cesta.cast === "platby") obsah = <Platby cesta={cesta} data={data} />;
   else if (cesta.sekce === "penize" && cesta.cast === "faktury") obsah = <Faktury cesta={cesta} data={data} servisy={servisyProPanely} />;
   else if (cesta.sekce === "penize" && cesta.cast === "ekonomika") obsah = <Ekonomika data={data} souhrny={souhrny} cesta={cesta} />;
+  else if (cesta.sekce === "penize" && cesta.cast === "provize") obsah = <Provize cesta={cesta} data={data} servisy={servisyProPanely} />;
   else obsah = jeDemo()
     ? <div className="ow-box"><Prazdno nadpis="V ukázkovém režimu nedostupné">Tahle obrazovka zatím používá původní panel, který pracuje jen s ostrými daty. V ukázkovém režimu je proto vypnutá.</Prazdno></div>
     : <PuvodniPanel sekce={cesta.sekce} cast={cesta.cast ?? ""} servisy={servisyProPanely} />;

@@ -9,8 +9,9 @@ import { cislo, datum, kc } from "../format";
 import { sestavHash } from "../smerovani";
 import { Skelet } from "../ui";
 import { posunMesic } from "../finance/model";
-import { bodZvratu, mesiceMezi, nazevMesice, pohybyMrr, scenar, souhrnNakladu, zacatekHistorie, type PohybMrr, type Pravidelny } from "./model";
-import { Hero, Info, Mini, Sparkline, procento } from "./prvky";
+import { MIN_HISTORIE, bodZvratu, jednotkovaEkonomika, mesiceMezi, nazevMesice, pohybyMrr, scenar, souhrnNakladu, zacatekHistorie, type MesicNakladu, type PohybMrr, type Pravidelny } from "./model";
+import { Hero, Info, Mini, Sparkline } from "./prvky";
+import { procento } from "./formatEk";
 import { M, type useEkonomikaObdobi } from "./vypocet";
 
 type Stav = ReturnType<typeof useEkonomikaObdobi>;
@@ -23,39 +24,27 @@ export function SaasAnalytika({ data, souhrny, stav }: { data: AdminData; souhrn
   const mesice = useMemo(() => mesiceMezi(posunMesic(tento, -11), tento), [tento]);
   const pohyby = useMemo(() => (ek.data ? pohybyMrr(ek.data.ceny, mesice) : null), [ek.data, mesice]);
   const zacatek = ek.data ? zacatekHistorie(ek.data.ceny) : null;
-  const platne = (pohyby ?? []).filter(jePohyb);
+  const platne = useMemo(() => (pohyby ?? []).filter(jePohyb), [pohyby]);
   const posledni = platne[platne.length - 1] ?? null;
   const arpa = c.mrr !== null && c.platicich ? c.mrr / c.platicich : null;
 
-  // Náklady pro bod zvratu: průměr 3 posledních ukončených měsíců (manažersky).
-  const naklady = useMemo(() => {
+  // Ukončené měsíce nákladů (manažersky) pro bod zvratu, CAC a LTV – metodika a prahy v model.ts (jednotkovaEkonomika).
+  const mesiceNakladu = useMemo(() => {
     if (!ek.data) return null;
     const prav = new Map<string, Pravidelny>(ek.data.pravidelne.map((p) => [p.id, p]));
-    const m3 = [1, 2, 3].map((i) => posunMesic(tento, -i));
-    const s = m3.map((m) => souhrnNakladu(ek.data!.naklady, prav, M(m), dnes));
-    const bezDat = s.every((x) => x.evidovano === 0);
-    const prumer = (f: (x: (typeof s)[number]) => number) => s.reduce((a, x) => a + f(x), 0) / 3;
-    const marketing = ek.data.kategorie.find((k) => k.kod === "marketing")?.id;
-    return { bezDat, fixni: prumer((x) => x.podleFixnosti.fixni + x.podleFixnosti.jednorazovy), variabilni: prumer((x) => x.podleFixnosti.variabilni), celkem: prumer((x) => x.evidovano), marketingId: marketing, mesice: m3 };
+    const marketing = ek.data.kategorie.find((k) => k.kod === "marketing")?.id ?? null;
+    return { marketing, rada: [6, 5, 4, 3, 2, 1].map((i): MesicNakladu => {
+      const m = posunMesic(tento, -i);
+      const x = souhrnNakladu(ek.data!.naklady, prav, M(m), dnes);
+      return { mesic: m, evidovano: x.evidovano, fixni: x.podleFixnosti.fixni + x.podleFixnosti.jednorazovy, variabilni: x.podleFixnosti.variabilni, marketing: marketing ? x.poKategoriich.get(marketing) ?? 0 : 0, neuplnost: x.neuplnost };
+    }) };
   }, [ek.data, tento, dnes]);
   const platicich = c.platicich ?? 0;
-  const variabilniNaServis = naklady && platicich ? naklady.variabilni / platicich : 0;
-  const zvrat = naklady && arpa !== null && !naklady.bezDat ? bodZvratu({ fixniMesicne: naklady.fixni, arpa, variabilniNaServis }) : null;
-
-  // CAC / LTV jen s dostatečnou historií (≥ 6 měsíců pohybů a nenulové hodnoty).
-  const cacLtv = useMemo(() => {
-    const posl6 = platne.slice(-6);
-    if (posl6.length < 6) return { duvod: `Potřeba aspoň 6 měsíců historie cen (teď ${platne.length}).` } as const;
-    if (!ek.data || !naklady?.marketingId) return { duvod: "Chybí kategorie Marketing." } as const;
-    const prav = new Map<string, Pravidelny>(ek.data.pravidelne.map((p) => [p.id, p]));
-    const mkt = posl6.reduce((s, p) => s + (souhrnNakladu(ek.data!.naklady, prav, M(p.mesic), dnes).poKategoriich.get(naklady.marketingId!) ?? 0), 0);
-    const novych = posl6.reduce((s, p) => s + p.novychServisu, 0);
-    const churn = posl6.reduce((s, p) => s + p.ukoncenych, 0) / posl6.reduce((s, p) => s + Math.max(1, p.platicich), 0);
-    const cac = mkt > 0 && novych > 0 ? mkt / novych : null;
-    const marze = arpa && platicich ? (arpa - variabilniNaServis) / arpa : null;
-    const ltv = churn > 0 && arpa && marze !== null ? (arpa * marze) / churn : null;
-    return { cac, ltv, novych, mkt, churn, duvod: null } as const;
-  }, [platne, ek.data, naklady, dnes, arpa, platicich, variabilniNaServis]);
+  const je = useMemo(() => (mesiceNakladu ? jednotkovaEkonomika({ naklady: mesiceNakladu.rada, pohyby: platne, arpa, platicich, maMarketing: !!mesiceNakladu.marketing }) : null), [mesiceNakladu, platne, arpa, platicich]);
+  const zvrat = je?.zvrat ?? null;
+  const naklady3 = mesiceNakladu?.rada.slice(-3) ?? null;
+  const fixniScenar = zvrat ? zvrat.fixni : null;
+  const variabilniNaServis = zvrat ? zvrat.variabilniNaServis : 0;
 
   return (
     <>
@@ -108,42 +97,52 @@ export function SaasAnalytika({ data, souhrny, stav }: { data: AdminData; souhrn
 
         <section className="ek-karta ek-s5">
           <div className="ek-karta-hlava"><h2>Bod zvratu</h2><span>skutečná data · průměr 3 měsíců</span>
-            <span className="ek-vpravo"><Info nadpis="Bod zvratu" vpravo><p>Fixní měsíční náklady (pravidelné pevné + jednorázové, průměr {naklady ? naklady.mesice.map((m) => nazevMesice(m, true)).join(", ") : "3 měsíců"}) ÷ příspěvek jednoho platícího servisu (ARPA − variabilní náklady na servis).</p><p>Přibližný počet platících zákazníků, při kterém příjmy z předplatného pokryjí náklady. Bez provizí.</p></Info></span>
+            <span className="ek-vpravo"><Info nadpis="Bod zvratu" vpravo><p>Fixní měsíční náklady (pravidelné pevné + jednorázové, průměr {naklady3 ? naklady3.map((m) => nazevMesice(m.mesic, true)).join(", ") : "3 měsíců"}) ÷ příspěvek jednoho platícího servisu (ARPA − variabilní náklady na servis).</p><p>Přibližný počet platících zákazníků, při kterém příjmy z předplatného pokryjí náklady. Bez provizí.</p><p>Ukáže se jen tehdy, když všechny 3 ukončené měsíce mají doložené náklady bez nepotvrzených a nepřepočtených položek – s neúplnými náklady by bod zvratu vyšel příliš nízko.</p></Info></span>
           </div>
-          {!naklady ? <div style={{ padding: 16 }}><Skelet sirka={200} /></div>
-            : naklady.bezDat ? <div className="ek-prazdno"><b>Chybí evidované náklady</b>Bod zvratu potřebuje náklady za poslední 3 měsíce.<div><a className="ow-btn" href={sestavHash({ sekce: "penize", cast: "ekonomika", parametry: { z: "naklady" } })}>Náklady</a></div></div>
+          {!je ? <div style={{ padding: 16 }}><Skelet sirka={200} /></div>
+            : !zvrat ? <div className="ek-prazdno"><b>Bod zvratu teď nepočítáme</b>{je.zvratDuvod}<div><a className="ow-btn" href={sestavHash({ sekce: "penize", cast: "ekonomika", parametry: { z: "naklady" } })}>Náklady</a></div></div>
             : (
               <div className="ek-zvrat">
-                <div className="ek-zvrat-cislo"><strong>{zvrat?.servisu !== null && zvrat ? cislo(zvrat.servisu) : "–"}</strong><span>{zvrat?.servisu !== null ? "platících servisů" : "příspěvek na servis není kladný"}</span></div>
-                {zvrat?.servisu ? (
+                <div className="ek-zvrat-cislo"><strong>{zvrat.servisu !== null ? cislo(zvrat.servisu) : "–"}</strong><span>{zvrat.servisu !== null ? "platících servisů" : "příspěvek na servis není kladný"}</span></div>
+                {zvrat.servisu ? (
                   <>
                     <div className="ek-zvrat-osa" aria-hidden="true"><i style={{ width: `${Math.min(100, (platicich / Math.max(zvrat.servisu, platicich)) * 100)}%` }} /><b style={{ left: `${(zvrat.servisu / Math.max(zvrat.servisu, platicich)) * 100}%` }} /></div>
                     <div className="ek-zvrat-popisky"><span>dnes {cislo(platicich)}</span><span>{platicich >= zvrat.servisu ? `o ${cislo(platicich - zvrat.servisu)} nad bodem zvratu` : `chybí ${cislo(zvrat.servisu - platicich)}`}</span></div>
                   </>
                 ) : null}
                 <div className="ek-mini" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))", marginTop: 14 }}>
-                  <Mini nazev="Fixní / měs." hodnota={kc(naklady.fixni)} />
-                  <Mini nazev="Variabilní / servis" hodnota={kc(variabilniNaServis)} />
-                  <Mini nazev="Příspěvek / servis" hodnota={zvrat ? kc(zvrat.prispevekNaServis) : "–"} />
+                  <Mini nazev="Fixní / měs." hodnota={kc(zvrat.fixni)} />
+                  <Mini nazev="Variabilní / servis" hodnota={kc(zvrat.variabilniNaServis)} />
+                  <Mini nazev="Příspěvek / servis" hodnota={kc(zvrat.prispevekNaServis)} />
                 </div>
               </div>
             )}
-          <div className="ek-karta-hlava" style={{ borderTop: "1px solid var(--ow-line-soft)" }}><h2>CAC a LTV</h2>
-            <span className="ek-vpravo"><Info nadpis="CAC a LTV" vpravo><p>CAC = marketingové náklady za 6 měsíců ÷ noví platící servisy. LTV = ARPA × příspěvková marže ÷ měsíční míra odchodu.</p><p>Ukáže se jen s dostatečnou historií; při malém počtu zákazníků jsou čísla velmi nejistá.</p></Info></span>
+          <div className="ek-karta-hlava" style={{ borderTop: "1px solid var(--ow-line-soft)" }}><h2>CAC a LTV</h2><span>orientační</span>
+            <span className="ek-vpravo"><Info nadpis="CAC a LTV" vpravo>
+              <p>CAC = marketingové náklady za 6 měsíců ÷ noví platící servisy za stejných 6 měsíců (z historie cen).</p>
+              <p>LTV = ARPA × příspěvková marže ÷ měsíční míra odchodu (odchody ÷ součet platících servisů v měsících).</p>
+              <p>Číslo se ukáže jen při dostatku dat: {MIN_HISTORIE.mesicuCac} měsíců historie cen, úplné náklady, aspoň {MIN_HISTORIE.novychCac} noví platící (CAC) a aspoň {MIN_HISTORIE.odchoduLtv} odchody (LTV). Jinak by šlo o náhodu, ne měření – při desítkách zákazníků jsou i tak velmi nejistá.</p>
+            </Info></span>
           </div>
           <div className="ek-karta-telo">
-            {cacLtv.duvod ? <span className="ow-dim">Nedostupné – {cacLtv.duvod}</span> : (
+            {!je ? <Skelet sirka={200} /> : (
               <div className="ek-mini" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))", margin: 0 }}>
-                <Mini nazev="CAC" hodnota={cacLtv.cac !== null ? kc(cacLtv.cac) : null} neni={cacLtv.cac === null ? (cacLtv.mkt ? "bez nových" : "bez marketingu") : null} />
-                <Mini nazev="LTV" hodnota={cacLtv.ltv !== null ? kc(cacLtv.ltv) : null} neni={cacLtv.ltv === null ? "bez odchodů" : null} />
-                <Mini nazev="LTV : CAC" hodnota={cacLtv.cac && cacLtv.ltv ? `${(cacLtv.ltv / cacLtv.cac).toLocaleString("cs-CZ", { maximumFractionDigits: 1 })} : 1` : null} neni={!(cacLtv.cac && cacLtv.ltv) ? "–" : null} />
+                <Mini nazev="CAC" hodnota={je.cac !== null ? kc(je.cac) : null} neni={je.cac === null ? "Nedostupné" : null} />
+                <Mini nazev="LTV" hodnota={je.ltv !== null ? kc(je.ltv) : null} neni={je.ltv === null ? "Nedostupné" : null} />
+                <Mini nazev="LTV : CAC" hodnota={je.cac && je.ltv ? `${(je.ltv / je.cac).toLocaleString("cs-CZ", { maximumFractionDigits: 1 })} : 1` : null} neni={!(je.cac && je.ltv) ? "–" : null} />
               </div>
+            )}
+            {je && (je.cacDuvod || je.ltvDuvod) && (
+              <ul className="ek-duvody">
+                {je.cacDuvod && <li><b>CAC:</b> {je.cacDuvod}</li>}
+                {je.ltvDuvod && je.ltvDuvod !== je.cacDuvod && <li><b>LTV:</b> {je.ltvDuvod}</li>}
+              </ul>
             )}
           </div>
         </section>
       </div>
 
-      <Scenar key={`${platicich}|${arpa}|${naklady?.bezDat ? "-" : naklady?.fixni}|${variabilniNaServis}`} mrr={c.mrr} platicich={platicich} arpa={arpa} fixni={naklady && !naklady.bezDat ? naklady.fixni : null} variabilni={naklady && !naklady.bezDat ? variabilniNaServis : null} />
+      <Scenar key={`${platicich}|${arpa}|${fixniScenar ?? "-"}|${variabilniNaServis}`} mrr={c.mrr} platicich={platicich} arpa={arpa} fixni={fixniScenar} variabilni={zvrat ? variabilniNaServis : null} />
     </>
   );
 }
@@ -157,26 +156,31 @@ function Scenar({ mrr, platicich, arpa, fixni, variabilni }: { mrr: number | nul
   const r = scenar({ servisu: s.servisu, prumernaCena: s.cena, variabilniNaServis: s.variabilni, fixniMesicne: s.fixni });
   const dnes = mrr !== null && fixni !== null && variabilni !== null ? scenar({ servisu: platicich, prumernaCena: arpa ?? 0, variabilniNaServis: variabilni, fixniMesicne: fixni }) : null;
   const zvrat = bodZvratu({ fixniMesicne: s.fixni, arpa: s.cena, variabilniNaServis: s.variabilni });
-  const pos = (k: keyof typeof s, nazev: string, min: number, max: number, krok: number, fmt: (n: number) => string, pozn: string) => (
+  // Posuvník + přesné číslo vedle; číslo se ořízne do rozsahu až při opuštění pole (psaní nepřeskakuje).
+  const pos = (k: keyof typeof s, nazev: string, min: number, max: number, krok: number, jednotka: string, pozn: string) => (
     <div className="ek-posuvnik">
-      <label htmlFor={`sc-${k}`}>{nazev}<b>{fmt(s[k])}</b></label>
-      <input id={`sc-${k}`} type="range" min={min} max={max} step={krok} value={s[k]} onChange={(e) => setS((x) => ({ ...x, [k]: Number(e.target.value) }))} />
+      <label htmlFor={`sc-${k}`}>{nazev}</label>
+      <div className="ek-posuvnik-radek">
+        <input id={`sc-${k}-r`} type="range" min={min} max={max} step={krok} value={Math.min(max, Math.max(min, s[k]))} onChange={(e) => setS((x) => ({ ...x, [k]: Number(e.target.value) }))} aria-label={`${nazev} – posuvník`} />
+        <CisloPole id={`sc-${k}`} hodnota={s[k]} cele={k === "servisu"} min={min} nastav={(v) => setS((x) => ({ ...x, [k]: v }))} />
+        <span className="ow-dim" aria-hidden="true">{jednotka}</span>
+      </div>
       <small>{pozn}</small>
     </div>
   );
   return (
     <section className="ek-hypoteza" style={{ marginTop: 14 }} aria-label="Hypotetický scénář růstu">
       <div className="ek-karta-hlava">
-        <h2>Scénář růstu</h2><span className="ek-stitek-hyp">Hypotéza</span><span>nejde o skutečná data ani předpověď</span>
+        <h2>Scénář růstu</h2><span className="ek-stitek-hyp">Hypotéza</span><span>nejde o skutečná data ani předpověď – nic se neukládá</span>
         <span className="ek-vpravo">{zmeneno && <button type="button" className="ow-btn" data-maly onClick={() => setS(vychozi)}>Vrátit na dnešek</button>}
           <Info nadpis="Scénář" vpravo><p>Výchozí hodnoty jsou dnešní skutečnost (platící servisy, ARPA, variabilní náklady na servis a fixní náklady z průměru 3 měsíců). Posuvníky nic neukládají a nic nemění.</p><p>Model je zjednodušený: lineární variabilní náklady, bez provizí, bez DPH a daní.</p></Info>
         </span>
       </div>
       <div className="ek-posuvniky">
-        {pos("servisu", "Platících servisů", 0, Math.max(200, platicich * 3), 1, cislo, `dnes ${cislo(platicich)}`)}
-        {pos("cena", "Průměrná cena / měs.", 290, 4990, 10, kc, `dnes ARPA ${arpa !== null ? kc(arpa) : "–"}`)}
-        {pos("variabilni", "Variabilní náklad / servis", 0, 1500, 10, kc, `dnes ${variabilni !== null ? kc(variabilni) : "neznámé"}`)}
-        {pos("fixni", "Fixní náklady / měs.", 0, Math.max(60000, Math.round((fixni ?? 0) * 3)), 500, kc, `dnes ${fixni !== null ? kc(fixni) : "neznámé"}`)}
+        {pos("servisu", "Platících servisů", 0, Math.max(200, platicich * 3), 1, "ks", `dnes ${cislo(platicich)}`)}
+        {pos("cena", "Průměrná cena / měs.", 0, 4990, 10, "Kč", `dnes ARPA ${arpa !== null ? kc(arpa) : "–"}`)}
+        {pos("variabilni", "Variabilní náklad / servis", 0, 1500, 10, "Kč", `dnes ${variabilni !== null ? kc(variabilni) : "neznámé"}`)}
+        {pos("fixni", "Fixní náklady / měs.", 0, Math.max(60000, Math.round((fixni ?? 0) * 3)), 500, "Kč", `dnes ${fixni !== null ? kc(fixni) : "neznámé"}`)}
       </div>
       <div className="ek-vysledky">
         <div><span>MRR</span><strong>{kc(r.mrr)}</strong><small>{dnes ? `dnes ${kc(dnes.mrr)}` : ""}</small></div>
@@ -186,5 +190,21 @@ function Scenar({ mrr, platicich, arpa, fixni, variabilni }: { mrr: number | nul
         <div><span>Bod zvratu</span><strong>{zvrat.servisu !== null ? `${cislo(zvrat.servisu)} serv.` : "nedosažitelný"}</strong><small>příspěvek {kc(zvrat.prispevekNaServis)} / servis</small></div>
       </div>
     </section>
+  );
+}
+
+/** Přesné zadání čísla vedle posuvníku: během psaní se nic nepřepisuje, potvrdí se Enterem nebo opuštěním pole. */
+function CisloPole({ id, hodnota, cele, min, nastav }: { id: string; hodnota: number; cele: boolean; min: number; nastav: (v: number) => void }) {
+  const zobraz = (v: number) => String(Math.round(v * 100) / 100).replace(".", ",");
+  const [text, setText] = useState<string | null>(null);
+  const potvrd = () => {
+    if (text === null) return;
+    const v = Number(text.replace(/\s/g, "").replace(",", "."));
+    if (text.trim() !== "" && Number.isFinite(v)) nastav(Math.max(min, cele ? Math.round(v) : v));
+    setText(null);
+  };
+  return (
+    <input id={id} className="ow-input" inputMode={cele ? "numeric" : "decimal"} value={text ?? zobraz(hodnota)}
+      onChange={(e) => setText(e.target.value)} onBlur={potvrd} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); potvrd(); } }} />
   );
 }
