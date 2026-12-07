@@ -71,7 +71,15 @@ async function jedenPruchod(browser: Browser): Promise<Pruchod> {
     await klidSite(page);
     const tCely = await odZnacky(page);
     const sit = await page.evaluate(() => ({ pocet: (window as any).__vykon.pocet, kB: Math.round((window as any).__vykon.bajtu / 1024) }));
-    const vse = (await page.getByText(/^Vše/).first().innerText()).replace(/\D/g, "");
+    // Záložka „Vše 11823“ (štítek + počet ve vnořeném spanu); samotné „Vše“
+    // ve výběru filtru počet nemá, proto přesná shoda celého textu.
+    const vse = await page.evaluate(() => {
+      for (const el of document.querySelectorAll("button, [role=tab], [role=radio], label")) {
+        const m = (el.textContent ?? "").trim().match(/^Vše\s*(\d+)$/);
+        if (m) return m[1];
+      }
+      return "";
+    });
 
     // Nejdelší úhoz do hledání.
     const hledani = page.getByPlaceholder("Vyhledávání…").first();
