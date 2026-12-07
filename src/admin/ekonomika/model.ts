@@ -467,6 +467,12 @@ export function rozdelCenu(cenaMesicne: number, rozpis: { polozky: { kod: string
   return { tarif, moduly: rozpis.mesicne - tarif, individualni: cenaMesicne - rozpis.mesicne };
 }
 
+/** Popis rozdělení příjmu servisu; bez známého tarifu se nerozděluje (není to „úprava ceny“). */
+export function popisSlozeni(r: { tarif: number; moduly: number; individualni: number }, kc: (n: number) => string): string {
+  if (r.tarif === 0 && r.moduly === 0) return r.individualni ? "předplatné bez rozpisu tarifu" : "bez předplatného";
+  return `tarif ${kc(r.tarif)} · moduly ${kc(r.moduly)}${Math.abs(r.individualni) >= 1 ? ` · úprava ${kc(r.individualni)}` : ""}`;
+}
+
 export type ServisEkonomiky = { serviceId: string; nazev: string; interni: boolean; slozeni: Slozeni | null; cenaMesicne: number; smsKvotaMesicne: number | null; slozeniOdhadem: boolean };
 
 export type Ziskovost = {

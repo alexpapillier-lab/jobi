@@ -298,3 +298,13 @@ describe("export", () => {
     expect(csv).toContain(";12,5;CZK;");
   });
 });
+
+describe("popis složení příjmu", () => {
+  it("bez známého tarifu se nerozděluje na úpravu ceny", async () => {
+    const { popisSlozeni } = await import("./model");
+    const k = (n: number) => `${n}`;
+    expect(popisSlozeni({ tarif: 0, moduly: 0, individualni: 990 }, k)).toBe("předplatné bez rozpisu tarifu");
+    expect(popisSlozeni({ tarif: 990, moduly: 0, individualni: 0 }, k)).toBe("tarif 990 · moduly 0");
+    expect(popisSlozeni({ tarif: 990, moduly: 494, individualni: -200 }, k)).toBe("tarif 990 · moduly 494 · úprava -200");
+  });
+});

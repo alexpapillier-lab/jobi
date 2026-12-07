@@ -5,7 +5,7 @@ import { cislo, kc } from "../format";
 import { nastavParametry, sestavHash, type Cesta } from "../smerovani";
 import { Skelet } from "../ui";
 import { sestavPovinnosti } from "../finance/model";
-import { mesiceObdobi, type Obdobi, type Ziskovost as RadekZ } from "./model";
+import { mesiceObdobi, popisSlozeni, type Obdobi, type Ziskovost as RadekZ } from "./model";
 import { servisyEkonomiky, sestavZiskovost, doDneska, type useEkonomikaObdobi } from "./vypocet";
 import { Hero, Info, kcPresne, procento } from "./prvky";
 
@@ -103,7 +103,7 @@ export function Ziskovost({ data, cesta, o, stav }: { data: AdminData; cesta: Ce
                 const seg = r.spotreba ? r.spotreba.smsOdchoziSegmenty + r.spotreba.smsOdchoziBezRezervace : 0;
                 return (
                   <tr key={r.serviceId} data-ztrata={r.vysledek < 0 ? "" : undefined} onClick={() => { window.location.hash = sestavHash({ sekce: "servisy", servis: r.serviceId }); }} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") window.location.hash = sestavHash({ sekce: "servisy", servis: r.serviceId }); }}>
-                    <td className="ow-nazev"><a href={sestavHash({ sekce: "servisy", servis: r.serviceId })} onClick={(e) => e.stopPropagation()}>{r.nazev}</a><span className="ek-pod">{r.interni ? "interní · mimo výsledek" : `tarif ${kc(r.tarif)} · moduly ${kc(r.moduly)}${Math.abs(r.individualni) >= 1 ? ` · úprava ${kc(r.individualni)}` : ""}${r.slozeniOdhadem ? " (rozdělení ≈)" : ""}`}</span></td>
+                    <td className="ow-nazev"><a href={sestavHash({ sekce: "servisy", servis: r.serviceId })} onClick={(e) => e.stopPropagation()}>{r.nazev}</a><span className="ek-pod">{r.interni ? "interní · mimo výsledek" : `${popisSlozeni(r, kc)}${r.slozeniOdhadem ? " (rozdělení ≈)" : ""}`}</span></td>
                     <td className="r"><b>{kc(r.prijmy)}</b>{(r.jednorazove > 0 || r.provize > 0) && <span className="ek-pod">{r.jednorazove > 0 ? `jednoráz. ${kc(r.jednorazove)}` : ""}{r.jednorazove > 0 && r.provize > 0 ? " · " : ""}{r.provize > 0 ? `provize ${kc(r.provize)}` : ""}</span>}
                       <span className="ek-slozeni" aria-hidden="true"><i style={{ width: `${(r.tarif / zaklad) * 100}%` }} /><i style={{ width: `${((r.moduly + Math.max(0, r.individualni)) / zaklad) * 100}%` }} /><i style={{ width: `${((r.jednorazove + r.provize) / zaklad) * 100}%` }} /></span>
                     </td>

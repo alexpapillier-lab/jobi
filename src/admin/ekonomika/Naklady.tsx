@@ -135,7 +135,7 @@ function Polozky({ ek, cesta, o, dnes, servisy, otevri, obnov }: { ek: Ekonomika
                     <td><Stav ton={TON[n.stav]}>{POPIS_STAVU_NAKLADU[n.stav]}</Stav></td>
                     <td data-desktop>{n.uhrazeno ? datum(n.uhrazeno) : <span className="ow-dim">–</span>}</td>
                     <td className="r" data-desktop>{n.mena === "CZK" ? <span className="ow-dim">–</span> : <span className="ek-mena">{vMene(n.castka, n.mena)}</span>}</td>
-                    <td className="r">{c === null ? <span className="ow-dim" title={n.castka === null ? "Bez částky" : "Bez přepočtu na Kč"}>{n.castka === null ? "?" : "nepřepočteno"}</span> : <b>{kc(c)}</b>}{n.mena !== "CZK" && n.kurzZdroj && <span className="ek-pod">{POPIS_KURZU[n.kurzZdroj]}{n.kurz ? ` ${n.kurz.toLocaleString("cs-CZ")}` : ""}</span>}</td>
+                    <td className="r">{c === null ? <span className="ow-dim" title={n.castka === null ? "Bez částky" : "Bez přepočtu na Kč"}>{n.castka === null ? "?" : "nepřepočteno"}</span> : <b>{kc(c)}</b>}{n.mena !== "CZK" && n.kurzZdroj && <span className="ek-pod">{n.kurzZdroj === "banka" ? "z výpisu" : POPIS_KURZU[n.kurzZdroj]}{n.kurz ? `${n.kurzZdroj === "banka" ? " · kurz" : ""} ${n.kurz.toLocaleString("cs-CZ", { maximumFractionDigits: 3 })}` : ""}</span>}</td>
                     <td data-desktop>{n.serviceId ? <a href={sestavHash({ sekce: "servisy", servis: n.serviceId })} onClick={(e) => e.stopPropagation()}>{srv.get(n.serviceId) ?? "servis"}</a> : <span className="ow-dim">sdílený</span>}</td>
                   </tr>
                 );

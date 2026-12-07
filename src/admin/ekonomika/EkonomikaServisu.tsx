@@ -5,7 +5,7 @@ import { cislo, kc } from "../format";
 import { sestavHash } from "../smerovani";
 import { Skelet } from "../ui";
 import { posunMesic } from "../finance/model";
-import { predchoziObdobi, type Obdobi } from "./model";
+import { popisSlozeni, predchoziObdobi, type Obdobi } from "./model";
 import { useEkonomikaObdobi } from "./vypocet";
 import { useZiskovost, vysokaSpotreba } from "./Ziskovost";
 import { Info, kcPresne, procento } from "./prvky";
@@ -34,7 +34,7 @@ export function EkonomikaServisu({ id, data }: { id: string; data: AdminData }) 
         : (
           <>
             <div className="ek-servis">
-              <div><span>Příjmy</span><strong>{kc(r.prijmy)}</strong><small>tarif {kc(r.tarif)} · moduly {kc(r.moduly)}{Math.abs(r.individualni) >= 1 ? ` · úprava ${kc(r.individualni)}` : ""}</small></div>
+              <div><span>Příjmy</span><strong>{kc(r.prijmy)}</strong><small>{popisSlozeni(r, kc)}</small></div>
               <div><span>Přímé náklady</span><strong className={r.primeOdhad.celkem > 0 ? "ek-odhad" : undefined}>{kc(r.primeDolozene + r.primeOdhad.celkem)}</strong><small>doloženo {kc(r.primeDolozene)}{r.primeOdhad.celkem > 0 ? <> · odhad <span className="ek-odhad">{kc(r.primeOdhad.celkem)}</span></> : null}</small></div>
               <div><span>Příspěvek</span><strong className={r.prispevek < 0 ? "ek-zaporne" : undefined}>{kc(r.prispevek)}</strong><small>marže {procento(r.marze, 1)}</small></div>
               <div><span>Výsledek po sdílených</span><strong className={r.vysledek < 0 ? "ek-zaporne" : undefined}>{r.interni ? "–" : kc(r.vysledek)}</strong><small>{r.interni ? "interní servis, mimo výsledek" : `podíl sdílených ${kc(r.sdilene)}`}</small></div>
