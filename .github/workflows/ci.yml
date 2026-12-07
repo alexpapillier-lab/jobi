@@ -52,6 +52,26 @@ jobs:
       - name: Audit produkčních závislostí
         run: npm audit --omit=dev
 
+  # Skutečný typecheck edge funkcí v Deno (ne jen syntaxe). Seznam roste:
+  # funkce, které se mění, se sem přidávají, aby je CI hlídalo i dál.
+  deno:
+    name: Deno typecheck edge funkcí
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: deno check
+        run: |
+          deno check \
+            supabase/functions/_shared/sms.ts \
+            supabase/functions/sms-incoming/index.ts \
+            supabase/functions/sms-send/index.ts \
+            supabase/functions/sms-provision/index.ts \
+            supabase/functions/automations-run/index.ts \
+            supabase/functions/alerts-check/index.ts
+
   # Kontrola, že s anon klíčem není zvenčí vidět nic, co vidět nemá.
   # Dívá se na SKUTEČNOU databázi, ne na migrace – ty můžou být v pořádku
   # a produkce přesto ne, když se nenasadily.

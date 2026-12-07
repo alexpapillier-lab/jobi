@@ -175,8 +175,12 @@ serve(async (req) => {
       body: messageBody,
       duvod: "chyba",
     }, { onConflict: "message_sid", ignoreDuplicates: true });
-    if (zalohaErr) console.error("[sms-incoming] ani zadržení se nepovedlo:", messageSid, zalohaErr.message);
-    return new Response("Error", { status: 500 });
+    if (zalohaErr) {
+      console.error("[sms-incoming] ani zadržení se nepovedlo:", messageSid, zalohaErr.message);
+      return new Response("Error", { status: 500 });
+    }
+    // Zpráva je bezpečně uložená mezi zadrženými – pro Twilio je vyřízená.
+    return new Response(EMPTY_TWIML, { status: 200, headers: TWIML_HEADERS });
   }
   const vysledek = data as { vysledek?: string; duvod?: string } | null;
   if (vysledek?.vysledek === "zadrzeno") {
