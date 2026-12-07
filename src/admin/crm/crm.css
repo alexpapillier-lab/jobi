@@ -83,7 +83,7 @@
 .crm-typy { display: flex; flex-wrap: wrap; gap: 4px; }
 .ow-chip[data-maly] { height: 24px; padding: 0 9px; font-size: 12px; }
 .ow-chip[aria-checked="true"] { background: var(--text); border-color: var(--text); color: var(--ow-inv); }
-.ow-chip small { color: inherit; opacity: 0.7; font-variant-numeric: tabular-nums; }
+.ow-chip small { color: inherit; font-variant-numeric: tabular-nums; }
 .crm-poznamka { padding: 9px 14px 10px; border-top: 1px solid var(--ow-line-soft); }
 .crm-pridat + .crm-poznamka { border-top: 0; }
 .crm-poznamka[data-pripnuto] { background: color-mix(in srgb, var(--accent) 5%, transparent); box-shadow: inset 3px 0 0 var(--accent); }

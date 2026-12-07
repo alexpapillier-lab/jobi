@@ -49,7 +49,7 @@ html[data-theme*="dark"] .ow, html[data-theme="synthwave"] .ow { --ow-ok: #4ccb8
 .ow-nav-group { margin-top: 14px; }
 .ow-nav-label { padding: 0 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ow-faint); }
 .ow-count { margin-left: auto; min-width: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; font-weight: 650; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--ow-warn) 10%, transparent); color: var(--ow-warn); }
-.ow .ow-count[data-ton="problem"] { background: var(--ow-bad); color: #fff; }
+.ow .ow-count[data-ton="problem"] { background: #b3302a; color: #fff; }
 .ow-side-foot { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--ow-line-soft); }
 
 /* ── Hlavní plocha ──────────────────────────────────────────────────────── */
@@ -554,6 +554,19 @@ html[data-theme*="dark"] .ow, html[data-theme="synthwave"] .ow { --ow-inv-check:
 /* Drobné doladění z druhého průchodu (proud I). */
 .ow .ek-hero-pata { white-space: normal; flex-wrap: wrap; overflow: visible; }
 .ow .crm-sloupec > header small { white-space: nowrap; }
+.ow .ek-pruh-nazev small { white-space: normal; overflow: visible; }
+/* Tablet (761–1100 px): vedlejší sloupce (data-desktop, u Servisů členové, zakázky a chyby)
+   se schovají, ať tabulka nepotřebuje vodorovný posuvník; vše je v detailu. */
+@media (max-width: 1100px) {
+  .ow-tabulka [data-desktop] { display: none; }
+  .ow-tabulka [data-sloupec="clenu"], .ow-tabulka [data-sloupec="zakazky"], .ow-tabulka [data-sloupec="chyby"], .ow-tabulka [data-sloupec="aktivita"] { display: none; }
+}
+@media (max-width: 900px) and (min-width: 761px) { .ow-tabulka [data-sloupec="cena"], .ow-tabulka [data-sloupec="obchod"] { display: none; } .ow-tabulka td.ow-nazev, .ow-tabulka td[data-sloupec="pozornost"] { white-space: normal; } }
+/* Tabulky Servisy a Faktury přetékaly při 1440 px o 25–40 px (vodorovný posuvník na desktopu). */
+@media (max-width: 1500px) {
+  .ow-tabulka th, .ow-tabulka td { padding-left: 9px; padding-right: 9px; }
+  .ow-tabulka td.ow-nazev { max-width: 240px; }
+}
 @media (max-width: 760px) {
   .ow-skupina-cisla small { display: none; }
   .ow-skupina-nazev small { font-size: 12px; line-height: 1.4; }
@@ -580,13 +593,13 @@ html[data-theme*="dark"] .ow, html[data-theme="synthwave"] .ow { --ow-inv-check:
 .ow-dalsi-btn { border: 0; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
 
 /* Záložky, které se vodorovně posouvají: zeslabený okraj napoví, že je tam víc. */
-@media (max-width: 760px) {
+@media (max-width: 1100px) {
   .ow-tabs:not(.ow-tabs-detail), .ow-lista .ow-chips { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); padding-right: 24px; }
 }
 
 /* Tabulka jako kompaktní karty na telefonu (data-karty): hlavní údaj, stav a částka,
-   popisky z data-k, akce přes celou šířku. Žádné vodorovné posouvání. */
-@media (max-width: 760px) {
+   popisky z data-k, akce přes celou šířku. Žádné vodorovné posouvání (i na úzkém tabletu). */
+@media (max-width: 900px) {
   .ow-tabulka[data-karty] thead { display: none; }
   .ow-tabulka[data-karty], .ow-tabulka[data-karty] tbody { display: block; }
   .ow-tabulka[data-karty] tbody tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 10px 14px; border-top: 1px solid var(--ow-line-soft); }

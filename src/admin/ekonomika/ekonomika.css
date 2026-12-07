@@ -132,7 +132,7 @@ button.ek-pruh { width: 100%; border-left: 0; border-right: 0; border-bottom: 0;
 .ek-pruh-lista i[data-druh="prijem"] { background: var(--ek-prijem); }
 .ek-pruh-lista i[data-druh="odhad"] { background: var(--ek-sraf); }
 .ek-pruh-lista i[data-druh="limit"] { background: var(--ow-bad); }
-.ek-pruh[data-mimo] { opacity: 0.62; }
+.ek-pruh[data-mimo] { opacity: 0.8; }
 .ek-pruh[data-mimo] .ek-pruh-lista i { background: var(--ek-sraf); }
 
 /* Tabulky Ekonomiky: hustší, čísla vpravo, zvýraznění záporných */
