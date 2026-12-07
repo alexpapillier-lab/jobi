@@ -413,6 +413,12 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
               </div>
             </div>
 
+            {predplatne?.cenaMesicne != null && (!predplatne.tarif || (predplatne.cenaCenik != null && predplatne.cenaCenik !== predplatne.cenaMesicne)) && (
+              <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", lineHeight: 1.5 }}>
+                Máte individuální cenu {kc(predplatne.cenaMesicne)} měsíčně. Po změně zůstává, dokud ji Jobi s vámi neupraví.
+              </div>
+            )}
+
             {doporuceni && (
               <div data-tour="predplatne-doporuceni" style={{ fontSize: "var(--text-xs)", color: "var(--muted)", lineHeight: 1.5 }}>
                 Tip: {nazevTarifu(doporuceni.tarif)} by vyšel na {kc(doporuceni.mesicne)} měsíčně místo {kc(doporuceni.soucasne)}

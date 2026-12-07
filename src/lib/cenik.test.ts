@@ -197,3 +197,24 @@ describe("ceník na webu odpovídá ceníku aplikace", () => {
     expect(html).toMatch(/<script src="\/kalkulacka\.js/);
   });
 });
+
+describe("serverové brány v edge funkcích (tarify a doplňky 12/2026)", () => {
+  const cti = (p: string) => readFileSync(join(koren, p), "utf8");
+  it("PDF reporty: plánované i ruční odeslání vyžaduje pdf_reporty", () => {
+    const k = cti("supabase/functions/statistics-report-send/index.ts");
+    expect(k).toContain('p_module: "pdf_reporty"');
+    expect(k.match(/await maReporty\(svc,/g)?.length).toBe(2);
+  });
+  it("pokročilá oprávnění: přidání vyžaduje tym, odebrání ne", () => {
+    const k = cti("supabase/functions/team-set-capabilities/index.ts");
+    expect(k).toMatch(/v === true && stare\[k\] !== true/);
+    expect(k).toContain('p_module: "tym"');
+  });
+  it("Jobi Web a API jsou oddělené nároky", () => {
+    expect(cti("supabase/functions/public-order-form/index.ts")).toContain('p_module: "web_formulare"');
+    expect(cti("supabase/functions/public-catalog/index.ts")).toContain('["web_cenik", "rezervace_ceny", "api_catalog"]');
+    expect(cti("supabase/functions/public-booking/index.ts")).toContain('["rezervace_ceny", "api_catalog"]');
+    expect(cti("supabase/functions/public-inventory/index.ts")).toContain("api_inventory");
+    expect(cti("supabase/functions/public-inventory/index.ts")).not.toContain("web_cenik");
+  });
+});

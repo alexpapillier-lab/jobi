@@ -37,6 +37,8 @@ export const TARIFY: Tarif[] = [
 export const CENA_POBOCKY = 490;
 export const CENA_SMS_BALICKU = 249;
 export const SMS_V_BALICKU = 100;
+/** Limity pro žádost servisu i Owner panel; výš jen s individuální výjimkou
+ *  (platby_nastaveni.vyjimka_limitu). Hlídá je databáze (platby_nastaveni_limity_check). */
 export const MAX_POBOCEK_NAVIC = 50;
 export const MAX_SMS_BALICKU = 20;
 /** Výchozí roční sleva; skutečnou hodnotu drží jobi_fakturace.sleva_rocni_pct. */
@@ -129,9 +131,9 @@ export function rozpisCeny(p: Predplatne): { polozky: Polozka[]; mesicne: number
   const t = tarif(p.tarif);
   if (!t) return { polozky: [], mesicne: 0 };
   const polozky: Polozka[] = [{ kod: t.kod, nazev: `Tarif ${t.nazev}`, mnozstvi: 1, cena: t.cena }];
-  const pobocky = t.pobockyNavic ? Math.min(MAX_POBOCEK_NAVIC, Math.max(0, Math.floor(p.pobocky ?? 0))) : 0;
+  const pobocky = t.pobockyNavic ? Math.max(0, Math.floor(p.pobocky ?? 0)) : 0;
   if (pobocky > 0) polozky.push({ kod: "pobocka", nazev: "Další pobočka", mnozstvi: pobocky, cena: CENA_POBOCKY * pobocky });
-  const sms = Math.min(MAX_SMS_BALICKU, Math.max(0, Math.floor(p.sms ?? 0)));
+  const sms = Math.max(0, Math.floor(p.sms ?? 0));
   if (sms > 0) polozky.push({ kod: "sms", nazev: `${SMS_V_BALICKU} SMS segmentů`, mnozstvi: sms, cena: CENA_SMS_BALICKU * sms });
   const zdarma = new Set(p.zdarma ?? []);
   for (const k of normalizujDoplnky(t.kod, p.doplnky)) {

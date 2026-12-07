@@ -11,7 +11,7 @@ import {
   type FakturaJobi, type StavZobrazeni, type TarifKod,
 } from "../../lib/fakturyJobi";
 import { textChyby } from "../../utils/errorNormalizer";
-import { DOPLNKY, doplnekKDokoupeni, doplnekVCene, normalizujDoplnky, type DoplnekKod } from "../../lib/cenik";
+import { DOPLNKY, MAX_POBOCEK_NAVIC, MAX_SMS_BALICKU, doplnekKDokoupeni, doplnekVCene, normalizujDoplnky, type DoplnekKod } from "../../lib/cenik";
 
 /**
  * Owner → Faktury za Jobi: tarif a měsíční cena servisů, vystavení faktury
@@ -41,6 +41,8 @@ type ServisFakturace = {
   doplnkyZdarma?: DoplnekKod[];
   /** Cena podle ceníku (bez ruční ceny). */
   cenaCenik?: number | null;
+  /** Individuální výjimka z limitů 50 poboček / 20 SMS balíčků. */
+  vyjimkaLimitu?: boolean;
   fakturacniEmail: string | null;
   zadostAt: string | null;
   firma: Firma;
@@ -145,7 +147,7 @@ export function FakturyJobiPanel() {
   const zaplacenoZaObdobi = faktury.filter((f) => f.obdobi === obdobi && f.stav === "zaplacena").reduce((a, f) => a + f.castka, 0);
   const bezUctu = !ucetUlozeny.trim();
 
-  const ulozServis = useCallback(async (s: ServisFakturace, zmena: Partial<{ tarif: TarifKod | null; pobocky_navic: number; sms_balicky: number; doplnky: DoplnekKod[]; doplnky_zdarma: DoplnekKod[]; cena_mesicne: number; fakturacni_email: string | null; aktivni: boolean; rocne: boolean }>) => {
+  const ulozServis = useCallback(async (s: ServisFakturace, zmena: Partial<{ tarif: TarifKod | null; pobocky_navic: number; sms_balicky: number; doplnky: DoplnekKod[]; doplnky_zdarma: DoplnekKod[]; vyjimka_limitu: boolean; prepocitat: boolean; cena_mesicne: number; fakturacni_email: string | null; aktivni: boolean; rocne: boolean }>) => {
     if (!supabase) return;
     const tarif = zmena.tarif !== undefined ? zmena.tarif : s.tarif;
     const pob = zmena.pobocky_navic ?? s.pobockyNavic;
@@ -154,8 +156,17 @@ export function FakturyJobiPanel() {
     // změna tarifu tak nikdy neúčtuje doplněk dvakrát a nic nemaže.
     const doplnky = normalizujDoplnky(tarif, zmena.doplnky ?? s.doplnky ?? []);
     const zdarma = (zmena.doplnky_zdarma ?? s.doplnkyZdarma ?? []).filter((d) => doplnky.includes(d));
-    // Změna tarifu nebo doplňků přepočítá cenu podle ceníku; ruční cena (sleva) se pak dá přepsat.
-    const prepocet = (zmena.tarif !== undefined || zmena.pobocky_navic !== undefined || zmena.sms_balicky !== undefined || zmena.doplnky !== undefined || zmena.doplnky_zdarma !== undefined) && tarif;
+    // Změna skladby přepočítá cenu podle ceníku jen servisu, který dosud platil
+    // přesně ceník. Individuální cenu (sleva, dohoda, servis bez tarifu) změní
+    // až výslovné „Přepočítat podle ceníku“ – stejně jako jobi_predplatne_pozadat.
+    const zmenaSkladby = zmena.tarif !== undefined || zmena.pobocky_navic !== undefined || zmena.sms_balicky !== undefined || zmena.doplnky !== undefined || zmena.doplnky_zdarma !== undefined;
+    const individualni = s.maNastaveni && (!s.tarif || (s.cenaCenik != null && Number(s.cenaMesicne) !== s.cenaCenik));
+    const prepocet = !!tarif && (zmena.prepocitat === true || (zmenaSkladby && !individualni));
+    const vyjimka = zmena.vyjimka_limitu ?? s.vyjimkaLimitu ?? false;
+    if (!vyjimka && (pob > MAX_POBOCEK_NAVIC || sms > MAX_SMS_BALICKU)) {
+      showToast(`Nad ${MAX_POBOCEK_NAVIC} poboček nebo ${MAX_SMS_BALICKU} balíčků SMS jen s výjimkou z limitů.`, "error");
+      return;
+    }
     const radek = {
       service_id: s.serviceId,
       tarif,
@@ -163,6 +174,7 @@ export function FakturyJobiPanel() {
       sms_balicky: sms,
       doplnky,
       doplnky_zdarma: zdarma,
+      vyjimka_limitu: vyjimka,
       cena_mesicne: zmena.cena_mesicne ?? (prepocet ? cenaTarifu(tarif, pob, sms, doplnky, zdarma) : s.cenaMesicne),
       fakturacni_email: zmena.fakturacni_email !== undefined ? zmena.fakturacni_email : s.fakturacniEmail,
       aktivni: zmena.aktivni ?? (s.maNastaveni ? s.aktivni : true),
@@ -452,6 +464,12 @@ export function FakturyJobiPanel() {
                             <label style={{ fontSize: 12 }}>SMS ×100 <input type="number" min={0} value={s.smsBalicky} onChange={(e) => void ulozServis(s, { sms_balicky: Math.max(0, parseInt(e.target.value, 10) || 0) })} style={{ ...pole, width: 52, padding: "3px 6px" }} /></label>
                           ) : <span style={{ color: "var(--muted)" }}>—</span>}
                           {s.tarif && (
+                            <label style={{ display: "flex", gap: 4, alignItems: "center", fontSize: 11, marginTop: 4, color: s.vyjimkaLimitu ? "#b45309" : "var(--muted)" }} title={`Povolí víc než ${MAX_POBOCEK_NAVIC} dalších poboček nebo ${MAX_SMS_BALICKU} balíčků SMS`}>
+                              <input type="checkbox" checked={!!s.vyjimkaLimitu} onChange={(e) => void ulozServis(s, { vyjimka_limitu: e.target.checked })} />
+                              výjimka z limitů
+                            </label>
+                          )}
+                          {s.tarif && (
                             <div style={{ display: "grid", gap: 2, fontSize: 11, marginTop: 4 }} aria-label="Doplňky">
                               {DOPLNKY.map((d) => {
                                 if (doplnekVCene(s.tarif, d.kod)) return <span key={d.kod} style={{ color: "var(--muted)" }}>{d.nazev}: v tarifu</span>;
@@ -498,7 +516,14 @@ export function FakturyJobiPanel() {
                           {s.tarif && (() => {
                             const cenik = s.cenaCenik ?? cenaTarifu(s.tarif, s.pobockyNavic, s.smsBalicky, s.doplnky ?? [], s.doplnkyZdarma ?? []);
                             return cenik !== Number(s.cenaMesicne)
-                              ? <div style={{ fontSize: 11, color: "#b45309" }}>individuální cena · ceník {kc(cenik)}</div>
+                              ? (
+                                <div style={{ fontSize: 11, color: "#b45309" }}>
+                                  individuální cena · ceník {kc(cenik)}{" "}
+                                  <button type="button" onClick={() => { if (window.confirm(`${s.nazev}: nahradit individuální cenu ${kc(s.cenaMesicne)} cenou podle ceníku ${kc(cenik)}?`)) void ulozServis(s, { prepocitat: true }); }} style={{ fontSize: 11, padding: "0 4px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--panel-2)", color: "var(--text)", cursor: "pointer" }}>
+                                    přepočítat
+                                  </button>
+                                </div>
+                              )
                               : <div style={{ fontSize: 11, color: "var(--muted)" }}>podle ceníku</div>;
                           })()}
                         </td>

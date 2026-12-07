@@ -150,14 +150,47 @@ set local role authenticated;
 select public.jobi_predplatne_pozadat('70000000-0000-0000-0000-000000000002', 'starter', null, 0, 1, false, array['web', 'ucetni']);
 reset role;
 select testy.rovno(700::numeric, (select cena_mesicne from public.platby_nastaveni where service_id = '70000000-0000-0000-0000-000000000002'), '4 individuální cena zůstala (jen jiná platba)');
+-- Individuální cena zůstává i při změně doplňků a tarifu (přepočet schvaluje majitel).
+set local role authenticated;
+select public.jobi_predplatne_pozadat('70000000-0000-0000-0000-000000000002', 'starter', null, 0, 1, false, array['web']);
+reset role;
+select testy.rovno(700::numeric, (select cena_mesicne from public.platby_nastaveni where service_id = '70000000-0000-0000-0000-000000000002'), '4 individuální cena zůstala po odebrání doplňku');
 set local role authenticated;
 select public.jobi_predplatne_pozadat('70000000-0000-0000-0000-000000000002', 'business', null, 0, 0, false, array['web', 'api']);
+reset role;
+select testy.rovno(700::numeric, (select cena_mesicne from public.platby_nastaveni where service_id = '70000000-0000-0000-0000-000000000002'), '4 individuální cena zůstala po změně tarifu');
+-- Majitel schválí přepočet (Owner panel zapíše cenu podle ceníku), pak už platí ceník.
+update public.platby_nastaveni set cena_mesicne = public.jobi_predplatne_cena(tarif, pobocky_navic, sms_balicky, doplnky, doplnky_zdarma)
+ where service_id = '70000000-0000-0000-0000-000000000002';
+set local role authenticated;
+select public.jobi_predplatne_pozadat('70000000-0000-0000-0000-000000000002', 'business', null, 0, 0, false, array['api']);
 reset role;
 select testy.rovno(1980::numeric, (select cena_mesicne from public.platby_nastaveni where service_id = '70000000-0000-0000-0000-000000000002'), '4 Business + API (Jobi Web v ceně): 1980');
 select testy.rovno(array['api'], (select doplnky from public.platby_nastaveni where service_id = '70000000-0000-0000-0000-000000000002'), '4 Jobi Web v Businessu se neeviduje');
 set local role authenticated;
 select testy.rovno(1980::numeric, (public.jobi_predplatne_moje('70000000-0000-0000-0000-000000000002') ->> 'cenaCenik')::numeric, '4 přehled servisu: cena podle ceníku');
 reset role;
+-- Servis bez tarifu s dohodnutou cenou (jako MajkaPajka 400 Kč): výběr tarifu cenu nemění.
+update public.platby_nastaveni set tarif = null, doplnky = '{}', cena_mesicne = 400 where service_id = '70000000-0000-0000-0000-000000000002';
+set local role authenticated;
+select public.jobi_predplatne_pozadat('70000000-0000-0000-0000-000000000002', 'business', null, 0, 0, false, array['api']);
+reset role;
+select testy.rovno(400::numeric, (select cena_mesicne from public.platby_nastaveni where service_id = '70000000-0000-0000-0000-000000000002'), '4 servis bez tarifu: dohodnutá cena 400 zůstala');
+
+-- Limity: nejvýš 50 dalších poboček a 20 SMS balíčků, výš jen s výjimkou majitele.
+set local role authenticated;
+select testy.ma_selhat($$select public.jobi_predplatne_pozadat('70000000-0000-0000-0000-000000000002', 'business', null, 51, 0, false, null)$$, 'nejvýš 50', '4 žádost: 51 poboček nejde');
+select testy.ma_selhat($$select public.jobi_predplatne_pozadat('70000000-0000-0000-0000-000000000002', 'business', null, 0, 21, false, null)$$, 'nejvýš 50', '4 žádost: 21 SMS balíčků nejde');
+select testy.projde($$select public.jobi_predplatne_pozadat('70000000-0000-0000-0000-000000000002', 'business', null, 50, 20, false, null)$$, '4 žádost: 50 poboček a 20 SMS jde');
+reset role;
+select testy.ma_selhat($$update public.platby_nastaveni set pobocky_navic = 51 where service_id = '70000000-0000-0000-0000-000000000002'$$, 'platby_nastaveni_limity_check', '4 tabulka: 51 poboček bez výjimky nejde');
+select testy.ma_selhat($$update public.platby_nastaveni set sms_balicky = 21 where service_id = '70000000-0000-0000-0000-000000000002'$$, 'platby_nastaveni_limity_check', '4 tabulka: 21 SMS bez výjimky nejde');
+select testy.projde($$update public.platby_nastaveni set vyjimka_limitu = true, pobocky_navic = 60, sms_balicky = 30 where service_id = '70000000-0000-0000-0000-000000000002'$$, '4 výjimka majitele: 60 poboček a 30 SMS jde');
+set local role authenticated;
+select testy.projde($$select public.jobi_predplatne_pozadat('70000000-0000-0000-0000-000000000002', 'business', null, 60, 30, false, null)$$, '4 výjimka: servis si ponechá svůj počet');
+select testy.ma_selhat($$select public.jobi_predplatne_pozadat('70000000-0000-0000-0000-000000000002', 'business', null, 61, 30, false, null)$$, 'nejvýš 50', '4 výjimka: sám si nad limit nepřidá');
+reset role;
+select testy.rovno(1490::numeric + 60 * 490 + 30 * 249, public.jobi_predplatne_cena('business', 60, 30), '4 cena s výjimkou se počítá bez ořezu');
 rollback;
 
 -- ════════════════════════════════════════════════════════════════════════
@@ -233,7 +266,19 @@ select testy.ma_selhat($$insert into public.chat_messages (service_id, sender_id
 select testy.ma_selhat($$insert into public.firmy (service_id, nazev, kod) values ('70000000-0000-0000-0000-000000000005', 'Druhá firma', 'DF')$$, 'více IČO', '6 druhá firma bez nároku vice_ico nejde');
 select testy.rovno(false, public.stejny_servis_jako('00000000-0000-0000-0000-0000000000d2'), '6 PIN: přepnout na kolegu bez nároku tym nejde');
 select testy.rovno(true, public.stejny_servis_jako('00000000-0000-0000-0000-0000000000d1'), '6 PIN: vlastní účet ano');
+select testy.ma_selhat($$insert into public.odmeny_vyplaty (service_id, user_id, obdobi, castka) values ('70000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-0000000000d2', '2026-11', 100)$$, 'není v tarifu', '6 výplata odměny bez nároku tym nejde');
+select testy.ma_selhat($$insert into public.odmeny_auto_schvaleni (service_id, user_id) values ('70000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-0000000000d2')$$, 'není v tarifu', '6 automatické schvalování odměn bez nároku tym nejde');
+select testy.ma_selhat($$select public.set_member_capabilities('70000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-0000000000d2', '{"can_manage_documents": true}'::jsonb)$$, 'Business', '6 přidat oprávnění přes RPC bez nároku tym nejde');
 reset role;
+-- Dřív udělené oprávnění jde bez Businessu vždy odebrat.
+select set_config('request.jwt.claim.role', 'service_role', true);
+update public.service_memberships set capabilities = '{"can_manage_documents": true}'
+ where service_id = '70000000-0000-0000-0000-000000000005' and user_id = '00000000-0000-0000-0000-0000000000d2';
+select set_config('request.jwt.claim.role', 'authenticated', true);
+set local role authenticated;
+select testy.projde($$select public.set_member_capabilities('70000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-0000000000d2', '{"can_manage_documents": false}'::jsonb)$$, '6 odebrat oprávnění jde i bez nároku tym');
+reset role;
+select testy.rovno(false, coalesce((select (capabilities ->> 'can_manage_documents')::boolean from public.service_memberships where service_id = '70000000-0000-0000-0000-000000000005' and user_id = '00000000-0000-0000-0000-0000000000d2'), false), '6 oprávnění odebráno');
 insert into public.service_entitlements (service_id, module, zdroj) values
   ('70000000-0000-0000-0000-000000000005', 'tym', 'rucne'),
   ('70000000-0000-0000-0000-000000000005', 'vice_ico', 'rucne');
@@ -241,6 +286,8 @@ set local role authenticated;
 select testy.projde($$insert into public.chat_messages (service_id, sender_id, text) values ('70000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-0000000000d1', 'ahoj')$$, '6 chat s nárokem tym jde');
 select testy.projde($$insert into public.firmy (service_id, nazev, kod) values ('70000000-0000-0000-0000-000000000005', 'Druhá firma', 'DF')$$, '6 firma s nárokem vice_ico jde');
 select testy.rovno(true, public.stejny_servis_jako('00000000-0000-0000-0000-0000000000d2'), '6 PIN s nárokem tym jde');
+select testy.projde($$insert into public.odmeny_vyplaty (service_id, user_id, obdobi, castka) values ('70000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-0000000000d2', '2026-11', 100)$$, '6 výplata odměny s nárokem tym jde');
+select testy.projde($$select public.set_member_capabilities('70000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-0000000000d2', '{"can_manage_documents": true}'::jsonb)$$, '6 přidat oprávnění s nárokem tym jde');
 reset role;
 -- Vypršení nároku: existující data zůstávají upravitelná, nový zápis ne.
 update public.service_entitlements set valid_until = now() - interval '1 minute'
@@ -248,6 +295,9 @@ update public.service_entitlements set valid_until = now() - interval '1 minute'
 set local role authenticated;
 select testy.projde($$update public.firmy set nazev = 'Druhá firma s.r.o.' where service_id = '70000000-0000-0000-0000-000000000005'$$, '6 vypršelo více IČO: existující firmu jde upravit');
 select testy.ma_selhat($$insert into public.firmy (service_id, nazev, kod) values ('70000000-0000-0000-0000-000000000005', 'Třetí', 'TR')$$, 'více IČO', '6 vypršelo více IČO: novou firmu ne');
+select testy.ma_selhat($$update public.odmeny_vyplaty set castka = 200 where service_id = '70000000-0000-0000-0000-000000000005'$$, 'není v tarifu', '6 vypršel tým: výplatu odměny měnit nejde');
+select testy.ma_selhat($$insert into public.chat_messages (service_id, sender_id, text) values ('70000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-0000000000d1', 'po konci')$$, 'není v tarifu', '6 vypršel tým: chat nejde');
+select testy.rovno(false, public.stejny_servis_jako('00000000-0000-0000-0000-0000000000d2'), '6 vypršel tým: PIN přepnutí nejde');
 reset role;
 -- Majitel aplikace (root) bránou projde.
 select set_config('request.jwt.claim.sub', 'f3b27eb3-7059-48e0-839f-de1eb988fe70', true);

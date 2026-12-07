@@ -104,18 +104,6 @@ serve(async (req) => {
       }
     }
 
-    // Pokročilá oprávnění členů jsou funkce Business a Enterprise (nárok tym).
-    // Majitel aplikace je smí nastavit vždy (podpora).
-    if (!isRootOwner) {
-      const { data: maTym } = await svc.rpc("has_entitlement", { p_service_id: serviceId, p_module: "tym" });
-      if (maTym !== true) {
-        return new Response(
-          JSON.stringify({ error: "Pokročilá oprávnění jsou součástí tarifu Business a Enterprise.", code: "modul" }),
-          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-    }
-
     const filtered: Record<string, boolean> = {};
     for (const key of Object.keys(capabilities)) {
       if (ALLOWED_KEYS.includes(key) && typeof capabilities[key] === "boolean") {
@@ -135,7 +123,7 @@ serve(async (req) => {
 
     const { data: targetRow, error: fetchErr } = await svc
       .from("service_memberships")
-      .select("role")
+      .select("role, capabilities")
       .eq("service_id", serviceId)
       .eq("user_id", targetUserId)
       .single();
@@ -151,6 +139,23 @@ serve(async (req) => {
         JSON.stringify({ error: "Cannot change capabilities of owner" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
+    }
+
+    // Přidat oprávnění smí jen servis s nárokem tym (Business, Enterprise),
+    // odebrat jde vždy. Stejné pravidlo hlídá databáze (_brana_opravneni) pro
+    // RPC set_member_capabilities; tady zapisuje service_role, proto i v kódu.
+    if (!isRootOwner) {
+      const stare = (targetRow.capabilities ?? {}) as Record<string, unknown>;
+      const pridava = Object.entries(filtered).some(([k, v]) => v === true && stare[k] !== true);
+      if (pridava) {
+        const { data: maTym } = await svc.rpc("has_entitlement", { p_service_id: serviceId, p_module: "tym" });
+        if (maTym !== true) {
+          return new Response(
+            JSON.stringify({ error: "Pokročilá oprávnění jsou součástí tarifu Business a Enterprise.", code: "modul" }),
+            { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+      }
     }
 
     const { error: updateErr } = await svc

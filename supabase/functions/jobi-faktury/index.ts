@@ -136,8 +136,14 @@ serve(async (req) => {
         const { data: s } = await svc.from("services").select("name").eq("id", serviceId).maybeSingle();
         const nazev = (s as { name?: string } | null)?.name ?? "servis";
         const tarifNazev = tarif.charAt(0).toUpperCase() + tarif.slice(1);
-        const { data: p } = await svc.from("platby_nastaveni").select("doplnky").eq("service_id", serviceId).maybeSingle();
-        const ulozeneDoplnky = ((p as { doplnky?: string[] | null } | null)?.doplnky ?? []);
+        const { data: p } = await svc.from("platby_nastaveni").select("tarif, pobocky_navic, sms_balicky, doplnky, doplnky_zdarma, cena_mesicne").eq("service_id", serviceId).maybeSingle();
+        const radek = p as { tarif: string | null; pobocky_navic: number; sms_balicky: number; doplnky: string[] | null; doplnky_zdarma: string[] | null; cena_mesicne: number | null } | null;
+        const ulozeneDoplnky = radek?.doplnky ?? [];
+        // Individuální cena zůstává (jobi_predplatne_pozadat) – majitel ji v e-mailu uvidí a rozhodne.
+        const { data: cenik } = radek?.tarif
+          ? await svc.rpc("jobi_predplatne_cena", { p_tarif: radek.tarif, p_pobocky: radek.pobocky_navic, p_sms: radek.sms_balicky, p_doplnky: radek.doplnky ?? [], p_zdarma: radek.doplnky_zdarma ?? [] })
+          : { data: null };
+        const individualni = radek?.cena_mesicne != null && cenik != null && Number(cenik) !== Number(radek.cena_mesicne);
         const NAZVY: Record<string, string> = { web: "Jobi Web", ucetni: "účetní integrace", api: "API a webhooky" };
         if (key && komu) {
           await resendFetch({
@@ -147,7 +153,7 @@ serve(async (req) => {
               from,
               to: [komu],
               subject: `${nazev} žádá o tarif ${tarifNazev}`,
-              text: `Servis ${nazev} si vybral tarif ${tarifNazev}${pobocky ? `, pobočky navíc: ${pobocky}` : ""}${sms ? `, SMS balíčky: ${sms}` : ""}${ulozeneDoplnky.length ? `, doplňky: ${ulozeneDoplnky.map((d) => NAZVY[d] ?? d).join(", ")}` : ""}, platba ${telo.rocne === true ? "ročně" : "měsíčně"}.\nFaktury na: ${email || "(e-mail z údajů firmy)"}\nPožádal: ${kdo.user.email ?? kdo.user.id}\n\nVystavte první fakturu v Jobi: Nastavení → Owner → Faktury za Jobi.`,
+              text: `Servis ${nazev} si vybral tarif ${tarifNazev}${pobocky ? `, pobočky navíc: ${pobocky}` : ""}${sms ? `, SMS balíčky: ${sms}` : ""}${ulozeneDoplnky.length ? `, doplňky: ${ulozeneDoplnky.map((d) => NAZVY[d] ?? d).join(", ")}` : ""}, platba ${telo.rocne === true ? "ročně" : "měsíčně"}.${individualni ? `\nPOZOR: servis má individuální cenu ${radek!.cena_mesicne} Kč/měs., ta zůstala. Podle ceníku by to bylo ${cenik} Kč/měs. Přepočet schválíte v Owner → Faktury za Jobi.` : ""}\nFaktury na: ${email || "(e-mail z údajů firmy)"}\nPožádal: ${kdo.user.email ?? kdo.user.id}\n\nVystavte první fakturu v Jobi: Nastavení → Owner → Faktury za Jobi.`,
             }),
           });
         }

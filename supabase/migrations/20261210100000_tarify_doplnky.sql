@@ -101,6 +101,19 @@ create trigger trg_platby_nastaveni_doplnky
   before insert or update of tarif, doplnky, doplnky_zdarma on public.platby_nastaveni
   for each row execute function public.platby_nastaveni_doplnky();
 
+-- ── 1b. Limity množství: nejvýš 50 dalších poboček a 20 balíčků SMS ─────────
+-- Platí pro každý zápis (žádost servisu i Owner panel). Výš jen s výslovnou
+-- individuální výjimkou, kterou nastavuje majitel aplikace (RLS: jen root).
+alter table public.platby_nastaveni
+  add column if not exists vyjimka_limitu boolean not null default false;
+alter table public.platby_nastaveni drop constraint if exists platby_nastaveni_limity_check;
+alter table public.platby_nastaveni add constraint platby_nastaveni_limity_check check (
+  pobocky_navic >= 0 and sms_balicky >= 0
+  and (vyjimka_limitu or (pobocky_navic <= 50 and sms_balicky <= 20))
+);
+comment on column public.platby_nastaveni.vyjimka_limitu is
+  'Individuální výjimka z limitů 50 dalších poboček a 20 SMS balíčků. Nastavuje jen majitel aplikace.';
+
 -- ── 2. Cena předplatného ────────────────────────────────────────────────────
 -- Stejně jako cenaMesicne() v src/lib/cenik.ts. Starter pobočky neumí.
 create or replace function public.jobi_predplatne_cena(
@@ -345,14 +358,18 @@ begin
     raise exception 'Neplatný e-mail pro faktury.';
   end if;
   select splatnost_dni into v_splatnost from public.jobi_fakturace where id;
-  if coalesce(p_pobocky, 0) not between 0 and 50 or coalesce(p_sms, 0) not between 0 and 20 then
-    raise exception 'Neplatný počet poboček nebo SMS balíčků.';
+  select * into v_stare from public.platby_nastaveni where service_id = p_service_id;
+  -- Limity 50 poboček / 20 SMS balíčků. Servis s individuální výjimkou může
+  -- ponechat svůj dosavadní počet, ale sám si ho nad limit zvýšit nemůže.
+  if coalesce(p_pobocky, 0) < 0 or coalesce(p_sms, 0) < 0
+     or (coalesce(p_pobocky, 0) > 50 and not (coalesce(v_stare.vyjimka_limitu, false) and p_pobocky <= v_stare.pobocky_navic))
+     or (coalesce(p_sms, 0) > 20 and not (coalesce(v_stare.vyjimka_limitu, false) and p_sms <= v_stare.sms_balicky)) then
+    raise exception 'Neplatný počet poboček nebo SMS balíčků (nejvýš 50 dalších poboček a 20 balíčků SMS).';
   end if;
   -- Starter pobočky neumí.
   if p_tarif = 'starter' then
     p_pobocky := 0;
   end if;
-  select * into v_stare from public.platby_nastaveni where service_id = p_service_id;
   if p_doplnky is null then
     v_doplnky := public.jobi_doplnky_normalizuj(p_tarif, v_stare.doplnky);
   else
@@ -368,17 +385,23 @@ begin
     v_doplnky := public.jobi_doplnky_normalizuj(p_tarif, p_doplnky);
   end if;
 
-  insert into public.platby_nastaveni (service_id, tarif, pobocky_navic, sms_balicky, doplnky, cena_mesicne, rocne, den_platby, aktivni, fakturacni_email, zadost_at, updated_at)
-  values (p_service_id, p_tarif, coalesce(p_pobocky, 0), coalesce(p_sms, 0), v_doplnky,
+  insert into public.platby_nastaveni (service_id, tarif, pobocky_navic, sms_balicky, doplnky, vyjimka_limitu, cena_mesicne, rocne, den_platby, aktivni, fakturacni_email, zadost_at, updated_at)
+  values (p_service_id, p_tarif, coalesce(p_pobocky, 0), coalesce(p_sms, 0), v_doplnky, coalesce(v_stare.vyjimka_limitu, false),
           public.jobi_predplatne_cena(p_tarif, p_pobocky, p_sms, v_doplnky, coalesce(v_stare.doplnky_zdarma, '{}')),
           coalesce(p_rocne, false), least(28, 1 + coalesce(v_splatnost, 14)), true,
           nullif(trim(p_email), ''), now(), now())
   on conflict (service_id) do update
-    -- Ruční cena (sleva od majitele) zůstává, dokud se nezmění tarif nebo doplňky.
-    set cena_mesicne = case when (public.platby_nastaveni.tarif, public.platby_nastaveni.pobocky_navic, public.platby_nastaveni.sms_balicky, public.platby_nastaveni.doplnky)
-                                 is distinct from (excluded.tarif, excluded.pobocky_navic, excluded.sms_balicky, excluded.doplnky)
-                            then excluded.cena_mesicne
-                            else public.platby_nastaveni.cena_mesicne end,
+    -- Cena podle ceníku se přepočítá jen tehdy, když servis dosud platil
+    -- přesně ceník. Individuální cena (sleva, dohoda, servis bez tarifu)
+    -- zůstává i při změně tarifu, poboček, SMS nebo doplňků – přepočítat ji
+    -- může jen majitel aplikace v Owner panelu.
+    set cena_mesicne = case
+          when public.platby_nastaveni.tarif is not null
+           and public.platby_nastaveni.cena_mesicne is not distinct from public.jobi_predplatne_cena(
+                 public.platby_nastaveni.tarif, public.platby_nastaveni.pobocky_navic, public.platby_nastaveni.sms_balicky,
+                 public.platby_nastaveni.doplnky, public.platby_nastaveni.doplnky_zdarma)
+          then excluded.cena_mesicne
+          else public.platby_nastaveni.cena_mesicne end,
         tarif = excluded.tarif,
         pobocky_navic = excluded.pobocky_navic,
         sms_balicky = excluded.sms_balicky,
@@ -469,6 +492,7 @@ begin
       'doplnky', to_jsonb(coalesce(n.doplnky, '{}'::text[])),
       'doplnkyZdarma', to_jsonb(coalesce(n.doplnky_zdarma, '{}'::text[])),
       'cenaCenik', case when n.tarif is not null then public.jobi_predplatne_cena(n.tarif, n.pobocky_navic, n.sms_balicky, n.doplnky, n.doplnky_zdarma) end,
+      'vyjimkaLimitu', coalesce(n.vyjimka_limitu, false),
       'fakturacniEmail', n.fakturacni_email,
       'zadostAt', n.zadost_at,
       'firma', jsonb_build_object(
@@ -525,7 +549,9 @@ begin
   -- Týmový chat a odměňování zaměstnanců.
   foreach t in array array['chat_messages', 'odmeny_upravy', 'odmeny_vyplaty', 'odmeny_rucni', 'odmeny_auto_schvaleni'] loop
     execute format('drop trigger if exists trg_modul_tym on public.%I', t);
-    execute format('create trigger trg_modul_tym before insert on public.%I for each row execute function public._brana_modulu(%L)', t, 'tym');
+    -- Chat: nové zprávy. Odměny: nové i měněné záznamy (schválení, výplata).
+    execute format('create trigger trg_modul_tym before insert%s on public.%I for each row execute function public._brana_modulu(%L)',
+                   case when t = 'chat_messages' then '' else ' or update' end, t, 'tym');
   end loop;
   -- Víc firem (IČO) v jednom servisu.
   drop trigger if exists trg_modul_vice_ico on public.firmy;
@@ -533,6 +559,38 @@ begin
     for each row execute function public._brana_modulu('vice_ico');
 end
 $$;
+
+-- Pokročilá oprávnění členů (capabilities) přidává jen servis s nárokem tym.
+-- Platí pro RPC set_member_capabilities i jakýkoli jiný zápis přihlášeného
+-- uživatele. Odebrat oprávnění jde vždy – majitel musí jít přístup omezit
+-- i bez Businessu. Edge funkce team-set-capabilities hlídá totéž v kódu.
+create or replace function public._brana_opravneni()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_klic text;
+begin
+  if coalesce(auth.role(), '') <> 'authenticated' or public.je_root_owner()
+     or public.has_entitlement(new.service_id, 'tym') then
+    return new;
+  end if;
+  for v_klic in select jsonb_object_keys(coalesce(new.capabilities, '{}'::jsonb)) loop
+    if coalesce((new.capabilities ->> v_klic)::boolean, false)
+       and not coalesce((old.capabilities ->> v_klic)::boolean, false) then
+      raise exception 'Pokročilá oprávnění jsou součástí tarifu Business a Enterprise. Zápis odmítnut (row-level security).'
+        using errcode = '42501';
+    end if;
+  end loop;
+  return new;
+end;
+$$;
+revoke all on function public._brana_opravneni() from public, anon;
+drop trigger if exists trg_modul_opravneni on public.service_memberships;
+create trigger trg_modul_opravneni before update of capabilities on public.service_memberships
+  for each row execute function public._brana_opravneni();
 
 -- Přepínání účtů PINem: na jiný účet jen ve společném servisu s týmovými
 -- funkcemi (vlastní PIN si nastaví a ověří každý).
