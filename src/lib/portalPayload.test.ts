@@ -164,8 +164,8 @@ describe("TICKET_COLUMNS – co portál z tickets čte", () => {
   it("záložní seznam je ten hlavní bez platnosti odkazu", () => {
     // `loadTicket` na něj přepne, když migrace s platností ještě není
     // nasazená. Nesmí přitom povolit nic navíc.
-    expect(TICKET_COLUMNS).toBe(`${TICKET_COLUMNS_ZAKLAD}, portal_token_expires_at, location_branch_id, transit_shipment_id, firma_id`);
-    expect(TICKET_COLUMNS_ZAKLAD).not.toMatch(/portal_token_expires_at|location_branch_id|transit_shipment_id|firma_id/);
+    expect(TICKET_COLUMNS).toBe(`${TICKET_COLUMNS_ZAKLAD}, portal_token_expires_at, location_branch_id, transit_shipment_id, firma_id, device_type, device_fields`);
+    expect(TICKET_COLUMNS_ZAKLAD).not.toMatch(/portal_token_expires_at|location_branch_id|transit_shipment_id|firma_id|device_type|device_fields/);
   });
 
   it("čte portal_token_expires_at, jinak by platnost odkazu nefungovala", () => {
@@ -188,6 +188,7 @@ describe("sestavPayload – přesný obsah odpovědi", () => {
     expect(Object.keys(sestavPayload(zdroje()).ticket).sort()).toEqual([
       "code",
       "createdAt",
+      "deviceFields",
       "deviceLabel",
       "discount",
       "estimatedPrice",
@@ -622,5 +623,32 @@ describe("firma zakázky v portálu (víc IČO v servisu)", () => {
   it("bez firmy zůstává hlavní firma", () => {
     const p = sestavPayload(zdroje()) as unknown as { service: { name: string; bankAccount: string | null } };
     expect(p.service).toMatchObject({ name: "Servis Novák", bankAccount: "123456789/0100" });
+  });
+});
+
+describe("vlastní pole zařízení v portálu", () => {
+  it("ukáže jen pole zapnutá pro portál, citlivá nikdy", () => {
+    const config = {
+      typyZarizeni: [{ id: "kolo", nazev: "Kolo", pole: [
+        { id: "typ", nazev: "Typ kola", typ: "vyber", moznosti: ["Horské"], viditelnost: { portal: true, zakazkovyList: true, protokol: true } },
+        { id: "ram", nazev: "Číslo rámu", typ: "text", viditelnost: { portal: false, zakazkovyList: true, protokol: true } },
+        { id: "kod", nazev: "Kód zámku", typ: "text", citlive: true, viditelnost: { portal: true, zakazkovyList: true, protokol: true } },
+      ] }],
+    };
+    const ticket = zakazka({
+      device_type: "kolo",
+      device_fields: {
+        typ: { v: "Horské", n: "Typ kola", t: "vyber" },
+        ram: { v: "WTU123", n: "Číslo rámu", t: "text" },
+        kod: { v: "4321", n: "Kód zámku", t: "text" },
+      },
+    });
+    const p = sestavPayload(zdroje({ ticket, config }));
+    expect(p.ticket.deviceFields).toEqual([{ label: "Typ kola", value: "Horské" }]);
+    expect(JSON.stringify(p)).not.toContain("4321");
+    expect(JSON.stringify(p)).not.toContain("WTU123");
+  });
+  it("bez typu nic", () => {
+    expect(sestavPayload(zdroje()).ticket.deviceFields).toEqual([]);
   });
 });

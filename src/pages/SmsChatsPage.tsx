@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { reportSilent } from "../lib/reportError";
 import { getTypedSupabaseClient } from "../lib/typedSupabase";
 import { showToast } from "../components/Toast";
@@ -7,6 +7,7 @@ import { SmsChat } from "../components/SmsChat";
 import { normalizePhone } from "../lib/phone";
 import { smsDoNotNotifyRef } from "../hooks/useSmsNotifications";
 import { useIsNarrow } from "../hooks/useIsNarrow";
+import { naSmsPrecteno } from "../lib/smsPrecteni";
 
 type ConversationRow = {
   id: string;
@@ -178,6 +179,40 @@ export default function SmsChatsPage({ activeServiceId, onOpenTicket, openSmsInt
     setLoading(true);
     void loadConversations();
   }, [loadConversations]);
+
+  /*
+   * Odznaky v seznamu konverzací se dřív načetly jen jednou: přečtená
+   * konverzace svítila dál a nová příchozí SMS se v seznamu neobjevila,
+   * dokud se stránka neotevřela znovu. Teď se přečtená konverzace hned
+   * vynuluje a po přečtení i po nové SMS se seznam znovu načte z DB
+   * (s krátkým odkladem, ať se sejde realtime i zápis přečtení).
+   */
+  const loadRef = useRef(loadConversations);
+  useEffect(() => {
+    loadRef.current = loadConversations;
+  });
+  useEffect(() => {
+    const client = getTypedSupabaseClient();
+    if (!activeServiceId || !client) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const nacistZnovu = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => { void loadRef.current(); }, 300);
+    };
+    const odhlasPrecteni = naSmsPrecteno(({ conversationId }) => {
+      setConversations((prev) => prev.map((c) => (c.id === conversationId && c.unread ? { ...c, unread: 0 } : c)));
+      nacistZnovu();
+    });
+    const channel = client
+      .channel(`sms_chats_list:${activeServiceId}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "sms_messages" }, nacistZnovu)
+      .subscribe();
+    return () => {
+      if (timer) clearTimeout(timer);
+      odhlasPrecteni();
+      void client.removeChannel(channel);
+    };
+  }, [activeServiceId]);
 
   useEffect(() => {
     smsDoNotNotifyRef.conversationId = selected?.id ?? null;

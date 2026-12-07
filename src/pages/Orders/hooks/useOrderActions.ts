@@ -434,6 +434,8 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
           device_condition: (dev.deviceCondition || "").trim() || null,
           device_accessories: (dev.deviceAccessories || "").trim() || null,
           device_note: (dev.deviceNote || "").trim() || null,
+          device_type: dev.deviceType || null,
+          device_fields: dev.deviceType ? (dev.deviceFields ?? {}) : {},
           // Záruka z příjmu. Podklad záruky se ukládá jen u záruční opravy.
           // Find My se ručně nezadává (nedá se ověřit), proto null = neuvedeno.
           warranty_claim: !!dev.warrantyClaim,
@@ -769,6 +771,13 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
         discount_value: updated.discountValue ?? null,
         expected_completion_at: (editedTicket as any).expectedCompletionAt !== undefined ? (editedTicket as any).expectedCompletionAt : (detailedTicket as any).expected_completion_at ?? null,
       };
+      // Typ a pole jen při jejich úpravě: databáze hodnoty ověřuje proti
+      // nastavení a nezměněné pole staré zakázky tak nikdy neodmítne.
+      if (editedTicket.deviceType !== undefined || editedTicket.deviceFields !== undefined) {
+        const typ = editedTicket.deviceType !== undefined ? editedTicket.deviceType : (detailedTicket.deviceType ?? null);
+        payload.device_type = typ || null;
+        payload.device_fields = editedTicket.deviceFields ?? detailedTicket.deviceFields ?? {};
+      }
       /* Záruku na opravu doplňuje databáze při vydání. Posílá se jen ruční
          přepis z úprav: hodnota v paměti může být starší než ta, kterou
          trigger zapsal při přepnutí stavu, a přepsala by ji. */

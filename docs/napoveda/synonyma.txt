@@ -1,0 +1,45 @@
+# Slovník synonym pro hledání v nápovědě (web i panel „?“ v aplikaci).
+# Každý řádek = skupina rovnocenných výrazů oddělených čárkou. Bez diakritiky i s ní.
+sms, esemeska, esemesky, textovka, zprava
+email, e-mail, mail, emailem
+faktura, vyuctovani, doklad
+zalohova faktura, zaloha, zalohovka
+dobropis, opravny doklad, storno faktury
+pokladna, hotovost, hotove, kasa
+uzaverka, denni uzaverka, konec dne
+zakazka, oprava, servisni zakazka, prijemka, ticket
+zakaznik, klient
+zarizeni, telefon, mobil, pristroj, prístroj
+kolega, zamestnanec, technik, brigadnik, uzivatel
+pozvat, pozvanka, pridat kolegu
+opravneni, prava, role, pristup
+pobocka, provozovna, prodejna
+sklad, dily, nahradni dily, zasoby, soucastky
+objednavka dilu, doobjednat, dodavatel
+tisk, tisknout, tiskarna, vytisknout
+jobidocs, tiskovy doplnek
+zakazkovy list, prijemka, prijmovy protokol
+cenova nabidka, nabidka, kalkulace, rozpocet
+schvaleni, schvalit, souhlas zakaznika
+portal, odkaz pro zakaznika, stav zakazky, sledovani zakazky
+podpis, podepsat
+automatizace, automaticka zprava, pravidlo, upozorneni zakaznika
+pripraveno k vyzvednuti, hotovo, vyzvednuti, k vyzvednuti
+stav, status, stavy, statusy
+predplatne, tarif, cenik jobi, platba za jobi, licence
+zkusebni obdobi, trial, zdarma, vyzkouseni
+doplnek, priplatek, rozsireni
+registrace, zalozit ucet, novy ucet, zacatek
+rezervace, objednani, online objednavka, termin
+jobi web, formular na web, widget, web servisu
+api, webhook, integrace, napojeni
+idoklad, fakturoid, ucetnictvi, ucetni
+import, nahrat, csv, prevod dat
+reklamace, zaruka, zarucni oprava
+zasilka, dpd, posta, kuryr, preprava
+nahradni zarizeni, zapujcka, pujceni, kauce
+dph, platce dph, neplatce, sazba
+qr platba, qr kod, platba prevodem
+heslo, prihlaseni, zapomenute heslo
+chyba, problem, nefunguje, nejde
+statistiky, prehled, kpi, trzby

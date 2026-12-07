@@ -5,7 +5,7 @@ nazev: Registrace a první kroky v jobi
 shrnuti: Jak si založit účet a servis, co najdete v aplikaci hned po registraci a co nastavit jako první.
 obrazovky: [dnes, orders, settings:service_basic, settings:service_subscription, settings:about_help]
 pruvodci: [uvod, dnes, nastaveni-firma, nova-zakazka]
-klicova_slova: [registrace, založení účtu, začátek, zkušební verze, trial, zdarma, ukázková data, zkratka, první kroky]
+klicova_slova: [registrace, ares, ičo, založení účtu, začátek, zkušební verze, trial, zdarma, ukázková data, zkratka, první kroky]
 overeno: 2026-12-07
 ---
 
@@ -13,11 +13,11 @@ overeno: 2026-12-07
 
 Na appjobi.com klikněte na **Vyzkoušet zdarma**. Vyplníte e-mail a heslo (alespoň 6 znaků) a potvrdíte ho. Účet se založí hned, potvrzovací e-mail nečekejte.
 
-Hned potom jobi nabídne **Založte si servis**: stačí napsat název servisu, tak jak ho mají vidět zákazníci na dokumentech. Pokud vás do jobi zve kolega z už existujícího servisu, zvolte místo toho **Mám kód z pozvánky** a vložte kód z e-mailu.
+Hned potom jobi nabídne **Založte si servis**: napíšete název servisu, tak jak ho mají vidět zákazníci na dokumentech, a vyberete, čím se zabýváte. Pokud máte IČO, můžete ho rovnou zadat a kliknout na **Načíst z ARES**: jobi doplní název firmy, DIČ a adresu z veřejného rejstříku, takže je pak nemusíte vypisovat v nastavení. IČO je nepovinné a vše jde později změnit. Oborů jde vybrat víc, a když žádný nesedí, zvolte **Něco jiného** nebo **Vlastní nastavení**. Obor přednastaví stavy zakázek a typy zařízení, víc v návodu [Obory, typy zařízení a vlastní pole](/napoveda/typy-zarizeni). Pokud vás do jobi zve kolega z už existujícího servisu, zvolte místo toho **Mám kód z pozvánky** a vložte kód z e-mailu.
 
 ## Co najdete hned po registraci
 
-Aby aplikace nebyla prázdná, jobi do nového servisu samo přidá **ukázková data**: pár značek, modelů a oprav s cenami, díly na skladě a několik zakázek v různých stavech. Můžete na nich vyzkoušet příjem, tisk i fakturu, aniž byste sahali na skutečné zákazníky. Smažete je jedním tlačítkem na kartě První kroky nebo v **{{nastaveni:about_help}}** – smaže se jen to, co jobi přidalo, nic z vašeho.
+Aplikace začíná prázdná, nic se do ní samo nepřidá. Kdo si chce nejdřív vše vyzkoušet, klikne na kartě První kroky na **Přidat ukázková data**: přibude několik **ukázkových zakázek** v různých stavech podle vašeho oboru (servis kol uvidí kola, servis spotřebičů pračky a kávovary), označených štítkem Ukázka. Nemají telefon ani e-mail, nechodí k nim SMS ani e-maily, nedají se zaplatit ani vyfakturovat a nepočítají se do statistik. Můžete na nich vyzkoušet příjem, stavy a tisk. Smažete je stejným tlačítkem nebo v **{{nastaveni:about_help}}** – smaže se jen to, co jobi přidalo, nic z vašeho.
 
 Nad seznamem zakázek je karta **První kroky**. Odškrtává se sama, jak věci plníte:
 
@@ -28,7 +28,7 @@ Nad seznamem zakázek je karta **První kroky**. Odškrtává se sama, jak věci
 - založit první vlastní zakázku,
 - pozvat kolegu (nepovinné).
 
-U každého bodu je tlačítko **Ukázat, jak**, které spustí průvodce přímo na správné obrazovce. Kartu jde křížkem schovat; nic tím neblokujete.
+U každého bodu je tlačítko **Ukázat, jak**, které spustí průvodce přímo na správné obrazovce, a odkaz **Návod** na podrobný článek v nápovědě. Kartu jde křížkem schovat; nic tím neblokujete.
 
 ## Zkušební období
 
