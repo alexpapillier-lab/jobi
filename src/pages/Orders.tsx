@@ -605,13 +605,23 @@ export default function Orders({
     if (ticketsLoading) ticketsLoadHasRunRef.current = true;
   }, [ticketsLoading]);
 
+  /** Intent, pro který se právě dotahuje zakázka mimo stránku (serverové stránkování). */
+  const intentDotahujeRef = useRef<typeof openTicketIntent>(null);
+  /** zajistiPlnouZakazku je definovaná níž (potřebuje evidenci zápisů). */
+  const zajistiPlnouZakazkuRef = useRef<((id: string) => Promise<TicketEx | null>) | null>(null);
+
   useEffect(() => {
+    /* Bez intentu se rozdělané dotažení NEruší: Zákazníci (skrytá, ale
+       připojená stránka) spotřebují každý intent hned v témže vykreslení
+       (Customers.tsx), takže by se zakázka mimo stránku nikdy neotevřela.
+       Ruší ho jen nový odkaz (níž) nebo změna servisu. */
     if (!openTicketIntent) return;
 
     const { ticketId, mode, returnToPage: returnPage, returnToCustomerId, openSmsPanel } = openTicketIntent;
     const exists = tickets.some((t) => t.id === ticketId);
 
     if (exists) {
+      intentDotahujeRef.current = null;
       if ((mode ?? "detail") === "detail") {
         setDetailId(ticketId);
         setReturnToPage(returnPage || null);
@@ -624,6 +634,7 @@ export default function Orders({
       }
       onOpenTicketIntentConsumed();
     } else {
+      if (intentDotahujeRef.current === openTicketIntent) return;
       setDetailId(null);
       setReturnToPage(null);
       returnToCustomerIdRef.current = undefined;
@@ -632,6 +643,34 @@ export default function Orders({
       // po první stovce zakázek, takže bez téhle podmínky by odkaz na starší
       // zakázku hlásil „nebyla nalezena“, přestože se zrovna dotahuje.
       if (!ticketsLoading && !ticketsPartial && (tickets.length > 0 || ticketsLoadHasRunRef.current)) {
+        /* Serverové stránkování: v paměti je jen stránka (+ dotažené), takže
+           zakázka ze Zákazníků, Faktur, Kalendáře… tu být nemusí. Dotáhne se
+           (zajistiPlnouZakazku ji přidá do paměti) a pak se otevře. Intent se
+           do té doby nespotřebuje; nový odkaz nebo jiný servis dotažení zahodí. */
+        const dotahni = zajistiPlnouZakazkuRef.current;
+        if (serverSeznamRef.current && (mode ?? "detail") === "detail" && dotahni) {
+          const intent = openTicketIntent;
+          intentDotahujeRef.current = intent;
+          void dotahni(ticketId)
+            .catch(() => null)
+            .then((plna) => {
+              // Nahrazeno jiným odkazem nebo změněn servis.
+              if (intentDotahujeRef.current !== intent) return;
+              intentDotahujeRef.current = null;
+              // Stejné pravidlo jako seznam (`tickets`): zakázka jiné pobočky se neotevře.
+              if (plna && filterByBranch([plna], activeBranchId).length > 0) {
+                setDetailId(ticketId);
+                setReturnToPage(returnPage || null);
+                returnToCustomerIdRef.current = returnToCustomerId;
+                if (openSmsPanel) setSmsPanelOpen(true);
+              } else {
+                // Server nic nevrátil (smazaná, cizí servis, RLS) nebo je z jiné pobočky.
+                showToast("Zakázka nebyla nalezena – nejspíš byla smazána.", "info");
+              }
+              onOpenTicketIntentConsumed();
+            });
+          return;
+        }
         // Odkaz z faktury nebo zákazníka na zakázku, která už není (smazaná,
         // jiná pobočka) – bez hlášky by kliknutí vypadalo, že nic neudělalo.
         if ((mode ?? "detail") === "detail") showToast("Zakázka nebyla nalezena – nejspíš byla smazána.", "info");
@@ -640,6 +679,16 @@ export default function Orders({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openTicketIntent, tickets, ticketsLoading, ticketsPartial]);
+
+  // Změna servisu: rozdělané dotažení pro odkaz už neplatí. Jen při skutečné
+  // změně – při připojení stránky by to zahodilo dotažení, které efekt výš
+  // právě spustil.
+  const servisIntentuRef = useRef(activeServiceId);
+  useEffect(() => {
+    if (servisIntentuRef.current === activeServiceId) return;
+    servisIntentuRef.current = activeServiceId;
+    intentDotahujeRef.current = null;
+  }, [activeServiceId]);
 
   useEffect(() => {
     if (!openClaimIntent || !onOpenClaimIntentConsumed) return;
@@ -957,6 +1006,7 @@ export default function Orders({
   /** Zakázka, které se nepovedlo dotáhnout zbytek sloupců (typicky výpadek sítě). */
   const [nedotazenaZakazka, setNedotazenaZakazka] = useState<string | null>(null);
   const zajistiPlnouZakazku = useCallback(async (ticketId: string): Promise<TicketEx | null> => {
+    const servis = activeServiceIdRef.current;
     const znama = cloudTicketsRef.current.find((t) => t.id === ticketId);
     if (znama?.uplna) return znama;
 
@@ -967,6 +1017,8 @@ export default function Orders({
       rozdelane.set(ticketId, beh);
     }
     const plna = await beh;
+    // Mezitím přepnutý servis: zakázka starého servisu do paměti nového nepatří.
+    if (activeServiceIdRef.current !== servis) return null;
     if (!plna) {
       // Ať se to dá poznat na obrazovce; „načítám…“ do nekonečna nikomu nic neřekne.
       setNedotazenaZakazka(ticketId);
@@ -987,6 +1039,7 @@ export default function Orders({
     });
     return plna;
   }, [refetchTicketById, evidenceZapisu]);
+  zajistiPlnouZakazkuRef.current = zajistiPlnouZakazku;
 
   /** Zakázka znovu načtená po konfliktu verzí nesmí shodit neuložené opravy ani rozepsanou diagnostiku. */
   const sloucitZDb = useCallback(

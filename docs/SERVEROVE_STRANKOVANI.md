@@ -114,6 +114,13 @@ záložku, klíč stavu, délku hledaného textu (ne text), číslo stránky.
 - **Detail, tisky, akce**: řádky stránky se doplňují do paměti, plný řádek
   se dotahuje jako dřív (`zajistiPlnouZakazku`) – nově i pro zakázku, která
   v paměti není (původní zakázka reklamace, převedená reklamace).
+- **Odkaz na zakázku z jiné obrazovky** (Zákazníci, Faktury, Kalendář, Dnes,
+  SMS, chat, statistiky…): zakázka, která není na stránce, se nejdřív dotáhne
+  (`zajistiPlnouZakazku`) a pak se otevře detail se stejnými parametry
+  (návrat na stránku, SMS panel). „Zakázka nebyla nalezena“ jen když ji server
+  nevrátí (smazaná, cizí servis, RLS) nebo patří jiné pobočce – jako dřív.
+  Dotažení zruší nový odkaz nebo změna servisu, ne spotřebovaný intent
+  (skrytá stránka Zákazníci spotřebuje intent hned v témže vykreslení).
 - **Hledání mimo stránku** („toto zařízení u vás už bylo“, výběr původní
   zakázky v nové reklamaci, návrh z objednávky): odpovídající zakázky se
   dotáhnou ze serveru (`dotahniZakazky`, nejvýš 100) a dosavadní funkce je
@@ -128,7 +135,8 @@ záložku, klíč stavu, délku hledaného textu (ne text), číslo stránky.
 - `src/pages/Orders/serverovySeznam.test.ts` – přepínač, hranice Termínů, obsah stínového logu, sloupce řádku.
 - `supabase/tests/serverove_strankovani_prepinac.sql` – přepnout smí jen majitel aplikace (RPC i přímý zápis), člen čte, cizí ne.
 - `e2e-vykon/mock-rezimy.spec.ts` – 7 režimů × (prohlížeč, server).
-- `e2e-vykon/mock-strankovani.spec.ts` – realtime založení a změna stavu, okamžité vypnutí.
+- `e2e-vykon/mock-strankovani.spec.ts` – realtime založení a změna stavu, okamžité vypnutí;
+  odkaz z jiné obrazovky na zakázku mimo stránku (vypnuto i zapnuto) a na neexistující zakázku.
 - Mock RPC (`e2e-vykon/mock/seznamServeru.ts`) je přepis SQL jen pro napojení klienta;
   shodu pravidel hlídá test parity proti databázi.
 

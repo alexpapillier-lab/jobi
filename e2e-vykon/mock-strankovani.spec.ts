@@ -70,3 +70,55 @@ test("serverové stránkování: realtime, změna záložky, okamžité vypnutí
 
   expect(chyby, "chyby stránky").toEqual([]);
 });
+
+/**
+ * Odkaz na zakázku z jiné obrazovky (Zákazníci, Faktury, Kalendář, Dnes, SMS,
+ * chat – všechny vedou přes `jobsheet:navigate` s `openTicketId`). V režimu
+ * „zapnuto“ je v paměti jen stránka, takže zakázka hluboko v seznamu se musí
+ * dotáhnout ze serveru; neexistující zakázka dál hlásí „nebyla nalezena“.
+ */
+for (const rezim of ["vypnuto", "zapnuto"] as const) {
+  test(`odkaz z jiné obrazovky otevře zakázku mimo stránku (${rezim})`, async ({ page }) => {
+    const chyby: string[] = [];
+    page.on("pageerror", (e) => chyby.push(String(e)));
+    await page.addInitScript(() => {
+      localStorage.setItem("jobsheet_ui_settings_v1", JSON.stringify({ orders: { displayMode: "list", pageSize: 50, customerPhoneRequired: true } }));
+    });
+    const stat: Statistika = { dotazu: 0, bajtu: 0, podleCesty: new Map(), osa: [] };
+    const data = vytvorData(N);
+    data.serverove_strankovani = [{ id: SERVIS, service_id: SERVIS, rezim }];
+    await pripojBackend(page, data, stat);
+    await page.goto("/");
+    await page.locator('input[type="email"]').first().fill("vykon@jobi.test");
+    await page.locator('input[type="password"]').first().fill("x");
+    await page.getByRole("button", { name: "Přihlásit se" }).click();
+    await page.locator('[data-tour="orders-list"]').locator("text=/^ZK\\d{6}$/").first().waitFor({ timeout: 60_000 });
+    if (rezim === "zapnuto") {
+      await expect.poll(() => stat.podleCesty.get("POST /rest/v1/rpc/zakazky_seznam")?.n ?? 0, { timeout: 10_000 }).toBeGreaterThan(0);
+    } else {
+      await expect.poll(() => stat.podleCesty.get("GET /rest/v1/tickets")?.b ?? 0, { timeout: 30_000 }).toBeGreaterThan(N * 150);
+    }
+
+    // Nejstarší zakázka – daleko za první stránkou.
+    const cil = [...data.tickets].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))[0];
+    expect(await kodyNaStrance(page)).not.toContain(cil.code);
+
+    const naviguj = (detail: Record<string, unknown>) =>
+      page.evaluate((d) => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: d })), detail);
+    await naviguj({ page: "customers" });
+    await naviguj({ page: "orders", openTicketId: cil.id });
+    const detail = page.locator("[data-jobi-rozdelano]").filter({ hasText: cil.code });
+    await expect(detail.first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("Zakázka nebyla nalezena")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(detail).toHaveCount(0, { timeout: 10_000 });
+
+    // Zakázka, která neexistuje: hláška, žádný detail.
+    await naviguj({ page: "customers" });
+    await naviguj({ page: "orders", openTicketId: "dddddddd-0000-4000-8000-00000000dead" });
+    await expect(page.getByText("Zakázka nebyla nalezena – nejspíš byla smazána.")).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator("[data-jobi-rozdelano]")).toHaveCount(0);
+
+    expect(chyby, "chyby stránky").toEqual([]);
+  });
+}
