@@ -20,14 +20,14 @@ jen své migrace přes psql a testovací data maže.
 
 ## Stav
 
-| Proud | Stav | Větev / commity | Poznámka |
+| Proud | Stav | Větev | Poznámka |
 |---|---|---|---|
-| A | hotovo, čeká na integraci | `owner2/proud-a-crm` | docs/owner2/proud-A.md; migrace 20261221100000, 20261221110000, 20261221120000; sloučeno s proudem B (5fa8f54) |
-| B | hotovo, čeká na integraci | `admin/proud-b-servis` | docs/owner2/proud-B.md; migrace 20261222100000 (owner_servis_profil) |
-| C | spuštěno | – | |
-| D | spuštěno | – | |
-| F | spuštěno | – | |
-| Integrace | čeká na proudy | – | |
+| A – CRM | hotovo, sloučeno | `owner2/proud-a-crm` | docs/owner2/proud-A.md; migrace 20261221100000/110000/120000 |
+| B – profil servisu | hotovo, sloučeno (5fa8f54) | `admin/proud-b-servis` | docs/owner2/proud-B.md; migrace 20261222100000 |
+| C – provoz | hotovo, sloučeno | `admin/proud-c-provoz` | docs/owner2/proud-C.md; migrace 20261223100000 |
+| D – růst | hotovo, slučuje se | `admin/proud-d-rust` | docs/owner2/proud-D.md; migrace 20261224* |
+| F – finance | hotovo, sloučeno (c285e12) | `admin/proud-f-finance` | docs/owner2/proud-F.md; bez migrace |
+| Integrace | probíhá (hlavní session) | `admin/kostra` | |
 
 ## Rozhodnutí
 

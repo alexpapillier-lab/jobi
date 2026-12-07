@@ -54,3 +54,5 @@ crm_kontakty                # CRM Jobi – kontaktní osoby zákazníků Jobi, z
 crm_poznamky                # CRM Jobi – interní poznámky majitele aplikace, zápis jen RPC crm_*
 crm_ukoly                   # CRM Jobi – interní úkoly majitele aplikace, zápis jen RPC crm_*
 crm_prilezitosti            # CRM Jobi – obchodní příležitosti (nemění tarif ani MRR), zápis jen RPC crm_*
+feature_skupiny_servisu     # cílení feature flags – jen majitel aplikace (RPC owner_flag_skupina)
+feature_flagy_vybrane       # vybrané servisy feature flagů – jen majitel aplikace (RPC owner_flag_uloz)

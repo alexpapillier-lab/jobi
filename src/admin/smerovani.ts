@@ -41,9 +41,14 @@ export const CASTI: Record<Sekce, readonly { id: string; nazev: string }[]> = {
     { id: "ekonomika", nazev: "Ekonomika" },
   ],
   provoz: [
+    { id: "stav", nazev: "Stav Jobi" },
     { id: "chyby", nazev: "Chyby" },
+    { id: "diagnostika", nazev: "Diagnostika servisu" },
+    { id: "verze", nazev: "Verze a vydání" },
+    { id: "flagy", nazev: "Feature flags" },
     { id: "sms", nazev: "SMS infrastruktura" },
     { id: "spotreba", nazev: "Spotřeba" },
+    { id: "incidenty", nazev: "Incidenty a integrita" },
   ],
   nastaveni: [
     { id: "fakturace", nazev: "Fakturace a automat" },
