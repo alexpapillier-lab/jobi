@@ -10,7 +10,7 @@
  */
 import type { SouhrnServisu } from "../prehled";
 import { sestavHash } from "../smerovani";
-import { MODULE_LABELS } from "../../pages/Settings/EntitlementsPanel";
+import { MODULE_LABELS } from "../../pages/Settings/moduleLabels";
 import type { AnalytikaServisu } from "./zdroj";
 import { poTydnech, radaZeDnu, type Dny } from "./rady";
 

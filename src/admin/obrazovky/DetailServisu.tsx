@@ -142,7 +142,8 @@ export function DetailServisu({ id, zalozka, souhrn, data, servisy, obnov, cesta
       {zalozka === "moduly" ? <PredplatneModuly id={id} nazev={souhrn.nazev} sprava={sprava} funkce={an.data?.funkce ?? null} vyuzitiSms={d.spotreba?.smsSegmenty ?? null} dialog={dialog} nastavDialog={nastavDialog} ted={ted} />
         : zalozka === "tym" ? <TymIntegrace id={id} nazev={souhrn.nazev} sprava={sprava} servisy={servisy} obnovVse={obnovVse} dialog={dialog} nastavDialog={nastavDialog} ted={ted} />
         : zalozka === "analytika" ? <AnalytikaServisu id={id} s={souhrn} data={data} cesta={cesta} kontext={kontext} />
-        : zalozka === "diagnostika" ? <DiagnostikaServisu serviceId={id} />
+        // Diagnostika čte jen ostrá data (RPC owner_diagnostika_servisu) – v ukázce by skončila na blokaci backendu.
+        : zalozka === "diagnostika" ? (sprava.demo ? <div className="ow-box"><Prazdno nadpis="V ukázkovém režimu nedostupné">Diagnostika servisu čte jen ostrá data.</Prazdno></div> : <DiagnostikaServisu serviceId={id} />)
         : <>
           <Profil id={id} s={souhrn} data={data} d={d} sprava={sprava} an={an} slotProps={slotProps} ted={ted} />
           {sprava.demo ? null : (
