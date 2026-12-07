@@ -1,0 +1,374 @@
+{
+ "verze": 1,
+ "clanky": [
+  {
+   "id": "dalsi-moduly",
+   "url": "/napoveda/dalsi-moduly",
+   "kategorie": "zakazky",
+   "nazev": "Reklamace, pokladna, zásilky a týmový chat",
+   "shrnuti": "Reklamace, pokladna s denní uzávěrkou, zásilky mezi pobočkami s DPD a týmový chat.",
+   "klicova_slova": [
+    "reklamace",
+    "záruka",
+    "pokladna",
+    "hotovost",
+    "uzávěrka",
+    "zásilka",
+    "dpd",
+    "chat"
+   ],
+   "obrazovky": [
+    "orders",
+    "pokladna",
+    "zasilky",
+    "settings:service_pokladna",
+    "settings:orders_zasilky"
+   ],
+   "pruvodci": [
+    "nova-reklamace",
+    "zasilky",
+    "nastaveni-chat"
+   ],
+   "overeno": "2026-12-07",
+   "sekce": [
+    {
+     "id": "",
+     "nadpis": "",
+     "text": "Reklamace se zakládají tlačítkem Nová reklamace na stránce Zakázky a mají vlastní filtr v seznamu. Najdete je i v oprávněních týmu; člen s vybranými pobočkami vidí jen reklamace těchto poboček. Pokladna je samostatná stránka v levém menu. Eviduje pohyby hotovosti včetně záloh a doplatků k zakázkám, odvodů a storen (storno vrací pohyb zpět tlačítkem u řádku) a nabízí denní uzávěrku. Můžete mít více pokladen a mezi nimi přepínat. Zásilky mezi pobočkami se v levém menu objeví po zapnutí modulu Přesuny mezi pobočkami v Nastavení → Zakázky (od tarifu Business, aspoň dvě pobočky). Když vám zapneme přepravu DPD s vaší smlouvou u DPD, objednáte ji v detailu zásilky: vyberete štítek nebo kurýra, počet balíků a pracovní den svozu, a pak uvidíte stav, čísla balíků a můžete vytisknout štítek nebo přepravu zrušit. Týmový chat slouží k domluvě uvnitř servisu. Zmínka zakázky nebo zákazníka po kliknutí otevře jeho detail."
+    }
+   ]
+  },
+  {
+   "id": "faktury",
+   "url": "/napoveda/faktury",
+   "kategorie": "faktury-a-pokladna",
+   "nazev": "Faktury a účetnictví",
+   "shrnuti": "Faktura ze zakázky, DPH, QR platba, zálohové faktury, dobropisy, uzávěrka a odeslání do účetnictví.",
+   "klicova_slova": [
+    "faktura",
+    "vyúčtování",
+    "dph",
+    "neplátce",
+    "záloha",
+    "dobropis",
+    "variabilní symbol",
+    "idoklad",
+    "fakturoid",
+    "uzávěrka"
+   ],
+   "obrazovky": [
+    "invoices",
+    "settings:service_billing"
+   ],
+   "pruvodci": [
+    "faktury",
+    "faktury-souhrnna"
+   ],
+   "overeno": "2026-12-07",
+   "sekce": [
+    {
+     "id": "",
+     "nadpis": "",
+     "text": "Fakturu vystavíte přímo ze zakázky, položky se převezmou z provedených oprav. Číselné řady, splatnost a údaje pro DPH nastavíte v Nastavení → Firma → Fakturace a DPH. Když nejste plátce DPH, nechte sazbu nulovou a do patičky faktury se doplní věta, že nejste plátce. Na faktuře může být QR platba, takže zákazník zaplatí telefonem a nemusíte hlídat variabilní symbol. Stačí vyplnit číslo účtu, IBAN si jobi odvodí. Při označení faktury jako zaplacené se jobi zeptá, čím zákazník platil (hotově, kartou, převodem). Tlačítko Uzávěrka nad seznamem faktur pak ukáže denní uzávěrku: zaplacené doklady daného dne rozdělené podle způsobu platby, s tiskem pro předání pokladny. Kromě běžné faktury vystavíte zálohovou fakturu (třeba na drahý díl) a po zaplacení ji jedním kliknutím vyúčtujete – záloha se odečte. K vystavené faktuře jde vystavit dobropis. Každý druh má vlastní číselnou řadu (FV, ZF, DB) a doklady na sebe odkazují. Variabilní symbol se odvodí z čísla dokladu a vpředu má číslici druhu: 1 pro fakturu, 2 pro zálohovou, 3 pro dobropis. Faktura FV2026-0001 tak má symbol 120260001. Bez toho by faktura a zálohová faktura se stejným pořadovým číslem měly symbol shodný a banka by platby nerozeznala. Symbol si můžete u konkrétního dokladu přepsat. Fakturu jde odeslat do iDokladu nebo Fakturoidu, každou zvlášť; zálohové faktury a dobropisy se neodesílají. Účetní integrace je v ceně tarifů Business a Enterprise, ke Starteru se dokupuje jako doplněk. Napojení je ve stejné sekci; potřebujete z účetní aplikace API klíč. Kde ho najdete a ve kterém jejich tarifu je dostupný, popisuje nápověda iDokladu a Fakturoidu."
+    }
+   ]
+  },
+  {
+   "id": "import-a-api",
+   "url": "/napoveda/import-a-api",
+   "kategorie": "jobi-web",
+   "nazev": "Online rezervace, Jobi Web, import dat a API",
+   "shrnuti": "Rezervace z webu, Jobi Web, API a webhooky a nahrání zákazníků, katalogu a skladu ze souboru.",
+   "klicova_slova": [
+    "rezervace",
+    "objednání",
+    "formulář na web",
+    "widget",
+    "import",
+    "csv",
+    "api",
+    "token",
+    "webhook"
+   ],
+   "obrazovky": [
+    "calendar",
+    "customers",
+    "devices",
+    "settings:orders_rezervace",
+    "settings:service_api"
+   ],
+   "pruvodci": [
+    "nastaveni-rezervace",
+    "kalendar",
+    "objednavky-z-webu",
+    "nastaveni-api"
+   ],
+   "overeno": "2026-12-07",
+   "sekce": [
+    {
+     "id": "",
+     "nadpis": "",
+     "text": "Online rezervace má každý tarif a nastavíte je v Nastavení → Zakázky → Online rezervace: zapnete přijímání, vyplníte adresu servisu, otevírací dny a hodiny a zkopírujete kód formuláře na svůj web. Zákazník napíše, co má za zařízení a kdy chce přijít; rezervace přistane v Kalendáři, kde ji potvrdíte nebo z ní jedním kliknutím založíte zakázku s předvyplněnými údaji. S Jobi Webem formulář navíc nabídne model a opravy z vašeho ceníku: zákazník si může zaškrtnout i víc oprav najednou a hned vidí předběžnou cenu, jak dlouho to potrvá a kdy bude hotovo. Zakázka založená z takové rezervace už má opravy připravené. Jobi Web jsou hotové prvky pro váš vlastní web: formulář „Pošlete nám zařízení“, ceník oprav a rezervace s výběrem oprav a cenou. Kód pro vložení na web zkopírujete v Nastavení → Lidé a přístupy → Jobi Web a API. Jobi Web je v ceně tarifů Business a Enterprise, ke Starteru se dokupuje jako doplněk. Pro vlastní napojení, třeba pokladny nebo e-shopu, slouží API a webhooky. API a webhooky jsou v ceně tarifu Enterprise, k tarifu Business se dokupují jako doplněk. API umí i zápis s tokenem: přes něj jde zakládat, upravovat a mazat produkty a opravy a spravovat značky, kategorie a modely. Kdo má vlastní pokladnu, e-shop nebo si chce udělat vlastní rozhraní na sklad, nemusí nic klikat v jobi. Dokumentace je v Nastavení → Lidé a přístupy → Jobi Web a API. Zákazníky z jiného systému nahrajete v Zákazníci → Import z CSV: stačí export z předchozí aplikace nebo tabulka z Excelu uložená jako CSV. Sloupce se poznají podle názvů v hlavičce (jméno, telefon, e-mail, firma, IČO, adresa, poznámka) a jdou ručně opravit; zákazník s telefonem, který už v jobi máte, se přeskočí, takže import jde spustit i opakovaně. Katalog zařízení a oprav jde nahrát hromadně: v Zařízení je tlačítko Import, které bere textový soubor se značkami, kategoriemi, modely a opravami zapsanými pomocí klíčových slov. Vzorový soubor si stáhnete tamtéž a duplicity se přeskočí samy. Ceny a náklady existujících oprav hromadně změníte nahráním souboru XLSX. Stejným způsobem, textovým souborem, jde nahrát produkty do skladu ze sekce Sklad. Přecházíte-li z jiného programu, napište nám. Převod dat z jiného systému řešíme po individuální domluvě. Přes API jde vystavit váš ceník oprav nebo dostupnost skladu na vlastní web či e-shop, takže se ceny nikde neopisují. Tokeny se spravují v Nastavení → Lidé a přístupy → Jobi Web a API; každý token jde kdykoli odvolat."
+    }
+   ]
+  },
+  {
+   "id": "nabidka-a-portal",
+   "url": "/napoveda/nabidka-a-portal",
+   "kategorie": "nabidky",
+   "nazev": "Cenová nabídka a zákaznický portál",
+   "shrnuti": "Co zákazník vidí na portálu, jak sestavit nabídku a jak ji zákazník schválí.",
+   "klicova_slova": [
+    "nabídka",
+    "schválení",
+    "portál",
+    "odkaz pro zákazníka",
+    "podpis",
+    "qr platba"
+   ],
+   "obrazovky": [
+    "orders"
+   ],
+   "pruvodci": [
+    "detail-zakazky"
+   ],
+   "overeno": "2026-12-07",
+   "sekce": [
+    {
+     "id": "",
+     "nadpis": "",
+     "text": "Každá zakázka má odkaz na zákaznický portál. Zákazník na něm vidí termín, kde je zařízení, cenovou nabídku, cenu s QR platbou a fotky a může podepsat převzetí do opravy. Odkaz pošlete SMS, nebo ho zkopírujete a pošlete jinou cestou. Cenovou nabídku sestavíte v detailu zakázky v kartě Zákaznický portál. Položky přidáte z ceníku oprav k danému zařízení nebo ručně, ceny jdou u každé přepsat. Formulář se předvyplní tím, co už na zakázce je. Zákazník uvidí rozpis položku po položce a nabídku schválí nebo zamítne. Rozhodnutí se okamžitě objeví v zakázce i s časem. Po schválení přenesete položky jedním tlačítkem do provedených oprav, takže se faktura nemůže rozejít s tím, na čem jste se dohodli."
+    }
+   ]
+  },
+  {
+   "id": "prijem-zakazky",
+   "url": "/napoveda/prijem-zakazky",
+   "kategorie": "zakazky",
+   "nazev": "Příjem a zpracování zakázky",
+   "shrnuti": "Nová zakázka, zařízení, řádek kroků, hodinová práce, kontrola po opravě, náhradní zařízení a povinná pole.",
+   "klicova_slova": [
+    "nová zakázka",
+    "příjem",
+    "zařízení",
+    "fotky",
+    "stopky",
+    "kauce",
+    "zápůjčka",
+    "checklist"
+   ],
+   "obrazovky": [
+    "orders",
+    "settings:orders_prace",
+    "settings:orders_kontrola",
+    "settings:orders_nahradni",
+    "settings:orders_required_fields"
+   ],
+   "pruvodci": [
+    "nova-zakazka",
+    "detail-zakazky",
+    "nastaveni-prace",
+    "nastaveni-kontrola",
+    "nastaveni-nahradni",
+    "nastaveni-povinna-pole"
+   ],
+   "overeno": "2026-12-07",
+   "sekce": [
+    {
+     "id": "",
+     "nadpis": "",
+     "text": "Novou zakázku založíte tlačítkem + Nová zakázka nad seznamem, nebo klávesou n. Zákazníka stačí začít psát a jobi napoví z těch, které už máte. U firmy vyplníte název a IČO ručně; jobi u něj jen ohlídá, že má osm číslic. Zařízení vyberete z katalogu, nebo napíšete ručně; když je model v katalogu, nabídnou se k němu rovnou opravy i s cenami. Do jedné zakázky se vejde víc zařízení. U každého se zvlášť eviduje stav při převzetí, příslušenství a fotky. Nahoře v detailu zakázky je řádek kroků od přijetí po předání se zvýrazněným dalším krokem a tlačítkem, které na něj skočí. Fotky, kontrola, nabídka a faktura jsou nepovinné; jakmile je hotové všechno povinné, řádek zmizí. Kdo ho už nepotřebuje, skryje ho křížkem nebo v Nastavení → Aplikace → Rozhraní. Kdo chce vědět, kolik času oprava skutečně stála, zapne v Nastavení → Zakázky → Hodinová práce stopky na zakázce: technik v detailu spustí a zastaví práci, vidí se, kdo právě pracuje, a odpracovaný čas jde do KPI techniků ve Statistikách. Ve výchozím stavu je to vypnuté, aby to nikoho nenutilo klikat. K opravám z ceníku a ručním položkám se přidává i hodinová práce: hodiny × sazba a technik, který ji odvedl. Výchozí sazbu nastavíte v Nastavení → Zakázky → Hodinová práce, u konkrétní práce ji jde přepsat. Na fakturu i dokumenty jde položka jako hodiny × Kč/h. Před předáním projde technik kontrolu po opravě: šablona se vybere podle zařízení (telefon, počítač, obecná), každá položka je OK, Chyba nebo Neověřeno, u chyby poznámka. Výsledek se tiskne do protokolu. Vlastní šablony jsou v Nastavení → Zakázky → Kontrola po opravě. Když zákazníkovi půjčíte náhradní zařízení, zapíšete ho v detailu zakázky včetně kauce a vytisknete smlouvu o zápůjčce. Při vrácení stačí jedno tlačítko. Fotky před opravou se dají nafotit telefonem: v detailu zakázky vygenerujete odkaz, otevřete ho v mobilu a fotky se objeví v zakázce. Odkaz se otevře v prohlížeči telefonu. Které údaje jsou povinné, si nastavíte v Nastavení → Zakázky → Povinná pole. Doporučujeme nechat povinný alespoň telefon, jinak nejde poslat SMS ani odkaz na zákaznický portál."
+    }
+   ]
+  },
+  {
+   "id": "prvni-kroky",
+   "url": "/napoveda/prvni-kroky",
+   "kategorie": "prvni-kroky",
+   "nazev": "První kroky v jobi",
+   "shrnuti": "Založení servisu, karta První kroky, ukázková data a zkušební období.",
+   "klicova_slova": [
+    "registrace",
+    "začátek",
+    "zkušební verze",
+    "trial",
+    "ukázková data",
+    "zkratka"
+   ],
+   "obrazovky": [
+    "dnes",
+    "settings:service_basic",
+    "settings:service_subscription"
+   ],
+   "pruvodci": [
+    "uvod",
+    "dnes",
+    "nastaveni-firma"
+   ],
+   "overeno": "2026-12-07",
+   "sekce": [
+    {
+     "id": "",
+     "nadpis": "",
+     "text": "Po registraci si založíte servis: název, který uvidí zákazníci na dokumentech, a zkratku, ze které se skládají čísla zakázek. Obojí jde později změnit v Nastavení → Firma → Údaje firmy. Nad seznamem zakázek se správci ukáže karta První kroky s pěti body: údaje firmy, zkratka, kontaktní údaje, první zakázka a pozvání kolegy. Odškrtávají se samy, jak je plníte, a po dokončení zmizí. Křížkem je schováte i pro kolegy. Než si na jobi zvyknete, můžete si přidat ukázková data: značku, pár oprav s cenami a jednu zakázku. Smazat je jde stejným tlačítkem a nic dalšího to nezmění. Prvních 30 dní od založení servisu máte jobi zdarma. SMS a souhrnné statistiky za více servisů ve zkušebním období nejsou. Kolik dní zbývá, uvidíte v Nastavení → Firma → Předplatné. Co obsahuje který tarif a které doplňky jde přikoupit, najdete v ceníku. Faktury za předplatné Jobi jsou něco jiného než faktury, které vystavujete svým zákazníkům – najdete je také v Předplatném."
+    }
+   ]
+  },
+  {
+   "id": "sklad",
+   "url": "/napoveda/sklad",
+   "kategorie": "sklad",
+   "nazev": "Sklad, díly a marže",
+   "shrnuti": "Produkty a nákupní ceny, rezervace a odpis dílů, minimum a doobjednání, marže a KPI techniků.",
+   "klicova_slova": [
+    "díl",
+    "náhradní díl",
+    "zásoby",
+    "minimum",
+    "objednávka",
+    "marže"
+   ],
+   "obrazovky": [
+    "inventory",
+    "statistics"
+   ],
+   "pruvodci": [
+    "sklad",
+    "sklad-objednavky",
+    "statistiky"
+   ],
+   "overeno": "2026-12-07",
+   "sekce": [
+    {
+     "id": "",
+     "nadpis": "",
+     "text": "Ve skladu jsou produkty, jejich počty a nákupní ceny. Produkt jde navázat na model zařízení i na konkrétní opravu, takže se při zadání opravy sám nabídne. Díl se na zakázce rezervuje, ne hned odepisuje. Ze skladu zmizí, až se zakázka dostane do konečného stavu. Do té doby je vidět, že je zamluvený, a nikdo ho nepoužije na jinou opravu. U produktu se dá nastavit minimum. Když počet klesne pod něj, jobi to označí a díl můžete doobjednat u dodavatele přímo z aplikace. Ve Statistikách je i karta Technici: kdo zakázky přijímá a dokončuje a kolik hodinové práce si kdo zapsal, za vybrané období a pobočku. Bere se z historie zakázek, takže platí, když má každý technik vlastní přihlášení a přezdívku v profilu. Nákupní ceny se propisují do marže ve Statistikách – uvidíte, kolik na které opravě a kterém technikovi skutečně zůstane."
+    }
+   ]
+  },
+  {
+   "id": "sms",
+   "url": "/napoveda/sms",
+   "kategorie": "sms-a-emaily",
+   "nazev": "SMS zákazníkům",
+   "shrnuti": "Zapnutí SMS, balíček a limit, proč bez diakritiky a kde jsou odpovědi zákazníků.",
+   "klicova_slova": [
+    "esemeska",
+    "zpráva",
+    "diakritika",
+    "limit",
+    "balíček",
+    "odpověď"
+   ],
+   "obrazovky": [
+    "sms",
+    "settings:service_sms"
+   ],
+   "pruvodci": [
+    "sms"
+   ],
+   "overeno": "2026-12-07",
+   "sekce": [
+    {
+     "id": "",
+     "nadpis": "",
+     "text": "SMS jsou v ceně tarifů Business a Enterprise, ve Starteru se dokupují. Zapínají se v Nastavení → Komunikace → SMS. Zprávy se posílají bez diakritiky. Důvod je cenový: zpráva s háčky se počítá po 70 znacích místo 160, takže by stála dvojnásobek. Text se převádí automaticky, psát můžete česky. Balíček je strop. Když měsíční limit vyčerpáte, další zpráva se neodešle a jobi to oznámí. Nic se nedoúčtuje. Kolik zpráv zbývá, vidíte v Nastavení → Firma → Předplatné. Souhlas zákazníka. Každou SMS – servisní (stav opravy, vyzvednutí), žádost o hodnocení i obchodní sdělení – jobi pošle jen zákazníkovi, který k ní dal předem výslovný souhlas. Souhlas zaškrtnete na jeho pokyn při příjmu (pod telefonem v nové zakázce), zákazník ho může dát sám při podpisu zakázkového listu v portálu nebo ve webové objednávce, případně ho zaznamenáte v kartě zákazníka i s dokladem. Políčka jsou nepovinná a nic není předvyplněné. Bez souhlasu můžete jen ručně odpovědět na zprávu, kterou zákazník sám poslal (do 24 hodin). Žádost o hodnocení bez souhlasu se přeskočí, e-mailem se automaticky nenahrazuje. Odpověď STOP odhlásí všechny SMS, START obnoví jen servisní. Historii souhlasů vidíte v kartě zákazníka. První SMS zákazníkovi obsahuje název servisu a informaci o odhlášení. Při psaní vidíte skutečný počet SMS včetně tohoto doplnění. Příliš dlouhou zprávu jobi nezkrátí, ale upozorní vás a neodešle ji, dokud text neupravíte. Odpovědi zákazníků chodí do SMS chatů v levém menu, takže konverzace zůstane u zakázky a ne v soukromém telefonu některého z techniků."
+    }
+   ]
+  },
+  {
+   "id": "stavy-a-automatizace",
+   "url": "/napoveda/stavy-a-automatizace",
+   "kategorie": "automatizace",
+   "nazev": "Stavy zakázek a automatizace",
+   "shrnuti": "Vlastní stavy zakázek, zprávy při změně stavu, upomínky a důvod storna.",
+   "klicova_slova": [
+    "status",
+    "stav",
+    "automatická zpráva",
+    "upomínka",
+    "recenze",
+    "storno",
+    "připraveno k vyzvednutí"
+   ],
+   "obrazovky": [
+    "settings:orders_statuses",
+    "settings:communication_automations"
+   ],
+   "pruvodci": [
+    "nastaveni-statusy",
+    "nastaveni-automatizace"
+   ],
+   "overeno": "2026-12-07",
+   "sekce": [
+    {
+     "id": "",
+     "nadpis": "",
+     "text": "Stavy si servis pojmenuje sám v Nastavení → Zakázky → Statusy zakázek: název, barva, pořadí a jestli je stav konečný. Konečné stavy odečítají díly ze skladu a zakázka se přesune mezi dokončené. Na změnu stavu se dají navěsit zprávy. V Nastavení → Komunikace → Automatizace nastavíte pravidlo „když se zakázka dostane do stavu X, pošli šablonu Y“ – typicky „Oprava hotová, můžete si zařízení vyzvednout“. Automatizace umí hlídat i čas. Pošle upomínku, když zakázka čeká na vyzvednutí déle než zadaný počet dní, nebo žádost o recenzi po výdeji. Historie každé změny zůstává v zakázce, včetně toho, kdo ji udělal. Když zakázka končí stornem (stav Zrušeno, Storno a podobně), jobi se zeptá na důvod a uloží ho do historie – hodí se pro statistiku i při sporu se zákazníkem."
+    }
+   ]
+  },
+  {
+   "id": "tisk-dokumentu",
+   "url": "/napoveda/tisk-dokumentu",
+   "kategorie": "dokumenty",
+   "nazev": "Tisk dokumentů a JobiDocs",
+   "shrnuti": "Které dokumenty jobi umí, tisk z prohlížeče a tisk bez dialogu přes JobiDocs.",
+   "klicova_slova": [
+    "tisk",
+    "tiskárna",
+    "zakázkový list",
+    "protokol",
+    "záruční list",
+    "jobidocs"
+   ],
+   "obrazovky": [
+    "settings:orders_tisk_dokumentu"
+   ],
+   "pruvodci": [
+    "nastaveni-tisk",
+    "nastaveni-sablony"
+   ],
+   "overeno": "2026-12-07",
+   "sekce": [
+    {
+     "id": "",
+     "nadpis": "",
+     "text": "Dokumenty, které jobi umí: zakázkový list, diagnostický protokol, záruční list, reklamační příjemka a výdejka, smlouva o zápůjčce, faktura, zálohová faktura a dobropis. Hlavička se bere z údajů firmy, u poboček z údajů pobočky. Jobi tiskne přes prohlížeč: při tisku se otevře tiskový dialog. Kdo používá doplněk JobiDocs, tiskne bez dialogového okna – na příjmu tak vyjede zakázkový list jedním kliknutím. Doplněk se zapíná v Nastavení → Dokumenty a tisk → JobiDocs a automatický tisk. Tam se taky nastavuje, které dokumenty se mají tisknout samy a na jaké tiskárně."
+    }
+   ]
+  },
+  {
+   "id": "tym-a-pobocky",
+   "url": "/napoveda/tym-a-pobocky",
+   "kategorie": "tym",
+   "nazev": "Tým, oprávnění a pobočky",
+   "shrnuti": "Pozvání kolegů, role a práva, přístup k pobočkám a tarify podle počtu uživatelů.",
+   "klicova_slova": [
+    "kolega",
+    "zaměstnanec",
+    "technik",
+    "role",
+    "oprávnění",
+    "pozvánka",
+    "pobočka"
+   ],
+   "obrazovky": [
+    "settings:service_team",
+    "settings:service_branches"
+   ],
+   "pruvodci": [
+    "nastaveni-tym",
+    "nastaveni-pobocky"
+   ],
+   "overeno": "2026-12-07",
+   "sekce": [
+    {
+     "id": "",
+     "nadpis": "",
+     "text": "Technikovi, který má pracovat jen s některými pobočkami, vyberete v Nastavení → Lidé a přístupy → Tým a oprávnění pobočky, ke kterým má přístup: zakázky, reklamace a faktury ostatních poboček neuvidí. Správce a majitel vidí vždy všechno. Hlídá to databáze, ne jen aplikace. Kolegy pozvete v Nastavení → Lidé a přístupy → Tým a oprávnění. Přijde jim e-mail s odkazem, heslo si nastaví sami. Role jsou tři. Owner může všechno včetně smazání servisu. Administrátor spravuje tým, nastavení a ceník oprav. Člen dělá zakázky; co přesně smí, se zapíná po jednotlivých právech: úpravy zakázek, změna stavu, mazání a archiv zakázek, úpravy zákazníků, stavy zakázek v nastavení, dokumenty a šablony, tisk a export, stránka Zařízení, úpravy skladu a množství na skladu, nastavení servisu, statistiky a pokladna. Starter je pro jednoho uživatele, Business nemá počet uživatelů omezený, Enterprise nemá počet uživatelů omezený. Za jednotlivé uživatele se nepřiplácí. Přístup můžete dát i brigádníkovi jen na příjem zakázek. Pobočky: Starter je pro jednu pobočku, Business má v ceně jednu a další se přikupují, Enterprise má v ceně dvě a další se přikupují. Zakázky, sklad a faktury se dají vést odděleně po pobočkách, každá může mít vlastní IČO, bankovní účet a hlavičku dokumentů. Člověk má domovskou pobočku, ale může se přepnout na kteroukoli, ke které má přístup."
+    }
+   ]
+  }
+ ]
+}
