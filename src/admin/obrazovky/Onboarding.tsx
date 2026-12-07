@@ -11,6 +11,7 @@ import { cislo } from "../format";
 import { Prazdno, Skelet } from "../ui";
 import { onboardingKroky } from "../../lib/onboardingKroky";
 import { useOnboardingVsech } from "../analytika/hooky";
+import { Konverze } from "../rust/Konverze";
 
 const POVINNE = ["firma", "zkratka", "kontakt"];
 
@@ -38,7 +39,7 @@ export function Onboarding({ souhrny, data }: { souhrny: SouhrnServisu[]; data: 
 
   return (
     <>
-      <div className="ow-head"><div><h1>Onboarding</h1><p>Kde jsou servisy dnes. Historická konverze (kdy kdo který krok splnil) se z dat zjistit nedá – návrh sběru je v docs/OWNER_2.md.</p></div></div>
+      <div className="ow-head"><div><h1>Onboarding</h1><p>Kde jsou servisy dnes a historická konverze z doložených časů (založení, první zakázka, platba). Čas splnění kroků nastavení se zatím neukládá – návrh sběru je v docs/OWNER_2.md.</p></div></div>
       <section className="ow-box">
         <div className="ow-box-hlava">Dnešní stav <span>{o.data ? `stav k ${o.data.nacteno.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" })}` : ""}</span></div>
         {o.chyba ? <Prazdno nadpis="Nastavení servisů se nepodařilo načíst">{o.chyba}</Prazdno>
@@ -65,6 +66,7 @@ export function Onboarding({ souhrny, data }: { souhrny: SouhrnServisu[]; data: 
             </a>
           ))}
       </section>
+      <Konverze souhrny={souhrny} data={data} />
     </>
   );
 }

@@ -12,6 +12,7 @@ import { useAdopce } from "../analytika/hooky";
 import { NAZEV_OBDOBI, OBDOBI, jeObdobi, type Obdobi } from "../analytika/rady";
 import { FILTRY_ADOPCE, FUNKCE, FUNKCE_PODLE_ID, NAZEV_STAVU, odpovidaFiltru, tvar, type FiltrAdopce, type FunkceServisu } from "../analytika/funkce";
 import type { Kontext } from "../analytika/zdroj";
+import { AdopceRozsireni } from "../rust/AdopceRozsireni";
 
 const TON = { pouziva: "ok", bez_naroku: "klid", vypnuto: "klid", nenastaveno: "pozor", bez_pouziti: "klid", nevime: "klid" } as const;
 
@@ -114,6 +115,7 @@ export function Adopce({ cesta, souhrny, data, kontext }: { cesta: Cesta; souhrn
           {radkySeznamu.length > 200 && <div className="ow-box-pata ow-dim">Zobrazeno 200 z {radkySeznamu.length}.</div>}
         </section>
       )}
+      <AdopceRozsireni cesta={cesta} data={data} servisy={a.data?.servisy ?? null} ids={ids} />
     </>
   );
 }

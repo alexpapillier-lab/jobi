@@ -18,6 +18,11 @@ import { Faktury } from "./obrazovky/Faktury";
 import { Live } from "./obrazovky/Live";
 import { Adopce } from "./obrazovky/Adopce";
 import { Onboarding } from "./obrazovky/Onboarding";
+import { Zdravi } from "./rust/Zdravi";
+import { Porovnani } from "./rust/Porovnani";
+import { Feedback } from "./rust/Feedback";
+import { Oznameni } from "./rust/Oznameni";
+import { Report } from "./rust/Report";
 import { useKontext } from "./analytika/hooky";
 import { jeDemo } from "./demoRezim";
 import { Prazdno } from "./ui";
@@ -43,6 +48,8 @@ function useCesta(): Cesta {
   return cesta;
 }
 
+/** Obrazovky růstu (proud D) – v ukázkovém režimu nemají data. */
+const RUST = new Set(["zdravi", "porovnani", "feedback", "oznameni", "report"]);
 const MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
 export function AdminApp() {
@@ -116,6 +123,12 @@ function Owner() {
   } else if (cesta.sekce === "analytika" && cesta.cast === "live") obsah = <Live cesta={cesta} souhrny={souhrny} />;
   else if (cesta.sekce === "analytika" && cesta.cast === "adopce") obsah = <Adopce cesta={cesta} souhrny={souhrny} data={data} kontext={kontext} />;
   else if (cesta.sekce === "analytika" && cesta.cast === "onboarding") obsah = <Onboarding souhrny={souhrny} data={data} />;
+  else if (cesta.sekce === "analytika" && RUST.has(cesta.cast ?? "") && jeDemo()) obsah = <div className="ow-box"><Prazdno nadpis="V ukázkovém režimu nedostupné">Tahle obrazovka počítá ze serverových agregací nad ostrými daty, ukázková data je nemají.</Prazdno></div>;
+  else if (cesta.sekce === "analytika" && cesta.cast === "zdravi") obsah = <Zdravi cesta={cesta} souhrny={souhrny} data={data} kontext={kontext} />;
+  else if (cesta.sekce === "analytika" && cesta.cast === "porovnani") obsah = <Porovnani cesta={cesta} souhrny={souhrny} data={data} />;
+  else if (cesta.sekce === "analytika" && cesta.cast === "feedback") obsah = <Feedback cesta={cesta} souhrny={souhrny} data={data} />;
+  else if (cesta.sekce === "analytika" && cesta.cast === "oznameni") obsah = <Oznameni cesta={cesta} souhrny={souhrny} data={data} />;
+  else if (cesta.sekce === "analytika" && cesta.cast === "report") obsah = <Report cesta={cesta} souhrny={souhrny} data={data} kontext={kontext} />;
   else if (cesta.sekce === "penize" && cesta.cast === "platby") obsah = <Platby cesta={cesta} data={data} />;
   else if (cesta.sekce === "penize" && cesta.cast === "faktury") obsah = <Faktury cesta={cesta} data={data} servisy={servisyProPanely} />;
   else if (cesta.sekce === "penize" && cesta.cast === "ekonomika") obsah = <Ekonomika data={data} souhrny={souhrny} cesta={cesta} />;
