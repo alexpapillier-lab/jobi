@@ -9,6 +9,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { SMS_MAX_BODY_LENGTH, dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, vazbaProOdeslani, rozborSms, hlaskaPrilisDlouha, jePrvniZprava, nazevServisuProSms, HLASKA_ODHLASENO, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
 import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
 import { zapisChybu } from "../_shared/chyby.ts";
+import { urlDorucenek } from "../_shared/smsDorucenky.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -305,7 +306,9 @@ serve(async (req) => {
       conversationId = newConv.id;
     }
 
-    const odeslani = await odesliPresTwilio({ accountSid, authToken, from: phoneRow.twilio_number, to, body: textProOdeslani });
+    // Doručenky: Twilio bude hlásit sent / delivered / undelivered do sms-status.
+    const statusCallback = urlDorucenek({ zUrl: Deno.env.get("TWILIO_STATUS_CALLBACK_URL"), supabaseUrl });
+    const odeslani = await odesliPresTwilio({ accountSid, authToken, from: phoneRow.twilio_number, to, body: textProOdeslani, statusCallback });
 
     if (odeslani.vysledek === "nejiste") {
       // Zpráva mohla odejít: kvóta zůstává započítaná a stejný klíč ji znovu nepošle.
@@ -366,7 +369,8 @@ serve(async (req) => {
         status: odeslani.status,
         sms_rezervace_id: rezervaceId,
       })
-      .select("id")
+      // status: doručenka mohla přijít dřív než zápis (trigger ji převezme).
+      .select("id, status")
       .single();
 
     if (msgErr) {
@@ -386,6 +390,7 @@ serve(async (req) => {
         message_id: msgRow.id,
         conversation_id: conversationId,
         twilio_sid: twilioSid,
+        status: msgRow.status ?? odeslani.status,
       }),
       { status: 200, headers: jsonHeaders }
     );

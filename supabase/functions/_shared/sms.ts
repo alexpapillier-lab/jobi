@@ -542,8 +542,13 @@ export type VysledekTwilia =
   /** Nevíme (timeout, výpadek sítě, 5xx) – zpráva mohla odejít; neopakovat, kvóta zůstává. */
   | { vysledek: "nejiste"; chyba: string };
 
+/**
+ * Odeslání přes Twilio. `statusCallback` (URL funkce `sms-status`, viz
+ * `urlDorucenek` v smsDorucenky.ts) zapne doručenky: Twilio pak hlásí
+ * sent / delivered / undelivered / failed. Bez něj zůstane stav `queued`.
+ */
 export async function odesliPresTwilio(
-  p: { accountSid: string; authToken: string; from: string; to: string; body: string; timeoutMs?: number },
+  p: { accountSid: string; authToken: string; from: string; to: string; body: string; statusCallback?: string | null; timeoutMs?: number },
   f: typeof fetch = fetch,
 ): Promise<VysledekTwilia> {
   let res: Response;
@@ -554,7 +559,12 @@ export async function odesliPresTwilio(
         Authorization: `Basic ${btoa(`${p.accountSid}:${p.authToken}`)}`,
         "Content-Type": "application/x-www-form-urlencoded",
       },
-      body: new URLSearchParams({ From: p.from, To: p.to, Body: p.body }).toString(),
+      body: new URLSearchParams({
+        From: p.from,
+        To: p.to,
+        Body: p.body,
+        ...(p.statusCallback ? { StatusCallback: p.statusCallback } : {}),
+      }).toString(),
       signal: AbortSignal.timeout(p.timeoutMs ?? TWILIO_TIMEOUT_MS),
     });
   } catch (e) {
