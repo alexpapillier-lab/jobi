@@ -45,3 +45,5 @@ onboarding_kroky            # Owner telemetrie – zápis jen přes RPC, jednou 
 naklady                     # náklady Jobi (Owner) – jen majitel aplikace; service_id je jen přiřazení nákladu, ne data servisu
 naklady_pravidelne          # šablony pravidelných nákladů Jobi – jen majitel aplikace
 platby_ceny                 # historie cen předplatného – zapisuje jen trigger na platby_nastaveni, čte jen majitel aplikace
+platby_audit                # audit ručních plateb za Jobi – zapisuje jen trigger, musí jít i u zamčeného servisu (dluh)
+platby_casti                # části plateb za Jobi – jen majitel aplikace (RPC); platba musí jít zapsat i u zamčeného servisu
