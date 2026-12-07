@@ -2,136 +2,175 @@ import { useMemo, useState } from "react";
 import { EntitlementsPanel, MODULE_LABELS } from "../../pages/Settings/EntitlementsPanel";
 import { OwnerSettings } from "../../pages/Settings/OwnerSettings";
 import { PrepravaDpdPanel } from "../../pages/Settings/PrepravaDpdPanel";
-import { POPIS_STAVU, stavPlatby } from "../../lib/platbyServisu";
-import { platnyNarok, type SouhrnServisu } from "../prehled";
-import { sestavHash } from "../smerovani";
-import type { AdminData } from "../data";
-import { Zalozky } from "./Sekce";
+import { POPIS_STAVU, obdobiZData } from "../../lib/platbyServisu";
+import { NAZEV_AKTIVITY, NAZEV_OBCHODU, TON_AKTIVITY, TON_OBCHODU, TON_PLATBY, platnyNarok, seskupChyby, type SouhrnServisu } from "../prehled";
+import { ZALOZKY_SERVISU, sestavHash } from "../smerovani";
+import { useDetailServisu, type AdminData, type DetailData } from "../data";
+import { cislo, datum, kc, predCasem, zmena } from "../format";
+import { Kpi, Nabidka, Prazdno, Skelet, Sloupce, Stav, TRI_TECKY } from "../ui";
 
 type ServisProPanel = { service_id: string; service_name: string; role: string; active?: boolean; member_count?: number };
 
-const datum = (iso: string) => new Date(iso).toLocaleDateString("cs-CZ");
+const ZDROJ: Record<string, string> = { rucne: "ruční výjimka", zkusebni: "zkušební období", faktura: "z faktury", stripe: "ze Stripe" };
+const DEN = 86_400_000;
 
 export function DetailServisu({ id, zalozka, souhrn, data, servisy, obnov }: {
-  id: string;
-  zalozka: string;
-  souhrn: SouhrnServisu | undefined;
-  data: AdminData;
-  servisy: ServisProPanel[];
-  obnov: () => Promise<void>;
+  id: string; zalozka: string; souhrn: SouhrnServisu | undefined; data: AdminData; servisy: ServisProPanel[]; obnov: () => Promise<void>;
 }) {
   const [zkopirovano, setZkopirovano] = useState(false);
   const jeden = useMemo(() => servisy.filter((s) => s.service_id === id), [servisy, id]);
-  const zpet = <a className="ad-zpet" href={sestavHash({ sekce: "servisy" })}>‹ Servisy</a>;
 
   if (!souhrn) {
     return (
-      <>
-        {zpet}
-        <div className="ad-karta">
-          <div className="ad-prazdno">
-            {data.nacitam ? "Načítám…" : <><b>Servis tu není</b>Mohl být smazán, nebo adresa neodpovídá žádnému servisu.</>}
-          </div>
-        </div>
-      </>
+      <div className="ow-box">
+        {data.nacitam ? <div className="ow-row"><Skelet sirka={240} /></div>
+          : <Prazdno nadpis="Servis tu není">Mohl být smazán, nebo adresa neodpovídá žádnému servisu. <a className="ow-odkaz" style={{ marginLeft: 0, textDecoration: "underline" }} href={sestavHash({ sekce: "servisy" })}>Zpět na servisy</a></Prazdno>}
+      </div>
     );
   }
 
   const kopiruj = async () => {
-    try {
-      await navigator.clipboard.writeText(id);
-      setZkopirovano(true);
-      window.setTimeout(() => setZkopirovano(false), 1600);
-    } catch { /* schránka není dostupná – ID je vidět a dá se označit */ }
+    try { await navigator.clipboard.writeText(id); setZkopirovano(true); window.setTimeout(() => setZkopirovano(false), 1600); } catch { /* ID je vidět a dá se označit */ }
   };
+  // Hlavní akce podle toho, co servis právě potřebuje.
+  const hlavni = souhrn.platbaOverit || souhrn.platba === "po_splatnosti" || souhrn.platba === "splatne"
+    ? { text: "Zapsat platbu", href: sestavHash({ sekce: "penize", cast: "platby" }) }
+    : souhrn.obchod === "zkusebni" || souhrn.obchod === "bez_tarifu"
+      ? { text: "Nastavit tarif", href: sestavHash({ sekce: "servisy", servis: id, zalozka: "moduly" }) }
+      : null;
 
   return (
     <>
-      {zpet}
-      <div className="ad-hlava">
-        <div>
+      <div className="ow-head">
+        <div style={{ minWidth: 0 }}>
           <h1>{souhrn.nazev}</h1>
-          <p>
-            <button type="button" className="ad-id" onClick={() => void kopiruj()} title="Zkopírovat ID servisu">
-              <span className="ad-mono">{id}</span> {zkopirovano ? "· zkopírováno" : "· kopírovat"}
-            </button>
+          <p style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+            <Stav ton={TON_OBCHODU[souhrn.obchod]}>{NAZEV_OBCHODU[souhrn.obchod]}{souhrn.tarif ? ` · ${souhrn.tarif}` : ""}</Stav>
+            <button type="button" className="ow-mono ow-dim" onClick={() => void kopiruj()} title="Zkopírovat ID servisu" style={{ border: 0, background: "none", padding: 0, cursor: "pointer" }}>{zkopirovano ? "zkopírováno" : id.slice(0, 8)}</button>
           </p>
         </div>
-        <div className="ad-hlava-akce"><span className="ad-stitek" data-ton={souhrn.ton === "klid" ? undefined : souhrn.ton}>{souhrn.stitek}</span></div>
+        <div className="ow-head-akce">
+          {hlavni && <a className="ow-btn" data-hlavni href={hlavni.href}>{hlavni.text}</a>}
+          <Nabidka popis="Další akce" tlacitko={TRI_TECKY}>
+            <a className="ow-menu-polozka" href={sestavHash({ sekce: "servisy", servis: id, zalozka: "moduly" })}>Tarif a moduly</a>
+            <a className="ow-menu-polozka" href={sestavHash({ sekce: "penize", cast: "platby" })}>Platby</a>
+            <a className="ow-menu-polozka" href={sestavHash({ sekce: "penize", cast: "faktury" })}>Faktury</a>
+            <div className="ow-menu-oddel" />
+            <a className="ow-menu-polozka" href={sestavHash({ sekce: "servisy", servis: id, zalozka: "sprava" })}>Export, deaktivace, smazání…</a>
+          </Nabidka>
+        </div>
       </div>
-      <Zalozky sekce="servisy" servis={id} aktivni={zalozka} />
-      <div className="ad-panel" key={zalozka}>
-        {zalozka === "moduly" ? <EntitlementsPanel services={jeden} />
-          : zalozka === "integrace" ? <PrepravaDpdPanel services={jeden} />
-          : zalozka === "sprava" ? <OwnerSettings jen="sprava" vybranyServisId={id} services={servisy} refreshServices={obnov} />
-          : <Souhrn id={id} souhrn={souhrn} data={data} />}
-      </div>
+
+      <nav className="ow-tabs" aria-label="Části detailu">
+        {ZALOZKY_SERVISU.map((z) => <a key={z.id} className="ow-tab" href={sestavHash({ sekce: "servisy", servis: id, zalozka: z.id })} aria-current={zalozka === z.id ? "page" : undefined}>{z.nazev}</a>)}
+      </nav>
+
+      {zalozka === "moduly" ? <div className="ow-puvodni"><EntitlementsPanel services={jeden} /></div>
+        : zalozka === "integrace" ? <div className="ow-puvodni"><PrepravaDpdPanel services={jeden} /></div>
+        : zalozka === "sprava" ? <div className="ow-puvodni"><OwnerSettings jen="sprava" vybranyServisId={id} services={servisy} refreshServices={obnov} /></div>
+        : <Souhrn id={id} s={souhrn} data={data} />}
     </>
   );
 }
 
-function Souhrn({ id, souhrn, data }: { id: string; souhrn: SouhrnServisu; data: AdminData }) {
+function tydny(casy: string[], ted: Date): number[] {
+  const kose = new Array<number>(13).fill(0);
+  for (const c of casy) {
+    const i = 12 - Math.floor((ted.getTime() - new Date(c).getTime()) / (7 * DEN));
+    if (i >= 0 && i <= 12) kose[i] += 1;
+  }
+  return kose;
+}
+
+function Souhrn({ id, s, data }: { id: string; s: SouhrnServisu; data: AdminData }) {
   const ted = useMemo(() => data.nacteno ?? new Date(), [data.nacteno]);
-  const platba = data.platby.find((p) => p.serviceId === id);
+  const d: DetailData = useDetailServisu(id);
   const naroky = data.naroky.filter((n) => n.service_id === id && platnyNarok(n, ted));
   const pristup = naroky.find((n) => n.module === "access");
   const moduly = naroky.filter((n) => n.module !== "access");
-  const chyby = data.chyby.filter((ch) => ch.service_id === id);
-  const stavP = platba ? stavPlatby(platba, ted) : "neaktivni";
-  const kody = [...new Set(chyby.map((ch) => ch.code))];
+  const chyby = useMemo(() => seskupChyby(data.chyby.filter((ch) => ch.service_id === id), ted), [data.chyby, id, ted]);
+  const platba = data.platby.find((p) => p.serviceId === id);
+
+  const pocet = (dni: number) => (d.zakazky ? d.zakazky.filter((c) => ted.getTime() - new Date(c).getTime() <= dni * DEN).length : null);
+  const z7 = pocet(7), z30 = pocet(30), z90 = pocet(90);
+  const t30 = zmena(s.zakazky30 ?? 0, s.zakazkyPred30);
+  const mesice = useMemo(() => Array.from({ length: 12 }, (_, i) => { const m = new Date(ted.getFullYear(), ted.getMonth() - 11 + i, 1); return { obdobi: obdobiZData(m), nazev: m.toLocaleDateString("cs-CZ", { month: "short" }) }; }), [ted]);
+  const prijato12 = d.platby ? Object.values(d.platby).reduce((a, b) => a + b, 0) : null;
 
   return (
-    <div className="ad-mrizka">
-      <section className="ad-karta">
-        <h2>Tarif a platba</h2>
-        <dl className="ad-fakta">
-          <div><dt>Cena</dt><dd>{souhrn.cenaMesicne !== null ? `${Math.round(souhrn.cenaMesicne).toLocaleString("cs-CZ")} Kč měsíčně` : "Neplatí"}</dd></div>
-          {platba?.aktivni && <div><dt>Den platby</dt><dd>{platba.denPlatby}. v měsíci</dd></div>}
-          {platba?.aktivni && <div><dt>Tento měsíc</dt><dd>{POPIS_STAVU[stavP]}{platba.zaplacenoAt ? ` ${datum(platba.zaplacenoAt)}` : ""}</dd></div>}
-          <div><dt>Přístup</dt><dd>{!pristup ? "Nemá" : pristup.valid_until ? `do ${datum(pristup.valid_until)}` : "Bez omezení"}</dd></div>
-        </dl>
-        <div className="ad-karta-pata">
-          <a className="ad-btn" href={sestavHash({ sekce: "servisy", servis: id, zalozka: "moduly" })}>Upravit tarif a moduly</a>
-          <a className="ad-btn" data-tichy href={sestavHash({ sekce: "finance", zalozka: "platby" })}>Platby</a>
-        </div>
-      </section>
+    <>
+      <div className="ow-kpis">
+        <Kpi nazev="Měsíční cena" hodnota={s.cenaMesicne !== null ? kc(s.cenaMesicne) : "–"} neni={s.cenaMesicne === null ? "Neplatí" : null}
+          napoveda="Měsíční platba nastavená u servisu." poznamka={platba?.aktivni ? `splatnost ${platba.denPlatby}. v měsíci` : s.zkusebniDo ? `zkušební do ${datum(s.zkusebniDo)}` : "bez nastavené platby"} />
+        <Kpi nazev="Platba tento měsíc" hodnota={<Stav ton={s.platbaOverit ? "pozor" : TON_PLATBY[s.platba]}>{s.platbaOverit ? "K ověření" : POPIS_STAVU[s.platba].replace(/^./, (c) => c.toUpperCase())}</Stav>} neni={s.platba === "neaktivni" ? "–" : null}
+          napoveda="Stav platby za aktuální kalendářní měsíc podle ruční evidence plateb." poznamka={platba?.zaplacenoAt ? `zapsáno ${datum(platba.zaplacenoAt)}` : s.platba === "po_splatnosti" ? `${s.dniPoSplatnosti} dní po splatnosti` : s.platbaOverit ? "servis nahlásil zaplacení" : ""} />
+        <Kpi nazev="Zakázky za 30 dní" nacitam={d.nacitam && s.zakazky30 === null} hodnota={cislo(z30 ?? s.zakazky30 ?? 0)} neni={z30 === null && s.zakazky30 === null ? "Nedostupné" : null}
+          napoveda="Počet zakázek založených za posledních 30 dní. Počítá se založení, ne dokončení." poznamka={t30 ? <><span className="ow-trend" data-smer={t30.smer}>{t30.text}</span> proti předchozím 30 dnům</> : "bez srovnání"} />
+        <Kpi nazev="SMS tento měsíc" nacitam={d.nacitam} hodnota={cislo(d.spotreba?.smsSegmenty ?? 0)} neni={!d.spotreba ? "Nedostupné" : !d.spotreba.smsZapnuto ? "Vypnuto" : null}
+          napoveda="Odeslané SMS segmenty v aktuálním měsíci (rezervace spotřeby)." poznamka={d.spotreba?.smsLimit ? `z limitu ${cislo(d.spotreba.smsLimit)}` : d.spotreba?.smsZapnuto ? "bez limitu" : "modul SMS není zapnutý"} />
+      </div>
 
-      <section className="ad-karta">
-        <h2>Moduly{moduly.length > 0 && <span className="ad-stitek">{moduly.length}</span>}</h2>
-        {moduly.length === 0 ? (
-          <div className="ad-prazdno">Žádný placený modul.</div>
-        ) : moduly.map((n) => (
-          <div key={n.module} className="ad-radek">
-            <span className="ad-radek-text"><b>{MODULE_LABELS[n.module] ?? n.module}</b></span>
-            <small className="ad-ztlumene">{n.valid_until ? `do ${datum(n.valid_until)}` : "trvale"}</small>
-          </div>
-        ))}
-      </section>
+      <div className="ow-grid" style={{ marginTop: 16 }}>
+        <section className="ow-box" style={{ gridColumn: "span 7" }}>
+          <div className="ow-box-hlava">Aktivita <span>nové zakázky po týdnech, 13 týdnů</span></div>
+          {d.nacitam ? <div style={{ padding: 14 }}><Skelet sirka={320} /></div>
+            : !d.zakazky ? <Prazdno nadpis="Aktivita není k dispozici">Zakázky servisu se nepodařilo načíst.</Prazdno>
+            : d.zakazky.length === 0 ? <Prazdno nadpis="Žádná zakázka za 90 dní">Servis za poslední tři měsíce nezaložil žádnou zakázku.</Prazdno>
+            : <div style={{ paddingTop: 14 }}><Sloupce hodnoty={tydny(d.zakazky, ted)} popisky={["před 13 týdny", "tento týden"]} /></div>}
+          <dl className="ow-fakta" style={{ borderTop: "1px solid var(--ow-line-soft)" }}>
+            <div><dt>Stav</dt><dd><Stav ton={TON_AKTIVITY[s.aktivita]}>{NAZEV_AKTIVITY[s.aktivita]}</Stav></dd></div>
+            <div><dt>Poslední zakázka</dt><dd>{d.zakazky?.[0] ? predCasem(d.zakazky[0], ted) : d.zakazky ? "déle než 90 dní" : "–"}</dd></div>
+            <div><dt>Zakázky za 7 / 30 / 90 dní</dt><dd>{z7 ?? "–"} / {z30 ?? "–"} / {z90 ?? "–"}{d.zakazky && !d.zakazkyUplne ? " (neúplné)" : ""}</dd></div>
+            <div><dt>Členů týmu</dt><dd>{s.clenu ?? "–"}</dd></div>
+          </dl>
+        </section>
 
-      <section className="ad-karta">
-        <h2>Tým</h2>
-        <dl className="ad-fakta">
-          <div><dt>Členů</dt><dd>{souhrn.clenu ?? "–"}</dd></div>
-        </dl>
-        <div className="ad-karta-pata">
-          <a className="ad-btn" href={sestavHash({ sekce: "servisy", servis: id, zalozka: "sprava" })}>Tým a správa</a>
-        </div>
-      </section>
+        <section className="ow-box" style={{ gridColumn: "span 5" }}>
+          <div className="ow-box-hlava">Platby <span>12 měsíců</span><a className="ow-odkaz" href={sestavHash({ sekce: "penize", cast: "platby" })}>Evidence plateb</a></div>
+          {d.nacitam ? <div style={{ padding: 14 }}><Skelet sirka={240} /></div>
+            : !d.platby ? <Prazdno nadpis="Platby nejsou k dispozici" />
+            : (
+              <div className="ow-mesice" role="img" aria-label="Zapsané platby po měsících">
+                {mesice.map((m) => {
+                  const castka = d.platby![m.obdobi];
+                  const aktualni = m.obdobi === obdobiZData(ted);
+                  const stav = castka !== undefined ? "ok" : aktualni && (s.platba === "po_splatnosti" || s.platba === "splatne") ? "dluh" : "nic";
+                  return <div key={m.obdobi} data-stav={stav} title={`${m.nazev}: ${castka !== undefined ? kc(castka) : stav === "dluh" ? "nezaplaceno" : "bez zapsané platby"}`}><i /><span>{m.nazev}</span></div>;
+                })}
+              </div>
+            )}
+          <dl className="ow-fakta" style={{ borderTop: "1px solid var(--ow-line-soft)" }}>
+            <div><dt>Přijato za 12 měsíců</dt><dd>{prijato12 === null ? "–" : kc(prijato12)}</dd></div>
+            <div><dt>Přístup do aplikace</dt><dd>{!pristup ? "nemá" : pristup.valid_until ? `do ${datum(pristup.valid_until)}` : "bez omezení"}{pristup?.zdroj ? ` · ${ZDROJ[pristup.zdroj] ?? pristup.zdroj}` : ""}</dd></div>
+            {s.chybiFakturacni.length > 0 && <div><dt>Fakturační údaje</dt><dd style={{ color: "var(--ow-warn)" }}>chybí {s.chybiFakturacni.join(", ")}</dd></div>}
+          </dl>
+        </section>
 
-      <section className="ad-karta">
-        <h2>Chyby za 24 h{chyby.length > 0 && <span className="ad-stitek" data-ton="pozor">{chyby.length}</span>}</h2>
-        {chyby.length === 0 ? (
-          <div className="ad-prazdno">Bez chyb.</div>
-        ) : kody.slice(0, 5).map((kod) => (
-          <div key={kod} className="ad-radek">
-            <span className="ad-radek-text"><b className="ad-mono">{kod}</b></span>
-            <small className="ad-ztlumene">{chyby.filter((ch) => ch.code === kod).length}×</small>
-          </div>
-        ))}
-        {chyby.length > 0 && (
-          <div className="ad-karta-pata"><a className="ad-btn" data-tichy href={sestavHash({ sekce: "provoz", zalozka: "chyby" })}>Všechny chyby</a></div>
-        )}
-      </section>
-    </div>
+        <section className="ow-box" style={{ gridColumn: "span 7" }}>
+          <div className="ow-box-hlava">Moduly <span>{moduly.length === 0 ? "" : `${moduly.length} povolených`}</span><a className="ow-odkaz" href={sestavHash({ sekce: "servisy", servis: id, zalozka: "moduly" })}>Upravit</a></div>
+          {moduly.length === 0 ? <Prazdno nadpis="Žádný placený modul" />
+            : moduly.map((n) => (
+              <div key={n.module} className="ow-row" style={{ minHeight: 38 }}>
+                <span className="ow-row-text"><b>{MODULE_LABELS[n.module] ?? n.module}</b></span>
+                {typeof n.quota === "number" && <span className="ow-dim ow-num">limit {cislo(n.quota)}</span>}
+                <span className="ow-stitek">{n.zdroj ? (ZDROJ[n.zdroj] ?? n.zdroj) : "povoleno"}</span>
+                <span className="ow-dim ow-num" style={{ width: 96, textAlign: "right" }}>{n.valid_until ? `do ${datum(n.valid_until)}` : "trvale"}</span>
+              </div>
+            ))}
+          <div className="ow-box-pata ow-dim" style={{ fontSize: 12 }}>Vidíte, co má servis povolené. Jestli modul skutečně používá, zatím neměříme – návrh je v plánu druhé etapy.</div>
+        </section>
+
+        <section className="ow-box" style={{ gridColumn: "span 5" }}>
+          <div className="ow-box-hlava">Chyby za 24 h <span>{chyby.length === 0 ? "" : `${chyby.reduce((a, c) => a + c.pocet, 0)}×`}</span>{chyby.length > 0 && <a className="ow-odkaz" href={sestavHash({ sekce: "provoz", cast: "chyby" })}>Všechny chyby</a>}</div>
+          {chyby.length === 0 ? <Prazdno nadpis="Bez chyb">Za posledních 24 hodin aplikace u servisu nic nehlásila.</Prazdno>
+            : chyby.slice(0, 6).map((ch) => (
+              <div key={ch.kod} className="ow-row">
+                <span className="ow-row-text"><b className="ow-mono">{ch.kod}</b><small>{predCasem(ch.posledni, ted)}{ch.verze.length ? ` · verze ${ch.verze.join(", ")}` : ""}</small></span>
+                <span className="ow-num" style={{ fontWeight: 550 }}>{ch.pocet}×</span>
+              </div>
+            ))}
+        </section>
+      </div>
+    </>
   );
 }

@@ -1,82 +1,111 @@
 /**
- * Adresy nového adminu (appjobi.com/servisadmin). Směrování je v hashi
- * (#/servisy/<id>/moduly): Cloudflare Pages tak nepotřebuje žádné přepisy
- * a každá obrazovka má vlastní adresu do záložek a odkazů z e-mailů.
+ * Adresy Jobi Owneru (appjobi.com/servisadmin). Směrování je v hashi
+ * (#/servisy/<id>/moduly?…): Cloudflare Pages tak nepotřebuje přepisy a každá
+ * obrazovka, pohled i otevřený náhled má vlastní adresu.
+ *
+ * Tvar: #/<sekce>[/<část>][/<záložka>][?klíč=hodnota&…]
  */
-export const SEKCE = ["prehled", "servisy", "provize", "finance", "provoz", "platforma"] as const;
+export const SEKCE = ["prehled", "servisy", "penize", "provoz", "nastaveni"] as const;
 export type Sekce = (typeof SEKCE)[number];
 
-export const ZALOZKY: Record<Sekce, readonly { id: string; nazev: string }[]> = {
+export const NAZEV_SEKCE: Record<Sekce, string> = {
+  prehled: "Přehled",
+  servisy: "Servisy",
+  penize: "Peníze",
+  provoz: "Provoz",
+  nastaveni: "Nastavení",
+};
+
+/** Podstránky sekcí (v navigaci odsazené pod sekcí). */
+export const CASTI: Record<Sekce, readonly { id: string; nazev: string }[]> = {
   prehled: [],
-  servisy: [
-    { id: "souhrn", nazev: "Souhrn" },
-    { id: "moduly", nazev: "Tarif a moduly" },
-    { id: "integrace", nazev: "Integrace" },
-    { id: "sprava", nazev: "Tým a správa" },
-  ],
-  provize: [],
-  finance: [
-    { id: "prehled", nazev: "Přehled a automat" },
-    { id: "faktury", nazev: "Faktury" },
+  servisy: [],
+  penize: [
     { id: "platby", nazev: "Platby" },
+    { id: "faktury", nazev: "Faktury" },
+    { id: "provize", nazev: "Provize" },
+    { id: "ekonomika", nazev: "Ekonomika" },
   ],
   provoz: [
     { id: "chyby", nazev: "Chyby" },
-    { id: "sms", nazev: "SMS čísla" },
+    { id: "sms", nazev: "SMS infrastruktura" },
     { id: "spotreba", nazev: "Spotřeba" },
   ],
-  platforma: [
-    { id: "moduly", nazev: "Moduly všech servisů" },
+  nastaveni: [
+    { id: "fakturace", nazev: "Fakturace a automat" },
+    { id: "moduly", nazev: "Moduly hromadně" },
     { id: "doprava", nazev: "Přeprava DPD" },
   ],
 };
 
+/** Záložky detailu servisu. */
+export const ZALOZKY_SERVISU = [
+  { id: "souhrn", nazev: "Souhrn" },
+  { id: "moduly", nazev: "Tarif a moduly" },
+  { id: "integrace", nazev: "Integrace" },
+  { id: "sprava", nazev: "Tým a správa" },
+] as const;
+
 export type Cesta = {
   sekce: Sekce;
+  /** Podstránka sekce (penize/provoz/nastaveni). */
+  cast?: string;
   /** Jen v sekci servisy: id servisu, nebo „novy“ pro založení. */
   servis?: string;
+  /** Jen u detailu servisu. */
   zalozka?: string;
+  /** Stav obrazovky: pohled, řazení, hledání, otevřený náhled… */
+  parametry?: Record<string, string>;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function platnaZalozka(sekce: Sekce, id: string | undefined): string | undefined {
-  const seznam = ZALOZKY[sekce];
-  if (seznam.length === 0) return undefined;
-  return seznam.some((z) => z.id === id) ? id : seznam[0].id;
+function dekoduj(c: string): string {
+  try { return decodeURIComponent(c); } catch { return ""; }
 }
 
 /** Neznámá nebo poškozená adresa vede na Přehled – nikdy nespadne. */
 export function parseCestu(hash: string): Cesta {
-  const casti = hash.replace(/^#\/?/, "").split("?")[0].split("/").filter(Boolean).map((c) => {
-    try { return decodeURIComponent(c); } catch { return ""; }
-  });
+  const [cestaText, dotaz = ""] = hash.replace(/^#\/?/, "").split("?");
+  const casti = cestaText.split("/").filter(Boolean).map(dekoduj);
+  const parametry: Record<string, string> = {};
+  for (const [k, v] of new URLSearchParams(dotaz)) if (k && v) parametry[k] = v;
+  const p = Object.keys(parametry).length ? { parametry } : {};
+
   const sekce = (SEKCE as readonly string[]).includes(casti[0]) ? (casti[0] as Sekce) : "prehled";
   if (sekce === "servisy") {
     const servis = casti[1];
     if (servis === "novy") return { sekce, servis: "novy" };
-    if (servis && UUID.test(servis)) return { sekce, servis: servis.toLowerCase(), zalozka: platnaZalozka(sekce, casti[2]) };
-    return { sekce };
+    if (servis && UUID.test(servis)) {
+      const zalozka = ZALOZKY_SERVISU.some((z) => z.id === casti[2]) ? casti[2] : "souhrn";
+      return { sekce, servis: servis.toLowerCase(), zalozka, ...p };
+    }
+    return { sekce, ...p };
   }
-  return { sekce, zalozka: platnaZalozka(sekce, casti[1]) };
+  const seznam = CASTI[sekce];
+  if (seznam.length === 0) return { sekce, ...p };
+  const cast = seznam.some((c) => c.id === casti[1]) ? casti[1] : seznam[0].id;
+  return { sekce, cast, ...p };
 }
 
 export function sestavHash(c: Cesta): string {
   const casti: string[] = [c.sekce];
   if (c.sekce === "servisy") {
     if (c.servis) casti.push(c.servis);
-    if (c.servis && c.servis !== "novy" && c.zalozka && c.zalozka !== ZALOZKY.servisy[0].id) casti.push(c.zalozka);
-  } else if (c.zalozka && c.zalozka !== ZALOZKY[c.sekce][0]?.id) {
-    casti.push(c.zalozka);
+    if (c.servis && c.servis !== "novy" && c.zalozka && c.zalozka !== "souhrn") casti.push(c.zalozka);
+  } else if (c.cast && CASTI[c.sekce].length) {
+    casti.push(c.cast);
   }
-  return "#/" + casti.join("/");
+  const dotaz = new URLSearchParams(Object.entries(c.parametry ?? {}).filter(([, v]) => v !== "")).toString();
+  return "#/" + casti.join("/") + (dotaz ? `?${dotaz}` : "");
 }
 
-export const NAZEV_SEKCE: Record<Sekce, string> = {
-  prehled: "Přehled",
-  servisy: "Servisy",
-  provize: "Provize",
-  finance: "Finance",
-  provoz: "Provoz",
-  platforma: "Platforma",
-};
+/** Změní parametry aktuální obrazovky bez nového záznamu v historii. */
+export function nastavParametry(cesta: Cesta, zmeny: Record<string, string | null>): void {
+  const parametry = { ...(cesta.parametry ?? {}) };
+  for (const [k, v] of Object.entries(zmeny)) { if (v === null || v === "") delete parametry[k]; else parametry[k] = v; }
+  const novy = sestavHash({ ...cesta, parametry });
+  if (novy === window.location.hash) return;
+  window.history.replaceState(null, "", novy);
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+}

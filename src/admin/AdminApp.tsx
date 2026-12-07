@@ -2,28 +2,25 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "../auth/AuthProvider";
 import { useIsRootOwner } from "../hooks/useIsRootOwner";
 import { Login } from "../components/Login";
+import { OwnerSettings } from "../pages/Settings/OwnerSettings";
 import { useAdminData } from "./data";
-import { sestavUkoly, souhrnServisu } from "./prehled";
-import { NAZEV_SEKCE, SEKCE, parseCestu, sestavHash, type Cesta, type Sekce } from "./smerovani";
+import { sestavSouhrny, sestavUkoly } from "./prehled";
+import { CASTI, NAZEV_SEKCE, ZALOZKY_SERVISU, parseCestu, sestavHash, type Cesta, type Sekce } from "./smerovani";
+import { Ikona } from "./ui";
 import { Paleta } from "./Paleta";
 import { Prehled } from "./obrazovky/Prehled";
 import { Servisy } from "./obrazovky/Servisy";
 import { DetailServisu } from "./obrazovky/DetailServisu";
-import { Finance, Platforma, Provize, Provoz } from "./obrazovky/Sekce";
-import { OwnerSettings } from "../pages/Settings/OwnerSettings";
+import { Ekonomika } from "./obrazovky/Ekonomika";
+import { PuvodniPanel } from "./obrazovky/Puvodni";
 
 const IKONY: Record<Sekce, ReactNode> = {
-  prehled: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
-  servisy: <><rect x="3" y="4" width="18" height="6" rx="1.5" /><rect x="3" y="14" width="18" height="6" rx="1.5" /><path d="M7 7h.01M7 17h.01" /></>,
-  provize: <><circle cx="7.5" cy="7.5" r="2.5" /><circle cx="16.5" cy="16.5" r="2.5" /><path d="M19 5 5 19" /></>,
-  finance: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h4" /></>,
-  provoz: <path d="M3 12h4l3-8 4 16 3-8h4" />,
-  platforma: <><path d="m12 3 9 5-9 5-9-5z" /><path d="m3 13 9 5 9-5" /></>,
+  prehled: <><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></>,
+  servisy: <><path d="M3 9.5 12 4l9 5.5" /><path d="M5 10v9h14v-9" /><path d="M10 19v-5h4v5" /></>,
+  penize: <><rect x="3" y="6" width="18" height="13" rx="2" /><path d="M3 10.5h18" /><path d="M7 15h3" /></>,
+  provoz: <path d="M3 12h4l3-7 4 14 3-7h4" />,
+  nastaveni: <><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></>,
 };
-
-function Ikona({ children }: { children: ReactNode }) {
-  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>;
-}
 
 function useCesta(): Cesta {
   const [cesta, setCesta] = useState(() => parseCestu(window.location.hash));
@@ -41,34 +38,33 @@ export function AdminApp() {
   const { session, initializing } = useAuth();
   const jeMajitel = useIsRootOwner();
 
-  if (initializing) return <div className="ad-stred">Načítám…</div>;
+  if (initializing) return <div className="ow ow-stred" style={{ display: "grid" }}>Načítám…</div>;
   if (!session) return <Login onLogin={() => {}} />;
+  // Skrytí rozhraní není ochrana: každé čtení i zápis znovu ověřuje databáze
+  // (RLS, je_root_owner) a edge funkce. Tohle jen ušetří zmatek cizímu účtu.
   if (!jeMajitel) {
     return (
-      <div className="ad-stred">
+      <div className="ow ow-stred" style={{ display: "grid" }}>
         <div>
           <b>Tahle stránka je jen pro správce Jobi</b>
           Jste přihlášeni jako {session.user.email ?? "uživatel servisu"}.
-          <div style={{ marginTop: 16 }}><a className="ad-btn" data-hlavni href="/servis/">Otevřít Jobi</a></div>
+          <div style={{ marginTop: 16 }}><a className="ow-btn" data-hlavni href="/servis/">Otevřít Jobi</a></div>
         </div>
       </div>
     );
   }
-  return <Admin />;
+  return <Owner />;
 }
 
-function Admin() {
+function Owner() {
   const cesta = useCesta();
   const data = useAdminData(true);
   const [paleta, setPaleta] = useState(false);
   const hlavni = useRef<HTMLElement>(null);
 
   const ted = useMemo(() => data.nacteno ?? new Date(), [data.nacteno]);
-  const souhrny = useMemo(() => {
-    const platby = new Map(data.platby.map((p) => [p.serviceId, p]));
-    return data.servisy.map((s) => souhrnServisu(s, data.naroky, platby.get(s.service_id), ted));
-  }, [data.servisy, data.naroky, data.platby, ted]);
-  const ukoly = useMemo(() => sestavUkoly(data, ted), [data, ted]);
+  const souhrny = useMemo(() => sestavSouhrny(data, ted), [data, ted]);
+  const ukoly = useMemo(() => sestavUkoly(data, souhrny, ted), [data, souhrny, ted]);
   const nalehavych = ukoly.filter((u) => u.ton !== "klid").length;
   const servisyProPanely = useMemo(() => data.servisy.map((s) => ({ ...s, role: s.role ?? "owner" })), [data.servisy]);
 
@@ -81,57 +77,79 @@ function Admin() {
   }, []);
 
   const vybrany = cesta.servis && cesta.servis !== "novy" ? souhrny.find((s) => s.id === cesta.servis) : undefined;
-  const klicObrazovky = `${cesta.sekce}/${cesta.servis ?? ""}`;
+  const cast = cesta.cast ? CASTI[cesta.sekce].find((c) => c.id === cesta.cast) : undefined;
+  const klicObrazovky = `${cesta.sekce}/${cesta.cast ?? ""}/${cesta.servis ?? ""}`;
   useEffect(() => { hlavni.current?.scrollTo({ top: 0 }); }, [klicObrazovky]);
   useEffect(() => {
-    document.title = `${vybrany?.nazev ?? NAZEV_SEKCE[cesta.sekce]} – Jobi admin`;
-  }, [cesta.sekce, vybrany?.nazev]);
+    document.title = `${vybrany?.nazev ?? cast?.nazev ?? NAZEV_SEKCE[cesta.sekce]} – Jobi Owner`;
+  }, [cesta.sekce, cast?.nazev, vybrany?.nazev]);
 
   let obsah: ReactNode;
-  if (cesta.sekce === "prehled") obsah = <Prehled data={data} souhrny={souhrny} onObnov={() => void data.obnov()} />;
+  if (cesta.sekce === "prehled") obsah = <Prehled data={data} souhrny={souhrny} ukoly={ukoly} />;
   else if (cesta.sekce === "servisy" && cesta.servis && cesta.servis !== "novy") {
     obsah = <DetailServisu id={cesta.servis} zalozka={cesta.zalozka ?? "souhrn"} souhrn={vybrany} data={data} servisy={servisyProPanely} obnov={data.obnov} />;
   } else if (cesta.sekce === "servisy") {
     obsah = (
       <>
-        <Servisy souhrny={souhrny} nacitam={data.nacitam} />
+        <Servisy cesta={cesta} souhrny={souhrny} data={data} />
         {cesta.servis === "novy" && (
           <OwnerSettings jen="zalozeni" services={servisyProPanely} refreshServices={data.obnov} onZavrit={() => { window.location.hash = sestavHash({ sekce: "servisy" }); }} />
         )}
       </>
     );
-  } else if (cesta.sekce === "provize") obsah = <Provize servisy={servisyProPanely} />;
-  else if (cesta.sekce === "finance") obsah = <Finance zalozka={cesta.zalozka} />;
-  else if (cesta.sekce === "provoz") obsah = <Provoz zalozka={cesta.zalozka} />;
-  else obsah = <Platforma zalozka={cesta.zalozka} servisy={servisyProPanely} />;
+  } else if (cesta.sekce === "penize" && cesta.cast === "ekonomika") obsah = <Ekonomika data={data} souhrny={souhrny} />;
+  else obsah = <PuvodniPanel sekce={cesta.sekce} cast={cesta.cast ?? ""} servisy={servisyProPanely} />;
+
+  const polozka = (s: Sekce, c?: { id: string; nazev: string }) => (
+    <a key={`${s}/${c?.id ?? ""}`} className={`ow-nav-item${c ? " ow-nav-sub" : ""}`} href={sestavHash({ sekce: s, cast: c?.id })} aria-current={cesta.sekce === s && (!c || cesta.cast === c.id) ? "page" : undefined}>
+      {!c && <Ikona>{IKONY[s]}</Ikona>}
+      {c ? c.nazev : NAZEV_SEKCE[s]}
+      {s === "prehled" && nalehavych > 0 && (
+        <span className="ow-count" data-ton={ukoly.some((u) => u.ton === "problem") ? "problem" : undefined} aria-label={`${nalehavych} k vyřízení`}>{nalehavych}</span>
+      )}
+    </a>
+  );
 
   return (
-    <div className="ad">
-      <nav className="ad-nav" aria-label="Jobi admin">
-        <div className="ad-znacka">Jobi <small>admin</small></div>
-        <button type="button" className="ad-hledat" onClick={() => setPaleta(true)} aria-label="Hledat servis nebo obrazovku">
+    <div className="ow">
+      <nav className="ow-side" aria-label="Jobi Owner">
+        <div className="ow-brand"><img src={`${import.meta.env.BASE_URL}logos/logopic.svg`} alt="" />Jobi <span>Owner</span></div>
+        <button type="button" className="ow-search" onClick={() => setPaleta(true)} aria-label="Hledat servis nebo obrazovku">
           <Ikona><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></Ikona>
-          <span>Hledat</span>
-          <kbd>{MAC ? "⌘K" : "Ctrl K"}</kbd>
+          <span>Hledat…</span>
+          <kbd className="ow-kbd">{MAC ? "⌘K" : "Ctrl K"}</kbd>
         </button>
-        {SEKCE.map((s) => (
-          <a key={s} className="ad-polozka" href={sestavHash({ sekce: s })} aria-current={cesta.sekce === s ? "page" : undefined}>
-            <Ikona>{IKONY[s]}</Ikona>
-            {NAZEV_SEKCE[s]}
-            {s === "prehled" && nalehavych > 0 && (
-              <span className="ad-pocet" data-ton={ukoly.some((u) => u.ton === "problem") ? undefined : "pozor"} aria-label={`${nalehavych} k vyřízení`}>{nalehavych}</span>
-            )}
-          </a>
+        {polozka("prehled")}
+        {polozka("servisy")}
+        {(["penize", "provoz", "nastaveni"] as const).map((s) => (
+          <div className="ow-nav-group" key={s}>
+            <div className="ow-nav-label">{NAZEV_SEKCE[s]}</div>
+            {/* Na telefonu jedna položka na sekci; podstránky jsou v záložkách obrazovky. */}
+            <a className="ow-nav-item ow-jen-mobil" href={sestavHash({ sekce: s })} aria-current={cesta.sekce === s ? "page" : undefined}><Ikona>{IKONY[s]}</Ikona>{NAZEV_SEKCE[s]}</a>
+            {CASTI[s].map((c) => polozka(s, c))}
+          </div>
         ))}
-        <div className="ad-nav-pata">
-          <a className="ad-polozka" href="/servis/">
-            <Ikona><path d="M15 6 9 12l6 6" /></Ikona>
-            Zpět do Jobi
-          </a>
+        <div className="ow-side-foot">
+          <a className="ow-nav-item" href="/servis/"><Ikona><path d="M15 6 9 12l6 6" /></Ikona>Zpět do Jobi</a>
         </div>
       </nav>
-      <main className="ad-main" ref={hlavni}>
-        <div className="ad-obsah" key={klicObrazovky}>{obsah}</div>
+      <main className="ow-main" ref={hlavni}>
+        <header className="ow-top">
+          <div className="ow-crumbs">
+            {cesta.sekce === "servisy" && vybrany ? (
+              <><a href={sestavHash({ sekce: "servisy" })}>Servisy</a><i>/</i><b>{vybrany.nazev}</b>{cesta.zalozka && cesta.zalozka !== "souhrn" && <><i>/</i><span>{ZALOZKY_SERVISU.find((z) => z.id === cesta.zalozka)?.nazev}</span></>}</>
+            ) : cast ? (
+              <><span>{NAZEV_SEKCE[cesta.sekce]}</span><i>/</i><b>{cast.nazev}</b></>
+            ) : <b>{NAZEV_SEKCE[cesta.sekce]}</b>}
+          </div>
+          <div className="ow-top-akce">
+            {data.nacteno && <span className="ow-dim ow-num ow-skryt-mobil">Stav k {data.nacteno.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" })}</span>}
+            <button type="button" className="ow-btn" data-tichy data-ikona onClick={() => void data.obnov()} disabled={data.nacitam} aria-label="Obnovit data" title="Obnovit data">
+              <Ikona><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></Ikona>
+            </button>
+          </div>
+        </header>
+        <div className="ow-page" key={klicObrazovky} data-uzka={cesta.sekce === "prehled" || (cesta.sekce === "servisy" && !!cesta.servis) ? "" : undefined}>{obsah}</div>
       </main>
       {paleta && <Paleta servisy={souhrny} onZavrit={() => setPaleta(false)} />}
     </div>

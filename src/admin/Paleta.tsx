@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { bezDiakritiky, odpovidaHledani, type SouhrnServisu } from "./prehled";
-import { NAZEV_SEKCE, SEKCE, ZALOZKY, sestavHash, type Cesta } from "./smerovani";
+import { CASTI, NAZEV_SEKCE, SEKCE, sestavHash, type Cesta } from "./smerovani";
+import { NAZEV_OBCHODU } from "./prehled";
 
 type Polozka = { klic: string; nazev: string; druh: string; cil: Cesta };
 
@@ -11,16 +12,15 @@ export function Paleta({ servisy, onZavrit }: { servisy: SouhrnServisu[]; onZavr
   const seznamRef = useRef<HTMLDivElement>(null);
 
   const polozky = useMemo<Polozka[]>(() => {
-    const obrazovky: Polozka[] = SEKCE.flatMap((s) => {
-      const hlavni: Polozka = { klic: s, nazev: NAZEV_SEKCE[s], druh: "Obrazovka", cil: { sekce: s } };
-      if (s === "servisy") return [hlavni];
-      return [hlavni, ...ZALOZKY[s].slice(1).map((z) => ({ klic: `${s}/${z.id}`, nazev: `${NAZEV_SEKCE[s]} – ${z.nazev}`, druh: "Obrazovka", cil: { sekce: s, zalozka: z.id } }))];
-    });
+    const obrazovky: Polozka[] = SEKCE.flatMap((s): Polozka[] => CASTI[s].length === 0
+      ? [{ klic: s, nazev: NAZEV_SEKCE[s], druh: "Obrazovka", cil: { sekce: s } }]
+      : CASTI[s].map((c) => ({ klic: `${s}/${c.id}`, nazev: `${NAZEV_SEKCE[s]} › ${c.nazev}`, druh: "Obrazovka", cil: { sekce: s, cast: c.id } })));
+    obrazovky.push({ klic: "novy", nazev: "Založit nový servis", druh: "Akce", cil: { sekce: "servisy", servis: "novy" } });
     const d = bezDiakritiky(dotaz);
     const nalezeneServisy: Polozka[] = servisy
       .filter((s) => odpovidaHledani(s, dotaz))
       .slice(0, d ? 12 : 6)
-      .map((s) => ({ klic: s.id, nazev: s.nazev, druh: s.stitek, cil: { sekce: "servisy", servis: s.id } }));
+      .map((s) => ({ klic: s.id, nazev: s.nazev, druh: NAZEV_OBCHODU[s.obchod], cil: { sekce: "servisy", servis: s.id } }));
     return [...nalezeneServisy, ...obrazovky.filter((o) => !d || bezDiakritiky(o.nazev).includes(d))];
   }, [dotaz, servisy]);
 
@@ -35,8 +35,8 @@ export function Paleta({ servisy, onZavrit }: { servisy: SouhrnServisu[]; onZavr
   };
 
   return (
-    <div className="ad-paleta-pozadi" onMouseDown={(e) => { if (e.target === e.currentTarget) onZavrit(); }}>
-      <div className="ad-paleta" role="dialog" aria-modal="true" aria-label="Rychlý skok">
+    <div className="ow-paleta-pozadi" onMouseDown={(e) => { if (e.target === e.currentTarget) onZavrit(); }}>
+      <div className="ow-paleta" role="dialog" aria-modal="true" aria-label="Rychlý skok">
         <input
           autoFocus
           value={dotaz}
@@ -50,10 +50,10 @@ export function Paleta({ servisy, onZavrit }: { servisy: SouhrnServisu[]; onZavr
             else if (e.key === "Enter") { e.preventDefault(); otevri(polozky[vyber]); }
           }}
         />
-        <div className="ad-paleta-seznam" role="listbox" ref={seznamRef}>
-          {polozky.length === 0 && <div className="ad-prazdno">Nic takového tu není.</div>}
+        <div className="ow-paleta-seznam" role="listbox" ref={seznamRef}>
+          {polozky.length === 0 && <div className="ow-paleta-nic">Nic takového tu není.</div>}
           {polozky.map((p, i) => (
-            <button key={p.klic} type="button" role="option" aria-selected={i === vyber} className="ad-paleta-polozka" onMouseEnter={() => setVyber(i)} onClick={() => otevri(p)}>
+            <button key={p.klic} type="button" role="option" aria-selected={i === vyber} className="ow-paleta-polozka" onMouseEnter={() => setVyber(i)} onClick={() => otevri(p)}>
               <span>{p.nazev}</span>
               <small>{p.druh}</small>
             </button>
