@@ -4,6 +4,8 @@ import { nactiServiceConfig } from "../lib/serviceSettingsSync";
 import { normalizujOdmeny } from "../lib/odmeny";
 import { SearchIcon, XIcon } from "./icons";
 import { MIN_DELKA_DOTAZU, hledejVPruvodcich, type Pruvodce, type StavPruvodcu } from "../lib/pruvodci";
+import { dokumentyZIndexu, hledej, pripravIndex, type PripravenyIndex } from "../lib/napovedaHledani";
+import { otevriVProhlizeci } from "../lib/platform";
 
 import { textChyby } from "../utils/errorNormalizer";
 /**
@@ -31,6 +33,23 @@ export type KontextAgenta = {
 type Zprava = { role: "user" | "assistant"; content: string; akce?: Array<{ typ: string; [k: string]: unknown }> };
 
 const KLIC_NENASTAVENO = "jobsheet_napoveda_agent_vypnuty";
+
+/**
+ * Návody z veřejné nápovědy (docs/napoveda → web/napoveda/index.json).
+ * Index je přibalený v aplikaci, takže hledání funguje i offline; samotný
+ * návod se otevře v prohlížeči na appjobi.com a potřebuje internet.
+ */
+const NAPOVEDA_WEB = "https://appjobi.com";
+let indexClanku: Promise<PripravenyIndex> | null = null;
+/** Index se načte až s prvním otevřením panelu (samostatný chunk, ne v úvodním načtení aplikace). */
+function nactiIndexClanku(): Promise<PripravenyIndex> {
+  indexClanku ??= import("../../web/napoveda/index.json").then((m) => {
+    const d = (m.default ?? m) as unknown as Parameters<typeof dokumentyZIndexu>[0] & { synonyma?: Array<[string, string[]]> };
+    // Průvodce panel hledá sám (umí skočit na krok), z indexu bere jen články.
+    return pripravIndex(dokumentyZIndexu({ clanky: d.clanky }), d.synonyma ?? []);
+  });
+  return indexClanku;
+}
 
 /**
  * Agent je vypnutý natvrdo: každý dotaz stojí peníze za Claude API a majitel
@@ -90,6 +109,21 @@ export function NapovedaPanel({
   const [dotaz, setDotaz] = useState("");
   const hleda = dotaz.trim().length >= MIN_DELKA_DOTAZU;
   const vysledky = useMemo(() => (hleda ? hledejVPruvodcich(stav.dostupne, dotaz) : []), [hleda, stav.dostupne, dotaz]);
+  const [idxClanku, setIdxClanku] = useState<PripravenyIndex | null>(null);
+  useEffect(() => {
+    if (!open || idxClanku) return;
+    let zruseno = false;
+    nactiIndexClanku().then((i) => { if (!zruseno) setIdxClanku(i); }, () => {});
+    return () => { zruseno = true; };
+  }, [open, idxClanku]);
+  const clanky = useMemo(() => (hleda && idxClanku ? hledej(idxClanku, dotaz, 5) : []), [hleda, dotaz, idxClanku]);
+  const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine !== false);
+  useEffect(() => {
+    const zmena = () => setOnline(navigator.onLine !== false);
+    window.addEventListener("online", zmena);
+    window.addEventListener("offline", zmena);
+    return () => { window.removeEventListener("online", zmena); window.removeEventListener("offline", zmena); };
+  }, []);
 
   // Bez agenta je hledání jediné pole v panelu – kurzor rovnou do něj.
   useEffect(() => {
@@ -242,9 +276,16 @@ export function NapovedaPanel({
       </div>
 
       <div ref={seznamRef} style={{ overflowY: "auto", padding: 12, display: "grid", gap: 8, flex: 1, minHeight: 0 }}>
-        {hleda && vysledky.length === 0 && (
-          <div style={{ fontSize: 13, color: "var(--muted)", padding: "6px 2px" }}>
-            Nic nenalezeno. Zkuste jiné slovo – třeba „tisk“, „sleva“ nebo „pozvat“.
+        {hleda && vysledky.length === 0 && clanky.length === 0 && (
+          <div style={{ fontSize: 13, color: "var(--muted)", padding: "6px 2px", display: "grid", gap: 8 }}>
+            <span>Nic nenalezeno. Zkuste jiné slovo – třeba „tisk“, „sleva“ nebo „pozvat“.</span>
+            <span>
+              Pořád nevíte? Napište nám přes{" "}
+              <button type="button" onClick={() => { onClose(); onOtevritNastaveni("about_help"); }} style={{ background: "none", border: "none", padding: 0, color: "var(--accent)", font: "inherit", cursor: "pointer", textDecoration: "underline" }}>
+                Nahlásit chybu / dotaz
+              </button>
+              .
+            </span>
           </div>
         )}
         {hleda && vysledky.map((v) => {
@@ -267,6 +308,28 @@ export function NapovedaPanel({
             </button>
           );
         })}
+        {hleda && clanky.length > 0 && (
+          <div style={{ fontSize: 11, color: "var(--muted)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em", padding: "6px 2px 0" }}>
+            Návody na appjobi.com{!online && " – teď jste offline, otevřou se po připojení"}
+          </div>
+        )}
+        {hleda && clanky.map((v) => (
+          <button
+            key={`clanek:${v.dokument.id}`}
+            type="button"
+            style={tlacitko}
+            title={v.dokument.shrnuti}
+            onClick={() => void otevriVProhlizeci(`${NAPOVEDA_WEB}${v.dokument.url ?? `/napoveda/${v.dokument.id}`}${v.sekce ? `#${v.sekce.id}` : ""}`)}
+          >
+            <span style={{ minWidth: 0 }}>
+              <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                <span style={{ color: "var(--muted)", fontWeight: 500 }}>Návod › </span>{v.dokument.nazev}
+              </span>
+              {v.sekce && <span style={{ display: "block", fontSize: 12, color: "var(--muted)", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.sekce.nadpis}</span>}
+            </span>
+            <span style={{ color: "var(--accent)", flex: "0 0 auto" }}>Otevřít ↗</span>
+          </button>
+        ))}
         {!hleda && pruvodciMista.map((p, i) => (
           <button key={p.id} type="button" style={tlacitko} onClick={() => { onClose(); onSpustitPruvodce(p.id); }} title={p.popis}>
             <span>
