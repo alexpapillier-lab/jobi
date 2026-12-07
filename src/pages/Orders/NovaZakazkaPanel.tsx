@@ -37,6 +37,8 @@ import type { ModelWithHierarchy, NewOrderDraft, ShodaZakaznika, TicketEx } from
 import { formatIco, formatPhoneNumber, formatZipCode } from "./formatovani";
 import { border, borderError, card, fieldLabel, fieldHint, fieldMuted, subHeading, baseFieldInput, baseFieldTextArea } from "./styly";
 import { NovaZakazkaZarizeni } from "./NovaZakazkaZarizeni";
+import { useNazevServisuProSms } from "../../lib/smsNahled";
+import { DRUHY_SOUHLASU, zneniSouhlasu } from "../../../supabase/functions/_shared/smsSouhlas";
 
 type Props = {
   /** Typy zařízení a jejich pole (config.typyZarizeni). */
@@ -191,6 +193,7 @@ export function NovaZakazkaPanel({
   pujceneKusy,
   skryteSekce,
 }: Props) {
+  const nazevSms = useNazevServisuProSms(activeServiceId);
   return createPortal(
     <>
   <div
@@ -416,6 +419,34 @@ export function NovaZakazkaPanel({
               data-tour="nova-telefon"
             />
             {showError("customerPhone") && <div style={fieldHint}>{errors.customerPhone}</div>}
+
+            {/* Souhlasy se SMS při příjmu – dobrovolné, nic předem zaškrtnuté.
+                Uloží se po založení zakázky (doklad = zakázka). */}
+            {newDraft.customerPhone.trim() && (
+              <div style={{ marginTop: 8, fontSize: 12 }} data-tour="nova-sms-souhlasy">
+                <div style={{ ...fieldMuted, marginBottom: 4 }}>Zákazník souhlasí (nepovinné, zaškrtněte jen na jeho výslovný pokyn):</div>
+                {DRUHY_SOUHLASU.map((druh) => {
+                  const zneni = zneniSouhlasu(druh, nazevSms ?? "");
+                  return (
+                    <label key={druh} style={{ display: "flex", gap: 6, alignItems: "flex-start", marginTop: 2, cursor: "pointer" }}>
+                      <input
+                        type="checkbox"
+                        checked={!!newDraft.smsSouhlasy?.[druh]}
+                        onChange={(e) => {
+                          const zaskrtnuto = e.target.checked;
+                          setNewDraft((p) => {
+                            const dalsi = { ...(p.smsSouhlasy ?? {}) };
+                            if (zaskrtnuto) dalsi[druh] = zneni; else delete dalsi[druh];
+                            return { ...p, smsSouhlasy: dalsi };
+                          });
+                        }}
+                      />
+                      <span>{zneni}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
 
             {/* Nalezený zákazník podle telefonu (jen když ještě žádný není vybraný) */}
             {!newDraft.customerId && matchedCustomer && customerMatchDecision === "undecided" && (

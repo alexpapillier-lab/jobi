@@ -2709,7 +2709,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       )}
       {section.subsection === "orders_reklamace" && (
         <Card>
-          <CardHeader title="Reklamace v seznamu" description="V záložce Aktivní jsou aktivní reklamace vždy pod zakázkami v bloku „Aktivní reklamace“ – všechny najednou, bez stránkování. Tady nastavíte, jestli se reklamace mají navíc míchat mezi zakázky podle data i v záložkách Vše a Dokončené." right={hintReklamace.node} />
+          <CardHeader title="Reklamace v seznamu" description="V záložce Aktivní jsou aktivní reklamace vždy pod zakázkami v bloku „Aktivní reklamace“ – nejnovějších 20, další tlačítkem Zobrazit další. Tady nastavíte, jestli se reklamace mají navíc míchat mezi zakázky podle data i v záložkách Vše a Dokončené." right={hintReklamace.node} />
           <SettingRows>
             <SettingRow
               clickable

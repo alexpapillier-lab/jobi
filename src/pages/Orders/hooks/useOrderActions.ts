@@ -3,6 +3,7 @@ import { supabase, supabaseUrl, supabaseFetch, resetTauriFetchState } from "../.
 import { devLog, devWarn } from "../../../lib/devLog";
 import { ulozNaPozdeji, jeTrvalaChyba } from "../../../lib/frontaZapisu";
 import { normalizePhone } from "../../../lib/phone";
+import { normalizeE164 } from "../../../../supabase/functions/_shared/sms";
 import { showToast } from "../../../components/Toast";
 import { addWatermarkToImageBlob } from "../../../lib/diagnosticPhotoWatermark";
 import { uploadDiagnosticPhoto } from "../../../lib/diagnosticPhotosStorage";
@@ -501,6 +502,26 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
         createdTickets.push(ticket);
         setCloudTickets((prev) => [ticket, ...prev]);
         setStatusById((prev) => ({ ...prev, [ticket.id]: statusKey }));
+      }
+
+      // Souhlasy se SMS zaškrtnuté při příjmu → evidence (doklad = první zakázka).
+      const souhlasy = Object.entries(newDraft.smsSouhlasy ?? {}).filter(([, z]) => typeof z === "string" && z);
+      const telefonSouhlasu = newDraft.customerPhone.trim() ? normalizeE164(newDraft.customerPhone) : null;
+      if (souhlasy.length > 0 && telefonSouhlasu && createdTickets[0]?.id && supabase && activeServiceId) {
+        let chyb = 0;
+        for (const [druh, zneni] of souhlasy) {
+          const { error: souhlasErr } = await (supabase as any).rpc("sms_souhlas_zapis", {
+            p_service: activeServiceId,
+            p_telefon: telefonSouhlasu,
+            p_druh: druh,
+            p_udelen: true,
+            p_zpusob: "prijem_zakazky",
+            p_zneni: zneni,
+            p_doklad: { ticket_id: createdTickets[0].id },
+          });
+          if (souhlasErr) chyb += 1;
+        }
+        if (chyb > 0) showToast("Souhlasy se SMS se nepodařilo uložit – zaznamenejte je prosím v SMS panelu zakázky.", "error");
       }
 
       onSuccess(createdTickets);

@@ -180,8 +180,9 @@ serve(async (req) => {
     }
 
     // Komunikační preference zákazníka (sms_souhlasy). Ruční zpráva z chatu
-    // je servisní; na zprávu, kterou zákazník sám poslal, smí obsluha
-    // odpovědět i po odvolání (ne po STOP). Chyba ověření = neposílat.
+    // je servisní a potřebuje výslovný souhlas; bez něj (nebo po odvolání,
+    // ne po STOP) jen přímá odpověď na zprávu, kterou zákazník sám poslal
+    // za posledních 24 h. Chyba ověření = neposílat.
     const { data: smi, error: smiErr } = await svc.rpc("sms_smi_poslat", {
       p_service: serviceId, p_telefon: to, p_ucel: "servisni", p_odpoved: true,
     });
@@ -190,8 +191,14 @@ serve(async (req) => {
       return new Response(JSON.stringify({ error: "Zprávu teď nejde odeslat: nepodařilo se ověřit souhlas zákazníka. Zkuste to prosím za chvíli." }), { status: 503, headers: jsonHeaders });
     }
     if ((smi as { smi?: boolean }).smi !== true) {
+      const duvod = (smi as { duvod?: string }).duvod === "bez_souhlasu" ? "bez_souhlasu" : "odvolano";
       return new Response(
-        JSON.stringify({ error: "Zákazník servisní SMS odvolal. Zprávu lze poslat jen jako odpověď na jeho vlastní zprávu (do 24 h), po STOP vůbec.", code: "odvolano" }),
+        JSON.stringify({
+          error: duvod === "bez_souhlasu"
+            ? "Zákazník nemá zaznamenaný souhlas se servisními SMS. Zaznamenejte ho (příjem zakázky, karta zákazníka) nebo odpovídejte jen na jeho vlastní zprávu do 24 h."
+            : "Zákazník servisní SMS odvolal. Zprávu lze poslat jen jako odpověď na jeho vlastní zprávu (do 24 h), po STOP vůbec.",
+          code: duvod,
+        }),
         { status: 409, headers: jsonHeaders },
       );
     }

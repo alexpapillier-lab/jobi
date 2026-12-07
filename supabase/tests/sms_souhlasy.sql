@@ -56,8 +56,9 @@ insert into public.tickets (id, service_id, customer_phone) values
   ('b1000000-0000-0000-0000-0000000000f1', 'b1000000-0000-0000-0000-000000000001', '+420602000001');
 set client_min_messages = notice;
 
--- ── 1. Bez evidence: servisní ano, recenze a marketing ne (žádné fiktivní souhlasy)
-select testy.rovno(true, (public.sms_smi_poslat('a1000000-0000-0000-0000-000000000001', '+420602000001', 'servisni') ->> 'smi')::boolean, '1 servisní bez evidence smí');
+-- ── 1. Bez evidence nic: ani servisní (předchozí výslovný souhlas), žádné fiktivní souhlasy
+select testy.rovno('bez_souhlasu', public.sms_smi_poslat('a1000000-0000-0000-0000-000000000001', '+420602000001', 'servisni') ->> 'duvod', '1 servisní bez souhlasu ne');
+select testy.rovno('bez_souhlasu', public.sms_smi_poslat('a1000000-0000-0000-0000-000000000001', '+420602000001', 'servisni', true) ->> 'duvod', '1 ani ruční zpráva bez podnětu zákazníka');
 select testy.rovno('bez_souhlasu', public.sms_smi_poslat('a1000000-0000-0000-0000-000000000001', '+420602000001', 'recenze') ->> 'duvod', '1 recenze bez souhlasu ne');
 select testy.rovno('bez_souhlasu', public.sms_smi_poslat('a1000000-0000-0000-0000-000000000001', '+420602000001', 'marketing') ->> 'duvod', '1 marketing bez souhlasu ne');
 select testy.rovno(0::bigint, (select count(*) from public.sms_souhlasy), '1 migrace nic nevytvořila');
@@ -117,6 +118,40 @@ select id, 'inbound', 'Dobrý den, je hotovo?', now() + interval '1 second' from
  where service_id = 'a1000000-0000-0000-0000-000000000001' and customer_phone = '+420602000001';
 select testy.rovno('odpoved_zakaznikovi', public.sms_smi_poslat('a1000000-0000-0000-0000-000000000001', '+420602000001', 'servisni', true) ->> 'vyjimka', '4 ruční odpověď na zprávu zákazníka smí');
 select testy.rovno('odvolano', public.sms_smi_poslat('a1000000-0000-0000-0000-000000000001', '+420602000001', 'servisni', false) ->> 'duvod', '4 automatizace ani tak ne');
+select testy.rovno('odvolano', public.sms_smi_poslat('a1000000-0000-0000-0000-000000000001', '+420602000001', 'recenze', true) ->> 'duvod', '4 výjimka neplatí pro recenze');
+select testy.rovno('odvolano', public.sms_smi_poslat('a1000000-0000-0000-0000-000000000001', '+420602000001', 'marketing', true) ->> 'duvod', '4 výjimka neplatí pro marketing');
+
+-- ── 5. Zákazník bez jakéhokoli záznamu napíše sám: jen ruční odpověď, nic víc
+insert into public.sms_conversations (service_id, customer_phone) values ('a1000000-0000-0000-0000-000000000001', '+420602000009');
+insert into public.sms_messages (conversation_id, direction, body, sent_at)
+select id, 'inbound', 'Dotaz', now() from public.sms_conversations
+ where service_id = 'a1000000-0000-0000-0000-000000000001' and customer_phone = '+420602000009';
+select testy.rovno('odpoved_zakaznikovi', public.sms_smi_poslat('a1000000-0000-0000-0000-000000000001', '+420602000009', 'servisni', true) ->> 'vyjimka', '5 ruční odpověď bez evidence smí');
+select testy.rovno('bez_souhlasu', public.sms_smi_poslat('a1000000-0000-0000-0000-000000000001', '+420602000009', 'servisni', false) ->> 'duvod', '5 automatizace bez souhlasu ne');
+select testy.rovno('bez_souhlasu', public.sms_smi_poslat('a1000000-0000-0000-0000-000000000001', '+420602000009', 'recenze', true) ->> 'duvod', '5 recenze bez souhlasu ne');
+select testy.rovno(0::bigint, (select count(*) from public.sms_souhlasy where customer_phone = '+420602000009'), '5 výjimka nezapsala souhlas');
+
+-- ── 6. Pozastavený člen a vypnutý servis: nic nečtou ani nezapíší; server (STOP/START, historie) dál
+update public.service_memberships set pozastaveno = true
+ where service_id = 'a1000000-0000-0000-0000-000000000001' and user_id = '00000000-0000-0000-0000-0000000000a1';
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', true), set_config('request.jwt.claim.role', 'authenticated', true);
+set local role authenticated;
+select testy.rovno(0::bigint, (select count(*) from public.sms_souhlasy), '6 pozastavený člen nevidí souhlasy');
+select testy.ma_selhat($$select public.sms_souhlasy_stav('a1000000-0000-0000-0000-000000000001', '+420602000001')$$, 'pozastavené', '6 pozastavený nečte stav');
+select testy.ma_selhat($$select public.sms_souhlas_zapis('a1000000-0000-0000-0000-000000000001', '+420602000001', 'marketing', false, 'karta_zakaznika')$$, 'pozastavené', '6 pozastavený nezapíše');
+reset role;
+select set_config('request.jwt.claim.role', 'service_role', true);
+update public.service_memberships set pozastaveno = false
+ where service_id = 'a1000000-0000-0000-0000-000000000001' and user_id = '00000000-0000-0000-0000-0000000000a1';
+update public.services set active = false where id = 'a1000000-0000-0000-0000-000000000001';
+select set_config('request.jwt.claim.role', 'authenticated', true);
+set local role authenticated;
+select testy.rovno(0::bigint, (select count(*) from public.sms_souhlasy), '6 člen vypnutého servisu nevidí souhlasy');
+select testy.ma_selhat($$select public.sms_souhlasy_stav('a1000000-0000-0000-0000-000000000001', '+420602000001')$$, 'vypnutý', '6 vypnutý servis nečte stav');
+reset role;
+select set_config('request.jwt.claim.role', 'service_role', true);
+select public.sms_prijmi('SMSOUHLAS6', '+420700000101', '+420602000001', 'STOP');
+select testy.rovno(true, (select count(*) from public.sms_souhlasy where service_id = 'a1000000-0000-0000-0000-000000000001') > 0, '6 historie zůstává');
 
 rollback;
 \echo 'sms_souhlasy: vše prošlo'

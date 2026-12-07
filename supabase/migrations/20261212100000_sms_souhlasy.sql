@@ -48,7 +48,9 @@ grant all on public.sms_souhlasy to service_role;
 drop policy if exists sms_souhlasy_cteni on public.sms_souhlasy;
 create policy sms_souhlasy_cteni on public.sms_souhlasy for select to authenticated
   using (exists (select 1 from public.service_memberships m
-                  where m.service_id = sms_souhlasy.service_id and m.user_id = auth.uid()));
+                  where m.service_id = sms_souhlasy.service_id and m.user_id = auth.uid())
+         -- Vypnutý servis a pozastavený člen nevidí nic (jako tickets, invoices).
+         and not (service_id = any ((select public.vypnute_servisy())::uuid[])));
 
 -- Kniha událostí se nepřepisuje (mazání jen kaskádou se servisem).
 create or replace function public._sms_souhlasy_bez_zmen()
@@ -77,6 +79,9 @@ begin
     raise exception 'Telefon musí být v mezinárodním tvaru (+420…).' using errcode = '22023';
   end if;
   if not v_server then
+    if p_service = any (public.vypnute_servisy()::uuid[]) then
+      raise exception 'Servis je vypnutý nebo je vaše členství pozastavené.' using errcode = '42501';
+    end if;
     if not (public.has_capability(p_service, auth.uid(), 'can_manage_customers')
             or public.has_capability(p_service, auth.uid(), 'can_manage_tickets_basic')) then
       raise exception 'Nemáte oprávnění spravovat souhlasy zákazníků.' using errcode = '42501';
@@ -115,6 +120,9 @@ begin
        select 1 from public.service_memberships m where m.service_id = p_service and m.user_id = auth.uid()) then
     raise exception 'Nejste členem servisu.' using errcode = '42501';
   end if;
+  if coalesce(auth.role(), '') <> 'service_role' and p_service = any (public.vypnute_servisy()::uuid[]) then
+    raise exception 'Servis je vypnutý nebo je vaše členství pozastavené.' using errcode = '42501';
+  end if;
   return jsonb_build_object(
     'aktualni', coalesce((
       select jsonb_object_agg(druh, jsonb_build_object('udelen', udelen, 'at', created_at, 'zpusob', zpusob))
@@ -151,17 +159,23 @@ begin
    where service_id = p_service and customer_phone = p_telefon and druh = 'servisni'
    order by poradi desc limit 1;
 
+  -- Servisní SMS jen s předchozím výslovným souhlasem (Twilio: i informační
+  -- zprávy). Bez záznamu = bez souhlasu; existujícím zákazníkům se nic
+  -- nedomýšlí. Jediná výjimka: RUČNÍ přímá odpověď obsluhy na zprávu, kterou
+  -- zákazník sám poslal za posledních 24 h (a po posledním odvolání) – nikdy
+  -- automatizace, recenze ani marketing (p_odpoved posílá jen ruční chat a
+  -- platí jen pro účel servisni). Po STOP ani to.
   if p_ucel = 'servisni' then
-    if v_servisni.id is null or v_servisni.udelen then
+    if v_servisni.id is not null and v_servisni.udelen then
       return jsonb_build_object('smi', true);
     end if;
-    if p_odpoved and v_servisni.zpusob <> 'sms_stop' and exists (
+    if p_odpoved and coalesce(v_servisni.zpusob, '') <> 'sms_stop' and exists (
          select 1 from public.sms_messages m join public.sms_conversations c on c.id = m.conversation_id
           where c.service_id = p_service and c.customer_phone = p_telefon and m.direction = 'inbound'
             and m.sent_at > greatest(v_servisni.created_at, now() - interval '24 hours')) then
       return jsonb_build_object('smi', true, 'vyjimka', 'odpoved_zakaznikovi');
     end if;
-    return jsonb_build_object('smi', false, 'duvod', 'odvolano');
+    return jsonb_build_object('smi', false, 'duvod', case when v_servisni.id is null then 'bez_souhlasu' else 'odvolano' end);
   end if;
 
   -- Recenze a marketing: jen s výslovným platným souhlasem a bez odvolaných servisních.

@@ -99,7 +99,7 @@ async function jedenPruchod(browser: Browser): Promise<Pruchod> {
     // Otevření detailu první zakázky.
     await znacka(page);
     await prvniRadek.click();
-    await page.getByRole("button", { name: /Upravit/ }).first().waitFor({ state: "visible", timeout: 60_000 });
+    await page.locator('[data-tour="detail-upravit"]').first().waitFor({ state: "visible", timeout: 60_000 });
     const tDetail = await odZnacky(page);
 
     return { prvniRadek: tPrvni, celySeznam: tCely, uhoz, detail: tDetail, dotazu: sit.pocet, kB: sit.kB, zakazek: Number(vse) || 0 };

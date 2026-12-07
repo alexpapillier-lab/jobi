@@ -6,6 +6,7 @@ import { type TicketCardData, computeFinalPrice, korunami } from "./types";
 import { WrenchIcon } from "./icons";
 import { TicketCode, TicketCustomer, TicketDate, TicketDevice, TicketStitky } from "./fields";
 import { seraditSkupinu, useTahRadku, type RucniPoradiSkupin } from "./RucniPoradi";
+import { DalsiVeSkupine, useLimitSkupin } from "./limitSkupin";
 import { promenneOvladani, promenneRadku, stylStavu, type StylStavu, type ZvyrazneniStavu } from "../../lib/zvyrazneniStavu";
 
 export type ClaimLike = {
@@ -262,6 +263,7 @@ export function CombinedStatusGrouped({
   rucniPoradi,
 }: Props) {
   const obal = useTahRadku(rucniPoradi);
+  const { limit, pridej } = useLimitSkupin();
   const groups = useMemo(() => {
     const items: Item[] = [
       ...tickets.map((t) => ({ type: "ticket" as const, data: t })),
@@ -309,6 +311,9 @@ export function CombinedStatusGrouped({
       {groups.map(({ status, items: groupItems }) => {
         const color = status.bg || "var(--muted)";
         const stav = stylStavu(status.bg, zvyrazneni, status.isFinal);
+        // Jednou za skupinu – dřív se seznam id skládal znovu u každé karty (n²).
+        const ids = groupItems.map((x) => x.data.id);
+        const videt = groupItems.slice(0, limit(status.key));
         return (
           <div key={status.key}>
             <div style={{
@@ -333,7 +338,7 @@ export function CombinedStatusGrouped({
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingLeft: 6, borderLeft: `3px solid ${color}25` }}>
-              {groupItems.map((it, index) => obal(status.key, groupItems.map((x) => x.data.id), index,
+              {videt.map((it, index) => obal(status.key, ids, index,
                 it.type === "ticket" ? (
                   <TicketRow
                     key={`t-${it.data.id}`}
@@ -357,6 +362,7 @@ export function CombinedStatusGrouped({
                   />
                 )
               ))}
+              <DalsiVeSkupine zobrazeno={videt.length} celkem={groupItems.length} onDalsi={() => pridej(status.key)} />
             </div>
           </div>
         );
