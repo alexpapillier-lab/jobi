@@ -4,6 +4,11 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { podnetyZHlidace, type SelhaniKontroly } from "../_shared/hlidac.ts";
 import { resendFetch } from "../_shared/resend.ts";
 
+// Klient bez vygenerovaného schématu: ReturnType<typeof createClient> se
+// s ním v novějších typech supabase-js neshoduje a rpc pak vrací never).
+// deno-lint-ignore no-explicit-any
+type Klient = ReturnType<typeof createClient<any>>;
+
 /**
  * Hlídač provozu. Jednou za hodinu se podívá, jestli se něco neděje, a když
  * ano, pošle e-mail. Volá ho pg_cron přes `public.alerts_tick()` se sdíleným
@@ -50,7 +55,7 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const svc = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const svc: Klient = createClient<any>(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
   try {
     const body = await req.json().catch(() => ({} as Record<string, unknown>));
@@ -125,7 +130,7 @@ serve(async (req) => {
 async function overitPristup(
   req: Request,
   body: Record<string, unknown>,
-  svc: ReturnType<typeof createClient>,
+  svc: Klient,
   supabaseUrl: string,
 ): Promise<boolean> {
   const secret = typeof body.secret === "string" ? body.secret : "";
@@ -156,7 +161,7 @@ async function overitPristup(
 
 /** Co se za poslední okno stalo a stojí za e-mail. */
 async function zjistitPodnety(
-  svc: ReturnType<typeof createClient>,
+  svc: Klient,
   od: string,
   oknoMinut: number,
 ): Promise<Podnet[]> {
@@ -251,7 +256,7 @@ function shrnout(radky: { code: string; message: string | null; app_version: str
     .map(([code, z]) => `${z.n}× ${code}${z.verze ? ` (verze ${z.verze})` : ""}${z.ukazka ? ` – ${z.ukazka}` : ""}`);
 }
 
-async function bylUzPoslan(svc: ReturnType<typeof createClient>, druh: string): Promise<boolean> {
+async function bylUzPoslan(svc: Klient, druh: string): Promise<boolean> {
   const od = new Date(Date.now() - TICHO_HODIN * 3600_000).toISOString();
   const { data } = await svc
     .from("alert_events")
@@ -263,7 +268,7 @@ async function bylUzPoslan(svc: ReturnType<typeof createClient>, druh: string): 
 }
 
 /** Komu psát: secret ALERT_EMAIL, jinak e-mail root ownera. */
-async function adresat(svc: ReturnType<typeof createClient>): Promise<string | null> {
+async function adresat(svc: Klient): Promise<string | null> {
   const zSecrets = Deno.env.get("ALERT_EMAIL")?.trim();
   if (zSecrets) return zSecrets;
   const rootOwnerId = Deno.env.get("ROOT_OWNER_ID")?.trim();
