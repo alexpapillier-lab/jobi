@@ -29,6 +29,11 @@ begin
   ) then
     raise exception 'Obor může přidat jen vlastník nebo správce servisu.' using errcode = '42501';
   end if;
+  -- SECURITY DEFINER obchází RLS: pozastavený člen ani vlastník vypnutého
+  -- servisu nesmí nastavení číst ani měnit (stejně jako politiky).
+  if p_service_id = any ((select public.vypnute_servisy())::uuid[]) then
+    raise exception 'Servis je vypnutý nebo je vaše členství pozastavené.' using errcode = '42501';
+  end if;
   return query
     select coalesce(ss.config, '{}'::jsonb),
            md5(coalesce(ss.config, '{}'::jsonb)::text),
@@ -64,6 +69,11 @@ begin
     where m.service_id = p_service_id and m.user_id = auth.uid() and m.role in ('owner', 'admin')
   ) then
     raise exception 'Obor může přidat jen vlastník nebo správce servisu.' using errcode = '42501';
+  end if;
+  -- SECURITY DEFINER obchází RLS: pozastavený člen ani vlastník vypnutého
+  -- servisu nesmí nastavení číst ani měnit (stejně jako politiky).
+  if p_service_id = any ((select public.vypnute_servisy())::uuid[]) then
+    raise exception 'Servis je vypnutý nebo je vaše členství pozastavené.' using errcode = '42501';
   end if;
 
   p_patch := coalesce(p_patch, '{}'::jsonb);

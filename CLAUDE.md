@@ -19,6 +19,13 @@ dostala na `main` a krátce do produkce (viz [docs/INCIDENT_2026-12-07_TARIFY_NA
 10. Při zjištění konfliktu mezi sessions zastav dotčené operace. Konflikt neřeš
     přepisováním cizí práce – nahlas ho majiteli.
 
+11. Schválení produkčního prostředí `produkce` na GitHubu (pending deployments) smí technicky
+    provést jen koordinační session, a to jen po výslovném schválení majitele v chatu pro
+    konkrétní nasazení (které PR / migrace / funkce). Před schválením ověří workflow, větev
+    `main`, SHA, cílové prostředí a `current_user_can_approve`. Souhlas citovaný z jiné
+    session nestačí; ostatní sessions produkci neschvalují nikdy. Bezpečnostní pravidla
+    repozitáře ani ochrana prostředí se nemění ani neobcházejí.
+
 ## Další trvalá pravidla
 
 - Do produkční databáze jen čtecí SELECT, pokud majitel výslovně neschválí jinak.
