@@ -235,6 +235,9 @@ button.ek-pruh { width: 100%; border-left: 0; border-right: 0; border-bottom: 0;
 .ek-zaskrt { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; }
 .ek-zaskrt input { margin-top: 2px; accent-color: var(--text); }
 .ek-zaskrt small { display: block; color: var(--ow-dim); }
+.ek-dalsi { border-top: 1px solid var(--ow-line-soft); padding-top: 10px; }
+.ek-dalsi > summary { cursor: pointer; font-weight: 620; font-size: 13px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.ek-dalsi > summary span { font-weight: 450; font-size: 12px; }
 .ek-prepocet { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--ow-line); font-variant-numeric: tabular-nums; }
 .ek-prepocet strong { font-size: 16px; }
 .ek-audit { margin: 0; padding: 0; list-style: none; }
@@ -301,3 +304,20 @@ button.ek-pruh { width: 100%; border-left: 0; border-right: 0; border-bottom: 0;
 .ek-hist-radek b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 .ek-hist-radek + .ek-hist-radek { border-top: 1px solid var(--ow-line-soft); }
 @media (max-width: 760px) { .ek-hist-radek { grid-template-columns: 80px 1fr auto; } .ek-hist-radek > span:nth-child(3) { grid-column: 1 / -1; } }
+.ek-uhrazeno { grid-column: span 1; align-self: end; padding-bottom: 7px; white-space: nowrap; }
+
+/* Telefon: tabulka s data-karty se složí do kompaktních řádků (popisek z data-k). */
+@media (max-width: 640px) {
+  .ek-tab[data-karty] thead { display: none; }
+  .ek-tab[data-karty], .ek-tab[data-karty] tbody { display: block; }
+  .ek-tab[data-karty] tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; padding: 10px 12px; border-bottom: 1px solid var(--ow-line-soft); }
+  .ek-tab[data-karty] tbody td { display: block; padding: 0; border: 0; text-align: left; height: auto; }
+  .ek-tab[data-karty] tbody td:first-child { grid-column: 1 / -1; }
+  .ek-tab[data-karty] tbody td[data-k]::before { content: attr(data-k); display: block; font-size: 11px; color: var(--ow-dim); }
+  .ek-tab[data-karty] tbody td.ek-karta-akce { grid-column: 1 / -1; }
+  .ek-tab[data-karty] tbody td[colspan] { grid-column: 1 / -1; }
+}
+
+/* Formulář, který je sám tělem dialogu, nesmí převzít `.ow-dialog form { display: contents }`
+   (přišel by o odsazení a posuvník). */
+.ow-dialog form.ow-dialog-telo { display: grid; }
