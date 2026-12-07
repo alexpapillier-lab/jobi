@@ -62,8 +62,11 @@ export function normalizujSablony(raw: unknown): SablonaKontroly[] {
  * Šablona pro zařízení podle názvu. Vyhraje první, jejíž klíčové slovo je v
  * názvu; jinak obecná (bez klíčových slov), jinak první v pořadí.
  */
-export function vyberSablonu(sablony: SablonaKontroly[], nazevZarizeni?: string | null): SablonaKontroly | undefined {
+export function vyberSablonu(sablony: SablonaKontroly[], nazevZarizeni?: string | null, preferovanaId?: string | null): SablonaKontroly | undefined {
   if (sablony.length === 0) return undefined;
+  // Typ zařízení (config.typyZarizeni[].kontrolaId) má přednost před slovy v názvu.
+  const podleTypu = preferovanaId ? sablony.find((s) => s.id === preferovanaId) : undefined;
+  if (podleTypu) return podleTypu;
   const nazev = (nazevZarizeni ?? "").toLowerCase();
   if (nazev) {
     // Celé slovo, ne podřetězec – „hp“ nesmí chytit „Techphone“.

@@ -204,7 +204,9 @@ export function useFiltrSeznamu({
           (t.deviceLabel ?? "").toLowerCase().includes(q) ||
           (t.serialOrImei ?? "").toLowerCase().includes(q) ||
           (t.issueShort ?? "").toLowerCase().includes(q) ||
-          (t.externalId ?? "").toLowerCase().includes(q)
+          (t.externalId ?? "").toLowerCase().includes(q) ||
+          // Vlastní pole zařízení (číslo rámu, SN baterie…) – bez citlivých, ty databáze do textu nedává.
+          (t.deviceFieldsHledani ?? "").toLowerCase().includes(q)
         );
       });
     // V Termínech nejdřívější termín nahoře – to, co hoří nejvíc, je první.

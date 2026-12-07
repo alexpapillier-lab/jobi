@@ -8,6 +8,8 @@
  * zakázky drží kontejner a přicházejí jako props. Okno je vždy namontované
  * (jen se skrývá), takže rozepsané údaje přežijí zavření.
  */
+import type { TypZarizeni } from "../../../supabase/functions/_shared/obory";
+import type { DeviceOptions } from "../../lib/deviceOptions";
 import type React from "react";
 import { VyberFirmy } from "../../components/orders/VyberFirmy";
 import type { Firma } from "../../lib/firmy";
@@ -37,6 +39,10 @@ import { border, borderError, card, fieldLabel, fieldHint, fieldMuted, subHeadin
 import { NovaZakazkaZarizeni } from "./NovaZakazkaZarizeni";
 
 type Props = {
+  /** Typy zařízení a jejich pole (config.typyZarizeni). */
+  typyZarizeni: TypZarizeni[];
+  /** Nabídka stavu zařízení a příslušenství servisu (config.deviceOptions). */
+  moznostiZarizeni: DeviceOptions;
   isNewOpen: boolean;
   setIsNewOpen: React.Dispatch<React.SetStateAction<boolean>>;
   newDraft: NewOrderDraft;
@@ -114,6 +120,8 @@ type Props = {
 };
 
 export function NovaZakazkaPanel({
+  typyZarizeni,
+  moznostiZarizeni,
   isNewOpen,
   setIsNewOpen,
   newDraft,
@@ -623,6 +631,8 @@ export function NovaZakazkaPanel({
         newOrderDeviceMoreOpen={newOrderDeviceMoreOpen}
         setNewOrderDeviceMoreOpen={setNewOrderDeviceMoreOpen}
         cloudTickets={cloudTickets}
+        typyZarizeni={typyZarizeni}
+        moznostiZarizeni={moznostiZarizeni}
       />
 
       {/* ===== NÁHRADNÍ ZAŘÍZENÍ – zápůjčka už při příjmu, smlouva se vytiskne po založení ===== */}
