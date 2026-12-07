@@ -5,12 +5,13 @@
  *
  * Tvar: #/<sekce>[/<část>][/<záložka>][?klíč=hodnota&…]
  */
-export const SEKCE = ["prehled", "servisy", "analytika", "penize", "provoz", "nastaveni"] as const;
+export const SEKCE = ["prehled", "servisy", "obchod", "analytika", "penize", "provoz", "nastaveni"] as const;
 export type Sekce = (typeof SEKCE)[number];
 
 export const NAZEV_SEKCE: Record<Sekce, string> = {
   prehled: "Přehled",
   servisy: "Servisy",
+  obchod: "Obchod",
   analytika: "Analytika",
   penize: "Peníze",
   provoz: "Provoz",
@@ -21,6 +22,13 @@ export const NAZEV_SEKCE: Record<Sekce, string> = {
 export const CASTI: Record<Sekce, readonly { id: string; nazev: string }[]> = {
   prehled: [],
   servisy: [],
+  // Customer CRM (src/admin/crm/): zájemci a pipeline, interní úkoly, příležitosti, audit změn.
+  obchod: [
+    { id: "zajemci", nazev: "Zájemci" },
+    { id: "ukoly", nazev: "Úkoly" },
+    { id: "prilezitosti", nazev: "Příležitosti" },
+    { id: "audit", nazev: "Audit změn" },
+  ],
   analytika: [
     { id: "live", nazev: "Jobi Live" },
     { id: "adopce", nazev: "Využití funkcí" },

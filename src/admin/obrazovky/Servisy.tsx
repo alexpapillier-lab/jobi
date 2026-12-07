@@ -11,6 +11,7 @@ import { Ikona, Nabidka, Neni, Prazdno, Skelet, Stav, TRI_TECKY } from "../ui";
 import { signalySeznamu, type Signal } from "../analytika/signaly";
 import { useZapisPlatby } from "../finance/kontext";
 import { ulozSeznam } from "../seznamServisu";
+import { UlozenePohledy } from "../crm/UlozenePohledy";
 
 type Sloupec = "obchod" | "pozornost" | "cena" | "platba" | "aktivita" | "zakazky" | "clenu" | "chyby";
 const SLOUPCE: { id: Sloupec; nazev: string; vpravo?: boolean }[] = [
@@ -107,6 +108,7 @@ export function Servisy({ cesta, souhrny, data }: { cesta: Cesta; souhrny: Souhr
         <input ref={pole} className="ow-input" type="search" value={dotaz} onChange={(e) => nastavParametry(cesta, { q: e.target.value, strana: null })} placeholder="Hledat název nebo ID…  /" aria-label="Hledat servis" />
         {data.zakazky && !data.zakazky.uplne && <span className="ow-dim" title="Zakázek za 60 dní je víc, než prohlížeč načte najednou. Počty se proto neukazují vůbec – dolní odhad by vypadal jako pokles. Řeší to serverová agregace (docs/OWNER_2.md).">Aktivita: nutná serverová agregace</span>}
         <span className="ow-lista-pocet">{prvni ? "" : dotaz.trim() ? `${nalezene.length} nalezeno` : `${nalezene.length} servisů`}</span>
+        <UlozenePohledy oblast="servisy" cesta={cesta} sloupce={{ skryte: [...skryte], nastav: (x) => { setSkryte(new Set(x as Sloupec[])); try { localStorage.setItem(KLIC_SLOUPCU, JSON.stringify(x)); } catch { /* úložiště nedostupné */ } } }} />
         <span className="ow-sloupce-volba"><Nabidka popis="Sloupce" nechOtevrene tlacitko="Sloupce">
           {SLOUPCE.map((s) => (
             <label key={s.id} className="ow-menu-polozka"><input type="checkbox" checked={vidim(s.id)} onChange={() => prepniSloupec(s.id)} />{s.nazev}</label>
