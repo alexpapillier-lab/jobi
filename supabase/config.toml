@@ -514,3 +514,6 @@ verify_jwt = false
 # otisk IP i celkový denní (rate_hits). Viz supabase/functions/kontakt-web.
 [functions.kontakt-web]
 verify_jwt = false
+
+[functions.email-odhlaseni]
+verify_jwt = false

@@ -18,6 +18,11 @@ export type NastaveniPripominek = {
   text: string;
   /** Předmět e-mailu. */
   predmet: string;
+  /**
+   * Časové pásmo servisu (IANA, např. Europe/Prague) – podle něj se počítá
+   * „dnes“ a okno 9–19 h. Uloží se z prohlížeče toho, kdo připomínky zapne.
+   */
+  casovaZona: string;
 };
 
 export const PRIPOMINKY_VYCHOZI: NastaveniPripominek = {
@@ -26,7 +31,20 @@ export const PRIPOMINKY_VYCHOZI: NastaveniPripominek = {
   kanal: "sms",
   text: "Dobrý den, od posledního servisu zařízení {{device_label}} uplynul zhruba rok. Rádi ho u nás znovu zkontrolujeme. {{service_name}}, {{service_phone}}",
   predmet: "Připomínka servisu – {{service_name}}",
+  casovaZona: "Europe/Prague",
 };
+
+/** Platné IANA pásmo, jinak výchozí Europe/Prague. */
+export function platnaZonaPripominek(z: unknown): string {
+  const t = typeof z === "string" ? z.trim() : "";
+  if (!t || t.length > 64) return PRIPOMINKY_VYCHOZI.casovaZona;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: t });
+    return t;
+  } catch {
+    return PRIPOMINKY_VYCHOZI.casovaZona;
+  }
+}
 
 export const MAX_DELKA_TEXTU = 640;
 export const INTERVALY_MESICU = [3, 6, 12, 24] as const;
@@ -41,6 +59,7 @@ export function nastaveniPripominek(config: Record<string, unknown> | null | und
     kanal: r.kanal === "email" ? "email" : "sms",
     text,
     predmet: typeof r.predmet === "string" && r.predmet.trim() ? r.predmet.trim().slice(0, 200) : PRIPOMINKY_VYCHOZI.predmet,
+    casovaZona: platnaZonaPripominek(r.casovaZona),
   };
 }
 
@@ -57,7 +76,7 @@ export function datumPoIntervalu(odIso: string, mesicu: number): string {
 }
 
 /** Dnešní datum v časové zóně servisu (YYYY-MM-DD). */
-export function mistniDatum(ted: Date, zona = "Europe/Prague"): string {
+export function mistniDatum(ted: Date, zona: string = PRIPOMINKY_VYCHOZI.casovaZona): string {
   try {
     return new Intl.DateTimeFormat("en-CA", { timeZone: zona, year: "numeric", month: "2-digit", day: "2-digit" }).format(ted);
   } catch {
@@ -83,3 +102,34 @@ export const NAZVY_STAVU: Record<StavPripominky, string> = {
   chyba: "Chyba",
   zruseno: "Zrušeno",
 };
+
+/** Normalizovaná e-mailová adresa pro evidenci souhlasů (malá písmena, bez mezer), jinak null. */
+export function emailProSouhlas(v: unknown): string | null {
+  const e = typeof v === "string" ? v.trim().toLowerCase() : "";
+  return e.length <= 254 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) ? e : null;
+}
+
+/** Patička marketingového e-mailu s odkazem na odhlášení. */
+export function patickaOdhlaseni(odkaz: string): string {
+  return `\n\n—\nTuto připomínku dostáváte, protože jste souhlasili se zasíláním obchodních sdělení. Odhlásit se můžete zde: ${odkaz}`;
+}
+
+/** Okno odeslání v místním čase servisu: od 9:00 do 19:00. */
+export const OKNO_PRIPOMINEK = { od: 9, do: 19 } as const;
+
+function mistniHodina(ted: Date, zona: string): number {
+  try {
+    const h = new Intl.DateTimeFormat("en-GB", { timeZone: zona, hour: "2-digit", hourCycle: "h23" }).format(ted);
+    return Number(h);
+  } catch {
+    return ted.getUTCHours();
+  }
+}
+
+/** Smí připomínka s datem `datum` odejít teď? V pásmu servisu: datum nastalo a je okno 9–19 h. */
+export function jeCasPripominky(datum: string, zona: string, ted: Date): boolean {
+  const z = platnaZonaPripominek(zona);
+  if (mistniDatum(ted, z) < datum) return false;
+  const h = mistniHodina(ted, z);
+  return h >= OKNO_PRIPOMINEK.od && h < OKNO_PRIPOMINEK.do;
+}

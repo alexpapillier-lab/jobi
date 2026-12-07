@@ -45,7 +45,7 @@ import {
   zacatekLimitu,
 } from "../_shared/recenze.ts";
 import { resendFetch } from "../_shared/resend.ts";
-import { mistniDatum, nastaveniPripominek, type NastaveniPripominek } from "../_shared/pripominky.ts";
+import { emailProSouhlas, jeCasPripominky, nastaveniPripominek, patickaOdhlaseni, type NastaveniPripominek } from "../_shared/pripominky.ts";
 import { zamceniServisu } from "../_shared/pristup.ts";
 import { zapisChybu } from "../_shared/chyby.ts";
 
@@ -607,8 +607,18 @@ async function actionEmail(
   bodyTpl: string,
   days: number,
   extraVars: Record<string, string> = {},
+  moznosti: {
+    /** Přesná adresa (ověřená proti souhlasu); jinak e-mail ze zakázky. */
+    komu?: string;
+    /** Text za tělem bez dosazování proměnných (odkaz na odhlášení). */
+    paticka?: string;
+    /** Další hlavičky e-mailu (List-Unsubscribe). */
+    hlavicky?: Record<string, string>;
+    /** Resend Idempotency-Key – opakovaný požadavek se stejným klíčem neodešle druhý e-mail. */
+    idempotencyKey?: string;
+  } = {},
 ): Promise<ActionOutcome> {
-  const to = strOrNull(ticket.customer_email);
+  const to = moznosti.komu ?? strOrNull(ticket.customer_email);
   if (!to || !to.includes("@")) return ["skipped", "Zákazník nemá e-mail"];
 
   const resendKey = Deno.env.get("RESEND_API_KEY")?.trim();
@@ -617,8 +627,9 @@ async function actionEmail(
 
   const vars = await buildVars(svc, ctx, ticket, days, `${subjectTpl}\n${bodyTpl}`, extraVars);
   const subject = substituteTemplate(subjectTpl, vars).trim() || `Zakázka ${vars.code}`.trim();
-  const text = substituteTemplate(bodyTpl, vars).trim();
-  if (!text) return ["skipped", "Prázdný text e-mailu po dosazení proměnných"];
+  const telo = substituteTemplate(bodyTpl, vars).trim();
+  if (!telo) return ["skipped", "Prázdný text e-mailu po dosazení proměnných"];
+  const text = telo + (moznosti.paticka ?? "");
 
   const html = [
     '<!DOCTYPE html><html><head><meta charset="utf-8"></head>',
@@ -632,11 +643,16 @@ async function actionEmail(
 
   const payload: Record<string, unknown> = { from: fromEmail, to: [to], subject, text, html };
   if (ctx.serviceEmail.includes("@")) payload.reply_to = ctx.serviceEmail;
+  if (moznosti.hlavicky) payload.headers = moznosti.hlavicky;
 
   try {
     const res = await resendFetch({
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${resendKey}` },
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${resendKey}`,
+        ...(moznosti.idempotencyKey ? { "Idempotency-Key": moznosti.idempotencyKey } : {}),
+      },
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
@@ -1304,8 +1320,13 @@ async function runSchedule(svc: SupabaseClient, ctxCache: Map<string, ServiceCtx
 
 // ---------------------------------------------------------------------------
 // Připomínky pravidelného servisu (E5, tabulka pripominky_servisu)
+//
+// Souhlas: evidence sms_souhlasy, druh marketing, zvlášť pro kanál a kontakt
+// (SMS = telefon, e-mail = adresa). Ověřuje se těsně před odesláním.
+// Odeslání nejvýš jednou: řádek se zamkne (odesila); chyba po předání
+// poskytovateli ani pád uprostřed se automaticky neopakuje.
 
-type PripominkaRow = { id: string; service_id: string; ticket_id: string; kanal: "sms" | "email"; text: string; pokusy: number };
+type PripominkaRow = { id: string; service_id: string; ticket_id: string; datum: string; kanal: "sms" | "email"; text: string; pokusy: number; odhlaseni_token: string };
 
 async function finishPripominka(svc: SupabaseClient, id: string, stav: string, detail: string | null, extra: Record<string, unknown> = {}): Promise<void> {
   const { error } = await svc
@@ -1313,6 +1334,23 @@ async function finishPripominka(svc: SupabaseClient, id: string, stav: string, d
     .update({ stav, detail: detail ? detail.slice(0, 2000) : null, updated_at: new Date().toISOString(), ...extra })
     .eq("id", id);
   if (error) console.error("[automations-run] pripominky_servisu update:", error.message);
+}
+
+/** Souhlas pro kanál a kontakt. „chyba“ = nepodařilo se ověřit, nic neodešlo (lze zopakovat). */
+async function souhlasPripominky(
+  svc: SupabaseClient,
+  serviceId: string,
+  kanal: "sms" | "email",
+  kontakt: string,
+): Promise<{ smi: true } | { smi: false; chyba?: boolean; duvod: string }> {
+  const { data, error } = kanal === "sms"
+    ? await svc.rpc("sms_smi_poslat", { p_service: serviceId, p_telefon: kontakt, p_ucel: "marketing", p_odpoved: false })
+    : await svc.rpc("email_smi_poslat", { p_service: serviceId, p_email: kontakt });
+  if (error || !data) return { smi: false, chyba: true, duvod: "Souhlas zákazníka se nepodařilo ověřit." };
+  if ((data as { smi?: boolean }).smi === true) return { smi: true };
+  const duvod = (data as { duvod?: string }).duvod;
+  const co = kanal === "sms" ? "SMS" : "e-maily";
+  return { smi: false, duvod: duvod === "bez_souhlasu" ? `Zákazník nemá souhlas s obchodními sděleními (${co}).` : `Zákazník souhlas s obchodními sděleními (${co}) odvolal.` };
 }
 
 async function processPripominka(
@@ -1324,36 +1362,57 @@ async function processPripominka(
   counters: Counters,
 ): Promise<void> {
   if (ctx.pozastaveno) {
-    await finishPripominka(svc, row.id, "preskoceno", `Automatizace pozastavené: ${ctx.pozastaveno}`);
+    await finishPripominka(svc, row.id, "preskoceno", `Automatizace pozastavené: ${ctx.pozastaveno}`, { claimed_at: null });
     counters.skipped += 1;
     return;
   }
   // loadTicket ukázku nevrací; smazaná zakázka = připomínka se ruší.
   const ticket = await loadTicket(svc, row.ticket_id);
   if (!ticket || ticket.service_id !== row.service_id || ticket.deleted_at) {
-    await finishPripominka(svc, row.id, "zruseno", "Zakázka byla smazána");
+    await finishPripominka(svc, row.id, "zruseno", "Zakázka byla smazána", { claimed_at: null });
     return;
   }
 
-  // Souhlas z evidence sms_souhlasy (druh marketing) – vede se k telefonu,
-  // takže i e-mail se bez telefonu se souhlasem neposílá. STOP a odvolání
-  // platí okamžitě. SMS ho ověří v actionSms (spolu s nárokem a balíčkem).
+  // Kontakt podle kanálu a souhlas právě k němu.
+  const kontakt = row.kanal === "sms"
+    ? (strOrNull(ticket.customer_phone) ? normalizeE164(String(ticket.customer_phone)) : null)
+    : emailProSouhlas(ticket.customer_email);
+  if (!kontakt) {
+    counters.skipped += 1;
+    await finishPripominka(svc, row.id, "preskoceno", row.kanal === "sms" ? "Zákazník nemá telefon." : "Zákazník nemá platný e-mail.", { claimed_at: null });
+    return;
+  }
+  const souhlas = await souhlasPripominky(svc, ctx.serviceId, row.kanal, kontakt);
+  if (!souhlas.smi) {
+    if (souhlas.chyba) {
+      // Nic neodešlo – bezpečné zkusit znovu za hodinu (nejvýš třikrát).
+      counters.errors += 1;
+      const pokusy = row.pokusy + 1;
+      await finishPripominka(svc, row.id, pokusy < MAX_SCHEDULE_ATTEMPTS ? "planovano" : "chyba", souhlas.duvod, { pokusy, claimed_at: now.toISOString() });
+      return;
+    }
+    counters.skipped += 1;
+    await finishPripominka(svc, row.id, "preskoceno", souhlas.duvod, { claimed_at: null });
+    return;
+  }
+
+  // Odeslání. actionSms souhlas, nárok na SMS i balíček ověří ještě jednou
+  // bezprostředně před předáním Twiliu.
   let outcome: ActionOutcome;
   if (row.kanal === "sms") {
     outcome = await actionSms(svc, ctx, ticket, row.text, 0, {}, "marketing");
   } else {
-    const telefon = strOrNull(ticket.customer_phone) ? normalizeE164(String(ticket.customer_phone)) : null;
-    if (!telefon) {
-      outcome = ["skipped", "Zákazník nemá telefon – souhlas s obchodními sděleními nejde ověřit."];
-    } else {
-      const { data: smi, error: smiErr } = await svc.rpc("sms_smi_poslat", { p_service: ctx.serviceId, p_telefon: telefon, p_ucel: "marketing", p_odpoved: false });
-      if (smiErr || !smi) outcome = ["error", "Souhlas zákazníka se nepodařilo ověřit."];
-      else if ((smi as { smi?: boolean }).smi !== true) {
-        outcome = ["skipped", (smi as { duvod?: string }).duvod === "bez_souhlasu"
-          ? "Zákazník nemá souhlas s obchodními sděleními."
-          : "Zákazník souhlas odvolal."];
-      } else outcome = await actionEmail(svc, ctx, ticket, nastaveni.predmet, row.text, 0);
-    }
+    const zaklad = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, "");
+    const odkaz = `${zaklad}/functions/v1/email-odhlaseni?t=${encodeURIComponent(row.odhlaseni_token)}`;
+    // Adresa se uloží před odesláním: odhlašovací odkaz musí fungovat, i kdyby
+    // zápis výsledku po odeslání selhal.
+    await svc.from("pripominky_servisu").update({ odeslano_na: kontakt }).eq("id", row.id);
+    outcome = await actionEmail(svc, ctx, ticket, nastaveni.predmet, row.text, 0, {}, {
+      komu: kontakt,
+      paticka: patickaOdhlaseni(odkaz),
+      hlavicky: { "List-Unsubscribe": `<${odkaz}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+      idempotencyKey: `pripominka-${row.id}`,
+    });
   }
 
   const [vysledek, detail] = outcome;
@@ -1363,10 +1422,10 @@ async function processPripominka(
     return;
   }
   if (vysledek === "error") {
+    // Po předání poskytovateli není jisté, že zpráva neodešla – bez
+    // automatického opakování (žádné dvojí odeslání), k ruční kontrole.
     counters.errors += 1;
-    const pokusy = row.pokusy + 1;
-    // Další pokus za hodinu (claimed_at drží odstup), nejvýš třikrát.
-    await finishPripominka(svc, row.id, pokusy < MAX_SCHEDULE_ATTEMPTS ? "planovano" : "chyba", detail, { pokusy, claimed_at: now.toISOString() });
+    await finishPripominka(svc, row.id, "chyba", detail, { pokusy: row.pokusy + 1, claimed_at: null });
     return;
   }
   counters.skipped += 1;
@@ -1374,9 +1433,11 @@ async function processPripominka(
 }
 
 async function runPripominky(svc: SupabaseClient, ctxCache: Map<string, ServiceCtx>, now: Date, counters: Counters): Promise<void> {
+  // Řádek zamčený déle než hodinu = funkce spadla uprostřed odesílání. Není
+  // jisté, jestli zpráva odešla, proto se znovu neposílá.
   const { error: staleErr } = await svc
     .from("pripominky_servisu")
-    .update({ stav: "planovano" })
+    .update({ stav: "chyba", detail: "Odesílání se přerušilo – zkontrolujte, zda zpráva odešla, a případně naplánujte znovu.", updated_at: now.toISOString() })
     .eq("stav", "odesila")
     .lt("claimed_at", new Date(now.getTime() - STALE_CLAIM_MS).toISOString());
   if (staleErr) {
@@ -1385,15 +1446,14 @@ async function runPripominky(svc: SupabaseClient, ctxCache: Map<string, ServiceC
     return;
   }
 
-  // Jen v denním okně (9–19 h), stejně jako žádost o recenzi.
-  const okno = platneOkno(RECENZE_VYCHOZI.oknoOd, RECENZE_VYCHOZI.oknoDo);
-  if (dalsiCasOdeslani(now, okno, RECENZE_VYCHOZI.casovaZona).getTime() > now.getTime()) return;
-
+  // Hrubý výběr podle UTC (+1 den kvůli pásmům napřed); přesný „dnes“
+  // a okno 9–19 h se hlídá podle pásma každého servisu zvlášť.
+  const zitraUtc = new Date(now.getTime() + 24 * 3600_000).toISOString().slice(0, 10);
   const { data, error } = await svc
     .from("pripominky_servisu")
-    .select("id, service_id, ticket_id, kanal, text, pokusy")
+    .select("id, service_id, ticket_id, datum, kanal, text, pokusy, odhlaseni_token")
     .eq("stav", "planovano")
-    .lte("datum", mistniDatum(now, RECENZE_VYCHOZI.casovaZona))
+    .lte("datum", zitraUtc)
     .or(`claimed_at.is.null,claimed_at.lt.${new Date(now.getTime() - SCHEDULE_RETRY_MS).toISOString()}`)
     .order("datum", { ascending: true })
     .limit(MAX_SCHEDULED_PER_TICK);
@@ -1413,7 +1473,9 @@ async function runPripominky(svc: SupabaseClient, ctxCache: Map<string, ServiceC
     }
     // Vypnuto: připomínka čeká, nic se neposílá ani nepřeskakuje.
     if (!nastaveni.zapnuto) continue;
+    if (!jeCasPripominky(row.datum, nastaveni.casovaZona, now)) continue;
 
+    // Zámek: jen když je řádek pořád naplánovaný (souběžný tik ho mohl vzít).
     const { data: claimed, error: claimErr } = await svc
       .from("pripominky_servisu")
       .update({ stav: "odesila", claimed_at: now.toISOString() })
@@ -1430,9 +1492,9 @@ async function runPripominky(svc: SupabaseClient, ctxCache: Map<string, ServiceC
       }
       await processPripominka(svc, row, ctx, nastaveni, now, counters);
     } catch (e) {
+      // Neočekávaná chyba: nevíme, v jaké fázi – bez opakování.
       counters.errors += 1;
-      const pokusy = row.pokusy + 1;
-      await finishPripominka(svc, row.id, pokusy < MAX_SCHEDULE_ATTEMPTS ? "planovano" : "chyba", errMsg(e), { pokusy, claimed_at: now.toISOString() });
+      await finishPripominka(svc, row.id, "chyba", errMsg(e), { pokusy: row.pokusy + 1, claimed_at: null });
     }
   }
 }

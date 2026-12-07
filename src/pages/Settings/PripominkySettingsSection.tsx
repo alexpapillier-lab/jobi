@@ -11,6 +11,7 @@ import {
   chybaData,
   mistniDatum,
   nastaveniPripominek,
+  platnaZonaPripominek,
   type NastaveniPripominek,
 } from "../../../supabase/functions/_shared/pripominky";
 
@@ -24,6 +25,9 @@ const stylPole: React.CSSProperties = {
   fontFamily: "inherit",
   boxSizing: "border-box",
 };
+/** Pásmo tohoto počítače – podle něj se počítá „dnes“ a okno 9–19 h servisu. */
+const zonaPocitace = () => platnaZonaPripominek(Intl.DateTimeFormat().resolvedOptions().timeZone);
+
 const datumCZ = (iso: string) => new Date(iso + (iso.length === 10 ? "T12:00:00" : "")).toLocaleDateString("cs-CZ");
 
 /**
@@ -56,6 +60,8 @@ export function PripominkySettingsSection({ activeServiceId, muzeMenit }: { acti
   const uloz = async (zmena: Partial<NastaveniPripominek>) => {
     if (!activeServiceId) return;
     const dalsi = { ...n, ...zmena };
+    // Při zapnutí se uloží pásmo počítače, ze kterého servis pracuje.
+    if (zmena.zapnuto === true && !("casovaZona" in zmena)) dalsi.casovaZona = zonaPocitace();
     setUkladam(true);
     const { error } = await mergeServiceConfig(activeServiceId, { pripominkyServisu: dalsi } as Record<string, unknown>);
     setUkladam(false);
@@ -65,7 +71,7 @@ export function PripominkySettingsSection({ activeServiceId, muzeMenit }: { acti
   };
 
   const zmenDatum = async (p: Pripominka, datum: string) => {
-    const chyba = chybaData(datum, mistniDatum(new Date()));
+    const chyba = chybaData(datum, mistniDatum(new Date(), n?.casovaZona));
     if (chyba) { showToast(chyba, "error"); return; }
     try {
       await ulozPripominku(p.ticket_id, datum, p.kanal, p.text);
@@ -90,7 +96,7 @@ export function PripominkySettingsSection({ activeServiceId, muzeMenit }: { acti
       <div style={{ fontWeight: 800, fontSize: 15 }}>Připomínky servisu</div>
       <div style={{ color: "var(--muted)", fontSize: 13, marginTop: 4, marginBottom: 12 }}>
         Připomeňte zákazníkovi pravidelný servis – prohlídku kola, předsezónní servis sekačky, odvápnění kávovaru. U zakázky naplánujete datum, připomínka odejde SMS nebo e-mailem mezi 9. a 19. hodinou.
-        Odejde jen zákazníkům se souhlasem s obchodními sděleními (marketing) v evidenci souhlasů; po STOP nebo odvolání nic.
+        Odejde jen se souhlasem s obchodními sděleními pro daný kanál a kontakt: SMS se souhlasem k telefonu, e-mail se souhlasem k e-mailové adrese. Po odvolání, STOP nebo odhlášení z e-mailů nic.
       </div>
 
       <label style={{ display: "inline-flex", gap: 8, alignItems: "center", fontSize: 13, fontWeight: 600, cursor: muzeMenit ? "pointer" : "default" }}>
@@ -135,6 +141,17 @@ export function PripominkySettingsSection({ activeServiceId, muzeMenit }: { acti
               )}
             </div>
           </label>
+          <div style={{ fontSize: 12, color: "var(--muted)" }}>
+            Časové pásmo servisu: <b style={{ color: "var(--text)" }}>{n.casovaZona}</b> – podle něj se počítá den odeslání a okno 9–19 h.
+            {muzeMenit && n.casovaZona !== zonaPocitace() && (
+              <>
+                {" "}
+                <button type="button" onClick={() => void uloz({ casovaZona: zonaPocitace() })} style={{ border: "none", background: "transparent", color: "var(--accent)", cursor: "pointer", padding: 0, fontSize: 12, fontFamily: "inherit" }}>
+                  Použít pásmo tohoto počítače ({zonaPocitace()})
+                </button>
+              </>
+            )}
+          </div>
           <label style={{ fontSize: 13 }}>
             <div style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", marginBottom: 4 }}>Předmět e-mailu</div>
             <input

@@ -31,3 +31,30 @@ describe("připomínky servisu", () => {
     expect(chybaData("nic", "2026-12-07")).toBeTruthy();
   });
 });
+
+describe("časová pásma servisů", () => {
+  it("datum a okno 9–19 h se počítají v pásmu servisu", async () => {
+    const { jeCasPripominky } = await import("../../supabase/functions/_shared/pripominky");
+    // 2026-12-07 08:30 UTC = 9:30 v Praze, 3:30 v New Yorku, 21:30 v Aucklandu.
+    const ted = new Date("2026-12-07T08:30:00Z");
+    expect(jeCasPripominky("2026-12-07", "Europe/Prague", ted)).toBe(true);
+    expect(jeCasPripominky("2026-12-07", "America/New_York", ted)).toBe(false);
+    expect(jeCasPripominky("2026-12-08", "Pacific/Auckland", ted)).toBe(false);
+    // Auckland má 8. 12. dopoledne, když je v UTC ještě 7. 12. večer.
+    expect(jeCasPripominky("2026-12-08", "Pacific/Auckland", new Date("2026-12-07T21:00:00Z"))).toBe(true);
+    // Zítřejší termín v Praze ještě ne.
+    expect(jeCasPripominky("2026-12-08", "Europe/Prague", ted)).toBe(false);
+  });
+
+  it("neplatné pásmo = Europe/Prague", async () => {
+    const { platnaZonaPripominek, nastaveniPripominek } = await import("../../supabase/functions/_shared/pripominky");
+    expect(platnaZonaPripominek("Mars/Olympus")).toBe("Europe/Prague");
+    expect(nastaveniPripominek({ pripominkyServisu: { casovaZona: "America/New_York" } }).casovaZona).toBe("America/New_York");
+  });
+
+  it("e-mail pro evidenci souhlasů", async () => {
+    const { emailProSouhlas } = await import("../../supabase/functions/_shared/pripominky");
+    expect(emailProSouhlas("  Jana@Example.CZ ")).toBe("jana@example.cz");
+    expect(emailProSouhlas("bez-zavinace")).toBeNull();
+  });
+});

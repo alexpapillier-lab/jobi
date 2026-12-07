@@ -292,6 +292,10 @@ export function DetailDalsiKarty({
           serviceId={activeServiceId}
           ticketId={detailedTicket.id}
           telefon={detailedTicket.customerPhone}
+          email={detailedTicket.customerEmail}
+          customerId={detailedTicket.customerId}
+          deviceLabel={detailedTicket.deviceLabel}
+          maSeriove={!!detailedTicket.serialOrImei?.trim()}
           ukazka={detailedTicket.ukazka}
           styl={{ ...card, marginTop: 16 }}
           nadpis={<SectionHeading icon={<ClockIcon size={16} />} barva="#0284c7">Příští servis</SectionHeading>}

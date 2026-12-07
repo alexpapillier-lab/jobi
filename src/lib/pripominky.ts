@@ -4,7 +4,7 @@
  */
 import { supabase } from "./supabaseClient";
 import { normalizeE164 } from "../../supabase/functions/_shared/sms";
-import type { KanalPripominky, StavPripominky } from "../../supabase/functions/_shared/pripominky";
+import { emailProSouhlas, type KanalPripominky, type StavPripominky } from "../../supabase/functions/_shared/pripominky";
 
 export type Pripominka = {
   id: string;
@@ -24,8 +24,12 @@ const db = () => supabase as any;
 
 const SLOUPCE = "id, ticket_id, datum, kanal, text, stav, detail, odeslano_at, updated_at";
 
-export async function ulozPripominku(ticketId: string, datum: string, kanal: KanalPripominky, text: string): Promise<string> {
-  const { data, error } = await db().rpc("pripominka_ulozit", { p_ticket_id: ticketId, p_datum: datum, p_kanal: kanal, p_text: text });
+/**
+ * Uloží připomínku. `nahradit` = id jiné čekající připomínky, kterou obsluha
+ * výslovně nahrazuje (totéž zařízení bez sériového čísla).
+ */
+export async function ulozPripominku(ticketId: string, datum: string, kanal: KanalPripominky, text: string, nahradit?: string | null): Promise<string> {
+  const { data, error } = await db().rpc("pripominka_ulozit", { p_ticket_id: ticketId, p_datum: datum, p_kanal: kanal, p_text: text, p_nahradit: nahradit ?? null });
   if (error) throw new Error(error.message || "Připomínku se nepodařilo uložit.");
   return String(data);
 }
@@ -59,13 +63,29 @@ export async function prehledPripominek(serviceId: string): Promise<{ nadchazeji
   return { nadchazejici: (a.data ?? []) as Pripominka[], vyrizene: (b.data ?? []) as Pripominka[] };
 }
 
+export type StavSouhlasu = "ano" | "ne" | "odvolano" | "bez_kontaktu";
+
 /**
- * Má zákazník souhlas s obchodními sděleními (evidence sms_souhlasy, druh
- * marketing)? Jen pro informaci v aplikaci – rozhoduje server při odeslání.
+ * Souhlas s obchodními sděleními pro KANÁL a KONTAKT připomínky (evidence
+ * sms_souhlasy): SMS podle telefonu, e-mail podle adresy. Souhlas jednoho
+ * kanálu neplatí pro druhý. Jen pro informaci – rozhoduje server před odesláním.
  */
-export async function souhlasSPripominkou(serviceId: string, telefon: string | null | undefined): Promise<"ano" | "ne" | "odvolano" | "bez_telefonu"> {
-  const e164 = telefon?.trim() ? normalizeE164(telefon) : null;
-  if (!e164 || !/^\+[0-9]{8,15}$/.test(e164)) return "bez_telefonu";
+export async function souhlasSPripominkou(
+  serviceId: string,
+  kanal: KanalPripominky,
+  kontakt: { telefon?: string | null; email?: string | null },
+): Promise<StavSouhlasu> {
+  if (kanal === "email") {
+    const email = emailProSouhlas(kontakt.email);
+    if (!email) return "bez_kontaktu";
+    const { data, error } = await db().rpc("email_souhlas_stav", { p_service: serviceId, p_email: email });
+    if (error) throw new Error(error.message);
+    const v = data as { udelen?: boolean } | null;
+    if (!v || v.udelen === undefined) return "ne";
+    return v.udelen ? "ano" : "odvolano";
+  }
+  const e164 = kontakt.telefon?.trim() ? normalizeE164(kontakt.telefon) : null;
+  if (!e164 || !/^\+[0-9]{8,15}$/.test(e164)) return "bez_kontaktu";
   const { data, error } = await db().rpc("sms_souhlasy_stav", { p_service: serviceId, p_telefon: e164 });
   if (error) throw new Error(error.message);
   const aktualni = (data as { aktualni?: Record<string, { udelen: boolean }> } | null)?.aktualni ?? {};
@@ -73,4 +93,46 @@ export async function souhlasSPripominkou(serviceId: string, telefon: string | n
   const m = aktualni.marketing;
   if (!m) return "ne";
   return m.udelen ? "ano" : "odvolano";
+}
+
+/** Znění souhlasu s marketingovými e-maily – ukáže se zákazníkovi a uloží do evidence. */
+export function zneniEmailSouhlasu(nazevServisu: string, email: string): string {
+  const s = nazevServisu.trim() || "servisu";
+  return `Souhlasím se zasíláním připomínek servisu a dalších obchodních sdělení od ${s} e-mailem na adresu ${email}. Souhlas mohu kdykoli odvolat odkazem v e-mailu.`;
+}
+
+/**
+ * Zaznamená souhlas s e-maily, který zákazník právě dal u této zakázky
+ * (doklad = zakázka). Nikdy se nedomýšlí ani nepředvyplňuje.
+ */
+export async function zaznamenejEmailSouhlas(serviceId: string, email: string, ticketId: string, zneni: string): Promise<void> {
+  const { error } = await db().rpc("email_souhlas_zapis", {
+    p_service: serviceId,
+    p_email: email,
+    p_udelen: true,
+    p_zpusob: "prijem_zakazky",
+    p_zneni: zneni,
+    p_doklad: { ticket_id: ticketId },
+  });
+  if (error) throw new Error(error.message || "Souhlas se nepodařilo uložit.");
+}
+
+/**
+ * Čekající připomínky téhož zákazníka se stejným názvem zařízení u jiných
+ * zakázek. Bez sériového čísla nejde poznat, jestli jde o totéž zařízení –
+ * obsluha rozhodne, nic se nepřepisuje samo.
+ */
+export async function podobnePripominky(serviceId: string, ticketId: string, customerId: string | null | undefined, deviceLabel: string | null | undefined): Promise<Pripominka[]> {
+  const nazev = (deviceLabel ?? "").trim();
+  if (!customerId || !nazev) return [];
+  const { data, error } = await db()
+    .from("pripominky_servisu")
+    .select(`${SLOUPCE}, tickets!inner(code, device_label, customer_name, customer_id)`)
+    .eq("service_id", serviceId)
+    .eq("stav", "planovano")
+    .neq("ticket_id", ticketId)
+    .eq("tickets.customer_id", customerId)
+    .ilike("tickets.device_label", nazev.replace(/[\\%_]/g, (z) => "\\" + z));
+  if (error) throw new Error(error.message);
+  return (data ?? []) as Pripominka[];
 }
