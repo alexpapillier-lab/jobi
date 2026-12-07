@@ -29,7 +29,7 @@
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { SMS_MAX_BODY_LENGTH, dokonciRezervaciSms, normalizeE164, odesliPresTwilio, rezervujSms, segmentu, textProSms, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
+import { dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, textProSms, vazbaProOdeslani, rozborSms, hlaskaPrilisDlouha, jePrvniZprava, HLASKA_ODHLASENO, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
 import { escapeHtml } from "../_shared/html.ts";
 import { castkaBezMeny, cenaZakazky, formatujCastku, naHalere } from "../_shared/penize.ts";
 import {
@@ -46,6 +46,7 @@ import {
 } from "../_shared/recenze.ts";
 import { resendFetch } from "../_shared/resend.ts";
 import { zamceniServisu } from "../_shared/pristup.ts";
+import { zapisChybu } from "../_shared/chyby.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -81,12 +82,15 @@ type Trigger =
   | { type: "ticket_issued"; after_hours: number; status_keys?: string[] };
 
 type Action =
-  | { type: "sms"; template: string }
+  | { type: "sms"; template: string; ucel?: "servisni" | "marketing" }
   | { type: "email"; subject: string; body: string }
   | { type: "set_status"; status_key: string }
   | { type: "add_fee"; name: string; amount: number; per_day?: boolean }
   | { type: "notify"; message: string }
   | { type: "review_request"; review_url: string; template: string; email_subject: string; email_body: string };
+
+/** Účel SMS pro komunikační preference (sms_souhlasy). */
+type UcelSms = "servisni" | "recenze" | "marketing";
 
 type Conditions = {
   skip_final?: boolean;
@@ -346,7 +350,12 @@ async function logRun(
 ): Promise<void> {
   if (result === "ok") counters.ran += 1;
   else if (result === "skipped") counters.skipped += 1;
-  else counters.errors += 1;
+  else {
+    counters.errors += 1;
+    // Podrobnosti (často s telefonem nebo e-mailem) zůstávají jen
+    // v automation_runs servisu; do error_logs jde jen to, že to selhalo.
+    await zapisChybu(svc, "automations-run", "akce", "Automatizace selhala (detail v historii automatizací servisu).", { serviceId: rule.service_id });
+  }
 
   const { error } = await svc.from("automation_runs").insert({
     rule_id: rule.id,
@@ -462,6 +471,7 @@ async function actionSms(
   template: string,
   days: number,
   extraVars: Record<string, string> = {},
+  ucel: UcelSms = "servisni",
 ): Promise<ActionOutcome> {
   const phoneRaw = strOrNull(ticket.customer_phone);
   if (!phoneRaw) return ["skipped", "Zákazník nemá telefon"];
@@ -477,13 +487,33 @@ async function actionSms(
   /* Text se posílá stejně jako z chatu: bez diakritiky a bez typografických
      znaků. Automatizace to dřív nedělala, takže česká zpráva letěla v UCS-2
      po 70 znacích – dvakrát dražší, než co ukazoval chat u téhož textu. */
-  const body = textProSms(substituteTemplate(template, vars)).trim().slice(0, SMS_MAX_BODY_LENGTH);
-  if (!body) return ["skipped", "Prázdná zpráva po dosazení proměnných"];
+  const text = textProSms(substituteTemplate(template, vars)).trim();
+  if (!text) return ["skipped", "Prázdná zpráva po dosazení proměnných"];
+
+  // Komunikační preference (sms_souhlasy): servisní SMS do odvolání,
+  // recenze a marketing jen s výslovným souhlasem. Chyba ověření = neposílat.
+  const telefon = normalizeE164(phoneRaw);
+  const { data: smi, error: smiErr } = await svc.rpc("sms_smi_poslat", {
+    p_service: ctx.serviceId, p_telefon: telefon, p_ucel: ucel, p_odpoved: false,
+  });
+  if (smiErr || !smi) return ["error", "Souhlas zákazníka se SMS se nepodařilo ověřit."];
+  if ((smi as { smi?: boolean }).smi !== true) {
+    const duvod = (smi as { duvod?: string }).duvod;
+    return ["skipped", duvod === "bez_souhlasu"
+      ? `Zákazník nemá souhlas se SMS (${ucel === "recenze" ? "žádost o recenzi" : ucel === "marketing" ? "marketing" : "servisní SMS"}).`
+      : "Zákazník SMS odvolal."];
+  }
+
+  // Identifikace servisu a STOP v první zprávě; segmenty a balíček se
+  // počítají z toho, co skutečně odejde. Text se nezkracuje.
+  const rozbor = rozborSms(text, ctx.serviceName, await jePrvniZprava(svc, ctx.serviceId, telefon));
+  if (rozbor.prilisDlouha) return ["error", `${hlaskaPrilisDlouha(rozbor)} Upravte šablonu automatizace.`];
+  const body = rozbor.text;
 
   /* Balíček SMS – atomická rezervace pod zámkem servisu, stejná jako
      v sms-send (souběžné odeslání z chatu a z automatizace strop
      nepřetáhne). Automatizace dřív posílaly úplně mimo strop. */
-  const potreba = segmentu(body);
+  const potreba = rozbor.segmentu;
   const rezervace = await rezervujSms(svc as unknown as SmsKlient & SmsRpc, ctx.serviceId, potreba, `auto:${crypto.randomUUID()}`, "automatizace");
   // Když se balíček nepodařilo ověřit, zpráva se neodesílá – běh skončí
   // jako chyba, ať je to v `automation_runs` vidět a dá se to zopakovat.
@@ -494,6 +524,14 @@ async function actionSms(
   const rezervaceId = rezervace.id;
 
   const to = normalizeE164(phoneRaw);
+
+  // Sdílené číslo: telefon s vazbou na jiný servis se nepřebírá (sms-send totéž).
+  const vazba = await vazbaProOdeslani(svc as unknown as SmsRpc, ctx.serviceId, ctx.twilioNumber, to);
+  const zamitnuti = odmitnutiVazbou(vazba);
+  if (zamitnuti) {
+    await dokonciRezervaciSms(svc, rezervaceId, "uvolneno", null, `Vazba čísla: ${zamitnuti.code}`);
+    return [zamitnuti.code === "chyba" ? "error" : "skipped", zamitnuti.error];
+  }
 
   // Konverzace – stejně jako sms-send, ať se zpráva ukáže v chatu.
   let conversationId: string | null = null;
@@ -522,6 +560,7 @@ async function actionSms(
       .single();
     if (convErr || !newConv) {
       await dokonciRezervaciSms(svc, rezervaceId, "uvolneno", null, "Konverzaci se nepodařilo založit.");
+      await poOdmitnutiTwilia(svc as unknown as SmsRpc, ctx.serviceId, ctx.twilioNumber, to, vazba, null);
       return ["error", `Nepodařilo se založit konverzaci: ${convErr?.message ?? "?"}`];
     }
     conversationId = (newConv as { id: string }).id;
@@ -537,6 +576,8 @@ async function actionSms(
   }
   if (odeslani.vysledek === "odmitnuto") {
     await dokonciRezervaciSms(svc, rezervaceId, "uvolneno", null, `Twilio ${odeslani.httpStatus}: ${odeslani.zprava}`);
+    await poOdmitnutiTwilia(svc as unknown as SmsRpc, ctx.serviceId, ctx.twilioNumber, to, vazba, odeslani.code);
+    if (jeOdhlaseniTwilio(odeslani.code)) return ["skipped", HLASKA_ODHLASENO];
     const code = odeslani.code != null ? ` (${odeslani.code})` : "";
     return ["error", `Twilio${code}: ${odeslani.zprava}`];
   }
@@ -774,6 +815,16 @@ async function actionReviewRequest(
     : true;
 
   const smsReason = phoneE164 ? await smsUnavailableReason(svc, ctx) : null;
+  // Žádost o recenzi SMS jen se samostatným výslovným souhlasem. Bez něj se
+  // NEPŘESMĚRUJE na e-mail – oprávnění k jinému kanálu se tím neověřuje;
+  // žádost se přeskočí.
+  if (phoneE164 && smsReason === null) {
+    const { data: smi, error: smiErr } = await svc.rpc("sms_smi_poslat", { p_service: ctx.serviceId, p_telefon: phoneE164, p_ucel: "recenze", p_odpoved: false });
+    if (smiErr) return ["error", "Souhlas se SMS se nepodařilo ověřit"];
+    if ((smi as { smi?: boolean } | null)?.smi !== true) {
+      return ["skipped", "Zákazník nemá souhlas se SMS se žádostí o recenzi (e-mailem se automaticky nenahrazuje)"];
+    }
+  }
 
   const verdict = posudKandidata({
     ted: now,
@@ -793,7 +844,7 @@ async function actionReviewRequest(
   const extraVars = { review_url: link ?? "" };
   let outcome: ActionOutcome;
   if (verdict.kanal === "sms") {
-    outcome = await actionSms(svc, ctx, ticket, sablonaSOdkazem(String(a.template ?? "") || RECENZE_VYCHOZI.sms), 0, extraVars);
+    outcome = await actionSms(svc, ctx, ticket, sablonaSOdkazem(String(a.template ?? "") || RECENZE_VYCHOZI.sms), 0, extraVars, "recenze");
   } else {
     outcome = await actionEmail(
       svc,
@@ -873,7 +924,7 @@ async function evaluateRule(
     let outcome: ActionOutcome;
     switch (a.type) {
       case "sms":
-        outcome = await actionSms(svc, ctx, ticket, String(a.template ?? ""), days);
+        outcome = await actionSms(svc, ctx, ticket, String(a.template ?? ""), days, {}, a.ucel === "marketing" ? "marketing" : "servisni");
         break;
       case "email":
         outcome = await actionEmail(svc, ctx, ticket, String(a.subject ?? ""), String(a.body ?? ""), days);
@@ -1254,7 +1305,7 @@ async function handleScheduled(svc: SupabaseClient, body: Record<string, unknown
   const secret = typeof body.secret === "string" ? body.secret : "";
   const { data: expected, error: secretErr } = await svc.rpc("automations_cron_secret");
   if (secretErr || typeof expected !== "string" || !expected) {
-    console.error("[automations-run] automations_cron_secret:", secretErr?.message ?? "prázdné");
+    await zapisChybu(svc, "automations-run", "planovac", "Plánovač automatizací nemá tajemství.");
     return json({ error: "Plánovač není nastaven" }, 503);
   }
   if (!secret || !secretsEqual(secret, expected)) return json({ error: "Forbidden" }, 403);
@@ -1266,6 +1317,7 @@ async function handleScheduled(svc: SupabaseClient, body: Record<string, unknown
   try {
     rules = (await loadActiveRules(svc)).filter((r) => r.trigger.type === "status_age" || r.trigger.type === "event");
   } catch (e) {
+    await zapisChybu(svc, "automations-run", "pravidla", "Pravidla automatizací se nepodařilo načíst.");
     return json({ error: errMsg(e) }, 500);
   }
 
@@ -1283,7 +1335,7 @@ async function handleScheduled(svc: SupabaseClient, body: Record<string, unknown
       ctx = await loadServiceCtx(svc, serviceId);
       ctxCache.set(serviceId, ctx);
     } catch (e) {
-      console.error(`[automations-run] kontext servisu ${serviceId}:`, errMsg(e));
+      await zapisChybu(svc, "automations-run", "kontext", "Kontext servisu pro automatizace se nepodařilo načíst.", { serviceId });
       counters.errors += 1;
       continue;
     }
@@ -1311,7 +1363,7 @@ async function handleScheduled(svc: SupabaseClient, body: Record<string, unknown
   try {
     await runSchedule(svc, ctxCache, now, counters);
   } catch (e) {
-    console.error("[automations-run] fronta automation_schedule:", errMsg(e));
+    await zapisChybu(svc, "automations-run", "fronta", "Fronta naplánovaných akcí selhala.");
     counters.errors += 1;
   }
 
@@ -1405,7 +1457,11 @@ serve(async (req) => {
     if (body.mode === "scheduled") return await handleScheduled(svc, body);
     return await handleImmediate(req, svc, body);
   } catch (e) {
-    console.error("[automations-run]", e);
+    await zapisChybu(
+      createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!),
+      "automations-run", "vyjimka", "Neočekávaná chyba automatizací.",
+      { detail: { kod: e instanceof Error ? e.name : undefined } },
+    );
     return json({ error: "Internal error", detail: errMsg(e) }, 500);
   }
 });

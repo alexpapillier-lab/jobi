@@ -14,6 +14,12 @@ import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-
 import { klientskaIp, otiskKlienta } from "../_shared/limity.ts";
 import { PLATNOST_PORTAL_S, podepsFotku, podepsFotky } from "../_shared/podepsaneFotky.ts";
 import { zamceniServisu } from "../_shared/pristup.ts";
+import { DRUHY_SOUHLASU, jePlatneZneni } from "../_shared/smsSouhlas.ts";
+import { normalizeE164 } from "../_shared/sms.ts";
+
+// Bez generovaných typů DB: `SupabaseClient` bez generik má rpc() s parametry `undefined`.
+// deno-lint-ignore no-explicit-any
+type Svc = SupabaseClient<any, any, any>;
 import {
   otiskAkce,
   sestavPayload,
@@ -79,7 +85,7 @@ function prekrocenLimit(token: string): boolean {
 
 /** Trvalý limit na volajícího. IP se neukládá, jen otisk solený dnem. */
 async function prekrocenLimitKlienta(
-  svc: ReturnType<typeof createClient>,
+  svc: Svc,
   req: Request,
   strop: number,
 ): Promise<boolean> {
@@ -103,7 +109,37 @@ async function prekrocenLimitKlienta(
  * i pro odkaz, kterému vypršela platnost – volající pak odpoví stejným
  * „Odkaz není platný.“, aby se přes portál nedalo zjišťovat, co existuje.
  */
-async function loadTicket(svc: SupabaseClient, token: string): Promise<TicketRow | null> {
+/**
+ * Souhlasy se SMS zaškrtnuté při elektronickém podpisu převzetí
+ * (`sms_souhlasy: { servisni: "<znění>", … }`). Ukládá se jen oficiální
+ * znění (jePlatneZneni) s dokladem: zakázka, čas podpisu, IP a prohlížeč.
+ * Chyba souhlas nezapíše, ale podpis nevrací – ten už platí.
+ */
+async function zapisSouhlasyPodpisu(
+  svc: Svc,
+  ticket: TicketRow,
+  body: Record<string, unknown>,
+  signedAt: string,
+  meta: { ip: string | null; userAgent: string | null },
+): Promise<void> {
+  const volba = body.sms_souhlasy;
+  if (!volba || typeof volba !== "object") return;
+  const { data: t } = await svc.from("tickets").select("customer_phone").eq("id", ticket.id).maybeSingle();
+  const telefon = typeof t?.customer_phone === "string" && t.customer_phone.trim() ? normalizeE164(t.customer_phone) : null;
+  if (!telefon || !/^\+[0-9]{8,15}$/.test(telefon)) return;
+  for (const druh of DRUHY_SOUHLASU) {
+    const zneni = (volba as Record<string, unknown>)[druh];
+    if (!jePlatneZneni(druh, zneni)) continue;
+    const { error } = await svc.rpc("sms_souhlas_zapis", {
+      p_service: ticket.service_id, p_telefon: telefon, p_druh: druh, p_udelen: true,
+      p_zpusob: "podpis_zakazkoveho_listu", p_zneni: zneni,
+      p_doklad: { ticket_id: ticket.id, signed_at: signedAt, ip: meta.ip, user_agent: meta.userAgent },
+    });
+    if (error) console.error("[portal-ticket] souhlas se SMS:", error.code);
+  }
+}
+
+async function loadTicket(svc: Svc, token: string): Promise<TicketRow | null> {
   let { data, error } = await svc
     .from("tickets")
     .select(TICKET_COLUMNS)
@@ -151,7 +187,7 @@ async function loadTicket(svc: SupabaseClient, token: string): Promise<TicketRow
 const POBOCKA_SLOUPCE =
   "name, phone, email, address_street, address_city, address_zip, opening_hours, is_default, company_name, ico, bank_account, iban";
 
-async function buildPayload(svc: SupabaseClient, t: TicketRow) {
+async function buildPayload(svc: Svc, t: TicketRow) {
   const [statusRes, settingsRes, serviceRes, branchRes, firmaRes] = await Promise.all([
     svc
       .from("service_statuses")
@@ -198,7 +234,7 @@ async function buildPayload(svc: SupabaseClient, t: TicketRow) {
 // ---------------------------------------------------------------------------
 // Události
 
-async function insertEvent(svc: SupabaseClient, t: TicketRow, type: string, meta: Record<string, unknown> | null) {
+async function insertEvent(svc: Svc, t: TicketRow, type: string, meta: Record<string, unknown> | null) {
   const { error } = await svc.from("ticket_portal_events").insert({
     ticket_id: t.id,
     service_id: t.service_id,
@@ -209,7 +245,7 @@ async function insertEvent(svc: SupabaseClient, t: TicketRow, type: string, meta
 }
 
 /** Otevření: portal_last_opened_at vždy, událost 'opened' nejvýš jednou za 30 minut. */
-async function recordOpened(svc: SupabaseClient, t: TicketRow) {
+async function recordOpened(svc: Svc, t: TicketRow) {
   const nowIso = new Date().toISOString();
   const { error: updErr } = await svc.from("tickets").update({ portal_last_opened_at: nowIso }).eq("id", t.id);
   if (updErr) console.error("[portal-ticket] portal_last_opened_at update error:", updErr);
@@ -443,6 +479,7 @@ serve(async (req) => {
       // zákazníka je osobní údaj, který stačí mít na jednom místě (sloupec
       // intake_signature_url).
       await insertEvent(svc, ticket, "signed", meta);
+      await zapisSouhlasyPodpisu(svc, ticket, body, signedAt, meta);
     } else if (action === "pickup") {
       // Bez pojistky by opakované odeslání založilo druhé potvrzení převzetí
       // a servis by v historii viděl dvě různá vyzvednutí téhož zařízení.

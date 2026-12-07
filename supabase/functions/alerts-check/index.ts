@@ -4,6 +4,11 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { podnetyZHlidace, type SelhaniKontroly } from "../_shared/hlidac.ts";
 import { resendFetch } from "../_shared/resend.ts";
 
+// Klient bez vygenerovaného schématu: ReturnType<typeof createClient> se
+// s ním v novějších typech supabase-js neshoduje a rpc pak vrací never).
+// deno-lint-ignore no-explicit-any
+type Klient = ReturnType<typeof createClient<any>>;
+
 /**
  * Hlídač provozu. Jednou za hodinu se podívá, jestli se něco neděje, a když
  * ano, pošle e-mail. Volá ho pg_cron přes `public.alerts_tick()` se sdíleným
@@ -50,7 +55,7 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const svc = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const svc: Klient = createClient<any>(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
   try {
     const body = await req.json().catch(() => ({} as Record<string, unknown>));
@@ -125,7 +130,7 @@ serve(async (req) => {
 async function overitPristup(
   req: Request,
   body: Record<string, unknown>,
-  svc: ReturnType<typeof createClient>,
+  svc: Klient,
   supabaseUrl: string,
 ): Promise<boolean> {
   const secret = typeof body.secret === "string" ? body.secret : "";
@@ -156,7 +161,7 @@ async function overitPristup(
 
 /** Co se za poslední okno stalo a stojí za e-mail. */
 async function zjistitPodnety(
-  svc: ReturnType<typeof createClient>,
+  svc: Klient,
   od: string,
   oknoMinut: number,
 ): Promise<Podnet[]> {
@@ -184,8 +189,30 @@ async function zjistitPodnety(
     });
   }
 
+  // Serverové chyby (edge funkce, zálohy) jsou poruchy už od prvního výskytu:
+  // nejde o klienta s výpadkem Wi-Fi, ale o SMS, fakturu nebo automatizaci,
+  // která neodešla. Jeden podnět na funkci; tlumení přes alert_events
+  // (TICHO_HODIN) zajistí nejvýš jeden e-mail za 6 h na funkci.
+  const jeServerova = (code: string) => code.startsWith("edge.") || code.startsWith("zaloha.");
+  const podleFunkce = new Map<string, Radek[]>();
+  for (const r of radky.filter((r) => jeServerova(r.code))) {
+    const [druh, jmeno] = r.code.split(".");
+    const k = `${druh}:${jmeno ?? "?"}`;
+    podleFunkce.set(k, [...(podleFunkce.get(k) ?? []), r]);
+  }
+  for (const [k, rr] of podleFunkce) {
+    const [druh, jmeno] = k.split(":");
+    podnety.push({
+      druh: k,
+      nadpis: druh === "zaloha"
+        ? `Záloha (${jmeno}) selhala`
+        : `Edge funkce ${jmeno} selhala ${rr.length}× za posledních ${popisOkna(oknoMinut)}`,
+      podrobnosti: shrnout(rr),
+    });
+  }
+
   // Zbytek chyb se počítá dohromady; jednotlivá chyba je běžný provoz.
-  const ostatni = radky.filter((r) => r.code !== "react.render_crash");
+  const ostatni = radky.filter((r) => r.code !== "react.render_crash" && !jeServerova(r.code));
   if (ostatni.length >= PRAH_CHYB) {
     podnety.push({
       druh: "hodne_chyb",
@@ -197,7 +224,7 @@ async function zjistitPodnety(
   // Jedna chyba, která se opakuje v jednom servisu, znamená, že tam někdo
   // pořád dokola naráží do stejné zdi.
   const podleKombinace = new Map<string, number>();
-  for (const r of radky) {
+  for (const r of radky.filter((r) => !jeServerova(r.code))) {
     const k = `${r.code}|${r.service_id ?? "-"}`;
     podleKombinace.set(k, (podleKombinace.get(k) ?? 0) + 1);
   }
@@ -209,6 +236,53 @@ async function zjistitPodnety(
       nadpis: `Chyba ${code} se opakuje ${n}× v jednom servisu`,
       podrobnosti: [`servis ${servis}`, ...shrnout(radky.filter((r) => r.code === code).slice(0, 3))],
     });
+  }
+
+  // Cron úlohy (pg_cron) a volání edge funkcí z databáze (pg_net): jen počty.
+  const { data: provoz, error: provozErr } = await svc.rpc("provoz_selhani", { p_od: od });
+  if (provozErr) {
+    console.error("[alerts-check] provoz_selhani:", provozErr.code);
+  } else if (provoz) {
+    const p = provoz as { cron: { uloha: string; pocet: number }[]; http: { stav: string; pocet: number }[] };
+    for (const c of p.cron ?? []) {
+      podnety.push({
+        druh: `cron:${c.uloha}`,
+        nadpis: `Cron úloha ${c.uloha} selhala ${c.pocet}× za posledních ${popisOkna(oknoMinut)}`,
+        podrobnosti: ["Podrobnosti: Supabase → Database → Cron → Job runs (návratová zpráva se do e-mailu nedává)."],
+      });
+    }
+    const http = (p.http ?? []).reduce((n, h) => n + h.pocet, 0);
+    if (http > 0) {
+      podnety.push({
+        druh: "pg_net",
+        nadpis: `Volání edge funkcí z databáze selhalo ${http}× za posledních ${popisOkna(oknoMinut)}`,
+        podrobnosti: [(p.http ?? []).map((h) => `${h.pocet}× ${h.stav}`).join(", "), "Týká se cronu → edge funkce (automatizace, platby, webhooky, hlídač). Logy: Supabase → Edge Functions."],
+      });
+    }
+  }
+
+  // Sdílená SMS čísla: obsazenost od hranice upozornění (výchozí 80 %),
+  // zadržené zprávy a kolize čekají na majitele aplikace (Owner → SMS).
+  // Tlumení zařizuje alert_events stejně jako u ostatních podnětů.
+  const { data: sms, error: smsErr } = await svc.rpc("sms_pool_podnety");
+  if (smsErr) {
+    console.error("[alerts-check] sms_pool_podnety:", smsErr.message);
+  } else if (sms) {
+    const p = sms as { kapacita: number; upozorneni_pct: number; plna: { twilio_number: string; obsazeno: number }[]; neprirazene: number; kolize: number };
+    for (const c of p.plna ?? []) {
+      podnety.push({
+        druh: `sms_kapacita:${c.twilio_number}`,
+        nadpis: `SMS číslo ${c.twilio_number} je obsazené z ${Math.round((c.obsazeno / p.kapacita) * 100)} % (${c.obsazeno} z ${p.kapacita} servisů)`,
+        podrobnosti: ["Čísla se nekupují automaticky. Další číslo přidej ručně (docs/SMS_SDILENA_CISLA.md), nebo zvyš kapacitu v Owner → SMS."],
+      });
+    }
+    if (p.neprirazene > 0 || p.kolize > 0) {
+      podnety.push({
+        druh: "sms_zadrzene",
+        nadpis: `SMS čekají na rozhodnutí: ${p.neprirazene} zadržených zpráv, ${p.kolize} kolizí`,
+        podrobnosti: ["Owner → SMS čísla Jobi. Zprávy se nikomu nedoručily, dokud je nepřiřadíš."],
+      });
+    }
   }
 
   return podnety;
@@ -227,7 +301,7 @@ function shrnout(radky: { code: string; message: string | null; app_version: str
     .map(([code, z]) => `${z.n}× ${code}${z.verze ? ` (verze ${z.verze})` : ""}${z.ukazka ? ` – ${z.ukazka}` : ""}`);
 }
 
-async function bylUzPoslan(svc: ReturnType<typeof createClient>, druh: string): Promise<boolean> {
+async function bylUzPoslan(svc: Klient, druh: string): Promise<boolean> {
   const od = new Date(Date.now() - TICHO_HODIN * 3600_000).toISOString();
   const { data } = await svc
     .from("alert_events")
@@ -239,7 +313,7 @@ async function bylUzPoslan(svc: ReturnType<typeof createClient>, druh: string): 
 }
 
 /** Komu psát: secret ALERT_EMAIL, jinak e-mail root ownera. */
-async function adresat(svc: ReturnType<typeof createClient>): Promise<string | null> {
+async function adresat(svc: Klient): Promise<string | null> {
   const zSecrets = Deno.env.get("ALERT_EMAIL")?.trim();
   if (zSecrets) return zSecrets;
   const rootOwnerId = Deno.env.get("ROOT_OWNER_ID")?.trim();

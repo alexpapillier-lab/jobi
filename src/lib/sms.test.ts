@@ -13,9 +13,9 @@
  * `createClient` z esm.sh. Testuje se proto ve třech vrstvách:
  *
  *  1. Co jde importovat doopravdy, se importuje doopravdy. Počítání segmentů,
- *     kontrola balíčku, výběr servisu u příchozí zprávy i šablony
+ *     kontrola balíčku, vazba sdíleného čísla před odesláním i šablony
  *     rezervačních e-mailů žijí v `_shared` a jsou to TYTÉŽ funkce, jaké
- *     běží v provozu. Do `zkontrolujBalicek` a `vyberServis` se posílá
+ *     běží v provozu. Do `zkontrolujBalicek` se posílá
  *     falešný klient Supabase – projde se skutečná cesta včetně filtrů.
  *  2. Co v `_shared` být nemůže (tělo `serve`), je přepsané jako referenční
  *     implementace. Je to zrcadlo: kdyby někdo přepsal index.ts, test o tom
@@ -37,11 +37,19 @@ import {
   segmentu,
   telefonSediZakazce,
   textProSms,
-  vyberServis,
+  vazbaProOdeslani,
+  odmitnutiVazbou,
+  poOdmitnutiTwilia,
+  HLASKA_KOLIZE,
   zacatekMesice,
   zkontrolujBalicek,
   zpravaOVycerpani,
   SMS_MAX_BODY_LENGTH,
+  identifikovanaSms,
+  rozborSms,
+  maIdentifikaci,
+  maOdhlaseni,
+  DOVETEK_STOP,
   type SmsDotaz,
   type SmsKlient,
 } from "../../supabase/functions/_shared/sms";
@@ -582,93 +590,97 @@ describe("sms-send: co se smí dostat k poskytovateli", () => {
 });
 
 // ---------------------------------------------------------------------------
-// 4. Příchozí SMS: ke kterému servisu patří (skutečná vyberServis)
+// 4. Sdílené číslo: vazba před odesláním (skutečné funkce z _shared)
 // ---------------------------------------------------------------------------
+// Příchozí směrování je celé v DB (sms_prijmi) a testuje ho
+// supabase/tests/sms_smerovani.sql. Tady jen to, co dělá edge funkce.
 
-describe("příchozí SMS: přiřazení k servisu", () => {
-  const cisla = [
-    { service_id: SERVIS, is_pool_primary: false, twilio_number: "+420700000000" },
-    { service_id: CIZI_SERVIS, is_pool_primary: true, twilio_number: "+420700000000" },
-  ];
+function falesneRpc(odpovedi: Record<string, { data?: unknown; error?: unknown } | (() => never)>) {
+  const volani: Array<{ fn: string; args: Record<string, unknown> }> = [];
+  return {
+    volani,
+    rpc: async (fn: string, args: Record<string, unknown>) => {
+      volani.push({ fn, args });
+      const o = odpovedi[fn];
+      if (typeof o === "function") return o();
+      return o ?? { data: null, error: null };
+    },
+  };
+}
 
-  it("jediný servis na čísle se nemusí hádat", async () => {
-    const k = falesnyKlient({});
-    const vysledek = await vyberServis(k, [cisla[0]], "+420777123456");
-    expect(vysledek).toBe(SERVIS);
-    expect(k.dotazy, "u jednoho servisu se nemá na co ptát").toHaveLength(0);
+describe("sdílené číslo: vazba před odesláním", () => {
+  it("ok s novou vazbou projde", async () => {
+    const k = falesneRpc({ sms_vazba_pro_odeslani: { data: { stav: "ok", nova: true } } });
+    const v = await vazbaProOdeslani(k, SERVIS, "+420700000000", "+420777123456");
+    expect(v).toEqual({ stav: "ok", nova: true });
+    expect(odmitnutiVazbou(v)).toBeNull();
+    expect(k.volani[0].args).toEqual({ p_service: SERVIS, p_cislo: "+420700000000", p_telefon: "+420777123456" });
   });
 
-  it("bez čísla se nic nepřiřadí", async () => {
-    expect(await vyberServis(falesnyKlient({}), [], "+420777123456")).toBeNull();
+  it("kolize → 409 s obecnou hláškou", async () => {
+    const k = falesneRpc({ sms_vazba_pro_odeslani: { data: { stav: "kolize" } } });
+    const o = odmitnutiVazbou(await vazbaProOdeslani(k, SERVIS, "+420700000000", "+420777123456"));
+    expect(o).toEqual({ status: 409, error: HLASKA_KOLIZE, code: "kolize_cisla" });
+    // Hláška nesmí nést nic, co by prozradilo druhý servis nebo zákazníka.
+    expect(HLASKA_KOLIZE).not.toMatch(/\+?\d{6,}|servis [A-Z]|jiný servis|jinému servisu/i);
   });
 
-  it("rozepsaná konverzace rozhodne dřív než cokoli jiného", async () => {
-    const k = falesnyKlient({
-      sms_conversations: [{ service_id: SERVIS, customer_phone: "+420777123456", updated_at: "2026-09-01" }],
-      tickets: [{ service_id: CIZI_SERVIS, customer_phone: "+420777123456", updated_at: "2026-09-09", deleted_at: null }],
-    });
-    expect(await vyberServis(k, cisla, "+420777123456")).toBe(SERVIS);
+  it("odhlášený zákazník → 409 odhlaseno", async () => {
+    const k = falesneRpc({ sms_vazba_pro_odeslani: { data: { stav: "odhlaseno" } } });
+    expect(odmitnutiVazbou(await vazbaProOdeslani(k, SERVIS, "+420700000000", "+420777123456"))?.code).toBe("odhlaseno");
   });
 
-  it("bez konverzace rozhodne zakázka se stejným telefonem", async () => {
-    const k = falesnyKlient({
-      sms_conversations: [],
-      tickets: [
-        { service_id: CIZI_SERVIS, customer_phone: "+420608111222", updated_at: "2026-09-09", deleted_at: null },
-        { service_id: SERVIS, customer_phone: "777 123 456", updated_at: "2026-09-08", deleted_at: null },
-      ],
-    });
-    expect(await vyberServis(k, cisla, "+420777123456")).toBe(SERVIS);
+  it("chyba DB nebo neznámá odpověď = neposílat (fail closed)", async () => {
+    for (const k of [
+      falesneRpc({ sms_vazba_pro_odeslani: { data: null, error: { message: "výpadek" } } }),
+      falesneRpc({ sms_vazba_pro_odeslani: { data: { stav: "něco" } } }),
+      falesneRpc({ sms_vazba_pro_odeslani: () => { throw new Error("síť"); } }),
+    ]) {
+      const v = await vazbaProOdeslani(k, SERVIS, "+420700000000", "+420777123456");
+      expect(v.stav).toBe("chyba");
+      expect(odmitnutiVazbou(v)?.status).toBe(503);
+    }
   });
 
-  it("smazaná zakázka servis neurčuje", async () => {
-    const k = falesnyKlient({
-      sms_conversations: [],
-      tickets: [{ service_id: SERVIS, customer_phone: "+420777123456", updated_at: "2026-09-09", deleted_at: "2026-09-01" }],
-      customers: [{ service_id: CIZI_SERVIS, phone_norm: "+420777123456", updated_at: "2026-09-09" }],
-    });
-    expect(await vyberServis(k, cisla, "+420777123456")).toBe(CIZI_SERVIS);
+  it("po jistém odmítnutí se nová vazba zruší, 21610 se zapíše jako odhlášení", async () => {
+    const k = falesneRpc({});
+    await poOdmitnutiTwilia(k, SERVIS, "+420700000000", "+420777123456", { stav: "ok", nova: true }, 21610);
+    expect(k.volani.map((v) => v.fn)).toEqual(["sms_zaznamenej_odhlaseni", "sms_vazba_zrus_novou"]);
   });
 
-  it("zakázka cizího servisu (mimo tohle číslo) se nesmí trefit", async () => {
-    // Nejhorší možná chyba: zpráva zákazníka skončí v servisu, který o něm
-    // nic neví, a lidé si vidí do zpráv navzájem.
-    const TRETI = "33333333-3333-3333-3333-333333333333";
-    const k = falesnyKlient({
-      sms_conversations: [{ service_id: TRETI, customer_phone: "+420777123456", updated_at: "2026-09-09" }],
-      tickets: [{ service_id: TRETI, customer_phone: "+420777123456", updated_at: "2026-09-09", deleted_at: null }],
-      customers: [{ service_id: TRETI, phone_norm: "+420777123456", updated_at: "2026-09-09" }],
-    });
-    const vysledek = await vyberServis(k, cisla, "+420777123456");
-    expect(vysledek).not.toBe(TRETI);
-    expect([SERVIS, CIZI_SERVIS]).toContain(vysledek);
+  it("existující vazba se po odmítnutí neruší", async () => {
+    const k = falesneRpc({});
+    await poOdmitnutiTwilia(k, SERVIS, "+420700000000", "+420777123456", { stav: "ok", nova: false }, 21211);
+    expect(k.volani).toHaveLength(0);
+  });
+});
+
+describe("sdílené číslo: pojistky ve zdrojácích", () => {
+  const PRICHOZI = "supabase/functions/sms-incoming/index.ts";
+  const SDILENE = "supabase/functions/_shared/sms.ts";
+
+  it("příchozí zprávu směruje jen sms_prijmi – žádný odhad ani primární servis", () => {
+    const s = zdrojBezKomentaru(PRICHOZI);
+    expect(s).toMatch(/rpc\("sms_prijmi"/);
+    for (const zakazane of ["vyberServis", "is_pool_primary", "sms_conversations", "from(\"customers\")", "from(\"tickets\")"]) {
+      expect(s, `sms-incoming nesmí obsahovat ${zakazane}`).not.toContain(zakazane);
+    }
+    expect(zdrojBezKomentaru(SDILENE)).not.toMatch(/function vyberServis/);
   });
 
-  it("neznámé číslo spadne na primární servis, ne na chybu", async () => {
-    const k = falesnyKlient({ sms_conversations: [], tickets: [], customers: [] });
-    // Nikdo takový v žádném servisu není – zpráva se přesto musí někam uložit,
-    // jinak by odpověď zákazníka zmizela beze stopy.
-    expect(await vyberServis(k, cisla, "+420999999999")).toBe(CIZI_SERVIS);
+  it("podpis Twilia se porovnává v konstantním čase", () => {
+    expect(zdrojBezKomentaru(PRICHOZI)).not.toMatch(/computed === signature/);
   });
 
-  it("bez primárního servisu se vezme první číslo, pořád ne chyba", async () => {
-    const bezPrimarniho = cisla.map((c) => ({ ...c, is_pool_primary: false }));
-    const k = falesnyKlient({ sms_conversations: [], tickets: [], customers: [] });
-    expect(await vyberServis(k, bezPrimarniho, "+420999999999")).toBe(SERVIS);
-  });
-
-  it("prázdné tabulky nikde nespadnou", async () => {
-    const k = falesnyKlient({});
-    await expect(vyberServis(k, cisla, "+420777123456")).resolves.toBe(CIZI_SERVIS);
-  });
-
-  it("zákazník v kartotéce rozhodne, když zakázka žádná není", async () => {
-    const k = falesnyKlient({
-      sms_conversations: [],
-      tickets: [],
-      customers: [{ service_id: SERVIS, phone_norm: "+420777123456", updated_at: "2026-09-09" }],
-    });
-    expect(await vyberServis(k, cisla, "+420777123456")).toBe(SERVIS);
+  it("odeslání (chat i automatizace) ověří vazbu dřív, než zavolá Twilio", () => {
+    for (const cesta of ["supabase/functions/sms-send/index.ts", "supabase/functions/automations-run/index.ts"]) {
+      const s = zdrojBezKomentaru(cesta);
+      const vazba = s.indexOf("await vazbaProOdeslani(");
+      expect(vazba, `${cesta}: chybí kontrola vazby`).toBeGreaterThan(-1);
+      expect(vazba, `${cesta}: vazba až po rezervaci kvóty`).toBeGreaterThan(s.indexOf("await rezervujSms"));
+      expect(vazba, `${cesta}: vazba před Twiliem`).toBeLessThan(s.indexOf("odesliPresTwilio("));
+      expect(s, `${cesta}: po odmítnutí uklidit vazbu`).toMatch(/poOdmitnutiTwilia\(/);
+    }
   });
 });
 
@@ -965,17 +977,20 @@ describe("pojistky ve zdrojácích edge funkcí", () => {
     }
   });
 
-  it("sms-provision ověří práva i nárok dřív, než koupí číslo", () => {
-    // Nákup čísla je jediné místo, kde aplikace utratí peníze sama od sebe.
+  it("sms-provision čísla nekupuje – jen přiděluje z poolu", () => {
+    // Automatický nákup (CZ i US) je zablokovaný; další číslo přidává
+    // majitel aplikace ručně do sms_cisla.
     const s = zdrojBezKomentaru(PROVISION);
+    for (const zakazane of ["AvailablePhoneNumbers", "IncomingPhoneNumbers", "buyUrl", "api.twilio.com", "TWILIO_AUTH_TOKEN"]) {
+      expect(s, `sms-provision nesmí obsahovat ${zakazane}`).not.toContain(zakazane);
+    }
     const role = s.indexOf('membership.role !== "owner"');
     const narok = s.indexOf('p_module: "sms"');
-    const nakup = s.indexOf("const buyUrl");
+    const prideleni = s.indexOf('rpc("sms_pridel_cislo"');
     expect(role).toBeGreaterThan(-1);
     expect(narok).toBeGreaterThan(-1);
-    expect(nakup).toBeGreaterThan(-1);
-    expect(role).toBeLessThan(nakup);
-    expect(narok).toBeLessThan(nakup);
+    expect(role).toBeLessThan(prideleni);
+    expect(narok).toBeLessThan(prideleni);
   });
 
   it("faktura se označí jako odeslaná až po úspěchu poskytovatele", () => {
@@ -1161,7 +1176,7 @@ describe("testy samy neodešlou ani jednu zprávu", () => {
   it("v testech se nevolá fetch", async () => {
     const spy = vi.spyOn(globalThis, "fetch");
     await zkontrolujBalicek(falesnyKlient({}), SERVIS, 1);
-    await vyberServis(falesnyKlient({}), [{ service_id: SERVIS }], "+420777123456");
+    await vazbaProOdeslani(falesneRpc({}), SERVIS, "+420700000000", "+420777123456");
     mailServisuHtml({
       customer_name: "Jan", customer_phone: "+420777123456", customer_email: null,
       device_label: "iPhone", repair_name: null, model_name: null,
@@ -1169,5 +1184,80 @@ describe("testy samy neodešlou ani jednu zprávu", () => {
     });
     expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();
+  });
+});
+
+describe("identifikace odesílatele na sdíleném čísle", () => {
+  it("doplní název servisu, když zpráva odesílatele neuvádí", () => {
+    expect(identifikovanaSms("Zakazka 123 je hotova.", "Servis Novák", false)).toBe("Servis Novak: Zakazka 123 je hotova.");
+  });
+  it("podpis na začátku nebo na konci se nezdvojí (bez ohledu na diakritiku a velikost písmen)", () => {
+    for (const t of [
+      "SERVIS NOVÁK: zakázka je hotová.",
+      "Dobrý den, zakázka je hotová. Servis Novák, 777 000 000",
+      "Dobrý den, zakázka je hotová.\nS pozdravem Servis Novák",
+    ]) {
+      const r = rozborSms(t, "Servis Novák", false);
+      expect(r.doplnenaIdentifikace, t).toBe(false);
+      expect(r.text).toBe(textProSms(t).trim());
+    }
+  });
+  it("název uprostřed věty není podpis → doplní se", () => {
+    const r = rozborSms("Děkujeme, že jste opravu svěřili Servis Novák. Ohodnoťte nás: https://g.co/r/abc", "Servis Novák", false);
+    expect(r.doplnenaIdentifikace).toBe(true);
+    expect(r.text.startsWith("Servis Novak: ")).toBe(true);
+  });
+  it("název jako část jiného slova se nepočítá", () => {
+    expect(maIdentifikaci("Novakovi: zakazka hotova", "Novak")).toBe(false);
+    expect(maIdentifikaci("Novak: zakazka hotova", "Novak")).toBe(true);
+  });
+  it("STOP se počítá jen jako pokyn k odhlášení", () => {
+    expect(maOdhlaseni("Pro odhlášení odpovězte STOP.")).toBe(true);
+    expect(maOdhlaseni("Nechcete-li další SMS, pošlete STOP")).toBe(true);
+    expect(maOdhlaseni("Zařízení má rozbitou STOP tlačítko.")).toBe(false);
+    expect(maOdhlaseni("Stopka je hotová, odhlásit se můžete na webu.")).toBe(false);
+  });
+  it("STOP jen v první zprávě a jen jednou", () => {
+    expect(identifikovanaSms("Ahoj", "X", true)).toBe(`X: Ahoj ${DOVETEK_STOP}`);
+    expect(identifikovanaSms("Ahoj", "X", false)).toBe("X: Ahoj");
+    expect(identifikovanaSms("X: Pro odhlaseni napiste STOP.", "X", true)).toBe("X: Pro odhlaseni napiste STOP.");
+  });
+  it("segmenty z výsledného textu – doplnění může přidat SMS", () => {
+    const r = rozborSms("a".repeat(150), "Servis Novak", true);
+    expect(segmentu("a".repeat(150))).toBe(1);
+    expect(r.znaku).toBe(150 + "Servis Novak: ".length + 1 + DOVETEK_STOP.length);
+    expect(r.segmentu).toBe(2);
+    expect(r.gsm7).toBe(true);
+  });
+  it("příliš dlouhý text se nezkracuje, jen se označí", () => {
+    const t = "b".repeat(SMS_MAX_BODY_LENGTH);
+    const r = rozborSms(t, "Servis Novak", true);
+    expect(r.prilisDlouha).toBe(true);
+    expect(r.text).toContain(t);
+    expect(r.text.endsWith(DOVETEK_STOP)).toBe(true);
+  });
+});
+
+describe("segmenty: GSM-7, rozšíření a Unicode", () => {
+  it("GSM-7: 160 / 153 na díl", () => {
+    expect(segmentu("a".repeat(160))).toBe(1);
+    expect(segmentu("a".repeat(161))).toBe(2);
+    expect(segmentu("a".repeat(306))).toBe(2);
+    expect(segmentu("a".repeat(307))).toBe(3);
+  });
+  it("rozšířený znak zabírá dva septety a escape se nedělí mezi díly", () => {
+    expect(segmentu("€".repeat(80))).toBe(1);
+    expect(segmentu("€".repeat(81))).toBe(2);
+    // 152 septetů + € (2) by se do 153 nevešel celý → € jde do dalšího dílu.
+    expect(segmentu("a".repeat(152) + "€" + "a".repeat(10))).toBe(2);
+    expect(segmentu("a".repeat(152) + "€" + "a".repeat(152))).toBe(3);
+  });
+  it("Unicode: 70 / 67 jednotek, emoji je dvojice, která se nedělí", () => {
+    expect(segmentu("ř".repeat(70))).toBe(1);
+    expect(segmentu("ř".repeat(71))).toBe(2);
+    expect(segmentu("😀".repeat(35))).toBe(1);
+    expect(segmentu("ř" + "😀".repeat(35))).toBe(2);
+    // 66 jednotek + emoji (2) se do 67 nevejde → emoji jde do dalšího dílu.
+    expect(segmentu("ř".repeat(66) + "😀" + "ř".repeat(66))).toBe(3);
   });
 });

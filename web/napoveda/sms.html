@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SMS zákazníkům – nápověda jobi</title>
+  <meta name="description" content="Zapnutí SMS, balíček a limit, proč bez diakritiky a kde jsou odpovědi zákazníků.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://appjobi.com/napoveda/sms">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="jobi">
+  <meta property="og:locale" content="cs_CZ">
+  <meta property="og:url" content="https://appjobi.com/napoveda/sms">
+  <meta property="og:title" content="SMS zákazníkům – nápověda jobi">
+  <meta property="og:description" content="Zapnutí SMS, balíček a limit, proč bez diakritiky a kde jsou odpovědi zákazníků.">
+  <meta property="og:image" content="https://appjobi.com/img/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <!-- Písma jsou vlastní soubory ve /fonts, web nenačítá nic z cizích serverů. -->
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/kalibr.css?v=202612101000">
+  <link rel="stylesheet" href="/kalibr-pages-b.css?v=202612062200">
+  <link rel="stylesheet" href="/kalibr-v3.css?v=202612072000">
+  <script src="/app.js?v=202612070900" defer></script>
+</head>
+<body>
+<a class="skip" href="#obsah">Přeskočit na obsah</a>
+
+<!-- ============ HLAVIČKA (sdílená komponenta) ============ -->
+<header class="nav" id="hlavicka">
+  <div class="wrap nav-in">
+    <div class="brand-box">
+      <a class="brand" href="/" aria-label="jobi – domů">
+        <svg class="mark" viewBox="0 0 260 260" aria-hidden="true" focusable="false"><rect width="260" height="260" rx="58" fill="#2ec8ff"/><path fill="#fff" transform="translate(130 130) scale(0.7) translate(-132.8 -159.5) scale(1,-1) translate(0,-260) translate(46.55,15.48)" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></svg>
+        <b>jobi</b>
+      </a>
+    </div>
+    <nav class="nav-links" aria-label="Hlavní navigace">
+      <a href="/funkce">Funkce</a>
+      <a href="/upravy-na-miru">Úpravy na míru</a>
+      <a href="/#cenik">Ceník</a>
+      <a href="/#prechod">Přechod na jobi</a>
+      <a href="/o-nas">O&nbsp;nás</a>
+    </nav>
+    <div class="nav-act">
+      <a class="nav-login" href="/servis/">Přihlásit se</a>
+      <a class="btn btn-primary btn-sm" href="/servis/?registrace=1"><span class="cta-long">Vyzkoušet zdarma</span><span class="cta-short">Vyzkoušet</span></a>
+      <details class="menu" id="menu">
+        <summary class="menu-btn"><span class="t-open">Menu</span><span class="t-close">Zavřít</span></summary>
+        <div class="menu-sheet">
+          <nav aria-label="Hlavní navigace">
+            <a href="/funkce">Funkce</a>
+            <a href="/upravy-na-miru">Úpravy na míru</a>
+            <a href="/#cenik">Ceník</a>
+            <a href="/#prechod">Přechod na jobi</a>
+            <a href="/o-nas">O&nbsp;nás</a>
+            <a href="/servis/">Přihlásit se</a>
+          </nav>
+          <div class="menu-foot">
+            <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
+            <a class="btn btn-outline" href="/upravy-na-miru#konzultace">Domluvit konzultaci</a>
+            <p class="mono">software pro řízení servisů</p>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</header>
+
+<main id="obsah" tabindex="-1">
+
+<header class="page-head">
+  <div class="wrap">
+    <p class="mono"><a href="/napoveda">Nápověda</a> / <a href="/napoveda#sms-a-emaily">SMS a e-maily</a></p>
+    <h1>SMS zákazníkům</h1>
+    <p class="lead">Zapnutí SMS, balíček a&nbsp;limit, proč bez diakritiky a&nbsp;kde jsou odpovědi zákazníků.</p>
+  </div>
+</header>
+
+<section class="sec" aria-label="SMS zákazníkům">
+  <div class="wrap grid">
+    <div class="rail">
+
+    </div>
+    <div class="body prose-body">
+      <div class="prose">
+<p>SMS jsou v&nbsp;ceně tarifů Business a&nbsp;Enterprise, ve Starteru se dokupují. Zapínají se v&nbsp;<b>Nastavení → Komunikace → SMS</b>.</p>
+<p>Zprávy se posílají <b>bez diakritiky</b>. Důvod je cenový: zpráva s&nbsp;háčky se počítá po 70 znacích místo 160, takže by stála dvojnásobek. Text se převádí automaticky, psát můžete česky.</p>
+<p>Balíček je <b>strop</b>. Když měsíční limit vyčerpáte, další zpráva se neodešle a&nbsp;jobi to oznámí. Nic se nedoúčtuje. Kolik zpráv zbývá, vidíte v&nbsp;<b>Nastavení → Firma → Předplatné</b>.</p>
+<p><b>Souhlas zákazníka.</b> Každou SMS – servisní (stav opravy, vyzvednutí), žádost o&nbsp;hodnocení i&nbsp;obchodní sdělení – jobi pošle jen zákazníkovi, který k&nbsp;ní dal předem výslovný souhlas. Souhlas zaškrtnete na jeho pokyn při příjmu (pod telefonem v&nbsp;nové zakázce), zákazník ho může dát sám při podpisu zakázkového listu v&nbsp;portálu nebo ve webové objednávce, případně ho zaznamenáte v&nbsp;kartě zákazníka i&nbsp;s dokladem. Políčka jsou nepovinná a&nbsp;nic není předvyplněné. Bez souhlasu můžete jen ručně odpovědět na zprávu, kterou zákazník sám poslal (do 24 hodin). Žádost o&nbsp;hodnocení bez souhlasu se přeskočí, e-mailem se automaticky nenahrazuje. Odpověď <b>STOP</b> odhlásí všechny SMS, <b>START</b> obnoví jen servisní. Historii souhlasů vidíte v&nbsp;kartě zákazníka.</p>
+<p>První SMS zákazníkovi obsahuje název servisu a&nbsp;informaci o&nbsp;odhlášení. Při psaní vidíte skutečný počet SMS včetně tohoto doplnění. Příliš dlouhou zprávu jobi nezkrátí, ale upozorní vás a&nbsp;neodešle ji, dokud text neupravíte.</p>
+<p>Odpovědi zákazníků chodí do <b>SMS chatů</b> v&nbsp;levém menu, takže konverzace zůstane u&nbsp;zakázky a&nbsp;ne v&nbsp;soukromém telefonu některého z&nbsp;techniků.</p>
+<h2 id="pruvodce-v-aplikaci">Ukázat přímo v aplikaci</h2>
+<p>V&nbsp;jobi klikněte na <b>?</b> v&nbsp;levém menu a&nbsp;spusťte průvodce, který vás provede obrazovkou krok za krokem:</p>
+<ul>
+<li>Odpovědět zákazníkovi v SMS</li>
+</ul>
+
+<p class="mono">Ověřeno v&nbsp;aplikaci 7.&nbsp;12.&nbsp;2026</p>
+      </div>
+      <aside class="note" aria-labelledby="nenasli-h">
+        <h2 id="nenasli-h">Když tu odpověď nenajdete</h2>
+        <p>Napište na <a href="mailto:info@appjobi.com">info@appjobi.com</a>. Když jde o&nbsp;chybu v&nbsp;aplikaci, použijte raději <b>Nahlásit chybu</b> přímo v&nbsp;jobi. Přiloží se technické údaje a&nbsp;chyba se najde rychleji.</p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ============ PATIČKA (sdílená komponenta) ============ -->
+<footer class="site-foot" id="paticka">
+  <div class="wrap">
+    <div class="grid">
+      <div class="fb">
+        <a class="brand" href="/" aria-label="jobi – domů">
+          <svg class="mark" viewBox="0 0 260 260" aria-hidden="true" focusable="false"><rect width="260" height="260" rx="58" fill="#2ec8ff"/><path fill="#fff" transform="translate(130 130) scale(0.7) translate(-132.8 -159.5) scale(1,-1) translate(0,-260) translate(46.55,15.48)" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></svg>
+          <b>jobi</b>
+        </a>
+        <p>Software pro řízení servisů a&nbsp;opraven.</p>
+        <p class="mail"><a class="link" href="mailto:info@appjobi.com">info@appjobi.com</a></p>
+      </div>
+      <nav class="col" aria-labelledby="pat-produkt">
+        <h2 id="pat-produkt">Produkt</h2>
+        <a href="/funkce">Přehled funkcí</a>
+        <a href="/funkce/zakazky">Zakázky</a>
+        <a href="/funkce/komunikace">Komunikace</a>
+        <a href="/funkce/fakturace">Fakturace</a>
+        <a href="/funkce/sklad">Sklad</a>
+        <a href="/funkce/pobocky">Tým a&nbsp;pobočky</a>
+      </nav>
+      <nav class="col col-wide" aria-labelledby="pat-dalsi">
+        <h2 id="pat-dalsi">Další informace</h2>
+        <a href="/upravy-na-miru">Úpravy na míru</a>
+        <a href="/integrace">Integrace</a>
+        <a href="/#cenik">Ceník</a>
+        <a href="/#prechod">Přechod na jobi</a>
+        <a href="/bezpecnost">Bezpečnost dat</a>
+        <a href="/novinky">Novinky</a>
+      </nav>
+      <nav class="col" aria-labelledby="pat-jobi">
+        <h2 id="pat-jobi">jobi</h2>
+        <a href="/o-nas">O&nbsp;nás</a>
+        <a href="/kontakt">Kontakt</a>
+        <a href="/napoveda" aria-current="page">Nápověda</a>
+        <a href="/status">Stav služeb</a>
+      </nav>
+    </div>
+    <div class="legal mono">
+      <p><span>© 2026 jobi</span> <span>Provozovatel Alex Papillier, IČO&nbsp;08902844</span></p>
+      <nav aria-label="Právní dokumenty">
+        <a href="/obchodni-podminky">Obchodní podmínky</a>
+        <a href="/ochrana-osobnich-udaju">Ochrana osobních údajů</a>
+        <a href="/zpracovani-udaju">Zpracování osobních údajů</a>
+      </nav>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
