@@ -9,11 +9,13 @@ import { B, PISMO } from "./vstupniVzhled";
  * `vzhled`: „vstup“ = světlá obrazovka po registraci, „aplikace“ = barvy
  * motivu v Nastavení.
  */
-export function VyberOboru({ hodnota, onZmena, vzhled = "vstup", disabled = false }: {
+export function VyberOboru({ hodnota, onZmena, vzhled = "vstup", disabled = false, bezVlastniho = false }: {
   hodnota: OborKlic[];
   onZmena: (obory: OborKlic[]) => void;
   vzhled?: "vstup" | "aplikace";
   disabled?: boolean;
+  /** Bez volby „Vlastní nastavení“ (přidání oboru k existujícímu servisu). */
+  bezVlastniho?: boolean;
 }) {
   const barvy = vzhled === "vstup"
     ? { text: B.ink, popis: B.text3, okraj: B.line, vybranyOkraj: B.accentText, vybranePozadi: B.soft, pozadi: "#ffffff" }
@@ -28,7 +30,7 @@ export function VyberOboru({ hodnota, onZmena, vzhled = "vstup", disabled = fals
 
   return (
     <div role="group" aria-label="Obor servisu" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))", gap: 8, fontFamily: vzhled === "vstup" ? PISMO : undefined }}>
-      {VOLBY_OBORU.map((v) => {
+      {VOLBY_OBORU.filter((v) => !bezVlastniho || v.obor !== "vlastni").map((v) => {
         const vybrano = hodnota.includes(v.obor);
         return (
           <button

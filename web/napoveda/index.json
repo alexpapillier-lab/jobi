@@ -578,6 +578,7 @@
    ],
    "obrazovky": [
     "orders",
+    "settings:orders_obory",
     "settings:orders_typy_zarizeni",
     "settings:orders_device_options"
    ],
@@ -588,6 +589,11 @@
      "id": "",
      "nadpis": "",
      "text": "Při založení servisu vyberete, čím se zabýváte: elektronika, domácí spotřebiče, kola a elektromobilita, nářadí a zahradní technika, hodinky a šperky, nebo něco jiného. Oborů jde vybrat víc najednou. Kdo chce začít úplně od nuly, zvolí Vlastní nastavení. Obor jen přednastaví, nic neomezí. Přidá stavy zakázek (třeba „Čeká na díl“ nebo „Řeší výrobce“), typy zařízení, návrhy úkonů, kontroly po opravě a nabídku stavu zařízení a příslušenství při příjmu. Ceny obor nenastavuje. Všechno jde později změnit."
+    },
+    {
+     "id": "pridani-dalsiho-oboru",
+     "nadpis": "Přidání dalšího oboru",
+     "text": "Když servis rozšíří služby, přidá vlastník nebo správce další obor v Nastavení → Zakázky → Obory a šablony. Vyberete obor a které části šablony použít (stavy, typy zařízení, návrhy úkonů, kontroly, nabídka při příjmu). Než cokoli uložíte, uvidíte náhled: co přesně přibude a co zůstane beze změny. Přidání nikdy nic nepřepíše ani nesmaže. Stav, typ zařízení, pole nebo kontrola, které už máte (i přejmenované), zůstanou, jak jsou. Když mezitím nastavení změnil někdo jiný, náhled se načte znovu a potvrdíte ho podle aktuálního stavu. U použitých šablon je vidět jejich verze. Když jobi šablonu oboru vylepší, objeví se tam upozornění a novou verzi přidáte stejně – zase jen doplní, co chybí."
     },
     {
      "id": "typ-zarizeni-pri-prijmu",
