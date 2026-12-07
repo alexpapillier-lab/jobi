@@ -703,10 +703,14 @@ Ostatní obrazovky, 50 000 zakázek, CPU 4× (od kliknutí do klidu):
 |---|---|---|---|
 | Faktury | nekonečná smyčka (mock), po opravě smyčky 4,6 s | 0,9 s | 5,7 MB |
 | Kalendář | 5,7 s | 4,1 s | 77 → 37 MB |
-| Statistiky | 8,3 s | 6,4 s (beze změny kódu) | 67 MB |
+| Statistiky* | 8,3 s | 6,4 s (beze změny kódu) | 67 MB |
 | Zákazníci | 0,35 s | 0,12 s | 0 (z paměti) |
 | Sklad | 0,6 s | 0,6 s | – |
 | Dnes | v mocku se nezobrazuje (podmíněná položka) – nezměřeno | | |
+
+\* Statistiky v tabulce jsou **záložní výpočet**: falešný backend nevrací
+`statistiky_prehled`, aplikace proto stáhla i plné řádky (36 sloupců). Se
+skutečným serverem se pro karty a grafy stahují jen časy zakázek.
 
 Databáze (lokální Postgres 17, 50 000 zakázek, pod RLS jako vlastník):
 stránka 1 000 řádků 383 → 34 ms. Kompromis: úplně první stránka 1,6 → 21 ms
@@ -719,8 +723,8 @@ stránka 1 000 řádků 383 → 34 ms. Kompromis: úplně první stránka 1,6 �
 - Seznam zakázek se pořád načítá celý do paměti (stránky offsetem).
   Serverové stránkování by vyžadovalo přepsat hledání, filtry, počty
   v záložkách a sedm režimů zobrazení – mimo rozsah „jen prokazatelné“.
-- Statistiky stahují dvě sady zakázek (časy pro grafy, široké řádky pro
-  tabulku a export pro AI) – 67 MB při 50k.
+- Statistiky stahují časy všech zakázek pro grafy (7 sloupců, ~5 MB při
+  50k); plné řádky jen pro tabulku a export pro AI (viz docs/VYKON_ETAPA2.md).
 - Kalendář dál načítá vše znovu po každé realtime změně zakázky (teď
   poloviční objem).
 - Reklamace v seznamu stále `select *`; sklad se znovu načítá při každém
