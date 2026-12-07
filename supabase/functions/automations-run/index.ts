@@ -29,6 +29,7 @@
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { urlDorucenek } from "../_shared/smsDorucenky.ts";
 import { dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, textProSms, vazbaProOdeslani, rozborSms, hlaskaPrilisDlouha, jePrvniZprava, HLASKA_ODHLASENO, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
 import { escapeHtml } from "../_shared/html.ts";
 import { castkaBezMeny, cenaZakazky, formatujCastku, naHalere } from "../_shared/penize.ts";
@@ -569,7 +570,9 @@ async function actionSms(
     conversationId = (newConv as { id: string }).id;
   }
 
-  const odeslani = await odesliPresTwilio({ accountSid, authToken, from: ctx.twilioNumber, to, body });
+  // Doručenky: Twilio bude hlásit sent / delivered / undelivered do sms-status.
+  const statusCallback = urlDorucenek({ zUrl: Deno.env.get("TWILIO_STATUS_CALLBACK_URL"), supabaseUrl: Deno.env.get("SUPABASE_URL") });
+  const odeslani = await odesliPresTwilio({ accountSid, authToken, from: ctx.twilioNumber, to, body, statusCallback });
   if (odeslani.vysledek === "nejiste") {
     /* Zpráva mohla odejít. Neopakuje se (zákazník by dostal dvě), proto
        se běh nehlásí jako chyba – ta by spustila další pokus. Kvóta

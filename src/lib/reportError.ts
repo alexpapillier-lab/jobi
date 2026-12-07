@@ -1,4 +1,6 @@
-import { showToast } from "../components/Toast";
+import { showPersistentToast, showToast } from "../components/Toast";
+import { napovedaKChybe, urlNapovedy } from "./napovedaOdkazy";
+import { otevriVProhlizeci } from "./platform";
 import { logError, type ErrorLogContext } from "./errorLog";
 import { normalizeError } from "../utils/errorNormalizer";
 
@@ -30,7 +32,11 @@ export function reportError(opts: {
 }): void {
   const { code, error, userMessage, source, serviceId, context } = opts;
 
-  showToast(userMessage ?? normalizeError(error), "error");
+  const hlaska = userMessage ?? normalizeError(error);
+  // Chyba, se kterou si uživatel poradí sám, dostane odkaz na návod.
+  const odkaz = napovedaKChybe(code);
+  if (odkaz) showPersistentToast(hlaska, "error", { actionLabel: "Jak na to", onAction: () => void otevriVProhlizeci(urlNapovedy(odkaz)) });
+  else showToast(hlaska, "error");
 
   // Nečeká se – logování nesmí zdržet odezvu rozhraní.
   void logError({ code, error, source, serviceId, context });
