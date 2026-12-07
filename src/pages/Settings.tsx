@@ -378,8 +378,8 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
   const updateAvailable = !!(appUpdate?.update);
   const { isAdmin, hasCapability, loaded: roleNactena } = useActiveRole(activeServiceId);
   const { has: maModul } = useEntitlements(activeServiceId);
-  /** Sekce API se ukazuje, jen když servis aspoň jeden z modulů má. */
-  const maApi = maModul("api_catalog") || maModul("api_inventory");
+  /** Sekce „Jobi Web a API“ se ukazuje, jen když servis aspoň jeden z modulů má. */
+  const maApi = maModul("api_catalog") || maModul("api_inventory") || maModul("web_formulare") || maModul("web_cenik") || maModul("rezervace_ceny");
   /* Motiv ZL je modul servisu: povoluje ho majitel aplikace v Owner →
      Nároky servisů. Bez něj se předvolba v nabídce vůbec neukáže. */
   const motivZlZapnuty = maModul("motiv_zl");
@@ -1099,7 +1099,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       subsections: [
         ...(isAdmin ? [{ key: "service_team" as const, label: "Tým a oprávnění", keywords: ["tým", "přístupy", "oprávnění", "povolení", "pozvánka", "pozvat", "člen", "admin", "role", "odebrat"] }] : []),
         ...(isAdmin ? [{ key: "service_odmeny" as const, label: "Odměny za opravy", keywords: ["odměny", "odměna", "prémie", "bonus", "provize", "zaměstnanec měsíce", "čištění", "sklo", "těsnění", "motivace", "žebříček"] }] : []),
-        ...(maApi ? [{ key: "service_api" as const, label: "API", keywords: ["api", "token", "webhook", "ceník", "sklad", "veřejné", "dokumentace", "openapi"] }] : []),
+        ...(maApi ? [{ key: "service_api" as const, label: "Jobi Web a API", keywords: ["api", "jobi web", "formulář", "rezervace", "token", "webhook", "ceník", "sklad", "veřejné", "dokumentace", "openapi"] }] : []),
       ],
     },
     {
@@ -1557,7 +1557,9 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
 
       {/* KOMUNIKACE - REPORT STATISTIK E-MAILEM */}
       {section.subsection === "communication_report" && activeServiceId && isAdmin && (
-        <StatistikyReportSection activeServiceId={activeServiceId} />
+        maModul("pdf_reporty")
+          ? <StatistikyReportSection activeServiceId={activeServiceId} />
+          : <FunkceTarifu nazev="Automatické PDF reporty" />
       )}
 
       {section.subsection === "service_subscription" && activeServiceId && isAdmin && (
@@ -1571,7 +1573,9 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
 
       {/* FIRMA - FIRMY: další subjekty (IČO) pro doklady zakázek */}
       {section.subsection === "service_firmy" && activeServiceId && isAdmin && (
-        <FirmySettings activeServiceId={activeServiceId} hlavniFirma={{ nazev: companyData.name, ico: companyData.ico }} />
+        maModul("vice_ico")
+          ? <FirmySettings activeServiceId={activeServiceId} hlavniFirma={{ nazev: companyData.name, ico: companyData.ico }} />
+          : <FunkceTarifu nazev="Více firem (IČO)" />
       )}
 
       {/* FIRMA - POKLADNA: zapnutí modulu, pokladny, stav po zaplacení */}
@@ -1595,7 +1599,8 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       )}
 
       {/* TÝM – ODMĚNY ZA OPRAVY: pravidla prémií (stránka Odměny je počítá ze zakázek) */}
-      {section.subsection === "service_odmeny" && (
+      {section.subsection === "service_odmeny" && !maModul("tym") && <FunkceTarifu nazev="Odměny zaměstnancům" />}
+      {section.subsection === "service_odmeny" && maModul("tym") && (
         <OdmenySettingsSection
           activeServiceId={activeServiceId}
           onOtevritOdmeny={() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "odmeny" } }))}
@@ -1605,7 +1610,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       {/* Owner – pouze pro root ownera; správa servisů (vytvoření, mazání, deaktivace). Admin vidí vše kromě této záložky a nemůže přidávat/mazat servisy. */}
       {section.subsection === "service_api" && maApi && (
         <Card>
-          <CardHeader title="Veřejné API" description="Údaje pro napojení webu nebo jiného systému na data tohoto servisu." />
+          <CardHeader title="Jobi Web a API" description="Formulář a ceník na váš web, online rezervace a napojení jiného systému na data servisu." />
           <ApiNastaveni activeServiceId={activeServiceId} />
         </Card>
       )}
@@ -3320,3 +3325,15 @@ function SettingsNav({
 // Role Picker Component – reserved for future use
 
 
+
+/** Funkce, kterou servis v tarifu nemá. Server ji hlídá sám – tady jde o vysvětlení. */
+function FunkceTarifu({ nazev }: { nazev: string }) {
+  return (
+    <Card>
+      <CardHeader title={nazev} description="Součást tarifu Business a Enterprise." />
+      <div style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.6 }}>
+        Tarif změníte v Nastavení → Servis → Předplatné. Stávající data zůstanou zachovaná.
+      </div>
+    </Card>
+  );
+}

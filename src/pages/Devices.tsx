@@ -156,7 +156,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
   useEffect(() => { dataRef.current = data; });
   /** Přepínače viditelnosti mají smysl, jen když servis ceník ven posílá. */
   const { has: maModul } = useEntitlements(activeServiceId);
-  const ukazatViditelnost = maModul("api_catalog");
+  const ukazatViditelnost = maModul("api_catalog") || maModul("web_cenik") || maModul("rezervace_ceny");
 
   /** Vybraný uzel stromu – určuje, které opravy jsou vpravo. */
   const [selection, setSelection] = useState<Selection | null>(null);

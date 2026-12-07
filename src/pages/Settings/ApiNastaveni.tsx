@@ -91,8 +91,13 @@ export function ApiNastaveni({ activeServiceId }: { activeServiceId: string | nu
   const [pinguji, setPinguji] = useState(false);
   const [vyuziti, setVyuziti] = useState<{ dnes: number; tyden: number; podleEndpointu: Record<string, number> } | null>(null);
 
-  const maCenik = has("api_catalog");
+  /* Jobi Web (web_*) a API (api_*) jsou od 12/2026 oddělené nároky.
+     Veřejný ceník čte Jobi Web i API, tokeny, zápis a webhooky jen API. */
+  const maApiCenik = has("api_catalog");
   const maSklad = has("api_inventory");
+  const maApi = maApiCenik || maSklad;
+  const maCenik = maApiCenik || has("web_cenik") || has("rezervace_ceny");
+  const maFormular = maApiCenik || has("web_formulare");
 
   /* Online rezervace: nastavení žije v service_settings.config.rezervace,
      čte ho edge funkce public-booking. */
@@ -265,10 +270,11 @@ export function ApiNastaveni({ activeServiceId }: { activeServiceId: string | nu
 
   if (modulyLoading || nacitam) return <div style={{ color: "var(--muted)" }}>Načítám…</div>;
 
-  if (!maCenik && !maSklad) {
+  if (!maCenik && !maSklad && !maFormular) {
     return (
       <div style={{ color: "var(--muted)", fontSize: 13, lineHeight: 1.6 }}>
-        Veřejné API není pro tenhle servis zapnuté. Zapíná se v Nastavení → Servis → Owner.
+        Jobi Web ani API nejsou pro tenhle servis zapnuté. Jobi Web je v ceně Business a Enterprise
+        (ke Starteru doplněk), API v ceně Enterprise (k Businessu doplněk) – Nastavení → Předplatné.
       </div>
     );
   }
@@ -287,6 +293,8 @@ export function ApiNastaveni({ activeServiceId }: { activeServiceId: string | nu
       <div style={{ fontWeight: 950, fontSize: 14, marginBottom: 4 }}>Stav</div>
       <div data-tour="api-stav" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
         <Znacka aktivni={maCenik} popisek="Ceník" />
+        <Znacka aktivni={maFormular} popisek="Formulář" />
+        <Znacka aktivni={maApi} popisek="API" />
         <Znacka aktivni={maSklad} popisek="Sklad" />
         <Znacka aktivni={!!slug} popisek={slug ? `Adresa: ${slug}` : "Adresa nevyplněná"} />
       </div>
@@ -469,6 +477,7 @@ export function ApiNastaveni({ activeServiceId }: { activeServiceId: string | nu
         nebo Insomnie a vygenerovat si z něj klienta – webař pak nemusí nic opisovat.
       </p>
 
+      {maApi && (<>
       <div style={nadpis}>Kolik se toho načítá</div>
       {vyuziti && (vyuziti.tyden > 0 ? (
         <>
@@ -635,7 +644,9 @@ export function ApiNastaveni({ activeServiceId }: { activeServiceId: string | nu
         ať je dohledatelné, co se kdy dělo.
       </p>
 
-      {maCenik && <ApiObjednavkyNastaveni activeServiceId={activeServiceId} tokeny={tokeny} slug={slug} />}
+      </>)}
+
+      {(maApiCenik || maFormular) && <ApiObjednavkyNastaveni activeServiceId={activeServiceId} tokeny={tokeny} slug={slug} maApi={maApiCenik} maFormular={maFormular} />}
     </div>
   );
 }

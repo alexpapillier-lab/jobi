@@ -53,7 +53,12 @@ function kdy(x: string | null) {
  * zkušební webhook) a log posledních doručení. Webhook nastavuje jen
  * majitel/správce – RPC api_webhook_* to hlídají i na serveru.
  */
-export function ApiObjednavkyNastaveni({ activeServiceId, tokeny, slug }: { activeServiceId: string | null; tokeny: TokenRadek[]; slug: string | null }) {
+/**
+ * maApi: objednávky přes API a webhooky (api_catalog). maFormular: formulář
+ * Jobi (web_formulare, Jobi Web). Server hlídá totéž – tady jde jen o to, co
+ * se ukáže.
+ */
+export function ApiObjednavkyNastaveni({ activeServiceId, tokeny, slug, maApi = true, maFormular = true }: { activeServiceId: string | null; tokeny: TokenRadek[]; slug: string | null; maApi?: boolean; maFormular?: boolean }) {
   const [formular, setFormular] = useState<NastaveniFormulare | null>(null);
   const [webhook, setWebhook] = useState<Webhook | null>(null);
   const [url, setUrl] = useState("");
@@ -196,6 +201,7 @@ export function ApiObjednavkyNastaveni({ activeServiceId, tokeny, slug }: { acti
 
   return (
     <div data-tour="api-objednavky">
+      {maApi && (<>
       <div style={nadpis}>Objednávky z webu</div>
       <p style={popis}>
         Formulář „Pošlete nám zařízení“ nebo e-shop na vašem webu pošle objednávku opravy do Jobi.
@@ -295,7 +301,9 @@ export function ApiObjednavkyNastaveni({ activeServiceId, tokeny, slug }: { acti
           </p>
         </div>
       )}
+      </>)}
 
+      {maFormular && (
       <div data-tour="api-objednavky-formular">
         <div style={nadpis}>Formulář Jobi pro váš web</div>
         <p style={popis}>
@@ -341,7 +349,9 @@ export function ApiObjednavkyNastaveni({ activeServiceId, tokeny, slug }: { acti
           <p style={popis}>Nastavení formuláře se nepodařilo načíst.</p>
         )}
       </div>
+      )}
 
+      {maApi && (
       <div data-tour="api-objednavky-log">
         <div style={nadpis}>Poslední doručení</div>
         {log.length === 0 ? (
@@ -371,6 +381,7 @@ export function ApiObjednavkyNastaveni({ activeServiceId, tokeny, slug }: { acti
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

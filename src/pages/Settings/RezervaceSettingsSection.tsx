@@ -19,7 +19,7 @@ const DNY = ["Po", "Út", "St", "Čt", "Pá", "So", "Ne"];
 
 export function RezervaceSettingsSection({ activeServiceId }: { activeServiceId: string | null }) {
   const { has } = useEntitlements(activeServiceId);
-  const maCenik = has("api_catalog");
+  const maCenik = has("rezervace_ceny") || has("api_catalog");
   const [nastaveni, setNastaveni] = useState<NastaveniRezervaci>(VYCHOZI_NASTAVENI_REZERVACI);
   const [slug, setSlug] = useState("");
   const [slugUlozeny, setSlugUlozeny] = useState("");

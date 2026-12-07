@@ -321,8 +321,10 @@ export default function App() {
      správce se na stránku dostanou vždy (tlačítko v nastavení), ať si ji
      můžou prohlédnout dřív, než ji ukážou týmu. Config se poslouchá
      v reálném čase, ať se záložka objeví hned. */
+  const { has: hasModule, loading: entitlementsLoading, nacteniSelhalo: narokySelhaly } = useEntitlements(activeServiceId);
   const [odmenyVNavigaci, setOdmenyVNavigaci] = useState(false);
-  const odmenyAvailable = odmenyVNavigaci || isAdmin;
+  // Odměny jsou týmová funkce (Business a Enterprise, nárok tym).
+  const odmenyAvailable = (odmenyVNavigaci || isAdmin) && hasModule("tym");
   useEffect(() => {
     if (!activeServiceId || !supabase) {
       setOdmenyVNavigaci(false);
@@ -372,7 +374,6 @@ export default function App() {
   );
 
   const smsProvisioned = useSmsEnabled(activeServiceId);
-  const { has: hasModule, loading: entitlementsLoading, nacteniSelhalo: narokySelhaly } = useEntitlements(activeServiceId);
   /** Majitel aplikace musí dovnitř i u servisu po zkušebním období. */
   const isRootOwnerUser = useIsRootOwner();
   /** Limity tarifu: nad limitem (nebo pozastavený člen) se ukáže výběr aktivních. Majitel aplikace projde. */
@@ -464,7 +465,7 @@ export default function App() {
       rootOwner: jeRootOwner,
       web: isWeb(),
       stranky: { dnes: dnesAvailable, orders: true, calendar: true, customers: true, inventory: true, devices: true, settings: true, statistics: canViewStatistics, invoices: invoicesAvailable, sms: smsEnabled, zasilky: zasilkyAvailable, pokladna: pokladnaAvailable, odmeny: odmenyAvailable, provize: provizeAvailable },
-      moduly: { api_catalog: hasModule("api_catalog"), api_inventory: hasModule("api_inventory"), branches: hasModule("branches"), invoices: hasModule("invoices"), sms: hasModule("sms") },
+      moduly: { api_catalog: hasModule("api_catalog") || hasModule("web_formulare"), api_inventory: hasModule("api_inventory"), branches: hasModule("branches"), invoices: hasModule("invoices"), sms: hasModule("sms") },
     }),
     [isAdmin, jeRootOwner, canViewStatistics, invoicesAvailable, smsEnabled, zasilkyAvailable, pokladnaAvailable, odmenyAvailable, provizeAvailable, dnesAvailable, hasModule]
   );
@@ -1467,7 +1468,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
             )}
           </>
         )}
-        <ChatPlovouci serviceId={activeServiceId} userId={session.user.id} profil={userProfile ? { nickname: userProfile.nickname, avatarUrl: userProfile.avatarUrl } : null} zapnuto={chatZapnuty} bublinaSkryta={activePage === "invoices"} />
+        <ChatPlovouci serviceId={activeServiceId} userId={session.user.id} profil={userProfile ? { nickname: userProfile.nickname, avatarUrl: userProfile.avatarUrl } : null} zapnuto={chatZapnuty && hasModule("tym")} bublinaSkryta={activePage === "invoices"} />
         <CiziServis serviceId={activeServiceId} onPristupZiskan={() => { void refreshServices(); }} />
         <StatusesProvider activeServiceId={activeServiceId}>
         <BranchProvider serviceId={activeServiceId} userId={presenceUserId} enabled={hasModule("branches")}>
