@@ -12,6 +12,7 @@
  *   {{nastaveni:klic}}       → „Nastavení → Kategorie → Podsekce“ podle Settings.tsx
  *   {{dostupnost:web|ucetni|api|sms|uzivatele|pobocky}} → věta z src/lib/cenik.ts
  *   {{od_tarifu:modul}}      → „od tarifu Business“ podle narokyTarifu
+ *   {{video:id|Popisek}}     → samostatný blok: video z web/napoveda/videa/<id>.mp4/.webm/.jpg
  * Ceny se do nápovědy nepíšou vůbec (odkaz na /#cenik).
  */
 import ts from "typescript";
@@ -75,6 +76,8 @@ export type Zdroje = {
   /** Zdrojáky hledání pro web: src/lib/napovedaHledani.ts a napovedaHledaniWeb.ts */
   hledani: string;
   hledaniWeb: string;
+  /** Soubory ve web/napoveda/videa (jen názvy). */
+  videa?: string[];
 };
 
 // ---------------------------------------------------------------- vstupy
@@ -221,7 +224,7 @@ function bezpecnyOdkaz(url: string): boolean {
   return /^\/(?!\/)[^\s"<>]*$/.test(url) || /^https:\/\/appjobi\.com(\/[^\s"<>]*)?$/.test(url) || /^mailto:[^\s"<>@]+@[^\s"<>]+$/.test(url) || /^#[a-z0-9-]+$/.test(url);
 }
 
-type Kontext = { nastaveni: Map<string, string>; chyby: string[]; soubor: string; odkazy: string[] };
+type Kontext = { nastaveni: Map<string, string>; chyby: string[]; soubor: string; odkazy: string[]; videa?: Set<string> };
 
 export function inline(text: string, k: Kontext): string {
   let s = text.replace(/\{\{(\w+):([\w-]+)\}\}/g, (_c, druh: string, klic: string) => {
@@ -253,6 +256,22 @@ export function telo(md: string, k: Kontext): { html: string; sekce: Sekce[] } {
   const pridejText = (t: string) => { sekce[sekce.length - 1].text += (sekce[sekce.length - 1].text ? " " : "") + t; };
   const cisty = (h: string) => h.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">");
   for (const b of bloky) {
+    const vid = /^\{\{video:([a-z0-9-]+)\|([^}]+)\}\}$/.exec(b);
+    if (vid) {
+      const [, id, popisek] = vid;
+      const chybi = ["mp4", "webm", "jpg"].filter((x) => !k.videa?.has(`${id}.${x}`));
+      if (chybi.length) k.chyby.push(`${k.soubor}: video „${id}“ nemá ve web/napoveda/videa soubory ${chybi.join(", ")}`);
+      const u = `/napoveda/videa/${id}`;
+      // preload="none": video se stáhne až po kliknutí, do té doby jen plakát.
+      out.push(`<figure class="napoveda-video">
+<video controls playsinline preload="none" width="1280" height="800" poster="${u}.jpg" aria-label="${esc(popisek)}">
+<source src="${u}.mp4" type="video/mp4">
+<source src="${u}.webm" type="video/webm">
+</video>
+<figcaption>${inline(popisek, k)}</figcaption>
+</figure>`);
+      continue;
+    }
     const h = /^(#{2,3}) (.+)$/.exec(b);
     if (h) {
       const nadpis = inline(h[2], k);
@@ -333,7 +352,7 @@ export function sestav(z: Zdroje): Vystup {
     }
     for (const p of c.pruvodci) if (!pruvodci.has(p)) chyby.push(`${pref}: průvodce „${p}“ neexistuje`);
 
-    const k: Kontext = { nastaveni, chyby, soubor: pref, odkazy: [] };
+    const k: Kontext = { nastaveni, chyby, soubor: pref, odkazy: [], videa: new Set(z.videa ?? []) };
     const { html, sekce } = telo(c.telo, k);
     for (const u of k.odkazy) vsechnyOdkazy.push({ soubor: pref, url: u });
     kotvy.set(c.id, new Set(sekce.map((s) => s.id).filter(Boolean)));
@@ -482,11 +501,11 @@ async function main() {
   const dir = path.join(koren, "docs/napoveda/clanky");
   const clanky: Record<string, string> = {};
   for (const f of fs.readdirSync(dir)) if (f.endsWith(".md")) clanky[f] = fs.readFileSync(path.join(dir, f), "utf8");
-  const v = sestav({ settings: cti("src/pages/Settings.tsx"), pruvodci: cti("src/lib/pruvodci.ts"), sidebar: cti("src/layout/Sidebar.tsx"), sablona: cti("docs/napoveda/_sablona.html"), clanky, synonyma: cti("docs/napoveda/synonyma.txt"), hledani: cti("src/lib/napovedaHledani.ts"), hledaniWeb: cti("src/lib/napovedaHledaniWeb.ts") });
+  const v = sestav({ settings: cti("src/pages/Settings.tsx"), pruvodci: cti("src/lib/pruvodci.ts"), sidebar: cti("src/layout/Sidebar.tsx"), sablona: cti("docs/napoveda/_sablona.html"), clanky, synonyma: cti("docs/napoveda/synonyma.txt"), hledani: cti("src/lib/napovedaHledani.ts"), hledaniWeb: cti("src/lib/napovedaHledaniWeb.ts"), videa: fs.existsSync(path.join(koren, "web/napoveda/videa")) ? fs.readdirSync(path.join(koren, "web/napoveda/videa")) : [] });
   if (v.chyby.length) { console.error(v.chyby.join("\n")); process.exit(1); }
   const cil = path.join(koren, "web/napoveda");
   fs.mkdirSync(cil, { recursive: true });
-  for (const f of fs.readdirSync(cil)) if (!v.soubory[`web/napoveda/${f}`]) fs.rmSync(path.join(cil, f));
+  for (const f of fs.readdirSync(cil)) if (f !== "videa" && !v.soubory[`web/napoveda/${f}`]) fs.rmSync(path.join(cil, f));
   for (const [p, obsah] of Object.entries(v.soubory)) fs.writeFileSync(path.join(koren, p), obsah);
   console.log(`Nápověda: ${v.index.length} článků, ${Object.keys(v.soubory).length} souborů.`);
 }
