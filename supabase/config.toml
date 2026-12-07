@@ -473,6 +473,10 @@ verify_jwt = false
 [functions.sms-voice]
 verify_jwt = false
 
+# Doručenky SMS (Twilio StatusCallback) – podpis X-Twilio-Signature ověřuje funkce.
+[functions.sms-status]
+verify_jwt = false
+
 [functions.automations-run]
 verify_jwt = false
 

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { prihlasSe, testovaciJmeno, zavriDetail } from "./pomocnici";
+import { funkce, prihlasSe, testovaciJmeno, zavriDetail } from "./pomocnici";
 
 /**
  * Online rezervace z webu: formulář na webu servisu volá veřejnou edge
@@ -7,12 +7,12 @@ import { prihlasSe, testovaciJmeno, zavriDetail } from "./pomocnici";
  * zakázka s předvyplněnými údaji. Testovací servis má slug `e2e-servis`
  * a rezervace zapnuté (viz e2e/README.md).
  */
-const FUNKCE = "https://ijtvcgolsdsrquqbvjrz.supabase.co/functions/v1/public-booking";
+const FUNKCE = funkce("public-booking");
 
 test("rezervace z webu se objeví v Kalendáři a jde z ní založit zakázka", async ({ page, request }) => {
   const zakaznik = testovaciJmeno("Rezervace");
   // Oprava z veřejného ceníku – jméno a cena se ověřují na serveru.
-  const cenik = await (await request.get(`${FUNKCE.replace("public-booking", "public-catalog")}?service=e2e-servis`)).json();
+  const cenik = await (await request.get(`${funkce("public-catalog")}?service=e2e-servis`)).json();
   /* Bere se první oprava, která má aspoň jeden model – konkrétní název se
      v testovacím servisu mění (jiné sady si opravy přejmenovávají) a test na
      tom padal, přestože rezervace fungovaly. */

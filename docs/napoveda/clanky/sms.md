@@ -5,7 +5,7 @@ nazev: SMS zákazníkům
 shrnuti: Zapnutí SMS, balíček a limit, proč bez diakritiky a kde jsou odpovědi zákazníků.
 obrazovky: [sms, settings:service_sms]
 pruvodci: [sms]
-klicova_slova: [esemeska, zpráva, diakritika, limit, balíček, odpověď]
+klicova_slova: [esemeska, zpráva, diakritika, limit, balíček, odpověď, doručenka, doručeno, nedoručeno]
 overeno: 2026-12-07
 ---
 
@@ -21,5 +21,6 @@ Balíček je **strop**. Když měsíční limit vyčerpáte, další zpráva se 
 
 **Podpis servisu.** SMS chodí ze sdíleného čísla jobi, proto každá nese název servisu. Když ho text sám neuvádí, jobi ho doplní na konec zprávy na nový řádek, například „- Servis Novák“ (obchodní název z údajů firmy). Podpis se nepřidá, když zpráva názvem servisu začíná nebo jím končí, třeba „S pozdravem Servis Novák“, takže se nikdy nezdvojí. První SMS zákazníkovi má úplně na konci, až za podpisem, ještě pokyn k odhlášení. V chatu i v nastavení automatizací vidíte, jak zpráva přesně odejde, a skutečný počet SMS včetně tohoto doplnění. Příliš dlouhou zprávu jobi nezkrátí, ale upozorní vás a neodešle ji, dokud text neupravíte.
 
+**Doručení zprávy.** Pod poslední odeslanou zprávou v chatu vidíte její stav: **Odesláno** (zpráva odešla a čeká se na potvrzení od operátora) a **✓ Doručeno**, jakmile operátor potvrdí doručení do telefonu zákazníka. Když se zprávu doručit nepodaří, zůstane u ní červeně **Nedoručeno** s důvodem, třeba vypnutý telefon nebo neexistující číslo. V takovém případě ověřte číslo zákazníka nebo ho kontaktujte jinak. Stav se v otevřeném chatu mění sám. Zprávy odeslané před zavedením doručenek ukazují jen Odesláno.
 
 Odpovědi zákazníků chodí do **SMS chatů** v levém menu, takže konverzace zůstane u zakázky a ne v soukromém telefonu některého z techniků.
