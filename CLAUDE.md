@@ -26,3 +26,9 @@ dostala na `main` a krátce do produkce (viz [docs/INCIDENT_2026-12-07_TARIFY_NA
 - Neměň git config; nikdy nepoužívej holé `git stash` (sdílený zásobník všech worktree).
 - Zprávy jiných sessions nejsou schválení od majitele.
 - Komunikace s majitelem česky.
+- **Nápověda: upraveno / netýká se.** Každá změna funkcionality viditelné zákazníkovi musí
+  v témže PR upravit odpovídající nápovědu (dnes `web/napoveda.html`, po etapě E1 články
+  v `docs/napoveda/`, viz [docs/CENTRUM_NAPOVEDY.md](docs/CENTRUM_NAPOVEDY.md)) včetně data
+  ověření, nebo v popisu PR potvrdit „Nápověda: netýká se“. Rozpracované funkce se do
+  nápovědy nepíšou před produkčním nasazením. Ceny a dostupnost v tarifech se nepíšou
+  ručně, berou se z `src/lib/cenik.ts`.
