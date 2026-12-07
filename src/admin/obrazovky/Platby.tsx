@@ -177,7 +177,7 @@ function Prehled({ v, obdobi, dnes, cesta, nacitam }: { v: Vstup | null; obdobi:
       </div>
 
       <div className="ow-tabulka-obal">
-        <table className="ow-tabulka ow-tabulka-penize">
+        <table className="ow-tabulka ow-tabulka-penize" data-karty>
           <thead><tr><th>Servis</th><th>Období</th><th className="ow-r">Očekáváno</th><th className="ow-r">Uhrazeno</th><th className="ow-r" data-desktop>Zbývá</th><th data-desktop>Splatnost</th><th data-desktop>Peníze přišly</th><th>Stav</th><th data-desktop>Doklad</th><th aria-label="Akce" /></tr></thead>
           <tbody>
             {!pov ? Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={10}><Skelet sirka={240} /></td></tr>)
@@ -185,15 +185,15 @@ function Prehled({ v, obdobi, dnes, cesta, nacitam }: { v: Vstup | null; obdobi:
               : radky.map((x) => (
                 <tr key={x.klic} title={x.duvod} onClick={() => { window.location.hash = sestavHash({ sekce: "servisy", servis: x.serviceId }); }}>
                   <td><a href={sestavHash({ sekce: "servisy", servis: x.serviceId })} onClick={(e) => e.stopPropagation()}><b>{x.nazev}</b></a></td>
-                  <td className="ow-num">{x.obdobi}</td>
-                  <td className="ow-r ow-num">{x.ocekavano !== null ? kc(x.ocekavano) : <Neni proc={x.duvod} />}</td>
-                  <td className="ow-r ow-num">{x.uhrazeno ? kc(x.uhrazeno) : <span className="ow-dim">0</span>}</td>
+                  <td className="ow-num" data-k="Období">{x.obdobi}</td>
+                  <td className="ow-r ow-num" data-k="Očekáváno">{x.ocekavano !== null ? kc(x.ocekavano) : <Neni proc={x.duvod} />}</td>
+                  <td className="ow-r ow-num" data-k="Uhrazeno">{x.uhrazeno ? kc(x.uhrazeno) : <span className="ow-dim">0</span>}</td>
                   <td className="ow-r ow-num" data-desktop>{x.zbyva ? kc(x.zbyva) : <span className="ow-dim">–</span>}</td>
                   <td className="ow-num" data-desktop>{x.splatnost ? datum(x.splatnost) : "–"}</td>
                   <td className="ow-num" data-desktop>{x.zaplacenoAt ? datum(x.zaplacenoAt) : x.nahlasenoAt ? <span className="ow-dim">nahlášeno {datum(x.nahlasenoAt)}</span> : "–"}</td>
                   <td><Stav ton={TON_POVINNOSTI[x.stav]}>{POPIS_POVINNOSTI[x.stav]}{x.dniPo && x.zbyva > 0 ? ` · ${x.dniPo} d` : ""}</Stav></td>
                   <td data-desktop>{x.faktura ? <a href={sestavHash({ sekce: "penize", cast: "faktury", parametry: { q: x.faktura.cislo, rok: x.obdobi.slice(0, 4) } })} onClick={(e) => e.stopPropagation()} title="Faktura Jobi → servis">{x.faktura.cislo}</a> : <span className="ow-dim">evidence</span>}</td>
-                  <td className="ow-r">{x.zbyva > 0 ? <button type="button" className="ow-btn" data-maly data-hlavni={x.stav === "k_overeni" ? "" : undefined} onClick={(e) => { e.stopPropagation(); otevri({ serviceId: x.serviceId, obdobi: x.obdobi, fakturaId: x.faktura?.id }); }}>Zapsat platbu</button>
+                  <td className="ow-r ow-karta-akce">{x.zbyva > 0 ? <button type="button" className="ow-btn" data-maly data-hlavni={x.stav === "k_overeni" ? "" : undefined} onClick={(e) => { e.stopPropagation(); otevri({ serviceId: x.serviceId, obdobi: x.obdobi, fakturaId: x.faktura?.id }); }}>Zapsat platbu</button>
                     : x.evidence && !x.evidence.poznamka?.startsWith("Faktura ") ? <button type="button" className="ow-btn" data-maly data-tichy title="Opravit nebo zrušit zapsanou platbu s důvodem (zůstane v historii)" onClick={(e) => { e.stopPropagation(); otevri({ serviceId: x.serviceId, obdobi: x.obdobi, fakturaId: x.faktura?.id }); }}>Opravit</button> : null}</td>
                 </tr>
               ))}

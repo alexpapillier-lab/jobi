@@ -64,7 +64,6 @@
 .ow-rs-karta dd { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Formulář v dialogu: admin.css dává formulářům v dialogu display: contents – tady potřebujeme mřížku s odsazením. */
-.ow-dialog form.ow-rs-form { display: grid; }
 .ow-rs-form h3 { font-weight: 650; }
 .ow-rs-form .ek-hist-radek { grid-template-columns: 80px minmax(120px, 1fr) minmax(0, 1.4fr) auto; }
 .ow-rs-form .ek-hist-radek b { text-align: left; }

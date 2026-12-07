@@ -108,7 +108,7 @@ function Prehled({ cesta, data, servisy }: { cesta: Cesta; data: AdminData; serv
           </div>
 
           <div className="ow-tabulka-obal">
-            <table className="ow-tabulka ow-tabulka-penize">
+            <table className="ow-tabulka ow-tabulka-penize" data-karty>
               <thead><tr><th>Faktura</th><th>Servis</th><th data-desktop>Druh</th><th data-desktop>Období</th><th data-desktop>Splatnost</th><th className="ow-r">Částka</th><th className="ow-r">Uhrazeno</th><th>Stav</th><th data-desktop>Platby</th><th aria-label="Akce" /></tr></thead>
               <tbody>
                 {f.nacitam ? Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={10}><Skelet sirka={240} /></td></tr>)
@@ -126,15 +126,15 @@ function Prehled({ cesta, data, servisy }: { cesta: Cesta; data: AdminData; serv
                         <td data-desktop>{DRUH[x.druh] ?? x.druh}</td>
                         <td className="ow-num" data-desktop>{x.obdobi}{x.mesicu > 1 ? ` · ${x.mesicu} měs.` : ""}</td>
                         <td className="ow-num" data-desktop>{datum(x.splatnost)}</td>
-                        <td className="ow-r ow-num">{kc(x.castka)}</td>
-                        <td className="ow-r ow-num">{x.uhrazeno ? kc(x.uhrazeno) : <span className="ow-dim">0</span>}{zbyva > 0 && x.uhrazeno > 0 && <div className="ow-dim">zbývá {kc(zbyva)}</div>}</td>
+                        <td className="ow-r ow-num" data-k="Částka">{kc(x.castka)}</td>
+                        <td className="ow-r ow-num" data-k="Uhrazeno">{x.uhrazeno ? kc(x.uhrazeno) : <span className="ow-dim">0</span>}{zbyva > 0 && x.uhrazeno > 0 && <div className="ow-dim">zbývá {kc(zbyva)}</div>}</td>
                         <td><Stav ton={TON[x.s]}>{POPIS_STAVU[x.s]}{dniPo > 0 ? ` · ${dniPo} d` : ""}</Stav></td>
                         <td data-desktop>
                           {x.platby.length === 0 ? <span className="ow-dim">–</span>
                             : rozbaleno ? <ul className="ow-platby-faktury">{x.platby.map((p) => <li key={p.id} className="ow-num">{datum(p.prijato)} · {kc(p.castka)} <span className="ow-dim">{ZDROJ[p.zdroj] ?? p.zdroj}</span></li>)}</ul>
                             : <span className="ow-num" title={x.platby.map((p) => `${datum(p.prijato)}: ${kc(p.castka)}`).join("\n")}>{x.platby.length}× · {datum(x.platby[x.platby.length - 1].prijato)}</span>}
                         </td>
-                        <td className="ow-r" onClick={(e) => e.stopPropagation()}>
+                        <td className="ow-r ow-karta-akce" onClick={(e) => e.stopPropagation()}>
                           {lzeZapsat ? <button type="button" className="ow-btn" data-maly onClick={() => otevri({ serviceId: x.serviceId!, obdobi: x.obdobi, fakturaId: x.id })}>Zapsat platbu</button>
                             : x.serviceId && x.druh !== "jednorazova" && x.druh !== "opravna" ? <a className="ow-odkaz" href={sestavHash({ sekce: "penize", cast: "platby", parametry: { z: "rocni", rok: x.obdobi.slice(0, 4), q: nazev(x.serviceId) } })}>V historii</a> : null}
                         </td>
