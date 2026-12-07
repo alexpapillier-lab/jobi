@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,7 +23,37 @@ import { funkce, nahodnyTelefon, prihlasSe, rozbalSekci, testovaciJmeno, vidZaka
  */
 test.describe.configure({ mode: "serial" });
 
+/*
+ * Funkce portálu pouští z jedné adresy 30 zápisů a 120 čtení za minutu
+ * (`zapocitej_udalost`, okno = celá minuta). Tenhle soubor jich pošle
+ * desítky a hned po něm jede portal.spec.ts, jehož zákazník schvaluje
+ * nabídku ze stejné adresy – v téže minutě dostal 429 a test padal
+ * (produkční běh 47892036242, proti rychlému lokálnímu Supabase pokaždé).
+ * Na konci se proto počká, až začne nová minuta.
+ */
+test.afterAll(async () => {
+  test.setTimeout(90_000);
+  await doDalsiMinuty();
+});
+
 const FUNKCE = funkce("portal-ticket");
+
+/** Do začátku další minuty – tehdy se limit portálu (okno = minuta) vynuluje. */
+const doDalsiMinuty = () => new Promise((r) => setTimeout(r, 61_000 - (Date.now() % 60_000)));
+
+/**
+ * Zápis do portálu jako zákazník. Když narazí na limit (30 zápisů za minutu
+ * z adresy – sada jich v jedné minutě pošle víc, proti rychlému lokálnímu
+ * Supabase pokaždé), počká na další minutu a zkusí to znovu, aby test hlídal
+ * chování, ne limit.
+ */
+async function zapisPortalu(request: APIRequestContext, data: Record<string, unknown>) {
+  const posli = () => request.post(FUNKCE, { data, failOnStatusCode: false });
+  const o = await posli();
+  if (o.status() !== 429) return o;
+  await doDalsiMinuty();
+  return posli();
+}
 const WEB = path.resolve(fileURLToPath(new URL("../web", import.meta.url)));
 
 const zakaznik = testovaciJmeno("Portál bezpečnost");
@@ -246,13 +276,14 @@ test("z těla požadavku se nedá přepsat cena ani stav", async ({ request }) =
 });
 
 test("vyzvednutí ani schválení nejde potvrdit dvakrát", async ({ request }) => {
+  test.setTimeout(180_000);
   // Přeposlaný odkaz, dvojklik nebo opakované odeslání nesmí v zakázce
   // udělat dvě různá vyzvednutí téhož zařízení.
-  const prvni = await request.post(FUNKCE, { data: { t: token, action: "pickup" }, failOnStatusCode: false });
-  // Portál má trvalý limit na volajícího; při běhu celé sady se vyčerpá a test
-  // by pak padal na 429 místo na chování, které má hlídat.
+  const prvni = await zapisPortalu(request, { t: token, action: "pickup" });
+  // Portál má trvalý limit na volajícího; zapisPortalu na 429 počká na další
+  // minutu. Přeskočí se, jen kdyby limit nepustil ani pak.
   test.skip(prvni.status() === 429, "Vyčerpaný limit portálu (120/min z adresy).");
-  const druhy = await request.post(FUNKCE, { data: { t: token, action: "pickup" }, failOnStatusCode: false });
+  const druhy = await zapisPortalu(request, { t: token, action: "pickup" });
   test.skip(druhy.status() === 429, "Vyčerpaný limit portálu (120/min z adresy).");
   // První potvrzení mohlo proběhnout už v předchozím testu – podstatné je,
   // že po prvním úspěchu je každý další pokus odmítnutý.
@@ -261,11 +292,11 @@ test("vyzvednutí ani schválení nejde potvrdit dvakrát", async ({ request }) 
 
   // Nabídku schválíme a hned zkusíme zamítnout. Kdyby druhý zápis prošel,
   // v zakázce by byly quote_approved i quote_rejected zároveň.
-  const schvaleni = await request.post(FUNKCE, { data: { t: token, action: "approve" }, failOnStatusCode: false });
+  const schvaleni = await zapisPortalu(request, { t: token, action: "approve" });
   expect([200, 409]).toContain(schvaleni.status());
-  const zamitnuti = await request.post(FUNKCE, { data: { t: token, action: "reject" }, failOnStatusCode: false });
+  const zamitnuti = await zapisPortalu(request, { t: token, action: "reject" });
   expect(zamitnuti.status(), "zamítnout už rozhodnutou nabídku nejde").toBe(409);
-  const znovu = await request.post(FUNKCE, { data: { t: token, action: "approve" }, failOnStatusCode: false });
+  const znovu = await zapisPortalu(request, { t: token, action: "approve" });
   test.skip(znovu.status() === 429, "Vyčerpaný limit portálu (120/min z adresy).");
   expect(znovu.status(), "schválit dvakrát nejde").toBe(409);
 
@@ -395,11 +426,10 @@ test("po smazání zakázky do koše odkaz přestane platit", async ({ page, req
   expect(o.status()).toBe(404);
   expect(await o.text()).toBe('{"error":"Odkaz není platný."}');
 
-  // A zapisovat do ní taky nejde. 429 znamená vyčerpaný limit portálu
-  // (sada střílí hodně požadavků z jedné adresy) – to není chování, které
-  // tenhle test hlídá, takže se v tom případě jen přeskočí zbytek.
+  // A zapisovat do ní taky nejde. Na 429 (limit portálu) zapisPortalu počká
+  // na další minutu; přeskočí se, jen kdyby limit nepustil ani pak.
   for (const action of ["approve", "reject", "sign", "pickup"]) {
-    const zapis = await request.post(FUNKCE, { data: { t: token, action }, failOnStatusCode: false });
+    const zapis = await zapisPortalu(request, { t: token, action });
     test.skip(zapis.status() === 429, "Vyčerpaný limit portálu (120/min z adresy).");
     expect(zapis.status(), `${action} do smazané zakázky`).toBe(404);
   }

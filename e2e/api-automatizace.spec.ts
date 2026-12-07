@@ -61,6 +61,10 @@ async function otevriApi(page: Page): Promise<boolean> {
   const sekce = page.getByRole("button", { name: /› Jobi Web a API$/ }).first();
   const nic = page.getByText("Nic nenalezeno");
   await expect(sekce.or(nic).first()).toBeVisible({ timeout: 20_000 });
+  /* „Nic nenalezeno“ může přijít dřív, než se po přenačtení načtou nároky
+     servisu – sekce se pak objeví o chvilku později. Proti lokálnímu
+     Supabase v CI je všechno rychlejší a test na tom závodě padal. */
+  if (!(await sekce.isVisible())) await sekce.waitFor({ state: "visible", timeout: 10_000 }).catch(() => {});
   if (!(await sekce.isVisible())) {
     await hledani.fill("");
     return false;

@@ -128,7 +128,10 @@ export async function prihlasSe(page: Page, kdo: "owner" | "technik" = "owner"):
   await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeVisible({ timeout: 45_000 });
   // Zakázku nejde založit dřív, než se načtou statusy servisu – aplikace to
   // uživateli řekne hláškou, ale test by na ni zbytečně narážel.
-  await page.waitForLoadState("networkidle").catch(() => {});
+  // Jen „best effort“ s limitem: bez něj čeká Playwright donekonečna, když
+  // aplikace síť nepřestane používat (např. smyčka dotazů u technika omezeného
+  // na pobočky, PR #73) – test pak visí do timeoutu místo toho, aby šel dál.
+  await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
 }
 
 /** Unikátní jméno, ať se dá zakázka po testu poznat a najít. */

@@ -165,7 +165,7 @@ select s, k, l, bg, '#ffffff', f, o
   cross join (values ('882beee7-4564-4d10-8ac6-16dc19240b57'::uuid), ('72de5c11-6c2d-486a-9a44-dd0a9060cf97'::uuid)) as sv(s);
 
 insert into public.invoice_series (service_id, prefix, year, next_value)
-values ('882beee7-4564-4d10-8ac6-16dc19240b57', 'FV', extract(year from now())::int, 1);
+values ('882beee7-4564-4d10-8ac6-16dc19240b57', 'FV', extract(year from now())::int, 2);
 
 insert into public.platby_nastaveni (service_id, aktivni, rezim, cena_mesicne, den_platby, poradi)
 values ('882beee7-4564-4d10-8ac6-16dc19240b57', false, 'testovaci', 0, 1, 3);
@@ -233,6 +233,24 @@ on conflict (product_id, warehouse_id) do update set quantity = excluded.quantit
 insert into public.tickets (service_id, title, customer_name, status, code, branch_id)
 values ('882beee7-4564-4d10-8ac6-16dc19240b57', 'FIXTURE zakazka bez cisla', 'FIXTURE zakazka bez cisla', 'received', null,
         (select id from public.branches where service_id = '882beee7-4564-4d10-8ac6-16dc19240b57' and is_default));
+
+-- Starší vystavená (nezaplacená) faktura. faktura-a-nabidka.spec.ts fakturu
+-- vystavenou v předchozím testu označí zaplacenou a další test pak bere
+-- první fakturu ve filtru „Vystavené“ – v produkci tam vždycky nějaká byla.
+with f as (
+  insert into public.invoices (service_id, number, variable_symbol, status, issue_date, due_date, taxable_date,
+                               currency, subtotal, vat_amount, total, rounding,
+                               supplier_name, supplier_ico, customer_name, notes, branch_id)
+  values ('882beee7-4564-4d10-8ac6-16dc19240b57',
+          'FV' || extract(year from now())::int || '-0001', extract(year from now())::int || '0001', 'issued',
+          current_date - 7, current_date + 7, current_date - 7,
+          'CZK', 826.45, 173.55, 1000, 0,
+          'E2E testovaci servis', '12345678', 'FIXTURE odběratel', 'FIXTURE faktura (seed)',
+          (select id from public.branches where service_id = '882beee7-4564-4d10-8ac6-16dc19240b57' and is_default))
+  returning id
+)
+insert into public.invoice_items (invoice_id, sort_order, name, qty, unit, unit_price, vat_rate, line_total)
+select id, 0, 'Oprava (FIXTURE)', 1, 'ks', 1000, 21, 1000 from f;
 
 commit;
 
