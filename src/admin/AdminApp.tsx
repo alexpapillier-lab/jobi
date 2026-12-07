@@ -19,6 +19,8 @@ import { Onboarding } from "./obrazovky/Onboarding";
 import { useKontext } from "./analytika/hooky";
 import { jeDemo } from "./demoRezim";
 import { Prazdno } from "./ui";
+import { Platby } from "./obrazovky/Platby";
+import { ZapisPlatbyProvider } from "./finance/ZapisPlatby";
 
 const IKONY: Record<Sekce, ReactNode> = {
   prehled: <><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></>,
@@ -111,6 +113,7 @@ function Owner() {
   } else if (cesta.sekce === "analytika" && cesta.cast === "live") obsah = <Live cesta={cesta} souhrny={souhrny} />;
   else if (cesta.sekce === "analytika" && cesta.cast === "adopce") obsah = <Adopce cesta={cesta} souhrny={souhrny} data={data} kontext={kontext} />;
   else if (cesta.sekce === "analytika" && cesta.cast === "onboarding") obsah = <Onboarding souhrny={souhrny} data={data} />;
+  else if (cesta.sekce === "penize" && cesta.cast === "platby") obsah = <Platby cesta={cesta} data={data} />;
   else if (cesta.sekce === "penize" && cesta.cast === "ekonomika") obsah = <Ekonomika data={data} souhrny={souhrny} />;
   else obsah = jeDemo()
     ? <div className="ow-box"><Prazdno nadpis="V ukázkovém režimu nedostupné">Tahle obrazovka zatím používá původní panel, který pracuje jen s ostrými daty. V ukázkovém režimu je proto vypnutá.</Prazdno></div>
@@ -128,6 +131,7 @@ function Owner() {
 
   return (
     <div className="ow">
+    <ZapisPlatbyProvider data={data} poZapisu={() => void data.obnov()}>
       <nav className="ow-side" aria-label="Jobi Owner">
         <div className="ow-brand"><img src={`${import.meta.env.BASE_URL}logos/logopic.svg`} alt="" />Jobi <span>Owner</span></div>
         <button type="button" className="ow-search" onClick={() => setPaleta(true)} aria-label="Hledat servis nebo obrazovku">
@@ -168,6 +172,7 @@ function Owner() {
         <div className="ow-page" key={klicObrazovky} data-uzka={cesta.sekce === "prehled" || (cesta.sekce === "servisy" && !!cesta.servis) ? "" : undefined}>{obsah}</div>
       </main>
       {paleta && <Paleta servisy={souhrny} onZavrit={() => setPaleta(false)} />}
+    </ZapisPlatbyProvider>
     </div>
   );
 }
