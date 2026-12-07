@@ -183,7 +183,7 @@ function Prehled({ v, obdobi, dnes, cesta, nacitam }: { v: Vstup | null; obdobi:
                   <td className="ow-num" data-desktop>{x.splatnost ? datum(x.splatnost) : "–"}</td>
                   <td className="ow-num" data-desktop>{x.zaplacenoAt ? datum(x.zaplacenoAt) : x.nahlasenoAt ? <span className="ow-dim">nahlášeno {datum(x.nahlasenoAt)}</span> : "–"}</td>
                   <td><Stav ton={TON_POVINNOSTI[x.stav]}>{POPIS_POVINNOSTI[x.stav]}{x.dniPo && x.zbyva > 0 ? ` · ${x.dniPo} d` : ""}</Stav></td>
-                  <td data-desktop>{x.faktura ? <a href={sestavHash({ sekce: "penize", cast: "faktury" })} onClick={(e) => e.stopPropagation()} title="Faktura Jobi → servis">{x.faktura.cislo}</a> : <span className="ow-dim">evidence</span>}</td>
+                  <td data-desktop>{x.faktura ? <a href={sestavHash({ sekce: "penize", cast: "faktury", parametry: { q: x.faktura.cislo, rok: x.obdobi.slice(0, 4) } })} onClick={(e) => e.stopPropagation()} title="Faktura Jobi → servis">{x.faktura.cislo}</a> : <span className="ow-dim">evidence</span>}</td>
                   <td className="ow-r">{x.zbyva > 0 && <button type="button" className="ow-btn" data-maly data-hlavni={x.stav === "k_overeni" ? "" : undefined} onClick={(e) => { e.stopPropagation(); otevri({ serviceId: x.serviceId, obdobi: x.obdobi }); }}>Zapsat platbu</button>}</td>
                 </tr>
               ))}

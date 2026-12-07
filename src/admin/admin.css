@@ -509,3 +509,4 @@ a.ow-row:hover { background: var(--ow-hover); }
 .ow-graf-legenda i[data-druh="castecny"] { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--text) 32%, transparent) 0 3px, color-mix(in srgb, var(--text) 12%, transparent) 3px 6px); }
 .ow-box > .ow-definice { margin: 0; padding: 9px 14px 11px; border-top: 1px solid var(--ow-line-soft); font-size: 12.5px; }
 .ow-box > .ow-definice p { margin: 6px 0 0; max-width: 70ch; }
+.ow-platby-faktury { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
