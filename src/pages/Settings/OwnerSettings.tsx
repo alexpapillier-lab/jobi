@@ -24,6 +24,16 @@ type OwnerSettingsProps = {
   services: ServiceItem[];
   refreshServices: () => Promise<void>;
   setActiveServiceId?: (id: string | null) => void;
+  /**
+   * Jen část stránky – pro nový admin (/servisadmin), který si panely
+   * rozmisťuje sám: „sprava“ = karta Správa servisů bez ostatních panelů,
+   * „zalozeni“ = jen okno pro založení servisu (rovnou otevřené).
+   */
+  jen?: "sprava" | "zalozeni";
+  /** S `jen: "sprava"`: pevně vybraný servis; seznam servisů se neukáže. */
+  vybranyServisId?: string;
+  /** S `jen: "zalozeni"`: zavření okna (zrušení i úspěšné založení). */
+  onZavrit?: () => void;
 };
 
 function shortId(uuid: string): string {
@@ -76,9 +86,11 @@ async function callServiceManage(body: { action: string; serviceId: string; name
   return data;
 }
 
-export function OwnerSettings({ services, refreshServices, setActiveServiceId }: OwnerSettingsProps) {
-  const [ownerSelectedServiceId, setOwnerSelectedServiceId] = useState<string | null>(null);
-  const [createOpen, setCreateOpen] = useState(false);
+export function OwnerSettings({ services, refreshServices, setActiveServiceId, jen, vybranyServisId, onZavrit }: OwnerSettingsProps) {
+  const [ownerSelectedServiceId, setOwnerSelectedServiceId] = useState<string | null>(vybranyServisId ?? null);
+  const [createOpenStav, setCreateOpenStav] = useState(jen === "zalozeni");
+  const createOpen = createOpenStav;
+  const setCreateOpen = (v: boolean) => { setCreateOpenStav(v); if (!v) onZavrit?.(); };
   const [createName, setCreateName] = useState("");
   const [createEmail, setCreateEmail] = useState("");
   const [createRole, setCreateRole] = useState<"admin" | "member">("admin");
@@ -108,10 +120,11 @@ export function OwnerSettings({ services, refreshServices, setActiveServiceId }:
   const selectedIsActive = selectedService?.active !== false;
 
   useEffect(() => {
+    if (vybranyServisId) { setOwnerSelectedServiceId(vybranyServisId); return; }
     if (!ownerSelectedServiceId && services.length > 0) {
       setOwnerSelectedServiceId(services[0].service_id);
     }
-  }, [services, ownerSelectedServiceId]);
+  }, [services, ownerSelectedServiceId, vybranyServisId]);
 
   useEffect(() => {
     if (selectedService) {
@@ -310,24 +323,21 @@ export function OwnerSettings({ services, refreshServices, setActiveServiceId }:
 
   return (
     <>
-      <EntitlementsPanel services={services} />
+      {!jen && (
+        <>
+          <EntitlementsPanel services={services} />
+          <FinanceJobiPanel />
+          <FakturyJobiPanel />
+          <SpotrebaPanel />
+          <SmsPoolPanel />
+          <PlatbyServisuPanel />
+          <ProvizePanel services={services} />
+          <PrepravaDpdPanel services={services} />
+          <ErrorLogsPanel />
+        </>
+      )}
 
-      <FinanceJobiPanel />
-
-      <FakturyJobiPanel />
-
-      <SpotrebaPanel />
-
-      <SmsPoolPanel />
-
-      <PlatbyServisuPanel />
-
-      <ProvizePanel services={services} />
-
-      <PrepravaDpdPanel services={services} />
-
-      <ErrorLogsPanel />
-
+      {jen !== "zalozeni" && (
       <Card>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12, marginBottom: 20 }}>
           <div>
@@ -363,7 +373,7 @@ export function OwnerSettings({ services, refreshServices, setActiveServiceId }:
         ) : (
           <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "start" }}>
             {/* Seznam servisů – název, ID, stav */}
-            <div style={{ minWidth: 280, maxWidth: 340, width: "100%", border, borderRadius: 12, overflow: "hidden", background: "var(--bg)" }}>
+            {!vybranyServisId && <div style={{ minWidth: 280, maxWidth: 340, width: "100%", border, borderRadius: 12, overflow: "hidden", background: "var(--bg)" }}>
               <div style={{ padding: "10px 14px", borderBottom: border, fontSize: 11, fontWeight: 700, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
                 Servisy ({filteredServices.length}{serviceSearchNorm ? ` / ${services.length}` : ""})
               </div>
@@ -426,7 +436,7 @@ export function OwnerSettings({ services, refreshServices, setActiveServiceId }:
                   );
                 })}
               </div>
-            </div>
+            </div>}
 
             {/* Detail vybraného servisu */}
             <div style={{ flex: "1 1 360px", minWidth: 0 }}>
@@ -603,6 +613,7 @@ export function OwnerSettings({ services, refreshServices, setActiveServiceId }:
           </div>
         )}
       </Card>
+      )}
 
       {/* Portál do body: <main> má transform, takže by okno vykreslené uvnitř
           leželo v jeho vrstvě a spodní navigace by ho překryla. */}

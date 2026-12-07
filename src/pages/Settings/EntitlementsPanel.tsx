@@ -65,7 +65,7 @@ function datum(v: string | null | undefined): string {
   return v ? new Date(v).toLocaleDateString("cs-CZ") : "";
 }
 
-const MODULE_LABELS: Record<string, string> = {
+export const MODULE_LABELS: Record<string, string> = {
   access: "Přístup do aplikace",
   sms: "SMS",
   invoices: "Faktury",

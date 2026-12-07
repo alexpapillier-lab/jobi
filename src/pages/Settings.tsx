@@ -54,7 +54,7 @@ import { FirmySettings } from "./Settings/FirmySettings";
 import { StatistikyReportSection } from "./Settings/StatistikyReportSection";
 import { GdprAnonymizaceSection } from "./Settings/GdprAnonymizaceSection";
 import { useIsRootOwner } from "../hooks/useIsRootOwner";
-import { isDesktop } from "../lib/platform";
+import { isDesktop, otevriVProhlizeci } from "../lib/platform";
 import { showToast } from "../components/Toast";
 import { getSessionId } from "../lib/errorLog";
 import { reportError } from "../lib/reportError";
@@ -1626,7 +1626,19 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       )}
 
       {section.subsection === "service_owner" && isRootOwner && refreshServices && (
-        <OwnerSettings services={services} refreshServices={refreshServices} setActiveServiceId={setActiveServiceId} />
+        <>
+          {/* Nový admin běží souběžně; tahle záložka zůstává, dokud ho majitel nepotvrdí. */}
+          <Card>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+              <div>
+                <div style={{ fontWeight: 800, color: "var(--text)" }}>Nový Jobi admin</div>
+                <div style={{ color: "var(--muted)", fontSize: 13, marginTop: 2 }}>Stejné funkce přehledněji: úkoly k vyřízení, servisy s detailem a hledání přes ⌘K.</div>
+              </div>
+              <button type="button" className="ui-btn ui-btn--primary" onClick={() => void otevriVProhlizeci("https://appjobi.com/servisadmin/")}>Otevřít nový admin</button>
+            </div>
+          </Card>
+          <OwnerSettings services={services} refreshServices={refreshServices} setActiveServiceId={setActiveServiceId} />
+        </>
       )}
 
       {/* MŮJ PROFIL - FOTKA A PŘEZDÍVKA + PŘIDAT SERVIS POZVÁNKOU */}
