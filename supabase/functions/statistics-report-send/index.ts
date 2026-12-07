@@ -479,7 +479,7 @@ async function nactiZakazkyProZebricky(svc: Svc, serviceId: string, obdobi: Obdo
   const podleId = new Map<string, ZakazkaRadek>();
   for (const rezim of ["prijate", "vydane"] as const) {
     for (let i = 0; i < 50; i++) {
-      let q = svc.from("tickets").select(sloupce).eq("service_id", serviceId).is("deleted_at", null);
+      let q = svc.from("tickets").select(sloupce).eq("service_id", serviceId).is("deleted_at", null).eq("ukazka", false);
       q = rezim === "prijate"
         ? q.gte("created_at", od12Iso(obdobi)).lt("created_at", doIso)
         : q.gte("completed_at", odIso).lt("completed_at", doIso);

@@ -1,4 +1,4 @@
-/* Kalkulačka předplatného Jobi (appjobi.com, sekce #doplnky).
+/* Kalkulačka předplatného jobi (appjobi.com, sekce #doplnky).
  *
  * Ceny a pravidla jsou STEJNÁ jako v aplikaci (src/lib/cenik.ts) a v databázi
  * (jobi_predplatne_cena). Blok CENIK níž musí odpovídat src/lib/cenik.ts –
@@ -95,62 +95,123 @@
 
   // ── Rozhraní na webu ────────────────────────────────────────────────────
   if (typeof document === "undefined") return;
-  function kc(n) { return Math.round(n).toLocaleString("cs-CZ").replace(/\s/g, " ") + " Kč"; }
+  // Pevná mezera, aby se částka nezalomila uprostřed.
+  function kc(n) { return Math.round(n).toLocaleString("cs-CZ").replace(/\s/g, "\u00a0") + "\u00a0Kč"; }
+  function sklon(n, a, b, c) { return n === 1 ? a : n > 1 && n < 5 ? b : c; }
+  function nazvy(kody) { return kody.map(function (k) { return tarif(k).nazev; }).join(" nebo "); }
 
   function start() {
     var form = document.getElementById("kalkulacka");
     if (!form) return;
-    var vystup = form.querySelector("[data-vystup]");
+    var $ = function (s) { return form.querySelector(s); };
+    // Doplňky, které si návštěvník sám vybral. Pamatují se i přes přepnutí na tarif,
+    // kde se nedají koupit, ale do ceny jdou jen tam, kde se k tarifu dokupují.
+    var zvolene = {};
 
     function vyber() {
-      var t = form.querySelector('input[name="k-tarif"]:checked');
-      var o = form.querySelector('input[name="k-obdobi"]:checked');
+      var t = $('input[name="k-tarif"]:checked');
+      var o = $('input[name="k-obdobi"]:checked');
+      var kod = t ? t.value : "starter";
       var d = [];
-      form.querySelectorAll('input[name="k-doplnek"]:checked').forEach(function (c) { d.push(c.value); });
-      return {
-        tarif: t ? t.value : "starter",
-        rocne: o ? o.value === "rocne" : false,
-        doplnky: d,
-        pobocky: form.querySelector('input[name="k-pobocky"]').value,
-        sms: form.querySelector('input[name="k-sms"]').value
-      };
+      CENIK.doplnky.forEach(function (x) { if (zvolene[x.kod] && x.dokoupitK.indexOf(kod) !== -1) d.push(x.kod); });
+      return { tarif: kod, rocne: o ? o.value === "rocne" : false, doplnky: d, pobocky: $("#k-pobocky").value, sms: $("#k-sms").value };
+    }
+
+    function omez(input) {
+      var max = Number(input.max) || 0;
+      var v = Math.min(max, cele(input.value));
+      if (String(v) !== input.value) input.value = v;
+      return v;
     }
 
     function prekresli() {
       var v = vyber();
       var t = tarif(v.tarif);
-      // Doplňky: v ceně = zaškrtnuté a zamčené, nedostupné = zamčené.
-      form.querySelectorAll('input[name="k-doplnek"]').forEach(function (c) {
+      var rocne = v.rocne;
+
+      // Karty tarifů: cena podle zvoleného období.
+      form.querySelectorAll(".calc-tarif").forEach(function (l) {
+        var x = tarif(l.querySelector("input").value);
+        l.querySelector("[data-pro]").textContent = x.proKoho;
+        l.querySelector("[data-cena]").innerHTML = rocne
+          ? kc(spocitej({ tarif: x.kod }).rocne) + " <small>/ rok</small>"
+          : kc(x.cena) + " <small>/ měs.</small>";
+      });
+
+      // Karty doplňků: v ceně = zaškrtnuté a zamčené, nedostupné = zamčené s vysvětlením.
+      form.querySelectorAll(".calc-dop").forEach(function (l) {
+        var c = l.querySelector("input");
         var d = doplnek(c.value);
         var vCene = d.vCene.indexOf(t.kod) !== -1;
         var lze = d.dokoupitK.indexOf(t.kod) !== -1;
+        var k = vCene ? "vcene" : lze ? "volitelne" : "nedostupne";
+        l.setAttribute("data-k", k);
         c.disabled = !lze;
-        if (vCene) c.checked = true;
-        if (!lze && !vCene) c.checked = false;
-        var stav = c.closest("label").querySelector("[data-stav]");
-        if (stav) stav.textContent = vCene ? "v ceně" : lze ? "+" + kc(d.cena) + " měsíčně" : "jen k tarifu " + d.dokoupitK.map(function (k) { return tarif(k).nazev; }).join(", ");
+        c.checked = vCene || (lze && !!zvolene[d.kod]);
+        l.querySelector("[data-cena]").innerHTML = "+" + kc(d.cena) + " <small>/ měs.</small>";
+        var dalsi = CENIK.tarify.filter(function (x) { return d.vCene.indexOf(x.kod) !== -1; }).map(function (x) { return x.kod; });
+        l.querySelector("[data-stav]").textContent = k === "vcene" ? "Zahrnuto v tarifu"
+          : k === "nedostupne" ? "K tarifu " + t.nazev + " nelze. Dokoupíte k tarifu " + nazvy(d.dokoupitK) + (dalsi.length ? ", v tarifu " + nazvy(dalsi) + " je v ceně." : ".")
+          : "";
       });
-      var pob = form.querySelector('input[name="k-pobocky"]');
+
+      // Počty.
+      var pob = $("#k-pobocky"), sms = $("#k-sms");
       pob.disabled = !t.pobockyNavic;
       if (!t.pobockyNavic) pob.value = 0;
+      omez(pob); omez(sms);
+      form.querySelectorAll(".calc-pocet").forEach(function (box) {
+        var i = box.querySelector("input");
+        var n = cele(i.value);
+        box.classList.toggle("is-off", i.disabled);
+        box.querySelector('[data-krok="-1"]').disabled = i.disabled || n <= 0;
+        box.querySelector('[data-krok="1"]').disabled = i.disabled || n >= Number(i.max);
+      });
+      $("#kp-pobocky").textContent = t.pobockyNavic
+        ? kc(CENIK.cenaPobocky) + " / měs. za každou · v tarifu " + t.pobocekVCene + " " + sklon(t.pobocekVCene, "pobočka", "pobočky", "poboček")
+        : "Další pobočky jen od tarifu " + nazvy(CENIK.tarify.filter(function (x) { return x.pobockyNavic; }).map(function (x) { return x.kod; }));
+      $("#kp-sms").textContent = kc(CENIK.cenaSmsBalicku) + " / měs. za " + CENIK.smsVBalicku + " segmentů · v tarifu " + t.smsVCene;
 
+      // Souhrn.
       var r = spocitej(v);
-      var html = '<ul class="calc-items">';
+      var html = "";
       r.polozky.forEach(function (p) { html += "<li><span>" + p.nazev + "</span><span>" + kc(p.cena) + "</span></li>"; });
-      if (r.vCene.length) html += '<li class="calc-incl"><span>V ceně: ' + r.vCene.map(function (n) { return n.replace(/^Jobi\b/, "jobi"); }).join(", ") + "</span><span></span></li>";
-      html += "</ul>";
-      html += '<p class="calc-total">' + (v.rocne ? kc(r.rocne) + " <small>ročně</small>" : kc(r.mesicne) + " <small>měsíčně</small>") + "</p>";
-      html += '<p class="calc-note mono">' + (v.rocne
-        ? "vychází na " + kc(r.rocne / 12) + " měsíčně, ušetříte " + kc(r.uspora) + " (sleva " + CENIK.slevaRocniPct + "&nbsp;%)"
-        : "při roční platbě " + kc(r.rocne) + ", ušetříte " + kc(r.uspora)) + "</p>";
-      html += '<p class="calc-note">' + r.sms + " SMS segmentů měsíčně · " + r.pobocek + (r.pobocek === 1 ? " pobočka" : r.pobocek < 5 ? " pobočky" : " poboček") + " · " + (t.uzivatelu ? t.uzivatelu + " uživatel" : "neomezeně uživatelů") + "</p>";
-      var dop = doporuceni(v);
-      if (dop) html += '<p class="calc-tip">Tip: tarif ' + dop.tarif.nazev + " se stejnými službami vyjde na " + kc(dop.mesicne) + " měsíčně místo " + kc(dop.ted) + " a&nbsp;má navíc víc funkcí.</p>";
-      vystup.innerHTML = html;
+      if (r.vCene.length) html += '<li class="ci-incl"><span>V ceně tarifu: ' + r.vCene.join(", ") + "</span><span>0 Kč</span></li>";
+      $("[data-polozky]").innerHTML = html;
+      $("[data-suma]").innerHTML = rocne ? kc(r.rocne) + " <small>/ rok</small>" : kc(r.mesicne) + " <small>/ měsíc</small>";
+      $("[data-mes]").textContent = rocne
+        ? "Vychází na " + kc(r.rocne / 12) + " měsíčně, místo " + kc(r.mesicne) + "."
+        : "Ročně zaplatíte " + kc(r.rocne) + " místo " + kc(r.mesicne * 12) + ".";
+      $("[data-uspora]").textContent = (rocne ? "Ušetříte " : "Při roční platbě ušetříte ") + kc(r.uspora) + " ročně";
+      var limity = [
+        ["Uživatelé", t.uzivatelu ? String(t.uzivatelu) : "neomezeně"],
+        ["Pobočky", String(r.pobocek)],
+        ["SMS měsíčně", r.sms.toLocaleString("cs-CZ").replace(/\s/g, "\u00a0")]
+      ];
+      $("[data-limity]").innerHTML = limity.map(function (x) { return "<div><dt>" + x[0] + "</dt><dd>" + x[1] + "</dd></div>"; }).join("");
+      var dop = doporuceni(v), tip = $("[data-tip]");
+      tip.hidden = !dop;
+      if (dop) tip.innerHTML = "Tip: tarif " + dop.tarif.nazev + " se stejnými službami vyjde na " + kc(dop.mesicne) + " měsíčně místo " + kc(dop.ted) + " a&nbsp;má navíc víc funkcí.";
+      var celkem = rocne ? kc(r.rocne) + " / rok" : kc(r.mesicne) + " / měsíc";
+      $("[data-lista-cena]").textContent = celkem;
+      $("[data-hlaseni]").textContent = "Celkem " + celkem + ", tarif " + t.nazev + ".";
     }
 
-    form.addEventListener("input", prekresli);
-    form.addEventListener("change", prekresli);
+    form.addEventListener("change", function (e) {
+      var c = e.target;
+      if (c.name === "k-doplnek" && !c.disabled) zvolene[c.value] = c.checked;
+      prekresli();
+    });
+    form.addEventListener("input", function (e) { if (e.target.type === "number") prekresli(); });
+    form.addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest("[data-krok]") : null;
+      if (!b || b.disabled) return;
+      var i = b.closest(".calc-pocet").querySelector("input");
+      i.value = Math.max(0, Math.min(Number(i.max), cele(i.value) + Number(b.getAttribute("data-krok"))));
+      prekresli();
+      // Když se tlačítko na kraji rozsahu zamkne, fokus zůstane na poli.
+      if (b.disabled) i.focus();
+    });
     prekresli();
   }
 

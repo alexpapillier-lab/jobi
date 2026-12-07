@@ -171,15 +171,18 @@ test("kontrola po opravě se načte podle zařízení a odškrtává", async ({ 
 test("půjčení náhradního zařízení se zapíše a jde označit jako vrácené", async ({ page }) => {
   await prihlasSe(page);
   await page.getByText(zakaznik).first().click();
-  await page.getByRole("button", { name: "Půjčit náhradní zařízení" }).click();
+  // Jen v detailu: stejné tlačítko má i okno nové zakázky, které je zavřené
+  // jen průhledné (opacity 0) a v DOM leží dřív než detail – klik by mířil pod něj.
+  const zapujcka = page.locator("#detail-zapujcka");
+  await zapujcka.getByRole("button", { name: "Půjčit náhradní zařízení" }).click({ timeout: 20_000 });
   // Testovací servis má v Nastavení seznam náhradních zařízení – výběr vyplní formulář.
-  await page.getByLabel("Vybrat ze seznamu servisu").selectOption({ label: "iPhone SE náhradní (E2E) · E2E-SN-001" });
-  await expect(page.getByPlaceholder("např. iPhone SE 2020, černý")).toHaveValue("iPhone SE náhradní (E2E)");
-  await expect(page.getByLabel("Kauce (Kč)")).toHaveValue("2000");
-  await page.getByRole("button", { name: "Uložit půjčení" }).click();
+  await zapujcka.getByLabel("Vybrat ze seznamu servisu").selectOption({ label: "iPhone SE náhradní (E2E) · E2E-SN-001" });
+  await expect(zapujcka.getByPlaceholder("např. iPhone SE 2020, černý")).toHaveValue("iPhone SE náhradní (E2E)");
+  await expect(zapujcka.getByLabel("Kauce (Kč)")).toHaveValue("2000");
+  await zapujcka.getByRole("button", { name: "Uložit půjčení" }).click();
 
   await expect(page.getByText("iPhone SE náhradní (E2E)").first()).toBeVisible();
-  const karta = page.locator("#detail-zapujcka");
+  const karta = zapujcka;
   await expect(karta).toContainText("kauce 2");
   await expect(karta).toContainText("půjčeno");
   await expect(page.getByText("U zákazníka", { exact: true })).toBeVisible();

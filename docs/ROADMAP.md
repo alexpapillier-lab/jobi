@@ -8,6 +8,8 @@ SMS (249 Kč za 100 segmentů, od 12/2026).
 
 Stav: `[ ]` nezačato · `[~]` rozděláno · `[x]` hotovo
 
+> **Další rozvoj po stabilizaci a první propagaci:** [BACKLOG_ROZVOJE.md](BACKLOG_ROZVOJE.md) (P0–P7, přidáno 7. 12. 2026). Není schválením implementace.
+
 ## A. Produkt – co Jobi potřebuje, aby bylo lepší než konkurence
 
 Seřazeno podle toho, kolik času a peněz to servisu ušetří.

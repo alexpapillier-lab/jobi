@@ -5,6 +5,9 @@ import { zalozServis } from "../lib/servisy";
 import { ThemeLogo } from "./ThemeLogo";
 import { showToast } from "./Toast";
 import { textChybyFunkce } from "../lib/edgeFunctionError";
+import { VyberOboru } from "./VyberOboru";
+import { nactiFirmuZAres, normalizujIco, type FirmaZAres } from "../lib/ares";
+import type { OborKlic } from "../../supabase/functions/_shared/obory";
 import { B, OBAL, KARTA, POLE, HLAVNI_TLACITKO, PISMO, priZamereni } from "./vstupniVzhled";
 
 import { textChyby } from "../utils/errorNormalizer";
@@ -22,6 +25,21 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
   onSignOut: () => void;
 }) {
   const [name, setName] = useState("");
+  /** Nepovinné IČO; z ARES se doplní název, DIČ a adresa (E4). */
+  const [ico, setIco] = useState("");
+  const [firma, setFirma] = useState<FirmaZAres | null>(null);
+  const [aresBusy, setAresBusy] = useState(false);
+  const [aresChyba, setAresChyba] = useState<string | null>(null);
+  /** Obor je povinný (rozhodnutí majitele, PR #59): šablona přednastaví stavy, typy zařízení a pole. */
+  const [obory, setObory] = useState<OborKlic[]>(() => {
+    // Odkaz z webu oboru (?obor=kola) obor rovnou předvybere.
+    try {
+      const o = new URLSearchParams(window.location.search).get("obor");
+      return o && ["elektronika", "spotrebice", "kola", "naradi", "hodinky", "ostatni", "vlastni"].includes(o) ? [o as OborKlic] : [];
+    } catch {
+      return [];
+    }
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /*
@@ -64,6 +82,10 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
       setError("Zadejte název servisu.");
       return;
     }
+    if (obory.length === 0) {
+      setError("Vyberte, čím se servis zabývá. Když nic nesedí, zvolte „Něco jiného“.");
+      return;
+    }
     if (!supabase) {
       setError("Aplikace není připojená ke cloudu.");
       return;
@@ -71,7 +93,9 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
     setBusy(true);
     setError(null);
     try {
-      const serviceId = await zalozServis(nazev);
+      const serviceId = await zalozServis(nazev, obory, firma
+        ? { ico: firma.ico, dic: firma.dic, addressStreet: firma.addressStreet, addressCity: firma.addressCity, addressZip: firma.addressZip }
+        : normalizujIco(ico) ? { ico: normalizujIco(ico)! } : undefined);
       showToast(`Servis „${nazev}“ je připravený`, "success");
       onCreated(serviceId);
     } catch (e) {
@@ -105,6 +129,22 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
     }
   };
 
+  const nactiAres = async () => {
+    setAresBusy(true);
+    setAresChyba(null);
+    try {
+      const f = await nactiFirmuZAres(ico);
+      setFirma(f);
+      setIco(f.ico);
+      if (!name.trim()) setName(f.nazev.slice(0, 80));
+    } catch (e) {
+      setFirma(null);
+      setAresChyba(textChyby(e));
+    } finally {
+      setAresBusy(false);
+    }
+  };
+
   const odkaz: React.CSSProperties = {
     padding: 0,
     background: "none",
@@ -125,7 +165,7 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
           </div>
           <h1 style={{ margin: 0, fontSize: 28, fontWeight: 800, letterSpacing: "-0.02em", color: B.ink }}>Založte si servis</h1>
           <p style={{ margin: "8px 0 0", fontSize: 15, lineHeight: 1.5, color: B.text3 }}>
-            Stačí název. Zbytek doplníte později v Nastavení.
+            Název a obor. Zbytek doplníte později v Nastavení.
           </p>
         </div>
 
@@ -176,6 +216,44 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
           Uvidí ho zákazníci na dokumentech a v odkazu na stav zakázky. Změnit ho jde kdykoli.
         </div>
 
+        <label htmlFor="prvni-servis-ico" style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1e293b", marginBottom: 8 }}>
+          IČO <span style={{ fontWeight: 500, color: B.text3 }}>(nepovinné)</span>
+        </label>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <input
+            id="prvni-servis-ico"
+            value={ico}
+            onChange={(e) => { setIco(e.target.value); setFirma(null); setAresChyba(null); }}
+            onKeyDown={(e) => { if (e.key === "Enter" && !aresBusy && ico.trim()) { e.preventDefault(); void nactiAres(); } }}
+            placeholder="12345678"
+            inputMode="numeric"
+            maxLength={12}
+            autoComplete="off"
+            style={{ ...POLE, flex: "1 1 160px", width: "auto", minWidth: 0 }}
+            {...priZamereni}
+          />
+          <button
+            type="button"
+            onClick={() => void nactiAres()}
+            disabled={!ico.trim() || aresBusy || busy}
+            style={{ flex: "none", padding: "13px 16px", borderRadius: 12, border: `1px solid ${B.accentText}`, background: "#ffffff", color: B.accentText, fontSize: 14, fontWeight: 700, fontFamily: PISMO, cursor: !ico.trim() || aresBusy ? "not-allowed" : "pointer", opacity: !ico.trim() || aresBusy ? 0.55 : 1 }}
+          >
+            {aresBusy ? "Načítám…" : "Načíst z ARES"}
+          </button>
+        </div>
+        <div style={{ margin: "8px 0 20px", fontSize: 12, lineHeight: 1.5, color: aresChyba ? "#dc2626" : B.text3 }} role={aresChyba ? "alert" : undefined}>
+          {aresChyba
+            ?? (firma
+              ? `Načteno z ARES: ${firma.nazev}${firma.addressStreet ? `, ${[firma.addressStreet, firma.addressZip, firma.addressCity].filter(Boolean).join(", ")}` : ""}. Uloží se do údajů firmy.`
+              : "Doplní název, DIČ a adresu na dokumenty. Jde to i později v Nastavení.")}
+        </div>
+
+        <div id="prvni-servis-obor" style={{ fontSize: 13, fontWeight: 600, color: "#1e293b", marginBottom: 8 }}>Čím se servis zabývá</div>
+        <VyberOboru hodnota={obory} onZmena={(o) => { setObory(o); setError(null); }} disabled={busy} />
+        <div style={{ margin: "8px 0 20px", fontSize: 12, lineHeight: 1.5, color: B.text3 }}>
+          Můžete vybrat víc oborů. Přednastaví stavy, typy zařízení a jejich pole; vše jde později změnit a další obor přidat.
+        </div>
+
         {error && (
           <div role="alert" style={{ padding: "12px 14px", borderRadius: 12, background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.3)", color: "#dc2626", fontSize: 13, fontWeight: 500, marginBottom: 16 }}>
             {error}
@@ -195,7 +273,7 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
           {[
             "30 dní celá aplikace bez omezení",
             "Bez platební karty, tarif si vyberete až potom",
-            "Ukázkové zakázky a ceník na vyzkoušení, smažete je jedním klikem",
+            "Ukázkové zakázky na vyzkoušení na jedno kliknutí, smažete je stejně snadno",
           ].map((t) => (
             <li key={t} style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 13, lineHeight: 1.45, color: B.text2 }}>
               <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style={{ flex: "none", marginTop: 1 }}>

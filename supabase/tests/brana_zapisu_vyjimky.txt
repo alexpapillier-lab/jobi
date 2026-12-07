@@ -36,3 +36,7 @@ sms_vazby                   # SMS vazby číslo+telefon – jen server, i u zam�
 sms_neprirazene             # zadržené příchozí SMS – jen server / Owner panel
 sms_kolize                  # kolize SMS – jen server / Owner panel
 sms_souhlasy                # kniha souhlasů se SMS – zápis jen přes RPC/server, i STOP u zamčeného servisu
+jobi_jednorazove            # jednorázové služby za Jobi – jen majitel aplikace (RPC)
+jobi_platby_prijate         # přijaté platby za Jobi – majitel / budoucí bankovní import
+jobi_kredity                # kredity za Jobi – zapisují jen funkce fakturace
+jobi_fakturace_audit        # audit fakturace Jobi – musí jít zapsat i u uzamčeného servisu

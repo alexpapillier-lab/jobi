@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect, useRef, useCallback, type ChangeEvent, type ReactNode } from "react";
+import { SouhlasyPriPrijmuSection } from "./Settings/SouhlasyPriPrijmuSection";
 import { Button, Segmented, Input, MenuItem, SettingRow, SettingRows, UnsavedBar, useSavedHint } from "../components/ui";
 import { SearchIcon, CheckIcon, ChevronDownIcon } from "../components/icons";
 import { UnsavedGuardProvider, type UnsavedHandle } from "./Settings/hooks/useUnsavedGuard";
@@ -32,6 +33,9 @@ import { DeletedTicketsSettings } from "./Settings/DeletedTicketsSettings";
 import { ShortcutsSettingsSection } from "./Settings/ShortcutsSettingsSection";
 import { DeviceOptionsSettingsSection } from "./Settings/DeviceOptionsSettingsSection";
 import { KontrolniSeznamySettingsSection } from "./Settings/KontrolniSeznamySettingsSection";
+import { TypyZarizeniSettingsSection } from "./Settings/TypyZarizeniSettingsSection";
+import { OboryServisuSettingsSection } from "./Settings/OboryServisuSettingsSection";
+import { PripominkySettingsSection } from "./Settings/PripominkySettingsSection";
 import { NahradniZarizeniSettingsSection } from "./Settings/NahradniZarizeniSettingsSection";
 import { SlevySettingsSection } from "./Settings/SlevySettingsSection";
 import { DetailZakazkySettingsSection } from "./Settings/DetailZakazkySettingsSection";
@@ -60,6 +64,8 @@ import { isJobiDocsRunning, launchJobiDocsApp, openJobiDocsDownload } from "../l
 import { STORAGE_KEYS } from "../constants/storageKeys";
 import { subscribeServiceConfig, mergeServiceConfig, type ServiceConfig } from "../lib/serviceSettingsSync";
 import { zalozServis } from "../lib/servisy";
+import { VyberOboru } from "../components/VyberOboru";
+import type { OborKlic } from "../../supabase/functions/_shared/obory";
 import { zkontrolujFiremniUdaje, type SekceFirmy } from "./Settings/povinnaPoleFirmy";
 import { ThemeLogo } from "../components/ThemeLogo";
 import { getVersion } from "@tauri-apps/api/app";
@@ -78,7 +84,7 @@ export type SettingsSubsection =
   | "service_basic" | "service_contact" | "service_billing" | "service_subscription" | "service_branches" | "service_firmy" | "service_pokladna" | "service_migrace" | "service_gdpr" | "service_sms" | "service_team" | "service_odmeny" | "service_owner" | "service_api"
   | "communication_automations" | "communication_chat" | "communication_report" | "communication_kontakty"
   | "documents_sablony"
-  | "orders_statuses" | "orders_filters" | "orders_required_fields" | "orders_tisk_dokumentu" | "orders_reklamace" | "orders_deleted" | "orders_device_options" | "orders_handoff_options" | "orders_prace" | "orders_kontrola" | "orders_nahradni" | "orders_rezervace" | "orders_slevy" | "orders_detail" | "orders_zasilky"
+  | "orders_statuses" | "orders_filters" | "orders_required_fields" | "orders_tisk_dokumentu" | "orders_reklamace" | "orders_deleted" | "orders_device_options" | "orders_typy_zarizeni" | "orders_obory" | "orders_pripominky" | "orders_handoff_options" | "orders_prace" | "orders_kontrola" | "orders_nahradni" | "orders_rezervace" | "orders_slevy" | "orders_detail" | "orders_zasilky"
   | "appearance_theme" | "appearance_ui" | "appearance_shortcuts" | "appearance_modules"
   | "profile_me"
   | "about_app" | "about_updates" | "about_help";
@@ -91,7 +97,7 @@ type SettingsSection = {
 /** Do které skupiny podsekce patří – ať hluboký odkaz nemusí znát skupinu. */
 const SUBSECTION_CATEGORY: Record<SettingsSubsection, SettingsCategory> = {
   service_basic: "company", service_contact: "company", service_billing: "company", service_subscription: "company", service_branches: "company", service_firmy: "company", service_pokladna: "company", service_migrace: "company", service_gdpr: "company", service_owner: "company",
-  orders_statuses: "orders", orders_required_fields: "orders", orders_device_options: "orders", orders_handoff_options: "orders",
+  orders_statuses: "orders", orders_required_fields: "orders", orders_device_options: "orders", orders_typy_zarizeni: "orders", orders_obory: "orders", orders_pripominky: "orders", orders_handoff_options: "orders",
   orders_reklamace: "orders", orders_filters: "orders", orders_deleted: "orders", orders_prace: "orders", orders_kontrola: "orders", orders_nahradni: "orders", orders_rezervace: "orders",
   orders_slevy: "orders", orders_detail: "orders", orders_zasilky: "orders",
   orders_tisk_dokumentu: "documents", documents_sablony: "documents",
@@ -430,6 +436,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
   const [inviteCodeInput, setInviteCodeInput] = useState("");
   const [inviteAcceptLoading, setInviteAcceptLoading] = useState(false);
   const [novyServisNazev, setNovyServisNazev] = useState("");
+  const [novyServisObory, setNovyServisObory] = useState<OborKlic[]>([]);
   const [novyServisLoading, setNovyServisLoading] = useState(false);
   
   
@@ -1042,10 +1049,13 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       ),
       subsections: [
         { key: "orders_statuses", label: "Statusy zakázek", keywords: ["status", "stav", "statusy", "stavy", "barvy", "finální", "pořadí", "hotovo", "přijato"] },
-        { key: "orders_required_fields", label: "Povinná pole", keywords: ["telefon", "povinné", "povinný", "pole", "validace", "telefon zákazníka"] },
+        { key: "orders_required_fields", label: "Povinná pole", keywords: ["telefon", "povinné", "povinný", "pole", "validace", "telefon zákazníka", "souhlas", "souhlasy", "souhlas se SMS", "předvyplnit souhlasy", "GDPR"] },
         { key: "orders_detail", label: "Detail zakázky", keywords: ["detail", "sekce", "karty", "skrýt", "portál", "náhradní", "technik", "kontrola", "zobrazit"] },
         { key: "orders_slevy", label: "Slevy", keywords: ["sleva", "slevy", "procenta", "%", "přednastavené", "rychlá sleva", "kč"] },
         ...(isAdmin && maModul("branches") ? [{ key: "orders_zasilky" as const, label: "Přesuny mezi pobočkami", keywords: ["zásilka", "zásilky", "přesun", "pobočka", "poslat", "odeslat", "převzít", "svoz", "sledovací číslo", "dopravce"] }] : []),
+        ...(isAdmin ? [{ key: "orders_obory" as const, label: "Obory a šablony", keywords: ["obor", "šablona", "přidat obor", "kola", "spotřebiče", "hodinky", "nářadí", "elektronika", "rozšířit služby"] }] : []),
+        { key: "orders_pripominky" as const, label: "Připomínky servisu", keywords: ["připomínka", "pravidelný servis", "příští servis", "prohlídka", "předsezónní", "odvápnění", "interval"] },
+        { key: "orders_typy_zarizeni", label: "Typy zařízení a pole", keywords: ["typ zařízení", "pole", "vlastní pole", "číslo rámu", "obor", "kolo", "spotřebič", "hodinky", "nářadí", "parametry"] },
         { key: "orders_device_options", label: "Stavy zařízení a příslušenství", keywords: ["zařízení", "příslušenství", "stav zařízení", "kryt", "nabíječka", "poškození"] },
         { key: "orders_handoff_options", label: "Převzetí a předání", keywords: ["převzetí", "předání", "osobně", "pošta", "kurýr", "způsob"] },
         { key: "orders_reklamace", label: "Reklamace", keywords: ["reklamace", "seznam", "aktivní", "vše", "záruka", "záruka na opravu", "záruční doba", "měsíců"] },
@@ -1701,14 +1711,15 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                 </div>
                 <Button
                   variant="primary"
-                  disabled={!novyServisNazev.trim() || novyServisLoading}
+                  disabled={!novyServisNazev.trim() || novyServisObory.length === 0 || novyServisLoading}
                   onClick={async () => {
                     const nazev = novyServisNazev.trim();
                     if (!nazev) return;
                     setNovyServisLoading(true);
                     try {
-                      const serviceId = await zalozServis(nazev);
+                      const serviceId = await zalozServis(nazev, novyServisObory);
                       setNovyServisNazev("");
+                      setNovyServisObory([]);
                       // `refreshServices` je nepovinná prop; kdyby chyběla,
                       // servis je i tak založený a smí se do něj přepnout –
                       // jen se seznam dotáhne až po znovunačtení. Dřív se
@@ -1727,6 +1738,10 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                 >
                   {novyServisLoading ? "Zakládám…" : "Založit servis"}
                 </Button>
+              </div>
+              <div style={{ marginTop: 14 }}>
+                <FieldLabel>Čím se servis zabývá</FieldLabel>
+                <VyberOboru hodnota={novyServisObory} onZmena={setNovyServisObory} vzhled="aplikace" disabled={novyServisLoading} />
               </div>
             </Card>
           </div>
@@ -2582,6 +2597,15 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       {section.subsection === "orders_zasilky" && isAdmin && maModul("branches") && (
         <ZasilkySettingsSection activeServiceId={activeServiceId} />
       )}
+      {section.subsection === "orders_pripominky" && (
+        <PripominkySettingsSection activeServiceId={activeServiceId} muzeMenit={isAdmin} />
+      )}
+      {section.subsection === "orders_obory" && isAdmin && (
+        <OboryServisuSettingsSection activeServiceId={activeServiceId} />
+      )}
+      {section.subsection === "orders_typy_zarizeni" && (
+        <TypyZarizeniSettingsSection activeServiceId={activeServiceId} />
+      )}
       {section.subsection === "orders_kontrola" && (
         <KontrolniSeznamySettingsSection activeServiceId={activeServiceId} />
       )}
@@ -2821,6 +2845,9 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
             />
           </SettingRows>
         </Card>
+      )}
+      {section.subsection === "orders_required_fields" && isAdmin && (
+        <SouhlasyPriPrijmuSection activeServiceId={activeServiceId} />
       )}
 
       {/* DOKUMENTY A TISK - ŠABLONY (jen web, editor JobiDocs v prohlížeči) */}
