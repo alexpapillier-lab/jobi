@@ -26,7 +26,60 @@ export type NahradniZarizeni = {
   kauce?: number;
   /** Pobočka, kde zařízení fyzicky je. Bez ní je společné a nabízí se všude. */
   branchId?: string;
+  /** Kdo zařízení přidal a kdo ho přesouval mezi pobočkami (nejstarší první). */
+  historie?: ZaznamNahradniho[];
 };
+
+/** Jeden zápis historie zařízení: přidání nebo přesun na jinou pobočku. */
+export type ZaznamNahradniho = {
+  akce: "pridano" | "presun";
+  /** ISO čas změny. */
+  kdy: string;
+  /** user_id toho, kdo změnu udělal. */
+  kdo?: string;
+  /** Přezdívka v okamžiku změny – zůstane, i když člověk ze servisu odejde. */
+  jmeno?: string;
+  /** Pobočka po změně; prázdná = společné. */
+  branchId?: string;
+};
+
+/** Nejvýš tolik zápisů na zařízení, ať config neroste donekonečna. */
+export const MAX_HISTORIE_NAHRADNIHO = 20;
+
+function normalizujHistorii(raw: unknown): ZaznamNahradniho[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: ZaznamNahradniho[] = [];
+  for (const h of raw as Array<Partial<ZaznamNahradniho>>) {
+    if (!h || typeof h !== "object" || (h.akce !== "pridano" && h.akce !== "presun") || typeof h.kdy !== "string" || !h.kdy) continue;
+    out.push({
+      akce: h.akce,
+      kdy: h.kdy,
+      kdo: typeof h.kdo === "string" && h.kdo ? h.kdo : undefined,
+      jmeno: typeof h.jmeno === "string" && h.jmeno.trim() ? h.jmeno.trim() : undefined,
+      branchId: typeof h.branchId === "string" && h.branchId ? h.branchId : undefined,
+    });
+  }
+  return out.length ? out.slice(-MAX_HISTORIE_NAHRADNIHO) : undefined;
+}
+
+/** Přidá zápis do historie zařízení (vrací novou kopii, staré zápisy nad limit odřízne). */
+export function pridejDoHistorie(z: NahradniZarizeni, zaznam: ZaznamNahradniho): NahradniZarizeni {
+  return { ...z, historie: [...(z.historie ?? []), zaznam].slice(-MAX_HISTORIE_NAHRADNIHO) };
+}
+
+/**
+ * Kdy bylo zařízení přidané: ze zápisu historie, u starších zařízení
+ * bez historie z id (`n_` + Date.now() v base36).
+ */
+export function kdyPridano(z: NahradniZarizeni): Date | null {
+  const h = z.historie?.find((x) => x.akce === "pridano");
+  if (h) { const d = new Date(h.kdy); return Number.isNaN(d.getTime()) ? null : d; }
+  const m = /^n_([0-9a-z]{6,})$/.exec(z.id);
+  if (!m) return null;
+  const ms = parseInt(m[1], 36);
+  // Rozumné rozmezí (2020–2100), ať se nezobrazí nesmysl z ručně psaného id.
+  return ms > 1577836800000 && ms < 4102444800000 ? new Date(ms) : null;
+}
 
 export function normalizujNahradni(raw: unknown): NahradniZarizeni[] {
   if (!Array.isArray(raw)) return [];
@@ -40,6 +93,7 @@ export function normalizujNahradni(raw: unknown): NahradniZarizeni[] {
       prislusenstvi: typeof z.prislusenstvi === "string" && z.prislusenstvi.trim() ? z.prislusenstvi.trim() : undefined,
       kauce: typeof z.kauce === "number" && z.kauce > 0 ? z.kauce : undefined,
       branchId: typeof z.branchId === "string" && z.branchId ? z.branchId : undefined,
+      historie: normalizujHistorii(z.historie),
     });
   }
   return out;

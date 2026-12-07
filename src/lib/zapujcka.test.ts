@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { dnesDatum, jeVraceno, normalizujNahradni, rozdelPodlePobocky } from "./zapujcka";
+import { dnesDatum, jeVraceno, kdyPridano, MAX_HISTORIE_NAHRADNIHO, normalizujNahradni, pridejDoHistorie, rozdelPodlePobocky, type NahradniZarizeni } from "./zapujcka";
 
 describe("zápůjčka", () => {
   it("normalizace seznamu náhradních zařízení: nesmysly pryč, id pořadové, kauce jen kladné číslo", () => {
@@ -69,5 +69,33 @@ describe("zápůjčka", () => {
       expect(mistni).toBe("2026-07-02");
       expect(dnesDatum()).toBe(mistni);
     });
+  });
+});
+
+describe("historie náhradního zařízení", () => {
+  it("normalizace historii zachová a vadné zápisy zahodí", () => {
+    const [z] = normalizujNahradni([{ id: "n_x", nazev: "iPhone", historie: [
+      { akce: "pridano", kdy: "2026-12-02T10:13:00.000Z", kdo: "u1", jmeno: " Alex ", branchId: "b1" },
+      { akce: "smazano", kdy: "2026-12-02T10:14:00.000Z" },
+      { akce: "presun", kdy: "" },
+      null,
+    ] }]);
+    expect(z.historie).toEqual([{ akce: "pridano", kdy: "2026-12-02T10:13:00.000Z", kdo: "u1", jmeno: "Alex", branchId: "b1" }]);
+    expect(normalizujNahradni([{ id: "n_y", nazev: "a" }])[0].historie).toBeUndefined();
+  });
+
+  it("pridejDoHistorie připojí zápis a drží limit", () => {
+    let z: NahradniZarizeni = { id: "n_x", nazev: "a" };
+    for (let i = 0; i < MAX_HISTORIE_NAHRADNIHO + 5; i++) z = pridejDoHistorie(z, { akce: "presun", kdy: `t${i}` });
+    expect(z.historie).toHaveLength(MAX_HISTORIE_NAHRADNIHO);
+    expect(z.historie!.at(-1)!.kdy).toBe(`t${MAX_HISTORIE_NAHRADNIHO + 4}`);
+  });
+
+  it("kdyPridano: z historie, jinak z id, nesmysl = null", () => {
+    expect(kdyPridano({ id: "n_x", nazev: "a", historie: [{ akce: "pridano", kdy: "2026-12-02T10:13:00.000Z" }] })!.toISOString()).toBe("2026-12-02T10:13:00.000Z");
+    const ms = Date.UTC(2026, 11, 2, 10, 13);
+    expect(kdyPridano({ id: `n_${ms.toString(36)}`, nazev: "a" })!.getTime()).toBe(ms);
+    expect(kdyPridano({ id: "n_3", nazev: "a" })).toBeNull();
+    expect(kdyPridano({ id: "vlastni", nazev: "a" })).toBeNull();
   });
 });
