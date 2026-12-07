@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Obory, typy zařízení a vlastní pole – nápověda jobi</title>
+  <meta name="description" content="Obor servisu přednastaví stavy a typy zařízení. U typu si nastavíte vlastní pole, třeba číslo rámu, chybový kód nebo motohodiny.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://appjobi.com/napoveda/typy-zarizeni">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="jobi">
+  <meta property="og:locale" content="cs_CZ">
+  <meta property="og:url" content="https://appjobi.com/napoveda/typy-zarizeni">
+  <meta property="og:title" content="Obory, typy zařízení a vlastní pole – nápověda jobi">
+  <meta property="og:description" content="Obor servisu přednastaví stavy a typy zařízení. U typu si nastavíte vlastní pole, třeba číslo rámu, chybový kód nebo motohodiny.">
+  <meta property="og:image" content="https://appjobi.com/img/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <!-- Písma jsou vlastní soubory ve /fonts, web nenačítá nic z cizích serverů. -->
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/kalibr.css?v=202612101000">
+  <link rel="stylesheet" href="/kalibr-pages-b.css?v=202612062200">
+  <link rel="stylesheet" href="/kalibr-v3.css?v=202612072000">
+  <script src="/app.js?v=202612070900" defer></script>
+</head>
+<body>
+<a class="skip" href="#obsah">Přeskočit na obsah</a>
+
+<!-- ============ HLAVIČKA (sdílená komponenta) ============ -->
+<header class="nav" id="hlavicka">
+  <div class="wrap nav-in">
+    <div class="brand-box">
+      <a class="brand" href="/" aria-label="jobi – domů">
+        <svg class="mark" viewBox="0 0 260 260" aria-hidden="true" focusable="false"><rect width="260" height="260" rx="58" fill="#2ec8ff"/><path fill="#fff" transform="translate(130 130) scale(0.7) translate(-132.8 -159.5) scale(1,-1) translate(0,-260) translate(46.55,15.48)" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></svg>
+        <b>jobi</b>
+      </a>
+    </div>
+    <nav class="nav-links" aria-label="Hlavní navigace">
+      <a href="/funkce">Funkce</a>
+      <a href="/upravy-na-miru">Úpravy na míru</a>
+      <a href="/#cenik">Ceník</a>
+      <a href="/#prechod">Přechod na jobi</a>
+      <a href="/o-nas">O&nbsp;nás</a>
+    </nav>
+    <div class="nav-act">
+      <a class="nav-login" href="/servis/">Přihlásit se</a>
+      <a class="btn btn-primary btn-sm" href="/servis/?registrace=1"><span class="cta-long">Vyzkoušet zdarma</span><span class="cta-short">Vyzkoušet</span></a>
+      <details class="menu" id="menu">
+        <summary class="menu-btn"><span class="t-open">Menu</span><span class="t-close">Zavřít</span></summary>
+        <div class="menu-sheet">
+          <nav aria-label="Hlavní navigace">
+            <a href="/funkce">Funkce</a>
+            <a href="/upravy-na-miru">Úpravy na míru</a>
+            <a href="/#cenik">Ceník</a>
+            <a href="/#prechod">Přechod na jobi</a>
+            <a href="/o-nas">O&nbsp;nás</a>
+            <a href="/servis/">Přihlásit se</a>
+          </nav>
+          <div class="menu-foot">
+            <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
+            <a class="btn btn-outline" href="/upravy-na-miru#konzultace">Domluvit konzultaci</a>
+            <p class="mono">software pro řízení servisů</p>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</header>
+
+<main id="obsah" tabindex="-1">
+
+<header class="page-head">
+  <div class="wrap">
+    <p class="mono"><a href="/napoveda">Nápověda</a> / <a href="/napoveda#procesy">Nastavení servisních procesů</a></p>
+    <h1>Obory, typy zařízení a vlastní pole</h1>
+    <p class="lead">Obor servisu přednastaví stavy a&nbsp;typy zařízení. U&nbsp;typu si nastavíte vlastní pole, třeba číslo rámu, chybový kód nebo motohodiny.</p>
+  </div>
+</header>
+
+<section class="sec" aria-label="Obory, typy zařízení a vlastní pole">
+  <div class="wrap grid">
+    <div class="rail">
+      <nav class="toc" aria-label="Obsah článku">
+        <span class="mono">V článku</span>
+        <ol>
+          <li><a href="#typ-zarizeni-pri-prijmu"><span class="n">01</span><span>Typ zařízení při příjmu</span></a></li>
+          <li><a href="#vlastni-pole"><span class="n">02</span><span>Vlastní pole</span></a></li>
+          <li><a href="#nabidka-stavu-a-prislusenstvi"><span class="n">03</span><span>Nabídka stavu a příslušenství</span></a></li>
+        </ol>
+      </nav>
+    </div>
+    <div class="body prose-body">
+      <div class="prose">
+<p>Při založení servisu vyberete, čím se zabýváte: elektronika, domácí spotřebiče, kola a&nbsp;elektromobilita, nářadí a&nbsp;zahradní technika, hodinky a&nbsp;šperky, nebo něco jiného. Oborů jde vybrat víc najednou. Kdo chce začít úplně od nuly, zvolí <b>Vlastní nastavení</b>.</p>
+<p>Obor jen přednastaví, nic neomezí. Přidá stavy zakázek (třeba „Čeká na díl“ nebo „Řeší výrobce“), typy zařízení, návrhy úkonů, kontroly po opravě a&nbsp;nabídku stavu zařízení a&nbsp;příslušenství při příjmu. Ceny obor nenastavuje. Všechno jde později změnit.</p>
+<h2 id="typ-zarizeni-pri-prijmu">Typ zařízení při příjmu</h2>
+<p>Když má servis typy zařízení, vyberete typ v&nbsp;nové zakázce nad názvem zařízení. Podle typu se:</p>
+<ul>
+<li>nabídnou vlastní pole typu, třeba typ kola, kapacita baterie nebo chybový kód;</li>
+<li>přejmenuje sériové číslo, třeba na <b>Číslo rámu</b> nebo <b>Výrobní číslo</b>;</li>
+<li>skryje kontrola IMEI a&nbsp;pole pro heslo tam, kde nedávají smysl;</li>
+<li>předvybere kontrola po opravě.</li>
+</ul>
+<p>Typ vybírat nemusíte. Zakázka bez typu funguje jako dosud.</p>
+<p>Některá pole můžou být povinná. Když zákazník údaj nezná, zaškrtněte <b>Zákazník neví</b> a&nbsp;zakázku normálně založíte. Pole se může ukázat jen tehdy, když jiné pole má určitou hodnotu. Například počet motohodin se ukáže jen u&nbsp;benzínového pohonu.</p>
+<h2 id="vlastni-pole">Vlastní pole</h2>
+<p>Typy a&nbsp;pole nastavíte v&nbsp;<b>Nastavení → Zakázky → Typy zařízení a&nbsp;pole</b>. U&nbsp;pole zvolíte název, druh (text, číslo s&nbsp;jednotkou, datum, výběr z&nbsp;možností, ano/ne) a&nbsp;jestli je povinné.</p>
+<p>U&nbsp;každého pole zvlášť určíte, kde je vidět: v&nbsp;zákaznickém portálu, na zakázkovém listu a&nbsp;v diagnostickém protokolu. Pole označené jako <b>citlivé</b> (kód zámku, interní poznámka) zůstane jen v&nbsp;jobi. Nejde do portálu, na doklady ani do hledání.</p>
+<p>Typy ani pole se nemažou, jen archivují. Archivované pole se v&nbsp;nové zakázce nenabízí, ale staré zakázky si údaj ponechají i&nbsp;s názvem a&nbsp;jednotkou, jaké měl v&nbsp;době zápisu. Stejně tak přejmenování pole nezmění, co je na starých zakázkách a&nbsp;dokladech.</p>
+<p>V&nbsp;seznamu zakázek najdete zakázku i&nbsp;podle hodnoty vlastního pole, třeba podle čísla rámu. Citlivá pole se nehledají.</p>
+<p>Na zakázkový list a&nbsp;protokol se pole tisknou v&nbsp;řádku <b>Údaje zařízení</b>. Kdo má v&nbsp;JobiDocs vlastní šablonu, přidá si proměnnou <b>Údaje zařízení</b> sám.</p>
+<h2 id="nabidka-stavu-a-prislusenstvi">Nabídka stavu a&nbsp;příslušenství</h2>
+<p>Nabídka stavu zařízení a&nbsp;příslušenství v&nbsp;<b>Nastavení → Zakázky → Stavy zařízení a&nbsp;příslušenství</b> je společná pro celý servis a&nbsp;všechny počítače. Při příjmu se k&nbsp;ní přidají návrhy z&nbsp;vybraného typu zařízení.</p>
+
+
+<p class="mono">Ověřeno v&nbsp;aplikaci 7.&nbsp;12.&nbsp;2026</p>
+      </div>
+      <aside class="note" aria-labelledby="nenasli-h">
+        <h2 id="nenasli-h">Když tu odpověď nenajdete</h2>
+        <p>Napište na <a href="mailto:info@appjobi.com">info@appjobi.com</a>. Když jde o&nbsp;chybu v&nbsp;aplikaci, použijte raději <b>Nahlásit chybu</b> přímo v&nbsp;jobi. Přiloží se technické údaje a&nbsp;chyba se najde rychleji.</p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ============ PATIČKA (sdílená komponenta) ============ -->
+<footer class="site-foot" id="paticka">
+  <div class="wrap">
+    <div class="grid">
+      <div class="fb">
+        <a class="brand" href="/" aria-label="jobi – domů">
+          <svg class="mark" viewBox="0 0 260 260" aria-hidden="true" focusable="false"><rect width="260" height="260" rx="58" fill="#2ec8ff"/><path fill="#fff" transform="translate(130 130) scale(0.7) translate(-132.8 -159.5) scale(1,-1) translate(0,-260) translate(46.55,15.48)" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></svg>
+          <b>jobi</b>
+        </a>
+        <p>Software pro řízení servisů a&nbsp;opraven.</p>
+        <p class="mail"><a class="link" href="mailto:info@appjobi.com">info@appjobi.com</a></p>
+      </div>
+      <nav class="col" aria-labelledby="pat-produkt">
+        <h2 id="pat-produkt">Produkt</h2>
+        <a href="/funkce">Přehled funkcí</a>
+        <a href="/funkce/zakazky">Zakázky</a>
+        <a href="/funkce/komunikace">Komunikace</a>
+        <a href="/funkce/fakturace">Fakturace</a>
+        <a href="/funkce/sklad">Sklad</a>
+        <a href="/funkce/pobocky">Tým a&nbsp;pobočky</a>
+      </nav>
+      <nav class="col col-wide" aria-labelledby="pat-dalsi">
+        <h2 id="pat-dalsi">Další informace</h2>
+        <a href="/upravy-na-miru">Úpravy na míru</a>
+        <a href="/integrace">Integrace</a>
+        <a href="/#cenik">Ceník</a>
+        <a href="/#prechod">Přechod na jobi</a>
+        <a href="/bezpecnost">Bezpečnost dat</a>
+        <a href="/novinky">Novinky</a>
+      </nav>
+      <nav class="col" aria-labelledby="pat-jobi">
+        <h2 id="pat-jobi">jobi</h2>
+        <a href="/o-nas">O&nbsp;nás</a>
+        <a href="/kontakt">Kontakt</a>
+        <a href="/napoveda" aria-current="page">Nápověda</a>
+        <a href="/status">Stav služeb</a>
+      </nav>
+    </div>
+    <div class="legal mono">
+      <p><span>© 2026 jobi</span> <span>Provozovatel Alex Papillier, IČO&nbsp;08902844</span></p>
+      <nav aria-label="Právní dokumenty">
+        <a href="/obchodni-podminky">Obchodní podmínky</a>
+        <a href="/ochrana-osobnich-udaju">Ochrana osobních údajů</a>
+        <a href="/zpracovani-udaju">Zpracování osobních údajů</a>
+      </nav>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

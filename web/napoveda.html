@@ -88,14 +88,15 @@
         <ol>
           <li><a href="#prvni-kroky"><span class="n">01</span><span>První kroky</span></a></li>
           <li><a href="#zakazky"><span class="n">02</span><span>Zakázky</span></a></li>
-          <li><a href="#nabidky"><span class="n">03</span><span>Cenové nabídky a portál</span></a></li>
-          <li><a href="#automatizace"><span class="n">04</span><span>Stavy a automatizace</span></a></li>
-          <li><a href="#sms-a-emaily"><span class="n">05</span><span>SMS a e-maily</span></a></li>
-          <li><a href="#faktury-a-pokladna"><span class="n">06</span><span>Faktury a pokladna</span></a></li>
-          <li><a href="#sklad"><span class="n">07</span><span>Sklad a náhradní díly</span></a></li>
-          <li><a href="#tym"><span class="n">08</span><span>Zaměstnanci a oprávnění</span></a></li>
-          <li><a href="#dokumenty"><span class="n">09</span><span>Dokumenty a JobiDocs</span></a></li>
-          <li><a href="#jobi-web"><span class="n">10</span><span>Jobi Web a rezervace</span></a></li>
+          <li><a href="#procesy"><span class="n">03</span><span>Nastavení servisních procesů</span></a></li>
+          <li><a href="#nabidky"><span class="n">04</span><span>Cenové nabídky a portál</span></a></li>
+          <li><a href="#automatizace"><span class="n">05</span><span>Stavy a automatizace</span></a></li>
+          <li><a href="#sms-a-emaily"><span class="n">06</span><span>SMS a e-maily</span></a></li>
+          <li><a href="#faktury-a-pokladna"><span class="n">07</span><span>Faktury a pokladna</span></a></li>
+          <li><a href="#sklad"><span class="n">08</span><span>Sklad a náhradní díly</span></a></li>
+          <li><a href="#tym"><span class="n">09</span><span>Zaměstnanci a oprávnění</span></a></li>
+          <li><a href="#dokumenty"><span class="n">10</span><span>Dokumenty a JobiDocs</span></a></li>
+          <li><a href="#jobi-web"><span class="n">11</span><span>Jobi Web a rezervace</span></a></li>
         </ol>
       </nav>
     </div>
@@ -111,6 +112,11 @@
 <ul>
 <li><a href="/napoveda/dalsi-moduly"><b>Reklamace, pokladna, zásilky a týmový chat</b></a> – Reklamace, pokladna s&nbsp;denní uzávěrkou, zásilky mezi pobočkami s&nbsp;DPD a&nbsp;týmový chat.</li>
 <li><a href="/napoveda/prijem-zakazky"><b>Příjem a zpracování zakázky</b></a> – Nová zakázka, zařízení, řádek kroků, hodinová práce, kontrola po opravě, náhradní zařízení a&nbsp;povinná pole.</li>
+</ul>
+<h2 id="procesy">Nastavení servisních procesů</h2>
+<p>Jak si jobi přizpůsobit vašemu provozu.</p>
+<ul>
+<li><a href="/napoveda/typy-zarizeni"><b>Obory, typy zařízení a vlastní pole</b></a> – Obor servisu přednastaví stavy a&nbsp;typy zařízení. U&nbsp;typu si nastavíte vlastní pole, třeba číslo rámu, chybový kód nebo motohodiny.</li>
 </ul>
 <h2 id="nabidky">Cenové nabídky a portál</h2>
 <p>Nabídka, schválení zákazníkem a&nbsp;zákaznický portál.</p>
@@ -163,7 +169,7 @@
 <script>
 /* Staré odkazy /napoveda#kapitola vedou na nové články. */
 (function () {
-  var mapa = {"dalsi-moduly":"/napoveda/dalsi-moduly","faktury":"/napoveda/faktury","import-a-api":"/napoveda/import-a-api","nabidka-a-portal":"/napoveda/nabidka-a-portal","prijem-zakazky":"/napoveda/prijem-zakazky","prvni-kroky":"/napoveda/prvni-kroky","sklad":"/napoveda/sklad","sms":"/napoveda/sms","stavy-a-automatizace":"/napoveda/stavy-a-automatizace","tisk-dokumentu":"/napoveda/tisk-dokumentu","tisk-a-jobidocs":"/napoveda/tisk-dokumentu","tym-a-pobocky":"/napoveda/tym-a-pobocky"};
+  var mapa = {"dalsi-moduly":"/napoveda/dalsi-moduly","faktury":"/napoveda/faktury","import-a-api":"/napoveda/import-a-api","nabidka-a-portal":"/napoveda/nabidka-a-portal","prijem-zakazky":"/napoveda/prijem-zakazky","prvni-kroky":"/napoveda/prvni-kroky","sklad":"/napoveda/sklad","sms":"/napoveda/sms","stavy-a-automatizace":"/napoveda/stavy-a-automatizace","tisk-dokumentu":"/napoveda/tisk-dokumentu","tisk-a-jobidocs":"/napoveda/tisk-dokumentu","tym-a-pobocky":"/napoveda/tym-a-pobocky","typy-zarizeni":"/napoveda/typy-zarizeni"};
   var h = location.hash.slice(1);
   if (mapa[h] && !document.getElementById(h)) location.replace(mapa[h]);
 })();

@@ -210,7 +210,7 @@
     {
      "id": "",
      "nadpis": "",
-     "text": "Po registraci si založíte servis: název, který uvidí zákazníci na dokumentech, a zkratku, ze které se skládají čísla zakázek. Obojí jde později změnit v Nastavení → Firma → Údaje firmy. Nad seznamem zakázek se správci ukáže karta První kroky s pěti body: údaje firmy, zkratka, kontaktní údaje, první zakázka a pozvání kolegy. Odškrtávají se samy, jak je plníte, a po dokončení zmizí. Křížkem je schováte i pro kolegy. Než si na jobi zvyknete, můžete si přidat ukázková data: značku, pár oprav s cenami a jednu zakázku. Smazat je jde stejným tlačítkem a nic dalšího to nezmění. Prvních 30 dní od založení servisu máte jobi zdarma. SMS a souhrnné statistiky za více servisů ve zkušebním období nejsou. Kolik dní zbývá, uvidíte v Nastavení → Firma → Předplatné. Co obsahuje který tarif a které doplňky jde přikoupit, najdete v ceníku. Faktury za předplatné Jobi jsou něco jiného než faktury, které vystavujete svým zákazníkům – najdete je také v Předplatném."
+     "text": "Po registraci si založíte servis: název, který uvidí zákazníci na dokumentech, a obor, kterým se zabýváte. Obor přednastaví stavy zakázek a typy zařízení, víc v článku Obory, typy zařízení a vlastní pole. Zkratku, ze které se skládají čísla zakázek, i název změníte v Nastavení → Firma → Údaje firmy. Nad seznamem zakázek se správci ukáže karta První kroky s pěti body: údaje firmy, zkratka, kontaktní údaje, první zakázka a pozvání kolegy. Odškrtávají se samy, jak je plníte, a po dokončení zmizí. Křížkem je schováte i pro kolegy. Než si na jobi zvyknete, můžete si jedním kliknutím přidat ukázkové zakázky. Jsou označené štítkem Ukázka, nemají žádné kontakty, nechodí k nim SMS ani e-maily a nepočítají se do statistik, pokladny ani faktur. Smazat je jde stejným tlačítkem a nic dalšího to nezmění. Prvních 30 dní od založení servisu máte jobi zdarma. SMS a souhrnné statistiky za více servisů ve zkušebním období nejsou. Kolik dní zbývá, uvidíte v Nastavení → Firma → Předplatné. Co obsahuje který tarif a které doplňky jde přikoupit, najdete v ceníku. Faktury za předplatné Jobi jsou něco jiného než faktury, které vystavujete svým zákazníkům – najdete je také v Předplatném."
     }
    ]
   },
@@ -367,6 +367,54 @@
      "id": "",
      "nadpis": "",
      "text": "Technikovi, který má pracovat jen s některými pobočkami, vyberete v Nastavení → Lidé a přístupy → Tým a oprávnění pobočky, ke kterým má přístup: zakázky, reklamace a faktury ostatních poboček neuvidí. Správce a majitel vidí vždy všechno. Hlídá to databáze, ne jen aplikace. Kolegy pozvete v Nastavení → Lidé a přístupy → Tým a oprávnění. Přijde jim e-mail s odkazem, heslo si nastaví sami. Role jsou tři. Owner může všechno včetně smazání servisu. Administrátor spravuje tým, nastavení a ceník oprav. Člen dělá zakázky; co přesně smí, se zapíná po jednotlivých právech: úpravy zakázek, změna stavu, mazání a archiv zakázek, úpravy zákazníků, stavy zakázek v nastavení, dokumenty a šablony, tisk a export, stránka Zařízení, úpravy skladu a množství na skladu, nastavení servisu, statistiky a pokladna. Starter je pro jednoho uživatele, Business nemá počet uživatelů omezený, Enterprise nemá počet uživatelů omezený. Za jednotlivé uživatele se nepřiplácí. Přístup můžete dát i brigádníkovi jen na příjem zakázek. Pobočky: Starter je pro jednu pobočku, Business má v ceně jednu a další se přikupují, Enterprise má v ceně dvě a další se přikupují. Zakázky, sklad a faktury se dají vést odděleně po pobočkách, každá může mít vlastní IČO, bankovní účet a hlavičku dokumentů. Člověk má domovskou pobočku, ale může se přepnout na kteroukoli, ke které má přístup."
+    }
+   ]
+  },
+  {
+   "id": "typy-zarizeni",
+   "url": "/napoveda/typy-zarizeni",
+   "kategorie": "procesy",
+   "nazev": "Obory, typy zařízení a vlastní pole",
+   "shrnuti": "Obor servisu přednastaví stavy a typy zařízení. U typu si nastavíte vlastní pole, třeba číslo rámu, chybový kód nebo motohodiny.",
+   "klicova_slova": [
+    "obor",
+    "typ zařízení",
+    "vlastní pole",
+    "číslo rámu",
+    "kolo",
+    "spotřebič",
+    "hodinky",
+    "nářadí",
+    "parametry",
+    "zákazník neví"
+   ],
+   "obrazovky": [
+    "orders",
+    "settings:orders_typy_zarizeni",
+    "settings:orders_device_options"
+   ],
+   "pruvodci": [],
+   "overeno": "2026-12-07",
+   "sekce": [
+    {
+     "id": "",
+     "nadpis": "",
+     "text": "Při založení servisu vyberete, čím se zabýváte: elektronika, domácí spotřebiče, kola a elektromobilita, nářadí a zahradní technika, hodinky a šperky, nebo něco jiného. Oborů jde vybrat víc najednou. Kdo chce začít úplně od nuly, zvolí Vlastní nastavení. Obor jen přednastaví, nic neomezí. Přidá stavy zakázek (třeba „Čeká na díl“ nebo „Řeší výrobce“), typy zařízení, návrhy úkonů, kontroly po opravě a nabídku stavu zařízení a příslušenství při příjmu. Ceny obor nenastavuje. Všechno jde později změnit."
+    },
+    {
+     "id": "typ-zarizeni-pri-prijmu",
+     "nadpis": "Typ zařízení při příjmu",
+     "text": "Když má servis typy zařízení, vyberete typ v nové zakázce nad názvem zařízení. Podle typu se: nabídnou vlastní pole typu, třeba typ kola, kapacita baterie nebo chybový kód; přejmenuje sériové číslo, třeba na Číslo rámu nebo Výrobní číslo; skryje kontrola IMEI a pole pro heslo tam, kde nedávají smysl; předvybere kontrola po opravě. Typ vybírat nemusíte. Zakázka bez typu funguje jako dosud. Některá pole můžou být povinná. Když zákazník údaj nezná, zaškrtněte Zákazník neví a zakázku normálně založíte. Pole se může ukázat jen tehdy, když jiné pole má určitou hodnotu. Například počet motohodin se ukáže jen u benzínového pohonu."
+    },
+    {
+     "id": "vlastni-pole",
+     "nadpis": "Vlastní pole",
+     "text": "Typy a pole nastavíte v Nastavení → Zakázky → Typy zařízení a pole. U pole zvolíte název, druh (text, číslo s jednotkou, datum, výběr z možností, ano/ne) a jestli je povinné. U každého pole zvlášť určíte, kde je vidět: v zákaznickém portálu, na zakázkovém listu a v diagnostickém protokolu. Pole označené jako citlivé (kód zámku, interní poznámka) zůstane jen v jobi. Nejde do portálu, na doklady ani do hledání. Typy ani pole se nemažou, jen archivují. Archivované pole se v nové zakázce nenabízí, ale staré zakázky si údaj ponechají i s názvem a jednotkou, jaké měl v době zápisu. Stejně tak přejmenování pole nezmění, co je na starých zakázkách a dokladech. V seznamu zakázek najdete zakázku i podle hodnoty vlastního pole, třeba podle čísla rámu. Citlivá pole se nehledají. Na zakázkový list a protokol se pole tisknou v řádku Údaje zařízení. Kdo má v JobiDocs vlastní šablonu, přidá si proměnnou Údaje zařízení sám."
+    },
+    {
+     "id": "nabidka-stavu-a-prislusenstvi",
+     "nadpis": "Nabídka stavu a příslušenství",
+     "text": "Nabídka stavu zařízení a příslušenství v Nastavení → Zakázky → Stavy zařízení a příslušenství je společná pro celý servis a všechny počítače. Při příjmu se k ní přidají návrhy z vybraného typu zařízení."
     }
    ]
   }
