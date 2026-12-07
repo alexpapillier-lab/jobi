@@ -7,7 +7,7 @@
 import { useMemo } from "react";
 import type { AdminData } from "../data";
 import { useFinance } from "../finance/data";
-import { jeMimoFinance, posunMesic, prijatoVObdobi, sestavPovinnosti, type Povinnost, type Vstup } from "../finance/model";
+import { jeMimoFinance, posunMesic, prijatoVObdobi, sestavPovinnosti, type Faktura, type Povinnost, type Vstup } from "../finance/model";
 import { servisyEkonomiky, useEkonomika, useSpotreba, type EkonomikaData } from "./data";
 import {
   mesiceObdobi, nakladyPoMesicich, pohybyMrr, predpisAJednorazove, sestavPrehled, sestavZiskovost, souhrnNakladu, souhrnProvizi, vyhledPravidelnych,
@@ -31,6 +31,38 @@ export function prijatoExterni(fin: Vstup, interni: ReadonlySet<string>, o: Obdo
   return prijatoVObdobi({ platby: fin.platby.filter((p) => !interni.has(p.serviceId)), prijate: fin.prijate.filter((p) => !p.serviceId || !interni.has(p.serviceId)) }, od, doD).celkem;
 }
 
+/**
+ * Manažerský předpis z vícměsíčních faktur (roční předplatné): částka i úhrada se rozpočítají
+ * rovným dílem do měsíců, které faktura kryje – stejně jako roční licence na straně nákladů.
+ * Platby (peněžní pohled, povinnosti na obrazovce Platby) se nemění: tam je roční faktura dál
+ * jedna povinnost v prvním měsíci. Měsíce mimo `mesice` se nepočítají; součet dílů přes celé
+ * krytí = částka faktury (poslední díl dorovná zaokrouhlení na haléře).
+ */
+export function rozpocitejViceMesicni(povinnosti: readonly Povinnost[], faktury: readonly Faktura[], mesice: readonly Mesic[]): Povinnost[] {
+  const vice = faktury.filter((f) => f.serviceId && (f.druh === "predplatne" || f.druh === "doplatek") && f.mesicu > 1 && f.stav !== "stornovana" && f.stav !== "storno");
+  if (!vice.length) return [...povinnosti];
+  const dil = (x: number, f: Faktura, m: Mesic) => {
+    const i = Math.round((Number(m.slice(0, 4)) - Number(f.obdobi.slice(0, 4))) * 12 + Number(m.slice(5)) - Number(f.obdobi.slice(5)));
+    const zaklad = Math.floor((x / f.mesicu) * 100) / 100;
+    return i === f.mesicu - 1 ? Math.round((x - zaklad * (f.mesicu - 1)) * 100) / 100 : zaklad;
+  };
+  const kryje = (f: Faktura, m: Mesic) => f.obdobi <= m && m < posunMesic(f.obdobi, f.mesicu);
+  const out: Povinnost[] = [];
+  for (const p of povinnosti) {
+    const f = vice.find((x) => x.serviceId === p.serviceId && kryje(x, p.obdobi));
+    if (!f || !mesice.includes(p.obdobi)) { out.push(p); continue; }
+    const uhrazenoCelkem = Math.min(f.castka, f.uhrazeno);
+    const ocekavano = dil(f.castka, f, p.obdobi), uhrazeno = dil(uhrazenoCelkem, f, p.obdobi);
+    out.push({
+      ...p, ocekavano, uhrazeno, zbyva: Math.max(0, Math.round((ocekavano - uhrazeno) * 100) / 100),
+      stav: p.stav === "bez_povinnosti" ? (uhrazeno >= ocekavano ? "zaplaceno" : "castecne") : p.stav,
+      zdroj: "faktura", faktura: p.faktura ?? { id: f.id, cislo: f.cislo, stav: f.stav },
+      duvod: `1/${f.mesicu} faktury ${f.cislo} (${f.mesicu} měs. od ${f.obdobi}) – manažerské rozpočítání.`,
+    });
+  }
+  return out;
+}
+
 /** Období omezené na uplynulé a aktuální měsíce (manažerský pohled). */
 export function doDneska(o: Obdobi, dnes: Date): Obdobi {
   const t = mesicDnes(dnes);
@@ -51,7 +83,8 @@ export function spocitejObdobi(fin: Vstup, e: EkonomikaData, d: AdminData, o: Ob
   const pravidelne = new Map<string, Pravidelny>(e.pravidelne.map((p) => [p.id, p]));
   const jeden = (obd: Obdobi) => {
     const oMan = doDneska(obd, dnes);
-    const povinnosti = sestavPovinnosti(fin, mesiceObdobi(oMan), dnes);
+    const mesiceMan = mesiceObdobi(oMan);
+    const povinnosti = rozpocitejViceMesicni(sestavPovinnosti(fin, mesiceMan, dnes), fin.faktury, mesiceMan);
     const naklady = souhrnNakladu(e.naklady, pravidelne, obd, dnes);
     const nakladyMan = souhrnNakladu(e.naklady, pravidelne, oMan, dnes);
     const provize = souhrnProvizi(e.vyuctovani, e.prijmyProvizi, e.polozkyProvizi, interni, obd);
@@ -76,7 +109,9 @@ export function bodyToku(fin: Vstup, e: EkonomikaData, d: AdminData, o: Obdobi, 
   const rada = nakladyPoMesicich(e.naklady, mesice);
   const prazdne = !e.naklady.some((n) => n.stav !== "storno");
   const vObdobi = new Set(mesiceObdobi(o));
-  const povVse = sestavPovinnosti(fin, mesice, dnes);
+  const povPlatby = sestavPovinnosti(fin, mesice, dnes);
+  // Graf: peněžní pohled nepotřebuje povinnosti, manažerský bere roční faktury po 1/12.
+  const povVse = pohled === "manazersky" ? rozpocitejViceMesicni(povPlatby, fin.faktury, mesice) : povPlatby;
   const jedEx = e.jednorazove.filter((j) => vcetneInternich || !interni.has(j.serviceId));
   return mesice.map((m, i) => {
     const om = M(m);
@@ -103,7 +138,8 @@ export function useEkonomikaObdobi(d: AdminData, o: Obdobi, pred: Obdobi) {
   const tento = mesicDnes(dnes);
   const odGrafu = mesiceGrafu(o)[0];
   const nejdriv = [pred.od, odGrafu, posunMesic(tento, -12)].sort()[0];
-  const fin = useFinance(d, posunMesic(nejdriv, -1));
+  // Faktury se čtou o rok dřív, aby se do období promítla i roční faktura vystavená před ním (rozpočítání 1/12).
+  const fin = useFinance(d, posunMesic(nejdriv, -12));
   const ek = useEkonomika(d, `${posunMesic(nejdriv, -1)}-01`);
   const spot = useSpotreba(d, doDneska(o, dnes));
   return { dnes, fin, ek, spot };
@@ -117,7 +153,8 @@ export function useZiskovost(data: AdminData, o: Obdobi, stav: ReturnType<typeof
   return useMemo(() => {
     if (!fin.data || !ek.data || !spot.data) return null;
     const oMan = doDneska(o, dnes);
-    const povinnosti = sestavPovinnosti(fin.data, mesiceObdobi(oMan), dnes);
+    const mesiceMan = mesiceObdobi(oMan);
+    const povinnosti = rozpocitejViceMesicni(sestavPovinnosti(fin.data, mesiceMan, dnes), fin.data.faktury, mesiceMan);
     return sestavZiskovost({ servisy: servisyEkonomiky(data, ek.data, oMan), povinnosti, jednorazove: ek.data.jednorazove, vyuctovani: ek.data.vyuctovani, naklady: ek.data.naklady, spotreba: spot.data, sazby: ek.data.sazby, o: oMan });
   }, [fin.data, ek.data, spot.data, data, o, dnes]);
 }

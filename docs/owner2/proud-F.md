@@ -78,7 +78,7 @@ jako původní panel. Telefon: kompaktní řádky, žádná široká tabulka.
 | A8 | Kredity: použití kreditu není nový příjem. | Ověřeno: `prijatoVObdobi` vynechává `zdroj = kredit` a zrcadla faktur; částečné platby po částech v den přijetí. |
 | A9 | Kurzy ČNB: peněžně skutečně odepsaná Kč (výpis) > kurz ČNB > ruční; bez přepočtu je částka „nepřepočteno“ a výsledek neúplný. | Ověřeno, beze změny. |
 | A10 | Přímé × sdílené náklady: odhady přímých nákladů (SMS) se odečítají od sdíleného fondu, aby se Twilio nepočítalo dvakrát. | Ověřeno, beze změny. |
-| A11 | **Roční faktura předplatného** je v manažerském pohledu celá v prvním měsíci (ostatní měsíce „kryto fakturou“), ne 1/12. | **Otevřené** – rozpočítání potřebuje faktury mimo zvolené období; dnes se ručně placené roční předplatné v datech téměř nevyskytuje. Navrženo jako další krok. |
+| A11 | **Roční faktura předplatného** je v manažerském pohledu celá v prvním měsíci (ostatní měsíce „kryto fakturou“), ne 1/12. | **Opraveno (hlavní session)**: `rozpocitejViceMesicni` ve `vypocet.ts` – manažerský předpis i úhrada po 1/`mesicu` (poslední díl dorovná haléře), faktury se pro Ekonomiku čtou o 12 měsíců dřív; Platby beze změny (roční faktura = jedna povinnost). Test `rozpocitani.test.ts`. |
 | A12 | Hlavní Přehled (`prehled.ts`, mimo můj rozsah) ukazuje „Platby po splatnosti“ jen za tento měsíc. | Zdokumentováno, popisek to říká; sjednocení na `jePoSplatnosti` za 12 měsíců doporučeno vlastníkovi Přehledu. |
 | A13 | Seznam Pohledávek obsahuje i nesplatné položky běžícího měsíce (jsou otevřené, ale ne po splatnosti). | Záměr – popsáno v nápovědě obrazovky; KPI „po splatnosti“ je nezahrnuje. |
 | A14 | Zaokrouhlení: součty v Kč na haléře (`Math.round(x*100)/100`) v provizích a přesunech; rozpočítání nákladu bez zaokrouhlení na měsíc (součet přes rok sedí). | Ověřeno. |
@@ -107,6 +107,5 @@ jako původní panel. Telefon: kompaktní řádky, žádná široká tabulka.
 
 ## 5. Co chybí / další kroky
 
-- A11 – manažerské rozpočítání ročních faktur předplatného.
 - Nespárované platby a export pro účetnictví zatím jen v původním panelu.
 - Snímky obrazovek pro proud F nejsou v `docs/owner2/` (ověřeno ručně v prohlížeči).

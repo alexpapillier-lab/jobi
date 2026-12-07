@@ -50,3 +50,4 @@ jen své migrace přes psql a testovací data maže.
 
 - `docs/OWNER_2_ZASADY_TELEMETRIE.md` – samostatný návrh zásad (bod 33).
 - 7. 12. 2026: majitel v chatu schválil text zásad pro telemetrii beze změn → zapracováno do `web/ochrana-osobnich-udaju.html` (v1.2). Telemetrie (migrace `20261218110000` + klient) může jít do nasazovacího plánu; spuštění migrace dál jen přes koordinační session.
+- Sloučeno: proud B (5fa8f54), proud F (c285e12). Úkoly pro integraci z F: A11 roční faktura manažersky po 1/12; `prehled.ts` „po splatnosti“ na definici Plateb; sdílené `.ow-dialog form { display: contents }`.
