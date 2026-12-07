@@ -15,6 +15,29 @@
 -- na malé instanci Supabase násobně víc. Odtud 11 s na celý seznam
 -- u 10 000 zakázek v E2E servisu.
 --
+-- ROZDĚLENÍ (oprava po deadlocku při nasazení 7. 12. 2026, run 47843296985)
+--
+-- Původně jedna transakce převedla smyčkou politiky všech 63 tabulek. ALTER
+-- POLICY bere AccessExclusiveLock a drží ho do COMMIT, takže migrace postupně
+-- držela zámky na desítkách tabulek; aplikační transakce, která zamkla dvě
+-- z nich v opačném pořadí (objednávka skladu → FK na produkty), skončila
+-- s migrací v deadlocku a celá migrace se vrátila.
+--
+-- Teď:
+--   20261213090000          funkce + pomocná funkce převodu (žádný zámek tabulky)
+--   20261213090001…090103   jedna tabulka = jeden soubor = jedna transakce,
+--                           `set local lock_timeout = '3s'`. Migrace tak nikdy
+--                           nedrží zámek na dvou tabulkách → deadlock s aplikací
+--                           nemůže vzniknout; když zámek do 3 s nedostane,
+--                           skončí čistě (lock timeout) a nasazení se zopakuje.
+--   20261213090104          kontrola, že nic nezbylo; pomocná funkce se smaže.
+--
+-- Převod je sémanticky ekvivalentní (jen kdy se výraz vyhodnotí), takže
+-- oprávnění jsou stejná v každém mezistavu – ověřuje to test po každém kroku
+-- (scripts/test-migrace-na-cisto.sh, supabase/tests/rls_migrace_soubeh.sh).
+-- Opakovatelné: převádí se jen politika, ve které po odečtení převedeného
+-- tvaru zbylo holé volání; druhé spuštění nic nezmění.
+--
 -- CO SE MĚNÍ – JEN KDY SE PRAVIDLO VYHODNOTÍ, NE CO ŘÍKÁ
 --
 -- 1) Všude, kde politika volá vypnute_servisy(), se volání obalí do
@@ -63,68 +86,50 @@ grant execute on function public.servisy_bez_omezeni_pobocek() to authenticated,
 comment on function public.servisy_bez_omezeni_pobocek() is
   'Servisy, kde přihlášený vidí všechny pobočky (stejná pravidla jako pobocka_povolena_pro). Rychlá cesta RLS – volá se jednou za dotaz.';
 
--- 1) vypnute_servisy() jednou za dotaz ve všech politikách schématu public.
-do $$
+-- Pomocná funkce převodu jedné tabulky (volají ji soubory 090001–090103,
+-- smaže ji 090104). Jen pro migrace: nikdo jiný ji spustit nesmí.
+create or replace function public.rls_jednou_za_dotaz_prevod(p_tabulka text)
+returns int
+language plpgsql
+set search_path = pg_catalog, public
+as $fn$
 declare
+  v_rel regclass := to_regclass(format('public.%I', p_tabulka));
   r record;
   v_using text;
   v_check text;
   v_sql text;
   v_pocet int := 0;
+  -- Převedený tvar: „SELECT vypnute_servisy()“ (s public. i bez).
+  c_prevedene constant text := 'SELECT (public\.)?vypnute_servisy\(\)';
+  c_hole constant text := '(public\.)?vypnute_servisy\(\)';
 begin
+  if v_rel is null then
+    raise notice 'RLS jednou za dotaz: tabulka % neexistuje, přeskočeno', p_tabulka;
+    return 0;
+  end if;
   for r in
-    select n.nspname, c.relname, p.polname,
+    select p.polname,
            pg_get_expr(p.polqual, p.polrelid) as qual,
            pg_get_expr(p.polwithcheck, p.polrelid) as chk
       from pg_policy p
-      join pg_class c on c.oid = p.polrelid
-      join pg_namespace n on n.oid = c.relnamespace
-     where n.nspname = 'public'
-       and (coalesce(pg_get_expr(p.polqual, p.polrelid), '') like '%vypnute_servisy()%'
-         or coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '') like '%vypnute_servisy()%')
+     where p.polrelid = v_rel
   loop
-    v_using := replace(r.qual, 'vypnute_servisy()', '(( SELECT public.vypnute_servisy()))::uuid[]');
-    v_check := replace(r.chk, 'vypnute_servisy()', '(( SELECT public.vypnute_servisy()))::uuid[]');
-    v_sql := format('alter policy %I on %I.%I', r.polname, r.nspname, r.relname);
+    -- Jen politiky, ve kterých po odečtení převedeného tvaru zbylo holé
+    -- volání (opakované spuštění tak nic nezdvojí).
+    continue when regexp_replace(coalesce(r.qual, '') || ' ' || coalesce(r.chk, ''), c_prevedene, '', 'g') !~ c_hole;
+    -- Převedená volání se schovají pod značku, obalí se jen holá.
+    v_using := replace(regexp_replace(regexp_replace(r.qual, c_prevedene, 'SELECT §VS§', 'g'), c_hole, '(( SELECT public.vypnute_servisy()))::uuid[]', 'g'), '§VS§', 'public.vypnute_servisy()');
+    v_check := replace(regexp_replace(regexp_replace(r.chk, c_prevedene, 'SELECT §VS§', 'g'), c_hole, '(( SELECT public.vypnute_servisy()))::uuid[]', 'g'), '§VS§', 'public.vypnute_servisy()');
+    v_sql := format('alter policy %I on %s', r.polname, v_rel);
     if v_using is not null then v_sql := v_sql || format(' using (%s)', v_using); end if;
     if v_check is not null then v_sql := v_sql || format(' with check (%s)', v_check); end if;
     execute v_sql;
     v_pocet := v_pocet + 1;
   end loop;
-  raise notice 'vypnute_servisy() jednou za dotaz: % politik', v_pocet;
+  raise notice 'RLS jednou za dotaz: % – % politik', p_tabulka, v_pocet;
+  return v_pocet;
 end;
-$$;
+$fn$;
 
--- 2) Rychlá cesta poboček pro čtení.
-alter policy tickets_jen_vlastni_pobocka on public.tickets
-  using (
-    service_id = any ((select public.servisy_bez_omezeni_pobocek())::uuid[])
-    or public.zakazka_viditelna_podle_mista(service_id, branch_id, location_branch_id)
-  );
-
-alter policy warranty_claims_jen_vlastni_pobocka on public.warranty_claims
-  using (
-    service_id = any ((select public.servisy_bez_omezeni_pobocek())::uuid[])
-    or public.pobocka_povolena(service_id, branch_id)
-  );
-
-alter policy invoices_jen_vlastni_pobocka on public.invoices
-  using (
-    service_id = any ((select public.servisy_bez_omezeni_pobocek())::uuid[])
-    or public.pobocka_povolena(service_id, branch_id)
-  );
-
--- Pojistka: po migraci nesmí žádná politika ve public volat vypnute_servisy()
--- po řádcích (bez SELECT kolem).
-do $$
-begin
-  if exists (
-    select 1 from pg_policy p join pg_class c on c.oid = p.polrelid
-     where c.relnamespace = 'public'::regnamespace
-       and (regexp_replace(coalesce(pg_get_expr(p.polqual, p.polrelid), '') || coalesce(pg_get_expr(p.polwithcheck, p.polrelid), ''),
-                           'SELECT (public\.)?vypnute_servisy\(\)', '', 'g') like '%vypnute_servisy()%')
-  ) then
-    raise exception 'Některá politika pořád volá vypnute_servisy() po řádcích.';
-  end if;
-end;
-$$;
+revoke all on function public.rls_jednou_za_dotaz_prevod(text) from public, anon, authenticated;

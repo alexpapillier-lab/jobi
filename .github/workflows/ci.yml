@@ -76,7 +76,9 @@ jobs:
             supabase/functions/invoice-send-email/index.ts \
             supabase/functions/_shared/smsSouhlas.ts \
             supabase/functions/portal-ticket/index.ts \
-            supabase/functions/public-order-form/index.ts
+            supabase/functions/public-order-form/index.ts \
+            supabase/functions/jobi-faktury/index.ts \
+            supabase/functions/jobi-fakturace-automat/index.ts
 
   # Databáze z migrací na čisto + RLS + izolace servisů, UŽ PŘED MERGEM.
   # Žádné secrets: lokální PostgreSQL 17 v runneru se stuby Supabase
