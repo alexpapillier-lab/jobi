@@ -1327,3 +1327,11 @@ describe("segmenty: GSM-7, rozšíření a Unicode", () => {
     expect(segmentu("ř".repeat(66) + "😀" + "ř".repeat(66))).toBe(3);
   });
 });
+
+describe("dovětek o odhlášení", () => {
+  it("je krátký a sám se počítá jako uvedené odhlášení", () => {
+    expect(DOVETEK_STOP).toBe("Pro odhlaseni odpovezte STOP.");
+    expect(maOdhlaseni(DOVETEK_STOP)).toBe(true);
+    expect(DOVETEK_STOP).not.toMatch(/z SMS/i);
+  });
+});
