@@ -161,11 +161,14 @@ Volitelně (změna konfigurace Twilia, jen se schválením): k URL webhooku při
 
 ### Text SMS (`rozborSms` v `_shared/sms.ts`, stejná funkce v aplikaci i na serveru)
 - **Odesílatel:** zpráva musí servis uvádět jako odesílatele – začínat jeho názvem
-  („Servis Novák: …“) nebo jím končit jako podpis (poslední věta/řádek, i „S pozdravem …“).
-  Název uprostřed věty podpis není → doplní se „Název: “ na začátek.
+  („Servis Novák: …“) nebo jím končit jako podpis (poslední věta/řádek, i „S pozdravem …“
+  nebo „- Servis Novák“; pokyn k odhlášení za podpisem nevadí). Název uprostřed věty podpis
+  není → doplní se ZA text na nový řádek: „\n- Název“ (LF a spojovník jsou GSM-7, 3 znaky
+  navíc). Pořadí: text → podpis → dovětek STOP (na vlastním řádku, vždy úplně poslední).
+  Výsledek je stabilní: hotová zpráva projde `rozborSms` znovu beze změny.
 - **STOP:** první odchozí zpráva servisu danému telefonu musí obsahovat pokyn k odhlášení
   (STOP jako slovo + „odhlášení“/„nechcete“… ve stejné větě). Jinak se doplní
-  „Odhlaseni SMS: odpovezte STOP.“
+  „Pro odhlaseni odpovezte STOP.“
 - **Délka:** nic se nezkracuje. Nad 1 600 znaků (po doplnění) se zpráva neodešle;
   chat a editor automatizací to ukážou předem a odeslání zablokují.
 - **Segmenty:** z výsledného textu – GSM-7 160/153, rozšířené znaky (€ [ ] { } ~ …) po dvou

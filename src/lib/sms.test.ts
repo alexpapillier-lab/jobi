@@ -50,6 +50,7 @@ import {
   maIdentifikaci,
   maOdhlaseni,
   DOVETEK_STOP,
+  PODPIS_ODDELOVAC,
   type SmsDotaz,
   type SmsKlient,
 } from "../../supabase/functions/_shared/sms";
@@ -1188,28 +1189,70 @@ describe("testy samy neodešlou ani jednu zprávu", () => {
 });
 
 describe("identifikace odesílatele na sdíleném čísle", () => {
-  it("doplní název servisu, když zpráva odesílatele neuvádí", () => {
-    expect(identifikovanaSms("Zakazka 123 je hotova.", "Servis Novák", false)).toBe("Servis Novak: Zakazka 123 je hotova.");
+  it("doplní podpis na KONEC zprávy, na nový řádek s pomlčkou", () => {
+    expect(identifikovanaSms("Zakazka 123 je hotova.", "Servis Novák", false)).toBe("Zakazka 123 je hotova.\n- Servis Novak");
+    expect(PODPIS_ODDELOVAC).toBe("\n- ");
+  });
+  it("podpis i dovětek jsou v GSM-7 (oddělovač nepřepne zprávu do UCS-2)", () => {
+    const r = rozborSms("Zakazka 123 je hotova.", "Servis – Novák „U nádraží“", true);
+    expect(r.gsm7).toBe(true);
+    expect(r.text).toBe(`Zakazka 123 je hotova.\n- Servis - Novak "U nadrazi"\n${DOVETEK_STOP}`);
+    expect(r.podpis).toBe('Servis - Novak "U nadrazi"');
+  });
+  it("první zpráva: text, podpis a teprve potom pokyn k odhlášení", () => {
+    const r = rozborSms("Zakázka je hotová.", "Servis Novák", true);
+    expect(r.text).toBe(`Zakazka je hotova.\n- Servis Novak\n${DOVETEK_STOP}`);
+    expect(r.doplnenaIdentifikace).toBe(true);
+    expect(r.doplnenoOdhlaseni).toBe(true);
+    expect(r.text.endsWith(DOVETEK_STOP)).toBe(true);
+    expect(r.text.indexOf("Servis Novak")).toBeLessThan(r.text.indexOf(DOVETEK_STOP));
   });
   it("podpis na začátku nebo na konci se nezdvojí (bez ohledu na diakritiku a velikost písmen)", () => {
     for (const t of [
       "SERVIS NOVÁK: zakázka je hotová.",
       "Dobrý den, zakázka je hotová. Servis Novák, 777 000 000",
       "Dobrý den, zakázka je hotová.\nS pozdravem Servis Novák",
+      "Dobrý den, zakázka je hotová.\n– Servis Novák",
+      "Dobrý den, zakázka je hotová. Děkujeme, Servis Novák.",
     ]) {
       const r = rozborSms(t, "Servis Novák", false);
       expect(r.doplnenaIdentifikace, t).toBe(false);
+      expect(r.podpis, t).toBe(null);
       expect(r.text).toBe(textProSms(t).trim());
     }
   });
-  it("název uprostřed věty není podpis → doplní se", () => {
+  it("podpis před pokynem k odhlášení se počítá – STOP na konci ho nezakryje", () => {
+    const t = "Zakazka je hotova.\nS pozdravem Servis Novak\nPro odhlaseni odpovezte STOP.";
+    const r = rozborSms(t, "Servis Novák", true);
+    expect(r.doplnenaIdentifikace).toBe(false);
+    expect(r.doplnenoOdhlaseni).toBe(false);
+    expect(r.text).toBe(t);
+  });
+  it("je stabilní: hotová SMS projde podruhé beze změny (nic se nepřidá dvakrát)", () => {
+    for (const [t, nazev] of [
+      ["Zakazka je hotova.", "Servis Novák"],
+      ["Děkujeme, že jste opravu svěřili Servis Novák. Ohodnoťte nás: https://g.co/r/abc", "Servis Novák"],
+      ["Vase zarizeni je pripraveno k vyzvednuti.", "Novák a spol. s r.o."],
+      ["Ahoj", "X"],
+    ] as const) {
+      for (const prvni of [true, false]) {
+        const jednou = rozborSms(t, nazev, prvni).text;
+        const dvakrat = rozborSms(jednou, nazev, prvni);
+        expect(dvakrat.text, `${t} / ${prvni}`).toBe(jednou);
+        expect(dvakrat.doplnenaIdentifikace).toBe(false);
+        expect(dvakrat.doplnenoOdhlaseni).toBe(false);
+      }
+    }
+  });
+  it("název uprostřed věty není podpis → doplní se na konec", () => {
     const r = rozborSms("Děkujeme, že jste opravu svěřili Servis Novák. Ohodnoťte nás: https://g.co/r/abc", "Servis Novák", false);
     expect(r.doplnenaIdentifikace).toBe(true);
-    expect(r.text.startsWith("Servis Novak: ")).toBe(true);
+    expect(r.text).toBe("Dekujeme, ze jste opravu sverili Servis Novak. Ohodnotte nas: https://g.co/r/abc\n- Servis Novak");
   });
   it("název jako část jiného slova se nepočítá", () => {
     expect(maIdentifikaci("Novakovi: zakazka hotova", "Novak")).toBe(false);
     expect(maIdentifikaci("Novak: zakazka hotova", "Novak")).toBe(true);
+    expect(maIdentifikaci("Zakazka hotova. Novakovi", "Novak")).toBe(false);
   });
   it("STOP se počítá jen jako pokyn k odhlášení", () => {
     expect(maOdhlaseni("Pro odhlášení odpovězte STOP.")).toBe(true);
@@ -1218,16 +1261,39 @@ describe("identifikace odesílatele na sdíleném čísle", () => {
     expect(maOdhlaseni("Stopka je hotová, odhlásit se můžete na webu.")).toBe(false);
   });
   it("STOP jen v první zprávě a jen jednou", () => {
-    expect(identifikovanaSms("Ahoj", "X", true)).toBe(`X: Ahoj ${DOVETEK_STOP}`);
-    expect(identifikovanaSms("Ahoj", "X", false)).toBe("X: Ahoj");
+    expect(identifikovanaSms("Ahoj", "X", true)).toBe(`Ahoj\n- X\n${DOVETEK_STOP}`);
+    expect(identifikovanaSms("Ahoj", "X", false)).toBe("Ahoj\n- X");
     expect(identifikovanaSms("X: Pro odhlaseni napiste STOP.", "X", true)).toBe("X: Pro odhlaseni napiste STOP.");
+  });
+  it("bez názvu servisu se podpis nedoplňuje", () => {
+    const r = rozborSms("Zakazka je hotova.", "", true);
+    expect(r.doplnenaIdentifikace).toBe(false);
+    expect(r.text).toBe(`Zakazka je hotova.\n${DOVETEK_STOP}`);
   });
   it("segmenty z výsledného textu – doplnění může přidat SMS", () => {
     const r = rozborSms("a".repeat(150), "Servis Novak", true);
     expect(segmentu("a".repeat(150))).toBe(1);
-    expect(r.znaku).toBe(150 + "Servis Novak: ".length + 1 + DOVETEK_STOP.length);
+    expect(r.znaku).toBe(150 + PODPIS_ODDELOVAC.length + "Servis Novak".length + 1 + DOVETEK_STOP.length);
     expect(r.segmentu).toBe(2);
     expect(r.gsm7).toBe(true);
+  });
+  it("podpis se vejde do jedné SMS přesně na hraně 160 znaků", () => {
+    const podpis = `${PODPIS_ODDELOVAC}Servis Novak`; // 15 znaků
+    expect(rozborSms("a".repeat(160 - podpis.length), "Servis Novak", false).segmentu).toBe(1);
+    expect(rozborSms("a".repeat(161 - podpis.length), "Servis Novak", false).segmentu).toBe(2);
+  });
+  it("rozšířené znaky v textu počítají dvakrát i s podpisem", () => {
+    const podpis = `${PODPIS_ODDELOVAC}Servis Novak`;
+    // 80 × € = 160 septetů samo o sobě; s podpisem už 2 SMS.
+    expect(rozborSms("€".repeat(72), "Servis Novak", false).segmentu).toBe(1); // 144 + 15 = 159
+    expect(rozborSms("€".repeat(73), "Servis Novak", false).segmentu).toBe(2); // 146 + 15 = 161
+    expect(podpis.length).toBe(15);
+  });
+  it("Unicode (emoji) zůstává UCS-2 i s podpisem a počítá se po 70/67", () => {
+    const r = rozborSms("😀".repeat(27), "Servis Novak", false); // 54 jednotek + 15 = 69
+    expect(r.gsm7).toBe(false);
+    expect(r.segmentu).toBe(1);
+    expect(rozborSms("😀".repeat(28), "Servis Novak", false).segmentu).toBe(2); // 56 + 15 = 71
   });
   it("příliš dlouhý text se nezkracuje, jen se označí", () => {
     const t = "b".repeat(SMS_MAX_BODY_LENGTH);
