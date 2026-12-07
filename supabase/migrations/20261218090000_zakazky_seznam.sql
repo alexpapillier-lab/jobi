@@ -50,13 +50,15 @@ returns table (
   skryta boolean,
   termin boolean,
   moje boolean,
-  hledani boolean,
-  radek jsonb
+  hledani boolean
 )
 language sql
 stable
 security invoker
-set search_path = public
+-- Záměrně BEZ `set search_path`: funkce se SET se nedá rozbalit do
+-- volajícího dotazu a planner by pro 100 000 zakázek nejdřív sestavil celý
+-- mezivýsledek (měřeno: 0,7 s). Je SECURITY INVOKER a vše je kvalifikované
+-- `public.` / vestavěné funkce z pg_catalog, takže search_path nic nemění.
 as $$
   with q as (
     select lower(regexp_replace(coalesce(p_hledani, ''), '^\s+|\s+$', '', 'g')) as q
@@ -92,8 +94,9 @@ as $$
          (p_moje is not null and z.assigned_to = p_moje) as moje,
          -- odpovidaHledaniZakazky nad mapovaným řádkem (mapovani.ts):
          -- prázdné jméno = „Cloud Customer“, název = „Nová zakázka“, popis = „—“.
-         (q2.q = ''
-           or strpos(lower(coalesce(z.code, '')), q2.q) > 0
+         -- case: bez hledání se pole vůbec nepřevádějí na malá písmena
+         case when q2.q = '' then true else (
+              strpos(lower(coalesce(z.code, '')), q2.q) > 0
            or strpos(lower(coalesce(nullif(z.customer_name, ''), 'Cloud Customer')), q2.q) > 0
            or strpos(lower(coalesce(z.customer_phone, '')), q2.q) > 0
            or (length(q2.qd) >= 3 and strpos(regexp_replace(coalesce(z.customer_phone, ''), '\D', '', 'g'), q2.qd) > 0)
@@ -101,17 +104,7 @@ as $$
            -- jen device_serial: seznam device_imei nenačítá (SLOUPCE_SEZNAMU)
            or strpos(lower(coalesce(z.device_serial, '')), q2.q) > 0
            or strpos(lower(coalesce(nullif(z.notes, ''), '—')), q2.q) > 0
-           or strpos(lower(coalesce(z.external_id, '')), q2.q) > 0) as hledani,
-         jsonb_build_object(
-           'id', z.id, 'service_id', z.service_id, 'code', z.code, 'title', z.title, 'status', z.status,
-           'notes', z.notes, 'customer_name', z.customer_name, 'customer_phone', z.customer_phone,
-           'device_serial', z.device_serial, 'external_id', z.external_id,
-           'performed_repairs', z.performed_repairs, 'discount_type', z.discount_type,
-           'discount_value', z.discount_value, 'created_at', z.created_at, 'version', z.version,
-           'branch_id', z.branch_id, 'firma_id', z.firma_id, 'assigned_to', z.assigned_to,
-           'location_branch_id', z.location_branch_id, 'transit_shipment_id', z.transit_shipment_id,
-           'updated_at', z.updated_at, 'expected_completion_at', z.expected_completion_at
-         ) as radek
+           or strpos(lower(coalesce(z.external_id, '')), q2.q) > 0) end as hledani
     from z cross join q2
 $$;
 
@@ -127,11 +120,11 @@ create or replace function public.zakazky_seznam_reklamace(
   p_nahradni text,
   p_finalni text[]
 )
-returns table (id uuid, created_at timestamptz, st text, finalni boolean, hledani boolean, radek jsonb)
+returns table (id uuid, created_at timestamptz, st text, finalni boolean, hledani boolean)
 language sql
 stable
 security invoker
-set search_path = public
+-- Bez `set search_path` ze stejného důvodu jako zakazky_seznam_pravidla.
 as $$
   with q as (
     select lower(regexp_replace(coalesce(p_hledani, ''), '^\s+|\s+$', '', 'g')) as q
@@ -141,14 +134,13 @@ as $$
          s.st,
          s.st = any (p_finalni),
          -- odpovidaHledaniReklamace: telefon bez mezer (bez převodu na malá)
-         (q.q = ''
-           or strpos(lower(coalesce(c.code, '')), q.q) > 0
+         case when q.q = '' then true else (
+              strpos(lower(coalesce(c.code, '')), q.q) > 0
            or strpos(lower(coalesce(c.customer_name, '')), q.q) > 0
            or strpos(regexp_replace(coalesce(c.customer_phone, ''), '\s', '', 'g'), regexp_replace(q.q, '\s', '', 'g')) > 0
            or strpos(lower(coalesce(c.device_serial, '')), q.q) > 0
            or strpos(lower(coalesce(c.device_label, '')), q.q) > 0
-           or strpos(lower(coalesce(c.notes, '')), q.q) > 0),
-         to_jsonb(c)
+           or strpos(lower(coalesce(c.notes, '')), q.q) > 0) end
     from public.warranty_claims c
     cross join q
     cross join lateral (select case when c.status = any (p_znama) then c.status else p_nahradni end as st) s
@@ -196,7 +188,7 @@ as $$
   with hledam as (
     select regexp_replace(coalesce(p_hledani, ''), '^\s+|\s+$', '', 'g') <> '' as h
   ), zak as (
-    select 'ticket'::text as typ, r.id, r.created_at, r.expected_completion_at, r.radek
+    select 'ticket'::text as typ, r.id, r.created_at, r.expected_completion_at
       from public.zakazky_seznam_pravidla(p_service, p_pobocka, p_hledani, p_znama, p_nahradni, p_finalni,
                                           p_k_prevzeti, p_moje, p_filtr_presunu, p_hranice_terminu) r
       cross join hledam
@@ -214,7 +206,7 @@ as $$
              else not r.finalni
            end
   ), rek as (
-    select 'claim'::text as typ, c.id, c.created_at, null::timestamptz as expected_completion_at, c.radek
+    select 'claim'::text as typ, c.id, c.created_at, null::timestamptz as expected_completion_at
       from public.zakazky_seznam_reklamace(p_service, p_pobocka, p_hledani, p_znama, p_nahradni, p_finalni) c
      where c.hledani
        and (
@@ -230,18 +222,38 @@ as $$
        )
   ), vse as (
     select * from zak union all select * from rek
+  ), stranka as (
+    select v.typ, v.id, count(*) over () as celkem,
+           row_number() over (order by
+             case when p_skupina = 'termin' then v.expected_completion_at end asc,
+             case when p_skupina = 'termin' then v.created_at end asc,
+             -- při shodě termínu i přijetí zůstává pořadí od nejnovějších (stabilní řazení v prohlížeči)
+             v.created_at desc,
+             (v.typ = 'ticket') desc,
+             v.id desc) as poradi
+      from vse v
+     order by poradi
+    offset greatest(coalesce(p_offset, 0), 0)
+     limit least(greatest(coalesce(p_limit, 50), 1), 500)
   )
-  select v.typ, v.id, v.radek, count(*) over () as celkem
-    from vse v
-   order by
-     case when p_skupina = 'termin' then v.expected_completion_at end asc,
-     case when p_skupina = 'termin' then v.created_at end asc,
-     -- při shodě termínu i přijetí zůstává pořadí od nejnovějších (stabilní řazení v prohlížeči)
-     v.created_at desc,
-     (v.typ = 'ticket') desc,
-     v.id desc
-  offset greatest(coalesce(p_offset, 0), 0)
-  limit least(greatest(coalesce(p_limit, 50), 1), 500)
+  -- Řádek (sloupce SLOUPCE_SEZNAMU) se sestaví jen pro stránku, ne pro
+  -- všechny odpovídající – to byla polovina času u 100 000 zakázek.
+  select s.typ, s.id,
+         case when s.typ = 'ticket' then (
+           select jsonb_build_object(
+             'id', t.id, 'service_id', t.service_id, 'code', t.code, 'title', t.title, 'status', t.status,
+             'notes', t.notes, 'customer_name', t.customer_name, 'customer_phone', t.customer_phone,
+             'device_serial', t.device_serial, 'external_id', t.external_id,
+             'performed_repairs', t.performed_repairs, 'discount_type', t.discount_type,
+             'discount_value', t.discount_value, 'created_at', t.created_at, 'version', t.version,
+             'branch_id', t.branch_id, 'firma_id', t.firma_id, 'assigned_to', t.assigned_to,
+             'location_branch_id', t.location_branch_id, 'transit_shipment_id', t.transit_shipment_id,
+             'updated_at', t.updated_at, 'expected_completion_at', t.expected_completion_at)
+             from public.tickets t where t.id = s.id)
+         else (select to_jsonb(c) from public.warranty_claims c where c.id = s.id) end as radek,
+         s.celkem
+    from stranka s
+   order by s.poradi
 $$;
 
 comment on function public.zakazky_seznam(uuid, uuid, text, text, text, text[], text, text[], text[], uuid, boolean, timestamptz, boolean, text, int, int) is
