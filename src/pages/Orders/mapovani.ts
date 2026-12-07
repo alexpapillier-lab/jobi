@@ -62,6 +62,8 @@ export function mapSupabaseTicketToTicketEx(supabaseTicket: any): TicketEx {
     purchaseDate: supabaseTicket.purchase_date || undefined,
     purchaseProof: supabaseTicket.purchase_proof || undefined,
     findMyOff: typeof supabaseTicket.find_my_off === "boolean" ? supabaseTicket.find_my_off : null,
+    // Ukázková zakázka: nic se z ní neodesílá ani nezapočítává (tickets.ukazka).
+    ukazka: (supabaseTicket as { ukazka?: unknown }).ukazka === true,
     // Záruka na opravu (datum RRRR-MM-DD); null = nevydáno / bez záruky.
     warrantyUntil: typeof supabaseTicket.warranty_until === "string" ? supabaseTicket.warranty_until : null,
     requestedRepair: supabaseTicket.notes || undefined,

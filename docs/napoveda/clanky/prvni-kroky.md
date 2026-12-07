@@ -17,7 +17,7 @@ Hned potom jobi nabídne **Založte si servis**: stačí napsat název servisu, 
 
 ## Co najdete hned po registraci
 
-Aby aplikace nebyla prázdná, jobi do nového servisu samo přidá **ukázková data**: pár značek, modelů a oprav s cenami, díly na skladě a několik zakázek v různých stavech. Můžete na nich vyzkoušet příjem, tisk i fakturu, aniž byste sahali na skutečné zákazníky. Smažete je jedním tlačítkem na kartě První kroky nebo v **{{nastaveni:about_help}}** – smaže se jen to, co jobi přidalo, nic z vašeho.
+Aplikace začíná prázdná, nic se do ní samo nepřidá. Kdo si chce nejdřív vše vyzkoušet, klikne na kartě První kroky na **Přidat ukázková data**: přibude několik **ukázkových zakázek** v různých stavech, označených štítkem Ukázka. Nemají telefon ani e-mail, nechodí k nim SMS ani e-maily, nedají se zaplatit ani vyfakturovat a nepočítají se do statistik. Můžete na nich vyzkoušet příjem, stavy a tisk. Smažete je stejným tlačítkem nebo v **{{nastaveni:about_help}}** – smaže se jen to, co jobi přidalo, nic z vašeho.
 
 Nad seznamem zakázek je karta **První kroky**. Odškrtává se sama, jak věci plníte:
 

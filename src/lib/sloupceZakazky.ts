@@ -56,6 +56,8 @@ export const SLOUPCE_SEZNAMU = [
   "updated_at",
   // Štítek „po termínu / termín dnes“ na kartě a záložka Termíny.
   "expected_completion_at",
+  // Ukázková zakázka z Prvních kroků (migrace 20261214100000): štítek a pruh v detailu.
+  "ukazka",
 ].join(",");
 
 /**
@@ -116,6 +118,8 @@ export const SLOUPCE_DETAILU = [
   "assigned_to",
   "location_branch_id",
   "transit_shipment_id",
+  // Ukázková zakázka z Prvních kroků (migrace 20261214100000): štítek a pruh v detailu.
+  "ukazka",
 ].join(",");
 
 /**

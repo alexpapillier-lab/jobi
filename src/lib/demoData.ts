@@ -1,11 +1,15 @@
 /**
  * Ukázková data pro nový servis.
  *
- * Nový servis je prázdný: bez ceníku se nedá vyzkoušet příjem ani tisk, a
- * zkoušet to na ostrých datech nikdo nechce. Tohle založí pár značek,
- * modelů a oprav s cenami a jednu vzorovou zakázku – a umí je zase přesně
- * smazat. Založené řádky si pamatuje nastavení servisu, takže úklid nemaže
- * nic, co si servis pořídil sám.
+ * Ukázka se zakládá jen na výslovné kliknutí (První kroky → Přidat ukázková
+ * data), nikdy sama. Jsou to jen zakázky s příznakem `tickets.ukazka`:
+ * databáze je drží stranou od všeho skutečného – nemají telefon ani e-mail,
+ * nepočítají se do statistik ani odměn, nespouští automatizace, SMS,
+ * webhooky, faktury, pokladnu ani sklad a příznak nejde změnit
+ * (migrace 20261214100000_ukazka_izolace.sql). Ceník a díly ve skladu se
+ * dřív zakládaly taky; nová ukázka je nezakládá, ať se nemíchají s ostrými.
+ * Stopa v nastavení servisu (`config.demo_data`) umí smazat i starší ukázku
+ * včetně tehdejšího ceníku a dílů.
  */
 import { supabase } from "./supabaseClient";
 import { loadServiceConfig, mergeServiceConfig } from "./serviceSettingsSync";
@@ -42,27 +46,6 @@ async function ukazkoveStavy(serviceId: string): Promise<{ prijato: string; rozp
 }
 
 const DNY = 24 * 3600_000;
-
-const ZNACKA = "Ukázka (Apple)";
-
-/** Co se založí – malý, ale kompletní ceník na vyzkoušení. */
-const KATALOG: Array<{ model: string; opravy: Array<{ name: string; price: number; costs?: number; minutes?: number }> }> = [
-  {
-    model: "iPhone 13",
-    opravy: [
-      { name: "Výměna displeje", price: 3990, costs: 2200, minutes: 45 },
-      { name: "Výměna baterie", price: 1490, costs: 550, minutes: 30 },
-      { name: "Čištění nabíjecího konektoru", price: 390, costs: 0, minutes: 20 },
-    ],
-  },
-  {
-    model: "iPhone 14 Pro",
-    opravy: [
-      { name: "Výměna displeje", price: 6990, costs: 4300, minutes: 60 },
-      { name: "Výměna zadního skla", price: 2990, costs: 900, minutes: 90 },
-    ],
-  },
-];
 
 /**
  * Číslo pro ukázkovou zakázku ve stejném tvaru, jaký servis používá.
@@ -101,110 +84,67 @@ export async function demoStopa(serviceId: string): Promise<DemoStopa | null> {
   return raw;
 }
 
-/** Založí ukázkový ceník a jednu zakázku. Vrací, co vzniklo. */
+/**
+ * Řádky ukázkových zakázek (bez service_id a čísla). Samostatně kvůli testu:
+ * ukázka nesmí mít kontakt a jméno „Ukázka – …“ s poznámkou „(ukázková
+ * zakázka)“ musí zůstat – podle nich migrace pozná starší ukázky.
+ */
+export function ukazkoveZakazky(
+  stavy: { prijato: string; rozpracovano: string; pripraveno: string; vydano: string },
+  ted: number
+): Array<Record<string, unknown> & { ukazka: true }> {
+  const oprava = (nazev: string, cena: number, naklady: number, extra: Record<string, unknown> = {}) => ({ id: `ukazka_${Math.random().toString(36).slice(2, 10)}`, name: nazev, type: "manual", price: cena, costs: naklady, ...extra });
+  const zakazky: Array<Record<string, unknown>> = [
+    {
+      title: "iPhone 13", device_label: "iPhone 13", status: stavy.prijato,
+      notes: "Rozbitý displej po pádu (ukázková zakázka)", customer_name: "Ukázka – Jana Nováková",
+      device_condition: "Prasklý displej, jinak bez poškození", estimated_price: 3990,
+      performed_repairs: [oprava("Výměna displeje", 3990, 2200)],
+      created_at: new Date(ted - 1 * DNY).toISOString(),
+    },
+    {
+      title: "iPhone 14 Pro", device_label: "iPhone 14 Pro", status: stavy.rozpracovano,
+      notes: "Rozbité zadní sklo (ukázková zakázka)", customer_name: "Ukázka – Petr Dvořák",
+      device_condition: "Zadní sklo prasklé v rohu", estimated_price: 2990,
+      performed_repairs: [oprava("Výměna zadního skla", 2990, 900)],
+      diagnostic_text: "Zadní sklo rozbité, rám bez deformace. Kamera v pořádku.",
+      created_at: new Date(ted - 3 * DNY).toISOString(),
+    },
+    {
+      title: "iPhone 13", device_label: "iPhone 13", status: stavy.pripraveno,
+      notes: "Rychle se vybíjí (ukázková zakázka)", customer_name: "Ukázka – Lucie Malá",
+      device_condition: "Bez viditelného poškození, baterie 78 %", estimated_price: 1490,
+      performed_repairs: [oprava("Výměna baterie", 1490, 550), oprava("Čištění nabíjecího konektoru", 390, 0, { nabidnuto: true })],
+      diagnostic_text: "Kapacita baterie 78 %, vyměněna za novou. Nabíjecí konektor zanesený – vyčištěn.",
+      created_at: new Date(ted - 5 * DNY).toISOString(),
+    },
+    {
+      title: "iPhone 13", device_label: "iPhone 13", status: stavy.vydano,
+      notes: "Prasklý displej (ukázková zakázka)", customer_name: "Ukázka – Tomáš Král",
+      device_condition: "Prasklý displej, dotyk funguje", estimated_price: 3990,
+      performed_repairs: [oprava("Výměna displeje", 3990, 2200)],
+      discount_type: "percentage", discount_value: 10,
+      diagnostic_text: "Displej vyměněn, dotyk i jas otestovány.",
+      created_at: new Date(ted - 9 * DNY).toISOString(),
+      completed_at: new Date(ted - 6 * DNY).toISOString(),
+    },
+  ];
+  return zakazky.map((z) => ({ ...z, ukazka: true as const }));
+}
+
+/** Založí ukázkové zakázky (bez ceníku a skladu). Vrací chybu, nebo nic. */
 export async function vytvoritDemoData(serviceId: string): Promise<{ error?: string }> {
   if (!supabase) return { error: "Supabase není k dispozici" };
   const stopa: DemoStopa = { brandIds: [], categoryIds: [], modelIds: [], repairIds: [], ticketIds: [], createdAt: new Date().toISOString() };
   try {
-    const { data: brand, error: brandErr } = await (supabase.from("device_brands") as any)
-      .insert({ service_id: serviceId, name: ZNACKA })
-      .select("id")
-      .single();
-    if (brandErr) throw new Error(brandErr.message);
-    stopa.brandIds.push(brand.id);
-
-    const { data: kategorie, error: katErr } = await (supabase.from("device_categories") as any)
-      .insert({ service_id: serviceId, brand_id: brand.id, name: "Telefony", order_index: 0 })
-      .select("id")
-      .single();
-    if (katErr) throw new Error(katErr.message);
-    stopa.categoryIds.push(kategorie.id);
-
-    for (let i = 0; i < KATALOG.length; i++) {
-      const polozka = KATALOG[i];
-      const { data: model, error: modelErr } = await (supabase.from("device_models") as any)
-        .insert({ service_id: serviceId, category_id: kategorie.id, name: polozka.model, order_index: i })
-        .select("id")
-        .single();
-      if (modelErr) throw new Error(modelErr.message);
-      stopa.modelIds.push(model.id);
-
-      for (let j = 0; j < polozka.opravy.length; j++) {
-        const o = polozka.opravy[j];
-        const { data: oprava, error: opravaErr } = await (supabase.from("repairs") as any)
-          .insert({
-            service_id: serviceId,
-            name: o.name,
-            price: o.price,
-            costs: o.costs ?? null,
-            estimated_time: o.minutes ?? null,
-            model_ids: [model.id],
-            order_index: j,
-          })
-          .select("id")
-          .single();
-        if (opravaErr) throw new Error(opravaErr.message);
-        stopa.repairIds.push(oprava.id);
-      }
-    }
-
-    // Dva ukázkové díly ve skladu – navázané na model, ať je vidět rezervace a odpis.
-    stopa.productIds = [];
-    const dily = [
-      { name: "Displej iPhone 13 (OLED, náhradní)", sku: "UK-DISP-13", price: 3200, purchase_price: 2200, model_ids: [stopa.modelIds[0]] },
-      { name: "Baterie iPhone 13", sku: "UK-BAT-13", price: 900, purchase_price: 550, model_ids: [stopa.modelIds[0]] },
-    ];
-    for (const d of dily) {
-      const { data: produkt, error: prodErr } = await (supabase.from("inventory_products") as any)
-        .insert({ service_id: serviceId, ...d, description: "Ukázkový díl – smažete v Prvních krocích." })
-        .select("id")
-        .single();
-      // Sklad je doplněk ukázky: bez něj se nemá přerušit zbytek.
-      if (!prodErr && produkt?.id) stopa.productIds.push(produkt.id);
-    }
-
     // Ukázkové zakázky ve čtyřech stavech: přijatá, rozpracovaná, připravená
-    // k převzetí a vydaná před pár dny (ta jediná jde do Statistik).
+    // k převzetí a vydaná před pár dny. Žádná nejde do Statistik (`ukazka`).
+    // Bez telefonu a e-mailu – databáze ukázku s kontaktem odmítne.
     // Čísla se odvozují stejně jako u běžné zakázky, jinak by v seznamu
     // svítila pomlčka a vypadala by rozbitě.
     const stavy = await ukazkoveStavy(serviceId);
     const ted = Date.now();
-    const oprava = (nazev: string, cena: number, naklady: number, extra: Record<string, unknown> = {}) => ({ id: `ukazka_${Math.random().toString(36).slice(2, 10)}`, name: nazev, type: "manual", price: cena, costs: naklady, ...extra });
-    const zakazky: Array<Record<string, unknown>> = [
-      {
-        title: "iPhone 13", device_label: "iPhone 13", status: stavy.prijato,
-        notes: "Rozbitý displej po pádu (ukázková zakázka)", customer_name: "Ukázka – Jana Nováková", customer_phone: "+420 777 123 456",
-        device_condition: "Prasklý displej, jinak bez poškození", estimated_price: 3990,
-        performed_repairs: [oprava("Výměna displeje", 3990, 2200)],
-        created_at: new Date(ted - 1 * DNY).toISOString(),
-      },
-      {
-        title: "iPhone 14 Pro", device_label: "iPhone 14 Pro", status: stavy.rozpracovano,
-        notes: "Rozbité zadní sklo (ukázková zakázka)", customer_name: "Ukázka – Petr Dvořák", customer_phone: "+420 777 234 567",
-        device_condition: "Zadní sklo prasklé v rohu", estimated_price: 2990,
-        performed_repairs: [oprava("Výměna zadního skla", 2990, 900)],
-        diagnostic_text: "Zadní sklo rozbité, rám bez deformace. Kamera v pořádku.",
-        created_at: new Date(ted - 3 * DNY).toISOString(),
-      },
-      {
-        title: "iPhone 13", device_label: "iPhone 13", status: stavy.pripraveno,
-        notes: "Rychle se vybíjí (ukázková zakázka)", customer_name: "Ukázka – Lucie Malá", customer_phone: "+420 777 345 678",
-        device_condition: "Bez viditelného poškození, baterie 78 %", estimated_price: 1490,
-        performed_repairs: [oprava("Výměna baterie", 1490, 550), oprava("Čištění nabíjecího konektoru", 390, 0, { nabidnuto: true })],
-        diagnostic_text: "Kapacita baterie 78 %, vyměněna za novou. Nabíjecí konektor zanesený – vyčištěn.",
-        created_at: new Date(ted - 5 * DNY).toISOString(),
-      },
-      {
-        title: "iPhone 13", device_label: "iPhone 13", status: stavy.vydano,
-        notes: "Prasklý displej (ukázková zakázka)", customer_name: "Ukázka – Tomáš Král", customer_phone: "+420 777 456 789",
-        device_condition: "Prasklý displej, dotyk funguje", estimated_price: 3990,
-        performed_repairs: [oprava("Výměna displeje", 3990, 2200)],
-        discount_type: "percentage", discount_value: 10,
-        diagnostic_text: "Displej vyměněn, dotyk i jas otestovány.",
-        created_at: new Date(ted - 9 * DNY).toISOString(),
-        completed_at: new Date(ted - 6 * DNY).toISOString(),
-      },
-    ];
+    const zakazky = ukazkoveZakazky(stavy, ted);
     for (const z of zakazky) {
       const kod = await dalsiKodZakazky(serviceId);
       const { data: ticket, error: ticketErr } = await (supabase.from("tickets") as any)
