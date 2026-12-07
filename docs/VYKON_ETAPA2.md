@@ -38,3 +38,50 @@ etapu 1 (PR #62, `docs/ZATEZ.md` oddíl 8). Čísla z falešného backendu při
 
 Každý bod samostatný commit s měřením před/po stejným způsobem jako
 etapa 1; migrace (bod 4) ke schválení zvlášť.
+
+## Výsledky (7. 12. 2026)
+
+### Skutečná velikost dat v produkci (jen čtení)
+
+Největší servis: 4 293 zakázek, 146 reklamací; sklad má 4 servisy, nejvíc
+37 produktů (p90 17). Podle toho:
+
+- **Reklamace, Statistiky, Dnes** – zatím beze změny (schváleno). Dnes při
+  50 000 zakázkách 0,3 s / 4,8 MB, při 100 000 2,0 s / 9,7 MB.
+- **Sklad v detailu** – odloženo: ~10 malých souběžných dotazů, které
+  vykreslení detailu neblokují, sklady do 37 položek. Jednoduchá úprava
+  (cache) by ukazovala zastaralý stav skladu; bezpečná (realtime
+  invalidace skladu i rezervací) není jednoduchá. Přínos neodpovídá riziku.
+
+### Kalendář (hotovo)
+
+- Aktivní položky jednou (agenda je potřebuje všechny), dokončené jen na
+  časové ose, jen když je filtr stavů pouští (výchozí filtr = jen aktivní),
+  a jen pro zobrazené období ±1 období (`Calendar/nacitani.ts`).
+- Realtime: nová / změněná / smazaná zakázka nebo reklamace se zapracuje
+  po jednom řádku z payloadu, bez dotazu. Změna stavu přesune položku mezi
+  aktivní a dokončené; smazání i koš (`deleted_at`) ji odstraní.
+- Po obnovení spojení (realtime se znovu přihlásí) se načte znovu – změny
+  z výpadku nepřijdou. Návrat na kartu / stáří dat beze změny
+  (`obnovaKalendare.ts`).
+- Pobočka: filtr zůstává v prohlížeči nad načtenými řádky (beze změny).
+  Oprávnění: dotazy i realtime jdou přes RLS přihlášeného.
+- Časy: hranice období v místním čase, do dotazu jako okamžik; testy
+  přechodu letní/zimní čas (`nacitani.test.ts`, spuštěno v Europe/Prague
+  i America/New_York).
+
+Falešný backend, CPU 4× (`e2e-vykon/mock-kalendar.spec.ts`), před → po:
+
+| zakázek | otevření | změna od kolegy (nová / termín / smazání) |
+|---|---|---|
+| 1 000 | 8 dotazů, 732 kB → 4 dotazy, 176 kB | celý kalendář → **0 dotazů, 0 kB** |
+| 10 000 | 20 dotazů, 7,3 MB, 0,9 s → 8 dotazů, 1,8 MB, 0,2 s | 18 dotazů, 7,3 MB, 0,5–0,9 s → **0 dotazů, 0 kB, 0,07–0,14 s** |
+| 50 000 | 69 dotazů, 37 MB → 20 dotazů, 8,9 MB, 1,1 s | celý kalendář → **0 kB, 0,2–0,9 s** |
+| 100 000 | 126 dotazů, 73 MB, 8,0 s → 36 dotazů, 17,8 MB, 1,9 s | 125 dotazů, 73 MB, 8,8–11,3 s → **0 kB, 0,3–1,1 s** |
+
+Dokončené na časové ose (filtr „Všechny“, měsíc ±1): 10k 683 kB, 100k 5,4 MB.
+
+Zbývá: přepnutí na časovou osu vykresluje pruh pro každou aktivní
+položku (falešná data mají ~27 % aktivních → 100k: 8 s bez jediného
+dotazu, stejně jako dřív). Skutečné servisy mají aktivních zakázek
+řádově stovky; řešit jen pokud to potvrdí měření na stagingu.

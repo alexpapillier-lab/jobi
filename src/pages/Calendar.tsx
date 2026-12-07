@@ -42,6 +42,7 @@ import {
   type TimelineView,
 } from "./Calendar/model";
 import { STAV_PREVEDENO } from "../lib/reklamacePrijem";
+import { obdobiVOkne, oknoNacitani, zapracujZmenu, type Okno } from "./Calendar/nacitani";
 
 /**
  * Kalendář – kontejner.
@@ -77,8 +78,12 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
     [statusKeysSet, fallbackKey, statusesLoading, statuses.length]
   );
 
-  const [allTickets, setTickets] = useState<TicketEx[]>([]);
-  const [allClaims, setClaims] = useState<WarrantyClaimRow[]>([]);
+  /* Aktivní (nefinální) položky vždy všechny, dokončené jen pro okno časové
+     osy – viz Calendar/nacitani.ts. Obě sady se mění i po jednom řádku z realtime. */
+  const [zakazky, setZakazky] = useState<Sady<TicketEx>>(PRAZDNE);
+  const [reklamace, setReklamace] = useState<Sady<WarrantyClaimRow>>(PRAZDNE);
+  const allTickets = useMemo(() => spoj(zakazky.aktivni, zakazky.dokoncene), [zakazky]);
+  const allClaims = useMemo(() => spoj(reklamace.aktivni, reklamace.dokoncene), [reklamace]);
   const { activeBranchId } = useBranches();
   const tickets = useMemo(() => filterByBranch(allTickets, activeBranchId), [allTickets, activeBranchId]);
   const claims = useMemo(
@@ -142,19 +147,56 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
     setObnovaToken((t) => t + 1);
   }, []);
 
+  /* Finální stavy servisu – podle nich se dělí aktivní a dokončené. Dokud se
+     stavy nenačtou, nenačítá se nic (jinak by se stáhlo všechno). */
+  const finalniKlic = useMemo(
+    () => (statusesLoading || statuses.length === 0 ? null : statuses.filter((s) => s.isFinal).map((s) => s.key).sort().join(",")),
+    [statuses, statusesLoading],
+  );
+  const finalni = useMemo(() => new Set(finalniKlic ? finalniKlic.split(",").filter(Boolean) : []), [finalniKlic]);
+
+  /* Dokončené jsou potřeba jen na časové ose a jen když je filtr stavů pouští
+     (výchozí filtr = jen aktivní stavy). */
+  const potrebaDokoncenych =
+    mainView === "timeline" && (selectedStatusKeys.size === 0 || [...selectedStatusKeys].some((k) => finalni.has(k)));
+  const [okno, setOkno] = useState<Okno | null>(null);
+  useEffect(() => {
+    if (!potrebaDokoncenych) return;
+    if (!obdobiVOkne(timelineView, baseDate, okno)) setOkno(oknoNacitani(timelineView, baseDate));
+  }, [potrebaDokoncenych, timelineView, baseDate, okno]);
+  const oknoDokoncenych = potrebaDokoncenych ? okno : null;
+
+  /* Realtime: změna od kolegy se zapracuje po jednom řádku (payload nese
+     celý řádek) – dřív každá změna stáhla celý kalendář znovu. Po obnovení
+     spojení (výpadek) se načte znovu, protože změny z výpadku nepřijdou. */
+  const zmenaRef = useRef({ finalni, okno: oknoDokoncenych });
+  zmenaRef.current = { finalni, okno: oknoDokoncenych };
   useEffect(() => {
     if (!activeServiceId || !supabase) return;
     const client = supabase;
-    const oznac = () => {
-      // Když je kalendář zrovna vidět, načti hned; jinak až se zobrazí.
-      if (korenRef.current?.offsetParent != null && document.visibilityState === "visible") obnov();
-      else zastaraleRef.current = true;
+    let pripojeno = false;
+    const zmena = (tabulka: "tickets" | "warranty_claims") => (p: { eventType: string; new: Record<string, unknown>; old: Record<string, unknown> }) => {
+      const novy = p.new && Object.keys(p.new).length > 0 ? (p.new as never) : null;
+      const z = { udalost: p.eventType as "INSERT" | "UPDATE" | "DELETE", novy, stary: (p.old ?? null) as { id?: string } | null };
+      const { finalni: f, okno: o } = zmenaRef.current;
+      if (tabulka === "tickets") {
+        const mapuj = (r: never) => mapSupabaseTicketToTicketEx(r);
+        setZakazky((p0) => pokudZmena(p0, zapracujZmenu(p0.aktivni, p0.dokoncene, z, { finalni: f, okno: o, mapuj })));
+      } else {
+        const mapuj = (r: never) => r as WarrantyClaimRow;
+        setReklamace((p0) => pokudZmena(p0, zapracujZmenu(p0.aktivni, p0.dokoncene, z, { finalni: f, okno: o, mapuj })));
+      }
     };
     const kanal = client
       .channel(`calendar:${activeServiceId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "tickets", filter: `service_id=eq.${activeServiceId}` }, oznac)
-      .on("postgres_changes", { event: "*", schema: "public", table: "warranty_claims", filter: `service_id=eq.${activeServiceId}` }, oznac)
-      .subscribe();
+      .on("postgres_changes", { event: "*", schema: "public", table: "tickets", filter: `service_id=eq.${activeServiceId}` }, zmena("tickets") as never)
+      .on("postgres_changes", { event: "*", schema: "public", table: "warranty_claims", filter: `service_id=eq.${activeServiceId}` }, zmena("warranty_claims") as never)
+      .subscribe((stav) => {
+        if (stav !== "SUBSCRIBED") return;
+        // Znovu přihlášený odběr = bylo přerušené spojení → dočíst, co uteklo.
+        if (pripojeno) obnov();
+        pripojeno = true;
+      });
     return () => {
       void client.removeChannel(kanal);
     };
@@ -191,58 +233,107 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
     };
   }, [obnov]);
 
+  // Aktivní položky: při otevření, přepnutí servisu a po výpadku / návratu.
   useEffect(() => {
     if (!activeServiceId || !supabase) {
-      setTickets([]);
-      setClaims([]);
+      setZakazky(PRAZDNE);
+      setReklamace(PRAZDNE);
       setLoading(false);
       return;
     }
+    if (finalniKlic === null) return;
     /* „Načítání kalendáře…“ nahrazuje celý obsah, takže patří jen k prvnímu
        načtení servisu. Obnova na pozadí ho nechá stát a jen vymění data –
        jinak kalendář při každém návratu na vteřinu zmizí i s odscrollováním. */
     const prvni = nactenoProRef.current !== activeServiceId;
     if (prvni) setLoading(true);
     setError(null);
+    let zruseno = false;
+    const finalniSeznam = finalniKlic ? `(${finalniKlic})` : null;
     const load = async () => {
       if (!supabase) return;
       nacitaRef.current = true;
       try {
-        const { data: tData, error: tErr } = await fetchAllPages((from, to) =>
-          (supabase!.from("tickets") as any)
-            .select(SLOUPCE_KALENDARE_ZAKAZKY)
-            .eq("service_id", activeServiceId)
-            .is("deleted_at", null)
-            .order("created_at", { ascending: false })
-            .order("id", { ascending: false })
-            .range(from, to)
-        );
-        if (tErr) throw tErr;
-
-        const { data: cData, error: cErr } = await fetchAllPages((from, to) =>
-          (supabase!.from("warranty_claims") as any)
-            .select(SLOUPCE_KALENDARE_REKLAMACE)
-            .eq("service_id", activeServiceId)
-            .order("created_at", { ascending: false })
-            .order("id", { ascending: false })
-            .range(from, to)
-        );
-        if (cErr) throw cErr;
-
-        setTickets((tData || []).map((r: any) => mapSupabaseTicketToTicketEx(r)));
-        setClaims((cData || []) as WarrantyClaimRow[]);
+        const [t, c] = await Promise.all([
+          fetchAllPages((from, to) => {
+            let q = (supabase!.from("tickets") as any)
+              .select(SLOUPCE_KALENDARE_ZAKAZKY)
+              .eq("service_id", activeServiceId)
+              .is("deleted_at", null);
+            if (finalniSeznam) q = q.not("status", "in", finalniSeznam);
+            return q.order("created_at", { ascending: false }).order("id", { ascending: false }).range(from, to);
+          }),
+          fetchAllPages((from, to) => {
+            let q = (supabase!.from("warranty_claims") as any).select(SLOUPCE_KALENDARE_REKLAMACE).eq("service_id", activeServiceId);
+            if (finalniSeznam) q = q.not("status", "in", finalniSeznam);
+            return q.order("created_at", { ascending: false }).order("id", { ascending: false }).range(from, to);
+          }),
+        ]);
+        if (t.error) throw t.error;
+        if (c.error) throw c.error;
+        if (zruseno) return;
+        const aT = (t.data || []).map((r: any) => mapSupabaseTicketToTicketEx(r));
+        const aC = (c.data || []) as WarrantyClaimRow[];
+        setZakazky((p0) => ({ ...p0, aktivni: aT }));
+        setReklamace((p0) => ({ ...p0, aktivni: aC }));
         posledniNacteniRef.current = Date.now();
         nactenoProRef.current = activeServiceId;
         zastaraleRef.current = false;
       } catch (e: any) {
-        setError(e?.message || "Chyba při načítání");
+        if (!zruseno) setError(e?.message || "Chyba při načítání");
       } finally {
         nacitaRef.current = false;
-        setLoading(false);
+        if (!zruseno) setLoading(false);
       }
     };
     load();
-  }, [activeServiceId, obnovaToken]);
+    return () => {
+      zruseno = true;
+    };
+  }, [activeServiceId, obnovaToken, finalniKlic]);
+
+  // Dokončené položky: jen okno časové osy (zobrazené období ±1).
+  const oknoOd = oknoDokoncenych?.od.toISOString() ?? null;
+  const oknoDo = oknoDokoncenych?.do.toISOString() ?? null;
+  useEffect(() => {
+    if (!activeServiceId || !supabase || !finalniKlic || !oknoOd || !oknoDo) {
+      setZakazky((p0) => (p0.dokoncene.length ? { ...p0, dokoncene: [] } : p0));
+      setReklamace((p0) => (p0.dokoncene.length ? { ...p0, dokoncene: [] } : p0));
+      return;
+    }
+    let zruseno = false;
+    const finalniSeznam = `(${finalniKlic})`;
+    /* Stejná podmínka jako dokoncenaVOkne(): přijatá před koncem okna a
+       (dokončená v okně, nebo bez dokončení s termínem v okně či bez termínu). */
+    const dotaz = (tabulka: "tickets" | "warranty_claims", sloupce: string, sDokoncenim: boolean) =>
+      fetchAllPages((from, to) => {
+        let q = (supabase!.from(tabulka) as any).select(sloupce).eq("service_id", activeServiceId).in("status", finalniSeznam.slice(1, -1).split(",")).lt("created_at", oknoDo);
+        if (tabulka === "tickets") q = q.is("deleted_at", null);
+        q = sDokoncenim ? q.gte("completed_at", oknoOd) : q.is("completed_at", null).or(`expected_completion_at.gte.${oknoOd},expected_completion_at.is.null`);
+        return q.order("created_at", { ascending: false }).order("id", { ascending: false }).range(from, to);
+      });
+    void (async () => {
+      const [t1, t2, c1, c2] = await Promise.all([
+        dotaz("tickets", SLOUPCE_KALENDARE_ZAKAZKY, true),
+        dotaz("tickets", SLOUPCE_KALENDARE_ZAKAZKY, false),
+        dotaz("warranty_claims", SLOUPCE_KALENDARE_REKLAMACE, true),
+        dotaz("warranty_claims", SLOUPCE_KALENDARE_REKLAMACE, false),
+      ]);
+      if (zruseno) return;
+      const chyba = t1.error || t2.error || c1.error || c2.error;
+      if (chyba) {
+        setError((chyba as { message?: string }).message || "Chyba při načítání");
+        return;
+      }
+      const dT = [...(t1.data || []), ...(t2.data || [])].map((r: any) => mapSupabaseTicketToTicketEx(r));
+      const dC = [...(c1.data || []), ...(c2.data || [])] as WarrantyClaimRow[];
+      setZakazky((p0) => ({ ...p0, dokoncene: dT }));
+      setReklamace((p0) => ({ ...p0, dokoncene: dC }));
+    })();
+    return () => {
+      zruseno = true;
+    };
+  }, [activeServiceId, obnovaToken, finalniKlic, oknoOd, oknoDo]);
 
   /* ---------- Položky ---------- */
 
@@ -330,16 +421,17 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
       const previous: string | null = item.expectedAt ? item.expectedAt.toISOString() : null;
       const apply = (v: string | null) => {
         if (item.type === "ticket") {
-          setTickets((prev) =>
+          const uprav = (prev: TicketEx[]) =>
             prev.map((t) => {
               if (t.id !== item.id) return t;
               const next = { ...t } as TicketEx;
               (next as any).expected_completion_at = v;
               return next;
-            })
-          );
+            });
+          setZakazky((p0) => ({ aktivni: uprav(p0.aktivni), dokoncene: uprav(p0.dokoncene) }));
         } else {
-          setClaims((prev) => prev.map((c) => (c.id === item.id ? { ...c, expected_completion_at: v } : c)));
+          const uprav = (prev: WarrantyClaimRow[]) => prev.map((c) => (c.id === item.id ? { ...c, expected_completion_at: v } : c));
+          setReklamace((p0) => ({ aktivni: uprav(p0.aktivni), dokoncene: uprav(p0.dokoncene) }));
         }
       };
       apply(iso);
@@ -653,4 +745,20 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
         )}
     </div>
   );
+}
+
+/** Aktivní + dokončené bez duplicit (položka může být chvíli v obou). */
+function spoj<T extends { id: string }>(a: T[], b: T[]): T[] {
+  if (b.length === 0) return a;
+  if (a.length === 0) return b;
+  const ids = new Set(a.map((x) => x.id));
+  return [...a, ...b.filter((x) => !ids.has(x.id))];
+}
+
+type Sady<T> = { aktivni: T[]; dokoncene: T[] };
+const PRAZDNE: Sady<never> = { aktivni: [], dokoncene: [] };
+
+/** Nový stav jen když se některá sada opravdu změnila. */
+function pokudZmena<T>(p: Sady<T>, n: Sady<T>): Sady<T> {
+  return n.aktivni === p.aktivni && n.dokoncene === p.dokoncene ? p : n;
 }

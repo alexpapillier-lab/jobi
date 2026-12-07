@@ -231,6 +231,21 @@ export function posliZmenu(data: Tabulky, tabulka: string, novy: Radek) {
   }
 }
 
+/** Smazání řádku od kolegy (realtime DELETE; starý řádek nese jen id). */
+export function posliSmazani(data: Tabulky, tabulka: string, id: string) {
+  const radky = data[tabulka] ?? [];
+  const i = radky.findIndex((r) => r.id === id);
+  if (i >= 0) radky.splice(i, 1);
+  for (const o of odbery) {
+    const ids = o.zmeny.filter((z) => z.table === tabulka && (!z.event || z.event === "*" || z.event === "DELETE")).map((z) => z.id);
+    if (!ids.length) continue;
+    o.ws.send(JSON.stringify({
+      topic: o.topic, event: "postgres_changes", ref: null,
+      payload: { ids, data: { schema: "public", table: tabulka, commit_timestamp: new Date().toISOString(), type: "DELETE", record: {}, old_record: { id }, columns: [{ name: "id", type: "uuid" }], errors: null } },
+    }));
+  }
+}
+
 export async function pripojBackend(page: Page, data: Tabulky, stat: Statistika) {
   odbery.length = 0;
   const user = { id: UZIVATEL, aud: "authenticated", role: "authenticated", email: "vykon@jobi.test", app_metadata: { provider: "email" }, user_metadata: {}, created_at: "2025-01-01T00:00:00Z" };
