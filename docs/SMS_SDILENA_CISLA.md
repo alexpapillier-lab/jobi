@@ -175,15 +175,21 @@ Volitelně (změna konfigurace Twilia, jen se schválením): k URL webhooku při
 ### Souhlasy (`sms_souhlasy`, migrace 20261212100000)
 - Kniha událostí (jen přidávání): servis, telefon, druh, udělen/odvolán, způsob, přesné znění,
   doklad, kdo, kdy. Platí poslední událost; historie zůstává. Existujícím zákazníkům se nic nevytvořilo.
-- **Druhy:** `servisni` (posílá se do odvolání – plnění smlouvy), `recenze` a `marketing`
-  (jen s výslovným souhlasem). Žádost o recenzi je samostatný druh; bez souhlasu jde e-mailem.
+- **Druhy:** `servisni`, `recenze` a `marketing` – každý jen s předchozím výslovným
+  souhlasem (Twilio ho vyžaduje i pro informační SMS; absence odvolání nestačí). Existující
+  zákazníci bez záznamu tedy SMS nedostávají, dokud souhlas nezaznamená obsluha nebo ho
+  zákazník neudělí. Žádost o recenzi je samostatný druh; bez souhlasu se přeskočí
+  (automaticky se NEnahrazuje e-mailem).
   Automatizace „SMS“ má volbu Servisní / Marketing.
-- **Získání:** příjem zakázky (SMS panel zakázky, doklad = zakázka), elektronický podpis
+- **Získání:** příjem zakázky (nezaškrtnutá políčka pod telefonem ve formuláři nové zakázky
+  nebo SMS panel zakázky, doklad = zakázka), elektronický podpis
   zakázkového listu v portálu (zaškrtnutí, doklad = zakázka, čas, IP, prohlížeč), webový
   formulář objednávky (doklad = číslo objednávky, IP, prohlížeč), karta zákazníka (doklad
   = popis, např. podepsaný formulář). API objednávek (`api-orders`) zatím souhlasy nepřijímá.
-- **Odeslání:** `sms_smi_poslat` před každou SMS (chat, automatizace, recenze). Výjimka:
-  ruční odpověď na zprávu, kterou zákazník sám poslal v posledních 24 h, i po odvolání
-  v kartě – ne po STOP (to blokuje i Twilio).
+- **Odeslání:** `sms_smi_poslat` před každou SMS (chat, automatizace, recenze). Jediná výjimka:
+  RUČNÍ přímá odpověď z chatu na zprávu, kterou zákazník sám poslal v posledních 24 h (bez
+  souhlasu nebo po odvolání v kartě, ne po STOP). Nikdy pro automatizace, recenze ani marketing.
+- **Dobrovolnost:** všechna políčka (nová zakázka, portál, webový formulář) jsou nepovinná
+  a ve výchozím stavu nezaškrtnutá; podpis ani objednávka na nich nezávisí.
 - **STOP/START:** STOP odvolá všechny tři druhy u vázaného servisu; START obnoví jen servisní,
   recenze a marketing ne.
