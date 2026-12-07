@@ -99,16 +99,23 @@
 <p>Kolo na jarní prohlídku, sekačka na předsezónní servis, kávovar na odvápnění. Jobi může zákazníkovi příští servis připomenout SMS nebo e-mailem.</p>
 <h2 id="zapnuti">Zapnutí</h2>
 <p>Připomínky jsou ve výchozím stavu vypnuté. Zapne je vlastník nebo správce v&nbsp;<b>Nastavení → Zakázky → Připomínky servisu</b>. Tam nastavíte i&nbsp;výchozí interval, kanál a&nbsp;text, který se u&nbsp;zakázky předvyplní. V&nbsp;textu fungují stejné proměnné jako v&nbsp;automatizacích, třeba <kbd>{{customer_name}}</kbd>, <kbd>{{device_label}}</kbd> nebo <kbd>{{service_name}}</kbd>.</p>
+<p>Den odeslání a&nbsp;okno 9–19 h se počítají v&nbsp;časovém pásmu servisu. To se uloží z&nbsp;počítače, na kterém připomínky zapnete, a&nbsp;v nastavení ho jde změnit.</p>
 <p>Když připomínky vypnete, naplánované zůstanou, ale nic se neodešle. Po opětovném zapnutí odejdou v&nbsp;nejbližším okně, i&nbsp;když jejich datum už prošlo.</p>
 <h2 id="naplanovani-u-zakazky">Naplánování u&nbsp;zakázky</h2>
 <p>V&nbsp;detailu zakázky je karta <b>Příští servis</b>. Klikněte na <b>Naplánovat připomínku</b>, vyberte, kdy (za 3, 6, 12 nebo 24 měsíců, nebo přesné datum), kanál a&nbsp;případně upravte text. Připomínka odejde v&nbsp;daný den mezi 9. a&nbsp;19. hodinou.</p>
-<p>Stejné zařízení má vždy jen jednu čekající připomínku. Zařízení se pozná podle sériového čísla nebo IMEI, bez něj podle zákazníka a&nbsp;názvu zařízení. Když totéž kolo přijde znovu a&nbsp;naplánujete připomínku u&nbsp;nové zakázky, původní se jen přesune, druhá nevznikne.</p>
+<p>Zařízení se sériovým číslem nebo IMEI má vždy jen jednu čekající připomínku. Když totéž kolo přijde znovu a&nbsp;naplánujete připomínku u&nbsp;nové zakázky, původní se jen přesune, druhá nevznikne.</p>
+<p>Bez sériového čísla nejde poznat, jestli jde o&nbsp;stejný kus. Zákazník může mít třeba dvě stejné sekačky. Jobi proto nic nepřepíše samo: pokud má zákazník čekající připomínku pro zařízení se stejným názvem, zeptá se, jestli jde o&nbsp;totéž zařízení (původní připomínka se nahradí), nebo o&nbsp;jiné (zůstanou obě).</p>
 <p>Ukázkovým zakázkám se servis nepřipomíná.</p>
 <h2 id="prehled-zmena-a-zruseni">Přehled, změna a&nbsp;zrušení</h2>
 <p>V&nbsp;<b>Nastavení → Zakázky → Připomínky servisu</b> je seznam nadcházejících termínů. U&nbsp;každého můžete změnit datum nebo připomínku zrušit. Totéž jde v&nbsp;kartě Příští servis u&nbsp;zakázky. Pod seznamem uvidíte i&nbsp;naposledy vyřízené připomínky a&nbsp;proč případně neodešly.</p>
 <h2 id="souhlas-zakaznika">Souhlas zákazníka</h2>
-<p>Připomínka nabízí další servis, je to tedy obchodní sdělení. Odejde jen zákazníkovi, který má v&nbsp;evidenci souhlasů zaznamenaný souhlas s&nbsp;<b>marketingem</b>. Souhlas se vede k&nbsp;telefonnímu číslu, a&nbsp;proto platí i&nbsp;pro e-mail. Zaznamenáte ho v&nbsp;panelu SMS u&nbsp;zakázky nebo v&nbsp;kartě zákazníka, víc v&nbsp;návodu <a href="/napoveda/sms">SMS zákazníkům</a>.</p>
-<p>Když zákazník souhlas odvolá nebo pošle STOP, připomínka se neodešle a&nbsp;v přehledu uvidíte důvod. SMS připomínka navíc potřebuje aktivní modul SMS a&nbsp;volné zprávy v&nbsp;balíčku. Karta u&nbsp;zakázky ukazuje, jestli zákazník souhlas má.</p>
+<p>Připomínka nabízí další servis, je to tedy obchodní sdělení. Odejde jen se souhlasem zákazníka, a&nbsp;to zvlášť pro každý kanál a&nbsp;kontakt:</p>
+<ul>
+<li><b>SMS</b> jen se souhlasem s&nbsp;marketingovými SMS k&nbsp;danému telefonnímu číslu. Zaznamenáte ho v&nbsp;panelu SMS u&nbsp;zakázky nebo v&nbsp;kartě zákazníka, víc v&nbsp;návodu <a href="/napoveda/sms">SMS zákazníkům</a>.</li>
+<li><b>E-mail</b> jen se souhlasem s&nbsp;obchodními e-maily k&nbsp;dané e-mailové adrese. Souhlas se SMS pro e-mail neplatí. Když ho zákazník dá u&nbsp;zakázky, zaznamenáte ho přímo v&nbsp;kartě Příští servis po výběru kanálu E-mail.</li>
+</ul>
+<p>Souhlasy se nikdy nedomýšlejí a&nbsp;starším zákazníkům se nic nedoplňuje. Souhlas se ověřuje znovu těsně před odesláním. Když zákazník souhlas odvolá, pošle STOP nebo se odhlásí odkazem v&nbsp;patičce e-mailu, připomínka se neodešle a&nbsp;v přehledu uvidíte důvod. SMS připomínka navíc potřebuje aktivní modul SMS a&nbsp;volné zprávy v&nbsp;balíčku. Karta u&nbsp;zakázky ukazuje, jestli zákazník pro zvolený kanál souhlas má.</p>
+<p>Každá připomínka odejde nejvýš jednou. Pokud se odesílání přeruší a&nbsp;není jisté, jestli zpráva odešla, Jobi ji znovu neposílá a&nbsp;v přehledu ji označí jako chybu. Zkontrolujte ji a&nbsp;případně naplánujte znovu.</p>
 
 <h2 id="souvisejici">Související návody</h2>
 <ul>
