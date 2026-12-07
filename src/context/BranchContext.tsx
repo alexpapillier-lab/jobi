@@ -82,8 +82,13 @@ export function BranchProvider({ serviceId, userId, enabled = true, children }: 
   const [homeBranchId, setHomeBranchId] = useState<string | null>(null);
   /** Člen omezený na jedinou pobočku: přepínač se neukáže, aktivní je vždy ta jedna. */
   const [zamcena, setZamcena] = useState(false);
-  /** Pobočky, na které člen vidí; null = všechny. Podle toho se filtruje i po změnách v pobočkách. */
-  const [povolene, setPovolene] = useState<string[] | null>(null);
+  /**
+   * Pobočky, na které člen vidí; null = všechny. Podle toho se filtruje i po
+   * změnách v pobočkách. Jen ref: kdyby na nich `reload` závisel, změnil by se
+   * po každém načtení (nové pole) a efekt níž by se spustil znovu – omezený
+   * člen pak stahoval pobočky a své členství pořád dokola (stovky dotazů za s).
+   */
+  const povoleneRef = useRef<string[] | null>(null);
   const [activeBranchId, setActiveState] = useState<string | null>(null);
   const initializedFor = useRef<string | null>(null);
 
@@ -95,11 +100,12 @@ export function BranchProvider({ serviceId, userId, enabled = true, children }: 
     }
     const res = await loadBranches(serviceId);
     // Omezený člen vidí i po změně v pobočkách jen ty své.
+    const povolene = povoleneRef.current;
     const viditelne = povolene ? res.branches.filter((b) => povolene.includes(b.id)) : res.branches;
     setBranches(viditelne);
     setUnavailable(res.unavailable === true);
     setCachedBranches(serviceId, viditelne);
-  }, [serviceId, povolene]);
+  }, [serviceId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -122,7 +128,7 @@ export function BranchProvider({ serviceId, userId, enabled = true, children }: 
       const allowed = pristup.allowedBranchIds;
       // Omezený člen dostane jen své pobočky; s jedinou pak nemá co přepínat.
       const viditelne = allowed ? res.branches.filter((b) => allowed.includes(b.id)) : res.branches;
-      setPovolene(allowed);
+      povoleneRef.current = allowed;
       setZamcena(allowed !== null && viditelne.length <= 1);
       setBranches(viditelne);
       setUnavailable(res.unavailable === true);
