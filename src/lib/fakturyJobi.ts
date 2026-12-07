@@ -11,31 +11,18 @@ import { supabase, supabaseUrl, supabaseAnonKey, supabaseFetch } from "./supabas
 import { stahnoutSoubor } from "./stahnoutSoubor";
 import { nazevMesice, posunKlicMesice } from "./odmeny";
 
-export type TarifKod = "starter" | "business" | "enterprise";
+import { TARIFY as CENIK_TARIFY, CENA_POBOCKY, CENA_SMS_BALICKU, SLEVA_ROCNI_PCT, cenaMesicne, cenaRocni, nazevTarifu, type DoplnekKod, type TarifKod } from "./cenik";
 
-/** Ceník z webu (web/index.html) – musí sedět s jobi_tarif_cena v databázi. */
-export const TARIFY: Array<{ kod: TarifKod; nazev: string; cena: number; popis: string }> = [
-  { kod: "starter", nazev: "Starter", cena: 590, popis: "Pro jednoho člověka. Zakázky, faktury, ceník a sklad." },
-  { kod: "business", nazev: "Business", cena: 1490, popis: "Celý tým, 300 SMS měsíčně, účetní exporty, pobočka v ceně." },
-  { kod: "enterprise", nazev: "Enterprise", cena: 2490, popis: "600 SMS, dvě pobočky, rezervace s ceníkem a napojení webu." },
-];
-export const CENA_POBOCKY = 490;
-export const CENA_SMS_BALICKU = 199;
+export type { TarifKod, DoplnekKod };
+export { CENA_POBOCKY, CENA_SMS_BALICKU, SLEVA_ROCNI_PCT, cenaRocni, nazevTarifu };
 
-export function nazevTarifu(kod: string | null | undefined): string {
-  return TARIFY.find((t) => t.kod === kod)?.nazev ?? "";
-}
+/** Tarify z ceníku (src/lib/cenik.ts) – musí sedět s jobi_predplatne_cena v databázi. */
+export const TARIFY: Array<{ kod: TarifKod; nazev: string; cena: number; popis: string }> =
+  CENIK_TARIFY.map((t) => ({ kod: t.kod, nazev: t.nazev, cena: t.cena, popis: t.proKoho }));
 
-export function cenaTarifu(kod: TarifKod | null, pobocky = 0, sms = 0): number {
-  return (TARIFY.find((t) => t.kod === kod)?.cena ?? 0) + CENA_POBOCKY * pobocky + CENA_SMS_BALICKU * sms;
-}
-
-/** Sleva při roční platbě (web: „ročně o 15 % levněji“). Skutečnou hodnotu drží jobi_fakturace.sleva_rocni_pct. */
-export const SLEVA_ROCNI_PCT = 15;
-
-/** Roční cena z měsíční – stejně jako jobi_cena_rocni v databázi (celé koruny). */
-export function cenaRocni(cenaMesicne: number, slevaPct = SLEVA_ROCNI_PCT): number {
-  return Math.round((cenaMesicne * 12 * (100 - slevaPct)) / 100);
+/** Měsíční cena podle ceníku včetně doplňků (doplněk v ceně tarifu se neúčtuje). */
+export function cenaTarifu(kod: TarifKod | null, pobocky = 0, sms = 0, doplnky: readonly string[] = [], zdarma: readonly string[] = []): number {
+  return cenaMesicne({ tarif: kod, pobocky, sms, doplnky, zdarma });
 }
 
 /** Pokrývá faktura daný měsíc? Roční faktura (mesicu 12) pokrývá 12 měsíců od svého období. */
@@ -139,6 +126,16 @@ export type MojePredplatne = {
   slevaRocniPct: number;
   pobockyNavic: number;
   smsBalicky: number;
+  /** Dokoupené doplňky (jen ty, které tarif nemá v ceně). */
+  doplnky: DoplnekKod[];
+  /** Doplňky poskytnuté zdarma majitelem aplikace. */
+  doplnkyZdarma: DoplnekKod[];
+  /** Cena podle ceníku – liší se od cenaMesicne, když má servis individuální cenu. */
+  cenaCenik: number | null;
+  /** Do kdy platí přístup (nárok access); null = bez konce. */
+  platnostDo: string | null;
+  /** Zdroj přístupu: rucne / zkusebni / faktura / stripe. */
+  zdrojPristupu: string | null;
   fakturacniEmail: string | null;
   zadostAt: string | null;
   faktury: Array<{ id: string; cislo: string; obdobi: string; mesicu: number; popis: string; castka: number; vystaveno: string; splatnost: string; stav: StavFaktury; zaplaceno: string | null }>;
@@ -152,8 +149,8 @@ export async function nactiMojePredplatne(serviceId: string): Promise<MojePredpl
   return data as MojePredplatne;
 }
 
-export async function pozadatOTarif(serviceId: string, tarif: TarifKod, email: string, doplnky: { pobocky?: number; sms?: number; rocne?: boolean } = {}): Promise<void> {
+export async function pozadatOTarif(serviceId: string, tarif: TarifKod, email: string, doplnky: { pobocky?: number; sms?: number; rocne?: boolean; doplnky?: DoplnekKod[] } = {}): Promise<void> {
   // Přes edge funkci: zapíše žádost a pošle upozornění majiteli aplikace.
-  const r = await volej({ action: "zadost", serviceId, tarif, email: email.trim(), pobocky: doplnky.pobocky ?? 0, sms: doplnky.sms ?? 0, rocne: doplnky.rocne === true });
+  const r = await volej({ action: "zadost", serviceId, tarif, email: email.trim(), pobocky: doplnky.pobocky ?? 0, sms: doplnky.sms ?? 0, rocne: doplnky.rocne === true, doplnky: doplnky.doplnky ?? [] });
   if (!r.ok) throw new Error(await chybaZOdpovedi(r));
 }
