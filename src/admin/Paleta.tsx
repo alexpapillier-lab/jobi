@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { bezDiakritiky, odpovidaHledani, type SouhrnServisu } from "./prehled";
 import { CASTI, NAZEV_SEKCE, SEKCE, sestavHash, type Cesta } from "./smerovani";
 import { NAZEV_OBCHODU } from "./prehled";
+import { usePolozkyCrm } from "./crm/paleta";
 
 type Polozka = { klic: string; nazev: string; druh: string; cil: Cesta };
 
@@ -10,6 +11,7 @@ export function Paleta({ servisy, onZavrit }: { servisy: SouhrnServisu[]; onZavr
   const [dotaz, setDotaz] = useState("");
   const [vyber, setVyber] = useState(0);
   const seznamRef = useRef<HTMLDivElement>(null);
+  const crm = usePolozkyCrm(dotaz, servisy);
 
   const polozky = useMemo<Polozka[]>(() => {
     const obrazovky: Polozka[] = SEKCE.flatMap((s): Polozka[] => CASTI[s].length === 0
@@ -21,8 +23,8 @@ export function Paleta({ servisy, onZavrit }: { servisy: SouhrnServisu[]; onZavr
       .filter((s) => odpovidaHledani(s, dotaz))
       .slice(0, d ? 12 : 6)
       .map((s) => ({ klic: s.id, nazev: s.nazev, druh: NAZEV_OBCHODU[s.obchod], cil: { sekce: "servisy", servis: s.id } }));
-    return [...nalezeneServisy, ...obrazovky.filter((o) => !d || bezDiakritiky(o.nazev).includes(d))];
-  }, [dotaz, servisy]);
+    return [...(d ? [] : crm.pred), ...nalezeneServisy, ...(d ? crm.pred : []), ...obrazovky.filter((o) => !d || bezDiakritiky(o.nazev).includes(d)), ...crm.po];
+  }, [dotaz, servisy, crm]);
 
   useEffect(() => {
     seznamRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
@@ -41,7 +43,7 @@ export function Paleta({ servisy, onZavrit }: { servisy: SouhrnServisu[]; onZavr
           autoFocus
           value={dotaz}
           onChange={(e) => { setDotaz(e.target.value); setVyber(0); }}
-          placeholder="Servis nebo obrazovka…"
+          placeholder="Servis, zájemce, úkol, faktura nebo obrazovka…"
           aria-label="Hledat servis nebo obrazovku"
           onKeyDown={(e) => {
             if (e.key === "Escape") { e.preventDefault(); onZavrit(); }

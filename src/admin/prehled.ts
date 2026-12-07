@@ -255,13 +255,14 @@ export const SKUPINY_UKOLU = [
   { id: "sms", nazev: "Zadržené SMS a kolize", popis: "Příchozí SMS čekají na přiřazení, nebo kolize telefonů." },
   { id: "konfigurace", nazev: "Chybějící konfigurace", popis: "Chybí fakturační údaje potřebné k fakturaci." },
   { id: "naklady", nazev: "Náklady Jobi", popis: "Překročený měsíční limit kategorie nebo očekávané platby čekající na potvrzení. Nic se neplatí automaticky." },
+  { id: "crm", nazev: "Interní úkoly a kontakty", popis: "Úkoly z CRM po termínu nebo na dnešek a naplánované kontakty zákazníků. Jen připomínky – nic se nikomu neposílá." },
 ] as const;
 export type SkupinaUkolu = (typeof SKUPINY_UKOLU)[number]["id"];
 
 export type Ukol = {
   klic: string;
   ton: Exclude<Ton, "ok">;
-  druh: "Platba" | "Zkušební" | "SMS" | "Chyba" | "Fakturace" | "Aktivita" | "Náklad";
+  druh: "Platba" | "Zkušební" | "SMS" | "Chyba" | "Fakturace" | "Aktivita" | "Náklad" | "Úkol";
   skupina: SkupinaUkolu;
   /** Finanční dopad (Kč), kde dává smysl; null = bez přímého dopadu / nevíme. */
   castka: number | null;

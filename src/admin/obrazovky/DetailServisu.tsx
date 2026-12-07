@@ -18,6 +18,8 @@ import { Kpi, Nabidka, Prazdno, Skelet, Stav, TRI_TECKY } from "../ui";
 import { Graf } from "../Graf";
 import { useZapisPlatby } from "../finance/kontext";
 import { sousede } from "../seznamServisu";
+import { ProfilCrm } from "../crm/ProfilCrm";
+import { HvezdaServisu } from "../crm/Oblibene";
 
 /** „3 roky 2 měsíce“, „5 měsíců“, „12 dní“. */
 function delkaVztahu(od: string, ted: Date): string {
@@ -76,7 +78,7 @@ export function DetailServisu({ id, zalozka, souhrn, data, servisy, obnov, cesta
     <>
       <div className="ow-profil">
         <div className="ow-profil-id">
-          <h1>{souhrn.nazev}</h1>
+          <h1>{souhrn.nazev} <HvezdaServisu id={id} /></h1>
           <div className="ow-profil-meta">
             <Stav ton={TON_OBCHODU[souhrn.obchod]}>{NAZEV_OBCHODU[souhrn.obchod]}</Stav>
             <span title="Tarif">{souhrn.tarif ?? <span className="ow-dim">bez tarifu</span>}{souhrn.cenaMesicne ? <> · <b className="ow-num">{kc(souhrn.cenaMesicne)}</b>/měs.</> : null}</span>
@@ -115,6 +117,7 @@ export function DetailServisu({ id, zalozka, souhrn, data, servisy, obnov, cesta
         : zalozka === "integrace" ? <div className="ow-puvodni"><PrepravaDpdPanel services={jeden} /></div>
         : zalozka === "sprava" ? <div className="ow-puvodni"><OwnerSettings jen="sprava" vybranyServisId={id} services={servisy} refreshServices={obnov} /></div>
         : zalozka === "analytika" ? <AnalytikaServisu id={id} s={souhrn} data={data} cesta={cesta} kontext={kontext} />
+        : zalozka === "crm" ? <ProfilCrm id={id} souhrn={souhrn} data={data} detail={d} />
         : <Souhrn id={id} s={souhrn} data={data} kontext={kontext} d={d} />}
     </>
   );

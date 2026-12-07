@@ -23,10 +23,14 @@ import { jeDemo } from "./demoRezim";
 import { Prazdno } from "./ui";
 import { Platby } from "./obrazovky/Platby";
 import { ZapisPlatbyProvider } from "./finance/ZapisPlatby";
+import { ObchodObrazovka } from "./crm/ObchodObrazovka";
+import { useUkolyCrm } from "./crm/ukoly";
+import { OblibeneVNavigaci } from "./crm/Oblibene";
 
 const IKONY: Record<Sekce, ReactNode> = {
   prehled: <><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></>,
   servisy: <><path d="M3 9.5 12 4l9 5.5" /><path d="M5 10v9h14v-9" /><path d="M10 19v-5h4v5" /></>,
+  obchod: <><path d="M4 5h16l-6 7v6l-4 2v-8z" /></>,
   analytika: <><path d="M4 19V9" /><path d="M10 19V5" /><path d="M16 19v-7" /><path d="M21 19H3" /></>,
   penize: <><rect x="3" y="6" width="18" height="13" rx="2" /><path d="M3 10.5h18" /><path d="M7 15h3" /></>,
   provoz: <path d="M3 12h4l3-7 4 14 3-7h4" />,
@@ -80,7 +84,8 @@ function Owner() {
   const ted = useMemo(() => data.nacteno ?? new Date(), [data.nacteno]);
   const souhrny = useMemo(() => sestavSouhrny(data, ted), [data, ted]);
   const ukolyNakladu = useUkolyEkonomiky(data);
-  const ukoly = useMemo(() => [...sestavUkoly(data, souhrny, ted), ...ukolyNakladu], [data, souhrny, ted, ukolyNakladu]);
+  const ukolyCrm = useUkolyCrm(souhrny);
+  const ukoly = useMemo(() => [...sestavUkoly(data, souhrny, ted), ...ukolyNakladu, ...ukolyCrm], [data, souhrny, ted, ukolyNakladu, ukolyCrm]);
   const nalehavych = ukoly.filter((u) => u.ton !== "klid").length;
   const servisyProPanely = useMemo(() => data.servisy.map((s) => ({ ...s, role: s.role ?? "owner" })), [data.servisy]);
 
@@ -113,7 +118,8 @@ function Owner() {
         )}
       </>
     );
-  } else if (cesta.sekce === "analytika" && cesta.cast === "live") obsah = <Live cesta={cesta} souhrny={souhrny} />;
+  } else if (cesta.sekce === "obchod") obsah = <ObchodObrazovka cesta={cesta} souhrny={souhrny} data={data} />;
+  else if (cesta.sekce === "analytika" && cesta.cast === "live") obsah = <Live cesta={cesta} souhrny={souhrny} />;
   else if (cesta.sekce === "analytika" && cesta.cast === "adopce") obsah = <Adopce cesta={cesta} souhrny={souhrny} data={data} kontext={kontext} />;
   else if (cesta.sekce === "analytika" && cesta.cast === "onboarding") obsah = <Onboarding souhrny={souhrny} data={data} />;
   else if (cesta.sekce === "penize" && cesta.cast === "platby") obsah = <Platby cesta={cesta} data={data} />;
@@ -145,7 +151,8 @@ function Owner() {
         </button>
         {polozka("prehled")}
         {polozka("servisy")}
-        {(["analytika", "penize", "provoz", "nastaveni"] as const).map((s) => (
+        <OblibeneVNavigaci servisy={souhrny} aktivni={cesta.servis ?? null} />
+        {(["obchod", "analytika", "penize", "provoz", "nastaveni"] as const).map((s) => (
           <div className="ow-nav-group" key={s}>
             <div className="ow-nav-label">{NAZEV_SEKCE[s]}</div>
             {/* Na telefonu jedna položka na sekci; podstránky jsou v záložkách obrazovky. */}
