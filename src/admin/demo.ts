@@ -14,10 +14,24 @@ const MESTA = ["Praha", "Brno", "Plzeň", "Ostrava", "Olomouc", "Liberec", "Zlí
 function nahoda(seed: number) { let x = seed; return () => { x = (x * 1664525 + 1013904223) % 4294967296; return x / 4294967296; }; }
 const uuid = (i: number) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`;
 
+/**
+ * Vygenerovaná data se na minutu podrží: demoData() volá víc modulů (seznam,
+ * detail, analytika, finance) a při ?demo=1000 stojí jedno sestavení ~0,2 s
+ * (desítky tisíc ukázkových zakázek). Nikdo je nemění, jen čte.
+ */
+let mezipamet: { volba: string; cas: number; data: AdminData } | null = null;
+
 export function demoData(): AdminData | null {
   if (!import.meta.env.DEV) return null;
   const volba = new URLSearchParams(window.location.search).get("demo");
   if (!volba) return null;
+  if (mezipamet && mezipamet.volba === volba && Date.now() - mezipamet.cas < 60_000) return mezipamet.data;
+  const data = sestavDemo(volba);
+  mezipamet = { volba, cas: Date.now(), data };
+  return data;
+}
+
+function sestavDemo(volba: string): AdminData {
   const ted = new Date();
   const zaklad: AdminData = { servisy: [], naroky: [], platby: [], chyby: [], sms: { kolize: [], neprirazene: [] }, fakturace: [], zakazky: { radky: [], dni: 60, uplne: true }, pobocek: {}, selhalo: {}, nacteno: ted, nacitam: false };
   if (volba === "prazdno") return zaklad;

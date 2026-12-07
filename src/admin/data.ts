@@ -4,7 +4,7 @@
  * načítá zvlášť: když jeden selže, zbytek adminu funguje dál a Přehled
  * řekne, co se nenačetlo.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase, supabaseAnonKey, supabaseFetch, supabaseUrl } from "../lib/supabaseClient";
 import { obdobiZData, prevedPlatbu, type PlatbaServisu } from "../lib/platbyServisu";
 import { textChyby } from "../utils/errorNormalizer";
@@ -142,7 +142,11 @@ export function useAdminData(zapnuto: boolean): AdminData & { obnov: () => Promi
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (zapnuto) void obnov(); }, [zapnuto, obnov]);
 
-  return { ...data, obnov };
+  // Stabilní identita: Owner se překresluje při každé změně adresy (i při psaní
+  // do hledání). Nový objekt při každém renderu by zneplatnil všechny useMemo
+  // závislé na `data` (souhrny servisů, úkoly, CRM, analytika) a přepočítal je
+  // znovu – při 1 000 servisech ~40–60 ms na každý úhoz (docs/OWNER_2_VYKON.md).
+  return useMemo(() => ({ ...data, obnov }), [data, obnov]);
 }
 
 // ── Data jednoho servisu (načítají se až na jeho detailu) ───────────────────

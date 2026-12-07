@@ -1,39 +1,65 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "../auth/AuthProvider";
 import { useIsRootOwner } from "../hooks/useIsRootOwner";
 import { Login } from "../components/Login";
 import { useAdminData } from "./data";
 import { sestavSouhrny, sestavUkoly } from "./prehled";
 import { CASTI, NAZEV_SEKCE, ZALOZKY_SERVISU, parseCestu, sestavHash, type Cesta, type Sekce } from "./smerovani";
-import { Ikona } from "./ui";
+import { Ikona, Skelet } from "./ui";
 import { Paleta } from "./Paleta";
 import { Prehled } from "./obrazovky/Prehled";
 import { Servisy } from "./obrazovky/Servisy";
-import { DetailServisu } from "./obrazovky/DetailServisu";
 import { ZalozeniServisu } from "./servis/ZalozeniServisu";
-import { Ekonomika } from "./obrazovky/Ekonomika";
-import { Provize } from "./provize/Provize";
 import { useUkolyEkonomiky } from "./ekonomika/ukoly";
-import { PuvodniPanel } from "./obrazovky/Puvodni";
-import { Faktury } from "./obrazovky/Faktury";
 import { Live } from "./obrazovky/Live";
 import { Adopce } from "./obrazovky/Adopce";
 import { Onboarding } from "./obrazovky/Onboarding";
 import { ZdraviSCrm } from "./crm/proAnalytikuUi";
-import { Porovnani } from "./rust/Porovnani";
-import { Feedback } from "./rust/Feedback";
-import { Oznameni } from "./rust/Oznameni";
-import { Report } from "./rust/Report";
 import { useKontext } from "./analytika/hooky";
 import { jeDemo } from "./demoRezim";
 import { Prazdno } from "./ui";
-import { Platby } from "./obrazovky/Platby";
 import { ZapisPlatbyProvider } from "./finance/ZapisPlatby";
 import { ObchodObrazovka } from "./crm/ObchodObrazovka";
 import { usePropojeniCrm } from "./crm/ukoly";
 import "./crm/sloty";
 import { OblibeneVNavigaci } from "./crm/Oblibene";
-import { Provoz } from "./provoz/Provoz";
+
+// Těžké obrazovky se načítají až při otevření (vlastní chunky): detail servisu,
+// peníze (s původními panely ze src/pages/Settings), Provoz a Růst. Pro Přehled,
+// seznam servisů ani ⌘K nejsou potřeba (docs/OWNER_2_VYKON.md). Po vykreslení
+// Přehledu se v klidu stáhnou na pozadí, takže první otevření na síť nečeká.
+const LINE = {
+  Ekonomika: () => import("./obrazovky/Ekonomika"),
+  Provize: () => import("./provize/Provize"),
+  Puvodni: () => import("./obrazovky/Puvodni"),
+  Porovnani: () => import("./rust/Porovnani"),
+  Feedback: () => import("./rust/Feedback"),
+  Oznameni: () => import("./rust/Oznameni"),
+  Report: () => import("./rust/Report"),
+  Provoz: () => import("./provoz/Provoz"),
+  DetailServisu: () => import("./obrazovky/DetailServisu"),
+  Platby: () => import("./obrazovky/Platby"),
+  Faktury: () => import("./obrazovky/Faktury"),
+};
+const Ekonomika = lazy(() => LINE.Ekonomika().then((m) => ({ default: m.Ekonomika })));
+const Provize = lazy(() => LINE.Provize().then((m) => ({ default: m.Provize })));
+const PuvodniPanel = lazy(() => LINE.Puvodni().then((m) => ({ default: m.PuvodniPanel })));
+const Porovnani = lazy(() => LINE.Porovnani().then((m) => ({ default: m.Porovnani })));
+const Feedback = lazy(() => LINE.Feedback().then((m) => ({ default: m.Feedback })));
+const Oznameni = lazy(() => LINE.Oznameni().then((m) => ({ default: m.Oznameni })));
+const Report = lazy(() => LINE.Report().then((m) => ({ default: m.Report })));
+const Provoz = lazy(() => LINE.Provoz().then((m) => ({ default: m.Provoz })));
+const DetailServisu = lazy(() => LINE.DetailServisu().then((m) => ({ default: m.DetailServisu })));
+const Platby = lazy(() => LINE.Platby().then((m) => ({ default: m.Platby })));
+const Faktury = lazy(() => LINE.Faktury().then((m) => ({ default: m.Faktury })));
+
+/** Stáhne líně načítané obrazovky v klidu na pozadí (nejdřív detail a platby – nejčastější další krok). */
+function predNactiObrazovky(): () => void {
+  const nacti = () => { for (const f of Object.values(LINE)) void f().catch(() => { /* zkusí se znovu při otevření */ }); };
+  if (typeof window.requestIdleCallback === "function") { const id = window.requestIdleCallback(nacti, { timeout: 3000 }); return () => window.cancelIdleCallback(id); }
+  const t = window.setTimeout(nacti, 1500);
+  return () => window.clearTimeout(t);
+}
 
 const IKONY: Record<Sekce, ReactNode> = {
   prehled: <><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></>,
@@ -99,6 +125,7 @@ function Owner() {
   const nalehavych = ukoly.filter((u) => u.ton !== "klid").length;
   const servisyProPanely = useMemo(() => data.servisy.map((s) => ({ ...s, role: s.role ?? "owner" })), [data.servisy]);
 
+  useEffect(() => predNactiObrazovky(), []);
   useEffect(() => {
     const klavesa = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPaleta((p) => !p); }
@@ -198,7 +225,9 @@ function Owner() {
             </button>
           </div>
         </header>
-        <div className="ow-page" key={klicObrazovky} data-uzka={cesta.sekce === "prehled" || (cesta.sekce === "servisy" && !!cesta.servis) ? "" : undefined}>{obsah}</div>
+        <div className="ow-page" key={klicObrazovky} data-uzka={cesta.sekce === "prehled" || (cesta.sekce === "servisy" && !!cesta.servis) ? "" : undefined}>
+          <Suspense fallback={<div className="ow-box"><div className="ow-row"><Skelet sirka={240} /></div></div>}>{obsah}</Suspense>
+        </div>
       </main>
       {paleta && <Paleta servisy={souhrny} onZavrit={() => setPaleta(false)} />}
     </ZapisPlatbyProvider>

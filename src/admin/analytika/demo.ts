@@ -18,8 +18,15 @@ type Profil = { id: string; tempo: number; pokles: boolean; novy: boolean; vypnu
 function profily(): Profil[] {
   const d = demoData();
   if (!d) return [];
+  // Zakázky po servisech jedním průchodem (dřív filtr přes všechny řádky pro
+  // každý servis: při ?demo=1000 ~1 s na každé otevření analytiky).
+  const poServisech = new Map<string, { created_at: string }[]>();
+  for (const r of d.zakazky?.radky ?? []) {
+    const a = poServisech.get(r.service_id);
+    if (a) a.push(r); else poServisech.set(r.service_id, [r]);
+  }
   return d.servisy.map((s, index) => {
-    const zak = d.zakazky?.radky.filter((r) => r.service_id === s.service_id) ?? [];
+    const zak = poServisech.get(s.service_id) ?? [];
     const ted = Date.now();
     const z30 = zak.filter((r) => ted - new Date(r.created_at).getTime() <= 30 * DEN).length;
     const z60 = zak.length - z30;

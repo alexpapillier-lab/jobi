@@ -9,6 +9,14 @@ import { ThemeProvider } from "../theme/ThemeProvider";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { ToastContainer } from "../components/Toast";
 import { zapniOchranuCiselnychPoli } from "../lib/ciselnaPole";
+// Styly obrazovek, které se načítají líně (AdminApp: lazy) – zůstávají v hlavním
+// CSS ve stejném pořadí jako dřív, protože obsahují i sdílená pravidla (.ow-tabs,
+// .ow-dialog…). Bez toho by se vzhled ostatních obrazovek měnil podle toho, zda
+// už byl otevřen detail servisu. Ověřeno: hlavní CSS je bajtově stejné jako před lazy-loadem.
+import "./ekonomika/ekonomika.css";
+import "./provoz/provoz.css";
+import "./servis/servis.css";
+import "./provize/provize.css";
 import { AdminApp } from "./AdminApp";
 
 import "../styles/theme.css";

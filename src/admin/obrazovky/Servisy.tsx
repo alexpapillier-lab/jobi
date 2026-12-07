@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { POPIS_STAVU } from "../../lib/platbyServisu";
 import {
   NAZEV_AKTIVITY, NAZEV_OBCHODU, TON_AKTIVITY, TON_OBCHODU, TON_PLATBY, NAZEV_POHLEDU, POHLEDY, SLOUPCE_RAZENI, odpovidaHledani, odpovidaPohledu, seradServisy,
@@ -31,7 +31,9 @@ function nactiSkryte(): Set<Sloupec> {
   try { return new Set(JSON.parse(localStorage.getItem(KLIC_SLOUPCU) || "[]")); } catch { return new Set(); }
 }
 
-export function Servisy({ cesta, souhrny, data }: { cesta: Cesta; souhrny: SouhrnServisu[]; data: AdminData }) {
+// memo: Owner se překresluje i při otevření/zavření ⌘K palety; bez memo by se
+// znovu vykreslila celá obrazovka (u Servisů 100 řádků tabulky, ~100 ms ve vývojovém režimu).
+export const Servisy = memo(function Servisy({ cesta, souhrny, data }: { cesta: Cesta; souhrny: SouhrnServisu[]; data: AdminData }) {
   const p = cesta.parametry ?? {};
   const pohled: Pohled = (POHLEDY as readonly string[]).includes(p.pohled) ? (p.pohled as Pohled) : "zakaznici";
   const razeni: Razeni = {
@@ -173,7 +175,7 @@ export function Servisy({ cesta, souhrny, data }: { cesta: Cesta; souhrny: Souhr
       {nahled && <Nahled s={nahled} onZavrit={() => nastavParametry(cesta, { nahled: null })} />}
     </>
   );
-}
+});
 
 function Nahled({ s, onZavrit }: { s: SouhrnServisu; onZavrit: () => void }) {
   const t = zmena(s.zakazky30 ?? 0, s.zakazkyPred30);

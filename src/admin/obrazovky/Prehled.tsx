@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { cisla, seskupUkoly, sklonuj, type SouhrnServisu, type Ukol } from "../prehled";
 import { useZapisPlatby } from "../finance/kontext";
 import { sestavHash } from "../smerovani";
@@ -10,7 +10,9 @@ import { Kpi, Prazdno, Skelet, Stav } from "../ui";
 const STROP = 6;
 const MESIC = new Date().toLocaleDateString("cs-CZ", { month: "long" });
 
-export function Prehled({ data, souhrny, ukoly }: { data: AdminData & { obnov: () => Promise<void> }; souhrny: SouhrnServisu[]; ukoly: Ukol[] }) {
+// memo: Owner se překresluje i při otevření/zavření ⌘K palety; bez memo by se
+// znovu vykreslila celá obrazovka (u Servisů 100 řádků tabulky, ~100 ms ve vývojovém režimu).
+export const Prehled = memo(function Prehled({ data, souhrny, ukoly }: { data: AdminData & { obnov: () => Promise<void> }; souhrny: SouhrnServisu[]; ukoly: Ukol[] }) {
   const [vse, setVse] = useState<Set<string>>(new Set());
   const skupiny = useMemo(() => seskupUkoly(ukoly), [ukoly]);
   // Kritické skupiny jsou otevřené vždy na začátku; ostatní na kliknutí.
@@ -137,7 +139,7 @@ export function Prehled({ data, souhrny, ukoly }: { data: AdminData & { obnov: (
         )}
     </>
   );
-}
+});
 
 function RadekAktivity({ s }: { s: SouhrnServisu }) {
   const t = zmena(s.zakazky30 ?? 0, s.zakazkyPred30);
