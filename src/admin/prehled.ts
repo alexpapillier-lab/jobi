@@ -96,10 +96,12 @@ export function sestavSouhrny(z: Zdroje, ted: Date): SouhrnServisu[] {
   const od24 = ted.getTime() - DEN;
   for (const ch of z.chyby) if (ch.service_id && new Date(ch.created_at).getTime() >= od24) chyby.set(ch.service_id, (chyby.get(ch.service_id) ?? 0) + 1);
 
+  // Neúplná data se nepočítají vůbec – dolní odhad by vypadal jako pokles.
+  const zakazky = z.zakazky?.uplne ? z.zakazky : null;
   const zak = new Map<string, { ted: number; pred: number; posledni: string }>();
-  if (z.zakazky) {
+  if (zakazky) {
     const od30 = ted.getTime() - 30 * DEN, od60 = ted.getTime() - 60 * DEN;
-    for (const r of z.zakazky.radky) {
+    for (const r of zakazky.radky) {
       const t = new Date(r.created_at).getTime();
       if (t < od60) continue;
       const s = zak.get(r.service_id) ?? { ted: 0, pred: 0, posledni: r.created_at };
@@ -126,8 +128,8 @@ export function sestavSouhrny(z: Zdroje, ted: Date): SouhrnServisu[] {
     else obchod = "bez_tarifu";
 
     const a = zak.get(s.service_id);
-    const zakazky30 = z.zakazky ? (a?.ted ?? 0) : null;
-    const zakazkyPred30 = z.zakazky && z.zakazky.dni >= 60 ? (a?.pred ?? 0) : null;
+    const zakazky30 = zakazky ? (a?.ted ?? 0) : null;
+    const zakazkyPred30 = zakazky && zakazky.dni >= 60 ? (a?.pred ?? 0) : null;
     let aktivita: Aktivita = "neznama";
     if (zakazky30 !== null) {
       if (zakazky30 === 0) aktivita = "neaktivni";
@@ -166,16 +168,18 @@ export function sestavSouhrny(z: Zdroje, ted: Date): SouhrnServisu[] {
 
 // ── Pohledy na seznam servisů ───────────────────────────────────────────────
 
-export const POHLEDY = ["zakaznici", "platici", "zkusebni", "dluzici", "neaktivni", "interni", "vypnute", "vse"] as const;
+export const POHLEDY = ["zakaznici", "pozornost", "platici", "zkusebni", "dluzici", "neaktivni", "interni", "vypnute", "vse"] as const;
 export type Pohled = (typeof POHLEDY)[number];
 export const NAZEV_POHLEDU: Record<Pohled, string> = {
-  zakaznici: "Zákazníci", platici: "Platící", zkusebni: "Zkušební", dluzici: "Dluží", neaktivni: "Bez aktivity",
+  zakaznici: "Zákazníci", pozornost: "K pozornosti", platici: "Platící", zkusebni: "Zkušební", dluzici: "Dluží", neaktivni: "Bez aktivity",
   interni: "Interní a testovací", vypnute: "Vypnuté", vse: "Vše",
 };
 
 export function odpovidaPohledu(s: SouhrnServisu, p: Pohled): boolean {
   switch (p) {
     case "vse": return true;
+    // Počítá obrazovka Servisy ze signálů (analytika/signaly.ts).
+    case "pozornost": return false;
     case "zakaznici": return s.obchodni;
     case "platici": return s.obchod === "platici";
     case "zkusebni": return s.obchod === "zkusebni";

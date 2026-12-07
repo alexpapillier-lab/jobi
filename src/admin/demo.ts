@@ -19,7 +19,7 @@ export function demoData(): AdminData | null {
   const volba = new URLSearchParams(window.location.search).get("demo");
   if (!volba) return null;
   const ted = new Date();
-  const zaklad: AdminData = { servisy: [], naroky: [], platby: [], chyby: [], sms: { kolize: [], neprirazene: [] }, fakturace: [], zakazky: { radky: [], dni: 60, uplne: true }, selhalo: {}, nacteno: ted, nacitam: false };
+  const zaklad: AdminData = { servisy: [], naroky: [], platby: [], chyby: [], sms: { kolize: [], neprirazene: [] }, fakturace: [], zakazky: { radky: [], dni: 60, uplne: true }, pobocek: {}, selhalo: {}, nacteno: ted, nacitam: false };
   if (volba === "prazdno") return zaklad;
   if (volba === "chyba") return { ...zaklad, fakturace: null, zakazky: null, sms: null, selhalo: { "Platby": "Síť je nedostupná", "Aktivita servisů": "Síť je nedostupná", "Tarify a fakturační údaje": "Síť je nedostupná" } };
 
