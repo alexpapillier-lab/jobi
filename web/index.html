@@ -21,7 +21,8 @@
   <!-- Písma jsou vlastní soubory ve /fonts, web nenačítá nic z cizích serverů. -->
   <link rel="preload" href="/fonts/ibm-plex-sans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/ibm-plex-sans-var-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/kalibr.css?v=202612101000">
+  <link rel="stylesheet" href="/kalibr.css?v=202612111200">
+  <link rel="stylesheet" href="/kalkulacka.css?v=202612111200">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -45,7 +46,7 @@
   <link rel="stylesheet" href="/ukazky.css?v=202612071900">
   <script src="/ukazky.js?v=202612071800" defer></script>
   <script src="/app.js?v=202612070900" defer></script>
-  <script src="/kalkulacka.js?v=202612101000" defer></script>
+  <script src="/kalkulacka.js?v=202612111200" defer></script>
   <link rel="stylesheet" href="/porovnani.css?v=202612071900">
   <script src="/porovnani.js?v=202612071900" defer></script>
 </head>
@@ -515,36 +516,75 @@
     </dl>
 
     <form class="calc" id="kalkulacka" aria-labelledby="kalkulacka-h" onsubmit="return false">
-      <h3 id="kalkulacka-h">Kalkulačka předplatného</h3>
+      <div class="calc-head">
+        <div>
+          <p class="mono calc-kicker">Kalkulačka předplatného</p>
+          <h3 id="kalkulacka-h">Sestavte si jobi pro svůj servis</h3>
+          <p class="calc-sub">Vyberte tarif a&nbsp;doplňky. Cena i&nbsp;limity se přepočítají hned.</p>
+        </div>
+        <fieldset class="calc-obdobi">
+          <legend class="sr-only">Platba</legend>
+          <div class="seg-toggle">
+            <input type="radio" name="k-obdobi" id="k-m" value="mesicne" checked><label for="k-m">Měsíčně</label>
+            <input type="radio" name="k-obdobi" id="k-y" value="rocne"><label for="k-y">Ročně −15&nbsp;%</label>
+          </div>
+        </fieldset>
+      </div>
       <div class="calc-grid">
         <div class="calc-in">
-          <fieldset>
-            <legend class="mono">Tarif</legend>
-            <div class="seg-toggle">
-              <input type="radio" name="k-tarif" id="k-starter" value="starter" checked><label for="k-starter">Starter</label>
-              <input type="radio" name="k-tarif" id="k-business" value="business"><label for="k-business">Business</label>
-              <input type="radio" name="k-tarif" id="k-enterprise" value="enterprise"><label for="k-enterprise">Enterprise</label>
+          <fieldset class="calc-sk">
+            <legend><span class="calc-n" aria-hidden="true">1</span>Tarif</legend>
+            <div class="calc-tarify">
+              <label class="calc-tarif"><input type="radio" name="k-tarif" value="starter" checked><span class="ct-mark" aria-hidden="true"></span><span class="ct-nazev">Starter</span><span class="ct-pro" data-pro></span><span class="ct-cena" data-cena></span></label>
+              <label class="calc-tarif"><input type="radio" name="k-tarif" value="business"><span class="ct-mark" aria-hidden="true"></span><span class="ct-nazev">Business <span class="ct-rec">Doporučujeme</span></span><span class="ct-pro" data-pro></span><span class="ct-cena" data-cena></span></label>
+              <label class="calc-tarif"><input type="radio" name="k-tarif" value="enterprise"><span class="ct-mark" aria-hidden="true"></span><span class="ct-nazev">Enterprise</span><span class="ct-pro" data-pro></span><span class="ct-cena" data-cena></span></label>
             </div>
           </fieldset>
-          <fieldset>
-            <legend class="mono">Doplňky</legend>
-            <label class="calc-check"><input type="checkbox" name="k-doplnek" value="web"> Jobi Web <span class="calc-state" data-stav></span></label>
-            <label class="calc-check"><input type="checkbox" name="k-doplnek" value="ucetni"> Účetní integrace <span class="calc-state" data-stav></span></label>
-            <label class="calc-check"><input type="checkbox" name="k-doplnek" value="api"> API a&nbsp;webhooky <span class="calc-state" data-stav></span></label>
-          </fieldset>
-          <div class="calc-nums">
-            <label>Další pobočky <input type="number" name="k-pobocky" min="0" max="50" value="0" inputmode="numeric"></label>
-            <label>Balíčky 100&nbsp;SMS <input type="number" name="k-sms" min="0" max="20" value="0" inputmode="numeric"></label>
-          </div>
-          <fieldset>
-            <legend class="mono">Platba</legend>
-            <div class="seg-toggle">
-              <input type="radio" name="k-obdobi" id="k-m" value="mesicne" checked><label for="k-m">Měsíčně</label>
-              <input type="radio" name="k-obdobi" id="k-y" value="rocne"><label for="k-y">Ročně −15&nbsp;%</label>
+          <fieldset class="calc-sk">
+            <legend><span class="calc-n" aria-hidden="true">2</span>Doplňky</legend>
+            <div class="calc-dopl">
+              <label class="calc-dop"><input type="checkbox" name="k-doplnek" value="web" aria-describedby="kd-web"><span class="cd-box" aria-hidden="true"></span><span class="cd-txt"><span class="cd-nazev">Jobi Web</span><span class="cd-popis">Formulář pro zaslání zařízení, ceník oprav a&nbsp;rezervace na vašem webu.</span><span class="cd-stav" id="kd-web" data-stav></span></span><span class="cd-cena" data-cena></span></label>
+              <label class="calc-dop"><input type="checkbox" name="k-doplnek" value="ucetni" aria-describedby="kd-ucetni"><span class="cd-box" aria-hidden="true"></span><span class="cd-txt"><span class="cd-nazev">Účetní integrace</span><span class="cd-popis">Faktury z&nbsp;jobi rovnou do iDokladu nebo Fakturoidu.</span><span class="cd-stav" id="kd-ucetni" data-stav></span></span><span class="cd-cena" data-cena></span></label>
+              <label class="calc-dop"><input type="checkbox" name="k-doplnek" value="api" aria-describedby="kd-api"><span class="cd-box" aria-hidden="true"></span><span class="cd-txt"><span class="cd-nazev">API a&nbsp;webhooky</span><span class="cd-popis">API tokeny, ceník a&nbsp;sklad pro e-shop a&nbsp;vlastní integrace.</span><span class="cd-stav" id="kd-api" data-stav></span></span><span class="cd-cena" data-cena></span></label>
             </div>
           </fieldset>
+          <fieldset class="calc-sk">
+            <legend><span class="calc-n" aria-hidden="true">3</span>Pobočky a&nbsp;SMS</legend>
+            <div class="calc-poc">
+              <div class="calc-pocet" data-pocet="k-pobocky">
+                <div class="cp-txt"><label for="k-pobocky" class="cp-nazev">Další pobočky</label><span class="cp-pozn" id="kp-pobocky" data-pozn></span></div>
+                <div class="cp-ctl">
+                  <button type="button" class="cp-btn" data-krok="-1" aria-label="Ubrat pobočku">−</button>
+                  <input type="number" id="k-pobocky" name="k-pobocky" min="0" max="50" value="0" inputmode="numeric" aria-describedby="kp-pobocky">
+                  <button type="button" class="cp-btn" data-krok="1" aria-label="Přidat pobočku">+</button>
+                </div>
+              </div>
+              <div class="calc-pocet" data-pocet="k-sms">
+                <div class="cp-txt"><label for="k-sms" class="cp-nazev">Balíčky 100&nbsp;SMS</label><span class="cp-pozn" id="kp-sms" data-pozn></span></div>
+                <div class="cp-ctl">
+                  <button type="button" class="cp-btn" data-krok="-1" aria-label="Ubrat balíček SMS">−</button>
+                  <input type="number" id="k-sms" name="k-sms" min="0" max="20" value="0" inputmode="numeric" aria-describedby="kp-sms">
+                  <button type="button" class="cp-btn" data-krok="1" aria-label="Přidat balíček SMS">+</button>
+                </div>
+              </div>
+            </div>
+          </fieldset>
+          <a class="calc-lista" href="#kalkulacka-souhrn" data-lista><span>Celkem</span> <b data-lista-cena></b></a>
         </div>
-        <output class="calc-out" data-vystup aria-live="polite"></output>
+        <aside class="calc-out" id="kalkulacka-souhrn" aria-labelledby="kalkulacka-souhrn-h">
+          <p class="mono" id="kalkulacka-souhrn-h">Souhrn objednávky</p>
+          <ul class="calc-items" data-polozky></ul>
+          <div class="calc-total">
+            <p class="calc-suma" data-suma></p>
+            <p class="calc-mes" data-mes></p>
+            <p class="calc-uspora" data-uspora></p>
+          </div>
+          <dl class="calc-limity" data-limity></dl>
+          <p class="calc-tip" data-tip hidden></p>
+          <a class="btn btn-primary calc-cta" href="/servis/?registrace=1">Vyzkoušet na 30&nbsp;dní zdarma</a>
+          <p class="calc-pata">Bez platební karty, platba se sama nespustí. Ceny jsou konečné, nejsme plátci DPH.</p>
+          <p class="sr-only" aria-live="polite" data-hlaseni></p>
+        </aside>
       </div>
     </form>
   </div>
