@@ -1,0 +1,199 @@
+import { useCallback, useEffect, useState } from "react";
+import { Card, Button } from "../../components/ui";
+import { showToast } from "../../components/Toast";
+import { loadServiceConfig, mergeServiceConfig } from "../../lib/serviceSettingsSync";
+import { prehledPripominek, ulozPripominku, zrusPripominku, type Pripominka } from "../../lib/pripominky";
+import {
+  INTERVALY_MESICU,
+  MAX_DELKA_TEXTU,
+  NAZVY_STAVU,
+  PRIPOMINKY_VYCHOZI,
+  chybaData,
+  mistniDatum,
+  nastaveniPripominek,
+  type NastaveniPripominek,
+} from "../../../supabase/functions/_shared/pripominky";
+
+const stylPole: React.CSSProperties = {
+  padding: "8px 10px",
+  borderRadius: 10,
+  border: "1px solid var(--border)",
+  background: "var(--panel)",
+  color: "var(--text)",
+  fontSize: 13,
+  fontFamily: "inherit",
+  boxSizing: "border-box",
+};
+const datumCZ = (iso: string) => new Date(iso + (iso.length === 10 ? "T12:00:00" : "")).toLocaleDateString("cs-CZ");
+
+/**
+ * Nastavení → Zakázky → Připomínky servisu (E5).
+ *
+ * Zapnutí, výchozí interval, kanál a text; přehled nadcházejících termínů
+ * se změnou data a zrušením. Výchozí stav je vypnuto. Souhlas se tu
+ * nespravuje – platí evidence souhlasů se SMS (druh marketing).
+ */
+export function PripominkySettingsSection({ activeServiceId, muzeMenit }: { activeServiceId: string | null; muzeMenit: boolean }) {
+  const [n, setN] = useState<NastaveniPripominek | null>(null);
+  const [prehled, setPrehled] = useState<{ nadchazejici: Pripominka[]; vyrizene: Pripominka[] } | null>(null);
+  const [ukladam, setUkladam] = useState(false);
+  const [upravaData, setUpravaData] = useState<{ id: string; datum: string } | null>(null);
+
+  const nacti = useCallback(async () => {
+    if (!activeServiceId) return;
+    setN(nastaveniPripominek(await loadServiceConfig(activeServiceId)));
+    try {
+      setPrehled(await prehledPripominek(activeServiceId));
+    } catch {
+      setPrehled({ nadchazejici: [], vyrizene: [] });
+    }
+  }, [activeServiceId]);
+
+  useEffect(() => { void nacti(); }, [nacti]);
+
+  if (!n) return null;
+
+  const uloz = async (zmena: Partial<NastaveniPripominek>) => {
+    if (!activeServiceId) return;
+    const dalsi = { ...n, ...zmena };
+    setUkladam(true);
+    const { error } = await mergeServiceConfig(activeServiceId, { pripominkyServisu: dalsi } as Record<string, unknown>);
+    setUkladam(false);
+    if (error) { showToast("Nastavení se nepodařilo uložit: " + error, "error"); return; }
+    setN(dalsi);
+    if ("zapnuto" in zmena) showToast(dalsi.zapnuto ? "Připomínky servisu zapnuty." : "Připomínky vypnuty. Naplánované počkají, nic se neodešle.", "success");
+  };
+
+  const zmenDatum = async (p: Pripominka, datum: string) => {
+    const chyba = chybaData(datum, mistniDatum(new Date()));
+    if (chyba) { showToast(chyba, "error"); return; }
+    try {
+      await ulozPripominku(p.ticket_id, datum, p.kanal, p.text);
+      setUpravaData(null);
+      await nacti();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : String(e), "error");
+    }
+  };
+
+  const zrus = async (p: Pripominka) => {
+    try {
+      await zrusPripominku(p.id);
+      await nacti();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : String(e), "error");
+    }
+  };
+
+  return (
+    <Card>
+      <div style={{ fontWeight: 800, fontSize: 15 }}>Připomínky servisu</div>
+      <div style={{ color: "var(--muted)", fontSize: 13, marginTop: 4, marginBottom: 12 }}>
+        Připomeňte zákazníkovi pravidelný servis – prohlídku kola, předsezónní servis sekačky, odvápnění kávovaru. U zakázky naplánujete datum, připomínka odejde SMS nebo e-mailem mezi 9. a 19. hodinou.
+        Odejde jen zákazníkům se souhlasem s obchodními sděleními (marketing) v evidenci souhlasů; po STOP nebo odvolání nic.
+      </div>
+
+      <label style={{ display: "inline-flex", gap: 8, alignItems: "center", fontSize: 13, fontWeight: 600, cursor: muzeMenit ? "pointer" : "default" }}>
+        <input type="checkbox" checked={n.zapnuto} disabled={!muzeMenit || ukladam} onChange={(e) => void uloz({ zapnuto: e.target.checked })} />
+        Zapnout připomínky servisu
+      </label>
+
+      {n.zapnuto && (
+        <div style={{ display: "grid", gap: 12, marginTop: 14 }}>
+          <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
+            <label style={{ fontSize: 13 }}>
+              <div style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", marginBottom: 4 }}>Výchozí interval</div>
+              <select value={n.intervalMesicu} disabled={!muzeMenit || ukladam} onChange={(e) => void uloz({ intervalMesicu: Number(e.target.value) })} style={stylPole}>
+                {INTERVALY_MESICU.map((m) => <option key={m} value={m}>{m} měsíců</option>)}
+              </select>
+            </label>
+            <label style={{ fontSize: 13 }}>
+              <div style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", marginBottom: 4 }}>Výchozí kanál</div>
+              <select value={n.kanal} disabled={!muzeMenit || ukladam} onChange={(e) => void uloz({ kanal: e.target.value === "email" ? "email" : "sms" })} style={stylPole}>
+                <option value="sms">SMS</option>
+                <option value="email">E-mail</option>
+              </select>
+            </label>
+          </div>
+          <label style={{ fontSize: 13 }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", marginBottom: 4 }}>Výchozí text</div>
+            <textarea
+              defaultValue={n.text}
+              key={n.text}
+              rows={3}
+              maxLength={MAX_DELKA_TEXTU}
+              disabled={!muzeMenit || ukladam}
+              onBlur={(e) => { const t = e.target.value.trim(); if (t && t !== n.text) void uloz({ text: t }); }}
+              style={{ ...stylPole, width: "100%", resize: "vertical" }}
+            />
+            <div style={{ color: "var(--muted)", fontSize: 12 }}>
+              Proměnné: {"{{customer_name}}"}, {"{{device_label}}"}, {"{{service_name}}"}, {"{{service_phone}}"}.{" "}
+              {n.text !== PRIPOMINKY_VYCHOZI.text && muzeMenit && (
+                <button type="button" onClick={() => void uloz({ text: PRIPOMINKY_VYCHOZI.text })} style={{ border: "none", background: "transparent", color: "var(--accent)", cursor: "pointer", padding: 0, fontSize: 12, fontFamily: "inherit" }}>
+                  Vrátit výchozí
+                </button>
+              )}
+            </div>
+          </label>
+          <label style={{ fontSize: 13 }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", marginBottom: 4 }}>Předmět e-mailu</div>
+            <input
+              defaultValue={n.predmet}
+              key={n.predmet}
+              maxLength={200}
+              disabled={!muzeMenit || ukladam}
+              onBlur={(e) => { const t = e.target.value.trim(); if (t && t !== n.predmet) void uloz({ predmet: t }); }}
+              style={{ ...stylPole, width: "100%" }}
+            />
+          </label>
+        </div>
+      )}
+
+      {prehled && (prehled.nadchazejici.length > 0 || prehled.vyrizene.length > 0) && (
+        <div style={{ marginTop: 18 }}>
+          <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 6 }}>Nadcházející servisní termíny ({prehled.nadchazejici.length})</div>
+          {prehled.nadchazejici.length === 0 && <div style={{ color: "var(--muted)", fontSize: 13 }}>Nic naplánovaného.</div>}
+          <div style={{ display: "grid", gap: 6 }}>
+            {prehled.nadchazejici.map((p) => (
+              <div key={p.id} style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 13, padding: "6px 0", borderBottom: "1px solid var(--border)" }}>
+                <span style={{ fontWeight: 700, minWidth: 86 }}>{datumCZ(p.datum)}</span>
+                <span style={{ flex: 1, minWidth: 160 }}>
+                  {p.tickets?.device_label || "Zařízení"}
+                  <span style={{ color: "var(--muted)" }}> · {p.tickets?.customer_name || "bez jména"} · {p.tickets?.code ?? ""} · {p.kanal === "sms" ? "SMS" : "e-mail"}</span>
+                </span>
+                {p.stav === "planovano" && upravaData?.id === p.id ? (
+                  <>
+                    <input type="date" aria-label="Nové datum" value={upravaData.datum} onChange={(e) => setUpravaData({ id: p.id, datum: e.target.value })} style={stylPole} />
+                    <Button variant="primary" onClick={() => void zmenDatum(p, upravaData.datum)}>Uložit</Button>
+                    <Button variant="ghost" onClick={() => setUpravaData(null)}>Zpět</Button>
+                  </>
+                ) : p.stav === "planovano" ? (
+                  <>
+                    <Button variant="soft" onClick={() => setUpravaData({ id: p.id, datum: p.datum })}>Změnit datum</Button>
+                    <Button variant="ghost" onClick={() => void zrus(p)}>Zrušit</Button>
+                  </>
+                ) : (
+                  <span style={{ color: "var(--muted)" }}>{NAZVY_STAVU[p.stav]}</span>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {prehled.vyrizene.length > 0 && (
+            <>
+              <div style={{ fontWeight: 700, fontSize: 13, margin: "14px 0 6px" }}>Naposledy vyřízené</div>
+              <div style={{ display: "grid", gap: 4, fontSize: 13 }}>
+                {prehled.vyrizene.map((p) => (
+                  <div key={p.id} style={{ color: "var(--muted)" }}>
+                    <span style={{ color: "var(--text)" }}>{datumCZ(p.datum)} · {p.tickets?.device_label || "Zařízení"}</span>
+                    {" "}· {NAZVY_STAVU[p.stav]}{p.detail ? ` – ${p.detail}` : ""}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
