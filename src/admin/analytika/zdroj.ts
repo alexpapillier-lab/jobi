@@ -3,26 +3,28 @@
  * ostrou implementaci (čtení z databáze přes RLS) a ukázkovou (`demo.ts`)
  * vybírá `zdrojAnalytiky()`. Ukázková data se do produkčního buildu nedostanou.
  *
- * Až bude schválená serverová agregace (docs/OWNER_2.md, kap. 5.2), vymění se
- * jen implementace tady – obrazovky zůstanou.
+ * Ostrý zdroj nejdřív zkusí serverové agregace owner_* (jeden požadavek místo
+ * desítek); dokud migrace není na serveru, čte jako dřív z tabulek.
  */
 import { FUNKCE, PRAZDNA_FAKTA, ZAKAZKY_FILTR, vyhodnot, type Fakta, type FunkceServisu, type Mira, type Pouziti } from "./funkce";
-import { klient, nactiVse, spocitej, type Filtr } from "./cteni";
-import type { Obdobi } from "./rady";
+import { agregace, klient, nactiVse, spocitej, type Filtr } from "./cteni";
+import { naDny, zacatekObdobi, type Obdobi } from "./rady";
 
-const DEN = 86_400_000;
 
-export type Casy = { casy: string[]; uplne: boolean } | null;
+/** Počty po pražských dnech + nejnovější výskyt (i mimo řadu). null = nedostupné. */
+export type Rada = { dny: Record<string, number>; posledni: string | null; uplne: boolean } | null;
 
 export type AnalytikaServisu = {
   nacteno: Date;
   obdobi: Obdobi;
   /** Kolik dní zpět řady sahají (2× období, aspoň 60 – kvůli změnám). */
   dniRady: number;
-  zalozene: Casy;
-  dokoncene: Casy;
-  /** Úkony v historii zakázek (kdo a kdy, bez obsahu) za období, bez úkonů majitele Jobi. */
-  cinnost: { radky: { created_at: string; changed_by: string | null }[]; uplne: boolean } | null;
+  zalozene: Rada;
+  dokoncene: Rada;
+  /** Úkony v historii zakázek po dnech, bez úkonů majitele Jobi; `lide` = různí autoři v období. */
+  cinnost: { dny: Record<string, number>; lide: number; posledni: string | null; uplne: boolean } | null;
+  /** Odkud čísla jsou: serverová agregace, nebo čtení z prohlížeče. */
+  zdroj: "server" | "prohlizec" | "ukazka";
   /** Platformy z hlášení chyb za období – jiná telemetrie zatím není. */
   platformy: { platforma: string; pocet: number }[] | null;
   /** Verze aplikace: hlášení chyb ji dnes neposílají (sloupec je prázdný). */
@@ -168,13 +170,62 @@ function pouzitiMiry(m: Mira, id: string, od: Date): Promise<Pouziti> {
   }).then((p) => ("chyba" in p ? { chyba: p.chyba } : p));
 }
 
+/** Řádky serverového využití funkcí → Pouziti pro hlavní míru každé funkce. */
+type RadekPouziti = { service_id: string; mira: string; pocet: number; posledni: string | null };
+const klicMiry = (funkceId: string, m: Mira) => `${funkceId}.${m.id}`;
+
+async function chybyServisu(id: string, obdobi: number) {
+  const sb = klient();
+  const chyby = sb?.functions ? await jeden(() => sb.functions.invoke("error-logs-list", { body: { serviceId: id, sinceHours: obdobi * 24, limit: 500, vcetneTestu: true } })) : null;
+  const logy = ((chyby as { logs?: { platform?: string | null; app_version?: string | null }[] } | null)?.logs) ?? null;
+  const sectiPodle = (klic: "platform" | "app_version") => {
+    if (!logy) return null;
+    const m = new Map<string, number>();
+    for (const l of logy) { const v = l[klic]; if (v) m.set(v, (m.get(v) ?? 0) + 1); }
+    return [...m].sort((a, b) => b[1] - a[1]);
+  };
+  return {
+    platformy: sectiPodle("platform")?.map(([platforma, pocet]) => ({ platforma, pocet })) ?? null,
+    verze: sectiPodle("app_version")?.map(([verze, pocet]) => ({ verze, pocet })) ?? null,
+  };
+}
+
 const ostry: ZdrojAnalytiky = {
   async servis(id, obdobi, k) {
     const ted = new Date();
     const dniRady = Math.max(60, obdobi * 2);
-    const odRady = new Date(ted.getTime() - dniRady * DEN);
-    const odObdobi = new Date(ted.getTime() - obdobi * DEN);
-    const sb = klient();
+    // N kalendářních dnů v Praze včetně dneška (stejně jako seznam a server).
+    const odRady = zacatekObdobi(ted, dniRady);
+    const odObdobi = zacatekObdobi(ted, obdobi);
+
+    // 1) Serverové agregace: řada + využití funkcí = 2 požadavky.
+    const [rada, pouz] = await Promise.all([
+      agregace<{ zalozene: Record<string, number>; dokoncene: Record<string, number>; ukony: Record<string, number>; lide: number; posledniUkon: string | null; posledniZalozena: string | null; posledniDokoncena: string | null }>(
+        "owner_denni_rada", { p_service_id: id, p_od: odRady.toISOString(), p_do: ted.toISOString(), p_lide_od: odObdobi.toISOString() }),
+      agregace<RadekPouziti[]>("owner_pouziti_funkci", { p_od: odObdobi.toISOString(), p_service_id: id }),
+    ]);
+    if ("data" in rada && "data" in pouz) {
+      const [fakta, chyby, cyk] = await Promise.all([nactiFakta([id], k, id), chybyServisu(id, obdobi), nactiCyklus(id)]);
+      const f = fakta.fakta.get(id) ?? PRAZDNA_FAKTA;
+      const mapa = new Map((pouz.data ?? []).map((r) => [r.mira, r]));
+      const r = rada.data;
+      return {
+        nacteno: ted, obdobi, dniRady, zdroj: "server",
+        zalozene: { dny: r.zalozene, posledni: r.posledniZalozena, uplne: true },
+        dokoncene: { dny: r.dokoncene, posledni: r.posledniDokoncena, uplne: true },
+        cinnost: { dny: r.ukony, lide: r.lide, posledni: r.posledniUkon, uplne: true },
+        ...chyby,
+        fakta: f,
+        funkce: FUNKCE.map((fn) => {
+          const x = mapa.get(klicMiry(fn.id, fn.mira));
+          return vyhodnot(fn, f, { pocet: x?.pocet ?? 0, posledni: x?.posledni ?? null });
+        }),
+        cyklus: cyk.data,
+        dotazu: 2 + fakta.dotazu + 1 + cyk.dotazu,
+      };
+    }
+
+    // 2) Bez agregací: čtení řádků z tabulek (jako v etapě 2).
     const zakFiltr: Filtr[] = [["service_id", "eq", id], ...ZAKAZKY_FILTR];
     const [zal, dok, cin, fakta, pouziti, chyby, cyk] = await Promise.all([
       nactiVse<{ created_at: string }>({ tabulka: "tickets", sloupce: "id, created_at", cas: "created_at", od: odRady, filtry: zakFiltr, rozpocet: ROZPOCET_SERVIS }),
@@ -182,26 +233,21 @@ const ostry: ZdrojAnalytiky = {
       nactiVse<{ created_at: string; changed_by: string | null }>({ tabulka: "ticket_history", sloupce: "id, created_at, changed_by", cas: "created_at", od: odObdobi, filtry: [["service_id", "eq", id]], rozpocet: ROZPOCET_SERVIS }),
       nactiFakta([id], k, id),
       Promise.all(FUNKCE.map((f) => pouzitiMiry(f.mira, id, odObdobi))),
-      sb?.functions ? jeden(() => sb.functions.invoke("error-logs-list", { body: { serviceId: id, sinceHours: obdobi * 24, limit: 500, vcetneTestu: true } })) : Promise.resolve(null),
+      chybyServisu(id, obdobi),
       nactiCyklus(id),
     ]);
-    const logy = ((chyby as { logs?: { platform?: string | null; app_version?: string | null }[] } | null)?.logs) ?? null;
-    const sectiPodle = (klic: "platform" | "app_version") => {
-      if (!logy) return null;
-      const m = new Map<string, number>();
-      for (const l of logy) { const v = l[klic]; if (v) m.set(v, (m.get(v) ?? 0) + 1); }
-      return [...m].sort((a, b) => b[1] - a[1]);
-    };
     const f = fakta.fakta.get(id) ?? PRAZDNA_FAKTA;
+    const cinRadky = cin.chyba ? [] : cin.radky.filter((r) => !k.majitelId || r.changed_by !== k.majitelId);
     return {
       nacteno: ted,
       obdobi,
       dniRady,
-      zalozene: zal.chyba ? null : { casy: zal.radky.map((r) => r.created_at), uplne: zal.uplne },
-      dokoncene: dok.chyba ? null : { casy: dok.radky.map((r) => r.completed_at), uplne: dok.uplne },
-      cinnost: cin.chyba ? null : { radky: cin.radky.filter((r) => !k.majitelId || r.changed_by !== k.majitelId), uplne: cin.uplne },
-      platformy: sectiPodle("platform")?.map(([platforma, pocet]) => ({ platforma, pocet })) ?? null,
-      verze: sectiPodle("app_version")?.map(([verze, pocet]) => ({ verze, pocet })) ?? null,
+      zdroj: "prohlizec",
+      // Řádky jsou seřazené od nejnovějšího, takže první = poslední výskyt v řadě.
+      zalozene: zal.chyba ? null : { dny: naDny(zal.radky.map((r) => r.created_at)), posledni: zal.radky[0]?.created_at ?? null, uplne: zal.uplne },
+      dokoncene: dok.chyba ? null : { dny: naDny(dok.radky.map((r) => r.completed_at)), posledni: dok.radky[0]?.completed_at ?? null, uplne: dok.uplne },
+      cinnost: cin.chyba ? null : { dny: naDny(cinRadky.map((r) => r.created_at)), lide: new Set(cinRadky.map((r) => r.changed_by).filter(Boolean)).size, posledni: cinRadky[0]?.created_at ?? null, uplne: cin.uplne },
+      ...chyby,
       fakta: f,
       funkce: FUNKCE.map((fn, i) => vyhodnot(fn, f, pouziti[i])),
       cyklus: cyk.data,
@@ -218,8 +264,24 @@ const ostry: ZdrojAnalytiky = {
   },
 
   async adopce(obdobi, servisIds, k) {
-    const od = new Date(Date.now() - obdobi * DEN);
-    const { fakta, dotazu: dF } = await nactiFakta(servisIds, k);
+    const od = zacatekObdobi(new Date(), obdobi);
+    const [{ fakta, dotazu: dF }, srv] = await Promise.all([
+      nactiFakta(servisIds, k),
+      agregace<RadekPouziti[]>("owner_pouziti_funkci", { p_od: od.toISOString() }),
+    ]);
+    if ("data" in srv) {
+      const mapa = new Map((srv.data ?? []).map((r) => [`${r.service_id}|${r.mira}`, r]));
+      const servisy = new Map<string, FunkceServisu[]>();
+      for (const id of servisIds) {
+        const f = fakta.get(id) ?? PRAZDNA_FAKTA;
+        servisy.set(id, FUNKCE.map((fn) => {
+          const x = mapa.get(`${id}|${klicMiry(fn.id, fn.mira)}`);
+          return vyhodnot(fn, f, { pocet: x?.pocet ?? 0, posledni: x?.posledni ?? null });
+        }));
+      }
+      return { nacteno: new Date(), obdobi, servisy, neuplne: [], dotazu: dF + 1 };
+    }
+    if ("chyba" in srv) throw new Error(srv.chyba);
     let dotazu = dF;
     const neuplne: string[] = [];
     // Jedno čtení na funkci (jen servis a čas), agregace v prohlížeči.

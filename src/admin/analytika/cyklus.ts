@@ -7,7 +7,7 @@
  */
 import { onboardingKroky } from "../../lib/onboardingKroky";
 import type { CyklusData } from "./zdroj";
-import { aktivnichDni, denniRada } from "./rady";
+import { aktivnichDni, radaZeDnu, type Dny } from "./rady";
 
 export type KrokCyklu = {
   id: string;
@@ -23,10 +23,10 @@ export type KrokCyklu = {
 /** Pravidelné používání = aspoň 8 dní se založenou zakázkou za posledních 30 (≈ 2 dny týdně). */
 export const PRAVIDELNE_DNI = 8;
 
-export function krokyCyklu(c: CyklusData, o: { clenu: number | null; plati: boolean | null; casyZakazek: readonly string[] | null; ted: Date }): KrokCyklu[] {
+export function krokyCyklu(c: CyklusData, o: { clenu: number | null; plati: boolean | null; dnyZakazek: Dny | null; ted: Date }): KrokCyklu[] {
   const onboard = c.config ? onboardingKroky({ config: c.config as never, zakazek: c.zakazekCelkem ?? 0, ukazkovych: 0, clenu: o.clenu ?? 0, jobiDocsBezi: false, desktop: false, odkazJobiDocs: "", sablonyUlozene: c.sablonyUlozene ?? false }) : null;
   const povinne = onboard?.filter((k) => !k.volitelny && ["firma", "zkratka", "kontakt"].includes(k.id)) ?? null;
-  const pravidelne = o.casyZakazek ? aktivnichDni(denniRada(o.casyZakazek, o.ted, 30).hodnoty) : null;
+  const pravidelne = o.dnyZakazek ? aktivnichDni(radaZeDnu(o.dnyZakazek, o.ted, 30).hodnoty) : null;
   return [
     { id: "zalozeni", nazev: "Založení servisu", stav: c.zalozen ? "hotovo" : "nevime", kdy: c.zalozen, popis: "Registrace majitele a založení servisu (v datech je jeden okamžik)." },
     {

@@ -12,7 +12,7 @@ import type { SouhrnServisu } from "../prehled";
 import { sestavHash } from "../smerovani";
 import { MODULE_LABELS } from "../../pages/Settings/EntitlementsPanel";
 import type { AnalytikaServisu } from "./zdroj";
-import { denniRada, poTydnech } from "./rady";
+import { poTydnech, radaZeDnu, type Dny } from "./rady";
 
 export type Oblast = "platba" | "aktivita" | "onboarding" | "adopce" | "technika" | "kapacita";
 export const NAZEV_OBLASTI: Record<Oblast, string> = {
@@ -75,9 +75,9 @@ export function signalySeznamu(s: SouhrnServisu, ted: Date): Signal[] {
  * zpět; aktuální = poslední 2 týdny (jeden týden dovolené signál nespustí).
  * Potřebuje aspoň 8 týdnů historie a obvykle 3+ zakázky týdně.
  */
-export function poklesProtiObvyklemu(casy: readonly string[], ted: Date, stariDni: number | null): { obvykle: number; ted: number } | "kratka_historie" | null {
+export function poklesProtiObvyklemu(dny: Dny, ted: Date, stariDni: number | null): { obvykle: number; ted: number } | "kratka_historie" | null {
   if (stariDni !== null && stariDni < 56) return "kratka_historie";
-  const tydny = poTydnech(denniRada(casy, ted, 91).hodnoty);
+  const tydny = poTydnech(radaZeDnu(dny, ted, 91).hodnoty);
   const zaklad = tydny.slice(0, -2);
   const obvykle = zaklad.reduce((a, b) => a + b, 0) / Math.max(1, zaklad.length);
   const posledni = (tydny[tydny.length - 1] + tydny[tydny.length - 2]) / 2;
@@ -91,7 +91,7 @@ export function signalyDetailu(s: SouhrnServisu, a: AnalytikaServisu | null, dop
   const detail = (zalozka?: string) => sestavHash({ sekce: "servisy", servis: s.id, zalozka });
 
   if (a?.zalozene?.uplne && s.obchodni) {
-    const p = poklesProtiObvyklemu(a.zalozene.casy, ted, dopl.stariDni ?? null);
+    const p = poklesProtiObvyklemu(a.zalozene.dny, ted, dopl.stariDni ?? null);
     // Přesnější pokles proti obvyklému týdnu nahradí hrubé srovnání 30 dní; když nevznikne,
     // srovnání 30 dní ze seznamu zůstává, aby detail neříkal něco jiného než seznam.
     if (p && p !== "kratka_historie") out.splice(0, out.length, ...out.filter((x) => x.id !== "pokles-30"));

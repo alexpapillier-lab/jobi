@@ -28,16 +28,48 @@ export function dnyZpet(ted: Date, pocet: number): string[] {
   return out;
 }
 
+/** Počty po pražských dnech: { "2026-12-07": 3, … } – tvar odpovědi serverové agregace. */
+export type Dny = Readonly<Record<string, number>>;
+
+/** Časy událostí → počty po pražských dnech. */
+export function naDny(casy: readonly string[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const c of casy) { const d = denPraha(c); out[d] = (out[d] ?? 0) + 1; }
+  return out;
+}
+
+/** Denní řada za posledních `pocet` dnů z počtů po dnech (chybějící den = 0). */
+export function radaZeDnu(dny: Dny, ted: Date, pocet: number): { dny: string[]; hodnoty: number[] } {
+  const seznam = dnyZpet(ted, pocet);
+  return { dny: seznam, hodnoty: seznam.map((d) => dny[d] ?? 0) };
+}
+
 /** Denní počty časů za posledních `pocet` dnů (nejstarší první). */
 export function denniRada(casy: readonly string[], ted: Date, pocet: number): { dny: string[]; hodnoty: number[] } {
-  const dny = dnyZpet(ted, pocet);
-  const index = new Map(dny.map((d, i) => [d, i]));
-  const hodnoty = new Array<number>(dny.length).fill(0);
-  for (const c of casy) {
-    const i = index.get(denPraha(c));
-    if (i !== undefined) hodnoty[i] += 1;
+  return radaZeDnu(naDny(casy), ted, pocet);
+}
+
+/**
+ * Začátek období „posledních N dní“: pražská půlnoc dne, který je N−1 dní
+ * před dneškem. Všechna čísla Owneru (seznam, souhrn, analytika, server)
+ * počítají N kalendářních dnů včetně dneška – ne klouzavých 24 h × N.
+ */
+export function zacatekObdobi(ted: Date, n: number): Date {
+  return pulnocPraha(dnyZpet(ted, n)[0]);
+}
+
+const FORMAT_CASU = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Prague", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+/** Okamžik pražské půlnoci daného dne (YYYY-MM-DD), včetně letního času. */
+export function pulnocPraha(den: string): Date {
+  const [r, m, d] = den.split("-").map(Number);
+  // Praha je UTC+1 nebo +2: zkusí obě a vezme tu, která v Praze vychází na 00:00.
+  for (const posun of [1, 2]) {
+    const t = new Date(Date.UTC(r, m - 1, d, -posun));
+    const cast = Object.fromEntries(FORMAT_CASU.formatToParts(t).map((x) => [x.type, x.value]));
+    if (cast.hour === "00" && cast.minute === "00" && `${cast.year}-${cast.month}-${cast.day}` === den) return t;
   }
-  return { dny, hodnoty };
+  return new Date(Date.UTC(r, m - 1, d, -1));
 }
 
 /** Sloučí denní řadu do týdnů (po 7 dnech od konce). */

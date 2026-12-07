@@ -8,6 +8,7 @@
  */
 import { dniPoSplatnosti, stavPlatby, type PlatbaServisu, type StavPlatby } from "../lib/platbyServisu";
 import type { Cesta } from "./smerovani";
+import { zacatekObdobi } from "./analytika/rady";
 
 export type Servis = { service_id: string; service_name: string; role?: string; active?: boolean; member_count?: number };
 export type Narok = { service_id: string; module: string; active: boolean; valid_until: string | null; zdroj?: string | null; quota?: number | null };
@@ -24,7 +25,17 @@ export type Fakturace = {
   firma?: { ulice?: string | null; mesto?: string | null; ico?: string | null; email?: string | null } | null;
 };
 /** Zakázky založené za posledních `dni` dní (jen servis a čas, žádný obsah). */
-export type Zakazky = { radky: { service_id: string; created_at: string }[]; dni: number; uplne: boolean };
+/**
+ * Aktivita servisů pro seznam. Ze serverové agregace přijde rovnou
+ * `poServisech` (radky prázdné); bez ní (nebo v ukázce) se počítá z řádků.
+ */
+export type Zakazky = {
+  radky: { service_id: string; created_at: string }[];
+  dni: number;
+  uplne: boolean;
+  poServisech?: Record<string, { ted: number; pred: number; posledni: string | null }>;
+  zdroj?: "server" | "prohlizec";
+};
 
 export type Ton = "ok" | "pozor" | "problem" | "klid";
 export type Obchod = "platici" | "zkusebni" | "bez_tarifu" | "interni" | "testovaci" | "vypnuty";
@@ -99,8 +110,11 @@ export function sestavSouhrny(z: Zdroje, ted: Date): SouhrnServisu[] {
   // Neúplná data se nepočítají vůbec – dolní odhad by vypadal jako pokles.
   const zakazky = z.zakazky?.uplne ? z.zakazky : null;
   const zak = new Map<string, { ted: number; pred: number; posledni: string }>();
-  if (zakazky) {
-    const od30 = ted.getTime() - 30 * DEN, od60 = ted.getTime() - 60 * DEN;
+  if (zakazky?.poServisech) {
+    for (const [id, a] of Object.entries(zakazky.poServisech)) zak.set(id, { ted: a.ted, pred: a.pred, posledni: a.posledni ?? "" });
+  } else if (zakazky) {
+    // N kalendářních dnů v Praze včetně dneška – stejně jako server a analytika.
+    const od30 = zacatekObdobi(ted, 30).getTime(), od60 = zacatekObdobi(ted, 60).getTime();
     for (const r of zakazky.radky) {
       const t = new Date(r.created_at).getTime();
       if (t < od60) continue;
@@ -156,7 +170,7 @@ export function sestavSouhrny(z: Zdroje, ted: Date): SouhrnServisu[] {
       platbaOverit: !!p && !!p.nahlasenoAt && !p.zaplacenoAt,
       dniPoSplatnosti: p ? dniPoSplatnosti(p.denPlatby, p.obdobi, ted) : 0,
       zakazky30, zakazkyPred30,
-      posledniZakazka: a?.posledni ?? null,
+      posledniZakazka: a?.posledni || null,
       aktivita,
       clenu: typeof s.member_count === "number" ? s.member_count : null,
       modulu: moje.filter((n) => n.module !== "access").length,

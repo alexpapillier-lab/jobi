@@ -9,11 +9,11 @@ import { cislo, datum, predCasem, zmena } from "../format";
 import { Kpi, Neni, Prazdno, Skelet, Sloupce, Stav } from "../ui";
 import type { AdminData } from "../data";
 import { useAnalytikaServisu } from "../analytika/hooky";
-import { NAZEV_OBDOBI, OBDOBI, aktivnichDni, denniRada, jeObdobi, obdobiAPredtim, poTydnech, type Obdobi } from "../analytika/rady";
+import { NAZEV_OBDOBI, OBDOBI, aktivnichDni, jeObdobi, radaZeDnu, obdobiAPredtim, poTydnech, type Obdobi } from "../analytika/rady";
 import { NAZEV_STAVU, tvar, type FunkceServisu, type StavFunkce } from "../analytika/funkce";
 import { chybiVNastaveni, fazeCyklu, krokyCyklu } from "../analytika/cyklus";
 import { NAZEV_OBLASTI, celkovyStav, signalyDetailu } from "../analytika/signaly";
-import type { AnalytikaServisu as Data, Kontext } from "../analytika/zdroj";
+import type { AnalytikaServisu as Data, Kontext, Rada } from "../analytika/zdroj";
 
 const DEN = 86_400_000;
 const METRIKY = { zalozene: "Založené zakázky", dokoncene: "Dokončené zakázky", ukony: "Úkony v zakázkách" } as const;
@@ -59,8 +59,8 @@ function Obsah({ id, s, data, a, obdobi, metrika, cesta, ted, otevrena, setOtevr
   const rady = useMemo(() => {
     if (!a) return null;
     const dni = a.dniRady;
-    const r = (c: { casy: string[]; uplne: boolean } | null) => (c ? { ...denniRada(c.casy, ted, dni), uplne: c.uplne } : null);
-    const ukony = a.cinnost ? { ...denniRada(a.cinnost.radky.map((x) => x.created_at), ted, obdobi), uplne: a.cinnost.uplne } : null;
+    const r = (c: Rada) => (c ? { ...radaZeDnu(c.dny, ted, dni), uplne: c.uplne } : null);
+    const ukony = a.cinnost ? { ...radaZeDnu(a.cinnost.dny, ted, obdobi), uplne: a.cinnost.uplne } : null;
     return { zalozene: r(a.zalozene), dokoncene: r(a.dokoncene), ukony };
   }, [a, ted, obdobi]);
 
@@ -70,19 +70,19 @@ function Obsah({ id, s, data, a, obdobi, metrika, cesta, ted, otevrena, setOtevr
   const tyden = zal?.uplne ? obdobiAPredtim(zal.hodnoty, 7) : null;
   const mesic = zal?.uplne ? obdobiAPredtim(zal.hodnoty, 30) : null;
   const aktivniDny = uk?.uplne ? aktivnichDni(uk.hodnoty) : null;
-  const lide = a?.cinnost?.uplne ? new Set(a.cinnost.radky.map((r) => r.changed_by).filter(Boolean)).size : null;
+  const lide = a?.cinnost?.uplne ? a.cinnost.lide : null;
   const posledni = useMemo(() => {
     if (!a) return null;
     const kandidati: { kdy: string; co: string }[] = [];
-    if (a.cinnost?.radky[0]) kandidati.push({ kdy: a.cinnost.radky[0].created_at, co: "úkon v zakázce" });
-    if (a.zalozene?.casy[0]) kandidati.push({ kdy: a.zalozene.casy[0], co: "založení zakázky" });
-    if (a.dokoncene?.casy[0]) kandidati.push({ kdy: a.dokoncene.casy[0], co: "dokončení zakázky" });
+    if (a.cinnost?.posledni) kandidati.push({ kdy: a.cinnost.posledni, co: "úkon v zakázce" });
+    if (a.zalozene?.posledni) kandidati.push({ kdy: a.zalozene.posledni, co: "založení zakázky" });
+    if (a.dokoncene?.posledni) kandidati.push({ kdy: a.dokoncene.posledni, co: "dokončení zakázky" });
     for (const f of a.funkce) if (f.pouziti && "posledni" in f.pouziti && f.pouziti.posledni && f.funkce.id !== "zakazky") kandidati.push({ kdy: f.pouziti.posledni, co: f.funkce.nazev.toLowerCase() });
     return kandidati.sort((x, y) => (x.kdy < y.kdy ? 1 : -1))[0] ?? null;
   }, [a]);
 
   const stariDni = a?.cyklus.zalozen ? Math.floor((ted.getTime() - new Date(a.cyklus.zalozen).getTime()) / DEN) : null;
-  const kroky = useMemo(() => (a ? krokyCyklu(a.cyklus, { clenu: s.clenu, plati: s.obchod === "platici" ? true : s.obchod === "interni" || s.obchod === "testovaci" ? null : false, casyZakazek: a.zalozene?.uplne ? a.zalozene.casy : null, ted }) : null), [a, s.clenu, s.obchod, ted]);
+  const kroky = useMemo(() => (a ? krokyCyklu(a.cyklus, { clenu: s.clenu, plati: s.obchod === "platici" ? true : s.obchod === "interni" || s.obchod === "testovaci" ? null : false, dnyZakazek: a.zalozene?.uplne ? a.zalozene.dny : null, ted }) : null), [a, s.clenu, s.obchod, ted]);
   const naroky = data.naroky.filter((n) => n.service_id === id);
   const limitClenu = naroky.find((n) => n.module === "members" && n.active)?.quota ?? null;
   const signaly = useMemo(() => (a ? signalyDetailu(s, a, { clenu: s.clenu, limitClenu, onboardingChybi: kroky ? chybiVNastaveni(kroky) : null, stariDni }, ted) : []), [a, s, limitClenu, kroky, stariDni, ted]);

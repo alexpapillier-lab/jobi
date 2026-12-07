@@ -1,6 +1,6 @@
 /**
- * Načítání dat pro admin. Používá jen čtecí volání, která dnes dělají
- * jednotlivé panely Owner – žádná nová funkce na serveru. Každý zdroj se
+ * Načítání dat pro admin. Používá čtecí volání původních panelů Owner a –
+ * pokud jsou na serveru – agregace owner_* (jinak čtení z prohlížeče). Každý zdroj se
  * načítá zvlášť: když jeden selže, zbytek adminu funguje dál a Přehled
  * řekne, co se nenačetlo.
  */
@@ -10,7 +10,8 @@ import { obdobiZData, prevedPlatbu, type PlatbaServisu } from "../lib/platbyServ
 import { textChyby } from "../utils/errorNormalizer";
 import type { Chyba, Fakturace, Narok, Servis, SmsPrehled, Zakazky } from "./prehled";
 import { demoData } from "./demo";
-import { nactiVse, ZAKAZKY_SKUTECNE } from "./analytika/cteni";
+import { agregace, nactiVse, ZAKAZKY_SKUTECNE } from "./analytika/cteni";
+import { zacatekObdobi } from "./analytika/rady";
 
 async function token(): Promise<string> {
   if (!supabase) throw new Error("Chybí konfigurace Supabase.");
@@ -50,11 +51,20 @@ const DNI_ZAKAZEK = 60;
  * nejvýš 1000 řádků na dotaz), takže výsledek je buď úplný, nebo žádný.
  */
 async function nactiZakazky(): Promise<Zakazky> {
-  const od = new Date(Date.now() - DNI_ZAKAZEK * 86_400_000);
+  // 1) Serverová agregace: jeden požadavek, čísla po servisech (N kalendářních dnů v Praze).
+  const srv = await agregace<{ service_id: string; zalozene: number; zalozene_predtim: number; posledni_zalozena: string | null }[]>("owner_aktivita_servisu", { p_dni: 30 });
+  if ("data" in srv) {
+    const poServisech: NonNullable<Zakazky["poServisech"]> = {};
+    for (const r of srv.data ?? []) poServisech[r.service_id] = { ted: r.zalozene, pred: r.zalozene_predtim, posledni: r.posledni_zalozena };
+    return { radky: [], dni: DNI_ZAKAZEK, uplne: true, poServisech, zdroj: "server" };
+  }
+  if ("chyba" in srv) throw new Error(srv.chyba);
+  // 2) Bez nasazené agregace: čtení řádků po stránkách (od začátku pražského dne před 59 dny).
+  const od = zacatekObdobi(new Date(), DNI_ZAKAZEK);
   const r = await nactiVse<Zakazky["radky"][number]>({ tabulka: "tickets", sloupce: "id, service_id, created_at", cas: "created_at", od, filtry: ZAKAZKY_SKUTECNE, rozpocet: ROZPOCET_ZAKAZEK });
   if (r.chyba) throw new Error(r.chyba);
   if (!r.uplne) return { radky: [], dni: DNI_ZAKAZEK, uplne: false };
-  return { radky: r.radky.map(({ service_id, created_at }) => ({ service_id, created_at })), dni: DNI_ZAKAZEK, uplne: true };
+  return { radky: r.radky.map(({ service_id, created_at }) => ({ service_id, created_at })), dni: DNI_ZAKAZEK, uplne: true, zdroj: "prohlizec" };
 }
 
 export type AdminData = {

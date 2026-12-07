@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FUNKCE_PODLE_ID, PRAZDNA_FAKTA, odpovidaFiltru, tvar, vyhodnot } from "./funkce";
-import { aktivnichDni, denPraha, denniRada, dnyZpet, obdobiAPredtim, poTydnech } from "./rady";
+import { aktivnichDni, denPraha, denniRada, dnyZpet, naDny, obdobiAPredtim, poTydnech } from "./rady";
 import { celkovyStav, poklesProtiObvyklemu, signalyDetailu, signalySeznamu } from "./signaly";
 import type { AnalytikaServisu } from "./zdroj";
 import { chybiVNastaveni, fazeCyklu, krokyCyklu } from "./cyklus";
@@ -85,38 +85,50 @@ describe("signály zdraví", () => {
   });
   it("detail neodporuje seznamu: pokles 30 dní zůstane, když přesnější pravidlo nevznikne", () => {
     const s = souhrn({ zakazky30: 4, zakazkyPred30: 20 });
-    const a = { zalozene: { casy: [], uplne: true }, funkce: [], fakta: PRAZDNA_FAKTA } as unknown as AnalytikaServisu;
+    const a = { zalozene: { dny: {}, posledni: null, uplne: true }, funkce: [], fakta: PRAZDNA_FAKTA } as unknown as AnalytikaServisu;
     expect(signalyDetailu(s, a, { stariDni: 30 }, TED).map((x) => x.id)).toContain("pokles-30");
   });
   it("pokles proti obvyklému týdnu potřebuje historii a dva slabé týdny", () => {
     const casy: string[] = [];
     for (let d = 14; d < 91; d++) for (let i = 0; i < 2; i++) casy.push(new Date(TED.getTime() - d * 86_400_000).toISOString());
-    expect(poklesProtiObvyklemu(casy, TED, 30)).toBe("kratka_historie");
-    const p = poklesProtiObvyklemu(casy, TED, 200);
+    expect(poklesProtiObvyklemu(naDny(casy), TED, 30)).toBe("kratka_historie");
+    const p = poklesProtiObvyklemu(naDny(casy), TED, 200);
     expect(p && p !== "kratka_historie" ? p.ted : -1).toBe(0);
     // Jeden slabý týden (dovolená) signál nespustí.
     const jedenTyden = [...casy];
     for (let d = 7; d < 14; d++) for (let i = 0; i < 2; i++) jedenTyden.push(new Date(TED.getTime() - d * 86_400_000).toISOString());
-    expect(poklesProtiObvyklemu(jedenTyden, TED, 200)).toBeNull();
+    expect(poklesProtiObvyklemu(naDny(jedenTyden), TED, 200)).toBeNull();
   });
 });
 
 describe("životní cyklus", () => {
   const zaklad = { zalozen: "2026-10-01T10:00:00Z", prvniZakazka: "2026-10-02T10:00:00Z", prvniDokoncena: null, zakazekCelkem: 5, sablonyUlozene: false, moduly: [], prvniPlatba: null };
   it("základní nastavení podle karty První kroky", () => {
-    const kroky = krokyCyklu({ ...zaklad, config: { companyData: { name: "A", ico: "1", addressStreet: "U", addressCity: "M", phone: "1" }, abbreviation: "ABC" } }, { clenu: 1, plati: false, casyZakazek: [], ted: TED });
+    const kroky = krokyCyklu({ ...zaklad, config: { companyData: { name: "A", ico: "1", addressStreet: "U", addressCity: "M", phone: "1" }, abbreviation: "ABC" } }, { clenu: 1, plati: false, dnyZakazek: {}, ted: TED });
     expect(kroky.find((k) => k.id === "nastaveni")?.stav).toBe("hotovo");
     expect(chybiVNastaveni(kroky)).toEqual([]);
     expect(fazeCyklu(kroky)).toBe("Čeká: první dokončená zakázka");
   });
   it("chybějící zkratka a volitelné kroky nejsou povinné", () => {
-    const kroky = krokyCyklu({ ...zaklad, config: { companyData: { name: "A", ico: "1", addressStreet: "U", addressCity: "M", phone: "1" } } }, { clenu: 1, plati: null, casyZakazek: null, ted: TED });
+    const kroky = krokyCyklu({ ...zaklad, config: { companyData: { name: "A", ico: "1", addressStreet: "U", addressCity: "M", phone: "1" } } }, { clenu: 1, plati: null, dnyZakazek: null, ted: TED });
     expect(chybiVNastaveni(kroky)).toEqual(["zkratku servisu"]);
     expect(kroky.filter((k) => k.volitelny).map((k) => k.id)).toEqual(["moduly", "placeny"]);
   });
   it("bez nastavení je stav nedostupný, ne nesplněný", () => {
-    const kroky = krokyCyklu({ ...zaklad, config: null }, { clenu: null, plati: null, casyZakazek: null, ted: TED });
+    const kroky = krokyCyklu({ ...zaklad, config: null }, { clenu: null, plati: null, dnyZakazek: null, ted: TED });
     expect(kroky.find((k) => k.id === "nastaveni")?.stav).toBe("nevime");
     expect(chybiVNastaveni(kroky)).toBeNull();
+  });
+});
+
+describe("období v kalendářních dnech", () => {
+  it("pražská půlnoc v zimním i letním čase", async () => {
+    const { pulnocPraha, zacatekObdobi, radaZeDnu } = await import("./rady");
+    expect(pulnocPraha("2026-12-07").toISOString()).toBe("2026-12-06T23:00:00.000Z");
+    expect(pulnocPraha("2026-07-07").toISOString()).toBe("2026-07-06T22:00:00.000Z");
+    expect(pulnocPraha("2026-10-25").toISOString()).toBe("2026-10-24T22:00:00.000Z");
+    expect(zacatekObdobi(TED, 1).toISOString()).toBe("2026-12-06T23:00:00.000Z");
+    expect(zacatekObdobi(TED, 30).toISOString()).toBe("2026-11-07T23:00:00.000Z");
+    expect(radaZeDnu({ "2026-12-07": 2, "2026-12-01": 1 }, TED, 7).hodnoty).toEqual([1, 0, 0, 0, 0, 0, 2]);
   });
 });

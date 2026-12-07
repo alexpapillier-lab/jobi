@@ -6,7 +6,7 @@
 import { demoData } from "../demo";
 import { FUNKCE, vyhodnot, type Fakta, type Pouziti } from "./funkce";
 import type { AdopceVsech, AnalytikaServisu, LiveVysledek, TypUdalosti, Udalost, ZdrojAnalytiky } from "./zdroj";
-import type { Obdobi } from "./rady";
+import { naDny, type Obdobi } from "./rady";
 
 const DEN = 86_400_000;
 
@@ -98,10 +98,10 @@ export const demoZdroj: ZdrojAnalytiky = {
     const chybovy = p.index % 9 === 5;
     const vytvoren = new Date(ted.getTime() - (p.novy ? 9 : 120 + (p.index % 500)) * DEN).toISOString();
     return {
-      nacteno: ted, obdobi, dniRady,
-      zalozene: { casy: zal, uplne: true },
-      dokoncene: { casy: dok, uplne: true },
-      cinnost: { radky: cinnost, uplne: true },
+      nacteno: ted, obdobi, dniRady, zdroj: "ukazka",
+      zalozene: { dny: naDny(zal), posledni: zal[0] ?? null, uplne: true },
+      dokoncene: { dny: naDny(dok), posledni: [...dok].sort().at(-1) ?? null, uplne: true },
+      cinnost: { dny: naDny(cinnost.map((c) => c.created_at)), lide: new Set(cinnost.map((c) => c.changed_by).filter(Boolean)).size, posledni: cinnost.map((c) => c.created_at).sort().at(-1) ?? null, uplne: true },
       platformy: chybovy ? [{ platforma: "web", pocet: 14 }, { platforma: "macos", pocet: 3 }] : [],
       verze: chybovy ? [{ verze: "2.13.2", pocet: 12 }, { verze: "2.14.0", pocet: 5 }] : [],
       fakta: f,

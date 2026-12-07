@@ -111,3 +111,26 @@ export async function nactiVse<T>(o: {
 
 /** Filtry, bez kterých se zakázky nepočítají: ukázkové a smazané nejsou práce servisu. */
 export const ZAKAZKY_SKUTECNE: readonly Filtr[] = [["ukazka", "eq", false], ["deleted_at", "is", null]];
+
+/**
+ * Volání serverové agregace (supabase/migrations/…_owner_agregace.sql).
+ * `chybi` = funkce na serveru ještě není (migrace nenasazená) → volající se
+ * vrátí ke čtení z prohlížeče. Jiná chyba je skutečná chyba.
+ */
+export type VysledekAgregace<T> = { data: T } | { chybi: true } | { chyba: string };
+
+const nenasazene = new Set<string>();
+
+export async function agregace<T>(nazev: string, args: Record<string, unknown>): Promise<VysledekAgregace<T>> {
+  const sb = klient();
+  if (!sb || nenasazene.has(nazev)) return { chybi: true };
+  try {
+    const { data, error } = await sb.rpc(nazev, args);
+    if (!error) return { data: data as T };
+    // PGRST202 = funkce v API neexistuje (migrace ještě není na serveru).
+    if (error.code === "PGRST202" || error.code === "42883") { nenasazene.add(nazev); return { chybi: true }; }
+    return { chyba: error.message ?? "Agregace selhala" };
+  } catch (e) {
+    return { chyba: e instanceof Error ? e.message : "Agregace selhala" };
+  }
+}
