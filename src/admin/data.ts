@@ -155,7 +155,9 @@ export function useDetailServisu(id: string): DetailData {
       const platby: Record<string, number> = {};
       if (p?.aktivni) for (let i = 1; i < 12; i++) { const m = new Date(); m.setDate(1); m.setMonth(m.getMonth() - i); if (i !== 4) platby[obdobiZData(m)] = p.cenaMesicne; }
       if (p?.zaplacenoAt) platby[p.obdobi] = p.cenaMesicne;
-      setStav({ id, data: { platby, spotreba: { smsSegmenty: zak.length * 2, smsLimit: 500, smsZapnuto: true, bajtu: zak.length * 3_400_000 }, nacitam: false } });
+      // Stejné pravidlo jako ukázková analytika: SMS posílá jen servis s nárokem.
+      const smsNarok = d.naroky.some((n) => n.service_id === id && n.module === "sms" && n.active);
+      setStav({ id, data: { platby, spotreba: { smsSegmenty: smsNarok ? zak.length * 2 : 0, smsLimit: smsNarok ? 500 : null, smsZapnuto: smsNarok, bajtu: zak.length * 3_400_000 }, nacitam: false } });
       return;
     }
     if (!supabase) return;

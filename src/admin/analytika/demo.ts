@@ -48,7 +48,7 @@ function fakta(p: Profil, naroky: Set<string>): Fakta {
   const r = nahoda(seedZId(p.id) + 7);
   return {
     naroky, rezervaceZapnuto: r() > 0.6, pokladnaZapnuto: r() > 0.5, reportNastaven: naroky.has("pdf_reporty") ? r() > 0.3 : false, icoVyplneno: p.index % 6 !== 5,
-    produktu: r() > 0.35 ? Math.floor(r() * 400) : 0, pobocek: naroky.has("branches") ? 1 + Math.floor(r() * 3) : 1, smsCislo: naroky.has("sms") ? r() > 0.2 : false,
+    produktu: r() > 0.35 ? Math.floor(r() * 400) : 0, pobocek: naroky.has("branches") ? 1 + Math.floor(r() * 3) : 1, smsCislo: naroky.has("sms"),
     smsAutomaci: Math.floor(r() * 4), apiTokenu: (naroky.has("api_catalog") || naroky.has("api_inventory")) && r() > 0.3 ? 1 : 0, pravidelAutomatizaci: r() > 0.7 ? 2 : 0,
     dpd: { zapnuto: r() > 0.75, maKlic: r() > 0.4 }, ucetni: naroky.has("accounting") ? { aktivni: true, chyba: r() > 0.7 ? "Neplatný API klíč" : null } : { aktivni: false, chyba: null },
   };
@@ -63,7 +63,7 @@ function pouziti(p: Profil, f: Fakta, fnId: string, obdobi: number): Pouziti {
   const akt = fn.aktivace ? fn.aktivace.test(f) : narok;
   const r = nahoda(seedZId(p.id + fnId));
   // Někdo má zapnuto a nepoužívá – realistický stav, který má pohled ukázat.
-  const pouziva = narok && akt !== false && r() > (fnId === "zakazky" ? 0 : 0.3);
+  const pouziva = narok && akt !== false && (fnId === "zakazky" || fnId === "sms" ? true : r() > 0.3);
   if (!pouziva) return { pocet: 0, posledni: r() > 0.5 && narok ? new Date(Date.now() - (120 + r() * 200) * DEN).toISOString() : null };
   const c = casy(p, obdobi, fnId.length * 31, PODIL[fnId] ?? 0.3);
   return { pocet: c.length, posledni: c[0] ?? new Date(Date.now() - (obdobi + r() * 60) * DEN).toISOString() };
@@ -86,7 +86,11 @@ export const demoZdroj: ZdrojAnalytiky = {
     const dniRady = Math.max(60, obdobi * 2);
     if (!p) throw new Error("Servis v ukázkových datech není");
     const f = fakta(p, naroky);
-    const zal = casy(p, dniRady, 1);
+    // Posledních 60 dní z týchž ukázkových zakázek jako seznam a Přehled (jeden zdroj),
+    // starší historie se dopočítá stejným tempem.
+    const hranice = ted.getTime() - 60 * DEN;
+    const zakazkySeznamu = (demoData()?.zakazky?.radky ?? []).filter((z) => z.service_id === id).map((z) => z.created_at);
+    const zal = [...zakazkySeznamu, ...casy(p, dniRady, 1).filter((c) => new Date(c).getTime() < hranice)].sort((a, b) => (a < b ? 1 : -1));
     const dok = casy(p, dniRady, 2, 0.9);
     const r = nahoda(seedZId(id) + 3);
     const lide = Array.from({ length: p.clenu }, (_, i) => `u${i}`);

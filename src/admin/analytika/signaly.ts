@@ -87,11 +87,14 @@ export function poklesProtiObvyklemu(casy: readonly string[], ted: Date, stariDn
 
 /** Signály detailu: seznam + analytika (adopce, chyby, limity, onboarding). */
 export function signalyDetailu(s: SouhrnServisu, a: AnalytikaServisu | null, dopl: DoplnkoveUdaje, ted: Date): Signal[] {
-  const out = signalySeznamu(s, ted).filter((x) => !(a && x.id === "pokles-30"));
+  const out = signalySeznamu(s, ted);
   const detail = (zalozka?: string) => sestavHash({ sekce: "servisy", servis: s.id, zalozka });
 
   if (a?.zalozene?.uplne && s.obchodni) {
     const p = poklesProtiObvyklemu(a.zalozene.casy, ted, dopl.stariDni ?? null);
+    // Přesnější pokles proti obvyklému týdnu nahradí hrubé srovnání 30 dní; když nevznikne,
+    // srovnání 30 dní ze seznamu zůstává, aby detail neříkal něco jiného než seznam.
+    if (p && p !== "kratka_historie") out.splice(0, out.length, ...out.filter((x) => x.id !== "pokles-30"));
     if (p && p !== "kratka_historie") out.push({ id: "pokles-obvykly", oblast: "aktivita", vaha: "pozor", nazev: "Neobvyklý pokles aktivity", duvod: `Poslední 2 týdny průměrně ${p.ted.toFixed(1).replace(".", ",")} zakázek týdně, obvykle ${p.obvykle.toFixed(1).replace(".", ",")}.`, pravidlo: "Poslední 2 týdny pod polovinou průměru týdnů 3–13 zpět (servis má aspoň 8 týdnů historie a obvykle 3+ zakázky týdně).", akce: { text: "Analytika aktivity", href: detail("analytika") } });
     if (p === "kratka_historie") out.push({ id: "kratka-historie", oblast: "aktivita", vaha: "info", nazev: "Krátká historie", duvod: `Servis je v Jobi ${dopl.stariDni} dní; trend aktivity se hodnotí od 8 týdnů.`, pravidlo: "Méně než 56 dní od založení servisu." });
   }

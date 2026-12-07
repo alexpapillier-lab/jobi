@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { FUNKCE_PODLE_ID, PRAZDNA_FAKTA, odpovidaFiltru, tvar, vyhodnot } from "./funkce";
 import { aktivnichDni, denPraha, denniRada, dnyZpet, obdobiAPredtim, poTydnech } from "./rady";
-import { celkovyStav, poklesProtiObvyklemu, signalySeznamu } from "./signaly";
+import { celkovyStav, poklesProtiObvyklemu, signalyDetailu, signalySeznamu } from "./signaly";
+import type { AnalytikaServisu } from "./zdroj";
 import { chybiVNastaveni, fazeCyklu, krokyCyklu } from "./cyklus";
 import type { SouhrnServisu } from "../prehled";
 
@@ -81,6 +82,11 @@ describe("signály zdraví", () => {
   it("zkušební období končí", () => {
     const s = signalySeznamu(souhrn({ obchod: "zkusebni", zkusebniDo: "2026-12-10T00:00:00Z" }), TED);
     expect(s.map((x) => x.id)).toContain("zkusebni-konci");
+  });
+  it("detail neodporuje seznamu: pokles 30 dní zůstane, když přesnější pravidlo nevznikne", () => {
+    const s = souhrn({ zakazky30: 4, zakazkyPred30: 20 });
+    const a = { zalozene: { casy: [], uplne: true }, funkce: [], fakta: PRAZDNA_FAKTA } as unknown as AnalytikaServisu;
+    expect(signalyDetailu(s, a, { stariDni: 30 }, TED).map((x) => x.id)).toContain("pokles-30");
   });
   it("pokles proti obvyklému týdnu potřebuje historii a dva slabé týdny", () => {
     const casy: string[] = [];
