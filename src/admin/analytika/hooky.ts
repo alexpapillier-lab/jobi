@@ -11,6 +11,16 @@ import { zdrojAnalytiky, type AdopceVsech, type AnalytikaServisu, type Kontext, 
 
 const PLATNOST_MS = 5 * 60_000;
 const cache = new Map<string, { kdy: number; data: unknown }>();
+/** Rozběhnutá načtení: stejný klíč se nečte dvakrát souběžně (dvojí připojení, rychlé přepínání tam a zpět). */
+const bezi = new Map<string, Promise<unknown>>();
+
+function jednou<T>(klic: string, nacti: () => Promise<T>): Promise<T> {
+  const p = bezi.get(klic);
+  if (p) return p as Promise<T>;
+  const novy = nacti().finally(() => bezi.delete(klic));
+  bezi.set(klic, novy);
+  return novy;
+}
 
 export function useKontext(data: AdminData): Kontext {
   const { session } = useAuth();
@@ -43,7 +53,7 @@ function useNacteni<T>(klic: string | null, nacti: () => Promise<T>): Stav<T> & 
       return () => { zije = false; };
     }
     queueMicrotask(() => { if (zije) setStav((s) => ({ klic, data: s.klic === klic ? s.data : null, chyba: null, nacitam: true })); });
-    nacti().then(
+    jednou(klic, nacti).then(
       (d) => { cache.set(klic, { kdy: Date.now(), data: d }); if (zije) setStav({ klic, data: d, chyba: null, nacitam: false }); },
       (e: unknown) => { if (zije) setStav({ klic, data: null, chyba: e instanceof Error ? e.message : "Načtení selhalo", nacitam: false }); },
     );
@@ -51,7 +61,7 @@ function useNacteni<T>(klic: string | null, nacti: () => Promise<T>): Stav<T> & 
     // nacti se mění s každým renderem; klíč nese vše podstatné.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [klic, verze]);
-  const obnov = useCallback(() => { if (klic) cache.delete(klic); setVerze((v) => v + 1); }, [klic]);
+  const obnov = useCallback(() => { if (klic) { cache.delete(klic); bezi.delete(klic); } setVerze((v) => v + 1); }, [klic]);
   const aktualni = stav.klic === klic ? stav : { klic: klic ?? "", data: null, chyba: null, nacitam: !!klic };
   return { ...aktualni, obnov };
 }
@@ -61,7 +71,7 @@ export function useAnalytikaServisu(id: string, obdobi: Obdobi, k: Kontext, prip
 }
 
 export function useAdopce(obdobi: Obdobi, servisIds: string[], k: Kontext, pripraveno: boolean) {
-  return useNacteni<AdopceVsech>(pripraveno ? `adopce:${obdobi}:${servisIds.length}` : null, async () => (await zdrojAnalytiky()).adopce(obdobi, servisIds, k));
+  return useNacteni<AdopceVsech>(pripraveno ? `adopce:${obdobi}:${servisIds.join(",")}` : null, async () => (await zdrojAnalytiky()).adopce(obdobi, servisIds, k));
 }
 
 export function useOnboardingVsech(pripraveno: boolean) {
