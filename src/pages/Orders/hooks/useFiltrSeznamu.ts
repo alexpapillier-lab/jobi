@@ -11,7 +11,15 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import type { StatusMeta } from "../../../state/StatusesStore";
 import type { StatusFilterOption } from "../../../components/orders/StatusFilter";
-import { jeMimoPobocku, umisteniZakazky, type NastaveniZasilek } from "../../../lib/zasilky";
+import type { NastaveniZasilek } from "../../../lib/zasilky";
+import {
+  normalizujHledani,
+  odpovidaHledaniReklamace,
+  odpovidaHledaniZakazky,
+  patriDoSkupiny as patriDoSkupinyPravidlo,
+  skrytaMimoPobocku as skrytaMimoPobockuPravidlo,
+  spoctiSkupiny,
+} from "../pravidlaSeznamu";
 import { rozpoznejRoleStavu } from "../../../lib/dnes";
 import { hlasiTermin, podleTerminu, stavTerminu, type StavTerminu } from "../../../lib/terminZakazky";
 import type { WarrantyClaimRow } from "./useWarrantyClaims";
@@ -139,26 +147,21 @@ export function useFiltrSeznamu({
   const filtrPresunu = zasilkyZapnuty && hasBranches && nastaveniZasilek.filtr;
   const hledam = hledanyText.trim() !== "";
   const skrytaMimoPobocku = useCallback(
-    (t: TicketEx): boolean => filtrPresunu && !!activeBranchId && jeMimoPobocku(t, activeBranchId),
+    (t: TicketEx): boolean => skrytaMimoPobockuPravidlo(t, filtrPresunu, activeBranchId),
     [filtrPresunu, activeBranchId],
   );
 
   /** Patří zakázka do zvolené záložky (Vše / Aktivní / Moje / Přesuny / Dokončené)? */
   const patriDoSkupiny = useCallback(
-    (t: TicketEx, st: string | null): boolean => {
-      // If statuses are not ready, show all tickets
-      if (st === null) return true;
-      if (activeGroup !== "presun" && activeGroup !== "all" && !hledam && skrytaMimoPobocku(t)) return false;
-      if (activeGroup === "all") return true;
-      if (activeGroup === "final") return isFinal(st);
-      // „Moje“ = co mám dodělat: přidělené mně a ještě nedokončené.
-      if (activeGroup === "moje") return !!mojeId && t.assignedTo === mojeId && !isFinal(st);
-      // „Přesuny“ = na cestě nebo mimo svou pobočku (zásilky mezi pobočkami).
-      if (activeGroup === "presun") return umisteniZakazky(t).druh !== "doma";
-      // „Termíny“ = po termínu, termín dnes nebo se blíží (viz lib/terminZakazky).
-      if (activeGroup === "termin") return hlasiTermin(terminById.get(t.id) ?? null);
-      return !isFinal(st);
-    },
+    (t: TicketEx, st: string | null): boolean =>
+      patriDoSkupinyPravidlo(t, st, {
+        skupina: activeGroup,
+        isFinal,
+        mojeId,
+        hlasiTermin: (x) => hlasiTermin(terminById.get(x.id) ?? null),
+        hledam,
+        skrytaMimoPobocku,
+      }),
     [activeGroup, mojeId, isFinal, terminById, hledam, skrytaMimoPobocku],
   );
 
@@ -191,8 +194,7 @@ export function useFiltrSeznamu({
   const ticketsOdNejnovejsich = useMemo(() => serazeneOdNejnovejsich(tickets), [tickets]);
 
   const filtered = useMemo(() => {
-    const q = hledanyText.trim().toLowerCase();
-    const qDigits = q.replace(/\D/g, "");
+    const q = normalizujHledani(hledanyText);
 
     const base = ticketsOdNejnovejsich
       .filter((t) => patriDoSkupiny(t, normalizeStatus((t.status as any) ?? statusById[t.id])))
@@ -200,30 +202,11 @@ export function useFiltrSeznamu({
         if (!activeStatusKey) return true;
         const raw = (t.status as any) ?? statusById[t.id];
         const st = normalizeStatus(raw);
-        
         // If statuses are not ready, don't filter by status
         if (st === null) return true;
         return st === activeStatusKey;
       })
-      .filter((t) => {
-        if (!q) return true;
-        // Telefon se porovnává i po číslicích, aby „777123“ našlo „+420 777 123 456“.
-        const phoneDigits = (t.customerPhone ?? "").replace(/\D/g, "");
-        // Všechna pole přes `?? ""`: zakázka bez čísla (vzniká importem nebo
-        // přes veřejné API) shodila celou stránku Zakázky na `toLowerCase`
-        // of null, jakmile někdo začal psát do hledání. Jeden vadný řádek
-        // nesmí sundat seznam všem.
-        return (
-          (t.code ?? "").toLowerCase().includes(q) ||
-          (t.customerName ?? "").toLowerCase().includes(q) ||
-          (t.customerPhone ?? "").toLowerCase().includes(q) ||
-          (qDigits.length >= 3 && phoneDigits.includes(qDigits)) ||
-          (t.deviceLabel ?? "").toLowerCase().includes(q) ||
-          (t.serialOrImei ?? "").toLowerCase().includes(q) ||
-          (t.issueShort ?? "").toLowerCase().includes(q) ||
-          (t.externalId ?? "").toLowerCase().includes(q)
-        );
-      });
+      .filter((t) => odpovidaHledaniZakazky(t, q));
     // V Termínech nejdřívější termín nahoře – to, co hoří nejvíc, je první.
     if (activeGroup === "termin") {
       return base
@@ -241,18 +224,8 @@ export function useFiltrSeznamu({
     [cloudClaims, activeBranchId],
   );
   const filteredClaims = useMemo(() => {
-    const q = hledanyText.trim().toLowerCase();
-    const base = !q
-      ? claimsInBranch
-      : claimsInBranch.filter(
-          (c) =>
-            (c.code?.toLowerCase().includes(q)) ||
-            (c.customer_name?.toLowerCase().includes(q)) ||
-            (c.customer_phone?.replace(/\s/g, "").includes(q.replace(/\s/g, ""))) ||
-            (c.device_serial?.toLowerCase().includes(q)) ||
-            (c.device_label?.toLowerCase().includes(q)) ||
-            (c.notes?.toLowerCase().includes(q))
-        );
+    const q = normalizujHledani(hledanyText);
+    const base = !q ? claimsInBranch : claimsInBranch.filter((c) => odpovidaHledaniReklamace(c, q));
     // Explicitně řadit od nejnovějších kvůli konzistentnímu stránkování
     return [...base].sort(
       (a, b) => new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime()
@@ -302,41 +275,22 @@ export function useFiltrSeznamu({
   }, [showClaimsInOrdersList, filtered, filteredClaims, activeGroup, activeStatusKey, normalizeStatus, isFinal]);
 
   /** Počty do přepínače skupin – stejná pravidla jako seznam, jen bez textového hledání. */
-  const groupCounts = useMemo(() => {
-    let active = 0;
-    let final = 0;
-    let all = 0;
-    let moje = 0;
-    let presun = 0;
-    let termin = 0;
-    for (const t of tickets) {
-      const raw = (t.status as any) ?? statusById[t.id];
-      const st = normalizeStatus(raw);
-      if (activeStatusKey && st !== null && st !== activeStatusKey) continue;
-      if (umisteniZakazky(t).druh !== "doma") presun += 1;
-      // Zakázky mimo pobočku se do ostatních počtů nepočítají (viz skrytaMimoPobocku).
-      if (skrytaMimoPobocku(t)) continue;
-      all += 1;
-      if (hlasiTermin(terminById.get(t.id) ?? null)) termin += 1;
-      if (st === null || !isFinal(st)) {
-        active += 1;
-        if (mojeId && t.assignedTo === mojeId) moje += 1;
-      } else final += 1;
-    }
-    // Aktivní reklamace jsou v záložce Aktivní vždy; do Vše a Dokončené jen
-    // když se tam míchají (nastavení).
-    for (const c of claimsInBranch) {
-      const st = normalizeStatus((c.status as string) ?? "");
-      if (activeStatusKey && st !== activeStatusKey) continue;
-      const aktivni = st === null || !isFinal(st);
-      if (aktivni) active += 1;
-      if (ordersShowClaimsInList) {
-        all += 1;
-        if (!aktivni) final += 1;
-      }
-    }
-    return { all, active, final, moje, presun, termin, reklamace: claimsInBranch.length };
-  }, [tickets, statusById, normalizeStatus, isFinal, activeStatusKey, ordersShowClaimsInList, claimsInBranch, mojeId, terminById, skrytaMimoPobocku]);
+  const groupCounts = useMemo(
+    () =>
+      spoctiSkupiny({
+        tickets,
+        stavZakazky: (t) => normalizeStatus((t.status as any) ?? statusById[t.id]),
+        claimsInBranch,
+        stavReklamace: (c) => normalizeStatus((c.status as string) ?? ""),
+        activeStatusKey,
+        isFinal,
+        mojeId,
+        hlasiTermin: (t) => hlasiTermin(terminById.get(t.id) ?? null),
+        skrytaMimoPobocku,
+        ordersShowClaimsInList,
+      }),
+    [tickets, statusById, normalizeStatus, isFinal, activeStatusKey, ordersShowClaimsInList, claimsInBranch, mojeId, terminById, skrytaMimoPobocku],
+  );
 
   // Vypnuté přidělování nesmí nechat seznam na skupině, která už neexistuje.
   useEffect(() => {
