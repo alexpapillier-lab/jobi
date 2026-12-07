@@ -37,7 +37,7 @@ SMS se dokupují po balíčcích. Balíček je strop: když se vyčerpá, dalš�
 
 V **{{nastaveni:service_subscription}}** vyberete tarif, doplňky a měsíční nebo roční platbu a vyplníte e-mail, kam posílat faktury. Hned vidíte, kolik budete platit. Roční platba je levnější než dvanáct měsíčních; o kolik, uvidíte při výběru.
 
-Předplatné se platí **fakturou převodem s QR platbou**, se splatností 14 dní. Měsíční fakturu dostanete e-mailem na začátku měsíce, roční jednou na 12 měsíců. Měsíční předplatné jde kdykoli zrušit ke konci měsíce. Tarif změníte tamtéž tlačítkem **Změnit tarif**.
+Předplatné se platí **fakturou převodem s QR platbou**, se splatností 14 dní. Fakturu dostanete e-mailem 14 dní před začátkem období – měsíčního, nebo u roční platby dvanáctiměsíčního. Období běží od začátku placeného předplatného, ne po kalendářních měsících. Předplatné jde kdykoli zrušit tlačítkem **Zrušit předplatné** ke konci zaplaceného období. Tarif změníte tamtéž tlačítkem **Změnit tarif**.
 
 ## Faktury za předplatné jobi
 

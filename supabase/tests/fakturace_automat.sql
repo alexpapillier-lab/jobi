@@ -225,7 +225,7 @@ select public.jobi_fakturace_tik(public.jobi_dnes());
 select public.jobi_faktura_nastav_stav((select id from public.jobi_faktury where service_id = 'e0000000-0000-0000-0000-0000000000e1'), 'zaplacena');
 select testy.majitel();
 select testy.rovno('doplatek', public.jobi_predplatne_objednat('e0000000-0000-0000-0000-0000000000e1', 'business', p_nanecisto => true) ->> 'plan', '6 náhled: upgrade = doplatek');
-select testy.rovno(true, (public.jobi_predplatne_objednat('e0000000-0000-0000-0000-0000000000e1', 'business', p_nanecisto => true) ->> 'doplatek')::numeric between 880 and 900, '6 doplatek ≈ (1490 − 590) za zbytek měsíce');
+select testy.rovno(true, (public.jobi_predplatne_objednat('e0000000-0000-0000-0000-0000000000e1', 'business', p_nanecisto => true) ->> 'doplatek')::numeric between 850 and 900, '6 doplatek ≈ (1490 − 590) za zbytek měsíce (podle zbývajícího času, ≤ 1 den rozdíl)');
 select public.jobi_predplatne_objednat('e0000000-0000-0000-0000-0000000000e1', 'business');
 select testy.rovno('starter', (select tarif from public.platby_nastaveni where service_id = 'e0000000-0000-0000-0000-0000000000e1'), '6 před úhradou doplatku tarif beze změny');
 select testy.rovno(false, public.has_entitlement('e0000000-0000-0000-0000-0000000000e1', 'tym'), '6 před úhradou bez Business funkcí');
