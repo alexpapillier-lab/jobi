@@ -1,5 +1,7 @@
 # TODO – seřazeno podle priority a složitosti
 
+Dlouhodobý backlog (Jobi Web Pro, Team, Marketing, AI, Loyalty, Display, integrace) je v [BACKLOG_ROZVOJE.md](BACKLOG_ROZVOJE.md) – odloženo na dobu po stabilizaci produkce a první propagaci.
+
 ---
 
 ## 🔴 Jen pro majitele – tohle za tebe nikdo neudělá (6. 9. 2026)

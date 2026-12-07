@@ -1,0 +1,101 @@
+/* Detailní porovnání tarifů (#cenik). HTML generuje scripts/web/porovnani.ts.
+   Stavy nejsou jen barvou: v ceně = fajfka, doplněk = „+“ a cena, není = pomlčka. */
+
+.pt { --pt-top: var(--nav-h, 76px); --pt-rec: #F3FBFF; --pt-rec-line: rgba(46, 200, 255, .45); margin-top: 8px; }
+
+/* Ovládání: filtr, legenda, (mobil) výběr dvou tarifů */
+.pt-ovl { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; margin-bottom: 20px; }
+.pt-filtr { border: 0; padding: 0; margin: 0; }
+.pt-legenda { display: flex; flex-wrap: wrap; gap: 8px 20px; list-style: none; margin: 0; padding: 0; font-size: 14px; line-height: 20px; color: var(--c-text-2); }
+.pt-legenda li { display: inline-flex; align-items: center; gap: 8px; }
+.pt-par { display: none; align-items: center; gap: 8px; font-size: 14px; }
+.pt-par .mono { font-size: 12px; color: var(--c-text-3); text-transform: uppercase; letter-spacing: .04em; }
+.pt-par select { font: 600 15px/20px inherit; padding: 8px 30px 8px 12px; border: 1px solid var(--c-line-strong); border-radius: var(--radius-control, 10px); background: #fff; color: var(--c-text); }
+
+/* Tabulka */
+.pt-tab { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; background: #fff; border: 1px solid var(--c-line); border-radius: 20px; box-shadow: var(--shadow-card); }
+.pt-col-f { width: 40%; }
+@media (min-width: 761px) { .pt-tab col:not(.pt-col-f) { width: 20%; } }
+.pt-tab th, .pt-tab td { padding: 16px 20px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--c-line); }
+.pt-tab td, .pt-tab thead th + th { border-left: 1px solid var(--c-line); }
+.pt-tab td { text-align: center; font-variant-numeric: tabular-nums; }
+
+/* Záhlaví tarifů: drží se nahoře pod lištou webu */
+.pt-tab thead th { position: sticky; top: var(--pt-top); z-index: 3; background: #fff; padding: 30px 16px 14px; text-align: center; vertical-align: top; border-bottom: 1px solid var(--c-line-strong); }
+.pt-tab thead th:first-child { border-top-left-radius: 20px; }
+.pt-tab thead th:last-child { border-top-right-radius: 20px; }
+.pt-nazev { display: block; font-size: 20px; line-height: 26px; font-weight: 600; color: var(--c-text); }
+.pt-cena { display: block; margin-top: 4px; font-size: 24px; line-height: 30px; font-weight: 600; letter-spacing: -.02em; color: var(--c-text); font-variant-numeric: tabular-nums; }
+.pt-cena small { font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--c-text-3); }
+.pt-pro { display: block; min-height: 36px; margin-top: 4px; font-size: 13px; line-height: 18px; font-weight: 400; color: var(--c-text-3); }
+.pt-badge { position: absolute; top: 7px; left: 50%; transform: translateX(-50%); white-space: nowrap; display: inline-block; padding: 2px 10px; border-radius: 999px; background: var(--c-brand); color: var(--c-on-brand); font: 600 11px/18px var(--font-mono, monospace); letter-spacing: .04em; text-transform: uppercase; }
+
+/* Doporučený Business: jemně podbarvený celý sloupec */
+.pt-tab .pt-rec { background-color: var(--pt-rec); }
+.pt-tab thead .pt-rec { background: linear-gradient(180deg, #E3F6FF, #F3FBFF); box-shadow: inset 0 3px 0 var(--c-brand); }
+.pt-tab td.pt-rec, .pt-tab thead th.pt-rec { border-left-color: var(--pt-rec-line); }
+.pt-tab td.pt-rec + td, .pt-tab thead th.pt-rec + th { border-left-color: var(--pt-rec-line); }
+
+/* Skupiny */
+.pt-sk-h th { padding: 28px 20px 10px; background: #fff; border-bottom: 1px solid var(--c-line); font: 600 12px/16px var(--font-mono, monospace); letter-spacing: .06em; text-transform: uppercase; color: var(--c-accent-text); }
+.pt-sk:first-of-type .pt-sk-h th { padding-top: 20px; }
+
+/* Název funkce a vysvětlení */
+.pt-f { font-weight: 400; }
+.pt-fn { display: block; font-size: 16px; line-height: 24px; color: var(--c-text); }
+.pt-hint { display: block; margin-top: 4px; font-size: 13.5px; line-height: 20px; color: var(--c-text-3); }
+.pt-hint .link { white-space: nowrap; }
+
+/* Stavy */
+.pt-ano { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #E3F6EA; vertical-align: middle; }
+.pt-ano svg { width: 16px; height: 16px; fill: none; stroke: #18794E; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.pt-ne { display: inline-block; font-size: 20px; line-height: 26px; color: var(--c-text-3); }
+.pt-txt { font-size: 16px; line-height: 24px; font-weight: 600; color: var(--c-text); }
+.pt-dopl { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border: 1px dashed #B26A00; border-radius: 999px; background: #FFF6E5; font-size: 14px; line-height: 20px; color: #6B3E00; white-space: nowrap; }
+.pt-dopl b { font-weight: 600; }
+.pt-plus { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #B26A00; color: #fff; font: 700 14px/1 var(--font-sans, inherit); }
+.pt-legenda .pt-dopl { padding: 3px; }
+.pt-tab td small { display: block; margin-top: 4px; font-size: 12.5px; line-height: 17px; color: var(--c-text-3); }
+
+.pt-tab tbody:last-of-type tr:last-child > * { border-bottom: 0; }
+.pt-tab tbody:last-of-type tr:last-child > th { border-bottom-left-radius: 20px; }
+.pt-tab tbody:last-of-type tr:last-child > td:last-child { border-bottom-right-radius: 20px; }
+.pt-pozn { margin-top: 16px; font-size: 14px; line-height: 22px; color: var(--c-text-3); }
+
+/* Jen rozdíly */
+.pt:has(#pt-roz:checked) [data-stejne] { display: none; }
+
+/* Mobil: porovnání dvou vybraných tarifů (výběr nastaví porovnani.js; bez JS zůstanou tři sloupce) */
+@media (max-width: 760px) {
+  .pt { --pt-top: var(--nav-h, 64px); }
+  .pt-ovl { flex-direction: column; align-items: stretch; }
+  .pt-filtr .seg-toggle { width: 100%; }
+  .pt[data-par] .pt-par { display: flex; }
+  .pt-tab { border-radius: 14px; }
+  .pt-tab col { width: auto; }
+  .pt-tab thead th { width: 18%; }
+  .pt-tab thead th.pt-f { width: 46%; }
+  .pt[data-par] .pt-tab thead th { width: 25%; }
+  .pt[data-par] .pt-tab thead th.pt-f { width: 50%; }
+  .pt-legenda { gap: 6px 14px; font-size: 13px; }
+  .pt-tab th, .pt-tab td { padding: 12px 10px; }
+  .pt-tab thead th { padding: 12px 6px 10px; }
+  .pt-tab thead th:first-child { border-top-left-radius: 14px; }
+  .pt-tab thead th:last-child { border-top-right-radius: 14px; }
+  .pt-nazev { font-size: 14.5px; line-height: 20px; letter-spacing: -.01em; }
+  .pt-cena { font-size: 16px; line-height: 22px; white-space: nowrap; }
+  .pt-cena small { display: block; font-size: 12px; }
+  .pt-pro, .pt-badge { display: none; }
+  .pt-fn { font-size: 14.5px; line-height: 21px; }
+  .pt-hint { font-size: 12.5px; line-height: 18px; }
+  .pt-txt { font-size: 14px; }
+  .pt-dopl { flex-direction: column; gap: 2px; padding: 4px 6px; border-radius: 10px; white-space: normal; font-size: 13px; max-width: 100%; box-sizing: border-box; }
+  .pt-mes { display: block; font-size: 11.5px; }
+  .pt-sk-h th { padding: 22px 10px 8px; }
+  .pt[data-par]:not([data-par~="starter"]) [data-tarif="starter"],
+  .pt[data-par]:not([data-par~="business"]) [data-tarif="business"],
+  .pt[data-par]:not([data-par~="enterprise"]) [data-tarif="enterprise"] { display: none; }
+  /* Rozdíly mezi dvěma vybranými tarify spočítá porovnani.js */
+  .pt[data-par]:has(#pt-roz:checked) [data-stejne] { display: revert; }
+  .pt[data-par]:has(#pt-roz:checked) [data-stejne-par] { display: none; }
+}
