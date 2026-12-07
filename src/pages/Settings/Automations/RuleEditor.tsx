@@ -18,7 +18,7 @@ import {
   type AutomationRule,
   type TriggerType,
 } from "../../../lib/automations";
-import { rozborSms, hlaskaPrilisDlouha, useNazevServisuProSms } from "../../../lib/smsNahled";
+import { rozborSms, hlaskaPrilisDlouha, useNazevServisuProSms, DOVETEK_STOP } from "../../../lib/smsNahled";
 import {
   SAMPLE_VARS,
   SMS_SINGLE_LIMIT,
@@ -171,7 +171,7 @@ export function TemplateArea({
             ? `Bez diakritiky: ${SMS_SINGLE_LIMIT} znaků na SMS (znaky jako € [ ] { } ~ se počítají dvakrát).`
             : `Obsahuje znaky mimo GSM (např. emoji): jen ${SMS_UNICODE_LIMIT} znaků na SMS.`}
           {dalsi.doplnenaIdentifikace && ` Na začátek se doplní „${podpis}:“, protože text servis nepodepisuje.`}
-          {prvni.doplnenoOdhlaseni && " První zpráva zákazníkovi končí „Odhlaseni SMS: odpovezte STOP.“"}
+          {prvni.doplnenoOdhlaseni && ` První zpráva zákazníkovi končí „${DOVETEK_STOP}“`}
           {" Počty už to zahrnují (se vzorovými údaji)."}
           {prvni.prilisDlouha && <div style={{ fontWeight: 700 }}>{hlaskaPrilisDlouha(prvni)} Taková SMS se neodešle.</div>}
         </div>

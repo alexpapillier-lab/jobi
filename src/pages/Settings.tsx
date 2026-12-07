@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect, useRef, useCallback, type ChangeEvent, type ReactNode } from "react";
+import { SouhlasyPriPrijmuSection } from "./Settings/SouhlasyPriPrijmuSection";
 import { Button, Segmented, Input, MenuItem, SettingRow, SettingRows, UnsavedBar, useSavedHint } from "../components/ui";
 import { SearchIcon, CheckIcon, ChevronDownIcon } from "../components/icons";
 import { UnsavedGuardProvider, type UnsavedHandle } from "./Settings/hooks/useUnsavedGuard";
@@ -2821,6 +2822,9 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
             />
           </SettingRows>
         </Card>
+      )}
+      {section.subsection === "orders_required_fields" && isAdmin && (
+        <SouhlasyPriPrijmuSection activeServiceId={activeServiceId} />
       )}
 
       {/* DOKUMENTY A TISK - ŠABLONY (jen web, editor JobiDocs v prohlížeči) */}

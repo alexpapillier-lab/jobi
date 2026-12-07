@@ -9,6 +9,7 @@
  * (jen se skrývá), takže rozepsané údaje přežijí zavření.
  */
 import type React from "react";
+import { useEffect, useState } from "react";
 import { VyberFirmy } from "../../components/orders/VyberFirmy";
 import type { Firma } from "../../lib/firmy";
 import { createPortal } from "react-dom";
@@ -37,6 +38,8 @@ import { border, borderError, card, fieldLabel, fieldHint, fieldMuted, subHeadin
 import { NovaZakazkaZarizeni } from "./NovaZakazkaZarizeni";
 import { useNazevServisuProSms } from "../../lib/smsNahled";
 import { DRUHY_SOUHLASU, zneniSouhlasu } from "../../../supabase/functions/_shared/smsSouhlas";
+import { loadServiceConfig } from "../../lib/serviceSettingsSync";
+import { souhlasyPredvyplnit, vsechnySouhlasy } from "../../lib/souhlasyPriPrijmu";
 
 type Props = {
   isNewOpen: boolean;
@@ -186,6 +189,23 @@ export function NovaZakazkaPanel({
   skryteSekce,
 }: Props) {
   const nazevSms = useNazevServisuProSms(activeServiceId);
+
+  /* Servis si v Nastavení může zapnout předvyplněné souhlasy při příjmu
+     (config.souhlasyPriPrijmuZaskrtnute). Vyplní se jednou, dokud na ně
+     obsluha nesáhne – odškrtnuté zůstanou odškrtnuté. */
+  const [predvyplnit, setPredvyplnit] = useState(false);
+  useEffect(() => {
+    if (!isNewOpen || !activeServiceId) return;
+    let zruseno = false;
+    void loadServiceConfig(activeServiceId).then((c) => { if (!zruseno) setPredvyplnit(souhlasyPredvyplnit(c)); });
+    return () => { zruseno = true; };
+  }, [isNewOpen, activeServiceId]);
+  const telefonVyplnen = !!newDraft.customerPhone.trim();
+  const souhlasyNedotcene = newDraft.smsSouhlasy === undefined;
+  useEffect(() => {
+    if (!predvyplnit || !telefonVyplnen || !souhlasyNedotcene) return;
+    setNewDraft((p) => (p.smsSouhlasy === undefined ? { ...p, smsSouhlasy: vsechnySouhlasy(nazevSms ?? "") } : p));
+  }, [predvyplnit, telefonVyplnen, souhlasyNedotcene, nazevSms, setNewDraft]);
   return createPortal(
     <>
   <div
@@ -412,11 +432,16 @@ export function NovaZakazkaPanel({
             />
             {showError("customerPhone") && <div style={fieldHint}>{errors.customerPhone}</div>}
 
-            {/* Souhlasy se SMS při příjmu – dobrovolné, nic předem zaškrtnuté.
-                Uloží se po založení zakázky (doklad = zakázka). */}
+            {/* Souhlasy se SMS při příjmu. Výchozí stav: nic předem zaškrtnuté;
+                servis si může zapnout předvyplnění (Nastavení → Zakázky →
+                Povinná pole). Uloží se po založení zakázky (doklad = zakázka). */}
             {newDraft.customerPhone.trim() && (
               <div style={{ marginTop: 8, fontSize: 12 }} data-tour="nova-sms-souhlasy">
-                <div style={{ ...fieldMuted, marginBottom: 4 }}>Zákazník souhlasí (nepovinné, zaškrtněte jen na jeho výslovný pokyn):</div>
+                <div style={{ ...fieldMuted, marginBottom: 4 }}>
+                  {predvyplnit
+                    ? "Zákazník souhlasí (předvyplněno podle nastavení servisu – odškrtněte, s čím zákazník nesouhlasí):"
+                    : "Zákazník souhlasí (nepovinné, zaškrtněte jen na jeho výslovný pokyn):"}
+                </div>
                 {DRUHY_SOUHLASU.map((druh) => {
                   const zneni = zneniSouhlasu(druh, nazevSms ?? "");
                   return (

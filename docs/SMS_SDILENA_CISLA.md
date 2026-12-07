@@ -165,7 +165,7 @@ Volitelně (změna konfigurace Twilia, jen se schválením): k URL webhooku při
   Název uprostřed věty podpis není → doplní se „Název: “ na začátek.
 - **STOP:** první odchozí zpráva servisu danému telefonu musí obsahovat pokyn k odhlášení
   (STOP jako slovo + „odhlášení“/„nechcete“… ve stejné větě). Jinak se doplní
-  „Odhlaseni SMS: odpovezte STOP.“
+  „Pro odhlaseni odpovezte STOP.“
 - **Délka:** nic se nezkracuje. Nad 1 600 znaků (po doplnění) se zpráva neodešle;
   chat a editor automatizací to ukážou předem a odeslání zablokují.
 - **Segmenty:** z výsledného textu – GSM-7 160/153, rozšířené znaky (€ [ ] { } ~ …) po dvou

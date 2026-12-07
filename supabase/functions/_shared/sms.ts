@@ -81,7 +81,8 @@ export function textProSms(text: string): string {
  * musí upravit (`rozborSms().prilisDlouha`). Segmenty se počítají z textu,
  * který skutečně odejde, včetně doplněné identifikace a dovětku.
  */
-export const DOVETEK_STOP = "Odhlaseni SMS: odpovezte STOP.";
+/** Odchází bez diakritiky (GSM-7, levnější segmenty) jako celý text SMS. */
+export const DOVETEK_STOP = "Pro odhlaseni odpovezte STOP.";
 
 function proPorovnani(t: string): string {
   return textProSms(t).toLowerCase().replace(/\s+/g, " ").trim();
