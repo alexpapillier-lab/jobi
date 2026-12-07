@@ -25,3 +25,25 @@ describe("faktury v přehledu", () => {
     expect(s).toEqual({ vystaveno: 1980, uhrazeno: 1390, zbyva: 590, poSplatnosti: 590, poSplatnostiPocet: 1, opravy: -200 });
   });
 });
+
+describe("zdroje příjmů", () => {
+  it("odděluje zdroje, vynechá interní servisy, storna a zrcadlové řádky; provize zvlášť", async () => {
+    const { spocitejZdroje } = await import("./zdrojePrijmu");
+    const z = spocitejZdroje("2026-01-01", new Set(["int"]),
+      [
+        { faktura_id: "a", druh: "predplatne", castka: 990, jobi_faktury: { stav: "zaplacena", service_id: "s" } },
+        { faktura_id: "a", druh: "jednorazova", castka: 500, jobi_faktury: { stav: "zaplacena", service_id: "s" } },
+        { faktura_id: "b", druh: "predplatne", castka: 990, jobi_faktury: { stav: "stornovana", service_id: "s" } },
+        { faktura_id: "c", druh: "predplatne", castka: 990, jobi_faktury: { stav: "odeslana", service_id: "int" } },
+        { faktura_id: "d", druh: "oprava", castka: -200, jobi_faktury: { stav: "vystavena", service_id: "s" } },
+      ],
+      [{ service_id: "s", castka: 400, poznamka: null }, { service_id: "s", castka: 0, poznamka: "Faktura 2026001" }, { service_id: "int", castka: 400, poznamka: null }],
+      [{ service_id: "s", mnozstvi: 2, cena_jednotkova: 150 }],
+      [{ service_id: "int", soucet_provize: 1000, vyplaceno_at: "2026-05-01" }, { service_id: "s", soucet_provize: 50, vyplaceno_at: null }],
+    );
+    expect(z.faktury).toEqual({ predplatne: 990, jednorazove: 500, opravy: -200, pocetFaktur: 2 });
+    expect(z.evidence).toEqual({ castka: 400, pocet: 1 });
+    expect(z.cekaNaFakturu).toEqual({ castka: 300, pocet: 1 });
+    expect(z.provize).toEqual({ vzniklo: 1050, vyplaceno: 1000, vyuctovani: 2, zInternich: 1000, servisu: 2 });
+  });
+});
