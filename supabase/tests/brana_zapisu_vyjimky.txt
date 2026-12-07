@@ -32,3 +32,6 @@ chat_reads                  # přečtení chatu – jen čtení
 sms_rezervace               # rezervace SMS kvóty – jen edge funkce
 naroky_prevody              # převody ručních nároků – Owner panel
 uloziste_spotreba           # denní měření úložiště – cron
+sms_vazby                   # SMS vazby číslo+telefon – jen server, i u zamčeného servisu
+sms_neprirazene             # zadržené příchozí SMS – jen server / Owner panel
+sms_kolize                  # kolize SMS – jen server / Owner panel
