@@ -4,7 +4,8 @@ import { nactiServiceConfig } from "../lib/serviceSettingsSync";
 import { normalizujOdmeny } from "../lib/odmeny";
 import { SearchIcon, XIcon } from "./icons";
 import { MIN_DELKA_DOTAZU, hledejVPruvodcich, type Pruvodce, type StavPruvodcu } from "../lib/pruvodci";
-import { dokumentyZIndexu, hledej, pripravIndex, type PripravenyIndex } from "../lib/napovedaHledani";
+import { clankyKObrazovce, dokumentyZIndexu, hledej, pripravIndex, type DokumentNapovedy, type PripravenyIndex } from "../lib/napovedaHledani";
+import { NAPOVEDA_WEB } from "../lib/napovedaOdkazy";
 import { otevriVProhlizeci } from "../lib/platform";
 
 import { textChyby } from "../utils/errorNormalizer";
@@ -39,14 +40,16 @@ const KLIC_NENASTAVENO = "jobsheet_napoveda_agent_vypnuty";
  * Index je přibalený v aplikaci, takže hledání funguje i offline; samotný
  * návod se otevře v prohlížeči na appjobi.com a potřebuje internet.
  */
-const NAPOVEDA_WEB = "https://appjobi.com";
-let indexClanku: Promise<PripravenyIndex> | null = null;
+type ClanekIndexu = DokumentNapovedy & { obrazovky?: string[] };
+type NactenyIndex = { index: PripravenyIndex; clanky: ClanekIndexu[] };
+let indexClanku: Promise<NactenyIndex> | null = null;
 /** Index se načte až s prvním otevřením panelu (samostatný chunk, ne v úvodním načtení aplikace). */
-function nactiIndexClanku(): Promise<PripravenyIndex> {
+function nactiIndexClanku(): Promise<NactenyIndex> {
   indexClanku ??= import("../../web/napoveda/index.json").then((m) => {
     const d = (m.default ?? m) as unknown as Parameters<typeof dokumentyZIndexu>[0] & { synonyma?: Array<[string, string[]]> };
     // Průvodce panel hledá sám (umí skočit na krok), z indexu bere jen články.
-    return pripravIndex(dokumentyZIndexu({ clanky: d.clanky }), d.synonyma ?? []);
+    const clanky = dokumentyZIndexu({ clanky: d.clanky }) as ClanekIndexu[];
+    return { index: pripravIndex(clanky, d.synonyma ?? []), clanky };
   });
   return indexClanku;
 }
@@ -109,14 +112,16 @@ export function NapovedaPanel({
   const [dotaz, setDotaz] = useState("");
   const hleda = dotaz.trim().length >= MIN_DELKA_DOTAZU;
   const vysledky = useMemo(() => (hleda ? hledejVPruvodcich(stav.dostupne, dotaz) : []), [hleda, stav.dostupne, dotaz]);
-  const [idxClanku, setIdxClanku] = useState<PripravenyIndex | null>(null);
+  const [idxClanku, setIdxClanku] = useState<NactenyIndex | null>(null);
   useEffect(() => {
     if (!open || idxClanku) return;
     let zruseno = false;
     nactiIndexClanku().then((i) => { if (!zruseno) setIdxClanku(i); }, () => {});
     return () => { zruseno = true; };
   }, [open, idxClanku]);
-  const clanky = useMemo(() => (hleda && idxClanku ? hledej(idxClanku, dotaz, 5) : []), [hleda, dotaz, idxClanku]);
+  const clanky = useMemo(() => (hleda && idxClanku ? hledej(idxClanku.index, dotaz, 5) : []), [hleda, dotaz, idxClanku]);
+  const clankyMista = useMemo(() => (idxClanku ? clankyKObrazovce(idxClanku.clanky, page, subsection) : []), [idxClanku, page, subsection]);
+  const otevriClanek = (d: DokumentNapovedy, kotva?: string) => void otevriVProhlizeci(`${NAPOVEDA_WEB}${d.url ?? `/napoveda/${d.id}`}${kotva ? `#${kotva}` : ""}`);
   const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine !== false);
   useEffect(() => {
     const zmena = () => setOnline(navigator.onLine !== false);
@@ -319,7 +324,7 @@ export function NapovedaPanel({
             type="button"
             style={tlacitko}
             title={v.dokument.shrnuti}
-            onClick={() => void otevriVProhlizeci(`${NAPOVEDA_WEB}${v.dokument.url ?? `/napoveda/${v.dokument.id}`}${v.sekce ? `#${v.sekce.id}` : ""}`)}
+            onClick={() => otevriClanek(v.dokument, v.sekce?.id)}
           >
             <span style={{ minWidth: 0 }}>
               <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -333,10 +338,19 @@ export function NapovedaPanel({
         {!hleda && pruvodciMista.map((p, i) => (
           <button key={p.id} type="button" style={tlacitko} onClick={() => { onClose(); onSpustitPruvodce(p.id); }} title={p.popis}>
             <span>
-              {i === 0 && <span style={{ display: "block", fontSize: 11, color: "var(--muted)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em" }}>{pruvodciMista.length > 1 ? "Návody k této stránce" : "Průvodce touto stránkou"}</span>}
+              {i === 0 && <span style={{ display: "block", fontSize: 11, color: "var(--muted)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em" }}>{pruvodciMista.length > 1 ? "Průvodci k této stránce" : "Průvodce touto stránkou"}</span>}
               {p.nazev}
             </span>
             <span style={{ color: "var(--accent)" }}>Spustit ›</span>
+          </button>
+        ))}
+        {!hleda && clankyMista.map((c, i) => (
+          <button key={`misto:${c.id}`} type="button" style={tlacitko} title={c.shrnuti} onClick={() => otevriClanek(c)}>
+            <span style={{ minWidth: 0 }}>
+              {i === 0 && <span style={{ display: "block", fontSize: 11, color: "var(--muted)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em" }}>Návody k této obrazovce{!online && " – po připojení"}</span>}
+              <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.nazev}</span>
+            </span>
+            <span style={{ color: "var(--accent)", flex: "0 0 auto" }}>Otevřít ↗</span>
           </button>
         ))}
         {!hleda && novinky.slice(0, 3).map((p) => (
