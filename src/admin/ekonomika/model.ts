@@ -201,6 +201,19 @@ export function souhrnNakladu(naklady: readonly Naklad[], pravidelne: ReadonlyMa
   return s;
 }
 
+/**
+ * Je výsledek období jen předběžný? Ano, když je evidence nákladů neúplná, období ještě
+ * neskončilo, nebo v něm čekají očekávané (nepotvrzené) náklady. Předběžný výsledek se
+ * ukazuje jako „předběžný“ a marže v procentech se nezobrazuje – jinak by chybějící
+ * náklady vypadaly jako potvrzená vysoká marže.
+ */
+export function uplnostVysledku(n: SouhrnNakladu, o: Obdobi, dnes: Date): { predbezny: boolean; duvody: string[] } {
+  const duvody = [...n.neuplnost];
+  if (o.do >= mesicDnes(dnes)) duvody.push("Období ještě probíhá – část nákladů přijde až na konci měsíce.");
+  if (n.ocekavano > 0 || n.ocekavanychBezCastky > 0) duvody.push(`Očekávané nepotvrzené náklady${n.ocekavano > 0 ? ` (≈ ${Math.round(n.ocekavano).toLocaleString("cs-CZ")} Kč)` : ""} ve výsledku nejsou.`);
+  return { predbezny: duvody.length > 0, duvody: [...new Set(duvody)] };
+}
+
 /** Manažerské náklady po měsících (doložené / očekávané) – trend. */
 export function nakladyPoMesicich(naklady: readonly Naklad[], mesice: readonly Mesic[]): { mesic: Mesic; evidovano: number; ocekavano: number; poKategoriich: Map<string, number> }[] {
   const idx = new Map(mesice.map((m, i) => [m, i]));
@@ -485,6 +498,9 @@ export type Ziskovost = {
   spotreba: Spotreba | null; smsVyuziti: number | null; slozeniOdhadem: boolean;
 };
 
+/** Servis s vysokou spotřebou: přes SMS kvótu, nebo odhad přímých nákladů nad 30 % příjmů. */
+export const vysokaSpotreba = (r: Ziskovost) => (r.smsVyuziti !== null && r.smsVyuziti > 1) || (r.prijmy > 0 && r.primeOdhad.celkem / r.prijmy > 0.3);
+
 export function sestavZiskovost(a: {
   servisy: readonly ServisEkonomiky[]; povinnosti: readonly Povinnost[]; jednorazove: readonly JednorazovaPolozka[];
   vyuctovani: readonly Vyuctovani[]; naklady: readonly Naklad[]; spotreba: readonly Spotreba[]; sazby: readonly Sazba[]; o: Obdobi;
@@ -568,6 +584,58 @@ export function pohybyMrr(snimky: readonly CenaSnimek[], mesice: readonly Mesic[
 export function bodZvratu(a: { fixniMesicne: number; arpa: number; variabilniNaServis: number }): { prispevekNaServis: number; servisu: number | null } {
   const prispevek = a.arpa - a.variabilniNaServis;
   return { prispevekNaServis: prispevek, servisu: prispevek > 0 ? Math.ceil(a.fixniMesicne / prispevek) : null };
+}
+
+/** Minimální historie pro jednotkovou ekonomiku – pod ní se číslo nezobrazí (bylo by spíš náhodou než měřením). */
+export const MIN_HISTORIE = { mesicuCac: 6, novychCac: 3, odchoduLtv: 2, mesicuNakladu: 3 } as const;
+
+export type MesicNakladu = { mesic: Mesic; evidovano: number; fixni: number; variabilni: number; marketing: number; neuplnost: string[] };
+export type JednotkovaEkonomika = {
+  zvrat: { servisu: number | null; prispevekNaServis: number; fixni: number; variabilniNaServis: number } | null;
+  zvratDuvod: string | null;
+  cac: number | null; cacDuvod: string | null;
+  ltv: number | null; ltvDuvod: string | null;
+  novych: number; odchodu: number; marketing: number; churn: number | null; marze: number | null;
+};
+
+/**
+ * CAC, LTV a bod zvratu s kontrolou dostatečnosti dat. Číslo se vrací jen tehdy, když stojí na
+ * úplné evidenci: bod zvratu = 3 ukončené měsíce s doloženými náklady bez nepotvrzených a
+ * nepřepočtených položek; CAC = 6 měsíců historie cen, marketingové náklady a aspoň 3 noví
+ * platící; LTV = 6 měsíců a aspoň 2 odchody (jinak by míra odchodu byla 0 a LTV „nekonečné“).
+ * `naklady` = ukončené měsíce od nejstaršího; `pohyby` = měsíce s dostupnou historií MRR.
+ */
+export function jednotkovaEkonomika(a: { naklady: readonly MesicNakladu[]; pohyby: readonly PohybMrr[]; arpa: number | null; platicich: number; maMarketing: boolean }): JednotkovaEkonomika {
+  const out: JednotkovaEkonomika = { zvrat: null, zvratDuvod: null, cac: null, cacDuvod: null, ltv: null, ltvDuvod: null, novych: 0, odchodu: 0, marketing: 0, churn: null, marze: null };
+  const m3 = a.naklady.slice(-MIN_HISTORIE.mesicuNakladu);
+  const neuplne3 = m3.filter((m) => m.evidovano <= 0 || m.neuplnost.length > 0);
+  const variabilniNaServis = m3.length && a.platicich ? m3.reduce((s, m) => s + m.variabilni, 0) / m3.length / a.platicich : 0;
+  if (a.arpa === null || a.platicich <= 0) out.zvratDuvod = "Žádný platící servis – není z čeho počítat příspěvek.";
+  else if (m3.length < MIN_HISTORIE.mesicuNakladu) out.zvratDuvod = `Potřeba ${MIN_HISTORIE.mesicuNakladu} ukončené měsíce nákladů.`;
+  else if (neuplne3.length) out.zvratDuvod = `Náklady nejsou úplné (${neuplne3.map((m) => nazevMesice(m.mesic, true)).join(", ")}) – bod zvratu by vyšel příliš nízko.`;
+  else {
+    const fixni = m3.reduce((s, m) => s + m.fixni, 0) / m3.length;
+    const b = bodZvratu({ fixniMesicne: fixni, arpa: a.arpa, variabilniNaServis });
+    out.zvrat = { ...b, fixni, variabilniNaServis };
+  }
+  out.marze = a.arpa && a.platicich ? (a.arpa - variabilniNaServis) / a.arpa : null;
+  const p6 = a.pohyby.slice(-MIN_HISTORIE.mesicuCac);
+  const n6 = a.naklady.filter((m) => p6.some((p) => p.mesic === m.mesic));
+  out.novych = p6.reduce((s, p) => s + p.novychServisu, 0);
+  out.odchodu = p6.reduce((s, p) => s + p.ukoncenych, 0);
+  out.marketing = n6.reduce((s, m) => s + m.marketing, 0);
+  const zaklad = p6.reduce((s, p) => s + Math.max(1, p.platicich), 0);
+  out.churn = p6.length ? out.odchodu / zaklad : null;
+  if (p6.length < MIN_HISTORIE.mesicuCac) { out.cacDuvod = out.ltvDuvod = `Potřeba aspoň ${MIN_HISTORIE.mesicuCac} měsíců historie cen (teď ${p6.length}).`; return out; }
+  if (!a.maMarketing) out.cacDuvod = "Chybí kategorie nákladů Marketing.";
+  else if (n6.length < MIN_HISTORIE.mesicuCac || n6.some((m) => m.evidovano <= 0)) out.cacDuvod = "Náklady za posledních 6 měsíců nejsou úplné.";
+  else if (out.marketing <= 0) out.cacDuvod = "Za 6 měsíců žádný marketingový náklad – CAC by byl zavádějící nula.";
+  else if (out.novych < MIN_HISTORIE.novychCac) out.cacDuvod = `Jen ${out.novych} ${out.novych === 1 ? "nový platící servis" : "nových platících servisů"} za 6 měsíců (potřeba ${MIN_HISTORIE.novychCac}).`;
+  else out.cac = out.marketing / out.novych;
+  if (out.odchodu < MIN_HISTORIE.odchoduLtv) out.ltvDuvod = `Jen ${out.odchodu} ${out.odchodu === 1 ? "odchod" : "odchodů"} za 6 měsíců (potřeba ${MIN_HISTORIE.odchoduLtv}) – míra odchodu nejde spolehlivě odhadnout.`;
+  else if (out.marze === null || out.marze <= 0) out.ltvDuvod = "Příspěvková marže není kladná.";
+  else out.ltv = (a.arpa! * out.marze) / out.churn!;
+  return out;
 }
 
 export function scenar(a: { servisu: number; prumernaCena: number; variabilniNaServis: number; fixniMesicne: number }): { mrr: number; naklady: number; vysledek: number; marze: number | null; arr: number } {

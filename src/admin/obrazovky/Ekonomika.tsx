@@ -30,7 +30,8 @@ export function Ekonomika({ data, souhrny, cesta }: { data: AdminData; souhrny: 
   const par = cesta.parametry ?? {};
   const zalozka: Zalozka = POHLEDY.some((p) => p.id === par.z) ? (par.z as Zalozka) : "prehled";
   const dnes = useMemo(() => data.nacteno ?? new Date(), [data.nacteno]);
-  const o = useMemo(() => obdobiZParametru(par, dnes), [par.o, par.k, par.od, par.do, dnes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { o: pO, k: pK, od: pOd, do: pDo } = par;
+  const o = useMemo(() => obdobiZParametru({ o: pO, k: pK, od: pOd, do: pDo }, dnes), [pO, pK, pOd, pDo, dnes]);
   const pred = useMemo(() => predchoziObdobi(o), [o]);
   const stav = useEkonomikaObdobi(data, o, pred);
   const kPotvrzeni = useMemo(() => {

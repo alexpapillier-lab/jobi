@@ -10,7 +10,8 @@ import type { AdminData } from "../data";
 import type { Ukol } from "../prehled";
 import { kc } from "../format";
 import { czk, mesicZIso, prekroceniRozpoctu, type Kategorie, type Naklad } from "./model";
-import { demoEkonomika, nakladZRadku } from "./data";
+import { nakladZRadku } from "./data";
+import { demoEkonomika } from "./demo";
 
 type R = Record<string, unknown>;
 type Dotaz = { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any

@@ -13,8 +13,7 @@ import {
   mesiceObdobi, nakladyPoMesicich, pohybyMrr, sestavPrehled, sestavZiskovost, souhrnNakladu, souhrnProvizi, vyhledPravidelnych,
   type Mesic, type Obdobi, type Pravidelny, type Prehled, type SouhrnNakladu,
 } from "./model";
-import type { BodToku } from "./prvky";
-import { mesiceGrafu } from "./prvky";
+import { mesiceGrafu, type BodToku } from "./formatEk";
 
 export type Pohled = "penezni" | "manazersky";
 const mesicDnes = (d: Date): Mesic => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -110,3 +109,14 @@ export function useEkonomikaObdobi(d: AdminData, o: Obdobi, pred: Obdobi) {
 }
 
 export { servisyEkonomiky, sestavZiskovost, pohybyMrr, vyhledPravidelnych };
+
+/** Ziskovost servisů za období (manažersky, do dneška). */
+export function useZiskovost(data: AdminData, o: Obdobi, stav: ReturnType<typeof useEkonomikaObdobi>) {
+  const { fin, ek, spot, dnes } = stav;
+  return useMemo(() => {
+    if (!fin.data || !ek.data || !spot.data) return null;
+    const oMan = doDneska(o, dnes);
+    const povinnosti = sestavPovinnosti(fin.data, mesiceObdobi(oMan), dnes);
+    return sestavZiskovost({ servisy: servisyEkonomiky(data, ek.data, oMan), povinnosti, jednorazove: ek.data.jednorazove, vyuctovani: ek.data.vyuctovani, naklady: ek.data.naklady, spotreba: spot.data, sazby: ek.data.sazby, o: oMan });
+  }, [fin.data, ek.data, spot.data, data, o, dnes]);
+}

@@ -5,10 +5,10 @@ import { cislo, kc } from "../format";
 import { sestavHash } from "../smerovani";
 import { Skelet } from "../ui";
 import { posunMesic } from "../finance/model";
-import { popisSlozeni, predchoziObdobi, type Obdobi } from "./model";
-import { useEkonomikaObdobi } from "./vypocet";
-import { useZiskovost, vysokaSpotreba } from "./Ziskovost";
-import { Info, kcPresne, procento } from "./prvky";
+import { popisSlozeni, predchoziObdobi, vysokaSpotreba, type Obdobi } from "./model";
+import { useEkonomikaObdobi, useZiskovost } from "./vypocet";
+import { Info } from "./prvky";
+import { kcPresne, procento } from "./formatEk";
 import "./ekonomika.css";
 
 export function EkonomikaServisu({ id, data }: { id: string; data: AdminData }) {

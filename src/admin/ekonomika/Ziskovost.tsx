@@ -4,26 +4,15 @@ import type { AdminData } from "../data";
 import { cislo, kc } from "../format";
 import { nastavParametry, sestavHash, type Cesta } from "../smerovani";
 import { Skelet } from "../ui";
-import { sestavPovinnosti } from "../finance/model";
-import { mesiceObdobi, popisSlozeni, type Obdobi, type Ziskovost as RadekZ } from "./model";
-import { servisyEkonomiky, sestavZiskovost, doDneska, type useEkonomikaObdobi } from "./vypocet";
-import { Hero, Info, kcPresne, procento } from "./prvky";
+import { mesiceObdobi, popisSlozeni, souhrnNakladu, uplnostVysledku, vysokaSpotreba, type Obdobi, type Ziskovost as RadekZ } from "./model";
+import { doDneska, useZiskovost, type useEkonomikaObdobi } from "./vypocet";
+import { Hero, Info } from "./prvky";
+import { kcPresne, procento } from "./formatEk";
 
 type Stav = ReturnType<typeof useEkonomikaObdobi>;
 const FILTRY = [{ id: "vse", nazev: "Platící" }, { id: "ztrata", nazev: "Ztrátové" }, { id: "spotreba", nazev: "Vysoká spotřeba" }, { id: "interni", nazev: "Interní" }, { id: "vsechny", nazev: "Všechny" }] as const;
 const RAZENI = { nazev: (r: RadekZ) => r.nazev, prijmy: (r: RadekZ) => r.prijmy, prime: (r: RadekZ) => r.primeDolozene + r.primeOdhad.celkem, prispevek: (r: RadekZ) => r.prispevek, marze: (r: RadekZ) => r.marze ?? -Infinity, vysledek: (r: RadekZ) => r.vysledek, sms: (r: RadekZ) => r.smsVyuziti ?? -1 } as const;
 type Razeni = keyof typeof RAZENI;
-export const vysokaSpotreba = (r: RadekZ) => (r.smsVyuziti !== null && r.smsVyuziti > 1) || (r.prijmy > 0 && r.primeOdhad.celkem / r.prijmy > 0.3);
-
-export function useZiskovost(data: AdminData, o: Obdobi, stav: Stav) {
-  const { fin, ek, spot, dnes } = stav;
-  return useMemo(() => {
-    if (!fin.data || !ek.data || !spot.data) return null;
-    const oMan = doDneska(o, dnes);
-    const povinnosti = sestavPovinnosti(fin.data, mesiceObdobi(oMan), dnes);
-    return sestavZiskovost({ servisy: servisyEkonomiky(data, ek.data, oMan), povinnosti, jednorazove: ek.data.jednorazove, vyuctovani: ek.data.vyuctovani, naklady: ek.data.naklady, spotreba: spot.data, sazby: ek.data.sazby, o: oMan });
-  }, [fin.data, ek.data, spot.data, data, o, dnes]);
-}
 
 export function Ziskovost({ data, cesta, o, stav }: { data: AdminData; cesta: Cesta; o: Obdobi; stav: Stav }) {
   const par = cesta.parametry ?? {};
@@ -50,6 +39,11 @@ export function Ziskovost({ data, cesta, o, stav }: { data: AdminData; cesta: Ce
   const odhad = zaklad.reduce((s, r) => s + r.primeOdhad.celkem, 0);
   const chybiSazby = [...new Set(zaklad.flatMap((r) => r.primeOdhad.chybiSazby))];
   const odhademSlozeni = platici.some((r) => r.slozeniOdhadem);
+  const uplnost = useMemo(() => {
+    if (!stav.ek.data) return null;
+    const oMan = doDneska(o, stav.dnes);
+    return uplnostVysledku(souhrnNakladu(stav.ek.data.naklady, new Map(stav.ek.data.pravidelne.map((p) => [p.id, p])), oMan, stav.dnes), oMan, stav.dnes);
+  }, [stav.ek.data, o, stav.dnes]);
   const th = (k: Razeni, nazev: string, r = true, desk = false) => (
     <th className={r ? "r" : undefined} data-desktop={desk ? "" : undefined} aria-sort={raz === k ? (smer === 1 ? "ascending" : "descending") : undefined}>
       <button type="button" onClick={() => nastavParametry(cesta, { r: raz === k ? (sestupne ? k : `-${k}`) : k === "nazev" || k === "vysledek" || k === "marze" || k === "prispevek" ? k : `-${k}` })}>{nazev}{raz === k ? (smer === 1 ? " ↑" : " ↓") : ""}</button>
@@ -73,8 +67,9 @@ export function Ziskovost({ data, cesta, o, stav }: { data: AdminData; cesta: Ce
           pata={z ? <span>alokováno {kc(z.sdileny.alokovano)} · {z.sdileny.klic}</span> : null}
           info={<Info nadpis="Přidělení sdílených nákladů" vpravo><p>Sdílené = doložené náklady období bez přiřazeného servisu. Odhady přímých nákladů ({kc(odhad)}) se od nich nejdřív odečtou – jsou to tytéž peníze (např. faktura Twilia).</p><p>Zbytek se rozdělí rovným dílem mezi platící servisy. Je to manažerský klíč, ne přesné náklady – proto je ve sloupci zvlášť.</p></Info>} />
       </div>
-      {z && (z.sdileny.odhadyNadSdilenymi || chybiSazby.length > 0 || odhademSlozeni || z.sdileny.nepriirazeno > 0) && (
+      {z && (uplnost?.predbezny || z.sdileny.odhadyNadSdilenymi || chybiSazby.length > 0 || odhademSlozeni || z.sdileny.nepriirazeno > 0) && (
         <div className="ek-upozorneni">
+          {uplnost?.predbezny && <div data-ton="pozor"><span>Výsledky a marže servisů jsou předběžné – sdílené náklady období nejsou úplné: {uplnost.duvody[0]}</span></div>}
           {z.sdileny.odhadyNadSdilenymi && <div data-ton="pozor"><span>Odhady přímých nákladů ({kc(z.sdileny.odhadyCelkem)}) jsou vyšší než evidované sdílené náklady ({kc(z.sdileny.celkem)}). Nejspíš chybí v evidenci faktura dodavatele (Twilio), nebo jsou sazby vysoké.</span><a className="ow-btn" data-maly href={sestavHash({ sekce: "penize", cast: "ekonomika", parametry: { z: "naklady" } })}>Náklady</a></div>}
           {chybiSazby.length > 0 && <div data-ton="pozor"><span>Chybí sazba pro odhad: {chybiSazby.join(", ")}. Tyto části přímých nákladů se nepočítají.</span><a className="ow-btn" data-maly href={sestavHash({ sekce: "penize", cast: "ekonomika", parametry: { z: "naklady", n: "sazby" } })}>Sazby</a></div>}
           {odhademSlozeni && <div data-ton="klid"><span>Rozdělení příjmu na tarif a moduly je u části servisů podle dnešního složení předplatného (období začíná před historií cen, nebo se v něm cena měnila). Celkový příjem je přesný.</span></div>}

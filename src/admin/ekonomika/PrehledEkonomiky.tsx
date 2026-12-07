@@ -6,18 +6,15 @@ import { kc } from "../format";
 import { nastavParametry, sestavHash, type Cesta } from "../smerovani";
 import { posunMesic, sestavPovinnosti } from "../finance/model";
 import { Skelet } from "../ui";
-import { mesiceMezi, nazevMesice, posledniKurzy, prekroceniRozpoctu, vyhledPravidelnych, type Obdobi } from "./model";
-import { Delta, GrafToku, Hero, Info, Mini, Pruh, procento } from "./prvky";
+import { obdobiPlateb, odkazEk } from "./odkazy";
+import { mesiceMezi, nazevMesice, posledniKurzy, prekroceniRozpoctu, uplnostVysledku, vyhledPravidelnych, type Obdobi } from "./model";
+import { Delta, GrafToku, Hero, Info, Mini, Pruh } from "./prvky";
+import { procento } from "./formatEk";
 import { bodyToku, interniServisy, spocitejObdobi, type Pohled } from "./vypocet";
 import { ProvizePrijmy } from "./ProvizePrijmy";
 import type { useEkonomikaObdobi } from "./vypocet";
 
 type Stav = ReturnType<typeof useEkonomikaObdobi>;
-/** Období ve tvaru parametru obrazovky Platby. */
-export const obdobiPlateb = (o: Obdobi) => (o.od === o.do ? o.od : o.druh === "rok" ? o.od.slice(0, 4) : `${o.od}_${o.do}`);
-export const odkazEk = (z: string | null, o: Obdobi, navic: Record<string, string> = {}) =>
-  sestavHash({ sekce: "penize", cast: "ekonomika", parametry: { ...(z ? { z } : {}), ...(o.druh === "vlastni" ? { o: "vlastni", od: o.od, do: o.do } : { ...(o.druh !== "mesic" ? { o: o.druh } : {}), k: o.od }), ...navic } });
-
 export function PrehledEkonomiky({ data, souhrny, cesta, o, pred, stav }: { data: AdminData; souhrny: SouhrnServisu[]; cesta: Cesta; o: Obdobi; pred: Obdobi; stav: Stav }) {
   const par = cesta.parametry ?? {};
   const pohled: Pohled = par.p === "man" ? "manazersky" : "penezni";
@@ -48,6 +45,8 @@ export function PrehledEkonomiky({ data, souhrny, cesta, o, pred, stav }: { data
   const nazvyServisu = useMemo(() => new Map(data.servisy.map((x) => [x.service_id, x.service_name])), [data.servisy]);
   const interniSet = useMemo(() => (fin.data ? interniServisy(fin.data, data) : new Set<string>()), [fin.data, data]);
   const bezNakladu = !!v && v.naklady.neuplnost.some((t) => t.includes("prázdná"));
+  // Předběžnost výsledku: peněžní pohled podle celého období, manažerský podle uplynulé části.
+  const uplnost = v && n ? uplnostVysledku(n, pohled === "penezni" ? v.o : v.oMan, dnes) : null;
 
   // Upozornění: neúplnost nákladů, limity, nedoložené provize, pohledávky.
   const upozorneni: { ton: "pozor" | "problem" | "klid"; text: string; akce?: { text: string; href?: string; onClick?: () => void } }[] = [];
@@ -104,13 +103,16 @@ export function PrehledEkonomiky({ data, souhrny, cesta, o, pred, stav }: { data
           neni={bezNakladu ? "Neevidují se" : null}
           pata={nacitam ? <Skelet sirka={110} /> : n && n.neuplnost.length && !bezNakladu ? <span style={{ color: "var(--ow-warn)" }}>evidence neúplná</span> : <><Delta ted={p!.naklady} pred={pp!.naklady} vyssiJeLepsi={false} /><span>{oPopis} {kc(pp!.naklady)}</span></>}
           href={odkazEk("naklady", o)} />
-        <Hero nazev="Provozní výsledek" hodnota={p?.vysledek !== null && p ? kc(p.vysledek) : null} ton={p?.vysledek != null ? (p.vysledek < 0 ? "problem" : undefined) : undefined}
+        <Hero nazev={uplnost?.predbezny && p?.vysledek != null ? "Provozní výsledek · předběžný" : "Provozní výsledek"} hodnota={p?.vysledek !== null && p ? kc(p.vysledek) : null} ton={p?.vysledek != null ? (p.vysledek < 0 ? "problem" : undefined) : undefined}
           neni={nacitam ? null : p?.vysledek === null ? "Chybí náklady" : null}
-          pata={nacitam ? <Skelet sirka={110} /> : p?.vysledek !== null ? <><Delta ted={p!.vysledek} pred={pp!.vysledek} procentne={false} />{n && n.neuplnost.length ? <span style={{ color: "var(--ow-warn)" }}>z neúplných nákladů</span> : <span>příjmy − náklady</span>}</> : <span>doplňte evidenci nákladů</span>}
-          info={<Info nadpis="Provozní výsledek"><p>Příjmy minus náklady ve zvoleném pohledu. Není to zisk před zdaněním: chybí odpisy, daně a účetní časové rozlišení.</p><p>Bez jediného evidovaného nákladu se nepočítá – výsledek by byl nadsazený.</p></Info>} />
-        <Hero nazev="Provozní marže" hodnota={p ? procento(p.marze, 1) : null} ton={p?.marze != null && p.marze < 0 ? "problem" : undefined}
-          neni={nacitam ? null : p?.marze === null ? (p?.vysledek === null ? "Chybí náklady" : "Bez příjmů") : null}
-          pata={nacitam ? <Skelet sirka={110} /> : n && n.neuplnost.length && p?.marze != null ? <span style={{ color: "var(--ow-warn)" }}>z neúplných nákladů</span> : pp?.marze != null ? <span>{oPopis} {procento(pp.marze, 1)}</span> : <span>výsledek ÷ příjmy</span>} />
+          pata={nacitam ? <Skelet sirka={110} /> : p?.vysledek === null ? <span>doplňte evidenci nákladů</span>
+            : uplnost?.predbezny ? <span style={{ color: "var(--ow-warn)" }}>předběžný – {uplnost.duvody[0].replace(/\.$/, "").toLowerCase()}</span>
+            : <><Delta ted={p!.vysledek} pred={pp!.vysledek} procentne={false} /><span>příjmy − náklady</span></>}
+          info={<Info nadpis="Provozní výsledek"><p>Příjmy minus náklady ve zvoleném pohledu. Není to účetní ani daňový zisk: chybí odpisy, daně a účetní časové rozlišení.</p><p>Bez jediného evidovaného nákladu se nepočítá. Když náklady nejsou úplné (období probíhá, chybí měsíce, čekají očekávané platby nebo přepočet měny), je výsledek označený jako předběžný.</p>{uplnost?.predbezny && <ul>{uplnost.duvody.map((d) => <li key={d}>{d}</li>)}</ul>}</Info>} />
+        <Hero nazev="Provozní marže" hodnota={p && !uplnost?.predbezny ? procento(p.marze, 1) : null} ton={!uplnost?.predbezny && p?.marze != null && p.marze < 0 ? "problem" : undefined}
+          neni={nacitam ? null : p?.marze === null ? (p?.vysledek === null ? "Chybí náklady" : "Bez příjmů") : uplnost?.predbezny ? "Zatím neurčena" : null}
+          pata={nacitam ? <Skelet sirka={110} /> : uplnost?.predbezny && p?.marze !== null ? <span>až budou náklady období úplné</span> : pp?.marze != null ? <span>{oPopis} {procento(pp.marze, 1)}</span> : <span>výsledek ÷ příjmy</span>}
+          info={<Info nadpis="Provozní marže"><p>Výsledek ÷ příjmy. U předběžného výsledku se procento neukazuje – chybějící náklady by vypadaly jako potvrzená vysoká marže.</p></Info>} />
       </div>
 
       <div className="ek-mini">

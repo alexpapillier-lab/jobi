@@ -12,7 +12,8 @@ import {
   type DphRezim, type KurzZdroj, type Naklad, type StavNakladu,
 } from "./model";
 import { kurzCnb, nactiAudit, novaKategorie, novyDodavatel, stornovatNaklad, ulozNaklad, type AuditNakladu, type EkonomikaData, type ZapisNakladu } from "./data";
-import { Info, vMene } from "./prvky";
+import { Info } from "./prvky";
+import { vMene } from "./formatEk";
 
 export type RezimFormulare = "novy" | "upravit" | "potvrdit";
 const dnesIso = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
