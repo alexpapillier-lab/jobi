@@ -569,6 +569,61 @@ komponentami karet – neuděláno.
 větší změna: hledání, počty u záložek i seskupení podle stavu dnes počítá
 prohlížeč nad úplným seznamem. Rozbor je v doporučení 8 níž.
 
+## 7. Seznam zakázek nad 10 000+ zakázkami – výkonnostní test (7. 12. 2026)
+
+Funkční E2E testy výkon neměří a na množství dat nesmí záviset. Výkon
+seznamu má vlastní sadu: `e2e-vykon/` + `playwright.vykon.config.ts`,
+workflow **Výkon aplikace** (`.github/workflows/vykon.yml` – ručně, v pondělí
+05:10 UTC a při pushi do větve `vykon/**`).
+
+```bash
+E2E_PASSWORD=… npm run test:vykon
+VYKON_SERVIS=<id z POVOLENA_ID_SERVISU> VYKON_PRUCHODU=5 E2E_PASSWORD=… npm run test:vykon
+```
+
+Tři čisté průchody (nový kontext prohlížeče), medián proti rozpočtu
+v `e2e-vykon/rozpocty.ts`. Měří se `performance.now()` ve stránce od
+kliknutí na „Přihlásit se“. Měřit se smí jen servisy z `POVOLENA_ID_SERVISU`.
+Když má servis méně než 10 000 zakázek, test připíše upozornění, že
+o velkém servisu nic neříká.
+
+**Měření** (GitHub runner, E2E servis před úklidem, 10 283 zakázek ve „Vše“,
+11 800 v DB):
+
+| | Rozpočet | 991487f | 9e74424 | ff9f798 (oprava hledání) |
+|---|---|---|---|---|
+| první řádek seznamu | 4 000 ms | 1 906 | 1 501 | 1 429 |
+| celý seznam (síť v klidu) | 30 000 ms | 10 507 | 11 970 | 10 917 |
+| nejdelší úhoz do hledání | 300 ms | 731 | 852 | **710** ✗ |
+| otevření detailu | 3 000 ms | 5 825 | 6 991 | **7 639** ✗ |
+| dotazů / přeneseno | – | 72 / 9,5 MB | 73 / 9,5 MB | 72 / 9,5 MB |
+
+(991487f počet zakázek nepřečetl – chyba testu, opravená v 9e74424.)
+
+Co z toho plyne:
+
+- **Seznam je použitelný rychle** (první řádek do 1,5 s), ale celý se stahuje
+  ~11 s a 9,5 MB (všechny zakázky do klienta po dávkách, `useNacitaniZakazek`).
+  Rozpočet 30 s drží, ale roste lineárně – při 30 000 zakázkách to bude
+  ~30 s a ~28 MB. Dlouhodobě stránkovat a hledat na serveru.
+- **Úhoz do hledání 0,7–0,85 s** (rozpočet 0,3 s). Hledání filtrovalo celý
+  seznam a při každém úhozu ho znovu řadilo s `new Date()` v komparátoru.
+  Oprava (ff9f798): řazení jednou při změně dat a filtr přes
+  `useDeferredValue`. Zlepšení jen malé (852 → 710 ms), takže většinu času
+  bere překreslení stránky Zakázky po změně stavu pole, ne filtr. **Otevřené**:
+  vyprofilovat render `Orders` při psaní (React Profiler nad servisem
+  s 10k zakázkami, nejlépe na stagingu – `docs/STAGING_NAVRH.md`).
+- **Otevření detailu 5,8–7,6 s** (rozpočet 3 s) – **otevřené**. Detail
+  čeká na tlačítko „Upravit“; v malém servisu je to pod sekundu, takže
+  se nejspíš něco v detailu nebo kolem něj přepočítává nad všemi zakázkami.
+  Dohledat stejně jako u hledání.
+- Rozpočty se kvůli tomu nepovolovaly. Test proto v rozpočtu neprojde,
+  dokud se oba body neopraví – je to oddělená sada, funkční E2E neblokuje.
+
+Po úklidu E2E servisu (`e2e_uklid`, 7. 12. 2026) žádný servis 10 000+
+zakázek nemá. Pro další měření je potřeba velký syntetický servis – nejlépe
+na stagingu, ne v produkci.
+
 ## Co provoz tlumí a co ne
 
 Všechna čísla výš jsou z **originu**. Skutečný provoz jde přes
