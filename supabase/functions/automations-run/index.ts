@@ -29,7 +29,7 @@
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { SMS_MAX_BODY_LENGTH, dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, segmentu, textProSms, vazbaProOdeslani, HLASKA_ODHLASENO, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
+import { SMS_MAX_BODY_LENGTH, dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, segmentu, textProSms, vazbaProOdeslani, identifikovanaSms, jePrvniZprava, HLASKA_ODHLASENO, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
 import { escapeHtml } from "../_shared/html.ts";
 import { castkaBezMeny, cenaZakazky, formatujCastku, naHalere } from "../_shared/penize.ts";
 import {
@@ -483,8 +483,11 @@ async function actionSms(
   /* Text se posílá stejně jako z chatu: bez diakritiky a bez typografických
      znaků. Automatizace to dřív nedělala, takže česká zpráva letěla v UCS-2
      po 70 znacích – dvakrát dražší, než co ukazoval chat u téhož textu. */
-  const body = textProSms(substituteTemplate(template, vars)).trim().slice(0, SMS_MAX_BODY_LENGTH);
-  if (!body) return ["skipped", "Prázdná zpráva po dosazení proměnných"];
+  const text = textProSms(substituteTemplate(template, vars)).trim().slice(0, SMS_MAX_BODY_LENGTH);
+  if (!text) return ["skipped", "Prázdná zpráva po dosazení proměnných"];
+  // Identifikace servisu a STOP v první zprávě (viz identifikovanaSms);
+  // segmenty a balíček se počítají z toho, co skutečně odejde.
+  const body = identifikovanaSms(text, ctx.serviceName, await jePrvniZprava(svc, ctx.serviceId, normalizeE164(phoneRaw)));
 
   /* Balíček SMS – atomická rezervace pod zámkem servisu, stejná jako
      v sms-send (souběžné odeslání z chatu a z automatizace strop
