@@ -5,8 +5,8 @@ import { loadServiceConfig, mergeServiceConfig } from "../../lib/serviceSettings
 import { KLIC_PREDVYPLNENI, souhlasyPredvyplnit } from "../../lib/souhlasyPriPrijmu";
 
 /**
- * Nastavení → Zakázky → Povinná pole: předvyplněné souhlasy se SMS při
- * příjmu. Nastavení servisu (platí pro všechny zařízení a kolegy), jen
+ * Nastavení → Zakázky → Povinná pole: dříve udělené souhlasy se SMS při
+ * příjmu (jen zobrazení, nic nového nezapisuje). Nastavení servisu (platí pro všechny zařízení a kolegy), jen
  * vlastník a správce. Výchozí stav vypnuto.
  */
 export function SouhlasyPriPrijmuSection({ activeServiceId }: { activeServiceId: string | null }) {
@@ -28,7 +28,7 @@ export function SouhlasyPriPrijmuSection({ activeServiceId }: { activeServiceId:
     setUkladam(false);
     if (error) { showToast("Nastavení se nepodařilo uložit: " + error, "error"); return; }
     setZapnuto(dalsi);
-    showToast(dalsi ? "Souhlasy se u nové zakázky předvyplní." : "Souhlasy se už nepředvyplňují.", "success");
+    showToast(dalsi ? "Dříve udělené souhlasy se u nové zakázky zobrazí." : "Dříve udělené souhlasy se už nepředvyplňují.", "success");
   };
 
   return (
@@ -40,8 +40,8 @@ export function SouhlasyPriPrijmuSection({ activeServiceId }: { activeServiceId:
       <SettingRows>
         <SettingRow
           clickable
-          label="Předvyplnit všechny souhlasy"
-          description="U nové zakázky s telefonem se zaškrtnou souhlasy se servisními SMS, žádostí o hodnocení i obchodními sděleními. Obsluha odškrtne, s čím zákazník nesouhlasí. Odpověď STOP i odvolání v kartě zákazníka platí dál."
+          label="Předvyplnit dříve udělené souhlasy zákazníka"
+          description="U nové zakázky se podle telefonu zobrazí zaškrtnuté souhlasy, které zákazník tomuto servisu už dříve prokazatelně dal a neodvolal (odpověď STOP i odvolání v kartě zákazníka se respektují). Znovu se nezapisují. Nový zákazník má vše nezaškrtnuté a obsluha zaškrtne jen to, s čím výslovně souhlasí."
           control={<input type="checkbox" checked={zapnuto} disabled={ukladam} onChange={(e) => void zmen(e.target.checked)} />}
         />
       </SettingRows>

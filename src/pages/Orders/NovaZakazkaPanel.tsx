@@ -39,7 +39,10 @@ import { NovaZakazkaZarizeni } from "./NovaZakazkaZarizeni";
 import { useNazevServisuProSms } from "../../lib/smsNahled";
 import { DRUHY_SOUHLASU, zneniSouhlasu } from "../../../supabase/functions/_shared/smsSouhlas";
 import { loadServiceConfig } from "../../lib/serviceSettingsSync";
-import { souhlasyPredvyplnit, vsechnySouhlasy } from "../../lib/souhlasyPriPrijmu";
+import { platneSouhlasy, souhlasyPredvyplnit } from "../../lib/souhlasyPriPrijmu";
+import { normalizeE164 } from "../../../supabase/functions/_shared/sms";
+
+const ZADNE_SOUHLASY: ReturnType<typeof platneSouhlasy> = {};
 
 type Props = {
   isNewOpen: boolean;
@@ -190,9 +193,10 @@ export function NovaZakazkaPanel({
 }: Props) {
   const nazevSms = useNazevServisuProSms(activeServiceId);
 
-  /* Servis si v Nastavení může zapnout předvyplněné souhlasy při příjmu
-     (config.souhlasyPriPrijmuZaskrtnute). Vyplní se jednou, dokud na ně
-     obsluha nesáhne – odškrtnuté zůstanou odškrtnuté. */
+  /* Servis si v Nastavení může zapnout zobrazení dříve udělených souhlasů
+     (config.souhlasyPriPrijmuZaskrtnute). Načtou se z evidence (poslední
+     událost, takže sedí odvolání i STOP) a jen se ukážou – znovu se
+     nezapisují. Nový souhlas vznikne jen výslovným zaškrtnutím obsluhou. */
   const [predvyplnit, setPredvyplnit] = useState(false);
   useEffect(() => {
     if (!isNewOpen || !activeServiceId) return;
@@ -200,12 +204,29 @@ export function NovaZakazkaPanel({
     void loadServiceConfig(activeServiceId).then((c) => { if (!zruseno) setPredvyplnit(souhlasyPredvyplnit(c)); });
     return () => { zruseno = true; };
   }, [isNewOpen, activeServiceId]);
-  const telefonVyplnen = !!newDraft.customerPhone.trim();
-  const souhlasyNedotcene = newDraft.smsSouhlasy === undefined;
+  const telefonE164 = newDraft.customerPhone.trim() ? normalizeE164(newDraft.customerPhone) : null;
+  const telefonPlatny = !!telefonE164 && /^\+[0-9]{8,15}$/.test(telefonE164);
+  const [drivejsi, setDrivejsi] = useState<{ telefon: string; souhlasy: ReturnType<typeof platneSouhlasy> } | null>(null);
   useEffect(() => {
-    if (!predvyplnit || !telefonVyplnen || !souhlasyNedotcene) return;
-    setNewDraft((p) => (p.smsSouhlasy === undefined ? { ...p, smsSouhlasy: vsechnySouhlasy(nazevSms ?? "") } : p));
-  }, [predvyplnit, telefonVyplnen, souhlasyNedotcene, nazevSms, setNewDraft]);
+    if (!predvyplnit || !activeServiceId || !telefonPlatny || !telefonE164 || !supabase) return;
+    let zruseno = false;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- RPC nejsou v generovaných typech
+    void ((supabase as any).rpc("sms_souhlasy_stav", { p_service: activeServiceId, p_telefon: telefonE164 }) as Promise<{ data: unknown; error: unknown }>)
+      .then(({ data, error }) => { if (!zruseno) setDrivejsi({ telefon: telefonE164, souhlasy: error ? {} : platneSouhlasy(data) }); });
+    return () => { zruseno = true; };
+  }, [predvyplnit, activeServiceId, telefonPlatny, telefonE164]);
+  const platne = predvyplnit && drivejsi && drivejsi.telefon === telefonE164 ? drivejsi.souhlasy : ZADNE_SOUHLASY;
+  // Co už platí, se při příjmu znovu nezapisuje (ani když to obsluha zaškrtla dřív, než se stav načetl).
+  useEffect(() => {
+    const druhy = Object.keys(platne) as (keyof typeof platne)[];
+    if (!druhy.length) return;
+    setNewDraft((p) => {
+      if (!p.smsSouhlasy || !druhy.some((d) => p.smsSouhlasy?.[d])) return p;
+      const dalsi = { ...p.smsSouhlasy };
+      for (const d of druhy) delete dalsi[d];
+      return { ...p, smsSouhlasy: dalsi };
+    });
+  }, [platne, setNewDraft]);
   return createPortal(
     <>
   <div
@@ -432,23 +453,24 @@ export function NovaZakazkaPanel({
             />
             {showError("customerPhone") && <div style={fieldHint}>{errors.customerPhone}</div>}
 
-            {/* Souhlasy se SMS při příjmu. Výchozí stav: nic předem zaškrtnuté;
-                servis si může zapnout předvyplnění (Nastavení → Zakázky →
-                Povinná pole). Uloží se po založení zakázky (doklad = zakázka). */}
+            {/* Souhlasy se SMS při příjmu. Výchozí stav: nic předem zaškrtnuté.
+                Se zapnutým nastavením (Nastavení → Zakázky → Povinná pole) se
+                ukážou dříve udělené platné souhlasy jen pro čtení. Nově
+                zaškrtnuté se uloží po založení zakázky (doklad = zakázka). */}
             {newDraft.customerPhone.trim() && (
               <div style={{ marginTop: 8, fontSize: 12 }} data-tour="nova-sms-souhlasy">
                 <div style={{ ...fieldMuted, marginBottom: 4 }}>
-                  {predvyplnit
-                    ? "Zákazník souhlasí (předvyplněno podle nastavení servisu – odškrtněte, s čím zákazník nesouhlasí):"
-                    : "Zákazník souhlasí (nepovinné, zaškrtněte jen na jeho výslovný pokyn):"}
+                  Zákazník souhlasí (nepovinné, zaškrtněte jen na jeho výslovný pokyn):
                 </div>
                 {DRUHY_SOUHLASU.map((druh) => {
                   const zneni = zneniSouhlasu(druh, nazevSms ?? "");
+                  const platnyOd = platne[druh];
                   return (
-                    <label key={druh} style={{ display: "flex", gap: 6, alignItems: "flex-start", marginTop: 2, cursor: "pointer" }}>
+                    <label key={druh} style={{ display: "flex", gap: 6, alignItems: "flex-start", marginTop: 2, cursor: platnyOd ? "default" : "pointer" }}>
                       <input
                         type="checkbox"
-                        checked={!!newDraft.smsSouhlasy?.[druh]}
+                        checked={!!platnyOd || !!newDraft.smsSouhlasy?.[druh]}
+                        disabled={!!platnyOd}
                         onChange={(e) => {
                           const zaskrtnuto = e.target.checked;
                           setNewDraft((p) => {
@@ -458,7 +480,14 @@ export function NovaZakazkaPanel({
                           });
                         }}
                       />
-                      <span>{zneni}</span>
+                      <span>
+                        {zneni}
+                        {platnyOd && (
+                          <span style={fieldMuted}>
+                            {" "}– platný souhlas z {new Date(platnyOd).toLocaleDateString("cs-CZ")}, odvolat jde v kartě zákazníka
+                          </span>
+                        )}
+                      </span>
                     </label>
                   );
                 })}
