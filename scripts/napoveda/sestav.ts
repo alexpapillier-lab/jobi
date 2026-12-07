@@ -347,7 +347,7 @@ export function sestav(z: Zdroje): Vystup {
     const kat = KATEGORIE.find((x) => x.id === c.kategorie);
     const obsahH2 = sekce.filter((s) => s.id);
     const souvisejici = clanky.filter((x) => x.kategorie === c.kategorie && x.id !== c.id);
-    const pruvodciHtml = c.pruvodci.filter((p) => pruvodci.has(p)).map((p) => `<li>${esc(pruvodci.get(p)!)}</li>`).join("\n");
+    const pruvodciHtml = c.pruvodci.filter((p) => pruvodci.has(p)).map((p) => `<li><a href="/servis/?pruvodce=${encodeURIComponent(p)}">${esc(pruvodci.get(p)!)}</a></li>`).join("\n");
     const overenoText = c.overeno.split("-").map(Number);
     const obsah = `
 <header class="page-head">
@@ -372,7 +372,7 @@ ${obsahH2.map((s, i) => `          <li><a href="#${s.id}"><span class="n">${Stri
       <div class="prose">
 ${html}
 ${pruvodciHtml ? `<h2 id="pruvodce-v-aplikaci">Ukázat přímo v aplikaci</h2>
-<p>V&nbsp;jobi klikněte na <b>?</b> v&nbsp;levém menu a&nbsp;spusťte průvodce, který vás provede obrazovkou krok za krokem:</p>
+<p>Průvodce vás provede obrazovkou krok za krokem. Odkaz ho spustí ve webové verzi jobi po přihlášení; v&nbsp;desktopové aplikaci ho najdete pod <b>?</b> v&nbsp;levém menu.</p>
 <ul>
 ${pruvodciHtml}
 </ul>` : ""}
