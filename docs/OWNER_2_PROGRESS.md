@@ -35,3 +35,17 @@ jen své migrace přes psql a testovací data maže.
   slučování do `admin/kostra` nekonfliktovalo; sdílené soubory (`smerovani.ts`,
   `AdminApp.tsx`, `admin.css`, `data.ts`) mění proudy jen minimálně, slučuje hlavní session.
 - Migrace etap 5–8 mají časová razítka **po** všech migracích etapy 4 (žádné předbíhání).
+
+## Lint – vysvětlení „2 vs. 837 varování“ (bod 35)
+
+- „2 varování“ z dřívějších etap = `npx eslint src/admin` (jen adresář adminu).
+- „837 varování“ = `npm run lint` nad celým `src` (CI hlídá jen chyby, `--max-warnings=9999`).
+- Stejný příkaz na aktuálním `main` (7ff530c, 7. 12. 2026): **818 varování, 0 chyb**.
+  Rozdíl +19 je celý v `src/admin`: 2 starší v `data.ts` (`set-state-in-effect`) + 17
+  v Ekonomice (`only-export-components`, „memoization could not be preserved“).
+  Opravu Ekonomiky dostal proud F; `data.ts` opraví hlavní session při integraci.
+  Zbytek (`no-explicit-any` 651 atd.) je mimo Owner – nemění se.
+
+## Hotovo v hlavní session
+
+- `docs/OWNER_2_ZASADY_TELEMETRIE.md` – samostatný návrh zásad (bod 33).
