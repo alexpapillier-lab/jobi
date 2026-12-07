@@ -6,7 +6,13 @@
  * po registraci díval na prázdnou aplikaci a čekal, až mu servis někdo
  * založí. Tahle funkce to umožní jemu samotnému – stane se jeho majitelem.
  *
- * POST { name } → { service_id }
+ * POST { name, obory? } → { service_id, sablona }
+ *
+ * `obory` (E1, docs/ONBOARDING_A_OBOROVE_SABLONY.md): vybrané obory servisu.
+ * Šablona přednastaví stavy, typy zařízení a pole, typy úkonů, kontroly a
+ * seznamy při příjmu. Když se šablona nepovede, servis se i tak založí
+ * (výchozí stavy pak doplní statuses-init-defaults jako dosud) – zakládání
+ * se kvůli přednastavení nikdy neruší.
  *
  * Omezení: jeden uživatel si založí nejvýš MAX_SERVICES servisů. Není to
  * bezpečnostní hranice, jen zábrana proti tomu, aby jeden účet nadělal
@@ -14,6 +20,7 @@
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { naplanujZmeny, normalizujVyberOboru } from "../_shared/obory.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -62,6 +69,8 @@ serve(async (req) => {
     const nazev = typeof body?.name === "string" ? body.name.trim() : "";
     if (!nazev) return json({ error: "Zadejte název servisu." }, 400);
     if (nazev.length > 80) return json({ error: "Název servisu je příliš dlouhý." }, 400);
+    // Starší klient obory neposílá – pak se chová jako dřív (bez šablony).
+    const obory = normalizujVyberOboru(body?.obory);
 
     const svc = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
@@ -121,12 +130,39 @@ serve(async (req) => {
     // Název servisu rovnou i do firemních údajů, ať se objeví na dokumentech
     // dřív, než je majitel doplní celé. Tohle si majitel doplní i sám, takže
     // se kvůli tomu zakládání neruší – jen ať je chyba vidět v logu.
+    let config: Record<string, unknown> = { companyData: { name: nazev } };
+    let sablona: { obory: string[]; stavy: number; ok: boolean } = { obory, stavy: 0, ok: true };
+    try {
+      const plan = naplanujZmeny({ klicoveStavu: [], config }, obory);
+      config = { ...config, ...plan.config };
+      if (plan.noveStavy.length > 0) {
+        // Stavy oboru místo výchozích; statuses-init-defaults pak nic nepřidá.
+        const { error: stavyErr } = await svc.from("service_statuses").upsert(
+          plan.noveStavy.map((s) => ({
+            service_id: novy.id, key: s.key, label: s.label, bg: s.bg, fg: s.fg, is_final: s.isFinal, order_index: s.orderIndex,
+          })),
+          { onConflict: "service_id,key", ignoreDuplicates: true },
+        );
+        if (stavyErr) {
+          console.error("[service-create] stavy oboru:", stavyErr.message);
+          sablona = { ...sablona, ok: false };
+        } else sablona = { ...sablona, stavy: plan.noveStavy.length };
+      }
+    } catch (e) {
+      console.error("[service-create] šablona oboru:", e instanceof Error ? e.message : String(e));
+      config = { companyData: { name: nazev } };
+      sablona = { ...sablona, ok: false };
+    }
+
     const { error: nastaveniErr } = await svc
       .from("service_settings")
-      .upsert({ service_id: novy.id, config: { companyData: { name: nazev } } }, { onConflict: "service_id" });
-    if (nastaveniErr) console.error("[service-create] firemní údaje se nezaložily:", nastaveniErr.message);
+      .upsert({ service_id: novy.id, config }, { onConflict: "service_id" });
+    if (nastaveniErr) {
+      console.error("[service-create] nastavení se nezaložilo:", nastaveniErr.message);
+      sablona = { ...sablona, ok: false };
+    }
 
-    return json({ ok: true, service_id: novy.id, trial_ends_at: konecZkusebni });
+    return json({ ok: true, service_id: novy.id, trial_ends_at: konecZkusebni, sablona });
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : String(e) }, 500);
   }

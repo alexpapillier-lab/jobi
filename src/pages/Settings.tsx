@@ -60,6 +60,8 @@ import { isJobiDocsRunning, launchJobiDocsApp, openJobiDocsDownload } from "../l
 import { STORAGE_KEYS } from "../constants/storageKeys";
 import { subscribeServiceConfig, mergeServiceConfig, type ServiceConfig } from "../lib/serviceSettingsSync";
 import { zalozServis } from "../lib/servisy";
+import { VyberOboru } from "../components/VyberOboru";
+import type { OborKlic } from "../../supabase/functions/_shared/obory";
 import { zkontrolujFiremniUdaje, type SekceFirmy } from "./Settings/povinnaPoleFirmy";
 import { ThemeLogo } from "../components/ThemeLogo";
 import { getVersion } from "@tauri-apps/api/app";
@@ -430,6 +432,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
   const [inviteCodeInput, setInviteCodeInput] = useState("");
   const [inviteAcceptLoading, setInviteAcceptLoading] = useState(false);
   const [novyServisNazev, setNovyServisNazev] = useState("");
+  const [novyServisObory, setNovyServisObory] = useState<OborKlic[]>([]);
   const [novyServisLoading, setNovyServisLoading] = useState(false);
   
   
@@ -1701,14 +1704,15 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                 </div>
                 <Button
                   variant="primary"
-                  disabled={!novyServisNazev.trim() || novyServisLoading}
+                  disabled={!novyServisNazev.trim() || novyServisObory.length === 0 || novyServisLoading}
                   onClick={async () => {
                     const nazev = novyServisNazev.trim();
                     if (!nazev) return;
                     setNovyServisLoading(true);
                     try {
-                      const serviceId = await zalozServis(nazev);
+                      const serviceId = await zalozServis(nazev, novyServisObory);
                       setNovyServisNazev("");
+                      setNovyServisObory([]);
                       // `refreshServices` je nepovinná prop; kdyby chyběla,
                       // servis je i tak založený a smí se do něj přepnout –
                       // jen se seznam dotáhne až po znovunačtení. Dřív se
@@ -1727,6 +1731,10 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                 >
                   {novyServisLoading ? "Zakládám…" : "Založit servis"}
                 </Button>
+              </div>
+              <div style={{ marginTop: 14 }}>
+                <FieldLabel>Čím se servis zabývá</FieldLabel>
+                <VyberOboru hodnota={novyServisObory} onZmena={setNovyServisObory} vzhled="aplikace" disabled={novyServisLoading} />
               </div>
             </Card>
           </div>
