@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { NAZEV_MODULU, modulProRozsah, otisk, PREFIX, type Rozsah } from "../_shared/tokeny.ts";
 import { zkontrolujWebhook } from "../_shared/webhook.ts";
+import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
 import {
   MAX_OBJEDNAVEK,
   MAX_PODPIS_BAJTU,
@@ -162,6 +163,8 @@ serve(async (req) => {
   if (!zaznam || zaznam.revoked_at) return json({ error: "Neplatný token" }, 401);
   const { data: servis } = await svc.from("services").select("active").eq("id", zaznam.service_id).maybeSingle();
   if (servis && (servis as { active?: boolean }).active === false) return json({ error: "Neplatný token" }, 401);
+  const zamceni = await zamceniServisu(svc, zaznam.service_id);
+  if (zamceni.zamceno) return json({ error: zamceni.duvod }, statusZamceni(zamceni));
 
   if (!((zaznam.scopes ?? []) as string[]).includes(ROZSAH)) return json({ error: `Token nemá rozsah ${ROZSAH}` }, 403);
   const modul = modulProRozsah(ROZSAH);

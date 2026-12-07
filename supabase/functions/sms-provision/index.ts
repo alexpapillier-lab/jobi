@@ -10,6 +10,7 @@
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -97,6 +98,12 @@ serve(async (req) => {
         JSON.stringify({ error: "Only owner or admin can provision SMS" }),
         { status: 403, headers: jsonHeaders }
       );
+    }
+
+    // Platné předplatné (přístup, zapnutý servis, v limitu tarifu).
+    const zamceni = await zamceniServisu(svc, serviceId, userId);
+    if (zamceni.zamceno) {
+      return new Response(JSON.stringify({ error: zamceni.duvod }), { status: statusZamceni(zamceni), headers: jsonHeaders });
     }
 
     // Nárok na modul SMS. Zřízení čísla stojí peníze u Twilia, takže tady

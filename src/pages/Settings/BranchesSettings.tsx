@@ -203,6 +203,7 @@ export function BranchesSettings({ activeServiceId, abbreviation }: { activeServ
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                     <span style={{ fontWeight: 700, color: "var(--text)" }}>{b.name}</span>
                     {b.isDefault && <Pill color="var(--accent)">Výchozí</Pill>}
+                    {b.pozastavena && <Pill title="Servis je nad limitem tarifu. Data zůstávají, nové zakázky do pobočky nejdou.">Pozastavená</Pill>}
                     {b.code && <Pill>{b.code}</Pill>}
                   </div>
                   <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", marginTop: 2, display: "flex", gap: 10, flexWrap: "wrap" }}>
@@ -215,7 +216,7 @@ export function BranchesSettings({ activeServiceId, abbreviation }: { activeServ
                   </div>
                 </div>
                 <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-                  {!b.isDefault && (
+                  {!b.isDefault && !b.pozastavena && (
                     <Button size="sm" variant="soft" icon={<CheckIcon size={13} />} title="Nastavit jako výchozí" onClick={() => makeDefault(b)}>
                       Výchozí
                     </Button>

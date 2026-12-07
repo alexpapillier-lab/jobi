@@ -99,6 +99,7 @@ serve(async (req) => {
         active: true,
         valid_until: konecZkusebni,
         note: `Zkušební období ${TRIAL_DAYS} dní`,
+        zdroj: "zkusebni",
       })));
     if (narokyErr) {
       // Servis bez nároků je servis, do kterého se nedá vstoupit – majitel by
@@ -107,6 +108,11 @@ serve(async (req) => {
       await svc.from("services").delete().eq("id", novy.id);
       return json({ error: `Zkušební období se nepodařilo zapnout: ${narokyErr.message}` }, 500);
     }
+
+    // Konec zkušebního období zvlášť: přepočet nároků z faktur podle něj
+    // pozná, že objednávka ve zkušební době nemá zkušební moduly zkrátit.
+    const { error: zkusErr } = await svc.from("services").update({ zkusebni_do: konecZkusebni }).eq("id", novy.id);
+    if (zkusErr) console.error("[service-create] zkusebni_do:", zkusErr.message);
 
     // Název servisu rovnou i do firemních údajů, ať se objeví na dokumentech
     // dřív, než je majitel doplní celé. Tohle si majitel doplní i sám, takže

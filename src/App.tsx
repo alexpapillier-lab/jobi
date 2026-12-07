@@ -28,6 +28,7 @@ import { ThemeProvider } from "./theme/ThemeProvider";
 import { useIsRootOwner } from "./hooks/useIsRootOwner";
 import { FirstServiceSetup } from "./components/FirstServiceSetup";
 import { TrialEnded } from "./components/TrialEnded";
+import { NadLimitem, useLimityServisu } from "./components/NadLimitem";
 import { AppLayout } from "./layout/AppLayout";
 import type { NavKey } from "./layout/Sidebar";
 import { StatusesProvider } from "./state/StatusesStore";
@@ -374,6 +375,8 @@ export default function App() {
   const { has: hasModule, loading: entitlementsLoading, nacteniSelhalo: narokySelhaly } = useEntitlements(activeServiceId);
   /** Majitel aplikace musí dovnitř i u servisu po zkušebním období. */
   const isRootOwnerUser = useIsRootOwner();
+  /** Limity tarifu: nad limitem (nebo pozastavený člen) se ukáže výběr aktivních. Majitel aplikace projde. */
+  const limityServisu = useLimityServisu(activeServiceId, !!session && !isRootOwnerUser);
   /** Chat týmu visí nad celou aplikací; vypínač je v Nastavení → Komunikace. */
   const chatZapnuty = useChatZapnuty(activeServiceId);
 
@@ -1375,6 +1378,34 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
             serviceName={aktivni?.service_name ?? "Servis"}
             services={services}
             muzePlatit={!roleNactena || isAdmin}
+            onSwitchService={(id) => setActiveServiceId(id)}
+            onSignOut={() => { void odhlasitTotoZarizeni(); }}
+          />
+        </OnlineGate>
+      </ThemeProvider>
+    );
+  }
+
+  /*
+   * Servis nad limitem tarifu (např. po přechodu na Starter s jedním členem)
+   * nebo pozastavený člen. Nic se nemaže: vlastník vybere, kdo a které
+   * pobočky zůstanou aktivní. Při chybě načtení limitů se nezamyká.
+   */
+  if (session && activeServiceId && patrimDoAktivniho && limityServisu.nacteno && limityServisu.limity && limityServisu.stav !== "ok") {
+    const aktivni = services.find((s) => s.service_id === activeServiceId);
+    return (
+      <ThemeProvider>
+        <OnlineGate>
+          <NeulozeneZmeny />
+          <PrepinacUctu userId={session.user.id} email={session.user.email ?? null} profil={userProfile ? { nickname: userProfile.nickname, avatarUrl: userProfile.avatarUrl } : null} />
+          <NadLimitem
+            key={activeServiceId}
+            serviceId={activeServiceId}
+            serviceName={aktivni?.service_name ?? "Servis"}
+            limity={limityServisu.limity}
+            jaUserId={session.user.id}
+            services={services}
+            onUlozeno={(l) => limityServisu.setLimity(l)}
             onSwitchService={(id) => setActiveServiceId(id)}
             onSignOut={() => { void odhlasitTotoZarizeni(); }}
           />

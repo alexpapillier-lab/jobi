@@ -4,6 +4,7 @@ import { escapeHtml } from "../_shared/html.ts";
 import { formatujCastku, formatujDatum } from "../_shared/penize.ts";
 import { buildSpayd } from "../_shared/spayd.ts";
 import { resendFetch } from "../_shared/resend.ts";
+import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
 
 /** PDF z aplikace (base64). Kontroluje se velikost a hlavička %PDF-, nic víc. */
 const MAX_PDF_BAJTU = 8 * 1024 * 1024;
@@ -84,6 +85,16 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({ error: "User is not a member of this service" }),
         { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    // Platné předplatné – e-mail stojí peníze a ruční nárok na Faktury
+    // by jinak fungoval i po konci předplatného.
+    const zamceni = await zamceniServisu(svc, service_id, userId);
+    if (zamceni.zamceno) {
+      return new Response(
+        JSON.stringify({ error: zamceni.duvod }),
+        { status: statusZamceni(zamceni), headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
 

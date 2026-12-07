@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { klientskaIp, otiskKlienta } from "../_shared/limity.ts";
 import { formularNaObjednavku, nastaveniFormulare, novyKodObjednavky, type NastaveniFormulare } from "../_shared/objednavky.ts";
+import { zamceniServisu } from "../_shared/pristup.ts";
 
 /**
  * Vložitelný formulář objednávky opravy – pro servisy bez vlastního
@@ -47,6 +48,8 @@ async function najdiServis(svc: Svc, slug: string): Promise<Servis | null> {
   if (!servis || servis.active === false) return null;
   const { data: narok } = await svc.rpc("has_entitlement", { p_service_id: servis.id, p_module: "api_catalog" });
   if (narok !== true) return null;
+  // Konec předplatného: formulář zmizí stejně jako u vypnutého modulu.
+  if ((await zamceniServisu(svc, servis.id as string)).zamceno) return null;
   const { data: nast } = await svc.from("service_settings").select("config").eq("service_id", servis.id).maybeSingle();
   const config = (nast?.config ?? {}) as Record<string, unknown>;
   const nastaveni = nastaveniFormulare((config.objednavky as Record<string, unknown> | undefined)?.formular);

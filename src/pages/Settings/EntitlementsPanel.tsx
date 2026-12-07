@@ -21,6 +21,15 @@ type Row = {
   note: string | null;
   /** Kolik kusů modulu má servis zaplaceno (dnes počet poboček). NULL = bez omezení. */
   quota: number | null;
+  /** Odkud nárok je: ruční výjimka, zkušební období, faktura, Stripe. */
+  zdroj?: "rucne" | "zkusebni" | "faktura" | "stripe" | null;
+};
+
+const ZDROJ_LABELS: Record<string, string> = {
+  rucne: "ruční výjimka (přepočet z faktur ji nemění)",
+  zkusebni: "zkušební období",
+  faktura: "z faktury",
+  stripe: "ze Stripe",
 };
 
 type Service = { service_id: string; service_name: string };
@@ -66,12 +75,13 @@ const MODULE_LABELS: Record<string, string> = {
   accounting: "Napojení na účetnictví",
   consolidated: "Konsolidované statistiky",
   motiv_zl: "Motiv ZL (vzhled Zakázkového listu)",
+  members: "Limit členů",
 };
 
 /** Popisek jednotky u modulů prodávaných po kusech. */
-const QUOTA_UNIT: Record<string, string> = { branches: "poboček", sms: "SMS měsíčně" };
+const QUOTA_UNIT: Record<string, string> = { branches: "poboček", sms: "SMS měsíčně", members: "aktivních členů" };
 
-async function callManage(body: Record<string, unknown>): Promise<{ ok?: boolean; error?: string; entitlements?: Row[]; modules?: string[]; quotaModules?: string[]; branchCounts?: Record<string, number>; billing?: Record<string, BillingRow>; integrations?: Record<string, string[]> }> {
+async function callManage(body: Record<string, unknown>): Promise<{ ok?: boolean; error?: string; vLimitu?: boolean; entitlements?: Row[]; modules?: string[]; quotaModules?: string[]; branchCounts?: Record<string, number>; memberCounts?: Record<string, number>; billing?: Record<string, BillingRow>; integrations?: Record<string, string[]> }> {
   const client = supabase;
   if (!client || !supabaseUrl || !supabaseAnonKey) throw new Error("Chybí konfigurace Supabase.");
   // refreshSession: v desktopu getSession() často vrací prošlý token -> 401
@@ -100,6 +110,7 @@ export function EntitlementsPanel({ services }: { services: Service[] }) {
   const [modules, setModules] = useState<string[]>([]);
   const [quotaModules, setQuotaModules] = useState<string[]>(["branches"]);
   const [branchCounts, setBranchCounts] = useState<Record<string, number>>({});
+  const [memberCounts, setMemberCounts] = useState<Record<string, number>>({});
   const [billing, setBilling] = useState<Record<string, BillingRow>>({});
   const [integrations, setIntegrations] = useState<Record<string, string[]>>({});
   /** Rozepsaný limit, než ho uživatel potvrdí (Enter / opuštění pole). */
@@ -114,9 +125,10 @@ export function EntitlementsPanel({ services }: { services: Service[] }) {
     try {
       const data = await callManage({ action: "list" });
       setRows(data.entitlements ?? []);
-      setModules(data.modules ?? ["access", "sms", "invoices", "api_catalog", "api_inventory", "branches", "accounting", "consolidated", "motiv_zl"]);
+      setModules(data.modules ?? ["access", "sms", "invoices", "api_catalog", "api_inventory", "branches", "accounting", "consolidated", "motiv_zl", "members"]);
       setQuotaModules(data.quotaModules ?? ["branches"]);
       setBranchCounts(data.branchCounts ?? {});
+      setMemberCounts(data.memberCounts ?? {});
       setBilling(data.billing ?? {});
       setIntegrations(data.integrations ?? {});
       setQuotaDraft({});
@@ -179,8 +191,13 @@ export function EntitlementsPanel({ services }: { services: Service[] }) {
     }
     setBusy(key);
     try {
-      await callManage({ action: "grant", serviceId, module, quota: next });
+      const vysledek = await callManage({ action: "grant", serviceId, module, quota: next });
       showToast(next === null ? "Limit zrušen (bez omezení)" : `Limit nastaven na ${next}`, "success");
+      // Nižší limit než současný stav: servis je jen pro čtení, dokud
+      // vlastník nevybere aktivní členy a pobočky. Nic se nemaže.
+      if (vysledek.vLimitu === false) {
+        showToast("Servis je teď nad limitem – vlastník musí vybrat, kdo a co zůstane aktivní. Do té doby jen čtení.", "info");
+      }
       await load();
     } catch (e) {
       showToast(textChyby(e), "error");
@@ -280,7 +297,7 @@ export function EntitlementsPanel({ services }: { services: Service[] }) {
                 const key = `${s.service_id}:${m}`;
                 const row = rows.find((x) => x.service_id === s.service_id && x.module === m);
                 const hasQuota = quotaModules.includes(m);
-                const used = m === "branches" ? branchCounts[s.service_id] ?? 0 : 0;
+                const used = m === "branches" ? branchCounts[s.service_id] ?? 0 : m === "members" ? memberCounts[s.service_id] ?? 0 : 0;
                 const draft = quotaDraft[key] ?? (row?.quota == null ? "" : String(row.quota));
                 return (
                   <span key={m} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
@@ -288,7 +305,7 @@ export function EntitlementsPanel({ services }: { services: Service[] }) {
                       type="button"
                       disabled={busy === key}
                       onClick={() => void toggle(s.service_id, m, !on)}
-                      title={on ? "Kliknutím vypnout" : "Kliknutím zapnout"}
+                      title={`${on ? "Kliknutím vypnout" : "Kliknutím zapnout"}${row?.zdroj ? ` · ${ZDROJ_LABELS[row.zdroj] ?? row.zdroj}` : ""}${m === "members" ? " · zapnutý limit bez čísla = bez omezení" : ""}`}
                       style={{
                         padding: "6px 14px", borderRadius: "var(--radius-pill)",
                         border: `1px solid ${on ? "var(--success)" : "var(--border)"}`,
@@ -340,7 +357,7 @@ export function EntitlementsPanel({ services }: { services: Service[] }) {
                             color: "var(--text)", fontSize: "var(--text-xs)", fontWeight: 700, textAlign: "center",
                           }}
                         />
-                        {m === "branches" && <span style={{ fontVariantNumeric: "tabular-nums" }}>· má {used}</span>}
+                        {(m === "branches" || m === "members") && <span style={{ fontVariantNumeric: "tabular-nums" }}>· má {used}</span>}
                       </label>
                     )}
                   </span>

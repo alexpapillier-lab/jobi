@@ -12,6 +12,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { lzeExportovat, radkyProExport, sazbaIdokladu } from "../_shared/ucetnictvi.ts";
+import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -330,6 +331,9 @@ serve(async (req) => {
 
     const { data: membership } = await svc.from("service_memberships").select("role").eq("service_id", service_id).eq("user_id", userId).maybeSingle();
     if (!membership) return json({ error: "Nejste členem tohoto servisu." }, 403);
+
+    const zamceni = await zamceniServisu(svc, service_id, userId);
+    if (zamceni.zamceno) return json({ error: zamceni.duvod }, statusZamceni(zamceni));
 
     // Napojení na účetnictví je placený modul. Členství nestačí – schování
     // modulu v aplikaci obejde každý, kdo tuhle funkci zavolá přímo, a servis

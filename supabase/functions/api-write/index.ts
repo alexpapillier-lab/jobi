@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { modulProRozsah, NAZEV_MODULU, otisk, PREFIX, type Rozsah } from "../_shared/tokeny.ts";
 import { zmenyProduktu, zmenyOprav, zmenyKatalogu, otiskTela, type DruhKatalogu } from "../_shared/zapis.ts";
+import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
 
 /**
  * Zápis přes veřejné API. Na rozdíl od čtení vyžaduje token.
@@ -76,6 +77,9 @@ serve(async (req) => {
   // stejná jako u neplatného tokenu, ať se navenek nepozná, co je vypnuté.
   const { data: servis } = await svc.from("services").select("active").eq("id", zaznam.service_id).maybeSingle();
   if (servis && (servis as { active?: boolean }).active === false) return json({ error: "Neplatný token" }, 401);
+  // Konec předplatného nebo servis nad limitem tarifu: token nezapisuje.
+  const zamceni = await zamceniServisu(svc, zaznam.service_id);
+  if (zamceni.zamceno) return json({ error: zamceni.duvod }, statusZamceni(zamceni));
 
   const rozsahy = (zaznam.scopes ?? []) as Rozsah[];
 

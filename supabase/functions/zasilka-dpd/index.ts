@@ -20,6 +20,7 @@
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
 import {
   adresaPobocky,
   cislaBaliku,
@@ -114,6 +115,9 @@ async function vytvorit(svc: Svc, uid: string, body: Record<string, unknown>) {
   if (!z) throw new Chyba("Zásilka nenalezena.", 404);
   if (z.status !== "draft" && z.status !== "sent") throw new Chyba("Přepravu jde objednat jen ke konceptu nebo k odeslané zásilce.");
   if (await zivaObjednavka(svc, z.id)) throw new Chyba("Zásilka už má objednanou přepravu DPD.", 409);
+  // Nová objednávka přepravy jen s platným předplatným (storno a sledování jdou dál).
+  const zamceni = await zamceniServisu(svc, z.service_id, uid);
+  if (zamceni.zamceno) throw new Chyba(zamceni.duvod, statusZamceni(zamceni));
 
   const rezim: RezimDpd = body.mode === "courier" ? "courier" : "label";
   const balicku = Math.min(Math.max(Number.parseInt(String(body.parcels ?? "1"), 10) || 1, 1), 10);

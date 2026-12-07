@@ -4,6 +4,7 @@ import { cenoveVarianty } from "../_shared/ceny.ts";
 import { dostupnost, rezimDostupnosti } from "../_shared/dostupnost.ts";
 import { viditelneVetve } from "../_shared/viditelnost.ts";
 import { otiskKlienta, vyhodnotLimit } from "../_shared/limity.ts";
+import { zamceniServisu } from "../_shared/pristup.ts";
 
 /**
  * Veřejný sklad servisu. Bez přihlášení, ke čtení z webu.
@@ -87,6 +88,8 @@ serve(async (req) => {
   const platny = modul?.active === true &&
     (!modul.valid_until || new Date(modul.valid_until).getTime() > Date.now());
   if (!platny) return nenalezeno();
+  // Vypnutý servis, konec předplatného nebo servis nad limitem tarifu.
+  if ((await zamceniServisu(svc, servis.id)).zamceno) return nenalezeno();
 
   // Limit se počítá až tady – neexistující slug nesmí jít použít k tomu,
   // aby někomu vyčerpal jeho limit.

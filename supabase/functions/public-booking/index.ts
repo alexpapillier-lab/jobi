@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { otiskKlienta } from "../_shared/limity.ts";
 import { mailServisuHtml, mailZakaznikoviHtml, predmetServisu, predmetZakaznikovi, type RezervaceMail } from "../_shared/bookingMail.ts";
 import { resendFetch } from "../_shared/resend.ts";
+import { zamceniServisu } from "../_shared/pristup.ts";
 
 /**
  * Online rezervace z webu servisu.
@@ -66,6 +67,8 @@ async function najdiServis(svc: ReturnType<typeof createClient>, slug: string): 
   // takže se to musí zkontrolovat tady.
   const { data: servis } = await svc.from("services").select("id, name, active").eq("public_slug", slug).maybeSingle();
   if (!servis || servis.active === false) return null;
+  // Konec předplatného: rezervace se nepřijímají (stejně jako u vypnutého servisu).
+  if ((await zamceniServisu(svc, (servis as { id: string }).id)).zamceno) return null;
   const { data: nast } = await svc.from("service_settings").select("config").eq("service_id", servis.id).maybeSingle();
   const config = (nast?.config ?? {}) as Record<string, unknown>;
   const nastaveni = nastaveniZConfigu(config.rezervace);

@@ -33,9 +33,14 @@ export type Branch = {
   defaultWarehouseId: string | null;
   isDefault: boolean;
   orderIndex: number;
+  /**
+   * Pozastavená pobočka (servis je nad limitem tarifu a vlastník ji nevybral
+   * mezi aktivní). Data zůstávají, nové zakázky ani přesuny do ní nejdou.
+   */
+  pozastavena?: boolean;
 };
 
-export type BranchInput = Omit<Branch, "id" | "serviceId" | "orderIndex"> & { id?: string; orderIndex?: number };
+export type BranchInput = Omit<Branch, "id" | "serviceId" | "orderIndex" | "pozastavena"> & { id?: string; orderIndex?: number };
 
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
@@ -59,6 +64,7 @@ export function mapBranchRow(r: Record<string, unknown>): Branch {
     defaultWarehouseId: typeof r.default_warehouse_id === "string" ? r.default_warehouse_id : null,
     isDefault: r.is_default === true,
     orderIndex: typeof r.order_index === "number" ? r.order_index : 0,
+    pozastavena: r.pozastavena === true,
   };
 }
 

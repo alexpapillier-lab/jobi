@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { novyToken, otisk, nahled, ocistiRozsahy, modulProRozsah, NAZEV_MODULU } from "../_shared/tokeny.ts";
+import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
 
 /**
  * Správa tokenů pro zápis přes veřejné API.
@@ -88,6 +89,8 @@ serve(async (req) => {
     // token na funkci, kterou servis nemá zaplacenou.
     // Vypnutí tokenu (`revoke`) ani jejich výpis se naopak neomezuje: to musí
     // jít i servisu, kterému předplatné doběhlo.
+    const zamceni = await zamceniServisu(svc, serviceId, kdo.user.id);
+    if (zamceni.zamceno) return json({ error: zamceni.duvod }, statusZamceni(zamceni));
     for (const modul of new Set(rozsahy.map(modulProRozsah))) {
       const { data: maNarok, error: chybaNaroku } = await svc.rpc("has_entitlement", {
         p_service_id: serviceId,

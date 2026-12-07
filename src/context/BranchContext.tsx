@@ -151,12 +151,19 @@ export function BranchProvider({ serviceId, userId, enabled = true, children }: 
   }, [serviceId, zamcena]);
 
   const value = useMemo<BranchContextValue>(() => {
+    // `byId` hledá i v pozastavených pobočkách – starší zakázky v nich dál
+    // potřebují název. Vybrat je jako aktivní ani zakládat do nich nejde.
     const byId = (id: string | null | undefined) => (id ? branches.find((b) => b.id === id) ?? null : null);
-    const defaultBranch = branches.find((b) => b.isDefault) ?? branches[0] ?? null;
-    const isMulti = enabled && branches.length > 1;
+    const aktivniById = (id: string | null | undefined) => {
+      const b = byId(id);
+      return b && !b.pozastavena ? b : null;
+    };
+    const aktivni = branches.filter((b) => !b.pozastavena);
+    const defaultBranch = aktivni.find((b) => b.isDefault) ?? aktivni[0] ?? branches[0] ?? null;
+    const isMulti = enabled && aktivni.length > 1;
     // U jediné pobočky se aktivní filtr neuplatní – všechno je „ta jedna“.
-    const effectiveActive = isMulti && activeBranchId && byId(activeBranchId) ? activeBranchId : null;
-    const branchForNew = byId(effectiveActive) ?? byId(homeBranchId) ?? defaultBranch;
+    const effectiveActive = isMulti && activeBranchId && aktivniById(activeBranchId) ? activeBranchId : null;
+    const branchForNew = aktivniById(effectiveActive) ?? aktivniById(homeBranchId) ?? defaultBranch;
     return {
       branches,
       loading,

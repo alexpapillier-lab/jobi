@@ -22,6 +22,7 @@ import {
 } from "../_shared/statistikyReport.ts";
 import { vykresliReportPdf, type KpiReportu, type Pisma, type ReportData } from "./pdf.ts";
 import { resendFetch } from "../_shared/resend.ts";
+import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
 
 /**
  * Report statistik e-mailem (PDF v příloze).
@@ -80,6 +81,10 @@ serve(async (req) => {
 
     if (!(await jeSpravce(svc, serviceId, user.id))) {
       return json({ error: "Report statistik může posílat jen majitel nebo správce servisu." }, 403);
+    }
+    if (mode !== "preview") {
+      const zamceni = await zamceniServisu(svc, serviceId, user.id);
+      if (zamceni.zamceno) return json({ error: zamceni.duvod }, statusZamceni(zamceni));
     }
 
     const { config, nazevServisu } = await nactiNastaveni(svc, serviceId);
@@ -174,6 +179,12 @@ async function planovanyBeh(svc: Svc, ted: Date, dryRun: boolean) {
     const nastaveni = nastaveniReportuZConfigu(r.config?.statistiky_report);
     if (!jeCasOdeslat(nastaveni, ted)) {
       preskoceno.push({ service_id: r.service_id, duvod: "není čas" });
+      continue;
+    }
+    // Bez platného předplatného se report neposílá; nastavení zůstává.
+    const zamceni = await zamceniServisu(svc, r.service_id);
+    if (zamceni.zamceno) {
+      preskoceno.push({ service_id: r.service_id, duvod: zamceni.duvod });
       continue;
     }
     const obdobi = obdobiReportu(nastaveni.frekvence, ted, "predchozi");

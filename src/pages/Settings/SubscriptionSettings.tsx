@@ -286,6 +286,20 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
               })}
             </div>
 
+            {/* Přechod na menší tarif: nic se nemaže, jen se vybere, co zůstane aktivní. */}
+            {(() => {
+              const info = TARIFY.find((t) => t.tier === tarif);
+              const limitClenu = info?.membersIncluded ?? null;
+              const limitPobocek = info?.modules.includes("branches") ? info.branchesIncluded + pobockyNavic : 1;
+              if (limitClenu == null) return null;
+              return (
+                <div style={{ padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--panel-2)", fontSize: "var(--text-xs)", color: "var(--text)", lineHeight: 1.5 }}>
+                  {`${info?.label ?? "Tarif"} dovoluje ${limitClenu === 1 ? "jednoho aktivního člena" : `${limitClenu} aktivních členů`} a ${limitPobocek === 1 ? "jednu pobočku" : `${limitPobocek} pobočky`}.`}{" "}
+                  Má-li servis víc, po začátku tarifu vlastník vybere, kdo a které pobočky zůstanou aktivní. Ostatní se pozastaví – nic se nesmaže a po přechodu na vyšší tarif je zase zapnete.
+                </div>
+              );
+            })()}
+
             <div style={{ display: "grid", gap: 10, padding: "12px 14px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--panel-2)" }}>
               <div style={{ fontSize: "var(--text-sm)", fontWeight: 700, color: "var(--text)" }}>Připlatit si</div>
               {maPobocky ? (

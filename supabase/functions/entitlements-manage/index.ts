@@ -11,7 +11,7 @@
  *   { action: "grant", serviceId, module,
  *     validUntil?: string|null, note?: string,
  *     quota?: number|null }                      – udělí nebo obnoví; quota = počet
- *                                                  kusů (dnes poboček), null = bez omezení.
+ *                                                  kusů (pobočky, SMS, členové), null = bez omezení.
  *                                                  Neposlaná pole zůstanou beze změny.
  *   { action: "revoke", serviceId, module }      – zneplatní (nemaže, jen active=false)
  */
@@ -24,10 +24,14 @@ const corsHeaders = {
 };
 
 /** Moduly, které lze prodávat. Nový modul se přidá sem. */
-const KNOWN_MODULES = ["access", "sms", "invoices", "api_catalog", "api_inventory", "branches", "accounting", "consolidated", "motiv_zl"] as const;
+const KNOWN_MODULES = ["access", "sms", "invoices", "api_catalog", "api_inventory", "branches", "accounting", "consolidated", "motiv_zl", "members"] as const;
 
-/** Moduly, které se prodávají po kusech – u nich má smysl `quota`. */
-const QUOTA_MODULES = ["branches", "sms"];
+/**
+ * Moduly, které se prodávají po kusech – u nich má smysl `quota`.
+ * `members` = limit aktivních členů (Starter 1). Bez řádku nebo s prázdnou
+ * kvótou = bez omezení.
+ */
+const QUOTA_MODULES = ["branches", "sms", "members"];
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -65,7 +69,7 @@ serve(async (req) => {
     if (action === "list") {
       const { data: rows, error } = await svc
         .from("service_entitlements")
-        .select("id, service_id, module, active, valid_until, note, quota, created_at, updated_at")
+        .select("id, service_id, module, active, valid_until, note, quota, zdroj, created_at, updated_at")
         .order("created_at", { ascending: false });
       if (error) return json({ error: error.message }, 500);
 
@@ -101,12 +105,21 @@ serve(async (req) => {
         const id = b.service_id as string;
         branchCounts[id] = (branchCounts[id] ?? 0) + 1;
       }
+      // Aktivní členové (bez skrytých a pozastavených) – vedle limitu členů.
+      // Majitel aplikace je v servisech skrytý, takže se nepočítá.
+      const memberCounts: Record<string, number> = {};
+      const { data: clenRows } = await svc.from("service_memberships").select("service_id").eq("skryty", false).eq("pozastaveno", false);
+      for (const c of clenRows ?? []) {
+        const id = c.service_id as string;
+        memberCounts[id] = (memberCounts[id] ?? 0) + 1;
+      }
 
       return json({
         ok: true,
         modules: KNOWN_MODULES,
         quotaModules: QUOTA_MODULES,
         branchCounts,
+        memberCounts,
         billing,
         integrations,
         entitlements: (rows ?? []).map((r) => ({ ...r, service_name: names[r.service_id] ?? null })),
@@ -167,12 +180,18 @@ serve(async (req) => {
           valid_until: validUntil,
           note,
           quota,
+          // Ručně udělený nárok je individuální výjimka: přepočet z faktur
+          // ho nemění, dokud platí.
+          zdroj: "rucne",
           updated_at: new Date().toISOString(),
         },
         { onConflict: "service_id,module" }
       );
       if (error) return json({ error: error.message }, 500);
-      return json({ ok: true, granted: { serviceId, module, validUntil, quota } });
+      // Snížený limit členů/poboček pod současný stav servis zamkne, dokud
+      // vlastník nevybere aktivní – ať to majitel aplikace hned vidí.
+      const { data: vLimitu } = await svc.rpc("servis_v_limitu", { p_service_id: serviceId });
+      return json({ ok: true, granted: { serviceId, module, validUntil, quota }, vLimitu: vLimitu !== false });
     }
 
     if (action === "revoke") {

@@ -164,13 +164,29 @@ async function zapsatNaroky(svc: SupabaseClient, serviceId: string, sub: Subscri
     console.error("[billing-webhook] neznámý tarif u předplatného:", sub.id, polozky.map((i) => i.price?.lookup_key));
   }
 
+  // Ruční výjimky (entitlements-manage, zdroj „rucne“) mají přednost: Stripe
+  // je nepřepisuje, dokud platí. Dřív upsert přepsal i ruční nárok bez konce
+  // platnosti a úklid pak vypnul nároky ze zkušebního období i z faktur.
+  const { data: rucni, error: chybaRucnich } = await svc.from("service_entitlements")
+    .select("module, active, valid_until")
+    .eq("service_id", serviceId)
+    .eq("zdroj", "rucne");
+  if (chybaRucnich) throw new ZapisError(`service_entitlements (ruční): ${chybaRucnich.message}`);
+  const rucnePlati = new Set(
+    ((rucni ?? []) as Array<{ module: string; active: boolean; valid_until: string | null }>)
+      .filter((r) => r.active && (!r.valid_until || Date.parse(r.valid_until) > Date.now()))
+      .map((r) => r.module),
+  );
+
   for (const modul of moduly) {
+    if (rucnePlati.has(modul)) continue;
     const radek: Record<string, unknown> = {
       service_id: serviceId,
       module: modul,
       active: plati,
       valid_until: platiDo,
       note: `${plan?.label ?? "Předplatné"} (${sub.status})`,
+      zdroj: "stripe",
       updated_at: new Date().toISOString(),
     };
     // Kolik poboček tarif zahrnuje plus kolik se jich dokoupilo.
@@ -193,10 +209,11 @@ async function zapsatNaroky(svc: SupabaseClient, serviceId: string, sub: Subscri
   // přejmenovanému lookup key.
   if (plan || !plati) {
     const nechat = plati ? [...moduly] : [];
+    // Jen nároky ze Stripe – zkušební období, faktury a ruční výjimky ne.
     let dotaz = svc.from("service_entitlements")
       .update({ active: false, updated_at: new Date().toISOString() })
       .eq("service_id", serviceId)
-      .not("valid_until", "is", null);
+      .eq("zdroj", "stripe");
     if (nechat.length > 0) dotaz = dotaz.not("module", "in", `(${nechat.join(",")})`);
     const { error } = await dotaz;
     if (error) throw new ZapisError(`service_entitlements (úklid): ${error.message}`);
@@ -260,10 +277,12 @@ serve(async (req) => {
         // Pozor na `.neq("valid_until", null)`: PostgREST z toho udělá
         // porovnání s řetězcem „null“, které nesedne na žádný řádek –
         // zrušené předplatné by pak přístup neodebralo vůbec.
+        // Jen nároky ze Stripe (zdroj „stripe“) – zkušební období, faktury
+        // a ruční výjimky zrušené předplatné nemění.
         const { error: chybaNaroku } = await svc.from("service_entitlements")
           .update({ active: false, updated_at: new Date().toISOString() })
           .eq("service_id", serviceId)
-          .not("valid_until", "is", null);
+          .eq("zdroj", "stripe");
         if (chybaNaroku) throw new ZapisError(`service_entitlements: ${chybaNaroku.message}`);
       } else {
         await zapsatNaroky(svc, serviceId, sub);

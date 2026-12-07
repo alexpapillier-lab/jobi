@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { zkontrolujWebhook } from "../_shared/webhook.ts";
 import { maOdeslat, maSmyslOpakovat, naplanujOpakovani, podpisWebhooku } from "../_shared/objednavky.ts";
+import { zamceniServisu } from "../_shared/pristup.ts";
 
 /**
  * Odesílání webhooků objednávek (order.converted, ticket.status_changed,
@@ -87,7 +88,8 @@ async function zpracujFrontu(svc: Svc, serviceId: string | null, limit: number, 
     let ma = naroky.get(sid);
     if (ma === undefined) {
       const { data, error } = await svc.rpc("has_entitlement", { p_service_id: sid, p_module: "api_catalog" });
-      ma = !error && data === true;
+      // Bez platného předplatného (nebo nad limitem tarifu) se neodesílá.
+      ma = !error && data === true && !(await zamceniServisu(svc, sid)).zamceno;
       naroky.set(sid, ma);
     }
     return ma;

@@ -6,6 +6,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { SMS_MAX_BODY_LENGTH, normalizeE164, segmentu, textProSms, zkontrolujBalicek, type SmsKlient } from "../_shared/sms.ts";
+import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -115,12 +116,12 @@ serve(async (req) => {
     // funkci přímo. Placený modul se proto ověřuje tady, na serveru.
     // Vypnutý servis neodesílá nic – edge funkce běží pod service_role, takže
     // databázová hradba z 11. 9. na ni neplatí.
-    const { data: servisRow } = await svc.from("services").select("active").eq("id", serviceId).maybeSingle();
-    if (servisRow && (servisRow as { active?: boolean }).active === false) {
-      return new Response(
-        JSON.stringify({ error: "Servis je dočasně vypnutý, zprávy z něj neodcházejí." }),
-        { status: 403, headers: jsonHeaders },
-      );
+    // Navíc: bez platného přístupu (konec předplatného, servis nad limitem
+    // tarifu, pozastavený člen) se neposílá ani s ručním nárokem na SMS.
+    const zamceni = await zamceniServisu(svc, serviceId, userRes.user.id);
+    if (zamceni.zamceno) {
+      const duvod = zamceni.duvod === "Servis je vypnutý." ? "Servis je dočasně vypnutý, zprávy z něj neodcházejí." : zamceni.duvod;
+      return new Response(JSON.stringify({ error: duvod }), { status: statusZamceni(zamceni), headers: jsonHeaders });
     }
 
     const { data: hasSms, error: entErr } = await svc.rpc("has_entitlement", {

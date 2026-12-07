@@ -24,7 +24,7 @@ export function BranchBar({ narrow = false }: { narrow?: boolean }) {
 
   const options = [
     { value: VSECHNY, label: "Všechny pobočky" },
-    ...branches.map((b) => ({ value: b.id, label: b.name })),
+    ...branches.filter((b) => !b.pozastavena).map((b) => ({ value: b.id, label: b.name })),
   ];
 
   return (

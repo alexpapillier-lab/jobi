@@ -883,11 +883,13 @@ describe("pojistky ve zdrojácích edge funkcí", () => {
       .replace(/\/\*[\s\S]*?\*\//g, "")
       .replace(/^\s*\/\/.*$/gm, "");
 
-  it("zrušení vypíná nároky filtrem na „valid_until není null“, ne porovnáním s null", () => {
+  it("zrušení vypíná jen nároky ze Stripe (zdroj), ne porovnáním valid_until s null", () => {
     // `.neq("valid_until", null)` PostgREST přeloží na porovnání s řetězcem
     // „null“ – nesedne na žádný řádek a zrušené předplatné neodebere nic.
+    // Od zavedení sloupce `zdroj` se navíc nesmí sáhnout na zkušební období,
+    // faktury ani ruční výjimky – dřív filtr na valid_until vypnul i ty.
     const zdroj = bezKomentaru("supabase/functions/billing-webhook/index.ts");
-    expect(zdroj).toMatch(/\.not\(\s*"valid_until",\s*"is",\s*null\s*\)/);
+    expect(zdroj.match(/\.eq\(\s*"zdroj",\s*"stripe"\s*\)/g)?.length).toBe(2);
     expect(zdroj, "porovnání valid_until s null tudy nesmí projít").not.toMatch(/\.(neq|eq)\(\s*"valid_until"/);
   });
 

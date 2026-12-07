@@ -45,6 +45,7 @@ import {
   zacatekLimitu,
 } from "../_shared/recenze.ts";
 import { resendFetch } from "../_shared/resend.ts";
+import { zamceniServisu } from "../_shared/pristup.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -152,6 +153,9 @@ type ServiceCtx = {
   serviceEmail: string;
   /** Kontakty poboček – telefon pobočky má v šablonách přednost před firemním. */
   branches: Map<string, { phone: string; email: string }>;
+  /** Důvod, proč servis nesmí nic automaticky posílat (konec předplatného,
+   *  vypnutý servis, nad limitem tarifu); null = smí. Pravidla zůstávají. */
+  pozastaveno: string | null;
   /** null = ještě nezjišťováno */
   smsEntitled: boolean | null;
   twilioNumber: string | null | undefined; // undefined = ještě nezjišťováno
@@ -275,11 +279,12 @@ function hoursBetween(from: Date, to: Date): number {
 // Kontext servisu
 
 async function loadServiceCtx(svc: SupabaseClient, serviceId: string): Promise<ServiceCtx> {
-  const [statusRes, settingsRes, serviceRes, branchesRes] = await Promise.all([
+  const [statusRes, settingsRes, serviceRes, branchesRes, zamceni] = await Promise.all([
     svc.from("service_statuses").select("key, label, is_final").eq("service_id", serviceId),
     svc.from("service_settings").select("config").eq("service_id", serviceId).maybeSingle(),
     svc.from("services").select("name").eq("id", serviceId).maybeSingle(),
     svc.from("branches").select("id, phone, email").eq("service_id", serviceId),
+    zamceniServisu(svc, serviceId),
   ]);
   const branches = new Map<string, { phone: string; email: string }>();
   for (const b of (branchesRes.data ?? []) as { id: string; phone: string | null; email: string | null }[]) {
@@ -303,6 +308,7 @@ async function loadServiceCtx(svc: SupabaseClient, serviceId: string): Promise<S
     servicePhone: strOrNull(cd.phone) ?? "",
     serviceEmail: strOrNull(cd.email) ?? "",
     branches,
+    pozastaveno: zamceni.zamceno ? zamceni.duvod : null,
     smsEntitled: null,
     twilioNumber: undefined,
   };
@@ -1160,6 +1166,14 @@ async function processScheduleRow(
     ctxCache.set(row.service_id, ctx);
   }
 
+  // Bez platného předplatného se naplánovaná akce neprovede (zpráva by
+  // odešla až po obnovení, pozdě). Pravidlo samo zůstává.
+  if (ctx.pozastaveno) {
+    await finishSchedule(svc, row.id, "skipped", `Automatizace pozastavené: ${ctx.pozastaveno}`);
+    counters.skipped += 1;
+    return;
+  }
+
   // Zakázka mezitím odešla z vydaného stavu (reklamace, omyl) – nic neposílat.
   if (rule.trigger.type === "ticket_issued" && !ticket.deleted_at &&
       !stavSpoustiRecenzi(ticket.status, [...ctx.statuses.values()], rule.trigger.status_keys)) {
@@ -1278,6 +1292,8 @@ async function handleScheduled(svc: SupabaseClient, body: Record<string, unknown
       counters.errors += 1;
       continue;
     }
+    // Pozastavené automatizace: nic nevyhodnocovat ani nelogovat.
+    if (ctx.pozastaveno) continue;
 
     for (const rule of serviceRules.filter((r) => r.trigger.type === "status_age")) {
       try {
@@ -1363,6 +1379,9 @@ async function handleImmediate(req: Request, svc: SupabaseClient, body: Record<s
   } catch (e) {
     return json({ error: errMsg(e) }, 500);
   }
+  // Bez platného předplatného se automaticky nic neposílá; aplikace dál
+  // funguje, jen pravidla se nespouštějí.
+  if (ctx.pozastaveno) return json({ ok: true, ...counters, pozastaveno: ctx.pozastaveno });
 
   if (event === "ticket_created") {
     for (const rule of rules.filter((r) => r.trigger.type === "ticket_created")) {
