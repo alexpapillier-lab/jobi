@@ -5,6 +5,7 @@ import { sestavHash } from "../smerovani";
 import type { AdminData } from "../data";
 import { kc, zmena } from "../format";
 import { Kpi, Prazdno, Skelet, Stav } from "../ui";
+import { DokoncitUkol } from "../crm/RychleAkce";
 
 /** Kolik úkolů skupiny je vidět hned; zbytek je na jedno kliknutí. */
 const STROP = 6;
@@ -102,7 +103,9 @@ export function Prehled({ data, souhrny, ukoly }: { data: AdminData & { obnov: (
                         {u.stari && <span className="ow-row-stari">{u.stari}</span>}
                         {u.druh === "Platba" && u.servis
                           ? <button type="button" className="ow-btn" data-maly data-hlavni={u.skupina === "k_overeni" ? "" : undefined} onClick={() => otevri({ serviceId: u.servis! })}>Zapsat platbu</button>
-                          : <a className="ow-btn" data-maly href={sestavHash(u.cil)}>{u.akce}</a>}
+                          : u.klic.startsWith("crm-ukol:")
+                            ? <span className="ow-ukol-akce"><DokoncitUkol id={u.klic.slice("crm-ukol:".length)} nazev={u.text} /><a className="ow-btn" data-maly data-tichy href={sestavHash(u.cil)}>Upravit</a></span>
+                            : <a className="ow-btn" data-maly href={sestavHash(u.cil)}>{u.akce}</a>}
                       </div>
                     ))}
                     {g.id === "po_splatnosti" && <a className="ow-row ow-vic" href={sestavHash({ sekce: "penize", cast: "platby", parametry: { z: "pohledavky" } })}>Všechny pohledávky včetně starších měsíců →</a>}
@@ -142,7 +145,7 @@ export function Prehled({ data, souhrny, ukoly }: { data: AdminData & { obnov: (
 function RadekAktivity({ s }: { s: SouhrnServisu }) {
   const t = zmena(s.zakazky30 ?? 0, s.zakazkyPred30);
   return (
-    <a className="ow-row" href={sestavHash({ sekce: "servisy", servis: s.id })} style={{ minHeight: 38 }}>
+    <a className="ow-row" data-husty href={sestavHash({ sekce: "servisy", servis: s.id })}>
       <span className="ow-row-text"><b>{s.nazev}</b></span>
       {t && <span className="ow-trend" data-smer={t.smer}>{t.text}</span>}
       <span className="ow-num" style={{ width: 36, textAlign: "right", fontWeight: 550 }}>{s.zakazky30}</span>
