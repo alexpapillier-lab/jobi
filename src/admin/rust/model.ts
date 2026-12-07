@@ -20,6 +20,7 @@ import { FUNKCE, type FunkceServisu } from "../analytika/funkce";
 import { celkovyStav, razeni, signalySeznamu, type Signal, type Vaha } from "../analytika/signaly";
 import type { Mesic, PohybMrr, Ziskovost } from "../ekonomika/model";
 import { onboardingKroky } from "../../lib/onboardingKroky";
+import { csvBunka } from "../csv";
 
 const DEN = 86_400_000;
 const dniMezi = (od: string | Date, doD: string | Date) => Math.floor((new Date(doD).getTime() - new Date(od).getTime()) / DEN);
@@ -780,13 +781,12 @@ export function sestavReport(v: VstupReportu): Report {
   return { obdobi: v.obdobi.nazev, vytvoreno: v.ted.toISOString(), sekce, upozorneni };
 }
 
-const csvBunka = (s: string) => (/[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 
 /** CSV (středník, UTF-8 s BOM pro Excel): sekce; ukazatel; hodnota; poznámka; neúplné. */
 export function reportCsv(r: Report): string {
   const radky = [["Sekce", "Ukazatel", "Hodnota", "Poznámka", "Neúplné"].join(";")];
-  for (const s of r.sekce) for (const p of s.polozky) radky.push([s.nazev, p.nazev, p.hodnota, p.pozn ?? "", p.neuplne ? "ano" : ""].map(csvBunka).join(";"));
-  for (const u of r.upozorneni) radky.push(["Upozornění", u, "", "", ""].map(csvBunka).join(";"));
+  for (const s of r.sekce) for (const p of s.polozky) radky.push([s.nazev, p.nazev, p.hodnota, p.pozn ?? "", p.neuplne ? "ano" : ""].map((x) => csvBunka(x)).join(";"));
+  for (const u of r.upozorneni) radky.push(["Upozornění", u, "", "", ""].map((x) => csvBunka(x)).join(";"));
   return `\ufeff${radky.join("\r\n")}`;
 }
 

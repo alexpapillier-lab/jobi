@@ -10,6 +10,7 @@
  *   - Absence chyb není důkaz funkčnosti: bez kladného signálu je stav „neznámý“.
  */
 import type { Ton } from "../prehled";
+import { csvBunka } from "../csv";
 
 // ── Typy odpovědí RPC (migrace 20261223100000) ───────────────────────────────
 
@@ -365,7 +366,7 @@ export function seradSkupiny(a: SkupinaChyb, b: SkupinaChyb): number {
 
 /** CSV export skupin chyb (texty už jsou vyčištěné na serveru; volající je čistí znovu). */
 export function csvSkupin(radky: readonly SkupinaChyb[], ocisti: (t: string) => string): string {
-  const b = (x: unknown) => `"${String(x ?? "").replace(/"/g, '""')}"`;
+  const b = (x: unknown) => csvBunka(x, true);
   const hlava = ["otisk", "kod", "zavaznost", "stav", "pocet", "servisu", "prvni", "posledni", "platformy", "verze", "ukazka"];
   return [hlava.join(";"), ...radky.map((s) => [s.otisk, s.kod, s.zavaznost, s.stav, s.pocet, s.servisu, s.prvni, s.posledni, s.platformy.join(" "), s.verze.join(" "), ocisti(s.ukazka)].map(b).join(";"))].join("\n");
 }
