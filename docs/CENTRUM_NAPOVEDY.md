@@ -152,6 +152,15 @@ přímo v aplikaci.
 - **Ukázková data**: přidání a smazání.
 - **Desktopová aplikace, web a mobil**: co kde funguje, JobiDocs pro tisk.
 - *Obrazovky:* Dnes, Nastavení → Firma. *Průvodci:* `uvod`, `dnes`, `nova-zakazka`.
+- **Podle návrhu onboardingu (PR #59, zatím neschválený)** přibudou články:
+  - **Obory a šablony**: výběr oboru, doplnění dalšího oboru s náhledem změn;
+  - **Typy zařízení a vlastní pole**;
+  - **Ukázková zakázka**.
+
+  Kotvy článku První kroky budou odpovídat id položek checklistu (`zakazka`, `portal`,
+  `firma`, `logo`, `nabidka`, `cenik`, `tisk`, `tym`). Navážou se až po schválení
+  onboardingu. Dnešní id v `src/lib/onboardingKroky.ts` jsou `firma`, `zkratka`,
+  `kontakt`, `jobidocs`, `zakazka` a `tym`.
 
 ### 2. Zakázky (`zakazky`)
 - **Nová zakázka**: zákazník, zařízení z katalogu nebo ručně, více zařízení v jedné zakázce, fotky telefonem.
@@ -385,7 +394,7 @@ na zdroj. Když odpověď v článcích není, řekne to a nabídne podporu.
    - místo ručního popisu funkcí v promptu dostane vybrané sekce;
    - nová pravidla: odpovídej jen z úryvků, vždy uveď `[id článku]`, jinak „Tohle
      v nápovědě nemám“;
-   - z promptu zmizí „opravny elektroniky“ (souvisí s onboardingem a obory);
+   - „opravny elektroniky“ v promptu se nahradí obecným „servisy a opravny“ (dohoda s onboardingem: v etapě E1, ne dřív);
    - dnešní limity (velikost katalogu, akce `spustit_pruvodce` a `otevrit_nastaveni`)
      zůstanou.
 4. **Zůstává vypnutý** (`VITE_NAPOVEDA_AGENT`). Teď se nic neplatí ani nezapíná.
@@ -462,7 +471,7 @@ kategoriích (nejdřív 17 Nejčastější problémy, 16 Předplatné, 14 Jobi W
 
 ## 10. Koordinace s onboardingem
 
-Rozdělení (odesláno session onboardingu 7. 12., zatím bez potvrzení):
+Rozdělení odsouhlasené se session onboardingu 7. 12. (PR #59, `docs/ONBOARDING_A_OBOROVE_SABLONY.md`, oddíly 5 a 6):
 
 | Téma | Kdo |
 |---|---|
