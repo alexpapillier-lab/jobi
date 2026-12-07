@@ -14,8 +14,9 @@ import {
 /**
  * Komunikační preference zákazníka pro SMS (evidence `sms_souhlasy`).
  *
- * Servisní SMS se posílají, dokud je zákazník neodvolá; žádosti o hodnocení
- * a marketing jen s výslovným souhlasem. Souhlas se zaznamenává jen
+ * Každý druh SMS (servisní, žádosti o hodnocení, marketing) jen s předchozím
+ * výslovným souhlasem; bez něj smí obsluha jen ručně odpovědět na zprávu,
+ * kterou zákazník sám poslal (do 24 h). Souhlas se zaznamenává jen
  * s dokladem: v kartě zákazníka popisem (např. podepsaný formulář), na
  * zakázce odkazem na zakázku (příjem). Existujícím zákazníkům se nic
  * nepředvyplňuje. Odvolání jde vždy a bez dokladu.
@@ -96,7 +97,7 @@ export function SmsSouhlasy({
         const a = stav?.aktualni?.[druh];
         const popis = a
           ? `${a.udelen ? "Udělen" : "Odvolán"} ${datum(a.at)} ${POPIS_ZPUSOBU[a.zpusob] ?? a.zpusob}`
-          : druh === "servisni" ? "Bez záznamu – posílají se, dokud zákazník neodvolá" : "Bez souhlasu – neposílají se";
+          : druh === "servisni" ? "Bez souhlasu – neposílají se (jen ruční odpověď na zprávu zákazníka do 24 h)" : "Bez souhlasu – neposílají se";
         return (
           <div key={druh} style={{ marginTop: 8, fontSize: 13 }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
@@ -110,7 +111,7 @@ export function SmsSouhlasy({
                     Zaznamenat souhlas
                   </button>
                 )}
-                {(a ? a.udelen : druh === "servisni") && (
+                {a?.udelen && (
                   <button type="button" disabled={ukladam} onClick={() => void zapis(druh, false)} style={{ fontSize: 12 }}>
                     Odvolat
                   </button>
