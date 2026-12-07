@@ -24,6 +24,7 @@ import type { Branch } from "../../lib/branches";
 import type { DeviceRepair } from "../../lib/catalogStorage";
 import type { NahradniZarizeni, ZapujckaData } from "../../lib/zapujcka";
 import type { KontrolaPoOpraveData, SablonaKontroly } from "../../lib/kontrolniSeznamy";
+import type { TypZarizeni } from "../../../supabase/functions/_shared/obory";
 import type { NovaProvedenaOprava, TicketEx } from "./typy";
 import { printZapujcku } from "./tiskZakazky";
 import { ZObjednavky } from "./PrichoziObjednavky";
@@ -63,6 +64,8 @@ type Props = {
   zaokrouhleniPrace: number;
   addPerformedRepair: (ticketId: string, repair: NovaProvedenaOprava) => void;
   kontrolniSeznamy: SablonaKontroly[];
+  /** Typy zařízení – kontrola po opravě podle typu zakázky. */
+  typyZarizeni?: TypZarizeni[];
   ulozKontrolu: (ticketId: string, kontrola: KontrolaPoOpraveData | null) => Promise<void>;
 };
 
@@ -97,6 +100,7 @@ export function DetailDalsiKarty({
   zaokrouhleniPrace,
   addPerformedRepair,
   kontrolniSeznamy,
+  typyZarizeni = [],
   ulozKontrolu,
 }: Props) {
   return (
@@ -289,6 +293,7 @@ export function DetailDalsiKarty({
           kontrola={detailedTicket.testChecklist}
           sablony={kontrolniSeznamy}
           nazevZarizeni={detailedTicket.deviceLabel}
+          preferovanaId={typyZarizeni.find((t) => t.id === detailedTicket.deviceType)?.kontrolaId}
           onChange={(k) => void ulozKontrolu(detailedTicket.id, k)}
         />
       </div>

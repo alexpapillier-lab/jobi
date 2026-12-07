@@ -19,6 +19,7 @@ import { ensurePortalToken } from "../../lib/portal";
 import { zarucniDobaProTisk } from "../../lib/documentHelpers";
 import { nactiPodpisPrevzeti } from "../../lib/souhlasPrevzeti";
 import type { TicketEx } from "./typy";
+import { typyZarizeniServisu } from "../../lib/typyZarizeniCache";
 
 import { textChyby } from "../../utils/errorNormalizer";
 // Tisk a export PDF probíhají přes JobiDocs (localhost:3847); ve webové verzi přes tiskový dialog prohlížeče.
@@ -42,6 +43,8 @@ export function ticketDocData(ticket: TicketEx, docType: DocTypeForPrint): Docum
     completedAt,
     warrantyMonths: zaruka?.months,
     warrantyDays: zaruka?.days,
+    typyZarizeni: typyZarizeniServisu(serviceId),
+    misto: docType === "zakazkovy_list" ? "zakazkovyList" : "protokol",
   });
 }
 

@@ -197,6 +197,8 @@ export default function Orders({
     zasilkyZapnuty,
     nastaveniZasilek,
     chatZapnuty,
+    typyZarizeni,
+    moznostiZarizeni,
   } = useNastaveniServisu(activeServiceId);
   /** Kdy se odměna připíše – věta u „Nabídnuto navíc“ v příjmu (neplatný stav = po vydání, jako server). */
   const kdyOdmenText = useMemo(() => kdyOdmenyProText(kdyOdmen, getByKeyServisu), [kdyOdmen, getByKeyServisu]);
@@ -651,6 +653,7 @@ export default function Orders({
     setDraftCaptureLiveCount,
     captureQRItems,
     setCaptureQRItems,
+    typyZarizeni,
   });
   /**
    * Reklamace po záruce → placená oprava: příjem předvyplněný zákazníkem
@@ -2198,6 +2201,8 @@ export default function Orders({
              ne vůči <main> s transformem – jinak si okno nechá přes sebe
              ležet spodní navigaci a plovoucí "+") ===== */}
       <NovaZakazkaPanel
+        typyZarizeni={typyZarizeni}
+        moznostiZarizeni={moznostiZarizeni}
         isNewOpen={isNewOpen}
         setIsNewOpen={setIsNewOpen}
         newDraft={newDraft}
@@ -2379,6 +2384,7 @@ export default function Orders({
         )}
         prehled={detailedTicket && (
           <DetailPrehled
+            typyZarizeni={typyZarizeni}
             detailedTicket={detailedTicket}
             postupZakazky={uiCfg.app.postupZakazky}
             invoiceIdByTicketId={invoiceIdByTicketId}
@@ -2400,6 +2406,8 @@ export default function Orders({
         )}
         uprava={detailedTicket && (
           <UpravaZakazky
+            typyZarizeni={typyZarizeni}
+            moznostiZarizeni={moznostiZarizeni}
             detailedTicket={detailedTicket}
             editedTicket={editedTicket}
             setEditedTicket={setEditedTicket}
@@ -2487,6 +2495,7 @@ export default function Orders({
             zaokrouhleniPrace={zaokrouhleniPrace}
             addPerformedRepair={addPerformedRepair}
             kontrolniSeznamy={kontrolniSeznamy}
+            typyZarizeni={typyZarizeni}
             ulozKontrolu={ulozKontrolu}
           />
         )}

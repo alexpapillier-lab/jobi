@@ -1,3 +1,4 @@
+import type { HodnotyPoli } from "../../../supabase/functions/_shared/obory";
 /**
  * Převod řádků z databáze na typy stránky Zakázky (zakázka, komentář).
  * Vyneseno z Orders.tsx beze změny obsahu; `mapSupabaseTicketToTicketEx`
@@ -64,6 +65,12 @@ export function mapSupabaseTicketToTicketEx(supabaseTicket: any): TicketEx {
     findMyOff: typeof supabaseTicket.find_my_off === "boolean" ? supabaseTicket.find_my_off : null,
     // Ukázková zakázka: nic se z ní neodesílá ani nezapočítává (tickets.ukazka).
     ukazka: (supabaseTicket as { ukazka?: unknown }).ukazka === true,
+    deviceType: typeof (supabaseTicket as { device_type?: unknown }).device_type === "string" ? (supabaseTicket as { device_type: string }).device_type : null,
+    deviceFields: (() => {
+      const f = (supabaseTicket as { device_fields?: unknown }).device_fields;
+      return f && typeof f === "object" && !Array.isArray(f) ? (f as HodnotyPoli) : undefined;
+    })(),
+    deviceFieldsHledani: (supabaseTicket as { device_fields_hledani?: string | null }).device_fields_hledani ?? undefined,
     // Záruka na opravu (datum RRRR-MM-DD); null = nevydáno / bez záruky.
     warrantyUntil: typeof supabaseTicket.warranty_until === "string" ? supabaseTicket.warranty_until : null,
     requestedRepair: supabaseTicket.notes || undefined,
