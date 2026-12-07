@@ -289,3 +289,10 @@ button.ek-pruh { width: 100%; border-left: 0; border-right: 0; border-bottom: 0;
 @media (max-width: 760px) {
   .ek-info-obsah, .ek-info[data-vpravo] .ek-info-obsah { position: fixed; left: 12px; right: 12px; top: auto; bottom: calc(76px + env(safe-area-inset-bottom)); width: auto; max-height: 60vh; overflow-y: auto; }
 }
+
+/* Historie zápisů přijetí provize v dialogu */
+.ek-hist { display: grid; gap: 2px; margin: 0 0 4px; border: 1px solid var(--ow-line-soft); border-radius: 8px; padding: 4px 10px; }
+.ek-hist-radek { display: grid; grid-template-columns: 88px 96px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 32px; font-size: 12.5px; color: var(--ow-dim); }
+.ek-hist-radek b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.ek-hist-radek + .ek-hist-radek { border-top: 1px solid var(--ow-line-soft); }
+@media (max-width: 760px) { .ek-hist-radek { grid-template-columns: 80px 1fr auto; } .ek-hist-radek > span:nth-child(3) { grid-column: 1 / -1; } }

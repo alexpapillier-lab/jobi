@@ -9,6 +9,7 @@ import { Skelet } from "../ui";
 import { mesiceMezi, nazevMesice, posledniKurzy, prekroceniRozpoctu, vyhledPravidelnych, type Obdobi } from "./model";
 import { Delta, GrafToku, Hero, Info, Mini, Pruh, procento } from "./prvky";
 import { bodyToku, interniServisy, spocitejObdobi, type Pohled } from "./vypocet";
+import { ProvizePrijmy } from "./ProvizePrijmy";
 import type { useEkonomikaObdobi } from "./vypocet";
 
 type Stav = ReturnType<typeof useEkonomikaObdobi>;
@@ -44,15 +45,17 @@ export function PrehledEkonomiky({ data, souhrny, cesta, o, pred, stav }: { data
   const maxStr = Math.max(1, ...struktura.map((x) => x.castka));
   const arpa = c.mrr !== null && c.platicich ? c.mrr / c.platicich : null;
   const oPopis = o.druh === "mesic" ? "předchozí měsíc" : "předchozí období";
+  const nazvyServisu = useMemo(() => new Map(data.servisy.map((x) => [x.service_id, x.service_name])), [data.servisy]);
+  const interniSet = useMemo(() => (fin.data ? interniServisy(fin.data, data) : new Set<string>()), [fin.data, data]);
   const bezNakladu = !!v && v.naklady.neuplnost.some((t) => t.includes("prázdná"));
 
   // Upozornění: neúplnost nákladů, limity, nedoložené provize, pohledávky.
-  const upozorneni: { ton: "pozor" | "problem" | "klid"; text: string; akce?: { text: string; href: string } }[] = [];
+  const upozorneni: { ton: "pozor" | "problem" | "klid"; text: string; akce?: { text: string; href?: string; onClick?: () => void } }[] = [];
   if (v) {
     for (const t of (pohled === "penezni" ? v.naklady : v.nakladyMan).neuplnost) upozorneni.push({ ton: "pozor", text: t, akce: { text: t.includes("prázdná") ? "Přidat náklad" : t.includes("potvrzení") ? "Potvrdit" : "Otevřít náklady", href: odkazEk("naklady", o, t.includes("potvrzení") ? { f: "potvrdit" } : {}) } });
     for (const x of prekroceni) upozorneni.push({ ton: "problem", text: `${x.kategorie.nazev}: ${nazevMesice(tento)} ${kc(x.skutecnost)} z limitu ${kc(x.limit)} (+${kc(x.skutecnost - x.limit)}).`, akce: { text: "Zobrazit", href: odkazEk("naklady", { druh: "mesic", od: tento, do: tento, nazev: "" }, { kat: x.kategorie.id }) } });
     const ceka = v.provize.externi.cekaNaZaplaceni;
-    if (ceka > 0) upozorneni.push({ ton: "klid", text: `Vyúčtované provize čekají na doložení příjmu: ${kc(ceka)}. Značka „vyplaceno“ ve vyúčtování příjmem není.`, akce: { text: "Provize", href: sestavHash({ sekce: "penize", cast: "provize" }) } });
+    if (ceka > 0) upozorneni.push({ ton: "klid", text: `Vyúčtované provize čekají na doložení příjmu: ${kc(ceka)}. Značka „vyplaceno“ ve vyúčtování příjmem není.`, akce: { text: "Doložit", onClick: () => document.getElementById("ek-provize")?.scrollIntoView({ behavior: "smooth", block: "start" }) } });
     if (v.prehled.pohledavky.pocet) upozorneni.push({ ton: "pozor", text: `Pohledávky po splatnosti v období: ${kc(v.prehled.pohledavky.castka)} (${v.prehled.pohledavky.pocet}×).`, akce: { text: "Platby", href: sestavHash({ sekce: "penize", cast: "platby", parametry: { p: "po_splatnosti", o: obdobiPlateb(v.oMan) } }) } });
   }
 
@@ -122,7 +125,7 @@ export function PrehledEkonomiky({ data, souhrny, cesta, o, pred, stav }: { data
       {upozorneni.length > 0 && (
         <div className="ek-upozorneni" role="list" aria-label="Upozornění">
           {upozorneni.slice(0, 6).map((u, i) => (
-            <div key={i} role="listitem" data-ton={u.ton}><span>{u.text}</span>{u.akce && <a className="ow-btn" data-maly href={u.akce.href}>{u.akce.text}</a>}</div>
+            <div key={i} role="listitem" data-ton={u.ton}><span>{u.text}</span>{u.akce && (u.akce.onClick ? <button type="button" className="ow-btn" data-maly onClick={u.akce.onClick}>{u.akce.text}</button> : <a className="ow-btn" data-maly href={u.akce.href}>{u.akce.text}</a>)}</div>
           ))}
         </div>
       )}
@@ -177,6 +180,7 @@ export function PrehledEkonomiky({ data, souhrny, cesta, o, pred, stav }: { data
           </div>
           {n && n.kUhrade.pocet > 0 && <div className="ek-karta-pata"><span>K úhradě teď: {kc(n.kUhrade.castka)} ({n.kUhrade.pocet}×)</span><a href={odkazEk("naklady", o, { f: "k_uhrade" })}>Zobrazit</a></div>}
         </section>
+        {fin.data && ek.data && <ProvizePrijmy ek={ek.data} faktury={fin.data.faktury} nazvy={nazvyServisu} interni={interniSet} obnov={() => stav.ek.obnov()} dnes={dnes} />}
       </div>
     </>
   );

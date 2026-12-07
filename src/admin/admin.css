@@ -519,3 +519,5 @@ a.ow-row:hover { background: var(--ow-hover); }
   .ow-box-hlava .ow-segment[aria-label="Seskupení grafu"] { margin-left: 0 !important; }
   .ow-graf { padding: 10px 10px 8px; }
 }
+/* Patička dialogu má záporné okraje přes celou šířku; bez tohohle šel dialog vodorovně posunout (fokus na tlačítku v patičce odsunul obsah o 16 px). */
+.ow-dialog { overflow-x: hidden; }
