@@ -30,7 +30,11 @@ const TRIAL_DAYS = 30;
  * po vypršení si servis musí vybrat plán, nic nezůstává zdarma napořád.
  * SMS ne – posílají se za peníze a chtějí přidělené číslo.
  */
-const TRIAL_MODULES = ["access", "invoices", "accounting", "branches", "api_catalog", "api_inventory"];
+// Stejně jako jobi_zkusebni_moduly(): vše kromě SMS a souhrnných statistik.
+const TRIAL_MODULES = [
+  "access", "invoices", "accounting", "branches", "api_catalog", "api_inventory",
+  "web_formulare", "web_cenik", "rezervace_ceny", "tym", "vice_ico", "pdf_reporty",
+];
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });

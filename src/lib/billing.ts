@@ -139,7 +139,8 @@ export type TarifInfo = {
 };
 
 const ZAKLAD = ["access", "invoices"];
-const BUSINESS = [...ZAKLAD, "accounting", "sms", "branches"];
+// Stripe není aktivní; zrcadlí jobi_tarif_naroky (tarify a doplňky 12/2026).
+const BUSINESS = [...ZAKLAD, "accounting", "sms", "branches", "web_formulare", "web_cenik", "rezervace_ceny", "tym", "vice_ico", "pdf_reporty"];
 const ENTERPRISE = [...BUSINESS, "api_catalog", "api_inventory", "consolidated"];
 
 export const TARIFY: TarifInfo[] = [

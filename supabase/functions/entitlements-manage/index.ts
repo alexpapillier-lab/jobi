@@ -24,7 +24,10 @@ const corsHeaders = {
 };
 
 /** Moduly, které lze prodávat. Nový modul se přidá sem. */
-const KNOWN_MODULES = ["access", "sms", "invoices", "api_catalog", "api_inventory", "branches", "accounting", "consolidated", "motiv_zl", "members"] as const;
+const KNOWN_MODULES = [
+  "access", "sms", "invoices", "api_catalog", "api_inventory", "branches", "accounting", "consolidated", "motiv_zl", "members",
+  "web_formulare", "web_cenik", "rezervace_ceny", "tym", "vice_ico", "pdf_reporty",
+] as const;
 
 /**
  * Moduly, které se prodávají po kusech – u nich má smysl `quota`.

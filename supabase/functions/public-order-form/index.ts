@@ -19,8 +19,9 @@ import { zamceniServisu } from "../_shared/pristup.ts";
  * JOBI-RRMMDD-XXXXXX; zaškrtnutý souhlas s podmínkami se uloží jako
  * elektronické odsouhlasení (čas, IP, prohlížeč) a vytiskne se na
  * zakázkovém listu. Zapíná se v Nastavení → API → Objednávky z webu
- * (service_settings.config.objednavky.formular) a potřebuje modul
- * veřejného API (api_catalog). Neexistující servis a vypnutý formulář
+ * (service_settings.config.objednavky.formular) a potřebuje nárok
+ * Jobi Webu `web_formulare` (doplněk ke Starteru, v ceně Business a
+ * Enterprise) – ne API. Neexistující servis a vypnutý formulář
  * vracejí totéž, aby se nedaly hádat slugy.
  *
  * Ochrana: 10 objednávek za hodinu z jedné adresy, 60 za hodinu na servis,
@@ -46,7 +47,7 @@ async function najdiServis(svc: Svc, slug: string): Promise<Servis | null> {
   if (!slug) return null;
   const { data: servis } = await svc.from("services").select("id, name, active").eq("public_slug", slug).maybeSingle();
   if (!servis || servis.active === false) return null;
-  const { data: narok } = await svc.rpc("has_entitlement", { p_service_id: servis.id, p_module: "api_catalog" });
+  const { data: narok } = await svc.rpc("has_entitlement", { p_service_id: servis.id, p_module: "web_formulare" });
   if (narok !== true) return null;
   // Konec předplatného: formulář zmizí stejně jako u vypnutého modulu.
   if ((await zamceniServisu(svc, servis.id as string)).zamceno) return null;

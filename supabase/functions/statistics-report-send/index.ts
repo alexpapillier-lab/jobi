@@ -85,6 +85,11 @@ serve(async (req) => {
     if (mode !== "preview") {
       const zamceni = await zamceniServisu(svc, serviceId, user.id);
       if (zamceni.zamceno) return json({ error: zamceni.duvod }, statusZamceni(zamceni));
+      // Odesílání reportů e-mailem je funkce Business a Enterprise (pdf_reporty).
+      // Náhled PDF ke stažení zůstává všem.
+      if (!(await maReporty(svc, serviceId))) {
+        return json({ error: "Automatické PDF reporty jsou součástí tarifu Business a Enterprise.", code: "modul" }, 403);
+      }
     }
 
     const { config, nazevServisu } = await nactiNastaveni(svc, serviceId);
@@ -163,6 +168,11 @@ async function jeSpravce(svc: Svc, serviceId: string, userId: string): Promise<b
 // Plánovaný běh
 // ---------------------------------------------------------------------------
 
+async function maReporty(svc: Svc, serviceId: string): Promise<boolean> {
+  const { data } = await svc.rpc("has_entitlement", { p_service_id: serviceId, p_module: "pdf_reporty" });
+  return data === true;
+}
+
 async function planovanyBeh(svc: Svc, ted: Date, dryRun: boolean) {
   const { data, error } = await svc
     .from("service_settings")
@@ -185,6 +195,10 @@ async function planovanyBeh(svc: Svc, ted: Date, dryRun: boolean) {
     const zamceni = await zamceniServisu(svc, r.service_id);
     if (zamceni.zamceno) {
       preskoceno.push({ service_id: r.service_id, duvod: zamceni.duvod });
+      continue;
+    }
+    if (!(await maReporty(svc, r.service_id))) {
+      preskoceno.push({ service_id: r.service_id, duvod: "bez nároku pdf_reporty" });
       continue;
     }
     const obdobi = obdobiReportu(nastaveni.frekvence, ted, "predchozi");

@@ -104,6 +104,18 @@ serve(async (req) => {
       }
     }
 
+    // Pokročilá oprávnění členů jsou funkce Business a Enterprise (nárok tym).
+    // Majitel aplikace je smí nastavit vždy (podpora).
+    if (!isRootOwner) {
+      const { data: maTym } = await svc.rpc("has_entitlement", { p_service_id: serviceId, p_module: "tym" });
+      if (maTym !== true) {
+        return new Response(
+          JSON.stringify({ error: "Pokročilá oprávnění jsou součástí tarifu Business a Enterprise.", code: "modul" }),
+          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+    }
+
     const filtered: Record<string, boolean> = {};
     for (const key of Object.keys(capabilities)) {
       if (ALLOWED_KEYS.includes(key) && typeof capabilities[key] === "boolean") {

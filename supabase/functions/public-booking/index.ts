@@ -88,6 +88,15 @@ async function najdiServis(svc: ReturnType<typeof createClient>, slug: string): 
 
 const s = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
+/** Má servis aspoň jeden z nároků (has_entitlement: aktivní a v platnosti)? */
+async function maNarok(svc: ReturnType<typeof createClient>, serviceId: string, moduly: string[]): Promise<boolean> {
+  for (const m of moduly) {
+    const { data } = await svc.rpc("has_entitlement", { p_service_id: serviceId, p_module: m });
+    if (data === true) return true;
+  }
+  return false;
+}
+
 async function pocet(svc: ReturnType<typeof createClient>, kanal: string, klic: string, minut: number): Promise<number> {
   const { data, error } = await svc.rpc("pocet_udalosti", { p_kanal: kanal, p_klic: klic, p_minut: minut });
   // Rozbité počítadlo znamená rezervace bez limitu. Nezavírá se kvůli němu
@@ -539,6 +548,10 @@ serve(async (req) => {
   const rid = s(telo.repair_id, 40);
   if (rid && uuid.test(rid) && !vstupOprav.includes(rid)) vstupOprav.unshift(rid);
   let repairIds: string[] = [];
+  // Výběr opravy s cenou z ceníku je součást Jobi Webu (rezervace_ceny) nebo
+  // API (api_catalog). Bez nich se vybrané opravy ignorují a rezervace vznikne
+  // jen s textem, který zákazník napsal – i kdyby někdo poslal repair_ids ručně.
+  if (vstupOprav.length > 0 && !(await maNarok(svc, servis.id, ["rezervace_ceny", "api_catalog"]))) vstupOprav.length = 0;
   if (vstupOprav.length > 0) {
     const { data: opravy } = await svc.from("repairs").select("id, name, price, estimated_time").eq("service_id", servis.id).in("id", vstupOprav.slice(0, 10));
     const nalezene = (opravy ?? []) as Array<{ id: string; name: string; price: number | string | null; estimated_time: number | null }>;

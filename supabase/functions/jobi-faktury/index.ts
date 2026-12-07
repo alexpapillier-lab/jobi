@@ -105,7 +105,7 @@ serve(async (req) => {
     const { data: jeRoot } = await uzivatel.rpc("je_root_owner");
     const majitel = jeRoot === true;
 
-    const telo = await req.json().catch(() => ({})) as { action?: string; fakturaId?: string; email?: string; serviceId?: string; tarif?: string; pobocky?: number; sms?: number; rocne?: boolean };
+    const telo = await req.json().catch(() => ({})) as { action?: string; fakturaId?: string; email?: string; serviceId?: string; tarif?: string; pobocky?: number; sms?: number; rocne?: boolean; doplnky?: unknown };
     const akce = telo.action ?? "";
     const svc = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
@@ -119,7 +119,12 @@ serve(async (req) => {
       if (!serviceId || !tarif) return json({ error: "Chybí servis nebo tarif." }, 400);
       const pobocky = Math.max(0, Math.floor(Number(telo.pobocky) || 0));
       const sms = Math.max(0, Math.floor(Number(telo.sms) || 0));
-      const { error: eZ } = await uzivatel.rpc("jobi_predplatne_pozadat", { p_service_id: serviceId, p_tarif: tarif, p_email: email || null, p_pobocky: pobocky, p_sms: sms, p_rocne: telo.rocne === true });
+      // Doplňky: starý klient je neposílá → null = beze změny (ověřuje a
+      // normalizuje databáze, nedostupný doplněk vrátí chybu).
+      const doplnky = Array.isArray(telo.doplnky)
+        ? [...new Set((telo.doplnky as unknown[]).filter((d): d is string => typeof d === "string").slice(0, 10))]
+        : null;
+      const { error: eZ } = await uzivatel.rpc("jobi_predplatne_pozadat", { p_service_id: serviceId, p_tarif: tarif, p_email: email || null, p_pobocky: pobocky, p_sms: sms, p_rocne: telo.rocne === true, p_doplnky: doplnky });
       if (eZ) return json({ error: eZ.message }, 400);
       try {
         const key = Deno.env.get("RESEND_API_KEY")?.trim();
@@ -131,6 +136,9 @@ serve(async (req) => {
         const { data: s } = await svc.from("services").select("name").eq("id", serviceId).maybeSingle();
         const nazev = (s as { name?: string } | null)?.name ?? "servis";
         const tarifNazev = tarif.charAt(0).toUpperCase() + tarif.slice(1);
+        const { data: p } = await svc.from("platby_nastaveni").select("doplnky").eq("service_id", serviceId).maybeSingle();
+        const ulozeneDoplnky = ((p as { doplnky?: string[] | null } | null)?.doplnky ?? []);
+        const NAZVY: Record<string, string> = { web: "Jobi Web", ucetni: "účetní integrace", api: "API a webhooky" };
         if (key && komu) {
           await resendFetch({
             method: "POST",
@@ -139,7 +147,7 @@ serve(async (req) => {
               from,
               to: [komu],
               subject: `${nazev} žádá o tarif ${tarifNazev}`,
-              text: `Servis ${nazev} si vybral tarif ${tarifNazev}${pobocky ? `, pobočky navíc: ${pobocky}` : ""}${sms ? `, SMS balíčky: ${sms}` : ""}, platba ${telo.rocne === true ? "ročně" : "měsíčně"}.\nFaktury na: ${email || "(e-mail z údajů firmy)"}\nPožádal: ${kdo.user.email ?? kdo.user.id}\n\nVystavte první fakturu v Jobi: Nastavení → Owner → Faktury za Jobi.`,
+              text: `Servis ${nazev} si vybral tarif ${tarifNazev}${pobocky ? `, pobočky navíc: ${pobocky}` : ""}${sms ? `, SMS balíčky: ${sms}` : ""}${ulozeneDoplnky.length ? `, doplňky: ${ulozeneDoplnky.map((d) => NAZVY[d] ?? d).join(", ")}` : ""}, platba ${telo.rocne === true ? "ročně" : "měsíčně"}.\nFaktury na: ${email || "(e-mail z údajů firmy)"}\nPožádal: ${kdo.user.email ?? kdo.user.id}\n\nVystavte první fakturu v Jobi: Nastavení → Owner → Faktury za Jobi.`,
             }),
           });
         }
