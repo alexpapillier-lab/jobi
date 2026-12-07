@@ -22,6 +22,8 @@ const PORT = Number(process.env.VYKON_PORT ?? 5196);
 
 export default defineConfig({
   testDir: "./e2e-vykon",
+  // mock-*.spec.ts patří k playwright.vykon-mock.config.ts (falešný backend).
+  testIgnore: /mock-.*\.spec\.ts$/,
   fullyParallel: false,
   workers: 1,
   forbidOnly: !!process.env.CI,

@@ -9,6 +9,13 @@ name: Výkon aplikace
 #    testovacímu servisu,
 #  - jednou týdně v pondělí ráno,
 #  - pushem do větve vykon/… (změření větve před sloučením).
+#
+# Dvě měření:
+#  1. Falešný backend (playwright.vykon-mock.config.ts) – 1 000 / 10 000 /
+#     50 000 zakázek z generátoru, bez sítě a bez produkce. Stejná data
+#     v každém běhu, takže je porovnatelné „před“ a „po“ na stejném runneru.
+#  2. Skutečný Supabase (playwright.vykon.config.ts) – E2E testovací servis,
+#     jen čtení; vypovídá o síti a serveru, ale počet zakázek se mění.
 on:
   workflow_dispatch:
     inputs:
@@ -49,20 +56,25 @@ jobs:
           fi
 
       - uses: actions/setup-node@v7
-        if: steps.secrets.outputs.mame == 'ano'
         with:
           node-version: 20
           cache: npm
 
       - name: Instalace závislostí
-        if: steps.secrets.outputs.mame == 'ano'
         run: npm ci
 
       - name: Prohlížeč pro Playwright
-        if: steps.secrets.outputs.mame == 'ano'
         run: npx playwright install --with-deps chromium
 
-      - name: Měření
+      - name: Měření nad falešným backendem
+        env:
+          VYKON_VELIKOSTI: "1000,10000,50000"
+          VYKON_PRUCHODU: "3"
+          # Bez změn od kolegů (realtime) – čisté srovnání; VYKON_ZMENY=2 je zatížený servis.
+          VYKON_ZMENY: "0"
+        run: npm run test:vykon:mock
+
+      - name: Měření proti Supabase
         if: steps.secrets.outputs.mame == 'ano'
         env:
           E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}

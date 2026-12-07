@@ -1,0 +1,148 @@
+-- Scénář pro porovnání RLS před a po migraci 20261213090000_rls_jednou_za_dotaz.
+-- Nic netvrdí – jen vypíše, co kdo vidí a smí změnit. Spouští ho
+-- supabase/tests/rls_jednou_za_dotaz_porovnani.sh na dvou databázích (bez
+-- migrace a s ní) a výstupy musí být totožné. Vše v transakci s rollbackem.
+--
+-- Pokrývá: vlastník, admin s množinou poboček, člen s množinou, člen „jen
+-- domovská“, člen bez omezení, pozastavený, cizí, člen dvou servisů (přepnutí
+-- aktivního servisu = filtr service_id), anonymní přístup; zapnutý servis
+-- s ručním nárokem, zapnutý servis s prošlým nárokem, vypnutý servis.
+-- Tabulky tickets, warranty_claims, invoices, sms_souhlasy: čtení (vše i po servisech)
+-- a zápis (update bez změny hodnot).
+\set ON_ERROR_STOP 1
+\set QUIET 1
+\pset format unaligned
+\pset tuples_only on
+set client_min_messages = warning;
+
+begin;
+set local session_replication_role = replica;
+
+insert into public.services (id, name, active) values
+  ('5e000000-0000-4000-8000-000000000001', 'RLS A (ruční nárok)', true),
+  ('5e000000-0000-4000-8000-000000000002', 'RLS B (vypnutý)', false),
+  ('5e000000-0000-4000-8000-000000000003', 'RLS C (prošlý nárok)', true);
+insert into public.branches (id, service_id, name) values
+  ('b0000000-0000-4000-8000-0000000000a1', '5e000000-0000-4000-8000-000000000001', 'A1'),
+  ('b0000000-0000-4000-8000-0000000000a2', '5e000000-0000-4000-8000-000000000001', 'A2'),
+  ('b0000000-0000-4000-8000-0000000000c1', '5e000000-0000-4000-8000-000000000003', 'C1');
+
+-- Ruční nároky: A má přístup i faktury platné, C má přístup prošlý, B nic.
+delete from public.service_entitlements where service_id::text like '5e000000%';
+insert into public.service_entitlements (service_id, module, active, valid_until, zdroj) values
+  ('5e000000-0000-4000-8000-000000000001', 'access', true, null, 'rucne'),
+  ('5e000000-0000-4000-8000-000000000001', 'invoices', true, null, 'rucne'),
+  ('5e000000-0000-4000-8000-000000000001', 'branches', true, null, 'rucne'),
+  ('5e000000-0000-4000-8000-000000000003', 'access', true, now() - interval '1 day', 'rucne'),
+  ('5e000000-0000-4000-8000-000000000003', 'invoices', true, null, 'rucne');
+
+insert into auth.users (id, email) values
+  ('c1000000-0000-4000-8000-000000000001', '1-vlastnik@rls.test'),
+  ('c1000000-0000-4000-8000-000000000002', '2-admin@rls.test'),
+  ('c1000000-0000-4000-8000-000000000003', '3-mnozina@rls.test'),
+  ('c1000000-0000-4000-8000-000000000004', '4-domovska@rls.test'),
+  ('c1000000-0000-4000-8000-000000000005', '5-volny@rls.test'),
+  ('c1000000-0000-4000-8000-000000000006', '6-pozastaveny@rls.test'),
+  ('c1000000-0000-4000-8000-000000000007', '7-cizi@rls.test'),
+  ('c1000000-0000-4000-8000-000000000008', '8-dva-servisy@rls.test');
+
+insert into public.service_memberships (service_id, user_id, role, capabilities, home_branch_id, branch_ids, pozastaveno) values
+  ('5e000000-0000-4000-8000-000000000001', 'c1000000-0000-4000-8000-000000000001', 'owner',  '{}', null, null, false),
+  ('5e000000-0000-4000-8000-000000000001', 'c1000000-0000-4000-8000-000000000002', 'admin',  '{"branch_only":"true"}', 'b0000000-0000-4000-8000-0000000000a2', array['b0000000-0000-4000-8000-0000000000a2'::uuid], false),
+  ('5e000000-0000-4000-8000-000000000001', 'c1000000-0000-4000-8000-000000000003', 'member', '{}', null, array['b0000000-0000-4000-8000-0000000000a1'::uuid], false),
+  ('5e000000-0000-4000-8000-000000000001', 'c1000000-0000-4000-8000-000000000004', 'member', '{"branch_only":"true"}', 'b0000000-0000-4000-8000-0000000000a2', null, false),
+  ('5e000000-0000-4000-8000-000000000001', 'c1000000-0000-4000-8000-000000000005', 'member', '{"branch_only":"false"}', 'b0000000-0000-4000-8000-0000000000a1', null, false),
+  ('5e000000-0000-4000-8000-000000000001', 'c1000000-0000-4000-8000-000000000006', 'member', '{}', null, null, true),
+  ('5e000000-0000-4000-8000-000000000002', 'c1000000-0000-4000-8000-000000000001', 'owner',  '{}', null, null, false),
+  ('5e000000-0000-4000-8000-000000000003', 'c1000000-0000-4000-8000-000000000001', 'owner',  '{}', null, null, false),
+  ('5e000000-0000-4000-8000-000000000001', 'c1000000-0000-4000-8000-000000000008', 'member', '{}', null, null, false),
+  ('5e000000-0000-4000-8000-000000000003', 'c1000000-0000-4000-8000-000000000008', 'member', '{"branch_only":"true"}', 'b0000000-0000-4000-8000-0000000000c1', null, false);
+
+insert into public.tickets (id, service_id, code, status, branch_id, location_branch_id, created_at) values
+  ('d1000000-0000-4000-8000-000000000001', '5e000000-0000-4000-8000-000000000001', 'A-T1', 'received', 'b0000000-0000-4000-8000-0000000000a1', null, now()),
+  ('d1000000-0000-4000-8000-000000000002', '5e000000-0000-4000-8000-000000000001', 'A-T2', 'received', 'b0000000-0000-4000-8000-0000000000a2', null, now()),
+  ('d1000000-0000-4000-8000-000000000003', '5e000000-0000-4000-8000-000000000001', 'A-T3', 'received', null, null, now()),
+  ('d1000000-0000-4000-8000-000000000004', '5e000000-0000-4000-8000-000000000001', 'A-T4', 'received', 'b0000000-0000-4000-8000-0000000000a1', 'b0000000-0000-4000-8000-0000000000a2', now()),
+  ('d1000000-0000-4000-8000-000000000005', '5e000000-0000-4000-8000-000000000001', 'A-T5', 'received', 'b0000000-0000-4000-8000-0000000000a2', 'b0000000-0000-4000-8000-0000000000a1', now()),
+  ('d1000000-0000-4000-8000-000000000006', '5e000000-0000-4000-8000-000000000002', 'B-T6', 'received', null, null, now()),
+  ('d1000000-0000-4000-8000-000000000007', '5e000000-0000-4000-8000-000000000003', 'C-T7', 'received', 'b0000000-0000-4000-8000-0000000000c1', null, now()),
+  ('d1000000-0000-4000-8000-000000000008', '5e000000-0000-4000-8000-000000000003', 'C-T8', 'received', null, null, now());
+
+insert into public.warranty_claims (id, service_id, code, status, notes, branch_id) values
+  ('e1000000-0000-4000-8000-000000000001', '5e000000-0000-4000-8000-000000000001', 'A-R1', 'received', '', 'b0000000-0000-4000-8000-0000000000a1'),
+  ('e1000000-0000-4000-8000-000000000002', '5e000000-0000-4000-8000-000000000001', 'A-R2', 'received', '', 'b0000000-0000-4000-8000-0000000000a2'),
+  ('e1000000-0000-4000-8000-000000000003', '5e000000-0000-4000-8000-000000000001', 'A-R3', 'received', '', null),
+  ('e1000000-0000-4000-8000-000000000004', '5e000000-0000-4000-8000-000000000002', 'B-R4', 'received', '', null),
+  ('e1000000-0000-4000-8000-000000000005', '5e000000-0000-4000-8000-000000000003', 'C-R5', 'received', '', 'b0000000-0000-4000-8000-0000000000c1');
+
+insert into public.invoices (id, service_id, branch_id, number) values
+  ('f1000000-0000-4000-8000-000000000001', '5e000000-0000-4000-8000-000000000001', 'b0000000-0000-4000-8000-0000000000a1', 'A-F1'),
+  ('f1000000-0000-4000-8000-000000000002', '5e000000-0000-4000-8000-000000000001', 'b0000000-0000-4000-8000-0000000000a2', 'A-F2'),
+  ('f1000000-0000-4000-8000-000000000003', '5e000000-0000-4000-8000-000000000001', null, 'A-F3'),
+  ('f1000000-0000-4000-8000-000000000004', '5e000000-0000-4000-8000-000000000002', null, 'B-F4'),
+  ('f1000000-0000-4000-8000-000000000005', '5e000000-0000-4000-8000-000000000003', 'b0000000-0000-4000-8000-0000000000c1', 'C-F5');
+
+-- Evidence SMS souhlasů (20261212100000): A, vypnutý B, C s prošlým nárokem.
+insert into public.sms_souhlasy (service_id, customer_phone, druh, udelen, zpusob, zneni) values
+  ('5e000000-0000-4000-8000-000000000001', '+420700000001', 'servisni', true, 'karta_zakaznika', 'souhlas A'),
+  ('5e000000-0000-4000-8000-000000000002', '+420700000002', 'servisni', true, 'karta_zakaznika', 'souhlas B'),
+  ('5e000000-0000-4000-8000-000000000003', '+420700000003', 'marketing', false, 'sms_stop', null);
+
+set local session_replication_role = origin;
+
+create temp table vystup (radek text) on commit drop;
+grant all on vystup to authenticated, anon;
+
+do $$
+declare
+  u record;
+  t text;
+  sloupec text;
+  filtr text;
+  v text;
+  n int;
+begin
+  for u in
+    select id, email from auth.users where email like '%@rls.test'
+    union all select null, '0-anonym'
+    order by 2
+  loop
+    perform set_config('request.jwt.claims',
+      case when u.id is null then json_build_object('role', 'anon')::text
+           else json_build_object('sub', u.id, 'role', 'authenticated')::text end, true);
+    perform set_config('request.jwt.claim.sub', coalesce(u.id::text, ''), true);
+
+    foreach t in array array['tickets', 'warranty_claims', 'invoices', 'sms_souhlasy'] loop
+      sloupec := case t when 'invoices' then 'number' when 'sms_souhlasy' then 'customer_phone' else 'code' end;
+      -- Čtení: vše, a pak jako po přepnutí aktivního servisu na A / C.
+      foreach filtr in array array['', 'A', 'C'] loop
+        execute format('set local role %s', case when u.id is null then 'anon' else 'authenticated' end);
+        begin
+          execute format('select coalesce(string_agg(%I, '','' order by %I), ''-'') from public.%I where service_id::text like ''5e000000%%'' %s',
+                         sloupec, sloupec, t,
+                         case filtr when 'A' then 'and service_id = ''5e000000-0000-4000-8000-000000000001''' when 'C' then 'and service_id = ''5e000000-0000-4000-8000-000000000003''' else '' end)
+            into v;
+        exception when others then v := 'ERR ' || sqlstate;
+        end;
+        execute 'reset role';
+        insert into vystup values (format('%s | %s | čtení %s | %s', u.email, t, coalesce(nullif(filtr, ''), 'vše'), v));
+      end loop;
+
+      -- Zápis: update bez změny hodnot; vrácený počet = co politiky pustily.
+      begin
+        execute format('set local role %s', case when u.id is null then 'anon' else 'authenticated' end);
+        execute format('with z as (update public.%I set %I = %I where service_id::text like ''5e000000%%'' returning %I) select coalesce(string_agg(%I, '','' order by %I), ''-'') from z',
+                       t, sloupec, sloupec, sloupec, sloupec, sloupec) into v;
+        raise exception using errcode = 'P0001', message = 'vratit:' || v;
+      exception when others then
+        v := case when sqlerrm like 'vratit:%' then substr(sqlerrm, 8) else 'ERR ' || sqlstate end;
+      end;
+      execute 'reset role';
+      insert into vystup values (format('%s | %s | zápis | %s', u.email, t, v));
+    end loop;
+  end loop;
+end;
+$$;
+
+select radek from vystup order by radek;
+rollback;

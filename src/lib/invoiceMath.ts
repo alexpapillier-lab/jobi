@@ -115,6 +115,12 @@ export function computeTotals(
  * prázdnou měnu vyhodí `RangeError`, a protože se tudy chodí při sestavování
  * dokladu, spadlo by tím celé generování a faktura by se vůbec nevytiskla.
  */
+/* Intl.NumberFormat je drahý na založení (desítky µs) a seznam zakázek
+   formátuje cenu v každé kartě při každém překreslení – formátovač se proto
+   drží v paměti podle měny. Výstup je stejný. */
+const formatovaceMeny = new Map<string, Intl.NumberFormat>();
+let formatovacBezMeny: Intl.NumberFormat | null = null;
+
 export function formatCurrency(amount: number, currency?: string | null): string {
   const mena = (currency || "").trim() || "CZK";
   // Nečíslo by se vytisklo jako „NaN Kč“; na dokladu je poctivější nula.
@@ -123,15 +129,21 @@ export function formatCurrency(amount: number, currency?: string | null): string
      doklad se znaménkem u nuly vypadá jako chyba a účetní ho vrací. */
   const v = Math.abs(cislo) < 0.005 ? 0 : cislo;
   try {
-    return new Intl.NumberFormat("cs-CZ", {
-      style: "currency",
-      currency: mena,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(v);
+    let f = formatovaceMeny.get(mena);
+    if (!f) {
+      f = new Intl.NumberFormat("cs-CZ", {
+        style: "currency",
+        currency: mena,
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+      formatovaceMeny.set(mena, f);
+    }
+    return f.format(v);
   } catch {
     // Neznámý kód měny (překlep v nastavení) nesmí shodit tisk dokladu.
-    return `${new Intl.NumberFormat("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)} ${mena}`;
+    formatovacBezMeny ??= new Intl.NumberFormat("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return `${formatovacBezMeny.format(v)} ${mena}`;
   }
 }
 

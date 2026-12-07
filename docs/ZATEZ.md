@@ -624,6 +624,115 @@ Po úklidu E2E servisu (`e2e_uklid`, 7. 12. 2026) žádný servis 10 000+
 zakázek nemá. Pro další měření je potřeba velký syntetický servis – nejlépe
 na stagingu, ne v produkci.
 
+## 8. Optimalizace výkonu nad 10 000+ zakázkami (7. 12. 2026, větev vykon/optimalizace)
+
+### Jak se měří
+
+Falešný backend v prohlížeči (`e2e-vykon/mock/`): deterministická data
+(zakázky, zákazníci 0,8×N, reklamace 20 %, faktury 10 %), PostgREST filtry,
+realtime přes WebSocket. Žádná produkční data, žádná síť – měří se čistě
+klient, stejně před i po. Rozpočty (`e2e-vykon/rozpocty.ts`) se neměnily.
+
+    npm run test:vykon:mock                                  # seznam, hledání, detail
+    VYKON_VELIKOSTI=50000 VYKON_CPU=4 npx playwright test -c playwright.vykon-mock.config.ts mock-obrazovky
+    VYKON_PROFIL=1 / VYKON_DOTAZY=1 / VYKON_ZMENY=5          # CPU profil, dotazy, realtime změny
+
+CI (`vykon.yml`) pouští měření nad falešným backendem vždy, proti Supabase
+jen se secrets.
+
+### Skutečné příčiny
+
+1. **Blok „Aktivní reklamace“ v záložce Aktivní vykresloval všechny aktivní
+   reklamace bez stránkování.** E2E servis jich měl 2 348 – každý úhoz do
+   hledání a každé otevření detailu přepočítal a překreslil tisíce karet.
+   Hlavní příčina 710–850 ms na úhoz a 6–7 s u detailu v CI (k tomu souběžný
+   E2E běh, který generoval realtime změny).
+2. **RLS vyhodnocovalo kontrolu servisu a pobočky po řádcích.** Při
+   stránkování offsetem prošla každá stránka všechny zakázky servisu
+   (`vypnute_servisy()`, `zakazka_viditelna_podle_mista()` v PL/pgSQL):
+   383 ms na stránku při 50 000 zakázek, celý seznam ≈ 18 s času DB.
+3. **Faktury po splatnosti – nekonečná smyčka.** Když zápis `status=overdue`
+   tiše nezměnil nic (servis jen pro čtení – RLS bez chyby odfiltruje
+   řádky), aplikace dokola zapisovala a znovu načítala všechny faktury.
+4. **Seznam faktur vykresloval všechny faktury** (5 000 při 50k zakázek ≈ 4 s
+   blokované obrazovky při CPU 4×).
+5. **Kalendář stahoval `select *` všech zakázek a reklamací** při každém
+   otevření a po každé realtime změně (77 MB při 50k).
+6. **Seskupení podle stavu vykreslovalo všechny zakázky** (stránkování se
+   ukazovalo, ale nic nedělalo) a u každé karty znovu skládalo seznam id
+   skupiny (n²). 10 000 zakázek: úhoz 472 ms, detail 654 ms, 63 MB i bez
+   zpomalení CPU.
+7. Drobnosti: řazení seznamu při každé změně (O(n log n) i u už seřazeného
+   pole), `Intl.NumberFormat` vytvářený pro každou cenu na kartě, dva
+   postupné dotazy SMS v detailu.
+
+### Změny
+
+| oblast | změna |
+|---|---|
+| Aktivní reklamace | prvních 20, „Zobrazit další“ po 50; všechny dál v záložce Reklamace |
+| RLS (migrace `20261213090000`, **nenasazená**) | `vypnute_servisy()` jednou za dotaz (InitPlan) ve všech politikách; rychlá cesta poboček `servisy_bez_omezeni_pobocek()` pro čtení tickets/claims/invoices. Co pravidla říkají, se nemění – test `supabase/tests/rls_jednou_za_dotaz.sql` (7 rolí × 3 tabulky + vypnutý servis) |
+| Faktury | značení po splatnosti jen jednou na fakturu, nové načtení jen když se něco změnilo; seznam 100 + „Zobrazit další“ po 200 (filtry a hledání nad všemi) |
+| Seskupení podle stavu | v každé skupině 50 karet + „Zobrazit další“ po 100, id skupiny jednou; stránky skryté (stránkují se jen reklamace) |
+| Kalendář | jen potřebné sloupce (sada seznamu + `completed_at`; u reklamací 11 sloupců) |
+| Seznam | řazení jen když pole seřazené není; cache formátovačů měny; SMS dotazy detailu souběžně |
+
+### Před a po (falešný backend)
+
+Seznam, hledání, detail – runner GitHubu, stejný workflow před
+(běh 47807087693, commit 2001178) i po (běh 47812646949, commit 5e6dff8),
+medián 3 průchodů:
+
+| zakázek | úhoz | detail | celý seznam | halda | data |
+|---|---|---|---|---|---|
+| 1 000 | 69 → 63 ms | 159 → 171 ms | 0,5 → 0,5 s | 11 → 10 MB | 0,9 MB |
+| 10 000 | 115 → 81 ms | 275 → 169 ms | 1,1 → 0,96 s | 27 → 18 MB | 8,7 MB |
+| 50 000 | 382 → 102 ms | 1 070 → 259 ms | 4,6 → 4,0 s | 100 → 55 MB | 43 MB |
+
+Před optimalizací 50k neprošlo rozpočtem, po ní projdou všechny velikosti.
+Lokálně se zpomalením CPU 4× (slabší notebook): úhoz při 50k 742 → 113–191 ms.
+Data seznamu se nezměnila – načítá se celý seznam (viz rizika).
+
+Seskupení podle stavu (lokálně, CPU 1×, 10 000 zakázek): úhoz 472 → 126–180 ms,
+paměť 63 → 22 MB. Všech sedm režimů ověřuje `e2e-vykon/mock-rezimy.spec.ts`
+(stránkování, hledání proti datům, záložky, Zobrazit další, bez chyb stránky).
+
+Ostatní obrazovky, 50 000 zakázek, CPU 4× (od kliknutí do klidu):
+
+| obrazovka | před | po | data před → po |
+|---|---|---|---|
+| Faktury | nekonečná smyčka (mock), po opravě smyčky 4,6 s | 0,9 s | 5,7 MB |
+| Kalendář | 5,7 s | 4,1 s | 77 → 37 MB |
+| Statistiky* | 8,3 s | 6,4 s (beze změny kódu) | 67 MB |
+| Zákazníci | 0,35 s | 0,12 s | 0 (z paměti) |
+| Sklad | 0,6 s | 0,6 s | – |
+| Dnes | v mocku se nezobrazuje (podmíněná položka) – nezměřeno | | |
+
+\* Statistiky v tabulce jsou **záložní výpočet**: falešný backend nevrací
+`statistiky_prehled`, aplikace proto stáhla i plné řádky (36 sloupců). Se
+skutečným serverem se pro karty a grafy stahují jen časy zakázek.
+
+Databáze (lokální Postgres 17, 50 000 zakázek, pod RLS jako vlastník):
+stránka 1 000 řádků 383 → 34 ms. Kompromis: úplně první stránka 1,6 → 21 ms
+(plánovač volí bitmapový sken + top-N řazení místo indexu).
+
+### Zbývající rizika
+
+- Migrace RLS čeká na schválení a nasazení – bez ní zůstává 11 s na celý
+  seznam u 10k na Supabase.
+- Seznam zakázek se pořád načítá celý do paměti (stránky offsetem).
+  Serverové stránkování by vyžadovalo přepsat hledání, filtry, počty
+  v záložkách a sedm režimů zobrazení – mimo rozsah „jen prokazatelné“.
+- Statistiky stahují časy všech zakázek pro grafy (7 sloupců, ~5 MB při
+  50k); plné řádky jen pro tabulku a export pro AI (viz docs/VYKON_ETAPA2.md).
+- Kalendář dál načítá vše znovu po každé realtime změně zakázky (teď
+  poloviční objem).
+- Reklamace v seznamu stále `select *`; sklad se znovu načítá při každém
+  otevření detailu.
+- Seskupení podle stavu načítá SMS odznaky pro všechny zakázky (po 180,
+  jen se zapnutými SMS).
+- Úhoz do hledání pořád překresluje karty synchronně (≈ 120 ms při CPU 4×).
+
 ## Co provoz tlumí a co ne
 
 Všechna čísla výš jsou z **originu**. Skutečný provoz jde přes
