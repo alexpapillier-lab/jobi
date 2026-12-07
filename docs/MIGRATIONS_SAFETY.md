@@ -72,6 +72,11 @@ ALTER TABLE public.tickets ADD COLUMN IF NOT EXISTS flag boolean DEFAULT false;
   chat_reads, error_logs, jobi_faktury, napoveda_dotazy, naroky_prevody, platby,
   platby_nahlaseni, platby_nastaveni, provize_*, service_billing,
   service_entitlements, sms_rezervace, statistiky_report_odeslani, uloziste_spotreba).
+  **Hlídá se automaticky:** seznam výjimek je v `supabase/tests/brana_zapisu_vyjimky.txt`
+  (jedna tabulka na řádek, s důvodem); `src/lib/branaZapisu.test.ts` (vitest, CI)
+  projde migrace po `20261208110000` a selže, když nová tabulka se `service_id`
+  nemá trigger ani výjimku; `npm run test:migrace` totéž ověří nad databází
+  postavenou ze všech migrací. Novou výjimku přidej do souboru i s důvodem.
 - Po každé migraci s politikou spusť `scripts/rls-probe.sql` (3. kolo = člen omezený
   na pobočku) a přidej sondu pro novou tabulku.
 

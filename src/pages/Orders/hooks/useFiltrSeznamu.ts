@@ -8,7 +8,7 @@
  * nastavují vlastní stav (stav mimo nabídku, stránka po změně filtru), takže
  * jejich dřívější místo v pořadí efektů nic nemění.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import type { StatusMeta } from "../../../state/StatusesStore";
 import type { StatusFilterOption } from "../../../components/orders/StatusFilter";
 import { jeMimoPobocku, umisteniZakazky, type NastaveniZasilek } from "../../../lib/zasilky";
@@ -56,6 +56,10 @@ export function useFiltrSeznamu({
   const [claimsSubGroup, setClaimsSubGroup] = useState<ClaimsSubGroup>("all");
 
   const [query, setQuery] = useState("");
+  // Filtr běží nad celým seznamem (u velkého servisu 10 000+ zakázek) –
+  // s odloženou hodnotou React nejdřív vykreslí písmeno v poli a seznam
+  // přepočítá až potom, takže psaní nečeká na filtr (docs/ZATEZ.md, oddíl 7).
+  const hledanyText = useDeferredValue(query);
   const [statusById, setStatusById] = useState<Record<string, string>>({});
   const [ordersPage, setOrdersPage] = useState(0);
   useEffect(() => {
@@ -112,7 +116,7 @@ export function useFiltrSeznamu({
    * Přesuny by byly nedostupné, proto se skrývá jen když záložka existuje.
    */
   const filtrPresunu = zasilkyZapnuty && hasBranches && nastaveniZasilek.filtr;
-  const hledam = query.trim() !== "";
+  const hledam = hledanyText.trim() !== "";
   const skrytaMimoPobocku = useCallback(
     (t: TicketEx): boolean => filtrPresunu && !!activeBranchId && jeMimoPobocku(t, activeBranchId),
     [filtrPresunu, activeBranchId],
@@ -161,11 +165,19 @@ export function useFiltrSeznamu({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- jen při změně záložky, ne při každém přepočtu nabídky
   }, [activeGroup]);
 
+  // Od nejnovějších – seřadit jednou při změně dat, ne při každém úhozu.
+  // Filtr pořadí zachová, takže výsledek je stejný jako řazení až po filtru.
+  const ticketsOdNejnovejsich = useMemo(() => {
+    const cas = new Map<string, number>();
+    for (const t of tickets) cas.set(t.id, new Date(t.createdAt ?? 0).getTime());
+    return [...tickets].sort((a, b) => (cas.get(b.id) ?? 0) - (cas.get(a.id) ?? 0));
+  }, [tickets]);
+
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = hledanyText.trim().toLowerCase();
     const qDigits = q.replace(/\D/g, "");
 
-    const base = tickets
+    const base = ticketsOdNejnovejsich
       .filter((t) => patriDoSkupiny(t, normalizeStatus((t.status as any) ?? statusById[t.id])))
       .filter((t) => {
         if (!activeStatusKey) return true;
@@ -202,11 +214,9 @@ export function useFiltrSeznamu({
         .sort(podleTerminu)
         .map((x) => x.t);
     }
-    // Explicitně řadit od nejnovějších, aby stránkování bylo konzistentní
-    return [...base].sort(
-      (a, b) => new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime()
-    );
-  }, [tickets, patriDoSkupiny, query, statusById, activeStatusKey, normalizeStatus, activeGroup, terminById]);
+    // Od nejnovějších (ticketsOdNejnovejsich), aby stránkování bylo konzistentní.
+    return base;
+  }, [ticketsOdNejnovejsich, patriDoSkupiny, hledanyText, statusById, activeStatusKey, normalizeStatus, activeGroup, terminById]);
 
   /** Reklamace podle aktivní pobočky – stejné pravidlo jako u zakázek (bez pobočky = vidět všude). */
   const claimsInBranch = useMemo(
@@ -214,7 +224,7 @@ export function useFiltrSeznamu({
     [cloudClaims, activeBranchId],
   );
   const filteredClaims = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = hledanyText.trim().toLowerCase();
     const base = !q
       ? claimsInBranch
       : claimsInBranch.filter(
@@ -230,7 +240,7 @@ export function useFiltrSeznamu({
     return [...base].sort(
       (a, b) => new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime()
     );
-  }, [claimsInBranch, query]);
+  }, [claimsInBranch, hledanyText]);
 
   const filteredClaimsForTab = useMemo(() => {
     if (activeGroup !== "reklamace") return filteredClaims;

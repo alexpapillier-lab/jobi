@@ -123,14 +123,32 @@ generátor čísel čte to první a nastavení aplikace píše obě.
 
 ## Data po testech
 
-Zakázky se po sobě nemažou – jsou v testovacím servisu, kam nikdo nekouká,
-a nová zakázka v každém běhu je zároveň důkaz, že zakládání funguje.
-Kdyby jich bylo moc, smazat je jde jedním dotazem:
+Testy po sobě nemažou – nová zakázka v každém běhu je zároveň důkaz, že
+zakládání funguje, a přerušený běh (timeout, zrušení) by úklid stejně
+nestihl. Uklízí **databáze sama**: funkce `public.e2e_uklid()`
+(`supabase/migrations/20261209100000_e2e_uklid.sql`) jednou denně ve 02:20 UTC
+(pg_cron `jobi-e2e-uklid`) smaže v E2E servisu zakázky, zákazníky, reklamace,
+faktury, rezervace, chat, objednávky dílů, zneplatněné API tokeny a testovací
+položky ceníku a značky starší než 24 hodin. Servis, členové, nastavení,
+statusy, řady dokladů, sklad a základní ceník zůstávají.
 
-```sql
-delete from tickets where service_id = '882beee7-4564-4d10-8ac6-16dc19240b57';
-delete from warranty_claims where service_id = '882beee7-4564-4d10-8ac6-16dc19240b57';
-```
+Pojistky: funkce pracuje jen se servisem `882beee7-…`, a jen když se jmenuje
+„E2E testovaci servis“, vlastník je `e2e@jobi.test` a všichni členové jsou
+`@jobi.test` (nebo majitel aplikace). Volat ji smí jen `service_role`.
+Ručně (např. po velkém lokálním běhu): `select public.e2e_uklid(interval '2 hours');`
+– méně než 2 hodiny nejde, aby se úklid nedotkl běžícího testu.
+Fotky v úložišti (`diagnostic-photos/882beee7-…/`) se nemažou, jsou malé.
+
+Do 7. 12. 2026 se data hromadila: 11 800 zakázek a seznam se v E2E servisu
+načítal přes 10 s, testy padaly na timeout jen proto.
+
+## Výkonnostní test (oddělený)
+
+Výkon seznamu zakázek se měří zvlášť, ne v téhle sadě: `npm run test:vykon`
+(`playwright.vykon.config.ts`, složka `e2e-vykon/`, workflow „Výkon aplikace“
+– ručně a v pondělí 05:10 UTC). Rozpočty jsou v `e2e-vykon/rozpocty.ts`,
+výsledky a metodika v `docs/ZATEZ.md`. Funkční E2E testy tak nezávisí na
+tom, kolik dat v servisu zrovna je.
 
 Ve stejném servisu jezdí i **syntetický hlídač** (`scripts/hlidac/`, každých
 15 minut). Zakládá zakázky s číslem `HLIDAC-…`, hned je dává do koše a denní

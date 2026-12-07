@@ -1,0 +1,85 @@
+name: Výkon aplikace
+
+# Výkonnostní testy (playwright.vykon.config.ts, složka e2e-vykon/) – zvlášť od
+# funkčních E2E. Časy závisí na množství dat, síti runneru a vytížení
+# Supabase; ve funkční sadě by z nich byly náhodné „test timeout“ pády.
+#
+# Spouští se:
+#  - ručně (Actions → Výkon aplikace → Run workflow), volitelně proti jinému
+#    testovacímu servisu,
+#  - jednou týdně v pondělí ráno,
+#  - pushem do větve vykon/… (změření větve před sloučením).
+on:
+  workflow_dispatch:
+    inputs:
+      servis:
+        description: "Id testovacího servisu (prázdné = E2E testovací servis)"
+        type: string
+        default: ""
+  schedule:
+    - cron: "10 5 * * 1"
+  push:
+    branches: ["vykon/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vykon
+  cancel-in-progress: false
+
+jobs:
+  vykon:
+    name: Seznam zakázek nad velkým servisem
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Je nastavené heslo k testovacímu účtu?
+        id: secrets
+        env:
+          HESLO: ${{ secrets.E2E_PASSWORD }}
+        run: |
+          if [ -z "$HESLO" ]; then
+            echo "::notice::Chybí secret E2E_PASSWORD, výkonnostní test se přeskočí."
+            echo "mame=ne" >> "$GITHUB_OUTPUT"
+          else
+            echo "mame=ano" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v7
+        if: steps.secrets.outputs.mame == 'ano'
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Instalace závislostí
+        if: steps.secrets.outputs.mame == 'ano'
+        run: npm ci
+
+      - name: Prohlížeč pro Playwright
+        if: steps.secrets.outputs.mame == 'ano'
+        run: npx playwright install --with-deps chromium
+
+      - name: Měření
+        if: steps.secrets.outputs.mame == 'ano'
+        env:
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_ROOT_OWNER_ID: ${{ secrets.VITE_ROOT_OWNER_ID }}
+          VYKON_SERVIS: ${{ github.event.inputs.servis }}
+        run: |
+          # Prázdný vstup = výchozí servis ze specu.
+          [ -n "$VYKON_SERVIS" ] || unset VYKON_SERVIS
+          npm run test:vykon
+
+      - name: Výsledky
+        if: always() && steps.secrets.outputs.mame == 'ano'
+        uses: actions/upload-artifact@v4
+        with:
+          name: vykon-vysledky
+          path: test-results/
+          retention-days: 30
+          if-no-files-found: ignore

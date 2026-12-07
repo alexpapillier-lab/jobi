@@ -82,6 +82,7 @@ test-results/
 playwright-report/
 # Build webové verze jen pro sadu prohlizece.spec.ts (nesmí přepsat dist-web)
 dist-web-prohlizece/
+dist-web-vykon/
 
 # Migrace ze Zakázkového listu: stažená data a CSV servisu (osobní údaje
 # zákazníků) – vznikají tam, kde se skript spustí, do repa nikdy.

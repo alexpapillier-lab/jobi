@@ -74,7 +74,8 @@ for ((i = 1; i <= POKUSY; i++)); do
   DUVOD=""
   if ! [[ ",$KODY," == *",$KOD,"* ]]; then
     DUVOD="kód $KOD (čekal se $KODY)${CHYBA_CURL:+ – $CHYBA_CURL}"
-  elif [ -n "$OBSAHUJE" ] && ! grep -q -- "$OBSAHUJE" "$TELO"; then
+  # -F: text se hledá doslova (tečky a lomítka v adresách nejsou regex).
+  elif [ -n "$OBSAHUJE" ] && ! grep -qF -- "$OBSAHUJE" "$TELO"; then
     DUVOD="kód $KOD, ale v odpovědi chybí text „$OBSAHUJE“"
   elif [ -n "$JSON_POLE" ] && ! jq -e --arg p "$JSON_POLE" '.[$p] | . != null and . != ""' "$TELO" >/dev/null 2>&1; then
     DUVOD="kód $KOD, ale odpověď není JSON s polem „$JSON_POLE“: $(head -c 120 "$TELO" | tr '\n' ' ')"
