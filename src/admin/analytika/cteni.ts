@@ -12,6 +12,7 @@
  * 2. Počty bez přenosu řádků. `count: "exact"` s `head: true` vrátí jen
  *    hlavičku s počtem – žádný obsah zakázek ani zpráv neopustí databázi.
  */
+import { bezAgregaci } from "../vyvojMereni";
 import { supabase } from "../../lib/supabaseClient";
 
 /** Strop PostgREST na jeden dotaz (supabase/config.toml → max_rows). */
@@ -123,7 +124,7 @@ const nenasazene = new Set<string>();
 
 export async function agregace<T>(nazev: string, args: Record<string, unknown>): Promise<VysledekAgregace<T>> {
   const sb = klient();
-  if (!sb || nenasazene.has(nazev)) return { chybi: true };
+  if (!sb || nenasazene.has(nazev) || bezAgregaci()) return { chybi: true };
   try {
     const { data, error } = await sb.rpc(nazev, args);
     if (!error) return { data: data as T };

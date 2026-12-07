@@ -1,6 +1,7 @@
 // Musí být první: v ukázkovém režimu zablokuje požadavky na ostrý backend dřív,
 // než se vytvoří klient Supabase (vývojový server, v produkci prázdné).
 import "./demoRezim";
+import "./vyvojMereni";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { AuthProvider } from "../auth/AuthProvider";
