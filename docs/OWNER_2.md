@@ -218,7 +218,28 @@ Každá funkce staré záložky Owner a kde je v novém Owneru.
 | Chyby ze všech servisů, filtry, verze | Provoz → Chyby; souhrn v Přehledu a detailu | původní + nové |
 | SMS čísla, kapacita, kolize, zadržené zprávy (s auditem zobrazení) | Provoz → SMS infrastruktura; úkol v Přehledu | původní + nové |
 | Spotřeba úložiště a SMS | Provoz → Spotřeba; SMS i v detailu servisu | původní + nové |
-| Přeprava DPD na servis | Detail → Integrace; všechny Nastavení → Přeprava DPD | původní |
+| Přeprava DPD na servis | Detail → Tým a integrace → Přeprava DPD (nový dialog, klíč jako heslo); všechny Nastavení → Přeprava DPD | nové + původní |
+| Ruční výjimka nároku (přednost před nezaplacením) | Detail → Předplatné a moduly → dialog modulu (zdroj „ruční výjimka“) | nové, stejná pravidla |
+| Zkušební období – zobrazení, konec, signál | Detail → Profil, Přehled (úkol), Zdraví | nové |
+| Zkušební období – prodloužení | Detail → „Prodloužit zkušební“ = ruční výjimka do data | **rozhodnutí majitele** (viz OWNER_2_AKCEPTACE.md) |
+| Lhůta funkčnosti po splatnosti (tolerance) | Peníze → Faktury (původní panel) | původní |
+| Kontrola chybějících fakturačních údajů | Detail → Profil (upozornění) + Faktury | nové + původní |
+| Jednorázové služby, chyby e-mailů, audit fakturace, export pro účetnictví | Nastavení → Fakturace a automat | původní |
+| Nespárované platby → faktura / kredit | Nastavení → Fakturace a automat | původní (nová obrazovka nevznikla) |
+| Provize: hledání podle čísla zakázky, import z Google tabulky, sdílení se členy | Peníze → Provize → Původní panel | původní |
+| Zadržené SMS (zobrazení s auditem, přiřazení, odložení) | Provoz → SMS infrastruktura | nové (vše z původního panelu) |
+| GDPR export a trvalé smazání servisu | Detail → Profil → Správa servisu / Nebezpečné akce | původní akce, nové místo |
+| Pobočky člena, domovská pobočka, přidělování technika | Detail → Tým a integrace → Původní panel (záloha) | původní (nastavení servisu, ne Owner) |
+
+Podrobné matice po panelech: [proud-B](owner2/proud-B.md) (servis, moduly, tým, DPD),
+[proud-C](owner2/proud-C.md) (chyby, SMS, spotřeba), [proud-F](owner2/proud-F.md)
+(finance, faktury, provize). Každý původní panel zůstává dostupný jako záloha
+(„Původní panel“) a starý Owner v Nastavení funguje beze změny.
+
+**Návrhy na odstranění:** žádná původní funkce se neodstraňuje. Kandidáti po
+ověření v provozu (jen návrh, bez souhlasu majitele se nemaže): import provizí
+z Google tabulky (pravděpodobně jen jednorázový převod – ověřit), starý Owner jako celek po
+3 měsících bez použití.
 
 ## 3. Ukazatele se skutečným zdrojem dat
 
