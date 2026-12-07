@@ -1,12 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
-import { prihlasSe, testovaciJmeno, zalozZakazku, vidZakazku } from "./pomocnici";
+import { funkce, prihlasSe, testovaciJmeno, zalozZakazku, vidZakazku } from "./pomocnici";
 
 /**
- * Veřejné API servisu a automatizace – proti ostrým edge funkcím,
- * ale výhradně v E2E testovacím servisu.
+ * Veřejné API servisu a automatizace – proti skutečným edge funkcím,
+ * výhradně v E2E testovacím servisu.
  *
  * Proč to nejde otestovat jen jednotkově: token se vydává v aplikaci,
- * zapisuje se jím do ostré databáze přes `api-write` a pravidla vykonává
+ * zapisuje se jím do databáze přes `api-write` a pravidla vykonává
  * edge funkce `automations-run`. Ani jedno neběží v prohlížeči, takže
  * jednotkový test v `src/lib/apiVerejne.test.ts` a `src/lib/automatizace.test.ts`
  * ověřuje rozhodování, tenhle test celou cestu.
@@ -15,11 +15,30 @@ import { prihlasSe, testovaciJmeno, zalozZakazku, vidZakazku } from "./pomocnici
  * zákazníkovi doopravdy zavolala Twilio a Resend. Používá se jen
  * „Zapsat poznámku technikovi“, která zůstává uvnitř zakázky.
  *
- * Veřejná adresa (api.appjobi.com) je schválně – přes ni chodí zákazníci,
- * takže se testuje i cesta přes Cloudflare, ne jen samotná edge funkce.
+ * Zákazníci chodí přes veřejnou adresu api.appjobi.com (Cloudflare worker
+ * `infra/cloudflare/jobi-api-worker.js`), která jen přeposílá na edge funkce
+ * ostrého Supabase. CI jede proti lokálnímu Supabase, takže se volají funkce
+ * napřímo podle stejné mapy cest jako ve workeru. Cestu přes Cloudflare jde
+ * ověřit jen proti produkci (`E2E_API_URL=https://api.appjobi.com/v1`
+ * a aplikace namířená na ostrý Supabase).
  */
 
-const API = "https://api.appjobi.com/v1";
+/** Cesta veřejného API → edge funkce (výřez `MAPA` z jobi-api-worker.js). */
+const CESTY_API: Record<string, string> = {
+  write: "api-write",
+  catalog: "public-catalog",
+  inventory: "public-inventory",
+};
+
+/** Adresa veřejného API: `api("catalog?service=…")`. */
+function api(cesta: string): string {
+  const verejne = process.env.E2E_API_URL?.trim().replace(/\/+$/, "");
+  if (verejne) return `${verejne}/${cesta}`;
+  const [jmeno, dotaz] = cesta.split("?", 2);
+  const cil = CESTY_API[jmeno];
+  if (!cil) throw new Error(`Neznámá cesta veřejného API: ${jmeno}`);
+  return funkce(cil) + (dotaz ? `?${dotaz}` : "");
+}
 /** Předpona názvů, ať jde po testu poznat, co uklidit. */
 const PREDPONA = "E2E API test";
 
@@ -141,7 +160,7 @@ test("zápis přes API: autorizace, idempotence a částečný úspěch", async 
   test.setTimeout(120_000);
 
   const zapis = (telo: unknown, hlavicky: Record<string, string> = {}) =>
-    request.post(`${API}/write`, {
+    request.post(api(`write`), {
       headers: { "Content-Type": "application/json", ...hlavicky },
       data: telo,
       failOnStatusCode: false,
@@ -217,14 +236,14 @@ test("zápis přes API: autorizace, idempotence a částečný úspěch", async 
 });
 
 test("veřejné čtení nerozliší neexistující servis od vypnutého modulu", async ({ request }) => {
-  const neexistujici = await request.get(`${API}/catalog?service=takovy-servis-tu-neni`, { failOnStatusCode: false });
+  const neexistujici = await request.get(api(`catalog?service=takovy-servis-tu-neni`), { failOnStatusCode: false });
   expect(neexistujici.status()).toBe(404);
   expect(await neexistujici.json()).toEqual({ error: "Ceník není k dispozici" });
 
-  const bezParametru = await request.get(`${API}/catalog`, { failOnStatusCode: false });
+  const bezParametru = await request.get(api(`catalog`), { failOnStatusCode: false });
   expect(bezParametru.status()).toBe(400);
 
-  const sklad = await request.get(`${API}/inventory?service=takovy-servis-tu-neni`, { failOnStatusCode: false });
+  const sklad = await request.get(api(`inventory?service=takovy-servis-tu-neni`), { failOnStatusCode: false });
   expect(sklad.status()).toBe(404);
   expect(await sklad.json()).toEqual({ error: "Sklad není k dispozici" });
 });
@@ -247,7 +266,7 @@ test("odvolaný token přestane zapisovat okamžitě", async ({ page, request })
   // Odvolaný token ze seznamu nemizí – ať je dohledatelné, co se kdy dělo.
   await expect(page.locator("div").filter({ hasText: nazevTokenu }).last()).toContainText("odvolán");
 
-  const po = await request.post(`${API}/write`, {
+  const po = await request.post(api(`write`), {
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     data: { brands: [{ name: "Po odvolání" }] },
     failOnStatusCode: false,

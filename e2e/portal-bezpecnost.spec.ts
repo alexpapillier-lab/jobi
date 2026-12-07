@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { nahodnyTelefon, prihlasSe, rozbalSekci, testovaciJmeno, vidZakazku, zalozZakazku, zavriDetail } from "./pomocnici";
+import { funkce, nahodnyTelefon, prihlasSe, rozbalSekci, testovaciJmeno, vidZakazku, zalozZakazku, zavriDetail } from "./pomocnici";
 
 /**
  * Zákaznický portál z pohledu útočníka.
@@ -13,9 +13,9 @@ import { nahodnyTelefon, prihlasSe, rozbalSekci, testovaciJmeno, vidZakazku, zal
  * se ptá na opak: co se stane, když někdo token uhodne, zkrátí, prodlouží,
  * pošle nesmysl nebo zkusí přes portál změnit cenu.
  *
- * Testuje se proti OSTRÉ edge funkci, ale výhradně nad zakázkou, kterou si
- * test sám založí v E2E testovacím servisu. Odkazy ostrých servisů se
- * neotevírají.
+ * Testuje se proti skutečné edge funkci `portal-ticket` na Supabase, proti
+ * kterému jede celá sada (v CI lokální stack), a výhradně nad zakázkou, kterou
+ * si test sám založí v E2E testovacím servisu.
  *
  * Vykreslování (XSS) se schválně testuje nad podvrženou odpovědí a nad
  * statikou z repozitáře: jde o to, co udělá `web/z/portal.js` s textem, který
@@ -23,7 +23,7 @@ import { nahodnyTelefon, prihlasSe, rozbalSekci, testovaciJmeno, vidZakazku, zal
  */
 test.describe.configure({ mode: "serial" });
 
-const FUNKCE = "https://ijtvcgolsdsrquqbvjrz.supabase.co/functions/v1/portal-ticket";
+const FUNKCE = funkce("portal-ticket");
 const WEB = path.resolve(fileURLToPath(new URL("../web", import.meta.url)));
 
 const zakaznik = testovaciJmeno("Portál bezpečnost");
@@ -321,7 +321,7 @@ test("skript v poznámce, jménu ani zařízení se nespustí", async ({ browser
   const UTOK = '<script>alert("xss")</script><img src=x onerror=alert("xss2")>';
   try {
     await servirujStatiku(stranka);
-    // Odpověď funkce je podvržená – do ostré databáze se nesahá.
+    // Odpověď funkce je podvržená – do databáze se nesahá.
     await stranka.route(/portal-ticket/, async (route) => {
       await route.fulfill({
         status: 200,
@@ -408,13 +408,15 @@ test("po smazání zakázky do koše odkaz přestane platit", async ({ page, req
 // ---------------------------------------------------------------------------
 // Limit požadavků
 //
-// Schválně za přepínačem: sada střílí stovky požadavků na ostrou funkci a na
-// minutu vyčerpá limit pro celou adresu, takže by shodila testy za sebou.
+// Schválně za přepínačem: sada střílí stovky požadavků na funkci portálu a na
+// minutu vyčerpá limit pro celou adresu, takže by shodila testy za sebou
+// (portal.spec.ts jede hned po ní). Část o podvržených hlavičkách navíc platí
+// jen za Cloudflarem, ne proti lokálnímu Supabase v CI.
 // Pouští se ručně: `E2E_PORTAL_LIMIT=1 npx playwright test portal-bezpecnost`.
 // ---------------------------------------------------------------------------
 
 test("limit požadavků zavře hádání tokenů", async ({ request }) => {
-  test.skip(!process.env.E2E_PORTAL_LIMIT, "Střílí stovky požadavků na ostrou funkci – jen ručně.");
+  test.skip(!process.env.E2E_PORTAL_LIMIT, "Střílí stovky požadavků na funkci portálu – jen ručně.");
   test.setTimeout(120_000);
 
   // Hádání tokenů: každý pokus má jiný token, takže limit na token se nikdy

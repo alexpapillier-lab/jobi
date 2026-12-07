@@ -1,12 +1,86 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type BrowserContext, type Page } from "@playwright/test";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 /**
  * Sdílené kroky pro E2E testy.
  *
- * Testy jezdí proti ostrému Supabase ve vlastním servisu, takže se chovají
- * jako skutečný uživatel – žádné obcházení přihlášení injektováním tokenu.
- * Když se rozbije přihlašovací obrazovka, testy to mají poznat.
+ * Testy jezdí proti lokálnímu Supabase (`supabase start`), který si CI pro
+ * každý běh postaví z migrací a naplní `e2e/seed-lokalni.sql` – vlastní
+ * databáze, žádná ostrá data. Chovají se jako skutečný uživatel – žádné
+ * obcházení přihlášení injektováním tokenu. Když se rozbije přihlašovací
+ * obrazovka, testy to mají poznat.
  */
+
+/**
+ * Adresa Supabase, proti které testy i aplikace jedou: `VITE_SUPABASE_URL`
+ * (v CI z `supabase status`, místně z prostředí nebo `.env.local` – načte ho
+ * `playwright.config.ts`). Testy, které volají edge funkce napřímo, ji berou
+ * odsud, ať nikde nezůstane natvrdo adresa produkce.
+ */
+export const SUPABASE_URL = (process.env.VITE_SUPABASE_URL ?? "").trim().replace(/\/+$/, "");
+
+/** Adresa edge funkce na Supabase, proti kterému testy jedou. */
+export function funkce(nazev: string): string {
+  if (!SUPABASE_URL) throw new Error("Chybí VITE_SUPABASE_URL – testy nevědí, kam volat edge funkce.");
+  return `${SUPABASE_URL}/functions/v1/${nazev}`;
+}
+
+const WEB = path.resolve(fileURLToPath(new URL("../web", import.meta.url)));
+const TYPY_STATIKY: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+};
+
+/**
+ * Zákaznický portál z repozitáře na adrese, kterou dostane zákazník.
+ *
+ * Aplikace dává do odkazu vždy https://appjobi.com/z/?t=…; nasazená stránka
+ * ale volá ostrou funkci `portal-ticket`. Tady se odchytí celé appjobi.com,
+ * soubory se servírují z `web/` a `portal-config.js` se podstrčí tak, aby
+ * portál volal funkce na vlastním původu (`https://appjobi.com/__supabase/…`).
+ * Ty požadavky přepošle Playwright na Supabase, proti kterému testy jedou –
+ * zákazník pak čte a zapisuje do stejné databáze jako aplikace. Přímo na
+ * `http://127.0.0.1` by https stránka sáhnout nesměla (Chrome blokuje
+ * požadavky z veřejné adresy do lokální sítě). Odchytává se regulárním
+ * výrazem: glob se rozbije o dotazovací část URL (`?t=…`).
+ */
+export async function portalZRepozitare(cil: Page | BrowserContext): Promise<void> {
+  if (!SUPABASE_URL) throw new Error("Chybí VITE_SUPABASE_URL – portál neví, kam volat.");
+  await cil.route(/^https:\/\/appjobi\.com\//, async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.startsWith("/__supabase/")) {
+      const odpoved = await route.fetch({ url: SUPABASE_URL + url.pathname.slice("/__supabase".length) + url.search });
+      await route.fulfill({ response: odpoved });
+      return;
+    }
+    let rel = url.pathname.replace(/^\/+/, "");
+    if (rel === "" || rel.endsWith("/")) rel += "index.html";
+    if (rel === "z/portal-config.js") {
+      await route.fulfill({
+        status: 200,
+        headers: { "content-type": TYPY_STATIKY[".js"] },
+        body: `window.PORTAL_CONFIG = { supabaseUrl: "https://appjobi.com/__supabase" };`,
+      });
+      return;
+    }
+    const soubor = path.resolve(WEB, rel);
+    // Pojistka proti „../“ v cestě – test nemá číst nic mimo web/.
+    if (!soubor.startsWith(WEB + path.sep) || !fs.existsSync(soubor)) {
+      await route.fulfill({ status: 404, contentType: "text/plain", body: "nenalezeno" });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      headers: { "content-type": TYPY_STATIKY[path.extname(soubor)] ?? "application/octet-stream" },
+      body: fs.readFileSync(soubor),
+    });
+  });
+}
 export const SERVIS = {
   email: "e2e@jobi.test",
   nazev: "E2E testovaci servis",
@@ -26,7 +100,10 @@ export const TECHNIK = {
   prezdivka: "E2E technik",
 };
 
-/** Heslo chodí z prostředí; bez něj se testy přeskočí (viz global setup). */
+/**
+ * Heslo chodí z prostředí. V CI ho workflow při každém běhu vygeneruje
+ * (`openssl rand`) a seed s ním účty založí; nikde jinde neexistuje.
+ */
 export function heslo(kdo: "owner" | "technik" = "owner"): string {
   const h = kdo === "technik" ? process.env.E2E_PASSWORD_TECHNIK : process.env.E2E_PASSWORD;
   if (!h) throw new Error(kdo === "technik" ? "Chybí E2E_PASSWORD_TECHNIK." : "Chybí E2E_PASSWORD.");

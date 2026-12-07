@@ -1,32 +1,38 @@
 import { defineConfig, devices } from "@playwright/test";
+import { loadEnv } from "vite";
 
 /**
  * E2E testy hlavních cest.
  *
- * Jezdí proti webové verzi (`npm run dev:web`) a proti **ostrému Supabase**,
- * ale ve vlastním servisu „E2E testovací servis“ pod účtem e2e@jobi.test.
- * Ostatní servisy o něm nevědí a RLS je odděluje stejně jako kterékoli dva
- * zákaznické servisy, takže test nemůže sáhnout na cizí data.
+ * Jezdí proti webové verzi (`npm run dev:web`) a proti **lokálnímu Supabase**
+ * (`supabase start`) naplněnému `e2e/seed-lokalni.sql` – v CI má každý běh
+ * vlastní databázi, viz .github/workflows/e2e.yml a e2e/README.md.
  *
- * Bez `E2E_PASSWORD` v prostředí se testy přeskočí. Nemají tichý fallback:
+ * Adresu a klíč bere aplikace i testy z `VITE_SUPABASE_URL` /
+ * `VITE_SUPABASE_ANON_KEY`. Proměnné z prostředí mají přednost; co v něm
+ * není, se doplní z `.env*` stejně, jako to dělá Vite – testy, které volají
+ * edge funkce napřímo, tak míří na stejný Supabase jako aplikace.
+ *
+ * Bez `E2E_PASSWORD` testy spadnou na přihlášení. Nemají tichý fallback:
  * test, který se bez přihlášení tváří, že prošel, je horší než žádný.
  */
+for (const [klic, hodnota] of Object.entries(loadEnv("development", process.cwd(), "VITE_"))) {
+  if (process.env[klic] === undefined) process.env[klic] = hodnota;
+}
+
 const PORT = Number(process.env.E2E_PORT ?? 5190);
 
 export default defineConfig({
   testDir: "./e2e",
   /*
    * Dvě sady sem nepatří a mají vlastní config:
-   *  - `servisy.spec.ts` zakládá a MAŽE servisy v ostré databázi. V CI, které
-   *    jede při každém pushi, by stačil jeden přerušený běh (timeout jobu) a
-   *    po testu by zůstal osiřelý servis; mazání navíc nepatří do sady, která
-   *    běží automaticky vedle ostrých dat. Pouští se ručně:
+   *  - `servisy.spec.ts` zakládá a MAŽE servisy. Vznikl v době, kdy sada
+   *    jezdila proti ostré databázi, a pouští se ručně:
    *    `npm run test:e2e:servisy`.
    *  - `prohlizece.spec.ts` potřebuje statický server portálu, který startuje
    *    jen `playwright.prohlizece.config.ts`.
-   *  - `onboarding.spec.ts` navíc **registruje účty**. Ty se smazat nedají
-   *    (aplikace na to rozhraní nemá), takže by každý push nechal v Auth další
-   *    adresu. Pouští se ručně: `npm run test:e2e:onboarding`.
+   *  - `onboarding.spec.ts` navíc **registruje účty**. Pouští se ručně:
+   *    `npm run test:e2e:onboarding`.
    */
   testIgnore: [/servisy\.spec\.ts$/, /prohlizece\.spec\.ts$/, /onboarding\.spec\.ts$/],
   // Jedna zakázka se zakládá a pak se s ní pracuje – paralelně by si testy
