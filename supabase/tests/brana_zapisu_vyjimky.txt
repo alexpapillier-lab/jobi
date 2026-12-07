@@ -44,3 +44,4 @@ clen_aktivita               # Owner telemetrie – zápis jen přes RPC; posledn
 onboarding_kroky            # Owner telemetrie – zápis jen přes RPC, jednou na krok; i u zamčeného servisu
 naklady                     # náklady Jobi (Owner) – jen majitel aplikace; service_id je jen přiřazení nákladu, ne data servisu
 naklady_pravidelne          # šablony pravidelných nákladů Jobi – jen majitel aplikace
+platby_ceny                 # historie cen předplatného – zapisuje jen trigger na platby_nastaveni, čte jen majitel aplikace
