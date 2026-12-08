@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Card, FieldLabel, TextInput } from "../../lib/settingsUi";
 import { Button, SettingRow, SettingRows } from "../../components/ui";
 import { showToast } from "../../components/Toast";
@@ -54,15 +54,25 @@ export function PrihlaseniZabezpeceniSection({ doporucit }: { doporucit: boolean
     return () => { zruseno = true; };
   }, [nacti]);
 
-  // Rozdělané zapnutí (QR bez opsaného kódu) neplatí – po odchodu ze stránky ho uklidíme.
-  useEffect(() => () => { if (nove && supabase) void zrusNedokoncene(supabase, nove.factorId); }, [nove]);
+  /*
+   * Rozdělané zapnutí (QR bez opsaného kódu) neplatí – po odchodu ze stránky ho
+   * uklidíme. Jen při odchodu (unmount): úklid navázaný na změnu `nove` se
+   * spouštěl i po úspěšném zapnutí (nove → null) a smazal právě ověřenou aplikaci.
+   */
+  const nedokoncene = useRef<string | null>(null);
+  useEffect(() => () => {
+    const factorId = nedokoncene.current;
+    if (factorId && supabase) void zrusNedokoncene(supabase, factorId);
+  }, []);
 
   const zacni = async () => {
     if (!supabase) return;
     setPracuje(true);
     try {
       const vychozi = (faktory?.length ?? 0) === 0 ? "Telefon" : "Záložní zařízení";
-      setNove(await zacniZapnuti(supabase, nazev.trim() || vychozi));
+      const zapnuti = await zacniZapnuti(supabase, nazev.trim() || vychozi);
+      nedokoncene.current = zapnuti.factorId;
+      setNove(zapnuti);
       setKod("");
     } catch (e) {
       showToast(e instanceof Error ? e.message : "Nepodařilo se zapnout.", "error");
@@ -78,6 +88,7 @@ export function PrihlaseniZabezpeceniSection({ doporucit }: { doporucit: boolean
     setPracuje(true);
     try {
       await dokonciZapnuti(supabase, nove.factorId, kod);
+      nedokoncene.current = null;
       setNove(null);
       setNazev("");
       setKod("");
@@ -92,6 +103,7 @@ export function PrihlaseniZabezpeceniSection({ doporucit }: { doporucit: boolean
 
   const zrusit = async () => {
     if (supabase && nove) await zrusNedokoncene(supabase, nove.factorId);
+    nedokoncene.current = null;
     setNove(null);
     setKod("");
   };

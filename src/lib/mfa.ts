@@ -110,7 +110,16 @@ export async function dokonciZapnuti(klient: Klient, factorId: string, kod: stri
 }
 
 export async function zrusNedokoncene(klient: Klient, factorId: string): Promise<void> {
-  await klient.auth.mfa.unenroll({ factorId }).catch(() => undefined);
+  try {
+    // Pojistka: ověřenou (zapnutou) aplikaci úklid nikdy nesmaže – to umí jen vypniFaktor.
+    const { data, error } = await klient.auth.mfa.listFactors();
+    if (error) return;
+    const faktor = (data?.all ?? []).find((f) => f.id === factorId);
+    if (!faktor || faktor.status === "verified") return;
+    await klient.auth.mfa.unenroll({ factorId });
+  } catch {
+    /* úklid je nepovinný */
+  }
 }
 
 /** Vypne jednu ověřovací aplikaci. Supabase to dovolí jen relaci aal2. */

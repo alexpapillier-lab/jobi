@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { jePlatnyKod, urovenZRelace } from "./mfa";
+import { describe, expect, it, vi } from "vitest";
+import { jePlatnyKod, urovenZRelace, zrusNedokoncene } from "./mfa";
 
 const b64u = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const token = (aal?: string) => `${b64u({ alg: "HS256" })}.${b64u({ sub: "u", ...(aal ? { aal } : {}) })}.podpis`;
@@ -27,5 +27,29 @@ describe("úroveň ověření z relace", () => {
     expect(jePlatnyKod("123456")).toBe(true);
     expect(jePlatnyKod("12345")).toBe(false);
     expect(jePlatnyKod("12a456")).toBe(false);
+  });
+});
+
+describe("úklid nedokončeného zapnutí", () => {
+  const klient = (status: string | null) => {
+    const unenroll = vi.fn(async () => ({ data: null, error: null }));
+    const all = status ? [{ id: "f1", status }] : [];
+    const k = { auth: { mfa: { listFactors: async () => ({ data: { all }, error: null }), unenroll } } } as never;
+    return { k, unenroll };
+  };
+  it("nedokončenou aplikaci smaže", async () => {
+    const { k, unenroll } = klient("unverified");
+    await zrusNedokoncene(k, "f1");
+    expect(unenroll).toHaveBeenCalledWith({ factorId: "f1" });
+  });
+  it("zapnutou (ověřenou) aplikaci nikdy", async () => {
+    const { k, unenroll } = klient("verified");
+    await zrusNedokoncene(k, "f1");
+    expect(unenroll).not.toHaveBeenCalled();
+  });
+  it("neexistující nechá být", async () => {
+    const { k, unenroll } = klient(null);
+    await zrusNedokoncene(k, "f1");
+    expect(unenroll).not.toHaveBeenCalled();
   });
 });
