@@ -23,17 +23,10 @@ type TicketLite = {
   status: string;
 };
 
-type OpenTicketIntent = {
-  ticketId: string;
-  mode?: "panel" | "detail";
-};
-
 type CustomersProps = {
   activeServiceId: string | null;
   openCustomerIntent: { customerId: string } | null;
   onOpenCustomerIntentConsumed: () => void;
-  openTicketIntent: OpenTicketIntent | null;
-  onOpenTicketIntentConsumed: () => void;
   onOpenTicket: (ticketId: string, mode?: "panel" | "detail", returnToCustomerId?: string) => void;
   onOpenSmsChat?: (phone: string, displayName: string) => void;
 };
@@ -42,8 +35,6 @@ export default function Customers({
   activeServiceId,
   openCustomerIntent,
   onOpenCustomerIntentConsumed,
-  openTicketIntent,
-  onOpenTicketIntentConsumed,
   onOpenTicket,
   onOpenSmsChat,
 }: CustomersProps) {
@@ -413,14 +404,9 @@ export default function Customers({
     }
   }, [openCustomerIntent, customers, onOpenCustomerIntentConsumed]);
 
-  // Handle openTicketIntent - navigate to Orders instead of showing simple preview
-  useEffect(() => {
-    if (openTicketIntent?.ticketId) {
-      // Instead of showing simple preview, navigate to Orders with the ticket
-      // This will be handled by App.tsx which will switch to Orders page
-      onOpenTicketIntentConsumed();
-    }
-  }, [openTicketIntent, onOpenTicketIntentConsumed]);
+  // openTicketIntent tady záměrně NEspotřebováváme. Zakázku otevírá Orders
+  // a intent si drží, dokud se seznam nenačte. Dřív ho tahle obrazovka
+  // „snědla“ hned, takže klik na zakázku během načítání seznamu nic neudělal.
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
