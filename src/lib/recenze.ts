@@ -26,6 +26,7 @@ import {
 } from "../../supabase/functions/_shared/recenze";
 
 export {
+  DUVOD_Z_WEBOVE_OBJEDNAVKY,
   RECENZE_VYCHOZI,
   dalsiCasOdeslani,
   jeVydanyStav,
@@ -57,6 +58,10 @@ export type RecenzeDraft = {
   fromHour: number;
   toHour: number;
   limitDays: string;
+  /** Každému zákazníkovi jen jednou (podle zákazníka, telefonu nebo e-mailu). */
+  jenJednou: boolean;
+  /** Jen u osobních zakázek – zakázkám z webové objednávky nic neposílat. */
+  jenOsobni: boolean;
   /** Stavy, které se počítají jako vydání. */
   statusKeys: string[];
   smsTemplate: string;
@@ -76,6 +81,8 @@ export function vychoziRecenzeDraft(stavy: Stav[]): RecenzeDraft {
     fromHour: RECENZE_VYCHOZI.oknoOd,
     toHour: RECENZE_VYCHOZI.oknoDo,
     limitDays: String(RECENZE_VYCHOZI.limitDni),
+    jenJednou: false,
+    jenOsobni: false,
     statusKeys: vychoziVydaneStavy(stavy),
     smsTemplate: RECENZE_VYCHOZI.sms,
     emailSubject: RECENZE_VYCHOZI.emailPredmet,
@@ -109,6 +116,8 @@ export function recenzeZPravidla(rule: AutomationRule | ReviewRule, stavy: Stav[
   d.fromHour = okno.od;
   d.toHour = okno.do;
   d.limitDays = String(platnyLimitDni(c.customer_cooldown_days ?? RECENZE_VYCHOZI.limitDni));
+  d.jenJednou = c.customer_once === true;
+  d.jenOsobni = c.review_only_walk_in === true;
   return d;
 }
 
@@ -160,6 +169,8 @@ export function pravidloZRecenze(
       send_to_hour: d.toHour,
       time_zone: casovaZona || RECENZE_VYCHOZI.casovaZona,
       customer_cooldown_days: Number(d.limitDays),
+      customer_once: d.jenJednou,
+      review_only_walk_in: d.jenOsobni,
     },
   };
 }

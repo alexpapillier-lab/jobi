@@ -211,6 +211,11 @@ export type NewOrderDraft = {
    * Po založení se zapíšou do evidence `sms_souhlasy` s dokladem = zakázka.
    */
   smsSouhlasy?: Partial<Record<"servisni" | "recenze" | "marketing", string>>;
+  /**
+   * Servisní souhlas už byl podle nastavení servisu předem zaškrtnut – když ho
+   * obsluha odškrtne, znovu se nezaškrtne (viz sPredvyplnenymiSouhlasy).
+   */
+  smsSouhlasyPredvyplneno?: boolean;
 };
 export type ModelWithHierarchy = DeviceModel & {
   /** Značka modelu (pro pravidla firem). */
