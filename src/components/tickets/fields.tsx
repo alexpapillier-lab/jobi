@@ -1,6 +1,7 @@
 import { DeviceIcon, WrenchIcon } from "./icons";
 import { formatCZDate } from "./types";
 import { textTerminu, type StavTerminu } from "../../lib/terminZakazky";
+import { textDniVeStavu } from "../../lib/dniVeStavu";
 
 /**
  * Sdílené prvky karty zakázky.
@@ -207,6 +208,25 @@ export function TicketTermin({ stav }: { stav?: StavTerminu | null }) {
   );
 }
 
+/**
+ * Zakázka leží v hlídaném stavu moc dlouho (Nastavení → Zakázky → Dlouho
+ * ve stavu): „V tomto stavu 5 dní“. Plný výrazný štítek, aby byl vidět
+ * na první pohled i bez rozkliknutí.
+ */
+export function TicketDniVeStavu({ dni }: { dni?: number | null }) {
+  if (dni == null) return null;
+  const text = textDniVeStavu(dni);
+  return (
+    <span
+      data-stitek="dni-ve-stavu"
+      title={`${text} – zkontrolujte, jestli nemá být ve stavu dál`}
+      style={{ fontSize: "var(--text-xs)", fontWeight: 800, color: "#fff", background: "var(--danger)", border: "1px solid var(--danger)", borderRadius: 999, padding: "0 7px", whiteSpace: "nowrap", flexShrink: 0 }}
+    >
+      {text}
+    </span>
+  );
+}
+
 /** Požadovaná oprava nebo popis závady. */
 export function TicketRepair({ text }: { text?: string | null }) {
   if (!text) return null;
@@ -239,8 +259,8 @@ export function MetaSeparator() {
  * sada pro všechna zobrazení seznamu – dřív je časová osa a seskupení podle
  * stavu neukazovaly, takže přesuny mezi pobočkami v nich nebyly vidět.
  */
-export function TicketStitky({ t }: { t: { technik?: string | null; pobocka?: string | null; umisteni?: string | null; umisteniVaruje?: number | null; faktura?: string | null; termin?: StavTerminu | null } }) {
-  if (!t.technik && !t.pobocka && !t.umisteni && !t.faktura && !t.termin) return null;
+export function TicketStitky({ t }: { t: { technik?: string | null; pobocka?: string | null; umisteni?: string | null; umisteniVaruje?: number | null; faktura?: string | null; termin?: StavTerminu | null; veStavuDni?: number | null } }) {
+  if (!t.technik && !t.pobocka && !t.umisteni && !t.faktura && !t.termin && t.veStavuDni == null) return null;
   return (
     <>
       <TicketTechnik name={t.technik} />
@@ -248,6 +268,7 @@ export function TicketStitky({ t }: { t: { technik?: string | null; pobocka?: st
       <TicketUmisteni label={t.umisteni} varovani={t.umisteniVaruje} />
       <TicketFaktura cislo={t.faktura} />
       <TicketTermin stav={t.termin} />
+      <TicketDniVeStavu dni={t.veStavuDni} />
     </>
   );
 }

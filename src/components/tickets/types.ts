@@ -37,6 +37,8 @@ export type TicketCardData = {
   umisteni?: string | null;
   /** Kolik dní leží mimo pobočku bez změny, když přesáhla nastavený limit. */
   umisteniVaruje?: number | null;
+  /** Kolik dní je zakázka v hlídaném stavu, když přesáhla limit (Nastavení → Dlouho ve stavu); null = nic. */
+  veStavuDni?: number | null;
   /** Číslo faktury, která zakázku kryje (i souhrnná); null = nevyfakturováno. */
   faktura?: string | null;
 };

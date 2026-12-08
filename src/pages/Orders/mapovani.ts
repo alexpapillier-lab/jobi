@@ -96,6 +96,7 @@ export function mapSupabaseTicketToTicketEx(supabaseTicket: any): TicketEx {
     locationBranchId: typeof supabaseTicket.location_branch_id === "string" ? supabaseTicket.location_branch_id : null,
     transitShipmentId: typeof supabaseTicket.transit_shipment_id === "string" ? supabaseTicket.transit_shipment_id : null,
     updatedAt: typeof supabaseTicket.updated_at === "string" ? supabaseTicket.updated_at : null,
+    statusChangedAt: typeof supabaseTicket.status_changed_at === "string" ? supabaseTicket.status_changed_at : null,
     // Pozná se to z řádku samotného, ne z volajícího: realtime, insert i
     // uložení vracejí celý řádek, seznam jen svoji úzkou sadu sloupců.
     uplna: jePlnyRadekZakazky(supabaseTicket),

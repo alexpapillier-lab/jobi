@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { SLOUPCE_SEZNAMU } from "../../lib/sloupceZakazky";
 import { hraniceTerminu, rezimZRadku, rozdilStinu } from "./serverovySeznam";
@@ -27,7 +27,14 @@ describe("serverovySeznam", () => {
   });
 
   it("server vrací v řádku stránky všechny sloupce seznamu (SLOUPCE_SEZNAMU)", () => {
-    const sql = readFileSync(resolve(__dirname, "../../../supabase/migrations/20261228090000_zakazky_seznam.sql"), "utf8");
+    // Poslední migrace, která funkci zakazky_seznam definuje (platí ta).
+    const slozka = resolve(__dirname, "../../../supabase/migrations");
+    const posledni = readdirSync(slozka)
+      .filter((f) => f.endsWith(".sql"))
+      .sort()
+      .filter((f) => readFileSync(resolve(slozka, f), "utf8").includes("create or replace function public.zakazky_seznam("))
+      .pop()!;
+    const sql = readFileSync(resolve(slozka, posledni), "utf8");
     const zacatek = sql.indexOf("select jsonb_build_object(\n             'id'");
     const radek = sql.slice(zacatek, sql.indexOf("from public.tickets t", zacatek));
     const klice = [...radek.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);

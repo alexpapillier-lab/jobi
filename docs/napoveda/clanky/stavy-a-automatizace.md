@@ -3,10 +3,10 @@ id: stavy-a-automatizace
 kategorie: automatizace
 nazev: Stavy zakázek a automatizace
 shrnuti: Vlastní stavy zakázek a automatické zprávy zákazníkům – krok za krokem nastavení zprávy „Připraveno k vyzvednutí“.
-obrazovky: [settings:orders_statuses, settings:communication_automations]
-pruvodci: [nastaveni-statusy, nastaveni-automatizace]
-klicova_slova: [status, stav, automatická zpráva, upomínka, recenze, storno, připraveno k vyzvednutí]
-overeno: 2026-12-07
+obrazovky: [settings:orders_statuses, settings:orders_dni_ve_stavu, settings:communication_automations]
+pruvodci: [nastaveni-statusy, nastaveni-dni-ve-stavu, nastaveni-automatizace]
+klicova_slova: [status, stav, automatická zpráva, upomínka, recenze, storno, připraveno k vyzvednutí, dlouho ve stavu, zapomenutá zakázka]
+overeno: 2026-12-08
 ---
 
 ## Stavy zakázek
@@ -14,6 +14,12 @@ overeno: 2026-12-07
 Nový servis začíná se stavy Přijato, Diagnostika, Oprava, Testování, Připraveno, Dokončeno a Zrušeno. Přejmenujete je, přidáte nebo změníte pořadí v **{{nastaveni:orders_statuses}}**: název, barva, pořadí a jestli je stav konečný. Konečné stavy odečítají díly ze skladu a zakázka se přesune mezi dokončené.
 
 Historie každé změny zůstává v zakázce, včetně toho, kdo ji udělal. Když zakázka končí stornem (stav Zrušeno, Storno a podobně), jobi se zeptá na důvod a uloží ho do historie – hodí se pro statistiku i při sporu se zákazníkem.
+
+## Zakázky, které leží ve stavu moc dlouho
+
+Stává se, že zakázka zůstane třeba ve stavu Dokončeno a nikdo ji nepřepne na Připraveno k vyzvednutí. V **{{nastaveni:orders_dni_ve_stavu}}** zaškrtněte stavy, které chcete hlídat, a zadejte počet dní. Zakázka, která je v některém z nich tolik dní nebo déle, má v seznamu zakázek i v detailu červený štítek „V tomto stavu 5 dní“. Uvidíte ji na první pohled, nemusíte ji otevírat.
+
+Dny se počítají od poslední změny stavu. Úprava oprav, poznámky nebo ceny je nenuluje. Když zakázku přepnete do jiného stavu, štítek zmizí. Funkce je ve výchozím stavu vypnutá a zapnete ji zaškrtnutím aspoň jednoho stavu. Měnit ji může admin nebo člen s oprávněním upravovat nastavení servisu.
 
 ## K čemu jsou automatizace
 
