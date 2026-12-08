@@ -126,12 +126,17 @@ import { DetailOpravy } from "./Orders/DetailOpravy";
 import { DetailDiagnostika } from "./Orders/DetailDiagnostika";
 import { PrichoziObjednavky } from "./Orders/PrichoziObjednavky";
 import { kdyOdmenyProText } from "../lib/odmeny";
+import { useRezimStrankovani } from "../hooks/useRezimStrankovani";
+import { nactiStranku, hraniceTerminu, type RadekStranky } from "./Orders/serverovySeznam";
 
 export { safeLoadCompanyData } from "../lib/companyData";
 export { safeLoadDocumentsConfig } from "../lib/documentHelpers";
 // Veřejné exporty, které používá App.tsx, Calendar, Statistics, lib/documentData a testy – zůstávají tady.
 export type { TicketEx } from "./Orders/typy";
 export { mapSupabaseTicketToTicketEx } from "./Orders/mapovani";
+
+/** Stálá prázdná reference (useOrderActions má seznam v závislostech). */
+const PRAZDNE_ZAKAZKY: TicketEx[] = [];
 
 
 /** Sbalené sekce v detailu zakázky – stav se pamatuje na zařízení. */
@@ -203,6 +208,15 @@ export default function Orders({
   /** Kdy se odměna připíše – věta u „Nabídnuto navíc“ v příjmu (neplatný stav = po vydání, jako server). */
   const kdyOdmenText = useMemo(() => kdyOdmenyProText(kdyOdmen, getByKeyServisu), [kdyOdmen, getByKeyServisu]);
 
+  /* Serverové stránkování (Orders/serverovySeznam.ts): „vypnuto“ = seznam
+     jako dřív, „stin“ = jako dřív + porovnání se serverem, „zapnuto“ =
+     stránka a počty ze serveru, celý seznam se nestahuje. */
+  const rezimStrankovaniZnamy = useRezimStrankovani(activeServiceId);
+  /** Dokud není režim známý, chová se seznam jako dřív (jen zbytek seznamu počká). */
+  const rezimStrankovani = rezimStrankovaniZnamy ?? "vypnuto";
+  const serverSeznamRef = useRef(false);
+  serverSeznamRef.current = rezimStrankovani === "zapnuto";
+
   const {
     cloudTickets,
     setCloudTickets,
@@ -216,7 +230,7 @@ export default function Orders({
     claimsLoading,
     claimsError,
     refetchClaims,
-  } = useNacitaniZakazek(activeServiceId);
+  } = useNacitaniZakazek(activeServiceId, rezimStrankovaniZnamy === null ? null : rezimStrankovaniZnamy !== "zapnuto");
 
   const {
     commentAuthorProfiles,
@@ -400,7 +414,76 @@ export default function Orders({
   const dirtyFlagsRef = useRef(dirtyFlags);
   dirtyFlagsRef.current = dirtyFlags;
 
+  /* Serverový seznam se po změně zakázek (realtime, dotažení po výpadku,
+     změna reklamací) načte znovu – změny se slijí do jednoho dotazu. */
+  const [verzeSeznamu, setVerzeSeznamu] = useState(0);
+  const casovacVerzeRef = useRef<number | null>(null);
+  const zmenaSeznamu = useCallback(() => {
+    if (!serverSeznamRef.current) return;
+    if (casovacVerzeRef.current !== null) window.clearTimeout(casovacVerzeRef.current);
+    casovacVerzeRef.current = window.setTimeout(() => {
+      casovacVerzeRef.current = null;
+      setVerzeSeznamu((v) => v + 1);
+    }, 300);
+  }, []);
+  useEffect(() => () => {
+    if (casovacVerzeRef.current !== null) window.clearTimeout(casovacVerzeRef.current);
+  }, []);
+  useEffect(() => {
+    zmenaSeznamu();
+  }, [cloudClaims, zmenaSeznamu]);
+
+  /** Řádky ze serveru do paměti: jen ty, které tam ještě nejsou (známé drží realtime a detail). */
+  const doplnZakazky = useCallback(
+    (polozky: RadekStranky[]) => {
+      if (!serverSeznamRef.current || !activeServiceId) return;
+      const nove = polozky.filter((p) => p.typ === "ticket");
+      if (nove.length === 0) return;
+      setCloudTickets((prev) => {
+        const zname = new Set(prev.map((t) => t.id));
+        const pridat = nove.filter((p) => !zname.has(p.id)).map((p) => mapSupabaseTicketToTicketEx({ ...p.radek, service_id: activeServiceId }));
+        return pridat.length === 0 ? prev : [...prev, ...pridat];
+      });
+    },
+    [activeServiceId, setCloudTickets],
+  );
+
+  /**
+   * Hledání mimo načtenou stránku (stejné zařízení, původní zakázka
+   * reklamace, návrh z objednávky): při serverovém stránkování se odpovídající
+   * zakázky dotáhnou do paměti, odkud je čtou dosavadní funkce. Jinak nic.
+   */
+  const dotahniZakazky = useCallback(
+    async (hledani: string): Promise<void> => {
+      const q = hledani.trim();
+      if (!serverSeznamRef.current || !activeServiceId || !supabase || q.length < 3) return;
+      try {
+        const s = await nactiStranku(supabase, {
+          serviceId: activeServiceId,
+          pobockaId: null,
+          skupina: "all",
+          stav: null,
+          hledani: q,
+          znameStavy: [...statuses.map((x) => x.key), STAV_PREVEDENO],
+          nahradniStav: fallbackKey ?? "received",
+          finalniStavy: [],
+          stavyKPrevzeti: [],
+          mojeId: null,
+          filtrPresunu: false,
+          hraniceTerminu: hraniceTerminu(new Date()),
+          sReklamacemi: false,
+          podskupinaReklamaci: "all",
+        }, 0, 100);
+        doplnZakazky(s.polozky);
+      } catch (e) {
+        console.warn("[Orders] dotažení zakázek pro hledání selhalo", e);
+      }
+    },
+    [activeServiceId, statuses, fallbackKey, doplnZakazky],
+  );
+
   useRealtimeZakazek({
+    poZmene: zmenaSeznamu,
     activeServiceId,
     isEditing,
     detailId,
@@ -522,13 +605,23 @@ export default function Orders({
     if (ticketsLoading) ticketsLoadHasRunRef.current = true;
   }, [ticketsLoading]);
 
+  /** Intent, pro který se právě dotahuje zakázka mimo stránku (serverové stránkování). */
+  const intentDotahujeRef = useRef<typeof openTicketIntent>(null);
+  /** zajistiPlnouZakazku je definovaná níž (potřebuje evidenci zápisů). */
+  const zajistiPlnouZakazkuRef = useRef<((id: string) => Promise<TicketEx | null>) | null>(null);
+
   useEffect(() => {
+    /* Bez intentu se rozdělané dotažení NEruší: Zákazníci (skrytá, ale
+       připojená stránka) spotřebují každý intent hned v témže vykreslení
+       (Customers.tsx), takže by se zakázka mimo stránku nikdy neotevřela.
+       Ruší ho jen nový odkaz (níž) nebo změna servisu. */
     if (!openTicketIntent) return;
 
     const { ticketId, mode, returnToPage: returnPage, returnToCustomerId, openSmsPanel } = openTicketIntent;
     const exists = tickets.some((t) => t.id === ticketId);
 
     if (exists) {
+      intentDotahujeRef.current = null;
       if ((mode ?? "detail") === "detail") {
         setDetailId(ticketId);
         setReturnToPage(returnPage || null);
@@ -541,6 +634,7 @@ export default function Orders({
       }
       onOpenTicketIntentConsumed();
     } else {
+      if (intentDotahujeRef.current === openTicketIntent) return;
       setDetailId(null);
       setReturnToPage(null);
       returnToCustomerIdRef.current = undefined;
@@ -549,6 +643,34 @@ export default function Orders({
       // po první stovce zakázek, takže bez téhle podmínky by odkaz na starší
       // zakázku hlásil „nebyla nalezena“, přestože se zrovna dotahuje.
       if (!ticketsLoading && !ticketsPartial && (tickets.length > 0 || ticketsLoadHasRunRef.current)) {
+        /* Serverové stránkování: v paměti je jen stránka (+ dotažené), takže
+           zakázka ze Zákazníků, Faktur, Kalendáře… tu být nemusí. Dotáhne se
+           (zajistiPlnouZakazku ji přidá do paměti) a pak se otevře. Intent se
+           do té doby nespotřebuje; nový odkaz nebo jiný servis dotažení zahodí. */
+        const dotahni = zajistiPlnouZakazkuRef.current;
+        if (serverSeznamRef.current && (mode ?? "detail") === "detail" && dotahni) {
+          const intent = openTicketIntent;
+          intentDotahujeRef.current = intent;
+          void dotahni(ticketId)
+            .catch(() => null)
+            .then((plna) => {
+              // Nahrazeno jiným odkazem nebo změněn servis.
+              if (intentDotahujeRef.current !== intent) return;
+              intentDotahujeRef.current = null;
+              // Stejné pravidlo jako seznam (`tickets`): zakázka jiné pobočky se neotevře.
+              if (plna && filterByBranch([plna], activeBranchId).length > 0) {
+                setDetailId(ticketId);
+                setReturnToPage(returnPage || null);
+                returnToCustomerIdRef.current = returnToCustomerId;
+                if (openSmsPanel) setSmsPanelOpen(true);
+              } else {
+                // Server nic nevrátil (smazaná, cizí servis, RLS) nebo je z jiné pobočky.
+                showToast("Zakázka nebyla nalezena – nejspíš byla smazána.", "info");
+              }
+              onOpenTicketIntentConsumed();
+            });
+          return;
+        }
         // Odkaz z faktury nebo zákazníka na zakázku, která už není (smazaná,
         // jiná pobočka) – bez hlášky by kliknutí vypadalo, že nic neudělalo.
         if ((mode ?? "detail") === "detail") showToast("Zakázka nebyla nalezena – nejspíš byla smazána.", "info");
@@ -557,6 +679,16 @@ export default function Orders({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openTicketIntent, tickets, ticketsLoading, ticketsPartial]);
+
+  // Změna servisu: rozdělané dotažení pro odkaz už neplatí. Jen při skutečné
+  // změně – při připojení stránky by to zahodilo dotažení, které efekt výš
+  // právě spustil.
+  const servisIntentuRef = useRef(activeServiceId);
+  useEffect(() => {
+    if (servisIntentuRef.current === activeServiceId) return;
+    servisIntentuRef.current = activeServiceId;
+    intentDotahujeRef.current = null;
+  }, [activeServiceId]);
 
   useEffect(() => {
     if (!openClaimIntent || !onOpenClaimIntentConsumed) return;
@@ -803,6 +935,8 @@ export default function Orders({
     paginatedClaims,
     paginatedCombined,
     ticketsForSmsUnread,
+    serverPrvniNacteni,
+    serverChyba,
   } = useFiltrSeznamu({
     tickets,
     cloudClaims,
@@ -818,6 +952,13 @@ export default function Orders({
     hasBranches,
     nastaveniZasilek,
     pridelovaniTechnika,
+    server: {
+      rezim: rezimStrankovani,
+      serviceId: activeServiceId,
+      verze: verzeSeznamu,
+      onRadky: doplnZakazky,
+      seznamKompletni: !ticketsLoading && !ticketsPartial,
+    },
   });
 
   // Order actions hook
@@ -865,6 +1006,7 @@ export default function Orders({
   /** Zakázka, které se nepovedlo dotáhnout zbytek sloupců (typicky výpadek sítě). */
   const [nedotazenaZakazka, setNedotazenaZakazka] = useState<string | null>(null);
   const zajistiPlnouZakazku = useCallback(async (ticketId: string): Promise<TicketEx | null> => {
+    const servis = activeServiceIdRef.current;
     const znama = cloudTicketsRef.current.find((t) => t.id === ticketId);
     if (znama?.uplna) return znama;
 
@@ -875,6 +1017,8 @@ export default function Orders({
       rozdelane.set(ticketId, beh);
     }
     const plna = await beh;
+    // Mezitím přepnutý servis: zakázka starého servisu do paměti nového nepatří.
+    if (activeServiceIdRef.current !== servis) return null;
     if (!plna) {
       // Ať se to dá poznat na obrazovce; „načítám…“ do nekonečna nikomu nic neřekne.
       setNedotazenaZakazka(ticketId);
@@ -886,11 +1030,16 @@ export default function Orders({
        zápis, je verze v paměti novější než ta z databáze. Ostatní sloupce
        detailu se z neúplného řádku měnit nedají, tak se přepsat můžou. */
     const evidence = evidenceZapisu();
-    setCloudTickets((prev) =>
-      prev.map((t) => (t.id === ticketId ? sloucZakazkuZDb(t, plna, evidence, ticketId, ["performedRepairs", "discountType", "discountValue"]) : t))
-    );
+    setCloudTickets((prev) => {
+      /* Při serverovém stránkování nemusí být zakázka v paměti (původní
+         zakázka reklamace, zakázka z jiné stránky) – přidá se. Seznam
+         ukazuje jen řádky stránky ze serveru, takže se v něm navíc neobjeví. */
+      if (serverSeznamRef.current && !prev.some((t) => t.id === ticketId)) return [...prev, plna];
+      return prev.map((t) => (t.id === ticketId ? sloucZakazkuZDb(t, plna, evidence, ticketId, ["performedRepairs", "discountType", "discountValue"]) : t));
+    });
     return plna;
   }, [refetchTicketById, evidenceZapisu]);
+  zajistiPlnouZakazkuRef.current = zajistiPlnouZakazku;
 
   /** Zakázka znovu načtená po konfliktu verzí nesmí shodit neuložené opravy ani rozepsanou diagnostiku. */
   const sloucitZDb = useCallback(
@@ -937,11 +1086,15 @@ export default function Orders({
       if (!o || o.service_id !== activeServiceId) return;
       setDetailId(null);
       setDetailClaimId(null);
-      otevriReklamaciZObjednavkyRef.current(o, navrhPuvodniZakazky(o, cloudTicketsRef.current), branchForNew?.id ?? null);
+      void (async () => {
+        // Serverové stránkování: kandidáti podle SN a telefonu se nejdřív dotáhnou.
+        if (serverSeznamRef.current) await Promise.all([dotahniZakazky(o.sn_imei ?? ""), dotahniZakazky(o.zakaznik_telefon ?? "")]);
+        otevriReklamaciZObjednavkyRef.current(o, navrhPuvodniZakazky(o, cloudTicketsRef.current), branchForNew?.id ?? null);
+      })();
     };
     window.addEventListener("jobsheet:reklamace-z-objednavky", onReklamace);
     return () => window.removeEventListener("jobsheet:reklamace-z-objednavky", onReklamace);
-  }, [activeServiceId, branchForNew, cloudTicketsRef]);
+  }, [activeServiceId, branchForNew, cloudTicketsRef, dotahniZakazky]);
   // Okno je portál do body – při odchodu na jinou stránku se musí zavřít samo
   // (viz efekt s closeDetailWhen výš). Koncept zůstává uložený.
   useEffect(() => {
@@ -952,7 +1105,8 @@ export default function Orders({
     activeServiceId,
     serviceName,
     userId: session?.user?.id ?? null,
-    cloudTickets,
+    // Serverové stránkování: v paměti není celý seznam – záložní číslování se zeptá databáze.
+    cloudTickets: rezimStrankovani === "zapnuto" ? PRAZDNE_ZAKAZKY : cloudTickets,
     setCloudTickets,
     setStatusById,
     statusesReady,
@@ -1088,6 +1242,11 @@ export default function Orders({
     const zdroj = detailedClaim?.source_ticket_id;
     if (zdroj) void zajistiPlnouZakazku(zdroj);
   }, [detailedClaim?.source_ticket_id, zajistiPlnouZakazku]);
+  // Serverové stránkování: číslo zakázky, na kterou se reklamace převedla, nemusí být v paměti.
+  useEffect(() => {
+    const prevedena = detailedClaim?.converted_ticket_id;
+    if (prevedena && serverSeznamRef.current && !cloudTicketsRef.current.some((t) => t.id === prevedena)) void zajistiPlnouZakazku(prevedena);
+  }, [detailedClaim?.converted_ticket_id, zajistiPlnouZakazku, cloudTicketsRef]);
 
   // Save originalTicketRef when detailId changes and reset dirty flags
   useEffect(() => {
@@ -2066,7 +2225,8 @@ export default function Orders({
     if (zDetailu) await ulozZakrokyHned();
     const claim: WarrantyClaimRow =
       zDetailu && claimResolutionDraft !== null ? { ...zaklad, resolution_summary: zakrokyDoSloupce(claimResolutionDraft) } : zaklad;
-    const original = cloudTickets.find((t) => t.id === claim.source_ticket_id) as TicketEx | undefined;
+    const original = (cloudTickets.find((t) => t.id === claim.source_ticket_id) ??
+      (serverSeznamRef.current && claim.source_ticket_id ? (await zajistiPlnouZakazku(claim.source_ticket_id)) ?? undefined : undefined)) as TicketEx | undefined;
     // Údaje pobočky reklamace mají přednost (stejně jako u zakázkových dokladů).
     // Výdejka se tiskne při vrácení zařízení – bez zapsaného data vydání je to
     // dnešek. Záruka na provedené úkony má stejnou délku jako na záručním listu.
@@ -2155,9 +2315,9 @@ export default function Orders({
         statusesLoading={statusesLoading}
         statusesError={statusesError}
         statusesReady={statusesReady}
-        ticketsLoading={ticketsLoading}
+        ticketsLoading={ticketsLoading || serverPrvniNacteni}
         ticketsPartial={ticketsPartial}
-        ticketsError={ticketsError}
+        ticketsError={ticketsError ?? serverChyba}
         claimsLoading={claimsLoading}
         claimsError={claimsError}
         ordersCfg={uiCfg.orders}
@@ -2179,7 +2339,11 @@ export default function Orders({
         totalOrdersPages={totalOrdersPages}
         ordersPage={ordersPage}
         setOrdersPage={setOrdersPage}
-        zadneZakazky={cloudTickets.length === 0}
+        zadneZakazky={
+          rezimStrankovani === "zapnuto"
+            ? groupCounts.all === 0 && groupCounts.presun === 0 && !activeStatusKey && !query.trim()
+            : cloudTickets.length === 0
+        }
         zadneReklamace={cloudClaims.length === 0}
         setDetailId={setDetailId}
         setDetailClaimId={setDetailClaimId}
@@ -2261,6 +2425,7 @@ export default function Orders({
         kdyOdmen={kdyOdmenText}
         prednastaveneSlevy={prednastaveneSlevy}
         cloudTickets={cloudTickets}
+        dotahniZakazky={dotahniZakazky}
         draftCapturePreviewUrls={draftCapturePreviewUrls}
         setDraftCapturePreviewUrls={setDraftCapturePreviewUrls}
         setDraftCaptureLiveCount={setDraftCaptureLiveCount}
@@ -2400,6 +2565,7 @@ export default function Orders({
             onOpenCustomer={onOpenCustomer}
             cloudClaims={cloudClaims}
             cloudTickets={cloudTickets}
+        dotahniZakazky={dotahniZakazky}
             setDetailId={setDetailId}
             setDetailClaimId={setDetailClaimId}
           />
@@ -2616,6 +2782,7 @@ export default function Orders({
         firmy={firmy}
         nazevHlavniFirmy={nazevHlavniFirmy}
         cloudTickets={cloudTickets}
+        dotahniZakazky={dotahniZakazky}
         searchCustomers={searchCustomers}
         customerPhoneRequired={uiCfg.orders.customerPhoneRequired}
         onPlacenaOprava={async (ticketId) => {

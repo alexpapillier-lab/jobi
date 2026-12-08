@@ -250,12 +250,12 @@ drop index if exists public.ticket_portal_events_owner_servis_cas;
 Stav 7. 12. 2026:
 
 - Poslední migrace na `origin/main` je `20261217100000_pripominky_servisu`.
-- Jiné sessions mají navíc jen `20261218090000_zakazky_seznam` (větev `vykon/strankovani`).
+- Jiné sessions mají navíc jen `20261228090000_zakazky_seznam` (větev `vykon/strankovani`).
 - Žádná kolize jmen, tabulek ani funkcí s migracemi Owneru.
 
 | # | Migrace | Větev | Obsah | Závisí na | Stav / doporučení |
 |---|---|---|---|---|---|
-| – | `20261218090000_zakazky_seznam` | `vykon/strankovani` (jiná session) | stránkovaný seznam zakázek | – | mimo Owner. Pokud se nasadí **až po** agregacích, `db push` ji uvidí jako starší než poslední spuštěnou → v nanečisto ověřit, že ji workflow zahrne (jinak `--include-all`); nejjednodušší je nasadit ji dřív nebo spolu |
+| – | `20261228090000_zakazky_seznam` | `vykon/strankovani` (jiná session) | stránkovaný seznam zakázek | – | mimo Owner. Pokud se nasadí **až po** agregacích, `db push` ji uvidí jako starší než poslední spuštěnou → v nanečisto ověřit, že ji workflow zahrne (jinak `--include-all`); nejjednodušší je nasadit ji dřív nebo spolu |
 | 1 | `20261218130000_owner_agregace` | `nasazeni/owner-agregace` | 3 RPC jen pro čtení, 3 indexy | – | **připraveno k nasazení** (tento dokument) |
 | 2 | `20261218140000_owner_telemetrie` | `admin/kostra` | `clen_aktivita`, `onboarding_kroky`, zápis z aplikace | 1 ne; potřebuje schválené zásady (OWNER_2.md, 9) a klient aplikace | čeká na schválení zásad a majitele |
 | 3 | `20261219100000_owner_naklady` | `admin/kostra` | evidence nákladů, audit, pravidelné náklady | – | s Ekonomikou (etapa 4) |
