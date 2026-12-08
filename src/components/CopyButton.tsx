@@ -1,27 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon, CopyIcon } from "./icons";
-
-async function zkopiruj(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    // Starší WebView nebo stránka bez oprávnění ke schránce.
-    try {
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand("copy");
-      ta.remove();
-      return ok;
-    } catch {
-      return false;
-    }
-  }
-}
+import { zkopirovat } from "../lib/schranka";
 
 /** Malé tlačítko „zkopírovat“ vedle údaje. Po zkopírování na chvíli ukáže fajfku. */
 export function CopyButton({ value, label, size = 13 }: { value: string | null | undefined; label: string; size?: number }) {
@@ -44,7 +23,7 @@ export function CopyButton({ value, label, size = 13 }: { value: string | null |
       onMouseDown={(e) => e.stopPropagation()}
       onClick={async (e) => {
         e.stopPropagation();
-        if (!(await zkopiruj(text))) return;
+        if (!(await zkopirovat(text))) return;
         setHotovo(true);
         if (casovac.current) clearTimeout(casovac.current);
         casovac.current = setTimeout(() => setHotovo(false), 1500);

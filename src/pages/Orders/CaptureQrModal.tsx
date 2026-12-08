@@ -9,6 +9,7 @@ import { SectionHeading } from "../../components/SectionHeading";
 import { DeviceIcon } from "../../components/icons";
 import { showToast } from "../../components/Toast";
 import { qrDataUrl } from "../../../jobidocs/src/qr";
+import { zkopirovat } from "../../lib/schranka";
 
 type Props = {
   items: Array<{ deviceLabel: string; url: string }>;
@@ -86,7 +87,7 @@ export function CaptureQrModal({ items, onClose, draftCaptureTokenRef, draftCapt
               </div>
               <Button variant="soft"
                 onClick={() => {
-                  navigator.clipboard?.writeText(item.url).then(() => showToast("Odkaz zkopírován", "success"));
+                  void zkopirovat(item.url).then((ok) => showToast(ok ? "Odkaz zkopírován" : "Kopírování se nepovedlo", ok ? "success" : "error"));
                 }} style={{ fontSize: 12 }}
               >
                 Kopírovat odkaz
