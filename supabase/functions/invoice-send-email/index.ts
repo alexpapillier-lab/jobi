@@ -6,6 +6,7 @@ import { buildSpayd } from "../_shared/spayd.ts";
 import { resendFetch } from "../_shared/resend.ts";
 import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
 import { zapisChybu } from "../_shared/chyby.ts";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 /** PDF z aplikace (base64). Kontroluje se velikost a hlavička %PDF-, nic víc. */
 const MAX_PDF_BAJTU = 8 * 1024 * 1024;
@@ -48,7 +49,7 @@ serve(async (req) => {
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const anonKey = verejnyKlic()!;
     const userClient = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: `Bearer ${token}` } },
       auth: { persistSession: false },
@@ -62,7 +63,7 @@ serve(async (req) => {
     }
     const userId = userRes.user.id;
 
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const serviceKey = tajnyKlic()!;
     const svc = createClient(supabaseUrl, serviceKey);
 
     const body = await req.json();

@@ -10,6 +10,7 @@ import { SMS_MAX_BODY_LENGTH, dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE
 import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
 import { zapisChybu } from "../_shared/chyby.ts";
 import { urlDorucenek } from "../_shared/smsDorucenky.ts";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -41,8 +42,8 @@ serve(async (req) => {
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const anonKey = verejnyKlic()!;
+    const serviceKey = tajnyKlic()!;
     const token = authHeader.replace(/^Bearer\s+/i, "").trim();
 
     const userClient = createClient(supabaseUrl, anonKey, {
@@ -396,7 +397,7 @@ serve(async (req) => {
     );
   } catch (e) {
     await zapisChybu(
-      createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!),
+      createClient(Deno.env.get("SUPABASE_URL")!, tajnyKlic()!),
       "sms-send", "vyjimka", "Neočekávaná chyba při odesílání SMS.",
       { detail: { kod: e instanceof Error ? e.name : undefined } },
     );

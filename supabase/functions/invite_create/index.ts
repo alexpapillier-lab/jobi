@@ -4,6 +4,7 @@ import { kodPozvanky } from "../_shared/pozvanka.ts";
 import { resendFetch } from "../_shared/resend.ts";
 import { mailPozvanky } from "../_shared/jobiMail.ts";
 import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -48,7 +49,7 @@ serve(async (req) => {
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const anonKey = verejnyKlic()!;
     const userClient = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: `Bearer ${token}` } },
       auth: { persistSession: false },
@@ -62,7 +63,7 @@ serve(async (req) => {
     }
     const userId = userRes.user.id;
 
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const serviceKey = tajnyKlic()!;
     const svc = createClient(supabaseUrl, serviceKey);
 
     const body = await req.json();

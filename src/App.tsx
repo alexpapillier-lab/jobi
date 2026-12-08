@@ -781,7 +781,7 @@ export default function App() {
       const documentsConfig = dbConfig?.config ?? null;
       const session = sessionData.data?.session;
       const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-      const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+      const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY) as string | undefined;
       const t = (localStorage.getItem("jobsheet_theme") || "light") as ThemeMode;
       let logo = getLogoColors(t, "auto");
       logo = { ...logo, foreground: logo.background };

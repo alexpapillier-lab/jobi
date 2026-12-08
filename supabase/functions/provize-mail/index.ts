@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { escapeHtml } from "../_shared/html.ts";
 import { formatujCastku, formatujDatum } from "../_shared/penize.ts";
 import { resendFetch } from "../_shared/resend.ts";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 /**
  * E-mail se souhrnem vyúčtování provizí – to, co dřív posílal Apps Script nad
@@ -29,7 +30,7 @@ serve(async (req) => {
     const authHeader = req.headers.get("Authorization") ?? req.headers.get("authorization");
     if (!authHeader) return json({ error: "Unauthorized" }, 401);
 
-    const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
+    const userClient = createClient(supabaseUrl, verejnyKlic()!, { global: { headers: { Authorization: authHeader } } });
     const { data: userData } = await userClient.auth.getUser();
     if (!userData?.user) return json({ error: "Unauthorized" }, 401);
     const { data: jeRoot, error: eRoot } = await userClient.rpc("je_root_owner");
@@ -39,7 +40,7 @@ serve(async (req) => {
     const vyuctovaniId = Number(body.vyuctovaniId);
     if (!Number.isFinite(vyuctovaniId)) return json({ error: "Chybí vyuctovaniId." }, 400);
 
-    const svc = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const svc = createClient(supabaseUrl, tajnyKlic()!);
     const { data: v, error: eV } = await svc.from("provize_vyuctovani").select("id, service_id, oznaceni, pocet, soucet_zaklad, soucet_provize, created_at").eq("id", vyuctovaniId).maybeSingle();
     if (eV) throw new Error(eV.message);
     if (!v) return json({ error: "Vyúčtování neexistuje." }, 404);

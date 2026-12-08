@@ -44,7 +44,7 @@ si v každém běhu postaví vlastní stack v Dockeru:
    „E2E testovaci servis“ (`882beee7-…`, zkratka E2E) a všechno, s čím testy
    počítají (viz níž).
 3. `supabase functions serve` – edge funkce z repozitáře.
-4. `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` z `supabase status`; hesla
+4. `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` z `supabase status`; hesla
    účtů se generují při každém běhu (`openssl rand`).
 
 Job nemá žádné produkční secrets. Každý běh má vlastní databázi, takže si
@@ -64,7 +64,7 @@ psql "$(supabase status -o env | sed -n 's/^DB_URL="\(.*\)"/\1/p')" -v ON_ERROR_
   -v heslo_majitel="$E2E_PASSWORD" -v heslo_technik="$E2E_PASSWORD_TECHNIK" -f e2e/seed-lokalni.sql
 echo "ROOT_OWNER_ID=$(psql "$(supabase status -o env | sed -n 's/^DB_URL="\(.*\)"/\1/p')" -At -c 'select public.root_owner_id()')" > /tmp/funkce.env
 supabase functions serve --no-verify-jwt --env-file /tmp/funkce.env &
-eval "$(supabase status -o env | sed -n 's/^API_URL=/export VITE_SUPABASE_URL=/p; s/^ANON_KEY=/export VITE_SUPABASE_ANON_KEY=/p')"
+eval "$(supabase status -o env | sed -n 's/^API_URL=/export VITE_SUPABASE_URL=/p; s/^PUBLISHABLE_KEY=/export VITE_SUPABASE_PUBLISHABLE_KEY=/p')"
 export VITE_ROOT_OWNER_ID="$(psql "$(supabase status -o env | sed -n 's/^DB_URL="\(.*\)"/\1/p')" -At -c 'select public.root_owner_id()')"
 npm run test:e2e
 ```

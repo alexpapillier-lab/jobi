@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { resendFetch } from "../_shared/resend.ts";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 /**
  * Hlášení chyby z aplikace.
@@ -31,7 +32,7 @@ serve(async (req) => {
     const authHeader = req.headers.get("Authorization") ?? req.headers.get("authorization");
     if (!authHeader) return json({ error: "Nepřihlášeno." }, 401);
 
-    const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    const userClient = createClient(supabaseUrl, verejnyKlic()!, {
       global: { headers: { Authorization: authHeader } },
     });
     const { data: { user } } = await userClient.auth.getUser();
@@ -44,7 +45,7 @@ serve(async (req) => {
     const appVersion = String(body.appVersion ?? "").slice(0, 40) || null;
     const platform = String(body.platform ?? "").slice(0, 40) || null;
 
-    const svc = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const svc = createClient(supabaseUrl, tajnyKlic()!);
 
     // Limit se počítá i pro požadavky, které skončí chybou – jinak by šlo
     // posílat nesmysly donekonečna.

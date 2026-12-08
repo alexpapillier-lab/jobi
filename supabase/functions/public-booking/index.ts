@@ -4,6 +4,7 @@ import { otiskKlienta } from "../_shared/limity.ts";
 import { mailServisuHtml, mailZakaznikoviHtml, predmetServisu, predmetZakaznikovi, type RezervaceMail } from "../_shared/bookingMail.ts";
 import { resendFetch } from "../_shared/resend.ts";
 import { zamceniServisu } from "../_shared/pristup.ts";
+import { tajnyKlic } from "../_shared/klice.ts";
 
 /**
  * Online rezervace z webu servisu.
@@ -484,7 +485,7 @@ function embedSkript(slug: string): string {
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const url = new URL(req.url);
-  const svc = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const svc = createClient(Deno.env.get("SUPABASE_URL")!, tajnyKlic()!);
 
   if (req.method === "GET") {
     const slug = (url.searchParams.get("service")?.trim().toLowerCase() ?? "").slice(0, 80);

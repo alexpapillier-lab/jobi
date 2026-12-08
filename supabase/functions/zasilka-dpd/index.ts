@@ -40,6 +40,7 @@ import {
   type RezimDpd,
   type VariantaDpd,
 } from "../_shared/dpd.ts";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -321,7 +322,7 @@ async function zrusit(svc: Svc, uid: string, shipmentId: string, rucne = false) 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const svc: Svc = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const svc: Svc = createClient(supabaseUrl, tajnyKlic()!);
   try {
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
 
@@ -333,7 +334,7 @@ serve(async (req) => {
 
     const authHeader = req.headers.get("Authorization") ?? req.headers.get("authorization");
     if (!authHeader) return json({ error: "Unauthorized" }, 401);
-    const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
+    const userClient = createClient(supabaseUrl, verejnyKlic()!, { global: { headers: { Authorization: authHeader } } });
     const shipmentId = String(body.shipmentId ?? "");
     if (!shipmentId) return json({ error: "Chybí zásilka." }, 400);
     const { data: smi, error: chybaSmi } = await userClient.rpc("zasilka_dpd_smi", { p_shipment_id: shipmentId });

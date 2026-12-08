@@ -12,6 +12,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { odpovezDav, prihlaseni, vizitky, type KartaZakaznika, type Vizitka } from "../_shared/kontakty.ts";
+import { tajnyKlic } from "../_shared/klice.ts";
 
 /* Telefon při synchronizaci pošle několik požadavků po sobě – data stačí
    načíst jednou za chvíli (na přístup, v rámci jedné instance funkce). */
@@ -36,7 +37,7 @@ serve(async (req) => {
   const klic = `${p.login}:${p.heslo}`;
   let zaznam = cache.get(klic);
   if (!zaznam || Date.now() - zaznam.at > CACHE_MS) {
-    const svc = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const svc = createClient(Deno.env.get("SUPABASE_URL")!, tajnyKlic()!);
     const { data, error } = await svc.rpc("kontakty_karty", { p_login: p.login, p_heslo: p.heslo });
     if (error) {
       console.error("[kontakty]", error.message);

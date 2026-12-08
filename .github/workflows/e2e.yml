@@ -83,8 +83,10 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           # Pevná verze: „latest“ se hledá přes GitHub API a to má limit
-          # (viz nasazeni-funkci.yml). S touhle verzí je sada ověřená.
-          version: 2.75.0
+          # (viz nasazeni-funkci.yml). Od 2.119 vkládá `functions serve` do
+          # funkcí i nové klíče (SUPABASE_PUBLISHABLE_KEYS / SUPABASE_SECRET_KEYS)
+          # jako produkce – 2.75 jen staré anon/service_role.
+          version: 2.122.1
 
       - name: Lokální Supabase (migrace)
         run: |
@@ -101,13 +103,19 @@ jobs:
           supabase status -o env > /tmp/supabase.env
           set -a; . /tmp/supabase.env; set +a
           echo "::add-mask::$SERVICE_ROLE_KEY"
+          echo "::add-mask::$SECRET_KEY"
+          # Aplikace jede na novém publishable klíči jako produkce po přechodu.
+          if [ -z "${PUBLISHABLE_KEY:-}" ]; then
+            echo "::error::supabase status nevrátil PUBLISHABLE_KEY – CLI nemá nové klíče."
+            exit 1
+          fi
           heslo_majitel="$(openssl rand -base64 24)"
           heslo_technik="$(openssl rand -base64 24)"
           echo "::add-mask::$heslo_majitel"
           echo "::add-mask::$heslo_technik"
           {
             echo "VITE_SUPABASE_URL=$API_URL"
-            echo "VITE_SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "VITE_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY"
             echo "DB_URL=$DB_URL"
             echo "E2E_PASSWORD=$heslo_majitel"
             echo "E2E_PASSWORD_TECHNIK=$heslo_technik"
@@ -158,6 +166,18 @@ jobs:
           else
             npm run test:e2e
           fi
+
+      - name: Edge funkce jely na nových klíčích
+        if: success() || failure()
+        run: |
+          # _shared/klice.ts zapíše „[klice] legacy“, když funkce nedostala
+          # nový klíč a sáhla po starém anon/service_role. Po vypnutí starých
+          # klíčů v produkci by takové volání selhalo.
+          if grep -E '\[klice\] (legacy|chybí)' /tmp/funkce.log; then
+            echo "::error::Některá edge funkce použila starý JWT klíč (viz řádky výše)."
+            exit 1
+          fi
+          echo "Žádná funkce nesáhla po starém klíči."
 
       - name: Logy Supabase
         if: failure() || cancelled()

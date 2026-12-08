@@ -22,7 +22,7 @@ import { nactiEnv, overSlug, percentil } from "./spolecne.mjs";
 
 const env = nactiEnv();
 const BASE = `${env.VITE_SUPABASE_URL}/functions/v1`;
-const HLAVICKY = { apikey: env.VITE_SUPABASE_ANON_KEY };
+const HLAVICKY = { apikey: env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY };
 const SLUG = overSlug(process.argv[2] ?? "e2e-servis");
 
 const cekej = (ms) => new Promise((r) => setTimeout(r, ms));

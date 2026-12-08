@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { htmlFaktury, type Faktura } from "../_shared/fakturaJobi.ts";
 import { nactiFakturu, nazevSouboru, pdfZHtml, sestavEmail } from "../_shared/fakturaJobiOdeslani.ts";
 import { resendFetch } from "../_shared/resend.ts";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 /**
  * Faktury za předplatné jobi (majitel aplikace → servis).
@@ -36,7 +37,7 @@ serve(async (req) => {
     const url = Deno.env.get("SUPABASE_URL")!;
     const hlavicka = req.headers.get("Authorization") ?? req.headers.get("authorization");
     if (!hlavicka) return json({ error: "Chybí přihlášení" }, 401);
-    const uzivatel = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: hlavicka } } });
+    const uzivatel = createClient(url, verejnyKlic()!, { global: { headers: { Authorization: hlavicka } } });
     const { data: kdo } = await uzivatel.auth.getUser();
     if (!kdo?.user) return json({ error: "Nepřihlášený" }, 401);
     const { data: jeRoot } = await uzivatel.rpc("je_root_owner");
@@ -44,7 +45,7 @@ serve(async (req) => {
 
     const telo = await req.json().catch(() => ({})) as { action?: string; fakturaId?: string; email?: string; serviceId?: string; tarif?: string; pobocky?: number; sms?: number; rocne?: boolean; doplnky?: unknown };
     const akce = telo.action ?? "";
-    const svc = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const svc = createClient(url, tajnyKlic()!);
 
     // Servis si vybral tarif (konec zkušební doby): zapsat žádost pod jeho
     // přihlášením (oprávnění hlídá databáze) a dát vědět majiteli aplikace,

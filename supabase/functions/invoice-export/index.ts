@@ -13,6 +13,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { lzeExportovat, radkyProExport, sazbaIdokladu } from "../_shared/ucetnictvi.ts";
 import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -315,13 +316,13 @@ serve(async (req) => {
     if (!token) return json({ error: "Missing authorization header" }, 401);
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const anonKey = verejnyKlic()!;
     const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
     const { data: userRes, error: userErr } = await userClient.auth.getUser();
     if (userErr || !userRes?.user) return json({ error: "Unauthorized", detail: userErr?.message }, 401);
     const userId = userRes.user.id;
 
-    const svc: SupabaseClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const svc: SupabaseClient = createClient(supabaseUrl, tajnyKlic()!);
     const body = await req.json().catch(() => ({}));
     const { service_id, invoice_id, provider = "idoklad", action } = body as { service_id?: string; invoice_id?: string; provider?: string; action?: string };
     if (!service_id) return json({ error: "Chybí service_id" }, 400);

@@ -3,6 +3,7 @@ import { jeTestovaciZaznam } from "../_shared/testovaciUcty.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { podnetyZHlidace, type SelhaniKontroly } from "../_shared/hlidac.ts";
 import { resendFetch } from "../_shared/resend.ts";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 // Klient bez vygenerovaného schématu: ReturnType<typeof createClient> se
 // s ním v novějších typech supabase-js neshoduje a rpc pak vrací never).
@@ -55,7 +56,7 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const svc: Klient = createClient<any>(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const svc: Klient = createClient<any>(supabaseUrl, tajnyKlic()!);
 
   try {
     const body = await req.json().catch(() => ({} as Record<string, unknown>));
@@ -151,7 +152,7 @@ async function overitPristup(
 
   const authHeader = req.headers.get("Authorization") ?? req.headers.get("authorization");
   if (!authHeader) return false;
-  const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
+  const userClient = createClient(supabaseUrl, verejnyKlic()!, {
     global: { headers: { Authorization: authHeader } },
   });
   const { data: { user } } = await userClient.auth.getUser();

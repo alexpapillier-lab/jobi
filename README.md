@@ -31,7 +31,7 @@ npm run lint
 ## Konfigurace
 
 1. Zkopíruj `.env.example` do `.env`.
-2. Vyplň `VITE_SUPABASE_URL` a `VITE_SUPABASE_ANON_KEY` z Supabase Dashboardu (Project Settings → API).
+2. Vyplň `VITE_SUPABASE_URL` a `VITE_SUPABASE_PUBLISHABLE_KEY` (sb_publishable_…) z Supabase Dashboardu (Project Settings → API Keys). Starý `VITE_SUPABASE_ANON_KEY` funguje jen jako záloha, dokud jsou zapnuté legacy klíče.
 3. (Volitelně) Nastav `VITE_ROOT_OWNER_ID` – UUID uživatele z Auth, který má přístup ke všem servisům.
 
 Migrace databáze: `npm run db:migrate` resp. `npx supabase db push` (projekt musí být napojený přes `supabase link`). Pro zapnutí faktur viz **docs/FAKTURY_SETUP.md**.

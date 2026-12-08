@@ -18,6 +18,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { kandidatiUrl, parametryFormulare, podpisTwilioPlati } from "../_shared/twilioPodpis.ts";
 import { dorucenkaZParametru } from "../_shared/smsDorucenky.ts";
+import { tajnyKlic } from "../_shared/klice.ts";
 
 serve(async (req) => {
   if (req.method !== "POST") return new Response(null, { status: 204 });
@@ -51,7 +52,7 @@ serve(async (req) => {
     return new Response(null, { status: 204 });
   }
 
-  const svc = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+  const svc = createClient(Deno.env.get("SUPABASE_URL")!, tajnyKlic()!, {
     auth: { persistSession: false },
   });
   const { error } = await svc.rpc("sms_dorucenka", {

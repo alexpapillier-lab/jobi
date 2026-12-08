@@ -17,6 +17,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { overitPodpis, stripe, ADDONS, GRACE_DAYS, PLANS } from "../_shared/stripe.ts";
+import { tajnyKlic } from "../_shared/klice.ts";
 
 const corsHeaders = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, stripe-signature" };
 
@@ -231,7 +232,7 @@ serve(async (req) => {
     if (!ok) return json({ error: "Neplatný podpis." }, 400);
 
     const udalost = JSON.parse(payload) as { type: string; data: { object: Record<string, unknown> } };
-    const svc: SupabaseClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const svc: SupabaseClient = createClient(Deno.env.get("SUPABASE_URL")!, tajnyKlic()!);
 
     if (udalost.type.startsWith("customer.subscription.")) {
       const sub = await cerstvePredplatne(udalost.data.object as unknown as Subscription);

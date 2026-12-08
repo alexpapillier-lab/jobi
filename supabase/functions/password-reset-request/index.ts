@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { resendFetch } from "../_shared/resend.ts";
 import { mailObnovyHesla } from "../_shared/jobiMail.ts";
+import { tajnyKlic } from "../_shared/klice.ts";
 
 /** Stejná odpověď pro neexistující účet i pro překročený limit – nejde enumerovat. */
 const GENERIC_OK_MESSAGE =
@@ -49,7 +50,7 @@ serve(async (req) => {
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const serviceKey = tajnyKlic()!;
     const svc = createClient(supabaseUrl, serviceKey);
 
     const { data: userId, error: chybaUctu } = await svc.rpc("get_auth_user_id_by_email", { p_email: emailTrim });

@@ -3,6 +3,7 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
 import { zkontrolujWebhook } from "../_shared/webhook.ts";
 import { maOdeslat, maSmyslOpakovat, naplanujOpakovani, podpisWebhooku } from "../_shared/objednavky.ts";
 import { zamceniServisu } from "../_shared/pristup.ts";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 /**
  * Odesílání webhooků objednávek (order.converted, ticket.status_changed,
@@ -151,7 +152,7 @@ serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Podporováno je jen POST" }, 405);
 
   const url = Deno.env.get("SUPABASE_URL")!;
-  const svc = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const svc = createClient(url, tajnyKlic()!);
   const telo = await req.json().catch(() => ({})) as Record<string, unknown>;
 
   // ── cron ──────────────────────────────────────────────────────────────────
@@ -165,7 +166,7 @@ serve(async (req) => {
   // ── aplikace (přihlášený uživatel) ────────────────────────────────────────
   const hlavicka = req.headers.get("Authorization") ?? "";
   if (!hlavicka) return json({ error: "Chybí přihlášení" }, 401);
-  const uzivatel = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: hlavicka } } });
+  const uzivatel = createClient(url, verejnyKlic()!, { global: { headers: { Authorization: hlavicka } } });
   const { data: kdo } = await uzivatel.auth.getUser();
   if (!kdo?.user) return json({ error: "Nepřihlášený" }, 401);
 
