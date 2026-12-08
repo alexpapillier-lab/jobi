@@ -5,7 +5,7 @@ import { join } from "node:path";
 /**
  * Hlídá designové tokeny.
  *
- * Vzniklo po auditu UI (docs/AUDIT_UI_2026-09.md), kde vyšlo najevo, že
+ * Vzniklo po auditu UI (jobi-interni:docs/AUDIT_UI_2026-09.md), kde vyšlo najevo, že
  * syté stavové barvy mají na světlém pozadí kontrast kolem 2–3,5:1, tedy
  * pod hranicí čitelnosti. Textové varianty proto musí projít WCAG AA.
  *

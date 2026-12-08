@@ -33,7 +33,7 @@ dělá individuálně) a zůstává jen věta „napište nám“.
 ověřit, protože jde o nejrychlejší výhru:
 
 1. **Tarify a doplňky.** Text tvrdí „Od tarifu Business jde faktura odeslat do iDokladu
-   nebo Fakturoidu“ a „Veřejné API (tarif Enterprise)“. Podle `docs/TARIFY_DOPLNKY.md`
+   nebo Fakturoidu“ a „Veřejné API (tarif Enterprise)“. Podle `jobi-interni:docs/TARIFY_DOPLNKY.md`
    (12/2026) má Starter účetní integraci a Jobi Web jako doplněk, Business má API
    jako doplněk a Jobi Web je samostatný nárok. Nápověda o Jobi Webu nemá ani slovo.
 2. **Cesty v Nastavení si odporují.** Pro API tokeny uvádí jednou „Nastavení → Firma →
@@ -281,7 +281,7 @@ přímo v aplikaci.
 - **Zkušební období**: 30 dní, co v něm je a co ne.
 - **Tarify a co obsahují**: tabulka generovaná z jednoho zdroje, nikdy ručně.
 - **Doplňky**: SMS balíčky, pobočka, Jobi Web, účetní integrace, API.
-- **Změna tarifu a co se stane s daty po přechodu na nižší tarif** (⚠ ověřit podle `TARIFY_VYNUCOVANI.md`, jen uživatelský pohled).
+- **Změna tarifu a co se stane s daty po přechodu na nižší tarif** (⚠ ověřit podle `jobi-interni:docs/TARIFY_VYNUCOVANI.md`, jen uživatelský pohled).
 - **Fakturace předplatného**: jen obecně. Automatizaci řeší jiná session; text doplním, až bude hotová.
 - *Průvodce:* `nastaveni-predplatne`.
 

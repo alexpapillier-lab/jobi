@@ -590,7 +590,7 @@ export async function odesliPresTwilio(
 // určuje JEN vazba v DB (sms_vazby), která vzniká první odchozí zprávou
 // servisu. Příchozí zprávy směruje sms_prijmi() v DB; bez vazby se zpráva
 // zadrží (Owner → SMS), nikdy se neodhaduje podle zákazníků či zakázek.
-// Pravidla a testy: docs/SMS_SDILENA_CISLA.md, supabase/tests/sms_smerovani.sql.
+// Pravidla a testy: jobi-interni:docs/SMS_SDILENA_CISLA.md, supabase/tests/sms_smerovani.sql.
 
 /** Hláška při kolizi – nesmí prozradit nic o jiném servisu ani zákazníkovi. */
 export const HLASKA_KOLIZE =

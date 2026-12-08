@@ -4,7 +4,7 @@
 # =====================================================================
 #
 # Pořadí v Jobi je: migrace → STAGING → kouřová zkouška → produkce
-# (docs/STAGING.md, docs/MIGRATIONS_SAFETY.md). Tenhle skript dělá druhý
+# (jobi-interni:docs/STAGING.md, jobi-interni:docs/MIGRATIONS_SAFETY.md). Tenhle skript dělá druhý
 # a třetí krok.
 #
 # LINK CLI SE NEPŘEPÍNÁ. `supabase link` zapisuje ref do supabase/.temp/

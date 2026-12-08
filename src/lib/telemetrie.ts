@@ -1,5 +1,5 @@
 /**
- * Minimální provozní telemetrie pro majitele Jobi (docs/OWNER_2.md, kap. 9).
+ * Minimální provozní telemetrie pro majitele Jobi (jobi-interni:docs/OWNER_2.md, kap. 9).
  *
  * Posílá se jen: poslední den, kdy měl člen servis otevřený (+ platforma a verze
  * aplikace), a kdy servis poprvé splnil krok „První kroky“. Žádné kliky, stránky,

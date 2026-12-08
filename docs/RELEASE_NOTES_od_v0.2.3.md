@@ -30,7 +30,7 @@ Souhrn změn oproti **v0.2.3** – zahrnuje **commity na `main` po tagu v0.2.3**
 
 ### Dokumentace
 
-- **`docs/SMS_TWILIO_SECRETS.md`** – doplnění k sdíleným číslům / poolu a provozu.
+- **`jobi-interni:docs/SMS_TWILIO_SECRETS.md`** – doplnění k sdíleným číslům / poolu a provozu.
 
 ---
 

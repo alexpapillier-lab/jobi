@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
  * Nadpis stránky s podtitulkem a volitelnými akcemi vpravo.
  *
  * Sjednocuje tři různé způsoby, jak se dosud psal nadpis obrazovky
- * (viz docs/AUDIT_UI_2026-09.md, 7.5).
+ * (viz jobi-interni:docs/AUDIT_UI_2026-09.md, 7.5).
  */
 export function PageHeader({
   title,

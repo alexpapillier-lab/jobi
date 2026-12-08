@@ -1,7 +1,7 @@
 /**
  * Ikony aplikace.
  *
- * Vzniklo po auditu UI (docs/AUDIT_UI_2026-09.md), který našel emoji použitá
+ * Vzniklo po auditu UI (jobi-interni:docs/AUDIT_UI_2026-09.md), který našel emoji použitá
  * jako ikony rozhraní. Emoji vykresluje každý systém po svém – na Windows
  * vypadají jinak než na macOS, jsou barevná tam, kde má být jednobarevná
  * ikona, a nedají se obarvit podle motivu. Po vydání Windows verze to
@@ -166,7 +166,7 @@ export function DragIcon({ size = 16, color = "currentColor" }: IconProps) {
   );
 }
 
-/* --- Doplněno při dokončení migrace emoji → ikony (docs/AUDIT_UI_2026-09.md, 7.2). --- */
+/* --- Doplněno při dokončení migrace emoji → ikony (jobi-interni:docs/AUDIT_UI_2026-09.md, 7.2). --- */
 
 /** Telefon – nahrazuje 📞 */
 export function PhoneIcon(p: IconProps) {

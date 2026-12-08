@@ -87,7 +87,7 @@ export function TicketCardList({ ticket: t, meta, onClick, statusPicker, printBu
         {/*
           Cena je barvou textu, ne stavu. Dřív používala barvu stavu (bg),
           jenže stavové barvy mají na světlém pozadí kontrast jen 2,1–3,5:1
-          – měřeno v docs/AUDIT_UI_2026-09.md. Na tečku u stavu stačí,
+          – měřeno v jobi-interni:docs/AUDIT_UI_2026-09.md. Na tečku u stavu stačí,
           na částku ne. Navíc cena se stavem nesouvisí.
         */}
         {finalPrice > 0 && (

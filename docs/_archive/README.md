@@ -11,4 +11,4 @@ Tyto soubory byly přesunuty sem v únoru 2026 jako zastaralé nebo historické.
 | RELEASE_READY_AUDIT.md | Audit před prvním releasem – historický |
 | BACKUP_STAV.md | Snapshot stavu zálohy z 16. 2. 2026 |
 
-Aktuální audit viz `docs/AUDIT_PROJEKT_2026-02.md`.
+Aktuální audit viz `jobi-interni:docs/AUDIT_PROJEKT_2026-02.md`.

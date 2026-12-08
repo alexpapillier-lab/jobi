@@ -246,6 +246,6 @@ Schéma je jen část. Aby z obnovené databáze vzniklo funkční Jobi:
 
 ## Související
 
-- `docs/MIGRATIONS_SAFETY.md` — pravidla pro psaní migrací
-- `docs/ZALOHY_DATABAZE.md` a `docs/HLIDAC_PROVOZU.md` — zálohování a hlídání provozu
+- `jobi-interni:docs/MIGRATIONS_SAFETY.md` — pravidla pro psaní migrací
+- `jobi-interni:docs/ZALOHY_DATABAZE.md` a `jobi-interni:docs/HLIDAC_PROVOZU.md` — zálohování a hlídání provozu
 - `scripts/rls-probe.sql` — sonda na oprávnění po změně politik

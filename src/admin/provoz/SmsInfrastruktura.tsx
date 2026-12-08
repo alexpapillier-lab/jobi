@@ -148,7 +148,7 @@ export function SmsInfrastruktura({ cesta, nazvy }: { cesta: Cesta; nazvy: Map<s
 
       {d && (
         <>
-          <div className="ow-sec"><h2>Čísla a obsazenost</h2><span>čísla se nekupují automaticky – další přidáš ručně (docs/SMS_SDILENA_CISLA.md)</span></div>
+          <div className="ow-sec"><h2>Čísla a obsazenost</h2><span>čísla se nekupují automaticky – další přidáš ručně (jobi-interni:docs/SMS_SDILENA_CISLA.md)</span></div>
           <div className="ow-box">
             <div className="ow-box-pata" style={{ flexWrap: "wrap", borderTop: 0 }}>
               <label className="ow-dim">Kapacita čísla <input className="ow-input" style={{ width: 70 }} type="number" min={1} value={nastaveni?.kapacita ?? d.nastaveni.kapacita} onChange={(e) => setNastaveni({ kapacita: e.target.value, pct: nastaveni?.pct ?? String(d.nastaveni.upozorneni_pct) })} /> servisů</label>
