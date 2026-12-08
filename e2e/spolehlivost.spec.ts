@@ -32,22 +32,20 @@ async function otevriDetail(page: import("@playwright/test").Page) {
 
 /** Kolik řádků v otevřené sekci má název testovacího zařízení. */
 async function pocetTestovacichZarizeni(page: import("@playwright/test").Page): Promise<number> {
-  const pole = page.locator('input[aria-label="Zařízení"]');
-  const n = await pole.count();
-  let nalezeno = 0;
-  for (let i = 0; i < n; i++) if ((await pole.nth(i).inputValue()) === nahradni) nalezeno += 1;
-  return nalezeno;
+  return page.locator(`[data-testid="nahradni-zarizeni"][data-nazev="${nahradni}"]`).count();
 }
 
-/** Otevřená sekce Nastavení → Náhradní zařízení: smaže řádky z minulých běhů. */
+/** Otevřená sekce Nastavení → Náhradní zařízení: smaže řádky z minulých běhů
+ *  (seznam je jen ke čtení, mazání je v detailu zařízení). */
 async function smazTestovaciZarizeni(page: import("@playwright/test").Page) {
   // Bez tohohle by se počítalo v seznamu, který se teprve načítá – a úklid
   // by „prošel" nad prázdnou stránkou.
   await expect(page.locator('[data-config-nacteno="1"]')).toBeVisible({ timeout: 20_000 });
-  const pole = page.locator('input[aria-label="Zařízení"]');
-  for (let i = (await pole.count()) - 1; i >= 0; i--) {
-    if ((await pole.nth(i).inputValue()) !== nahradni) continue;
-    await pole.nth(i).locator("xpath=following-sibling::button[normalize-space()='Smazat']").click();
+  const radky = page.locator(`[data-testid="nahradni-zarizeni"][data-nazev="${nahradni}"]`);
+  for (let i = (await radky.count()) - 1; i >= 0; i--) {
+    await radky.nth(i).click();
+    await page.getByTestId("nahradni-detail").getByRole("button", { name: "Smazat zařízení" }).click();
+    await expect(page.getByTestId("nahradni-detail")).toHaveCount(0);
     await page.waitForTimeout(800);
   }
   await expect.poll(() => pocetTestovacichZarizeni(page), { timeout: 20_000 }).toBe(0);

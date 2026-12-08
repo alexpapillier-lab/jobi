@@ -18,6 +18,7 @@ import { SpotrebaPanel } from "./SpotrebaPanel";
 import { SmsPoolPanel } from "./SmsPoolPanel";
 import { PrepravaDpdPanel } from "./PrepravaDpdPanel";
 import { formatInviteEmailReason } from "../../utils/errorNormalizer";
+import { zkopirovat } from "../../lib/schranka";
 
 type ServiceItem = { service_id: string; service_name: string; role: string; active?: boolean; member_count?: number };
 
@@ -314,9 +315,8 @@ export function OwnerSettings({ services, refreshServices, setActiveServiceId, j
 
   const copyServiceId = () => {
     if (!selectedService?.service_id) return;
-    navigator.clipboard.writeText(selectedService.service_id).then(
-      () => showToast("ID zkopírováno do schránky", "success"),
-      () => showToast("Kopírování se nezdařilo", "error")
+    void zkopirovat(selectedService.service_id).then((ok) =>
+      ok ? showToast("ID zkopírováno do schránky", "success") : showToast("Kopírování se nezdařilo", "error")
     );
   };
 

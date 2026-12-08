@@ -56,6 +56,15 @@ import { GdprAnonymizaceSection } from "./Settings/GdprAnonymizaceSection";
 import { useIsRootOwner } from "../hooks/useIsRootOwner";
 import { isDesktop, otevriVProhlizeci } from "../lib/platform";
 import { showToast } from "../components/Toast";
+
+/**
+ * Kopírování údajů pro podporu (ID uživatele, servisu, verze, relace).
+ * Schránka může zápis odmítnout (bez oprávnění, nezaměřené okno) – bez
+ * ošetření to byla neošetřená výjimka (E2E průzkumník, run 48057457676).
+ */
+function kopirovat(text: string): void {
+  void zkopirovat(text).then((ok) => showToast(ok ? "Zkopírováno" : "Kopírování se nepovedlo", ok ? "success" : "error"));
+}
 import { getSessionId } from "../lib/errorLog";
 import { reportError } from "../lib/reportError";
 import { areSoundsEnabled, setSoundsEnabled } from "../lib/sounds";
@@ -69,6 +78,7 @@ import type { OborKlic } from "../../supabase/functions/_shared/obory";
 import { zkontrolujFiremniUdaje, type SekceFirmy } from "./Settings/povinnaPoleFirmy";
 import { ThemeLogo } from "../components/ThemeLogo";
 import { getVersion } from "@tauri-apps/api/app";
+import { zkopirovat } from "../lib/schranka";
 import { useAppUpdate } from "../context/AppUpdateContext";
 import { useAuth } from "../auth/AuthProvider";
 import { zrusitVsechnoPoradi } from "../lib/poradiZakazek";
@@ -3023,7 +3033,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
             <div style={{ display: "flex", flexDirection: "column", gap: 8, fontFamily: "ui-monospace, monospace", fontSize: "var(--text-sm)" }}>
               <div
                 title="Kliknutím zkopírovat"
-                onClick={() => session?.user?.id && navigator.clipboard.writeText(session.user.id)}
+                onClick={() => session?.user?.id && kopirovat(session.user.id)}
                 style={{
                   padding: "8px 12px",
                   borderRadius: 8,
@@ -3039,7 +3049,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
               </div>
               <div
                 title="Kliknutím zkopírovat"
-                onClick={() => activeServiceId && navigator.clipboard.writeText(activeServiceId)}
+                onClick={() => activeServiceId && kopirovat(activeServiceId)}
                 style={{
                   padding: "8px 12px",
                   borderRadius: 8,
@@ -3055,7 +3065,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
               </div>
               <div
                 title="Kliknutím zkopírovat"
-                onClick={() => navigator.clipboard.writeText(appVersion)}
+                onClick={() => kopirovat(appVersion)}
                 style={{
                   padding: "8px 12px",
                   borderRadius: 8,
@@ -3078,7 +3088,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
               */}
               <div
                 title="Kliknutím zkopírovat. Uveďte při hlášení problému."
-                onClick={() => navigator.clipboard.writeText(getSessionId())}
+                onClick={() => kopirovat(getSessionId())}
                 style={{
                   marginTop: "var(--space-2)",
                   fontFamily: "ui-monospace, monospace",

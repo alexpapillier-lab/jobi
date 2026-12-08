@@ -36,6 +36,7 @@ import {
   NAZEV_REZIMU, NAZEV_ZDROJE, delkaVztahu, maIndividualniCenu, nazevModulu, posledniAktivita, stavIntegraci, stavNaroku, type NarokRadek,
 } from "../servis/model";
 import type { Ton } from "../prehled";
+import { zkopirovat } from "../../lib/schranka";
 
 type ServisProPanel = { service_id: string; service_name: string; role: string; active?: boolean; member_count?: number };
 
@@ -76,7 +77,7 @@ export function DetailServisu({ id, zalozka, souhrn, data, servisy, obnov, cesta
   }
 
   const kopiruj = async () => {
-    try { await navigator.clipboard.writeText(id); setZkopirovano(true); window.setTimeout(() => setZkopirovano(false), 1600); } catch { /* ID je vidět a dá se označit */ }
+    try { if (!(await zkopirovat(id))) throw new Error("Zápis do schránky se nepovedl"); setZkopirovano(true); window.setTimeout(() => setZkopirovano(false), 1600); } catch { /* ID je vidět a dá se označit */ }
   };
   const potrebujePlatbu = souhrn.platbaOverit || souhrn.platba === "po_splatnosti" || souhrn.platba === "splatne";
   const bezTarifu = souhrn.obchod === "zkusebni" || souhrn.obchod === "bez_tarifu";
