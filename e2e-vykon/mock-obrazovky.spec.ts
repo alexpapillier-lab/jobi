@@ -1,4 +1,4 @@
-import { test } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import { pripojBackend, vytvorData, type Statistika } from "./mock/backend";
 
 /**
@@ -10,13 +10,17 @@ import { pripojBackend, vytvorData, type Statistika } from "./mock/backend";
  */
 const VELIKOSTI = (process.env.VYKON_VELIKOSTI ?? "10000").split(",").map(Number);
 const CPU = Number(process.env.VYKON_CPU ?? 1);
-const OBRAZOVKY = ["customers", "inventory", "invoices", "calendar", "statistics", "dnes", "orders"];
+const OBRAZOVKY = (process.env.VYKON_OBRAZOVKY ?? "customers,inventory,invoices,calendar,statistics,dnes,orders").split(",");
 
 for (const n of VELIKOSTI) {
   test(`obrazovky – ${n} zakázek`, async ({ page, context }) => {
     const cdp = await context.newCDPSession(page);
     if (CPU > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: CPU });
     const stat: Statistika = { dotazu: 0, bajtu: 0, podleCesty: new Map(), osa: [] };
+    // Stránka Dnes je v navigaci jen se zapnutou předvolbou.
+    await page.addInitScript(() => {
+      localStorage.setItem("jobsheet_ui_settings_v1", JSON.stringify({ app: { dnesVNavigaci: true } }));
+    });
     await pripojBackend(page, vytvorData(n), stat);
     await page.goto("/");
     await page.locator('input[type="email"]').first().fill("vykon@jobi.test");
@@ -33,6 +37,14 @@ for (const n of VELIKOSTI) {
       }
       console.log("  bez klidu po 15 s, poslední dotazy:", stat.osa!.slice(-3).map((d) => d.co).join(" | "));
     };
+    // Než se měří obrazovky, musí být seznam zakázek celý (u 100k trvá déle než klid).
+    await expect.poll(() => page.evaluate(() => {
+      for (const el of document.querySelectorAll("button")) {
+        const m = (el.textContent ?? "").trim().match(/^Vše\s*(\d+)$/);
+        if (m) return Number(m[1]);
+      }
+      return 0;
+    }), { timeout: 300_000, intervals: [500] }).toBe(n);
     await klid();
     const vysledky: Record<string, { ms: number; dotazu: number; kB: number }> = {};
     for (const o of OBRAZOVKY) {
