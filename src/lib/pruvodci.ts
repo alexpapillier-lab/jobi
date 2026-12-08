@@ -535,7 +535,7 @@ export const PRUVODCI: Pruvodce[] = [
     kroky: [
       { ...ns("orders", "orders_nahradni"), title: "K čemu to je", description: "Seznam telefonů a zařízení, které půjčujete zákazníkům na dobu opravy. V zakázce se vybere ze seznamu a je vidět, u koho právě je.", selector: sel("settings-sub-orders_nahradni"), icon: "settings" },
       { ...ns("orders", "orders_nahradni"), title: "Vyplňte zařízení", description: "Název (třeba „iPhone SE, černý“), sériové číslo nebo IMEI, příslušenství a kauci. S pobočkami vyberte, kde zařízení fyzicky je.", selector: sel("settings-nahradni-nove"), icon: "settings" },
-      { ...ns("orders", "orders_nahradni"), title: "Klikněte na Přidat", description: "Zařízení se uloží do seznamu; údaje v řádku přepíšete přímo, Smazat ho odebere.", selector: sel("settings-nahradni-pridat"), icon: "settings" },
+      { ...ns("orders", "orders_nahradni"), title: "Klikněte na Přidat", description: "Zařízení se uloží do seznamu. Klikem na něj otevřete detail: úpravy, stav, historie zápůjček a smazání.", selector: sel("settings-nahradni-pridat"), icon: "settings" },
       { ...ns("orders", "orders_nahradni"), title: "Hotovo", description: "V detailu zakázky v kartě Náhradní zařízení vyberete zařízení ze seznamu a vyplní se formulář zápůjčky.", selector: sel("settings-nahradni-prvni"), icon: "settings" },
     ],
   },

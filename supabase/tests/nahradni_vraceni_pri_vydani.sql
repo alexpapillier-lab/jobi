@@ -167,3 +167,50 @@ update public.tickets
 select testy.rovno((select loaner ->> 'vraceno' from public.tickets where id = 'b1000000-0000-0000-0000-0000000000a1'),
   null::text, '5 ruční změna zápůjčky ve stejném zápisu se nepřepíše');
 rollback;
+
+-- ════════════════════════════════════════════════════════════════════════
+-- 6. Kdo převzal zpět (migrace 20261228094000): auth.uid() + přezdívka
+-- ════════════════════════════════════════════════════════════════════════
+begin;
+select testy.vraceni_servis(true);
+insert into public.profiles (id, nickname) values ('00000000-0000-0000-0000-0000000000b2', ' Technik Tonda ')
+on conflict (id) do update set nickname = excluded.nickname;
+-- Zápůjčka už nese, kdo ji půjčil – to se nesmí ztratit.
+update public.tickets set loaner = loaner || '{"pujcil": "00000000-0000-0000-0000-0000000000b1", "pujcilJmeno": "Majitel"}'::jsonb
+ where id = 'b1000000-0000-0000-0000-0000000000a1';
+set local role authenticated;
+select testy.vraceni_jako('00000000-0000-0000-0000-0000000000b2');
+select testy.projde($$select public.change_ticket_status('b1000000-0000-0000-0000-0000000000a1', 'completed')$$, '6 technik zakázku vydá');
+select testy.projde($$select public.change_ticket_status('b1000000-0000-0000-0000-0000000000a2', 'completed')$$, '6 vydání zakázky s vráceným zařízením');
+reset role;
+select testy.rovno((select loaner ->> 'prevzal' from public.tickets where id = 'b1000000-0000-0000-0000-0000000000a1'),
+  '00000000-0000-0000-0000-0000000000b2', '6 prevzal = kdo vydal');
+select testy.rovno((select loaner ->> 'prevzalJmeno' from public.tickets where id = 'b1000000-0000-0000-0000-0000000000a1'),
+  'Technik Tonda', '6 prevzalJmeno = přezdívka z profilu (oříznutá)');
+select testy.rovno((select loaner ->> 'pujcil' from public.tickets where id = 'b1000000-0000-0000-0000-0000000000a1'),
+  '00000000-0000-0000-0000-0000000000b1', '6 kdo půjčil zůstane');
+select testy.rovno((select loaner ? 'prevzal' from public.tickets where id = 'b1000000-0000-0000-0000-0000000000a2'),
+  false, '6 ručně vrácené zařízení se nepřepíše ani o převzetí');
+rollback;
+
+-- Uživatel bez přezdívky: prevzal ano, prevzalJmeno ne.
+begin;
+select testy.vraceni_servis(true);
+update public.profiles set nickname = null where id = '00000000-0000-0000-0000-0000000000b1';
+set local role authenticated;
+select testy.vraceni_jako('00000000-0000-0000-0000-0000000000b1');
+select testy.projde($$select public.change_ticket_status('b1000000-0000-0000-0000-0000000000a1', 'completed')$$, '6b majitel zakázku vydá');
+reset role;
+select testy.rovno((select loaner ->> 'prevzal' from public.tickets where id = 'b1000000-0000-0000-0000-0000000000a1'),
+  '00000000-0000-0000-0000-0000000000b1', '6b prevzal bez přezdívky');
+select testy.rovno((select loaner ? 'prevzalJmeno' from public.tickets where id = 'b1000000-0000-0000-0000-0000000000a1'),
+  false, '6b bez přezdívky se jméno nezapíše');
+rollback;
+
+-- Automatizace pod service_role (bez auth.uid()): jen datum, bez převzetí.
+begin;
+select testy.vraceni_servis(true);
+update public.tickets set status = 'completed' where id = 'b1000000-0000-0000-0000-0000000000a1';
+select testy.rovno((select loaner ->> 'vraceno' is not null and not (loaner ? 'prevzal') from public.tickets where id = 'b1000000-0000-0000-0000-0000000000a1'),
+  true, '6c bez přihlášeného uživatele jen datum vrácení');
+rollback;
