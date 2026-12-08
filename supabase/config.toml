@@ -527,3 +527,25 @@ verify_jwt = false
 # přihlášení, chrání to jednorázový token připomínky. Stránka je na appjobi.com/odhlaseni.
 [functions.email-odhlaseni]
 verify_jwt = false
+
+# Shoda s produkcí (8. 12. 2026): tyhle funkce běží na produkci s verify_jwt
+# = false, ale v config.toml chyběly – nasazení z větve by jim ověřování JWT
+# zapnulo. public-booking volají weby zákazníků bez klíče (Worker
+# api.appjobi.com/v1/booking); ostatní si přihlášení ověřují samy v kódu.
+[functions.public-booking]
+verify_jwt = false
+
+[functions.invite-delete]
+verify_jwt = false
+
+[functions.invite-info]
+verify_jwt = false
+
+[functions.invoice-send-email]
+verify_jwt = false
+
+[functions.statuses-init-defaults]
+verify_jwt = false
+
+[functions.team-invite-list]
+verify_jwt = false
