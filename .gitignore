@@ -90,3 +90,4 @@ dist-web-mock/
 migrace-zl-vystup/
 scripts/migrace-zl/node_modules/
 scripts/migrace-zl/package-lock.json
+dist-admin

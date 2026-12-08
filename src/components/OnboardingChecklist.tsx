@@ -5,6 +5,7 @@ import { CheckIcon, XIcon } from "./icons";
 import { demoStopa, smazatDemoData, vytvoritDemoData } from "../lib/demoData";
 import { showToast } from "./Toast";
 import { isDesktop } from "../lib/platform";
+import { zaznamenejOnboarding } from "../lib/telemetrie";
 import { isJobiDocsRunning, JOBIDOCS_DOWNLOAD_URL } from "../lib/jobidocs";
 import { TABULKA_SABLON } from "../lib/sablonyDokumentuWeb";
 import { NAPOVEDA_WEB, onboardingKroky, pocetHotovych, vsePovinneHotovo as vsePovinneHotovoZ } from "../lib/onboardingKroky";
@@ -133,6 +134,11 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
       }),
     [config, ticketCount, ukazkovych, clenu, jobiDocsBezi, sablonyUlozene],
   );
+
+  // Kdy servis poprvé splnil krok – jen po načtení nastavení, ať se nehlásí stav „před načtením“.
+  useEffect(() => {
+    if (config) zaznamenejOnboarding(activeServiceId, kroky.filter((k) => k.hotovo).map((k) => k.id));
+  }, [activeServiceId, config, kroky]);
 
   const hotovych = pocetHotovych(kroky);
   const vsePovinneHotovo = vsePovinneHotovoZ(kroky);
