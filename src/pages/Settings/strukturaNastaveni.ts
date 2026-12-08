@@ -1,0 +1,416 @@
+/**
+ * Struktura Nastavení: skupiny, stránky, popisy a klíčová slova pro hledání.
+ *
+ * Proč je to zvlášť (a bez Reactu)
+ * --------------------------------
+ * Dřív to byl 150řádkový `useMemo` uprostřed Settings.tsx. Skupina „Zakázky“
+ * měla 18 stránek a míchala jednorázové věci (obory, typy zařízení),
+ * každodenní věci (slevy, hodinová práce) i věci, které nastavení nejsou
+ * (koš smazaných zakázek). Nové rozdělení je podle toho, na co se uživatel
+ * ptá („kde nastavím ceny?“, „jak se zákazník dozví…?“), a dá se otestovat
+ * bez vykreslení stránky (strukturaNastaveni.test.ts).
+ *
+ * Klíče stránek se NEMĚNÍ
+ * -----------------------
+ * Klíče (service_*, orders_*, appearance_*, about_*) už neodpovídají
+ * skupinám, ale vedou na ně hluboké odkazy: průvodci (lib/pruvodci.ts),
+ * události `jobsheet:navigate` ({ subsection }), toast aktualizace, kotvy
+ * `data-tour="settings-sub-…"` a nápověda u obrazovky (podle `data-section`).
+ * Proto se mění jen zařazení a popisky. Staré názvy skupin (orders, app,
+ * people…) se z volajících pořád posílají; stránka se dohledá podle klíče
+ * podsekce (`kategoriePodsekce`), skupina z odkazu se ignoruje.
+ */
+
+/** Nové skupiny v pořadí, jak jsou v navigaci. */
+export type NovaKategorie =
+  | "start"
+  | "company"
+  | "process"
+  | "devices"
+  | "prices"
+  | "customers"
+  | "extras"
+  | "team"
+  | "mine"
+  | "advanced";
+
+/** Staré skupiny – posílají je dosavadní odkazy (App.tsx, pruvodci.ts). Jen kvůli typům. */
+export type StaraKategorie = "orders" | "documents" | "communication" | "people" | "app" | "profile";
+
+export type SettingsCategory = NovaKategorie | StaraKategorie;
+
+export const PODSEKCE = [
+  "start_overview",
+  "service_basic", "service_contact", "service_billing", "service_subscription", "service_branches", "service_firmy",
+  "service_pokladna", "service_migrace", "service_gdpr", "service_sms", "service_team", "service_odmeny", "service_owner", "service_api",
+  "communication_automations", "communication_chat", "communication_report", "communication_kontakty",
+  "documents_sablony",
+  "orders_statuses", "orders_filters", "orders_required_fields", "orders_tisk_dokumentu", "orders_reklamace", "orders_deleted",
+  "orders_device_options", "orders_typy_zarizeni", "orders_obory", "orders_pripominky", "orders_handoff_options", "orders_prace",
+  "orders_kontrola", "orders_nahradni", "orders_rezervace", "orders_slevy", "orders_detail", "orders_zasilky", "orders_dni_ve_stavu",
+  "appearance_theme", "appearance_ui", "appearance_shortcuts", "appearance_modules",
+  "profile_me",
+  "about_app", "about_updates", "about_help",
+] as const;
+
+export type SettingsSubsection = (typeof PODSEKCE)[number];
+
+/**
+ * Pro koho nastavení platí.
+ * - `servis`: pro všechny v servisu (ukládá se k servisu),
+ * - `osobni`: jen pro přihlášeného uživatele (jeho účet / zařízení),
+ * - `smisene`: stránka má obojí – u jednotlivých karet je to napsané.
+ */
+export type Rozsah = "servis" | "osobni" | "smisene";
+
+/** Co rozhoduje o tom, jestli se stránka ukáže. Vyplňuje Settings.tsx z rolí a nároků. */
+export type Viditelnost = {
+  isAdmin: boolean;
+  isRootOwner: boolean;
+  canManageDocuments: boolean;
+  /** Má servis modul (nárok)? */
+  maModul(klic: string): boolean;
+  /** Má servis aspoň jeden z modulů Jobi Web a API? */
+  maApi: boolean;
+  desktop: boolean;
+};
+
+export type StrankaDef = {
+  key: SettingsSubsection;
+  label: string;
+  /** Jedna věta „k čemu to je“ – ukazuje se v hlavičce stránky. */
+  popis: string;
+  rozsah: Rozsah;
+  keywords: string[];
+  /** Kdy se stránka ukazuje. Bez podmínky vždy. */
+  vidi?: (v: Viditelnost) => boolean;
+  /** Číslo v navigaci (např. dostupná aktualizace). */
+  badge?: number;
+};
+
+export type SkupinaDef = {
+  category: NovaKategorie;
+  label: string;
+  /** Krátké vysvětlení skupiny (na stránce Začínáme a jako title v navigaci). */
+  popis: string;
+  /** Klíč ikony – SVG kreslí Settings.tsx (tady je čistý TS). */
+  ikona: NovaKategorie;
+  stranky: StrankaDef[];
+};
+
+const admin = (v: Viditelnost) => v.isAdmin;
+
+/**
+ * Celá struktura. Pořadí skupin i stránek je pořadí v navigaci.
+ *
+ * Pravidla, podle kterých se řadilo:
+ *  1. Začínáme je první – co je potřeba nastavit a co chybí.
+ *  2. Věci, které se nastaví jednou (firma, průběh zakázky, zařízení),
+ *     jsou nahoře; doplňky a osobní volby níž.
+ *  3. Co spolu souvisí, je vedle sebe: SMS, automatizace a připomínky
+ *     (všechno zprávy zákazníkovi); obory, typy zařízení a stavy zařízení;
+ *     online rezervace a Jobi Web a API.
+ *  4. „Moje aplikace“ platí jen pro přihlášeného – je to vidět už na názvu.
+ *  5. Pokročilé = věci na jedno použití nebo pro opatrné ruce (migrace,
+ *     anonymizace, koš, údaje pro podporu).
+ */
+export const SKUPINY: SkupinaDef[] = [
+  {
+    category: "start",
+    label: "Začínáme",
+    popis: "Co je potřeba nastavit a co ještě chybí.",
+    ikona: "start",
+    stranky: [
+      {
+        key: "start_overview",
+        label: "Přehled nastavení",
+        popis: "Kontrolní seznam toho podstatného: co máte hotové, co chybí a kam to doplnit.",
+        rozsah: "servis",
+        keywords: ["začínáme", "přehled", "první kroky", "co chybí", "kontrolní seznam", "checklist", "nastaveno", "hotovo", "průvodce"],
+      },
+    ],
+  },
+  {
+    category: "company",
+    label: "Firma",
+    popis: "Kdo jste: údaje na dokladech, kontakty, pobočky a předplatné.",
+    ikona: "company",
+    stranky: [
+      { key: "service_basic", label: "Údaje firmy", rozsah: "servis",
+        popis: "Název, IČO a adresa se tisknou v hlavičce dokladů a ze zkratky se skládá číslo zakázky.",
+        keywords: ["firma", "servis", "název", "ičo", "dič", "adresa", "zkratka", "jazyk", "předvolba", "základní údaje", "město", "psč"] },
+      { key: "service_contact", label: "Kontakty", rozsah: "servis",
+        popis: "Telefon, e-mail a bankovní účet, které zákazník uvidí na dokladech a v odkazu na stav zakázky.",
+        keywords: ["kontakt", "telefon", "e-mail", "email", "web", "banka", "bankovní účet", "číslo účtu", "iban", "swift"],
+        vidi: (v) => v.canManageDocuments },
+      { key: "service_firmy", label: "Firmy (více IČO)", rozsah: "servis",
+        popis: "Další firmy (IČO), na které můžete vystavovat doklady zakázek.",
+        keywords: ["firma", "firmy", "ičo", "více firem", "subjekt", "plátce dph", "limit", "dph", "faktura"], vidi: admin },
+      { key: "service_branches", label: "Pobočky", rozsah: "servis",
+        popis: "Provozovny servisu: adresa na doklady, zkratka do čísla zakázky a filtr v přehledech.",
+        keywords: ["pobočka", "pobočky", "provozovna", "adresa", "sklad", "zkratka", "více míst"],
+        vidi: (v) => v.isAdmin && v.maModul("branches") },
+      { key: "orders_zasilky", label: "Přesuny mezi pobočkami", rozsah: "servis",
+        popis: "Jak se zakázky a díly posílají mezi pobočkami a kdo je přebírá.",
+        keywords: ["zásilka", "zásilky", "přesun", "pobočka", "poslat", "odeslat", "převzít", "svoz", "sledovací číslo", "dopravce"],
+        vidi: (v) => v.isAdmin && v.maModul("branches") },
+      { key: "service_subscription", label: "Předplatné", rozsah: "servis",
+        popis: "Jaký máte tarif a moduly, do kdy běží zkušební období a kdy je další platba.",
+        keywords: ["předplatné", "platba", "tarif", "plán", "faktura za jobi", "zkušební období", "stripe", "karta"], vidi: admin },
+    ],
+  },
+  {
+    category: "process",
+    label: "Průběh zakázky",
+    popis: "Jak zakázka prochází servisem: příjem, stavy, kontrola, předání a doklady.",
+    ikona: "process",
+    stranky: [
+      { key: "orders_statuses", label: "Statusy zakázek", rozsah: "servis",
+        popis: "Stavy, kterými zakázka prochází (Přijato, V opravě, Hotovo…), jejich barvy a pořadí.",
+        keywords: ["status", "stav", "statusy", "stavy", "barvy", "finální", "pořadí", "hotovo", "přijato"] },
+      { key: "orders_required_fields", label: "Povinná pole a souhlasy", rozsah: "smisene",
+        popis: "Bez čeho nejde zakázku uložit a které souhlasy zákazníka se při příjmu nabídnou.",
+        keywords: ["telefon", "povinné", "povinný", "povinná pole", "pole", "validace", "telefon zákazníka", "souhlas", "souhlasy", "souhlas se SMS", "předvyplnit souhlasy", "předem zaškrtnout", "servisní SMS", "GDPR"] },
+      { key: "orders_handoff_options", label: "Převzetí a předání", rozsah: "servis",
+        popis: "Způsoby, jak zařízení přijímáte a vracíte (osobně, poštou, kurýrem).",
+        keywords: ["převzetí", "předání", "osobně", "pošta", "kurýr", "způsob"] },
+      { key: "orders_detail", label: "Detail zakázky", rozsah: "servis",
+        popis: "Které části detailu zakázky se ukazují – co nepoužíváte, schováte všem.",
+        keywords: ["detail", "sekce", "karty", "skrýt", "portál", "náhradní", "technik", "kontrola", "zobrazit"] },
+      { key: "orders_kontrola", label: "Kontrola po opravě", rozsah: "servis",
+        popis: "Co technik ověří před předáním; výsledek jde do protokolu.",
+        keywords: ["kontrola", "checklist", "kontrolní seznam", "test", "po opravě", "šablona", "protokol"] },
+      { key: "orders_dni_ve_stavu", label: "Dlouho ve stavu", rozsah: "servis",
+        popis: "Po kolika dnech dostane zapomenutá zakázka v seznamu červený štítek.",
+        keywords: ["dlouho", "dní ve stavu", "počet dní", "zapomenutá", "upozornění", "štítek", "dokončeno", "připraveno k vyzvednutí", "leží", "čeká"] },
+      { key: "orders_reklamace", label: "Reklamace a záruka", rozsah: "servis",
+        popis: "Výchozí záruka na opravu a jak se reklamace ukazují v seznamu zakázek.",
+        keywords: ["reklamace", "seznam", "aktivní", "vše", "záruka", "záruka na opravu", "záruční doba", "měsíců"] },
+      { key: "documents_sablony", label: "Šablony dokumentů", rozsah: "servis",
+        popis: "Vzhled zakázkového a záručního listu, faktury a protokolů – logo, texty, barvy.",
+        keywords: ["šablony", "šablona", "dokumenty", "editor", "logo", "razítko", "podpis", "značka", "barva", "písmo", "zakázkový list", "záruční list", "faktura", "protokol", "vzhled dokumentů", "jobidocs", "hlavičkový papír", "tisk"],
+        // Editor šablon ve webu; desktop má na šablony JobiDocs.
+        vidi: (v) => !v.desktop },
+      { key: "orders_tisk_dokumentu", label: "JobiDocs a automatický tisk", rozsah: "servis",
+        popis: "Kdy se doklady vytisknou samy (při příjmu, při změně stavu) a napojení na JobiDocs.",
+        keywords: ["tisk", "tiskárna", "jobidocs", "automaticky", "automatický tisk", "záruční list", "zakázkový list", "šablony", "dokumenty", "reklamační protokol", "přijetí reklamace", "vydání reklamace"] },
+    ],
+  },
+  {
+    category: "devices",
+    label: "Zařízení a obory",
+    popis: "Co opravujete: obory, typy zařízení s vlastními poli a jejich stav při příjmu.",
+    ikona: "devices",
+    stranky: [
+      { key: "orders_obory", label: "Obory a šablony", rozsah: "servis",
+        popis: "Obory, ve kterých servis pracuje; podle nich se nabídnou typy zařízení a výchozí pole.",
+        keywords: ["obor", "šablona", "přidat obor", "kola", "spotřebiče", "hodinky", "nářadí", "elektronika", "rozšířit služby"], vidi: admin },
+      { key: "orders_typy_zarizeni", label: "Typy zařízení a pole", rozsah: "servis",
+        popis: "Typy zařízení a vlastní pole, která se u nich vyplňují (číslo rámu, IMEI…).",
+        keywords: ["typ zařízení", "pole", "vlastní pole", "číslo rámu", "obor", "kolo", "spotřebič", "hodinky", "nářadí", "parametry"] },
+      { key: "orders_device_options", label: "Stav a příslušenství", rozsah: "servis",
+        popis: "Rychlé volby pro popis stavu zařízení a přineseného příslušenství při příjmu.",
+        keywords: ["zařízení", "příslušenství", "stav zařízení", "stavy zařízení", "kryt", "nabíječka", "poškození"] },
+    ],
+  },
+  {
+    category: "prices",
+    label: "Ceny",
+    popis: "DPH, hodinová sazba a slevy, které se v zakázce dají jedním klepnutím.",
+    ikona: "prices",
+    stranky: [
+      { key: "service_billing", label: "Fakturace a DPH", rozsah: "servis",
+        popis: "Jestli jste plátce DPH, výchozí sazba a zda ceny zadáváte s DPH.",
+        keywords: ["dph", "faktura", "fakturace", "sazba", "plátce", "ceny s dph", "veřejné api", "adresa api", "slug", "účetnictví"] },
+      { key: "orders_prace", label: "Hodinová práce", rozsah: "servis",
+        popis: "Výchozí sazba za hodinu a stopky, které měří čas technika na zakázce.",
+        keywords: ["hodinová", "sazba", "práce", "technik", "hodina", "kč/h", "hodinovka", "stopky", "čas"] },
+      { key: "orders_slevy", label: "Slevy", rozsah: "servis",
+        popis: "Slevy, které dáváte často – v zakázce se pak přidají jedním klepnutím.",
+        keywords: ["sleva", "slevy", "procenta", "%", "přednastavené", "rychlá sleva", "kč"] },
+    ],
+  },
+  {
+    category: "customers",
+    label: "Komunikace se zákazníkem",
+    popis: "Jak se zákazník dozví, co se se zakázkou děje: SMS, automatické zprávy, připomínky a rezervace.",
+    ikona: "customers",
+    stranky: [
+      { key: "service_sms", label: "SMS", rozsah: "servis",
+        popis: "Vlastní telefonní číslo servisu pro SMS a hovory se zákazníky.",
+        keywords: ["sms", "telefonní číslo", "zprávy", "přesměrování", "hovory", "šablona zprávy"], vidi: admin },
+      { key: "communication_automations", label: "Automatizace", rozsah: "servis",
+        popis: "Pravidla, která za vás pošlou SMS nebo e-mail, přepnou stav nebo připíšou poplatek.",
+        keywords: ["automatizace", "pravidla", "připomínka", "sms", "e-mail", "skladné", "recenze", "vyzvednutí", "automatická zpráva"], vidi: admin },
+      { key: "orders_pripominky", label: "Připomínky servisu", rozsah: "servis",
+        popis: "Pozvánka na pravidelný servis nebo prohlídku po nastaveném počtu měsíců.",
+        keywords: ["připomínka", "pravidelný servis", "příští servis", "prohlídka", "předsezónní", "odvápnění", "interval"] },
+      { key: "orders_rezervace", label: "Online rezervace", rozsah: "servis",
+        popis: "Formulář na váš web, kde si zákazník vybere termín; rezervace přistane v Kalendáři.",
+        keywords: ["rezervace", "objednání", "termín", "web", "formulář", "online", "objednávka termínu"] },
+    ],
+  },
+  {
+    category: "extras",
+    label: "Doplňkové služby",
+    popis: "Moduly navíc: pokladna, zápůjčky, web a API, reporty.",
+    ikona: "extras",
+    stranky: [
+      { key: "service_pokladna", label: "Pokladna", rozsah: "servis",
+        popis: "Platby hotově a kartou, pokladny poboček a denní uzávěrka.",
+        keywords: ["pokladna", "hotovost", "hotově", "platba", "kartou", "uzávěrka", "tržba", "výdaj", "příjem", "zaokrouhlení", "šuplík"], vidi: admin },
+      { key: "orders_nahradni", label: "Náhradní zařízení", rozsah: "servis",
+        popis: "Telefony a zařízení, které půjčujete zákazníkům na dobu opravy.",
+        keywords: ["náhradní", "zápůjčka", "půjčení", "zařízení", "kauce", "smlouva"] },
+      { key: "service_api", label: "Jobi Web a API", rozsah: "servis",
+        popis: "Ceník, sklad a formulář na váš web a napojení jiných systémů na data servisu.",
+        keywords: ["api", "jobi web", "formulář", "rezervace", "token", "webhook", "ceník", "sklad", "veřejné", "dokumentace", "openapi"],
+        vidi: (v) => v.maApi },
+      { key: "communication_report", label: "Report statistik", rozsah: "servis",
+        popis: "PDF se statistikami servisu, které jednou za týden nebo měsíc přijde e-mailem.",
+        keywords: ["report", "statistiky", "e-mail", "email", "pdf", "měsíční", "týdenní", "obrat", "zisk", "přehled", "zpráva", "souhrn"], vidi: admin },
+    ],
+  },
+  {
+    category: "team",
+    label: "Tým",
+    popis: "Kolegové, jejich oprávnění, odměny a chat.",
+    ikona: "team",
+    stranky: [
+      { key: "service_team", label: "Tým a oprávnění", rozsah: "servis",
+        popis: "Kdo v servisu pracuje, co smí a jak pozvat dalšího kolegu.",
+        keywords: ["tým", "přístupy", "oprávnění", "povolení", "pozvánka", "pozvat", "člen", "admin", "role", "odebrat", "kolega"], vidi: admin },
+      { key: "service_odmeny", label: "Odměny za opravy", rozsah: "servis",
+        popis: "Kolik tým dostane za opravy nabídnuté zákazníkovi navíc.",
+        keywords: ["odměny", "odměna", "prémie", "bonus", "provize", "zaměstnanec měsíce", "čištění", "sklo", "těsnění", "motivace", "žebříček"], vidi: admin },
+      { key: "communication_chat", label: "Chat týmu", rozsah: "servis",
+        popis: "Zprávy mezi lidmi v servisu bez opuštění aplikace.",
+        keywords: ["chat", "zprávy", "tým", "pobočka", "soukromá zpráva", "upozornění", "zvuk"], vidi: admin },
+    ],
+  },
+  {
+    category: "mine",
+    label: "Moje aplikace",
+    popis: "Jen pro vás: účet, vzhled a ovládání. Kolegů se to netýká.",
+    ikona: "mine",
+    stranky: [
+      { key: "profile_me", label: "Můj účet", rozsah: "osobni",
+        popis: "Jak vás vidí kolegové, přihlášení a zabezpečení a přidání dalšího servisu.",
+        keywords: ["účet", "profil", "přezdívka", "avatar", "fotka", "nick", "pozvánka", "kód", "přidat servis", "nový servis", "založit servis", "další provozovna", "pin", "přepnout účet", "zámek", "sdílený počítač", "dvoufázové ověření", "2fa", "mfa", "ověřovací aplikace", "authenticator", "zabezpečení", "heslo", "apple"] },
+      { key: "appearance_theme", label: "Vzhled", rozsah: "osobni",
+        popis: "Světlý nebo tmavý režim, barva a logo aplikace.",
+        keywords: ["tmavý", "světlý", "barva", "motiv", "téma", "akcent", "vzhled", "logo", "ikona", "podle systému", "dark mode", "předvolby", "zl", "zakázkový list"] },
+      { key: "appearance_ui", label: "Rozhraní", rozsah: "osobni",
+        popis: "Jak se vám aplikace ovládá: velikost, zobrazení zakázek, navigace a úvodní stránka.",
+        keywords: ["rozhraní", "měřítko", "velikost", "zvuky", "plovoucí tlačítko", "zobrazení zakázek", "seznam", "mřížka", "kompaktní", "sidebar", "postranní panel", "navigace", "efekty", "výkon", "rozostření", "zvýraznění stavu", "asistent postupu", "postup zakázky", "kroky", "dnes", "po přihlášení", "úvodní stránka", "domovská stránka", "start", "přehled dne", "moje zakázky"] },
+      { key: "orders_filters", label: "Filtry a stránkování", rozsah: "osobni",
+        popis: "Rychlé filtry nad seznamem zakázek a kolik zakázek se ukáže na stránce.",
+        keywords: ["filtry", "rychlé filtry", "stránkování", "počet zakázek", "stránka", "na stránce"] },
+      { key: "appearance_modules", label: "Moduly", rozsah: "osobni",
+        popis: "Části aplikace, které můžete u sebe vypnout, když je nepoužíváte.",
+        keywords: ["moduly", "faktury", "fakturační systém", "vypnout faktury", "modul"] },
+      { key: "appearance_shortcuts", label: "Klávesové zkratky", rozsah: "osobni",
+        popis: "Zkratky pro nejčastější akce a jejich úprava.",
+        keywords: ["klávesové zkratky", "zkratky", "klávesnice", "hotkey"] },
+      { key: "communication_kontakty", label: "Kontakty v telefonu", rozsah: "osobni",
+        popis: "Zákazníci servisu v adresáři vašeho telefonu, aby bylo vidět, kdo volá.",
+        keywords: ["kontakty", "telefon", "iphone", "android", "carddav", "adresář", "zákazníci", "synchronizace", "mobil"] },
+      // Aktualizace jsou jen pro desktop – web je vždy aktuální.
+      { key: "about_updates", label: "Aktualizace", rozsah: "osobni",
+        popis: "Nová verze aplikace a její instalace.",
+        keywords: ["aktualizace", "verze", "update", "nová verze", "nainstalovat"], vidi: (v) => v.desktop },
+      { key: "about_help", label: "Nápověda a podpora", rozsah: "osobni",
+        popis: "Návody, průvodci, ukázková data a kontakt na podporu.",
+        keywords: ["nápověda", "napoveda", "help", "podpora", "nahlásit chybu", "chyba", "nefunguje", "návod", "manuál", "kontakt", "ukázková data", "ukázka", "demo", "smazat ukázku"] },
+    ],
+  },
+  {
+    category: "advanced",
+    label: "Pokročilé",
+    popis: "Věci na jedno použití a pro opatrné ruce: migrace, ochrana údajů, koš.",
+    ikona: "advanced",
+    stranky: [
+      { key: "service_migrace", label: "Migrace z jiného systému", rozsah: "servis",
+        popis: "Jednorázový převod zákazníků, zakázek a ceníku z CSV nebo jiného programu.",
+        keywords: ["migrace", "import", "csv", "přechod", "zakázkový list", "myrepair", "zákazníci", "zakázky", "ceník", "excel", "export"], vidi: admin },
+      { key: "service_gdpr", label: "Ochrana údajů", rozsah: "servis",
+        popis: "Anonymizace zákazníků, kteří u vás dlouho nebyli (GDPR).",
+        keywords: ["gdpr", "ochrana údajů", "osobní údaje", "anonymizace", "anonymizovat", "výmaz", "smazat zákazníky", "staří zákazníci", "archivace"], vidi: admin },
+      { key: "orders_deleted", label: "Koš smazaných zakázek", rozsah: "servis",
+        popis: "Smazané zakázky – odsud je obnovíte.",
+        keywords: ["koš", "smazané", "smazaná zakázka", "obnovit", "obnova"] },
+      { key: "about_app", label: "O aplikaci", rozsah: "osobni",
+        popis: "Verze aplikace a údaje, které se hodí podpoře.",
+        keywords: ["o aplikaci", "verze", "podpora", "průvodce", "id relace", "tour", "userid", "serviceid"] },
+      { key: "service_owner", label: "Owner", rozsah: "servis",
+        popis: "Správa všech servisů – jen pro majitele aplikace.",
+        keywords: ["owner", "majitel", "servisy", "moduly", "licence", "vytvořit servis", "smazat servis"],
+        vidi: (v) => v.isRootOwner },
+    ],
+  },
+];
+
+/** Skupina podle klíče stránky – pro hluboké odkazy bez znalosti skupiny. */
+export const KATEGORIE_PODSEKCE: Record<SettingsSubsection, NovaKategorie> = Object.fromEntries(
+  SKUPINY.flatMap((s) => s.stranky.map((p) => [p.key, s.category])),
+) as Record<SettingsSubsection, NovaKategorie>;
+
+export function kategoriePodsekce(sub: SettingsSubsection): NovaKategorie {
+  return KATEGORIE_PODSEKCE[sub];
+}
+
+export function isSubsection(v: unknown): v is SettingsSubsection {
+  return typeof v === "string" && Object.prototype.hasOwnProperty.call(KATEGORIE_PODSEKCE, v);
+}
+
+/** Definice stránky podle klíče (i té, kterou uživatel právě nevidí). */
+export function strankaDef(sub: SettingsSubsection): StrankaDef | undefined {
+  for (const s of SKUPINY) {
+    const p = s.stranky.find((x) => x.key === sub);
+    if (p) return p;
+  }
+  return undefined;
+}
+
+/** Skupiny se stránkami, které uživatel smí vidět; prázdné skupiny pryč. */
+export function viditelneSkupiny(v: Viditelnost): SkupinaDef[] {
+  return SKUPINY
+    .map((s) => ({ ...s, stranky: s.stranky.filter((p) => !p.vidi || p.vidi(v)) }))
+    .filter((s) => s.stranky.length > 0);
+}
+
+/** Smí uživatel stránku vidět? (Hluboký odkaz na skrytou stránku se přesměruje.) */
+export function smiVidet(sub: SettingsSubsection, v: Viditelnost): boolean {
+  const p = strankaDef(sub);
+  return !!p && (!p.vidi || p.vidi(v));
+}
+
+/** Hledání bez ohledu na diakritiku a velikost písmen. */
+export function normalizeText(v: string): string {
+  return v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}
+
+/**
+ * Hledá se po slovech, ne celý řetězec najednou. „hodinová sazba“ je
+ * přirozený dotaz, ale žádné klíčové slovo tuhle dvojici neobsahuje – dřív
+ * proto nenašel nic. Každé slovo musí sedět někde v názvu stránky, v názvu
+ * skupiny, v popisu nebo v klíčových slovech.
+ */
+export function hledatStranky(skupiny: SkupinaDef[], dotaz: string): Array<{ skupina: SkupinaDef; stranka: StrankaDef }> {
+  const slova = normalizeText(dotaz.trim()).split(/\s+/).filter(Boolean);
+  if (!slova.length) return [];
+  return skupiny.flatMap((skupina) =>
+    skupina.stranky
+      .filter((p) => {
+        const kde = [normalizeText(p.label), normalizeText(skupina.label), ...p.keywords.map(normalizeText)];
+        return slova.every((slovo) => kde.some((text) => text.includes(slovo)));
+      })
+      .map((stranka) => ({ skupina, stranka })),
+  );
+}
+
+export const ROZSAH_POPISEK: Record<Rozsah, { kratce: string; dlouze: string }> = {
+  servis: { kratce: "Pro celý servis", dlouze: "Změna platí pro všechny v servisu." },
+  osobni: { kratce: "Jen pro vás", dlouze: "Platí jen pro váš účet, kolegů se to netýká." },
+  smisene: { kratce: "Servis i vy", dlouze: "Část platí pro celý servis, část jen pro vás – je to napsané u každé karty." },
+};

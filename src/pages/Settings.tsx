@@ -1,7 +1,7 @@
 import { useMemo, useState, useEffect, useRef, useCallback, type ChangeEvent, type ReactNode } from "react";
 import { SouhlasyPriPrijmuSection } from "./Settings/SouhlasyPriPrijmuSection";
-import { Button, Segmented, Input, MenuItem, SettingRow, SettingRows, UnsavedBar, useSavedHint } from "../components/ui";
-import { SearchIcon, CheckIcon, ChevronDownIcon } from "../components/icons";
+import { Button, Segmented, Input, SettingRow, SettingRows, UnsavedBar, useSavedHint } from "../components/ui";
+import { CheckIcon, ChevronDownIcon } from "../components/icons";
 import { UnsavedGuardProvider, type UnsavedHandle } from "./Settings/hooks/useUnsavedGuard";
 import { UnsavedChangesDialog } from "./Settings/components/UnsavedChangesDialog";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -86,56 +86,32 @@ import { useAuth } from "../auth/AuthProvider";
 import { zrusitVsechnoPoradi } from "../lib/poradiZakazek";
 
 
+import {
+  viditelneSkupiny, smiVidet, kategoriePodsekce, isSubsection, strankaDef,
+  type SettingsCategory, type SettingsSubsection, type SkupinaDef, type StrankaDef, type Viditelnost,
+} from "./Settings/strukturaNastaveni";
+import { SettingsPageHeader } from "./Settings/components/SettingsPageHeader";
+import { ZacinameSection } from "./Settings/ZacinameSection";
+import { useStavNastaveni } from "./Settings/hooks/useStavNastaveni";
+import { SettingsNav } from "./Settings/components/SettingsNav";
+import "./Settings/nastaveni.css";
+
 /**
- * Skupiny navigace. Klíče podsekcí (service_*, orders_*, appearance_*, about_*)
- * se schválně NEMĚNÍ, i když už neodpovídají skupinám – vedou na ně hluboké
- * odkazy z App.tsx (průvodce, toast aktualizace) a data-tour kotvy.
+ * Struktura (skupiny, stránky, popisy, klíčová slova) je v
+ * Settings/strukturaNastaveni.ts. Klíče podsekcí se schválně NEMĚNÍ –
+ * vedou na ně hluboké odkazy z App.tsx, průvodců a data-tour kotvy.
  */
-export type SettingsCategory = "company" | "orders" | "documents" | "communication" | "people" | "app" | "profile";
-export type SettingsSubsection = 
-  | "service_basic" | "service_contact" | "service_billing" | "service_subscription" | "service_branches" | "service_firmy" | "service_pokladna" | "service_migrace" | "service_gdpr" | "service_sms" | "service_team" | "service_odmeny" | "service_owner" | "service_api"
-  | "communication_automations" | "communication_chat" | "communication_report" | "communication_kontakty"
-  | "documents_sablony"
-  | "orders_statuses" | "orders_filters" | "orders_required_fields" | "orders_tisk_dokumentu" | "orders_reklamace" | "orders_deleted" | "orders_device_options" | "orders_typy_zarizeni" | "orders_obory" | "orders_pripominky" | "orders_handoff_options" | "orders_prace" | "orders_kontrola" | "orders_nahradni" | "orders_rezervace" | "orders_slevy" | "orders_detail" | "orders_zasilky" | "orders_dni_ve_stavu"
-  | "appearance_theme" | "appearance_ui" | "appearance_shortcuts" | "appearance_modules"
-  | "profile_me"
-  | "about_app" | "about_updates" | "about_help";
+export type { SettingsCategory, SettingsSubsection };
 
 type SettingsSection = {
   category: SettingsCategory;
   subsection: SettingsSubsection;
 };
 
-/** Do které skupiny podsekce patří – ať hluboký odkaz nemusí znát skupinu. */
-const SUBSECTION_CATEGORY: Record<SettingsSubsection, SettingsCategory> = {
-  service_basic: "company", service_contact: "company", service_billing: "company", service_subscription: "company", service_branches: "company", service_firmy: "company", service_pokladna: "company", service_migrace: "company", service_gdpr: "company", service_owner: "company",
-  orders_statuses: "orders", orders_required_fields: "orders", orders_device_options: "orders", orders_typy_zarizeni: "orders", orders_obory: "orders", orders_pripominky: "orders", orders_handoff_options: "orders",
-  orders_reklamace: "orders", orders_filters: "orders", orders_deleted: "orders", orders_prace: "orders", orders_kontrola: "orders", orders_nahradni: "orders", orders_rezervace: "orders",
-  orders_slevy: "orders", orders_detail: "orders", orders_zasilky: "orders", orders_dni_ve_stavu: "orders",
-  orders_tisk_dokumentu: "documents", documents_sablony: "documents",
-  service_sms: "communication", communication_kontakty: "communication", communication_automations: "communication", communication_chat: "communication", communication_report: "communication",
-  service_team: "people", service_odmeny: "people", service_api: "people",
-  appearance_ui: "app", appearance_theme: "app", appearance_shortcuts: "app", appearance_modules: "app", about_updates: "app", about_app: "app", about_help: "app",
-  profile_me: "profile",
-};
-
 function sectionFor(subsection: SettingsSubsection): SettingsSection {
-  return { category: SUBSECTION_CATEGORY[subsection], subsection };
+  return { category: kategoriePodsekce(subsection), subsection };
 }
 
-function isSubsection(v: unknown): v is SettingsSubsection {
-  return typeof v === "string" && v in SUBSECTION_CATEGORY;
-}
-
-type SubsectionDef = { key: SettingsSubsection; label: string; keywords: string[]; badge?: number };
-type CategoryDef = { category: SettingsCategory; label: string; icon: ReactNode; subsections: SubsectionDef[] };
-
-/** Hledání bez ohledu na diakritiku a velikost písmen. */
-function normalizeText(v: string): string {
-  return v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-}
-
-/** Akcentové barvy pro vzorníky v sekci Vzhled. Odpovídají --accent v theme.css. */
 const ACCENT_SWATCHES: { id: ThemeAccent; label: string; color: string }[] = [
   { id: "default", label: "Výchozí", color: "#2563eb" },
   { id: "blue", label: "Modrá", color: "#0ea5e9" },
@@ -411,7 +387,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
   const handleStatusUpsert = async (status: StatusMeta) => {
     await createStatus(status);
   };
-  const [section, setSection] = useState<SettingsSection>(sectionFor("service_basic"));
+  const [section, setSection] = useState<SettingsSection>(sectionFor("start_overview"));
   const [navQuery, setNavQuery] = useState("");
   const [pendingSection, setPendingSection] = useState<SettingsSection | null>(null);
   // Status ke smazání – čeká na potvrzení (mazalo se bez dotazu jedním klikem).
@@ -1030,164 +1006,48 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
     setSection(next);
   };
 
-  const categories = useMemo<CategoryDef[]>(() => {
-    const all: CategoryDef[] = [
-    {
-      category: "company",
-      label: "Firma",
-      icon: (
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6M9 10h.01M15 10h.01M9 14h.01M15 14h.01" />
-        </svg>
-      ),
-      subsections: [
-        { key: "service_basic", label: "Údaje firmy", keywords: ["firma", "servis", "název", "ičo", "dič", "adresa", "zkratka", "jazyk", "předvolba", "základní údaje", "město", "psč"] },
-        ...(canManageDocuments ? [{ key: "service_contact" as const, label: "Kontakty", keywords: ["kontakt", "telefon", "e-mail", "email", "web", "banka", "bankovní účet", "číslo účtu", "iban", "swift"] }] : []),
-        { key: "service_billing", label: "Fakturace a DPH", keywords: ["dph", "faktura", "fakturace", "sazba", "plátce", "ceny s dph", "veřejné api", "adresa api", "slug"] },
-        ...(isAdmin ? [{ key: "service_subscription" as const, label: "Předplatné", keywords: ["předplatné", "platba", "tarif", "plán", "faktura za jobi", "zkušební období", "stripe", "karta"] }] : []),
-        ...(isAdmin && maModul("branches") ? [{ key: "service_branches" as const, label: "Pobočky", keywords: ["pobočka", "pobočky", "provozovna", "adresa", "sklad", "zkratka", "více míst"] }] : []),
-        ...(isAdmin ? [{ key: "service_firmy" as const, label: "Firmy (více IČO)", keywords: ["firma", "firmy", "ičo", "více firem", "subjekt", "plátce dph", "limit", "dph", "faktura"] }] : []),
-        ...(isAdmin ? [{ key: "service_pokladna" as const, label: "Pokladna", keywords: ["pokladna", "hotovost", "hotově", "platba", "kartou", "uzávěrka", "tržba", "výdaj", "příjem", "zaokrouhlení", "šuplík"] }] : []),
-        ...(isAdmin ? [{ key: "service_migrace" as const, label: "Migrace z jiného systému", keywords: ["migrace", "import", "csv", "přechod", "zakázkový list", "myrepair", "zákazníci", "zakázky", "ceník", "excel", "export"] }] : []),
-        ...(isAdmin ? [{ key: "service_gdpr" as const, label: "Ochrana údajů", keywords: ["gdpr", "ochrana údajů", "osobní údaje", "anonymizace", "anonymizovat", "výmaz", "smazat zákazníky", "staří zákazníci", "archivace"] }] : []),
-        ...(isRootOwner ? [{ key: "service_owner" as const, label: "Owner", keywords: ["owner", "majitel", "servisy", "moduly", "licence", "vytvořit servis", "smazat servis"] }] : []),
-      ],
-    },
-    {
-      category: "orders",
-      label: "Zakázky",
-      icon: (
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
-        </svg>
-      ),
-      subsections: [
-        { key: "orders_statuses", label: "Statusy zakázek", keywords: ["status", "stav", "statusy", "stavy", "barvy", "finální", "pořadí", "hotovo", "přijato"] },
-        { key: "orders_required_fields", label: "Povinná pole", keywords: ["telefon", "povinné", "povinný", "pole", "validace", "telefon zákazníka", "souhlas", "souhlasy", "souhlas se SMS", "předvyplnit souhlasy", "předem zaškrtnout", "servisní SMS", "GDPR"] },
-        { key: "orders_detail", label: "Detail zakázky", keywords: ["detail", "sekce", "karty", "skrýt", "portál", "náhradní", "technik", "kontrola", "zobrazit"] },
-        { key: "orders_dni_ve_stavu", label: "Dlouho ve stavu", keywords: ["dlouho", "dní ve stavu", "počet dní", "zapomenutá", "upozornění", "štítek", "dokončeno", "připraveno k vyzvednutí", "leží", "čeká"] },
-        { key: "orders_slevy", label: "Slevy", keywords: ["sleva", "slevy", "procenta", "%", "přednastavené", "rychlá sleva", "kč"] },
-        ...(isAdmin && maModul("branches") ? [{ key: "orders_zasilky" as const, label: "Přesuny mezi pobočkami", keywords: ["zásilka", "zásilky", "přesun", "pobočka", "poslat", "odeslat", "převzít", "svoz", "sledovací číslo", "dopravce"] }] : []),
-        ...(isAdmin ? [{ key: "orders_obory" as const, label: "Obory a šablony", keywords: ["obor", "šablona", "přidat obor", "kola", "spotřebiče", "hodinky", "nářadí", "elektronika", "rozšířit služby"] }] : []),
-        { key: "orders_pripominky" as const, label: "Připomínky servisu", keywords: ["připomínka", "pravidelný servis", "příští servis", "prohlídka", "předsezónní", "odvápnění", "interval"] },
-        { key: "orders_typy_zarizeni", label: "Typy zařízení a pole", keywords: ["typ zařízení", "pole", "vlastní pole", "číslo rámu", "obor", "kolo", "spotřebič", "hodinky", "nářadí", "parametry"] },
-        { key: "orders_device_options", label: "Stavy zařízení a příslušenství", keywords: ["zařízení", "příslušenství", "stav zařízení", "kryt", "nabíječka", "poškození"] },
-        { key: "orders_handoff_options", label: "Převzetí a předání", keywords: ["převzetí", "předání", "osobně", "pošta", "kurýr", "způsob"] },
-        { key: "orders_reklamace", label: "Reklamace", keywords: ["reklamace", "seznam", "aktivní", "vše", "záruka", "záruka na opravu", "záruční doba", "měsíců"] },
-        { key: "orders_prace", label: "Hodinová práce", keywords: ["hodinová", "sazba", "práce", "technik", "hodina", "kč/h", "hodinovka"] },
-        { key: "orders_kontrola", label: "Kontrola po opravě", keywords: ["kontrola", "checklist", "kontrolní seznam", "test", "po opravě", "šablona", "protokol"] },
-        { key: "orders_nahradni", label: "Náhradní zařízení", keywords: ["náhradní", "zápůjčka", "půjčení", "zařízení", "kauce", "smlouva"] },
-        { key: "orders_rezervace", label: "Online rezervace", keywords: ["rezervace", "objednání", "termín", "web", "formulář", "online", "objednávka termínu"] },
-        { key: "orders_filters", label: "Filtry a stránkování", keywords: ["filtry", "rychlé filtry", "stránkování", "počet zakázek", "stránka", "na stránce"] },
-        { key: "orders_deleted", label: "Koš smazaných zakázek", keywords: ["koš", "smazané", "smazaná zakázka", "obnovit", "obnova"] },
-      ],
-    },
-    {
-      category: "documents",
-      label: "Dokumenty a tisk",
-      icon: (
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z" />
-        </svg>
-      ),
-      subsections: [
-        // Editor šablon ve webu; desktop má na šablony JobiDocs.
-        ...(!isDesktop() ? [{ key: "documents_sablony" as const, label: "Šablony dokumentů", keywords: ["šablony", "šablona", "dokumenty", "editor", "logo", "razítko", "podpis", "značka", "barva", "písmo", "zakázkový list", "záruční list", "faktura", "protokol", "vzhled dokumentů", "jobidocs", "hlavičkový papír"] }] : []),
-        { key: "orders_tisk_dokumentu", label: "JobiDocs a automatický tisk", keywords: ["tisk", "tiskárna", "jobidocs", "automaticky", "automatický tisk", "záruční list", "zakázkový list", "šablony", "dokumenty", "reklamační protokol", "přijetí reklamace", "vydání reklamace"] },
-      ],
-    },
-    {
-      category: "communication",
-      label: "Komunikace",
-      icon: (
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-        </svg>
-      ),
-      subsections: [
-        // Pro každého člena – přístup pro vlastní telefon.
-        { key: "communication_kontakty" as const, label: "Kontakty v telefonu", keywords: ["kontakty", "telefon", "iphone", "android", "carddav", "adresář", "zákazníci", "synchronizace", "mobil"] },
-        ...(isAdmin ? [{ key: "service_sms" as const, label: "SMS", keywords: ["sms", "telefonní číslo", "zprávy", "přesměrování", "hovory", "šablona zprávy"] }] : []),
-        ...(isAdmin ? [{ key: "communication_automations" as const, label: "Automatizace", keywords: ["automatizace", "pravidla", "připomínka", "sms", "e-mail", "skladné", "recenze", "vyzvednutí"] }] : []),
-        ...(isAdmin ? [{ key: "communication_chat" as const, label: "Chat týmu", keywords: ["chat", "zprávy", "tým", "pobočka", "soukromá zpráva", "upozornění", "zvuk"] }] : []),
-        ...(isAdmin ? [{ key: "communication_report" as const, label: "Report statistik", keywords: ["report", "statistiky", "e-mail", "email", "pdf", "měsíční", "týdenní", "obrat", "zisk", "přehled", "zpráva", "souhrn"] }] : []),
-      ],
-    },
-    {
-      category: "people",
-      label: "Lidé a přístupy",
-      icon: (
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /><circle cx="9" cy="7" r="4" />
-        </svg>
-      ),
-      subsections: [
-        ...(isAdmin ? [{ key: "service_team" as const, label: "Tým a oprávnění", keywords: ["tým", "přístupy", "oprávnění", "povolení", "pozvánka", "pozvat", "člen", "admin", "role", "odebrat"] }] : []),
-        ...(isAdmin ? [{ key: "service_odmeny" as const, label: "Odměny za opravy", keywords: ["odměny", "odměna", "prémie", "bonus", "provize", "zaměstnanec měsíce", "čištění", "sklo", "těsnění", "motivace", "žebříček"] }] : []),
-        ...(maApi ? [{ key: "service_api" as const, label: "Jobi Web a API", keywords: ["api", "jobi web", "formulář", "rezervace", "token", "webhook", "ceník", "sklad", "veřejné", "dokumentace", "openapi"] }] : []),
-      ],
-    },
-    {
-      category: "app",
-      label: "Aplikace",
-      icon: (
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="2" y="3" width="20" height="14" rx="2" /><path d="M8 21h8M12 17v4" />
-        </svg>
-      ),
-      subsections: [
-        { key: "appearance_ui", label: "Rozhraní", keywords: ["rozhraní", "měřítko", "velikost", "zvuky", "plovoucí tlačítko", "zobrazení zakázek", "seznam", "mřížka", "kompaktní", "sidebar", "postranní panel", "navigace", "efekty", "výkon", "rozostření", "zvýraznění stavu", "asistent postupu", "postup zakázky", "kroky", "dnes", "po přihlášení", "úvodní stránka", "domovská stránka", "start", "přehled dne", "moje zakázky"] },
-        { key: "appearance_theme", label: "Vzhled", keywords: ["tmavý", "světlý", "barva", "motiv", "téma", "akcent", "vzhled", "logo", "ikona", "podle systému", "dark mode", "předvolby", "zl", "zakázkový list"] },
-        { key: "appearance_shortcuts", label: "Klávesové zkratky", keywords: ["klávesové zkratky", "zkratky", "klávesnice", "hotkey"] },
-        { key: "appearance_modules", label: "Moduly", keywords: ["moduly", "faktury", "fakturační systém", "vypnout faktury", "modul"] },
-        // Aktualizace jsou jen pro desktop – web je vždy aktuální.
-        ...(isDesktop() ? [{ key: "about_updates" as const, label: "Aktualizace", keywords: ["aktualizace", "verze", "update", "nová verze", "nainstalovat"], badge: updateAvailable ? 1 : undefined }] : []),
-        { key: "about_help", label: "Nápověda a podpora", keywords: ["nápověda", "napoveda", "help", "podpora", "nahlásit chybu", "chyba", "nefunguje", "návod", "manuál", "kontakt", "ukázková data", "ukázka", "demo", "smazat ukázku"] },
-        { key: "about_app", label: "O aplikaci", keywords: ["o aplikaci", "verze", "podpora", "průvodce", "id relace", "tour", "userid", "serviceid"] },
-      ],
-    },
-    {
-      category: "profile",
-      label: "Můj profil",
-      icon: (
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />
-        </svg>
-      ),
-      subsections: [
-        { key: "profile_me", label: "Můj účet", keywords: ["účet", "profil", "přezdívka", "avatar", "fotka", "nick", "pozvánka", "kód", "přidat servis", "nový servis", "založit servis", "další provozovna", "pin", "přepnout účet", "zámek", "sdílený počítač", "dvoufázové ověření", "2fa", "mfa", "ověřovací aplikace", "authenticator", "zabezpečení", "heslo", "apple"] },
-      ],
-    },
-  // Skupina bez viditelné podsekce se neukazuje (např. Komunikace pro člena).
-    ];
-    return all.filter((cat) => cat.subsections.length > 0);
-  }, [isRootOwner, isAdmin, canManageDocuments, maApi, updateAvailable]);
+  /** Co uživatel smí vidět – podle role, nároků servisu a platformy. */
+  const viditelnost = useMemo<Viditelnost>(() => ({
+    isAdmin: !!isAdmin,
+    isRootOwner: !!isRootOwner,
+    canManageDocuments: !!canManageDocuments,
+    maModul,
+    maApi,
+    desktop: isDesktop(),
+  }), [isAdmin, isRootOwner, canManageDocuments, maModul, maApi]);
 
-  // Member nemá přístup k Tým/Přístupy ani SMS – při výběru servisu kde je member přesměruj
-  useEffect(() => {
-    if ((section.subsection === "service_team" || section.subsection === "service_odmeny" || section.subsection === "service_sms" || section.subsection === "communication_automations" || section.subsection === "communication_chat" || section.subsection === "communication_report" || section.subsection === "service_branches" || section.subsection === "service_firmy" || section.subsection === "service_pokladna" || section.subsection === "service_subscription" || section.subsection === "service_migrace" || section.subsection === "service_gdpr") && roleNactena && !isAdmin) {
-      setSection(sectionFor("service_basic"));
-    }
-  }, [section.subsection, isAdmin, roleNactena]);
+  /** Stav důležitých nastavení (hotovo / chybí) – pro Začínáme a tečky v navigaci. */
+  const stavNastaveni = useStavNastaveni({
+    activeServiceId,
+    companyData,
+    hodinovaSazba: hodinovaSazbaText,
+    smsCislo: !!smsPhoneRow?.twilio_number,
+    viditelnost,
+  });
 
-  // Owner záložka jen pro root ownera – admin/member ji nevidí ani na ni nesmí zůstat (např. po přepnutí servisu)
-  useEffect(() => {
-    if (section.subsection === "service_owner" && !isRootOwner) {
-      setSection(sectionFor("service_basic"));
-    }
-  }, [section.subsection, isRootOwner]);
+  const categories = useMemo<SkupinaDef[]>(() => viditelneSkupiny(viditelnost).map((s) => ({
+    ...s,
+    stranky: s.stranky.map((p) => (p.key === "about_updates" && updateAvailable ? { ...p, badge: 1 } : p)),
+  })), [viditelnost, updateAvailable]);
 
-  // Šablony dokumentů jsou jen ve webu – hluboký odkaz na desktopu vede do JobiDocs a tisku.
+  /*
+   * Hluboký odkaz (nebo přepnutí servisu) na stránku, kterou uživatel nesmí
+   * vidět, vede na Začínáme. Rozhoduje role a platforma – ne nároky servisu:
+   * ty se načítají později a stránka bez nároku sama vysvětlí, že funkce
+   * není v tarifu (FunkceTarifu). Tak se to chovalo i dřív.
+   */
   useEffect(() => {
-    if (isDesktop() && section.subsection === "documents_sablony") setSection(sectionFor("orders_tisk_dokumentu"));
-  }, [section.subsection]);
+    const bezNaroku: Viditelnost = { ...viditelnost, maModul: () => true, maApi: true };
+    if (smiVidet(section.subsection, bezNaroku)) return;
+    // Šablony dokumentů jsou jen ve webu – na desktopu vede odkaz do JobiDocs a tisku.
+    if (section.subsection === "documents_sablony") { setSection(sectionFor("orders_tisk_dokumentu")); return; }
+    // Bez načtené role se nepřesměrovává (admin by na chvilku vypadal jako člen).
+    if (!roleNactena && section.subsection !== "service_owner") return;
+    setSection(sectionFor("start_overview"));
+  }, [section.subsection, viditelnost, roleNactena]);
 
-  // Bez can_manage_documents skrýt Kontaktní údaje – při přepnutí role přesměruj
-  useEffect(() => {
-    if (roleNactena && !canManageDocuments && section.subsection === "service_contact") {
-      setSection(sectionFor("service_basic"));
-    }
-  }, [section.subsection, canManageDocuments, roleNactena]);
+  const aktualniSkupina = categories.find((c) => c.stranky.some((p) => p.key === section.subsection));
+  const aktualniStranka: StrankaDef | undefined = aktualniSkupina?.stranky.find((p) => p.key === section.subsection) ?? strankaDef(section.subsection);
 
   const pendingHandle = pendingSection ? currentUnsaved() : null;
 
@@ -1210,14 +1070,33 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       >
       <SettingsNav
         categories={categories}
-        section={section}
-        onSelect={requestSection}
+        aktivni={section.subsection}
+        onSelect={(sub) => requestSection(sectionFor(sub))}
         query={navQuery}
         onQueryChange={setNavQuery}
         isNarrow={isNarrow}
+        stav={stavNastaveni.stav}
       />
 
-      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)", minWidth: 0, maxWidth: "100%" }}>
+      <div className="settings-obsah" style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)", minWidth: 0, maxWidth: "100%" }}>
+
+      {aktualniStranka && (
+        <SettingsPageHeader
+          skupina={aktualniSkupina?.category === "start" ? undefined : aktualniSkupina?.label}
+          nazev={aktualniStranka.label}
+          popis={aktualniStranka.popis}
+          rozsah={aktualniStranka.rozsah}
+        />
+      )}
+
+      {section.subsection === "start_overview" && (
+        <ZacinameSection
+          polozky={stavNastaveni.polozky}
+          skupiny={categories}
+          onOtevrit={(sub) => requestSection(sectionFor(sub))}
+          muzeSpravovat={!!isAdmin}
+        />
+      )}
 
       {/* SERVIS - ZÁKLADNÍ ÚDAJE */}
       {section.subsection === "service_basic" && (
@@ -3158,223 +3037,6 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       />
     </div>
     </UnsavedGuardProvider>
-  );
-}
-
-/**
- * Navigace Nastavení: hledání + skupiny podsekcí.
- *
- * Na širokém displeji levý sloupec (lepí se při rolování), na telefonu
- * rozbalovací <details> s názvem aktuální sekce, aby nezabírala celou
- * obrazovku. Při hledání se skupiny nahradí plochým seznamem shod.
- */
-function SettingsNav({
-  categories,
-  section,
-  onSelect,
-  query,
-  onQueryChange,
-  isNarrow,
-}: {
-  categories: CategoryDef[];
-  section: SettingsSection;
-  onSelect: (next: SettingsSection) => void;
-  query: string;
-  onQueryChange: (q: string) => void;
-  isNarrow: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  /*
-   * Výška sloupce se měří, ne počítá z `100vh`.
-   *
-   * Nastavení se vykresluje uvnitř aplikace, která má nad sebou vlastní lištu,
-   * takže `calc(100vh - …)` vyšlo vždycky o kus víc, než kolik je pod sloupcem
-   * doopravdy místa. Poslední položka („Můj účet“) tak končila pod
-   * spodní hranou okna a nedalo se na ni doscrollovat ani kliknout. Skutečnou
-   * mezeru zná jen prohlížeč, proto se odečítá od horní hrany sloupce.
-   */
-  const navRef = useRef<HTMLElement | null>(null);
-  const [vyskaSloupce, setVyskaSloupce] = useState<number | undefined>(undefined);
-  useEffect(() => {
-    if (isNarrow) { setVyskaSloupce(undefined); return; }
-    let naplanovano = 0;
-    const zmer = () => {
-      naplanovano = 0;
-      const el = navRef.current;
-      if (!el) return;
-      const shora = el.getBoundingClientRect().top;
-      /*
-       * Velikost rozhraní se dělá `zoom`em na `<html>` a ten míchá dvě
-       * soustavy: `getBoundingClientRect()` i `window.innerHeight` jsou
-       * v pixelech okna, ale `max-height` se zapisuje v pixelech rozvržení,
-       * které zoom teprve zvětší. Volné místo se proto měří v pixelech okna
-       * a teprve výsledek se dělí měřítkem – jinak sloupec při 125 % přetekl
-       * o 140 px pod okno, tedy přesně ta chyba, kterou to má opravovat.
-       * Měřítko drží App.tsx v `--ui-scale`.
-       */
-      const meritko = Number(getComputedStyle(document.documentElement).getPropertyValue("--ui-scale")) || 1;
-      const volnoVOkne = window.innerHeight - shora;
-      // 12 px pod sloupcem, ať poslední položka nekončí přesně na hraně okna.
-      setVyskaSloupce(Math.max(200, Math.round(volnoVOkne / meritko - 12)));
-    };
-    const naplanuj = () => {
-      if (naplanovano) return;
-      naplanovano = requestAnimationFrame(zmer);
-    };
-    zmer();
-    window.addEventListener("resize", naplanuj);
-    // Sloupec je přilepený: než se přilepí, jeho horní hrana se scrollem mění.
-    window.addEventListener("scroll", naplanuj, true);
-    return () => {
-      if (naplanovano) cancelAnimationFrame(naplanovano);
-      window.removeEventListener("resize", naplanuj);
-      window.removeEventListener("scroll", naplanuj, true);
-    };
-  }, [isNarrow]);
-  /* Hledá se po slovech, ne celý řetězec najednou. „hodinová sazba" je
-     přirozený dotaz, ale žádné klíčové slovo tuhle dvojici neobsahuje –
-     dřív proto nenašel nic. Každé slovo musí sedět někde v názvu sekce,
-     v názvu kategorie nebo v klíčových slovech. */
-  const slova = normalizeText(query.trim()).split(/\s+/).filter(Boolean);
-  const matches = slova.length
-    ? categories.flatMap((cat) =>
-        cat.subsections
-          .filter((sub) => {
-            const kde = [normalizeText(sub.label), normalizeText(cat.label), ...sub.keywords.map((k) => normalizeText(k))];
-            return slova.every((slovo) => kde.some((text) => text.includes(slovo)));
-          })
-          .map((sub) => ({ cat, sub })))
-    : [];
-
-  const select = (cat: CategoryDef, sub: SubsectionDef) => {
-    onSelect({ category: cat.category, subsection: sub.key });
-    onQueryChange("");
-    setOpen(false);
-  };
-
-  const currentCat = categories.find((c) => c.subsections.some((s) => s.key === section.subsection));
-  const currentSub = currentCat?.subsections.find((s) => s.key === section.subsection);
-
-  const badge = (n: number) => (
-    <span
-      style={{
-        minWidth: 18, height: 18, borderRadius: "var(--radius-pill)", background: "var(--danger)", color: "white",
-        fontSize: "var(--text-xs)", fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "0 5px",
-      }}
-    >
-      {n}
-    </span>
-  );
-
-  const body = (
-    <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-1)" }}>
-      <div style={{ position: "relative", marginBottom: "var(--space-2)" }}>
-        <span style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "var(--muted)", display: "flex", pointerEvents: "none" }}>
-          <SearchIcon size={14} />
-        </span>
-        <Input
-          type="search"
-          value={query}
-          onChange={(e) => onQueryChange(e.target.value)}
-          placeholder="Hledat v nastavení…"
-          aria-label="Hledat v nastavení"
-          autoComplete="off"
-          style={{ paddingLeft: 32 }}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") { e.preventDefault(); onQueryChange(""); }
-            if (e.key === "Enter" && matches[0]) { e.preventDefault(); select(matches[0].cat, matches[0].sub); }
-          }}
-        />
-      </div>
-
-      {slova.length > 0 ? (
-        matches.length === 0 ? (
-          <div style={{ padding: "var(--space-3)", color: "var(--muted)", fontSize: "var(--text-base)" }}>Nic nenalezeno</div>
-        ) : (
-          matches.map(({ cat, sub }) => (
-            <MenuItem key={sub.key} selected={section.subsection === sub.key} onClick={() => select(cat, sub)}>
-              <span style={{ color: "var(--muted)", fontSize: "var(--text-xs)", display: "block" }}>{cat.label} ›</span>
-              {sub.label}
-            </MenuItem>
-          ))
-        )
-      ) : (
-        categories.map((cat) => (
-          <div key={cat.category} data-tour={`settings-cat-${cat.category}`} style={{ marginBottom: "var(--space-2)" }}>
-            <div
-              style={{
-                display: "flex", alignItems: "center", gap: "var(--space-2)", padding: "var(--space-2) var(--space-3) var(--space-1)",
-                fontSize: "var(--text-xs)", fontWeight: 800, letterSpacing: 0.4, textTransform: "uppercase", color: "var(--muted)",
-              }}
-            >
-              {cat.icon}
-              {cat.label}
-            </div>
-            {cat.subsections.map((sub) => (
-              <MenuItem
-                key={sub.key}
-                data-tour={`settings-sub-${sub.key}`}
-                layout="between"
-                selected={section.subsection === sub.key}
-                onClick={() => select(cat, sub)}
-              >
-                <span>{sub.label}</span>
-                {sub.badge ? badge(sub.badge) : null}
-              </MenuItem>
-            ))}
-          </div>
-        ))
-      )}
-    </div>
-  );
-
-  if (isNarrow) {
-    return (
-      <details
-        data-tour="settings-categories"
-        open={open}
-        onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}
-        style={{ border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", background: "var(--panel)", padding: "var(--space-2) var(--space-3)" }}
-      >
-        <summary className="ui-summary" style={{ cursor: "pointer", fontWeight: 700, fontSize: "var(--text-base)", color: "var(--text)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-2)", minHeight: 32 }}>
-          <span>
-            <span style={{ color: "var(--muted)", fontWeight: 600 }}>{currentCat?.label} › </span>
-            {currentSub?.label}
-          </span>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform 0.15s" }}>
-            <path d="M6 9l6 6 6-6" />
-          </svg>
-        </summary>
-        <div style={{ paddingTop: "var(--space-3)" }}>{body}</div>
-      </details>
-    );
-  }
-
-  return (
-    <nav
-      ref={navRef}
-      data-tour="settings-categories"
-      aria-label="Sekce nastavení"
-      style={{
-        position: "sticky",
-        top: "var(--space-3)",
-        minWidth: 0,
-        // Vlastní posuvník: sloupec byl jen přilepený, takže se dlouhý seznam
-        // sekcí dal projet teprve po odrolování celé stránky dolů. Výška se
-        // měří (viz `vyskaSloupce`), protože `100vh` nezná lištu aplikace nad
-        // stránkou a poslední položka pak končila pod hranou okna.
-        maxHeight: vyskaSloupce ? `${vyskaSloupce}px` : "calc(100vh - var(--space-6))",
-        overflowY: "auto",
-        overscrollBehavior: "contain",
-        // Aby poslední položka nebyla nalepená na spodní hraně posuvníku.
-        paddingBottom: "var(--space-3)",
-        // Bez tohohle by se odsazení připočetlo k naměřené výšce a sloupec by
-        // přetekl přesně o tu jednu mezeru – při zvětšeném rozhraní o víc.
-        boxSizing: "border-box",
-      }}
-    >
-      {body}
-    </nav>
   );
 }
 
