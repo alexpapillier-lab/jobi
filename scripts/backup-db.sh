@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Ruční záloha databáze Supabase – stejná sada souborů, jakou dělá denní
 # workflow .github/workflows/backup-db.yml. Hodí se před migrací nebo když
-# chceš mít kopii u sebe, ne jen v artefaktu GitHubu.
+# chceš mít kopii u sebe, ne jen v R2 (scripts/zaloha-db-r2.sh).
 #
 # Použití:
 #   1. Nastav SUPABASE_DB_URL (connection string s heslem), např.:

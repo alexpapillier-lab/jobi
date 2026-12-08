@@ -11,7 +11,7 @@
 # produkce, staging vyprázdní, zálohu do něj nahraje a osobní údaje
 # zákazníků nahradí vymyšlenými. Postup a souvislosti: jobi-interni:docs/STAGING.md.
 #
-# NA PRODUKCI NESAHÁ. Zálohu čte ze souboru nebo z artefaktu GitHubu, zapisuje
+# NA PRODUKCI NESAHÁ. Zálohu čte ze souboru nebo z R2, zapisuje
 # jen do STAGING_DB_URL – a to až po kontrolách ve spolecne.sh (ref stagingu,
 # nikdy ref produkce) a po kontrole značky jobi_staging v cílové databázi.
 #
@@ -19,9 +19,14 @@
 #   bash scripts/staging/obnov-do-stagingu.sh [ZDROJ] [--nanecisto] [--ano]
 #
 #   ZDROJ (jedno z):
-#     --github [ID_BEHU]  artefakt zaloha-db-* z workflow backup-db.yml
-#                         (výchozí; bez ID poslední úspěšný běh), rozšifruje
-#                         se heslem BACKUP_PASSPHRASE
+#     --r2 [ZALOHA]       denní záloha z Cloudflare R2 (výchozí; bez ZALOHA
+#                         poslední, jinak denni/<soubor> nebo mesicni/<soubor>
+#                         z bash scripts/zaloha-db-r2.sh seznam). Rozšifruje
+#                         se klíčem age (ZALOHA_AGE_IDENTITA), starší .gpg
+#                         heslem BACKUP_PASSPHRASE
+#     --github [ID_BEHU]  artefakt zaloha-db-* z workflow backup-db.yml – jen
+#                         staré běhy, od přechodu na R2 se data do artefaktů
+#                         neukládají (drží se 90 dní)
 #     --lokalni           nejnovější složka v backup/ ze scripts/backup-db.sh
 #     --zaloha SLOZKA     konkrétní rozbalená záloha (roles.sql, schema.sql, data.sql…)
 #
@@ -34,7 +39,10 @@
 #   STAGING_DB_URL           connection string stagingu i s heslem (session pooler, 5432)
 #   STAGING_TEST_PASSWORD    heslo, které po obnově dostanou všichni uživatelé
 #                            stagingu (e2e@jobi.test, e2e-technik@jobi.test, …), min. 12 znaků
-#   BACKUP_PASSPHRASE        heslo k záloze z GitHubu (jen pro --github)
+#   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
+#                            token R2 aspoň pro čtení bucketu jobi-zaloha-storage (--r2)
+#   ZALOHA_AGE_IDENTITA      soubor se soukromým klíčem age (--r2, zálohy .age)
+#   BACKUP_PASSPHRASE        heslo ke starším zálohám .gpg (--github, --r2)
 #   STAGING_PONECHAT_EMAILY  čárkou oddělené e-maily, které se neanonymizují
 #                            (např. majitel, ať se přihlásí jako on)
 #   STAGING_CRON=zapnuto     nechat na stagingu běžet naplánované úlohy (výchozí: vypnout)
@@ -56,19 +64,21 @@ REPO_ROOT="$STAGING_REPO_ROOT"
 # tajemství nebo osobní údaje. Kontrola počtů u nich čeká nulu.
 VYPRAZDNIT="api_tokens,api_idempotency,api_read_hits,rate_hits,capture_tokens,draft_capture_photos,password_reset_tokens,password_reset_rate_limit,user_pin,error_logs,alert_events"
 
-ZDROJ="github"
+ZDROJ="r2"
+R2_ZALOHA="posledni"
 RUN_ID=""
 ZALOHA_SLOZKA=""
 NANECISTO=0
 ANO=0
 while [ $# -gt 0 ]; do
   case "$1" in
+    --r2) ZDROJ="r2"; if [ -n "${2:-}" ] && [[ "$2" =~ ^(denni|mesicni)/ ]]; then R2_ZALOHA="$2"; shift; fi ;;
     --github) ZDROJ="github"; if [ -n "${2:-}" ] && [[ "$2" =~ ^[0-9]+$ ]]; then RUN_ID="$2"; shift; fi ;;
     --lokalni) ZDROJ="lokalni" ;;
     --zaloha) ZDROJ="slozka"; ZALOHA_SLOZKA="${2:-}"; [ -n "$ZALOHA_SLOZKA" ] || chyba "--zaloha potřebuje složku"; shift ;;
     --nanecisto|--dry-run) NANECISTO=1 ;;
     --ano|--yes) ANO=1 ;;
-    -h|--help) sed -n '2,50p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,54p' "$0"; exit 0 ;;
     *) chyba "Neznámý přepínač: $1 (nápověda: --help)" ;;
   esac
   shift
@@ -84,6 +94,7 @@ export STAGING_PONECHAT_EMAILY="${STAGING_PONECHAT_EMAILY:-}"
 
 vyzaduj_prikaz psql python3
 [ "$ZDROJ" = "github" ] && vyzaduj_prikaz gh gpg
+[ "$ZDROJ" = "r2" ] && vyzaduj_prikaz rclone
 
 # Rozbalená záloha obsahuje celou databázi zákazníků – jen do soukromé
 # dočasné složky a po skončení pryč, i po chybě.
@@ -111,6 +122,13 @@ case "$ZDROJ" in
     [ -n "$ZALOHA" ] || chyba "V backup/ není žádná záloha se data.sql. Udělej ji: bash scripts/backup-db.sh"
     info "  nejnovější lokální: $ZALOHA"
     ;;
+  r2)
+    # Stažení, rozšifrování a rozbalení dělá stejný skript, kterým CI zálohu
+    # nahrává (scripts/zaloha-db-r2.sh).
+    bash "$REPO_ROOT/scripts/zaloha-db-r2.sh" stahni "$R2_ZALOHA" "$WORKDIR/zaloha" \
+      || chyba "Zálohu z R2 se nepodařilo stáhnout nebo rozšifrovat (R2_* proměnné, ZALOHA_AGE_IDENTITA / BACKUP_PASSPHRASE?). Nebo použij --lokalni / --zaloha."
+    ZALOHA="$WORKDIR/zaloha"
+    ;;
   github)
     [ -n "${BACKUP_PASSPHRASE:-}" ] || chyba "Chybí BACKUP_PASSPHRASE (heslo k záloze z GitHubu). Nebo použij --lokalni / --zaloha."
     REPO="${JOBI_GH_REPO:-alexpapillier-lab/jobi}"
@@ -136,6 +154,7 @@ case "$ZDROJ" in
 esac
 ZALOHA_NAZEV="$(basename "$ZALOHA")"
 [ "$ZDROJ" = "github" ] && ZALOHA_NAZEV="github běh $RUN_ID ($(basename "$SIFRA"))"
+[ "$ZDROJ" = "r2" ] && ZALOHA_NAZEV="R2 $(cat "$ZALOHA/.zdroj" 2>/dev/null || echo "$R2_ZALOHA")"
 for f in schema.sql data.sql; do
   [ -s "$ZALOHA/$f" ] || chyba "V záloze chybí $f."
 done
