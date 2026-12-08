@@ -4,7 +4,7 @@
  * Samotné počítání v databázi ověřuje supabase/tests/limity_uzivatelu.sql.
  */
 import { describe, it, expect, vi } from "vitest";
-import { zapocitejLimity, LIMITY_PDF } from "../../supabase/functions/_shared/limitUzivatele";
+import { zapocitejLimity, LIMITY_PDF, LIMITY_ZALOZENI_SERVISU } from "../../supabase/functions/_shared/limitUzivatele";
 
 vi.mock("./supabaseClient", () => ({
   supabase: {
@@ -64,6 +64,21 @@ describe("limity PDF", () => {
   it("chyba databáze nepustí dál (503), ne že by limit tiše vypadl", async () => {
     const db = falesnaDb({}, true);
     expect(await zapocitejLimity(db, "u1", "document-pdf", LIMITY_PDF)).toMatchObject({ ok: false, status: 503 });
+  });
+});
+
+describe("frekvence zakládání servisů", () => {
+  it("nejvýš jeden servis za 10 minut", () => {
+    expect(LIMITY_ZALOZENI_SERVISU.map((o) => [o.okno_s, o.max])).toEqual([[600, 1]]);
+  });
+
+  it("druhý servis do 10 minut dostane 429 s českou hláškou", async () => {
+    const db = falesnaDb({ 600: 1 });
+    expect(await zapocitejLimity(db, "u1", "service-create", LIMITY_ZALOZENI_SERVISU)).toEqual({ ok: true });
+    const v = await zapocitejLimity(db, "u1", "service-create", LIMITY_ZALOZENI_SERVISU);
+    expect(v).toMatchObject({ ok: false, status: 429, retryAfter: 600 });
+    expect(!v.ok && v.error).toContain("10 minut");
+    expect(db.volani.every((x) => x.p_akce === "service-create")).toBe(true);
   });
 });
 

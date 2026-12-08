@@ -52,3 +52,12 @@ export const LIMITY_PDF: OknoLimitu[] = [
     hlaska: "Dnes jste vytvořili příliš mnoho PDF na serveru (nejvýš 400 za den). Dokument uložte přes tiskový dialog.",
   },
 ];
+
+/** Zakládání servisů (service-create): nejvýš jeden za 10 minut. */
+export const LIMITY_ZALOZENI_SERVISU: OknoLimitu[] = [
+  {
+    okno_s: 600,
+    max: 1,
+    hlaska: "Servis jste založili před chvílí. Další můžete založit nejdřív za 10 minut.",
+  },
+];
