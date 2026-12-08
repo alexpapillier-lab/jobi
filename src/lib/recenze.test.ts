@@ -21,6 +21,7 @@ import {
   normalizujOdkazRecenze,
   planovanyCasZadosti,
   posudKandidata,
+  DUVOD_Z_WEBOVE_OBJEDNAVKY,
   pravidloZRecenze,
   recenzeZPravidla,
   sablonaSOdkazem,
@@ -194,6 +195,14 @@ describe("recenze: kdo je kandidát a čím se mu napíše", () => {
     expect(posudKandidata(zaklad())).toEqual({ ok: true, kanal: "sms" });
   });
 
+  it("jen u osobních zakázek: zakázce z webové objednávky nic (ani e-mail)", () => {
+    expect(posudKandidata(zaklad({ jenOsobni: true, zWebObjednavky: true }))).toEqual({ ok: false, duvod: DUVOD_Z_WEBOVE_OBJEDNAVKY });
+    expect(posudKandidata(zaklad({ jenOsobni: true, zWebObjednavky: true, telefon: null }))).toEqual({ ok: false, duvod: DUVOD_Z_WEBOVE_OBJEDNAVKY });
+    expect(posudKandidata(zaklad({ jenOsobni: true, zWebObjednavky: false }))).toEqual({ ok: true, kanal: "sms" });
+    // Bez volby se posílá i zakázkám z objednávky jako dřív.
+    expect(posudKandidata(zaklad({ zWebObjednavky: true }))).toEqual({ ok: true, kanal: "sms" });
+  });
+
   it("jen jednou: jakákoli dřívější žádost znamená neposílat, i po limitu dní", () => {
     const davno = new Date("2024-01-01T10:00:00Z");
     expect(posudKandidata(zaklad({ jenJednou: true, posledniZadost: davno }))).toEqual({ ok: false, duvod: "Zákazník už žádost o hodnocení dostal (pravidlo: jen jednou)" });
@@ -316,6 +325,15 @@ describe("recenze: karta v Nastavení", () => {
     expect(zpet).toEqual({ ...d, id: "r1" });
     expect(isReviewRule(rule)).toBe(true);
     expect(describeRule(rule, (k) => k)).toMatch(/6 hodin po vydání/);
+  });
+
+  it("volba Jen u osobních zakázek se uloží a načte", () => {
+    expect(vychoziRecenzeDraft(STAVY).jenOsobni).toBe(false);
+    const d = { ...vychoziRecenzeDraft(STAVY), reviewUrl: "https://g.page/r/abc/review", jenOsobni: true };
+    const p = pravidloZRecenze(d)!;
+    expect(p.conditions.review_only_walk_in).toBe(true);
+    const rule: ReviewRule = { id: "r1", service_id: "s1", sort_order: 0, ...p };
+    expect(recenzeZPravidla(rule, STAVY).jenOsobni).toBe(true);
   });
 
   it("volba Každému zákazníkovi jen jednou se uloží a načte", () => {

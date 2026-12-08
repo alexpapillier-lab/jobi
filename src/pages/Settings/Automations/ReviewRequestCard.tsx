@@ -197,6 +197,10 @@ export function ReviewRequestCard({
               <input type="checkbox" checked={draft.jenJednou} onChange={(e) => set("jenJednou", e.target.checked)} />
               Každému zákazníkovi jen jednou
             </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4, fontSize: "var(--text-sm)", color: "var(--text)", cursor: "pointer" }}>
+              <input type="checkbox" checked={draft.jenOsobni} onChange={(e) => set("jenOsobni", e.target.checked)} />
+              Jen u osobních zakázek (zakázky z webové objednávky vynechat)
+            </label>
           </Field>
           <Field label="Vydání znamená stav" hint="Storno a vrácení bez opravy se nepočítají.">
             <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>

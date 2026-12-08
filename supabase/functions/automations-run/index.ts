@@ -34,6 +34,7 @@ import { dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio
 import { escapeHtml } from "../_shared/html.ts";
 import { castkaBezMeny, cenaZakazky, formatujCastku, naHalere } from "../_shared/penize.ts";
 import {
+  DUVOD_Z_WEBOVE_OBJEDNAVKY,
   RECENZE_VYCHOZI,
   dalsiCasOdeslani,
   maEmail,
@@ -105,6 +106,8 @@ type Conditions = {
   customer_cooldown_days?: number;
   /** Žádost o recenzi každému zákazníkovi jen jednou (bez ohledu na limit dní). */
   customer_once?: boolean;
+  /** Žádost o recenzi jen u osobních zakázek, ne u zakázek z webové objednávky. */
+  review_only_walk_in?: boolean;
 };
 
 type Rule = {
@@ -817,6 +820,18 @@ async function actionReviewRequest(
   const email = maEmail(ticket.customer_email) ? String(ticket.customer_email).trim().toLowerCase() : null;
   const limitDays = platnyLimitDni(c.customer_cooldown_days ?? RECENZE_VYCHOZI.limitDni);
   const jenJednou = c.customer_once === true;
+  const jenOsobni = c.review_only_walk_in === true;
+
+  // Zakázka z webové objednávky: hodnocení řeší web servisu, Jobi nepošle nic
+  // (ani SMS, ani e-mail). Kontroluje se před souhlasem, ať je v logu správný důvod.
+  let zWebObjednavky = false;
+  if (jenOsobni) {
+    const { data: obj, error: objErr } = await svc
+      .from("web_objednavky").select("id").eq("service_id", ctx.serviceId).eq("ticket_id", ticket.id).limit(1);
+    if (objErr) throw new Error(`Objednávku zakázky se nepodařilo ověřit: ${objErr.message}`);
+    zWebObjednavky = Array.isArray(obj) && obj.length > 0;
+    if (zWebObjednavky) return ["skipped", DUVOD_Z_WEBOVE_OBJEDNAVKY];
+  }
 
   const customer = await findReviewCustomer(svc, ctx, ticket, phoneE164);
 
@@ -863,6 +878,8 @@ async function actionReviewRequest(
     posledniZadost: last,
     limitDni: limitDays,
     jenJednou,
+    jenOsobni,
+    zWebObjednavky,
     smsDostupna: smsReason === null,
   });
   if (!verdict.ok) return ["skipped", verdict.duvod];

@@ -216,9 +216,15 @@ export type FaktaKandidata = {
    * (volající ji hledá bez časového omezení) znamená neposílat.
    */
   jenJednou?: boolean;
+  /** Pravidlo „Jen u osobních zakázek“: zakázkám z webové objednávky se žádost neposílá. */
+  jenOsobni?: boolean;
+  /** Zakázka vznikla převodem webové objednávky (web_objednavky.ticket_id). */
+  zWebObjednavky?: boolean;
   /** Umí servis poslat SMS (modul, číslo)? Když ne a zákazník má e-mail, jde e-mail. */
   smsDostupna?: boolean;
 };
+
+export const DUVOD_Z_WEBOVE_OBJEDNAVKY = "Zakázka z webové objednávky – pravidlo posílá žádost jen u osobních zakázek";
 
 export type PosudekKandidata =
   | { ok: true; kanal: KanalRecenze }
@@ -250,6 +256,7 @@ export function posudKandidata(f: FaktaKandidata): PosudekKandidata {
   if (f.smazana) return { ok: false, duvod: "Zakázka je smazaná" };
   if (!f.vydanyStav) return { ok: false, duvod: "Zakázka už není ve vydaném stavu" };
   if (!normalizujOdkazRecenze(f.odkaz)) return { ok: false, duvod: "V pravidle chybí platný odkaz na recenze" };
+  if (f.jenOsobni && f.zWebObjednavky) return { ok: false, duvod: DUVOD_Z_WEBOVE_OBJEDNAVKY };
   if (f.zakaznikNechce) return { ok: false, duvod: "Zákazník má zapnuto „Neposílat žádosti o recenzi“" };
   if (f.odeslanoNaZakazku) return { ok: false, duvod: "Žádost k této zakázce už odešla" };
   const kanal = zvolKanal(f.telefon, f.email, f.smsDostupna !== false);

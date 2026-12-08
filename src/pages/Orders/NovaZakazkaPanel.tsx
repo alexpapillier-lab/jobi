@@ -247,7 +247,7 @@ export function NovaZakazkaPanel({
   // Předem zaškrtnutý servisní souhlas: jednou za koncept, po zadání telefonu.
   // Odškrtnutí obsluhou platí – znovu se nezaškrtne a nic se neuloží.
   const maTelefon = !!newDraft.customerPhone.trim();
-  const predemDruhy = servisConfig ? predemZaskrtnuteDruhy(servisConfig, platne) : [];
+  const predemDruhy = servisConfig ? predemZaskrtnuteDruhy(servisConfig, platne, !!newDraft.objednavkaId) : [];
   const predemKlic = predemDruhy.join(",");
   useEffect(() => {
     if (!maTelefon || !predemKlic || nazevSms === null) return;

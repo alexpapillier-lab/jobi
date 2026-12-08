@@ -49,6 +49,12 @@ describe("předem zaškrtnutý souhlas se servisními SMS", () => {
     expect(predemZaskrtnuteDruhy({ souhlasServisniPriPrijmuPredem: true })).toEqual(["servisni"]);
   });
 
+  it("zakázka z webové objednávky: hodnocení se nepředvyplní, servisní ano", () => {
+    const c = { souhlasServisniPriPrijmuPredem: true, souhlasRecenzePriPrijmuPredem: true };
+    expect(predemZaskrtnuteDruhy(c, {}, true)).toEqual(["servisni"]);
+    expect(predemZaskrtnuteDruhy(c, {}, false)).toEqual(["servisni", "recenze"]);
+  });
+
   it("bez nastavení recenzí se hodnocení nepředvyplní", () => {
     expect(predemZaskrtnuteDruhy({ souhlasServisniPriPrijmuPredem: true })).not.toContain("recenze");
   });

@@ -88,10 +88,13 @@ export function servisniPredemZaskrtnout(config: Record<string, unknown> | null 
 export function predemZaskrtnuteDruhy(
   config: Record<string, unknown> | null | undefined,
   platne: Partial<Record<DruhSouhlasu, string>> = {},
+  zWebObjednavky = false,
 ): DruhSouhlasu[] {
   const druhy: DruhSouhlasu[] = [];
   if (servisniPredemZaskrtnout(config)) druhy.push("servisni");
-  if (recenzePredemZaskrtnout(config)) druhy.push("recenze");
+  // Možnost odmítnout jde nabídnout jen zákazníkovi u přepážky; u zakázky
+  // z webové objednávky se hodnocení nepředvyplňuje (hodnocení tam řeší web).
+  if (recenzePredemZaskrtnout(config) && !zWebObjednavky) druhy.push("recenze");
   return druhy.filter((d) => SMI_BYT_PREDEM.includes(d) && !platne[d]);
 }
 
