@@ -14,6 +14,7 @@ import { kodMesicni } from "../../lib/provizeMesicni";
 import { kodRucni } from "../../lib/provizeRucni";
 import type { RozhodnutiProvize } from "../../lib/provizeKontrola";
 import { jeDemo } from "../demoRezim";
+import type { AdminData } from "../data";
 import type { Cekajici, PolozkaProvize, PrehledProvizi } from "./model";
 
 /** Jen pro ukázku: vyúčtování z ukázkové Ekonomiky, aby doložené příjmy seděly na stejná id. */
@@ -25,6 +26,14 @@ const db = (): any => supabase;
 export type Vysledek = { ok: boolean; zprava: string };
 const chyba = (e: unknown) => (e instanceof Error ? e.message : (e as { message?: string })?.message ?? String(e));
 const demoOk = async (zprava: string): Promise<Vysledek> => { await new Promise((r) => setTimeout(r, 250)); return { ok: true, zprava: `Ukázka: ${zprava} Nic se neuložilo.` }; };
+
+/**
+ * Testovací servisy (režim „Testovací“ v Předplatné a moduly → platby_nastaveni.rezim).
+ * Nepočítají se do provizí v Přehledu; v Provizích jsou dál vidět se štítkem „test“.
+ */
+export function testovaciServisy(d: Pick<AdminData, "fakturace">): Set<string> {
+  return new Set((d.fakturace ?? []).filter((f) => f.rezim === "testovaci").map((f) => f.serviceId));
+}
 
 /** Servisy, které mají provize nastavené (zapnuté i vypnuté). */
 export async function servisySProvizemi(demoServisy: readonly string[]): Promise<{ serviceId: string; zapnuto: boolean }[]> {
@@ -53,6 +62,15 @@ export function useProvize(serviceId: string | null, demoVyuctovani: readonly De
   const obnov = useCallback((sync = false) => setVerze((v) => ({ n: v.n + 1, sync })), []);
   const aktualni = s.klic === klic;
   return { prehled: s.klic?.split("|")[0] === serviceId ? s.prehled : null, cekajici: aktualni ? s.cekajici : null, chyba: aktualni ? s.chyba : null, nacitam: !aktualni, obnov };
+}
+
+/**
+ * Jen čtení přehledu jednoho servisu (provize_prehled + odhad čekajících) BEZ synchronizace
+ * nových zakázek – pro kartu v Přehledu Owneru, která nemá nic zapisovat. Stejná data a stejné
+ * výpočty jako obrazovka Provize; nové zakázky se načtou až jejím otevřením.
+ */
+export function nactiPrehledProvizi(sid: string, demoVyuctovani: readonly DemoVyuctovani[] = []): Promise<{ prehled: PrehledProvizi; cekajici: Cekajici | null }> {
+  return nactiProvize(sid, false, demoVyuctovani);
 }
 
 async function nactiProvize(sid: string, sync: boolean, demoVyu: readonly DemoVyuctovani[]): Promise<{ prehled: PrehledProvizi; cekajici: Cekajici | null }> {

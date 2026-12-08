@@ -30,6 +30,13 @@ describe("souhrn servisu – čtyři nezávislé stavy", () => {
     expect(s).toMatchObject({ obchod: "testovaci", obchodni: false });
     expect(odpovidaPohledu(s, "zakaznici")).toBe(false);
     expect(odpovidaPohledu(s, "interni")).toBe(true);
+    expect(odpovidaPohledu(s, "testovaci")).toBe(true);
+  });
+
+  it("pohled Testovací ukazuje jen testovací servisy (interní ne)", () => {
+    const s = jeden({ servisy: [servis(A, "Alfa")], fakturace: [{ serviceId: A, rezim: "interni" }] });
+    expect(odpovidaPohledu(s, "testovaci")).toBe(false);
+    expect(odpovidaPohledu(s, "interni")).toBe(true);
   });
 
   it("platba je nezávislá na obchodním stavu: po splatnosti, k zaplacení, k ověření", () => {
@@ -140,6 +147,15 @@ describe("čísla přehledu", () => {
       fakturace: [{ serviceId: C, rezim: "interni" }],
     });
     expect(cisla(z, sestavSouhrny(z, TED), false)).toEqual({ mrr: 1490, platicich: 2, zkusebnich: 0, prijato: 990, ocekavano: 1490, vysledek: null });
+  });
+
+  it("testovací servis bez tarifu se nepočítá do zákazníků ani přijatých plateb", () => {
+    const z = zdroje({
+      servisy: [servis(A, "Alfa"), servis(C, "Servis kol")],
+      platby: [platba(A, { zaplacenoAt: "2026-12-10", zaplacenoCastka: 990 }), platba(C, { cenaMesicne: 500, zaplacenoAt: "2026-12-10", zaplacenoCastka: 500 })],
+      fakturace: [{ serviceId: C, rezim: "testovaci" }],
+    });
+    expect(cisla(z, sestavSouhrny(z, TED), false)).toMatchObject({ mrr: 990, platicich: 1, prijato: 990 });
   });
 
   it("když se platby nenačtou, čísla jsou nedostupná, ne nulová", () => {
