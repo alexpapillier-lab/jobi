@@ -89,14 +89,13 @@ jobs:
           [ -z "$R2_ACCOUNT_ID" ] && chybi="$chybi R2_ACCOUNT_ID"
           [ -z "$R2_ACCESS_KEY_ID" ] && chybi="$chybi R2_ACCESS_KEY_ID"
           [ -z "$R2_SECRET_ACCESS_KEY" ] && chybi="$chybi R2_SECRET_ACCESS_KEY"
-          # Klíče age: řádky age1… bez komentářů. Soukromý klíč by tu byl
-          # katastrofa (repo je veřejné) – radši spadnout hned.
-          if grep -q 'AGE-SECRET-KEY-' "$PRIJEMCI"; then
-            echo "::error::V $PRIJEMCI je SOUKROMÝ klíč age. Okamžitě ho odstraň, vygeneruj nový pár a starý považuj za vyzrazený."
-            exit 1
-          fi
-          klicu=$(grep -Ec '^[[:space:]]*age1[0-9a-z]+[[:space:]]*$' "$PRIJEMCI" || true)
-          if [ "$klicu" -gt 0 ]; then
+          # Klíče age: řádky age1… mimo komentáře. Soukromý klíč by tu byl
+          # katastrofa (repo je veřejné) – skript pak skončí kódem 2 a běh spadne.
+          # Test: scripts/zaloha-db-r2.test.ts.
+          kod=0
+          klicu=$(bash scripts/zaloha-db-r2.sh prijemci "$PRIJEMCI") || kod=$?
+          case "$kod" in 0|3) ;; *) exit 1 ;; esac
+          if [ "$kod" = 0 ]; then
             echo "SIFROVANI=age" >> "$GITHUB_ENV"
             echo "Šifrování: age, příjemců $klicu."
           elif [ -n "$HESLO" ]; then
