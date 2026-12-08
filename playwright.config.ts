@@ -65,6 +65,8 @@ export default defineConfig({
     command: `npm run dev:web -- --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
+    // CSP v režimu Report-Only i na dev serveru – hlídá ji e2e/csp.spec.ts.
+    env: { ...(Object.fromEntries(Object.entries(process.env).filter(([, v]) => v !== undefined)) as Record<string, string>), JOBI_CSP_DEV: "1" },
     timeout: 120_000,
   },
 });

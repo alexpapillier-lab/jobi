@@ -27,9 +27,10 @@ serve(async (req) => {
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
-    if (newPassword.length < 6) {
+    // Stejné číslo jako MIN_DELKA_HESLA v src/lib/pravidlaHesla.ts a minimum v Supabase Auth.
+    if (newPassword.length < 8) {
       return new Response(
-        JSON.stringify({ error: "Heslo musí mít alespoň 6 znaků." }),
+        JSON.stringify({ error: "Heslo musí mít alespoň 8 znaků." }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
