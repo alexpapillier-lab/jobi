@@ -259,7 +259,7 @@ export function FormularNakladu({ ek, servisy, naklad, rezim, zavri, hotovo, dne
             </div>
           </details>
           {citliveZmeny && <label className="ek-pole"><span>Důvod opravy (povinné)</span><input className="ow-input" value={duvod} onChange={(e) => setDuvod(e.target.value)} maxLength={500} disabled={zamceno} placeholder="např. chybně zadaná částka, správně 625 Kč dle výpisu" /></label>}
-          <p className="ow-dim" style={{ margin: 0, fontSize: 12 }}>Doklady (PDF) se zatím nenahrávají – bezpečné neveřejné úložiště je navržené v docs/OWNER_2.md. Číslo dokladu pište do poznámky.</p>
+          <p className="ow-dim" style={{ margin: 0, fontSize: 12 }}>Doklady (PDF) se zatím nenahrávají – bezpečné neveřejné úložiště je navržené v jobi-interni:docs/OWNER_2.md. Číslo dokladu pište do poznámky.</p>
 
           {audit && audit.length > 0 && (
             <details className="ek-cast"><summary style={{ cursor: "pointer", fontWeight: 600 }}>Historie změn ({audit.length})</summary>

@@ -20,7 +20,7 @@ Cíl: **testovací verze**, ve které všechny současné funkce Jobi i JobiDocs
   - Změny typů: přes nový sloupec + backfill + přejmenování, ne „ALTER COLUMN“ na velkých tabulkách bez přípravy.
 - Před `supabase db push` vždy zkontroluj migraci na **kopii** nebo na testovací větvi (stejný projekt je OK, pokud migrace jen přidávají).
 
-Pravidla jsou shrnuta v `docs/MIGRATIONS_SAFETY.md`.
+Pravidla jsou shrnuta v `jobi-interni:docs/MIGRATIONS_SAFETY.md`.
 
 ### Alternativa: dva projekty (test vs prod)
 
@@ -101,7 +101,7 @@ Ověření = manuální test hlavních flow po sestavení testovacího buildu.
 | Otázka | Rozhodnutí |
 |--------|------------|
 | Supabase | Jeden projekt pro test i finále → žádná migrace dat při přechodu. |
-| Migrace DB | Vždy zpětně kompatibilní; viz `MIGRATIONS_SAFETY.md`. |
+| Migrace DB | Vždy zpětně kompatibilní; viz `jobi-interni:docs/MIGRATIONS_SAFETY.md`. |
 | Instalace | Jeden installer (Tauri pro Jobi, Electron pro JobiDocs); Mac bez podpisu = první spuštění přes „Otevřít“. |
 | Přechod test → finální | Stejná aplikace, updaty (Tauri Updater); data zůstanou. |
 

@@ -5,9 +5,9 @@ testovacím servisům (E2E testovací servis, ukázkový Servis Novák a zátě�
 servis založený jen k měření, oddíl 5). Majitel to výslovně povolil –
 aplikaci nikdo nepoužívá a nikdo za ni neplatí.
 
-`docs/KAPACITA.md` počítá, kolik místa a peněz padesát servisů spotřebuje.
+`jobi-interni:docs/KAPACITA.md` počítá, kolik místa a peněz padesát servisů spotřebuje.
 Tenhle dokument říká něco jiného: **jak rychle to odpovídá a kdy to přestane
-odpovídat.** `docs/LIMITY.md` popisuje stropy tak, jak jsou napsané v kódu;
+odpovídat.** `jobi-interni:docs/LIMITY.md` popisuje stropy tak, jak jsou napsané v kódu;
 tady jsou změřené.
 
 ## Jak se to pouští
@@ -195,7 +195,7 @@ se čeká na začátek minuty, protože okno limitu je `date_trunc('minute')`.
 | `public-booking/embed.js` | >150 | žádný | – | 31 |
 
 **Limity sedí na kus přesně** – 61. požadavek je první nad stropem 60, 121.
-nad stropem 120. Co je v `docs/LIMITY.md` napsané, to platí. Zotavení taky:
+nad stropem 120. Co je v `jobi-interni:docs/LIMITY.md` napsané, to platí. Zotavení taky:
 v následující minutě vrátil ceník zase `200`.
 
 Dvě věci k tomu:
@@ -206,7 +206,7 @@ buď zkoušet hned, nebo to vzdá. Jednořádková oprava.
 
 **`public-booking` nemá strop žádný.** Sonda vyčerpala 150 požadavků a nic.
 Potvrzuje to, co je vidět v kódu: `GET` větev `public-booking` limit vůbec
-nevolá. V `docs/LIMITY.md` tenhle endpoint chybí taky – není to opomenutí
+nevolá. V `jobi-interni:docs/LIMITY.md` tenhle endpoint chybí taky – není to opomenutí
 v dokumentaci, opravdu tam žádný limit není.
 
 ## 3. Načtení aplikace v prohlížeči
@@ -311,7 +311,7 @@ nenašel** – úzké hrdlo veřejného API není v plánech dotazů.
 `src/pages/Statistics.tsx` volají `fetchAllPages` po tisících řádcích a
 **stahují všechny zakázky servisu bez filtru** – filtrování a hledání se dělá
 až v prohlížeči. Server-side stránkování ani filtr v seznamu zakázek nejsou.
-Přesně před tím varuje `docs/KAPACITA.md` v bodě 1; tady je to potvrzené
+Přesně před tím varuje `jobi-interni:docs/KAPACITA.md` v bodě 1; tady je to potvrzené
 z druhé strany, ze zdrojáku. Statistiky mají serverovou agregaci
 (`statistiky_prehled`) a stahování všech zakázek už je u nich jen záložní
 cesta, ale seznam zakázek ji nemá.
@@ -612,7 +612,7 @@ Co z toho plyne:
   `useDeferredValue`. Zlepšení jen malé (852 → 710 ms), takže většinu času
   bere překreslení stránky Zakázky po změně stavu pole, ne filtr. **Otevřené**:
   vyprofilovat render `Orders` při psaní (React Profiler nad servisem
-  s 10k zakázkami, nejlépe na stagingu – `docs/STAGING_NAVRH.md`).
+  s 10k zakázkami, nejlépe na stagingu – `jobi-interni:docs/STAGING_NAVRH.md`).
 - **Otevření detailu 5,8–7,6 s** (rozpočet 3 s) – **otevřené**. Detail
   čeká na tlačítko „Upravit“; v malém servisu je to pod sekundu, takže
   se nejspíš něco v detailu nebo kolem něj přepočítává nad všemi zakázkami.
@@ -768,7 +768,7 @@ nezvedla. Rezervační formulář proto míří rovnou na `…supabase.co` (což
 rezervací je pár denně), takže
 **každé zobrazení stránky s rezervačním formulářem je nekešovaný dotaz na
 origin, který udělá dva dotazy do databáze za sebou – a nepočítá se do
-žádného limitu.** `docs/LIMITY.md` `public-booking` GET taky neuvádí.
+žádného limitu.** `jobi-interni:docs/LIMITY.md` `public-booking` GET taky neuvádí.
 
 **2. Cache-Control, který dostane prohlížeč, je čtyři hodiny, ne pět minut.**
 Funkce posílá `max-age=300`, ale odpověď z `api.appjobi.com` nese
@@ -831,7 +831,7 @@ lokálně.
 **8. Server-side filtr a stránkování v seznamu zakázek.** Dnes se stahují
 všechny zakázky servisu a filtruje se v prohlížeči. U 3 500 zakázek to jde,
 u 10 000 to bude znát – a to je při 937 zakázkách ročně (číslo
-z `docs/KAPACITA.md`) zhruba desátý rok, u rušnějšího servisu dřív. Není to
+z `jobi-interni:docs/KAPACITA.md`) zhruba desátý rok, u rušnějšího servisu dřív. Není to
 na teď, ale je to jediné místo, kde náklady rostou s objemem dat.
 
 *Doplněno 6. 9. 2026 (oddíl 5):* nejhorší část je pryč i bez serverového

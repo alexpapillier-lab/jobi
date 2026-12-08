@@ -6,7 +6,7 @@
 # pozastavený člen). Hlídají to:
 #   - src/lib/branaZapisu.test.ts (CI, statická kontrola migrací),
 #   - scripts/test-migrace-na-cisto.sh (databáze postavená od nuly),
-#   - kontrolní dotaz v docs/MIGRATIONS_SAFETY.md (ostrá databáze).
+#   - kontrolní dotaz v jobi-interni:docs/MIGRATIONS_SAFETY.md (ostrá databáze).
 #
 # Výjimka patří jen tabulce, do které přihlášený uživatel servisu nezapisuje
 # (píše ji server, majitel aplikace nebo je čistě technická). Jeden řádek =

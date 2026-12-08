@@ -1,5 +1,5 @@
 -- Integrační test Owner 2.0: jeden souvislý průchod majitele Jobi (bod 35 zadání,
--- docs/OWNER_2_ZADANI_E5-8.md). Kroky 1–19 navazují na sebe – každý pracuje s daty
+-- jobi-interni:docs/OWNER_2_ZADANI_E5-8.md). Kroky 1–19 navazují na sebe – každý pracuje s daty
 -- předchozích (zájemce → servis → tarif → nárok → platby → faktura → provize → náklady
 -- → ekonomika → CRM → diagnostika → incident → audit → negativní scénáře).
 --
@@ -8,7 +8,7 @@
 -- se zapisuje stejně jako ony (service_role), co dělá klient, jde přes RPC/RLS jako root.
 --   PGPORT_TEST=55448 SQL_TESTY=1 bash scripts/test-migrace-na-cisto.sh
 --   nebo: psql -d <lokalni_db> -f supabase/tests/owner_tok.sql
--- Výsledky a pokrytí: docs/OWNER_2_TESTY.md.
+-- Výsledky a pokrytí: jobi-interni:docs/OWNER_2_TESTY.md.
 
 \set ON_ERROR_STOP 1
 \set QUIET 1

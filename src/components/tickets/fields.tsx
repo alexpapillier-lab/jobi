@@ -5,7 +5,7 @@ import { textTerminu, type StavTerminu } from "../../lib/terminZakazky";
 /**
  * Sdílené prvky karty zakázky.
  *
- * Audit UI (docs/AUDIT_UI_2026-09.md) našel devatenáct velikostí písma.
+ * Audit UI (jobi-interni:docs/AUDIT_UI_2026-09.md) našel devatenáct velikostí písma.
  * Nevznikly nedbalostí – vznikly tím, že každý režim zobrazení si stejnou
  * informaci vykresloval znovu a pokaždé o chlup jinak: kód zakázky jednou
  * 12px, jindy 13px, zařízení jednou váha 600, jindy 700.

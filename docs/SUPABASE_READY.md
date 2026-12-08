@@ -24,7 +24,7 @@ Kontrolní seznam, že je projekt připraven na provoz a další vývoj, a co hl
 
 ### Migrace a schéma
 
-- **Před změnou schématu:** vždy nejdřív uprav kód (přestaň používat sloupec/tabulku), nasaď, pak přidej migraci, která maže nebo mění strukturu. Viz **docs/MIGRATIONS_SAFETY.md**.
+- **Před změnou schématu:** vždy nejdřív uprav kód (přestaň používat sloupec/tabulku), nasaď, pak přidej migraci, která maže nebo mění strukturu. Viz **jobi-interni:docs/MIGRATIONS_SAFETY.md**.
 - **Nové sloupce:** přidávej jako nullable nebo s DEFAULT, aby migrace nepadala na existujících datech.
 - **Test:** před nasazením na produkci zkus `supabase db push` na kopii nebo lokálně a ověř, že aplikace po migraci běží.
 

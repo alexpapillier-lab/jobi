@@ -78,7 +78,7 @@ Kde: **Nastavení → Firma → Ochrana údajů** (jen majitel a správce servis
   zjevně pořád komunikuje, i když na kartě je stará zakázka.
 - **Chat týmu, nápověda, logy chyb** – interní, zákazník v nich není
   evidovaný. Logy chyb mají vlastní dobu uchování.
-- **Zálohy.** Denní záloha (`docs/ZALOHY_DATABAZE.md`) drží data 90 dní
+- **Zálohy.** Denní záloha (`jobi-interni:docs/ZALOHY_DATABAZE.md`) drží data 90 dní
   a Supabase má vlastní zálohy. Anonymizovaný údaj tak v záloze dožije do
   její expirace – to je v pořádku, dokud se ze zálohy neobnovuje do provozu.
   Po obnově ze zálohy se pravidlo příští noc samo uplatní znovu (ruční

@@ -3,7 +3,7 @@
 Všechno v Jobi je připravené. Až založíte účet, projděte tenhle seznam;
 kód se měnit nemusí.
 
-> **Postup krok za krokem pro den D je v `docs/PLATBY_DEN_D.md`** – včetně
+> **Postup krok za krokem pro den D je v `jobi-interni:docs/PLATBY_DEN_D.md`** – včetně
 > zkoušky v testovacím režimu, návratu zpět a kontrolního skriptu
 > `npm run platby:kontrola`. Tenhle soubor je kratší přehled a souvislosti.
 

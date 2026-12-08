@@ -108,7 +108,7 @@ export const Servisy = memo(function Servisy({ cesta, souhrny, data }: { cesta: 
 
       <div className="ow-lista">
         <input ref={pole} className="ow-input" type="search" value={dotaz} onChange={(e) => nastavParametry(cesta, { q: e.target.value, strana: null })} placeholder="Hledat název nebo ID…  /" aria-label="Hledat servis" />
-        {data.zakazky && !data.zakazky.uplne && <span className="ow-dim" title="Zakázek za 60 dní je víc, než prohlížeč načte najednou. Počty se proto neukazují vůbec – dolní odhad by vypadal jako pokles. Řeší to serverová agregace (docs/OWNER_2.md).">Aktivita: nutná serverová agregace</span>}
+        {data.zakazky && !data.zakazky.uplne && <span className="ow-dim" title="Zakázek za 60 dní je víc, než prohlížeč načte najednou. Počty se proto neukazují vůbec – dolní odhad by vypadal jako pokles. Řeší to serverová agregace (jobi-interni:docs/OWNER_2.md).">Aktivita: nutná serverová agregace</span>}
         <span className="ow-lista-pocet">{prvni ? "" : dotaz.trim() ? `${nalezene.length} nalezeno` : `${nalezene.length} servisů`}</span>
         <UlozenePohledy oblast="servisy" cesta={cesta} sloupce={{ skryte: [...skryte], nastav: (x) => { setSkryte(new Set(x as Sloupec[])); try { localStorage.setItem(KLIC_SLOUPCU, JSON.stringify(x)); } catch { /* úložiště nedostupné */ } } }} />
         <span className="ow-sloupce-volba"><Nabidka popis="Sloupce" nechOtevrene tlacitko="Sloupce">

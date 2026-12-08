@@ -3,7 +3,7 @@
  *
  * Celý smysl ui.css je, že se hodnoty berou z theme.css. Kdyby do něj
  * začala přibývat magická čísla, vznikne přesně ta situace, kterou to
- * mělo vyřešit – pět různých "primárních tlačítek" (docs/AUDIT_UI_2026-09.md).
+ * mělo vyřešit – pět různých "primárních tlačítek" (jobi-interni:docs/AUDIT_UI_2026-09.md).
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";

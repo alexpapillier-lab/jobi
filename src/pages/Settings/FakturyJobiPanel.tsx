@@ -22,7 +22,7 @@ import { DOPLNKY, MAX_POBOCEK_NAVIC, MAX_SMS_BALICKU, doplnekKDokoupeni, doplnek
  * Sdílí platby_nastaveni a platby s panelem Platby servisů: „zaplaceno“
  * u faktury zapíše platbu za měsíc tam.
  *
- * Automatická fakturace (docs/FAKTURACE_AUTOMAT.md): období běží od začátku
+ * Automatická fakturace (jobi-interni:docs/FAKTURACE_AUTOMAT.md): období běží od začátku
  * placeného předplatného, ne po kalendářních měsících. „Vystavit další
  * období“ založí fakturu stejně jako automat (jen dřív). Platba se potvrzuje
  * skutečnou částkou a datem – přeplatek jde do kreditu, nedoplatek je
