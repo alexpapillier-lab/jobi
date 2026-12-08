@@ -92,7 +92,10 @@ export async function nactiPredplatne(serviceId: string): Promise<{ predplatne: 
 
 // ── Zápisy ──────────────────────────────────────────────────────────────
 
-/** Místo pro Owner Audit Trail (proud A). Do té doby nic nezapisuje. */
+/**
+ * Owner Audit Trail z klienta (doplněk). Změny rolí, členství, API tokenů a nároků
+ * zapisuje nezávisle na klientovi trigger do bezpecnostni_audit (migrace 20261229100000).
+ */
 export function zapisAudit(u: { serviceId: string; typ: string; pred?: unknown; po?: unknown; duvod?: string | null }): void {
   // Owner Audit Trail (migrace 20261221120000_owner_audit_spravy): jen root, tajemství se
   // odstraní na serveru. Fire-and-forget – chyba auditu (např. migrace ještě není na
@@ -100,7 +103,10 @@ export function zapisAudit(u: { serviceId: string; typ: string; pred?: unknown; 
   if (!supabase) return;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- RPC mimo generované typy
   void (supabase as any).rpc("owner_audit_zapis", { p_service_id: u.serviceId, p_typ: u.typ, p_pred: u.pred ?? null, p_po: u.po ?? null, p_duvod: u.duvod ?? null })
-    .then(() => undefined, () => undefined);
+    .then(
+      (r: { error?: { message?: string } | null }) => { if (r?.error) console.error("[owner_audit] zápis auditu selhal:", r.error.message ?? r.error); },
+      (e: unknown) => console.error("[owner_audit] zápis auditu selhal:", e),
+    );
 }
 
 /** Prodlouží zkušební období (services.zkusebni_do) a přepočte nároky; audit zapisuje DB. */

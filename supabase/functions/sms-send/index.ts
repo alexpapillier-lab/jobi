@@ -219,6 +219,14 @@ serve(async (req) => {
         { status: 503, headers: jsonHeaders },
       );
     }
+    if (rezervace.vysledek === "pojistka") {
+      // Vypínač nebo strop platformy (Owner → Provoz → Pojistky). Zastavení je
+      // zapsané v pojistky_udalosti a hlídá ho alerts-check.
+      return new Response(
+        JSON.stringify({ error: rezervace.zprava, code: "pojistka", duvod: rezervace.duvod }),
+        { status: 429, headers: jsonHeaders },
+      );
+    }
     if (rezervace.vysledek === "bez_naroku") {
       return new Response(JSON.stringify({ error: "Modul SMS není pro tento servis aktivní." }), { status: 403, headers: jsonHeaders });
     }
