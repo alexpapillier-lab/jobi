@@ -55,6 +55,15 @@ export function useProvize(serviceId: string | null, demoVyuctovani: readonly De
   return { prehled: s.klic?.split("|")[0] === serviceId ? s.prehled : null, cekajici: aktualni ? s.cekajici : null, chyba: aktualni ? s.chyba : null, nacitam: !aktualni, obnov };
 }
 
+/**
+ * Jen čtení přehledu jednoho servisu (provize_prehled + odhad čekajících) BEZ synchronizace
+ * nových zakázek – pro kartu v Přehledu Owneru, která nemá nic zapisovat. Stejná data a stejné
+ * výpočty jako obrazovka Provize; nové zakázky se načtou až jejím otevřením.
+ */
+export function nactiPrehledProvizi(sid: string, demoVyuctovani: readonly DemoVyuctovani[] = []): Promise<{ prehled: PrehledProvizi; cekajici: Cekajici | null }> {
+  return nactiProvize(sid, false, demoVyuctovani);
+}
+
 async function nactiProvize(sid: string, sync: boolean, demoVyu: readonly DemoVyuctovani[]): Promise<{ prehled: PrehledProvizi; cekajici: Cekajici | null }> {
   if (jeDemo()) { await new Promise((r) => setTimeout(r, 150)); return demoProvize(sid, demoVyu.filter((v) => v.serviceId === sid)); }
   if (!db()) throw new Error("Supabase není nastavený.");
