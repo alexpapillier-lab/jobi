@@ -66,9 +66,9 @@ export const Prehled = memo(function Prehled({ data, souhrny, ukoly }: { data: A
         <Kpi nazev={`Přijato za ${MESIC}`} nacitam={prvni} neni={c.prijato === null ? "Nedostupné" : null} hodnota={kc(c.prijato ?? 0)}
           napoveda="Platby zapsané jako přijaté za aktuální kalendářní měsíc. Vystavená faktura sama o sobě příjem není."
           poznamka={c.ocekavano ? `z ${kc(c.ocekavano)} očekávaných` : "žádné očekávané platby"} href={sestavHash({ sekce: "penize", cast: "platby" })} />
-        <Kpi nazev="Provozní výsledek" nacitam={prvni} neni="Chybí náklady" hodnota={null}
-          napoveda="Přijaté platby minus provozní náklady za měsíc. Náklady se zatím neevidují, proto výsledek nejde spočítat."
-          poznamka="evidence nákladů přijde s Ekonomikou" href={sestavHash({ sekce: "penize", cast: "ekonomika" })} />
+        <Kpi nazev="Provozní výsledek" nacitam={prvni} neni="V Ekonomice" hodnota={null}
+          napoveda="Přijaté platby minus provozní náklady za měsíc. Náklady se evidují v Ekonomice a výsledek počítá její přehled; na tuto kartu se zatím nepřenáší."
+          poznamka="otevřete Ekonomiku" href={sestavHash({ sekce: "penize", cast: "ekonomika" })} />
         <Kpi nazev="Platící servisy" nacitam={prvni} neni={c.platicich === null ? "Nedostupné" : null} hodnota={c.platicich ?? 0}
           napoveda="Servisy s aktivní měsíční platbou. Bez interních, testovacích a vypnutých."
           poznamka={c.zkusebnich > 0 ? `+ ${c.zkusebnich} ve zkušebním období` : "žádný ve zkušebním období"} href={sestavHash({ sekce: "servisy", parametry: { pohled: "platici" } })} />
