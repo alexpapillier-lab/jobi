@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { dnesDatum, jeVraceno, kdyPridano, MAX_HISTORIE_NAHRADNIHO, normalizujNahradni, pridejDoHistorie, rozdelPodlePobocky, vratitPriVydani, zapujckaPoVydani, type NahradniZarizeni, type ZapujckaData } from "./zapujcka";
+import { dnesDatum, doplnKdo, jeVraceno, rozdelZapujcky, kdyPridano, MAX_HISTORIE_NAHRADNIHO, normalizujNahradni, pridejDoHistorie, rozdelPodlePobocky, vratitPriVydani, zapujckaPoVydani, type NahradniZarizeni, type ZapujckaData } from "./zapujcka";
 
 describe("zápůjčka", () => {
   it("normalizace seznamu náhradních zařízení: nesmysly pryč, id pořadové, kauce jen kladné číslo", () => {
@@ -121,5 +121,65 @@ describe("historie náhradního zařízení", () => {
     // Bez náhradního zařízení není co vracet.
     expect(zapujckaPoVydani(null, vydani)).toBeNull();
     expect(zapujckaPoVydani(undefined, vydani)).toBeUndefined();
+  });
+
+  describe("kdo půjčil a kdo převzal zpět (doplnKdo)", () => {
+    const ja = { id: "u1", jmeno: " Alex " };
+    const kolega = { id: "u2", jmeno: "Tonda" };
+    const base: ZapujckaData = { nazev: "iPhone SE", pujceno: "2026-12-01", katalogId: "k1" };
+
+    it("nová zápůjčka: pujcil = kdo ji zadal, přezdívka oříznutá", () => {
+      expect(doplnKdo(undefined, base, ja)).toEqual({ ...base, pujcil: "u1", pujcilJmeno: "Alex" });
+    });
+
+    it("úprava poznámky nepřepíše, kdo půjčil", () => {
+      const pred = doplnKdo(undefined, base, ja);
+      expect(doplnKdo(pred, { ...pred, poznamka: "škrábanec" }, kolega)).toMatchObject({ pujcil: "u1", pujcilJmeno: "Alex", poznamka: "škrábanec" });
+    });
+
+    it("vrácení: prevzal = kdo ho označil; další úprava ho nezmění", () => {
+      const pujceno = doplnKdo(undefined, base, ja);
+      const vraceno = doplnKdo(pujceno, { ...pujceno, vraceno: "2026-12-05" }, kolega);
+      expect(vraceno).toMatchObject({ pujcil: "u1", prevzal: "u2", prevzalJmeno: "Tonda", vraceno: "2026-12-05" });
+      expect(doplnKdo(vraceno, { ...vraceno, poznamka: "ok" }, ja)).toMatchObject({ prevzal: "u2", prevzalJmeno: "Tonda" });
+    });
+
+    it("zrušené datum vrácení: převzetí pryč", () => {
+      const vraceno = doplnKdo(undefined, { ...base, vraceno: "2026-12-05" }, ja);
+      expect(vraceno.prevzal).toBe("u1");
+      const zpet = doplnKdo(vraceno, { ...vraceno, vraceno: null }, ja);
+      expect(zpet.prevzal).toBeUndefined();
+      expect(zpet.prevzalJmeno).toBeUndefined();
+    });
+
+    it("jiné zařízení = nová zápůjčka: staré údaje pryč", () => {
+      const stara = doplnKdo(undefined, { ...base, vraceno: "2026-12-05" }, kolega);
+      const nova = doplnKdo(stara, { ...stara, katalogId: "k2", nazev: "Pixel", vraceno: null }, ja);
+      expect(nova).toMatchObject({ pujcil: "u1", pujcilJmeno: "Alex" });
+      expect(nova.prevzal).toBeUndefined();
+    });
+
+    it("stará zápůjčka bez údajů zůstane bez nich; bez přihlášení se nic nedoplní", () => {
+      expect(doplnKdo(base, { ...base, poznamka: "x" }, ja).pujcil).toBeUndefined();
+      expect(doplnKdo(undefined, base, null)).toEqual(base);
+      expect(doplnKdo(undefined, base, { id: "u3", jmeno: "  " })).toEqual({ ...base, pujcil: "u3" });
+    });
+  });
+
+  it("zapujckaPoVydani s aktorem doplní, kdo převzal zpět", () => {
+    const z: ZapujckaData = { nazev: "SE", pujceno: "2026-12-01", pujcil: "u1" };
+    expect(zapujckaPoVydani(z, { zapnuto: true, vydano: true, datum: "2026-12-08", aktor: { id: "u2", jmeno: "Tonda" } }))
+      .toEqual({ ...z, vraceno: "2026-12-08", prevzal: "u2", prevzalJmeno: "Tonda" });
+    expect(zapujckaPoVydani(z, { zapnuto: true, vydano: true, datum: "2026-12-08", aktor: { id: null } }))
+      .toEqual({ ...z, vraceno: "2026-12-08" });
+  });
+
+  it("rozdelZapujcky: nejnovější první, aktuální = nevrácená", () => {
+    const r = (id: string, pujceno: string, vraceno?: string) => ({ ticketId: id, code: id, zakaznik: null, zapujcka: { nazev: "SE", pujceno, vraceno } });
+    const { aktualni, historie } = rozdelZapujcky([r("a", "2026-10-01", "2026-10-05"), r("c", "2026-12-01"), r("b", "2026-11-01", "2026-11-03")]);
+    expect(historie.map((x) => x.ticketId)).toEqual(["c", "b", "a"]);
+    expect(aktualni?.ticketId).toBe("c");
+    expect(rozdelZapujcky([r("a", "2026-10-01", "2026-10-05")]).aktualni).toBeNull();
+    expect(rozdelZapujcky([])).toEqual({ aktualni: null, historie: [] });
   });
 });

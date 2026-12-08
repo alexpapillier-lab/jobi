@@ -4,6 +4,7 @@ import { useEntitlements } from "../../hooks/useEntitlements";
 import { showToast } from "../../components/Toast";
 import { CheckIcon } from "../../components/icons";
 import { ApiObjednavkyNastaveni } from "./ApiObjednavkyNastaveni";
+import { zkopirovat } from "../../lib/schranka";
 
 type Rezim = "hidden" | "boolean" | "exact";
 
@@ -261,7 +262,7 @@ export function ApiNastaveni({ activeServiceId }: { activeServiceId: string | nu
 
   const zkopiruj = async (text: string) => {
     try {
-      await navigator.clipboard.writeText(text);
+      if (!(await zkopirovat(text))) throw new Error("Zápis do schránky se nepovedl");
       showToast("Zkopírováno", "success");
     } catch {
       showToast("Kopírování se nepodařilo", "error");

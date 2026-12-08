@@ -2454,6 +2454,7 @@ export default function Orders({
         setCaptureQRLoading={setCaptureQRLoading}
         nahradniZarizeni={nahradniZarizeni}
         pujceneKusy={pujceneKusy}
+        aktor={{ id: session?.user?.id ?? null, jmeno: userProfile?.nickname ?? null }}
         skryteSekce={skryteSekce}
       />
 

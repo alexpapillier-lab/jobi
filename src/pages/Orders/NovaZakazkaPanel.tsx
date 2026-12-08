@@ -32,7 +32,7 @@ import type { Branch } from "../../lib/branches";
 import type { DeviceRepair } from "../../lib/catalogStorage";
 import type { KdyOdmenyText, PravidloOdmeny } from "../../lib/odmeny";
 import type { PrednastavenaSleva } from "../../lib/prednastaveneSlevy";
-import type { NahradniZarizeni } from "../../lib/zapujcka";
+import type { Aktor, NahradniZarizeni } from "../../lib/zapujcka";
 import type { SkrytelnaSekce } from "../../lib/sekceDetailu";
 import type { ModelWithHierarchy, NewOrderDraft, ShodaZakaznika, TicketEx } from "./typy";
 import { formatIco, formatPhoneNumber, formatZipCode } from "./formatovani";
@@ -127,6 +127,8 @@ type Props = {
   /** Seznam náhradních zařízení servisu (Nastavení → Zakázky) a co je právě půjčené – pro výběr zápůjčky už při příjmu. */
   nahradniZarizeni: NahradniZarizeni[];
   pujceneKusy: { id: string; code: string | null; katalogId: string }[];
+  /** Přihlášený uživatel – do zápůjčky se uloží jako ten, kdo půjčil. */
+  aktor?: Aktor | null;
   skryteSekce: Set<SkrytelnaSekce>;
 };
 
@@ -201,6 +203,7 @@ export function NovaZakazkaPanel({
   setCaptureQRLoading,
   nahradniZarizeni,
   pujceneKusy,
+  aktor = null,
   skryteSekce,
 }: Props) {
   const nazevSms = useNazevServisuProSms(activeServiceId);
@@ -791,6 +794,7 @@ export function NovaZakazkaPanel({
             branchId={hasBranches ? (newDraft.branchId ?? branchForNew?.id ?? null) : null}
             nazevPobocky={(id) => branches.find((b) => b.id === id)?.name ?? "jiná pobočka"}
             pujcenaJinde={Object.fromEntries(pujceneKusy.map((p) => [p.katalogId, p.code ?? "jiná zakázka"]))}
+            aktor={aktor}
           />
         </div>
       )}

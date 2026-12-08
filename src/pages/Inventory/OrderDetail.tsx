@@ -11,6 +11,7 @@ import {
   deleteOrder, loadTicketCodes, receiveOrder, textObjednavky, updateItems, updateOrder,
   type OrderItemInput, type PurchaseOrder, type PurchaseOrderStatus, type Supplier,
 } from "../../lib/purchaseOrders";
+import { zkopirovat } from "../../lib/schranka";
 
 const formatKc = new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "CZK", maximumFractionDigits: 0 });
 
@@ -265,7 +266,7 @@ export function OrderDetail({
 
   const kopirovat = async () => {
     try {
-      await navigator.clipboard.writeText(text());
+      if (!(await zkopirovat(text()))) throw new Error("Zápis do schránky se nepovedl");
       showToast("Objednávka zkopírována do schránky", "success");
     } catch (e) {
       reportError({ code: "inventory.po.clipboard_failed", error: e, userMessage: "Do schránky se nepodařilo zapsat", source: "OrderDetail" });
