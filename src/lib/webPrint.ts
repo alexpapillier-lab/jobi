@@ -14,7 +14,7 @@
  * - Hlavičkový papír jako PDF (`letterheadPdfUrl`) se nesloučí.
  * - „Uložit PDF“ = v dialogu zvolit cíl „Uložit jako PDF“.
  */
-import { documentsFromConfig, normalizeDocuments, renderDocument, templateFor, type DocType, type DocumentsV2 } from "../../jobidocs/core/index";
+import { documentsFromConfig, dorovnejDokument, normalizeDocuments, renderDocument, templateFor, type DocType, type DocumentsV2 } from "../../jobidocs/core/index";
 import { loadDocumentsConfigRawFromDB } from "./documentSettings";
 import type { DocumentData } from "./documentData";
 import { nazevPdfProTisk } from "./nazevPdf";
@@ -61,14 +61,16 @@ export async function buildDocumentHtmlForWeb(
   });
 }
 
-/** Počká, až se v dokumentu načtou obrázky (logo, razítko, QR) a doběhne měření stránky. */
-async function waitForDocument(doc: Document, timeoutMs = 6000): Promise<void> {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    if (doc.documentElement.dataset.fit === "done") return;
-    await new Promise((r) => setTimeout(r, 100));
-  }
-}
+/**
+ * Sandbox pro rámy s vygenerovaným HTML dokladu (tisk, náhled, uzávěrka).
+ *
+ * Bez `allow-scripts`: kdyby se do HTML dostal skript (data zakázky, šablona),
+ * nespustí se – ani s CSP, ani bez ní. `allow-same-origin` nechává aplikaci
+ * sáhnout do dokumentu (měření stránky, titulek PDF) a `allow-modals` pustí
+ * tiskový dialog. Měření, které dřív dělal skript uvnitř dokumentu, dělá
+ * `dorovnejDokument()` zvenku.
+ */
+export const SANDBOX_DOKLADU = "allow-same-origin allow-modals";
 
 /**
  * Skrytý iframe, ze kterého se tiskne. Je JEDEN na celou dobu běhu
@@ -103,6 +105,7 @@ function ziskatTiskovyIframe(): { iframe: HTMLIFrameElement; novy: boolean } {
   iframe.style.height = "0";
   iframe.style.border = "0";
   iframe.style.visibility = "hidden";
+  iframe.setAttribute("sandbox", SANDBOX_DOKLADU);
   tiskovyIframe = iframe;
   return { iframe, novy: true };
 }
@@ -147,7 +150,7 @@ export async function printHtmlInBrowser(html: string, nazevSouboru?: string): P
     throw new Error("Nepodařilo se připravit tiskový náhled.");
   }
 
-  await waitForDocument(doc);
+  await dorovnejDokument(doc);
 
   const puvodniTitulek = document.title;
   if (nazevSouboru) {

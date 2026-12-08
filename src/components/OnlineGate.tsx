@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { supabase, supabaseUrl, supabaseAnonKey, supabaseFetch, resetTauriFetchState, msSinceSupabaseResponse } from "../lib/supabaseClient";
 
 import { textChyby } from "../utils/errorNormalizer";
+import { dalsiPokusZaMs, textOdpoctu } from "../lib/opakovaniPripojeni";
 type OnlineGateProps = {
   children: React.ReactNode;
 };
@@ -67,8 +68,22 @@ export function OnlineGate({ children }: OnlineGateProps) {
   /** Aplikace už jednou běžela online – výpadek řešit proužkem, ne odmontováním. */
   const everOnlineRef = useRef(false);
   const failStreakRef = useRef(0);
+  /**
+   * Pořadí kontroly. „Zkusit znovu“ spustí novou kontrolu hned, i když ta
+   * předchozí ještě visí – výsledek staré se pak zahodí.
+   */
+  const kontrolaRef = useRef(0);
+  /** Kdy proběhne další automatický pokus (jen dokud aplikace nebyla ani jednou online). */
+  const [dalsiPokusV, setDalsiPokusV] = useState<number | null>(null);
+  /** Úvodní kontrola trvá déle než obvykle – ukázat vysvětlení a tlačítko. */
+  const [dlouhoCeka, setDlouhoCeka] = useState(false);
+  const [, setTik] = useState(0);
 
   const CONNECTION_TIMEOUT_MS = 20_000;
+  /** Při startu není co ukázat, tak se na jednu odpověď nečeká tak dlouho. */
+  const START_TIMEOUT_MS = 10_000;
+  /** Po kolika ms úvodního čekání ukázat „trvá to déle…“ a tlačítko. */
+  const DLOUHO_CEKA_MS = 6_000;
   const MAX_RETRIES = 2;
   /** Kolik kontrol po sobě musí selhat, než se proužek ukáže (jedna chybějící odpověď není výpadek). */
   const BANNER_AFTER_FAILS = 3;
@@ -76,8 +91,15 @@ export function OnlineGate({ children }: OnlineGateProps) {
   const RECENT_TRAFFIC_MS = 90_000;
 
   const checkConnection = useCallback(async () => {
+    const id = ++kontrolaRef.current;
+    const aktualni = () => id === kontrolaRef.current;
+    setDalsiPokusV(null);
+    /** Neúspěch před prvním připojením: hláška + automatický další pokus s odstupem. */
+    const naplanujDalsi = () => {
+      if (!everOnlineRef.current) setDalsiPokusV(Date.now() + dalsiPokusZaMs(failStreakRef.current));
+    };
     if (!supabaseUrl || !supabaseAnonKey) {
-      setError("Supabase není nakonfigurován. Zkontrolujte VITE_SUPABASE_URL a VITE_SUPABASE_ANON_KEY v .env souboru.");
+      setError("Supabase není nakonfigurován. Zkontrolujte VITE_SUPABASE_URL a VITE_SUPABASE_PUBLISHABLE_KEY v .env souboru.");
       setIsOnline(false);
       setIsChecking(false);
       return;
@@ -99,6 +121,7 @@ export function OnlineGate({ children }: OnlineGateProps) {
       if (!everOnlineRef.current || failStreakRef.current >= BANNER_AFTER_FAILS) {
         setError("Zařízení je offline. Zkontrolujte připojení k internetu.");
         setIsOnline(false);
+        naplanujDalsi();
       }
       setIsChecking(false);
       return;
@@ -106,6 +129,8 @@ export function OnlineGate({ children }: OnlineGateProps) {
 
     try {
       for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+        if (!aktualni()) return;
+        const limitMs = everOnlineRef.current ? CONNECTION_TIMEOUT_MS : START_TIMEOUT_MS;
         try {
           // auth/health je lehký endpoint (neprobouzí DB), vhodnější než services pro connectivity check
           const res = await Promise.race([
@@ -113,7 +138,7 @@ export function OnlineGate({ children }: OnlineGateProps) {
               headers: { apikey: supabaseAnonKey },
             }),
             new Promise<never>((_, reject) =>
-              setTimeout(() => reject(new Error("timeout")), CONNECTION_TIMEOUT_MS)
+              setTimeout(() => reject(new Error("timeout")), limitMs)
             ),
           ]);
 
@@ -122,6 +147,7 @@ export function OnlineGate({ children }: OnlineGateProps) {
           // dat cokoli říkalo – hlásit kvůli tomu výpadek byl planý poplach.
           // Skutečný výpadek pozná jen 5xx (projekt se obnovuje) nebo to, že
           // spojení vůbec nevznikne.
+          if (!aktualni()) return;
           if (res.status < 500) {
             if (!res.ok) console.warn(`[OnlineGate] health vrátil HTTP ${res.status} – server ale odpovídá, beru jako online`);
             everOnlineRef.current = true;
@@ -132,6 +158,7 @@ export function OnlineGate({ children }: OnlineGateProps) {
           }
           throw new Error(`HTTP ${res.status}`);
         } catch (err) {
+          if (!aktualni()) return;
           console.warn(`[OnlineGate] Connection check attempt ${attempt}/${MAX_RETRIES} failed:`, err);
           if (attempt < MAX_RETRIES) {
             // V Tauri se HTTP klient umí zaseknout – před opakováním ho resetovat.
@@ -161,13 +188,36 @@ export function OnlineGate({ children }: OnlineGateProps) {
           if (!everOnlineRef.current || failStreakRef.current >= BANNER_AFTER_FAILS) {
             setError(getConnectionErrorMessage(err));
             setIsOnline(false);
+            naplanujDalsi();
           }
         }
       }
     } finally {
-      setIsChecking(false);
+      if (aktualni()) setIsChecking(false);
     }
   }, []);
+
+  // Automatický další pokus, dokud se aplikace ani jednou nepřipojila.
+  // Odpočet se překresluje po vteřině, ať je vidět, že se něco děje.
+  useEffect(() => {
+    if (dalsiPokusV == null) return;
+    const zbyva = dalsiPokusV - Date.now();
+    const pokus = setTimeout(() => {
+      resetTauriFetchState();
+      setIsChecking(true);
+      checkConnection();
+    }, Math.max(0, zbyva));
+    const odpocet = setInterval(() => setTik((t) => t + 1), 1000);
+    return () => { clearTimeout(pokus); clearInterval(odpocet); };
+  }, [dalsiPokusV, checkConnection]);
+
+  // Úvodní „Kontrola připojení…“ nesmí vypadat jako zamrzlá aplikace.
+  useEffect(() => {
+    if (isOnline !== null) return;
+    setDlouhoCeka(false);
+    const t = setTimeout(() => setDlouhoCeka(true), DLOUHO_CEKA_MS);
+    return () => clearTimeout(t);
+  }, [isOnline]);
 
   useEffect(() => {
     setIsChecking(true);
@@ -190,8 +240,8 @@ export function OnlineGate({ children }: OnlineGateProps) {
     };
   }, [checkConnection]);
 
+  /** Ruční pokus: spustí novou kontrolu hned (i když stará ještě visí). */
   const retry = () => {
-    if (isChecking) return;
     resetTauriFetchState();
     setIsChecking(true);
     checkConnection();
@@ -214,8 +264,32 @@ export function OnlineGate({ children }: OnlineGateProps) {
           color: "var(--text, #333)",
         }}
       >
-        <div style={{ textAlign: "center" }}>
+        <div style={{ textAlign: "center", maxWidth: 420, padding: 24 }}>
           <div style={{ fontSize: 16, marginBottom: 12 }}>Kontrola připojení k cloudu...</div>
+          {dlouhoCeka && (
+            <>
+              <p style={{ fontSize: 14, color: "var(--muted, #666)", margin: "0 0 16px 0", lineHeight: 1.5 }}>
+                Trvá to déle než obvykle. Zkontrolujte připojení k internetu, nebo to zkuste znovu.
+              </p>
+              <button
+                type="button"
+                onClick={retry}
+                style={{
+                  padding: "10px 20px",
+                  borderRadius: 12,
+                  border: "none",
+                  background: "var(--accent, #2563eb)",
+                  color: "white",
+                  fontSize: 14,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  fontFamily: "system-ui, -apple-system, sans-serif",
+                }}
+              >
+                Zkusit znovu
+              </button>
+            </>
+          )}
         </div>
       </div>
     );
@@ -338,8 +412,12 @@ export function OnlineGate({ children }: OnlineGateProps) {
           >
             {isChecking ? "Kontroluji připojení…" : "Zkusit znovu"}
           </button>
-          <p style={{ marginTop: 12, fontSize: 12, color: "var(--muted)" }}>
-            Připojení se kontroluje každých 30 s. Při obnovení se aplikace načte automaticky.
+          <p data-dalsi-pokus style={{ marginTop: 12, fontSize: 12, color: "var(--muted)" }}>
+            {isChecking
+              ? "Zkouším se znovu připojit…"
+              : dalsiPokusV != null
+                ? `Další pokus ${textOdpoctu(dalsiPokusV - Date.now())}. Jakmile se cloud ozve, aplikace se načte sama.`
+                : "Jakmile se cloud ozve, aplikace se načte sama."}
           </p>
         </div>
       </div>

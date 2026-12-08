@@ -15,7 +15,71 @@ export type ZapujckaData = {
   poznamka?: string;
   /** Odkaz na položku seznamu náhradních zařízení servisu, když se vybíralo z něj. */
   katalogId?: string;
+  /** user_id toho, kdo zařízení půjčil (starší zápůjčky ho nemají). */
+  pujcil?: string;
+  /** Přezdívka toho, kdo půjčil, v okamžiku půjčení. */
+  pujcilJmeno?: string;
+  /** user_id toho, kdo zařízení převzal zpět (ručně nebo trigger při vydání). */
+  prevzal?: string;
+  /** Přezdívka toho, kdo převzal zpět, v okamžiku vrácení. */
+  prevzalJmeno?: string;
 };
+
+/** Kdo v aplikaci právě něco dělá – do zápůjčky se uloží jako pujcil/prevzal. */
+export type Aktor = { id: string | null | undefined; jmeno?: string | null };
+
+/**
+ * Doplní do zápůjčky, kdo ji půjčil a kdo převzal zpět, podle toho, co se
+ * změnilo oproti předchozímu stavu:
+ *   * nová zápůjčka (dřív žádná nebo jiné zařízení) → pujcil = aktor,
+ *   * nově vyplněné datum vrácení → prevzal = aktor,
+ *   * zrušené datum vrácení → prevzal pryč (zařízení je zas u zákazníka).
+ * Jinak se údaje převezmou z předchozího stavu – úprava poznámky je nepřepíše.
+ * Bez přihlášeného uživatele nic nedoplní.
+ */
+export function doplnKdo(
+  predtim: ZapujckaData | null | undefined,
+  nove: ZapujckaData,
+  aktor: Aktor | null | undefined,
+): ZapujckaData {
+  const out: ZapujckaData = { ...nove };
+  const id = aktor?.id || undefined;
+  const jmeno = aktor?.jmeno?.trim() || undefined;
+  const stejnaZapujcka = !!predtim && (predtim.katalogId ?? null) === (nove.katalogId ?? null) && predtim.nazev === nove.nazev;
+  if (stejnaZapujcka) {
+    if (!out.pujcil && predtim!.pujcil) { out.pujcil = predtim!.pujcil; out.pujcilJmeno = predtim!.pujcilJmeno; }
+  } else {
+    delete out.pujcil; delete out.pujcilJmeno; delete out.prevzal; delete out.prevzalJmeno;
+    if (id) { out.pujcil = id; if (jmeno) out.pujcilJmeno = jmeno; }
+  }
+  const bylVracen = stejnaZapujcka && !!predtim!.vraceno;
+  if (!out.vraceno) {
+    delete out.prevzal; delete out.prevzalJmeno;
+  } else if (bylVracen) {
+    if (!out.prevzal && predtim!.prevzal) { out.prevzal = predtim!.prevzal; out.prevzalJmeno = predtim!.prevzalJmeno; }
+  } else if (id) {
+    out.prevzal = id;
+    if (jmeno) out.prevzalJmeno = jmeno; else delete out.prevzalJmeno;
+  }
+  return out;
+}
+
+/** Jedna zápůjčka zařízení ze seznamu servisu (řádek historie v detailu zařízení). */
+export type ZapujckaZarizeni = {
+  ticketId: string;
+  code: string | null;
+  zakaznik: string | null;
+  zapujcka: ZapujckaData;
+};
+
+/**
+ * Seřadí zápůjčky jednoho zařízení (nejnovější první) a vrátí tu, která
+ * právě běží (bez data vrácení), pokud nějaká je.
+ */
+export function rozdelZapujcky(radky: ZapujckaZarizeni[]): { aktualni: ZapujckaZarizeni | null; historie: ZapujckaZarizeni[] } {
+  const historie = [...radky].sort((a, b) => (b.zapujcka.pujceno ?? "").localeCompare(a.zapujcka.pujceno ?? ""));
+  return { aktualni: historie.find((r) => !r.zapujcka.vraceno) ?? null, historie };
+}
 
 /** Náhradní zařízení, která servis půjčuje (Nastavení → Zakázky → Náhradní zařízení). */
 export type NahradniZarizeni = {
@@ -124,4 +188,35 @@ export function dnesDatum(): string {
 
 export function jeVraceno(z: ZapujckaData | null | undefined): boolean {
   return !!z?.vraceno;
+}
+
+/** Klíč v service_settings.config: při vydání zakázky označit náhradní zařízení jako vrácené. */
+export const KLIC_VRATIT_PRI_VYDANI = "nahradni_vratit_pri_vydani";
+
+/** Je v configu servisu zapnuté automatické vrácení při vydání? Výchozí vypnuto. */
+export function vratitPriVydani(config: Record<string, unknown> | null | undefined): boolean {
+  return config?.[KLIC_VRATIT_PRI_VYDANI] === true;
+}
+
+/**
+ * Náhradní zařízení po přepnutí zakázky do vydaného stavu. Zrcadlo triggeru
+ * trg_tickets_zapujcka_vraceni (migrace 20261228093000): když je nastavení
+ * zapnuté, zakázka se právě vydala a zařízení ještě není vrácené, doplní se
+ * datum vydání a kdo zakázku vydal (prevzal). Jinak beze změny (vrací stejný objekt).
+ */
+export function zapujckaPoVydani(
+  zapujcka: ZapujckaData | null | undefined,
+  o: { zapnuto: boolean; vydano: boolean; datum: string; aktor?: Aktor | null },
+): ZapujckaData | null | undefined {
+  if (!o.zapnuto || !o.vydano || !zapujcka || typeof zapujcka !== "object") return zapujcka;
+  if (typeof zapujcka.vraceno === "string" && zapujcka.vraceno.trim()) return zapujcka;
+  const out: ZapujckaData = { ...zapujcka, vraceno: o.datum };
+  // Kdo převzal zpět = kdo zakázku vydal (migrace 20261229130000).
+  if (o.aktor?.id) {
+    delete out.prevzalJmeno;
+    out.prevzal = o.aktor.id;
+    const jmeno = o.aktor.jmeno?.trim();
+    if (jmeno) out.prevzalJmeno = jmeno;
+  }
+  return out;
 }

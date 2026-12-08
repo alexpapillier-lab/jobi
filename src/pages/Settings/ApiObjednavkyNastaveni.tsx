@@ -4,6 +4,7 @@ import { showToast } from "../../components/Toast";
 import { POPIS_UDALOSTI, UDALOSTI, type Udalost } from "../../lib/objednavky";
 import { mergeServiceConfig, nactiServiceConfig } from "../../lib/serviceSettingsSync";
 import { nastaveniFormulare, type NastaveniFormulare } from "../../../supabase/functions/_shared/objednavky";
+import { zkopirovat } from "../../lib/schranka";
 
 const VEREJNE_API = "https://api.appjobi.com/v1";
 
@@ -188,7 +189,7 @@ export function ApiObjednavkyNastaveni({ activeServiceId, tokeny, slug, maApi = 
 
   const zkopiruj = async (text: string) => {
     try {
-      await navigator.clipboard.writeText(text);
+      if (!(await zkopirovat(text))) throw new Error("Zápis do schránky se nepovedl");
       showToast("Zkopírováno", "success");
     } catch {
       showToast("Kopírování se nepodařilo", "error");
@@ -204,7 +205,7 @@ export function ApiObjednavkyNastaveni({ activeServiceId, tokeny, slug, maApi = 
       {maApi && (<>
       <div style={nadpis}>Objednávky z webu</div>
       <p style={popis}>
-        Formulář „Pošlete nám zařízení“ nebo e-shop na vašem webu pošle objednávku opravy do Jobi.
+        Formulář „Pošlete nám zařízení“ nebo e-shop na vašem webu pošle objednávku opravy do jobi.
         Objeví se v <strong style={{ color: "var(--text)" }}>Zakázkách nahoře v Příchozích objednávkách</strong> a na stránce Dnes;
         když zásilka dorazí, jedním kliknutím z ní založíte zakázku. Web se pak přes webhook dozví
         číslo zakázky a každou změnu jejího stavu.
@@ -305,7 +306,7 @@ export function ApiObjednavkyNastaveni({ activeServiceId, tokeny, slug, maApi = 
 
       {maFormular && (
       <div data-tour="api-objednavky-formular">
-        <div style={nadpis}>Formulář Jobi pro váš web</div>
+        <div style={nadpis}>Formulář jobi pro váš web</div>
         <p style={popis}>
           Nemáte na webu vlastní formulář? Vložte tenhle. Zákazník vyplní kontakt, zařízení
           (s výběrem z vašeho ceníku), závadu a jestli zařízení přinese osobně, nebo pošle.

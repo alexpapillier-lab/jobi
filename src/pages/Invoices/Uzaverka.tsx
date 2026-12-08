@@ -4,6 +4,7 @@ import { Button } from "../../components/ui";
 import { formatCurrency } from "../../lib/invoiceMath";
 import { showToast } from "../../components/Toast";
 import { ZPUSOB_PLATBY_LABELS, asZpusobPlatby, type Invoice, type ZpusobPlatby } from "./types";
+import { SANDBOX_DOKLADU } from "../../lib/webPrint";
 
 /**
  * Denní uzávěrka: co bylo ten den zaplaceno, rozdělené podle způsobu platby.
@@ -62,6 +63,8 @@ export function UzaverkaDialog({ open, onClose, invoices, nazevServisu }: { open
     try {
       const ramec = document.createElement("iframe");
       ramec.setAttribute("aria-hidden", "true");
+      // Bez skriptů (CSP) – tisk spouští aplikace zvenku.
+      ramec.setAttribute("sandbox", SANDBOX_DOKLADU);
       ramec.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0";
       ramec.srcdoc = html.replace("<script>window.onload=function(){window.print();}</script>", "");
       ramec.onload = () => {

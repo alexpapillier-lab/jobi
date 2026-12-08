@@ -15,7 +15,8 @@ type Service = { service_id: string; service_name: string };
 
 export function PrepravaDpdPanel({ services }: { services: Service[] }) {
   const [vsechna, setVsechna] = useState<NastaveniDpd[]>([]);
-  const [serviceId, setServiceId] = useState("");
+  // Jediný servis (detail servisu v novém adminu) je vybraný rovnou.
+  const [serviceId, setServiceId] = useState(() => (services.length === 1 ? services[0].service_id : ""));
   const [zapnuto, setZapnuto] = useState(false);
   const [dsw, setDsw] = useState("");
   const [testovaci, setTestovaci] = useState(false);

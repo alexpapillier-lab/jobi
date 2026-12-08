@@ -1,0 +1,71 @@
+/* Peníze → Provize: tři kroky, kompaktní řádky (i na telefonu bez široké tabulky). */
+.pv-servisy { justify-content: space-between; }
+.pv-krok .ow-chip, .pv-servisy .ow-chip { white-space: nowrap; flex: none; }
+.pv-servisy .ow-chip small { margin-left: 6px; color: var(--ow-dim); }
+
+.pv-kroky { list-style: none; margin: 4px 0 16px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; counter-reset: none; }
+.pv-kroky a { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--ow-line); border-radius: var(--ow-r); color: inherit; text-decoration: none; background: var(--ow-surface); height: 100%; box-sizing: border-box; }
+.pv-kroky a:hover { background: var(--ow-hover); }
+.pv-kroky b { font-size: 13px; }
+.pv-kroky span { font-size: 12px; color: var(--ow-dim); font-variant-numeric: tabular-nums; }
+.pv-kroky li + li a { position: relative; }
+
+.pv-krok { margin: 0 0 22px; padding: 14px 16px 16px; border: 1px solid var(--ow-line); border-radius: var(--ow-r); background: var(--ow-surface); scroll-margin-top: 12px; }
+.pv-krok > h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; font-size: 16px; font-weight: 650; }
+.pv-cislo { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #1f5fbf; color: #fff; font-size: 12px; font-weight: 700; flex: none; }
+.pv-popis { margin: 0 0 12px; color: var(--ow-dim); font-size: 13px; line-height: 1.5; max-width: 80ch; }
+.pv-popis b { color: var(--text); }
+
+.pv-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.pv-form .ow-input { flex: 1 1 200px; min-width: 0; }
+.pv-form .ow-num { flex: 0 1 140px; }
+
+.pv-detail { margin-top: 10px; border: 1px solid var(--ow-line-soft); border-radius: var(--ow-r); padding: 8px 12px; }
+.pv-detail > summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.pv-detail > summary .ow-dim { font-weight: 400; margin-left: 6px; }
+
+.pv-mesicni { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+
+.pv-radky { list-style: none; margin: 8px 0 0; padding: 0; border-top: 1px solid var(--ow-line-soft); }
+.pv-radek { padding: 8px 0; border-bottom: 1px solid var(--ow-line-soft); }
+.pv-radek[data-vyrazeno] .pv-kod b, .pv-radek[data-vyrazeno] .pv-castky b { text-decoration: line-through; color: var(--ow-dim); }
+.pv-radek-hlava { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 14px; align-items: center; }
+.pv-kod, .pv-castky { display: flex; flex-direction: column; min-width: 0; }
+.pv-kod small, .pv-castky small { color: var(--ow-dim); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-castky { text-align: right; font-variant-numeric: tabular-nums; }
+.pv-radek-akce { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.pv-varovani { font-size: 12px; color: var(--ow-warn); font-weight: 600; }
+.pv-prazdno { padding: 14px 0; color: var(--ow-dim); }
+
+.pv-rozhodnuti { margin-top: 8px; padding: 10px 12px; border-left: 3px solid var(--ow-warn); background: color-mix(in srgb, var(--ow-warn) 6%, transparent); border-radius: 0 var(--ow-r) var(--ow-r) 0; }
+.pv-rozhodnuti p { margin: 0 0 6px; }
+.pv-oprava { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; font-size: 13px; padding: 2px 0; }
+.pv-oprava small { color: var(--ow-dim); }
+.pv-volby { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+.pv-volby .ow-input { width: 130px; }
+
+.pv-pata { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.ow .ow-btn[data-nebezpecne] { background: var(--ow-bad); border-color: var(--ow-bad); color: #fff; }
+
+@media (max-width: 640px) {
+  .pv-kroky { grid-template-columns: 1fr; }
+  .pv-krok { padding: 12px; }
+  .pv-radek-hlava { grid-template-columns: minmax(0, 1fr) auto; }
+  .pv-radek-hlava > :last-child { grid-column: 1 / -1; justify-self: start; }
+  .pv-servisy .ow-chips, .pv-krok .ow-chips { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; padding-bottom: 2px; }
+  .pv-krok .ow-lista > .ow-input { flex: 1 1 100%; }
+}
+
+/* Karta Provize na Přehledu (ProvizeVPrehledu). */
+.pv-prehled-radek { color: inherit; text-decoration: none; }
+.pv-prehled-radek:hover { background: var(--ow-hover); }
+.pv-prehled-radek small [data-ton="pozor"] { color: var(--ow-warn); font-weight: 550; }
+.pv-prehled-cislo { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; flex: none; min-width: 112px; text-align: right; }
+.pv-prehled-cislo small { color: var(--ow-dim); font-size: 11.5px; }
+.pv-prehled-cislo b { font-weight: 600; }
+.pv-prehled-pozn { min-height: 0; padding-top: 6px; padding-bottom: 6px; }
+@media (max-width: 760px) {
+  .pv-prehled-radek { flex-wrap: wrap; row-gap: 4px; }
+  .pv-prehled-radek .ow-row-text { flex: 1 1 100%; }
+  .pv-prehled-cislo { flex: 1 1 0; align-items: flex-start; text-align: left; min-width: 0; }
+}

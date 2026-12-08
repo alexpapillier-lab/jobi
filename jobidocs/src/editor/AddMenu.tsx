@@ -63,7 +63,7 @@ export function VariableDialog({ onPick, onClose }: { onPick: (key: string) => v
     <div className="dlg-backdrop" onMouseDown={onClose}>
       <div className="dlg" onMouseDown={(e) => e.stopPropagation()}>
         <h3>Vložit údaj</h3>
-        <p>Na místo kurzoru se vloží údaj ze zakázky. Při tisku ho Jobi nahradí skutečnou hodnotou.</p>
+        <p>Na místo kurzoru se vloží údaj ze zakázky. Při tisku ho jobi nahradí skutečnou hodnotou.</p>
         <input className="ui-input" placeholder="Hledat…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus style={{ marginBottom: 8 }} />
         <div style={{ maxHeight: "50vh", overflow: "auto" }}>
           {groups.map((g) => (

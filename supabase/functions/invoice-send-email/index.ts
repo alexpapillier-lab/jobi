@@ -6,6 +6,8 @@ import { buildSpayd } from "../_shared/spayd.ts";
 import { resendFetch } from "../_shared/resend.ts";
 import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
 import { zapisChybu } from "../_shared/chyby.ts";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
+import { druhDokladu, nazevDokladu, odmitnutiFaktury, predmetFaktury, textFaktury } from "../_shared/fakturaMail.ts";
 
 /** PDF z aplikace (base64). Kontroluje se velikost a hlavička %PDF-, nic víc. */
 const MAX_PDF_BAJTU = 8 * 1024 * 1024;
@@ -48,7 +50,7 @@ serve(async (req) => {
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const anonKey = verejnyKlic()!;
     const userClient = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: `Bearer ${token}` } },
       auth: { persistSession: false },
@@ -62,11 +64,17 @@ serve(async (req) => {
     }
     const userId = userRes.user.id;
 
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const serviceKey = tajnyKlic()!;
     const svc = createClient(supabaseUrl, serviceKey);
 
     const body = await req.json();
-    const { invoice_id, recipient, subject, body: emailBody, service_id } = body;
+    /* Předmět a text se od klienta neberou (bezpečnostní audit, nález V2):
+       skládají se ze šablony níž. Příjemce musí být zákazník z dokladu,
+       z karty zákazníka nebo ze zakázky; jinou adresu musí obsluha výslovně
+       potvrdit (`jina_adresa: true`) a zapíše se do historie faktury. */
+    const { invoice_id, service_id } = body;
+    const recipient = typeof body.recipient === "string" ? body.recipient.trim() : "";
+    const jinaAdresa = body.jina_adresa === true;
 
     if (!invoice_id || !recipient || !recipient.includes("@")) {
       return new Response(
@@ -85,6 +93,15 @@ serve(async (req) => {
     if (!membership) {
       return new Response(
         JSON.stringify({ error: "User is not a member of this service" }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    // Neověřený e-mail účtu = žádné rozesílání. Zkušební servis založí
+    // kdokoli; bez ověřené adresy by šel použít jako odesílač pošty.
+    if (!userRes.user.email_confirmed_at) {
+      return new Response(
+        JSON.stringify({ error: "Před odesíláním faktur e-mailem ověřte svůj e-mail (odkaz v uvítacím e-mailu).", code: "neovereny_email" }),
         { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
@@ -142,9 +159,8 @@ serve(async (req) => {
        na `Cannot access 'inv' before initialization` a odeslání faktury
        e-mailem nefungovalo vůbec. */
     const inv = invoice as Record<string, any>;
-    const kind: string = inv.kind === "proforma" || inv.kind === "credit_note" ? inv.kind : "invoice";
-    const druhNazev = kind === "proforma" ? "Zálohová faktura" : kind === "credit_note" ? "Dobropis" : "Faktura";
-    const druhAkuzativ = kind === "proforma" ? "zálohovou fakturu" : kind === "credit_note" ? "dobropis" : "fakturu";
+    const kind = druhDokladu(inv.kind);
+    const druhNazev = nazevDokladu(kind);
     const druhSoubor = kind === "proforma" ? "Zalohova_faktura" : kind === "credit_note" ? "Dobropis" : "Faktura";
     const druhNadpis = kind === "invoice" ? "" : druhNazev;
 
@@ -158,6 +174,25 @@ serve(async (req) => {
         vatPayer = (sluzba as Record<string, boolean>).vat_payer;
       }
     }
+
+    /* Příjemce a denní limit (migrace 20261229140000). Odeslání se tím
+       rovnou započítá – i když pak selže Resend, je to bezpečná strana. */
+    const { data: povoleni, error: chybaPovoleni } = await svc.rpc("faktura_email_povol", {
+      p_service_id: service_id,
+      p_invoice_id: invoice_id,
+      p_user_id: userId,
+      p_prijemce: recipient,
+      p_jina_adresa: jinaAdresa,
+    });
+    const odmitnuti = chybaPovoleni ? odmitnutiFaktury({ ok: false, duvod: "chyba" }) : odmitnutiFaktury(povoleni);
+    if (odmitnuti) {
+      if (chybaPovoleni) console.error("[invoice-send-email] kontrola příjemce selhala:", chybaPovoleni.message);
+      return new Response(
+        JSON.stringify({ error: odmitnuti.error, code: odmitnuti.code }),
+        { status: odmitnuti.status, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+    const naJinouAdresu = (povoleni as Record<string, unknown>)?.jina_adresa === true;
 
     // Load items
     const { data: items } = await svc
@@ -286,8 +321,8 @@ serve(async (req) => {
     }
 
     const fromEmail = Deno.env.get("RESEND_FROM_EMAIL")?.trim() || "Jobi <onboarding@resend.dev>";
-    const emailSubject = subject || `${druhNazev} ${inv.number}`;
-    const plainText = emailBody || `Dobrý den,\n\nv příloze zasíláme ${druhAkuzativ} č. ${inv.number}.\n\nS pozdravem`;
+    const emailSubject = predmetFaktury(kind, inv.number, inv.supplier_name);
+    const plainText = textFaktury(kind, inv.number, inv.supplier_name);
 
     const safeNumber = escapeHtml(inv.number || "");
     const safeBody = escapeHtml(plainText).replace(/\n/g, "<br>");
@@ -306,7 +341,7 @@ serve(async (req) => {
       "</td></tr></table>",
       pdfBase64 ? '<p style="margin:16px 0 0;font-size:13px;color:#6b7280">PDF faktura je v příloze tohoto e-mailu.</p>' : "",
       "</td></tr></table>",
-      '<p style="text-align:center;margin-top:16px;font-size:11px;color:#9ca3af">Odesláno přes Jobi</p>',
+      '<p style="text-align:center;margin-top:16px;font-size:11px;color:#9ca3af">Odesláno přes jobi</p>',
       "</td></tr></table></body></html>",
     ].join("");
 
@@ -331,7 +366,7 @@ serve(async (req) => {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${resendKey}` },
       body: JSON.stringify(resendPayload),
-    });
+    }, { svc, serviceId: service_id ?? null, druh: "faktura" });
 
     let emailSent = false;
     let emailError: string | null = null;
@@ -365,7 +400,7 @@ serve(async (req) => {
       const { error: chybaUdalosti } = await svc.from("invoice_events").insert({
         invoice_id,
         type: "email_sent",
-        payload: { recipient, message_id: messageId, subject: emailSubject },
+        payload: { recipient, message_id: messageId, subject: emailSubject, jina_adresa: naJinouAdresu },
         created_by: userId,
       });
       if (chybaUdalosti) console.error("[invoice-send-email] záznam o odeslání:", invoice_id, chybaUdalosti.message);
@@ -389,7 +424,7 @@ serve(async (req) => {
       await svc.from("invoice_events").insert({
         invoice_id,
         type: "email_failed",
-        payload: { recipient, error: emailError },
+        payload: { recipient, error: emailError, jina_adresa: naJinouAdresu },
         created_by: userId,
       });
 

@@ -20,6 +20,7 @@ import {
   type ReklamaceApi,
   type ZakazkaApi,
 } from "../_shared/objednavky.ts";
+import { tajnyKlic } from "../_shared/klice.ts";
 
 /**
  * Objednávky oprav z webu servisu (formulář „Zaslat zařízení“, e-shop).
@@ -152,7 +153,7 @@ serve(async (req) => {
     return json({ error: "Chybí token. Posílá se jako Authorization: Bearer jobi_…" }, 401);
   }
 
-  const svc: Svc = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const svc: Svc = createClient(Deno.env.get("SUPABASE_URL")!, tajnyKlic()!);
 
   const { data: zaznam } = await svc
     .from("api_tokens")

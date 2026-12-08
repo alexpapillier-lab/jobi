@@ -13,6 +13,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { TESTOVACI_UCTY } from "../_shared/testovaciUcty.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -29,8 +30,8 @@ serve(async (req) => {
 
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const anonKey = verejnyKlic()!;
+    const serviceKey = tajnyKlic()!;
 
     const authHeader = req.headers.get("Authorization") || req.headers.get("authorization");
     if (!authHeader) {

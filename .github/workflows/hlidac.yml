@@ -18,7 +18,8 @@ name: Hlídač provozu
 # Potřebné secrets (Settings → Secrets and variables → Actions):
 #   E2E_PASSWORD            heslo účtu e2e@jobi.test (stejné jako u E2E testů)
 #   VITE_SUPABASE_URL       adresa projektu
-#   VITE_SUPABASE_ANON_KEY  veřejný klíč
+#   VITE_SUPABASE_PUBLISHABLE_KEY  veřejný klíč (sb_publishable_…; dokud chybí,
+#                           použije se starý VITE_SUPABASE_ANON_KEY)
 #   HLIDAC_SECRET           tajemství pro alerts-check (= alerts_cron_secret
 #                           z Vaultu; postup je v docs/HLIDAC_PROVOZU.md)
 # Bez prvních tří se běh ukončí s vysvětlením. Bez HLIDAC_SECRET hlídač
@@ -64,12 +65,12 @@ jobs:
         env:
           HESLO: ${{ secrets.E2E_PASSWORD }}
           URL: ${{ secrets.VITE_SUPABASE_URL }}
-          KLIC: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          KLIC: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
         run: |
           chybi=""
           [ -z "$HESLO" ] && chybi="$chybi E2E_PASSWORD"
           [ -z "$URL" ] && chybi="$chybi VITE_SUPABASE_URL"
-          [ -z "$KLIC" ] && chybi="$chybi VITE_SUPABASE_ANON_KEY"
+          [ -z "$KLIC" ] && chybi="$chybi VITE_SUPABASE_PUBLISHABLE_KEY"
           if [ -n "$chybi" ]; then
             echo "::error::Chybí secrets:$chybi. Hlídač bez nich nemá jak nic zkontrolovat – postup je v docs/HLIDAC_PROVOZU.md."
             exit 1
@@ -79,7 +80,7 @@ jobs:
         env:
           E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
           HLIDAC_SECRET: ${{ secrets.HLIDAC_SECRET }}
         # --nahlasit: při poruše se pošle e-mail přes alerts-check (stejná
         # cesta, adresa i tlumení jako u hlídače chyb). Ruční spuštění se

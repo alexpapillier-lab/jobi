@@ -1,8 +1,8 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { nahodnyTelefon, prihlasSe, rozbalSekci, testovaciJmeno, vidZakazku, zalozZakazku, zavriDetail } from "./pomocnici";
+import { funkce, nahodnyTelefon, prihlasSe, rozbalSekci, testovaciJmeno, vidZakazku, zalozZakazku, zavriDetail } from "./pomocnici";
 
 /**
  * Zákaznický portál z pohledu útočníka.
@@ -13,9 +13,9 @@ import { nahodnyTelefon, prihlasSe, rozbalSekci, testovaciJmeno, vidZakazku, zal
  * se ptá na opak: co se stane, když někdo token uhodne, zkrátí, prodlouží,
  * pošle nesmysl nebo zkusí přes portál změnit cenu.
  *
- * Testuje se proti OSTRÉ edge funkci, ale výhradně nad zakázkou, kterou si
- * test sám založí v E2E testovacím servisu. Odkazy ostrých servisů se
- * neotevírají.
+ * Testuje se proti skutečné edge funkci `portal-ticket` na Supabase, proti
+ * kterému jede celá sada (v CI lokální stack), a výhradně nad zakázkou, kterou
+ * si test sám založí v E2E testovacím servisu.
  *
  * Vykreslování (XSS) se schválně testuje nad podvrženou odpovědí a nad
  * statikou z repozitáře: jde o to, co udělá `web/z/portal.js` s textem, který
@@ -23,7 +23,37 @@ import { nahodnyTelefon, prihlasSe, rozbalSekci, testovaciJmeno, vidZakazku, zal
  */
 test.describe.configure({ mode: "serial" });
 
-const FUNKCE = "https://ijtvcgolsdsrquqbvjrz.supabase.co/functions/v1/portal-ticket";
+/*
+ * Funkce portálu pouští z jedné adresy 30 zápisů a 120 čtení za minutu
+ * (`zapocitej_udalost`, okno = celá minuta). Tenhle soubor jich pošle
+ * desítky a hned po něm jede portal.spec.ts, jehož zákazník schvaluje
+ * nabídku ze stejné adresy – v téže minutě dostal 429 a test padal
+ * (produkční běh 47892036242, proti rychlému lokálnímu Supabase pokaždé).
+ * Na konci se proto počká, až začne nová minuta.
+ */
+test.afterAll(async () => {
+  test.setTimeout(90_000);
+  await doDalsiMinuty();
+});
+
+const FUNKCE = funkce("portal-ticket");
+
+/** Do začátku další minuty – tehdy se limit portálu (okno = minuta) vynuluje. */
+const doDalsiMinuty = () => new Promise((r) => setTimeout(r, 61_000 - (Date.now() % 60_000)));
+
+/**
+ * Zápis do portálu jako zákazník. Když narazí na limit (30 zápisů za minutu
+ * z adresy – sada jich v jedné minutě pošle víc, proti rychlému lokálnímu
+ * Supabase pokaždé), počká na další minutu a zkusí to znovu, aby test hlídal
+ * chování, ne limit.
+ */
+async function zapisPortalu(request: APIRequestContext, data: Record<string, unknown>) {
+  const posli = () => request.post(FUNKCE, { data, failOnStatusCode: false });
+  const o = await posli();
+  if (o.status() !== 429) return o;
+  await doDalsiMinuty();
+  return posli();
+}
 const WEB = path.resolve(fileURLToPath(new URL("../web", import.meta.url)));
 
 const zakaznik = testovaciJmeno("Portál bezpečnost");
@@ -86,6 +116,9 @@ test("odpověď neobsahuje nic z vnitřku servisu", async ({ request }) => {
   expect(Object.keys(data.ticket).sort()).toEqual([
     "code",
     "createdAt",
+    // Vlastní pole zařízení (E1+E2, #68): jen pole, která má servis u typu
+    // výslovně zapnutá pro portál, citlivá (heslo, kód) nikdy – viz radkyPoli.
+    "deviceFields",
     "deviceLabel",
     "discount",
     "estimatedPrice",
@@ -94,6 +127,9 @@ test("odpověď neobsahuje nic z vnitřku servisu", async ({ request }) => {
     "handoffMethod",
     "intakeSignatureUrl",
     "intakeSignedAt",
+    // Přesuny mezi pobočkami (b6e0bbb, #28): jen pevná věta, nikdy interní
+    // poznámka ani název pobočky – hlídá to kontrola hodnoty níž.
+    "locationNote",
     "performedRepairs",
     "photos",
     "photosBefore",
@@ -102,6 +138,7 @@ test("odpověď neobsahuje nic z vnitřku servisu", async ({ request }) => {
     "status",
     "totalPrice",
   ]);
+  expect([null, "Zařízení je v opravně. K vyzvednutí bude na pobočce, kde jste ho předali."]).toContain(data.ticket.locationNote);
 
   // A totéž po hodnotách: jméno zákazníka, telefon ani sériové číslo tam
   // nesmí být ani schované v nějakém poli, kterého si nikdo nevšiml.
@@ -114,6 +151,10 @@ test("odpověď neobsahuje nic z vnitřku servisu", async ({ request }) => {
   }
   for (const polozka of data.ticket.quote.items as Array<Record<string, unknown>>) {
     expect(Object.keys(polozka).sort()).toEqual(["name", "price"]);
+  }
+  // Pole zařízení: jen dvojice popisek–hodnota, žádné id, typ ani příznak citlivosti.
+  for (const pole of data.ticket.deviceFields as Array<Record<string, unknown>>) {
+    expect(Object.keys(pole).sort()).toEqual(["label", "value"]);
   }
   // Ze stavu jde ven jen „uzavřeno / neuzavřeno“, ne interní název a barva.
   expect(Object.keys(data.ticket.status)).toEqual(["isFinal"]);
@@ -235,13 +276,14 @@ test("z těla požadavku se nedá přepsat cena ani stav", async ({ request }) =
 });
 
 test("vyzvednutí ani schválení nejde potvrdit dvakrát", async ({ request }) => {
+  test.setTimeout(180_000);
   // Přeposlaný odkaz, dvojklik nebo opakované odeslání nesmí v zakázce
   // udělat dvě různá vyzvednutí téhož zařízení.
-  const prvni = await request.post(FUNKCE, { data: { t: token, action: "pickup" }, failOnStatusCode: false });
-  // Portál má trvalý limit na volajícího; při běhu celé sady se vyčerpá a test
-  // by pak padal na 429 místo na chování, které má hlídat.
+  const prvni = await zapisPortalu(request, { t: token, action: "pickup" });
+  // Portál má trvalý limit na volajícího; zapisPortalu na 429 počká na další
+  // minutu. Přeskočí se, jen kdyby limit nepustil ani pak.
   test.skip(prvni.status() === 429, "Vyčerpaný limit portálu (120/min z adresy).");
-  const druhy = await request.post(FUNKCE, { data: { t: token, action: "pickup" }, failOnStatusCode: false });
+  const druhy = await zapisPortalu(request, { t: token, action: "pickup" });
   test.skip(druhy.status() === 429, "Vyčerpaný limit portálu (120/min z adresy).");
   // První potvrzení mohlo proběhnout už v předchozím testu – podstatné je,
   // že po prvním úspěchu je každý další pokus odmítnutý.
@@ -250,11 +292,11 @@ test("vyzvednutí ani schválení nejde potvrdit dvakrát", async ({ request }) 
 
   // Nabídku schválíme a hned zkusíme zamítnout. Kdyby druhý zápis prošel,
   // v zakázce by byly quote_approved i quote_rejected zároveň.
-  const schvaleni = await request.post(FUNKCE, { data: { t: token, action: "approve" }, failOnStatusCode: false });
+  const schvaleni = await zapisPortalu(request, { t: token, action: "approve" });
   expect([200, 409]).toContain(schvaleni.status());
-  const zamitnuti = await request.post(FUNKCE, { data: { t: token, action: "reject" }, failOnStatusCode: false });
+  const zamitnuti = await zapisPortalu(request, { t: token, action: "reject" });
   expect(zamitnuti.status(), "zamítnout už rozhodnutou nabídku nejde").toBe(409);
-  const znovu = await request.post(FUNKCE, { data: { t: token, action: "approve" }, failOnStatusCode: false });
+  const znovu = await zapisPortalu(request, { t: token, action: "approve" });
   test.skip(znovu.status() === 429, "Vyčerpaný limit portálu (120/min z adresy).");
   expect(znovu.status(), "schválit dvakrát nejde").toBe(409);
 
@@ -310,7 +352,7 @@ test("skript v poznámce, jménu ani zařízení se nespustí", async ({ browser
   const UTOK = '<script>alert("xss")</script><img src=x onerror=alert("xss2")>';
   try {
     await servirujStatiku(stranka);
-    // Odpověď funkce je podvržená – do ostré databáze se nesahá.
+    // Odpověď funkce je podvržená – do databáze se nesahá.
     await stranka.route(/portal-ticket/, async (route) => {
       await route.fulfill({
         status: 200,
@@ -384,11 +426,10 @@ test("po smazání zakázky do koše odkaz přestane platit", async ({ page, req
   expect(o.status()).toBe(404);
   expect(await o.text()).toBe('{"error":"Odkaz není platný."}');
 
-  // A zapisovat do ní taky nejde. 429 znamená vyčerpaný limit portálu
-  // (sada střílí hodně požadavků z jedné adresy) – to není chování, které
-  // tenhle test hlídá, takže se v tom případě jen přeskočí zbytek.
+  // A zapisovat do ní taky nejde. Na 429 (limit portálu) zapisPortalu počká
+  // na další minutu; přeskočí se, jen kdyby limit nepustil ani pak.
   for (const action of ["approve", "reject", "sign", "pickup"]) {
-    const zapis = await request.post(FUNKCE, { data: { t: token, action }, failOnStatusCode: false });
+    const zapis = await zapisPortalu(request, { t: token, action });
     test.skip(zapis.status() === 429, "Vyčerpaný limit portálu (120/min z adresy).");
     expect(zapis.status(), `${action} do smazané zakázky`).toBe(404);
   }
@@ -397,13 +438,15 @@ test("po smazání zakázky do koše odkaz přestane platit", async ({ page, req
 // ---------------------------------------------------------------------------
 // Limit požadavků
 //
-// Schválně za přepínačem: sada střílí stovky požadavků na ostrou funkci a na
-// minutu vyčerpá limit pro celou adresu, takže by shodila testy za sebou.
+// Schválně za přepínačem: sada střílí stovky požadavků na funkci portálu a na
+// minutu vyčerpá limit pro celou adresu, takže by shodila testy za sebou
+// (portal.spec.ts jede hned po ní). Část o podvržených hlavičkách navíc platí
+// jen za Cloudflarem, ne proti lokálnímu Supabase v CI.
 // Pouští se ručně: `E2E_PORTAL_LIMIT=1 npx playwright test portal-bezpecnost`.
 // ---------------------------------------------------------------------------
 
 test("limit požadavků zavře hádání tokenů", async ({ request }) => {
-  test.skip(!process.env.E2E_PORTAL_LIMIT, "Střílí stovky požadavků na ostrou funkci – jen ručně.");
+  test.skip(!process.env.E2E_PORTAL_LIMIT, "Střílí stovky požadavků na funkci portálu – jen ručně.");
   test.setTimeout(120_000);
 
   // Hádání tokenů: každý pokus má jiný token, takže limit na token se nikdy

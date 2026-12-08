@@ -274,6 +274,10 @@
     // Zásilky mezi pobočkami: jen „je v opravně“, bez názvu pobočky (viz _shared/portalPayload.ts).
     if (!status.isFinal) add('Kde je zařízení', str(ticket.locationNote));
     add('Zařízení', str(ticket.deviceLabel));
+    // Vlastní pole zařízení, která servis zveřejnil v portálu (citlivá nikdy).
+    if (Array.isArray(ticket.deviceFields)) {
+      ticket.deviceFields.forEach((f) => { if (f) add(str(f.label), str(f.value)); });
+    }
     add('Požadovaná oprava', str(ticket.requestedRepair), true);
     add('Předání do servisu', methodLabel(ticket.handoffMethod));
     add('Vrácení zákazníkovi', methodLabel(ticket.handbackMethod));
@@ -679,6 +683,25 @@
     }
 
     card.appendChild(h('p', { class: 'card-sub', text: 'Podpisem potvrzujete převzetí zařízení do opravy dle příjmového protokolu.' }));
+
+    // Souhlasy se SMS – dobrovolné, nic není předvyplněné. Znění musí
+    // odpovídat zneniSouhlasu() v supabase/functions/_shared/smsSouhlas.ts
+    // (server jiné nepřijme; hlídá test src/lib/smsSouhlas.test.ts).
+    const nazev = ((state.data && state.data.service && state.data.service.name) || '').trim() || 'servisu';
+    const zneni = {
+      servisni: 'Souhlasím se zasíláním servisních SMS k mým zakázkám (stav opravy, vyzvednutí) od ' + nazev + '.',
+      recenze: 'Souhlasím se zasláním SMS se žádostí o hodnocení služeb ' + nazev + '.',
+      marketing: 'Souhlasím se zasíláním obchodních sdělení (nabídky, akce) formou SMS od ' + nazev + '.',
+    };
+    const souhlasy = {};
+    const souhlasBox = h('div', { class: 'card-sub' });
+    Object.keys(zneni).forEach((druh) => {
+      const vstup = h('input', { type: 'checkbox' });
+      souhlasy[druh] = vstup;
+      souhlasBox.appendChild(h('label', { class: 'sms-souhlas' }, [vstup, h('span', { text: zneni[druh] })]));
+    });
+    souhlasBox.appendChild(h('p', { class: 'sig-hint', text: 'Nepovinné. Souhlas můžete kdykoli odvolat odpovědí STOP nebo u servisu.' }));
+    card.appendChild(souhlasBox);
     const canvas = h('canvas', { class: 'sig-pad', 'aria-label': 'Pole pro podpis – podepište se prstem nebo myší', role: 'img' });
     card.appendChild(h('div', { class: 'sig-pad-wrap' }, [canvas, h('p', { class: 'sig-hint', text: 'Podepište se prstem do rámečku.' })]));
 
@@ -717,7 +740,9 @@
       submitBtn.disabled = true;
       clearBtn.disabled = true;
       canvas.style.pointerEvents = 'none';
-      await doAction('sign', { signature: dataUrl });
+      const smsSouhlasy = {};
+      Object.keys(souhlasy).forEach((druh) => { if (souhlasy[druh].checked) smsSouhlasy[druh] = zneni[druh]; });
+      await doAction('sign', { signature: dataUrl, sms_souhlasy: smsSouhlasy });
     });
   }
 
@@ -811,7 +836,7 @@
     const fps = {
       header: fp(service),
       // Stav nese i stav nabídky – odeslaná nabídka schová odhad ceny.
-      status: fp([ticket.code, ticket.createdAt, ticket.expectedCompletionAt, ticket.deviceLabel, ticket.requestedRepair, ticket.status, ticket.handoffMethod, ticket.handbackMethod, ticket.estimatedPrice, ticket.totalPrice, ticket.performedRepairs, ticket.quote && ticket.quote.status, ticket.locationNote]),
+      status: fp([ticket.code, ticket.createdAt, ticket.expectedCompletionAt, ticket.deviceLabel, ticket.deviceFields, ticket.requestedRepair, ticket.status, ticket.handoffMethod, ticket.handbackMethod, ticket.estimatedPrice, ticket.totalPrice, ticket.performedRepairs, ticket.quote && ticket.quote.status, ticket.locationNote]),
       quote: fp(ticket.quote),
       price: fp([ticket.performedRepairs, ticket.discount, ticket.totalPrice, payment, service.bankAccount, service.iban]),
       /* Otisk se počítá z cesty k souboru, ne z celého odkazu. Odkazy jsou

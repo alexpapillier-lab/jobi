@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -41,7 +42,7 @@ serve(async (req) => {
 
     // Create user client with anon key and Authorization header
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const anonKey = verejnyKlic()!;
     const userClient = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authHeader } },
     });
@@ -76,7 +77,7 @@ serve(async (req) => {
     }
 
     // Create service client for DB operations
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const serviceKey = tajnyKlic()!;
     const svc = createClient(supabaseUrl, serviceKey);
 
     const rootOwnerId = Deno.env.get("ROOT_OWNER_ID")?.trim() || null;
@@ -186,11 +187,16 @@ serve(async (req) => {
     if (roleNorm === "member") {
       updatePayload.capabilities = DEFAULT_MEMBER_CAPABILITIES;
     }
-    const { error: updateError } = await svc
+    const zmenaRole = svc
       .from("service_memberships")
       .update(updatePayload)
       .eq("service_id", serviceId)
       .eq("user_id", targetUserId);
+    // Kdo změnu udělal: trigger bezpečnostního auditu (migrace 20261229100000)
+    // u service_role nezná auth.uid(), vezme hlavičku x-jobi-kdo.
+    // deno-lint-ignore no-explicit-any
+    const sKym = (zmenaRole as any).setHeader?.("x-jobi-kdo", userId) ?? zmenaRole;
+    const { error: updateError } = await sKym;
 
     if (updateError) {
       return new Response(

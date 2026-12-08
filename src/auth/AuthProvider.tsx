@@ -1,11 +1,20 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, ReactNode } from "react";
 import { supabase } from "../lib/supabaseClient";
 import type { Session } from "@supabase/supabase-js";
 import { odemkniObrazovku } from "../lib/prepinaniUctu";
 import { odhlasitTotoZarizeni } from "../lib/odhlaseni";
+import { urovenZRelace } from "../lib/mfa";
+import { adresaPoOvereni } from "../lib/overeniEmailu";
 
 type AuthContextType = {
+  /**
+   * Relace, se kterou smí aplikace pracovat. Když má účet zapnuté
+   * dvoufázové ověření a relace ještě neprošla kódem (aal1), je tu `null`
+   * a přihlašovací obrazovka ukáže výzvu ke kódu (`cekaNaKod`).
+   */
   session: Session | null;
+  /** Heslo (nebo Apple) prošlo, chybí kód z ověřovací aplikace. */
+  cekaNaKod: { email: string | null } | null;
   /** Než se z úložiště obnoví relace. Bez tohohle problikne přihlašovací obrazovka. */
   initializing: boolean;
   signIn: (email: string, password: string) => Promise<void>;
@@ -47,11 +56,20 @@ async function odhlasitSmazanyUcet(): Promise<void> {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [initializing, setInitializing] = useState(true);
+  /* Úroveň ověření (aal) se počítá SYNCHRONNĚ přímo z relace: `aal` z JWT
+     a ověřené faktory z `session.user.factors` (totéž čte supabase-js
+     v getAuthenticatorAssuranceLevel, jen bez čekání na zámek a síť).
+     Asynchronní zjišťování dřív při každé obnově tokenu na chvíli schovalo
+     aplikaci za „Načítám…“ – aplikace se odmontovala a naběhla znovu na
+     Zakázkách – a bez odpovědi cloudu viselo navždy. */
+  const uroven = useMemo(() => (session ? urovenZRelace(session) : null), [session]);
+  const cekaNaKod = session && uroven?.chceKod ? { email: session.user.email ?? null } : null;
+  const povolenaSession = session && !uroven?.chceKod ? session : null;
   const [configError, setConfigError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!supabase) {
-      setConfigError("Supabase není nakonfigurován. Zkontrolujte VITE_SUPABASE_URL a VITE_SUPABASE_ANON_KEY v .env souboru.");
+      setConfigError("Supabase není nakonfigurován. Zkontrolujte VITE_SUPABASE_URL a VITE_SUPABASE_PUBLISHABLE_KEY v .env souboru.");
       setInitializing(false);
       return;
     }
@@ -106,13 +124,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signUp = async (email: string, password: string) => {
     if (!supabase) throw new Error("Supabase client není dostupný");
-    const { data, error } = await supabase.auth.signUp({ email, password });
+    // Odkaz v ověřovacím e-mailu musí vést do aplikace, ne na Referer
+    // (úvodní stránka webu) – viz lib/overeniEmailu.ts.
+    const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: adresaPoOvereni() } });
     if (error) throw error;
     return { potrebujePotvrzeni: !data?.session };
   };
 
   return (
-    <AuthContext.Provider value={{ session, initializing, signIn, signUp, configError }}>
+    <AuthContext.Provider
+      value={{
+        session: povolenaSession,
+        cekaNaKod,
+        initializing,
+        signIn,
+        signUp,
+        configError,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

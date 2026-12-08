@@ -31,7 +31,7 @@ Když v Supabase Dashboard uvidíš **„Issues need attention“** nebo varová
 | **SQL Editor** | Testovací dotaz (např. `SELECT 1`) pro ověření, že DB reaguje. |
 | **Database → Roles** | Role `anon`, `authenticated`, `service_role` existují; RLS politiky neblokují očekávaný přístup. |
 
-Pro detailní diagnostiku tabulek a řádků viz **docs/SUPABASE_DIAGNOSTIC.md**.
+Pro detailní diagnostiku tabulek a řádků viz **jobi-interni:docs/SUPABASE_DIAGNOSTIC.md**.
 
 ### Auth (přihlášení, pozvánky)
 
@@ -86,7 +86,7 @@ Funkce používané Jobi: `invite_create`, `invite-accept`, `team-list`, `team-u
 2. Otevřít příslušnou sekci (Database / Auth / Edge Functions / Billing).
 3. Prohlédnout **Logs** dané sekce za poslední hodiny.
 4. Podle chybové hlášky sáhnout do konfigurace (URL, env, RLS, migrace) podle tabulek výše.
-5. Pro hlubší diagnostiku použít **docs/SUPABASE_DIAGNOSTIC.md** (SQL dotazy, přehled tabulek a funkcí).
+5. Pro hlubší diagnostiku použít **jobi-interni:docs/SUPABASE_DIAGNOSTIC.md** (SQL dotazy, přehled tabulek a funkcí).
 
 ---
 

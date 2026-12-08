@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { resendFetch } from "../_shared/resend.ts";
 import { KANAL, PRIJEMCE_VYCHOZI, zpracujKontakt } from "../_shared/kontaktWeb.ts";
+import { tajnyKlic } from "../_shared/klice.ts";
 
 /**
  * Konzultační formulář na appjobi.com → e-mail na info@appjobi.com.
@@ -18,7 +19,7 @@ import { KANAL, PRIJEMCE_VYCHOZI, zpracujKontakt } from "../_shared/kontaktWeb.t
  * a support-report); příjemce jde změnit přes KONTAKT_WEB_EMAIL.
  */
 
-const svc = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+const svc = createClient(Deno.env.get("SUPABASE_URL")!, tajnyKlic()!);
 
 async function zapocitej(klic: string, minut: number): Promise<number> {
   const { error: chybaZapisu } = await svc.rpc("zapocitej_udalost", { p_kanal: KANAL, p_klic: klic });
@@ -30,7 +31,7 @@ async function zapocitej(klic: string, minut: number): Promise<number> {
 
 serve((req) =>
   zpracujKontakt(req, {
-    odesli: resendFetch,
+    odesli: (init) => resendFetch(init, { svc, serviceId: null, druh: "kontakt_web" }),
     zapocitej,
     resendKlic: Deno.env.get("RESEND_API_KEY")?.trim(),
     from: Deno.env.get("RESEND_FROM_EMAIL")?.trim() || "Jobi <onboarding@resend.dev>",

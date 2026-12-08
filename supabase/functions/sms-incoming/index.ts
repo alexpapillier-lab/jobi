@@ -8,10 +8,13 @@
  *
  * Signature: Twilio signs the exact public URL they POST to. Supabase proxy / forwarded headers
  * can differ from SUPABASE_URL — we try several URL candidates (worked before when only one matched).
+ * Signature check is shared with sms-status: ../_shared/twilioPodpis.ts.
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { normalizeE164Prichozi } from "../_shared/sms.ts";
+import { kandidatiUrl, parametryFormulare, podpisTwilioPlati } from "../_shared/twilioPodpis.ts";
+import { tajnyKlic } from "../_shared/klice.ts";
 
 const EMPTY_TWIML = '<?xml version="1.0" encoding="UTF-8"?>\n<Response></Response>';
 const TWIML_HEADERS = { "Content-Type": "text/xml; charset=utf-8" };
@@ -21,84 +24,22 @@ function normalizeOurNumber(to: string): string {
   return normalizeE164Prichozi(to.trim());
 }
 
-function webhookUrlCandidates(req: Request): string[] {
-  const out: string[] = [];
-  const extra = Deno.env.get("TWILIO_SMS_WEBHOOK_URL")?.replace(/\/$/, "").trim();
-  if (extra) {
-    out.push(extra);
-    out.push(`${extra}/`);
-  }
-  const base = Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") ?? "";
-  if (base) {
-    out.push(`${base}/functions/v1/sms-incoming`);
-    out.push(`${base}/functions/v1/sms-incoming/`);
-  }
-  const host = (req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "")
-    .split(",")[0]
-    .trim();
-  const proto = (req.headers.get("x-forwarded-proto") ?? "https").split(",")[0].trim() || "https";
-  if (host && !host.startsWith("127.") && host !== "localhost") {
-    out.push(`${proto}://${host}/functions/v1/sms-incoming`);
-    out.push(`${proto}://${host}/functions/v1/sms-incoming/`);
-  }
-  try {
-    const u = new URL(req.url);
-    if (u.hostname && u.hostname.length > 4 && u.pathname.includes("sms-incoming")) {
-      const path = u.pathname.replace(/\/$/, "") || "/functions/v1/sms-incoming";
-      out.push(`${u.protocol}//${u.host}${path}`);
-    }
-  } catch {
-    /* ignore */
-  }
-  return [...new Set(out)];
-}
-
-async function validateTwilioSignature(
-  authToken: string,
-  signature: string,
-  url: string,
-  params: Record<string, string>
-): Promise<boolean> {
-  const sortedKeys = Object.keys(params).sort();
-  const data = url + sortedKeys.map((k) => k + params[k]).join("");
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(authToken),
-    { name: "HMAC", hash: "SHA-1" },
-    false,
-    ["sign"]
-  );
-  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data));
-  const computed = btoa(String.fromCharCode(...new Uint8Array(sig)));
-  return stejneRetezce(computed, signature);
-}
-
-/** Porovnání v konstantním čase (podpis se nesmí dát hádat po znacích). */
-function stejneRetezce(a: string, b: string): boolean {
-  const x = new TextEncoder().encode(a);
-  const y = new TextEncoder().encode(b);
-  let rozdil = x.length ^ y.length;
-  for (let i = 0; i < Math.max(x.length, y.length); i++) rozdil |= (x[i] ?? 0) ^ (y[i] ?? 0);
-  return rozdil === 0;
-}
-
 async function signatureValid(
   authToken: string,
   signature: string,
   params: Record<string, string>,
   req: Request
 ): Promise<boolean> {
-  if (!signature) return false;
-  for (const url of webhookUrlCandidates(req)) {
-    try {
-      if (await validateTwilioSignature(authToken, signature, url, params)) return true;
-    } catch {
-      /* next candidate */
-    }
+  const urls = kandidatiUrl(req, "sms-incoming", {
+    zUrl: Deno.env.get("TWILIO_SMS_WEBHOOK_URL"),
+    supabaseUrl: Deno.env.get("SUPABASE_URL"),
+  });
+  if (await podpisTwilioPlati(authToken, signature, urls, params)) return true;
+  if (signature) {
+    console.error(
+      "[sms-incoming] Twilio signature rejected for all URL candidates. Set TWILIO_SMS_WEBHOOK_URL in Edge secrets to the exact webhook URL from Twilio Console."
+    );
   }
-  console.error(
-    "[sms-incoming] Twilio signature rejected for all URL candidates. Set TWILIO_SMS_WEBHOOK_URL in Edge secrets to the exact webhook URL from Twilio Console."
-  );
   return false;
 }
 
@@ -122,10 +63,7 @@ serve(async (req) => {
     return new Response(EMPTY_TWIML, { status: 200, headers: TWIML_HEADERS });
   }
 
-  const params: Record<string, string> = {};
-  new URLSearchParams(bodyText).forEach((value, key) => {
-    params[key] = value;
-  });
+  const params = parametryFormulare(bodyText);
 
   const signature = req.headers.get("X-Twilio-Signature") ?? "";
   const valid = await signatureValid(authToken, signature, params, req);
@@ -153,7 +91,7 @@ serve(async (req) => {
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const serviceKey = tajnyKlic()!;
   const svc = createClient(supabaseUrl, serviceKey);
 
   /* Komu zpráva patří, rozhoduje DB atomicky (vazba → doručit; jinak

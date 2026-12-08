@@ -197,7 +197,7 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
           <div style={{ minWidth: 0 }}>
             <SectionHeading icon={<BoltIcon size={18} />}>Pravidla {hint.node}</SectionHeading>
             <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginTop: -6, marginBottom: "var(--space-3)" }}>
-              Když se něco stane se zakázkou, Jobi za vás pošle zprávu, přepne stav nebo připíše poplatek.
+              Když se něco stane se zakázkou, jobi za vás pošle zprávu, přepne stav nebo připíše poplatek.
             </div>
           </div>
           {!unavailable && (
@@ -297,7 +297,7 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
       {!unavailable && <RunsCard serviceId={activeServiceId} rules={rules} />}
 
       {editing && (
-        <RuleEditor initial={editing} statuses={statuses} saving={saving} onCancel={() => setEditing(null)} onSave={(d) => void save(d)} />
+        <RuleEditor serviceId={activeServiceId} initial={editing} statuses={statuses} saving={saving} onCancel={() => setEditing(null)} onSave={(d) => void save(d)} />
       )}
 
       <ConfirmDialog

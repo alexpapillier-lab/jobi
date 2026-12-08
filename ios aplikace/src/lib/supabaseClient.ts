@@ -2,7 +2,9 @@ import { createClient } from "@supabase/supabase-js";
 import { devLog, devWarn } from "./devLog";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+// Veřejný klíč Supabase: nový publishable (sb_publishable_…), dokud ho build
+// nemá, starý anon JWT. Proměnná se jmenuje „anon“ z historických důvodů.
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 function isTauri(): boolean {
   return typeof window !== "undefined" && !!(window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
@@ -46,7 +48,7 @@ export function supabaseFetch(input: RequestInfo | URL, init?: RequestInit): Pro
       if (tauriFetchLoadFailed) {
         devWarn(`${LOG} skipping – previous load failed. Zkuste „Zkusit znovu“ nebo přepnout záložku a vrátit se.`);
         return Promise.reject(
-          new Error("Nelze načíst síťový modul. Restartujte aplikaci (Úpravy → ukončit a znovu spustit Jobi), nebo zkuste „Zkusit znovu“ na obrazovce chyby.")
+          new Error("Nelze načíst síťový modul. Restartujte aplikaci (Úpravy → ukončit a znovu spustit jobi), nebo zkuste „Zkusit znovu“ na obrazovce chyby.")
         );
       }
       try {
@@ -84,7 +86,7 @@ if (supabaseUrl && supabaseAnonKey) {
   });
 } else {
   console.error(
-    "[supabaseClient] Missing environment variables: VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY"
+    "[supabaseClient] Missing environment variables: VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY (VITE_SUPABASE_ANON_KEY)"
   );
 }
 

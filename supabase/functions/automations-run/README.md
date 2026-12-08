@@ -20,8 +20,10 @@ rozšíření (Supabase → Database → Extensions) opětovným spuštěním mi
 
 Potřebná tajemství edge funkcí (stejná jako u `sms-send` a
 `invoice-send-email`): `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`,
-`RESEND_API_KEY`, `RESEND_FROM_EMAIL`. `SUPABASE_URL`,
-`SUPABASE_ANON_KEY` a `SUPABASE_SERVICE_ROLE_KEY` dodává platforma.
+`RESEND_API_KEY`, `RESEND_FROM_EMAIL`. `SUPABASE_URL` a klíče
+Supabase dodává platforma: nové `SUPABASE_PUBLISHABLE_KEYS` a
+`SUPABASE_SECRET_KEYS`, záložně staré `SUPABASE_ANON_KEY` a
+`SUPABASE_SERVICE_ROLE_KEY` (výběr v `_shared/klice.ts`).
 
 Ruční tik (kontrola, že plánovač funguje):
 
@@ -78,7 +80,10 @@ platného `review_url`, zákazník s `customers.neposilat_zadost_o_recenzi`,
 zakázka, ke které žádost už odešla, zákazník bez telefonu i e-mailu,
 a zákazník, kterému žádost odešla za posledních
 `conditions.customer_cooldown_days` dní (výchozí 90; hledá se podle
-zákazníka, telefonu i e-mailu). Kanál: SMS (stejná cesta jako akce `sms`,
+zákazníka, telefonu i e-mailu). S `conditions.customer_once: true` se
+žádost stejnému zákazníkovi pošle jen jednou za celou dobu. S
+`conditions.review_only_walk_in: true` se zakázce převedené z webové
+objednávky (`web_objednavky.ticket_id`) nepošle nic, ani e-mail. Kanál: SMS (stejná cesta jako akce `sms`,
 balíček, chat), bez telefonu nebo bez SMS modulu e-mail. Po odeslání řádek
 v `zadosti_o_recenzi`. Proměnná `{{review_url}}`; když ji šablona nemá,
 odkaz se přidá na konec.

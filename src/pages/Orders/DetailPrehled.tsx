@@ -3,6 +3,7 @@
  * k této zakázce a karta Zařízení (záruka, Find My, historie zařízení,
  * požadovaná oprava). Vyneseno z Orders.tsx beze změny obsahu.
  */
+import { radkyPoli, type TypZarizeni } from "../../../supabase/functions/_shared/obory";
 import { useState } from "react";
 import type React from "react";
 import { SectionHeading } from "../../components/SectionHeading";
@@ -25,6 +26,7 @@ import { card } from "./styly";
 import { stavZarukyOpravy, textZarukyOpravy } from "../../lib/zarukaOpravy";
 import { formatCurrency } from "../../lib/invoiceMath";
 import { stavTerminu, textTerminu } from "../../lib/terminZakazky";
+import { useDotazeniZakazek } from "./hooks/useDotazeniZakazek";
 
 type Props = {
   detailedTicket: TicketEx;
@@ -43,8 +45,12 @@ type Props = {
   onOpenCustomer?: (customerId: string) => void;
   cloudClaims: WarrantyClaimRow[];
   cloudTickets: TicketEx[];
+  /** Serverové stránkování: dotáhne zakázky k hledanému textu (jinak chybí). */
+  dotahniZakazky?: (hledani: string) => Promise<void>;
   setDetailId: React.Dispatch<React.SetStateAction<string | null>>;
   setDetailClaimId: React.Dispatch<React.SetStateAction<string | null>>;
+  /** Typy zařízení servisu – název typu a vlastní pole zakázky. */
+  typyZarizeni?: TypZarizeni[];
 };
 
 export function DetailPrehled({
@@ -63,9 +69,13 @@ export function DetailPrehled({
   onOpenCustomer,
   cloudClaims,
   cloudTickets,
+  dotahniZakazky,
   setDetailId,
   setDetailClaimId,
+  typyZarizeni = [],
 }: Props) {
+  // „Toto zařízení u vás už bylo“ hledá v paměti – při stránkování se dotáhne.
+  useDotazeniZakazek(dotahniZakazky, [detailedTicket.serialOrImei]);
   // „Teď“ pro termín dokončení: detail se otevírá na chvíli, stačí okamžik
   // otevření. Date.now() přímo při vykreslení lint (čistota renderu) odmítá.
   const [ted] = useState(() => new Date());
@@ -201,10 +211,34 @@ export function DetailPrehled({
               <span>{detailedTicket.deviceLabel}</span>
               <CopyButton value={detailedTicket.deviceLabel} label="název zařízení" />
             </div>
+            {(() => {
+              // Typ zařízení a vlastní pole – interně vše, citlivá pole označená.
+              const typ = typyZarizeni.find((t) => t.id === detailedTicket.deviceType);
+              const radky = radkyPoli(typyZarizeni, detailedTicket.deviceType, detailedTicket.deviceFields, "interne");
+              if (!typ && radky.length === 0) return null;
+              return (
+                <div style={{ display: "grid", gap: 4, fontSize: 13, color: "var(--text)" }}>
+                  {typ && <div style={{ color: "var(--muted)", fontSize: 12, fontWeight: 600 }}>{typ.nazev}</div>}
+                  {radky.length > 0 && (
+                    <div style={{ display: "grid", gridTemplateColumns: "max-content 1fr", columnGap: 10, rowGap: 2 }}>
+                      {radky.map((r) => {
+                        const citlive = typ?.pole.find((p) => p.id === r.id)?.citlive;
+                        return (
+                          <div key={r.id} style={{ display: "contents" }}>
+                            <span style={{ color: "var(--muted)" }}>{r.nazev}</span>
+                            <span>{r.hodnota}{citlive ? <span style={{ color: "var(--muted)", fontSize: 11 }}> · jen interně</span> : null}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
             {detailedTicket.serialOrImei && (
               <div style={{ fontSize: 13, color: "var(--text)", display: "flex", alignItems: "center", gap: 6 }}>
                 <HashIcon size={14} />
-                <span>SN: {detailedTicket.serialOrImei}</span>
+                <span>{typyZarizeni.find((t) => t.id === detailedTicket.deviceType)?.serioveCislo ?? "SN"}: {detailedTicket.serialOrImei}</span>
                 <CopyButton value={detailedTicket.serialOrImei} label="sériové číslo" />
               </div>
             )}

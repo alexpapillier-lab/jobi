@@ -1,3 +1,4 @@
+import { MIN_DELKA_HESLA } from "./pravidlaHesla";
 /**
  * České hlášky pro chyby přihlášení a registrace.
  *
@@ -19,7 +20,7 @@ const PODLE_KODU: Record<string, string> = {
   invalid_credentials: "Špatný e-mail nebo heslo.",
   user_already_exists: "Účet s tímto e-mailem už existuje. Přihlaste se, nebo si nechte poslat nové heslo.",
   email_exists: "Účet s tímto e-mailem už existuje. Přihlaste se, nebo si nechte poslat nové heslo.",
-  weak_password: "Heslo je příliš slabé – použijte alespoň 6 znaků.",
+  weak_password: `Heslo je příliš slabé – použijte alespoň ${MIN_DELKA_HESLA} znaků.`,
   email_address_invalid: "Zadejte platnou e-mailovou adresu.",
   validation_failed: "Zadejte platnou e-mailovou adresu a heslo.",
   email_not_confirmed: "E-mail ještě není potvrzený. Otevřete odkaz z e-mailu, který jsme vám poslali.",
@@ -43,8 +44,8 @@ const PODLE_TEXTU: Array<[string, string]> = [
   ["signups not allowed", PODLE_KODU.signup_disabled],
   ["email rate limit exceeded", PODLE_KODU.over_email_send_rate_limit],
   ["for security purposes, you can only request this after", PODLE_KODU.over_request_rate_limit],
-  ["failed to fetch", "Nepodařilo se spojit s Jobi. Zkontrolujte připojení k internetu."],
-  ["network", "Nepodařilo se spojit s Jobi. Zkontrolujte připojení k internetu."],
+  ["failed to fetch", "Nepodařilo se spojit s jobi. Zkontrolujte připojení k internetu."],
+  ["network", "Nepodařilo se spojit s jobi. Zkontrolujte připojení k internetu."],
 ];
 
 /**
@@ -70,4 +71,10 @@ export function prelozAuthChybu(chyba: AuthChyba, zaloha = "Přihlášení se ne
   // Česká hláška ze serveru (edge funkce Jobi odpovídají česky) se nechává být.
   if (/[ěščřžýáíéúůňťď]/i.test(text)) return text;
   return `${zaloha} (${text})`;
+}
+
+/** Přihlášení odmítnuté kvůli neověřenému e-mailu? (Pak nabídnout nový odkaz.) */
+export function jeNeoverenyEmail(chyba: unknown): boolean {
+  const c = (chyba ?? {}) as { code?: unknown; error_code?: unknown; message?: unknown };
+  return c.code === "email_not_confirmed" || c.error_code === "email_not_confirmed" || /email not confirmed/i.test(String(c.message ?? ""));
 }

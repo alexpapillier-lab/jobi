@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -36,7 +37,7 @@ serve(async (req) => {
     // Create Supabase client with ANON_KEY and Authorization header
     // All DB queries will run as the authenticated user (via RLS)
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const anonKey = verejnyKlic()!;
     const supabase = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: `Bearer ${token}` } },
       auth: { persistSession: false },
@@ -77,7 +78,7 @@ serve(async (req) => {
 
     if (isRootOwner) {
       // Root owner can view team for any service – use service role to fetch
-      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+      const serviceKey = tajnyKlic()!;
       const adminClient = createClient(supabaseUrl, serviceKey);
       // Skryté členství (majitel aplikace kvůli podpoře) se v týmu neukazuje
       // ani jemu samotnému – jinak by na obrazovce byl člen, kterého ostatní
@@ -142,7 +143,7 @@ serve(async (req) => {
     // Fetch emails for each member
     // Note: Using service role client for admin.getUserById (bypasses RLS)
     // For regular DB queries, we use the authenticated supabase client above
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const serviceKey = tajnyKlic()!;
     const adminClient = createClient(supabaseUrl, serviceKey);
     
     const membersWithEmails = await Promise.all(

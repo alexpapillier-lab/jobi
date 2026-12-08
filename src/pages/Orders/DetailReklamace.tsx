@@ -63,7 +63,7 @@ type Props = {
   commentsFor: (ticketId: string) => TicketComment[];
   commentDraftByTicket: Record<string, string>;
   handleCommentDraftChange: (ticketId: string, value: string) => void;
-  addComment: (ticketId: string) => Promise<void>;
+  addComment: (ticketId: string) => Promise<unknown>;
   togglePin: (ticketId: string, commentId: string) => Promise<void>;
   editComment: (ticketId: string, commentId: string, text: string) => Promise<void>;
   currentUserId: string | null;

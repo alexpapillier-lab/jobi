@@ -20,7 +20,8 @@ import { invoiceDocumentData } from "../lib/documentData";
 import { printDocument, exportDocument, isJobiDocsRunning, renderPdf, formatJobiDocsErrorForUser } from "../lib/jobidocs";
 import { spojCestu, vychoziSlozkaProExport } from "../lib/tiskDokumentu";
 import { isWeb } from "../lib/platform";
-import { printDocumentInBrowser, buildDocumentPreviewUrlForWeb } from "../lib/webPrint";
+import { printDocumentInBrowser, buildDocumentPreviewUrlForWeb, SANDBOX_DOKLADU } from "../lib/webPrint";
+import { dorovnejDokument } from "../../jobidocs/core/dorovnani";
 import { blobNaBase64, pdfDokumentuNaServeru, stahnoutDokumentJakoPdf } from "../lib/pdfServer";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { validateInvoiceForIssue, validateInvoiceForSave } from "../lib/invoiceValidation";
@@ -51,6 +52,7 @@ import {
 } from "./Invoices/types";
 
 import { textChyby } from "../utils/errorNormalizer";
+import { druhDokladu, jinaNezZakaznik, predmetFaktury, textFaktury } from "../../supabase/functions/_shared/fakturaMail";
 /** Název souboru PDF bez diakritiky – Downloads na cizím počítači ji nemusí unést. */
 const KIND_FILENAME: Record<InvoiceKind, string> = { invoice: "Faktura", proforma: "Zalohova_faktura", credit_note: "Dobropis" };
 
@@ -306,8 +308,8 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
   // Odeslání e-mailem
   const [sendModalOpen, setSendModalOpen] = useState(false);
   const [sendEmail, setSendEmail] = useState("");
-  const [sendSubject, setSendSubject] = useState("");
-  const [sendBody, setSendBody] = useState("");
+  // Jinou adresu, než má zákazník na dokladu, musí obsluha výslovně potvrdit.
+  const [sendJinaAdresa, setSendJinaAdresa] = useState(false);
   const [sending, setSending] = useState(false);
 
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
@@ -317,7 +319,6 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
   const previewUrlRef = useRef<string | null>(null);
   previewUrlRef.current = previewUrl;
 
-  const companyData = useMemo(() => safeLoadCompanyData(), []);
 
   // ─── Načtení ───────────────────────────────────────────────
 
@@ -344,19 +345,27 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
     loadInvoices();
   }, [loadInvoices]);
 
-  // Faktury po splatnosti se označí automaticky.
+  // Faktury po splatnosti se označí automaticky. Každá jen jednou za
+  // otevření obrazovky: když zápis tiše nezmění nic (servis jen pro čtení –
+  // RLS řádky odfiltruje bez chyby), stav se nezmění a bez téhle pojistky
+  // se zápis + nové načtení všech faktur opakovaly donekonečna.
+  const zkusenePoSplatnostiRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (!activeServiceId || invoices.length === 0) return;
     const today = todayIso();
-    const overdueIds = invoices.filter((i) => ["issued", "sent"].includes(i.status) && i.due_date < today).map((i) => i.id);
+    const zkusene = zkusenePoSplatnostiRef.current;
+    const overdueIds = invoices
+      .filter((i) => ["issued", "sent"].includes(i.status) && i.due_date < today && !zkusene.has(i.id))
+      .map((i) => i.id);
     if (overdueIds.length === 0) return;
+    for (const id of overdueIds) zkusene.add(id);
     (async () => {
       try {
         // Chyba se vrací, nevyhazuje – bez tohohle by se zápis opakoval při
         // každém načtení seznamu a nikdo by se o něm nedozvěděl.
-        const { error } = await typedSupabase.from("invoices").update({ status: "overdue" }).in("id", overdueIds);
+        const { data, error } = await typedSupabase.from("invoices").update({ status: "overdue" }).in("id", overdueIds).select("id");
         if (error) throw error;
-        loadInvoices();
+        if ((data?.length ?? 0) > 0) loadInvoices();
       } catch (e) {
         // Když selže, uživatel uvidí zastaralý stav a nepozná proč – proto se to zaloguje.
         reportSilent({ code: "invoices.mark_overdue_failed", error: e, source: "Invoices.markOverdue" });
@@ -1298,14 +1307,12 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
 
   const openSendModal = useCallback(
     (inv: Invoice) => {
-      const kind = asKind(inv);
       setSendEmail(inv.customer_email || "");
-      setSendSubject(`${KIND_LABELS[kind]} ${inv.number}`);
-      setSendBody(`Dobrý den,\n\nv příloze zasíláme ${KIND_ACCUSATIVE[kind]} č. ${inv.number}.\n\nS pozdravem\n${companyData.name || "Váš servis"}`);
+      setSendJinaAdresa(false);
       setDetailInvoice(inv);
       setSendModalOpen(true);
     },
-    [companyData],
+    [],
   );
 
   /**
@@ -1340,9 +1347,10 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}),
         body: {
           invoice_id: detailInvoice.id,
-          recipient: sendEmail,
-          subject: sendSubject,
-          body: sendBody,
+          recipient: sendEmail.trim(),
+          // Předmět a text skládá server ze šablony; klient posílá jen,
+          // jestli obsluha potvrdila jinou adresu než zákazníkovu.
+          jina_adresa: jinaNezZakaznik(sendEmail, detailInvoice.customer_email) && sendJinaAdresa,
           service_id: activeServiceId,
           ...(pdf.base64 ? { pdf_base64: pdf.base64 } : {}),
         },
@@ -1353,7 +1361,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
       if ((data as { priloha?: boolean } | null)?.priloha === false) showToast("Faktura odeslána e-mailem, ale bez PDF přílohy", "info");
       else showToast("Faktura odeslána e-mailem", "success");
       setSendModalOpen(false);
-      await logEvent(detailInvoice.id, "sent", { recipient: sendEmail });
+      await logEvent(detailInvoice.id, "sent", { recipient: sendEmail.trim() });
       if (detailInvoice.status === "issued") {
         await updateStatus(detailInvoice, "sent");
       } else {
@@ -1370,7 +1378,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
     } finally {
       setSending(false);
     }
-  }, [detailInvoice, sending, sendEmail, sendSubject, sendBody, activeServiceId, logEvent, updateStatus, loadInvoices, showDetail, openDetail, pdfFakturyProEmail]);
+  }, [detailInvoice, sending, sendEmail, sendJinaAdresa, activeServiceId, logEvent, updateStatus, loadInvoices, showDetail, openDetail, pdfFakturyProEmail]);
 
   // ─── Souhrnná faktura ──────────────────────────────────────
 
@@ -1592,36 +1600,49 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
               </h3>
               <Label>E-mail příjemce</Label>
               <div style={{ marginTop: 4, marginBottom: "var(--space-3)" }}>
-                <Input type="email" value={sendEmail} onChange={(e) => setSendEmail(e.target.value)} placeholder="jmeno@firma.cz" autoFocus />
+                <Input
+                  type="email"
+                  value={sendEmail}
+                  onChange={(e) => {
+                    setSendEmail(e.target.value);
+                    setSendJinaAdresa(false);
+                  }}
+                  placeholder="jmeno@firma.cz"
+                  autoFocus
+                />
               </div>
-              <Label>Předmět</Label>
-              <div style={{ marginTop: 4, marginBottom: "var(--space-3)" }}>
-                <Input value={sendSubject} onChange={(e) => setSendSubject(e.target.value)} />
-              </div>
-              <Label>Text zprávy</Label>
-              <textarea
-                value={sendBody}
-                onChange={(e) => setSendBody(e.target.value)}
-                rows={5}
-                style={{
-                  width: "100%",
-                  marginTop: 4,
-                  padding: "10px var(--space-3)",
-                  borderRadius: "var(--radius-sm)",
-                  border: "1px solid var(--border)",
-                  background: "var(--panel)",
-                  color: "var(--text)",
-                  outline: "none",
-                  resize: "vertical",
-                  fontSize: "var(--text-base)",
-                  fontFamily: "inherit",
-                }}
-              />
+              {detailInvoice && jinaNezZakaznik(sendEmail, detailInvoice.customer_email) && (
+                <label
+                  data-testid="faktura-jina-adresa"
+                  style={{ display: "flex", gap: 8, alignItems: "flex-start", marginBottom: "var(--space-3)", fontSize: "var(--text-sm)", color: "var(--text)" }}
+                >
+                  <input type="checkbox" checked={sendJinaAdresa} onChange={(e) => setSendJinaAdresa(e.target.checked)} style={{ marginTop: 3 }} />
+                  <span>
+                    {detailInvoice.customer_email
+                      ? "Tahle adresa není e-mail zákazníka z faktury. Opravdu poslat sem?"
+                      : "Faktura nemá e-mail zákazníka. Opravdu poslat na tuto adresu?"}{" "}
+                    <span style={{ color: "var(--muted)" }}>Adresa se zapíše do historie faktury.</span>
+                  </span>
+                </label>
+              )}
+              {detailInvoice && (
+                <div
+                  data-testid="faktura-nahled-mailu"
+                  style={{ background: "var(--panel-2, rgba(0,0,0,0.03))", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", padding: "10px var(--space-3)", fontSize: "var(--text-sm)", color: "var(--text)" }}
+                >
+                  <div style={{ fontWeight: 700, marginBottom: 6 }}>
+                    {predmetFaktury(druhDokladu(asKind(detailInvoice)), detailInvoice.number, detailInvoice.supplier_name)}
+                  </div>
+                  <div style={{ whiteSpace: "pre-line", color: "var(--muted)" }}>
+                    {textFaktury(druhDokladu(asKind(detailInvoice)), detailInvoice.number, detailInvoice.supplier_name)}
+                  </div>
+                </div>
+              )}
               <div style={{ display: "flex", gap: "var(--space-2)", marginTop: "var(--space-4)", justifyContent: "flex-end" }}>
                 <Button variant="ghost" onClick={() => setSendModalOpen(false)} disabled={sending}>
                   Zrušit
                 </Button>
-                <Button variant="primary" onClick={handleSendEmail} disabled={sending || !sendEmail.includes("@")}>
+                <Button variant="primary" onClick={handleSendEmail} disabled={sending || !sendEmail.includes("@") || (!!detailInvoice && jinaNezZakaznik(sendEmail, detailInvoice.customer_email) && !sendJinaAdresa)}>
                   {sending ? "Odesílám…" : "Odeslat"}
                 </Button>
               </div>
@@ -1657,7 +1678,15 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
                 <h3 style={{ margin: 0, fontSize: "var(--text-lg)", fontWeight: 800, color: "var(--text)" }}>Náhled PDF</h3>
                 <Button variant="ghost" iconOnly aria-label="Zavřít náhled" title="Zavřít" icon={<XIcon size={16} />} onClick={closePreview} />
               </div>
-              <iframe src={previewUrl} style={{ flex: 1, border: "none", width: "100%" }} title="Náhled PDF" />
+              {/* Web: HTML dokladu v sandboxu bez skriptů, měření stránky dělá aplikace
+                  (webPrint.ts). Desktop ukazuje PDF – to by Chrome v sandboxu nevykreslil. */}
+              <iframe
+                src={previewUrl}
+                style={{ flex: 1, border: "none", width: "100%" }}
+                title="Náhled PDF"
+                sandbox={isWeb() ? SANDBOX_DOKLADU : undefined}
+                onLoad={isWeb() ? (e) => { const d = e.currentTarget.contentDocument; if (d) void dorovnejDokument(d); } : undefined}
+              />
             </div>
           </div>,
           document.body,

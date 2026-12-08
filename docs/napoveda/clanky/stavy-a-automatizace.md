@@ -1,0 +1,54 @@
+---
+id: stavy-a-automatizace
+kategorie: automatizace
+nazev: Stavy zakázek a automatizace
+shrnuti: Vlastní stavy zakázek a automatické zprávy zákazníkům – krok za krokem nastavení zprávy „Připraveno k vyzvednutí“.
+obrazovky: [settings:orders_statuses, settings:communication_automations]
+pruvodci: [nastaveni-statusy, nastaveni-automatizace]
+klicova_slova: [status, stav, automatická zpráva, upomínka, recenze, storno, připraveno k vyzvednutí]
+overeno: 2026-12-07
+---
+
+## Stavy zakázek
+
+Nový servis začíná se stavy Přijato, Diagnostika, Oprava, Testování, Připraveno, Dokončeno a Zrušeno. Přejmenujete je, přidáte nebo změníte pořadí v **{{nastaveni:orders_statuses}}**: název, barva, pořadí a jestli je stav konečný. Konečné stavy odečítají díly ze skladu a zakázka se přesune mezi dokončené.
+
+Historie každé změny zůstává v zakázce, včetně toho, kdo ji udělal. Když zakázka končí stornem (stav Zrušeno, Storno a podobně), jobi se zeptá na důvod a uloží ho do historie – hodí se pro statistiku i při sporu se zákazníkem.
+
+## K čemu jsou automatizace
+
+Automatizace za vás pošle zákazníkovi zprávu ve chvíli, kdy se se zakázkou něco stane. Nemusíte nikomu volat, že je oprava hotová, a nezapomenete na zákazníka, který si zařízení týden nevyzvedl. Pravidla nastavíte v **{{nastaveni:communication_automations}}**. Pravidlo má vždy dvě části: **kdy** se spustí a **co** udělá.
+
+Kdy se může spustit:
+
+- zakázka se přepne do určitého stavu,
+- zakázka je ve stavu déle, než zadáte (například 3 dny), i s opakováním,
+- založí se nová zakázka nebo se zakázka vydá,
+- zákazník na portálu schválí nebo zamítne nabídku, podepíše příjem nebo otevře odkaz na stav zakázky.
+
+Co může udělat: poslat zákazníkovi SMS nebo e-mail, přepnout zakázku do jiného stavu, připsat poplatek (třeba skladné) nebo zapsat poznámku technikovi.
+
+## Návod: zpráva „Připraveno k vyzvednutí“
+
+- Otevřete **{{nastaveni:communication_automations}}** a klikněte na **Nové pravidlo**.
+- Pojmenujte ho, třeba „Hotovo k vyzvednutí“.
+- Jako spouštěč vyberte **Zakázka se přepne do stavu** a stav **Připraveno** (nebo jak ho máte pojmenovaný).
+- Jako akci vyberte **Poslat SMS zákazníkovi** nebo **Poslat e-mail zákazníkovi**.
+- Napište text. Do zprávy vložíte proměnné, které jobi doplní za každou zakázku, například číslo zakázky, zařízení, celkovou cenu, odkaz na stav zakázky, název a telefon servisu.
+- Uložte a zkontrolujte, že je pravidlo **Zapnuto**.
+
+Příklad textu: „Dobrý den, vaše zařízení je opravené a připravené k vyzvednutí. Stav a cenu vidíte tady: (odkaz na stav zakázky). (název servisu), (telefon servisu)“.
+
+Od teď stačí zakázku přepnout do stavu Připraveno a zpráva odejde sama. Co automatizace poslala nebo proč něco přeskočila, vidíte v přehledu spuštění pod pravidly.
+
+## Hotová pravidla na jedno kliknutí
+
+- **Připomínka vyzvednutí** – když zakázka leží ve stavu k vyzvednutí 3 dny, pošle SMS a každé 3 dny ji zopakuje.
+- **Nabídka bez odpovědi** – když zákazník 2 dny neschválí cenovou nabídku, pošle mu odkaz znovu.
+
+Obě po přidání upravíte jako jakékoli jiné pravidlo. Žádost o recenzi po vydání zakázky má vlastní kartu se zpožděním, denním oknem a limitem, aby stálý zákazník nedostával žádost ke každé opravě. Volba **Každému zákazníkovi jen jednou** pošle žádost stejnému zákazníkovi (podle karty, telefonu i e-mailu) jen jednou za celou dobu. Volba **Jen u osobních zakázek** vynechá zakázky převedené z webové objednávky – hodnocení jim jobi nepošle vůbec (ani SMS, ani e-mailem), hodí se, když ho u objednávek z webu posílá váš web.
+
+## Na co myslet
+
+- SMS automatizace posílá jen zákazníkům, kteří k SMS dali souhlas. Podrobnosti v návodu [SMS zákazníkům](/napoveda/sms).
+- Bez telefonu nejde poslat SMS a bez e-mailu e-mail. Proto doporučujeme nechat povinný alespoň telefon v **{{nastaveni:orders_required_fields}}**.

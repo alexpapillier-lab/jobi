@@ -65,7 +65,7 @@ function TextWithVars({ value, onChange, multiline, placeholder }: { value: stri
 
 function WhenSelect({ value, onChange }: { value: BlockWhen | undefined; onChange: (v: BlockWhen) => void }) {
   return (
-    <Row label="Zobrazit" hint="„Jen když jsou data“: blok se při tisku vynechá, když k němu Jobi nepošle žádné hodnoty. „Jen když jsou položky“: blok se vynechá, když doklad nemá žádné položky.">
+    <Row label="Zobrazit" hint="„Jen když jsou data“: blok se při tisku vynechá, když k němu jobi nepošle žádné hodnoty. „Jen když jsou položky“: blok se vynechá, když doklad nemá žádné položky.">
       <select className="ui-select" value={value ?? "always"} onChange={(e) => onChange(e.target.value as BlockWhen)}>
         <option value="always">Vždy</option>
         <option value="notEmpty">Jen když jsou data</option>
@@ -332,7 +332,7 @@ function BlockPanel(p: Props & { block: Block; nested: boolean }) {
             <Row label="Nadpis">
               <input className="ui-input" value={block.title ?? ""} placeholder="Záruka" onChange={(e) => upd({ title: e.target.value })} />
             </Row>
-            <p className="in-sub">Délku záruky a datum posílá Jobi ze zakázky.</p>
+            <p className="in-sub">Délku záruky a datum posílá jobi ze zakázky.</p>
             <WhenSelect value={block.when} onChange={(w) => upd({ when: w })} />
           </>
         )}
@@ -468,7 +468,7 @@ function SlotItemPanel(p: Props & { item: SlotItem; slot: SlotName }) {
                 <option value="xl">Extra velký</option>
               </select>
             </Row>
-            <Row label="Číslo dokumentu" hint="Číslo zakázky, reklamace nebo faktury z Jobi, velkým písmem.">
+            <Row label="Číslo dokumentu" hint="Číslo zakázky, reklamace nebo faktury z jobi, velkým písmem.">
               <select className="ui-select" value={item.showNumber === false ? "no" : "yes"} onChange={(e) => upd({ showNumber: e.target.value === "yes" })}>
                 <option value="yes">Zobrazit</option>
                 <option value="no">Skrýt</option>
@@ -507,7 +507,7 @@ function SlotItemPanel(p: Props & { item: SlotItem; slot: SlotName }) {
         )}
         {item.type === "qr" && (
           <>
-            <Row label="Obsah QR kódu" hint="Stav zakázky online: odkaz na zákaznický portál, Jobi ho doplní při tisku. Zákazník na něm vidí stav, fotky, nabídku ke schválení a podpis.">
+            <Row label="Obsah QR kódu" hint="Stav zakázky online: odkaz na zákaznický portál, jobi ho doplní při tisku. Zákazník na něm vidí stav, fotky, nabídku ke schválení a podpis.">
               <select className="ui-input" value={item.source ?? "review"} onChange={(e) => upd({ source: e.target.value === "portal" ? "portal" : "review" })}>
                 <option value="review">Hodnocení servisu (odkaz ze Značky)</option>
                 <option value="portal">Stav zakázky online (zákaznický portál)</option>
@@ -544,7 +544,7 @@ function SlotItemPanel(p: Props & { item: SlotItem; slot: SlotName }) {
             </Row>
           </>
         )}
-        {item.type === "contact" && <p className="in-sub">Název, telefon, e-mail a web servisu z Jobi v jednom řádku.</p>}
+        {item.type === "contact" && <p className="in-sub">Název, telefon, e-mail a web servisu z jobi v jednom řádku.</p>}
         {item.type === "pageNumber" && <p className="in-sub">Číslo strany a celkový počet stran.</p>}
       </div>
     </div>

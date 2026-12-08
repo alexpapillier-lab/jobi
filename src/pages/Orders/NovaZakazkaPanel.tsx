@@ -8,7 +8,10 @@
  * zakázky drží kontejner a přicházejí jako props. Okno je vždy namontované
  * (jen se skrývá), takže rozepsané údaje přežijí zavření.
  */
+import type { TypZarizeni } from "../../../supabase/functions/_shared/obory";
+import type { DeviceOptions } from "../../lib/deviceOptions";
 import type React from "react";
+import { useEffect, useState } from "react";
 import { VyberFirmy } from "../../components/orders/VyberFirmy";
 import type { Firma } from "../../lib/firmy";
 import { createPortal } from "react-dom";
@@ -29,14 +32,26 @@ import type { Branch } from "../../lib/branches";
 import type { DeviceRepair } from "../../lib/catalogStorage";
 import type { KdyOdmenyText, PravidloOdmeny } from "../../lib/odmeny";
 import type { PrednastavenaSleva } from "../../lib/prednastaveneSlevy";
-import type { NahradniZarizeni } from "../../lib/zapujcka";
+import type { Aktor, NahradniZarizeni } from "../../lib/zapujcka";
 import type { SkrytelnaSekce } from "../../lib/sekceDetailu";
 import type { ModelWithHierarchy, NewOrderDraft, ShodaZakaznika, TicketEx } from "./typy";
 import { formatIco, formatPhoneNumber, formatZipCode } from "./formatovani";
 import { border, borderError, card, fieldLabel, fieldHint, fieldMuted, subHeading, baseFieldInput, baseFieldTextArea } from "./styly";
 import { NovaZakazkaZarizeni } from "./NovaZakazkaZarizeni";
+import { useNazevServisuProSms } from "../../lib/smsNahled";
+import { DRUHY_SOUHLASU, zneniSouhlasu } from "../../../supabase/functions/_shared/smsSouhlas";
+import { useDotazeniZakazek } from "./hooks/useDotazeniZakazek";
+import { loadServiceConfig } from "../../lib/serviceSettingsSync";
+import { druhyKZaskrtnuti, jeRecenzePredvyplnena, platneSouhlasy, predemZaskrtnuteDruhy, sPredvyplnenymiSouhlasy, souhlasyPredvyplnit, zneniPredvyplnene } from "../../lib/souhlasyPriPrijmu";
+import { normalizeE164 } from "../../../supabase/functions/_shared/sms";
+
+const ZADNE_SOUHLASY: ReturnType<typeof platneSouhlasy> = {};
 
 type Props = {
+  /** Typy zařízení a jejich pole (config.typyZarizeni). */
+  typyZarizeni: TypZarizeni[];
+  /** Nabídka stavu zařízení a příslušenství servisu (config.deviceOptions). */
+  moznostiZarizeni: DeviceOptions;
   isNewOpen: boolean;
   setIsNewOpen: React.Dispatch<React.SetStateAction<boolean>>;
   newDraft: NewOrderDraft;
@@ -99,6 +114,8 @@ type Props = {
   kdyOdmen: KdyOdmenyText;
   prednastaveneSlevy: PrednastavenaSleva[];
   cloudTickets: TicketEx[];
+  /** Serverové stránkování: dotáhne zakázky k hledanému textu (jinak chybí). */
+  dotahniZakazky?: (hledani: string) => Promise<void>;
   /** Fotky z telefonu k rozepsanému příjmu (QR focení ke konceptu). */
   draftCapturePreviewUrls: string[];
   setDraftCapturePreviewUrls: React.Dispatch<React.SetStateAction<string[]>>;
@@ -110,10 +127,14 @@ type Props = {
   /** Seznam náhradních zařízení servisu (Nastavení → Zakázky) a co je právě půjčené – pro výběr zápůjčky už při příjmu. */
   nahradniZarizeni: NahradniZarizeni[];
   pujceneKusy: { id: string; code: string | null; katalogId: string }[];
+  /** Přihlášený uživatel – do zápůjčky se uloží jako ten, kdo půjčil. */
+  aktor?: Aktor | null;
   skryteSekce: Set<SkrytelnaSekce>;
 };
 
 export function NovaZakazkaPanel({
+  typyZarizeni,
+  moznostiZarizeni,
   isNewOpen,
   setIsNewOpen,
   newDraft,
@@ -172,6 +193,7 @@ export function NovaZakazkaPanel({
   kdyOdmen,
   prednastaveneSlevy,
   cloudTickets,
+  dotahniZakazky,
   draftCapturePreviewUrls,
   setDraftCapturePreviewUrls,
   setDraftCaptureLiveCount,
@@ -181,8 +203,67 @@ export function NovaZakazkaPanel({
   setCaptureQRLoading,
   nahradniZarizeni,
   pujceneKusy,
+  aktor = null,
   skryteSekce,
 }: Props) {
+  const nazevSms = useNazevServisuProSms(activeServiceId);
+  // „Tenhle telefon už tu byl“ hledá v paměti – při stránkování se dotáhne.
+  useDotazeniZakazek(dotahniZakazky, (newDraft.devices ?? []).map((d) => d.serialOrImei));
+
+  /* Servis si v Nastavení může zapnout zobrazení dříve udělených souhlasů
+     (config.souhlasyPriPrijmuZaskrtnute). Načtou se z evidence (poslední
+     událost, takže sedí odvolání i STOP) a jen se ukážou – znovu se
+     nezapisují. Nový souhlas vznikne jen výslovným zaškrtnutím obsluhou. */
+  const [predvyplnit, setPredvyplnit] = useState(false);
+  /* Druhy, které servis předem zaškrtává (config.souhlasServisniPriPrijmuPredem,
+     config.souhlasRecenzePriPrijmuPredem): nejvýš servisní SMS a žádost
+     o hodnocení (jako možnost odmítnout), marketing nikdy – hlídá predemZaskrtnuteDruhy. */
+  const [servisConfig, setServisConfig] = useState<Record<string, unknown> | null>(null);
+  useEffect(() => {
+    if (!isNewOpen || !activeServiceId) return;
+    let zruseno = false;
+    setServisConfig(null);
+    void loadServiceConfig(activeServiceId).then((c) => {
+      if (zruseno) return;
+      setPredvyplnit(souhlasyPredvyplnit(c));
+      setServisConfig((c ?? {}) as Record<string, unknown>);
+    });
+    return () => { zruseno = true; };
+  }, [isNewOpen, activeServiceId]);
+  const telefonE164 = newDraft.customerPhone.trim() ? normalizeE164(newDraft.customerPhone) : null;
+  const telefonPlatny = !!telefonE164 && /^\+[0-9]{8,15}$/.test(telefonE164);
+  const [drivejsi, setDrivejsi] = useState<{ telefon: string; souhlasy: ReturnType<typeof platneSouhlasy> } | null>(null);
+  useEffect(() => {
+    if (!predvyplnit || !activeServiceId || !telefonPlatny || !telefonE164 || !supabase) return;
+    let zruseno = false;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- RPC nejsou v generovaných typech
+    void ((supabase as any).rpc("sms_souhlasy_stav", { p_service: activeServiceId, p_telefon: telefonE164 }) as Promise<{ data: unknown; error: unknown }>)
+      .then(({ data, error }) => { if (!zruseno) setDrivejsi({ telefon: telefonE164, souhlasy: error ? {} : platneSouhlasy(data) }); });
+    return () => { zruseno = true; };
+  }, [predvyplnit, activeServiceId, telefonPlatny, telefonE164]);
+  const platne = predvyplnit && drivejsi && drivejsi.telefon === telefonE164 ? drivejsi.souhlasy : ZADNE_SOUHLASY;
+  // Co už platí, se při příjmu znovu nezapisuje (ani když to obsluha zaškrtla dřív, než se stav načetl).
+  useEffect(() => {
+    const druhy = Object.keys(platne) as (keyof typeof platne)[];
+    if (!druhy.length) return;
+    setNewDraft((p) => {
+      if (!p.smsSouhlasy || !druhy.some((d) => p.smsSouhlasy?.[d])) return p;
+      const dalsi = { ...p.smsSouhlasy };
+      for (const d of druhy) delete dalsi[d];
+      return { ...p, smsSouhlasy: dalsi };
+    });
+  }, [platne, setNewDraft]);
+  // Předem zaškrtnutý servisní souhlas: jednou za koncept, po zadání telefonu.
+  // Odškrtnutí obsluhou platí – znovu se nezaškrtne a nic se neuloží.
+  const maTelefon = !!newDraft.customerPhone.trim();
+  const predemDruhy = servisConfig ? predemZaskrtnuteDruhy(servisConfig, platne, !!newDraft.objednavkaId) : [];
+  const predemKlic = predemDruhy.join(",");
+  useEffect(() => {
+    if (!maTelefon || !predemKlic || nazevSms === null) return;
+    const druhy = predemKlic.split(",") as typeof predemDruhy;
+    setNewDraft((p) => sPredvyplnenymiSouhlasy(p, druhy, (d) => zneniPredvyplnene(d, nazevSms)));
+  }, [maTelefon, predemKlic, nazevSms, setNewDraft]);
+  const kZaskrtnuti = druhyKZaskrtnuti(platne, newDraft.smsSouhlasy);
   return createPortal(
     <>
   <div
@@ -409,6 +490,80 @@ export function NovaZakazkaPanel({
             />
             {showError("customerPhone") && <div style={fieldHint}>{errors.customerPhone}</div>}
 
+            {/* Souhlasy se SMS při příjmu. Výchozí stav: nic předem zaškrtnuté.
+                Nastavení → Zakázky → Povinná pole: servis si může předem
+                zaškrtávat servisní SMS a žádost o hodnocení (marketing nikdy) a nechat
+                ukázat dříve udělené platné souhlasy jen pro čtení. Nově
+                zaškrtnuté se uloží po založení zakázky (doklad = zakázka). */}
+            {newDraft.customerPhone.trim() && (
+              <div style={{ marginTop: 8, fontSize: 12 }} data-tour="nova-sms-souhlasy">
+                <div style={{ ...fieldMuted, marginBottom: 4 }}>
+                  Zákazník souhlasí (nepovinné, zaškrtněte jen na jeho výslovný pokyn):
+                </div>
+                {DRUHY_SOUHLASU.map((druh) => {
+                  const zneni = zneniSouhlasu(druh, nazevSms ?? "");
+                  const platnyOd = platne[druh];
+                  return (
+                    <label key={druh} style={{ display: "flex", gap: 6, alignItems: "flex-start", marginTop: 2, cursor: platnyOd ? "default" : "pointer" }}>
+                      <input
+                        type="checkbox"
+                        checked={!!platnyOd || !!newDraft.smsSouhlasy?.[druh]}
+                        disabled={!!platnyOd}
+                        onChange={(e) => {
+                          const zaskrtnuto = e.target.checked;
+                          setNewDraft((p) => {
+                            const dalsi = { ...(p.smsSouhlasy ?? {}) };
+                            if (zaskrtnuto) dalsi[druh] = zneni; else delete dalsi[druh];
+                            return { ...p, smsSouhlasy: dalsi };
+                          });
+                        }}
+                      />
+                      <span>
+                        {zneni}
+                        {!platnyOd && druh === "recenze" && jeRecenzePredvyplnena(newDraft.smsSouhlasy?.recenze) && (
+                          <span style={fieldMuted}>
+                            {" "}– předvyplněno, zákazníkovi řekněte, že to může odmítnout (pak odškrtněte)
+                          </span>
+                        )}
+                        {platnyOd && (
+                          <span style={fieldMuted}>
+                            {" "}– platný souhlas z {new Date(platnyOd).toLocaleDateString("cs-CZ")}, odvolat jde v kartě zákazníka
+                          </span>
+                        )}
+                      </span>
+                    </label>
+                  );
+                })}
+                {kZaskrtnuti.length > 0 && (
+                  <button
+                    type="button"
+                    data-tour="nova-sms-souhlasy-vse"
+                    onClick={() => {
+                      // Vědomý úkon obsluhy na výslovný pokyn zákazníka – zaškrtne
+                      // jen druhy bez platného souhlasu, nic se nezaškrtává samo.
+                      setNewDraft((p) => {
+                        const dalsi = { ...(p.smsSouhlasy ?? {}) };
+                        for (const d of druhyKZaskrtnuti(platne, p.smsSouhlasy)) dalsi[d] = zneniSouhlasu(d, nazevSms ?? "");
+                        return { ...p, smsSouhlasy: dalsi };
+                      });
+                    }}
+                    style={{
+                      marginTop: 6,
+                      padding: "4px 10px",
+                      fontSize: 12,
+                      borderRadius: 6,
+                      border: "1px solid var(--border)",
+                      background: "var(--panel)",
+                      color: "var(--text)",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Zákazník souhlasí se vším
+                  </button>
+                )}
+              </div>
+            )}
+
             {/* Nalezený zákazník podle telefonu (jen když ještě žádný není vybraný) */}
             {!newDraft.customerId && matchedCustomer && customerMatchDecision === "undecided" && (
               <div
@@ -623,6 +778,8 @@ export function NovaZakazkaPanel({
         newOrderDeviceMoreOpen={newOrderDeviceMoreOpen}
         setNewOrderDeviceMoreOpen={setNewOrderDeviceMoreOpen}
         cloudTickets={cloudTickets}
+        typyZarizeni={typyZarizeni}
+        moznostiZarizeni={moznostiZarizeni}
       />
 
       {/* ===== NÁHRADNÍ ZAŘÍZENÍ – zápůjčka už při příjmu, smlouva se vytiskne po založení ===== */}
@@ -637,6 +794,7 @@ export function NovaZakazkaPanel({
             branchId={hasBranches ? (newDraft.branchId ?? branchForNew?.id ?? null) : null}
             nazevPobocky={(id) => branches.find((b) => b.id === id)?.name ?? "jiná pobočka"}
             pujcenaJinde={Object.fromEntries(pujceneKusy.map((p) => [p.katalogId, p.code ?? "jiná zakázka"]))}
+            aktor={aktor}
           />
         </div>
       )}

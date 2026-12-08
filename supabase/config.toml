@@ -167,7 +167,7 @@ enable_anonymous_sign_ins = false
 # Allow/disallow testing manual linking of accounts
 enable_manual_linking = false
 # Passwords shorter than this value will be rejected as weak. Minimum 6, recommended 8 or more.
-minimum_password_length = 6
+minimum_password_length = 8
 # Passwords that do not meet the following requirements will be rejected as weak. Supported values
 # are: `letters_digits`, `lower_upper_letters_digits`, `lower_upper_letters_digits_symbols`
 password_requirements = ""
@@ -271,15 +271,18 @@ message_service_sid = ""
 # DO NOT commit your Twilio auth token to git. Use environment variable substitution instead:
 auth_token = "env(SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN)"
 
-# Multi-factor-authentication is available to Supabase Pro plan.
+# Dvoufázové ověření: TOTP (ověřovací aplikace) je v Supabase zdarma na všech
+# tarifech. Telefon/SMS je placený doplněk (Advanced MFA – Phone), proto vypnuto.
+# Produkci nastavuje majitel v dashboardu (Authentication → Multi-Factor),
+# tenhle soubor platí jen pro lokální Supabase a E2E.
 [auth.mfa]
 # Control how many MFA factors can be enrolled at once per user.
 max_enrolled_factors = 10
 
 # Control MFA via App Authenticator (TOTP)
 [auth.mfa.totp]
-enroll_enabled = false
-verify_enabled = false
+enroll_enabled = true
+verify_enabled = true
 
 # Configure MFA via Phone Messaging
 [auth.mfa.phone]
@@ -473,6 +476,10 @@ verify_jwt = false
 [functions.sms-voice]
 verify_jwt = false
 
+# Doručenky SMS (Twilio StatusCallback) – podpis X-Twilio-Signature ověřuje funkce.
+[functions.sms-status]
+verify_jwt = false
+
 [functions.automations-run]
 verify_jwt = false
 
@@ -513,4 +520,35 @@ verify_jwt = false
 # Pouští jen původ https://appjobi.com, chrání ho skryté pole a limit na
 # otisk IP i celkový denní (rate_hits). Viz supabase/functions/kontakt-web.
 [functions.kontakt-web]
+verify_jwt = false
+
+# Automatická fakturace: odeslání fronty faktur a upomínek. Volá ji pg_cron bez uživatelského JWT (tajemství v těle).
+[functions.jobi-fakturace-automat]
+verify_jwt = false
+
+# Odhlášení z marketingových e-mailů (připomínky servisu, E5): zákazník nemá
+# přihlášení, chrání to jednorázový token připomínky. Stránka je na appjobi.com/odhlaseni.
+[functions.email-odhlaseni]
+verify_jwt = false
+
+# Shoda s produkcí (8. 12. 2026): tyhle funkce běží na produkci s verify_jwt
+# = false, ale v config.toml chyběly – nasazení z větve by jim ověřování JWT
+# zapnulo. public-booking volají weby zákazníků bez klíče (Worker
+# api.appjobi.com/v1/booking); ostatní si přihlášení ověřují samy v kódu.
+[functions.public-booking]
+verify_jwt = false
+
+[functions.invite-delete]
+verify_jwt = false
+
+[functions.invite-info]
+verify_jwt = false
+
+[functions.invoice-send-email]
+verify_jwt = false
+
+[functions.statuses-init-defaults]
+verify_jwt = false
+
+[functions.team-invite-list]
 verify_jwt = false

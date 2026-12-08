@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { resendFetch } from "../_shared/resend.ts";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 /**
  * Hlášení chyby z aplikace.
@@ -31,7 +32,7 @@ serve(async (req) => {
     const authHeader = req.headers.get("Authorization") ?? req.headers.get("authorization");
     if (!authHeader) return json({ error: "Nepřihlášeno." }, 401);
 
-    const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    const userClient = createClient(supabaseUrl, verejnyKlic()!, {
       global: { headers: { Authorization: authHeader } },
     });
     const { data: { user } } = await userClient.auth.getUser();
@@ -44,7 +45,7 @@ serve(async (req) => {
     const appVersion = String(body.appVersion ?? "").slice(0, 40) || null;
     const platform = String(body.platform ?? "").slice(0, 40) || null;
 
-    const svc = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const svc = createClient(supabaseUrl, tajnyKlic()!);
 
     // Limit se počítá i pro požadavky, které skončí chybou – jinak by šlo
     // posílat nesmysly donekonečna.
@@ -96,7 +97,7 @@ serve(async (req) => {
     ];
 
     const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:14px;line-height:1.6;color:#111">
-<p style="margin:0 0 12px"><strong>Hlášení chyby z Jobi</strong></p>
+<p style="margin:0 0 12px"><strong>Hlášení chyby z jobi</strong></p>
 <div style="white-space:pre-wrap;padding:12px 14px;background:#f6f7fb;border-radius:8px">${esc(zprava)}</div>
 <table style="margin-top:16px;border-collapse:collapse;font-size:13px">
 ${radky.map(([k, v]) => `<tr><td style="padding:3px 12px 3px 0;color:#666">${esc(k)}</td><td style="padding:3px 0">${esc(v)}</td></tr>`).join("")}
@@ -118,7 +119,7 @@ ${chyby.length > 0 ? `<p style="margin:18px 0 6px;font-size:13px;color:#666">Pos
         subject: `Jobi – hlášení chyby${servisNazev ? ` (${servisNazev})` : ""}`,
         html,
       }),
-    });
+    }, { svc, serviceId: clenem ? serviceId : null, druh: "podpora" });
     if (!res.ok) return json({ error: `Nepodařilo se odeslat: ${res.status}` }, 502);
 
     return json({ ok: true, errors_attached: chyby.length });

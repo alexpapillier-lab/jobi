@@ -54,7 +54,7 @@ const ns = (category: string, subsection: string) => ({ page: "settings" as cons
 
 /** Kroky úvodního průvodce (po prvním přihlášení, „Spustit průvodce“ v O aplikaci). */
 export const KROKY_UVOD: TourStep[] = [
-  { page: "orders", title: "Vítejte v Jobi", description: "Krátká prohlídka hlavních stránek. Kdykoli ji přeskočíte; ke každé stránce a části nastavení je pak vlastní průvodce pod otazníkem v postranním panelu.", icon: "welcome" },
+  { page: "orders", title: "Vítejte v jobi", description: "Krátká prohlídka hlavních stránek. Kdykoli ji přeskočíte; ke každé stránce a části nastavení je pak vlastní průvodce pod otazníkem v postranním panelu.", icon: "welcome" },
   { page: "orders", title: "Postranní panel", description: "Dnes, Zakázky, Kalendář, Zákazníci, Sklad, Zařízení, Statistiky a Nastavení. Co servis nemá zapnuté (SMS, faktury, pobočky), v panelu není.", selector: sel("sidebar-nav-orders"), icon: "orders" },
   { page: "orders", title: "Zakázky", description: "Srdce aplikace: příjem, stav, opravy s cenami, tisk dokumentů, SMS a historie. Nová zakázka je jedno tlačítko; zákazník se podle telefonu najde sám.", selector: sel("orders-new-btn"), icon: "orders" },
   { page: "orders", title: "Hledání a filtry", description: "Hledejte podle čehokoli, přepínejte skupiny Vše / Aktivní / Dokončené a filtrujte podle stavu.", selector: sel("orders-search"), icon: "orders" },
@@ -87,7 +87,7 @@ const ODMENY: Pruvodce = {
 export const PRUVODCI: Pruvodce[] = [
   {
     id: "uvod",
-    nazev: "Úvod do Jobi",
+    nazev: "Úvod do jobi",
     popis: "Projděte hlavní stránky aplikace krok za krokem.",
     page: "orders",
     kroky: KROKY_UVOD,
@@ -119,7 +119,7 @@ export const PRUVODCI: Pruvodce[] = [
       { page: "orders", title: "Skupiny zakázek", description: "Klikněte na Vše, Aktivní (rozpracované), Dokončené nebo Reklamace. S přidělováním je tu i Moje, s pobočkami Přesuny.", selector: sel("orders-groups"), icon: "orders" },
       { page: "orders", title: "Filtr podle stavu", description: "Rozbalte a vyberte stav – nabízí jen stavy, které ve skupině jsou, i s počtem zakázek.", selector: sel("orders-status-filter"), icon: "orders" },
       { page: "orders", title: "Nová zakázka", description: "Klikněte na + Nová zakázka a vyplňte zákazníka, zařízení a požadovanou opravu. Krok za krokem to ukáže průvodce Přijmout zakázku.", selector: sel("orders-new-btn"), icon: "orders" },
-      { page: "orders", title: "Nová reklamace", description: "Otevře se příjem reklamace jako u zakázky: vyberte původní zakázku a Jobi převezme zákazníka i zařízení a ukáže, jestli je v záruce. Reklamaci založíte i z detailu hotové zakázky přes nabídku „…“ (průvodce Přijmout reklamaci).", selector: sel("orders-new-claim-btn"), icon: "reklamace" },
+      { page: "orders", title: "Nová reklamace", description: "Otevře se příjem reklamace jako u zakázky: vyberte původní zakázku a jobi převezme zákazníka i zařízení a ukáže, jestli je v záruce. Reklamaci založíte i z detailu hotové zakázky přes nabídku „…“ (průvodce Přijmout reklamaci).", selector: sel("orders-new-claim-btn"), icon: "reklamace" },
       { page: "orders", title: "Hotovo – pracujte v seznamu", description: "Stav zakázky přepnete přímo v řádku, kliknutím otevřete detail s opravami, cenami, fotkami, tiskem a SMS (průvodce Detail zakázky).", selector: sel("orders-list"), icon: "orders" },
     ],
   },
@@ -132,7 +132,7 @@ export const PRUVODCI: Pruvodce[] = [
     kroky: [
       { page: "orders", title: "K čemu to je", description: "Příjem zařízení od zákazníka: kdo ho přinesl, co to je a co je potřeba opravit. Zabere minutu a rozpracované údaje se ukládají samy.", selector: sel("sidebar-nav-orders"), icon: "orders" },
       { page: "orders", title: "Klikněte na + Nová zakázka", description: "Otevře se formulář příjmu. Stejně funguje plovoucí tlačítko + vpravo dole.", selector: sel("orders-new-btn"), icon: "orders" },
-      { page: "orders", title: "Napište telefon zákazníka", description: "Když zákazník už u vás byl, Jobi ho podle čísla najde a nabídne – potvrďte ho a údaje se doplní. Nový zákazník vznikne sám s touto zakázkou.", selector: sel("nova-telefon"), klik: ["orders-new-btn"], icon: "customers" },
+      { page: "orders", title: "Napište telefon zákazníka", description: "Když zákazník už u vás byl, jobi ho podle čísla najde a nabídne – potvrďte ho a údaje se doplní. Nový zákazník vznikne sám s touto zakázkou.", selector: sel("nova-telefon"), klik: ["orders-new-btn"], icon: "customers" },
       { page: "orders", title: "Doplňte jméno a kontakty", description: "Jméno, e-mail a případně firmu a adresu pro doklady. Co nevíte, nechte prázdné.", selector: sel("nova-zakaznik"), klik: ["orders-new-btn"], icon: "customers" },
       { page: "orders", title: "Vyberte zařízení", description: "Začněte psát model a vyberte ho z nabídky ceníku, nebo napište vlastní název. Pod ním vyplňte IMEI nebo sériové číslo a kód k odemčení.", selector: sel("nova-zarizeni"), klik: ["orders-new-btn"], icon: "devices" },
       { page: "orders", title: "Napište požadovanou opravu", description: "Co zákazník chce opravit. Opravy z ceníku pod polem zaškrtnete kliknutím a cena se sečte; jinou opravu přidáte s vlastní cenou a sleva jde vybrat hned tady.", selector: sel("nova-pozadovana-oprava"), klik: ["orders-new-btn"], icon: "orders" },
@@ -408,7 +408,7 @@ export const PRUVODCI: Pruvodce[] = [
     page: "provize",
     dostupny: (k) => !!k.stranky.provize,
     kroky: [
-      { page: "provize", title: "Provize", description: "Zakázky spočítané v Jobi a vyúčtování, která z nich vznikla. Bez nastavení a bez možnosti cokoli měnit.", selector: sel("page-provize"), icon: "statistics" },
+      { page: "provize", title: "Provize", description: "Zakázky spočítané v jobi a vyúčtování, která z nich vznikla. Bez nastavení a bez možnosti cokoli měnit.", selector: sel("page-provize"), icon: "statistics" },
     ],
   },
 
@@ -506,7 +506,7 @@ export const PRUVODCI: Pruvodce[] = [
     settingsSubsection: "orders_reklamace",
     novinkaOd: "2026-09-27",
     kroky: [
-      { ...ns("orders", "orders_reklamace"), title: "K čemu to je", description: "Při vydání se na zakázku zapíše „Záruka na opravu do …“. Při reklamaci pak Jobi hned ukáže, jestli je v záruce, a po záruce nabídne placenou opravu.", selector: sel("settings-zaruka-opravy"), icon: "settings" },
+      { ...ns("orders", "orders_reklamace"), title: "K čemu to je", description: "Při vydání se na zakázku zapíše „Záruka na opravu do …“. Při reklamaci pak jobi hned ukáže, jestli je v záruce, a po záruce nabídne placenou opravu.", selector: sel("settings-zaruka-opravy"), icon: "settings" },
       { ...ns("orders", "orders_reklamace"), title: "Záruka pro spotřebitele", description: "Počet měsíců pro zákazníka bez IČO – zákonná lhůta je 24. Uloží se po opuštění pole.", selector: sel("settings-zaruka-spotrebitel"), icon: "settings" },
       { ...ns("orders", "orders_reklamace"), title: "Záruka pro firmu", description: "Počet měsíců pro zákazníka s IČO, obvykle 12; 0 = bez záruky. Oprava v ceníku může mít vlastní délku (Zařízení → oprava → Záruka).", selector: sel("settings-zaruka-firma"), icon: "settings" },
       { ...ns("orders", "orders_reklamace"), title: "Reklamace v seznamu", description: "Aktivní reklamace jsou v Zakázkách vždy pod zakázkami. Zaškrtnutím je uvidíte i ve skupinách Vše a Dokončené.", selector: sel("settings-reklamace-v-seznamu"), icon: "reklamace" },
@@ -535,7 +535,7 @@ export const PRUVODCI: Pruvodce[] = [
     kroky: [
       { ...ns("orders", "orders_nahradni"), title: "K čemu to je", description: "Seznam telefonů a zařízení, které půjčujete zákazníkům na dobu opravy. V zakázce se vybere ze seznamu a je vidět, u koho právě je.", selector: sel("settings-sub-orders_nahradni"), icon: "settings" },
       { ...ns("orders", "orders_nahradni"), title: "Vyplňte zařízení", description: "Název (třeba „iPhone SE, černý“), sériové číslo nebo IMEI, příslušenství a kauci. S pobočkami vyberte, kde zařízení fyzicky je.", selector: sel("settings-nahradni-nove"), icon: "settings" },
-      { ...ns("orders", "orders_nahradni"), title: "Klikněte na Přidat", description: "Zařízení se uloží do seznamu; údaje v řádku přepíšete přímo, Smazat ho odebere.", selector: sel("settings-nahradni-pridat"), icon: "settings" },
+      { ...ns("orders", "orders_nahradni"), title: "Klikněte na Přidat", description: "Zařízení se uloží do seznamu. Klikem na něj otevřete detail: úpravy, stav, historie zápůjček a smazání.", selector: sel("settings-nahradni-pridat"), icon: "settings" },
       { ...ns("orders", "orders_nahradni"), title: "Hotovo", description: "V detailu zakázky v kartě Náhradní zařízení vyberete zařízení ze seznamu a vyplní se formulář zápůjčky.", selector: sel("settings-nahradni-prvni"), icon: "settings" },
     ],
   },
@@ -675,25 +675,25 @@ export const PRUVODCI: Pruvodce[] = [
     settingsSubsection: "service_api",
     dostupny: (k) => !!(k.moduly.api_catalog || k.moduly.api_inventory),
     kroky: [
-      { ...ns("people", "service_api"), title: "K čemu to je", description: "Váš web nebo e-shop si načte ceník a sklad přímo z Jobi, takže změna ceny se na webu projeví sama. Zápis (pokladna, e-shop) jde přes token.", selector: sel("settings-sub-service_api"), icon: "settings" },
+      { ...ns("people", "service_api"), title: "K čemu to je", description: "Váš web nebo e-shop si načte ceník a sklad přímo z jobi, takže změna ceny se na webu projeví sama. Zápis (pokladna, e-shop) jde přes token.", selector: sel("settings-sub-service_api"), icon: "settings" },
       { ...ns("people", "service_api"), title: "Zkontrolujte stav", description: "Zelené štítky ukazují, co je zapnuté. Bez adresy servisu se ven nedostane nic – vyplníte ji v Nastavení → Firma → Fakturace a DPH.", selector: sel("api-stav"), icon: "settings" },
       { ...ns("people", "service_api"), title: "Zkopírujte adresu ceníku", description: "Kopírovat adresu ji dá do schránky pro webaře, Vyzkoušet ukáže odpověď. Co se posílá ven, přepnete štítkem API u značek, modelů a oprav v Zařízení.", selector: sel("api-cenik"), icon: "settings" },
       { ...ns("people", "service_api"), title: "Pošlete webaři dokumentaci", description: "Otevřít dokumentaci ukáže popis každé adresy; Kopírovat odkaz ho dá do schránky.", selector: sel("api-dokumentace"), icon: "settings" },
       { ...ns("people", "service_api"), title: "Nastavte upozornění na změnu", description: "Vložte deploy hook webu a klikněte na Uložit – po úpravě ceníku nebo skladu na něj pošleme POST. Poslat zkušební ověří, že adresa funguje.", selector: sel("api-webhook"), icon: "settings" },
       { ...ns("people", "service_api"), title: "Vytvořte token pro zápis", description: "Napište, k čemu token je, zaškrtněte rozsah a klikněte na Vytvořit token. Ukáže se jen jednou – hned ho zkopírujte.", selector: sel("api-token"), icon: "settings" },
-      { ...ns("people", "service_api"), title: "Hotovo", description: "Web čte data z Jobi. Kdyby token unikl, klikněte u něj na Odvolat a vydejte nový.", selector: sel("settings-sub-service_api"), icon: "settings" },
+      { ...ns("people", "service_api"), title: "Hotovo", description: "Web čte data z jobi. Kdyby token unikl, klikněte u něj na Odvolat a vydejte nový.", selector: sel("settings-sub-service_api"), icon: "settings" },
     ],
   },
   {
     id: "objednavky-z-webu",
     nazev: "Objednávky z webu",
-    popis: "Formulář nebo e-shop pošle objednávku opravy do Jobi, web se dozví o zakázce.",
+    popis: "Formulář nebo e-shop pošle objednávku opravy do jobi, web se dozví o zakázce.",
     page: "settings",
     settingsSubsection: "service_api",
     novinkaOd: "2026-10-13",
     dostupny: (k) => !!k.moduly.api_catalog,
     kroky: [
-      { ...ns("people", "service_api"), title: "K čemu to je", description: "Zákazník na vašem webu vyplní „Pošlete nám zařízení“ a objednávka přijde do Jobi. Když zásilka dorazí, založíte z ní zakázku jedním kliknutím a web se dozví číslo i stav zakázky.", selector: sel("api-objednavky"), icon: "orders" },
+      { ...ns("people", "service_api"), title: "K čemu to je", description: "Zákazník na vašem webu vyplní „Pošlete nám zařízení“ a objednávka přijde do jobi. Když zásilka dorazí, založíte z ní zakázku jedním kliknutím a web se dozví číslo i stav zakázky.", selector: sel("api-objednavky"), icon: "orders" },
       { ...ns("people", "service_api"), title: "Vytvořte token pro web", description: "Napište, k čemu token je (třeba „web“), zaškrtněte Přijímat objednávky oprav z webu a klikněte na Vytvořit token. Token dejte webaři – ukáže se jen jednou.", selector: sel("api-token"), icon: "settings" },
       { ...ns("people", "service_api"), title: "Vložte adresu webhooku", description: "Adresa na vašem webu, kam pošleme oznámení o zakázce. Vyberte události a klikněte na Uložit webhook – tajemství pro ověření podpisu se ukáže jen jednou.", selector: sel("api-objednavky-webhook"), icon: "settings" },
       { ...ns("people", "service_api"), title: "Pošlete zkušební webhook", description: "Ověří, že adresa odpovídá a web podpis přijme. Výsledek se ukáže hned pod tlačítky.", selector: sel("api-objednavky-zkusebni"), icon: "settings" },

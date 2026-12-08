@@ -1,10 +1,13 @@
 import { createClient } from "@supabase/supabase-js";
 import { devLog, devWarn } from "./devLog";
 import { authStorage } from "./authStorage";
+import { zachytNavratZOvereni } from "./overeniEmailu";
 
 import { textChyby } from "../utils/errorNormalizer";
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+// Veřejný klíč Supabase: nový publishable (sb_publishable_…), dokud ho build
+// nemá, starý anon JWT. Proměnná se jmenuje „anon“ z historických důvodů.
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 function isTauri(): boolean {
   return typeof window !== "undefined" && !!(window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
@@ -107,7 +110,7 @@ export function supabaseFetch(input: RequestInfo | URL, init?: RequestInit): Pro
       if (tauriFetchLoadFailed) {
         devWarn(`${LOG} skipping – previous load failed. Zkuste „Zkusit znovu“ nebo přepnout záložku a vrátit se.`);
         return Promise.reject(
-          new Error("Nelze načíst síťový modul. Restartujte aplikaci (Úpravy → ukončit a znovu spustit Jobi), nebo zkuste „Zkusit znovu“ na obrazovce chyby.")
+          new Error("Nelze načíst síťový modul. Restartujte aplikaci (Úpravy → ukončit a znovu spustit jobi), nebo zkuste „Zkusit znovu“ na obrazovce chyby.")
         );
       }
       // 1) Načíst plugin – selhání je trvalé (tauriFetchLoadFailed), vyžaduje restart
@@ -227,6 +230,10 @@ async function zamekRelace<R>(nazev: string, cekatMs: number, fn: () => Promise<
 
 let supabase: ReturnType<typeof createClient> | null = null;
 
+// Návrat z odkazu v ověřovacím e-mailu (?overeno=1) se uklidí dřív, než ho
+// uvidí klient: po ověření se člověk přihlašuje heslem (viz overeniEmailu.ts).
+zachytNavratZOvereni();
+
 if (supabaseUrl && supabaseAnonKey) {
   supabase = createClient(supabaseUrl, supabaseAnonKey, {
     global: { fetch: supabaseFetch },
@@ -236,13 +243,17 @@ if (supabaseUrl && supabaseAnonKey) {
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true,
+      // Přihlášení přes Apple (OAuth) vrací do aplikace jednorázový kód
+      // (?code=…), ne tokeny v adrese – tokeny tak nezůstanou v historii
+      // prohlížeče ani v Referer. Heslo a obnova hesla (edge funkce) se nemění.
+      flowType: "pkce",
       storage: authStorage,
       lock: zamekRelace,
     },
   });
 } else {
   console.error(
-    "[supabaseClient] Missing environment variables: VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY"
+    "[supabaseClient] Missing environment variables: VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY (VITE_SUPABASE_ANON_KEY)"
   );
 }
 

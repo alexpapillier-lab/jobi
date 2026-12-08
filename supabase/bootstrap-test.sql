@@ -112,6 +112,8 @@ create table if not exists auth.users (
   raw_app_meta_data jsonb default '{}'::jsonb,
   created_at timestamptz default now(),
   updated_at timestamptz default now(),
+  -- owner_servis_profil (poslední přihlášení členů servisu)
+  last_sign_in_at timestamptz,
   deleted_at timestamptz
 );
 

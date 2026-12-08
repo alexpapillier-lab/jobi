@@ -886,7 +886,8 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
     if (!bylOtevrenyImport.current || !activeServiceId) return;
     bylOtevrenyImport.current = false;
     loadInventoryFromDb(activeServiceId).then((res) => {
-      if (!res.error) { posledniUlozeno = { sid: activeServiceId, data: res.data }; setData(res.data); }
+      // dataRef spolu se snímkem – viz prenacistSklad.
+      if (!res.error) { posledniUlozeno = { sid: activeServiceId, data: res.data }; dataRef.current = res.data; setData(res.data); }
     });
   }, [showImport, activeServiceId]);
 
@@ -941,6 +942,13 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
     if (res.error || sluzbaRef.current !== sid) return;
     lastSaveAtRef.current = Date.now();
     posledniUlozeno = { sid, data: res.data };
+    /* dataRef se posouvá spolu se snímkem, ne až efektem po překreslení.
+       Jinak v mezeře mezi nimi (desítky ms) platí „snímek = nová data,
+       dataRef = stará“ a každé uložení v tu chvíli – typicky beforeunload
+       při obnovení stránky hned po „Přijato 1 ks“ – zapíše starou zásobu
+       zpět přes tu, kterou právě přičetl server (E2E objednavky-dilu,
+       run 48069912948: 38 → 37). */
+    dataRef.current = res.data;
     setData(res.data);
   }, []);
 
@@ -1213,10 +1221,14 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
                Dřív se tady jen naplánovalo uložení místního stavu – a protože
                se sklad ukládá jako celý snímek, smazalo to kolegovi všechno,
                co mezitím přidal. */
-            setData(sloucData(drivejsiSnimek, dataRef.current, res.data));
+            const slouceno = sloucData(drivejsiSnimek, dataRef.current, res.data);
+            dataRef.current = slouceno;
+            setData(slouceno);
             naplanujOpakovaniSkladu(300);
             return;
           }
+          // dataRef spolu se snímkem – viz prenacistSklad.
+          dataRef.current = res.data;
           setData(res.data);
         });
       }, 800);

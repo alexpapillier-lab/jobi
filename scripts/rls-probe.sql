@@ -334,7 +334,7 @@ with p(poradi, kdo, oblast, ocekavano, dotaz) as (values
 
   -- ══ 7. kolo (27. 9.): tabulky a funkce přidané od 9. 9. ═══════════════════
   -- Opravy v migraci 20260927100000_audit_opravneni_4.sql, popis nálezů
-  -- v docs/AUDIT_2026-09.md („4. kolo 27. 9.“). Pevná data v TEST2:
+  -- v jobi-interni:docs/AUDIT_2026-09.md („4. kolo 27. 9.“). Pevná data v TEST2:
   -- f1ee088f… a 714f6f17… (vydaná, s opravou „ajajaj“) = Hlavní pobočka,
   -- 6fe7dbf0… a 723e134e… = Brno, 1fe5895a… = zakázka E2E servisu.
 

@@ -26,6 +26,11 @@ jobs:
           # kdyby se v testu zvedl počet, je potřeba zvednout i tohle.
           fetch-depth: 50
 
+      # Interní dokumenty (audity, tajemství, incidenty, Owner 2.0, roadmapa, zipy)
+      # patří do soukromého repa jobi-interni. Vzory: scripts/interni-dokumenty-vzory.txt.
+      - name: Interní dokumenty
+        run: node scripts/kontrola-internich-dokumentu.mjs
+
       - uses: actions/setup-node@v7
         with:
           node-version: 20
@@ -65,15 +70,30 @@ jobs:
       - name: deno check
         run: |
           deno check \
+            supabase/functions/_shared/klice.ts \
             supabase/functions/_shared/sms.ts \
             supabase/functions/sms-incoming/index.ts \
+            supabase/functions/sms-status/index.ts \
+            supabase/functions/_shared/twilioPodpis.ts \
+            supabase/functions/_shared/smsDorucenky.ts \
             supabase/functions/sms-send/index.ts \
             supabase/functions/sms-provision/index.ts \
             supabase/functions/automations-run/index.ts \
             supabase/functions/alerts-check/index.ts \
             supabase/functions/_shared/chyby.ts \
             supabase/functions/statuses-init-defaults/index.ts \
-            supabase/functions/invoice-send-email/index.ts
+            supabase/functions/invoice-send-email/index.ts \
+            supabase/functions/_shared/smsSouhlas.ts \
+            supabase/functions/portal-ticket/index.ts \
+            supabase/functions/public-order-form/index.ts \
+            supabase/functions/jobi-faktury/index.ts \
+            supabase/functions/jobi-fakturace-automat/index.ts \
+            supabase/functions/_shared/ares.ts \
+            supabase/functions/ares-firma/index.ts \
+            supabase/functions/_shared/obory.ts \
+            supabase/functions/service-create/index.ts \
+            supabase/functions/_shared/pripominky.ts \
+            supabase/functions/email-odhlaseni/index.ts
 
   # Databáze z migrací na čisto + RLS + izolace servisů, UŽ PŘED MERGEM.
   # Žádné secrets: lokální PostgreSQL 17 v runneru se stuby Supabase
@@ -127,5 +147,5 @@ jobs:
       - name: Kontrola anonymního přístupu k tabulkám
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
         run: npm run test:integration

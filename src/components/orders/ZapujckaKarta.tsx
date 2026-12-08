@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button } from "../ui";
 import { formatCurrency } from "../../lib/invoiceMath";
-import { dnesDatum, rozdelPodlePobocky, type NahradniZarizeni, type ZapujckaData } from "../../lib/zapujcka";
+import { dnesDatum, doplnKdo, rozdelPodlePobocky, type Aktor, type NahradniZarizeni, type ZapujckaData } from "../../lib/zapujcka";
 
 /**
  * Karta „Náhradní zařízení“ v detailu zakázky.
@@ -18,6 +18,7 @@ export function ZapujckaKarta({
   pujcenaJinde = {},
   branchId = null,
   nazevPobocky = () => "jiná pobočka",
+  aktor = null,
 }: {
   zapujcka: ZapujckaData | undefined;
   onChange: (zapujcka: ZapujckaData | null) => void;
@@ -32,7 +33,10 @@ export function ZapujckaKarta({
   /** Pobočka zakázky – zařízení z ní a společná jsou napřed, ostatní zvlášť. */
   branchId?: string | null;
   nazevPobocky?: (branchId: string) => string;
+  /** Přihlášený uživatel – uloží se jako „půjčil“ / „převzal zpět“ (doplnKdo). */
+  aktor?: Aktor | null;
 }) {
+  const zmenit = (z: ZapujckaData | null) => onChange(z ? doplnKdo(zapujcka, z, aktor) : null);
   const [upravuji, setUpravuji] = useState(false);
   const [navrh, setNavrh] = useState<ZapujckaData>(() => zapujcka ?? { nazev: "", pujceno: dnesDatum() });
 
@@ -127,7 +131,7 @@ export function ZapujckaKarta({
             variant="primary"
             disabled={!platne}
             onClick={() => {
-              onChange({
+              zmenit({
                 ...navrh,
                 nazev: navrh.nazev.trim(),
                 seriove: navrh.seriove?.trim() || undefined,
@@ -185,10 +189,10 @@ export function ZapujckaKarta({
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           {onTisk && <Button size="sm" variant="soft" onClick={onTisk}>Smlouva o zápůjčce</Button>}
           {!vraceno && !priZalozeni && (
-            <Button size="sm" variant="primary" onClick={() => onChange({ ...zapujcka, vraceno: dnesDatum() })}>Vráceno</Button>
+            <Button size="sm" variant="primary" onClick={() => zmenit({ ...zapujcka, vraceno: dnesDatum() })}>Vráceno</Button>
           )}
           <Button size="sm" variant="ghost" onClick={zacitUpravu}>Upravit</Button>
-          <Button size="sm" variant="ghost" onClick={() => onChange(null)} title="Odebrat záznam o půjčení">Odebrat</Button>
+          <Button size="sm" variant="ghost" onClick={() => zmenit(null)} title="Odebrat záznam o půjčení">Odebrat</Button>
         </div>
       </div>
     </div>

@@ -83,9 +83,11 @@ playwright-report/
 # Build webové verze jen pro sadu prohlizece.spec.ts (nesmí přepsat dist-web)
 dist-web-prohlizece/
 dist-web-vykon/
+dist-web-mock/
 
 # Migrace ze Zakázkového listu: stažená data a CSV servisu (osobní údaje
 # zákazníků) – vznikají tam, kde se skript spustí, do repa nikdy.
 migrace-zl-vystup/
 scripts/migrace-zl/node_modules/
 scripts/migrace-zl/package-lock.json
+dist-admin

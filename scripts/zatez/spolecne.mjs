@@ -58,8 +58,8 @@ export function nactiEnv() {
   } catch {
     // .env nemusí existovat (CI), proměnné pak musí přijít z prostředí
   }
-  if (!env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_ANON_KEY) {
-    throw new Error("Chybí VITE_SUPABASE_URL nebo VITE_SUPABASE_ANON_KEY (.env nebo prostředí).");
+  if (!env.VITE_SUPABASE_URL || !(env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY)) {
+    throw new Error("Chybí VITE_SUPABASE_URL nebo VITE_SUPABASE_PUBLISHABLE_KEY (.env nebo prostředí).");
   }
   return env;
 }

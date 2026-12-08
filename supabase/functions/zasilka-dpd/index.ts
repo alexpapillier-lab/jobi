@@ -40,6 +40,7 @@ import {
   type RezimDpd,
   type VariantaDpd,
 } from "../_shared/dpd.ts";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -303,7 +304,7 @@ async function zrusit(svc: Svc, uid: string, shipmentId: string, rucne = false) 
       // (dokumentace: „Do not retry“). Zrušit jde jen v MojeDPD nebo telefonicky;
       // aplikace pak nabídne ruční označení (rucne: true).
       throw new Chyba(
-        `DPD teď rušení svozů přes aplikaci neumožňuje. Zrušte svoz č. ${o.pickup_order_id} v MojeDPD nebo na +420 225 373 373 a pak ho v Jobi označte jako zrušený.`,
+        `DPD teď rušení svozů přes aplikaci neumožňuje. Zrušte svoz č. ${o.pickup_order_id} v MojeDPD nebo na +420 225 373 373 a pak ho v jobi označte jako zrušený.`,
         409,
         { code: "dpd_zruseni_nedostupne", pickupOrderId: o.pickup_order_id },
       );
@@ -312,7 +313,7 @@ async function zrusit(svc: Svc, uid: string, shipmentId: string, rucne = false) 
     }
   }
   const { data } = await svc.from("ticket_shipment_dpd")
-    .update({ status: "cancelled", cancelled_at: new Date().toISOString(), cancelled_by: uid, ...(varovani ? { status_text: varovani } : rucne && o.pickup_order_id ? { status_text: `Svoz č. ${o.pickup_order_id} zrušen mimo Jobi (MojeDPD / telefon).` } : {}) })
+    .update({ status: "cancelled", cancelled_at: new Date().toISOString(), cancelled_by: uid, ...(varovani ? { status_text: varovani } : rucne && o.pickup_order_id ? { status_text: `Svoz č. ${o.pickup_order_id} zrušen mimo jobi (MojeDPD / telefon).` } : {}) })
     .eq("id", o.id).select(SLOUPCE).single();
   await svc.from("ticket_shipments").update({ tracking_number: null }).eq("id", shipmentId);
   return json({ ok: true, objednavka: data, varovani });
@@ -321,7 +322,7 @@ async function zrusit(svc: Svc, uid: string, shipmentId: string, rucne = false) 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const svc: Svc = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const svc: Svc = createClient(supabaseUrl, tajnyKlic()!);
   try {
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
 
@@ -333,7 +334,7 @@ serve(async (req) => {
 
     const authHeader = req.headers.get("Authorization") ?? req.headers.get("authorization");
     if (!authHeader) return json({ error: "Unauthorized" }, 401);
-    const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
+    const userClient = createClient(supabaseUrl, verejnyKlic()!, { global: { headers: { Authorization: authHeader } } });
     const shipmentId = String(body.shipmentId ?? "");
     if (!shipmentId) return json({ error: "Chybí zásilka." }, 400);
     const { data: smi, error: chybaSmi } = await userClient.rpc("zasilka_dpd_smi", { p_shipment_id: shipmentId });

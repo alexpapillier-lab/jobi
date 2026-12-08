@@ -147,10 +147,10 @@ Zmeny od v0.2.2. Zlepseni UX v Zakazkach a Skladu, stabilita synchronizace sklad
 ## Dokumentace
 
 ### Audit připojení a oprávnění
-- **docs/AUDIT_AUTH_DB_CONNECTIONS.md** – audit auth/session, rolí (admin/member), pozvánek, tokenů a DB přístupů; stručný checklist oprav (P0–P2) a test plán.
+- **jobi-interni:docs/AUDIT_AUTH_DB_CONNECTIONS.md** – audit auth/session, rolí (admin/member), pozvánek, tokenů a DB přístupů; stručný checklist oprav (P0–P2) a test plán.
 
 ### SMS a Twilio
-- **docs/SMS_TWILIO_SECRETS.md** – nova sekce: pro odesilani na ceska cisla (+420) je potreba ceske (nebo evropske) Twilio cislo. Vysvetleni chyby „Message cannot be sent with the current combination of To/From“. Moznosti: znovu aktivovat SMS (kdyz jsou CZ cisla), nebo koupit ceske cislo v Twilio Console.
+- **jobi-interni:docs/SMS_TWILIO_SECRETS.md** – nova sekce: pro odesilani na ceska cisla (+420) je potreba ceske (nebo evropske) Twilio cislo. Vysvetleni chyby „Message cannot be sent with the current combination of To/From“. Moznosti: znovu aktivovat SMS (kdyz jsou CZ cisla), nebo koupit ceske cislo v Twilio Console.
 
 ### Faktury
 - **docs/FAKTURY_SETUP.md** – jednorázové spuštění migrací pro tabulky faktur (`npm run db:migrate` z kořene projektu). V README je odkaz na tento návod.

@@ -5,7 +5,7 @@ name: Build Windows
 #
 # Potřebné secrets v nastavení repozitáře:
 #   VITE_SUPABASE_URL          – Vite ho zapéká do buildu
-#   VITE_SUPABASE_ANON_KEY     – veřejný klíč, v hotové aplikaci je stejně
+#   VITE_SUPABASE_PUBLISHABLE_KEY – veřejný klíč (záložně VITE_SUPABASE_ANON_KEY), v hotové aplikaci je stejně
 #   VITE_ROOT_OWNER_ID         – volitelné
 #   TAURI_SIGNING_PRIVATE_KEY  – minisign klíč pro OTA (stejný jako u macOS)
 #   TAURI_SIGNING_PRIVATE_KEY_PASSWORD
@@ -47,7 +47,7 @@ jobs:
       - name: Build
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_ROOT_OWNER_ID: ${{ secrets.VITE_ROOT_OWNER_ID }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -138,7 +138,7 @@ jobs:
       - name: Build
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_ROOT_OWNER_ID: ${{ secrets.VITE_ROOT_OWNER_ID }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}

@@ -13,12 +13,14 @@ takový test neuspokojí.
 | --- | --- |
 | `zakazka.spec.ts` | příjem, opravy, kontrola po opravě, zápůjčka, stopky, storno |
 | `spolehlivost.spec.ts` | fronta neuložených změn, výpadek sítě, komentáře |
+| `nahradni-vraceni.spec.ts` | náhradní zařízení se při vydání označí jako vrácené (jen se zapnutým nastavením) |
 | `vypadky.spec.ts` | výpadek u zákazníka, reklamace, nabídky, kontroly, termínu a objednávky dílů; zavření okna, přepnutí servisu, odhlášení, souběžná úprava |
 | `sklad.spec.ts` | produkty, počty kusů, odchod ze stránky před zápisem |
 | `cenik.spec.ts` | ceník oprav a opakování neúspěšného zápisu |
 | `objednavky-dilu.spec.ts` | objednávka u dodavatele od návrhu po naskladnění |
 | `faktura-a-nabidka.spec.ts` | nabídka, faktura, uzávěrka, rozepsaný doklad |
-| `portal.spec.ts` | zákazník schválí nabídku na appjobi.com |
+| `portal.spec.ts` | zákazník schválí nabídku přes odkaz appjobi.com/z (stránka z `web/z/`, viz `portalZRepozitare`) |
+| `sms-souhlasy-prijem.spec.ts` | souhlasy se SMS při příjmu: předem jen servisní (nastavení), odškrtnutý se neuloží, „Zákazník souhlasí se vším“ |
 | `statistiky.spec.ts` | čísla odpovídají tomu, co se stalo |
 | `statistiky-prehled.spec.ts` | dlaždice Přijato / Rozpracováno / Celkový příjem a poznámka „podle data vydání“ přežijí přepnutí období |
 | `odmeny.spec.ts` | pravidlo odměn v Nastavení, přepínač Odměny v navigaci, zaměstnanec měsíce; po sobě uklidí |
@@ -31,11 +33,68 @@ takový test neuspokojí.
 | `prohlizece.spec.ts` | hlavní cesty v Safari a Firefoxu, portál v mobilním Safari |
 | `zakaznici*.spec.ts`, `hledani`, `nastaveni`, `reklamace`, `rezervace`, `prihlaseni` | zbytek |
 
-## Spuštění
+## Kde testy běží
+
+Proti **lokálnímu Supabase**, ne proti produkci. CI (`.github/workflows/e2e.yml`)
+si v každém běhu postaví vlastní stack v Dockeru:
+
+1. `supabase start` – Postgres, Auth, REST, Realtime, Storage; aplikuje
+   všechny migrace ze `supabase/migrations`.
+2. `e2e/seed-lokalni.sql` – účty `e2e@jobi.test` a `e2e-technik@jobi.test`,
+   „E2E testovaci servis“ (`882beee7-…`, zkratka E2E) a všechno, s čím testy
+   počítají (viz níž).
+3. `supabase functions serve` – edge funkce z repozitáře.
+4. `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` z `supabase status`; hesla
+   účtů se generují při každém běhu (`openssl rand`).
+
+Job nemá žádné produkční secrets. Každý běh má vlastní databázi, takže si
+běhy nepřekážejí a data po sobě nemusí uklízet – po běhu runner zmizí i s ní.
+
+### Souběžné části
+
+Sada jede ve **4 souběžných částech** (joby „E2E část i/4“), každá na vlastním
+runneru s vlastním lokálním Supabase. Výsledek hlásí souhrnný job pod
+původním názvem **„Hlavní cesty v prohlížeči“** – projde, jen když prošly
+všechny části. Záznamy ze spadlých testů jsou v artefaktech
+`playwright-vysledky-cast-<i>`.
+
+Soubory rozděluje `e2e/shardy.mjs` podle naměřené délky v
+`e2e/shardy-vahy.json` (sekundy na soubor), ne `--shard=i/N`: Playwright
+dělí podle počtu testů a části pak vycházely 2 / 7 / 11 / 11 min. Soubor se
+nikdy nedělí (úklidové testy a `serial` bloky spoléhají na pořadí v něm) a
+uvnitř části jedou soubory abecedně. Nový soubor bez váhy dostane medián;
+váhy stačí občas obnovit z časů v logu běhu. Přehled rozdělení:
 
 ```bash
-E2E_PASSWORD='…' E2E_PASSWORD_TECHNIK='…' npm run test:e2e
+node e2e/shardy.mjs --prehled 4
 ```
+
+Testy nesmí počítat s daty z **jiného** souboru – ten může jet v jiné části
+s jinou databází.
+
+Do 12/2026 sada jezdila proti ostrému Supabase ve vlastním servisu. Plný
+běh (~200 testů, ~50 min) ale zatěžoval produkci natolik, že skuteční
+uživatelé dostávali 503 a „Kontrola připojení k cloudu…“ a testy samy
+narážely na `Failed to fetch` a limity portálu.
+
+## Spuštění místně
+
+```bash
+supabase start -x studio,imgproxy,vector,logflare,supavisor,postgres-meta,mailpit
+export E2E_PASSWORD="$(openssl rand -base64 24)" E2E_PASSWORD_TECHNIK="$(openssl rand -base64 24)"
+psql "$(supabase status -o env | sed -n 's/^DB_URL="\(.*\)"/\1/p')" -v ON_ERROR_STOP=1 \
+  -v heslo_majitel="$E2E_PASSWORD" -v heslo_technik="$E2E_PASSWORD_TECHNIK" -f e2e/seed-lokalni.sql
+echo "ROOT_OWNER_ID=$(psql "$(supabase status -o env | sed -n 's/^DB_URL="\(.*\)"/\1/p')" -At -c 'select public.root_owner_id()')" > /tmp/funkce.env
+supabase functions serve --no-verify-jwt --env-file /tmp/funkce.env &
+eval "$(supabase status -o env | sed -n 's/^API_URL=/export VITE_SUPABASE_URL=/p; s/^PUBLISHABLE_KEY=/export VITE_SUPABASE_PUBLISHABLE_KEY=/p')"
+export VITE_ROOT_OWNER_ID="$(psql "$(supabase status -o env | sed -n 's/^DB_URL="\(.*\)"/\1/p')" -At -c 'select public.root_owner_id()')"
+npm run test:e2e
+```
+
+Seed jde jen do čerstvé databáze (pojistka odmítne databázi, která už
+servisy má); znovu od nuly: `supabase db reset` a seed znovu. Proměnné
+z prostředí mají přednost před `.env.local` – kdo tam má ostrý Supabase,
+musí je exportovat, jinak by aplikace jela proti produkci.
 
 Vývojový server si Playwright spustí sám (`npm run dev:web` na portu 5190).
 Pro krokování a prohlížení snímků slouží `npm run test:e2e:ui`.
@@ -89,58 +148,46 @@ Na co si tu dát pozor:
 - **Podpis v portálu se testuje pixely na canvasu**, ne tím, že tam pole je.
   Prázdné podpisové pole vypadá stejně jako rozbité.
 
-## Testovací účet
+## Testovací účet a data (`e2e/seed-lokalni.sql`)
 
-Testy jezdí proti ostrému Supabase pod účtem `e2e@jobi.test` ve **vlastním
-servisu** „E2E testovaci servis“. RLS ho odděluje stejně jako kterékoli dva
-zákaznické servisy, takže se test nemůže dotknout cizích dat. Účet nemá
-potvrzený e-mail na skutečné doméně a nikam se s ním nedá přihlásit jinam.
+Seed odpovídá tomu, jak testovací servis vypadal v produkci 7. 12. 2026
+(zjištěno čtecími dotazy), včetně stejných id:
 
-Testy souběžné práce potřebují druhý účet ve **stejném** servisu:
-`e2e-technik@jobi.test`, role člen s právy na zakázky, stavy, zákazníky a tisk.
-Bez něj by nešlo ověřit, že se změny mezi lidmi propisují a že práva platí
-i v rozhraní.
+- **`e2e@jobi.test`** (`3e2e0000-1111-…`) – vlastník testovacího servisu
+  a „Servis Novák“ (druhý servis, na test přepnutí servisu ve `vypadky.spec.ts`).
+- **`e2e-technik@jobi.test`** (`3e2e0000-2222-…`) – člen s právy na zakázky,
+  stavy, zákazníky, tisk a pokladnu, domovská pobočka hlavní. Bez něj by nešlo
+  ověřit, že se změny mezi lidmi propisují a že práva platí i v rozhraní.
+- **Majitel aplikace** – lokální účet s id z `app_nastaveni.root_owner_id`
+  (zakládají ho migrace), bez známého hesla. Trigger ho přidá do každého
+  servisu jako skrytého admina; CI jeho id předá aplikaci (`VITE_ROOT_OWNER_ID`)
+  i edge funkcím (`ROOT_OWNER_ID`).
+- **Servis `TEST2`**, do kterého e2e účet nepatří (`naroky.spec.ts`).
+- Pobočky „Hlavní pobočka“, „Brno – E2E“ (BE), „Ostrava – E2E“ (OE).
+- Nároky **trvalé**, ne zkušební: accounting, branches, api_catalog,
+  api_inventory, invoices, access, web_formulare, web_cenik, rezervace_ceny,
+  tym, vice_ico, pdf_reporty. Modul `sms` schválně chybí (`naroky.spec.ts`).
+- Zkratka `E2E` v `service_settings.config` na dvou místech (`abbreviation`
+  i `companyData.abbreviation`), protože generátor čísel čte to první
+  a nastavení aplikace píše obě.
+- Výchozí statusy (Přijato … Dokončeno, Zrušeno), řada faktur FV.
+- Ceník (značky Apple QA, Testovací značka QA, Značka AUDIT a jejich modely
+  a opravy), sklad „Displej AUDIT“ a „Baterie AUDIT“ s dodavatelem.
+- Fixtura **`FIXTURE zakazka bez cisla`** (`hledani.spec.ts`).
 
-Hesla jsou v GitHub secrets jako `E2E_PASSWORD` a `E2E_PASSWORD_TECHNIK`. Bez něj testy nejedou –
-schválně nemají tichý fallback: test, který se bez přihlášení tváří, že
-prošel, je horší než žádný.
+Když test začne počítat s něčím dalším, patří to do seedu, ne do ručního
+zásahu v databázi.
 
-Heslo nikde jinde není. Pro místní spuštění si ho nastavte nové:
+## Data v produkčním testovacím servisu
 
-```sql
-update auth.users
-   set encrypted_password = crypt('<nové heslo>', gen_salt('bf'))
- where email = 'e2e@jobi.test';
-```
-
-a pak `gh secret set E2E_PASSWORD --repo alexpapillier-lab/jobi` (u technika
-`E2E_PASSWORD_TECHNIK` a e-mail `e2e-technik@jobi.test`).
-
-Servis má nároky nastavené jako **trvalé**, ne zkušební, aby testy nepřestaly
-fungovat po třiceti dnech. Zkratka `E2E` je v `service_settings.config`
-na dvou místech (`abbreviation` i `companyData.abbreviation`), protože
-generátor čísel čte to první a nastavení aplikace píše obě.
-
-## Data po testech
-
-Testy po sobě nemažou – nová zakázka v každém běhu je zároveň důkaz, že
-zakládání funguje, a přerušený běh (timeout, zrušení) by úklid stejně
-nestihl. Uklízí **databáze sama**: funkce `public.e2e_uklid()`
-(`supabase/migrations/20261209100000_e2e_uklid.sql`) jednou denně ve 02:20 UTC
-(pg_cron `jobi-e2e-uklid`) smaže v E2E servisu zakázky, zákazníky, reklamace,
-faktury, rezervace, chat, objednávky dílů, zneplatněné API tokeny a testovací
-položky ceníku a značky starší než 24 hodin. Servis, členové, nastavení,
-statusy, řady dokladů, sklad a základní ceník zůstávají.
-
-Pojistky: funkce pracuje jen se servisem `882beee7-…`, a jen když se jmenuje
-„E2E testovaci servis“, vlastník je `e2e@jobi.test` a všichni členové jsou
-`@jobi.test` (nebo majitel aplikace). Volat ji smí jen `service_role`.
-Ručně (např. po velkém lokálním běhu): `select public.e2e_uklid(interval '2 hours');`
-– méně než 2 hodiny nejde, aby se úklid nedotkl běžícího testu.
-Fotky v úložišti (`diagnostic-photos/882beee7-…/`) se nemažou, jsou malé.
-
-Do 7. 12. 2026 se data hromadila: 11 800 zakázek a seznam se v E2E servisu
-načítal přes 10 s, testy padaly na timeout jen proto.
+Servis „E2E testovaci servis“ v produkci zůstává – jezdí v něm syntetický
+hlídač (`scripts/hlidac/`) a ručně pouštěné sady (`servisy`, `onboarding`,
+`prohlizece`). Úklid tam dál dělá `public.e2e_uklid()` (pg_cron
+`jobi-e2e-uklid`, 02:20 UTC) – maže zakázky, zákazníky, reklamace, faktury
+atd. starší než 24 hodin, nesahá na nic, co začíná `FIXTURE`, a pracuje jen
+se servisem `882beee7-…`. Ručně: `select public.e2e_uklid(interval '2 hours');`.
+Hesla produkčních testovacích účtů jsou v GitHub secrets `E2E_PASSWORD`
+a `E2E_PASSWORD_TECHNIK`; CI je od přechodu na lokální Supabase nepoužívá.
 
 ## Výkonnostní test (oddělený)
 
@@ -150,16 +197,17 @@ Výkon seznamu zakázek se měří zvlášť, ne v téhle sadě: `npm run test:v
 výsledky a metodika v `docs/ZATEZ.md`. Funkční E2E testy tak nezávisí na
 tom, kolik dat v servisu zrovna je.
 
-Ve stejném servisu jezdí i **syntetický hlídač** (`scripts/hlidac/`, každých
-15 minut). Zakládá zakázky s číslem `HLIDAC-…`, hned je dává do koše a denní
+V produkčním testovacím servisu jezdí i **syntetický hlídač** (`scripts/hlidac/`, každých
+15 minut); v lokální databázi CI není. Zakládá zakázky s číslem `HLIDAC-…`, hned je dává do koše a denní
 úloha `jobi-uklid-hlidace` je odtud po dvou dnech maže. Kdyby test počítal
 zakázky v seznamu, musí s ním počítat – živá zakázka hlídače v seznamu
 existuje jen pár sekund, ale právě v tu chvíli může běžet i test.
-Podrobnosti: `docs/HLIDAC_PROVOZU.md`.
+Podrobnosti: `jobi-interni:docs/HLIDAC_PROVOZU.md`.
 
 ## Na co si dát pozor
 
-- **Testy nejsou paralelní.** Pracují se stejnou zakázkou a společným servisem.
+- **Testy nejsou paralelní.** Pracují se stejnou zakázkou a společným servisem
+  (v rámci jednoho běhu – různé běhy CI mají každý svou databázi).
 - **Napovídač zařízení leží přes tlačítko Vytvořit zakázku.** Zavře se
   vyplněním dalšího pole; Escape zavře celé okno, ne jen napovídač.
 - **Okno je široké 1440×1000.** V menším se spodní lišta překrývá s obsahem.
@@ -175,7 +223,8 @@ Podrobnosti: `docs/HLIDAC_PROVOZU.md`.
   vzala první servis ze seznamu.
 - **Online rezervace:** testovací servis má `public_slug = e2e-servis` a v
   `service_settings.config.rezervace` zapnuté rezervace; `rezervace.spec.ts`
-  volá edge funkci `public-booking` napřímo. Funkce pouští 10 rezervací za
+  volá edge funkci `public-booking` napřímo (bez přihlášení – proto
+  `functions serve --no-verify-jwt`). Funkce pouští 10 rezervací za
   hodinu z jedné adresy – při mnoha místních bězích za sebou vrátí 429;
   počítadlo vynuluje `delete from rate_hits where kanal = 'booking'`.
 - **Stopky na zakázce:** testovací servis má `config.cas_na_oprave = true`; test
@@ -184,8 +233,7 @@ Podrobnosti: `docs/HLIDAC_PROVOZU.md`.
   servisu je položka „iPhone SE náhradní (E2E)“ se sériovým číslem E2E-SN-001 a
   kaucí 2 000 – test zápůjčky ji vybírá ze seznamu.
 - **Testovací servis potřebuje produkty ve skladu** („Displej AUDIT“) – test
-  výběru dílů u opravy je hledá. Kdyby zmizely, založte libovolný produkt se
-  slovem AUDIT v názvu. „Displej AUDIT“ má nastaveného dodavatele, protože
+  výběru dílů u opravy je hledá (jsou v seedu). „Displej AUDIT“ má nastaveného dodavatele, protože
   bez něj by nešlo objednávat díly.
 - **Číslo zakázky je v DOM vícekrát.** Vykresluje se ve dvou rozvrženích
   a schované stránky zůstávají připojené, takže `getByText` padá na
@@ -264,3 +312,8 @@ a secret se přepíše – nic jiného na starém hesle nezávisí.
   drží ji test „zakázka bez čísla nesundá hledání“ (`hledani.spec.ts`). Zakázka
   bez čísla vzniká importem nebo veřejným API a filtr hledání na ní kdysi
   shodil celou stránku Zakázky.
+- **Noční úklid (`e2e_uklid`, cron 02:20 UTC)** maže jen data starší než 24 h
+  (ručně nejméně 6 h) a nesahá na nic, co začíná `FIXTURE` (zakázky podle
+  názvu nebo jména zákazníka, zákazníci podle jména). Když v servisu za
+  posledních 15 minut vznikla zakázka (běží E2E), úklid se přeskočí. Novou
+  trvalou fixturu proto pojmenujte `FIXTURE …`.

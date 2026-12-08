@@ -98,15 +98,24 @@ test("úklid: testovací opravy se z ceníku smažou", async ({ page }) => {
   await prihlasSe(page);
   await naZarizeni(page);
   await page.getByLabel("Hledat opravu").first().fill("Oprava E2E");
+  const testovaci = page.locator(':text-matches("^Oprava E2E ", ""):visible');
+
+  /* Seznam oprav se vykreslí až chvíli po poli hledání. Dřív se počet četl
+     hned po vyplnění hledání, vyšel 0 a úklid skončil, aniž by co smazal
+     (běh 47929899717: počet přečtený 80 ms po hledání). Oprava z předchozích
+     testů tu má být, takže se na ni počká; když předchozí test spadl dřív,
+     než ji založil, není co uklízet. */
+  await testovaci.first().waitFor({ state: "visible", timeout: 20_000 }).catch(() => {});
 
   for (let i = 0; i < 20; i++) {
-    const prvni = page.locator(':text-matches("^Oprava E2E ", ""):visible').first();
-    if ((await prvni.count()) === 0) break;
-    const rad = prvni.locator('xpath=ancestor::*[.//button[@aria-label="Smazat"]][1]');
+    const pocet = await testovaci.count();
+    if (pocet === 0) break;
+    const rad = testovaci.first().locator('xpath=ancestor::*[.//button[@aria-label="Smazat"]][1]');
     await rad.getByRole("button", { name: "Smazat" }).click();
     const potvrdit = page.getByRole("button", { name: /^Smazat/ }).last();
     if (await potvrdit.isVisible().catch(() => false)) await potvrdit.click();
-    await page.waitForTimeout(800);
+    // Další kolo až po zmizení řádku – pevná pauza na pomalém stroji nestačila.
+    await expect(testovaci).toHaveCount(pocet - 1, { timeout: 10_000 }).catch(() => {});
   }
   await pockejNaZapis(page);
   await expect(page.locator(':text-matches("^Oprava E2E ", ""):visible')).toHaveCount(0);

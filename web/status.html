@@ -165,9 +165,12 @@
 
       var WEB = "https://appjobi.com";
       var SUPABASE = "https://ijtvcgolsdsrquqbvjrz.supabase.co";
-      // Veřejný anon klíč – stejný je v každém buildu aplikace i v portálu.
-      // Sám o sobě nic neotevře, práva hlídá RLS; bez něj Supabase neodpoví.
-      var ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlqdHZjZ29sc2RzcnF1cWJ2anJ6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY5MjgxNjMsImV4cCI6MjA4MjUwNDE2M30.5sFtSIrYuPm1YWtcwGfYViy-NT_oD9QAM8x7Lub5EnI";
+      // Veřejný klíč Supabase (publishable) – stejný je v každém buildu aplikace.
+      // Sám o sobě nic neotevře, práva hlídá RLS. Doplní ho scripts/build-site.sh
+      // z VITE_SUPABASE_PUBLISHABLE_KEY; bez něj jde dotaz bez klíče a brána
+      // odpoví 401, což kontrola bere jako „brána žije“.
+      var KLIC = "%%SUPABASE_PUBLISHABLE_KEY%%";
+      var KLIC_HLAVICKY = KLIC.indexOf("%%") === 0 ? {} : { apikey: KLIC };
       var LIMIT_MS = 15000;
       var POKUSY = 2;      // druhý pokus po krátké pauze – jedno škobrtnutí sítě není výpadek
       var PAUZA_MS = 3000;
@@ -223,13 +226,13 @@
       }
 
       /**
-       * Databáze a API: dvě věci naráz. REST přes anon klíč (200 = RLS vrátila
+       * Databáze a API: dvě věci naráz. REST přes veřejný klíč (200 = RLS vrátila
        * prázdno, 401/403 = brána žije a odmítla – obojí znamená, že databáze
        * odpovídá) a edge funkce public-catalog s cizím slugem (404 = funkce
        * doběhla až do databáze). Cokoli 5xx nebo ticho je porucha.
        */
       function databaze() {
-        var rest = dotaz(SUPABASE + "/rest/v1/services?select=id&limit=1", { apikey: ANON });
+        var rest = dotaz(SUPABASE + "/rest/v1/services?select=id&limit=1", KLIC_HLAVICKY);
         var funkce = dotaz(SUPABASE + "/functions/v1/public-catalog?service=stav-neexistuje");
         return Promise.all([rest, funkce]).then(function (v) {
           var restOk = v[0].status === 200 || v[0].status === 401 || v[0].status === 403;

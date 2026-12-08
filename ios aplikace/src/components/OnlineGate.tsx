@@ -59,7 +59,7 @@ export function OnlineGate({ children }: OnlineGateProps) {
 
   const checkConnection = useCallback(async () => {
     if (!supabase) {
-      setError("Supabase není nakonfigurován. Zkontrolujte VITE_SUPABASE_URL a VITE_SUPABASE_ANON_KEY v .env souboru.");
+      setError("Supabase není nakonfigurován. Zkontrolujte VITE_SUPABASE_URL a VITE_SUPABASE_PUBLISHABLE_KEY v .env souboru.");
       setIsOnline(false);
       return;
     }

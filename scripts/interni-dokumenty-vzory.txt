@@ -1,0 +1,15 @@
+# Vzory interních dokumentů, které do veřejného repa nepatří (patří do soukromého
+# repa alexpapillier-lab/jobi-interni, viz CLAUDE.md).
+#
+# Každý řádek je regulární výraz (JavaScript, rozlišuje velikost písmen) testovaný
+# proti cestě souboru uvnitř docs/ (např. „AUDIT_DAT.md“, „owner2/final/01.png“).
+# Prázdné řádky a řádky začínající # se ignorují.
+# Kontrolu dělá scripts/kontrola-internich-dokumentu.mjs (CI, krok „Interní dokumenty“).
+^AUDIT_
+(^|/)[^/]*BEZPECNOST
+(^|/)[^/]*TAJEMSTVI
+(^|/)INCIDENT_
+(^|/)OWNER_2
+(^|/)[^/]*ROADMAP
+^owner2/
+\.zip$

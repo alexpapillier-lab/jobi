@@ -8,7 +8,7 @@
  *   - Stripe zrcadlo: supabase/functions/_shared/stripe.ts (Stripe se zatím nepoužívá).
  * Shodu hlídají src/lib/cenik.test.ts (web + TS) a supabase/tests/tarify_doplnky.sql (SQL).
  *
- * Obchodní zadání: 7. 12. 2026 (docs/TARIFY_DOPLNKY.md).
+ * Obchodní zadání: 7. 12. 2026 (jobi-interni:docs/TARIFY_DOPLNKY.md).
  */
 
 export type TarifKod = "starter" | "business" | "enterprise";
@@ -260,7 +260,7 @@ export const FUNKCE_TARIFU: Record<TarifKod, string[]> = {
     "Neomezený počet uživatelů, 300 SMS měsíčně",
     "Týmový chat, odměny, PIN, pokročilá oprávnění",
     "Více IČO, automatické PDF reporty",
-    "iDoklad a Fakturoid, Jobi Web v ceně",
+    "iDoklad a Fakturoid, jobi Web v ceně",
     "Další pobočky, sklady a přesuny mezi pobočkami",
   ],
   enterprise: [

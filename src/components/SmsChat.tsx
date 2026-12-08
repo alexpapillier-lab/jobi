@@ -1,8 +1,11 @@
+import { rozborSms, hlaskaPrilisDlouha, useNazevServisuProSms } from "../lib/smsNahled";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase, supabaseUrl, supabaseFetch } from "../lib/supabaseClient";
 import { getTypedSupabaseClient } from "../lib/typedSupabase";
 import { showToast } from "./Toast";
 import { novyKlicPozadavku } from "../lib/idempotence";
+import { oznacKonverzaciPrectenou, chatJeVidet, maNeprectenePrichozi, type KlientPrecteni } from "../lib/smsPrecteni";
+import { popisStavuSms, poradiStavu, smiPrepsatStav } from "../../supabase/functions/_shared/smsDorucenky";
 
 /** E.164 for Twilio. Czech: +420 + 9 digits (no leading 0). */
 function normalizeE164(phone: string): string {
@@ -44,9 +47,24 @@ export type SmsMessage = {
   body: string;
   sent_at: string;
   read_at: string | null;
+  /** Stav podle doručenek Twilia (queued → sent → delivered / undelivered / failed). */
   status?: string | null;
+  /** Twilio ErrorCode u nedoručené zprávy. */
+  chyba_kod?: string | null;
   pending?: boolean;
 };
+
+/** Konečný stav (doručeno / nedoručeno) – doručenka už nic nezmění. */
+function stavJeKonecny(status: string | null | undefined): boolean {
+  return poradiStavu(status) >= poradiStavu("delivered");
+}
+
+/** Doručenka z databáze / realtime do zobrazené zprávy – jen dopředu, jako v DB. */
+function sloucitStav(m: SmsMessage, status: unknown, chybaKod: unknown): SmsMessage {
+  const novy = typeof status === "string" ? status : null;
+  if (!smiPrepsatStav(m.status, novy)) return m;
+  return { ...m, status: novy, chyba_kod: typeof chybaKod === "string" ? chybaKod : null };
+}
 
 type SmsChatProps = {
   /** When provided (e.g. on Sms Chats page), load this conversation directly instead of looking up by phone. */
@@ -84,11 +102,36 @@ export function SmsChat({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // Co skutečně odejde (stejně jako server): podpis servisu, STOP v první
+  // zprávě a skutečný počet segmentů. Příliš dlouhá zpráva se neodešle.
+  const nazevServisu = useNazevServisuProSms(serviceId);
 
   const phoneNorm = customerPhone ? normalizeE164(customerPhone) : "";
 
   const scrollToBottom = useCallback((smooth = true) => {
     messagesEndRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "end" });
+  }, []);
+
+  /**
+   * Označí příchozí zprávy TÉTO konverzace jako přečtené (jiné konverzace
+   * zůstávají) a srovná je i v zobrazeném seznamu. Odznaky v menu, seznamu
+   * zakázek, detailu a SMS chatech se přepočítají přes událost ze smsPrecteni.
+   */
+  const oznacPrectene = useCallback(async (convId: string) => {
+    const client = getTypedSupabaseClient();
+    if (!client) return;
+    const r = await oznacKonverzaciPrectenou(client as unknown as KlientPrecteni, convId);
+    if (!r.ok) {
+      console.warn("[sms] označení přečtení:", r.chyba);
+      return;
+    }
+    const ted = new Date().toISOString();
+    setMessages((prev) =>
+      maNeprectenePrichozi(prev)
+        ? prev.map((m) => (m.direction === "inbound" && !m.read_at ? { ...m, read_at: ted } : m))
+        : prev
+    );
+    onInboundMarkedReadRef.current?.();
   }, []);
 
   useEffect(() => {
@@ -139,25 +182,20 @@ export function SmsChat({
       if (convId) {
         const { data: rows } = await client
           .from("sms_messages")
-          .select("id, direction, body, sent_at, read_at, status")
+          .select("id, direction, body, sent_at, read_at, status, chyba_kod")
           .eq("conversation_id", convId)
           .order("sent_at", { ascending: true });
         if (!cancelled) setMessages((rows ?? []).map((r) => ({ ...r, direction: r.direction as "inbound" | "outbound", pending: false })));
 
-        const { error: readErr } = await client
-          .from("sms_messages")
-          .update({ read_at: new Date().toISOString() })
-          .eq("conversation_id", convId)
-          .is("read_at", null)
-          .eq("direction", "inbound");
-        if (!readErr) onInboundMarkedReadRef.current?.();
+        if (cancelled) return;
+        await oznacPrectene(convId);
       } else {
         if (!cancelled) setMessages([]);
       }
       if (!cancelled) setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [serviceId, phoneNorm, conversationIdProp]);
+  }, [serviceId, phoneNorm, conversationIdProp, oznacPrectene]);
 
   useEffect(() => {
     const client = getTypedSupabaseClient();
@@ -180,30 +218,92 @@ export function SmsChat({
               sent_at: row.sent_at as string,
               read_at: (row.read_at as string) ?? null,
               status: row.status as string | null,
+              chyba_kod: (row.chyba_kod as string | null) ?? null,
               pending: false,
             }];
           });
           scrollToBottom();
+          // Zpráva přišla do otevřeného chatu: obsluha ji má před očima, takže
+          // je přečtená. Dřív zůstala nepřečtená a odznak „1“ nezmizel.
+          if (row.direction === "inbound" && !row.read_at && chatJeVidet()) {
+            void oznacPrectene(conversationId);
+          }
+        }
+      )
+      // Doručenka (sms-status) mění stav odchozí zprávy.
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "sms_messages", filter: `conversation_id=eq.${conversationId}` },
+        (payload) => {
+          const row = payload.new as Record<string, unknown>;
+          setMessages((prev) => prev.map((m) => (m.id === row.id ? sloucitStav(m, row.status, row.chyba_kod) : m)));
         }
       )
       .subscribe();
     return () => { client.removeChannel(channel); };
-  }, [conversationId, scrollToBottom]);
+  }, [conversationId, scrollToBottom, oznacPrectene]);
+
+  // Zpráva, která přišla, když bylo okno na pozadí, se označí po návratu.
+  const messagesRef = useRef(messages);
+  useEffect(() => {
+    messagesRef.current = messages;
+  });
+  /** Načte znovu stav odchozích zpráv, u kterých ještě nepřišla konečná doručenka. */
+  const obnovStavy = useCallback(async (convId: string) => {
+    const client = getTypedSupabaseClient();
+    const ids = messagesRef.current
+      .filter((m) => m.direction === "outbound" && !m.pending && !stavJeKonecny(m.status))
+      .map((m) => m.id);
+    if (!client || ids.length === 0) return;
+    const { data } = await client
+      .from("sms_messages")
+      .select("id, status, chyba_kod")
+      .eq("conversation_id", convId)
+      .in("id", ids.slice(-100));
+    if (!data?.length) return;
+    const podleId = new Map(data.map((r) => [r.id, r]));
+    setMessages((prev) => prev.map((m) => {
+      const r = podleId.get(m.id);
+      return r ? sloucitStav(m, r.status, r.chyba_kod) : m;
+    }));
+  }, []);
+
+  useEffect(() => {
+    if (!conversationId || typeof document === "undefined") return;
+    const poNavratu = () => {
+      if (chatJeVidet() && maNeprectenePrichozi(messagesRef.current)) void oznacPrectene(conversationId);
+      // Doručenky, které přišly, když bylo okno na pozadí (realtime mohl vypadnout).
+      void obnovStavy(conversationId);
+    };
+    document.addEventListener("visibilitychange", poNavratu);
+    window.addEventListener("focus", poNavratu);
+    return () => {
+      document.removeEventListener("visibilitychange", poNavratu);
+      window.removeEventListener("focus", poNavratu);
+    };
+  }, [conversationId, oznacPrectene, obnovStavy]);
 
   useEffect(() => {
     scrollToBottom(false);
   }, [messages.length, scrollToBottom]);
 
+  const prvniZprava = !messages.some((m) => m.direction === "outbound" && !m.pending);
+  const posledniOdchoziId = [...messages].reverse().find((m) => m.direction === "outbound" && !m.pending)?.id ?? null;
+  const rozbor = rozborSms(input, nazevServisu ?? "", prvniZprava);
+
   const sendMessage = useCallback(async () => {
     const body = input.trim();
-    if (!body || !active || !phoneNorm || sending || !supabase) return;
+    if (!body || !active || !phoneNorm || sending || !supabase || rozbor.prilisDlouha) return;
+    // V chatu se hned ukáže to, co skutečně odejde (s podpisem a STOP) –
+    // server skládá text stejnou funkcí rozborSms a stejný text uloží.
+    const odejde = rozbor.text;
 
     setInput("");
     const tempId = `pending-${Date.now()}`;
     const optimistic: SmsMessage = {
       id: tempId,
       direction: "outbound",
-      body,
+      body: odejde,
       sent_at: new Date().toISOString(),
       read_at: null,
       pending: true,
@@ -236,7 +336,7 @@ export function SmsChat({
         }),
       });
       const raw = await res.text();
-      let data: { error?: string; detail?: string; message_id?: string; conversation_id?: string } = {};
+      let data: { error?: string; detail?: string; message_id?: string; conversation_id?: string; status?: string | null } = {};
       try {
         if (raw) data = JSON.parse(raw);
       } catch {
@@ -256,11 +356,13 @@ export function SmsChat({
         if (!conversationIdProp) onConversationCreatedRef.current?.(newConvId);
       }
 
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === tempId && m.pending ? { ...m, id: messageId ?? tempId, pending: false } : m
-        )
-      );
+      setMessages((prev) => {
+        // Realtime mohl zprávu (i s doručenkou) přidat dřív než odpověď serveru.
+        if (messageId && prev.some((m) => m.id === messageId)) return prev.filter((m) => m.id !== tempId);
+        return prev.map((m) =>
+          m.id === tempId && m.pending ? { ...m, id: messageId ?? tempId, pending: false, status: data.status ?? null } : m
+        );
+      });
     } catch (e) {
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
       setInput(body);
@@ -270,7 +372,7 @@ export function SmsChat({
     } finally {
       setSending(false);
     }
-  }, [active, conversationId, input, phoneNorm, sending, serviceId, ticketId ?? null, scrollToBottom]);
+  }, [active, conversationId, input, phoneNorm, sending, serviceId, ticketId ?? null, scrollToBottom, rozbor.prilisDlouha, rozbor.text]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -321,6 +423,9 @@ export function SmsChat({
       >
         {messages.map((msg, idx) => {
           const prev = messages[idx - 1];
+          const stav = msg.direction === "outbound" && !msg.pending ? popisStavuSms(msg.status, msg.chyba_kod) : null;
+          // Stav nenápadně jen u poslední odchozí zprávy; nedoručená je vidět vždy.
+          const ukazatStav = !!stav && (stav.druh === "nedoruceno" || stav.druh === "zruseno" || msg.id === posledniOdchoziId);
           const sameSender = prev && prev.direction === msg.direction;
           const showTime = !sameSender || (prev && formatMessageTime(prev.sent_at) !== formatMessageTime(msg.sent_at));
           const isOut = msg.direction === "outbound";
@@ -346,6 +451,36 @@ export function SmsChat({
                   {formatMessageTime(msg.sent_at)}
                 </span>
               )}
+              {msg.pending && msg.direction === "outbound" && (
+                <span style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: 2, marginRight: 2 }}>Odesílá se…</span>
+              )}
+              {ukazatStav && stav && (stav.druh === "nedoruceno" || stav.druh === "zruseno" ? (
+                <div
+                  data-testid="sms-stav-nedoruceno"
+                  role="status"
+                  style={{
+                    maxWidth: "75%",
+                    marginTop: 4,
+                    padding: "6px 10px",
+                    borderRadius: 10,
+                    border: "1px solid var(--danger)",
+                    background: "color-mix(in srgb, var(--danger) 10%, var(--panel))",
+                    color: "var(--danger)",
+                    fontSize: 12,
+                    textAlign: "left",
+                  }}
+                >
+                  <strong>{stav.text}.</strong> {stav.vysvetleni}
+                </div>
+              ) : (
+                <span
+                  data-testid="sms-stav"
+                  title={stav.vysvetleni}
+                  style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: 2, marginRight: 2 }}
+                >
+                  {stav.druh === "doruceno" ? "✓ " : ""}{stav.text}
+                </span>
+              ))}
             </div>
           );
         })}
@@ -379,7 +514,7 @@ export function SmsChat({
           <button
             data-tour="sms-odeslat"
             type="button"
-            disabled={!input.trim() || sending}
+            disabled={!input.trim() || sending || rozbor.prilisDlouha}
             onClick={sendMessage}
             style={{
               width: 40,
@@ -387,9 +522,9 @@ export function SmsChat({
               borderRadius: "50%",
               border: "none",
               // Bílá ikona na modré i bez textu (jen světlejší modrá), stejně jako „+“ v Zakázkách.
-              background: input.trim() && !sending ? "linear-gradient(135deg, var(--accent), var(--accent-hover))" : "color-mix(in srgb, var(--accent) 45%, var(--panel))",
+              background: input.trim() && !sending && !rozbor.prilisDlouha ? "linear-gradient(135deg, var(--accent), var(--accent-hover))" : "color-mix(in srgb, var(--accent) 45%, var(--panel))",
               color: "#fff",
-              cursor: input.trim() && !sending ? "pointer" : "not-allowed",
+              cursor: input.trim() && !sending && !rozbor.prilisDlouha ? "pointer" : "not-allowed",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -401,6 +536,24 @@ export function SmsChat({
             </svg>
           </button>
         </div>
+        {input.trim() && (
+          <div style={{ marginTop: 6, fontSize: 12, color: rozbor.prilisDlouha ? "var(--danger)" : rozbor.segmentu > 1 ? "var(--warning-text)" : "var(--muted)" }}>
+            {rozbor.prilisDlouha
+              ? `${hlaskaPrilisDlouha(rozbor)} Zpráva se neodešle.`
+              : `${rozbor.znaku} znaků · ${rozbor.segmentu} SMS${rozbor.gsm7 ? "" : " (znaky mimo GSM – 70 na SMS)"}`}
+            {!rozbor.prilisDlouha && rozbor.doplnenaIdentifikace && ` · na konec se doplní podpis „- ${rozbor.podpis}“`}
+            {!rozbor.prilisDlouha && rozbor.doplnenoOdhlaseni && " · první zpráva: na konec se doplní odhlášení STOP"}
+          </div>
+        )}
+        {input.trim() && !rozbor.prilisDlouha && (rozbor.doplnenaIdentifikace || rozbor.doplnenoOdhlaseni) && (
+          <div
+            data-testid="sms-nahled-odeslani"
+            style={{ marginTop: 4, padding: "6px 8px", borderRadius: 8, border: "1px dashed var(--border)", background: "var(--panel-2)", fontSize: 12, color: "var(--text)", whiteSpace: "pre-wrap", wordBreak: "break-word" }}
+          >
+            <div style={{ fontSize: 11, color: "var(--muted)", fontWeight: 700, marginBottom: 2 }}>Odejde přesně takto</div>
+            {rozbor.text}
+          </div>
+        )}
       </div>
     </div>
   );

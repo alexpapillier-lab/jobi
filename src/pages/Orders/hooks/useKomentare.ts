@@ -8,13 +8,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../../../lib/supabaseClient";
 import { fetchAllPages } from "../../../lib/fetchAllPages";
-import { showToast } from "../../../components/Toast";
 import { reportError } from "../../../lib/reportError";
 import type { TicketComment } from "../../../components/tickets";
 import type { UserProfile } from "../../../hooks/useUserProfile";
 import { type SupabaseTicketCommentRow, mapSupabaseCommentRow } from "../mapovani";
 import { JMENO_SYSTEM, skrytyRootOwner } from "../../../lib/rootOwner";
 import { nactiProfilyClenu } from "../../../lib/profilyClenu";
+import { nactiKoncept, ulozKoncept } from "../../../lib/konceptKomentare";
 
 /**
  * Komentář majitele aplikace se ostatním ukáže jako od „Systému“ – bez
@@ -49,6 +49,17 @@ export function useKomentare({ activeServiceId, session, userProfile }: Vstup) {
   // při otevření seznamu zakázek tím ubylo sedm (6. 9. 2026, docs/ZATEZ.md).
   const nactiKomentare = useCallback(async (ticketIds: string[]) => {
     if (!activeServiceId || !supabase || ticketIds.length === 0) return;
+    // Rozepsaný komentář z minula (zavřený detail, obnovená stránka) se vrátí do pole.
+    setCommentDraftByTicket((p) => {
+      let zmena = false;
+      const dalsi = { ...p };
+      for (const id of ticketIds) {
+        if (dalsi[id] != null) continue;
+        const k = nactiKoncept(activeServiceId, id);
+        if (k) { dalsi[id] = k; zmena = true; }
+      }
+      return zmena ? dalsi : p;
+    });
     const myReqId = ++commentsReqIdRef.current;
     const { data, error } = await fetchAllPages<SupabaseTicketCommentRow>((from, to) =>
       (supabase!.from("ticket_comments") as any)
@@ -117,9 +128,19 @@ export function useKomentare({ activeServiceId, session, userProfile }: Vstup) {
     return all;
   };
 
-  const addComment = async (ticketId: string) => {
+  /** Rozepsaný text do stavu i do prohlížeče (přežije zavření detailu i obnovení stránky). */
+  const nastavKoncept = useCallback((ticketId: string, value: string) => {
+    setCommentDraftByTicket((p) => ({ ...p, [ticketId]: value }));
+    if (activeServiceId) ulozKoncept(activeServiceId, ticketId, value);
+  }, [activeServiceId]);
+
+  /** Zahodí rozepsaný komentář (volba „Zahodit“ při zavírání detailu). */
+  const zahoditKoncept = useCallback((ticketId: string) => nastavKoncept(ticketId, ""), [nastavKoncept]);
+
+  /** Vrací true, když je komentář uložený v databázi. */
+  const addComment = async (ticketId: string): Promise<boolean> => {
     const text = (commentDraftByTicket[ticketId] ?? "").trim();
-    if (!text || !supabase || !activeServiceId) return;
+    if (!text || !supabase || !activeServiceId) return false;
 
     const displayName = userProfile?.nickname?.trim() || session?.user?.email?.split("@")[0] || "Servis";
     const payload = {
@@ -133,7 +154,7 @@ export function useKomentare({ activeServiceId, session, userProfile }: Vstup) {
       pinned: false,
     };
 
-    setCommentDraftByTicket((p) => ({ ...p, [ticketId]: "" }));
+    nastavKoncept(ticketId, "");
 
     const { data, error } = await (supabase.from("ticket_comments") as any)
       .insert(payload)
@@ -142,13 +163,15 @@ export function useKomentare({ activeServiceId, session, userProfile }: Vstup) {
 
     if (error || !data) {
       console.error("[Orders] Error adding comment:", error);
-      showToast("Nepodařilo se uložit komentář.", "error");
-      setCommentDraftByTicket((p) => ({ ...p, [ticketId]: text }));
-      return;
+      // Toast + zápis do logu chyb: dřív selhání nezanechalo žádnou stopu.
+      reportError({ code: "orders.comment_add_failed", error, userMessage: "Nepodařilo se uložit komentář.", source: "Orders.addComment", serviceId: activeServiceId });
+      nastavKoncept(ticketId, text);
+      return false;
     }
 
     const c = mapSupabaseCommentRow(data as SupabaseTicketCommentRow);
     setCommentsByTicket((p) => ({ ...p, [ticketId]: [...(p[ticketId] ?? []), c] }));
+    return true;
   };
 
   const editComment = async (ticketId: string, commentId: string, text: string) => {
@@ -209,8 +232,8 @@ export function useKomentare({ activeServiceId, session, userProfile }: Vstup) {
   };
 
   const handleCommentDraftChange = useCallback((ticketId: string, value: string) => {
-    setCommentDraftByTicket((p) => ({ ...p, [ticketId]: value }));
-  }, []);
+    nastavKoncept(ticketId, value);
+  }, [nastavKoncept]);
 
   return {
     commentAuthorProfiles,
@@ -219,6 +242,7 @@ export function useKomentare({ activeServiceId, session, userProfile }: Vstup) {
     commentDraftByTicket,
     commentsFor,
     addComment,
+    zahoditKoncept,
     editComment,
     togglePin,
     handleCommentDraftChange,

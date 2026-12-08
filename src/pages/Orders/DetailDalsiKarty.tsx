@@ -9,13 +9,14 @@
  */
 import type React from "react";
 import { SectionHeading } from "../../components/SectionHeading";
-import { CheckIcon, DeviceIcon, HistoryIcon, InboxIcon, LinkIcon, OutboxIcon, PinIcon, UserIcon } from "../../components/icons";
+import { CheckIcon, ClockIcon, DeviceIcon, HistoryIcon, InboxIcon, LinkIcon, OutboxIcon, PinIcon, UserIcon } from "../../components/icons";
 import { PortalCard } from "../../components/orders/PortalCard";
 import { KdeJeZakazka } from "../../components/orders/KdeJeZakazka";
 import { ZapujckaKarta } from "../../components/orders/ZapujckaKarta";
 import { TechnikZakazky } from "../../components/orders/TechnikZakazky";
 import { CasNaOprave } from "../../components/orders/CasNaOprave";
 import { KontrolaPoOprave } from "../../components/orders/KontrolaPoOprave";
+import { PripominkaServisu } from "../../components/orders/PripominkaServisu";
 import type { PerformedRepair } from "../../components/orders/types";
 import type { ClenServisu } from "../../hooks/useClenoveServisu";
 import { BARVA_SEKCE, stylSekce, type SkrytelnaSekce } from "../../lib/sekceDetailu";
@@ -24,6 +25,7 @@ import type { Branch } from "../../lib/branches";
 import type { DeviceRepair } from "../../lib/catalogStorage";
 import type { NahradniZarizeni, ZapujckaData } from "../../lib/zapujcka";
 import type { KontrolaPoOpraveData, SablonaKontroly } from "../../lib/kontrolniSeznamy";
+import type { TypZarizeni } from "../../../supabase/functions/_shared/obory";
 import type { NovaProvedenaOprava, TicketEx } from "./typy";
 import { printZapujcku } from "./tiskZakazky";
 import { ZObjednavky } from "./PrichoziObjednavky";
@@ -63,6 +65,8 @@ type Props = {
   zaokrouhleniPrace: number;
   addPerformedRepair: (ticketId: string, repair: NovaProvedenaOprava) => void;
   kontrolniSeznamy: SablonaKontroly[];
+  /** Typy zařízení – kontrola po opravě podle typu zakázky. */
+  typyZarizeni?: TypZarizeni[];
   ulozKontrolu: (ticketId: string, kontrola: KontrolaPoOpraveData | null) => Promise<void>;
 };
 
@@ -97,6 +101,7 @@ export function DetailDalsiKarty({
   zaokrouhleniPrace,
   addPerformedRepair,
   kontrolniSeznamy,
+  typyZarizeni = [],
   ulozKontrolu,
 }: Props) {
   return (
@@ -241,6 +246,7 @@ export function DetailDalsiKarty({
           katalog={nahradniZarizeni}
           branchId={hasBranches ? detailedTicket.branchId ?? null : null}
           nazevPobocky={(id) => branchById(id)?.name ?? "jiná pobočka"}
+          aktor={{ id: currentUserId, jmeno: currentUserNickname }}
           pujcenaJinde={(() => {
             // Které zařízení je právě u jiného zákazníka (viz pujceneKusy).
             const out: Record<string, string> = {};
@@ -282,6 +288,21 @@ export function DetailDalsiKarty({
         </div>
       )}
 
+      {activeServiceId && (
+        <PripominkaServisu
+          serviceId={activeServiceId}
+          ticketId={detailedTicket.id}
+          telefon={detailedTicket.customerPhone}
+          email={detailedTicket.customerEmail}
+          customerId={detailedTicket.customerId}
+          deviceLabel={detailedTicket.deviceLabel}
+          maSeriove={!!detailedTicket.serialOrImei?.trim()}
+          ukazka={detailedTicket.ukazka}
+          styl={{ ...card, marginTop: 16 }}
+          nadpis={<SectionHeading icon={<ClockIcon size={16} />} barva="#0284c7">Příští servis</SectionHeading>}
+        />
+      )}
+
       {!skryteSekce.has("kontrola") && (
       <div id="detail-kontrola" data-tour="detail-kontrola" style={{ ...card, ...stylSekce("kontrola"), marginTop: 16 }}>
         <SectionHeading icon={<CheckIcon size={16} />} barva={BARVA_SEKCE.kontrola}>Kontrola po opravě</SectionHeading>
@@ -289,6 +310,7 @@ export function DetailDalsiKarty({
           kontrola={detailedTicket.testChecklist}
           sablony={kontrolniSeznamy}
           nazevZarizeni={detailedTicket.deviceLabel}
+          preferovanaId={typyZarizeni.find((t) => t.id === detailedTicket.deviceType)?.kontrolaId}
           onChange={(k) => void ulozKontrolu(detailedTicket.id, k)}
         />
       </div>

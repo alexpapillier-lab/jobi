@@ -1,0 +1,47 @@
+---
+id: prvni-kroky
+kategorie: prvni-kroky
+nazev: Registrace a první kroky v jobi
+shrnuti: Jak si založit účet a servis, co najdete v aplikaci hned po registraci a co nastavit jako první.
+obrazovky: [dnes, orders, settings:service_basic, settings:service_subscription, settings:about_help]
+pruvodci: [uvod, dnes, nastaveni-firma, nova-zakazka]
+klicova_slova: [registrace, ares, ičo, založení účtu, začátek, zkušební verze, trial, zdarma, ukázková data, zkratka, první kroky]
+overeno: 2026-12-08
+---
+
+## Založení účtu
+
+Na appjobi.com klikněte na **Vyzkoušet zdarma**. Vyplníte e-mail a heslo (alespoň 8 znaků) a potvrdíte ho. Na zadaný e-mail pak přijde zpráva s odkazem pro ověření adresy. Otevřete ho: dostanete se zpátky do jobi s hláškou **E-mail je ověřený. Teď se přihlaste.** a přihlásíte se e-mailem a heslem. Když zpráva nepřišla (zkontrolujte i spam) nebo odkaz už neplatí, zkuste se přihlásit a klikněte na **Poslat ověřovací e-mail znovu**.
+
+Po prvním přihlášení jobi nabídne **Založte si servis**: napíšete název servisu, tak jak ho mají vidět zákazníci na dokumentech, a vyberete, čím se zabýváte. Pokud máte IČO, můžete ho rovnou zadat a kliknout na **Načíst z ARES**: jobi doplní název firmy, DIČ a adresu z veřejného rejstříku, takže je pak nemusíte vypisovat v nastavení. IČO je nepovinné a vše jde později změnit. Oborů jde vybrat víc, a když žádný nesedí, zvolte **Něco jiného** nebo **Vlastní nastavení**. Obor přednastaví stavy zakázek a typy zařízení, víc v návodu [Obory, typy zařízení a vlastní pole](/napoveda/typy-zarizeni). Pokud vás do jobi zve kolega z už existujícího servisu, zvolte místo toho **Mám kód z pozvánky** a vložte kód z e-mailu.
+
+## Co najdete hned po registraci
+
+Aplikace začíná prázdná, nic se do ní samo nepřidá. Kdo si chce nejdřív vše vyzkoušet, klikne na kartě První kroky na **Přidat ukázková data**: přibude několik **ukázkových zakázek** v různých stavech podle vašeho oboru (servis kol uvidí kola, servis spotřebičů pračky a kávovary), označených štítkem Ukázka. Nemají telefon ani e-mail, nechodí k nim SMS ani e-maily, nedají se zaplatit ani vyfakturovat a nepočítají se do statistik. Můžete na nich vyzkoušet příjem, stavy a tisk. Smažete je stejným tlačítkem nebo v **{{nastaveni:about_help}}** – smaže se jen to, co jobi přidalo, nic z vašeho.
+
+Nad seznamem zakázek je karta **První kroky**. Odškrtává se sama, jak věci plníte:
+
+- vyplnit údaje firmy (název, IČO, adresa – tisknou se na příjemce a faktuře),
+- nastavit zkratku servisu, ze které se skládají čísla zakázek,
+- doplnit telefon a e-mail servisu,
+- připravit tisk dokumentů,
+- založit první vlastní zakázku,
+- pozvat kolegu (nepovinné).
+
+U každého bodu je tlačítko **Ukázat, jak**, které spustí průvodce přímo na správné obrazovce, a odkaz **Návod** na podrobný článek v nápovědě. Kartu jde křížkem schovat; nic tím neblokujete.
+
+## Zkušební období
+
+Prvních 30 dní od založení servisu máte jobi zdarma se všemi standardními funkcemi. Ve zkušebním období nejsou jen SMS a souhrnné statistiky za více servisů. Kolik dní zbývá, uvidíte v **{{nastaveni:service_subscription}}**, kde si také vyberete tarif. Platba se sama nespustí. Podrobnosti v návodu [Předplatné, tarify a doplňky](/napoveda/predplatne).
+
+## Co nastavit jako první
+
+Doporučujeme tohle pořadí, zabere asi 15 minut:
+
+- **{{nastaveni:service_basic}}** – název, IČO, adresa a zkratka.
+- **{{nastaveni:orders_statuses}}** – přejmenujte stavy, aby odpovídaly vašemu provozu.
+- **{{nastaveni:orders_required_fields}}** – nechte povinný alespoň telefon zákazníka.
+- Tisk dokumentů – viz [Tisk dokumentů a JobiDocs](/napoveda/tisk-dokumentu).
+- Zpráva zákazníkovi, když je oprava hotová – viz [Stavy zakázek a automatizace](/napoveda/stavy-a-automatizace).
+
+Pak už jen [první zakázka](/napoveda/prijem-zakazky).

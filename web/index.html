@@ -21,7 +21,8 @@
   <!-- Písma jsou vlastní soubory ve /fonts, web nenačítá nic z cizích serverů. -->
   <link rel="preload" href="/fonts/ibm-plex-sans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/ibm-plex-sans-var-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/kalibr.css?v=202612101000">
+  <link rel="stylesheet" href="/kalibr.css?v=202612111200">
+  <link rel="stylesheet" href="/kalkulacka.css?v=202612111200">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -42,10 +43,12 @@
   </script>
   <script src="/site-config.js?v=202612062001" defer></script>
   <link rel="stylesheet" href="/kalibr-v3.css?v=202612072000">
-  <link rel="stylesheet" href="/ukazky.css?v=202612071800">
+  <link rel="stylesheet" href="/ukazky.css?v=202612071900">
   <script src="/ukazky.js?v=202612071800" defer></script>
   <script src="/app.js?v=202612070900" defer></script>
-  <script src="/kalkulacka.js?v=202612101000" defer></script>
+  <script src="/kalkulacka.js?v=202612111200" defer></script>
+  <link rel="stylesheet" href="/porovnani.css?v=202612071900">
+  <script src="/porovnani.js?v=202612071900" defer></script>
 </head>
 <body>
 <a class="skip" href="#obsah">Přeskočit na obsah</a>
@@ -137,7 +140,7 @@
             </li>
             <li class="jd-card" data-s="testovani" data-termin style="--c:#10B981">
               <div class="jd-h"><b>SN26000121</b><span>3. 12. 2026</span></div>
-              <div class="jd-b"><i class="jd-ico" style="--i:var(--ic-stroller)" aria-hidden="true"></i><div class="jd-who"><b>Kočárek Cybex Priam</b><span>Lucie Černá <em class="jd-t jd-t-r">po termínu · 1 d</em></span></div></div>
+              <div class="jd-b"><i class="jd-ico" style="--i:var(--ic-vacuum)" aria-hidden="true"></i><div class="jd-who"><b>Vysavač Dyson V15 Detect</b><span>Lucie Černá <em class="jd-t jd-t-r">po termínu · 1 d</em></span></div></div>
               <p class="jd-rep">Oprava skládacího mechanismu.</p>
               <div class="jd-f"><label class="jd-sel"><span class="sr-only">Stav zakázky SN26000121</span><select data-code="SN26000121"><option value="testovani">Testování</option></select></label><span class="jd-print" aria-hidden="true"></span><span class="jd-price">1 290,00 Kč</span></div>
             </li>
@@ -166,7 +169,7 @@
     <dl class="facts">
       <div><dt>Vzniklo v&nbsp;servisu</dt><dd>Jobi sami používáme</dd></div>
       <div><dt>Úpravy na míru</dt><dd>domlouváte přímo s&nbsp;vývojářem</dd></div>
-      <div><dt>Pro jednu i&nbsp;více poboček</dt><dd>další pobočky od tarifu Business, více firem (IČO) v&nbsp;každém tarifu</dd></div>
+      <div><dt>Pro jednu i&nbsp;více poboček</dt><dd>další pobočky i&nbsp;více firem (IČO) od tarifu Business</dd></div>
       <!-- Počet servisů: skrytý, dokud majitel nedoplní číslo do /site-config.js (POCET_SERVISU). -->
       <div hidden data-pocet-servisu><dt></dt><dd></dd></div>
     </dl>
@@ -268,7 +271,7 @@
       <li><span class="ob-ic" style="--i:var(--ic-pc)" aria-hidden="true"></span><b>Počítače a&nbsp;IT</b><small>diagnostika, čištění, upgrade</small></li>
       <li><span class="ob-ic" style="--i:var(--ic-bike)" aria-hidden="true"></span><b>Jízdní kola a&nbsp;elektrokola</b><small>seřízení, sezónní servis, pohon</small></li>
       <li><span class="ob-ic" style="--i:var(--ic-appliance)" aria-hidden="true"></span><b>Domácí spotřebiče</b><small>diagnostika závady, výměna dílů</small></li>
-      <li><span class="ob-ic" style="--i:var(--ic-stroller)" aria-hidden="true"></span><b>Kočárky a&nbsp;dětské vybavení</b><small>skládací mechanismy, kola, brzdy</small></li>
+      <li><span class="ob-ic" style="--i:var(--ic-vacuum)" aria-hidden="true"></span><b>Vysavače a&nbsp;malé spotřebiče</b><small>baterie, motory, filtry</small></li>
       <li><span class="ob-ic" style="--i:var(--ic-coffee)" aria-hidden="true"></span><b>Kávovary</b><small>čištění, odvápnění, těsnění</small></li>
       <li><span class="ob-ic" style="--i:var(--ic-tool)" aria-hidden="true"></span><b>Nářadí a&nbsp;technika</b><small>aku nářadí, zahradní technika</small></li>
       <li><span class="ob-ic" style="--i:var(--ic-watch)" aria-hidden="true"></span><b>Hodinky</b><small>baterie, těsnění, řemínky</small></li>
@@ -307,19 +310,19 @@
 <section class="sec" id="pribeh" aria-labelledby="pribeh-h">
   <div class="wrap grid">
     <header class="rail">
-      <h2 id="pribeh-h">Jobi vzniklo v&nbsp;našem servisu</h2>
+      <h2 id="pribeh-h">Vytvořeno servisáky pro servisáky</h2>
       <table class="kv op">
-        <caption class="sr-only">Provozovatel jobi</caption>
+        <caption class="sr-only">Kde jobi vzniklo</caption>
         <tbody>
-          <tr><th scope="row">Provozovatel</th><td>Alex Papillier</td></tr>
-          <tr><th scope="row">IČO</th><td>08902844</td></tr>
+          <tr><th scope="row">Vzniklo v</th><td><a class="link" href="https://servis.iswap.cz" rel="noopener">iSwap Repair Point</a></td></tr>
+          <tr><th scope="row">Používá se</th><td>každý den v&nbsp;ostrém provozu</td></tr>
           <tr><th scope="row">Kontakt</th><td><a class="link" href="mailto:info@appjobi.com">info@appjobi.com</a></td></tr>
         </tbody>
       </table>
     </header>
     <div class="story">
-      <p>V&nbsp;našem servisu jsme vyzkoušeli dostupné systémy. Některé byly příliš komplikované, jiné příliš jednoduché a&nbsp;nepokrývaly, co jsme potřebovali. U&nbsp;těch komplexnějších nám nevyhovovala cena.</p>
-      <p>Rozhodli jsme se proto vytvořit vlastní systém, který pokryje skutečné potřeby servisů, bude příjemný na používání a&nbsp;cenově dostupný. Jobi sami používáme a&nbsp;dál rozvíjíme.</p>
+      <p>Jobi vzniklo přímo v&nbsp;servisu iSwap Repair Point. Hledali jsme systém, který by odpovídal našemu každodennímu provozu, zjednodušil administrativu a&nbsp;propojil všechny důležité servisní procesy na jednom místě. Vyzkoušené systémy byly buď příliš složité, nebo nepokrývaly, co jsme potřebovali.</p>
+      <p>Když jsme takové řešení nenašli, rozhodli jsme se vytvořit vlastní. Každá funkce prošla praxí na servisním pultu, u&nbsp;technika i&nbsp;při vydávání zakázek. Dnes jobi nabízíme i&nbsp;ostatním servisům.</p>
       <a class="link arrow" href="/o-nas">Více o&nbsp;jobi</a>
     </div>
   </div>
@@ -352,7 +355,7 @@
         <ul>
           <li>zakázky, reklamace, sklad, faktury, pokladna a&nbsp;zákaznický portál</li>
           <li>1&nbsp;uživatel, 1&nbsp;pobočka</li>
-          <li>doplňky: Jobi Web a&nbsp;účetní integrace po 199&nbsp;Kč, 100&nbsp;SMS za 249&nbsp;Kč měsíčně</li>
+          <li>doplňky: jobi Web a&nbsp;účetní integrace po 199&nbsp;Kč, 100&nbsp;SMS za 249&nbsp;Kč měsíčně</li>
         </ul>
         <div class="plan-act"><a class="btn btn-outline" href="/servis/?registrace=1">Vyzkoušet zdarma</a></div>
       </article>
@@ -361,13 +364,13 @@
         <h3>Business</h3>
         <p class="price"><span class="per-m">1&nbsp;490&nbsp;Kč <small>měsíčně</small></span><span class="per-y">15&nbsp;198&nbsp;Kč <small>ročně</small></span></p>
         <p class="price-note mono"><span class="per-m">při roční platbě 15&nbsp;198&nbsp;Kč</span><span class="per-y">vychází na 1&nbsp;266,50&nbsp;Kč měsíčně, ušetříte 2&nbsp;682&nbsp;Kč</span></p>
-        <p class="desc">Pro servisní týmy. Neomezeně uživatelů, SMS zákazníkům, účetní napojení a&nbsp;Jobi Web v&nbsp;ceně.</p>
+        <p class="desc">Pro servisní týmy. Neomezeně uživatelů, SMS zákazníkům, účetní napojení a&nbsp;jobi Web v&nbsp;ceně.</p>
         <ul>
           <li>vše ze Starteru a&nbsp;neomezený počet uživatelů</li>
           <li>300&nbsp;SMS měsíčně v&nbsp;ceně</li>
           <li>týmový chat, odměny, přepínání PINem a&nbsp;pokročilá oprávnění</li>
           <li>více IČO a&nbsp;automatické PDF reporty statistik</li>
-          <li>iDoklad, Fakturoid a&nbsp;Jobi Web v&nbsp;ceně</li>
+          <li>iDoklad, Fakturoid a&nbsp;jobi Web v&nbsp;ceně</li>
           <li>1&nbsp;pobočka v&nbsp;ceně, každá další 490&nbsp;Kč měsíčně</li>
         </ul>
         <div class="plan-act"><a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet zdarma</a></div>
@@ -388,33 +391,97 @@
       </article>
     </div>
 
-    <details class="cmp"><summary><span>Porovnat tarify podrobně</span><span class="tog" aria-hidden="true"></span></summary>
-    <table class="compare" role="table">
-      <caption class="sr-only">Porovnání tarifů Starter, Business a&nbsp;Enterprise</caption>
-      <thead role="rowgroup">
-        <tr role="row"><th role="columnheader" scope="col"><span class="sr-only">Položka</span></th><th role="columnheader" scope="col"><span class="sr-only">Starter</span></th><th role="columnheader" scope="col"><span class="sr-only">Business</span></th><th role="columnheader" scope="col"><span class="sr-only">Enterprise</span></th></tr>
-      </thead>
-      <tbody role="rowgroup">
-        <tr role="row"><th role="rowheader" scope="row">Uživatelé</th><td role="cell" data-t="Starter">1</td><td role="cell" class="rec" data-t="Business">neomezeně</td><td role="cell" data-t="Enterprise">neomezeně</td></tr>
-        <tr role="row"><th role="rowheader" scope="row">SMS segmentů měsíčně</th><td role="cell" data-t="Starter">dokoupíte, 249&nbsp;Kč za 100</td><td role="cell" class="rec" data-t="Business">300</td><td role="cell" data-t="Enterprise">600</td></tr>
-        <tr role="row"><th role="rowheader" scope="row">Pobočky v&nbsp;ceně</th><td role="cell" data-t="Starter">1</td><td role="cell" class="rec" data-t="Business">1</td><td role="cell" data-t="Enterprise">2</td></tr>
-        <tr role="row"><th role="rowheader" scope="row">Další pobočka</th><td role="cell" class="no" data-t="Starter"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" class="rec" data-t="Business">490&nbsp;Kč/měs.</td><td role="cell" data-t="Enterprise">490&nbsp;Kč/měs.</td></tr>
-        <tr role="row"><th role="rowheader" scope="row">Sklady po pobočkách a&nbsp;přesuny mezi nimi</th><td role="cell" class="no" data-t="Starter"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" class="rec" data-t="Business">od dvou poboček</td><td role="cell" data-t="Enterprise">ano</td></tr>
-        <tr role="row"><th role="rowheader" scope="row">Přeprava DPD mezi pobočkami</th><td role="cell" class="no" data-t="Starter"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" class="rec" data-t="Business">na vyžádání, od dvou poboček</td><td role="cell" data-t="Enterprise">na vyžádání</td></tr>
-        <tr role="row"><th role="rowheader" scope="row">Týmový chat, odměny, přepínání PINem, pokročilá oprávnění</th><td role="cell" class="no" data-t="Starter"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" class="rec" data-t="Business">ano</td><td role="cell" data-t="Enterprise">ano</td></tr>
-        <tr role="row"><th role="rowheader" scope="row">Více IČO v&nbsp;jednom servisu</th><td role="cell" class="no" data-t="Starter"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" class="rec" data-t="Business">ano</td><td role="cell" data-t="Enterprise">ano</td></tr>
-        <tr role="row"><th role="rowheader" scope="row">Automatické PDF reporty statistik</th><td role="cell" class="no" data-t="Starter"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" class="rec" data-t="Business">ano</td><td role="cell" data-t="Enterprise">ano</td></tr>
-        <tr role="row"><th role="rowheader" scope="row">Účetní integrace (iDoklad, Fakturoid)</th><td role="cell" data-t="Starter">doplněk 199&nbsp;Kč/měs.</td><td role="cell" class="rec" data-t="Business">v&nbsp;ceně</td><td role="cell" data-t="Enterprise">v&nbsp;ceně</td></tr>
-        <tr role="row"><th role="rowheader" scope="row">Jobi Web: formulář, ceník na webu, rezervace s&nbsp;cenou</th><td role="cell" data-t="Starter">doplněk 199&nbsp;Kč/měs.</td><td role="cell" class="rec" data-t="Business">v&nbsp;ceně</td><td role="cell" data-t="Enterprise">v&nbsp;ceně</td></tr>
-        <tr role="row"><th role="rowheader" scope="row">API a&nbsp;webhooky</th><td role="cell" class="no" data-t="Starter"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" class="rec" data-t="Business">doplněk 490&nbsp;Kč/měs.</td><td role="cell" data-t="Enterprise">v&nbsp;ceně</td></tr>
-        <tr role="row"><th role="rowheader" scope="row">Souhrnné statistiky za několik samostatných servisů</th><td role="cell" class="no" data-t="Starter"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" class="rec no" data-t="Business"><span aria-hidden="true">–</span><span class="sr-only">není</span></td><td role="cell" data-t="Enterprise">ano</td></tr>
-        <tr role="row" class="all"><th role="rowheader" scope="row">Ve všech tarifech</th><td role="cell" colspan="3">Neomezené zakázky, reklamace a&nbsp;záruky&nbsp;· zákazníci, kalendář, vlastní stavy a&nbsp;povinná pole&nbsp;· fotodokumentace, podpisy, hodinová práce a&nbsp;zápůjčky&nbsp;· kontrolní seznamy&nbsp;· zákaznický portál, cenové nabídky a&nbsp;jejich schvalování&nbsp;· automatizace, <span class="nowrap">e-maily</span> a&nbsp;žádosti o&nbsp;recenze&nbsp;· dokumenty, editor šablon a&nbsp;JobiDocs&nbsp;· faktury včetně souhrnných a&nbsp;pokladna&nbsp;· sklad, inventury a&nbsp;objednávky dodavatelům&nbsp;· katalog zařízení a&nbsp;oprav&nbsp;· statistiky servisu&nbsp;· základní online rezervace&nbsp;· zákazníci v&nbsp;kontaktech telefonu&nbsp;· import a&nbsp;export dat</td></tr>
-      </tbody>
-    </table>
+    <details class="cmp" id="porovnani-tarifu"><summary><span>Porovnat tarify podrobně</span><span class="tog" aria-hidden="true"></span></summary>
+<!-- POROVNANI:START – generuje scripts/web/porovnani.ts, ručně neupravovat -->
+<div class="pt" id="porovnani">
+  <div class="pt-ovl">
+    <fieldset class="pt-filtr"><legend class="sr-only">Zobrazit</legend><div class="seg-toggle"><input type="radio" name="pt-filtr" id="pt-vse" value="vse" checked><label for="pt-vse">Všechny funkce</label><input type="radio" name="pt-filtr" id="pt-roz" value="rozdily"><label for="pt-roz">Jen rozdíly</label></div></fieldset>
+    <div class="pt-par" hidden><span class="mono">Porovnat</span><label><span class="sr-only">První tarif</span><select data-pt="a"><option value="starter" selected>Starter</option><option value="business">Business</option><option value="enterprise">Enterprise</option></select></label><span aria-hidden="true">×</span><label><span class="sr-only">Druhý tarif</span><select data-pt="b"><option value="starter">Starter</option><option value="business" selected>Business</option><option value="enterprise">Enterprise</option></select></label></div>
+    <ul class="pt-legenda" aria-label="Legenda"><li><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg></span>v&nbsp;ceně tarifu</li><li><span class="pt-dopl"><span class="pt-plus" aria-hidden="true">+</span></span>placený doplněk, cena měsíčně</li><li><span class="pt-ne" aria-hidden="true">–</span>není k&nbsp;dispozici</li></ul>
+  </div>
+  <table class="pt-tab">
+    <caption class="sr-only">Podrobné porovnání tarifů Starter, Business a&nbsp;Enterprise</caption>
+    <colgroup><col class="pt-col-f"><col data-tarif="starter"><col data-tarif="business"><col data-tarif="enterprise"></colgroup>
+    <thead><tr><th scope="col" class="pt-f"><span class="sr-only">Funkce</span></th><th scope="col" data-tarif="starter"><span class="pt-nazev">Starter</span><span class="pt-cena"><span class="per-m">590&nbsp;Kč<small> / měs.</small></span><span class="per-y">6&nbsp;018&nbsp;Kč<small> / rok</small></span></span><span class="pt-pro"><span class="per-m">Pro samostatné techniky</span><span class="per-y">501,50&nbsp;Kč měsíčně</span></span></th><th scope="col" data-tarif="business" class="pt-rec"><span class="pt-badge">Doporučujeme</span><span class="pt-nazev">Business</span><span class="pt-cena"><span class="per-m">1&nbsp;490&nbsp;Kč<small> / měs.</small></span><span class="per-y">15&nbsp;198&nbsp;Kč<small> / rok</small></span></span><span class="pt-pro"><span class="per-m">Pro servisní týmy</span><span class="per-y">1&nbsp;266,50&nbsp;Kč měsíčně</span></span></th><th scope="col" data-tarif="enterprise"><span class="pt-nazev">Enterprise</span><span class="pt-cena"><span class="per-m">2&nbsp;490&nbsp;Kč<small> / měs.</small></span><span class="per-y">25&nbsp;398&nbsp;Kč<small> / rok</small></span></span><span class="pt-pro"><span class="per-m">Pro servisní sítě a&nbsp;pokročilé integrace</span><span class="per-y">2&nbsp;116,50&nbsp;Kč měsíčně</span></span></th></tr></thead>
+    <tbody class="pt-sk" id="porovnani-zakazky" data-stejne>
+      <tr class="pt-sk-h"><th scope="colgroup" colspan="4">Zakázky a&nbsp;zákazníci</th></tr>
+      <tr data-stejne><th scope="row" class="pt-f"><span class="pt-fn">Neomezené zakázky, reklamace a&nbsp;záruky</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+      <tr data-stejne><th scope="row" class="pt-f"><span class="pt-fn">Zákazníci, kalendář, vlastní stavy a&nbsp;povinná pole</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+      <tr data-stejne><th scope="row" class="pt-f"><span class="pt-fn">Fotodokumentace, podpisy a&nbsp;hodinová práce</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+      <tr data-stejne><th scope="row" class="pt-f"><span class="pt-fn">Zápůjčky náhradních zařízení</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+      <tr data-stejne><th scope="row" class="pt-f"><span class="pt-fn">Kontrolní seznamy po opravě</span><span class="pt-hint">Technik před předáním projde šablonu podle typu zařízení, výsledek se tiskne do protokolu.</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+      <tr data-stejne><th scope="row" class="pt-f"><span class="pt-fn">Import a&nbsp;export dat</span><span class="pt-hint">Převod z&nbsp;jiného systému řešíme individuálně.</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+    </tbody>
+    <tbody class="pt-sk" id="porovnani-komunikace">
+      <tr class="pt-sk-h"><th scope="colgroup" colspan="4">Komunikace a&nbsp;automatizace</th></tr>
+      <tr data-stejne><th scope="row" class="pt-f"><span class="pt-fn">E-maily zákazníkům a&nbsp;automatizace podle stavů</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+      <tr data-stejne><th scope="row" class="pt-f"><span class="pt-fn">Žádosti o&nbsp;hodnocení po vydání zakázky</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+      <tr><th scope="row" class="pt-f"><span class="pt-fn">Obousměrné SMS zákazníkům</span><span class="pt-hint">Počítá se po segmentech (160 znaků bez diakritiky). SMS chodí jen zákazníkům se souhlasem. <a class="link" href="/napoveda/sms">Více<span class="sr-only"> o&nbsp;funkci Obousměrné SMS zákazníkům</span></a></span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;doplnek&quot;,&quot;nazev&quot;:&quot;100 SMS&quot;,&quot;cena&quot;:249,&quot;pozn&quot;:&quot;za 100 SMS&quot;}"><span class="pt-dopl"><span class="pt-plus" aria-hidden="true">+</span><span><span class="sr-only">placený doplněk 100&nbsp;SMS, </span><b>249&nbsp;Kč</b><span class="pt-mes">&nbsp;/&nbsp;měs.</span></span></span><small>za 100&nbsp;SMS</small></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;text&quot;,&quot;t&quot;:&quot;300&quot;,&quot;pozn&quot;:&quot;měsíčně v ceně&quot;,&quot;sr&quot;:&quot;300 SMS segmentů měsíčně v ceně&quot;}" class="pt-rec"><span class="pt-txt" aria-hidden="true">300</span><span class="sr-only">300&nbsp;SMS segmentů měsíčně v&nbsp;ceně</span><small aria-hidden="true">měsíčně v&nbsp;ceně</small></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;text&quot;,&quot;t&quot;:&quot;600&quot;,&quot;pozn&quot;:&quot;měsíčně v ceně&quot;,&quot;sr&quot;:&quot;600 SMS segmentů měsíčně v ceně&quot;}"><span class="pt-txt" aria-hidden="true">600</span><span class="sr-only">600&nbsp;SMS segmentů měsíčně v&nbsp;ceně</span><small aria-hidden="true">měsíčně v&nbsp;ceně</small></td></tr>
+      <tr><th scope="row" class="pt-f"><span class="pt-fn">Týmový chat s&nbsp;odkazy na zakázky</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ne&quot;}"><span class="pt-ne" aria-hidden="true">–</span><span class="sr-only">není k dispozici</span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+    </tbody>
+    <tbody class="pt-sk" id="porovnani-portal" data-stejne>
+      <tr class="pt-sk-h"><th scope="colgroup" colspan="4">Zákaznický portál a&nbsp;rezervace</th></tr>
+      <tr data-stejne><th scope="row" class="pt-f"><span class="pt-fn">Zákaznický portál</span><span class="pt-hint">Zákazník vidí stav a&nbsp;termín, schválí nabídku, zaplatí přes QR a&nbsp;podepíše převzetí. <a class="link" href="/napoveda/nabidka-a-portal">Více<span class="sr-only"> o&nbsp;funkci Zákaznický portál</span></a></span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+      <tr data-stejne><th scope="row" class="pt-f"><span class="pt-fn">Cenové nabídky ke schválení z&nbsp;telefonu</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+      <tr data-stejne><th scope="row" class="pt-f"><span class="pt-fn">Základní online rezervace termínu</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+    </tbody>
+    <tbody class="pt-sk" id="porovnani-web">
+      <tr class="pt-sk-h"><th scope="colgroup" colspan="4">Jobi Web</th></tr>
+      <tr><th scope="row" class="pt-f"><span class="pt-fn">Rezervace s&nbsp;výběrem opravy a&nbsp;ceny</span><span class="pt-hint">Hotové prvky pro web servisu, vložíte je kouskem kódu bez programování. <a class="link" href="/integrace#web">Více<span class="sr-only"> o&nbsp;funkci Rezervace s&nbsp;výběrem opravy a&nbsp;ceny</span></a></span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;doplnek&quot;,&quot;nazev&quot;:&quot;Jobi Web&quot;,&quot;cena&quot;:199}"><span class="pt-dopl"><span class="pt-plus" aria-hidden="true">+</span><span><span class="sr-only">placený doplněk jobi Web, </span><b>199&nbsp;Kč</b><span class="pt-mes">&nbsp;/&nbsp;měs.</span></span></span><small>Jobi Web</small></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+      <tr><th scope="row" class="pt-f"><span class="pt-fn">Formulář „Pošlete nám zařízení“</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;doplnek&quot;,&quot;nazev&quot;:&quot;Jobi Web&quot;,&quot;cena&quot;:199}"><span class="pt-dopl"><span class="pt-plus" aria-hidden="true">+</span><span><span class="sr-only">placený doplněk jobi Web, </span><b>199&nbsp;Kč</b><span class="pt-mes">&nbsp;/&nbsp;měs.</span></span></span><small>Jobi Web</small></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+      <tr><th scope="row" class="pt-f"><span class="pt-fn">Ceník oprav na webu načítaný z&nbsp;jobi</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;doplnek&quot;,&quot;nazev&quot;:&quot;Jobi Web&quot;,&quot;cena&quot;:199}"><span class="pt-dopl"><span class="pt-plus" aria-hidden="true">+</span><span><span class="sr-only">placený doplněk jobi Web, </span><b>199&nbsp;Kč</b><span class="pt-mes">&nbsp;/&nbsp;měs.</span></span></span><small>Jobi Web</small></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+    </tbody>
+    <tbody class="pt-sk" id="porovnani-finance">
+      <tr class="pt-sk-h"><th scope="colgroup" colspan="4">Fakturace a&nbsp;finance</th></tr>
+      <tr data-stejne><th scope="row" class="pt-f"><span class="pt-fn">Faktury s&nbsp;QR platbou, zálohové faktury a&nbsp;dobropisy</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+      <tr data-stejne><th scope="row" class="pt-f"><span class="pt-fn">Souhrnné faktury za období</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+      <tr data-stejne><th scope="row" class="pt-f"><span class="pt-fn">Pokladna</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+      <tr><th scope="row" class="pt-f"><span class="pt-fn">Více firem (IČO) v&nbsp;jednom servisu</span><span class="pt-hint">Doklady se vystaví za správnou firmu podle pravidel.</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ne&quot;}"><span class="pt-ne" aria-hidden="true">–</span><span class="sr-only">není k dispozici</span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+    </tbody>
+    <tbody class="pt-sk" id="porovnani-integrace">
+      <tr class="pt-sk-h"><th scope="colgroup" colspan="4">API a&nbsp;účetní integrace</th></tr>
+      <tr><th scope="row" class="pt-f"><span class="pt-fn">Export faktur do iDokladu a&nbsp;Fakturoidu</span><span class="pt-hint"><a class="link" href="/integrace#ucetnictvi">Více<span class="sr-only"> o&nbsp;funkci Export faktur do iDokladu a&nbsp;Fakturoidu</span></a></span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;doplnek&quot;,&quot;nazev&quot;:&quot;Účetní integrace&quot;,&quot;cena&quot;:199}"><span class="pt-dopl"><span class="pt-plus" aria-hidden="true">+</span><span><span class="sr-only">placený doplněk Účetní integrace, </span><b>199&nbsp;Kč</b><span class="pt-mes">&nbsp;/&nbsp;měs.</span></span></span><small>Účetní integrace</small></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+      <tr><th scope="row" class="pt-f"><span class="pt-fn">API a&nbsp;webhooky</span><span class="pt-hint">Pro e-shopy a&nbsp;vlastní systémy: ceník, sklad, objednávky a&nbsp;upozornění na změny. <a class="link" href="/integrace#api">Více<span class="sr-only"> o&nbsp;funkci API a&nbsp;webhooky</span></a></span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ne&quot;}"><span class="pt-ne" aria-hidden="true">–</span><span class="sr-only">není k dispozici</span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;doplnek&quot;,&quot;nazev&quot;:&quot;API a webhooky&quot;,&quot;cena&quot;:490}" class="pt-rec"><span class="pt-dopl"><span class="pt-plus" aria-hidden="true">+</span><span><span class="sr-only">placený doplněk API a&nbsp;webhooky, </span><b>490&nbsp;Kč</b><span class="pt-mes">&nbsp;/&nbsp;měs.</span></span></span><small>API a&nbsp;webhooky</small></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+    </tbody>
+    <tbody class="pt-sk" id="porovnani-sklad">
+      <tr class="pt-sk-h"><th scope="colgroup" colspan="4">Sklad a&nbsp;náhradní díly</th></tr>
+      <tr data-stejne><th scope="row" class="pt-f"><span class="pt-fn">Sklad, inventury a&nbsp;objednávky dodavatelům</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+      <tr data-stejne><th scope="row" class="pt-f"><span class="pt-fn">Katalog zařízení a&nbsp;oprav</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+      <tr><th scope="row" class="pt-f"><span class="pt-fn">Sklady po pobočkách a&nbsp;přesuny mezi nimi</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ne&quot;}"><span class="pt-ne" aria-hidden="true">–</span><span class="sr-only">není k dispozici</span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;,&quot;pozn&quot;:&quot;od 2 poboček&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span><small>od 2 poboček</small></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+    </tbody>
+    <tbody class="pt-sk" id="porovnani-tym">
+      <tr class="pt-sk-h"><th scope="colgroup" colspan="4">Zaměstnanci a&nbsp;pobočky</th></tr>
+      <tr><th scope="row" class="pt-f"><span class="pt-fn">Pokročilá oprávnění a&nbsp;přepínání PINem</span><span class="pt-hint">Každému členovi týmu nastavíte, co smí vidět a&nbsp;dělat. <a class="link" href="/napoveda/tym-a-pobocky">Více<span class="sr-only"> o&nbsp;funkci Pokročilá oprávnění a&nbsp;přepínání PINem</span></a></span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ne&quot;}"><span class="pt-ne" aria-hidden="true">–</span><span class="sr-only">není k dispozici</span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+      <tr><th scope="row" class="pt-f"><span class="pt-fn">Odměny týmu za opravy</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ne&quot;}"><span class="pt-ne" aria-hidden="true">–</span><span class="sr-only">není k dispozici</span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+      <tr><th scope="row" class="pt-f"><span class="pt-fn">Přeprava DPD mezi pobočkami</span><span class="pt-hint">Štítky a&nbsp;svoz kurýrem přímo ze zásilky mezi pobočkami. Zapínáme na vyžádání. <a class="link" href="/integrace#doprava">Více<span class="sr-only"> o&nbsp;funkci Přeprava DPD mezi pobočkami</span></a></span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ne&quot;}"><span class="pt-ne" aria-hidden="true">–</span><span class="sr-only">není k dispozici</span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;,&quot;pozn&quot;:&quot;na vyžádání, od 2 poboček&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span><small>na vyžádání, od 2 poboček</small></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;,&quot;pozn&quot;:&quot;na vyžádání&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span><small>na vyžádání</small></td></tr>
+    </tbody>
+    <tbody class="pt-sk" id="porovnani-dokumenty" data-stejne>
+      <tr class="pt-sk-h"><th scope="colgroup" colspan="4">Dokumenty a&nbsp;tisk</th></tr>
+      <tr data-stejne><th scope="row" class="pt-f"><span class="pt-fn">Zakázkové listy, protokoly a&nbsp;editor šablon</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+      <tr data-stejne><th scope="row" class="pt-f"><span class="pt-fn">JobiDocs</span><span class="pt-hint">Tisk dokumentů bez dialogu přímo na tiskárnu servisu. <a class="link" href="/napoveda/tisk-dokumentu">Více<span class="sr-only"> o&nbsp;funkci JobiDocs</span></a></span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+    </tbody>
+    <tbody class="pt-sk" id="porovnani-statistiky">
+      <tr class="pt-sk-h"><th scope="colgroup" colspan="4">Statistiky a&nbsp;reporting</th></tr>
+      <tr data-stejne><th scope="row" class="pt-f"><span class="pt-fn">Statistiky servisu</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+      <tr><th scope="row" class="pt-f"><span class="pt-fn">Automatické PDF reporty e-mailem</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ne&quot;}"><span class="pt-ne" aria-hidden="true">–</span><span class="sr-only">není k dispozici</span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ano&quot;}" class="pt-rec"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+      <tr><th scope="row" class="pt-f"><span class="pt-fn">Souhrnné statistiky za několik servisů</span><span class="pt-hint">Přehled napříč samostatnými servisy, například franšízou.</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ne&quot;}"><span class="pt-ne" aria-hidden="true">–</span><span class="sr-only">není k dispozici</span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;ne&quot;}" class="pt-rec"><span class="pt-ne" aria-hidden="true">–</span><span class="sr-only">není k dispozici</span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;ano&quot;}"><span class="pt-ano"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span class="sr-only">v ceně</span></span></td></tr>
+    </tbody>
+    <tbody class="pt-sk" id="porovnani-limity">
+      <tr class="pt-sk-h"><th scope="colgroup" colspan="4">Limity a&nbsp;placené doplňky</th></tr>
+      <tr><th scope="row" class="pt-f"><span class="pt-fn">Uživatelé</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;text&quot;,&quot;t&quot;:&quot;1&quot;}"><span class="pt-txt">1</span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;text&quot;,&quot;t&quot;:&quot;neomezeně&quot;}" class="pt-rec"><span class="pt-txt">neomezeně</span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;text&quot;,&quot;t&quot;:&quot;neomezeně&quot;}"><span class="pt-txt">neomezeně</span></td></tr>
+      <tr><th scope="row" class="pt-f"><span class="pt-fn">Pobočky v&nbsp;ceně</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;text&quot;,&quot;t&quot;:&quot;1&quot;}"><span class="pt-txt">1</span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;text&quot;,&quot;t&quot;:&quot;1&quot;}" class="pt-rec"><span class="pt-txt">1</span></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;text&quot;,&quot;t&quot;:&quot;2&quot;}"><span class="pt-txt">2</span></td></tr>
+      <tr><th scope="row" class="pt-f"><span class="pt-fn">Další pobočka</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ne&quot;}"><span class="pt-ne" aria-hidden="true">–</span><span class="sr-only">není k dispozici</span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;doplnek&quot;,&quot;nazev&quot;:&quot;Pobočka&quot;,&quot;cena&quot;:490}" class="pt-rec"><span class="pt-dopl"><span class="pt-plus" aria-hidden="true">+</span><span><span class="sr-only">placený doplněk Pobočka, </span><b>490&nbsp;Kč</b><span class="pt-mes">&nbsp;/&nbsp;měs.</span></span></span><small>Pobočka</small></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;doplnek&quot;,&quot;nazev&quot;:&quot;Pobočka&quot;,&quot;cena&quot;:490}"><span class="pt-dopl"><span class="pt-plus" aria-hidden="true">+</span><span><span class="sr-only">placený doplněk Pobočka, </span><b>490&nbsp;Kč</b><span class="pt-mes">&nbsp;/&nbsp;měs.</span></span></span><small>Pobočka</small></td></tr>
+      <tr><th scope="row" class="pt-f"><span class="pt-fn">SMS segmentů v&nbsp;ceně</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;ne&quot;}"><span class="pt-ne" aria-hidden="true">–</span><span class="sr-only">není k dispozici</span></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;text&quot;,&quot;t&quot;:&quot;300&quot;,&quot;pozn&quot;:&quot;měsíčně&quot;}" class="pt-rec"><span class="pt-txt">300</span><small>měsíčně</small></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;text&quot;,&quot;t&quot;:&quot;600&quot;,&quot;pozn&quot;:&quot;měsíčně&quot;}"><span class="pt-txt">600</span><small>měsíčně</small></td></tr>
+      <tr data-stejne><th scope="row" class="pt-f"><span class="pt-fn">Dokoupení 100&nbsp;SMS segmentů</span></th><td data-tarif="starter" data-v="{&quot;k&quot;:&quot;doplnek&quot;,&quot;nazev&quot;:&quot;100 SMS&quot;,&quot;cena&quot;:249}"><span class="pt-dopl"><span class="pt-plus" aria-hidden="true">+</span><span><span class="sr-only">placený doplněk 100&nbsp;SMS, </span><b>249&nbsp;Kč</b><span class="pt-mes">&nbsp;/&nbsp;měs.</span></span></span><small>100&nbsp;SMS</small></td><td data-tarif="business" data-v="{&quot;k&quot;:&quot;doplnek&quot;,&quot;nazev&quot;:&quot;100 SMS&quot;,&quot;cena&quot;:249}" class="pt-rec"><span class="pt-dopl"><span class="pt-plus" aria-hidden="true">+</span><span><span class="sr-only">placený doplněk 100&nbsp;SMS, </span><b>249&nbsp;Kč</b><span class="pt-mes">&nbsp;/&nbsp;měs.</span></span></span><small>100&nbsp;SMS</small></td><td data-tarif="enterprise" data-v="{&quot;k&quot;:&quot;doplnek&quot;,&quot;nazev&quot;:&quot;100 SMS&quot;,&quot;cena&quot;:249}"><span class="pt-dopl"><span class="pt-plus" aria-hidden="true">+</span><span><span class="sr-only">placený doplněk 100&nbsp;SMS, </span><b>249&nbsp;Kč</b><span class="pt-mes">&nbsp;/&nbsp;měs.</span></span></span><small>100&nbsp;SMS</small></td></tr>
+    </tbody>
+  </table>
+  <p class="pt-pozn">Zkušební období 30&nbsp;dní zahrnuje všechny funkce kromě SMS a&nbsp;souhrnných statistik za několik servisů. Ceny jsou konečné, nejsme plátci DPH. Roční sleva 15&nbsp;% platí i&nbsp;pro doplňky.</p>
+</div>
+<!-- POROVNANI:END -->
     </details>
 
     <dl class="grid terms">
-      <div><dt>Zkušební období</dt><dd>Trvá 30&nbsp;dní od založení servisu v&nbsp;Jobi a&nbsp;nepotřebujete k&nbsp;němu platební kartu. Vyzkoušíte v&nbsp;něm i&nbsp;Jobi Web, účetní integrace a&nbsp;API, nejsou v&nbsp;něm jen SMS a&nbsp;souhrnné statistiky za několik servisů. Po 30&nbsp;dnech se aplikace uzamkne a&nbsp;odemkne se, jakmile vám po výběru tarifu vystavíme fakturu. Platba se sama nespustí a&nbsp;data zůstávají uložená.</dd></div>
+      <div><dt>Zkušební období</dt><dd>Trvá 30&nbsp;dní od založení servisu v&nbsp;jobi a&nbsp;nepotřebujete k&nbsp;němu platební kartu. Vyzkoušíte v&nbsp;něm i&nbsp;jobi Web, účetní integrace a&nbsp;API, nejsou v&nbsp;něm jen SMS a&nbsp;souhrnné statistiky za několik servisů. Po 30&nbsp;dnech se aplikace uzamkne a&nbsp;odemkne se, jakmile vám po výběru tarifu vystavíme fakturu. Platba se sama nespustí a&nbsp;data zůstávají uložená.</dd></div>
       <div><dt>Platba</dt><dd>Fakturu s&nbsp;QR platbou dostanete <span class="nowrap">e-mailem</span>, splatnost je 14&nbsp;dní. Při měsíční platbě ji vystavujeme na každý měsíc, při roční jednou na 12&nbsp;měsíců. Roční sleva platí i&nbsp;pro doplňky.</dd></div>
       <div><dt>Úpravy na míru</dt><dd>Nejsou součástí tarifů. Rozsah, termín a&nbsp;cenu domlouváme u&nbsp;každé úpravy zvlášť.</dd></div>
     </dl>
@@ -424,7 +491,7 @@
 <section class="sec" id="doplnky" aria-labelledby="doplnky-h">
   <div class="wrap">
     <div class="grid head">
-      <h2 id="doplnky-h">Rozšiřte si Jobi podle potřeby</h2>
+      <h2 id="doplnky-h">Rozšiřte si jobi podle potřeby</h2>
       <p class="lead">Doplněk platíte jen k&nbsp;tarifu, který ho nemá v&nbsp;ceně. Přejdete-li na tarif, který ho obsahuje, přestane se účtovat.</p>
     </div>
 
@@ -445,40 +512,79 @@
     <dl class="grid terms">
       <div><dt>Jobi Web</dt><dd>Hotové formuláře, ceník a&nbsp;rezervace pro vlastní web servisu: formulář pro zaslání zařízení do servisu, automaticky aktualizovaný ceník oprav a&nbsp;rezervace s&nbsp;výběrem konkrétní opravy a&nbsp;ceny. Na web je vložíte kouskem kódu, bez programování.</dd></div>
       <div><dt>API a&nbsp;webhooky</dt><dd>Pro vlastní integrace s&nbsp;e-shopy, externími systémy a&nbsp;individuálně vyvíjenými řešeními: API tokeny, čtení a&nbsp;zápis ceníku a&nbsp;skladu, objednávky z&nbsp;webu a&nbsp;webhooky, které vás upozorní na změnu.</dd></div>
-      <div><dt>Účetní integrace</dt><dd>Faktury z&nbsp;Jobi pošlete do iDokladu nebo Fakturoidu bez ručního přepisování.</dd></div>
+      <div><dt>Účetní integrace</dt><dd>Faktury z&nbsp;jobi pošlete do iDokladu nebo Fakturoidu bez ručního přepisování.</dd></div>
     </dl>
 
     <form class="calc" id="kalkulacka" aria-labelledby="kalkulacka-h" onsubmit="return false">
-      <h3 id="kalkulacka-h">Kalkulačka předplatného</h3>
+      <div class="calc-head">
+        <div>
+          <p class="mono calc-kicker">Kalkulačka předplatného</p>
+          <h3 id="kalkulacka-h">Sestavte si jobi pro svůj servis</h3>
+          <p class="calc-sub">Vyberte tarif a&nbsp;doplňky. Cena i&nbsp;limity se přepočítají hned.</p>
+        </div>
+        <fieldset class="calc-obdobi">
+          <legend class="sr-only">Platba</legend>
+          <div class="seg-toggle">
+            <input type="radio" name="k-obdobi" id="k-m" value="mesicne" checked><label for="k-m">Měsíčně</label>
+            <input type="radio" name="k-obdobi" id="k-y" value="rocne"><label for="k-y">Ročně −15&nbsp;%</label>
+          </div>
+        </fieldset>
+      </div>
       <div class="calc-grid">
         <div class="calc-in">
-          <fieldset>
-            <legend class="mono">Tarif</legend>
-            <div class="seg-toggle">
-              <input type="radio" name="k-tarif" id="k-starter" value="starter" checked><label for="k-starter">Starter</label>
-              <input type="radio" name="k-tarif" id="k-business" value="business"><label for="k-business">Business</label>
-              <input type="radio" name="k-tarif" id="k-enterprise" value="enterprise"><label for="k-enterprise">Enterprise</label>
+          <fieldset class="calc-sk">
+            <legend><span class="calc-n" aria-hidden="true">1</span>Tarif</legend>
+            <div class="calc-tarify">
+              <label class="calc-tarif"><input type="radio" name="k-tarif" value="starter" checked><span class="ct-mark" aria-hidden="true"></span><span class="ct-nazev">Starter</span><span class="ct-pro" data-pro></span><span class="ct-cena" data-cena></span></label>
+              <label class="calc-tarif"><input type="radio" name="k-tarif" value="business"><span class="ct-mark" aria-hidden="true"></span><span class="ct-nazev">Business <span class="ct-rec">Doporučujeme</span></span><span class="ct-pro" data-pro></span><span class="ct-cena" data-cena></span></label>
+              <label class="calc-tarif"><input type="radio" name="k-tarif" value="enterprise"><span class="ct-mark" aria-hidden="true"></span><span class="ct-nazev">Enterprise</span><span class="ct-pro" data-pro></span><span class="ct-cena" data-cena></span></label>
             </div>
           </fieldset>
-          <fieldset>
-            <legend class="mono">Doplňky</legend>
-            <label class="calc-check"><input type="checkbox" name="k-doplnek" value="web"> Jobi Web <span class="calc-state" data-stav></span></label>
-            <label class="calc-check"><input type="checkbox" name="k-doplnek" value="ucetni"> Účetní integrace <span class="calc-state" data-stav></span></label>
-            <label class="calc-check"><input type="checkbox" name="k-doplnek" value="api"> API a&nbsp;webhooky <span class="calc-state" data-stav></span></label>
-          </fieldset>
-          <div class="calc-nums">
-            <label>Další pobočky <input type="number" name="k-pobocky" min="0" max="50" value="0" inputmode="numeric"></label>
-            <label>Balíčky 100&nbsp;SMS <input type="number" name="k-sms" min="0" max="20" value="0" inputmode="numeric"></label>
-          </div>
-          <fieldset>
-            <legend class="mono">Platba</legend>
-            <div class="seg-toggle">
-              <input type="radio" name="k-obdobi" id="k-m" value="mesicne" checked><label for="k-m">Měsíčně</label>
-              <input type="radio" name="k-obdobi" id="k-y" value="rocne"><label for="k-y">Ročně −15&nbsp;%</label>
+          <fieldset class="calc-sk">
+            <legend><span class="calc-n" aria-hidden="true">2</span>Doplňky</legend>
+            <div class="calc-dopl">
+              <label class="calc-dop"><input type="checkbox" name="k-doplnek" value="web" aria-describedby="kd-web"><span class="cd-box" aria-hidden="true"></span><span class="cd-txt"><span class="cd-nazev">Jobi Web</span><span class="cd-popis">Formulář pro zaslání zařízení, ceník oprav a&nbsp;rezervace na vašem webu.</span><span class="cd-stav" id="kd-web" data-stav></span></span><span class="cd-cena" data-cena></span></label>
+              <label class="calc-dop"><input type="checkbox" name="k-doplnek" value="ucetni" aria-describedby="kd-ucetni"><span class="cd-box" aria-hidden="true"></span><span class="cd-txt"><span class="cd-nazev">Účetní integrace</span><span class="cd-popis">Faktury z&nbsp;jobi rovnou do iDokladu nebo Fakturoidu.</span><span class="cd-stav" id="kd-ucetni" data-stav></span></span><span class="cd-cena" data-cena></span></label>
+              <label class="calc-dop"><input type="checkbox" name="k-doplnek" value="api" aria-describedby="kd-api"><span class="cd-box" aria-hidden="true"></span><span class="cd-txt"><span class="cd-nazev">API a&nbsp;webhooky</span><span class="cd-popis">API tokeny, ceník a&nbsp;sklad pro e-shop a&nbsp;vlastní integrace.</span><span class="cd-stav" id="kd-api" data-stav></span></span><span class="cd-cena" data-cena></span></label>
             </div>
           </fieldset>
+          <fieldset class="calc-sk">
+            <legend><span class="calc-n" aria-hidden="true">3</span>Pobočky a&nbsp;SMS</legend>
+            <div class="calc-poc">
+              <div class="calc-pocet" data-pocet="k-pobocky">
+                <div class="cp-txt"><label for="k-pobocky" class="cp-nazev">Další pobočky</label><span class="cp-pozn" id="kp-pobocky" data-pozn></span></div>
+                <div class="cp-ctl">
+                  <button type="button" class="cp-btn" data-krok="-1" aria-label="Ubrat pobočku">−</button>
+                  <input type="number" id="k-pobocky" name="k-pobocky" min="0" max="50" value="0" inputmode="numeric" aria-describedby="kp-pobocky">
+                  <button type="button" class="cp-btn" data-krok="1" aria-label="Přidat pobočku">+</button>
+                </div>
+              </div>
+              <div class="calc-pocet" data-pocet="k-sms">
+                <div class="cp-txt"><label for="k-sms" class="cp-nazev">Balíčky 100&nbsp;SMS</label><span class="cp-pozn" id="kp-sms" data-pozn></span></div>
+                <div class="cp-ctl">
+                  <button type="button" class="cp-btn" data-krok="-1" aria-label="Ubrat balíček SMS">−</button>
+                  <input type="number" id="k-sms" name="k-sms" min="0" max="20" value="0" inputmode="numeric" aria-describedby="kp-sms">
+                  <button type="button" class="cp-btn" data-krok="1" aria-label="Přidat balíček SMS">+</button>
+                </div>
+              </div>
+            </div>
+          </fieldset>
+          <a class="calc-lista" href="#kalkulacka-souhrn" data-lista><span>Celkem</span> <b data-lista-cena></b></a>
         </div>
-        <output class="calc-out" data-vystup aria-live="polite"></output>
+        <aside class="calc-out" id="kalkulacka-souhrn" aria-labelledby="kalkulacka-souhrn-h">
+          <p class="mono" id="kalkulacka-souhrn-h">Souhrn objednávky</p>
+          <ul class="calc-items" data-polozky></ul>
+          <div class="calc-total">
+            <p class="calc-suma" data-suma></p>
+            <p class="calc-mes" data-mes></p>
+            <p class="calc-uspora" data-uspora></p>
+          </div>
+          <dl class="calc-limity" data-limity></dl>
+          <p class="calc-tip" data-tip hidden></p>
+          <a class="btn btn-primary calc-cta" href="/servis/?registrace=1">Vyzkoušet na 30&nbsp;dní zdarma</a>
+          <p class="calc-pata">Bez platební karty, platba se sama nespustí. Ceny jsou konečné, nejsme plátci DPH.</p>
+          <p class="sr-only" aria-live="polite" data-hlaseni></p>
+        </aside>
       </div>
     </form>
   </div>
@@ -534,7 +640,7 @@
       </details>
       <details>
         <summary><span>Funguje jobi pro více poboček a&nbsp;více firem?</span><span class="tog" aria-hidden="true"></span></summary>
-        <p>Ano. Další pobočky přidáte od tarifu Business: ten má v&nbsp;ceně jednu pobočku, Enterprise dvě a&nbsp;každá další stojí 490&nbsp;Kč měsíčně. Členům týmu vyberete pobočky, ke kterým mají přístup. Více firem (IČO) můžete mít v&nbsp;jednom servisu v&nbsp;každém tarifu a&nbsp;doklady se vystavují za tu správnou.</p>
+        <p>Ano. Další pobočky přidáte od tarifu Business: ten má v&nbsp;ceně jednu pobočku, Enterprise dvě a&nbsp;každá další stojí 490&nbsp;Kč měsíčně. Členům týmu vyberete pobočky, ke kterým mají přístup. Od tarifu Business můžete mít v&nbsp;jednom servisu i&nbsp;více firem (IČO) a&nbsp;doklady se vystavují za tu správnou.</p>
       </details>
       <details>
         <summary><span>Dá se jobi upravit podle našeho servisu?</span><span class="tog" aria-hidden="true"></span></summary>

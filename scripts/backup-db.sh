@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Ruční záloha databáze Supabase – stejná sada souborů, jakou dělá denní
 # workflow .github/workflows/backup-db.yml. Hodí se před migrací nebo když
-# chceš mít kopii u sebe, ne jen v artefaktu GitHubu.
+# chceš mít kopii u sebe, ne jen v R2 (scripts/zaloha-db-r2.sh).
 #
 # Použití:
 #   1. Nastav SUPABASE_DB_URL (connection string s heslem), např.:
@@ -12,7 +12,7 @@
 # Zálohy se uloží do backup/ (ta složka je v .gitignore).
 #
 # Soubory ze Storage tu nejsou (jen jejich seznam) – ty zálohuje
-# scripts/backup-storage.sh do Cloudflare R2 (docs/ZALOHY_DATABAZE.md, kap. 7).
+# scripts/backup-storage.sh do Cloudflare R2 (jobi-interni:docs/ZALOHY_DATABAZE.md, kap. 7).
 
 set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -22,7 +22,7 @@ cd "$PROJECT_ROOT"
 if [ -z "${SUPABASE_DB_URL:-}" ]; then
   echo "Chybí SUPABASE_DB_URL. Nastav connection string, např.:"
   echo '  export SUPABASE_DB_URL="postgresql://postgres.[REF]:[PASSWORD]@...pooler.supabase.com:5432/postgres"'
-  echo "Viz docs/ZALOHY_DATABAZE.md"
+  echo "Viz jobi-interni:docs/ZALOHY_DATABAZE.md"
   exit 1
 fi
 
@@ -38,7 +38,7 @@ echo "Data..."
 supabase db dump --db-url "$SUPABASE_DB_URL" -f "$BACKUP_DIR/data.sql" --use-copy --data-only
 
 # Co dump nebere a bez čeho servis po obnově nefunguje. Podrobnosti proč
-# jsou v docs/OBNOVA_ZE_ZALOHY.md.
+# jsou v jobi-interni:docs/OBNOVA_ZE_ZALOHY.md.
 echo "Seznam souborů ve Storage (samotné soubory v záloze nejsou)..."
 psql "$SUPABASE_DB_URL" -At -F ',' -c \
   "select bucket_id, name, coalesce((metadata->>'size')::bigint, 0), created_at from storage.objects order by bucket_id, name" \

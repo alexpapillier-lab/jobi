@@ -6,9 +6,11 @@
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { SMS_MAX_BODY_LENGTH, dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, segmentu, textProSms, vazbaProOdeslani, identifikovanaSms, jePrvniZprava, nazevServisuProSms, HLASKA_ODHLASENO, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
+import { SMS_MAX_BODY_LENGTH, dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, vazbaProOdeslani, rozborSms, hlaskaPrilisDlouha, jePrvniZprava, nazevServisuProSms, HLASKA_ODHLASENO, hlaskaPredvolby, povolenaPredvolba, predvolbySms, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
 import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
 import { zapisChybu } from "../_shared/chyby.ts";
+import { urlDorucenek } from "../_shared/smsDorucenky.ts";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -40,8 +42,8 @@ serve(async (req) => {
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const anonKey = verejnyKlic()!;
+    const serviceKey = tajnyKlic()!;
     const token = authHeader.replace(/^Bearer\s+/i, "").trim();
 
     const userClient = createClient(supabaseUrl, anonKey, {
@@ -106,6 +108,28 @@ serve(async (req) => {
 
     const svc = createClient(supabaseUrl, serviceKey);
 
+    // Jen povolené předvolby (výchozí +420 a +421) – nález S7.
+    const predvolby = await predvolbySms(svc as unknown as SmsRpc, serviceId);
+    if (!povolenaPredvolba(to, predvolby)) {
+      return new Response(
+        JSON.stringify({ error: hlaskaPredvolby(predvolby), code: "predvolba" }),
+        { status: 400, headers: jsonHeaders },
+      );
+    }
+
+    // Ukázková zakázka z Prvních kroků: SMS se k ní nikdy neposílá (ani na
+    // ručně zadané číslo). Databáze to hlídá i u konverzace, tady se to ale
+    // zastaví dřív, než se rezervuje kvóta nebo cokoli odejde.
+    if (ticketId) {
+      const { data: ukazka } = await svc.from("tickets").select("id").eq("id", ticketId).eq("ukazka", true).maybeSingle();
+      if (ukazka) {
+        return new Response(
+          JSON.stringify({ error: "Ukázková zakázka – SMS se k ní neposílají.", code: "ukazka" }),
+          { status: 409, headers: jsonHeaders }
+        );
+      }
+    }
+
     // Nárok na modul SMS. Kontrola členství výš nestačí – schování modulu
     // v UI obejde každý, kdo si otevře vývojářské nástroje a zavolá tuhle
     // funkci přímo. Placený modul se proto ověřuje tady, na serveru.
@@ -157,8 +181,41 @@ serve(async (req) => {
       nazevServisuProSms(svc, serviceId),
       jePrvniZprava(svc, serviceId, to),
     ]);
-    const textProOdeslani = identifikovanaSms(textProSms(messageBody), nazevServisu, prvniZprava);
-    const potreba = segmentu(textProOdeslani);
+    const rozbor = rozborSms(messageBody, nazevServisu, prvniZprava);
+    if (rozbor.prilisDlouha) {
+      // Nezkracuje se – obsluha musí text upravit sama.
+      return new Response(
+        JSON.stringify({ error: hlaskaPrilisDlouha(rozbor), code: "prilis_dlouha", znaku: rozbor.znaku, segmentu: rozbor.segmentu }),
+        { status: 400, headers: jsonHeaders },
+      );
+    }
+
+    // Komunikační preference zákazníka (sms_souhlasy). Ruční zpráva z chatu
+    // je servisní a potřebuje výslovný souhlas; bez něj (nebo po odvolání,
+    // ne po STOP) jen přímá odpověď na zprávu, kterou zákazník sám poslal
+    // za posledních 24 h. Chyba ověření = neposílat.
+    const { data: smi, error: smiErr } = await svc.rpc("sms_smi_poslat", {
+      p_service: serviceId, p_telefon: to, p_ucel: "servisni", p_odpoved: true,
+    });
+    if (smiErr || !smi) {
+      await zapisChybu(svc, "sms-send", "souhlas", "Komunikační preference se nepodařilo ověřit.", { serviceId, userId: userRes.user.id, detail: { kod: smiErr?.code } });
+      return new Response(JSON.stringify({ error: "Zprávu teď nejde odeslat: nepodařilo se ověřit souhlas zákazníka. Zkuste to prosím za chvíli." }), { status: 503, headers: jsonHeaders });
+    }
+    if ((smi as { smi?: boolean }).smi !== true) {
+      const duvod = (smi as { duvod?: string }).duvod === "bez_souhlasu" ? "bez_souhlasu" : "odvolano";
+      return new Response(
+        JSON.stringify({
+          error: duvod === "bez_souhlasu"
+            ? "Zákazník nemá zaznamenaný souhlas se servisními SMS. Zaznamenejte ho (příjem zakázky, karta zákazníka) nebo odpovídejte jen na jeho vlastní zprávu do 24 h."
+            : "Zákazník servisní SMS odvolal. Zprávu lze poslat jen jako odpověď na jeho vlastní zprávu (do 24 h), po STOP vůbec.",
+          code: duvod,
+        }),
+        { status: 409, headers: jsonHeaders },
+      );
+    }
+
+    const textProOdeslani = rozbor.text;
+    const potreba = rozbor.segmentu;
     const klicKlienta = typeof body?.idempotency_key === "string" && /^[A-Za-z0-9_-]{8,100}$/.test(body.idempotency_key)
       ? body.idempotency_key
       : null;
@@ -170,6 +227,14 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({ error: "Zprávu teď nejde odeslat: nepodařilo se ověřit balíček SMS. Zkuste to prosím za chvíli." }),
         { status: 503, headers: jsonHeaders },
+      );
+    }
+    if (rezervace.vysledek === "pojistka") {
+      // Vypínač nebo strop platformy (Owner → Provoz → Pojistky). Zastavení je
+      // zapsané v pojistky_udalosti a hlídá ho alerts-check.
+      return new Response(
+        JSON.stringify({ error: rezervace.zprava, code: "pojistka", duvod: rezervace.duvod }),
+        { status: 429, headers: jsonHeaders },
       );
     }
     if (rezervace.vysledek === "bez_naroku") {
@@ -259,7 +324,9 @@ serve(async (req) => {
       conversationId = newConv.id;
     }
 
-    const odeslani = await odesliPresTwilio({ accountSid, authToken, from: phoneRow.twilio_number, to, body: textProOdeslani });
+    // Doručenky: Twilio bude hlásit sent / delivered / undelivered do sms-status.
+    const statusCallback = urlDorucenek({ zUrl: Deno.env.get("TWILIO_STATUS_CALLBACK_URL"), supabaseUrl });
+    const odeslani = await odesliPresTwilio({ accountSid, authToken, from: phoneRow.twilio_number, to, body: textProOdeslani, statusCallback });
 
     if (odeslani.vysledek === "nejiste") {
       // Zpráva mohla odejít: kvóta zůstává započítaná a stejný klíč ji znovu nepošle.
@@ -320,7 +387,8 @@ serve(async (req) => {
         status: odeslani.status,
         sms_rezervace_id: rezervaceId,
       })
-      .select("id")
+      // status: doručenka mohla přijít dřív než zápis (trigger ji převezme).
+      .select("id, status")
       .single();
 
     if (msgErr) {
@@ -340,12 +408,13 @@ serve(async (req) => {
         message_id: msgRow.id,
         conversation_id: conversationId,
         twilio_sid: twilioSid,
+        status: msgRow.status ?? odeslani.status,
       }),
       { status: 200, headers: jsonHeaders }
     );
   } catch (e) {
     await zapisChybu(
-      createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!),
+      createClient(Deno.env.get("SUPABASE_URL")!, tajnyKlic()!),
       "sms-send", "vyjimka", "Neočekávaná chyba při odesílání SMS.",
       { detail: { kod: e instanceof Error ? e.name : undefined } },
     );

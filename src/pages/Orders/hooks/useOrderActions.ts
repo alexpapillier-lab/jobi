@@ -3,6 +3,7 @@ import { supabase, supabaseUrl, supabaseFetch, resetTauriFetchState } from "../.
 import { devLog, devWarn } from "../../../lib/devLog";
 import { ulozNaPozdeji, jeTrvalaChyba } from "../../../lib/frontaZapisu";
 import { normalizePhone } from "../../../lib/phone";
+import { normalizeE164 } from "../../../../supabase/functions/_shared/sms";
 import { showToast } from "../../../components/Toast";
 import { addWatermarkToImageBlob } from "../../../lib/diagnosticPhotoWatermark";
 import { uploadDiagnosticPhoto } from "../../../lib/diagnosticPhotosStorage";
@@ -10,6 +11,7 @@ import { mapSupabaseTicketToTicketEx, type TicketEx } from "../../Orders";
 import { zkratkaZConfigu } from "../../../lib/servisy";
 import { SLOUPCE_DETAILU } from "../../../lib/sloupceZakazky";
 import { jeNasZapis, konfliktniPole, zmenenaPole, zmenilaSeVerze, type PoleZakazky } from "../../../lib/editaceZamek";
+import { dokladSouhlasu, souhlasyKZapisu } from "../../../lib/souhlasyPriPrijmu";
 
 // Helper: load service settings for code generation
 async function loadServiceSettingsForCode(
@@ -433,6 +435,8 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
           device_condition: (dev.deviceCondition || "").trim() || null,
           device_accessories: (dev.deviceAccessories || "").trim() || null,
           device_note: (dev.deviceNote || "").trim() || null,
+          device_type: dev.deviceType || null,
+          device_fields: dev.deviceType ? (dev.deviceFields ?? {}) : {},
           // Záruka z příjmu. Podklad záruky se ukládá jen u záruční opravy.
           // Find My se ručně nezadává (nedá se ověřit), proto null = neuvedeno.
           warranty_claim: !!dev.warrantyClaim,
@@ -499,6 +503,26 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
         createdTickets.push(ticket);
         setCloudTickets((prev) => [ticket, ...prev]);
         setStatusById((prev) => ({ ...prev, [ticket.id]: statusKey }));
+      }
+
+      // Souhlasy se SMS zaškrtnuté při příjmu → evidence (doklad = první zakázka).
+      const souhlasy = souhlasyKZapisu(newDraft.smsSouhlasy);
+      const telefonSouhlasu = newDraft.customerPhone.trim() ? normalizeE164(newDraft.customerPhone) : null;
+      if (souhlasy.length > 0 && telefonSouhlasu && createdTickets[0]?.id && supabase && activeServiceId) {
+        let chyb = 0;
+        for (const [druh, zneni] of souhlasy) {
+          const { error: souhlasErr } = await (supabase as any).rpc("sms_souhlas_zapis", {
+            p_service: activeServiceId,
+            p_telefon: telefonSouhlasu,
+            p_druh: druh,
+            p_udelen: true,
+            p_zpusob: "prijem_zakazky",
+            p_zneni: zneni,
+            p_doklad: dokladSouhlasu(druh, zneni, createdTickets[0].id),
+          });
+          if (souhlasErr) chyb += 1;
+        }
+        if (chyb > 0) showToast("Souhlasy se SMS se nepodařilo uložit – zaznamenejte je prosím v SMS panelu zakázky.", "error");
       }
 
       onSuccess(createdTickets);
@@ -748,6 +772,13 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
         discount_value: updated.discountValue ?? null,
         expected_completion_at: (editedTicket as any).expectedCompletionAt !== undefined ? (editedTicket as any).expectedCompletionAt : (detailedTicket as any).expected_completion_at ?? null,
       };
+      // Typ a pole jen při jejich úpravě: databáze hodnoty ověřuje proti
+      // nastavení a nezměněné pole staré zakázky tak nikdy neodmítne.
+      if (editedTicket.deviceType !== undefined || editedTicket.deviceFields !== undefined) {
+        const typ = editedTicket.deviceType !== undefined ? editedTicket.deviceType : (detailedTicket.deviceType ?? null);
+        payload.device_type = typ || null;
+        payload.device_fields = editedTicket.deviceFields ?? detailedTicket.deviceFields ?? {};
+      }
       /* Záruku na opravu doplňuje databáze při vydání. Posílá se jen ruční
          přepis z úprav: hodnota v paměti může být starší než ta, kterou
          trigger zapsal při přepnutí stavu, a přepsala by ji. */

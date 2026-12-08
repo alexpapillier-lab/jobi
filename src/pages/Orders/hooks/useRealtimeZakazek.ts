@@ -46,6 +46,8 @@ type Vstup = {
   ticketsLoading: boolean;
   /** Co je v otevřeném detailu rozepsané a neuložené (dirty flags). */
   rozepsaneVDetailu: () => RozepsaneVDetailu;
+  /** Po každé změně zakázek (událost i dotažení po výpadku) – serverový seznam se načte znovu. */
+  poZmene?: () => void;
 };
 
 /** Rozepsaná diagnostika otevřené zakázky – ta se při sloučení s databází drží. */
@@ -95,7 +97,9 @@ export function promitniRadek(prev: TicketEx[], radek: any, evidence: EvidenceZa
   });
 }
 
-export function useRealtimeZakazek({ activeServiceId, isEditing, detailId, setCloudTickets, evidenceZapisu, cloudTicketsRef, ticketsLoading, rozepsaneVDetailu }: Vstup) {
+export function useRealtimeZakazek({ activeServiceId, isEditing, detailId, setCloudTickets, evidenceZapisu, cloudTicketsRef, ticketsLoading, rozepsaneVDetailu, poZmene }: Vstup) {
+  const poZmeneRef = useRef(poZmene);
+  poZmeneRef.current = poZmene;
   /* Detail a režim úprav se čtou přes ref: dřív byly v závislostech efektu
      a každé otevření detailu odběr zrušilo a přihlásilo znovu – zbytečně,
      a po dobu přihlašování mohla událost utéct. */
@@ -145,6 +149,7 @@ export function useRealtimeZakazek({ activeServiceId, isEditing, detailId, setCl
         const deletedId = (payload.old as any)?.id || (payload.new as any)?.id;
         if (deletedId) setCloudTickets((prev) => prev.filter((t) => t.id !== deletedId));
       }
+      poZmeneRef.current?.();
     };
 
     /* Dotažení zmeškaných změn: jen řádky změněné od poslední známé změny,
@@ -178,6 +183,7 @@ export function useRealtimeZakazek({ activeServiceId, isEditing, detailId, setCl
           for (let i = zmenene.length - 1; i >= 0; i--) dalsi = promitniRadek(dalsi, zmenene[i], evidenceRef.current(), detail());
           return dalsi;
         });
+        poZmeneRef.current?.();
       } finally {
         dotahuje = false;
       }

@@ -104,5 +104,5 @@ Buď jedno, nebo druhé – pokud má web tisknout, je správná cesta varianta 
 4. Nasadit na Cloudflare Pages – marketingový web tam už běží.
 5. **Ověřit RLS z pohledu prohlížeče.** Anon klíč bude veřejný stejně jako
    v desktopu, takže bezpečnost stojí a padá na RLS. Ta je po opravě
-   z `docs/AUDIT_2026-09.md` v pořádku, ale před spuštěním webu to chce
+   z `jobi-interni:docs/AUDIT_2026-09.md` v pořádku, ale před spuštěním webu to chce
    projít znovu.

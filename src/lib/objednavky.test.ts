@@ -177,7 +177,7 @@ describe("povoleneZmeny podle stavu objednávky", () => {
 
   it("převedená: jen sledovací čísla, poznámka a data; zrušit ani změnit stav nejde", () => {
     expect(povoleneZmeny("prevedeno", p)).toEqual({ hodnoty: { sledovaci_cisla: [], poznamka: "p" } });
-    expect(povoleneZmeny("prevedeno", { ...p, stav: "zrusena" }).chyba).toMatch(/zrušte ji v Jobi/);
+    expect(povoleneZmeny("prevedeno", { ...p, stav: "zrusena" }).chyba).toMatch(/zrušte ji v jobi/);
     expect(povoleneZmeny("prevedeno", { ...p, stav: "na_ceste" }).chyba).toMatch(/řídí zakázkou/);
   });
 

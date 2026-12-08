@@ -23,6 +23,14 @@ export const STARE_PO_MS = 5_000;
  */
 export const POJISTKA_MS = 5 * 60_000;
 
+/**
+ * Pojistka pro člena omezeného na pobočky. Když kolega přesune zakázku do
+ * pobočky, kterou omezený nevidí, realtime mu (kvůli RLS) nepošle nic –
+ * zakázka by mu v kalendáři visela. Načítají se jen aktivní položky jeho
+ * poboček, takže častější pojistka je levná.
+ */
+export const POJISTKA_OMEZENY_MS = 60_000;
+
 export type StavObnovy = {
   /** Kalendář je vidět: je to aktivní stránka a okno je v popředí. */
   videt: boolean;
@@ -34,10 +42,12 @@ export type StavObnovy = {
   stari: number;
   /** Načítání už běží; druhé se do něj nepouští. */
   nacita: boolean;
+  /** Pojistka v ms (výchozí POJISTKA_MS; omezený člen POJISTKA_OMEZENY_MS). */
+  pojistka?: number;
 };
 
 export function maSeObnovit(s: StavObnovy): boolean {
   if (!s.videt || s.nacita) return false;
   if (s.zastarale) return true;
-  return s.stari > (s.bylVidet ? POJISTKA_MS : STARE_PO_MS);
+  return s.stari > (s.bylVidet ? (s.pojistka ?? POJISTKA_MS) : STARE_PO_MS);
 }

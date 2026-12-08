@@ -13,7 +13,7 @@
  *   node scripts/hlidac/hlidac.mjs --pauza=3000    # kratší pauza mezi pokusy
  *
  * Prostředí:
- *   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY  – z .env nebo z prostředí
+ *   VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY (dřív VITE_SUPABASE_ANON_KEY)  – z .env nebo z prostředí
  *   E2E_PASSWORD                               – heslo účtu e2e@jobi.test
  *   HLIDAC_HESLO_SOUBOR                        – nebo cesta k souboru s heslem
  *   HLIDAC_SECRET                              – tajemství pro alerts-check
@@ -71,7 +71,7 @@ function heslo() {
 async function pokus(cislo, env) {
   const stav = {
     url: env.VITE_SUPABASE_URL.replace(/\/+$/, ""),
-    anon: env.VITE_SUPABASE_ANON_KEY,
+    anon: env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY,
     heslo: heslo(),
     zakazka: null,
     zakazkaSmazana: false,
@@ -198,6 +198,10 @@ async function main() {
 
   if (poplach.length === 0) {
     console.log(`\nVšechno v pořádku (${trvani} s, ${pokusy} pokus${pokusy > 1 ? "y" : ""}).`);
+    // Heartbeat: alerts-check si zapíše běh i bez poruchy (hlidac_behy) a
+    // hodinová kontrola z pg_cronu pozná, když hlídač ztichne. Neúspěch
+    // job neshazuje – chybějící heartbeat ohlásí právě ta kontrola.
+    if (NAHLASIT) await nahlas(env, [], pokusy).catch(() => false);
     return 0;
   }
 

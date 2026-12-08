@@ -1,5 +1,13 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
+
+/** Dávky pro .in(): 100 uuid ≈ 3,7 kB v URL, bezpečně pod limitem. */
+function poDavkach<T>(pole: readonly T[], velikost = 100): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < pole.length; i += velikost) out.push(pole.slice(i, i + velikost));
+  return out;
+}
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -14,8 +22,8 @@ serve(async (req) => {
 
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const anonKey = verejnyKlic();
+    const serviceKey = tajnyKlic();
     if (!supabaseUrl || !anonKey || !serviceKey) {
       return new Response(
         JSON.stringify({
@@ -74,16 +82,27 @@ serve(async (req) => {
         // kterého tam nikdo nevidí.
         // Majitel aplikace se nepočítá ani tam, kde má viditelné členství
         // (vlastní dílny) – pro členy servisů je neviditelný.
-        const { data: counts } = await svc
-          .from("service_memberships")
-          .select("service_id")
-          .eq("skryty", false)
-          .neq("user_id", rootOwnerId!)
-          .in("service_id", ids);
+        // Po dávkách: seznam id v URL (.in) má u stovek servisů přes 10 kB
+        // a PostgREST/Kong ho odmítne („URI too long“) – dřív se chyba
+        // ignorovala a všude vyšlo 0 lidí.
         const byService: Record<string, number> = {};
         for (const sid of ids) byService[sid] = 0;
-        for (const row of counts || []) {
-          byService[row.service_id] = (byService[row.service_id] || 0) + 1;
+        for (const davka of poDavkach(ids)) {
+          const { data: counts, error: countsErr } = await svc
+            .from("service_memberships")
+            .select("service_id")
+            .eq("skryty", false)
+            .neq("user_id", rootOwnerId!)
+            .in("service_id", davka);
+          if (countsErr) {
+            return new Response(
+              JSON.stringify({ error: `Failed to count members: ${countsErr.message}` }),
+              { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+          }
+          for (const row of counts || []) {
+            byService[row.service_id] = (byService[row.service_id] || 0) + 1;
+          }
         }
         memberCounts = byService;
       }
@@ -123,10 +142,13 @@ serve(async (req) => {
     }
 
     const serviceIds = memberships.map((m) => m.service_id);
-    const { data: servicesRaw, error: servicesError } = await svc
-      .from("services")
-      .select("id, name, active")
-      .in("id", serviceIds);
+    const servicesRaw: { id: string; name?: string; active?: boolean }[] = [];
+    let servicesError: { message: string } | null = null;
+    for (const davka of poDavkach(serviceIds)) {
+      const { data, error } = await svc.from("services").select("id, name, active").in("id", davka);
+      if (error) { servicesError = error; break; }
+      servicesRaw.push(...(data || []));
+    }
 
     if (servicesError) {
       return new Response(

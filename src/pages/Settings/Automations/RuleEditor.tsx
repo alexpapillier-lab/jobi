@@ -18,12 +18,12 @@ import {
   type AutomationRule,
   type TriggerType,
 } from "../../../lib/automations";
+import { rozborSms, hlaskaPrilisDlouha, useNazevServisuProSms, DOVETEK_STOP } from "../../../lib/smsNahled";
 import {
   SAMPLE_VARS,
   SMS_SINGLE_LIMIT,
   SMS_UNICODE_LIMIT,
   draftToRulePayload,
-  smsSegments,
   validateDraft,
   type HourUnit,
   type RuleDraft,
@@ -100,7 +100,7 @@ function HoursInput({
  * hodnoty jdou vyměnit (karta Žádost o recenzi má vlastní sadu s odkazem).
  */
 export function TemplateArea({
-  value, onChange, rows = 4, counter, placeholder, variables = TEMPLATE_VARIABLES, samples = SAMPLE_VARS, preview: previewText,
+  value, onChange, rows = 4, counter, placeholder, variables = TEMPLATE_VARIABLES, samples = SAMPLE_VARS, preview: previewText, nazevServisu,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -111,6 +111,8 @@ export function TemplateArea({
   samples?: Record<string, string>;
   /** Vlastní náhled místo prostého dosazení vzorových hodnot. */
   preview?: string;
+  /** Skutečný název servisu pro podpis SMS (jinak vzorový). */
+  nazevServisu?: string | null;
 }) {
   const ref = useRef<HTMLTextAreaElement | null>(null);
   const insert = (key: string) => {
@@ -129,7 +131,11 @@ export function TemplateArea({
   };
   const preview = previewText ?? substituteTemplate(value, samples);
   // SMS se počítá z toho, co opravdu odejde (s dosazenými hodnotami), ne ze šablony.
-  const seg = smsSegments(previewText ?? value);
+  // Počítá se text, který skutečně odejde: s podpisem servisu (pokud v textu
+  // není) a u první zprávy zákazníkovi i s odhlášením STOP.
+  const podpis = nazevServisu || samples.service_name || "";
+  const dalsi = rozborSms(previewText ?? substituteTemplate(value, samples), podpis, false);
+  const prvni = rozborSms(previewText ?? substituteTemplate(value, samples), podpis, true);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
       <textarea ref={ref} value={value} rows={rows} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} style={textareaStyle} />
@@ -156,21 +162,31 @@ export function TemplateArea({
           </button>
         ))}
       </div>
-      {counter && (
-        <div style={{ fontSize: "var(--text-sm)", color: seg.segments > 1 ? "var(--warning-text)" : "var(--muted)" }}>
-          {seg.length} znaků
-          {seg.length > 0 && <> · {seg.segments} SMS</>}
+      {counter && value.trim() && (
+        <div style={{ fontSize: "var(--text-sm)", color: prvni.prilisDlouha ? "var(--danger)" : dalsi.segmentu > 1 ? "var(--warning-text)" : "var(--muted)" }}>
+          {dalsi.znaku} znaků · {dalsi.segmentu} SMS
+          {prvni.segmentu !== dalsi.segmentu && <> (první zpráva zákazníkovi {prvni.segmentu} SMS)</>}
           {" · "}
-          {seg.unicode
-            ? `Text obsahuje diakritiku, do jedné SMS se vejde ${SMS_UNICODE_LIMIT} znaků.`
-            : `Bez diakritiky se do jedné SMS vejde ${SMS_SINGLE_LIMIT} znaků, s diakritikou ${SMS_UNICODE_LIMIT}.`}
-          {" Pokud text neobsahuje název servisu, doplní se na začátek; první zpráva zákazníkovi končí „Odhlaseni SMS: odpovezte STOP.“ Do počtu SMS se to započítá."}
+          {dalsi.gsm7
+            ? `Bez diakritiky: ${SMS_SINGLE_LIMIT} znaků na SMS (znaky jako € [ ] { } ~ se počítají dvakrát).`
+            : `Obsahuje znaky mimo GSM (např. emoji): jen ${SMS_UNICODE_LIMIT} znaků na SMS.`}
+          {dalsi.doplnenaIdentifikace && ` Na konec se doplní podpis „- ${dalsi.podpis}“, protože text servis nepodepisuje.`}
+          {prvni.doplnenoOdhlaseni && ` První zpráva zákazníkovi končí „${DOVETEK_STOP}“`}
+          {" Počty už to zahrnují (se vzorovými údaji)."}
+          {prvni.prilisDlouha && <div style={{ fontWeight: 700 }}>{hlaskaPrilisDlouha(prvni)} Taková SMS se neodešle.</div>}
         </div>
       )}
       {value.trim() && (
         <div style={{ padding: "var(--space-2) var(--space-3)", borderRadius: "var(--radius-xs)", background: "var(--panel-2)", border: "1px dashed var(--border)", fontSize: "var(--text-base)", color: "var(--text)", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
           <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", fontWeight: 700, marginBottom: 2 }}>Náhled se vzorovými údaji</div>
-          {preview}
+          {/* U SMS přesně to, co odejde (podpis, bez diakritiky); u e-mailu text šablony. */}
+          {counter ? dalsi.text : preview}
+          {counter && prvni.text !== dalsi.text && (
+            <>
+              <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", fontWeight: 700, marginTop: "var(--space-2)", marginBottom: 2 }}>První zpráva zákazníkovi</div>
+              {prvni.text}
+            </>
+          )}
         </div>
       )}
     </div>
@@ -183,7 +199,9 @@ export function RuleEditor({
   saving,
   onCancel,
   onSave,
+  serviceId,
 }: {
+  serviceId?: string;
   initial: RuleDraft;
   statuses: StatusMeta[];
   saving: boolean;
@@ -192,6 +210,7 @@ export function RuleEditor({
 }) {
   const [draft, setDraft] = useState<RuleDraft>(initial);
   const [touched, setTouched] = useState(false);
+  const nazevServisu = useNazevServisuProSms(serviceId);
   const [potvrditZavreni, setPotvrditZavreni] = useState(false);
   const narrow = useIsNarrow();
   const statusLabel = (key: string) => statuses.find((s) => s.key === key)?.label ?? key;
@@ -313,9 +332,17 @@ export function RuleEditor({
               ))}
             </select>
             {draft.actionType === "sms" && (
-              <Field label="Text SMS">
-                <TemplateArea value={draft.smsTemplate} onChange={(v) => set("smsTemplate", v)} counter placeholder="Dobrý den, zakázka {{code}} je ve stavu {{status}}." />
-              </Field>
+              <>
+                <Field label="Druh SMS">
+                  <select value={draft.smsUcel} onChange={(e) => set("smsUcel", e.target.value as "servisni" | "marketing")} style={selectStyle}>
+                    <option value="servisni">Servisní oznámení k zakázce (posílá se, dokud zákazník neodvolá)</option>
+                    <option value="marketing">Marketing / nabídka (jen zákazníkům se souhlasem)</option>
+                  </select>
+                </Field>
+                <Field label="Text SMS">
+                  <TemplateArea value={draft.smsTemplate} onChange={(v) => set("smsTemplate", v)} counter nazevServisu={nazevServisu} placeholder="Dobrý den, zakázka {{code}} je ve stavu {{status}}." />
+                </Field>
+              </>
             )}
             {draft.actionType === "email" && (
               <>

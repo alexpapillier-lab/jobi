@@ -8,6 +8,8 @@ import { detectPlatform } from "../../lib/errorLog";
 import { supabase, supabaseUrl, supabaseFetch } from "../../lib/supabaseClient";
 import { useStavPruvodcu } from "../../lib/pruvodci";
 import { demoStopa, smazatDemoData } from "../../lib/demoData";
+import { otevriVProhlizeci } from "../../lib/platform";
+import { KAPITOLY } from "../../lib/napovedaOdkazy";
 
 /**
  * Nastavení → Aplikace → Nápověda a podpora.
@@ -20,18 +22,6 @@ import { demoStopa, smazatDemoData } from "../../lib/demoData";
 const NAPOVEDA_URL = "https://appjobi.com/napoveda";
 export const PODPORA_MAIL = "info@appjobi.com";
 
-const KAPITOLY: { kotva: string; nazev: string }[] = [
-  { kotva: "prvni-kroky", nazev: "První kroky" },
-  { kotva: "prijem-zakazky", nazev: "Příjem zakázky" },
-  { kotva: "stavy-a-automatizace", nazev: "Stavy a automatizace" },
-  { kotva: "tisk-a-jobidocs", nazev: "Tisk a JobiDocs" },
-  { kotva: "nabidka-a-portal", nazev: "Nabídka a portál" },
-  { kotva: "sms", nazev: "SMS zákazníkům" },
-  { kotva: "faktury", nazev: "Faktury a účetnictví" },
-  { kotva: "sklad", nazev: "Sklad a marže" },
-  { kotva: "tym-a-pobocky", nazev: "Tým a pobočky" },
-  { kotva: "import-a-api", nazev: "Import a API" },
-];
 
 async function odeslatHlaseni(zprava: string, serviceId: string | null): Promise<{ ok?: boolean; error?: string }> {
   if (!supabase || !supabaseUrl) return { error: "Aplikace není připojená ke cloudu." };
@@ -85,8 +75,8 @@ export function HelpSupportSettings({ activeServiceId, onSpustitPruvodce, muzeSp
   const [odesila, setOdesila] = useState(false);
   const [odeslano, setOdeslano] = useState(false);
 
-  const otevri = (kotva?: string) => {
-    window.open(kotva ? `${NAPOVEDA_URL}#${kotva}` : NAPOVEDA_URL, "_blank", "noopener");
+  const otevri = (id?: string) => {
+    void otevriVProhlizeci(id ? `${NAPOVEDA_URL}/${id}` : NAPOVEDA_URL);
   };
 
   const odeslat = async () => {
@@ -165,14 +155,14 @@ export function HelpSupportSettings({ activeServiceId, onSpustitPruvodce, muzeSp
       <Card>
         <SectionHeading size="sm">Nápověda</SectionHeading>
         <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", marginTop: "calc(-1 * var(--space-2))" }}>
-          Deset kapitol o tom, jak se v Jobi dělá příjem, tisk, nabídka, SMS, faktury a sklad.
+          Návody ke všem částem jobi na appjobi.com – co to je, k čemu je to dobré a jak na to. Najdete je i přes hledání v panelu ? v levém menu.
         </div>
         <div style={{ marginTop: 14, display: "flex", gap: 8, flexWrap: "wrap" }}>
           {KAPITOLY.map((k) => (
             <button
-              key={k.kotva}
+              key={k.id}
               type="button"
-              onClick={() => otevri(k.kotva)}
+              onClick={() => otevri(k.id)}
               style={{
                 padding: "6px 12px",
                 borderRadius: 999,

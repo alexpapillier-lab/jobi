@@ -46,7 +46,35 @@ export function bezDuplicitnichZakazek(seznam: TicketEx[]): TicketEx[] {
   return seznam.filter((t) => (videno.has(t.id) ? false : (videno.add(t.id), true)));
 }
 
-export function useNacitaniZakazek(activeServiceId: string | null) {
+/**
+ * @param celySeznam false = serverové stránkování (serverovySeznam.ts): celý
+ *   seznam se nestahuje, zakázky do paměti doplňuje stránka ze serveru,
+ *   detail a realtime. Při přepnutí zpět (true) se celý seznam hned načte.
+ *   null = režim ještě není známý: první dávka se načte, zbytek počká.
+ */
+export function useNacitaniZakazek(activeServiceId: string | null, celySeznam: boolean | null = true) {
+  const celySeznamRef = useRef(celySeznam);
+  const cekajiciNaRezim = useRef<Array<() => void>>([]);
+  useEffect(() => {
+    celySeznamRef.current = celySeznam;
+    if (celySeznam !== null) {
+      const cekajici = cekajiciNaRezim.current;
+      cekajiciNaRezim.current = [];
+      for (const pust of cekajici) pust();
+    }
+  }, [celySeznam]);
+  /* Nejvýš 5 s: kdyby se režim nedal zjistit, seznam se načte jako dřív. */
+  const pockejNaRezim = useCallback(
+    () =>
+      celySeznamRef.current !== null
+        ? Promise.resolve()
+        : new Promise<void>((pust) => {
+            cekajiciNaRezim.current.push(pust);
+            window.setTimeout(pust, 5_000);
+          }),
+    [],
+  );
+  const serverovyRezim = celySeznam === false;
   const [cloudTickets, setCloudTicketsSurove] = useState<TicketEx[]>([]);
   /* Každá změna seznamu – odkudkoli – projde kontrolou duplicit. */
   const setCloudTickets = useCallback<Dispatch<SetStateAction<TicketEx[]>>>((akce) => {
@@ -73,6 +101,8 @@ export function useNacitaniZakazek(activeServiceId: string | null) {
   // Refs for race condition protection
   const ticketsReqIdRef = useRef(0);
   const claimsReqIdRef = useRef(0);
+  /** Servis, ke kterému patří zakázky v paměti (při serverovém stránkování se nepřepisují celé). */
+  const servisVPametiRef = useRef<string | null>(null);
   // Load tickets from cloud when activeServiceId changes
   //
   // Čtou se jen sloupce, ze kterých se skládá seznam (SLOUPCE_SEZNAMU).
@@ -96,6 +126,17 @@ export function useNacitaniZakazek(activeServiceId: string | null) {
     }
 
     const myReqId = ++ticketsReqIdRef.current;
+
+    if (serverovyRezim) {
+      // Jiný servis = zakázky v paměti k němu nepatří.
+      if (servisVPametiRef.current !== activeServiceId) setCloudTickets([]);
+      servisVPametiRef.current = activeServiceId;
+      setTicketsLoading(false);
+      setTicketsPartial(false);
+      setTicketsError(null);
+      return;
+    }
+    servisVPametiRef.current = activeServiceId;
 
     setTicketsLoading(true);
     setTicketsPartial(false);
@@ -147,6 +188,9 @@ export function useNacitaniZakazek(activeServiceId: string | null) {
         // Seznam je od téhle chvíle použitelný, ale ještě není celý – hledání
         // a počty by na neúplných datech lhaly, proto se to dá poznat zvenčí.
         setTicketsPartial(true);
+        // Zbytek až podle režimu servisu (serverové stránkování ho nechce).
+        await pockejNaRezim();
+        if (myReqId !== ticketsReqIdRef.current) return;
         const { data, error } = await fetchAllPages((from, to) =>
           stranka(PRVNI_DAVKA_ZAKAZEK + from, PRVNI_DAVKA_ZAKAZEK + to)
         );
@@ -175,7 +219,7 @@ export function useNacitaniZakazek(activeServiceId: string | null) {
     return () => {
       ticketsReqIdRef.current++;
     };
-  }, [activeServiceId, supabase]);
+  }, [activeServiceId, supabase, serverovyRezim, pockejNaRezim]);
 
   // Load warranty claims when activeServiceId changes
   useEffect(() => {

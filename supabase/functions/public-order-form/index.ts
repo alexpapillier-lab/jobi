@@ -3,6 +3,9 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
 import { klientskaIp, otiskKlienta } from "../_shared/limity.ts";
 import { formularNaObjednavku, nastaveniFormulare, novyKodObjednavky, type NastaveniFormulare } from "../_shared/objednavky.ts";
 import { zamceniServisu } from "../_shared/pristup.ts";
+import { DRUHY_SOUHLASU, jePlatneZneni } from "../_shared/smsSouhlas.ts";
+import { normalizeE164 } from "../_shared/sms.ts";
+import { tajnyKlic } from "../_shared/klice.ts";
 
 /**
  * Vložitelný formulář objednávky opravy – pro servisy bez vlastního
@@ -184,6 +187,23 @@ function embedSkript(slug: string): string {
     souhlasDeti.push(el("p", { class: "jobi-obj__pozn", text: "Uložíme čas odsouhlasení, IP adresu a prohlížeč – vytisknou se na zakázkovém listu místo podpisu." }));
     form.appendChild(blok("Souhlas", souhlasDeti));
 
+    // Souhlasy se SMS – nepovinné, nic předvyplněné. Znění = zneniSouhlasu()
+    // v _shared/smsSouhlas.ts (server jiné neuloží).
+    var nazevSms = (n.service || "").trim() || "servisu";
+    var smsZneni = {
+      servisni: "Souhlasím se zasíláním servisních SMS k mým zakázkám (stav opravy, vyzvednutí) od " + nazevSms + ".",
+      recenze: "Souhlasím se zasláním SMS se žádostí o hodnocení služeb " + nazevSms + ".",
+      marketing: "Souhlasím se zasíláním obchodních sdělení (nabídky, akce) formou SMS od " + nazevSms + "."
+    };
+    var smsVolby = {};
+    var smsDeti = [];
+    Object.keys(smsZneni).forEach(function (druh) {
+      smsVolby[druh] = volba("checkbox", "sms_" + druh, smsZneni[druh], false);
+      smsDeti.push(smsVolby[druh].obal);
+    });
+    smsDeti.push(el("p", { class: "jobi-obj__pozn", text: "Nepovinné. Souhlas můžete kdykoli odvolat odpovědí STOP nebo u servisu." }));
+    form.appendChild(blok("SMS (nepovinné)", smsDeti));
+
     var past = el("input", { class: "jobi-obj__past", name: "web", type: "text", tabindex: "-1", autocomplete: "off" });
     var tlacitko = el("button", { type: "submit", class: "jobi-obj__odeslat", text: "Odeslat objednávku" });
     var zprava = el("div", { class: "jobi-obj__chyba" });
@@ -205,6 +225,7 @@ function embedSkript(slug: string): string {
           model_id: modelSel ? modelSel.value : "", repair_id: opravaSel ? opravaSel.value : "",
           handoff: postou.vstup.checked ? "postou" : "osobne", street: ulice.vstup.value, city: mesto.vstup.value, zip: psc.vstup.value,
           note: pozn.value, consent: souhlas.vstup.checked, consent_text: souhlasText, web: past.value,
+          sms_consent: Object.keys(smsVolby).reduce(function (o, d) { if (smsVolby[d].vstup.checked) o[d] = smsZneni[d]; return o; }, {}),
         }),
       })
         .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, b: b }; }); })
@@ -227,7 +248,7 @@ function embedSkript(slug: string): string {
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const url = new URL(req.url);
-  const svc: Svc = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const svc: Svc = createClient(Deno.env.get("SUPABASE_URL")!, tajnyKlic()!);
 
   if (req.method === "GET") {
     const slug = (url.searchParams.get("service")?.trim().toLowerCase() ?? "").slice(0, 80);
@@ -291,7 +312,10 @@ serve(async (req) => {
       stav: "nova",
       souhlas: v.hodnoty.souhlas ? { ...(v.hodnoty.souhlas as Record<string, unknown>), id: `${cislo}-S` } : null,
     });
-    if (!error) return json({ ok: true, number: cislo }, 201);
+    if (!error) {
+      await zapisSouhlasySms(svc, servis.id, v.hodnoty.zakaznik_telefon, telo.sms_consent, cislo, klientskaIp(req), req.headers.get("User-Agent") ?? "");
+      return json({ ok: true, number: cislo }, 201);
+    }
     if (!/duplicate key|unique/i.test(error.message)) {
       console.error("[public-order-form] insert", error);
       break;
@@ -299,3 +323,26 @@ serve(async (req) => {
   }
   return json({ error: "Objednávku se nepodařilo uložit" }, 500);
 });
+
+/**
+ * Souhlasy se SMS z formuláře (`sms_consent: { druh: "<znění>" }`). Uloží se
+ * jen oficiální znění, s dokladem: číslo objednávky, IP a prohlížeč.
+ * Chyba objednávku nezruší – ta už je uložená.
+ */
+async function zapisSouhlasySms(
+  svc: Svc, serviceId: string, telefonRaw: unknown, volba: unknown, cislo: string, ip: string | null, userAgent: string,
+): Promise<void> {
+  if (!volba || typeof volba !== "object" || typeof telefonRaw !== "string" || !telefonRaw.trim()) return;
+  const telefon = normalizeE164(telefonRaw);
+  if (!/^\+[0-9]{8,15}$/.test(telefon)) return;
+  for (const druh of DRUHY_SOUHLASU) {
+    const zneni = (volba as Record<string, unknown>)[druh];
+    if (!jePlatneZneni(druh, zneni)) continue;
+    const { error } = await svc.rpc("sms_souhlas_zapis", {
+      p_service: serviceId, p_telefon: telefon, p_druh: druh, p_udelen: true,
+      p_zpusob: "webova_objednavka", p_zneni: zneni,
+      p_doklad: { objednavka: cislo, ip, user_agent: userAgent.slice(0, 300) },
+    });
+    if (error) console.error("[public-order-form] souhlas se SMS:", error.code);
+  }
+}

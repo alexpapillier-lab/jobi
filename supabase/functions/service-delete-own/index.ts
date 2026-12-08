@@ -17,6 +17,7 @@
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -73,7 +74,7 @@ serve(async (req) => {
     if (!authHeader) return json({ error: "Chybí přihlášení." }, 401);
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const anonKey = verejnyKlic()!;
     const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });
     const { data: { user }, error: userErr } = await userClient.auth.getUser();
     if (userErr || !user) return json({ error: "Neplatné přihlášení.", detail: userErr?.message }, 401);
@@ -84,7 +85,7 @@ serve(async (req) => {
     // odmítla, ale chyba by vypadala jako porucha, ne jako špatný vstup.
     if (!UUID.test(serviceId)) return json({ error: "Chybí nebo je neplatné serviceId." }, 400);
 
-    const svc = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const svc = createClient(supabaseUrl, tajnyKlic()!);
 
     // Jediné povolení téhle funkce. Ne „owner nebo admin“: admin spravuje
     // provoz, zrušit firmu smí jen ten, komu patří.

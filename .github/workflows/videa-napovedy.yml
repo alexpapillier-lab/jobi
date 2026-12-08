@@ -1,0 +1,74 @@
+name: Videa do nápovědy
+
+# Natočí videa do appjobi.com/napoveda (E5, docs/CENTRUM_NAPOVEDY.md) v ukázkovém
+# servisu s vymyšlenými daty a nahraje je jako artefakt. Nic nenasazuje: videa
+# se z artefaktu commitují do web/napoveda/videa/ v běžném PR. Pouští se ručně,
+# když se změní obrazovka, kterou video ukazuje.
+
+on:
+  workflow_dispatch:
+    inputs:
+      video:
+        description: "Které video (část názvu, např. „nabídka“). Prázdné = všechna."
+        type: string
+        default: ""
+
+concurrency:
+  # Sdílí testovací účet s E2E – běží jen jeden naráz.
+  group: e2e
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  videa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Instalace závislostí
+        run: npm ci
+
+      - name: Prohlížeč a ffmpeg
+        run: |
+          npx playwright install --with-deps chromium
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      - name: Natáčení
+        env:
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_ROOT_OWNER_ID: ${{ secrets.VITE_ROOT_OWNER_ID }}
+          VIDEO: ${{ github.event.inputs.video }}
+        run: |
+          if [ -n "$VIDEO" ]; then
+            npx playwright test -c playwright.videa.config.ts -g "$VIDEO"
+          else
+            npx playwright test -c playwright.videa.config.ts
+          fi
+
+      - name: Převod na MP4 a WebM
+        run: |
+          mkdir -p videa
+          for f in test-results/videa-hotova/*.webm; do
+            n=$(basename "$f" .webm)
+            # H.264 pro Safari, faststart = přehraje se bez stažení celého souboru.
+            ffmpeg -loglevel error -y -i "$f" -c:v libx264 -preset slow -crf 26 -pix_fmt yuv420p -movflags +faststart -an "videa/$n.mp4"
+            ffmpeg -loglevel error -y -i "$f" -c:v libvpx-vp9 -b:v 0 -crf 38 -an "videa/$n.webm"
+            ffmpeg -loglevel error -y -i "test-results/videa-hotova/$n.png" -vf "scale=1280:-2" -q:v 4 "videa/$n.jpg"
+          done
+          ls -la videa
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: videa-napovedy
+          path: videa/
+          retention-days: 14

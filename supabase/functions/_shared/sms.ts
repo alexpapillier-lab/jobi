@@ -68,29 +68,126 @@ export function textProSms(text: string): string {
  * Identifikace skutečného odesílatele (servisu) a možnost odhlášení.
  *
  * Číslo patří platformě Jobi a sdílí ho víc servisů, takže zákazník z čísla
- * nepozná, kdo píše. Proto:
- *   - když text název servisu neobsahuje, přidá se na začátek „Název: “
- *     (porovnává se bez diakritiky a velikosti písmen – nic se nezdvojí),
- *   - první zpráva servisu tomuto zákazníkovi dostane na konec, jak se
- *     odhlásit (STOP), pokud tam STOP už není.
+ * nepozná, kdo píše. Rozhoduje VÝZNAM textu, ne výskyt slova:
+ *   - odesílatel je uvedený, když zpráva názvem servisu začíná („Servis
+ *     Novák: …“) nebo jím končí jako podpis (poslední věta/řádek „Servis
+ *     Novák, 777…“, „S pozdravem Servis Novák“, „- Servis Novák“). Název
+ *     uprostřed věty („opravu jste svěřili Servis Novák“) podpis není;
+ *   - chybí-li podpis, doplní se ZA text na nový řádek jako „- Název“
+ *     (`PODPIS_ODDELOVAC`: LF a spojovník jsou v základní GSM abecedě,
+ *     zpráva tedy nepřepne do UCS-2 a každý zabírá jedno místo);
+ *   - odhlášení je uvedené, jen když jedna věta obsahuje STOP jako slovo
+ *     a zároveň pokyn k odhlášení („Pro odhlášení odpovězte STOP“).
+ *     Samotné „STOP“ nebo „stopka“ nestačí → doplní se dovětek. Dovětek je
+ *     vždy úplně poslední, až za podpisem, na vlastním řádku.
  *
- * Volá se na text už převedený `textProSms` a segmenty se počítají až
- * z výsledku – balíček i cena odpovídají tomu, co skutečně odejde. Když by
- * doplnění přetáhlo strop délky, zkrátí se text zprávy, ne identifikace.
+ * Výsledek je stabilní: text, který už podpis (i doplněný) a dovětek má,
+ * projde beze změny – podpis se nikdy nepřidá dvakrát.
+ *
+ * Text se NIKDY nezkracuje: příliš dlouhá zpráva se neodešle a obsluha ji
+ * musí upravit (`rozborSms().prilisDlouha`). Segmenty se počítají z textu,
+ * který skutečně odejde, včetně doplněné identifikace a dovětku.
  */
-export const DOVETEK_STOP = "Odhlaseni SMS: odpovezte STOP.";
+/** Odchází bez diakritiky (GSM-7, levnější segmenty) jako celý text SMS. */
+export const DOVETEK_STOP = "Pro odhlaseni odpovezte STOP.";
 
 function proPorovnani(t: string): string {
   return textProSms(t).toLowerCase().replace(/\s+/g, " ").trim();
 }
 
+/** Oddělovač doplněného podpisu: nový řádek a spojovník (GSM-7, 3 septety). */
+export const PODPIS_ODDELOVAC = "\n- ";
+/** Dovětek o odhlášení jde na vlastní řádek. */
+export const ODDELOVAC_DOVETKU = "\n";
+
+function escRe(t: string): string {
+  return t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Věty/řádky textu (tečka, ! nebo ? následované mezerou, konec řádku). URL zůstane celá. */
+function vety(t: string): string[] {
+  return t.split(/(?<=[.!?])\s+|\n+/).map((v) => v.trim()).filter(Boolean);
+}
+
+const POZDRAV = "(?:s pozdravem|s pozdravy|dekujeme|dekuji|vas tym|tym|vas|vase)?[\\s,]*";
+/** Podpis smí začínat pomlčkou („- Servis Novák“), i tou, kterou doplnil `rozborSms`. */
+const POMLCKA = "(?:-+\\s*)?";
+
+function jeVetaOdhlaseni(v: string): boolean {
+  return /(^|[^\p{L}\p{N}])STOP($|[^\p{L}\p{N}])/iu.test(v) && POKYN_ODHLASENI.test(v);
+}
+
+export function maIdentifikaci(text: string, nazevServisu: string): boolean {
+  const nazev = proPorovnani(nazevServisu ?? "");
+  if (!nazev) return true;
+  const t = proPorovnani(text);
+  const hranice = "(?=$|[\\s:,.;!?()\\-])";
+  if (new RegExp(`^${POMLCKA}${escRe(nazev)}${hranice}`).test(t)) return true;
+  // Pokyn k odhlášení na konci podpis „nezakrývá“: „… - Servis Novák. Pro odhlášení odpovězte STOP.“
+  const casti = vety(textProSms(text));
+  while (casti.length > 1 && jeVetaOdhlaseni(casti[casti.length - 1])) casti.pop();
+  const posledni = proPorovnani(casti.at(-1) ?? "");
+  if (new RegExp(`^${POMLCKA}${POZDRAV}${escRe(nazev)}${hranice}`).test(posledni)) return true;
+  // Název, který sám obsahuje „. “ („Novák a spol. s r.o.“), věty rozdělí –
+  // u takového názvu stačí, že jím text (před pokynem k odhlášení) končí.
+  if (vety(nazev).length < 2) return false;
+  const bezOdhlaseni = proPorovnani(casti.join(" "));
+  return new RegExp(`(^|[\\s,.;:!?()\\-])${escRe(nazev)}[.!]?$`).test(bezOdhlaseni);
+}
+
+const POKYN_ODHLASENI = /(odhlas|odhlaseni|nechcete|neprejete|zrusit odber|zruseni odberu|unsubscribe|opt.?out)/i;
+
+export function maOdhlaseni(text: string): boolean {
+  return vety(textProSms(text)).some(jeVetaOdhlaseni);
+}
+
+export type RozborSms = {
+  /** Text, který skutečně odejde. */
+  text: string;
+  znaku: number;
+  segmentu: number;
+  gsm7: boolean;
+  /** Na konec textu se doplnil podpis „- Název servisu“. */
+  doplnenaIdentifikace: boolean;
+  /** Doplněný podpis přesně tak, jak odejde (bez oddělovače), jinak null. */
+  podpis: string | null;
+  doplnenoOdhlaseni: boolean;
+  /** Nad stropem Twilia – neodesílat, uživatel musí text zkrátit. */
+  prilisDlouha: boolean;
+};
+
+/** Název servisu tak, jak půjde do podpisu (bez diakritiky, max. 60 znaků). */
+export function nazevDoPodpisu(nazevServisu: string): string {
+  return textProSms(nazevServisu ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+}
+
+export function rozborSms(text: string, nazevServisu: string, prvniZprava: boolean): RozborSms {
+  const nazev = nazevDoPodpisu(nazevServisu);
+  const t = textProSms(text).trim();
+  const doplnitNazev = !!nazev && !maIdentifikaci(t, nazev);
+  const doplnitStop = prvniZprava && !maOdhlaseni(t);
+  let vysledek = t;
+  if (doplnitNazev) vysledek = vysledek ? `${vysledek}${PODPIS_ODDELOVAC}${nazev}` : nazev;
+  if (doplnitStop) vysledek = vysledek ? `${vysledek}${ODDELOVAC_DOVETKU}${DOVETEK_STOP}` : DOVETEK_STOP;
+  return {
+    text: vysledek,
+    znaku: vysledek.length,
+    segmentu: segmentu(vysledek),
+    gsm7: jeGsm7(vysledek),
+    doplnenaIdentifikace: doplnitNazev,
+    podpis: doplnitNazev ? nazev : null,
+    doplnenoOdhlaseni: doplnitStop,
+    prilisDlouha: vysledek.length > SMS_MAX_BODY_LENGTH,
+  };
+}
+
+/** Výsledný text (bez zkracování). Délku hlídá volající přes `rozborSms`. */
 export function identifikovanaSms(text: string, nazevServisu: string, prvniZprava: boolean): string {
-  const nazev = textProSms(nazevServisu ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
-  const t = text.trim();
-  const predpona = nazev && !proPorovnani(t).includes(proPorovnani(nazev)) ? `${nazev}: ` : "";
-  const dovetek = prvniZprava && !/\bSTOP\b/i.test(t) ? ` ${DOVETEK_STOP}` : "";
-  const mista = SMS_MAX_BODY_LENGTH - predpona.length - dovetek.length;
-  return `${predpona}${t.slice(0, Math.max(0, mista)).trimEnd()}${dovetek}`;
+  return rozborSms(text, nazevServisu, prvniZprava).text;
+}
+
+export function hlaskaPrilisDlouha(r: RozborSms): string {
+  return `Zpráva je po doplnění podpisu servisu a odhlášení příliš dlouhá (${r.znaku} znaků, max. ${SMS_MAX_BODY_LENGTH}). Zkraťte ji prosím.`;
 }
 
 /** Název servisu pro SMS: obchodní název z údajů firmy, jinak název servisu. */
@@ -141,13 +238,31 @@ export function jeGsm7(text: string): boolean {
 export function segmentu(text: string): number {
   if (text.length === 0) return 1;
   if (jeGsm7(text)) {
+    // GSM-7: 160 septetů v jedné zprávě, ve spojené 153 na díl. Znak
+    // z rozšíření zabírá dva septety a escape se nesmí rozdělit mezi díly.
     let septetu = 0;
     for (const znak of text) septetu += GSM_ROZSIRENI.includes(znak) ? 2 : 1;
-    return septetu <= 160 ? 1 : Math.ceil(septetu / 153);
+    if (septetu <= 160) return 1;
+    return rozdel(text, 153, (z) => (GSM_ROZSIRENI.includes(z) ? 2 : 1));
   }
-  // UCS-2 se počítá na 16bitové jednotky – emoji je jedna „písmenka“, ale
-  // dvě jednotky, a Twilio účtuje jednotky.
-  return text.length <= 70 ? 1 : Math.ceil(text.length / 67);
+  // UCS-2 se počítá na 16bitové jednotky – emoji je jeden znak, ale dvě
+  // jednotky (a pár se nesmí rozdělit mezi díly). Twilio účtuje jednotky.
+  if (text.length <= 70) return 1;
+  return rozdel(text, 67, (z) => z.length);
+}
+
+function rozdel(text: string, naDil: number, cena: (znak: string) => number): number {
+  let dilu = 1;
+  let obsazeno = 0;
+  for (const znak of text) {
+    const c = cena(znak);
+    if (obsazeno + c > naDil) {
+      dilu += 1;
+      obsazeno = 0;
+    }
+    obsazeno += c;
+  }
+  return dilu;
 }
 
 /** Začátek aktuálního měsíce – balíček SMS se počítá po kalendářních měsících. */
@@ -359,13 +474,58 @@ export async function spoctiZakladSms(
 // deno-lint-ignore no-explicit-any
 export type SmsRpc = { rpc: (...args: any[]) => any };
 
+/**
+ * Předvolby, na které smí jít SMS (bezpečnostní audit 8. 12. 2026, nález S7).
+ * Dřív šla SMS na jakékoli mezinárodní číslo – i do drahých destinací, které
+ * se zneužívají k „SMS pumping“. Výchozí jsou Česko a Slovensko; jiné země
+ * zapne majitel aplikace v nastavení (limity_prijemcu, sms_predvolby_servis).
+ */
+export const VYCHOZI_PREDVOLBY = ["+420", "+421"] as const;
+
+export function povolenaPredvolba(cisloE164: string, predvolby: readonly string[]): boolean {
+  if (!/^\+[1-9][0-9]{6,14}$/.test(cisloE164)) return false;
+  return predvolby.some((p) => /^\+[1-9][0-9]{0,3}$/.test(p) && cisloE164.startsWith(p));
+}
+
+/** Povolené předvolby servisu. Když se nedají načíst, platí výchozí (CZ, SK) – nikdy „všechno“. */
+export async function predvolbySms(svc: SmsRpc, serviceId: string): Promise<readonly string[]> {
+  try {
+    const { data, error } = await svc.rpc("sms_predvolby", { p_service_id: serviceId });
+    if (error || !Array.isArray(data) || data.length === 0) {
+      if (error) console.error("[sms] předvolby se nepodařilo načíst, platí výchozí:", String(error.message ?? error));
+      return VYCHOZI_PREDVOLBY;
+    }
+    return (data as unknown[]).filter((p): p is string => typeof p === "string");
+  } catch (e) {
+    console.error("[sms] předvolby se nepodařilo načíst, platí výchozí:", e);
+    return VYCHOZI_PREDVOLBY;
+  }
+}
+
+export function hlaskaPredvolby(predvolby: readonly string[]): string {
+  return `SMS lze posílat jen na čísla s předvolbou ${predvolby.join(", ")}. Jiné země zapne na požádání podpora jobi.`;
+}
+
 export type Rezervace =
   | { vysledek: "rezervovano"; id: string; spotrebovano?: number; limit?: number | null }
   | { vysledek: "uz_odeslano"; id: string; twilio_sid?: string | null }
   | { vysledek: "probiha" | "nejiste"; id: string }
   | { vysledek: "vycerpano"; spotrebovano: number; limit: number; zprava: string }
   | { vysledek: "bez_naroku" }
+  /** Pojistka platformy (vypínač nebo strop) – SMS se neodešle, zapsáno v pojistky_udalosti. */
+  | { vysledek: "pojistka"; duvod: string; zprava: string }
   | { vysledek: "chyba"; chyba: string };
+
+/**
+ * Hláška pro obsluhu, když SMS zastaví pojistka platformy (migrace
+ * 20261229100000). Nic neprozrazuje o ostatních servisech ani o stropech.
+ */
+export function zpravaPojistky(duvod: string): string {
+  if (duvod === "vypnuto") return "Odesílání SMS je v jobi dočasně pozastavené. Zkuste to prosím později.";
+  if (duvod === "strop_minuta_servis" || duvod === "strop_minuta_platforma") return "Odesíláte příliš mnoho SMS najednou. Zkuste to prosím za minutu.";
+  if (duvod === "strop_den_servis") return "Servis dnes dosáhl denního limitu SMS. Další půjdou odeslat zítra, nebo se ozvěte podpoře jobi.";
+  return "Odesílání SMS je teď omezené. Zkuste to prosím později.";
+}
 
 /**
  * Zarezervuje segmenty pod zámkem servisu. Souběžná odeslání tak nepřetáhnou
@@ -390,6 +550,10 @@ export async function rezervujSms(
   });
   if (error) return { vysledek: "chyba", chyba: String(error.message ?? error) };
   const r = (data ?? {}) as Record<string, unknown>;
+  if (r.vysledek === "pojistka") {
+    const duvod = typeof r.duvod === "string" ? r.duvod : "vypnuto";
+    return { vysledek: "pojistka", duvod, zprava: zpravaPojistky(duvod) };
+  }
   if (r.vysledek === "vycerpano") {
     const spotrebovano = Number(r.spotrebovano ?? 0);
     const limit = Number(r.limit ?? 0);
@@ -427,8 +591,13 @@ export type VysledekTwilia =
   /** Nevíme (timeout, výpadek sítě, 5xx) – zpráva mohla odejít; neopakovat, kvóta zůstává. */
   | { vysledek: "nejiste"; chyba: string };
 
+/**
+ * Odeslání přes Twilio. `statusCallback` (URL funkce `sms-status`, viz
+ * `urlDorucenek` v smsDorucenky.ts) zapne doručenky: Twilio pak hlásí
+ * sent / delivered / undelivered / failed. Bez něj zůstane stav `queued`.
+ */
 export async function odesliPresTwilio(
-  p: { accountSid: string; authToken: string; from: string; to: string; body: string; timeoutMs?: number },
+  p: { accountSid: string; authToken: string; from: string; to: string; body: string; statusCallback?: string | null; timeoutMs?: number },
   f: typeof fetch = fetch,
 ): Promise<VysledekTwilia> {
   let res: Response;
@@ -439,7 +608,12 @@ export async function odesliPresTwilio(
         Authorization: `Basic ${btoa(`${p.accountSid}:${p.authToken}`)}`,
         "Content-Type": "application/x-www-form-urlencoded",
       },
-      body: new URLSearchParams({ From: p.from, To: p.to, Body: p.body }).toString(),
+      body: new URLSearchParams({
+        From: p.from,
+        To: p.to,
+        Body: p.body,
+        ...(p.statusCallback ? { StatusCallback: p.statusCallback } : {}),
+      }).toString(),
       signal: AbortSignal.timeout(p.timeoutMs ?? TWILIO_TIMEOUT_MS),
     });
   } catch (e) {
@@ -465,13 +639,13 @@ export async function odesliPresTwilio(
 // určuje JEN vazba v DB (sms_vazby), která vzniká první odchozí zprávou
 // servisu. Příchozí zprávy směruje sms_prijmi() v DB; bez vazby se zpráva
 // zadrží (Owner → SMS), nikdy se neodhaduje podle zákazníků či zakázek.
-// Pravidla a testy: docs/SMS_SDILENA_CISLA.md, supabase/tests/sms_smerovani.sql.
+// Pravidla a testy: jobi-interni:docs/SMS_SDILENA_CISLA.md, supabase/tests/sms_smerovani.sql.
 
 /** Hláška při kolizi – nesmí prozradit nic o jiném servisu ani zákazníkovi. */
 export const HLASKA_KOLIZE =
-  "Tomuto zákazníkovi teď nejde poslat SMS ze sdíleného čísla Jobi. Ozvěte se prosím podpoře Jobi, problém vyřešíme.";
+  "Tomuto zákazníkovi teď nejde poslat SMS ze sdíleného čísla jobi. Ozvěte se prosím podpoře jobi, problém vyřešíme.";
 export const HLASKA_ODHLASENO =
-  "Zákazník si odhlásil SMS z čísla Jobi (odpověděl STOP). Znovu je dostane, až sám pošle START.";
+  "Zákazník si odhlásil SMS z čísla jobi (odpověděl STOP). Znovu je dostane, až sám pošle START.";
 
 export type VazbaOdeslani =
   | { stav: "ok"; nova: boolean }
@@ -501,7 +675,7 @@ export function odmitnutiVazbou(v: VazbaOdeslani): { status: number; error: stri
     case "ok": return null;
     case "kolize": return { status: 409, error: HLASKA_KOLIZE, code: "kolize_cisla" };
     case "odhlaseno": return { status: 409, error: HLASKA_ODHLASENO, code: "odhlaseno" };
-    case "nezname_cislo": return { status: 503, error: "SMS číslo servisu není v poolu Jobi. Ozvěte se prosím podpoře Jobi.", code: "nezname_cislo" };
+    case "nezname_cislo": return { status: 503, error: "SMS číslo servisu není v poolu jobi. Ozvěte se prosím podpoře jobi.", code: "nezname_cislo" };
     default: return { status: 503, error: "Zprávu teď nejde odeslat. Zkuste to prosím za chvíli.", code: "chyba" };
   }
 }

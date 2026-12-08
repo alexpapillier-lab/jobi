@@ -21,8 +21,9 @@ import {
   type ZakazkaProZebricek,
 } from "../_shared/statistikyReport.ts";
 import { vykresliReportPdf, type KpiReportu, type Pisma, type ReportData } from "./pdf.ts";
-import { resendFetch } from "../_shared/resend.ts";
+import { resendFetch, type PojistkaEmailu } from "../_shared/resend.ts";
 import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 /**
  * Report statistik e-mailem (PDF v příloze).
@@ -59,7 +60,7 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const svc: Svc = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const svc: Svc = createClient(supabaseUrl, tajnyKlic()!);
 
   try {
     const body = await req.json().catch(() => ({} as Record<string, unknown>));
@@ -107,7 +108,7 @@ serve(async (req) => {
     if (prijemci.length === 0) {
       return json({ error: mode === "test" ? "Váš účet nemá e-mail." : "Nejsou nastavení žádní příjemci." }, 400);
     }
-    const odeslani = await odeslatEmail(prijemci, report, mode === "test");
+    const odeslani = await odeslatEmail(prijemci, report, mode === "test", { svc, serviceId, druh: "report_statistik" });
     await zapsatOdeslani(svc, {
       serviceId,
       klic: `${obdobi.klic}-${mode}-${ted.getTime()}`,
@@ -148,7 +149,7 @@ async function overitTajemstvi(svc: Svc, secret: string): Promise<boolean> {
 async function prihlasenyUzivatel(req: Request, supabaseUrl: string): Promise<{ id: string; email: string | null } | null> {
   const authHeader = req.headers.get("Authorization") ?? req.headers.get("authorization");
   if (!authHeader) return null;
-  const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
+  const userClient = createClient(supabaseUrl, verejnyKlic()!, {
     global: { headers: { Authorization: authHeader } },
     auth: { persistSession: false },
   });
@@ -213,7 +214,7 @@ async function planovanyBeh(svc: Svc, ted: Date, dryRun: boolean) {
     try {
       const { config, nazevServisu } = await nactiNastaveni(svc, r.service_id);
       const report = await sestavReport(svc, r.service_id, obdobi, config, nazevServisu, ted);
-      const vysledek = await odeslatEmail(nastaveni.emaily, report, false);
+      const vysledek = await odeslatEmail(nastaveni.emaily, report, false, { svc, serviceId: r.service_id, druh: "report_statistik" });
       await zapsatOdeslani(svc, {
         serviceId: r.service_id,
         klic: obdobi.klic,
@@ -479,7 +480,7 @@ async function nactiZakazkyProZebricky(svc: Svc, serviceId: string, obdobi: Obdo
   const podleId = new Map<string, ZakazkaRadek>();
   for (const rezim of ["prijate", "vydane"] as const) {
     for (let i = 0; i < 50; i++) {
-      let q = svc.from("tickets").select(sloupce).eq("service_id", serviceId).is("deleted_at", null);
+      let q = svc.from("tickets").select(sloupce).eq("service_id", serviceId).is("deleted_at", null).eq("ukazka", false);
       q = rezim === "prijate"
         ? q.gte("created_at", od12Iso(obdobi)).lt("created_at", doIso)
         : q.gte("completed_at", odIso).lt("completed_at", doIso);
@@ -527,7 +528,7 @@ function zmenaText(akt: number, pred: number): string {
   return `<span style="color:${barva};font-weight:700">${znak} ${escapeHtml(procenta(Math.abs(z), Math.abs(z) < 10 ? 1 : 0))}</span>`;
 }
 
-async function odeslatEmail(prijemci: string[], report: SestavenyReport, zkusebni: boolean): Promise<{ ok: boolean; error?: string }> {
+async function odeslatEmail(prijemci: string[], report: SestavenyReport, zkusebni: boolean, pojistka: PojistkaEmailu): Promise<{ ok: boolean; error?: string }> {
   const key = Deno.env.get("RESEND_API_KEY")?.trim();
   if (!key) return { ok: false, error: "Chybí RESEND_API_KEY v secrets edge funkcí." };
   const from = Deno.env.get("RESEND_FROM_EMAIL")?.trim() || "Jobi <onboarding@resend.dev>";
@@ -560,7 +561,7 @@ async function odeslatEmail(prijemci: string[], report: SestavenyReport, zkusebn
     '<p style="margin:12px 0 0;font-size:11px;color:#94a3b8">Obrat, zisk a náklady jsou ze zakázek vydaných v období; počet zakázek podle data přijetí. Rozpracované zakázky do obratu nepatří, dokud se nevydají.</p>',
     `<p style="margin:16px 0 0;font-size:12px;color:#64748b">Srovnání je s obdobím ${escapeHtml(d.predchoziNazev)}. Celý report – opravy, zařízení, zákazníci, technici a pobočky – je v PDF v příloze.</p>`,
     "</td></tr></table>",
-    '<p style="text-align:center;margin-top:16px;font-size:11px;color:#94a3b8">Odesláno z Jobi · nastavení reportu najdete v Nastavení → Komunikace → Report statistik</p>',
+    '<p style="text-align:center;margin-top:16px;font-size:11px;color:#94a3b8">Odesláno z jobi · nastavení reportu najdete v Nastavení → Komunikace → Report statistik</p>',
     "</td></tr></table></body></html>",
   ].join("");
 
@@ -585,7 +586,7 @@ async function odeslatEmail(prijemci: string[], report: SestavenyReport, zkusebn
       html,
       attachments: [{ filename: report.nazevSouboru, content: doBase64(report.pdf) }],
     }),
-  });
+  }, pojistka);
   if (!res.ok) return { ok: false, error: `Resend ${res.status}: ${(await res.text()).slice(0, 300)}` };
   return { ok: true };
 }

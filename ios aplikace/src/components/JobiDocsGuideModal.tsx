@@ -8,7 +8,7 @@ type JobiDocsGuideModalProps = {
 
 const STEPS = [
   "Vyberte v JobiDocs výchozí tiskárnu pro tisk dokumentů.",
-  "Nastavte logo firmy (barvy a styl se berou z Nastavení v Jobi).",
+  "Nastavte logo firmy (barvy a styl se berou z Nastavení v jobi).",
   "Doplňte právní texty a záhlaví/zápatí dle potřeby.",
   "Přidejte razítko – např. pro záruční listy nebo potvrzení.",
 ];

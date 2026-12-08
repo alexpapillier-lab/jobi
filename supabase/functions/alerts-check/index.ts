@@ -3,6 +3,8 @@ import { jeTestovaciZaznam } from "../_shared/testovaciUcty.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { podnetyZHlidace, type SelhaniKontroly } from "../_shared/hlidac.ts";
 import { resendFetch } from "../_shared/resend.ts";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
+import { podnetyBezpecnosti, type PodkladyBezpecnosti } from "../_shared/bezpecnost.ts";
 
 // Klient bez vygenerovaného schématu: ReturnType<typeof createClient> se
 // s ním v novějších typech supabase-js neshoduje a rpc pak vrací never).
@@ -55,7 +57,7 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const svc: Klient = createClient<any>(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const svc: Klient = createClient<any>(supabaseUrl, tajnyKlic()!);
 
   try {
     const body = await req.json().catch(() => ({} as Record<string, unknown>));
@@ -72,6 +74,17 @@ serve(async (req) => {
     // co hlídači zvenčí nefungovalo. Všechno ostatní (tlumení, adresát,
     // odeslání, zápis do alert_events) je odsud dál společné.
     const zHlidace = body.source === "hlidac";
+    if (zHlidace) {
+      // Heartbeat: každý běh hlídače (i bez poruchy) se zapíše. Hodinový běh
+      // z pg_cronu pak pozná, že hlídač ztichl (bezpecnost_podnety → hlidac).
+      const { error: chybaBehu } = await svc.rpc("hlidac_zapis_beh", {
+        p_zdroj: "hlidac",
+        p_selhani: Array.isArray(body.selhani) ? body.selhani.length : 0,
+        p_pokusy: Number(body.pokusy) || 1,
+        p_nanecisto: zkouska,
+      });
+      if (chybaBehu) console.error("[alerts-check] zápis běhu hlídače:", chybaBehu.message);
+    }
     const podnety = zHlidace
       ? podnetyZHlidace(
           Array.isArray(body.selhani) ? (body.selhani as SelhaniKontroly[]) : [],
@@ -107,7 +120,7 @@ serve(async (req) => {
     const uvod = zHlidace
       ? "Syntetický hlídač prošel hlavní cestu zvenčí a tohle nefungovalo."
       : `Okno ${popisOkna(oknoMinut)}.`;
-    const vysledek = await odeslat(komu, kOdeslani, uvod);
+    const vysledek = await odeslat(svc, komu, kOdeslani, uvod);
     if (!vysledek.ok) return json({ error: vysledek.error }, 502);
 
     for (const p of kOdeslani) {
@@ -151,7 +164,7 @@ async function overitPristup(
 
   const authHeader = req.headers.get("Authorization") ?? req.headers.get("authorization");
   if (!authHeader) return false;
-  const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
+  const userClient = createClient(supabaseUrl, verejnyKlic()!, {
     global: { headers: { Authorization: authHeader } },
   });
   const { data: { user } } = await userClient.auth.getUser();
@@ -280,9 +293,18 @@ async function zjistitPodnety(
       podnety.push({
         druh: "sms_zadrzene",
         nadpis: `SMS čekají na rozhodnutí: ${p.neprirazene} zadržených zpráv, ${p.kolize} kolizí`,
-        podrobnosti: ["Owner → SMS čísla Jobi. Zprávy se nikomu nedoručily, dokud je nepřiřadíš."],
+        podrobnosti: ["Owner → SMS čísla jobi. Zprávy se nikomu nedoručily, dokud je nepřiřadíš."],
       });
     }
+  }
+
+  // Bezpečnostní poplachy: nárůst SMS/e-mailů, zastavení pojistkou, nové
+  // API tokeny, nové role admin/owner, SMS bez stropu, ztichlý hlídač.
+  const { data: bezpecnost, error: bezpecnostErr } = await svc.rpc("bezpecnost_podnety", { p_od: od });
+  if (bezpecnostErr) {
+    console.error("[alerts-check] bezpecnost_podnety:", bezpecnostErr.message);
+  } else if (bezpecnost) {
+    podnety.push(...podnetyBezpecnosti(bezpecnost as PodkladyBezpecnosti));
   }
 
   return podnety;
@@ -322,17 +344,17 @@ async function adresat(svc: Klient): Promise<string | null> {
   return data?.user?.email ?? null;
 }
 
-async function odeslat(komu: string, podnety: Podnet[], uvod: string): Promise<{ ok: boolean; error?: string }> {
+async function odeslat(svc: Klient, komu: string, podnety: Podnet[], uvod: string): Promise<{ ok: boolean; error?: string }> {
   const key = Deno.env.get("RESEND_API_KEY")?.trim();
   if (!key) return { ok: false, error: "Chybí RESEND_API_KEY." };
   const from = Deno.env.get("RESEND_FROM_EMAIL")?.trim() || "Jobi <onboarding@resend.dev>";
 
-  const nadpis = podnety.length === 1 ? podnety[0].nadpis : `${podnety.length} upozornění z Jobi`;
+  const nadpis = podnety.length === 1 ? podnety[0].nadpis : `${podnety.length} upozornění z jobi`;
   const telo = podnety
     .map((p) => `<h3 style="margin:20px 0 6px;font-size:15px">${esc(p.nadpis)}</h3><ul style="margin:0;padding-left:18px;color:#444">${p.podrobnosti.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>`)
     .join("");
   const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:14px;line-height:1.6;color:#111">
-<p style="margin:0 0 4px"><strong>Hlídač provozu Jobi</strong></p>
+<p style="margin:0 0 4px"><strong>Hlídač provozu jobi</strong></p>
 <p style="margin:0;color:#666">${esc(uvod)} Stejné upozornění se neopakuje dřív než za ${TICHO_HODIN} hodin.</p>
 ${telo}
 <p style="margin:24px 0 0;color:#666;font-size:12px">Podrobnosti jsou v aplikaci v Nastavení → Owner → Chyby.</p>
@@ -342,7 +364,7 @@ ${telo}
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
     body: JSON.stringify({ from, to: [komu], subject: `Jobi: ${nadpis}`, html }),
-  });
+  }, { svc, serviceId: null, druh: "poplach" });
   if (!res.ok) return { ok: false, error: `Resend ${res.status}: ${(await res.text()).slice(0, 300)}` };
   return { ok: true };
 }

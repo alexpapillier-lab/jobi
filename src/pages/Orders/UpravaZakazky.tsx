@@ -11,7 +11,9 @@ import { DeviceAutocomplete, HandoffMethodSelect } from "../../components/orders
 import { supabase } from "../../lib/supabaseClient";
 import { devLog } from "../../lib/devLog";
 import { normalizePhone } from "../../lib/phone";
-import { getDeviceOptions } from "../../lib/deviceOptions";
+import { sjednotMoznosti, type DeviceOptions } from "../../lib/deviceOptions";
+import type { TypZarizeni } from "../../../supabase/functions/_shared/obory";
+import { FormularPoliZarizeni, VyberTypuZarizeni } from "../../components/PoleZarizeni";
 import { getHandoffOptions } from "../../lib/handoffOptions";
 import { chybiPodkladZaruky } from "../../lib/zarizeniHistorie";
 import { BARVA_SEKCE, stylSekce } from "../../lib/sekceDetailu";
@@ -29,6 +31,8 @@ type Props = {
   matchedCustomerEdit: ShodaZakaznika | null;
   setMatchedCustomerEdit: React.Dispatch<React.SetStateAction<ShodaZakaznika | null>>;
   modelsWithHierarchy: ModelWithHierarchy[];
+  typyZarizeni?: TypZarizeni[];
+  moznostiZarizeni?: DeviceOptions;
 };
 
 export function UpravaZakazky({
@@ -41,7 +45,14 @@ export function UpravaZakazky({
   matchedCustomerEdit,
   setMatchedCustomerEdit,
   modelsWithHierarchy,
+  typyZarizeni = [],
+  moznostiZarizeni,
 }: Props) {
+  // Typ a pole: rozepsané ve formuláři, jinak ze zakázky.
+  const typId = editedTicket.deviceType !== undefined ? editedTicket.deviceType : detailedTicket.deviceType;
+  const hodnotyPoli = editedTicket.deviceFields ?? detailedTicket.deviceFields ?? {};
+  const typ = typyZarizeni.find((t) => t.id === typId);
+  const nabidka = sjednotMoznosti({ deviceConditions: typ?.stavPriPrijmu, deviceAccessories: typ?.prislusenstvi }, moznostiZarizeni);
   return (
     <div style={{ marginTop: 20 }}>
       <div style={{ fontWeight: 950, fontSize: 16, color: "var(--text)", marginBottom: 16 }}>Upravit zakázku</div>
@@ -300,8 +311,28 @@ export function UpravaZakazky({
                 error={undefined}
               />
             </div>
+            {typyZarizeni.some((t) => !t.archivovano || t.id === typId) && (
+              <div>
+                <div style={fieldLabel}>Typ zařízení</div>
+                <VyberTypuZarizeni
+                  typy={typyZarizeni}
+                  hodnota={typId}
+                  onZmena={(novy) => {
+                    if (novy !== typId && Object.keys(hodnotyPoli).length > 0
+                      && !window.confirm("Změnou typu se smažou vyplněné údaje zařízení. Pokračovat?")) return;
+                    setEditedTicket((p) => ({ ...p, deviceType: novy, deviceFields: {} }));
+                  }}
+                />
+                <FormularPoliZarizeni
+                  typ={typ}
+                  hodnoty={hodnotyPoli}
+                  idPrefix="edit-pole"
+                  onZmena={(h) => setEditedTicket((p) => ({ ...p, deviceFields: h }))}
+                />
+              </div>
+            )}
             <div>
-              <div style={fieldLabel}>Sériové číslo / IMEI</div>
+              <div style={fieldLabel}>{typ?.serioveCislo ?? "Sériové číslo / IMEI"}</div>
               <input
                 type="text"
                 value={editedTicket.serialOrImei || ""}
@@ -405,7 +436,7 @@ export function UpravaZakazky({
                 placeholder="Vyberte nebo napište vlastní..."
               />
               <datalist id="edit-device-condition-list">
-                {getDeviceOptions().deviceConditions.map((c, i) => (
+                {nabidka.deviceConditions.map((c, i) => (
                   <option key={i} value={c} />
                 ))}
               </datalist>
@@ -420,7 +451,7 @@ export function UpravaZakazky({
                 placeholder="Vyberte nebo napište vlastní..."
               />
               <datalist id="edit-device-accessories-list">
-                {getDeviceOptions().deviceAccessories.map((a, i) => (
+                {nabidka.deviceAccessories.map((a, i) => (
                   <option key={i} value={a} />
                 ))}
               </datalist>

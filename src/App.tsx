@@ -52,6 +52,7 @@ import { NapovedaPanel } from "./components/NapovedaPanel";
 import { PRUVODCI, dostupniPruvodci, nactiStavPruvodcu, nastavStavPruvodcu, oznacProsly, pruvodciProMisto, ulozStavPruvodcu, useStavPruvodcu, zahodNovinky, zjistiNovinky, type KontextPruvodcu, type Pruvodce } from "./lib/pruvodci";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { supabase } from "./lib/supabaseClient";
+import { zaznamenejAktivitu } from "./lib/telemetrie";
 import { startServicePresence } from "./lib/presence";
 import { jeZvyrazneni, VYCHOZI_ZVYRAZNENI, type ZvyrazneniStavu } from "./lib/zvyrazneniStavu";
 import { getPendingInviteToken, clearPendingInviteToken } from "./lib/pendingInvite";
@@ -289,6 +290,10 @@ export default function App() {
     if (!activeServiceId || !presenceUserId) return;
     return startServicePresence(activeServiceId, presenceUserId, { nickname: presenceNickname, avatarUrl: presenceAvatarUrl });
   }, [activeServiceId, presenceUserId, presenceNickname, presenceAvatarUrl]);
+  // Poslední den aktivity člena pro majitele Jobi – nejvýš 1 zápis denně (lib/telemetrie).
+  useEffect(() => {
+    if (activeServiceId && presenceUserId) zaznamenejAktivitu(activeServiceId);
+  }, [activeServiceId, presenceUserId]);
   const canManageDocuments = isAdmin || hasCapability("can_manage_documents");
   /* Statistiky ukazují peníze celého servisu – člen je vidí, dokud mu právo
      can_view_statistics někdo neodebere (Nastavení → Tým). Chybějící klíč
@@ -557,6 +562,19 @@ export default function App() {
     window.addEventListener("jobsheet:pruvodce", onPruvodce);
     return () => window.removeEventListener("jobsheet:pruvodce", onPruvodce);
   }, [spustPruvodceId]);
+
+  /* Odkaz z veřejné nápovědy: /servis/?pruvodce=<id> spustí průvodce, jakmile
+     jsou průvodci po přihlášení načtení. Parametr se z adresy hned odebere,
+     aby se průvodce nespouštěl při každém obnovení stránky. */
+  useEffect(() => {
+    if (typeof window === "undefined" || pruvodciDostupni.length === 0) return;
+    const url = new URL(window.location.href);
+    const id = url.searchParams.get("pruvodce");
+    if (!id) return;
+    url.searchParams.delete("pruvodce");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    spustPruvodceId(id);
+  }, [pruvodciDostupni, spustPruvodceId]);
   const kontextAgenta = useMemo(
     () => ({
       role: jeRootOwner ? "majitel aplikace" : isAdmin ? "majitel/správce servisu" : "člen týmu",
@@ -598,7 +616,7 @@ export default function App() {
       if (novinky.length === 1) {
         showPersistentToast(`Novinka: ${novinky[0].nazev}`, "info", { actionLabel: "Projít průvodce", onAction: () => spustPruvodce(novinky[0]), subtitle: novinky[0].popis, silent: true, onDismiss: () => zavritNovinky([novinky[0].id]) });
       } else if (novinky.length > 1) {
-        showPersistentToast(`${novinky.length} novinky v Jobi`, "info", {
+        showPersistentToast(`${novinky.length} novinky v jobi`, "info", {
           actionLabel: "Zobrazit",
           onAction: () => {
             setOpenSettingsToSubsection({ category: "app", subsection: "about_help" });
@@ -763,7 +781,7 @@ export default function App() {
       const documentsConfig = dbConfig?.config ?? null;
       const session = sessionData.data?.session;
       const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-      const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+      const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY) as string | undefined;
       const t = (localStorage.getItem("jobsheet_theme") || "light") as ThemeMode;
       let logo = getLogoColors(t, "auto");
       logo = { ...logo, foreground: logo.background };
@@ -1652,8 +1670,6 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
               activeServiceId={activeServiceId}
               openCustomerIntent={openCustomerIntent}
               onOpenCustomerIntentConsumed={() => setOpenCustomerIntent(null)}
-              openTicketIntent={openTicketIntent}
-              onOpenTicketIntentConsumed={() => setOpenTicketIntent(null)}
               onOpenSmsChat={(phone, displayName) => {
                 setOpenSmsIntent({ phone, displayName });
                 setActivePage("sms");
@@ -2006,7 +2022,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
             role="status"
             style={{ position: "fixed", left: "50%", bottom: 76, transform: "translateX(-50%)", zIndex: 1200, display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", borderRadius: 14, border: "1px solid var(--border)", background: "var(--panel)", boxShadow: "var(--shadow)", fontSize: 13, color: "var(--text)", maxWidth: "calc(100vw - 32px)" }}
           >
-            <span>Je připravená nová verze Jobi.</span>
+            <span>Je připravená nová verze jobi.</span>
             <button
               type="button"
               onClick={aktualizaceWebu.obnovit}

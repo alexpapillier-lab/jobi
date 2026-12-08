@@ -35,7 +35,7 @@ const arg = (jmeno, vychozi) => {
 
 const env = nactiEnv();
 const BASE = `${env.VITE_SUPABASE_URL}/functions/v1`;
-const HLAVICKY = { apikey: env.VITE_SUPABASE_ANON_KEY };
+const HLAVICKY = { apikey: env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY };
 
 const stupne = arg("stupne", "1,5,20,50").split(",").map(Number);
 const trvaniMs = Number(arg("sekundy", "30")) * 1000;

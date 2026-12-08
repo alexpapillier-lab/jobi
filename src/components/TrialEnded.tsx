@@ -82,7 +82,7 @@ export function TrialEnded({
         </div>
         <h1 style={{ margin: 0, fontSize: 21, fontWeight: 900, color: "var(--text)" }}>Zkušební období skončilo</h1>
         <p style={{ margin: "12px 0 6px", fontSize: 14, lineHeight: 1.6, color: "var(--muted)" }}>
-          Servis <b style={{ color: "var(--text)" }}>{serviceName}</b> si vyzkoušel Jobi na měsíc. Abyste mohli pokračovat,
+          Servis <b style={{ color: "var(--text)" }}>{serviceName}</b> si vyzkoušel jobi na měsíc. Abyste mohli pokračovat,
           vyberte si plán.
         </p>
         <p style={{ margin: "0 0 22px", fontSize: 13, lineHeight: 1.6, color: "var(--muted)" }}>
@@ -96,7 +96,7 @@ export function TrialEnded({
         ) : odeslano ? (
           <div style={{ padding: "14px 16px", borderRadius: 12, background: "var(--accent-soft)", border: "1px solid var(--accent)", fontSize: 14, color: "var(--text)", lineHeight: 1.6, textAlign: "left" }}>
             <b>Žádost o tarif {nazevTarifu(odeslano.tarif)}{odeslano.rocne ? " s roční platbou" : ""} je odeslaná.</b><br />
-            Fakturu s QR platbou pošleme na <b>{odeslano.email || "e-mail z údajů firmy"}</b>. Jakmile ji vystavíme, Jobi se samo odemkne – stačí stránku obnovit.
+            Fakturu s QR platbou pošleme na <b>{odeslano.email || "e-mail z údajů firmy"}</b>. Jakmile ji vystavíme, jobi se samo odemkne – stačí stránku obnovit.
             <div style={{ marginTop: 8 }}>
               <button type="button" onClick={() => setOdeslano(null)} style={{ background: "none", border: "none", padding: 0, color: "var(--accent)", fontSize: 13, textDecoration: "underline", cursor: "pointer" }}>Změnit tarif nebo e-mail</button>
               {" · "}

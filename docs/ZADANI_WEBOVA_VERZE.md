@@ -73,7 +73,7 @@ podcesta, ať se to neplete s `web/`.
 
 Anon klíč bude veřejný stejně jako v desktopu, takže **všechno stojí a padá
 na RLS**. Před spuštěním projít znovu; stav a metodu popisuje
-`docs/AUDIT_2026-09.md`, včetně toho, jak se ověřuje anon přístup curlem.
+`jobi-interni:docs/AUDIT_2026-09.md`, včetně toho, jak se ověřuje anon přístup curlem.
 
 ## UI
 

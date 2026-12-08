@@ -202,6 +202,33 @@ test.describe("SMS chaty", () => {
     expect(poruseni).toEqual([]);
   });
 
+  test("pojistka platformy (vypínač nebo strop): uživatel uvidí srozumitelnou hlášku a text mu zůstane", async ({ page }) => {
+    const poruseni: string[] = [];
+    await zakazSit(page, poruseni);
+    await predstirejSms(page);
+
+    // sms-send, když SMS zastaví pojistka (migrace 20261229100000): 429 + code „pojistka“.
+    await page.route("**/functions/v1/sms-send", (route) =>
+      route.fulfill({
+        status: 429,
+        contentType: "application/json",
+        headers: { "access-control-allow-origin": "*" },
+        body: JSON.stringify({ error: "Odesílání SMS je v jobi dočasně pozastavené. Zkuste to prosím později.", code: "pojistka", duvod: "vypnuto" }),
+      }),
+    );
+
+    await prihlasSe(page);
+    await otevriChat(page);
+
+    const pole = page.getByPlaceholder("Napište zprávu…");
+    await pole.fill("Zkouška pojistky");
+    await page.getByRole("button", { name: "Odeslat" }).click();
+
+    await expect(page.getByText(/dočasně pozastavené/)).toBeVisible();
+    await expect(pole).toHaveValue("Zkouška pojistky");
+    expect(poruseni).toEqual([]);
+  });
+
   test("zpráva, která projde, se ukáže v chatu", async ({ page }) => {
     const poruseni: string[] = [];
     await zakazSit(page, poruseni);

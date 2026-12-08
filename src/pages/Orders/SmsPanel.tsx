@@ -6,6 +6,7 @@
 import type React from "react";
 import { Button } from "../../components/ui";
 import { SmsChat } from "../../components/SmsChat";
+import { SmsSouhlasy } from "../../components/SmsSouhlasy";
 import type { TicketEx, UIConfig } from "./typy";
 
 type Props = {
@@ -60,6 +61,15 @@ export function SmsPanel({ detailedTicket, activeServiceId, sidebarPosition, onC
         </div>
         <Button variant="soft" onClick={onClose} style={{ width: 36, height: 36 }} aria-label="Zavřít">×</Button>
       </div>
+      <details style={{ padding: "6px 12px", borderBottom: "1px solid var(--border)", fontSize: 13, maxHeight: "45%", overflow: "auto" }}>
+        <summary style={{ cursor: "pointer", fontWeight: 700 }}>Souhlasy zákazníka se SMS</summary>
+        <SmsSouhlasy
+          serviceId={(detailedTicket as { service_id?: string }).service_id ?? activeServiceId ?? null}
+          telefon={detailedTicket.customerPhone}
+          zpusob="prijem_zakazky"
+          ticketId={detailedTicket.id}
+        />
+      </details>
       <div style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
         <SmsChat
           ticketId={detailedTicket.id}

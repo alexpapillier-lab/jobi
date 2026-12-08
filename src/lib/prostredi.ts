@@ -1,7 +1,7 @@
 /**
  * Proti kterému prostředí aplikace běží.
  *
- * Staging je kopie produkce bez osobních údajů (docs/STAGING.md) – vypadá
+ * Staging je kopie produkce bez osobních údajů (jobi-interni:docs/STAGING.md) – vypadá
  * stejně, má stejné servisy i zakázky. Bez viditelného označení by se snadno
  * stalo, že člověk zkouší „na stagingu“ a přitom kliká v produkci, nebo
  * naopak. Proto v režimu staging (npm run dev:staging, dev:web:staging,

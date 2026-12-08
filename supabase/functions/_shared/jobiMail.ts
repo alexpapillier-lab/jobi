@@ -88,10 +88,10 @@ export function mailPozvanky(servis: string, kod: string, uzMaUcet: boolean): { 
   if (uzMaUcet) {
     return {
       predmet,
-      text: `Pozvánka do servisu ${nazev}\n\nÚčet v Jobi už máte. Přihlaste se a kód zadejte v Nastavení → Můj profil:\n\n${kod}\n\nKód platí 14 dní.`,
+      text: `Pozvánka do servisu ${nazev}\n\nÚčet v jobi už máte. Přihlaste se a kód zadejte v Nastavení → Můj profil:\n\n${kod}\n\nKód platí 14 dní.`,
       html: jobiMailHtml({
         nadpis: predmet,
-        uvod: [`Servis ${bezpecny} vás zve mezi své členy. Účet v Jobi už máte, stačí se přihlásit a kód zadat v <strong style="color:#101820">Nastavení → Můj profil</strong>.`],
+        uvod: [`Servis ${bezpecny} vás zve mezi své členy. Účet v jobi už máte, stačí se přihlásit a kód zadat v <strong style="color:#101820">Nastavení → Můj profil</strong>.`],
         kod: { popisek: "Kód z pozvánky", hodnota: kod },
         poznamky: ["Kód platí 14 dní."],
       }),
@@ -100,10 +100,10 @@ export function mailPozvanky(servis: string, kod: string, uzMaUcet: boolean): { 
   const odkaz = odkazNaRegistraciSPozvankou(kod);
   return {
     predmet,
-    text: `Pozvánka do servisu ${nazev}\n\nZaložte si účet v Jobi a přidáte se k servisu. Tento odkaz otevře registraci s vyplněným kódem:\n${odkaz}\n\nNebo kód zadejte při registraci ručně (odkaz „Mám kód z pozvánky“):\n\n${kod}\n\nKód platí 14 dní a je vázaný na tento e-mail.`,
+    text: `Pozvánka do servisu ${nazev}\n\nZaložte si účet v jobi a přidáte se k servisu. Tento odkaz otevře registraci s vyplněným kódem:\n${odkaz}\n\nNebo kód zadejte při registraci ručně (odkaz „Mám kód z pozvánky“):\n\n${kod}\n\nKód platí 14 dní a je vázaný na tento e-mail.`,
     html: jobiMailHtml({
       nadpis: predmet,
-      uvod: [`Servis ${bezpecny} vás zve mezi své členy. Založte si účet v Jobi a po registraci budete rovnou v servisu.`],
+      uvod: [`Servis ${bezpecny} vás zve mezi své členy. Založte si účet v jobi a po registraci budete rovnou v servisu.`],
       tlacitko: { text: "Založit účet a přidat se", url: odkaz },
       kod: {
         predKodem: "Tlačítko otevře registraci s vyplněným kódem. Kdyby nefungovalo, zvolte při registraci „Mám kód z pozvánky“ a vložte ho ručně:",
@@ -118,11 +118,11 @@ export function mailPozvanky(servis: string, kod: string, uzMaUcet: boolean): { 
 /** Obnovení hesla: předmět, text a HTML. */
 export function mailObnovyHesla(kod: string): { predmet: string; text: string; html: string } {
   return {
-    predmet: "Obnovení hesla – Jobi",
-    text: `Obnovení hesla v Jobi\n\nVáš kód pro obnovu hesla: ${kod}\n\nKód platí 1 hodinu. Zadejte ho v Jobi (Zapomněl jsem heslo → kód a nové heslo).\n\nPokud jste o obnovu nežádali, e-mail ignorujte – heslo zůstává stejné.`,
+    predmet: "Obnovení hesla – jobi",
+    text: `Obnovení hesla v jobi\n\nVáš kód pro obnovu hesla: ${kod}\n\nKód platí 1 hodinu. Zadejte ho v jobi (Zapomněl jsem heslo → kód a nové heslo).\n\nPokud jste o obnovu nežádali, e-mail ignorujte – heslo zůstává stejné.`,
     html: jobiMailHtml({
       nadpis: "Obnovení hesla",
-      uvod: ["V Jobi na přihlašovací obrazovce zvolte „Zapomněl jsem heslo“ a zadejte tento kód spolu s novým heslem."],
+      uvod: ["V jobi na přihlašovací obrazovce zvolte „Zapomněl jsem heslo“ a zadejte tento kód spolu s novým heslem."],
       kod: { popisek: "Kód pro obnovu hesla", hodnota: kod },
       poznamky: ["Kód platí 1 hodinu.", "Pokud jste o obnovu nežádali, e-mail ignorujte – heslo zůstává stejné."],
     }),
