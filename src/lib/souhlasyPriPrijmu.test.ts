@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { druhyKZaskrtnuti, platneSouhlasy, predemZaskrtnuteDruhy, sPredvyplnenymiSouhlasy, servisniPredemZaskrtnout, souhlasyKZapisu, souhlasyPredvyplnit, type SouhlasyDraftu } from "./souhlasyPriPrijmu";
+import { dokladSouhlasu, druhyKZaskrtnuti, jeRecenzePredvyplnena, platneSouhlasy, predemZaskrtnuteDruhy, sPredvyplnenymiSouhlasy, servisniPredemZaskrtnout, souhlasyKZapisu, souhlasyPredvyplnit, zneniPredvyplnene, zneniRecenzePredvyplnene, type SouhlasyDraftu } from "./souhlasyPriPrijmu";
+import { zneniSouhlasu } from "../../supabase/functions/_shared/smsSouhlas";
 
 const at = "2026-11-01T10:00:00Z";
 
@@ -48,17 +49,22 @@ describe("předem zaškrtnutý souhlas se servisními SMS", () => {
     expect(predemZaskrtnuteDruhy({ souhlasServisniPriPrijmuPredem: true })).toEqual(["servisni"]);
   });
 
-  it("recenze a marketing nikdy, ani s cizími klíči v configu", () => {
+  it("bez nastavení recenzí se hodnocení nepředvyplní", () => {
+    expect(predemZaskrtnuteDruhy({ souhlasServisniPriPrijmuPredem: true })).not.toContain("recenze");
+  });
+
+  it("s nastavením recenzí i hodnocení, marketing nikdy ani s cizími klíči v configu", () => {
+    expect(predemZaskrtnuteDruhy({ souhlasRecenzePriPrijmuPredem: true })).toEqual(["recenze"]);
     const config = {
       souhlasServisniPriPrijmuPredem: true,
       souhlasyPriPrijmuZaskrtnute: true,
       souhlasRecenzePriPrijmuPredem: true,
       souhlasMarketingPriPrijmuPredem: true,
+      marketing: true,
     };
     const druhy = predemZaskrtnuteDruhy(config);
-    expect(druhy).not.toContain("recenze");
     expect(druhy).not.toContain("marketing");
-    expect(druhy).toEqual(["servisni"]);
+    expect(druhy).toEqual(["servisni", "recenze"]);
   });
 
   it("platný servisní souhlas se znovu nepředvyplňuje", () => {
@@ -102,9 +108,24 @@ describe("předvyplnění v konceptu a zápis do evidence", () => {
     expect(souhlasyKZapisu(d.smsSouhlasy)).toEqual([]);
   });
 
-  it("recenze a marketing nepředvyplní, ani kdyby je dostal", () => {
-    const d = sPredvyplnenymiSouhlasy(prazdny, ["recenze", "marketing"], zneni);
+  it("marketing nepředvyplní, ani kdyby ho dostal", () => {
+    const d = sPredvyplnenymiSouhlasy(prazdny, ["marketing"], zneni);
     expect(d.smsSouhlasy).toBeUndefined();
+    const d2 = sPredvyplnenymiSouhlasy(prazdny, ["recenze", "marketing"], zneni);
+    expect(d2.smsSouhlasy).toEqual({ recenze: "znění recenze" });
+  });
+
+  it("předvyplněné hodnocení se zapíše jako neodmítnutí, ne jako souhlas", () => {
+    const d = sPredvyplnenymiSouhlasy(prazdny, ["servisni", "recenze"], (x) => zneniPredvyplnene(x, "Servis X"));
+    expect(d.smsSouhlasy?.servisni).toBe(zneniSouhlasu("servisni", "Servis X"));
+    expect(d.smsSouhlasy?.recenze).toBe(zneniRecenzePredvyplnene("Servis X"));
+    expect(d.smsSouhlasy?.recenze).not.toMatch(/^Souhlasím/);
+    expect(jeRecenzePredvyplnena(d.smsSouhlasy?.recenze)).toBe(true);
+    expect(dokladSouhlasu("recenze", d.smsSouhlasy!.recenze!, "t1")).toMatchObject({ ticket_id: "t1", predvyplneno: true });
+    // Aktivně zaškrtnutý souhlas má běžné znění a běžný doklad.
+    expect(jeRecenzePredvyplnena(zneniSouhlasu("recenze", "Servis X"))).toBe(false);
+    expect(dokladSouhlasu("recenze", zneniSouhlasu("recenze", "Servis X"), "t1")).toEqual({ ticket_id: "t1" });
+    expect(dokladSouhlasu("servisni", zneniSouhlasu("servisni", "Servis X"), "t1")).toEqual({ ticket_id: "t1" });
   });
 
   it("znění se ukládá přesně, jak bylo zobrazené", () => {

@@ -41,7 +41,7 @@ import { NovaZakazkaZarizeni } from "./NovaZakazkaZarizeni";
 import { useNazevServisuProSms } from "../../lib/smsNahled";
 import { DRUHY_SOUHLASU, zneniSouhlasu } from "../../../supabase/functions/_shared/smsSouhlas";
 import { loadServiceConfig } from "../../lib/serviceSettingsSync";
-import { druhyKZaskrtnuti, platneSouhlasy, predemZaskrtnuteDruhy, sPredvyplnenymiSouhlasy, souhlasyPredvyplnit } from "../../lib/souhlasyPriPrijmu";
+import { druhyKZaskrtnuti, jeRecenzePredvyplnena, platneSouhlasy, predemZaskrtnuteDruhy, sPredvyplnenymiSouhlasy, souhlasyPredvyplnit, zneniPredvyplnene } from "../../lib/souhlasyPriPrijmu";
 import { normalizeE164 } from "../../../supabase/functions/_shared/sms";
 
 const ZADNE_SOUHLASY: ReturnType<typeof platneSouhlasy> = {};
@@ -206,8 +206,9 @@ export function NovaZakazkaPanel({
      událost, takže sedí odvolání i STOP) a jen se ukážou – znovu se
      nezapisují. Nový souhlas vznikne jen výslovným zaškrtnutím obsluhou. */
   const [predvyplnit, setPredvyplnit] = useState(false);
-  /* Druhy, které servis předem zaškrtává (config.souhlasServisniPriPrijmuPredem):
-     nejvýš servisní SMS, recenze a marketing nikdy – hlídá predemZaskrtnuteDruhy. */
+  /* Druhy, které servis předem zaškrtává (config.souhlasServisniPriPrijmuPredem,
+     config.souhlasRecenzePriPrijmuPredem): nejvýš servisní SMS a žádost
+     o hodnocení (jako možnost odmítnout), marketing nikdy – hlídá predemZaskrtnuteDruhy. */
   const [servisConfig, setServisConfig] = useState<Record<string, unknown> | null>(null);
   useEffect(() => {
     if (!isNewOpen || !activeServiceId) return;
@@ -251,7 +252,7 @@ export function NovaZakazkaPanel({
   useEffect(() => {
     if (!maTelefon || !predemKlic || nazevSms === null) return;
     const druhy = predemKlic.split(",") as typeof predemDruhy;
-    setNewDraft((p) => sPredvyplnenymiSouhlasy(p, druhy, (d) => zneniSouhlasu(d, nazevSms)));
+    setNewDraft((p) => sPredvyplnenymiSouhlasy(p, druhy, (d) => zneniPredvyplnene(d, nazevSms)));
   }, [maTelefon, predemKlic, nazevSms, setNewDraft]);
   const kZaskrtnuti = druhyKZaskrtnuti(platne, newDraft.smsSouhlasy);
   return createPortal(
@@ -482,7 +483,7 @@ export function NovaZakazkaPanel({
 
             {/* Souhlasy se SMS při příjmu. Výchozí stav: nic předem zaškrtnuté.
                 Nastavení → Zakázky → Povinná pole: servis si může předem
-                zaškrtávat servisní SMS (recenze a marketing nikdy) a nechat
+                zaškrtávat servisní SMS a žádost o hodnocení (marketing nikdy) a nechat
                 ukázat dříve udělené platné souhlasy jen pro čtení. Nově
                 zaškrtnuté se uloží po založení zakázky (doklad = zakázka). */}
             {newDraft.customerPhone.trim() && (
@@ -510,6 +511,11 @@ export function NovaZakazkaPanel({
                       />
                       <span>
                         {zneni}
+                        {!platnyOd && druh === "recenze" && jeRecenzePredvyplnena(newDraft.smsSouhlasy?.recenze) && (
+                          <span style={fieldMuted}>
+                            {" "}– předvyplněno, zákazníkovi řekněte, že to může odmítnout (pak odškrtněte)
+                          </span>
+                        )}
                         {platnyOd && (
                           <span style={fieldMuted}>
                             {" "}– platný souhlas z {new Date(platnyOd).toLocaleDateString("cs-CZ")}, odvolat jde v kartě zákazníka

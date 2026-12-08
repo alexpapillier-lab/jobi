@@ -9,7 +9,7 @@
  * znovu nezapisují: vyplnění telefonu ani přepínač nový souhlas
  * nevytvoří. Nový souhlas zaznamená jen obsluha zaškrtnutím.
  */
-import { DRUHY_SOUHLASU, type DruhSouhlasu } from "../../supabase/functions/_shared/smsSouhlas";
+import { DRUHY_SOUHLASU, zneniSouhlasu, type DruhSouhlasu } from "../../supabase/functions/_shared/smsSouhlas";
 
 export const KLIC_PREDVYPLNENI = "souhlasyPriPrijmuZaskrtnute";
 
@@ -39,34 +39,60 @@ export function platneSouhlasy(stav: unknown): Partial<Record<DruhSouhlasu, stri
 }
 
 /**
- * Předem zaškrtnutý souhlas se servisními SMS (per-servis nastavení,
- * výchozí vypnuto). Servisní SMS k vlastní zakázce jsou provozní sdělení,
- * proto je servis smí mít předvyplněné – obsluha je ale může odškrtnout.
+ * Předem zaškrtnuté souhlasy při příjmu (per-servis nastavení, výchozí vypnuto).
  *
- * Recenze a marketing se předem NIKDY nezaškrtávají: souhlas s obchodními
- * sděleními (zákon 480/2004 Sb.) musí být aktivní úkon, předem zaškrtnuté
- * políčko souhlasem není (GDPR, rozsudek SDEU C-673/17 Planet49).
+ * - Servisní SMS k vlastní zakázce jsou provozní sdělení – smí být
+ *   předvyplněné, obsluha je může odškrtnout.
+ * - Žádost o hodnocení smí být předvyplněná jako možnost ODMÍTNOUT
+ *   (výjimka pro stávající zákazníky, § 7 odst. 3 zákona 480/2004 Sb.).
+ *   Do evidence se pak nezapíše jako „Souhlasím…“, ale jako
+ *   `zneniRecenzePredvyplnene` – předem zaškrtnuté políčko souhlasem není
+ *   (GDPR, rozsudek SDEU C-673/17 Planet49).
+ * - Marketing se předem NIKDY nezaškrtává.
  */
 export const KLIC_SERVISNI_PREDEM = "souhlasServisniPriPrijmuPredem";
+export const KLIC_RECENZE_PREDEM = "souhlasRecenzePriPrijmuPredem";
 
-/** Jediné druhy, které se smí kdy předem zaškrtnout. */
-const SMI_BYT_PREDEM: readonly DruhSouhlasu[] = ["servisni"];
+/** Jediné druhy, které se smí kdy předem zaškrtnout. Marketing nikdy. */
+const SMI_BYT_PREDEM: readonly DruhSouhlasu[] = ["servisni", "recenze"];
+
+/** Co se zapíše do evidence u předvyplněné a neodškrtnuté žádosti o hodnocení. */
+const RECENZE_PRED = "Zákazník byl při příjmu zakázky informován o zaslání SMS se žádostí o hodnocení služeb ";
+const RECENZE_ZA = " a o možnosti ji bezplatně odmítnout; neodmítl.";
+export function zneniRecenzePredvyplnene(nazevServisu: string): string {
+  const s = (nazevServisu ?? "").trim() || "servisu";
+  return `${RECENZE_PRED}${s}${RECENZE_ZA}`;
+}
+export function jeRecenzePredvyplnena(zneni: string | undefined): boolean {
+  return !!zneni && zneni.startsWith(RECENZE_PRED) && zneni.endsWith(RECENZE_ZA);
+}
+
+/** Znění, které se při předvyplnění vloží do konceptu. */
+export function zneniPredvyplnene(druh: DruhSouhlasu, nazevServisu: string): string {
+  return druh === "recenze" ? zneniRecenzePredvyplnene(nazevServisu) : zneniSouhlasu(druh, nazevServisu);
+}
+
+export function recenzePredemZaskrtnout(config: Record<string, unknown> | null | undefined): boolean {
+  return config?.[KLIC_RECENZE_PREDEM] === true;
+}
 
 export function servisniPredemZaskrtnout(config: Record<string, unknown> | null | undefined): boolean {
   return config?.[KLIC_SERVISNI_PREDEM] === true;
 }
 
 /**
- * Které druhy se mají v nové zakázce předem zaškrtnout. Nikdy ne recenze ani
- * marketing (ani kdyby je někdo do configu dopsal), nikdy ne druh, který už
+ * Které druhy se mají v nové zakázce předem zaškrtnout. Nikdy ne marketing
+ * (ani kdyby ho někdo do configu dopsal), nikdy ne druh, který už
  * zákazník má platně udělený (ten se ukáže jen pro čtení a znovu se nezapisuje).
  */
 export function predemZaskrtnuteDruhy(
   config: Record<string, unknown> | null | undefined,
   platne: Partial<Record<DruhSouhlasu, string>> = {},
 ): DruhSouhlasu[] {
-  if (!servisniPredemZaskrtnout(config)) return [];
-  return SMI_BYT_PREDEM.filter((d) => !platne[d]);
+  const druhy: DruhSouhlasu[] = [];
+  if (servisniPredemZaskrtnout(config)) druhy.push("servisni");
+  if (recenzePredemZaskrtnout(config)) druhy.push("recenze");
+  return druhy.filter((d) => SMI_BYT_PREDEM.includes(d) && !platne[d]);
 }
 
 /**
@@ -89,8 +115,7 @@ export type SouhlasyDraftu = {
  * Předvyplní do konceptu zakázky dané druhy (výsledek `predemZaskrtnuteDruhy`)
  * – jen jednou za koncept. Když je obsluha pak odškrtne, znovu se nezaškrtnou
  * (příznak `smsSouhlasyPredvyplneno` zůstává v konceptu) a do evidence se nic
- * nezapíše. Recenze a marketing projdou filtrem jen jako pojistka – sem se
- * nikdy dostat nemají.
+ * nezapíše. Marketing neprojde (pojistka – sem se nikdy dostat nemá).
  */
 export function sPredvyplnenymiSouhlasy<T extends SouhlasyDraftu>(
   draft: T,
@@ -111,4 +136,15 @@ export function souhlasyKZapisu(smsSouhlasy: Partial<Record<DruhSouhlasu, string
     const z = smsSouhlasy?.[d];
     return typeof z === "string" && z ? [[d, z] as [DruhSouhlasu, string]] : [];
   });
+}
+
+/**
+ * Doklad k zápisu souhlasu při příjmu: odkaz na zakázku, u předvyplněné
+ * žádosti o hodnocení navíc právní základ (nejde o souhlas, ale o neodmítnutí).
+ */
+export function dokladSouhlasu(druh: DruhSouhlasu, zneni: string, ticketId: string): Record<string, unknown> {
+  if (druh === "recenze" && jeRecenzePredvyplnena(zneni)) {
+    return { ticket_id: ticketId, predvyplneno: true, zaklad: "§ 7 odst. 3 zákona 480/2004 Sb. – stávající zákazník neodmítl" };
+  }
+  return { ticket_id: ticketId };
 }

@@ -211,6 +211,11 @@ export type FaktaKandidata = {
   /** Poslední žádost stejnému zákazníkovi (podle zákazníka, telefonu nebo e-mailu). */
   posledniZadost: Date | null;
   limitDni: number;
+  /**
+   * Pravidlo „Každému zákazníkovi jen jednou“: jakákoli dřívější žádost
+   * (volající ji hledá bez časového omezení) znamená neposílat.
+   */
+  jenJednou?: boolean;
   /** Umí servis poslat SMS (modul, číslo)? Když ne a zákazník má e-mail, jde e-mail. */
   smsDostupna?: boolean;
 };
@@ -253,6 +258,9 @@ export function posudKandidata(f: FaktaKandidata): PosudekKandidata {
       ok: false,
       duvod: maTelefon(f.telefon) ? "Servis nemůže poslat SMS a zákazník nemá e-mail" : "Zákazník nemá telefon ani e-mail",
     };
+  }
+  if (f.jenJednou && f.posledniZadost) {
+    return { ok: false, duvod: "Zákazník už žádost o hodnocení dostal (pravidlo: jen jednou)" };
   }
   const limit = platnyLimitDni(f.limitDni);
   if (f.posledniZadost && limit > 0) {

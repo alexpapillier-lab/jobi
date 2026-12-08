@@ -78,7 +78,8 @@ platného `review_url`, zákazník s `customers.neposilat_zadost_o_recenzi`,
 zakázka, ke které žádost už odešla, zákazník bez telefonu i e-mailu,
 a zákazník, kterému žádost odešla za posledních
 `conditions.customer_cooldown_days` dní (výchozí 90; hledá se podle
-zákazníka, telefonu i e-mailu). Kanál: SMS (stejná cesta jako akce `sms`,
+zákazníka, telefonu i e-mailu). S `conditions.customer_once: true` se
+žádost stejnému zákazníkovi pošle jen jednou za celou dobu. Kanál: SMS (stejná cesta jako akce `sms`,
 balíček, chat), bez telefonu nebo bez SMS modulu e-mail. Po odeslání řádek
 v `zadosti_o_recenzi`. Proměnná `{{review_url}}`; když ji šablona nemá,
 odkaz se přidá na konec.

@@ -103,6 +103,8 @@ type Conditions = {
   send_to_hour?: number;
   time_zone?: string;
   customer_cooldown_days?: number;
+  /** Žádost o recenzi každému zákazníkovi jen jednou (bez ohledu na limit dní). */
+  customer_once?: boolean;
 };
 
 type Rule = {
@@ -814,6 +816,7 @@ async function actionReviewRequest(
   const phoneE164 = phoneRaw ? normalizeE164(phoneRaw) : null;
   const email = maEmail(ticket.customer_email) ? String(ticket.customer_email).trim().toLowerCase() : null;
   const limitDays = platnyLimitDni(c.customer_cooldown_days ?? RECENZE_VYCHOZI.limitDni);
+  const jenJednou = c.customer_once === true;
 
   const customer = await findReviewCustomer(svc, ctx, ticket, phoneE164);
 
@@ -825,7 +828,7 @@ async function actionReviewRequest(
     .limit(1);
   if (sentErr) throw new Error(`Předchozí žádosti se nepodařilo načíst: ${sentErr.message}`);
 
-  const last = await lastReviewRequestAt(svc, ctx.serviceId, zacatekLimitu(now, limitDays), {
+  const last = await lastReviewRequestAt(svc, ctx.serviceId, jenJednou ? new Date(0) : zacatekLimitu(now, limitDays), {
     customerId: customer?.id ?? null,
     phone: phoneE164,
     email,
@@ -859,6 +862,7 @@ async function actionReviewRequest(
     odeslanoNaZakazku: Array.isArray(sentRows) && sentRows.length > 0,
     posledniZadost: last,
     limitDni: limitDays,
+    jenJednou,
     smsDostupna: smsReason === null,
   });
   if (!verdict.ok) return ["skipped", verdict.duvod];

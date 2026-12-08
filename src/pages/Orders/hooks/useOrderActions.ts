@@ -11,7 +11,7 @@ import { mapSupabaseTicketToTicketEx, type TicketEx } from "../../Orders";
 import { zkratkaZConfigu } from "../../../lib/servisy";
 import { SLOUPCE_DETAILU } from "../../../lib/sloupceZakazky";
 import { jeNasZapis, konfliktniPole, zmenenaPole, zmenilaSeVerze, type PoleZakazky } from "../../../lib/editaceZamek";
-import { souhlasyKZapisu } from "../../../lib/souhlasyPriPrijmu";
+import { dokladSouhlasu, souhlasyKZapisu } from "../../../lib/souhlasyPriPrijmu";
 
 // Helper: load service settings for code generation
 async function loadServiceSettingsForCode(
@@ -518,7 +518,7 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
             p_udelen: true,
             p_zpusob: "prijem_zakazky",
             p_zneni: zneni,
-            p_doklad: { ticket_id: createdTickets[0].id },
+            p_doklad: dokladSouhlasu(druh, zneni, createdTickets[0].id),
           });
           if (souhlasErr) chyb += 1;
         }
