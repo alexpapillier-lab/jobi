@@ -29,6 +29,7 @@ import type { PerformedRepair } from "./types";
 import type { DeviceRepair } from "../../lib/catalogStorage";
 import { QuoteBuilder, soucetPolozek } from "./QuoteBuilder";
 import { korunami } from "../../lib/slevaZakazky";
+import { zkopirovat } from "../../lib/schranka";
 
 /**
  * Karta „Zákaznický portál“ v detailu zakázky.
@@ -302,7 +303,7 @@ export function PortalCard({
   const copyLink = async () => {
     if (!url) return;
     try {
-      await navigator.clipboard.writeText(url);
+      if (!(await zkopirovat(url))) throw new Error("Zápis do schránky se nepovedl");
       showToast("Odkaz zkopírován", "success");
     } catch (error) {
       reportError({ code: "portal.copy_failed", error, userMessage: "Odkaz se nepodařilo zkopírovat", source: "PortalCard", serviceId });

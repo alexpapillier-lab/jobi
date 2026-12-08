@@ -246,6 +246,7 @@ export function DetailDalsiKarty({
           katalog={nahradniZarizeni}
           branchId={hasBranches ? detailedTicket.branchId ?? null : null}
           nazevPobocky={(id) => branchById(id)?.name ?? "jiná pobočka"}
+          aktor={{ id: currentUserId, jmeno: currentUserNickname }}
           pujcenaJinde={(() => {
             // Které zařízení je právě u jiného zákazníka (viz pujceneKusy).
             const out: Record<string, string> = {};

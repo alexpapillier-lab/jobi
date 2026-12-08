@@ -12,6 +12,7 @@ import { signalySeznamu, type Signal } from "../analytika/signaly";
 import { useZapisPlatby } from "../finance/kontext";
 import { ulozSeznam } from "../seznamServisu";
 import { UlozenePohledy } from "../crm/UlozenePohledy";
+import { zkopirovat } from "../../lib/schranka";
 
 type Sloupec = "obchod" | "pozornost" | "cena" | "platba" | "aktivita" | "zakazky" | "clenu" | "chyby";
 const SLOUPCE: { id: Sloupec; nazev: string; vpravo?: boolean }[] = [
@@ -152,7 +153,7 @@ export const Servisy = memo(function Servisy({ cesta, souhrny, data }: { cesta: 
                       <a className="ow-menu-polozka" href={sestavHash({ sekce: "servisy", servis: s.id, zalozka: "moduly" })}>Tarif a moduly</a>
                       <button type="button" className="ow-menu-polozka" onClick={() => otevri({ serviceId: s.id })}>Zapsat platbu</button>
                       <div className="ow-menu-oddel" />
-                      <button type="button" className="ow-menu-polozka" onClick={() => void navigator.clipboard?.writeText(s.id)}>Kopírovat ID</button>
+                      <button type="button" className="ow-menu-polozka" onClick={() => void zkopirovat(s.id)}>Kopírovat ID</button>
                     </Nabidka>
                   </td>
                 </tr>

@@ -14,6 +14,7 @@ import { setMemberBranches } from "../../lib/branches";
 import { CheckIcon } from "../../components/icons";
 import { useBranches } from "../../context/BranchContext";
 import { setMemberHomeBranch } from "../../lib/branches";
+import { zkopirovat } from "../../lib/schranka";
 
 /** Šipka rozbalovací nabídky – nahrazuje textové ▼, které se v každém systému kreslilo jinak. */
 function ChevronDownIcon() {
@@ -647,9 +648,10 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
 
       const inviteToken = data?.token ?? null;
       if (inviteToken) {
-        navigator.clipboard.writeText(inviteToken).then(
-          () => showToast("Pozvánka vytvořena. Kód pro registraci byl zkopírován do schránky – předejte ho pozvanému.", "success"),
-          () => showToast(`Pozvánka vytvořena. Kód pro registraci: ${inviteToken}`, "success")
+        void zkopirovat(inviteToken).then((ok) =>
+          ok
+            ? showToast("Pozvánka vytvořena. Kód pro registraci byl zkopírován do schránky – předejte ho pozvanému.", "success")
+            : showToast(`Pozvánka vytvořena. Kód pro registraci: ${inviteToken}`, "success")
         );
       } else if (data?.email_sent === false) {
         const raw = data?.email_skipped_reason || data?.email_error || "";
@@ -1196,9 +1198,8 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
                           onClick={() => {
                             const code = invite.token ?? fetchedInviteTokens[invite.id];
                             if (code) {
-                              navigator.clipboard.writeText(code).then(
-                                () => showToast("Kód zkopírován do schránky", "success"),
-                                () => showToast("Kopírování se nezdařilo", "error")
+                              void zkopirovat(code).then((ok) =>
+                                ok ? showToast("Kód zkopírován do schránky", "success") : showToast("Kopírování se nezdařilo", "error")
                               );
                             }
                           }}
