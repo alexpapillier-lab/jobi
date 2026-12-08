@@ -1,6 +1,6 @@
 /**
  * Frekvenční limity na uživatele (tabulka limity_uzivatelu, funkce
- * limit_zapocitej v migraci 20261231090000_limity_uzivatelu.sql).
+ * limit_zapocitej v migraci 20261231120000_limity_uzivatelu.sql).
  *
  * Edge funkce běží jako service_role, takže si limit musí hlídat samy.
  * Každé okno se započítá zvlášť; odmítnuté volání se nezapočítá.

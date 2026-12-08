@@ -1,4 +1,4 @@
--- Testy limit_zapocitej (migrace 20261231090000_limity_uzivatelu.sql):
+-- Testy limit_zapocitej (migrace 20261231120000_limity_uzivatelu.sql):
 -- frekvenční limity edge funkcí document-pdf a service-create.
 --
 -- Běží proti LOKÁLNÍ databázi se stuby Supabase a všemi migracemi, NIKDY
