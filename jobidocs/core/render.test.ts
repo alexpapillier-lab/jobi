@@ -331,3 +331,20 @@ describe("diagnostický protokol z reklamace", () => {
     expect(html).not.toContain("Původní zakázka");
   });
 });
+
+describe("měna v dokumentu (bezpečnostní test 8. 12. 2026)", () => {
+  const args = { template: defaultTemplate("faktura"), brand: DEFAULT_BRAND, theme: DEFAULT_THEME, options: { mode: "print" as const } };
+  it("podvržený kód měny se do HTML nedostane", () => {
+    const data = sampleData("faktura");
+    const zla = '<img src=x onerror="alert(1)">';
+    const html = renderDocument({ ...args, data: { ...data, totals: { ...(data.totals ?? {}), currency: zla } } });
+    expect(html).not.toContain('onerror="alert(1)"');
+    expect(html).not.toContain("<img src=x");
+    expect(html).not.toContain("&lt;img src=x");
+  });
+  it("formatMoney: platný kód měny zůstane, neplatný = CZK", () => {
+    expect(formatMoney(10, "eur")).toContain("€");
+    expect(formatMoney(10, "<b>x</b>")).toBe(formatMoney(10, "CZK"));
+    expect(formatMoney(10, "QQQ")).toContain("QQQ");
+  });
+});

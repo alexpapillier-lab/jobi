@@ -224,8 +224,18 @@ export function naHalere(n: number): number {
 }
 
 /** Částka → „1 890,00 Kč“. */
-export function formatMoney(value: number | undefined | null, currency = "CZK"): string {
+/**
+ * Kód měny z dat dokladu → bezpečná hodnota. Měna se vkládá do HTML dokumentu,
+ * takže smí být jen tři písmena (ISO 4217); cokoli jiného (i `<img onerror=…>`)
+ * = CZK. Bezpečnostní test 8. 12. 2026.
+ */
+export function bezpecnaMena(currency: unknown): string {
+  return typeof currency === "string" && /^[A-Za-z]{3}$/.test(currency.trim()) ? currency.trim().toUpperCase() : "CZK";
+}
+
+export function formatMoney(value: number | undefined | null, currencyRaw: string = "CZK"): string {
   if (value == null || !Number.isFinite(value)) return "";
+  const currency = bezpecnaMena(currencyRaw);
   /* Záporná nula a zbytky pod půl haléře: dobropis na −0,004 Kč se dřív
      vytiskl jako „−0,00 Kč“, zatímco v aplikaci svítilo „0,00 Kč“.
      Stejné tlumení má `formatCurrency` v src/lib/invoiceMath.ts. */
