@@ -18,6 +18,18 @@ const PREPINAC = "Při vydání zakázky označit náhradní zařízení jako vr
 /** Souhrn karty zápůjčky: „… · vráceno 8. 12. 2026“. */
 const VRACENO_DNE = /vráceno \d{1,2}\.\s?\d{1,2}\.\s?\d{4}/;
 
+/**
+ * Počká, až je seznam zakázek opravdu připravený: `orders-list` se vykreslí
+ * až s načtenými stavy servisu i zakázkami. „+ Nová zakázka“ je vidět dřív
+ * a zakázku založenou před načtením stavů aplikace odmítne hláškou
+ * „Statusy se ještě načítají“ – po page.reload() na to test narážel
+ * (run 48015434776). Po přihlášení to řeší networkidle v prihlasSe.
+ */
+async function pockejNaSeznam(page: Page) {
+  await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeVisible({ timeout: 45_000 });
+  await expect(page.locator('[data-tour="orders-list"]:visible').first()).toBeVisible({ timeout: 45_000 });
+}
+
 /** Otevře Nastavení → Náhradní zařízení a nastaví přepínač; ověří, že drží i po obnovení. */
 async function nastavVraceniPriVydani(page: Page, zapnuto: boolean) {
   const otevriSekci = async () => {
@@ -43,7 +55,7 @@ async function nastavVraceniPriVydani(page: Page, zapnuto: boolean) {
   if (zapnuto) await expect(poObnoveni).toBeChecked();
   else await expect(poObnoveni).not.toBeChecked();
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "orders" } })));
-  await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeVisible({ timeout: 20_000 });
+  await pockejNaSeznam(page);
 }
 
 /** Založí zakázku, půjčí k ní náhradní zařízení a vydá ji (Dokončeno). Detail nechá otevřený. */
@@ -84,7 +96,7 @@ async function zpetNaAktivni(page: Page) {
 async function kartaPoObnoveni(page: Page, kod: string) {
   await zavriDetail(page);
   await page.reload();
-  await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeVisible({ timeout: 45_000 });
+  await pockejNaSeznam(page);
   await page.getByRole("button", { name: /^Dokončené/ }).click();
   await vidZakazku(page, kod).first().click({ timeout: 30_000 });
   const karta = page.locator("#detail-zapujcka");
