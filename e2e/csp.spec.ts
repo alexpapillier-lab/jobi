@@ -1,21 +1,22 @@
 import { test, expect, type Page } from "@playwright/test";
-import { sestavCspServis } from "../src/lib/cspServis";
-import { prihlasSe, SUPABASE_URL } from "./pomocnici";
+import { prihlasSe } from "./pomocnici";
 
 /**
  * CSP webové verze (zatím Report-Only) nesmí hlásit nic z běžné práce.
  *
- * Na Cloudflare Pages jde hlavička z `_headers` (vite.config.web.ts). Dev
- * server ji neposílá, proto ji sem test přidá ke každému dokumentu – stejnou
- * politiku ze stejného modulu, jen s `dev: true` (websocket pro HMR).
- * Prohlížeč pak porušení hlásí v konzoli jako „[Report Only] Refused to …“.
+ * Na Cloudflare Pages jde hlavička z `_headers` (vite.config.web.ts). Pro E2E
+ * ji posílá i dev server: playwright.config.ts ho pouští s `JOBI_CSP_DEV=1`
+ * a vite.config.web.ts pak přidá tutéž politiku (src/lib/cspServis.ts, jen
+ * s websocketem pro HMR). Prohlížeč porušení hlásí do konzole jako
+ * „… The policy is report-only …“.
  *
- * Inline skripty z dev serveru Vite (preambule React Refresh) v buildu
- * nejsou, jejich hlášení se proto přeskakují; hashe skriptů z buildu
- * hlídá unit test src/lib/cspServis.test.ts.
+ * Proč ne `page.route` + `route.fulfill`: takto podvržený dokument Chrome
+ * bere jako „veřejný“ a zablokuje mu požadavky na 127.0.0.1 (Local Network
+ * Access) – aplikace pak hlásí „Cloud není dostupný“.
+ *
+ * Inline preambule React Refresh z dev serveru v buildu není, její hlášení
+ * se přeskakují; hashe inline skriptů z buildu hlídá src/lib/cspServis.test.ts.
  */
-
-const CSP = sestavCspServis({ supabaseUrl: SUPABASE_URL, hasheSkriptu: [], dev: true });
 
 function sledujCsp(page: Page): string[] {
   const hlaseni: string[] = [];
@@ -29,18 +30,11 @@ function sledujCsp(page: Page): string[] {
   return hlaseni;
 }
 
-async function pridejCsp(page: Page): Promise<void> {
-  await page.route("**/*", async (route) => {
-    if (route.request().resourceType() !== "document") return route.fallback();
-    const odpoved = await route.fetch();
-    await route.fulfill({ response: odpoved, headers: { ...odpoved.headers(), "content-security-policy-report-only": CSP } });
-  });
-}
 
 test("hlídání CSP funguje: požadavek na cizí server se nahlásí", async ({ page }) => {
   const hlaseni = sledujCsp(page);
-  await pridejCsp(page);
-  await page.goto("/");
+  const odpoved = await page.goto("/");
+  expect(odpoved?.headers()["content-security-policy-report-only"], "Dev server neposílá CSP – běží s JOBI_CSP_DEV=1?").toContain("script-src 'self'");
   await page.evaluate(() => fetch("https://example.com/csp-test", { mode: "no-cors" }).catch(() => {}));
   await expect.poll(() => hlaseni.some((h) => h.includes("connect-src")), { timeout: 10_000 }).toBe(true);
 });
@@ -48,7 +42,6 @@ test("hlídání CSP funguje: požadavek na cizí server se nahlásí", async ({
 test("přihlášení, zakázky, nastavení a tisk dokladu nehlásí porušení CSP", async ({ page }) => {
   test.setTimeout(120_000);
   const hlaseni = sledujCsp(page);
-  await pridejCsp(page);
   await prihlasSe(page);
 
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "settings" } })));

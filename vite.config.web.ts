@@ -113,6 +113,25 @@ const cloudflareHeaders = () => ({
   },
 });
 
+/**
+ * Stejná CSP (Report-Only) i na vývojovém serveru – jen na vyžádání
+ * (`JOBI_CSP_DEV=1`, zapíná ji playwright.config.ts pro E2E). Vývojáři by
+ * jinak konzoli zaplavila hlášení o inline preambuli React Refresh.
+ * Hlavička musí jít od serveru: dokument podvržený v testu přes route.fulfill
+ * Chrome bere jako „veřejný“ a zablokuje mu požadavky na 127.0.0.1.
+ */
+// @ts-expect-error process je nodejs global
+const cspDev: Record<string, string> | undefined = process.env.JOBI_CSP_DEV === "1"
+  ? {
+      "Content-Security-Policy-Report-Only": sestavCspServis({
+        // @ts-expect-error process je nodejs global
+        supabaseUrl: process.env.VITE_SUPABASE_URL ?? loadEnv("development", __dirname, "VITE_").VITE_SUPABASE_URL,
+        hasheSkriptu: JOBIDOCS_INLINE_SKRIPTY.map(sha256),
+        dev: true,
+      }),
+    }
+  : undefined;
+
 export default mergeConfig(
   baseConfig,
   defineConfig({
@@ -145,6 +164,7 @@ export default mergeConfig(
       strictPort: false,
       // Desktopový config tu má host z TAURI_DEV_HOST a pevný port – pro web nechceme.
       hmr: undefined,
+      headers: cspDev,
     },
     clearScreen: true,
   })

@@ -18,7 +18,7 @@
  * Zatím je to dobrovolné a hlídá to aplikace. Server (RLS, edge funkce)
  * úroveň aal2 zatím nevyžaduje – návrh vynucení je v PR a v dokumentu výš.
  */
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Session, SupabaseClient } from "@supabase/supabase-js";
 
 /** Kolik ověřovacích aplikací smí mít účet: hlavní a záložní. */
 export const MAX_FAKTORU = 2;
@@ -47,13 +47,28 @@ export function jePlatnyKod(kod: string): boolean {
   return /^\d{6}$/.test(kod.trim());
 }
 
-export async function nactiUroven(klient: Klient): Promise<UrovenOvereni> {
-  const { data, error } = await klient.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (error || !data) return { chceKod: false, overeno: false };
-  return {
-    chceKod: data.nextLevel === "aal2" && data.currentLevel !== "aal2",
-    overeno: data.currentLevel === "aal2",
-  };
+/** `aal` z access tokenu (jen přečtení, podpis ověřuje server). */
+function aalZTokenu(token: string): string | null {
+  try {
+    const cast = token.split(".")[1];
+    if (!cast) return null;
+    const b64 = cast.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(cast.length / 4) * 4, "=");
+    const json = JSON.parse(decodeURIComponent(escape(atob(b64)))) as { aal?: unknown };
+    return typeof json.aal === "string" ? json.aal : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Úroveň ověření relace – synchronně, bez sítě. Stejná pravidla jako
+ * `auth.mfa.getAuthenticatorAssuranceLevel()` v supabase-js: aktuální úroveň
+ * je `aal` z JWT, další úroveň je aal2, když má uživatel ověřený faktor.
+ */
+export function urovenZRelace(session: Pick<Session, "access_token" | "user">): UrovenOvereni {
+  const aktualni = aalZTokenu(session.access_token) ?? "aal1";
+  const maFaktor = (session.user?.factors ?? []).some((f) => f.status === "verified");
+  return { chceKod: maFaktor && aktualni !== "aal2", overeno: aktualni === "aal2" };
 }
 
 /** Ověřené TOTP faktory účtu. */

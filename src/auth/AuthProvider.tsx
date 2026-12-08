@@ -1,9 +1,9 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, ReactNode } from "react";
 import { supabase } from "../lib/supabaseClient";
 import type { Session } from "@supabase/supabase-js";
 import { odemkniObrazovku } from "../lib/prepinaniUctu";
 import { odhlasitTotoZarizeni } from "../lib/odhlaseni";
-import { nactiUroven } from "../lib/mfa";
+import { urovenZRelace } from "../lib/mfa";
 
 type AuthContextType = {
   /**
@@ -55,22 +55,15 @@ async function odhlasitSmazanyUcet(): Promise<void> {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [initializing, setInitializing] = useState(true);
-  /* Úroveň ověření (aal) se zjišťuje pro každý nový access token. Dokud není
-     známá, relace se aplikaci nepředá – jinak by na okamžik naběhla aplikace
-     a hned ji vystřídala výzva ke kódu. Zjištění je místní (čte se z JWT). */
-  const [uroven, setUroven] = useState<{ token: string; chceKod: boolean } | null>(null);
-  useEffect(() => {
-    if (!session || !supabase) return;
-    let zruseno = false;
-    const token = session.access_token;
-    nactiUroven(supabase)
-      .then((u) => { if (!zruseno) setUroven({ token, chceKod: u.chceKod }); })
-      .catch(() => { if (!zruseno) setUroven({ token, chceKod: false }); });
-    return () => { zruseno = true; };
-  }, [session]);
-  const urovenZnama = !!session && uroven?.token === session.access_token;
-  const cekaNaKod = session && urovenZnama && uroven?.chceKod ? { email: session.user.email ?? null } : null;
-  const povolenaSession = session && urovenZnama && !uroven?.chceKod ? session : null;
+  /* Úroveň ověření (aal) se počítá SYNCHRONNĚ přímo z relace: `aal` z JWT
+     a ověřené faktory z `session.user.factors` (totéž čte supabase-js
+     v getAuthenticatorAssuranceLevel, jen bez čekání na zámek a síť).
+     Asynchronní zjišťování dřív při každé obnově tokenu na chvíli schovalo
+     aplikaci za „Načítám…“ – aplikace se odmontovala a naběhla znovu na
+     Zakázkách – a bez odpovědi cloudu viselo navždy. */
+  const uroven = useMemo(() => (session ? urovenZRelace(session) : null), [session]);
+  const cekaNaKod = session && uroven?.chceKod ? { email: session.user.email ?? null } : null;
+  const povolenaSession = session && !uroven?.chceKod ? session : null;
   const [configError, setConfigError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -140,7 +133,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         session: povolenaSession,
         cekaNaKod,
-        initializing: initializing || (!!session && !urovenZnama),
+        initializing,
         signIn,
         signUp,
         configError,
