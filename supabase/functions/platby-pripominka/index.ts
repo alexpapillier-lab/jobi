@@ -58,7 +58,7 @@ async function emailMajitele(svc: Svc): Promise<string | null> {
   return data?.user?.email ?? null;
 }
 
-async function odeslat(prijemce: string, dluzi: Array<Radek & { dni: number }>, obdobi: string, zkusebni: boolean): Promise<{ ok: boolean; error?: string }> {
+async function odeslat(svc: Svc, prijemce: string, dluzi: Array<Radek & { dni: number }>, obdobi: string, zkusebni: boolean): Promise<{ ok: boolean; error?: string }> {
   const key = Deno.env.get("RESEND_API_KEY")?.trim();
   if (!key) return { ok: false, error: "Chybí RESEND_API_KEY." };
   const from = Deno.env.get("RESEND_FROM_EMAIL")?.trim() || "Jobi <onboarding@resend.dev>";
@@ -72,7 +72,7 @@ async function odeslat(prijemce: string, dluzi: Array<Radek & { dni: number }>, 
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
     body: JSON.stringify({ from, to: [prijemce], subject: predmet, text, html }),
-  });
+  }, { svc, serviceId: null, druh: "platby_pripominka" });
   if (!res.ok) return { ok: false, error: `Resend ${res.status}: ${(await res.text()).slice(0, 300)}` };
   return { ok: true };
 }
@@ -111,7 +111,7 @@ serve(async (req) => {
 
     const prijemce = await emailMajitele(svc);
     if (!prijemce) return json({ error: "Majitel aplikace nemá e-mail." }, 400);
-    const vysledek = await odeslat(prijemce, dluzi, obdobi, zkusebni);
+    const vysledek = await odeslat(svc, prijemce, dluzi, obdobi, zkusebni);
     if (!vysledek.ok) return json({ error: vysledek.error }, 502);
     return json({ ok: true, odeslano: true, prijemce, dluzi: dluzi.length });
   } catch (e) {

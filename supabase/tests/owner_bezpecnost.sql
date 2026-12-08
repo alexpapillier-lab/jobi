@@ -1,4 +1,4 @@
--- Globální bezpečnostní audit Owneru 2.0 (bod 32 zadání, docs/OWNER_2_BEZPECNOST.md).
+-- Globální bezpečnostní audit Owneru 2.0 (bod 32 zadání, jobi-interni:docs/OWNER_2_BEZPECNOST.md).
 --
 -- Průřezový test přes VŠECHNY tabulky a RPC Owneru, ne po modulech (ty mají
 -- vlastní owner_*.sql). Seznamy objektů se berou z katalogu, takže nová
@@ -45,7 +45,7 @@ insert into testy.tabulky values
 grant select on testy.tabulky to authenticated, anon;
 
 -- RPC jen pro roota: všechny owner_/rust_/crm_ a naklady_ funkce, které smí
--- authenticated spustit, + starší přehledy z OWNER_2.md 4.1.
+-- authenticated spustit, + starší přehledy z jobi-interni:docs/OWNER_2.md 4.1.
 create table testy.rpc (f regprocedure primary key);
 insert into testy.rpc
 select p.oid::regprocedure from pg_proc p

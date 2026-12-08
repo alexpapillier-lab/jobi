@@ -1,7 +1,7 @@
 /**
  * Provozní centrum – typy dat a čistá logika (bez Reactu a bez sítě), aby šla testovat.
  *
- * Zásady (docs/owner2/proud-C.md):
+ * Zásady (jobi-interni:docs/owner2/proud-C.md):
  *   - „ověřeno“ = kontrola proběhla teď z Owneru (databáze odpověděla, edge funkce odpověděla,
  *     web vrátil version.json);
  *   - „poslední známý“ = údaj z evidence s časem (běh hlídače na GitHubu, běh pg_cron,

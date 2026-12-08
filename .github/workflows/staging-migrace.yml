@@ -1,7 +1,7 @@
 name: Migrace na staging
 
 # Druhý krok postupu „migrace → staging → kouřová zkouška → produkce“
-# (docs/STAGING.md). Pustí nové migrace z vybrané větve na STAGING, nikdy na
+# (jobi-interni:docs/STAGING.md). Pustí nové migrace z vybrané větve na STAGING, nikdy na
 # produkci: celé to dělá scripts/staging/migrace-na-staging.sh, ten samý
 # skript, který se pouští lokálně, i s pojistkami proti refu produkce.
 #
@@ -73,7 +73,7 @@ jobs:
             chybi="$chybi SUPABASE_ACCESS_TOKEN"
           fi
           if [ -n "$chybi" ]; then
-            echo "::error::Chybí secrets:$chybi. Postup je v docs/STAGING.md."
+            echo "::error::Chybí secrets:$chybi. Postup je v jobi-interni:docs/STAGING.md."
             exit 1
           fi
 

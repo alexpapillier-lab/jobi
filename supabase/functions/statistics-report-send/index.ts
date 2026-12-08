@@ -21,7 +21,7 @@ import {
   type ZakazkaProZebricek,
 } from "../_shared/statistikyReport.ts";
 import { vykresliReportPdf, type KpiReportu, type Pisma, type ReportData } from "./pdf.ts";
-import { resendFetch } from "../_shared/resend.ts";
+import { resendFetch, type PojistkaEmailu } from "../_shared/resend.ts";
 import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
@@ -108,7 +108,7 @@ serve(async (req) => {
     if (prijemci.length === 0) {
       return json({ error: mode === "test" ? "Váš účet nemá e-mail." : "Nejsou nastavení žádní příjemci." }, 400);
     }
-    const odeslani = await odeslatEmail(prijemci, report, mode === "test");
+    const odeslani = await odeslatEmail(prijemci, report, mode === "test", { svc, serviceId, druh: "report_statistik" });
     await zapsatOdeslani(svc, {
       serviceId,
       klic: `${obdobi.klic}-${mode}-${ted.getTime()}`,
@@ -214,7 +214,7 @@ async function planovanyBeh(svc: Svc, ted: Date, dryRun: boolean) {
     try {
       const { config, nazevServisu } = await nactiNastaveni(svc, r.service_id);
       const report = await sestavReport(svc, r.service_id, obdobi, config, nazevServisu, ted);
-      const vysledek = await odeslatEmail(nastaveni.emaily, report, false);
+      const vysledek = await odeslatEmail(nastaveni.emaily, report, false, { svc, serviceId: r.service_id, druh: "report_statistik" });
       await zapsatOdeslani(svc, {
         serviceId: r.service_id,
         klic: obdobi.klic,
@@ -528,7 +528,7 @@ function zmenaText(akt: number, pred: number): string {
   return `<span style="color:${barva};font-weight:700">${znak} ${escapeHtml(procenta(Math.abs(z), Math.abs(z) < 10 ? 1 : 0))}</span>`;
 }
 
-async function odeslatEmail(prijemci: string[], report: SestavenyReport, zkusebni: boolean): Promise<{ ok: boolean; error?: string }> {
+async function odeslatEmail(prijemci: string[], report: SestavenyReport, zkusebni: boolean, pojistka: PojistkaEmailu): Promise<{ ok: boolean; error?: string }> {
   const key = Deno.env.get("RESEND_API_KEY")?.trim();
   if (!key) return { ok: false, error: "Chybí RESEND_API_KEY v secrets edge funkcí." };
   const from = Deno.env.get("RESEND_FROM_EMAIL")?.trim() || "Jobi <onboarding@resend.dev>";
@@ -586,7 +586,7 @@ async function odeslatEmail(prijemci: string[], report: SestavenyReport, zkusebn
       html,
       attachments: [{ filename: report.nazevSouboru, content: doBase64(report.pdf) }],
     }),
-  });
+  }, pojistka);
   if (!res.ok) return { ok: false, error: `Resend ${res.status}: ${(await res.text()).slice(0, 300)}` };
   return { ok: true };
 }

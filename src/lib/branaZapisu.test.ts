@@ -14,7 +14,7 @@ import { join } from "node:path";
  *
  * Tohle je statická kontrola nad SQL migrací, ať běží v CI bez databáze.
  * Přesnou kontrolu nad skutečnou databází dělá `npm run test:migrace`
- * a dotaz v docs/MIGRATIONS_SAFETY.md.
+ * a dotaz v jobi-interni:docs/MIGRATIONS_SAFETY.md.
  */
 
 const koren = join(__dirname, "..", "..");
@@ -75,7 +75,7 @@ describe("zápisová brána tarifů u tabulek se service_id", () => {
       chybi,
       "Nové tabulky se service_id bez zápisové brány – doplň do migrace " +
         "`create trigger trg_brana_zapisu before insert or update or delete on public.<tabulka> " +
-        "for each row execute function public._brana_zapisu();` (docs/MIGRATIONS_SAFETY.md, bod 5) " +
+        "for each row execute function public._brana_zapisu();` (jobi-interni:docs/MIGRATIONS_SAFETY.md, bod 5) " +
         "nebo zdůvodněnou výjimku do supabase/tests/brana_zapisu_vyjimky.txt",
     ).toEqual([]);
   });

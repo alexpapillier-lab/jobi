@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from "react";
+import { lazy, memo, Suspense, useMemo, useState } from "react";
 import { cisla, seskupUkoly, sklonuj, type SouhrnServisu, type Ukol } from "../prehled";
 import { useZapisPlatby } from "../finance/kontext";
 import { sestavHash } from "../smerovani";
@@ -6,6 +6,9 @@ import type { AdminData } from "../data";
 import { kc, zmena } from "../format";
 import { Kpi, Prazdno, Skelet, Stav } from "../ui";
 import { DokoncitUkol } from "../crm/RychleAkce";
+
+// Karta provizí je ve vlastním chunku (stejný kód jako obrazovka Provize) – Přehled na ni nečeká.
+const ProvizeVPrehledu = lazy(() => import("../provize/ProvizeVPrehledu").then((m) => ({ default: m.ProvizeVPrehledu })));
 
 /** Kolik úkolů skupiny je vidět hned; zbytek je na jedno kliknutí. */
 const STROP = 6;
@@ -118,6 +121,12 @@ export const Prehled = memo(function Prehled({ data, souhrny, ukoly }: { data: A
             );
           })}
       </div>
+
+      {!prvni && (
+        <Suspense fallback={<><div className="ow-sec"><h2>Provize</h2></div><div className="ow-box"><div className="ow-row"><Skelet sirka={220} /></div></div></>}>
+          <ProvizeVPrehledu data={data} />
+        </Suspense>
+      )}
 
       <div className="ow-sec">
         <h2>Aktivita zákazníků</h2>

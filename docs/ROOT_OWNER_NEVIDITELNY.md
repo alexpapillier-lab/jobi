@@ -125,7 +125,7 @@ id). Klient: `src/lib/rootOwner.ts` (`skrytyRootOwner`, `autorProOstatni`,
 ## Nasazení
 
 1. Migrace `supabase/migrations/20261009160000_root_owner_neviditelny.sql`
-   (staging → sonda → produkce, viz docs/MIGRATIONS_SAFETY.md).
+   (staging → sonda → produkce, viz jobi-interni:docs/MIGRATIONS_SAFETY.md).
 2. Edge funkce: `team-list`, `team-update-role`, `team-set-capabilities`,
    `team-remove-member`, `services-list`, `service-manage`.
 3. Sondy 1600–1618 v `scripts/rls-probe.sql`.

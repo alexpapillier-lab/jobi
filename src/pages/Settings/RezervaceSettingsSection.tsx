@@ -5,6 +5,7 @@ import { supabase, supabaseUrl } from "../../lib/supabaseClient";
 import { useEntitlements } from "../../hooks/useEntitlements";
 import { nactiServiceConfig, mergeServiceConfig } from "../../lib/serviceSettingsSync";
 import { VYCHOZI_NASTAVENI_REZERVACI, nastaveniRezervaciZConfigu, type NastaveniRezervaci } from "../../lib/rezervace";
+import { zkopirovat } from "../../lib/schranka";
 
 /**
  * Nastavení → Zakázky → Online rezervace.
@@ -89,7 +90,7 @@ export function RezervaceSettingsSection({ activeServiceId }: { activeServiceId:
 
   const zkopiruj = async (text: string) => {
     try {
-      await navigator.clipboard.writeText(text);
+      if (!(await zkopirovat(text))) throw new Error("Zápis do schránky se nepovedl");
       showToast("Zkopírováno", "success");
     } catch {
       showToast("Kopírování se nepodařilo, označte text ručně.", "error");

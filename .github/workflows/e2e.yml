@@ -1,7 +1,8 @@
 name: E2E testy
 
 # Projdou hlavní cesty servisu v prohlížeči: přihlášení, založení zakázky,
-# opravy, portál, sklad, faktury… (~200 testů, popis v e2e/README.md).
+# opravy, portál, sklad, faktury… (~230 testů ve 4 souběžných částech,
+# popis v e2e/README.md).
 #
 # Jezdí proti LOKÁLNÍMU Supabase, který si každý běh postaví v runneru:
 # `supabase start` (Docker) aplikuje všechny migrace ze supabase/migrations,
@@ -61,11 +62,28 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  e2e:
-    name: Hlavní cesty v prohlížeči
+  # Sada je rozdělená na části, které jedou souběžně, každá na vlastním
+  # runneru s vlastním lokálním Supabase – navzájem si data nevidí. Jak se
+  # soubory dělí, popisuje e2e/shardy.mjs (podle naměřené délky, soubor se
+  # nikdy nedělí). Celá sada v jednom jobu trvala 30–35 min, po částech
+  # ~12 min. Repo je veřejné, takže souběžné joby minuty navíc nestojí.
+  #
+  # Ven se výsledek hlásí jako JEDEN check „Hlavní cesty v prohlížeči“
+  # (souhrnný job níž) – na ten název čekají koordinační skripty a ochrana
+  # main. Části se proto jmenují jinak („E2E část i/N“).
+  cast:
+    name: E2E část ${{ matrix.cast }}/${{ strategy.job-total }}
     runs-on: ubuntu-latest
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'e2e')
-    timeout-minutes: 100
+    timeout-minutes: 60
+    strategy:
+      # Spadlá část nezruší ostatní – ať je z jednoho běhu vidět všechno,
+      # co je rozbité.
+      fail-fast: false
+      matrix:
+        # Ruční běh s vybraným „spec“ jede v jedné části; jinak 4 části.
+        # Počet částí se mění jen tady (e2e/shardy.mjs bere job-total).
+        cast: ${{ fromJSON(github.event.inputs.spec != '' && github.event.inputs.spec != null && '[1]' || '[1, 2, 3, 4]') }}
     steps:
       - uses: actions/checkout@v7
 
@@ -156,15 +174,21 @@ jobs:
       - name: Testy
         env:
           SPEC: ${{ github.event.inputs.spec }}
+          CAST: ${{ matrix.cast }}
+          CELKEM: ${{ strategy.job-total }}
         run: |
-          # Vstup „spec" existuje jen u ručního spuštění; jinak jede celá sada
-          # přes npm skript (respektuje testIgnore v playwright.config.ts).
+          # Vstup „spec" existuje jen u ručního spuštění (a pak je jen jedna
+          # část); jinak jede tahle část sady. Seznam souborů dává
+          # `playwright test --list`, takže platí testIgnore z configu.
           if [ -n "$SPEC" ]; then
             # Bez uvozovek schválně: vstup může nést víc souborů oddělených mezerou.
             # shellcheck disable=SC2086
             npx playwright test $SPEC
           else
-            npm run test:e2e
+            node e2e/shardy.mjs --prehled "$CELKEM"
+            soubory="$(node e2e/shardy.mjs "$CAST" "$CELKEM")"
+            # shellcheck disable=SC2086
+            npx playwright test $soubory
           fi
 
       - name: Edge funkce jely na nových klíčích
@@ -195,10 +219,33 @@ jobs:
         if: failure() || cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-vysledky
+          name: playwright-vysledky-cast-${{ matrix.cast }}
           path: |
             test-results/
             playwright-report/
             supabase-logy/
           retention-days: 3
           if-no-files-found: ignore
+
+  e2e:
+    # Souhrn částí pod původním názvem checku. Projde jen tehdy, když prošly
+    # všechny části. `!cancelled()` místo `always()`: zrušený běh (nový push
+    # do PR, concurrency) má zůstat zrušený, ne hlásit selhání. PR bez štítku
+    # „e2e“ má check přeskočený jako dřív.
+    name: Hlavní cesty v prohlížeči
+    needs: cast
+    runs-on: ubuntu-latest
+    if: >-
+      !cancelled() &&
+      (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'e2e'))
+    timeout-minutes: 5
+    steps:
+      - name: Výsledek všech částí
+        env:
+          VYSLEDEK: ${{ needs.cast.result }}
+        run: |
+          echo "Části E2E: $VYSLEDEK"
+          if [ "$VYSLEDEK" != "success" ]; then
+            echo "::error::Některá část E2E neprošla ($VYSLEDEK) – detail v jobech E2E část i/N, záznamy v artefaktech playwright-vysledky-cast-*."
+            exit 1
+          fi

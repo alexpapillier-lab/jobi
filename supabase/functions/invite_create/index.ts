@@ -331,7 +331,7 @@ serve(async (req) => {
             text: mail.text,
             html: mail.html,
           }),
-        });
+        }, { svc, serviceId: targetServiceId, druh: "pozvanka" });
         if (res.ok) emailSent = true;
         else {
           const resBody = await res.text();

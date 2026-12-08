@@ -19,6 +19,7 @@ import {
   POHLEDY, POPIS_KOSE, POPIS_POVINNOSTI, mesicZData, mesiceRoku, moralka, odpovidaPohledu, posunMesic, prijatoVObdobi, sestavPovinnosti,
   souhrnPovinnosti, stariPohledavek, type Kos, type Mesic, type Pohled, type Povinnost, type StavPovinnosti, type Vstup,
 } from "../finance/model";
+import { zkopirovat } from "../../lib/schranka";
 
 const ZOBRAZENI = [
   { id: "prehled", nazev: "Přehled" },
@@ -386,7 +387,7 @@ function Upominka({ servisy, data, zavri }: { servisy: { id: string; nazev: stri
               <div><b>{s.nazev}</b> · {e ?? <span className="ow-dim">bez fakturačního e-mailu</span>}</div>
               <pre>{t}</pre>
               <div className="ow-upominka-akce">
-                <button type="button" className="ow-btn" data-maly onClick={() => { void navigator.clipboard?.writeText(t); setZkopirovano(s.id); }}>{zkopirovano === s.id ? "Zkopírováno" : "Kopírovat text"}</button>
+                <button type="button" className="ow-btn" data-maly onClick={() => { void zkopirovat(t).then((ok) => { if (ok) setZkopirovano(s.id); }); }}>{zkopirovano === s.id ? "Zkopírováno" : "Kopírovat text"}</button>
                 {e && <a className="ow-btn" data-maly href={`mailto:${encodeURIComponent(e)}?subject=${encodeURIComponent("Nezaplacené platby za Jobi")}&body=${encodeURIComponent(t)}`}>Otevřít v e-mailu</a>}
               </div>
             </div>

@@ -17,6 +17,7 @@ import { kodPozvanky, nastavOpravneni, odeberClena, povolenaOpravneni, pozvat, s
 import { useHlaska, useTym, type SpravaServisu } from "./hooky";
 import { NAZEV_ROLE, akceClena, overEmail, stavIntegraci, stavNaroku, stavPozvanky, type Clen, type NarokRadek, type Pozvanka, type ProfilServisu } from "./model";
 import { Dialog, Hlaska, Neevidovano, PuvodniZaloha } from "./prvky";
+import { zkopirovat } from "../../lib/schranka";
 
 const POPIS_ROLE: Record<string, string> = {
   owner: "Vlastník: plná správa servisu včetně týmu, vlastníků a předplatného.",
@@ -93,7 +94,7 @@ function Tym({ id, tym, limitClenu, profil, dialog, nastavDialog, poZmene, ted }
   const obsazeno = (profil?.aktivita.clenu ?? clenove.length) + cekajicich;
 
   const kopiruj = async (p: Pozvanka) => {
-    try { await navigator.clipboard.writeText(await kodPozvanky(id, p.id)); nastavHlasku(true, `Kód pozvánky pro ${p.email} je ve schránce.`); }
+    try { if (!(await zkopirovat(await kodPozvanky(id, p.id)))) throw new Error("Zápis do schránky se nepovedl"); nastavHlasku(true, `Kód pozvánky pro ${p.email} je ve schránce.`); }
     catch (e) { nastavHlasku(false, textChyby(e)); }
   };
 

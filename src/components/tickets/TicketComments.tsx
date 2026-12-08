@@ -11,7 +11,7 @@ type Props = {
   comments: TicketComment[];
   draft: string;
   onDraftChange: (ticketId: string, value: string) => void;
-  onAdd: (ticketId: string) => void;
+  onAdd: (ticketId: string) => unknown;
   onTogglePin: (ticketId: string, commentId: string) => void;
   /** Uložení upraveného textu vlastního komentáře. */
   onEdit?: (ticketId: string, commentId: string, text: string) => void | Promise<void>;
@@ -192,7 +192,9 @@ export function TicketComments({
             style={{ ...baseFieldTextArea, minHeight: 90 }}
             placeholder="Napiš interní komentář k zakázce…"
             onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+              // Enter odešle jako v chatu, Shift+Enter udělá nový řádek.
+              // Při psaní s diakritikou přes IME (isComposing) Enter jen potvrzuje znak.
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 onAdd(ticketId);
               }
@@ -201,7 +203,7 @@ export function TicketComments({
 
           <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center" }}>
             <div style={{ color: "var(--muted)", fontSize: 12 }}>
-              Tip: <b>Ctrl+Enter</b> pro odeslání.
+              <b>Enter</b> odešle, <b>Shift+Enter</b> nový řádek.
             </div>
             <Button variant="primary" onClick={() => onAdd(ticketId)}>
               Přidat komentář

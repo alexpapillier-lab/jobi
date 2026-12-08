@@ -12,6 +12,7 @@ import { signalySeznamu, type Signal } from "../analytika/signaly";
 import { useZapisPlatby } from "../finance/kontext";
 import { ulozSeznam } from "../seznamServisu";
 import { UlozenePohledy } from "../crm/UlozenePohledy";
+import { zkopirovat } from "../../lib/schranka";
 
 type Sloupec = "obchod" | "pozornost" | "cena" | "platba" | "aktivita" | "zakazky" | "clenu" | "chyby";
 const SLOUPCE: { id: Sloupec; nazev: string; vpravo?: boolean }[] = [
@@ -108,7 +109,7 @@ export const Servisy = memo(function Servisy({ cesta, souhrny, data }: { cesta: 
 
       <div className="ow-lista">
         <input ref={pole} className="ow-input" type="search" value={dotaz} onChange={(e) => nastavParametry(cesta, { q: e.target.value, strana: null })} placeholder="Hledat název nebo ID…  /" aria-label="Hledat servis" />
-        {data.zakazky && !data.zakazky.uplne && <span className="ow-dim" title="Zakázek za 60 dní je víc, než prohlížeč načte najednou. Počty se proto neukazují vůbec – dolní odhad by vypadal jako pokles. Řeší to serverová agregace (docs/OWNER_2.md).">Aktivita: nutná serverová agregace</span>}
+        {data.zakazky && !data.zakazky.uplne && <span className="ow-dim" title="Zakázek za 60 dní je víc, než prohlížeč načte najednou. Počty se proto neukazují vůbec – dolní odhad by vypadal jako pokles. Řeší to serverová agregace (jobi-interni:docs/OWNER_2.md).">Aktivita: nutná serverová agregace</span>}
         <span className="ow-lista-pocet">{prvni ? "" : dotaz.trim() ? `${nalezene.length} nalezeno` : `${nalezene.length} servisů`}</span>
         <UlozenePohledy oblast="servisy" cesta={cesta} sloupce={{ skryte: [...skryte], nastav: (x) => { setSkryte(new Set(x as Sloupec[])); try { localStorage.setItem(KLIC_SLOUPCU, JSON.stringify(x)); } catch { /* úložiště nedostupné */ } } }} />
         <span className="ow-sloupce-volba"><Nabidka popis="Sloupce" nechOtevrene tlacitko="Sloupce">
@@ -137,7 +138,7 @@ export const Servisy = memo(function Servisy({ cesta, souhrny, data }: { cesta: 
               const t = zmena(s.zakazky30 ?? 0, s.zakazkyPred30);
               return (
                 <tr key={s.id} data-vybrany={p.nahled === s.id ? "" : undefined} onClick={() => nastavParametry(cesta, { nahled: p.nahled === s.id ? null : s.id })}>
-                  <td className="ow-nazev"><a href={sestavHash({ sekce: "servisy", servis: s.id })} onClick={(e) => e.stopPropagation()}>{s.nazev}</a></td>
+                  <td className="ow-nazev"><a href={sestavHash({ sekce: "servisy", servis: s.id })} onClick={(e) => e.stopPropagation()}>{s.nazev}</a>{s.obchod === "testovaci" && <span className="ow-stitek ow-stitek-test" title="Testovací servis – nepočítá se do obchodních čísel, statistik ani provizí">test</span>}</td>
                   {vidim("obchod") && <td data-sloupec="obchod">{s.obchod === "zkusebni" ? <Stav ton="pozor">Zkušební{s.zkusebniDo ? ` do ${kratkeDatum(s.zkusebniDo)}` : ""}</Stav> : <span className={s.obchod === "platici" ? undefined : "ow-dim"}>{NAZEV_OBCHODU[s.obchod]}</span>}</td>}
                   {vidim("pozornost") && <td data-sloupec="pozornost"><SignalBunka signaly={signaly.get(s.id) ?? []} /></td>}
                   {vidim("cena") && <td data-sloupec="cena" className="ow-vpravo">{s.cenaMesicne !== null ? kc(s.cenaMesicne) : <Neni proc="Servis nemá nastavenou měsíční platbu" />}</td>}
@@ -152,7 +153,7 @@ export const Servisy = memo(function Servisy({ cesta, souhrny, data }: { cesta: 
                       <a className="ow-menu-polozka" href={sestavHash({ sekce: "servisy", servis: s.id, zalozka: "moduly" })}>Tarif a moduly</a>
                       <button type="button" className="ow-menu-polozka" onClick={() => otevri({ serviceId: s.id })}>Zapsat platbu</button>
                       <div className="ow-menu-oddel" />
-                      <button type="button" className="ow-menu-polozka" onClick={() => void navigator.clipboard?.writeText(s.id)}>Kopírovat ID</button>
+                      <button type="button" className="ow-menu-polozka" onClick={() => void zkopirovat(s.id)}>Kopírovat ID</button>
                     </Nabidka>
                   </td>
                 </tr>

@@ -54,6 +54,7 @@ export const CASTI: Record<Sekce, readonly { id: string; nazev: string }[]> = {
     { id: "sms", nazev: "SMS infrastruktura" },
     { id: "spotreba", nazev: "Spotřeba" },
     { id: "incidenty", nazev: "Incidenty a integrita" },
+    { id: "pojistky", nazev: "Pojistky odesílání" },
   ],
   nastaveni: [
     { id: "fakturace", nazev: "Fakturace a automat" },
@@ -61,6 +62,14 @@ export const CASTI: Record<Sekce, readonly { id: string; nazev: string }[]> = {
     { id: "doprava", nazev: "Přeprava DPD" },
   ],
 };
+
+/**
+ * Navigace na telefonu: spodní lišta má sekce MOBIL_LISTA + „Další“; list „Další“ ukazuje
+ * podstránky všech sekcí z MOBIL_DALSI (i těch ze spodní lišty – např. Peníze → Provize).
+ * Uvnitř sekce přepíná podstránky PodnavigaceSekce. Test hlídá, že je dosažitelné všechno.
+ */
+export const MOBIL_LISTA: readonly Sekce[] = ["prehled", "servisy", "obchod", "penize"];
+export const MOBIL_DALSI: readonly Sekce[] = ["penize", "obchod", "analytika", "provoz", "nastaveni"];
 
 /** Záložky detailu servisu. */
 export const ZALOZKY_SERVISU = [

@@ -31,7 +31,7 @@ async function zapocitej(klic: string, minut: number): Promise<number> {
 
 serve((req) =>
   zpracujKontakt(req, {
-    odesli: resendFetch,
+    odesli: (init) => resendFetch(init, { svc, serviceId: null, druh: "kontakt_web" }),
     zapocitej,
     resendKlic: Deno.env.get("RESEND_API_KEY")?.trim(),
     from: Deno.env.get("RESEND_FROM_EMAIL")?.trim() || "Jobi <onboarding@resend.dev>",

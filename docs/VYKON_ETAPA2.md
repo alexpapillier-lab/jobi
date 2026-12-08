@@ -22,7 +22,7 @@ etapu 1 (PR #62, `docs/ZATEZ.md` oddíl 8). Čísla z falešného backendu při
   v produkci bez samostatného schválení). Po nočním úklidu má E2E servis
   ~150 zakázek – pro 10k+ je potřeba buď schválit naplnění (≈10 000
   syntetických zakázek v E2E servisu, úklid je za 24 h sám smaže), nebo
-  měřit na stagingu (`docs/STAGING_NAVRH.md`).
+  měřit na stagingu (`jobi-interni:docs/STAGING_NAVRH.md`).
 - Metriky: první řádek, celý seznam, úhoz, detail, objem dat, počet
   požadavků, halda; **medián a p95** z ≥ 10 průchodů (spec
   `e2e-vykon/seznam-zakazek.spec.ts` doplnit o p95).

@@ -8,7 +8,7 @@ import { showToast } from "../../components/Toast";
  * Owner → SMS: sdílená Twilio čísla Jobi (jen majitel aplikace).
  * Obsazenost a kapacita, připojené servisy, kolize, zadržené zprávy a spotřeba.
  * Telefony a texty zadržených zpráv jsou skryté; každé zobrazení i rozhodnutí
- * se zapisuje do auditu (sms_owner_audit). Pravidla: docs/SMS_SDILENA_CISLA.md.
+ * se zapisuje do auditu (sms_owner_audit). Pravidla: jobi-interni:docs/SMS_SDILENA_CISLA.md.
  */
 type ServisRef = { id: string; nazev: string | null; aktivni?: boolean };
 type Cislo = { twilio_number: string; zeme: string; aktivni: boolean; prijima_nove: boolean; obsazeno: number; servisy: ServisRef[]; vazeb: number; odhlasenych: number };
@@ -106,7 +106,7 @@ export function SmsPoolPanel() {
       <div style={{ fontWeight: 950, fontSize: 14, color: "var(--text)" }}>SMS čísla jobi</div>
       <div style={{ fontSize: 12, color: "var(--muted)" }}>
         Sdílená Twilio čísla. Odpověď zákazníka dostane jen servis, který mu z čísla psal jako první; jinak se zpráva zadrží tady.
-        Čísla se nekupují automaticky – další přidáš ručně (docs/SMS_SDILENA_CISLA.md).
+        Čísla se nekupují automaticky – další přidáš ručně (jobi-interni:docs/SMS_SDILENA_CISLA.md).
       </div>
       {chyba && <div style={{ fontSize: 12, color: "var(--danger-text)", marginTop: 8 }}>{chyba}</div>}
       {data && (

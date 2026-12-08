@@ -10,6 +10,12 @@ type ConfirmDialogProps = {
   cancelLabel?: string;
   onConfirm: () => Promise<void> | void;
   onCancel?: () => void;
+  /**
+   * Escape a klik vedle dialogu. Bez něj volají onCancel. Potřeba tam, kde
+   * „Zrušit“ něco zahazuje (např. „Zahodit“ komentář) – omylem stisknutý
+   * Escape nesmí nic smazat.
+   */
+  onDismiss?: () => void;
   variant?: "default" | "danger";
 };
 
@@ -21,6 +27,7 @@ export function ConfirmDialog({
   cancelLabel = "Zrušit",
   onConfirm,
   onCancel,
+  onDismiss,
   variant = "default",
 }: ConfirmDialogProps) {
   const [pending, setPending] = useState(false);
@@ -48,13 +55,17 @@ export function ConfirmDialog({
   const handleCancel = useCallback(() => {
     if (onCancel) onCancel();
   }, [onCancel]);
+  const handleDismiss = useCallback(() => {
+    if (onDismiss) onDismiss();
+    else handleCancel();
+  }, [onDismiss, handleCancel]);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        handleCancel();
+        handleDismiss();
       } else if (e.key === "Enter") {
         e.preventDefault();
         if (!pending) handleConfirm();
@@ -62,12 +73,14 @@ export function ConfirmDialog({
     };
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
-  }, [open, pending, handleCancel, handleConfirm]);
+  }, [open, pending, handleDismiss, handleConfirm]);
 
   if (!open) return null;
 
   const overlay = (
     <div
+      // Escape si dialog obstará sám – stránka pod ním (detail zakázky) ho nesmí zavřít.
+      data-escape-vlastni
       style={{
         position: "fixed",
         inset: 0,
@@ -77,7 +90,7 @@ export function ConfirmDialog({
         justifyContent: "center",
         zIndex: 10000,
       }}
-      onClick={handleCancel}
+      onClick={handleDismiss}
     >
       <div
         style={{

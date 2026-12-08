@@ -26,6 +26,11 @@ jobs:
           # kdyby se v testu zvedl počet, je potřeba zvednout i tohle.
           fetch-depth: 50
 
+      # Interní dokumenty (audity, tajemství, incidenty, Owner 2.0, roadmapa, zipy)
+      # patří do soukromého repa jobi-interni. Vzory: scripts/interni-dokumenty-vzory.txt.
+      - name: Interní dokumenty
+        run: node scripts/kontrola-internich-dokumentu.mjs
+
       - uses: actions/setup-node@v7
         with:
           node-version: 20

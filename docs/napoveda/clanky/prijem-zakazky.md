@@ -25,6 +25,10 @@ Do jedné zakázky se vejde víc zařízení. U každého se zvlášť eviduje s
 Nahoře v detailu zakázky je **řádek kroků** od přijetí po předání se zvýrazněným dalším krokem a tlačítkem, které na něj skočí. Fotky, kontrola, nabídka a faktura jsou nepovinné; jakmile je hotové všechno povinné, řádek zmizí. Kdo ho už nepotřebuje, skryje ho křížkem nebo v **{{nastaveni:appearance_ui}}**.
 
 
+## Interní komentáře
+
+Komentáře v detailu zakázky vidí jen váš tým. **Enter** komentář odešle, **Shift+Enter** udělá nový řádek. Rozepsaný a neodeslaný komentář se neztratí: zůstane v poli i po zavření detailu nebo obnovení stránky (na tomtéž počítači). Když detail zavíráte s neodeslaným komentářem, Jobi se zeptá, jestli ho odeslat, nebo zahodit.
+
 ## Hodinová práce a stopky
 
 Kdo chce vědět, kolik času oprava skutečně stála, zapne v **{{nastaveni:orders_prace}}** **stopky na zakázce**: technik v detailu spustí a zastaví práci, vidí se, kdo právě pracuje, a odpracovaný čas jde do KPI techniků ve Statistikách. Ve výchozím stavu je to vypnuté, aby to nikoho nenutilo klikat.
@@ -40,7 +44,7 @@ Před předáním projde technik **kontrolu po opravě**: šablona se vybere pod
 
 ## Náhradní zařízení
 
-Když zákazníkovi půjčíte **náhradní zařízení**, zapíšete ho v detailu zakázky včetně kauce a vytisknete **smlouvu o zápůjčce**. Při vrácení stačí jedno tlačítko. Pokud to máte v **{{nastaveni:orders_nahradni}}** zapnuté, označí se zařízení jako vrácené samo při vydání zakázky.
+Když zákazníkovi půjčíte **náhradní zařízení**, zapíšete ho v detailu zakázky včetně kauce a vytisknete **smlouvu o zápůjčce**. Při vrácení stačí jedno tlačítko. Uloží se, kdo zařízení půjčil a kdo ho převzal zpět; celou historii zápůjček najdete v detailu zařízení v **{{nastaveni:orders_nahradni}}**. Pokud to máte v **{{nastaveni:orders_nahradni}}** zapnuté, označí se zařízení jako vrácené samo při vydání zakázky.
 
 
 ## Fotky z telefonu

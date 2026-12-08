@@ -111,7 +111,7 @@ serve(async (req) => {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
       body: JSON.stringify({ from, to: [prijemce], subject: predmet, text, html }),
-    });
+    }, { svc, serviceId: v.service_id ?? null, druh: "provize" });
     if (!res.ok) return json({ error: `Resend ${res.status}: ${(await res.text()).slice(0, 300)}` }, 502);
     return json({ ok: true, prijemce });
   } catch (e) {

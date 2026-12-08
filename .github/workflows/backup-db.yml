@@ -2,19 +2,33 @@ name: Záloha databáze
 
 # Supabase na Free plánu zálohy nedělá a i na Pro drží jen posledních pár dní
 # u sebe. Tohle je nezávislá denní kopie: šifrovaná, uložená mimo Supabase
-# jako artefakt téhle akce, a hned taky vyzkoušená obnovou do čistého Postgresu,
-# ať se o nepoužitelné záloze nedozvíme až v den, kdy ji budeme potřebovat.
+# v soukromém Cloudflare R2, a hned taky vyzkoušená obnovou do čistého
+# Postgresu, ať se o nepoužitelné záloze nedozvíme až v den, kdy ji budeme
+# potřebovat.
+#
+# Kam a jak (podrobně scripts/zaloha-db-r2.sh):
+#   * R2 bucket jobi-zaloha-storage, prefix db/ (vedle zrcadla souborů),
+#     db/denni/ 30 dní, db/mesicni/ první záloha měsíce, 12 měsíců,
+#   * šifrování age veřejným klíčem z .github/zaloha-db-prijemci.txt;
+#     soukromý klíč má jen majitel offline, CI zálohu rozšifrovat neumí.
+#     Dokud v souboru klíč není, šifruje se přechodně heslem BACKUP_PASSPHRASE,
+#   * jako artefakt GitHubu se ukládají jen kontrolní součty a výsledek
+#     zkoušky obnovy, žádná data – repozitář je veřejný.
 #
 # Zkoušku obnovy dělá scripts/zkouska-obnovy.sh – ten samý skript, který si
-# člověk pustí lokálně (docs/OBNOVA_ZE_ZALOHY.md). Co ověří CI, ověří i on.
+# člověk pustí lokálně (jobi-interni:docs/OBNOVA_ZE_ZALOHY.md). Obnovuje se
+# nešifrovaný dump přímo v runneru, ještě před zašifrováním.
 #
 # Soubory ze Storage (fotky, podpisy, obrázky) zálohuje zvlášť a denně
-# backup-storage.yml do Cloudflare R2 (docs/ZALOHY_DATABAZE.md, kapitola 7).
-# Tenhle workflow z nich bere jen seznam (storage-soubory.csv).
+# backup-storage.yml do stejného R2 bucketu (jobi-interni:docs/ZALOHY_DATABAZE.md,
+# kapitola 7). Tenhle workflow z nich bere jen seznam (storage-soubory.csv).
 #
 # Potřebné secrets v repozitáři (Settings → Secrets → Actions):
 #   SUPABASE_DB_URL     connection string i s heslem (session pooler, port 5432)
-#   BACKUP_PASSPHRASE   heslo, kterým se záloha symetricky zašifruje
+#   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
+#                       sdílené s backup-storage.yml (token Object Read & Write
+#                       na bucket jobi-zaloha-storage)
+#   BACKUP_PASSPHRASE   jen dokud v .github/zaloha-db-prijemci.txt není klíč age
 # Bez nich se běh rovnou ukončí s vysvětlením.
 
 on:
@@ -26,6 +40,17 @@ on:
 concurrency:
   group: zaloha-db
   cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # Stejná pevná verze a otisk jako v backup-storage.yml – při zvednutí obojí.
+  RCLONE_VERZE: v1.75.1
+  # SHA-256 z https://downloads.rclone.org/v1.75.1/SHA256SUMS (linux-amd64.zip).
+  RCLONE_SHA256: 982b5aa772841168f8e380f139e9e787b2a105403e32b94da8676a0e1c0a13ab
+  R2_BUCKET: jobi-zaloha-storage
+  PRIJEMCI: .github/zaloha-db-prijemci.txt
 
 jobs:
   zaloha:
@@ -55,16 +80,36 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Kontrola secrets
+      - name: Kontrola secrets a šifrování
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           HESLO: ${{ secrets.BACKUP_PASSPHRASE }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: |
           chybi=""
           [ -z "$DB_URL" ] && chybi="$chybi SUPABASE_DB_URL"
-          [ -z "$HESLO" ] && chybi="$chybi BACKUP_PASSPHRASE"
+          [ -z "$R2_ACCOUNT_ID" ] && chybi="$chybi R2_ACCOUNT_ID"
+          [ -z "$R2_ACCESS_KEY_ID" ] && chybi="$chybi R2_ACCESS_KEY_ID"
+          [ -z "$R2_SECRET_ACCESS_KEY" ] && chybi="$chybi R2_SECRET_ACCESS_KEY"
+          # Klíče age: řádky age1… mimo komentáře. Soukromý klíč by tu byl
+          # katastrofa (repo je veřejné) – skript pak skončí kódem 2 a běh spadne.
+          # Test: scripts/zaloha-db-r2.test.ts.
+          kod=0
+          klicu=$(bash scripts/zaloha-db-r2.sh prijemci "$PRIJEMCI") || kod=$?
+          case "$kod" in 0|3) ;; *) exit 1 ;; esac
+          if [ "$kod" = 0 ]; then
+            echo "SIFROVANI=age" >> "$GITHUB_ENV"
+            echo "Šifrování: age, příjemců $klicu."
+          elif [ -n "$HESLO" ]; then
+            echo "SIFROVANI=gpg" >> "$GITHUB_ENV"
+            echo "::warning::V $PRIJEMCI není klíč age, záloha se šifruje přechodně heslem BACKUP_PASSPHRASE. Postup: jobi-interni:docs/OBNOVA_ZE_ZALOHY.md, kapitola Klíč age."
+          else
+            chybi="$chybi BACKUP_PASSPHRASE (nebo klíč age v $PRIJEMCI)"
+          fi
           if [ -n "$chybi" ]; then
-            echo "::error::Chybí secrets:$chybi. Nastav je v Settings → Secrets and variables → Actions. Postup je v docs/ZALOHY_DATABAZE.md."
+            echo "::error::Chybí secrets:$chybi. Nastav je v Settings → Secrets and variables → Actions. Postup je v jobi-interni:docs/ZALOHY_DATABAZE.md."
             exit 1
           fi
 
@@ -74,10 +119,20 @@ jobs:
           # kvůli němu spadla denní záloha (rate limit exceeded).
           version: 2.119.0
 
-      - name: Klient postgresql
+      - name: Nástroje (psql, age, rclone)
         run: |
+          set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y -qq postgresql-client-17 || sudo apt-get install -y -qq postgresql-client
+          sudo apt-get install -y -qq age unzip
+          # Pevná verze s kontrolou otisku místo „curl | sudo bash".
+          curl -fsSLo rclone.zip "https://downloads.rclone.org/$RCLONE_VERZE/rclone-$RCLONE_VERZE-linux-amd64.zip"
+          echo "$RCLONE_SHA256  rclone.zip" | sha256sum -c -
+          unzip -q rclone.zip
+          sudo install -m 0755 "rclone-$RCLONE_VERZE-linux-amd64/rclone" /usr/local/bin/rclone
+          rm -rf rclone.zip "rclone-$RCLONE_VERZE-linux-amd64"
+          rclone version | head -n 1
+          age --version
 
       - name: Dump
         env:
@@ -119,11 +174,11 @@ jobs:
           cat > zaloha/CO_CHYBI.md <<'KONEC'
           # Co v téhle záloze NENÍ
 
-          Postup obnovy: docs/OBNOVA_ZE_ZALOHY.md v repozitáři.
+          Postup obnovy: docs/OBNOVA_ZE_ZALOHY.md v soukromém repozitáři jobi-interni.
 
           * **Soubory ve Storage** (fotky z diagnostiky, obrázky produktů) –
             v `storage-soubory.csv` je jen jejich seznam. Samotné soubory se
-            zálohují zvlášť (artefakt `zaloha-storage-*`, jednou týdně).
+            zálohují zvlášť (zrcadlo v R2, `aktualni/`, denně).
           * **Hodnoty tajemství ve Vaultu** – jsou tu jen názvy (`vault-nazvy.txt`).
           * **Tajemství edge funkcí** (RESEND_API_KEY, TWILIO_*, SUPABASE_SERVICE_ROLE_KEY…) –
             nastavují se znovu ručně, `supabase secrets set`.
@@ -138,7 +193,12 @@ jobs:
       - name: Zkouška obnovy do čistého Postgresu
         env:
           OBNOVA_DB_URL: postgresql://postgres:zkouska@localhost:5432/obnova
-        run: bash scripts/zkouska-obnovy.sh zaloha
+        run: |
+          set -o pipefail
+          mkdir -p kontrola
+          # Výstup jde i do malého artefaktu s výsledkem. Jsou v něm jen počty
+          # chyb a objektů schématu, žádná data – stejné jako veřejný log běhu.
+          bash scripts/zkouska-obnovy.sh zaloha 2>&1 | tee kontrola/zkouska-obnovy.txt
 
       - name: Porovnání s ostrou databází
         env:
@@ -172,23 +232,67 @@ jobs:
           HESLO: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
           set -euo pipefail
-          DATUM=$(date -u +%Y%m%d)
-          tar -czf "zaloha-$DATUM.tar.gz" -C zaloha .
-          # Bez šifrování by kompletní databáze zákazníků ležela v artefaktu
-          # přístupném každému, kdo se dostane do repozitáře.
-          gpg --batch --yes --symmetric --cipher-algo AES256 \
-              --passphrase "$HESLO" \
-              -o "zaloha-$DATUM.tar.gz.gpg" "zaloha-$DATUM.tar.gz"
-          rm -f "zaloha-$DATUM.tar.gz"
-          ls -lh "zaloha-$DATUM.tar.gz.gpg"
-          echo "DATUM=$DATUM" >> "$GITHUB_ENV"
+          CAS=$(date -u +%Y%m%d-%H%M)
+          ZAKLAD="zaloha-db-$CAS.tar.gz"
+          mkdir -p sifra kontrola
+          # Kontrolní součty jednotlivých souborů zálohy (ne obsah) do artefaktu.
+          ( cd zaloha && sha256sum -- * ) > kontrola/obsah.sha256
+          tar -czf "$ZAKLAD" -C zaloha .
+          if [ "$SIFROVANI" = age ]; then
+            # Jen veřejné klíče – soukromý v CI není, takže zálohu tady už nikdo
+            # nerozšifruje, ani s ukradenými secrets.
+            age --encrypt -R "$PRIJEMCI" -o "sifra/$ZAKLAD.age" "$ZAKLAD"
+            SOUBOR="sifra/$ZAKLAD.age"
+          else
+            # Přechodně symetricky; heslo přes deskriptor, ne na příkazové řádce.
+            gpg --batch --yes --symmetric --cipher-algo AES256 \
+                --pinentry-mode loopback --passphrase-fd 3 \
+                -o "sifra/$ZAKLAD.gpg" "$ZAKLAD" 3<<<"$HESLO"
+            SOUBOR="sifra/$ZAKLAD.gpg"
+          fi
+          rm -f "$ZAKLAD"
+          # Nešifrovaný dump už není potřeba – v runneru nemá co ležet.
+          rm -rf zaloha
+          ls -lh "$SOUBOR"
+          ( cd sifra && sha256sum -- * ) > kontrola/sifra.sha256
+          echo "SOUBOR=$SOUBOR" >> "$GITHUB_ENV"
+          echo "CAS=$CAS" >> "$GITHUB_ENV"
 
+      - name: Nahrání do R2 a retence
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -o pipefail
+          bash scripts/zaloha-db-r2.sh nahraj "$SOUBOR" 2>&1 | tee kontrola/r2.txt
+          {
+            echo "### Záloha databáze $CAS"
+            echo "* šifrování: $SIFROVANI"
+            echo "* R2: \`$R2_BUCKET/db/denni/$(basename "$SOUBOR")\`, $(wc -c < "$SOUBOR" | tr -d ' ') B"
+            echo "* SHA-256: \`$(cut -d' ' -f1 kontrola/sifra.sha256)\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Jen kontrolní součty a výsledek zkoušky obnovy – žádná data, ani
+      # šifrovaná. Název schválně nezačíná zaloha-db-, aby ho starší skripty
+      # nehledaly jako zálohu.
+      - name: Kontrolní součty a výsledek do artefaktu
+        if: always()
+        run: |
+          mkdir -p kontrola
+          {
+            echo "beh: ${{ github.run_id }}"
+            echo "cas: ${CAS:-?}"
+            echo "sifrovani: ${SIFROVANI:-?}"
+            echo "vysledek_jobu_do_ted: ${{ job.status }}"
+          } > kontrola/souhrn.txt
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: zaloha-db-${{ env.DATUM }}
-          path: zaloha-*.tar.gz.gpg
-          retention-days: 90
-          if-no-files-found: error
+          name: kontrola-zalohy-db-${{ env.CAS || github.run_id }}
+          path: kontrola/
+          retention-days: 30
+          if-no-files-found: ignore
 
       # Selhání → error_logs (kód zaloha.db); alerts-check pošle e-mail při
       # nejbližším hodinovém běhu, s tlumením 6 h. Jen kód a odkaz na běh.

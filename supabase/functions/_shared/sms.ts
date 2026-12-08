@@ -474,13 +474,58 @@ export async function spoctiZakladSms(
 // deno-lint-ignore no-explicit-any
 export type SmsRpc = { rpc: (...args: any[]) => any };
 
+/**
+ * Předvolby, na které smí jít SMS (bezpečnostní audit 8. 12. 2026, nález S7).
+ * Dřív šla SMS na jakékoli mezinárodní číslo – i do drahých destinací, které
+ * se zneužívají k „SMS pumping“. Výchozí jsou Česko a Slovensko; jiné země
+ * zapne majitel aplikace v nastavení (limity_prijemcu, sms_predvolby_servis).
+ */
+export const VYCHOZI_PREDVOLBY = ["+420", "+421"] as const;
+
+export function povolenaPredvolba(cisloE164: string, predvolby: readonly string[]): boolean {
+  if (!/^\+[1-9][0-9]{6,14}$/.test(cisloE164)) return false;
+  return predvolby.some((p) => /^\+[1-9][0-9]{0,3}$/.test(p) && cisloE164.startsWith(p));
+}
+
+/** Povolené předvolby servisu. Když se nedají načíst, platí výchozí (CZ, SK) – nikdy „všechno“. */
+export async function predvolbySms(svc: SmsRpc, serviceId: string): Promise<readonly string[]> {
+  try {
+    const { data, error } = await svc.rpc("sms_predvolby", { p_service_id: serviceId });
+    if (error || !Array.isArray(data) || data.length === 0) {
+      if (error) console.error("[sms] předvolby se nepodařilo načíst, platí výchozí:", String(error.message ?? error));
+      return VYCHOZI_PREDVOLBY;
+    }
+    return (data as unknown[]).filter((p): p is string => typeof p === "string");
+  } catch (e) {
+    console.error("[sms] předvolby se nepodařilo načíst, platí výchozí:", e);
+    return VYCHOZI_PREDVOLBY;
+  }
+}
+
+export function hlaskaPredvolby(predvolby: readonly string[]): string {
+  return `SMS lze posílat jen na čísla s předvolbou ${predvolby.join(", ")}. Jiné země zapne na požádání podpora jobi.`;
+}
+
 export type Rezervace =
   | { vysledek: "rezervovano"; id: string; spotrebovano?: number; limit?: number | null }
   | { vysledek: "uz_odeslano"; id: string; twilio_sid?: string | null }
   | { vysledek: "probiha" | "nejiste"; id: string }
   | { vysledek: "vycerpano"; spotrebovano: number; limit: number; zprava: string }
   | { vysledek: "bez_naroku" }
+  /** Pojistka platformy (vypínač nebo strop) – SMS se neodešle, zapsáno v pojistky_udalosti. */
+  | { vysledek: "pojistka"; duvod: string; zprava: string }
   | { vysledek: "chyba"; chyba: string };
+
+/**
+ * Hláška pro obsluhu, když SMS zastaví pojistka platformy (migrace
+ * 20261229100000). Nic neprozrazuje o ostatních servisech ani o stropech.
+ */
+export function zpravaPojistky(duvod: string): string {
+  if (duvod === "vypnuto") return "Odesílání SMS je v jobi dočasně pozastavené. Zkuste to prosím později.";
+  if (duvod === "strop_minuta_servis" || duvod === "strop_minuta_platforma") return "Odesíláte příliš mnoho SMS najednou. Zkuste to prosím za minutu.";
+  if (duvod === "strop_den_servis") return "Servis dnes dosáhl denního limitu SMS. Další půjdou odeslat zítra, nebo se ozvěte podpoře jobi.";
+  return "Odesílání SMS je teď omezené. Zkuste to prosím později.";
+}
 
 /**
  * Zarezervuje segmenty pod zámkem servisu. Souběžná odeslání tak nepřetáhnou
@@ -505,6 +550,10 @@ export async function rezervujSms(
   });
   if (error) return { vysledek: "chyba", chyba: String(error.message ?? error) };
   const r = (data ?? {}) as Record<string, unknown>;
+  if (r.vysledek === "pojistka") {
+    const duvod = typeof r.duvod === "string" ? r.duvod : "vypnuto";
+    return { vysledek: "pojistka", duvod, zprava: zpravaPojistky(duvod) };
+  }
   if (r.vysledek === "vycerpano") {
     const spotrebovano = Number(r.spotrebovano ?? 0);
     const limit = Number(r.limit ?? 0);
@@ -590,7 +639,7 @@ export async function odesliPresTwilio(
 // určuje JEN vazba v DB (sms_vazby), která vzniká první odchozí zprávou
 // servisu. Příchozí zprávy směruje sms_prijmi() v DB; bez vazby se zpráva
 // zadrží (Owner → SMS), nikdy se neodhaduje podle zákazníků či zakázek.
-// Pravidla a testy: docs/SMS_SDILENA_CISLA.md, supabase/tests/sms_smerovani.sql.
+// Pravidla a testy: jobi-interni:docs/SMS_SDILENA_CISLA.md, supabase/tests/sms_smerovani.sql.
 
 /** Hláška při kolizi – nesmí prozradit nic o jiném servisu ani zákazníkovi. */
 export const HLASKA_KOLIZE =

@@ -6,7 +6,7 @@ shrnuti: Zapnutí SMS, balíček a limit, proč bez diakritiky a kde jsou odpov�
 obrazovky: [sms, settings:service_sms]
 pruvodci: [sms]
 klicova_slova: [esemeska, zpráva, diakritika, limit, balíček, odpověď, doručenka, doručeno, nedoručeno]
-overeno: 2026-12-07
+overeno: 2026-12-08
 ---
 
 {{dostupnost:sms}} Zapínají se v **{{nastaveni:service_sms}}**.
@@ -16,6 +16,10 @@ Zprávy se posílají **bez diakritiky**. Důvod je cenový: zpráva s háčky s
 
 
 Balíček je **strop**. Když měsíční limit vyčerpáte, další zpráva se neodešle a jobi to oznámí. Nic se nedoúčtuje. Kolik zpráv zbývá, vidíte v **{{nastaveni:service_subscription}}**.
+
+Kromě měsíčního balíčku hlídá jobi i denní limit a rychlost odesílání, aby nešlo SMS zneužít. Při běžném provozu na ně nenarazíte. Když se zpráva kvůli nim neodešle, jobi napíše proč (třeba „Odesíláte příliš mnoho SMS najednou“) a text zprávy vám v poli zůstane. Pošlete ji za chvíli znovu. Pokud vidíte hlášku, že je odesílání dočasně pozastavené, ozvěte se podpoře.
+
+SMS jdou jen na česká (+420) a slovenská (+421) čísla. Na číslo z jiné země se zpráva neodešle a jobi napíše, které předvolby jsou povolené. Když potřebujete psát zákazníkům do další země, napište podpoře a odesílání tam zapneme.
 
 **Souhlas zákazníka.** Každou SMS – servisní (stav opravy, vyzvednutí), žádost o hodnocení i obchodní sdělení – jobi pošle jen zákazníkovi, který ji má v evidenci povolenou: výslovným souhlasem, nebo u žádosti o hodnocení tím, že ji při příjmu neodmítl (viz níže). Souhlas zaškrtnete na jeho pokyn při příjmu (pod telefonem v nové zakázce), zákazník ho může dát sám při podpisu zakázkového listu v portálu nebo ve webové objednávce, případně ho zaznamenáte v kartě zákazníka i s dokladem. Políčka jsou nepovinná a ve výchozím stavu nic není předvyplněné. Když zákazník souhlasí se vším, stačí kliknout na **Zákazník souhlasí se vším** pod políčky – zaškrtne všechny souhlasy, které ještě nemá. Vlastník nebo správce si může v **{{nastaveni:orders_required_fields}}** zapnout **Při příjmu předem zaškrtnout souhlas se servisními SMS**. U nové zakázky pak bude po zadání telefonu zaškrtnutý souhlas se servisními SMS (stav opravy, vyzvednutí). Pokud ho zákazník nechce, odškrtněte ho – neuloží se. Stejně jde zapnout **Při příjmu předem zaškrtnout žádost o hodnocení**. Zákazníkovi při příjmu řekněte, že mu přijde jedna SMS se žádostí o hodnocení a že ji může odmítnout; když odmítne, políčko odškrtněte. Neodškrtnutá žádost se do evidence zapíše jako „zákazník neodmítl“, ne jako souhlas. K tomu doporučujeme v automatizaci Žádost o recenzi zapnout **Každému zákazníkovi jen jednou**. U zakázky převedené z webové objednávky se hodnocení nepředvyplňuje – zákazník u přepážky není a možnost odmítnout mu nikdo neřekl. Obchodní sdělení se předem nezaškrtávají nikdy, zákazník s nimi musí souhlasit výslovně. Dále jde zapnout **Předvyplnit dříve udělené souhlasy zákazníka**. U nové zakázky se pak podle telefonu zobrazí zaškrtnuté jen ty souhlasy, které zákazník vašemu servisu už dříve dal a neodvolal ani neodpověděl STOP. Znovu se nezapisují a odvolat je jde v kartě zákazníka. Tento přepínač žádný nový souhlas nevytvoří. Bez souhlasu můžete jen ručně odpovědět na zprávu, kterou zákazník sám poslal (do 24 hodin). Žádost o hodnocení bez souhlasu se přeskočí, e-mailem se automaticky nenahrazuje. První zpráva zákazníkovi končí větou „Pro odhlášení odpovězte STOP.“ (v SMS bez diakritiky). Odpověď **STOP** odhlásí všechny SMS, **START** obnoví jen servisní. Historii souhlasů vidíte v kartě zákazníka.
 

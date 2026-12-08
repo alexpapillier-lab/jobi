@@ -98,7 +98,7 @@ serve(async (req) => {
               subject: `${nazev} žádá o tarif ${tarifNazev}`,
               text: `Servis ${nazev} si vybral tarif ${tarifNazev}${pobocky ? `, pobočky navíc: ${pobocky}` : ""}${sms ? `, SMS balíčky: ${sms}` : ""}${ulozeneDoplnky.length ? `, doplňky: ${ulozeneDoplnky.map((d) => NAZVY[d] ?? d).join(", ")}` : ""}, platba ${telo.rocne === true ? "ročně" : "měsíčně"}.${individualni ? `\nPOZOR: servis má individuální cenu ${radek!.cena_mesicne} Kč/měs., ta zůstala. Podle ceníku by to bylo ${cenik} Kč/měs. Přepočet schválíte v Owner → Faktury za Jobi.` : ""}\nFaktury na: ${email || "(e-mail z údajů firmy)"}\nPožádal: ${kdo.user.email ?? kdo.user.id}\n\nVystavte první fakturu v jobi: Nastavení → Owner → Faktury za Jobi.`,
             }),
-          });
+          }, { svc, serviceId, druh: "zadost_tarif" });
         }
       } catch (e) {
         console.error("[jobi-faktury] upozornění na žádost:", e);
@@ -156,7 +156,7 @@ serve(async (req) => {
           text: mail.text,
           attachments: mail.attachments,
         }),
-      });
+      }, { svc, serviceId: f.service_id ?? null, druh: "faktura_jobi" });
       if (!odpoved.ok) {
         const t = await odpoved.text().catch(() => "");
         return json({ error: `Odeslání e-mailu selhalo (${odpoved.status}): ${t.slice(0, 300)}` }, 502);

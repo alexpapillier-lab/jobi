@@ -29,6 +29,8 @@ export type RezervaceMail = {
   price_estimate: number | null;
   preferred_at: string | null;
   note: string | null;
+  /** Oprava je vybraná z ceníku servisu (ne volný text z formuláře). */
+  oprava_z_ceniku?: boolean;
 };
 
 /** Termín v pražském čase; bez termínu se řekne, že si zákazník žádný nevybral. */
@@ -68,19 +70,27 @@ export function predmetZakaznikovi(servis: KontaktServisu): string {
   return `${servis.name ?? "servis"}: rezervace přijata`;
 }
 
+/**
+ * Potvrzení zákazníkovi. Jde na adresu, kterou do formuláře napsal kdokoli,
+ * proto v něm není NIC z volného textu formuláře – ani jméno, ani zařízení,
+ * ani ručně napsaná oprava (bezpečnostní audit 8. 12. 2026, nález S2).
+ * Jinak by šel formulář použít k rozesílání vlastního textu cizím lidem
+ * pod hlavičkou servisu. Zůstává jen to, co je z databáze: model a oprava
+ * z ceníku, termín a kontakt na servis.
+ */
 export function mailZakaznikoviHtml(servis: KontaktServisu, r: RezervaceMail): string {
   const nazev = servis.name ?? "servis";
-  const oprava = r.repair_name
+  const oprava = r.repair_name && r.oprava_z_ceniku
     ? `${r.repair_name}${r.price_estimate ? ` (předběžně cca ${r.price_estimate.toLocaleString("cs-CZ")} Kč, konečnou cenu potvrdíme po prohlídce)` : ""}`
     : null;
   const kontakt = [servis.telefon ? `tel. ${servis.telefon}` : "", servis.adresa ?? "", servis.email ?? ""]
     .filter(Boolean)
     .join(" · ");
   return `<div style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:15px;color:#111;line-height:1.5">
-<p>Dobrý den, ${esc(r.customer_name)},</p>
+<p>Dobrý den,</p>
 <p>děkujeme, vaši rezervaci máme. Ozveme se vám s potvrzením termínu.</p>
 <table cellpadding="6" style="border-collapse:collapse">
-<tr><td style="color:#666">Zařízení</td><td><b>${esc(r.device_label)}</b></td></tr>
+${r.model_name ? `<tr><td style="color:#666">Zařízení</td><td><b>${esc(r.model_name)}</b></td></tr>` : ""}
 ${oprava ? `<tr><td style="color:#666">Oprava</td><td><b>${esc(oprava)}</b></td></tr>` : ""}
 <tr><td style="color:#666">Termín</td><td><b>${esc(kdyProZakaznika(r.preferred_at))}</b></td></tr>
 </table>

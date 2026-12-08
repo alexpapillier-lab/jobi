@@ -198,6 +198,10 @@ async function main() {
 
   if (poplach.length === 0) {
     console.log(`\nVšechno v pořádku (${trvani} s, ${pokusy} pokus${pokusy > 1 ? "y" : ""}).`);
+    // Heartbeat: alerts-check si zapíše běh i bez poruchy (hlidac_behy) a
+    // hodinová kontrola z pg_cronu pozná, když hlídač ztichne. Neúspěch
+    // job neshazuje – chybějící heartbeat ohlásí právě ta kontrola.
+    if (NAHLASIT) await nahlas(env, [], pokusy).catch(() => false);
     return 0;
   }
 

@@ -147,7 +147,7 @@ serve(async (req) => {
           text: mail.text,
           html: mail.html,
         }),
-      });
+      }, { svc, serviceId: null, druh: "reset_hesla" });
     }
 
     return new Response(

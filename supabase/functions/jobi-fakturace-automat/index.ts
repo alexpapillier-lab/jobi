@@ -106,7 +106,7 @@ serve(async (req) => {
               text: mail.text,
               attachments: mail.attachments,
             }),
-          });
+          }, { svc, serviceId: f.service_id ?? null, druh: "faktura_jobi" });
           if (!odpoved.ok) {
             const t = await odpoved.text().catch(() => "");
             await vysledek(false, prijemce, `Resend ${odpoved.status}: ${t.slice(0, 300)}`);

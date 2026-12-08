@@ -26,7 +26,8 @@ nacti_env_staging() {
   local soubor="${STAGING_ENV_SOUBOR:-$STAGING_REPO_ROOT/.env.staging}"
   [ -f "$soubor" ] || return 0
   local promenne=(STAGING_REF STAGING_DB_URL STAGING_TEST_PASSWORD STAGING_PONECHAT_EMAILY
-                  STAGING_CRON BACKUP_PASSPHRASE SUPABASE_ACCESS_TOKEN JOBI_GH_REPO)
+                  STAGING_CRON BACKUP_PASSPHRASE SUPABASE_ACCESS_TOKEN JOBI_GH_REPO
+                  R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY ZALOHA_AGE_IDENTITA)
   local p ulozene=()
   for p in "${promenne[@]}"; do
     if [ -n "${!p+x}" ]; then ulozene+=("$p=${!p}"); fi
@@ -53,7 +54,7 @@ je_lokalni_url() {
 # nikdy na produkci. Lokální Postgres (127.0.0.1/localhost) je povolený jen
 # se STAGING_LOKALNI=1 – slouží ke zkoušce skriptů nanečisto.
 hlidej_staging() {
-  [ -n "${STAGING_DB_URL:-}" ] || chyba "Chybí STAGING_DB_URL (connection string stagingu). Vzor je v .env.staging.example, postup v docs/STAGING.md."
+  [ -n "${STAGING_DB_URL:-}" ] || chyba "Chybí STAGING_DB_URL (connection string stagingu). Vzor je v .env.staging.example, postup v jobi-interni:docs/STAGING.md."
   if je_lokalni_url "$STAGING_DB_URL"; then
     [ "${STAGING_LOKALNI:-0}" = "1" ] || chyba "STAGING_DB_URL míří na lokální Postgres. To je povolené jen pro zkoušku skriptu se STAGING_LOKALNI=1."
     STAGING_REF="${STAGING_REF:-lokalnizkouska}"
@@ -108,6 +109,7 @@ napoveda_instalace() {
     supabase) echo "Nainstaluj CLI: brew install supabase/tap/supabase." ;;
     gh) echo "Nainstaluj: brew install gh a přihlas se: gh auth login." ;;
     gpg) echo "Nainstaluj: brew install gnupg." ;;
+    rclone) echo "Nainstaluj: brew install rclone (pro zálohu z R2 je potřeba i brew install age)." ;;
     python3) echo "Python 3 je na macOS i v CI; jinak brew install python." ;;
     *) echo "" ;;
   esac
