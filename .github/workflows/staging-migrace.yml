@@ -48,6 +48,10 @@ jobs:
   migrace:
     name: db push na staging
     runs-on: ubuntu-latest
+    # SUPABASE_ACCESS_TOKEN je osobní token celého účtu – umí nasadit i do produkce.
+    # Patří do prostředí „staging“ (se schválením majitele), ne do repozitáře.
+    # Dokud tam není, GitHub použije repo secret se stejným názvem.
+    environment: staging
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
