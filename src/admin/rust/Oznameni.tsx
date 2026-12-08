@@ -3,7 +3,7 @@
  * cílení a PŘESNÝ seznam příjemců před zveřejněním. Zveřejnění je samostatný
  * výslovný krok (opsat počet příjemců) – server ho bez potvrzení a se
  * změněným počtem odmítne. Příjemci se při zveřejnění zmrazí.
- * Zobrazení v aplikaci zákazníků zatím zapojené není (src/lib/oznameni.ts).
+ * V aplikaci servisů se zobrazuje proužkem OznameniZakaznikum (AppLayout, pod TrialBannerem).
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import "../ekonomika/ekonomika.css";
@@ -43,7 +43,7 @@ export function Oznameni({ cesta, souhrny, data }: { cesta: Cesta; souhrny: Souh
             <Info nadpis="Jak oznámení funguje">
               <p>Koncept si můžete libovolně upravovat a prohlížet – nikdo ho nevidí. Před zveřejněním se ukáže přesný seznam servisů, kterým se oznámení zobrazí.</p>
               <p>Zveřejnění je samostatný krok: opíšete počet příjemců a server zkontroluje, že se mezitím nezměnil. Seznam příjemců se v tu chvíli zmrazí. Zveřejněné oznámení už nejde upravit, jen stáhnout.</p>
-              <p>Zobrazení v aplikaci zákazníků zatím zapojené není – i zveřejněné oznámení se ukáže až po zapojení komponenty do aplikace.</p>
+              <p>Zveřejněné oznámení se členům cílových servisů ukáže jako proužek nahoře v aplikaci (web i desktop), nejvýš dvě najednou. Každý si ho může křížkem zavřít; otevřená aplikace si nová oznámení načte do 5 minut.</p>
             </Info>
           </h1>
           <p>Novinky, plánované údržby a významné změny pro zákazníky Jobi.</p>
@@ -54,7 +54,7 @@ export function Oznameni({ cesta, souhrny, data }: { cesta: Cesta; souhrny: Souh
       </div>
 
       <div className="ek-upozorneni" style={{ marginTop: 0, marginBottom: 14 }}>
-        <div data-ton="klid"><span>Zobrazení v aplikaci zákazníků zatím není zapojené. Ani zveřejněné oznámení se zákazníkům neukáže, dokud se komponenta nezapojí (samostatné schválení).</span></div>
+        <div data-ton="klid"><span>Zveřejněná oznámení se v období zobrazení ukazují členům cílových servisů jako proužek nahoře v aplikaci.</span></div>
       </div>
 
       {otevrene ? (
