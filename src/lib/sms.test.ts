@@ -867,8 +867,17 @@ describe("rezervace z webu: e-maily se skládají z cizího textu", () => {
     expect(html.split("&lt;img").length - 1).toBeGreaterThanOrEqual(7);
   });
 
-  it("potvrzení zákazníkovi je escapované stejně", () => {
-    const html = mailZakaznikoviHtml(SERVIS_KONTAKT, rezervace({ customer_name: UTOK, device_label: UTOK, repair_name: UTOK }));
+  it("potvrzení zákazníkovi neobsahuje volný text z formuláře (nález S2)", () => {
+    const html = mailZakaznikoviHtml(SERVIS_KONTAKT, rezervace({ customer_name: UTOK, device_label: UTOK, repair_name: UTOK, note: UTOK }));
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("&lt;img");
+    expect(html).not.toContain("onerror");
+  });
+
+  it("oprava a model z ceníku v potvrzení zůstávají, escapované", () => {
+    const html = mailZakaznikoviHtml(SERVIS_KONTAKT, rezervace({ repair_name: `Displej ${UTOK}`, oprava_z_ceniku: true, model_name: `iPhone ${UTOK}` }));
+    expect(html).toContain("Displej");
+    expect(html).toContain("iPhone");
     expect(html).not.toContain("<img");
     expect(html).toContain("&lt;img");
   });

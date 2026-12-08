@@ -13,7 +13,7 @@ import type { AdminData } from "../data";
 import { Prazdno, Skelet, Stav } from "../ui";
 import { novyKlic, useNacteni, volej, type Vysledek } from "./data";
 import { Cas, Dialog, Hlava, OdkazServisu } from "./prvky";
-import { NAZEV_DUVODU, NAZEV_KANALU, POLE_STROPU, popisStropu, zmenyStropu, type Kanal, type KanalPojistky } from "./pojistkyModel";
+import { NAZEV_DUVODU, NAZEV_KANALU, POLE_LIMITU, POLE_STROPU, popisStropu, rozeberPredvolby, zmenyLimitu, zmenyStropu, type Kanal, type KanalPojistky, type LimityPrijemcu } from "./pojistkyModel";
 
 type Udalost = { id: number; at: string; kanal: Kanal; service_id: string | null; duvod: string; detail: { pocet?: number; strop?: number } | null };
 type Vyjimka = { service_id: string; kanal: Kanal; strop_den: number; duvod: string | null; zmeneno_at: string };
@@ -80,6 +80,8 @@ export function Pojistky({ data, nazvy }: { data: AdminData; nazvy: Map<string, 
           </section>
         )}
       </div>
+
+      <LimityPrijemcuCast data={data} nazvy={nazvy} ted={ted} />
 
       <div className="ow-sec"><h2>Výjimky servisů</h2><span>vlastní denní strop místo výchozího „za servis“</span><button type="button" className="ow-btn" data-maly onClick={() => setVyjimka(true)} disabled={!d.data}>Přidat výjimku</button></div>
       <div className="ow-box">
@@ -241,6 +243,104 @@ function DialogHlidani({ max, zavri, poUlozeni }: { max: number | null; zavri: (
       <label className="ow-pole"><span>Poplach po kolika minutách ticha (15–10080, prázdné = nehlídat)</span><input className="ow-input" inputMode="numeric" value={minut} onChange={(e) => setMinut(e.target.value.replace(/[^0-9]/g, ""))} /></label>
       {!platne && <p className="ow-hlaska" data-ton="pozor">Zadej 15 až 10080 minut.</p>}
       <PoleDuvodu duvod={duvod} setDuvod={setDuvod} placeholder="Např. „Worker ještě není nastavený“" />
+      {chyba && <p className="ow-hlaska" data-ton="problem">{chyba}</p>}
+    </Dialog>
+  );
+}
+
+// ── Limity příjemců (migrace 20261229140000, nálezy V2, S2, S7) ─────────────
+
+type PredvolbyServisu = { service_id: string; nazev: string | null; predvolby: string[]; duvod: string | null; zmeneno_at: string };
+type DataLimitu = {
+  limity: LimityPrijemcu;
+  predvolby_servisu: PredvolbyServisu[];
+  dnes: { faktury: number; faktury_jina_adresa: number; potvrzeni_rezervaci: number };
+};
+const nactiLimity = (): Promise<Vysledek<DataLimitu>> => volej<DataLimitu>("owner_limity_prijemcu_stav");
+
+function LimityPrijemcuCast({ data, nazvy, ted }: { data: AdminData; nazvy: Map<string, string>; ted: Date }) {
+  const d = useNacteni(nactiLimity, "limity-prijemcu");
+  const [upravit, setUpravit] = useState(false);
+  const [predvolby, setPredvolby] = useState(false);
+  return (
+    <>
+      <div className="ow-sec"><h2>Limity příjemců</h2><span>faktury e-mailem, potvrzení rezervací, předvolby SMS</span>
+        <button type="button" className="ow-btn" data-maly onClick={() => setUpravit(true)} disabled={!d.data}>Upravit</button>
+        <button type="button" className="ow-btn" data-maly onClick={() => setPredvolby(true)} disabled={!d.data}>Předvolby servisu</button>
+      </div>
+      <div className="ow-box">
+        {d.nenasazeno ? <p className="ow-hlaska" data-ton="pozor">Migrace 20261229140000 zatím není na serveru – limity příjemců neplatí.</p>
+          : d.chyba ? <p className="ow-hlaska" data-ton="problem">{d.chyba}</p>
+          : !d.data ? <Skelet sirka={240} />
+          : <>
+            <ul>
+              {POLE_LIMITU.map((p) => <li key={p.klic}>{p.nazev}: <b className="ow-num">{cislo(d.data!.limity[p.klic])}</b></li>)}
+              <li>SMS jen na předvolby: <b>{d.data.limity.sms_predvolby.join(", ")}</b> <span className="ow-dim">(výchozí pro všechny servisy)</span></li>
+            </ul>
+            <p className="ow-dim">Za 24 h: faktur e-mailem {cislo(d.data.dnes.faktury)} (z toho na jinou adresu {cislo(d.data.dnes.faktury_jina_adresa)}), potvrzení rezervací {cislo(d.data.dnes.potvrzeni_rezervaci)}.</p>
+            {d.data.predvolby_servisu.length > 0 && <ul className="pv-seznam">{d.data.predvolby_servisu.map((p) => (
+              <li key={p.service_id}>
+                <OdkazServisu id={p.service_id} nazvy={nazvy} />
+                <span className="ow-dim">SMS na {p.predvolby.join(", ")}{p.duvod ? ` · ${p.duvod}` : ""}</span>
+                <Cas iso={p.zmeneno_at} ted={ted} />
+              </li>
+            ))}</ul>}
+          </>}
+      </div>
+      {upravit && d.data && <DialogLimitu limity={d.data.limity} zavri={() => setUpravit(false)} poUlozeni={() => { setUpravit(false); d.obnov(); }} />}
+      {predvolby && d.data && <DialogPredvoleb servisy={data.servisy} vychozi={d.data.limity.sms_predvolby} zavri={() => setPredvolby(false)} poUlozeni={() => { setPredvolby(false); d.obnov(); }} />}
+    </>
+  );
+}
+
+function DialogLimitu({ limity, zavri, poUlozeni }: { limity: LimityPrijemcu; zavri: () => void; poUlozeni: () => void }) {
+  const [hodnoty, setHodnoty] = useState<Record<string, string>>(() => Object.fromEntries(POLE_LIMITU.map((p) => [p.klic, String(limity[p.klic])])));
+  const [predvolby, setPredvolby] = useState(limity.sms_predvolby.join(", "));
+  const [duvod, setDuvod] = useState("");
+  const { chyba, ukladam, uloz } = useUlozeni();
+  const zmeny = zmenyLimitu(limity, hodnoty, predvolby);
+  const lze = !!zmeny && Object.keys(zmeny).length > 0 && duvod.trim().length >= 5 && !ukladam;
+  return (
+    <Dialog nazev="Limity příjemců" zavri={zavri} pata={<>
+      <button type="button" className="ow-btn" onClick={zavri}>Zrušit</button>
+      <button type="button" className="ow-btn" data-hlavni disabled={!lze} onClick={() => void uloz("owner_limity_prijemcu_nastav", { p_zmeny: zmeny, p_duvod: duvod }, poUlozeni)}>{ukladam ? "Ukládám…" : "Uložit"}</button>
+    </>}>
+      <div className="ow-pole-radek" style={{ flexWrap: "wrap" }}>
+        {POLE_LIMITU.map((p) => (
+          <label key={p.klic} className="ow-pole" style={{ flex: "1 1 200px" }}><span>{p.nazev}</span>
+            <input className="ow-input" inputMode="numeric" value={hodnoty[p.klic]} onChange={(e) => setHodnoty((h) => ({ ...h, [p.klic]: e.target.value.replace(/[^0-9]/g, "") }))} />
+          </label>
+        ))}
+      </div>
+      <label className="ow-pole"><span>Předvolby SMS pro všechny servisy (např. +420, +421)</span><input className="ow-input" value={predvolby} onChange={(e) => setPredvolby(e.target.value)} /></label>
+      {zmeny === null && <p className="ow-hlaska" data-ton="pozor">Limity musí být celá čísla 0–10000 a předvolby ve tvaru +420 (1–30, bez opakování).</p>}
+      <PoleDuvodu duvod={duvod} setDuvod={setDuvod} placeholder="Např. „servis fakturuje hromadně na konci měsíce“" />
+      {chyba && <p className="ow-hlaska" data-ton="problem">{chyba}</p>}
+    </Dialog>
+  );
+}
+
+function DialogPredvoleb({ servisy, vychozi, zavri, poUlozeni }: { servisy: AdminData["servisy"]; vychozi: string[]; zavri: () => void; poUlozeni: () => void }) {
+  const [servis, setServis] = useState("");
+  const [text, setText] = useState("");
+  const [duvod, setDuvod] = useState("");
+  const { chyba, ukladam, uloz } = useUlozeni();
+  const serazene = useMemo(() => servisy.slice().sort((a, b) => a.service_name.localeCompare(b.service_name, "cs")), [servisy]);
+  const predvolby = text.trim() === "" ? null : rozeberPredvolby(text);
+  const platne = text.trim() === "" || predvolby !== null;
+  const lze = !!servis && platne && duvod.trim().length >= 5 && !ukladam;
+  return (
+    <Dialog nazev="Předvolby SMS servisu" zavri={zavri} pata={<>
+      <button type="button" className="ow-btn" onClick={zavri}>Zrušit</button>
+      <button type="button" className="ow-btn" data-hlavni disabled={!lze} onClick={() => void uloz("owner_sms_predvolby_servis", { p_service_id: servis, p_predvolby: predvolby, p_duvod: duvod }, poUlozeni)}>{ukladam ? "Ukládám…" : predvolby === null ? "Vrátit na výchozí" : "Uložit"}</button>
+    </>}>
+      <label className="ow-pole"><span>Servis</span>
+        <select className="ow-input" value={servis} onChange={(e) => setServis(e.target.value)}><option value="">Vyber servis…</option>{serazene.map((s) => <option key={s.service_id} value={s.service_id}>{s.service_name}</option>)}</select>
+      </label>
+      <label className="ow-pole"><span>Předvolby (prázdné = výchozí {vychozi.join(", ")})</span><input className="ow-input" value={text} onChange={(e) => setText(e.target.value)} placeholder="+420, +421, +43" /></label>
+      <p className="ow-dim">Nahrazuje výchozí seznam – vypiš všechny země, kam servis posílá. Drahé destinace (SMS pumping) nepovoluj bez domluvy.</p>
+      {!platne && <p className="ow-hlaska" data-ton="pozor">Předvolby zadej jako +420, +421 … (1–30, bez opakování).</p>}
+      <PoleDuvodu duvod={duvod} setDuvod={setDuvod} placeholder="Např. „pobočka ve Vídni, zákazníci s +43“" />
       {chyba && <p className="ow-hlaska" data-ton="problem">{chyba}</p>}
     </Dialog>
   );

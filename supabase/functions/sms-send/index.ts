@@ -6,7 +6,7 @@
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { SMS_MAX_BODY_LENGTH, dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, vazbaProOdeslani, rozborSms, hlaskaPrilisDlouha, jePrvniZprava, nazevServisuProSms, HLASKA_ODHLASENO, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
+import { SMS_MAX_BODY_LENGTH, dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, vazbaProOdeslani, rozborSms, hlaskaPrilisDlouha, jePrvniZprava, nazevServisuProSms, HLASKA_ODHLASENO, hlaskaPredvolby, povolenaPredvolba, predvolbySms, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
 import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
 import { zapisChybu } from "../_shared/chyby.ts";
 import { urlDorucenek } from "../_shared/smsDorucenky.ts";
@@ -106,6 +106,15 @@ serve(async (req) => {
     }
 
     const svc = createClient(supabaseUrl, serviceKey);
+
+    // Jen povolené předvolby (výchozí +420 a +421) – nález S7.
+    const predvolby = await predvolbySms(svc as unknown as SmsRpc, serviceId);
+    if (!povolenaPredvolba(to, predvolby)) {
+      return new Response(
+        JSON.stringify({ error: hlaskaPredvolby(predvolby), code: "predvolba" }),
+        { status: 400, headers: jsonHeaders },
+      );
+    }
 
     // Ukázková zakázka z Prvních kroků: SMS se k ní nikdy neposílá (ani na
     // ručně zadané číslo). Databáze to hlídá i u konverzace, tady se to ale
