@@ -101,8 +101,22 @@ function blockVisible(ctx: Ctx, block: Block): boolean {
   return true;
 }
 
+/**
+ * Hodnoty z konfigurace šablony, které jdou do atributů bez escapování
+ * (třídy), smí být jen z pevného výčtu. Šablonu ukládá člen servisu, takže
+ * je to vstup od uživatele – kdyby v něm bylo `"><script>`, nesmí projít.
+ */
+function tridniHodnota<T extends string>(hodnota: unknown, povolene: readonly T[], vychozi: T): T {
+  return typeof hodnota === "string" && (povolene as readonly string[]).includes(hodnota) ? (hodnota as T) : vychozi;
+}
+const TYPY_BLOKU = ["fields", "items", "text", "heading", "divider", "spacer", "columns", "signature", "photos", "warranty", "vatSummary", "payment"] as const;
+const TYPY_PRVKU_SLOTU = ["title", "brand", "logo", "stamp", "qr", "signature", "text", "contact", "pageNumber"] as const;
+const ZAROVNANI_TEXTU = ["left", "justify", "center"] as const;
+const ZAROVNANI_PODPISU = ["left", "center", "right"] as const;
+
 function wrap(_ctx: Ctx, block: Block, inner: string, extraClass = ""): string {
-  return `<div class="blk blk-${block.type}${extraClass ? " " + extraClass : ""}" data-block="${attr(block.id)}" data-type="${block.type}">${inner}</div>`;
+  const typ = tridniHodnota(block.type, TYPY_BLOKU, "text");
+  return `<div class="blk blk-${typ}${extraClass ? " " + extraClass : ""}" data-block="${attr(block.id)}" data-type="${typ}">${inner}</div>`;
 }
 
 function blockTitle(ctx: Ctx, block: Block, title: string | undefined, fallback?: string): string {
@@ -136,8 +150,8 @@ function renderFields(ctx: Ctx, block: Extract<Block, { type: "fields" }>): stri
     .join("");
   const body =
     layout === "table"
-      ? `<table class="fields lines-${ctx.theme.tableLines}"><tbody>${cells || `<tr><td class="ph" colspan="2">Tabulka bez řádků</td></tr>`}</tbody></table>`
-      : `<div class="fgrid lines-${ctx.theme.tableLines}">${cells || `<div class="ph">Tabulka bez řádků – přidejte řádek v panelu vpravo.</div>`}</div>`;
+      ? `<table class="fields lines-${tridniHodnota(ctx.theme.tableLines, ["all", "rows", "none"] as const, "rows")}"><tbody>${cells || `<tr><td class="ph" colspan="2">Tabulka bez řádků</td></tr>`}</tbody></table>`
+      : `<div class="fgrid lines-${tridniHodnota(ctx.theme.tableLines, ["all", "rows", "none"] as const, "rows")}">${cells || `<div class="ph">Tabulka bez řádků – přidejte řádek v panelu vpravo.</div>`}</div>`;
   return wrap(ctx, block, `${blockTitle(ctx, block, block.title)}${body}`);
 }
 
@@ -207,7 +221,7 @@ function renderItems(ctx: Ctx, block: Extract<Block, { type: "items" }>): string
 
 function renderText(ctx: Ctx, block: Extract<Block, { type: "text" }>): string {
   const content = richText(sub(ctx, block.content));
-  const cls = `text ${block.size === "small" ? "small" : ""} ${block.align ?? "left"} ${block.columns === 2 ? "cols2" : ""}`;
+  const cls = `text ${block.size === "small" ? "small" : ""} ${tridniHodnota(block.align, ZAROVNANI_TEXTU, "left")} ${block.columns === 2 ? "cols2" : ""}`;
   const inner = content || (ctx.editor ? `<p class="ph">Prázdný text – klikněte a pište.</p>` : "");
   return wrap(ctx, block, `${blockTitle(ctx, block, block.title)}<div class="${cls}"${editable(ctx, `block:${block.id}:content`, block.content, true)}>${inner}</div>`);
 }
@@ -239,7 +253,7 @@ function obsahPodpisuPrevzeti(ctx: Ctx): string {
   const obr = ctx.data.intakeSignature;
   const text = consentText(ctx.data);
   const detail = consentDetailText(ctx.data);
-  const img = obr ? `<div class="sig-img"><img src="${attr(obr)}" alt="Podpis zákazníka" onerror="this.style.display='none'"></div>` : "";
+  const img = obr ? `<div class="sig-img"><img src="${attr(obr)}" alt="Podpis zákazníka" data-hide-on-error></div>` : "";
   const souhlas = text ? `<div class="sig-consent">${escapeHtml(text)}${detail ? `<div class="sig-consent-detail">${escapeHtml(detail)}</div>` : ""}</div>` : "";
   return img + souhlas;
 }
@@ -247,7 +261,7 @@ function obsahPodpisuPrevzeti(ctx: Ctx): string {
 function renderSignature(ctx: Ctx, block: Extract<Block, { type: "signature" }>): string {
   const w = block.width ?? 55;
   const nad = jePodpisPrevzeti(ctx.template.docType, block.label, block.source) ? obsahPodpisuPrevzeti(ctx) : "";
-  return wrap(ctx, block, `<div class="sig-row ${block.align ?? "left"}"><div class="sig${nad ? " signed" : ""}" style="width:${mm(w)}">${nad}<div class="line"></div><div class="label"${editable(ctx, `block:${block.id}:label`, block.label)}>${escapeHtml(sub(ctx, block.label))}</div></div></div>`);
+  return wrap(ctx, block, `<div class="sig-row ${tridniHodnota(block.align, ZAROVNANI_PODPISU, "left")}"><div class="sig${nad ? " signed" : ""}" style="width:${mm(w)}">${nad}<div class="line"></div><div class="label"${editable(ctx, `block:${block.id}:label`, block.label)}>${escapeHtml(sub(ctx, block.label))}</div></div></div>`);
 }
 
 function renderWarranty(ctx: Ctx, block: Extract<Block, { type: "warranty" }>): string {
@@ -303,12 +317,12 @@ function renderPayment(ctx: Ctx, block: Extract<Block, { type: "payment" }>): st
   const qr = block.showQr !== false && p.spayd ? qrDataUrl(p.spayd, 160, "M") : "";
   const qrHtml = qr ? `<div class="pay-qr"><img src="${qr}" alt="QR platba"><div class="muted">QR platba</div></div>` : ctx.editor && block.showQr !== false ? `<div class="pay-qr ph-box">QR platba</div>` : "";
   if (!rows.length && !ctx.editor) return "";
-  return wrap(ctx, block, `${blockTitle(ctx, block, block.title)}<div class="payment"><table class="fields lines-${ctx.theme.tableLines}"><tbody>${rows.join("") || `<tr><td class="ph">Platební údaje – doplní se z faktury.</td></tr>`}</tbody></table>${qrHtml}</div>`);
+  return wrap(ctx, block, `${blockTitle(ctx, block, block.title)}<div class="payment"><table class="fields lines-${tridniHodnota(ctx.theme.tableLines, ["all", "rows", "none"] as const, "rows")}"><tbody>${rows.join("") || `<tr><td class="ph">Platební údaje – doplní se z faktury.</td></tr>`}</tbody></table>${qrHtml}</div>`);
 }
 
 function renderPhotosGrid(ctx: Ctx, block: Extract<Block, { type: "photos" }>): string {
   const photos = ctx.data.photos ?? [];
-  const imgs = photos.map((u) => `<img src="${attr(u)}" alt="Foto" onerror="this.style.display='none'">`).join("");
+  const imgs = photos.map((u) => `<img src="${attr(u)}" alt="Foto" data-hide-on-error>`).join("");
   if (!imgs && !ctx.editor) return "";
   return wrap(ctx, block, `${blockTitle(ctx, block, block.title, "Fotodokumentace")}<div class="photo-grid">${imgs || `<div class="ph-box">Fotky z Jobi</div>`}</div>`);
 }
@@ -323,7 +337,7 @@ function renderBlock(ctx: Ctx, block: Block): string {
     case "text":
       return renderText(ctx, block);
     case "heading":
-      return wrap(ctx, block, `<h2 class="heading l${block.level ?? 2}"${editable(ctx, `block:${block.id}:text`, block.text)}>${escapeHtml(sub(ctx, block.text)) || (ctx.editor ? `<span class="ph">Nadpis</span>` : "")}</h2>`);
+      return wrap(ctx, block, `<h2 class="heading l${block.level === 1 ? 1 : 2}"${editable(ctx, `block:${block.id}:text`, block.text)}>${escapeHtml(sub(ctx, block.text)) || (ctx.editor ? `<span class="ph">Nadpis</span>` : "")}</h2>`);
     case "divider":
       return wrap(ctx, block, `<hr class="divider">`);
     case "spacer":
@@ -356,7 +370,8 @@ function renderBlock(ctx: Ctx, block: Block): string {
 // ---------------------------------------------------------------------------
 
 function renderSlotItem(ctx: Ctx, item: SlotItem, titleOverride?: string): string {
-  const wrapItem = (inner: string, cls = "") => `<div class="si si-${item.type} ${cls}" data-slot-item="${attr(item.id)}" data-type="${item.type}">${inner}</div>`;
+  const typ = tridniHodnota(item.type, TYPY_PRVKU_SLOTU, "text");
+  const wrapItem = (inner: string, cls = "") => `<div class="si si-${typ} ${cls}" data-slot-item="${attr(item.id)}" data-type="${typ}">${inner}</div>`;
   const d = ctx.data;
   switch (item.type) {
     case "title": {
@@ -385,13 +400,13 @@ function renderSlotItem(ctx: Ctx, item: SlotItem, titleOverride?: string): strin
     }
     case "logo": {
       const h = item.height ?? 14;
-      if (ctx.brand.logoUrl) return wrapItem(`<div class="logo"><img src="${attr(ctx.brand.logoUrl)}" alt="Logo" style="height:${mm(h)}" onerror="this.style.display='none'"></div>`);
+      if (ctx.brand.logoUrl) return wrapItem(`<div class="logo"><img src="${attr(ctx.brand.logoUrl)}" alt="Logo" style="height:${mm(h)}" data-hide-on-error></div>`);
       return ctx.editor ? wrapItem(`<div class="logo ph-box" style="height:${mm(h)};width:${mm(h * 2.6)}">Logo – nahrajte ve Značce</div>`) : "";
     }
     case "stamp": {
       const h = item.height ?? 20;
       const img = ctx.brand.stampUrl
-        ? `<img src="${attr(ctx.brand.stampUrl)}" alt="Razítko" style="height:${mm(h)}" onerror="this.style.display='none'">`
+        ? `<img src="${attr(ctx.brand.stampUrl)}" alt="Razítko" style="height:${mm(h)}" data-hide-on-error>`
         : ctx.editor
           ? `<div class="ph-box" style="height:${mm(h)};width:${mm(h * 2.2)}">Razítko – nahrajte ve Značce</div>`
           : `<div style="height:${mm(h)}"></div>`;
@@ -458,7 +473,7 @@ const FONTS: Record<Theme["font"], string> = {
 function css(t: Template, theme: Theme, editor: boolean, browserPrint: boolean): string {
   const m = t.page.margins;
   const style = theme.style;
-  const accent = style === "plain" ? "#111111" : theme.accent;
+  const accent = style === "plain" ? "#111111" : /^#[0-9a-fA-F]{3,8}$/.test(String(theme.accent ?? "")) ? theme.accent : "#111111";
   const styleCss =
     style === "modern"
       ? `
@@ -493,7 +508,7 @@ function css(t: Template, theme: Theme, editor: boolean, browserPrint: boolean):
 .bottom{border-top:none}`;
 
   return `
-:root{--fs:${t.page.fontSize}pt;--sp:1;--accent:${accent};--line:#d3d8dd;--text:#151a1f;--muted:#6b7480}
+:root{--fs:${Number(t.page.fontSize) || 10}pt;--sp:1;--accent:${accent};--line:#d3d8dd;--text:#151a1f;--muted:#6b7480}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{font-family:${FONTS[theme.font] ?? FONTS.roboto};font-size:var(--fs);line-height:1.35;color:var(--text);background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -658,11 +673,22 @@ body{background:#e6eaee;padding:8mm 0}
 // Skripty (běží v editoru i před tiskem)
 // ---------------------------------------------------------------------------
 
-function fitScript(t: Template): string {
-  const fit = t.page.fit === "onePage";
-  return `<script>
+/**
+ * Měřicí skript (bez `<script>`). Text je pro všechny šablony STEJNÝ –
+ * parametry čte z atributů `<html data-fit-mode data-font-base>`. Díky tomu
+ * má stálý hash a CSP webové verze ho může povolit jmenovitě (viz
+ * `JOBIDOCS_INLINE_SKRIPTY` a vite.config.web.ts). Kdo ho mění, mění i hash –
+ * ten se počítá při buildu sám.
+ *
+ * Webový tisk běží v iframu se `sandbox` bez skriptů; tam totéž dělá
+ * `dorovnejDokument()` z ./dorovnani.ts zvenku. Obě verze držet stejné.
+ */
+export const FIT_SKRIPT = `
 (function(){
-  var root=document.documentElement,FIT=${fit ? "true" : "false"},base=${t.page.fontSize},done=false;
+  var root=document.documentElement,FIT=root.getAttribute('data-fit-mode')==='onePage',base=parseFloat(root.getAttribute('data-font-base')||'10')||10,done=false;
+  function hide(i){if(i&&i.hasAttribute&&i.hasAttribute('data-hide-on-error'))i.style.display='none';}
+  document.addEventListener('error',function(e){hide(e.target);},true);
+  [].forEach.call(document.images,function(i){if(i.complete&&!i.naturalWidth)hide(i);});
   function px(mmv){var d=document.createElement('div');d.style.cssText='position:absolute;visibility:hidden;height:'+mmv+'mm;width:1px;top:0;left:0';document.body.appendChild(d);var h=d.getBoundingClientRect().height;d.remove();return h;}
   function main(){return document.querySelector('.page[data-main]');}
   function overflow(){var p=main();if(!p)return 0;return p.getBoundingClientRect().height-px(296.6);}
@@ -686,8 +712,7 @@ function fitScript(t: Template): string {
   var t=setTimeout(run,3000);
   ready().then(function(){clearTimeout(t);run();},function(){clearTimeout(t);run();});
 })();
-</script>`;
-}
+`;
 
 /** Štítky proměnných pro čipy v editoru. */
 function variableLabelsJson(): string {
@@ -696,8 +721,8 @@ function variableLabelsJson(): string {
   return JSON.stringify(o);
 }
 
-function editorScript(): string {
-  return `<script>
+/** Skript editoru (bez `<script>`), stálý text – viz FIT_SKRIPT. */
+export const EDITOR_SKRIPT = `
 (function(){
   var VARS=${variableLabelsJson()};
   var selected=null,editing=null,editOrig='',dragging=null,savedRange=null,toolbar=null,dragOff=[];
@@ -780,8 +805,13 @@ function editorScript(): string {
   window.addEventListener('resize',function(){if(selected)positionToolbar(selected);});
   post({type:'ready'});
 })();
-</script>`;
-}
+`;
+
+/**
+ * Inline skripty, které renderer vkládá do dokumentu. CSP webové verze
+ * povoluje přesně tyhle texty podle hashe (vite.config.web.ts).
+ */
+export const JOBIDOCS_INLINE_SKRIPTY: readonly string[] = [FIT_SKRIPT, EDITOR_SKRIPT];
 
 // ---------------------------------------------------------------------------
 // Dokument
@@ -821,7 +851,7 @@ export function renderDocument(input: RenderInput): string {
     photoPages = data.photos
       .map((url, i) => {
         const title = `${photoBlock.title?.trim() ? sub(ctx, photoBlock.title) : "Fotodokumentace"} ${i + 1}/${n}`;
-        return `<section class="page photo-page" data-page="${i + 2}">${renderHeader(ctx, title)}<div class="photo"><img src="${attr(url)}" alt="Foto ${i + 1}" onerror="this.style.display='none'"></div></section>`;
+        return `<section class="page photo-page" data-page="${i + 2}">${renderHeader(ctx, title)}<div class="photo"><img src="${attr(url)}" alt="Foto ${i + 1}" data-hide-on-error></div></section>`;
       })
       .join("");
   }
@@ -835,17 +865,17 @@ export function renderDocument(input: RenderInput): string {
         : "";
 
   return `<!DOCTYPE html>
-<html lang="cs">
+<html lang="cs" data-fit-mode="${template.page.fit === "onePage" ? "onePage" : "auto"}" data-font-base="${Number(template.page.fontSize) || 10}">
 <head>
 <meta charset="utf-8">
 <title>${escapeHtml(data.title?.trim() || DOC_TYPE_LABELS[template.docType])}${data.number ? " " + escapeHtml(data.number) : ""}</title>
 ${fontLink}
 <style>${css(template, theme, editor, options.browserPrint === true)}</style>
 </head>
-<body class="${editor ? "mode-editor" : "mode-print"} style-${theme.style}">
+<body class="${editor ? "mode-editor" : "mode-print"} style-${tridniHodnota(theme.style, ["modern", "plain", "form"] as const, "modern")}">
 ${mainPage}${photoPages}
-${fitScript(template)}
-${editor ? editorScript() : ""}
+<script>${FIT_SKRIPT}</script>
+${editor ? `<script>${EDITOR_SKRIPT}</script>` : ""}
 </body>
 </html>`;
 }

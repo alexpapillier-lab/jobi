@@ -21,8 +21,8 @@ describe("prelozAuthChybu", () => {
   });
 
   it("krátké heslo řekne, kolik znaků je potřeba", () => {
-    expect(prelozAuthChybu({ error_code: "weak_password", message: "Password should be at least 6 characters." })).toContain(
-      "6 znaků",
+    expect(prelozAuthChybu({ error_code: "weak_password", message: "Password should be at least 8 characters." })).toContain(
+      "8 znaků",
     );
   });
 

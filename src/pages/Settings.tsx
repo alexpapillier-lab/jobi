@@ -41,6 +41,7 @@ import { SlevySettingsSection } from "./Settings/SlevySettingsSection";
 import { DetailZakazkySettingsSection } from "./Settings/DetailZakazkySettingsSection";
 import { ZasilkySettingsSection } from "./Settings/ZasilkySettingsSection";
 import { PokladnaSettingsSection } from "./Settings/PokladnaSettingsSection";
+import { PrihlaseniZabezpeceniSection } from "./Settings/PrihlaseniZabezpeceniSection";
 import { SdilenyPocitacSection } from "./Settings/SdilenyPocitacSection";
 import { KontaktyTelefonSection } from "./Settings/KontaktyTelefonSection";
 import { VYCHOZI_ZAOKROUHLENI_PRACE, ZAOKROUHLENI_PRACE, normalizujZaokrouhleni } from "../lib/usekyPrace";
@@ -1140,7 +1141,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
         </svg>
       ),
       subsections: [
-        { key: "profile_me", label: "Můj účet", keywords: ["účet", "profil", "přezdívka", "avatar", "fotka", "nick", "pozvánka", "kód", "přidat servis", "nový servis", "založit servis", "další provozovna", "pin", "přepnout účet", "zámek", "sdílený počítač"] },
+        { key: "profile_me", label: "Můj účet", keywords: ["účet", "profil", "přezdívka", "avatar", "fotka", "nick", "pozvánka", "kód", "přidat servis", "nový servis", "založit servis", "další provozovna", "pin", "přepnout účet", "zámek", "sdílený počítač", "dvoufázové ověření", "2fa", "mfa", "ověřovací aplikace", "authenticator", "zabezpečení", "heslo", "apple"] },
       ],
     },
   // Skupina bez viditelné podsekce se neukazuje (např. Komunikace pro člena).
@@ -1645,6 +1646,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       {section.subsection === "profile_me" && (
         <>
           <ProfileSettingsSection />
+          <PrihlaseniZabezpeceniSection doporucit={isRootOwner || isAdmin} />
           <SdilenyPocitacSection />
           <div>
             <Card>

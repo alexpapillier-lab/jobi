@@ -236,6 +236,10 @@ if (supabaseUrl && supabaseAnonKey) {
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true,
+      // Přihlášení přes Apple (OAuth) vrací do aplikace jednorázový kód
+      // (?code=…), ne tokeny v adrese – tokeny tak nezůstanou v historii
+      // prohlížeče ani v Referer. Heslo a obnova hesla (edge funkce) se nemění.
+      flowType: "pkce",
       storage: authStorage,
       lock: zamekRelace,
     },

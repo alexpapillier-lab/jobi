@@ -1,9 +1,12 @@
-import { defineConfig, mergeConfig } from "vite";
+import { defineConfig, loadEnv, mergeConfig } from "vite";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import baseConfig from "./vite.config";
 import { buildId } from "./vite.buildId";
+import { JOBIDOCS_INLINE_SKRIPTY } from "./jobidocs/core/render";
+import { inlineSkripty, sestavCspServis } from "./src/lib/cspServis";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const stub = (name: string) => path.resolve(__dirname, "web-stubs", name);
@@ -37,11 +40,22 @@ const WEB_BASE: string = process.env.JOBI_WEB_BASE || "/";
  * musí revalidovat vždy, jinak by prohlížeč kombinoval nové HTML se starými
  * assety – přesně to se stalo na marketingovém webu (viz web/_headers).
  */
+const sha256 = (text: string) => `sha256-${createHash("sha256").update(text, "utf8").digest("base64")}`;
+
 const cloudflareHeaders = () => ({
   name: "cloudflare-headers",
   writeBundle() {
     const outDir = path.resolve(__dirname, "dist-web");
     const prefix = WEB_BASE === "/" ? "" : WEB_BASE.replace(/\/$/, "");
+    // CSP (audit S1). Hashe se počítají z toho, co se opravdu nasadí:
+    // inline skripty ve výsledném index.html + skripty dokladů JobiDocs.
+    const indexHtml = fs.readFileSync(path.join(outDir, "index.html"), "utf-8");
+    // @ts-expect-error process je nodejs global
+    const env = { ...loadEnv("production", __dirname, "VITE_"), ...process.env } as Record<string, string | undefined>;
+    const csp = sestavCspServis({
+      supabaseUrl: env.VITE_SUPABASE_URL,
+      hasheSkriptu: [...inlineSkripty(indexHtml), ...JOBIDOCS_INLINE_SKRIPTY].map(sha256),
+    });
     const content = [
       "# Cloudflare Pages – webová verze Jobi",
       "",
@@ -71,6 +85,9 @@ const cloudflareHeaders = () => ({
       "",
       `${prefix}/*`,
       "  X-Frame-Options: SAMEORIGIN",
+      // Zatím jen hlášení do konzole, nic se neblokuje. Na vynucení stačí
+      // přejmenovat hlavičku na Content-Security-Policy (popis v src/lib/cspServis.ts).
+      `  Content-Security-Policy-Report-Only: ${csp}`,
       "  X-Content-Type-Options: nosniff",
       "  Referrer-Policy: strict-origin-when-cross-origin",
       // Webová verze je záložní nástroj pro servisy, ne veřejný produkt.

@@ -1,3 +1,4 @@
+import { MIN_DELKA_HESLA } from "./pravidlaHesla";
 /**
  * České hlášky pro chyby přihlášení a registrace.
  *
@@ -19,7 +20,7 @@ const PODLE_KODU: Record<string, string> = {
   invalid_credentials: "Špatný e-mail nebo heslo.",
   user_already_exists: "Účet s tímto e-mailem už existuje. Přihlaste se, nebo si nechte poslat nové heslo.",
   email_exists: "Účet s tímto e-mailem už existuje. Přihlaste se, nebo si nechte poslat nové heslo.",
-  weak_password: "Heslo je příliš slabé – použijte alespoň 6 znaků.",
+  weak_password: `Heslo je příliš slabé – použijte alespoň ${MIN_DELKA_HESLA} znaků.`,
   email_address_invalid: "Zadejte platnou e-mailovou adresu.",
   validation_failed: "Zadejte platnou e-mailovou adresu a heslo.",
   email_not_confirmed: "E-mail ještě není potvrzený. Otevřete odkaz z e-mailu, který jsme vám poslali.",

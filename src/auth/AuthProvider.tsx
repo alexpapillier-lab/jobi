@@ -3,9 +3,17 @@ import { supabase } from "../lib/supabaseClient";
 import type { Session } from "@supabase/supabase-js";
 import { odemkniObrazovku } from "../lib/prepinaniUctu";
 import { odhlasitTotoZarizeni } from "../lib/odhlaseni";
+import { nactiUroven } from "../lib/mfa";
 
 type AuthContextType = {
+  /**
+   * Relace, se kterou smí aplikace pracovat. Když má účet zapnuté
+   * dvoufázové ověření a relace ještě neprošla kódem (aal1), je tu `null`
+   * a přihlašovací obrazovka ukáže výzvu ke kódu (`cekaNaKod`).
+   */
   session: Session | null;
+  /** Heslo (nebo Apple) prošlo, chybí kód z ověřovací aplikace. */
+  cekaNaKod: { email: string | null } | null;
   /** Než se z úložiště obnoví relace. Bez tohohle problikne přihlašovací obrazovka. */
   initializing: boolean;
   signIn: (email: string, password: string) => Promise<void>;
@@ -47,6 +55,22 @@ async function odhlasitSmazanyUcet(): Promise<void> {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [initializing, setInitializing] = useState(true);
+  /* Úroveň ověření (aal) se zjišťuje pro každý nový access token. Dokud není
+     známá, relace se aplikaci nepředá – jinak by na okamžik naběhla aplikace
+     a hned ji vystřídala výzva ke kódu. Zjištění je místní (čte se z JWT). */
+  const [uroven, setUroven] = useState<{ token: string; chceKod: boolean } | null>(null);
+  useEffect(() => {
+    if (!session || !supabase) return;
+    let zruseno = false;
+    const token = session.access_token;
+    nactiUroven(supabase)
+      .then((u) => { if (!zruseno) setUroven({ token, chceKod: u.chceKod }); })
+      .catch(() => { if (!zruseno) setUroven({ token, chceKod: false }); });
+    return () => { zruseno = true; };
+  }, [session]);
+  const urovenZnama = !!session && uroven?.token === session.access_token;
+  const cekaNaKod = session && urovenZnama && uroven?.chceKod ? { email: session.user.email ?? null } : null;
+  const povolenaSession = session && urovenZnama && !uroven?.chceKod ? session : null;
   const [configError, setConfigError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -112,7 +136,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ session, initializing, signIn, signUp, configError }}>
+    <AuthContext.Provider
+      value={{
+        session: povolenaSession,
+        cekaNaKod,
+        initializing: initializing || (!!session && !urovenZnama),
+        signIn,
+        signUp,
+        configError,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
