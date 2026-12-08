@@ -38,6 +38,7 @@
   },
   "name": "jobi",
   "private": true,
+  "license": "UNLICENSED",
   "scripts": {
     "api:spec": "node scripts/openapi-json.mjs",
     "build": "npm run typecheck && npm run lint && vite build",
