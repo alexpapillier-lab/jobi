@@ -1,6 +1,6 @@
 /**
  * RPC zakazky_seznam / zakazky_pocty pro falešný backend – přepis SQL
- * (supabase/migrations/20261218090000_zakazky_seznam.sql) nad řádky v paměti.
+ * (supabase/migrations/20261228090000_zakazky_seznam.sql) nad řádky v paměti.
  *
  * Slouží jen k ověření napojení klienta (stránky, počty, přepínání režimů,
  * znovunačtení po realtime). Shodu pravidel prohlížeče a SQL hlídá test

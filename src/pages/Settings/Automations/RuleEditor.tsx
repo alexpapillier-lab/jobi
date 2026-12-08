@@ -18,7 +18,7 @@ import {
   type AutomationRule,
   type TriggerType,
 } from "../../../lib/automations";
-import { rozborSms, hlaskaPrilisDlouha, useNazevServisuProSms } from "../../../lib/smsNahled";
+import { rozborSms, hlaskaPrilisDlouha, useNazevServisuProSms, DOVETEK_STOP } from "../../../lib/smsNahled";
 import {
   SAMPLE_VARS,
   SMS_SINGLE_LIMIT,
@@ -170,8 +170,8 @@ export function TemplateArea({
           {dalsi.gsm7
             ? `Bez diakritiky: ${SMS_SINGLE_LIMIT} znaků na SMS (znaky jako € [ ] { } ~ se počítají dvakrát).`
             : `Obsahuje znaky mimo GSM (např. emoji): jen ${SMS_UNICODE_LIMIT} znaků na SMS.`}
-          {dalsi.doplnenaIdentifikace && ` Na začátek se doplní „${podpis}:“, protože text servis nepodepisuje.`}
-          {prvni.doplnenoOdhlaseni && " První zpráva zákazníkovi končí „Odhlaseni SMS: odpovezte STOP.“"}
+          {dalsi.doplnenaIdentifikace && ` Na konec se doplní podpis „- ${dalsi.podpis}“, protože text servis nepodepisuje.`}
+          {prvni.doplnenoOdhlaseni && ` První zpráva zákazníkovi končí „${DOVETEK_STOP}“`}
           {" Počty už to zahrnují (se vzorovými údaji)."}
           {prvni.prilisDlouha && <div style={{ fontWeight: 700 }}>{hlaskaPrilisDlouha(prvni)} Taková SMS se neodešle.</div>}
         </div>
@@ -179,7 +179,14 @@ export function TemplateArea({
       {value.trim() && (
         <div style={{ padding: "var(--space-2) var(--space-3)", borderRadius: "var(--radius-xs)", background: "var(--panel-2)", border: "1px dashed var(--border)", fontSize: "var(--text-base)", color: "var(--text)", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
           <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", fontWeight: 700, marginBottom: 2 }}>Náhled se vzorovými údaji</div>
-          {preview}
+          {/* U SMS přesně to, co odejde (podpis, bez diakritiky); u e-mailu text šablony. */}
+          {counter ? dalsi.text : preview}
+          {counter && prvni.text !== dalsi.text && (
+            <>
+              <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", fontWeight: 700, marginTop: "var(--space-2)", marginBottom: 2 }}>První zpráva zákazníkovi</div>
+              {prvni.text}
+            </>
+          )}
         </div>
       )}
     </div>

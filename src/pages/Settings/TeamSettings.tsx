@@ -24,7 +24,7 @@ function ChevronDownIcon() {
   );
 }
 
-const CAPABILITY_KEYS = [
+export const CAPABILITY_KEYS = [
   "can_manage_tickets_basic",
   "can_change_ticket_status",
   "can_delete_tickets",
@@ -44,7 +44,9 @@ const CAPABILITY_KEYS = [
 
 type CapabilityInfo = { label: string; description: string; group?: string };
 
-const CAPABILITY_INFO: Record<string, CapabilityInfo> = {
+// Sdíleno s Owner 2.0 (dialog oprávnění člena) – jeden zdroj popisků; kontrolu parity hlídá opravneniSeznam.test.
+// eslint-disable-next-line react-refresh/only-export-components
+export const CAPABILITY_INFO: Record<string, CapabilityInfo> = {
   // Staré „jen vlastní pobočka“ – v dialogu se už neukazuje, nahradil ho
   // výběr poboček u člena (branch_ids). Klíč zůstává kvůli paritě
   // s edge funkcí a databází (test opravneniSeznam) a starým řádkům.

@@ -43,7 +43,7 @@ describe("e-mail s pozvánkou do servisu", () => {
 describe("e-mail s kódem pro obnovu hesla", () => {
   it("nese kód, platnost a uklidnění pro toho, kdo o obnovu nežádal", () => {
     const m = mailObnovyHesla("839201");
-    expect(m.predmet).toBe("Obnovení hesla – Jobi");
+    expect(m.predmet).toBe("Obnovení hesla – jobi");
     expect(m.html).toContain("839201");
     expect(m.text).toContain("839201");
     expect(m.html).toContain("Kód platí 1 hodinu.");

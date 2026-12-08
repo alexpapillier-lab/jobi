@@ -87,7 +87,7 @@ export function JobiDocsGuideModal({ open, onClose }: JobiDocsGuideModalProps) {
           ))}
         </ul>
         <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text)", marginBottom: 6 }}>
-          V Jobi:
+          V jobi:
         </div>
         <ul
           style={{

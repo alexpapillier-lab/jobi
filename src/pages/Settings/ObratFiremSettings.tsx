@@ -50,7 +50,7 @@ export function ObratFiremSettings({ activeServiceId, firmy, nazevHlavni }: { ac
     for (const [klic, text] of Object.entries(upravy)) {
       const n = Number(text.replace(/\s/g, "").replace(",", "."));
       if (!text.trim()) { if (dalsi[klic]) delete dalsi[klic][String(rok)]; continue; }
-      if (!Number.isFinite(n) || n < 0) { showToast("Obrat mimo Jobi musí být kladné číslo.", "error"); return; }
+      if (!Number.isFinite(n) || n < 0) { showToast("Obrat mimo jobi musí být kladné číslo.", "error"); return; }
       (dalsi[klic] ??= {})[String(rok)] = Math.round(n * 100) / 100;
     }
     setUkladam(true);
@@ -59,7 +59,7 @@ export function ObratFiremSettings({ activeServiceId, firmy, nazevHlavni }: { ac
     if (r.error) { showToast(`Uložení selhalo: ${r.error}`, "error"); return; }
     setMimo(dalsi);
     setUpravy({});
-    showToast("Obrat mimo Jobi uložen.", "success");
+    showToast("Obrat mimo jobi uložen.", "success");
   };
 
   const th: React.CSSProperties = { padding: "8px 10px", borderBottom: "1px solid var(--border)", fontSize: 12, color: "var(--muted)", fontWeight: 700, textAlign: "right", whiteSpace: "nowrap" };
@@ -71,7 +71,7 @@ export function ObratFiremSettings({ activeServiceId, firmy, nazevHlavni }: { ac
         <div style={{ minWidth: 0, flex: "1 1 320px" }}>
           <SectionHeading size="sm">Obrat a limit plátce DPH</SectionHeading>
           <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", marginTop: "calc(-1 * var(--space-2))", lineHeight: 1.5 }}>
-            Obrat za kalendářní rok: vydané zakázky a faktury bez zakázky v Jobi, plus to, co firma utržila jinde (doplňte ručně).
+            Obrat za kalendářní rok: vydané zakázky a faktury bez zakázky v jobi, plus to, co firma utržila jinde (doplňte ručně).
             Limit je {kc(LIMIT_DPH)} za rok (plátcem od 1. 1. dalšího roku); nad {kc(LIMIT_DPH_IHNED)} se firma stává plátcem
             hned. Jen orientačně – přesný obrat a registraci ověřte s účetní.
           </div>
@@ -90,8 +90,8 @@ export function ObratFiremSettings({ activeServiceId, firmy, nazevHlavni }: { ac
             <thead>
               <tr>
                 <th style={{ ...th, textAlign: "left" }}>Firma</th>
-                <th style={th}>V Jobi</th>
-                <th style={th}>Mimo Jobi</th>
+                <th style={th}>V jobi</th>
+                <th style={th}>Mimo jobi</th>
                 <th style={th}>Celkem</th>
                 <th style={{ ...th, textAlign: "left", width: "32%" }}>Limit {kc(LIMIT_DPH)}</th>
               </tr>
@@ -116,7 +116,7 @@ export function ObratFiremSettings({ activeServiceId, firmy, nazevHlavni }: { ac
                       <input
                         className="ui-input"
                         inputMode="decimal"
-                        aria-label={`Obrat mimo Jobi – ${nazev}`}
+                        aria-label={`Obrat mimo jobi – ${nazev}`}
                         value={text}
                         placeholder="0"
                         disabled={!mimoOk}
@@ -141,7 +141,7 @@ export function ObratFiremSettings({ activeServiceId, firmy, nazevHlavni }: { ac
           {Object.keys(upravy).length > 0 && (
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 10 }}>
               <Button size="sm" variant="ghost" onClick={() => setUpravy({})} disabled={ukladam}>Zahodit</Button>
-              <Button size="sm" variant="primary" onClick={() => void ulozMimo()} disabled={ukladam}>{ukladam ? "Ukládám…" : "Uložit obrat mimo Jobi"}</Button>
+              <Button size="sm" variant="primary" onClick={() => void ulozMimo()} disabled={ukladam}>{ukladam ? "Ukládám…" : "Uložit obrat mimo jobi"}</Button>
             </div>
           )}
         </div>

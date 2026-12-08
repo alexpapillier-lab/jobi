@@ -306,7 +306,7 @@ serve(async (req) => {
       "</td></tr></table>",
       pdfBase64 ? '<p style="margin:16px 0 0;font-size:13px;color:#6b7280">PDF faktura je v příloze tohoto e-mailu.</p>' : "",
       "</td></tr></table>",
-      '<p style="text-align:center;margin-top:16px;font-size:11px;color:#9ca3af">Odesláno přes Jobi</p>',
+      '<p style="text-align:center;margin-top:16px;font-size:11px;color:#9ca3af">Odesláno přes jobi</p>',
       "</td></tr></table></body></html>",
     ].join("");
 

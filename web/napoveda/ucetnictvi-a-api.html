@@ -25,6 +25,11 @@
   <link rel="stylesheet" href="/kalibr.css?v=202612101000">
   <link rel="stylesheet" href="/kalibr-pages-b.css?v=202612062200">
   <link rel="stylesheet" href="/kalibr-v3.css?v=202612072000">
+  <style>
+    .napoveda-video { margin: 24px 0; }
+    .napoveda-video video { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid rgba(127, 127, 127, 0.25); background: #111; }
+    .napoveda-video figcaption { margin-top: 8px; font-size: 14px; opacity: 0.75; }
+  </style>
   <script src="/app.js?v=202612070900" defer></script>
 </head>
 <body>
@@ -118,11 +123,11 @@
 <h2 id="objednavky-z-webu-zpet-do-jobi">Objednávky z&nbsp;webu zpět do jobi</h2>
 <p>Formulář „Pošlete nám zařízení“ na vašem webu zakládá objednávky, které uvidíte v&nbsp;Zakázkách nahoře v&nbsp;<b>Příchozích objednávkách</b>. Když chcete, aby se váš web dozvěděl, co se se zakázkou děje, nastavíte ve stejné sekci <b>webhook</b>. Postup je v&nbsp;článku <a href="/napoveda/import-a-api">Online rezervace, Jobi Web, import dat a&nbsp;API</a>.</p>
 <h2 id="pruvodce-v-aplikaci">Ukázat přímo v aplikaci</h2>
-<p>V&nbsp;jobi klikněte na <b>?</b> v&nbsp;levém menu a&nbsp;spusťte průvodce, který vás provede obrazovkou krok za krokem:</p>
+<p>Průvodce vás provede obrazovkou krok za krokem. Odkaz ho spustí ve webové verzi jobi po přihlášení; v&nbsp;desktopové aplikaci ho najdete pod <b>?</b> v&nbsp;levém menu.</p>
 <ul>
-<li>Vystavit fakturu</li>
-<li>API a webhooky</li>
-<li>Objednávky z webu</li>
+<li><a href="/servis/?pruvodce=faktury">Vystavit fakturu</a></li>
+<li><a href="/servis/?pruvodce=nastaveni-api">API a webhooky</a></li>
+<li><a href="/servis/?pruvodce=objednavky-z-webu">Objednávky z webu</a></li>
 </ul>
 
 <p class="mono">Ověřeno v&nbsp;aplikaci 7.&nbsp;12.&nbsp;2026</p>

@@ -27,7 +27,7 @@ describe("serverovySeznam", () => {
   });
 
   it("server vrací v řádku stránky všechny sloupce seznamu (SLOUPCE_SEZNAMU)", () => {
-    const sql = readFileSync(resolve(__dirname, "../../../supabase/migrations/20261218090000_zakazky_seznam.sql"), "utf8");
+    const sql = readFileSync(resolve(__dirname, "../../../supabase/migrations/20261228090000_zakazky_seznam.sql"), "utf8");
     const zacatek = sql.indexOf("select jsonb_build_object(\n             'id'");
     const radek = sql.slice(zacatek, sql.indexOf("from public.tickets t", zacatek));
     const klice = [...radek.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);

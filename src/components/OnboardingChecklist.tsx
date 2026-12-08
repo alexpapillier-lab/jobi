@@ -5,9 +5,10 @@ import { CheckIcon, XIcon } from "./icons";
 import { demoStopa, smazatDemoData, vytvoritDemoData } from "../lib/demoData";
 import { showToast } from "./Toast";
 import { isDesktop } from "../lib/platform";
+import { zaznamenejOnboarding } from "../lib/telemetrie";
 import { isJobiDocsRunning, JOBIDOCS_DOWNLOAD_URL } from "../lib/jobidocs";
 import { TABULKA_SABLON } from "../lib/sablonyDokumentuWeb";
-import { onboardingKroky, pocetHotovych, vsePovinneHotovo as vsePovinneHotovoZ } from "../lib/onboardingKroky";
+import { NAPOVEDA_WEB, onboardingKroky, pocetHotovych, vsePovinneHotovo as vsePovinneHotovoZ } from "../lib/onboardingKroky";
 import { rootOwnerId } from "../lib/rootOwner";
 
 /** Kde jde ukázka smazat, i když jsou První kroky zavřené (HelpSupportSettings). */
@@ -134,6 +135,11 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
     [config, ticketCount, ukazkovych, clenu, jobiDocsBezi, sablonyUlozene],
   );
 
+  // Kdy servis poprvé splnil krok – jen po načtení nastavení, ať se nehlásí stav „před načtením“.
+  useEffect(() => {
+    if (config) zaznamenejOnboarding(activeServiceId, kroky.filter((k) => k.hotovo).map((k) => k.id));
+  }, [activeServiceId, config, kroky]);
+
   const hotovych = pocetHotovych(kroky);
   const vsePovinneHotovo = vsePovinneHotovoZ(kroky);
 
@@ -229,6 +235,16 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
                 >
                   Ukázat, jak
                 </button>
+                {k.napoveda && (
+                  <button
+                    type="button"
+                    onClick={() => window.open(NAPOVEDA_WEB + k.napoveda, "_blank", "noopener")}
+                    title="Otevřít návod v nápovědě"
+                    style={{ border: "none", background: "transparent", color: "var(--muted)", fontSize: 12, fontWeight: 600, cursor: "pointer", padding: "5px 2px", textDecoration: "underline", textUnderlineOffset: 3, fontFamily: "inherit" }}
+                  >
+                    Návod
+                  </button>
+                )}
                 {(k.cil || k.odkaz) && (
                   <button
                     type="button"

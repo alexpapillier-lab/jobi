@@ -82,7 +82,7 @@ export function zkratkaZConfigu(config: ConfigSeZkratkou): string {
  * ukazuje Nastavení; kdyby zůstalo jen jedno, jedna z těch dvou obrazovek by
  * lhala.
  */
-export async function zalozServis(nazev: string, obory: string[] = []): Promise<string> {
+export async function zalozServis(nazev: string, obory: string[] = [], firma?: Record<string, string>): Promise<string> {
   const jmeno = nazev.trim();
   if (!jmeno) throw new Error("Zadejte název servisu.");
   if (!supabase || !supabaseUrl) throw new Error("Aplikace není připojená ke cloudu.");
@@ -92,7 +92,7 @@ export async function zalozServis(nazev: string, obory: string[] = []): Promise<
   const res = await supabaseFetch(`${supabaseUrl}/functions/v1/service-create`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify({ name: jmeno, obory }),
+    body: JSON.stringify({ name: jmeno, obory, ...(firma ? { firma } : {}) }),
   });
   const raw = await res.text();
   // Odpověď nemusí být JSON: brána vrací při 502 HTML a `JSON.parse` by pak

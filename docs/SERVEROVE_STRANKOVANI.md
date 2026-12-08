@@ -8,7 +8,7 @@ Návrh (schválený majitelem): `docs/NAVRH_SERVEROVE_STRANKOVANI.md` ve větvi
 | Část | Kde | Stav |
 |---|---|---|
 | Pravidla seznamu bez Reactu | `src/pages/Orders/pravidlaSeznamu.ts` | hotovo, aplikace je používá |
-| SQL funkce `zakazky_seznam`, `zakazky_pocty` | `supabase/migrations/20261218090000_zakazky_seznam.sql` | hotovo, klient je volá jen se zapnutým přepínačem |
+| SQL funkce `zakazky_seznam`, `zakazky_pocty` | `supabase/migrations/20261228090000_zakazky_seznam.sql` | hotovo, klient je volá jen se zapnutým přepínačem |
 | Test parity prohlížeč × server | `pravidlaSeznamu.parita.test.ts` → `supabase/tests/zakazky_seznam_parita.sql` | 1 650 kombinací + stránkování + počty + RLS |
 | Klient za přepínačem | `serverovySeznam.ts`, `useServerovySeznam.ts`, `useFiltrSeznamu.ts`, `Orders.tsx` | hotovo, výchozí stav vypnuto |
 

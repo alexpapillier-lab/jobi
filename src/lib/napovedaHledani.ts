@@ -172,3 +172,19 @@ export function dokumentyZIndexu(index: { clanky: Array<Omit<DokumentNapovedy, "
     ...(index.pruvodci ?? []).map((p) => ({ typ: "pruvodce" as const, id: p.id, nazev: p.nazev, shrnuti: p.popis, ...(p.clanek ? { url: `/napoveda/${p.clanek}` } : {}) })),
   ];
 }
+
+/**
+ * Články k obrazovce, kde uživatel právě je (panel „?“). Klíč je stránka
+ * z navigace (`orders`), v Nastavení `settings:<podsekce>`. Přednost mají
+ * články vázané na méně obrazovek – jsou o téhle obrazovce konkrétněji.
+ */
+export function clankyKObrazovce<T extends { obrazovky?: string[] }>(clanky: T[], page: string, subsection: string | null, limit = 3): T[] {
+  const klic = page === "settings" ? (subsection ? `settings:${subsection}` : null) : page;
+  if (!klic) return [];
+  return clanky
+    .map((c, i) => ({ c, i, n: c.obrazovky?.length ?? 0 }))
+    .filter((x) => x.c.obrazovky?.includes(klic))
+    .sort((a, b) => a.n - b.n || a.i - b.i)
+    .slice(0, limit)
+    .map((x) => x.c);
+}

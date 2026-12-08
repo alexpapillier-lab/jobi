@@ -66,7 +66,7 @@ export function PlatbaServisuOkno({ serviceId, skryt }: { serviceId: string | nu
   return (
     <div
       role="dialog"
-      aria-label="Platba za Jobi"
+      aria-label="Platba za jobi"
       data-platba-servisu
       style={{
         position: "fixed", right: 16, bottom: uzke ? 84 : 16, zIndex: 4500, width: "min(380px, calc(100vw - 32px))", boxSizing: "border-box",
@@ -76,7 +76,7 @@ export function PlatbaServisuOkno({ serviceId, skryt }: { serviceId: string | nu
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
         <div>
-          <div style={{ fontWeight: 900, fontSize: 16, color: "var(--text)" }}>Platba za Jobi – {nazevObdobi(platba.obdobi)}</div>
+          <div style={{ fontWeight: 900, fontSize: 16, color: "var(--text)" }}>Platba za jobi – {nazevObdobi(platba.obdobi)}</div>
           <div style={{ fontSize: 12, color: platba.dniPoSplatnosti > 3 ? "var(--danger, #c0392b)" : "var(--muted)", marginTop: 2 }}>
             {platba.dniPoSplatnosti === 0 ? "Splatné dnes" : `Splatné ${new Date(`${platba.splatnost}T12:00:00`).toLocaleDateString("cs-CZ")} (${platba.dniPoSplatnosti} ${platba.dniPoSplatnosti === 1 ? "den" : platba.dniPoSplatnosti < 5 ? "dny" : "dní"} po splatnosti)`}
           </div>

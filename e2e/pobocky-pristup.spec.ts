@@ -178,7 +178,11 @@ test("technik vidí jen Brno a Ostravu: přepínač, seznam i nová zakázka", a
   await expect(nabidka.getByText(POBOCKY.brno, { exact: true })).toBeVisible();
   await expect(nabidka.getByText(POBOCKY.ostrava, { exact: true })).toBeVisible();
   await expect(nabidka.getByText(POBOCKY.hlavni, { exact: true })).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  // Filtr startuje na domovské pobočce technika (výchozí volba, ne omezení) –
+  // „Všechny pobočky“ jsou u omezeného člena jen ty povolené. Dřív test
+  // procházel jen díky smyčce v BranchContext (#73), která filtr pořád
+  // shazovala na všechny.
+  await nabidka.getByText("Všechny pobočky", { exact: true }).click();
 
   // Zakázka z Brna se najde, z hlavní pobočky ne.
   const hledani = page.locator('input[data-tour="orders-search"]:visible').first();

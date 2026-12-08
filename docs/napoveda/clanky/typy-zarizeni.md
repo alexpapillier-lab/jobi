@@ -3,7 +3,7 @@ id: typy-zarizeni
 kategorie: procesy
 nazev: Obory, typy zařízení a vlastní pole
 shrnuti: Obor servisu přednastaví stavy a typy zařízení. U typu si nastavíte vlastní pole, třeba číslo rámu, chybový kód nebo motohodiny.
-obrazovky: [orders, settings:orders_typy_zarizeni, settings:orders_device_options]
+obrazovky: [orders, settings:orders_obory, settings:orders_typy_zarizeni, settings:orders_device_options]
 pruvodci: []
 klicova_slova: [obor, typ zařízení, vlastní pole, číslo rámu, kolo, spotřebič, hodinky, nářadí, parametry, zákazník neví]
 overeno: 2026-12-07
@@ -13,6 +13,17 @@ Při založení servisu vyberete, čím se zabýváte: elektronika, domácí spo
 
 
 Obor jen přednastaví, nic neomezí. Přidá stavy zakázek (třeba „Čeká na díl“ nebo „Řeší výrobce“), typy zařízení, návrhy úkonů, kontroly po opravě a nabídku stavu zařízení a příslušenství při příjmu. Ceny obor nenastavuje. Všechno jde později změnit.
+
+
+## Přidání dalšího oboru
+
+Když servis rozšíří služby, přidá vlastník nebo správce další obor v **{{nastaveni:orders_obory}}**. Vyberete obor a které části šablony použít (stavy, typy zařízení, návrhy úkonů, kontroly, nabídka při příjmu). Než cokoli uložíte, uvidíte **náhled**: co přesně přibude a co zůstane beze změny.
+
+
+Přidání nikdy nic nepřepíše ani nesmaže. Stav, typ zařízení, pole nebo kontrola, které už máte (i přejmenované), zůstanou, jak jsou. Když mezitím nastavení změnil někdo jiný, náhled se načte znovu a potvrdíte ho podle aktuálního stavu.
+
+
+U použitých šablon je vidět jejich verze. Když jobi šablonu oboru vylepší, objeví se tam upozornění a novou verzi přidáte stejně – zase jen doplní, co chybí.
 
 
 ## Typ zařízení při příjmu

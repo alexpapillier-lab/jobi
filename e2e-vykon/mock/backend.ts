@@ -17,7 +17,7 @@ import { zakazkyPocty, zakazkySeznam } from "./seznamServeru";
 export const MOCK_URL = "http://jobi-mock.test";
 export const SERVIS = "aaaaaaaa-0000-4000-8000-000000000001";
 export const UZIVATEL = "11111111-1111-4111-8111-111111111111";
-const POBOCKA = "bbbbbbbb-0000-4000-8000-000000000001";
+export const POBOCKA = "bbbbbbbb-0000-4000-8000-000000000001";
 
 type Radek = Record<string, any>;
 export type Tabulky = Record<string, Radek[]>;
@@ -199,12 +199,29 @@ export type Statistika = {
   dotazu: number; bajtu: number; podleCesty: Map<string, { n: number; b: number }>;
   /** Časová osa dotazů (ms od připojení) – z ní je vidět, co čeká na co. */
   osa?: Array<{ co: string; od: number; do: number }>;
+  /** Zdržení odpovědi (souběh): data jsou už vybraná, odpověď čeká na slib. */
+  zdrzeni?: (cesta: string) => Promise<void> | void;
 };
+
+/**
+ * Napodobení RLS (`*_jen_vlastni_pobocka`): co vrátí false, dotaz nevrátí
+ * a realtime změnu, po které řádek není vidět, vůbec nepošle – stejně jako
+ * Supabase Realtime (RLS se kontroluje na novém řádku).
+ */
+let rls: ((tabulka: string, radek: Radek) => boolean) | null = null;
+export function nastavRls(f: typeof rls) {
+  rls = f;
+}
+
+/** Výpadek spojení: zavře websockety realtime; klient se sám připojí znovu. */
+export function odpojRealtime() {
+  for (const o of odbery.splice(0)) o.ws.close();
+}
 
 /** Simulovaná doba odezvy serveru (ms na dotaz), VYKON_LATENCE. */
 const LATENCE = Number(process.env.VYKON_LATENCE ?? 0);
 
-type Odber = { ws: { send: (m: string) => void }; topic: string; zmeny: Array<{ id: number; table?: string; event?: string }> };
+type Odber = { ws: { send: (m: string) => void; close: () => void }; topic: string; zmeny: Array<{ id: number; table?: string; event?: string }> };
 const odbery: Odber[] = [];
 
 /**
@@ -216,6 +233,7 @@ export function posliZmenu(data: Tabulky, tabulka: string, novy: Radek) {
   const i = radky.findIndex((r) => r.id === novy.id);
   const stary = i >= 0 ? radky[i] : null;
   if (i >= 0) radky[i] = novy; else radky.unshift(novy);
+  if (rls && !rls(tabulka, novy)) return;
   for (const o of odbery) {
     const ids = o.zmeny.filter((z) => z.table === tabulka && (!z.event || z.event === "*" || z.event === (stary ? "UPDATE" : "INSERT"))).map((z) => z.id);
     if (!ids.length) continue;
@@ -232,8 +250,24 @@ export function posliZmenu(data: Tabulky, tabulka: string, novy: Radek) {
   }
 }
 
+/** Smazání řádku od kolegy (realtime DELETE; starý řádek nese jen id). */
+export function posliSmazani(data: Tabulky, tabulka: string, id: string) {
+  const radky = data[tabulka] ?? [];
+  const i = radky.findIndex((r) => r.id === id);
+  if (i >= 0) radky.splice(i, 1);
+  for (const o of odbery) {
+    const ids = o.zmeny.filter((z) => z.table === tabulka && (!z.event || z.event === "*" || z.event === "DELETE")).map((z) => z.id);
+    if (!ids.length) continue;
+    o.ws.send(JSON.stringify({
+      topic: o.topic, event: "postgres_changes", ref: null,
+      payload: { ids, data: { schema: "public", table: tabulka, commit_timestamp: new Date().toISOString(), type: "DELETE", record: {}, old_record: { id }, columns: [{ name: "id", type: "uuid" }], errors: null } },
+    }));
+  }
+}
+
 export async function pripojBackend(page: Page, data: Tabulky, stat: Statistika) {
   odbery.length = 0;
+  rls = null;
   const user = { id: UZIVATEL, aud: "authenticated", role: "authenticated", email: "vykon@jobi.test", app_metadata: { provider: "email" }, user_metadata: {}, created_at: "2025-01-01T00:00:00Z" };
   const start = Date.now();
   const odpovez = async (route: Route, telo: any, hlavicky: Record<string, string> = {}, status = 200) => {
@@ -241,6 +275,7 @@ export async function pripojBackend(page: Page, data: Tabulky, stat: Statistika)
     const u = new URL(route.request().url());
     const od = Date.now() - start;
     if (LATENCE > 0) await new Promise((r) => setTimeout(r, LATENCE));
+    if (stat.zdrzeni) await stat.zdrzeni(`${u.pathname}${u.search}`);
     stat.osa?.push({ co: `${route.request().method()} ${u.pathname.replace("/rest/v1/", "")}${u.search.slice(0, 90)}`, od, do: Date.now() - start });
     const klic = `${route.request().method()} ${u.pathname}`;
     stat.dotazu++;
@@ -290,6 +325,7 @@ export async function pripojBackend(page: Page, data: Tabulky, stat: Statistika)
     if (tabulka === "serverove_strankovani") await new Promise((r) => setTimeout(r, 1_000));
     if (req.method() !== "GET" && req.method() !== "HEAD") return odpovez(route, [], {}, 201);
     let radky = data[tabulka] ?? [];
+    if (rls) radky = radky.filter((r) => rls!(tabulka, r));
     let select: string | null = null;
     let order: string | null = null;
     let offset = 0;

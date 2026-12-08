@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Nápověda jobi – návody k zakázkám, skladu a fakturám</title>
-  <meta name="description" content="Návody k jobi: příjem zakázky, cenová nabídka a zákaznický portál, SMS, faktury, sklad, tým, pobočky, Jobi Web a API.">
+  <meta name="description" content="Návody k jobi: příjem zakázky, cenová nabídka a zákaznický portál, SMS, faktury, sklad, tým, pobočky, jobi Web a API.">
   <meta name="robots" content="index,follow">
   <link rel="canonical" href="https://appjobi.com/napoveda">
   <meta property="og:type" content="website">
@@ -12,7 +12,7 @@
   <meta property="og:locale" content="cs_CZ">
   <meta property="og:url" content="https://appjobi.com/napoveda">
   <meta property="og:title" content="Nápověda jobi – návody k zakázkám, skladu a fakturám">
-  <meta property="og:description" content="Návody k jobi: příjem zakázky, cenová nabídka a zákaznický portál, SMS, faktury, sklad, tým, pobočky, Jobi Web a API.">
+  <meta property="og:description" content="Návody k jobi: příjem zakázky, cenová nabídka a zákaznický portál, SMS, faktury, sklad, tým, pobočky, jobi Web a API.">
   <meta property="og:image" content="https://appjobi.com/img/og.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#ffffff">
@@ -25,6 +25,11 @@
   <link rel="stylesheet" href="/kalibr.css?v=202612101000">
   <link rel="stylesheet" href="/kalibr-pages-b.css?v=202612062200">
   <link rel="stylesheet" href="/kalibr-v3.css?v=202612072000">
+  <style>
+    .napoveda-video { margin: 24px 0; }
+    .napoveda-video video { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid rgba(127, 127, 127, 0.25); background: #111; }
+    .napoveda-video figcaption { margin-top: 8px; font-size: 14px; opacity: 0.75; }
+  </style>
   <script src="/app.js?v=202612070900" defer></script>
 </head>
 <body>
@@ -133,6 +138,7 @@
 <p>Jak si jobi přizpůsobit vašemu provozu.</p>
 <ul>
 <li><a href="/napoveda/nastaveni-procesu"><b>Přizpůsobení zakázek vašemu provozu</b></a> – Povinná pole, sekce detailu, technik, slevy, hodinová práce, kontrola po opravě, náhradní zařízení, záruka a&nbsp;koš smazaných zakázek.</li>
+<li><a href="/napoveda/pripominky-servisu"><b>Připomínky pravidelného servisu</b></a> – Připomeňte zákazníkovi SMS nebo e-mailem příští servis zařízení – za rok, za půl roku nebo k&nbsp;přesnému datu.</li>
 <li><a href="/napoveda/typy-zarizeni"><b>Obory, typy zařízení a vlastní pole</b></a> – Obor servisu přednastaví stavy a&nbsp;typy zařízení. U&nbsp;typu si nastavíte vlastní pole, třeba číslo rámu, chybový kód nebo motohodiny.</li>
 </ul>
 <h2 id="nabidky">Cenové nabídky a portál</h2>
@@ -183,7 +189,7 @@
 <h2 id="jobi-web">Jobi Web a rezervace</h2>
 <p>Formuláře, ceník a&nbsp;rezervace na vašem webu.</p>
 <ul>
-<li><a href="/napoveda/import-a-api"><b>Online rezervace, Jobi Web, import dat a API</b></a> – Rezervace z&nbsp;webu, Jobi Web, API a&nbsp;webhooky a&nbsp;nahrání zákazníků, katalogu a&nbsp;skladu ze souboru.</li>
+<li><a href="/napoveda/import-a-api"><b>Online rezervace, jobi Web, import dat a API</b></a> – Rezervace z&nbsp;webu, jobi Web, API a&nbsp;webhooky a&nbsp;nahrání zákazníků, katalogu a&nbsp;skladu ze souboru.</li>
 </ul>
 <h2 id="api-a-ucetnictvi">API a účetní integrace</h2>
 <p>iDoklad, Fakturoid, API a&nbsp;webhooky.</p>
@@ -212,7 +218,7 @@
 <script>
 /* Staré odkazy /napoveda#kapitola vedou na nové články. */
 (function () {
-  var mapa = {"dalsi-moduly":"/napoveda/dalsi-moduly","faktury":"/napoveda/faktury","import-a-api":"/napoveda/import-a-api","nabidka-a-portal":"/napoveda/nabidka-a-portal","nastaveni-procesu":"/napoveda/nastaveni-procesu","nejcastejsi-problemy":"/napoveda/nejcastejsi-problemy","pobocky-a-zasilky":"/napoveda/pobocky-a-zasilky","predplatne":"/napoveda/predplatne","prijem-zakazky":"/napoveda/prijem-zakazky","prvni-kroky":"/napoveda/prvni-kroky","sklad":"/napoveda/sklad","sms":"/napoveda/sms","stavy-a-automatizace":"/napoveda/stavy-a-automatizace","tisk-dokumentu":"/napoveda/tisk-dokumentu","tisk-a-jobidocs":"/napoveda/tisk-dokumentu","tym-a-pobocky":"/napoveda/tym-a-pobocky","typy-zarizeni":"/napoveda/typy-zarizeni","ucetnictvi-a-api":"/napoveda/ucetnictvi-a-api","zakaznici":"/napoveda/zakaznici","zakaznicky-portal":"/napoveda/zakaznicky-portal"};
+  var mapa = {"dalsi-moduly":"/napoveda/dalsi-moduly","faktury":"/napoveda/faktury","import-a-api":"/napoveda/import-a-api","nabidka-a-portal":"/napoveda/nabidka-a-portal","nastaveni-procesu":"/napoveda/nastaveni-procesu","nejcastejsi-problemy":"/napoveda/nejcastejsi-problemy","pobocky-a-zasilky":"/napoveda/pobocky-a-zasilky","predplatne":"/napoveda/predplatne","prijem-zakazky":"/napoveda/prijem-zakazky","pripominky-servisu":"/napoveda/pripominky-servisu","prvni-kroky":"/napoveda/prvni-kroky","sklad":"/napoveda/sklad","sms":"/napoveda/sms","stavy-a-automatizace":"/napoveda/stavy-a-automatizace","tisk-dokumentu":"/napoveda/tisk-dokumentu","tisk-a-jobidocs":"/napoveda/tisk-dokumentu","tym-a-pobocky":"/napoveda/tym-a-pobocky","typy-zarizeni":"/napoveda/typy-zarizeni","ucetnictvi-a-api":"/napoveda/ucetnictvi-a-api","zakaznici":"/napoveda/zakaznici","zakaznicky-portal":"/napoveda/zakaznicky-portal"};
   var h = location.hash.slice(1);
   if (mapa[h] && !document.getElementById(h)) location.replace(mapa[h]);
 })();

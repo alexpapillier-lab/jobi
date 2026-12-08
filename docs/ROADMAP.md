@@ -236,6 +236,25 @@ První tři měsíce: body 1, 2, 4.
   ověří `npm run platby:kontrola`. Před spuštěním je potřeba rozhodnout roční
   ceny obou příplatků, které ceník na webu neuvádí. Faktury za předplatné
   vystaví Stripe nebo Fakturoid.
+- `[~]` **Jobi Owner 2.0** (nová administrace na `appjobi.com/servisadmin`, za Cloudflare Access;
+  stará záložka Owner běží souběžně). Etapa 1 (Přehled, Servisy, souhrn detailu) v konceptu PR #92,
+  etapa 2 Service Intelligence (analytika servisu, využití funkcí, zdraví jako signály, Jobi Live,
+  onboarding) a etapa 3 finanční centrum (Platby, Faktury, roční historie, pohledávky, sdílený zápis
+  platby, zdroje příjmů, K vyřízení po skupinách, nové grafy) a etapa 4 Ekonomika (Přehled s peněžním
+  a manažerským pohledem, Náklady včetně pravidelných a cizích měn, Ziskovost servisů, SaaS analytika
+  s odděleným hypotetickým scénářem, doložené přijetí provizí, částečné ruční platby a auditovaná oprava
+  platby, interní rozpis předplatného na faktuře) ve větvi `admin/kostra`, nenasazeno.
+  Etapy 5–8 (8. 12. 2026): CRM (zájemci, pipeline, úkoly, příležitosti, audit změn), profil servisu
+  s diagnostikou, provozní centrum (chyby, verze, feature flags, SMS, spotřeba, incidenty a integrita),
+  analytika růstu (zdraví, porovnání, adopce, onboarding a konverze, Feedback Center, oznámení bez
+  zveřejnění, měsíční report), bezpečnostní audit, výkon, vizuální a mobilní průchod, integrační testy.
+  19 migrací otestovaných na čisté DB, na produkci nespuštěné; nasazení po krocích
+  v `docs/OWNER_2_NASAZENI.md`, akceptace v `docs/OWNER_2_AKCEPTACE.md`, návod `docs/OWNER_2_NAVOD.md`.
+  Zásady telemetrie schválené 7. 12. 2026 (zveřejní se s nasazením telemetrie). Cloudflare: ruční
+  kroky majitele v `docs/OWNER_2_BEZPECNOST.md`. Podrobně v `docs/OWNER_2.md`.
+  - `[ ]` Později: audit změn nároků, předplatného a týmu zapisovat na serveru (v edge funkcích),
+    ne až z prohlížeče po akci (rozhodnutí majitele 8. 12. 2026: odloženo).
+  - `[ ]` Zapojit oznámení zákazníkům a feature flags do zákaznické aplikace (samostatné schválení).
 - `[x]` Stránka Předplatné v Nastavení (5. 9.): stav, konec zkušebního období,
   další platba, počet poboček, odkaz do Stripe Checkout a zákaznického portálu.
 

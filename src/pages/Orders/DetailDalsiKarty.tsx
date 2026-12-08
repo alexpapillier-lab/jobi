@@ -9,13 +9,14 @@
  */
 import type React from "react";
 import { SectionHeading } from "../../components/SectionHeading";
-import { CheckIcon, DeviceIcon, HistoryIcon, InboxIcon, LinkIcon, OutboxIcon, PinIcon, UserIcon } from "../../components/icons";
+import { CheckIcon, ClockIcon, DeviceIcon, HistoryIcon, InboxIcon, LinkIcon, OutboxIcon, PinIcon, UserIcon } from "../../components/icons";
 import { PortalCard } from "../../components/orders/PortalCard";
 import { KdeJeZakazka } from "../../components/orders/KdeJeZakazka";
 import { ZapujckaKarta } from "../../components/orders/ZapujckaKarta";
 import { TechnikZakazky } from "../../components/orders/TechnikZakazky";
 import { CasNaOprave } from "../../components/orders/CasNaOprave";
 import { KontrolaPoOprave } from "../../components/orders/KontrolaPoOprave";
+import { PripominkaServisu } from "../../components/orders/PripominkaServisu";
 import type { PerformedRepair } from "../../components/orders/types";
 import type { ClenServisu } from "../../hooks/useClenoveServisu";
 import { BARVA_SEKCE, stylSekce, type SkrytelnaSekce } from "../../lib/sekceDetailu";
@@ -284,6 +285,21 @@ export function DetailDalsiKarty({
             onPridatHodinovouPraci={(prace) => addPerformedRepair(detailedTicket.id, { name: "Práce technika", type: "hourly", zMereni: true, ...prace })}
           />
         </div>
+      )}
+
+      {activeServiceId && (
+        <PripominkaServisu
+          serviceId={activeServiceId}
+          ticketId={detailedTicket.id}
+          telefon={detailedTicket.customerPhone}
+          email={detailedTicket.customerEmail}
+          customerId={detailedTicket.customerId}
+          deviceLabel={detailedTicket.deviceLabel}
+          maSeriove={!!detailedTicket.serialOrImei?.trim()}
+          ukazka={detailedTicket.ukazka}
+          styl={{ ...card, marginTop: 16 }}
+          nadpis={<SectionHeading icon={<ClockIcon size={16} />} barva="#0284c7">Příští servis</SectionHeading>}
+        />
       )}
 
       {!skryteSekce.has("kontrola") && (

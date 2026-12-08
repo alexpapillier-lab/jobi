@@ -67,6 +67,9 @@ jobs:
           deno check \
             supabase/functions/_shared/sms.ts \
             supabase/functions/sms-incoming/index.ts \
+            supabase/functions/sms-status/index.ts \
+            supabase/functions/_shared/twilioPodpis.ts \
+            supabase/functions/_shared/smsDorucenky.ts \
             supabase/functions/sms-send/index.ts \
             supabase/functions/sms-provision/index.ts \
             supabase/functions/automations-run/index.ts \
@@ -78,7 +81,13 @@ jobs:
             supabase/functions/portal-ticket/index.ts \
             supabase/functions/public-order-form/index.ts \
             supabase/functions/jobi-faktury/index.ts \
-            supabase/functions/jobi-fakturace-automat/index.ts
+            supabase/functions/jobi-fakturace-automat/index.ts \
+            supabase/functions/_shared/ares.ts \
+            supabase/functions/ares-firma/index.ts \
+            supabase/functions/_shared/obory.ts \
+            supabase/functions/service-create/index.ts \
+            supabase/functions/_shared/pripominky.ts \
+            supabase/functions/email-odhlaseni/index.ts
 
   # Databáze z migrací na čisto + RLS + izolace servisů, UŽ PŘED MERGEM.
   # Žádné secrets: lokální PostgreSQL 17 v runneru se stuby Supabase

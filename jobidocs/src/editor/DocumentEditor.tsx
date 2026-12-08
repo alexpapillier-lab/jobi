@@ -300,7 +300,7 @@ export function DocumentEditor(p: Props) {
           <option value="long">Dlouhá zakázka (test rozsahu)</option>
           <option value="placeholders">Názvy polí místo dat</option>
           {recent.length > 0 && (
-            <optgroup label="Skutečné z Jobi">
+            <optgroup label="Skutečné z jobi">
               {recent.map((r) => (
                 <option key={r.id} value={`recent:${r.id}`}>
                   {r.label}
