@@ -1,8 +1,7 @@
 /**
  * Oznámení od Jobi (novinky, údržby, významné změny) pro členy servisů.
  *
- * ZATÍM NEZAPOJENO do aplikace – zapojení komponenty `OznameniZakaznikum`
- * je samostatný krok se schválením. Čte přes RPC oznameni_pro_servis: jen
+ * Zobrazuje je komponenta `OznameniZakaznikum` v AppLayout. Čte přes RPC oznameni_pro_servis: jen
  * zveřejněná oznámení v období zobrazení, jejichž zmrazení příjemci zahrnují
  * právě otevřený servis, a jen veřejné sloupce (bez cílení).
  * Zavření si pamatuje prohlížeč (localStorage), nic se neposílá zpět.

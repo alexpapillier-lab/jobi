@@ -33,7 +33,7 @@ describe("oznámení pro členy", () => {
     expect(s.has("id249")).toBe(true);
     expect(s.has("id0")).toBe(false);
   });
-  it("komponenta zatím není zapojená do aplikace", () => {
+  it("komponenta je zapojená jen v AppLayout", () => {
     const soubory: string[] = [];
     const projdi = (d: string) => {
       for (const f of readdirSync(d)) {
@@ -43,6 +43,6 @@ describe("oznámení pro členy", () => {
     };
     projdi(join(__dirname, ".."));
     const pouziti = soubory.filter((p) => !p.endsWith("OznameniZakaznikum.tsx") && /(from ["'][^"']*OznameniZakaznikum["']|<OznameniZakaznikum\b)/.test(readFileSync(p, "utf8")));
-    expect(pouziti).toEqual([]);
+    expect(pouziti.map((p) => p.replace(/\\/g, "/").replace(/^.*\/src\//, "src/"))).toEqual(["src/layout/AppLayout.tsx"]);
   });
 });

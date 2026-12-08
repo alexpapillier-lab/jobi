@@ -4,10 +4,13 @@ import { aktualniOznameni, nactiOznameniProClena, nactiZavrena, zavritOznameni, 
 /**
  * Proužek s oznámeními od Jobi (novinky, plánované údržby, významné změny).
  *
- * ZATÍM NEZAPOJENO: komponentu nikde nevykreslujeme. Zapojení (např. pod
- * TrialBanner v App) je samostatný krok se schválením majitele. Data čte
- * jen pro otevřený servis (`src/lib/oznameni.ts`, RPC oznameni_pro_servis), zavření si pamatuje prohlížeč.
+ * Vykresluje se v AppLayout pod TrialBannerem (zapojeno se schválením majitele
+ * 8. 12. 2026). Data čte jen pro otevřený servis (`src/lib/oznameni.ts`, RPC
+ * oznameni_pro_servis), zavření si pamatuje prohlížeč. Seznam se obnovuje
+ * každých 5 minut a po návratu do okna, aby se naplánované oznámení ukázalo
+ * i bez znovunačtení stránky.
  */
+const OBNOVA_MS = 5 * 60_000;
 const NAZEV_TYPU: Record<string, string> = { novinka: "Novinka", udrzba: "Plánovaná údržba", zmena: "Důležitá změna" };
 
 export function OznameniZakaznikum({ prihlasen, serviceId }: { prihlasen: boolean; serviceId: string | null }) {
@@ -18,8 +21,12 @@ export function OznameniZakaznikum({ prihlasen, serviceId }: { prihlasen: boolea
   useEffect(() => {
     if (!prihlasen || !serviceId) return;
     let zije = true;
-    nactiOznameniProClena(serviceId).then((s) => { if (zije) { setSeznam(s); setTed(new Date()); } });
-    return () => { zije = false; };
+    const nacti = () => { nactiOznameniProClena(serviceId).then((s) => { if (zije) { setSeznam(s); setTed(new Date()); } }); };
+    nacti();
+    const interval = window.setInterval(nacti, OBNOVA_MS);
+    const priNavratu = () => { if (document.visibilityState === "visible") nacti(); };
+    document.addEventListener("visibilitychange", priNavratu);
+    return () => { zije = false; window.clearInterval(interval); document.removeEventListener("visibilitychange", priNavratu); };
   }, [prihlasen, serviceId]);
 
   const zobrazit = useMemo(() => (prihlasen && serviceId ? aktualniOznameni(seznam, ted, zavrena).slice(0, 2) : []), [prihlasen, serviceId, seznam, ted, zavrena]);
