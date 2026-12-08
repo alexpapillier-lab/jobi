@@ -557,11 +557,7 @@ textarea.ui-input,
   align-items: center;
   max-width: 100%;
 }
-.ui-input-unit > .ui-input {
-  padding-right: var(--space-8);
-  text-align: right;
-}
-.ui-input-unit--wide > .ui-input { padding-right: 64px; }
+.ui-input-unit > .ui-input { text-align: right; }
 .ui-input-unit__unit {
   position: absolute;
   right: var(--space-3);

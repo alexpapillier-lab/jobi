@@ -261,7 +261,6 @@
 @media (max-width: 640px) {
   .zaciname-radek { grid-template-columns: auto minmax(0, 1fr); }
   .zaciname-radek > .ui-btn { grid-column: 2; justify-self: start; }
-  .settings-hlavicka__vpravo { width: 100%; }
 }
 
 /* ---------- Obsah: sjednocení prvků uvnitř stránek nastavení ----------

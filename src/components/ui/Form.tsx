@@ -99,8 +99,9 @@ export function InputWithUnit({
   ...rest
 }: InputHTMLAttributes<HTMLInputElement> & { unit: string; width?: number | string; invalid?: boolean; ref?: Ref<HTMLInputElement> }) {
   return (
-    <span className={`ui-input-unit${unit.length > 5 ? " ui-input-unit--wide" : ""}`} style={{ width }}>
-      <Input inputMode={rest.type === "number" ? "decimal" : undefined} {...rest} />
+    <span className="ui-input-unit" style={{ width }}>
+      {/* Místo pro jednotku podle její délky – „Kč/h“ i „měsíců“ se vejdou a číslo pod ně nezajede. */}
+      <Input inputMode={rest.type === "number" ? "decimal" : undefined} {...rest} style={{ paddingRight: `calc(${unit.length}ch + 22px)`, ...rest.style }} />
       <span className="ui-input-unit__unit" aria-hidden="true">{unit}</span>
     </span>
   );
