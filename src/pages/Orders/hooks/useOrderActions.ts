@@ -11,6 +11,7 @@ import { mapSupabaseTicketToTicketEx, type TicketEx } from "../../Orders";
 import { zkratkaZConfigu } from "../../../lib/servisy";
 import { SLOUPCE_DETAILU } from "../../../lib/sloupceZakazky";
 import { jeNasZapis, konfliktniPole, zmenenaPole, zmenilaSeVerze, type PoleZakazky } from "../../../lib/editaceZamek";
+import { souhlasyKZapisu } from "../../../lib/souhlasyPriPrijmu";
 
 // Helper: load service settings for code generation
 async function loadServiceSettingsForCode(
@@ -505,7 +506,7 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
       }
 
       // Souhlasy se SMS zaškrtnuté při příjmu → evidence (doklad = první zakázka).
-      const souhlasy = Object.entries(newDraft.smsSouhlasy ?? {}).filter(([, z]) => typeof z === "string" && z);
+      const souhlasy = souhlasyKZapisu(newDraft.smsSouhlasy);
       const telefonSouhlasu = newDraft.customerPhone.trim() ? normalizeE164(newDraft.customerPhone) : null;
       if (souhlasy.length > 0 && telefonSouhlasu && createdTickets[0]?.id && supabase && activeServiceId) {
         let chyb = 0;
