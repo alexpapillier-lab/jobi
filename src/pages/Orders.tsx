@@ -1401,16 +1401,21 @@ export default function Orders({
         const zaklad = potrebaCelaZakazka ? ((await zajistiPlnouZakazku(ticketId)) ?? ticket) : ticket;
         /* Záruku na opravu zapsala databáze právě teď (trigger při vydání).
            Záruční list tištěný hned po přepnutí ji musí mít a detail ji má
-           ukázat bez čekání na realtime. Chyba (server bez migrace) nevadí. */
+           ukázat bez čekání na realtime. Chyba (server bez migrace) nevadí.
+           Stejně tak datum vrácení náhradního zařízení (trigger
+           trg_tickets_zapujcka_vraceni, když ho má servis zapnuté): karta
+           zápůjčky ho má ukázat hned a pozdější ruční uložení zápůjčky
+           nesmí vycházet ze staré hodnoty v paměti. */
         let zarukaDo: string | null | undefined;
         if (isFinal(next)) {
           const { data: zaruka, error: zarukaErr } = await (supabase.from("tickets") as any)
-            .select("warranty_until")
+            .select("warranty_until,loaner")
             .eq("id", ticketId)
             .maybeSingle();
           if (!zarukaErr && zaruka) {
             zarukaDo = typeof zaruka.warranty_until === "string" ? zaruka.warranty_until : null;
-            setCloudTickets((prev) => prev.map((t) => (t.id === ticketId ? ({ ...t, warrantyUntil: zarukaDo } as TicketEx) : t)));
+            const loaner = zaruka.loaner && typeof zaruka.loaner === "object" ? zaruka.loaner : undefined;
+            setCloudTickets((prev) => prev.map((t) => (t.id === ticketId ? ({ ...t, warrantyUntil: zarukaDo, loaner } as TicketEx) : t)));
           }
         }
         const ticketUpdated = zaklad

@@ -5,8 +5,8 @@ nazev: Přizpůsobení zakázek vašemu provozu
 shrnuti: Povinná pole, sekce detailu, technik, slevy, hodinová práce, kontrola po opravě, náhradní zařízení, záruka a koš smazaných zakázek.
 obrazovky: [settings:orders_required_fields, settings:orders_detail, settings:orders_slevy, settings:orders_prace, settings:orders_kontrola, settings:orders_nahradni, settings:orders_reklamace, settings:orders_device_options, settings:orders_handoff_options, settings:orders_deleted]
 pruvodci: [nastaveni-povinna-pole, nastaveni-detail, nastaveni-slevy, nastaveni-prace, nastaveni-kontrola, nastaveni-nahradni, nastaveni-reklamace, nastaveni-statusy]
-klicova_slova: [nastavení zakázek, povinné pole, technik, sleva, hodinová sazba, stopky, kontrolní seznam, zápůjčka, náhradní telefon, záruka, koš, obnovit zakázku]
-overeno: 2026-12-07
+klicova_slova: [nastavení zakázek, povinné pole, technik, sleva, hodinová sazba, stopky, kontrolní seznam, zápůjčka, náhradní telefon, vrácení zápůjčky, záruka, koš, obnovit zakázku]
+overeno: 2026-12-08
 ---
 
 Jobi funguje hned po založení, ale každý servis pracuje trochu jinak. Všechno níže najdete v Nastavení v části **Zakázky** a ke každé položce je v aplikaci průvodce „Ukázat, jak“.
@@ -42,6 +42,8 @@ V **{{nastaveni:orders_kontrola}}** připravíte kontrolní seznamy, co technik 
 ## Náhradní zařízení
 
 Půjčujete zákazníkům telefon na dobu opravy? V **{{nastaveni:orders_nahradni}}** si vedete seznam zápůjčních zařízení s kaucí. V zakázce pak zařízení vyberete, vyplní se smlouva o zápůjčce a je vidět, u koho právě je.
+
+Vrací vám zákazník náhradní zařízení vždy při vyzvednutí opravy? Zapněte tam **Při vydání zakázky označit náhradní zařízení jako vrácené**. Jakmile zakázku přepnete do koncového stavu vydání, doplní se u zapůjčeného zařízení dnešní datum vrácení. Platí to i pro hromadnou změnu stavu, pokladnu a automatizace. Storno ani vrácení bez opravy zařízení nevrátí a ručně zadané datum vrácení zůstane. Výchozí je vypnuto.
 
 ## Záruka na opravu a reklamace
 

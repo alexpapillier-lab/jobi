@@ -13,6 +13,7 @@ takový test neuspokojí.
 | --- | --- |
 | `zakazka.spec.ts` | příjem, opravy, kontrola po opravě, zápůjčka, stopky, storno |
 | `spolehlivost.spec.ts` | fronta neuložených změn, výpadek sítě, komentáře |
+| `nahradni-vraceni.spec.ts` | náhradní zařízení se při vydání označí jako vrácené (jen se zapnutým nastavením) |
 | `vypadky.spec.ts` | výpadek u zákazníka, reklamace, nabídky, kontroly, termínu a objednávky dílů; zavření okna, přepnutí servisu, odhlášení, souběžná úprava |
 | `sklad.spec.ts` | produkty, počty kusů, odchod ze stránky před zápisem |
 | `cenik.spec.ts` | ceník oprav a opakování neúspěšného zápisu |

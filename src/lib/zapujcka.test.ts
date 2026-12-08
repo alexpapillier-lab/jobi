@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { dnesDatum, jeVraceno, kdyPridano, MAX_HISTORIE_NAHRADNIHO, normalizujNahradni, pridejDoHistorie, rozdelPodlePobocky, type NahradniZarizeni } from "./zapujcka";
+import { dnesDatum, jeVraceno, kdyPridano, MAX_HISTORIE_NAHRADNIHO, normalizujNahradni, pridejDoHistorie, rozdelPodlePobocky, vratitPriVydani, zapujckaPoVydani, type NahradniZarizeni, type ZapujckaData } from "./zapujcka";
 
 describe("zápůjčka", () => {
   it("normalizace seznamu náhradních zařízení: nesmysly pryč, id pořadové, kauce jen kladné číslo", () => {
@@ -97,5 +97,29 @@ describe("historie náhradního zařízení", () => {
     expect(kdyPridano({ id: `n_${ms.toString(36)}`, nazev: "a" })!.getTime()).toBe(ms);
     expect(kdyPridano({ id: "n_3", nazev: "a" })).toBeNull();
     expect(kdyPridano({ id: "vlastni", nazev: "a" })).toBeNull();
+  });
+  it("vrácení při vydání: nastavení je výchozí vypnuté, zapíná ho jen true", () => {
+    expect(vratitPriVydani(undefined)).toBe(false);
+    expect(vratitPriVydani({})).toBe(false);
+    expect(vratitPriVydani({ nahradni_vratit_pri_vydani: "true" })).toBe(false);
+    expect(vratitPriVydani({ nahradni_vratit_pri_vydani: false })).toBe(false);
+    expect(vratitPriVydani({ nahradni_vratit_pri_vydani: true })).toBe(true);
+  });
+
+  it("vrácení při vydání: doplní datum vydání jen zapnuté, při vydání a nevrácenému", () => {
+    const pujcene: ZapujckaData = { nazev: "iPhone SE", pujceno: "2026-12-01" };
+    const vydani = { zapnuto: true, vydano: true, datum: "2026-12-08" };
+    expect(zapujckaPoVydani(pujcene, vydani)).toEqual({ ...pujcene, vraceno: "2026-12-08" });
+    expect(zapujckaPoVydani({ ...pujcene, vraceno: null }, vydani)?.vraceno).toBe("2026-12-08");
+    expect(zapujckaPoVydani({ ...pujcene, vraceno: "  " }, vydani)?.vraceno).toBe("2026-12-08");
+    // Vypnuté nastavení nebo jiný než vydaný stav: nic se nemění.
+    expect(zapujckaPoVydani(pujcene, { ...vydani, zapnuto: false })).toBe(pujcene);
+    expect(zapujckaPoVydani(pujcene, { ...vydani, vydano: false })).toBe(pujcene);
+    // Ruční datum vrácení se nikdy nepřepíše.
+    const vracene = { ...pujcene, vraceno: "2026-12-03" };
+    expect(zapujckaPoVydani(vracene, vydani)).toBe(vracene);
+    // Bez náhradního zařízení není co vracet.
+    expect(zapujckaPoVydani(null, vydani)).toBeNull();
+    expect(zapujckaPoVydani(undefined, vydani)).toBeUndefined();
   });
 });

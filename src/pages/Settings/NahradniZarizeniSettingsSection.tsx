@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { Card, Button } from "../../components/ui";
+import { Card, Button, SettingRow, SettingRows } from "../../components/ui";
 import { nactiServiceConfig, mergeServiceConfig, subscribeServiceConfig } from "../../lib/serviceSettingsSync";
 import { useConfigNacteno } from "./useConfigNacteno";
-import { kdyPridano, normalizujNahradni, pridejDoHistorie, type NahradniZarizeni } from "../../lib/zapujcka";
+import { KLIC_VRATIT_PRI_VYDANI, kdyPridano, normalizujNahradni, pridejDoHistorie, vratitPriVydani, type NahradniZarizeni } from "../../lib/zapujcka";
 import { useAuth } from "../../auth/AuthProvider";
 import { useClenoveServisu } from "../../hooks/useClenoveServisu";
 import { showToast } from "../../components/Toast";
@@ -16,6 +16,10 @@ import { useBranches } from "../../context/BranchContext";
  * Servis s více pobočkami má u každého zařízení pobočku, kde fyzicky je:
  * v zakázce se pak napřed nabídnou zařízení z její pobočky. Bez pobočky
  * je zařízení společné.
+ *
+ * Přepínač „Při vydání zakázky označit náhradní zařízení jako vrácené“
+ * (config.nahradni_vratit_pri_vydani, výchozí vypnuto) vyhodnocuje databáze
+ * při změně stavu – trigger trg_tickets_zapujcka_vraceni.
  */
 export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeServiceId: string | null }) {
   const [seznam, setSeznam] = useState<NahradniZarizeni[]>([]);
@@ -23,6 +27,7 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
   const { isMulti: pobocky, branches } = useBranches();
   const { nacteno, oznacNacteno } = useConfigNacteno(activeServiceId);
   const [chybaNacteni, setChybaNacteni] = useState(false);
+  const [vratitPriVydaniZap, setVratitPriVydaniZap] = useState(false);
   const { session } = useAuth();
   const mojeId = session?.user?.id ?? null;
   const { jmeno: jmenoClena } = useClenoveServisu(activeServiceId, true);
@@ -65,9 +70,13 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
       }
       setChybaNacteni(false);
       setSeznam(normalizujNahradni(r.stav === "ok" ? (r.config as any)?.nahradniZarizeni : undefined));
+      setVratitPriVydaniZap(vratitPriVydani(r.stav === "ok" ? (r.config as Record<string, unknown>) : undefined));
       oznacNacteno();
     });
-    const unsubscribe = subscribeServiceConfig(activeServiceId, (config) => setSeznam(normalizujNahradni(config.nahradniZarizeni)));
+    const unsubscribe = subscribeServiceConfig(activeServiceId, (config) => {
+      setSeznam(normalizujNahradni(config.nahradniZarizeni));
+      setVratitPriVydaniZap(vratitPriVydani(config as Record<string, unknown>));
+    });
     return () => { zruseno = true; unsubscribe(); };
   }, [activeServiceId, oznacNacteno]);
 
@@ -85,6 +94,18 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
       showToast("Seznam se nepodařilo uložit", "error");
     }
   }, [activeServiceId, nacteno]);
+
+  const ulozVratitPriVydani = async (zapnuto: boolean) => {
+    if (!nacteno || !activeServiceId) return;
+    const predtim = vratitPriVydaniZap;
+    setVratitPriVydaniZap(zapnuto);
+    const r = await mergeServiceConfig(activeServiceId, { [KLIC_VRATIT_PRI_VYDANI]: zapnuto });
+    if (r.error) {
+      console.error("[NahradniZarizeni] uložení přepínače selhalo", r.error);
+      setVratitPriVydaniZap(predtim);
+      showToast("Nastavení se nepodařilo uložit", "error");
+    }
+  };
 
   const pridat = () => {
     if (!novy.nazev.trim()) return;
@@ -145,6 +166,16 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
           {pobocky && vyberPobocky(novy.branchId, "Pobočka nového zařízení", (id) => setNovy({ ...novy, branchId: id }))}
           <Button data-tour="settings-nahradni-pridat" size="sm" variant="soft" onClick={pridat} disabled={!novy.nazev.trim() || !nacteno}>Přidat</Button>
         </div>
+      </div>
+      <div style={{ marginTop: 12, paddingTop: 4, borderTop: "1px solid var(--border)" }}>
+        <SettingRows>
+          <SettingRow
+            clickable
+            label="Při vydání zakázky označit náhradní zařízení jako vrácené"
+            description="Když zakázku přepnete do koncového stavu vydání (ne storno ani vrácení bez opravy), doplní se u půjčeného zařízení datum vrácení. Platí i pro hromadnou změnu stavu, pokladnu a automatizace. Ručně zadané datum vrácení se nemění."
+            control={<input type="checkbox" checked={vratitPriVydaniZap} disabled={!nacteno} aria-label="Při vydání zakázky označit náhradní zařízení jako vrácené" onChange={(e) => void ulozVratitPriVydani(e.target.checked)} />}
+          />
+        </SettingRows>
       </div>
     </Card>
   );
