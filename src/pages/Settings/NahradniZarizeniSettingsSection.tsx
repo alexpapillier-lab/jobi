@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Card, Button, SettingRow, SettingRows } from "../../components/ui";
 import { nactiServiceConfig, mergeServiceConfig, subscribeServiceConfig } from "../../lib/serviceSettingsSync";
 import { useConfigNacteno } from "./useConfigNacteno";
@@ -49,6 +49,20 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
   /** id zařízení → kód zakázky, kde je právě půjčené (stav Půjčeno / Volné v seznamu). */
   const [pujcene, setPujcene] = useState<Record<string, string>>({});
   const [pujceneNacteno, setPujceneNacteno] = useState(false);
+  /* Stránka Nastavení zůstává připojená i na jiných stránkách (jen skrytá),
+     takže se stav musí načíst znovu pokaždé, když se sekce zase ukáže –
+     mezitím mohl někdo v zakázce zařízení půjčit nebo vrátit. */
+  const viditelnostRef = useRef<HTMLSpanElement | null>(null);
+  const [zobrazeni, setZobrazeni] = useState(0);
+  useEffect(() => {
+    const el = viditelnostRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const obs = new IntersectionObserver((zaznamy) => {
+      if (zaznamy.some((z) => z.isIntersecting)) setZobrazeni((n) => n + 1);
+    });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
 
   useEffect(() => {
     if (!activeServiceId) return;
@@ -75,7 +89,7 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
 
   /* Která zařízení jsou právě u zákazníka. Filtr na serveru (jen zápůjčky
      ze seznamu, ještě nevrácené) – jednotky řádků, ne všechny zakázky.
-     Obnoví se po zavření detailu (mezitím se mohlo vrátit). */
+     Obnoví se po zavření detailu a po každém zobrazení sekce. */
   useEffect(() => {
     if (!activeServiceId || !supabase || seznam.length === 0) return;
     let zruseno = false;
@@ -95,7 +109,7 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
         setPujceneNacteno(true);
       });
     return () => { zruseno = true; };
-  }, [activeServiceId, seznam.length, detailId]);
+  }, [activeServiceId, seznam.length, detailId, zobrazeni]);
 
   const ulozit = useCallback(async (next: NahradniZarizeni[]) => {
     // Dokud nevíme, co je na serveru, nesmí se ukládat – přepsalo by to seznam.
@@ -144,6 +158,7 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
     /* data-config-nacteno: než je seznam ze serveru, nesmí se ukládat.
        Testy podle toho poznají, že sekce má skutečná data, ne výchozí prázdno. */
     <Card data-config-nacteno={nacteno ? "1" : "0"}>
+      <span ref={viditelnostRef} aria-hidden style={{ display: "block", height: 1 }} />
       <div style={{ marginBottom: 12 }}>
         <div style={{ fontWeight: 800, fontSize: 15 }}>Náhradní zařízení</div>
         <div style={{ color: "var(--muted)", fontSize: 13, marginTop: 4 }}>
