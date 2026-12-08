@@ -30,7 +30,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { urlDorucenek } from "../_shared/smsDorucenky.ts";
-import { dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, textProSms, vazbaProOdeslani, rozborSms, hlaskaPrilisDlouha, jePrvniZprava, HLASKA_ODHLASENO, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
+import { dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, textProSms, vazbaProOdeslani, rozborSms, hlaskaPrilisDlouha, jePrvniZprava, HLASKA_ODHLASENO, hlaskaPredvolby, povolenaPredvolba, predvolbySms, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
 import { escapeHtml } from "../_shared/html.ts";
 import { castkaBezMeny, cenaZakazky, formatujCastku, naHalere } from "../_shared/penize.ts";
 import {
@@ -502,6 +502,9 @@ async function actionSms(
   // Komunikační preference (sms_souhlasy): servisní SMS do odvolání,
   // recenze a marketing jen s výslovným souhlasem. Chyba ověření = neposílat.
   const telefon = normalizeE164(phoneRaw);
+  // Jen povolené předvolby (výchozí +420 a +421) – nález S7.
+  const predvolby = await predvolbySms(svc as unknown as SmsRpc, ctx.serviceId);
+  if (!povolenaPredvolba(telefon, predvolby)) return ["skipped", hlaskaPredvolby(predvolby)];
   const { data: smi, error: smiErr } = await svc.rpc("sms_smi_poslat", {
     p_service: ctx.serviceId, p_telefon: telefon, p_ucel: ucel, p_odpoved: false,
   });

@@ -17,8 +17,10 @@ import { zamceniServisu } from "../_shared/pristup.ts";
  * ceník jde ven přes /v1/catalog. Neexistující servis a vypnuté rezervace
  * vracejí totéž, aby se přes endpoint nedaly hádat slugy.
  *
- * Ochrana: limit 10 rezervací za hodinu z jedné adresy (otisk IP solený
- * dnem, viz limity.ts), 60 za hodinu na servis, skryté pole proti robotům.
+ * Ochrana: limit 10 rezervací za hodinu a 30 za den z jedné adresy (otisk
+ * IP solený dnem, viz limity.ts), 60 za hodinu na servis, skryté pole proti
+ * robotům. Potvrzení zákazníkovi má vlastní limit na e-mail a na servis za
+ * den (rezervace_potvrzeni_povol) a neobsahuje volný text z formuláře.
  */
 
 const cors = {
@@ -31,6 +33,8 @@ const json = (telo: unknown, status = 200, extra: Record<string, string> = {}) =
 
 const LIMIT_NA_KLIENTA_HOD = 10;
 const LIMIT_NA_SERVIS_HOD = 60;
+// Za den z jedné adresy (otisk IP je solený dnem, takže je to kalendářní den).
+const LIMIT_NA_KLIENTA_DEN = 30;
 
 type Nastaveni = {
   zapnuto: boolean;
@@ -97,6 +101,12 @@ async function maNarok(svc: ReturnType<typeof createClient>, serviceId: string, 
   return false;
 }
 
+/** SHA-256 adresy malými písmeny – do počítadla potvrzení se adresa neukládá. */
+async function otiskAdresy(adresa: string): Promise<string> {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(adresa.trim().toLowerCase()));
+  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 async function pocet(svc: ReturnType<typeof createClient>, kanal: string, klic: string, minut: number): Promise<number> {
   const { data, error } = await svc.rpc("pocet_udalosti", { p_kanal: kanal, p_klic: klic, p_minut: minut });
   // Rozbité počítadlo znamená rezervace bez limitu. Nezavírá se kvůli němu
@@ -133,6 +143,19 @@ async function oznamServisu(svc: PojistkaKlient, servis: Servis, r: RezervaceMai
 async function potvrdZakaznikovi(svc: PojistkaKlient, servis: Servis, r: RezervaceMail) {
   const key = Deno.env.get("RESEND_API_KEY")?.trim();
   if (!key || !r.customer_email) return;
+  /* Limit na adresu (napříč servisy) a na servis za den – formulář je
+     veřejný a bez CAPTCHA, takže by jinak šel použít k zahlcení cizí
+     schránky potvrzeními (nález S2). Při chybě počítadla se nepošle nic:
+     rezervace je uložená, potvrzení je jen bonus. */
+  const otisk = await otiskAdresy(r.customer_email);
+  const { data: povoleni, error: chybaLimitu } = await svc.rpc("rezervace_potvrzeni_povol", {
+    p_service_id: servis.id,
+    p_adresa_otisk: otisk,
+  });
+  if (chybaLimitu || (povoleni as { ok?: boolean } | null)?.ok !== true) {
+    console.warn("[public-booking] potvrzení zákazníkovi vynecháno:", chybaLimitu ? chybaLimitu.message : (povoleni as { duvod?: string } | null)?.duvod);
+    return;
+  }
   const from = Deno.env.get("RESEND_FROM_EMAIL")?.trim() || "Jobi <onboarding@resend.dev>";
   try {
     const odp = await resendFetch({
@@ -516,11 +539,12 @@ serve(async (req) => {
   // Limit se započítá hned – i nevalidní pokusy stojí dotazy do databáze.
   const klic = await otiskKlienta(req);
   await Promise.all([svc.rpc("zapocitej_udalost", { p_kanal: "booking", p_klic: klic }), svc.rpc("zapocitej_udalost", { p_kanal: "booking", p_klic: `servis:${servis.id}` })]);
-  const [zaKlic, zaServis] = await Promise.all([
+  const [zaKlic, zaServis, zaKlicDen] = await Promise.all([
     pocet(svc, "booking", klic, 60),
     pocet(svc, "booking", `servis:${servis.id}`, 60),
+    pocet(svc, "booking", klic, 24 * 60),
   ]);
-  if (zaKlic > LIMIT_NA_KLIENTA_HOD || zaServis > LIMIT_NA_SERVIS_HOD) {
+  if (zaKlic > LIMIT_NA_KLIENTA_HOD || zaServis > LIMIT_NA_SERVIS_HOD || zaKlicDen > LIMIT_NA_KLIENTA_DEN) {
     return json({ error: "Příliš mnoho rezervací, zkuste to prosím později." }, 429, { "Retry-After": "3600" });
   }
 
@@ -593,6 +617,6 @@ serve(async (req) => {
     console.error("[public-booking] insert", error);
     return json({ error: "Rezervaci se nepodařilo uložit" }, 500);
   }
-  await Promise.all([oznamServisu(svc, servis, radek), potvrdZakaznikovi(svc, servis, radek)]);
+  await Promise.all([oznamServisu(svc, servis, radek), potvrdZakaznikovi(svc, servis, { ...radek, oprava_z_ceniku: repairIds.length > 0 })]);
   return json({ ok: true }, 201);
 });

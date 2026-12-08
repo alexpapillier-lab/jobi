@@ -63,3 +63,6 @@ pojistky_servis             # výjimky stropů SMS/e-mailů – jen majitel apli
 pojistky_udalosti           # log zastavených odeslání – zapisuje jen sms_rezervuj/email_rezervuj (service_role)
 email_odeslane              # počítadlo e-mailů – zapisuje jen email_rezervuj (service_role), i u zamčeného servisu
 bezpecnostni_audit          # bezpečnostní audit – zapisuje jen trigger, záznam se nesmí zablokovat zámkem servisu
+sms_predvolby_servis        # výjimka předvoleb SMS – jen majitel aplikace (RPC owner_sms_predvolby_servis)
+faktury_odeslani            # počítadlo faktur e-mailem – zapisuje jen faktura_email_povol (service_role)
+rezervace_potvrzeni         # počítadlo potvrzení rezervací – zapisuje jen rezervace_potvrzeni_povol (service_role)

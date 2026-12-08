@@ -41,3 +41,41 @@ export function zmenyStropu(puvodni: Record<KlicStropu, number | null>, hodnoty:
   }
   return zmeny;
 }
+
+// ── Limity příjemců (migrace 20261229110000) ───────────────────────────────
+
+export type KlicLimitu = "faktura_den" | "faktura_den_zkusebni" | "faktura_jina_adresa_den" | "rezervace_potvrzeni_den" | "rezervace_na_adresu_den";
+export type LimityPrijemcu = Record<KlicLimitu, number> & { sms_predvolby: string[]; zmeneno_at: string };
+
+export const POLE_LIMITU: { klic: KlicLimitu; nazev: string }[] = [
+  { klic: "faktura_den", nazev: "Faktury e-mailem, servis za 24 h" },
+  { klic: "faktura_den_zkusebni", nazev: "Totéž ve zkušebním období" },
+  { klic: "faktura_jina_adresa_den", nazev: "Z toho na jinou adresu než zákazníkovi" },
+  { klic: "rezervace_potvrzeni_den", nazev: "Potvrzení rezervací, servis za 24 h" },
+  { klic: "rezervace_na_adresu_den", nazev: "Potvrzení na jednu adresu za 24 h" },
+];
+
+/** „+420, +421 +49“ → ["+420", "+421", "+49"]; neplatný zápis → null. */
+export function rozeberPredvolby(text: string): string[] | null {
+  const kusy = text.split(/[\s,;]+/).map((k) => k.trim()).filter(Boolean);
+  if (kusy.length < 1 || kusy.length > 30) return null;
+  if (!kusy.every((k) => /^\+[1-9][0-9]{0,3}$/.test(k))) return null;
+  if (new Set(kusy).size !== kusy.length) return null;
+  return kusy;
+}
+
+/** Formulář limitů → změny pro owner_limity_prijemcu_nastav. `null` = neplatný formulář. */
+export function zmenyLimitu(puvodni: LimityPrijemcu, hodnoty: Record<string, string>, predvolby: string): Record<string, number | string[]> | null {
+  const zmeny: Record<string, number | string[]> = {};
+  for (const { klic } of POLE_LIMITU) {
+    const t = (hodnoty[klic] ?? "").trim();
+    if (t === "") return null;
+    const n = Number(t);
+    if (!Number.isInteger(n) || n < 0 || n > 10000) return null;
+    if (n !== puvodni[klic]) zmeny[klic] = n;
+  }
+  const p = rozeberPredvolby(predvolby);
+  if (!p) return null;
+  if (p.join(",") !== puvodni.sms_predvolby.join(",")) zmeny.sms_predvolby = p;
+  return zmeny;
+}

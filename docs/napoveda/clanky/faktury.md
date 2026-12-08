@@ -5,8 +5,8 @@ nazev: Faktury a účetnictví
 shrnuti: Faktura vašim zákazníkům ze zakázky, DPH, QR platba, zálohy, dobropisy, denní uzávěrka a odeslání do iDokladu či Fakturoidu.
 obrazovky: [invoices, settings:service_billing]
 pruvodci: [faktury, faktury-souhrnna]
-klicova_slova: [faktura, vyúčtování, dph, neplátce, záloha, dobropis, variabilní symbol, idoklad, fakturoid, uzávěrka]
-overeno: 2026-12-07
+klicova_slova: [faktura, odeslat e-mailem, vyúčtování, dph, neplátce, záloha, dobropis, variabilní symbol, idoklad, fakturoid, uzávěrka]
+overeno: 2026-12-08
 ---
 
 ## Faktura ze zakázky
@@ -15,6 +15,13 @@ Fakturu vystavíte přímo ze zakázky, položky se převezmou z provedených op
 
 
 Když nejste plátce DPH, nechte sazbu nulovou a do patičky faktury se doplní věta, že nejste plátce.
+
+
+## Odeslání faktury e-mailem
+
+Vystavenou fakturu pošlete zákazníkovi tlačítkem **Odeslat e-mailem** v detailu faktury. PDF se přiloží samo. Předmět a text e-mailu jsou jednotné (druh a číslo dokladu, pozdrav s názvem vaší firmy) a v okně vidíte jejich náhled.
+
+E-mail se předvyplní adresou zákazníka z faktury. Když napíšete jinou adresu, třeba účetní zákazníka, jobi se zeptá, jestli ji opravdu chcete použít, a adresa se zapíše do historie faktury. Za den jde poslat omezený počet faktur e-mailem, ve zkušebním období menší. Při běžném provozu na limit nenarazíte. Když ano, jobi to napíše a další faktury půjdou odeslat druhý den. Před prvním odesláním musíte mít ověřený svůj e-mail.
 
 
 ## QR platba

@@ -162,3 +162,40 @@ test("faktura, která se neuloží, zůstane rozepsaná v editoru", async ({ pag
     await page.waitForTimeout(800);
   }
 });
+
+test("e-mail s fakturou: text skládá server, jiná adresa se musí potvrdit", async ({ page }) => {
+  test.setTimeout(120_000);
+  await prihlasSe(page);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "invoices" } })));
+  await expect(page.getByRole("button", { name: "Uzávěrka" })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: /^Vystavené/ }).click();
+  await page.locator('[data-tour="page-invoices"]').getByText(/^FV\d{4}-\d{4}$/).first().click();
+
+  // Bez PDF se aplikace zeptá, jestli poslat bez přílohy – tady ano.
+  page.on("dialog", (d) => void d.accept());
+  let poslano: Record<string, unknown> | null = null;
+  await page.route("**/functions/v1/invoice-send-email", async (route) => {
+    poslano = route.request().postDataJSON() as Record<string, unknown>;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, email_sent: true, priloha: true }) });
+  });
+
+  await page.getByRole("button", { name: "Odeslat e-mailem" }).first().click();
+  const okno = page.getByRole("dialog", { name: "Odeslat fakturu e-mailem" });
+  await expect(okno).toBeVisible({ timeout: 20_000 });
+  // Předmět ani text se nedají přepsat – je jen náhled šablony.
+  await expect(okno.getByTestId("faktura-nahled-mailu")).toContainText("v příloze zasíláme fakturu");
+  await expect(okno.locator("textarea")).toHaveCount(0);
+
+  await okno.locator('input[type="email"]').fill("ucetni-e2e@example.com");
+  const odeslat = okno.getByRole("button", { name: "Odeslat", exact: true });
+  await expect(odeslat).toBeDisabled();
+  await okno.getByTestId("faktura-jina-adresa").locator('input[type="checkbox"]').check();
+  await expect(odeslat).toBeEnabled();
+  await odeslat.click();
+
+  await expect.poll(() => poslano, { timeout: 60_000 }).not.toBeNull();
+  expect(poslano!.recipient).toBe("ucetni-e2e@example.com");
+  expect(poslano!.jina_adresa).toBe(true);
+  expect(poslano).not.toHaveProperty("subject");
+  expect(poslano).not.toHaveProperty("body");
+});
