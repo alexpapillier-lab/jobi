@@ -14,6 +14,7 @@ import { kodMesicni } from "../../lib/provizeMesicni";
 import { kodRucni } from "../../lib/provizeRucni";
 import type { RozhodnutiProvize } from "../../lib/provizeKontrola";
 import { jeDemo } from "../demoRezim";
+import type { AdminData } from "../data";
 import type { Cekajici, PolozkaProvize, PrehledProvizi } from "./model";
 
 /** Jen pro ukázku: vyúčtování z ukázkové Ekonomiky, aby doložené příjmy seděly na stejná id. */
@@ -25,6 +26,14 @@ const db = (): any => supabase;
 export type Vysledek = { ok: boolean; zprava: string };
 const chyba = (e: unknown) => (e instanceof Error ? e.message : (e as { message?: string })?.message ?? String(e));
 const demoOk = async (zprava: string): Promise<Vysledek> => { await new Promise((r) => setTimeout(r, 250)); return { ok: true, zprava: `Ukázka: ${zprava} Nic se neuložilo.` }; };
+
+/**
+ * Testovací servisy (režim „Testovací“ v Předplatné a moduly → platby_nastaveni.rezim).
+ * Nepočítají se do provizí v Přehledu; v Provizích jsou dál vidět se štítkem „test“.
+ */
+export function testovaciServisy(d: Pick<AdminData, "fakturace">): Set<string> {
+  return new Set((d.fakturace ?? []).filter((f) => f.rezim === "testovaci").map((f) => f.serviceId));
+}
 
 /** Servisy, které mají provize nastavené (zapnuté i vypnuté). */
 export async function servisySProvizemi(demoServisy: readonly string[]): Promise<{ serviceId: string; zapnuto: boolean }[]> {

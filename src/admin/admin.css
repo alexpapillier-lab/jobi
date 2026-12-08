@@ -690,3 +690,5 @@ html[data-theme*="dark"] .ow, html[data-theme="synthwave"] .ow { --ow-inv-check:
 .ow-podnav a { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 10px; border-radius: 8px; color: var(--ow-dim); font-size: 13px; font-weight: 550; white-space: nowrap; }
 .ow-podnav a[aria-current="page"] { background: var(--ow-active); color: var(--text); box-shadow: inset 0 0 0 1px var(--ow-line); }
 .ow-podnav[data-posun] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); padding-right: 24px; }
+/* Štítek testovacího servisu (režim Testovací) v seznamech. */
+.ow-stitek-test { margin-left: 6px; height: 18px; padding: 0 6px; font-size: 11px; letter-spacing: 0.02em; vertical-align: 1px; }
