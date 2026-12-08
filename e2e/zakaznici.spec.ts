@@ -125,6 +125,37 @@ test("zakázky zákazníka jsou v jeho detailu a jde z nich založit další", a
   await expect(page.locator("#new-order-name")).toHaveCount(0);
 });
 
+test("zakázka otevřená ze zákazníka se otevře, i když se seznam zakázek ještě načítá", async ({ page }) => {
+  // Seznam zakázek (Zakázky) se pozdrží, dokud test nekliknul. Dřív stránka
+  // Zákazníci odkaz na zakázku hned „spotřebovala“ a Zakázky ho po načtení
+  // už nedostaly – klik nic neudělal. Dotaz na zakázky jednoho zákazníka
+  // (customer_id) se nezdržuje, ten detail zákazníka potřebuje.
+  let pustSeznam!: () => void;
+  const seznamPusten = new Promise<void>((r) => (pustSeznam = r));
+  await page.route(
+    (u) => {
+      if (!u.pathname.endsWith("/rest/v1/tickets")) return false;
+      const q = decodeURIComponent(u.search);
+      return q.includes("created_at.desc,id.desc") && !q.includes("customer_id");
+    },
+    async (route) => {
+      await seznamPusten;
+      await route.continue().catch(() => {});
+    },
+  );
+  await prihlasSe(page);
+  await naZakazniky(page);
+  await page.getByPlaceholder("Vyhledávání zákazníků…").fill(jmeno);
+  await vidCelek(page, jmeno).click();
+  await vidObsah(page, "Notebook (zákazníci)").click();
+
+  // Kliknuto během načítání; seznam teď doběhne.
+  await page.waitForTimeout(1_000);
+  pustSeznam();
+  await expect(page.locator("#detail-zapujcka")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Zakázka nebyla nalezena")).toHaveCount(0);
+});
+
 test("rozepsaná úprava zákazníka se nezahodí kliknutím vedle okna", async ({ page }) => {
   test.setTimeout(120_000);
   await prihlasSe(page);
