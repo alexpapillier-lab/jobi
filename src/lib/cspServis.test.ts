@@ -5,11 +5,17 @@ import { describe, expect, it } from "vitest";
 import { EDITOR_SKRIPT, FIT_SKRIPT, JOBIDOCS_INLINE_SKRIPTY, renderDocument } from "../../jobidocs/core/render";
 import { DEFAULT_BRAND, DEFAULT_THEME, defaultTemplate } from "../../jobidocs/core/defaults";
 import { sampleData } from "../../jobidocs/core/sample";
-import { inlineSkripty, sestavCspServis } from "./cspServis";
+import { CSP_HLAVICKA_PRODUKCE, inlineSkripty, sestavCspServis } from "./cspServis";
 
 const sha = (t: string) => `sha256-${createHash("sha256").update(t, "utf8").digest("base64")}`;
 
 describe("CSP webové verze", () => {
+  it("na Cloudflare Pages se vynucuje, ne jen hlásí", () => {
+    expect(CSP_HLAVICKA_PRODUKCE).toBe("Content-Security-Policy");
+    const vite = fs.readFileSync(path.resolve(__dirname, "../../vite.config.web.ts"), "utf8");
+    expect(vite).toContain("`  ${CSP_HLAVICKA_PRODUKCE}: ${csp}`");
+  });
+
   it("povolí jen Supabase projektu z buildu, včetně Realtime", () => {
     const csp = sestavCspServis({ supabaseUrl: "https://abcd.supabase.co/", hasheSkriptu: [] });
     expect(csp).toContain("connect-src 'self' https://abcd.supabase.co wss://abcd.supabase.co https://api.appjobi.com;");

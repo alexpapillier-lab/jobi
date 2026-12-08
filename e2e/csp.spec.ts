@@ -2,7 +2,8 @@ import { test, expect, type Page } from "@playwright/test";
 import { prihlasSe } from "./pomocnici";
 
 /**
- * CSP webové verze (zatím Report-Only) nesmí hlásit nic z běžné práce.
+ * CSP webové verze nesmí hlásit nic z běžné práce. V produkci se vynucuje;
+ * dev server ji posílá jako Report-Only (inline preambule React Refresh).
  *
  * Na Cloudflare Pages jde hlavička z `_headers` (vite.config.web.ts). Pro E2E
  * ji posílá i dev server: playwright.config.ts ho pouští s `JOBI_CSP_DEV=1`
