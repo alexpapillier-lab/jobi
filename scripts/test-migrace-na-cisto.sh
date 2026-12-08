@@ -87,7 +87,9 @@ fi
 echo "=== Testovací cluster: $WORKDIR (port $PORT) ==="
 # stderr do koše: initdb hlásí „trust authentication“, což je u zahozitelného
 # clusteru na 127.0.0.1 v pořádku.
-"$PGBIN/initdb" -D "$DATADIR" -U postgres --encoding=UTF8 --locale=C >/dev/null 2>&1
+# lc-ctype C.UTF-8: lower()/upper() i na češtině jako v produkci (en_US.UTF-8);
+# řazení (collate) zůstává C. Bez toho by lower('Š') zůstalo 'Š' (zakazky_seznam_parita).
+"$PGBIN/initdb" -D "$DATADIR" -U postgres --encoding=UTF8 --locale=C --lc-ctype=C.UTF-8 >/dev/null 2>&1
 # wal_level=logical: bez něj Postgres u publikace supabase_realtime hlásí
 # varování. -k /tmp: cesta k socketu má limit 103 znaků.
 "$PGBIN/pg_ctl" -D "$DATADIR" \
