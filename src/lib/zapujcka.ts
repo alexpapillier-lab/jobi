@@ -125,3 +125,26 @@ export function dnesDatum(): string {
 export function jeVraceno(z: ZapujckaData | null | undefined): boolean {
   return !!z?.vraceno;
 }
+
+/** Klíč v service_settings.config: při vydání zakázky označit náhradní zařízení jako vrácené. */
+export const KLIC_VRATIT_PRI_VYDANI = "nahradni_vratit_pri_vydani";
+
+/** Je v configu servisu zapnuté automatické vrácení při vydání? Výchozí vypnuto. */
+export function vratitPriVydani(config: Record<string, unknown> | null | undefined): boolean {
+  return config?.[KLIC_VRATIT_PRI_VYDANI] === true;
+}
+
+/**
+ * Náhradní zařízení po přepnutí zakázky do vydaného stavu. Zrcadlo triggeru
+ * trg_tickets_zapujcka_vraceni (migrace 20261228093000): když je nastavení
+ * zapnuté, zakázka se právě vydala a zařízení ještě není vrácené, doplní se
+ * datum vydání. Jinak beze změny (vrací stejný objekt).
+ */
+export function zapujckaPoVydani(
+  zapujcka: ZapujckaData | null | undefined,
+  o: { zapnuto: boolean; vydano: boolean; datum: string },
+): ZapujckaData | null | undefined {
+  if (!o.zapnuto || !o.vydano || !zapujcka || typeof zapujcka !== "object") return zapujcka;
+  if (typeof zapujcka.vraceno === "string" && zapujcka.vraceno.trim()) return zapujcka;
+  return { ...zapujcka, vraceno: o.datum };
+}

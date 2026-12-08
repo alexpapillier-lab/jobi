@@ -6,7 +6,7 @@ shrnuti: Nová zakázka, zařízení, řádek kroků, hodinová práce, kontrola
 obrazovky: [orders, settings:orders_prace, settings:orders_kontrola, settings:orders_nahradni, settings:orders_required_fields]
 pruvodci: [nova-zakazka, detail-zakazky, nastaveni-prace, nastaveni-kontrola, nastaveni-nahradni, nastaveni-povinna-pole]
 klicova_slova: [nová zakázka, příjem, zařízení, fotky, stopky, kauce, zápůjčka, checklist]
-overeno: 2026-12-07
+overeno: 2026-12-08
 ---
 
 ## Nová zakázka
@@ -40,7 +40,7 @@ Před předáním projde technik **kontrolu po opravě**: šablona se vybere pod
 
 ## Náhradní zařízení
 
-Když zákazníkovi půjčíte **náhradní zařízení**, zapíšete ho v detailu zakázky včetně kauce a vytisknete **smlouvu o zápůjčce**. Při vrácení stačí jedno tlačítko.
+Když zákazníkovi půjčíte **náhradní zařízení**, zapíšete ho v detailu zakázky včetně kauce a vytisknete **smlouvu o zápůjčce**. Při vrácení stačí jedno tlačítko. Pokud to máte v **{{nastaveni:orders_nahradni}}** zapnuté, označí se zařízení jako vrácené samo při vydání zakázky.
 
 
 ## Fotky z telefonu
