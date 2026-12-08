@@ -138,7 +138,7 @@ export const Servisy = memo(function Servisy({ cesta, souhrny, data }: { cesta: 
               const t = zmena(s.zakazky30 ?? 0, s.zakazkyPred30);
               return (
                 <tr key={s.id} data-vybrany={p.nahled === s.id ? "" : undefined} onClick={() => nastavParametry(cesta, { nahled: p.nahled === s.id ? null : s.id })}>
-                  <td className="ow-nazev"><a href={sestavHash({ sekce: "servisy", servis: s.id })} onClick={(e) => e.stopPropagation()}>{s.nazev}</a></td>
+                  <td className="ow-nazev"><a href={sestavHash({ sekce: "servisy", servis: s.id })} onClick={(e) => e.stopPropagation()}>{s.nazev}</a>{s.obchod === "testovaci" && <span className="ow-stitek ow-stitek-test" title="Testovací servis – nepočítá se do obchodních čísel, statistik ani provizí">test</span>}</td>
                   {vidim("obchod") && <td data-sloupec="obchod">{s.obchod === "zkusebni" ? <Stav ton="pozor">Zkušební{s.zkusebniDo ? ` do ${kratkeDatum(s.zkusebniDo)}` : ""}</Stav> : <span className={s.obchod === "platici" ? undefined : "ow-dim"}>{NAZEV_OBCHODU[s.obchod]}</span>}</td>}
                   {vidim("pozornost") && <td data-sloupec="pozornost"><SignalBunka signaly={signaly.get(s.id) ?? []} /></td>}
                   {vidim("cena") && <td data-sloupec="cena" className="ow-vpravo">{s.cenaMesicne !== null ? kc(s.cenaMesicne) : <Neni proc="Servis nemá nastavenou měsíční platbu" />}</td>}

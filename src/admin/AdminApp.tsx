@@ -4,7 +4,7 @@ import { useIsRootOwner } from "../hooks/useIsRootOwner";
 import { Login } from "../components/Login";
 import { useAdminData } from "./data";
 import { sestavSouhrny, sestavUkoly } from "./prehled";
-import { CASTI, NAZEV_SEKCE, ZALOZKY_SERVISU, parseCestu, sestavHash, type Cesta, type Sekce } from "./smerovani";
+import { CASTI, MOBIL_DALSI, MOBIL_LISTA, NAZEV_SEKCE, SEKCE, ZALOZKY_SERVISU, parseCestu, sestavHash, type Cesta, type Sekce } from "./smerovani";
 import { Ikona, Skelet } from "./ui";
 import { Paleta } from "./Paleta";
 import { Prehled } from "./obrazovky/Prehled";
@@ -83,8 +83,8 @@ function useCesta(): Cesta {
 
 /** Obrazovky růstu (proud D) – v ukázkovém režimu nemají data. */
 const RUST = new Set(["zdravi", "porovnani", "feedback", "oznameni", "report"]);
-/** Sekce, které jsou na telefonu ve spodním listu „Další“ (spodní lišta má 5 položek). */
-const V_DALSIM: readonly Sekce[] = ["analytika", "provoz", "nastaveni"];
+/** Sekce, které na telefonu nejsou ve spodní liště (5 položek), jen v listu „Další“. */
+const V_DALSIM: readonly Sekce[] = SEKCE.filter((s) => !MOBIL_LISTA.includes(s));
 const MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
 export function AdminApp() {
@@ -144,8 +144,11 @@ function Owner() {
   useEffect(() => {
     if (!dalsi) return;
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setDalsi(false); };
+    // Přechod jinam (i tlačítkem Zpět) list zavře.
+    const zavri = () => setDalsi(false);
     window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
+    window.addEventListener("hashchange", zavri);
+    return () => { window.removeEventListener("keydown", esc); window.removeEventListener("hashchange", zavri); };
   }, [dalsi]);
   useEffect(() => {
     document.title = `${vybrany?.nazev ?? cast?.nazev ?? NAZEV_SEKCE[cesta.sekce]} – Jobi Owner`;
@@ -243,19 +246,20 @@ function Owner() {
           </div>
         </header>
         <div className="ow-page" key={klicObrazovky} data-uzka={cesta.sekce === "prehled" || (cesta.sekce === "servisy" && !!cesta.servis) ? "" : undefined}>
+          {!vybrany && <PodnavigaceSekce sekce={cesta.sekce} cast={cesta.cast} />}
           <Suspense fallback={<div className="ow-box"><div className="ow-row"><Skelet sirka={240} /></div></div>}>{obsah}</Suspense>
         </div>
       </main>
       {paleta && <Paleta servisy={souhrny} onZavrit={() => setPaleta(false)} />}
       {dalsi && (
         <div className="ow-sheet-pozadi" onClick={(e) => { if (e.target === e.currentTarget) setDalsi(false); }}>
-          <div className="ow-sheet" role="dialog" aria-modal="true" aria-label="Další sekce">
+          <div className="ow-sheet" role="dialog" aria-modal="true" aria-label="Všechny sekce">
             <div className="ow-sheet-uchyt" aria-hidden="true" />
             <div className="ow-sheet-hlava">
-              <b>Další</b>
+              <b>Všechny sekce</b>
               <button type="button" className="ow-btn" data-tichy data-ikona onClick={() => setDalsi(false)} aria-label="Zavřít" autoFocus>✕</button>
             </div>
-            {V_DALSIM.map((s) => (
+            {MOBIL_DALSI.map((s) => (
               <section key={s} className="ow-sheet-sekce" aria-label={NAZEV_SEKCE[s]}>
                 <div className="ow-sheet-nazev"><Ikona>{IKONY[s]}</Ikona>{NAZEV_SEKCE[s]}</div>
                 <div className="ow-sheet-mrizka">
@@ -274,5 +278,25 @@ function Owner() {
       )}
     </ZapisPlatbyProvider>
     </div>
+  );
+}
+
+/**
+ * Podstránky aktuální sekce na telefonu (na počítači jsou v levém panelu). Do čtyř položek
+ * se vejdou vedle sebe; delší seznam (Analytika, Provoz) se vodorovně posouvá a aktivní
+ * položka se posune do zorného pole – celý seznam je navíc v listu „Další“.
+ */
+function PodnavigaceSekce({ sekce, cast }: { sekce: Sekce; cast?: string }) {
+  const ref = useRef<HTMLElement>(null);
+  const casti = CASTI[sekce];
+  useEffect(() => {
+    const el = ref.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (el && ref.current && ref.current.scrollWidth > ref.current.clientWidth) el.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [sekce, cast]);
+  if (casti.length === 0) return null;
+  return (
+    <nav ref={ref} className="ow-podnav ow-jen-mobil" data-posun={casti.length > 4 ? "" : undefined} aria-label={`Části sekce ${NAZEV_SEKCE[sekce]}`}>
+      {casti.map((c) => <a key={c.id} href={sestavHash({ sekce, cast: c.id })} aria-current={cast === c.id ? "page" : undefined}>{c.nazev}</a>)}
+    </nav>
   );
 }

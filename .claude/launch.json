@@ -63,6 +63,18 @@
         "--silent"
       ],
       "port": 4321
+    },
+    {
+      "name": "jobi-admin",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--config",
+        "vite.config.admin.ts",
+        "--port",
+        "1440"
+      ],
+      "port": 1440
     }
   ]
 }

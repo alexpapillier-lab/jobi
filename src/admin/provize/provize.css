@@ -55,3 +55,17 @@
   .pv-servisy .ow-chips, .pv-krok .ow-chips { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; padding-bottom: 2px; }
   .pv-krok .ow-lista > .ow-input { flex: 1 1 100%; }
 }
+
+/* Karta Provize na Přehledu (ProvizeVPrehledu). */
+.pv-prehled-radek { color: inherit; text-decoration: none; }
+.pv-prehled-radek:hover { background: var(--ow-hover); }
+.pv-prehled-radek small [data-ton="pozor"] { color: var(--ow-warn); font-weight: 550; }
+.pv-prehled-cislo { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; flex: none; min-width: 112px; text-align: right; }
+.pv-prehled-cislo small { color: var(--ow-dim); font-size: 11.5px; }
+.pv-prehled-cislo b { font-weight: 600; }
+.pv-prehled-pozn { min-height: 0; padding-top: 6px; padding-bottom: 6px; }
+@media (max-width: 760px) {
+  .pv-prehled-radek { flex-wrap: wrap; row-gap: 4px; }
+  .pv-prehled-radek .ow-row-text { flex: 1 1 100%; }
+  .pv-prehled-cislo { flex: 1 1 0; align-items: flex-start; text-align: left; min-width: 0; }
+}
