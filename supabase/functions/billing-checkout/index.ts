@@ -13,6 +13,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { priceIdByLookupKey, stripe, stripeReady, addonKey, PLANS } from "../_shared/stripe.ts";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -37,7 +38,7 @@ serve(async (req) => {
     if (!token) return json({ error: "Chybí přihlášení." }, 401);
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    const userClient = createClient(supabaseUrl, verejnyKlic()!, {
       global: { headers: { Authorization: `Bearer ${token}` } },
       auth: { persistSession: false },
     });
@@ -67,7 +68,7 @@ serve(async (req) => {
       : "https://appjobi.com/servis/";
     if (!serviceId) return json({ error: "Chybí service_id." }, 400);
 
-    const svc = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const svc = createClient(supabaseUrl, tajnyKlic()!);
 
     // Platit smí jen majitel nebo správce servisu.
     const { data: clenstvi } = await svc

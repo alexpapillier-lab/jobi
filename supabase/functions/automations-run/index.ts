@@ -50,6 +50,7 @@ import { resendFetch } from "../_shared/resend.ts";
 import { emailProSouhlas, jeCasPripominky, nastaveniPripominek, patickaOdhlaseni, type NastaveniPripominek } from "../_shared/pripominky.ts";
 import { zamceniServisu } from "../_shared/pristup.ts";
 import { zapisChybu } from "../_shared/chyby.ts";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -1619,7 +1620,7 @@ async function handleImmediate(req: Request, svc: SupabaseClient, body: Record<s
   const token = authHeader.replace(/^Bearer\s+/i, "").trim();
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+  const anonKey = verejnyKlic()!;
   const userClient = createClient(supabaseUrl, anonKey, {
     global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false },
@@ -1698,7 +1699,7 @@ serve(async (req) => {
 
   try {
     const body = ((await req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
-    const svc = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+    const svc = createClient(Deno.env.get("SUPABASE_URL")!, tajnyKlic()!, {
       auth: { persistSession: false },
     });
 
@@ -1706,7 +1707,7 @@ serve(async (req) => {
     return await handleImmediate(req, svc, body);
   } catch (e) {
     await zapisChybu(
-      createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!),
+      createClient(Deno.env.get("SUPABASE_URL")!, tajnyKlic()!),
       "automations-run", "vyjimka", "Neočekávaná chyba automatizací.",
       { detail: { kod: e instanceof Error ? e.name : undefined } },
     );

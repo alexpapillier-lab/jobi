@@ -25,7 +25,7 @@ export default defineConfig({
   },
   webServer: {
     command:
-      `VITE_SUPABASE_URL=http://jobi-mock.test VITE_SUPABASE_ANON_KEY=mock-anon ` +
+      `VITE_SUPABASE_URL=http://jobi-mock.test VITE_SUPABASE_PUBLISHABLE_KEY=mock-anon VITE_SUPABASE_ANON_KEY=mock-anon ` +
       `npx vite build --config vite.config.web.ts --outDir dist-web-mock --emptyOutDir --logLevel error${process.env.VYKON_PROFIL === "1" ? " --minify false" : ""} && ` +
       `python3 -m http.server ${PORT} --bind 127.0.0.1 --directory dist-web-mock`,
     url: `http://127.0.0.1:${PORT}`,

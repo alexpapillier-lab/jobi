@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { zkontrolujWebhook } from "../_shared/webhook.ts";
 import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 /**
  * Ping na webhook servisu po změně veřejného ceníku nebo skladu.
@@ -64,7 +65,7 @@ serve(async (req) => {
   if (!hlavicka) return json({ error: "Chybí přihlášení" }, 401);
 
   const url = Deno.env.get("SUPABASE_URL")!;
-  const uzivatel = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
+  const uzivatel = createClient(url, verejnyKlic()!, {
     global: { headers: { Authorization: hlavicka } },
   });
   const { data: kdo } = await uzivatel.auth.getUser();
@@ -74,7 +75,7 @@ serve(async (req) => {
   const serviceId = typeof telo?.serviceId === "string" ? telo.serviceId : "";
   if (!serviceId) return json({ error: "Chybí serviceId" }, 400);
 
-  const svc = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const svc = createClient(url, tajnyKlic()!);
 
   const { data: clenstvi } = await svc
     .from("service_memberships")

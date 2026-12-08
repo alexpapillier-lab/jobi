@@ -99,7 +99,7 @@ export function OnlineGate({ children }: OnlineGateProps) {
       if (!everOnlineRef.current) setDalsiPokusV(Date.now() + dalsiPokusZaMs(failStreakRef.current));
     };
     if (!supabaseUrl || !supabaseAnonKey) {
-      setError("Supabase není nakonfigurován. Zkontrolujte VITE_SUPABASE_URL a VITE_SUPABASE_ANON_KEY v .env souboru.");
+      setError("Supabase není nakonfigurován. Zkontrolujte VITE_SUPABASE_URL a VITE_SUPABASE_PUBLISHABLE_KEY v .env souboru.");
       setIsOnline(false);
       setIsChecking(false);
       return;

@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { novyToken, otisk, nahled, ocistiRozsahy, modulProRozsah, NAZEV_MODULU } from "../_shared/tokeny.ts";
 import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 /**
  * Správa tokenů pro zápis přes veřejné API.
@@ -40,7 +41,7 @@ serve(async (req) => {
   if (!hlavicka) return json({ error: "Chybí přihlášení" }, 401);
 
   const url = Deno.env.get("SUPABASE_URL")!;
-  const uzivatel = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
+  const uzivatel = createClient(url, verejnyKlic()!, {
     global: { headers: { Authorization: hlavicka } },
   });
   const { data: kdo, error: chybaUzivatele } = await uzivatel.auth.getUser();
@@ -51,7 +52,7 @@ serve(async (req) => {
   const action = typeof telo?.action === "string" ? telo.action : "list";
   if (!serviceId) return json({ error: "Chybí serviceId" }, 400);
 
-  const svc = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const svc = createClient(url, tajnyKlic()!);
 
   // Oprávnění se ověřuje tady, ne přes RLS – funkce jede pod service_role,
   // takže by ji RLS stejně pustila všude.

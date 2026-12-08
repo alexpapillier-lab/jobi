@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { modulProRozsah, NAZEV_MODULU, otisk, PREFIX, type Rozsah } from "../_shared/tokeny.ts";
 import { zmenyProduktu, zmenyOprav, zmenyKatalogu, otiskTela, type DruhKatalogu } from "../_shared/zapis.ts";
 import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
+import { tajnyKlic } from "../_shared/klice.ts";
 
 /**
  * Zápis přes veřejné API. Na rozdíl od čtení vyžaduje token.
@@ -58,7 +59,7 @@ serve(async (req) => {
 
   const svc = createClient(
     Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    tajnyKlic()!,
   );
 
   // Hledá se podle otisku, samotný token v databázi není.

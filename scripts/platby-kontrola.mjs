@@ -440,11 +440,11 @@ if (!OFFLINE && sk.je && sk.platny) {
     neover(`Ceny se nepodařilo načíst ze Stripe: ${e.message}`);
     cenyVyrizeno = true;
   }
-} else if (!OFFLINE && supabaseUrl && env.VITE_SUPABASE_ANON_KEY) {
+} else if (!OFFLINE && supabaseUrl && (env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY)) {
   // Bez klíče se ceník dá přečíst přes nasazenou funkci: ta klíč má a vrací
   // jen částky, ne tajemství. Chybějící cena se pozná podle `amount: null`.
   try {
-    const v = await cenikZFunkce(supabaseUrl, env.VITE_SUPABASE_ANON_KEY);
+    const v = await cenikZFunkce(supabaseUrl, (env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY));
     if (v.chybiKlic) {
       nadpis("2. Ceny ve Stripe");
       chyba("Nasazená funkce billing-prices hlásí, že nemá STRIPE_SECRET_KEY. Ceny se zkontrolovat nedají a aplikace platby nenabídne.");

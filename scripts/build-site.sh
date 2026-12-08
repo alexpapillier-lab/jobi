@@ -30,6 +30,20 @@ cp -R web/. "$OUT"/
 # README do nasazení nepatří
 rm -f "$OUT/README.md"
 
+# Stavová stránka volá Supabase REST s veřejným (publishable) klíčem. V repu
+# je jen zástupný text, hodnota přijde z prostředí buildu (Cloudflare Pages:
+# VITE_SUPABASE_PUBLISHABLE_KEY, záložně starý VITE_SUPABASE_ANON_KEY).
+VEREJNY_KLIC="${VITE_SUPABASE_PUBLISHABLE_KEY:-${VITE_SUPABASE_ANON_KEY:-}}"
+if [ -n "$VEREJNY_KLIC" ]; then
+  if ! printf '%s' "$VEREJNY_KLIC" | grep -Eq '^[A-Za-z0-9_.-]+$'; then
+    echo "Veřejný klíč Supabase má nečekané znaky – stavová stránka ho nedostane." >&2
+  else
+    sed -i.bak "s|%%SUPABASE_PUBLISHABLE_KEY%%|$VEREJNY_KLIC|" "$OUT/status.html" && rm -f "$OUT/status.html.bak"
+  fi
+else
+  echo "Upozornění: bez VITE_SUPABASE_PUBLISHABLE_KEY stavová stránka volá REST bez klíče." >&2
+fi
+
 echo "==> Aplikace -> /$APP_PATH/"
 JOBI_WEB_BASE="/$APP_PATH/" npm run build:web
 mkdir -p "$OUT/$APP_PATH"
