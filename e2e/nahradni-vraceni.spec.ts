@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { prihlasSe, testovaciJmeno, zalozZakazku, zavriDetail } from "./pomocnici";
+import { prihlasSe, testovaciJmeno, vidZakazku, zalozZakazku, zavriDetail } from "./pomocnici";
 
 /**
  * Nastavení → Zakázky → Náhradní zařízení → „Při vydání zakázky označit
@@ -48,7 +48,7 @@ async function nastavVraceniPriVydani(page: Page, zapnuto: boolean) {
 
 /** Založí zakázku, půjčí k ní náhradní zařízení a vydá ji (Dokončeno). Detail nechá otevřený. */
 async function pujcAVydej(page: Page, zakaznik: string, nahradni: string) {
-  await zalozZakazku(page, { zakaznik, zarizeni: "Pixel 7 (E2E vrácení)", nechatOtevrene: true });
+  const kod = await zalozZakazku(page, { zakaznik, zarizeni: "Pixel 7 (E2E vrácení)", nechatOtevrene: true });
   const karta = page.locator("#detail-zapujcka");
   await karta.getByRole("button", { name: "Půjčit náhradní zařízení" }).click({ timeout: 20_000 });
   await karta.getByPlaceholder("např. iPhone SE 2020, černý").fill(nahradni);
@@ -67,15 +67,26 @@ async function pujcAVydej(page: Page, zakaznik: string, nahradni: string) {
   await hlavicka.getByRole("button", { name: /Přijato/ }).first().click({ timeout: 30_000 });
   await page.getByRole("button", { name: "Dokončeno", exact: true }).first().click();
   await expect(hlavicka.getByRole("button", { name: /Dokončeno/ }).first()).toBeVisible({ timeout: 20_000 });
-  return karta;
+  return { karta, kod };
 }
 
-/** Po obnovení stránky znovu otevře detail zakázky a vrátí kartu zápůjčky. */
-async function kartaPoObnoveni(page: Page, zakaznik: string) {
+/** Zavře detail a vrátí seznam na výchozí filtr „Aktivní“, ať ho další testy najdou jako obvykle. */
+async function zpetNaAktivni(page: Page) {
+  await zavriDetail(page);
+  await page.getByRole("button", { name: /^Aktivní/ }).click();
+}
+
+/**
+ * Po obnovení stránky znovu otevře detail zakázky a vrátí kartu zápůjčky.
+ * Vydaná zakázka je v koncovém stavu – výchozí filtr „Aktivní“ ji neukáže,
+ * proto se hledá pod „Dokončené“ (zpět přepne zpetNaAktivni).
+ */
+async function kartaPoObnoveni(page: Page, kod: string) {
   await zavriDetail(page);
   await page.reload();
   await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeVisible({ timeout: 45_000 });
-  await page.getByText(zakaznik).first().click();
+  await page.getByRole("button", { name: /^Dokončené/ }).click();
+  await vidZakazku(page, kod).first().click({ timeout: 30_000 });
   const karta = page.locator("#detail-zapujcka");
   await expect(karta).toBeVisible({ timeout: 20_000 });
   return karta;
@@ -88,18 +99,19 @@ test("zapnuté nastavení: po vydání zakázky je náhradní zařízení vráce
   const nahradni = "Náhradní vrácení zap (E2E)";
   try {
     await nastavVraceniPriVydani(page, true);
-    const karta = await pujcAVydej(page, zakaznik, nahradni);
+    const { karta, kod } = await pujcAVydej(page, zakaznik, nahradni);
     // Detail ukáže vrácení hned po přepnutí, bez obnovení: štítek „Vráceno“,
     // datum vrácení a tlačítko „Vráceno“ (ruční vrácení) zmizí.
     await expect(karta.getByText("U zákazníka", { exact: true })).toHaveCount(0, { timeout: 20_000 });
     await expect(karta).toContainText(VRACENO_DNE);
     await expect(karta.getByRole("button", { name: "Vráceno", exact: true })).toHaveCount(0);
     // A je to v databázi: drží i po obnovení stránky.
-    const poObnoveni = await kartaPoObnoveni(page, zakaznik);
+    const poObnoveni = await kartaPoObnoveni(page, kod);
     await expect(poObnoveni).toContainText(nahradni);
     await expect(poObnoveni).toContainText(VRACENO_DNE, { timeout: 20_000 });
     await expect(poObnoveni.getByText("U zákazníka", { exact: true })).toHaveCount(0);
   } finally {
+    await zpetNaAktivni(page).catch(() => undefined);
     await nastavVraceniPriVydani(page, false).catch(() => undefined);
   }
 });
@@ -110,13 +122,17 @@ test("vypnuté nastavení (výchozí): po vydání zůstane náhradní zařízen
   const zakaznik = testovaciJmeno("E2E vrácení vyp");
   const nahradni = "Náhradní vrácení vyp (E2E)";
   await nastavVraceniPriVydani(page, false);
-  const karta = await pujcAVydej(page, zakaznik, nahradni);
+  const { karta, kod } = await pujcAVydej(page, zakaznik, nahradni);
   await page.waitForTimeout(1500);
   await expect(karta.getByText("U zákazníka", { exact: true })).toBeVisible();
-  const poObnoveni = await kartaPoObnoveni(page, zakaznik);
-  await expect(poObnoveni).toContainText(nahradni);
-  await expect(poObnoveni.getByText("U zákazníka", { exact: true })).toBeVisible({ timeout: 20_000 });
-  await expect(poObnoveni).not.toContainText(VRACENO_DNE);
-  // Ruční vrácení je dál k dispozici.
-  await expect(poObnoveni.getByRole("button", { name: "Vráceno", exact: true })).toBeVisible();
+  try {
+    const poObnoveni = await kartaPoObnoveni(page, kod);
+    await expect(poObnoveni).toContainText(nahradni);
+    await expect(poObnoveni.getByText("U zákazníka", { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(poObnoveni).not.toContainText(VRACENO_DNE);
+    // Ruční vrácení je dál k dispozici.
+    await expect(poObnoveni.getByRole("button", { name: "Vráceno", exact: true })).toBeVisible();
+  } finally {
+    await zpetNaAktivni(page).catch(() => undefined);
+  }
 });
