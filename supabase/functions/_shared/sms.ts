@@ -474,6 +474,38 @@ export async function spoctiZakladSms(
 // deno-lint-ignore no-explicit-any
 export type SmsRpc = { rpc: (...args: any[]) => any };
 
+/**
+ * Předvolby, na které smí jít SMS (bezpečnostní audit 8. 12. 2026, nález S7).
+ * Dřív šla SMS na jakékoli mezinárodní číslo – i do drahých destinací, které
+ * se zneužívají k „SMS pumping“. Výchozí jsou Česko a Slovensko; jiné země
+ * zapne majitel aplikace v nastavení (limity_prijemcu, sms_predvolby_servis).
+ */
+export const VYCHOZI_PREDVOLBY = ["+420", "+421"] as const;
+
+export function povolenaPredvolba(cisloE164: string, predvolby: readonly string[]): boolean {
+  if (!/^\+[1-9][0-9]{6,14}$/.test(cisloE164)) return false;
+  return predvolby.some((p) => /^\+[1-9][0-9]{0,3}$/.test(p) && cisloE164.startsWith(p));
+}
+
+/** Povolené předvolby servisu. Když se nedají načíst, platí výchozí (CZ, SK) – nikdy „všechno“. */
+export async function predvolbySms(svc: SmsRpc, serviceId: string): Promise<readonly string[]> {
+  try {
+    const { data, error } = await svc.rpc("sms_predvolby", { p_service_id: serviceId });
+    if (error || !Array.isArray(data) || data.length === 0) {
+      if (error) console.error("[sms] předvolby se nepodařilo načíst, platí výchozí:", String(error.message ?? error));
+      return VYCHOZI_PREDVOLBY;
+    }
+    return (data as unknown[]).filter((p): p is string => typeof p === "string");
+  } catch (e) {
+    console.error("[sms] předvolby se nepodařilo načíst, platí výchozí:", e);
+    return VYCHOZI_PREDVOLBY;
+  }
+}
+
+export function hlaskaPredvolby(predvolby: readonly string[]): string {
+  return `SMS lze posílat jen na čísla s předvolbou ${predvolby.join(", ")}. Jiné země zapne na požádání podpora jobi.`;
+}
+
 export type Rezervace =
   | { vysledek: "rezervovano"; id: string; spotrebovano?: number; limit?: number | null }
   | { vysledek: "uz_odeslano"; id: string; twilio_sid?: string | null }
