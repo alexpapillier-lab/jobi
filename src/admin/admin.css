@@ -682,3 +682,13 @@ html[data-theme*="dark"] .ow, html[data-theme="synthwave"] .ow { --ow-inv-check:
   .ow-kpis:not([data-sest]):not(.ow-kpis-5) .ow-kpi:nth-child(3) { border-left: 0; }
   .ow-kpis:not([data-sest]):not(.ow-kpis-5) .ow-kpi:nth-child(n+3) { border-top: 1px solid var(--ow-line-soft); }
 }
+
+/* Podstránky sekce na telefonu (PodnavigaceSekce): segmentový přepínač nad obsahem,
+   odlišený od záložek pohledů obrazovky (podtržené .ow-tabs). */
+.ow-podnav { gap: 3px; margin: 0 0 14px; padding: 3px; border: 1px solid var(--ow-line); border-radius: 11px; background: var(--ow-surface); overflow-x: auto; scrollbar-width: none; }
+.ow-podnav::-webkit-scrollbar { display: none; }
+.ow-podnav a { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 10px; border-radius: 8px; color: var(--ow-dim); font-size: 13px; font-weight: 550; white-space: nowrap; }
+.ow-podnav a[aria-current="page"] { background: var(--ow-active); color: var(--text); box-shadow: inset 0 0 0 1px var(--ow-line); }
+.ow-podnav[data-posun] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); padding-right: 24px; }
+/* Štítek testovacího servisu (režim Testovací) v seznamech. */
+.ow-stitek-test { margin-left: 6px; height: 18px; padding: 0 6px; font-size: 11px; letter-spacing: 0.02em; vertical-align: 1px; }

@@ -32,7 +32,7 @@ import {
 } from "./model";
 import {
   nastavitVyplaceno, pocitatVse, poslatSouhrn, prepnoutVyrazeni, pridatRucni, pripsatMesicni, rozhodnout, servisySProvizemi, smazatRucni,
-  useProvize, vyuctovat, zrusitVyuctovani, type Vysledek,
+  testovaciServisy, useProvize, vyuctovat, zrusitVyuctovani, type Vysledek,
 } from "./data";
 
 const ZOBRAZENI = [{ id: "kroky", nazev: "Výpočet → vyúčtování → přijato" }, { id: "puvodni", nazev: "Původní panel" }] as const;
@@ -71,6 +71,7 @@ function Kroky({ cesta, data, servisy }: { cesta: Cesta; data: AdminData; servis
   const fin = useFinance(data, posunMesic(tento, -24));
   const nazvy = useMemo(() => new Map([...data.platby.map((p) => [p.serviceId, p.nazev] as const), ...servisy.map((s) => [s.service_id, s.service_name] as const)]), [data.platby, servisy]);
   const interni = useMemo(() => (fin.data ? interniServisy(fin.data, data) : new Set<string>()), [fin.data, data]);
+  const testovaci = useMemo(() => testovaciServisy(data), [data]);
 
   // Servisy s provizemi: z nastavení provizí (v ukázce z ukázkových vyúčtování).
   const demoServisy = useMemo(() => [...new Set((ek.data?.vyuctovani ?? []).map((v) => v.serviceId))], [ek.data]);
@@ -104,7 +105,7 @@ function Kroky({ cesta, data, servisy }: { cesta: Cesta; data: AdminData; servis
         <div className="ow-chips" role="group" aria-label="Servis">
           {!sProvizemi ? <Skelet sirka={200} /> : sProvizemi.map((x) => (
             <button key={x.serviceId} type="button" className="ow-chip" aria-pressed={x.serviceId === vybrany} onClick={() => { setZprava(null); nastavParametry(cesta, { s: x.serviceId, f: null, q: null, v: null }); }}>
-              {nazvy.get(x.serviceId) ?? "Servis"}{!x.zapnuto && <small>vypnuto</small>}{interni.has(x.serviceId) && <small>interní</small>}
+              {nazvy.get(x.serviceId) ?? "Servis"}{!x.zapnuto && <small>vypnuto</small>}{testovaci.has(x.serviceId) ? <small>test</small> : interni.has(x.serviceId) && <small>interní</small>}
             </button>
           ))}
         </div>

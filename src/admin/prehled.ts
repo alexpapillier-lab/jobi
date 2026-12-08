@@ -182,11 +182,11 @@ export function sestavSouhrny(z: Zdroje, ted: Date): SouhrnServisu[] {
 
 // ── Pohledy na seznam servisů ───────────────────────────────────────────────
 
-export const POHLEDY = ["zakaznici", "pozornost", "platici", "zkusebni", "dluzici", "neaktivni", "interni", "vypnute", "vse"] as const;
+export const POHLEDY = ["zakaznici", "pozornost", "platici", "zkusebni", "dluzici", "neaktivni", "testovaci", "interni", "vypnute", "vse"] as const;
 export type Pohled = (typeof POHLEDY)[number];
 export const NAZEV_POHLEDU: Record<Pohled, string> = {
   zakaznici: "Zákazníci", pozornost: "K pozornosti", platici: "Platící", zkusebni: "Zkušební", dluzici: "Dluží", neaktivni: "Bez aktivity",
-  interni: "Interní a testovací", vypnute: "Vypnuté", vse: "Vše",
+  testovaci: "Testovací", interni: "Interní a testovací", vypnute: "Vypnuté", vse: "Vše",
 };
 
 export function odpovidaPohledu(s: SouhrnServisu, p: Pohled): boolean {
@@ -199,6 +199,7 @@ export function odpovidaPohledu(s: SouhrnServisu, p: Pohled): boolean {
     case "zkusebni": return s.obchod === "zkusebni";
     case "dluzici": return s.obchodni && (s.platba === "po_splatnosti" || s.platba === "splatne");
     case "neaktivni": return s.obchodni && (s.aktivita === "neaktivni" || s.aktivita === "klesa");
+    case "testovaci": return s.obchod === "testovaci";
     case "interni": return s.obchod === "interni" || s.obchod === "testovaci";
     case "vypnute": return s.obchod === "vypnuty";
   }
