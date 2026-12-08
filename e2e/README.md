@@ -50,6 +50,28 @@ si v každém běhu postaví vlastní stack v Dockeru:
 Job nemá žádné produkční secrets. Každý běh má vlastní databázi, takže si
 běhy nepřekážejí a data po sobě nemusí uklízet – po běhu runner zmizí i s ní.
 
+### Souběžné části
+
+Sada jede ve **4 souběžných částech** (joby „E2E část i/4“), každá na vlastním
+runneru s vlastním lokálním Supabase. Výsledek hlásí souhrnný job pod
+původním názvem **„Hlavní cesty v prohlížeči“** – projde, jen když prošly
+všechny části. Záznamy ze spadlých testů jsou v artefaktech
+`playwright-vysledky-cast-<i>`.
+
+Soubory rozděluje `e2e/shardy.mjs` podle naměřené délky v
+`e2e/shardy-vahy.json` (sekundy na soubor), ne `--shard=i/N`: Playwright
+dělí podle počtu testů a části pak vycházely 2 / 7 / 11 / 11 min. Soubor se
+nikdy nedělí (úklidové testy a `serial` bloky spoléhají na pořadí v něm) a
+uvnitř části jedou soubory abecedně. Nový soubor bez váhy dostane medián;
+váhy stačí občas obnovit z časů v logu běhu. Přehled rozdělení:
+
+```bash
+node e2e/shardy.mjs --prehled 4
+```
+
+Testy nesmí počítat s daty z **jiného** souboru – ten může jet v jiné části
+s jinou databází.
+
 Do 12/2026 sada jezdila proti ostrému Supabase ve vlastním servisu. Plný
 běh (~200 testů, ~50 min) ale zatěžoval produkci natolik, že skuteční
 uživatelé dostávali 503 a „Kontrola připojení k cloudu…“ a testy samy
@@ -180,7 +202,7 @@ V produkčním testovacím servisu jezdí i **syntetický hlídač** (`scripts/h
 úloha `jobi-uklid-hlidace` je odtud po dvou dnech maže. Kdyby test počítal
 zakázky v seznamu, musí s ním počítat – živá zakázka hlídače v seznamu
 existuje jen pár sekund, ale právě v tu chvíli může běžet i test.
-Podrobnosti: `docs/HLIDAC_PROVOZU.md`.
+Podrobnosti: `jobi-interni:docs/HLIDAC_PROVOZU.md`.
 
 ## Na co si dát pozor
 

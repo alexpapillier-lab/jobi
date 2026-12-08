@@ -116,6 +116,11 @@ test("detail náhradního zařízení: půjčené se odkazem na zakázku, po vr�
     await detail.getByRole("button", { name: "Zavřít" }).click();
   } finally {
     // 6) Úklid: zařízení ze seznamu servisu pryč (zakázka zůstane jako ostatní testovací).
+    // Po pádu uprostřed může zůstat otevřený detail zařízení nebo zakázky – nejdřív pryč s ním.
+    if (await page.getByTestId("nahradni-detail").isVisible().catch(() => false)) {
+      await page.getByTestId("nahradni-detail").getByRole("button", { name: "Zavřít" }).click().catch(() => {});
+    }
+    if (await page.locator("#detail-zapujcka").isVisible().catch(() => false)) await zavriDetail(page).catch(() => {});
     if (!(await page.getByLabel("Nové zařízení").isVisible().catch(() => false))) await otevriSekci(page);
     await smazTestovaciZarizeni(page);
   }

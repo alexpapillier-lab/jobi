@@ -1,6 +1,6 @@
 name: Nasazení migrací na produkci
 
-# Migrace databáze na ostrý projekt jen přes schválený běh (docs/NASAZENI_A_ROLLBACK.md).
+# Migrace databáze na ostrý projekt jen přes schválený běh (jobi-interni:docs/NASAZENI_A_ROLLBACK.md).
 #
 # 1. Run workflow (jen z main) → job čeká v prostředí „produkce“ na schválení
 #    majitelem (Review deployments → Approve). Secrets prostředí vidí až

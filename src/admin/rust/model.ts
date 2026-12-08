@@ -2,7 +2,7 @@
  * Růst a produktová analytika Owneru (etapa 7, body 19–25) – čisté funkce bez
  * Reactu a sítě, testy v rust.test.ts.
  *
- * Zásady (docs/owner2/proud-D.md):
+ * Zásady (jobi-interni:docs/owner2/proud-D.md):
  *  - Žádné skóre bez historie. Zdraví = sada vysvětlitelných signálů, každý
  *    s pravidlem a důvodem s čísly; bez signálu nikdy „rizikový“.
  *  - Aktivita se srovnává jen s vlastní historií servisu; noví zákazníci,

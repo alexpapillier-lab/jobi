@@ -108,7 +108,11 @@ export function NahradniZarizeniDetail({
   const kodZakazky = (z: ZapujckaZarizeni) => (
     <button
       type="button"
-      onClick={() => otevriZakazku(z.ticketId)}
+      onClick={() => {
+        // Detail je v portálu nad celou aplikací – v Zakázkách by zůstal ležet přes detail zakázky.
+        onClose();
+        otevriZakazku(z.ticketId);
+      }}
       style={{ background: "none", border: "none", padding: 0, color: "var(--accent)", fontWeight: 700, cursor: "pointer", font: "inherit", textDecoration: "underline" }}
     >
       {z.code ?? "zakázka"}

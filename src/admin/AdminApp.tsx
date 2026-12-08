@@ -26,7 +26,7 @@ import { OblibeneVNavigaci } from "./crm/Oblibene";
 
 // Těžké obrazovky se načítají až při otevření (vlastní chunky): detail servisu,
 // peníze (s původními panely ze src/pages/Settings), Provoz a Růst. Pro Přehled,
-// seznam servisů ani ⌘K nejsou potřeba (docs/OWNER_2_VYKON.md). Po vykreslení
+// seznam servisů ani ⌘K nejsou potřeba (jobi-interni:docs/OWNER_2_VYKON.md). Po vykreslení
 // Přehledu se v klidu stáhnou na pozadí, takže první otevření na síť nečeká.
 const LINE = {
   Ekonomika: () => import("./obrazovky/Ekonomika"),

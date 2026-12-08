@@ -211,7 +211,7 @@ export function zapujckaPoVydani(
   if (!o.zapnuto || !o.vydano || !zapujcka || typeof zapujcka !== "object") return zapujcka;
   if (typeof zapujcka.vraceno === "string" && zapujcka.vraceno.trim()) return zapujcka;
   const out: ZapujckaData = { ...zapujcka, vraceno: o.datum };
-  // Kdo převzal zpět = kdo zakázku vydal (migrace 20261228094000).
+  // Kdo převzal zpět = kdo zakázku vydal (migrace 20261229130000).
   if (o.aktor?.id) {
     delete out.prevzalJmeno;
     out.prevzal = o.aktor.id;

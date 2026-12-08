@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { otiskKlienta } from "../_shared/limity.ts";
 import { mailServisuHtml, mailZakaznikoviHtml, predmetServisu, predmetZakaznikovi, type RezervaceMail } from "../_shared/bookingMail.ts";
-import { resendFetch } from "../_shared/resend.ts";
+import { resendFetch, type PojistkaKlient } from "../_shared/resend.ts";
 import { zamceniServisu } from "../_shared/pristup.ts";
 
 /**
@@ -113,7 +113,7 @@ async function pocet(svc: ReturnType<typeof createClient>, kanal: string, klic: 
  * nesmí zákazníkovi vrátit „Rezervaci se nepodařilo uložit“, když uložená je.
  * Šablona i escapování jsou v _shared/bookingMail.ts, ať se dají otestovat.
  */
-async function oznamServisu(servis: Servis, r: RezervaceMail) {
+async function oznamServisu(svc: PojistkaKlient, servis: Servis, r: RezervaceMail) {
   const key = Deno.env.get("RESEND_API_KEY")?.trim();
   if (!key || !servis.email) return;
   const from = Deno.env.get("RESEND_FROM_EMAIL")?.trim() || "Jobi <onboarding@resend.dev>";
@@ -122,7 +122,7 @@ async function oznamServisu(servis: Servis, r: RezervaceMail) {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({ from, to: [servis.email], subject: predmetServisu(r), html: mailServisuHtml(r) }),
-    });
+    }, { svc, serviceId: servis.id, druh: "rezervace" });
     if (!odp.ok) console.warn("[public-booking] e-mail servisu odmítnut", odp.status, await odp.text().catch(() => ""));
   } catch (e) {
     console.warn("[public-booking] e-mail servisu se neposlal", e);
@@ -130,7 +130,7 @@ async function oznamServisu(servis: Servis, r: RezervaceMail) {
 }
 
 /** Potvrzení zákazníkovi – ať ví, že rezervace dorazila, a má kontakt na servis. Taky nesmí vyhodit výjimku. */
-async function potvrdZakaznikovi(servis: Servis, r: RezervaceMail) {
+async function potvrdZakaznikovi(svc: PojistkaKlient, servis: Servis, r: RezervaceMail) {
   const key = Deno.env.get("RESEND_API_KEY")?.trim();
   if (!key || !r.customer_email) return;
   const from = Deno.env.get("RESEND_FROM_EMAIL")?.trim() || "Jobi <onboarding@resend.dev>";
@@ -145,7 +145,7 @@ async function potvrdZakaznikovi(servis: Servis, r: RezervaceMail) {
         subject: predmetZakaznikovi(servis),
         html: mailZakaznikoviHtml(servis, r),
       }),
-    });
+    }, { svc, serviceId: servis.id, druh: "rezervace" });
     if (!odp.ok) console.warn("[public-booking] potvrzení zákazníkovi odmítnuto", odp.status, await odp.text().catch(() => ""));
   } catch (e) {
     console.warn("[public-booking] potvrzení zákazníkovi se neposlalo", e);
@@ -593,6 +593,6 @@ serve(async (req) => {
     console.error("[public-booking] insert", error);
     return json({ error: "Rezervaci se nepodařilo uložit" }, 500);
   }
-  await Promise.all([oznamServisu(servis, radek), potvrdZakaznikovi(servis, radek)]);
+  await Promise.all([oznamServisu(svc, servis, radek), potvrdZakaznikovi(svc, servis, radek)]);
   return json({ ok: true }, 201);
 });

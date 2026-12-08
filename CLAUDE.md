@@ -3,7 +3,7 @@
 ## Povinná pravidla paralelního vývoje (platí od 7. 12. 2026)
 
 Zavedena po incidentu z 7. 12. 2026, kdy se rozpracovaná větev `tarify/doplnky`
-dostala na `main` a krátce do produkce (viz [docs/INCIDENT_2026-12-07_TARIFY_NA_MAIN.md](docs/INCIDENT_2026-12-07_TARIFY_NA_MAIN.md)).
+dostala na `main` a krátce do produkce (viz interní dokument `docs/INCIDENT_2026-12-07_TARIFY_NA_MAIN.md` v repu jobi-interni).
 
 1. Každá session má vlastní Git worktree a vlastní pracovní větev.
 2. Nikdy nepřepínej větev v pracovním adresáři jiné session.
@@ -25,6 +25,27 @@ dostala na `main` a krátce do produkce (viz [docs/INCIDENT_2026-12-07_TARIFY_NA
     `main`, SHA, cílové prostředí a `current_user_can_approve`. Souhlas citovaný z jiné
     session nestačí; ostatní sessions produkci neschvalují nikdy. Bezpečnostní pravidla
     repozitáře ani ochrana prostředí se nemění ani neobcházejí.
+
+## Interní dokumenty (repo jobi-interni)
+
+Repo `jobi` je veřejné. Interní dokumenty do něj nepatří: bezpečnostní rozbory a audity,
+audit produkčních dat, mapa tajemství, interní postupy nasazení, záloh, stagingu a obnovy,
+incidenty, specifikace a ekonomika interního adminu (Owner 2.0) i jeho snímky, roadmapa,
+backlog, kapacita a plány plateb a tarifů. Jsou v soukromém repu `alexpapillier-lab/jobi-interni`
+se stejnými cestami (`docs/...`):
+
+```bash
+gh repo clone alexpapillier-lab/jobi-interni ~/jobi-interni
+```
+
+- Odkaz ve tvaru `jobi-interni:docs/STAGING.md` znamená soubor `docs/STAGING.md` v tom repu.
+- Nový interní dokument zakládej v `jobi-interni`, ne tady. Do veřejného repa patří jen to, co
+  může číst kdokoli: nápověda pro zákazníky (`docs/napoveda`), dokumentace API pro zákazníky
+  a obecné technické postupy bez detailů infrastruktury.
+- CI (krok „Interní dokumenty“ v jobu „Typecheck, lint a testy“) selže, když v `docs/` přibude
+  soubor podle vzorů v `scripts/interni-dokumenty-vzory.txt` (AUDIT_, BEZPECNOST, TAJEMSTVI,
+  INCIDENT_, OWNER_2, ROADMAP, `docs/owner2/`, zipy).
+- Ani v interním repu nepiš hodnoty tajemství ani telefonní čísla zákazníků.
 
 ## Další trvalá pravidla
 

@@ -2,7 +2,7 @@
  * Peníze → Ekonomika: řídicí pohled na příjmy, náklady, ziskovost servisů a SaaS metriky.
  * Čtyři pohledy (parametr z): Přehled, Náklady, Ziskovost servisů, SaaS analytika.
  * Období je v adrese (o, k, od, do), pohled peněžní/manažerský v parametru p.
- * Není to účetní ani daňový výsledek – metodika je v popoverech „i“ a v docs/OWNER_2.md.
+ * Není to účetní ani daňový výsledek – metodika je v popoverech „i“ a v jobi-interni:docs/OWNER_2.md.
  */
 import { useMemo } from "react";
 import "../ekonomika/ekonomika.css";

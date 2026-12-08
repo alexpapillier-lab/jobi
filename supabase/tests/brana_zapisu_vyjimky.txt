@@ -6,7 +6,7 @@
 # pozastavený člen). Hlídají to:
 #   - src/lib/branaZapisu.test.ts (CI, statická kontrola migrací),
 #   - scripts/test-migrace-na-cisto.sh (databáze postavená od nuly),
-#   - kontrolní dotaz v docs/MIGRATIONS_SAFETY.md (ostrá databáze).
+#   - kontrolní dotaz v jobi-interni:docs/MIGRATIONS_SAFETY.md (ostrá databáze).
 #
 # Výjimka patří jen tabulce, do které přihlášený uživatel servisu nezapisuje
 # (píše ji server, majitel aplikace nebo je čistě technická). Jeden řádek =
@@ -59,3 +59,7 @@ feature_skupiny_servisu     # cílení feature flags – jen majitel aplikace (R
 feature_flagy_vybrane       # vybrané servisy feature flagů – jen majitel aplikace (RPC owner_flag_uloz)
 feedback_zdroje             # Feedback Center (Owner) – jen majitel aplikace přes RPC; service_id = kdo požádal, ne data servisu
 oznameni_prijemci           # příjemci oznámení Jobi – zapisuje jen zveřejňovací RPC majitele aplikace
+pojistky_servis             # výjimky stropů SMS/e-mailů – jen majitel aplikace (RPC owner_pojistka_servis)
+pojistky_udalosti           # log zastavených odeslání – zapisuje jen sms_rezervuj/email_rezervuj (service_role)
+email_odeslane              # počítadlo e-mailů – zapisuje jen email_rezervuj (service_role), i u zamčeného servisu
+bezpecnostni_audit          # bezpečnostní audit – zapisuje jen trigger, záznam se nesmí zablokovat zámkem servisu

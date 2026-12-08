@@ -5,7 +5,7 @@
 -- která umí podepsané odkazy. Kdyby se pustil dřív, fotky by v aplikaci
 -- i v portálu zmizely dřív, než je bude kdo umět zobrazit.
 --
--- Pouští se ručně v SQL editoru Supabase. Postup a kontroly: docs/BEZPECNOST_FOTKY.md
+-- Pouští se ručně v SQL editoru Supabase. Postup a kontroly: jobi-interni:docs/BEZPECNOST_FOTKY.md
 --
 --   1. nasadit edge funkce (portal-ticket, service-manage)
 --   2. vydat aplikaci a nasadit web/z/ (portál)

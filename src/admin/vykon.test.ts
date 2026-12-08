@@ -1,5 +1,5 @@
 /**
- * Výkonové opravy Owneru (bod 34, docs/OWNER_2_VYKON.md): rychlejší varianty
+ * Výkonové opravy Owneru (bod 34, jobi-interni:docs/OWNER_2_VYKON.md): rychlejší varianty
  * musí dávat přesně stejný výsledek jako původní pomalé.
  */
 import { describe, expect, it } from "vitest";

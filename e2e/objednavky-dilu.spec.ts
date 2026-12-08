@@ -95,7 +95,9 @@ test("návrh se odešle a přijme na sklad, zásoba naroste", async ({ page }) =
   await naProdukty(page);
   await page.getByLabel("Hledat produkt").first().fill(PRODUKT);
   await expect(radek(page, PRODUKT)).toBeVisible({ timeout: 20_000 });
-  expect(await pocetKusu(page)).toBe(kusuPred + prijato);
+  /* Počet se po obnovení může ještě chvíli dočítat (řádek je vidět dřív
+     než aktuální zásoba) – čeká se, ne jedno čtení (run 48049967017: 37 ≠ 38). */
+  await expect.poll(() => pocetKusu(page), { timeout: 20_000 }).toBe(kusuPred + prijato);
 });
 
 test("přijatá objednávka zůstane v historii i po přenačtení", async ({ page }) => {

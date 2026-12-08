@@ -22,7 +22,7 @@ export const ROZPOCET = {
 /**
  * Od kolika zakázek je servis „velký“. Menší servis se změří taky (rozpočty
  * platí pro každý), jen se do výsledku zapíše, že o velkém servisu nic neříká.
- * Velký servis patří na staging (docs/STAGING_NAVRH.md), ne do ostrého
+ * Velký servis patří na staging (jobi-interni:docs/STAGING_NAVRH.md), ne do ostrého
  * E2E servisu, který se denně uklízí.
  */
 export const VELKY_SERVIS = 10_000;

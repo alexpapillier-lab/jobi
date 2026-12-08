@@ -169,7 +169,7 @@ select testy.rovno((select loaner ->> 'vraceno' from public.tickets where id = '
 rollback;
 
 -- ════════════════════════════════════════════════════════════════════════
--- 6. Kdo převzal zpět (migrace 20261228094000): auth.uid() + přezdívka
+-- 6. Kdo převzal zpět (migrace 20261229130000): auth.uid() + přezdívka
 -- ════════════════════════════════════════════════════════════════════════
 begin;
 select testy.vraceni_servis(true);
