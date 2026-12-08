@@ -287,7 +287,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
           pocet={sekce.rezervace.length}
           ton="info"
           nacitam={nacitam}
-          prazdno="Na dnešek nikdo rezervaci nemá. Online rezervace zapnete v Nastavení → Zakázky → Online rezervace."
+          prazdno="Na dnešek nikdo rezervaci nemá. Online rezervace zapnete v Nastavení → Komunikace se zákazníkem → Online rezervace."
         >
           {sekce.rezervace.map((r) => {
             const plna = rezervace.find((x) => x.id === r.id);

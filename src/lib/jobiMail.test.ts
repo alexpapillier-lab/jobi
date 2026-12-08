@@ -20,7 +20,7 @@ describe("e-mail s pozvánkou do servisu", () => {
 
   it("kdo už účet má, dostane návod do Nastavení a žádné tlačítko na registraci", () => {
     const m = mailPozvanky("Servis Novák", KOD, true);
-    expect(m.html).toContain("Nastavení → Můj profil");
+    expect(m.html).toContain("Nastavení → Moje aplikace → Můj účet");
     expect(m.html).not.toContain("registrace=1");
     expect(m.text).not.toContain("registrace=1");
   });

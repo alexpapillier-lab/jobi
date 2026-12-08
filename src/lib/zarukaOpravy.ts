@@ -8,7 +8,7 @@
  *
  * Výchozí délky: spotřebitel 24 měsíců (zákonná lhůta), firma 12. Firma se
  * pozná podle IČO na zakázce – stejně jako v triggeru. Servis si obojí
- * nastaví v Nastavení → Zakázky → Reklamace, jednotlivá oprava z ceníku
+ * nastaví v Nastavení → Průběh zakázky → Reklamace a záruka, jednotlivá oprava z ceníku
  * může mít vlastní délku (repairs.warranty_months; 0 = bez záruky).
  */
 

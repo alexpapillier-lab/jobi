@@ -13,7 +13,7 @@
  *     pak pro každý servis se zapnutým a RUČNĚ potvrzeným pravidlem
  *     (anonymizace_cron_servisy) spustí anonymizaci a smaže soubory.
  *  2. `{ serviceId, potvrzeni }` s tokenem správce – ruční spuštění
- *     z Nastavení → Firma → Ochrana údajů. Tady se to pouští pod
+ *     z Nastavení → Pokročilé → Ochrana údajů. Tady se to pouští pod
  *     service_role, protože přímé RPC z aplikace má časový limit dotazu
  *     (8 s) a první běh u velkého servisu ho může přetáhnout.
  *  3. `{ serviceId, mode: "soubory" }` s tokenem správce – jen dočistit

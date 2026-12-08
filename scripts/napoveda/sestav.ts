@@ -9,7 +9,7 @@
  * z článku se nikdy nepropustí. Podporováno: odstavce, `## nadpis`,
  * `### nadpis`, odrážky `- `, **tučně**, `klávesa`, [odkaz](/cesta)
  * (jen relativní cesty, https://appjobi.com a mailto:) a zástupné značky:
- *   {{nastaveni:klic}}       → „Nastavení → Kategorie → Podsekce“ podle Settings.tsx
+ *   {{nastaveni:klic}}       → „Nastavení → Kategorie → Podsekce“ podle Settings/strukturaNastaveni.ts
  *   {{dostupnost:web|ucetni|api|sms|uzivatele|pobocky}} → věta z src/lib/cenik.ts
  *   {{od_tarifu:modul}}      → „od tarifu Business“ podle narokyTarifu
  *   {{video:id|Popisek}}     → samostatný blok: video z web/napoveda/videa/<id>.mp4/.webm/.jpg
@@ -61,7 +61,7 @@ export const KATEGORIE: Kategorie[] = [
 export const ZAKAZANA_SLOVA = ["supabase", "postgres", "rls", "edge funkc", "service_role", "twilio", "cloudflare", "bucket", "migrac", "jwt", "anon key", "root owner"];
 
 export type Zdroje = {
-  /** Obsah src/pages/Settings.tsx */
+  /** Obsah src/pages/Settings/strukturaNastaveni.ts (skupiny a stránky Nastavení) */
   settings: string;
   /** Obsah src/lib/pruvodci.ts */
   pruvodci: string;
@@ -325,7 +325,7 @@ export function sestav(z: Zdroje): Vystup {
   const pruvodciPopis = nactiPruvodceSPopisem(z.pruvodci);
   if (pruvodciPopis.size !== pruvodci.size) chyby.push(`pruvodci.ts: ${pruvodci.size - pruvodciPopis.size} průvodců bez načteného popisu`);
   const stranky = nactiStranky(z.sidebar);
-  if (nastaveni.size < 20) chyby.push(`Settings.tsx: načteno jen ${nastaveni.size} podsekcí – změnil se formát?`);
+  if (nastaveni.size < 20) chyby.push(`strukturaNastaveni.ts: načteno jen ${nastaveni.size} podsekcí – změnil se formát?`);
   if (pruvodci.size < 40) chyby.push(`pruvodci.ts: načteno jen ${pruvodci.size} průvodců – změnil se formát?`);
   if (stranky.size < 10) chyby.push(`Sidebar.tsx: načteno jen ${stranky.size} stránek – změnil se formát?`);
 
@@ -501,7 +501,7 @@ async function main() {
   const dir = path.join(koren, "docs/napoveda/clanky");
   const clanky: Record<string, string> = {};
   for (const f of fs.readdirSync(dir)) if (f.endsWith(".md")) clanky[f] = fs.readFileSync(path.join(dir, f), "utf8");
-  const v = sestav({ settings: cti("src/pages/Settings.tsx"), pruvodci: cti("src/lib/pruvodci.ts"), sidebar: cti("src/layout/Sidebar.tsx"), sablona: cti("docs/napoveda/_sablona.html"), clanky, synonyma: cti("docs/napoveda/synonyma.txt"), hledani: cti("src/lib/napovedaHledani.ts"), hledaniWeb: cti("src/lib/napovedaHledaniWeb.ts"), videa: fs.existsSync(path.join(koren, "web/napoveda/videa")) ? fs.readdirSync(path.join(koren, "web/napoveda/videa")) : [] });
+  const v = sestav({ settings: cti("src/pages/Settings/strukturaNastaveni.ts"), pruvodci: cti("src/lib/pruvodci.ts"), sidebar: cti("src/layout/Sidebar.tsx"), sablona: cti("docs/napoveda/_sablona.html"), clanky, synonyma: cti("docs/napoveda/synonyma.txt"), hledani: cti("src/lib/napovedaHledani.ts"), hledaniWeb: cti("src/lib/napovedaHledaniWeb.ts"), videa: fs.existsSync(path.join(koren, "web/napoveda/videa")) ? fs.readdirSync(path.join(koren, "web/napoveda/videa")) : [] });
   if (v.chyby.length) { console.error(v.chyby.join("\n")); process.exit(1); }
   const cil = path.join(koren, "web/napoveda");
   fs.mkdirSync(cil, { recursive: true });

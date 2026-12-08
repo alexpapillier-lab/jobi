@@ -470,7 +470,7 @@ export function Sidebar({
   const activeBranchName = branchCtx.isMulti ? (branchCtx.activeBranch?.name ?? "Všechny pobočky") : null;
   const profileSubtitle = [serviceName, activeBranchName, roleLabel].filter(Boolean).join(" · ");
   /*
-   * Založení dalšího servisu. Formulář je v Nastavení → Můj profil vedle
+   * Založení dalšího servisu. Formulář je v Nastavení → Moje aplikace → Můj účet vedle
    * přidání servisu pozvánkou; přepínač na něj jen odkáže, aby stejná věc
    * nebyla ve dvou různých dialozích.
    */

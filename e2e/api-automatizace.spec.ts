@@ -74,7 +74,7 @@ async function otevriApi(page: Page): Promise<boolean> {
   return true;
 }
 
-/** Nastavení → Komunikace → Automatizace. */
+/** Nastavení → Komunikace se zákazníkem → Automatizace. */
 async function otevriAutomatizace(page: Page): Promise<void> {
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "settings" } })));
   const hledani = page.getByPlaceholder("Hledat v nastavení…");

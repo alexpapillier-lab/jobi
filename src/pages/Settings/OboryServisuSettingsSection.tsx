@@ -16,7 +16,7 @@ import {
 import { formatCZ } from "../../components/tickets";
 
 /**
- * Nastavení → Zakázky → Obory a šablony (E3).
+ * Nastavení → Zařízení a obory → Obory a šablony (E3).
  *
  * Přidá k servisu další obor: nejdřív náhled, co přesně přibude, potom
  * uložení. Nic se nepřepíše ani nesmaže – existující stavy, typy, pole,

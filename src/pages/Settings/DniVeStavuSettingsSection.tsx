@@ -31,7 +31,7 @@ function CardHeader({ title, description, right }: { title: ReactNode; descripti
 }
 
 /**
- * Nastavení → Zakázky → Dlouho ve stavu (service_settings.config.dni_ve_stavu).
+ * Nastavení → Průběh zakázky → Dlouho ve stavu (service_settings.config.dni_ve_stavu).
  *
  * Servis vybere stavy a u každého počet dní; zakázka, která je ve vybraném
  * stavu tolik dní nebo déle, má v seznamu i v detailu štítek „V tomto stavu N dní“

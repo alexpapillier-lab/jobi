@@ -2,7 +2,7 @@
  * Kontrola aktualizací (Tauri): při startu, každých 10 minut a při návratu
  * do okna (aplikace často běží dny v pozadí; interval v uspaném okně
  * nemusí tikat, návrat do okna je proto spolehlivější spouštěč).
- * Žádný dialog – stav je v Nastavení → Aplikace → Aktualizace a v toastu,
+ * Žádný dialog – stav je v Nastavení → Moje aplikace → Aktualizace a v toastu,
  * až je verze připravená.
  */
 import { useEffect, useRef } from "react";

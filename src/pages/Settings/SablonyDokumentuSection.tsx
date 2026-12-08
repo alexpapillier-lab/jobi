@@ -1,5 +1,5 @@
 /**
- * Nastavení → Dokumenty a tisk → Šablony dokumentů (jen webová verze).
+ * Nastavení → Průběh zakázky → Šablony dokumentů (jen webová verze).
  *
  * Karta s tlačítkem, které otevře editor šablon JobiDocs přes celé okno
  * (EditorSablonWeb). Desktop má na úpravy šablon aplikaci JobiDocs

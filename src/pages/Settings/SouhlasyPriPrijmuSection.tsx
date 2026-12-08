@@ -5,7 +5,7 @@ import { loadServiceConfig, mergeServiceConfig } from "../../lib/serviceSettings
 import { KLIC_PREDVYPLNENI, KLIC_RECENZE_PREDEM, KLIC_SERVISNI_PREDEM, recenzePredemZaskrtnout, servisniPredemZaskrtnout, souhlasyPredvyplnit } from "../../lib/souhlasyPriPrijmu";
 
 /**
- * Nastavení → Zakázky → Povinná pole: souhlasy se SMS při příjmu.
+ * Nastavení → Průběh zakázky → Povinná pole a souhlasy: souhlasy se SMS při příjmu.
  *  - předem zaškrtnout servisní SMS a žádost o hodnocení (jako možnost
  *    odmítnout; marketing nikdy, viz predemZaskrtnuteDruhy),
  *  - dříve udělené souhlasy (jen zobrazení, nic nového nezapisuje).

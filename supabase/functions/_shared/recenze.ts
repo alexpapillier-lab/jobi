@@ -2,7 +2,7 @@
  * Žádost o recenzi po vydání zakázky – rozhodování bez databáze.
  *
  * Sdílí ho edge funkce `automations-run` (skutečné odeslání) a aplikace
- * (karta v Nastavení → Komunikace → Automatizace, náhled a testy přes
+ * (karta v Nastavení → Komunikace se zákazníkem → Automatizace, náhled a testy přes
  * `src/lib/recenze.ts`). Proto tu není nic z Dena ani z Reactu – jen čisté
  * funkce nad hodnotami, které si volající načte sám.
  *

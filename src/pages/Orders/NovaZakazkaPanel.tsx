@@ -491,7 +491,7 @@ export function NovaZakazkaPanel({
             {showError("customerPhone") && <div style={fieldHint}>{errors.customerPhone}</div>}
 
             {/* Souhlasy se SMS při příjmu. Výchozí stav: nic předem zaškrtnuté.
-                Nastavení → Zakázky → Povinná pole: servis si může předem
+                Nastavení → Průběh zakázky → Povinná pole a souhlasy: servis si může předem
                 zaškrtávat servisní SMS a žádost o hodnocení (marketing nikdy) a nechat
                 ukázat dříve udělené platné souhlasy jen pro čtení. Nově
                 zaškrtnuté se uloží po založení zakázky (doklad = zakázka). */}

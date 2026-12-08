@@ -14,7 +14,7 @@ import {
 } from "../../../supabase/functions/_shared/obory";
 
 /**
- * Nastavení → Zakázky → Typy zařízení a pole (E2).
+ * Nastavení → Zařízení a obory → Typy zařízení a pole (E2).
  *
  * Typ zařízení (Kolo, Pračka, Hodinky…) určuje, jaká vlastní pole se při
  * příjmu nabídnou, jak se jmenuje sériové číslo, jestli se ptát na IMEI
@@ -109,7 +109,7 @@ export function TypyZarizeniSettingsSection({ activeServiceId }: { activeService
     upravTyp(t.id, { pole: [...t.pole, { id, nazev, typ: "text", viditelnost: { portal: false, zakazkovyList: true, protokol: true } }] });
   };
 
-  const input: React.CSSProperties = { padding: "7px 9px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--panel)", color: "var(--text)", fontSize: 13, fontFamily: "inherit", width: "100%", boxSizing: "border-box" };
+  const input: React.CSSProperties = { width: "100%" };
   const popisek: React.CSSProperties = { display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" };
   const zaskrt: React.CSSProperties = { display: "inline-flex", gap: 6, alignItems: "center", fontSize: 12, color: "var(--text)", cursor: "pointer" };
   const zakaz = !nacteno;
@@ -167,15 +167,15 @@ export function TypyZarizeniSettingsSection({ activeServiceId }: { activeService
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 10 }}>
                     <label style={popisek}>
                       Název
-                      <input key={`${t.id}-n-${t.nazev}`} defaultValue={t.nazev} onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== t.nazev && upravTyp(t.id, { nazev: e.target.value.trim() })} style={input} disabled={zakaz} />
+                      <input className="ui-input ui-input--sm" key={`${t.id}-n-${t.nazev}`} defaultValue={t.nazev} onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== t.nazev && upravTyp(t.id, { nazev: e.target.value.trim() })} style={input} disabled={zakaz} />
                     </label>
                     <label style={popisek}>
                       Popisek sériového čísla
-                      <input key={`${t.id}-sn-${t.serioveCislo ?? ""}`} defaultValue={t.serioveCislo ?? ""} placeholder="IMEI / SN" onBlur={(e) => upravTyp(t.id, { serioveCislo: e.target.value.trim() || undefined })} style={input} disabled={zakaz} />
+                      <input className="ui-input ui-input--sm" key={`${t.id}-sn-${t.serioveCislo ?? ""}`} defaultValue={t.serioveCislo ?? ""} placeholder="IMEI / SN" onBlur={(e) => upravTyp(t.id, { serioveCislo: e.target.value.trim() || undefined })} style={input} disabled={zakaz} />
                     </label>
                     <label style={popisek}>
                       Kontrola po opravě
-                      <select value={t.kontrolaId ?? ""} onChange={(e) => upravTyp(t.id, { kontrolaId: e.target.value || undefined })} style={input} disabled={zakaz}>
+                      <select className="ui-input ui-input--sm" value={t.kontrolaId ?? ""} onChange={(e) => upravTyp(t.id, { kontrolaId: e.target.value || undefined })} style={input} disabled={zakaz}>
                         <option value="">Podle názvu zařízení</option>
                         {kontroly.map((k) => <option key={k.id} value={k.id}>{k.nazev}</option>)}
                       </select>
@@ -194,15 +194,15 @@ export function TypyZarizeniSettingsSection({ activeServiceId }: { activeService
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 10 }}>
                     <label style={popisek}>
                       Nápověda k požadované opravě
-                      <input key={`${t.id}-no-${t.napovedaOprava ?? ""}`} defaultValue={t.napovedaOprava ?? ""} onBlur={(e) => upravTyp(t.id, { napovedaOprava: e.target.value.trim() || undefined })} style={input} disabled={zakaz} />
+                      <input className="ui-input ui-input--sm" key={`${t.id}-no-${t.napovedaOprava ?? ""}`} defaultValue={t.napovedaOprava ?? ""} onBlur={(e) => upravTyp(t.id, { napovedaOprava: e.target.value.trim() || undefined })} style={input} disabled={zakaz} />
                     </label>
                     <label style={popisek}>
                       Stav při příjmu – nabídka (oddělená čárkou)
-                      <input key={`${t.id}-st-${(t.stavPriPrijmu ?? []).join()}`} defaultValue={(t.stavPriPrijmu ?? []).join(", ")} onBlur={(e) => upravTyp(t.id, { stavPriPrijmu: seznam(e.target.value) })} style={input} disabled={zakaz} />
+                      <input className="ui-input ui-input--sm" key={`${t.id}-st-${(t.stavPriPrijmu ?? []).join()}`} defaultValue={(t.stavPriPrijmu ?? []).join(", ")} onBlur={(e) => upravTyp(t.id, { stavPriPrijmu: seznam(e.target.value) })} style={input} disabled={zakaz} />
                     </label>
                     <label style={popisek}>
                       Příslušenství – nabídka (oddělená čárkou)
-                      <input key={`${t.id}-pr-${(t.prislusenstvi ?? []).join()}`} defaultValue={(t.prislusenstvi ?? []).join(", ")} onBlur={(e) => upravTyp(t.id, { prislusenstvi: seznam(e.target.value) })} style={input} disabled={zakaz} />
+                      <input className="ui-input ui-input--sm" key={`${t.id}-pr-${(t.prislusenstvi ?? []).join()}`} defaultValue={(t.prislusenstvi ?? []).join(", ")} onBlur={(e) => upravTyp(t.id, { prislusenstvi: seznam(e.target.value) })} style={input} disabled={zakaz} />
                     </label>
                   </div>
 
@@ -216,24 +216,24 @@ export function TypyZarizeniSettingsSection({ activeServiceId }: { activeService
                         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8, alignItems: "end" }}>
                           <label style={popisek}>
                             Název
-                            <input key={`${p.id}-n-${p.nazev}`} defaultValue={p.nazev} onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== p.nazev && upravPole(t.id, p.id, { nazev: e.target.value.trim() })} style={input} disabled={zakaz} />
+                            <input className="ui-input ui-input--sm" key={`${p.id}-n-${p.nazev}`} defaultValue={p.nazev} onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== p.nazev && upravPole(t.id, p.id, { nazev: e.target.value.trim() })} style={input} disabled={zakaz} />
                           </label>
                           <label style={popisek}>
                             Typ
-                            <select value={p.typ} onChange={(e) => upravPole(t.id, p.id, { typ: e.target.value as TypPole })} style={input} disabled={zakaz}>
+                            <select className="ui-input ui-input--sm" value={p.typ} onChange={(e) => upravPole(t.id, p.id, { typ: e.target.value as TypPole })} style={input} disabled={zakaz}>
                               {TYPY_POLI.map((x) => <option key={x.typ} value={x.typ}>{x.nazev}</option>)}
                             </select>
                           </label>
                           {p.typ === "cislo" && (
                             <label style={popisek}>
                               Jednotka
-                              <input key={`${p.id}-j-${p.jednotka ?? ""}`} defaultValue={p.jednotka ?? ""} maxLength={20} placeholder="km, Wh, mth" onBlur={(e) => upravPole(t.id, p.id, { jednotka: e.target.value.trim() || undefined })} style={input} disabled={zakaz} />
+                              <input className="ui-input ui-input--sm" key={`${p.id}-j-${p.jednotka ?? ""}`} defaultValue={p.jednotka ?? ""} maxLength={20} placeholder="km, Wh, mth" onBlur={(e) => upravPole(t.id, p.id, { jednotka: e.target.value.trim() || undefined })} style={input} disabled={zakaz} />
                             </label>
                           )}
                           {p.typ === "vyber" && (
                             <label style={{ ...popisek, gridColumn: "span 2" }}>
                               Možnosti (oddělené čárkou)
-                              <input key={`${p.id}-m-${(p.moznosti ?? []).join()}`} defaultValue={(p.moznosti ?? []).join(", ")} onBlur={(e) => upravPole(t.id, p.id, { moznosti: seznam(e.target.value) })} style={input} disabled={zakaz} />
+                              <input className="ui-input ui-input--sm" key={`${p.id}-m-${(p.moznosti ?? []).join()}`} defaultValue={(p.moznosti ?? []).join(", ")} onBlur={(e) => upravPole(t.id, p.id, { moznosti: seznam(e.target.value) })} style={input} disabled={zakaz} />
                             </label>
                           )}
                         </div>
@@ -256,7 +256,7 @@ export function TypyZarizeniSettingsSection({ activeServiceId }: { activeService
                         </div>
                         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 12, color: "var(--muted)" }}>
                           <span>Zobrazit jen když</span>
-                          <select
+                          <select className="ui-input ui-input--sm"
                             value={p.kdyz?.pole ?? ""}
                             onChange={(e) => {
                               const q = t.pole.find((x) => x.id === e.target.value);
@@ -271,7 +271,7 @@ export function TypyZarizeniSettingsSection({ activeServiceId }: { activeService
                           {cil && p.kdyz && (
                             <>
                               <span>je</span>
-                              <select value={p.kdyz.je} onChange={(e) => upravPole(t.id, p.id, { kdyz: { pole: cil.id, je: e.target.value } })} style={{ ...input, width: "auto" }} disabled={zakaz}>
+                              <select className="ui-input ui-input--sm" value={p.kdyz.je} onChange={(e) => upravPole(t.id, p.id, { kdyz: { pole: cil.id, je: e.target.value } })} style={{ ...input, width: "auto" }} disabled={zakaz}>
                                 {(cil.typ === "ano_ne" ? ["ano", "ne"] : (cil.moznosti ?? [])).map((m) => <option key={m} value={m}>{m}</option>)}
                               </select>
                             </>

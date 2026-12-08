@@ -321,7 +321,7 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
       <div style={{ padding: "var(--space-6, 24px)", maxWidth: 720 }}>
         <PageHeader title="Pokladna" />
         <div style={{ marginTop: 16, padding: 24, borderRadius: 16, border: "1px dashed var(--border)", color: "var(--muted)", fontSize: 14, lineHeight: 1.6 }}>
-          {vsechnyPokladny.length === 0 ? "Pokladna zatím nemá žádnou pokladnu." : "Pro vybranou pobočku není pokladna."} Správce ji přidá v Nastavení → Firma → Pokladna.
+          {vsechnyPokladny.length === 0 ? "Pokladna zatím nemá žádnou pokladnu." : "Pro vybranou pobočku není pokladna."} Správce ji přidá v Nastavení → Doplňkové služby → Pokladna.
         </div>
       </div>
     );

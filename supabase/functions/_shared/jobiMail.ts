@@ -88,10 +88,10 @@ export function mailPozvanky(servis: string, kod: string, uzMaUcet: boolean): { 
   if (uzMaUcet) {
     return {
       predmet,
-      text: `Pozvánka do servisu ${nazev}\n\nÚčet v jobi už máte. Přihlaste se a kód zadejte v Nastavení → Můj profil:\n\n${kod}\n\nKód platí 14 dní.`,
+      text: `Pozvánka do servisu ${nazev}\n\nÚčet v jobi už máte. Přihlaste se a kód zadejte v Nastavení → Moje aplikace → Můj účet:\n\n${kod}\n\nKód platí 14 dní.`,
       html: jobiMailHtml({
         nadpis: predmet,
-        uvod: [`Servis ${bezpecny} vás zve mezi své členy. Účet v jobi už máte, stačí se přihlásit a kód zadat v <strong style="color:#101820">Nastavení → Můj profil</strong>.`],
+        uvod: [`Servis ${bezpecny} vás zve mezi své členy. Účet v jobi už máte, stačí se přihlásit a kód zadat v <strong style="color:#101820">Nastavení → Moje aplikace → Můj účet</strong>.`],
         kod: { popisek: "Kód z pozvánky", hodnota: kod },
         poznamky: ["Kód platí 14 dní."],
       }),

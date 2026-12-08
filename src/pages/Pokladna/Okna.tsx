@@ -377,7 +377,7 @@ export function PrevodOkno({ z, pokladny, nazevPobocky, onClose, onPotvrdit }: {
   return (
     <Okno titulek="Převod mezi pokladnami" podtitulek={`Z pokladny ${popisek(z)}`} onClose={onClose}>
       {cile.length === 0 ? (
-        <div style={{ color: "var(--muted)", fontSize: 14 }}>Jiná pokladna není. Další přidáte v Nastavení → Firma → Pokladna.</div>
+        <div style={{ color: "var(--muted)", fontSize: 14 }}>Jiná pokladna není. Další přidáte v Nastavení → Doplňkové služby → Pokladna.</div>
       ) : (
         <>
           <label style={{ display: "grid", gap: 6 }}>

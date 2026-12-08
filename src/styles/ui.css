@@ -736,3 +736,7 @@ textarea.ui-input,
 .dnes-radek { transition: background 120ms ease; }
 .dnes-radek:hover { background: color-mix(in srgb, var(--accent) 8%, transparent) !important; }
 .dnes-radek:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* Hustší pole do řádků seznamů (stavy zařízení, slevy, typy zařízení). */
+.ui-input--sm { padding: 7px var(--space-3); border-radius: var(--radius-xs); }
+select.ui-input--sm { padding: 7px var(--space-8) 7px var(--space-3); }

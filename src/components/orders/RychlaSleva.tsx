@@ -5,7 +5,7 @@ import { jeSlevaAktivni, popisSlevy, type PrednastavenaSleva } from "../../lib/p
 type TypSlevy = "percentage" | "amount" | null;
 
 /**
- * Tlačítka přednastavených slev (Nastavení → Zakázky → Slevy).
+ * Tlačítka přednastavených slev (Nastavení → Ceny → Slevy).
  *
  * Jedno klepnutí slevu nastaví, druhé klepnutí na aktivní ji sundá.
  * Používá se u ceny oprav v detailu zakázky a u zařízení v nové zakázce.

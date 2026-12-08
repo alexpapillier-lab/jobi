@@ -15,23 +15,14 @@ import {
   type NastaveniPripominek,
 } from "../../../supabase/functions/_shared/pripominky";
 
-const stylPole: React.CSSProperties = {
-  padding: "8px 10px",
-  borderRadius: 10,
-  border: "1px solid var(--border)",
-  background: "var(--panel)",
-  color: "var(--text)",
-  fontSize: 13,
-  fontFamily: "inherit",
-  boxSizing: "border-box",
-};
+const stylPole: React.CSSProperties = { width: "auto", maxWidth: "100%" };
 /** Pásmo tohoto počítače – podle něj se počítá „dnes“ a okno 9–19 h servisu. */
 const zonaPocitace = () => platnaZonaPripominek(Intl.DateTimeFormat().resolvedOptions().timeZone);
 
 const datumCZ = (iso: string) => new Date(iso + (iso.length === 10 ? "T12:00:00" : "")).toLocaleDateString("cs-CZ");
 
 /**
- * Nastavení → Zakázky → Připomínky servisu (E5).
+ * Nastavení → Komunikace se zákazníkem → Připomínky servisu (E5).
  *
  * Zapnutí, výchozí interval, kanál a text; přehled nadcházejících termínů
  * se změnou data a zrušením. Výchozí stav je vypnuto. Souhlas se tu
@@ -109,13 +100,13 @@ export function PripominkySettingsSection({ activeServiceId, muzeMenit }: { acti
           <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
             <label style={{ fontSize: 13 }}>
               <div style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", marginBottom: 4 }}>Výchozí interval</div>
-              <select value={n.intervalMesicu} disabled={!muzeMenit || ukladam} onChange={(e) => void uloz({ intervalMesicu: Number(e.target.value) })} style={stylPole}>
+              <select className="ui-input ui-input--sm" value={n.intervalMesicu} disabled={!muzeMenit || ukladam} onChange={(e) => void uloz({ intervalMesicu: Number(e.target.value) })} style={stylPole}>
                 {INTERVALY_MESICU.map((m) => <option key={m} value={m}>{m} měsíců</option>)}
               </select>
             </label>
             <label style={{ fontSize: 13 }}>
               <div style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", marginBottom: 4 }}>Výchozí kanál</div>
-              <select value={n.kanal} disabled={!muzeMenit || ukladam} onChange={(e) => void uloz({ kanal: e.target.value === "email" ? "email" : "sms" })} style={stylPole}>
+              <select className="ui-input ui-input--sm" value={n.kanal} disabled={!muzeMenit || ukladam} onChange={(e) => void uloz({ kanal: e.target.value === "email" ? "email" : "sms" })} style={stylPole}>
                 <option value="sms">SMS</option>
                 <option value="email">E-mail</option>
               </select>
@@ -123,7 +114,7 @@ export function PripominkySettingsSection({ activeServiceId, muzeMenit }: { acti
           </div>
           <label style={{ fontSize: 13 }}>
             <div style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", marginBottom: 4 }}>Výchozí text</div>
-            <textarea
+            <textarea className="ui-input ui-input--sm"
               defaultValue={n.text}
               key={n.text}
               rows={3}
@@ -154,7 +145,7 @@ export function PripominkySettingsSection({ activeServiceId, muzeMenit }: { acti
           </div>
           <label style={{ fontSize: 13 }}>
             <div style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", marginBottom: 4 }}>Předmět e-mailu</div>
-            <input
+            <input className="ui-input ui-input--sm"
               defaultValue={n.predmet}
               key={n.predmet}
               maxLength={200}
@@ -180,7 +171,7 @@ export function PripominkySettingsSection({ activeServiceId, muzeMenit }: { acti
                 </span>
                 {p.stav === "planovano" && upravaData?.id === p.id ? (
                   <>
-                    <input type="date" aria-label="Nové datum" value={upravaData.datum} onChange={(e) => setUpravaData({ id: p.id, datum: e.target.value })} style={stylPole} />
+                    <input className="ui-input ui-input--sm" type="date" aria-label="Nové datum" value={upravaData.datum} onChange={(e) => setUpravaData({ id: p.id, datum: e.target.value })} style={stylPole} />
                     <Button variant="primary" onClick={() => void zmenDatum(p, upravaData.datum)}>Uložit</Button>
                     <Button variant="ghost" onClick={() => setUpravaData(null)}>Zpět</Button>
                   </>

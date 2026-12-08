@@ -136,7 +136,7 @@ type UIConfig = {
  * Na Windows je rozostření za panely (backdrop-filter) prokazatelně drahé –
  * aplikace kvůli němu trhala i v nativním ARM64 buildu, takže to nezpůsobila
  * emulace, ale vykreslování. Windows proto startují s efekty vypnutými;
- * kdo má výkonný stroj, zapne si je v Nastavení → Vzhled → Rozhraní.
+ * kdo má výkonný stroj, zapne si je v Nastavení → Moje aplikace → Rozhraní.
  *
  * Na macOS zůstávají zapnuté – tam žádné trhání pozorované nebylo.
  */
@@ -433,7 +433,7 @@ export default function App() {
   /* Zásilky mezi pobočkami: zapíná správce v Nastavení, potřebuje modul poboček. */
   const zasilkyZapnuty = useZasilkyZapnuty(activeServiceId);
   const zasilkyAvailable = zasilkyZapnuty && hasModule("branches");
-  /* Pokladna: zapíná správce v Nastavení → Firma → Pokladna. Člen ji má,
+  /* Pokladna: zapíná správce v Nastavení → Doplňkové služby → Pokladna. Člen ji má,
      dokud mu někdo neodebere právo can_use_pokladna (chybějící klíč =
      povoleno, stejně jako u statistik a v databázi – pokladna_smi). */
   const nastaveniPokladny = useNastaveniPokladny(activeServiceId);

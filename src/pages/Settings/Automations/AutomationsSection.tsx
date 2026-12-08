@@ -44,7 +44,7 @@ function rulesTable() {
 }
 
 /**
- * Nastavení → Komunikace → Automatizace. Seznam pravidel, editor a historie.
+ * Nastavení → Komunikace se zákazníkem → Automatizace. Seznam pravidel, editor a historie.
  * Tabulky nemusí na serveru existovat – pak se ukáže tlumená poznámka
  * a nic dalšího (žádná chyba, žádný toast).
  */

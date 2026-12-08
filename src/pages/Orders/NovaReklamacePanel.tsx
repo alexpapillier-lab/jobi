@@ -47,7 +47,7 @@ type Props = {
   /** Serverové stránkování: dotáhne zakázky k hledanému textu (jinak chybí). */
   dotahniZakazky?: (hledani: string) => Promise<void>;
   searchCustomers: (q: string) => Promise<CustomerMatch[]>;
-  /** Telefon je povinný (Nastavení → Zakázky → Povinná pole). */
+  /** Telefon je povinný (Nastavení → Průběh zakázky → Povinná pole a souhlasy). */
   customerPhoneRequired: boolean;
   /** Zakázka je po záruce – místo reklamace příjem placené opravy. */
   onPlacenaOprava?: (ticketId: string) => void;

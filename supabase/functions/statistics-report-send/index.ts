@@ -561,7 +561,7 @@ async function odeslatEmail(prijemci: string[], report: SestavenyReport, zkusebn
     '<p style="margin:12px 0 0;font-size:11px;color:#94a3b8">Obrat, zisk a náklady jsou ze zakázek vydaných v období; počet zakázek podle data přijetí. Rozpracované zakázky do obratu nepatří, dokud se nevydají.</p>',
     `<p style="margin:16px 0 0;font-size:12px;color:#64748b">Srovnání je s obdobím ${escapeHtml(d.predchoziNazev)}. Celý report – opravy, zařízení, zákazníci, technici a pobočky – je v PDF v příloze.</p>`,
     "</td></tr></table>",
-    '<p style="text-align:center;margin-top:16px;font-size:11px;color:#94a3b8">Odesláno z jobi · nastavení reportu najdete v Nastavení → Komunikace → Report statistik</p>',
+    '<p style="text-align:center;margin-top:16px;font-size:11px;color:#94a3b8">Odesláno z jobi · nastavení reportu najdete v Nastavení → Doplňkové služby → Report statistik</p>',
     "</td></tr></table></body></html>",
   ].join("");
 

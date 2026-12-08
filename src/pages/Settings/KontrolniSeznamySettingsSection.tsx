@@ -6,7 +6,7 @@ import { VYCHOZI_SABLONY, normalizujSablony, type SablonaKontroly } from "../../
 import { showToast } from "../../components/Toast";
 
 /**
- * Nastavení → Zakázky → Kontrola po opravě: šablony kontrolních seznamů.
+ * Nastavení → Průběh zakázky → Kontrola po opravě: šablony kontrolních seznamů.
  *
  * Každá šablona má název, klíčová slova (podle nich se vybere ke zařízení)
  * a položky po řádcích. Ukládá se do service_settings.config.kontrolniSeznamy
@@ -63,7 +63,7 @@ export function KontrolniSeznamySettingsSection({ activeServiceId }: { activeSer
     setRozbalena(id);
   };
 
-  const input: React.CSSProperties = { padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--panel)", color: "var(--text)", fontSize: 13, fontFamily: "inherit", width: "100%", boxSizing: "border-box" };
+  const input: React.CSSProperties = { width: "100%" };
 
   return (
     <Card>
@@ -104,11 +104,11 @@ export function KontrolniSeznamySettingsSection({ activeServiceId }: { activeSer
                 <div data-tour="settings-kontrola-editor" style={{ display: "grid", gap: 8 }}>
                   <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
                     Název
-                    <input type="text" value={s.nazev} onChange={(e) => uprav(s.id, { nazev: e.target.value })} style={input} />
+                    <input className="ui-input ui-input--sm" type="text" value={s.nazev} onChange={(e) => uprav(s.id, { nazev: e.target.value })} style={input} />
                   </label>
                   <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
                     Klíčová slova v názvu zařízení (oddělená čárkou)
-                    <input
+                    <input className="ui-input ui-input--sm"
                       type="text"
                       defaultValue={s.klicovaSlova.join(", ")}
                       onBlur={(e) => uprav(s.id, { klicovaSlova: e.target.value.split(",").map((k) => k.trim().toLowerCase()).filter(Boolean) })}
@@ -118,7 +118,7 @@ export function KontrolniSeznamySettingsSection({ activeServiceId }: { activeSer
                   </label>
                   <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
                     Položky (každá na vlastní řádek)
-                    <textarea
+                    <textarea className="ui-input ui-input--sm"
                       defaultValue={s.polozky.join("\n")}
                       onBlur={(e) => {
                         const polozky = e.target.value.split("\n").map((p) => p.trim()).filter(Boolean);

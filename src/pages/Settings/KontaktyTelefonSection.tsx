@@ -10,7 +10,7 @@ import { stahnoutSoubor } from "../../lib/stahnoutSoubor";
 import { KONTAKTY_SERVER, nactiPristupy, profilIphone, vytvorPristup, zrusPristup, type PristupKontakty } from "../../lib/kontaktyTelefon";
 
 /**
- * Nastavení → Můj profil → Zákazníci v telefonu.
+ * Nastavení → Moje aplikace → Kontakty v telefonu.
  *
  * Každý si vytvoří přístup pro svůj telefon (jméno + heslo jen pro kontakty).
  * Telefon pak zákazníky servisu stahuje přes CardDAV a aktualizuje sám –

@@ -121,13 +121,9 @@ export const SKUPINY: SkupinaDef[] = [
     popis: "Co je potřeba nastavit a co ještě chybí.",
     ikona: "start",
     stranky: [
-      {
-        key: "start_overview",
-        label: "Přehled nastavení",
+      { key: "start_overview", label: "Přehled nastavení", rozsah: "servis",
         popis: "Kontrolní seznam toho podstatného: co máte hotové, co chybí a kam to doplnit.",
-        rozsah: "servis",
-        keywords: ["začínáme", "přehled", "první kroky", "co chybí", "kontrolní seznam", "checklist", "nastaveno", "hotovo", "průvodce"],
-      },
+        keywords: ["začínáme", "přehled", "první kroky", "co chybí", "kontrolní seznam", "checklist", "nastaveno", "hotovo", "průvodce"] },
     ],
   },
   {

@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect, useRef, useCallback, type ChangeEvent, type ReactNode } from "react";
 import { SouhlasyPriPrijmuSection } from "./Settings/SouhlasyPriPrijmuSection";
-import { Button, Segmented, Input, SettingRow, SettingRows, UnsavedBar, useSavedHint } from "../components/ui";
+import { Field, Advanced, InputWithUnit, Button, Segmented, Input, SettingRow, SettingRows, UnsavedBar, useSavedHint } from "../components/ui";
 import { CheckIcon, ChevronDownIcon } from "../components/icons";
 import { UnsavedGuardProvider, type UnsavedHandle } from "./Settings/hooks/useUnsavedGuard";
 import { UnsavedChangesDialog } from "./Settings/components/UnsavedChangesDialog";
@@ -77,7 +77,7 @@ import { subscribeServiceConfig, mergeServiceConfig, type ServiceConfig } from "
 import { zalozServis } from "../lib/servisy";
 import { VyberOboru } from "../components/VyberOboru";
 import type { OborKlic } from "../../supabase/functions/_shared/obory";
-import { zkontrolujFiremniUdaje, type SekceFirmy } from "./Settings/povinnaPoleFirmy";
+import { zkontrolujFiremniUdaje, POLE_SEKCE, type SekceFirmy } from "./Settings/povinnaPoleFirmy";
 import { ThemeLogo } from "../components/ThemeLogo";
 import { getVersion } from "@tauri-apps/api/app";
 import { zkopirovat } from "../lib/schranka";
@@ -124,7 +124,7 @@ const ACCENT_SWATCHES: { id: ThemeAccent; label: string; color: string }[] = [
 const THEME_PRESETS: {
   id: ThemeMode; title: string; desc: string; bg: string; panel: string; accent: string; text: string;
   jenRootOwner?: boolean;
-  /** Ukáže se jen se zapnutým modulem (Nastavení → Vzhled → Moduly). */
+  /** Ukáže se jen se zapnutým modulem (Nastavení → Moje aplikace → Moduly). */
   modul?: "zl";
   /** Motiv, který dává smysl jen s určitým zobrazením seznamu – nastaví se spolu s ním. */
   seznam?: { displayMode: DisplayMode; zvyrazneniStavu: ZvyrazneniStavu };
@@ -973,12 +973,23 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
    */
   const validateCompany = (d: CompanyData, kde: SekceFirmy = "vse"): string | null => zkontrolujFiremniUdaje(d, kde);
 
+  /** Povinná pole, která při posledním pokusu o uložení chyběla – zvýrazní se přímo u pole. */
+  const [chybnaPole, setChybnaPole] = useState<Set<string>>(() => new Set());
+  const chybaPole = (k: keyof CompanyData): string | undefined => (chybnaPole.has(k) ? "Vyplňte toto pole." : undefined);
+  const upravFirmu = <K extends keyof CompanyData>(k: K, v: CompanyData[K]) => {
+    setCompanyData((p) => ({ ...p, [k]: v }));
+    if (chybnaPole.has(k)) setChybnaPole((prev) => { const n = new Set(prev); n.delete(k); return n; });
+  };
+
   const saveCompany = async (kde: SekceFirmy = "vse") => {
     const problem = validateCompany(companyData, kde);
     if (problem) {
+      const hlida = kde === "vse" ? [...POLE_SEKCE.service_basic, ...POLE_SEKCE.service_contact] : POLE_SEKCE[kde];
+      setChybnaPole(new Set(hlida.filter(([k]) => !String((companyData as Record<string, unknown>)[k] ?? "").trim()).map(([k]) => k)));
       showToast(problem, "error");
       throw new Error(problem);
     }
+    setChybnaPole(new Set());
     setCompanySaving(true);
     try {
       await saveServiceSettings(companyData);
@@ -1098,111 +1109,72 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
         />
       )}
 
-      {/* SERVIS - ZÁKLADNÍ ÚDAJE */}
+      {/* FIRMA - ÚDAJE FIRMY */}
       {section.subsection === "service_basic" && (
         <>
           <Card>
-            <CardHeader title="Údaje firmy" description="Základní informace o vašem servisu nebo firmě. Tisknou se v hlavičce dokumentů." />
-
-            <div style={{ display: "grid", gap: 16 }}>
-              <div data-tour="settings-firma-zkratka">
-                <FieldLabel>Zkratka *</FieldLabel>
-                <TextInput
-                  type="text"
-                  value={companyData.abbreviation}
-                  onChange={(e: any) => setCompanyData((p) => ({ ...p, abbreviation: e.target.value }))}
-                  placeholder="Zkratka"
-                />
+            <CardHeader title="Identifikace" description="Tiskne se v hlavičce zakázkového listu, faktury a protokolů. Pole s * jsou povinná." />
+            <div className="ui-form">
+              <div className="ui-field-grid">
+                <Field label="Název servisu" required error={chybaPole("name")} dataTour="settings-firma-nazev">
+                  {({ id, describedBy, invalid }) => (
+                    <Input id={id} aria-describedby={describedBy} invalid={invalid} value={companyData.name} onChange={(e) => upravFirmu("name", e.target.value)} placeholder="Servis Novák" autoComplete="organization" />
+                  )}
+                </Field>
+                <Field label="Zkratka" required error={chybaPole("abbreviation")} hint="Krátká značka servisu, např. SRV – z ní je číslo zakázky (SRV26000001)." dataTour="settings-firma-zkratka">
+                  {({ id, describedBy, invalid }) => (
+                    <Input id={id} aria-describedby={describedBy} invalid={invalid} value={companyData.abbreviation} onChange={(e) => upravFirmu("abbreviation", e.target.value)} placeholder="SRV" maxLength={10} />
+                  )}
+                </Field>
+              </div>
+              <div className="ui-field-grid" data-tour="settings-firma-ico">
+                <Field label="IČO" required error={chybaPole("ico")}>
+                  {({ id, describedBy, invalid }) => (
+                    <Input id={id} aria-describedby={describedBy} invalid={invalid} value={companyData.ico} onChange={(e) => upravFirmu("ico", e.target.value)} placeholder="12345678" inputMode="numeric" />
+                  )}
+                </Field>
+                <Field label="DIČ" optional hint="Jen pokud jste plátce DPH.">
+                  {({ id, describedBy }) => (
+                    <Input id={id} aria-describedby={describedBy} value={companyData.dic} onChange={(e) => upravFirmu("dic", e.target.value)} placeholder="CZ12345678" />
+                  )}
+                </Field>
               </div>
 
-              <div data-tour="settings-firma-nazev">
-                <FieldLabel>Název *</FieldLabel>
-                <TextInput
-                  type="text"
-                  value={companyData.name}
-                  onChange={(e: any) => setCompanyData((p) => ({ ...p, name: e.target.value }))}
-                  placeholder="Název servisu"
-                />
+              <div className="ui-form" data-tour="settings-firma-adresa">
+              <div className="ui-form__section">Adresa</div>
+              <Field label="Ulice a číslo popisné" required error={chybaPole("addressStreet")}>
+                {({ id, describedBy, invalid }) => (
+                  <Input id={id} aria-describedby={describedBy} invalid={invalid} value={companyData.addressStreet} onChange={(e) => upravFirmu("addressStreet", e.target.value)} placeholder="Dlouhá 12" autoComplete="street-address" />
+                )}
+              </Field>
+              <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 2fr) minmax(110px, 1fr)", gap: "var(--space-4)" }}>
+                <Field label="Město" required error={chybaPole("addressCity")}>
+                  {({ id, describedBy, invalid }) => (
+                    <Input id={id} aria-describedby={describedBy} invalid={invalid} value={companyData.addressCity} onChange={(e) => upravFirmu("addressCity", e.target.value)} placeholder="Praha" autoComplete="address-level2" />
+                  )}
+                </Field>
+                <Field label="PSČ" required error={chybaPole("addressZip")}>
+                  {({ id, describedBy, invalid }) => (
+                    <Input id={id} aria-describedby={describedBy} invalid={invalid} value={companyData.addressZip} onChange={(e) => upravFirmu("addressZip", e.target.value)} placeholder="110 00" inputMode="numeric" autoComplete="postal-code" />
+                  )}
+                </Field>
+              </div>
               </div>
 
-              <div data-tour="settings-firma-ico" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 16 }}>
-                <div>
-                  <FieldLabel>IČO *</FieldLabel>
-                  <TextInput
-                    type="text"
-                    value={companyData.ico}
-                    onChange={(e: any) => setCompanyData((p) => ({ ...p, ico: e.target.value }))}
-                    placeholder="12345678"
-                  />
-                </div>
-
-                <div>
-                  <FieldLabel>DIČ</FieldLabel>
-                  <TextInput
-                    type="text"
-                    value={companyData.dic}
-                    onChange={(e: any) => setCompanyData((p) => ({ ...p, dic: e.target.value }))}
-                    placeholder="CZ12345678"
-                  />
-                </div>
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 16 }}>
-                <div>
-                  <FieldLabel>Jazyk *</FieldLabel>
+              <div className="ui-form__section">Jazyk a telefon</div>
+              <div className="ui-field-grid">
+                <Field label="Jazyk dokumentů" required hint="V jakém jazyce se tisknou doklady.">
                   <LanguagePicker
                     value={companyData.language}
-                    onChange={(value) => setCompanyData((p) => ({ ...p, language: value }))}
+                    onChange={(value) => upravFirmu("language", value)}
                   />
-                </div>
-
-                <div>
-                  <FieldLabel>Výchozí tel. předvolba *</FieldLabel>
-                  <TextInput
-                    type="text"
-                    value={companyData.defaultPhonePrefix}
-                    onChange={(e: any) => setCompanyData((p) => ({ ...p, defaultPhonePrefix: e.target.value }))}
-                    placeholder="+420"
-                  />
-                </div>
+                </Field>
+                <Field label="Výchozí předvolba telefonu" required error={chybaPole("defaultPhonePrefix")} hint="Doplní se k číslu zákazníka bez předvolby.">
+                  {({ id, describedBy, invalid }) => (
+                    <Input id={id} aria-describedby={describedBy} invalid={invalid} value={companyData.defaultPhonePrefix} onChange={(e) => upravFirmu("defaultPhonePrefix", e.target.value)} placeholder="+420" style={{ maxWidth: 140 }} />
+                  )}
+                </Field>
               </div>
-
-              <div data-tour="settings-firma-adresa">
-                <div style={{ fontWeight: 700, fontSize: "var(--text-base)", color: "var(--text)", marginTop: 8, marginBottom: 8 }}>Adresa</div>
-                
-                <div style={{ marginBottom: 16 }}>
-                  <FieldLabel>Ulice *</FieldLabel>
-                  <TextInput
-                    type="text"
-                    value={companyData.addressStreet}
-                    onChange={(e: any) => setCompanyData((p) => ({ ...p, addressStreet: e.target.value }))}
-                    placeholder="Ulice a číslo popisné"
-                  />
-                </div>
-
-                <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 16 }}>
-                  <div>
-                    <FieldLabel>Město *</FieldLabel>
-                    <TextInput
-                      type="text"
-                      value={companyData.addressCity}
-                      onChange={(e: any) => setCompanyData((p) => ({ ...p, addressCity: e.target.value }))}
-                      placeholder="Město"
-                    />
-                  </div>
-
-                  <div>
-                    <FieldLabel>PSČ *</FieldLabel>
-                    <TextInput
-                      type="text"
-                      value={companyData.addressZip}
-                      onChange={(e: any) => setCompanyData((p) => ({ ...p, addressZip: e.target.value }))}
-                      placeholder="123 45"
-                    />
-                  </div>
-                </div>
-              </div>
-
             </div>
           </Card>
 
@@ -1210,75 +1182,53 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
         </>
       )}
 
-      {/* SERVIS - KONTAKTNÍ ÚDAJE */}
+      {/* FIRMA - KONTAKTY */}
       {section.subsection === "service_contact" && (
         <>
           <Card data-tour="settings-kontakty">
-            <CardHeader title="Kontakty" description="Kontaktní a bankovní údaje pro komunikaci se zákazníky a pro dokumenty." />
-
-            <div style={{ display: "grid", gap: 16 }}>
-              <div>
-                <FieldLabel>Telefonní číslo *</FieldLabel>
-                <TextInput
-                  type="tel"
-                  value={companyData.phone}
-                  onChange={(e: any) => setCompanyData((p) => ({ ...p, phone: e.target.value }))}
-                  placeholder="+420 123 456 789"
-                />
+            <CardHeader title="Kontakt na servis" description="Zákazník ho uvidí na dokladech, v SMS a v odkazu na stav zakázky." />
+            <div className="ui-form">
+              <div className="ui-field-grid">
+                <Field label="Telefon" required error={chybaPole("phone")}>
+                  {({ id, describedBy, invalid }) => (
+                    <Input id={id} type="tel" aria-describedby={describedBy} invalid={invalid} value={companyData.phone} onChange={(e) => upravFirmu("phone", e.target.value)} placeholder="+420 123 456 789" autoComplete="tel" />
+                  )}
+                </Field>
+                <Field label="E-mail" required error={chybaPole("email")}>
+                  {({ id, describedBy, invalid }) => (
+                    <Input id={id} type="email" aria-describedby={describedBy} invalid={invalid} value={companyData.email} onChange={(e) => upravFirmu("email", e.target.value)} placeholder="servis@example.cz" autoComplete="email" />
+                  )}
+                </Field>
               </div>
-
-              <div>
-                <FieldLabel>E-mailová adresa *</FieldLabel>
-                <TextInput
-                  type="email"
-                  value={companyData.email}
-                  onChange={(e: any) => setCompanyData((p) => ({ ...p, email: e.target.value }))}
-                  placeholder="kontakt@example.cz"
-                />
-              </div>
-
-              <div>
-                <FieldLabel>Webová adresa</FieldLabel>
-                <TextInput
-                  type="url"
-                  value={companyData.website}
-                  onChange={(e: any) => setCompanyData((p) => ({ ...p, website: e.target.value }))}
-                  placeholder="www.example.cz"
-                />
-              </div>
-
-              <div style={{ borderTop: "1px solid var(--border)", marginTop: 8, paddingTop: 16 }}>
-                <div style={{ fontWeight: 800, fontSize: "var(--text-base)", color: "var(--text)", marginBottom: 12 }}>Bankovní údaje</div>
-              </div>
-
-              <div>
-                <FieldLabel>Číslo účtu</FieldLabel>
-                <TextInput
-                  value={companyData.bankAccount}
-                  onChange={(e: any) => setCompanyData((p) => ({ ...p, bankAccount: e.target.value }))}
-                  placeholder="123456789/0100"
-                />
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 16 }}>
-                <div>
-                  <FieldLabel>IBAN</FieldLabel>
-                  <TextInput
-                    value={companyData.iban}
-                    onChange={(e: any) => setCompanyData((p) => ({ ...p, iban: e.target.value }))}
-                    placeholder="CZ6508000000192000145399"
-                  />
+              <Field label="Web" optional>
+                {({ id, describedBy }) => (
+                  <Input id={id} type="url" aria-describedby={describedBy} value={companyData.website} onChange={(e) => upravFirmu("website", e.target.value)} placeholder="www.example.cz" autoComplete="url" />
+                )}
+              </Field>
+            </div>
+          </Card>
+          <Card>
+            <CardHeader title="Bankovní účet" description="Tiskne se na fakturu; s vyplněným účtem dostane faktura i QR kód pro platbu." />
+            <div className="ui-form">
+              <Field label="Číslo účtu" optional hint="Ve tvaru číslo/kód banky.">
+                {({ id, describedBy }) => (
+                  <Input id={id} aria-describedby={describedBy} value={companyData.bankAccount} onChange={(e) => upravFirmu("bankAccount", e.target.value)} placeholder="123456789/0100" />
+                )}
+              </Field>
+              <Advanced label="IBAN a SWIFT (platby ze zahraničí)" defaultOpen={!!(companyData.iban || companyData.swift)}>
+                <div className="ui-field-grid" style={{ paddingTop: "var(--space-2)" }}>
+                  <Field label="IBAN" optional>
+                    {({ id }) => (
+                      <Input id={id} value={companyData.iban} onChange={(e) => upravFirmu("iban", e.target.value)} placeholder="CZ6508000000192000145399" />
+                    )}
+                  </Field>
+                  <Field label="SWIFT / BIC" optional>
+                    {({ id }) => (
+                      <Input id={id} value={companyData.swift} onChange={(e) => upravFirmu("swift", e.target.value)} placeholder="GIBACZPX" />
+                    )}
+                  </Field>
                 </div>
-                <div>
-                  <FieldLabel>SWIFT / BIC</FieldLabel>
-                  <TextInput
-                    value={companyData.swift}
-                    onChange={(e: any) => setCompanyData((p) => ({ ...p, swift: e.target.value }))}
-                    placeholder="GIBACZPX"
-                  />
-                </div>
-              </div>
-
+              </Advanced>
             </div>
           </Card>
           <UnsavedBar dirty={companyDirty} saving={companySaving} onSave={() => { saveCompany("service_contact").catch(() => {}); }} onDiscard={discardCompany} />
@@ -2074,24 +2024,88 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       {section.subsection === "appearance_ui" && (
         <>
           <Card>
-            <CardHeader
-              title="Výkon"
-              description="Rozostření za průhlednými panely je náročné na grafiku. Pokud aplikace sekne při posouvání, omezením efektů se chod znatelně zrychlí. Na Windows a ve webové verzi je to zapnuté od začátku. Volba platí jen pro tohle zařízení – na ostatní se nepřenáší."
-              right={hintEfekty.node}
-            />
-            <SettingRows>
-              <SettingRow
-                clickable
-                label="Omezit efekty (rychlejší chod)"
-                control={
-                  <input
-                    type="checkbox"
-                    checked={uiCfg.app.reducedEffects === true}
-                    onChange={(e) => updateUi({ ...uiCfg, app: { ...uiCfg.app, reducedEffects: e.target.checked } }, hintEfekty)}
-                  />
-                }
-              />
-            </SettingRows>
+            <CardHeader title="Zobrazení zakázek" description="Způsob zobrazení seznamu na stránce Zakázky." right={hintZobrazeni.node} />
+            {(() => {
+              const bar = (w: string | number, h = 5, c = "var(--muted)", o = 0.55) => (
+                <div style={{ width: w, height: h, borderRadius: 2, background: c, opacity: o }} />
+              );
+              const modes: { value: DisplayMode; label: string; description: string; thumb: ReactNode }[] = [
+                { value: "list", label: "Seznam", description: "Klasické řádky pod sebou.", thumb: (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 4, width: "100%" }}>{bar("100%", 9)}{bar("100%", 9)}{bar("100%", 9)}</div>
+                ) },
+                { value: "grid", label: "Mřížka", description: "Karty vedle sebe.", thumb: (
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4, width: "100%" }}>{bar("100%", 14)}{bar("100%", 14)}{bar("100%", 14)}{bar("100%", 14)}</div>
+                ) },
+                { value: "compact", label: "Kompaktní", description: "Menší řádky s méně informacemi.", thumb: (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 3, width: "100%" }}>{bar("100%", 5)}{bar("100%", 5)}{bar("100%", 5)}{bar("100%", 5)}{bar("100%", 5)}</div>
+                ) },
+                { value: "compact-extra", label: "Kompaktní extra", description: "Jeden řádek na zakázku, nejvíc zakázek na obrazovku.", thumb: (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 2, width: "100%" }}>{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}</div>
+                ) },
+                { value: "stripe", label: "Pruhy", description: "Barevný pruh se statusem u každé zakázky.", thumb: (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 4, width: "100%" }}>
+                    {["var(--accent)", "var(--warning)", "var(--success)"].map((c) => (
+                      <div key={c} style={{ display: "flex", gap: 3, alignItems: "stretch" }}>
+                        <div style={{ width: 3, borderRadius: 2, background: c }} />
+                        {bar("100%", 8)}
+                      </div>
+                    ))}
+                  </div>
+                ) },
+                { value: "status-grouped", label: "Podle statusu", description: "Zakázky seskupené a seřazené podle statusu.", thumb: (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 3, width: "100%" }}>
+                    {bar("45%", 4, "var(--accent)", 1)}{bar("100%", 6)}{bar("100%", 6)}
+                    {bar("40%", 4, "var(--warning)", 1)}{bar("100%", 6)}
+                  </div>
+                ) },
+                { value: "timeline", label: "Časová osa", description: "Zakázky seskupené podle data na ose.", thumb: (
+                  <div style={{ display: "flex", gap: 6, width: "100%" }}>
+                    <div style={{ width: 2, background: "var(--border)", borderRadius: 1, position: "relative" }}>
+                      <div style={{ position: "absolute", left: -2, top: 2, width: 6, height: 6, borderRadius: 3, background: "var(--accent)" }} />
+                      <div style={{ position: "absolute", left: -2, top: 22, width: 6, height: 6, borderRadius: 3, background: "var(--muted)" }} />
+                    </div>
+                    <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 3 }}>{bar("35%", 4, "var(--accent)", 1)}{bar("100%", 6)}{bar("35%", 4)}{bar("100%", 6)}</div>
+                  </div>
+                ) },
+              ];
+              const current = uiCfg.orders?.displayMode ?? "list";
+              const selectedMode = modes.find((m) => m.value === current);
+              return (
+                <>
+                  <div role="radiogroup" aria-label="Zobrazení zakázek" style={{ display: "flex", gap: "var(--space-2)", overflowX: "auto", paddingBottom: "var(--space-1)" }}>
+                    {modes.map((mode) => {
+                      const isSelected = current === mode.value;
+                      return (
+                        <button
+                          key={mode.value}
+                          type="button"
+                          role="radio"
+                          aria-checked={isSelected}
+                          onClick={() => updateUi({ ...uiCfg, orders: { ...uiCfg.orders, displayMode: mode.value } }, hintZobrazeni)}
+                          style={{
+                            flex: "0 0 auto", width: 108, padding: "var(--space-2)", cursor: "pointer", textAlign: "center",
+                            border: isSelected ? "1px solid var(--accent)" : border, borderRadius: "var(--radius-xs)",
+                            background: isSelected ? "var(--accent-soft)" : "var(--panel)", color: isSelected ? "var(--accent)" : "var(--text)",
+                            boxShadow: isSelected ? "inset 0 0 0 1px var(--accent)" : "none",
+                            transition: "background 0.15s ease, border-color 0.15s ease",
+                          }}
+                        >
+                          <div style={{ height: 48, display: "flex", alignItems: "center", padding: "var(--space-1) var(--space-2)", borderRadius: 6, background: "var(--panel-2)", border: "1px solid var(--border)", marginBottom: "var(--space-2)", color: "var(--text)" }}>
+                            {mode.thumb}
+                          </div>
+                          <div style={{ fontSize: "var(--text-xs)", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{mode.label}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {selectedMode && (
+                    <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginTop: "var(--space-2)" }}>
+                      <strong style={{ color: "var(--text)" }}>{selectedMode.label}</strong> – {selectedMode.description}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </Card>
 
           <Card>
@@ -2123,7 +2137,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
           </Card>
 
           <Card>
-            <CardHeader title="Chování" right={<>{hintFab.node}{hintZvuky.node}</>} />
+            <CardHeader title="Ovládání a navigace" right={<>{hintFab.node}{hintZvuky.node}</>} />
             <SettingRows>
               <SettingRow
                 clickable
@@ -2220,90 +2234,6 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
             </SettingRows>
           </Card>
 
-          <Card>
-            <CardHeader title="Zobrazení zakázek" description="Způsob zobrazení seznamu na stránce Zakázky." right={hintZobrazeni.node} />
-            {(() => {
-              const bar = (w: string | number, h = 5, c = "var(--muted)", o = 0.55) => (
-                <div style={{ width: w, height: h, borderRadius: 2, background: c, opacity: o }} />
-              );
-              const modes: { value: DisplayMode; label: string; description: string; thumb: ReactNode }[] = [
-                { value: "list", label: "Seznam", description: "Klasické řádky pod sebou.", thumb: (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 4, width: "100%" }}>{bar("100%", 9)}{bar("100%", 9)}{bar("100%", 9)}</div>
-                ) },
-                { value: "grid", label: "Mřížka", description: "Karty vedle sebe.", thumb: (
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4, width: "100%" }}>{bar("100%", 14)}{bar("100%", 14)}{bar("100%", 14)}{bar("100%", 14)}</div>
-                ) },
-                { value: "compact", label: "Kompaktní", description: "Menší řádky s méně informacemi.", thumb: (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 3, width: "100%" }}>{bar("100%", 5)}{bar("100%", 5)}{bar("100%", 5)}{bar("100%", 5)}{bar("100%", 5)}</div>
-                ) },
-                { value: "compact-extra", label: "Kompaktní extra", description: "Jeden řádek na zakázku, nejvíc zakázek na obrazovku.", thumb: (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 2, width: "100%" }}>{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}</div>
-                ) },
-                { value: "stripe", label: "Pruhy", description: "Barevný pruh se statusem u každé zakázky.", thumb: (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 4, width: "100%" }}>
-                    {["var(--accent)", "var(--warning)", "var(--success)"].map((c) => (
-                      <div key={c} style={{ display: "flex", gap: 3, alignItems: "stretch" }}>
-                        <div style={{ width: 3, borderRadius: 2, background: c }} />
-                        {bar("100%", 8)}
-                      </div>
-                    ))}
-                  </div>
-                ) },
-                { value: "status-grouped", label: "Podle statusu", description: "Zakázky seskupené a seřazené podle statusu.", thumb: (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 3, width: "100%" }}>
-                    {bar("45%", 4, "var(--accent)", 1)}{bar("100%", 6)}{bar("100%", 6)}
-                    {bar("40%", 4, "var(--warning)", 1)}{bar("100%", 6)}
-                  </div>
-                ) },
-                { value: "timeline", label: "Časová osa", description: "Zakázky seskupené podle data na ose.", thumb: (
-                  <div style={{ display: "flex", gap: 6, width: "100%" }}>
-                    <div style={{ width: 2, background: "var(--border)", borderRadius: 1, position: "relative" }}>
-                      <div style={{ position: "absolute", left: -2, top: 2, width: 6, height: 6, borderRadius: 3, background: "var(--accent)" }} />
-                      <div style={{ position: "absolute", left: -2, top: 22, width: 6, height: 6, borderRadius: 3, background: "var(--muted)" }} />
-                    </div>
-                    <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 3 }}>{bar("35%", 4, "var(--accent)", 1)}{bar("100%", 6)}{bar("35%", 4)}{bar("100%", 6)}</div>
-                  </div>
-                ) },
-              ];
-              const current = uiCfg.orders?.displayMode ?? "list";
-              const selectedMode = modes.find((m) => m.value === current);
-              return (
-                <>
-                  <div role="radiogroup" aria-label="Zobrazení zakázek" style={{ display: "flex", gap: "var(--space-2)", overflowX: "auto", paddingBottom: "var(--space-1)" }}>
-                    {modes.map((mode) => {
-                      const isSelected = current === mode.value;
-                      return (
-                        <button
-                          key={mode.value}
-                          type="button"
-                          role="radio"
-                          aria-checked={isSelected}
-                          onClick={() => updateUi({ ...uiCfg, orders: { ...uiCfg.orders, displayMode: mode.value } }, hintZobrazeni)}
-                          style={{
-                            flex: "0 0 auto", width: 108, padding: "var(--space-2)", cursor: "pointer", textAlign: "center",
-                            border: isSelected ? "1px solid var(--accent)" : border, borderRadius: "var(--radius-xs)",
-                            background: isSelected ? "var(--accent-soft)" : "var(--panel)", color: isSelected ? "var(--accent)" : "var(--text)",
-                            boxShadow: isSelected ? "inset 0 0 0 1px var(--accent)" : "none",
-                            transition: "background 0.15s ease, border-color 0.15s ease",
-                          }}
-                        >
-                          <div style={{ height: 48, display: "flex", alignItems: "center", padding: "var(--space-1) var(--space-2)", borderRadius: 6, background: "var(--panel-2)", border: "1px solid var(--border)", marginBottom: "var(--space-2)", color: "var(--text)" }}>
-                            {mode.thumb}
-                          </div>
-                          <div style={{ fontSize: "var(--text-xs)", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{mode.label}</div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {selectedMode && (
-                    <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginTop: "var(--space-2)" }}>
-                      <strong style={{ color: "var(--text)" }}>{selectedMode.label}</strong> – {selectedMode.description}
-                    </div>
-                  )}
-                </>
-              );
-            })()}
-          </Card>
 
           {/* Jak výrazně se ve výpisu propíše barva stavu */}
           <Card>
@@ -2454,6 +2384,28 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
               )}
             </Card>
           )}
+          <Advanced label="Pokročilé: výkon a efekty">
+          <Card>
+            <CardHeader
+              title="Výkon"
+              description="Rozostření za průhlednými panely je náročné na grafiku. Pokud aplikace sekne při posouvání, omezením efektů se chod znatelně zrychlí. Na Windows a ve webové verzi je to zapnuté od začátku. Volba platí jen pro tohle zařízení – na ostatní se nepřenáší."
+              right={hintEfekty.node}
+            />
+            <SettingRows>
+              <SettingRow
+                clickable
+                label="Omezit efekty (rychlejší chod)"
+                control={
+                  <input
+                    type="checkbox"
+                    checked={uiCfg.app.reducedEffects === true}
+                    onChange={(e) => updateUi({ ...uiCfg, app: { ...uiCfg.app, reducedEffects: e.target.checked } }, hintEfekty)}
+                  />
+                }
+              />
+            </SettingRows>
+          </Card>
+          </Advanced>
         </>
       )}
 
@@ -2588,8 +2540,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
               label="Výchozí záruka na opravu – spotřebitel"
               description="Zákazník bez IČO na zakázce. Zákonná lhůta pro spotřebitele je 24 měsíců."
               control={
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <Input
+                <InputWithUnit
                     type="number"
                     min={0}
                     max={120}
@@ -2598,10 +2549,9 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                     onChange={(e) => setZarukaSpotrebitelText(e.target.value)}
                     onBlur={(e) => { void saveZarukaOpravy("spotrebitel", e.target.value).then((ok) => { if (ok) hintZaruka.show(); }); }}
                     aria-label="Výchozí záruka na opravu pro spotřebitele v měsících"
-                    style={{ width: 90 }}
+                    unit="měsíců"
+                    width={150}
                   />
-                  <span style={{ color: "var(--muted)", fontSize: 13 }}>měsíců</span>
-                </span>
               }
             />
             <SettingRow
@@ -2609,8 +2559,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
               label="Výchozí záruka na opravu – firma"
               description="Zákazník s IČO na zakázce. 0 = bez záruky."
               control={
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <Input
+                <InputWithUnit
                     type="number"
                     min={0}
                     max={120}
@@ -2619,10 +2568,9 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                     onChange={(e) => setZarukaFirmaText(e.target.value)}
                     onBlur={(e) => { void saveZarukaOpravy("firma", e.target.value).then((ok) => { if (ok) hintZaruka.show(); }); }}
                     aria-label="Výchozí záruka na opravu pro firmu v měsících"
-                    style={{ width: 90 }}
+                    unit="měsíců"
+                    width={150}
                   />
-                  <span style={{ color: "var(--muted)", fontSize: 13 }}>měsíců</span>
-                </span>
               }
             />
           </SettingRows>
@@ -2686,20 +2634,18 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
               label="Výchozí hodinová sazba"
               description="Předvyplní se u každé nové hodinové práce; u konkrétní zakázky ji lze přepsat. Prázdné = sazbu zadává technik pokaždé."
               control={
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <Input
+                <InputWithUnit
                     type="number"
                     min={0}
                     step={10}
                     value={hodinovaSazbaText}
                     onChange={(e) => setHodinovaSazbaText(e.target.value)}
                     onBlur={(e) => { void saveHodinovaSazba(e.target.value).then((ok) => { if (ok) hintSazba.show(); }); }}
-                    placeholder="např. 800"
+                    placeholder="800"
                     aria-label="Výchozí hodinová sazba v Kč za hodinu"
-                    style={{ width: 120 }}
+                    unit="Kč/h"
+                    width={160}
                   />
-                  <span style={{ color: "var(--muted)", fontSize: 13 }}>Kč/h</span>
-                </span>
               }
             />
             <SettingRow
@@ -3052,7 +2998,7 @@ function FunkceTarifu({ nazev }: { nazev: string }) {
     <Card>
       <CardHeader title={nazev} description="Součást tarifu Business a Enterprise." />
       <div style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.6 }}>
-        Tarif změníte v Nastavení → Servis → Předplatné. Stávající data zůstanou zachovaná.
+        Tarif změníte v Nastavení → Firma → Předplatné. Stávající data zůstanou zachovaná.
       </div>
     </Card>
   );
