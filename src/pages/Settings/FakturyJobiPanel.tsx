@@ -426,7 +426,7 @@ export function FakturyJobiPanel() {
     <Card>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12, marginBottom: 14 }}>
         <div>
-          <div style={{ fontWeight: 950, fontSize: 14, marginBottom: 4, color: "var(--text)" }}>Faktury za Jobi</div>
+          <div style={{ fontWeight: 950, fontSize: 14, marginBottom: 4, color: "var(--text)" }}>Faktury za jobi</div>
           <div style={{ fontSize: 13, color: "var(--muted)", maxWidth: 640 }}>
             {automat
               ? "Předplatné servisů fakturou převodem s QR platbou. Období běží od začátku placeného předplatného (měsíčně, nebo ročně se slevou); faktura vzniká 14 dní předem a tarif zapne až úhrada. Přehledy a automat jsou v panelu Finance Jobi. Pouze root owner."

@@ -1049,7 +1049,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       ),
       subsections: [
         { key: "orders_statuses", label: "Statusy zakázek", keywords: ["status", "stav", "statusy", "stavy", "barvy", "finální", "pořadí", "hotovo", "přijato"] },
-        { key: "orders_required_fields", label: "Povinná pole", keywords: ["telefon", "povinné", "povinný", "pole", "validace", "telefon zákazníka"] },
+        { key: "orders_required_fields", label: "Povinná pole", keywords: ["telefon", "povinné", "povinný", "pole", "validace", "telefon zákazníka", "souhlas", "souhlasy", "souhlas se SMS", "předvyplnit souhlasy", "GDPR"] },
         { key: "orders_detail", label: "Detail zakázky", keywords: ["detail", "sekce", "karty", "skrýt", "portál", "náhradní", "technik", "kontrola", "zobrazit"] },
         { key: "orders_slevy", label: "Slevy", keywords: ["sleva", "slevy", "procenta", "%", "přednastavené", "rychlá sleva", "kč"] },
         ...(isAdmin && maModul("branches") ? [{ key: "orders_zasilky" as const, label: "Přesuny mezi pobočkami", keywords: ["zásilka", "zásilky", "přesun", "pobočka", "poslat", "odeslat", "převzít", "svoz", "sledovací číslo", "dopravce"] }] : []),
@@ -1504,7 +1504,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                       onClick={async () => {
                         if (
                           !confirm(
-                            "Odpojit SMS u tohoto servisu?\n\nTento servis přestane používat přiřazené číslo. Konverzace v Jobi zůstanou. U jiných servisů se stejným sdíleným číslem nic nemění."
+                            "Odpojit SMS u tohoto servisu?\n\nTento servis přestane používat přiřazené číslo. Konverzace v jobi zůstanou. U jiných servisů se stejným sdíleným číslem nic nemění."
                           )
                         ) {
                           return;
@@ -2681,7 +2681,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
         <Card data-tour="settings-zaruka-opravy">
           <CardHeader
             title="Záruka na opravu"
-            description="Při vydání zakázky se na ni zapíše, do kdy platí záruka: datum vydání + nejdelší záruka z provedených oprav. Opravy z ceníku můžou mít vlastní délku (Zařízení → oprava → Záruka); ostatní dostanou výchozí. Při zakládání reklamace pak Jobi ukáže, jestli je zakázka ještě v záruce."
+            description="Při vydání zakázky se na ni zapíše, do kdy platí záruka: datum vydání + nejdelší záruka z provedených oprav. Opravy z ceníku můžou mít vlastní délku (Zařízení → oprava → Záruka); ostatní dostanou výchozí. Při zakládání reklamace pak jobi ukáže, jestli je zakázka ještě v záruce."
             right={hintZaruka.node}
           />
           <SettingRows>

@@ -173,7 +173,7 @@ export function BranchesSettings({ activeServiceId, abbreviation }: { activeServ
               icon={<PlusIcon size={14} />}
               onClick={() => setEditing(emptyInput())}
               disabled={naLimitu}
-              title={naLimitu ? `Servis má zaplacené pobočky v počtu ${limit}. Vyšší počet vám nastaví správce Jobi.` : undefined}
+              title={naLimitu ? `Servis má zaplacené pobočky v počtu ${limit}. Vyšší počet vám nastaví správce jobi.` : undefined}
             >
               Přidat pobočku
             </Button>

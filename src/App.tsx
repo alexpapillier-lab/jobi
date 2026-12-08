@@ -616,7 +616,7 @@ export default function App() {
       if (novinky.length === 1) {
         showPersistentToast(`Novinka: ${novinky[0].nazev}`, "info", { actionLabel: "Projít průvodce", onAction: () => spustPruvodce(novinky[0]), subtitle: novinky[0].popis, silent: true, onDismiss: () => zavritNovinky([novinky[0].id]) });
       } else if (novinky.length > 1) {
-        showPersistentToast(`${novinky.length} novinky v Jobi`, "info", {
+        showPersistentToast(`${novinky.length} novinky v jobi`, "info", {
           actionLabel: "Zobrazit",
           onAction: () => {
             setOpenSettingsToSubsection({ category: "app", subsection: "about_help" });
@@ -2024,7 +2024,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
             role="status"
             style={{ position: "fixed", left: "50%", bottom: 76, transform: "translateX(-50%)", zIndex: 1200, display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", borderRadius: 14, border: "1px solid var(--border)", background: "var(--panel)", boxShadow: "var(--shadow)", fontSize: 13, color: "var(--text)", maxWidth: "calc(100vw - 32px)" }}
           >
-            <span>Je připravená nová verze Jobi.</span>
+            <span>Je připravená nová verze jobi.</span>
             <button
               type="button"
               onClick={aktualizaceWebu.obnovit}

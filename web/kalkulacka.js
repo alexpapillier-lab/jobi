@@ -1,4 +1,4 @@
-/* Kalkulačka předplatného Jobi (appjobi.com, sekce #doplnky).
+/* Kalkulačka předplatného jobi (appjobi.com, sekce #doplnky).
  *
  * Ceny a pravidla jsou STEJNÁ jako v aplikaci (src/lib/cenik.ts) a v databázi
  * (jobi_predplatne_cena). Blok CENIK níž musí odpovídat src/lib/cenik.ts –

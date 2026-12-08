@@ -108,7 +108,7 @@ ${z.email ? "" : `<p style="margin:16px 0 0;font-size:12px;color:#666">Kontakt n
     from,
     to: [prijemce],
     ...(z.email ? { reply_to: [z.email] } : {}),
-    subject: `${PREDMET_PREFIX} Úprava Jobi na míru – ${predmetJmeno}`.slice(0, 200),
+    subject: `${PREDMET_PREFIX} Úprava jobi na míru – ${predmetJmeno}`.slice(0, 200),
     html,
     text,
   };

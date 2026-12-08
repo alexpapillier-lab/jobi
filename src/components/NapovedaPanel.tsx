@@ -6,6 +6,7 @@ import { SearchIcon, XIcon } from "./icons";
 import { MIN_DELKA_DOTAZU, hledejVPruvodcich, type Pruvodce, type StavPruvodcu } from "../lib/pruvodci";
 import { clankyKObrazovce, dokumentyZIndexu, hledej, pripravIndex, type DokumentNapovedy, type PripravenyIndex } from "../lib/napovedaHledani";
 import { NAPOVEDA_WEB } from "../lib/napovedaOdkazy";
+import { zdrojeZIndexu } from "../lib/napovedaZdroje";
 import { otevriVProhlizeci } from "../lib/platform";
 
 import { textChyby } from "../utils/errorNormalizer";
@@ -31,7 +32,7 @@ export type KontextAgenta = {
   stranky: string[];
 };
 
-type Zprava = { role: "user" | "assistant"; content: string; akce?: Array<{ typ: string; [k: string]: unknown }> };
+type Zprava = { role: "user" | "assistant"; content: string; akce?: Array<{ typ: string; [k: string]: unknown }>; zdroje?: Array<{ cislo: number; nazev: string; url: string }> };
 
 const KLIC_NENASTAVENO = "jobsheet_napoveda_agent_vypnuty";
 
@@ -191,7 +192,8 @@ export function NapovedaPanel({
         kroky: p.kroky.map((k) => ({ title: k.title, description: k.description })),
       }));
       const { data, error } = await supabase.functions.invoke("napoveda-agent", {
-        body: { service_id: activeServiceId, otazka, historie, kontext: { page, subsection, ...kontext, nastaveni }, pruvodci },
+        // Zdroje = veřejné úseky nápovědy k dotazu; agent odpovídá jen z nich a cituje je (E6).
+        body: { service_id: activeServiceId, otazka, historie, kontext: { page, subsection, ...kontext, nastaveni }, pruvodci, zdroje: idxClanku ? zdrojeZIndexu(idxClanku.index, otazka) : [] },
       });
       // deno-lint-ignore no-explicit-any
       const d = (data ?? {}) as any;
@@ -217,14 +219,15 @@ export function NapovedaPanel({
         return;
       }
       const akce = Array.isArray(d.akce) ? d.akce : [];
-      setZpravy((z) => [...z, { role: "assistant", content: String(d.odpoved ?? ""), akce }]);
+      const zdroje = Array.isArray(d.zdroje) ? (d.zdroje as Zprava["zdroje"]) : undefined;
+      setZpravy((z) => [...z, { role: "assistant", content: String(d.odpoved ?? ""), akce, zdroje }]);
       provedAkce(akce);
     } catch (e) {
       setZpravy((z) => [...z, { role: "assistant", content: `Nepodařilo se odpovědět: ${textChyby(e)}` }]);
     } finally {
       setPosilam(false);
     }
-  }, [text, posilam, activeServiceId, zpravy, stav.dostupne, page, subsection, kontext, provedAkce]);
+  }, [text, posilam, activeServiceId, zpravy, stav.dostupne, page, subsection, kontext, provedAkce, idxClanku]);
 
   if (!open) return null;
 
@@ -397,6 +400,15 @@ export function NapovedaPanel({
           <div key={i} style={{ display: "flex", justifyContent: z.role === "user" ? "flex-end" : "flex-start" }}>
             <div style={{ maxWidth: "88%", padding: "8px 12px", borderRadius: 12, fontSize: 13, lineHeight: 1.45, whiteSpace: "pre-wrap", background: z.role === "user" ? "var(--accent)" : "var(--panel-2)", color: z.role === "user" ? "#fff" : "var(--text)" }}>
               {z.content}
+              {z.zdroje && z.zdroje.length > 0 && (
+                <div style={{ marginTop: 6, display: "grid", gap: 2, fontSize: 12 }}>
+                  {z.zdroje.filter((x) => x.url.startsWith(`${NAPOVEDA_WEB}/napoveda/`)).map((x) => (
+                    <button key={x.cislo} type="button" onClick={() => void otevriVProhlizeci(x.url)} style={{ background: "none", border: "none", padding: 0, textAlign: "left", color: "var(--accent)", cursor: "pointer", font: "inherit" }}>
+                      [{x.cislo}] {x.nazev} ↗
+                    </button>
+                  ))}
+                </div>
+              )}
               {z.akce && z.akce.length > 0 && (
                 <div style={{ marginTop: 6, display: "flex", gap: 6, flexWrap: "wrap" }}>
                   {z.akce.map((a, j) => (
@@ -424,7 +436,7 @@ export function NapovedaPanel({
                 void odeslat();
               }
             }}
-            placeholder="Zeptejte se, jak se v Jobi něco dělá…"
+            placeholder="Zeptejte se, jak se v jobi něco dělá…"
             rows={1}
             aria-label="Dotaz na nápovědu"
             style={{ flex: 1, resize: "none", padding: "9px 12px", borderRadius: 12, border, background: "var(--panel-2)", color: "var(--text)", font: "inherit", fontSize: 13, lineHeight: 1.35, outline: "none", maxHeight: 120 }}
@@ -443,7 +455,7 @@ export function NapovedaPanel({
         </div>
       )}
       <div style={{ padding: "0 12px 8px", fontSize: 11, color: "var(--muted)" }}>
-        {agentVypnuty ? "Nenašli jste odpověď? Napište nám v Nastavení → Nápověda a podpora." : "Odpovídá z nápovědy Jobi; nevidí vaše zakázky ani zákazníky."}
+        {agentVypnuty ? "Nenašli jste odpověď? Napište nám v Nastavení → Nápověda a podpora." : "Odpovídá z nápovědy jobi; nevidí vaše zakázky ani zákazníky."}
       </div>
     </div>
   );

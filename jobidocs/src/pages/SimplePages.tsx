@@ -38,7 +38,7 @@ export function PrinterPage({ serviceId, serviceName }: { serviceId: string | nu
     <div className="glass-panel" style={{ maxWidth: 640 }}>
       <h2 style={{ marginTop: 0 }}>Tiskárna</h2>
       <p style={{ color: "var(--muted)", fontSize: 13 }}>
-        Na tuto tiskárnu půjdou dokumenty servisu <b>{serviceName || "—"}</b> tisknuté z Jobi i zkušební tisky z editoru. Nastavení platí pro tento počítač.
+        Na tuto tiskárnu půjdou dokumenty servisu <b>{serviceName || "—"}</b> tisknuté z jobi i zkušební tisky z editoru. Nastavení platí pro tento počítač.
       </p>
       <div className="in-row">
         <label>Tiskárna</label>
@@ -143,7 +143,7 @@ export function AboutPage({ version }: { version: string }) {
     <div className="glass-panel" style={{ maxWidth: 640 }}>
       <h2 style={{ marginTop: 0 }}>O aplikaci</h2>
       <p style={{ fontSize: 13 }}>
-        <b>JobiDocs {version}</b> – tisk a export dokumentů z Jobi. Šablony dokumentů se ukládají pro celý servis, tiskárna pro tento počítač.
+        <b>JobiDocs {version}</b> – tisk a export dokumentů z jobi. Šablony dokumentů se ukládají pro celý servis, tiskárna pro tento počítač.
       </p>
       <h3 style={{ fontSize: 15 }}>Aktualizace</h3>
       {bridge && (

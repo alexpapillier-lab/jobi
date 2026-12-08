@@ -1,15 +1,15 @@
 ---
 id: import-a-api
 kategorie: jobi-web
-nazev: Online rezervace, Jobi Web, import dat a API
-shrnuti: Rezervace z webu, Jobi Web, API a webhooky a nahrání zákazníků, katalogu a skladu ze souboru.
+nazev: Online rezervace, jobi Web, import dat a API
+shrnuti: Rezervace z webu, jobi Web, API a webhooky a nahrání zákazníků, katalogu a skladu ze souboru.
 obrazovky: [calendar, customers, devices, settings:orders_rezervace, settings:service_api]
 pruvodci: [nastaveni-rezervace, kalendar, objednavky-z-webu, nastaveni-api]
 klicova_slova: [rezervace, objednání, formulář na web, widget, import, csv, api, token, webhook]
 overeno: 2026-12-07
 ---
 
-**Online rezervace** má každý tarif a nastavíte je v **{{nastaveni:orders_rezervace}}**: zapnete přijímání, vyplníte adresu servisu, otevírací dny a hodiny a zkopírujete kód formuláře na svůj web. Zákazník napíše, co má za zařízení a kdy chce přijít; rezervace přistane v **Kalendáři**, kde ji potvrdíte nebo z ní jedním kliknutím založíte zakázku s předvyplněnými údaji. S **Jobi Webem** formulář navíc nabídne model a opravy z vašeho ceníku: zákazník si může zaškrtnout i víc oprav najednou a hned vidí předběžnou cenu, jak dlouho to potrvá a kdy bude hotovo. Zakázka založená z takové rezervace už má opravy připravené.
+**Online rezervace** má každý tarif a nastavíte je v **{{nastaveni:orders_rezervace}}**: zapnete přijímání, vyplníte adresu servisu, otevírací dny a hodiny a zkopírujete kód formuláře na svůj web. Zákazník napíše, co má za zařízení a kdy chce přijít; rezervace přistane v **Kalendáři**, kde ji potvrdíte nebo z ní jedním kliknutím založíte zakázku s předvyplněnými údaji. S **jobi Webem** formulář navíc nabídne model a opravy z vašeho ceníku: zákazník si může zaškrtnout i víc oprav najednou a hned vidí předběžnou cenu, jak dlouho to potrvá a kdy bude hotovo. Zakázka založená z takové rezervace už má opravy připravené.
 
 
 **Jobi Web** jsou hotové prvky pro váš vlastní web: formulář „Pošlete nám zařízení“, ceník oprav a rezervace s výběrem oprav a cenou. Kód pro vložení na web zkopírujete v **{{nastaveni:service_api}}**. {{dostupnost:web}}

@@ -172,7 +172,7 @@ function bunkaHtml(b: Bunka): string {
         : `<span class="pt-txt">${typo(b.t)}</span>`)
         + (b.pozn ? `<small${b.sr ? ' aria-hidden="true"' : ""}>${typo(b.pozn)}</small>` : "");
     case "doplnek":
-      return `<span class="pt-dopl"><span class="pt-plus" aria-hidden="true">+</span><span><span class="sr-only">placený doplněk ${typo(b.nazev)}, </span><b>${kc(b.cena)}</b><span class="pt-mes">&nbsp;/&nbsp;měs.</span></span></span>`
+      return `<span class="pt-dopl"><span class="pt-plus" aria-hidden="true">+</span><span><span class="sr-only">placený doplněk ${typo(b.nazev.replace(/^Jobi\b/, "jobi"))}, </span><b>${kc(b.cena)}</b><span class="pt-mes">&nbsp;/&nbsp;měs.</span></span></span>`
         + `<small>${b.pozn ? typo(b.pozn) : typo(b.nazev)}</small>`;
   }
 }

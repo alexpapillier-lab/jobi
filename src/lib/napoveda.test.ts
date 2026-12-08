@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { dostupnost, inline, odTarifu, sestav, telo, ZAKAZANA_SLOVA } from "../../scripts/napoveda/sestav.ts";
 
@@ -11,7 +11,7 @@ import { dostupnost, inline, odTarifu, sestav, telo, ZAKAZANA_SLOVA } from "../.
 const koren = new URL("../../", import.meta.url);
 const cti = (p: string) => readFileSync(new URL(p, koren), "utf8");
 const clanky = Object.fromEntries(readdirSync(new URL("docs/napoveda/clanky/", koren)).filter((f) => f.endsWith(".md")).map((f) => [f, cti(`docs/napoveda/clanky/${f}`)]));
-const zdroje = { settings: cti("src/pages/Settings.tsx"), pruvodci: cti("src/lib/pruvodci.ts"), sidebar: cti("src/layout/Sidebar.tsx"), sablona: cti("docs/napoveda/_sablona.html"), clanky, synonyma: cti("docs/napoveda/synonyma.txt"), hledani: cti("src/lib/napovedaHledani.ts"), hledaniWeb: cti("src/lib/napovedaHledaniWeb.ts") };
+const zdroje = { settings: cti("src/pages/Settings.tsx"), pruvodci: cti("src/lib/pruvodci.ts"), sidebar: cti("src/layout/Sidebar.tsx"), sablona: cti("docs/napoveda/_sablona.html"), clanky, synonyma: cti("docs/napoveda/synonyma.txt"), hledani: cti("src/lib/napovedaHledani.ts"), hledaniWeb: cti("src/lib/napovedaHledaniWeb.ts"), videa: existsSync(new URL("web/napoveda/videa/", koren)) ? readdirSync(new URL("web/napoveda/videa/", koren)) : [] };
 const v = sestav(zdroje);
 
 describe("nápověda – generování", () => {
@@ -69,6 +69,18 @@ describe("nápověda – bezpečný Markdown a zdroj pravdy", () => {
     expect(odTarifu("branches")).toBe("od tarifu Business");
     expect(odTarifu("access")).toBe("v každém tarifu");
     expect(dostupnost("neexistuje")).toBeNull();
+  });
+
+  it("video: líné načtení, MP4 i WebM s plakátem, chybějící soubory jsou chyba", () => {
+    const kk = { ...k(), videa: new Set(["ukazka.mp4", "ukazka.webm", "ukazka.jpg"]) };
+    const t = telo("{{video:ukazka|Příjem zakázky za minutu}}", kk);
+    expect(kk.chyby).toEqual([]);
+    expect(t.html).toContain('preload="none"');
+    expect(t.html).toContain('<source src="/napoveda/videa/ukazka.mp4" type="video/mp4">');
+    expect(t.html).toContain('poster="/napoveda/videa/ukazka.jpg"');
+    const bez = k();
+    telo("{{video:chybi|Nic}}", bez);
+    expect(bez.chyby.join()).toContain("video „chybi“ nemá");
   });
 
   it("neveřejné pojmy se v článku odhalí", () => {
