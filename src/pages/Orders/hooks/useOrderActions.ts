@@ -399,6 +399,11 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
       /* Už nahrané přijímací fotky (odkazy do úložiště) – např. zakázka
          vzniklá převodem reklamace (lib/reklamacePrijem). Jdou k první zakázce. */
       const hotoveFotkyPred = ((newDraft as any).hotoveFotkyPred as string[] | undefined)?.filter((u) => typeof u === "string" && u) ?? [];
+      /* Sloupce, které formulář nemá (IMEI vedle SN, značka, model, datum přijetí) –
+         převod reklamace je dává do sloupceNavic; prázdné hodnoty se neposílají. */
+      const sloupceNavic = Object.fromEntries(
+        Object.entries(((newDraft as any).sloupceNavic as Record<string, string | null> | undefined) ?? {}).filter(([, v]) => typeof v === "string" && v.trim()),
+      );
 
       let accumulatedTickets = [...cloudTickets];
       const createdTickets: TicketEx[] = [];
@@ -460,6 +465,7 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
           discount_value: dev.discountType ? (dev.discountValue ?? null) : ((newDraft as any).discountValue ?? null),
           // Zápůjčka zadaná při příjmu patří k první zakázce (náhradní kus je jen jeden).
           loaner: i === 0 ? (newDraft.zapujcka ?? null) : null,
+          ...(i === 0 ? sloupceNavic : {}),
         };
 
         const { data, error } = await (supabase
