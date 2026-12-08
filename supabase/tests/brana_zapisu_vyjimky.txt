@@ -59,3 +59,7 @@ feature_skupiny_servisu     # cílení feature flags – jen majitel aplikace (R
 feature_flagy_vybrane       # vybrané servisy feature flagů – jen majitel aplikace (RPC owner_flag_uloz)
 feedback_zdroje             # Feedback Center (Owner) – jen majitel aplikace přes RPC; service_id = kdo požádal, ne data servisu
 oznameni_prijemci           # příjemci oznámení Jobi – zapisuje jen zveřejňovací RPC majitele aplikace
+pojistky_servis             # výjimky stropů SMS/e-mailů – jen majitel aplikace (RPC owner_pojistka_servis)
+pojistky_udalosti           # log zastavených odeslání – zapisuje jen sms_rezervuj/email_rezervuj (service_role)
+email_odeslane              # počítadlo e-mailů – zapisuje jen email_rezervuj (service_role), i u zamčeného servisu
+bezpecnostni_audit          # bezpečnostní audit – zapisuje jen trigger, záznam se nesmí zablokovat zámkem servisu

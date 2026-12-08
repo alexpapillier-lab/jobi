@@ -480,7 +480,20 @@ export type Rezervace =
   | { vysledek: "probiha" | "nejiste"; id: string }
   | { vysledek: "vycerpano"; spotrebovano: number; limit: number; zprava: string }
   | { vysledek: "bez_naroku" }
+  /** Pojistka platformy (vypínač nebo strop) – SMS se neodešle, zapsáno v pojistky_udalosti. */
+  | { vysledek: "pojistka"; duvod: string; zprava: string }
   | { vysledek: "chyba"; chyba: string };
+
+/**
+ * Hláška pro obsluhu, když SMS zastaví pojistka platformy (migrace
+ * 20261229100000). Nic neprozrazuje o ostatních servisech ani o stropech.
+ */
+export function zpravaPojistky(duvod: string): string {
+  if (duvod === "vypnuto") return "Odesílání SMS je v jobi dočasně pozastavené. Zkuste to prosím později.";
+  if (duvod === "strop_minuta_servis" || duvod === "strop_minuta_platforma") return "Odesíláte příliš mnoho SMS najednou. Zkuste to prosím za minutu.";
+  if (duvod === "strop_den_servis") return "Servis dnes dosáhl denního limitu SMS. Další půjdou odeslat zítra, nebo se ozvěte podpoře jobi.";
+  return "Odesílání SMS je teď omezené. Zkuste to prosím později.";
+}
 
 /**
  * Zarezervuje segmenty pod zámkem servisu. Souběžná odeslání tak nepřetáhnou
@@ -505,6 +518,10 @@ export async function rezervujSms(
   });
   if (error) return { vysledek: "chyba", chyba: String(error.message ?? error) };
   const r = (data ?? {}) as Record<string, unknown>;
+  if (r.vysledek === "pojistka") {
+    const duvod = typeof r.duvod === "string" ? r.duvod : "vypnuto";
+    return { vysledek: "pojistka", duvod, zprava: zpravaPojistky(duvod) };
+  }
   if (r.vysledek === "vycerpano") {
     const spotrebovano = Number(r.spotrebovano ?? 0);
     const limit = Number(r.limit ?? 0);

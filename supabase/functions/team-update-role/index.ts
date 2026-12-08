@@ -186,11 +186,16 @@ serve(async (req) => {
     if (roleNorm === "member") {
       updatePayload.capabilities = DEFAULT_MEMBER_CAPABILITIES;
     }
-    const { error: updateError } = await svc
+    const zmenaRole = svc
       .from("service_memberships")
       .update(updatePayload)
       .eq("service_id", serviceId)
       .eq("user_id", targetUserId);
+    // Kdo změnu udělal: trigger bezpečnostního auditu (migrace 20261229100000)
+    // u service_role nezná auth.uid(), vezme hlavičku x-jobi-kdo.
+    // deno-lint-ignore no-explicit-any
+    const sKym = (zmenaRole as any).setHeader?.("x-jobi-kdo", userId) ?? zmenaRole;
+    const { error: updateError } = await sKym;
 
     if (updateError) {
       return new Response(
