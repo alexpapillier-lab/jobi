@@ -3,10 +3,10 @@ id: prijem-zakazky
 kategorie: zakazky
 nazev: Příjem a zpracování zakázky
 shrnuti: Nová zakázka, zařízení, řádek kroků, hodinová práce, kontrola po opravě, náhradní zařízení a povinná pole.
-obrazovky: [orders, settings:orders_prace, settings:orders_kontrola, settings:orders_nahradni, settings:orders_required_fields]
+obrazovky: [orders, settings:orders_prace, settings:orders_kontrola, settings:orders_nahradni, settings:orders_required_fields, settings:orders_navrh_terminu]
 pruvodci: [nova-zakazka, detail-zakazky, nastaveni-prace, nastaveni-kontrola, nastaveni-nahradni, nastaveni-povinna-pole]
-klicova_slova: [nová zakázka, příjem, zařízení, fotky, stopky, kauce, zápůjčka, checklist]
-overeno: 2026-12-08
+klicova_slova: [nová zakázka, příjem, zařízení, fotky, stopky, kauce, zápůjčka, checklist, termín dokončení, hotovo do, odhad termínu]
+overeno: 2026-12-09
 ---
 
 ## Nová zakázka
@@ -19,6 +19,14 @@ Zákazníka stačí začít psát a jobi napoví z těch, které už máte. U fi
 
 Do jedné zakázky se vejde víc zařízení. U každého se zvlášť eviduje stav při převzetí, příslušenství a fotky.
 
+
+## Návrh termínu dokončení
+
+Pod polem **Předpokládaný termín dokončení** vám jobi nabídne termín podle toho, jak dlouho vám podobné opravy trvaly, třeba „Obvykle hotovo do čt 11. 12. (medián 2 dny, 37 podobných zakázek)“. Tlačítkem **Použít** ho vložíte do pole; sám se nevyplní a termín, který jste zadali, nepřepíše.
+
+Počítá se z dokončených zakázek vašeho servisu za posledních 6 měsíců se stejným typem zařízení a stejnou nebo podobnou opravou (nejdřív stejný model). Doba se měří od přijetí do přepnutí do stavu typu Připraveno nebo Hotovo, jinak do vydání. Storno a výjimečně dlouhé nebo krátké zakázky se nepočítají. Návrh se ukáže, až je podobných zakázek aspoň pět. Když máte v nastavení online rezervací vybrané otevírací dny, počítá se jen v nich a státní svátky se přeskočí.
+
+Návrh vypnete v **{{nastaveni:orders_navrh_terminu}}**.
 
 ## Detail zakázky a řádek kroků
 
