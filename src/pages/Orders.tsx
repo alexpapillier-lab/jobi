@@ -37,6 +37,7 @@ import { drzeneKlice, poleZFormulare, sloucSRozepsanym, type PoleZakazky } from 
 import { sjetNaKartu } from "../components/orders/PostupZakazky";
 import { useSbaleno } from "../components/orders/SbalitelnaSekce";
 import { dniBezZmenyJinde, stitekUmisteni, umisteniZakazky, type Zasilka } from "../lib/zasilky";
+import { dniVeStavu } from "../lib/dniVeStavu";
 import { ensurePortalToken, portalUrl } from "../lib/portal";
 import { useBranches, filterByBranch } from "../context/BranchContext";
 import { companyDataForBranch, getCachedBranch, setTicketBranch, type Branch } from "../lib/branches";
@@ -201,6 +202,7 @@ export default function Orders({
     skryteSekce,
     zasilkyZapnuty,
     nastaveniZasilek,
+    nastaveniDniVeStavu,
     chatZapnuty,
     typyZarizeni,
     moznostiZarizeni,
@@ -1516,7 +1518,9 @@ export default function Orders({
     // Optimistic update
     const prevStatus = statusById[ticketId] ?? (ticket?.status as any);
     setStatusById((prev) => ({ ...prev, [ticketId]: next }));
-      setCloudTickets((prev) => prev.map((t) => (t.id === ticketId ? ({ ...t, status: next as any } as TicketEx) : t)));
+    // Čas změny stavu plní databáze; do odpovědi se štítek „V tomto stavu N dní“ schová hned.
+    const prevStatusChangedAt = ticket?.statusChangedAt ?? null;
+      setCloudTickets((prev) => prev.map((t) => (t.id === ticketId ? ({ ...t, status: next as any, statusChangedAt: t.status === next ? t.statusChangedAt : new Date().toISOString() } as TicketEx) : t)));
 
     // Call RPC if supabase is available
     if (supabase) {
@@ -1620,7 +1624,7 @@ export default function Orders({
           }
           return next;
         });
-        setCloudTickets((prev) => prev.map((t) => (t.id === ticketId ? ({ ...t, status: prevStatus as any } as TicketEx) : t)));
+        setCloudTickets((prev) => prev.map((t) => (t.id === ticketId ? ({ ...t, status: prevStatus as any, statusChangedAt: prevStatusChangedAt } as TicketEx) : t)));
 
         console.error("[change_ticket_status] error", err);
         const errorMessage = err?.message || "Neznámá chyba";
@@ -2295,6 +2299,7 @@ export default function Orders({
     requestedRepair: t.requestedRepair,
     createdAt: t.createdAt,
     status: (t.status as any) ?? statusById[t.id] ?? null,
+    veStavuDni: dniVeStavu({ status: (t.status as any) ?? statusById[t.id] ?? null, statusChangedAt: t.statusChangedAt }, nastaveniDniVeStavu),
     discountType: t.discountType,
     discountValue: t.discountValue,
     performedRepairs: t.performedRepairs,
@@ -2302,7 +2307,7 @@ export default function Orders({
     termin: terminById.get(t.id) ?? null,
     // Číslo faktury, která zakázku kryje (i souhrnná); záloha štítek nemá.
     faktura: stitekFaktury(fakturaByTicketId[t.id]),
-  }), [statusById, pridelovaniTechnika, clenove, zasilkyZapnuty, hasBranches, branchById, activeBranchId, nastaveniZasilek.upozorneniDni, fakturaByTicketId, odkudCestuji, terminById]);
+  }), [statusById, pridelovaniTechnika, clenove, zasilkyZapnuty, hasBranches, branchById, activeBranchId, nastaveniZasilek.upozorneniDni, fakturaByTicketId, odkudCestuji, terminById, nastaveniDniVeStavu]);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
@@ -2490,6 +2495,7 @@ export default function Orders({
             statusActionsMap={statusActionsMap}
             setTicketStatus={setTicketStatus}
             setClaimStatus={setClaimStatus}
+            nastaveniDniVeStavu={nastaveniDniVeStavu}
             ticketViewers={ticketViewers}
             kolegoveVDetailu={kolegoveVDetailu}
             hasBranches={hasBranches}

@@ -93,10 +93,11 @@
         <span class="mono">V článku</span>
         <ol>
           <li><a href="#stavy-zakazek"><span class="n">01</span><span>Stavy zakázek</span></a></li>
-          <li><a href="#k-cemu-jsou-automatizace"><span class="n">02</span><span>K čemu jsou automatizace</span></a></li>
-          <li><a href="#navod-zprava-pripraveno-k-vyzvednuti"><span class="n">03</span><span>Návod: zpráva „Připraveno k vyzvednutí“</span></a></li>
-          <li><a href="#hotova-pravidla-na-jedno-kliknuti"><span class="n">04</span><span>Hotová pravidla na jedno kliknutí</span></a></li>
-          <li><a href="#na-co-myslet"><span class="n">05</span><span>Na co myslet</span></a></li>
+          <li><a href="#zakazky-ktere-lezi-ve-stavu-moc-dlouho"><span class="n">02</span><span>Zakázky, které leží ve stavu moc dlouho</span></a></li>
+          <li><a href="#k-cemu-jsou-automatizace"><span class="n">03</span><span>K čemu jsou automatizace</span></a></li>
+          <li><a href="#navod-zprava-pripraveno-k-vyzvednuti"><span class="n">04</span><span>Návod: zpráva „Připraveno k vyzvednutí“</span></a></li>
+          <li><a href="#hotova-pravidla-na-jedno-kliknuti"><span class="n">05</span><span>Hotová pravidla na jedno kliknutí</span></a></li>
+          <li><a href="#na-co-myslet"><span class="n">06</span><span>Na co myslet</span></a></li>
         </ol>
       </nav>
     </div>
@@ -105,6 +106,9 @@
 <h2 id="stavy-zakazek">Stavy zakázek</h2>
 <p>Nový servis začíná se stavy Přijato, Diagnostika, Oprava, Testování, Připraveno, Dokončeno a&nbsp;Zrušeno. Přejmenujete je, přidáte nebo změníte pořadí v&nbsp;<b>Nastavení → Zakázky → Statusy zakázek</b>: název, barva, pořadí a&nbsp;jestli je stav konečný. Konečné stavy odečítají díly ze skladu a&nbsp;zakázka se přesune mezi dokončené.</p>
 <p>Historie každé změny zůstává v&nbsp;zakázce, včetně toho, kdo ji udělal. Když zakázka končí stornem (stav Zrušeno, Storno a&nbsp;podobně), jobi se zeptá na důvod a&nbsp;uloží ho do historie – hodí se pro statistiku i&nbsp;při sporu se zákazníkem.</p>
+<h2 id="zakazky-ktere-lezi-ve-stavu-moc-dlouho">Zakázky, které leží ve stavu moc dlouho</h2>
+<p>Stává se, že zakázka zůstane třeba ve stavu Dokončeno a&nbsp;nikdo ji nepřepne na Připraveno k&nbsp;vyzvednutí. V&nbsp;<b>Nastavení → Zakázky → Dlouho ve stavu</b> zaškrtněte stavy, které chcete hlídat, a&nbsp;zadejte počet dní. Zakázka, která je v&nbsp;některém z&nbsp;nich tolik dní nebo déle, má v&nbsp;seznamu zakázek i&nbsp;v detailu červený štítek „V&nbsp;tomto stavu 5 dní“. Uvidíte ji na první pohled, nemusíte ji otevírat.</p>
+<p>Dny se počítají od poslední změny stavu. Úprava oprav, poznámky nebo ceny je nenuluje. Když zakázku přepnete do jiného stavu, štítek zmizí. Funkce je ve výchozím stavu vypnutá a&nbsp;zapnete ji zaškrtnutím aspoň jednoho stavu. Měnit ji může admin nebo člen s&nbsp;oprávněním upravovat nastavení servisu.</p>
 <h2 id="k-cemu-jsou-automatizace">K&nbsp;čemu jsou automatizace</h2>
 <p>Automatizace za vás pošle zákazníkovi zprávu ve chvíli, kdy se se zakázkou něco stane. Nemusíte nikomu volat, že je oprava hotová, a&nbsp;nezapomenete na zákazníka, který si zařízení týden nevyzvedl. Pravidla nastavíte v&nbsp;<b>Nastavení → Komunikace → Automatizace</b>. Pravidlo má vždy dvě části: <b>kdy</b> se spustí a&nbsp;<b>co</b> udělá.</p>
 <p>Kdy se může spustit:</p>
@@ -141,10 +145,11 @@
 <p>Průvodce vás provede obrazovkou krok za krokem. Odkaz ho spustí ve webové verzi jobi po přihlášení; v&nbsp;desktopové aplikaci ho najdete pod <b>?</b> v&nbsp;levém menu.</p>
 <ul>
 <li><a href="/servis/?pruvodce=nastaveni-statusy">Statusy zakázek</a></li>
+<li><a href="/servis/?pruvodce=nastaveni-dni-ve-stavu">Dlouho ve stavu</a></li>
 <li><a href="/servis/?pruvodce=nastaveni-automatizace">Automatizace</a></li>
 </ul>
 
-<p class="mono">Ověřeno v&nbsp;aplikaci 7.&nbsp;12.&nbsp;2026</p>
+<p class="mono">Ověřeno v&nbsp;aplikaci 8.&nbsp;12.&nbsp;2026</p>
       </div>
       <aside class="note" aria-labelledby="nenasli-h">
         <h2 id="nenasli-h">Když tu odpověď nenajdete</h2>

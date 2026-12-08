@@ -13,6 +13,8 @@ import { CopyButton } from "../../components/CopyButton";
 import { PresenceAvatars } from "../../components/PresenceAvatars";
 import { ChatIcon, CheckIcon, CoinsIcon, DeviceIcon, DocumentIcon, EditIcon, HistoryIcon, InboxIcon, LinkIcon, PhoneIcon, PinIcon, SaveIcon, SearchIcon, TrashIcon } from "../../components/icons";
 import { formatCZ } from "../../components/tickets";
+import { TicketDniVeStavu } from "../../components/tickets/fields";
+import { dniVeStavu, type NastaveniDniVeStavu } from "../../lib/dniVeStavu";
 import { showToast } from "../../components/Toast";
 import { sazbaProNovouPolozku, type ServiceVat } from "../../hooks/useServiceVat";
 import type { StatusMeta } from "../../state/StatusesStore";
@@ -58,6 +60,8 @@ type Props = {
   statusActionsMap: Record<string, string[]>;
   setTicketStatus: (ticketId: string, next: string) => Promise<void>;
   setClaimStatus: (claimId: string, next: string) => Promise<void>;
+  /** Nastavení → Zakázky → Dlouho ve stavu: štítek „V tomto stavu N dní“ vedle stavu. */
+  nastaveniDniVeStavu?: NastaveniDniVeStavu;
   ticketViewers: TicketViewer[];
   /** Kdo další má tenhle detail otevřený / upravuje (useEditaceZakazky). */
   kolegoveVDetailu: PritomnostVDetailu[];
@@ -122,6 +126,7 @@ export function DetailHlavicka({
   statusActionsMap,
   setTicketStatus,
   setClaimStatus,
+  nastaveniDniVeStavu,
   ticketViewers,
   kolegoveVDetailu,
   hasBranches,
@@ -203,6 +208,7 @@ export function DetailHlavicka({
               <span data-tour="detail-stav" onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                 <StatusPicker value={detailStatus} statuses={statuses as any} getByKey={getByKey as any} onChange={(next) => setTicketStatus(detailedTicket.id, next)} size="sm" actionsByStatus={statusActionsMap} />
                 {isFinal(detailStatus) && <span title="Dokončená zakázka" style={{ display: "inline-flex", color: "var(--accent)" }}><CheckIcon size={14} /></span>}
+                {nastaveniDniVeStavu && <TicketDniVeStavu dni={dniVeStavu({ status: detailStatus, statusChangedAt: detailedTicket.statusChangedAt }, nastaveniDniVeStavu)} />}
               </span>
             );
           })()}

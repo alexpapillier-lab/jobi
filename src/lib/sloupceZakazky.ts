@@ -61,6 +61,8 @@ export const SLOUPCE_SEZNAMU = [
   // Typ zařízení a necitlivé hodnoty vlastních polí pro hledání (migrace 20261215100000).
   "device_type",
   "device_fields_hledani",
+  // Kdy zakázka přešla do aktuálního stavu – štítek „V tomto stavu N dní“ (migrace 20261230100000).
+  "status_changed_at",
 ].join(",");
 
 /**
@@ -127,6 +129,8 @@ export const SLOUPCE_DETAILU = [
   "transit_shipment_id",
   // Ukázková zakázka z Prvních kroků (migrace 20261214100000): štítek a pruh v detailu.
   "ukazka",
+  // Kdy zakázka přešla do aktuálního stavu (plní databáze, zápis klienta se ignoruje).
+  "status_changed_at",
 ].join(",");
 
 /**

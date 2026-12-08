@@ -16,6 +16,7 @@ import { normalizujSlevy, type PrednastavenaSleva } from "../../../lib/prednasta
 import { VYCHOZI_KDY_ODMENY, normalizujOdmeny, type KdyOdmeny, type PravidloOdmeny } from "../../../lib/odmeny";
 import { normalizujSkryteSekce, type SkrytelnaSekce } from "../../../lib/sekceDetailu";
 import { normalizujNastaveniZasilek, type NastaveniZasilek } from "../../../lib/zasilky";
+import { KLIC_DNI_VE_STAVU, VYPNUTO_DNI_VE_STAVU, normalizujDniVeStavu, type NastaveniDniVeStavu } from "../../../lib/dniVeStavu";
 
 export function useNastaveniServisu(activeServiceId: string | null) {
   const serviceIdRef = useRef(activeServiceId);
@@ -46,6 +47,8 @@ export function useNastaveniServisu(activeServiceId: string | null) {
   /** Modul Přesuny mezi pobočkami (config.zasilky): karta „Kde je zakázka“ a štítek místa v seznamu. */
   const [zasilkyZapnuty, setZasilkyZapnuty] = useState(false);
   const [nastaveniZasilek, setNastaveniZasilek] = useState<NastaveniZasilek>(() => normalizujNastaveniZasilek(undefined));
+  /** Dlouho ve stavu (config.dni_ve_stavu): štítek „V tomto stavu N dní“ v seznamu a detailu. */
+  const [nastaveniDniVeStavu, setNastaveniDniVeStavu] = useState<NastaveniDniVeStavu>(VYPNUTO_DNI_VE_STAVU);
   /** Chat týmu (config.chat) – kvůli položce „Sdílet do chatu“ v detailu. */
   const [chatZapnuty, setChatZapnuty] = useState(true);
   /** Typy zařízení a jejich pole (config.typyZarizeni), včetně archivovaných – kvůli starým zakázkám. */
@@ -73,6 +76,7 @@ export function useNastaveniServisu(activeServiceId: string | null) {
     setSkryteSekce(normalizujSkryteSekce(config?.skryte_sekce_detailu));
     setZasilkyZapnuty(config?.zasilky === true);
     setNastaveniZasilek(normalizujNastaveniZasilek(config ?? undefined));
+    setNastaveniDniVeStavu(normalizujDniVeStavu(config?.[KLIC_DNI_VE_STAVU]));
     const typy = typyZarizeniZConfigu(config, true);
     setTypyZarizeni(typy);
     nastavTypyZarizeni(serviceIdRef.current, typy);
@@ -134,6 +138,7 @@ export function useNastaveniServisu(activeServiceId: string | null) {
     skryteSekce,
     zasilkyZapnuty,
     nastaveniZasilek,
+    nastaveniDniVeStavu,
     chatZapnuty,
     typyZarizeni,
     moznostiZarizeni,

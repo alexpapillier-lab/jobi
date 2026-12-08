@@ -447,6 +447,19 @@ export const PRUVODCI: Pruvodce[] = [
     ],
   },
   {
+    id: "nastaveni-dni-ve-stavu",
+    nazev: "Dlouho ve stavu",
+    popis: "Štítek „V tomto stavu N dní“ u zakázek, které ve stavu leží moc dlouho.",
+    page: "settings",
+    settingsSubsection: "orders_dni_ve_stavu",
+    kroky: [
+      { ...ns("orders", "orders_dni_ve_stavu"), title: "K čemu to je", description: "Zakázka, kterou někdo zapomněl přepnout (třeba Dokončeno místo Připraveno k vyzvednutí), dostane v seznamu červený štítek a poznáte ji bez otevírání.", selector: sel("settings-sub-orders_dni_ve_stavu"), icon: "settings" },
+      { ...ns("orders", "orders_dni_ve_stavu"), title: "Zaškrtněte hlídané stavy", description: "Vyberte jeden nebo víc stavů, včetně vlastních. Bez zaškrtnutého stavu je funkce vypnutá.", selector: sel("settings-dni-ve-stavu-stavy"), icon: "settings" },
+      { ...ns("orders", "orders_dni_ve_stavu"), title: "Zadejte počet dní", description: "Od kolika dní ve stavu se štítek ukáže. Počítá se od poslední změny stavu, jiné úpravy zakázky ho nenulují.", selector: sel("settings-dni-ve-stavu-dni"), icon: "settings" },
+      { ...ns("orders", "orders_dni_ve_stavu"), title: "Hotovo", description: "V seznamu zakázek i v detailu uvidíte štítek „V tomto stavu N dní“. Po přepnutí zakázky do jiného stavu zmizí.", selector: sel("sidebar-nav-orders"), icon: "settings" },
+    ],
+  },
+  {
     id: "nastaveni-povinna-pole",
     nazev: "Povinná pole",
     popis: "Co musí být vyplněné při příjmu.",

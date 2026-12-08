@@ -122,6 +122,8 @@ export type TicketEx = Ticket & {
   transitShipmentId?: string | null;
   /** Poslední uložení (updated_at) – upozornění „leží jinde X dní bez změny“. */
   updatedAt?: string | null;
+  /** Kdy zakázka přešla do aktuálního stavu (status_changed_at, plní databáze) – štítek „V tomto stavu N dní“. */
+  statusChangedAt?: string | null;
   estimatedPrice?: number;
   performedRepairs?: PerformedRepair[];
   /** Kontrola po opravě (tickets.test_checklist). */
