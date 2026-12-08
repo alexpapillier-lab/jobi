@@ -69,7 +69,7 @@ export function PrihlaseniZabezpeceniSection({ doporucit }: { doporucit: boolean
     if (!supabase) return;
     setPracuje(true);
     try {
-      const vychozi = (faktory?.length ?? 0) === 0 ? "Telefon" : "Záložní zařízení";
+      const vychozi = (faktory?.length ?? 0) === 0 ? "Hlavní zařízení" : "Záložní zařízení";
       const zapnuti = await zacniZapnuti(supabase, nazev.trim() || vychozi);
       nedokoncene.current = zapnuti.factorId;
       setNove(zapnuti);
@@ -162,10 +162,12 @@ export function PrihlaseniZabezpeceniSection({ doporucit }: { doporucit: boolean
           control={
             !nove && lzePridat && faktory !== null ? (
               <span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
+                <span style={{ fontSize: 12, opacity: 0.75 }}>Název zařízení (jen pro vás)</span>
                 <TextInput
                   value={nazev}
                   onChange={(e) => setNazev(e.target.value)}
-                  placeholder={zapnuto ? "Záložní zařízení" : "Telefon"}
+                  placeholder={zapnuto ? "např. Správce hesel" : "např. Můj iPhone"}
+                  title="Pojmenujte zařízení s ověřovací aplikací, ať ho v seznamu poznáte. Nejde o telefonní číslo."
                   aria-label="Název zařízení"
                   maxLength={40}
                   style={{ width: 160 }}
