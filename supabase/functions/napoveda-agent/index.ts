@@ -21,6 +21,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { citovaneZdroje, DOTAZ_NEUKLADAN, ocistiOsobniUdaje, pripravZdroje, PRAVIDLA_ZNALOSTI, zdrojeText } from "../_shared/napovedaZnalosti.ts";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -79,14 +80,14 @@ function kontextText(k: Kontext): string {
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const svc = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const svc = createClient(supabaseUrl, tajnyKlic()!);
   try {
     const apiKey = Deno.env.get("ANTHROPIC_API_KEY")?.trim();
     if (!apiKey) return json({ error: "nenastaveno", detail: "Agent nápovědy není zapnutý (chybí ANTHROPIC_API_KEY)." }, 503);
 
     const authHeader = req.headers.get("Authorization") ?? req.headers.get("authorization");
     if (!authHeader) return json({ error: "Unauthorized" }, 401);
-    const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
+    const userClient = createClient(supabaseUrl, verejnyKlic()!, { global: { headers: { Authorization: authHeader } } });
     const { data: userData } = await userClient.auth.getUser();
     const user = userData?.user;
     if (!user) return json({ error: "Unauthorized" }, 401);

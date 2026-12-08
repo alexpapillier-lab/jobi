@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { zapisChybu } from "../_shared/chyby.ts";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -36,7 +37,7 @@ serve(async (req) => {
 
     // Create user client with anon key and Authorization header
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const anonKey = verejnyKlic()!;
     const userClient = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authHeader } },
     });
@@ -81,7 +82,7 @@ serve(async (req) => {
     }
 
     // Create service client for admin operations (bypasses RLS)
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const serviceKey = tajnyKlic()!;
     const adminClient = createClient(supabaseUrl, serviceKey);
 
     /*

@@ -5,6 +5,7 @@ import { dostupnost, rezimDostupnosti } from "../_shared/dostupnost.ts";
 import { viditelneVetve } from "../_shared/viditelnost.ts";
 import { otiskKlienta, vyhodnotLimit } from "../_shared/limity.ts";
 import { zamceniServisu } from "../_shared/pristup.ts";
+import { tajnyKlic } from "../_shared/klice.ts";
 
 /**
  * Veřejný sklad servisu. Bez přihlášení, ke čtení z webu.
@@ -64,7 +65,7 @@ serve(async (req) => {
 
   const svc = createClient(
     Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    tajnyKlic()!,
   );
 
   const { data: servis } = await svc

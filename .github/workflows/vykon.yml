@@ -79,7 +79,7 @@ jobs:
         env:
           E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_ROOT_OWNER_ID: ${{ secrets.VITE_ROOT_OWNER_ID }}
           VYKON_SERVIS: ${{ github.event.inputs.servis }}
         run: |

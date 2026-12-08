@@ -14,6 +14,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { normalizeE164Prichozi } from "../_shared/sms.ts";
 import { kandidatiUrl, parametryFormulare, podpisTwilioPlati } from "../_shared/twilioPodpis.ts";
+import { tajnyKlic } from "../_shared/klice.ts";
 
 const EMPTY_TWIML = '<?xml version="1.0" encoding="UTF-8"?>\n<Response></Response>';
 const TWIML_HEADERS = { "Content-Type": "text/xml; charset=utf-8" };
@@ -90,7 +91,7 @@ serve(async (req) => {
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const serviceKey = tajnyKlic()!;
   const svc = createClient(supabaseUrl, serviceKey);
 
   /* Komu zpráva patří, rozhoduje DB atomicky (vazba → doručit; jinak

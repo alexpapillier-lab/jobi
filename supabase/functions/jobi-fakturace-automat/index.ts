@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { htmlFaktury, zbyvaZaplatit } from "../_shared/fakturaJobi.ts";
 import { type DruhEmailu, nactiFakturu, pdfZHtml, sestavEmail } from "../_shared/fakturaJobiOdeslani.ts";
 import { resendFetch } from "../_shared/resend.ts";
+import { tajnyKlic } from "../_shared/klice.ts";
 
 /**
  * Automatická fakturace Jobi – odeslání fronty e-mailů (faktury a upomínky).
@@ -41,7 +42,7 @@ serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Podporováno je jen POST" }, 405);
   const zacatek = Date.now();
   try {
-    const svc = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const svc = createClient(Deno.env.get("SUPABASE_URL")!, tajnyKlic()!);
     const telo = await req.json().catch(() => ({})) as { secret?: string };
     const { data: ocekavane } = await svc.rpc("platby_cron_secret");
     if (!stejne(String(telo.secret ?? ""), String(ocekavane ?? ""))) return json({ error: "Neplatné tajemství" }, 401);

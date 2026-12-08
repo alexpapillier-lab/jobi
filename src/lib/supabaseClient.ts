@@ -5,7 +5,9 @@ import { zachytNavratZOvereni } from "./overeniEmailu";
 
 import { textChyby } from "../utils/errorNormalizer";
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+// Veřejný klíč Supabase: nový publishable (sb_publishable_…), dokud ho build
+// nemá, starý anon JWT. Proměnná se jmenuje „anon“ z historických důvodů.
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 function isTauri(): boolean {
   return typeof window !== "undefined" && !!(window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
@@ -251,7 +253,7 @@ if (supabaseUrl && supabaseAnonKey) {
   });
 } else {
   console.error(
-    "[supabaseClient] Missing environment variables: VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY"
+    "[supabaseClient] Missing environment variables: VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY (VITE_SUPABASE_ANON_KEY)"
   );
 }
 

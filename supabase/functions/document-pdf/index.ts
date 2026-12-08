@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 /**
  * PDF z dokumentu pro webovou verzi – bez tiskového dialogu.
@@ -54,7 +55,7 @@ serve(async (req) => {
   if (!hlavicka) return json({ error: "Chybí přihlášení" }, 401);
 
   const url = Deno.env.get("SUPABASE_URL")!;
-  const uzivatel = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
+  const uzivatel = createClient(url, verejnyKlic()!, {
     global: { headers: { Authorization: hlavicka } },
   });
   const { data: kdo } = await uzivatel.auth.getUser();
@@ -73,7 +74,7 @@ serve(async (req) => {
   if (html.length > MAX_HTML_BAJTU) return json({ error: "Dokument je příliš velký" }, 413);
 
   // Členství se ověřuje tady – funkce běží pod service_role a RLS by ji pustila všude.
-  const svc = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const svc = createClient(url, tajnyKlic()!);
   const { data: clenstvi } = await svc
     .from("service_memberships")
     .select("role")

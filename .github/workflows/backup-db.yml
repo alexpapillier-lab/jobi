@@ -56,6 +56,10 @@ jobs:
   zaloha:
     name: Dump, šifrování a zkouška obnovy
     runs-on: ubuntu-latest
+    # Secrets s přístupem k ostré databázi (SUPABASE_DB_URL, S3/R2 klíče) patří do
+    # prostředí „zalohy“ (jen větev main, bez schvalování – běh je noční), ne do
+    # repozitáře. Dokud tam nejsou, GitHub použije repo secrets se stejným názvem.
+    environment: zalohy
     timeout-minutes: 45
 
     services:

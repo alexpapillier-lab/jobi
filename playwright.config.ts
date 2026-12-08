@@ -9,7 +9,7 @@ import { loadEnv } from "vite";
  * vlastní databázi, viz .github/workflows/e2e.yml a e2e/README.md.
  *
  * Adresu a klíč bere aplikace i testy z `VITE_SUPABASE_URL` /
- * `VITE_SUPABASE_ANON_KEY`. Proměnné z prostředí mají přednost; co v něm
+ * `VITE_SUPABASE_PUBLISHABLE_KEY` (záložně `VITE_SUPABASE_ANON_KEY`). Proměnné z prostředí mají přednost; co v něm
  * není, se doplní z `.env*` stejně, jako to dělá Vite – testy, které volají
  * edge funkce napřímo, tak míří na stejný Supabase jako aplikace.
  *

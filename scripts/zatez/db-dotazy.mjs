@@ -40,7 +40,7 @@ if (!HESLO) {
 }
 
 const URL_DB = env.VITE_SUPABASE_URL;
-const ANON = env.VITE_SUPABASE_ANON_KEY;
+const ANON = env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY;
 const SERVIS = overServis(arg("servis", "882beee7-4564-4d10-8ac6-16dc19240b57"));
 const stupne = arg("stupne", "1,5,20,50").split(",").map(Number);
 const trvaniMs = Number(arg("sekundy", "30")) * 1000;

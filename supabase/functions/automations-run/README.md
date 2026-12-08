@@ -20,8 +20,10 @@ rozšíření (Supabase → Database → Extensions) opětovným spuštěním mi
 
 Potřebná tajemství edge funkcí (stejná jako u `sms-send` a
 `invoice-send-email`): `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`,
-`RESEND_API_KEY`, `RESEND_FROM_EMAIL`. `SUPABASE_URL`,
-`SUPABASE_ANON_KEY` a `SUPABASE_SERVICE_ROLE_KEY` dodává platforma.
+`RESEND_API_KEY`, `RESEND_FROM_EMAIL`. `SUPABASE_URL` a klíče
+Supabase dodává platforma: nové `SUPABASE_PUBLISHABLE_KEYS` a
+`SUPABASE_SECRET_KEYS`, záložně staré `SUPABASE_ANON_KEY` a
+`SUPABASE_SERVICE_ROLE_KEY` (výběr v `_shared/klice.ts`).
 
 Ruční tik (kontrola, že plánovač funguje):
 

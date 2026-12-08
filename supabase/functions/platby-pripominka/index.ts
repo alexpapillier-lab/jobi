@@ -14,6 +14,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { resendFetch } from "../_shared/resend.ts";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -79,7 +80,7 @@ async function odeslat(svc: Svc, prijemce: string, dluzi: Array<Radek & { dni: n
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const svc: Svc = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const svc: Svc = createClient(supabaseUrl, tajnyKlic()!);
   try {
     const body = await req.json().catch(() => ({} as Record<string, unknown>));
     let zkusebni = false;
@@ -88,7 +89,7 @@ serve(async (req) => {
     } else {
       const authHeader = req.headers.get("Authorization") ?? req.headers.get("authorization");
       if (!authHeader) return json({ error: "Unauthorized" }, 401);
-      const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
+      const userClient = createClient(supabaseUrl, verejnyKlic()!, { global: { headers: { Authorization: authHeader } } });
       const { data: jeRoot } = await userClient.rpc("je_root_owner");
       if (jeRoot !== true) return json({ error: "Jen majitel aplikace." }, 403);
       zkusebni = body.mode === "test";

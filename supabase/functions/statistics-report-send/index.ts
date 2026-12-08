@@ -23,6 +23,7 @@ import {
 import { vykresliReportPdf, type KpiReportu, type Pisma, type ReportData } from "./pdf.ts";
 import { resendFetch, type PojistkaEmailu } from "../_shared/resend.ts";
 import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
+import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 /**
  * Report statistik e-mailem (PDF v příloze).
@@ -59,7 +60,7 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const svc: Svc = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const svc: Svc = createClient(supabaseUrl, tajnyKlic()!);
 
   try {
     const body = await req.json().catch(() => ({} as Record<string, unknown>));
@@ -148,7 +149,7 @@ async function overitTajemstvi(svc: Svc, secret: string): Promise<boolean> {
 async function prihlasenyUzivatel(req: Request, supabaseUrl: string): Promise<{ id: string; email: string | null } | null> {
   const authHeader = req.headers.get("Authorization") ?? req.headers.get("authorization");
   if (!authHeader) return null;
-  const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
+  const userClient = createClient(supabaseUrl, verejnyKlic()!, {
     global: { headers: { Authorization: authHeader } },
     auth: { persistSession: false },
   });

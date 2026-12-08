@@ -18,6 +18,7 @@
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { tajnyKlic } from "../_shared/klice.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -41,7 +42,7 @@ serve(async (req) => {
   const token = (new URL(req.url).searchParams.get("t") ?? "").trim();
   if (!UUID.test(token)) return json({ error: "Odkaz pro odhlášení je neplatný nebo neúplný." }, 400);
 
-  const svc = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const svc = createClient(Deno.env.get("SUPABASE_URL")!, tajnyKlic()!, { auth: { persistSession: false } });
   const { data: p, error } = await svc
     .from("pripominky_servisu")
     .select("id, service_id, kanal, odeslano_na")

@@ -5,6 +5,7 @@ import { formularNaObjednavku, nastaveniFormulare, novyKodObjednavky, type Nasta
 import { zamceniServisu } from "../_shared/pristup.ts";
 import { DRUHY_SOUHLASU, jePlatneZneni } from "../_shared/smsSouhlas.ts";
 import { normalizeE164 } from "../_shared/sms.ts";
+import { tajnyKlic } from "../_shared/klice.ts";
 
 /**
  * Vložitelný formulář objednávky opravy – pro servisy bez vlastního
@@ -247,7 +248,7 @@ function embedSkript(slug: string): string {
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const url = new URL(req.url);
-  const svc: Svc = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const svc: Svc = createClient(Deno.env.get("SUPABASE_URL")!, tajnyKlic()!);
 
   if (req.method === "GET") {
     const slug = (url.searchParams.get("service")?.trim().toLowerCase() ?? "").slice(0, 80);

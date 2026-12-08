@@ -70,6 +70,7 @@ jobs:
       - name: deno check
         run: |
           deno check \
+            supabase/functions/_shared/klice.ts \
             supabase/functions/_shared/sms.ts \
             supabase/functions/sms-incoming/index.ts \
             supabase/functions/sms-status/index.ts \
@@ -146,5 +147,5 @@ jobs:
       - name: Kontrola anonymního přístupu k tabulkám
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
         run: npm run test:integration

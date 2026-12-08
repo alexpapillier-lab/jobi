@@ -33,7 +33,7 @@ const KOREN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = 1459;
 const ZAKLAD = `http://localhost:${PORT}/servisadmin/`;
 const BACKEND = "http://127.0.0.1:59999";
-const ENV = { ...process.env, VITE_SUPABASE_URL: BACKEND, VITE_SUPABASE_ANON_KEY: "e2e-demo-neplatny-klic", BROWSER: "none" };
+const ENV = { ...process.env, VITE_SUPABASE_URL: BACKEND, VITE_SUPABASE_PUBLISHABLE_KEY: "e2e-demo-neplatny-klic", VITE_SUPABASE_ANON_KEY: "e2e-demo-neplatny-klic", BROWSER: "none" };
 const arg = new Set(process.argv.slice(2));
 
 let ok = 0;
