@@ -21,7 +21,7 @@ na samostatné PR v tomto pořadí:
 
 | Krok | PR (z `admin/kostra`) | Obsah | Po sloučení do `main` |
 |---|---|---|---|
-| 1 | **Migrace Owner 2.0** | jen `supabase/migrations/202612181300…202612261100` + `supabase/tests/owner_*.sql` + `bootstrap-test.sql` | web se nasadí, ale nic nového nečte → bez dopadu; pak workflow *Nasazení migrací* (nejdřív `nanecisto`, pak `produkce`) |
+| 1 | **Migrace Owner 2.0** | jen `supabase/migrations/202612181300…202612278003` + `supabase/tests/owner_*.sql` + `bootstrap-test.sql` | web se nasadí, ale nic nového nečte → bez dopadu; pak workflow *Nasazení migrací* (nejdřív `nanecisto`, pak `produkce`) |
 | 2 | **Edge funkce** | `supabase/functions/kurz-cnb`, `services-list` | workflow *Nasazení funkcí* pro tyto dvě funkce |
 | 3 | **Nový admin (Owner 2.0 klient)** | `src/admin/**`, `servisadmin/**`, `docs/**`, odkaz ze starého Owneru (`Settings.tsx`), sdílené `TeamSettings.tsx`/`EntitlementsPanel.tsx`/`PrepravaDpdPanel.tsx`/`OwnerSettings.tsx` | web; ověření read-only (sekce 6) |
 | 4 | **Telemetrie v zákaznické aplikaci** | `src/lib/telemetrie.ts`, `App.tsx`, `OnboardingChecklist.tsx`, `web/ochrana-osobnich-udaju.html` | web + nová verze desktop/mobilní aplikace; zásady se zveřejní **ve stejném nasazení** |
@@ -61,10 +61,14 @@ Poslední migrace v `main`: `20261218120000_sms_dorucenky` (nasazená).
 | 17 | `20261224120000_owner_oznameni` | analytika | `oznameni*` (bez zveřejnění) | ne | okamžité |
 | 18 | `20261226100000_owner_bezpecnost` | bezpečnost | audit změn číselníků nákladů a přijatých provizí, `created_by`, pozastavení členové bez telemetrie/flagů, odebrání EXECUTE z triggerových funkcí a TRUNCATE z 16 finančních tabulek | `revoke truncate` na existujících finančních tabulkách (platby, provize, fakturace) | krátké zámky při `revoke`/`create trigger` |
 | 19 | `20261226110000_owner_zkusebni_prodlouzit` | CRM / správa | RPC `owner_zkusebni_prodlouzit` (posune `services.zkusebni_do`, přepočte nároky existující funkcí, audit) | při volání: `services`, `service_entitlements` jednoho servisu | při nasazení okamžité |
+| 20 | `20261227800000_owner_vykon` | výkon | výrazový index `error_logs (otisk, created_at desc)`, rychlejší `owner_chyby_*` | **index na produkční `error_logs`** (při vytvoření blokuje zápisy chyb; dnes desítky ms – při velkém nárůstu založit předem `concurrently`, postup v migraci) | podle velikosti `error_logs` |
+| 21 | `20261227800100_owner_vykon_rls` | výkon | politiky nových tabulek Owneru: `(select je_root_owner())` – jednou za dotaz, oprávnění beze změny | ne | okamžité |
+| 22 | `20261227800200_owner_vykon_rls_provize_polozky` | výkon | totéž pro `provize_polozky` | **produkční tabulka**, `alter policy` | `lock_timeout 3s` – při čekání selže a zopakuje se |
+| 23 | `20261227800300_owner_vykon_rls_jobi_faktury` | výkon | totéž pro `jobi_faktury` (root i vlastník/admin servisu, oprávnění beze změny) | **produkční tabulka**, `alter policy` | `lock_timeout 3s` |
 
 Závislosti: 7 → 8 (části plateb zapisují do auditu), 10 → 11 → 12 (CRM zapisuje
 do auditu), 2 → 15 (analytika čte telemetrii), 14 → 15 (chyby), 9 a 5 → Ekonomika.
-19 předpokládá 10 (audit). 18 předpokládá 3, 4, 10, 2 a 14 (opravuje jejich objekty). Ostatní jsou nezávislé, ale pouští se vcelku a v pořadí.
+20 předpokládá 14 (funkce chyb), 21 předpokládá všechny tabulky Owneru; 22 a 23 jsou nezávislé (mohou jít i samostatně). 19 předpokládá 10 (audit). 18 předpokládá 3, 4, 10, 2 a 14 (opravuje jejich objekty). Ostatní jsou nezávislé, ale pouští se vcelku a v pořadí.
 
 Ochrana: všechny nové tabulky mají RLS bez politik pro běžné role nebo s
 politikou jen pro root ownera; přístup jen přes `security definer` funkce s
@@ -76,7 +80,7 @@ Na pozor:
 - **Jiná session** má rozpracovanou `20261218090000_zakazky_seznam`
   (větev `vykon/strankovani`) se **starším** časem než naše migrace. Pokud půjde
   do `main` až po kroku 1, `db push` ji odmítne jako „mimo pořadí“. Musí se
-  přejmenovat na čas po `20261226110000`, nebo nasadit dřív. Koordinuje
+  přejmenovat na čas po `20261227800300`, nebo nasadit dřív. Koordinuje
   koordinační session.
 - PR [#102](https://github.com/alexpapillier-lab/jobi/pull/102) (`20261218125000_bez_truncate`, TRUNCATE plošně jen pro backend) má čas **před** Owner migracemi – nasadit dřív než krok 1, jinak ho přejmenovat.
 - Mezi kroky 1 a 3 neměnit názvy Owner migrací.
@@ -108,16 +112,17 @@ Na pozor:
 2. CI zelené na skutečném HEAD.
 3. Výslovný souhlas majitele v chatu pro konkrétní krok.
 4. Merge PR kroku → u kroku 1 workflow *Nasazení migrací* `nanecisto` → kontrola
-   seznamu (přesně 19 migrací výše) → `produkce`.
+   seznamu (přesně 23 migrací výše) → `produkce`.
 5. Ověření (sekce 6).
 
 ## 6. Ověření v produkci (jen čtení)
 
-Po kroku 1 (SQL editor, jen `select`):
+Po kroku 1 (SQL editor, jen `select`). Po nasazení zkontrolovat, že `error_logs_otisk_cas` existuje (`select indexname from pg_indexes where indexname = 'error_logs_otisk_cas';`). Při změně `_chyba_normalizace`/`_chyba_otisk` v budoucnu: `reindex index concurrently public.error_logs_otisk_cas`.
+
 
 ```sql
 select version from supabase_migrations.schema_migrations
- where version between '20261218130000' and '20261226110000' order by 1;   -- 19 řádků
+ where version between '20261218130000' and '20261227800300' order by 1;   -- 23 řádků
 select count(*) from pg_proc where proname like 'owner\_%' or proname like 'crm\_%' or proname like 'rust\_%';
 select relname, relrowsecurity from pg_class
  where relname in ('naklady','platby_ceny','platby_audit','platby_casti','jobi_faktury_rozpis','owner_audit',

@@ -52,3 +52,16 @@ jen své migrace přes psql a testovací data maže.
 - 7. 12. 2026: majitel v chatu schválil text zásad pro telemetrii beze změn → zapracováno do `web/ochrana-osobnich-udaju.html` (v1.2). Telemetrie (migrace `20261218140000` + klient) může jít do nasazovacího plánu; spuštění migrace dál jen přes koordinační session.
 - Sloučeno: proud B (5fa8f54), proud F (c285e12). Úkoly pro integraci z F: A11 roční faktura manažersky po 1/12; `prehled.ts` „po splatnosti“ na definici Plateb; sdílené `.ow-dialog form { display: contents }`.
 - Sloučeny všechny proudy (A, B, C, D, F) a `origin/main` (7ff530c). **Přejmenování migrací**: `main` mezitím dostal `20261218120000_sms_dorucenky` (nasazenou), takže nespuštěné `20261218100000_owner_agregace` a `20261218110000_owner_telemetrie` by byly starší než už nasazená migrace (`db push` by je bez `--include-all` odmítl). Přejmenováno na `20261218130000_owner_agregace` a `20261218140000_owner_telemetrie` (obsah beze změny); totéž ve větvi `nasazeni/owner-agregace`.
+
+## Etapa 8 – stav 8. 12. 2026
+
+| Proud | Větev | Výsledek | Sloučeno |
+|---|---|---|---|
+| G bezpečnost | `admin/proud-G` | audit 7 rolí, 6 oprav, migrace `20261226100000`, `OWNER_2_BEZPECNOST.md` | ano |
+| H výkon | `admin/proud-H` | 4 migrace `202612278000xx`, klient lazy-load, `OWNER_2_VYKON.md` | ano |
+| I vzhled a mobil | `admin/proud-I` | 27 oprav, snímky `owner2/final/`, `OWNER_2_VZHLED.md` | ano |
+| J testy | `admin/proud-J` | 19 kroků `owner_tok.sql`, E2E demo, `OWNER_2_TESTY.md` | ano |
+
+Rozhodnutí majitele 8. 12.: zkušební přímo (`20261226110000`), oznámení jen pro otevřený servis,
+audit na serveru později, TRUNCATE plošně v PR #102. Po sloučení všeho a `main` (3e7e739):
+tsc OK, vitest 2911 OK, eslint src/admin 0, čistá DB 37 SQL testů OK. Akceptace: `OWNER_2_AKCEPTACE.md`.
