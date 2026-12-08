@@ -1,0 +1,13 @@
+# Veřejné klíče age, kterými se šifruje denní záloha databáze (backup-db.yml).
+#
+# Jeden klíč na řádek (age1…). Prázdné řádky a řádky s # se ignorují.
+# Dokud tu žádný klíč není, záloha se šifruje přechodně symetricky heslem
+# BACKUP_PASSPHRASE (secret v CI) a workflow na to upozorní.
+#
+# Soukromý klíč sem NIKDY nepatří (začíná AGE-SECRET-KEY-). Má ho jen majitel
+# offline. Doporučené jsou dva klíče: hlavní a záložní, uložené každý jinde.
+# Postup: jobi-interni:docs/OBNOVA_ZE_ZALOHY.md, kapitola „Klíč age“.
+#
+# Výměna klíče = PR, který tenhle soubor změní. Starší zálohy zůstanou
+# šifrované starým klíčem, ten proto nezahazuj, dokud v R2 nevyprší
+# (30 dní denní, 12 měsíců měsíční zálohy).
