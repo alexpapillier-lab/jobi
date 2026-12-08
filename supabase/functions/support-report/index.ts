@@ -118,7 +118,7 @@ ${chyby.length > 0 ? `<p style="margin:18px 0 6px;font-size:13px;color:#666">Pos
         subject: `Jobi – hlášení chyby${servisNazev ? ` (${servisNazev})` : ""}`,
         html,
       }),
-    });
+    }, { svc, serviceId: clenem ? serviceId : null, druh: "podpora" });
     if (!res.ok) return json({ error: `Nepodařilo se odeslat: ${res.status}` }, 502);
 
     return json({ ok: true, errors_attached: chyby.length });

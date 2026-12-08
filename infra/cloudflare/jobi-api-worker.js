@@ -113,7 +113,64 @@ async function kartyDav(request, url) {
   return new Response(request.method === "HEAD" ? null : odpoved.body, { status: odpoved.status, headers: ven });
 }
 
+/**
+ * Plánované spouštění hlídačů (Cron Triggers tohoto Workeru).
+ *
+ * GitHub plánované běhy (`on: schedule`) škrtí: hlídač s cronem každých
+ * 15 minut proběhl za dva dny 7× místo ~190 (blue team audit 8. 12. 2026).
+ * Ruční spuštění (workflow_dispatch) GitHub neškrtí, takže ho sem posílá
+ * Cloudflare Cron Trigger, který chodí spolehlivě a zdarma.
+ *
+ * Nastavení (Cloudflare → Workers → jobi-api → Settings):
+ *   Triggers → Cron Triggers: oba výrazy z PLAN_HLIDACU níže (každých 15 a 10 minut).
+ *   Variables and Secrets → GITHUB_DISPATCH_TOKEN (Secret): fine-grained token
+ *     jen pro repozitář alexpapillier-lab/jobi, oprávnění „Actions: Read and write“.
+ * Bez tokenu se nic nespouští a do logu Workeru jde chyba. Že hlídač opravdu
+ * běží, hlídá zvlášť alerts-check (heartbeat v hlidac_behy).
+ */
+const REPO_GITHUB = "alexpapillier-lab/jobi";
+const PLAN_HLIDACU = {
+  "*/15 * * * *": ["hlidac.yml"],
+  "*/10 * * * *": ["uptime.yml"],
+};
+
+async function spustWorkflow(env, soubor, f = fetch) {
+  const token = env && env.GITHUB_DISPATCH_TOKEN;
+  if (!token) {
+    console.error(`[cron] Chybí secret GITHUB_DISPATCH_TOKEN – ${soubor} se nespustil.`);
+    return false;
+  }
+  try {
+    const res = await f(`https://api.github.com/repos/${REPO_GITHUB}/actions/workflows/${soubor}/dispatches`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "jobi-api-worker",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ ref: "main" }),
+    });
+    if (res.status !== 204) {
+      const text = await res.text().catch(() => "");
+      console.error(`[cron] ${soubor}: GitHub HTTP ${res.status} ${text.slice(0, 200)}`);
+      return false;
+    }
+    return true;
+  } catch (e) {
+    console.error(`[cron] ${soubor}: ${e && e.message ? e.message : e}`);
+    return false;
+  }
+}
+
 export default {
+  async scheduled(event, env, ctx) {
+    const soubory = PLAN_HLIDACU[event.cron] ?? [];
+    if (soubory.length === 0) console.error(`[cron] Neznámý plán ${event.cron}`);
+    ctx.waitUntil(Promise.all(soubory.map((s) => spustWorkflow(env, s))));
+  },
+
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const cesta = url.pathname.replace(/\/+$/, "") || "/";
