@@ -239,10 +239,15 @@ export default function Orders({
     commentDraftByTicket,
     commentsFor,
     addComment,
+    zahoditKoncept,
     editComment,
     togglePin,
     handleCommentDraftChange,
   } = useKomentare({ activeServiceId, session, userProfile });
+  /** Zakázka, jejíž detail se zavírá s neodeslaným komentářem (dialog Odeslat / Zahodit). */
+  const [neodeslanyKomentar, setNeodeslanyKomentar] = useState<string | null>(null);
+  /** Rozhodnuto v dialogu – další zavření už se na komentář neptá. */
+  const zavritBezKomentareRef = useRef(false);
   const { updateClaimStatus, updateClaim, deleteClaim, oznacPrevedeni } = useWarrantyClaims(activeServiceId);
 
   // State declarations (moved up to fix dependency order)
@@ -1755,6 +1760,15 @@ export default function Orders({
 
   const handleCloseDetail = useCallback(async () => {
     devLog("[Close] clicked - about to save?");
+
+    /* Neodeslaný interní komentář: dřív zavření detailu text tiše zahodilo
+       a obsluha si myslela, že komentář napsala (8. 12. 2026). Zeptat se. */
+    const komentarZakazky = detailId ?? null;
+    if (!zavritBezKomentareRef.current && komentarZakazky && (commentDraftByTicket[komentarZakazky] ?? "").trim()) {
+      setNeodeslanyKomentar(komentarZakazky);
+      return;
+    }
+    zavritBezKomentareRef.current = false;
     
     // Předvyplněný formulář Upravit bez přepsaného pole není neuložená změna.
     const hasEditingChanges = isEditing && formularZmenen(formularZakazkyRef.current, editedTicket as Record<string, unknown>);
@@ -1802,7 +1816,7 @@ export default function Orders({
     if (page && onReturnToPage) {
       onReturnToPage(page, customerId);
     }
-  }, [saveTicketChanges, returnToPage, onReturnToPage, dirtyFlags, isEditing, editedTicket, isEditingClaim, editedClaim, dokoncitOdlozeneZapisyOprav, detailClaimId, ulozZakrokyHned]);
+  }, [saveTicketChanges, returnToPage, onReturnToPage, dirtyFlags, isEditing, editedTicket, isEditingClaim, editedClaim, dokoncitOdlozeneZapisyOprav, detailClaimId, ulozZakrokyHned, detailId, commentDraftByTicket]);
 
   // Escape: zavřít detail/modal; v capture phase + preventDefault, aby v fullscreen neukončil fullscreen
   useEffect(() => {
@@ -2754,6 +2768,32 @@ export default function Orders({
           setDeleteDialogOpen(false);
           setDeleteTicketId(null);
         }}
+      />
+
+      <ConfirmDialog
+        open={neodeslanyKomentar != null}
+        title="Neodeslaný komentář"
+        message="U zakázky máš rozepsaný interní komentář, který ještě není uložený. Odeslat ho, nebo zahodit?"
+        confirmLabel="Odeslat"
+        cancelLabel="Zahodit"
+        onConfirm={async () => {
+          const id = neodeslanyKomentar;
+          if (!id) return;
+          const ok = await addComment(id);
+          setNeodeslanyKomentar(null);
+          // Neuložený zůstane v poli i s hláškou; detail se nezavře.
+          if (!ok) return;
+          zavritBezKomentareRef.current = true;
+          await handleCloseDetail();
+        }}
+        onCancel={async () => {
+          const id = neodeslanyKomentar;
+          setNeodeslanyKomentar(null);
+          if (id) zahoditKoncept(id);
+          zavritBezKomentareRef.current = true;
+          await handleCloseDetail();
+        }}
+        onDismiss={() => setNeodeslanyKomentar(null)}
       />
 
       <ConfirmDialog
