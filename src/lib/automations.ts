@@ -70,6 +70,10 @@ export type Conditions = {
   time_zone?: string;
   /** Žádost o recenzi stejnému zákazníkovi nejvýš jednou za N dní. */
   customer_cooldown_days?: number;
+  /** Žádost o recenzi každému zákazníkovi jen jednou (má přednost před limitem dní). */
+  customer_once?: boolean;
+  /** Žádost o recenzi jen u osobních zakázek, ne u zakázek z webové objednávky. */
+  review_only_walk_in?: boolean;
 };
 
 export type AutomationRule = {

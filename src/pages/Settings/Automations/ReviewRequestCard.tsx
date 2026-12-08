@@ -149,7 +149,7 @@ export function ReviewRequestCard({
           <SectionHeading icon={<LinkIcon size={18} />}>Žádost o recenzi</SectionHeading>
           <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginTop: -6, marginBottom: "var(--space-3)" }}>
             Po vydání zakázky pošle zákazníkovi SMS s poděkováním a odkazem na vaše recenze (Google, Firmy.cz, Heureka…).
-            Kdo nemá telefon, dostane e-mail. Jen v denní době a stejnému zákazníkovi nejvýš jednou za {draft.limitDays || "?"} dní.
+            Kdo nemá telefon, dostane e-mail. Jen v denní době a stejnému zákazníkovi {draft.jenJednou ? "jen jednou" : `nejvýš jednou za ${draft.limitDays || "?"} dní`}.
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap" }}>
@@ -190,9 +190,17 @@ export function ReviewRequestCard({
           </Field>
           <Field label="Stejnému zákazníkovi nejvýš jednou za" hint="Stálý firemní zákazník s deseti zakázkami měsíčně nedostane deset SMS. 0 = bez limitu.">
             <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
-              <Input type="number" min={0} step={1} inputMode="numeric" value={draft.limitDays} onChange={(e) => set("limitDays", e.target.value)} style={{ flex: "1 1 80px", minWidth: 0 }} />
+              <Input type="number" min={0} step={1} inputMode="numeric" value={draft.limitDays} disabled={draft.jenJednou} onChange={(e) => set("limitDays", e.target.value)} style={{ flex: "1 1 80px", minWidth: 0 }} />
               <span style={{ color: "var(--muted)", flexShrink: 0 }}>dní</span>
             </div>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6, fontSize: "var(--text-sm)", color: "var(--text)", cursor: "pointer" }}>
+              <input type="checkbox" checked={draft.jenJednou} onChange={(e) => set("jenJednou", e.target.checked)} />
+              Každému zákazníkovi jen jednou
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4, fontSize: "var(--text-sm)", color: "var(--text)", cursor: "pointer" }}>
+              <input type="checkbox" checked={draft.jenOsobni} onChange={(e) => set("jenOsobni", e.target.checked)} />
+              Jen u osobních zakázek (zakázky z webové objednávky vynechat)
+            </label>
           </Field>
           <Field label="Vydání znamená stav" hint="Storno a vrácení bez opravy se nepočítají.">
             <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>

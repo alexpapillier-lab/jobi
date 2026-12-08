@@ -40,8 +40,9 @@ import { border, borderError, card, fieldLabel, fieldHint, fieldMuted, subHeadin
 import { NovaZakazkaZarizeni } from "./NovaZakazkaZarizeni";
 import { useNazevServisuProSms } from "../../lib/smsNahled";
 import { DRUHY_SOUHLASU, zneniSouhlasu } from "../../../supabase/functions/_shared/smsSouhlas";
+import { useDotazeniZakazek } from "./hooks/useDotazeniZakazek";
 import { loadServiceConfig } from "../../lib/serviceSettingsSync";
-import { platneSouhlasy, souhlasyPredvyplnit } from "../../lib/souhlasyPriPrijmu";
+import { druhyKZaskrtnuti, jeRecenzePredvyplnena, platneSouhlasy, predemZaskrtnuteDruhy, sPredvyplnenymiSouhlasy, souhlasyPredvyplnit, zneniPredvyplnene } from "../../lib/souhlasyPriPrijmu";
 import { normalizeE164 } from "../../../supabase/functions/_shared/sms";
 
 const ZADNE_SOUHLASY: ReturnType<typeof platneSouhlasy> = {};
@@ -113,6 +114,8 @@ type Props = {
   kdyOdmen: KdyOdmenyText;
   prednastaveneSlevy: PrednastavenaSleva[];
   cloudTickets: TicketEx[];
+  /** Serverové stránkování: dotáhne zakázky k hledanému textu (jinak chybí). */
+  dotahniZakazky?: (hledani: string) => Promise<void>;
   /** Fotky z telefonu k rozepsanému příjmu (QR focení ke konceptu). */
   draftCapturePreviewUrls: string[];
   setDraftCapturePreviewUrls: React.Dispatch<React.SetStateAction<string[]>>;
@@ -188,6 +191,7 @@ export function NovaZakazkaPanel({
   kdyOdmen,
   prednastaveneSlevy,
   cloudTickets,
+  dotahniZakazky,
   draftCapturePreviewUrls,
   setDraftCapturePreviewUrls,
   setDraftCaptureLiveCount,
@@ -200,16 +204,27 @@ export function NovaZakazkaPanel({
   skryteSekce,
 }: Props) {
   const nazevSms = useNazevServisuProSms(activeServiceId);
+  // „Tenhle telefon už tu byl“ hledá v paměti – při stránkování se dotáhne.
+  useDotazeniZakazek(dotahniZakazky, (newDraft.devices ?? []).map((d) => d.serialOrImei));
 
   /* Servis si v Nastavení může zapnout zobrazení dříve udělených souhlasů
      (config.souhlasyPriPrijmuZaskrtnute). Načtou se z evidence (poslední
      událost, takže sedí odvolání i STOP) a jen se ukážou – znovu se
      nezapisují. Nový souhlas vznikne jen výslovným zaškrtnutím obsluhou. */
   const [predvyplnit, setPredvyplnit] = useState(false);
+  /* Druhy, které servis předem zaškrtává (config.souhlasServisniPriPrijmuPredem,
+     config.souhlasRecenzePriPrijmuPredem): nejvýš servisní SMS a žádost
+     o hodnocení (jako možnost odmítnout), marketing nikdy – hlídá predemZaskrtnuteDruhy. */
+  const [servisConfig, setServisConfig] = useState<Record<string, unknown> | null>(null);
   useEffect(() => {
     if (!isNewOpen || !activeServiceId) return;
     let zruseno = false;
-    void loadServiceConfig(activeServiceId).then((c) => { if (!zruseno) setPredvyplnit(souhlasyPredvyplnit(c)); });
+    setServisConfig(null);
+    void loadServiceConfig(activeServiceId).then((c) => {
+      if (zruseno) return;
+      setPredvyplnit(souhlasyPredvyplnit(c));
+      setServisConfig((c ?? {}) as Record<string, unknown>);
+    });
     return () => { zruseno = true; };
   }, [isNewOpen, activeServiceId]);
   const telefonE164 = newDraft.customerPhone.trim() ? normalizeE164(newDraft.customerPhone) : null;
@@ -235,6 +250,17 @@ export function NovaZakazkaPanel({
       return { ...p, smsSouhlasy: dalsi };
     });
   }, [platne, setNewDraft]);
+  // Předem zaškrtnutý servisní souhlas: jednou za koncept, po zadání telefonu.
+  // Odškrtnutí obsluhou platí – znovu se nezaškrtne a nic se neuloží.
+  const maTelefon = !!newDraft.customerPhone.trim();
+  const predemDruhy = servisConfig ? predemZaskrtnuteDruhy(servisConfig, platne, !!newDraft.objednavkaId) : [];
+  const predemKlic = predemDruhy.join(",");
+  useEffect(() => {
+    if (!maTelefon || !predemKlic || nazevSms === null) return;
+    const druhy = predemKlic.split(",") as typeof predemDruhy;
+    setNewDraft((p) => sPredvyplnenymiSouhlasy(p, druhy, (d) => zneniPredvyplnene(d, nazevSms)));
+  }, [maTelefon, predemKlic, nazevSms, setNewDraft]);
+  const kZaskrtnuti = druhyKZaskrtnuti(platne, newDraft.smsSouhlasy);
   return createPortal(
     <>
   <div
@@ -462,8 +488,9 @@ export function NovaZakazkaPanel({
             {showError("customerPhone") && <div style={fieldHint}>{errors.customerPhone}</div>}
 
             {/* Souhlasy se SMS při příjmu. Výchozí stav: nic předem zaškrtnuté.
-                Se zapnutým nastavením (Nastavení → Zakázky → Povinná pole) se
-                ukážou dříve udělené platné souhlasy jen pro čtení. Nově
+                Nastavení → Zakázky → Povinná pole: servis si může předem
+                zaškrtávat servisní SMS a žádost o hodnocení (marketing nikdy) a nechat
+                ukázat dříve udělené platné souhlasy jen pro čtení. Nově
                 zaškrtnuté se uloží po založení zakázky (doklad = zakázka). */}
             {newDraft.customerPhone.trim() && (
               <div style={{ marginTop: 8, fontSize: 12 }} data-tour="nova-sms-souhlasy">
@@ -490,6 +517,11 @@ export function NovaZakazkaPanel({
                       />
                       <span>
                         {zneni}
+                        {!platnyOd && druh === "recenze" && jeRecenzePredvyplnena(newDraft.smsSouhlasy?.recenze) && (
+                          <span style={fieldMuted}>
+                            {" "}– předvyplněno, zákazníkovi řekněte, že to může odmítnout (pak odškrtněte)
+                          </span>
+                        )}
                         {platnyOd && (
                           <span style={fieldMuted}>
                             {" "}– platný souhlas z {new Date(platnyOd).toLocaleDateString("cs-CZ")}, odvolat jde v kartě zákazníka
@@ -499,6 +531,33 @@ export function NovaZakazkaPanel({
                     </label>
                   );
                 })}
+                {kZaskrtnuti.length > 0 && (
+                  <button
+                    type="button"
+                    data-tour="nova-sms-souhlasy-vse"
+                    onClick={() => {
+                      // Vědomý úkon obsluhy na výslovný pokyn zákazníka – zaškrtne
+                      // jen druhy bez platného souhlasu, nic se nezaškrtává samo.
+                      setNewDraft((p) => {
+                        const dalsi = { ...(p.smsSouhlasy ?? {}) };
+                        for (const d of druhyKZaskrtnuti(platne, p.smsSouhlasy)) dalsi[d] = zneniSouhlasu(d, nazevSms ?? "");
+                        return { ...p, smsSouhlasy: dalsi };
+                      });
+                    }}
+                    style={{
+                      marginTop: 6,
+                      padding: "4px 10px",
+                      fontSize: 12,
+                      borderRadius: 6,
+                      border: "1px solid var(--border)",
+                      background: "var(--panel)",
+                      color: "var(--text)",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Zákazník souhlasí se vším
+                  </button>
+                )}
               </div>
             )}
 

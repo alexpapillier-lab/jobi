@@ -46,7 +46,7 @@ Od teď stačí zakázku přepnout do stavu Připraveno a zpráva odejde sama. C
 - **Připomínka vyzvednutí** – když zakázka leží ve stavu k vyzvednutí 3 dny, pošle SMS a každé 3 dny ji zopakuje.
 - **Nabídka bez odpovědi** – když zákazník 2 dny neschválí cenovou nabídku, pošle mu odkaz znovu.
 
-Obě po přidání upravíte jako jakékoli jiné pravidlo. Žádost o recenzi po vydání zakázky má vlastní kartu se zpožděním, denním oknem a limitem, aby stálý zákazník nedostával žádost ke každé opravě.
+Obě po přidání upravíte jako jakékoli jiné pravidlo. Žádost o recenzi po vydání zakázky má vlastní kartu se zpožděním, denním oknem a limitem, aby stálý zákazník nedostával žádost ke každé opravě. Volba **Každému zákazníkovi jen jednou** pošle žádost stejnému zákazníkovi (podle karty, telefonu i e-mailu) jen jednou za celou dobu. Volba **Jen u osobních zakázek** vynechá zakázky převedené z webové objednávky – hodnocení jim jobi nepošle vůbec (ani SMS, ani e-mailem), hodí se, když ho u objednávek z webu posílá váš web.
 
 ## Na co myslet
 
