@@ -12,11 +12,10 @@ import {
   jeHlidaniZapnute,
   normalizujDniVeStavu,
   pocetDni,
+  serializujDniVeStavu,
+  vychoziDniProNovyStav,
   type NastaveniDniVeStavu,
 } from "../../lib/dniVeStavu";
-
-/** Počet dní, který se nabídne, když servis vybere první stav. */
-const VYCHOZI_DNI = 3;
 
 /** Stejná hlavička karty jako v Settings.tsx (tam je jen lokální). */
 function CardHeader({ title, description, right }: { title: ReactNode; description?: ReactNode; right?: ReactNode }) {
@@ -34,8 +33,8 @@ function CardHeader({ title, description, right }: { title: ReactNode; descripti
 /**
  * Nastavení → Zakázky → Dlouho ve stavu (service_settings.config.dni_ve_stavu).
  *
- * Servis vybere stavy a počet dní; zakázka, která je v některém z nich tolik
- * dní nebo déle, má v seznamu i v detailu štítek „V tomto stavu N dní“
+ * Servis vybere stavy a u každého počet dní; zakázka, která je ve vybraném
+ * stavu tolik dní nebo déle, má v seznamu i v detailu štítek „V tomto stavu N dní“
  * (src/lib/dniVeStavu.ts). Výchozí = žádný stav = vypnuto.
  * Ukládat smí admin a člen s oprávněním „Upravit nastavení servisu“
  * (kontroluje i server v update_service_settings).
@@ -66,7 +65,7 @@ export function DniVeStavuSettingsSection({ activeServiceId, muzeMenit }: { acti
     const pred = n;
     setN(dalsi);
     try {
-      const r = await mergeServiceConfig(activeServiceId, { [KLIC_DNI_VE_STAVU]: dalsi });
+      const r = await mergeServiceConfig(activeServiceId, { [KLIC_DNI_VE_STAVU]: serializujDniVeStavu(dalsi) });
       if (r.error) throw new Error(r.error);
       window.dispatchEvent(new CustomEvent("jobsheet:ui-updated"));
       hint.show();
@@ -78,13 +77,20 @@ export function DniVeStavuSettingsSection({ activeServiceId, muzeMenit }: { acti
   }, [activeServiceId, zamceno, n, hint]);
 
   const prepniStav = (key: string, zapnout: boolean) => {
-    const stavy = zapnout ? [...n.stavy.filter((s) => s !== key), key] : n.stavy.filter((s) => s !== key);
-    // První vybraný stav bez počtu dní by nic neudělal – nabídne se výchozí.
-    void uloz({ stavy, dni: zapnout && n.dni <= 0 ? VYCHOZI_DNI : n.dni });
+    const dniPodleStavu = { ...n.dniPodleStavu };
+    if (zapnout) dniPodleStavu[key] = dniPodleStavu[key] ?? vychoziDniProNovyStav(n);
+    else delete dniPodleStavu[key];
+    void uloz({ dniPodleStavu });
+  };
+
+  const nastavDni = (key: string, dni: number) => {
+    if (n.dniPodleStavu[key] === dni) return;
+    void uloz({ dniPodleStavu: { ...n.dniPodleStavu, [key]: dni } });
   };
 
   const zapnuto = jeHlidaniZapnute(n);
-  const vybraneNazvy = statuses.filter((s) => n.stavy.includes(s.key)).map((s) => s.label);
+  const vybrane = statuses.filter((s) => Object.prototype.hasOwnProperty.call(n.dniPodleStavu, s.key));
+  const ukazka = vybrane[0];
 
   return (
     <Card data-config-nacteno={nacteno ? "1" : "0"} data-sekce="dni-ve-stavu">
@@ -102,68 +108,68 @@ export function DniVeStavuSettingsSection({ activeServiceId, muzeMenit }: { acti
         <SettingRow
           label="Hlídané stavy"
           description={zapnuto
-            ? `Zapnuto: ${vybraneNazvy.join(", ") || "vybrané stavy"}.`
-            : "Vypnuto. Zaškrtněte aspoň jeden stav."}
+            ? `Zapnuto: ${vybrane.map((s) => `${s.label} ${pocetDni(n.dniPodleStavu[s.key])}`).join(", ") || "vybrané stavy"}. U každého stavu zadejte, po kolika celých dnech (po 24 hodinách) se štítek ukáže.`
+            : "Vypnuto. Zaškrtněte aspoň jeden stav a u něj zadejte počet dní."}
           control={
-            <div role="group" aria-label="Hlídané stavy" data-tour="settings-dni-ve-stavu-stavy" style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "flex-end", maxWidth: 520 }}>
+            <div role="group" aria-label="Hlídané stavy" data-tour="settings-dni-ve-stavu-stavy" style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "stretch", minWidth: 280, maxWidth: 420 }}>
               {statuses.map((s) => {
-                const vybrano = n.stavy.includes(s.key);
+                const vybrano = Object.prototype.hasOwnProperty.call(n.dniPodleStavu, s.key);
+                const dni = n.dniPodleStavu[s.key];
                 return (
-                  <label
-                    key={s.key}
-                    style={{
-                      display: "inline-flex", alignItems: "center", gap: 6, cursor: zamceno ? "default" : "pointer",
-                      padding: "4px 10px", borderRadius: 999, fontSize: 13, fontWeight: 600,
-                      border: `1px solid ${vybrano ? "var(--accent)" : "var(--border)"}`,
-                      background: vybrano ? "color-mix(in srgb, var(--accent) 12%, transparent)" : "transparent",
-                      opacity: zamceno ? 0.7 : 1,
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={vybrano}
-                      disabled={zamceno}
-                      onChange={(e) => prepniStav(s.key, e.target.checked)}
-                    />
-                    {s.bg ? <span aria-hidden style={{ width: 10, height: 10, borderRadius: 999, background: s.bg, border: "1px solid var(--border)" }} /> : null}
-                    {s.label}
-                  </label>
+                  <div key={s.key} data-stav={s.key} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 34 }}>
+                    <label
+                      style={{
+                        display: "inline-flex", alignItems: "center", gap: 6, cursor: zamceno ? "default" : "pointer",
+                        padding: "4px 10px", borderRadius: 999, fontSize: 13, fontWeight: 600,
+                        border: `1px solid ${vybrano ? "var(--accent)" : "var(--border)"}`,
+                        background: vybrano ? "color-mix(in srgb, var(--accent) 12%, transparent)" : "transparent",
+                        opacity: zamceno ? 0.7 : 1,
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={vybrano}
+                        disabled={zamceno}
+                        onChange={(e) => prepniStav(s.key, e.target.checked)}
+                      />
+                      {s.bg ? <span aria-hidden style={{ width: 10, height: 10, borderRadius: 999, background: s.bg, border: "1px solid var(--border)" }} /> : null}
+                      {s.label}
+                    </label>
+                    {vybrano && (
+                      <span data-tour="settings-dni-ve-stavu-dni" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                        <span style={{ color: "var(--muted)", fontSize: 13 }}>po</span>
+                        <input
+                          key={`${activeServiceId}-${s.key}-${dni}`}
+                          type="number"
+                          className="ui-input"
+                          min={1}
+                          max={MAX_DNI_VE_STAVU}
+                          step={1}
+                          defaultValue={dni}
+                          disabled={zamceno}
+                          aria-label={`Počet dní ve stavu ${s.label}`}
+                          style={{ width: 72 }}
+                          onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+                          onBlur={(e) => {
+                            const cislo = Math.max(1, Math.min(MAX_DNI_VE_STAVU, Math.floor(Number(e.target.value) || 0)));
+                            e.target.value = String(cislo);
+                            nastavDni(s.key, cislo);
+                          }}
+                        />
+                        <span style={{ color: "var(--muted)", fontSize: 13, minWidth: 26 }}>dnech</span>
+                      </span>
+                    )}
+                  </div>
                 );
               })}
             </div>
           }
         />
-        <SettingRow
-          label="Po kolika dnech upozornit"
-          description="Štítek se ukáže, když je zakázka ve stavu tolik celých dní (po 24 hodinách) nebo déle."
-          control={
-            <span data-tour="settings-dni-ve-stavu-dni" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-              <input
-                key={`${activeServiceId}-${n.dni}`}
-                type="number"
-                className="ui-input"
-                min={1}
-                max={MAX_DNI_VE_STAVU}
-                step={1}
-                defaultValue={n.dni > 0 ? n.dni : VYCHOZI_DNI}
-                disabled={zamceno}
-                aria-label="Počet dní ve stavu"
-                style={{ width: 80 }}
-                onBlur={(e) => {
-                  const cislo = Math.max(1, Math.min(MAX_DNI_VE_STAVU, Math.floor(Number(e.target.value) || 0)));
-                  e.target.value = String(cislo);
-                  if (cislo !== n.dni) void uloz({ ...n, dni: cislo });
-                }}
-              />
-              <span style={{ color: "var(--muted)", fontSize: 13 }}>dní</span>
-            </span>
-          }
-        />
-        {zapnuto && (
+        {zapnuto && ukazka && (
           <SettingRow
             label="Ukázka štítku"
-            description={`Takhle bude v seznamu vypadat zakázka, která je ve stavu ${vybraneNazvy[0] ? `„${vybraneNazvy[0]}“` : "z výběru"} ${pocetDni(n.dni)}.`}
-            control={<TicketDniVeStavu dni={n.dni} />}
+            description={`Takhle bude v seznamu vypadat zakázka, která je ve stavu „${ukazka.label}“ ${pocetDni(n.dniPodleStavu[ukazka.key])}.`}
+            control={<TicketDniVeStavu dni={n.dniPodleStavu[ukazka.key]} />}
           />
         )}
       </SettingRows>

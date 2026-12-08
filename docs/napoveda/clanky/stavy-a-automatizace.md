@@ -17,7 +17,7 @@ Historie každé změny zůstává v zakázce, včetně toho, kdo ji udělal. Kd
 
 ## Zakázky, které leží ve stavu moc dlouho
 
-Stává se, že zakázka zůstane třeba ve stavu Dokončeno a nikdo ji nepřepne na Připraveno k vyzvednutí. V **{{nastaveni:orders_dni_ve_stavu}}** zaškrtněte stavy, které chcete hlídat, a zadejte počet dní. Zakázka, která je v některém z nich tolik dní nebo déle, má v seznamu zakázek i v detailu červený štítek „V tomto stavu 5 dní“. Uvidíte ji na první pohled, nemusíte ji otevírat.
+Stává se, že zakázka zůstane třeba ve stavu Dokončeno a nikdo ji nepřepne na Připraveno k vyzvednutí. V **{{nastaveni:orders_dni_ve_stavu}}** zaškrtněte stavy, které chcete hlídat, a u každého zadejte, po kolika dnech má upozornit. Každý stav může mít jiný počet dní, třeba Dokončeno po 2 dnech a Čeká na díl po 14. Nově zaškrtnutý stav dostane stejný počet dní jako ostatní a můžete ho změnit. Zakázka, která je ve vybraném stavu tolik dní nebo déle, má v seznamu zakázek i v detailu červený štítek „V tomto stavu 5 dní“. Uvidíte ji na první pohled, nemusíte ji otevírat.
 
 Dny se počítají od poslední změny stavu. Úprava oprav, poznámky nebo ceny je nenuluje. Když zakázku přepnete do jiného stavu, štítek zmizí. Funkce je ve výchozím stavu vypnutá a zapnete ji zaškrtnutím aspoň jednoho stavu. Měnit ji může admin nebo člen s oprávněním upravovat nastavení servisu.
 

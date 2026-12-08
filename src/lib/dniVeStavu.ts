@@ -1,61 +1,108 @@
 /**
  * „Dlouho ve stavu“: štítek „V tomto stavu N dní“ v seznamu zakázek.
  *
- * Servis si v Nastavení → Zakázky → Dlouho ve stavu vybere stavy a počet
- * dní (service_settings.config.dni_ve_stavu). Zakázka, která je v některém
- * z vybraných stavů tolik dní nebo déle, dostane v seznamu i v detailu
+ * Servis si v Nastavení → Zakázky → Dlouho ve stavu vybere stavy a u každého
+ * počet dní (service_settings.config.dni_ve_stavu). Zakázka, která je ve
+ * vybraném stavu tolik dní nebo déle, dostane v seznamu i v detailu
  * výrazný štítek. Typicky „Dokončeno“, které nikdo nepřepnul na
  * „Připraveno k vyzvednutí“.
  *
  * Kdy zakázka do stavu přešla, drží databáze v tickets.status_changed_at
  * (migrace 20261230100000_zakazka_ve_stavu_od.sql, plní ho trigger).
- * Výchozí = vypnuto (žádný stav nebo 0 dní).
+ * Výchozí = vypnuto (žádný stav).
  */
 
 export const KLIC_DNI_VE_STAVU = "dni_ve_stavu";
 export const MAX_DNI_VE_STAVU = 365;
+/** Počet dní pro první hlídaný stav, když servis ještě žádný nemá. */
+export const VYCHOZI_DNI_VE_STAVU = 3;
 const MAX_STAVU = 100;
 const DEN_MS = 86_400_000;
 
+/**
+ * Hlídané stavy (service_statuses.key) → od kolika celých dní ve stavu se
+ * ukáže štítek (1–365). Stav, který tu není, se nehlídá. Prázdné = vypnuto.
+ */
 export type NastaveniDniVeStavu = {
-  /** Klíče stavů (service_statuses.key), u kterých se hlídá doba ve stavu. */
-  stavy: string[];
-  /** Od kolika celých dní ve stavu se štítek ukáže; 0 = vypnuto. */
-  dni: number;
+  dniPodleStavu: Record<string, number>;
 };
 
-export const VYPNUTO_DNI_VE_STAVU: NastaveniDniVeStavu = { stavy: [], dni: 0 };
+export const VYPNUTO_DNI_VE_STAVU: NastaveniDniVeStavu = { dniPodleStavu: {} };
 
-/** Hodnota z configu servisu (cokoli) → platné nastavení; nesmysl = vypnuto. */
+/**
+ * Tvar v service_settings.config.dni_ve_stavu:
+ *   { stavy: string[], dni: number, dni_podle_stavu?: { [stav]: number } }
+ *
+ * Do 12/2026 byl jen `stavy` + jedno společné `dni` pro všechny stavy. Ten tvar
+ * se načte tak, že každý stav dostane společné číslo, takže stará nastavení
+ * není třeba migrovat. Nový zápis `stavy` a `dni` dál drží (dni = nejmenší
+ * z čísel), aby otevřená stará verze aplikace během nasazení fungovala.
+ */
+type UlozeneDniVeStavu = { stavy: string[]; dni: number; dni_podle_stavu: Record<string, number> };
+
+function platnyPocet(v: unknown): number | null {
+  if (typeof v !== "number" || !Number.isFinite(v)) return null;
+  const n = Math.floor(v);
+  return n >= 1 ? Math.min(MAX_DNI_VE_STAVU, n) : null;
+}
+
+/** Hodnota z configu servisu (cokoli, starý i nový tvar) → platné nastavení; nesmysl = vypnuto. */
 export function normalizujDniVeStavu(raw: unknown): NastaveniDniVeStavu {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { stavy: [], dni: 0 };
-  const r = raw as { stavy?: unknown; dni?: unknown };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { dniPodleStavu: {} };
+  const r = raw as { stavy?: unknown; dni?: unknown; dni_podle_stavu?: unknown };
   const stavy = Array.isArray(r.stavy)
     ? [...new Set(r.stavy.filter((s): s is string => typeof s === "string" && s.trim() !== "").map((s) => s.trim()))].slice(0, MAX_STAVU)
     : [];
-  const dni = typeof r.dni === "number" && Number.isFinite(r.dni) ? Math.max(0, Math.min(MAX_DNI_VE_STAVU, Math.floor(r.dni))) : 0;
-  return { stavy, dni };
+  const spolecne = platnyPocet(r.dni);
+  const podle = r.dni_podle_stavu && typeof r.dni_podle_stavu === "object" && !Array.isArray(r.dni_podle_stavu)
+    ? (r.dni_podle_stavu as Record<string, unknown>)
+    : {};
+  const dniPodleStavu: Record<string, number> = {};
+  for (const stav of stavy) {
+    const dni = platnyPocet(Object.prototype.hasOwnProperty.call(podle, stav) ? podle[stav] : undefined) ?? spolecne;
+    if (dni !== null) dniPodleStavu[stav] = dni;
+  }
+  return { dniPodleStavu };
+}
+
+/** Nastavení → tvar k uložení do configu (viz UlozeneDniVeStavu). */
+export function serializujDniVeStavu(n: NastaveniDniVeStavu): UlozeneDniVeStavu {
+  const stavy = Object.keys(n.dniPodleStavu);
+  const cisla = stavy.map((s) => n.dniPodleStavu[s]);
+  return { stavy, dni: cisla.length ? Math.min(...cisla) : 0, dni_podle_stavu: { ...n.dniPodleStavu } };
 }
 
 export function jeHlidaniZapnute(n: NastaveniDniVeStavu): boolean {
-  return n.dni > 0 && n.stavy.length > 0;
+  return Object.keys(n.dniPodleStavu).length > 0;
+}
+
+/**
+ * Počet dní pro nově zaškrtnutý stav: dosavadní společné číslo (u nastavení
+ * ze starého tvaru mají všechny stavy stejné), jinak nejmenší z nastavených,
+ * a když ještě žádný stav není, výchozí 3.
+ */
+export function vychoziDniProNovyStav(n: NastaveniDniVeStavu): number {
+  const cisla = Object.values(n.dniPodleStavu);
+  return cisla.length ? Math.min(...cisla) : VYCHOZI_DNI_VE_STAVU;
 }
 
 /**
  * Kolik celých dní (po 24 h) je zakázka ve svém stavu, když je to aspoň
- * nastavený počet a stav je mezi hlídanými. Jinak null = žádný štítek.
+ * počet nastavený pro ten stav. Jinak null = žádný štítek.
  */
 export function dniVeStavu(
   t: { status?: string | null; statusChangedAt?: string | null },
   nastaveni: NastaveniDniVeStavu,
   ted: Date = new Date(),
 ): number | null {
-  if (!jeHlidaniZapnute(nastaveni) || !t.status || !t.statusChangedAt) return null;
-  if (!nastaveni.stavy.includes(t.status)) return null;
+  if (!t.status || !t.statusChangedAt) return null;
+  if (!Object.prototype.hasOwnProperty.call(nastaveni.dniPodleStavu, t.status)) return null;
+  const prah = nastaveni.dniPodleStavu[t.status];
+  if (!(prah >= 1)) return null;
   const od = new Date(t.statusChangedAt).getTime();
   if (Number.isNaN(od)) return null;
   const dni = Math.floor((ted.getTime() - od) / DEN_MS);
-  return dni >= nastaveni.dni ? dni : null;
+  return dni >= prah ? dni : null;
 }
 
 /** „1 den“, „2 dny“, „5 dní“. */
