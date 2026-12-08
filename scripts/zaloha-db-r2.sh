@@ -30,6 +30,7 @@
 #   bash scripts/zaloha-db-r2.sh nahraj <zaloha-db-RRRRMMDD-HHMM.tar.gz.age|.gpg>
 #   bash scripts/zaloha-db-r2.sh seznam
 #   bash scripts/zaloha-db-r2.sh stahni [posledni | denni/<soubor> | mesicni/<soubor>] <cilova-slozka>
+#   bash scripts/zaloha-db-r2.sh prijemci <soubor>   počet klíčů age; exit 3 = žádný, 2 = soukromý klíč
 #
 # Proměnné prostředí:
 #   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY   vždy
@@ -55,7 +56,7 @@ VZOR_DENNI='^zaloha-db-[0-9]{8}-[0-9]{4}\.tar\.gz\.(age|gpg)$'
 VZOR_MESICNI='^zaloha-db-[0-9]{6}\.tar\.gz\.(age|gpg)$'
 
 pouziti() {
-  sed -n '29,33p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '29,34p' "$0" | sed 's/^# \{0,1\}//'
   exit 1
 }
 
@@ -216,11 +217,29 @@ stahni() {
   echo "$nazev" > "$cil/.zdroj"
 }
 
+# Kontrola souboru s příjemci (.github/zaloha-db-prijemci.txt). Komentáře
+# (# …) se přeskakují – v nich se o soukromém klíči smí psát. Vypíše počet
+# veřejných klíčů age1…; exit 0 = aspoň jeden, 3 = žádný, 2 = mezi
+# nekomentovanými řádky je soukromý klíč (repo je veřejné, spadnout hned).
+prijemci() {
+  local soubor="${1:-}" radky pocet
+  [ -f "$soubor" ] || { chyba "Soubor příjemců '$soubor' není."; exit 1; }
+  radky="$(grep -v '^[[:space:]]*#' "$soubor" || true)"
+  if grep -qi 'AGE-SECRET-KEY-' <<< "$radky"; then
+    chyba "V $soubor je SOUKROMÝ klíč age. Okamžitě ho odstraň, vygeneruj nový pár a starý považuj za vyzrazený."
+    exit 2
+  fi
+  pocet="$(grep -Ec '^[[:space:]]*age1[0-9a-z]+[[:space:]]*$' <<< "$radky" || true)"
+  echo "$pocet"
+  [ "$pocet" -gt 0 ] || exit 3
+}
+
 prikaz="${1:-}"
 [ $# -gt 0 ] && shift
 case "$prikaz" in
   nahraj) nahraj "$@" ;;
   seznam) seznam ;;
   stahni) stahni "$@" ;;
+  prijemci) prijemci "$@" ;;
   *) pouziti ;;
 esac
