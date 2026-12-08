@@ -1670,8 +1670,6 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
               activeServiceId={activeServiceId}
               openCustomerIntent={openCustomerIntent}
               onOpenCustomerIntentConsumed={() => setOpenCustomerIntent(null)}
-              openTicketIntent={openTicketIntent}
-              onOpenTicketIntentConsumed={() => setOpenTicketIntent(null)}
               onOpenSmsChat={(phone, displayName) => {
                 setOpenSmsIntent({ phone, displayName });
                 setActivePage("sms");

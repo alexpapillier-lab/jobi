@@ -1,11 +1,15 @@
 import { test, expect, type Page } from "@playwright/test";
-import { pripojBackend, vytvorData, type Statistika } from "./mock/backend";
+import { pripojBackend, SERVIS, vytvorData, type Statistika } from "./mock/backend";
 
 /**
  * Všech sedm režimů zobrazení zakázek nad falešným backendem (2 000 zakázek,
  * 400 reklamací): seznam se načte celý, hledání filtruje, stránkování listuje,
  * záložky Aktivní / Reklamace fungují a blok aktivních reklamací se dá
  * rozbalit. Žádná chyba stránky.
+ *
+ * Každý režim se projde dvakrát: se seznamem v prohlížeči (dnes) a se
+ * serverovým stránkováním zapnutým pro servis (serverovySeznam.ts) –
+ * chování musí být stejné a celý seznam se pak nesmí stahovat.
  *
  *   npx playwright test -c playwright.vykon-mock.config.ts mock-rezimy
  */
@@ -24,8 +28,9 @@ const pocetVZalozce = (page: Page, nazev: string) =>
 const kodyNaStrance = (page: Page) =>
   page.locator('[data-tour="orders-list"]').locator("text=/^(ZK|RK)\\d{6}$/").allTextContents();
 
+for (const server of [false, true])
 for (const rezim of REZIMY) {
-  test(`režim ${rezim}`, async ({ page }) => {
+  test(`režim ${rezim}${server ? " – serverové stránkování" : ""}`, async ({ page }) => {
     const chyby: string[] = [];
     page.on("pageerror", (e) => chyby.push(String(e)));
     await page.addInitScript((r) => {
@@ -33,6 +38,7 @@ for (const rezim of REZIMY) {
     }, rezim);
     const stat: Statistika = { dotazu: 0, bajtu: 0, podleCesty: new Map(), osa: [] };
     const data = vytvorData(N);
+    if (server) data.serverove_strankovani = [{ id: SERVIS, service_id: SERVIS, rezim: "zapnuto" }];
     await pripojBackend(page, data, stat);
     await page.goto("/");
     await page.locator('input[type="email"]').first().fill("vykon@jobi.test");
@@ -100,6 +106,14 @@ for (const rezim of REZIMY) {
     await page.getByRole("button", { name: /^Reklamace\s*\d+$/ }).first().click();
     expect(await pocetVZalozce(page, "Reklamace")).toBe(data.warranty_claims.length);
 
+    if (server) {
+      // Celý seznam se nestahuje: dotazy na tabulku tickets jen do 200 řádků
+      // (první dávka před načtením režimu), stránky a počty přes RPC.
+      const rpc = stat.podleCesty.get("POST /rest/v1/rpc/zakazky_seznam")?.n ?? 0;
+      expect(rpc, "seznam ze serveru").toBeGreaterThan(0);
+      const tickets = stat.podleCesty.get("GET /rest/v1/tickets");
+      expect(tickets?.b ?? 0, "celý seznam se nestahuje").toBeLessThan(data.tickets.length * 150);
+    }
     expect(chyby, "chyby stránky").toEqual([]);
     console.log(`REZIM ${rezim}: OK (strana 1: ${prvniStrana.length}, hledání: ${shoda.size} zakázek, ${nalezeno} ${rezim === "status-grouped" ? "karet" : "stran"})`);
   });

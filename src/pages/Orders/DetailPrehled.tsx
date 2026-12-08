@@ -26,6 +26,7 @@ import { card } from "./styly";
 import { stavZarukyOpravy, textZarukyOpravy } from "../../lib/zarukaOpravy";
 import { formatCurrency } from "../../lib/invoiceMath";
 import { stavTerminu, textTerminu } from "../../lib/terminZakazky";
+import { useDotazeniZakazek } from "./hooks/useDotazeniZakazek";
 
 type Props = {
   detailedTicket: TicketEx;
@@ -44,6 +45,8 @@ type Props = {
   onOpenCustomer?: (customerId: string) => void;
   cloudClaims: WarrantyClaimRow[];
   cloudTickets: TicketEx[];
+  /** Serverové stránkování: dotáhne zakázky k hledanému textu (jinak chybí). */
+  dotahniZakazky?: (hledani: string) => Promise<void>;
   setDetailId: React.Dispatch<React.SetStateAction<string | null>>;
   setDetailClaimId: React.Dispatch<React.SetStateAction<string | null>>;
   /** Typy zařízení servisu – název typu a vlastní pole zakázky. */
@@ -66,10 +69,13 @@ export function DetailPrehled({
   onOpenCustomer,
   cloudClaims,
   cloudTickets,
+  dotahniZakazky,
   setDetailId,
   setDetailClaimId,
   typyZarizeni = [],
 }: Props) {
+  // „Toto zařízení u vás už bylo“ hledá v paměti – při stránkování se dotáhne.
+  useDotazeniZakazek(dotahniZakazky, [detailedTicket.serialOrImei]);
   // „Teď“ pro termín dokončení: detail se otevírá na chvíli, stačí okamžik
   // otevření. Date.now() přímo při vykreslení lint (čistota renderu) odmítá.
   const [ted] = useState(() => new Date());

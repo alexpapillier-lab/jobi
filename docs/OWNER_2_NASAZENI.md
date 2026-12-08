@@ -77,7 +77,7 @@ kontrolou root ownera (výjimky: `telemetrie_*` – člen servisu jen pro sebe,
 `supabase/tests/owner_*.sql` v čisté DB (`scripts/test-migrace-na-cisto.sh`).
 
 Na pozor:
-- **Jiná session** má rozpracovanou `20261218090000_zakazky_seznam`
+- **Jiná session** má rozpracovanou `20261228090000_zakazky_seznam`
   (větev `vykon/strankovani`) se **starším** časem než naše migrace. Pokud půjde
   do `main` až po kroku 1, `db push` ji odmítne jako „mimo pořadí“. Musí se
   přejmenovat na čas po `20261227800300`, nebo nasadit dřív. Koordinuje
