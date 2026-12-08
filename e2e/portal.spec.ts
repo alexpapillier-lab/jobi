@@ -1,14 +1,16 @@
 import { test, expect } from "@playwright/test";
-import { prihlasSe, rozbalSekci, testovaciJmeno, vidZakazku, zalozZakazku, zavriDetail } from "./pomocnici";
+import { portalZRepozitare, prihlasSe, rozbalSekci, testovaciJmeno, vidZakazku, zalozZakazku, zavriDetail } from "./pomocnici";
 
 /**
  * Zákaznický portál: servis pošle cenovou nabídku, zákazník ji na svém
  * telefonu schválí a rozhodnutí se objeví v zakázce.
  *
  * Je to jediné místo, kde do databáze zapisuje někdo zvenčí, a rozhodnutí
- * o ceně je právně to nejcitlivější, co v aplikaci je. Portál běží na
- * appjobi.com, takže test jde přes skutečnou adresu, kterou dostane
- * zákazník – ne přes vývojový server.
+ * o ceně je právně to nejcitlivější, co v aplikaci je. Test otevírá
+ * skutečný odkaz, který dostane zákazník (https://appjobi.com/z/?t=…), ale
+ * stránku na něm servíruje z `web/z/` v repozitáři a namíří ji na stejný
+ * Supabase jako aplikaci (`portalZRepozitare`) – nasazený portál by volal
+ * ostrou databázi, kde zakázka z testu není.
  */
 test.describe.configure({ mode: "serial" });
 
@@ -45,6 +47,7 @@ test("zákazník nabídku na telefonu schválí", async ({ browser }) => {
     isMobile: true,
     hasTouch: true,
   });
+  await portalZRepozitare(mobil);
   const portal = await mobil.newPage();
   try {
     await portal.goto(odkaz);

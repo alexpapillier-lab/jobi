@@ -85,7 +85,7 @@ serve(async (req) => {
 
     if (tokenErr || !row) {
       return new Response(
-        JSON.stringify({ error: "Neplatný nebo vypršený odkaz. Naskenujte QR kód znovu v aplikaci Jobi." }),
+        JSON.stringify({ error: "Neplatný nebo vypršený odkaz. Naskenujte QR kód znovu v aplikaci jobi." }),
         { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -93,7 +93,7 @@ serve(async (req) => {
     const isDraftToken = row.ticket_id === null;
     if (!isDraftToken && ticketId !== row.ticket_id) {
       return new Response(
-        JSON.stringify({ error: "Neplatný odkaz pro tuto zakázku. Naskenujte QR kód znovu v aplikaci Jobi." }),
+        JSON.stringify({ error: "Neplatný odkaz pro tuto zakázku. Naskenujte QR kód znovu v aplikaci jobi." }),
         { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -158,7 +158,7 @@ serve(async (req) => {
     const { data: dosud } = await svc.rpc("pocet_udalosti", { p_kanal: "capture-upload", p_klic: row.id, p_minut: 60 * 24 * 7 });
     if (typeof dosud === "number" && dosud > MAX_FOTEK_NA_TOKEN) {
       return new Response(
-        JSON.stringify({ error: `Z tohoto odkazu už bylo nahráno ${MAX_FOTEK_NA_TOKEN} fotek. Vygenerujte v Jobi nový QR kód.` }),
+        JSON.stringify({ error: `Z tohoto odkazu už bylo nahráno ${MAX_FOTEK_NA_TOKEN} fotek. Vygenerujte v jobi nový QR kód.` }),
         { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }

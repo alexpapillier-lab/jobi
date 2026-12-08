@@ -6,6 +6,8 @@
  * na počítač. Výsledek kontroly se ukládá k zakázce (tickets.test_checklist)
  * a jde do protokolu, aby zákazník viděl, co bylo ověřeno.
  */
+import { VYCHOZI_KONTROLY } from "../../supabase/functions/_shared/obory";
+
 export type SablonaKontroly = {
   id: string;
   nazev: string;
@@ -30,49 +32,8 @@ export type KontrolaPoOpraveData = {
   upraveno: string;
 };
 
-export const VYCHOZI_SABLONY: SablonaKontroly[] = [
-  {
-    id: "telefon",
-    nazev: "Telefon a tablet",
-    klicovaSlova: ["iphone", "ipad", "samsung", "xiaomi", "huawei", "pixel", "telefon", "mobil", "tablet", "galaxy", "redmi", "honor", "oneplus", "motorola", "nokia"],
-    polozky: [
-      "Displej a dotyk po celé ploše",
-      "Přední i zadní kamera, blesk",
-      "Mikrofon, reproduktor a sluchátko",
-      "Nabíjení a přenos dat konektorem",
-      "Tlačítka a vibrace",
-      "Wi-Fi, Bluetooth a mobilní síť",
-      "Face ID / Touch ID",
-      "Šrouby, těsnění a lícování krytu",
-    ],
-  },
-  {
-    id: "pocitac",
-    nazev: "Notebook a počítač",
-    klicovaSlova: ["notebook", "laptop", "macbook", "lenovo", "thinkpad", "dell", "hp", "asus", "acer", "pc", "počítač", "imac", "mac mini"],
-    polozky: [
-      "Start systému a přihlášení",
-      "Klávesnice a touchpad",
-      "Displej bez vad, jas a barvy",
-      "Porty USB, HDMI, čtečka",
-      "Wi-Fi a Bluetooth",
-      "Baterie a nabíjení",
-      "Zvuk a mikrofon, kamera",
-      "Teploty a ventilátor pod zátěží",
-    ],
-  },
-  {
-    id: "obecne",
-    nazev: "Obecná kontrola",
-    klicovaSlova: [],
-    polozky: [
-      "Závada z příjmu odstraněna",
-      "Základní funkce zařízení",
-      "Vizuální kontrola, čištění",
-      "Příslušenství vráceno se zařízením",
-    ],
-  },
-];
+/** Výchozí kontroly (telefon, počítač, obecná) – sdílené s oborovými šablonami a service-create. */
+export const VYCHOZI_SABLONY: SablonaKontroly[] = VYCHOZI_KONTROLY;
 
 /** Šablony z nastavení servisu; špatný nebo prázdný tvar znamená výchozí. */
 export function normalizujSablony(raw: unknown): SablonaKontroly[] {
@@ -101,8 +62,11 @@ export function normalizujSablony(raw: unknown): SablonaKontroly[] {
  * Šablona pro zařízení podle názvu. Vyhraje první, jejíž klíčové slovo je v
  * názvu; jinak obecná (bez klíčových slov), jinak první v pořadí.
  */
-export function vyberSablonu(sablony: SablonaKontroly[], nazevZarizeni?: string | null): SablonaKontroly | undefined {
+export function vyberSablonu(sablony: SablonaKontroly[], nazevZarizeni?: string | null, preferovanaId?: string | null): SablonaKontroly | undefined {
   if (sablony.length === 0) return undefined;
+  // Typ zařízení (config.typyZarizeni[].kontrolaId) má přednost před slovy v názvu.
+  const podleTypu = preferovanaId ? sablony.find((s) => s.id === preferovanaId) : undefined;
+  if (podleTypu) return podleTypu;
   const nazev = (nazevZarizeni ?? "").toLowerCase();
   if (nazev) {
     // Celé slovo, ne podřetězec – „hp“ nesmí chytit „Techphone“.

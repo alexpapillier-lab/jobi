@@ -1,3 +1,4 @@
+import type { HodnotyPoli } from "../../../supabase/functions/_shared/obory";
 /**
  * Typy stránky Zakázky – sdílené kontejnerem (Orders.tsx), panely, detailem i hooky.
  * Vyneseno z Orders.tsx beze změny obsahu.
@@ -96,6 +97,13 @@ export type TicketEx = Ticket & {
   purchaseProof?: string;
   /** Apple: Find My vypnuto při příjmu; null = neuvedeno / netýká se (tickets.find_my_off). */
   findMyOff?: boolean | null;
+  /** Ukázková zakázka z Prvních kroků; databáze ji drží stranou od všeho skutečného (tickets.ukazka). */
+  ukazka?: boolean;
+  /** Typ zařízení (tickets.device_type, id z config.typyZarizeni) a hodnoty vlastních polí (tickets.device_fields). */
+  deviceType?: string | null;
+  deviceFields?: HodnotyPoli;
+  /** Necitlivé hodnoty vlastních polí pro hledání v seznamu (plní databáze). */
+  deviceFieldsHledani?: string;
   /** Záruka na provedenou opravu platí do (RRRR-MM-DD, včetně); plní databáze při vydání (tickets.warranty_until). */
   warrantyUntil?: string | null;
 
@@ -168,6 +176,9 @@ export type DeviceRow = {
   cenaPredSlevou?: number;
   /** Předpokládané datum/čas dokončení – primárně kopírováno z prvního zařízení */
   expectedCompletionAt?: string | null;
+  /** Typ zařízení a vlastní pole (E1/E2). */
+  deviceType?: string | null;
+  deviceFields?: HodnotyPoli;
 };
 export type NewOrderDraft = {
   customerId?: string;

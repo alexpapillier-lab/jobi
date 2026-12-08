@@ -147,6 +147,7 @@ export function SouhrnnaFakturaDialog({
           .select(SLOUPCE_ZAKAZKY)
           .eq("service_id", activeServiceId)
           .is("deleted_at", null)
+          .eq("ukazka", false)
           .gte("updated_at", obdobi.start.toISOString())
           .or(kdo)
           .order("created_at", { ascending: true })

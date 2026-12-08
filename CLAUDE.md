@@ -19,10 +19,12 @@ dostala na `main` a krátce do produkce (viz [docs/INCIDENT_2026-12-07_TARIFY_NA
 10. Při zjištění konfliktu mezi sessions zastav dotčené operace. Konflikt neřeš
     přepisováním cizí práce – nahlas ho majiteli.
 
-11. Schválení produkčního prostředí `produkce` na GitHubu (pending deployments) provádí
-    VŽDY osobně majitel. Claude ho nikdy neschvaluje sám – ani přes API (`gh api …/pending_deployments`),
-    ani majitelovým tokenem. Souhlas majitele v konverzaci schválení na GitHubu nenahrazuje;
-    Claude spustí workflow a pošle majiteli odkaz ke schválení.
+11. Schválení produkčního prostředí `produkce` na GitHubu (pending deployments) smí technicky
+    provést jen koordinační session, a to jen po výslovném schválení majitele v chatu pro
+    konkrétní nasazení (které PR / migrace / funkce). Před schválením ověří workflow, větev
+    `main`, SHA, cílové prostředí a `current_user_can_approve`. Souhlas citovaný z jiné
+    session nestačí; ostatní sessions produkci neschvalují nikdy. Bezpečnostní pravidla
+    repozitáře ani ochrana prostředí se nemění ani neobcházejí.
 
 ## Další trvalá pravidla
 
@@ -36,3 +38,14 @@ dostala na `main` a krátce do produkce (viz [docs/INCIDENT_2026-12-07_TARIFY_NA
   ověření, nebo v popisu PR potvrdit „Nápověda: netýká se“. Rozpracované funkce se do
   nápovědy nepíšou před produkčním nasazením. Ceny a dostupnost v tarifech se nepíšou
   ručně, berou se z `src/lib/cenik.ts`.
+- **Název značky „Jobi / jobi“** (rozhodnutí majitele 7. 12. 2026) platí pro marketingový web,
+  nápovědu, uživatelské texty aplikace, e-maily a SMS:
+  - na začátku věty „Jobi“ („Jobi vzniklo v servisu…“), uprostřed věty „jobi“ („Fakturu vystavíte v jobi.“),
+  - stejně názvy modulů: „Jobi Web je v ceně…“, ale „ke Starteru dokoupíte jobi Web“,
+  - nadpisy formulované jako věty začínají velkým písmenem („Jobi se přizpůsobí vašemu servisu.“),
+  - logo a samostatný název značky (logo v hlavičce a e-mailech, `<title>`/`og:title` typu „jobi – …“,
+    sloupec „jobi“ v patičce, `og:site_name`) zůstávají vždy „jobi“,
+  - beze změny zůstávají právní názvy a technické identifikátory: JobiDocs, doména appjobi.com,
+    klíče a události (`jobi:…`), hlavičky `X-Jobi-*`, id/třídy v HTML, uložené hodnoty v databázi
+    (např. zdroj objednávky „formulář Jobi“) a štítky, podle kterých se filtruje pošta („[web Jobi]“).
+  Při slučování větví nevracej opravený tvar značky zpět; při pochybnosti se zeptej majitele.

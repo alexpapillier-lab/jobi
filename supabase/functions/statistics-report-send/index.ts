@@ -479,7 +479,7 @@ async function nactiZakazkyProZebricky(svc: Svc, serviceId: string, obdobi: Obdo
   const podleId = new Map<string, ZakazkaRadek>();
   for (const rezim of ["prijate", "vydane"] as const) {
     for (let i = 0; i < 50; i++) {
-      let q = svc.from("tickets").select(sloupce).eq("service_id", serviceId).is("deleted_at", null);
+      let q = svc.from("tickets").select(sloupce).eq("service_id", serviceId).is("deleted_at", null).eq("ukazka", false);
       q = rezim === "prijate"
         ? q.gte("created_at", od12Iso(obdobi)).lt("created_at", doIso)
         : q.gte("completed_at", odIso).lt("completed_at", doIso);
@@ -560,7 +560,7 @@ async function odeslatEmail(prijemci: string[], report: SestavenyReport, zkusebn
     '<p style="margin:12px 0 0;font-size:11px;color:#94a3b8">Obrat, zisk a náklady jsou ze zakázek vydaných v období; počet zakázek podle data přijetí. Rozpracované zakázky do obratu nepatří, dokud se nevydají.</p>',
     `<p style="margin:16px 0 0;font-size:12px;color:#64748b">Srovnání je s obdobím ${escapeHtml(d.predchoziNazev)}. Celý report – opravy, zařízení, zákazníci, technici a pobočky – je v PDF v příloze.</p>`,
     "</td></tr></table>",
-    '<p style="text-align:center;margin-top:16px;font-size:11px;color:#94a3b8">Odesláno z Jobi · nastavení reportu najdete v Nastavení → Komunikace → Report statistik</p>',
+    '<p style="text-align:center;margin-top:16px;font-size:11px;color:#94a3b8">Odesláno z jobi · nastavení reportu najdete v Nastavení → Komunikace → Report statistik</p>',
     "</td></tr></table></body></html>",
   ].join("");
 

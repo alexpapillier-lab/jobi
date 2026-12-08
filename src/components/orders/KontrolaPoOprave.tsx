@@ -21,14 +21,17 @@ export function KontrolaPoOprave({
   kontrola,
   sablony,
   nazevZarizeni,
+  preferovanaId,
   onChange,
 }: {
   kontrola: KontrolaPoOpraveData | undefined;
   sablony: SablonaKontroly[];
   nazevZarizeni?: string | null;
+  /** Kontrola podle typu zařízení (kontrolaId), má přednost před názvem. */
+  preferovanaId?: string | null;
   onChange: (kontrola: KontrolaPoOpraveData | null) => void;
 }) {
-  const navrzena = vyberSablonu(sablony, nazevZarizeni);
+  const navrzena = vyberSablonu(sablony, nazevZarizeni, preferovanaId);
   const [vybranaId, setVybranaId] = useState<string>(navrzena?.id ?? "");
 
   if (!kontrola) {

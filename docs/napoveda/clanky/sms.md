@@ -5,7 +5,7 @@ nazev: SMS zákazníkům
 shrnuti: Zapnutí SMS, balíček a limit, proč bez diakritiky a kde jsou odpovědi zákazníků.
 obrazovky: [sms, settings:service_sms]
 pruvodci: [sms]
-klicova_slova: [esemeska, zpráva, diakritika, limit, balíček, odpověď]
+klicova_slova: [esemeska, zpráva, diakritika, limit, balíček, odpověď, doručenka, doručeno, nedoručeno]
 overeno: 2026-12-07
 ---
 
@@ -17,9 +17,10 @@ Zprávy se posílají **bez diakritiky**. Důvod je cenový: zpráva s háčky s
 
 Balíček je **strop**. Když měsíční limit vyčerpáte, další zpráva se neodešle a jobi to oznámí. Nic se nedoúčtuje. Kolik zpráv zbývá, vidíte v **{{nastaveni:service_subscription}}**.
 
-**Souhlas zákazníka.** Každou SMS – servisní (stav opravy, vyzvednutí), žádost o hodnocení i obchodní sdělení – jobi pošle jen zákazníkovi, který k ní dal předem výslovný souhlas. Souhlas zaškrtnete na jeho pokyn při příjmu (pod telefonem v nové zakázce), zákazník ho může dát sám při podpisu zakázkového listu v portálu nebo ve webové objednávce, případně ho zaznamenáte v kartě zákazníka i s dokladem. Políčka jsou nepovinná a nic není předvyplněné. Bez souhlasu můžete jen ručně odpovědět na zprávu, kterou zákazník sám poslal (do 24 hodin). Žádost o hodnocení bez souhlasu se přeskočí, e-mailem se automaticky nenahrazuje. Odpověď **STOP** odhlásí všechny SMS, **START** obnoví jen servisní. Historii souhlasů vidíte v kartě zákazníka.
+**Souhlas zákazníka.** Každou SMS – servisní (stav opravy, vyzvednutí), žádost o hodnocení i obchodní sdělení – jobi pošle jen zákazníkovi, který k ní dal předem výslovný souhlas. Souhlas zaškrtnete na jeho pokyn při příjmu (pod telefonem v nové zakázce), zákazník ho může dát sám při podpisu zakázkového listu v portálu nebo ve webové objednávce, případně ho zaznamenáte v kartě zákazníka i s dokladem. Políčka jsou nepovinná a ve výchozím stavu nic není předvyplněné. Vlastník nebo správce si může v **{{nastaveni:orders_required_fields}}** zapnout **Předvyplnit dříve udělené souhlasy zákazníka**. U nové zakázky se pak podle telefonu zobrazí zaškrtnuté jen ty souhlasy, které zákazník vašemu servisu už dříve dal a neodvolal ani neodpověděl STOP. Znovu se nezapisují a odvolat je jde v kartě zákazníka. Vyplněním telefonu ani zapnutím přepínače žádný nový souhlas nevznikne – u nového zákazníka je vše nezaškrtnuté. Bez souhlasu můžete jen ručně odpovědět na zprávu, kterou zákazník sám poslal (do 24 hodin). Žádost o hodnocení bez souhlasu se přeskočí, e-mailem se automaticky nenahrazuje. První zpráva zákazníkovi končí větou „Pro odhlášení odpovězte STOP.“ (v SMS bez diakritiky). Odpověď **STOP** odhlásí všechny SMS, **START** obnoví jen servisní. Historii souhlasů vidíte v kartě zákazníka.
 
-První SMS zákazníkovi obsahuje název servisu a informaci o odhlášení. Při psaní vidíte skutečný počet SMS včetně tohoto doplnění. Příliš dlouhou zprávu jobi nezkrátí, ale upozorní vás a neodešle ji, dokud text neupravíte.
+**Podpis servisu.** SMS chodí ze sdíleného čísla jobi, proto každá nese název servisu. Když ho text sám neuvádí, jobi ho doplní na konec zprávy na nový řádek, například „- Servis Novák“ (obchodní název z údajů firmy). Podpis se nepřidá, když zpráva názvem servisu začíná nebo jím končí, třeba „S pozdravem Servis Novák“, takže se nikdy nezdvojí. První SMS zákazníkovi má úplně na konci, až za podpisem, ještě pokyn k odhlášení. V chatu i v nastavení automatizací vidíte, jak zpráva přesně odejde, a skutečný počet SMS včetně tohoto doplnění. Příliš dlouhou zprávu jobi nezkrátí, ale upozorní vás a neodešle ji, dokud text neupravíte.
 
+**Doručení zprávy.** Pod poslední odeslanou zprávou v chatu vidíte její stav: **Odesláno** (zpráva odešla a čeká se na potvrzení od operátora) a **✓ Doručeno**, jakmile operátor potvrdí doručení do telefonu zákazníka. Když se zprávu doručit nepodaří, zůstane u ní červeně **Nedoručeno** s důvodem, třeba vypnutý telefon nebo neexistující číslo. V takovém případě ověřte číslo zákazníka nebo ho kontaktujte jinak. Stav se v otevřeném chatu mění sám. Zprávy odeslané před zavedením doručenek ukazují jen Odesláno.
 
 Odpovědi zákazníků chodí do **SMS chatů** v levém menu, takže konverzace zůstane u zakázky a ne v soukromém telefonu některého z techniků.

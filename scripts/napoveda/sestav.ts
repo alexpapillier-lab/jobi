@@ -12,9 +12,12 @@
  *   {{nastaveni:klic}}       → „Nastavení → Kategorie → Podsekce“ podle Settings.tsx
  *   {{dostupnost:web|ucetni|api|sms|uzivatele|pobocky}} → věta z src/lib/cenik.ts
  *   {{od_tarifu:modul}}      → „od tarifu Business“ podle narokyTarifu
+ *   {{video:id|Popisek}}     → samostatný blok: video z web/napoveda/videa/<id>.mp4/.webm/.jpg
  * Ceny se do nápovědy nepíšou vůbec (odkaz na /#cenik).
  */
+import ts from "typescript";
 import { DOPLNKY, TARIFY, narokyTarifu, type DoplnekKod, type TarifKod } from "../../src/lib/cenik.ts";
+import { nactiSynonyma } from "../../src/lib/napovedaHledani.ts";
 
 export type Clanek = {
   id: string;
@@ -68,6 +71,13 @@ export type Zdroje = {
   sablona: string;
   /** Soubory článků: název → obsah */
   clanky: Record<string, string>;
+  /** docs/napoveda/synonyma.txt */
+  synonyma: string;
+  /** Zdrojáky hledání pro web: src/lib/napovedaHledani.ts a napovedaHledaniWeb.ts */
+  hledani: string;
+  hledaniWeb: string;
+  /** Soubory ve web/napoveda/videa (jen názvy). */
+  videa?: string[];
 };
 
 // ---------------------------------------------------------------- vstupy
@@ -86,10 +96,20 @@ export function nactiNastaveni(src: string): Map<string, string> {
 }
 
 export function nactiPruvodce(src: string): Map<string, string> {
-  const mapa = new Map<string, string>();
-  const re = /\bid: "([a-z0-9-]+)",\s*\n\s*nazev: "([^"]+)"/g;
-  for (let m; (m = re.exec(src)); ) mapa.set(m[1], m[2]);
+  return new Map([...nactiPruvodceSPopisem(src)].map(([id, p]) => [id, p.nazev]));
+}
+
+export function nactiPruvodceSPopisem(src: string): Map<string, { nazev: string; popis: string }> {
+  const mapa = new Map<string, { nazev: string; popis: string }>();
+  const re = /\bid: "([a-z0-9-]+)",\s*\n\s*nazev: "([^"]+)",\s*\n(?:\s*\/\*\*[^\n]*\n)?\s*popis: "([^"]*)"/g;
+  for (let m; (m = re.exec(src)); ) mapa.set(m[1], { nazev: m[2], popis: m[3] });
   return mapa;
+}
+
+/** Přeloží zdroják hledání do JS pro prohlížeč (bez bundleru, ES modul). */
+export function prelozDoJs(src: string): string {
+  const out = ts.transpileModule(src, { compilerOptions: { target: ts.ScriptTarget.ES2019, module: ts.ModuleKind.ESNext, removeComments: false } }).outputText;
+  return "// Vygenerováno ze src/lib – needitovat, spusť npm run napoveda.\n" + out.replace(/from "\.\/napovedaHledani\.ts"/g, 'from "./hledani.js"');
 }
 
 export function nactiStranky(sidebar: string): Set<string> {
@@ -204,7 +224,7 @@ function bezpecnyOdkaz(url: string): boolean {
   return /^\/(?!\/)[^\s"<>]*$/.test(url) || /^https:\/\/appjobi\.com(\/[^\s"<>]*)?$/.test(url) || /^mailto:[^\s"<>@]+@[^\s"<>]+$/.test(url) || /^#[a-z0-9-]+$/.test(url);
 }
 
-type Kontext = { nastaveni: Map<string, string>; chyby: string[]; soubor: string; odkazy: string[] };
+type Kontext = { nastaveni: Map<string, string>; chyby: string[]; soubor: string; odkazy: string[]; videa?: Set<string> };
 
 export function inline(text: string, k: Kontext): string {
   let s = text.replace(/\{\{(\w+):([\w-]+)\}\}/g, (_c, druh: string, klic: string) => {
@@ -236,6 +256,22 @@ export function telo(md: string, k: Kontext): { html: string; sekce: Sekce[] } {
   const pridejText = (t: string) => { sekce[sekce.length - 1].text += (sekce[sekce.length - 1].text ? " " : "") + t; };
   const cisty = (h: string) => h.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">");
   for (const b of bloky) {
+    const vid = /^\{\{video:([a-z0-9-]+)\|([^}]+)\}\}$/.exec(b);
+    if (vid) {
+      const [, id, popisek] = vid;
+      const chybi = ["mp4", "webm", "jpg"].filter((x) => !k.videa?.has(`${id}.${x}`));
+      if (chybi.length) k.chyby.push(`${k.soubor}: video „${id}“ nemá ve web/napoveda/videa soubory ${chybi.join(", ")}`);
+      const u = `/napoveda/videa/${id}`;
+      // preload="none": video se stáhne až po kliknutí, do té doby jen plakát.
+      out.push(`<figure class="napoveda-video">
+<video controls playsinline preload="none" width="1280" height="800" poster="${u}.jpg" aria-label="${esc(popisek)}">
+<source src="${u}.mp4" type="video/mp4">
+<source src="${u}.webm" type="video/webm">
+</video>
+<figcaption>${inline(popisek, k)}</figcaption>
+</figure>`);
+      continue;
+    }
     const h = /^(#{2,3}) (.+)$/.exec(b);
     if (h) {
       const nadpis = inline(h[2], k);
@@ -286,6 +322,8 @@ export function sestav(z: Zdroje): Vystup {
   const chyby: string[] = [];
   const nastaveni = nactiNastaveni(z.settings);
   const pruvodci = nactiPruvodce(z.pruvodci);
+  const pruvodciPopis = nactiPruvodceSPopisem(z.pruvodci);
+  if (pruvodciPopis.size !== pruvodci.size) chyby.push(`pruvodci.ts: ${pruvodci.size - pruvodciPopis.size} průvodců bez načteného popisu`);
   const stranky = nactiStranky(z.sidebar);
   if (nastaveni.size < 20) chyby.push(`Settings.tsx: načteno jen ${nastaveni.size} podsekcí – změnil se formát?`);
   if (pruvodci.size < 40) chyby.push(`pruvodci.ts: načteno jen ${pruvodci.size} průvodců – změnil se formát?`);
@@ -314,7 +352,7 @@ export function sestav(z: Zdroje): Vystup {
     }
     for (const p of c.pruvodci) if (!pruvodci.has(p)) chyby.push(`${pref}: průvodce „${p}“ neexistuje`);
 
-    const k: Kontext = { nastaveni, chyby, soubor: pref, odkazy: [] };
+    const k: Kontext = { nastaveni, chyby, soubor: pref, odkazy: [], videa: new Set(z.videa ?? []) };
     const { html, sekce } = telo(c.telo, k);
     for (const u of k.odkazy) vsechnyOdkazy.push({ soubor: pref, url: u });
     kotvy.set(c.id, new Set(sekce.map((s) => s.id).filter(Boolean)));
@@ -328,7 +366,7 @@ export function sestav(z: Zdroje): Vystup {
     const kat = KATEGORIE.find((x) => x.id === c.kategorie);
     const obsahH2 = sekce.filter((s) => s.id);
     const souvisejici = clanky.filter((x) => x.kategorie === c.kategorie && x.id !== c.id);
-    const pruvodciHtml = c.pruvodci.filter((p) => pruvodci.has(p)).map((p) => `<li>${esc(pruvodci.get(p)!)}</li>`).join("\n");
+    const pruvodciHtml = c.pruvodci.filter((p) => pruvodci.has(p)).map((p) => `<li><a href="/servis/?pruvodce=${encodeURIComponent(p)}">${esc(pruvodci.get(p)!)}</a></li>`).join("\n");
     const overenoText = c.overeno.split("-").map(Number);
     const obsah = `
 <header class="page-head">
@@ -353,7 +391,7 @@ ${obsahH2.map((s, i) => `          <li><a href="#${s.id}"><span class="n">${Stri
       <div class="prose">
 ${html}
 ${pruvodciHtml ? `<h2 id="pruvodce-v-aplikaci">Ukázat přímo v aplikaci</h2>
-<p>V&nbsp;jobi klikněte na <b>?</b> v&nbsp;levém menu a&nbsp;spusťte průvodce, který vás provede obrazovkou krok za krokem:</p>
+<p>Průvodce vás provede obrazovkou krok za krokem. Odkaz ho spustí ve webové verzi jobi po přihlášení; v&nbsp;desktopové aplikaci ho najdete pod <b>?</b> v&nbsp;levém menu.</p>
 <ul>
 ${pruvodciHtml}
 </ul>` : ""}
@@ -393,6 +431,11 @@ ${NENASLI}
   <div class="wrap">
     <h1>Nápověda</h1>
     <p class="lead">Návody k&nbsp;tomu, co v&nbsp;jobi budete dělat každý den. U&nbsp;většiny je i&nbsp;interaktivní průvodce přímo v&nbsp;aplikaci.</p>
+    <form role="search" action="/napoveda" method="get" style="margin-top:20px;max-width:640px">
+      <label for="napoveda-hledani" class="mono">Hledat v&nbsp;nápovědě</label>
+      <input id="napoveda-hledani" name="q" type="search" autocomplete="off" placeholder="Např. faktura, tisk, SMS, pozvat kolegu" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:12px 14px;font:inherit;font-size:16px;border:1px solid currentColor;border-radius:10px;background:transparent;color:inherit">
+    </form>
+    <div id="napoveda-vysledky" class="prose" aria-live="polite" style="max-width:640px;margin-top:12px"></div>
   </div>
 </header>
 
@@ -418,6 +461,7 @@ ${NENASLI}
     </div>
   </div>
 </section>
+<script type="module" src="/napoveda/hledani-web.js"></script>
 <script>
 /* Staré odkazy /napoveda#kapitola vedou na nové články. */
 (function () {
@@ -430,12 +474,20 @@ ${NENASLI}
   // Stará kotva shodná s kategorií (#prvni-kroky, #sklad) zůstane na úvodní stránce u kategorie – i to je správný cíl.
   soubory["web/napoveda.html"] = stranka(z.sablona, {
     titulek: "Nápověda jobi – návody k zakázkám, skladu a fakturám",
-    popis: "Návody k jobi: příjem zakázky, cenová nabídka a zákaznický portál, SMS, faktury, sklad, tým, pobočky, Jobi Web a API.",
+    popis: "Návody k jobi: příjem zakázky, cenová nabídka a zákaznický portál, SMS, faktury, sklad, tým, pobočky, jobi Web a API.",
     cesta: "/napoveda",
     ogTyp: "website",
     obsah: uvod,
   });
-  soubory["web/napoveda/index.json"] = JSON.stringify({ verze: 1, clanky: index }, null, 1) + "\n";
+  const synonyma = [...nactiSynonyma(z.synonyma)];
+  if (synonyma.length < 10) chyby.push("synonyma.txt: slovník je prázdný nebo se nenačetl");
+  const katalogPruvodcu = [...pruvodciPopis].map(([id, p]) => {
+    const clanek = clanky.find((c) => c.pruvodci.includes(id));
+    return { id, nazev: p.nazev, popis: p.popis, ...(clanek ? { clanek: clanek.id } : {}) };
+  });
+  soubory["web/napoveda/index.json"] = JSON.stringify({ verze: 1, clanky: index, pruvodci: katalogPruvodcu, synonyma }) + "\n";
+  soubory["web/napoveda/hledani.js"] = prelozDoJs(z.hledani);
+  soubory["web/napoveda/hledani-web.js"] = prelozDoJs(z.hledaniWeb);
   return { soubory, chyby, index };
 }
 
@@ -449,11 +501,11 @@ async function main() {
   const dir = path.join(koren, "docs/napoveda/clanky");
   const clanky: Record<string, string> = {};
   for (const f of fs.readdirSync(dir)) if (f.endsWith(".md")) clanky[f] = fs.readFileSync(path.join(dir, f), "utf8");
-  const v = sestav({ settings: cti("src/pages/Settings.tsx"), pruvodci: cti("src/lib/pruvodci.ts"), sidebar: cti("src/layout/Sidebar.tsx"), sablona: cti("docs/napoveda/_sablona.html"), clanky });
+  const v = sestav({ settings: cti("src/pages/Settings.tsx"), pruvodci: cti("src/lib/pruvodci.ts"), sidebar: cti("src/layout/Sidebar.tsx"), sablona: cti("docs/napoveda/_sablona.html"), clanky, synonyma: cti("docs/napoveda/synonyma.txt"), hledani: cti("src/lib/napovedaHledani.ts"), hledaniWeb: cti("src/lib/napovedaHledaniWeb.ts"), videa: fs.existsSync(path.join(koren, "web/napoveda/videa")) ? fs.readdirSync(path.join(koren, "web/napoveda/videa")) : [] });
   if (v.chyby.length) { console.error(v.chyby.join("\n")); process.exit(1); }
   const cil = path.join(koren, "web/napoveda");
   fs.mkdirSync(cil, { recursive: true });
-  for (const f of fs.readdirSync(cil)) if (!v.soubory[`web/napoveda/${f}`]) fs.rmSync(path.join(cil, f));
+  for (const f of fs.readdirSync(cil)) if (f !== "videa" && !v.soubory[`web/napoveda/${f}`]) fs.rmSync(path.join(cil, f));
   for (const [p, obsah] of Object.entries(v.soubory)) fs.writeFileSync(path.join(koren, p), obsah);
   console.log(`Nápověda: ${v.index.length} článků, ${Object.keys(v.soubory).length} souborů.`);
 }

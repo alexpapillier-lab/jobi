@@ -128,7 +128,7 @@ serve(async (req) => {
       // (Owner → SMS ukazuje obsazenost) a číslo přidá ručně.
       console.warn("[sms-provision] pool SMS čísel je plný, servis:", serviceId);
       return new Response(
-        JSON.stringify({ error: "SMS teď nejde zapnout: sdílené číslo Jobi je plně obsazené. Ozvěte se prosím podpoře Jobi.", code: "bez_kapacity" }),
+        JSON.stringify({ error: "SMS teď nejde zapnout: sdílené číslo jobi je plně obsazené. Ozvěte se prosím podpoře jobi.", code: "bez_kapacity" }),
         { status: 409, headers: jsonHeaders },
       );
     }

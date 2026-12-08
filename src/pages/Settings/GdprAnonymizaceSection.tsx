@@ -265,7 +265,7 @@ export function GdprAnonymizaceSection({ activeServiceId }: { activeServiceId: s
           <summary style={{ cursor: "pointer", color: "var(--text)", fontWeight: 600 }}>Co přesně se smaže a co zůstane</summary>
           <div style={{ marginTop: 8, display: "grid", gap: 6 }}>
             <div><b>Smaže se:</b> jméno (nahradí ho „Anonymizovaný zákazník #…“), telefon, e-mail, adresa, poznámka a historie změn karty; na zakázkách a reklamacích totéž plus kód k zařízení, podpis převzetí, fotky, odkaz do portálu a otisk schválení nabídky (IP adresa); z historie zakázky osobní údaje; SMS konverzace, ve kterých se od hranice nic nedělo; telefon a e-mail z logu automatizací.</div>
-            <div><b>Zůstane:</b> faktury beze změny (zákon o účetnictví a o DPH), zakázka jako záznam – číslo, zařízení včetně IMEI a sériového čísla, opravy, ceny a stavy pro statistiky; IČO, DIČ a název firmy (údaje z veřejného rejstříku, které jsou stejně na fakturách); interní komentáře a poznámky technika, které Jobi neumí rozebrat – osobní údaje do nich nepište.</div>
+            <div><b>Zůstane:</b> faktury beze změny (zákon o účetnictví a o DPH), zakázka jako záznam – číslo, zařízení včetně IMEI a sériového čísla, opravy, ceny a stavy pro statistiky; IČO, DIČ a název firmy (údaje z veřejného rejstříku, které jsou stejně na fakturách); interní komentáře a poznámky technika, které jobi neumí rozebrat – osobní údaje do nich nepište.</div>
           </div>
         </details>
       </Card>

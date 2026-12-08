@@ -43,8 +43,8 @@ const PODLE_TEXTU: Array<[string, string]> = [
   ["signups not allowed", PODLE_KODU.signup_disabled],
   ["email rate limit exceeded", PODLE_KODU.over_email_send_rate_limit],
   ["for security purposes, you can only request this after", PODLE_KODU.over_request_rate_limit],
-  ["failed to fetch", "Nepodařilo se spojit s Jobi. Zkontrolujte připojení k internetu."],
-  ["network", "Nepodařilo se spojit s Jobi. Zkontrolujte připojení k internetu."],
+  ["failed to fetch", "Nepodařilo se spojit s jobi. Zkontrolujte připojení k internetu."],
+  ["network", "Nepodařilo se spojit s jobi. Zkontrolujte připojení k internetu."],
 ];
 
 /**

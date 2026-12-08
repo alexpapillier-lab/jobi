@@ -17,6 +17,11 @@
  *     „tiše mrtvé“ a knihovna o tom ještě neví.
  * Volání `dotahni` jsou u jednoho odběru od sebe aspoň MIN_ROZESTUP_MS, ať
  * shluk událostí (návrat do okna + online + znovupřihlášení) nedělá tři dotazy.
+ * Podnět uvnitř rozestupu se ale nezahodí: po jeho konci se dotáhne ještě
+ * jednou (shluk = nejvýš dva dotazy). Jinak utekla změna, která vznikla mezi
+ * dotažením po návratu a znovupřihlášením kanálu o chvilku později – realtime
+ * ji neposlal (kanál ještě nebyl přihlášený) a dotažení po přihlášení se
+ * zahodilo jako „moc brzy“ (E2E obnova-dat, krok s detailem, 7. 12. 2026).
  *
  * Kanál, který server zavře (CLOSED, který jsme si nevyžádali), se založí znovu.
  * Každý kanál má vlastní název: `supabase.channel(topic)` vrací pro stejný název
@@ -77,11 +82,26 @@ export function odebirejZmeny(
   let bylPrihlasen = false;
   let casovac: ReturnType<typeof setTimeout> | null = null;
   let naposledyDotazeno = 0;
+  /** Dotažení odložené na konec rozestupu (podnět přišel moc brzy po předchozím). */
+  let odlozene: ReturnType<typeof setTimeout> | null = null;
+  let odlozenyDuvod: DuvodDotazeni | null = null;
 
   const zavolejDotahni = (duvod: DuvodDotazeni) => {
     if (zruseno || !dotahni) return;
     const ted = Date.now();
-    if (ted - naposledyDotazeno < MIN_ROZESTUP_MS) return;
+    const zbyva = naposledyDotazeno + MIN_ROZESTUP_MS - ted;
+    if (zbyva > 0) {
+      odlozenyDuvod = duvod;
+      if (!odlozene) {
+        odlozene = setTimeout(() => {
+          odlozene = null;
+          const d = odlozenyDuvod;
+          odlozenyDuvod = null;
+          if (d) zavolejDotahni(d);
+        }, zbyva);
+      }
+      return;
+    }
     naposledyDotazeno = ted;
     devLog("[RT] dotahuji", nazev, duvod);
     try {
@@ -145,6 +165,8 @@ export function odebirejZmeny(
     odbery.delete(odber);
     if (casovac) clearTimeout(casovac);
     casovac = null;
+    if (odlozene) clearTimeout(odlozene);
+    odlozene = null;
     if (kanal) zahod(kanal);
     kanal = null;
   };

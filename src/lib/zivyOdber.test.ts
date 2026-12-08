@@ -41,6 +41,7 @@ let viditelnost: "visible" | "hidden" = "visible";
 let odebirejZmeny: typeof import("./zivyOdber").odebirejZmeny;
 let NAVRAT_PO_MS: number;
 let POJISTKA_MS: number;
+let MIN_ROZESTUP_MS: number;
 
 beforeAll(async () => {
   vi.useFakeTimers();
@@ -48,7 +49,7 @@ beforeAll(async () => {
   Object.defineProperty(doc, "visibilityState", { get: () => viditelnost });
   (globalThis as any).document = doc;
   (globalThis as any).window = new EventTarget();
-  ({ odebirejZmeny, NAVRAT_PO_MS, POJISTKA_MS } = await import("./zivyOdber"));
+  ({ odebirejZmeny, NAVRAT_PO_MS, POJISTKA_MS, MIN_ROZESTUP_MS } = await import("./zivyOdber"));
 });
 
 const zrusit: Array<() => void> = [];
@@ -129,11 +130,48 @@ describe("odebirejZmeny", () => {
     expect(posledni()).not.toBe(prvni);
   });
 
-  it("obnovení sítě dotáhne; shluk událostí jen jednou", () => {
+  it("obnovení sítě dotáhne; shluk událostí hned jednou a po rozestupu ještě jednou", () => {
     const dotahni = odber();
     posledni().stav!("SUBSCRIBED");
     window.dispatchEvent(new Event("online"));
     window.dispatchEvent(new Event("online"));
+    window.dispatchEvent(new Event("online"));
+    expect(dotahni).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(MIN_ROZESTUP_MS);
+    expect(dotahni).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(MIN_ROZESTUP_MS * 3);
+    expect(dotahni).toHaveBeenCalledTimes(2);
+  });
+
+  it("znovupřihlášení krátce po dotažení při návratu se nezahodí (obnova-dat, 7. 12. 2026)", () => {
+    const dotahni = odber();
+    const k = posledni();
+    k.stav!("SUBSCRIBED");
+    // Návrat na kartu dotáhne…
+    viditelnost = "hidden";
+    document.dispatchEvent(new Event("visibilitychange"));
+    vi.advanceTimersByTime(NAVRAT_PO_MS + 1_000);
+    viditelnost = "visible";
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(dotahni).toHaveBeenLastCalledWith("navrat");
+    // …spojení spadne, mezitím vznikne zakázka, a kanál se přihlásí o 1,6 s později.
+    k.stav!("CHANNEL_ERROR");
+    vi.advanceTimersByTime(1_600);
+    k.stav!("SUBSCRIBED");
+    expect(dotahni).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(MIN_ROZESTUP_MS);
+    expect(dotahni).toHaveBeenCalledTimes(2);
+    expect(dotahni).toHaveBeenLastCalledWith("znovupripojeni");
+  });
+
+  it("zrušený odběr nespustí ani odložené dotažení", () => {
+    const dotahni = vi.fn();
+    const zrus = odebirejZmeny("tickets:s1", (k) => k, dotahni);
+    posledni().stav!("SUBSCRIBED");
+    window.dispatchEvent(new Event("online"));
+    window.dispatchEvent(new Event("online"));
+    zrus();
+    vi.advanceTimersByTime(MIN_ROZESTUP_MS * 2);
     expect(dotahni).toHaveBeenCalledTimes(1);
   });
 

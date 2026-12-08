@@ -41,11 +41,11 @@ test("okno se otevře, vykreslí editor a v konzoli nejsou chyby", async () => {
 
   // Bez kontextu z Jobi editor schválně nic nenabízí – to je taky stav,
   // který musí být srozumitelný, ne prázdné okno.
-  await expect(okno.getByText("Čekám na Jobi…")).toBeVisible();
+  await expect(okno.getByText("Čekám na jobi…")).toBeVisible();
   await expect(okno.getByText("JobiDocs čeká na Jobi.")).toBeVisible();
 
   await poslikontext(a.api);
-  await expect(okno.getByText("Připojeno k Jobi")).toBeVisible();
+  await expect(okno.getByText("Připojeno k jobi")).toBeVisible();
 
   // Pojistka: okno musí mluvit s API téhle instance. Když renderer sáhne
   // na pevný port 3847, obsluhuje nainstalovaný JobiDocs a test by
@@ -70,7 +70,7 @@ test("okno se otevře, vykreslí editor a v konzoli nejsou chyby", async () => {
 test("úprava šablony se uloží a přežije znovunačtení okna", async () => {
   const { okno } = a;
   await poslikontext(a.api);
-  await expect(okno.getByText("Připojeno k Jobi")).toBeVisible();
+  await expect(okno.getByText("Připojeno k jobi")).toBeVisible();
 
   const pismo = okno.locator(".in-row", { hasText: "Velikost písma" }).locator("input");
   await expect(pismo).toBeVisible();
@@ -94,7 +94,7 @@ test("úprava šablony se uloží a přežije znovunačtení okna", async () => 
 
   // Po znovunačtení okna se musí načíst uložená hodnota, ne výchozí.
   await okno.reload();
-  await expect(okno.getByText("Připojeno k Jobi")).toBeVisible();
+  await expect(okno.getByText("Připojeno k jobi")).toBeVisible();
   await expect(okno.locator(".in-row", { hasText: "Velikost písma" }).locator("input")).toHaveValue(String(nove));
   await expect(okno.locator(".doc-type-tabs button.active .tab-dot")).toBeVisible();
 });

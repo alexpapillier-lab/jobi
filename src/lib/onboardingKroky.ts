@@ -28,7 +28,15 @@ export type OnboardingKrok = {
    * začít. Spouští se událostí jobsheet:pruvodce, kterou poslouchá App.
    */
   pruvodce: { id: string; krok?: number };
+  /**
+   * Článek nápovědy k tomuto kroku (cesta na appjobi.com, i s kotvou).
+   * Test hlídá, že článek i nadpis v docs/napoveda/clanky existují.
+   */
+  napoveda?: string;
 };
+
+/** Kam vedou odkazy „Návod“ – veřejná nápověda na webu. */
+export const NAPOVEDA_WEB = "https://appjobi.com";
 
 export type OnboardingStav = {
   /** Nastavení servisu; `null`, dokud se nenačte nebo když se načíst nepodařilo. */
@@ -88,6 +96,7 @@ export function onboardingKroky(stav: OnboardingStav): OnboardingKrok[] {
       cil: "service_basic",
       akce: "Doplnit údaje",
       pruvodce: { id: "nastaveni-firma", krok: 0 },
+      napoveda: "/napoveda/prvni-kroky#co-nastavit-jako-prvni",
     },
     {
       id: "zkratka",
@@ -97,6 +106,7 @@ export function onboardingKroky(stav: OnboardingStav): OnboardingKrok[] {
       cil: "service_basic",
       akce: "Nastavit zkratku",
       pruvodce: { id: "nastaveni-firma", krok: 1 },
+      napoveda: "/napoveda/prvni-kroky#co-nastavit-jako-prvni",
     },
     {
       id: "kontakt",
@@ -106,6 +116,7 @@ export function onboardingKroky(stav: OnboardingStav): OnboardingKrok[] {
       cil: "service_contact",
       akce: "Doplnit kontakt",
       pruvodce: { id: "nastaveni-firma", krok: 6 },
+      napoveda: "/napoveda/prvni-kroky#co-nastavit-jako-prvni",
     },
     /*
      * Dokumenty. Na desktopu je tiskne JobiDocs a bez něj se doklad
@@ -123,6 +134,7 @@ export function onboardingKroky(stav: OnboardingStav): OnboardingKrok[] {
           cil: "orders_tisk_dokumentu",
           akce: "Nastavit tisk",
           pruvodce: { id: "nastaveni-tisk", krok: 1 },
+          napoveda: "/napoveda/tisk-dokumentu",
         }
       : {
           id: "jobidocs",
@@ -134,6 +146,7 @@ export function onboardingKroky(stav: OnboardingStav): OnboardingKrok[] {
           // Výchozí šablony fungují i bez úprav; krok nesmí držet seznam otevřený.
           volitelny: true,
           pruvodce: { id: "nastaveni-sablony", krok: 1 },
+          napoveda: "/napoveda/tisk-dokumentu",
         },
     {
       id: "zakazka",
@@ -143,6 +156,7 @@ export function onboardingKroky(stav: OnboardingStav): OnboardingKrok[] {
       hotovo: ostrychZakazek > 0,
       // Průvodce příjmem zakázky, krok „Klikněte na + Nová zakázka“.
       pruvodce: { id: "nova-zakazka", krok: 1 },
+      napoveda: "/napoveda/prijem-zakazky#nova-zakazka",
     },
     {
       id: "tym",
@@ -153,6 +167,7 @@ export function onboardingKroky(stav: OnboardingStav): OnboardingKrok[] {
       akce: "Pozvat",
       volitelny: true,
       pruvodce: { id: "nastaveni-tym", krok: 2 },
+      napoveda: "/napoveda/tym-a-pobocky",
     },
   ];
 }

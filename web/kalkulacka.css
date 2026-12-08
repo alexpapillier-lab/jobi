@@ -1,0 +1,190 @@
+/* Kalkulačka předplatného (#kalkulacka v sekci #doplnky).
+   Ceny a stav karet doplňuje /kalkulacka.js z bloku CENIK (= src/lib/cenik.ts). */
+
+.calc {
+  --calc-sel: var(--c-accent-text);          /* modrý obrys vybrané karty, 6,2:1 na bílé */
+  margin-top: var(--space-8);
+  padding: var(--space-7);
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius-frame);
+  background: var(--c-surface);
+}
+.calc fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+
+/* Záhlaví */
+.calc-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-4) var(--space-6); }
+.calc-kicker { color: var(--c-accent-text); }
+.calc-head h3 {
+  margin-top: var(--space-2);
+  font: var(--wght-display) 34px/40px var(--font-display); font-stretch: var(--wdth-display);
+  letter-spacing: -0.02em;
+}
+.calc-sub { margin-top: var(--space-2); font-size: var(--fs-body); line-height: var(--lh-body); color: var(--c-text-2); }
+.calc-obdobi .seg-toggle { background: var(--c-bg); }
+
+.calc-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: var(--space-6); margin-top: var(--space-6); align-items: start; }
+.calc-in { display: grid; gap: var(--space-6); }
+.calc-sk legend { display: flex; align-items: center; gap: 10px; padding: 0 0 var(--space-3); font-size: 15px; font-weight: 600; }
+.calc-n {
+  display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--c-text); color: #fff; font: 500 12px/1 var(--font-mono);
+}
+
+/* Společné pro klikací karty: skutečný input je skrytý, ale fokusovatelný. */
+.calc-tarif, .calc-dop {
+  position: relative; display: grid; cursor: pointer;
+  border: 1px solid var(--c-line); border-radius: var(--radius-frame); background: var(--c-bg);
+  transition: border-color .15s, box-shadow .15s, background-color .15s;
+}
+.calc-tarif > input, .calc-dop > input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.calc-tarif:hover, .calc-dop:hover { border-color: var(--c-line-strong); }
+.calc-tarif:has(input:checked), .calc-dop:has(input:checked) {
+  border-color: var(--calc-sel); box-shadow: inset 0 0 0 1px var(--calc-sel); background: var(--c-accent-soft);
+}
+.calc-tarif:has(input:focus-visible), .calc-dop:has(input:focus-visible) { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+
+/* Tarify */
+.calc-tarify { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+.calc-tarif { align-content: start; gap: 2px; padding: var(--space-4) var(--space-4) var(--space-5); }
+.ct-nazev { padding-right: 28px; font-size: 18px; line-height: 24px; font-weight: 600; }
+.ct-rec {
+  position: absolute; top: -10px; left: var(--space-4); padding: 0 6px; border-radius: 3px;
+  background: var(--c-brand); color: var(--c-on-brand); font: 500 10.5px/18px var(--font-mono); letter-spacing: .02em;
+}
+.ct-pro { min-height: 40px; font-size: 13px; line-height: 20px; color: var(--c-text-3); }
+.ct-cena { margin-top: var(--space-3); white-space: nowrap; font: var(--wght-display) 22px/28px var(--font-display); font-stretch: var(--wdth-display); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.ct-cena small { font: 400 13px/1 var(--font-text); color: var(--c-text-3); letter-spacing: 0; }
+.ct-mark {
+  position: absolute; top: var(--space-4); right: var(--space-4); width: 20px; height: 20px;
+  border: 2px solid var(--c-line-strong); border-radius: 50%; background: var(--c-bg);
+}
+.calc-tarif:has(input:checked) .ct-mark { border-color: var(--calc-sel); background: var(--calc-sel); }
+.calc-tarif:has(input:checked) .ct-mark::after,
+.cd-box::after {
+  content: ""; position: absolute; left: 50%; top: 45%; width: 5px; height: 9px;
+  border: solid #fff; border-width: 0 2px 2px 0; transform: translate(-50%, -50%) rotate(45deg);
+}
+.cd-box::after { display: none; width: 6px; height: 11px; }
+
+/* Doplňky */
+.calc-dopl { display: grid; gap: var(--space-3); }
+.calc-dop { grid-template-columns: 24px minmax(0, 1fr) auto; gap: var(--space-4); align-items: start; padding: var(--space-4); }
+.cd-box {
+  position: relative; width: 24px; height: 24px; margin-top: 1px;
+  border: 2px solid var(--c-line-strong); border-radius: 6px; background: var(--c-bg);
+}
+.calc-dop:has(input:checked) .cd-box { border-color: var(--calc-sel); background: var(--calc-sel); }
+.calc-dop:has(input:checked) .cd-box::after { display: block; }
+.cd-txt { display: grid; gap: 2px; }
+.cd-nazev { font-size: 16px; line-height: 24px; font-weight: 600; }
+.cd-popis { font-size: 14px; line-height: 21px; color: var(--c-text-2); }
+.cd-stav:empty { display: none; }
+.cd-stav { justify-self: start; margin-top: 6px; font-size: 13px; line-height: 20px; color: var(--c-text-3); }
+.cd-cena { font-weight: 600; font-size: 15px; line-height: 24px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cd-cena small { font-weight: 400; font-size: 13px; color: var(--c-text-3); }
+
+/* Zahrnuto v tarifu: zaškrtnuté, nedá se odškrtnout. */
+.calc-dop[data-k="vcene"] { cursor: default; }
+.calc-dop[data-k="vcene"] .cd-stav {
+  padding: 0 8px; border-radius: 999px; background: var(--c-brand); color: var(--c-on-brand); font-weight: 500;
+}
+.calc-dop[data-k="vcene"] .cd-cena { color: var(--c-text-3); font-weight: 400; text-decoration: line-through; }
+/* Nedostupné k tarifu: šedé, s vysvětlením. */
+.calc-dop[data-k="nedostupne"] { cursor: not-allowed; background: transparent; border-style: dashed; }
+.calc-dop[data-k="nedostupne"]:hover { border-color: var(--c-line); }
+.calc-dop[data-k="nedostupne"] .cd-box { border-color: var(--c-line); background: var(--c-surface); }
+.calc-dop[data-k="nedostupne"] :is(.cd-nazev, .cd-cena) { color: var(--c-text-3); }
+.calc-dop[data-k="nedostupne"] .cd-popis { color: var(--c-text-3); }
+.calc-dop[data-k="nedostupne"] .cd-stav { color: var(--c-text-2); }
+
+/* Počty: tlačítka − a + */
+.calc-poc { display: grid; gap: var(--space-3); }
+.calc-pocet {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-4);
+  padding: var(--space-4); border: 1px solid var(--c-line); border-radius: var(--radius-frame); background: var(--c-bg);
+}
+.cp-txt { display: grid; gap: 2px; }
+.cp-nazev { font-size: 16px; line-height: 24px; font-weight: 600; }
+.cp-pozn { font-size: 13px; line-height: 20px; color: var(--c-text-3); }
+.cp-ctl { display: inline-flex; align-items: center; border: 1px solid var(--c-line-strong); border-radius: var(--radius-control); background: var(--c-bg); }
+.cp-btn {
+  width: var(--control-h); height: var(--control-h); border: 0; background: none; color: var(--c-text);
+  font: 400 22px/1 var(--font-text); cursor: pointer;
+}
+.cp-btn:first-child { border-radius: var(--radius-control) 0 0 var(--radius-control); }
+.cp-btn:last-child { border-radius: 0 var(--radius-control) var(--radius-control) 0; }
+.cp-btn:hover:not(:disabled) { background: var(--c-surface); }
+.cp-btn:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; position: relative; }
+.cp-btn:disabled { color: var(--c-line-strong); cursor: default; }
+.cp-ctl input {
+  width: 3.2em; height: var(--control-h); padding: 0; border: 0; border-inline: 1px solid var(--c-line);
+  background: none; text-align: center; font: 600 17px/1 var(--font-text); font-variant-numeric: tabular-nums; color: var(--c-text);
+  -moz-appearance: textfield; appearance: textfield;
+}
+.cp-ctl input::-webkit-outer-spin-button, .cp-ctl input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.cp-ctl input:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+.calc-pocet.is-off { background: transparent; border-style: dashed; }
+.calc-pocet.is-off .cp-nazev, .calc-pocet.is-off input { color: var(--c-text-3); }
+.calc-pocet.is-off .cp-pozn { color: var(--c-text-2); }
+
+/* Souhrn objednávky */
+.calc-out {
+  position: sticky; top: calc(var(--nav-h) + var(--space-4));
+  display: grid; gap: var(--space-4); padding: var(--space-6);
+  border: 1px solid var(--c-line); border-top: 4px solid var(--c-brand); border-radius: var(--radius-frame); background: var(--c-bg);
+}
+.calc-items { display: grid; gap: 10px; }
+.calc-items li { display: flex; justify-content: space-between; gap: var(--space-3); font-size: 15px; line-height: 22px; font-variant-numeric: tabular-nums; }
+.calc-items li span:last-child { white-space: nowrap; }
+.calc-items .ci-incl { font-size: 13px; color: var(--c-text-3); }
+.calc-total { padding-top: var(--space-4); border-top: 1px solid var(--c-line); }
+.calc-suma { font: 500 var(--fs-price)/var(--lh-price) var(--font-display); font-stretch: var(--wdth-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.calc-suma small { font: 400 15px/1 var(--font-text); color: var(--c-text-3); letter-spacing: 0; }
+.calc-mes { margin-top: 4px; font-size: 14px; line-height: 21px; color: var(--c-text-2); }
+.calc-uspora {
+  display: inline-flex; margin-top: var(--space-3); padding: 4px 10px; border-radius: 999px;
+  background: var(--c-accent-soft); color: var(--c-accent-text); font-size: 14px; line-height: 20px; font-weight: 600;
+}
+.calc-limity { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; border: 1px solid var(--c-line); border-radius: var(--radius-control); background: var(--c-line); overflow: hidden; }
+.calc-limity div { padding: 10px 12px; background: var(--c-bg); }
+.calc-limity dt { font-size: 12px; line-height: 16px; color: var(--c-text-3); }
+.calc-limity dd { margin-top: 2px; font-size: 16px; line-height: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.calc-tip { padding: 10px 12px; border-radius: var(--radius-control); background: var(--c-accent-soft); font-size: 14px; line-height: 21px; }
+.calc-cta { width: 100%; justify-content: center; min-height: 52px; font-size: 17px; }
+.calc-pata { margin-top: calc(-1 * var(--space-2)); font-size: 13px; line-height: 19px; color: var(--c-text-3); text-align: center; }
+
+/* Lišta s cenou – jen na mobilu, drží se dole, dokud je vidět výběr. */
+.calc-lista { display: none; }
+
+@media (max-width: 860px) {
+  .calc { margin-inline: calc(-1 * var(--margin) + 12px); padding: var(--space-5) var(--space-4); }
+  .calc-head h3 { font-size: 28px; line-height: 34px; }
+  .calc-obdobi, .calc-obdobi .seg-toggle { width: 100%; }
+  .calc-obdobi .seg-toggle { flex-direction: row; }
+  .calc-obdobi .seg-toggle label { flex: 1; justify-content: center; text-align: center; }
+  .calc-grid { grid-template-columns: minmax(0, 1fr); }
+  .calc-tarify { grid-template-columns: minmax(0, 1fr); }
+  .calc-tarif { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-3); padding: var(--space-4) var(--space-4) var(--space-4) 52px; }
+  .ct-mark { left: var(--space-4); right: auto; top: 50%; transform: translateY(-50%); }
+  .ct-nazev { padding-right: 0; }
+  .ct-rec { left: 52px; }
+  .ct-pro { grid-column: 1; min-height: 0; }
+  .ct-cena { grid-column: 2; grid-row: 1 / span 2; align-self: center; margin-top: 0; text-align: right; font-size: 20px; line-height: 24px; }
+  .ct-cena small { display: block; margin-top: 2px; }
+  .calc-dop { grid-template-columns: 24px minmax(0, 1fr); }
+  .cd-cena { grid-column: 2; margin-top: -8px; }
+  .calc-out { position: static; padding: var(--space-5) var(--space-4); }
+  .calc-limity { grid-template-columns: minmax(0, 1fr); }
+  .calc-limity div { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
+  .calc-limity dd { margin-top: 0; }
+  .calc-lista {
+    position: sticky; bottom: 12px; z-index: 2; display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 16px; border-radius: var(--radius-frame); background: var(--c-text); color: #fff; text-decoration: none;
+    font-size: 15px; box-shadow: 0 6px 20px rgba(17, 20, 18, .18);
+  }
+  .calc-lista b { font-size: 18px; font-variant-numeric: tabular-nums; }
+  .calc-lista:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .calc-tarif, .calc-dop { transition: none; }
+}

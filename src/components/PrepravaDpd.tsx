@@ -137,7 +137,7 @@ export function PrepravaDpd({
         <ConfirmDialog
           open={!!rucniZruseni}
           title="DPD teď rušení svozu neumožňuje"
-          message={`DPD má rušení svozů přes aplikace dočasně vypnuté. Zrušte svoz${rucniZruseni?.pickupOrderId ? ` č. ${rucniZruseni.pickupOrderId}` : ""} v MojeDPD (moje.dpd.cz) nebo na +420 225 373 373. Až bude zrušený, označte ho tady – Jobi už DPD volat nebude.`}
+          message={`DPD má rušení svozů přes aplikace dočasně vypnuté. Zrušte svoz${rucniZruseni?.pickupOrderId ? ` č. ${rucniZruseni.pickupOrderId}` : ""} v MojeDPD (moje.dpd.cz) nebo na +420 225 373 373. Až bude zrušený, označte ho tady – jobi už DPD volat nebude.`}
           confirmLabel="Zrušeno v MojeDPD – označit"
           cancelLabel="Zatím ne"
           onCancel={() => setRucniZruseni(null)}
@@ -184,7 +184,7 @@ export function PrepravaDpd({
       </div>
       <div style={{ fontSize: 12, color: "var(--muted)" }}>
         {rezim === "label"
-          ? "Vytiskne se štítek. Kam s krabicí (výdejna, nebo i kurýr), napíše Jobi po objednání – záleží na pobočce odeslání."
+          ? "Vytiskne se štítek. Kam s krabicí (výdejna, nebo i kurýr), napíše jobi po objednání – záleží na pobočce odeslání."
           : "DPD pošle kurýra na adresu pobočky odeslání. „Co nejdřív“ zkusí dnešek a další pracovní dny."}
         {" "}Číslo balíku se zapíše do zásilky, stav se pak aktualizuje sám.
       </div>

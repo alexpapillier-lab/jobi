@@ -56,6 +56,11 @@ export const SLOUPCE_SEZNAMU = [
   "updated_at",
   // Štítek „po termínu / termín dnes“ na kartě a záložka Termíny.
   "expected_completion_at",
+  // Ukázková zakázka z Prvních kroků (migrace 20261214100000): štítek a pruh v detailu.
+  "ukazka",
+  // Typ zařízení a necitlivé hodnoty vlastních polí pro hledání (migrace 20261215100000).
+  "device_type",
+  "device_fields_hledani",
 ].join(",");
 
 /**
@@ -87,6 +92,10 @@ export const SLOUPCE_DETAILU = [
   "device_condition",
   "device_accessories",
   "device_note",
+  // Typ zařízení a vlastní pole (migrace 20261215100000).
+  "device_type",
+  "device_fields",
+  "device_fields_hledani",
   // Záruka a Find My z příjmu – detail je ukazuje a tisk je bere z řádku.
   "warranty_claim",
   "purchase_date",
@@ -116,6 +125,8 @@ export const SLOUPCE_DETAILU = [
   "assigned_to",
   "location_branch_id",
   "transit_shipment_id",
+  // Ukázková zakázka z Prvních kroků (migrace 20261214100000): štítek a pruh v detailu.
+  "ukazka",
 ].join(",");
 
 /**

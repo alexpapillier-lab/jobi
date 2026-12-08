@@ -244,6 +244,7 @@ select testy.rovno(20196::numeric, (select castka from public.jobi_faktury where
 select testy.rovno(true, public.has_entitlement('70000000-0000-0000-0000-000000000004', 'api_catalog'), '5b API z faktury');
 select testy.rovno(true, (select popis like '%API a webhooky%' from public.jobi_faktury where service_id = '70000000-0000-0000-0000-000000000004'), '5b API v popisu');
 -- Nezaplacená faktura po splatnosti + toleranci: doplněk i přístup vyprší samy.
+set local jobi.uprava_dokladu = 'test';
 update public.jobi_faktury set splatnost = current_date - 30 where service_id = '70000000-0000-0000-0000-000000000004';
 select public.jobi_naroky_prepocitej('70000000-0000-0000-0000-000000000004');
 select testy.rovno(false, public.has_entitlement('70000000-0000-0000-0000-000000000004', 'api_catalog'), '5b nezaplaceno po toleranci: API neplatí');

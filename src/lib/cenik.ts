@@ -260,7 +260,7 @@ export const FUNKCE_TARIFU: Record<TarifKod, string[]> = {
     "Neomezený počet uživatelů, 300 SMS měsíčně",
     "Týmový chat, odměny, PIN, pokročilá oprávnění",
     "Více IČO, automatické PDF reporty",
-    "iDoklad a Fakturoid, Jobi Web v ceně",
+    "iDoklad a Fakturoid, jobi Web v ceně",
     "Další pobočky, sklady a přesuny mezi pobočkami",
   ],
   enterprise: [

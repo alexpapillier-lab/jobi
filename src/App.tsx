@@ -557,6 +557,19 @@ export default function App() {
     window.addEventListener("jobsheet:pruvodce", onPruvodce);
     return () => window.removeEventListener("jobsheet:pruvodce", onPruvodce);
   }, [spustPruvodceId]);
+
+  /* Odkaz z veřejné nápovědy: /servis/?pruvodce=<id> spustí průvodce, jakmile
+     jsou průvodci po přihlášení načtení. Parametr se z adresy hned odebere,
+     aby se průvodce nespouštěl při každém obnovení stránky. */
+  useEffect(() => {
+    if (typeof window === "undefined" || pruvodciDostupni.length === 0) return;
+    const url = new URL(window.location.href);
+    const id = url.searchParams.get("pruvodce");
+    if (!id) return;
+    url.searchParams.delete("pruvodce");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    spustPruvodceId(id);
+  }, [pruvodciDostupni, spustPruvodceId]);
   const kontextAgenta = useMemo(
     () => ({
       role: jeRootOwner ? "majitel aplikace" : isAdmin ? "majitel/správce servisu" : "člen týmu",
@@ -598,7 +611,7 @@ export default function App() {
       if (novinky.length === 1) {
         showPersistentToast(`Novinka: ${novinky[0].nazev}`, "info", { actionLabel: "Projít průvodce", onAction: () => spustPruvodce(novinky[0]), subtitle: novinky[0].popis, silent: true, onDismiss: () => zavritNovinky([novinky[0].id]) });
       } else if (novinky.length > 1) {
-        showPersistentToast(`${novinky.length} novinky v Jobi`, "info", {
+        showPersistentToast(`${novinky.length} novinky v jobi`, "info", {
           actionLabel: "Zobrazit",
           onAction: () => {
             setOpenSettingsToSubsection({ category: "app", subsection: "about_help" });
@@ -2006,7 +2019,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
             role="status"
             style={{ position: "fixed", left: "50%", bottom: 76, transform: "translateX(-50%)", zIndex: 1200, display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", borderRadius: 14, border: "1px solid var(--border)", background: "var(--panel)", boxShadow: "var(--shadow)", fontSize: 13, color: "var(--text)", maxWidth: "calc(100vw - 32px)" }}
           >
-            <span>Je připravená nová verze Jobi.</span>
+            <span>Je připravená nová verze jobi.</span>
             <button
               type="button"
               onClick={aktualizaceWebu.obnovit}

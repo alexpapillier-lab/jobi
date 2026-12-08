@@ -624,7 +624,7 @@ export function ProvizePanel({ services }: { services: Service[] }) {
             </div>
             <div style={{ marginTop: 14, paddingTop: 12, borderTop: border }}>
               <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>
-                Sdílet s kolegou (jen pro čtení) – uvidí záložku Provize se zakázkami spočítanými v Jobi a s vyúčtováními z nich. Historii z tabulky, nastavení ani sazbu nevidí a nic nemění.
+                Sdílet s kolegou (jen pro čtení) – uvidí záložku Provize se zakázkami spočítanými v jobi a s vyúčtováními z nich. Historii z tabulky, nastavení ani sazbu nevidí a nic nemění.
               </div>
               {clenove.length === 0 ? (
                 <div style={{ fontSize: 12, color: "var(--muted)" }}>V servisu nejsou žádní další členové.</div>

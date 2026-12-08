@@ -75,7 +75,7 @@ export function profilIphone(p: { login: string; heslo: string; servis: string }
       <key>CardDAVUseSSL</key><true/>
       <key>CardDAVUsername</key><string>${xml(p.login)}</string>
       <key>CardDAVPassword</key><string>${xml(p.heslo)}</string>
-      <key>PayloadDescription</key><string>${xml(`Zákazníci z Jobi (${p.servis}) v Kontaktech – jen pro čtení, aktualizují se samy.`)}</string>
+      <key>PayloadDescription</key><string>${xml(`Zákazníci z jobi (${p.servis}) v Kontaktech – jen pro čtení, aktualizují se samy.`)}</string>
       <key>PayloadDisplayName</key><string>${xml(popis)}</string>
       <key>PayloadIdentifier</key><string>com.appjobi.kontakty.${xml(p.login)}.carddav</string>
       <key>PayloadType</key><string>com.apple.carddav.account</string>

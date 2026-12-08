@@ -103,7 +103,7 @@ export function SmsPoolPanel() {
 
   return (
     <Card>
-      <div style={{ fontWeight: 950, fontSize: 14, color: "var(--text)" }}>SMS čísla Jobi</div>
+      <div style={{ fontWeight: 950, fontSize: 14, color: "var(--text)" }}>SMS čísla jobi</div>
       <div style={{ fontSize: 12, color: "var(--muted)" }}>
         Sdílená Twilio čísla. Odpověď zákazníka dostane jen servis, který mu z čísla psal jako první; jinak se zpráva zadrží tady.
         Čísla se nekupují automaticky – další přidáš ručně (docs/SMS_SDILENA_CISLA.md).

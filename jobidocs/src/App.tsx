@@ -103,21 +103,21 @@ export default function App() {
         ))}
         <div style={{ marginTop: "auto", fontSize: 12, padding: "10px 6px", color: connected ? "var(--success-text)" : "var(--muted)", display: "flex", gap: 8, alignItems: "center" }}>
           <span style={{ width: 8, height: 8, borderRadius: 4, background: connected ? "var(--success)" : "var(--muted)", flexShrink: 0 }} />
-          {connected ? "Připojeno k Jobi" : "Čekám na Jobi…"}
+          {connected ? "Připojeno k jobi" : "Čekám na jobi…"}
         </div>
       </aside>
 
       <main className="app-main">
         {apiError && (
           <div className="glass-panel" data-test="api-error" style={{ marginBottom: 14, borderColor: "var(--danger, #c0392b)" }}>
-            <b>JobiDocs nemůže přijímat tisk z Jobi.</b>
+            <b>JobiDocs nemůže přijímat tisk z jobi.</b>
             <p style={{ margin: "6px 0 0", fontSize: 13 }}>{apiError}</p>
           </div>
         )}
         <div className="ed-toolbar" style={{ marginBottom: 14 }}>
           <div style={{ fontSize: 13, color: "var(--muted)" }}>Servis</div>
           <select className="ui-select" style={{ width: "auto", minWidth: 220 }} value={serviceId ?? ""} onChange={(e) => setServiceId(e.target.value || null)} disabled={!context || context.services.length === 0}>
-            {!connected && <option value="">Spusťte Jobi a přihlaste se</option>}
+            {!connected && <option value="">Spusťte jobi a přihlaste se</option>}
             {context?.services.map((s) => (
               <option key={s.service_id} value={s.service_id}>
                 {s.service_name}
@@ -129,8 +129,8 @@ export default function App() {
 
         {!connected && tab !== "o_aplikaci" && tab !== "aktivity" && (
           <div className="glass-panel" style={{ marginBottom: 14 }}>
-            <b>JobiDocs čeká na Jobi.</b>
-            <p style={{ margin: "6px 0 0", fontSize: 13, color: "var(--muted)" }}>Spusťte Jobi a přihlaste se. JobiDocs si z něj vezme seznam servisů, údaje firmy a přístup k uloženým šablonám.</p>
+            <b>JobiDocs čeká na jobi.</b>
+            <p style={{ margin: "6px 0 0", fontSize: 13, color: "var(--muted)" }}>Spusťte jobi a přihlaste se. JobiDocs si z něj vezme seznam servisů, údaje firmy a přístup k uloženým šablonám.</p>
           </div>
         )}
 

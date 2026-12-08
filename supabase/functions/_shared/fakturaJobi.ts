@@ -4,16 +4,42 @@ import { formatujCastku, formatujDatum } from "./penize.ts";
 import { buildSpayd } from "./spayd.ts";
 
 /**
- * Faktura za předplatné Jobi jako HTML (pro PDF přes Cloudflare) a QR platba.
+ * Faktura za předplatné jobi jako HTML (pro PDF přes Cloudflare) a QR platba.
  * Používá edge funkce jobi-faktury; údaje jsou zmrazené v řádku jobi_faktury.
  */
 
-export type Adresa = { nazev?: string; ulice?: string; mesto?: string; psc?: string; ico?: string; dic?: string; rejstrik?: string };
+export type Adresa = { nazev?: string; ulice?: string; mesto?: string; psc?: string; ico?: string; dic?: string; rejstrik?: string; platceDph?: boolean };
+export type PolozkaFaktury = { poradi: number; druh: string; nazev: string; popis: string | null; mnozstvi: number; jednotka: string; cena_jednotkova: number; castka: number; dph_rezim: string };
 export type Faktura = {
   id: string; cislo: string; vs: string; service_id: string | null; obdobi: string; mesicu?: number; popis: string; castka: number;
   odberatel: Adresa; dodavatel: Adresa; ucet: string; email: string | null;
   vystaveno: string; splatnost: string; stav: string; odeslano_at: string | null;
+  /** predplatne | doplatek | jednorazova | opravna (starší řádky bez druhu = předplatné). */
+  druh?: string; uhrazeno?: number; start_po_uhrade?: boolean;
+  /** Řádky faktury (jobi_faktury_polozky); bez nich se tiskne jeden řádek z popisu. */
+  polozky?: PolozkaFaktury[];
+  /** Číslo opravované faktury u opravného dokladu. */
+  opravuje_cislo?: string | null;
 };
+
+/** Kolik zbývá zaplatit (částečná úhrada, kredit). */
+export function zbyvaZaplatit(f: Pick<Faktura, "castka" | "uhrazeno" | "druh" | "stav">): number {
+  if (f.druh === "opravna" || f.stav === "stornovana") return 0;
+  return Math.max(0, Math.round((Number(f.castka) - Number(f.uhrazeno ?? 0)) * 100) / 100);
+}
+
+export function nadpisFaktury(f: Pick<Faktura, "druh">): string {
+  return f.druh === "opravna" ? "Opravný doklad" : "Faktura";
+}
+
+export function podnadpisFaktury(f: Pick<Faktura, "druh" | "opravuje_cislo">): string {
+  switch (f.druh) {
+    case "opravna": return `Oprava faktury ${f.opravuje_cislo ?? ""}`.trim();
+    case "jednorazova": return "Služby jobi";
+    case "doplatek": return "Doplatek předplatného jobi";
+    default: return "Předplatné aplikace jobi";
+  }
+}
 
 function utf8(text: string): string {
   return Array.from(new TextEncoder().encode(text)).map((b) => String.fromCharCode(b)).join("");
@@ -27,7 +53,14 @@ export function qrKod(data: string) {
 }
 
 export function spaydFaktury(f: Faktura): string | null {
-  return buildSpayd({ bankAccount: f.ucet, iban: /^[A-Z]{2}\d/.test(f.ucet.replace(/\s/g, "")) ? f.ucet : null, amount: Number(f.castka), vs: f.vs, currency: "CZK", message: `Faktura ${f.cislo}` });
+  const castka = zbyvaZaplatit(f);
+  if (castka <= 0) return null;
+  return buildSpayd({ bankAccount: f.ucet, iban: /^[A-Z]{2}\d/.test(f.ucet.replace(/\s/g, "")) ? f.ucet : null, amount: castka, vs: f.vs, currency: "CZK", message: `Faktura ${f.cislo}` });
+}
+
+function mnozstviText(p: PolozkaFaktury): string {
+  const n = Number(p.mnozstvi);
+  return `${Number.isInteger(n) ? n : n.toLocaleString("cs-CZ")} ${p.jednotka || "ks"}`;
 }
 
 export const kc = (n: number) => formatujCastku(Number(n) || 0, "CZK");
@@ -45,9 +78,16 @@ function adresaHtml(a: Adresa, sDic: boolean): string {
 
 export function htmlFaktury(f: Faktura): string {
   const spayd = spaydFaktury(f);
+  const polozky: PolozkaFaktury[] = f.polozky?.length
+    ? [...f.polozky].sort((a, b) => a.poradi - b.poradi)
+    : [{ poradi: 1, druh: f.druh ?? "predplatne", nazev: f.popis, popis: null, mnozstvi: 1, jednotka: "ks", cena_jednotkova: Number(f.castka), castka: Number(f.castka), dph_rezim: "neplatce" }];
+  const viceSloupcu = polozky.some((p) => Number(p.mnozstvi) !== 1);
+  const uhrazeno = Number(f.uhrazeno ?? 0);
+  const zbyva = zbyvaZaplatit(f);
+  const opravna = f.druh === "opravna";
   const qrSvg = spayd ? qrKod(spayd).createSvgTag({ cellSize: 3, margin: 0, scalable: true }) : "";
   const d = f.dodavatel;
-  return `<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><title>Faktura ${escapeHtml(f.cislo)}</title>
+  return `<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><title>${escapeHtml(nadpisFaktury(f))} ${escapeHtml(f.cislo)}</title>
 <style>
   @page { size: A4; margin: 18mm 16mm; }
   * { box-sizing: border-box; }
@@ -72,10 +112,13 @@ export function htmlFaktury(f: Faktura): string {
   .qr { width: 34mm; height: 34mm; }
   .qr svg { width: 100%; height: 100%; display: block; }
   .qrpopis { font-size: 9.5pt; color: #475569; line-height: 1.5; }
+  .ppopis { color: #64748b; font-size: 9.5pt; margin-top: 1mm; }
+  .souhrn { margin: -3mm 0 8mm auto; width: 70mm; font-size: 10.5pt; }
+  .souhrn div { display: flex; justify-content: space-between; padding: 1mm 0; }
   .pata { margin-top: 12mm; color: #64748b; font-size: 9pt; border-top: 1px solid #e2e8f0; padding-top: 3mm; }
 </style></head><body>
 <div class="hlava">
-  <div><h1>Faktura ${escapeHtml(f.cislo)}</h1><div class="sub">Předplatné aplikace Jobi</div></div>
+  <div><h1>${escapeHtml(nadpisFaktury(f))} ${escapeHtml(f.cislo)}</h1><div class="sub">${escapeHtml(podnadpisFaktury(f))}</div></div>
   <div class="sub r">Nejsem plátce DPH</div>
 </div>
 <div class="strany">
@@ -91,10 +134,11 @@ export function htmlFaktury(f: Faktura): string {
   <div class="k">Variabilní symbol</div><div class="v">${escapeHtml(f.vs)}</div>
 </div>
 <table>
-  <thead><tr><th>Položka</th><th class="r">Částka</th></tr></thead>
-  <tbody><tr><td>${escapeHtml(f.popis)}</td><td class="r">${escapeHtml(kc(f.castka))}</td></tr></tbody>
+  <thead><tr><th>Položka</th>${viceSloupcu ? `<th class="r">Množství</th><th class="r">Cena za jednotku</th>` : ""}<th class="r">Částka</th></tr></thead>
+  <tbody>${polozky.map((p) => `<tr><td>${escapeHtml(p.nazev)}${p.popis ? `<div class="ppopis">${escapeHtml(p.popis)}</div>` : ""}</td>${viceSloupcu ? `<td class="r">${escapeHtml(mnozstviText(p))}</td><td class="r">${escapeHtml(kc(p.cena_jednotkova))}</td>` : ""}<td class="r">${escapeHtml(kc(p.castka))}</td></tr>`).join("")}</tbody>
 </table>
-<div class="celkem"><span>Celkem k úhradě</span><span>${escapeHtml(kc(f.castka))}</span></div>
+${!opravna && uhrazeno > 0 ? `<div class="souhrn"><div><span>Celkem</span><span>${escapeHtml(kc(f.castka))}</span></div><div><span>Uhrazeno</span><span>−${escapeHtml(kc(uhrazeno))}</span></div></div>` : ""}
+<div class="celkem"><span>${opravna ? "Celkem k vrácení / započtení" : zbyva > 0 ? "Celkem k úhradě" : "Uhrazeno"}</span><span>${escapeHtml(kc(opravna ? Math.abs(Number(f.castka)) : zbyva > 0 ? zbyva : f.castka))}</span></div>
 ${qrSvg ? `<div class="platba"><div class="qr">${qrSvg}</div><div class="qrpopis"><b>QR Platba</b><br>Načtěte kód v aplikaci banky – vyplní účet, částku i variabilní symbol.</div></div>` : ""}
 <div class="pata">Dodavatel není plátcem DPH.</div>
 </body></html>`;
