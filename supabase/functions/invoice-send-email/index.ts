@@ -331,7 +331,7 @@ serve(async (req) => {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${resendKey}` },
       body: JSON.stringify(resendPayload),
-    });
+    }, { svc, serviceId: service_id ?? null, druh: "faktura" });
 
     let emailSent = false;
     let emailError: string | null = null;

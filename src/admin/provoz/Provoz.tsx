@@ -17,6 +17,7 @@ import { FeatureFlagy } from "./FeatureFlagy";
 import { SmsInfrastruktura } from "./SmsInfrastruktura";
 import { Spotreba } from "./Spotreba";
 import { Incidenty } from "./Incidenty";
+import { Pojistky } from "./Pojistky";
 import { Hlava } from "./prvky";
 
 const S_PUVODNIM = ["chyby", "sms", "spotreba"];
@@ -49,6 +50,7 @@ export function Provoz({ cesta, data, servisy }: { cesta: Cesta; data: AdminData
     case "sms": return <SmsInfrastruktura cesta={cesta} nazvy={nazvy} />;
     case "spotreba": return <Spotreba cesta={cesta} data={data} />;
     case "incidenty": return <Incidenty cesta={cesta} data={data} />;
+    case "pojistky": return <Pojistky data={data} nazvy={nazvy} />;
     default: return <StavJobi />;
   }
 }

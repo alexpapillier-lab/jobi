@@ -528,6 +528,7 @@ async function actionSms(
   // jako chyba, ať je to v `automation_runs` vidět a dá se to zopakovat.
   if (rezervace.vysledek === "chyba") return ["error", `Balíček SMS se nepodařilo ověřit: ${rezervace.chyba}`];
   if (rezervace.vysledek === "vycerpano") return ["skipped", rezervace.zprava];
+  if (rezervace.vysledek === "pojistka") return ["skipped", `Pojistka SMS (${rezervace.duvod}): ${rezervace.zprava}`];
   if (rezervace.vysledek === "bez_naroku") return ["skipped", "Modul SMS není pro servis aktivní"];
   if (rezervace.vysledek !== "rezervovano") return ["skipped", "SMS se už odesílá"];
   const rezervaceId = rezervace.id;
@@ -662,7 +663,7 @@ async function actionEmail(
         ...(moznosti.idempotencyKey ? { "Idempotency-Key": moznosti.idempotencyKey } : {}),
       },
       body: JSON.stringify(payload),
-    });
+    }, { svc, serviceId: ctx.serviceId, druh: "automatizace" });
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
       return ["error", `Resend ${res.status}: ${errText.slice(0, 300)}`];
