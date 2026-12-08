@@ -11,9 +11,9 @@ overeno: 2026-12-08
 
 ## Založení účtu
 
-Na appjobi.com klikněte na **Vyzkoušet zdarma**. Vyplníte e-mail a heslo (alespoň 8 znaků) a potvrdíte ho. Účet se založí hned, potvrzovací e-mail nečekejte.
+Na appjobi.com klikněte na **Vyzkoušet zdarma**. Vyplníte e-mail a heslo (alespoň 8 znaků) a potvrdíte ho. Na zadaný e-mail pak přijde zpráva s odkazem pro ověření adresy. Otevřete ho: dostanete se zpátky do jobi s hláškou **E-mail je ověřený. Teď se přihlaste.** a přihlásíte se e-mailem a heslem. Když zpráva nepřišla (zkontrolujte i spam) nebo odkaz už neplatí, zkuste se přihlásit a klikněte na **Poslat ověřovací e-mail znovu**.
 
-Hned potom jobi nabídne **Založte si servis**: napíšete název servisu, tak jak ho mají vidět zákazníci na dokumentech, a vyberete, čím se zabýváte. Pokud máte IČO, můžete ho rovnou zadat a kliknout na **Načíst z ARES**: jobi doplní název firmy, DIČ a adresu z veřejného rejstříku, takže je pak nemusíte vypisovat v nastavení. IČO je nepovinné a vše jde později změnit. Oborů jde vybrat víc, a když žádný nesedí, zvolte **Něco jiného** nebo **Vlastní nastavení**. Obor přednastaví stavy zakázek a typy zařízení, víc v návodu [Obory, typy zařízení a vlastní pole](/napoveda/typy-zarizeni). Pokud vás do jobi zve kolega z už existujícího servisu, zvolte místo toho **Mám kód z pozvánky** a vložte kód z e-mailu.
+Po prvním přihlášení jobi nabídne **Založte si servis**: napíšete název servisu, tak jak ho mají vidět zákazníci na dokumentech, a vyberete, čím se zabýváte. Pokud máte IČO, můžete ho rovnou zadat a kliknout na **Načíst z ARES**: jobi doplní název firmy, DIČ a adresu z veřejného rejstříku, takže je pak nemusíte vypisovat v nastavení. IČO je nepovinné a vše jde později změnit. Oborů jde vybrat víc, a když žádný nesedí, zvolte **Něco jiného** nebo **Vlastní nastavení**. Obor přednastaví stavy zakázek a typy zařízení, víc v návodu [Obory, typy zařízení a vlastní pole](/napoveda/typy-zarizeni). Pokud vás do jobi zve kolega z už existujícího servisu, zvolte místo toho **Mám kód z pozvánky** a vložte kód z e-mailu.
 
 ## Co najdete hned po registraci
 

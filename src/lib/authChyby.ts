@@ -72,3 +72,9 @@ export function prelozAuthChybu(chyba: AuthChyba, zaloha = "Přihlášení se ne
   if (/[ěščřžýáíéúůňťď]/i.test(text)) return text;
   return `${zaloha} (${text})`;
 }
+
+/** Přihlášení odmítnuté kvůli neověřenému e-mailu? (Pak nabídnout nový odkaz.) */
+export function jeNeoverenyEmail(chyba: unknown): boolean {
+  const c = (chyba ?? {}) as { code?: unknown; error_code?: unknown; message?: unknown };
+  return c.code === "email_not_confirmed" || c.error_code === "email_not_confirmed" || /email not confirmed/i.test(String(c.message ?? ""));
+}

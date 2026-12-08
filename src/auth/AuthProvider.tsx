@@ -4,6 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import { odemkniObrazovku } from "../lib/prepinaniUctu";
 import { odhlasitTotoZarizeni } from "../lib/odhlaseni";
 import { urovenZRelace } from "../lib/mfa";
+import { adresaPoOvereni } from "../lib/overeniEmailu";
 
 type AuthContextType = {
   /**
@@ -123,7 +124,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signUp = async (email: string, password: string) => {
     if (!supabase) throw new Error("Supabase client není dostupný");
-    const { data, error } = await supabase.auth.signUp({ email, password });
+    // Odkaz v ověřovacím e-mailu musí vést do aplikace, ne na Referer
+    // (úvodní stránka webu) – viz lib/overeniEmailu.ts.
+    const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: adresaPoOvereni() } });
     if (error) throw error;
     return { potrebujePotvrzeni: !data?.session };
   };

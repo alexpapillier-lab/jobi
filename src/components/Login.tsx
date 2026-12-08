@@ -4,7 +4,8 @@ import { getPendingInviteToken, setPendingInviteToken, clearPendingInviteToken }
 import { registraceZOdkazu, zrusRegistraciZOdkazu } from "../lib/registraceZOdkazu";
 import { supabase } from "../lib/supabaseClient";
 import { setRememberSession } from "../lib/authStorage";
-import { prelozAuthChybu } from "../lib/authChyby";
+import { prelozAuthChybu, jeNeoverenyEmail } from "../lib/authChyby";
+import { navratZOvereni, zapomenNavratZOvereni, adresaPoOvereni } from "../lib/overeniEmailu";
 import { ThemeLogo } from "./ThemeLogo";
 import { OvereniKodem } from "./OvereniKodem";
 import { PrihlaseniApple } from "./PrihlaseniApple";
@@ -30,19 +31,25 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [inviteToken, setInviteToken] = useState("");
   // Odkaz z webu /servis/?registrace=1 otevře rovnou registraci (viz registraceZOdkazu).
-  const [isSignUp, setIsSignUp] = useState(() => registraceZOdkazu());
+  /** Návrat z odkazu v ověřovacím e-mailu (?overeno=1) – viz lib/overeniEmailu. */
+  const [navratOvereni] = useState(() => navratZOvereni());
+  // Po ověření e-mailu se přihlašuje, ne registruje (i když čeká pozvánka).
+  const [isSignUp, setIsSignUp] = useState(() => !navratOvereni && registraceZOdkazu());
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [forgotPasswordStep, setForgotPasswordStep] = useState<"email" | "code" | "done">("email");
   const [resetCode, setResetCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [newPasswordConfirm, setNewPasswordConfirm] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() => (navratOvereni?.stav === "chyba" ? navratOvereni.zprava : ""));
   /*
    * Hlášky typu „účet je založený, potvrďte e-mail“ nejsou chyba a nesmí se
    * vypisovat červeně s vykřičníkem – nový zákazník to čte jako „nepovedlo se“
    * a zkouší registraci znovu (a podruhé už dostane „účet už existuje“).
    */
-  const [info, setInfo] = useState("");
+  const [info, setInfo] = useState(() => (navratOvereni?.stav === "overeno" ? "E-mail je ověřený. Teď se přihlaste." : ""));
+  /** E-mail, kterému přihlášení odmítlo neověřený e-mail – nabídne se nový odkaz. */
+  const [neoverenyEmail, setNeoverenyEmail] = useState<string | null>(null);
+  const [posilamOdkaz, setPosilamOdkaz] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [prefillLoading, setPrefillLoading] = useState(false);
   const [prefillError, setPrefillError] = useState("");
@@ -59,7 +66,9 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
     if (pending) {
       setInviteToken(pending);
       setUkazKod(true);
-      setIsSignUp(true); // Auto-switch to signup if invite token exists
+      // Auto-switch to signup if invite token exists – ne po ověření e-mailu:
+      // účet už je založený a pozvánku App převezme po přihlášení.
+      if (!navratZOvereni()) setIsSignUp(true);
     }
   }, []);
 
@@ -171,6 +180,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
     e.preventDefault();
     setError("");
     setInfo("");
+    setNeoverenyEmail(null);
     setIsLoading(true);
 
     try {
@@ -208,6 +218,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
         // (localStorage vs. sessionStorage), viz lib/authStorage.
         setRememberSession(rememberMe);
         await signIn(email, password);
+        zapomenNavratZOvereni();
         if (rememberMe) {
           localStorage.setItem("jobsheet_last_email", email);
         } else {
@@ -216,7 +227,30 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
       }
     } catch (err: unknown) {
       setError(prelozAuthChybu(err as Record<string, unknown>, isSignUp ? "Účet se nepodařilo založit." : "Přihlášení se nepodařilo."));
+      if (!isSignUp && jeNeoverenyEmail(err)) setNeoverenyEmail(email.trim());
       setIsLoading(false);
+    }
+  };
+
+  /** Nový ověřovací odkaz pro účet, jehož e-mail ještě není ověřený. */
+  const posliOdkazZnovu = async () => {
+    if (!neoverenyEmail || !supabase) return;
+    setPosilamOdkaz(true);
+    setError("");
+    setInfo("");
+    try {
+      const { error: chyba } = await supabase.auth.resend({
+        type: "signup",
+        email: neoverenyEmail,
+        options: { emailRedirectTo: adresaPoOvereni() },
+      });
+      if (chyba) throw chyba;
+      setInfo(`Poslali jsme nový ověřovací odkaz na ${neoverenyEmail}. Otevřete ho a pak se přihlaste.`);
+      setNeoverenyEmail(null);
+    } catch (err: unknown) {
+      setError(prelozAuthChybu(err as Record<string, unknown>, "Nový odkaz se nepodařilo poslat. Zkuste to za chvíli znovu."));
+    } finally {
+      setPosilamOdkaz(false);
     }
   };
 
@@ -971,6 +1005,27 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
             </div>
           )}
 
+          {neoverenyEmail && !isSignUp && (
+            <button
+              type="button"
+              data-poslat-overeni-znovu
+              onClick={posliOdkazZnovu}
+              disabled={posilamOdkaz}
+              style={{
+                padding: "10px 14px",
+                borderRadius: 10,
+                border: "1px solid rgba(16, 185, 129, 0.45)",
+                background: "transparent",
+                color: "#047857",
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: posilamOdkaz ? "default" : "pointer",
+              }}
+            >
+              {posilamOdkaz ? "Posílám…" : "Poslat ověřovací e-mail znovu"}
+            </button>
+          )}
+
           {error && (
             <div
               role="alert"
@@ -1097,6 +1152,8 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
               setIsSignUp(!isSignUp);
               setError("");
               setInfo("");
+              setNeoverenyEmail(null);
+              zapomenNavratZOvereni();
               setPrefillError("");
               if (!isSignUp) setConfirmPassword("");
             }}

@@ -1,4 +1,5 @@
 import { supabaseUrl, supabaseAnonKey } from "./supabaseClient";
+import { adresaAplikace } from "./overeniEmailu";
 
 /** Přihlášení přes Apple – pomocné funkce pro tlačítko (components/PrihlaseniApple) a profil. */
 let nastaveni: Promise<boolean> | null = null;
@@ -15,7 +16,6 @@ export function appleZapnuty(): Promise<boolean> {
 
 /** Kam se po Apple vrátit: kořen aplikace (na appjobi.com /servis/). */
 export function adresaNavratu(): string {
-  const base = import.meta.env.BASE_URL || "/";
-  return new URL(base, window.location.origin).toString();
+  return adresaAplikace();
 }
 

@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { devLog, devWarn } from "./devLog";
 import { authStorage } from "./authStorage";
+import { zachytNavratZOvereni } from "./overeniEmailu";
 
 import { textChyby } from "../utils/errorNormalizer";
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -226,6 +227,10 @@ async function zamekRelace<R>(nazev: string, cekatMs: number, fn: () => Promise<
 }
 
 let supabase: ReturnType<typeof createClient> | null = null;
+
+// Návrat z odkazu v ověřovacím e-mailu (?overeno=1) se uklidí dřív, než ho
+// uvidí klient: po ověření se člověk přihlašuje heslem (viz overeniEmailu.ts).
+zachytNavratZOvereni();
 
 if (supabaseUrl && supabaseAnonKey) {
   supabase = createClient(supabaseUrl, supabaseAnonKey, {
