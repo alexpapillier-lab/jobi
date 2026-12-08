@@ -21,7 +21,15 @@ export function Info({ nadpis, children, vpravo }: { nadpis: string; children: R
     return () => { document.removeEventListener("mousedown", zavri); document.removeEventListener("keydown", zavri); };
   }, []);
   return (
-    <details className="ek-info" ref={ref} data-vpravo={vpravo ? "" : undefined} onClick={(e) => e.stopPropagation()}>
+    <details className="ek-info" ref={ref} data-vpravo={vpravo ? "" : undefined} onClick={(e) => e.stopPropagation()}
+      onToggle={(e) => {
+        // Bublina u pravého okraje (poslední ukazatel v řadě) by vyjela mimo obrazovku – překlopí se doleva.
+        const el = e.currentTarget;
+        if (!el.open || vpravo) return;
+        el.removeAttribute("data-vpravo");
+        const r = el.querySelector(".ek-info-obsah")?.getBoundingClientRect();
+        if (r && r.right > window.innerWidth - 8) el.setAttribute("data-vpravo", "");
+      }}>
       <summary aria-label={`Jak se počítá: ${nadpis}`} title={`Jak se počítá: ${nadpis}`} onClick={(e) => e.stopPropagation()}>i</summary>
       <div className="ek-info-obsah" role="note"><b>{nadpis}</b>{children}</div>
     </details>

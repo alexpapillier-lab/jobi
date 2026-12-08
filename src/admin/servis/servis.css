@@ -85,8 +85,10 @@
 @media (max-width: 760px) {
   .ow-profil-akce { justify-content: flex-start; width: 100%; }
   .ow-profil-akce .ow-sousede { order: 9; margin-left: auto; }
-  .ow-tabs.ow-tabs-detail { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
-  .ow-tabs.ow-tabs-detail .ow-tab { justify-content: center; white-space: normal; text-align: center; min-height: 40px; height: auto; }
+  /* Pět záložek s krátkými názvy v jednom řádku (proud I); při 320 px se případně zalomí rovnoměrně. */
+  .ow-tabs.ow-tabs-detail { display: flex; flex-wrap: wrap; gap: 0; }
+  .ow-tabs.ow-tabs-detail .ow-tab { flex: 1 1 auto; justify-content: center; padding: 0 6px; text-align: center; min-height: 44px; height: auto; font-size: 12.5px; }
+  .ow-tabs.ow-tabs-detail .ow-tab .ow-jen-mobil { display: inline; }
   .ow-fakta-2 { grid-template-columns: 1fr; }
   .ow-fakta-2 > div:nth-child(2) { border-top: 1px solid var(--ow-line-soft); }
   .ow-dopad-oblast { grid-template-columns: 1fr; gap: 2px; }

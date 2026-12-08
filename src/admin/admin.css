@@ -10,9 +10,10 @@ body { background: var(--bg); }
   --ow-hover: color-mix(in srgb, var(--text) 4.5%, transparent);
   --ow-active: color-mix(in srgb, var(--text) 8%, transparent);
   --ow-surface: var(--panel);
-  --ow-dim: color-mix(in srgb, var(--text) 58%, transparent);
-  --ow-faint: color-mix(in srgb, var(--text) 40%, transparent);
-  --ow-ok: #1a7f4b; --ow-warn: #b26a00; --ow-bad: #c0352b;
+  --ow-dim: color-mix(in srgb, var(--text) 68%, transparent);
+  /* Kontrast (audit proudu I): dim ≥ 5,7:1, faint ≥ 4,5:1 na panelu i pozadí – faint nese i drobný text. */
+  --ow-faint: color-mix(in srgb, var(--text) 62%, transparent);
+  --ow-ok: #177245; --ow-warn: #985a00; --ow-bad: #b3302a;
   --ow-r: 8px;
   /* Text na tmavém (resp. v tmavém režimu světlém) hlavním tlačítku. */
   --ow-inv: color-mix(in srgb, var(--panel) 100%, #fff 0%);
@@ -47,8 +48,8 @@ html[data-theme*="dark"] .ow, html[data-theme="synthwave"] .ow { --ow-ok: #4ccb8
 .ow-nav-item svg { width: 15px; height: 15px; flex: none; }
 .ow-nav-group { margin-top: 14px; }
 .ow-nav-label { padding: 0 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ow-faint); }
-.ow-count { margin-left: auto; min-width: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; font-weight: 650; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--ow-warn) 16%, transparent); color: var(--ow-warn); }
-.ow-count[data-ton="problem"] { background: color-mix(in srgb, var(--ow-bad) 15%, transparent); color: var(--ow-bad); }
+.ow-count { margin-left: auto; min-width: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; font-weight: 650; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--ow-warn) 10%, transparent); color: var(--ow-warn); }
+.ow .ow-count[data-ton="problem"] { background: #b3302a; color: #fff; }
 .ow-side-foot { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--ow-line-soft); }
 
 /* ── Hlavní plocha ──────────────────────────────────────────────────────── */
@@ -375,7 +376,7 @@ a.ow-row:hover { background: var(--ow-hover); }
 .ow-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--ow-line); border-radius: 999px; background: var(--ow-surface); color: var(--ow-dim); font: inherit; font-weight: 550; cursor: pointer; }
 .ow-chip:hover { color: var(--text); border-color: color-mix(in srgb, var(--text) 22%, transparent); }
 .ow-chip[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--ow-inv); }
-.ow-chip small { font-size: 12px; font-variant-numeric: tabular-nums; opacity: 0.75; }
+.ow-chip small { font-size: 12px; font-variant-numeric: tabular-nums; }
 .ow-lista .ow-chips + .ow-input { margin-left: auto; }
 .ow-tabulka tfoot td { height: 36px; padding: 0 12px; border-top: 1px solid var(--ow-line); font-weight: 600; white-space: nowrap; }
 .ow-tabulka-penize td a:hover { text-decoration: underline; }
@@ -407,7 +408,7 @@ a.ow-row:hover { background: var(--ow-hover); }
 /* Dialog (zápis platby, upomínka) */
 .ow-dialog { width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--ow-line); border-radius: 12px; background: linear-gradient(var(--panel), var(--panel)), var(--bg); color: var(--text); box-shadow: 0 24px 64px rgb(0 0 0 / 0.22); }
 .ow-dialog::backdrop { background: rgb(0 0 0 / 0.32); }
-.ow-dialog form { display: contents; }
+.ow-dialog-form { display: contents; }
 .ow-dialog-hlava { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px 10px; }
 .ow-dialog-hlava h2 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: -0.01em; }
 .ow-dialog-telo { display: grid; gap: 12px; padding: 4px 16px 14px; overflow-y: auto; }
@@ -531,5 +532,153 @@ a.ow-row:hover { background: var(--ow-hover); }
 .ow-cast b { text-align: right; }
 
 /* Platby: vysvětlení vztahu Očekáváno / uhrazeno / Přijato / míra inkasa (proud F). */
-.ow-rovnice { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: -6px 0 14px; color: var(--ow-dim); font-size: 12.5px; line-height: 1.45; }
+.ow-rovnice { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 10px 2px 14px; color: var(--ow-dim); font-size: 12.5px; line-height: 1.45; }
 .ow-rovnice b { color: var(--text); font-weight: 620; }
+
+/* ── Proud I: vizuální audit, mobil a efektivita (body 26–29, 37) ─────────── */
+/* Zaškrtávací pole: vlastní kreslení, aby bylo vidět i v tmavém režimu a na telefonu
+   (nativní pole mělo v tmavém motivu okraj ~1,6:1). */
+.ow input[type="checkbox"] { appearance: none; -webkit-appearance: none; flex: none; display: inline-grid; place-content: center; width: 18px; height: 18px; margin: 0; border: 1.5px solid color-mix(in srgb, var(--text) 55%, transparent); border-radius: 5px; background: var(--ow-surface); cursor: pointer; vertical-align: middle; transition: background 90ms, border-color 90ms; }
+.ow input[type="checkbox"]::after { content: ""; width: 5px; height: 9px; margin-top: -2px; border: solid var(--ow-inv-check, #fff); border-width: 0 2px 2px 0; transform: rotate(45deg) scale(0); transition: transform 90ms; }
+.ow input[type="checkbox"]:checked { background: var(--accent); border-color: var(--accent); }
+.ow input[type="checkbox"]:checked::after { transform: rotate(45deg) scale(1); }
+.ow input[type="checkbox"]:hover:not(:disabled) { border-color: var(--text); }
+.ow input[type="checkbox"]:checked:hover:not(:disabled) { border-color: var(--accent); }
+.ow input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
+.ow input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+html[data-theme*="dark"] .ow, html[data-theme="synthwave"] .ow { --ow-inv-check: #0b0d12; }
+
+/* Skupina K vyřízení nese tón jen v levém pruhu a tečce – obecné pravidlo
+   `.ow [data-ton="problem"]` z etapy 3 jinak barvilo celou skupinu včetně tlačítek červeně. */
+.ow .ow-skupina[data-ton], .ow .pv-souhrn[data-ton], .ow .pv-cast[data-ton], .ow .ow-rs-servis[data-ton] { color: var(--text); }
+/* Drobné doladění z druhého průchodu (proud I). */
+.ow .ek-hero-pata { white-space: normal; flex-wrap: wrap; overflow: visible; }
+.ow .crm-sloupec > header small { white-space: nowrap; }
+.ow .ek-pruh-nazev small { white-space: normal; overflow: visible; }
+/* Tablet (761–1100 px): vedlejší sloupce (data-desktop, u Servisů členové, zakázky a chyby)
+   se schovají, ať tabulka nepotřebuje vodorovný posuvník; vše je v detailu. */
+@media (max-width: 1100px) {
+  .ow-tabulka [data-desktop] { display: none; }
+  .ow-tabulka [data-sloupec="clenu"], .ow-tabulka [data-sloupec="zakazky"], .ow-tabulka [data-sloupec="chyby"], .ow-tabulka [data-sloupec="aktivita"] { display: none; }
+}
+@media (max-width: 900px) and (min-width: 761px) { .ow-tabulka [data-sloupec="cena"], .ow-tabulka [data-sloupec="obchod"] { display: none; } .ow-tabulka td.ow-nazev, .ow-tabulka td[data-sloupec="pozornost"] { white-space: normal; } }
+/* Tabulky Servisy a Faktury přetékaly při 1440 px o 25–40 px (vodorovný posuvník na desktopu). */
+@media (max-width: 1500px) {
+  .ow-tabulka th, .ow-tabulka td { padding-left: 9px; padding-right: 9px; }
+  .ow-tabulka td.ow-nazev { max-width: 240px; }
+}
+@media (max-width: 760px) {
+  .ow-skupina-cisla small { display: none; }
+  .ow-skupina-nazev small { font-size: 12px; line-height: 1.4; }
+}
+/* Rychlé akce u úkolu v K vyřízení. */
+.ow-ukol-akce { display: inline-flex; gap: 6px; flex: none; }
+
+/* Spodní list „Další“ (jen telefon) */
+.ow-sheet-pozadi { position: fixed; inset: 0; z-index: 900; display: flex; align-items: flex-end; background: rgb(10 12 16 / 0.36); animation: ow-objev 120ms ease-out; }
+.ow-sheet { width: 100%; max-height: min(80dvh, 660px); overflow-y: auto; padding: 8px 14px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--ow-line); border-radius: 16px 16px 0 0; background: var(--ow-plne); color: var(--text); box-shadow: 0 -16px 48px rgb(0 0 0 / 0.22); animation: ow-zdola 160ms ease-out; }
+@keyframes ow-zdola { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.ow-sheet-uchyt { width: 36px; height: 4px; margin: 2px auto 10px; border-radius: 2px; background: var(--ow-line); }
+.ow-sheet-hlava { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.ow-sheet-hlava b { font-size: 16px; font-weight: 650; }
+.ow-sheet-sekce { padding: 10px 0 4px; border-top: 1px solid var(--ow-line-soft); }
+.ow-sheet-sekce:first-of-type { border-top: 0; }
+.ow-sheet-nazev { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ow-dim); }
+.ow-sheet-nazev svg { width: 15px; height: 15px; }
+.ow-sheet-mrizka { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.ow-sheet-odkaz { display: flex; align-items: center; min-height: 44px; padding: 6px 12px; border: 1px solid var(--ow-line); border-radius: 9px; background: var(--ow-surface); font-weight: 550; line-height: 1.25; }
+.ow-sheet-odkaz[aria-current="page"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.ow-sheet-pata { display: flex; gap: 8px; margin-top: 12px; }
+.ow-sheet-pata > * { flex: 1; }
+.ow-dalsi-btn { border: 0; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+
+/* Záložky, které se vodorovně posouvají: zeslabený okraj napoví, že je tam víc. */
+@media (max-width: 1100px) {
+  .ow-tabs:not(.ow-tabs-detail), .ow-lista .ow-chips { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); padding-right: 24px; }
+}
+
+/* Tabulka jako kompaktní karty na telefonu (data-karty): hlavní údaj, stav a částka,
+   popisky z data-k, akce přes celou šířku. Žádné vodorovné posouvání (i na úzkém tabletu). */
+@media (max-width: 900px) {
+  .ow-tabulka[data-karty] thead { display: none; }
+  .ow-tabulka[data-karty], .ow-tabulka[data-karty] tbody { display: block; }
+  .ow-tabulka[data-karty] tbody tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 10px 14px; border-top: 1px solid var(--ow-line-soft); }
+  .ow-tabulka[data-karty] tbody tr:first-child { border-top: 0; }
+  .ow-tabulka[data-karty] tbody td { display: block; height: auto; padding: 0; border: 0; white-space: normal; text-align: left; }
+  .ow-tabulka[data-karty] tbody td[data-desktop] { display: none; }
+  .ow-tabulka[data-karty] tbody td:first-child { flex: 1 1 100%; min-width: 0; }
+  .ow-tabulka[data-karty] tbody td[data-k]::before { content: attr(data-k) " "; color: var(--ow-dim); font-size: 12px; font-weight: 500; }
+  .ow-tabulka[data-karty] tbody td[data-k] { font-size: 12.5px; }
+  .ow-tabulka[data-karty] tbody td.ow-r { text-align: left !important; }
+  .ow-tabulka[data-karty] tbody td .ow-odkaz { margin-left: 0; }
+  .ow-tabulka[data-karty] tbody td.ow-karta-akce { flex: 1 1 100%; }
+  .ow-tabulka[data-karty] tbody td.ow-karta-akce:empty { display: none; }
+  .ow-tabulka[data-karty] tbody td.ow-karta-akce .ow-btn { width: 100%; }
+  .ow-tabulka[data-karty] tbody td[colspan] { flex: 1 1 100%; }
+  .ow-tabulka-obal:has(> .ow-tabulka[data-karty]) { overflow-x: visible; }
+}
+
+/* Hodnoty a poznámky ukazatelů se na úzké šířce zalomí místo ořezu. */
+.ow-kpi-hodnota .ow-stav { white-space: normal; }
+/* Poznámka pod ukazatelem nese podstatné doplnění – zalomí se, neořízne. */
+.ow-kpi-pozn { white-space: normal; overflow: visible; text-wrap: pretty; }
+@media (max-width: 1100px) { .ow-row-text small, .ow-skupina-nazev small { white-space: normal; overflow: visible; } }
+@media (max-width: 760px) {
+  .ow-kpi-hodnota { white-space: normal; overflow-wrap: anywhere; }
+  .ow-kpi-pozn { white-space: normal; overflow: visible; }
+  .ow-row-text small { white-space: normal; overflow: visible; }
+}
+
+/* Dotykové plochy na telefonu: každý ovládací prvek alespoň 40 px vysoký. */
+@media (max-width: 760px) {
+  .ow .ow-btn, .ow .ow-btn[data-maly] { min-height: 40px; height: auto; padding-left: 12px; padding-right: 12px; }
+  .ow .ow-btn[data-ikona] { width: 40px; padding: 0; }
+  .ow .ow-input, .ow .ow-pole .ow-input, .ow select.ow-input { height: 40px; font-size: 16px; }
+  .ow textarea.ow-input { height: auto; }
+  .ow .ow-tab { height: 40px; }
+  .ow .ow-chip { height: 40px; padding: 0 12px; }
+  .ow .ow-segment button, .ow .ow-seg button { min-height: 40px; padding: 0 12px; }
+  .ow .ow-menu-polozka { height: 44px; }
+  .ow .ow-menu-obsah { min-width: 220px; }
+  .ow .ow-hvezda { width: 40px; height: 40px; }
+  .ow .ow-sousede .ow-btn { min-width: 40px; }
+  .ow .ow-id { min-height: 40px; padding: 0 4px; }
+  .ow-tabulka th { height: 40px; }
+  .ow-tabulka th button { min-height: 40px; }
+  .ow .ow-check, .ow .crm-check, .ow .ek-zaskrt { min-height: 40px; align-items: center; }
+  .ow input[type="checkbox"] { width: 22px; height: 22px; border-radius: 6px; }
+  /* Neviditelné rozšíření dotykové plochy zaškrtávacího pole na ~40 px (bez posunu rozvržení). */
+  .ow input[type="checkbox"] { position: relative; }
+  .ow input[type="checkbox"]::before { content: ""; position: absolute; inset: -9px; }
+  .ow .ow-odkaz, .ow .ow-sec a { display: inline-flex; align-items: center; min-height: 40px; }
+  .ow .ow-crumbs a { padding: 12px 0; }
+  .ow a.ow-row { min-height: 44px; }
+  .ow .ow-definice summary { display: inline-flex; align-items: center; min-height: 40px; }
+  .ow label:has(> input[type="checkbox"]) { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; }
+  .ow .ow-cislo-odkaz { min-width: 40px; min-height: 40px; }
+  .ow .crm-rozbal { min-height: 44px; }
+  .ow .crm-odkaz-tucny { display: inline-flex; align-items: center; min-height: 40px; }
+  .ow input[type="checkbox"]::after { width: 6px; height: 11px; }
+  .ow a.ow-row-text { display: flex; flex-direction: column; justify-content: center; min-height: 40px; }
+  .ow .ow-vic { min-height: 44px; }
+  .ow .ow-skupina-hlava { min-height: 56px; }
+  .ow-dialog-hlava .ow-btn[data-tichy] { min-width: 40px; }
+  /* Spodní navigace: 5 položek (4 sekce + Další), hledání je v horní liště. */
+  .ow-side > .ow-search { display: none; }
+  .ow-nav-item.ow-v-dalsim { display: none; }
+  .ow-nav-item { height: 52px; font-size: 11.5px; }
+  .ow-nav-item svg { width: 18px; height: 18px; }
+}
+@media (min-width: 761px) { .ow-sheet-pozadi, .ow-dalsi-btn { display: none !important; } }
+/* Nejužší telefony: dvě hlavní akce profilu na první řádek, CRM a „…“ pod ně. */
+@media (max-width: 360px) {
+  .ow-profil .ow-head-akce > .ow-btn { flex: 1 1 calc(50% - 3px); }
+  .ow-tabulka th, .ow-tabulka td { padding-left: 8px; padding-right: 8px; }
+  .ow-tabs.ow-tabs-detail .ow-tab { padding: 0 3px; font-size: 12px; letter-spacing: -0.01em; }
+}
+/* Úzký tablet: čtyři ukazatele ve dvou řadách místo čtyř zúžených sloupců. */
+@media (max-width: 900px) and (min-width: 761px) {
+  .ow-kpis:not([data-sest]):not(.ow-kpis-5) { grid-template-columns: 1fr 1fr; }
+  .ow-kpis:not([data-sest]):not(.ow-kpis-5) .ow-kpi:nth-child(3) { border-left: 0; }
+  .ow-kpis:not([data-sest]):not(.ow-kpis-5) .ow-kpi:nth-child(n+3) { border-top: 1px solid var(--ow-line-soft); }
+}

@@ -118,7 +118,7 @@ export function DetailServisu({ id, zalozka, souhrn, data, servisy, obnov, cesta
             </div>
           )}
           <button type="button" className="ow-btn" data-hlavni={potrebujePlatbu ? "" : undefined} onClick={() => otevri({ serviceId: id })}>Zapsat platbu</button>
-          <a className="ow-btn" data-hlavni={!potrebujePlatbu && bezTarifu ? "" : undefined} href={odkaz("moduly", { dialog: "predplatne" })}>{bezTarifu ? "Nastavit tarif" : "Upravit předplatné"}</a>
+          <a className="ow-btn" data-hlavni={!potrebujePlatbu && bezTarifu ? "" : undefined} href={odkaz("moduly", { dialog: "predplatne" })}>{bezTarifu ? "Nastavit tarif" : <><span className="ow-skryt-mobil">Upravit předplatné</span><span className="ow-jen-mobil">Předplatné</span></>}</a>
           {maZkusebni && <a className="ow-btn" href={odkaz("moduly", { dialog: "zkusebni" })}>Prodloužit zkušební</a>}
           <a className="ow-btn ow-skryt-mobil" href={odkaz("tym", { dialog: "pozvat" })}>Pozvat člena</a>
           {CrmAkce && <CrmAkce {...slotProps} />}
@@ -126,7 +126,7 @@ export function DetailServisu({ id, zalozka, souhrn, data, servisy, obnov, cesta
             <a className="ow-menu-polozka ow-jen-mobil" href={odkaz("tym", { dialog: "pozvat" })}>Pozvat člena</a>
             <a className="ow-menu-polozka" href={sestavHash({ sekce: "penize", cast: "platby", parametry: { q: souhrn.nazev, o: String(ted.getFullYear()) } })}>Platby servisu</a>
             <a className="ow-menu-polozka" href={sestavHash({ sekce: "penize", cast: "platby", parametry: { z: "rocni", q: souhrn.nazev } })}>Roční historie plateb</a>
-            <a className="ow-menu-polozka" href={sestavHash({ sekce: "penize", cast: "faktury" })}>Faktury</a>
+            <a className="ow-menu-polozka" href={sestavHash({ sekce: "penize", cast: "faktury", parametry: { q: souhrn.nazev } })}>Faktury servisu</a>
             <div className="ow-menu-oddel" />
             <a className="ow-menu-polozka" href={odkaz("souhrn", { dialog: "sprava" })}>Přejmenovat a export</a>
             <a className="ow-menu-polozka" href={odkaz("souhrn", { dialog: souhrn.obchod === "vypnuty" ? "aktivovat" : "deaktivovat" })}>{souhrn.obchod === "vypnuty" ? "Aktivovat…" : "Deaktivovat…"}</a>
@@ -136,7 +136,7 @@ export function DetailServisu({ id, zalozka, souhrn, data, servisy, obnov, cesta
       </div>
 
       <nav className="ow-tabs ow-tabs-detail" aria-label="Části detailu">
-        {ZALOZKY_SERVISU.map((z) => <a key={z.id} className="ow-tab" href={odkaz(z.id)} aria-current={zalozka === z.id ? "page" : undefined}>{z.nazev}</a>)}
+        {ZALOZKY_SERVISU.map((z) => <a key={z.id} className="ow-tab" href={odkaz(z.id)} aria-current={zalozka === z.id ? "page" : undefined}><span className="ow-skryt-mobil">{z.nazev}</span><span className="ow-jen-mobil">{KRATKE_ZALOZKY[z.id] ?? z.nazev}</span></a>)}
       </nav>
 
       {zalozka === "moduly" ? <PredplatneModuly id={id} nazev={souhrn.nazev} sprava={sprava} funkce={an.data?.funkce ?? null} vyuzitiSms={d.spotreba?.smsSegmenty ?? null} dialog={dialog} nastavDialog={nastavDialog} ted={ted} />
@@ -155,6 +155,8 @@ export function DetailServisu({ id, zalozka, souhrn, data, servisy, obnov, cesta
   );
 }
 
+/** Krátké názvy záložek pro telefon – všech pět se vejde do jednoho řádku i při 320 px. */
+const KRATKE_ZALOZKY: Record<string, string> = { moduly: "Předplatné", tym: "Tým", diagnostika: "Diagnostika" };
 const TON_VAHY: Record<string, Ton> = { problem: "problem", pozor: "pozor", ok: "ok", info: "klid" };
 
 function Profil({ id, s, data, d, sprava, an, slotProps, ted }: {

@@ -57,7 +57,7 @@ export function UkolyPrehled({ cesta, souhrny }: { cesta: Cesta; souhrny: Souhrn
       {!crm.nacteno ? <div className="ow-box"><div className="ow-row"><Skelet sirka={240} /></div></div>
         : crm.ukoly.length === 0 && !crm.nenasazeno ? <div className="ow-box"><Prazdno nadpis="Zatím žádný úkol">Úkol založíte tady, v profilu servisu nebo u zájemce.</Prazdno></div>
         : <div className="crm-ukoly">{SKUPINY_UKOLU_CRM.map((g) => skupina(g.id, g.nazev))}</div>}
-      {novy && <FormularUkolu vazby={{ servisy }} onZavrit={() => { setNovy(false); if (p.novy) nastavParametry(cesta, { novy: null }); }} />}
+      {novy && <FormularUkolu vazby={{ servisy }} vychozi={p.s && nazvy.has(p.s) ? { serviceId: p.s } : undefined} onZavrit={() => { setNovy(false); if (p.novy) nastavParametry(cesta, { novy: null, s: null }); }} />}
       {uprava && <FormularUkolu key={uprava.id} u={uprava} vazby={{ servisy }} onZavrit={zavriUpravu} />}
     </>
   );

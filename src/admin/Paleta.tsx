@@ -3,8 +3,10 @@ import { bezDiakritiky, odpovidaHledani, type SouhrnServisu } from "./prehled";
 import { CASTI, NAZEV_SEKCE, SEKCE, sestavHash, type Cesta } from "./smerovani";
 import { NAZEV_OBCHODU } from "./prehled";
 import { usePolozkyCrm } from "./crm/paleta";
+import { useZapisPlatby } from "./finance/kontext";
 
-type Polozka = { klic: string; nazev: string; druh: string; cil: Cesta };
+/** `akce` místo přechodu (např. otevře zápis platby nad aktuální obrazovkou). */
+type Polozka = { klic: string; nazev: string; druh: string; cil: Cesta; akce?: () => void };
 
 /** Rychlý skok (⌘K / Ctrl+K): servisy a obrazovky adminu, ovládání klávesnicí. */
 export function Paleta({ servisy, onZavrit }: { servisy: SouhrnServisu[]; onZavrit: () => void }) {
@@ -12,6 +14,7 @@ export function Paleta({ servisy, onZavrit }: { servisy: SouhrnServisu[]; onZavr
   const [vyber, setVyber] = useState(0);
   const seznamRef = useRef<HTMLDivElement>(null);
   const crm = usePolozkyCrm(dotaz, servisy);
+  const { otevri: zapisPlatbu } = useZapisPlatby();
 
   const polozky = useMemo<Polozka[]>(() => {
     const obrazovky: Polozka[] = SEKCE.flatMap((s): Polozka[] => CASTI[s].length === 0
@@ -23,8 +26,16 @@ export function Paleta({ servisy, onZavrit }: { servisy: SouhrnServisu[]; onZavr
       .filter((s) => odpovidaHledani(s, dotaz))
       .slice(0, d ? 12 : 6)
       .map((s) => ({ klic: s.id, nazev: s.nazev, druh: NAZEV_OBCHODU[s.obchod], cil: { sekce: "servisy", servis: s.id } }));
-    return [...(d ? [] : crm.pred), ...nalezeneServisy, ...(d ? crm.pred : []), ...obrazovky.filter((o) => !d || bezDiakritiky(o.nazev).includes(d)), ...crm.po];
-  }, [dotaz, servisy, crm]);
+    // Rychlé akce nad nejlépe odpovídajícím servisem: hledání + Enter → rovnou úkon,
+    // bez přechodu na detail (proud I, bod 29).
+    const prvni = d ? servisy.find((s) => odpovidaHledani(s, dotaz)) : undefined;
+    const rychle: Polozka[] = prvni ? [
+      { klic: `platba:${prvni.id}`, nazev: `Zapsat platbu – ${prvni.nazev}`, druh: "Akce", cil: { sekce: "servisy", servis: prvni.id }, akce: () => zapisPlatbu({ serviceId: prvni.id }) },
+      { klic: `ukol:${prvni.id}`, nazev: `Nový úkol – ${prvni.nazev}`, druh: "Akce", cil: { sekce: "obchod", cast: "ukoly", parametry: { novy: "1", s: prvni.id } } },
+      { klic: `predplatne:${prvni.id}`, nazev: `Upravit předplatné – ${prvni.nazev}`, druh: "Akce", cil: { sekce: "servisy", servis: prvni.id, zalozka: "moduly", parametry: { dialog: "predplatne" } } },
+    ] : [];
+    return [...(d ? [] : crm.pred), ...nalezeneServisy.slice(0, 1), ...rychle, ...nalezeneServisy.slice(1), ...(d ? crm.pred : []), ...obrazovky.filter((o) => !d || bezDiakritiky(o.nazev).includes(d)), ...crm.po];
+  }, [dotaz, servisy, crm, zapisPlatbu]);
 
   useEffect(() => {
     seznamRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
@@ -32,7 +43,8 @@ export function Paleta({ servisy, onZavrit }: { servisy: SouhrnServisu[]; onZavr
 
   const otevri = (p: Polozka | undefined) => {
     if (!p) return;
-    window.location.hash = sestavHash(p.cil);
+    if (p.akce) p.akce();
+    else window.location.hash = sestavHash(p.cil);
     onZavrit();
   };
 

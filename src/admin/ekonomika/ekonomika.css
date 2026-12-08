@@ -132,7 +132,7 @@ button.ek-pruh { width: 100%; border-left: 0; border-right: 0; border-bottom: 0;
 .ek-pruh-lista i[data-druh="prijem"] { background: var(--ek-prijem); }
 .ek-pruh-lista i[data-druh="odhad"] { background: var(--ek-sraf); }
 .ek-pruh-lista i[data-druh="limit"] { background: var(--ow-bad); }
-.ek-pruh[data-mimo] { opacity: 0.62; }
+.ek-pruh[data-mimo] { opacity: 0.8; }
 .ek-pruh[data-mimo] .ek-pruh-lista i { background: var(--ek-sraf); }
 
 /* Tabulky Ekonomiky: hustší, čísla vpravo, zvýraznění záporných */
@@ -321,6 +321,15 @@ button.ek-pruh { width: 100%; border-left: 0; border-right: 0; border-bottom: 0;
   .ek-tab[data-karty] tbody td[colspan] { grid-column: 1 / -1; }
 }
 
-/* Formulář, který je sám tělem dialogu, nesmí převzít `.ow-dialog form { display: contents }`
-   (přišel by o odsazení a posuvník). */
-.ow-dialog form.ow-dialog-telo { display: grid; }
+/* Proud I: metodika „i“ – na telefonu větší dotyková plocha (bez posunu rozvržení)
+   a obsah jako list nad spodní navigací, nikdy mimo obrazovku. */
+@media (max-width: 760px) {
+  .ek-info > summary { width: 22px; height: 22px; font-size: 12px; position: relative; }
+  .ek-obdobi { height: 44px; }
+  .ek-obdobi button { width: 40px; height: 40px; }
+  .ek-obdobi input { height: 40px; }
+  .ek-info > summary::after { content: ""; position: absolute; inset: -10px; }
+  .ek-info-obsah { position: fixed; left: 10px; right: 10px; top: auto; bottom: calc(72px + env(safe-area-inset-bottom)); width: auto; max-height: 60dvh; overflow-y: auto; }
+  .ek-info[data-vpravo] .ek-info-obsah { left: 10px; right: 10px; }
+}
+

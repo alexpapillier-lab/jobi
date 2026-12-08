@@ -178,7 +178,8 @@ export function FormularUkolu({ u, vychozi, onZavrit, vazby }: { u?: UkolCrm; vy
   const [vazba, setVazba] = useState(u?.serviceId ? `s:${u.serviceId}` : u?.zajemceId ? `z:${u.zajemceId}` : vychozi?.serviceId ? `s:${vychozi.serviceId}` : vychozi?.zajemceId ? `z:${vychozi.zajemceId}` : "");
   const [klic, novyKlic] = useKlic();
   const [v, setV] = useState<Vysledek | null>(null);
-  const pevnaVazba = !!vychozi && !u;
+  // Z profilu servisu / zájemce je vazba pevná; z globálních Úkolů (⌘K „Nový úkol – servis“) jen předvyplněná.
+  const pevnaVazba = !!vychozi && !u && !vazby;
   const uloz = async () => {
     const [druh, id] = vazba ? vazba.split(":") : [null, null];
     const r = await ulozUkol(u?.id ?? null, { nazev: nazev.trim(), popis: nebo(popis), termin: termin || null, priorita, ...(u ? { stav } : {}), service_id: druh === "s" ? id : null, zajemce_id: druh === "z" ? id : null }, klic);
