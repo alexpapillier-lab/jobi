@@ -194,7 +194,8 @@ export function odpovidaPohledu(s: SouhrnServisu, p: Pohled): boolean {
     case "vse": return true;
     // Počítá obrazovka Servisy ze signálů (analytika/signaly.ts).
     case "pozornost": return false;
-    case "zakaznici": return s.obchodni;
+    // Interní servisy (vlastní servis majitele) jsou v první záložce taky – do čísel se nepočítají (obchodni = false).
+    case "zakaznici": return s.obchodni || s.obchod === "interni";
     case "platici": return s.obchod === "platici";
     case "zkusebni": return s.obchod === "zkusebni";
     case "dluzici": return s.obchodni && (s.platba === "po_splatnosti" || s.platba === "splatne");

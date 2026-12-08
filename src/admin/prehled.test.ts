@@ -39,6 +39,12 @@ describe("souhrn servisu – čtyři nezávislé stavy", () => {
     expect(odpovidaPohledu(s, "interni")).toBe(true);
   });
 
+  it("interní servis je vidět i v první záložce Zákazníci, ale nepočítá se mezi obchodní", () => {
+    const s = jeden({ servisy: [servis(A, "Alfa")], fakturace: [{ serviceId: A, rezim: "interni" }] });
+    expect(s).toMatchObject({ obchod: "interni", obchodni: false });
+    expect(odpovidaPohledu(s, "zakaznici")).toBe(true);
+  });
+
   it("platba je nezávislá na obchodním stavu: po splatnosti, k zaplacení, k ověření", () => {
     expect(jeden({ servisy: [servis(A, "Alfa")], platby: [platba(A)] })).toMatchObject({ obchod: "platici", platba: "po_splatnosti", dniPoSplatnosti: 10 });
     expect(jeden({ servisy: [servis(A, "Alfa")], platby: [platba(A, { denPlatby: 19 })] }).platba).toBe("splatne");
