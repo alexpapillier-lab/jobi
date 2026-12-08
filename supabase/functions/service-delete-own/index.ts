@@ -18,6 +18,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
+import { mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -78,6 +79,7 @@ serve(async (req) => {
     const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });
     const { data: { user }, error: userErr } = await userClient.auth.getUser();
     if (userErr || !user) return json({ error: "Neplatné přihlášení.", detail: userErr?.message }, 401);
+    if (mfaChybi(req, user)) return odpovedMfa(corsHeaders);
 
     const body = await req.json().catch(() => ({}));
     const serviceId = typeof body?.serviceId === "string" ? body.serviceId.trim() : "";

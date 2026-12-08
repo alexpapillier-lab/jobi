@@ -4,6 +4,7 @@ import { htmlFaktury, type Faktura } from "../_shared/fakturaJobi.ts";
 import { nactiFakturu, nazevSouboru, pdfZHtml, sestavEmail } from "../_shared/fakturaJobiOdeslani.ts";
 import { resendFetch } from "../_shared/resend.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
+import { mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 
 /**
  * Faktury za předplatné jobi (majitel aplikace → servis).
@@ -40,6 +41,7 @@ serve(async (req) => {
     const uzivatel = createClient(url, verejnyKlic()!, { global: { headers: { Authorization: hlavicka } } });
     const { data: kdo } = await uzivatel.auth.getUser();
     if (!kdo?.user) return json({ error: "Nepřihlášený" }, 401);
+    if (mfaChybi(req, kdo?.user)) return odpovedMfa(cors);
     const { data: jeRoot } = await uzivatel.rpc("je_root_owner");
     const majitel = jeRoot === true;
 

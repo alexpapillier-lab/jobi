@@ -23,6 +23,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { naplanujZmeny, normalizujVyberOboru } from "../_shared/obory.ts";
 import { normalizujIco } from "../_shared/ares.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
+import { mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -65,6 +66,7 @@ serve(async (req) => {
     });
     const { data: userRes, error: userErr } = await userClient.auth.getUser();
     if (userErr || !userRes?.user) return json({ error: "Neplatné přihlášení.", detail: userErr?.message }, 401);
+    if (mfaChybi(req, userRes?.user)) return odpovedMfa(corsHeaders);
     const userId = userRes.user.id;
 
     const body = await req.json().catch(() => ({}));

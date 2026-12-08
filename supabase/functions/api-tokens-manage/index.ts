@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { novyToken, otisk, nahled, ocistiRozsahy, modulProRozsah, NAZEV_MODULU } from "../_shared/tokeny.ts";
-import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
+import { zamceniServisu, statusZamceni, mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 /**
@@ -46,6 +46,7 @@ serve(async (req) => {
   });
   const { data: kdo, error: chybaUzivatele } = await uzivatel.auth.getUser();
   if (chybaUzivatele || !kdo?.user) return json({ error: "Nepřihlášený" }, 401);
+  if (mfaChybi(req, kdo?.user)) return odpovedMfa(cors);
 
   const telo = await req.json().catch(() => ({}));
   const serviceId = typeof telo?.serviceId === "string" ? telo.serviceId : "";

@@ -47,39 +47,29 @@ Lokální Supabase (E2E) má TOTP zapnuté v `supabase/config.toml`.
 3. Obnova hesla (`Zapomněl jsem heslo`) dvoufázové ověření **nevypíná**. Po novém heslu
    aplikace dál chce kód.
 
-## Dobrovolná fáze
+## Vynucení na serveru (krok 1, migrace 20261231130000_mfa_na_serveru.sql)
 
-Kód zatím vyžaduje aplikace: relace bez kódu (úroveň `aal1`) se do aplikace nepustí.
-Na serveru (RLS, edge funkce) se úroveň ověření začne kontrolovat až krokem 1 níže.
-Lidé si tak MFA zapnou a vyzkouší dřív, než ho server začne vyžadovat.
+Zapnutí MFA je dobrovolné. Kdo má ověřený faktor, musí ho použít i na serveru:
+s relací `aal1` (jen heslo) nic nepřečte ani nezapíše, s `aal2` (po kódu) ano.
+Účty bez faktoru beze změny.
 
-## Návrh vynucení (nezapnuto)
+Pravidlo je jedno, `public._mfa_splneno()`. Hlídá se centrálně, ne v každé politice:
 
-### Krok 1: kdo MFA zapnul, musí ho na serveru použít
+| Kanál | Kde |
+| --- | --- |
+| čtecí politiky a zápisová brána | `servisy_kde_smim_pracovat()` (zdroj ~200 politik i `_smim_pracovat_v` / `_brana_zapisu`) |
+| root owner | `je_root_owner()` |
+| REST a RPC (PostgREST) | `pgrst.db_pre_request = public._pred_pozadavkem` na roli `authenticator` → 403 |
+| Realtime, Storage | restriktivní politika `mfa_vyzadovano` na tabulkách v publikaci `supabase_realtime`, na `storage.objects` a `service_memberships` |
+| edge funkce | `_shared/pristup.ts`: `mfaChybi(req, user)` / `mfaChybiPodleId` → 403 `mfa_required` |
 
-Doporučený postup Supabase je restriktivní politika RLS, která relaci bez kódu pustí jen
-k účtům bez ověřeného faktoru:
+Nová tabulka v publikaci `supabase_realtime` potřebuje `select public._mfa_politika('public.<tabulka>');`.
+Hlídá to `supabase/tests/mfa_na_serveru.sql`. Nová edge funkce s `getUser()` potřebuje `mfaChybi`,
+což hlídá `src/lib/mfaEdge.test.ts`.
 
-```sql
-create or replace function public.mfa_splneno()
-returns boolean
-language sql stable security definer set search_path = ''
-as $$
-  select coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2'
-      or not exists (
-        select 1 from auth.mfa_factors
-        where user_id = auth.uid() and status = 'verified'
-      );
-$$;
+Bez JWT (cron), `anon` a `service_role` se pravidlo netýká.
 
--- pro každou tabulku s daty servisu:
-create policy "mfa: kdo MFA zapnul, musí ho použít"
-  on public.<tabulka> as restrictive to authenticated
-  using (public.mfa_splneno());
-```
-
-Edge funkce, které ověřují JWT uživatele, potřebují stejnou kontrolu (`aal` v tokenu,
-případně dotaz na `auth.mfa_factors`).
+## Návrh dalších kroků (nezapnuto)
 
 ### Krok 2: povinné MFA pro majitele aplikace (root owner)
 

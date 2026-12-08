@@ -4,6 +4,7 @@ import { escapeHtml } from "../_shared/html.ts";
 import { formatujCastku, formatujDatum } from "../_shared/penize.ts";
 import { resendFetch } from "../_shared/resend.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
+import { mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 
 /**
  * E-mail se souhrnem vyúčtování provizí – to, co dřív posílal Apps Script nad
@@ -33,6 +34,7 @@ serve(async (req) => {
     const userClient = createClient(supabaseUrl, verejnyKlic()!, { global: { headers: { Authorization: authHeader } } });
     const { data: userData } = await userClient.auth.getUser();
     if (!userData?.user) return json({ error: "Unauthorized" }, 401);
+    if (mfaChybi(req, userData?.user)) return odpovedMfa(corsHeaders);
     const { data: jeRoot, error: eRoot } = await userClient.rpc("je_root_owner");
     if (eRoot || jeRoot !== true) return json({ error: "Jen majitel aplikace." }, 403);
 

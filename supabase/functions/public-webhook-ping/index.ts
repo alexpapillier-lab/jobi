@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { zkontrolujWebhook } from "../_shared/webhook.ts";
-import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
+import { zamceniServisu, statusZamceni, mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 /**
@@ -70,6 +70,7 @@ serve(async (req) => {
   });
   const { data: kdo } = await uzivatel.auth.getUser();
   if (!kdo?.user) return json({ error: "Nepřihlášený" }, 401);
+  if (mfaChybi(req, kdo?.user)) return odpovedMfa(cors);
 
   const telo = await req.json().catch(() => ({}));
   const serviceId = typeof telo?.serviceId === "string" ? telo.serviceId : "";

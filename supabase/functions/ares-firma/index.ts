@@ -11,6 +11,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { ARES_URL, normalizujIco, prevedAres } from "../_shared/ares.ts";
 import { verejnyKlic } from "../_shared/klice.ts";
+import { mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -33,6 +34,7 @@ serve(async (req) => {
     });
     const { data: u, error: uErr } = await userClient.auth.getUser();
     if (uErr || !u?.user) return json({ error: "Neplatné přihlášení." }, 401);
+    if (mfaChybi(req, u?.user)) return odpovedMfa(corsHeaders);
 
     const ico = normalizujIco(new URL(req.url).searchParams.get("ico") ?? "");
     if (!ico) return json({ error: "IČO musí mít 8 číslic a platnou kontrolní číslici." }, 400);

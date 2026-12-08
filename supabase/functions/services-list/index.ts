@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
+import { mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 
 /** Dávky pro .in(): 100 uuid ≈ 3,7 kB v URL, bezpečně pod limitem. */
 function poDavkach<T>(pole: readonly T[], velikost = 100): T[][] {
@@ -54,6 +55,7 @@ serve(async (req) => {
         { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
+    if (mfaChybi(req, userRes?.user)) return odpovedMfa(corsHeaders);
     const userId = userRes.user.id;
 
     const svc = createClient(supabaseUrl, serviceKey);

@@ -48,7 +48,7 @@ import {
 } from "../_shared/recenze.ts";
 import { resendFetch } from "../_shared/resend.ts";
 import { emailProSouhlas, jeCasPripominky, nastaveniPripominek, patickaOdhlaseni, type NastaveniPripominek } from "../_shared/pripominky.ts";
-import { zamceniServisu } from "../_shared/pristup.ts";
+import { zamceniServisu, mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 import { zapisChybu } from "../_shared/chyby.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
@@ -1627,6 +1627,7 @@ async function handleImmediate(req: Request, svc: SupabaseClient, body: Record<s
   });
   const { data: userRes, error: userErr } = await userClient.auth.getUser();
   if (userErr || !userRes?.user) return json({ error: "Unauthorized", detail: userErr?.message }, 401);
+  if (mfaChybi(req, userRes?.user)) return odpovedMfa(corsHeaders);
   const userId = userRes.user.id;
 
   const serviceId = strOrNull(body.service_id);

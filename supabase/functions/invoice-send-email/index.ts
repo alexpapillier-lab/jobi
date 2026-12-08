@@ -4,7 +4,7 @@ import { escapeHtml } from "../_shared/html.ts";
 import { formatujCastku, formatujDatum } from "../_shared/penize.ts";
 import { buildSpayd } from "../_shared/spayd.ts";
 import { resendFetch } from "../_shared/resend.ts";
-import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
+import { zamceniServisu, statusZamceni, mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 import { zapisChybu } from "../_shared/chyby.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 import { druhDokladu, nazevDokladu, odmitnutiFaktury, predmetFaktury, textFaktury } from "../_shared/fakturaMail.ts";
@@ -62,6 +62,7 @@ serve(async (req) => {
         { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
+    if (mfaChybi(req, userRes?.user)) return odpovedMfa(corsHeaders);
     const userId = userRes.user.id;
 
     const serviceKey = tajnyKlic()!;
