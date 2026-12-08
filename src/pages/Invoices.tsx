@@ -20,7 +20,8 @@ import { invoiceDocumentData } from "../lib/documentData";
 import { printDocument, exportDocument, isJobiDocsRunning, renderPdf, formatJobiDocsErrorForUser } from "../lib/jobidocs";
 import { spojCestu, vychoziSlozkaProExport } from "../lib/tiskDokumentu";
 import { isWeb } from "../lib/platform";
-import { printDocumentInBrowser, buildDocumentPreviewUrlForWeb } from "../lib/webPrint";
+import { printDocumentInBrowser, buildDocumentPreviewUrlForWeb, SANDBOX_DOKLADU } from "../lib/webPrint";
+import { dorovnejDokument } from "../../jobidocs/core/dorovnani";
 import { blobNaBase64, pdfDokumentuNaServeru, stahnoutDokumentJakoPdf } from "../lib/pdfServer";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { validateInvoiceForIssue, validateInvoiceForSave } from "../lib/invoiceValidation";
@@ -1677,7 +1678,15 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
                 <h3 style={{ margin: 0, fontSize: "var(--text-lg)", fontWeight: 800, color: "var(--text)" }}>Náhled PDF</h3>
                 <Button variant="ghost" iconOnly aria-label="Zavřít náhled" title="Zavřít" icon={<XIcon size={16} />} onClick={closePreview} />
               </div>
-              <iframe src={previewUrl} style={{ flex: 1, border: "none", width: "100%" }} title="Náhled PDF" />
+              {/* Web: HTML dokladu v sandboxu bez skriptů, měření stránky dělá aplikace
+                  (webPrint.ts). Desktop ukazuje PDF – to by Chrome v sandboxu nevykreslil. */}
+              <iframe
+                src={previewUrl}
+                style={{ flex: 1, border: "none", width: "100%" }}
+                title="Náhled PDF"
+                sandbox={isWeb() ? SANDBOX_DOKLADU : undefined}
+                onLoad={isWeb() ? (e) => { const d = e.currentTarget.contentDocument; if (d) void dorovnejDokument(d); } : undefined}
+              />
             </div>
           </div>,
           document.body,

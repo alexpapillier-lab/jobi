@@ -3,9 +3,9 @@ id: nejcastejsi-problemy
 kategorie: problemy
 nazev: Když něco nejde – nejčastější problémy
 shrnuti: Zapomenuté heslo, aplikace se nepřipojí, chybějící stránka nebo zakázky, neodeslaná SMS, tisk, smazaná zakázka, ukázková data a jak nahlásit chybu.
-obrazovky: [settings:about_help, settings:appearance_modules, settings:orders_deleted, settings:service_subscription]
+obrazovky: [settings:about_help, settings:appearance_modules, settings:orders_deleted, settings:service_subscription, settings:profile_me]
 pruvodci: []
-klicova_slova: [nejde, nefunguje, chyba, problém, heslo, zapomenuté heslo, nevidím, chybí, nahlásit chybu, podpora, ukázková data, připojení, cloud není dostupný, offline, internet]
+klicova_slova: [nejde, nefunguje, chyba, problém, heslo, zapomenuté heslo, dvoufázové ověření, 2fa, ověřovací aplikace, kód z aplikace, nevidím, chybí, nahlásit chybu, podpora, ukázková data, připojení, cloud není dostupný, offline, internet]
 overeno: 2026-12-08
 ---
 
@@ -13,6 +13,16 @@ overeno: 2026-12-08
 
 Na přihlašovací obrazovce klikněte na **Zapomněl jsem heslo** a zadejte e-mail, kterým se přihlašujete. Přijde vám kód, se kterým si nastavíte nové heslo.
 
+
+Nové heslo musí mít alespoň 8 znaků. Starší kratší heslo platí dál, dokud si ho nezměníte.
+
+## Dvoufázové ověření
+
+Dvoufázové ověření chrání účet, i kdyby někdo zjistil vaše heslo. Zapnete ho v **{{nastaveni:profile_me}}** v části **Přihlášení a zabezpečení**: klikněte na **Zapnout**, naskenujte QR kód ověřovací aplikací v telefonu (Google Authenticator, Microsoft Authenticator, 1Password, Hesla v iPhonu…) a opište šestimístný kód. Od té doby po hesle zadáváte i kód z aplikace. Kód se mění každých 30 sekund.
+
+Doporučujeme přidat i **záložní zařízení** (druhý telefon, tablet nebo správce hesel). Když o telefon přijdete, přihlásíte se kódem ze zálohy. Bez zálohy napište z e-mailu svého účtu na info@appjobi.com. Po ověření totožnosti vám ověření vypneme. Obnova hesla dvoufázové ověření nevypíná.
+
+Vypnete ho tamtéž tlačítkem **Odebrat** u zařízení.
 ## Aplikace se nepřipojí ke cloudu
 
 Když se jobi po spuštění nemůže spojit s cloudem, ukáže po pár vteřinách **Trvá to déle než obvykle** a tlačítko **Zkusit znovu**. Když se cloud neozve ani pak, objeví se **Cloud není dostupný** s důvodem a odpočtem dalšího pokusu. Jobi to zkouší samo dál, nejdřív po pár vteřinách, později jednou za minutu. Jakmile se spojení vrátí, aplikace se načte sama. Zkontrolujte internet, nebo klikněte na **Zkusit znovu**.

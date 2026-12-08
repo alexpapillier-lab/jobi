@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { devLog, devWarn } from "./devLog";
 import { authStorage } from "./authStorage";
+import { zachytNavratZOvereni } from "./overeniEmailu";
 
 import { textChyby } from "../utils/errorNormalizer";
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -227,6 +228,10 @@ async function zamekRelace<R>(nazev: string, cekatMs: number, fn: () => Promise<
 
 let supabase: ReturnType<typeof createClient> | null = null;
 
+// Návrat z odkazu v ověřovacím e-mailu (?overeno=1) se uklidí dřív, než ho
+// uvidí klient: po ověření se člověk přihlašuje heslem (viz overeniEmailu.ts).
+zachytNavratZOvereni();
+
 if (supabaseUrl && supabaseAnonKey) {
   supabase = createClient(supabaseUrl, supabaseAnonKey, {
     global: { fetch: supabaseFetch },
@@ -236,6 +241,10 @@ if (supabaseUrl && supabaseAnonKey) {
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true,
+      // Přihlášení přes Apple (OAuth) vrací do aplikace jednorázový kód
+      // (?code=…), ne tokeny v adrese – tokeny tak nezůstanou v historii
+      // prohlížeče ani v Referer. Heslo a obnova hesla (edge funkce) se nemění.
+      flowType: "pkce",
       storage: authStorage,
       lock: zamekRelace,
     },

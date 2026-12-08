@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { prelozAuthChybu } from "./authChyby";
+import { prelozAuthChybu, jeNeoverenyEmail } from "./authChyby";
 
 /**
  * První věta, kterou nový zákazník v Jobi uvidí, když se přepíše v hesle.
@@ -21,8 +21,8 @@ describe("prelozAuthChybu", () => {
   });
 
   it("krátké heslo řekne, kolik znaků je potřeba", () => {
-    expect(prelozAuthChybu({ error_code: "weak_password", message: "Password should be at least 6 characters." })).toContain(
-      "6 znaků",
+    expect(prelozAuthChybu({ error_code: "weak_password", message: "Password should be at least 8 characters." })).toContain(
+      "8 znaků",
     );
   });
 
@@ -60,5 +60,14 @@ describe("prelozAuthChybu", () => {
   it("číselný `code` (HTTP status) se za chybový kód nepovažuje", () => {
     // 422 by jinak trefilo klíč „422" a vrátilo undefined – hláška by zmizela.
     expect(prelozAuthChybu({ code: 422, message: "User already registered" })).toContain("už existuje");
+  });
+});
+
+describe("jeNeoverenyEmail", () => {
+  it("pozná kód i text", () => {
+    expect(jeNeoverenyEmail({ code: "email_not_confirmed" })).toBe(true);
+    expect(jeNeoverenyEmail({ message: "Email not confirmed" })).toBe(true);
+    expect(jeNeoverenyEmail({ code: "invalid_credentials" })).toBe(false);
+    expect(jeNeoverenyEmail(null)).toBe(false);
   });
 });
