@@ -2,16 +2,20 @@
 id: nejcastejsi-problemy
 kategorie: problemy
 nazev: Když něco nejde – nejčastější problémy
-shrnuti: Zapomenuté heslo, chybějící stránka nebo zakázky, neodeslaná SMS, tisk, smazaná zakázka, ukázková data a jak nahlásit chybu.
+shrnuti: Zapomenuté heslo, aplikace se nepřipojí, chybějící stránka nebo zakázky, neodeslaná SMS, tisk, smazaná zakázka, ukázková data a jak nahlásit chybu.
 obrazovky: [settings:about_help, settings:appearance_modules, settings:orders_deleted, settings:service_subscription]
 pruvodci: []
-klicova_slova: [nejde, nefunguje, chyba, problém, heslo, zapomenuté heslo, nevidím, chybí, nahlásit chybu, podpora, ukázková data]
-overeno: 2026-12-07
+klicova_slova: [nejde, nefunguje, chyba, problém, heslo, zapomenuté heslo, nevidím, chybí, nahlásit chybu, podpora, ukázková data, připojení, cloud není dostupný, offline, internet]
+overeno: 2026-12-08
 ---
 
 ## Zapomněl jsem heslo
 
 Na přihlašovací obrazovce klikněte na **Zapomněl jsem heslo** a zadejte e-mail, kterým se přihlašujete. Přijde vám kód, se kterým si nastavíte nové heslo.
+
+## Aplikace se nepřipojí ke cloudu
+
+Když se jobi po spuštění nemůže spojit s cloudem, ukáže po pár vteřinách **Trvá to déle než obvykle** a tlačítko **Zkusit znovu**. Když se cloud neozve ani pak, objeví se **Cloud není dostupný** s důvodem a odpočtem dalšího pokusu. Jobi to zkouší samo dál, nejdřív po pár vteřinách, později jednou za minutu. Jakmile se spojení vrátí, aplikace se načte sama. Zkontrolujte internet, nebo klikněte na **Zkusit znovu**.
 
 ## Nevidím stránku nebo tlačítko, které má kolega
 
