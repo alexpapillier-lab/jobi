@@ -237,7 +237,9 @@ function vygeneruj(): string {
   r.push(`\\set ON_ERROR_STOP 1`, `\\set QUIET 1`, `begin;`);
   r.push(`do $$ begin
   if lower('ŠŤĚ') <> 'šťě' then
-    raise exception 'FAIL: lower() v této databázi nepřevádí češtinu (lc_ctype %); produkce má en_US.UTF-8', current_setting('lc_ctype');
+    -- Ne current_setting('lc_ctype'): od PG 16 takový parametr není a hláška by sama spadla.
+    raise exception 'FAIL: lower() v této databázi nepřevádí češtinu (datctype %); produkce má en_US.UTF-8, test potřebuje initdb --lc-ctype=C.UTF-8 (scripts/test-migrace-na-cisto.sh)',
+      (select datctype from pg_database where datname = current_database());
   end if;
 end $$;`);
   // Data bez triggerů a FK (neznámý stav „stary_stav“ by trigger odmítl – přesně ten ale zkoušíme).
