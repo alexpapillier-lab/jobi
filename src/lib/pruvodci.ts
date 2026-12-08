@@ -455,7 +455,7 @@ export const PRUVODCI: Pruvodce[] = [
     kroky: [
       { ...ns("orders", "orders_dni_ve_stavu"), title: "K čemu to je", description: "Zakázka, kterou někdo zapomněl přepnout (třeba Dokončeno místo Připraveno k vyzvednutí), dostane v seznamu červený štítek a poznáte ji bez otevírání.", selector: sel("settings-sub-orders_dni_ve_stavu"), icon: "settings" },
       { ...ns("orders", "orders_dni_ve_stavu"), title: "Zaškrtněte hlídané stavy", description: "Vyberte jeden nebo víc stavů, včetně vlastních. Bez zaškrtnutého stavu je funkce vypnutá.", selector: sel("settings-dni-ve-stavu-stavy"), icon: "settings" },
-      { ...ns("orders", "orders_dni_ve_stavu"), title: "Zadejte počet dní", description: "Od kolika dní ve stavu se štítek ukáže. Počítá se od poslední změny stavu, jiné úpravy zakázky ho nenulují.", selector: sel("settings-dni-ve-stavu-dni"), icon: "settings" },
+      { ...ns("orders", "orders_dni_ve_stavu"), title: "U každého stavu zadejte počet dní", description: "Vedle každého zaškrtnutého stavu je vlastní počet dní, od kterého se štítek ukáže. Třeba Dokončeno po 2 dnech a Čeká na díl po 14. Počítá se od poslední změny stavu, jiné úpravy zakázky ho nenulují.", selector: sel("settings-dni-ve-stavu-dni"), icon: "settings" },
       { ...ns("orders", "orders_dni_ve_stavu"), title: "Hotovo", description: "V seznamu zakázek i v detailu uvidíte štítek „V tomto stavu N dní“. Po přepnutí zakázky do jiného stavu zmizí.", selector: sel("sidebar-nav-orders"), icon: "settings" },
     ],
   },
