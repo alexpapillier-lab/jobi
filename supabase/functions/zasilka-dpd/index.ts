@@ -303,7 +303,7 @@ async function zrusit(svc: Svc, uid: string, shipmentId: string, rucne = false) 
       // (dokumentace: „Do not retry“). Zrušit jde jen v MojeDPD nebo telefonicky;
       // aplikace pak nabídne ruční označení (rucne: true).
       throw new Chyba(
-        `DPD teď rušení svozů přes aplikaci neumožňuje. Zrušte svoz č. ${o.pickup_order_id} v MojeDPD nebo na +420 225 373 373 a pak ho v Jobi označte jako zrušený.`,
+        `DPD teď rušení svozů přes aplikaci neumožňuje. Zrušte svoz č. ${o.pickup_order_id} v MojeDPD nebo na +420 225 373 373 a pak ho v jobi označte jako zrušený.`,
         409,
         { code: "dpd_zruseni_nedostupne", pickupOrderId: o.pickup_order_id },
       );
@@ -312,7 +312,7 @@ async function zrusit(svc: Svc, uid: string, shipmentId: string, rucne = false) 
     }
   }
   const { data } = await svc.from("ticket_shipment_dpd")
-    .update({ status: "cancelled", cancelled_at: new Date().toISOString(), cancelled_by: uid, ...(varovani ? { status_text: varovani } : rucne && o.pickup_order_id ? { status_text: `Svoz č. ${o.pickup_order_id} zrušen mimo Jobi (MojeDPD / telefon).` } : {}) })
+    .update({ status: "cancelled", cancelled_at: new Date().toISOString(), cancelled_by: uid, ...(varovani ? { status_text: varovani } : rucne && o.pickup_order_id ? { status_text: `Svoz č. ${o.pickup_order_id} zrušen mimo jobi (MojeDPD / telefon).` } : {}) })
     .eq("id", o.id).select(SLOUPCE).single();
   await svc.from("ticket_shipments").update({ tracking_number: null }).eq("id", shipmentId);
   return json({ ok: true, objednavka: data, varovani });

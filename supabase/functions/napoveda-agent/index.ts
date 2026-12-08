@@ -1,7 +1,7 @@
 /**
  * Agent nápovědy v aplikaci.
  *
- * Odpovídá česky na dotazy „jak se v Jobi dělá X“ jen z ověřené veřejné
+ * Odpovídá česky na dotazy „jak se v jobi dělá X“ jen z ověřené veřejné
  * nápovědy a z katalogu průvodců. Obojí posílá klient: úseky článků, které
  * k dotazu našel v indexu appjobi.com/napoveda (`zdroje`, citují se [n]),
  * a průvodce, které má uživatel podle role a modulů k dispozici.

@@ -365,7 +365,7 @@ export function sestavExportProAi(v: VstupExportu): ExportProAi {
   const hodVydej = proHodiny(vydane);
 
   const jakCist = [
-    "Soubor vygenerovala aplikace Jobi (servisní systém) ze stránky Statistiky. Je anonymní: zákazníci jsou označeni jen pořadovým číslem (stejné číslo = stejný zákazník), bez jmen, kontaktů, sériových čísel a volných textů.",
+    "Soubor vygenerovala aplikace jobi (servisní systém) ze stránky Statistiky. Je anonymní: zákazníci jsou označeni jen pořadovým číslem (stejné číslo = stejný zákazník), bez jmen, kontaktů, sériových čísel a volných textů.",
     "Počet přijatých zakázek je podle data přijetí, příjem, náklady, slevy a zisk jen ze zakázek vydaných v období (podle data vydání). Rozpracované zakázky do příjmu nepatří, dokud se nevydají.",
     v.poznamkaKNakladum,
     "Marže podle oprav nezohledňuje slevu zakázky (nejde rozdělit mezi opravy), proto se její součet může lišit od celkového zisku.",

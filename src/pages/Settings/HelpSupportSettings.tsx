@@ -155,7 +155,7 @@ export function HelpSupportSettings({ activeServiceId, onSpustitPruvodce, muzeSp
       <Card>
         <SectionHeading size="sm">Nápověda</SectionHeading>
         <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", marginTop: "calc(-1 * var(--space-2))" }}>
-          Návody ke všem částem Jobi na appjobi.com – co to je, k čemu je to dobré a jak na to. Najdete je i přes hledání v panelu ? v levém menu.
+          Návody ke všem částem jobi na appjobi.com – co to je, k čemu je to dobré a jak na to. Najdete je i přes hledání v panelu ? v levém menu.
         </div>
         <div style={{ marginTop: 14, display: "flex", gap: 8, flexWrap: "wrap" }}>
           {KAPITOLY.map((k) => (

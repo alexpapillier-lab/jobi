@@ -89,7 +89,7 @@ export function ProvizeSdilene({ activeServiceId, onOpenTicket }: { activeServic
         <div style={{ fontSize: 22, fontWeight: 950, color: "var(--text)", display: "flex", alignItems: "center", gap: 10 }}>
           <CoinsIcon size={22} /> Provize
         </div>
-        <div style={{ ...popisek, marginTop: 4 }}>Sdílené majitelem aplikace, jen pro čtení. Zakázky spočítané v Jobi.</div>
+        <div style={{ ...popisek, marginTop: 4 }}>Sdílené majitelem aplikace, jen pro čtení. Zakázky spočítané v jobi.</div>
       </div>
 
       {chyba && <div style={{ padding: 16, borderRadius: 12, border: "1px solid rgba(239,68,68,0.3)", background: "rgba(239,68,68,0.08)", color: "var(--text)", fontSize: 13 }}>{chyba}</div>}

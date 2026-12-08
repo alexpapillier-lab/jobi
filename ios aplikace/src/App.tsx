@@ -170,7 +170,7 @@ export default function App() {
     () => [
       {
         page: "orders",
-        title: "Vítejte v Jobi",
+        title: "Vítejte v jobi",
         description:
           "Tento průvodce vás provede hlavními funkcemi aplikace. Můžete ho kdykoli přeskočit nebo znovu spustit v Nastavení → O aplikaci. Na každé stránce stiskněte ? pro nápovědu klávesových zkratek.",
         icon: "welcome",

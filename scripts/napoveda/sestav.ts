@@ -474,7 +474,7 @@ ${NENASLI}
   // Stará kotva shodná s kategorií (#prvni-kroky, #sklad) zůstane na úvodní stránce u kategorie – i to je správný cíl.
   soubory["web/napoveda.html"] = stranka(z.sablona, {
     titulek: "Nápověda jobi – návody k zakázkám, skladu a fakturám",
-    popis: "Návody k jobi: příjem zakázky, cenová nabídka a zákaznický portál, SMS, faktury, sklad, tým, pobočky, Jobi Web a API.",
+    popis: "Návody k jobi: příjem zakázky, cenová nabídka a zákaznický portál, SMS, faktury, sklad, tým, pobočky, jobi Web a API.",
     cesta: "/napoveda",
     ogTyp: "website",
     obsah: uvod,

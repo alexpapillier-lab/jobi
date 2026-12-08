@@ -4,7 +4,7 @@ import { formatujCastku, formatujDatum } from "./penize.ts";
 import { buildSpayd } from "./spayd.ts";
 
 /**
- * Faktura za předplatné Jobi jako HTML (pro PDF přes Cloudflare) a QR platba.
+ * Faktura za předplatné jobi jako HTML (pro PDF přes Cloudflare) a QR platba.
  * Používá edge funkce jobi-faktury; údaje jsou zmrazené v řádku jobi_faktury.
  */
 
@@ -35,9 +35,9 @@ export function nadpisFaktury(f: Pick<Faktura, "druh">): string {
 export function podnadpisFaktury(f: Pick<Faktura, "druh" | "opravuje_cislo">): string {
   switch (f.druh) {
     case "opravna": return `Oprava faktury ${f.opravuje_cislo ?? ""}`.trim();
-    case "jednorazova": return "Služby Jobi";
-    case "doplatek": return "Doplatek předplatného Jobi";
-    default: return "Předplatné aplikace Jobi";
+    case "jednorazova": return "Služby jobi";
+    case "doplatek": return "Doplatek předplatného jobi";
+    default: return "Předplatné aplikace jobi";
   }
 }
 

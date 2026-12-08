@@ -604,7 +604,7 @@ export function povoleneZmeny(stavNyni: string, p: PolozkaObjednavky): { hodnoty
   // prevedeno
   if (p.obnovit) return { hodnoty: {}, chyba: "objednávka už je zakázka – obnovit ji nejde" };
   if (p.stav && p.stav !== "dorazilo") {
-    return { hodnoty: {}, chyba: p.stav === "zrusena" ? "objednávka už je zakázka – zrušte ji v Jobi" : "objednávka už je zakázka, stav se řídí zakázkou" };
+    return { hodnoty: {}, chyba: p.stav === "zrusena" ? "objednávka už je zakázka – zrušte ji v jobi" : "objednávka už je zakázka, stav se řídí zakázkou" };
   }
   const hodnoty: Record<string, unknown> = {};
   for (const k of ["sledovaci_cisla", "poznamka", "data"]) if (k in p.hodnoty) hodnoty[k] = p.hodnoty[k];

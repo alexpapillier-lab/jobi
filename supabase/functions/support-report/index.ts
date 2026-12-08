@@ -96,7 +96,7 @@ serve(async (req) => {
     ];
 
     const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:14px;line-height:1.6;color:#111">
-<p style="margin:0 0 12px"><strong>Hlášení chyby z Jobi</strong></p>
+<p style="margin:0 0 12px"><strong>Hlášení chyby z jobi</strong></p>
 <div style="white-space:pre-wrap;padding:12px 14px;background:#f6f7fb;border-radius:8px">${esc(zprava)}</div>
 <table style="margin-top:16px;border-collapse:collapse;font-size:13px">
 ${radky.map(([k, v]) => `<tr><td style="padding:3px 12px 3px 0;color:#666">${esc(k)}</td><td style="padding:3px 0">${esc(v)}</td></tr>`).join("")}
