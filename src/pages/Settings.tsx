@@ -63,14 +63,7 @@ import { showToast } from "../components/Toast";
  * ošetření to byla neošetřená výjimka (E2E průzkumník, run 48057457676).
  */
 function kopirovat(text: string): void {
-  if (!navigator.clipboard?.writeText) {
-    showToast("Kopírování se nepovedlo", "error");
-    return;
-  }
-  navigator.clipboard.writeText(text).then(
-    () => showToast("Zkopírováno", "success"),
-    () => showToast("Kopírování se nepovedlo", "error"),
-  );
+  void zkopirovat(text).then((ok) => showToast(ok ? "Zkopírováno" : "Kopírování se nepovedlo", ok ? "success" : "error"));
 }
 import { getSessionId } from "../lib/errorLog";
 import { reportError } from "../lib/reportError";
@@ -85,6 +78,7 @@ import type { OborKlic } from "../../supabase/functions/_shared/obory";
 import { zkontrolujFiremniUdaje, type SekceFirmy } from "./Settings/povinnaPoleFirmy";
 import { ThemeLogo } from "../components/ThemeLogo";
 import { getVersion } from "@tauri-apps/api/app";
+import { zkopirovat } from "../lib/schranka";
 import { useAppUpdate } from "../context/AppUpdateContext";
 import { useAuth } from "../auth/AuthProvider";
 import { zrusitVsechnoPoradi } from "../lib/poradiZakazek";

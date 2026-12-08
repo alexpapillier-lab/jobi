@@ -4,6 +4,7 @@ import { showToast } from "../../components/Toast";
 import { POPIS_UDALOSTI, UDALOSTI, type Udalost } from "../../lib/objednavky";
 import { mergeServiceConfig, nactiServiceConfig } from "../../lib/serviceSettingsSync";
 import { nastaveniFormulare, type NastaveniFormulare } from "../../../supabase/functions/_shared/objednavky";
+import { zkopirovat } from "../../lib/schranka";
 
 const VEREJNE_API = "https://api.appjobi.com/v1";
 
@@ -188,7 +189,7 @@ export function ApiObjednavkyNastaveni({ activeServiceId, tokeny, slug, maApi = 
 
   const zkopiruj = async (text: string) => {
     try {
-      await navigator.clipboard.writeText(text);
+      if (!(await zkopirovat(text))) throw new Error("Zápis do schránky se nepovedl");
       showToast("Zkopírováno", "success");
     } catch {
       showToast("Kopírování se nepodařilo", "error");

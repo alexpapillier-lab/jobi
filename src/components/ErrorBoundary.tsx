@@ -1,4 +1,5 @@
 import { Component, ErrorInfo, ReactNode } from "react";
+import { zkopirovat } from "../lib/schranka";
 
 interface Props {
   children: ReactNode;
@@ -52,11 +53,8 @@ export class ErrorBoundary extends Component<Props, State> {
 
     const details = `Error: ${error.toString()}\n\nStack: ${error.stack || "N/A"}\n\nComponent Stack: ${errorInfo?.componentStack || "N/A"}`;
     
-    navigator.clipboard.writeText(details).then(() => {
-      alert("Detaily chyby byly zkopírovány do schránky");
-    }).catch((err) => {
-      console.error("[ErrorBoundary] Failed to copy to clipboard:", err);
-      alert("Nepodařilo se zkopírovat detaily do schránky");
+    void zkopirovat(details).then((ok) => {
+      alert(ok ? "Detaily chyby byly zkopírovány do schránky" : "Nepodařilo se zkopírovat detaily do schránky");
     });
   };
 

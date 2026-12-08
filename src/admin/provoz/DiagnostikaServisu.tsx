@@ -22,6 +22,7 @@ import { PLATFORMY, POPIS_ZAVAZNOSTI, seradSkupiny, TON_ZAVAZNOSTI, zobrazenySta
 import { sestavReport, type DiagnostikaData } from "./report";
 import { sanitizuj } from "./sanitizace";
 import { Cas, Dialog, Nenasazeno } from "./prvky";
+import { zkopirovat } from "../../lib/schranka";
 
 const MB = 1024 ** 2;
 
@@ -146,7 +147,7 @@ function NahledReportu({ data, chyby, zavri }: { data: DiagnostikaData; chyby: S
     <Dialog nazev="Diagnostický report" zavri={zavri} siroky pata={<>
       <span className="ow-dim" style={{ marginRight: "auto" }}>{zkopirovano === true ? "Zkopírováno do schránky." : zkopirovano === false ? "Schránka nedostupná – použijte Stáhnout." : "Nic se neodesílá – jen kopie nebo soubor."}</span>
       <button type="button" className="ow-btn" disabled={!text} onClick={() => text && stahni(`jobi-diagnostika-${data.servis.id.slice(0, 8)}.md`, text, "text/markdown;charset=utf-8")}>Stáhnout .md</button>
-      <button type="button" className="ow-btn" data-hlavni disabled={!text} onClick={() => { if (text) navigator.clipboard.writeText(text).then(() => setZkopirovano(true), () => setZkopirovano(false)); }}>Kopírovat</button>
+      <button type="button" className="ow-btn" data-hlavni disabled={!text} onClick={() => { if (text) void zkopirovat(text).then(setZkopirovano); }}>Kopírovat</button>
     </>}>
       <p className="ow-hlaska">Report je pro vývojářského AI agenta: technické údaje bez tokenů, klíčů, hesel, telefonů, e-mailů, obsahu zakázek a textů zpráv. Před kopírováním si ho prohlédněte.</p>
       <label className="ow-pole"><span>Popis potíže (nepovinné, také se vyčistí)</span>
