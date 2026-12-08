@@ -167,7 +167,6 @@ export function PrihlaseniZabezpeceniSection({ doporucit }: { doporucit: boolean
                   value={nazev}
                   onChange={(e) => setNazev(e.target.value)}
                   placeholder={zapnuto ? "např. Správce hesel" : "např. Můj iPhone"}
-                  title="Pojmenujte zařízení s ověřovací aplikací, ať ho v seznamu poznáte. Nejde o telefonní číslo."
                   aria-label="Název zařízení"
                   maxLength={40}
                   style={{ width: 160 }}
