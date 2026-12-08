@@ -54,4 +54,4 @@ OTA updaty: viz `docs/OTA_UPDATES.md`, `docs/OTA_SETUP_KROKY.md`.
 
 ## Licence
 
-Privátní projekt.
+Všechna práva vyhrazena (viz [LICENSE](LICENSE)). Repozitář je veřejný jen k nahlédnutí; kopírování, úpravy, šíření ani provoz kódu bez písemného svolení autora nejsou povoleny.
