@@ -9,7 +9,7 @@
 # jako produkce (stejné schéma, stejný objem, stejné podivnosti v datech),
 # ale NEOBSAHUJE skutečné zákazníky. Tenhle skript vezme poslední zálohu
 # produkce, staging vyprázdní, zálohu do něj nahraje a osobní údaje
-# zákazníků nahradí vymyšlenými. Postup a souvislosti: docs/STAGING.md.
+# zákazníků nahradí vymyšlenými. Postup a souvislosti: jobi-interni:docs/STAGING.md.
 #
 # NA PRODUKCI NESAHÁ. Zálohu čte ze souboru nebo z R2, zapisuje
 # jen do STAGING_DB_URL – a to až po kontrolách ve spolecne.sh (ref stagingu,
@@ -287,7 +287,7 @@ psql_staging -q -At -v ON_ERROR_STOP=1 -c "select ddl from jobi_staging.krizove 
 N_KRIZOVE=$(psql_staging -At -c "select count(*) from jobi_staging.krizove")
 info "  opsáno politik a triggerů: $N_KRIZOVE"
 if [ "$N_KRIZOVE" = "0" ] && ! je_lokalni_url "$STAGING_DB_URL"; then
-  varuj "Na stagingu nejsou žádné politiky Storage – po obnově nepůjde nahrávat fotky. Postup nápravy je v docs/STAGING.md (Politiky Storage)."
+  varuj "Na stagingu nejsou žádné politiky Storage – po obnově nepůjde nahrávat fotky. Postup nápravy je v jobi-interni:docs/STAGING.md (Politiky Storage)."
 fi
 
 # Od teď až do konce transakce s daty je staging „rozdělaný“.

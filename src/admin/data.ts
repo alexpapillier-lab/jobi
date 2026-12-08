@@ -40,7 +40,7 @@ async function funkce<T>(nazev: string, telo: Record<string, unknown>): Promise<
  * Kolik řádků smí seznam načíst, než to vzdá. Nejde o strop, za kterým by se
  * ukázal dolní odhad: když se zakázky do rozpočtu nevejdou, aktivita se
  * v seznamu neukáže vůbec („nedostupné“) a nastoupí serverová agregace
- * (docs/OWNER_2.md, kap. 5.2). Dnes má celá databáze ~5 000 zakázek.
+ * (jobi-interni:docs/OWNER_2.md, kap. 5.2). Dnes má celá databáze ~5 000 zakázek.
  */
 const ROZPOCET_ZAKAZEK = 20_000;
 const DNI_ZAKAZEK = 60;
@@ -145,7 +145,7 @@ export function useAdminData(zapnuto: boolean): AdminData & { obnov: () => Promi
   // Stabilní identita: Owner se překresluje při každé změně adresy (i při psaní
   // do hledání). Nový objekt při každém renderu by zneplatnil všechny useMemo
   // závislé na `data` (souhrny servisů, úkoly, CRM, analytika) a přepočítal je
-  // znovu – při 1 000 servisech ~40–60 ms na každý úhoz (docs/OWNER_2_VYKON.md).
+  // znovu – při 1 000 servisech ~40–60 ms na každý úhoz (jobi-interni:docs/OWNER_2_VYKON.md).
   return useMemo(() => ({ ...data, obnov }), [data, obnov]);
 }
 

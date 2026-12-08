@@ -1,5 +1,5 @@
 -- =====================================================================
--- Syntetická data pro měření výkonu Owner 2.0 (bod 34, docs/OWNER_2_VYKON.md)
+-- Syntetická data pro měření výkonu Owner 2.0 (bod 34, jobi-interni:docs/OWNER_2_VYKON.md)
 -- =====================================================================
 -- Pouští se JEN do zahozitelné databáze z scripts/owner-vykon/db.sh
 -- (vlastní cluster, port 55447). Nikdy ne do sdíleného Supabase ani produkce.

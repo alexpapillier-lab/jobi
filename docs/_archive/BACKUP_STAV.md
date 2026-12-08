@@ -27,7 +27,7 @@
 - **Tým a přístupy** – moderní dropdown pro výběr servisu, root owner se v seznamu členů nezobrazuje, Owner zobrazen jako „Vlastník“ bez tlačítek Změnit roli / Odebrat. Capabilities (dialog s popisy a skupinami), výchozí vše zapnuté pro nové členy.
 - **Capabilities v UI** – can_manage_documents: záložky „Kontaktní údaje“ a „Dokumenty“ v Nastavení jsou skryté pro membery bez této capability. can_print_export (tisk/export v Zakázkách), can_adjust_inventory_quantity (Sklad).
 - **JobiDocs** – integrace (status, push kontextu), jobidocs jako podadresář
-- **Dokumentace** – ROOT_OWNER_SETUP.md (včetně deploy service-manage, team-set-capabilities), TYM_A_PRISTUPY_OTAZKY.md, TODO_2026-02-16.md, TESTOVANI.md, TEST_VERSION_PLAN.md, INSTALL_TEST.md, MIGRATIONS_SAFETY.md, scripts/list-services.sql, atd.
+- **Dokumentace** – ROOT_OWNER_SETUP.md (včetně deploy service-manage, team-set-capabilities), TYM_A_PRISTUPY_OTAZKY.md, TODO_2026-02-16.md, TESTOVANI.md, TEST_VERSION_PLAN.md, INSTALL_TEST.md, jobi-interni:docs/MIGRATIONS_SAFETY.md, scripts/list-services.sql, atd.
 - **Skripty** – build-universal, build-test-release, build-jobi-and-jobidocs, run-built-apps
 
 ### Necommitnuté změny (stav k datu výše)

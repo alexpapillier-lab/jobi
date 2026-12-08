@@ -54,7 +54,7 @@ je_lokalni_url() {
 # nikdy na produkci. Lokální Postgres (127.0.0.1/localhost) je povolený jen
 # se STAGING_LOKALNI=1 – slouží ke zkoušce skriptů nanečisto.
 hlidej_staging() {
-  [ -n "${STAGING_DB_URL:-}" ] || chyba "Chybí STAGING_DB_URL (connection string stagingu). Vzor je v .env.staging.example, postup v docs/STAGING.md."
+  [ -n "${STAGING_DB_URL:-}" ] || chyba "Chybí STAGING_DB_URL (connection string stagingu). Vzor je v .env.staging.example, postup v jobi-interni:docs/STAGING.md."
   if je_lokalni_url "$STAGING_DB_URL"; then
     [ "${STAGING_LOKALNI:-0}" = "1" ] || chyba "STAGING_DB_URL míří na lokální Postgres. To je povolené jen pro zkoušku skriptu se STAGING_LOKALNI=1."
     STAGING_REF="${STAGING_REF:-lokalnizkouska}"

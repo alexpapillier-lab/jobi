@@ -1,7 +1,7 @@
 name: Nasazení edge funkcí na produkci
 
 # Čtvrtý krok postupu „migrace → staging → kouřová zkouška → produkce“
-# (docs/STAGING.md), jen pro edge funkce a bez terminálu – spouští se
+# (jobi-interni:docs/STAGING.md), jen pro edge funkce a bez terminálu – spouští se
 # tlačítkem Run workflow, třeba z iPadu. Migrace tudy nejdou: ty mají
 # `npm run db:migrate` a kontrolu `--dry-run` proti stagingu.
 #
@@ -12,7 +12,7 @@ name: Nasazení edge funkcí na produkci
 #
 # Schválení: job běží v GitHub Environment „produkce“ – po Run workflow čeká,
 # dokud majitel v GitHubu neklikne Review deployments → Approve. Jen z main.
-# Postup a rollback: docs/NASAZENI_A_ROLLBACK.md.
+# Postup a rollback: jobi-interni:docs/NASAZENI_A_ROLLBACK.md.
 #
 # Potřebné secrets (prostředí „produkce“, dočasně ještě repozitář):
 #   SUPABASE_ACCESS_TOKEN   osobní token (Dashboard → Account → Access Tokens)
@@ -64,7 +64,7 @@ jobs:
             exit 1
           fi
           if [ -z "$TOKEN" ]; then
-            echo "::error::Chybí secret SUPABASE_ACCESS_TOKEN. Postup je v docs/STAGING.md."
+            echo "::error::Chybí secret SUPABASE_ACCESS_TOKEN. Postup je v jobi-interni:docs/STAGING.md."
             exit 1
           fi
           if [ -z "$FUNKCE" ]; then

@@ -336,6 +336,6 @@ echo ""
 echo "Záloha se obnovila a obnovená databáze funguje."
 if [ -f "$ZALOHA/storage-soubory.csv" ]; then
   echo "Pozor: soubory ve Storage ($(grep -c . "$ZALOHA/storage-soubory.csv") kusů podle seznamu) v téhle záloze nejsou –"
-  echo "co se po havárii nevrátí samo, je v docs/OBNOVA_ZE_ZALOHY.md."
+  echo "co se po havárii nevrátí samo, je v jobi-interni:docs/OBNOVA_ZE_ZALOHY.md."
 fi
 exit 0

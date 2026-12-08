@@ -1,6 +1,6 @@
 /**
  * Obrazovky, které zatím používají původní panely Owner beze změny funkcí.
- * Každá má vlastní adresu; přepracování přijde po etapách (docs/OWNER_2.md).
+ * Každá má vlastní adresu; přepracování přijde po etapách (jobi-interni:docs/OWNER_2.md).
  */
 import type { ReactNode } from "react";
 import { EntitlementsPanel } from "../../pages/Settings/EntitlementsPanel";

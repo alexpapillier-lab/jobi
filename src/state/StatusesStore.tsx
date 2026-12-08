@@ -62,7 +62,7 @@ export function StatusesProvider({ children, activeServiceId }: { children: Reac
      * seznamu servisů se případně opraví (App.tsx). Odpověď pro ten starý
      * servis pak dobíhá až po přepnutí – bez zrušení by přepsala stavy
      * správného servisu prázdným seznamem nebo chybou (500 z 7. 12. 2026,
-     * docs/NASAZENI_A_ROLLBACK.md).
+     * jobi-interni:docs/NASAZENI_A_ROLLBACK.md).
      */
     let zruseno = false;
     const nastavStatuses = (v: StatusMeta[]) => { if (!zruseno) setStatuses(v); };

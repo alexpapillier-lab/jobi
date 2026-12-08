@@ -180,7 +180,7 @@ V produkčním testovacím servisu jezdí i **syntetický hlídač** (`scripts/h
 úloha `jobi-uklid-hlidace` je odtud po dvou dnech maže. Kdyby test počítal
 zakázky v seznamu, musí s ním počítat – živá zakázka hlídače v seznamu
 existuje jen pár sekund, ale právě v tu chvíli může běžet i test.
-Podrobnosti: `docs/HLIDAC_PROVOZU.md`.
+Podrobnosti: `jobi-interni:docs/HLIDAC_PROVOZU.md`.
 
 ## Na co si dát pozor
 

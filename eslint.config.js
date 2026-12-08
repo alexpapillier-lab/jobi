@@ -4,8 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 
 export default tseslint.config(
-  // RECOVER je záchranný výpis po obnově disku (torza souborů), ne zdrojový kód.
-  { ignores: ['dist', 'node_modules', 'src-tauri', 'RECOVER'] },
+  { ignores: ['dist', 'node_modules', 'src-tauri'] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ['**/*.{ts,tsx}'],
