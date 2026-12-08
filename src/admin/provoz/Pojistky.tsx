@@ -248,7 +248,7 @@ function DialogHlidani({ max, zavri, poUlozeni }: { max: number | null; zavri: (
   );
 }
 
-// ── Limity příjemců (migrace 20261229110000, nálezy V2, S2, S7) ─────────────
+// ── Limity příjemců (migrace 20261229140000, nálezy V2, S2, S7) ─────────────
 
 type PredvolbyServisu = { service_id: string; nazev: string | null; predvolby: string[]; duvod: string | null; zmeneno_at: string };
 type DataLimitu = {
@@ -269,7 +269,7 @@ function LimityPrijemcuCast({ data, nazvy, ted }: { data: AdminData; nazvy: Map<
         <button type="button" className="ow-btn" data-maly onClick={() => setPredvolby(true)} disabled={!d.data}>Předvolby servisu</button>
       </div>
       <div className="ow-box">
-        {d.nenasazeno ? <p className="ow-hlaska" data-ton="pozor">Migrace 20261229110000 zatím není na serveru – limity příjemců neplatí.</p>
+        {d.nenasazeno ? <p className="ow-hlaska" data-ton="pozor">Migrace 20261229140000 zatím není na serveru – limity příjemců neplatí.</p>
           : d.chyba ? <p className="ow-hlaska" data-ton="problem">{d.chyba}</p>
           : !d.data ? <Skelet sirka={240} />
           : <>

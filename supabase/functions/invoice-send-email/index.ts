@@ -174,7 +174,7 @@ serve(async (req) => {
       }
     }
 
-    /* Příjemce a denní limit (migrace 20261229110000). Odeslání se tím
+    /* Příjemce a denní limit (migrace 20261229140000). Odeslání se tím
        rovnou započítá – i když pak selže Resend, je to bezpečná strana. */
     const { data: povoleni, error: chybaPovoleni } = await svc.rpc("faktura_email_povol", {
       p_service_id: service_id,

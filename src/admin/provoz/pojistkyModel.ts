@@ -42,7 +42,7 @@ export function zmenyStropu(puvodni: Record<KlicStropu, number | null>, hodnoty:
   return zmeny;
 }
 
-// ── Limity příjemců (migrace 20261229110000) ───────────────────────────────
+// ── Limity příjemců (migrace 20261229140000) ───────────────────────────────
 
 export type KlicLimitu = "faktura_den" | "faktura_den_zkusebni" | "faktura_jina_adresa_den" | "rezervace_potvrzeni_den" | "rezervace_na_adresu_den";
 export type LimityPrijemcu = Record<KlicLimitu, number> & { sms_predvolby: string[]; zmeneno_at: string };

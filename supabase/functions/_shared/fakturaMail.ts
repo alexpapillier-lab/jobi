@@ -40,7 +40,7 @@ export function textFaktury(druh: DruhDokladu, cislo: unknown, dodavatel: unknow
   return `Dobrý den,\n\nv příloze zasíláme ${AKUZATIV[druh]} č. ${c}.\n\nS pozdravem${d ? `\n${d}` : ""}`;
 }
 
-/** Odpověď faktura_email_povol (migrace 20261229110000) → HTTP status a hláška pro obsluhu. */
+/** Odpověď faktura_email_povol (migrace 20261229140000) → HTTP status a hláška pro obsluhu. */
 export function odmitnutiFaktury(r: unknown): { status: number; error: string; code: string } | null {
   const o = (r ?? {}) as Record<string, unknown>;
   if (o.ok === true) return null;

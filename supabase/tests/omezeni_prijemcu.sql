@@ -1,4 +1,4 @@
--- Omezení příjemců (migrace 20261229110000_omezeni_prijemcu.sql).
+-- Omezení příjemců (migrace 20261229140000_omezeni_prijemcu.sql).
 --
 -- Hlídá: faktura jde jen na adresu zákazníka z dokladu / karty / zakázky,
 -- jiná adresa jen výslovně a s vlastním limitem, denní limit servisu (nižší

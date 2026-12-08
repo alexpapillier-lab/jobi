@@ -1,6 +1,6 @@
 /**
  * Omezení příjemců (bezpečnostní audit 8. 12. 2026, nálezy V2, S2, S7;
- * migrace 20261229110000). SQL část hlídá supabase/tests/omezeni_prijemcu.sql.
+ * migrace 20261229140000). SQL část hlídá supabase/tests/omezeni_prijemcu.sql.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
