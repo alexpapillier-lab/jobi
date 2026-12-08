@@ -23,8 +23,11 @@ function prijemci(obsah: string | null) {
     soubor = join(adresar, `p-${Math.random().toString(36).slice(2)}.txt`);
     writeFileSync(soubor, obsah);
   }
-  const r = spawnSync("bash", [skript, "prijemci", soubor], { encoding: "utf8" });
-  return { kod: r.status, vystup: r.stdout.trim(), chyba: r.stderr };
+  // Bez GITHUB_ACTIONS: v CI by chyba() psala ::error:: na stdout místo stderr.
+  const env = { ...process.env };
+  delete env.GITHUB_ACTIONS;
+  const r = spawnSync("bash", [skript, "prijemci", soubor], { encoding: "utf8", env });
+  return { kod: r.status, vystup: r.stdout.trim(), chyba: r.stderr + r.stdout };
 }
 
 describe("zaloha-db-r2.sh prijemci", () => {
