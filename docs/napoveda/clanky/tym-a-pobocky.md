@@ -6,7 +6,7 @@ shrnuti: Pozvání kolegů, role a práva, přístup k pobočkám a tarify podle
 obrazovky: [settings:service_team, settings:service_branches]
 pruvodci: [nastaveni-tym, nastaveni-pobocky]
 klicova_slova: [kolega, zaměstnanec, technik, role, oprávnění, pozvánka, pobočka]
-overeno: 2026-12-09
+overeno: 2026-12-10
 ---
 
 Technikovi, který má pracovat jen s některými pobočkami, vyberete v **{{nastaveni:service_team}}** pobočky, ke kterým má přístup: zakázky, reklamace a faktury ostatních poboček neuvidí. Správce a majitel vidí vždy všechno. Hlídá to databáze, ne jen aplikace.
@@ -17,7 +17,10 @@ Kolegy pozvete v **{{nastaveni:service_team}}** tlačítkem **Pozvat člena**: z
 Pozvánka platí 14 dní a jen pro adresu, na kterou šla – kdo se přihlásí jiným e-mailem, pozvánku nepřijme. Dokud čeká, zabírá místo v tarifu. V seznamu **Čekající pozvánky** uvidíte, jestli e-mail odešel a kdy pozvánka vyprší. **Poslat znovu** pošle e-mail ještě jednou a prodlouží platnost o 14 dní (odkaz zůstává stejný, propadlé pozvánce se vytvoří nový). **Kopírovat odkaz** se hodí, když e-mail nedorazil – odkaz pošlete třeba zprávou. **Zrušit** odkaz zneplatní a uvolní místo. Když kolega pozvánku přijme, přijde vám e-mail. Automaticky jobi nic nepřipomíná.
 
 
-Role jsou tři. **Owner** může všechno včetně smazání servisu. **Administrátor** spravuje tým, nastavení a ceník oprav. **Člen** dělá zakázky; co přesně smí, se zapíná po jednotlivých právech: úpravy zakázek, změna stavu, mazání a archiv zakázek, úpravy zákazníků, stavy zakázek v nastavení, dokumenty a šablony, tisk a export, stránka Zařízení, úpravy skladu a množství na skladu, nastavení servisu, statistiky a pokladna.
+Na stránce **{{nastaveni:service_team}}** nahoře vidíte přehled týmu: kolik je členů, kdo je právě online, kolik zakázek tým za zvolené období přijal a dokončil a kolik pozvánek čeká. U každého člena je za posledních 7 dní, 30 dní nebo tento měsíc vidět, kolik zakázek přijal (založil), kolik dokončil (naposledy přepnul do hotového stavu, storno se nepočítá), kolik hodin si naměřil stopkami a kdy naposledy něco v zakázkách změnil. Jsou to stejná čísla jako ve Statistikách v části Technici a vidí je jen vlastník a administrátoři. Tlačítko **Oprávnění** ukazuje, kolik práv má člen zapnutých; změnu role a odebrání z týmu najdete v nabídce **⋯** u člena.
+
+
+Role jsou tři. **Vlastník** (owner) může všechno včetně smazání servisu. **Administrátor** spravuje tým, nastavení a ceník oprav. **Člen** dělá zakázky; co přesně smí, se zapíná po jednotlivých právech: úpravy zakázek, změna stavu, mazání a archiv zakázek, úpravy zákazníků, stavy zakázek v nastavení, dokumenty a šablony, tisk a export, stránka Zařízení, úpravy skladu a množství na skladu, nastavení servisu, statistiky a pokladna.
 
 
 {{dostupnost:uzivatele}} Přístup můžete dát i brigádníkovi jen na příjem zakázek.
