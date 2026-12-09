@@ -78,7 +78,7 @@ function clenTymu(page: Page) {
   return page.locator(`:text-is("${TECHNIK.prezdivka}"):visible`).first();
 }
 
-/** Nastavení → Lidé a přístupy → Tým a oprávnění. */
+/** Nastavení → Tým → Tým a oprávnění. */
 async function otevriTym(page: Page): Promise<void> {
   // Sekce pro správce se odemyká až po načtení role – přímý skok událostí
   // proto občas skončí na Údajích firmy. Klik v nabídce počká, až tam je.

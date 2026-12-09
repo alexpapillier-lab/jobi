@@ -56,7 +56,7 @@ function ulozKoncept(k: KonceptReklamace | null) {
 type Vstup = {
   activeServiceId: string | null;
   serviceName: string | null;
-  /** Nastavení → Zakázky → Povinná pole: telefon zákazníka. */
+  /** Nastavení → Průběh zakázky → Povinná pole a souhlasy: telefon zákazníka. */
   customerPhoneRequired: boolean;
   /** Výchozí stav nové reklamace (Přijato). */
   statusKey: string;

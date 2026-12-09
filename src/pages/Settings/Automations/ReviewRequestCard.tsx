@@ -26,17 +26,7 @@ import {
 } from "../../../lib/recenze";
 import { TemplateArea } from "./RuleEditor";
 
-const selectStyle: React.CSSProperties = {
-  width: "100%",
-  padding: "10px var(--space-3)",
-  borderRadius: "var(--radius-sm)",
-  border: "1px solid var(--border)",
-  background: "var(--panel)",
-  color: "var(--text)",
-  fontFamily: "inherit",
-  fontSize: "var(--text-base)",
-  minWidth: 0,
-};
+const selectStyle: React.CSSProperties = { width: "100%" };
 
 const checkboxLabelStyle: React.CSSProperties = {
   display: "flex",
@@ -61,7 +51,7 @@ function Field({ label, children, hint }: { label: ReactNode; children: ReactNod
 }
 
 /**
- * Nastavení → Komunikace → Automatizace → Žádost o recenzi.
+ * Nastavení → Komunikace se zákazníkem → Automatizace → Žádost o recenzi.
  *
  * Jedno pravidlo na servis (spouštěč `ticket_issued`, akce `review_request`).
  * Obecný editor ho neukazuje – má zpoždění, denní okno a limit na zákazníka,
@@ -171,7 +161,7 @@ export function ReviewRequestCard({
           <Field label="Kdy po vydání" hint="Výchozí je 1 den. Když vyjde mimo denní okno, pošle se na jeho začátku.">
             <div style={{ display: "flex", gap: "var(--space-2)", minWidth: 0 }}>
               <Input type="number" min={0} step={1} inputMode="numeric" value={draft.delayValue} onChange={(e) => set("delayValue", e.target.value)} style={{ flex: "1 1 80px", minWidth: 0 }} />
-              <select value={draft.delayUnit} onChange={(e) => set("delayUnit", e.target.value as JednotkaZpozdeni)} style={{ ...selectStyle, width: "auto", flex: "0 0 auto" }}>
+              <select className="ui-input" value={draft.delayUnit} onChange={(e) => set("delayUnit", e.target.value as JednotkaZpozdeni)} style={{ ...selectStyle, width: "auto", flex: "0 0 auto" }}>
                 <option value="hours">hodin</option>
                 <option value="days">dní</option>
               </select>
@@ -179,11 +169,11 @@ export function ReviewRequestCard({
           </Field>
           <Field label="Posílat jen mezi" hint={`Místní čas (${mistniCasovaZona()}).`}>
             <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
-              <select aria-label="Od hodiny" value={draft.fromHour} onChange={(e) => set("fromHour", Number(e.target.value))} style={selectStyle}>
+              <select className="ui-input" aria-label="Od hodiny" value={draft.fromHour} onChange={(e) => set("fromHour", Number(e.target.value))} style={selectStyle}>
                 {HODINY.slice(0, 24).map((h) => <option key={h} value={h}>{h}:00</option>)}
               </select>
               <span style={{ color: "var(--muted)" }}>–</span>
-              <select aria-label="Do hodiny" value={draft.toHour} onChange={(e) => set("toHour", Number(e.target.value))} style={selectStyle}>
+              <select className="ui-input" aria-label="Do hodiny" value={draft.toHour} onChange={(e) => set("toHour", Number(e.target.value))} style={selectStyle}>
                 {HODINY.slice(1).map((h) => <option key={h} value={h}>{h}:00</option>)}
               </select>
             </div>

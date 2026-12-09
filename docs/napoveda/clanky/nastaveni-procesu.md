@@ -6,10 +6,10 @@ shrnuti: Povinná pole, sekce detailu, technik, slevy, hodinová práce, kontrol
 obrazovky: [settings:orders_required_fields, settings:orders_detail, settings:orders_slevy, settings:orders_prace, settings:orders_kontrola, settings:orders_nahradni, settings:orders_reklamace, settings:orders_device_options, settings:orders_handoff_options, settings:orders_deleted]
 pruvodci: [nastaveni-povinna-pole, nastaveni-detail, nastaveni-slevy, nastaveni-prace, nastaveni-kontrola, nastaveni-nahradni, nastaveni-reklamace, nastaveni-statusy]
 klicova_slova: [nastavení zakázek, historie zápůjček, kdo půjčil, povinné pole, technik, sleva, hodinová sazba, stopky, kontrolní seznam, zápůjčka, náhradní telefon, vrácení zápůjčky, záruka, koš, obnovit zakázku]
-overeno: 2026-12-08
+overeno: 2026-12-09
 ---
 
-Jobi funguje hned po založení, ale každý servis pracuje trochu jinak. Všechno níže najdete v Nastavení v části **Zakázky** a ke každé položce je v aplikaci průvodce „Ukázat, jak“.
+Jobi funguje hned po založení, ale každý servis pracuje trochu jinak. Většinu věcí níže najdete v Nastavení v části **Průběh zakázky**, ceny (slevy, hodinová práce) v části **Ceny** a náhradní zařízení v **Doplňkových službách**. Ke každé položce je v aplikaci průvodce „Ukázat, jak“. Co máte nastavené a co ještě chybí, ukáže první stránka Nastavení **Začínáme**.
 
 ## Povinná pole
 
@@ -57,4 +57,4 @@ Stavy a automatické zprávy zákazníkům popisuje článek [Stavy zakázek a a
 
 ## Smazaná zakázka
 
-Smazaná zakázka nezmizí hned. Najdete ji v **{{nastaveni:orders_deleted}}** a odtud ji obnovíte. Smazat a obnovit zakázku může jen ten, kdo k tomu má oprávnění.
+Smazaná zakázka nezmizí hned. Najdete ji v **{{nastaveni:orders_deleted}}** (Nastavení, část Pokročilé) a odtud ji obnovíte. Smazat a obnovit zakázku může jen ten, kdo k tomu má oprávnění.

@@ -12,7 +12,7 @@ test.describe.configure({ mode: "serial" });
 const zakaznik = testovaciJmeno("Koš");
 let kod = "";
 
-/** Nastavení → Zakázky → Koš smazaných zakázek. */
+/** Nastavení → Pokročilé → Koš smazaných zakázek. */
 async function otevriKos(page: import("@playwright/test").Page) {
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "settings" } })));
   const hledani = page.getByPlaceholder("Hledat v nastavení…");

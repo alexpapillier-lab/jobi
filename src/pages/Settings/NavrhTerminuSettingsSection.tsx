@@ -6,7 +6,7 @@ import { showToast } from "../../components/Toast";
 import { KLIC_NAVRH_TERMINU, nastaveniNavrhuZConfigu } from "../../lib/navrhTerminu";
 
 /**
- * Nastavení → Zakázky → Návrh termínu (service_settings.config.navrh_terminu).
+ * Nastavení → Průběh zakázky → Návrh termínu (service_settings.config.navrh_terminu).
  *
  * Při příjmu se pod termínem dokončení ukáže „Obvykle hotovo do…“ podle
  * podobných zakázek (src/lib/navrhTerminu.ts). Výchozí = zapnuto; ukládá se

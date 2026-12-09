@@ -60,7 +60,7 @@ type Props = {
   statusActionsMap: Record<string, string[]>;
   setTicketStatus: (ticketId: string, next: string) => Promise<void>;
   setClaimStatus: (claimId: string, next: string) => Promise<void>;
-  /** Nastavení → Zakázky → Dlouho ve stavu: štítek „V tomto stavu N dní“ vedle stavu. */
+  /** Nastavení → Průběh zakázky → Dlouho ve stavu: štítek „V tomto stavu N dní“ vedle stavu. */
   nastaveniDniVeStavu?: NastaveniDniVeStavu;
   ticketViewers: TicketViewer[];
   /** Kdo další má tenhle detail otevřený / upravuje (useEditaceZakazky). */

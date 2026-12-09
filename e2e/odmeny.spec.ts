@@ -2,14 +2,14 @@ import { test, expect, type Page, type Request } from "@playwright/test";
 import { prihlasSe, testovaciJmeno, vidZakazku, zalozZakazku, zavriDetail } from "./pomocnici";
 
 /**
- * Odměny týmu: pravidlo v Nastavení → Lidé a přístupy → Odměny za opravy,
+ * Odměny týmu: pravidlo v Nastavení → Tým → Odměny za opravy,
  * přepínač „Zobrazit Odměny v navigaci“ a stránka Odměny se zaměstnancem
  * měsíce. Pravidla jsou v service_settings celého servisu a přepočítávají
  * odměny za dřívější měsíce, proto si test po sobě pravidlo smaže
  * a přepínač vrátí, jak byl – i když spadne v půlce.
  */
 
-/** Nastavení → Lidé a přístupy → Odměny za opravy (přes hledání, viz nastaveni.spec.ts). */
+/** Nastavení → Tým → Odměny za opravy (přes hledání, viz nastaveni.spec.ts). */
 async function otevriOdmenyVNastaveni(page: Page) {
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "settings" } })));
   const hledani = page.getByPlaceholder("Hledat v nastavení…");

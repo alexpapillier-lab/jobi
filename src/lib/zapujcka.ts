@@ -81,7 +81,7 @@ export function rozdelZapujcky(radky: ZapujckaZarizeni[]): { aktualni: ZapujckaZ
   return { aktualni: historie.find((r) => !r.zapujcka.vraceno) ?? null, historie };
 }
 
-/** Náhradní zařízení, která servis půjčuje (Nastavení → Zakázky → Náhradní zařízení). */
+/** Náhradní zařízení, která servis půjčuje (Nastavení → Doplňkové služby → Náhradní zařízení). */
 export type NahradniZarizeni = {
   id: string;
   nazev: string;

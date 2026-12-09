@@ -282,7 +282,7 @@ test("nový servis má hned použitelné stavy zakázek a čísla podle své zkr
    * zkratka pro servis, o kterém se nic neví.
    */
   await otevriNastaveni(page, "zkratka", "Údaje firmy");
-  const poleZkratka = page.getByPlaceholder("Zkratka").first();
+  const poleZkratka = page.getByLabel("Zkratka", { exact: true }).first();
   await expect(poleZkratka).toBeVisible({ timeout: 30_000 });
   await expect
     .poll(() => poleZkratka.inputValue(), { timeout: 30_000, message: "Nový servis nemá zkratku." })

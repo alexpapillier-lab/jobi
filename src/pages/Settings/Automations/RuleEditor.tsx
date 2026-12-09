@@ -30,17 +30,7 @@ import {
   type RuleDraft,
 } from "./helpers";
 
-const selectStyle: React.CSSProperties = {
-  width: "100%",
-  padding: "10px var(--space-3)",
-  borderRadius: "var(--radius-sm)",
-  border: "1px solid var(--border)",
-  background: "var(--panel)",
-  color: "var(--text)",
-  fontFamily: "inherit",
-  fontSize: "var(--text-base)",
-  minWidth: 0,
-};
+const selectStyle: React.CSSProperties = { width: "100%" };
 
 const textareaStyle: React.CSSProperties = {
   ...selectStyle,
@@ -71,7 +61,7 @@ function Field({ label, children, hint }: { label: ReactNode; children: ReactNod
 
 function StatusSelect({ value, onChange, statuses }: { value: string; onChange: (v: string) => void; statuses: StatusMeta[] }) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} style={selectStyle}>
+    <select className="ui-input" value={value} onChange={(e) => onChange(e.target.value)} style={selectStyle}>
       {!value && <option value="">– vyberte stav –</option>}
       {value && !statuses.some((s) => s.key === value) && <option value={value}>(neznámý stav: {value})</option>}
       {statuses.map((s) => (
@@ -87,7 +77,7 @@ function HoursInput({
   return (
     <div style={{ display: "flex", gap: "var(--space-2)", minWidth: 0 }}>
       <Input type="number" min={1} step={1} inputMode="numeric" value={value} placeholder={placeholder} onChange={(e) => onValue(e.target.value)} style={{ flex: "1 1 80px", minWidth: 0 }} />
-      <select value={unit} onChange={(e) => onUnit(e.target.value as HourUnit)} style={{ ...selectStyle, width: "auto", flex: "0 0 auto" }}>
+      <select className="ui-input" value={unit} onChange={(e) => onUnit(e.target.value as HourUnit)} style={{ ...selectStyle, width: "auto", flex: "0 0 auto" }}>
         <option value="hours">hodin</option>
         <option value="days">dní</option>
       </select>
@@ -139,7 +129,7 @@ export function TemplateArea({
   const prvni = rozborSms(previewText ?? substituteTemplate(value, samples), podpis, true);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
-      <textarea ref={ref} value={value} rows={rows} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} style={textareaStyle} />
+      <textarea ref={ref} value={value} rows={rows} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className="ui-input ui-textarea" style={textareaStyle} />
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
         {variables.map((v) => (
           <button
@@ -307,7 +297,7 @@ export function RuleEditor({
           {!rucni && (<>
           <section style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
             <div style={{ fontWeight: 800, fontSize: "var(--text-base)", color: "var(--text)" }}>Kdy</div>
-            <select value={draft.triggerType} onChange={(e) => set("triggerType", e.target.value as TriggerType)} style={selectStyle}>
+            <select className="ui-input" value={draft.triggerType} onChange={(e) => set("triggerType", e.target.value as TriggerType)} style={selectStyle}>
               {(Object.keys(TRIGGER_LABELS) as TriggerType[]).filter((k) => !SPECIAL_TRIGGERS.has(k) || k === draft.triggerType).map((k) => (
                 <option key={k} value={k}>{TRIGGER_LABELS[k]}</option>
               ))}
@@ -332,7 +322,7 @@ export function RuleEditor({
             )}
             {draft.triggerType === "event" && (
               <Field label="Událost">
-                <select value={draft.event} onChange={(e) => set("event", e.target.value as AutomationEvent)} style={selectStyle}>
+                <select className="ui-input" value={draft.event} onChange={(e) => set("event", e.target.value as AutomationEvent)} style={selectStyle}>
                   {(Object.keys(EVENT_LABELS) as AutomationEvent[]).map((k) => (
                     <option key={k} value={k}>{EVENT_LABELS[k]}</option>
                   ))}
@@ -344,7 +334,7 @@ export function RuleEditor({
           {/* CO */}
           <section style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
             <div style={{ fontWeight: 800, fontSize: "var(--text-base)", color: "var(--text)" }}>Co</div>
-            <select value={draft.actionType} onChange={(e) => set("actionType", e.target.value as ActionType)} style={selectStyle}>
+            <select className="ui-input" value={draft.actionType} onChange={(e) => set("actionType", e.target.value as ActionType)} style={selectStyle}>
               {(Object.keys(ACTION_LABELS) as ActionType[]).map((k) => (
                 <option key={k} value={k}>{ACTION_LABELS[k]}</option>
               ))}
@@ -352,7 +342,7 @@ export function RuleEditor({
             {draft.actionType === "sms" && (
               <>
                 <Field label="Druh SMS">
-                  <select value={draft.smsUcel} onChange={(e) => set("smsUcel", e.target.value as "servisni" | "marketing")} style={selectStyle}>
+                  <select className="ui-input" value={draft.smsUcel} onChange={(e) => set("smsUcel", e.target.value as "servisni" | "marketing")} style={selectStyle}>
                     <option value="servisni">Servisní oznámení k zakázce (posílá se, dokud zákazník neodvolá)</option>
                     <option value="marketing">Marketing / nabídka (jen zákazníkům se souhlasem)</option>
                   </select>

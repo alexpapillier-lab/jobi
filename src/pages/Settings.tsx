@@ -1,8 +1,8 @@
 import { useMemo, useState, useEffect, useRef, useCallback, type ChangeEvent, type ReactNode } from "react";
 import { prijmiPozvanku } from "../lib/pozvanky";
 import { SouhlasyPriPrijmuSection } from "./Settings/SouhlasyPriPrijmuSection";
-import { Button, Segmented, Input, MenuItem, SettingRow, SettingRows, UnsavedBar, useSavedHint } from "../components/ui";
-import { SearchIcon, CheckIcon, ChevronDownIcon } from "../components/icons";
+import { Field, Advanced, InputWithUnit, Button, Segmented, Input, SettingRow, SettingRows, UnsavedBar, useSavedHint } from "../components/ui";
+import { CheckIcon, ChevronDownIcon } from "../components/icons";
 import { UnsavedGuardProvider, type UnsavedHandle } from "./Settings/hooks/useUnsavedGuard";
 import { UnsavedChangesDialog } from "./Settings/components/UnsavedChangesDialog";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -79,7 +79,7 @@ import { subscribeServiceConfig, mergeServiceConfig, type ServiceConfig } from "
 import { zalozServis } from "../lib/servisy";
 import { VyberOboru } from "../components/VyberOboru";
 import type { OborKlic } from "../../supabase/functions/_shared/obory";
-import { zkontrolujFiremniUdaje, type SekceFirmy } from "./Settings/povinnaPoleFirmy";
+import { zkontrolujFiremniUdaje, POLE_SEKCE, type SekceFirmy } from "./Settings/povinnaPoleFirmy";
 import { ThemeLogo } from "../components/ThemeLogo";
 import { getVersion } from "@tauri-apps/api/app";
 import { zkopirovat } from "../lib/schranka";
@@ -88,56 +88,32 @@ import { useAuth } from "../auth/AuthProvider";
 import { zrusitVsechnoPoradi } from "../lib/poradiZakazek";
 
 
+import {
+  viditelneSkupiny, smiVidet, kategoriePodsekce, isSubsection, strankaDef,
+  type SettingsCategory, type SettingsSubsection, type SkupinaDef, type StrankaDef, type Viditelnost,
+} from "./Settings/strukturaNastaveni";
+import { SettingsPageHeader } from "./Settings/components/SettingsPageHeader";
+import { ZacinameSection } from "./Settings/ZacinameSection";
+import { useStavNastaveni } from "./Settings/hooks/useStavNastaveni";
+import { SettingsNav } from "./Settings/components/SettingsNav";
+import "./Settings/nastaveni.css";
+
 /**
- * Skupiny navigace. Klíče podsekcí (service_*, orders_*, appearance_*, about_*)
- * se schválně NEMĚNÍ, i když už neodpovídají skupinám – vedou na ně hluboké
- * odkazy z App.tsx (průvodce, toast aktualizace) a data-tour kotvy.
+ * Struktura (skupiny, stránky, popisy, klíčová slova) je v
+ * Settings/strukturaNastaveni.ts. Klíče podsekcí se schválně NEMĚNÍ –
+ * vedou na ně hluboké odkazy z App.tsx, průvodců a data-tour kotvy.
  */
-export type SettingsCategory = "company" | "orders" | "documents" | "communication" | "people" | "app" | "profile";
-export type SettingsSubsection = 
-  | "service_basic" | "service_contact" | "service_billing" | "service_subscription" | "service_branches" | "service_firmy" | "service_pokladna" | "service_migrace" | "service_gdpr" | "service_sms" | "service_team" | "service_odmeny" | "service_owner" | "service_api"
-  | "communication_automations" | "communication_chat" | "communication_report" | "communication_kontakty"
-  | "documents_sablony"
-  | "orders_statuses" | "orders_filters" | "orders_required_fields" | "orders_tisk_dokumentu" | "orders_reklamace" | "orders_deleted" | "orders_device_options" | "orders_typy_zarizeni" | "orders_obory" | "orders_pripominky" | "orders_handoff_options" | "orders_prace" | "orders_kontrola" | "orders_nahradni" | "orders_rezervace" | "orders_slevy" | "orders_detail" | "orders_zasilky" | "orders_dni_ve_stavu" | "orders_navrh_terminu"
-  | "appearance_theme" | "appearance_ui" | "appearance_shortcuts" | "appearance_modules"
-  | "profile_me"
-  | "about_app" | "about_updates" | "about_help";
+export type { SettingsCategory, SettingsSubsection };
 
 type SettingsSection = {
   category: SettingsCategory;
   subsection: SettingsSubsection;
 };
 
-/** Do které skupiny podsekce patří – ať hluboký odkaz nemusí znát skupinu. */
-const SUBSECTION_CATEGORY: Record<SettingsSubsection, SettingsCategory> = {
-  service_basic: "company", service_contact: "company", service_billing: "company", service_subscription: "company", service_branches: "company", service_firmy: "company", service_pokladna: "company", service_migrace: "company", service_gdpr: "company", service_owner: "company",
-  orders_statuses: "orders", orders_required_fields: "orders", orders_device_options: "orders", orders_typy_zarizeni: "orders", orders_obory: "orders", orders_pripominky: "orders", orders_handoff_options: "orders",
-  orders_reklamace: "orders", orders_filters: "orders", orders_deleted: "orders", orders_prace: "orders", orders_kontrola: "orders", orders_nahradni: "orders", orders_rezervace: "orders",
-  orders_slevy: "orders", orders_detail: "orders", orders_zasilky: "orders", orders_dni_ve_stavu: "orders", orders_navrh_terminu: "orders",
-  orders_tisk_dokumentu: "documents", documents_sablony: "documents",
-  service_sms: "communication", communication_kontakty: "communication", communication_automations: "communication", communication_chat: "communication", communication_report: "communication",
-  service_team: "people", service_odmeny: "people", service_api: "people",
-  appearance_ui: "app", appearance_theme: "app", appearance_shortcuts: "app", appearance_modules: "app", about_updates: "app", about_app: "app", about_help: "app",
-  profile_me: "profile",
-};
-
 function sectionFor(subsection: SettingsSubsection): SettingsSection {
-  return { category: SUBSECTION_CATEGORY[subsection], subsection };
+  return { category: kategoriePodsekce(subsection), subsection };
 }
 
-function isSubsection(v: unknown): v is SettingsSubsection {
-  return typeof v === "string" && v in SUBSECTION_CATEGORY;
-}
-
-type SubsectionDef = { key: SettingsSubsection; label: string; keywords: string[]; badge?: number };
-type CategoryDef = { category: SettingsCategory; label: string; icon: ReactNode; subsections: SubsectionDef[] };
-
-/** Hledání bez ohledu na diakritiku a velikost písmen. */
-function normalizeText(v: string): string {
-  return v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-}
-
-/** Akcentové barvy pro vzorníky v sekci Vzhled. Odpovídají --accent v theme.css. */
 const ACCENT_SWATCHES: { id: ThemeAccent; label: string; color: string }[] = [
   { id: "default", label: "Výchozí", color: "#2563eb" },
   { id: "blue", label: "Modrá", color: "#0ea5e9" },
@@ -150,7 +126,7 @@ const ACCENT_SWATCHES: { id: ThemeAccent; label: string; color: string }[] = [
 const THEME_PRESETS: {
   id: ThemeMode; title: string; desc: string; bg: string; panel: string; accent: string; text: string;
   jenRootOwner?: boolean;
-  /** Ukáže se jen se zapnutým modulem (Nastavení → Vzhled → Moduly). */
+  /** Ukáže se jen se zapnutým modulem (Nastavení → Moje aplikace → Moduly). */
   modul?: "zl";
   /** Motiv, který dává smysl jen s určitým zobrazením seznamu – nastaví se spolu s ním. */
   seznam?: { displayMode: DisplayMode; zvyrazneniStavu: ZvyrazneniStavu };
@@ -413,7 +389,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
   const handleStatusUpsert = async (status: StatusMeta) => {
     await createStatus(status);
   };
-  const [section, setSection] = useState<SettingsSection>(sectionFor("service_basic"));
+  const [section, setSection] = useState<SettingsSection>(sectionFor("start_overview"));
   const [navQuery, setNavQuery] = useState("");
   const [pendingSection, setPendingSection] = useState<SettingsSection | null>(null);
   // Status ke smazání – čeká na potvrzení (mazalo se bez dotazu jedním klikem).
@@ -999,12 +975,23 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
    */
   const validateCompany = (d: CompanyData, kde: SekceFirmy = "vse"): string | null => zkontrolujFiremniUdaje(d, kde);
 
+  /** Povinná pole, která při posledním pokusu o uložení chyběla – zvýrazní se přímo u pole. */
+  const [chybnaPole, setChybnaPole] = useState<Set<string>>(() => new Set());
+  const chybaPole = (k: keyof CompanyData): string | undefined => (chybnaPole.has(k) ? "Vyplňte toto pole." : undefined);
+  const upravFirmu = <K extends keyof CompanyData>(k: K, v: CompanyData[K]) => {
+    setCompanyData((p) => ({ ...p, [k]: v }));
+    if (chybnaPole.has(k)) setChybnaPole((prev) => { const n = new Set(prev); n.delete(k); return n; });
+  };
+
   const saveCompany = async (kde: SekceFirmy = "vse") => {
     const problem = validateCompany(companyData, kde);
     if (problem) {
+      const hlida = kde === "vse" ? [...POLE_SEKCE.service_basic, ...POLE_SEKCE.service_contact] : POLE_SEKCE[kde];
+      setChybnaPole(new Set(hlida.filter(([k]) => !String((companyData as Record<string, unknown>)[k] ?? "").trim()).map(([k]) => k)));
       showToast(problem, "error");
       throw new Error(problem);
     }
+    setChybnaPole(new Set());
     setCompanySaving(true);
     try {
       await saveServiceSettings(companyData);
@@ -1032,165 +1019,48 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
     setSection(next);
   };
 
-  const categories = useMemo<CategoryDef[]>(() => {
-    const all: CategoryDef[] = [
-    {
-      category: "company",
-      label: "Firma",
-      icon: (
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6M9 10h.01M15 10h.01M9 14h.01M15 14h.01" />
-        </svg>
-      ),
-      subsections: [
-        { key: "service_basic", label: "Údaje firmy", keywords: ["firma", "servis", "název", "ičo", "dič", "adresa", "zkratka", "jazyk", "předvolba", "základní údaje", "město", "psč"] },
-        ...(canManageDocuments ? [{ key: "service_contact" as const, label: "Kontakty", keywords: ["kontakt", "telefon", "e-mail", "email", "web", "banka", "bankovní účet", "číslo účtu", "iban", "swift"] }] : []),
-        { key: "service_billing", label: "Fakturace a DPH", keywords: ["dph", "faktura", "fakturace", "sazba", "plátce", "ceny s dph", "veřejné api", "adresa api", "slug"] },
-        ...(isAdmin ? [{ key: "service_subscription" as const, label: "Předplatné", keywords: ["předplatné", "platba", "tarif", "plán", "faktura za jobi", "zkušební období", "stripe", "karta"] }] : []),
-        ...(isAdmin && maModul("branches") ? [{ key: "service_branches" as const, label: "Pobočky", keywords: ["pobočka", "pobočky", "provozovna", "adresa", "sklad", "zkratka", "více míst"] }] : []),
-        ...(isAdmin ? [{ key: "service_firmy" as const, label: "Firmy (více IČO)", keywords: ["firma", "firmy", "ičo", "více firem", "subjekt", "plátce dph", "limit", "dph", "faktura"] }] : []),
-        ...(isAdmin ? [{ key: "service_pokladna" as const, label: "Pokladna", keywords: ["pokladna", "hotovost", "hotově", "platba", "kartou", "uzávěrka", "tržba", "výdaj", "příjem", "zaokrouhlení", "šuplík"] }] : []),
-        ...(isAdmin ? [{ key: "service_migrace" as const, label: "Migrace z jiného systému", keywords: ["migrace", "import", "csv", "přechod", "zakázkový list", "myrepair", "zákazníci", "zakázky", "ceník", "excel", "export"] }] : []),
-        ...(isAdmin ? [{ key: "service_gdpr" as const, label: "Ochrana údajů", keywords: ["gdpr", "ochrana údajů", "osobní údaje", "anonymizace", "anonymizovat", "výmaz", "smazat zákazníky", "staří zákazníci", "archivace"] }] : []),
-        ...(isRootOwner ? [{ key: "service_owner" as const, label: "Owner", keywords: ["owner", "majitel", "servisy", "moduly", "licence", "vytvořit servis", "smazat servis"] }] : []),
-      ],
-    },
-    {
-      category: "orders",
-      label: "Zakázky",
-      icon: (
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
-        </svg>
-      ),
-      subsections: [
-        { key: "orders_statuses", label: "Statusy zakázek", keywords: ["status", "stav", "statusy", "stavy", "barvy", "finální", "pořadí", "hotovo", "přijato"] },
-        { key: "orders_required_fields", label: "Povinná pole", keywords: ["telefon", "povinné", "povinný", "pole", "validace", "telefon zákazníka", "souhlas", "souhlasy", "souhlas se SMS", "předvyplnit souhlasy", "předem zaškrtnout", "servisní SMS", "GDPR"] },
-        { key: "orders_detail", label: "Detail zakázky", keywords: ["detail", "sekce", "karty", "skrýt", "portál", "náhradní", "technik", "kontrola", "zobrazit"] },
-        { key: "orders_dni_ve_stavu", label: "Dlouho ve stavu", keywords: ["dlouho", "dní ve stavu", "počet dní", "zapomenutá", "upozornění", "štítek", "dokončeno", "připraveno k vyzvednutí", "leží", "čeká"] },
-        { key: "orders_navrh_terminu", label: "Návrh termínu", keywords: ["termín", "návrh", "hotovo do", "odhad", "doba opravy", "medián", "předpokládaný termín", "dokončení"] },
-        { key: "orders_slevy", label: "Slevy", keywords: ["sleva", "slevy", "procenta", "%", "přednastavené", "rychlá sleva", "kč"] },
-        ...(isAdmin && maModul("branches") ? [{ key: "orders_zasilky" as const, label: "Přesuny mezi pobočkami", keywords: ["zásilka", "zásilky", "přesun", "pobočka", "poslat", "odeslat", "převzít", "svoz", "sledovací číslo", "dopravce"] }] : []),
-        ...(isAdmin ? [{ key: "orders_obory" as const, label: "Obory a šablony", keywords: ["obor", "šablona", "přidat obor", "kola", "spotřebiče", "hodinky", "nářadí", "elektronika", "rozšířit služby"] }] : []),
-        { key: "orders_pripominky" as const, label: "Připomínky servisu", keywords: ["připomínka", "pravidelný servis", "příští servis", "prohlídka", "předsezónní", "odvápnění", "interval"] },
-        { key: "orders_typy_zarizeni", label: "Typy zařízení a pole", keywords: ["typ zařízení", "pole", "vlastní pole", "číslo rámu", "obor", "kolo", "spotřebič", "hodinky", "nářadí", "parametry"] },
-        { key: "orders_device_options", label: "Stavy zařízení a příslušenství", keywords: ["zařízení", "příslušenství", "stav zařízení", "kryt", "nabíječka", "poškození"] },
-        { key: "orders_handoff_options", label: "Převzetí a předání", keywords: ["převzetí", "předání", "osobně", "pošta", "kurýr", "způsob"] },
-        { key: "orders_reklamace", label: "Reklamace", keywords: ["reklamace", "seznam", "aktivní", "vše", "záruka", "záruka na opravu", "záruční doba", "měsíců"] },
-        { key: "orders_prace", label: "Hodinová práce", keywords: ["hodinová", "sazba", "práce", "technik", "hodina", "kč/h", "hodinovka"] },
-        { key: "orders_kontrola", label: "Kontrola po opravě", keywords: ["kontrola", "checklist", "kontrolní seznam", "test", "po opravě", "šablona", "protokol"] },
-        { key: "orders_nahradni", label: "Náhradní zařízení", keywords: ["náhradní", "zápůjčka", "půjčení", "zařízení", "kauce", "smlouva"] },
-        { key: "orders_rezervace", label: "Online rezervace", keywords: ["rezervace", "objednání", "termín", "web", "formulář", "online", "objednávka termínu"] },
-        { key: "orders_filters", label: "Filtry a stránkování", keywords: ["filtry", "rychlé filtry", "stránkování", "počet zakázek", "stránka", "na stránce"] },
-        { key: "orders_deleted", label: "Koš smazaných zakázek", keywords: ["koš", "smazané", "smazaná zakázka", "obnovit", "obnova"] },
-      ],
-    },
-    {
-      category: "documents",
-      label: "Dokumenty a tisk",
-      icon: (
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z" />
-        </svg>
-      ),
-      subsections: [
-        // Editor šablon ve webu; desktop má na šablony JobiDocs.
-        ...(!isDesktop() ? [{ key: "documents_sablony" as const, label: "Šablony dokumentů", keywords: ["šablony", "šablona", "dokumenty", "editor", "logo", "razítko", "podpis", "značka", "barva", "písmo", "zakázkový list", "záruční list", "faktura", "protokol", "vzhled dokumentů", "jobidocs", "hlavičkový papír"] }] : []),
-        { key: "orders_tisk_dokumentu", label: "JobiDocs a automatický tisk", keywords: ["tisk", "tiskárna", "jobidocs", "automaticky", "automatický tisk", "záruční list", "zakázkový list", "šablony", "dokumenty", "reklamační protokol", "přijetí reklamace", "vydání reklamace"] },
-      ],
-    },
-    {
-      category: "communication",
-      label: "Komunikace",
-      icon: (
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-        </svg>
-      ),
-      subsections: [
-        // Pro každého člena – přístup pro vlastní telefon.
-        { key: "communication_kontakty" as const, label: "Kontakty v telefonu", keywords: ["kontakty", "telefon", "iphone", "android", "carddav", "adresář", "zákazníci", "synchronizace", "mobil"] },
-        ...(isAdmin ? [{ key: "service_sms" as const, label: "SMS", keywords: ["sms", "telefonní číslo", "zprávy", "přesměrování", "hovory", "šablona zprávy"] }] : []),
-        ...(isAdmin ? [{ key: "communication_automations" as const, label: "Automatizace", keywords: ["automatizace", "pravidla", "připomínka", "sms", "e-mail", "skladné", "recenze", "vyzvednutí", "rychlé odpovědi", "šablona zprávy"] }] : []),
-        ...(isAdmin ? [{ key: "communication_chat" as const, label: "Chat týmu", keywords: ["chat", "zprávy", "tým", "pobočka", "soukromá zpráva", "upozornění", "zvuk"] }] : []),
-        ...(isAdmin ? [{ key: "communication_report" as const, label: "Report statistik", keywords: ["report", "statistiky", "e-mail", "email", "pdf", "měsíční", "týdenní", "obrat", "zisk", "přehled", "zpráva", "souhrn"] }] : []),
-      ],
-    },
-    {
-      category: "people",
-      label: "Lidé a přístupy",
-      icon: (
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /><circle cx="9" cy="7" r="4" />
-        </svg>
-      ),
-      subsections: [
-        ...(isAdmin ? [{ key: "service_team" as const, label: "Tým a oprávnění", keywords: ["tým", "přístupy", "oprávnění", "povolení", "pozvánka", "pozvat", "člen", "admin", "role", "odebrat"] }] : []),
-        ...(isAdmin ? [{ key: "service_odmeny" as const, label: "Odměny za opravy", keywords: ["odměny", "odměna", "prémie", "bonus", "provize", "zaměstnanec měsíce", "čištění", "sklo", "těsnění", "motivace", "žebříček"] }] : []),
-        ...(maApi ? [{ key: "service_api" as const, label: "Jobi Web a API", keywords: ["api", "jobi web", "formulář", "rezervace", "token", "webhook", "ceník", "sklad", "veřejné", "dokumentace", "openapi"] }] : []),
-      ],
-    },
-    {
-      category: "app",
-      label: "Aplikace",
-      icon: (
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="2" y="3" width="20" height="14" rx="2" /><path d="M8 21h8M12 17v4" />
-        </svg>
-      ),
-      subsections: [
-        { key: "appearance_ui", label: "Rozhraní", keywords: ["rozhraní", "měřítko", "velikost", "zvuky", "plovoucí tlačítko", "zobrazení zakázek", "seznam", "mřížka", "kompaktní", "sidebar", "postranní panel", "navigace", "efekty", "výkon", "rozostření", "zvýraznění stavu", "asistent postupu", "postup zakázky", "kroky", "dnes", "po přihlášení", "úvodní stránka", "domovská stránka", "start", "přehled dne", "moje zakázky"] },
-        { key: "appearance_theme", label: "Vzhled", keywords: ["tmavý", "světlý", "barva", "motiv", "téma", "akcent", "vzhled", "logo", "ikona", "podle systému", "dark mode", "předvolby", "zl", "zakázkový list"] },
-        { key: "appearance_shortcuts", label: "Klávesové zkratky", keywords: ["klávesové zkratky", "zkratky", "klávesnice", "hotkey"] },
-        { key: "appearance_modules", label: "Moduly", keywords: ["moduly", "faktury", "fakturační systém", "vypnout faktury", "modul"] },
-        // Aktualizace jsou jen pro desktop – web je vždy aktuální.
-        ...(isDesktop() ? [{ key: "about_updates" as const, label: "Aktualizace", keywords: ["aktualizace", "verze", "update", "nová verze", "nainstalovat"], badge: updateAvailable ? 1 : undefined }] : []),
-        { key: "about_help", label: "Nápověda a podpora", keywords: ["nápověda", "napoveda", "help", "podpora", "nahlásit chybu", "chyba", "nefunguje", "návod", "manuál", "kontakt", "ukázková data", "ukázka", "demo", "smazat ukázku"] },
-        { key: "about_app", label: "O aplikaci", keywords: ["o aplikaci", "verze", "podpora", "průvodce", "id relace", "tour", "userid", "serviceid"] },
-      ],
-    },
-    {
-      category: "profile",
-      label: "Můj profil",
-      icon: (
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />
-        </svg>
-      ),
-      subsections: [
-        { key: "profile_me", label: "Můj účet", keywords: ["účet", "profil", "přezdívka", "avatar", "fotka", "nick", "pozvánka", "kód", "přidat servis", "nový servis", "založit servis", "další provozovna", "pin", "přepnout účet", "zámek", "sdílený počítač", "dvoufázové ověření", "2fa", "mfa", "ověřovací aplikace", "authenticator", "zabezpečení", "heslo", "apple"] },
-      ],
-    },
-  // Skupina bez viditelné podsekce se neukazuje (např. Komunikace pro člena).
-    ];
-    return all.filter((cat) => cat.subsections.length > 0);
-  }, [isRootOwner, isAdmin, canManageDocuments, maApi, updateAvailable]);
+  /** Co uživatel smí vidět – podle role, nároků servisu a platformy. */
+  const viditelnost = useMemo<Viditelnost>(() => ({
+    isAdmin: !!isAdmin,
+    isRootOwner: !!isRootOwner,
+    canManageDocuments: !!canManageDocuments,
+    maModul,
+    maApi,
+    desktop: isDesktop(),
+  }), [isAdmin, isRootOwner, canManageDocuments, maModul, maApi]);
 
-  // Member nemá přístup k Tým/Přístupy ani SMS – při výběru servisu kde je member přesměruj
-  useEffect(() => {
-    if ((section.subsection === "service_team" || section.subsection === "service_odmeny" || section.subsection === "service_sms" || section.subsection === "communication_automations" || section.subsection === "communication_chat" || section.subsection === "communication_report" || section.subsection === "service_branches" || section.subsection === "service_firmy" || section.subsection === "service_pokladna" || section.subsection === "service_subscription" || section.subsection === "service_migrace" || section.subsection === "service_gdpr") && roleNactena && !isAdmin) {
-      setSection(sectionFor("service_basic"));
-    }
-  }, [section.subsection, isAdmin, roleNactena]);
+  /** Stav důležitých nastavení (hotovo / chybí) – pro Začínáme a tečky v navigaci. */
+  const stavNastaveni = useStavNastaveni({
+    activeServiceId,
+    companyData,
+    hodinovaSazba: hodinovaSazbaText,
+    smsCislo: !!smsPhoneRow?.twilio_number,
+    viditelnost,
+  });
 
-  // Owner záložka jen pro root ownera – admin/member ji nevidí ani na ni nesmí zůstat (např. po přepnutí servisu)
-  useEffect(() => {
-    if (section.subsection === "service_owner" && !isRootOwner) {
-      setSection(sectionFor("service_basic"));
-    }
-  }, [section.subsection, isRootOwner]);
+  const categories = useMemo<SkupinaDef[]>(() => viditelneSkupiny(viditelnost).map((s) => ({
+    ...s,
+    stranky: s.stranky.map((p) => (p.key === "about_updates" && updateAvailable ? { ...p, badge: 1 } : p)),
+  })), [viditelnost, updateAvailable]);
 
-  // Šablony dokumentů jsou jen ve webu – hluboký odkaz na desktopu vede do JobiDocs a tisku.
+  /*
+   * Hluboký odkaz (nebo přepnutí servisu) na stránku, kterou uživatel nesmí
+   * vidět, vede na Začínáme. Rozhoduje role a platforma – ne nároky servisu:
+   * ty se načítají později a stránka bez nároku sama vysvětlí, že funkce
+   * není v tarifu (FunkceTarifu). Tak se to chovalo i dřív.
+   */
   useEffect(() => {
-    if (isDesktop() && section.subsection === "documents_sablony") setSection(sectionFor("orders_tisk_dokumentu"));
-  }, [section.subsection]);
+    const bezNaroku: Viditelnost = { ...viditelnost, maModul: () => true, maApi: true };
+    if (smiVidet(section.subsection, bezNaroku)) return;
+    // Šablony dokumentů jsou jen ve webu – na desktopu vede odkaz do JobiDocs a tisku.
+    if (section.subsection === "documents_sablony") { setSection(sectionFor("orders_tisk_dokumentu")); return; }
+    // Bez načtené role se nepřesměrovává (admin by na chvilku vypadal jako člen).
+    if (!roleNactena && section.subsection !== "service_owner") return;
+    setSection(sectionFor("start_overview"));
+  }, [section.subsection, viditelnost, roleNactena]);
 
-  // Bez can_manage_documents skrýt Kontaktní údaje – při přepnutí role přesměruj
-  useEffect(() => {
-    if (roleNactena && !canManageDocuments && section.subsection === "service_contact") {
-      setSection(sectionFor("service_basic"));
-    }
-  }, [section.subsection, canManageDocuments, roleNactena]);
+  const aktualniSkupina = categories.find((c) => c.stranky.some((p) => p.key === section.subsection));
+  const aktualniStranka: StrankaDef | undefined = aktualniSkupina?.stranky.find((p) => p.key === section.subsection) ?? strankaDef(section.subsection);
 
   const pendingHandle = pendingSection ? currentUnsaved() : null;
 
@@ -1213,120 +1083,100 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       >
       <SettingsNav
         categories={categories}
-        section={section}
-        onSelect={requestSection}
+        aktivni={section.subsection}
+        onSelect={(sub) => requestSection(sectionFor(sub))}
         query={navQuery}
         onQueryChange={setNavQuery}
         isNarrow={isNarrow}
+        stav={stavNastaveni.stav}
       />
 
-      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)", minWidth: 0, maxWidth: "100%" }}>
+      <div className="settings-obsah" style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)", minWidth: 0, maxWidth: "100%" }}>
 
-      {/* SERVIS - ZÁKLADNÍ ÚDAJE */}
+      {aktualniStranka && (
+        <SettingsPageHeader
+          skupina={aktualniSkupina?.category === "start" ? undefined : aktualniSkupina?.label}
+          nazev={aktualniStranka.label}
+          popis={aktualniStranka.popis}
+          rozsah={aktualniStranka.rozsah}
+        />
+      )}
+
+      {section.subsection === "start_overview" && (
+        <ZacinameSection
+          polozky={stavNastaveni.polozky}
+          skupiny={categories}
+          onOtevrit={(sub) => requestSection(sectionFor(sub))}
+          muzeSpravovat={!!isAdmin}
+        />
+      )}
+
+      {/* FIRMA - ÚDAJE FIRMY */}
       {section.subsection === "service_basic" && (
         <>
           <Card>
-            <CardHeader title="Údaje firmy" description="Základní informace o vašem servisu nebo firmě. Tisknou se v hlavičce dokumentů." />
-
-            <div style={{ display: "grid", gap: 16 }}>
-              <div data-tour="settings-firma-zkratka">
-                <FieldLabel>Zkratka *</FieldLabel>
-                <TextInput
-                  type="text"
-                  value={companyData.abbreviation}
-                  onChange={(e: any) => setCompanyData((p) => ({ ...p, abbreviation: e.target.value }))}
-                  placeholder="Zkratka"
-                />
+            <CardHeader title="Identifikace" description="Tiskne se v hlavičce zakázkového listu, faktury a protokolů. Pole s * jsou povinná." />
+            <div className="ui-form">
+              <div className="ui-field-grid">
+                <Field label="Název servisu" required error={chybaPole("name")} dataTour="settings-firma-nazev">
+                  {({ id, describedBy, invalid }) => (
+                    <Input id={id} aria-describedby={describedBy} invalid={invalid} value={companyData.name} onChange={(e) => upravFirmu("name", e.target.value)} placeholder="Servis Novák" autoComplete="organization" />
+                  )}
+                </Field>
+                <Field label="Zkratka" required error={chybaPole("abbreviation")} hint="Krátká značka servisu, např. SRV – z ní je číslo zakázky (SRV26000001)." dataTour="settings-firma-zkratka">
+                  {({ id, describedBy, invalid }) => (
+                    <Input id={id} aria-describedby={describedBy} invalid={invalid} value={companyData.abbreviation} onChange={(e) => upravFirmu("abbreviation", e.target.value)} placeholder="SRV" maxLength={10} />
+                  )}
+                </Field>
+              </div>
+              <div className="ui-field-grid" data-tour="settings-firma-ico">
+                <Field label="IČO" required error={chybaPole("ico")}>
+                  {({ id, describedBy, invalid }) => (
+                    <Input id={id} aria-describedby={describedBy} invalid={invalid} value={companyData.ico} onChange={(e) => upravFirmu("ico", e.target.value)} placeholder="12345678" inputMode="numeric" />
+                  )}
+                </Field>
+                <Field label="DIČ" optional hint="Jen pokud jste plátce DPH.">
+                  {({ id, describedBy }) => (
+                    <Input id={id} aria-describedby={describedBy} value={companyData.dic} onChange={(e) => upravFirmu("dic", e.target.value)} placeholder="CZ12345678" />
+                  )}
+                </Field>
               </div>
 
-              <div data-tour="settings-firma-nazev">
-                <FieldLabel>Název *</FieldLabel>
-                <TextInput
-                  type="text"
-                  value={companyData.name}
-                  onChange={(e: any) => setCompanyData((p) => ({ ...p, name: e.target.value }))}
-                  placeholder="Název servisu"
-                />
+              <div className="ui-form" data-tour="settings-firma-adresa">
+              <div className="ui-form__section">Adresa</div>
+              <Field label="Ulice a číslo popisné" required error={chybaPole("addressStreet")}>
+                {({ id, describedBy, invalid }) => (
+                  <Input id={id} aria-describedby={describedBy} invalid={invalid} value={companyData.addressStreet} onChange={(e) => upravFirmu("addressStreet", e.target.value)} placeholder="Dlouhá 12" autoComplete="street-address" />
+                )}
+              </Field>
+              <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 2fr) minmax(110px, 1fr)", gap: "var(--space-4)" }}>
+                <Field label="Město" required error={chybaPole("addressCity")}>
+                  {({ id, describedBy, invalid }) => (
+                    <Input id={id} aria-describedby={describedBy} invalid={invalid} value={companyData.addressCity} onChange={(e) => upravFirmu("addressCity", e.target.value)} placeholder="Praha" autoComplete="address-level2" />
+                  )}
+                </Field>
+                <Field label="PSČ" required error={chybaPole("addressZip")}>
+                  {({ id, describedBy, invalid }) => (
+                    <Input id={id} aria-describedby={describedBy} invalid={invalid} value={companyData.addressZip} onChange={(e) => upravFirmu("addressZip", e.target.value)} placeholder="110 00" inputMode="numeric" autoComplete="postal-code" />
+                  )}
+                </Field>
+              </div>
               </div>
 
-              <div data-tour="settings-firma-ico" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 16 }}>
-                <div>
-                  <FieldLabel>IČO *</FieldLabel>
-                  <TextInput
-                    type="text"
-                    value={companyData.ico}
-                    onChange={(e: any) => setCompanyData((p) => ({ ...p, ico: e.target.value }))}
-                    placeholder="12345678"
-                  />
-                </div>
-
-                <div>
-                  <FieldLabel>DIČ</FieldLabel>
-                  <TextInput
-                    type="text"
-                    value={companyData.dic}
-                    onChange={(e: any) => setCompanyData((p) => ({ ...p, dic: e.target.value }))}
-                    placeholder="CZ12345678"
-                  />
-                </div>
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 16 }}>
-                <div>
-                  <FieldLabel>Jazyk *</FieldLabel>
+              <div className="ui-form__section">Jazyk a telefon</div>
+              <div className="ui-field-grid">
+                <Field label="Jazyk dokumentů" required hint="V jakém jazyce se tisknou doklady.">
                   <LanguagePicker
                     value={companyData.language}
-                    onChange={(value) => setCompanyData((p) => ({ ...p, language: value }))}
+                    onChange={(value) => upravFirmu("language", value)}
                   />
-                </div>
-
-                <div>
-                  <FieldLabel>Výchozí tel. předvolba *</FieldLabel>
-                  <TextInput
-                    type="text"
-                    value={companyData.defaultPhonePrefix}
-                    onChange={(e: any) => setCompanyData((p) => ({ ...p, defaultPhonePrefix: e.target.value }))}
-                    placeholder="+420"
-                  />
-                </div>
+                </Field>
+                <Field label="Výchozí předvolba telefonu" required error={chybaPole("defaultPhonePrefix")} hint="Doplní se k číslu zákazníka bez předvolby.">
+                  {({ id, describedBy, invalid }) => (
+                    <Input id={id} aria-describedby={describedBy} invalid={invalid} value={companyData.defaultPhonePrefix} onChange={(e) => upravFirmu("defaultPhonePrefix", e.target.value)} placeholder="+420" style={{ maxWidth: 140 }} />
+                  )}
+                </Field>
               </div>
-
-              <div data-tour="settings-firma-adresa">
-                <div style={{ fontWeight: 700, fontSize: "var(--text-base)", color: "var(--text)", marginTop: 8, marginBottom: 8 }}>Adresa</div>
-                
-                <div style={{ marginBottom: 16 }}>
-                  <FieldLabel>Ulice *</FieldLabel>
-                  <TextInput
-                    type="text"
-                    value={companyData.addressStreet}
-                    onChange={(e: any) => setCompanyData((p) => ({ ...p, addressStreet: e.target.value }))}
-                    placeholder="Ulice a číslo popisné"
-                  />
-                </div>
-
-                <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 16 }}>
-                  <div>
-                    <FieldLabel>Město *</FieldLabel>
-                    <TextInput
-                      type="text"
-                      value={companyData.addressCity}
-                      onChange={(e: any) => setCompanyData((p) => ({ ...p, addressCity: e.target.value }))}
-                      placeholder="Město"
-                    />
-                  </div>
-
-                  <div>
-                    <FieldLabel>PSČ *</FieldLabel>
-                    <TextInput
-                      type="text"
-                      value={companyData.addressZip}
-                      onChange={(e: any) => setCompanyData((p) => ({ ...p, addressZip: e.target.value }))}
-                      placeholder="123 45"
-                    />
-                  </div>
-                </div>
-              </div>
-
             </div>
           </Card>
 
@@ -1334,75 +1184,53 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
         </>
       )}
 
-      {/* SERVIS - KONTAKTNÍ ÚDAJE */}
+      {/* FIRMA - KONTAKTY */}
       {section.subsection === "service_contact" && (
         <>
           <Card data-tour="settings-kontakty">
-            <CardHeader title="Kontakty" description="Kontaktní a bankovní údaje pro komunikaci se zákazníky a pro dokumenty." />
-
-            <div style={{ display: "grid", gap: 16 }}>
-              <div>
-                <FieldLabel>Telefonní číslo *</FieldLabel>
-                <TextInput
-                  type="tel"
-                  value={companyData.phone}
-                  onChange={(e: any) => setCompanyData((p) => ({ ...p, phone: e.target.value }))}
-                  placeholder="+420 123 456 789"
-                />
+            <CardHeader title="Kontakt na servis" description="Zákazník ho uvidí na dokladech, v SMS a v odkazu na stav zakázky." />
+            <div className="ui-form">
+              <div className="ui-field-grid">
+                <Field label="Telefon" required error={chybaPole("phone")}>
+                  {({ id, describedBy, invalid }) => (
+                    <Input id={id} type="tel" aria-describedby={describedBy} invalid={invalid} value={companyData.phone} onChange={(e) => upravFirmu("phone", e.target.value)} placeholder="+420 123 456 789" autoComplete="tel" />
+                  )}
+                </Field>
+                <Field label="E-mail" required error={chybaPole("email")}>
+                  {({ id, describedBy, invalid }) => (
+                    <Input id={id} type="email" aria-describedby={describedBy} invalid={invalid} value={companyData.email} onChange={(e) => upravFirmu("email", e.target.value)} placeholder="servis@example.cz" autoComplete="email" />
+                  )}
+                </Field>
               </div>
-
-              <div>
-                <FieldLabel>E-mailová adresa *</FieldLabel>
-                <TextInput
-                  type="email"
-                  value={companyData.email}
-                  onChange={(e: any) => setCompanyData((p) => ({ ...p, email: e.target.value }))}
-                  placeholder="kontakt@example.cz"
-                />
-              </div>
-
-              <div>
-                <FieldLabel>Webová adresa</FieldLabel>
-                <TextInput
-                  type="url"
-                  value={companyData.website}
-                  onChange={(e: any) => setCompanyData((p) => ({ ...p, website: e.target.value }))}
-                  placeholder="www.example.cz"
-                />
-              </div>
-
-              <div style={{ borderTop: "1px solid var(--border)", marginTop: 8, paddingTop: 16 }}>
-                <div style={{ fontWeight: 800, fontSize: "var(--text-base)", color: "var(--text)", marginBottom: 12 }}>Bankovní údaje</div>
-              </div>
-
-              <div>
-                <FieldLabel>Číslo účtu</FieldLabel>
-                <TextInput
-                  value={companyData.bankAccount}
-                  onChange={(e: any) => setCompanyData((p) => ({ ...p, bankAccount: e.target.value }))}
-                  placeholder="123456789/0100"
-                />
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 16 }}>
-                <div>
-                  <FieldLabel>IBAN</FieldLabel>
-                  <TextInput
-                    value={companyData.iban}
-                    onChange={(e: any) => setCompanyData((p) => ({ ...p, iban: e.target.value }))}
-                    placeholder="CZ6508000000192000145399"
-                  />
+              <Field label="Web" optional>
+                {({ id, describedBy }) => (
+                  <Input id={id} type="url" aria-describedby={describedBy} value={companyData.website} onChange={(e) => upravFirmu("website", e.target.value)} placeholder="www.example.cz" autoComplete="url" />
+                )}
+              </Field>
+            </div>
+          </Card>
+          <Card>
+            <CardHeader title="Bankovní účet" description="Tiskne se na fakturu; s vyplněným účtem dostane faktura i QR kód pro platbu." />
+            <div className="ui-form">
+              <Field label="Číslo účtu" optional hint="Ve tvaru číslo/kód banky.">
+                {({ id, describedBy }) => (
+                  <Input id={id} aria-describedby={describedBy} value={companyData.bankAccount} onChange={(e) => upravFirmu("bankAccount", e.target.value)} placeholder="123456789/0100" />
+                )}
+              </Field>
+              <Advanced label="IBAN a SWIFT (platby ze zahraničí)" defaultOpen={!!(companyData.iban || companyData.swift)}>
+                <div className="ui-field-grid" style={{ paddingTop: "var(--space-2)" }}>
+                  <Field label="IBAN" optional>
+                    {({ id }) => (
+                      <Input id={id} value={companyData.iban} onChange={(e) => upravFirmu("iban", e.target.value)} placeholder="CZ6508000000192000145399" />
+                    )}
+                  </Field>
+                  <Field label="SWIFT / BIC" optional>
+                    {({ id }) => (
+                      <Input id={id} value={companyData.swift} onChange={(e) => upravFirmu("swift", e.target.value)} placeholder="GIBACZPX" />
+                    )}
+                  </Field>
                 </div>
-                <div>
-                  <FieldLabel>SWIFT / BIC</FieldLabel>
-                  <TextInput
-                    value={companyData.swift}
-                    onChange={(e: any) => setCompanyData((p) => ({ ...p, swift: e.target.value }))}
-                    placeholder="GIBACZPX"
-                  />
-                </div>
-              </div>
-
+              </Advanced>
             </div>
           </Card>
           <UnsavedBar dirty={companyDirty} saving={companySaving} onSave={() => { saveCompany("service_contact").catch(() => {}); }} onDiscard={discardCompany} />
@@ -1570,7 +1398,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
             <Card>
               <div style={{ fontWeight: 950, fontSize: "var(--text-base)", marginBottom: 4, color: "var(--text)" }}>Automatické zprávy</div>
               <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginBottom: 12 }}>
-                Automatické SMS při změně stavu, připomínky vyzvednutí, další pravidla i rychlé odpovědi do SMS chatu nastavíte v sekci Komunikace → Automatizace.
+                Automatické SMS při změně stavu, připomínky vyzvednutí, další pravidla i rychlé odpovědi do SMS chatu nastavíte v sekci Komunikace se zákazníkem → Automatizace.
               </div>
               <Button size="sm" onClick={() => requestSection(sectionFor("communication_automations"))}>Otevřít Automatizace</Button>
             </Card>
@@ -2189,24 +2017,88 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       {section.subsection === "appearance_ui" && (
         <>
           <Card>
-            <CardHeader
-              title="Výkon"
-              description="Rozostření za průhlednými panely je náročné na grafiku. Pokud aplikace sekne při posouvání, omezením efektů se chod znatelně zrychlí. Na Windows a ve webové verzi je to zapnuté od začátku. Volba platí jen pro tohle zařízení – na ostatní se nepřenáší."
-              right={hintEfekty.node}
-            />
-            <SettingRows>
-              <SettingRow
-                clickable
-                label="Omezit efekty (rychlejší chod)"
-                control={
-                  <input
-                    type="checkbox"
-                    checked={uiCfg.app.reducedEffects === true}
-                    onChange={(e) => updateUi({ ...uiCfg, app: { ...uiCfg.app, reducedEffects: e.target.checked } }, hintEfekty)}
-                  />
-                }
-              />
-            </SettingRows>
+            <CardHeader title="Zobrazení zakázek" description="Způsob zobrazení seznamu na stránce Zakázky." right={hintZobrazeni.node} />
+            {(() => {
+              const bar = (w: string | number, h = 5, c = "var(--muted)", o = 0.55) => (
+                <div style={{ width: w, height: h, borderRadius: 2, background: c, opacity: o }} />
+              );
+              const modes: { value: DisplayMode; label: string; description: string; thumb: ReactNode }[] = [
+                { value: "list", label: "Seznam", description: "Klasické řádky pod sebou.", thumb: (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 4, width: "100%" }}>{bar("100%", 9)}{bar("100%", 9)}{bar("100%", 9)}</div>
+                ) },
+                { value: "grid", label: "Mřížka", description: "Karty vedle sebe.", thumb: (
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4, width: "100%" }}>{bar("100%", 14)}{bar("100%", 14)}{bar("100%", 14)}{bar("100%", 14)}</div>
+                ) },
+                { value: "compact", label: "Kompaktní", description: "Menší řádky s méně informacemi.", thumb: (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 3, width: "100%" }}>{bar("100%", 5)}{bar("100%", 5)}{bar("100%", 5)}{bar("100%", 5)}{bar("100%", 5)}</div>
+                ) },
+                { value: "compact-extra", label: "Kompaktní extra", description: "Jeden řádek na zakázku, nejvíc zakázek na obrazovku.", thumb: (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 2, width: "100%" }}>{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}</div>
+                ) },
+                { value: "stripe", label: "Pruhy", description: "Barevný pruh se statusem u každé zakázky.", thumb: (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 4, width: "100%" }}>
+                    {["var(--accent)", "var(--warning)", "var(--success)"].map((c) => (
+                      <div key={c} style={{ display: "flex", gap: 3, alignItems: "stretch" }}>
+                        <div style={{ width: 3, borderRadius: 2, background: c }} />
+                        {bar("100%", 8)}
+                      </div>
+                    ))}
+                  </div>
+                ) },
+                { value: "status-grouped", label: "Podle statusu", description: "Zakázky seskupené a seřazené podle statusu.", thumb: (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 3, width: "100%" }}>
+                    {bar("45%", 4, "var(--accent)", 1)}{bar("100%", 6)}{bar("100%", 6)}
+                    {bar("40%", 4, "var(--warning)", 1)}{bar("100%", 6)}
+                  </div>
+                ) },
+                { value: "timeline", label: "Časová osa", description: "Zakázky seskupené podle data na ose.", thumb: (
+                  <div style={{ display: "flex", gap: 6, width: "100%" }}>
+                    <div style={{ width: 2, background: "var(--border)", borderRadius: 1, position: "relative" }}>
+                      <div style={{ position: "absolute", left: -2, top: 2, width: 6, height: 6, borderRadius: 3, background: "var(--accent)" }} />
+                      <div style={{ position: "absolute", left: -2, top: 22, width: 6, height: 6, borderRadius: 3, background: "var(--muted)" }} />
+                    </div>
+                    <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 3 }}>{bar("35%", 4, "var(--accent)", 1)}{bar("100%", 6)}{bar("35%", 4)}{bar("100%", 6)}</div>
+                  </div>
+                ) },
+              ];
+              const current = uiCfg.orders?.displayMode ?? "list";
+              const selectedMode = modes.find((m) => m.value === current);
+              return (
+                <>
+                  <div role="radiogroup" aria-label="Zobrazení zakázek" style={{ display: "flex", gap: "var(--space-2)", overflowX: "auto", paddingBottom: "var(--space-1)" }}>
+                    {modes.map((mode) => {
+                      const isSelected = current === mode.value;
+                      return (
+                        <button
+                          key={mode.value}
+                          type="button"
+                          role="radio"
+                          aria-checked={isSelected}
+                          onClick={() => updateUi({ ...uiCfg, orders: { ...uiCfg.orders, displayMode: mode.value } }, hintZobrazeni)}
+                          style={{
+                            flex: "0 0 auto", width: 108, padding: "var(--space-2)", cursor: "pointer", textAlign: "center",
+                            border: isSelected ? "1px solid var(--accent)" : border, borderRadius: "var(--radius-xs)",
+                            background: isSelected ? "var(--accent-soft)" : "var(--panel)", color: isSelected ? "var(--accent)" : "var(--text)",
+                            boxShadow: isSelected ? "inset 0 0 0 1px var(--accent)" : "none",
+                            transition: "background 0.15s ease, border-color 0.15s ease",
+                          }}
+                        >
+                          <div style={{ height: 48, display: "flex", alignItems: "center", padding: "var(--space-1) var(--space-2)", borderRadius: 6, background: "var(--panel-2)", border: "1px solid var(--border)", marginBottom: "var(--space-2)", color: "var(--text)" }}>
+                            {mode.thumb}
+                          </div>
+                          <div style={{ fontSize: "var(--text-xs)", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{mode.label}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {selectedMode && (
+                    <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginTop: "var(--space-2)" }}>
+                      <strong style={{ color: "var(--text)" }}>{selectedMode.label}</strong> – {selectedMode.description}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </Card>
 
           <Card>
@@ -2238,7 +2130,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
           </Card>
 
           <Card>
-            <CardHeader title="Chování" right={<>{hintFab.node}{hintZvuky.node}</>} />
+            <CardHeader title="Ovládání a navigace" right={<>{hintFab.node}{hintZvuky.node}</>} />
             <SettingRows>
               <SettingRow
                 clickable
@@ -2335,90 +2227,6 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
             </SettingRows>
           </Card>
 
-          <Card>
-            <CardHeader title="Zobrazení zakázek" description="Způsob zobrazení seznamu na stránce Zakázky." right={hintZobrazeni.node} />
-            {(() => {
-              const bar = (w: string | number, h = 5, c = "var(--muted)", o = 0.55) => (
-                <div style={{ width: w, height: h, borderRadius: 2, background: c, opacity: o }} />
-              );
-              const modes: { value: DisplayMode; label: string; description: string; thumb: ReactNode }[] = [
-                { value: "list", label: "Seznam", description: "Klasické řádky pod sebou.", thumb: (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 4, width: "100%" }}>{bar("100%", 9)}{bar("100%", 9)}{bar("100%", 9)}</div>
-                ) },
-                { value: "grid", label: "Mřížka", description: "Karty vedle sebe.", thumb: (
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4, width: "100%" }}>{bar("100%", 14)}{bar("100%", 14)}{bar("100%", 14)}{bar("100%", 14)}</div>
-                ) },
-                { value: "compact", label: "Kompaktní", description: "Menší řádky s méně informacemi.", thumb: (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 3, width: "100%" }}>{bar("100%", 5)}{bar("100%", 5)}{bar("100%", 5)}{bar("100%", 5)}{bar("100%", 5)}</div>
-                ) },
-                { value: "compact-extra", label: "Kompaktní extra", description: "Jeden řádek na zakázku, nejvíc zakázek na obrazovku.", thumb: (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 2, width: "100%" }}>{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}</div>
-                ) },
-                { value: "stripe", label: "Pruhy", description: "Barevný pruh se statusem u každé zakázky.", thumb: (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 4, width: "100%" }}>
-                    {["var(--accent)", "var(--warning)", "var(--success)"].map((c) => (
-                      <div key={c} style={{ display: "flex", gap: 3, alignItems: "stretch" }}>
-                        <div style={{ width: 3, borderRadius: 2, background: c }} />
-                        {bar("100%", 8)}
-                      </div>
-                    ))}
-                  </div>
-                ) },
-                { value: "status-grouped", label: "Podle statusu", description: "Zakázky seskupené a seřazené podle statusu.", thumb: (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 3, width: "100%" }}>
-                    {bar("45%", 4, "var(--accent)", 1)}{bar("100%", 6)}{bar("100%", 6)}
-                    {bar("40%", 4, "var(--warning)", 1)}{bar("100%", 6)}
-                  </div>
-                ) },
-                { value: "timeline", label: "Časová osa", description: "Zakázky seskupené podle data na ose.", thumb: (
-                  <div style={{ display: "flex", gap: 6, width: "100%" }}>
-                    <div style={{ width: 2, background: "var(--border)", borderRadius: 1, position: "relative" }}>
-                      <div style={{ position: "absolute", left: -2, top: 2, width: 6, height: 6, borderRadius: 3, background: "var(--accent)" }} />
-                      <div style={{ position: "absolute", left: -2, top: 22, width: 6, height: 6, borderRadius: 3, background: "var(--muted)" }} />
-                    </div>
-                    <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 3 }}>{bar("35%", 4, "var(--accent)", 1)}{bar("100%", 6)}{bar("35%", 4)}{bar("100%", 6)}</div>
-                  </div>
-                ) },
-              ];
-              const current = uiCfg.orders?.displayMode ?? "list";
-              const selectedMode = modes.find((m) => m.value === current);
-              return (
-                <>
-                  <div role="radiogroup" aria-label="Zobrazení zakázek" style={{ display: "flex", gap: "var(--space-2)", overflowX: "auto", paddingBottom: "var(--space-1)" }}>
-                    {modes.map((mode) => {
-                      const isSelected = current === mode.value;
-                      return (
-                        <button
-                          key={mode.value}
-                          type="button"
-                          role="radio"
-                          aria-checked={isSelected}
-                          onClick={() => updateUi({ ...uiCfg, orders: { ...uiCfg.orders, displayMode: mode.value } }, hintZobrazeni)}
-                          style={{
-                            flex: "0 0 auto", width: 108, padding: "var(--space-2)", cursor: "pointer", textAlign: "center",
-                            border: isSelected ? "1px solid var(--accent)" : border, borderRadius: "var(--radius-xs)",
-                            background: isSelected ? "var(--accent-soft)" : "var(--panel)", color: isSelected ? "var(--accent)" : "var(--text)",
-                            boxShadow: isSelected ? "inset 0 0 0 1px var(--accent)" : "none",
-                            transition: "background 0.15s ease, border-color 0.15s ease",
-                          }}
-                        >
-                          <div style={{ height: 48, display: "flex", alignItems: "center", padding: "var(--space-1) var(--space-2)", borderRadius: 6, background: "var(--panel-2)", border: "1px solid var(--border)", marginBottom: "var(--space-2)", color: "var(--text)" }}>
-                            {mode.thumb}
-                          </div>
-                          <div style={{ fontSize: "var(--text-xs)", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{mode.label}</div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {selectedMode && (
-                    <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginTop: "var(--space-2)" }}>
-                      <strong style={{ color: "var(--text)" }}>{selectedMode.label}</strong> – {selectedMode.description}
-                    </div>
-                  )}
-                </>
-              );
-            })()}
-          </Card>
 
           {/* Jak výrazně se ve výpisu propíše barva stavu */}
           <Card>
@@ -2569,6 +2377,28 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
               )}
             </Card>
           )}
+          <Advanced label="Pokročilé: výkon a efekty">
+          <Card>
+            <CardHeader
+              title="Výkon"
+              description="Rozostření za průhlednými panely je náročné na grafiku. Pokud aplikace sekne při posouvání, omezením efektů se chod znatelně zrychlí. Na Windows a ve webové verzi je to zapnuté od začátku. Volba platí jen pro tohle zařízení – na ostatní se nepřenáší."
+              right={hintEfekty.node}
+            />
+            <SettingRows>
+              <SettingRow
+                clickable
+                label="Omezit efekty (rychlejší chod)"
+                control={
+                  <input
+                    type="checkbox"
+                    checked={uiCfg.app.reducedEffects === true}
+                    onChange={(e) => updateUi({ ...uiCfg, app: { ...uiCfg.app, reducedEffects: e.target.checked } }, hintEfekty)}
+                  />
+                }
+              />
+            </SettingRows>
+          </Card>
+          </Advanced>
         </>
       )}
 
@@ -2706,8 +2536,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
               label="Výchozí záruka na opravu – spotřebitel"
               description="Zákazník bez IČO na zakázce. Zákonná lhůta pro spotřebitele je 24 měsíců."
               control={
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <Input
+                <InputWithUnit
                     type="number"
                     min={0}
                     max={120}
@@ -2716,10 +2545,9 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                     onChange={(e) => setZarukaSpotrebitelText(e.target.value)}
                     onBlur={(e) => { void saveZarukaOpravy("spotrebitel", e.target.value).then((ok) => { if (ok) hintZaruka.show(); }); }}
                     aria-label="Výchozí záruka na opravu pro spotřebitele v měsících"
-                    style={{ width: 90 }}
+                    unit="měsíců"
+                    width={150}
                   />
-                  <span style={{ color: "var(--muted)", fontSize: 13 }}>měsíců</span>
-                </span>
               }
             />
             <SettingRow
@@ -2727,8 +2555,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
               label="Výchozí záruka na opravu – firma"
               description="Zákazník s IČO na zakázce. 0 = bez záruky."
               control={
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <Input
+                <InputWithUnit
                     type="number"
                     min={0}
                     max={120}
@@ -2737,10 +2564,9 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                     onChange={(e) => setZarukaFirmaText(e.target.value)}
                     onBlur={(e) => { void saveZarukaOpravy("firma", e.target.value).then((ok) => { if (ok) hintZaruka.show(); }); }}
                     aria-label="Výchozí záruka na opravu pro firmu v měsících"
-                    style={{ width: 90 }}
+                    unit="měsíců"
+                    width={150}
                   />
-                  <span style={{ color: "var(--muted)", fontSize: 13 }}>měsíců</span>
-                </span>
               }
             />
           </SettingRows>
@@ -2804,20 +2630,18 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
               label="Výchozí hodinová sazba"
               description="Předvyplní se u každé nové hodinové práce; u konkrétní zakázky ji lze přepsat. Prázdné = sazbu zadává technik pokaždé."
               control={
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <Input
+                <InputWithUnit
                     type="number"
                     min={0}
                     step={10}
                     value={hodinovaSazbaText}
                     onChange={(e) => setHodinovaSazbaText(e.target.value)}
                     onBlur={(e) => { void saveHodinovaSazba(e.target.value).then((ok) => { if (ok) hintSazba.show(); }); }}
-                    placeholder="např. 800"
+                    placeholder="800"
                     aria-label="Výchozí hodinová sazba v Kč za hodinu"
-                    style={{ width: 120 }}
+                    unit="Kč/h"
+                    width={160}
                   />
-                  <span style={{ color: "var(--muted)", fontSize: 13 }}>Kč/h</span>
-                </span>
               }
             />
             <SettingRow
@@ -3158,223 +2982,6 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
   );
 }
 
-/**
- * Navigace Nastavení: hledání + skupiny podsekcí.
- *
- * Na širokém displeji levý sloupec (lepí se při rolování), na telefonu
- * rozbalovací <details> s názvem aktuální sekce, aby nezabírala celou
- * obrazovku. Při hledání se skupiny nahradí plochým seznamem shod.
- */
-function SettingsNav({
-  categories,
-  section,
-  onSelect,
-  query,
-  onQueryChange,
-  isNarrow,
-}: {
-  categories: CategoryDef[];
-  section: SettingsSection;
-  onSelect: (next: SettingsSection) => void;
-  query: string;
-  onQueryChange: (q: string) => void;
-  isNarrow: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  /*
-   * Výška sloupce se měří, ne počítá z `100vh`.
-   *
-   * Nastavení se vykresluje uvnitř aplikace, která má nad sebou vlastní lištu,
-   * takže `calc(100vh - …)` vyšlo vždycky o kus víc, než kolik je pod sloupcem
-   * doopravdy místa. Poslední položka („Můj účet“) tak končila pod
-   * spodní hranou okna a nedalo se na ni doscrollovat ani kliknout. Skutečnou
-   * mezeru zná jen prohlížeč, proto se odečítá od horní hrany sloupce.
-   */
-  const navRef = useRef<HTMLElement | null>(null);
-  const [vyskaSloupce, setVyskaSloupce] = useState<number | undefined>(undefined);
-  useEffect(() => {
-    if (isNarrow) { setVyskaSloupce(undefined); return; }
-    let naplanovano = 0;
-    const zmer = () => {
-      naplanovano = 0;
-      const el = navRef.current;
-      if (!el) return;
-      const shora = el.getBoundingClientRect().top;
-      /*
-       * Velikost rozhraní se dělá `zoom`em na `<html>` a ten míchá dvě
-       * soustavy: `getBoundingClientRect()` i `window.innerHeight` jsou
-       * v pixelech okna, ale `max-height` se zapisuje v pixelech rozvržení,
-       * které zoom teprve zvětší. Volné místo se proto měří v pixelech okna
-       * a teprve výsledek se dělí měřítkem – jinak sloupec při 125 % přetekl
-       * o 140 px pod okno, tedy přesně ta chyba, kterou to má opravovat.
-       * Měřítko drží App.tsx v `--ui-scale`.
-       */
-      const meritko = Number(getComputedStyle(document.documentElement).getPropertyValue("--ui-scale")) || 1;
-      const volnoVOkne = window.innerHeight - shora;
-      // 12 px pod sloupcem, ať poslední položka nekončí přesně na hraně okna.
-      setVyskaSloupce(Math.max(200, Math.round(volnoVOkne / meritko - 12)));
-    };
-    const naplanuj = () => {
-      if (naplanovano) return;
-      naplanovano = requestAnimationFrame(zmer);
-    };
-    zmer();
-    window.addEventListener("resize", naplanuj);
-    // Sloupec je přilepený: než se přilepí, jeho horní hrana se scrollem mění.
-    window.addEventListener("scroll", naplanuj, true);
-    return () => {
-      if (naplanovano) cancelAnimationFrame(naplanovano);
-      window.removeEventListener("resize", naplanuj);
-      window.removeEventListener("scroll", naplanuj, true);
-    };
-  }, [isNarrow]);
-  /* Hledá se po slovech, ne celý řetězec najednou. „hodinová sazba" je
-     přirozený dotaz, ale žádné klíčové slovo tuhle dvojici neobsahuje –
-     dřív proto nenašel nic. Každé slovo musí sedět někde v názvu sekce,
-     v názvu kategorie nebo v klíčových slovech. */
-  const slova = normalizeText(query.trim()).split(/\s+/).filter(Boolean);
-  const matches = slova.length
-    ? categories.flatMap((cat) =>
-        cat.subsections
-          .filter((sub) => {
-            const kde = [normalizeText(sub.label), normalizeText(cat.label), ...sub.keywords.map((k) => normalizeText(k))];
-            return slova.every((slovo) => kde.some((text) => text.includes(slovo)));
-          })
-          .map((sub) => ({ cat, sub })))
-    : [];
-
-  const select = (cat: CategoryDef, sub: SubsectionDef) => {
-    onSelect({ category: cat.category, subsection: sub.key });
-    onQueryChange("");
-    setOpen(false);
-  };
-
-  const currentCat = categories.find((c) => c.subsections.some((s) => s.key === section.subsection));
-  const currentSub = currentCat?.subsections.find((s) => s.key === section.subsection);
-
-  const badge = (n: number) => (
-    <span
-      style={{
-        minWidth: 18, height: 18, borderRadius: "var(--radius-pill)", background: "var(--danger)", color: "white",
-        fontSize: "var(--text-xs)", fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "0 5px",
-      }}
-    >
-      {n}
-    </span>
-  );
-
-  const body = (
-    <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-1)" }}>
-      <div style={{ position: "relative", marginBottom: "var(--space-2)" }}>
-        <span style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "var(--muted)", display: "flex", pointerEvents: "none" }}>
-          <SearchIcon size={14} />
-        </span>
-        <Input
-          type="search"
-          value={query}
-          onChange={(e) => onQueryChange(e.target.value)}
-          placeholder="Hledat v nastavení…"
-          aria-label="Hledat v nastavení"
-          autoComplete="off"
-          style={{ paddingLeft: 32 }}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") { e.preventDefault(); onQueryChange(""); }
-            if (e.key === "Enter" && matches[0]) { e.preventDefault(); select(matches[0].cat, matches[0].sub); }
-          }}
-        />
-      </div>
-
-      {slova.length > 0 ? (
-        matches.length === 0 ? (
-          <div style={{ padding: "var(--space-3)", color: "var(--muted)", fontSize: "var(--text-base)" }}>Nic nenalezeno</div>
-        ) : (
-          matches.map(({ cat, sub }) => (
-            <MenuItem key={sub.key} selected={section.subsection === sub.key} onClick={() => select(cat, sub)}>
-              <span style={{ color: "var(--muted)", fontSize: "var(--text-xs)", display: "block" }}>{cat.label} ›</span>
-              {sub.label}
-            </MenuItem>
-          ))
-        )
-      ) : (
-        categories.map((cat) => (
-          <div key={cat.category} data-tour={`settings-cat-${cat.category}`} style={{ marginBottom: "var(--space-2)" }}>
-            <div
-              style={{
-                display: "flex", alignItems: "center", gap: "var(--space-2)", padding: "var(--space-2) var(--space-3) var(--space-1)",
-                fontSize: "var(--text-xs)", fontWeight: 800, letterSpacing: 0.4, textTransform: "uppercase", color: "var(--muted)",
-              }}
-            >
-              {cat.icon}
-              {cat.label}
-            </div>
-            {cat.subsections.map((sub) => (
-              <MenuItem
-                key={sub.key}
-                data-tour={`settings-sub-${sub.key}`}
-                layout="between"
-                selected={section.subsection === sub.key}
-                onClick={() => select(cat, sub)}
-              >
-                <span>{sub.label}</span>
-                {sub.badge ? badge(sub.badge) : null}
-              </MenuItem>
-            ))}
-          </div>
-        ))
-      )}
-    </div>
-  );
-
-  if (isNarrow) {
-    return (
-      <details
-        data-tour="settings-categories"
-        open={open}
-        onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}
-        style={{ border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", background: "var(--panel)", padding: "var(--space-2) var(--space-3)" }}
-      >
-        <summary className="ui-summary" style={{ cursor: "pointer", fontWeight: 700, fontSize: "var(--text-base)", color: "var(--text)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-2)", minHeight: 32 }}>
-          <span>
-            <span style={{ color: "var(--muted)", fontWeight: 600 }}>{currentCat?.label} › </span>
-            {currentSub?.label}
-          </span>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform 0.15s" }}>
-            <path d="M6 9l6 6 6-6" />
-          </svg>
-        </summary>
-        <div style={{ paddingTop: "var(--space-3)" }}>{body}</div>
-      </details>
-    );
-  }
-
-  return (
-    <nav
-      ref={navRef}
-      data-tour="settings-categories"
-      aria-label="Sekce nastavení"
-      style={{
-        position: "sticky",
-        top: "var(--space-3)",
-        minWidth: 0,
-        // Vlastní posuvník: sloupec byl jen přilepený, takže se dlouhý seznam
-        // sekcí dal projet teprve po odrolování celé stránky dolů. Výška se
-        // měří (viz `vyskaSloupce`), protože `100vh` nezná lištu aplikace nad
-        // stránkou a poslední položka pak končila pod hranou okna.
-        maxHeight: vyskaSloupce ? `${vyskaSloupce}px` : "calc(100vh - var(--space-6))",
-        overflowY: "auto",
-        overscrollBehavior: "contain",
-        // Aby poslední položka nebyla nalepená na spodní hraně posuvníku.
-        paddingBottom: "var(--space-3)",
-        // Bez tohohle by se odsazení připočetlo k naměřené výšce a sloupec by
-        // přetekl přesně o tu jednu mezeru – při zvětšeném rozhraní o víc.
-        boxSizing: "border-box",
-      }}
-    >
-      {body}
-    </nav>
-  );
-}
-
 // Service Picker Component (similar to LanguagePicker) – reserved for future use
 
 // Role Picker Component – reserved for future use
@@ -3387,7 +2994,7 @@ function FunkceTarifu({ nazev }: { nazev: string }) {
     <Card>
       <CardHeader title={nazev} description="Součást tarifu Business a Enterprise." />
       <div style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.6 }}>
-        Tarif změníte v Nastavení → Servis → Předplatné. Stávající data zůstanou zachovaná.
+        Tarif změníte v Nastavení → Firma → Předplatné. Stávající data zůstanou zachovaná.
       </div>
     </Card>
   );

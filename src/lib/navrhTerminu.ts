@@ -18,7 +18,7 @@
  * Když servis má v nastavení otevírací dny (config.rezervace.dny), počítá se
  * v otevřených dnech bez státních svátků; jinak v kalendářních dnech.
  *
- * Vypnout jde v Nastavení → Zakázky → Návrh termínu (config.navrh_terminu = false).
+ * Vypnout jde v Nastavení → Průběh zakázky → Návrh termínu (config.navrh_terminu = false).
  */
 import { jeStatniSvatekCz } from "../../supabase/functions/_shared/svatky";
 

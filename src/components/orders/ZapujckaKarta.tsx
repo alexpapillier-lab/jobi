@@ -158,7 +158,7 @@ export function ZapujckaKarta({
             ? "Smlouva o zápůjčce se vytiskne po založení zakázky."
             : katalog.length > 0
             ? `Vyberete ze seznamu servisu (${katalog.length}) nebo vyplníte ručně; vytiskne se smlouva o zápůjčce.`
-            : "Zapíše se, co si zákazník odnáší, a vytiskne se smlouva o zápůjčce. Stálý seznam zařízení jde sepsat v Nastavení → Zakázky → Náhradní zařízení."}
+            : "Zapíše se, co si zákazník odnáší, a vytiskne se smlouva o zápůjčce. Stálý seznam zařízení jde sepsat v Nastavení → Doplňkové služby → Náhradní zařízení."}
         </span>
       </div>
     );

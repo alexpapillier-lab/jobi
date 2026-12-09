@@ -1,7 +1,7 @@
 /**
  * „Dlouho ve stavu“: štítek „V tomto stavu N dní“ v seznamu zakázek.
  *
- * Servis si v Nastavení → Zakázky → Dlouho ve stavu vybere stavy a u každého
+ * Servis si v Nastavení → Průběh zakázky → Dlouho ve stavu vybere stavy a u každého
  * počet dní (service_settings.config.dni_ve_stavu). Zakázka, která je ve
  * vybraném stavu tolik dní nebo déle, dostane v seznamu i v detailu
  * výrazný štítek. Typicky „Dokončeno“, které nikdo nepřepnul na

@@ -16,7 +16,7 @@ export function PerformedRepairAdder({
 }: {
   availableRepairs: DeviceRepair[];
   onAdd: (repair: { name: string; type: "selected" | "manual" | "hourly"; repairId?: string; price?: number; costs?: number; estimatedTime?: number; productIds?: string[]; hodiny?: number; sazba?: number; technik?: string; technikUserId?: string }) => void;
-  /** Hodinová sazba servisu (Nastavení → Zakázky → Hodinová práce). */
+  /** Hodinová sazba servisu (Nastavení → Ceny → Hodinová práce). */
   vychoziSazba?: number;
   /** Přezdívka přihlášeného – kdo práci nejspíš odvedl. */
   vychoziTechnik?: string;
@@ -219,7 +219,7 @@ export function PerformedRepairAdder({
               {hodinyCislo > 0 && sazbaCislo > 0
                 ? `${hodinyCislo.toLocaleString("cs-CZ")} h × ${sazbaCislo.toLocaleString("cs-CZ")} Kč = ${praceCena.toLocaleString("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Kč`
                 : !vychoziSazba
-                  ? "Výchozí sazbu nastavíte v Nastavení → Zakázky → Hodinová práce."
+                  ? "Výchozí sazbu nastavíte v Nastavení → Ceny → Hodinová práce."
                   : "Zadejte hodiny a sazbu."}
             </span>
             <button

@@ -77,7 +77,7 @@ export function jeZapomenuty(usek: Usek, ted: number = Date.now()): boolean {
 
 /**
  * Kroky, po kterých se naměřený čas zaokrouhluje na hodiny k účtování
- * (Nastavení → Zakázky → Hodinová práce, `config.zaokrouhleni_prace`).
+ * (Nastavení → Ceny → Hodinová práce, `config.zaokrouhleni_prace`).
  * 0 = nezaokrouhlovat. Výchozí je čtvrthodina – tak servisy účtují ručně.
  */
 export const ZAOKROUHLENI_PRACE = [

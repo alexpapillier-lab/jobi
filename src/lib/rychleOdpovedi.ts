@@ -3,7 +3,7 @@
  *
  * Nejde o samostatný systém šablon: rychlé odpovědi jsou pravidla
  * Automatizací (`automation_rules`) se spouštěčem `manual` – spravují se
- * na jednom místě (Nastavení → Komunikace → Automatizace), stejným editorem
+ * na jednom místě (Nastavení → Komunikace se zákazníkem → Automatizace), stejným editorem
  * a se stejnými proměnnými jako automatické SMS. Edge funkce
  * `automations-run` pravidla `manual` nikdy nespouští (vybírá jen svoje
  * spouštěče), takže se samy neodešlou.

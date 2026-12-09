@@ -19,7 +19,7 @@ function CardHeader({ title, description, right }: { title: ReactNode; descripti
 }
 
 /**
- * Nastavení → Zakázky → Detail zakázky: které sekce se v detailu ukazují.
+ * Nastavení → Průběh zakázky → Detail zakázky: které sekce se v detailu ukazují.
  *
  * Servis, který nepoužívá zákaznický portál, zápůjčky nebo kontrolu po
  * opravě, měl v každé zakázce tři karty navíc a k opravám scrolloval kolem

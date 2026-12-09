@@ -19,7 +19,7 @@ import {
 
 import { textChyby } from "../../utils/errorNormalizer";
 /**
- * Nastavení → Firma → Ochrana údajů.
+ * Nastavení → Pokročilé → Ochrana údajů.
  *
  * Pravidlo „zákazníka bez zakázky mladší než N let anonymizovat“. Počet let
  * se ukládá do service_settings.config.gdpr.anonymizacePoLetech přes RPC

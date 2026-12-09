@@ -163,7 +163,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
   );
   const role = useMemo(() => rozpoznejRoleStavu(statuses), [statuses]);
   /* Zapomenuté zakázky: rozpracované zakázky pobočky, které ve svém stavu
-     leží déle, než servis nastavil (Nastavení → Zakázky → Dlouho ve stavu).
+     leží déle, než servis nastavil (Nastavení → Průběh zakázky → Dlouho ve stavu).
      Jen upozornění v aplikaci – nic se neposílá. */
   const zapomenute = useMemo(
     () => spoctiZapomenute(zakazky, nastaveniDniVeStavu, statuses.map((s) => s.key), ted),
@@ -324,7 +324,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
           pocet={sekce.rezervace.length}
           ton="info"
           nacitam={nacitam}
-          prazdno="Na dnešek nikdo rezervaci nemá. Online rezervace zapnete v Nastavení → Zakázky → Online rezervace."
+          prazdno="Na dnešek nikdo rezervaci nemá. Online rezervace zapnete v Nastavení → Komunikace se zákazníkem → Online rezervace."
         >
           {sekce.rezervace.map((r) => {
             const plna = rezervace.find((x) => x.id === r.id);

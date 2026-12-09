@@ -155,7 +155,7 @@ export function DetailOpravy({
                     onChange={(type, value) => ulozSlevu(detailedTicket.id, type, value)}
                   />
 
-                  {/* Přednastavené slevy (Nastavení → Zakázky → Slevy): jedno
+                  {/* Přednastavené slevy (Nastavení → Ceny → Slevy): jedno
                       klepnutí místo výběru typu a vypisování hodnoty. Druhé
                       klepnutí na aktivní slevu ji zase sundá. */}
                   <TlacitkaSlev

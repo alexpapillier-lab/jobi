@@ -240,7 +240,7 @@ export function ApiObjednavkyNastaveni({ activeServiceId, tokeny, slug, maApi = 
         tajemstvím, které se ukáže jen jednou. Nedoručené zkusíme znovu 3× (po 1, 5 a 30 minutách).
       </p>
       <div data-tour="api-objednavky-webhook" style={{ display: "grid", gap: 8, marginBottom: 8 }}>
-        <input
+        <input className="ui-input"
           placeholder="https://vas-web.cz/jobi-webhook"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
@@ -319,14 +319,14 @@ export function ApiObjednavkyNastaveni({ activeServiceId, tokeny, slug, maApi = 
               <input type="checkbox" checked={formular.zapnuto} onChange={(e) => void ulozFormular({ ...formular, zapnuto: e.target.checked })} />
               <span style={{ color: "var(--text)" }}>Formulář je zapnutý</span>
             </label>
-            <textarea
+            <textarea className="ui-input"
               placeholder="Úvodní text nad formulářem (nepovinné)"
               defaultValue={formular.uvod}
               maxLength={400}
               onBlur={(e) => { if (e.target.value.trim() !== formular.uvod) void ulozFormular({ ...formular, uvod: e.target.value.trim() }); }}
               style={{ ...vstup, minHeight: 60, fontFamily: "inherit" }}
             />
-            <input
+            <input className="ui-input"
               placeholder="Odkaz na obchodní podmínky (https://…, nepovinné)"
               defaultValue={formular.podminkyUrl ?? ""}
               maxLength={500}
@@ -395,10 +395,7 @@ const kod: React.CSSProperties = {
 };
 const nadpis: React.CSSProperties = { fontWeight: 950, fontSize: 14, margin: "20px 0 8px", color: "var(--text)" };
 const popis: React.CSSProperties = { fontSize: 13, color: "var(--muted)", lineHeight: 1.6, margin: "0 0 10px" };
-const vstup: React.CSSProperties = {
-  padding: "10px 12px", borderRadius: 8, border: "1px solid var(--border)",
-  background: "var(--panel)", color: "var(--text)", fontSize: 13, minWidth: 0,
-};
+const vstup: React.CSSProperties = { minWidth: 0 };
 
 function Tlacitko({ children, onClick, disabled }: { children: React.ReactNode; onClick: () => void; disabled?: boolean }) {
   return (

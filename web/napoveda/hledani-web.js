@@ -40,7 +40,7 @@ export function spustHledaniNaWebu() {
         const vysledky = hledej(index, dotaz, 8);
         if (vysledky.length === 0) {
             const p = el("p", "Nic jsme nenašli. Zkuste jiné slovo, třeba „faktura“, „tisk“ nebo „SMS“. Nebo nám napište na ");
-            p.append(el("a", "info@appjobi.com", { href: "mailto:info@appjobi.com" }), ". Chybu v aplikaci nahlaste raději přímo v jobi: Nastavení → Aplikace → Nápověda a podpora → Nahlásit chybu.");
+            p.append(el("a", "info@appjobi.com", { href: "mailto:info@appjobi.com" }), ". Chybu v aplikaci nahlaste raději přímo v jobi: Nastavení → Moje aplikace → Nápověda a podpora → Nahlásit chybu.");
             vystup.append(p);
             return;
         }

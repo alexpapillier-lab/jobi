@@ -27,7 +27,7 @@ const dnesIso = () => {
 };
 
 /**
- * Nastavení → Firma → Pokladna: zapnutí modulu, pokladny a volby.
+ * Nastavení → Doplňkové služby → Pokladna: zapnutí modulu, pokladny a volby.
  *
  * Při prvním zapnutí se založí pokladna na každou pobočku (nebo jedna, když
  * servis pobočky nemá) a uloží se datum spuštění – starší vydané zakázky se

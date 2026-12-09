@@ -20,7 +20,7 @@ function CardHeader({ title, description, right }: { title: ReactNode; descripti
 }
 
 /**
- * Nastavení → Zakázky → Přesuny mezi pobočkami: zapínací modul zásilek.
+ * Nastavení → Firma → Přesuny mezi pobočkami: zapínací modul zásilek.
  *
  * Zapnutý modul (service_settings.config.zasilky) přidá stránku Zásilky,
  * kartu „Kde je zakázka“ v detailu a štítek místa v seznamu. Dává smysl jen

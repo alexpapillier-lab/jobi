@@ -8,7 +8,7 @@ import { reportError } from "../lib/reportError";
  * Tlačítko „Rychlé odpovědi“ u pole zprávy v SMS chatu (stránka SMS chaty
  * i vlákno v detailu zakázky). Výběr text jen vloží do pole – neodesílá.
  *
- * Odpovědi se spravují v Nastavení → Komunikace → Automatizace (karta
+ * Odpovědi se spravují v Nastavení → Komunikace se zákazníkem → Automatizace (karta
  * Rychlé odpovědi v SMS chatu); nabídka ukazuje i texty automatických SMS.
  */
 export function SmsRychleOdpovedi({

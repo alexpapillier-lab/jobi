@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { prihlasSe, testovaciJmeno, vidZakazku, zalozZakazku, zavriDetail } from "./pomocnici";
 
 /**
- * Nastavení → Zakázky → Náhradní zařízení → „Při vydání zakázky označit
+ * Nastavení → Doplňkové služby → Náhradní zařízení → „Při vydání zakázky označit
  * náhradní zařízení jako vrácené“ (config.nahradni_vratit_pri_vydani).
  *
  * Zapnuté: vydání zakázky (stav Dokončeno) doplní u půjčeného zařízení datum

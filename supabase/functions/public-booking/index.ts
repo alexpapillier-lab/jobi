@@ -13,7 +13,7 @@ import { tajnyKlic } from "../_shared/klice.ts";
  *   POST /v1/booking                      → nová rezervace {service, name, phone, email?, device, repair?, preferred_at?, note?}
  *   GET  /v1/booking.js?service=<slug>    → hotový formulář k vložení na web
  *
- * Rezervace má každý tarif (Nastavení → Zakázky → Online rezervace);
+ * Rezervace má každý tarif (Nastavení → Komunikace se zákazníkem → Online rezervace);
  * výběr opravy z ceníku ve formuláři potřebuje modul veřejného API, protože
  * ceník jde ven přes /v1/catalog. Neexistující servis a vypnuté rezervace
  * vracejí totéž, aby se přes endpoint nedaly hádat slugy.

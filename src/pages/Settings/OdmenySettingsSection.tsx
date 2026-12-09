@@ -37,7 +37,7 @@ function CardHeader({ title, description, right }: { title: ReactNode; descripti
   );
 }
 
-const pole: React.CSSProperties = { padding: "8px 10px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--panel)", color: "var(--text)", fontSize: 13, fontFamily: "inherit" };
+const pole: React.CSSProperties = { width: "auto" };
 
 /**
  * Nastavení → Tým → Odměny za opravy.
@@ -174,20 +174,20 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
               {nastaveni.pravidla.map((p, i) => (
                 <tr key={p.id} style={{ opacity: p.aktivni ? 1 : 0.55 }}>
                   <td style={{ padding: "6px 10px", borderBottom: "1px solid var(--border)" }}>
-                    <input aria-label="Název pravidla" value={p.nazev} placeholder={p.hledat} onChange={(e) => setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, nazev: e.target.value } : x)) }))} onBlur={(e) => uprav(p.id, { nazev: e.target.value.trim() })} style={{ ...pole, width: 160 }} />
+                    <input className="ui-input ui-input--sm" aria-label="Název pravidla" value={p.nazev} placeholder={p.hledat} onChange={(e) => setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, nazev: e.target.value } : x)) }))} onBlur={(e) => uprav(p.id, { nazev: e.target.value.trim() })} style={{ ...pole, width: 160 }} />
                   </td>
                   <td style={{ padding: "6px 10px", borderBottom: "1px solid var(--border)" }}>
-                    <input aria-label="Text v názvu opravy" value={p.hledat} onChange={(e) => setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, hledat: e.target.value } : x)) }))} onBlur={(e) => { const v = e.target.value.trim(); if (v) uprav(p.id, { hledat: v }); }} style={{ ...pole, width: 180 }} />
+                    <input className="ui-input ui-input--sm" aria-label="Text v názvu opravy" value={p.hledat} onChange={(e) => setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, hledat: e.target.value } : x)) }))} onBlur={(e) => { const v = e.target.value.trim(); if (v) uprav(p.id, { hledat: v }); }} style={{ ...pole, width: 180 }} />
                   </td>
                   <td style={{ padding: "6px 10px", borderBottom: "1px solid var(--border)", whiteSpace: "nowrap" }}>
-                    <input aria-label="Hodnota odměny" inputMode="decimal" value={String(p.hodnota)} onChange={(e) => setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, hodnota: Number(e.target.value.replace(",", ".")) || 0 } : x)) }))} onBlur={(e) => { const v = Number(e.target.value.replace(",", ".")); if (Number.isFinite(v) && v > 0) uprav(p.id, { hodnota: v }); }} style={{ ...pole, width: 80, textAlign: "right" }} />
-                    <select aria-label="Typ odměny" value={p.typ} onChange={(e) => uprav(p.id, { typ: e.target.value as TypOdmeny })} style={{ ...pole, marginLeft: 6 }}>
+                    <input className="ui-input ui-input--sm" aria-label="Hodnota odměny" inputMode="decimal" value={String(p.hodnota)} onChange={(e) => setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, hodnota: Number(e.target.value.replace(",", ".")) || 0 } : x)) }))} onBlur={(e) => { const v = Number(e.target.value.replace(",", ".")); if (Number.isFinite(v) && v > 0) uprav(p.id, { hodnota: v }); }} style={{ ...pole, width: 80, textAlign: "right" }} />
+                    <select className="ui-input ui-input--sm" aria-label="Typ odměny" value={p.typ} onChange={(e) => uprav(p.id, { typ: e.target.value as TypOdmeny })} style={{ ...pole, marginLeft: 6 }}>
                       <option value="castka">Kč</option>
                       <option value="procento">% z ceny</option>
                     </select>
                   </td>
                   <td style={{ padding: "6px 10px", borderBottom: "1px solid var(--border)" }}>
-                    <select aria-label="Komu" value={p.komu} onChange={(e) => uprav(p.id, { komu: e.target.value as KomuOdmena })} style={pole}>
+                    <select className="ui-input ui-input--sm" aria-label="Komu" value={p.komu} onChange={(e) => uprav(p.id, { komu: e.target.value as KomuOdmena })} style={pole}>
                       <option value="pridal">Kdo opravu přidal</option>
                       <option value="technik">Přidělený technik</option>
                     </select>
@@ -220,7 +220,7 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
           Odměna
           <span style={{ display: "inline-flex", gap: 6 }}>
             <Input inputMode="decimal" value={nove.hodnota} onChange={(e) => setNove((n) => ({ ...n, hodnota: e.target.value }))} placeholder="100" style={{ width: 90, textAlign: "right" }} />
-            <select value={nove.typ} onChange={(e) => setNove((n) => ({ ...n, typ: e.target.value as TypOdmeny }))} style={pole}>
+            <select className="ui-input ui-input--sm" value={nove.typ} onChange={(e) => setNove((n) => ({ ...n, typ: e.target.value as TypOdmeny }))} style={pole}>
               <option value="castka">Kč</option>
               <option value="procento">% z ceny</option>
             </select>
@@ -228,7 +228,7 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
         </label>
         <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
           Komu
-          <select value={nove.komu} onChange={(e) => setNove((n) => ({ ...n, komu: e.target.value as KomuOdmena }))} style={pole}>
+          <select className="ui-input ui-input--sm" value={nove.komu} onChange={(e) => setNove((n) => ({ ...n, komu: e.target.value as KomuOdmena }))} style={pole}>
             <option value="pridal">Kdo opravu přidal</option>
             <option value="technik">Přidělený technik</option>
           </select>
@@ -253,7 +253,7 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
                 <div style={{ color: "var(--muted)", fontSize: 12, lineHeight: 1.5 }}>{v.popis}</div>
                 {v.rezim === "stav" && nastaveni.kdy.rezim === "stav" && (
                   <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 6 }}>
-                    <select
+                    <select className="ui-input ui-input--sm"
                       aria-label="Stav, ve kterém se odměna připočítá"
                       value={nastaveni.kdy.stav ?? ""}
                       onChange={(e) => { if (e.target.value) nastavKdy({ rezim: "stav", stav: e.target.value }); }}

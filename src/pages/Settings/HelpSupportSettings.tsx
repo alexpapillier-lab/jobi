@@ -12,7 +12,7 @@ import { otevriVProhlizeci } from "../../lib/platform";
 import { KAPITOLY } from "../../lib/napovedaOdkazy";
 
 /**
- * Nastavení → Aplikace → Nápověda a podpora.
+ * Nastavení → Moje aplikace → Nápověda a podpora.
  *
  * Dvě věci na jednom místě: odkaz do nápovědy a formulář na hlášení chyby.
  * Formulář existuje proto, že hlášení e-mailem přicházela bez verze,

@@ -51,7 +51,7 @@ export function KontrolaPoOprave({
         <Button size="sm" variant="soft" disabled={!vybrana} onClick={() => vybrana && onChange(zalozKontrolu(vybrana))}>
           Načíst kontrolní seznam
         </Button>
-        <span style={{ fontSize: 12, color: "var(--muted)" }}>Šablony upravíte v Nastavení → Zakázky → Kontrola po opravě.</span>
+        <span style={{ fontSize: 12, color: "var(--muted)" }}>Šablony upravíte v Nastavení → Průběh zakázky → Kontrola po opravě.</span>
       </div>
     );
   }

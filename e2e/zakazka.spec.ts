@@ -102,7 +102,7 @@ test("asistent postupu jde skrýt křížkem a zapnout v Nastavení", async ({ p
     await asistent.getByRole("button", { name: "Skrýt asistenta postupu" }).click();
     await expect(asistent).toBeHidden();
 
-    // Znovu zapnout: Nastavení → Aplikace → Rozhraní → Chování.
+    // Znovu zapnout: Nastavení → Moje aplikace → Rozhraní → Ovládání a navigace.
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "settings" } })));
     const hledani = page.getByPlaceholder("Hledat v nastavení…");
     await expect(hledani).toBeVisible({ timeout: 20_000 });

@@ -8,7 +8,7 @@ import { prihlasSe } from "./pomocnici";
  * se ukládalo, ale při dalším načtení ho přepsala starší kopie. Zákazník to
  * hlásil dvakrát a poznat to jde jedině tím, že se aplikace znovu načte.
  */
-/** Nastavení → Aplikace → Rozhraní. Přes hledání, protože v levém sloupci
+/** Nastavení → Moje aplikace → Rozhraní. Přes hledání, protože v levém sloupci
  *  je položka podle výšky okna pod přehybem a klik na ni nemusí projít. */
 async function otevriRozhrani(page: import("@playwright/test").Page) {
   // Do nastavení se skáče událostí aplikace, ne klikem do postranní lišty:
