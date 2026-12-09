@@ -7,7 +7,7 @@
  *
  * Vzorky (doba přijetí → dokončení dokončených, nestornovaných zakázek servisu
  * za 6 měsíců) vydává RPC `navrh_terminu_vzorky` (migrace
- * 20261231140000_navrh_terminu.sql). Tady se vybírají podobné zakázky,
+ * 20261231210000_navrh_terminu.sql). Tady se vybírají podobné zakázky,
  * ořezávají extrémy a počítá medián:
  *
  *   1. stejný model a stejná oprava,
