@@ -10,6 +10,13 @@ type Radek = Record<string, any>;
 
 const bezMezer = (s: string) => s.replace(/^\s+|\s+$/g, "");
 
+/** public.zakazka_dlouho_ve_stavu (migrace 20261231160000): aspoň N celých 24h dní ve stavu. */
+function dlouho(t: Radek, p: Radek | null | undefined): boolean {
+  const dni = p?.[t.status];
+  if (typeof dni !== "number" || dni < 1 || !t.status_changed_at) return false;
+  return Date.parse(t.status_changed_at) <= Date.now() - Math.min(Math.floor(dni), 365) * 86_400_000;
+}
+
 function pravidla(a: Radek, tickets: Radek[]) {
   const q = bezMezer(String(a.p_hledani ?? "")).toLowerCase();
   const qd = q.replace(/\D/g, "");
@@ -64,9 +71,10 @@ export function zakazkySeznam(a: Radek, tickets: Radek[], claims: Radek[]) {
   const hledam = bezMezer(String(a.p_hledani ?? "")) !== "";
   const zak = a.p_skupina === "reklamace" ? [] : pravidla(a, tickets)
     .filter((r) => r.hledani && (a.p_stav == null || r.st === a.p_stav) && patri(a.p_skupina, hledam, r))
+    .filter((r) => a.p_dlouho == null || dlouho(r.t, a.p_dlouho))
     .map((r) => ({ typ: "ticket", id: r.t.id, created: r.t.created_at, termin: r.t.expected_completion_at, radek: r.t }));
   const pod = a.p_reklamace_podskupina ?? "all";
-  const rek = reklamace(a, claims)
+  const rek = (a.p_dlouho != null ? [] : reklamace(a, claims))
     .filter((r) => r.hledani && (
       (a.p_skupina === "reklamace" && (pod === "all" || (pod === "final" && r.finalni) || (pod === "active" && !r.finalni))) ||
       (!!a.p_s_reklamacemi && (a.p_skupina === "all" || a.p_skupina === "final") && (a.p_stav == null || r.st === a.p_stav) && (a.p_skupina === "all" || r.finalni))))
@@ -103,5 +111,8 @@ export function zakazkyPocty(a: Radek, tickets: Radek[], claims: Radek[]) {
     termin: n((x) => !x.skryta && x.termin, zs),
     reklamace: c.length,
     stavy,
+    ...(a.p_dlouho != null
+      ? { dlouho: r.filter((x) => patri(a.p_skupina, hledam, x) && (a.p_stav == null || x.st === a.p_stav) && dlouho(x.t, a.p_dlouho)).length }
+      : {}),
   };
 }
