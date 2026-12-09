@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Vaše rezervace</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="rezervace.css?v=20270105" />
+  <!-- Bez inline skriptů (CSP ve web/_headers); adresa funkce z ../z/portal-config.js. -->
+  <script defer src="../z/portal-config.js?v=20260906"></script>
+  <script defer src="rezervace.js?v=20270105"></script>
+</head>
+<body>
+  <main class="karta">
+    <p class="servis" id="servis"></p>
+    <h1 id="nadpis">Vaše rezervace</h1>
+    <p id="text">Načítám…</p>
+    <dl id="udaje" hidden></dl>
+
+    <div id="akce" hidden>
+      <button type="button" id="presunout">Změnit termín</button>
+      <button type="button" id="zrusit" class="vedlejsi">Zrušit rezervaci</button>
+    </div>
+
+    <form id="formPresun" hidden>
+      <label>Nový den <input type="date" id="den" required /></label>
+      <label>Čas <select id="cas" required></select></label>
+      <p id="chybaDne" class="chyba" role="alert"></p>
+      <button type="submit" id="potvrditPresun">Poslat nový termín</button>
+      <button type="button" class="vedlejsi" id="zpetPresun">Zpět</button>
+    </form>
+
+    <div id="potvrzeniZruseni" hidden>
+      <p>Opravdu chcete rezervaci zrušit? Servis dostane zprávu.</p>
+      <button type="button" id="anoZrusit" class="nebezpecne">Ano, zrušit rezervaci</button>
+      <button type="button" class="vedlejsi" id="zpetZruseni">Ne, ponechat</button>
+    </div>
+
+    <p id="zprava" class="chyba" role="alert"></p>
+    <p id="kontakt" class="kontakt"></p>
+    <noscript><p>Pro změnu rezervace zapněte v prohlížeči JavaScript, nebo zavolejte servisu.</p></noscript>
+  </main>
+</body>
+</html>

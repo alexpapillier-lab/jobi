@@ -5,7 +5,7 @@ nazev: Online rezervace, jobi Web, import dat a API
 shrnuti: Rezervace z webu, jobi Web, API a webhooky a nahrání zákazníků, katalogu a skladu ze souboru.
 obrazovky: [calendar, dnes, customers, devices, settings:orders_rezervace, settings:service_api]
 pruvodci: [nastaveni-rezervace, kalendar, objednavky-z-webu, nastaveni-api]
-klicova_slova: [rezervace, objednání, svátky, dovolená, oznámení zákazníkovi, formulář na web, widget, import, csv, api, token, webhook]
+klicova_slova: [rezervace, objednání, svátky, dovolená, oznámení zákazníkovi, připomínka, změna termínu, formulář na web, widget, import, csv, api, token, webhook]
 overeno: 2026-12-09
 ---
 
@@ -18,6 +18,12 @@ Rezervace s termínem uvidíte v **Kalendáři** přímo v agendě i na časové
 **Potvrdit**, **Přesunout** a **Zrušit** otevřou okno, kde rovnou rozhodnete, jestli zákazníkovi dát vědět: e-mailem (když ho vyplnil) a se SMS modulem i SMS, pokud má zákazník souhlas se servisními SMS. Zpráva má pevný text – termín, zařízení, opravu z ceníku a kontakt na vás; u zrušení omluvu a nabídku jiného termínu. U zrušení můžete oznámení vypnout a zákazníkovi zavolat sami. Pod rezervací pak vidíte, jestli a kudy zákazník zprávu dostal, nebo proč neodešla (třeba chybí souhlas se SMS). Zrušenou rezervaci už nejde vrátit, proto se jobi před zrušením zeptá.
 
 Když zákazník ve formuláři vyplní e-mail, přijde mu potvrzení, že rezervace dorazila, s termínem a kontaktem na servis. Potvrzení na jednu adresu i počet potvrzení za den jsou omezené, aby formulář nešlo zneužít k rozesílání pošty. Rezervace se uloží vždy, jen potvrzení pak nepřijde.
+
+V potvrzení i v dalších e-mailech o rezervaci je odkaz, kterým si zákazník **sám změní termín nebo rezervaci zruší** – jde to nejpozději hodinu před termínem a nový termín si vybere jen v otevírací době mimo svátky a vaše zavřené dny. Změna se vám hned ukáže v Kalendáři (u rezervace „Zákazník sám přesunul termín… – potvrďte ho“) a přijde vám o ní e-mail na adresu firmy. Přesunutá rezervace čeká znovu na vaše potvrzení.
+
+V nastavení rezervací můžete zapnout **připomínku den před termínem**: potvrzeným rezervacím jobi ráno den předem pošle e-mail s termínem, adresou a odkazem na změnu. Se SMS modulem můžete přidat i SMS – dostanou ji jen zákazníci se souhlasem se servisními SMS a čerpá z vašeho balíčku. U rezervace pak vidíte, jestli připomínka odešla.
+
+Proti robotům formulář chrání limity (10 rezervací za hodinu z jedné adresy, 100 za den na servis) a ověření, že zákazník není robot, které se ukáže nad tlačítkem Odeslat. Má-li váš web přísnou bezpečnostní politiku (Content-Security-Policy), povolte v ní skript a rámy z appjobi.com.
 
 
 **Jobi Web** jsou hotové prvky pro váš vlastní web: formulář „Pošlete nám zařízení“, ceník oprav a rezervace s výběrem oprav a cenou. Kód pro vložení na web zkopírujete v **{{nastaveni:service_api}}**. {{dostupnost:web}}

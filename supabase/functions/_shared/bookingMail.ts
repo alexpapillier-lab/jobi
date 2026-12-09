@@ -31,6 +31,8 @@ export type RezervaceMail = {
   note: string | null;
   /** Oprava je vybraná z ceníku servisu (ne volný text z formuláře). */
   oprava_z_ceniku?: boolean;
+  /** Odkaz pro zákazníka – změna termínu / zrušení (appjobi.com/rezervace/?t=…). */
+  odkaz_zmeny?: string;
 };
 
 /** Termín v pražském čase; bez termínu se řekne, že si zákazník žádný nevybral. */
@@ -94,7 +96,9 @@ ${r.model_name ? `<tr><td style="color:#666">Zařízení</td><td><b>${esc(r.mode
 ${oprava ? `<tr><td style="color:#666">Oprava</td><td><b>${esc(oprava)}</b></td></tr>` : ""}
 <tr><td style="color:#666">Termín</td><td><b>${esc(kdyProZakaznika(r.preferred_at))}</b></td></tr>
 </table>
-<p>Kdybyste se nemohli dostavit, dejte nám prosím vědět.</p>
+${r.odkaz_zmeny
+    ? `<p>Kdybyste se nemohli dostavit, <a href="${esc(r.odkaz_zmeny)}">změňte si termín nebo rezervaci zrušte</a> – jde to nejpozději hodinu před termínem.</p>`
+    : "<p>Kdybyste se nemohli dostavit, dejte nám prosím vědět.</p>"}
 <p style="margin-top:20px"><b>${esc(nazev)}</b>${kontakt ? `<br>${esc(kontakt)}` : ""}</p>
 <p style="color:#888;font-size:12px;margin-top:24px">Tento e-mail byl odeslán automaticky po vyplnění rezervačního formuláře na webu servisu.</p>
 </div>`;

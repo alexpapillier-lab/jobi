@@ -196,6 +196,22 @@ export function RezervaceSettingsSection({ activeServiceId }: { activeServiceId:
             </div>
           )}
 
+          <div data-tour="settings-rezervace-pripominka" style={{ display: "grid", gap: 6, fontSize: 13 }}>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+              <input type="checkbox" checked={nastaveni.pripominka} onChange={(e) => void uloz({ ...nastaveni, pripominka: e.target.checked, pripominkaSms: e.target.checked && nastaveni.pripominkaSms })} />
+              Den před termínem poslat zákazníkovi připomínku e-mailem
+            </label>
+            {nastaveni.pripominka && has("sms") && (
+              <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", marginLeft: 24 }}>
+                <input type="checkbox" checked={nastaveni.pripominkaSms} onChange={(e) => void uloz({ ...nastaveni, pripominkaSms: e.target.checked })} />
+                …a SMS (jen zákazníkům se souhlasem se servisními SMS; čerpá z balíčku)
+              </label>
+            )}
+            <div style={{ color: "var(--muted)" }}>
+              Jen potvrzeným rezervacím, ráno den předem. V e-mailu je odkaz, kterým si zákazník termín sám změní nebo rezervaci zruší – změnu uvidíte v Kalendáři a přijde vám e-mail.
+            </div>
+          </div>
+
           <div data-tour="settings-rezervace-zavreno" style={{ display: "grid", gap: 8, fontSize: 13 }}>
             <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
               <input type="checkbox" checked={nastaveni.svatky} onChange={(e) => void uloz({ ...nastaveni, svatky: e.target.checked })} />
@@ -275,7 +291,7 @@ export function RezervaceSettingsSection({ activeServiceId }: { activeServiceId:
             {maCenik
               ? "Formulář nabídne model a opravu z vašeho ceníku i s předběžnou cenou a délkou opravy."
               : "Zákazník popíše závadu vlastními slovy. Výběr opravy z ceníku s cenou a délkou opravy přidá modul veřejného API (Nastavení → Firma → API)."}
-            {" "}Ochrana proti robotům a limit 10 rezervací za hodinu z jedné adresy jsou součástí.
+            {" "}Ochrana proti robotům (ověření Cloudflare Turnstile) a limity – 10 rezervací za hodinu z jedné adresy, 100 za den na servis – jsou součástí. Pokud má váš web přísnou bezpečnostní politiku (CSP), povolte v ní rámy z appjobi.com.
           </p>
         </div>
       )}
