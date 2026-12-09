@@ -107,6 +107,11 @@ záložku, klíč stavu, délku hledaného textu (ne text), číslo stránky.
   po dávkách 500 (stejný objem jako dřív, ale filtruje server).
 - **Hledání**: úhozy se slévají (200 ms) do jednoho dotazu.
 - **Počty v záložkách a v nabídce stavů**: `zakazky_pocty`, paralelně se stránkou.
+- **Filtr „Dlouho ve stavu (N)“** (zapomenuté zakázky): parametr `p_dlouho`
+  (`{stav: dni}`) u `zakazky_seznam` (jen zakázky po limitu, bez reklamací)
+  a `zakazky_pocty` (klíč `dlouho`), migrace
+  `20261231160000_zakazky_dlouho_ve_stavu.sql`. Klient ho posílá, jen když
+  je hlídání zapnuté; bez něj se funkce chovají jako dřív.
 - **Realtime**: změna zakázky (i dotažení po výpadku spojení) a změna
   reklamací načtou stránku a počty znovu (slité po 300 ms). Řádky na
   stránce se do té doby ukazují v aktuální podobě z paměti; zakázka, která

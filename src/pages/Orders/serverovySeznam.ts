@@ -47,6 +47,14 @@ export type DotazSeznamu = {
   hraniceTerminu: Date;
   sReklamacemi: boolean;
   podskupinaReklamaci: ClaimsSubGroup;
+  /**
+   * Hlídání „Dlouho ve stavu“ ({stav: dni}, dlouhoProServer); null = vypnuté.
+   * Posílá se jen vyplněné – stará databáze bez parametru p_dlouho tak
+   * funguje dál, dokud se filtr nepoužije.
+   */
+  hlidaniDlouho?: Record<string, number> | null;
+  /** Filtr „Dlouho ve stavu“ zapnutý: stránka jen se zakázkami po limitu. */
+  jenDlouho?: boolean;
 };
 
 export type RadekStranky = { typ: "ticket" | "claim"; id: string; radek: Record<string, unknown> };
@@ -60,6 +68,8 @@ export type PoctySeznamu = {
   termin: number;
   reklamace: number;
   stavy: Record<string, number>;
+  /** Zakázky po limitu stavu ve zvolené záložce a stavu; null = hlídání vypnuté. */
+  dlouho: number | null;
 };
 
 /**
@@ -97,6 +107,7 @@ export async function nactiStranku(klient: Klient, d: DotazSeznamu, offset: numb
       p_reklamace_podskupina: d.podskupinaReklamaci,
       p_offset: o,
       p_limit: l,
+      ...(d.jenDlouho && d.hlidaniDlouho ? { p_dlouho: d.hlidaniDlouho } : {}),
     });
     if (error) throw error;
     return (data ?? []) as { typ: "ticket" | "claim"; id: string; radek: Record<string, unknown>; celkem: number }[];
@@ -128,7 +139,10 @@ export async function nactiVse(klient: Klient, d: DotazSeznamu, jeAktualni: () =
 }
 
 export async function nactiPocty(klient: Klient, d: DotazSeznamu): Promise<PoctySeznamu> {
-  const { data, error } = await (klient.rpc as any)("zakazky_pocty", spolecne(d));
+  const { data, error } = await (klient.rpc as any)("zakazky_pocty", {
+    ...spolecne(d),
+    ...(d.hlidaniDlouho ? { p_dlouho: d.hlidaniDlouho } : {}),
+  });
   if (error) throw error;
   const p = (data ?? {}) as Partial<PoctySeznamu>;
   return {
@@ -140,6 +154,7 @@ export async function nactiPocty(klient: Klient, d: DotazSeznamu): Promise<Pocty
     termin: Number(p.termin ?? 0),
     reklamace: Number(p.reklamace ?? 0),
     stavy: (p.stavy ?? {}) as Record<string, number>,
+    dlouho: d.hlidaniDlouho ? Number(p.dlouho ?? 0) : null,
   };
 }
 

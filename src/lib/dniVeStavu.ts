@@ -116,3 +116,73 @@ export function pocetDni(n: number): string {
 export function textDniVeStavu(n: number): string {
   return `V tomto stavu ${pocetDni(n)}`;
 }
+
+/**
+ * Zakázka překročila limit svého stavu (filtr „Dlouho ve stavu“, karta
+ * Zapomenuté zakázky na Dnes). Stejné pravidlo jako štítek i jako
+ * public.zakazka_dlouho_ve_stavu na serveru (migrace 20261231160000).
+ */
+export function jeDlouhoVeStavu(
+  t: { status?: string | null; statusChangedAt?: string | null },
+  nastaveni: NastaveniDniVeStavu,
+  ted: Date = new Date(),
+): boolean {
+  return dniVeStavu(t, nastaveni, ted) !== null;
+}
+
+/** Parametr p_dlouho pro zakazky_seznam / zakazky_pocty: {stav: dni}, vypnuté hlídání = null. */
+export function dlouhoProServer(n: NastaveniDniVeStavu): Record<string, number> | null {
+  return jeHlidaniZapnute(n) ? { ...n.dniPodleStavu } : null;
+}
+
+export type ZapomenuteVeStavu = { stav: string; pocet: number; nejdeleDni: number };
+
+/**
+ * Karta „Zapomenuté zakázky“ na Dnes: kolik zakázek překročilo limit,
+ * po stavech v pořadí `poradiStavu` (stavy servisu), u každého nejdelší
+ * doba ve stavu. Prázdné pole = karta se neukáže.
+ */
+export function spoctiZapomenute(
+  zakazky: readonly { status?: string | null; statusChangedAt?: string | null }[],
+  nastaveni: NastaveniDniVeStavu,
+  poradiStavu: readonly string[],
+  ted: Date = new Date(),
+): ZapomenuteVeStavu[] {
+  if (!jeHlidaniZapnute(nastaveni)) return [];
+  const podle = new Map<string, ZapomenuteVeStavu>();
+  for (const z of zakazky) {
+    const dni = dniVeStavu(z, nastaveni, ted);
+    if (dni === null || !z.status) continue;
+    const p = podle.get(z.status);
+    if (p) {
+      p.pocet += 1;
+      p.nejdeleDni = Math.max(p.nejdeleDni, dni);
+    } else podle.set(z.status, { stav: z.status, pocet: 1, nejdeleDni: dni });
+  }
+  const poradi = new Map(poradiStavu.map((k, i) => [k, i] as const));
+  return [...podle.values()].sort((a, b) => (poradi.get(a.stav) ?? 1e9) - (poradi.get(b.stav) ?? 1e9) || a.stav.localeCompare(b.stav));
+}
+
+/**
+ * Proklik z karty na Dnes do seznamu zakázek s filtrem „Dlouho ve stavu“.
+ *
+ * Zakázky se nemusí být ještě připojené (App je mountuje až při první
+ * návštěvě), proto se požadavek nejdřív odloží a seznam si ho vyzvedne při
+ * připojení; když už běží, dostane ho hned událostí.
+ */
+export const UDALOST_FILTRU_DLOUHO = "jobsheet:filtr-dlouho-ve-stavu";
+export type PozadavekFiltruDlouho = { stav: string | null };
+let odlozenyPozadavek: PozadavekFiltruDlouho | null = null;
+
+export function pozadejFiltrDlouho(stav: string | null): void {
+  odlozenyPozadavek = { stav };
+  window.dispatchEvent(new CustomEvent(UDALOST_FILTRU_DLOUHO));
+  window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "orders" } }));
+}
+
+/** Vyzvedne odložený požadavek (jen jednou). */
+export function vezmiPozadavekFiltruDlouho(): PozadavekFiltruDlouho | null {
+  const p = odlozenyPozadavek;
+  odlozenyPozadavek = null;
+  return p;
+}
