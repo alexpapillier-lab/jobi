@@ -6,7 +6,7 @@ shrnuti: Zapomenuté heslo, aplikace se nepřipojí, chybějící stránka nebo 
 obrazovky: [settings:about_help, settings:appearance_modules, settings:orders_deleted, settings:service_subscription, settings:profile_me]
 pruvodci: []
 klicova_slova: [nejde, nefunguje, chyba, problém, heslo, zapomenuté heslo, dvoufázové ověření, 2fa, ověřovací aplikace, kód z aplikace, nevidím, chybí, nahlásit chybu, podpora, ukázková data, připojení, cloud není dostupný, offline, internet, oznámení od jobi, proužek, údržba, novinka]
-overeno: 2026-12-08
+overeno: 2026-12-09
 ---
 
 ## Zapomněl jsem heslo
@@ -19,6 +19,8 @@ Nové heslo musí mít alespoň 8 znaků. Starší kratší heslo platí dál, d
 ## Dvoufázové ověření
 
 Dvoufázové ověření chrání účet, i kdyby někdo zjistil vaše heslo. Zapnete ho v **{{nastaveni:profile_me}}** v části **Přihlášení a zabezpečení**: klikněte na **Zapnout**, naskenujte QR kód ověřovací aplikací v telefonu (Google Authenticator, Microsoft Authenticator, 1Password, Hesla v iPhonu…) a opište šestimístný kód. Od té doby po hesle zadáváte i kód z aplikace. Kód se mění každých 30 sekund.
+
+Na ostatních počítačích a telefonech, kde jste přihlášení, si jobi po zapnutí kód vyžádá také. Dokud ho tam nezadáte, data se v nich nenačtou ani neuloží. Kód hlídá i server, takže samotné heslo k datům nestačí ani mimo aplikaci.
 
 Doporučujeme přidat i **záložní zařízení** (druhý telefon, tablet nebo správce hesel). Když o telefon přijdete, přihlásíte se kódem ze zálohy. Bez zálohy napište z e-mailu svého účtu na info@appjobi.com. Po ověření totožnosti vám ověření vypneme. Obnova hesla dvoufázové ověření nevypíná.
 

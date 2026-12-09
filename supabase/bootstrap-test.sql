@@ -128,6 +128,22 @@ create table if not exists auth.identities (
   primary key (provider, id)
 );
 
+-- Ověřovací faktory (MFA). public._mfa_splneno() čte jen user_id a status;
+-- typ status je v Supabase výčet auth.factor_status jako tady.
+do $$ begin
+  create type auth.factor_status as enum ('unverified', 'verified');
+exception when duplicate_object then null; end $$;
+create table if not exists auth.mfa_factors (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  friendly_name text,
+  factor_type text not null default 'totp',
+  status auth.factor_status not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists mfa_factors_user_id_idx on auth.mfa_factors (user_id);
+
 -- auth.uid() / auth.jwt() / auth.role() — čtou stejný GUC jako Supabase.
 -- V testu se dá uživatel nasimulovat:
 --   set local role authenticated;

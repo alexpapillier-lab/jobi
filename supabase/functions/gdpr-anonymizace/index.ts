@@ -25,6 +25,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { tajnyKlic } from "../_shared/klice.ts";
+import { mfaChybi, MFA_CHYBI_HLASKA } from "../_shared/pristup.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -146,6 +147,7 @@ serve(async (req) => {
     const { data: userData, error: userErr } = await svc.auth.getUser(token);
     const user = userData?.user;
     if (userErr || !user) return json({ error: "Unauthorized" }, 401);
+    if (mfaChybi(req, user)) return json({ error: MFA_CHYBI_HLASKA, code: "mfa_required" }, 403);
 
     const serviceId = typeof body.serviceId === "string" ? body.serviceId : "";
     if (!UUID.test(serviceId)) return json({ error: "Chybí serviceId." }, 400);

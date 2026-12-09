@@ -22,7 +22,7 @@ import {
 } from "../_shared/statistikyReport.ts";
 import { vykresliReportPdf, type KpiReportu, type Pisma, type ReportData } from "./pdf.ts";
 import { resendFetch, type PojistkaEmailu } from "../_shared/resend.ts";
-import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
+import { zamceniServisu, statusZamceni, mfaChybi } from "../_shared/pristup.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 /**
@@ -154,6 +154,8 @@ async function prihlasenyUzivatel(req: Request, supabaseUrl: string): Promise<{ 
     auth: { persistSession: false },
   });
   const { data: { user } } = await userClient.auth.getUser();
+  // Účet s dvoufázovým ověřením bez zadaného kódu (aal1) se bere jako nepřihlášený.
+  if (mfaChybi(req, user)) return null;
   return user ? { id: user.id, email: user.email ?? null } : null;
 }
 
