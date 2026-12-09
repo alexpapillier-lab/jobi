@@ -337,7 +337,7 @@ PHP: `hash_equals('sha256=' . hash_hmac('sha256', file_get_contents('php://input
 ## 8. Formulář Jobi (bez vlastního formuláře)
 
 Nastavení → API → Objednávky z webu → **Formulář Jobi pro váš web**:
-zapnout, úvodní text, odkaz na podmínky. Na web vložte:
+zapnout, úvodní text, odkaz na podmínky, barva tlačítek. Na web vložte:
 
 ```html
 <div id="jobi-objednavka"></div>
@@ -350,5 +350,17 @@ závadu, předání osobně / poštou (s adresou pro vrácení) a povinný souhl
 s podmínkami. Objednávka přijde jako „formulář Jobi“ s číslem
 `JOBI-RRMMDD-XXXXXX`; souhlas se uloží jako elektronické odsouhlasení (čas,
 IP, prohlížeč) a vytiskne se na zakázkovém listu. Limit 10 objednávek za
-hodinu z jedné adresy a 60 za hodinu na servis. Barvu změníte CSS proměnnou
-`--jobi-akcent` na `.jobi-obj`.
+hodinu z jedné adresy a 60 za hodinu na servis.
+
+Vzhled: třídy s prefixem `jobi-o` (ceník `jobi-c`), systémové bezpatkové
+písmo, světlý/tmavý vzhled podle barev stránky (ne podle systému
+návštěvníka), rozvržení podle šířky kontejneru. Barva tlačítek: CSS proměnná
+`--jobi-akcent` na `#jobi-objednavka` > atribut `data-akcent` > barva
+z nastavení > výchozí.
+
+Napojení na ceník (`/v1/embed.js`): tlačítko Objednat v ceníku pošle
+událost `jobi:objednat` s `{ model_id, repair_id }` a formulář na stejné
+stránce se předvyplní. Když je formulář jinde, dejte ceníku
+`data-formular="/adresa-formulare"` – odkaz pak nese
+`#jobi-objednat=<model_id>,<repair_id>`. Zdroj obou skriptů:
+`supabase/functions/_shared/embedy.ts`.

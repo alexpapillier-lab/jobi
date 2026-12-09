@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase, supabaseUrl, supabaseAnonKey, supabaseFetch } from "../../lib/supabaseClient";
 import { showToast } from "../../components/Toast";
 import { POPIS_UDALOSTI, UDALOSTI, type Udalost } from "../../lib/objednavky";
@@ -61,6 +61,7 @@ function kdy(x: string | null) {
  */
 export function ApiObjednavkyNastaveni({ activeServiceId, tokeny, slug, maApi = true, maFormular = true }: { activeServiceId: string | null; tokeny: TokenRadek[]; slug: string | null; maApi?: boolean; maFormular?: boolean }) {
   const [formular, setFormular] = useState<NastaveniFormulare | null>(null);
+  const akcentCasovac = useRef<number | undefined>(undefined);
   const [webhook, setWebhook] = useState<Webhook | null>(null);
   const [url, setUrl] = useState("");
   const [udalosti, setUdalosti] = useState<Udalost[]>([...UDALOSTI]);
@@ -333,10 +334,32 @@ export function ApiObjednavkyNastaveni({ activeServiceId, tokeny, slug, maApi = 
               onBlur={(e) => { const v = e.target.value.trim() || null; if (v !== formular.podminkyUrl) void ulozFormular({ ...formular, podminkyUrl: v }); }}
               style={vstup}
             />
+            <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
+              <label htmlFor="formular-akcent" style={{ color: "var(--text)" }}>Barva tlačítek</label>
+              <input id="formular-akcent" type="color"
+                value={formular.akcent ?? "#0e7c86"}
+                onChange={(e) => {
+                  // Výběr barvy posílá změny průběžně – uloží se až po chvíli klidu.
+                  const dalsi = { ...formular, akcent: e.target.value.toLowerCase() };
+                  setFormular(dalsi);
+                  window.clearTimeout(akcentCasovac.current);
+                  akcentCasovac.current = window.setTimeout(() => void ulozFormular(dalsi), 700);
+                }}
+                style={{ width: 44, height: 30, padding: 0, border: "1px solid var(--border)", borderRadius: 6, background: "transparent", cursor: "pointer" }}
+              />
+              {formular.akcent && (
+                <Tlacitko onClick={() => void ulozFormular({ ...formular, akcent: null })}>Výchozí</Tlacitko>
+              )}
+              <span style={{ ...popis, margin: 0 }}>Písmo i světlý/tmavý vzhled se přizpůsobí samy.</span>
+            </div>
             {formular.zapnuto && slug && (
               <>
                 <pre style={kod}>{`<div id="jobi-objednavka"></div>
 <script src="${supabaseUrl}/functions/v1/public-order-form/embed.js?service=${slug}"></script>`}</pre>
+                <p style={{ ...popis, margin: 0 }}>
+                  Máte na stejné stránce i ceník z Jobi? Tlačítko Objednat u opravy v ceníku
+                  formulář rovnou předvyplní (model i opravu).
+                </p>
                 <div>
                   <Tlacitko onClick={() => void zkopiruj(`<div id="jobi-objednavka"></div>\n<script src="${supabaseUrl}/functions/v1/public-order-form/embed.js?service=${slug}"></script>`)}>Kopírovat kód</Tlacitko>
                 </div>
