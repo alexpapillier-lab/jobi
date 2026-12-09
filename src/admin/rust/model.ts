@@ -668,8 +668,8 @@ export const CILE_OZNAMENI = [
 export type CilOznameni = (typeof CILE_OZNAMENI)[number]["id"];
 /** Cílení, které zatím nejde bezpečně – proč. */
 export const NEPODPOROVANE_CILE = [
-  { nazev: "Beta testeři", proc: "V datech zatím není beta skupina (vznikne s feature flags v Provozu). Do té doby použijte „Vybrané servisy“." },
-  { nazev: "Platforma (web, macOS, Windows…)", proc: "Platformu členů zná jen telemetrie, která čeká na schválení zásad. Bez ní by cílení bylo odhadem." },
+  { nazev: "Beta testeři", proc: "Skupina Beta existuje jen ve Feature flags (Provoz) a oznámení ji jako cíl neumí. Beta servisy vyberte ručně přes „Vybrané servisy“." },
+  { nazev: "Platforma (web, macOS, Windows…)", proc: "Telemetrie zná jen platformu, na které člen aplikaci naposledy otevřel (a desktop ji hlásí až od verze vydané po 0.8.0). Cílení podle ní by bylo odhadem, proto oznámení tenhle cíl nemají." },
 ] as const;
 
 export type NavrhOznameni = { typ: string; nazev: string; text: string; odkaz: string; zobrazitOd: string; zobrazitDo: string; cil: CilOznameni; cilServisy: string[]; cilModul: string };
@@ -775,7 +775,7 @@ export function sestavReport(v: VstupReportu): Report {
 
   sekce.push({ id: "prilezitosti", nazev: "Obchodní příležitosti", polozky: [
     ...(v.prilezitosti ?? []).map((x) => ({ nazev: x.nazev, hodnota: "", pozn: x.pozn })),
-    ...(v.crmPripojeno ? [] : [{ nazev: "Příležitosti z CRM", hodnota: "–", pozn: "CRM (proud A) zatím není propojené; níže jen signály z dat", neuplne: true }]),
+    ...(v.crmPripojeno ? [] : [{ nazev: "Příležitosti z CRM", hodnota: "–", pozn: "data CRM se nenačetla; níže jen signály z dat", neuplne: true }]),
   ], poznamka: "Signály z dat (konec zkušebního období, limit SMS či členů) nejsou evidované příležitosti – ty spravuje CRM." });
 
   return { obdobi: v.obdobi.nazev, vytvoreno: v.ted.toISOString(), sekce, upozorneni };

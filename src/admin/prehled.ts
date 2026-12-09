@@ -379,7 +379,7 @@ export type Cisla = {
   /** Platby zapsané jako přijaté za aktuální měsíc. */
   prijato: number | null;
   ocekavano: number | null;
-  /** Příjmy − náklady. Náklady se zatím neevidují → null. */
+  /** Příjmy − náklady. Počítá ho Ekonomika (PrehledEkonomiky); Přehled ho zatím nepřebírá → null. */
   vysledek: number | null;
 };
 
