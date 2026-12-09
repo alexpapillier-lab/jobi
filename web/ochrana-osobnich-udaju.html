@@ -77,7 +77,7 @@
   <div class="wrap">
     <h1>Ochrana osobních údajů</h1>
     <p class="lead">Jak nakládáme s&nbsp;údaji návštěvníků webu a&nbsp;uživatelů jobi.</p>
-    <p class="mono meta">Účinné od 5. 12. 2026 · verze 1.2 · poslední změna 8. 12. 2026</p>
+    <p class="mono meta">Účinné od 5. 12. 2026 · verze 1.3 · poslední změna 10. 12. 2026</p>
   </div>
 </header>
 
@@ -100,7 +100,7 @@
       <div class="prose">
 <h2 id="kdo-je-spravce">Kdo je správce</h2>
     <p>Správcem údajů popsaných na této stránce je Alex Papillier, IČO 08902844, se sídlem Gagarinova 1785/68, 680 01 Boskovice,
-      zapsaný v&nbsp;živnostenském rejstříku, e-mail
+      zapsaný v&nbsp;živnostenském rejstříku (živnostenský úřad: Magistrát města Plzně), e-mail
       <a href="mailto:info@appjobi.com">info@appjobi.com</a>.</p>
     <p>Údaje, které do jobi vkládají servisy o&nbsp;svých zákaznících, spravuje daný servis;
       my jsme u&nbsp;nich pouze zpracovatelem, viz
@@ -111,10 +111,15 @@
       <thead><tr><th>Údaj</th><th>Proč</th><th>Právní základ</th><th>Jak dlouho</th></tr></thead>
       <tbody>
         <tr><td data-t="Údaj">E-mail, jméno nebo přezdívka, profilová fotografie</td><td data-t="Proč">zřízení a&nbsp;provoz účtu</td><td data-t="Právní základ">plnění smlouvy</td><td data-t="Jak dlouho">po dobu účtu a&nbsp;30&nbsp;dní poté</td></tr>
+        <tr><td data-t="Údaj">Při přihlášení účtem Google nebo Apple: identifikátor účtu, e-mail a&nbsp;jméno, které nám poskytovatel předá</td><td data-t="Proč">přihlášení bez hesla, propojení s&nbsp;účtem v&nbsp;jobi</td><td data-t="Právní základ">plnění smlouvy</td><td data-t="Jak dlouho">po dobu účtu a&nbsp;30&nbsp;dní poté, nebo do odpojení přihlášení</td></tr>
+        <tr><td data-t="Údaj">Záznamy přihlašování (čas, IP adresa, prohlížeč), které vede přihlašovací služba Supabase</td><td data-t="Proč">bezpečnost účtů, odhalení zneužití</td><td data-t="Právní základ">oprávněný zájem na zabezpečení služby</td><td data-t="Jak dlouho">7&nbsp;dní</td></tr>
         <tr><td data-t="Údaj">Fakturační údaje a&nbsp;historie plateb</td><td data-t="Proč">vystavení dokladů</td><td data-t="Právní základ">právní povinnost</td><td data-t="Jak dlouho">10&nbsp;let podle zákona o&nbsp;účetnictví</td></tr>
         <tr><td data-t="Údaj">Technické záznamy o&nbsp;chybách aplikace</td><td data-t="Proč">hledání a&nbsp;oprava chyb</td><td data-t="Právní základ">oprávněný zájem na funkčnosti</td><td data-t="Jak dlouho">30&nbsp;dní</td></tr>
         <tr><td data-t="Údaj">Den posledního použití aplikace, platforma a&nbsp;verze aplikace; kdy servis splnil kroky úvodního nastavení</td><td data-t="Proč">podpora verzí aplikace, řešení potíží a&nbsp;zlepšování úvodního nastavení</td><td data-t="Právní základ">oprávněný zájem</td><td data-t="Jak dlouho">po dobu členství v&nbsp;servisu, nejdéle 400&nbsp;dní od posledního použití</td></tr>
         <tr><td data-t="Údaj">E-mailová komunikace s&nbsp;podporou, včetně zpráv z&nbsp;formuláře na webu</td><td data-t="Proč">vyřízení dotazu</td><td data-t="Právní základ">oprávněný zájem</td><td data-t="Jak dlouho">2&nbsp;roky</td></tr>
+        <tr><td data-t="Údaj">Zkrácený otisk IP adresy (ne adresa samotná) při odeslání webových formulářů a&nbsp;volání veřejných rozhraní</td><td data-t="Proč">omezení počtu požadavků, ochrana proti spamu a&nbsp;zneužití</td><td data-t="Právní základ">oprávněný zájem na zabezpečení služby</td><td data-t="Jak dlouho">2&nbsp;dny</td></tr>
+        <tr><td data-t="Údaj">IP adresa a&nbsp;údaje prohlížeče při načtení webu a&nbsp;aplikace</td><td data-t="Proč">doručení stránky, ochrana před útoky</td><td data-t="Právní základ">oprávněný zájem na zabezpečení služby</td><td data-t="Jak dlouho">sami je neukládáme; v&nbsp;provozních záznamech Cloudflare a&nbsp;Supabase zůstávají jen krátce podle jejich nastavení</td></tr>
+        <tr><td data-t="Údaj">Zálohy všech výše uvedených údajů uložených v&nbsp;databázi</td><td data-t="Proč">obnova po havárii</td><td data-t="Právní základ">oprávněný zájem na zabezpečení služby</td><td data-t="Jak dlouho">denní zálohy 30&nbsp;dní, měsíční 12&nbsp;měsíců</td></tr>
       </tbody>
     </table>
 
@@ -124,14 +129,19 @@
       Aplikace na <a href="/servis/">appjobi.com/servis</a> ukládá do prohlížeče jen to,
       co potřebuje k&nbsp;provozu: přihlášení, nastavení a&nbsp;rozpracované koncepty, například nově zakládanou zakázku. Nejde o&nbsp;sledování
       a&nbsp;souhlas se pro ně nevyžaduje.</p>
-    <p>Aplikace si jednou denně poznamená, že jste ji použili, spolu s&nbsp;platformou a&nbsp;verzí aplikace. Neukládáme, co v&nbsp;aplikaci děláte, ani vaši IP adresu či identifikátor zařízení.</p>
+    <p>Aplikace si jednou denně poznamená, že jste ji použili, spolu s&nbsp;platformou a&nbsp;verzí aplikace. K&nbsp;tomuto záznamu neukládáme, co v&nbsp;aplikaci děláte, ani vaši IP adresu či identifikátor zařízení.</p>
 
     <h2 id="komu-udaje-predavame">Komu údaje předáváme</h2>
     <p>Jen dodavatelům, bez kterých by služba nefungovala: Supabase (databáze a&nbsp;přihlašování,
-      Evropská unie), Cloudflare (provoz webu, PDF dokumenty ve webové verzi, záloha souborů),
-      GitHub (šifrovaná záloha databáze), Resend (e-maily, včetně zpráv z&nbsp;formuláře na webu),
-      Twilio (SMS a&nbsp;přesměrování hovorů), Anthropic (nápověda v&nbsp;aplikaci). Podrobnosti uvádí
+      Evropská unie), Cloudflare (provoz webu, PDF dokumenty ve webové verzi, zálohy databáze
+      a&nbsp;souborů), GitHub (spouštění automatických záloh), Resend (e-maily, včetně zpráv
+      z&nbsp;formuláře na webu), Twilio (SMS a&nbsp;přesměrování hovorů), Anthropic (nápověda
+      v&nbsp;aplikaci). Někteří z&nbsp;nich zpracovávají údaje i&nbsp;mimo EU, a&nbsp;to na základě
+      standardních smluvních doložek Evropské komise. Podrobnosti uvádí
       <a href="/zpracovani-udaju#dalsi-zpracovatele">seznam dalších zpracovatelů</a>. Údaje neprodáváme a&nbsp;nepředáváme pro marketing třetích stran.</p>
+    <p>Když se přihlásíte účtem Google nebo Apple, ověří vaši totožnost tato společnost
+      a&nbsp;předá nám jen identifikátor účtu, e-mail a&nbsp;jméno. S&nbsp;údaji svého účtu
+      nakládá Google nebo Apple jako samostatný správce podle vlastních zásad.</p>
 
     <h2 id="vase-prava">Vaše práva</h2>
     <ul>
@@ -146,6 +156,12 @@
       <a href="mailto:info@appjobi.com">info@appjobi.com</a>.</p>
 
     <h2 id="zakaznici-servisu-ktere-pouzivaji-jobi">Zákazníci servisů, které používají jobi</h2>
+    <p>Údaje o&nbsp;vás a&nbsp;vaší zakázce spravuje servis, který jste navštívili; my je pro něj
+      jen zpracováváme. Když v&nbsp;online náhledu zakázky schválíte nebo odmítnete nabídku,
+      podepíšete zakázkový list, potvrdíte převzetí nebo udělíte souhlas se zasíláním SMS,
+      uloží se k&nbsp;zakázce čas, IP adresa a&nbsp;identifikace prohlížeče jako doklad úkonu.
+      Totéž platí pro objednávku přes formulář servisu a&nbsp;odhlášení připomínek. U&nbsp;rezervace
+      termínu se ukládají jen údaje, které vyplníte. Jak dlouho servis údaje uchovává, určuje on.</p>
     <p>Se svými právy se obraťte na daný servis. My mu s&nbsp;vyřízením pomůžeme, ale sami
       o&nbsp;vašich údajích nerozhodujeme.</p>
       </div>
