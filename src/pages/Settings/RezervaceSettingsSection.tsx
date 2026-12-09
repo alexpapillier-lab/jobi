@@ -171,6 +171,14 @@ export function RezervaceSettingsSection({ activeServiceId }: { activeServiceId:
             </label>
           </div>
 
+          {(nastaveni.dny.length === 0 || nastaveni.od >= nastaveni.do) && (
+            <div role="alert" style={{ fontSize: 13, color: "#dc2626" }}>
+              {nastaveni.dny.length === 0
+                ? "Není vybraný žádný otevřený den – zákazník ve formuláři nebude mít z čeho vybrat."
+                : "Čas „Od“ musí být dřív než „Do“, jinak formulář nenabídne žádný čas."}
+            </div>
+          )}
+
           <label style={{ display: "grid", gap: 4, fontSize: 13 }}>
             <span style={{ color: "var(--muted)" }}>Text nad formulářem (nepovinné)</span>
             <input className="ui-input ui-input--sm"
