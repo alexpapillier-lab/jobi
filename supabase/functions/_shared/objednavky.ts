@@ -630,7 +630,7 @@ function stabilniJson(v: unknown): string {
 // ── Vložitelný formulář Jobi (public-order-form) ────────────────────────────
 
 /** Nastavení formuláře v service_settings.config.objednavky.formular. */
-export type NastaveniFormulare = { zapnuto: boolean; uvod: string; podminkyUrl: string | null };
+export type NastaveniFormulare = { zapnuto: boolean; uvod: string; podminkyUrl: string | null; akcent: string | null };
 
 export function nastaveniFormulare(raw: unknown): NastaveniFormulare {
   const r = jeObjekt(raw) ? raw : {};
@@ -639,6 +639,8 @@ export function nastaveniFormulare(raw: unknown): NastaveniFormulare {
     zapnuto: r.zapnuto === true,
     uvod: typeof r.uvod === "string" ? r.uvod.trim().slice(0, 400) : "",
     podminkyUrl: url,
+    // Barva tlačítek formuláře: jen #rrggbb, jde do CSS na cizím webu.
+    akcent: typeof r.akcent === "string" && /^#[0-9a-f]{6}$/i.test(r.akcent.trim()) ? r.akcent.trim().toLowerCase() : null,
   };
 }
 

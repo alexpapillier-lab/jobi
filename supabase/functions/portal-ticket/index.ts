@@ -35,8 +35,11 @@ import {
   type StavRow,
   type TicketRow,
   type ZdrojeServisu,
+  udajeServisu,
 } from "../_shared/portalPayload.ts";
 import { tajnyKlic } from "../_shared/klice.ts";
+import { resendFetch } from "../_shared/resend.ts";
+import { mailUpozorneniHtml, predmetUpozorneni, prijemceUpozorneni, type UdalostUpozorneni } from "../_shared/portalUpozorneni.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -109,6 +112,35 @@ async function prekrocenLimitKlienta(
 
 // ---------------------------------------------------------------------------
 // Načtení zakázky podle tokenu
+
+/**
+ * E-mail servisu o rozhodnutí zákazníka – jen když si ho servis zapnul
+ * (Nastavení → Zákaznický portál). Best effort: rozhodnutí je uložené
+ * a zákazník nesmí dostat chybu kvůli poště. Jde přes resendFetch, tedy
+ * přes pojistky odesílání (vypínač, denní/minutové stropy za servis);
+ * každé rozhodnutí jde zapsat jen jednou, takže e-mailů není víc než akcí.
+ */
+async function upozornitServis(svc: Svc, ticket: TicketRow, udalost: UdalostUpozorneni, poznamka: string | null): Promise<void> {
+  try {
+    const key = Deno.env.get("RESEND_API_KEY")?.trim();
+    if (!key) return;
+    const z = await nactiZdrojeServisu(svc, ticket);
+    const komu = prijemceUpozorneni(z.config, udajeServisu(z).email);
+    if (!komu) return;
+    const castka = ticket.quote_amount === null || ticket.quote_amount === undefined ? null : Number(ticket.quote_amount);
+    const zarizeni = ticket.device_label?.trim() || [ticket.device_brand, ticket.device_model].filter(Boolean).join(" ").trim() || null;
+    const mail = { udalost, kod: ticket.code, zarizeni, castka: Number.isFinite(castka) ? castka : null, poznamka };
+    const from = Deno.env.get("RESEND_FROM_EMAIL")?.trim() || "Jobi <onboarding@resend.dev>";
+    const odp = await resendFetch({
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: [komu], subject: predmetUpozorneni(mail), html: mailUpozorneniHtml(mail) }),
+    }, { svc, serviceId: ticket.service_id, druh: "portal_upozorneni" });
+    if (!odp.ok) console.warn("[portal-ticket] upozornění servisu odmítnuto", odp.status);
+  } catch (e) {
+    console.warn("[portal-ticket] upozornění servisu se neposlalo", e instanceof Error ? e.message : e);
+  }
+}
 
 /**
  * Souhlasy se SMS zaškrtnuté při elektronickém podpisu převzetí
@@ -449,6 +481,7 @@ serve(async (req) => {
         return json({ error: "Nabídka už není k rozhodnutí." }, 409);
       }
       await insertEvent(svc, ticket, action === "approve" ? "quote_approved" : "quote_rejected", metaRozhodnuti);
+      await upozornitServis(svc, ticket, action === "approve" ? "quote_approved" : "quote_rejected", note);
     } else if (action === "sign") {
       if (ticket.intake_signed_at) {
         return json({ error: "Převzetí už bylo podepsáno." }, 409);
@@ -518,6 +551,7 @@ serve(async (req) => {
       // intake_signature_url).
       await insertEvent(svc, ticket, "signed", meta);
       await zapisSouhlasyPodpisu(svc, ticket, body, signedAt, meta);
+      await upozornitServis(svc, ticket, "signed", null);
     } else if (action === "pickup") {
       // Bez pojistky by opakované odeslání založilo druhé potvrzení převzetí
       // a servis by v historii viděl dvě různá vyzvednutí téhož zařízení.
