@@ -191,7 +191,7 @@ describe("nic se neodešle samo", () => {
   });
 
   it("migrace povolí „manual“ a nesmaže ani nezmění žádná data", () => {
-    const m = cti("supabase/migrations/20261230110000_rychle_odpovedi_sms.sql");
+    const m = cti("supabase/migrations/20261231210100_rychle_odpovedi_sms.sql");
     expect(m).toMatch(/'ticket_issued', 'manual'\)/);
     expect(m).not.toMatch(/^\s*(delete|update|truncate|insert)\b/im);
   });
