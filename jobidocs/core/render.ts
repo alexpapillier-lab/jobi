@@ -13,7 +13,7 @@
 import { qrDataUrl } from "../src/qr.js";
 import { ROBOTO_FONT_FACES } from "./fonts.js";
 import { DOC_TYPE_LABELS, type Block, type Brand, type DocumentData, type RenderOptions, type SignatureSource, type SlotItem, type SlotName, type Template, type Theme } from "./types.js";
-import { VARIABLES, consentDetailText, consentText, discountAmount, formatDate, formatMoney, formatQty, isEmptyAfterSubstitution, itemsTotal, substitute, substitutePlaceholders, vatRozpis, warrantyDurationText } from "./variables.js";
+import { VARIABLES, bezpecnaMena, consentDetailText, consentText, discountAmount, formatDate, formatMoney, formatQty, isEmptyAfterSubstitution, itemsTotal, substitute, substitutePlaceholders, vatRozpis, warrantyDurationText } from "./variables.js";
 
 export type RenderInput = {
   template: Template;
@@ -827,7 +827,7 @@ export function renderDocument(input: RenderInput): string {
     template,
     editor,
     placeholders: editor && options.showPlaceholders === true,
-    currency: data.totals?.currency ?? "CZK",
+    currency: bezpecnaMena(data.totals?.currency),
   };
 
   const rendered = template.blocks.map((b) => renderBlock(ctx, b));
