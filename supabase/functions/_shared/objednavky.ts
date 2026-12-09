@@ -49,14 +49,25 @@ export const POPIS_STAVU: Record<StavDb, string> = {
 
 // ── Události webhooku ───────────────────────────────────────────────────────
 
-export const UDALOSTI = ["order.converted", "ticket.status_changed", "ticket.completed", "order.cancelled"] as const;
+export const UDALOSTI = [
+  "order.converted", "ticket.status_changed", "ticket.completed", "order.cancelled",
+  // Faktury (API na faktury, migrace 20270106100000): vystavena, zaplacena, stornována –
+  // z aplikace i z API. Servis si je zapíná sám, výchozí odběr je nemá.
+  "invoice.created", "invoice.paid", "invoice.cancelled",
+] as const;
 export type Udalost = (typeof UDALOSTI)[number];
+
+/** Co dostane nový webhook zaškrtnuté: objednávky a zakázky, faktury ne. */
+export const VYCHOZI_UDALOSTI: readonly Udalost[] = ["order.converted", "ticket.status_changed", "ticket.completed", "order.cancelled"];
 
 export const POPIS_UDALOSTI: Record<Udalost, string> = {
   "order.converted": "Z objednávky vznikla zakázka",
   "ticket.status_changed": "Zakázka změnila stav",
   "ticket.completed": "Zakázka je hotová (koncový stav)",
   "order.cancelled": "Servis objednávku zrušil",
+  "invoice.created": "Faktura vystavena",
+  "invoice.paid": "Faktura zaplacena",
+  "invoice.cancelled": "Faktura stornována",
 };
 
 /**

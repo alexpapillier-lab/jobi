@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { novyToken, otisk, nahled, ocistiRozsahy, modulProRozsah, NAZEV_MODULU } from "../_shared/tokeny.ts";
+import { novyToken, otisk, nahled, ocistiRozsahy, modulyProRozsah, NAZEV_MODULU } from "../_shared/tokeny.ts";
 import { zamceniServisu, statusZamceni, mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
@@ -93,7 +93,7 @@ serve(async (req) => {
     // jít i servisu, kterému předplatné doběhlo.
     const zamceni = await zamceniServisu(svc, serviceId, kdo.user.id);
     if (zamceni.zamceno) return json({ error: zamceni.duvod }, statusZamceni(zamceni));
-    for (const modul of new Set(rozsahy.map(modulProRozsah))) {
+    for (const modul of new Set(rozsahy.flatMap(modulyProRozsah))) {
       const { data: maNarok, error: chybaNaroku } = await svc.rpc("has_entitlement", {
         p_service_id: serviceId,
         p_module: modul,

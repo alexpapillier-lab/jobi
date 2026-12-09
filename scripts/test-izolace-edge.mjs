@@ -90,7 +90,7 @@ psql(`
   -- musí být zvenku neviditelné (A má všechno, ať se API dostane ke kontrole).
   delete from public.service_entitlements where service_id = '${SERVIS_B}' and module like any (array['web%', 'api%', 'rezervace%']);
   update public.api_tokens set token_hash = '${createHash("sha256").update(API_TOKEN_A).digest("hex")}',
-         scopes = array['catalog:read', 'catalog:write', 'inventory:read', 'inventory:write', 'orders'], revoked_at = null
+         scopes = array['catalog:read', 'catalog:write', 'inventory:read', 'inventory:write', 'orders', 'invoices:read', 'invoices:write'], revoked_at = null
    where service_id = '${SERVIS_A}';
   delete from testy.izo_zmeny;`);
 

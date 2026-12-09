@@ -17,6 +17,10 @@ export const ROZSAHY = [
   // Příjem objednávek oprav z webu (POST/GET /v1/orders). Patří k modulu
   // veřejného API ceníku – objednávka vybírá model a opravu z ceníku.
   "orders",
+  // Faktury přes API (GET/POST /v1/invoices). Potřebují doplněk API
+  // (api_catalog) A Fakturaci (invoices) – viz modulyProRozsah.
+  "invoices:read",
+  "invoices:write",
 ] as const;
 
 export type Rozsah = (typeof ROZSAHY)[number];
@@ -57,19 +61,30 @@ export function nahled(token: string): string {
   return `${PREFIX}${telo.slice(0, 4)}…${telo.slice(-4)}`;
 }
 
-/** Modul, který musí mít servis zapnutý, aby rozsah něco znamenal. */
+/** Hlavní modul API, který musí mít servis zapnutý, aby rozsah něco znamenal. */
 export function modulProRozsah(r: Rozsah): ModulApi {
-  if (r === "orders") return "api_catalog";
+  if (r === "orders" || r.startsWith("invoices")) return "api_catalog";
   return r.startsWith("catalog") ? "api_catalog" : "api_inventory";
 }
 
+/**
+ * Všechny moduly, které rozsah potřebuje. Faktury přes API jsou součástí
+ * doplňku API, ale bez Fakturace (modul `invoices`) nedávají smysl – obojí
+ * se kontroluje při vydání tokenu i u každého požadavku.
+ */
+export function modulyProRozsah(r: Rozsah): Modul[] {
+  return r.startsWith("invoices") ? [modulProRozsah(r), "invoices"] : [modulProRozsah(r)];
+}
+
 export type ModulApi = "api_catalog" | "api_inventory";
+export type Modul = ModulApi | "invoices";
 
 /**
  * Jak se modul jmenuje směrem ven. Chyba z API má říct, co si servis nemá
  * zaplacené, ne jen vypsat klíč z databáze.
  */
-export const NAZEV_MODULU: Record<ModulApi, string> = {
+export const NAZEV_MODULU: Record<Modul, string> = {
   api_catalog: "Veřejné API – ceník",
   api_inventory: "Veřejné API – sklad",
+  invoices: "Fakturace",
 };

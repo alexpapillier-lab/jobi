@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase, supabaseUrl, supabaseAnonKey, supabaseFetch } from "../../lib/supabaseClient";
 import { showToast } from "../../components/Toast";
-import { POPIS_UDALOSTI, UDALOSTI, type Udalost } from "../../lib/objednavky";
+import { POPIS_UDALOSTI, UDALOSTI, VYCHOZI_UDALOSTI, type Udalost } from "../../lib/objednavky";
 import { mergeServiceConfig, nactiServiceConfig } from "../../lib/serviceSettingsSync";
 import { nastaveniFormulare, type NastaveniFormulare } from "../../../supabase/functions/_shared/objednavky";
 import { zkopirovat } from "../../lib/schranka";
@@ -63,7 +63,7 @@ export function ApiObjednavkyNastaveni({ activeServiceId, tokeny, slug, maApi = 
   const [formular, setFormular] = useState<NastaveniFormulare | null>(null);
   const [webhook, setWebhook] = useState<Webhook | null>(null);
   const [url, setUrl] = useState("");
-  const [udalosti, setUdalosti] = useState<Udalost[]>([...UDALOSTI]);
+  const [udalosti, setUdalosti] = useState<Udalost[]>([...VYCHOZI_UDALOSTI]);
   const [aktivni, setAktivni] = useState(true);
   const [ukladam, setUkladam] = useState(false);
   const [tajemstvi, setTajemstvi] = useState<string | null>(null);
@@ -155,7 +155,7 @@ export function ApiObjednavkyNastaveni({ activeServiceId, tokeny, slug, maApi = 
     if (error) { showToast(`Nepodařilo se: ${error.message}`, "error"); return; }
     setWebhook(null);
     setUrl("");
-    setUdalosti([...UDALOSTI]);
+    setUdalosti([...VYCHOZI_UDALOSTI]);
     setAktivni(true);
     setTajemstvi(null);
     showToast("Webhook smazán", "success");

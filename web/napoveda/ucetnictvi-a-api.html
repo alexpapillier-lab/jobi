@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Napojení na iDoklad, Fakturoid a vlastní systémy – nápověda jobi</title>
-  <meta name="description" content="Odeslání faktur do iDokladu a Fakturoidu, veřejný ceník a sklad pro váš web, zápis přes token a oznámení o změnách.">
+  <meta name="description" content="Odeslání faktur do iDokladu a Fakturoidu, faktury vystavené z e-shopu přes API, veřejný ceník a sklad pro váš web, zápis přes token a oznámení o změnách.">
   <meta name="robots" content="index,follow">
   <link rel="canonical" href="https://appjobi.com/napoveda/ucetnictvi-a-api">
   <meta property="og:type" content="article">
@@ -12,7 +12,7 @@
   <meta property="og:locale" content="cs_CZ">
   <meta property="og:url" content="https://appjobi.com/napoveda/ucetnictvi-a-api">
   <meta property="og:title" content="Napojení na iDoklad, Fakturoid a vlastní systémy – nápověda jobi">
-  <meta property="og:description" content="Odeslání faktur do iDokladu a Fakturoidu, veřejný ceník a sklad pro váš web, zápis přes token a oznámení o změnách.">
+  <meta property="og:description" content="Odeslání faktur do iDokladu a Fakturoidu, faktury vystavené z e-shopu přes API, veřejný ceník a sklad pro váš web, zápis přes token a oznámení o změnách.">
   <meta property="og:image" content="https://appjobi.com/img/og.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#ffffff">
@@ -82,7 +82,7 @@
   <div class="wrap">
     <p class="mono"><a href="/napoveda">Nápověda</a> / <a href="/napoveda#api-a-ucetnictvi">API a účetní integrace</a></p>
     <h1>Napojení na iDoklad, Fakturoid a vlastní systémy</h1>
-    <p class="lead">Odeslání faktur do iDokladu a&nbsp;Fakturoidu, veřejný ceník a&nbsp;sklad pro váš web, zápis přes token a&nbsp;oznámení o&nbsp;změnách.</p>
+    <p class="lead">Odeslání faktur do iDokladu a&nbsp;Fakturoidu, faktury vystavené z&nbsp;e-shopu přes API, veřejný ceník a&nbsp;sklad pro váš web, zápis přes token a&nbsp;oznámení o&nbsp;změnách.</p>
   </div>
 </header>
 
@@ -96,7 +96,8 @@
           <li><a href="#cenik-a-sklad-na-vasem-webu"><span class="n">02</span><span>Ceník a sklad na vašem webu</span></a></li>
           <li><a href="#upozorneni-na-zmenu-ceniku"><span class="n">03</span><span>Upozornění na změnu ceníku</span></a></li>
           <li><a href="#zapis-pres-token"><span class="n">04</span><span>Zápis přes token</span></a></li>
-          <li><a href="#objednavky-z-webu-zpet-do-jobi"><span class="n">05</span><span>Objednávky z webu zpět do jobi</span></a></li>
+          <li><a href="#faktury-pres-api"><span class="n">05</span><span>Faktury přes API</span></a></li>
+          <li><a href="#objednavky-z-webu-zpet-do-jobi"><span class="n">06</span><span>Objednávky z webu zpět do jobi</span></a></li>
         </ol>
       </nav>
     </div>
@@ -120,6 +121,16 @@
 <h2 id="zapis-pres-token">Zápis přes token</h2>
 <p>Udržuje sklad nebo ceník jiný systém, třeba pokladna nebo e-shop? S&nbsp;<b>tokenem</b> může zakládat, upravovat a&nbsp;mazat produkty i&nbsp;opravy a&nbsp;zakládat a&nbsp;přejmenovávat značky, kategorie a&nbsp;modely. Mazání značek, kategorií a&nbsp;modelů zůstává v&nbsp;aplikaci, aby se omylem neodnesl celý katalog. API a&nbsp;webhooky jsou v&nbsp;ceně tarifu Enterprise, k&nbsp;tarifu Business se dokupují jako doplněk.</p>
 <p>Token vydává majitel nebo administrátor. Ukáže se jen jednou, hned po vytvoření, takže si ho rovnou uložte. Každý token jde kdykoli odvolat.</p>
+<h2 id="faktury-pres-api">Faktury přes API</h2>
+<p>Prodáváte přes e-shop nebo vlastní web a&nbsp;fakturujete v&nbsp;jobi? Váš systém může fakturu v&nbsp;jobi <b>vystavit sám</b>, přečíst faktury pro účetnictví, stáhnout PDF a&nbsp;označit fakturu jako zaplacenou nebo ji stornovat. Potřebujete API a&nbsp;modul Fakturace. API a&nbsp;webhooky jsou v&nbsp;ceně tarifu Enterprise, k&nbsp;tarifu Business se dokupují jako doplněk.</p>
+<p>Faktura z&nbsp;API dostane číslo z&nbsp;vaší řady, údaje firmy, bankovní účet, QR platbu i&nbsp;stejnou šablonu jako faktura vystavená v&nbsp;aplikaci. V&nbsp;přehledu faktur ji najdete mezi ostatními a&nbsp;v detailu je u&nbsp;ní <b>Vznikla: přes API</b> s&nbsp;číslem objednávky z&nbsp;e-shopu. Zákazníkovi jobi nic samo neposílá – fakturu mu pošle váš e-shop, nebo ji odešlete tlačítkem Odeslat e-mailem.</p>
+<p>V&nbsp;<b>Nastavení → Doplňkové služby → Jobi Web a&nbsp;API</b> v&nbsp;části <b>Faktury přes API</b>:</p>
+<ul>
+<li>vydáte token se zaškrtnutým <b>Vystavovat faktury a&nbsp;měnit jejich stav</b> (pro účetní program stačí <b>Číst faktury a&nbsp;stahovat PDF</b>),</li>
+<li>zvolíte, co se s&nbsp;fakturou stane, když program neřekne jinak: <b>Uložit jako koncept</b> (doporučeno – zkontrolujete ji a&nbsp;vystavíte v&nbsp;jobi), nebo <b>Rovnou vystavit</b>,</li>
+<li>zkopírujete ukázku pro programátora a&nbsp;odkaz na dokumentaci.</li>
+</ul>
+<p>Jedna objednávka z&nbsp;e-shopu nikdy nedostane dvě faktury, ani když se požadavek kvůli výpadku sítě pošle znovu. Zaplacenou fakturu nejde přes API stornovat; vystavte k&nbsp;ní dobropis. Když chcete, aby se váš web dozvěděl o&nbsp;vystavení, zaplacení nebo stornu faktury, zaškrtněte tyto události u&nbsp;<b>webhooku</b> ve stejné sekci.</p>
 <h2 id="objednavky-z-webu-zpet-do-jobi">Objednávky z&nbsp;webu zpět do jobi</h2>
 <p>Formulář „Pošlete nám zařízení“ na vašem webu zakládá objednávky, které uvidíte v&nbsp;Zakázkách nahoře v&nbsp;<b>Příchozích objednávkách</b>. Když chcete, aby se váš web dozvěděl, co se se zakázkou děje, nastavíte ve stejné sekci <b>webhook</b>. Postup je v&nbsp;článku <a href="/napoveda/import-a-api">Online rezervace, Jobi Web, import dat a&nbsp;API</a>.</p>
 <h2 id="pruvodce-v-aplikaci">Ukázat přímo v aplikaci</h2>
@@ -130,7 +141,7 @@
 <li><a href="/servis/?pruvodce=objednavky-z-webu">Objednávky z webu</a></li>
 </ul>
 
-<p class="mono">Ověřeno v&nbsp;aplikaci 7.&nbsp;12.&nbsp;2026</p>
+<p class="mono">Ověřeno v&nbsp;aplikaci 9.&nbsp;12.&nbsp;2026</p>
       </div>
       <aside class="note" aria-labelledby="nenasli-h">
         <h2 id="nenasli-h">Když tu odpověď nenajdete</h2>
