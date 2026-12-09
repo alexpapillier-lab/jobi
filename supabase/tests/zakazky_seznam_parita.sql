@@ -2050,8 +2050,8 @@ begin
   if (select seznam from parita_rls where uzivatel = 'omezeny') >= (select seznam from parita_rls where uzivatel = 'vlastnik') then
     raise exception 'FAIL parita RLS: člen omezený na pobočku vidí všechno (test by nic neověřil)';
   end if;
-  if has_function_privilege('anon', 'public.zakazky_seznam(uuid,uuid,text,text,text,text[],text,text[],text[],uuid,boolean,timestamptz,boolean,text,integer,integer)', 'execute')
-     or has_function_privilege('anon', 'public.zakazky_pocty(uuid,uuid,text,text,text,text[],text,text[],text[],uuid,boolean,timestamptz,boolean)', 'execute') then
+  if has_function_privilege('anon', 'public.zakazky_seznam(uuid,uuid,text,text,text,text[],text,text[],text[],uuid,boolean,timestamptz,boolean,text,integer,integer,jsonb)', 'execute')
+     or has_function_privilege('anon', 'public.zakazky_pocty(uuid,uuid,text,text,text,text[],text,text[],text[],uuid,boolean,timestamptz,boolean,jsonb)', 'execute') then
     raise exception 'FAIL parita RLS: anon smí volat seznam zakázek';
   end if;
   raise notice 'ok  seznam zakázek pod RLS: vlastník %, omezený %, cizí %',

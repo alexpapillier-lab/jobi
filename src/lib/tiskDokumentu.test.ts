@@ -184,6 +184,19 @@ describe("webová větev dělá totéž co desktopová", () => {
     expect(zaznamy.hlasky[0].druh).toBe("info");
   });
 
+  it("limit PDF na serveru (429) řekne proč a otevře dialog", async () => {
+    const tiskVProhlizeci = vi.fn<ZavislostiDokumentu["tiskVProhlizeci"]>(async () => {});
+    const { z, zaznamy } = zavislosti({
+      tiskVProhlizeci,
+      exportPdfVProhlizeci: async () => ({ stav: "nedostupne", duvod: "Za poslední minutu jste vytvořili příliš mnoho PDF (nejvýš 30 za minutu)." }),
+    });
+    await spustWebovyDokument("export", "faktura", SERVIS, DATA, z);
+    expect(tiskVProhlizeci).toHaveBeenCalledTimes(1);
+    expect(zaznamy.hlasky[0]).toMatchObject({ druh: "info" });
+    expect(zaznamy.hlasky[0].text).toContain("nejvýš 30 za minutu");
+    expect(chyby(zaznamy)).toEqual([]);
+  });
+
   it("tisk server nepoužívá, i když je k dispozici", async () => {
     const exportPdf = vi.fn<NonNullable<ZavislostiDokumentu["exportPdfVProhlizeci"]>>(async () => ({ stav: "hotovo", nazev: "x.pdf" }));
     const tiskVProhlizeci = vi.fn<ZavislostiDokumentu["tiskVProhlizeci"]>(async () => {});

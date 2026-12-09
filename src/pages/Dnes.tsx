@@ -28,6 +28,7 @@ import { useDnesData, usePridelovaniTechnika } from "./Dnes/useDnesData";
 import { nactiRozsahDnes, ulozRozsahDnes } from "./Dnes/predvolby";
 import { useObjednavky, zalozitZakazkuZObjednavky, StitekObjednavky } from "./Orders/PrichoziObjednavky";
 import { jeOtevrena, popisDopravy, sledovaciOdkazy } from "../lib/objednavky";
+import { pocetDni, pozadejFiltrDlouho, spoctiZapomenute } from "../lib/dniVeStavu";
 
 /**
  * Dnes – jedna obrazovka pro technika bez klikání.
@@ -94,7 +95,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
   const mujId = session?.user?.id ?? null;
   const { statuses, loading: stavyNacitam, getByKey } = useStatuses();
   const { activeBranchId, isMulti, activeBranch, branchById } = useBranches();
-  const { zasilkyZapnuty } = useNastaveniServisu(activeServiceId);
+  const { zasilkyZapnuty, nastaveniDniVeStavu } = useNastaveniServisu(activeServiceId);
   const pokladna = usePokladnaDnes(activeServiceId, activeBranchId, statuses);
   const chatZapnuty = useChatZapnuty(activeServiceId);
   const pridelovani = usePridelovaniTechnika(activeServiceId);
@@ -161,6 +162,14 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
     [zakazky, statuses, dilNaCeste, rezervaceDnes, mujId, rozsah, ted],
   );
   const role = useMemo(() => rozpoznejRoleStavu(statuses), [statuses]);
+  /* Zapomenuté zakázky: rozpracované zakázky pobočky, které ve svém stavu
+     leží déle, než servis nastavil (Nastavení → Zakázky → Dlouho ve stavu).
+     Jen upozornění v aplikaci – nic se neposílá. */
+  const zapomenute = useMemo(
+    () => spoctiZapomenute(zakazky, nastaveniDniVeStavu, statuses.map((s) => s.key), ted),
+    [zakazky, nastaveniDniVeStavu, statuses, ted],
+  );
+  const pocetZapomenutych = zapomenute.reduce((a, z) => a + z.pocet, 0);
   const nazevPripraveno = useMemo(() => {
     const k = [...role.kPrevzeti][0];
     return k ? getByKey(k)?.label ?? null : null;
@@ -266,6 +275,34 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
         >
           {sekce.po_terminu.map((z) => radek(z, poTerminu(z.expectedAt, ted), "danger"))}
         </SekceKarta>
+
+        {/* Jen když je hlídání zapnuté a něco překročilo limit – jinak by to byla jen prázdná karta. */}
+        {!nacitam && zapomenute.length > 0 && (
+          <SekceKarta
+            dataTour="dnes-zapomenute"
+            titulek="Zapomenuté zakázky"
+            popis="Ve svém stavu déle, než máte nastavené. Typicky hotové, které nikdo nepřepnul dál."
+            pocet={pocetZapomenutych}
+            ton="danger"
+            prazdno=""
+            akce={<Button variant="ghost" size="sm" onClick={() => pozadejFiltrDlouho(null)}>Zobrazit v Zakázkách</Button>}
+          >
+            {zapomenute.map((z) => {
+              const m = getByKey(z.stav);
+              const limit = nastaveniDniVeStavu.dniPodleStavu[z.stav];
+              return (
+                <RadekSekce
+                  key={z.stav}
+                  onClick={() => pozadejFiltrDlouho(z.stav)}
+                  titulek={m?.label ?? z.stav}
+                  podtitulek={`limit ${pocetDni(limit)} · nejdéle ${pocetDni(z.nejdeleDni)}`}
+                  vpravo={<span style={{ minWidth: 22, padding: "1px var(--space-2)", borderRadius: "var(--radius-pill)", background: "var(--danger)", color: "#fff", fontSize: "var(--text-xs)", fontWeight: 800, textAlign: "center" }}>{z.pocet}</span>}
+                  title={`Zobrazit zakázky ve stavu „${m?.label ?? z.stav}“ po limitu`}
+                />
+              );
+            })}
+          </SekceKarta>
+        )}
 
         <SekceKarta
           dataTour="dnes-termin"
