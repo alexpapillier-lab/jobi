@@ -24,6 +24,10 @@ name: Spotřeba Supabase a limity služeb
 # Volitelné proměnné repozitáře (Settings → Secrets and variables → Actions → Variables):
 #   JOBI_TERMINY        JSON pole termínů, např. [{"nazev":"Apple client secret","datum":"2027-06-06"}]
 #   PAGES_BUILDY_LIMIT  limit buildů Pages za měsíc podle tarifu účtu (výchozí 500 = Free)
+#   PAGES_NAHLEDOVE_VETVE  vzory náhledových větví z Cloudflare → jobi-web → Branch control,
+#                       např. „nastaveni-redesign, !snimky/*, !todo/*, !dependabot/*“;
+#                       bez ní se počítají jen pushe do main
+# Stav pozor/problém job neshodí (jde jako poplach kvota.*); červeně jen když selže měření nebo zápis.
 
 on:
   schedule:
@@ -64,6 +68,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           JOBI_TERMINY: ${{ vars.JOBI_TERMINY }}
           PAGES_BUILDY_LIMIT: ${{ vars.PAGES_BUILDY_LIMIT }}
+          PAGES_NAHLEDOVE_VETVE: ${{ vars.PAGES_NAHLEDOVE_VETVE }}
         run: |
           node scripts/kvoty/kvoty.mjs \
             ${{ github.event.inputs.nanecisto == 'true' && '--nanecisto' || '' }}

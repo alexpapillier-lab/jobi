@@ -32,6 +32,27 @@ export function stavBuildu(pocet, limit, ted = new Date()) {
   return { projekce, stav: projekce >= limit ? "problem" : projekce >= 0.6 * limit ? "pozor" : "ok" };
 }
 
+/**
+ * Které větve Cloudflare Pages staví (Branch control → preview). Proměnná repozitáře
+ * PAGES_NAHLEDOVE_VETVE: vzory oddělené čárkou, vyloučení s „!“ – stejně jako v Cloudflare,
+ * např. „nastaveni-redesign, !snimky/*, !todo/*, !dependabot/*“. `*` = cokoli včetně „/“.
+ * Bez proměnné se počítá jen produkční větev main.
+ */
+export function pravidlaVetvi(text) {
+  const vzory = (text ?? "").split(/[,\n]/).map((v) => v.trim()).filter(Boolean);
+  const naRegex = (v) => new RegExp(`^${v.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}$`);
+  return {
+    zahrnout: vzory.filter((v) => !v.startsWith("!")).map(naRegex),
+    vyloucit: vzory.filter((v) => v.startsWith("!")).map((v) => naRegex(v.slice(1).trim())),
+  };
+}
+
+/** Postaví Cloudflare Pages build pro push do téhle větve? main vždy (produkce). */
+export function stavimeVetev(vetev, pravidla) {
+  if (vetev === "main") return true;
+  return pravidla.zahrnout.some((r) => r.test(vetev)) && !pravidla.vyloucit.some((r) => r.test(vetev));
+}
+
 /** Limit buildů z proměnné PAGES_BUILDY_LIMIT; prázdná/neplatná = výchozí 500 (tarif Free). */
 export function limitBuildu(hodnota) {
   const n = Number(typeof hodnota === "string" ? hodnota.trim() : hodnota);
@@ -70,7 +91,7 @@ async function json(url, headers = {}) {
 const chybna = (klic, nazev, e) => ({ klic, nazev, hodnota: "nezjištěno", stav: "nezname", detail: e instanceof Error ? e.message : String(e) });
 
 /**
- * @param {{ hosty: string[], domena: string, repo: string, githubToken?: string, terminy?: string, pagesLimit?: number | string | null, ted?: Date }} o
+ * @param {{ hosty: string[], domena: string, repo: string, githubToken?: string, terminy?: string, pagesLimit?: number | string | null, nahledoveVetve?: string, ted?: Date }} o
  */
 export async function zkontrolujSluzby(o) {
   const ted = o.ted ?? new Date();
@@ -121,13 +142,27 @@ export async function zkontrolujSluzby(o) {
       vysledek.push({ klic: "github_neaktivita", nazev: "GitHub – poslední commit na main", hodnota: `před ${dni} dny`, stav: dni >= 55 ? "problem" : dni >= 45 ? "pozor" : "ok", detail: "po 60 dnech bez commitu GitHub vypne plánované workflow (zálohy, hlídač, uptime)" });
     } catch (e) { vysledek.push(chybna("github_neaktivita", "GitHub – poslední commit na main", e)); }
 
-    // Buildy Cloudflare Pages: každý push do libovolné větve = jeden build (produkce nebo náhled).
+    // Buildy Cloudflare Pages: push do main = produkční build, push do větve, kterou pouští
+    // Branch control (PAGES_NAHLEDOVE_VETVE) = náhledový build. Počítá se z běhů ci.yml (push).
     try {
       const od = new Date(Date.UTC(ted.getUTCFullYear(), ted.getUTCMonth(), 1)).toISOString().slice(0, 10);
-      const r = await gh(`actions/workflows/ci.yml/runs?event=push&created=%3E%3D${od}&per_page=1`);
+      const pravidla = pravidlaVetvi(o.nahledoveVetve);
+      let pocet;
+      if (!pravidla.zahrnout.length) {
+        pocet = (await gh(`actions/workflows/ci.yml/runs?event=push&branch=main&created=%3E%3D${od}&per_page=1`)).total_count ?? 0;
+      } else {
+        pocet = 0;
+        for (let strana = 1; strana <= 20; strana++) {
+          const r = await gh(`actions/workflows/ci.yml/runs?event=push&created=%3E%3D${od}&per_page=100&page=${strana}`);
+          const behy = r.workflow_runs ?? [];
+          pocet += behy.filter((b) => stavimeVetev(b.head_branch ?? "", pravidla)).length;
+          if (behy.length < 100) break;
+        }
+      }
       const { limit, vychozi } = limitBuildu(o.pagesLimit);
-      const { projekce, stav } = stavBuildu(r.total_count ?? 0, limit, ted);
-      vysledek.push({ klic: "cloudflare_pages_buildy", nazev: "Cloudflare Pages – buildy za měsíc", hodnota: `${r.total_count} pushů (projekce ${projekce} / ${limit}${vychozi ? ", výchozí limit" : ""})`, stav, detail: `${vychozi ? "Proměnná PAGES_BUILDY_LIMIT není nastavená, počítá se s 500 (tarif Free). " : ""}Odhad z pushů do repa jobi; limit je na celý účet včetně ostatních Pages projektů. Po vyčerpání se nenasadí ani oprava produkce.` });
+      const { projekce, stav } = stavBuildu(pocet, limit, ted);
+      const koho = pravidla.zahrnout.length ? "main a náhledové větve z PAGES_NAHLEDOVE_VETVE" : "jen main (PAGES_NAHLEDOVE_VETVE není nastavená)";
+      vysledek.push({ klic: "cloudflare_pages_buildy", nazev: "Cloudflare Pages – buildy za měsíc", hodnota: `${pocet} buildů (projekce ${projekce} / ${limit}${vychozi ? ", výchozí limit" : ""})`, stav, detail: `${vychozi ? "Proměnná PAGES_BUILDY_LIMIT není nastavená, počítá se s 500 (tarif Free). " : ""}Odhad z pushů do repa jobi – ${koho}; limit je na celý účet včetně ostatních Pages projektů. Po vyčerpání se nenasadí ani oprava produkce.` });
     } catch (e) { vysledek.push(chybna("cloudflare_pages_buildy", "Cloudflare Pages – buildy za měsíc", e)); }
   }
 

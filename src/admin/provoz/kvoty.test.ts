@@ -72,7 +72,7 @@ describe("kvóty Supabase – projekce", () => {
 });
 
 describe("ostatní služby", async () => {
-  const { stavDnu, stavBuildu, nactiTerminy, klicZ, limitBuildu } = await import("../../../scripts/kvoty/sluzby.mjs");
+  const { stavDnu, stavBuildu, nactiTerminy, klicZ, limitBuildu, pravidlaVetvi, stavimeVetev } = await import("../../../scripts/kvoty/sluzby.mjs");
   const { sluzbyZMereni } = await import("./kvoty");
 
   it("expirace → stav", () => {
@@ -97,6 +97,20 @@ describe("ostatní služby", async () => {
     expect(limitBuildu(undefined)).toEqual({ limit: 500, vychozi: true });
     expect(limitBuildu("abc")).toEqual({ limit: 500, vychozi: true });
     expect(limitBuildu(" 5000 ")).toEqual({ limit: 5000, vychozi: false });
+  });
+
+  it("náhledové větve Pages podle Branch control", () => {
+    const p = pravidlaVetvi("nastaveni-redesign, !snimky/*, !todo/*, !dependabot/*");
+    expect(stavimeVetev("main", p)).toBe(true);
+    expect(stavimeVetev("nastaveni-redesign", p)).toBe(true);
+    expect(stavimeVetev("admin/kvoty-logs-endpoint", p)).toBe(false);
+    expect(stavimeVetev("snimky/x", p)).toBe(false);
+    const vse = pravidlaVetvi("*, !dependabot/*");
+    expect(stavimeVetev("todo/a", vse)).toBe(true);
+    expect(stavimeVetev("dependabot/npm/x", vse)).toBe(false);
+    // Bez proměnné jen main.
+    expect(stavimeVetev("nastaveni-redesign", pravidlaVetvi(undefined))).toBe(false);
+    expect(stavimeVetev("main", pravidlaVetvi(""))).toBe(true);
   });
 
   it("termíny z proměnné JOBI_TERMINY", () => {
