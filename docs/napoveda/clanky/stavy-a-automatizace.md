@@ -3,7 +3,7 @@ id: stavy-a-automatizace
 kategorie: automatizace
 nazev: Stavy zakázek a automatizace
 shrnuti: Vlastní stavy zakázek a automatické zprávy zákazníkům – krok za krokem nastavení zprávy „Připraveno k vyzvednutí“.
-obrazovky: [settings:orders_statuses, settings:orders_dni_ve_stavu, settings:communication_automations]
+obrazovky: [settings:orders_statuses, settings:orders_dni_ve_stavu, settings:communication_automations, orders, dnes]
 pruvodci: [nastaveni-statusy, nastaveni-dni-ve-stavu, nastaveni-automatizace]
 klicova_slova: [status, stav, automatická zpráva, upomínka, recenze, storno, připraveno k vyzvednutí, dlouho ve stavu, zapomenutá zakázka, rychlá odpověď, šablona sms, hotová odpověď]
 overeno: 2026-12-09
@@ -20,6 +20,12 @@ Historie každé změny zůstává v zakázce, včetně toho, kdo ji udělal. Kd
 Stává se, že zakázka zůstane třeba ve stavu Dokončeno a nikdo ji nepřepne na Připraveno k vyzvednutí. V **{{nastaveni:orders_dni_ve_stavu}}** zaškrtněte stavy, které chcete hlídat, a u každého zadejte, po kolika dnech má upozornit. Každý stav může mít jiný počet dní, třeba Dokončeno po 2 dnech a Čeká na díl po 14. Nově zaškrtnutý stav dostane stejný počet dní jako ostatní a můžete ho změnit. Zakázka, která je ve vybraném stavu tolik dní nebo déle, má v seznamu zakázek i v detailu červený štítek „V tomto stavu 5 dní“. Uvidíte ji na první pohled, nemusíte ji otevírat.
 
 Dny se počítají od poslední změny stavu. Úprava oprav, poznámky nebo ceny je nenuluje. Když zakázku přepnete do jiného stavu, štítek zmizí. Funkce je ve výchozím stavu vypnutá a zapnete ji zaškrtnutím aspoň jednoho stavu. Měnit ji může admin nebo člen s oprávněním upravovat nastavení servisu.
+
+### Jak zapomenuté zakázky najít
+
+V seznamu zakázek je vedle filtru podle stavu tlačítko **Dlouho ve stavu** s počtem v závorce, třeba „Dlouho ve stavu (4)“. Počet říká, kolik zakázek ve zvolené skupině (Aktivní, Vše, Moje…) a stavu je déle, než máte nastavené. Po kliknutí seznam ukáže jen tyhle zakázky, dalším kliknutím filtr zrušíte. Reklamace se s tímto filtrem neukazují. Tlačítko je vidět jen tehdy, když máte hlídání zapnuté.
+
+Na stránce **Dnes** je karta **Zapomenuté zakázky**. Ukazuje, kolik rozpracovaných zakázek je v jednotlivých stavech déle, než máte nastavené, a u každého stavu i nejdelší dobu. Klikněte na stav a otevře se seznam zakázek s tímto stavem a zapnutým filtrem Dlouho ve stavu. Tlačítko Zobrazit v Zakázkách ukáže všechny najednou. Karta se objeví, jen když je hlídání zapnuté a nějaká zakázka limit překročila. Konečné stavy (třeba Vydáno) karta nepočítá. Jde jen o upozornění v aplikaci, zákazníkovi se nic neposílá.
 
 ## K čemu jsou automatizace
 

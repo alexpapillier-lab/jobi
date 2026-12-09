@@ -275,6 +275,9 @@ Podrobnosti: `jobi-interni:docs/HLIDAC_PROVOZU.md`.
   uprostřed). Účet je pokaždé nový, takže se do limitu tří vejdou, ale
   `test.afterAll` je stejně maže oba; bez toho by opakovaný běh na tomtéž účtu
   narazil.
+  Druhý servis navíc narazí na limit **jeden servis za 10 minut na účet**
+  (`service-create`, `_shared/limitUzivatele.ts`); test na 429 počká, takže
+  celá sada může trvat o několik minut déle.
 - **Tiskový dialog se v testu nepotvrdí.** Webový tisk skládá HTML a vloží ho
   do skrytého iframu (`srcdoc`) – test si podchytí zápis do té vlastnosti,
   takže vidí, co by se vytisklo, a `print()` v iframu vypne. Bez toho by se

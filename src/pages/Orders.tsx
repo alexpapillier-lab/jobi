@@ -916,6 +916,7 @@ export default function Orders({
     setActiveStatusKey,
     claimsSubGroup,
     setClaimsSubGroup,
+    filtrDlouho,
     query,
     setQuery,
     statusById,
@@ -957,6 +958,7 @@ export default function Orders({
     hasBranches,
     nastaveniZasilek,
     pridelovaniTechnika,
+    nastaveniDniVeStavu,
     server: {
       rezim: rezimStrankovani,
       serviceId: activeServiceId,
@@ -2327,6 +2329,7 @@ export default function Orders({
         activeStatusKey={activeStatusKey}
         setActiveStatusKey={setActiveStatusKey}
         statusFilterOptions={statusFilterOptions}
+        filtrDlouho={filtrDlouho}
         claimsSubGroup={claimsSubGroup}
         setClaimsSubGroup={setClaimsSubGroup}
         showSecondaryFiltersRow={showSecondaryFiltersRow}
