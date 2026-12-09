@@ -11,6 +11,7 @@ import { BranchBar } from "./BranchBar";
 import { STORAGE_KEYS } from "../constants/storageKeys";
 import { useBranches } from "../context/BranchContext";
 import { usePrichoziZasilky } from "../hooks/usePrichoziZasilky";
+import { useNoveRezervace } from "../hooks/useNoveRezervace";
 import { odhlasitTotoZarizeni } from "../lib/odhlaseni";
 
 type SidebarPosition = "left" | "right" | "bottom";
@@ -110,6 +111,8 @@ export function AppLayout({
   /* Odznak u Zásilek: kolik jich je na cestě k vybrané pobočce. */
   const { activeBranchId } = useBranches();
   const zasilkyBadge = usePrichoziZasilky(activeServiceId, activeBranchId, zasilkyEnabled);
+  /* Odznak u Kalendáře a upozornění na novou rezervaci z webu. */
+  const rezervaceBadge = useNoveRezervace(activeServiceId);
 
   // Změna zvenku (např. z Nastavení) – reagovat jen na skutečnou změnu prop,
   // ne při připojení, kdy má přednost hodnota z localStorage. Úprava stavu
@@ -298,6 +301,7 @@ export function AppLayout({
             provizeEnabled,
             odmenyEnabled,
             zasilkyBadge,
+            rezervaceBadge,
             onHelp,
             helpBadge,
             onZavritNovinky,
@@ -320,6 +324,7 @@ export function AppLayout({
           provizeEnabled={provizeEnabled}
           odmenyEnabled={odmenyEnabled}
           zasilkyBadge={zasilkyBadge}
+          rezervaceBadge={rezervaceBadge}
           onHelp={onHelp}
           helpBadge={helpBadge}
           services={services}

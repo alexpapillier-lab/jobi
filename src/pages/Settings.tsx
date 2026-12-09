@@ -1072,6 +1072,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       <div style={{ fontSize: "var(--text-xl)", fontWeight: 950, color: "var(--text)" }}>Nastavení</div>
 
       <div
+        className={isNarrow ? undefined : "settings-mrizka--pocitac"}
         style={{
           display: isNarrow ? "flex" : "grid",
           flexDirection: "column",

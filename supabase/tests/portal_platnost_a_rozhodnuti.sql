@@ -1,5 +1,5 @@
 -- Zákaznický portál: platnost odkazu, zneplatnění odkazu a ochrana
--- rozhodnutí zákazníka (migrace 20270105090000_portal_platnost_a_rozhodnuti.sql).
+-- rozhodnutí zákazníka (migrace 20270106090000_portal_platnost_a_rozhodnuti.sql).
 --
 -- Běží proti LOKÁLNÍ databázi se stuby Supabase a všemi migracemi, NIKDY
 -- proti produkci (v CI: scripts/test-migrace-na-cisto.sh se SQL_TESTY=1).

@@ -564,3 +564,8 @@ verify_jwt = false
 
 [functions.team-invite-list]
 verify_jwt = false
+
+# Oznámení zákazníkovi o potvrzení / přesunu / zrušení rezervace. Přihlášení
+# a členství si funkce ověřuje sama (jako sms-send, invoice-send-email).
+[functions.rezervace-oznameni]
+verify_jwt = false
