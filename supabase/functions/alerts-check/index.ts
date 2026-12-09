@@ -206,7 +206,9 @@ async function zjistitPodnety(
   // nejde o klienta s výpadkem Wi-Fi, ale o SMS, fakturu nebo automatizaci,
   // která neodešla. Jeden podnět na funkci; tlumení přes alert_events
   // (TICHO_HODIN) zajistí nejvýš jeden e-mail za 6 h na funkci.
-  const jeServerova = (code: string) => code.startsWith("edge.") || code.startsWith("zaloha.");
+  // kvota.* = projekce spotřeby Supabase nad 80 % kvóty tarifu Pro (workflow
+  // supabase-kvoty.yml, jednou denně) – hrozí spend cap, proto hned a ne až při 5 chybách.
+  const jeServerova = (code: string) => code.startsWith("edge.") || code.startsWith("zaloha.") || code.startsWith("kvota.");
   const podleFunkce = new Map<string, Radek[]>();
   for (const r of radky.filter((r) => jeServerova(r.code))) {
     const [druh, jmeno] = r.code.split(".");
@@ -219,6 +221,8 @@ async function zjistitPodnety(
       druh: k,
       nadpis: druh === "zaloha"
         ? `Záloha (${jmeno}) selhala`
+        : druh === "kvota"
+        ? `Supabase: ${jmeno} míří nad 80 % kvóty tarifu Pro (Owner → Provoz → Spotřeba)`
         : `Edge funkce ${jmeno} selhala ${rr.length}× za posledních ${popisOkna(oknoMinut)}`,
       podrobnosti: shrnout(rr),
     });

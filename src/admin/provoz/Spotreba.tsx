@@ -4,6 +4,7 @@
  * členové, pobočky a API požadavky (owner_spotreba_doplnek). Limity z nároků (quota),
  * trend za 6 měsíců, upozornění (nárůst, překročení, nevýhodný tarif) a odkaz na Ekonomiku.
  * Bez zdroje se nic neodhaduje – buňka zůstane „–“.
+ * Nahoře spotřeba celé platformy Supabase vůči kvótám tarifu Pro (KvotySupabase).
  */
 import { useMemo, useState } from "react";
 import { cislo, kc } from "../format";
@@ -14,6 +15,7 @@ import { velikost } from "../../pages/Settings/SpotrebaPanel";
 import { klient, volej, useNacteni, type Vysledek } from "./data";
 import { posledniMesice, upozorneniSpotreby, type RadekSpotreby, type Upozorneni } from "./model";
 import { Hlava, Nenasazeno, OdkazServisu, Prubeh } from "./prvky";
+import { KvotySupabase } from "./KvotySupabase";
 
 type MesicServisu = { service_id: string; sms_odchozi_segmenty: number; sms_prichozi_segmenty: number; telefonnich_cisel: number; uloziste_bajtu: number | null; zakazek: number };
 type Doplnek = { ted: string; apiOd: string | null; servisy: { serviceId: string; clenu: number; pobocek: number; api7d: number; apiPred7d: number; ulozisteMesice: Record<string, number> }[] };
@@ -145,6 +147,8 @@ export function Spotreba({ cesta, data }: { cesta: Cesta; data: AdminData }) {
         <Kpi napoveda="Neobvyklý nárůst, překročení limitu tarifu nebo náklady vysoko vůči ceně." nazev="Upozornění" hodnota={cislo(vsechnaUpozorneni.length)} poznamka={`${vsechnaUpozorneni.filter((u) => u.druh === "limit").length} překročení limitu`} nacitam={d.nacitam && !d.data} />
       </div>
 
+      <KvotySupabase />
+
       {vsechnaUpozorneni.length > 0 && (
         <>
           <div className="ow-sec"><h2>Upozornění</h2><span>nárůst · překročení · tarif</span></div>
@@ -191,7 +195,7 @@ export function Spotreba({ cesta, data }: { cesta: Cesta; data: AdminData }) {
         {(d.data?.prehled?.bezServisu ?? 0) > 0 && <>Mimo servisy (podpisy z portálu apod.): {velikost(d.data!.prehled!.bezServisu)}. </>}
         Zdroje: SMS a zakázky owner_spotreba_servisu, úložiště denní měření (uloziste_spotreba), členové/pobočky/API owner_spotreba_doplnek
         {d.data?.doplnek?.apiOd ? ` (API počítáno od ${new Date(d.data.doplnek.apiOd).toLocaleDateString("cs-CZ")})` : ""}. Limity z nároků members/branches (quota) a SMS limitu.
-        E-maily, výpočetní výkon ani přenosy se neevidují – proto se neodhadují. Načteno {ted.toLocaleTimeString("cs-CZ")}.
+        E-maily a výpočetní výkon se po servisech neevidují – proto se neodhadují (přenosy celé platformy viz kvóty Supabase výše). Načteno {ted.toLocaleTimeString("cs-CZ")}.
       </p>
     </>
   );

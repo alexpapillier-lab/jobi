@@ -1,0 +1,56 @@
+name: Spotřeba Supabase vůči kvótám
+
+# Jednou denně změří spotřebu organizace Supabase (tarif Pro se spend capem) a uloží ji
+# do tabulky supabase_kvoty_mereni. Admin ji ukazuje v Provoz → Spotřeba. Když projekce
+# do konce fakturačního cyklu (18.–18.) přesáhne 80 % kvóty, zapíše se `kvota.<metrika>`
+# do error_logs a hodinový hlídač alerts-check pošle e-mail.
+#
+# Proč workflow a ne edge funkce: usage organizace umí jen Management API a to potřebuje
+# osobní access token s právy celého účtu. Ten nemá co dělat v Supabase secrets, kde by
+# ho viděla každá edge funkce; tady ho vidí jen tento job.
+#
+# Potřebné secrets (prostředí „kvoty“, jen větev main, bez schvalování; dokud tam nejsou,
+# GitHub použije repo secrets se stejným názvem):
+#   SUPABASE_USAGE_TOKEN  osobní access token Supabase (Account → Access Tokens), jen pro
+#                         tohle měření – ne token z prostředí „produkce“ pro nasazování.
+#   SUPABASE_DB_URL       připojení k produkční DB (stejná hodnota jako u záloh).
+# Bez tokenu se uloží aspoň metriky z databáze a job skončí červeně.
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+    inputs:
+      nanecisto:
+        description: "Nanečisto – jen načíst a vypsat, nic neukládat"
+        type: boolean
+        default: false
+
+concurrency:
+  group: supabase-kvoty
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  mereni:
+    name: Měření usage
+    runs-on: ubuntu-latest
+    environment: kvoty
+    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+
+      - name: Měření a zápis
+        env:
+          SUPABASE_USAGE_TOKEN: ${{ secrets.SUPABASE_USAGE_TOKEN }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          node scripts/kvoty/kvoty.mjs \
+            ${{ github.event.inputs.nanecisto == 'true' && '--nanecisto' || '' }}
