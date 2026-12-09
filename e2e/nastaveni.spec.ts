@@ -199,3 +199,38 @@ test("po doscrollování obsahu na konec se menu Nastavení neposouvá", async (
   expect(naKonci.top, "menu je vytlačené nad horní hranu").toBeGreaterThanOrEqual(0);
   expect(naKonci.bottom, "menu přesahuje konec mřížky, prohlížeč ho vytlačí").toBeLessThanOrEqual(naKonci.mrizkaBottom + 1);
 });
+
+test("levé menu Nastavení sahá až ke spodku okna a ukazuje, že jde posouvat", async ({ page }) => {
+  /*
+   * Hlášení majitele: menu končilo kus nad spodkem okna (pod ním rezerva pro
+   * plovoucí tlačítko vpravo) a nebylo poznat, že se dá posouvat.
+   */
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await prihlasSe(page);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "settings", subsection: "orders_statuses" } })));
+  const nav = page.locator('nav[data-tour="settings-categories"]');
+  await expect(nav).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(1000);
+
+  const stav = () => nav.evaluate((el) => ({
+    mezeraDole: Math.round(window.innerHeight - el.getBoundingClientRect().bottom),
+    dalDole: el.classList.contains("settings-nav__sloupec--dal-dole"),
+    dalNahore: el.classList.contains("settings-nav__sloupec--dal-nahore"),
+  }));
+
+  // Na konci posunu obsahu menu končí u spodku okna (na pixel nebo dva).
+  await page.mouse.move(1000, 400);
+  for (let i = 0; i < 30; i++) await page.mouse.wheel(0, 400);
+  await page.waitForTimeout(500);
+  const naKonciObsahu = await stav();
+  expect(naKonciObsahu.mezeraDole, "menu končí nad spodkem okna").toBeLessThanOrEqual(2);
+  expect(naKonciObsahu.dalDole, "menu nenaznačuje, že je pod ním další obsah").toBe(true);
+  expect(naKonciObsahu.dalNahore).toBe(false);
+
+  // Po dojetí menu na konec přechod dole zmizí a objeví se nahoře.
+  await nav.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  await page.waitForTimeout(300);
+  const naKonciMenu = await stav();
+  expect(naKonciMenu.dalDole).toBe(false);
+  expect(naKonciMenu.dalNahore).toBe(true);
+});
