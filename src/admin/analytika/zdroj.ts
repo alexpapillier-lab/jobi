@@ -27,7 +27,7 @@ export type AnalytikaServisu = {
   clenove?: { den: string; platforma: string | null; verze: string | null }[] | null;
   /** Odkud čísla jsou: serverová agregace, nebo čtení z prohlížeče. */
   zdroj: "server" | "prohlizec" | "ukazka";
-  /** Platformy z hlášení chyb za období – jiná telemetrie zatím není. */
+  /** Platformy z hlášení chyb za období (platformu členů z telemetrie nese `clenove`). */
   platformy: { platforma: string; pocet: number }[] | null;
   /** Verze aplikace: hlášení chyb ji dnes neposílají (sloupec je prázdný). */
   verze: { verze: string; pocet: number }[] | null;
