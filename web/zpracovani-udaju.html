@@ -78,7 +78,7 @@
     <h1>Zpracování osobních údajů</h1>
     <p class="lead">Zpracovatelská smlouva podle článku 28 GDPR. Je součástí obchodních podmínek
       a&nbsp;uzavírá se automaticky se zřízením servisu v&nbsp;jobi.</p>
-    <p class="mono meta">Účinné od 5. 12. 2026 · verze 1.1 · poslední změna 6. 12. 2026</p>
+    <p class="mono meta">Účinné od 5. 12. 2026 · verze 1.2 · poslední změna 10. 12. 2026</p>
   </div>
 </header>
 
@@ -107,7 +107,7 @@
     <p><strong>Správcem</strong> je servis, který jobi používá. Rozhoduje, čí údaje do aplikace
       vloží a&nbsp;proč.</p>
     <p><strong>Zpracovatelem</strong> je Alex Papillier, IČO 08902844, se sídlem Gagarinova 1785/68, 680 01 Boskovice,
-      zapsaný v&nbsp;živnostenském rejstříku, e-mail
+      zapsaný v&nbsp;živnostenském rejstříku (živnostenský úřad: Magistrát města Plzně), e-mail
       <a href="mailto:info@appjobi.com">info@appjobi.com</a>. Údaje zpracovává výhradně podle pokynů
       správce, kterými se rozumí i&nbsp;používání aplikace jejími běžnými funkcemi.</p>
 
@@ -115,6 +115,11 @@
     <p>Zpracování probíhá proto, aby správce mohl vést evidenci servisních zakázek: přijmout
       zařízení, informovat zákazníka o&nbsp;průběhu, vystavit doklady a&nbsp;vést historii oprav.
       Zpracování trvá po dobu smlouvy o&nbsp;užívání jobi.</p>
+    <p>Jak dlouho údaje v&nbsp;jobi zůstanou, určuje správce: záznamy může kdykoli smazat
+      a&nbsp;v&nbsp;nastavení může zapnout automatickou anonymizaci zákazníků, kteří nemají žádnou
+      zakázku mladší než zvolený počet let. Anonymizace odstraní i&nbsp;otisk schválení nabídky
+      (IP adresu a&nbsp;prohlížeč) a&nbsp;podrobnosti událostí online náhledu zakázky. Faktury
+      zůstávají kvůli zákonné archivaci.</p>
 
     <h2 id="kategorie-subjektu-a-udaju">3. Kategorie subjektů a&nbsp;údajů</h2>
     <table>
@@ -124,12 +129,22 @@
           <td data-t="Koho se týkají">Zákazníci servisu</td>
           <td data-t="Jaké údaje">jméno, telefon, e-mail, adresa, IČO a&nbsp;DIČ u&nbsp;firem, údaje o&nbsp;zařízení včetně
             výrobního čísla a&nbsp;IMEI, popis závady, fotografie zařízení, podpis při převzetí,
-            historie oprav, doklady a&nbsp;platby, obsah SMS a&nbsp;e-mailů odeslaných z&nbsp;aplikace</td>
+            historie oprav, doklady a&nbsp;platby, obsah SMS a&nbsp;e-mailů odeslaných z&nbsp;aplikace,
+            záznamy o&nbsp;souhlasech a&nbsp;odvoláních souhlasu se zasíláním SMS a&nbsp;připomínek</td>
+        </tr>
+        <tr>
+          <td data-t="Koho se týkají">Zákazníci servisu, kteří používají online náhled zakázky, rezervační nebo objednávkový formulář</td>
+          <td data-t="Jaké údaje">údaje vyplněné ve formuláři (jméno, telefon, e-mail, zařízení, poznámka, termín);
+            čas otevření online náhledu zakázky; u&nbsp;úkonů s&nbsp;právním významem (schválení nebo odmítnutí
+            nabídky, podpis zakázkového listu, potvrzení převzetí, souhlas se zasíláním SMS, odeslání
+            objednávky, odhlášení připomínek) navíc čas, IP adresa a&nbsp;identifikace prohlížeče jako
+            doklad úkonu</td>
         </tr>
         <tr>
           <td data-t="Koho se týkají">Zaměstnanci a&nbsp;spolupracovníci správce</td>
           <td data-t="Jaké údaje">jméno nebo přezdívka, e-mail, profilová fotografie, role a&nbsp;oprávnění,
-            záznam o&nbsp;tom, kdo provedl kterou změnu</td>
+            záznam o&nbsp;tom, kdo provedl kterou změnu; u&nbsp;přihlášení účtem Google nebo Apple
+            identifikátor účtu, e-mail a&nbsp;jméno od tohoto poskytovatele</td>
         </tr>
       </tbody>
     </table>
@@ -155,21 +170,32 @@
       <tbody>
         <tr><td data-t="Kdo">Supabase</td><td data-t="K čemu">databáze, přihlašování, úložiště fotografií</td><td data-t="Kde jsou data">Evropská unie (Irsko)</td></tr>
         <tr><td data-t="Kdo">Cloudflare</td><td data-t="K čemu">provoz webu a&nbsp;webové verze aplikace; průchod veřejného API a&nbsp;synchronizace kontaktů do telefonů (api.appjobi.com)</td><td data-t="Kde jsou data">EU a&nbsp;další (síť CDN)</td></tr>
-        <tr><td data-t="Kdo">Cloudflare</td><td data-t="K čemu">převod dokumentů do PDF ve webové verzi aplikace (Browser Rendering); denní záloha fotografií, podpisů a&nbsp;dalších souborů (R2)</td><td data-t="Kde jsou data">neuvedeno – ověří provozovatel</td></tr>
-        <tr><td data-t="Kdo">GitHub</td><td data-t="K čemu">uložení denní zálohy databáze, zašifrované před nahráním</td><td data-t="Kde jsou data">neuvedeno – ověří provozovatel</td></tr>
+        <tr><td data-t="Kdo">Cloudflare</td><td data-t="K čemu">převod dokumentů do PDF ve webové verzi aplikace (Browser Rendering)</td><td data-t="Kde jsou data">síť Cloudflare, jen po dobu převodu</td></tr>
+        <tr><td data-t="Kdo">Cloudflare</td><td data-t="K čemu">zálohy (R2): denní záloha databáze zašifrovaná před nahráním (denní zálohy 30&nbsp;dní, měsíční 12&nbsp;měsíců) a&nbsp;denní kopie fotografií, podpisů a&nbsp;dalších souborů (smazané soubory 30&nbsp;dní)</td><td data-t="Kde jsou data">úložiště Cloudflare R2, umístění volí Cloudflare (může být i&nbsp;mimo EU)</td></tr>
+        <tr><td data-t="Kdo">GitHub</td><td data-t="K čemu">spouštění automatických záloh (GitHub Actions); data jsou na serveru GitHubu jen po dobu běhu zálohy a&nbsp;záloha databáze odchází zašifrovaná</td><td data-t="Kde jsou data">USA (standardní smluvní doložky)</td></tr>
         <tr><td data-t="Kdo">Twilio</td><td data-t="K čemu">odesílání a&nbsp;příjem SMS, přesměrování příchozích hovorů na telefon servisu</td><td data-t="Kde jsou data">USA (standardní smluvní doložky)</td></tr>
         <tr><td data-t="Kdo">Resend</td><td data-t="K čemu">odesílání e-mailů z&nbsp;aplikace</td><td data-t="Kde jsou data">USA (standardní smluvní doložky)</td></tr>
-        <tr><td data-t="Kdo">Anthropic</td><td data-t="K čemu">nápověda v&nbsp;aplikaci: text dotazu a&nbsp;předchozích zpráv rozhovoru, stránka aplikace, role uživatele, zapnuté moduly a&nbsp;vybraná nastavení servisu; údaje zákazníků a&nbsp;zakázek se neposílají</td><td data-t="Kde jsou data">neuvedeno – ověří provozovatel</td></tr>
+        <tr><td data-t="Kdo">Anthropic</td><td data-t="K čemu">nápověda v&nbsp;aplikaci: text dotazu a&nbsp;předchozích zpráv rozhovoru, stránka aplikace, role uživatele, zapnuté moduly a&nbsp;vybraná nastavení servisu; údaje zákazníků a&nbsp;zakázek se neposílají</td><td data-t="Kde jsou data">USA (standardní smluvní doložky)</td></tr>
       </tbody>
     </table>
+    <p>Pokud se člen servisu přihlásí účtem Google nebo Apple, ověří jeho totožnost Google
+      nebo Apple a&nbsp;předá jobi identifikátor účtu, e-mail a&nbsp;jméno. Tyto společnosti
+      zpracovávají údaje o&nbsp;svých účtech jako samostatní správci podle vlastních podmínek,
+      nejde o&nbsp;další zpracovatele podle tohoto článku.</p>
+    <p>Napojení, která si zapne sám správce (například účetnictví iDoklad nebo Fakturoid,
+      přeprava DPD, webhooky a&nbsp;API), předávají údaje na jeho pokyn službě, kterou si
+      správce vybral; vztah s&nbsp;ní má správce.</p>
     <p>Změnu seznamu oznámí zpracovatel nejméně 30&nbsp;dní předem e-mailem nebo v&nbsp;aplikaci.
       Správce může proti změně vznést námitku; nedojde-li k&nbsp;dohodě, může smlouvu vypovědět
       ke dni účinnosti změny.</p>
 
     <h2 id="predavani-mimo-eu">6. Předávání mimo EU</h2>
-    <p>Databáze i&nbsp;fotografie jsou uložené v&nbsp;Evropské unii. K&nbsp;předání do USA dochází jen
-      u&nbsp;služeb uvedených výše a&nbsp;jen v&nbsp;rozsahu nutném pro odeslání zprávy nebo platbu;
-      opírá se o&nbsp;standardní smluvní doložky Evropské komise.</p>
+    <p>Databáze i&nbsp;fotografie jsou uložené v&nbsp;Evropské unii (Supabase, Irsko). Mimo EU se
+      údaje dostávají jen u&nbsp;služeb uvedených v&nbsp;článku 5 a&nbsp;jen v&nbsp;rozsahu, který
+      daná služba potřebuje: odeslání SMS a&nbsp;e-mailů, dotaz na nápovědu v&nbsp;aplikaci, běh
+      automatické zálohy a&nbsp;uložení záloh v&nbsp;Cloudflare R2. Předání se opírá
+      o&nbsp;standardní smluvní doložky Evropské komise, případně o&nbsp;rozhodnutí
+      o&nbsp;odpovídající ochraně pro rámec EU–USA.</p>
 
     <h2 id="zabezpeceni">7. Zabezpečení</h2>
     <ul>
@@ -178,7 +204,7 @@
       <li>Uvnitř servisu se práva řídí rolí a&nbsp;nastavenými oprávněními jednotlivých členů.</li>
       <li>Přístup k&nbsp;produkčnímu prostředí má jen poskytovatel, přihlašování je chráněné heslem
         a&nbsp;klíči uloženými odděleně od kódu.</li>
-      <li>Databáze se pravidelně zálohuje; zálohy jsou šifrované.</li>
+      <li>Databáze se denně zálohuje; zálohy databáze jsou šifrované už před nahráním do úložiště.</li>
       <li>Zaznamenává se, kdo provedl podstatné změny v&nbsp;zakázkách.</li>
     </ul>
 
@@ -189,7 +215,10 @@
 
     <h2 id="konec-zpracovani">9. Konec zpracování</h2>
     <p>Po skončení smlouvy si správce může do 30&nbsp;dní vyžádat export dat.
-      Poté zpracovatel údaje smaže; ze záloh zmizí nejpozději do dalších 30&nbsp;dní. O&nbsp;provedeném
+      Poté zpracovatel údaje smaže. Ze záloh zmizí postupně, jak se zálohy přemazávají:
+      z&nbsp;denních záloh a&nbsp;kopie souborů do 30&nbsp;dní, z&nbsp;měsíčních záloh databáze
+      nejpozději do 12&nbsp;měsíců. Zálohy se do té doby nepoužívají k&nbsp;ničemu jinému než
+      k&nbsp;obnově po havárii. O&nbsp;provedeném
       výmazu vydá potvrzení, pokud o&nbsp;ně správce požádá.</p>
 
     <h2 id="kontakt">10. Kontakt</h2>
