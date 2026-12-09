@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { mapujUsage, naBajty } from "../../../scripts/kvoty/usage.mjs";
 import { hodnotaKvoty, podilCyklu, projekce, stavMereni, vyhodnotKvoty, type KvotaDef, type KvotyData } from "./kvoty";
 
 const KVOTY: KvotaDef[] = [
@@ -72,31 +71,8 @@ describe("kvóty Supabase – projekce", () => {
   });
 });
 
-describe("kvóty Supabase – odpověď Management API", () => {
-  it("převede usage na metriky (GB → bajty, počty beze změny)", () => {
-    const { metriky, nezname } = mapujUsage({
-      usages: [
-        { metric: "EGRESS", usage: 38.9, pricing_free_units: 250 },
-        { metric: "DATABASE_SIZE", usage: 145_000_000 },
-        { metric: "MONTHLY_ACTIVE_USERS", usage: 11 },
-        { metric: "REALTIME_MESSAGE_COUNT", usage: "503000" },
-        { metric: "IPV4", usage: 1 },
-        { metric: "FUNCTION_INVOCATIONS", usage: null },
-      ],
-    });
-    expect(metriky).toEqual({ egress: 38.9e9, db: 145_000_000, mau: 11, realtime_zpravy: 503000 });
-    expect(nezname).toContain("edge");
-    expect(nezname).toContain("logy");
-  });
-
-  it("odmítne neznámý formát", () => {
-    expect(() => mapujUsage({ data: [] })).toThrow(/usages/);
-    expect(naBajty(0.22)).toBe(220_000_000);
-  });
-});
-
 describe("ostatní služby", async () => {
-  const { stavDnu, stavBuildu, nactiTerminy, klicZ } = await import("../../../scripts/kvoty/sluzby.mjs");
+  const { stavDnu, stavBuildu, nactiTerminy, klicZ, limitBuildu } = await import("../../../scripts/kvoty/sluzby.mjs");
   const { sluzbyZMereni } = await import("./kvoty");
 
   it("expirace → stav", () => {
@@ -116,6 +92,13 @@ describe("ostatní služby", async () => {
     expect(stavBuildu(394, 5000, ted).stav).toBe("ok");
   });
 
+  it("limit buildů: prázdná proměnná = výchozí 500", () => {
+    expect(limitBuildu("")).toEqual({ limit: 500, vychozi: true });
+    expect(limitBuildu(undefined)).toEqual({ limit: 500, vychozi: true });
+    expect(limitBuildu("abc")).toEqual({ limit: 500, vychozi: true });
+    expect(limitBuildu(" 5000 ")).toEqual({ limit: 5000, vychozi: false });
+  });
+
   it("termíny z proměnné JOBI_TERMINY", () => {
     expect(nactiTerminy("")).toEqual([]);
     expect(nactiTerminy('[{"nazev":"A","datum":"2027-06-06"},{"nazev":"B","datum":"nesmysl"},{"datum":"2027-01-01"}]')).toHaveLength(1);
@@ -130,5 +113,16 @@ describe("ostatní služby", async () => {
       { klic: "b", nazev: "B", hodnota: "", stav: "problem", detail: null },
     ] }] }));
     expect(s.sluzby.map((x) => x.klic)).toEqual(["b", "a"]);
+  });
+});
+
+describe("kvóty Supabase – scoped token", () => {
+  it("metriky mimo /v1 jsou nezjištěné, ne chyba; edge z logů má poznámku", () => {
+    const r = Object.fromEntries(vyhodnotKvoty(data({ kvoty: [...KVOTY, { klic: "edge", nazev: "Volání edge funkcí", kvota: 2e6, jednotka: "pocet", druh: "kumulativni" }], mereni: [{ mereno: MERENO, cyklusOd: OD, zdroj: "management_api", chyba: null, metriky: { edge: 38_600, db: 140e6, mau: 11 } }] })).map((x) => [x.klic, x]));
+    expect(r.egress.ton).toBe("nezname");
+    expect(r.egress.poznamka).toMatch(/dashboardu/);
+    expect(r.edge.hodnota).toBe(38_600);
+    expect(r.edge.ton).toBe("ok");
+    expect(r.edge.poznamka).toMatch(/odhad z logů/);
   });
 });

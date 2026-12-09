@@ -2,14 +2,16 @@
 /**
  * Denní měření spotřeby Supabase vůči kvótám tarifu Pro (workflow supabase-kvoty.yml).
  *
- * 1. Management API (SUPABASE_USAGE_TOKEN): usage organizace za aktuální cyklus.
+ * 1. Management API /v1 (SUPABASE_USAGE_TOKEN, scoped token jen pro čtení): denní počty
+ *    volání edge funkcí z logů projektu. Usage organizace (egress, realtime, logy) /v1 API
+ *    nemá a /platform endpoint scoped token nebere → v adminu „nezjištěno“, ne chyba.
  * 2. Zápis do databáze přes psql (SUPABASE_DB_URL): public.jobi_supabase_kvoty_zapis()
  *    doplní metriky měřitelné v DB (velikost DB, úložiště, odhad MAU), spočítá projekci
  *    do konce cyklu a při > 80 % kvóty zapíše `kvota.<metrika>` do error_logs → e-mail
  *    z hodinového hlídače alerts-check.
  *
- * I když API selže (chybí token, Supabase změní endpoint), zapíše se aspoň měření z DB
- * s popisem chyby a job skončí červeně, ať je to vidět v GitHub Actions.
+ * Červeně job skončí jen tehdy, když token chybí nebo API odmítne všechny dotazy (nastavení);
+ * i pak se zapíše měření z DB s popisem chyby. Chybějící metriky ani jednotlivé dny ne.
  * Token ani adresa DB se nikdy nevypisují.
  *
  * 3. Ostatní služby (sluzby.mjs): certifikáty, doména, ruční termíny (proměnná
@@ -18,7 +20,6 @@
  * Volby: --nanecisto = jen načte a vypíše, do DB nic nezapíše.
  */
 import { spawnSync } from "node:child_process";
-import { mapujUsage } from "./usage.mjs";
 import { zkontrolujSluzby } from "./sluzby.mjs";
 
 const API = "https://api.supabase.com";
@@ -34,17 +35,43 @@ async function api(cesta) {
   const r = await fetch(`${API}${cesta}`, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
   if (!r.ok) {
     const text = (await r.text().catch(() => "")).slice(0, 200).replace(/\s+/g, " ");
-    throw new Error(`${cesta.replace(/\/organizations\/[^/]+/, "/organizations/…")} → HTTP ${r.status}${text ? ` (${text})` : ""}`);
+    throw new Error(`${cesta.split("?")[0]} → HTTP ${r.status}${text ? ` (${text})` : ""}`);
   }
   return r.json();
 }
 
-async function nactiUsage() {
+/**
+ * Scoped token (jen čtení, analytics:read) nebere nedokumentovaný /platform endpoint
+ * s usage organizace („Unsupported access token“). Z dokumentovaného /v1 API jde jen
+ * SQL nad logy projektu (retence 7 dní) → denní počty volání edge funkcí za posledních
+ * DNI_ZPET celých dní UTC; DB je uloží a sečte za cyklus. Ostatní metriky API = nezjištěno.
+ */
+const DNI_ZPET = 6;
+const SQL_EDGE = "select count() as pocet from logs where source = 'function_edge_logs' limit 1";
+
+async function logy(sql, od, doo) {
+  const q = new URLSearchParams({ sql, iso_timestamp_start: od.toISOString(), iso_timestamp_end: doo.toISOString() });
+  const j = await api(`/v1/projects/${ref}/analytics/endpoints/logs.all?${q}`);
+  if (j?.error) throw new Error(`logs.all: ${typeof j.error === "string" ? j.error : JSON.stringify(j.error).slice(0, 200)}`);
+  return Array.isArray(j?.result) ? j.result : [];
+}
+
+async function nactiZLogu() {
   if (!token) throw new Error("Chybí secret SUPABASE_USAGE_TOKEN – měří se jen to, co jde z databáze.");
-  const projekt = await api(`/v1/projects/${ref}`);
-  const slug = process.env.ORG_SLUG?.trim() || projekt.organization_slug || projekt.organization_id;
-  if (!slug) throw new Error("Projekt nevrátil organizaci (organization_slug/organization_id).");
-  return mapujUsage(await api(`/platform/organizations/${encodeURIComponent(slug)}/usage`));
+  const dnes = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate()));
+  const edge = {};
+  const chyby = [];
+  for (let i = DNI_ZPET; i >= 1; i--) {
+    const od = new Date(dnes.getTime() - i * 86_400_000);
+    const doo = new Date(od.getTime() + 86_400_000);
+    try {
+      const n = Number((await logy(SQL_EDGE, od, doo))[0]?.pocet);
+      if (Number.isFinite(n)) edge[od.toISOString().slice(0, 10)] = n;
+    } catch (e) { chyby.push(e instanceof Error ? e.message : String(e)); }
+  }
+  // Všechny dny odmítnuté = token nefunguje (to je chyba nastavení); jinak jen chybějící dny.
+  if (Object.keys(edge).length === 0 && chyby.length) throw new Error(chyby[0]);
+  return { dny: { edge }, chyby };
 }
 
 function zapis(mereni) {
@@ -57,21 +84,19 @@ function zapis(mereni) {
   return JSON.parse(r.stdout.trim());
 }
 
-const GB = 1e9;
-const popis = (k, v) => (["egress", "cached_egress", "storage", "db", "logy"].includes(k) ? `${(v / GB).toFixed(2)} GB` : String(v));
 
-let metriky = null;
+let dny = null;
 let chyba = null;
 try {
-  const u = await nactiUsage();
-  metriky = u.metriky;
-  if (u.nezname.length) console.log(`::notice::API nevrátilo metriky: ${u.nezname.join(", ")} (doplní se z DB, kde to jde).`);
+  const z = await nactiZLogu();
+  dny = z.dny;
+  for (const [den, n] of Object.entries(z.dny.edge)) console.log(`  volání edge funkcí ${den}: ${n}`);
+  if (z.chyby.length) console.log(`::notice::Některé dny z logů se nenačetly (${z.chyby.length}×): ${z.chyby[0]}`);
 } catch (e) {
   chyba = e instanceof Error ? e.message : String(e);
   console.log(`::error::Management API: ${chyba}`);
 }
-
-if (metriky) for (const [k, v] of Object.entries(metriky)) console.log(`  ${k.padEnd(18)} ${popis(k, v)}`);
+console.log("::notice::Egress, cached egress, realtime zprávy a spojení a log ingestion se scoped tokenem změřit nejdou – v adminu „nezjištěno“, kontrola v dashboardu → Usage.");
 
 const sluzby = await zkontrolujSluzby({
   hosty: ["appjobi.com", "www.appjobi.com", "api.appjobi.com", "capture.appjobi.com", `${ref}.supabase.co`],
@@ -79,7 +104,8 @@ const sluzby = await zkontrolujSluzby({
   repo: process.env.GITHUB_REPOSITORY || "alexpapillier-lab/jobi",
   githubToken: process.env.GITHUB_TOKEN?.trim(),
   terminy: process.env.JOBI_TERMINY,
-  pagesLimit: Number(process.env.PAGES_BUILDY_LIMIT) || 500,
+  // Prázdná nebo neplatná proměnná = výchozí 500 (tarif Free); výstup to řekne.
+  pagesLimit: process.env.PAGES_BUILDY_LIMIT,
 });
 for (const s of sluzby) {
   console.log(`  [${s.stav.padEnd(7)}] ${s.nazev}: ${s.hodnota}`);
@@ -95,7 +121,7 @@ if (!dbUrl) {
   process.exit(1);
 }
 
-const vysledek = zapis({ metriky, chyba, beh: behUrl, sluzby });
+const vysledek = zapis({ metriky: null, dny, chyba, beh: behUrl, sluzby });
 console.log(`Uloženo (cyklus ${vysledek.cyklusOd.slice(0, 10)} – ${vysledek.cyklusDo.slice(0, 10)}).`);
 for (const p of vysledek.prekroceni ?? []) {
   console.log(`::warning::${p.klic}: ${p.procent != null ? `projekce do konce cyklu ${p.procent} % kvóty` : p.stav} – zapsáno do error_logs (kvota.${p.klic}).`);

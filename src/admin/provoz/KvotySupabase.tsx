@@ -25,6 +25,7 @@ export function KvotySupabase() {
       <div className="ow-sec">
         <h2>Supabase vůči kvótám tarifu Pro</h2>
         <span>{d.data ? `cyklus ${den(d.data.cyklusOd)} – ${den(d.data.cyklusDo)} · projekce do konce cyklu` : "fakturační cyklus 18.–18."}</span>
+        <a href="https://supabase.com/dashboard/org/_/usage" target="_blank" rel="noreferrer noopener">Usage v dashboardu</a>
         <a href={`${ODKAZ_GITHUB}/actions/workflows/supabase-kvoty.yml`} target="_blank" rel="noreferrer noopener">Měření v GitHub Actions</a>
       </div>
       {d.nenasazeno && <p className="ow-hlaska" data-ton="pozor">owner_supabase_kvoty: migrace 20270102090000 zatím není na serveru – kvóty Supabase se nehlídají.</p>}
@@ -77,7 +78,8 @@ export function KvotySupabase() {
           ))}</ul>}
       </div>
       <p className="ow-dim" style={{ fontSize: 12, margin: "6px 2px 16px" }}>
-        Management API jednou denně (workflow supabase-kvoty.yml, token jen v GitHub secrets); velikost DB, úložiště a odhad MAU živě z databáze – bere se vyšší hodnota.
+        Volání edge funkcí z logů projektu přes Management API /v1 jednou denně (workflow supabase-kvoty.yml, scoped token jen pro čtení v GitHub secrets); velikost DB, úložiště a odhad MAU živě z databáze.
+        Egress, realtime a log ingestion vrací jen dashboard → Usage (scoped token je nečte) – proto „nezjištěno“.
         Projekce: kumulativní metriky úměrně uplynulé části cyklu, velikosti a špička spojení podle současného stavu. Nad 80 % projekce zapíše měření kvota.* do error_logs a hlídač pošle e-mail.
       </p>
     </>
