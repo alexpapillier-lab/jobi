@@ -59,14 +59,16 @@ export function volneMistoSloupce(el: HTMLElement, meritko: number): number {
     const oblastBottom = vnitrekTop + oblast.clientHeight * meritko;
     // Prohlížeč přilepuje k hraně zmenšené o padding posuvné oblasti.
     const paddingTop = (parseFloat(getComputedStyle(oblast).paddingTop) || 0) * meritko;
-    const paddingBottom = (parseFloat(getComputedStyle(oblast).paddingBottom) || 0) * meritko;
     // Když obsah přetéká, rezerva = co je pod mřížkou až do konce obsahu
-    // (včetně spodního paddingu). Když nepřetéká, je scrollHeight jen výška
-    // oblasti a rozdíl by zahrnul i prázdné místo – sloupec by se pak
-    // zmenšoval sám sebou. Bez přetečení se proto počítá jen padding.
+    // (včetně spodního paddingu oblasti). Mřížka Nastavení do spodního
+    // paddingu <main> zasahuje (nastaveni.css, .settings-mrizka--pocitac),
+    // takže tu vychází nula a menu sahá až dolů. Když obsah nepřetéká, je
+    // scrollHeight jen výška oblasti a rozdíl by zahrnul i prázdné místo –
+    // sloupec by se pak zmenšoval sám sebou; mřížka pak stejně končí nad
+    // spodkem, rezerva je nula.
     const pretece = oblast.scrollHeight > oblast.clientHeight + 1;
     const konecObsahu = vnitrekTop + (oblast.scrollHeight - oblast.scrollTop) * meritko;
-    const rezervaPod = pretece ? konecObsahu - mrizkaBottom : paddingBottom;
+    const rezervaPod = pretece ? konecObsahu - mrizkaBottom : 0;
     return volneMisto({ navTop, oblastTop: vnitrekTop + paddingTop, oblastBottom, stickyTop, rezervaPod });
   }
   const doc = document.documentElement;

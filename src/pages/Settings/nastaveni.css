@@ -13,7 +13,40 @@
   overscroll-behavior: contain;
   padding-bottom: var(--space-3);
   box-sizing: border-box;
+  /* Tenký, ale viditelný posuvník – na první pohled je vidět, že menu jde posouvat. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
 }
+/*
+ * Přechod na okraji menu, za kterým je další obsah: dole, dokud menu nedojede
+ * na konec, nahoře, když už je odscrollované. Maska průhlední samotný obsah,
+ * takže funguje ve světlém i tmavém režimu bez barvy pozadí.
+ */
+.settings-nav__sloupec--dal-dole {
+  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - (var(--space-8) + var(--space-2))), transparent);
+  mask-image: linear-gradient(to bottom, black calc(100% - (var(--space-8) + var(--space-2))), transparent);
+}
+.settings-nav__sloupec--dal-nahore {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black var(--space-8));
+  mask-image: linear-gradient(to bottom, transparent, black var(--space-8));
+}
+.settings-nav__sloupec--dal-nahore.settings-nav__sloupec--dal-dole {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black var(--space-8), black calc(100% - (var(--space-8) + var(--space-2))), transparent);
+  mask-image: linear-gradient(to bottom, transparent, black var(--space-8), black calc(100% - (var(--space-8) + var(--space-2))), transparent);
+}
+
+/*
+ * Mřížka menu + obsah na počítači. <main> má dole rezervu kvůli plovoucímu
+ * „+“ a chatu vpravo (AppLayout: var(--pad-24) + 8px + 64px). Menu vlevo ji
+ * nepotřebuje, takže mřížka do rezervy zasahuje a menu může sahat až ke
+ * spodku okna. Obsah vpravo si rezervu vrací jako vlastní padding, aby
+ * poslední řádek dál nebyl pod plovoucím tlačítkem.
+ */
+.settings-mrizka--pocitac {
+  --settings-rezerva-dole: calc(var(--pad-24) + var(--space-2) + 2 * var(--space-8));
+  margin-bottom: calc(-1 * var(--settings-rezerva-dole));
+}
+.settings-mrizka--pocitac > .settings-obsah { padding-bottom: var(--settings-rezerva-dole); }
 .settings-nav__hledani { position: relative; margin-bottom: var(--space-2); }
 .settings-nav__lupa {
   position: absolute;
