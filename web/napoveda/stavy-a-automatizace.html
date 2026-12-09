@@ -97,7 +97,8 @@
           <li><a href="#k-cemu-jsou-automatizace"><span class="n">03</span><span>K čemu jsou automatizace</span></a></li>
           <li><a href="#navod-zprava-pripraveno-k-vyzvednuti"><span class="n">04</span><span>Návod: zpráva „Připraveno k vyzvednutí“</span></a></li>
           <li><a href="#hotova-pravidla-na-jedno-kliknuti"><span class="n">05</span><span>Hotová pravidla na jedno kliknutí</span></a></li>
-          <li><a href="#na-co-myslet"><span class="n">06</span><span>Na co myslet</span></a></li>
+          <li><a href="#rychle-odpovedi-v-sms-chatu"><span class="n">06</span><span>Rychlé odpovědi v SMS chatu</span></a></li>
+          <li><a href="#na-co-myslet"><span class="n">07</span><span>Na co myslet</span></a></li>
         </ol>
       </nav>
     </div>
@@ -128,7 +129,7 @@
 <li>Pojmenujte ho, třeba „Hotovo k&nbsp;vyzvednutí“.</li>
 <li>Jako spouštěč vyberte <b>Zakázka se přepne do stavu</b> a&nbsp;stav <b>Připraveno</b> (nebo jak ho máte pojmenovaný).</li>
 <li>Jako akci vyberte <b>Poslat SMS zákazníkovi</b> nebo <b>Poslat e-mail zákazníkovi</b>.</li>
-<li>Napište text. Do zprávy vložíte proměnné, které jobi doplní za každou zakázku, například číslo zakázky, zařízení, celkovou cenu, odkaz na stav zakázky, název a&nbsp;telefon servisu.</li>
+<li>Napište text. Do zprávy vložíte proměnné, které jobi doplní za každou zakázku, například číslo zakázky, zařízení, celkovou cenu, odkaz na stav zakázky, název, telefon a&nbsp;adresu servisu. U&nbsp;zakázky z&nbsp;pobočky se použije telefon a&nbsp;adresa pobočky, pokud je má vyplněné.</li>
 <li>Uložte a&nbsp;zkontrolujte, že je pravidlo <b>Zapnuto</b>.</li>
 </ul>
 <p>Příklad textu: „Dobrý den, vaše zařízení je opravené a&nbsp;připravené k&nbsp;vyzvednutí. Stav a&nbsp;cenu vidíte tady: (odkaz na stav zakázky). (název servisu), (telefon servisu)“.</p>
@@ -139,6 +140,14 @@
 <li><b>Nabídka bez odpovědi</b> – když zákazník 2 dny neschválí cenovou nabídku, pošle mu odkaz znovu.</li>
 </ul>
 <p>Obě po přidání upravíte jako jakékoli jiné pravidlo. Žádost o&nbsp;recenzi po vydání zakázky má vlastní kartu se zpožděním, denním oknem a&nbsp;limitem, aby stálý zákazník nedostával žádost ke každé opravě. Volba <b>Každému zákazníkovi jen jednou</b> pošle žádost stejnému zákazníkovi (podle karty, telefonu i&nbsp;e-mailu) jen jednou za celou dobu. Volba <b>Jen u&nbsp;osobních zakázek</b> vynechá zakázky převedené z&nbsp;webové objednávky – hodnocení jim jobi nepošle vůbec (ani SMS, ani e-mailem), hodí se, když ho u&nbsp;objednávek z&nbsp;webu posílá váš web.</p>
+<h2 id="rychle-odpovedi-v-sms-chatu">Rychlé odpovědi v&nbsp;SMS chatu</h2>
+<p>Rychlé odpovědi jsou hotové texty, které v&nbsp;SMS chatu vložíte jedním klikem. Na rozdíl od pravidel se <b>nikdy nepošlou samy</b>: jen předvyplní pole zprávy a&nbsp;odešlete je až vy.</p>
+<ul>
+<li>V&nbsp;<b>Nastavení → Komunikace → Automatizace</b> najdete kartu <b>Rychlé odpovědi v&nbsp;SMS chatu</b>. Klikněte na <b>Nová rychlá odpověď</b>, nebo začněte jednou z&nbsp;hotových šablon (Hotovo k&nbsp;vyzvednutí, Cena opravy, Kde nás najdete).</li>
+<li>Napište název, pod kterým ji uvidíte v&nbsp;nabídce, a&nbsp;text. Proměnné jsou stejné jako u&nbsp;automatických SMS: číslo zakázky, zařízení, cena, stav, název, telefon a&nbsp;adresa servisu a&nbsp;další.</li>
+<li>Zaškrtnutím <b>V&nbsp;nabídce</b> odpověď v&nbsp;chatu zobrazíte nebo skryjete, šipkami změníte pořadí.</li>
+</ul>
+<p>V&nbsp;chatu klikněte na tlačítko s&nbsp;bleskem vedle pole zprávy a&nbsp;vyberte odpověď. Jobi doplní údaje zakázky, ke které je konverzace navázaná, a&nbsp;text vloží na místo kurzoru. Nabídka ukazuje i&nbsp;texty vašich automatických SMS a&nbsp;žádosti o&nbsp;recenzi, takže je můžete poslat i&nbsp;ručně. Když nějaký údaj doplnit nejde (chat bez zakázky, zakázka bez ceny), objeví se v&nbsp;textu v&nbsp;hranatých závorkách, třeba „[Celková cena]“, a&nbsp;pod polem upozornění. Před odesláním ho přepište. Rychlé odpovědi spravuje admin. V&nbsp;chatu je může použít každý, kdo smí psát SMS.</p>
 <h2 id="na-co-myslet">Na co myslet</h2>
 <ul>
 <li>SMS automatizace posílá jen zákazníkům, kteří k&nbsp;SMS dali souhlas. Podrobnosti v&nbsp;návodu <a href="/napoveda/sms">SMS zákazníkům</a>.</li>

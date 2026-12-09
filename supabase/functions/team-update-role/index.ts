@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
+import { zamceniServisu, statusZamceni, mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 const corsHeaders = {
@@ -54,6 +54,7 @@ serve(async (req) => {
         { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
+    if (mfaChybi(req, userRes?.user)) return odpovedMfa(corsHeaders);
     const userId = userRes.user.id;
 
     // Parse request body

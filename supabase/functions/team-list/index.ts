@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
+import { mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -57,6 +58,7 @@ serve(async (req) => {
         { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
+    if (mfaChybi(req, user)) return odpovedMfa(corsHeaders);
     const userId = user.id;
 
     // Parse request body
@@ -181,7 +183,7 @@ serve(async (req) => {
       .from("service_invites")
       // Token pozvánky do prohlížeče nepatří – kdo ho potřebuje, vezme si
       // ho přes invite-get-token.
-      .select("id, email, role, created_at, expires_at")
+      .select("id, email, role, created_at, expires_at, invited_by, email_stav, email_odeslan_at, pocet_odeslani")
       .eq("service_id", serviceId)
       .is("accepted_at", null)
       .order("created_at", { ascending: false });
@@ -201,7 +203,7 @@ serve(async (req) => {
     );
   } catch (error) {
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: "Tým se nepodařilo načíst. Zkuste to prosím znovu." }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

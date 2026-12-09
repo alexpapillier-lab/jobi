@@ -48,7 +48,7 @@ import {
 } from "../_shared/recenze.ts";
 import { resendFetch } from "../_shared/resend.ts";
 import { emailProSouhlas, jeCasPripominky, nastaveniPripominek, patickaOdhlaseni, type NastaveniPripominek } from "../_shared/pripominky.ts";
-import { zamceniServisu } from "../_shared/pristup.ts";
+import { zamceniServisu, mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 import { zapisChybu } from "../_shared/chyby.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
@@ -83,7 +83,9 @@ type Trigger =
   | { type: "status_age"; status_key: string; after_hours: number; repeat_hours?: number | null }
   | { type: "event"; event: AutomationEvent }
   | { type: "ticket_created" }
-  | { type: "ticket_issued"; after_hours: number; status_keys?: string[] };
+  | { type: "ticket_issued"; after_hours: number; status_keys?: string[] }
+  /** Rychlá odpověď v SMS chatu – tahle funkce ji nikdy nespouští (všechny běhy filtrují svoje spouštěče). */
+  | { type: "manual" };
 
 type Action =
   | { type: "sms"; template: string; ucel?: "servisni" | "marketing" }
@@ -162,8 +164,10 @@ type ServiceCtx = {
   serviceName: string;
   servicePhone: string;
   serviceEmail: string;
-  /** Kontakty poboček – telefon pobočky má v šablonách přednost před firemním. */
-  branches: Map<string, { phone: string; email: string }>;
+  /** „Dlouhá 12, 110 00 Praha“ z údajů firmy. */
+  serviceAddress: string;
+  /** Kontakty poboček – telefon a adresa pobočky mají v šablonách přednost před firemními. */
+  branches: Map<string, { phone: string; email: string; address: string }>;
   /** Důvod, proč servis nesmí nic automaticky posílat (konec předplatného,
    *  vypnutý servis, nad limitem tarifu); null = smí. Pravidla zůstávají. */
   pozastaveno: string | null;
@@ -286,6 +290,13 @@ function hoursBetween(from: Date, to: Date): number {
   return (to.getTime() - from.getTime()) / 3_600_000;
 }
 
+/** „Dlouhá 12, 110 00 Praha“ – stejně jako formatAdresa v src/lib/rychleOdpovedi.ts. */
+function formatAdresa(street: unknown, city: unknown, zip: unknown): string {
+  const t = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  const mesto = [t(zip), t(city)].filter(Boolean).join(" ");
+  return [t(street), mesto].filter(Boolean).join(", ");
+}
+
 // ---------------------------------------------------------------------------
 // Kontext servisu
 
@@ -294,12 +305,16 @@ async function loadServiceCtx(svc: SupabaseClient, serviceId: string): Promise<S
     svc.from("service_statuses").select("key, label, is_final").eq("service_id", serviceId),
     svc.from("service_settings").select("config").eq("service_id", serviceId).maybeSingle(),
     svc.from("services").select("name").eq("id", serviceId).maybeSingle(),
-    svc.from("branches").select("id, phone, email").eq("service_id", serviceId),
+    svc.from("branches").select("id, phone, email, address_street, address_city, address_zip").eq("service_id", serviceId),
     zamceniServisu(svc, serviceId),
   ]);
-  const branches = new Map<string, { phone: string; email: string }>();
-  for (const b of (branchesRes.data ?? []) as { id: string; phone: string | null; email: string | null }[]) {
-    branches.set(b.id, { phone: strOrNull(b.phone) ?? "", email: strOrNull(b.email) ?? "" });
+  const branches = new Map<string, { phone: string; email: string; address: string }>();
+  for (const b of (branchesRes.data ?? []) as { id: string; phone: string | null; email: string | null; address_street?: string | null; address_city?: string | null; address_zip?: string | null }[]) {
+    branches.set(b.id, {
+      phone: strOrNull(b.phone) ?? "",
+      email: strOrNull(b.email) ?? "",
+      address: formatAdresa(b.address_street, b.address_city, b.address_zip),
+    });
   }
 
   const statuses = new Map<string, StatusInfo>();
@@ -318,6 +333,7 @@ async function loadServiceCtx(svc: SupabaseClient, serviceId: string): Promise<S
     serviceName: strOrNull(cd.name) ?? strOrNull(serviceRes.data?.name) ?? "",
     servicePhone: strOrNull(cd.phone) ?? "",
     serviceEmail: strOrNull(cd.email) ?? "",
+    serviceAddress: formatAdresa(cd.addressStreet, cd.addressCity, cd.addressZip),
     branches,
     pozastaveno: zamceni.zamceno ? zamceni.duvod : null,
     smsEntitled: null,
@@ -443,6 +459,7 @@ async function buildVars(
     portal_url: portalUrl,
     service_name: ctx.serviceName,
     service_phone: (ticket.branch_id && ctx.branches.get(ticket.branch_id)?.phone) || ctx.servicePhone,
+    service_address: (ticket.branch_id && ctx.branches.get(ticket.branch_id)?.address) || ctx.serviceAddress,
     ...extraVars,
   };
 }
@@ -1627,6 +1644,7 @@ async function handleImmediate(req: Request, svc: SupabaseClient, body: Record<s
   });
   const { data: userRes, error: userErr } = await userClient.auth.getUser();
   if (userErr || !userRes?.user) return json({ error: "Unauthorized", detail: userErr?.message }, 401);
+  if (mfaChybi(req, userRes?.user)) return odpovedMfa(corsHeaders);
   const userId = userRes.user.id;
 
   const serviceId = strOrNull(body.service_id);

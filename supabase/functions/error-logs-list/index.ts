@@ -14,6 +14,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { TESTOVACI_UCTY } from "../_shared/testovaciUcty.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
+import { mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -51,6 +52,7 @@ serve(async (req) => {
         { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
+    if (mfaChybi(req, userRes?.user)) return odpovedMfa(corsHeaders);
 
     const rootOwnerId = Deno.env.get("ROOT_OWNER_ID")?.trim() || null;
     const isRootOwner =

@@ -55,3 +55,43 @@ describe("kodPozvanky", () => {
     expect(kodPozvanky({ ...ceka, expires_at: null }, "a@b.cz", TED, () => "NOVY").token).toBe("NOVY");
   });
 });
+
+describe("pomocníci pozvánek", async () => {
+  const p = await import("../../supabase/functions/_shared/pozvanka");
+
+  it("platnost je 14 dní", () => {
+    expect(p.konecPlatnosti(TED).toISOString()).toBe(za(14));
+  });
+
+  it("datum česky v pražském čase (půlnoc UTC je už další den)", () => {
+    expect(p.datumCesky("2026-12-23T23:30:00Z")).toBe("24. 12. 2026");
+  });
+
+  it("e-mail se normalizuje a kontroluje", () => {
+    expect(p.normalizujEmail("  Jan.Novak@Firma.CZ ")).toBe("jan.novak@firma.cz");
+    expect(p.jeEmail("jan@firma.cz")).toBe(true);
+    for (const spatne of ["jan", "jan@firma", "jan @firma.cz", "@firma.cz", ""]) expect(p.jeEmail(spatne)).toBe(false);
+  });
+
+  it("důvod neodeslání nikdy neprozradí odpověď Resendu ani nastavení serveru", () => {
+    const vety = [
+      p.duvodNeodeslani("bez_klice"),
+      p.duvodNeodeslani(403, '{"message":"You can only send testing emails to your own email address"}'),
+      p.duvodNeodeslani(429, '{"error":"pojistka"}'),
+      p.duvodNeodeslani(429),
+      p.duvodNeodeslani(422),
+      p.duvodNeodeslani(500, "boom"),
+      p.duvodNeodeslani("vyjimka"),
+    ];
+    for (const v of vety) {
+      expect(v).not.toMatch(/RESEND|Resend|API_KEY|Secrets|onboarding@|\{/);
+      expect(v.length).toBeGreaterThan(20);
+    }
+  });
+
+  it("role se jmenují stejně jako v Týmu", () => {
+    expect(p.nazevRole("admin")).toBe("administrátor");
+    expect(p.nazevRole("member")).toBe("člen týmu");
+    expect(p.nazevRole("owner")).toBe("vlastník");
+  });
+});

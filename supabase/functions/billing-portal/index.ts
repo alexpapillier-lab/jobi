@@ -10,6 +10,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { stripe, stripeReady } from "../_shared/stripe.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
+import { mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -36,6 +37,7 @@ serve(async (req) => {
     });
     const { data: userRes } = await userClient.auth.getUser();
     if (!userRes?.user) return json({ error: "Neplatné přihlášení." }, 401);
+    if (mfaChybi(req, userRes?.user)) return odpovedMfa(corsHeaders);
 
     const body = await req.json().catch(() => ({}));
     const serviceId = typeof body?.service_id === "string" ? body.service_id : "";

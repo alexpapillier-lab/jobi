@@ -3,7 +3,6 @@ import { useIsNarrow } from "../hooks/useIsNarrow";
 import { useStatuses } from "../state/StatusesStore";
 import { useServiceVat } from "../hooks/useServiceVat";
 import { TicketComments, type TicketCardData } from "../components/tickets";
-import { computeFinalPrice } from "../components/tickets/types";
 import { showToast } from "../components/Toast";
 import { reportError } from "../lib/reportError";
 import { claimDocumentData } from "../lib/documentData";
@@ -38,7 +37,6 @@ import { sjetNaKartu } from "../components/orders/PostupZakazky";
 import { useSbaleno } from "../components/orders/SbalitelnaSekce";
 import { dniBezZmenyJinde, stitekUmisteni, umisteniZakazky, type Zasilka } from "../lib/zasilky";
 import { dniVeStavu } from "../lib/dniVeStavu";
-import { ensurePortalToken, portalUrl } from "../lib/portal";
 import { useBranches, filterByBranch } from "../context/BranchContext";
 import { companyDataForBranch, getCachedBranch, setTicketBranch, type Branch } from "../lib/branches";
 import { companyDataForFirma, getCachedFirma, nastavFirmuZakazky, useFirmy } from "../lib/firmy";
@@ -1601,16 +1599,11 @@ export default function Orders({
         }
         // Automatizace (stavebnice pravidel) – na pozadí, po úspěšné změně stavu.
         if (ticketUpdated && activeServiceId) {
-          const tu = ticketUpdated as TicketEx;
           const sid = activeServiceId;
           void runStatusChangeAutomations({
             serviceId: sid,
             ticketId,
             statusKey: next,
-            statusLabel: statuses.find((s) => s.key === next)?.label ?? next,
-            ticket: tu,
-            totalPrice: computeFinalPrice(toCardData(tu as (typeof filtered)[number])),
-            resolvePortalUrl: async () => portalUrl(tu.portalToken || (await ensurePortalToken(ticketId))),
             hasRules: hasAutomationRulesFor(next),
           });
         }

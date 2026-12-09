@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 import { zapocitejLimity, LIMITY_PDF } from "../_shared/limitUzivatele.ts";
+import { mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 
 /**
  * PDF z dokumentu pro webovou verzi – bez tiskového dialogu.
@@ -64,6 +65,7 @@ serve(async (req) => {
   });
   const { data: kdo } = await uzivatel.auth.getUser();
   if (!kdo?.user) return json({ error: "Nepřihlášený" }, 401);
+  if (mfaChybi(req, kdo?.user)) return odpovedMfa(cors);
 
   const ucet = Deno.env.get("CF_ACCOUNT_ID") ?? "";
   const token = Deno.env.get("CF_BROWSER_RENDERING_TOKEN") ?? "";

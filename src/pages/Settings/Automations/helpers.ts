@@ -157,6 +157,8 @@ export function draftTrigger(d: RuleDraft): Trigger | null {
     }
     case "event":
       return { type: "event", event: d.event };
+    case "manual":
+      return { type: "manual" };
     default:
       return { type: "ticket_created" };
   }
@@ -185,6 +187,8 @@ export function draftAction(d: RuleDraft): Action | null {
 }
 
 export function draftConditions(d: RuleDraft): Conditions {
+  // Rychlá odpověď se nespouští sama – podmínky nemají smysl.
+  if (d.triggerType === "manual") return {};
   const repeating = d.triggerType === "status_age" && !!d.repeatValue.trim();
   const c: Conditions = {
     skip_final: d.skipFinal,
@@ -205,6 +209,7 @@ export function validateDraft(d: RuleDraft): string[] {
     if (draftToHours(d.afterValue, d.afterUnit) == null) errors.push("Doba ve stavu musí být větší než 0.");
     if (d.repeatValue.trim() && draftToHours(d.repeatValue, d.repeatUnit) == null) errors.push("Interval opakování musí být větší než 0.");
   }
+  if (d.triggerType === "manual" && d.actionType !== "sms") errors.push("Rychlá odpověď může být jen SMS.");
   switch (d.actionType) {
     case "sms": if (!d.smsTemplate.trim()) errors.push("Vyplňte text SMS."); break;
     case "email":
@@ -279,6 +284,45 @@ export function presetDraft(id: PresetId, statuses: StatusMeta[]): RuleDraft {
       d.smsTemplate = "Čekáme na vaše schválení nabídky k zakázce {{code}}: {{portal_url}}";
     }
   }
+  return d;
+}
+
+// ---------------------------------------------------------------------------
+// Rychlé odpovědi v SMS chatu (pravidla se spouštěčem „manual“)
+
+/** Prázdná rychlá odpověď: jen název a text SMS. */
+export function emptyQuickReplyDraft(firstStatusKey: string): RuleDraft {
+  const d = emptyDraft(firstStatusKey);
+  d.triggerType = "manual";
+  d.actionType = "sms";
+  return d;
+}
+
+export type QuickReplyPresetId = "hotovo" | "cena" | "adresa";
+
+export const QUICK_REPLY_PRESETS: Array<{ id: QuickReplyPresetId; title: string; text: string }> = [
+  {
+    id: "hotovo",
+    title: "Hotovo k vyzvednutí",
+    text: "Dobrý den, zakázka {{code}} ({{device_label}}) je hotová k vyzvednutí. Cena {{total_price}} Kč. Adresa: {{service_address}}",
+  },
+  {
+    id: "cena",
+    title: "Cena opravy",
+    text: "Dobrý den, oprava zařízení {{device_label}} (zakázka {{code}}) vyjde na {{total_price}} Kč. Dejte nám prosím vědět, zda ji máme provést.",
+  },
+  {
+    id: "adresa",
+    title: "Kde nás najdete",
+    text: "Najdete nás na adrese {{service_address}}. S dotazy volejte {{service_phone}}.",
+  },
+];
+
+export function quickReplyPresetDraft(id: QuickReplyPresetId, firstStatusKey: string): RuleDraft {
+  const p = QUICK_REPLY_PRESETS.find((x) => x.id === id) ?? QUICK_REPLY_PRESETS[0];
+  const d = emptyQuickReplyDraft(firstStatusKey);
+  d.name = p.title;
+  d.smsTemplate = p.text;
   return d;
 }
 

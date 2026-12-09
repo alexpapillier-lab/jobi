@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
+import { mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -21,14 +22,14 @@ serve(async (req) => {
     if (!authHeader) {
       console.error("[team-invite-list] Missing authorization header");
       return new Response(
-        JSON.stringify({ code: 401, message: "Missing authorization header" }),
+        JSON.stringify({ error: "Nejste přihlášeni.", code: "unauthorized" }),
         { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
     if (!token) {
       console.error("[team-invite-list] Invalid authorization header format");
       return new Response(
-        JSON.stringify({ code: 401, message: "Invalid authorization header format" }),
+        JSON.stringify({ error: "Nejste přihlášeni.", code: "unauthorized" }),
         { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -44,21 +45,17 @@ serve(async (req) => {
     if (userErr || !user) {
       console.error("[team-invite-list] getUser failed:", { hasAuth, tokenLen: token.length, error: userErr?.message, code: userErr?.code });
       return new Response(
-        JSON.stringify({
-          code: 401,
-          message: "Invalid JWT",
-          detail: userErr?.message ?? null,
-          hint: "getUser rejected the token – check Supabase Auth / JWT secret",
-        }),
+        JSON.stringify({ error: "Přihlášení vypršelo. Přihlaste se znovu.", code: "unauthorized" }),
         { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
+    if (mfaChybi(req, user)) return odpovedMfa(corsHeaders);
 
     const body = await req.json().catch(() => ({}));
     const { serviceId } = body;
     if (!serviceId) {
       return new Response(
-        JSON.stringify({ error: "Missing required field: serviceId" }),
+        JSON.stringify({ error: "Chybí servis.", code: "bad_request" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -76,14 +73,14 @@ serve(async (req) => {
 
       if (membershipError || !membership) {
         return new Response(
-          JSON.stringify({ error: "User is not a member of this service" }),
+          JSON.stringify({ error: "Nejste členem tohoto servisu.", code: "forbidden" }),
           { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
 
       if (membership.role !== "owner" && membership.role !== "admin") {
         return new Response(
-          JSON.stringify({ error: "User must be owner or admin to view invites" }),
+          JSON.stringify({ error: "Pozvánky vidí jen vlastník nebo administrátor servisu.", code: "forbidden" }),
           { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
@@ -94,14 +91,14 @@ serve(async (req) => {
       : supabase;
     const { data: invites, error: invitesError } = await invitesClient
       .from("service_invites")
-      .select("id, email, role, created_at, expires_at")
+      .select("id, email, role, created_at, expires_at, invited_by, email_stav, email_odeslan_at, pocet_odeslani")
       .eq("service_id", serviceId)
       .is("accepted_at", null)
       .order("created_at", { ascending: false });
 
     if (invitesError) {
       return new Response(
-        JSON.stringify({ error: `Failed to fetch invites: ${invitesError.message}` }),
+        JSON.stringify({ error: "Pozvánky se nepodařilo načíst.", code: "server_error" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -112,7 +109,7 @@ serve(async (req) => {
     );
   } catch (error) {
     return new Response(
-      JSON.stringify({ error: error?.message ?? "Internal server error" }),
+      JSON.stringify({ error: "Pozvánky se nepodařilo načíst.", code: "server_error" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

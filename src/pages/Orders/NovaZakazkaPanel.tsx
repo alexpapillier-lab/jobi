@@ -38,6 +38,7 @@ import type { ModelWithHierarchy, NewOrderDraft, ShodaZakaznika, TicketEx } from
 import { formatIco, formatPhoneNumber, formatZipCode } from "./formatovani";
 import { border, borderError, card, fieldLabel, fieldHint, fieldMuted, subHeading, baseFieldInput, baseFieldTextArea } from "./styly";
 import { NovaZakazkaZarizeni } from "./NovaZakazkaZarizeni";
+import { useNavrhTerminu } from "./hooks/useNavrhTerminu";
 import { useNazevServisuProSms } from "../../lib/smsNahled";
 import { DRUHY_SOUHLASU, zneniSouhlasu } from "../../../supabase/functions/_shared/smsSouhlas";
 import { useDotazeniZakazek } from "./hooks/useDotazeniZakazek";
@@ -207,6 +208,8 @@ export function NovaZakazkaPanel({
   skryteSekce,
 }: Props) {
   const nazevSms = useNazevServisuProSms(activeServiceId);
+  /** Návrh „Obvykle hotovo do…“ u termínu dokončení (lib/navrhTerminu). */
+  const navrhTerminu = useNavrhTerminu(activeServiceId, isNewOpen);
   // „Tenhle telefon už tu byl“ hledá v paměti – při stránkování se dotáhne.
   useDotazeniZakazek(dotahniZakazky, (newDraft.devices ?? []).map((d) => d.serialOrImei));
 
@@ -780,6 +783,7 @@ export function NovaZakazkaPanel({
         cloudTickets={cloudTickets}
         typyZarizeni={typyZarizeni}
         moznostiZarizeni={moznostiZarizeni}
+        navrhTerminu={navrhTerminu}
       />
 
       {/* ===== NÁHRADNÍ ZAŘÍZENÍ – zápůjčka už při příjmu, smlouva se vytiskne po založení ===== */}

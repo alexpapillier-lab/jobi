@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { resendFetch } from "../_shared/resend.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
+import { mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 
 /**
  * Hlášení chyby z aplikace.
@@ -37,6 +38,7 @@ serve(async (req) => {
     });
     const { data: { user } } = await userClient.auth.getUser();
     if (!user) return json({ error: "Nepřihlášeno." }, 401);
+    if (mfaChybi(req, user)) return odpovedMfa(corsHeaders);
 
     const body = await req.json().catch(() => ({} as Record<string, unknown>));
     const zprava = String(body.message ?? "").trim().slice(0, MAX_ZPRAVA);

@@ -15,8 +15,9 @@
  *    aplikace dovolí dva). Kdo nemá ani to, ozve se podpoře – postup je
  *    v docs/DVOUFAZOVE_OVERENI.md.
  *
- * Zatím je to dobrovolné a hlídá to aplikace. Server (RLS, edge funkce)
- * úroveň aal2 zatím nevyžaduje – návrh vynucení je v PR a v dokumentu výš.
+ * Zapnutí je dobrovolné. Kdo ho zapne, toho hlídá i server: s ověřeným
+ * faktorem a relací aal1 databáze (public._mfa_splneno, PostgREST
+ * db_pre_request) i edge funkce (_shared/pristup.ts: mfaChybi) odpoví 403.
  */
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 

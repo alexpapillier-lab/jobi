@@ -28,6 +28,12 @@ function totp(tajemstvi: string, cas = Date.now()): string {
   return String(n % 1_000_000).padStart(6, "0");
 }
 
+/** Úroveň ověření (aal) z JWT – jen čtení, podpis ověřuje server. */
+function aalTokenu(token: string): string | undefined {
+  const cast = token.replace(/^Bearer\s+/i, "").split(".")[1] ?? "";
+  return (JSON.parse(Buffer.from(cast, "base64url").toString("utf8")) as { aal?: string }).aal;
+}
+
 /** Počká na začátek dalšího 30s okna – Supabase nemusí vzít tentýž kód dvakrát. */
 async function dalsiOkno(page: Page): Promise<void> {
   const zbyva = 30_000 - (Date.now() % 30_000);
@@ -103,6 +109,25 @@ test("dvoufázové ověření: zapnutí v profilu, kód při přihlášení, vyp
   await page.locator("[data-mfa-zapnuti]").getByRole("button", { name: "Zapnout" }).click();
   await expect(sekce.getByText(/Zapnuto \(1 zařízení\)/)).toBeVisible({ timeout: 20_000 });
 
+  // 2b) Server: s faktorem a relací jen po hesle (aal1) se k datům nedostane
+  //     ani přímo přes API (migrace 20261231230000_mfa_na_serveru.sql,
+  //     edge funkce přes _shared/pristup.ts).
+  const jenHeslo = createClient(SUPABASE_URL, ANON, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: prihlaseni, error: chybaPrihlaseni } = await jenHeslo.auth.signInWithPassword({ email, password: heslo });
+  expect(chybaPrihlaseni, chybaPrihlaseni?.message).toBeNull();
+  const tokenAal1 = prihlaseni.session!.access_token;
+  expect(aalTokenu(tokenAal1)).toBe("aal1");
+  const rest = await page.request.get(`${SUPABASE_URL}/rest/v1/services?select=id`, {
+    headers: { apikey: ANON, Authorization: `Bearer ${tokenAal1}` },
+  });
+  expect(rest.status(), `REST s aal1 prošel: ${await rest.text()}`).toBe(403);
+  const fce = await page.request.post(funkce("services-list"), {
+    headers: { "Content-Type": "application/json", apikey: ANON, Authorization: `Bearer ${tokenAal1}` },
+    data: {},
+  });
+  expect(fce.status(), `Edge funkce s aal1 prošla: ${await fce.text()}`).toBe(403);
+  expect(((await fce.json()) as { code?: string }).code).toBe("mfa_required");
+
   // 3) Nové přihlášení chce kód; špatný neprojde, aplikace se neukáže.
   await odhlasLokalne(page);
   await prihlas(page, email, heslo);
@@ -116,7 +141,11 @@ test("dvoufázové ověření: zapnutí v profilu, kód při přihlášení, vyp
 
   await dalsiOkno(page);
   await krok.getByLabel("Kód z ověřovací aplikace").fill(totp(klic));
+  // Po kódu musí aplikace na server chodit s relací aal2 – jinak by ji
+  // server odmítl a zakázky by se nenačetly.
+  const dotazPoKodu = page.waitForRequest((r) => r.url().includes("/rest/v1/") && !!r.headers()["authorization"], { timeout: 45_000 });
   await krok.getByRole("button", { name: "Ověřit a pokračovat" }).click();
+  expect(aalTokenu((await dotazPoKodu).headers()["authorization"])).toBe("aal2");
   await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeVisible({ timeout: 45_000 });
 
   // 4) Vypnutí (Supabase ho dovolí jen relaci ověřené kódem).
