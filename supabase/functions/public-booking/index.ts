@@ -669,7 +669,9 @@ serve(async (req) => {
   // jen s textem, který zákazník napsal – i kdyby někdo poslal repair_ids ručně.
   if (vstupOprav.length > 0 && !(await maNarok(svc, servis.id, ["rezervace_ceny", "api_catalog"]))) vstupOprav.length = 0;
   if (vstupOprav.length > 0) {
-    const { data: opravy } = await svc.from("repairs").select("id, name, price, estimated_time").eq("service_id", servis.id).in("id", vstupOprav.slice(0, 10));
+    // Jen opravy a modely, které servis ukazuje ve veřejném ceníku – skrytá
+    // oprava by jinak i s cenou přišla v potvrzení komukoli, kdo zná její id.
+    const { data: opravy } = await svc.from("repairs").select("id, name, price, estimated_time").eq("service_id", servis.id).eq("public_visible", true).in("id", vstupOprav.slice(0, 10));
     const nalezene = (opravy ?? []) as Array<{ id: string; name: string; price: number | string | null; estimated_time: number | null }>;
     // Pořadí podle toho, jak je zákazník vybral.
     const serazene = vstupOprav.map((id) => nalezene.find((o) => o.id === id)).filter((o): o is typeof nalezene[number] => !!o);
@@ -685,7 +687,7 @@ serve(async (req) => {
   }
   const mid = s(telo.model_id, 40);
   if (mid && uuid.test(mid)) {
-    const { data: m } = await svc.from("device_models").select("name").eq("id", mid).eq("service_id", servis.id).maybeSingle();
+    const { data: m } = await svc.from("device_models").select("name").eq("id", mid).eq("service_id", servis.id).eq("public_visible", true).maybeSingle();
     if (m?.name) modelName = String(m.name);
   }
   // Zařízení může zůstat prázdné jen s modelem z ceníku – pak se doplní jeho

@@ -49,6 +49,11 @@ describe("public-booking: termín, zařízení a formulář", () => {
     expect(kontrola).toBeLessThan(zdroj.indexOf('.from("bookings").insert('));
   });
 
+  it("oprava i model z rezervace musí být ve veřejném ceníku", () => {
+    expect(zdroj).toMatch(/from\("repairs"\)[^;]*\.eq\("public_visible", true\)/);
+    expect(zdroj).toMatch(/from\("device_models"\)[^;]*\.eq\("public_visible", true\)/);
+  });
+
   it("rezervace bez zařízení s neplatným modelem neprojde", () => {
     expect(zdroj).toContain('const zarizeni = device.length >= 2 ? device : (modelName ?? "")');
     expect(zdroj).toContain("device_label: zarizeni");
