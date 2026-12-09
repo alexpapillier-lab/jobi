@@ -18,8 +18,10 @@ import {
   logPortalEvent,
   mapPortalEventRow,
   NabidkaUzRozhodnuta,
+  odkazPortaluVyprsel,
   portalEventLabel,
   portalUrl,
+  revokePortalToken,
   sendPortalSms,
   sendQuote,
   type PortalEvent,
@@ -31,6 +33,7 @@ import type { DeviceRepair } from "../../lib/catalogStorage";
 import { QuoteBuilder, soucetPolozek } from "./QuoteBuilder";
 import { korunami } from "../../lib/slevaZakazky";
 import { zkopirovat } from "../../lib/schranka";
+import { ConfirmDialog } from "../ConfirmDialog";
 
 /**
  * Karta „Zákaznický portál“ v detailu zakázky.
@@ -152,6 +155,7 @@ export function PortalCard({
   const [busy, setBusy] = useState<null | "sms" | "quote" | "cancel" | "prenest">(null);
   const [itemy, setItemy] = useState<QuoteItem[]>([]);
   const [composing, setComposing] = useState(false);
+  const [zneplatnitOtevreno, setZneplatnitOtevreno] = useState(false);
   const [noteInput, setNoteInput] = useState("");
   const onFieldsChangeRef = useRef(onFieldsChange);
   onFieldsChangeRef.current = onFieldsChange;
@@ -218,7 +222,22 @@ export function PortalCard({
         }
       }
       if (cancelled) return;
-      await Promise.all([refreshFields(), refreshEvents()]);
+      const [loaded] = await Promise.all([loadPortalTicketFields(ticketId), refreshEvents()]);
+      if (cancelled || !loaded) return;
+      applyFields(loaded);
+      /* Odkaz uzavřené zakázky po 90 dnech vyprší. Servis by pak zákazníkovi
+         kopíroval odkaz, který ukáže jen „Platnost vypršela“ – RPC místo něj
+         vytvoří nový (s novou platností). */
+      if (odkazPortaluVyprsel(loaded.portalTokenExpiresAt)) {
+        try {
+          const t = await ensurePortalToken(ticketId);
+          if (cancelled) return;
+          applyFields({ portalToken: t });
+          void refreshFields();
+        } catch (error) {
+          reportSilent({ code: "portal.renew_token_failed", error, source: "PortalCard", serviceId, context: { ticketId } });
+        }
+      }
     })();
     return () => {
       cancelled = true;
@@ -440,6 +459,16 @@ export function PortalCard({
     }
   };
 
+  /** Zneplatnit odkaz a vytvořit nový. Chyba (např. chybějící oprávnění) se ukáže v dialogu. */
+  const zneplatnitOdkaz = async () => {
+    const t = await revokePortalToken(ticketId);
+    applyFields({ portalToken: t });
+    setZneplatnitOtevreno(false);
+    showToast("Starý odkaz už nefunguje. Nový odkaz pošlete zákazníkovi.", "success");
+    void refreshFields();
+    void refreshEvents();
+  };
+
   const withdrawQuote = async () => {
     if (busy) return;
     setBusy("cancel");
@@ -536,6 +565,25 @@ export function PortalCard({
               {busy === "sms" ? "Odesílám…" : "Poslat SMS"}
             </Button>
           </div>
+          <div style={{ ...muted, display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap", marginTop: "var(--space-2)" }}>
+            <span>
+              {fields.portalTokenExpiresAt
+                ? `Odkaz platí do ${formatPortalDateTime(fields.portalTokenExpiresAt)}.`
+                : "Odkaz platí, dokud je zakázka otevřená, a 90 dní po uzavření."}
+            </span>
+            <Button size="sm" variant="ghost" onClick={() => setZneplatnitOtevreno(true)} disabled={!url || busy !== null}>
+              Zneplatnit a vytvořit nový odkaz
+            </Button>
+          </div>
+          <ConfirmDialog
+            open={zneplatnitOtevreno}
+            title="Zneplatnit odkaz pro zákazníka?"
+            message="Současný odkaz přestane fungovat a vytvoří se nový. Hodí se, když se odkaz dostal k někomu, komu nepatří. Nový odkaz pak zákazníkovi pošlete znovu."
+            confirmLabel="Zneplatnit a vytvořit nový"
+            variant="danger"
+            onConfirm={zneplatnitOdkaz}
+            onCancel={() => setZneplatnitOtevreno(false)}
+          />
 
           <div style={block}>
             <SectionHeading size="sm" icon={<CoinsIcon size={14} />}>Cenová nabídka</SectionHeading>

@@ -95,10 +95,12 @@
           <li><a href="#co-je-zakaznicky-portal"><span class="n">01</span><span>Co je zákaznický portál</span></a></li>
           <li><a href="#stav-zakazky-v-portalu"><span class="n">02</span><span>Stav zakázky v portálu</span></a></li>
           <li><a href="#jak-zakaznikovi-poslat-odkaz"><span class="n">03</span><span>Jak zákazníkovi poslat odkaz</span></a></li>
-          <li><a href="#podpis-prevzeti-do-opravy"><span class="n">04</span><span>Podpis převzetí do opravy</span></a></li>
-          <li><a href="#cenova-nabidka-a-schvaleni-online"><span class="n">05</span><span>Cenová nabídka a schválení online</span></a></li>
-          <li><a href="#po-schvaleni"><span class="n">06</span><span>Po schválení</span></a></li>
-          <li><a href="#platba-predem"><span class="n">07</span><span>Platba předem</span></a></li>
+          <li><a href="#jak-dlouho-odkaz-plati"><span class="n">04</span><span>Jak dlouho odkaz platí</span></a></li>
+          <li><a href="#zneplatneni-odkazu"><span class="n">05</span><span>Zneplatnění odkazu</span></a></li>
+          <li><a href="#podpis-prevzeti-do-opravy"><span class="n">06</span><span>Podpis převzetí do opravy</span></a></li>
+          <li><a href="#cenova-nabidka-a-schvaleni-online"><span class="n">07</span><span>Cenová nabídka a schválení online</span></a></li>
+          <li><a href="#po-schvaleni"><span class="n">08</span><span>Po schválení</span></a></li>
+          <li><a href="#platba-predem"><span class="n">09</span><span>Platba předem</span></a></li>
         </ol>
       </nav>
     </div>
@@ -127,6 +129,11 @@
 <p>Nový stav, který přidáte později, dostane navržený krok; v&nbsp;Nastavení je u&nbsp;něj poznámka „(návrh)“. Měnit to smí admin a&nbsp;člen s&nbsp;oprávněním upravovat nastavení servisu.</p>
 <h2 id="jak-zakaznikovi-poslat-odkaz">Jak zákazníkovi poslat odkaz</h2>
 <p>Odkaz najdete v&nbsp;detailu zakázky v&nbsp;kartě <b>Zákaznický portál</b>. Pošlete ho SMS přímo z&nbsp;jobi, nebo ho zkopírujete a&nbsp;pošlete e-mailem či jinou cestou. Automaticky ho může posílat i&nbsp;automatizace – do zprávy vložíte proměnnou odkaz na stav zakázky, viz <a href="/napoveda/stavy-a-automatizace">Stavy zakázek a&nbsp;automatizace</a>.</p>
+<h2 id="jak-dlouho-odkaz-plati">Jak dlouho odkaz platí</h2>
+<p>Odkaz platí, dokud je zakázka otevřená, a&nbsp;ještě <b>90 dní po jejím uzavření</b>, aby se zákazník mohl k&nbsp;opravě vrátit. Pak se odkaz zavře a&nbsp;zákazník místo zakázky uvidí jen hlášení, že platnost vypršela, a&nbsp;kontakt na váš servis. Když zakázku znovu otevřete, odkaz zase platí bez omezení. Do kdy odkaz platí, vidíte v&nbsp;kartě <b>Zákaznický portál</b> pod odkazem.</p>
+<p>Potřebujete poslat odkaz k&nbsp;zakázce, která je uzavřená déle? Otevřete její detail. Jobi k&nbsp;ní samo vytvoří nový odkaz platný dalších 90 dní a&nbsp;ten zákazníkovi pošlete.</p>
+<h2 id="zneplatneni-odkazu">Zneplatnění odkazu</h2>
+<p>Když se odkaz dostal k&nbsp;někomu, komu nepatří (zákazník ho přeposlal, prodal telefon se zprávou), klikněte v&nbsp;kartě <b>Zákaznický portál</b> na <b>Zneplatnit a&nbsp;vytvořit nový odkaz</b>. Starý odkaz okamžitě přestane fungovat a&nbsp;vznikne nový, který zákazníkovi pošlete znovu. Zneplatnění se zapíše do historie portálu u&nbsp;zakázky. Smí ho udělat člen týmu s&nbsp;oprávněním upravovat zakázky.</p>
 <h2 id="podpis-prevzeti-do-opravy">Podpis převzetí do opravy</h2>
 <p>Na portálu se zákazník může podepsat prstem nebo myší a&nbsp;potvrdit tak převzetí zařízení do opravy podle příjmového protokolu. Hodí se, když zařízení přijímáte bez papíru nebo poštou. Podpis i&nbsp;čas uvidíte v&nbsp;zakázce.</p>
 <h2 id="cenova-nabidka-a-schvaleni-online">Cenová nabídka a&nbsp;schválení online</h2>
@@ -137,6 +144,7 @@
 <li><b>nesouhlasit</b> – a&nbsp;připsat poznámku, například že si zařízení vyzvedne neopravené.</li>
 </ul>
 <p>Rozhodnutí se okamžitě objeví v&nbsp;zakázce i&nbsp;s časem. Nemusíte zákazníkovi volat a&nbsp;máte písemný doklad, s&nbsp;čím souhlasil.</p>
+<p>Rozhodnutí může zapsat jen zákazník v&nbsp;portálu. V&nbsp;jobi nabídku za zákazníka schválit ani zamítnout nejde a&nbsp;nabídku, o&nbsp;které už rozhodl, nejde dodatečně změnit ani zrušit. Když se cena změní, pošlete mu novou nabídku. Původní rozhodnutí zůstane v&nbsp;historii portálu.</p>
 <h2 id="po-schvaleni">Po schválení</h2>
 <p>Tlačítkem <b>Přenést do provedených oprav</b> převezmete schválené položky do zakázky, takže se faktura nemůže rozejít s&nbsp;tím, na čem jste se dohodli.</p>
 <p>Automatizace umí na rozhodnutí zákazníka reagovat: po schválení třeba přepnout zakázku do stavu Oprava, po zamítnutí zapsat poznámku technikovi. Hotové pravidlo <b>Nabídka bez odpovědi</b> pošle zákazníkovi odkaz znovu, když 2 dny nereaguje.</p>
