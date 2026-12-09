@@ -5,7 +5,7 @@ nazev: Online rezervace, jobi Web, import dat a API
 shrnuti: Rezervace z webu, jobi Web, API a webhooky a nahrání zákazníků, katalogu a skladu ze souboru.
 obrazovky: [calendar, dnes, customers, devices, settings:orders_rezervace, settings:service_api]
 pruvodci: [nastaveni-rezervace, kalendar, objednavky-z-webu, nastaveni-api]
-klicova_slova: [rezervace, objednání, svátky, dovolená, oznámení zákazníkovi, připomínka, změna termínu, formulář na web, widget, import, csv, api, token, webhook]
+klicova_slova: [ceník na web, formulář objednávky, pošlete nám zařízení, rezervace, objednání, svátky, dovolená, oznámení zákazníkovi, připomínka, změna termínu, formulář na web, widget, import, csv, api, token, webhook]
 overeno: 2026-12-09
 ---
 
@@ -27,6 +27,10 @@ Proti robotům formulář chrání limity (10 rezervací za hodinu z jedné adre
 
 
 **Jobi Web** jsou hotové prvky pro váš vlastní web: formulář „Pošlete nám zařízení“, ceník oprav a rezervace s výběrem oprav a cenou. Kód pro vložení na web zkopírujete v **{{nastaveni:service_api}}**. {{dostupnost:web}}
+
+**Ceník na webu** nevypisuje všechny modely naráz. Zákazník vybere typ zařízení a model, případně model rovnou vyhledá, a uvidí opravy s cenou a dobou opravy. Když máte na stejné stránce i formulář „Pošlete nám zařízení“, tlačítko **Objednat** u opravy formulář rovnou předvyplní modelem i opravou. Je-li formulář na jiné stránce vašeho webu, přidejte k ceníku atribut s její adresou, třeba `data-formular="/objednavka"`, a tlačítko ji otevře s předvyplněnou opravou.
+
+**Formulář „Pošlete nám zařízení“** vede zákazníka ve čtyřech krocích: zařízení a oprava z vašeho ceníku (s cenou), kontakt, jak zařízení předá (osobně nebo přepravcem s adresou pro vrácení) a souhlas s podmínkami. Chybně vyplněná pole ukáže přímo u nich. Barvu tlačítek nastavíte v {{nastaveni:service_api}} v části Formulář jobi pro váš web, u ceníku atributem `data-akcent="#e11d48"`. Ceník i formulář mají vlastní čitelné písmo, samy poznají, jestli je váš web světlý, nebo tmavý, a přizpůsobí se šířce místa, kam je vložíte, včetně mobilu.
 
 
 Pro vlastní napojení, třeba pokladny nebo e-shopu, slouží **API a webhooky**. {{dostupnost:api}} API umí i **zápis** s tokenem: přes něj jde zakládat, upravovat a mazat produkty a opravy a spravovat značky, kategorie a modely. Kdo má vlastní pokladnu, e-shop nebo si chce udělat vlastní rozhraní na sklad, nemusí nic klikat v jobi. Dokumentace je v {{nastaveni:service_api}}.
