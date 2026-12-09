@@ -134,7 +134,7 @@ select testy.ma_selhat($$insert into public.tickets (service_id, branch_id) valu
 select testy.projde($$insert into public.tickets (service_id) values ('20000000-0000-0000-0000-000000000002')$$, '2 zakázka do výchozí pobočky jde');
 -- Zapnout pobočku zpátky přímo přes REST nejde (limit).
 select testy.ma_selhat($$update public.branches set pozastavena = false where id = '20000000-0000-0000-0000-0000000000b2'$$, 'Pobočky', '2 pozastavenou pobočku nejde zapnout nad limit');
--- Pozvánka: přímo přes REST ji nevloží nikdo (jen edge funkce, migrace 20261231090000),
+-- Pozvánka: přímo přes REST ji nevloží nikdo (jen edge funkce, migrace 20261231220000),
 -- a ani server ji nevloží, když je místo obsazené.
 select testy.ma_selhat($$insert into public.service_invites (service_id, email, role, invited_by, token) values ('20000000-0000-0000-0000-000000000002', 'novy@example.com', 'member', '00000000-0000-0000-0000-00000000000a', 'tok-1-xxxxxxxxxxxxxxxxxxxx')$$, 'permission denied', '2 pozvánka mimo edge funkci nejde');
 reset role;

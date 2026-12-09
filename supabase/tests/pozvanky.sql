@@ -1,4 +1,4 @@
--- Pozvánky do týmu (migrace 20261231090000_pozvanky_spolehlive.sql).
+-- Pozvánky do týmu (migrace 20261231220000_pozvanky_spolehlive.sql).
 --
 -- Hlídá: přijetí jen správným e-mailem, jednou a idempotentně pro stejného
 -- člověka; propadlá a cizí pozvánka neprojde; existující člen nedostane

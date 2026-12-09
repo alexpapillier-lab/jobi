@@ -61,7 +61,7 @@ serve(async (req) => {
     const rootOwnerId = Deno.env.get("ROOT_OWNER_ID")?.trim() || null;
     const isRootOwner = !!rootOwnerId && userId.toLowerCase() === rootOwnerId.toLowerCase();
 
-    // Kód čte jen server (migrace 20261231090000 sloupec token klientům
+    // Kód čte jen server (migrace 20261231220000 sloupec token klientům
     // odebrala). Proto se tu nejdřív ověří role a pak se čte service rolí.
     const fetchClient = createClient(supabaseUrl, tajnyKlic()!);
     if (!isRootOwner) {
