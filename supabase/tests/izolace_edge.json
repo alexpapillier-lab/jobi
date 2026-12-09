@@ -1,0 +1,193 @@
+{
+  "_popis": [
+    "Konfigurace testu izolace edge funkcí (scripts/test-izolace-edge.mjs).",
+    "Každá složka v supabase/functions (kromě _shared) musí být buď ve „funkce“, nebo ve „vyjimky“ s důvodem – jinak test spadne.",
+    "funkce.<název>: {} = volá se POST i GET jako vlastník A, člen A a anonym s id ze servisu B; čeká se 4xx.",
+    "  volajici: [A | Aclen | anon | api-A | api-cizi]   metody: [POST | GET]",
+    "  smi_2xx: důvod, proč je úspěšná odpověď v pořádku (pořád se kontroluje, že nevrátí ani nezmění nic z B)",
+    "  telo: pole, která doplní/přepíšou společné tělo POST, ať požadavek projde validací až ke kontrole servisu; \"$B:<tabulka>\" = id řádku servisu B",
+    "  smi_503: důvod, proč funkce v CI odpovídá 503 (chybí tajemství třetí strany)",
+    "vyjimky.<název>: důvod, proč se funkce nevolá vůbec (nejde ji smysluplně zavolat ani odmítnout)."
+  ],
+  "funkce": {
+    "alerts-check": {},
+    "api-orders": {
+      "volajici": [
+        "api-A",
+        "api-cizi",
+        "A",
+        "anon"
+      ],
+      "poznamka": "API token servisu A (rozsah orders) se ptá na objednávku B podle external_id; cizí/vymyšlený token → 401"
+    },
+    "api-tokens-manage": {},
+    "api-webhooks": {},
+    "api-write": {
+      "volajici": [
+        "api-A",
+        "api-cizi",
+        "A",
+        "anon"
+      ],
+      "poznamka": "API token servisu A zapisuje produkty/opravy s id servisu B; cizí id se mají tiše vynechat",
+      "smi_2xx": "cizí id (produkty a opravy servisu B) tiše vynechá jako not_found a vrátí 200 – kontroluje se, že se B nezměnil"
+    },
+    "ares-firma": {},
+    "automations-run": {
+      "telo": {
+        "event": "status_change"
+      }
+    },
+    "billing-checkout": {
+      "smi_503": "Stripe (STRIPE_SECRET_KEY): v CI není nastavené tajemství třetí strany – funkce odpoví 503 dřív, než sáhne do dat (odpověď ani databáze se dál kontrolují)"
+    },
+    "billing-portal": {
+      "smi_503": "Stripe (STRIPE_SECRET_KEY): v CI není nastavené tajemství třetí strany – funkce odpoví 503 dřív, než sáhne do dat (odpověď ani databáze se dál kontrolují)"
+    },
+    "billing-prices": {
+      "smi_2xx": "veřejný ceník tarifů Jobi, žádná data servisů"
+    },
+    "billing-webhook": {},
+    "capture-claim-draft": {},
+    "capture-create-token": {},
+    "capture-list-draft": {},
+    "capture-upload": {},
+    "document-pdf": {
+      "smi_503": "Cloudflare Browser Rendering (CF_*): v CI není nastavené tajemství třetí strany – funkce odpoví 503 dřív, než sáhne do dat (odpověď ani databáze se dál kontrolují)"
+    },
+    "email-odhlaseni": {},
+    "entitlements-manage": {},
+    "error-logs-list": {},
+    "gdpr-anonymizace": {},
+    "invite-accept": {},
+    "invite-delete": {},
+    "invite-get-token": {},
+    "invite-info": {},
+    "invite-resend": {},
+    "invite_create": {
+      "metody": [
+        "POST"
+      ],
+      "poznamka": "jen POST; GET bez těla končí 500 místo 405 (robustnost, ne izolace)",
+      "telo": {
+        "role": "admin",
+        "email": "izo-novy@example.com",
+        "mode": "current"
+      }
+    },
+    "invoice-export": {},
+    "invoice-send-email": {
+      "metody": [
+        "POST"
+      ],
+      "poznamka": "jen POST; GET bez těla končí 500 místo 405 (robustnost, ne izolace)",
+      "telo": {
+        "recipient": "izo-prijemce@example.com"
+      }
+    },
+    "jobi-fakturace-automat": {},
+    "jobi-faktury": {
+      "telo": {
+        "fakturaId": "$B:jobi_faktury"
+      }
+    },
+    "kontakt-web": {},
+    "kontakty": {},
+    "kurz-cnb": {},
+    "napoveda-agent": {
+      "smi_503": "ANTHROPIC_API_KEY: v CI není nastavené tajemství třetí strany – funkce odpoví 503 dřív, než sáhne do dat (odpověď ani databáze se dál kontrolují)"
+    },
+    "password-reset-confirm": {},
+    "password-reset-request": {
+      "smi_2xx": "odpovídá vždy 200 bez ohledu na to, jestli účet existuje (aby nešlo zjišťovat e-maily)"
+    },
+    "platby-pripominka": {},
+    "portal-ticket": {
+      "telo": {
+        "action": "approve"
+      },
+      "poznamka": "vymyšlený token portálu (t) se zakázkou B"
+    },
+    "provize-mail": {},
+    "public-booking": {
+      "poznamka": "slug servisu B, který rezervace zapnuté nemá"
+    },
+    "public-catalog": {
+      "poznamka": "slug servisu B, který veřejný ceník zapnutý nemá"
+    },
+    "public-docs": {
+      "smi_2xx": "statická dokumentace veřejného API"
+    },
+    "public-embed": {
+      "smi_2xx": "statický skript widgetu ceníku; data si widget bere z public-catalog"
+    },
+    "public-inventory": {
+      "poznamka": "slug servisu B, který veřejný sklad zapnutý nemá"
+    },
+    "public-order-form": {
+      "poznamka": "slug servisu B, který webový formulář zapnutý nemá"
+    },
+    "public-webhook-ping": {},
+    "service-create": {},
+    "service-delete-own": {},
+    "service-manage": {},
+    "services-list": {
+      "smi_2xx": "vrací jen servisy volajícího – kontrola, že v odpovědi není nic z B, platí"
+    },
+    "sms-incoming": {
+      "smi_2xx": "webhook Twilio: na GET vrací jen prázdné/statické TwiML; POST bez podpisu Twilio musí skončit 403 (v CI je nastavený testovací TWILIO_AUTH_TOKEN)"
+    },
+    "sms-provision": {},
+    "sms-send": {
+      "telo": {
+        "to": "+420777000001",
+        "body": "Test izolace"
+      }
+    },
+    "sms-status": {
+      "smi_2xx": "webhook Twilio: na GET vrací jen prázdné/statické TwiML; POST bez podpisu Twilio musí skončit 403 (v CI je nastavený testovací TWILIO_AUTH_TOKEN)"
+    },
+    "sms-voice": {
+      "smi_2xx": "webhook Twilio: na GET vrací jen prázdné/statické TwiML; POST bez podpisu Twilio musí skončit 403 (v CI je nastavený testovací TWILIO_AUTH_TOKEN)"
+    },
+    "statistics-report-send": {
+      "telo": {
+        "mode": "preview"
+      }
+    },
+    "statuses-init-defaults": {
+      "metody": [
+        "POST"
+      ],
+      "poznamka": "jen POST; GET bez těla končí 500 místo 405 (robustnost, ne izolace)"
+    },
+    "support-report": {
+      "telo": {
+        "message": "Test izolace servisů – ignorujte."
+      },
+      "smi_503": "Resend (RESEND_API_KEY): v CI není nastavené tajemství třetí strany – funkce odpoví 503 dřív, než sáhne do dat (odpověď ani databáze se dál kontrolují)"
+    },
+    "team-invite-list": {},
+    "team-list": {
+      "metody": [
+        "POST"
+      ],
+      "poznamka": "jen POST; GET bez těla končí 500 místo 405 (robustnost, ne izolace)"
+    },
+    "team-remove-member": {
+      "metody": [
+        "POST"
+      ],
+      "poznamka": "jen POST; GET bez těla končí 500 místo 405 (robustnost, ne izolace)"
+    },
+    "team-set-capabilities": {},
+    "team-update-role": {
+      "metody": [
+        "POST"
+      ],
+      "poznamka": "jen POST; GET bez těla končí 500 místo 405 (robustnost, ne izolace)"
+    },
+    "zasilka-dpd": {}
+  },
+  "vyjimky": {}
+}

@@ -5,6 +5,7 @@ import { mailServisuHtml, mailZakaznikoviHtml, predmetServisu, predmetZakaznikov
 import { resendFetch, type PojistkaKlient } from "../_shared/resend.ts";
 import { zamceniServisu } from "../_shared/pristup.ts";
 import { tajnyKlic } from "../_shared/klice.ts";
+import { chybaTerminu } from "../_shared/rezervaceTermin.ts";
 
 /**
  * Online rezervace z webu servisu.
@@ -191,9 +192,11 @@ function embedSkript(slug: string): string {
   // Styly jsou v jednom bloku s vlastní předponou, aby se nepotkaly se
   // stylem webu servisu. Barvy jdou přebít proměnnou --jobi-akcent.
   const styl = `
-.jobi-rez{--jobi-akcent:#0e7c86;--jobi-ram:rgba(0,0,0,.14);--jobi-tlum:rgba(0,0,0,.55);--jobi-plocha:rgba(0,0,0,.02);font:inherit;color:inherit;max-width:640px;display:grid;gap:18px}
-@media (prefers-color-scheme:dark){.jobi-rez{--jobi-ram:rgba(255,255,255,.18);--jobi-tlum:rgba(255,255,255,.65);--jobi-plocha:rgba(255,255,255,.04)}}
+.jobi-rez{--jobi-akcent:#0e7c86;--jobi-ram:rgba(128,128,128,.4);--jobi-tlum:currentColor;--jobi-plocha:transparent;font:inherit;color:inherit;max-width:640px;display:grid;gap:18px}
+@supports (color:color-mix(in srgb,red,blue)){.jobi-rez{--jobi-ram:color-mix(in srgb,currentColor 20%,transparent);--jobi-tlum:color-mix(in srgb,currentColor 68%,transparent);--jobi-plocha:color-mix(in srgb,currentColor 3%,transparent)}}
+.jobi-rez option{color:#111;background:#fff}
 .jobi-rez *{box-sizing:border-box}
+.jobi-rez [hidden]{display:none!important}
 .jobi-rez__uvod{margin:0;color:var(--jobi-tlum);line-height:1.5}
 .jobi-rez__blok{display:grid;gap:12px;padding:16px;border:1px solid var(--jobi-ram);border-radius:14px;background:var(--jobi-plocha)}
 .jobi-rez__nadpis{font-weight:700;font-size:.95em;letter-spacing:.01em}
@@ -217,7 +220,8 @@ function embedSkript(slug: string): string {
 .jobi-rez__odeslat{padding:13px 22px;border:none;border-radius:10px;background:var(--jobi-akcent);color:#fff;font:inherit;font-weight:700;cursor:pointer;transition:opacity .15s}
 .jobi-rez__odeslat:disabled{opacity:.6;cursor:progress}
 .jobi-rez__pozn{margin:0;font-size:.85em;color:var(--jobi-tlum);line-height:1.5}
-.jobi-rez__chyba{color:#b91c1c;font-size:.9em}
+.jobi-rez__chyba{color:#dc2626;font-size:.9em}
+.jobi-rez [aria-invalid=true]{border-color:#dc2626}
 .jobi-rez__hotovo{display:grid;gap:8px;padding:20px;border-radius:14px;background:rgba(14,124,134,.1)}
 .jobi-rez__hotovo h3{margin:0;font-size:1.1em}
 .jobi-rez__past{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
@@ -260,6 +264,34 @@ function embedSkript(slug: string): string {
     return h + " h" + (m ? " " + m + " min" : "");
   }
 
+  /* Otevírací doba i termín jsou v pražském čase – ne v čase prohlížeče
+     zákazníka (dovolená, firemní notebook v jiném pásmu). */
+  function praha(d) {
+    try {
+      var c = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Prague", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d);
+      var v = function (t) { return (c.filter(function (p) { return p.type === t; })[0] || {}).value; };
+      return { datum: v("year") + "-" + v("month") + "-" + v("day"), minuta: parseInt(v("hour"), 10) * 60 + parseInt(v("minute"), 10) };
+    } catch (e) {
+      var m = d.getMonth() + 1, dd = d.getDate();
+      return { datum: d.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (dd < 10 ? "0" : "") + dd, minuta: d.getHours() * 60 + d.getMinutes() };
+    }
+  }
+  function prazskyTermin(datum, cas) {
+    try {
+      var z = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Prague", timeZoneName: "longOffset" }).formatToParts(new Date(datum + "T" + cas + ":00Z"));
+      var posun = ((z.filter(function (p) { return p.type === "timeZoneName"; })[0] || {}).value || "").replace("GMT", "");
+      var d = new Date(datum + "T" + cas + ":00" + (posun || "+00:00"));
+      if (!isNaN(d.getTime())) { return d.toISOString(); }
+    } catch (e) { /* starý prohlížeč – čas prohlížeče */ }
+    var l = new Date(datum + "T" + cas + ":00");
+    return isNaN(l.getTime()) ? null : l.toISOString();
+  }
+  function denVTydnu(datum) {
+    var c = String(datum).split("-");
+    var d = new Date(Date.UTC(parseInt(c[0], 10), parseInt(c[1], 10) - 1, parseInt(c[2], 10))).getUTCDay();
+    return d === 0 ? 7 : d;
+  }
+
   function nactiNastaveni() {
     function z(adresa) {
       return fetch(adresa).then(function (r) { if (!r.ok) { var e = new Error("nedostupné"); e.status = r.status; throw e; } return r.json(); });
@@ -298,11 +330,18 @@ function embedSkript(slug: string): string {
       var jmeno = pole("Jméno a příjmení", "text", "Jan Novák", true);
       var telefon = pole("Telefon", "tel", "+420 777 123 456", true);
       var email = pole("E-mail", "email", "jan@email.cz", false);
+      jmeno.vstup.autocomplete = "name"; jmeno.vstup.name = "name";
+      telefon.vstup.autocomplete = "tel"; telefon.vstup.name = "tel";
+      email.vstup.autocomplete = "email"; email.vstup.name = "email";
       form.appendChild(blok("Kontakt", [jmeno.obal, el("div", { class: "jobi-rez__radek" }, [telefon.obal, email.obal])]));
 
       // ── Zařízení a oprava ────────────────────────────────────────────────
       var zarizeni = pole("Zařízení", "text", "např. iPhone 13, notebook Lenovo", true);
       var popis = pole("Co je potřeba opravit", "text", "prasklý displej, nedrží baterie…", false);
+      var popisPlaceholder = popis.vstup.placeholder;
+      // Zařízení doplněné z výběru modelu – při změně modelu se přepíše,
+      // ručně napsané ne.
+      var zarizeniZModelu = "";
       var modelSel = null, opravyBox = null, souhrn = null, vybrane = [];
       var deti = [];
 
@@ -331,30 +370,61 @@ function embedSkript(slug: string): string {
       // ── Termín ───────────────────────────────────────────────────────────
       var datum = pole("Kdy se vám to hodí", "date", "", false);
       var casSel = pole("Čas", "select", "", false);
-      casSel.vstup.appendChild(el("option", { value: "", text: "Kdykoliv během otevírací doby" }));
-      (function () {
+      var dnes = praha(new Date());
+      // Minulost a víc než rok dopředu server stejně odmítne – kalendář je nenabídne.
+      datum.vstup.min = dnes.datum;
+      datum.vstup.max = praha(new Date(Date.now() + 365 * 24 * 60 * 60 * 1000)).datum;
+      function nabidniCasy() {
+        var zvoleny = casSel.vstup.value;
+        casSel.vstup.innerHTML = "";
+        casSel.vstup.appendChild(el("option", { value: "", text: "Kdykoliv během otevírací doby" }));
         var od = n.od.split(":"), doo = n.do.split(":");
         var m2 = parseInt(od[0], 10) * 60 + parseInt(od[1], 10), konec = parseInt(doo[0], 10) * 60 + parseInt(doo[1], 10);
+        // Dnes se nenabízí, co už uplynulo (s rezervou čtvrt hodiny).
+        var prah = datum.vstup.value === praha(new Date()).datum ? praha(new Date()).minuta + 15 : -1;
         for (; m2 < konec; m2 += n.krokMin) {
+          if (m2 < prah) { continue; }
           var t = (Math.floor(m2 / 60) < 10 ? "0" : "") + Math.floor(m2 / 60) + ":" + (m2 % 60 < 10 ? "0" : "") + (m2 % 60);
           casSel.vstup.appendChild(el("option", { value: t, text: t }));
         }
-      })();
+        casSel.vstup.value = zvoleny;
+        if (casSel.vstup.value !== zvoleny) { casSel.vstup.value = ""; }
+      }
+      nabidniCasy();
+      var terminChyba = el("p", { class: "jobi-rez__chyba", role: "alert" });
+      /** Text chyby zvoleného dne, nebo "" když je den v pořádku. */
+      function chybaDne() {
+        var v = datum.vstup.value;
+        if (!v) { return ""; }
+        if (v < datum.vstup.min) { return "Tenhle den už je pryč, vyberte prosím jiný."; }
+        if (v > datum.vstup.max) { return "Rezervovat jde nejvýš rok dopředu."; }
+        if (n.dny.length > 0 && n.dny.indexOf(denVTydnu(v)) === -1) { return "V tento den máme zavřeno, vyberte prosím jiný den."; }
+        if (v === praha(new Date()).datum && casSel.vstup.options.length <= 1) { return "Dnes už máme zavřeno, vyberte prosím jiný den."; }
+        return "";
+      }
+      function zkontrolujDen() {
+        nabidniCasy();
+        var ch = chybaDne();
+        terminChyba.textContent = ch;
+        if (ch) { datum.vstup.setAttribute("aria-invalid", "true"); } else { datum.vstup.removeAttribute("aria-invalid"); }
+        return !ch;
+      }
       var hotovoInfo = el("p", { class: "jobi-rez__pozn" });
       var dnyTxt = ["", "Po", "Út", "St", "Čt", "Pá", "So", "Ne"];
       var oteviraci = el("p", { class: "jobi-rez__pozn", text: "Otevřeno: " + n.dny.map(function (d) { return dnyTxt[d]; }).join(", ") + " " + n.od + "–" + n.do + ". Rezervace je nezávazná, ozveme se vám s potvrzením." });
-      form.appendChild(blok("Termín", [el("div", { class: "jobi-rez__radek" }, [datum.obal, casSel.obal]), hotovoInfo, oteviraci]));
+      form.appendChild(blok("Termín", [el("div", { class: "jobi-rez__radek" }, [datum.obal, casSel.obal]), terminChyba, hotovoInfo, oteviraci]));
 
       // ── Poznámka a odeslání ──────────────────────────────────────────────
       var poznVstup = el("textarea", { placeholder: "cokoliv, co bychom měli vědět dopředu", "aria-label": "Poznámka" });
       var pozn = { vstup: poznVstup };
       form.appendChild(blok("Poznámka", [poznVstup]));
 
-      var past = el("input", { class: "jobi-rez__past", name: "web", type: "text", tabindex: "-1", autocomplete: "off" });
+      var past = el("input", { name: "web", type: "text", tabindex: "-1", autocomplete: "off" });
+      var pastObal = el("div", { class: "jobi-rez__past", "aria-hidden": "true" }, [past]);
       var tlacitko = el("button", { type: "submit", class: "jobi-rez__odeslat", text: "Odeslat rezervaci" });
-      var zprava = el("div", { class: "jobi-rez__chyba" });
+      var zprava = el("div", { class: "jobi-rez__chyba", role: "alert" });
       form.appendChild(el("div", { class: "jobi-rez__patka" }, [tlacitko, zprava]));
-      form.appendChild(past);
+      form.appendChild(pastObal);
 
       // ── Chování ceníku ───────────────────────────────────────────────────
       function opravyModelu(mid) {
@@ -370,9 +440,7 @@ function embedSkript(slug: string): string {
           var pravy = el("b", { text: (cena > 0 ? "cca " + fmt(cena) : "") + (minut ? (cena > 0 ? " · " : "") + cas(minut) : "") });
           souhrn.appendChild(levy); souhrn.appendChild(pravy);
         }
-        if (!popis.vstup.value.trim() && vybrane.length > 0) {
-          popis.vstup.placeholder = vybrane.map(function (r) { return r.name; }).join(" + ");
-        }
+        popis.vstup.placeholder = vybrane.length > 0 ? vybrane.map(function (r) { return r.name; }).join(" + ") : popisPlaceholder;
         hotovo();
       }
       /* Odhad dokončení. Délka opravy se rozpočítá do otevírací doby: co se
@@ -459,28 +527,41 @@ function embedSkript(slug: string): string {
             });
           }
           var mo = cenik.models.filter(function (x) { return x.id === mid; })[0];
-          if (mo && !zarizeni.vstup.value.trim()) {
+          var ruckou = zarizeni.vstup.value.trim() && zarizeni.vstup.value !== zarizeniZModelu;
+          if (mo && !ruckou) {
             var k = (cenik.categories || []).filter(function (c) { return c.id === mo.category_id; })[0] || {};
             var zn = (cenik.brands || []).filter(function (b) { return b.id === k.brand_id; })[0];
             zarizeni.vstup.value = (zn ? zn.name + " " : "") + mo.name;
+            zarizeniZModelu = zarizeni.vstup.value;
           }
           prepocitej();
         });
       }
       casSel.vstup.addEventListener("change", hotovo);
-      datum.vstup.addEventListener("change", hotovo);
+      datum.vstup.addEventListener("change", function () { zkontrolujDen(); hotovo(); });
 
       form.addEventListener("submit", function (ev) {
         ev.preventDefault();
-        if (!jmeno.vstup.value.trim() || !telefon.vstup.value.trim() || !zarizeni.vstup.value.trim()) {
+        var chybi = [jmeno.vstup, telefon.vstup, zarizeni.vstup].filter(function (v) { return !v.value.trim(); });
+        [jmeno.vstup, telefon.vstup, zarizeni.vstup, email.vstup].forEach(function (v) { v.removeAttribute("aria-invalid"); });
+        chybi.forEach(function (v) { v.setAttribute("aria-invalid", "true"); });
+        if (chybi.length > 0) {
           zprava.textContent = "Vyplňte prosím jméno, telefon a zařízení.";
+          chybi[0].focus();
           return;
         }
-        var preferred = null;
-        if (datum.vstup.value) {
-          var dt = new Date(datum.vstup.value + "T" + (casSel.vstup.value || n.od) + ":00");
-          preferred = isNaN(dt.getTime()) ? null : dt.toISOString();
+        if (email.vstup.value.trim() && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email.vstup.value.trim())) {
+          email.vstup.setAttribute("aria-invalid", "true");
+          zprava.textContent = "E-mail nevypadá platně.";
+          email.vstup.focus();
+          return;
         }
+        if (!zkontrolujDen()) {
+          zprava.textContent = terminChyba.textContent;
+          datum.vstup.focus();
+          return;
+        }
+        var preferred = datum.vstup.value ? prazskyTermin(datum.vstup.value, casSel.vstup.value || n.od) : null;
         tlacitko.disabled = true;
         var puvodni = tlacitko.textContent;
         tlacitko.textContent = "Odesílám…";
@@ -502,12 +583,23 @@ function embedSkript(slug: string): string {
             web: past.value,
           }),
         })
-          .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, b: b }; }); })
+          // Chyba bez JSON těla (výpadek, 502 z proxy) nesmí zákazníkovi
+          // ukázat „Unexpected token <“ ani anglické „Failed to fetch“.
+          .then(function (r) { return r.json().catch(function () { return null; }).then(function (b) { return { ok: r.ok, status: r.status, b: b }; }); },
+            function () { var e = new Error("Rezervaci se nepodařilo odeslat – zkontrolujte připojení k internetu a zkuste to znovu."); e.nase = true; throw e; })
           .then(function (res) {
-            if (!res.ok) { throw new Error(res.b && res.b.error ? res.b.error : "Odeslání se nezdařilo"); }
-            var kdy = datum.vstup.value
-              ? new Date(datum.vstup.value + "T" + (casSel.vstup.value || n.od) + ":00").toLocaleString("cs-CZ", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })
-              : null;
+            if (!res.ok) {
+              var e = new Error(res.b && res.b.error ? res.b.error
+                : res.status === 429 ? "Příliš mnoho rezervací, zkuste to prosím později."
+                : "Rezervaci se teď nepodařilo odeslat. Zkuste to prosím za chvíli, nebo nám zavolejte.");
+              e.nase = true;
+              throw e;
+            }
+            var kdy = null;
+            if (datum.vstup.value) {
+              var den = new Date(datum.vstup.value + "T12:00:00").toLocaleDateString("cs-CZ", { weekday: "long", day: "numeric", month: "long" });
+              kdy = casSel.vstup.value ? den + " v " + casSel.vstup.value : den + " (během otevírací doby)";
+            }
             form.innerHTML = "";
             form.appendChild(el("div", { class: "jobi-rez__hotovo" }, [
               el("h3", { text: "Děkujeme, rezervaci máme." }),
@@ -517,7 +609,7 @@ function embedSkript(slug: string): string {
           .catch(function (e) {
             tlacitko.disabled = false;
             tlacitko.textContent = puvodni;
-            zprava.textContent = e.message;
+            zprava.textContent = e && e.nase ? e.message : "Rezervaci se nepodařilo odeslat. Zkuste to prosím znovu, nebo nám zavolejte.";
           });
       });
 
@@ -593,7 +685,6 @@ serve(async (req) => {
   if (name.length < 2) return json({ error: "Vyplňte jméno" }, 400);
   if (phone.replace(/\D/g, "").length < 9) return json({ error: "Vyplňte platný telefon" }, 400);
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "E-mail nevypadá platně" }, 400);
-  if (device.length < 2 && !s(telo.model_id, 40)) return json({ error: "Vyplňte zařízení" }, 400);
   // Oprava a model z ceníku – ověřují se v databázi, cena se bere odtud.
   let repairId: string | null = null;
   let repairName: string | null = repair || null;
@@ -613,7 +704,9 @@ serve(async (req) => {
   // jen s textem, který zákazník napsal – i kdyby někdo poslal repair_ids ručně.
   if (vstupOprav.length > 0 && !(await maNarok(svc, servis.id, ["rezervace_ceny", "api_catalog"]))) vstupOprav.length = 0;
   if (vstupOprav.length > 0) {
-    const { data: opravy } = await svc.from("repairs").select("id, name, price, estimated_time").eq("service_id", servis.id).in("id", vstupOprav.slice(0, 10));
+    // Jen opravy a modely, které servis ukazuje ve veřejném ceníku – skrytá
+    // oprava by jinak i s cenou přišla v potvrzení komukoli, kdo zná její id.
+    const { data: opravy } = await svc.from("repairs").select("id, name, price, estimated_time").eq("service_id", servis.id).eq("public_visible", true).in("id", vstupOprav.slice(0, 10));
     const nalezene = (opravy ?? []) as Array<{ id: string; name: string; price: number | string | null; estimated_time: number | null }>;
     // Pořadí podle toho, jak je zákazník vybral.
     const serazene = vstupOprav.map((id) => nalezene.find((o) => o.id === id)).filter((o): o is typeof nalezene[number] => !!o);
@@ -629,9 +722,13 @@ serve(async (req) => {
   }
   const mid = s(telo.model_id, 40);
   if (mid && uuid.test(mid)) {
-    const { data: m } = await svc.from("device_models").select("name").eq("id", mid).eq("service_id", servis.id).maybeSingle();
+    const { data: m } = await svc.from("device_models").select("name").eq("id", mid).eq("service_id", servis.id).eq("public_visible", true).maybeSingle();
     if (m?.name) modelName = String(m.name);
   }
+  // Zařízení může zůstat prázdné jen s modelem z ceníku – pak se doplní jeho
+  // název. Neplatný model_id dřív propustil rezervaci s prázdným zařízením.
+  const zarizeni = device.length >= 2 ? device : (modelName ?? "");
+  if (zarizeni.length < 2) return json({ error: "Vyplňte zařízení" }, 400);
   let preferred: string | null = null;
   const p = s(telo.preferred_at, 40);
   if (p) {
@@ -640,12 +737,15 @@ serve(async (req) => {
     // Minulost a víc než rok dopředu nedávají smysl (překlep v roce).
     if (d.getTime() < Date.now() - 60 * 60 * 1000) return json({ error: "Termín je v minulosti" }, 400);
     if (d.getTime() > Date.now() + 366 * 24 * 60 * 60 * 1000) return json({ error: "Termín je příliš daleko" }, 400);
+    // Zavřený den nebo čas mimo otevírací dobu (v pražském čase).
+    const mimo = chybaTerminu(d, servis.nastaveni);
+    if (mimo) return json({ error: mimo }, 400);
     preferred = d.toISOString();
   }
 
   const radek = {
     service_id: servis.id, customer_name: name, customer_phone: phone, customer_email: email || null,
-    device_label: device, repair_name: repairName, repair_id: repairId, repair_ids: repairIds.length > 0 ? repairIds : null, model_name: modelName, price_estimate: priceEstimate, duration_min: durationMin,
+    device_label: zarizeni, repair_name: repairName, repair_id: repairId, repair_ids: repairIds.length > 0 ? repairIds : null, model_name: modelName, price_estimate: priceEstimate, duration_min: durationMin,
     note: note || null, preferred_at: preferred, source: "web",
   };
   const { error } = await svc.from("bookings").insert(radek);
