@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from "react";
 import { EMOJI_REAKCI, formatCasZpravy, inicialy, otevriZminku, rozdelTextPodleZminek, type Zminka, type ZpravaChatu } from "../../lib/chat";
-import { PinIcon, TrashIcon, XIcon } from "../icons";
+import { EditIcon, PinIcon, TrashIcon, XIcon } from "../icons";
 import { ChatPriloha } from "./ChatPriloha";
 
 /**
@@ -99,9 +99,15 @@ export type ChatZpravaProps = {
   onSmazat: (z: ZpravaChatu) => void;
   onPrevzit: (zminka: Zminka) => void;
   onZahodit: (z: ZpravaChatu) => void;
+  /** Zpráva zmiňuje přihlášeného (@já) – zvýraznit. */
+  zminujeMe?: boolean;
+  /** Upravit vlastní zprávu (text se přesune do pole pro psaní). */
+  onUpravit?: (z: ZpravaChatu) => void;
+  /** Právě se upravuje – rámeček kolem bubliny. */
+  upravuje?: boolean;
 };
 
-export function ChatZprava({ zprava: z, moje, pokracovani, jmeno, avatarUrl, userId, jeSpravce, onReagovat, onPripnout, onSmazat, onPrevzit, onZahodit }: ChatZpravaProps) {
+export function ChatZprava({ zprava: z, moje, pokracovani, jmeno, avatarUrl, userId, jeSpravce, onReagovat, onPripnout, onSmazat, onPrevzit, onZahodit, zminujeMe, onUpravit, upravuje }: ChatZpravaProps) {
   const [aktivni, setAktivni] = useState(false);
   const [vyberReakce, setVyberReakce] = useState(false);
   const smazana = !!z.deletedAt;
@@ -109,6 +115,8 @@ export function ChatZprava({ zprava: z, moje, pokracovani, jmeno, avatarUrl, use
   const zakazky = z.mentions.filter((m) => m.typ === "zakazka");
   const muzuSmazat = !smazana && !cekajici && (moje || jeSpravce);
   const muzuPripnout = !smazana && !cekajici && jeSpravce;
+  const muzuUpravit = !smazana && !cekajici && moje && !!onUpravit;
+  const zvyraznit = !moje && !smazana && !!zminujeMe;
 
   // Reakce seskupené podle emoji, s tím, jestli jsem mezi nimi.
   const skupiny = new Map<string, { pocet: number; moje: boolean }>();
@@ -149,15 +157,15 @@ export function ChatZprava({ zprava: z, moje, pokracovani, jmeno, avatarUrl, use
             borderRadius: 16,
             borderBottomRightRadius: moje ? 5 : 16,
             borderBottomLeftRadius: moje ? 16 : 5,
-            background: moje ? "var(--accent)" : "var(--panel-2, var(--panel))",
+            background: moje ? "var(--accent)" : zvyraznit ? "color-mix(in srgb, #f3c64b 22%, var(--panel))" : "var(--panel-2, var(--panel))",
             color: barvaTextu,
-            border: moje ? "none" : "1px solid var(--border)",
+            border: moje ? "none" : zvyraznit ? "1px solid color-mix(in srgb, #f3c64b 70%, var(--border))" : "1px solid var(--border)",
             fontSize: 14,
             lineHeight: 1.4,
             whiteSpace: "pre-wrap",
             wordBreak: "break-word",
             opacity: cekajici ? 0.7 : 1,
-            outline: z.pinned ? "2px solid var(--warning, #f59e0b)" : "none",
+            outline: upravuje ? "2px dashed var(--accent)" : z.pinned ? "2px solid var(--warning, #f59e0b)" : "none",
             outlineOffset: 1,
           }}
         >
@@ -276,6 +284,11 @@ export function ChatZprava({ zprava: z, moje, pokracovani, jmeno, avatarUrl, use
               <button type="button" aria-label="Reagovat" title="Reagovat" onClick={() => setVyberReakce(true)} style={ikonTlacitko}>
                 ☺
               </button>
+              {muzuUpravit && (
+                <button type="button" aria-label="Upravit zprávu" title="Upravit" onClick={() => onUpravit?.(z)} style={ikonTlacitko}>
+                  <EditIcon size={13} />
+                </button>
+              )}
               {muzuPripnout && (
                 <button type="button" aria-label={z.pinned ? "Odepnout zprávu" : "Připnout zprávu"} title={z.pinned ? "Odepnout" : "Připnout"} onClick={() => onPripnout(z)} style={{ ...ikonTlacitko, color: z.pinned ? "var(--accent)" : ikonTlacitko.color }}>
                   <PinIcon size={13} />
