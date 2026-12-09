@@ -146,6 +146,20 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
   };
 
   const input: React.CSSProperties = { width: "100%" };
+  /* Seznam jako tabulka: stejné sloupce v každém řádku i v záhlaví, ať se
+     sériová čísla, pobočky a stavy řadí pod sebe bez ohledu na délku názvu. */
+  const radek: React.CSSProperties = {
+    display: "grid",
+    gridTemplateColumns: [
+      "minmax(0, 2fr)",
+      "minmax(0, 1.4fr)",
+      ...(pobocky ? ["minmax(0, 1fr)"] : []),
+      ...(pujceneNacteno ? ["200px"] : []),
+    ].join(" "),
+    columnGap: 16,
+    alignItems: "center",
+  };
+  const bunka: React.CSSProperties = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
   const mrizka: React.CSSProperties = { display: "grid", gridTemplateColumns: pobocky ? "2fr 1.4fr 1.4fr 0.8fr 1.2fr auto" : "2fr 1.4fr 1.4fr 0.8fr auto", gap: 8, alignItems: "center" };
   const vyberPobocky = (hodnota: string | undefined, ariaLabel: string, onChange: (id: string | undefined) => void) => (
     <select className="ui-input ui-input--sm" value={hodnota ?? ""} aria-label={ariaLabel} onChange={(e) => onChange(e.target.value || undefined)} style={input}>
@@ -172,6 +186,14 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
         </div>
       )}
       <div style={{ display: "grid", gap: 8 }}>
+        {seznam.length > 0 && (
+          <div aria-hidden style={{ ...radek, padding: "0 13px", fontSize: 11, fontWeight: 700, letterSpacing: 0.4, textTransform: "uppercase", color: "var(--muted)" }}>
+            <span>Zařízení</span>
+            <span>Sériové číslo</span>
+            {pobocky && <span>Pobočka</span>}
+            {pujceneNacteno && <span style={{ justifySelf: "end" }}>Stav</span>}
+          </div>
+        )}
         {seznam.map((z, i) => {
           const kod = pujcene[z.id];
           return (
@@ -183,15 +205,15 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
               data-nazev={z.nazev}
               onClick={() => setDetailId(z.id)}
               title="Otevřít detail: stav, historie zápůjček, úpravy"
-              style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", width: "100%", textAlign: "left", padding: "9px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--panel)", color: "var(--text)", fontFamily: "inherit", fontSize: 13, cursor: "pointer" }}
+              style={{ ...radek, width: "100%", textAlign: "left", padding: "9px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--panel)", color: "var(--text)", fontFamily: "inherit", fontSize: 13, cursor: "pointer" }}
             >
-              <span style={{ fontWeight: 700, flex: "1 1 180px" }}>{z.nazev}</span>
-              <span style={{ color: "var(--muted)", flex: "1 1 140px" }}>{z.seriove ?? "—"}</span>
-              {pobocky && <span style={{ color: "var(--muted)", flex: "1 1 120px" }}>{nazevPobocky(z.branchId)}</span>}
+              <span style={{ ...bunka, fontWeight: 700 }}>{z.nazev}</span>
+              <span style={{ ...bunka, color: "var(--muted)", fontVariantNumeric: "tabular-nums" }}>{z.seriove ?? "—"}</span>
+              {pobocky && <span style={{ ...bunka, color: "var(--muted)" }}>{nazevPobocky(z.branchId)}</span>}
               {pujceneNacteno && (
                 <span
                   data-testid="nahradni-stav-seznam"
-                  style={{ padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: kod ? "var(--accent-soft)" : "var(--panel-2)", color: kod ? "var(--accent)" : "var(--muted)" }}
+                  style={{ justifySelf: "end", whiteSpace: "nowrap", padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: kod ? "var(--accent-soft)" : "var(--panel-2)", color: kod ? "var(--accent)" : "var(--muted)" }}
                 >
                   {kod ? `Půjčeno – ${kod}` : "Volné"}
                 </span>
