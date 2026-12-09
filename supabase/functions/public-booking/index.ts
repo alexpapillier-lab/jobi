@@ -578,7 +578,7 @@ function embedSkript(slug: string): string {
           chybi[0].focus();
           return;
         }
-        if (email.vstup.value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.vstup.value.trim())) {
+        if (email.vstup.value.trim() && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email.vstup.value.trim())) {
           email.vstup.setAttribute("aria-invalid", "true");
           zprava.textContent = "E-mail nevypadá platně.";
           email.vstup.focus();
