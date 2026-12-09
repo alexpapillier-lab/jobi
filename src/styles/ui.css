@@ -531,6 +531,9 @@ select.ui-input,
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .ui-setting-row__control select { min-width: 160px; }
+/* Starší selecty mají padding v inline stylu (2px 6px…); šipka by pak ležela
+   přes text. Místo vpravo pro šipku drží vždy, zbytek paddingu nechává. */
+select.ui-input[style*="padding"] { padding-right: var(--space-8) !important; }
 .ui-select:focus-visible,
 .ui-setting-row__control select:focus-visible {
   border-color: var(--accent);
