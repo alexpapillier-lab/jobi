@@ -10,7 +10,7 @@ import { supabase, getSupabaseClient } from "./supabaseClient";
 import { supabaseFetch } from "./supabaseClient";
 
 import { textChyby } from "../utils/errorNormalizer";
-export type TriggerType = "status_change" | "status_age" | "event" | "ticket_created" | "ticket_issued";
+export type TriggerType = "status_change" | "status_age" | "event" | "ticket_created" | "ticket_issued" | "manual";
 /**
  * Akce obecného editoru pravidel. Žádost o recenzi (`review_request`) sem
  * schválně nepatří: má vlastní kartu, a části, které pracují se všemi
@@ -34,7 +34,13 @@ export type Trigger =
    * počítají jako vydání; prázdné = koncové stavy kromě storna a vrácení
    * bez opravy (`jeVydanyStav`).
    */
-  | { type: "ticket_issued"; after_hours: number; status_keys?: string[] };
+  | { type: "ticket_issued"; after_hours: number; status_keys?: string[] }
+  /**
+   * Rychlá odpověď v SMS chatu: nespouští se nikdy sama. Text se jen
+   * nabídne v chatu (tlačítko Rychlé odpovědi) a předvyplní pole zprávy.
+   * Edge funkce automations-run ho nevybírá (filtruje podle svých spouštěčů).
+   */
+  | { type: "manual" };
 
 export type Action =
   | { type: "sms"; template: string; ucel?: "servisni" | "marketing" }
@@ -105,6 +111,7 @@ export const TRIGGER_LABELS: Record<TriggerType, string> = {
   event: "Zákazník na portálu",
   ticket_created: "Založí se nová zakázka",
   ticket_issued: "Po vydání zakázky",
+  manual: "Jen ručně – rychlá odpověď v SMS chatu",
 };
 
 export const ACTION_LABELS: Record<ActionType, string> = {
@@ -120,7 +127,12 @@ export const SPECIAL_ACTION_LABELS: Record<SpecialActionType, string> = {
 };
 
 /** Spouštěče, které má vlastní karta (Žádost o recenzi), ne obecný editor pravidel. */
-export const SPECIAL_TRIGGERS: ReadonlySet<TriggerType> = new Set<TriggerType>(["ticket_issued"]);
+export const SPECIAL_TRIGGERS: ReadonlySet<TriggerType> = new Set<TriggerType>(["ticket_issued", "manual"]);
+
+/** Rychlá odpověď v SMS chatu (pravidlo se spouštěčem „manual“). */
+export function isQuickReplyRule(rule: { trigger?: { type?: string } | null }): boolean {
+  return rule.trigger?.type === "manual";
+}
 
 /** Pravidlo „Žádost o recenzi“ se spravuje kartou, ne obecným editorem. */
 export type ReviewRule = Omit<AutomationRule, "action"> & { action: ReviewRequestAction };
@@ -159,12 +171,13 @@ export const TEMPLATE_VARIABLES: Array<{ key: string; label: string; sample: str
   { key: "portal_url", label: "Odkaz na stav zakázky", sample: "https://appjobi.com/z/?t=…" },
   { key: "service_name", label: "Název servisu", sample: "iSwap Repair Point Praha" },
   { key: "service_phone", label: "Telefon servisu", sample: "+420 773 118 472" },
+  { key: "service_address", label: "Adresa servisu", sample: "Dlouhá 12, 110 00 Praha" },
 ];
 
 /** Proměnné žádosti o recenzi: odkaz navíc, stav/cena/dny tam nedávají smysl. */
 export const REVIEW_TEMPLATE_VARIABLES: Array<{ key: string; label: string; sample: string }> = [
   { key: "review_url", label: "Odkaz na recenze", sample: "https://g.page/r/CaBcDeF/review" },
-  ...TEMPLATE_VARIABLES.filter((v) => ["customer_name", "device_label", "code", "service_name", "service_phone"].includes(v.key)),
+  ...TEMPLATE_VARIABLES.filter((v) => ["customer_name", "device_label", "code", "service_name", "service_phone", "service_address"].includes(v.key)),
 ];
 
 export function substituteTemplate(template: string, vars: Record<string, string>): string {
@@ -184,6 +197,7 @@ export function describeRule(rule: AutomationRule | ReviewRule, statusLabel: (ke
     case "status_age": when = `${TRIGGER_LABELS.status_age} ${formatHours(t.after_hours)} ve stavu „${statusLabel(t.status_key)}“${t.repeat_hours ? `, opakovat každých ${formatHours(t.repeat_hours)}` : ""}`; break;
     case "event": when = `${TRIGGER_LABELS.event} ${EVENT_LABELS[t.event]}`; break;
     case "ticket_issued": when = `${formatHours(t.after_hours)} po vydání zakázky`; break;
+    case "manual": return `Rychlá odpověď v SMS chatu`;
     default: when = TRIGGER_LABELS.ticket_created;
   }
   const a = rule.action;
