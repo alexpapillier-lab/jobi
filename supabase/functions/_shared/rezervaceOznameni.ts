@@ -77,7 +77,7 @@ function kontaktRadek(servis: KontaktServisu): string {
   return [servis.telefon ? `tel. ${servis.telefon}` : "", servis.adresa ?? "", servis.email ?? ""].filter(Boolean).join(" · ");
 }
 
-export function htmlOznameni(akce: AkceOznameni, servis: KontaktServisu, r: RezervaceProOznameni): string {
+export function htmlOznameni(akce: AkceOznameni, servis: KontaktServisu, r: RezervaceProOznameni, odkazZmeny: string | null = null): string {
   const nazev = servis.name ?? "servis";
   const kontakt = kontaktRadek(servis);
   const oprava = r.repair_name && r.oprava_z_ceniku ? r.repair_name : null;
@@ -92,6 +92,7 @@ ${oprava ? `<tr><td style="color:#666">Oprava</td><td><b>${esc(oprava)}</b></td>
 <p>Dobrý den,</p>
 <p>${esc(uvodniVeta(akce, r))}</p>
 ${radky}
+${akce !== "zruseno" && odkazZmeny ? `<p>Nemůžete přijít? <a href="${esc(odkazZmeny)}">Změňte si termín nebo rezervaci zrušte</a> – jde to nejpozději hodinu před termínem.</p>` : ""}
 <p style="margin-top:20px"><b>${esc(nazev)}</b>${kontakt ? `<br>${esc(kontakt)}` : ""}</p>
 <p style="color:#888;font-size:12px;margin-top:24px">Tento e-mail vám poslal servis k rezervaci z jeho webu.</p>
 </div>`;
@@ -110,7 +111,8 @@ export function smsOznameni(akce: AkceOznameni, servis: KontaktServisu, r: Rezer
 /** Jeden záznam v `bookings.oznameni` – co a kudy zákazník dostal. */
 export type StavKanalu = "odeslano" | "nepozadano" | "bez_kontaktu" | "bez_souhlasu" | "nedostupne" | "chyba";
 export type ZaznamOznameni = {
-  akce: AkceOznameni;
+  /** „pripomenuto“ zapisuje jen plánovač (rezervace-pripominka), z aplikace se poslat nedá. */
+  akce: AkceOznameni | "pripomenuto";
   at: string;
   termin: string | null;
   email: StavKanalu;

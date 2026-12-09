@@ -5,6 +5,7 @@ import { mfaChybi, odpovedMfa, statusZamceni, zamceniServisu } from "../_shared/
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 import { zapisChybu } from "../_shared/chyby.ts";
 import type { KontaktServisu } from "../_shared/bookingMail.ts";
+import { kontaktZConfigu, muzeZmenit, odkazZmeny, type ZaznamHistorie } from "../_shared/rezervaceServis.ts";
 import {
   htmlOznameni,
   jeAkceOznameni,
@@ -60,6 +61,9 @@ type Rezervace = {
   repair_ids: string[] | null;
   preferred_at: string | null;
   oznameni: ZaznamOznameni[] | null;
+  zmena_token: string | null;
+  created_at: string;
+  historie: ZaznamHistorie[] | null;
 };
 
 // deno-lint-ignore no-explicit-any
@@ -69,15 +73,7 @@ async function kontaktServisu(svc: any, serviceId: string): Promise<KontaktServi
     svc.from("service_settings").select("config").eq("service_id", serviceId).maybeSingle(),
   ]);
   const config = ((nast as { config?: unknown } | null)?.config ?? {}) as Record<string, unknown>;
-  const firma = (config.companyData ?? {}) as Record<string, unknown>;
-  const t = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
-  const adresa = [t(firma.addressStreet), [t(firma.addressZip), t(firma.addressCity)].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null;
-  return {
-    name: t(firma.name) ?? t((servis as { name?: unknown } | null)?.name),
-    email: typeof firma.email === "string" && firma.email.includes("@") ? firma.email.trim() : null,
-    telefon: t(firma.phone),
-    adresa,
-  };
+  return kontaktZConfigu(config, (servis as { name?: unknown } | null)?.name);
 }
 
 serve(async (req) => {
@@ -109,7 +105,7 @@ serve(async (req) => {
 
   const { data: radek, error: chybaCteni } = await svc
     .from("bookings")
-    .select("id, service_id, status, customer_name, customer_phone, customer_email, model_name, repair_name, repair_id, repair_ids, preferred_at, oznameni")
+    .select("id, service_id, status, customer_name, customer_phone, customer_email, model_name, repair_name, repair_id, repair_ids, preferred_at, oznameni, zmena_token, created_at, historie")
     .eq("id", bookingId)
     .maybeSingle();
   if (chybaCteni) return json({ error: "Rezervaci se nepodařilo načíst" }, 500);
@@ -142,6 +138,8 @@ serve(async (req) => {
     repair_name: r.repair_name,
     oprava_z_ceniku: !!r.repair_id || (Array.isArray(r.repair_ids) && r.repair_ids.length > 0),
   };
+  // Odkaz pro zákazníka (změna / zrušení) jen tam, kde ještě platí.
+  const odkaz = r.zmena_token && muzeZmenit(r, new Date()).ok ? odkazZmeny(r.zmena_token) : null;
   const poznamky: string[] = [];
 
   // ── E-mail ─────────────────────────────────────────────────────────────
@@ -168,7 +166,7 @@ serve(async (req) => {
             to: [adresa],
             reply_to: servis.email ?? undefined,
             subject: predmetOznameni(akce, servis),
-            html: htmlOznameni(akce, servis, data),
+            html: htmlOznameni(akce, servis, data, odkaz),
           }),
         }, { svc, serviceId: r.service_id, druh: "rezervace" });
         if (odp.ok) {

@@ -674,7 +674,7 @@ describe("sdílené číslo: pojistky ve zdrojácích", () => {
   });
 
   it("odeslání (chat i automatizace) ověří vazbu dřív, než zavolá Twilio", () => {
-    for (const cesta of ["supabase/functions/sms-send/index.ts", "supabase/functions/automations-run/index.ts"]) {
+    for (const cesta of ["supabase/functions/sms-send/index.ts", "supabase/functions/automations-run/index.ts", "supabase/functions/rezervace-pripominka/index.ts"]) {
       const s = zdrojBezKomentaru(cesta);
       const vazba = s.indexOf("await vazbaProOdeslani(");
       expect(vazba, `${cesta}: chybí kontrola vazby`).toBeGreaterThan(-1);
@@ -1035,7 +1035,7 @@ describe("pojistky ve zdrojácích edge funkcí", () => {
     // nesmí shodit – v Jobi musí být, i když oznámení nedorazí.
     const s = zdrojBezKomentaru(REZERVACE);
     const zapis = s.indexOf('.from("bookings").insert(');
-    const maily = s.indexOf("Promise.all([oznamServisu(");
+    const maily = s.indexOf("oznamServisu(svc, servis, proServis)");
     expect(zapis).toBeGreaterThan(-1);
     expect(maily).toBeGreaterThan(-1);
     expect(zapis, "zápis rezervace musí být před e-maily").toBeLessThan(maily);

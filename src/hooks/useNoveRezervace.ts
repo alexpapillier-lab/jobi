@@ -13,6 +13,8 @@ export function useNoveRezervace(serviceId: string | null): number {
     if (!serviceId || !supabase) { setPocet(0); return; }
     const sb = supabase;
     let zruseno = false;
+    // Ohlášené změny zákazníka (čas záznamu) – další úprava řádku je neopakuje.
+    const ohlasene = new Set<string>();
     const nacti = async () => {
       // Tabulky mimo vygenerované typy se dotazují jako jinde v aplikaci.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -23,9 +25,17 @@ export function useNoveRezervace(serviceId: string | null): number {
     const kanal = sb
       .channel(`bookings-odznak:${serviceId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "bookings", filter: `service_id=eq.${serviceId}` }, (p) => {
+        const radek = (p.new ?? {}) as { customer_name?: unknown; historie?: unknown };
+        const jmeno = typeof radek.customer_name === "string" && radek.customer_name.trim() ? radek.customer_name.trim().slice(0, 60) : null;
         if (p.eventType === "INSERT") {
-          const jmeno = (p.new as { customer_name?: unknown })?.customer_name;
-          showToast(typeof jmeno === "string" && jmeno.trim() ? `Nová rezervace z webu: ${jmeno.trim().slice(0, 60)}` : "Nová rezervace z webu", "info");
+          showToast(jmeno ? `Nová rezervace z webu: ${jmeno}` : "Nová rezervace z webu", "info");
+        } else if (p.eventType === "UPDATE" && Array.isArray(radek.historie) && radek.historie.length > 0) {
+          // Zákazník sám změnil rezervaci přes odkaz z e-mailu (právě teď, ne stará změna).
+          const z = radek.historie[radek.historie.length - 1] as { at?: string; akce?: string };
+          if (z?.at && !ohlasene.has(z.at) && Date.now() - new Date(z.at).getTime() < 2 * 60_000) {
+            ohlasene.add(z.at);
+            showToast(`${jmeno ?? "Zákazník"} ${z.akce === "zrusil" ? "zrušil rezervaci" : "změnil termín rezervace – potvrďte ho v Kalendáři"}`, "info");
+          }
         }
         void nacti();
       })
