@@ -109,9 +109,9 @@ export function normalizujKdy(raw: unknown): KdyOdmeny {
 
 /** Krátké popisky voleb v Nastavení (radio) – název a vysvětlení. */
 export const VOLBY_KDY_ODMENY: { rezim: RezimOdmen; nazev: string; popis: string }[] = [
-  { rezim: "vydani", nazev: "Po vydání zakázky", popis: "Odměna přibude, až je zakázka vydaná (koncový stav, ne storno), v měsíci vydání. Nejjistější – za nevyzvednutou nebo stornovanou zakázku nic." },
-  { rezim: "pridani", nazev: "Po přidání opravy", popis: "Odměna se počítá hned, jak je oprava s příznakem Nabídnuto navíc na zakázce, v měsíci přidání. Kdyby zakázka skončila ve stornu, odměna zmizí." },
-  { rezim: "stav", nazev: "Když zakázka dosáhne stavu", popis: "Odměna přibude, až zakázka poprvé přejde do vybraného stavu (nebo ho přeskočí do stavu dál v pořadí), v měsíci toho přechodu. Storno se nepočítá." },
+  { rezim: "vydani", nazev: "Po vydání zakázky", popis: "Doporučeno. Počítá se v měsíci vydání; za stornovanou nebo nevyzvednutou zakázku nic." },
+  { rezim: "pridani", nazev: "Hned po přidání opravy", popis: "Počítá se v měsíci přidání opravy. Když zakázka skončí ve stornu, odměna zmizí." },
+  { rezim: "stav", nazev: "Když zakázka dosáhne stavu", popis: "Počítá se v měsíci, kdy zakázka poprvé dosáhne vybraného stavu (nebo ho přeskočí dál). Storno ne." },
 ];
 
 /**

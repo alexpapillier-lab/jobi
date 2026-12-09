@@ -2,11 +2,11 @@
 id: tym-a-pobocky
 kategorie: tym
 nazev: Tým, oprávnění a pobočky
-shrnuti: Pozvání kolegů, role a práva, přístup k pobočkám a tarify podle počtu uživatelů.
-obrazovky: [settings:service_team, settings:service_branches]
-pruvodci: [nastaveni-tym, nastaveni-pobocky]
-klicova_slova: [kolega, zaměstnanec, technik, role, oprávnění, pozvánka, pobočka]
-overeno: 2026-12-09
+shrnuti: Pozvání kolegů, role a práva, přístup k pobočkám, odměny za opravy a tarify podle počtu uživatelů.
+obrazovky: [settings:service_team, settings:service_branches, settings:service_odmeny, odmeny]
+pruvodci: [nastaveni-tym, nastaveni-pobocky, nastaveni-odmeny, odmeny]
+klicova_slova: [kolega, zaměstnanec, technik, role, oprávnění, pozvánka, pobočka, odměny, prémie, provize, nabídnuto navíc, žebříček]
+overeno: 2026-12-10
 ---
 
 Technikovi, který má pracovat jen s některými pobočkami, vyberete v **{{nastaveni:service_team}}** pobočky, ke kterým má přístup: zakázky, reklamace a faktury ostatních poboček neuvidí. Správce a majitel vidí vždy všechno. Hlídá to databáze, ne jen aplikace.
@@ -24,3 +24,14 @@ Role jsou tři. **Owner** může všechno včetně smazání servisu. **Administ
 
 
 **Pobočky:** {{dostupnost:pobocky}} Zakázky, sklad a faktury se dají vést odděleně po pobočkách, každá může mít vlastní IČO, bankovní účet a hlavičku dokumentů. Člověk má domovskou pobočku, ale může se přepnout na kteroukoli, ke které má přístup. Zakládání poboček a zásilky zakázek mezi nimi popisuje článek [Pobočky a zásilky mezi nimi](/napoveda/pobocky-a-zasilky).
+
+## Odměny za opravy
+
+Odměny jsou prémie pro tým za opravy, které zákazníkovi **nabídne navíc** – třeba pevnou částku za každé prodané servisní čištění. Když zákazník s opravou přišel sám, odměna není. Pravidla nastavuje majitel nebo správce v **{{nastaveni:service_odmeny}}**:
+
+- **Pravidla** – text, který je v názvu opravy (třeba „servisní čištění“), odměna v Kč nebo procentech z ceny a komu se připíše: kdo opravu na zakázku přidal, nebo přidělený technik. Když sedí víc pravidel, platí první v pořadí. Do pole pod tabulkou napíšete název opravy a hned uvidíte, které pravidlo by platilo.
+- **Kdy se odměna připočítá** – po vydání zakázky (doporučeno, za storno a nevyzvednutou zakázku nic), hned po přidání opravy, nebo až zakázka poprvé dosáhne vybraného stavu. Podle toho se odměna počítá do měsíce.
+- **Kdo co vidí** – stránku Odměny v menu pro celý tým a jestli kolegové vidí celý žebříček, nebo jen své odměny.
+- **Ruční odměny bez schvalování** – zaměstnanec si může na stránce Odměny přidat odměnu ručně; započítá se, až ji schválíte. Komu tu zaškrtnete, tomu se schválí rovnou.
+
+U opravy, na kterou sedí pravidlo, se v detailu zakázky ukáže přepínač **Nabídnuto navíc?** – kdo opravu zákazníkovi prodal, ho zapne. Starší zakázky bez tohoto příznaku se nepočítají. Přehled za měsíc, vyplácení a zaměstnance měsíce najdete na stránce Odměny.

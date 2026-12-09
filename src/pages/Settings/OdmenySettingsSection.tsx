@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Button, Card, Input, useSavedHint } from "../../components/ui";
+import { Advanced, Button, Card, Input, SettingRow, SettingRows, Switch, useSavedHint } from "../../components/ui";
 import { nactiServiceConfig, mergeServiceConfig, subscribeServiceConfig } from "../../lib/serviceSettingsSync";
 import { useConfigNacteno } from "./useConfigNacteno";
 import { showToast } from "../../components/Toast";
@@ -59,6 +59,7 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
   const hint = useSavedHint();
   const [nove, setNove] = useState<{ nazev: string; hledat: string; typ: TypOdmeny; hodnota: string; komu: KomuOdmena }>({ nazev: "", hledat: "", typ: "castka", hodnota: "", komu: "pridal" });
   const [zkouska, setZkouska] = useState("");
+  const [formularNovy, setFormularNovy] = useState(false);
 
   useEffect(() => {
     if (!activeServiceId) return;
@@ -90,15 +91,17 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
     hint.show();
   }, [nacteno, activeServiceId, hint]);
 
-  const pridat = () => {
+  /** Přidá pravidlo z formuláře; vrací, jestli prošlo kontrolou. */
+  const pridat = (): boolean => {
     const hledat = nove.hledat.trim();
     const hodnota = Number(nove.hodnota.replace(/\s/g, "").replace(",", "."));
-    if (!hledat) { showToast("Zadejte, co má být v názvu opravy.", "error"); return; }
-    if (!Number.isFinite(hodnota) || hodnota <= 0) { showToast("Zadejte kladnou částku nebo procento.", "error"); return; }
-    if (nastaveni.pravidla.length >= MAX_PRAVIDEL_ODMEN) { showToast(`Nejvýš ${MAX_PRAVIDEL_ODMEN} pravidel.`, "error"); return; }
+    if (!hledat) { showToast("Zadejte, co má být v názvu opravy.", "error"); return false; }
+    if (!Number.isFinite(hodnota) || hodnota <= 0) { showToast("Zadejte kladnou částku nebo procento.", "error"); return false; }
+    if (nastaveni.pravidla.length >= MAX_PRAVIDEL_ODMEN) { showToast(`Nejvýš ${MAX_PRAVIDEL_ODMEN} pravidel.`, "error"); return false; }
     const pravidlo: PravidloOdmeny = { id: noveIdPravidla(), nazev: nove.nazev.trim(), hledat, typ: nove.typ, hodnota, komu: nove.komu, aktivni: true };
     void ulozit({ ...nastaveni, pravidla: [...nastaveni.pravidla, pravidlo] });
     setNove({ nazev: "", hledat: "", typ: "castka", hodnota: "", komu: "pridal" });
+    return true;
   };
 
   const uprav = (id: string, zmena: Partial<PravidloOdmeny>) => {
@@ -134,169 +137,198 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
     const t = zkouska.trim();
     if (!t) return null;
     const p = nastaveni.pravidla.find((x) => x.aktivni && t.toLowerCase().includes(x.hledat.toLowerCase()));
-    return p ? `Sedí pravidlo „${p.nazev || p.hledat}“ – ${p.typ === "procento" ? `${p.hodnota} % z ceny` : formatCurrency(castkaOdmeny(p, 0), "CZK")}.` : "Žádné pravidlo nesedí.";
+    return p
+      ? { sedi: true, text: `Sedí pravidlo „${p.nazev || p.hledat}“ – ${p.typ === "procento" ? `${p.hodnota} % z ceny` : formatCurrency(castkaOdmeny(p, 0), "CZK")}.` }
+      : { sedi: false, text: "Žádné pravidlo nesedí." };
   })();
 
-  return (
-    <Card>
-      <CardHeader
-        title="Odměny za opravy"
-        description="Prémie pro tým za opravy nabídnuté zákazníkovi navíc: kdo mu prodá servisní čištění, dostane třeba 100 Kč. Když zákazník s čištěním rovnou přijde, odměna není. U opravy, na kterou sedí pravidlo, se v detailu zakázky ukáže přepínač „Nabídnuto navíc?“ – výchozí je nenabídnuto a kdo opravu zákazníkovi prodal, ho jedním klikem zapne. Kdy odměna vznikne (po vydání, po přidání opravy, nebo ve vybraném stavu), nastavíte níž; storno nic nedostane. Přehled i zaměstnanec měsíce jsou na stránce Odměny. Starší zakázky bez příznaku se nepočítají."
-        right={
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-            {hint.node}
-            {onOtevritOdmeny && (
-              <Button size="sm" variant="soft" onClick={onOtevritOdmeny}>Otevřít Odměny</Button>
-            )}
-          </span>
-        }
-      />
+  const zamceno = !nacteno || chybaNacteni;
+  // Formulář nového pravidla: bez pravidel rovnou otevřený, jinak za tlačítkem.
+  const formularOtevreny = formularNovy || nastaveni.pravidla.length === 0;
+  const td: React.CSSProperties = { padding: "6px 10px", borderBottom: "1px solid var(--border)" };
 
+  return (
+    <div style={{ display: "grid", gap: "var(--space-4)" }}>
       {chybaNacteni && (
-        <div style={{ padding: 12, borderRadius: 10, border: "1px solid rgba(239,68,68,0.3)", background: "rgba(239,68,68,0.08)", fontSize: 13, marginBottom: 12 }}>
+        <div role="alert" style={{ padding: 12, borderRadius: 10, border: "1px solid rgba(239,68,68,0.3)", background: "rgba(239,68,68,0.08)", fontSize: 13 }}>
           Nastavení se nepodařilo načíst – změny se teď neukládají, ať se nepřepíše, co je v databázi.
         </div>
       )}
 
-      {nastaveni.pravidla.length === 0 ? (
-        <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>Zatím žádné pravidlo. Přidejte první níže; majitel a správce se na stránku Odměny dostanou vždy tlačítkem nahoře, tým ji uvidí podle přepínače níže.</div>
-      ) : (
-        <div style={{ overflowX: "auto", border: "1px solid var(--border)", borderRadius: 12, marginBottom: 12 }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-            <thead>
-              <tr>
-                {["Pravidlo", "V názvu opravy", "Odměna", "Komu", "Aktivní", ""].map((h) => (
-                  <th key={h} style={{ textAlign: "left", padding: "8px 10px", borderBottom: "1px solid var(--border)", color: "var(--muted)", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {nastaveni.pravidla.map((p, i) => (
-                <tr key={p.id} style={{ opacity: p.aktivni ? 1 : 0.55 }}>
-                  <td style={{ padding: "6px 10px", borderBottom: "1px solid var(--border)" }}>
-                    <input className="ui-input ui-input--sm" aria-label="Název pravidla" value={p.nazev} placeholder={p.hledat} onChange={(e) => setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, nazev: e.target.value } : x)) }))} onBlur={(e) => uprav(p.id, { nazev: e.target.value.trim() })} style={{ ...pole, width: 160 }} />
-                  </td>
-                  <td style={{ padding: "6px 10px", borderBottom: "1px solid var(--border)" }}>
-                    <input className="ui-input ui-input--sm" aria-label="Text v názvu opravy" value={p.hledat} onChange={(e) => setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, hledat: e.target.value } : x)) }))} onBlur={(e) => { const v = e.target.value.trim(); if (v) uprav(p.id, { hledat: v }); }} style={{ ...pole, width: 180 }} />
-                  </td>
-                  <td style={{ padding: "6px 10px", borderBottom: "1px solid var(--border)", whiteSpace: "nowrap" }}>
-                    <input className="ui-input ui-input--sm" aria-label="Hodnota odměny" inputMode="decimal" value={String(p.hodnota)} onChange={(e) => setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, hodnota: Number(e.target.value.replace(",", ".")) || 0 } : x)) }))} onBlur={(e) => { const v = Number(e.target.value.replace(",", ".")); if (Number.isFinite(v) && v > 0) uprav(p.id, { hodnota: v }); }} style={{ ...pole, width: 80, textAlign: "right" }} />
-                    <select className="ui-input ui-input--sm" aria-label="Typ odměny" value={p.typ} onChange={(e) => uprav(p.id, { typ: e.target.value as TypOdmeny })} style={{ ...pole, marginLeft: 6 }}>
-                      <option value="castka">Kč</option>
-                      <option value="procento">% z ceny</option>
-                    </select>
-                  </td>
-                  <td style={{ padding: "6px 10px", borderBottom: "1px solid var(--border)" }}>
-                    <select className="ui-input ui-input--sm" aria-label="Komu" value={p.komu} onChange={(e) => uprav(p.id, { komu: e.target.value as KomuOdmena })} style={pole}>
-                      <option value="pridal">Kdo opravu přidal</option>
-                      <option value="technik">Přidělený technik</option>
-                    </select>
-                  </td>
-                  <td style={{ padding: "6px 10px", borderBottom: "1px solid var(--border)", textAlign: "center" }}>
-                    <input type="checkbox" aria-label="Aktivní" checked={p.aktivni} onChange={(e) => uprav(p.id, { aktivni: e.target.checked })} />
-                  </td>
-                  <td style={{ padding: "6px 10px", borderBottom: "1px solid var(--border)", whiteSpace: "nowrap" }}>
-                    <Button size="sm" variant="ghost" onClick={() => posun(p.id, -1)} disabled={i === 0} title="Výš (pořadí rozhoduje, když sedí víc pravidel)">↑</Button>
-                    <Button size="sm" variant="ghost" onClick={() => posun(p.id, 1)} disabled={i === nastaveni.pravidla.length - 1} title="Níž">↓</Button>
-                    <Button size="sm" variant="ghost" onClick={() => smazat(p.id)} title="Smazat">Smazat</Button>
-                  </td>
+      <Card>
+        <CardHeader
+          title="Pravidla"
+          description="Odměna se připíše za opravu, jejíž název obsahuje zadaný text a která je na zakázce označená „Nabídnuto navíc“. Když sedí víc pravidel, platí první."
+          right={
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+              {hint.node}
+              {onOtevritOdmeny && <Button size="sm" variant="soft" onClick={onOtevritOdmeny}>Otevřít Odměny</Button>}
+              {!formularOtevreny && (
+                // Kotvy průvodce: zavřený formulář zastupuje tohle tlačítko.
+                <span data-tour="odmeny-nove-pravidlo">
+                  <Button data-tour="odmeny-pridat-pravidlo" size="sm" variant="primary" onClick={() => setFormularNovy(true)} disabled={zamceno}>+ Nové pravidlo</Button>
+                </span>
+              )}
+            </span>
+          }
+        />
+
+        {nastaveni.pravidla.length > 0 && (
+          <div style={{ overflowX: "auto", border: "1px solid var(--border)", borderRadius: 12, marginBottom: 12 }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+              <thead>
+                <tr>
+                  {["Název", "Když název opravy obsahuje", "Odměna", "Komu", "Aktivní", ""].map((h) => (
+                    <th key={h} style={{ textAlign: "left", padding: "8px 10px", borderBottom: "1px solid var(--border)", color: "var(--muted)", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" }}>{h}</th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody>
+                {nastaveni.pravidla.map((p, i) => (
+                  <tr key={p.id} style={{ opacity: p.aktivni ? 1 : 0.55 }}>
+                    <td style={td}>
+                      <input className="ui-input ui-input--sm" aria-label="Název pravidla" value={p.nazev} placeholder={p.hledat} onChange={(e) => setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, nazev: e.target.value } : x)) }))} onBlur={(e) => uprav(p.id, { nazev: e.target.value.trim() })} style={{ ...pole, width: 160 }} />
+                    </td>
+                    <td style={td}>
+                      <input className="ui-input ui-input--sm" aria-label="Text v názvu opravy" value={p.hledat} onChange={(e) => setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, hledat: e.target.value } : x)) }))} onBlur={(e) => { const v = e.target.value.trim(); if (v) uprav(p.id, { hledat: v }); }} style={{ ...pole, width: 180 }} />
+                    </td>
+                    <td style={{ ...td, whiteSpace: "nowrap" }}>
+                      <input className="ui-input ui-input--sm" aria-label="Hodnota odměny" inputMode="decimal" value={String(p.hodnota)} onChange={(e) => setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, hodnota: Number(e.target.value.replace(",", ".")) || 0 } : x)) }))} onBlur={(e) => { const v = Number(e.target.value.replace(",", ".")); if (Number.isFinite(v) && v > 0) uprav(p.id, { hodnota: v }); }} style={{ ...pole, width: 80, textAlign: "right" }} />
+                      <select className="ui-input ui-input--sm" aria-label="Typ odměny" value={p.typ} onChange={(e) => uprav(p.id, { typ: e.target.value as TypOdmeny })} style={{ ...pole, marginLeft: 6 }}>
+                        <option value="castka">Kč</option>
+                        <option value="procento">% z ceny</option>
+                      </select>
+                    </td>
+                    <td style={td}>
+                      <select className="ui-input ui-input--sm" aria-label="Komu" value={p.komu} onChange={(e) => uprav(p.id, { komu: e.target.value as KomuOdmena })} style={pole}>
+                        <option value="pridal">Kdo opravu přidal</option>
+                        <option value="technik">Přidělený technik</option>
+                      </select>
+                    </td>
+                    <td style={{ ...td, textAlign: "center" }}>
+                      <Switch aria-label="Aktivní" checked={p.aktivni} onChange={(e) => uprav(p.id, { aktivni: e.target.checked })} disabled={zamceno} />
+                    </td>
+                    <td style={{ ...td, whiteSpace: "nowrap" }}>
+                      <Button size="sm" variant="ghost" onClick={() => posun(p.id, -1)} disabled={i === 0} title="Výš (pořadí rozhoduje, když sedí víc pravidel)" aria-label="Posunout výš">↑</Button>
+                      <Button size="sm" variant="ghost" onClick={() => posun(p.id, 1)} disabled={i === nastaveni.pravidla.length - 1} title="Níž" aria-label="Posunout níž">↓</Button>
+                      <Button size="sm" variant="ghost" onClick={() => smazat(p.id)} title="Smazat">Smazat</Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
-      <div data-tour="odmeny-nove-pravidlo" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end", marginBottom: 12 }}>
-        <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
-          Název (nepovinné)
-          <Input value={nove.nazev} onChange={(e) => setNove((n) => ({ ...n, nazev: e.target.value }))} placeholder="Servisní čištění" style={{ width: 170 }} />
-        </label>
-        <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
-          V názvu opravy je
-          <Input value={nove.hledat} onChange={(e) => setNove((n) => ({ ...n, hledat: e.target.value }))} placeholder="servisní čištění" style={{ width: 190 }} />
-        </label>
-        <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
-          Odměna
-          <span style={{ display: "inline-flex", gap: 6 }}>
-            <Input inputMode="decimal" value={nove.hodnota} onChange={(e) => setNove((n) => ({ ...n, hodnota: e.target.value }))} placeholder="100" style={{ width: 90, textAlign: "right" }} />
-            <select className="ui-input ui-input--sm" value={nove.typ} onChange={(e) => setNove((n) => ({ ...n, typ: e.target.value as TypOdmeny }))} style={pole}>
-              <option value="castka">Kč</option>
-              <option value="procento">% z ceny</option>
-            </select>
-          </span>
-        </label>
-        <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
-          Komu
-          <select className="ui-input ui-input--sm" value={nove.komu} onChange={(e) => setNove((n) => ({ ...n, komu: e.target.value as KomuOdmena }))} style={pole}>
-            <option value="pridal">Kdo opravu přidal</option>
-            <option value="technik">Přidělený technik</option>
-          </select>
-        </label>
-        <Button data-tour="odmeny-pridat-pravidlo" variant="primary" size="sm" onClick={pridat} disabled={!nacteno || chybaNacteni}>Přidat pravidlo</Button>
-      </div>
-
-      <div data-tour="odmeny-vyzkouset" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
-        <Input value={zkouska} onChange={(e) => setZkouska(e.target.value)} placeholder="Vyzkoušet název opravy, např. Servisní čištění + výměna filtru" style={{ width: 360, maxWidth: "100%" }} />
-        {zkouskaVysledek && <span style={{ fontSize: 13, color: "var(--muted)" }}>{zkouskaVysledek}</span>}
-      </div>
-
-      <div data-tour="settings-odmeny-kdy" role="radiogroup" aria-label="Kdy se odměna připočítá" style={{ marginBottom: 14, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
-        <div style={{ fontWeight: 800, fontSize: 13, marginBottom: 6 }}>Kdy se odměna připočítá</div>
-        <div style={{ display: "grid", gap: 8 }}>
-          {VOLBY_KDY_ODMENY.map((v) => (
-            <label key={v.rezim} style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13, cursor: "pointer" }}>
-              <input type="radio" name="odmeny-kdy" checked={nastaveni.kdy.rezim === v.rezim} onChange={() => zvolRezim(v.rezim)} disabled={!nacteno || chybaNacteni} style={{ marginTop: 3 }} />
-              <span>
-                <b>{v.nazev}</b>
-                {v.rezim === "vydani" && <span style={{ color: "var(--muted)" }}> (výchozí)</span>}
-                <div style={{ color: "var(--muted)", fontSize: 12, lineHeight: 1.5 }}>{v.popis}</div>
-                {v.rezim === "stav" && nastaveni.kdy.rezim === "stav" && (
-                  <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 6 }}>
-                    <select className="ui-input ui-input--sm"
-                      aria-label="Stav, ve kterém se odměna připočítá"
-                      value={nastaveni.kdy.stav ?? ""}
-                      onChange={(e) => { if (e.target.value) nastavKdy({ rezim: "stav", stav: e.target.value }); }}
-                      disabled={!nacteno || chybaNacteni}
-                      style={pole}
-                    >
-                      {stavNeplatny && <option value={nastaveni.kdy.stav}>{nastaveni.kdy.stav} (stav už neexistuje)</option>}
-                      {stavyKVyberu.map((s) => (
-                        <option key={s.key} value={s.key}>{s.label}{s.isFinal ? " (koncový)" : ""}</option>
-                      ))}
-                    </select>
-                    {stavNeplatny && <span style={{ fontSize: 12, color: "var(--muted)" }}>Vybraný stav v servisu není – dokud nevyberete jiný, počítá se po vydání.</span>}
-                  </div>
-                )}
+        {formularOtevreny && (
+          <div data-tour="odmeny-nove-pravidlo" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end", marginBottom: 12, padding: 12, borderRadius: 12, background: "var(--panel-2)" }}>
+            <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
+              Název (nepovinné)
+              <Input value={nove.nazev} onChange={(e) => setNove((n) => ({ ...n, nazev: e.target.value }))} placeholder="Servisní čištění" style={{ width: 170 }} />
+            </label>
+            <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
+              Když název opravy obsahuje
+              <Input value={nove.hledat} onChange={(e) => setNove((n) => ({ ...n, hledat: e.target.value }))} placeholder="servisní čištění" style={{ width: 190 }} />
+            </label>
+            <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
+              Odměna
+              <span style={{ display: "inline-flex", gap: 6 }}>
+                <Input inputMode="decimal" value={nove.hodnota} onChange={(e) => setNove((n) => ({ ...n, hodnota: e.target.value }))} placeholder="100" style={{ width: 90, textAlign: "right" }} />
+                <select className="ui-input ui-input--sm" value={nove.typ} onChange={(e) => setNove((n) => ({ ...n, typ: e.target.value as TypOdmeny }))} style={pole}>
+                  <option value="castka">Kč</option>
+                  <option value="procento">% z ceny</option>
+                </select>
               </span>
             </label>
-          ))}
+            <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
+              Komu
+              <select className="ui-input ui-input--sm" value={nove.komu} onChange={(e) => setNove((n) => ({ ...n, komu: e.target.value as KomuOdmena }))} style={pole}>
+                <option value="pridal">Kdo opravu přidal</option>
+                <option value="technik">Přidělený technik</option>
+              </select>
+            </label>
+            <Button data-tour="odmeny-pridat-pravidlo" variant="primary" size="sm" onClick={() => { if (pridat()) setFormularNovy(false); }} disabled={zamceno}>Přidat pravidlo</Button>
+            {formularNovy && nastaveni.pravidla.length > 0 && (
+              <Button variant="ghost" size="sm" onClick={() => setFormularNovy(false)}>Zrušit</Button>
+            )}
+          </div>
+        )}
+
+        <div data-tour="odmeny-vyzkouset" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <Input value={zkouska} onChange={(e) => setZkouska(e.target.value)} placeholder="Vyzkoušet název opravy, např. Servisní čištění + výměna filtru" aria-label="Vyzkoušet název opravy" style={{ flex: "1 1 280px", maxWidth: 460 }} />
+          {zkouskaVysledek
+            ? <span style={{ fontSize: 13, fontWeight: 600, color: zkouskaVysledek.sedi ? "var(--accent)" : "var(--muted)" }}>{zkouskaVysledek.text}</span>
+            : <span style={{ fontSize: 12, color: "var(--muted)" }}>Napište název opravy a uvidíte, které pravidlo by platilo.</span>}
         </div>
-      </div>
+      </Card>
 
-      <label data-tour="odmeny-v-navigaci" style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13, cursor: "pointer", marginBottom: 10 }}>
-        <input type="checkbox" checked={nastaveni.zobrazit_v_navigaci} onChange={(e) => void ulozit({ ...nastaveni, zobrazit_v_navigaci: e.target.checked })} disabled={!nacteno || chybaNacteni} style={{ marginTop: 3 }} />
-        <span>
-          <b>Zobrazit Odměny v navigaci</b>
-          <div style={{ color: "var(--muted)", fontSize: 12 }}>Stránka Odměny v postranním panelu pro celý tým. Majitel a správce se na ni dostanou vždy tlačítkem „Otevřít Odměny“.</div>
-        </span>
-      </label>
+      <Card>
+        <CardHeader title="Kdy se odměna připočítá" />
+        <div data-tour="settings-odmeny-kdy" role="radiogroup" aria-label="Kdy se odměna připočítá" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 8 }}>
+          {VOLBY_KDY_ODMENY.map((v) => {
+            const zvoleno = nastaveni.kdy.rezim === v.rezim;
+            return (
+              <label key={v.rezim} style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13, cursor: zamceno ? "default" : "pointer", padding: "10px 12px", borderRadius: 10, border: `1px solid ${zvoleno ? "var(--accent)" : "var(--border)"}`, background: zvoleno ? "var(--accent-soft)" : "transparent" }}>
+                <input type="radio" name="odmeny-kdy" checked={zvoleno} onChange={() => zvolRezim(v.rezim)} disabled={zamceno} style={{ marginTop: 3 }} />
+                <span>
+                  <b>{v.nazev}</b>
+                  <div style={{ color: "var(--muted)", fontSize: 12, lineHeight: 1.5 }}>{v.popis}</div>
+                  {v.rezim === "stav" && zvoleno && (
+                    <div style={{ display: "grid", gap: 4, marginTop: 6 }}>
+                      <select className="ui-input ui-input--sm"
+                        aria-label="Stav, ve kterém se odměna připočítá"
+                        value={nastaveni.kdy.stav ?? ""}
+                        onChange={(e) => { if (e.target.value) nastavKdy({ rezim: "stav", stav: e.target.value }); }}
+                        disabled={zamceno}
+                        style={pole}
+                      >
+                        {stavNeplatny && <option value={nastaveni.kdy.stav}>{nastaveni.kdy.stav} (stav už neexistuje)</option>}
+                        {stavyKVyberu.map((s) => (
+                          <option key={s.key} value={s.key}>{s.label}{s.isFinal ? " (koncový)" : ""}</option>
+                        ))}
+                      </select>
+                      {stavNeplatny && <span style={{ fontSize: 12, color: "var(--muted)" }}>Vybraný stav v servisu není – dokud nevyberete jiný, počítá se po vydání.</span>}
+                    </div>
+                  )}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </Card>
 
-      <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13, cursor: "pointer" }}>
-        <input type="checkbox" checked={nastaveni.verejny_zebricek} onChange={(e) => void ulozit({ ...nastaveni, verejny_zebricek: e.target.checked })} disabled={!nacteno || chybaNacteni} style={{ marginTop: 3 }} />
-        <span>
-          <b>Kolegové vidí celý žebříček</b>
-          <div style={{ color: "var(--muted)", fontSize: 12 }}>Vypnuto: každý vidí jen své odměny, žebříček a zaměstnance měsíce vidí jen majitel a správce.</div>
-        </span>
-      </label>
-
-      <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 12, lineHeight: 1.5 }}>
-        Komu se odměna připíše: u „kdo opravu přidal“ ten, kdo opravu na zakázku zapsal (u starších zakázek podle historie, jinak kdo zakázku založil); u „přidělený technik“ technik z karty Technik. Na stránce Odměny jde u každého řádku příjemce změnit nebo řádek vyřadit. Sedí‑li víc pravidel, platí první v pořadí.
-        {" "}Podle stejných pravidel si zaměstnanec může na stránce Odměny přidat odměnu i ručně (jedním klikem na tlačítko s názvem pravidla, nebo s poznámkou a číslem zakázky přes + S poznámkou nebo zakázkou) – do součtů se započítá, až ji majitel nebo správce schválí; vaše ruční odměny platí hned.
-      </div>
+      <Card>
+        <CardHeader title="Kdo co vidí" />
+        <SettingRows>
+          <SettingRow
+            clickable
+            dataTour="odmeny-v-navigaci"
+            label="Odměny v menu pro celý tým"
+            description="Majitel a správce je vidí vždy (tlačítko Otevřít Odměny)."
+            control={<Switch checked={nastaveni.zobrazit_v_navigaci} onChange={(e) => void ulozit({ ...nastaveni, zobrazit_v_navigaci: e.target.checked })} disabled={zamceno} />}
+          />
+          <SettingRow
+            clickable
+            label="Kolegové vidí celý žebříček"
+            description="Vypnuto: každý vidí jen své odměny."
+            control={<Switch checked={nastaveni.verejny_zebricek} onChange={(e) => void ulozit({ ...nastaveni, verejny_zebricek: e.target.checked })} disabled={zamceno} />}
+          />
+        </SettingRows>
+      </Card>
 
       <AutoSchvalovani activeServiceId={activeServiceId} />
-    </Card>
+
+      <Card>
+        <Advanced label="Jak se to počítá">
+          <ul style={{ margin: "8px 0 0", paddingLeft: 18, fontSize: 13, color: "var(--muted)", lineHeight: 1.6, display: "grid", gap: 4 }}>
+            <li>Odměna je za opravu nabídnutou zákazníkovi navíc. U opravy, na kterou sedí pravidlo, se v detailu zakázky ukáže přepínač „Nabídnuto navíc?“ – výchozí je nenabídnuto, kdo opravu prodal, ho zapne. Když zákazník s opravou přišel sám, odměna není.</li>
+            <li>„Kdo opravu přidal“ = kdo opravu na zakázku zapsal (u starších zakázek podle historie, jinak kdo zakázku založil). „Přidělený technik“ = technik z karty Technik.</li>
+            <li>Na stránce Odměny jde u každého řádku změnit příjemce nebo řádek vyřadit. Starší zakázky bez příznaku se nepočítají.</li>
+            <li>Podle stejných pravidel si zaměstnanec může na stránce Odměny přidat odměnu ručně (tlačítkem s názvem pravidla, nebo s poznámkou a číslem zakázky). Do součtů se započítá po schválení; vaše ruční odměny platí hned.</li>
+          </ul>
+        </Advanced>
+      </Card>
+    </div>
   );
 }
 
@@ -349,21 +381,23 @@ function AutoSchvalovani({ activeServiceId }: { activeServiceId: string | null }
   const clenoveBezSpravcu = clenove.filter((c) => c.role !== "owner" && c.role !== "admin");
 
   return (
-    <div data-tour="odmeny-auto-schvaleni" style={{ marginTop: 16, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
-      <div style={{ fontWeight: 800, fontSize: 13 }}>Automatické schvalování ručních odměn</div>
-      <div style={{ fontSize: 12, color: "var(--muted)", margin: "2px 0 8px", lineHeight: 1.5 }}>
-        Zapnutému členovi se ruční odměna uloží rovnou jako schválená (v přehledu se štítkem „schváleno automaticky“). Ostatním čeká, dokud ji neschválíte na stránce Odměny.
+    <Card>
+      <div data-tour="odmeny-auto-schvaleni">
+        <CardHeader
+          title="Ruční odměny bez schvalování"
+          description="Komu zaškrtnete, tomu se ručně přidaná odměna rovnou schválí (v přehledu se štítkem „schváleno automaticky“). Ostatním čeká, dokud ji neschválíte na stránce Odměny."
+        />
+        {chyba && <div style={{ fontSize: 13, color: "var(--muted)" }}>Nepodařilo se načíst: {chyba}</div>}
+        {!chyba && clenoveBezSpravcu.length === 0 && <div style={{ fontSize: 13, color: "var(--muted)" }}>V týmu zatím nejsou členové bez role správce.</div>}
+        <div style={{ display: "grid", gap: 6 }}>
+          {clenoveBezSpravcu.map((c) => (
+            <label key={c.userId} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, cursor: "pointer" }}>
+              <input type="checkbox" checked={zapnuti.has(c.userId)} disabled={!nacteno || ukladam === c.userId} onChange={(e) => void prepni(c.userId, e.target.checked)} />
+              <span>{c.jmeno}</span>
+            </label>
+          ))}
+        </div>
       </div>
-      {chyba && <div style={{ fontSize: 13, color: "var(--muted)" }}>Nepodařilo se načíst: {chyba}</div>}
-      {!chyba && clenoveBezSpravcu.length === 0 && <div style={{ fontSize: 13, color: "var(--muted)" }}>V týmu zatím nejsou členové bez role správce.</div>}
-      <div style={{ display: "grid", gap: 6 }}>
-        {clenoveBezSpravcu.map((c) => (
-          <label key={c.userId} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, cursor: "pointer" }}>
-            <input type="checkbox" checked={zapnuti.has(c.userId)} disabled={!nacteno || ukladam === c.userId} onChange={(e) => void prepni(c.userId, e.target.checked)} />
-            <span>{c.jmeno}</span>
-          </label>
-        ))}
-      </div>
-    </div>
+    </Card>
   );
 }
