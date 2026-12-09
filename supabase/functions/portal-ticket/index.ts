@@ -21,7 +21,9 @@ import { normalizeE164 } from "../_shared/sms.ts";
 // deno-lint-ignore no-explicit-any
 type Svc = SupabaseClient<any, any, any>;
 import {
+  nabidkaSeZmenila,
   otiskAkce,
+  predmetRozhodnuti,
   sestavPayload,
   smiVydatZakazku,
   TICKET_COLUMNS,
@@ -386,6 +388,12 @@ serve(async (req) => {
       if (ticket.quote_status !== "sent") {
         return json({ error: "Nabídka už není k rozhodnutí." }, 409);
       }
+      // Zákazník rozhoduje o tom, co viděl. Když servis mezitím poslal jinou
+      // nabídku, nesmí se jeho „Potvrdit“ připsat té nové (viz nabidkaSeZmenila).
+      if (nabidkaSeZmenila(ticket, { quoteAmount: body.quoteAmount, quoteSentAt: body.quoteSentAt })) {
+        return json({ error: "Servis mezitím nabídku změnil. Zkontrolujte ji prosím a rozhodněte znovu." }, 409);
+      }
+      const metaRozhodnuti = { ...meta, ...predmetRozhodnuti(ticket) };
       const nextStatus = action === "approve" ? "approved" : "rejected";
       // `.select("id")` je tu podstatné: podmíněný UPDATE, který nechytil
       // žádný řádek, vrací error === null. Bez kontroly počtu řádků by portál
@@ -393,16 +401,21 @@ serve(async (req) => {
       // událost o rozhodnutí, které v zakázce není. Při dvojím odeslání
       // (přeposlaný odkaz, dvojklik) by tak vznikly quote_approved
       // i quote_rejected zároveň.
-      const { data: updated, error: updErr } = await svc
+      let zapis = svc
         .from("tickets")
         .update({
           quote_status: nextStatus,
           quote_decided_at: new Date().toISOString(),
-          quote_decision_meta: meta,
+          quote_decision_meta: metaRozhodnuti,
         })
         .eq("id", ticket.id)
-        .eq("quote_status", "sent") // ochrana před dvojklikem / souběhem
-        .select("id");
+        .eq("quote_status", "sent"); // ochrana před dvojklikem / souběhem
+      // Ochrana před souběhem s novou nabídkou: mezi načtením zakázky a
+      // tímhle zápisem ji servis mohl vyměnit.
+      if (ticket.quote_amount !== null && ticket.quote_amount !== undefined) {
+        zapis = zapis.eq("quote_amount", ticket.quote_amount);
+      }
+      const { data: updated, error: updErr } = await zapis.select("id");
       if (updErr) {
         console.error("[portal-ticket] quote update error:", updErr);
         return json({ error: "Nepodařilo se uložit rozhodnutí." }, 500);
@@ -411,7 +424,7 @@ serve(async (req) => {
         // Mezitím rozhodl někdo jiný (nebo druhé odeslání téhož kliknutí).
         return json({ error: "Nabídka už není k rozhodnutí." }, 409);
       }
-      await insertEvent(svc, ticket, action === "approve" ? "quote_approved" : "quote_rejected", meta);
+      await insertEvent(svc, ticket, action === "approve" ? "quote_approved" : "quote_rejected", metaRozhodnuti);
     } else if (action === "sign") {
       if (ticket.intake_signed_at) {
         return json({ error: "Převzetí už bylo podepsáno." }, 409);

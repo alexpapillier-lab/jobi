@@ -337,7 +337,7 @@
       card.appendChild(h('div', { class: 'confirm', role: 'group', 'aria-label': 'Potvrzení schválení' }, [
         h('p', { text: 'Schválením souhlasíte s opravou za ' + fmtMoney(quote.amount) + '.' }),
         h('div', { class: 'btn-row' }, [
-          h('button', { type: 'button', class: 'btn btn-primary', disabled: state.busy, text: state.busy ? 'Odesílám…' : 'Potvrdit', onclick: () => doAction('approve') }),
+          h('button', { type: 'button', class: 'btn btn-primary', disabled: state.busy, text: state.busy ? 'Odesílám…' : 'Potvrdit', onclick: () => doAction('approve', videnaNabidka(quote)) }),
           h('button', { type: 'button', class: 'btn btn-secondary', disabled: state.busy, text: 'Zpět', onclick: () => setQuoteMode('idle') }),
         ]),
       ]));
@@ -352,7 +352,7 @@
         h('label', { class: 'lbl', for: 'rejectNote', text: 'Poznámka pro servis (nepovinné)' }),
         ta,
         h('div', { class: 'btn-row' }, [
-          h('button', { type: 'button', class: 'btn btn-danger', disabled: state.busy, text: state.busy ? 'Odesílám…' : 'Potvrdit zamítnutí', onclick: () => doAction('reject', { note: state.rejectNote.trim() }) }),
+          h('button', { type: 'button', class: 'btn btn-danger', disabled: state.busy, text: state.busy ? 'Odesílám…' : 'Potvrdit zamítnutí', onclick: () => doAction('reject', Object.assign({ note: state.rejectNote.trim() }, videnaNabidka(quote))) }),
           h('button', { type: 'button', class: 'btn btn-secondary', disabled: state.busy, text: 'Zpět', onclick: () => setQuoteMode('idle') }),
         ]),
       ]));
@@ -363,6 +363,15 @@
       ]));
     }
     if (state.quoteError) card.appendChild(h('div', { class: 'inline-error', role: 'alert', text: state.quoteError }));
+  }
+
+  /**
+   * Která nabídka byla zákazníkovi na očích, když klikl. Server rozhodnutí
+   * odmítne (409), pokud servis mezitím poslal jinou – jinak by „Potvrdit“
+   * u textu „opravou za 3 000 Kč“ schválilo nabídku, která už stojí víc.
+   */
+  function videnaNabidka(quote) {
+    return { quoteAmount: quote.amount, quoteSentAt: quote.sentAt };
   }
 
   function setQuoteMode(mode) {
@@ -398,9 +407,17 @@
       repairs.forEach((r) => {
         ul.appendChild(h('li', {}, [h('span', { text: str(r && r.name) || 'Položka' }), h('span', { text: fmtMoney(r && r.price) })]));
       });
-      const discount = num(ticket.discount);
-      if (discount > 0) {
-        ul.appendChild(h('li', { class: 'discount' }, [h('span', { text: 'Sleva' }), h('span', { text: '−' + fmtMoney(discount) })]));
+      /* `ticket.discount` je objekt { type, value }, ne částka – dřív se
+         předával do num() a řádek se slevou se nikdy neukázal. Zákazník pak
+         viděl položky za 3 000 Kč a pod nimi „Celkem 2 700 Kč“ bez vysvětlení.
+         Částka slevy je rozdíl součtu položek a konečné ceny, kterou počítá
+         server stejným vzorcem jako aplikace (_shared/penize.ts). */
+      const soucet = repairs.reduce((s, r) => s + num(r && r.price), 0);
+      const sleva = Math.round((soucet - total) * 100) / 100;
+      if (sleva > 0) {
+        const d = ticket.discount || {};
+        const popis = d.type === 'percentage' && num(d.value) > 0 ? 'Sleva ' + String(num(d.value)).replace('.', ',') + ' %' : 'Sleva';
+        ul.appendChild(h('li', { class: 'discount' }, [h('span', { text: popis }), h('span', { text: '−' + fmtMoney(sleva) })]));
       }
       card.appendChild(ul);
     }
