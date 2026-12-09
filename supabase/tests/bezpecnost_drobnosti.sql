@@ -1,4 +1,4 @@
--- Testy migrace 20261231090000_bezpecnost_drobnosti.sql (bezpečnostní test 8. 12. 2026).
+-- Testy migrace 20261231170000_bezpecnost_drobnosti.sql (bezpečnostní test 8. 12. 2026).
 --
 -- Běží proti LOKÁLNÍ databázi se stuby Supabase a všemi migracemi, NIKDY
 -- proti produkci (v CI: scripts/test-migrace-na-cisto.sh se SQL_TESTY=1).
