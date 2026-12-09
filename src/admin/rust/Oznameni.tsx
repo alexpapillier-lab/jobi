@@ -43,7 +43,7 @@ export function Oznameni({ cesta, souhrny, data }: { cesta: Cesta; souhrny: Souh
             <Info nadpis="Jak oznámení funguje">
               <p>Koncept si můžete libovolně upravovat a prohlížet – nikdo ho nevidí. Před zveřejněním se ukáže přesný seznam servisů, kterým se oznámení zobrazí.</p>
               <p>Zveřejnění je samostatný krok: opíšete počet příjemců a server zkontroluje, že se mezitím nezměnil. Seznam příjemců se v tu chvíli zmrazí. Zveřejněné oznámení už nejde upravit, jen stáhnout.</p>
-              <p>Zveřejněné oznámení se členům cílových servisů ukáže jako proužek nahoře v aplikaci (web i desktop), nejvýš dvě najednou. Každý si ho může křížkem zavřít; otevřená aplikace si nová oznámení načte do 5 minut.</p>
+              <p>Zveřejněné oznámení se členům cílových servisů ukáže jako proužek nahoře v aplikaci, nejvýš dvě najednou. Na webu hned; v desktopové aplikaci až od první verze vydané po 0.8.0 (starší proužek nemá). Každý si ho může křížkem zavřít; otevřená aplikace si nová oznámení načte do 5 minut.</p>
             </Info>
           </h1>
           <p>Novinky, plánované údržby a významné změny pro zákazníky Jobi.</p>
