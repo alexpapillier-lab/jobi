@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { chybaTerminu, prazskyDenACas } from "../../supabase/functions/_shared/rezervaceTermin";
+import { MAX_ZAVRENYCH_OBDOBI, chybaTerminu, duvodZavreni, posunDatum, prazskyDenACas, zavreneDny, zavrenoZConfigu } from "../../supabase/functions/_shared/rezervaceTermin";
 
 /**
  * Termín z rezervačního formuláře proti otevírací době (revize rezervací
@@ -82,5 +82,43 @@ describe("public-booking: termín, zařízení a formulář", () => {
 
   it("skryté pole proti robotům čtečka obrazovky nepřečte", () => {
     expect(zdroj).toContain('el("div", { class: "jobi-rez__past", "aria-hidden": "true" }, [past])');
+  });
+});
+
+describe("svátky a vlastní zavřené dny (B4)", () => {
+  it("státní svátek je zavřený, dokud ho servis nevypne", () => {
+    // Čt 24. 12. 2026 10:00 Praha
+    const stedryDen = new Date("2026-12-24T09:00:00Z");
+    expect(chybaTerminu(stedryDen, PO_PA)).toMatch(/státní svátek/);
+    expect(chybaTerminu(stedryDen, { ...PO_PA, svatky: false })).toBeNull();
+    // Velikonoční pondělí 2027 = 29. 3. 2027
+    expect(chybaTerminu(new Date("2027-03-29T08:00:00Z"), PO_PA)).toMatch(/státní svátek/);
+  });
+
+  it("vlastní zavřené období včetně krajních dnů", () => {
+    const n = { ...PO_PA, zavreno: [{ od: "2027-01-04", do: "2027-01-08" }] };
+    expect(chybaTerminu(new Date("2027-01-04T09:00:00Z"), n)).toMatch(/výjimečně zavřeno/);
+    expect(chybaTerminu(new Date("2027-01-08T09:00:00Z"), n)).toMatch(/výjimečně zavřeno/);
+    expect(chybaTerminu(new Date("2027-01-11T09:00:00Z"), n)).toBeNull();
+  });
+
+  it("zavrenoZConfigu očistí nesmysly a seřadí", () => {
+    expect(zavrenoZConfigu([
+      { od: "2027-02-10", do: "2027-02-12" },
+      { od: "2027-01-05" },
+      { od: "2027-02-30", do: "2027-03-01" },
+      { od: "2027-03-10", do: "2027-03-01" },
+      { od: "2027-01-01", do: "2028-06-01" },
+      "nesmysl",
+    ])).toEqual([{ od: "2027-01-05", do: "2027-01-05" }, { od: "2027-02-10", do: "2027-02-12" }]);
+    expect(zavrenoZConfigu(undefined)).toEqual([]);
+    expect(zavrenoZConfigu(Array.from({ length: 50 }, () => ({ od: "2027-01-05" })))).toHaveLength(MAX_ZAVRENYCH_OBDOBI);
+  });
+
+  it("zavreneDny vrací jen jinak otevřené dny (víkend ne)", () => {
+    const dny = zavreneDny({ ...PO_PA, zavreno: [{ od: "2027-01-08", do: "2027-01-11" }] }, "2026-12-20", 30);
+    expect(dny).toEqual(["2026-12-24", "2026-12-25", "2027-01-01", "2027-01-08", "2027-01-11"]);
+    expect(posunDatum("2026-12-31", 1)).toBe("2027-01-01");
+    expect(duvodZavreni("2026-12-26", { svatky: true })).toBe("svatek");
   });
 });

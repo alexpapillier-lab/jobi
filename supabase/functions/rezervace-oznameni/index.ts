@@ -62,7 +62,8 @@ type Rezervace = {
   oznameni: ZaznamOznameni[] | null;
 };
 
-async function kontaktServisu(svc: ReturnType<typeof createClient>, serviceId: string): Promise<KontaktServisu> {
+// deno-lint-ignore no-explicit-any
+async function kontaktServisu(svc: any, serviceId: string): Promise<KontaktServisu> {
   const [{ data: servis }, { data: nast }] = await Promise.all([
     svc.from("services").select("name").eq("id", serviceId).maybeSingle(),
     svc.from("service_settings").select("config").eq("service_id", serviceId).maybeSingle(),

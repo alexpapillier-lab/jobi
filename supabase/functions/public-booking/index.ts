@@ -435,9 +435,13 @@ function embedSkript(slug: string): string {
           if (posl && (posl[1] === predIso || mezi)) { posl[1] = d; } else { useky.push([d, d]); }
         });
         function kratce(iso) { var c = iso.split("-"); return parseInt(c[2], 10) + ". " + parseInt(c[1], 10) + "."; }
-        return useky.slice(0, 4).map(function (u) { return u[0] === u[1] ? kratce(u[0]) : kratce(u[0]).replace(/\.$/, "") + "–" + kratce(u[1]); }).join(", ");
+        return useky.slice(0, 4).map(function (u) {
+          if (u[0] === u[1]) { return kratce(u[0]); }
+          // Stejný měsíc: „24.–26. 12.“, jinak „30. 12. – 2. 1.“
+          return u[0].slice(0, 7) === u[1].slice(0, 7) ? parseInt(u[0].slice(8), 10) + ".–" + kratce(u[1]) : kratce(u[0]) + " – " + kratce(u[1]);
+        }).join(", ");
       })();
-      var oteviraci = el("p", { class: "jobi-rez__pozn", text: "Otevřeno: " + n.dny.map(function (d) { return dnyTxt[d]; }).join(", ") + " " + n.od + "–" + n.do + "." + (blizke ? " Zavřeno: " + blizke + "." : "") + " Rezervace je nezávazná, ozveme se vám s potvrzením." });
+      var oteviraci = el("p", { class: "jobi-rez__pozn", text: "Otevřeno: " + n.dny.map(function (d) { return dnyTxt[d]; }).join(", ") + " " + n.od + "–" + n.do + "." + (blizke ? " Zavřeno: " + blizke + (blizke.slice(-1) === "." ? "" : ".") : "") + " Rezervace je nezávazná, ozveme se vám s potvrzením." });
       form.appendChild(blok("Termín", [el("div", { class: "jobi-rez__radek" }, [datum.obal, casSel.obal]), terminChyba, hotovoInfo, oteviraci]));
 
       // ── Poznámka a odeslání ──────────────────────────────────────────────

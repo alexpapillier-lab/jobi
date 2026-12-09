@@ -10,6 +10,7 @@ import { useNastaveniServisu } from "./Orders/hooks/useNastaveniServisu";
 import { jeMimoPobocku, umisteniZakazky } from "../lib/zasilky";
 import { otevriChat } from "../lib/chat";
 import type { Rezervace } from "../lib/rezervace";
+import { otevritRezervaci } from "./Calendar/Rezervace";
 import {
   dnuOd,
   jeDnes,
@@ -216,6 +217,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
     sekce.po_terminu.length > 0 ? `${sekce.po_terminu.length} po termínu` : null,
     sekce.dnes_termin.length > 0 ? `${sekce.dnes_termin.length} dnes dokončit` : null,
     sekce.rezervace.length > 0 ? `${sekce.rezervace.length} ${sekce.rezervace.length === 1 ? "rezervace" : sekce.rezervace.length <= 4 ? "rezervace" : "rezervací"}` : null,
+    sekce.rezervaceNove.length > 0 ? `${sekce.rezervaceNove.length} ${sekce.rezervaceNove.length === 1 ? "nová rezervace" : sekce.rezervaceNove.length <= 4 ? "nové rezervace" : "nových rezervací"}` : null,
     sekce.k_prevzeti.length > 0 ? `${sekce.k_prevzeti.length} k převzetí` : null,
     pocetDorazilo > 0 ? `${pocetDorazilo} ${pocetDorazilo === 1 ? "zásilka dorazila" : pocetDorazilo <= 4 ? "zásilky dorazily" : "zásilek dorazilo"}` : null,
   ].filter(Boolean).join(" · ");
@@ -347,6 +349,33 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
             );
           })}
         </SekceKarta>
+
+        {/* Jen když nějaká čeká – jinak by karta byla prázdné místo. */}
+        {sekce.rezervaceNove.length > 0 && (
+          <SekceKarta
+            dataTour="dnes-rezervace-nove"
+            titulek="Nové rezervace k potvrzení"
+            popis="Zákazník čeká, že se mu ozvete. Potvrzení mu rovnou pošlete e-mailem nebo SMS."
+            pocet={sekce.rezervaceNove.length}
+            ton="info"
+            nacitam={nacitam}
+            prazdno=""
+            akce={<Button variant="ghost" size="sm" onClick={() => otevriStranku("calendar")}>Kalendář</Button>}
+          >
+            {sekce.rezervaceNove.map((r) => (
+              <RadekSekce
+                key={r.id}
+                onClick={() => otevritRezervaci(r.id, "potvrdit")}
+                titulek={r.customerName || "Zákazník"}
+                podtitulek={[r.deviceLabel, r.repairName].filter(Boolean).join(" · ")}
+                poznamka={r.preferredAt ? new Date(r.preferredAt).toLocaleString("cs-CZ", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : "bez termínu"}
+                poznamkaTon="info"
+                vpravo={<span style={{ fontSize: "var(--text-sm)", fontWeight: 700, color: "var(--accent)", whiteSpace: "nowrap" }}>Potvrdit</span>}
+                title="Potvrdit rezervaci v Kalendáři"
+              />
+            ))}
+          </SekceKarta>
+        )}
 
         {/* Jen servisům, kterým objednávky z webu chodí – jinak by karta byla jen prázdné místo. */}
         {objednavkyNacteny && objednavky.length > 0 && (
