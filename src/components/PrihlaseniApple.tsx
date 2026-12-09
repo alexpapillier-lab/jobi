@@ -18,7 +18,7 @@ import { B } from "./vstupniVzhled";
  * říká předem.
  */
 
-export function PrihlaseniApple({ onChyba }: { onChyba: (zprava: string) => void }) {
+export function PrihlaseniApple({ onChyba, oddelovac = true }: { onChyba: (zprava: string) => void; oddelovac?: boolean }) {
   const [zapnuty, setZapnuty] = useState(false);
   const [pracuje, setPracuje] = useState(false);
 
@@ -47,11 +47,13 @@ export function PrihlaseniApple({ onChyba }: { onChyba: (zprava: string) => void
 
   return (
     <div data-prihlaseni-apple style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, color: B.text3, fontSize: 12 }}>
-        <span style={{ flex: 1, height: 1, background: B.line }} />
-        nebo
-        <span style={{ flex: 1, height: 1, background: B.line }} />
-      </div>
+      {oddelovac && (
+        <div style={{ display: "flex", alignItems: "center", gap: 12, color: B.text3, fontSize: 12 }}>
+          <span style={{ flex: 1, height: 1, background: B.line }} />
+          nebo
+          <span style={{ flex: 1, height: 1, background: B.line }} />
+        </div>
+      )}
       <button
         type="button"
         onClick={() => void prihlasit()}

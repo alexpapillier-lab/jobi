@@ -8,7 +8,7 @@ import { ThemeLogo } from "./ThemeLogo";
 /**
  * Druhý krok přihlášení: kód z ověřovací aplikace.
  *
- * Ukazuje se, když heslo (nebo Apple) prošlo a účet má zapnuté dvoufázové
+ * Ukazuje se, když heslo (nebo Google / Apple) prošlo a účet má zapnuté dvoufázové
  * ověření (AuthProvider → `cekaNaKod`). Do aplikace se pustí až relace aal2.
  */
 export function OvereniKodem({ email }: { email: string | null }) {

@@ -8,7 +8,7 @@
  *  - Zapnutí (profil → Dvoufázové ověření): `enroll` vrátí QR a tajný klíč,
  *    člověk ho naskenuje a opíše první kód (`challengeAndVerify`). Teprve
  *    ověřený faktor platí; nedokončené se při dalším zapnutí uklidí.
- *  - Přihlášení: heslo (nebo Apple) dá relaci úrovně aal1. Když má účet
+ *  - Přihlášení: heslo (nebo Google / Apple) dá relaci úrovně aal1. Když má účet
  *    ověřený faktor, Supabase hlásí `nextLevel = aal2` a aplikace místo
  *    obsahu ukáže výzvu ke kódu (`MfaBrana`). Po kódu je relace aal2.
  *  - Obnova: kdo ztratí telefon, použije záložní zařízení (druhý faktor,

@@ -5,6 +5,7 @@ import { odemkniObrazovku } from "../lib/prepinaniUctu";
 import { odhlasitTotoZarizeni } from "../lib/odhlaseni";
 import { urovenZRelace } from "../lib/mfa";
 import { adresaPoOvereni } from "../lib/overeniEmailu";
+import { poslouchejNavratTauri } from "../lib/prihlaseniOAuth";
 
 type AuthContextType = {
   /**
@@ -13,7 +14,7 @@ type AuthContextType = {
    * a přihlašovací obrazovka ukáže výzvu ke kódu (`cekaNaKod`).
    */
   session: Session | null;
-  /** Heslo (nebo Apple) prošlo, chybí kód z ověřovací aplikace. */
+  /** Heslo (nebo Google / Apple) prošlo, chybí kód z ověřovací aplikace. */
   cekaNaKod: { email: string | null } | null;
   /** Než se z úložiště obnoví relace. Bez tohohle problikne přihlašovací obrazovka. */
   initializing: boolean;
@@ -108,7 +109,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     });
 
-    return () => subscription.unsubscribe();
+    // Aplikace (Tauri): návrat z přihlášení přes Google v prohlížeči
+    // odkazem jobi://prihlaseni?code=… – kód se vymění za relaci a dál
+    // jde stejnou cestou jako heslo (onAuthStateChange, výzva ke kódu 2FA).
+    const konecNavratu = poslouchejNavratTauri();
+
+    return () => {
+      subscription.unsubscribe();
+      konecNavratu();
+    };
   }, []);
 
   const signIn = async (email: string, password: string) => {

@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { devLog, devWarn } from "./devLog";
 import { authStorage } from "./authStorage";
 import { zachytNavratZOvereni } from "./overeniEmailu";
+import { zachytChybuOAuthWeb } from "./chybaOAuth";
 
 import { textChyby } from "../utils/errorNormalizer";
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -233,6 +234,9 @@ let supabase: ReturnType<typeof createClient> | null = null;
 // Návrat z odkazu v ověřovacím e-mailu (?overeno=1) se uklidí dřív, než ho
 // uvidí klient: po ověření se člověk přihlašuje heslem (viz overeniEmailu.ts).
 zachytNavratZOvereni();
+// Chyba z návratu OAuth (Google, Apple: zrušeno, účet už propojený…) se
+// z adresy uklidí taky a ukáže se na přihlašovací obrazovce (chybaOAuth.ts).
+zachytChybuOAuthWeb();
 
 if (supabaseUrl && supabaseAnonKey) {
   supabase = createClient(supabaseUrl, supabaseAnonKey, {
@@ -243,7 +247,7 @@ if (supabaseUrl && supabaseAnonKey) {
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true,
-      // Přihlášení přes Apple (OAuth) vrací do aplikace jednorázový kód
+      // Přihlášení přes Google a Apple (OAuth) vrací do aplikace jednorázový kód
       // (?code=…), ne tokeny v adrese – tokeny tak nezůstanou v historii
       // prohlížeče ani v Referer. Heslo a obnova hesla (edge funkce) se nemění.
       flowType: "pkce",

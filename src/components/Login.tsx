@@ -9,6 +9,9 @@ import { navratZOvereni, zapomenNavratZOvereni, adresaPoOvereni } from "../lib/o
 import { ThemeLogo } from "./ThemeLogo";
 import { OvereniKodem } from "./OvereniKodem";
 import { PrihlaseniApple } from "./PrihlaseniApple";
+import { PrihlaseniGoogle } from "./PrihlaseniGoogle";
+import { poskytovatelZapnuty } from "../lib/prihlaseniOAuth";
+import { poslouchejChybyOAuth, vezmiChybuOAuth } from "../lib/chybaOAuth";
 import { textChybyFunkce } from "../lib/edgeFunctionError";
 import { nactiInfoPozvanky, nazevRolePozvanky, datumKratce, type InfoPozvanky } from "../lib/pozvanky";
 import { B, OBAL, KARTA } from "./vstupniVzhled";
@@ -41,7 +44,8 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
   const [resetCode, setResetCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [newPasswordConfirm, setNewPasswordConfirm] = useState("");
-  const [error, setError] = useState(() => (navratOvereni?.stav === "chyba" ? navratOvereni.zprava : ""));
+  // Chyba z návratu přes Google / Apple (zrušeno, účet už propojený…) – lib/chybaOAuth.
+  const [error, setError] = useState(() => (navratOvereni?.stav === "chyba" ? navratOvereni.zprava : vezmiChybuOAuth() ?? ""));
   /*
    * Hlášky typu „účet je založený, potvrďte e-mail“ nejsou chyba a nesmí se
    * vypisovat červeně s vykřičníkem – nový zákazník to čte jako „nepovedlo se“
@@ -64,6 +68,28 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
   /** Režim (registrace / přihlášení) podle pozvánky se nastaví jen jednou – pak rozhoduje uživatel. */
   const rezimZPozvanky = useRef(false);
   const [rememberMe, setRememberMe] = useState(true);
+  /** Google zapnutý v Supabase – podle toho má Apple pod ním vlastní čáru „nebo“, nebo ne. */
+  const [googleZapnuty, setGoogleZapnuty] = useState(false);
+
+  useEffect(() => {
+    let zruseno = false;
+    void poskytovatelZapnuty("google").then((z) => { if (!zruseno) setGoogleZapnuty(z); });
+    // V aplikaci přijde návrat z prohlížeče (jobi://prihlaseni) až při otevřené obrazovce.
+    const konec = poslouchejChybyOAuth((text) => { setInfo(""); setError(text); });
+    return () => { zruseno = true; konec(); };
+  }, []);
+
+  /**
+   * Před odchodem na Google: rozepsaný kód pozvánky se uloží (přežije
+   * přesměrování, App ho po přihlášení přijme a server ověří, že pozvánka
+   * patří e-mailu účtu) a platí volba „Zapamatovat přihlášení“.
+   */
+  const predOdchodemNaGoogle = () => {
+    const kod = inviteToken.trim();
+    if (kod) setPendingInviteToken(kod);
+    setRememberSession(rememberMe);
+    setError("");
+  };
 
   // Check for pending invite token
   useEffect(() => {
@@ -274,7 +300,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
     }
   }, [isSignUp]);
 
-  // Heslo (nebo Apple) prošlo, účet má dvoufázové ověření: druhý krok.
+  // Heslo (nebo Google / Apple) prošlo, účet má dvoufázové ověření: druhý krok.
   if (cekaNaKod) return <OvereniKodem email={cekaNaKod.email} />;
 
   return (
@@ -1144,7 +1170,8 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
             </button>
           )}
 
-          {!isSignUp && <PrihlaseniApple onChyba={setError} />}
+          {!isSignUp && <PrihlaseniGoogle onChyba={setError} predOdchodem={predOdchodemNaGoogle} />}
+          {!isSignUp && <PrihlaseniApple onChyba={setError} oddelovac={!googleZapnuty} />}
 
           {/* Show Sign Up button only in signup mode */}
           {isSignUp && (
@@ -1185,6 +1212,8 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
               {isLoading ? "Registrace..." : "Registrovat se"}
             </button>
           )}
+
+          {isSignUp && <PrihlaseniGoogle onChyba={setError} predOdchodem={predOdchodemNaGoogle} />}
         </form>
 
         <div style={{ marginTop: 28, textAlign: "center", paddingTop: 24, borderTop: "1px solid #e2e8f0" }}>

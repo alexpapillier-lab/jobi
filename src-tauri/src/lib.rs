@@ -216,6 +216,17 @@ fn spawn_jobidocs_context_pusher(app: &tauri::AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Single-instance musí být první plugin: druhé spuštění (odkaz
+        // jobi://prihlaseni z prohlížeče na Windows/Linuxu) jen předá adresu
+        // běžící aplikaci a skončí. Plugin deep-link ji pak doručí do webview.
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            use tauri::Manager;
+            if let Some(okno) = app.get_webview_window("main") {
+                let _ = okno.show();
+                let _ = okno.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_http::init())
@@ -225,6 +236,13 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .manage(JobiDocsContext(std::sync::Mutex::new(None)))
         .setup(|app| {
+            // macOS bere schéma z Info.plist (bundle). Windows/Linux ho
+            // zapisují instalátory; při `tauri dev` ho zaregistrujeme tady.
+            #[cfg(any(windows, target_os = "linux"))]
+            {
+                use tauri_plugin_deep_link::DeepLinkExt;
+                let _ = app.deep_link().register_all();
+            }
             spawn_jobidocs_context_pusher(app.handle());
             Ok(())
         })
