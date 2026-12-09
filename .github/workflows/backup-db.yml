@@ -7,7 +7,8 @@ name: Záloha databáze
 # potřebovat.
 #
 # Kam a jak (podrobně scripts/zaloha-db-r2.sh):
-#   * R2 bucket jobi-zaloha-storage, prefix db/ (vedle zrcadla souborů),
+#   * R2 bucket z proměnné R2_BUCKET (výchozí jobi-zaloha-storage, jurisdikce
+#     R2_JURISDICTION), prefix db/ (vedle zrcadla souborů),
 #     db/denni/ 30 dní, db/mesicni/ první záloha měsíce, 12 měsíců,
 #   * šifrování age veřejným klíčem z .github/zaloha-db-prijemci.txt;
 #     soukromý klíč má jen majitel offline, CI zálohu rozšifrovat neumí.
@@ -27,7 +28,7 @@ name: Záloha databáze
 #   SUPABASE_DB_URL     connection string i s heslem (session pooler, port 5432)
 #   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
 #                       sdílené s backup-storage.yml (token Object Read & Write
-#                       na bucket jobi-zaloha-storage)
+#                       na bucket záloh)
 #   BACKUP_PASSPHRASE   jen dokud v .github/zaloha-db-prijemci.txt není klíč age
 # Bez nich se běh rovnou ukončí s vysvětlením.
 
@@ -49,7 +50,11 @@ env:
   RCLONE_VERZE: v1.75.1
   # SHA-256 z https://downloads.rclone.org/v1.75.1/SHA256SUMS (linux-amd64.zip).
   RCLONE_SHA256: 982b5aa772841168f8e380f139e9e787b2a105403e32b94da8676a0e1c0a13ab
-  R2_BUCKET: jobi-zaloha-storage
+  # Kam se zálohuje: repo proměnné (Settings → Secrets and variables → Actions →
+  # Variables). Přepnutí na jiný bucket nebo jurisdikci = změna proměnných,
+  # ne kódu. Bez nich původní bucket bez jurisdikce.
+  R2_BUCKET: ${{ vars.R2_BUCKET || 'jobi-zaloha-storage' }}
+  R2_JURISDICTION: ${{ vars.R2_JURISDICTION || '' }}
   PRIJEMCI: .github/zaloha-db-prijemci.txt
 
 jobs:

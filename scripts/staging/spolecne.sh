@@ -27,7 +27,8 @@ nacti_env_staging() {
   [ -f "$soubor" ] || return 0
   local promenne=(STAGING_REF STAGING_DB_URL STAGING_TEST_PASSWORD STAGING_PONECHAT_EMAILY
                   STAGING_CRON BACKUP_PASSPHRASE SUPABASE_ACCESS_TOKEN JOBI_GH_REPO
-                  R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY ZALOHA_AGE_IDENTITA)
+                  R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET R2_JURISDICTION
+                  ZALOHA_AGE_IDENTITA)
   local p ulozene=()
   for p in "${promenne[@]}"; do
     if [ -n "${!p+x}" ]; then ulozene+=("$p=${!p}"); fi

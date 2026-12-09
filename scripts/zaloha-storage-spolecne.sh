@@ -36,19 +36,42 @@ izoluj_rclone() {
   : > "$RCLONE_CONFIG"
 }
 
-# Cloudflare R2 jako remote „r2".
-#   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
-nastav_r2() {
-  export RCLONE_CONFIG_R2_TYPE=s3
-  export RCLONE_CONFIG_R2_PROVIDER=Cloudflare
-  export RCLONE_CONFIG_R2_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID"
-  export RCLONE_CONFIG_R2_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY"
-  export RCLONE_CONFIG_R2_ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
-  export RCLONE_CONFIG_R2_REGION=auto
-  export RCLONE_CONFIG_R2_ACL=private
+# Adresa S3 rozhraní R2 pro účet a jurisdikci.
+# Bucket s jurisdikcí (eu) je dostupný JEN přes vlastní endpoint
+# <účet>.eu.r2.cloudflarestorage.com; přes obecný ho R2 nenajde a naopak.
+#   $1 account ID, $2 jurisdikce: prázdná nebo default | eu | fedramp
+r2_endpoint() {
+  local ucet="$1" jurisdikce="${2:-}"
+  case "$jurisdikce" in
+    ''|default) printf 'https://%s.r2.cloudflarestorage.com' "$ucet" ;;
+    eu|fedramp) printf 'https://%s.%s.r2.cloudflarestorage.com' "$ucet" "$jurisdikce" ;;
+    *) chyba "Neznámá jurisdikce R2 '$jurisdikce' (prázdná | default | eu | fedramp)."; return 1 ;;
+  esac
+}
+
+# Cloudflare R2 jako remote s daným jménem.
+#   $1 jméno remotu velkými písmeny (R2, ZDROJ, CIL), $2 account ID,
+#   $3 klíč, $4 tajemství, $5 jurisdikce (viz r2_endpoint)
+nastav_r2_remote() {
+  local jmeno="$1" endpoint
+  endpoint="$(r2_endpoint "$2" "${5:-}")" || exit 1
+  export "RCLONE_CONFIG_${jmeno}_TYPE=s3"
+  export "RCLONE_CONFIG_${jmeno}_PROVIDER=Cloudflare"
+  export "RCLONE_CONFIG_${jmeno}_ACCESS_KEY_ID=$3"
+  export "RCLONE_CONFIG_${jmeno}_SECRET_ACCESS_KEY=$4"
+  export "RCLONE_CONFIG_${jmeno}_ENDPOINT=$endpoint"
+  export "RCLONE_CONFIG_${jmeno}_REGION=auto"
+  export "RCLONE_CONFIG_${jmeno}_ACL=private"
   # Token R2 omezený na jeden bucket nesmí buckety vypisovat ani zakládat;
   # bez tohohle by rclone před prvním nahráním zkoušel bucket vytvořit.
-  export RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true
+  export "RCLONE_CONFIG_${jmeno}_NO_CHECK_BUCKET=true"
+}
+
+# Cloudflare R2 jako remote „r2".
+#   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY,
+#   R2_JURISDICTION (volitelně; eu = bucket s jurisdikcí EU)
+nastav_r2() {
+  nastav_r2_remote R2 "$R2_ACCOUNT_ID" "$R2_ACCESS_KEY_ID" "$R2_SECRET_ACCESS_KEY" "${R2_JURISDICTION:-}"
 }
 
 # Adresa S3 rozhraní Supabase Storage z adresy projektu
