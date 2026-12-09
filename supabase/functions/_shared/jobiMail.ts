@@ -157,29 +157,30 @@ export function mailPozvanky(p: PozvankaDoMailu): { predmet: string; text: strin
     ...udaje.map((u) => `${u.popisek}: ${u.hodnota}`),
     "",
     navod,
+    "",
     `${tlacitko}: ${odkaz}`,
     "",
     "V aplikaci pro počítač můžete místo odkazu zadat kód z pozvánky v Nastavení → Můj profil:",
     p.kod,
     "",
-    `Pozvánka platí do ${platiDo} a jen pro tuto e-mailovou adresu. Pokud nikoho z ${nazev} neznáte, e-mail ignorujte – nic se nestane.`,
+    `Pozvánka platí do ${platiDo} a jen pro tuto e-mailovou adresu. Pokud pozvánku nečekáte, e-mail ignorujte – nic se nestane.`,
   ].join("\n");
   return {
     predmet,
     text,
     html: jobiMailHtml({
       nadpis: p.znovu ? `Pozvánka do servisu ${nazev} stále čeká` : `Pozvánka do servisu ${nazev}`,
-      uvod: [uvodHtml, escapeHtml(popisRole(p.role))],
+      uvod: [uvodHtml, escapeHtml(popisRole(p.role)), escapeHtml(navod)],
       udaje,
       tlacitko: { text: tlacitko, url: odkaz },
       kod: {
-        predKodem: escapeHtml(navod) + " V aplikaci pro počítač můžete místo odkazu zadat kód v <strong style=\"color:#101820\">Nastavení → Můj profil</strong>:",
+        predKodem: "V aplikaci pro počítač můžete místo odkazu zadat kód v <strong style=\"color:#101820\">Nastavení → Můj profil</strong>:",
         popisek: "Kód z pozvánky",
         hodnota: p.kod,
       },
       poznamky: [
         `Pozvánka platí do ${escapeHtml(platiDo)} a jen pro tuto e-mailovou adresu.`,
-        `Pokud nikoho z ${escapeHtml(nazev)} neznáte, e-mail ignorujte – nic se nestane.`,
+        "Pokud pozvánku nečekáte, e-mail ignorujte – nic se nestane.",
       ],
     }),
   };

@@ -789,7 +789,9 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                     {prefillError && (
                       <div style={{ marginTop: 6, fontSize: 12, color: "#dc2626" }}>{prefillError}</div>
                     )}
-                    {pozvankaServis !== null && (
+                    {/* Načtenou pozvánku ukazuje karta nad formulářem; tohle je
+                        záloha pro případ, že by karta neměla co ukázat. */}
+                    {pozvankaServis !== null && !pozvankaInfo && (
                       <div
                         data-pozvanka-nactena
                         style={{

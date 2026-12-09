@@ -27,7 +27,7 @@ describe("stavPozvanky", () => {
     const s = stavPozvanky({ ...zaklad, expires_at: za(-2) }, TED);
     expect(s.vyprsela).toBe(true);
     expect(s.stitek).toBe("Vypršela");
-    expect(s.popis).toContain("Pošlete ji znovu");
+    expect(s.popis).toContain("pošlete ji znovu");
   });
 
   it("neodeslaný e-mail má přednost před „čeká“", () => {

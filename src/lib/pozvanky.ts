@@ -80,7 +80,7 @@ export function stavPozvanky(p: Pozvanka, ted: Date = new Date()): StavPozvanky 
     return {
       stitek: "Vypršela",
       barva: CERVENA,
-      popis: `Platnost skončila ${datumKratce(p.expires_at!, ted)}. Pošlete ji znovu, nebo ji zrušte.`,
+      popis: `Platnost skončila ${datumKratce(p.expires_at!, ted)} – pošlete ji znovu, nebo ji zrušte.`,
       vyprsela: true,
       emailNeodesel,
     };
