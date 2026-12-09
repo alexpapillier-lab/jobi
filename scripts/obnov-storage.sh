@@ -27,6 +27,7 @@
 # Proměnné prostředí (záměrně jiné názvy než u zálohy, ať se obnova
 # nepustí omylem proti produkci jen proto, že v shellu zůstaly její klíče):
 #   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET (výchozí jobi-zaloha-storage)
+#   R2_JURISDICTION                         eu, je-li záloha v bucketu s jurisdikcí EU
 #   CIL_S3_ACCESS_KEY, CIL_S3_SECRET_KEY    S3 klíče CÍLOVÉHO projektu
 #                                           (Dashboard → Storage → S3 access keys)
 #   CIL_S3_ENDPOINT                         nebo CIL_SUPABASE_URL, ze které se odvodí

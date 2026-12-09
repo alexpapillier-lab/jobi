@@ -35,6 +35,7 @@
 # Proměnné prostředí:
 #   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY   vždy
 #   R2_BUCKET               výchozí jobi-zaloha-storage
+#   R2_JURISDICTION         eu pro bucket s jurisdikcí EU (jiný endpoint)
 #   ZALOHA_DB_PREFIX        výchozí db
 #   ZALOHA_DENNICH          kolik dní denních záloh držet, výchozí 30
 #   ZALOHA_MESICNICH        kolik měsíčních záloh držet, výchozí 12
@@ -135,7 +136,7 @@ nahraj() {
   pripoj_r2
   velikost="$(wc -c < "$soubor" | tr -d ' ')"
 
-  echo "Nahrávám $nazev ($velikost B) do $DENNI/"
+  echo "Nahrávám $nazev ($velikost B) do $DENNI/ (jurisdikce ${R2_JURISDICTION:-default})"
   # rclone po nahrání porovná MD5 se serverem; nesedí-li, skončí chybou.
   rclone copyto "$soubor" "$DENNI/$nazev" "${RCLONE_SPOLECNE[@]}"
   velikost_r2="$(rclone lsf --format s "$DENNI/$nazev" "${RCLONE_SPOLECNE[@]}" | tr -d ' ')"
