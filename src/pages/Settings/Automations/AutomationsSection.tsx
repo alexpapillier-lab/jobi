@@ -8,18 +8,22 @@ import { reportError } from "../../../lib/reportError";
 import { supabase } from "../../../lib/supabaseClient";
 import { useStatuses } from "../../../state/StatusesStore";
 import { useIsNarrow } from "../../../hooks/useIsNarrow";
-import { ACTION_LABELS, describeRule, findReviewRule, isReviewRule, type AutomationRule } from "../../../lib/automations";
+import { ACTION_LABELS, describeRule, findReviewRule, isQuickReplyRule, isReviewRule, type AutomationRule } from "../../../lib/automations";
 import { RuleEditor } from "./RuleEditor";
 import { ReviewRequestCard } from "./ReviewRequestCard";
 import { RunsCard } from "./RunsCard";
 import {
   PRESETS,
+  QUICK_REPLY_PRESETS,
   draftToRulePayload,
   emptyDraft,
+  emptyQuickReplyDraft,
+  quickReplyPresetDraft,
   fetchRules,
   presetDraft,
   ruleToDraft,
   type PresetId,
+  type QuickReplyPresetId,
   type RuleDraft,
 } from "./helpers";
 
@@ -84,8 +88,9 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
     return () => document.removeEventListener("mousedown", onDown);
   }, [menuFor]);
 
-  // Žádost o recenzi má vlastní kartu; obecný seznam a editor ji neukazují.
-  const sorted = useMemo(() => rules.filter((r) => !isReviewRule(r)).sort((a, b) => a.sort_order - b.sort_order), [rules]);
+  // Žádost o recenzi a rychlé odpovědi mají vlastní karty; obecný seznam je neukazuje.
+  const sorted = useMemo(() => rules.filter((r) => !isReviewRule(r) && !isQuickReplyRule(r)).sort((a, b) => a.sort_order - b.sort_order), [rules]);
+  const quickReplies = useMemo(() => rules.filter(isQuickReplyRule).sort((a, b) => a.sort_order - b.sort_order), [rules]);
   const reviewRule = useMemo(() => findReviewRule(rules), [rules]);
   const nextSortOrder = rules.length ? Math.max(...rules.map((r) => r.sort_order)) + 1 : 0;
   const onReviewSaved = useCallback((saved: AutomationRule) => {
@@ -97,6 +102,8 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
 
   const openNew = () => setEditing(emptyDraft(firstStatusKey));
   const openPreset = (id: PresetId) => setEditing(presetDraft(id, statuses));
+  const openNewQuickReply = () => setEditing(emptyQuickReplyDraft(firstStatusKey));
+  const openQuickReplyPreset = (id: QuickReplyPresetId) => setEditing(quickReplyPresetDraft(id, firstStatusKey));
   const openEdit = (rule: AutomationRule) => { setMenuFor(null); setEditing(ruleToDraft(rule, firstStatusKey)); };
 
   const save = async (draft: RuleDraft) => {
@@ -113,7 +120,7 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
           .single();
         if (error) throw error;
         setRules((prev) => prev.map((r) => (r.id === draft.id ? (data as AutomationRule) : r)));
-        showToast("Pravidlo uloženo", "success");
+        showToast(draft.triggerType === "manual" ? "Rychlá odpověď uložena" : "Pravidlo uloženo", "success");
       } else {
         const sort_order = rules.length ? Math.max(...rules.map((r) => r.sort_order)) + 1 : 0;
         const { data, error } = await table
@@ -122,7 +129,7 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
           .single();
         if (error) throw error;
         setRules((prev) => [...prev, data as AutomationRule]);
-        showToast("Pravidlo vytvořeno", "success");
+        showToast(draft.triggerType === "manual" ? "Rychlá odpověď přidána" : "Pravidlo vytvořeno", "success");
       }
       setEditing(null);
     } catch (e) {
@@ -167,21 +174,22 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
     if (error) throw error;
     setRules((prev) => prev.filter((r) => r.id !== rule.id));
     setDeleteFor(null);
-    showToast("Pravidlo smazáno", "success");
+    showToast(isQuickReplyRule(rule) ? "Rychlá odpověď smazána" : "Pravidlo smazáno", "success");
   };
 
-  const move = async (index: number, dir: -1 | 1) => {
+  const move = async (index: number, dir: -1 | 1, list: AutomationRule[] = sorted) => {
     const table = rulesTable();
     const other = index + dir;
-    if (!table || other < 0 || other >= sorted.length) return;
-    const a = sorted[index];
-    const b = sorted[other];
+    if (!table || other < 0 || other >= list.length) return;
+    const a = list[index];
+    const b = list[other];
     // Když mají shodné sort_order (např. po ručním vložení), přečíslovat celé pořadí.
-    const next = [...sorted];
+    const next = [...list];
     next[index] = b; next[other] = a;
     const renumbered = next.map((r, i) => ({ ...r, sort_order: i }));
-    // Pravidlo žádosti o recenzi v `sorted` není – nesmí ze stavu zmizet.
-    setRules([...renumbered, ...rules.filter(isReviewRule)]);
+    // Pravidla mimo přeskládaný seznam (recenze, rychlé odpovědi / ostatní) nesmí ze stavu zmizet.
+    const ids = new Set(list.map((r) => r.id));
+    setRules([...renumbered, ...rules.filter((r) => !ids.has(r.id))]);
     const changed = renumbered.filter((r) => rules.find((x) => x.id === r.id)?.sort_order !== r.sort_order);
     const results = await Promise.all(changed.map((r) => table.update({ sort_order: r.sort_order }).eq("id", r.id)));
     const err = results.find((r: { error: unknown }) => r.error)?.error;
@@ -291,6 +299,72 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
       </Card>
 
       {!unavailable && !loading && (
+        <Card data-tour="settings-automations-rychle-odpovedi">
+          <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "var(--space-3)", flexWrap: "wrap" }}>
+            <div style={{ minWidth: 0 }}>
+              <SectionHeading icon={<BoltIcon size={18} />}>Rychlé odpovědi v SMS chatu</SectionHeading>
+              <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginTop: -6, marginBottom: "var(--space-3)" }}>
+                Hotové texty, které v SMS chatu vložíte tlačítkem Rychlé odpovědi. Jobi doplní číslo zakázky, zařízení, cenu, stav, název a adresu servisu. Nic se neodešle samo – text jen předvyplní pole zprávy. V nabídce jsou i texty automatických SMS z pravidel výše.
+              </div>
+            </div>
+            <Button variant="primary" size="sm" icon={<PlusIcon size={14} />} data-tour="settings-automations-nova-odpoved" onClick={openNewQuickReply}>Nová rychlá odpověď</Button>
+          </div>
+          {quickReplies.length === 0 ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+              <div style={{ fontSize: "var(--text-base)", color: "var(--text)" }}>Zatím nemáte žádnou rychlou odpověď. Začněte jednou z šablon – text si pak upravíte.</div>
+              <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : "repeat(3, minmax(0, 1fr))", gap: "var(--space-3)" }}>
+                {QUICK_REPLY_PRESETS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => openQuickReplyPreset(p.id)}
+                    style={{ textAlign: "left", padding: "var(--space-3) var(--space-4)", borderRadius: "var(--radius-sm)", border: "1px solid var(--border)", background: "var(--panel-2)", color: "var(--text)", cursor: "pointer", fontFamily: "inherit", display: "flex", flexDirection: "column", gap: 4 }}
+                  >
+                    <span style={{ fontWeight: 800, fontSize: "var(--text-base)" }}>{p.title}</span>
+                    <span style={{ fontSize: "var(--text-sm)", color: "var(--muted)" }}>{p.text}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column" }}>
+              {quickReplies.map((rule, i) => (
+                <div
+                  key={rule.id}
+                  style={{ display: "flex", alignItems: narrow ? "stretch" : "center", flexDirection: narrow ? "column" : "row", gap: "var(--space-3)", padding: "var(--space-3) 0", borderTop: i === 0 ? "none" : "1px solid var(--border)", opacity: rule.active ? 1 : 0.65 }}
+                >
+                  <div style={{ display: "flex", flexDirection: "column", gap: 2, flexShrink: 0 }}>
+                    <Button size="sm" variant="ghost" iconOnly aria-label="Posunout výš" icon={<ArrowIcon dir="up" />} disabled={i === 0} onClick={() => void move(i, -1, quickReplies)} />
+                    <Button size="sm" variant="ghost" iconOnly aria-label="Posunout níž" icon={<ArrowIcon dir="down" />} disabled={i === quickReplies.length - 1} onClick={() => void move(i, 1, quickReplies)} />
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
+                    <div style={{ fontSize: "var(--text-base)", color: "var(--text)", fontWeight: 600 }}>{rule.name}</div>
+                    <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", wordBreak: "break-word" }}>{rule.action.type === "sms" ? rule.action.template : ""}</div>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexShrink: 0, flexWrap: "wrap" }}>
+                    <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--text-sm)", color: "var(--muted)", cursor: "pointer" }}>
+                      <input type="checkbox" checked={rule.active} onChange={() => void toggleActive(rule)} style={{ width: 18, height: 18, accentColor: "var(--accent)" }} />
+                      V nabídce
+                    </label>
+                    <Button size="sm" icon={<EditIcon size={14} />} onClick={() => openEdit(rule)}>Upravit</Button>
+                    <div style={{ position: "relative" }} ref={menuFor === rule.id ? menuRef : undefined}>
+                      <Button size="sm" variant="ghost" iconOnly aria-label="Další akce" aria-expanded={menuFor === rule.id} icon={<MoreIcon size={16} />} onClick={() => setMenuFor((m) => (m === rule.id ? null : rule.id))} />
+                      {menuFor === rule.id && (
+                        <div style={{ position: "absolute", right: 0, top: "calc(100% + 4px)", minWidth: 160, background: "var(--panel)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", boxShadow: "var(--shadow)", zIndex: 50, overflow: "hidden" }}>
+                          <MenuItem onClick={() => void duplicate(rule)}>Duplikovat</MenuItem>
+                          <MenuItem variant="danger" onClick={() => { setMenuFor(null); setDeleteFor(rule); }}>Smazat</MenuItem>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
+
+      {!unavailable && !loading && (
         <ReviewRequestCard serviceId={activeServiceId} rule={reviewRule} statuses={statuses} nextSortOrder={nextSortOrder} onSaved={onReviewSaved} />
       )}
 
@@ -302,8 +376,8 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
 
       <ConfirmDialog
         open={!!deleteFor}
-        title="Smazat pravidlo?"
-        message={deleteFor ? `„${deleteFor.name}“ se smaže. Historie spuštění zůstane.` : ""}
+        title={deleteFor && isQuickReplyRule(deleteFor) ? "Smazat rychlou odpověď?" : "Smazat pravidlo?"}
+        message={deleteFor ? (isQuickReplyRule(deleteFor) ? `„${deleteFor.name}“ zmizí z nabídky v SMS chatu.` : `„${deleteFor.name}“ se smaže. Historie spuštění zůstane.`) : ""}
         confirmLabel="Smazat"
         variant="danger"
         onConfirm={() => (deleteFor ? remove(deleteFor) : undefined)}

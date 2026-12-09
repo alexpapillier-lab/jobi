@@ -3,13 +3,17 @@
  *
  * - `useStatusActionsMap` – nápověda do nabídky stavů („co se stane, když
  *   zakázku přepnu“): tisk podle nastavení dokumentů + aktivní pravidla
- *   `automation_rules` se spouštěčem status_change. Když pravidla nejsou
- *   (tabulka ještě neexistuje / prázdná), sáhne se na starou `sms_automations`.
+ *   `automation_rules` se spouštěčem status_change.
  * - `runStatusChangeAutomations` – po úspěšné změně stavu zavolá edge funkci
- *   `automations-run`; když ještě není nasazená (HTTP 404), pošle SMS postaru
- *   klientsky (`legacySmsAutomation`), aby nic neregredovalo před deployem.
- * - `runTicketCreatedAutomations` – totéž po založení zakázky (bez fallbacku,
- *   starý kód nic při založení neposílal).
+ *   `automations-run`.
+ * - `runTicketCreatedAutomations` – totéž po založení zakázky.
+ *
+ * Stará tabulka `sms_automations` se už nečte (12/2026). Její řádky převedla
+ * migrace 20260904150000 do `automation_rules`. Záložní cesta přes ni dělala
+ * dvě chyby: nabídka stavů hlásila „Odešle se SMS“ i po smazání všech
+ * pravidel v Automatizacích, a když edge funkce vrátila 404, aplikace poslala
+ * SMS přímo z klienta podle starých šablon – i servisu, který si pravidlo
+ * vypnul nebo smazal, a bez kontroly pozastaveného předplatného.
  *
  * Nikdy nesmí shodit UI: chyby jdou do `reportSilent`, jediný toast pro
  * uživatele je tlumené „Automatizace se nespustila“ a jen když pro daný stav
@@ -18,12 +22,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ACTION_LABELS, loadRules, runAutomations, type ActionType, type AutomationRule } from "../../../lib/automations";
 import { loadDocumentsConfigRawFromDB } from "../../../lib/documentSettings";
-import { castkaBezMeny } from "../../../lib/invoiceMath";
-import { supabase, supabaseUrl, supabaseFetch } from "../../../lib/supabaseClient";
 import { reportSilent } from "../../../lib/reportError";
-import { normalizePhone } from "../../../lib/phone";
 import { showToast } from "../../../components/Toast";
-import { novyKlicPozadavku } from "../../../lib/idempotence";
 
 /** Interval pravidelného obnovení nápovědy stavů (5 minut). */
 const REFRESH_MS = 5 * 60 * 1000;
@@ -51,7 +51,7 @@ export type StatusActionsState = {
   statusActionsMap: Record<string, string[]>;
   /** Aktivní pravidla status_change podle klíče stavu (pro rozhodnutí o toastu). */
   rulesByStatus: Record<string, AutomationRule[]>;
-  /** Existuje pro stav nějaká automatizace (pravidlo nebo stará SMS)? */
+  /** Existuje pro stav nějaká automatizace? */
   hasRulesFor: (statusKey: string) => boolean;
   /** Ruční obnovení (např. po uložení pravidel v Nastavení). */
   refresh: () => void;
@@ -68,7 +68,7 @@ export function useStatusActionsMap(
 ): StatusActionsState {
   const [statusActionsMap, setStatusActionsMap] = useState<Record<string, string[]>>({});
   const [rulesByStatus, setRulesByStatus] = useState<Record<string, AutomationRule[]>>({});
-  /** Klíče stavů, které mají alespoň jednu automatizaci (pravidlo nebo starou SMS). */
+  /** Klíče stavů, které mají alespoň jednu automatizaci. */
   const keysWithRulesRef = useRef<Set<string>>(new Set());
   const [tick, setTick] = useState(0);
   const statusLabelRef = useRef(statusLabel);
@@ -107,12 +107,10 @@ export function useStatusActionsMap(
       }
 
       // 2) Pravidla stavebnice (loadRules při chybě/neexistující tabulce vrací []).
-      let ruleCount = 0;
       try {
         const all = await loadRules(activeServiceId);
         for (const r of all) {
           if (!r.active || r.trigger?.type !== "status_change" || !r.trigger.status_key) continue;
-          ruleCount += 1;
           const key = r.trigger.status_key;
           (rules[key] ||= []).push(r);
           keysWithRules.add(key);
@@ -120,25 +118,6 @@ export function useStatusActionsMap(
         }
       } catch (error) {
         reportSilent({ code: "automations.rules_load_failed", error, source: "Orders.useStatusActionsMap", serviceId: activeServiceId });
-      }
-
-      // 3) Fallback: stará tabulka sms_automations, dokud nejsou pravidla.
-      if (ruleCount === 0) {
-        try {
-          if (supabase) {
-            const { data } = await (supabase.from("sms_automations") as any)
-              .select("trigger_status_key, active")
-              .eq("service_id", activeServiceId);
-            for (const row of (data ?? []) as Array<{ trigger_status_key: string | null; active: boolean | null }>) {
-              if (row.active !== false && row.trigger_status_key) {
-                keysWithRules.add(row.trigger_status_key);
-                add(row.trigger_status_key, STATUS_HINT_LABELS.sms);
-              }
-            }
-          }
-        } catch {
-          // tabulka nemusí existovat / chybí oprávnění – nabídka jen nic neukáže
-        }
       }
 
       if (cancelled) return;
@@ -163,102 +142,20 @@ export function useStatusActionsMap(
   return { statusActionsMap, rulesByStatus, hasRulesFor, refresh };
 }
 
-/** Pole zakázky potřebná pro dosazení do starých SMS šablon. */
-export type LegacySmsTicket = {
-  code?: string | null;
-  customerName?: string | null;
-  customerPhone?: string | null;
-  deviceLabel?: string | null;
-  issueShort?: string | null;
-  portalToken?: string | null;
-};
-
-export type LegacySmsInput = {
-  serviceId: string;
-  ticketId: string;
-  statusKey: string;
-  statusLabel: string;
-  ticket: LegacySmsTicket;
-  totalPrice: number;
-  /** Vrátí URL portálu (založí token, když chybí). Volá se jen když ho některá šablona používá. */
-  resolvePortalUrl: () => Promise<string>;
-};
-
-/**
- * Původní klientské odesílání SMS podle `sms_automations` (před nasazením
- * edge funkce `automations-run`). Chování zachováno včetně červeného toastu,
- * když se SMS nepodaří odeslat.
- */
-export async function legacySmsAutomation(input: LegacySmsInput): Promise<void> {
-  const { serviceId, ticketId, statusKey, ticket } = input;
-  if (!supabase || !ticket.customerPhone?.trim()) return;
-  const { data: automations } = await (supabase.from("sms_automations") as any)
-    .select("id, message_template")
-    .eq("service_id", serviceId)
-    .eq("trigger_status_key", statusKey)
-    .eq("active", true);
-  const rows = (automations ?? []) as Array<{ id: string; message_template: string | null }>;
-  if (rows.length === 0) return;
-
-  // {{portal_url}} – token se zakládá jen když ho některá šablona používá; bez portálu na serveru zůstane prázdný.
-  let portalUrlVar = "";
-  if (rows.some((a) => (a.message_template || "").includes("{{portal_url}}"))) {
-    try {
-      portalUrlVar = await input.resolvePortalUrl();
-    } catch (error) {
-      reportSilent({ code: "portal.automation_token_failed", error, source: "Orders.setTicketStatus", serviceId, context: { ticketId } });
-    }
-  }
-  const vars: Record<string, string> = {
-    code: ticket.code ?? "",
-    customer_name: ticket.customerName ?? "",
-    device_label: ticket.deviceLabel ?? "",
-    // Stejný formát jako na serveru (_shared/penize.ts), jinak náhled SMS
-    // v aplikaci ukazuje „1234.5“ a odeslaná zpráva „1 234,50“.
-    total_price: castkaBezMeny(input.totalPrice),
-    status: input.statusLabel,
-    notes: ticket.issueShort ?? "",
-    portal_url: portalUrlVar,
-  };
-  const phoneNorm = normalizePhone(ticket.customerPhone);
-  if (!phoneNorm) return;
-  const { data: sessionData } = await supabase.auth.getSession();
-  const token = sessionData?.session?.access_token;
-  if (!token) return;
-  for (const a of rows) {
-    const body = (a.message_template || "").replace(/\{\{(\w+)\}\}/g, (_: string, k: string) => vars[k] ?? "");
-    if (!body.trim()) continue;
-    supabaseFetch(`${supabaseUrl}/functions/v1/sms-send`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ service_id: serviceId, to: phoneNorm, body, ticket_id: ticketId, idempotency_key: novyKlicPozadavku() }),
-    }).then(async (res) => {
-      const raw = await res.text();
-      let data: { error?: string } = {};
-      try { if (raw) data = JSON.parse(raw); } catch { /* prázdná odpověď */ }
-      if (!res.ok || data.error) showToast(data.error ?? "SMS automatizace se nepodařila odeslat", "error");
-    }).catch(() => showToast("SMS automatizace se nepodařila odeslat", "error"));
-  }
-}
-
 /** Edge funkce ještě není nasazená (nebo route neexistuje). */
 function isNotDeployed(error: string | undefined): boolean {
   return typeof error === "string" && error.startsWith("HTTP 404");
 }
 
 /**
- * Po úspěšné změně stavu: spustí pravidla na serveru; při HTTP 404 (funkce
- * nenasazená) pošle SMS postaru. Jiná chyba → `reportSilent` a jeden tlumený
- * toast, ale jen když pro stav nějaké automatizace existují.
+ * Po úspěšné změně stavu: spustí pravidla na serveru. Chyba → `reportSilent`
+ * a jeden tlumený toast, ale jen když pro stav nějaké automatizace existují.
+ * Z klienta se nikdy nic neposílá.
  */
-export async function runStatusChangeAutomations(input: LegacySmsInput & { hasRules: boolean }): Promise<void> {
+export async function runStatusChangeAutomations(input: { serviceId: string; ticketId: string; statusKey: string; hasRules: boolean }): Promise<void> {
   try {
     const res = await runAutomations({ serviceId: input.serviceId, ticketId: input.ticketId, event: "status_change", statusKey: input.statusKey });
     if (res.ok) return;
-    if (isNotDeployed(res.error)) {
-      await legacySmsAutomation(input);
-      return;
-    }
     const message = res.error || "Neznámá chyba";
     reportSilent({ code: "automations.status_change_failed", error: new Error(message), source: "Orders.setTicketStatus", serviceId: input.serviceId, context: { ticketId: input.ticketId, statusKey: input.statusKey } });
     if (input.hasRules) showToast(`Automatizace se nespustila: ${message}`, "info");
