@@ -221,6 +221,8 @@ describe("dnešní rezervace", () => {
     const kdykoliv = r({ preferredAt: null });
     const s = roztridDnes({ zakazky: [], stavy: VYCHOZI, mujId: null, jenMoje: false, ted: TED, rezervace: [odpoledne, zitra, zrusena, rano, prevedena, kdykoliv] });
     expect(ids(s.rezervace)).toEqual([rano.id, odpoledne.id]);
+    // Nové k potvrzení: nová na jiný den a bez termínu (bez termínu na konec); dnešní a potvrzené ne.
+    expect(ids(s.rezervaceNove)).toEqual([zitra.id, kdykoliv.id]);
   });
 });
 

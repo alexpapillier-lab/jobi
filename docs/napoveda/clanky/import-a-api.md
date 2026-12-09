@@ -3,15 +3,19 @@ id: import-a-api
 kategorie: jobi-web
 nazev: Online rezervace, jobi Web, import dat a API
 shrnuti: Rezervace z webu, jobi Web, API a webhooky a nahrání zákazníků, katalogu a skladu ze souboru.
-obrazovky: [calendar, customers, devices, settings:orders_rezervace, settings:service_api]
+obrazovky: [calendar, dnes, customers, devices, settings:orders_rezervace, settings:service_api]
 pruvodci: [nastaveni-rezervace, kalendar, objednavky-z-webu, nastaveni-api]
-klicova_slova: [rezervace, objednání, formulář na web, widget, import, csv, api, token, webhook]
+klicova_slova: [rezervace, objednání, svátky, dovolená, oznámení zákazníkovi, formulář na web, widget, import, csv, api, token, webhook]
 overeno: 2026-12-09
 ---
 
-**Online rezervace** má každý tarif a nastavíte je v **{{nastaveni:orders_rezervace}}**: zapnete přijímání, vyplníte adresu servisu, otevírací dny a hodiny a zkopírujete kód formuláře na svůj web. Zákazník napíše, co má za zařízení a kdy chce přijít; rezervace přistane v **Kalendáři**, kde ji potvrdíte nebo z ní jedním kliknutím založíte zakázku s předvyplněnými údaji. S **jobi Webem** formulář navíc nabídne model a opravy z vašeho ceníku: zákazník si může zaškrtnout i víc oprav najednou a hned vidí předběžnou cenu, jak dlouho to potrvá a kdy bude hotovo. Zakázka založená z takové rezervace už má opravy připravené.
+**Online rezervace** má každý tarif a nastavíte je v **{{nastaveni:orders_rezervace}}**: zapnete přijímání, vyplníte adresu servisu, otevírací dny a hodiny a zkopírujete kód formuláře na svůj web. Zákazník napíše, co má za zařízení a kdy chce přijít; rezervace přistane v **Kalendáři**, kde ji potvrdíte, přesunete nebo z ní jedním kliknutím založíte zakázku s předvyplněnými údaji. Nová rezervace se ohlásí upozorněním a číslem u Kalendáře v menu, i když máte otevřenou jinou obrazovku, a nepotvrzené najdete i na obrazovce **Dnes** v kartě „Nové rezervace k potvrzení“. S **jobi Webem** formulář navíc nabídne model a opravy z vašeho ceníku: zákazník si může zaškrtnout i víc oprav najednou a hned vidí předběžnou cenu, jak dlouho to potrvá a kdy bude hotovo. Zakázka založená z takové rezervace už má opravy připravené.
 
-Formulář nabízí jen dny a časy, kdy máte otevřeno: minulost, zavřené dny ani časy, které dnes už uplynuly, si zákazník nevybere, a termín mimo otevírací dobu se neuloží ani z vlastního formuláře přes API. Otevírací doba se počítá v českém čase. Barvy formuláře se přizpůsobí barvě textu vašeho webu, takže je čitelný na světlém i tmavém pozadí. Rezervaci zrušíte tlačítkem **Zrušit** v Kalendáři; jobi se nejdřív zeptá, protože zrušenou rezervaci už nejde vrátit, a zákazníkovi nic nepošle – dejte mu vědět sami.
+Formulář nabízí jen dny a časy, kdy máte otevřeno: minulost, zavřené dny, státní svátky, vaši dovolenou ani časy, které dnes už uplynuly, si zákazník nevybere, a termín mimo otevírací dobu se neuloží ani z vlastního formuláře přes API. Otevírací doba se počítá v českém čase. Barvy formuláře se přizpůsobí barvě textu vašeho webu, takže je čitelný na světlém i tmavém pozadí. Státní svátky jsou zavřené samy (vypnete to zaškrtávátkem v nastavení rezervací) a dovolenou nebo inventuru přidáte tamtéž v části **Zavřeno navíc** jako období od–do. Formulář pod výběrem data ukáže, kdy máte v nejbližších týdnech zavřeno.
+
+Rezervace s termínem uvidíte v **Kalendáři** přímo v agendě i na časové ose, modře a odlišené od zakázek; když se dvě rezervace časově překrývají, mají štítek **Kolize**. Rezervace bez termínu zůstávají v seznamu nad kalendářem.
+
+**Potvrdit**, **Přesunout** a **Zrušit** otevřou okno, kde rovnou rozhodnete, jestli zákazníkovi dát vědět: e-mailem (když ho vyplnil) a se SMS modulem i SMS, pokud má zákazník souhlas se servisními SMS. Zpráva má pevný text – termín, zařízení, opravu z ceníku a kontakt na vás; u zrušení omluvu a nabídku jiného termínu. U zrušení můžete oznámení vypnout a zákazníkovi zavolat sami. Pod rezervací pak vidíte, jestli a kudy zákazník zprávu dostal, nebo proč neodešla (třeba chybí souhlas se SMS). Zrušenou rezervaci už nejde vrátit, proto se jobi před zrušením zeptá.
 
 Když zákazník ve formuláři vyplní e-mail, přijde mu potvrzení, že rezervace dorazila, s termínem a kontaktem na servis. Potvrzení na jednu adresu i počet potvrzení za den jsou omezené, aby formulář nešlo zneužít k rozesílání pošty. Rezervace se uloží vždy, jen potvrzení pak nepřijde.
 

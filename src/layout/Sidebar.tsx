@@ -176,6 +176,8 @@ export type SidebarProps = {
   odmenyEnabled?: boolean;
   /** Počet zásilek na cestě k vybrané pobočce – odznak u položky Zásilky. */
   zasilkyBadge?: number;
+  /** Nové (nepotvrzené) rezervace z webu – odznak u Kalendáře. */
+  rezervaceBadge?: number;
   /** Otazník: průvodce pro aktuální stránku (lib/pruvodci). */
   onHelp?: () => void;
   /** Neprošlé novinky – odznak u otazníku. */
@@ -305,6 +307,7 @@ export function Sidebar({
   provizeEnabled = false,
   odmenyEnabled = false,
   zasilkyBadge = 0,
+  rezervaceBadge = 0,
   onHelp,
   helpBadge = 0,
   onZavritNovinky,
@@ -483,6 +486,7 @@ export function Sidebar({
   const badgeCountFor = (key: NavKey): number => {
     if (key === "sms") return smsUnreadCount;
     if (key === "zasilky") return zasilkyBadge;
+    if (key === "calendar") return rezervaceBadge;
     if (key === "settings" && updateAvailable) return 1;
     return 0;
   };
