@@ -22,7 +22,8 @@ name: Záloha souborů (Storage)
 #   SUPABASE_DB_URL          už je (sdílí se s backup-db.yml)
 #   R2_ACCOUNT_ID            Cloudflare → R2 → Account ID (vpravo na přehledu R2)
 #   R2_ACCESS_KEY_ID         Cloudflare → R2 → Manage API tokens → token
-#   R2_SECRET_ACCESS_KEY       s právy Object Read & Write jen na jobi-zaloha-storage
+#   R2_SECRET_ACCESS_KEY       s právy Object Read & Write jen na bucket záloh
+# Proměnné (Variables): R2_BUCKET, R2_JURISDICTION – viz env níž.
 #   SUPABASE_S3_ACCESS_KEY   Supabase Dashboard → Storage → S3 → Access keys
 #   SUPABASE_S3_SECRET_KEY     (klíč vidí všechny buckety, obchází RLS)
 #   SUPABASE_S3_ENDPOINT     volitelně; jinak se odvodí z VITE_SUPABASE_URL
@@ -66,7 +67,11 @@ env:
   # SHA-256 z https://downloads.rclone.org/v1.75.1/SHA256SUMS (linux-amd64.zip).
   # Při zvednutí verze přepsat obojí.
   RCLONE_SHA256: 982b5aa772841168f8e380f139e9e787b2a105403e32b94da8676a0e1c0a13ab
-  R2_BUCKET: jobi-zaloha-storage
+  # Kam se zálohuje: repo proměnné (Settings → Secrets and variables → Actions →
+  # Variables). Přepnutí na jiný bucket nebo jurisdikci = změna proměnných,
+  # ne kódu. Bez nich původní bucket bez jurisdikce.
+  R2_BUCKET: ${{ vars.R2_BUCKET || 'jobi-zaloha-storage' }}
+  R2_JURISDICTION: ${{ vars.R2_JURISDICTION || '' }}
 
 jobs:
   zaloha:
