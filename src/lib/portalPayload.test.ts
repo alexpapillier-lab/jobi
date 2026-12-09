@@ -27,6 +27,7 @@ import {
   TICKET_COLUMNS_ZAKLAD,
   computeFinalPrice,
   deviceLabel,
+  kontaktPoVyprseni,
   nabidkaSeZmenila,
   odkazVyprsel,
   otiskAkce,
@@ -409,6 +410,41 @@ describe("smiVydatZakazku – tři důvody odvolání přístupu", () => {
 // Otisk akce
 // ---------------------------------------------------------------------------
 
+describe("kontaktPoVyprseni – po vypršení odkazu jen kontakt na servis", () => {
+  const firma = { nazev: "Firma s.r.o.", bank_account: "TAJNE-ucet-firmy", iban: "TAJNE-iban-firmy" };
+  const pobocka = {
+    name: "Pobočka Brno", phone: "+420999888777", email: "brno@servis.test", address_street: "Masarykova 1",
+    address_city: "Brno", address_zip: "60200", opening_hours: "Po–Pá 9–17", is_default: false,
+    company_name: null, ico: "TAJNE-ico-pobocky", bank_account: "TAJNE-ucet-pobocky", iban: "TAJNE-iban-pobocky",
+  } as PobockaRow;
+
+  it("přesné klíče odpovědi a služby", () => {
+    const r = kontaktPoVyprseni(zdroje({ pobocka, firma }));
+    expect(Object.keys(r).sort()).toEqual(["error", "expired", "ok", "service"]);
+    expect(Object.keys(r.service).sort()).toEqual([
+      "addressCity", "addressStreet", "addressZip", "branch", "email", "name", "openingHours", "phone", "website",
+    ]);
+    expect(r).toMatchObject({ ok: false, expired: true });
+  });
+
+  it("neobsahuje nic ze zakázky ani účet pro platbu", () => {
+    const z = zdroje({ pobocka, firma });
+    const text = JSON.stringify(kontaktPoVyprseni(z));
+    for (const v of ["TAJNE", "iPhone", "3500", "Displej", "E2E26000001", "123456789/0100"]) {
+      expect(text, v).not.toContain(v);
+    }
+  });
+
+  it("kontakt je stejný jako v plné odpovědi portálu", () => {
+    const z = zdroje({ pobocka, firma });
+    const plna = sestavPayload(z).service;
+    const r = kontaktPoVyprseni(z).service;
+    for (const [k, v] of Object.entries(r)) expect(v, k).toEqual((plna as Record<string, unknown>)[k]);
+    expect(r.name).toBe("Firma s.r.o.");
+    expect(r.phone).toBe("+420999888777");
+  });
+});
+
 describe("otiskAkce", () => {
   it("ořízne User-Agent – hlavička chodí od klienta a brána pustí kilobajty", () => {
     const o = otiskAkce("1.2.3.4", "U".repeat(20_000), null);
@@ -530,7 +566,9 @@ describe("pojistky ve zdrojáku portal-ticket", () => {
 
   it("o vydání zakázky rozhoduje sdílená smiVydatZakazku", () => {
     const s = zdrojBezKomentaru(PORTAL);
-    expect(s).toMatch(/if \(!smiVydatZakazku\(/);
+    expect(s).toMatch(/if \(smiVydatZakazku\(t, aktivni\)\) return \{ stav: "ok"/);
+    // Vypršelý odkaz (a jen ten) dostane kontakt; vypnutý servis ne.
+    expect(s).toMatch(/if \(aktivni !== false && odkazVyprsel\(t\)\) return \{ stav: "vyprsel"/);
     expect(s).toMatch(/\.select\("active"\)/);
   });
 

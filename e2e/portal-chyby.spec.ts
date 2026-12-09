@@ -397,6 +397,28 @@ test.describe("zákaznický portál – chybové cesty", () => {
     await expect(page.locator(".progress")).toHaveCount(0);
   });
 
+  test("vypršelý odkaz ukáže hlášení a kontakt na servis, nic ze zakázky", async ({ page }) => {
+    await servirujStatiku(page);
+    await page.route(/\/functions\/v1\/portal-ticket/, (route) => route.fulfill({
+      status: 410,
+      contentType: "application/json; charset=utf-8",
+      body: JSON.stringify({
+        ok: false, expired: true, error: "Platnost odkazu vypršela.",
+        service: {
+          name: "E2E testovaci servis", branch: null, openingHours: "Po–Pá 9–17", phone: "+420 777 123 456",
+          email: "servis@e2e.test", website: null, addressStreet: "Masarykova 12", addressCity: "Brno", addressZip: "602 00",
+        },
+      }),
+    }));
+    await page.goto(ADRESA);
+
+    await expect(page.getByRole("heading", { name: "Platnost odkazu vypršela" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Zavolat" })).toHaveAttribute("href", /^tel:/);
+    await expect(page.locator("#cardContact")).toContainText("Po–Pá 9–17");
+    await expect(page.locator("#viewContent")).toBeHidden();
+    await expect(page.getByRole("button", { name: "Zkusit znovu" })).toBeHidden();
+  });
+
   test("portál běží pod ostrým CSP z web/_headers", async ({ page }) => {
     // Kdyby se do portálu vrátil inline skript nebo knihovna z cizí CDN,
     // CSP je zablokuje a stránka se rozbije až zákazníkovi. Test proto

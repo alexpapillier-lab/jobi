@@ -219,23 +219,16 @@ export type Zdroje = {
   firma?: FirmaRow;
 };
 
+/** Zdroje, ze kterých se skládá název a kontakt servisu (bez dat zakázky). */
+export type ZdrojeServisu = Pick<Zdroje, "config" | "nazevServisu" | "pobocka" | "firma">;
+
 /**
- * Odpověď pro zákazníka. Čistá funkce – co není tady, portál nevydá.
+ * Název, kontakt a účet servisu tak, jak je vidí zákazník: firma zakázky
+ * a pobočka mají přednost před údaji servisu.
  */
-export function sestavPayload(z: Zdroje) {
-  const t = z.ticket;
+export function udajeServisu(z: ZdrojeServisu) {
   const branch = z.pobocka;
   const branchHasAddress = !!(branch && (strOrNull(branch.address_street) || strOrNull(branch.address_city) || strOrNull(branch.address_zip)));
-
-  // Zákazníkovi jde jen „uzavřeno / neuzavřeno“; interní název a barva
-  // stavu jsou pracovní členění servisu a na portál nepatří.
-  const status = { isFinal: z.stav?.is_final === true };
-  /* Krok pro zákazníka – jen když ho servis zapnul a stav nemá skrytý
-     (_shared/portalStav.ts). Ven jde jen krok a datum, nikdy klíč, název
-     ani barva stavu; skrytý stav vypadá stejně jako vypnutá funkce. */
-  const stavKrok = stavProPortal(z.config, z.stav, t.status_changed_at);
-  const progress = stavKrok ? { step: stavKrok.krok, since: stavKrok.od } : null;
-
   const cd = (z.config.companyData && typeof z.config.companyData === "object"
     ? z.config.companyData
     : {}) as Record<string, unknown>;
@@ -245,7 +238,7 @@ export function sestavPayload(z: Zdroje) {
   const serviceName = (firma && strOrNull(firma.nazev)) ?? (branch && strOrNull(branch.company_name)) ?? strOrNull(cd.name) ?? strOrNull(z.nazevServisu) ?? "";
   const branchHasBank = !!(branch && (strOrNull(branch.bank_account) || strOrNull(branch.iban)));
 
-  const service = {
+  return {
     name: serviceName,
     // Název pobočky jen u vedlejších poboček – u výchozí („Hlavní pobočka“) by za názvem servisu jen překážel.
     branch: branch && !branch.is_default ? strOrNull(branch.name) : null,
@@ -259,6 +252,53 @@ export function sestavPayload(z: Zdroje) {
     bankAccount: firma ? strOrNull(firma.bank_account) : branchHasBank ? strOrNull(branch!.bank_account) : strOrNull(cd.bankAccount),
     iban: firma ? strOrNull(firma.iban) : branchHasBank ? strOrNull(branch!.iban) : strOrNull(cd.iban),
   };
+}
+
+/**
+ * Odkaz vypršel: zákazník dostane jen to, jak se servisu ozvat.
+ *
+ * Nic ze zakázky (zařízení, ceny, fotky, stav) ani účet pro platbu. Odkaz
+ * vyprší až u uzavřené zakázky, takže kdo ho má, dostal ho od servisu;
+ * kontakt na servis je stejně veřejný (web, Google). Zneplatněný odkaz
+ * (servis vytvořil nový) dál končí obecným „Odkaz není platný.“ – token
+ * v databázi už není a nic se z něj zjistit nedá.
+ */
+export function kontaktPoVyprseni(z: ZdrojeServisu) {
+  const s = udajeServisu(z);
+  return {
+    ok: false as const,
+    expired: true as const,
+    error: "Platnost odkazu vypršela.",
+    service: {
+      name: s.name,
+      branch: s.branch,
+      openingHours: s.openingHours,
+      phone: s.phone,
+      email: s.email,
+      website: s.website,
+      addressStreet: s.addressStreet,
+      addressCity: s.addressCity,
+      addressZip: s.addressZip,
+    },
+  };
+}
+
+/**
+ * Odpověď pro zákazníka. Čistá funkce – co není tady, portál nevydá.
+ */
+export function sestavPayload(z: Zdroje) {
+  const t = z.ticket;
+
+  // Zákazníkovi jde jen „uzavřeno / neuzavřeno“; interní název a barva
+  // stavu jsou pracovní členění servisu a na portál nepatří.
+  const status = { isFinal: z.stav?.is_final === true };
+  /* Krok pro zákazníka – jen když ho servis zapnul a stav nemá skrytý
+     (_shared/portalStav.ts). Ven jde jen krok a datum, nikdy klíč, název
+     ani barva stavu; skrytý stav vypadá stejně jako vypnutá funkce. */
+  const stavKrok = stavProPortal(z.config, z.stav, t.status_changed_at);
+  const progress = stavKrok ? { step: stavKrok.krok, since: stavKrok.od } : null;
+
+  const service = udajeServisu(z);
 
   const repairs = parseRepairs(t.performed_repairs);
   const discountValue = toNumber(t.discount_value);

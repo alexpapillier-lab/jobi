@@ -36,6 +36,8 @@ verify_jwt = false
 ## API
 
 Všechny odpovědi jsou JSON, CORS `*`. Neznámý/chybějící token → `404 { "error": "Odkaz není platný." }`.
+
+Platnost odkazu (`tickets.portal_token_expires_at`, migrace `20270105090000`): otevřená zakázka bez omezení, uzavřená 90 dní od uzavření. Vypršelý odkaz → GET `410 { ok: false, expired: true, error, service: { name, branch, openingHours, phone, email, website, addressStreet, addressCity, addressZip } }` – jen kontakt na servis, nic ze zakázky (`kontaktPoVyprseni`). Akce (POST) s vypršelým odkazem → `404`. Zneplatněný odkaz (RPC `portal_zneplatnit_odkaz`) v databázi už není → `404`.
 Best-effort limit 60 požadavků/min na token → `429`.
 
 ### `GET /portal-ticket?t=<token>`

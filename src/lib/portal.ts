@@ -47,7 +47,8 @@ export type PortalEventType =
   | "signed"
   | "pickup_confirmed"
   | "link_sent"
-  | "quote_sent";
+  | "quote_sent"
+  | "link_revoked";
 
 export type PortalEvent = {
   id: string;
@@ -71,6 +72,7 @@ export const PORTAL_TICKET_COLUMNS = [
   "intake_signature_url",
   "intake_signed_at",
   "portal_last_opened_at",
+  "portal_token_expires_at",
 ] as const;
 
 export type PortalTicketFields = {
@@ -85,6 +87,8 @@ export type PortalTicketFields = {
   intakeSignatureUrl?: string;
   intakeSignedAt?: string;
   portalLastOpenedAt?: string;
+  /** Do kdy odkaz platí; prázdné = bez omezení (otevřená zakázka). Nastavuje databáze. */
+  portalTokenExpiresAt?: string;
 };
 
 export const PORTAL_EVENT_LABELS: Record<PortalEventType, string> = {
@@ -95,6 +99,7 @@ export const PORTAL_EVENT_LABELS: Record<PortalEventType, string> = {
   signed: "Zákazník podepsal převzetí",
   pickup_confirmed: "Zákazník potvrdil vyzvednutí",
   link_sent: "Odkaz odeslán SMS",
+  link_revoked: "Odkaz zneplatněn, vytvořen nový",
 };
 
 export function portalEventLabel(type: string): string {
@@ -151,6 +156,7 @@ export function mapPortalTicketFields(row: Record<string, unknown> | null | unde
   if ("intake_signature_url" in row) out.intakeSignatureUrl = str(row.intake_signature_url);
   if ("intake_signed_at" in row) out.intakeSignedAt = str(row.intake_signed_at);
   if ("portal_last_opened_at" in row) out.portalLastOpenedAt = str(row.portal_last_opened_at);
+  if ("portal_token_expires_at" in row) out.portalTokenExpiresAt = str(row.portal_token_expires_at);
   return out;
 }
 
@@ -165,6 +171,25 @@ export async function ensurePortalToken(ticketId: string): Promise<string> {
   const { data, error } = await client().rpc("ensure_portal_token", { p_ticket_id: ticketId });
   if (error) throw error;
   if (typeof data !== "string" || !data) throw new Error("ensure_portal_token nevrátilo token");
+  return data;
+}
+
+/** Odkazu vypršela platnost? Bez data platí. */
+export function odkazPortaluVyprsel(expiresAt: string | undefined, ted: Date = new Date()): boolean {
+  if (!expiresAt) return false;
+  const d = new Date(expiresAt);
+  return !Number.isNaN(d.getTime()) && d.getTime() <= ted.getTime();
+}
+
+/**
+ * Zneplatní odkaz a vrátí nový (RPC portal_zneplatnit_odkaz). Starý odkaz
+ * zákazníkovi ukáže jen „Odkaz není platný“. Smí člen s „Úpravy zakázek“;
+ * jinak server vrátí chybu se srozumitelnou hláškou.
+ */
+export async function revokePortalToken(ticketId: string): Promise<string> {
+  const { data, error } = await client().rpc("portal_zneplatnit_odkaz", { p_ticket_id: ticketId });
+  if (error) throw error;
+  if (typeof data !== "string" || !data) throw new Error("portal_zneplatnit_odkaz nevrátilo token");
   return data;
 }
 
