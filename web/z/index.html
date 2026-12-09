@@ -4,20 +4,23 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="robots" content="noindex, nofollow" />
-  <meta name="theme-color" content="#3b82f6" />
+  <meta name="theme-color" content="#f4f6fa" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0f1420" media="(prefers-color-scheme: dark)" />
+  <meta name="color-scheme" content="light dark" />
   <meta name="referrer" content="no-referrer" />
   <title>Stav zakázky</title>
   <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="portal.css?v=20260906" />
+  <link rel="stylesheet" href="portal.css?v=20261210" />
   <!--
     Všechno běží z vlastní domény: QR knihovna je hostovaná lokálně a
     nastavení je v souboru, ne v inline skriptu. Na stránce, kde zákazník
     kreslí podpis a kde je v adrese token k zakázce, nemá co dělat kód
     z cizího serveru. Viz web/_headers – /z/* má na to i CSP.
+    Žádné webové fonty: systémové písmo je hned a nic se nestahuje.
   -->
-  <script defer src="portal-config.js?v=20260906"></script>
+  <script defer src="portal-config.js?v=20261210"></script>
   <script defer src="qrcode.min.js?v=20260906"></script>
-  <script defer src="portal.js?v=20261209"></script>
+  <script defer src="portal.js?v=20261210"></script>
 </head>
 <body>
   <!-- Kompaktní lišta – zobrazí se po odscrollování hlavičky -->
@@ -30,9 +33,9 @@
 
   <header class="hdr" id="hdr">
     <div class="wrap">
-      <p class="hdr-kicker">Stav zakázky</p>
+      <p class="hdr-kicker">Stav vaší opravy</p>
       <h1 class="hdr-name" id="svcName"><span class="sk sk-title"></span></h1>
-      <div class="hdr-contacts" id="svcContacts"></div>
+      <div class="hdr-actions" id="svcContacts"></div>
     </div>
   </header>
 
@@ -58,18 +61,19 @@
       <div class="banner banner-offline" id="offlineBanner" hidden role="status">
         Nepodařilo se obnovit data. Zobrazujeme poslední známý stav.
       </div>
-      <section class="card" id="cardStatus" aria-labelledby="statusTitle"></section>
-      <section class="card" id="cardQuote" hidden aria-labelledby="quoteTitle"></section>
+      <section class="card card-device" id="cardStatus" aria-labelledby="statusTitle"></section>
+      <section class="card card-quote" id="cardQuote" hidden aria-labelledby="quoteTitle"></section>
       <section class="card" id="cardPrice" hidden aria-labelledby="priceTitle"></section>
       <section class="card" id="cardPhotos" hidden aria-labelledby="photosTitle"></section>
       <section class="card" id="cardSign" aria-labelledby="signTitle"></section>
+      <section class="card card-contact" id="cardContact" hidden aria-labelledby="contactTitle"></section>
     </div>
   </main>
 
   <footer class="ftr">
     <div class="wrap">
       <p id="ftrText"></p>
-      <p class="ftr-jobi"><a href="https://appjobi.com" rel="noopener">Aplikace jobi</a></p>
+      <p class="ftr-jobi"><a href="https://appjobi.com" rel="noopener">Běží na jobi</a></p>
     </div>
   </footer>
 

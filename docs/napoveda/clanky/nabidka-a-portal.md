@@ -3,24 +3,39 @@ id: nabidka-a-portal
 kategorie: nabidky
 nazev: Cenová nabídka a zákaznický portál
 shrnuti: Odkaz na stav zakázky pro zákazníka, cenová nabídka ke schválení online, podpis převzetí a QR platba.
-obrazovky: [orders, settings:communication_automations]
+obrazovky: [orders, settings:communication_portal, settings:communication_automations]
 pruvodci: [detail-zakazky, nastaveni-automatizace]
-klicova_slova: [nabídka, schválení, portál, odkaz pro zákazníka, podpis, qr platba]
-overeno: 2026-12-07
+klicova_slova: [nabídka, schválení, portál, odkaz pro zákazníka, podpis, qr platba, stav zakázky, průběh opravy]
+overeno: 2026-12-09
 ---
 
 ## Co je zákaznický portál
 
 Každá zakázka má vlastní **odkaz na stav zakázky**. Zákazník ho otevře v telefonu bez instalace a bez přihlášení a vidí:
 
-- v jakém stavu zakázka je a kde je zařízení,
-- požadovanou opravu, předpokládané dokončení a cenu,
-- cenovou nabídku ke schválení,
+- zařízení, požadovanou opravu, předpokládané dokončení a kde zařízení je,
+- jak daleko je oprava, pokud si to zapnete (viz níže),
+- cenovou nabídku ke schválení, výrazně nahoře, dokud na ni nezareaguje,
+- cenu a QR kód pro platbu předem,
 - fotky z příjmu a diagnostiky,
-- QR kód pro platbu předem,
-- telefon servisu, aby mohl rovnou zavolat.
+- kontakt na servis: tlačítka Zavolat, Napsat a Navigovat a otevírací dobu.
+
+Stránka je udělaná hlavně pro telefon a v tmavém režimu telefonu se zobrazí tmavě.
 
 Přínos pro servis: méně telefonátů „Jak to vypadá s mým telefonem?“ a zákazník má všechno na jednom místě.
+
+## Stav zakázky v portálu
+
+Ve výchozím nastavení zákazník stav zakázky nevidí. Zapnete ho v **{{nastaveni:communication_portal}}** přepínačem **Ukazovat zákazníkovi stav zakázky**.
+
+Zákazník pak uvidí jednoduchou osu pěti kroků: **Přijato → Diagnostika → V opravě → Hotovo, k vyzvednutí → Předáno** a od kdy je zakázka v aktuálním kroku. Vaše interní názvy stavů neuvidí.
+
+U každého svého stavu vyberete, ke kterému kroku patří. Jobi při zapnutí navrhne přiřazení podle názvů stavů, vy ho jen zkontrolujete. Dále můžete zvolit:
+
+- **Ukončeno bez opravy** – například u zrušené zakázky nebo opravy, kterou zákazník odmítl,
+- **Nezobrazovat** – zákazník u takového stavu neuvidí žádný krok ani datum, stránka vypadá stejně jako s vypnutou funkcí.
+
+Nový stav, který přidáte později, dostane navržený krok; v Nastavení je u něj poznámka „(návrh)“. Měnit to smí admin a člen s oprávněním upravovat nastavení servisu.
 
 ## Jak zákazníkovi poslat odkaz
 
@@ -50,3 +65,5 @@ Automatizace umí na rozhodnutí zákazníka reagovat: po schválení třeba př
 ## Platba předem
 
 Pokud máte v **{{nastaveni:service_contact}}** vyplněný bankovní účet, zákazník uvidí na portálu QR kód a může zaplatit předem, nebo až při vyzvednutí.
+
+Částka k platbě je vždy stejná jako cena na portálu: součet provedených oprav po slevě, a dokud žádné nejsou, schválená cenová nabídka. Dokud cenová nabídka čeká na rozhodnutí zákazníka, QR kód pro platbu se neukáže.

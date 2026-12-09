@@ -166,8 +166,17 @@ describe("TICKET_COLUMNS – co portál z tickets čte", () => {
   it("záložní seznam je ten hlavní bez platnosti odkazu", () => {
     // `loadTicket` na něj přepne, když migrace s platností ještě není
     // nasazená. Nesmí přitom povolit nic navíc.
-    expect(TICKET_COLUMNS).toBe(`${TICKET_COLUMNS_ZAKLAD}, portal_token_expires_at, location_branch_id, transit_shipment_id, firma_id, device_type, device_fields`);
-    expect(TICKET_COLUMNS_ZAKLAD).not.toMatch(/portal_token_expires_at|location_branch_id|transit_shipment_id|firma_id|device_type|device_fields/);
+    expect(TICKET_COLUMNS).toBe(`${TICKET_COLUMNS_ZAKLAD}, portal_token_expires_at, location_branch_id, transit_shipment_id, firma_id, device_type, device_fields, status_changed_at`);
+    expect(TICKET_COLUMNS_ZAKLAD).not.toMatch(/portal_token_expires_at|location_branch_id|transit_shipment_id|firma_id|device_type|device_fields|status_changed_at/);
+  });
+
+  it("když sloupec z rozšířeného seznamu chybí, portál přepne na záložní", () => {
+    // Každý sloupec navíc musí být v podmínce ústupu v loadTicket, jinak by
+    // zpožděná migrace portál úplně zavřela.
+    const s = zdroj(PORTAL);
+    const navic = TICKET_COLUMNS.slice(TICKET_COLUMNS_ZAKLAD.length).split(",").map((x) => x.trim()).filter(Boolean);
+    const podminka = s.match(/if \(error && \/([^/]+)\//)?.[1] ?? "";
+    for (const sloupec of navic) expect(podminka.split("|"), sloupec).toContain(sloupec);
   });
 
   it("čte portal_token_expires_at, jinak by platnost odkazu nefungovala", () => {
@@ -203,6 +212,7 @@ describe("sestavPayload – přesný obsah odpovědi", () => {
       "performedRepairs",
       "photos",
       "photosBefore",
+      "progress",
       "quote",
       "requestedRepair",
       "status",
@@ -310,9 +320,23 @@ describe("cena a platba", () => {
     expect(cena).toBe(666.67);
   });
 
-  it("schválená nabídka má u platby přednost před cenou oprav", () => {
-    const t = zakazka({ quote_status: "approved", quote_amount: 5000 });
+  it("platba je stejná částka jako karta Cena opravy: provedené opravy mají přednost", () => {
+    // Dřív vyhrála schválená nabídka – po slevě ukazovala karta 2 232 Kč
+    // a QR platba pod ní 2 480 Kč.
+    const t = zakazka({ quote_status: "approved", quote_amount: 5000, discount_type: "percentage", discount_value: 10 });
+    const p = sestavPayload(zdroje({ ticket: t }));
+    expect(p.payment?.amount).toBe(p.ticket.totalPrice);
+    expect(p.payment?.amount).toBe(3150);
+  });
+
+  it("schválená nabídka, která ještě není v opravách, je k zaplacení", () => {
+    const t = zakazka({ quote_status: "approved", quote_amount: 5000, performed_repairs: [] });
     expect(sestavPayload(zdroje({ ticket: t })).payment?.amount).toBe(5000);
+  });
+
+  it("dokud nabídka čeká na schválení, platba se nenabízí", () => {
+    const t = zakazka({ quote_status: "sent", quote_amount: 5000 });
+    expect(sestavPayload(zdroje({ ticket: t })).payment).toBeNull();
   });
 
   it("bez účtu i IBANu se QR platba neposílá", () => {
