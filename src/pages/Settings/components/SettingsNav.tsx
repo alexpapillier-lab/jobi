@@ -4,6 +4,7 @@ import { SearchIcon } from "../../../components/icons";
 import { hledatStranky, type SettingsSubsection, type SkupinaDef, type StrankaDef } from "../strukturaNastaveni";
 import type { StavPodsekci } from "../stavNastaveni";
 import { NavIkona } from "./NavIkona";
+import { volneMistoSloupce } from "./vyskaNavigace";
 
 /**
  * Navigace Nastavení: hledání + skupiny stránek.
@@ -53,7 +54,6 @@ export function SettingsNav({
       naplanovano = 0;
       const el = navRef.current;
       if (!el) return;
-      const shora = el.getBoundingClientRect().top;
       /*
        * Velikost rozhraní se dělá `zoom`em na `<html>` a ten míchá dvě
        * soustavy: `getBoundingClientRect()` i `window.innerHeight` jsou
@@ -62,7 +62,7 @@ export function SettingsNav({
        * a teprve výsledek se dělí měřítkem. Měřítko drží App.tsx v `--ui-scale`.
        */
       const meritko = Number(getComputedStyle(document.documentElement).getPropertyValue("--ui-scale")) || 1;
-      const volnoVOkne = window.innerHeight - shora;
+      const volnoVOkne = volneMistoSloupce(el, meritko);
       // 12 px pod sloupcem, ať poslední položka nekončí přesně na hraně okna.
       setVyskaSloupce(Math.max(200, Math.round(volnoVOkne / meritko - 12)));
     };
@@ -74,7 +74,12 @@ export function SettingsNav({
     window.addEventListener("resize", naplanuj);
     // Sloupec je přilepený: než se přilepí, jeho horní hrana se scrollem mění.
     window.addEventListener("scroll", naplanuj, true);
+    // Jiná stránka nastavení = jinak vysoký obsah = jiná rezerva pod mřížkou.
+    const pozorovatel = typeof ResizeObserver !== "undefined" ? new ResizeObserver(naplanuj) : null;
+    const mrizka = navRef.current?.parentElement;
+    if (pozorovatel && mrizka) pozorovatel.observe(mrizka);
     return () => {
+      pozorovatel?.disconnect();
       if (naplanovano) cancelAnimationFrame(naplanovano);
       window.removeEventListener("resize", naplanuj);
       window.removeEventListener("scroll", naplanuj, true);
