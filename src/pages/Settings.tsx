@@ -42,6 +42,7 @@ import { SlevySettingsSection } from "./Settings/SlevySettingsSection";
 import { DetailZakazkySettingsSection } from "./Settings/DetailZakazkySettingsSection";
 import { ZasilkySettingsSection } from "./Settings/ZasilkySettingsSection";
 import { DniVeStavuSettingsSection } from "./Settings/DniVeStavuSettingsSection";
+import { PortalSettingsSection } from "./Settings/PortalSettingsSection";
 import { NavrhTerminuSettingsSection } from "./Settings/NavrhTerminuSettingsSection";
 import { PokladnaSettingsSection } from "./Settings/PokladnaSettingsSection";
 import { PrihlaseniZabezpeceniSection } from "./Settings/PrihlaseniZabezpeceniSection";
@@ -1404,6 +1405,11 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
             </Card>
           </div>
         </>
+      )}
+
+      {/* KOMUNIKACE - ZÁKAZNICKÝ PORTÁL */}
+      {section.subsection === "communication_portal" && activeServiceId && (
+        <PortalSettingsSection activeServiceId={activeServiceId} muzeMenit={canEditServiceSettings} />
       )}
 
       {/* KOMUNIKACE - AUTOMATIZACE */}

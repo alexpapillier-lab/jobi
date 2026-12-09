@@ -93,11 +93,12 @@
         <span class="mono">V článku</span>
         <ol>
           <li><a href="#co-je-zakaznicky-portal"><span class="n">01</span><span>Co je zákaznický portál</span></a></li>
-          <li><a href="#jak-zakaznikovi-poslat-odkaz"><span class="n">02</span><span>Jak zákazníkovi poslat odkaz</span></a></li>
-          <li><a href="#podpis-prevzeti-do-opravy"><span class="n">03</span><span>Podpis převzetí do opravy</span></a></li>
-          <li><a href="#cenova-nabidka-a-schvaleni-online"><span class="n">04</span><span>Cenová nabídka a schválení online</span></a></li>
-          <li><a href="#po-schvaleni"><span class="n">05</span><span>Po schválení</span></a></li>
-          <li><a href="#platba-predem"><span class="n">06</span><span>Platba předem</span></a></li>
+          <li><a href="#stav-zakazky-v-portalu"><span class="n">02</span><span>Stav zakázky v portálu</span></a></li>
+          <li><a href="#jak-zakaznikovi-poslat-odkaz"><span class="n">03</span><span>Jak zákazníkovi poslat odkaz</span></a></li>
+          <li><a href="#podpis-prevzeti-do-opravy"><span class="n">04</span><span>Podpis převzetí do opravy</span></a></li>
+          <li><a href="#cenova-nabidka-a-schvaleni-online"><span class="n">05</span><span>Cenová nabídka a schválení online</span></a></li>
+          <li><a href="#po-schvaleni"><span class="n">06</span><span>Po schválení</span></a></li>
+          <li><a href="#platba-predem"><span class="n">07</span><span>Platba předem</span></a></li>
         </ol>
       </nav>
     </div>
@@ -106,14 +107,24 @@
 <h2 id="co-je-zakaznicky-portal">Co je zákaznický portál</h2>
 <p>Každá zakázka má vlastní <b>odkaz na stav zakázky</b>. Zákazník ho otevře v&nbsp;telefonu bez instalace a&nbsp;bez přihlášení a&nbsp;vidí:</p>
 <ul>
-<li>v&nbsp;jakém stavu zakázka je a&nbsp;kde je zařízení,</li>
-<li>požadovanou opravu, předpokládané dokončení a&nbsp;cenu,</li>
-<li>cenovou nabídku ke schválení,</li>
+<li>zařízení, požadovanou opravu, předpokládané dokončení a&nbsp;kde zařízení je,</li>
+<li>jak daleko je oprava, pokud si to zapnete (viz níže),</li>
+<li>cenovou nabídku ke schválení, výrazně nahoře, dokud na ni nezareaguje,</li>
+<li>cenu a&nbsp;QR kód pro platbu předem,</li>
 <li>fotky z&nbsp;příjmu a&nbsp;diagnostiky,</li>
-<li>QR kód pro platbu předem,</li>
-<li>telefon servisu, aby mohl rovnou zavolat.</li>
+<li>kontakt na servis: tlačítka Zavolat, Napsat a&nbsp;Navigovat a&nbsp;otevírací dobu.</li>
 </ul>
+<p>Stránka je udělaná hlavně pro telefon a&nbsp;v tmavém režimu telefonu se zobrazí tmavě.</p>
 <p>Přínos pro servis: méně telefonátů „Jak to vypadá s&nbsp;mým telefonem?“ a&nbsp;zákazník má všechno na jednom místě.</p>
+<h2 id="stav-zakazky-v-portalu">Stav zakázky v&nbsp;portálu</h2>
+<p>Ve výchozím nastavení zákazník stav zakázky nevidí. Zapnete ho v&nbsp;<b>Nastavení → Komunikace se zákazníkem → Zákaznický portál</b> přepínačem <b>Ukazovat zákazníkovi stav zakázky</b>.</p>
+<p>Zákazník pak uvidí jednoduchou osu pěti kroků: <b>Přijato → Diagnostika → V&nbsp;opravě → Hotovo, k&nbsp;vyzvednutí → Předáno</b> a&nbsp;od kdy je zakázka v&nbsp;aktuálním kroku. Vaše interní názvy stavů neuvidí.</p>
+<p>U&nbsp;každého svého stavu vyberete, ke kterému kroku patří. Jobi při zapnutí navrhne přiřazení podle názvů stavů, vy ho jen zkontrolujete. Dále můžete zvolit:</p>
+<ul>
+<li><b>Ukončeno bez opravy</b> – například u&nbsp;zrušené zakázky nebo opravy, kterou zákazník odmítl,</li>
+<li><b>Nezobrazovat</b> – zákazník u&nbsp;takového stavu neuvidí žádný krok ani datum, stránka vypadá stejně jako s&nbsp;vypnutou funkcí.</li>
+</ul>
+<p>Nový stav, který přidáte později, dostane navržený krok; v&nbsp;Nastavení je u&nbsp;něj poznámka „(návrh)“. Měnit to smí admin a&nbsp;člen s&nbsp;oprávněním upravovat nastavení servisu.</p>
 <h2 id="jak-zakaznikovi-poslat-odkaz">Jak zákazníkovi poslat odkaz</h2>
 <p>Odkaz najdete v&nbsp;detailu zakázky v&nbsp;kartě <b>Zákaznický portál</b>. Pošlete ho SMS přímo z&nbsp;jobi, nebo ho zkopírujete a&nbsp;pošlete e-mailem či jinou cestou. Automaticky ho může posílat i&nbsp;automatizace – do zprávy vložíte proměnnou odkaz na stav zakázky, viz <a href="/napoveda/stavy-a-automatizace">Stavy zakázek a&nbsp;automatizace</a>.</p>
 <h2 id="podpis-prevzeti-do-opravy">Podpis převzetí do opravy</h2>
@@ -131,6 +142,7 @@
 <p>Automatizace umí na rozhodnutí zákazníka reagovat: po schválení třeba přepnout zakázku do stavu Oprava, po zamítnutí zapsat poznámku technikovi. Hotové pravidlo <b>Nabídka bez odpovědi</b> pošle zákazníkovi odkaz znovu, když 2 dny nereaguje.</p>
 <h2 id="platba-predem">Platba předem</h2>
 <p>Pokud máte v&nbsp;<b>Nastavení → Firma → Kontakty</b> vyplněný bankovní účet, zákazník uvidí na portálu QR kód a&nbsp;může zaplatit předem, nebo až při vyzvednutí.</p>
+<p>Částka k&nbsp;platbě je vždy stejná jako cena na portálu: součet provedených oprav po slevě, a&nbsp;dokud žádné nejsou, schválená cenová nabídka. Dokud cenová nabídka čeká na rozhodnutí zákazníka, QR kód pro platbu se neukáže.</p>
 <h2 id="pruvodce-v-aplikaci">Ukázat přímo v aplikaci</h2>
 <p>Průvodce vás provede obrazovkou krok za krokem. Odkaz ho spustí ve webové verzi jobi po přihlášení; v&nbsp;desktopové aplikaci ho najdete pod <b>?</b> v&nbsp;levém menu.</p>
 <ul>
@@ -138,7 +150,7 @@
 <li><a href="/servis/?pruvodce=nastaveni-automatizace">Automatizace</a></li>
 </ul>
 
-<p class="mono">Ověřeno v&nbsp;aplikaci 7.&nbsp;12.&nbsp;2026</p>
+<p class="mono">Ověřeno v&nbsp;aplikaci 9.&nbsp;12.&nbsp;2026</p>
       </div>
       <aside class="note" aria-labelledby="nenasli-h">
         <h2 id="nenasli-h">Když tu odpověď nenajdete</h2>
