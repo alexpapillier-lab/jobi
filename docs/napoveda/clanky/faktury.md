@@ -5,13 +5,17 @@ nazev: Faktury a účetnictví
 shrnuti: Faktura vašim zákazníkům ze zakázky, DPH, QR platba, zálohy, dobropisy, denní uzávěrka a odeslání do iDokladu či Fakturoidu.
 obrazovky: [invoices, settings:service_billing]
 pruvodci: [faktury, faktury-souhrnna]
-klicova_slova: [faktura, odeslat e-mailem, vyúčtování, dph, neplátce, záloha, dobropis, variabilní symbol, idoklad, fakturoid, uzávěrka]
-overeno: 2026-12-08
+klicova_slova: [faktura, číselná řada, číslo faktury, splatnost, odeslat e-mailem, vyúčtování, dph, neplátce, záloha, dobropis, variabilní symbol, idoklad, fakturoid, uzávěrka]
+overeno: 2026-12-10
 ---
 
 ## Faktura ze zakázky
 
-Fakturu vystavíte přímo ze zakázky, položky se převezmou z provedených oprav. Číselné řady, splatnost a údaje pro DPH nastavíte v **{{nastaveni:service_billing}}**.
+Fakturu vystavíte přímo ze zakázky, položky se převezmou z provedených oprav.
+
+**Čísla faktur** přiděluje jobi samo, v řadě podle druhu a roku: FV2026-0001 pro fakturu, ZF pro zálohovou fakturu a DB pro dobropis. Nová řada začíná každý rok od 0001. Když máte víc firem (IČO), dostane každá vlastní řadu s kódem firmy, například FVB2026-0001 – kód nastavíte v **{{nastaveni:service_firmy}}**. Ruční nastavení řady jobi nemá.
+
+**Splatnost** je u nové faktury 14 dní; datum splatnosti změníte přímo ve faktuře. Plátcovství DPH a výchozí sazbu nastavíte v **{{nastaveni:service_billing}}**, číslo účtu pro QR platbu v **{{nastaveni:service_basic}}**.
 
 
 Když nejste plátce DPH, nechte sazbu nulovou a do patičky faktury se doplní věta, že nejste plátce.
