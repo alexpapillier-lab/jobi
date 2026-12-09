@@ -40,6 +40,7 @@
 #   STAGING_TEST_PASSWORD    heslo, které po obnově dostanou všichni uživatelé
 #                            stagingu (e2e@jobi.test, e2e-technik@jobi.test, …), min. 12 znaků
 #   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
+#   R2_BUCKET, R2_JURISDICTION  bucket se zálohami a jeho jurisdikce (eu), jinak výchozí
 #                            token R2 aspoň pro čtení bucketu jobi-zaloha-storage (--r2)
 #   ZALOHA_AGE_IDENTITA      soubor se soukromým klíčem age (--r2, zálohy .age)
 #   BACKUP_PASSPHRASE        heslo ke starším zálohám .gpg (--github, --r2)
@@ -78,7 +79,7 @@ while [ $# -gt 0 ]; do
     --zaloha) ZDROJ="slozka"; ZALOHA_SLOZKA="${2:-}"; [ -n "$ZALOHA_SLOZKA" ] || chyba "--zaloha potřebuje složku"; shift ;;
     --nanecisto|--dry-run) NANECISTO=1 ;;
     --ano|--yes) ANO=1 ;;
-    -h|--help) sed -n '2,54p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,55p' "$0"; exit 0 ;;
     *) chyba "Neznámý přepínač: $1 (nápověda: --help)" ;;
   esac
   shift

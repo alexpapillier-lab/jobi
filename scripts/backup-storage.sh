@@ -28,6 +28,7 @@
 #   SUPABASE_DB_URL            vždy (evidence souborů, ověření)
 #   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY   vždy
 #   R2_BUCKET                  výchozí jobi-zaloha-storage
+#   R2_JURISDICTION            eu pro bucket s jurisdikcí EU (jiný endpoint)
 #   SUPABASE_S3_ACCESS_KEY, SUPABASE_S3_SECRET_KEY         cesta s3
 #   SUPABASE_S3_ENDPOINT       nebo SUPABASE_URL, ze které se odvodí
 #   SUPABASE_S3_REGION         výchozí eu-west-1 (region projektu Jobi)
@@ -123,7 +124,7 @@ RCLONE_SPOLECNE=(--fast-list --checkers 16 --transfers 8 --retries 5 --low-level
                  --stats 1m --stats-one-line --stats-log-level NOTICE)
 [ "$NANECISTO" = 1 ] && RCLONE_SPOLECNE+=(--dry-run)
 
-echo "Režim: $REZIM, cíl: r2:$R2_BUCKET, datum koše: $DATUM, začátek: $START"
+echo "Režim: $REZIM, cíl: r2:$R2_BUCKET (jurisdikce ${R2_JURISDICTION:-default}), datum koše: $DATUM, začátek: $START"
 [ "$NANECISTO" = 1 ] && echo "NANEČISTO – nic se nezapíše."
 
 # --- Co je v databázi --------------------------------------------------------
