@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Program pro servis hodinek a šperků | jobi</title>
+  <meta name="description" content="Software pro hodinářství a servis šperků: strojek, kalibr, vodotěsnost a deklarovaná hodnota jen na zakázkový list, stav Odesláno do servisu značky, kontrola po opravě.">
+  <link rel="canonical" href="https://appjobi.com/servis-hodinek">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="jobi">
+  <meta property="og:locale" content="cs_CZ">
+  <meta property="og:url" content="https://appjobi.com/servis-hodinek">
+  <meta property="og:title" content="Program pro servis hodinek a šperků | jobi">
+  <meta property="og:description" content="Software pro hodinářství a servis šperků: strojek, kalibr, vodotěsnost a deklarovaná hodnota jen na zakázkový list, stav Odesláno do servisu značky, kontrola po opravě.">
+  <meta property="og:image" content="https://appjobi.com/img/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/kalibr.css?v=202612101000">
+  <link rel="stylesheet" href="/kalibr-pages.css?v=202612062200">
+  <script type="application/ld+json">
+  {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "jobi", "item": "https://appjobi.com/"}, {"@type": "ListItem", "position": 2, "name": "Servis hodinek", "item": "https://appjobi.com/servis-hodinek"}]}
+  </script>
+  <script type="application/ld+json">
+  {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Uvidí zákazník v portálu deklarovanou hodnotu hodinek?", "acceptedAnswer": {"@type": "Answer", "text": "Ve výchozím nastavení ne. Deklarovaná hodnota se tiskne jen na zakázkový list, do zákaznického portálu ani do protokolu nejde. Viditelnost každého pole změníte v Nastavení."}}, {"@type": "Question", "name": "Posíláme hodinky do servisu značky. Jak to v jobi vypadá?", "acceptedAnswer": {"@type": "Answer", "text": "Obor Hodinky a šperky přidá stav Odesláno do servisu značky. Zákazník v portálu vidí, v jakém stavu zakázka je, a vy máte přehled, co je mimo dílnu."}}, {"@type": "Question", "name": "Hodí se jobi i pro zlatnictví?", "acceptedAnswer": {"@type": "Answer", "text": "Obor přidá typ Šperk s poli druh, materiál, ryzost, hmotnost, kameny a velikost a úkony jako čištění, změna velikosti prstenu, pájení řetízku nebo zasazení kamene."}}, {"@type": "Question", "name": "Kolik jobi stojí?", "acceptedAnswer": {"@type": "Answer", "text": "Prvních 30 dní je zdarma bez platební karty. Potom si vyberete jeden ze tří tarifů, ceny jsou v ceníku."}}]}
+  </script>
+  <link rel="stylesheet" href="/kalibr-v3.css?v=202612101500">
+  <link rel="stylesheet" href="/kalibr-obory.css?v=202612101500">
+
+  <script src="/app.js?v=202612101500" defer></script>
+
+</head>
+<body>
+<a class="skip" href="#obsah">Přeskočit na obsah</a>
+
+<!-- ============ HLAVIČKA (sdílená komponenta) ============ -->
+<header class="nav" id="hlavicka">
+  <div class="wrap nav-in">
+    <div class="brand-box">
+      <a class="brand" href="/" aria-label="jobi – domů">
+        <svg class="mark" viewBox="0 0 260 260" aria-hidden="true" focusable="false"><rect width="260" height="260" rx="58" fill="#2ec8ff"/><path fill="#fff" transform="translate(130 130) scale(0.7) translate(-132.8 -159.5) scale(1,-1) translate(0,-260) translate(46.55,15.48)" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></svg>
+        <b>jobi</b>
+      </a>
+    </div>
+    <nav class="nav-links" aria-label="Hlavní navigace">
+      <a href="/funkce">Funkce</a>
+      <a href="/upravy-na-miru">Úpravy na míru</a>
+      <a href="/cenik">Ceník</a>
+      <a href="/prechod-na-jobi">Přechod na jobi</a>
+      <a href="/o-nas">O&nbsp;nás</a>
+    </nav>
+    <div class="nav-act">
+      <a class="nav-login" href="/servis/">Přihlásit se</a>
+      <a class="btn btn-primary btn-sm" href="/servis/?registrace=1"><span class="cta-long">Vyzkoušet zdarma</span><span class="cta-short">Vyzkoušet</span></a>
+      <details class="menu" id="menu">
+        <summary class="menu-btn"><span class="t-open">Menu</span><span class="t-close">Zavřít</span></summary>
+        <div class="menu-sheet">
+          <nav aria-label="Hlavní navigace">
+            <a href="/funkce">Funkce</a>
+            <a href="/upravy-na-miru">Úpravy na míru</a>
+            <a href="/cenik">Ceník</a>
+            <a href="/prechod-na-jobi">Přechod na jobi</a>
+            <a href="/o-nas">O&nbsp;nás</a>
+            <a href="/servis/">Přihlásit se</a>
+          </nav>
+          <div class="menu-foot">
+            <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
+            <a class="btn btn-outline" href="/upravy-na-miru#konzultace">Domluvit konzultaci</a>
+            <p class="mono">software pro řízení servisů</p>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</header>
+
+<main id="obsah" tabindex="-1">
+
+<section class="ph" aria-labelledby="ph-h">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="Drobečková navigace"><ol><li><a href="/">jobi</a></li><li><span aria-current="page">Servis hodinek</span></li></ol></nav>
+    <h1 id="ph-h">Program pro servis hodinek a&nbsp;šperků</h1>
+    <p class="lead">Zakázka se strojkem, kalibrem, vodotěsností a&nbsp;deklarovanou hodnotou, která zůstane jen na zakázkovém listu. Výměna baterie, revize strojku i&nbsp;zakázka odeslaná do servisu značky v&nbsp;jedné evidenci.</p>
+    <div class="actions">
+      <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
+      <a class="btn btn-outline" href="/cenik">Ceník</a>
+    </div>
+  </div>
+</section>
+<section class="sec zk-wrap" id="ukazka" aria-labelledby="ukazka-h">
+  <div class="wrap grid area-sec">
+    <div class="rail"><h2 id="ukazka-h">Takhle vypadá zakázka na hodinky</h2>
+      <p>Typy Hodinky, Šperk a&nbsp;Hodiny přidá obor Hodinky a&nbsp;šperky. Pole pro IMEI a&nbsp;heslo se u&nbsp;nich nenabízí, sériové číslo se jmenuje Reference / SN.</p>
+    </div>
+    <figure class="zk" role="group" aria-label="Ukázka zakázky SN26000312 s fiktivními daty">
+      <div class="zk-head"><b>SN26000312</b><span class="zk-dev">Seiko 5 Automatic</span><span class="zk-stav" style="--c:#10b981">Testování</span></div>
+      <dl class="zk-dl">
+        <div class="zk-l"><dt>Zákazník</dt><dd>Eva Horáková</dd></div>
+        <div><dt>Typ zařízení</dt><dd>Hodinky</dd></div>
+        <div class="zk-l"><dt>Reference / SN</dt><dd>SNK809K2 / 4N1234</dd></div>
+        <div><dt>Strojek</dt><dd>Automatický</dd></div>
+        <div class="zk-l"><dt>Kalibr</dt><dd>7S26</dd></div>
+        <div><dt>Vodotěsnost</dt><dd>3 bar</dd></div>
+        <div class="zk-l"><dt>Deklarovaná hodnota</dt><dd>4&nbsp;500&nbsp;Kč<small>Jen na zakázkový list</small></dd></div>
+        <div><dt>Materiál pouzdra</dt><dd>ocel</dd></div>
+        <div class="zk-full"><dt>Stav při převzetí</dt><dd><div class="zk-chips"><span data-on>Škrábance</span><span>Prasklé sklíčko</span><span>Stojí</span><span>Zamlžené</span><span>Poškozený řemínek</span></div></dd></div>
+        <div class="zk-full"><dt>Příslušenství</dt><dd><div class="zk-chips"><span data-on>Řemínek / náramek</span><span>Náhradní články</span><span>Krabička</span><span>Záruční list</span></div></dd></div>
+        <div class="zk-full"><dt>Opravy z ceníku</dt><dd><table class="zk-opravy"><tbody><tr><td>Revize strojku</td><td>1&nbsp;990&nbsp;Kč</td></tr><tr><td>Výměna baterie a těsnění se zkouškou vodotěsnosti</td><td>450&nbsp;Kč</td></tr><tr class="zk-sum"><td>Celkem</td><td>2&nbsp;440&nbsp;Kč</td></tr></tbody></table></dd></div>
+        <div class="zk-l"><dt>Kontrola po opravě</dt><dd>Hodinky, 4 body</dd></div>
+      </dl>
+      <figcaption class="zk-foot">Ukázka s&nbsp;fiktivními daty. Pole a&nbsp;nabídky odpovídají šabloně oboru Hodinky a&nbsp;šperky.</figcaption>
+    </figure>
+  </div>
+</section>
+<section class="sec" id="prijem" aria-labelledby="prijem-h">
+  <div class="wrap grid area-sec">
+    <div class="rail"><h2 id="prijem-h">Příjem hodinek a&nbsp;šperků</h2></div>
+    <div class="body">
+      <p>U&nbsp;hodinek vyberete strojek (quartz, automatický, manuální) a&nbsp;zapíšete kalibr, materiál pouzdra, vodotěsnost a&nbsp;deklarovanou hodnotu. U&nbsp;šperku druh, materiál, ryzost, hmotnost v&nbsp;gramech, kameny a&nbsp;velikost. Stav při převzetí naklikáte z&nbsp;nabídky a&nbsp;vyfotíte telefonem přes QR kód.</p>
+      <p>Deklarovaná hodnota se tiskne na zakázkový list, ale do portálu ani do protokolu nejde. Viditelnost každého pole si nastavíte sami.</p>
+      <ul class="pts-list"><li>Úkony: výměna baterie, zkouška vodotěsnosti, výměna řemínku, zkrácení náramku, revize strojku, leštění, výměna sklíčka</li><li>U&nbsp;šperků čištění, změna velikosti prstenu, pájení řetízku, zasazení kamene, rytí, zakázková výroba</li><li>Kategorie dílů: baterie, těsnění, řemínky a&nbsp;náramky, sklíčka, drahé kovy</li></ul>
+    </div>
+  </div>
+</section>
+<section class="sec" id="vydani" aria-labelledby="vydani-h">
+  <div class="wrap grid area-sec">
+    <div class="rail"><h2 id="vydani-h">Servis značky, kontrola a&nbsp;vydání</h2><a class="link arrow" href="/funkce/komunikace">Komunikace se zákazníky</a></div>
+    <div class="body">
+      <p>Když hodinky posíláte do servisu značky, přepnete zakázku do stavu Odesláno do servisu značky. Zákazník v&nbsp;portálu vidí stav a&nbsp;termín a&nbsp;nemusí kvůli tomu volat.</p>
+      <p>Před vydáním technik projde kontrolu: u&nbsp;hodinek chod a&nbsp;přesnost, vodotěsnost, korunku a&nbsp;tlačítka a&nbsp;čistotu, u&nbsp;šperku pevnost kamenů, spoje a&nbsp;zapínání, povrch a&nbsp;hmotnost po opravě. Výsledek se vytiskne do protokolu.</p>
+      <ul class="pts-list"><li>SMS nebo e-mail zákazníkovi, když je zakázka připravená k&nbsp;vyzvednutí</li><li>Záruka opravy se zapíše při vydání</li><li>Faktura ze zakázky s&nbsp;QR platbou</li></ul>
+    </div>
+  </div>
+</section>
+<section class="sec" id="faq" aria-labelledby="faq-h">
+  <div class="wrap grid">
+    <header class="rail">
+      <h2 id="faq-h">Časté dotazy</h2>
+      <div class="ask">
+        <p>Nenašli jste odpověď? Napište vývojáři, který jobi programuje.</p>
+        <p><a class="link" href="mailto:info@appjobi.com?subject=Dotaz%20k%20Jobi">info@appjobi.com</a></p>
+        <p><a class="link arrow" href="/napoveda">Nápověda k&nbsp;aplikaci</a></p>
+      </div>
+    </header>
+    <div class="body faq">
+      <details open>
+        <summary><span>Uvidí zákazník v&nbsp;portálu deklarovanou hodnotu hodinek?</span><span class="tog" aria-hidden="true"></span></summary>
+        <p>Ve výchozím nastavení ne. Deklarovaná hodnota se tiskne jen na zakázkový list, do zákaznického portálu ani do protokolu nejde. Viditelnost každého pole změníte v&nbsp;Nastavení.</p>
+      </details>
+      <details>
+        <summary><span>Posíláme hodinky do servisu značky. Jak to v&nbsp;jobi vypadá?</span><span class="tog" aria-hidden="true"></span></summary>
+        <p>Obor Hodinky a&nbsp;šperky přidá stav Odesláno do servisu značky. Zákazník v&nbsp;portálu vidí, v&nbsp;jakém stavu zakázka je, a&nbsp;vy máte přehled, co je mimo dílnu.</p>
+      </details>
+      <details>
+        <summary><span>Hodí se jobi i&nbsp;pro zlatnictví?</span><span class="tog" aria-hidden="true"></span></summary>
+        <p>Obor přidá typ Šperk s&nbsp;poli druh, materiál, ryzost, hmotnost, kameny a&nbsp;velikost a&nbsp;úkony jako čištění, změna velikosti prstenu, pájení řetízku nebo zasazení kamene.</p>
+      </details>
+      <details>
+        <summary><span>Kolik jobi stojí?</span><span class="tog" aria-hidden="true"></span></summary>
+        <p>Prvních 30&nbsp;dní je zdarma bez platební karty. Potom si vyberete jeden ze tří tarifů, ceny jsou v <a class="link" href="/cenik">ceníku</a>.</p>
+      </details>
+    </div>
+  </div>
+</section>
+<section class="sec" aria-labelledby="dalsi-h">
+  <div class="wrap">
+    <div class="grid head"><h2 id="dalsi-h">Další obory a&nbsp;související stránky</h2></div>
+    <nav class="areas" aria-labelledby="dalsi-h"><a href="/servis-mobilu"><strong>Servis mobilů</strong><span>Telefony a&nbsp;tablety: IMEI, kód, stav displeje.</span></a><a href="/servis-pocitacu"><strong>Servis počítačů</strong><span>Notebooky a&nbsp;PC: sériové číslo, záloha dat, kontrola po opravě.</span></a><a href="/opravna-elektroniky"><strong>Opravna elektroniky a&nbsp;spotřebičů</strong><span>Konzole, kávovary, vysavače, velké spotřebiče.</span></a><a href="/servis-kol"><strong>Servis kol a&nbsp;elektrokol</strong><span>Číslo rámu, baterie ve Wh, najeté kilometry.</span></a><a href="/funkce/zakazky"><strong>Evidence zakázek</strong><span>Příjem, stavy, reklamace, dokumenty.</span></a></nav>
+  </div>
+</section>
+<!-- ============ ZÁVĚREČNÁ VÝZVA ============ -->
+<section class="sec final" aria-labelledby="final-h">
+  <div class="wrap grid">
+    <h2 id="final-h">Vyzkoušejte jobi na vlastních zakázkách</h2>
+    <div class="r">
+      <p class="lead">Zkušební období trvá 30&nbsp;dní a&nbsp;nepotřebujete k&nbsp;němu platební kartu. Když si nebudete jistí, jestli jobi pokryje to, co váš servis potřebuje, napište nám předem.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
+        <a class="btn btn-outline" href="/upravy-na-miru#konzultace">Domluvit konzultaci</a>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- ============ PATIČKA (sdílená komponenta) ============ -->
+<footer class="site-foot" id="paticka">
+  <div class="wrap">
+    <div class="grid">
+      <div class="fb">
+        <a class="brand" href="/" aria-label="jobi – domů">
+          <svg class="mark" viewBox="0 0 260 260" aria-hidden="true" focusable="false"><rect width="260" height="260" rx="58" fill="#2ec8ff"/><path fill="#fff" transform="translate(130 130) scale(0.7) translate(-132.8 -159.5) scale(1,-1) translate(0,-260) translate(46.55,15.48)" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></svg>
+          <b>jobi</b>
+        </a>
+        <p>Software pro řízení servisů a&nbsp;opraven.</p>
+        <p class="mail"><a class="link" href="mailto:info@appjobi.com">info@appjobi.com</a></p>
+      </div>
+      <nav class="col" aria-labelledby="pat-produkt">
+        <h2 id="pat-produkt">Produkt</h2>
+        <a href="/funkce">Přehled funkcí</a>
+        <a href="/funkce/zakazky">Zakázky</a>
+        <a href="/funkce/komunikace">Komunikace</a>
+        <a href="/funkce/fakturace">Fakturace</a>
+        <a href="/funkce/sklad">Sklad</a>
+        <a href="/funkce/pobocky">Tým a&nbsp;pobočky</a>
+      </nav>
+      <nav class="col" aria-labelledby="pat-obory">
+        <h2 id="pat-obory">Pro obory</h2>
+        <a href="/servis-mobilu">Servis mobilů</a>
+        <a href="/servis-pocitacu">Servis počítačů</a>
+        <a href="/opravna-elektroniky">Opravna elektroniky</a>
+        <a href="/servis-kol">Servis kol</a>
+        <a href="/servis-hodinek">Servis hodinek</a>
+      </nav>
+      <nav class="col col-wide" aria-labelledby="pat-dalsi">
+        <h2 id="pat-dalsi">Další informace</h2>
+        <a href="/upravy-na-miru">Úpravy na míru</a>
+        <a href="/integrace">Integrace</a>
+        <a href="/cenik">Ceník</a>
+        <a href="/prechod-na-jobi">Přechod na jobi</a>
+        <a href="/jobi-vs-excel">Jobi, nebo Excel a&nbsp;papír</a>
+        <a href="/bezpecnost">Bezpečnost dat</a>
+        <a href="/novinky">Novinky</a>
+      </nav>
+      <nav class="col" aria-labelledby="pat-jobi">
+        <h2 id="pat-jobi">jobi</h2>
+        <a href="/o-nas">O&nbsp;nás</a>
+        <a href="/kontakt">Kontakt</a>
+        <a href="/napoveda">Nápověda</a>
+        <a href="/status">Stav služeb</a>
+      </nav>
+    </div>
+    <div class="legal mono">
+      <p><span>© 2026 jobi</span> <span>Provozovatel Alex Papillier, IČO&nbsp;08902844</span></p>
+      <nav aria-label="Právní dokumenty">
+        <a href="/obchodni-podminky">Obchodní podmínky</a>
+        <a href="/ochrana-osobnich-udaju">Ochrana osobních údajů</a>
+        <a href="/zpracovani-udaju">Zpracování osobních údajů</a>
+      </nav>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

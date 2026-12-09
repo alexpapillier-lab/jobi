@@ -256,6 +256,38 @@
     });
   }
 
+  /* ---- Odložené snímky: <img data-src> a <source data-srcset> ----
+     Načtou se, až se k nim čtenář posune (200 px předem). Samotné
+     loading="lazy" nestačí: Chrome stahuje líné obrázky až ~1 250 px pod
+     viditelnou částí, takže se na úvodu načetly i bez posunu. Bez
+     IntersectionObserveru se načtou hned, bez JavaScriptu je ukáže <noscript>. */
+  var odlozene = doc.querySelectorAll("img[data-src]");
+  if (odlozene.length) {
+    var nacti = function (img) {
+      var obal = img.parentNode;
+      if (obal && obal.tagName === "PICTURE") {
+        obal.querySelectorAll("source[data-srcset]").forEach(function (s) {
+          s.setAttribute("srcset", s.getAttribute("data-srcset"));
+          s.removeAttribute("data-srcset");
+        });
+      }
+      img.setAttribute("src", img.getAttribute("data-src"));
+      img.removeAttribute("data-src");
+    };
+    if ("IntersectionObserver" in window) {
+      var hlidac = new IntersectionObserver(function (zaznamy) {
+        zaznamy.forEach(function (z) {
+          if (!z.isIntersecting) return;
+          hlidac.unobserve(z.target);
+          nacti(z.target);
+        });
+      }, { rootMargin: "200px 0px" });
+      odlozene.forEach(function (img) { hlidac.observe(img); });
+    } else {
+      odlozene.forEach(nacti);
+    }
+  }
+
   /* ---- Starší podstránky (site.css): mobilní menu v původní hlavičce ----
      Zůstává do převodu podstránek na nový vzhled. */
   var header = doc.getElementById("site-header");
