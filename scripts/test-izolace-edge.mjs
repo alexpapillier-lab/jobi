@@ -208,9 +208,16 @@ async function zavolej(f, kdo, metoda, navic) {
 }
 
 // Běží vůbec edge runtime? Bez toho by každá funkce hlásila 502.
+// Runtime se může zrovna restartovat (supabase start → functions serve),
+// proto se čeká až minutu.
 {
-  const r = await fetch(`${API}/functions/v1/public-docs`, { headers: { apikey: KLIC } }).catch(() => null);
-  if (!r || r.status === 502 || r.status === 503) {
+  let r = null;
+  for (let i = 0; i < 30; i++) {
+    r = await fetch(`${API}/functions/v1/public-docs`, { headers: { apikey: KLIC } }).catch(() => null);
+    if (r && r.status === 200) break;
+    await new Promise((ok) => setTimeout(ok, 2000));
+  }
+  if (!r || r.status !== 200) {
     console.error(`CHYBA: edge funkce neodpovídají (${r?.status ?? "bez odpovědi"}) – běží supabase functions serve?`);
     process.exit(1);
   }

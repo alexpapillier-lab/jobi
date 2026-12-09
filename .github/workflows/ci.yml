@@ -190,6 +190,13 @@ jobs:
             echo "TWILIO_AUTH_TOKEN=izolace_$(openssl rand -hex 16)"
           } > /tmp/funkce.env
           nohup supabase functions serve --no-verify-jwt --env-file /tmp/funkce.env > /tmp/funkce.log 2>&1 &
+          # `supabase start` (od CLI 2.1xx) pouští edge runtime sám a serve ho
+          # pak restartuje – 200 od starého runtime nic neznamená. Čeká se
+          # proto, až serve ohlásí svůj runtime, a teprve pak na odpověď.
+          for i in $(seq 1 60); do
+            grep -q "Using supabase-edge-runtime" /tmp/funkce.log && break
+            sleep 2
+          done
           for i in $(seq 1 60); do
             kod="$(curl -s -o /dev/null -w '%{http_code}' "$API_URL/functions/v1/public-docs" || true)"
             if [ "$kod" = "200" ]; then echo "Funkce běží."; exit 0; fi
