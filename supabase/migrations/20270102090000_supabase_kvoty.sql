@@ -16,6 +16,7 @@
 -- Upozornění: když projekce do konce cyklu přesáhne 80 % kvóty, zápis vloží do error_logs
 -- řádek s kódem `kvota.<metrika>` (nejvýš jeden za metriku a den). Hodinový hlídač
 -- alerts-check bere prefix `kvota.` jako serverovou poruchu → e-mail majiteli s tlumením 6 h.
+-- Totéž platí pro ostatní služby (pole `sluzby`): stav pozor/problém → `kvota.<klic>`.
 -- Selhání měření přes API se zapíše jako `kvoty_mereni.selhalo` (jen do Centra chyb,
 -- e-mail až při běžném prahu množství chyb).
 --
@@ -41,7 +42,11 @@ create table if not exists public.supabase_kvoty_mereni (
   -- {"egress": 41800000000, "mau": 11, ...} – bajty u velikostí, jinak počty.
   metriky jsonb not null default '{}'::jsonb,
   -- Technická hláška, proč API neodpovědělo (bez tokenu a hlaviček).
-  chyba text
+  chyba text,
+  -- Ostatní služby, které můžou přerušit provoz (expirace domény a certifikátů, ručně
+  -- zadané termíny, plánované workflow GitHubu, buildy Cloudflare Pages):
+  -- [{"klic": "tls_appjobi_com", "nazev": "…", "hodnota": "…", "stav": "ok|pozor|problem|nezname", "detail": "…"}]
+  sluzby jsonb not null default '[]'::jsonb
 );
 create index if not exists idx_supabase_kvoty_mereni_mereno on public.supabase_kvoty_mereni (mereno desc);
 alter table public.supabase_kvoty_mereni enable row level security;
@@ -106,7 +111,8 @@ $$;
 revoke all on function public._supabase_kvoty_ziva(timestamptz) from public, anon, authenticated;
 
 -- Zápis měření z GitHub workflow (jen service_role). Vstup:
---   { "metriky": { "egress": 123, ... } | null, "chyba": "…" | null, "beh": "url běhu" | null }
+--   { "metriky": { "egress": 123, ... } | null, "chyba": "…" | null, "beh": "url běhu" | null,
+--     "sluzby": [{ "klic", "nazev", "hodnota", "stav", "detail" }] | null }
 -- Chybějící db/storage/mau se doplní z databáze. Vrací uložené metriky a seznam překročení.
 create or replace function public.jobi_supabase_kvoty_zapis(p_mereni jsonb)
 returns jsonb language plpgsql volatile security definer set search_path = public as $$
@@ -123,7 +129,21 @@ declare
   v_kvota double precision;
   v_procent integer;
   v_prekroceni jsonb := '[]'::jsonb;
+  v_sluzby jsonb := '[]'::jsonb;
+  v_s jsonb;
 begin
+  -- Ostatní služby: jen položky se známým tvarem, texty zkrácené a vyčištěné.
+  if jsonb_typeof(p_mereni->'sluzby') = 'array' then
+    select coalesce(jsonb_agg(jsonb_build_object(
+             'klic', left(regexp_replace(x->>'klic', '[^a-z0-9_]', '_', 'g'), 60),
+             'nazev', left(x->>'nazev', 120),
+             'hodnota', left(x->>'hodnota', 120),
+             'stav', case when x->>'stav' in ('ok', 'pozor', 'problem') then x->>'stav' else 'nezname' end,
+             'detail', public._provoz_sanitizuj(x->>'detail', 300))), '[]'::jsonb)
+      into v_sluzby
+      from jsonb_array_elements(p_mereni->'sluzby') x
+     where jsonb_typeof(x) = 'object' and coalesce(x->>'klic', '') <> '' and coalesce(x->>'nazev', '') <> '';
+  end if;
   select * into v_cyklus from public._supabase_cyklus(v_ted);
   -- Ponechá jen číselné hodnoty známých metrik (nic jiného se do tabulky nedostane).
   select coalesce(jsonb_object_agg(k, v), '{}'::jsonb) into v_api
@@ -133,8 +153,8 @@ begin
   -- Živé hodnoty z DB jen tam, kde API nic nedalo.
   v_metriky := public._supabase_kvoty_ziva(v_cyklus.od) || v_api;
 
-  insert into public.supabase_kvoty_mereni (mereno, cyklus_od, cyklus_do, zdroj, metriky, chyba)
-  values (v_ted, v_cyklus.od, v_cyklus."do", case when v_api = '{}'::jsonb then 'databaze' else 'management_api' end, v_metriky, v_chyba);
+  insert into public.supabase_kvoty_mereni (mereno, cyklus_od, cyklus_do, zdroj, metriky, chyba, sluzby)
+  values (v_ted, v_cyklus.od, v_cyklus."do", case when v_api = '{}'::jsonb then 'databaze' else 'management_api' end, v_metriky, v_chyba, v_sluzby);
 
   -- Podíl uplynulého cyklu; první den se kumulativní projekce nedělá (příliš krátký vzorek).
   v_podil := extract(epoch from (v_ted - v_cyklus.od)) / extract(epoch from (v_cyklus."do" - v_cyklus.od));
@@ -158,6 +178,17 @@ begin
               'supabase-kvoty', 'server',
               jsonb_build_object('hodnota', v_hodnota, 'projekce', round(v_projekce::numeric), 'kvota', v_kvota,
                                  'cyklusOd', v_cyklus.od, 'cyklusDo', v_cyklus."do", 'beh', left(p_mereni->>'beh', 300)));
+    end if;
+  end loop;
+
+  for v_s in select * from jsonb_array_elements(v_sluzby) loop
+    continue when v_s->>'stav' not in ('pozor', 'problem');
+    v_prekroceni := v_prekroceni || jsonb_build_object('klic', v_s->>'klic', 'stav', v_s->>'stav');
+    if not exists (select 1 from public.error_logs where code = 'kvota.' || (v_s->>'klic') and created_at >= date_trunc('day', v_ted)) then
+      insert into public.error_logs (code, message, source, platform, context)
+      values ('kvota.' || (v_s->>'klic'),
+              format('%s: %s%s', v_s->>'nazev', v_s->>'hodnota', coalesce(' – ' || nullif(v_s->>'detail', ''), '')),
+              'supabase-kvoty', 'server', jsonb_build_object('stav', v_s->>'stav', 'beh', left(p_mereni->>'beh', 300)));
     end if;
   end loop;
 
@@ -190,7 +221,7 @@ begin
     'ziva', public._supabase_kvoty_ziva(v_cyklus.od),
     'mereni', coalesce((
       select jsonb_agg(jsonb_build_object('mereno', m.mereno, 'cyklusOd', m.cyklus_od, 'zdroj', m.zdroj, 'metriky', m.metriky,
-                                          'chyba', nullif(public._provoz_sanitizuj(m.chyba, 300), '')) order by m.mereno)
+                                          'chyba', nullif(public._provoz_sanitizuj(m.chyba, 300), ''), 'sluzby', m.sluzby) order by m.mereno)
         from public.supabase_kvoty_mereni m
        where m.mereno >= v_cyklus.od - interval '1 month'
     ), '[]'::jsonb)

@@ -17,7 +17,8 @@ export const HRANICE_UPOZORNENI = 0.8;
 export const STARE_MERENI_H = 36;
 
 export type KvotaDef = { klic: string; nazev: string; kvota: number; jednotka: "bajty" | "pocet"; druh: "kumulativni" | "stav"; uctujeOd?: string };
-export type MereniKvot = { mereno: string; cyklusOd: string; zdroj: "management_api" | "databaze"; metriky: Record<string, number | null>; chyba: string | null };
+export type Sluzba = { klic: string; nazev: string; hodnota: string; stav: "ok" | "pozor" | "problem" | "nezname"; detail: string | null };
+export type MereniKvot = { mereno: string; cyklusOd: string; zdroj: "management_api" | "databaze"; metriky: Record<string, number | null>; chyba: string | null; sluzby?: Sluzba[] };
 export type KvotyData = { ted: string; cyklusOd: string; cyklusDo: string; kvoty: KvotaDef[]; ziva: Record<string, number | null>; mereni: MereniKvot[] };
 
 export type RadekKvoty = KvotaDef & {
@@ -93,4 +94,12 @@ export function hodnotaKvoty(jednotka: KvotaDef["jednotka"], v: number | null): 
   const gb = v / 1e9;
   if (gb < 1) return `${Math.round(v / 1e6).toLocaleString("cs-CZ")} MB`;
   return `${gb.toLocaleString("cs-CZ", { maximumFractionDigits: gb < 10 ? 2 : 1 })} GB`;
+}
+
+/** Ostatní služby z posledního měření, nejhorší nahoře. */
+export function sluzbyZMereni(d: KvotyData): { sluzby: Sluzba[]; mereno: string | null } {
+  const m = d.mereni.at(-1);
+  const poradi = { problem: 0, pozor: 1, nezname: 2, ok: 3 } as const;
+  const sluzby = [...(m?.sluzby ?? [])].sort((a, b) => (poradi[a.stav] ?? 2) - (poradi[b.stav] ?? 2));
+  return { sluzby, mereno: m?.mereno ?? null };
 }

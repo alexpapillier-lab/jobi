@@ -94,3 +94,41 @@ describe("kvóty Supabase – odpověď Management API", () => {
     expect(naBajty(0.22)).toBe(220_000_000);
   });
 });
+
+describe("ostatní služby", async () => {
+  const { stavDnu, stavBuildu, nactiTerminy, klicZ } = await import("../../../scripts/kvoty/sluzby.mjs");
+  const { sluzbyZMereni } = await import("./kvoty");
+
+  it("expirace → stav", () => {
+    expect(stavDnu(70)).toBe("ok");
+    expect(stavDnu(20)).toBe("pozor");
+    expect(stavDnu(3)).toBe("problem");
+    expect(stavDnu(-1)).toBe("problem");
+    expect(stavDnu(null)).toBe("nezname");
+    expect(stavDnu(10, { pozor: 14, problem: 5 })).toBe("pozor");
+  });
+
+  it("buildy Pages: projekce za měsíc, pozor od 60 % limitu", () => {
+    const ted = new Date("2026-12-09T08:00:00Z");
+    expect(stavBuildu(394, 500, ted).stav).toBe("problem");
+    expect(stavBuildu(90, 500, ted).stav).toBe("pozor"); // 90 za 8,3 dne → ~335 = 67 %
+    expect(stavBuildu(30, 500, ted).stav).toBe("ok");
+    expect(stavBuildu(394, 5000, ted).stav).toBe("ok");
+  });
+
+  it("termíny z proměnné JOBI_TERMINY", () => {
+    expect(nactiTerminy("")).toEqual([]);
+    expect(nactiTerminy('[{"nazev":"A","datum":"2027-06-06"},{"nazev":"B","datum":"nesmysl"},{"datum":"2027-01-01"}]')).toHaveLength(1);
+    expect(() => nactiTerminy("{")).toThrow(/JSON/);
+    expect(klicZ("Apple client secret – přihlášení")).toBe("apple_client_secret_prihlaseni");
+  });
+
+  it("admin řadí nejhorší nahoru", () => {
+    const m = data().mereni[0];
+    const s = sluzbyZMereni(data({ mereni: [{ ...m, sluzby: [
+      { klic: "a", nazev: "A", hodnota: "", stav: "ok", detail: null },
+      { klic: "b", nazev: "B", hodnota: "", stav: "problem", detail: null },
+    ] }] }));
+    expect(s.sluzby.map((x) => x.klic)).toEqual(["b", "a"]);
+  });
+});

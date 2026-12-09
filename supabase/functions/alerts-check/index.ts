@@ -222,7 +222,7 @@ async function zjistitPodnety(
       nadpis: druh === "zaloha"
         ? `Záloha (${jmeno}) selhala`
         : druh === "kvota"
-        ? `Supabase: ${jmeno} míří nad 80 % kvóty tarifu Pro (Owner → Provoz → Spotřeba)`
+        ? `Limit služby: ${jmeno} – hrozí přerušení provozu (Owner → Provoz → Spotřeba)`
         : `Edge funkce ${jmeno} selhala ${rr.length}× za posledních ${popisOkna(oknoMinut)}`,
       podrobnosti: shrnout(rr),
     });
@@ -311,7 +311,41 @@ async function zjistitPodnety(
     podnety.push(...podnetyBezpecnosti(bezpecnost as PodkladyBezpecnosti));
   }
 
+  // Kredit Twilia: když dojde, SMS přestanou odcházet všem servisům naráz.
+  // Údaje k Twiliu jsou jen tady v Supabase secrets, proto se to nehlídá
+  // z GitHub workflow. Hranice TWILIO_KREDIT_MIN (výchozí 10, v měně účtu).
+  const kredit = await kreditTwilia();
+  if (kredit && kredit.zustatek < kredit.hranice) {
+    podnety.push({
+      druh: "twilio_kredit",
+      nadpis: `Twilio: zbývá ${kredit.zustatek.toFixed(2)} ${kredit.mena} kreditu (hranice ${kredit.hranice})`,
+      podrobnosti: ["Po vyčerpání přestanou odcházet SMS všem servisům. Dobít: console.twilio.com → Billing (nebo zapnout auto-recharge)."],
+    });
+  }
+
   return podnety;
+}
+
+/** Zůstatek účtu Twilio; null = Twilio není nastavené nebo neodpovědělo (jen do logu). */
+async function kreditTwilia(): Promise<{ zustatek: number; mena: string; hranice: number } | null> {
+  const sid = Deno.env.get("TWILIO_ACCOUNT_SID")?.trim();
+  const token = Deno.env.get("TWILIO_AUTH_TOKEN")?.trim();
+  if (!sid || !token) return null;
+  try {
+    const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Balance.json`, {
+      headers: { Authorization: `Basic ${btoa(`${sid}:${token}`)}` },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) { console.error("[alerts-check] Twilio Balance HTTP", r.status); return null; }
+    const j = await r.json() as { balance?: string; currency?: string };
+    const zustatek = Number(j.balance);
+    if (!Number.isFinite(zustatek)) return null;
+    const hranice = Number(Deno.env.get("TWILIO_KREDIT_MIN") ?? "") || 10;
+    return { zustatek, mena: j.currency ?? "", hranice };
+  } catch (e) {
+    console.error("[alerts-check] Twilio Balance:", e instanceof Error ? e.message : String(e));
+    return null;
+  }
 }
 
 function shrnout(radky: { code: string; message: string | null; app_version: string | null }[]): string[] {

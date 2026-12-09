@@ -5,7 +5,7 @@
 import { useMemo } from "react";
 import { Skelet, Stav } from "../ui";
 import { ODKAZ_GITHUB, volej, useNacteni } from "./data";
-import { hodnotaKvoty, stavMereni, vyhodnotKvoty, type KvotyData } from "./kvoty";
+import { hodnotaKvoty, sluzbyZMereni, stavMereni, vyhodnotKvoty, type KvotyData } from "./kvoty";
 import { Cas } from "./prvky";
 
 const procenta = (x: number | null) => (x === null ? "–" : `${Math.round(x * 100)} %`);
@@ -15,6 +15,7 @@ export function KvotySupabase() {
   const d = useNacteni(() => volej<KvotyData>("owner_supabase_kvoty"), "supabase-kvoty");
   const radky = useMemo(() => (d.data ? vyhodnotKvoty(d.data) : []), [d.data]);
   const mereni = d.data ? stavMereni(d.data) : null;
+  const ostatni = d.data ? sluzbyZMereni(d.data) : null;
   const ted = d.data ? new Date(d.data.ted) : new Date();
   const nad = radky.filter((r) => r.ton === "pozor" || r.ton === "problem");
   const souhrn = radky.some((r) => r.ton === "problem") ? "problem" : nad.length ? "pozor" : mereni?.stare ? "nezname" : "ok";
@@ -62,6 +63,18 @@ export function KvotySupabase() {
               ))}
           </tbody>
         </table>
+      </div>
+      <div className="ow-sec"><h2>Ostatní služby</h2><span>{ostatni?.mereno ? <>certifikáty, doména, termíny, GitHub, Cloudflare Pages · <Cas iso={ostatni.mereno} ted={ted} /></> : "zatím neměřeno"}</span></div>
+      <div className="ow-box">
+        {!ostatni?.sluzby.length ? <p className="ow-dim" style={{ margin: 0 }}>{d.nacitam && !d.data ? "Načítám…" : "Denní workflow zatím nic nezměřilo."}</p>
+          : <ul className="pv-seznam">{ostatni.sluzby.map((s) => (
+            <li key={s.klic} style={{ flexWrap: "wrap" }}>
+              <Stav ton={s.stav === "nezname" ? "klid" : s.stav}>{s.stav === "ok" ? "OK" : s.stav === "pozor" ? "Pozor" : s.stav === "problem" ? "Problém" : "?"}</Stav>
+              <b style={{ fontWeight: 550 }}>{s.nazev}</b>
+              <span className="ow-num">{s.hodnota}</span>
+              {s.detail && <span className="ow-dim" style={{ minWidth: 0, flex: "1 1 240px", fontSize: 12 }}>{s.detail}</span>}
+            </li>
+          ))}</ul>}
       </div>
       <p className="ow-dim" style={{ fontSize: 12, margin: "6px 2px 16px" }}>
         Management API jednou denně (workflow supabase-kvoty.yml, token jen v GitHub secrets); velikost DB, úložiště a odhad MAU živě z databáze – bere se vyšší hodnota.

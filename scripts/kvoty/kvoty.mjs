@@ -12,10 +12,14 @@
  * s popisem chyby a job skončí červeně, ať je to vidět v GitHub Actions.
  * Token ani adresa DB se nikdy nevypisují.
  *
+ * 3. Ostatní služby (sluzby.mjs): certifikáty, doména, ruční termíny (proměnná
+ *    JOBI_TERMINY), vypnuté workflow a neaktivita na GitHubu, buildy Cloudflare Pages.
+ *
  * Volby: --nanecisto = jen načte a vypíše, do DB nic nezapíše.
  */
 import { spawnSync } from "node:child_process";
 import { mapujUsage } from "./usage.mjs";
+import { zkontrolujSluzby } from "./sluzby.mjs";
 
 const API = "https://api.supabase.com";
 const nanecisto = process.argv.includes("--nanecisto");
@@ -69,6 +73,19 @@ try {
 
 if (metriky) for (const [k, v] of Object.entries(metriky)) console.log(`  ${k.padEnd(18)} ${popis(k, v)}`);
 
+const sluzby = await zkontrolujSluzby({
+  hosty: ["appjobi.com", "www.appjobi.com", "api.appjobi.com", "capture.appjobi.com", `${ref}.supabase.co`],
+  domena: "appjobi.com",
+  repo: process.env.GITHUB_REPOSITORY || "alexpapillier-lab/jobi",
+  githubToken: process.env.GITHUB_TOKEN?.trim(),
+  terminy: process.env.JOBI_TERMINY,
+  pagesLimit: Number(process.env.PAGES_BUILDY_LIMIT) || 500,
+});
+for (const s of sluzby) {
+  console.log(`  [${s.stav.padEnd(7)}] ${s.nazev}: ${s.hodnota}`);
+  if (s.stav === "pozor" || s.stav === "problem") console.log(`::warning::${s.nazev}: ${s.hodnota}${s.detail ? ` – ${s.detail}` : ""}`);
+}
+
 if (nanecisto) {
   console.log("Nanečisto – do databáze se nic nezapsalo.");
   process.exit(chyba ? 1 : 0);
@@ -78,9 +95,9 @@ if (!dbUrl) {
   process.exit(1);
 }
 
-const vysledek = zapis({ metriky, chyba, beh: behUrl });
+const vysledek = zapis({ metriky, chyba, beh: behUrl, sluzby });
 console.log(`Uloženo (cyklus ${vysledek.cyklusOd.slice(0, 10)} – ${vysledek.cyklusDo.slice(0, 10)}).`);
 for (const p of vysledek.prekroceni ?? []) {
-  console.log(`::warning::${p.klic}: projekce do konce cyklu ${p.procent} % kvóty – zapsáno do error_logs (kvota.${p.klic}).`);
+  console.log(`::warning::${p.klic}: ${p.procent != null ? `projekce do konce cyklu ${p.procent} % kvóty` : p.stav} – zapsáno do error_logs (kvota.${p.klic}).`);
 }
 process.exit(chyba ? 1 : 0);
