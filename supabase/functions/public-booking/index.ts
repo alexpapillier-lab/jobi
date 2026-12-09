@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { otiskKlienta } from "../_shared/limity.ts";
+import { otiskKlienta, vyhodnotLimit } from "../_shared/limity.ts";
 import { mailServisuHtml, mailZakaznikoviHtml, predmetServisu, predmetZakaznikovi, type RezervaceMail } from "../_shared/bookingMail.ts";
 import { resendFetch, type PojistkaKlient } from "../_shared/resend.ts";
 import { zamceniServisu } from "../_shared/pristup.ts";
@@ -22,7 +22,11 @@ import { tajnyKlic } from "../_shared/klice.ts";
  * IP solený dnem, viz limity.ts), 60 za hodinu na servis, skryté pole proti
  * robotům. Potvrzení zákazníkovi má vlastní limit na e-mail a na servis za
  * den (rezervace_potvrzeni_povol) a neobsahuje volný text z formuláře.
+ * Čtení nastavení (GET) má limit jako ceník: 60/min z adresy, 600/min na servis.
  */
+
+/** Produkční projekt – jen pro něj existuje Worker api.appjobi.com. */
+const PRODUKCE = "https://ijtvcgolsdsrquqbvjrz.supabase.co";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -177,9 +181,13 @@ async function potvrdZakaznikovi(svc: PojistkaKlient, servis: Servis, r: Rezerva
 }
 
 function embedSkript(slug: string): string {
-  // Přímo edge funkce, ne api.appjobi.com: rezervací je pár denně, cache
-  // Workeru tu nic nepřinese a formulář funguje, i když Worker nemá cestu.
+  // Nastavení formuláře se čte přes api.appjobi.com (Worker s cache na hraně),
+  // protože se načítá při každém zobrazení stránky servisu. Když Worker
+  // nepomůže, zkusí se edge funkce přímo. Odeslání rezervace jde vždy přímo:
+  // je jich pár denně a limit na IP potřebuje skutečnou adresu návštěvníka.
   const api = `${Deno.env.get("SUPABASE_URL")}/functions/v1`;
+  // Worker míří jen na produkční projekt – lokálně a ve stagingu se jde přímo.
+  const brana = api.startsWith(PRODUKCE) ? "https://api.appjobi.com/v1/booking" : "";
   // Styly jsou v jednom bloku s vlastní předponou, aby se nepotkaly se
   // stylem webu servisu. Barvy jdou přebít proměnnou --jobi-akcent.
   const styl = `
@@ -218,6 +226,7 @@ function embedSkript(slug: string): string {
   "use strict";
   var SLUG = ${JSON.stringify(slug)};
   var API = ${JSON.stringify(api)};
+  var BRANA = ${JSON.stringify(brana)};
   var cil = document.getElementById("jobi-rezervace");
   if (!cil) { return; }
 
@@ -251,6 +260,20 @@ function embedSkript(slug: string): string {
     return h + " h" + (m ? " " + m + " min" : "");
   }
 
+  function nactiNastaveni() {
+    function z(adresa) {
+      return fetch(adresa).then(function (r) { if (!r.ok) { var e = new Error("nedostupné"); e.status = r.status; throw e; } return r.json(); });
+    }
+    var prima = API + "/public-booking?service=" + encodeURIComponent(SLUG);
+    if (!BRANA) { return z(prima); }
+    return z(BRANA + "?service=" + encodeURIComponent(SLUG))
+      .catch(function (e) {
+        // 404 (servis rezervace nemá) a 429 (limit) platí i pro přímou cestu.
+        if (e && (e.status === 404 || e.status === 429)) { throw e; }
+        return z(prima);
+      });
+  }
+
   function nactiCenik() {
     return fetch("https://api.appjobi.com/v1/catalog?service=" + encodeURIComponent(SLUG))
       .then(function (r) { if (!r.ok) { throw new Error(); } return r.json(); })
@@ -260,7 +283,7 @@ function embedSkript(slug: string): string {
   }
 
   Promise.all([
-    fetch(API + "/public-booking?service=" + encodeURIComponent(SLUG)).then(function (r) { if (!r.ok) { throw new Error("nedostupné"); } return r.json(); }),
+    nactiNastaveni(),
     nactiCenik(),
   ])
     .then(function (vysledky) {
@@ -518,6 +541,18 @@ serve(async (req) => {
     }
     const servis = await najdiServis(svc, slug);
     if (!servis) return json({ error: "Rezervace nejsou k dispozici" }, 404);
+    // Stejný limit jako ceník (60/min z adresy, 600/min na servis). Počítá se
+    // až po nalezení servisu, aby cizí slug nešel použít k vyčerpání limitu.
+    // Rozbité počítadlo formulář nezavře.
+    const { data: pocty, error: chybaPoctu } = await svc.rpc("api_zapocitej_cteni", {
+      p_service_id: servis.id,
+      p_klic: await otiskKlienta(req),
+      p_endpoint: "booking",
+    });
+    if (chybaPoctu) console.error("[public-booking] počítadlo čtení selhalo:", chybaPoctu.message);
+    const radek = Array.isArray(pocty) ? pocty[0] : pocty;
+    const limit = vyhodnotLimit(Number(radek?.za_servis ?? 0), Number(radek?.za_klic ?? 0));
+    if (limit.prekroceno) return json({ error: limit.duvod }, 429, { "Retry-After": "60" });
     const n = servis.nastaveni;
     return json({ service: servis.name, dny: n.dny, od: n.od, do: n.do, krokMin: n.krokMin, uvod: n.uvod }, 200, { "Cache-Control": "public, max-age=300" });
   }
