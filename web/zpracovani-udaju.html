@@ -171,7 +171,7 @@
         <tr><td data-t="Kdo">Supabase</td><td data-t="K čemu">databáze, přihlašování, úložiště fotografií</td><td data-t="Kde jsou data">Evropská unie (Irsko)</td></tr>
         <tr><td data-t="Kdo">Cloudflare</td><td data-t="K čemu">provoz webu a&nbsp;webové verze aplikace; průchod veřejného API a&nbsp;synchronizace kontaktů do telefonů (api.appjobi.com)</td><td data-t="Kde jsou data">EU a&nbsp;další (síť CDN)</td></tr>
         <tr><td data-t="Kdo">Cloudflare</td><td data-t="K čemu">převod dokumentů do PDF ve webové verzi aplikace (Browser Rendering)</td><td data-t="Kde jsou data">síť Cloudflare, jen po dobu převodu</td></tr>
-        <tr><td data-t="Kdo">Cloudflare</td><td data-t="K čemu">zálohy (R2): denní záloha databáze zašifrovaná před nahráním (denní zálohy 30&nbsp;dní, měsíční 12&nbsp;měsíců) a&nbsp;denní kopie fotografií, podpisů a&nbsp;dalších souborů (smazané soubory 30&nbsp;dní)</td><td data-t="Kde jsou data">úložiště Cloudflare R2, umístění volí Cloudflare (může být i&nbsp;mimo EU)</td></tr>
+        <tr><td data-t="Kdo">Cloudflare</td><td data-t="K čemu">zálohy (R2): denní záloha databáze zašifrovaná před nahráním (denní zálohy 30&nbsp;dní, měsíční 12&nbsp;měsíců) a&nbsp;denní kopie fotografií, podpisů a&nbsp;dalších souborů (smazané soubory 30&nbsp;dní)</td><td data-t="Kde jsou data">Cloudflare R2, jurisdikce EU (data uložena v&nbsp;EU)</td></tr>
         <tr><td data-t="Kdo">GitHub</td><td data-t="K čemu">spouštění automatických záloh (GitHub Actions); data jsou na serveru GitHubu jen po dobu běhu zálohy a&nbsp;záloha databáze odchází zašifrovaná</td><td data-t="Kde jsou data">USA (standardní smluvní doložky)</td></tr>
         <tr><td data-t="Kdo">Twilio</td><td data-t="K čemu">odesílání a&nbsp;příjem SMS, přesměrování příchozích hovorů na telefon servisu</td><td data-t="Kde jsou data">USA (standardní smluvní doložky)</td></tr>
         <tr><td data-t="Kdo">Resend</td><td data-t="K čemu">odesílání e-mailů z&nbsp;aplikace</td><td data-t="Kde jsou data">USA (standardní smluvní doložky)</td></tr>
@@ -190,10 +190,11 @@
       ke dni účinnosti změny.</p>
 
     <h2 id="predavani-mimo-eu">6. Předávání mimo EU</h2>
-    <p>Databáze i&nbsp;fotografie jsou uložené v&nbsp;Evropské unii (Supabase, Irsko). Mimo EU se
+    <p>Databáze i&nbsp;fotografie jsou uložené v&nbsp;Evropské unii (Supabase, Irsko), zálohy rovněž
+      (Cloudflare R2 s&nbsp;jurisdikcí EU). Mimo EU se
       údaje dostávají jen u&nbsp;služeb uvedených v&nbsp;článku 5 a&nbsp;jen v&nbsp;rozsahu, který
-      daná služba potřebuje: odeslání SMS a&nbsp;e-mailů, dotaz na nápovědu v&nbsp;aplikaci, běh
-      automatické zálohy a&nbsp;uložení záloh v&nbsp;Cloudflare R2. Předání se opírá
+      daná služba potřebuje: odeslání SMS a&nbsp;e-mailů, dotaz na nápovědu v&nbsp;aplikaci a&nbsp;běh
+      automatické zálohy (GitHub Actions). Předání se opírá
       o&nbsp;standardní smluvní doložky Evropské komise, případně o&nbsp;rozhodnutí
       o&nbsp;odpovídající ochraně pro rámec EU–USA.</p>
 
