@@ -95,13 +95,13 @@ export const PRUVODCI: Pruvodce[] = [
   {
     id: "dnes",
     nazev: "Dnes",
-    popis: "Jedna obrazovka na ráno: po termínu, dnešní termíny, rezervace, k převzetí, čeká na díl, přidělené vám a nepřečtené zprávy.",
+    popis: "Jedna obrazovka na ráno: po termínu, zapomenuté zakázky, dnešní termíny, rezervace, k převzetí, čeká na díl, přidělené vám a nepřečtené zprávy.",
     page: "dnes",
     novinkaOd: "2026-09-27",
     kroky: [
       { page: "dnes", title: "K čemu to je", description: "Co je potřeba dnes vyřešit, bez hledání a filtrů. Každá karta má počet v hlavičce; kliknutím na řádek otevřete detail zakázky a po zavření jste zpátky tady.", selector: sel("page-dnes"), icon: "orders" },
       { page: "dnes", title: "Vyberte Jen moje, nebo Celý tým", description: "Jen moje zúží všechny karty na zakázky přidělené vám; Celý tým ukáže všechno i se jménem technika. Když servis techniky nepřiděluje, přepínač tu není.", selector: sel("dnes-rozsah"), icon: "team" },
-      { page: "dnes", title: "Začněte zakázkami po termínu", description: "Podle pole Předpokládaný termín dokončení; nejdéle po termínu je nahoře. Klikněte na zakázku a posuňte termín, nebo ji dodělejte.", selector: sel("dnes-po-terminu"), icon: "orders" },
+      { page: "dnes", title: "Začněte zakázkami po termínu", description: "Podle pole Předpokládaný termín dokončení; nejdéle po termínu je nahoře. Klikněte na zakázku a posuňte termín, nebo ji dodělejte. Hned vedle může být karta Zapomenuté zakázky: zakázky, které leží ve stavu déle, než máte v Nastavení → Zakázky → Dlouho ve stavu.", selector: sel("dnes-po-terminu"), icon: "orders" },
       { page: "dnes", title: "Vyřiďte rezervace na dnes", description: "Zákazníci objednaní přes formulář na webu. Kliknutím rovnou založíte zakázku s údaji z rezervace.", selector: sel("dnes-rezervace"), icon: "customers" },
       { page: "dnes", title: "Připraveno k převzetí", description: "Hotové zakázky, pro které si zákazník může přijít; nahoře ty, které leží nejdéle. Zavolejte nebo pošlete SMS z detailu.", selector: sel("dnes-k-prevzeti"), icon: "orders" },
       { page: "dnes", title: "Čeká na díl a na zákazníka", description: "Na díl čeká zakázka s objednaným dílem, který ještě nedorazil. Na zákazníka čeká odeslaná cenová nabídka bez odpovědi.", selector: sel("dnes-dil"), icon: "inventory" },
@@ -117,7 +117,7 @@ export const PRUVODCI: Pruvodce[] = [
       { page: "orders", title: "K čemu to je", description: "Seznam všech zakázek servisu. Odsud zakládáte nové, hledáte staré a přepínáte stav; podrobnosti jsou v detailu zakázky.", selector: sel("sidebar-nav-orders"), icon: "orders" },
       { page: "orders", title: "Hledání", description: "Napište jméno, telefon, zařízení, číslo zakázky nebo text z poznámky – seznam se filtruje hned při psaní. Křížkem nebo Esc hledání zrušíte.", selector: sel("orders-search"), icon: "orders" },
       { page: "orders", title: "Skupiny zakázek", description: "Klikněte na Vše, Aktivní (rozpracované), Dokončené nebo Reklamace. S přidělováním je tu i Moje, s pobočkami Přesuny.", selector: sel("orders-groups"), icon: "orders" },
-      { page: "orders", title: "Filtr podle stavu", description: "Rozbalte a vyberte stav – nabízí jen stavy, které ve skupině jsou, i s počtem zakázek.", selector: sel("orders-status-filter"), icon: "orders" },
+      { page: "orders", title: "Filtr podle stavu", description: "Rozbalte a vyberte stav – nabízí jen stavy, které ve skupině jsou, i s počtem zakázek. Když hlídáte zakázky, které leží ve stavu moc dlouho, je vedle tlačítko Dlouho ve stavu: ukáže jen ty po limitu.", selector: sel("orders-status-filter"), icon: "orders" },
       { page: "orders", title: "Nová zakázka", description: "Klikněte na + Nová zakázka a vyplňte zákazníka, zařízení a požadovanou opravu. Krok za krokem to ukáže průvodce Přijmout zakázku.", selector: sel("orders-new-btn"), icon: "orders" },
       { page: "orders", title: "Nová reklamace", description: "Otevře se příjem reklamace jako u zakázky: vyberte původní zakázku a jobi převezme zákazníka i zařízení a ukáže, jestli je v záruce. Reklamaci založíte i z detailu hotové zakázky přes nabídku „…“ (průvodce Přijmout reklamaci).", selector: sel("orders-new-claim-btn"), icon: "reklamace" },
       { page: "orders", title: "Hotovo – pracujte v seznamu", description: "Stav zakázky přepnete přímo v řádku, kliknutím otevřete detail s opravami, cenami, fotkami, tiskem a SMS (průvodce Detail zakázky).", selector: sel("orders-list"), icon: "orders" },
@@ -449,14 +449,14 @@ export const PRUVODCI: Pruvodce[] = [
   {
     id: "nastaveni-dni-ve-stavu",
     nazev: "Dlouho ve stavu",
-    popis: "Štítek „V tomto stavu N dní“ u zakázek, které ve stavu leží moc dlouho.",
+    popis: "Štítek „V tomto stavu N dní“, filtr v seznamu a karta na Dnes pro zakázky, které ve stavu leží moc dlouho.",
     page: "settings",
     settingsSubsection: "orders_dni_ve_stavu",
     kroky: [
       { ...ns("orders", "orders_dni_ve_stavu"), title: "K čemu to je", description: "Zakázka, kterou někdo zapomněl přepnout (třeba Dokončeno místo Připraveno k vyzvednutí), dostane v seznamu červený štítek a poznáte ji bez otevírání.", selector: sel("settings-sub-orders_dni_ve_stavu"), icon: "settings" },
       { ...ns("orders", "orders_dni_ve_stavu"), title: "Zaškrtněte hlídané stavy", description: "Vyberte jeden nebo víc stavů, včetně vlastních. Bez zaškrtnutého stavu je funkce vypnutá.", selector: sel("settings-dni-ve-stavu-stavy"), icon: "settings" },
       { ...ns("orders", "orders_dni_ve_stavu"), title: "U každého stavu zadejte počet dní", description: "Vedle každého zaškrtnutého stavu je vlastní počet dní, od kterého se štítek ukáže. Třeba Dokončeno po 2 dnech a Čeká na díl po 14. Počítá se od poslední změny stavu, jiné úpravy zakázky ho nenulují.", selector: sel("settings-dni-ve-stavu-dni"), icon: "settings" },
-      { ...ns("orders", "orders_dni_ve_stavu"), title: "Hotovo", description: "V seznamu zakázek i v detailu uvidíte štítek „V tomto stavu N dní“. Po přepnutí zakázky do jiného stavu zmizí.", selector: sel("sidebar-nav-orders"), icon: "settings" },
+      { ...ns("orders", "orders_dni_ve_stavu"), title: "Hotovo", description: "V seznamu zakázek i v detailu uvidíte štítek „V tomto stavu N dní“. Po přepnutí zakázky do jiného stavu zmizí. Všechny takové zakázky najdete tlačítkem Dlouho ve stavu v seznamu zakázek a na stránce Dnes v kartě Zapomenuté zakázky.", selector: sel("sidebar-nav-orders"), icon: "settings" },
     ],
   },
   {

@@ -41,6 +41,8 @@ export type ZakazkaDnes = {
   transitShipmentId: string | null;
   /** Stav cenové nabídky z portálu; chybí na databázi bez portálových sloupců. */
   quoteStatus: string | null;
+  /** Kdy zakázka přešla do aktuálního stavu (karta Zapomenuté zakázky). */
+  statusChangedAt?: string | null;
 };
 
 export type StavDnes = { key: string; label: string; isFinal: boolean };
@@ -74,6 +76,7 @@ export function mapujZakazkuDnes(r: Record<string, unknown>): ZakazkaDnes {
     locationBranchId: s(r.location_branch_id),
     transitShipmentId: s(r.transit_shipment_id),
     quoteStatus: s(r.quote_status),
+    statusChangedAt: s(r.status_changed_at),
   };
 }
 

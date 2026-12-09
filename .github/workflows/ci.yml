@@ -92,6 +92,8 @@ jobs:
             supabase/functions/ares-firma/index.ts \
             supabase/functions/_shared/obory.ts \
             supabase/functions/service-create/index.ts \
+            supabase/functions/_shared/limitUzivatele.ts \
+            supabase/functions/document-pdf/index.ts \
             supabase/functions/_shared/pripominky.ts \
             supabase/functions/email-odhlaseni/index.ts \
             supabase/functions/_shared/pozvanka.ts \
