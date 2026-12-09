@@ -135,6 +135,12 @@
       },
       "poznamka": "rezervace servisu B – vlastník i člen A dostanou 404 (nečlen), anonym 401; GET 405"
     },
+    "rezervace-pripominka": {
+      "poznamka": "jen pro plánovač – bez tajemství z Vaultu 401, GET 405"
+    },
+    "rezervace-zakaznik": {
+      "poznamka": "vymyšlený token (t) – odkaz zákazníka na rezervaci; bez platného tokenu 400/404"
+    },
     "service-create": {},
     "service-delete-own": {},
     "service-manage": {},

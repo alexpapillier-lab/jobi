@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Ověření, že nejste robot</title>
+  <link rel="stylesheet" href="overeni.css?v=20270105" />
+  <!-- Rám pro rezervační formulář na webech servisů (D1). Bez cookies a bez
+       inline skriptů (CSP ve web/_headers). overeni.js musí běžet dřív než
+       api.js – oba jsou defer, pořadí platí. -->
+  <script defer src="overeni.js?v=20270105"></script>
+  <script defer src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=jobiOvereniNacteno"></script>
+</head>
+<body>
+  <div id="widget"></div>
+</body>
+</html>

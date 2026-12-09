@@ -11,6 +11,7 @@ import {
   nactiRezervace,
   nastavStavRezervace,
   oznamZakaznikovi,
+  popisHistorie,
   popisOznameni,
   popisTerminu,
   presunRezervaci,
@@ -163,6 +164,7 @@ export function RezervacePanel({
     const kol = otevrena ? kolize.get(r.id) ?? [] : [];
     const prosla = otevrena && r.preferred_at && new Date(r.preferred_at).getTime() < ted;
     const posledni = r.oznameni && r.oznameni.length > 0 ? popisOznameni(r.oznameni[r.oznameni.length - 1]) : null;
+    const zmenaZakaznika = r.historie && r.historie.length > 0 ? r.historie[r.historie.length - 1] : null;
     return (
       <li
         key={r.id}
@@ -193,6 +195,11 @@ export function RezervacePanel({
             <span style={{ color: "var(--muted)" }}> · termín {popisTerminu(r)}</span>
           </div>
           {r.note && <div style={{ color: "var(--muted)" }}>{r.note}</div>}
+          {zmenaZakaznika && (
+            <div data-zmena-zakaznika style={{ fontSize: 12, fontWeight: 700, color: "var(--info-strong, #075985)" }}>
+              ↻ {popisHistorie(zmenaZakaznika)}
+            </div>
+          )}
           {posledni && (
             <div data-oznameni style={{ fontSize: 12, color: posledni.ok ? "var(--success-text, #16a34a)" : "var(--warning-text, #b45309)" }}>
               {posledni.ok ? "✓ " : "! "}{posledni.text}

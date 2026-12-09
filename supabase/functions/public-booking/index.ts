@@ -5,7 +5,9 @@ import { mailServisuHtml, mailZakaznikoviHtml, predmetServisu, predmetZakaznikov
 import { resendFetch, type PojistkaKlient } from "../_shared/resend.ts";
 import { zamceniServisu } from "../_shared/pristup.ts";
 import { tajnyKlic } from "../_shared/klice.ts";
-import { chybaTerminu, prazskyDenACas, zavreneDny, zavrenoZConfigu, type ZavrenoOdDo } from "../_shared/rezervaceTermin.ts";
+import { chybaTerminu, prazskyDenACas, zavreneDny } from "../_shared/rezervaceTermin.ts";
+import { kontaktZConfigu, nastaveniZConfigu, odkazZmeny, type NastaveniRezervaci } from "../_shared/rezervaceServis.ts";
+import { adresaRamu, overTurnstile, turnstileKonfig } from "../_shared/turnstile.ts";
 
 /**
  * Online rezervace z webu servisu.
@@ -20,8 +22,9 @@ import { chybaTerminu, prazskyDenACas, zavreneDny, zavrenoZConfigu, type Zavreno
  * vracejí totéž, aby se přes endpoint nedaly hádat slugy.
  *
  * Ochrana: limit 10 rezervací za hodinu a 30 za den z jedné adresy (otisk
- * IP solený dnem, viz limity.ts), 60 za hodinu na servis, skryté pole proti
- * robotům. Potvrzení zákazníkovi má vlastní limit na e-mail a na servis za
+ * IP solený dnem, viz limity.ts), 60 za hodinu a 100 za den na servis,
+ * skryté pole proti robotům a – když majitel nastaví klíče – Cloudflare
+ * Turnstile (_shared/turnstile.ts). Potvrzení zákazníkovi má vlastní limit na e-mail a na servis za
  * den (rezervace_potvrzeni_povol) a neobsahuje volný text z formuláře.
  * Čtení nastavení (GET) má limit jako ceník: 60/min z adresy, 600/min na servis.
  */
@@ -41,37 +44,10 @@ const LIMIT_NA_KLIENTA_HOD = 10;
 const LIMIT_NA_SERVIS_HOD = 60;
 // Za den z jedné adresy (otisk IP je solený dnem, takže je to kalendářní den).
 const LIMIT_NA_KLIENTA_DEN = 30;
+// Za den na servis (D1) – i malý servis má rezervací jednotky denně; víc je útok.
+const LIMIT_NA_SERVIS_DEN = 100;
 
-type Nastaveni = {
-  zapnuto: boolean;
-  /** Dny v týdnu 1 = pondělí … 7 = neděle. */
-  dny: number[];
-  od: string;
-  do: string;
-  krokMin: number;
-  uvod: string;
-  /** Státní svátky zavřeno (výchozí ano). */
-  svatky: boolean;
-  /** Vlastní zavřené dny (dovolená). */
-  zavreno: ZavrenoOdDo[];
-};
-
-const VYCHOZI: Nastaveni = { zapnuto: false, dny: [1, 2, 3, 4, 5], od: "09:00", do: "17:00", krokMin: 30, uvod: "", svatky: true, zavreno: [] };
-
-function nastaveniZConfigu(raw: unknown): Nastaveni {
-  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const cas = (v: unknown, def: string) => (typeof v === "string" && /^\d{1,2}:\d{2}$/.test(v) ? v.padStart(5, "0") : def);
-  return {
-    zapnuto: r.zapnuto === true,
-    dny: Array.isArray(r.dny) ? r.dny.filter((d): d is number => typeof d === "number" && d >= 1 && d <= 7) : VYCHOZI.dny,
-    od: cas(r.od, VYCHOZI.od),
-    do: cas(r.do, VYCHOZI.do),
-    krokMin: typeof r.krokMin === "number" && r.krokMin >= 10 && r.krokMin <= 120 ? r.krokMin : VYCHOZI.krokMin,
-    uvod: typeof r.uvod === "string" ? r.uvod.slice(0, 400) : "",
-    svatky: r.svatky !== false,
-    zavreno: zavrenoZConfigu(r.zavreno),
-  };
-}
+type Nastaveni = NastaveniRezervaci;
 
 type Servis = { id: string; name: string | null; nastaveni: Nastaveni; email: string | null; telefon: string | null; adresa: string | null };
 
@@ -89,17 +65,7 @@ async function najdiServis(svc: ReturnType<typeof createClient>, slug: string): 
   const config = (nast?.config ?? {}) as Record<string, unknown>;
   const nastaveni = nastaveniZConfigu(config.rezervace);
   if (!nastaveni.zapnuto) return null;
-  const firma = (config.companyData ?? {}) as Record<string, unknown>;
-  const t = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
-  const adresa = [t(firma.addressStreet), [t(firma.addressZip), t(firma.addressCity)].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null;
-  return {
-    id: servis.id,
-    name: t(firma.name) ?? servis.name,
-    nastaveni,
-    email: typeof firma.email === "string" && firma.email.includes("@") ? firma.email : null,
-    telefon: t(firma.phone),
-    adresa,
-  };
+  return { id: servis.id, nastaveni, ...kontaktZConfigu(config, servis.name) };
 }
 
 const s = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -225,6 +191,7 @@ function embedSkript(slug: string): string {
 .jobi-rez__patka{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
 .jobi-rez__odeslat{padding:13px 22px;border:none;border-radius:10px;background:var(--jobi-akcent);color:#fff;font:inherit;font-weight:700;cursor:pointer;transition:opacity .15s}
 .jobi-rez__odeslat:disabled{opacity:.6;cursor:progress}
+.jobi-rez__overeni{display:block;border:0;width:100%;max-width:340px;height:72px;margin:0 0 12px;background:transparent}
 .jobi-rez__pozn{margin:0;font-size:.85em;color:var(--jobi-tlum);line-height:1.5}
 .jobi-rez__chyba{color:#dc2626;font-size:.9em}
 .jobi-rez [aria-invalid=true]{border-color:#dc2626}
@@ -453,6 +420,30 @@ function embedSkript(slug: string): string {
       var pastObal = el("div", { class: "jobi-rez__past", "aria-hidden": "true" }, [past]);
       var tlacitko = el("button", { type: "submit", class: "jobi-rez__odeslat", text: "Odeslat rezervaci" });
       var zprava = el("div", { class: "jobi-rez__chyba", role: "alert" });
+
+      // Ověření, že nejste robot (Cloudflare Turnstile v rámu na appjobi.com) –
+      // jen když ho Jobi zapnulo; token přijde z rámu přes postMessage.
+      var ramec = null, overeniToken = "";
+      if (typeof n.overeni === "string" && (n.overeni.indexOf("https://") === 0 || n.overeni.indexOf("http://localhost:") === 0)) {
+        var puvodRamu = n.overeni.split("/").slice(0, 3).join("/");
+        ramec = el("iframe", { src: n.overeni, title: "Ověření, že nejste robot", class: "jobi-rez__overeni" });
+        form.appendChild(ramec);
+        window.addEventListener("message", function (ev) {
+          if (ev.origin !== puvodRamu || !ramec || ev.source !== ramec.contentWindow) { return; }
+          var d = ev.data || {};
+          if (d.typ !== "jobi-overeni") { return; }
+          overeniToken = typeof d.token === "string" ? d.token : "";
+          if (typeof d.vyska === "number" && d.vyska > 0) { ramec.style.height = Math.min(Math.max(d.vyska, 65), 160) + "px"; }
+          if (overeniToken && zprava.textContent === CEKAM_NA_OVERENI) { zprava.textContent = ""; }
+        });
+      }
+      var CEKAM_NA_OVERENI = "Počkejte prosím, až se dokončí ověření, že nejste robot (nad tlačítkem).";
+      function obnovOvereni() {
+        if (!ramec) { return; }
+        overeniToken = "";
+        ramec.src = n.overeni + "&r=" + Date.now();
+      }
+
       form.appendChild(el("div", { class: "jobi-rez__patka" }, [tlacitko, zprava]));
       form.appendChild(pastObal);
 
@@ -593,6 +584,10 @@ function embedSkript(slug: string): string {
           datum.vstup.focus();
           return;
         }
+        if (ramec && !overeniToken) {
+          zprava.textContent = CEKAM_NA_OVERENI;
+          return;
+        }
         var preferred = datum.vstup.value ? prazskyTermin(datum.vstup.value, casSel.vstup.value || n.od) : null;
         tlacitko.disabled = true;
         var puvodni = tlacitko.textContent;
@@ -613,6 +608,7 @@ function embedSkript(slug: string): string {
             preferred_at: preferred,
             note: pozn.vstup.value,
             web: past.value,
+            turnstile: overeniToken,
           }),
         })
           // Chyba bez JSON těla (výpadek, 502 z proxy) nesmí zákazníkovi
@@ -639,6 +635,8 @@ function embedSkript(slug: string): string {
             ]));
           })
           .catch(function (e) {
+            // Token z ověření je jednorázový – pro další pokus nový.
+            obnovOvereni();
             tlacitko.disabled = false;
             tlacitko.textContent = puvodni;
             zprava.textContent = e && e.nase ? e.message : "Rezervaci se nepodařilo odeslat. Zkuste to prosím znovu, nebo nám zavolejte.";
@@ -681,7 +679,9 @@ serve(async (req) => {
     // Zavřené dny (svátky, dovolená) na rok dopředu – formulář je nenabídne.
     // Seznam je jen v otevírací dny, takže zůstává krátký (~15 svátků + dovolená).
     const zavreno = zavreneDny(n, prazskyDenACas(new Date()).datum, 370);
-    return json({ service: servis.name, dny: n.dny, od: n.od, do: n.do, krokMin: n.krokMin, uvod: n.uvod, zavreno }, 200, { "Cache-Control": "public, max-age=300" });
+    // Rám s Turnstile (D1), jen když majitel nastavil klíče.
+    const turnstile = turnstileKonfig((k) => Deno.env.get(k));
+    return json({ service: servis.name, dny: n.dny, od: n.od, do: n.do, krokMin: n.krokMin, uvod: n.uvod, zavreno, overeni: turnstile ? adresaRamu(turnstile) : null }, 200, { "Cache-Control": "public, max-age=300" });
   }
 
   if (req.method !== "POST") return json({ error: "Podporováno je GET a POST" }, 405);
@@ -702,13 +702,27 @@ serve(async (req) => {
   // Limit se započítá hned – i nevalidní pokusy stojí dotazy do databáze.
   const klic = await otiskKlienta(req);
   await Promise.all([svc.rpc("zapocitej_udalost", { p_kanal: "booking", p_klic: klic }), svc.rpc("zapocitej_udalost", { p_kanal: "booking", p_klic: `servis:${servis.id}` })]);
-  const [zaKlic, zaServis, zaKlicDen] = await Promise.all([
+  const [zaKlic, zaServis, zaKlicDen, zaServisDen] = await Promise.all([
     pocet(svc, "booking", klic, 60),
     pocet(svc, "booking", `servis:${servis.id}`, 60),
     pocet(svc, "booking", klic, 24 * 60),
+    pocet(svc, "booking", `servis:${servis.id}`, 24 * 60),
   ]);
-  if (zaKlic > LIMIT_NA_KLIENTA_HOD || zaServis > LIMIT_NA_SERVIS_HOD || zaKlicDen > LIMIT_NA_KLIENTA_DEN) {
+  if (zaKlic > LIMIT_NA_KLIENTA_HOD || zaServis > LIMIT_NA_SERVIS_HOD || zaKlicDen > LIMIT_NA_KLIENTA_DEN || zaServisDen > LIMIT_NA_SERVIS_DEN) {
     return json({ error: "Příliš mnoho rezervací, zkuste to prosím později." }, 429, { "Retry-After": "3600" });
+  }
+
+  /* Turnstile (D1) – jen když majitel nastavil klíče. Nedostupný Cloudflare
+     rezervaci nezavře (limity platí dál), neplatný token ano. */
+  const turnstile = turnstileKonfig((k) => Deno.env.get(k));
+  if (turnstile) {
+    const ip = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+    const overeni = await overTurnstile(turnstile, s(telo.turnstile, 2048), ip);
+    if (!overeni.ok && overeni.nedostupne) console.warn("[public-booking] Turnstile nedostupný, rezervace bez ověření:", overeni.duvod);
+    else if (!overeni.ok) {
+      console.warn("[public-booking] Turnstile odmítl:", overeni.duvod);
+      return json({ error: "Ověření, že nejste robot, se nepovedlo. Zkuste to prosím znovu.", code: "overeni" }, 400);
+    }
   }
 
   const name = s(telo.name, 120);
@@ -782,12 +796,18 @@ serve(async (req) => {
     service_id: servis.id, customer_name: name, customer_phone: phone, customer_email: email || null,
     device_label: zarizeni, repair_name: repairName, repair_id: repairId, repair_ids: repairIds.length > 0 ? repairIds : null, model_name: modelName, price_estimate: priceEstimate, duration_min: durationMin,
     note: note || null, preferred_at: preferred, source: "web",
+    // Odkaz pro zákazníka (změna termínu / zrušení) – token jde jen do jeho potvrzení.
+    zmena_token: crypto.randomUUID(),
   };
   const { error } = await svc.from("bookings").insert(radek);
   if (error) {
     console.error("[public-booking] insert", error);
     return json({ error: "Rezervaci se nepodařilo uložit" }, 500);
   }
-  await Promise.all([oznamServisu(svc, servis, radek), potvrdZakaznikovi(svc, servis, { ...radek, oprava_z_ceniku: repairIds.length > 0 })]);
+  const { zmena_token, ...proServis } = radek;
+  await Promise.all([
+    oznamServisu(svc, servis, proServis),
+    potvrdZakaznikovi(svc, servis, { ...proServis, oprava_z_ceniku: repairIds.length > 0, odkaz_zmeny: odkazZmeny(zmena_token) }),
+  ]);
   return json({ ok: true }, 201);
 });
