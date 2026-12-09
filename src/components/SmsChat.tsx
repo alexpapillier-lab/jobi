@@ -6,6 +6,8 @@ import { showToast } from "./Toast";
 import { novyKlicPozadavku } from "../lib/idempotence";
 import { oznacKonverzaciPrectenou, chatJeVidet, maNeprectenePrichozi, type KlientPrecteni } from "../lib/smsPrecteni";
 import { popisStavuSms, poradiStavu, smiPrepsatStav } from "../../supabase/functions/_shared/smsDorucenky";
+import { SmsRychleOdpovedi } from "./SmsRychleOdpovedi";
+import { vlozitText } from "../lib/rychleOdpovedi";
 
 /** E.164 for Twilio. Czech: +420 + 9 digits (no leading 0). */
 function normalizeE164(phone: string): string {
@@ -97,6 +99,8 @@ export function SmsChat({
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<SmsMessage[]>([]);
   const [input, setInput] = useState("");
+  /** Místa z rychlé odpovědi, která nešlo doplnit („[Celková cena]“) – upozornění pod polem. */
+  const [chybiUdaje, setChybiUdaje] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -287,6 +291,14 @@ export function SmsChat({
     scrollToBottom(false);
   }, [messages.length, scrollToBottom]);
 
+  // Pole roste s textem (do 120 px): vložená rychlá odpověď je vidět celá.
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight + 2, 120)}px`;
+  }, [input]);
+
   const prvniZprava = !messages.some((m) => m.direction === "outbound" && !m.pending);
   const posledniOdchoziId = [...messages].reverse().find((m) => m.direction === "outbound" && !m.pending)?.id ?? null;
   const rozbor = rozborSms(input, nazevServisu ?? "", prvniZprava);
@@ -299,6 +311,7 @@ export function SmsChat({
     const odejde = rozbor.text;
 
     setInput("");
+    setChybiUdaje([]);
     const tempId = `pending-${Date.now()}`;
     const optimistic: SmsMessage = {
       id: tempId,
@@ -403,7 +416,14 @@ export function SmsChat({
     return (
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 48, color: "var(--muted)", textAlign: "center" }}>
         <p style={{ fontSize: 13, marginBottom: 12 }}>SMS pro tento servis nejsou aktivované.</p>
-        <a href="#/settings" style={{ fontSize: 13, color: "var(--accent)", textDecoration: "underline" }}>Aktivovat SMS v nastavení</a>
+        {/* Dřív odkaz „#/settings“ – aplikace adresu s # nečte, takže nic neudělal. */}
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "settings", subsection: "service_sms" } }))}
+          style={{ fontSize: 13, color: "var(--accent)", textDecoration: "underline", background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit" }}
+        >
+          Aktivovat SMS v nastavení
+        </button>
       </div>
     );
   }
@@ -489,6 +509,24 @@ export function SmsChat({
 
       <div style={{ padding: "8px 12px 12px", borderTop: "1px solid var(--border)", background: "var(--panel)" }}>
         <div style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
+          <SmsRychleOdpovedi
+            serviceId={serviceId}
+            ticketId={ticketId ?? null}
+            disabled={sending}
+            onVlozit={(text, chybi) => {
+              const el = textareaRef.current;
+              const start = el?.selectionStart ?? input.length;
+              const end = el?.selectionEnd ?? input.length;
+              const v = vlozitText(input, text, start, end);
+              setInput(v.text);
+              setChybiUdaje(chybi);
+              requestAnimationFrame(() => {
+                if (!el) return;
+                el.focus();
+                el.setSelectionRange(v.kurzor, v.kurzor);
+              });
+            }}
+          />
           <textarea
             data-tour="sms-zprava"
             ref={textareaRef}
@@ -507,6 +545,8 @@ export function SmsChat({
               background: "var(--panel-2)",
               color: "var(--text)",
               fontSize: 14,
+              // Bez toho měl textarea v prohlížeči strojové písmo.
+              fontFamily: "inherit",
               resize: "none",
               outline: "none",
             }}
@@ -536,6 +576,12 @@ export function SmsChat({
             </svg>
           </button>
         </div>
+        {chybiUdaje.some((m) => input.includes(m)) && (
+          <div data-testid="sms-rychla-odpoved-doplnit" role="status" style={{ marginTop: 6, fontSize: 12, color: "var(--warning-text)" }}>
+            Doplňte před odesláním: {chybiUdaje.filter((m) => input.includes(m)).join(", ")}
+            {!ticketId && " – chat není spojený se zakázkou, údaje zakázky jobi nezná."}
+          </div>
+        )}
         {input.trim() && (
           <div style={{ marginTop: 6, fontSize: 12, color: rozbor.prilisDlouha ? "var(--danger)" : rozbor.segmentu > 1 ? "var(--warning-text)" : "var(--muted)" }}>
             {rozbor.prilisDlouha

@@ -1108,7 +1108,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
         // Pro každého člena – přístup pro vlastní telefon.
         { key: "communication_kontakty" as const, label: "Kontakty v telefonu", keywords: ["kontakty", "telefon", "iphone", "android", "carddav", "adresář", "zákazníci", "synchronizace", "mobil"] },
         ...(isAdmin ? [{ key: "service_sms" as const, label: "SMS", keywords: ["sms", "telefonní číslo", "zprávy", "přesměrování", "hovory", "šablona zprávy"] }] : []),
-        ...(isAdmin ? [{ key: "communication_automations" as const, label: "Automatizace", keywords: ["automatizace", "pravidla", "připomínka", "sms", "e-mail", "skladné", "recenze", "vyzvednutí"] }] : []),
+        ...(isAdmin ? [{ key: "communication_automations" as const, label: "Automatizace", keywords: ["automatizace", "pravidla", "připomínka", "sms", "e-mail", "skladné", "recenze", "vyzvednutí", "rychlé odpovědi", "šablona zprávy"] }] : []),
         ...(isAdmin ? [{ key: "communication_chat" as const, label: "Chat týmu", keywords: ["chat", "zprávy", "tým", "pobočka", "soukromá zpráva", "upozornění", "zvuk"] }] : []),
         ...(isAdmin ? [{ key: "communication_report" as const, label: "Report statistik", keywords: ["report", "statistiky", "e-mail", "email", "pdf", "měsíční", "týdenní", "obrat", "zisk", "přehled", "zpráva", "souhrn"] }] : []),
       ],
@@ -1567,7 +1567,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
             <Card>
               <div style={{ fontWeight: 950, fontSize: "var(--text-base)", marginBottom: 4, color: "var(--text)" }}>Automatické zprávy</div>
               <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginBottom: 12 }}>
-                Automatické SMS při změně stavu, připomínky vyzvednutí a další pravidla nastavíte v sekci Komunikace → Automatizace.
+                Automatické SMS při změně stavu, připomínky vyzvednutí, další pravidla i rychlé odpovědi do SMS chatu nastavíte v sekci Komunikace → Automatizace.
               </div>
               <Button size="sm" onClick={() => requestSection(sectionFor("communication_automations"))}>Otevřít Automatizace</Button>
             </Card>
