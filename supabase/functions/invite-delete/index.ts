@@ -14,28 +14,24 @@ serve(async (req) => {
     return new Response("ok", { headers: corsHeaders });
   }
 
-  console.log("[invite-delete] invoked", { method: req.method, url: req.url });
-
   try {
     // Parse request body safely
     let body: any = null;
     try {
       const text = await req.text();
-      console.log("[invite-delete] raw body text", text);
       
       if (!text || text.trim() === "") {
         return new Response(
-          JSON.stringify({ error: "Empty request body" }),
+          JSON.stringify({ error: "Požadavek je prázdný.", code: "bad_request" }),
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
       
       body = JSON.parse(text);
-      console.log("[invite-delete] parsed body", body);
     } catch (e) {
       console.error("[invite-delete] invalid json", e);
       return new Response(
-        JSON.stringify({ error: "Invalid JSON body", detail: e instanceof Error ? e.message : String(e) }),
+        JSON.stringify({ error: "Požadavek má neplatný tvar.", code: "bad_request" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -44,7 +40,7 @@ serve(async (req) => {
     const authHeader = req.headers.get("authorization") ?? req.headers.get("Authorization");
     if (!authHeader) {
       return new Response(
-        JSON.stringify({ error: "Missing Authorization header" }),
+        JSON.stringify({ error: "Nejste přihlášeni. Přihlaste se a zkuste to znovu.", code: "unauthorized" }),
         { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -62,7 +58,7 @@ serve(async (req) => {
     const { data: userData, error: userErr } = await userClient.auth.getUser();
     if (userErr || !userData?.user) {
       return new Response(
-        JSON.stringify({ error: "Unauthorized", detail: userErr?.message }),
+        JSON.stringify({ error: "Přihlášení vypršelo. Přihlaste se znovu.", code: "unauthorized" }),
         { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -73,7 +69,7 @@ serve(async (req) => {
     const { inviteId, serviceId } = body;
     if (!inviteId || !serviceId) {
       return new Response(
-        JSON.stringify({ error: "Missing required fields: inviteId, serviceId" }),
+        JSON.stringify({ error: "Chybí servis nebo pozvánka.", code: "bad_request" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -92,7 +88,7 @@ serve(async (req) => {
 
       if (membershipErr || !membership) {
         return new Response(
-          JSON.stringify({ error: "Not a member of this service" }),
+          JSON.stringify({ error: "Nejste členem tohoto servisu.", code: "forbidden" }),
           { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
@@ -100,7 +96,7 @@ serve(async (req) => {
       const userRole = membership.role;
       if (userRole !== "owner" && userRole !== "admin") {
         return new Response(
-          JSON.stringify({ error: "Only owners and admins can delete invites" }),
+          JSON.stringify({ error: "Pozvánky ruší jen vlastník nebo administrátor servisu.", code: "forbidden" }),
           { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
@@ -122,18 +118,19 @@ serve(async (req) => {
       .select("id, service_id, email")
       .eq("id", inviteId)
       .eq("service_id", serviceId)
+      .is("accepted_at", null)
       .maybeSingle();
 
     if (inviteErr) {
       return new Response(
-        JSON.stringify({ error: `Failed to check invite: ${inviteErr.message}` }),
+        JSON.stringify({ error: "Pozvánku se nepodařilo zrušit. Zkuste to prosím znovu.", code: "server_error" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
     if (!invite) {
       return new Response(
-        JSON.stringify({ error: "Invite not found" }),
+        JSON.stringify({ error: "Pozvánka už neexistuje – mohla být mezitím přijatá nebo zrušená.", code: "invite_not_found" }),
         { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -144,19 +141,21 @@ serve(async (req) => {
       .delete()
       .eq("id", inviteId)
       .eq("service_id", serviceId)
+      // Mezitím přijatá pozvánka zůstane – je to záznam o tom, kdo koho přizval.
+      .is("accepted_at", null)
       .select("id");
 
     if (delErr) {
       console.error("[invite-delete] delete error", delErr);
       return new Response(
-        JSON.stringify({ error: `Failed to delete invite: ${delErr.message}` }),
+        JSON.stringify({ error: "Pozvánku se nepodařilo zrušit. Zkuste to prosím znovu.", code: "server_error" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
     if (!deleted || deleted.length === 0) {
       return new Response(
-        JSON.stringify({ error: "Invite not found (0 rows deleted)" }),
+        JSON.stringify({ error: "Pozvánka už neexistuje – mohla být mezitím přijatá nebo zrušená.", code: "invite_not_found" }),
         { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -170,7 +169,7 @@ serve(async (req) => {
   } catch (error) {
     console.error("[invite-delete] exception", error);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: "Pozvánku se nepodařilo zrušit. Zkuste to prosím znovu.", code: "server_error" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

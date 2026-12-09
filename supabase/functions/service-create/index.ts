@@ -17,12 +17,17 @@
  * Omezení: jeden uživatel si založí nejvýš MAX_SERVICES servisů. Není to
  * bezpečnostní hranice, jen zábrana proti tomu, aby jeden účet nadělal
  * stovky prázdných servisů.
+ *
+ * Frekvence: nejvýš jeden servis za 10 minut na uživatele
+ * (_shared/limitUzivatele.ts). Spolu se service-delete-own by jinak šlo
+ * zakládat a mazat servisy ve smyčce. Nad limitem 429 s českou hláškou.
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { naplanujZmeny, normalizujVyberOboru } from "../_shared/obory.ts";
 import { normalizujIco } from "../_shared/ares.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
+import { zapocitejLimity, LIMITY_ZALOZENI_SERVISU } from "../_shared/limitUzivatele.ts";
 import { mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 
 const corsHeaders = {
@@ -101,6 +106,20 @@ serve(async (req) => {
       const kolik = count ?? 0;
       const slovo = kolik === 1 ? "servis" : kolik < 5 ? "servisy" : "servisů";
       return json({ error: `Máte už ${kolik} ${slovo}. Další vám na požádání založíme.` }, 403);
+    }
+
+    // Až po všech kontrolách, které servis odmítnou z jiného důvodu –
+    // odmítnuté zakládání nemá uživateli zablokovat dalších 10 minut.
+    const limit = await zapocitejLimity(svc, userId, "service-create", LIMITY_ZALOZENI_SERVISU);
+    if (!limit.ok) {
+      return new Response(JSON.stringify({ error: limit.error }), {
+        status: limit.status,
+        headers: {
+          ...corsHeaders,
+          "Content-Type": "application/json",
+          ...(limit.retryAfter ? { "Retry-After": String(limit.retryAfter) } : {}),
+        },
+      });
     }
 
     const { data: novy, error: serviceErr } = await svc

@@ -10,6 +10,7 @@ import { ThemeLogo } from "./ThemeLogo";
 import { OvereniKodem } from "./OvereniKodem";
 import { PrihlaseniApple } from "./PrihlaseniApple";
 import { textChybyFunkce } from "../lib/edgeFunctionError";
+import { nactiInfoPozvanky, nazevRolePozvanky, datumKratce, type InfoPozvanky } from "../lib/pozvanky";
 import { B, OBAL, KARTA } from "./vstupniVzhled";
 import { MIN_DELKA_HESLA, PLACEHOLDER_HESLA, PRAVIDLO_HESLA, chybaHesla } from "../lib/pravidlaHesla";
 
@@ -58,6 +59,10 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
   /** Název servisu z načtené pozvánky; `null` = pozvánka načtená není. */
   const [pozvankaServis, setPozvankaServis] = useState<string | null>(null);
   const nactenyKod = useRef("");
+  /** Pozvánka načtená ze serveru (kam, kdo zve, role, platnost, má-li e-mail účet). */
+  const [pozvankaInfo, setPozvankaInfo] = useState<InfoPozvanky | null>(null);
+  /** Režim (registrace / přihlášení) podle pozvánky se nastaví jen jednou – pak rozhoduje uživatel. */
+  const rezimZPozvanky = useRef(false);
   const [rememberMe, setRememberMe] = useState(true);
 
   // Check for pending invite token
@@ -78,38 +83,44 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
    * „Načíst pozvánku“ bylo navíc a většina lidí kód vloží ze schránky.
    * Stejný kód se podruhé nenačítá (ref), ať se při psaní e-mailu nebo hesla
    * dotaz neopakuje.
+   *
+   * Načítá se v registraci i v přihlášení: pozvánka řekne, jestli e-mail
+   * účet už má. Kdo ho má, dostane rovnou přihlášení – dřív ho odkaz z
+   * e-mailu poslal do registrace a ta skončila „účet už existuje“.
    */
   useEffect(() => {
     const token = inviteToken.trim();
-    if (!isSignUp || !ukazKod || !supabase || token.length < MIN_DELKA_KODU) return;
+    if (!ukazKod || !supabase || token.length < MIN_DELKA_KODU) return;
     if (nactenyKod.current === token) return;
     let zruseno = false;
     const casovac = setTimeout(async () => {
       nactenyKod.current = token;
       setPrefillError("");
       setPrefillLoading(true);
-      try {
-        const { data, error: fnError } = await supabase!.functions.invoke("invite-info", { body: { token } });
-        if (zruseno) return;
-        if (fnError) throw fnError;
-        if (data?.error) throw new Error(data.error);
-        if (data?.email) setEmail(data.email);
-        setPozvankaServis(typeof data?.serviceName === "string" ? data.serviceName : "");
-      } catch (err: unknown) {
-        if (zruseno) return;
-        // Po chybě jde tentýž kód zkusit znovu (výpadek sítě), stačí ho přepsat.
-        nactenyKod.current = "";
+      const r = await nactiInfoPozvanky(token);
+      if (zruseno) return;
+      setPrefillLoading(false);
+      if (!r.ok) {
+        // Po chybě sítě jde tentýž kód zkusit znovu; neplatný kód je konečný.
+        if (!r.kod) nactenyKod.current = "";
         setPozvankaServis(null);
-        setPrefillError(await textChybyFunkce(err, "Nepodařilo načíst pozvánku"));
-      } finally {
-        if (!zruseno) setPrefillLoading(false);
+        setPozvankaInfo(null);
+        setPrefillError(r.chyba);
+        return;
+      }
+      if (r.data.email) setEmail(r.data.email);
+      setPozvankaServis(r.data.serviceName ?? "");
+      setPozvankaInfo(r.data);
+      if (!rezimZPozvanky.current && !navratOvereni) {
+        rezimZPozvanky.current = true;
+        setIsSignUp(!r.data.maUcet);
       }
     }, 600);
     return () => {
       zruseno = true;
       clearTimeout(casovac);
     };
-  }, [inviteToken, isSignUp, ukazKod]);
+  }, [inviteToken, ukazKod, navratOvereni]);
 
   const handleForgotPasswordRequest = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -593,6 +604,35 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
           </>
         ) : (
         <>
+        {pozvankaInfo && (
+          <div
+            data-karta-pozvanky
+            style={{
+              marginBottom: 20,
+              padding: "14px 16px",
+              borderRadius: 12,
+              background: "rgba(46, 200, 255, 0.08)",
+              border: "1px solid rgba(46, 200, 255, 0.45)",
+              color: "#1e293b",
+              fontSize: 13,
+              lineHeight: 1.5,
+            }}
+          >
+            <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>
+              Pozvánka do servisu {pozvankaInfo.serviceName || "v jobi"}
+            </div>
+            <div style={{ color: "#475569" }}>
+              {nazevRolePozvanky(pozvankaInfo.role)}
+              {pozvankaInfo.zve ? ` · zve ${pozvankaInfo.zve}` : ""}
+              {pozvankaInfo.expiresAt ? ` · platí do ${datumKratce(pozvankaInfo.expiresAt)}` : ""}
+            </div>
+            <div style={{ marginTop: 6, color: "#475569" }}>
+              {pozvankaInfo.maUcet
+                ? <>Účet s adresou <strong>{pozvankaInfo.email}</strong> už máte. Přihlaste se a do servisu se přidáte.</>
+                : <>Založte si účet s adresou <strong>{pozvankaInfo.email}</strong> – po registraci budete rovnou v servisu.</>}
+            </div>
+          </div>
+        )}
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           {configError && (
             <div
@@ -711,6 +751,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                       setInviteToken(newToken);
                       setPrefillError("");
                       setPozvankaServis(null);
+                      setPozvankaInfo(null);
                       if (newToken.trim()) {
                         setPendingInviteToken(newToken.trim());
                       } else {
@@ -748,7 +789,9 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                     {prefillError && (
                       <div style={{ marginTop: 6, fontSize: 12, color: "#dc2626" }}>{prefillError}</div>
                     )}
-                    {pozvankaServis !== null && (
+                    {/* Načtenou pozvánku ukazuje karta nad formulářem; tohle je
+                        záloha pro případ, že by karta neměla co ukázat. */}
+                    {pozvankaServis !== null && !pozvankaInfo && (
                       <div
                         data-pozvanka-nactena
                         style={{
@@ -777,6 +820,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                           setInviteToken("");
                           setPrefillError("");
                           setPozvankaServis(null);
+                          setPozvankaInfo(null);
                           clearPendingInviteToken();
                         }}
                         style={{
