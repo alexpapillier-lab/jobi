@@ -26,8 +26,12 @@ async function otevriPovoleniTechnika(page: Page) {
   const radek = page.getByText(TECHNIK.email).first().locator('xpath=ancestor::*[.//button[normalize-space()="Povolení"]][1]');
   await expect(radek).toBeVisible({ timeout: 30_000 });
   await radek.getByRole("button", { name: "Povolení" }).click();
-  const okno = page.getByText("Povolení pro člena").first().locator("xpath=ancestor::div[1]");
+  const okno = page.getByRole("dialog", { name: "Povolení pro člena" });
   await expect(okno).toBeVisible({ timeout: 20_000 });
+  // Dialog leží celý v okně (dřív se kvůli transformu <main> otevíral useknutý nahoře).
+  const box = await okno.boundingBox();
+  const vp = page.viewportSize();
+  expect(box && vp && box.y >= 0 && box.y + box.height <= vp.height + 1).toBeTruthy();
   return { okno, prepinac: okno.getByRole("checkbox", { name: POVOLENI }) };
 }
 

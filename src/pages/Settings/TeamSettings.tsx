@@ -1041,8 +1041,12 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
         />
       )}
 
-      {/* Dialog úpravy povolení (capabilities) u membera */}
-      {capabilitiesDialogOpen && capabilitiesMember && (
+      {/* Dialog úpravy povolení (capabilities) u membera.
+          Portál do body: <main> má transform, takže position: fixed uvnitř
+          se počítalo od obsahu stránky, ne od okna – dialog se otevíral
+          useknutý nahoře pod lištou pobočky. Hlavička a tlačítka zůstávají
+          na místě, posouvá se jen seznam práv. */}
+      {capabilitiesDialogOpen && capabilitiesMember && createPortal(
         <div
           style={{
             position: "fixed",
@@ -1052,6 +1056,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
             alignItems: "center",
             justifyContent: "center",
             zIndex: 10000,
+            padding: 16,
           }}
           onClick={() => {
             if (!capabilitiesSaving) {
@@ -1061,27 +1066,34 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
           }}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dialog-povoleni-nadpis"
+            data-testid="dialog-povoleni"
             style={{
               background: "var(--panel)",
               border: "1px solid var(--border)",
               borderRadius: "var(--radius-md)",
-              padding: 24,
-              maxWidth: 420,
-              width: "90%",
-              maxHeight: "85vh",
-              overflow: "auto",
+              maxWidth: 460,
+              width: "100%",
+              maxHeight: "calc(100dvh - 32px)",
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
               boxShadow: "var(--shadow)",
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ fontWeight: 900, fontSize: 18, marginBottom: 4, color: "var(--text)" }}>
-              Povolení pro člena
+            <div style={{ padding: "20px 24px 14px", borderBottom: "1px solid var(--border)", flexShrink: 0 }}>
+              <div id="dialog-povoleni-nadpis" style={{ fontWeight: 900, fontSize: 18, marginBottom: 4, color: "var(--text)" }}>
+                Povolení pro člena
+              </div>
+              <div style={{ fontSize: 13, color: "var(--muted)" }}>
+                {capabilitiesMember.email || capabilitiesMember.user_id} · zaškrtnutá povolení platí v tomto servisu pro roli Člen.
+              </div>
             </div>
-            <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 20 }}>
-              {capabilitiesMember.email || capabilitiesMember.user_id} · zaškrtnutá povolení platí v tomto servisu pro roli Člen.
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 20, marginBottom: 24 }}>
-              {(["Zakázky", "Zákazníci", "Nastavení", "Sklad a zařízení", "Statistiky"] as const).map((group) => {
+            <div style={{ display: "flex", flexDirection: "column", gap: 20, padding: "18px 24px", overflowY: "auto", flex: "1 1 auto", minHeight: 0, overscrollBehavior: "contain" }}>
+              {(["Zakázky", "Zákazníci", "Nastavení", "Sklad a zařízení", "Statistiky", "Pokladna"] as const).map((group) => {
                 const keysInGroup = CAPABILITY_KEYS.filter((k) => k !== "branch_only" && CAPABILITY_INFO[k]?.group === group);
                 if (keysInGroup.length === 0) return null;
                 return (
@@ -1159,7 +1171,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
                 );
               })}
             </div>
-            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", padding: "14px 24px", borderTop: "1px solid var(--border)", flexShrink: 0 }}>
               <button
                 type="button"
                 onClick={() => {
@@ -1243,7 +1255,8 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       <ConfirmDialog
