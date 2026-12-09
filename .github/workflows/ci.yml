@@ -113,7 +113,10 @@ jobs:
   #   – každá tabulka přístupná anon/authenticated má RLS,
   #   – tabulky se service_id mají zápisovou bránu,
   #   – supabase/tests/*.sql (oprávnění mezi servisy, tarify, SMS směrování)
-  #     a soubeh_*.sh (souběžné požadavky).
+  #     a soubeh_*.sh (souběžné požadavky),
+  #   – supabase/tests/izolace_servisu.sql: generický průchod VŠECH tabulek,
+  #     views, RPC a bucketů z katalogu – člen servisu A ani anonym nepřečte,
+  #     nezmění ani nesmaže data servisu B a nezvýší si roli.
   migrace:
     name: Migrace, RLS a izolace servisů
     runs-on: ubuntu-latest
@@ -131,6 +134,77 @@ jobs:
           PGBIN: /usr/lib/postgresql/17/bin
           SQL_TESTY: "1"
         run: bash scripts/test-migrace-na-cisto.sh
+
+  # Totéž na úrovni API: všechny edge funkce ze supabase/functions/* (seznam
+  # z adresáře) zavolané jako vlastník a člen servisu A, anonym a s API tokenem
+  # A / cizím tokenem – vždy s id ze servisu B. Žádná nesmí vrátit data B ani
+  # je změnit (hlídá trigger v DB), čeká se odmítnutí. Nová funkce bez záznamu
+  # v supabase/tests/izolace_edge.json test shodí. Popis ve
+  # scripts/test-izolace-edge.mjs.
+  #
+  # Lokální Supabase v runneru (jako e2e.yml), žádné produkční secrets.
+  # Tajemství webhooků (Stripe, Twilio) jsou vymyšlená, aby funkce ověřovaly
+  # podpis a nepodepsaný požadavek odmítly; ven se nic neposílá.
+  izolace-edge:
+    name: Izolace servisů – edge funkce a API
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+
+      - uses: supabase/setup-cli@v1
+        with:
+          # stejná pevná verze jako e2e.yml
+          version: 2.122.1
+
+      - name: Lokální Supabase (migrace)
+        run: supabase start -x studio,imgproxy,vector,logflare,supavisor,postgres-meta,mailpit,realtime
+
+      - name: Adresa a klíče
+        run: |
+          supabase status -o env > /tmp/supabase.env
+          set -a; . /tmp/supabase.env; set +a
+          echo "::add-mask::$SERVICE_ROLE_KEY"
+          echo "::add-mask::$SECRET_KEY"
+          case "$API_URL" in
+            http://127.0.0.1:*|http://localhost:*) ;;
+            *) echo "::error::Supabase není lokální ($API_URL)."; exit 1 ;;
+          esac
+          {
+            echo "API_URL=$API_URL"
+            echo "DB_URL=$DB_URL"
+            echo "PUBLISHABLE_KEY=${PUBLISHABLE_KEY:-$ANON_KEY}"
+          } >> "$GITHUB_ENV"
+
+      - name: Edge funkce
+        run: |
+          {
+            echo "ROOT_OWNER_ID=$(psql "$DB_URL" -At -c 'select public.root_owner_id()')"
+            echo "STRIPE_WEBHOOK_SECRET=whsec_izolace_$(openssl rand -hex 16)"
+            echo "TWILIO_AUTH_TOKEN=izolace_$(openssl rand -hex 16)"
+          } > /tmp/funkce.env
+          nohup supabase functions serve --no-verify-jwt --env-file /tmp/funkce.env > /tmp/funkce.log 2>&1 &
+          for i in $(seq 1 60); do
+            kod="$(curl -s -o /dev/null -w '%{http_code}' "$API_URL/functions/v1/public-docs" || true)"
+            if [ "$kod" = "200" ]; then echo "Funkce běží."; exit 0; fi
+            sleep 2
+          done
+          echo "::error::Edge funkce nenaběhly (poslední odpověď $kod)."
+          tail -50 /tmp/funkce.log
+          exit 1
+
+      - name: Izolace servisů přes edge funkce
+        run: node scripts/test-izolace-edge.mjs
+
+      - name: Log edge funkcí
+        if: failure()
+        run: tail -200 /tmp/funkce.log || true
 
   # Kontrola, že s anon klíčem není zvenčí vidět nic, co vidět nemá.
   # Dívá se na SKUTEČNOU databázi, ne na migrace – ty můžou být v pořádku
