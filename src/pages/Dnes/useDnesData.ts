@@ -33,7 +33,7 @@ const SLOUPCE = "id,code,title,status,customer_name,created_at,updated_at,expect
 /** Stav cenové nabídky je portálový sloupec – stará databáze ho nemusí mít. */
 const SLOUPCE_S_NABIDKOU = `${SLOUPCE},quote_status`;
 /** Stejné sloupce jako lib/rezervace – příjem se z nich předvyplní. */
-const SLOUPCE_REZERVACI = "id, service_id, status, customer_name, customer_phone, customer_email, device_label, repair_name, repair_id, repair_ids, model_name, price_estimate, duration_min, note, preferred_at, ticket_id, created_at";
+const SLOUPCE_REZERVACI = "id, service_id, status, customer_name, customer_phone, customer_email, device_label, repair_name, repair_id, repair_ids, model_name, price_estimate, duration_min, note, preferred_at, ticket_id, created_at, oznameni";
 /** Pojistka, kdyby realtime zprávu ztratil. */
 const OBNOVA_MS = 5 * 60_000;
 
@@ -153,15 +153,27 @@ export function useDnesData({
     const doo = new Date(od);
     doo.setDate(doo.getDate() + 1);
     try {
-      const res = await (supabase.from("bookings") as Dotaz)
-        .select(SLOUPCE_REZERVACI)
-        .eq("service_id", serviceId)
-        .in("status", ["new", "confirmed"])
-        .gte("preferred_at", od.toISOString())
-        .lt("preferred_at", doo.toISOString())
-        .order("preferred_at", { ascending: true });
-      if (res.error) throw res.error;
-      setRezervace((res.data ?? []) as Rezervace[]);
+      // Dnešní (nové i potvrzené) + všechny nové, které čekají na potvrzení.
+      const [dnes, nove] = await Promise.all([
+        (supabase.from("bookings") as Dotaz)
+          .select(SLOUPCE_REZERVACI)
+          .eq("service_id", serviceId)
+          .in("status", ["new", "confirmed"])
+          .gte("preferred_at", od.toISOString())
+          .lt("preferred_at", doo.toISOString())
+          .order("preferred_at", { ascending: true }),
+        (supabase.from("bookings") as Dotaz)
+          .select(SLOUPCE_REZERVACI)
+          .eq("service_id", serviceId)
+          .eq("status", "new")
+          .order("created_at", { ascending: false })
+          .limit(50),
+      ]);
+      if (dnes.error) throw dnes.error;
+      if (nove.error) throw nove.error;
+      const vsechny = [...((dnes.data ?? []) as Rezervace[])];
+      for (const r of (nove.data ?? []) as Rezervace[]) if (!vsechny.some((x) => x.id === r.id)) vsechny.push(r);
+      setRezervace(vsechny);
     } catch (error) {
       // Stará databáze bez rezervací – sekce zůstane prázdná.
       reportSilent({ code: "dnes.bookings_failed", error, source: "Dnes", serviceId });

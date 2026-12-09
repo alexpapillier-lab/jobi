@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Input, MenuItem } from "../../../components/ui";
 import { SearchIcon } from "../../../components/icons";
 import { hledatStranky, type SettingsSubsection, type SkupinaDef, type StrankaDef } from "../strukturaNastaveni";
@@ -47,6 +47,21 @@ export function SettingsNav({
    */
   const navRef = useRef<HTMLElement | null>(null);
   const [vyskaSloupce, setVyskaSloupce] = useState<number | undefined>(undefined);
+
+  /*
+   * Je v menu nad / pod viditelnou částí ještě něco? Podle toho se na okraji
+   * ukáže přechod (nastaveni.css), jinak není poznat, že menu jde posouvat.
+   */
+  const [okraje, setOkraje] = useState({ nahore: false, dole: false });
+  const zmerOkraje = useCallback(() => {
+    const el = navRef.current;
+    if (!el) return;
+    const nahore = el.scrollTop > 1;
+    const dole = el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+    setOkraje((p) => (p.nahore === nahore && p.dole === dole ? p : { nahore, dole }));
+  }, []);
+  // Po každém vykreslení (jiná stránka, hledání, nová výška) se obsah menu mění.
+  useLayoutEffect(() => { if (!isNarrow) zmerOkraje(); });
   useEffect(() => {
     if (isNarrow) { setVyskaSloupce(undefined); return; }
     let naplanovano = 0;
@@ -63,8 +78,10 @@ export function SettingsNav({
        */
       const meritko = Number(getComputedStyle(document.documentElement).getPropertyValue("--ui-scale")) || 1;
       const volnoVOkne = volneMistoSloupce(el, meritko);
-      // 12 px pod sloupcem, ať poslední položka nekončí přesně na hraně okna.
-      setVyskaSloupce(Math.max(200, Math.round(volnoVOkne / meritko - 12)));
+      // Sloupec sahá až ke spodku okna; odstup poslední položky od hrany
+      // dělá jeho vlastní spodní padding (nastaveni.css).
+      setVyskaSloupce(Math.max(200, Math.round(volnoVOkne / meritko)));
+      zmerOkraje();
     };
     const naplanuj = () => {
       if (naplanovano) return;
@@ -78,13 +95,14 @@ export function SettingsNav({
     const pozorovatel = typeof ResizeObserver !== "undefined" ? new ResizeObserver(naplanuj) : null;
     const mrizka = navRef.current?.parentElement;
     if (pozorovatel && mrizka) pozorovatel.observe(mrizka);
+    if (pozorovatel && navRef.current) pozorovatel.observe(navRef.current);
     return () => {
       pozorovatel?.disconnect();
       if (naplanovano) cancelAnimationFrame(naplanovano);
       window.removeEventListener("resize", naplanuj);
       window.removeEventListener("scroll", naplanuj, true);
     };
-  }, [isNarrow]);
+  }, [isNarrow, zmerOkraje]);
 
   const hleda = query.trim().length > 0;
   const matches = hleda ? hledatStranky(categories, query) : [];
@@ -197,7 +215,12 @@ export function SettingsNav({
       ref={navRef}
       data-tour="settings-categories"
       aria-label="Sekce nastavení"
-      className="settings-nav__sloupec"
+      className={[
+        "settings-nav__sloupec",
+        okraje.nahore ? "settings-nav__sloupec--dal-nahore" : "",
+        okraje.dole ? "settings-nav__sloupec--dal-dole" : "",
+      ].filter(Boolean).join(" ")}
+      onScroll={zmerOkraje}
       style={{
         // Vlastní posuvník; výška se měří (viz `vyskaSloupce`), protože `100vh`
         // nezná lištu aplikace nad stránkou.

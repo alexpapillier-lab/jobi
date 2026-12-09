@@ -1,6 +1,6 @@
 /**
  * Platnost a zneplatnění odkazu do zákaznického portálu
- * (migrace 20270105090000_portal_platnost_a_rozhodnuti.sql).
+ * (migrace 20270106090000_portal_platnost_a_rozhodnuti.sql).
  *
  * Databázovou část (trigger, RPC, ochrana rozhodnutí) testuje
  * supabase/tests/portal_platnost_a_rozhodnuti.sql. Tady je klient a pár
@@ -27,7 +27,7 @@ vi.mock("./supabaseClient", () => ({
 const { odkazPortaluVyprsel, mapPortalTicketFields, revokePortalToken, PORTAL_TICKET_COLUMNS, PORTAL_EVENT_LABELS } = await import("./portal");
 
 const MIGRACE = readFileSync(
-  join(__dirname, "..", "..", "supabase", "migrations", "20270105090000_portal_platnost_a_rozhodnuti.sql"),
+  join(__dirname, "..", "..", "supabase", "migrations", "20270106090000_portal_platnost_a_rozhodnuti.sql"),
   "utf8",
 );
 

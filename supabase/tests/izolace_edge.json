@@ -128,6 +128,13 @@
       "poznamka": "slug servisu B, který webový formulář zapnutý nemá"
     },
     "public-webhook-ping": {},
+    "rezervace-oznameni": {
+      "telo": {
+        "booking_id": "$B:bookings",
+        "akce": "potvrzeno"
+      },
+      "poznamka": "rezervace servisu B – vlastník i člen A dostanou 404 (nečlen), anonym 401; GET 405"
+    },
     "service-create": {},
     "service-delete-own": {},
     "service-manage": {},

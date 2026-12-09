@@ -4,6 +4,7 @@ import { showToast } from "../../components/Toast";
 import { supabase, supabaseUrl } from "../../lib/supabaseClient";
 import { useEntitlements } from "../../hooks/useEntitlements";
 import { nactiServiceConfig, mergeServiceConfig } from "../../lib/serviceSettingsSync";
+import { MAX_ZAVRENYCH_OBDOBI, zavrenoZConfigu } from "../../../supabase/functions/_shared/rezervaceTermin";
 import { VYCHOZI_NASTAVENI_REZERVACI, nastaveniRezervaciZConfigu, type NastaveniRezervaci } from "../../lib/rezervace";
 import { zkopirovat } from "../../lib/schranka";
 
@@ -21,6 +22,15 @@ const SKRIPT = supabaseUrl?.includes("ijtvcgolsdsrquqbvjrz")
   ? "https://api.appjobi.com/v1/booking.js"
   : `${supabaseUrl}/functions/v1/public-booking/embed.js`;
 const DNY = ["Po", "Út", "St", "Čt", "Pá", "So", "Ne"];
+/** Dnešek v místním čase (YYYY-MM-DD) – pro výběr zavřených dnů. */
+const dnesIso = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const datumCz = (iso: string) => {
+  const [r, m, d] = iso.split("-").map(Number);
+  return `${d}. ${m}. ${r}`;
+};
 
 export function RezervaceSettingsSection({ activeServiceId }: { activeServiceId: string | null }) {
   const { has } = useEntitlements(activeServiceId);
@@ -28,6 +38,9 @@ export function RezervaceSettingsSection({ activeServiceId }: { activeServiceId:
   const [nastaveni, setNastaveni] = useState<NastaveniRezervaci>(VYCHOZI_NASTAVENI_REZERVACI);
   const [slug, setSlug] = useState("");
   const [slugUlozeny, setSlugUlozeny] = useState("");
+  /* Nové zavřené období (dovolená) – ukládá se až tlačítkem Přidat. */
+  const [noveOd, setNoveOd] = useState("");
+  const [noveDo, setNoveDo] = useState("");
   const [nacitam, setNacitam] = useState(true);
   const [chybaNacteni, setChybaNacteni] = useState(false);
 
@@ -119,8 +132,8 @@ export function RezervaceSettingsSection({ activeServiceId }: { activeServiceId:
       <div style={{ fontWeight: 800, fontSize: 15 }}>Online rezervace</div>
       <p style={{ ...popis, marginTop: 4 }}>
         Formulář na váš web: zákazník napíše, co má za zařízení, co je potřeba opravit a kdy chce přijít.
-        Rezervace přistane v <strong style={{ color: "var(--text)" }}>Kalendáři</strong>, kde ji potvrdíte
-        nebo z ní jedním kliknutím založíte zakázku. Na e-mail firmy přijde upozornění, zákazník dostane potvrzení.
+        Rezervace přistane v <strong style={{ color: "var(--text)" }}>Kalendáři</strong>, kde ji potvrdíte, přesunete
+        nebo z ní jedním kliknutím založíte zakázku – zákazníkovi přitom rovnou pošlete e-mail (se souhlasem i SMS). Na e-mail firmy přijde upozornění o nové rezervaci.
       </p>
 
       <label data-tour="settings-rezervace-zapnout" style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, marginBottom: 12, cursor: "pointer" }}>
@@ -182,6 +195,62 @@ export function RezervaceSettingsSection({ activeServiceId }: { activeServiceId:
                 : "Čas „Od“ musí být dřív než „Do“, jinak formulář nenabídne žádný čas."}
             </div>
           )}
+
+          <div data-tour="settings-rezervace-zavreno" style={{ display: "grid", gap: 8, fontSize: 13 }}>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+              <input type="checkbox" checked={nastaveni.svatky} onChange={(e) => void uloz({ ...nastaveni, svatky: e.target.checked })} />
+              O státních svátcích zavřeno (Nový rok, Velikonoce, Vánoce…)
+            </label>
+            <div style={{ color: "var(--muted)" }}>Zavřeno navíc – dovolená, inventura. Formulář tyto dny zákazníkům nenabídne.</div>
+            {nastaveni.zavreno.length > 0 && (
+              <ul aria-label="Zavřené dny" style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", gap: 6, flexWrap: "wrap" }}>
+                {nastaveni.zavreno.map((z) => {
+                  const text = z.od === z.do ? datumCz(z.od) : `${datumCz(z.od)} – ${datumCz(z.do)}`;
+                  const minule = z.do < dnesIso();
+                  return (
+                    <li key={`${z.od}-${z.do}`} style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 4px 3px 10px", borderRadius: 999, border: "1px solid var(--border)", color: minule ? "var(--muted)" : "var(--text)" }}>
+                      {text}
+                      <button
+                        type="button"
+                        aria-label={`Odebrat zavřeno ${text}`}
+                        onClick={() => void uloz({ ...nastaveni, zavreno: nastaveni.zavreno.filter((x) => x !== z) })}
+                        style={{ border: "none", background: "transparent", color: "var(--muted)", cursor: "pointer", fontSize: 15, lineHeight: 1, padding: "0 4px" }}
+                      >
+                        ×
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                Od <input className="ui-input ui-input--sm" type="date" value={noveOd} min={dnesIso()} onChange={(e) => { setNoveOd(e.target.value); if (!noveDo || noveDo < e.target.value) setNoveDo(e.target.value); }} style={input} />
+              </label>
+              <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                Do <input className="ui-input ui-input--sm" type="date" value={noveDo} min={noveOd || dnesIso()} onChange={(e) => setNoveDo(e.target.value)} style={input} />
+              </label>
+              <Button
+                size="sm"
+                variant="soft"
+                disabled={!noveOd || nastaveni.zavreno.length >= MAX_ZAVRENYCH_OBDOBI}
+                onClick={() => {
+                  const doo = noveDo && noveDo >= noveOd ? noveDo : noveOd;
+                  // Stejná očista jako na serveru (platná data, nejvýš rok, seřazeno).
+                  const zavreno = zavrenoZConfigu([...nastaveni.zavreno, { od: noveOd, do: doo }]);
+                  if (zavreno.length === nastaveni.zavreno.length) {
+                    showToast("Období nejde přidat – nejvýš rok dlouhé a nejvýš 30 období.", "error");
+                    return;
+                  }
+                  void uloz({ ...nastaveni, zavreno });
+                  setNoveOd("");
+                  setNoveDo("");
+                }}
+              >
+                Přidat zavřeno
+              </Button>
+            </div>
+          </div>
 
           <label style={{ display: "grid", gap: 4, fontSize: 13 }}>
             <span style={{ color: "var(--muted)" }}>Text nad formulářem (nepovinné)</span>

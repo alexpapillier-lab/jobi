@@ -5,7 +5,7 @@ import { mailServisuHtml, mailZakaznikoviHtml, predmetServisu, predmetZakaznikov
 import { resendFetch, type PojistkaKlient } from "../_shared/resend.ts";
 import { zamceniServisu } from "../_shared/pristup.ts";
 import { tajnyKlic } from "../_shared/klice.ts";
-import { chybaTerminu } from "../_shared/rezervaceTermin.ts";
+import { chybaTerminu, prazskyDenACas, zavreneDny, zavrenoZConfigu, type ZavrenoOdDo } from "../_shared/rezervaceTermin.ts";
 
 /**
  * Online rezervace z webu servisu.
@@ -50,9 +50,13 @@ type Nastaveni = {
   do: string;
   krokMin: number;
   uvod: string;
+  /** Státní svátky zavřeno (výchozí ano). */
+  svatky: boolean;
+  /** Vlastní zavřené dny (dovolená). */
+  zavreno: ZavrenoOdDo[];
 };
 
-const VYCHOZI: Nastaveni = { zapnuto: false, dny: [1, 2, 3, 4, 5], od: "09:00", do: "17:00", krokMin: 30, uvod: "" };
+const VYCHOZI: Nastaveni = { zapnuto: false, dny: [1, 2, 3, 4, 5], od: "09:00", do: "17:00", krokMin: 30, uvod: "", svatky: true, zavreno: [] };
 
 function nastaveniZConfigu(raw: unknown): Nastaveni {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -64,6 +68,8 @@ function nastaveniZConfigu(raw: unknown): Nastaveni {
     do: cas(r.do, VYCHOZI.do),
     krokMin: typeof r.krokMin === "number" && r.krokMin >= 10 && r.krokMin <= 120 ? r.krokMin : VYCHOZI.krokMin,
     uvod: typeof r.uvod === "string" ? r.uvod.slice(0, 400) : "",
+    svatky: r.svatky !== false,
+    zavreno: zavrenoZConfigu(r.zavreno),
   };
 }
 
@@ -391,6 +397,8 @@ function embedSkript(slug: string): string {
         if (casSel.vstup.value !== zvoleny) { casSel.vstup.value = ""; }
       }
       nabidniCasy();
+      // Svátky a dovolená ze serveru (starší odpověď z cache pole nemá).
+      var zavreneDny = Array.isArray(n.zavreno) ? n.zavreno : [];
       var terminChyba = el("p", { class: "jobi-rez__chyba", role: "alert" });
       /** Text chyby zvoleného dne, nebo "" když je den v pořádku. */
       function chybaDne() {
@@ -399,6 +407,7 @@ function embedSkript(slug: string): string {
         if (v < datum.vstup.min) { return "Tenhle den už je pryč, vyberte prosím jiný."; }
         if (v > datum.vstup.max) { return "Rezervovat jde nejvýš rok dopředu."; }
         if (n.dny.length > 0 && n.dny.indexOf(denVTydnu(v)) === -1) { return "V tento den máme zavřeno, vyberte prosím jiný den."; }
+        if (zavreneDny.indexOf(v) !== -1) { return "V tento den máme výjimečně zavřeno (svátek nebo dovolená), vyberte prosím jiný den."; }
         if (v === praha(new Date()).datum && casSel.vstup.options.length <= 1) { return "Dnes už máme zavřeno, vyberte prosím jiný den."; }
         return "";
       }
@@ -411,7 +420,28 @@ function embedSkript(slug: string): string {
       }
       var hotovoInfo = el("p", { class: "jobi-rez__pozn" });
       var dnyTxt = ["", "Po", "Út", "St", "Čt", "Pá", "So", "Ne"];
-      var oteviraci = el("p", { class: "jobi-rez__pozn", text: "Otevřeno: " + n.dny.map(function (d) { return dnyTxt[d]; }).join(", ") + " " + n.od + "–" + n.do + ". Rezervace je nezávazná, ozveme se vám s potvrzením." });
+      /* Nejbližší zavřené dny (do 6 týdnů), ať je zákazník vidí dřív, než
+         na ně v kalendáři narazí. Souvislé dny se spojí: „24.–26. 12.“. */
+      var blizke = (function () {
+        var hranice = praha(new Date(Date.now() + 42 * 24 * 60 * 60 * 1000)).datum;
+        var dny = zavreneDny.filter(function (d) { return d >= dnes.datum && d <= hranice; });
+        var useky = [];
+        dny.forEach(function (d) {
+          var posl = useky[useky.length - 1];
+          var pred = new Date(d + "T12:00:00Z"); pred.setUTCDate(pred.getUTCDate() - 1);
+          var predIso = pred.toISOString().slice(0, 10);
+          // Spojí i přes zavřené víkendy (pátek–pondělí dovolené).
+          var mezi = posl ? (function () { var x = new Date(posl[1] + "T12:00:00Z"); for (var i = 0; i < 4; i++) { x.setUTCDate(x.getUTCDate() + 1); var iso = x.toISOString().slice(0, 10); if (iso === d) { return true; } if (n.dny.indexOf(denVTydnu(iso)) !== -1) { return false; } } return false; })() : false;
+          if (posl && (posl[1] === predIso || mezi)) { posl[1] = d; } else { useky.push([d, d]); }
+        });
+        function kratce(iso) { var c = iso.split("-"); return parseInt(c[2], 10) + ". " + parseInt(c[1], 10) + "."; }
+        return useky.slice(0, 4).map(function (u) {
+          if (u[0] === u[1]) { return kratce(u[0]); }
+          // Stejný měsíc: „24.–26. 12.“, jinak „30. 12. – 2. 1.“
+          return u[0].slice(0, 7) === u[1].slice(0, 7) ? parseInt(u[0].slice(8), 10) + ".–" + kratce(u[1]) : kratce(u[0]) + " – " + kratce(u[1]);
+        }).join(", ");
+      })();
+      var oteviraci = el("p", { class: "jobi-rez__pozn", text: "Otevřeno: " + n.dny.map(function (d) { return dnyTxt[d]; }).join(", ") + " " + n.od + "–" + n.do + "." + (blizke ? " Zavřeno: " + blizke + (blizke.slice(-1) === "." ? "" : ".") : "") + " Rezervace je nezávazná, ozveme se vám s potvrzením." });
       form.appendChild(blok("Termín", [el("div", { class: "jobi-rez__radek" }, [datum.obal, casSel.obal]), terminChyba, hotovoInfo, oteviraci]));
 
       // ── Poznámka a odeslání ──────────────────────────────────────────────
@@ -454,7 +484,9 @@ function embedSkript(slug: string): string {
       }
       function jeOtevreno(d) {
         var iso = d.getDay() === 0 ? 7 : d.getDay();
-        return n.dny.indexOf(iso) !== -1;
+        var m = d.getMonth() + 1, dd = d.getDate();
+        var datumIso = d.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (dd < 10 ? "0" : "") + dd;
+        return n.dny.indexOf(iso) !== -1 && zavreneDny.indexOf(datumIso) === -1;
       }
       function hotovo() {
         hotovoInfo.textContent = "";
@@ -646,7 +678,10 @@ serve(async (req) => {
     const limit = vyhodnotLimit(Number(radek?.za_servis ?? 0), Number(radek?.za_klic ?? 0));
     if (limit.prekroceno) return json({ error: limit.duvod }, 429, { "Retry-After": "60" });
     const n = servis.nastaveni;
-    return json({ service: servis.name, dny: n.dny, od: n.od, do: n.do, krokMin: n.krokMin, uvod: n.uvod }, 200, { "Cache-Control": "public, max-age=300" });
+    // Zavřené dny (svátky, dovolená) na rok dopředu – formulář je nenabídne.
+    // Seznam je jen v otevírací dny, takže zůstává krátký (~15 svátků + dovolená).
+    const zavreno = zavreneDny(n, prazskyDenACas(new Date()).datum, 370);
+    return json({ service: servis.name, dny: n.dny, od: n.od, do: n.do, krokMin: n.krokMin, uvod: n.uvod, zavreno }, 200, { "Cache-Control": "public, max-age=300" });
   }
 
   if (req.method !== "POST") return json({ error: "Podporováno je GET a POST" }, 405);
