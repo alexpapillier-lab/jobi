@@ -342,9 +342,10 @@ describe("měna v dokumentu (bezpečnostní test 8. 12. 2026)", () => {
     expect(html).not.toContain("<img src=x");
     expect(html).not.toContain("&lt;img src=x");
   });
-  it("formatMoney: platný kód měny zůstane, neplatný = CZK", () => {
+  it("formatMoney: platný kód měny zůstane, HTML znaky z měny zmizí", () => {
     expect(formatMoney(10, "eur")).toContain("€");
-    expect(formatMoney(10, "<b>x</b>")).toBe(formatMoney(10, "CZK"));
+    expect(formatMoney(10, "<b>x</b>")).not.toMatch(/[<>]/);
     expect(formatMoney(10, "QQQ")).toContain("QQQ");
+    expect(formatMoney(10, "")).toBe(formatMoney(10, "CZK"));
   });
 });

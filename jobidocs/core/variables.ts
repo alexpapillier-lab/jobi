@@ -226,11 +226,15 @@ export function naHalere(n: number): number {
 /** Částka → „1 890,00 Kč“. */
 /**
  * Kód měny z dat dokladu → bezpečná hodnota. Měna se vkládá do HTML dokumentu,
- * takže smí být jen tři písmena (ISO 4217); cokoli jiného (i `<img onerror=…>`)
- * = CZK. Bezpečnostní test 8. 12. 2026.
+ * takže z ní zmizí znaky, které by v HTML něco znamenaly (`<`, `>`, `&`,
+ * uvozovky, zpětný apostrof), a délka je omezená. Neznámý, ale neškodný kód
+ * (např. „XYZ“) zůstane vidět – tisk ho nesmí přejmenovat na Kč.
+ * Prázdná hodnota = CZK. Bezpečnostní test 8. 12. 2026.
  */
 export function bezpecnaMena(currency: unknown): string {
-  return typeof currency === "string" && /^[A-Za-z]{3}$/.test(currency.trim()) ? currency.trim().toUpperCase() : "CZK";
+  if (typeof currency !== "string") return "CZK";
+  const cista = currency.replace(/[<>&"'`]/g, "").trim().slice(0, 20);
+  return cista || "CZK";
 }
 
 export function formatMoney(value: number | undefined | null, currencyRaw: string = "CZK"): string {
