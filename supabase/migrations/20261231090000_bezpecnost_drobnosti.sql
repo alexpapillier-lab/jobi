@@ -2,10 +2,10 @@
 -- Bezpečnostní test 8. 12. 2026 – drobnosti v úložišti a pomocných funkcích
 -- ════════════════════════════════════════════════════════════════════════
 --
--- 1) diagnostic-photos: bucket je v produkci neveřejný od přepnutí podle
---    docs/BEZPECNOST_FOTKY.md (scripts/fotky-neverejny-bucket.sql). Migrace to
---    zapisuje i do historie, aby nové prostředí (staging, lokál, CI) nevzniklo
---    s veřejným bucketem. V produkci nic nemění.
+-- 1) diagnostic-photos: v produkci je neveřejný (ověřeno 8. 12. 2026). Přepnutí
+--    záměrně NENÍ mezi migracemi – pouští se ručně skriptem
+--    scripts/fotky-neverejny-bucket.sql (docs/BEZPECNOST_FOTKY.md), hlídá to
+--    test src/lib/podepsaneFotkyEdge.test.ts.
 -- 2) product-images: bucket zůstává veřejný (obrázky produktů jsou na webu
 --    servisu), ale výpis obsahu přes API (SELECT politika) dostal kdokoli,
 --    i bez přihlášení. Nově jen člen servisu ve složce svého servisu.
@@ -17,8 +17,6 @@
 --    cron) a všechna volání z politik a RPC (vždy s auth.uid() nebo
 --    v rámci vlastního servisu) fungují beze změny. Těla jsou kopie
 --    aktuálních definic z produkce, přibyla jen kontrola volajícího.
-
-update storage.buckets set public = false where id = 'diagnostic-photos' and public;
 
 drop policy if exists "product_images_select" on storage.objects;
 create policy "product_images_select"

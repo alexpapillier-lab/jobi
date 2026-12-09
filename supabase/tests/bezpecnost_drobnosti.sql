@@ -47,9 +47,6 @@ begin
 end $$;
 grant execute on all functions in schema testy to authenticated, anon;
 
--- 1. Bucket s fotkami je neveřejný
-select testy.rovno((select public from storage.buckets where id = 'diagnostic-photos'), false, '1 diagnostic-photos je neveřejný');
-
 -- 2. Oprávnění: na sebe a na vlastní servis ano, na cizí servis ne
 begin;
 select testy.drob_servisy();
