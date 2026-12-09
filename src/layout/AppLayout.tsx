@@ -3,6 +3,7 @@ import { Sidebar, type NavKey, type SidebarProps } from "./Sidebar";
 import { clearOnSignOut } from "../lib/storageInvalidation";
 import { TrialBanner } from "../components/TrialBanner";
 import { OznameniZakaznikum } from "../components/OznameniZakaznikum";
+import { PortalUpozorneniServisu } from "../components/PortalUpozorneniServisu";
 import { JobiDocsGuideModal } from "../components/JobiDocsGuideModal";
 import { useIsNarrow } from "../hooks/useIsNarrow";
 import { BottomNav } from "./BottomNav";
@@ -346,6 +347,8 @@ export function AppLayout({
         <TrialBanner activeServiceId={activeServiceId} />
         {/* Oznámení od Jobi (novinky, údržby) – jen pro otevřený servis, zavření si pamatuje prohlížeč. */}
         <OznameniZakaznikum prihlasen serviceId={activeServiceId ?? null} />
+        {/* Zákazník v portálu schválil/zamítl nabídku nebo podepsal – bublina s odkazem na zakázku. */}
+        <PortalUpozorneniServisu serviceId={activeServiceId ?? null} />
         {/* Aktivní pobočka na očích – na každé stránce, ne jen dole v liště. */}
         <BranchBar narrow={isNarrow} />
         <JobiDocsGuideModal open={showJobiDocsGuide} onClose={handleCloseJobiDocsGuide} />

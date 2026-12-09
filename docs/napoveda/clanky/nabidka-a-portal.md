@@ -5,7 +5,7 @@ nazev: Cenová nabídka a zákaznický portál
 shrnuti: Odkaz na stav zakázky pro zákazníka, cenová nabídka ke schválení online, podpis převzetí a QR platba.
 obrazovky: [orders, settings:communication_portal, settings:communication_automations]
 pruvodci: [detail-zakazky, nastaveni-automatizace]
-klicova_slova: [nabídka, schválení, portál, odkaz pro zákazníka, podpis, qr platba, stav zakázky, průběh opravy, platnost odkazu, zneplatnit odkaz]
+klicova_slova: [nabídka, schválení, portál, odkaz pro zákazníka, podpis, qr platba, stav zakázky, průběh opravy, platnost odkazu, zneplatnit odkaz, upozornění, e-mail o schválení]
 overeno: 2026-12-09
 ---
 
@@ -67,6 +67,12 @@ Zákazník na portálu uvidí rozpis položku po položce a výzvu, že bez schv
 Rozhodnutí se okamžitě objeví v zakázce i s časem. Nemusíte zákazníkovi volat a máte písemný doklad, s čím souhlasil.
 
 Rozhodnutí může zapsat jen zákazník v portálu. V jobi nabídku za zákazníka schválit ani zamítnout nejde a nabídku, o které už rozhodl, nejde dodatečně změnit ani zrušit. Když se cena změní, pošlete mu novou nabídku. Původní rozhodnutí zůstane v historii portálu.
+
+## Upozornění na rozhodnutí zákazníka
+
+Když zákazník schválí nebo zamítne nabídku nebo podepíše převzetí, jobi vám to hned ukáže v aplikaci. Uvidíte bublinu s kódem zakázky a tlačítkem **Otevřít zakázku**. Když máte povolená systémová oznámení (například kvůli chatu týmu) a jobi zrovna nemáte v popředí, přijde i systémové oznámení. Upozornění uvidí jen ti, kdo mají přístup k pobočce zakázky.
+
+Chcete-li navíc e-mail, zapněte v **Nastavení → Komunikace se zákazníkem → Zákaznický portál** volbu **Posílat upozornění e-mailem**. Můžete zadat adresu, kam e-mail půjde. Bez ní přijde na kontaktní e-mail servisu, nebo pobočky, pokud má vlastní. E-mail obsahuje kód zakázky, zařízení, částku nabídky a poznámku zákazníka.
 
 ## Po schválení
 
