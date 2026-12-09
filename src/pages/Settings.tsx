@@ -41,6 +41,7 @@ import { SlevySettingsSection } from "./Settings/SlevySettingsSection";
 import { DetailZakazkySettingsSection } from "./Settings/DetailZakazkySettingsSection";
 import { ZasilkySettingsSection } from "./Settings/ZasilkySettingsSection";
 import { DniVeStavuSettingsSection } from "./Settings/DniVeStavuSettingsSection";
+import { NavrhTerminuSettingsSection } from "./Settings/NavrhTerminuSettingsSection";
 import { PokladnaSettingsSection } from "./Settings/PokladnaSettingsSection";
 import { PrihlaseniZabezpeceniSection } from "./Settings/PrihlaseniZabezpeceniSection";
 import { SdilenyPocitacSection } from "./Settings/SdilenyPocitacSection";
@@ -96,7 +97,7 @@ export type SettingsSubsection =
   | "service_basic" | "service_contact" | "service_billing" | "service_subscription" | "service_branches" | "service_firmy" | "service_pokladna" | "service_migrace" | "service_gdpr" | "service_sms" | "service_team" | "service_odmeny" | "service_owner" | "service_api"
   | "communication_automations" | "communication_chat" | "communication_report" | "communication_kontakty"
   | "documents_sablony"
-  | "orders_statuses" | "orders_filters" | "orders_required_fields" | "orders_tisk_dokumentu" | "orders_reklamace" | "orders_deleted" | "orders_device_options" | "orders_typy_zarizeni" | "orders_obory" | "orders_pripominky" | "orders_handoff_options" | "orders_prace" | "orders_kontrola" | "orders_nahradni" | "orders_rezervace" | "orders_slevy" | "orders_detail" | "orders_zasilky" | "orders_dni_ve_stavu"
+  | "orders_statuses" | "orders_filters" | "orders_required_fields" | "orders_tisk_dokumentu" | "orders_reklamace" | "orders_deleted" | "orders_device_options" | "orders_typy_zarizeni" | "orders_obory" | "orders_pripominky" | "orders_handoff_options" | "orders_prace" | "orders_kontrola" | "orders_nahradni" | "orders_rezervace" | "orders_slevy" | "orders_detail" | "orders_zasilky" | "orders_dni_ve_stavu" | "orders_navrh_terminu"
   | "appearance_theme" | "appearance_ui" | "appearance_shortcuts" | "appearance_modules"
   | "profile_me"
   | "about_app" | "about_updates" | "about_help";
@@ -111,7 +112,7 @@ const SUBSECTION_CATEGORY: Record<SettingsSubsection, SettingsCategory> = {
   service_basic: "company", service_contact: "company", service_billing: "company", service_subscription: "company", service_branches: "company", service_firmy: "company", service_pokladna: "company", service_migrace: "company", service_gdpr: "company", service_owner: "company",
   orders_statuses: "orders", orders_required_fields: "orders", orders_device_options: "orders", orders_typy_zarizeni: "orders", orders_obory: "orders", orders_pripominky: "orders", orders_handoff_options: "orders",
   orders_reklamace: "orders", orders_filters: "orders", orders_deleted: "orders", orders_prace: "orders", orders_kontrola: "orders", orders_nahradni: "orders", orders_rezervace: "orders",
-  orders_slevy: "orders", orders_detail: "orders", orders_zasilky: "orders", orders_dni_ve_stavu: "orders",
+  orders_slevy: "orders", orders_detail: "orders", orders_zasilky: "orders", orders_dni_ve_stavu: "orders", orders_navrh_terminu: "orders",
   orders_tisk_dokumentu: "documents", documents_sablony: "documents",
   service_sms: "communication", communication_kontakty: "communication", communication_automations: "communication", communication_chat: "communication", communication_report: "communication",
   service_team: "people", service_odmeny: "people", service_api: "people",
@@ -1066,6 +1067,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
         { key: "orders_required_fields", label: "Povinná pole", keywords: ["telefon", "povinné", "povinný", "pole", "validace", "telefon zákazníka", "souhlas", "souhlasy", "souhlas se SMS", "předvyplnit souhlasy", "předem zaškrtnout", "servisní SMS", "GDPR"] },
         { key: "orders_detail", label: "Detail zakázky", keywords: ["detail", "sekce", "karty", "skrýt", "portál", "náhradní", "technik", "kontrola", "zobrazit"] },
         { key: "orders_dni_ve_stavu", label: "Dlouho ve stavu", keywords: ["dlouho", "dní ve stavu", "počet dní", "zapomenutá", "upozornění", "štítek", "dokončeno", "připraveno k vyzvednutí", "leží", "čeká"] },
+        { key: "orders_navrh_terminu", label: "Návrh termínu", keywords: ["termín", "návrh", "hotovo do", "odhad", "doba opravy", "medián", "předpokládaný termín", "dokončení"] },
         { key: "orders_slevy", label: "Slevy", keywords: ["sleva", "slevy", "procenta", "%", "přednastavené", "rychlá sleva", "kč"] },
         ...(isAdmin && maModul("branches") ? [{ key: "orders_zasilky" as const, label: "Přesuny mezi pobočkami", keywords: ["zásilka", "zásilky", "přesun", "pobočka", "poslat", "odeslat", "převzít", "svoz", "sledovací číslo", "dopravce"] }] : []),
         ...(isAdmin ? [{ key: "orders_obory" as const, label: "Obory a šablony", keywords: ["obor", "šablona", "přidat obor", "kola", "spotřebiče", "hodinky", "nářadí", "elektronika", "rozšířit služby"] }] : []),
@@ -2624,6 +2626,9 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       )}
       {section.subsection === "orders_dni_ve_stavu" && (
         <DniVeStavuSettingsSection activeServiceId={activeServiceId} muzeMenit={canEditServiceSettings} />
+      )}
+      {section.subsection === "orders_navrh_terminu" && (
+        <NavrhTerminuSettingsSection activeServiceId={activeServiceId} muzeMenit={canEditServiceSettings} />
       )}
       {section.subsection === "orders_zasilky" && isAdmin && maModul("branches") && (
         <ZasilkySettingsSection activeServiceId={activeServiceId} />

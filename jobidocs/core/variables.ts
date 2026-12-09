@@ -224,8 +224,22 @@ export function naHalere(n: number): number {
 }
 
 /** Částka → „1 890,00 Kč“. */
-export function formatMoney(value: number | undefined | null, currency = "CZK"): string {
+/**
+ * Kód měny z dat dokladu → bezpečná hodnota. Měna se vkládá do HTML dokumentu,
+ * takže z ní zmizí znaky, které by v HTML něco znamenaly (`<`, `>`, `&`,
+ * uvozovky, zpětný apostrof), a délka je omezená. Neznámý, ale neškodný kód
+ * (např. „XYZ“) zůstane vidět – tisk ho nesmí přejmenovat na Kč.
+ * Prázdná hodnota = CZK. Bezpečnostní test 8. 12. 2026.
+ */
+export function bezpecnaMena(currency: unknown): string {
+  if (typeof currency !== "string") return "CZK";
+  const cista = currency.replace(/[<>&"'`]/g, "").trim().slice(0, 20);
+  return cista || "CZK";
+}
+
+export function formatMoney(value: number | undefined | null, currencyRaw: string = "CZK"): string {
   if (value == null || !Number.isFinite(value)) return "";
+  const currency = bezpecnaMena(currencyRaw);
   /* Záporná nula a zbytky pod půl haléře: dobropis na −0,004 Kč se dřív
      vytiskl jako „−0,00 Kč“, zatímco v aplikaci svítilo „0,00 Kč“.
      Stejné tlumení má `formatCurrency` v src/lib/invoiceMath.ts. */
