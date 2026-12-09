@@ -21,7 +21,9 @@ import { normalizeE164 } from "../_shared/sms.ts";
 // deno-lint-ignore no-explicit-any
 type Svc = SupabaseClient<any, any, any>;
 import {
+  kontaktPoVyprseni,
   nabidkaSeZmenila,
+  odkazVyprsel,
   otiskAkce,
   predmetRozhodnuti,
   sestavPayload,
@@ -32,6 +34,7 @@ import {
   type PobockaRow,
   type StavRow,
   type TicketRow,
+  type ZdrojeServisu,
 } from "../_shared/portalPayload.ts";
 import { tajnyKlic } from "../_shared/klice.ts";
 
@@ -108,11 +111,6 @@ async function prekrocenLimitKlienta(
 // Načtení zakázky podle tokenu
 
 /**
- * Zakázka podle tokenu. Vrací null pro neznámý token, zakázku v koši
- * i pro odkaz, kterému vypršela platnost – volající pak odpoví stejným
- * „Odkaz není platný.“, aby se přes portál nedalo zjišťovat, co existuje.
- */
-/**
  * Souhlasy se SMS zaškrtnuté při elektronickém podpisu převzetí
  * (`sms_souhlasy: { servisni: "<znění>", … }`). Ukládá se jen oficiální
  * znění (jePlatneZneni) s dokladem: zakázka, čas podpisu, IP a prohlížeč.
@@ -142,7 +140,21 @@ async function zapisSouhlasyPodpisu(
   }
 }
 
+/**
+ * Zakázka k tokenu: `ok` = smí se vydat, `vyprsel` = existuje, servis běží,
+ * ale odkazu vypršela platnost (GET pak vrátí 410 jen s kontaktem na servis),
+ * `null` = neznámý nebo zneplatněný token, zakázka v koši, vypnutý servis –
+ * na to všechno stejné „Odkaz není platný.“, aby se nedalo zjišťovat, co
+ * existuje. Akce zákazníka (`loadTicket`) berou jen `ok`.
+ */
+type Nacteni = { stav: "ok" | "vyprsel"; ticket: TicketRow } | null;
+
 async function loadTicket(svc: Svc, token: string): Promise<TicketRow | null> {
+  const r = await nactiZakazku(svc, token);
+  return r?.stav === "ok" ? r.ticket : null;
+}
+
+async function nactiZakazku(svc: Svc, token: string): Promise<Nacteni> {
   let { data, error } = await svc
     .from("tickets")
     .select(TICKET_COLUMNS)
@@ -176,8 +188,9 @@ async function loadTicket(svc: Svc, token: string): Promise<TicketRow | null> {
     .maybeSingle();
   if (servisErr) console.error("[portal-ticket] service lookup error:", servisErr);
   const aktivni = servis ? ((servis as { active?: boolean }).active ?? null) : null;
-  if (!smiVydatZakazku(t, aktivni)) return null;
-  return t;
+  if (smiVydatZakazku(t, aktivni)) return { stav: "ok", ticket: t };
+  if (aktivni !== false && odkazVyprsel(t)) return { stav: "vyprsel", ticket: t };
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -190,14 +203,9 @@ async function loadTicket(svc: Svc, token: string): Promise<TicketRow | null> {
 const POBOCKA_SLOUPCE =
   "name, phone, email, address_street, address_city, address_zip, opening_hours, is_default, company_name, ico, bank_account, iban";
 
-async function buildPayload(svc: Svc, t: TicketRow) {
-  const [statusRes, settingsRes, serviceRes, branchRes, firmaRes] = await Promise.all([
-    svc
-      .from("service_statuses")
-      .select("key, label, bg, fg, is_final")
-      .eq("service_id", t.service_id)
-      .eq("key", t.status)
-      .maybeSingle(),
+/** Nastavení, název, pobočka a firma zakázky – z toho se skládá název a kontakt servisu. */
+async function nactiZdrojeServisu(svc: Svc, t: TicketRow): Promise<ZdrojeServisu> {
+  const [settingsRes, serviceRes, branchRes, firmaRes] = await Promise.all([
     svc.from("service_settings").select("config").eq("service_id", t.service_id).maybeSingle(),
     svc.from("services").select("name").eq("id", t.service_id).maybeSingle(),
     // Pobočka zakázky: její adresa, telefon a e-mail mají v portálu přednost před firemními.
@@ -209,15 +217,26 @@ async function buildPayload(svc: Svc, t: TicketRow) {
       ? svc.from("firmy").select("nazev, bank_account, iban").eq("id", t.firma_id).eq("service_id", t.service_id).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
   ]);
-
-  const payload = sestavPayload({
-    ticket: t,
-    stav: (statusRes.data ?? null) as StavRow,
+  return {
     config: (settingsRes.data?.config ?? {}) as Record<string, unknown>,
     nazevServisu: (serviceRes.data?.name ?? null) as string | null,
     pobocka: (branchRes?.data ?? null) as PobockaRow,
     firma: (firmaRes?.data ?? null) as FirmaRow,
-  });
+  };
+}
+
+async function buildPayload(svc: Svc, t: TicketRow) {
+  const [statusRes, zdroje] = await Promise.all([
+    svc
+      .from("service_statuses")
+      .select("key, label, bg, fg, is_final")
+      .eq("service_id", t.service_id)
+      .eq("key", t.status)
+      .maybeSingle(),
+    nactiZdrojeServisu(svc, t),
+  ]);
+
+  const payload = sestavPayload({ ...zdroje, ticket: t, stav: (statusRes.data ?? null) as StavRow });
 
   /* Odkazy na fotky a podpis se podepisují až tady, na poslední chvíli.
      V databázi je uložený veřejný tvar URL, ale ten nic nevydá – bucket je
@@ -323,8 +342,13 @@ serve(async (req) => {
       if (!token || token.length > 64) return neplatnyOdkaz();
       if (prekrocenLimit(token)) return json({ error: "Příliš mnoho požadavků, zkuste to za chvíli." }, 429);
 
-      const ticket = await loadTicket(svc, token);
-      if (!ticket) return neplatnyOdkaz();
+      const nacteni = await nactiZakazku(svc, token);
+      if (!nacteni) return neplatnyOdkaz();
+      if (nacteni.stav === "vyprsel") {
+        // Jen kontakt na servis (kontaktPoVyprseni); otevření se nezapisuje.
+        return json(kontaktPoVyprseni(await nactiZdrojeServisu(svc, nacteni.ticket)), 410);
+      }
+      const ticket = nacteni.ticket;
 
       await recordOpened(svc, ticket);
       return json(await buildPayload(svc, ticket));

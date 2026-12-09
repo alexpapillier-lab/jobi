@@ -164,13 +164,15 @@
 
   /* ===================== API ===================== */
 
-  function ApiError(status, message) {
+  function ApiError(status, message, data) {
     this.status = status;
     this.message = message;
+    this.data = data || null;
   }
 
   function messageForStatus(status, data) {
     if (status === 404) return 'Odkaz není platný nebo vypršel.';
+    if (status === 410) return 'Platnost odkazu vypršela.';
     if (status === 429) return 'Příliš mnoho požadavků. Zkuste to prosím za chvíli.';
     if (status === 409) return (data && data.error) || 'Tuto akci už není možné provést.';
     if (status >= 500) return 'Server je dočasně nedostupný. Zkuste to prosím později.';
@@ -191,7 +193,7 @@
       throw new ApiError(0, messageForStatus(0));
     }
     const data = await res.json().catch(() => null);
-    if (!res.ok) throw new ApiError(res.status, messageForStatus(res.status, data));
+    if (!res.ok) throw new ApiError(res.status, messageForStatus(res.status, data), data);
     if (!data || data.ok === false || !data.ticket) {
       throw new ApiError(res.status, (data && data.error) || 'Neplatná odpověď serveru.');
     }
@@ -216,6 +218,20 @@
       el.svcName.textContent = 'Servis';
       clear(el.svcContacts);
     }
+  }
+
+  /**
+   * Odkaz vypršel (zakázka je dávno uzavřená). Server pošle jen kontakt na
+   * servis – nic ze zakázky –, takže se ukáže hlášení, hlavička s tlačítky
+   * Zavolat / Napsat / Navigovat a karta s kontaktem.
+   */
+  function showExpired(data) {
+    stopTimer();
+    showError('Platnost odkazu vypršela', 'Zakázka je uzavřená a odkaz už neplatí. Pokud potřebujete informace o opravě nebo doklad, ozvěte se prosím servisu.', false);
+    const service = data && data.service && typeof data.service === 'object' ? data.service : null;
+    if (!service) return;
+    renderHeader(service);
+    renderContact(service);
   }
 
   /* ===================== Hlavička a patička ===================== */
@@ -1022,7 +1038,8 @@
       applyData(data, true);
     } catch (e) {
       const status = e && e.status;
-      if (status === 404) showError('Odkaz není platný', 'Odkaz není platný nebo vypršel. Pokud potřebujete informace o zakázce, zavolejte prosím do servisu.', false);
+      if (status === 410) showExpired(e.data);
+      else if (status === 404) showError('Odkaz není platný', 'Odkaz není platný nebo vypršel. Pokud potřebujete informace o zakázce, zavolejte prosím do servisu.', false);
       else if (status === 429) showError('Zkuste to za chvíli', e.message, true);
       else if (status === 0) showError('Jste offline', e.message, true);
       else showError('Něco se nepovedlo', e.message, true);
@@ -1038,6 +1055,10 @@
       if (state.busy) return;
       applyData(data, !!force);
     } catch (e) {
+      if (e && e.status === 410) {
+        showExpired(e.data);
+        return;
+      }
       if (e && e.status === 404) {
         showError('Odkaz není platný', 'Odkaz už není platný nebo vypršel. Pokud potřebujete informace o zakázce, zavolejte prosím do servisu.', false);
         return;

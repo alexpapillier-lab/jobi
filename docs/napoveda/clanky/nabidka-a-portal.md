@@ -5,7 +5,7 @@ nazev: Cenová nabídka a zákaznický portál
 shrnuti: Odkaz na stav zakázky pro zákazníka, cenová nabídka ke schválení online, podpis převzetí a QR platba.
 obrazovky: [orders, settings:communication_portal, settings:communication_automations]
 pruvodci: [detail-zakazky, nastaveni-automatizace]
-klicova_slova: [nabídka, schválení, portál, odkaz pro zákazníka, podpis, qr platba, stav zakázky, průběh opravy]
+klicova_slova: [nabídka, schválení, portál, odkaz pro zákazníka, podpis, qr platba, stav zakázky, průběh opravy, platnost odkazu, zneplatnit odkaz]
 overeno: 2026-12-09
 ---
 
@@ -41,6 +41,16 @@ Nový stav, který přidáte později, dostane navržený krok; v Nastavení je 
 
 Odkaz najdete v detailu zakázky v kartě **Zákaznický portál**. Pošlete ho SMS přímo z jobi, nebo ho zkopírujete a pošlete e-mailem či jinou cestou. Automaticky ho může posílat i automatizace – do zprávy vložíte proměnnou odkaz na stav zakázky, viz [Stavy zakázek a automatizace](/napoveda/stavy-a-automatizace).
 
+## Jak dlouho odkaz platí
+
+Odkaz platí, dokud je zakázka otevřená, a ještě **90 dní po jejím uzavření**, aby se zákazník mohl k opravě vrátit. Pak se odkaz zavře a zákazník místo zakázky uvidí jen hlášení, že platnost vypršela, a kontakt na váš servis. Když zakázku znovu otevřete, odkaz zase platí bez omezení. Do kdy odkaz platí, vidíte v kartě **Zákaznický portál** pod odkazem.
+
+Potřebujete poslat odkaz k zakázce, která je uzavřená déle? Otevřete její detail. Jobi k ní samo vytvoří nový odkaz platný dalších 90 dní a ten zákazníkovi pošlete.
+
+## Zneplatnění odkazu
+
+Když se odkaz dostal k někomu, komu nepatří (zákazník ho přeposlal, prodal telefon se zprávou), klikněte v kartě **Zákaznický portál** na **Zneplatnit a vytvořit nový odkaz**. Starý odkaz okamžitě přestane fungovat a vznikne nový, který zákazníkovi pošlete znovu. Zneplatnění se zapíše do historie portálu u zakázky. Smí ho udělat člen týmu s oprávněním upravovat zakázky.
+
 ## Podpis převzetí do opravy
 
 Na portálu se zákazník může podepsat prstem nebo myší a potvrdit tak převzetí zařízení do opravy podle příjmového protokolu. Hodí se, když zařízení přijímáte bez papíru nebo poštou. Podpis i čas uvidíte v zakázce.
@@ -55,6 +65,8 @@ Zákazník na portálu uvidí rozpis položku po položce a výzvu, že bez schv
 - **nesouhlasit** – a připsat poznámku, například že si zařízení vyzvedne neopravené.
 
 Rozhodnutí se okamžitě objeví v zakázce i s časem. Nemusíte zákazníkovi volat a máte písemný doklad, s čím souhlasil.
+
+Rozhodnutí může zapsat jen zákazník v portálu. V jobi nabídku za zákazníka schválit ani zamítnout nejde a nabídku, o které už rozhodl, nejde dodatečně změnit ani zrušit. Když se cena změní, pošlete mu novou nabídku. Původní rozhodnutí zůstane v historii portálu.
 
 ## Po schválení
 
