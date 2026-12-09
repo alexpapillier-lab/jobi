@@ -5,13 +5,15 @@ nazev: Registrace a první kroky v jobi
 shrnuti: Jak si založit účet a servis, co najdete v aplikaci hned po registraci a co nastavit jako první.
 obrazovky: [dnes, orders, settings:start_overview, settings:service_basic, settings:service_subscription, settings:about_help]
 pruvodci: [uvod, dnes, nastaveni-firma, nova-zakazka]
-klicova_slova: [začínáme, co chybí, přehled nastavení, registrace, ares, ičo, založení účtu, začátek, zkušební verze, trial, zdarma, ukázková data, zkratka, první kroky]
+klicova_slova: [začínáme, google, přihlášení přes google, účet google, co chybí, přehled nastavení, registrace, ares, ičo, založení účtu, začátek, zkušební verze, trial, zdarma, ukázková data, zkratka, první kroky]
 overeno: 2026-12-09
 ---
 
 ## Založení účtu
 
 Na appjobi.com klikněte na **Vyzkoušet zdarma**. Vyplníte e-mail a heslo (alespoň 8 znaků) a potvrdíte ho. Na zadaný e-mail pak přijde zpráva s odkazem pro ověření adresy. Otevřete ho: dostanete se zpátky do jobi s hláškou **E-mail je ověřený. Teď se přihlaste.** a přihlásíte se e-mailem a heslem. Když zpráva nepřišla (zkontrolujte i spam) nebo odkaz už neplatí, zkuste se přihlásit a klikněte na **Poslat ověřovací e-mail znovu**.
+
+Účet jde založit i bez hesla tlačítkem **Pokračovat přes Google**. Na webu i v aplikaci se otevře přihlášení Google, vyberete účet a vrátíte se do jobi rovnou přihlášení. E-mail od Google je už ověřený, žádná zpráva s odkazem nepřijde. Máte už v jobi účet se stejným e-mailem? Přihlásíte se přes Google do něj, nový prázdný účet nevznikne. Pokud máte u Google jiný e-mail, přihlaste se heslem a v **{{nastaveni:profile_me}}** v části **Přihlášení a zabezpečení** klikněte na **Propojit s Google**. Odkaz z pozvánky do servisu funguje i s Google. Pozvánka ale platí jen pro e-mail, na který přišla, takže u Google zvolte účet se stejnou adresou.
 
 Po prvním přihlášení jobi nabídne **Založte si servis**: napíšete název servisu, tak jak ho mají vidět zákazníci na dokumentech, a vyberete, čím se zabýváte. Pokud máte IČO, můžete ho rovnou zadat a kliknout na **Načíst z ARES**: jobi doplní název firmy, DIČ a adresu z veřejného rejstříku, takže je pak nemusíte vypisovat v nastavení. IČO je nepovinné a vše jde později změnit. Oborů jde vybrat víc, a když žádný nesedí, zvolte **Něco jiného** nebo **Vlastní nastavení**. Obor přednastaví stavy zakázek a typy zařízení, víc v návodu [Obory, typy zařízení a vlastní pole](/napoveda/typy-zarizeni). Pokud vás do jobi zve kolega z už existujícího servisu, zvolte místo toho **Mám kód z pozvánky** a vložte kód z e-mailu.
 

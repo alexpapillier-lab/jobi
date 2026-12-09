@@ -8,6 +8,7 @@ import { PRAVIDLO_HESLA } from "../../lib/pravidlaHesla";
 import { MAX_FAKTORU, dokonciZapnuti, jePlatnyKod, nactiFaktory, vypniFaktor, zacniZapnuti, zrusNedokoncene, type Faktor, type NoveZapnuti } from "../../lib/mfa";
 import { adresaNavratu, appleZapnuty } from "../../lib/prihlaseniApple";
 import { isWeb } from "../../lib/platform";
+import { poskytovatelZapnuty, spustOAuth } from "../../lib/prihlaseniOAuth";
 
 /**
  * Nastavení → Můj účet → Přihlášení a zabezpečení.
@@ -17,6 +18,8 @@ import { isWeb } from "../../lib/platform";
  *  - Propojení s Apple pro účty, které se přes Apple přihlásit chtějí, ale
  *    u Apple používají skrytý e-mail (automatické propojení podle e-mailu
  *    by u nich nefungovalo).
+ *  - Propojení s Google pro účty, jejichž e-mail u Google je jiný než v jobi
+ *    (stejný e-mail se propojí sám při prvním přihlášení přes Google).
  *  - Pravidlo hesla (heslo se mění přes „Zapomněl jsem heslo“).
  */
 export function PrihlaseniZabezpeceniSection({ doporucit }: { doporucit: boolean }) {
@@ -28,6 +31,7 @@ export function PrihlaseniZabezpeceniSection({ doporucit }: { doporucit: boolean
   const [pracuje, setPracuje] = useState(false);
   const [odebrat, setOdebrat] = useState<Faktor | null>(null);
   const [apple, setApple] = useState<{ zapnuty: boolean; propojeny: boolean }>({ zapnuty: false, propojeny: false });
+  const [google, setGoogle] = useState<{ zapnuty: boolean; propojeny: boolean }>({ zapnuty: false, propojeny: false });
 
   const nacti = useCallback(async () => {
     if (!supabase) return;
@@ -41,15 +45,18 @@ export function PrihlaseniZabezpeceniSection({ doporucit }: { doporucit: boolean
 
   useEffect(() => {
     void nacti();
-    if (!isWeb() || !supabase) return;
+    if (!supabase) return;
     let zruseno = false;
     const klient = supabase;
     void (async () => {
-      const zapnuty = await appleZapnuty();
-      if (!zapnuty || zruseno) return;
+      // Apple jen na webu, Google i v aplikaci (návrat přes jobi://prihlaseni).
+      const [appleZap, googleZap] = await Promise.all([isWeb() ? appleZapnuty() : Promise.resolve(false), poskytovatelZapnuty("google")]);
+      if ((!appleZap && !googleZap) || zruseno) return;
       const { data } = await klient.auth.getUserIdentities();
       if (zruseno) return;
-      setApple({ zapnuty, propojeny: !!data?.identities?.some((i) => i.provider === "apple") });
+      const ma = (p: string) => !!data?.identities?.some((i) => i.provider === p);
+      setApple({ zapnuty: appleZap, propojeny: ma("apple") });
+      setGoogle({ zapnuty: googleZap, propojeny: ma("google") });
     })();
     return () => { zruseno = true; };
   }, [nacti]);
@@ -133,6 +140,11 @@ export function PrihlaseniZabezpeceniSection({ doporucit }: { doporucit: boolean
     }
   };
 
+  const propojitGoogle = async () => {
+    const chyba = await spustOAuth("google", { propojit: true });
+    if (chyba) showToast(chyba, "error");
+  };
+
   const zapnuto = (faktory?.length ?? 0) > 0;
   const lzePridat = (faktory?.length ?? 0) < MAX_FAKTORU;
 
@@ -186,6 +198,13 @@ export function PrihlaseniZabezpeceniSection({ doporucit }: { doporucit: boolean
             control={<Button size="sm" variant="danger" onClick={() => setOdebrat(f)} disabled={pracuje}>Odebrat</Button>}
           />
         ))}
+        {google.zapnuty && (
+          <SettingRow
+            label="Přihlášení přes Google"
+            description={google.propojeny ? "Účet je propojený s účtem Google." : "Se stejným e-mailem u Google se účet propojí sám při prvním přihlášení. Máte u Google jiný e-mail? Propojte ho tady."}
+            control={google.propojeny ? null : <Button size="sm" variant="soft" onClick={() => void propojitGoogle()}>Propojit s Google</Button>}
+          />
+        )}
         {apple.zapnuty && (
           <SettingRow
             label="Přihlášení přes Apple"

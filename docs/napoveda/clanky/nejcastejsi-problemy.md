@@ -18,7 +18,7 @@ Nové heslo musí mít alespoň 8 znaků. Starší kratší heslo platí dál, d
 
 ## Dvoufázové ověření
 
-Dvoufázové ověření chrání účet, i kdyby někdo zjistil vaše heslo. Zapnete ho v **{{nastaveni:profile_me}}** v části **Přihlášení a zabezpečení**: klikněte na **Zapnout**, naskenujte QR kód ověřovací aplikací v telefonu (Google Authenticator, Microsoft Authenticator, 1Password, Hesla v iPhonu…) a opište šestimístný kód. Od té doby po hesle zadáváte i kód z aplikace. Kód se mění každých 30 sekund.
+Dvoufázové ověření chrání účet, i kdyby někdo zjistil vaše heslo. Zapnete ho v **{{nastaveni:profile_me}}** v části **Přihlášení a zabezpečení**: klikněte na **Zapnout**, naskenujte QR kód ověřovací aplikací v telefonu (Google Authenticator, Microsoft Authenticator, 1Password, Hesla v iPhonu…) a opište šestimístný kód. Od té doby po hesle (i po přihlášení přes Google) zadáváte i kód z aplikace. Kód se mění každých 30 sekund.
 
 Na ostatních počítačích a telefonech, kde jste přihlášení, si jobi po zapnutí kód vyžádá také. Dokud ho tam nezadáte, data se v nich nenačtou ani neuloží. Kód hlídá i server, takže samotné heslo k datům nestačí ani mimo aplikaci.
 

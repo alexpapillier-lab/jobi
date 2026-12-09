@@ -142,6 +142,7 @@ export default mergeConfig(
         "@tauri-apps/api/app": stub("tauri-app.ts"),
         "@tauri-apps/api/webview": stub("tauri-webview.ts"),
         "@tauri-apps/api/path": stub("tauri-path.ts"),
+        "@tauri-apps/api/event": stub("tauri-event.ts"),
         "@tauri-apps/plugin-dialog": stub("tauri-dialog.ts"),
         "@tauri-apps/plugin-opener": stub("tauri-opener.ts"),
         "@tauri-apps/plugin-http": stub("tauri-http.ts"),
