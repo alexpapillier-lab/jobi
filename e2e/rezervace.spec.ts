@@ -90,3 +90,23 @@ test("rezervace z webu se objeví v Kalendáři a jde z ní založit zakázka", 
   // Seznam se po přepnutí filtru překresluje, proto počkat, ne číst hned.
   await expect(hotova.first().getByRole("button", { name: "Otevřít zakázku" })).toBeVisible({ timeout: 30_000 });
 });
+
+test("rezervaci na zavřený den nebo mimo otevírací dobu server odmítne", async ({ request }) => {
+  // Testovací servis má otevřeno Po–Pá 9:00–17:00 (e2e/seed-lokalni.sql).
+  const nedele = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  while (nedele.getUTCDay() !== 0) nedele.setUTCDate(nedele.getUTCDate() + 1);
+  const den = nedele.toISOString().slice(0, 10);
+  const zaklad = { service: "e2e-servis", name: testovaciJmeno("Zavřeno"), phone: "+420777555333", device: "iPhone" };
+
+  const vNedeli = await request.post(FUNKCE, { data: { ...zaklad, preferred_at: `${den}T09:00:00Z` } });
+  test.skip(vNedeli.status() === 429, "Vyčerpaný hodinový limit veřejných rezervací (10/hod z adresy).");
+  expect(vNedeli.status()).toBe(400);
+  expect((await vNedeli.json()).error).toMatch(/zavřeno/);
+
+  // Pondělí 20:00 pražského času (19:00 UTC v zimě, 18:00 v létě) – obojí je po zavírací době.
+  const pondeli = new Date(nedele.getTime() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const vecer = await request.post(FUNKCE, { data: { ...zaklad, preferred_at: `${pondeli}T19:00:00Z` } });
+  test.skip(vecer.status() === 429, "Vyčerpaný hodinový limit veřejných rezervací (10/hod z adresy).");
+  expect(vecer.status()).toBe(400);
+  expect((await vecer.json()).error).toMatch(/otevírací době/);
+});
