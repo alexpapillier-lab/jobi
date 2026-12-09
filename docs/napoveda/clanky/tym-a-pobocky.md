@@ -6,13 +6,15 @@ shrnuti: Pozvání kolegů, role a práva, přístup k pobočkám a tarify podle
 obrazovky: [settings:service_team, settings:service_branches]
 pruvodci: [nastaveni-tym, nastaveni-pobocky]
 klicova_slova: [kolega, zaměstnanec, technik, role, oprávnění, pozvánka, pobočka]
-overeno: 2026-12-07
+overeno: 2026-12-09
 ---
 
 Technikovi, který má pracovat jen s některými pobočkami, vyberete v **{{nastaveni:service_team}}** pobočky, ke kterým má přístup: zakázky, reklamace a faktury ostatních poboček neuvidí. Správce a majitel vidí vždy všechno. Hlídá to databáze, ne jen aplikace.
 
 
-Kolegy pozvete v **{{nastaveni:service_team}}**. Přijde jim e-mail s odkazem, heslo si nastaví sami.
+Kolegy pozvete v **{{nastaveni:service_team}}** tlačítkem **Pozvat člena**: zadáte e-mail a roli. Kolegovi přijde e-mail s tlačítkem **Přijmout pozvánku**. Kdo účet v jobi nemá, založí si ho s vyplněným e-mailem a po registraci je rovnou v servisu; kdo účet má, jen se přihlásí. V aplikaci pro počítač jde místo odkazu zadat kód z e-mailu v **Nastavení → Můj profil**.
+
+Pozvánka platí 14 dní a jen pro adresu, na kterou šla – kdo se přihlásí jiným e-mailem, pozvánku nepřijme. Dokud čeká, zabírá místo v tarifu. V seznamu **Čekající pozvánky** uvidíte, jestli e-mail odešel a kdy pozvánka vyprší. **Poslat znovu** pošle e-mail ještě jednou a prodlouží platnost o 14 dní (odkaz zůstává stejný, propadlé pozvánce se vytvoří nový). **Kopírovat odkaz** se hodí, když e-mail nedorazil – odkaz pošlete třeba zprávou. **Zrušit** odkaz zneplatní a uvolní místo. Když kolega pozvánku přijme, přijde vám e-mail. Automaticky jobi nic nepřipomíná.
 
 
 Role jsou tři. **Owner** může všechno včetně smazání servisu. **Administrátor** spravuje tým, nastavení a ceník oprav. **Člen** dělá zakázky; co přesně smí, se zapíná po jednotlivých právech: úpravy zakázek, změna stavu, mazání a archiv zakázek, úpravy zákazníků, stavy zakázek v nastavení, dokumenty a šablony, tisk a export, stránka Zařízení, úpravy skladu a množství na skladu, nastavení servisu, statistiky a pokladna.

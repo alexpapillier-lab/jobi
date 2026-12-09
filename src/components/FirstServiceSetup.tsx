@@ -1,4 +1,5 @@
 import type React from "react";
+import { prijmiPozvanku } from "../lib/pozvanky";
 import { useState, useEffect } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { zalozServis } from "../lib/servisy";
@@ -116,12 +117,13 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
     setKodBusy(true);
     setKodChyba(null);
     try {
-      const { data, error: fnError } = await supabase.functions.invoke("invite-accept", { body: { token } });
-      if (fnError) throw fnError;
-      if (data?.error) throw new Error(data.error);
-      if (!data?.serviceId) throw new Error("Pozvánku se nepodařilo přijmout.");
-      showToast("Pozvánka přijata – servis je přidaný", "success");
-      onCreated(data.serviceId);
+      const r = await prijmiPozvanku(token);
+      if (!r.ok) {
+        setKodChyba(r.chyba);
+        return;
+      }
+      showToast(`Pozvánka přijata – vítejte v servisu ${r.data.serviceName}`.trim(), "success");
+      onCreated(r.data.serviceId);
     } catch (e) {
       setKodChyba(await textChybyFunkce(e, "Pozvánku se nepodařilo přijmout."));
     } finally {
