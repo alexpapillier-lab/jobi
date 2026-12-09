@@ -91,3 +91,6 @@ migrace-zl-vystup/
 scripts/migrace-zl/node_modules/
 scripts/migrace-zl/package-lock.json
 dist-admin
+
+# Mezipaměť wrangleru (ID a název účtu Cloudflare) – nikdy do veřejného repa
+.wrangler/
