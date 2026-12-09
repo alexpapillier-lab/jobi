@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "../../components/ui";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { showToast } from "../../components/Toast";
 import { type Rezervace, nactiRezervace, nastavStavRezervace, popisTerminu, sledujRezervace } from "../../lib/rezervace";
 
@@ -19,6 +20,9 @@ export function RezervacePanel({
 }) {
   const [rezervace, setRezervace] = useState<Rezervace[]>([]);
   const [zobrazitUzavrene, setZobrazitUzavrene] = useState(false);
+  /* Zrušení nejde vrátit (zrušenou rezervaci už nejde potvrdit ani převést)
+     a tlačítko leží hned vedle „Potvrdit“ – proto se ptá. */
+  const [kZruseni, setKZruseni] = useState<Rezervace | null>(null);
 
   const nacti = useCallback(async () => {
     if (!activeServiceId) {
@@ -108,7 +112,7 @@ export function RezervacePanel({
           <>
             <Button size="sm" variant="primary" onClick={() => onZalozitZakazku(r)}>Založit zakázku</Button>
             {r.status === "new" && <Button size="sm" variant="soft" onClick={() => void zmenStav(r, "confirmed")}>Potvrdit</Button>}
-            <Button size="sm" variant="ghost" onClick={() => void zmenStav(r, "cancelled")}>Zrušit</Button>
+            <Button size="sm" variant="ghost" onClick={() => setKZruseni(r)}>Zrušit</Button>
           </>
         )}
         {r.status === "converted" && r.ticket_id && (
@@ -135,6 +139,22 @@ export function RezervacePanel({
         {otevrene.map(radek)}
         {zobrazitUzavrene && uzavrene.map(radek)}
       </ul>
+      <ConfirmDialog
+        open={kZruseni !== null}
+        title="Zrušit rezervaci?"
+        message={kZruseni
+          ? `Rezervace ${kZruseni.customer_name} (${kZruseni.device_label}, termín ${popisTerminu(kZruseni)}) se přesune mezi vyřízené a vrátit ji nepůjde. Zákazníkovi jobi nic nepošle – dejte mu vědět sami.`
+          : ""}
+        confirmLabel="Zrušit rezervaci"
+        cancelLabel="Ponechat"
+        variant="danger"
+        onConfirm={async () => {
+          const r = kZruseni;
+          setKZruseni(null);
+          if (r) await zmenStav(r, "cancelled");
+        }}
+        onCancel={() => setKZruseni(null)}
+      />
     </section>
   );
 }

@@ -6,10 +6,12 @@ shrnuti: Rezervace z webu, jobi Web, API a webhooky a nahrání zákazníků, ka
 obrazovky: [calendar, customers, devices, settings:orders_rezervace, settings:service_api]
 pruvodci: [nastaveni-rezervace, kalendar, objednavky-z-webu, nastaveni-api]
 klicova_slova: [rezervace, objednání, formulář na web, widget, import, csv, api, token, webhook]
-overeno: 2026-12-08
+overeno: 2026-12-09
 ---
 
 **Online rezervace** má každý tarif a nastavíte je v **{{nastaveni:orders_rezervace}}**: zapnete přijímání, vyplníte adresu servisu, otevírací dny a hodiny a zkopírujete kód formuláře na svůj web. Zákazník napíše, co má za zařízení a kdy chce přijít; rezervace přistane v **Kalendáři**, kde ji potvrdíte nebo z ní jedním kliknutím založíte zakázku s předvyplněnými údaji. S **jobi Webem** formulář navíc nabídne model a opravy z vašeho ceníku: zákazník si může zaškrtnout i víc oprav najednou a hned vidí předběžnou cenu, jak dlouho to potrvá a kdy bude hotovo. Zakázka založená z takové rezervace už má opravy připravené.
+
+Formulář nabízí jen dny a časy, kdy máte otevřeno: minulost, zavřené dny ani časy, které dnes už uplynuly, si zákazník nevybere, a termín mimo otevírací dobu se neuloží ani z vlastního formuláře přes API. Otevírací doba se počítá v českém čase. Barvy formuláře se přizpůsobí barvě textu vašeho webu, takže je čitelný na světlém i tmavém pozadí. Rezervaci zrušíte tlačítkem **Zrušit** v Kalendáři; jobi se nejdřív zeptá, protože zrušenou rezervaci už nejde vrátit, a zákazníkovi nic nepošle – dejte mu vědět sami.
 
 Když zákazník ve formuláři vyplní e-mail, přijde mu potvrzení, že rezervace dorazila, s termínem a kontaktem na servis. Potvrzení na jednu adresu i počet potvrzení za den jsou omezené, aby formulář nešlo zneužít k rozesílání pošty. Rezervace se uloží vždy, jen potvrzení pak nepřijde.
 
