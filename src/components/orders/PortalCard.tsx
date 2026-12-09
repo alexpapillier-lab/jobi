@@ -17,6 +17,7 @@ import {
   loadPortalTicketFields,
   logPortalEvent,
   mapPortalEventRow,
+  NabidkaUzRozhodnuta,
   portalEventLabel,
   portalUrl,
   sendPortalSms,
@@ -447,6 +448,12 @@ export function PortalCard({
       applyFields(next);
       showToast("Nabídka zrušena", "success");
     } catch (error) {
+      if (error instanceof NabidkaUzRozhodnuta) {
+        showToast("Zákazník mezitím o nabídce rozhodl – nabídka zůstává, jak ji odsouhlasil.", "info");
+        void refreshFields();
+        void refreshEvents();
+        return;
+      }
       reportError({ code: "portal.quote_cancel_failed", error, userMessage: "Nabídku se nepodařilo zrušit", source: "PortalCard", serviceId, context: { ticketId } });
     } finally {
       setBusy(null);

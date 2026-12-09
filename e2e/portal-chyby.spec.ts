@@ -88,6 +88,8 @@ type Zakazka = {
   estimatedPrice?: number | null;
   /** Se `sPlatbou` má payload cenu i QR platbu – potřeba na test CSP. */
   sPlatbou?: boolean;
+  /** Provedené opravy 2 000 + 1 000 Kč se slevou 10 % (celkem 2 700 Kč). */
+  sSlevou?: boolean;
 };
 
 function payload(z: Zakazka = {}) {
@@ -103,9 +105,11 @@ function payload(z: Zakazka = {}) {
       status: { isFinal: z.isFinal ?? false },
       photosBefore: [],
       photos: [],
-      performedRepairs: z.sPlatbou ? [{ name: "Výměna displeje", price: 3500 }] : [],
-      discount: null,
-      totalPrice: z.sPlatbou ? 3500 : 0,
+      performedRepairs: z.sSlevou
+        ? [{ name: "Výměna displeje", price: 2000 }, { name: "Výměna baterie", price: 1000 }]
+        : z.sPlatbou ? [{ name: "Výměna displeje", price: 3500 }] : [],
+      discount: z.sSlevou ? { type: "percentage", value: 10 } : null,
+      totalPrice: z.sSlevou ? 2700 : z.sPlatbou ? 3500 : 0,
       estimatedPrice: z.estimatedPrice === undefined ? 1900 : z.estimatedPrice,
       quote: {
         amount: quoteStatus === "none" ? null : 3500,
@@ -291,6 +295,50 @@ test.describe("zákaznický portál – chybové cesty", () => {
     await page.getByRole("button", { name: "Potvrdit", exact: true }).click();
 
     await expect(page.getByText("Nabídka už není k rozhodnutí.")).toBeVisible();
+  });
+
+  test("sleva je v rozpisu ceny vidět, součet sedí s celkem", async ({ page }) => {
+    // Dřív se `discount` (objekt { type, value }) předával do num() a řádek
+    // se slevou se nikdy neukázal: položky za 3 000 Kč a „Celkem 2 700 Kč“.
+    await servirujStatiku(page);
+    await odchytFunkci(page, { quoteStatus: "none", sSlevou: true }, "sit");
+    await page.goto(ADRESA);
+
+    const cena = page.locator("#cardPrice");
+    await expect(cena.getByText("Sleva 10 %")).toBeVisible();
+    await expect(cena.getByText(/−\s*300/)).toBeVisible();
+    await expect(cena.getByText(/2\s*700/)).toBeVisible();
+  });
+
+  test("schválení i zamítnutí posílá, kterou nabídku zákazník viděl", async ({ page }) => {
+    // Server podle toho pozná, že servis mezitím poslal jinou nabídku (409),
+    // a nepřipíše zákazníkův souhlas s 3 500 Kč nabídce za jinou částku.
+    await servirujStatiku(page);
+    const tela: Array<Record<string, unknown>> = [];
+    await page.route(/\/functions\/v1\/portal-ticket/, async (route: Route) => {
+      if (route.request().method() === "POST") {
+        tela.push(route.request().postDataJSON() as Record<string, unknown>);
+        await route.fulfill({
+          status: 409,
+          contentType: "application/json; charset=utf-8",
+          body: JSON.stringify({ error: "Servis mezitím nabídku změnil. Zkontrolujte ji prosím a rozhodněte znovu." }),
+        });
+        return;
+      }
+      await route.fulfill({ status: 200, contentType: "application/json; charset=utf-8", body: JSON.stringify(payload({ quoteStatus: "sent" })) });
+    });
+    await page.goto(ADRESA);
+
+    await page.getByRole("button", { name: "Schválit opravu" }).click();
+    await page.getByRole("button", { name: "Potvrdit", exact: true }).click();
+    await expect(page.getByText("Servis mezitím nabídku změnil.", { exact: false })).toBeVisible();
+
+    await page.getByRole("button", { name: "Nesouhlasím" }).click();
+    await page.getByRole("button", { name: "Potvrdit zamítnutí" }).click();
+    await expect.poll(() => tela.length).toBe(2);
+
+    expect(tela[0]).toMatchObject({ action: "approve", quoteAmount: 3500, quoteSentAt: "2026-09-02T09:00:00.000Z" });
+    expect(tela[1]).toMatchObject({ action: "reject", quoteAmount: 3500, quoteSentAt: "2026-09-02T09:00:00.000Z" });
   });
 
   test("odeslaná nabídka schová odhad ceny", async ({ page }) => {

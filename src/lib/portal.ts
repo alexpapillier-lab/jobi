@@ -208,15 +208,33 @@ export async function sendQuote(params: { ticketId: string; amount: number; note
   return mapPortalTicketFields(data);
 }
 
-/** Zruší rozeslanou nabídku (stav zpět na `none`). */
+/** Zákazník o nabídce mezitím rozhodl – rušit už není co. */
+export class NabidkaUzRozhodnuta extends Error {
+  constructor() {
+    super("Zákazník mezitím o nabídce rozhodl.");
+    this.name = "NabidkaUzRozhodnuta";
+  }
+}
+
+/**
+ * Zruší rozeslanou nabídku (stav zpět na `none`).
+ *
+ * Jen dokud čeká na zákazníka. Karta v zakázce se obnovuje jednou za minutu,
+ * takže technik může kliknout „Zrušit nabídku“ ve chvíli, kdy ji zákazník
+ * v portálu právě schválil. Bez podmínky na stav by zrušení smazalo čas
+ * schválení i otisk rozhodnutí (IP, prohlížeč, poznámku) – tedy doklad
+ * „s čím zákazník souhlasil“ – a zakázka by tvrdila, že nabídka žádná není.
+ */
 export async function cancelQuote(ticketId: string): Promise<PortalTicketFields> {
   const { data, error } = await client()
     .from("tickets")
     .update({ quote_status: "none", quote_sent_at: null, quote_decided_at: null, quote_decision_meta: null })
     .eq("id", ticketId)
+    .eq("quote_status", "sent")
     .select(PORTAL_TICKET_COLUMNS.join(","))
-    .single();
+    .maybeSingle();
   if (error) throw error;
+  if (!data) throw new NabidkaUzRozhodnuta();
   return mapPortalTicketFields(data);
 }
 
