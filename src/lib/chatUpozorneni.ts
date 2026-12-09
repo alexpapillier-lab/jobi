@@ -162,11 +162,11 @@ export async function jePovoleno(): Promise<boolean> {
 }
 
 /**
- * Ukáže systémové oznámení. Klik na něj (ve webu) přenese okno dopředu
- * a otevře panel na daném kanálu. Na desktopu kliknutí jen zvedne aplikaci –
+ * Systémové oznámení (desktop přes Tauri, web přes `Notification`) – jen když
+ * je už povolené, o povolení se tady nežádá. `onClick` funguje jen ve webu:
  * Tauri plugin událost kliknutí do JavaScriptu na desktopu nedoručuje.
  */
-export async function upozorniNaZpravu(v: { titulek: string; text: string; kanal: string }): Promise<void> {
+export async function systemoveOznameni(v: { titulek: string; text: string; tag: string; onClick?: () => void }): Promise<void> {
   const tauri = await nactiTauri();
   if (tauri) {
     try {
@@ -178,17 +178,25 @@ export async function upozorniNaZpravu(v: { titulek: string; text: string; kanal
   }
   if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
   try {
-    const n = new Notification(v.titulek, { body: v.text, tag: `jobi-chat-${v.kanal}`, silent: true });
+    const n = new Notification(v.titulek, { body: v.text, tag: v.tag, silent: true });
     n.onclick = () => {
       try {
         window.focus();
       } catch {
         /* některé prohlížeče focus z oznámení nepustí */
       }
-      otevriChat({ kanal: v.kanal });
+      v.onClick?.();
       n.close();
     };
   } catch {
     /* Notification konstruktor umí hodit (např. Android Chrome) */
   }
+}
+
+/**
+ * Ukáže systémové oznámení o zprávě. Klik na něj (ve webu) přenese okno
+ * dopředu a otevře panel na daném kanálu.
+ */
+export async function upozorniNaZpravu(v: { titulek: string; text: string; kanal: string }): Promise<void> {
+  await systemoveOznameni({ titulek: v.titulek, text: v.text, tag: `jobi-chat-${v.kanal}`, onClick: () => otevriChat({ kanal: v.kanal }) });
 }
