@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
+import { zapocitejLimity, LIMITY_PDF } from "../_shared/limitUzivatele.ts";
 
 /**
  * PDF z dokumentu pro webovou verzi – bez tiskového dialogu.
@@ -23,6 +24,9 @@ import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
  * tiskový dialog – nic se nerozbije, jen není pohodlí navíc.
  *
  * Postup zřízení: docs/PDF_NA_SERVERU.md
+ *
+ * Limit na uživatele: 30 PDF za minutu a 400 za den (_shared/limitUzivatele.ts).
+ * Nad limitem 429 s českou hláškou; aplikace ji ukáže a otevře tiskový dialog.
  */
 
 const cors = {
@@ -82,6 +86,21 @@ serve(async (req) => {
     .eq("user_id", kdo.user.id)
     .maybeSingle();
   if (!clenstvi) return json({ error: "Nejsi členem tohohle servisu" }, 403);
+
+  // Limit na uživatele: každé PDF platí čas prohlížeče v Cloudflare.
+  // 429 aplikace ukáže a otevře tiskový dialog (src/lib/tiskDokumentu.ts).
+  const limit = await zapocitejLimity(svc, kdo.user.id, "document-pdf", LIMITY_PDF);
+  if (!limit.ok) {
+    console.log(`[document-pdf] limit uživatele (${limit.status})`);
+    return new Response(JSON.stringify({ error: limit.error }), {
+      status: limit.status,
+      headers: {
+        ...cors,
+        "Content-Type": "application/json; charset=utf-8",
+        ...(limit.retryAfter ? { "Retry-After": String(limit.retryAfter) } : {}),
+      },
+    });
+  }
 
   // Cloudflare Workers Free pustí na celý účet jen 1 požadavek za 10 s.
   // Když tiskne víc lidí naráz, druhý dostane 429 – místo pádu do tiskového

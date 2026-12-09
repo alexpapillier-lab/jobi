@@ -32,7 +32,7 @@ export function useZdravi(souhrny: readonly SouhrnServisu[], data: AdminData, ko
   const neuplne = [
     ...casti.filter((c) => c.n.chyba).map((c) => `${c.nazev}: ${c.n.nenasazeno ? "na serveru chybí migrace" : c.n.chyba}`),
     ...(onboarding.chyba ? [`nastavení servisů: ${onboarding.chyba}`] : onboarding.data && !onboarding.data.uplne ? ["nastavení některých servisů se nenačetlo"] : []),
-    ...(crm ? [] : ["otevřené požadavky z CRM (proud A zatím nepropojen)"]),
+    ...(crm ? [] : ["otevřené požadavky z CRM (data CRM se nenačetla)"]),
   ];
 
   const vysledek = useMemo<ZdraviServisu[] | null>(() => {
