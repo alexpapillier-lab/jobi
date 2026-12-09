@@ -35,6 +35,8 @@ export type RadekKvoty = KvotaDef & {
 
 /** Metriky, které umí změřit i databáze; bere se vyšší z měření a živé hodnoty (konzervativně). */
 const ZIVE = new Set(["db", "storage", "mau"]);
+/** Metriky, které scoped token (dokumentované /v1 API) nezměří – jen dashboard → Usage. */
+export const NEZJISTITELNE = new Set(["egress", "cached_egress", "realtime_zpravy", "realtime_spojeni", "logy"]);
 
 /** Podíl uplynulého cyklu v okamžiku t (0–1). */
 export function podilCyklu(od: string, doo: string, t: string): number {
@@ -52,7 +54,7 @@ export function vyhodnotKvoty(d: KvotyData): RadekKvoty[] {
   const ted = d.ted;
   const vCyklu = d.mereni.filter((m) => new Date(m.cyklusOd).getTime() === new Date(d.cyklusOd).getTime());
   const posledni = vCyklu.at(-1) ?? null;
-  // Poslední měření, kde metriku opravdu dodalo API.
+  // Poslední měření, kde metriky dodalo API (/v1 logy).
   const posledniApi = [...vCyklu].reverse().find((m) => m.zdroj === "management_api") ?? null;
 
   return d.kvoty.map((def): RadekKvoty => {
@@ -66,7 +68,7 @@ export function vyhodnotKvoty(d: KvotyData): RadekKvoty[] {
 
     const neuctuje = def.uctujeOd ? new Date(d.cyklusDo).getTime() <= new Date(def.uctujeOd).getTime() : false;
     if (hodnota === null || mereno === null) {
-      return { ...def, hodnota: null, mereno: null, zdroj: null, projekce: null, podil: null, podilProjekce: null, ton: "nezname", poznamka: "Bez měření z Management API." };
+      return { ...def, hodnota: null, mereno: null, zdroj: null, projekce: null, podil: null, podilProjekce: null, ton: "nezname", poznamka: NEZJISTITELNE.has(def.klic) ? "nezjištěno – /v1 API se scoped tokenem tuhle metriku nevrací; ověř v dashboardu → Usage" : "nezjištěno – zatím bez měření" };
     }
     const p = projekce(def, hodnota, podilCyklu(d.cyklusOd, d.cyklusDo, mereno));
     const podil = hodnota / def.kvota, podilProjekce = p / def.kvota;
@@ -75,6 +77,7 @@ export function vyhodnotKvoty(d: KvotyData): RadekKvoty[] {
     if (neuctuje) { ton = "klid"; poznamky.push(`účtuje se od ${new Date(def.uctujeOd!).toLocaleDateString("cs-CZ")}`); }
     if (zdroj === "api" && (new Date(ted).getTime() - new Date(mereno).getTime()) / 3_600_000 > STARE_MERENI_H) poznamky.push("měření je starší než 36 h");
     if (def.klic === "mau" && zdroj === "databaze") poznamky.push("odhad z přihlášení");
+    if (def.klic === "edge" && zdroj === "api") poznamky.push("odhad z logů: průměr celých dní × dny cyklu");
     return { ...def, hodnota, mereno, zdroj, projekce: p, podil, podilProjekce, ton, poznamka: poznamky.join(" · ") || null };
   });
 }
