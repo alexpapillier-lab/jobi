@@ -31,6 +31,14 @@ import { useServerovySeznam } from "./useServerovySeznam";
 import { hlasiTermin, stavTerminu, type StavTerminu } from "../../../lib/terminZakazky";
 import type { WarrantyClaimRow } from "./useWarrantyClaims";
 import type { ClaimsSubGroup, GroupKey, TicketEx, UIConfig } from "../typy";
+import {
+  UDALOST_FILTRU_DLOUHO,
+  dlouhoProServer,
+  jeDlouhoVeStavu,
+  jeHlidaniZapnute,
+  vezmiPozadavekFiltruDlouho,
+  type NastaveniDniVeStavu,
+} from "../../../lib/dniVeStavu";
 
 type Vstup = {
   /** Zakázky aktivní pobočky. */
@@ -48,6 +56,8 @@ type Vstup = {
   hasBranches: boolean;
   nastaveniZasilek: NastaveniZasilek;
   pridelovaniTechnika: boolean;
+  /** Nastavení → Zakázky → Dlouho ve stavu (filtr „Dlouho ve stavu (N)“). */
+  nastaveniDniVeStavu?: NastaveniDniVeStavu;
   /**
    * Serverové stránkování (serverovySeznam.ts). Bez něj / „vypnuto“ se vše
    * počítá v prohlížeči přesně jako dřív.
@@ -104,11 +114,25 @@ export function useFiltrSeznamu({
   hasBranches,
   nastaveniZasilek,
   pridelovaniTechnika,
+  nastaveniDniVeStavu,
   server,
 }: Vstup) {
   const [activeGroup, setActiveGroup] = useState<GroupKey>("active");
   const [activeStatusKey, setActiveStatusKey] = useState<string | null>(null);
   const [claimsSubGroup, setClaimsSubGroup] = useState<ClaimsSubGroup>("all");
+  /**
+   * Rychlý filtr „Dlouho ve stavu (N)“: jen zakázky, které překročily limit
+   * svého stavu (Nastavení → Zakázky → Dlouho ve stavu). Platí uvnitř
+   * zvolené záložky a stavu; reklamace s ním nejsou (nemají čas změny stavu).
+   * S vypnutým hlídáním se nepoužije.
+   */
+  const [jenDlouhoVolba, setJenDlouho] = useState(false);
+  const hlidaniDlouho = useMemo(
+    () => (nastaveniDniVeStavu ? dlouhoProServer(nastaveniDniVeStavu) : null),
+    [nastaveniDniVeStavu],
+  );
+  const hlidaniZapnute = !!nastaveniDniVeStavu && jeHlidaniZapnute(nastaveniDniVeStavu);
+  const jenDlouho = jenDlouhoVolba && hlidaniZapnute && activeGroup !== "reklamace";
 
   const [query, setQuery] = useState("");
   // Filtr běží nad celým seznamem (u velkého servisu 10 000+ zakázek) –
@@ -149,6 +173,10 @@ export function useFiltrSeznamu({
     const id = window.setInterval(() => setTed(new Date()), 60_000);
     return () => window.clearInterval(id);
   }, []);
+  const jeDlouho = useCallback(
+    (t: TicketEx): boolean => !!nastaveniDniVeStavu && jeDlouhoVeStavu({ status: t.status as string | null, statusChangedAt: t.statusChangedAt }, nastaveniDniVeStavu, ted),
+    [nastaveniDniVeStavu, ted],
+  );
   const kPrevzeti = useMemo(
     () => rozpoznejRoleStavu(statuses.map((s) => ({ key: s.key, label: s.label, isFinal: s.isFinal }))).kPrevzeti,
     [statuses],
@@ -192,20 +220,23 @@ export function useFiltrSeznamu({
   );
 
   /** Nabídka filtru podle stavu: jen stavy, které ve zvolené záložce opravdu jsou, s počtem. */
-  const statusFilterOptions = useMemo((): { options: StatusFilterOption[]; total: number } => {
+  const statusFilterOptions = useMemo((): { options: StatusFilterOption[]; total: number; dlouho: number } => {
     const pocty = new Map<string, number>();
     let total = 0;
+    let dlouho = 0;
     for (const t of tickets) {
       const st = normalizeStatus((t.status as any) ?? statusById[t.id]);
       if (!patriDoSkupiny(t, st)) continue;
       total += 1;
       if (st !== null) pocty.set(st, (pocty.get(st) ?? 0) + 1);
+      // Počet u filtru Dlouho ve stavu: zvolená záložka a stav, bez hledání (jako počty stavů).
+      if (hlidaniZapnute && (!activeStatusKey || st === activeStatusKey) && jeDlouho(t)) dlouho += 1;
     }
     const options = statuses
       .filter((s) => (pocty.get(s.key) ?? 0) > 0 || s.key === activeStatusKey)
       .map((s) => ({ key: s.key, label: s.label, bg: s.bg, count: pocty.get(s.key) ?? 0 }));
-    return { options, total };
-  }, [tickets, statusById, normalizeStatus, patriDoSkupiny, statuses, activeStatusKey]);
+    return { options, total, dlouho };
+  }, [tickets, statusById, normalizeStatus, patriDoSkupiny, statuses, activeStatusKey, hlidaniZapnute, jeDlouho]);
 
   // Po přepnutí záložky stav, který v ní není (např. „Vydáno“ v Aktivních), nedává smysl držet.
   // V serverovém režimu se rozhodne až podle počtů ze serveru (níže).
@@ -225,9 +256,8 @@ export function useFiltrSeznamu({
   // Filtr pořadí zachová, takže výsledek je stejný jako řazení až po filtru.
   const ticketsOdNejnovejsich = useMemo(() => serazeneOdNejnovejsich(tickets), [tickets]);
 
-  const filtered = useMemo(
-    () =>
-      filtrujZakazky({
+  const filtered = useMemo(() => {
+    const vysledek = filtrujZakazky({
         ticketsOdNejnovejsich,
         stavZakazky: (t) => normalizeStatus((t.status as any) ?? statusById[t.id]),
         kontext: {
@@ -241,9 +271,9 @@ export function useFiltrSeznamu({
         activeStatusKey,
         q: normalizujHledani(hledanyText),
         terminZakazky: (t) => terminById.get(t.id) ?? null,
-      }),
-    [ticketsOdNejnovejsich, hledanyText, statusById, activeStatusKey, normalizeStatus, activeGroup, terminById, isFinal, mojeId, hledam, skrytaMimoPobocku],
-  );
+      });
+    return jenDlouho ? vysledek.filter(jeDlouho) : vysledek;
+  }, [ticketsOdNejnovejsich, hledanyText, statusById, activeStatusKey, normalizeStatus, activeGroup, terminById, isFinal, mojeId, hledam, skrytaMimoPobocku, jenDlouho, jeDlouho]);
 
   /** Reklamace podle aktivní pobočky – stejné pravidlo jako u zakázek (bez pobočky = vidět všude). */
   const claimsInBranch = useMemo(
@@ -262,24 +292,24 @@ export function useFiltrSeznamu({
      Míchání podle data zůstává jen ve Vše a Dokončené, a jen když je zapnuté. */
   const showClaimsInOrdersList = (activeGroup === "all" || activeGroup === "final") && ordersShowClaimsInList;
   const aktivniReklamace = useMemo(
-    () => activeGroup !== "active" ? [] : filteredClaims.filter((c) => {
+    () => activeGroup !== "active" || jenDlouho ? [] : filteredClaims.filter((c) => {
       const st = normalizeStatus((c.status as string) ?? "");
       if (activeStatusKey && st !== activeStatusKey) return false;
       return st === null || !isFinal(st);
     }),
-    [activeGroup, activeStatusKey, filteredClaims, normalizeStatus, isFinal],
+    [activeGroup, activeStatusKey, filteredClaims, normalizeStatus, isFinal, jenDlouho],
   );
   const combinedList = useMemo(() => {
     if (!showClaimsInOrdersList) return [];
     return smichejSReklamacemi({
       filtered,
-      filteredClaims,
+      filteredClaims: jenDlouho ? [] : filteredClaims,
       skupina: activeGroup,
       activeStatusKey,
       stavReklamace: (c) => normalizeStatus((c.status as string) ?? ""),
       isFinal,
     });
-  }, [showClaimsInOrdersList, filtered, filteredClaims, activeGroup, activeStatusKey, normalizeStatus, isFinal]);
+  }, [showClaimsInOrdersList, filtered, filteredClaims, activeGroup, activeStatusKey, normalizeStatus, isFinal, jenDlouho]);
 
   /** Počty do přepínače skupin – stejná pravidla jako seznam, jen bez textového hledání. */
   const groupCounts = useMemo(
@@ -330,9 +360,11 @@ export function useFiltrSeznamu({
       hraniceTerminu: hraniceTerminu(ted),
       sReklamacemi: ordersShowClaimsInList,
       podskupinaReklamaci: claimsSubGroup,
+      // Jen když je hlídání zapnuté – jinak dotaz beze změny (i proti databázi bez p_dlouho).
+      ...(hlidaniDlouho ? { hlidaniDlouho, jenDlouho } : {}),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- ted jen přes datum (hranice)
-  }, [rezim, server?.serviceId, nahradniStav, statusKeysSet, activeBranchId, activeGroup, activeStatusKey, hledanyText, isFinal, kPrevzeti, mojeId, filtrPresunu, ted.toDateString(), ordersShowClaimsInList, claimsSubGroup]);
+  }, [rezim, server?.serviceId, nahradniStav, statusKeysSet, activeBranchId, activeGroup, activeStatusKey, hledanyText, isFinal, kPrevzeti, mojeId, filtrPresunu, ted.toDateString(), ordersShowClaimsInList, claimsSubGroup, hlidaniDlouho, jenDlouho]);
   /* Režimy bez stránkování (vše na jedné stránce, seskupení podle stavů)
      potřebují celý odpovídající seznam – ten se načte po dávkách. */
   const serverVse = pageSize <= 0 || (uiCfg.orders.displayMode === "status-grouped" && activeGroup !== "reklamace");
@@ -386,7 +418,7 @@ export function useFiltrSeznamu({
   const combinedListV = zeServeru && serverovePolozky ? (showClaimsInOrdersList ? serverovePolozky : []) : combinedList;
   const groupCountsV = useMemo(() => {
     if (rezim !== "zapnuto" || !serverovy.pocty) return groupCounts;
-    const { stavy: _stavy, ...pocty } = serverovy.pocty;
+    const { stavy: _stavy, dlouho: _dlouho, ...pocty } = serverovy.pocty;
     return pocty;
   }, [rezim, serverovy.pocty, groupCounts]);
   const statusFilterOptionsV = useMemo(() => {
@@ -395,7 +427,7 @@ export function useFiltrSeznamu({
     const options = statuses
       .filter((s) => (pocty[s.key] ?? 0) > 0 || s.key === activeStatusKey)
       .map((s) => ({ key: s.key, label: s.label, bg: s.bg, count: pocty[s.key] ?? 0 }));
-    return { options, total: Object.values(pocty).reduce((a, b) => a + b, 0) };
+    return { options, total: Object.values(pocty).reduce((a, b) => a + b, 0), dlouho: serverovy.pocty.dlouho ?? 0 };
   }, [rezim, serverovy.pocty, statusFilterOptions, statuses, activeStatusKey]);
 
   const listLength = serverStrankuje && serverovy.stranka
@@ -423,7 +455,7 @@ export function useFiltrSeznamu({
     if (zaznamuStinu >= MAX_ZAZNAMU_STINU) return;
     const serverIds = serverovy.stranka.polozky.map((p) => p.id);
     const klientIds = (serverVse ? (activeGroup === "reklamace" ? filteredClaimsForTab : showClaimsInOrdersList ? combinedList.map((x) => x.data) : filtered) : klientStranka).map((x) => x.id);
-    const { stavy, ...poctyServeru } = serverovy.pocty;
+    const { stavy, dlouho: _dlouho, ...poctyServeru } = serverovy.pocty;
     const klientStavy = Object.fromEntries(statusFilterOptions.options.map((o) => [`stav_${o.key}`, o.count]));
     const rozdil = rozdilStinu({
       klientIds,
@@ -476,7 +508,24 @@ export function useFiltrSeznamu({
   ]);
   useEffect(() => {
     setOrdersPage(0);
-  }, [query, activeStatusKey, activeGroup, claimsSubGroup]);
+  }, [query, activeStatusKey, activeGroup, claimsSubGroup, jenDlouho]);
+
+  /* Proklik z karty Zapomenuté zakázky na Dnes: Aktivní, daný stav (nebo
+     všechny), bez hledání, filtr Dlouho ve stavu zapnutý. Požadavek může
+     čekat z doby, kdy Zakázky ještě nebyly připojené. */
+  useEffect(() => {
+    const prevezmi = () => {
+      const p = vezmiPozadavekFiltruDlouho();
+      if (!p) return;
+      setActiveGroup("active");
+      setActiveStatusKey(p.stav);
+      setQuery("");
+      setJenDlouho(true);
+    };
+    prevezmi();
+    window.addEventListener(UDALOST_FILTRU_DLOUHO, prevezmi);
+    return () => window.removeEventListener(UDALOST_FILTRU_DLOUHO, prevezmi);
+  }, []);
 
   useEffect(() => {
     setOrdersPage(0);
@@ -493,6 +542,10 @@ export function useFiltrSeznamu({
     setActiveStatusKey,
     claimsSubGroup,
     setClaimsSubGroup,
+    /** Filtr „Dlouho ve stavu (N)“ – null = hlídání vypnuté, filtr se neukazuje. */
+    filtrDlouho: hlidaniZapnute
+      ? { zapnuto: jenDlouho, pocet: statusFilterOptionsV.dlouho, prepni: (v: boolean) => setJenDlouho(v) }
+      : null,
     query,
     setQuery,
     statusById,
