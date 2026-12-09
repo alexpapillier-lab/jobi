@@ -15,7 +15,11 @@ import { zkopirovat } from "../../lib/schranka";
  * veřejného API (ceník jde ven přes něj); bez něj formulář funguje s volným
  * textem. Adresa servisu (slug) je společná s veřejným API.
  */
-const SKRIPT = `${supabaseUrl}/functions/v1/public-booking/embed.js`;
+// Na produkci přes api.appjobi.com (Worker): adresa nezávislá na Supabase a
+// skript z cache. Lokálně a ve stagingu přímo na edge funkci.
+const SKRIPT = supabaseUrl?.includes("ijtvcgolsdsrquqbvjrz")
+  ? "https://api.appjobi.com/v1/booking.js"
+  : `${supabaseUrl}/functions/v1/public-booking/embed.js`;
 const DNY = ["Po", "Út", "St", "Čt", "Pá", "So", "Ne"];
 
 export function RezervaceSettingsSection({ activeServiceId }: { activeServiceId: string | null }) {

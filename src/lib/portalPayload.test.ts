@@ -27,8 +27,10 @@ import {
   TICKET_COLUMNS_ZAKLAD,
   computeFinalPrice,
   deviceLabel,
+  nabidkaSeZmenila,
   odkazVyprsel,
   otiskAkce,
+  predmetRozhodnuti,
   parseRepairs,
   sestavPayload,
   smiVydatZakazku,
@@ -556,7 +558,7 @@ describe("pojistky ve zdrojáku portal-ticket", () => {
     expect(s).toMatch(/jizPotvrzeno && jizPotvrzeno\.length > 0/);
   });
 
-  it("z těla požadavku se čte JEN token, akce, poznámka, podpis a souhlasy se SMS", () => {
+  it("z těla požadavku se čte JEN token, akce, poznámka, podpis, souhlasy se SMS a viděná nabídka", () => {
     // Portál běží pod service_role, takže databázový trigger
     // `enforce_ticket_basic_update_permissions` se na něj nevztahuje
     // (auth.uid() je null) – co portál zapíše, hlídá jen tenhle kód.
@@ -564,7 +566,10 @@ describe("pojistky ve zdrojáku portal-ticket", () => {
     const pouzita = new Set([...s.matchAll(/\bbody[?]?\.(\w+)/g)].map((m) => m[1]));
     // sms_souhlasy jdou jen do evidence sms_souhlasy přes sms_souhlas_zapis
     // a jen v oficiálním znění (jePlatneZneni) – do tickets nic.
-    expect([...pouzita].sort()).toEqual(["action", "note", "signature", "sms_souhlasy", "t"]);
+    // quoteAmount a quoteSentAt (nabídka, kterou zákazník viděl) se jen
+    // porovnávají v nabidkaSeZmenila – do tickets se zapisuje částka ze
+    // zakázky, nikdy z těla požadavku.
+    expect([...pouzita].sort()).toEqual(["action", "note", "quoteAmount", "quoteSentAt", "signature", "sms_souhlasy", "t"]);
   });
 
   it("do tickets se zapisují jen sloupce, které portál smí měnit", () => {
@@ -650,5 +655,61 @@ describe("vlastní pole zařízení v portálu", () => {
   });
   it("bez typu nic", () => {
     expect(sestavPayload(zdroje()).ticket.deviceFields).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Rozhodnutí o nabídce, která se mezitím změnila
+// ---------------------------------------------------------------------------
+
+describe("nabidkaSeZmenila – zákazník rozhoduje o tom, co viděl", () => {
+  const zakazka = { quote_amount: "5000.00", quote_sent_at: "2026-12-09T12:31:00.000000+00:00" };
+
+  it("jiná částka, než jakou zákazník viděl, je změna", () => {
+    // Reprodukce: zákazník otevře „Potvrdit“ u 3 000 Kč, servis mezitím
+    // zruší nabídku a pošle novou za 5 000 Kč, zákazník potvrdí.
+    expect(nabidkaSeZmenila(zakazka, { quoteAmount: 3000, quoteSentAt: "2026-12-09T12:31:00.000Z" })).toBe(true);
+  });
+
+  it("stejná částka, ale jiné odeslání (nová nabídka) je změna", () => {
+    expect(nabidkaSeZmenila(zakazka, { quoteAmount: 5000, quoteSentAt: "2026-12-09T12:30:00.000Z" })).toBe(true);
+  });
+
+  it("totéž v jiném zápisu času i čísla změna není", () => {
+    expect(nabidkaSeZmenila(zakazka, { quoteAmount: 5000, quoteSentAt: "2026-12-09T12:31:00.000Z" })).toBe(false);
+    expect(nabidkaSeZmenila(zakazka, { quoteAmount: "5000", quoteSentAt: "2026-12-09T13:31:00+01:00" })).toBe(false);
+  });
+
+  it("starší portál bez údajů o viděné nabídce projde jako dřív", () => {
+    expect(nabidkaSeZmenila(zakazka, {})).toBe(false);
+  });
+
+  it("nesmysl místo údajů je změna, ne propustka", () => {
+    expect(nabidkaSeZmenila(zakazka, { quoteAmount: "abc" })).toBe(true);
+    expect(nabidkaSeZmenila(zakazka, { quoteSentAt: 42 })).toBe(true);
+    expect(nabidkaSeZmenila(zakazka, { quoteAmount: null })).toBe(true);
+  });
+
+  it("k rozhodnutí se ukládá částka, čas a položky bez nákupních cen", () => {
+    const p = predmetRozhodnuti({
+      quote_amount: "5000.00",
+      quote_sent_at: "2026-12-09T12:31:00+00:00",
+      quote_items: [{ name: "Deska", price: 5000, costs: 3100, technik: "Pepa" }],
+    });
+    expect(p).toEqual({ quoteAmount: 5000, quoteSentAt: "2026-12-09T12:31:00+00:00", quoteItems: [{ name: "Deska", price: 5000 }] });
+  });
+
+  it("portal-ticket kontrolu opravdu volá a zápis podmiňuje částkou", () => {
+    const s = zdrojBezKomentaru(PORTAL);
+    expect(s).toMatch(/nabidkaSeZmenila\(ticket,\s*\{\s*quoteAmount:\s*body\.quoteAmount,\s*quoteSentAt:\s*body\.quoteSentAt\s*\}\)/);
+    expect(s).toMatch(/\.eq\("quote_amount",\s*ticket\.quote_amount\)/);
+    expect(s).toMatch(/quote_decision_meta:\s*metaRozhodnuti/);
+  });
+
+  it("portál v prohlížeči posílá, kterou nabídku zákazník viděl", () => {
+    const js = zdroj("web/z/portal.js");
+    expect(js).toMatch(/doAction\('approve',\s*videnaNabidka\(quote\)\)/);
+    expect(js).toMatch(/videnaNabidka\(quote\)\)\)/); // zamítnutí
+    expect(js).toMatch(/quoteAmount:\s*quote\.amount,\s*quoteSentAt:\s*quote\.sentAt/);
   });
 });

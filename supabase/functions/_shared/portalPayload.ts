@@ -329,6 +329,53 @@ export function sestavPayload(z: Zdroje) {
 }
 
 // ---------------------------------------------------------------------------
+// Rozhodnutí o nabídce: o čem zákazník rozhodoval
+
+/**
+ * Změnil servis nabídku od chvíle, kdy ji zákazník viděl?
+ *
+ * Portál obnovuje data jednou za minutu. Když servis mezitím nabídku zruší
+ * a pošle novou (jiná částka, jiné položky), zůstává `quote_status = 'sent'`
+ * a zákazník, který má otevřenou starou verzi, by kliknutím „Potvrdit“
+ * u textu „souhlasíte s opravou za 3 000 Kč“ schválil nabídku za 5 000 Kč.
+ * Portál proto posílá částku a čas odeslání nabídky, kterou zákazník viděl,
+ * a server je porovná s tím, co je v zakázce.
+ *
+ * Starší portál (z keše prohlížeče) tyhle údaje neposílá – pak se nic
+ * neporovnává a platí dosavadní chování, aby rozhodnutí neselhalo úplně.
+ */
+export function nabidkaSeZmenila(
+  t: Pick<TicketRow, "quote_amount" | "quote_sent_at">,
+  videl: { quoteAmount?: unknown; quoteSentAt?: unknown },
+): boolean {
+  if (videl.quoteAmount !== undefined) {
+    const videnaCastka = toNumber(videl.quoteAmount);
+    const castka = toNumber(t.quote_amount);
+    if (videnaCastka === null || castka === null || Math.abs(videnaCastka - castka) > 0.005) return true;
+  }
+  if (videl.quoteSentAt !== undefined) {
+    const videno = typeof videl.quoteSentAt === "string" ? new Date(videl.quoteSentAt).getTime() : NaN;
+    const odeslano = t.quote_sent_at ? new Date(t.quote_sent_at).getTime() : NaN;
+    if (Number.isNaN(videno) || Number.isNaN(odeslano) || videno !== odeslano) return true;
+  }
+  return false;
+}
+
+/**
+ * Co přesně zákazník schválil nebo zamítl – ukládá se k rozhodnutí
+ * (`quote_decision_meta`, událost v `ticket_portal_events`). Bez toho doklad
+ * „pro případ sporu“ obsahuje čas a IP, ale ne částku: když servis nabídku
+ * později změní, z dokladu nejde poznat, k čemu se zákazník vyjádřil.
+ */
+export function predmetRozhodnuti(t: Pick<TicketRow, "quote_amount" | "quote_sent_at" | "quote_items">) {
+  return {
+    quoteAmount: toNumber(t.quote_amount),
+    quoteSentAt: t.quote_sent_at ?? null,
+    quoteItems: parseRepairs(t.quote_items),
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Otisk akce zákazníka
 
 /**
