@@ -256,8 +256,12 @@ describe("kód z pozvánky se doplňuje jen z kódu, ne z e-mailu", () => {
   // dostal ten, komu patří. Dotaz „jaký kód má tento e-mail“ by ho vydal komukoli.
   it("přihlašovací obrazovka posílá funkci invite-info jen kód", async () => {
     const { readFileSync } = await import("node:fs");
-    const zdroj = readFileSync(new URL("./Login.tsx", import.meta.url), "utf8");
-    const volani = [...zdroj.matchAll(/functions\.invoke\("invite-info",\s*\{\s*body:\s*\{([^}]*)\}/g)].map((m) => m[1].trim());
-    expect(volani).toEqual(["token"]);
+    // Login volá nactiInfoPozvanky (lib/pozvanky) a sám invite-info nevolá.
+    const login = readFileSync(new URL("./Login.tsx", import.meta.url), "utf8");
+    expect(login).not.toMatch(/functions\.invoke\("invite-info"/);
+    expect(login).toMatch(/nactiInfoPozvanky\(token\)/);
+    const lib = readFileSync(new URL("../lib/pozvanky.ts", import.meta.url), "utf8");
+    const volani = [...lib.matchAll(/zavolej<InfoPozvanky>\("invite-info",\s*\{([^}]*)\}/g)].map((m) => m[1].trim());
+    expect(volani).toEqual(["token: kod.trim()"]);
   });
 });

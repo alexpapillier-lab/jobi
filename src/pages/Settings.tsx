@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect, useRef, useCallback, type ChangeEvent, type ReactNode } from "react";
+import { prijmiPozvanku } from "../lib/pozvanky";
 import { SouhlasyPriPrijmuSection } from "./Settings/SouhlasyPriPrijmuSection";
 import { Button, Segmented, Input, MenuItem, SettingRow, SettingRows, UnsavedBar, useSavedHint } from "../components/ui";
 import { SearchIcon, CheckIcon, ChevronDownIcon } from "../components/icons";
@@ -1687,30 +1688,21 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                     if (!token || !refreshServices || !supabase) return;
                     setInviteAcceptLoading(true);
                     try {
-                      const { data, error } = await supabase.functions.invoke("invite-accept", { body: { token } });
-                      if (error) {
-                        const res = (error as any)?.context as Response | undefined;
-                        let detail = "";
-                        if (res) {
-                          try {
-                            detail = await res.clone().text();
-                          } catch {}
-                        }
-                        showToast(`Chyba při přijetí pozvánky: ${error.message}${detail ? " | " + detail : ""}`, "error");
+                      // Server vrací českou větu (jiný e-mail, propadlá, použitá) – dřív se tu
+                      // ukazovala technická chyba i s tělem odpovědi.
+                      const r = await prijmiPozvanku(token);
+                      if (!r.ok) {
+                        showToast(r.chyba, "error");
                         return;
                       }
-                      if (data?.serviceId) {
-                        showToast("Pozvánka byla přijata – servis je přidaný", "success");
-                        setInviteCodeInput("");
-                        await refreshServices();
-                      }
-                    } catch (err) {
-                      reportError({
-                        code: "settings.invite_accept_failed",
-                        error: err,
-                        userMessage: err instanceof Error ? err.message : "Neznámá chyba",
-                        source: "Settings.acceptInvite",
-                      });
+                      setInviteCodeInput("");
+                      await refreshServices();
+                      showToast(
+                        r.data.uzClen
+                          ? `Do servisu ${r.data.serviceName} už patříte – najdete ho v přepínači servisů.`
+                          : `Pozvánka přijata – servis ${r.data.serviceName} najdete v přepínači servisů.`,
+                        "success",
+                      );
                     } finally {
                       setInviteAcceptLoading(false);
                     }

@@ -1,20 +1,22 @@
-import { useState, useEffect, useRef, useLayoutEffect } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { MenuItem, SettingRow, SettingRows } from "../../components/ui";
 import { createPortal } from "react-dom";
 import { supabase } from "../../lib/supabaseClient";
-import { devLog, devWarn } from "../../lib/devLog";
+import { devLog } from "../../lib/devLog";
 import { useAuth } from "../../auth/AuthProvider";
 import { useIsRootOwner, getRootOwnerId } from "../../hooks/useIsRootOwner";
 import { showToast } from "../../components/Toast";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Card } from "../../lib/settingsUi";
-import { normalizeError, formatInviteEmailReason } from "../../utils/errorNormalizer";
+import { normalizeError } from "../../utils/errorNormalizer";
 import { useServiceOnlinePresence } from "../../lib/presence";
 import { setMemberBranches } from "../../lib/branches";
 import { CheckIcon } from "../../components/icons";
 import { useBranches } from "../../context/BranchContext";
 import { setMemberHomeBranch } from "../../lib/branches";
-import { zkopirovat } from "../../lib/schranka";
+import { PozvankyTymu } from "./tym/PozvankyTymu";
+import { DialogPozvat } from "./tym/DialogPozvat";
+import type { Pozvanka } from "../../lib/pozvanky";
 
 /** Šipka rozbalovací nabídky – nahrazuje textové ▼, které se v každém systému kreslilo jinak. */
 function ChevronDownIcon() {
@@ -250,24 +252,11 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
       showToast("Domovská pobočka uložena", "success");
     }
   };
-  const [pendingInvites, setPendingInvites] = useState<any[]>([]);
+  const [pendingInvites, setPendingInvites] = useState<Pozvanka[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Invite dialog states
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
-  /* Odesílání pozvánky trvá (vytvoření, e-mail, znovunačtení týmu) a dialog se
-     při něm nijak neměnil, takže se na „Pozvat“ klikalo znovu. Ref je zámek,
-     který platí hned (stav by dvě rychlá kliknutí v jednom ticku nezachytil),
-     stav jen mění vzhled tlačítka. */
-  const inviteSendingRef = useRef(false);
-  const [inviteSending, setInviteSending] = useState(false);
-  const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteRole, setInviteRole] = useState<"member" | "admin">("member");
-  const [_inviteMode, setInviteMode] = useState<"stock" | "custom">("stock");
-  const [inviteRolePickerOpen, setInviteRolePickerOpen] = useState(false);
-  const inviteRoleButtonRef = useRef<HTMLButtonElement | null>(null);
-  const inviteRoleMenuRef = useRef<HTMLDivElement | null>(null);
 
   // Remove dialog states
   const [removeDialogOpen, setRemoveDialogOpen] = useState(false);
@@ -318,10 +307,6 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
   const serviceDropdownButtonRef = useRef<HTMLButtonElement | null>(null);
   const serviceDropdownMenuRef = useRef<HTMLDivElement | null>(null);
 
-  // Kódy pozvánek dočtené přes invite-get-token (když team-list token nevrátí)
-  const [fetchedInviteTokens, setFetchedInviteTokens] = useState<Record<string, string>>({});
-  const [loadingTokenForInviteId, setLoadingTokenForInviteId] = useState<string | null>(null);
-
   // Profily členů (nickname, avatar) pro zobrazení v Tým
   const [memberProfiles, setMemberProfiles] = useState<Record<string, { nickname: string | null; avatarUrl: string | null }>>({});
   // Limit členů podle tarifu (Starter je pro jednoho člověka) a obsazená místa
@@ -362,7 +347,6 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
     if (!activeServiceId || !accessToken || !client) {
       setTeamMembers([]);
       setPendingInvites([]);
-      setFetchedInviteTokens({});
       setError(null);
       return;
     }
@@ -518,60 +502,9 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
     }
   }, [activeServiceId, services, setActiveServiceId]);
 
-  // Role picker menu positioning
-  useLayoutEffect(() => {
-    if (!inviteRolePickerOpen || !inviteRoleButtonRef.current || !inviteRoleMenuRef.current) return;
-
-    const btnRect = inviteRoleButtonRef.current.getBoundingClientRect();
-    const menu = inviteRoleMenuRef.current;
-    const menuHeight = menu.scrollHeight;
-    const spaceBelow = window.innerHeight - btnRect.bottom;
-    const spaceAbove = btnRect.top;
-
-    let top = btnRect.bottom + 8;
-    let maxHeight = Math.min(300, spaceBelow - 16);
-
-    if (spaceBelow < menuHeight && spaceAbove > spaceBelow) {
-      top = btnRect.top - menuHeight - 8;
-      maxHeight = Math.min(300, spaceAbove - 16);
-    }
-
-    menu.style.top = `${top}px`;
-    menu.style.left = `${btnRect.left}px`;
-    menu.style.width = `${btnRect.width}px`;
-    menu.style.maxHeight = `${maxHeight}px`;
-  }, [inviteRolePickerOpen]);
-
-  // Close role picker on outside click
-  useEffect(() => {
-    if (!inviteRolePickerOpen) return;
-
-    const handleClick = (e: MouseEvent) => {
-      if (
-        inviteRoleMenuRef.current &&
-        !inviteRoleMenuRef.current.contains(e.target as Node) &&
-        inviteRoleButtonRef.current &&
-        !inviteRoleButtonRef.current.contains(e.target as Node)
-      ) {
-        setInviteRolePickerOpen(false);
-      }
-    };
-
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setInviteRolePickerOpen(false);
-    };
-
-    document.addEventListener("mousedown", handleClick);
-    document.addEventListener("keydown", handleEscape);
-    return () => {
-      document.removeEventListener("mousedown", handleClick);
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [inviteRolePickerOpen]);
-
   // Escape zavře otevřený dialog (pozvat / odebrat / změna role / oprávnění)
   useEffect(() => {
-    const anyOpen = inviteDialogOpen || removeDialogOpen || roleChangeDialogOpen || capabilitiesDialogOpen;
+    const anyOpen = removeDialogOpen || roleChangeDialogOpen || capabilitiesDialogOpen;
     if (!anyOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -583,105 +516,11 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
         setRemoveUserId(null);
         setRemoveServiceId(null);
       }
-      else if (inviteDialogOpen) setInviteDialogOpen(false);
     };
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
-  }, [inviteDialogOpen, removeDialogOpen, roleChangeDialogOpen, capabilitiesDialogOpen]);
+  }, [removeDialogOpen, roleChangeDialogOpen, capabilitiesDialogOpen]);
 
-  const handleSendInvite = async () => {
-    if (!activeServiceId || !session || !supabase) {
-      showToast("Chyba: Nelze poslat pozvánku bez aktivního servisu", "error");
-      return;
-    }
-
-    if (!inviteEmail.trim()) {
-      showToast("Zadejte e-mail", "error");
-      return;
-    }
-
-    if (inviteSendingRef.current) return;
-    inviteSendingRef.current = true;
-    setInviteSending(true);
-    try {
-      const accessToken = session?.access_token;
-      const { data, error } = await supabase.functions.invoke("invite_create", {
-        body: {
-          mode: "current",
-          serviceId: activeServiceId,
-          email: inviteEmail.trim(),
-          role: inviteRole,
-        },
-        ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}),
-      });
-
-      if (error) {
-        let msg = (error as Error).message;
-        const ctx = (error as { context?: Response })?.context;
-        if (ctx && typeof (ctx as Response).text === "function") {
-          try {
-            const raw = await (ctx as Response).text();
-            if (raw) {
-              try {
-                const body = JSON.parse(raw) as { error?: string; detail?: string; message?: string; code?: string };
-                if (body?.error) msg = body.error;
-                else if (body?.message) msg = body.message + (body?.code ? ` (${body.code})` : "");
-                else if (body?.detail) msg = body.detail;
-                else msg = raw.slice(0, 300);
-              } catch {
-                msg = raw.slice(0, 300);
-              }
-            }
-          } catch (e) {
-            devWarn("[TeamSettings] Could not read invite-create error body", e);
-          }
-        }
-        console.error("[TeamSettings] invite-create error:", msg, "context:", ctx ? "has Response" : "no context", "error keys:", error && typeof error === "object" ? Object.keys(error) : []);
-        showToast(`Chyba při posílání pozvánky: ${msg}`, "error");
-        return;
-      }
-
-      if (data?.error) {
-        showToast(`Chyba při posílání pozvánky: ${data.error}`, "error");
-        return;
-      }
-
-      const inviteToken = data?.token ?? null;
-      if (inviteToken) {
-        void zkopirovat(inviteToken).then((ok) =>
-          ok
-            ? showToast("Pozvánka vytvořena. Kód pro registraci byl zkopírován do schránky – předejte ho pozvanému.", "success")
-            : showToast(`Pozvánka vytvořena. Kód pro registraci: ${inviteToken}`, "success")
-        );
-      } else if (data?.email_sent === false) {
-        const raw = data?.email_skipped_reason || data?.email_error || "";
-        const reason = formatInviteEmailReason(raw) || "E-mail se nepodařilo odeslat.";
-        showToast(`Pozvánka vytvořena, ale e-mail nebyl odeslán: ${reason}`, "error");
-      } else {
-        showToast("Pozvánka odeslána", "success");
-      }
-      setInviteDialogOpen(false);
-      setInviteEmail("");
-      setInviteRole("member");
-      setInviteMode("stock");
-
-      // Reload členy i pozvánky (jeden request team-list)
-      const { data: listData } = await supabase.functions.invoke("team-list", {
-        body: { serviceId: activeServiceId },
-        ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}),
-      });
-      if (listData && !listData.error) {
-        setTeamMembers(listData.members || []);
-        setPendingInvites(listData.invites ?? []);
-      }
-    } catch (err: any) {
-      console.error("[TeamSettings] Error sending invite:", err);
-      showToast(`Chyba při posílání pozvánky: ${normalizeError(err)}`, "error");
-    } finally {
-      inviteSendingRef.current = false;
-      setInviteSending(false);
-    }
-  };
 
   const handleRemoveMember = async () => {
     if (!removeUserId || !removeServiceId || !session || !supabase) {
@@ -781,13 +620,34 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
         ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}),
       });
       if (listData && !listData.error) {
-        setTeamMembers(listData.members || []);
+        let members = listData.members || [];
+        // Stejné filtrování jako při prvním načtení – jinak by se po pozvání
+        // v seznamu objevil majitel aplikace.
+        if (rootOwnerId) members = members.filter((m: any) => m.user_id !== rootOwnerId);
+        if (!isRootOwner) members = members.filter((m: any) => m.role !== "owner");
+        setTeamMembers((prev: any[]) => {
+          const pobocky = new Map(prev.map((m: any) => [m.user_id, m.branch_ids]));
+          return members.map((m: any) => ({ ...m, branch_ids: pobocky.get(m.user_id) ?? null }));
+        });
         setPendingInvites(listData.invites ?? []);
       }
+      // Obsazená místa se změnila (pozvánka zabírá místo, zrušená ho uvolní).
+      const { data: seatsRes } = await (supabase as any).rpc("service_seat_count", { p_service_id: activeServiceId });
+      if (typeof seatsRes === "number") setObsazenoMist(seatsRes);
     } catch (err) {
       console.error("[TeamSettings] Error reloading team data:", err);
     }
   };
+
+  /** Kdo pozvánku poslal – jméno z profilu, jinak e-mail. */
+  const jmenaClenu = useMemo(() => {
+    const m: Record<string, string> = {};
+    for (const c of teamMembers as any[]) {
+      const jmeno = memberProfiles[c.user_id]?.nickname?.trim() || c.email;
+      if (c.user_id && jmeno) m[c.user_id] = jmeno;
+    }
+    return m;
+  }, [teamMembers, memberProfiles]);
 
   const border = "1px solid var(--border)";
   const activeServiceName = services.find((s) => s.service_id === activeServiceId)?.service_name ?? "Bez názvu";
@@ -1163,342 +1023,22 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
         </button>
       </Card>
 
-      {pendingInvites.length > 0 && (
-        <div style={{ marginTop: 16 }}>
-          <Card data-tour="settings-team-cekajici">
-          <div style={{ fontWeight: 950, fontSize: 14, marginBottom: 12, color: "var(--text)" }}>Čekající pozvánky</div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            {pendingInvites.map((invite: any) => (
-              <div
-                key={invite.id}
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  padding: 12,
-                  borderRadius: 10,
-                  border,
-                  background: "var(--panel)",
-                }}
-              >
-                <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: 700, fontSize: 13, color: "var(--text)" }}>{invite.email}</div>
-                  <div style={{ fontSize: 12, color: "var(--muted)" }}>
-                    {invite.role === "admin" ? "Administrátor" : "Člen"}
-                  </div>
-                  <div style={{ marginTop: 6, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                    <span style={{ fontSize: 11, color: "var(--muted)" }}>Kód pro registraci:</span>
-                    {(invite.token ?? fetchedInviteTokens[invite.id]) ? (
-                      <>
-                        <code style={{ fontSize: 12, fontFamily: "monospace", background: "var(--bg)", padding: "4px 8px", borderRadius: 6, letterSpacing: "0.04em" }}>
-                          {invite.token ?? fetchedInviteTokens[invite.id]}
-                        </code>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const code = invite.token ?? fetchedInviteTokens[invite.id];
-                            if (code) {
-                              void zkopirovat(code).then((ok) =>
-                                ok ? showToast("Kód zkopírován do schránky", "success") : showToast("Kopírování se nezdařilo", "error")
-                              );
-                            }
-                          }}
-                          style={{
-                            padding: "4px 10px",
-                            borderRadius: 6,
-                            border: "1px solid var(--border)",
-                            background: "var(--bg)",
-                            color: "var(--text)",
-                            fontSize: 11,
-                            fontWeight: 600,
-                            cursor: "pointer",
-                          }}
-                        >
-                          Kopírovat kód
-                        </button>
-                      </>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (!activeServiceId || !supabase || loadingTokenForInviteId) return;
-                          setLoadingTokenForInviteId(invite.id);
-                          try {
-                            const { data: sessionData } = await supabase.auth.getSession();
-                            const accessToken = sessionData?.session?.access_token ?? session?.access_token;
-                            const { data, error } = await supabase.functions.invoke("invite-get-token", {
-                              body: { serviceId: activeServiceId, inviteId: invite.id },
-                              ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}),
-                            });
-                            if (error) throw error;
-                            if (data?.error) {
-                              devWarn("[TeamSettings] invite-get-token data.error:", data.error, "detail:", (data as { detail?: string }).detail);
-                              showToast(data.error, "error");
-                              return;
-                            }
-                            if (data?.token) {
-                              setFetchedInviteTokens((prev) => ({ ...prev, [invite.id]: data.token }));
-                            }
-                          } catch (err: any) {
-                            const res = err?.context as Response | undefined;
-                            if (res?.status === 401) {
-                              res.clone().text().then(
-                                (body) => devWarn("[TeamSettings] invite-get-token 401 body:", body),
-                                () => {}
-                              );
-                            }
-                            if (res?.status === 404) {
-                              res.clone().text().then(
-                                (body) => {
-                                  try {
-                                    const parsed = JSON.parse(body) as { error?: string };
-                                    showToast(parsed?.error || "Pozvánka nebyla nalezena nebo již byla přijata.", "error");
-                                  } catch {
-                                    showToast("Pozvánka nebyla nalezena nebo již byla přijata.", "error");
-                                  }
-                                },
-                                () => showToast("Pozvánka nebyla nalezena nebo již byla přijata.", "error")
-                              );
-                              return;
-                            }
-                            showToast(normalizeError(err) || "Nepodařilo načíst kód", "error");
-                          } finally {
-                            setLoadingTokenForInviteId(null);
-                          }
-                        }}
-                        disabled={!!loadingTokenForInviteId}
-                        style={{
-                          padding: "4px 10px",
-                          borderRadius: 6,
-                          border: "1px solid var(--border)",
-                          background: "var(--bg)",
-                          color: "var(--text)",
-                          fontSize: 11,
-                          fontWeight: 600,
-                          cursor: loadingTokenForInviteId ? "not-allowed" : "pointer",
-                          opacity: loadingTokenForInviteId ? 0.7 : 1,
-                        }}
-                      >
-                        {loadingTokenForInviteId === invite.id ? "Načítám…" : "Zobrazit kód"}
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <button
-                  onClick={async (e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-
-                    if (!activeServiceId || !supabase) {
-                      showToast("Chyba: Nelze smazat pozvánku bez aktivního servisu", "error");
-                      return;
-                    }
-
-                    try {
-                      const accessToken = session?.access_token;
-                      const { data, error } = await supabase.functions.invoke("invite-delete", {
-                        body: {
-                          serviceId: activeServiceId,
-                          inviteId: invite.id,
-                        },
-                        ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}),
-                      });
-
-                      if (error) {
-                        throw error;
-                      }
-
-                      if (data?.error) {
-                        showToast(`Chyba při mazání pozvánky: ${data.error}`, "error");
-                        return;
-                      }
-
-                      showToast("Pozvánka smazána", "success");
-                      reloadPendingInvites();
-                    } catch (err) {
-                      console.error("[TeamSettings] Exception deleting invite:", err);
-                      showToast(`Chyba při mazání pozvánky: ${normalizeError(err)}`, "error");
-                    }
-                  }}
-                  style={{
-                    padding: "6px 10px",
-                    borderRadius: 6,
-                    border: "1px solid rgba(239,68,68,0.3)",
-                    background: "rgba(239,68,68,0.1)",
-                    color: "rgba(239,68,68,0.9)",
-                    fontSize: 11,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  Smazat
-                </button>
-              </div>
-            ))}
-          </div>
-          </Card>
-        </div>
+      {activeServiceId && (
+        <PozvankyTymu
+          serviceId={activeServiceId}
+          pozvanky={pendingInvites}
+          jmenaClenu={jmenaClenu}
+          onZmena={() => void reloadPendingInvites()}
+        />
       )}
 
-      {/* Invite Dialog */}
-      {inviteDialogOpen && (
-        <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(0,0,0,0.5)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 10000,
-          }}
-          onClick={() => setInviteDialogOpen(false)}
-        >
-          <div
-            style={{
-              background: "var(--panel)",
-              borderRadius: 16,
-              padding: 24,
-              maxWidth: 400,
-              width: "90%",
-              border,
-              boxShadow: "0 25px 60px rgba(0,0,0,0.22)",
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ fontWeight: 950, fontSize: 16, marginBottom: 16, color: "var(--text)" }}>Pozvat člena</div>
-
-            <div style={{ display: "grid", gap: 12, marginBottom: 20 }}>
-              <div>
-                <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>E-mail</div>
-                <input
-                  type="email"
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  placeholder="email@example.cz"
-                  style={{
-                    width: "100%",
-                    padding: "10px 12px",
-                    borderRadius: 12,
-                    border,
-                    background: "var(--panel)",
-                    color: "var(--text)",
-                    outline: "none",
-                    fontSize: 13,
-                  }}
-                />
-              </div>
-
-              <div>
-                <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>Role</div>
-                <button
-                  ref={inviteRoleButtonRef}
-                  type="button"
-                  onClick={() => setInviteRolePickerOpen(!inviteRolePickerOpen)}
-                  style={{
-                    width: "100%",
-                    padding: "10px 12px",
-                    borderRadius: 12,
-                    border,
-                    background: "var(--panel)",
-                    color: "var(--text)",
-                    fontSize: 13,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                  }}
-                >
-                  <span>{inviteRole === "admin" ? "Administrátor" : "Člen"}</span>
-                  <ChevronDownIcon />
-                </button>
-
-                {inviteRolePickerOpen &&
-                  createPortal(
-                    <div
-                      ref={inviteRoleMenuRef}
-                      role="listbox"
-                      style={{
-                        position: "fixed",
-                        borderRadius: 14,
-                        border,
-                        background: "var(--panel)",
-                        boxShadow: "0 25px 60px rgba(0,0,0,0.22)",
-                        padding: 6,
-                        zIndex: 10001,
-                        overflowY: "auto",
-                      }}
-                    >
-                      <MenuItem
-                        size="md"
-                        selected={inviteRole === "member"}
-                        onClick={() => {
-                          setInviteRole("member");
-                          setInviteRolePickerOpen(false);
-                        }}
-                      >
-                        Člen
-                      </MenuItem>
-                      <MenuItem
-                        size="md"
-                        selected={inviteRole === "admin"}
-                        onClick={() => {
-                          setInviteRole("admin");
-                          setInviteRolePickerOpen(false);
-                        }}
-                      >
-                        Administrátor
-                      </MenuItem>
-                    </div>,
-                    document.body
-                  )}
-              </div>
-            </div>
-
-            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-              <button
-                onClick={() => {
-                  setInviteDialogOpen(false);
-                  setInviteEmail("");
-                  setInviteRole("member");
-                  setInviteMode("stock");
-                }}
-                style={{
-                  padding: "10px 16px",
-                  borderRadius: 12,
-                  border,
-                  background: "var(--panel)",
-                  color: "var(--text)",
-                  fontWeight: 700,
-                  cursor: "pointer",
-                  fontSize: 13,
-                }}
-              >
-                Zrušit
-              </button>
-              <button
-                onClick={handleSendInvite}
-                disabled={inviteSending}
-                style={{
-                  padding: "10px 16px",
-                  borderRadius: 12,
-                  border,
-                  background: "var(--accent)",
-                  color: "white",
-                  fontWeight: 900,
-                  cursor: inviteSending ? "wait" : "pointer",
-                  opacity: inviteSending ? 0.6 : 1,
-                  fontSize: 13,
-                }}
-              >
-                {inviteSending ? "Odesílám…" : "Pozvat"}
-              </button>
-            </div>
-          </div>
-        </div>
+      {inviteDialogOpen && activeServiceId && (
+        <DialogPozvat
+          serviceId={activeServiceId}
+          nazevServisu={activeServiceName}
+          onClose={() => setInviteDialogOpen(false)}
+          onOdeslano={() => void reloadPendingInvites()}
+        />
       )}
 
       {/* Dialog úpravy povolení (capabilities) u membera */}
