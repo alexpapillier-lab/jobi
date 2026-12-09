@@ -7,6 +7,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
+import { mfaChybiPodleId, odpovedMfa } from "../_shared/pristup.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -60,6 +61,8 @@ serve(async (req) => {
 
     const serviceKey = tajnyKlic()!;
     const svc = createClient(supabaseUrl, serviceKey);
+    // Dvoufázové ověření: getClaims() faktory nevrací, zjistí se přes admin API.
+    if (await mfaChybiPodleId(svc, userId, claimsData.claims.aal)) return odpovedMfa(corsHeaders);
 
     const { data: tokenRow, error: tokenErr } = await svc
       .from("capture_tokens")

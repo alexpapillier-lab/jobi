@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { zkontrolujWebhook } from "../_shared/webhook.ts";
 import { maOdeslat, maSmyslOpakovat, naplanujOpakovani, podpisWebhooku } from "../_shared/objednavky.ts";
-import { zamceniServisu } from "../_shared/pristup.ts";
+import { zamceniServisu, mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 /**
@@ -169,6 +169,7 @@ serve(async (req) => {
   const uzivatel = createClient(url, verejnyKlic()!, { global: { headers: { Authorization: hlavicka } } });
   const { data: kdo } = await uzivatel.auth.getUser();
   if (!kdo?.user) return json({ error: "Nepřihlášený" }, 401);
+  if (mfaChybi(req, kdo?.user)) return odpovedMfa(cors);
 
   const serviceId = typeof telo.serviceId === "string" ? telo.serviceId : "";
   if (!serviceId) return json({ error: "Chybí serviceId" }, 400);

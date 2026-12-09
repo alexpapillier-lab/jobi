@@ -22,6 +22,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { citovaneZdroje, DOTAZ_NEUKLADAN, ocistiOsobniUdaje, pripravZdroje, PRAVIDLA_ZNALOSTI, zdrojeText } from "../_shared/napovedaZnalosti.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
+import { mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -91,6 +92,7 @@ serve(async (req) => {
     const { data: userData } = await userClient.auth.getUser();
     const user = userData?.user;
     if (!user) return json({ error: "Unauthorized" }, 401);
+    if (mfaChybi(req, user)) return odpovedMfa(corsHeaders);
 
     const body = await req.json().catch(() => ({} as Record<string, unknown>));
     const serviceId = typeof body.service_id === "string" ? body.service_id : "";

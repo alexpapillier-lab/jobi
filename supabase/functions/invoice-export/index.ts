@@ -12,7 +12,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { lzeExportovat, radkyProExport, sazbaIdokladu } from "../_shared/ucetnictvi.ts";
-import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
+import { zamceniServisu, statusZamceni, mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 const corsHeaders = {
@@ -320,6 +320,7 @@ serve(async (req) => {
     const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
     const { data: userRes, error: userErr } = await userClient.auth.getUser();
     if (userErr || !userRes?.user) return json({ error: "Unauthorized", detail: userErr?.message }, 401);
+    if (mfaChybi(req, userRes?.user)) return odpovedMfa(corsHeaders);
     const userId = userRes.user.id;
 
     const svc: SupabaseClient = createClient(supabaseUrl, tajnyKlic()!);

@@ -5,6 +5,7 @@ import { podnetyZHlidace, type SelhaniKontroly } from "../_shared/hlidac.ts";
 import { resendFetch } from "../_shared/resend.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 import { podnetyBezpecnosti, type PodkladyBezpecnosti } from "../_shared/bezpecnost.ts";
+import { mfaChybi } from "../_shared/pristup.ts";
 
 // Klient bez vygenerovaného schématu: ReturnType<typeof createClient> se
 // s ním v novějších typech supabase-js neshoduje a rpc pak vrací never).
@@ -168,6 +169,7 @@ async function overitPristup(
     global: { headers: { Authorization: authHeader } },
   });
   const { data: { user } } = await userClient.auth.getUser();
+  if (mfaChybi(req, user)) return false;
   const rootOwnerId = Deno.env.get("ROOT_OWNER_ID")?.trim() || null;
   return !!user && !!rootOwnerId && user.id.toLowerCase() === rootOwnerId.toLowerCase();
 }

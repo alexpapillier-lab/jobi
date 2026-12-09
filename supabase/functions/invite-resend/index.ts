@@ -12,7 +12,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
-import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
+import { zamceniServisu, statusZamceni, mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 import { kodPozvanky, konecPlatnosti } from "../_shared/pozvanka.ts";
 import { posliPozvanku } from "../_shared/pozvankaOdeslani.ts";
 import { odkazNaPozvanku } from "../_shared/jobiMail.ts";
@@ -54,6 +54,7 @@ serve(async (req) => {
     });
     const { data: userRes, error: userErr } = await userClient.auth.getUser();
     if (userErr || !userRes?.user) return odpoved({ error: "Přihlášení vypršelo. Přihlaste se znovu.", code: "unauthorized" }, 401);
+    if (mfaChybi(req, userRes?.user)) return odpovedMfa(corsHeaders);
     const userId = userRes.user.id;
 
     const body = await req.json().catch(() => ({}));

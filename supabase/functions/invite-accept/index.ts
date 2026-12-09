@@ -16,6 +16,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 import { datumCesky } from "../_shared/pozvanka.ts";
 import { oznamPrijeti } from "../_shared/pozvankaOdeslani.ts";
+import { mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -69,6 +70,7 @@ serve(async (req) => {
     if (userErr || !userData?.user) {
       return odpoved({ error: "Přihlášení vypršelo. Přihlaste se znovu.", code: "unauthorized" }, 401);
     }
+    if (mfaChybi(req, userData?.user)) return odpovedMfa(corsHeaders);
     const user = userData.user;
 
     const token = typeof body.token === "string" ? body.token.trim() : "";
