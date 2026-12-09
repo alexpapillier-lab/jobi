@@ -1,0 +1,65 @@
+-- ════════════════════════════════════════════════════════════════════════
+-- RLS: členství v servisu jednou za dotaz u seznamu zakázek a reklamací
+-- (9. 12. 2026, větev rychlost-zakazek; navazuje na 20261213090000)
+-- ════════════════════════════════════════════════════════════════════════
+--
+-- PROČ
+--
+-- Seznam zakázek se v prohlížeči stahuje celý po stránkách (200 + 1 000 …)
+-- a reklamace celé. Čtecí politika tickets / warranty_claims
+--
+--   exists (select 1 from service_memberships m
+--            where m.service_id = <tabulka>.service_id and m.user_id = auth.uid())
+--
+-- je korelovaný poddotaz: Postgres ho spustí pro KAŽDÝ řádek servisu (a v něm
+-- znovu RLS tabulky service_memberships s is_owner_or_admin()). Planner navíc
+-- odhadne 1 viditelný řádek, takže každá stránka prošla celou tabulku
+-- a seřadila všechny zakázky servisu (u 6 500 zakázek řazení na disk).
+--
+-- Lokálně (Postgres 17, 6 500 zakázek, vlastník, pod RLS, medián ze 7):
+--   stránka 1 000 zakázek (offset 3 000)      47,1 ms → 10,6 ms
+--   první dávka 200                           40,6 ms →  3,6 ms
+--   zakazky_seznam (záložka, 50 řádků)        70,6 ms → 23,4 ms
+--   zakazky_pocty                             58,9 ms → 19,0 ms
+--   detail / historie / komentáře zakázky     beze změny (2–3 ms)
+--
+-- CO SE MĚNÍ – JEN KDY SE PRAVIDLO VYHODNOTÍ, NE CO ŘÍKÁ
+--
+-- `service_id in (select m.service_id from service_memberships m
+--                  where m.user_id = (select auth.uid()))`
+-- je totéž co původní exists: řádek je vidět, právě když má přihlášený
+-- členství v jeho servisu (service_memberships čtené pod jeho RLS jako dřív;
+-- service_id null → nevidí, jako dřív). Postgres ale seznam servisů
+-- spočítá jednou za dotaz. Ostatní politiky (pobočky, vypnutý servis) a
+-- zápisové politiky beze změny. Shodu viditelných řádků hlídá
+-- supabase/tests/rls_jednou_za_dotaz.sql a porovnání před/po
+-- (rls_jednou_za_dotaz_porovnani.sh – DB bez těchto migrací vs. s nimi).
+--
+-- ROZDĚLENÍ: stejně jako 20261213090000 – jedna tabulka = jeden soubor = jedna
+-- transakce s `lock_timeout = 3s` (ALTER POLICY bere AccessExclusiveLock;
+-- při čekání na zámek migrace čistě skončí a nasazení se zopakuje).
+--   20261231200000  index service_memberships (user_id)
+--   20261231200001  tickets
+--   20261231200002  warranty_claims
+--
+-- INDEX: service_memberships má jen indexy začínající service_id, takže
+-- dotaz „servisy přihlášeného“ (user_id = auth.uid()) četl celý index.
+-- Tabulka je malá (stovky řádků), stavba indexu trvá milisekundy.
+-- CONCURRENTLY schválně není: `supabase db push` pouští migraci v transakci
+-- a CREATE INDEX CONCURRENTLY v transakci běžet nesmí (stejně jako
+-- 20260910140000_indexy_vykon_seznamu). Kdyby tabulka do nasazení výrazně
+-- narostla, založit index předem ručně mimo transakci se stejným názvem
+-- (migrace ho díky `if not exists` přeskočí):
+--   create index concurrently if not exists service_memberships_user_id_idx
+--     on public.service_memberships (user_id);
+--
+-- ROLLBACK (migrace vpřed): vrátit původní výraz politik
+--   alter policy tickets_select_by_membership on public.tickets using (exists (
+--     select 1 from public.service_memberships m
+--      where m.service_id = tickets.service_id and m.user_id = auth.uid()));
+--   (obdobně warranty_claims_select_members); index může zůstat.
+
+set local lock_timeout = '3s';
+
+create index if not exists service_memberships_user_id_idx
+  on public.service_memberships (user_id);

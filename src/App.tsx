@@ -56,7 +56,8 @@ import { zaznamenejAktivitu } from "./lib/telemetrie";
 import { startServicePresence } from "./lib/presence";
 import { jeZvyrazneni, VYCHOZI_ZVYRAZNENI, type ZvyrazneniStavu } from "./lib/zvyrazneniStavu";
 import { getPendingInviteToken, clearPendingInviteToken } from "./lib/pendingInvite";
-import { kodChybyFunkce, textChybyFunkce } from "./lib/edgeFunctionError";
+import { PrijetiPozvanky, PrijimamPozvanku, type StavPrijeti } from "./components/PrijetiPozvanky";
+import { jeKonecnaChybaPrijeti, prijmiPozvanku } from "./lib/pozvanky";
 import { showToast, showPersistentToast } from "./components/Toast";
 import { useAuth } from "./auth/AuthProvider";
 import { useUserProfile } from "./hooks/useUserProfile";
@@ -450,6 +451,7 @@ export default function App() {
   // Invite token resolution guards (aby se flow nespouštěl opakovaně po refreshi session)
   const inviteResolvingTokenRef = useRef<string | null>(null);
   const inviteResolvedTokenRef = useRef<string | null>(null);
+  const [prijetiPozvanky, setPrijetiPozvanky] = useState<StavPrijeti | null>(null);
 
   // Průvodce aplikací (krok za krokem po stránkách)
   const [isTourActive, setIsTourActive] = useState(false);
@@ -1095,129 +1097,51 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
     };
   }, []);
 
-  // Po přihlášení: pokud je uložený invite token, nejdřív vyřídit pozvánku; při chybě automatický retry + refresh
+  /*
+   * Po přihlášení: je-li uložená pozvánka (odkaz z e-mailu, kód z registrace),
+   * přijmout ji. Dřív se pozvánka zahodila, kdykoli měl uživatel už nějaký
+   * servis – kdo měl účet a klikl na odkaz do druhého servisu, nedostal nic
+   * a nevěděl proč. Výsledek (kam se přidal, nebo proč to nešlo) ukáže
+   * dialog PrijetiPozvanky. Opakuje se jen u chyb, které se můžou samy
+   * spravit (síť, server).
+   */
   useEffect(() => {
     if (!session || !supabase) return;
-    const client = supabase;
-
     const token = getPendingInviteToken();
     if (!token) return;
     // Session se může po návratu do okna refreshnout; stejný token proto neřeš opakovaně.
     if (inviteResolvingTokenRef.current === token || inviteResolvedTokenRef.current === token) return;
     inviteResolvingTokenRef.current = token;
+    setPrijetiPozvanky({ faze: "prijimam" });
 
-    const MAX_RETRIES = 3;
-    const RETRY_DELAY_MS = 2000;
-
-    const handleInvite = async (attempt = 0): Promise<void> => {
-      try {
-        const { data: sessionData } = await client.auth.getSession();
-        const accessToken = sessionData?.session?.access_token;
-        if (!accessToken) {
-          console.error("[App] No access token for invite-accept");
-          inviteResolvingTokenRef.current = null;
-          return;
-        }
-
-        // Uživatel už má členství/služby => starý pending invite token je irelevantní.
-        const { data: listDataPre } = await client.functions.invoke("services-list", {
-          headers: { Authorization: `Bearer ${accessToken}` },
-        });
-        const listPre = (listDataPre?.services as Array<{ service_id: string; service_name: string; role: string }>) || [];
-        if (listPre.length > 0) {
-          clearPendingInviteToken();
-          inviteResolvedTokenRef.current = token;
-          inviteResolvingTokenRef.current = null;
-          setServices(listPre);
-          const currentActive = activeServiceId;
-          const valid = currentActive && listPre.some((s) => s.service_id === currentActive);
-          if (!valid) setActiveServiceId(listPre[0].service_id);
-          return;
-        }
-
-        const { data, error } = await client.functions.invoke("invite-accept", {
-          body: { token },
-        });
-
-        if (error) {
-          const res = (error as any)?.context as Response | undefined;
-          let detail = "";
-          if (res) {
-            try {
-              detail = await res.clone().text();
-            } catch {}
-          }
-          console.error("[App] invite-accept error (attempt " + (attempt + 1) + ")", { error, detail });
-          // Server posílá stabilní kód a českou větu; opakovat má smysl jen u chyb,
-          // které se můžou samy spravit (síť, server), ne u neplatné pozvánky.
-          const kod = await kodChybyFunkce(error);
-          const text = await textChybyFunkce(error, "Pozvánku se nepodařilo přijmout.");
-          const koncova = kod === "invite_not_found" || kod === "invite_used" || kod === "invite_expired" || kod === "email_mismatch";
-          if (koncova) {
-            clearPendingInviteToken();
-            inviteResolvedTokenRef.current = token;
-            inviteResolvingTokenRef.current = null;
-            showToast(text, "error");
-            return;
-          }
-          if (attempt < MAX_RETRIES - 1) {
-            await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
-            return handleInvite(attempt + 1);
-          }
-          showToast(text, "error");
-          inviteResolvingTokenRef.current = null;
-          return;
-        }
-
-        if (data?.serviceId) {
-          clearPendingInviteToken();
-          inviteResolvedTokenRef.current = token;
-          inviteResolvingTokenRef.current = null;
-          showToast("Pozvánka přijata", "success");
-          await refreshServices();
-          setActiveServiceId(data.serviceId);
-          return;
-        }
-
-        // Odpověď bez serviceId – zkusit refresh služeb (možná backend už pozvánku zpracoval)
-        await refreshServices();
-        const { data: sessionData2 } = await client.auth.getSession();
-        const accessToken2 = sessionData2?.session?.access_token;
-        if (accessToken2) {
-          const { data: listData } = await client.functions.invoke("services-list", {
-            headers: { Authorization: `Bearer ${accessToken2}` },
-          });
-          const list = (listData?.services as Array<{ service_id: string }>) || [];
-          if (list.length > 0) {
-            clearPendingInviteToken();
-            inviteResolvedTokenRef.current = token;
-            inviteResolvingTokenRef.current = null;
-            showToast("Pozvánka přijata", "success");
-            setServices(list as Array<{ service_id: string; service_name: string; role: string }>);
-            setActiveServiceId(list[0].service_id);
-            return;
-          }
-        }
-
-        if (attempt < MAX_RETRIES - 1) {
-          await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
-          return handleInvite(attempt + 1);
-        }
-        inviteResolvingTokenRef.current = null;
-      } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : "Neznámá chyba";
-        console.error("[App] invite-accept exception (attempt " + (attempt + 1) + ")", err);
-        if (attempt < MAX_RETRIES - 1) {
-          await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
-          return handleInvite(attempt + 1);
-        }
-        showToast(`Chyba při přijetí pozvánky: ${errorMessage}`, "error");
-        inviteResolvingTokenRef.current = null;
-      }
+    const MAX_POKUSU = 3;
+    const PRODLEVA_MS = 2000;
+    const hotovo = (stav: StavPrijeti) => {
+      clearPendingInviteToken();
+      inviteResolvedTokenRef.current = token;
+      inviteResolvingTokenRef.current = null;
+      setPrijetiPozvanky(stav);
     };
 
-    handleInvite();
-  }, [session, activeServiceId, refreshServices, setActiveServiceId]);
+    const vyrid = async (pokus = 0): Promise<void> => {
+      const r = await prijmiPozvanku(token);
+      if (r.ok) {
+        await refreshServices();
+        setActiveServiceId(r.data.serviceId);
+        hotovo({ faze: "ok", servis: r.data.serviceName, role: r.data.role, uzClen: r.data.uzClen });
+        return;
+      }
+      if (jeKonecnaChybaPrijeti(r.kod) || pokus >= MAX_POKUSU - 1) {
+        if (!jeKonecnaChybaPrijeti(r.kod)) console.error("[App] invite-accept", r.chyba);
+        hotovo({ faze: "chyba", text: r.chyba, kod: r.kod });
+        return;
+      }
+      await new Promise((res) => setTimeout(res, PRODLEVA_MS));
+      return vyrid(pokus + 1);
+    };
+
+    void vyrid();
+  }, [session, refreshServices, setActiveServiceId]);
 
   const pageTitle = useMemo(() => {
     switch (activePage) {
@@ -1342,10 +1266,20 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
    * na prázdnou aplikaci a čekal, až mu servis někdo vytvoří ručně.
    */
   if (servicesLoaded && services.length === 0 && session) {
+    // Kdo přišel z odkazu s pozvánkou, nemá vidět „Založte si servis“,
+    // zatímco ho aplikace do servisu přidává.
+    if (prijetiPozvanky?.faze === "prijimam") {
+      return (
+        <ThemeProvider>
+          <PrijimamPozvanku />
+        </ThemeProvider>
+      );
+    }
     return (
       <ThemeProvider>
         <OnlineGate>
           <NeulozeneZmeny />
+          <PrijetiPozvanky stav={prijetiPozvanky} onZavrit={() => setPrijetiPozvanky(null)} onOdhlasit={() => { setPrijetiPozvanky(null); void odhlasitTotoZarizeni(); }} />
           {/* Zamčená obrazovka (i po F5) platí i tady, ne jen v aplikaci. */}
           <PrepinacUctu userId={session.user.id} email={session.user.email ?? null} profil={userProfile ? { nickname: userProfile.nickname, avatarUrl: userProfile.avatarUrl } : null} />
           <FirstServiceSetup
@@ -1460,6 +1394,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
     <ThemeProvider>
       <OnlineGate>
         <NeulozeneZmeny />
+        <PrijetiPozvanky stav={prijetiPozvanky} onZavrit={() => setPrijetiPozvanky(null)} onOdhlasit={() => { setPrijetiPozvanky(null); void odhlasitTotoZarizeni(); }} />
         <PrepinacUctu userId={session.user.id} email={session.user.email ?? null} profil={userProfile ? { nickname: userProfile.nickname, avatarUrl: userProfile.avatarUrl } : null} />
         {/* Ve Fakturách sedí bublina na spodní liště editoru („Vystavit“,
             „Uložit koncept“) a tlačítka pak nejdou kliknout. Plovoucí „+“ je

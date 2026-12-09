@@ -181,7 +181,7 @@ serve(async (req) => {
       .from("service_invites")
       // Token pozvánky do prohlížeče nepatří – kdo ho potřebuje, vezme si
       // ho přes invite-get-token.
-      .select("id, email, role, created_at, expires_at")
+      .select("id, email, role, created_at, expires_at, invited_by, email_stav, email_odeslan_at, pocet_odeslani")
       .eq("service_id", serviceId)
       .is("accepted_at", null)
       .order("created_at", { ascending: false });
@@ -201,7 +201,7 @@ serve(async (req) => {
     );
   } catch (error) {
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: "Tým se nepodařilo načíst. Zkuste to prosím znovu." }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

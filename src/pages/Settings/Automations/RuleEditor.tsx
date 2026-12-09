@@ -18,6 +18,7 @@ import {
   type AutomationRule,
   type TriggerType,
 } from "../../../lib/automations";
+import { zkratit } from "../../../lib/rychleOdpovedi";
 import { rozborSms, hlaskaPrilisDlouha, useNazevServisuProSms, DOVETEK_STOP } from "../../../lib/smsNahled";
 import {
   SAMPLE_VARS,
@@ -229,12 +230,18 @@ export function RuleEditor({
   const set = <K extends keyof RuleDraft>(key: K, value: RuleDraft[K]) => setDraft((d) => ({ ...d, [key]: value }));
 
   const payload = useMemo(() => draftToRulePayload(draft), [draft]);
+  /** Rychlá odpověď v SMS chatu: jen název a text, nic se nespouští samo. */
+  const rucni = draft.triggerType === "manual";
   const autoName = useMemo(() => {
+    if (rucni) return draft.smsTemplate.trim() ? zkratit(draft.smsTemplate) : "";
     if (!payload) return "";
     const fake: AutomationRule = { id: "", service_id: "", name: "", active: true, sort_order: 0, ...payload };
     return describeRule(fake, statusLabel);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [payload, statuses]);
+  }, [payload, statuses, rucni, draft.smsTemplate]);
+  const nadpis = rucni
+    ? (draft.id ? "Upravit rychlou odpověď" : "Nová rychlá odpověď")
+    : (draft.id ? "Upravit pravidlo" : "Nové pravidlo");
   const errors = validateDraft(draft);
   const repeating = draft.triggerType === "status_age" && !!draft.repeatValue.trim();
 
@@ -252,7 +259,7 @@ export function RuleEditor({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={draft.id ? "Upravit pravidlo" : "Nové pravidlo"}
+      aria-label={nadpis}
       style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: narrow ? "flex-end" : "center", justifyContent: "center", zIndex: 10000, padding: narrow ? 0 : "var(--space-4)" }}
       onClick={zavri}
     >
@@ -271,12 +278,23 @@ export function RuleEditor({
         }}
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-3)", padding: "var(--space-4) var(--space-5)", borderBottom: "1px solid var(--border)" }}>
-          <div style={{ fontWeight: 900, fontSize: "var(--text-lg)", color: "var(--text)" }}>{draft.id ? "Upravit pravidlo" : "Nové pravidlo"}</div>
+          <div style={{ fontWeight: 900, fontSize: "var(--text-lg)", color: "var(--text)" }}>{nadpis}</div>
           <Button variant="ghost" size="sm" iconOnly aria-label="Zavřít" icon={<XIcon size={16} />} onClick={zavri} />
         </div>
 
         <div style={{ overflowY: "auto", padding: "var(--space-4) var(--space-5)", display: "flex", flexDirection: "column", gap: "var(--space-5)" }}>
+          {rucni && (
+            <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)" }}>
+              Rychlá odpověď se nikdy nepošle sama. V SMS chatu ji vyberete tlačítkem <strong>Rychlé odpovědi</strong>, jobi doplní údaje zakázky a text vloží do pole zprávy. Odešlete ho až vy.
+            </div>
+          )}
+          {rucni && (
+            <Field label="Text SMS">
+              <TemplateArea value={draft.smsTemplate} onChange={(v) => set("smsTemplate", v)} counter nazevServisu={nazevServisu} placeholder="Dobrý den, zakázka {{code}} je hotová. {{service_name}}, {{service_address}}" />
+            </Field>
+          )}
           {/* KDY */}
+          {!rucni && (<>
           <section style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
             <div style={{ fontWeight: 800, fontSize: "var(--text-base)", color: "var(--text)" }}>Kdy</div>
             <select className="ui-input" value={draft.triggerType} onChange={(e) => set("triggerType", e.target.value as TriggerType)} style={selectStyle}>
@@ -397,14 +415,16 @@ export function RuleEditor({
             )}
           </section>
 
+          </>)}
+
           {/* NÁZEV + ZAPNUTO */}
           <section style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
-            <Field label="Název pravidla" hint={!draft.name.trim() && autoName ? `Doplní se automaticky: ${autoName}` : undefined}>
-              <Input value={draft.name} onChange={(e) => set("name", e.target.value)} placeholder={autoName || "Např. Připomínka vyzvednutí"} />
+            <Field label={rucni ? "Název v nabídce" : "Název pravidla"} hint={!draft.name.trim() && autoName ? `Doplní se automaticky: ${autoName}` : undefined}>
+              <Input value={draft.name} onChange={(e) => set("name", e.target.value)} placeholder={autoName || (rucni ? "Např. Hotovo k vyzvednutí" : "Např. Připomínka vyzvednutí")} />
             </Field>
             <label style={checkboxLabelStyle}>
               <input type="checkbox" checked={draft.active} onChange={(e) => set("active", e.target.checked)} style={{ width: 18, height: 18, accentColor: "var(--accent)" }} />
-              Zapnuto
+              {rucni ? "Nabízet v SMS chatu" : "Zapnuto"}
             </label>
           </section>
 

@@ -15,7 +15,7 @@ import { StatusFilter, type StatusFilterOption } from "../../components/orders/S
 import { OnboardingChecklist } from "../../components/OnboardingChecklist";
 import { SectionHeading } from "../../components/SectionHeading";
 import { PresenceAvatars } from "../../components/PresenceAvatars";
-import { DocumentIcon, PrintIcon, XIcon } from "../../components/icons";
+import { ClockIcon, DocumentIcon, PrintIcon, XIcon } from "../../components/icons";
 import type { StatusMeta } from "../../state/StatusesStore";
 import type { TicketViewer } from "../../lib/presence";
 import type { WarrantyClaimRow } from "./hooks/useWarrantyClaims";
@@ -49,6 +49,8 @@ type Props = {
   activeStatusKey: string | null;
   setActiveStatusKey: React.Dispatch<React.SetStateAction<string | null>>;
   statusFilterOptions: { options: StatusFilterOption[]; total: number };
+  /** Rychlý filtr „Dlouho ve stavu (N)“; null = hlídání vypnuté (Nastavení → Průběh zakázky → Dlouho ve stavu). */
+  filtrDlouho?: { zapnuto: boolean; pocet: number; prepni: (v: boolean) => void } | null;
   claimsSubGroup: ClaimsSubGroup;
   setClaimsSubGroup: React.Dispatch<React.SetStateAction<ClaimsSubGroup>>;
   showSecondaryFiltersRow: boolean;
@@ -122,6 +124,7 @@ export function SeznamZakazek({
   activeStatusKey,
   setActiveStatusKey,
   statusFilterOptions,
+  filtrDlouho,
   claimsSubGroup,
   setClaimsSubGroup,
   showSecondaryFiltersRow,
@@ -441,6 +444,9 @@ export function SeznamZakazek({
       </div>
       {activeGroup !== "reklamace" && (
         <StatusFilter value={activeStatusKey} onChange={setActiveStatusKey} options={statusFilterOptions.options} total={statusFilterOptions.total} />
+      )}
+      {activeGroup !== "reklamace" && filtrDlouho && (
+        <FiltrDlouhoVeStavu zapnuto={filtrDlouho.zapnuto} pocet={filtrDlouho.pocet} onChange={filtrDlouho.prepni} />
       )}
       </div>
 
@@ -845,5 +851,42 @@ export function SeznamZakazek({
       </div>
       )}
     </>
+  );
+}
+
+/**
+ * Rychlý filtr „Dlouho ve stavu (N)“: jen zakázky, které ve svém stavu leží
+ * déle, než servis nastavil (štítek „V tomto stavu N dní“). N = kolik jich
+ * je ve zvolené záložce a stavu. Zapomenuté zakázky jsou vidět červeně.
+ */
+function FiltrDlouhoVeStavu({ zapnuto, pocet, onChange }: { zapnuto: boolean; pocet: number; onChange: (v: boolean) => void }) {
+  const varuje = pocet > 0;
+  return (
+    <button
+      type="button"
+      data-tour="orders-dlouho-ve-stavu"
+      aria-pressed={zapnuto}
+      onClick={() => onChange(!zapnuto)}
+      title={zapnuto ? "Zrušit filtr – ukázat všechny zakázky" : "Ukázat jen zakázky, které jsou ve svém stavu déle, než máte nastavené"}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 6,
+        padding: "8px 12px",
+        borderRadius: 12,
+        border: `1px solid ${zapnuto ? "var(--danger)" : varuje ? "color-mix(in srgb, var(--danger) 45%, var(--border))" : "var(--border)"}`,
+        background: zapnuto ? "var(--danger-soft)" : "var(--panel)",
+        color: zapnuto || varuje ? "var(--danger-text)" : "var(--muted)",
+        fontSize: 13,
+        fontWeight: 600,
+        cursor: "pointer",
+        fontFamily: "inherit",
+        whiteSpace: "nowrap",
+      }}
+    >
+      <ClockIcon size={14} />
+      <span>Dlouho ve stavu ({pocet})</span>
+      {zapnuto && <XIcon size={13} />}
+    </button>
   );
 }

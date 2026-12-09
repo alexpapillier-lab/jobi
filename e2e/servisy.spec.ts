@@ -193,16 +193,21 @@ test("pozvánka se objeví v seznamu, jde zrušit a stejná adresa se nezdvojí"
   const pozvatClena = page.getByRole("button", { name: "Pozvat člena" });
   await expect(pozvatClena).toBeVisible({ timeout: 30_000 });
 
+  const dialog = page.getByRole("dialog");
   await pozvatClena.click();
   await page.getByPlaceholder("email@example.cz").fill(pozvany);
   await page.getByRole("button", { name: "Pozvat", exact: true }).click();
-  // Kód se rovnou kopíruje do schránky; v hlavičce hlášky je tak jako tak
-  // „Pozvánka vytvořena“, ať se kopírování povedlo, nebo ne.
-  await expect(page.getByText(/Pozvánka vytvořena|Pozvánka odeslána/).first()).toBeVisible({ timeout: 45_000 });
+  // Dialog ukáže výsledek: e-mail odešel, nebo neodešel (lokálně bez Resendu)
+  // a nabídne odkaz. V obou případech pozvánka vznikla.
+  await expect(dialog.getByText(/Pozvánka odeslána|Pozvánka vytvořena, e-mail neodešel/)).toBeVisible({ timeout: 45_000 });
+  await expect(dialog.getByRole("button", { name: "Kopírovat odkaz" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Hotovo" }).click();
   await expect(page.getByText("Čekající pozvánky").first()).toBeVisible({ timeout: 30_000 });
   // Schované stránky zůstávají v DOM, takže se počítá jen to, co je vidět.
-  const radkyPozvanky = page.locator(`:text-is("${pozvany}"):visible`);
+  const radkyPozvanky = page.locator(`li[data-pozvanka="${pozvany}"]:visible`);
   await expect(radkyPozvanky).toHaveCount(1, { timeout: 30_000 });
+  await expect(radkyPozvanky.getByText(/Čeká na přijetí|E-mail neodešel/)).toBeVisible();
+  await expect(radkyPozvanky.getByRole("button", { name: "Poslat znovu" })).toBeVisible();
 
   /*
    * Stejná adresa podruhé. Pozvánka se dá poslat znovu (kód mohl zapadnout
@@ -211,17 +216,16 @@ test("pozvánka se objeví v seznamu, jde zrušit a stejná adresa se nezdvojí"
    * by tu druhou nechalo žít.
    */
   await pozvatClena.click();
-  await page.getByPlaceholder("email@example.cz").fill(pozvany);
+  await page.getByPlaceholder("email@example.cz").fill(pozvany.toUpperCase());
   await page.getByRole("button", { name: "Pozvat", exact: true }).click();
-  await expect(page.getByText(/Pozvánka vytvořena|Pozvánka odeslána/).first()).toBeVisible({ timeout: 45_000 });
+  await expect(dialog.getByText(/Pozvánka odeslána znovu|Pozvánka vytvořena, e-mail neodešel/)).toBeVisible({ timeout: 45_000 });
+  await dialog.getByRole("button", { name: "Hotovo" }).click();
   await expect(radkyPozvanky).toHaveCount(1, { timeout: 30_000 });
 
-  // Zrušení pozvánky – tlačítko Smazat v jejím řádku, ne kdekoli na stránce.
-  const radek = radkyPozvanky
-    .first()
-    .locator('xpath=ancestor::*[.//button[normalize-space()="Smazat"]][1]');
-  await radek.getByRole("button", { name: "Smazat" }).click();
-  await expect(page.getByText("Pozvánka smazána").first()).toBeVisible({ timeout: 30_000 });
+  // Zrušení pozvánky – tlačítko v jejím řádku a potvrzení.
+  await radkyPozvanky.getByRole("button", { name: "Zrušit" }).click();
+  await page.getByRole("button", { name: "Zrušit pozvánku" }).click();
+  await expect(page.getByText(`Pozvánka pro ${pozvany} je zrušená`).first()).toBeVisible({ timeout: 30_000 });
   await expect(radkyPozvanky).toHaveCount(0, { timeout: 30_000 });
 
   // A že je opravdu pryč z databáze, ne jen ze seznamu na obrazovce.

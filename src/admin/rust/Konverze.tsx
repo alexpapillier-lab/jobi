@@ -3,7 +3,8 @@
  * časů (rust_milniky_servisu): založení, první zakázka, první dokončená,
  * pravidelné používání, první platba, ukončení. Ze zakázek se bere jen
  * první a první dokončená – nikdy se neodvozuje z dnešního stavu. Krok
- * „Základní konfigurace“ má čas až s telemetrií (po schválení).
+ * „Základní konfigurace“ má čas z telemetrie První kroky (onboarding_kroky,
+ * zapisuje se od 8. 12. 2026) – u dříve hotových servisů je to čas prvního hlášení.
  */
 import { useMemo } from "react";
 import "../ekonomika/ekonomika.css";
@@ -74,7 +75,7 @@ export function Konverze({ souhrny, data, crm = null }: { souhrny: SouhrnServisu
           <Info nadpis="Jak se konverze počítá" vpravo>
             <p>Každý servis patří do kohorty podle měsíce založení. Pro každou fázi se počítá, kolik servisů ji doloženě dosáhlo – celkem a do 30 dní od založení.</p>
             <p>Zdroje časů: první zakázka a první dokončená (ze zakázek jen tyto dva údaje), pravidelné používání = první den, kdy měl servis za posledních 30 dní aspoň 8 dní se zakázkou; placený = první zapsaná platba nebo cena v historii cen; ukončení = datum zrušení předplatného.</p>
-            <p>Základní konfigurace nemá v datech čas splnění – měří se až s telemetrií První kroky (po schválení), do té doby „neměřeno“.</p>
+            <p>Základní konfigurace = kdy aplikace servisu poprvé nahlásila splnění posledního povinného kroku První kroky (telemetrie se ukládá od 8. 12. 2026). Servisy, které kroky splnily dřív, mají čas prvního hlášení, ne skutečného splnění. Bez hlášení (např. jen starší desktopová verze) je krok „neměřeno“.</p>
           </Info>
         </div>
         <StavDat n={milniky} co="Milníky servisů" />
@@ -95,7 +96,7 @@ export function Konverze({ souhrny, data, crm = null }: { souhrny: SouhrnServisu
                       const d = r.dosazeno[f];
                       return (
                         <td key={f} className="ow-vpravo" data-desktop={f === "konfigurace" || f === "ukonceni" ? "" : undefined}>
-                          {d === null ? <span className="ow-dim" title="Čas splnění se zatím neukládá">neměřeno</span> : <>
+                          {d === null ? <span className="ow-dim" title="Aplikace servisu splnění zatím nenahlásila">neměřeno</span> : <>
                             {cislo(d.kdykoli)} <span className="ow-dim">({Math.round((d.kdykoli / r.servisu) * 100)} %)</span>
                             {f !== "ukonceni" && <small className="ow-dim" style={{ display: "block" }}>do 30 d: {cislo(d.do30)}</small>}
                           </>}
@@ -126,7 +127,7 @@ export function Konverze({ souhrny, data, crm = null }: { souhrny: SouhrnServisu
       <div className="ow-rs-dvojice" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(300px, 100%), 1fr))", gap: 16, marginTop: 16 }}>
         <section className="ow-box">
           <div className="ow-box-hlava">Zdroje získání <span>z CRM</span></div>
-          {!zdroje ? <Prazdno nadpis="Zatím bez zdrojů">Zdroj získání zákazníka (doporučení, web, veletrh…) bude evidovat CRM (proud A). Až bude propojené, ukáže se tu konverze podle zdroje.</Prazdno>
+          {!zdroje ? <Prazdno nadpis="Zatím bez zdrojů">Zdroj získání zákazníka (doporučení, web, veletrh…) se vyplňuje v CRM profilu servisu. Data CRM se teď nenačetla, proto tu konverze podle zdroje není.</Prazdno>
             : !poZdrojich ? <div style={{ padding: 14 }}><Skelet sirka={200} /></div>
             : poZdrojich.map(([z, r]) => (
               <div key={z} className="ow-row"><span className="ow-row-text"><b>{z}</b><small>{r.prvniZakazka} s první zakázkou · {r.placeny} platí nebo platilo</small></span><span className="ow-num">{cislo(r.servisu)}</span></div>

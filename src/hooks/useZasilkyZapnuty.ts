@@ -4,7 +4,7 @@ import { loadServiceConfig, subscribeServiceConfig } from "../lib/serviceSetting
 /**
  * Modul „Přesuny mezi pobočkami“ (service_settings.config.zasilky).
  *
- * Výchozí vypnuto – zapíná ho správce v Nastavení → Zakázky → Přesuny mezi
+ * Výchozí vypnuto – zapíná ho správce v Nastavení → Firma → Přesuny mezi
  * pobočkami a dává smysl jen servisu s víc pobočkami. Zapnutý modul přidá
  * stránku Zásilky, kartu „Kde je zakázka“ v detailu a štítek místa v seznamu.
  */

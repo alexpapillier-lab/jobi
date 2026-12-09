@@ -3,10 +3,10 @@ id: stavy-a-automatizace
 kategorie: automatizace
 nazev: Stavy zakázek a automatizace
 shrnuti: Vlastní stavy zakázek a automatické zprávy zákazníkům – krok za krokem nastavení zprávy „Připraveno k vyzvednutí“.
-obrazovky: [settings:orders_statuses, settings:orders_dni_ve_stavu, settings:communication_automations]
+obrazovky: [settings:orders_statuses, settings:orders_dni_ve_stavu, settings:communication_automations, orders, dnes]
 pruvodci: [nastaveni-statusy, nastaveni-dni-ve-stavu, nastaveni-automatizace]
-klicova_slova: [status, stav, automatická zpráva, upomínka, recenze, storno, připraveno k vyzvednutí, dlouho ve stavu, zapomenutá zakázka]
-overeno: 2026-12-08
+klicova_slova: [status, stav, automatická zpráva, upomínka, recenze, storno, připraveno k vyzvednutí, dlouho ve stavu, zapomenutá zakázka, rychlá odpověď, šablona sms, hotová odpověď]
+overeno: 2026-12-09
 ---
 
 ## Stavy zakázek
@@ -20,6 +20,12 @@ Historie každé změny zůstává v zakázce, včetně toho, kdo ji udělal. Kd
 Stává se, že zakázka zůstane třeba ve stavu Dokončeno a nikdo ji nepřepne na Připraveno k vyzvednutí. V **{{nastaveni:orders_dni_ve_stavu}}** zaškrtněte stavy, které chcete hlídat, a u každého zadejte, po kolika dnech má upozornit. Každý stav může mít jiný počet dní, třeba Dokončeno po 2 dnech a Čeká na díl po 14. Nově zaškrtnutý stav dostane stejný počet dní jako ostatní a můžete ho změnit. Zakázka, která je ve vybraném stavu tolik dní nebo déle, má v seznamu zakázek i v detailu červený štítek „V tomto stavu 5 dní“. Uvidíte ji na první pohled, nemusíte ji otevírat.
 
 Dny se počítají od poslední změny stavu. Úprava oprav, poznámky nebo ceny je nenuluje. Když zakázku přepnete do jiného stavu, štítek zmizí. Funkce je ve výchozím stavu vypnutá a zapnete ji zaškrtnutím aspoň jednoho stavu. Měnit ji může admin nebo člen s oprávněním upravovat nastavení servisu.
+
+### Jak zapomenuté zakázky najít
+
+V seznamu zakázek je vedle filtru podle stavu tlačítko **Dlouho ve stavu** s počtem v závorce, třeba „Dlouho ve stavu (4)“. Počet říká, kolik zakázek ve zvolené skupině (Aktivní, Vše, Moje…) a stavu je déle, než máte nastavené. Po kliknutí seznam ukáže jen tyhle zakázky, dalším kliknutím filtr zrušíte. Reklamace se s tímto filtrem neukazují. Tlačítko je vidět jen tehdy, když máte hlídání zapnuté.
+
+Na stránce **Dnes** je karta **Zapomenuté zakázky**. Ukazuje, kolik rozpracovaných zakázek je v jednotlivých stavech déle, než máte nastavené, a u každého stavu i nejdelší dobu. Klikněte na stav a otevře se seznam zakázek s tímto stavem a zapnutým filtrem Dlouho ve stavu. Tlačítko Zobrazit v Zakázkách ukáže všechny najednou. Karta se objeví, jen když je hlídání zapnuté a nějaká zakázka limit překročila. Konečné stavy (třeba Vydáno) karta nepočítá. Jde jen o upozornění v aplikaci, zákazníkovi se nic neposílá.
 
 ## K čemu jsou automatizace
 
@@ -40,7 +46,7 @@ Co může udělat: poslat zákazníkovi SMS nebo e-mail, přepnout zakázku do j
 - Pojmenujte ho, třeba „Hotovo k vyzvednutí“.
 - Jako spouštěč vyberte **Zakázka se přepne do stavu** a stav **Připraveno** (nebo jak ho máte pojmenovaný).
 - Jako akci vyberte **Poslat SMS zákazníkovi** nebo **Poslat e-mail zákazníkovi**.
-- Napište text. Do zprávy vložíte proměnné, které jobi doplní za každou zakázku, například číslo zakázky, zařízení, celkovou cenu, odkaz na stav zakázky, název a telefon servisu.
+- Napište text. Do zprávy vložíte proměnné, které jobi doplní za každou zakázku, například číslo zakázky, zařízení, celkovou cenu, odkaz na stav zakázky, název, telefon a adresu servisu. U zakázky z pobočky se použije telefon a adresa pobočky, pokud je má vyplněné.
 - Uložte a zkontrolujte, že je pravidlo **Zapnuto**.
 
 Příklad textu: „Dobrý den, vaše zařízení je opravené a připravené k vyzvednutí. Stav a cenu vidíte tady: (odkaz na stav zakázky). (název servisu), (telefon servisu)“.
@@ -53,6 +59,16 @@ Od teď stačí zakázku přepnout do stavu Připraveno a zpráva odejde sama. C
 - **Nabídka bez odpovědi** – když zákazník 2 dny neschválí cenovou nabídku, pošle mu odkaz znovu.
 
 Obě po přidání upravíte jako jakékoli jiné pravidlo. Žádost o recenzi po vydání zakázky má vlastní kartu se zpožděním, denním oknem a limitem, aby stálý zákazník nedostával žádost ke každé opravě. Volba **Každému zákazníkovi jen jednou** pošle žádost stejnému zákazníkovi (podle karty, telefonu i e-mailu) jen jednou za celou dobu. Volba **Jen u osobních zakázek** vynechá zakázky převedené z webové objednávky – hodnocení jim jobi nepošle vůbec (ani SMS, ani e-mailem), hodí se, když ho u objednávek z webu posílá váš web.
+
+## Rychlé odpovědi v SMS chatu
+
+Rychlé odpovědi jsou hotové texty, které v SMS chatu vložíte jedním klikem. Na rozdíl od pravidel se **nikdy nepošlou samy**: jen předvyplní pole zprávy a odešlete je až vy.
+
+- V **{{nastaveni:communication_automations}}** najdete kartu **Rychlé odpovědi v SMS chatu**. Klikněte na **Nová rychlá odpověď**, nebo začněte jednou z hotových šablon (Hotovo k vyzvednutí, Cena opravy, Kde nás najdete).
+- Napište název, pod kterým ji uvidíte v nabídce, a text. Proměnné jsou stejné jako u automatických SMS: číslo zakázky, zařízení, cena, stav, název, telefon a adresa servisu a další.
+- Zaškrtnutím **V nabídce** odpověď v chatu zobrazíte nebo skryjete, šipkami změníte pořadí.
+
+V chatu klikněte na tlačítko s bleskem vedle pole zprávy a vyberte odpověď. Jobi doplní údaje zakázky, ke které je konverzace navázaná, a text vloží na místo kurzoru. Nabídka ukazuje i texty vašich automatických SMS a žádosti o recenzi, takže je můžete poslat i ručně. Když nějaký údaj doplnit nejde (chat bez zakázky, zakázka bez ceny), objeví se v textu v hranatých závorkách, třeba „[Celková cena]“, a pod polem upozornění. Před odesláním ho přepište. Rychlé odpovědi spravuje admin. V chatu je může použít každý, kdo smí psát SMS.
 
 ## Na co myslet
 

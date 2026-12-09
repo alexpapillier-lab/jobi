@@ -6,8 +6,8 @@
  * a X-Dav-Depth (brána Supabase metody PROPFIND/REPORT nepouští) a odpověď
  * vrátí telefonu beze změny.
  *
- * Přihlášení: Basic s jménem a heslem z Jobi (Nastavení → Můj profil →
- * Zákazníci v telefonu), ne s heslem k účtu. Ověřuje RPC kontakty_karty.
+ * Přihlášení: Basic s jménem a heslem z Jobi (Nastavení → Moje aplikace →
+ * Kontakty v telefonu), ne s heslem k účtu. Ověřuje RPC kontakty_karty.
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";

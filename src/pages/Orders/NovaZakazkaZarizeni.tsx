@@ -28,6 +28,7 @@ import type { DeviceOptions } from "../../lib/deviceOptions";
 import { sjednotMoznosti } from "../../lib/deviceOptions";
 import { FormularPoliZarizeni, VyberTypuZarizeni } from "../../components/PoleZarizeni";
 import { defaultDeviceRow } from "./koncept";
+import { textNavrhu, type NavrhTerminu } from "../../lib/navrhTerminu";
 import { border, card, fieldLabel, fieldHint, fieldMuted, subHeading, baseFieldInput, baseFieldTextArea } from "./styly";
 
 type Props = {
@@ -62,6 +63,8 @@ type Props = {
   cloudTickets: TicketEx[];
   typyZarizeni: TypZarizeni[];
   moznostiZarizeni: DeviceOptions;
+  /** Návrh termínu podle podobných zakázek (null = nic nenavrhovat). */
+  navrhTerminu?: (dev: NewOrderDraft["devices"][number]) => NavrhTerminu | null;
 };
 
 export function NovaZakazkaZarizeni({
@@ -91,6 +94,7 @@ export function NovaZakazkaZarizeni({
   cloudTickets,
   typyZarizeni,
   moznostiZarizeni,
+  navrhTerminu,
 }: Props) {
   const aktivniTypy = typyZarizeni.filter((t) => !t.archivovano);
   return (
@@ -374,9 +378,8 @@ export function NovaZakazkaZarizeni({
                     </div>
                     <div>
                       <div style={fieldLabel}>Předpokládaný termín dokončení</div>
-                      <DateTimePicker
-                        value={dev.expectedCompletionAt ?? null}
-                        onChange={(v) => {
+                      {(() => {
+                        const nastavTermin = (v: string | null) => {
                           setNewDraft((p) => {
                             if (idx === 0) {
                               return { ...p, devices: p.devices.map((d) => ({ ...d, expectedCompletionAt: v })) };
@@ -386,9 +389,32 @@ export function NovaZakazkaZarizeni({
                               devices: p.devices.map((d, i) => (i === idx ? { ...d, expectedCompletionAt: v } : d)),
                             };
                           });
-                        }}
-                        inputStyle={baseFieldInput}
-                      />
+                        };
+                        // Návrh se nikdy nevyplní sám – jen nabídne „Použít“.
+                        const navrh = navrhTerminu?.(dev) ?? null;
+                        const stejny = !!navrh && !!dev.expectedCompletionAt && new Date(dev.expectedCompletionAt).getTime() === new Date(navrh.termin).getTime();
+                        return (
+                          <>
+                            <DateTimePicker value={dev.expectedCompletionAt ?? null} onChange={nastavTermin} inputStyle={baseFieldInput} />
+                            {navrh && !stejny && (
+                              <div
+                                data-testid={`navrh-terminu-${idx}`}
+                                style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "4px 8px", marginTop: 4, fontSize: 12, color: "var(--muted)" }}
+                                title="Medián doby od přijetí do dokončení u podobných zakázek vašeho servisu za posledních 6 měsíců, bez extrémů. Vypnete v Nastavení → Průběh zakázky → Návrh termínu."
+                              >
+                                <span>{textNavrhu(navrh)}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => nastavTermin(navrh.termin)}
+                                  style={{ padding: "2px 8px", borderRadius: 999, border: "1px solid var(--border)", background: "transparent", color: "var(--accent)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
+                                >
+                                  Použít
+                                </button>
+                              </div>
+                            )}
+                          </>
+                        );
+                      })()}
                       {multi && idx === 0 && <div style={fieldMuted}>Termín prvního zařízení se přenese na ostatní.</div>}
                     </div>
                   </div>

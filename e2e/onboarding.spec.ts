@@ -561,10 +561,22 @@ test("přerušené zakládání servisu nenechá v databázi servis bez zkratky"
    * firemních údajů a zkratka se z něj umí odvodit.
    */
   const nazevPreruseny = `${PREDPONA} preruseny ${Date.now().toString(36)}`;
-  const odpoved = await page.request.post(`${pripojeni.origin}/functions/v1/service-create`, {
+  /*
+   * service-create pustí jednomu účtu nejvýš jeden servis za 10 minut
+   * (_shared/limitUzivatele.ts) a první servis založil test o pár minut dřív.
+   * Dokud platí limit (429), test počká – sada je ruční, ne v CI.
+   */
+  test.setTimeout(15 * 60_000);
+  const zalozPreruseny = () => page.request.post(`${pripojeni.origin}/functions/v1/service-create`, {
     headers: { "Content-Type": "application/json", apikey: pripojeni.apikey!, Authorization: pripojeni.authorization! },
     data: { name: nazevPreruseny },
   });
+  let odpoved = await zalozPreruseny();
+  for (let pokus = 0; odpoved.status() === 429 && pokus < 24; pokus++) {
+    expect(await odpoved.text(), "Limit zakládání se hlásí česky.").toContain("10 minut");
+    await page.waitForTimeout(30_000);
+    odpoved = await zalozPreruseny();
+  }
   expect(odpoved.status(), `service-create selhalo: ${await odpoved.text()}`).toBe(200);
   servisPrerusenyId = ((await odpoved.json()) as { service_id?: string }).service_id ?? "";
   expect(servisPrerusenyId).toBeTruthy();

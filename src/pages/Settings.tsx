@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect, useRef, useCallback, type ChangeEvent, type ReactNode } from "react";
+import { prijmiPozvanku } from "../lib/pozvanky";
 import { SouhlasyPriPrijmuSection } from "./Settings/SouhlasyPriPrijmuSection";
 import { Field, Advanced, InputWithUnit, Button, Segmented, Input, SettingRow, SettingRows, UnsavedBar, useSavedHint } from "../components/ui";
 import { CheckIcon, ChevronDownIcon } from "../components/icons";
@@ -41,6 +42,7 @@ import { SlevySettingsSection } from "./Settings/SlevySettingsSection";
 import { DetailZakazkySettingsSection } from "./Settings/DetailZakazkySettingsSection";
 import { ZasilkySettingsSection } from "./Settings/ZasilkySettingsSection";
 import { DniVeStavuSettingsSection } from "./Settings/DniVeStavuSettingsSection";
+import { NavrhTerminuSettingsSection } from "./Settings/NavrhTerminuSettingsSection";
 import { PokladnaSettingsSection } from "./Settings/PokladnaSettingsSection";
 import { PrihlaseniZabezpeceniSection } from "./Settings/PrihlaseniZabezpeceniSection";
 import { SdilenyPocitacSection } from "./Settings/SdilenyPocitacSection";
@@ -1396,7 +1398,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
             <Card>
               <div style={{ fontWeight: 950, fontSize: "var(--text-base)", marginBottom: 4, color: "var(--text)" }}>Automatické zprávy</div>
               <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginBottom: 12 }}>
-                Automatické SMS při změně stavu, připomínky vyzvednutí a další pravidla nastavíte v sekci Komunikace → Automatizace.
+                Automatické SMS při změně stavu, připomínky vyzvednutí, další pravidla i rychlé odpovědi do SMS chatu nastavíte v sekci Komunikace se zákazníkem → Automatizace.
               </div>
               <Button size="sm" onClick={() => requestSection(sectionFor("communication_automations"))}>Otevřít Automatizace</Button>
             </Card>
@@ -1514,30 +1516,21 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                     if (!token || !refreshServices || !supabase) return;
                     setInviteAcceptLoading(true);
                     try {
-                      const { data, error } = await supabase.functions.invoke("invite-accept", { body: { token } });
-                      if (error) {
-                        const res = (error as any)?.context as Response | undefined;
-                        let detail = "";
-                        if (res) {
-                          try {
-                            detail = await res.clone().text();
-                          } catch {}
-                        }
-                        showToast(`Chyba při přijetí pozvánky: ${error.message}${detail ? " | " + detail : ""}`, "error");
+                      // Server vrací českou větu (jiný e-mail, propadlá, použitá) – dřív se tu
+                      // ukazovala technická chyba i s tělem odpovědi.
+                      const r = await prijmiPozvanku(token);
+                      if (!r.ok) {
+                        showToast(r.chyba, "error");
                         return;
                       }
-                      if (data?.serviceId) {
-                        showToast("Pozvánka byla přijata – servis je přidaný", "success");
-                        setInviteCodeInput("");
-                        await refreshServices();
-                      }
-                    } catch (err) {
-                      reportError({
-                        code: "settings.invite_accept_failed",
-                        error: err,
-                        userMessage: err instanceof Error ? err.message : "Neznámá chyba",
-                        source: "Settings.acceptInvite",
-                      });
+                      setInviteCodeInput("");
+                      await refreshServices();
+                      showToast(
+                        r.data.uzClen
+                          ? `Do servisu ${r.data.serviceName} už patříte – najdete ho v přepínači servisů.`
+                          : `Pozvánka přijata – servis ${r.data.serviceName} najdete v přepínači servisů.`,
+                        "success",
+                      );
                     } finally {
                       setInviteAcceptLoading(false);
                     }
@@ -2455,6 +2448,9 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       )}
       {section.subsection === "orders_dni_ve_stavu" && (
         <DniVeStavuSettingsSection activeServiceId={activeServiceId} muzeMenit={canEditServiceSettings} />
+      )}
+      {section.subsection === "orders_navrh_terminu" && (
+        <NavrhTerminuSettingsSection activeServiceId={activeServiceId} muzeMenit={canEditServiceSettings} />
       )}
       {section.subsection === "orders_zasilky" && isAdmin && maModul("branches") && (
         <ZasilkySettingsSection activeServiceId={activeServiceId} />
