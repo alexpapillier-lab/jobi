@@ -4,5 +4,7 @@ export function dniDo(iso: string, ted?: Date): number;
 export function stavBuildu(pocet: number, limit: number, ted?: Date): { projekce: number; stav: StavSluzby };
 export function nactiTerminy(text: string | undefined): { nazev: string; datum: string; pozor?: number; poznamka?: string }[];
 export function klicZ(s: string): string;
+export function pravidlaVetvi(text: string | undefined): { zahrnout: RegExp[]; vyloucit: RegExp[] };
+export function stavimeVetev(vetev: string, pravidla: { zahrnout: RegExp[]; vyloucit: RegExp[] }): boolean;
 export function limitBuildu(hodnota: number | string | null | undefined): { limit: number; vychozi: boolean };
-export function zkontrolujSluzby(o: { hosty: string[]; domena: string; repo: string; githubToken?: string; terminy?: string; pagesLimit?: number | string | null; ted?: Date }): Promise<{ klic: string; nazev: string; hodnota: string; stav: StavSluzby; detail: string }[]>;
+export function zkontrolujSluzby(o: { hosty: string[]; domena: string; repo: string; githubToken?: string; terminy?: string; pagesLimit?: number | string | null; nahledoveVetve?: string; ted?: Date }): Promise<{ klic: string; nazev: string; hodnota: string; stav: StavSluzby; detail: string }[]>;

@@ -43,7 +43,7 @@ async function api(cesta) {
 /**
  * Scoped token (jen čtení, analytics:read) nebere nedokumentovaný /platform endpoint
  * s usage organizace („Unsupported access token“). Z dokumentovaného /v1 API jde jen
- * SQL nad logy projektu (retence 7 dní) → denní počty volání edge funkcí za posledních
+ * SQL nad logy projektu (GET /logs, retence 7 dní) → denní počty volání edge funkcí za posledních
  * DNI_ZPET celých dní UTC; DB je uloží a sečte za cyklus. Ostatní metriky API = nezjištěno.
  */
 const DNI_ZPET = 6;
@@ -51,8 +51,9 @@ const SQL_EDGE = "select count() as pocet from logs where source = 'function_edg
 
 async function logy(sql, od, doo) {
   const q = new URLSearchParams({ sql, iso_timestamp_start: od.toISOString(), iso_timestamp_end: doo.toISOString() });
-  const j = await api(`/v1/projects/${ref}/analytics/endpoints/logs.all?${q}`);
-  if (j?.error) throw new Error(`logs.all: ${typeof j.error === "string" ? j.error : JSON.stringify(j.error).slice(0, 200)}`);
+  // logs.all Supabase zrušil (410 Gone) → /logs, stejné parametry, okno nejvýš 24 h, ClickHouse SQL.
+  const j = await api(`/v1/projects/${ref}/analytics/endpoints/logs?${q}`);
+  if (j?.error) throw new Error(`logs: ${typeof j.error === "string" ? j.error : JSON.stringify(j.error).slice(0, 200)}`);
   return Array.isArray(j?.result) ? j.result : [];
 }
 
@@ -106,6 +107,7 @@ const sluzby = await zkontrolujSluzby({
   terminy: process.env.JOBI_TERMINY,
   // Prázdná nebo neplatná proměnná = výchozí 500 (tarif Free); výstup to řekne.
   pagesLimit: process.env.PAGES_BUILDY_LIMIT,
+  nahledoveVetve: process.env.PAGES_NAHLEDOVE_VETVE,
 });
 for (const s of sluzby) {
   console.log(`  [${s.stav.padEnd(7)}] ${s.nazev}: ${s.hodnota}`);
@@ -114,7 +116,10 @@ for (const s of sluzby) {
 
 if (nanecisto) {
   console.log("Nanečisto – do databáze se nic nezapsalo.");
-  process.exit(chyba ? 1 : 0);
+  // Červeně jen když selhalo samotné měření API (chybí token, všechny dny odmítnuté) nebo zápis
+// (výjimka výš). Stav pozor/problém u kvót a ostatních služeb job neshodí – ten jde jako
+// poplach kvota.* do error_logs a e-mailem z alerts-check.
+process.exit(chyba ? 1 : 0);
 }
 if (!dbUrl) {
   console.log("::error::Chybí secret SUPABASE_DB_URL – měření nejde uložit.");
@@ -126,4 +131,7 @@ console.log(`Uloženo (cyklus ${vysledek.cyklusOd.slice(0, 10)} – ${vysledek.c
 for (const p of vysledek.prekroceni ?? []) {
   console.log(`::warning::${p.klic}: ${p.procent != null ? `projekce do konce cyklu ${p.procent} % kvóty` : p.stav} – zapsáno do error_logs (kvota.${p.klic}).`);
 }
+// Červeně jen když selhalo samotné měření API (chybí token, všechny dny odmítnuté) nebo zápis
+// (výjimka výš). Stav pozor/problém u kvót a ostatních služeb job neshodí – ten jde jako
+// poplach kvota.* do error_logs a e-mailem z alerts-check.
 process.exit(chyba ? 1 : 0);
