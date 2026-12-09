@@ -93,7 +93,17 @@ jobs:
             supabase/functions/_shared/obory.ts \
             supabase/functions/service-create/index.ts \
             supabase/functions/_shared/pripominky.ts \
-            supabase/functions/email-odhlaseni/index.ts
+            supabase/functions/email-odhlaseni/index.ts \
+            supabase/functions/_shared/pozvanka.ts \
+            supabase/functions/_shared/pozvankaOdeslani.ts \
+            supabase/functions/invite_create/index.ts \
+            supabase/functions/invite-accept/index.ts \
+            supabase/functions/invite-info/index.ts \
+            supabase/functions/invite-delete/index.ts \
+            supabase/functions/invite-get-token/index.ts \
+            supabase/functions/invite-resend/index.ts \
+            supabase/functions/team-invite-list/index.ts \
+            supabase/functions/team-list/index.ts
 
   # Databáze z migrací na čisto + RLS + izolace servisů, UŽ PŘED MERGEM.
   # Žádné secrets: lokální PostgreSQL 17 v runneru se stuby Supabase

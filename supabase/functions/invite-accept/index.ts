@@ -1,6 +1,21 @@
+/**
+ * Přijetí pozvánky do servisu.
+ *
+ * Jen přihlášený uživatel a jen e-mailem, na který pozvánka šla – e-mail se
+ * bere z ověřené relace, ne z požadavku. Samotné přijetí dělá jedna funkce
+ * v databázi (`prijmi_pozvanku`) se zámkem řádku: dvě kliknutí naráz dřív
+ * skončila chybou „Členství se nepodařilo vytvořit“, i když se člověk přidal.
+ *
+ * Odpověď: `{ ok, serviceId, serviceName, role, uzClen }`, při chybě
+ * `{ error, code }` s českou větou. Kódy: invite_not_found, invite_used,
+ * invite_expired, email_mismatch, members_limit, unauthorized, bad_request,
+ * server_error. Aplikace podle kódu pozná, jestli má smysl zkoušet znovu.
+ */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
+import { datumCesky } from "../_shared/pozvanka.ts";
+import { oznamPrijeti } from "../_shared/pozvankaOdeslani.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -24,245 +39,109 @@ const DEFAULT_MEMBER_CAPABILITIES: Record<string, boolean> = {
   can_view_statistics: true,
 };
 
-serve(async (req) => {
-  // Handle CORS preflight
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
+function odpoved(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+}
 
-  console.log("[invite-accept] invoked");
+serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   try {
-    // Parse request body
-    let body: any = null;
+    let body: Record<string, unknown> = {};
     try {
       const text = await req.text();
-      if (!text || text.trim() === "") {
-        return new Response(
-          JSON.stringify({ error: "Požadavek je prázdný.", code: "bad_request" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-      body = JSON.parse(text);
-      // Jen klíče – tělo nese token pozvánky a ten do logu nepatří (audit 4).
-      console.log("[invite-accept] body keys", Object.keys((body ?? {}) as Record<string, unknown>));
-    } catch (e) {
-      console.error("[invite-accept] invalid json", e);
-      return new Response(
-        JSON.stringify({ error: "Požadavek má neplatný tvar.", code: "bad_request" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      if (text.trim()) body = JSON.parse(text);
+    } catch {
+      return odpoved({ error: "Požadavek má neplatný tvar.", code: "bad_request" }, 400);
     }
 
-    // Get authorization header
-    const authHeader = req.headers.get("authorization") ?? req.headers.get("Authorization");
-    if (!authHeader) {
-      return new Response(
-        JSON.stringify({ error: "Nejste přihlášeni. Přihlaste se a zkuste to znovu.", code: "unauthorized" }),
-        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+    const authHeader = req.headers.get("authorization") ?? "";
+    if (!authHeader.replace(/^Bearer\s+/i, "").trim()) {
+      return odpoved({ error: "Pro přijetí pozvánky se nejdřív přihlaste.", code: "unauthorized" }, 401);
     }
 
-    // Create user client with anon key and Authorization header
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const anonKey = verejnyKlic()!;
-    const serviceKey = tajnyKlic()!;
-
-    const userClient = createClient(supabaseUrl, anonKey, {
+    const userClient = createClient(supabaseUrl, verejnyKlic()!, {
       global: { headers: { Authorization: authHeader } },
+      auth: { persistSession: false },
     });
-
-    // Verify user is authenticated
     const { data: userData, error: userErr } = await userClient.auth.getUser();
     if (userErr || !userData?.user) {
-      return new Response(
-        JSON.stringify({ error: "Přihlášení vypršelo. Přihlaste se znovu.", code: "unauthorized" }),
-        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return odpoved({ error: "Přihlášení vypršelo. Přihlaste se znovu.", code: "unauthorized" }, 401);
     }
-    const userId = userData.user.id;
-    const userEmail = userData.user.email?.toLowerCase() || "";
+    const user = userData.user;
 
-    // Extract token from body
-    const { token } = body;
-    if (!token || typeof token !== "string") {
-      return new Response(
-        JSON.stringify({ error: "Chybí kód pozvánky.", code: "bad_request" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
+    const token = typeof body.token === "string" ? body.token.trim() : "";
+    if (!token) return odpoved({ error: "Chybí kód pozvánky.", code: "bad_request" }, 400);
 
-    // Create admin client for DB operations
-    const adminClient = createClient(supabaseUrl, serviceKey);
+    const svc = createClient(supabaseUrl, tajnyKlic()!);
+    const { data: v, error: rpcErr } = await svc.rpc("prijmi_pozvanku", {
+      p_token: token,
+      p_user_id: user.id,
+      p_email: user.email ?? "",
+      p_capabilities: DEFAULT_MEMBER_CAPABILITIES,
+    });
 
-    // Find invite by token
-    const { data: invite, error: inviteErr } = await adminClient
-      .from("service_invites")
-      .select("id, service_id, email, role, expires_at, accepted_at")
-      .eq("token", token)
-      .maybeSingle();
-
-    if (inviteErr) {
-      console.error("[invite-accept] Error finding invite:", inviteErr);
-      return new Response(
-        JSON.stringify({ error: "Pozvánku se nepodařilo ověřit. Zkuste to prosím znovu.", code: "server_error" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    if (!invite) {
-      return new Response(
-        JSON.stringify({ error: "Pozvánka nenalezena. Zkontrolujte kód, nebo požádejte o novou.", code: "invite_not_found" }),
-        { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    // Check if invite is already accepted
-    if (invite.accepted_at) {
-      return new Response(
-        JSON.stringify({ error: "Pozvánka už byla využita.", code: "invite_used" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    // Check if invite is expired
-    if (invite.expires_at && new Date(invite.expires_at) < new Date()) {
-      return new Response(
-        JSON.stringify({ error: "Pozvánce vypršela platnost. Požádejte o novou.", code: "invite_expired" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    // Verify email matches (if invite has email)
-    // Note: Allow if invite.email is empty/null (invite without email restriction)
-    if (invite.email && invite.email.trim() !== "" && invite.email.toLowerCase() !== userEmail) {
-      console.log("[invite-accept] Email mismatch", { inviteEmail: invite.email, userEmail });
-      return new Response(
-        JSON.stringify({ error: "Pozvánka je určená pro jiný e-mail, než se kterým jste přihlášeni. Přihlaste se e-mailem, na který pozvánka přišla.", code: "email_mismatch" }),
-        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    // Check if user already has membership in this service
-    const { data: existingMembership, error: existingErr } = await adminClient
-      .from("service_memberships")
-      .select("service_id, user_id")
-      .eq("service_id", invite.service_id)
-      .eq("user_id", userId)
-      .maybeSingle();
-
-    if (existingErr) {
-      console.error("[invite-accept] Error checking existing membership:", existingErr);
-      return new Response(
-        JSON.stringify({ error: "Pozvánku se nepodařilo přijmout. Zkuste to prosím znovu.", code: "server_error" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    if (existingMembership) {
-      // User already has membership, just mark invite as accepted
-      const { error: updateErr } = await adminClient
-        .from("service_invites")
-        .update({
-          accepted_at: new Date().toISOString(),
-          accepted_by: userId,
-        })
-        .eq("id", invite.id);
-
-      if (updateErr) {
-        console.error("[invite-accept] Error updating invite:", updateErr);
+    if (rpcErr) {
+      // check_violation = limit tarifu (trigger members_enforce_quota).
+      if ((rpcErr as { code?: string }).code === "23514") {
+        return odpoved({
+          error: "Servis má plný tarif, takže se do něj teď nikdo další nepřidá. Dejte vědět tomu, kdo vás zval.",
+          code: "members_limit",
+        }, 409);
       }
-
-      return new Response(
-        JSON.stringify({ 
-          ok: true, 
-          serviceId: invite.service_id,
-          message: "Already a member of this service"
-        }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      console.error("[invite-accept] prijmi_pozvanku", rpcErr.message);
+      return odpoved({ error: "Pozvánku se nepodařilo přijmout. Zkuste to prosím znovu.", code: "server_error" }, 500);
     }
 
-    // Create membership (for role 'member' set default capabilities to all true)
-    const insertPayload: { service_id: string; user_id: string; role: string; capabilities?: Record<string, boolean> } = {
-      service_id: invite.service_id,
-      user_id: userId,
-      role: invite.role,
-    };
-    if (invite.role === "member") {
-      insertPayload.capabilities = DEFAULT_MEMBER_CAPABILITIES;
+    const r = (v ?? {}) as Record<string, unknown>;
+    if (r.ok !== true) {
+      switch (r.code) {
+        case "invite_used":
+          return odpoved({ error: "Tahle pozvánka už byla použitá. Pokud se potřebujete přidat, požádejte o novou.", code: "invite_used" }, 400);
+        case "invite_expired":
+          return odpoved({
+            error: `Pozvánka vypršela${typeof r.expires_at === "string" ? ` ${datumCesky(r.expires_at)}` : ""}. Požádejte toho, kdo vás zval, ať ji pošle znovu.`,
+            code: "invite_expired",
+          }, 400);
+        case "email_mismatch":
+          return odpoved({
+            error: `Pozvánka je pro ${String(r.email ?? "jiný e-mail")}, ale jste přihlášeni jako ${user.email ?? "jiný účet"}. Odhlaste se a přihlaste se (nebo zaregistrujte) adresou z pozvánky.`,
+            code: "email_mismatch",
+            invite_email: r.email ?? null,
+          }, 403);
+        default:
+          return odpoved({ error: "Pozvánka nenalezena. Mohla být zrušená – požádejte o novou.", code: "invite_not_found" }, 404);
+      }
     }
-    console.log("[invite-accept] Creating membership", { 
-      service_id: invite.service_id, 
-      user_id: userId, 
-      role: invite.role,
-      hasDefaultCapabilities: invite.role === "member",
-    });
-    
-    const { data: membership, error: membershipErr } = await adminClient
-      .from("service_memberships")
-      .insert(insertPayload)
-      .select("service_id, user_id, role")
-      .single();
 
-    if (membershipErr) {
-      console.error("[invite-accept] Error creating membership:", membershipErr);
-      console.error("[invite-accept] Membership error details", {
-        message: membershipErr.message,
-        code: membershipErr.code,
-        details: membershipErr.details,
-        hint: membershipErr.hint
+    const serviceId = String(r.service_id);
+    const { data: servis } = await svc.from("services").select("name").eq("id", serviceId).maybeSingle();
+
+    // Zvoucímu dáme vědět jen při skutečném přidání, ne při dvojkliku.
+    if (r.uz_clen !== true) {
+      const { data: profil } = await svc.from("profiles").select("nickname").eq("id", user.id).maybeSingle();
+      const kdo = (typeof profil?.nickname === "string" && profil.nickname.trim()) || user.email || "Nový člen";
+      await oznamPrijeti(svc, {
+        serviceId,
+        zvalUserId: typeof r.invited_by === "string" ? r.invited_by : null,
+        kdo,
+        role: String(r.role ?? "member"),
       });
-      return new Response(
-        JSON.stringify({ error: "Členství se nepodařilo vytvořit. Zkuste to prosím znovu.", code: "server_error" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
     }
 
-    console.log("[invite-accept] Membership created", membership);
-
-    // Mark invite as accepted
-    const { error: updateErr } = await adminClient
-      .from("service_invites")
-      .update({
-        accepted_at: new Date().toISOString(),
-        accepted_by: userId,
-      })
-      .eq("id", invite.id);
-
-    if (updateErr) {
-      console.error("[invite-accept] Error updating invite:", updateErr);
-      // Don't fail the request if invite update fails, but log it
-    } else {
-      console.log("[invite-accept] Invite marked as accepted", { inviteId: invite.id });
-    }
-
-    console.log("[invite-accept] success", { 
-      userId, 
-      serviceId: invite.service_id, 
-      role: invite.role 
+    return odpoved({
+      ok: true,
+      serviceId,
+      serviceName: servis?.name ?? "",
+      role: r.role ?? null,
+      uzClen: r.uz_clen === true,
     });
-
-    return new Response(
-      JSON.stringify({ 
-        ok: true, 
-        serviceId: invite.service_id,
-        membership: membership
-      }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
   } catch (error) {
-    console.error("[invite-accept] exception", error);
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    const errorStack = error instanceof Error ? error.stack : undefined;
-    console.error("[invite-accept] exception details", { errorMessage, errorStack });
     /* Ven jde jen obecná hláška. Zásobník volání prozrazuje cesty k souborům
        a vnitřní strukturu, a tuhle funkci volá kdokoli s odkazem z pozvánky.
        Podrobnosti zůstávají v logu funkce. */
-    return new Response(
-      JSON.stringify({ error: "Pozvánku se nepodařilo přijmout. Zkuste to prosím znovu.", code: "server_error" }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    console.error("[invite-accept] výjimka", error instanceof Error ? error.message : String(error));
+    return odpoved({ error: "Pozvánku se nepodařilo přijmout. Zkuste to prosím znovu.", code: "server_error" }, 500);
   }
 });
-

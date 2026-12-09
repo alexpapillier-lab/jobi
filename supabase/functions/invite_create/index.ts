@@ -1,8 +1,9 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { kodPozvanky } from "../_shared/pozvanka.ts";
-import { resendFetch } from "../_shared/resend.ts";
-import { mailPozvanky } from "../_shared/jobiMail.ts";
+import { jeEmail, konecPlatnosti, normalizujEmail } from "../_shared/pozvanka.ts";
+import { posliPozvanku } from "../_shared/pozvankaOdeslani.ts";
+import { odkazNaPozvanku } from "../_shared/jobiMail.ts";
 import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
@@ -104,7 +105,7 @@ serve(async (req) => {
     let roleNorm: string | null = null;
     if (role) {
       roleNorm = role.trim().toLowerCase();
-      if (!["owner", "admin", "member"].includes(roleNorm)) {
+      if (!["owner", "admin", "member"].includes(roleNorm as string)) {
         return new Response(
           JSON.stringify({ error: "Neplatná role. Povolené jsou majitel, správce a člen." }),
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -112,8 +113,16 @@ serve(async (req) => {
       }
     }
 
-    const emailTrim = email ? String(email).trim() : "";
+    // E-mail se ukládá a porovnává malými písmeny (sloupec je citext, ale
+    // odpověď, odkaz i porovnání v invite-accept mají sedět s uloženou podobou).
+    const emailTrim = normalizujEmail(email);
     const hasEmail = emailTrim.length > 0;
+    if (hasEmail && !jeEmail(emailTrim)) {
+      return new Response(
+        JSON.stringify({ error: "Tohle nevypadá jako e-mailová adresa. Zkontrolujte ji prosím.", code: "bad_email" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
     const willCreateInvite = hasEmail && roleNorm !== null;
 
     let targetServiceId: string;
@@ -224,46 +233,56 @@ serve(async (req) => {
       }
     }
 
+    // Kdo už v servisu je, toho zvát nejde – pozvánka by zabrala místo
+    // v tarifu a přijetí by nic neudělalo.
+    {
+      const { data: uzJeClen, error: clenErr } = await svc.rpc("pozvany_je_clenem", { p_service_id: targetServiceId, p_email: emailTrim });
+      if (clenErr) console.warn("[invite_create] pozvany_je_clenem:", clenErr.message);
+      if (uzJeClen === true) {
+        return new Response(
+          JSON.stringify({ error: `${emailTrim} už je členem tohoto servisu. Roli nebo oprávnění změníte přímo v seznamu členů.`, code: "uz_clen" }),
+          { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+    }
+
     // Pozvánka je jedna na dvojici (servis, e-mail). Čekající pozvánka si kód nechává,
     // jinak by každé další kliknutí na „Pozvat“ zneplatnilo kód z předchozího e-mailu.
+    const ted = new Date();
     const { data: existujici } = await svc
       .from("service_invites")
       .select("id, token, expires_at, accepted_at")
       .eq("service_id", targetServiceId)
-      .eq("email", emailTrim.toLowerCase())
+      .eq("email", emailTrim)
       .maybeSingle();
-    const { token: inviteToken } = kodPozvanky(existujici, emailTrim, new Date(), generateToken);
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + 14);
-    const expiresAtISO = expiresAt.toISOString();
+    const { token: inviteToken, zachovany: opakovana } = kodPozvanky(existujici, emailTrim, ted, generateToken);
+    const expiresAtISO = konecPlatnosti(ted).toISOString();
 
     // Limit členů podle tarifu (Starter je pro jednoho člověka). Hlídá to
     // databáze triggerem na service_invites; tady se to zjistí dřív a vrátí
     // se hláška, kterou jde ukázat v Týmu. Čekající pozvánky se počítají
     // jako obsazené místo – jinak jde limit obejít tím, že se nechají viset.
-    // Opakovaná pozvánka na stejný e-mail (upsert níž) nové místo nezabírá.
-    {
-      const opakovana = existujici;
-      if (!opakovana) {
-        const [{ data: limitRes }, { data: seatsRes }] = await Promise.all([
-          svc.rpc("members_allowed", { p_service_id: targetServiceId }),
-          svc.rpc("service_seat_count", { p_service_id: targetServiceId }),
-        ]);
-        const limit = typeof limitRes === "number" ? limitRes : Number.MAX_SAFE_INTEGER;
-        const seats = typeof seatsRes === "number" ? seatsRes : 0;
-        if (seats >= limit) {
-          return new Response(
-            JSON.stringify({
-              error: limit <= 1
-                ? "Tarif je pro jednoho člena. Další členy umí Business a vyšší."
-                : `Tarif umožňuje nejvýš ${limit} členů (včetně čekajících pozvánek). Další členy umí vyšší tarif.`,
-              code: "members_limit",
-              limit,
-              seats,
-            }),
-            { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
+    // Zdarma je jen opakovaná pozvánka, která pořád čeká – propadlá nebo
+    // přijatá (člen mezitím odebraný) místo nezabírá a obnovuje se jako nová.
+    if (!opakovana) {
+      const [{ data: limitRes }, { data: seatsRes }] = await Promise.all([
+        svc.rpc("members_allowed", { p_service_id: targetServiceId }),
+        svc.rpc("service_seat_count", { p_service_id: targetServiceId }),
+      ]);
+      const limit = typeof limitRes === "number" ? limitRes : Number.MAX_SAFE_INTEGER;
+      const seats = typeof seatsRes === "number" ? seatsRes : 0;
+      if (seats >= limit) {
+        return new Response(
+          JSON.stringify({
+            error: limit <= 1
+              ? "Tarif je pro jednoho člena. Další členy umí Business a vyšší."
+              : `Tarif umožňuje nejvýš ${limit} členů (včetně čekajících pozvánek). Další členy umí vyšší tarif.`,
+            code: "members_limit",
+            limit,
+            seats,
+          }),
+          { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
       }
     }
 
@@ -272,17 +291,19 @@ serve(async (req) => {
       .upsert(
         {
           service_id: targetServiceId,
-          email: emailTrim.toLowerCase(),
+          email: emailTrim,
           role: roleNorm!,
           invited_by: userId,
           token: inviteToken,
           expires_at: expiresAtISO,
           accepted_at: null,
           accepted_by: null,
+          // Nová / obnovená pozvánka začíná bez historie odeslání.
+          ...(opakovana ? {} : { email_stav: null, email_odeslan_at: null, pocet_odeslani: 0 }),
         },
         { onConflict: "service_id,email" }
       )
-      .select()
+      .select("id, service_id, email, role, created_at, expires_at")
       .single();
 
     if (inviteError) {
@@ -295,70 +316,37 @@ serve(async (req) => {
       );
     }
 
-    let serviceNameForEmail = "Servis";
-    const { data: serviceRow } = await svc.from("services").select("name").eq("id", targetServiceId).maybeSingle();
-    if (serviceRow?.name) serviceNameForEmail = serviceRow.name;
+    const odeslani = await posliPozvanku(svc, {
+      inviteId: invite.id,
+      serviceId: targetServiceId,
+      email: emailTrim,
+      kod: inviteToken,
+      role: roleNorm!,
+      platiDo: expiresAtISO,
+      zveUserId: userId,
+      znovu: opakovana,
+    });
 
-    let emailSent = false;
-    let emailError: string | null = null;
-    let emailSkippedReason: string | null = null;
-
-    const resendKey = Deno.env.get("RESEND_API_KEY")?.trim();
-    if (!resendKey && emailTrim) {
-      emailSkippedReason = "RESEND_API_KEY není nastaven v Supabase (Edge Functions → Secrets)";
-    }
-    if (resendKey && emailTrim) {
-      try {
-        let isExistingMember = false;
-        try {
-          const { data: hasMembership, error } = await svc.rpc("invited_email_has_any_membership", { p_email: emailTrim });
-          // Supabase chybu nevyhazuje, vrací ji – bez tohohle by se text
-          // pozvánky tiše zvolil špatně (registrace vs. zadání kódu v profilu).
-          if (error) console.warn("[invite_create] invited_email_has_any_membership:", error.message);
-          isExistingMember = hasMembership === true;
-        } catch (e) {
-          console.warn("[invite_create] invited_email_has_any_membership RPC failed, using default text", e);
-        }
-        const mail = mailPozvanky(serviceNameForEmail, inviteToken, isExistingMember);
-        const fromEmail = Deno.env.get("RESEND_FROM_EMAIL")?.trim() || "Jobi <onboarding@resend.dev>";
-        const res = await resendFetch({
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${resendKey}` },
-          body: JSON.stringify({
-            from: fromEmail,
-            to: [emailTrim],
-            subject: mail.predmet,
-            text: mail.text,
-            html: mail.html,
-          }),
-        }, { svc, serviceId: targetServiceId, druh: "pozvanka" });
-        if (res.ok) emailSent = true;
-        else {
-          const resBody = await res.text();
-          emailError = `Resend ${res.status}: ${resBody.slice(0, 200)}`;
-        }
-      } catch (e) {
-        emailError = e instanceof Error ? e.message : String(e);
-      }
-    }
-
-    const inviteLink = `jobsheet://invite?token=${inviteToken}`;
     return new Response(
       JSON.stringify({
-        invite,
+        invite: { ...invite, email_stav: odeslani.odeslano ? "odeslano" : "neodeslano" },
         token: inviteToken,
-        inviteLink,
+        // Odkaz, který jde poslat jinou cestou (WhatsApp, SMS), když e-mail neodešel.
+        odkaz: odkazNaPozvanku(inviteToken, false),
+        inviteLink: odkazNaPozvanku(inviteToken, false),
         service_id: targetServiceId,
         role: roleNorm!,
-        email_sent: emailSent,
-        ...(emailError && { email_error: emailError }),
-        ...(emailSkippedReason && { email_skipped_reason: emailSkippedReason }),
+        // Pozvánka na tenhle e-mail už čekala – poslali jsme ji znovu se stejným kódem.
+        opakovana,
+        email_sent: odeslani.odeslano,
+        ...(odeslani.duvod && { email_skipped_reason: odeslani.duvod, email_error: odeslani.duvod }),
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error) {
+    console.error("[invite_create] výjimka", error instanceof Error ? error.message : String(error));
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : String(error) }),
+      JSON.stringify({ error: "Pozvánku se nepodařilo vytvořit. Zkuste to prosím znovu." }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }
