@@ -43,7 +43,8 @@ export function Timeline({ items, view, baseDate, now, isNarrow, hasStatusFilter
       const start = item.createdAt;
       let end: Date;
       let hasUnknownEnd = false;
-      if (item.isFinal && item.completedAt) end = item.completedAt;
+      if (item.isBooking && item.konec) end = item.konec;
+      else if (item.isFinal && item.completedAt) end = item.completedAt;
       else if (item.expectedAt) end = item.expectedAt;
       else {
         end = new Date(Math.max(start.getTime(), nowMs) + DAY_MS);
@@ -165,6 +166,11 @@ export function Timeline({ items, view, baseDate, now, isNarrow, hasStatusFilter
         <LegendItem swatch={<span style={{ width: 2, height: 12, background: "var(--danger)", display: "inline-block" }} />}>
           Červená čára = teď
         </LegendItem>
+        {items.some((i) => i.isBooking) && (
+          <LegendItem swatch={<span style={{ width: 22, height: 8, borderRadius: 2, background: "var(--info)", display: "inline-block" }} />}>
+            Modrý = rezervace z webu (návštěva)
+          </LegendItem>
+        )}
       </div>
 
       {/* Gantt */}
@@ -304,7 +310,7 @@ export function Timeline({ items, view, baseDate, now, isNarrow, hasStatusFilter
                         whiteSpace: "nowrap",
                       }}
                     >
-                      {item.code}
+                      {item.isBooking ? `Rez. · ${item.customerName}` : item.code}
                     </span>
                     {item.isClaim && (
                       <span

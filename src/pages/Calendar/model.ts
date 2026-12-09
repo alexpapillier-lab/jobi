@@ -7,7 +7,7 @@
  * (konec pruhu, skupina v agendě), si spočítá sama.
  */
 
-export type CalendarItemType = "ticket" | "claim";
+export type CalendarItemType = "ticket" | "claim" | "booking";
 
 export type CalendarItem = {
   type: CalendarItemType;
@@ -27,6 +27,12 @@ export type CalendarItem = {
   statusBg?: string;
   isFinal: boolean;
   isClaim: boolean;
+  /** Rezervace z webu: termín návštěvy, ne termín dokončení. */
+  isBooking?: boolean;
+  /** Kolik jiných otevřených rezervací se s touhle časově překrývá. */
+  kolize?: number;
+  /** Rezervace: konec návštěvy (termín + délka opravy) – konec pruhu na časové ose. */
+  konec?: Date;
 };
 
 export type MainView = "agenda" | "timeline";
