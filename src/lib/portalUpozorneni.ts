@@ -4,7 +4,7 @@
  *
  * Realtime na `ticket_portal_events` (INSERT, jen otevřený servis). Událost
  * zapisuje jen edge funkce portal-ticket, aplikace tyhle typy zapsat nesmí
- * (politika z migrace 20270105090000), takže upozornění nejde podvrhnout
+ * (politika z migrace 20270106090000), takže upozornění nejde podvrhnout
  * kolegou. Kód zakázky se dočte přes RLS: zakázku z pobočky, kam člen
  * nesmí, nedostane – a pak se neukáže ani upozornění.
  *
