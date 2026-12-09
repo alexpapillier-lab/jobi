@@ -486,7 +486,7 @@ export function ApiNastaveni({ activeServiceId }: { activeServiceId: string | nu
             Za posledních 7 dní <strong style={{ color: "var(--text)" }}>{dotazy(vyuziti.tyden)}</strong>,
             z toho dnes <strong style={{ color: "var(--text)" }}>{vyuziti.dnes.toLocaleString("cs-CZ")}</strong>.
             {" "}({Object.entries(vyuziti.podleEndpointu)
-              .map(([e, n]) => `${e === "catalog" ? "ceník" : "sklad"} ${n.toLocaleString("cs-CZ")}`)
+              .map(([e, n]) => `${e === "catalog" ? "ceník" : e === "booking" ? "rezervace" : "sklad"} ${n.toLocaleString("cs-CZ")}`)
               .join(", ")})
           </p>
           <p style={popis}>
