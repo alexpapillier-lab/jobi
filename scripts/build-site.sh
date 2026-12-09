@@ -82,10 +82,20 @@ ROBOTS
 
 echo "==> sitemap.xml z existujících stránek ve web/"
 # Cloudflare Pages servíruje stránky bez přípony (/funkce), proto je tak
-# uvádíme i tady. Do mapy nepatří: 404, /status (noindex), portál /z/ a
+# uvádíme i tady. Do mapy nepatří: 404, /status (noindex), portál /z/,
+# stránky s meta robots noindex a
 # soubory, které nejsou stránky. Stránka, která ve web/ neexistuje, se do
 # mapy nedostane sama.
 SITEMAP="$OUT/sitemap.xml"
+# lastmod bereme z gitu. Cloudflare Pages klonuje repo mělce (bez historie),
+# git log pak u všech souborů vrátí poslední commit a mapa by tvrdila, že se
+# změnilo všechno. Proto historii dotáhneme; když to nejde, lastmod vynecháme.
+LASTMOD_Z_GITU=1
+if [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = "true" ]; then
+  git fetch --unshallow --quiet 2>/dev/null || git fetch --deepen=100000 --quiet 2>/dev/null || true
+  [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = "true" ] && LASTMOD_Z_GITU=0
+fi
+[ "$LASTMOD_Z_GITU" = 1 ] || echo "  Upozornění: mělký klon bez historie, sitemap bez lastmod." >&2
 {
   echo '<?xml version="1.0" encoding="UTF-8"?>'
   echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
@@ -95,9 +105,16 @@ SITEMAP="$OUT/sitemap.xml"
       */index.html) loc="/${f%/index.html}" ;;
       *) loc="/${f%.html}" ;;
     esac
-    mod="$(git log -1 --format=%cs -- "web/$f" 2>/dev/null || true)"
-    [ -z "$mod" ] && mod="$(date +%Y-%m-%d)"
-    echo "  <url><loc>https://appjobi.com${loc}</loc><lastmod>${mod}</lastmod></url>"
+    # Stránky s noindex (odhlášení z připomínek, ověření, rezervace…) do mapy
+    # nepatří – Search Console by je hlásil jako chybu.
+    grep -qiE '<meta[^>]+name="robots"[^>]+noindex' "web/$f" && continue
+    mod=""
+    [ "$LASTMOD_Z_GITU" = 1 ] && mod="$(git log -1 --format=%cs -- "web/$f" 2>/dev/null || true)"
+    if [ -n "$mod" ]; then
+      echo "  <url><loc>https://appjobi.com${loc}</loc><lastmod>${mod}</lastmod></url>"
+    else
+      echo "  <url><loc>https://appjobi.com${loc}</loc></url>"
+    fi
   done
   echo '</urlset>'
 } > "$SITEMAP"
