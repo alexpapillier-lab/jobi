@@ -11,7 +11,7 @@ import { dostupnost, inline, odTarifu, sestav, telo, ZAKAZANA_SLOVA } from "../.
 const koren = new URL("../../", import.meta.url);
 const cti = (p: string) => readFileSync(new URL(p, koren), "utf8");
 const clanky = Object.fromEntries(readdirSync(new URL("docs/napoveda/clanky/", koren)).filter((f) => f.endsWith(".md")).map((f) => [f, cti(`docs/napoveda/clanky/${f}`)]));
-const zdroje = { settings: cti("src/pages/Settings.tsx"), pruvodci: cti("src/lib/pruvodci.ts"), sidebar: cti("src/layout/Sidebar.tsx"), sablona: cti("docs/napoveda/_sablona.html"), clanky, synonyma: cti("docs/napoveda/synonyma.txt"), hledani: cti("src/lib/napovedaHledani.ts"), hledaniWeb: cti("src/lib/napovedaHledaniWeb.ts"), videa: existsSync(new URL("web/napoveda/videa/", koren)) ? readdirSync(new URL("web/napoveda/videa/", koren)) : [] };
+const zdroje = { settings: cti("src/pages/Settings/strukturaNastaveni.ts"), pruvodci: cti("src/lib/pruvodci.ts"), sidebar: cti("src/layout/Sidebar.tsx"), sablona: cti("docs/napoveda/_sablona.html"), clanky, synonyma: cti("docs/napoveda/synonyma.txt"), hledani: cti("src/lib/napovedaHledani.ts"), hledaniWeb: cti("src/lib/napovedaHledaniWeb.ts"), videa: existsSync(new URL("web/napoveda/videa/", koren)) ? readdirSync(new URL("web/napoveda/videa/", koren)) : [] };
 const v = sestav(zdroje);
 
 describe("nápověda – generování", () => {
@@ -44,7 +44,7 @@ describe("nápověda – generování", () => {
 });
 
 describe("nápověda – bezpečný Markdown a zdroj pravdy", () => {
-  const k = () => ({ nastaveni: new Map([["service_sms", "Nastavení → Komunikace → SMS"]]), chyby: [] as string[], soubor: "t.md", odkazy: [] as string[] });
+  const k = () => ({ nastaveni: new Map([["service_sms", "Nastavení → Komunikace se zákazníkem → SMS"]]), chyby: [] as string[], soubor: "t.md", odkazy: [] as string[] });
 
   it("HTML z článku se nepropustí a nebezpečné odkazy zahodí", () => {
     const kk = k();
@@ -58,7 +58,7 @@ describe("nápověda – bezpečný Markdown a zdroj pravdy", () => {
 
   it("zástupné značky: Nastavení a neznámé", () => {
     const kk = k();
-    expect(inline("{{nastaveni:service_sms}} {{nastaveni:neni}}", kk)).toContain("Nastavení → Komunikace → SMS");
+    expect(inline("{{nastaveni:service_sms}} {{nastaveni:neni}}", kk)).toContain("Nastavení → Komunikace se zákazníkem → SMS");
     expect(kk.chyby).toEqual(["t.md: neznámá značka {{nastaveni:neni}}"]);
   });
 

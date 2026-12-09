@@ -19,7 +19,7 @@ function CardHeader({ title, description, right }: { title: ReactNode; descripti
 }
 
 /**
- * Nastavení → Zakázky → Slevy: přednastavené slevy.
+ * Nastavení → Ceny → Slevy: přednastavené slevy.
  *
  * V detailu zakázky se pak sleva nezadává ručně, ale klepne se na tlačítko
  * „10 %“ nebo „200 Kč“ u ceny oprav. Ukládá se do
@@ -84,7 +84,7 @@ export function SlevySettingsSection({ activeServiceId }: { activeServiceId: str
     setNovaNazev("");
   };
 
-  const input: React.CSSProperties = { padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--panel)", color: "var(--text)", fontSize: 13, fontFamily: "inherit", width: "100%", boxSizing: "border-box" };
+  const input: React.CSSProperties = { width: "100%" };
   const mrizka: React.CSSProperties = { display: "grid", gridTemplateColumns: "minmax(90px, 0.7fr) minmax(90px, 0.8fr) 2fr auto", gap: 8, alignItems: "center" };
 
   return (
@@ -107,7 +107,7 @@ export function SlevySettingsSection({ activeServiceId }: { activeServiceId: str
         )}
         {slevy.map((s, i) => (
           <div key={s.id} style={mrizka} data-testid="prednastavena-sleva" data-tour={i === 0 ? "settings-slevy-prvni" : undefined}>
-            <select
+            <select className="ui-input ui-input--sm"
               value={s.typ}
               aria-label={`Typ slevy ${hodnotaSlevy(s)}`}
               onChange={(e) => {
@@ -120,7 +120,7 @@ export function SlevySettingsSection({ activeServiceId }: { activeServiceId: str
               <option value="percentage">Procenta</option>
               <option value="amount">Kč</option>
             </select>
-            <input
+            <input className="ui-input ui-input--sm"
               type="number"
               min={0}
               step={s.typ === "percentage" ? 1 : 10}
@@ -133,7 +133,7 @@ export function SlevySettingsSection({ activeServiceId }: { activeServiceId: str
               }}
               style={input}
             />
-            <input
+            <input className="ui-input ui-input--sm"
               type="text"
               defaultValue={s.nazev ?? ""}
               placeholder="např. Stálý zákazník"
@@ -151,11 +151,11 @@ export function SlevySettingsSection({ activeServiceId }: { activeServiceId: str
           <div style={{ color: "var(--muted)", fontSize: 13 }}>Zatím žádná. Přidejte třeba 10 % pro stálé zákazníky nebo 200 Kč za dlouhé čekání.</div>
         )}
         <div data-tour="settings-slevy-nova" style={{ ...mrizka, paddingTop: 8, borderTop: slevy.length > 0 ? "1px solid var(--border)" : "none" }}>
-          <select value={novaTyp} onChange={(e) => setNovaTyp(e.target.value as "percentage" | "amount")} aria-label="Typ nové slevy" style={input}>
+          <select className="ui-input ui-input--sm" value={novaTyp} onChange={(e) => setNovaTyp(e.target.value as "percentage" | "amount")} aria-label="Typ nové slevy" style={input}>
             <option value="percentage">Procenta</option>
             <option value="amount">Kč</option>
           </select>
-          <input
+          <input className="ui-input ui-input--sm"
             type="number"
             min={0}
             step={novaTyp === "percentage" ? 1 : 10}
@@ -166,7 +166,7 @@ export function SlevySettingsSection({ activeServiceId }: { activeServiceId: str
             style={input}
             onKeyDown={(e) => { if (e.key === "Enter") pridat(); }}
           />
-          <input
+          <input className="ui-input ui-input--sm"
             type="text"
             value={novaNazev}
             onChange={(e) => setNovaNazev(e.target.value)}

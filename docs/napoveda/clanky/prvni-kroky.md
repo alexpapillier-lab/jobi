@@ -3,10 +3,10 @@ id: prvni-kroky
 kategorie: prvni-kroky
 nazev: Registrace a první kroky v jobi
 shrnuti: Jak si založit účet a servis, co najdete v aplikaci hned po registraci a co nastavit jako první.
-obrazovky: [dnes, orders, settings:service_basic, settings:service_subscription, settings:about_help]
+obrazovky: [dnes, orders, settings:start_overview, settings:service_basic, settings:service_subscription, settings:about_help]
 pruvodci: [uvod, dnes, nastaveni-firma, nova-zakazka]
-klicova_slova: [registrace, ares, ičo, založení účtu, začátek, zkušební verze, trial, zdarma, ukázková data, zkratka, první kroky]
-overeno: 2026-12-08
+klicova_slova: [začínáme, co chybí, přehled nastavení, registrace, ares, ičo, založení účtu, začátek, zkušební verze, trial, zdarma, ukázková data, zkratka, první kroky]
+overeno: 2026-12-09
 ---
 
 ## Založení účtu
@@ -35,6 +35,10 @@ U každého bodu je tlačítko **Ukázat, jak**, které spustí průvodce přím
 Prvních 30 dní od založení servisu máte jobi zdarma se všemi standardními funkcemi. Ve zkušebním období nejsou jen SMS a souhrnné statistiky za více servisů. Kolik dní zbývá, uvidíte v **{{nastaveni:service_subscription}}**, kde si také vyberete tarif. Platba se sama nespustí. Podrobnosti v návodu [Předplatné, tarify a doplňky](/napoveda/predplatne).
 
 ## Co nastavit jako první
+
+Nastavení se otevře na stránce **{{nastaveni:start_overview}}**. Je na ní kontrolní seznam toho podstatného: u každé položky vidíte, jestli je **Nastaveno**, nebo **Chybí**, a tlačítkem se dostanete rovnou tam, kde se to doplňuje. Stejný stav ukazují barevné tečky v levém sloupci Nastavení: zelená znamená hotovo, oranžová chybí, modrý kroužek doporučujeme doplnit.
+
+Nastavení je rozdělené podle témat: Firma, Průběh zakázky, Zařízení a obory, Ceny, Komunikace se zákazníkem, Doplňkové služby, Tým, Moje aplikace a Pokročilé. U každé stránky je nahoře napsané, k čemu slouží a pro koho platí: **Pro celý servis** mění aplikaci všem kolegům, **Jen pro vás** jen vám (vzhled, rozhraní, váš účet).
 
 Doporučujeme tohle pořadí, zabere asi 15 minut:
 

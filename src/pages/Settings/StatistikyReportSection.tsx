@@ -13,7 +13,7 @@ import {
 } from "../../../supabase/functions/_shared/statistikyReport";
 
 /**
- * Nastavení → Komunikace → Report statistik.
+ * Nastavení → Doplňkové služby → Report statistik.
  *
  * Majitel si zapne, že mu jednou za měsíc (nebo týden) přijde e-mailem PDF
  * se statistikami servisu – obrat, zisk, marže, zakázky, opravy, zařízení,

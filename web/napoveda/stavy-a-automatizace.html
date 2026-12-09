@@ -105,16 +105,16 @@
     <div class="body prose-body">
       <div class="prose">
 <h2 id="stavy-zakazek">Stavy zakázek</h2>
-<p>Nový servis začíná se stavy Přijato, Diagnostika, Oprava, Testování, Připraveno, Dokončeno a&nbsp;Zrušeno. Přejmenujete je, přidáte nebo změníte pořadí v&nbsp;<b>Nastavení → Zakázky → Statusy zakázek</b>: název, barva, pořadí a&nbsp;jestli je stav konečný. Konečné stavy odečítají díly ze skladu a&nbsp;zakázka se přesune mezi dokončené.</p>
+<p>Nový servis začíná se stavy Přijato, Diagnostika, Oprava, Testování, Připraveno, Dokončeno a&nbsp;Zrušeno. Přejmenujete je, přidáte nebo změníte pořadí v&nbsp;<b>Nastavení → Průběh zakázky → Statusy zakázek</b>: název, barva, pořadí a&nbsp;jestli je stav konečný. Konečné stavy odečítají díly ze skladu a&nbsp;zakázka se přesune mezi dokončené.</p>
 <p>Historie každé změny zůstává v&nbsp;zakázce, včetně toho, kdo ji udělal. Když zakázka končí stornem (stav Zrušeno, Storno a&nbsp;podobně), jobi se zeptá na důvod a&nbsp;uloží ho do historie – hodí se pro statistiku i&nbsp;při sporu se zákazníkem.</p>
 <h2 id="zakazky-ktere-lezi-ve-stavu-moc-dlouho">Zakázky, které leží ve stavu moc dlouho</h2>
-<p>Stává se, že zakázka zůstane třeba ve stavu Dokončeno a&nbsp;nikdo ji nepřepne na Připraveno k&nbsp;vyzvednutí. V&nbsp;<b>Nastavení → Zakázky → Dlouho ve stavu</b> zaškrtněte stavy, které chcete hlídat, a&nbsp;u každého zadejte, po kolika dnech má upozornit. Každý stav může mít jiný počet dní, třeba Dokončeno po 2 dnech a&nbsp;Čeká na díl po 14. Nově zaškrtnutý stav dostane stejný počet dní jako ostatní a&nbsp;můžete ho změnit. Zakázka, která je ve vybraném stavu tolik dní nebo déle, má v&nbsp;seznamu zakázek i&nbsp;v detailu červený štítek „V&nbsp;tomto stavu 5 dní“. Uvidíte ji na první pohled, nemusíte ji otevírat.</p>
+<p>Stává se, že zakázka zůstane třeba ve stavu Dokončeno a&nbsp;nikdo ji nepřepne na Připraveno k&nbsp;vyzvednutí. V&nbsp;<b>Nastavení → Průběh zakázky → Dlouho ve stavu</b> zaškrtněte stavy, které chcete hlídat, a&nbsp;u každého zadejte, po kolika dnech má upozornit. Každý stav může mít jiný počet dní, třeba Dokončeno po 2 dnech a&nbsp;Čeká na díl po 14. Nově zaškrtnutý stav dostane stejný počet dní jako ostatní a&nbsp;můžete ho změnit. Zakázka, která je ve vybraném stavu tolik dní nebo déle, má v&nbsp;seznamu zakázek i&nbsp;v detailu červený štítek „V&nbsp;tomto stavu 5 dní“. Uvidíte ji na první pohled, nemusíte ji otevírat.</p>
 <p>Dny se počítají od poslední změny stavu. Úprava oprav, poznámky nebo ceny je nenuluje. Když zakázku přepnete do jiného stavu, štítek zmizí. Funkce je ve výchozím stavu vypnutá a&nbsp;zapnete ji zaškrtnutím aspoň jednoho stavu. Měnit ji může admin nebo člen s&nbsp;oprávněním upravovat nastavení servisu.</p>
 <h3 id="jak-zapomenute-zakazky-najit">Jak zapomenuté zakázky najít</h3>
 <p>V&nbsp;seznamu zakázek je vedle filtru podle stavu tlačítko <b>Dlouho ve stavu</b> s&nbsp;počtem v&nbsp;závorce, třeba „Dlouho ve stavu (4)“. Počet říká, kolik zakázek ve zvolené skupině (Aktivní, Vše, Moje…) a&nbsp;stavu je déle, než máte nastavené. Po kliknutí seznam ukáže jen tyhle zakázky, dalším kliknutím filtr zrušíte. Reklamace se s&nbsp;tímto filtrem neukazují. Tlačítko je vidět jen tehdy, když máte hlídání zapnuté.</p>
 <p>Na stránce <b>Dnes</b> je karta <b>Zapomenuté zakázky</b>. Ukazuje, kolik rozpracovaných zakázek je v&nbsp;jednotlivých stavech déle, než máte nastavené, a&nbsp;u každého stavu i&nbsp;nejdelší dobu. Klikněte na stav a&nbsp;otevře se seznam zakázek s&nbsp;tímto stavem a&nbsp;zapnutým filtrem Dlouho ve stavu. Tlačítko Zobrazit v&nbsp;Zakázkách ukáže všechny najednou. Karta se objeví, jen když je hlídání zapnuté a&nbsp;nějaká zakázka limit překročila. Konečné stavy (třeba Vydáno) karta nepočítá. Jde jen o&nbsp;upozornění v&nbsp;aplikaci, zákazníkovi se nic neposílá.</p>
 <h2 id="k-cemu-jsou-automatizace">K&nbsp;čemu jsou automatizace</h2>
-<p>Automatizace za vás pošle zákazníkovi zprávu ve chvíli, kdy se se zakázkou něco stane. Nemusíte nikomu volat, že je oprava hotová, a&nbsp;nezapomenete na zákazníka, který si zařízení týden nevyzvedl. Pravidla nastavíte v&nbsp;<b>Nastavení → Komunikace → Automatizace</b>. Pravidlo má vždy dvě části: <b>kdy</b> se spustí a&nbsp;<b>co</b> udělá.</p>
+<p>Automatizace za vás pošle zákazníkovi zprávu ve chvíli, kdy se se zakázkou něco stane. Nemusíte nikomu volat, že je oprava hotová, a&nbsp;nezapomenete na zákazníka, který si zařízení týden nevyzvedl. Pravidla nastavíte v&nbsp;<b>Nastavení → Komunikace se zákazníkem → Automatizace</b>. Pravidlo má vždy dvě části: <b>kdy</b> se spustí a&nbsp;<b>co</b> udělá.</p>
 <p>Kdy se může spustit:</p>
 <ul>
 <li>zakázka se přepne do určitého stavu,</li>
@@ -125,7 +125,7 @@
 <p>Co může udělat: poslat zákazníkovi SMS nebo e-mail, přepnout zakázku do jiného stavu, připsat poplatek (třeba skladné) nebo zapsat poznámku technikovi.</p>
 <h2 id="navod-zprava-pripraveno-k-vyzvednuti">Návod: zpráva „Připraveno k&nbsp;vyzvednutí“</h2>
 <ul>
-<li>Otevřete <b>Nastavení → Komunikace → Automatizace</b> a&nbsp;klikněte na <b>Nové pravidlo</b>.</li>
+<li>Otevřete <b>Nastavení → Komunikace se zákazníkem → Automatizace</b> a&nbsp;klikněte na <b>Nové pravidlo</b>.</li>
 <li>Pojmenujte ho, třeba „Hotovo k&nbsp;vyzvednutí“.</li>
 <li>Jako spouštěč vyberte <b>Zakázka se přepne do stavu</b> a&nbsp;stav <b>Připraveno</b> (nebo jak ho máte pojmenovaný).</li>
 <li>Jako akci vyberte <b>Poslat SMS zákazníkovi</b> nebo <b>Poslat e-mail zákazníkovi</b>.</li>
@@ -143,7 +143,7 @@
 <h2 id="rychle-odpovedi-v-sms-chatu">Rychlé odpovědi v&nbsp;SMS chatu</h2>
 <p>Rychlé odpovědi jsou hotové texty, které v&nbsp;SMS chatu vložíte jedním klikem. Na rozdíl od pravidel se <b>nikdy nepošlou samy</b>: jen předvyplní pole zprávy a&nbsp;odešlete je až vy.</p>
 <ul>
-<li>V&nbsp;<b>Nastavení → Komunikace → Automatizace</b> najdete kartu <b>Rychlé odpovědi v&nbsp;SMS chatu</b>. Klikněte na <b>Nová rychlá odpověď</b>, nebo začněte jednou z&nbsp;hotových šablon (Hotovo k&nbsp;vyzvednutí, Cena opravy, Kde nás najdete).</li>
+<li>V&nbsp;<b>Nastavení → Komunikace se zákazníkem → Automatizace</b> najdete kartu <b>Rychlé odpovědi v&nbsp;SMS chatu</b>. Klikněte na <b>Nová rychlá odpověď</b>, nebo začněte jednou z&nbsp;hotových šablon (Hotovo k&nbsp;vyzvednutí, Cena opravy, Kde nás najdete).</li>
 <li>Napište název, pod kterým ji uvidíte v&nbsp;nabídce, a&nbsp;text. Proměnné jsou stejné jako u&nbsp;automatických SMS: číslo zakázky, zařízení, cena, stav, název, telefon a&nbsp;adresa servisu a&nbsp;další.</li>
 <li>Zaškrtnutím <b>V&nbsp;nabídce</b> odpověď v&nbsp;chatu zobrazíte nebo skryjete, šipkami změníte pořadí.</li>
 </ul>
@@ -151,7 +151,7 @@
 <h2 id="na-co-myslet">Na co myslet</h2>
 <ul>
 <li>SMS automatizace posílá jen zákazníkům, kteří k&nbsp;SMS dali souhlas. Podrobnosti v&nbsp;návodu <a href="/napoveda/sms">SMS zákazníkům</a>.</li>
-<li>Bez telefonu nejde poslat SMS a&nbsp;bez e-mailu e-mail. Proto doporučujeme nechat povinný alespoň telefon v&nbsp;<b>Nastavení → Zakázky → Povinná pole</b>.</li>
+<li>Bez telefonu nejde poslat SMS a&nbsp;bez e-mailu e-mail. Proto doporučujeme nechat povinný alespoň telefon v&nbsp;<b>Nastavení → Průběh zakázky → Povinná pole a&nbsp;souhlasy</b>.</li>
 </ul>
 <h2 id="pruvodce-v-aplikaci">Ukázat přímo v aplikaci</h2>
 <p>Průvodce vás provede obrazovkou krok za krokem. Odkaz ho spustí ve webové verzi jobi po přihlášení; v&nbsp;desktopové aplikaci ho najdete pod <b>?</b> v&nbsp;levém menu.</p>

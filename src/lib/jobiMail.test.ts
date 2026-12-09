@@ -40,7 +40,7 @@ describe("e-mail s pozvánkou do servisu", () => {
     expect(m.html).toContain(`href="https://appjobi.com/servis/?pozvanka=${KOD}"`);
     expect(m.html).not.toContain("registrace=1");
     expect(m.text).not.toContain("registrace=1");
-    expect(m.html).toContain("Nastavení → Můj profil");
+    expect(m.html).toContain("Nastavení → Moje aplikace → Můj účet");
     expect(m.html).toContain("Přijmout pozvánku");
   });
 

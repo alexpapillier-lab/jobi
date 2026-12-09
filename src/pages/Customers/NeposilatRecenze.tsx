@@ -68,7 +68,7 @@ export function NeposilatRecenze({
         style={{ width: 18, height: 18, accentColor: "var(--accent)" }}
       />
       Neposílat žádosti o recenzi
-      <span style={{ color: "var(--muted)", fontSize: 12 }}>(automatizace v Nastavení → Komunikace)</span>
+      <span style={{ color: "var(--muted)", fontSize: 12 }}>(automatizace v Nastavení → Komunikace se zákazníkem)</span>
     </label>
   );
 }

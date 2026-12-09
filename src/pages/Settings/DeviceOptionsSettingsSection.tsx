@@ -86,8 +86,7 @@ export function DeviceOptionsSettingsSection({ activeServiceId }: { activeServic
   const removeAccessory = (idx: number) => {
     ulozit({ ...options, deviceAccessories: options.deviceAccessories.filter((_, i) => i !== idx) });
   };
-  const border = "1px solid var(--border)";
-  const inputStyle = { padding: "8px 12px", borderRadius: 8, border, background: "var(--bg)", color: "var(--text)", fontSize: 13, width: "100%", maxWidth: 280 };
+  const inputStyle = { width: "100%", maxWidth: 280 };
   const rowStyle: React.CSSProperties = { display: "flex", alignItems: "center", gap: 8, padding: "6px 0", flexWrap: "wrap" };
   return (
     <Card>
@@ -104,7 +103,7 @@ export function DeviceOptionsSettingsSection({ activeServiceId }: { activeServic
         <div>
           <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8, color: "var(--text)" }}>Stavy zařízení</div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-            <input value={newCondition} onChange={(e) => setNewCondition(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addCondition())} placeholder="Přidat stav…" style={inputStyle} />
+            <input className="ui-input ui-input--sm" value={newCondition} onChange={(e) => setNewCondition(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addCondition())} placeholder="Přidat stav…" style={inputStyle} />
             <button type="button" onClick={addCondition} style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: "var(--accent)", color: "var(--accent-fg)", fontWeight: 600, cursor: "pointer" }}>Přidat</button>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -119,7 +118,7 @@ export function DeviceOptionsSettingsSection({ activeServiceId }: { activeServic
         <div>
           <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8, color: "var(--text)" }}>Příslušenství</div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-            <input value={newAccessory} onChange={(e) => setNewAccessory(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addAccessory())} placeholder="Přidat položku…" style={inputStyle} />
+            <input className="ui-input ui-input--sm" value={newAccessory} onChange={(e) => setNewAccessory(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addAccessory())} placeholder="Přidat položku…" style={inputStyle} />
             <button type="button" onClick={addAccessory} style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: "var(--accent)", color: "var(--accent-fg)", fontWeight: 600, cursor: "pointer" }}>Přidat</button>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>

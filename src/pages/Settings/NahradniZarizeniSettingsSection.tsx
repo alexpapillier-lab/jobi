@@ -11,7 +11,7 @@ import { NahradniZarizeniDetail } from "./NahradniZarizeniDetail";
 import { useBranches } from "../../context/BranchContext";
 
 /**
- * Nastavení → Zakázky → Náhradní zařízení: stálý seznam toho, co servis
+ * Nastavení → Doplňkové služby → Náhradní zařízení: stálý seznam toho, co servis
  * půjčuje. V zakázce se pak zařízení jen vybere a vidí se, které je právě
  * u zákazníka. Ukládá se do service_settings.config.nahradniZarizeni.
  *
@@ -145,10 +145,10 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
     setNovy({ id: "", nazev: "", branchId: novy.branchId });
   };
 
-  const input: React.CSSProperties = { padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--panel)", color: "var(--text)", fontSize: 13, fontFamily: "inherit", width: "100%", boxSizing: "border-box" };
+  const input: React.CSSProperties = { width: "100%" };
   const mrizka: React.CSSProperties = { display: "grid", gridTemplateColumns: pobocky ? "2fr 1.4fr 1.4fr 0.8fr 1.2fr auto" : "2fr 1.4fr 1.4fr 0.8fr auto", gap: 8, alignItems: "center" };
   const vyberPobocky = (hodnota: string | undefined, ariaLabel: string, onChange: (id: string | undefined) => void) => (
-    <select value={hodnota ?? ""} aria-label={ariaLabel} onChange={(e) => onChange(e.target.value || undefined)} style={input}>
+    <select className="ui-input ui-input--sm" value={hodnota ?? ""} aria-label={ariaLabel} onChange={(e) => onChange(e.target.value || undefined)} style={input}>
       <option value="">Společné</option>
       {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
     </select>
@@ -201,10 +201,10 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
         })}
         {seznam.length > 0 && <div style={{ fontSize: 12, color: "var(--muted)", padding: "4px 4px 0" }}>Nové zařízení:</div>}
         <div data-tour="settings-nahradni-nove" style={mrizka}>
-          <input type="text" value={novy.nazev} onChange={(e) => setNovy({ ...novy, nazev: e.target.value })} placeholder="např. iPhone SE 2020, černý" aria-label="Nové zařízení" style={input} onKeyDown={(e) => { if (e.key === "Enter") pridat(); }} />
-          <input type="text" value={novy.seriove ?? ""} onChange={(e) => setNovy({ ...novy, seriove: e.target.value })} placeholder="SN / IMEI" aria-label="Nové sériové číslo" style={input} />
-          <input type="text" value={novy.prislusenstvi ?? ""} onChange={(e) => setNovy({ ...novy, prislusenstvi: e.target.value })} placeholder="nabíječka, kryt" aria-label="Nové příslušenství" style={input} />
-          <input type="number" min={0} step={100} value={novy.kauce ?? ""} onChange={(e) => setNovy({ ...novy, kauce: e.target.value === "" ? undefined : Number(e.target.value) })} placeholder="kauce" aria-label="Nová kauce" style={input} />
+          <input className="ui-input ui-input--sm" type="text" value={novy.nazev} onChange={(e) => setNovy({ ...novy, nazev: e.target.value })} placeholder="např. iPhone SE 2020, černý" aria-label="Nové zařízení" style={input} onKeyDown={(e) => { if (e.key === "Enter") pridat(); }} />
+          <input className="ui-input ui-input--sm" type="text" value={novy.seriove ?? ""} onChange={(e) => setNovy({ ...novy, seriove: e.target.value })} placeholder="SN / IMEI" aria-label="Nové sériové číslo" style={input} />
+          <input className="ui-input ui-input--sm" type="text" value={novy.prislusenstvi ?? ""} onChange={(e) => setNovy({ ...novy, prislusenstvi: e.target.value })} placeholder="nabíječka, kryt" aria-label="Nové příslušenství" style={input} />
+          <input className="ui-input ui-input--sm" type="number" min={0} step={100} value={novy.kauce ?? ""} onChange={(e) => setNovy({ ...novy, kauce: e.target.value === "" ? undefined : Number(e.target.value) })} placeholder="kauce" aria-label="Nová kauce" style={input} />
           {pobocky && vyberPobocky(novy.branchId, "Pobočka nového zařízení", (id) => setNovy({ ...novy, branchId: id }))}
           <Button data-tour="settings-nahradni-pridat" size="sm" variant="soft" onClick={pridat} disabled={!novy.nazev.trim() || !nacteno}>Přidat</Button>
         </div>

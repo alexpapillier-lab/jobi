@@ -450,7 +450,7 @@ export function ApiNastaveni({ activeServiceId }: { activeServiceId: string | nu
 
       <div style={nadpis}>Online rezervace</div>
       <p style={popis}>
-        Formulář na váš web má každý tarif – nastavíte ho v <strong style={{ color: "var(--text)" }}>Nastavení → Zakázky → Online rezervace</strong>.
+        Formulář na váš web má každý tarif – nastavíte ho v <strong style={{ color: "var(--text)" }}>Nastavení → Komunikace se zákazníkem → Online rezervace</strong>.
         S veřejným API navíc nabídne model a opravu z vašeho ceníku i s předběžnou cenou a délkou opravy.
       </p>
 

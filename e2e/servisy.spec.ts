@@ -150,7 +150,7 @@ test("nový servis jde založit z aplikace a první zakázka má číslo podle z
   await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeVisible({ timeout: 45_000 });
 
   await otevriNastaveni(page, "zkratka", "Údaje firmy");
-  const poleZkratka = page.getByPlaceholder("Zkratka").first();
+  const poleZkratka = page.getByLabel("Zkratka", { exact: true }).first();
   await expect(poleZkratka).toBeVisible({ timeout: 20_000 });
   await expect
     .poll(() => poleZkratka.inputValue(), { timeout: 20_000, message: "Nový servis nemá zkratku." })

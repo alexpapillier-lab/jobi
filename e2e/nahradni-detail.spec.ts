@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { prihlasSe, testovaciJmeno, zalozZakazku, zavriDetail } from "./pomocnici";
 
 /**
- * Nastavení → Zakázky → Náhradní zařízení → detail zařízení.
+ * Nastavení → Doplňkové služby → Náhradní zařízení → detail zařízení.
  *
  * Seznam ukazuje jen název, sériové číslo, pobočku a stav (Půjčeno / Volné).
  * Klik na zařízení otevře detail: aktuální stav s odkazem na zakázku,

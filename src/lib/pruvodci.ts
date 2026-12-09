@@ -62,7 +62,7 @@ export const KROKY_UVOD: TourStep[] = [
   { page: "devices", title: "Zařízení a ceník", description: "Modely a opravy s cenou, náklady a časem. Při příjmu se nabídnou jedním klikem, z nákladů se počítá marže.", selector: sel("devices-main"), icon: "devices" },
   { page: "inventory", title: "Sklad", description: "Díly s nákupní cenou navázané na opravy: přidání opravy na zakázku díl rezervuje, vydání ho odepíše.", selector: sel("inventory-main"), icon: "inventory" },
   { page: "statistics", title: "Statistiky", description: "Obrat, náklady a zisk podle data vydání, počty podle přijetí, marže podle oprav a zařízení, technici.", selector: sel("statistics-main"), icon: "statistics" },
-  { page: "settings", title: "Nastavení", description: "Firma, statusy zakázek, dokumenty a tisk, komunikace, tým. Každá část má vlastního průvodce pod otazníkem.", selector: sel("settings-categories"), settingsSection: nast("company", "service_basic"), icon: "settings" },
+  { page: "settings", title: "Nastavení", description: "Nastavení začíná přehledem, co máte hotové a co chybí. Dál je rozdělené podle témat – firma, průběh zakázky, ceny, komunikace se zákazníkem, tým – a „Moje aplikace“ platí jen pro vás. Každá část má vlastního průvodce pod otazníkem.", selector: sel("settings-categories"), settingsSection: nast("start", "start_overview"), icon: "settings" },
   { page: "settings", title: "Průvodci a novinky", description: "Seznam všech průvodců a novinek je v Nastavení → Nápověda a podpora; otazník v postranním panelu nabídne průvodce k místu, kde právě jste. Když se vám zpřístupní nová funkce, aplikace vám to po přihlášení sama řekne.", selector: sel("settings-sub-about_help"), settingsSection: nast("app", "about_help"), icon: "settings" },
 ];
 
@@ -101,7 +101,7 @@ export const PRUVODCI: Pruvodce[] = [
     kroky: [
       { page: "dnes", title: "K čemu to je", description: "Co je potřeba dnes vyřešit, bez hledání a filtrů. Každá karta má počet v hlavičce; kliknutím na řádek otevřete detail zakázky a po zavření jste zpátky tady.", selector: sel("page-dnes"), icon: "orders" },
       { page: "dnes", title: "Vyberte Jen moje, nebo Celý tým", description: "Jen moje zúží všechny karty na zakázky přidělené vám; Celý tým ukáže všechno i se jménem technika. Když servis techniky nepřiděluje, přepínač tu není.", selector: sel("dnes-rozsah"), icon: "team" },
-      { page: "dnes", title: "Začněte zakázkami po termínu", description: "Podle pole Předpokládaný termín dokončení; nejdéle po termínu je nahoře. Klikněte na zakázku a posuňte termín, nebo ji dodělejte. Hned vedle může být karta Zapomenuté zakázky: zakázky, které leží ve stavu déle, než máte v Nastavení → Zakázky → Dlouho ve stavu.", selector: sel("dnes-po-terminu"), icon: "orders" },
+      { page: "dnes", title: "Začněte zakázkami po termínu", description: "Podle pole Předpokládaný termín dokončení; nejdéle po termínu je nahoře. Klikněte na zakázku a posuňte termín, nebo ji dodělejte. Hned vedle může být karta Zapomenuté zakázky: zakázky, které leží ve stavu déle, než máte v Nastavení → Průběh zakázky → Dlouho ve stavu.", selector: sel("dnes-po-terminu"), icon: "orders" },
       { page: "dnes", title: "Vyřiďte rezervace na dnes", description: "Zákazníci objednaní přes formulář na webu. Kliknutím rovnou založíte zakázku s údaji z rezervace.", selector: sel("dnes-rezervace"), icon: "customers" },
       { page: "dnes", title: "Připraveno k převzetí", description: "Hotové zakázky, pro které si zákazník může přijít; nahoře ty, které leží nejdéle. Zavolejte nebo pošlete SMS z detailu.", selector: sel("dnes-k-prevzeti"), icon: "orders" },
       { page: "dnes", title: "Čeká na díl a na zákazníka", description: "Na díl čeká zakázka s objednaným dílem, který ještě nedorazil. Na zákazníka čeká odeslaná cenová nabídka bez odpovědi.", selector: sel("dnes-dil"), icon: "inventory" },
@@ -149,7 +149,7 @@ export const PRUVODCI: Pruvodce[] = [
     kroky: [
       { page: "orders", title: "K čemu to je", description: "Příjem reklamace vypadá jako příjem zakázky: vyplníte, co je potřeba na protokol o přijetí reklamace, a rozepsané údaje se ukládají samy.", selector: sel("orders-new-claim-btn"), icon: "reklamace" },
       { page: "orders", title: "Vyberte zdrojovou zakázku", description: "Napište kód, jméno, SN nebo telefon a klikněte na zakázku. Jobi ukáže, jestli je oprava v záruce; po záruce nabídne Založit placenou opravu. Zaškrtněte opravy, které zákazník reklamuje. Oprava odjinud: Reklamace bez propojení na zakázku.", selector: sel("nova-reklamace-zdroj"), klik: ["orders-new-claim-btn"], icon: "reklamace" },
-      { page: "orders", title: "Zkontrolujte zákazníka", description: "Ze zakázky se převezme sám; bez zakázky začněte psát jméno a existující zákazníky nabídneme. Telefon je povinný, pokud to máte v Nastavení → Zakázky → Povinná pole.", selector: sel("nova-reklamace-zakaznik"), klik: ["orders-new-claim-btn"], icon: "customers" },
+      { page: "orders", title: "Zkontrolujte zákazníka", description: "Ze zakázky se převezme sám; bez zakázky začněte psát jméno a existující zákazníky nabídneme. Telefon je povinný, pokud to máte v Nastavení → Průběh zakázky → Povinná pole a souhlasy.", selector: sel("nova-reklamace-zakaznik"), klik: ["orders-new-claim-btn"], icon: "customers" },
       { page: "orders", title: "Zařízení, stav a příslušenství", description: "Zařízení a SN přijdou ze zakázky. Stav zařízení a příslušenství zapište podle toho, jak ho zákazník přinesl teď, a vyberte způsob převzetí.", selector: sel("nova-reklamace-zarizeni"), klik: ["orders-new-claim-btn"], icon: "devices" },
       { page: "orders", title: "Popište reklamovanou závadu", description: "Co zákazník reklamuje – bez popisu reklamaci nejde založit. Termín vyřízení je ze zákona do 30 dnů od přijetí; když ho nevyplníte, uloží se právě tahle lhůta.", selector: sel("nova-reklamace-zavada"), klik: ["orders-new-claim-btn"], icon: "reklamace" },
       { page: "orders", title: "Přidejte přijímací fotky", description: "Nahrajte fotky z počítače, nebo je nafoťte telefonem přes QR kód. Připojí se k reklamaci po jejím vytvoření.", selector: sel("nova-reklamace-fotky"), klik: ["orders-new-claim-btn"], icon: "reklamace" },
@@ -200,7 +200,7 @@ export const PRUVODCI: Pruvodce[] = [
       { page: "calendar", title: "Přepněte na Časovou osu", description: "Zakázky jako pruhy od přijetí do termínu. Den / Týden / Měsíc mění měřítko, šipky vedle listují a Dnes vás vrátí na dnešek.", selector: sel("calendar-pohled-osa"), klik: ["calendar-pohled-osa"], icon: "orders" },
       { page: "calendar", title: "Zužte výběr filtrem statusů", description: "Klikněte na Filtr statusů a zaškrtněte jen stavy, které vás zajímají – třeba Čeká na díl. Bez zaškrtnutí se ukazuje všechno.", selector: sel("calendar-filtr"), icon: "orders" },
       { page: "calendar", title: "Vyřiďte rezervace z webu", description: "Když si zákazník objedná termín přes formulář, je tady nahoře. Klikněte na Založit zakázku – příjem se předvyplní z rezervace; Potvrdit nebo Zrušit jen změní její stav.", selector: sel("calendar-rezervace"), icon: "customers" },
-      { page: "calendar", title: "Hotovo", description: "Nový termín je uložený v zakázce v poli Předpokládaný termín dokončení a hned se promítne na stránku Dnes. Online rezervace zapnete v Nastavení → Zakázky → Online rezervace.", selector: sel("calendar-pohled"), icon: "orders" },
+      { page: "calendar", title: "Hotovo", description: "Nový termín je uložený v zakázce v poli Předpokládaný termín dokončení a hned se promítne na stránku Dnes. Online rezervace zapnete v Nastavení → Komunikace se zákazníkem → Online rezervace.", selector: sel("calendar-pohled"), icon: "orders" },
     ],
   },
   {
@@ -298,7 +298,7 @@ export const PRUVODCI: Pruvodce[] = [
       { page: "statistics", title: "Klikněte na stav, opravu nebo zařízení", description: "Všechna čísla se zúží jen na ten výběr. Křížkem u štítku v liště nahoře výběr zrušíte.", selector: sel("statistics-stavy"), klik: ["statistics-view-karty"], icon: "statistics" },
       { page: "statistics", title: "Exporty", description: "V Tabulce jsou jednotlivé zakázky období a Export CSV je uloží pro Excel nebo účetní. Export pro AI stáhne všechny statistiky období do jednoho souboru (text nebo JSON), který vložíte do ChatGPT či Claude a zeptáte se, co zlepšit – je anonymní, bez jmen a kontaktů zákazníků.", selector: sel("statistics-export-ai"), icon: "statistics" },
       { page: "statistics", title: "Grafy po měsících", description: "Měsíční přehled obratu a zisku; kliknutím na měsíc ho vyberete a čísla se zúží.", selector: sel("statistics-view-charts"), klik: ["statistics-view-charts"], icon: "statistics" },
-      { page: "statistics", title: "Hotovo", description: "Čísla teď znáte za libovolné období. Aby chodila sama, zapněte měsíční nebo týdenní report do e-mailu v Nastavení → Komunikace → Report statistik.", selector: sel("statistics-view"), icon: "statistics" },
+      { page: "statistics", title: "Hotovo", description: "Čísla teď znáte za libovolné období. Aby chodila sama, zapněte měsíční nebo týdenní report do e-mailu v Nastavení → Doplňkové služby → Report statistik.", selector: sel("statistics-view"), icon: "statistics" },
     ],
   },
   {
@@ -347,7 +347,7 @@ export const PRUVODCI: Pruvodce[] = [
       { page: "sms", title: "Klikněte na Odeslat", description: "Zpráva odejde z čísla servisu a hned se objeví v chatu i v detailu zakázky.", selector: sel("sms-odeslat"), klik: ["sms-prvni"], icon: "orders" },
       { page: "sms", title: "Otevřete zakázku", description: "Konverzace navázaná na zakázku má nahoře odkaz Zakázka … – otevře její detail, kde je stejný chat.", selector: sel("sms-zakazka"), klik: ["sms-prvni"], icon: "orders" },
       { page: "sms", title: "Archivujte vyřízené", description: "Klikněte na Archivovat a chat zmizí ze seznamu; zprávy zůstanou u zakázky. Zaškrtnutím Zobrazit archivované ho najdete a tlačítkem Vyjmout vrátíte.", selector: sel("sms-archivovat"), icon: "orders" },
-      { page: "sms", title: "Hotovo", description: "Když zákazník odpoví, naskočí číslo u SMS v navigaci. Šablony a automatické zprávy při změně stavu nastavíte v Nastavení → Komunikace (SMS a Automatizace).", selector: sel("sidebar-nav-sms"), icon: "orders" },
+      { page: "sms", title: "Hotovo", description: "Když zákazník odpoví, naskočí číslo u SMS v navigaci. Šablony a automatické zprávy při změně stavu nastavíte v Nastavení → Komunikace se zákazníkem (SMS a Automatizace).", selector: sel("sidebar-nav-sms"), icon: "orders" },
     ],
   },
   {
@@ -691,7 +691,7 @@ export const PRUVODCI: Pruvodce[] = [
     dostupny: (k) => !!(k.moduly.api_catalog || k.moduly.api_inventory),
     kroky: [
       { ...ns("people", "service_api"), title: "K čemu to je", description: "Váš web nebo e-shop si načte ceník a sklad přímo z jobi, takže změna ceny se na webu projeví sama. Zápis (pokladna, e-shop) jde přes token.", selector: sel("settings-sub-service_api"), icon: "settings" },
-      { ...ns("people", "service_api"), title: "Zkontrolujte stav", description: "Zelené štítky ukazují, co je zapnuté. Bez adresy servisu se ven nedostane nic – vyplníte ji v Nastavení → Firma → Fakturace a DPH.", selector: sel("api-stav"), icon: "settings" },
+      { ...ns("people", "service_api"), title: "Zkontrolujte stav", description: "Zelené štítky ukazují, co je zapnuté. Bez adresy servisu se ven nedostane nic – vyplníte ji v Nastavení → Ceny → Fakturace a DPH.", selector: sel("api-stav"), icon: "settings" },
       { ...ns("people", "service_api"), title: "Zkopírujte adresu ceníku", description: "Kopírovat adresu ji dá do schránky pro webaře, Vyzkoušet ukáže odpověď. Co se posílá ven, přepnete štítkem API u značek, modelů a oprav v Zařízení.", selector: sel("api-cenik"), icon: "settings" },
       { ...ns("people", "service_api"), title: "Pošlete webaři dokumentaci", description: "Otevřít dokumentaci ukáže popis každé adresy; Kopírovat odkaz ho dá do schránky.", selector: sel("api-dokumentace"), icon: "settings" },
       { ...ns("people", "service_api"), title: "Nastavte upozornění na změnu", description: "Vložte deploy hook webu a klikněte na Uložit – po úpravě ceníku nebo skladu na něj pošleme POST. Poslat zkušební ověří, že adresa funguje.", selector: sel("api-webhook"), icon: "settings" },

@@ -400,7 +400,7 @@ export function NovaZakazkaZarizeni({
                               <div
                                 data-testid={`navrh-terminu-${idx}`}
                                 style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "4px 8px", marginTop: 4, fontSize: 12, color: "var(--muted)" }}
-                                title="Medián doby od přijetí do dokončení u podobných zakázek vašeho servisu za posledních 6 měsíců, bez extrémů. Vypnete v Nastavení → Zakázky → Návrh termínu."
+                                title="Medián doby od přijetí do dokončení u podobných zakázek vašeho servisu za posledních 6 měsíců, bez extrémů. Vypnete v Nastavení → Průběh zakázky → Návrh termínu."
                               >
                                 <span>{textNavrhu(navrh)}</span>
                                 <button

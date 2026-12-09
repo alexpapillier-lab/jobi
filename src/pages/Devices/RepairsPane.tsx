@@ -578,7 +578,7 @@ export function RepairForm({
           <Input type="number" inputMode="decimal" placeholder="0" value={draft.costs} onChange={(e) => onChange((d) => ({ ...d, costs: e.target.value }))} style={inputStyle} />
         </div>
         <div>
-          {/* Prázdné = výchozí záruka servisu (Nastavení → Zakázky → Reklamace). */}
+          {/* Prázdné = výchozí záruka servisu (Nastavení → Průběh zakázky → Reklamace a záruka). */}
           <Label>Záruka (měsíců)</Label>
           <Input type="number" inputMode="numeric" min={0} max={120} placeholder="výchozí" title="Prázdné = výchozí záruka servisu, 0 = bez záruky" value={draft.warranty} onChange={(e) => onChange((d) => ({ ...d, warranty: e.target.value }))} style={inputStyle} />
         </div>

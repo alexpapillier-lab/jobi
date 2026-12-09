@@ -1,7 +1,7 @@
 /**
  * Karta „Příští servis“ v detailu zakázky (E5).
  *
- * Ukazuje se jen se zapnutými připomínkami (Nastavení → Zakázky →
+ * Ukazuje se jen se zapnutými připomínkami (Nastavení → Komunikace se zákazníkem →
  * Připomínky servisu) a ne u ukázkové zakázky. Datum jde zadat intervalem
  * nebo přesně, text a kanál podle výchozího nastavení.
  *

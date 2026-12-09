@@ -160,7 +160,7 @@ export function mailPozvanky(p: PozvankaDoMailu): { predmet: string; text: strin
     "",
     `${tlacitko}: ${odkaz}`,
     "",
-    "V aplikaci pro počítač můžete místo odkazu zadat kód z pozvánky v Nastavení → Můj profil:",
+    "V aplikaci pro počítač můžete místo odkazu zadat kód z pozvánky v Nastavení → Moje aplikace → Můj účet:",
     p.kod,
     "",
     `Pozvánka platí do ${platiDo} a jen pro tuto e-mailovou adresu. Pokud pozvánku nečekáte, e-mail ignorujte – nic se nestane.`,
@@ -174,7 +174,7 @@ export function mailPozvanky(p: PozvankaDoMailu): { predmet: string; text: strin
       udaje,
       tlacitko: { text: tlacitko, url: odkaz },
       kod: {
-        predKodem: "V aplikaci pro počítač můžete místo odkazu zadat kód v <strong style=\"color:#101820\">Nastavení → Můj profil</strong>:",
+        predKodem: "V aplikaci pro počítač můžete místo odkazu zadat kód v <strong style=\"color:#101820\">Nastavení → Moje aplikace → Můj účet</strong>:",
         popisek: "Kód z pozvánky",
         hodnota: p.kod,
       },

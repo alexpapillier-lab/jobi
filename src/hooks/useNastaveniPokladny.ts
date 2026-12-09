@@ -5,7 +5,7 @@ import { normalizujNastaveniPokladny, type NastaveniPokladny } from "../lib/pokl
 /**
  * Modul Pokladna (service_settings.config.pokladna) a jeho volby.
  *
- * Výchozí vypnuto – zapíná správce v Nastavení → Firma → Pokladna. Zapnutý
+ * Výchozí vypnuto – zapíná správce v Nastavení → Doplňkové služby → Pokladna. Zapnutý
  * modul přidá stránku Pokladna; na Dnes pak hlásí nezaplacené vydané
  * zakázky a chybějící uzávěrku.
  */

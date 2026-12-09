@@ -209,7 +209,7 @@ export function TicketTermin({ stav }: { stav?: StavTerminu | null }) {
 }
 
 /**
- * Zakázka leží v hlídaném stavu moc dlouho (Nastavení → Zakázky → Dlouho
+ * Zakázka leží v hlídaném stavu moc dlouho (Nastavení → Průběh zakázky → Dlouho
  * ve stavu): „V tomto stavu 5 dní“. Plný výrazný štítek, aby byl vidět
  * na první pohled i bez rozkliknutí.
  */

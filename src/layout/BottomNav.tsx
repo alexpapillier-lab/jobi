@@ -329,7 +329,7 @@ export function BottomNav({
                   onClick={() => {
                     setServicesOpen(false);
                     setMoreOpen(false);
-                    // Formulář je v Nastavení → Můj profil, ať není stejná věc
+                    // Formulář je v Nastavení → Moje aplikace → Můj účet, ať není stejná věc
                     // ve dvou různých dialozích.
                     window.dispatchEvent(
                       new CustomEvent("jobsheet:navigate", { detail: { page: "settings", subsection: "profile_me" } }),

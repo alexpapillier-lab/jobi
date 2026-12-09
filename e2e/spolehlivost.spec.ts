@@ -61,7 +61,7 @@ test("náhradní zařízení z nastavení je vidět v zakázce bez restartu apli
   test.setTimeout(120_000);
   await prihlasSe(page);
 
-  // Nastavení → Zakázky → Náhradní zařízení
+  // Nastavení → Doplňkové služby → Náhradní zařízení
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "settings" } })));
   const hledani = page.getByPlaceholder("Hledat v nastavení…");
   await expect(hledani).toBeVisible({ timeout: 20_000 });

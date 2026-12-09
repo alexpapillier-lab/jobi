@@ -8,7 +8,7 @@ import { VYCHOZI_NASTAVENI_REZERVACI, nastaveniRezervaciZConfigu, type Nastaveni
 import { zkopirovat } from "../../lib/schranka";
 
 /**
- * Nastavení → Zakázky → Online rezervace.
+ * Nastavení → Komunikace se zákazníkem → Online rezervace.
  *
  * Formulář na web servisu je součástí každého tarifu – přivádí zákazníky
  * a nestojí nic. Výběr opravy z ceníku s předběžnou cenou potřebuje modul
@@ -106,7 +106,7 @@ export function RezervaceSettingsSection({ activeServiceId }: { activeServiceId:
     );
   }
 
-  const input: React.CSSProperties = { padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--panel)", color: "var(--text)", fontSize: 13, fontFamily: "inherit" };
+  const input: React.CSSProperties = { width: "auto" };
   const popis: React.CSSProperties = { fontSize: 13, color: "var(--muted)", lineHeight: 1.6, margin: "0 0 10px" };
   const kod = `<div id="jobi-rezervace"></div>\n<script src="${SKRIPT}?service=${slugUlozeny || "vase-adresa"}"></script>`;
 
@@ -129,7 +129,7 @@ export function RezervaceSettingsSection({ activeServiceId }: { activeServiceId:
           <label data-tour="settings-rezervace-adresa" style={{ display: "grid", gap: 4, fontSize: 13 }}>
             <span style={{ color: "var(--muted)" }}>Adresa servisu ve formuláři (stejná jako u veřejného API)</span>
             <span style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <input type="text" value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="nazev-servisu" style={{ ...input, minWidth: 220 }} />
+              <input className="ui-input ui-input--sm" type="text" value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="nazev-servisu" style={{ ...input, minWidth: 220 }} />
               <Button size="sm" variant="soft" onClick={() => void ulozSlug()} disabled={slug.trim().toLowerCase() === slugUlozeny}>Uložit adresu</Button>
             </span>
           </label>
@@ -158,14 +158,14 @@ export function RezervaceSettingsSection({ activeServiceId }: { activeServiceId:
             <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
               {/* Ukládá se až po opuštění pole: při psaní času odchází několik
                   zápisů za sebou a vyhrát může starší mezistav (např. „0:30“). */}
-              Od <input type="time" value={nastaveni.od} onChange={(e) => setNastaveni({ ...nastaveni, od: e.target.value || nastaveni.od })} onBlur={() => void uloz(nastaveni)} style={input} />
+              Od <input className="ui-input ui-input--sm" type="time" value={nastaveni.od} onChange={(e) => setNastaveni({ ...nastaveni, od: e.target.value || nastaveni.od })} onBlur={() => void uloz(nastaveni)} style={input} />
             </label>
             <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
-              Do <input type="time" value={nastaveni.do} onChange={(e) => setNastaveni({ ...nastaveni, do: e.target.value || nastaveni.do })} onBlur={() => void uloz(nastaveni)} style={input} />
+              Do <input className="ui-input ui-input--sm" type="time" value={nastaveni.do} onChange={(e) => setNastaveni({ ...nastaveni, do: e.target.value || nastaveni.do })} onBlur={() => void uloz(nastaveni)} style={input} />
             </label>
             <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
               Krok
-              <select value={nastaveni.krokMin} onChange={(e) => void uloz({ ...nastaveni, krokMin: Number(e.target.value) })} style={input}>
+              <select className="ui-input ui-input--sm" value={nastaveni.krokMin} onChange={(e) => void uloz({ ...nastaveni, krokMin: Number(e.target.value) })} style={input}>
                 {[15, 30, 60].map((k) => <option key={k} value={k}>{k} min</option>)}
               </select>
             </label>
@@ -173,7 +173,7 @@ export function RezervaceSettingsSection({ activeServiceId }: { activeServiceId:
 
           <label style={{ display: "grid", gap: 4, fontSize: 13 }}>
             <span style={{ color: "var(--muted)" }}>Text nad formulářem (nepovinné)</span>
-            <input
+            <input className="ui-input ui-input--sm"
               type="text"
               defaultValue={nastaveni.uvod}
               onBlur={(e) => { if (e.target.value !== nastaveni.uvod) void uloz({ ...nastaveni, uvod: e.target.value.slice(0, 400) }); }}

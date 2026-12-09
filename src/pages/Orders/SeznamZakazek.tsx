@@ -49,7 +49,7 @@ type Props = {
   activeStatusKey: string | null;
   setActiveStatusKey: React.Dispatch<React.SetStateAction<string | null>>;
   statusFilterOptions: { options: StatusFilterOption[]; total: number };
-  /** Rychlý filtr „Dlouho ve stavu (N)“; null = hlídání vypnuté (Nastavení → Zakázky → Dlouho ve stavu). */
+  /** Rychlý filtr „Dlouho ve stavu (N)“; null = hlídání vypnuté (Nastavení → Průběh zakázky → Dlouho ve stavu). */
   filtrDlouho?: { zapnuto: boolean; pocet: number; prepni: (v: boolean) => void } | null;
   claimsSubGroup: ClaimsSubGroup;
   setClaimsSubGroup: React.Dispatch<React.SetStateAction<ClaimsSubGroup>>;

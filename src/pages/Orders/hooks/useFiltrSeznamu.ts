@@ -56,7 +56,7 @@ type Vstup = {
   hasBranches: boolean;
   nastaveniZasilek: NastaveniZasilek;
   pridelovaniTechnika: boolean;
-  /** Nastavení → Zakázky → Dlouho ve stavu (filtr „Dlouho ve stavu (N)“). */
+  /** Nastavení → Průběh zakázky → Dlouho ve stavu (filtr „Dlouho ve stavu (N)“). */
   nastaveniDniVeStavu?: NastaveniDniVeStavu;
   /**
    * Serverové stránkování (serverovySeznam.ts). Bez něj / „vypnuto“ se vše
@@ -122,7 +122,7 @@ export function useFiltrSeznamu({
   const [claimsSubGroup, setClaimsSubGroup] = useState<ClaimsSubGroup>("all");
   /**
    * Rychlý filtr „Dlouho ve stavu (N)“: jen zakázky, které překročily limit
-   * svého stavu (Nastavení → Zakázky → Dlouho ve stavu). Platí uvnitř
+   * svého stavu (Nastavení → Průběh zakázky → Dlouho ve stavu). Platí uvnitř
    * zvolené záložky a stavu; reklamace s ním nejsou (nemají čas změny stavu).
    * S vypnutým hlídáním se nepoužije.
    */

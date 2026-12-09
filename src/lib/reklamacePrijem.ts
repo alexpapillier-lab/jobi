@@ -264,7 +264,7 @@ export function odpojZdroj(k: KonceptReklamace): KonceptReklamace {
 }
 
 export type MoznostiOvereni = {
-  /** Nastavení → Zakázky → Povinná pole: Telefon zákazníka povinný. */
+  /** Nastavení → Průběh zakázky → Povinná pole a souhlasy: Telefon zákazníka povinný. */
   telefonPovinny: boolean;
 };
 

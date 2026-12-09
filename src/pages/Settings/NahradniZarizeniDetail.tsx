@@ -51,7 +51,7 @@ function otevriZakazku(ticketId: string) {
 }
 
 /**
- * Detail náhradního zařízení (Nastavení → Zakázky → Náhradní zařízení,
+ * Detail náhradního zařízení (Nastavení → Doplňkové služby → Náhradní zařízení,
  * klik na zařízení): úprava údajů, aktuální stav, historie zápůjček
  * a historie zařízení (přidání, přesuny mezi pobočkami).
  */
@@ -119,7 +119,7 @@ export function NahradniZarizeniDetail({
     </button>
   );
 
-  const input: React.CSSProperties = { padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--panel)", color: "var(--text)", fontSize: 13, fontFamily: "inherit", width: "100%", boxSizing: "border-box" };
+  const input: React.CSSProperties = { width: "100%" };
   const stitek: React.CSSProperties = { display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" };
   const nadpis: React.CSSProperties = { fontWeight: 800, fontSize: 13, margin: "18px 0 8px" };
   const bunka: React.CSSProperties = { padding: "6px 8px", borderBottom: "1px solid var(--border)", textAlign: "left", verticalAlign: "top" };
@@ -167,24 +167,24 @@ export function NahradniZarizeniDetail({
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: 8 }}>
             <label style={stitek}>
               Zařízení
-              <input type="text" defaultValue={zarizeni.nazev} aria-label="Zařízení" disabled={!upravy} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== zarizeni.nazev) onUlozit({ nazev: v }); }} style={input} />
+              <input className="ui-input ui-input--sm" type="text" defaultValue={zarizeni.nazev} aria-label="Zařízení" disabled={!upravy} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== zarizeni.nazev) onUlozit({ nazev: v }); }} style={input} />
             </label>
             <label style={stitek}>
               Sériové číslo / IMEI
-              <input type="text" defaultValue={zarizeni.seriove ?? ""} aria-label="Sériové číslo" disabled={!upravy} onBlur={(e) => { const v = e.target.value.trim() || undefined; if (v !== zarizeni.seriove) onUlozit({ seriove: v }); }} style={input} />
+              <input className="ui-input ui-input--sm" type="text" defaultValue={zarizeni.seriove ?? ""} aria-label="Sériové číslo" disabled={!upravy} onBlur={(e) => { const v = e.target.value.trim() || undefined; if (v !== zarizeni.seriove) onUlozit({ seriove: v }); }} style={input} />
             </label>
             <label style={stitek}>
               Příslušenství
-              <input type="text" defaultValue={zarizeni.prislusenstvi ?? ""} aria-label="Příslušenství" disabled={!upravy} onBlur={(e) => { const v = e.target.value.trim() || undefined; if (v !== zarizeni.prislusenstvi) onUlozit({ prislusenstvi: v }); }} style={input} />
+              <input className="ui-input ui-input--sm" type="text" defaultValue={zarizeni.prislusenstvi ?? ""} aria-label="Příslušenství" disabled={!upravy} onBlur={(e) => { const v = e.target.value.trim() || undefined; if (v !== zarizeni.prislusenstvi) onUlozit({ prislusenstvi: v }); }} style={input} />
             </label>
             <label style={stitek}>
               Kauce Kč
-              <input type="number" min={0} step={100} defaultValue={zarizeni.kauce ?? ""} aria-label="Kauce" disabled={!upravy} onBlur={(e) => { const n = Number(e.target.value); const v = n > 0 ? n : undefined; if (v !== zarizeni.kauce) onUlozit({ kauce: v }); }} style={input} />
+              <input className="ui-input ui-input--sm" type="number" min={0} step={100} defaultValue={zarizeni.kauce ?? ""} aria-label="Kauce" disabled={!upravy} onBlur={(e) => { const n = Number(e.target.value); const v = n > 0 ? n : undefined; if (v !== zarizeni.kauce) onUlozit({ kauce: v }); }} style={input} />
             </label>
             {pobocky && (
               <label style={stitek}>
                 Pobočka
-                <select value={zarizeni.branchId ?? ""} aria-label={`Pobočka – ${zarizeni.nazev}`} disabled={!upravy} onChange={(e) => { const id = e.target.value || undefined; if (id !== zarizeni.branchId) onPresun(id); }} style={input}>
+                <select className="ui-input ui-input--sm" value={zarizeni.branchId ?? ""} aria-label={`Pobočka – ${zarizeni.nazev}`} disabled={!upravy} onChange={(e) => { const id = e.target.value || undefined; if (id !== zarizeni.branchId) onPresun(id); }} style={input}>
                   <option value="">Společné</option>
                   {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
                 </select>

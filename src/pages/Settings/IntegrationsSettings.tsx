@@ -19,7 +19,7 @@ import {
 const PROVIDERS: IntegrationProvider[] = ["idoklad", "fakturoid"];
 
 /**
- * Nastavení → Firma → Fakturace a DPH → Propojení s fakturační aplikací.
+ * Nastavení → Ceny → Fakturace a DPH → Propojení s fakturační aplikací.
  *
  * Vystavenou fakturu pošle jedním klikem do iDokladu nebo Fakturoidu i s
  * odběratelem a položkami. Přihlašovací údaje leží v `service_integrations`,

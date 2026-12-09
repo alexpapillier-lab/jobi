@@ -8,7 +8,7 @@ import { prihlasSe } from "./pomocnici";
  * se ukládalo, ale při dalším načtení ho přepsala starší kopie. Zákazník to
  * hlásil dvakrát a poznat to jde jedině tím, že se aplikace znovu načte.
  */
-/** Nastavení → Aplikace → Rozhraní. Přes hledání, protože v levém sloupci
+/** Nastavení → Moje aplikace → Rozhraní. Přes hledání, protože v levém sloupci
  *  je položka podle výšky okna pod přehybem a klik na ni nemusí projít. */
 async function otevriRozhrani(page: import("@playwright/test").Page) {
   // Do nastavení se skáče událostí aplikace, ne klikem do postranní lišty:
@@ -161,4 +161,41 @@ test("na poslední položku v Nastavení jde doscrollovat i v nízkém okně", a
     document.documentElement.style.removeProperty("zoom");
     document.documentElement.style.setProperty("--ui-scale", "1");
   });
+});
+
+test("po doscrollování obsahu na konec se menu Nastavení neposouvá", async ({ page }) => {
+  /*
+   * Hlášení majitele: když stránku nastavení sjede kolečkem úplně dolů, začne
+   * se posouvat i levé menu. Mřížka s menu končila nad spodkem okna (pod ní je
+   * rezerva stránky), prohlížeč přilepený sloupec vytlačil nahoru a výška
+   * měřená od jeho horní hrany ho ještě zvětšila – menu „ujíždělo“.
+   */
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await prihlasSe(page);
+  // Statusy zakázek jsou dlouhá stránka, obsah je vyšší než okno.
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "settings", subsection: "orders_statuses" } })));
+  const nav = page.locator('nav[data-tour="settings-categories"]');
+  await expect(nav).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(1000);
+
+  const zmer = () => nav.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const mrizka = el.parentElement!.getBoundingClientRect();
+    return { top: Math.round(r.top), bottom: Math.round(r.bottom), mrizkaBottom: Math.round(mrizka.bottom) };
+  });
+
+  // Kolečko nad obsahem (vpravo od menu), dokud se obsah hýbe.
+  const box = await nav.boundingBox();
+  await page.mouse.move(box!.x + box!.width + 400, 400);
+  for (let i = 0; i < 30; i++) await page.mouse.wheel(0, 400);
+  await page.waitForTimeout(500);
+  const naKonci = await zmer();
+
+  for (let i = 0; i < 10; i++) await page.mouse.wheel(0, 400);
+  await page.waitForTimeout(500);
+  const poDalsimPosunu = await zmer();
+
+  expect(poDalsimPosunu.top, "menu se po dojetí obsahu na konec dál posouvá").toBe(naKonci.top);
+  expect(naKonci.top, "menu je vytlačené nad horní hranu").toBeGreaterThanOrEqual(0);
+  expect(naKonci.bottom, "menu přesahuje konec mřížky, prohlížeč ho vytlačí").toBeLessThanOrEqual(naKonci.mrizkaBottom + 1);
 });
