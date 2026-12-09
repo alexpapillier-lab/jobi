@@ -73,7 +73,7 @@ export async function clenJePozastaveny(svc: Rpc, serviceId: string, userId: str
  * uživatelské edge funkce jen s relací `aal2` – tedy po zadání kódu.
  * Relace jen po hesle (`aal1`) projde přihlášením, ale k datům ne.
  * Stejné pravidlo v databázi: public._mfa_splneno() (migrace
- * 20261231130000_mfa_na_serveru.sql).
+ * 20261231230000_mfa_na_serveru.sql).
  *
  * `getUser()` vrací uživatele i s jeho faktory a zároveň ověří podpis
  * tokenu, takže `aal` se z už ověřeného tokenu jen přečte.

@@ -110,7 +110,7 @@ test("dvoufázové ověření: zapnutí v profilu, kód při přihlášení, vyp
   await expect(sekce.getByText(/Zapnuto \(1 zařízení\)/)).toBeVisible({ timeout: 20_000 });
 
   // 2b) Server: s faktorem a relací jen po hesle (aal1) se k datům nedostane
-  //     ani přímo přes API (migrace 20261231130000_mfa_na_serveru.sql,
+  //     ani přímo přes API (migrace 20261231230000_mfa_na_serveru.sql,
   //     edge funkce přes _shared/pristup.ts).
   const jenHeslo = createClient(SUPABASE_URL, ANON, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: prihlaseni, error: chybaPrihlaseni } = await jenHeslo.auth.signInWithPassword({ email, password: heslo });

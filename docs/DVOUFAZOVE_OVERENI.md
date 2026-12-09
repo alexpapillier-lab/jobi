@@ -47,7 +47,7 @@ Lokální Supabase (E2E) má TOTP zapnuté v `supabase/config.toml`.
 3. Obnova hesla (`Zapomněl jsem heslo`) dvoufázové ověření **nevypíná**. Po novém heslu
    aplikace dál chce kód.
 
-## Vynucení na serveru (krok 1, migrace 20261231130000_mfa_na_serveru.sql)
+## Vynucení na serveru (krok 1, migrace 20261231230000_mfa_na_serveru.sql)
 
 Zapnutí MFA je dobrovolné. Kdo má ověřený faktor, musí ho použít i na serveru:
 s relací `aal1` (jen heslo) nic nepřečte ani nezapíše, s `aal2` (po kódu) ano.

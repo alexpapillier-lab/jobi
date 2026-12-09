@@ -1,4 +1,4 @@
--- Testy dvoufázového ověření na serveru (migrace 20261231130000_mfa_na_serveru.sql).
+-- Testy dvoufázového ověření na serveru (migrace 20261231230000_mfa_na_serveru.sql).
 --
 -- Uživatel s ověřeným faktorem a relací aal1 (jen heslo) nic nepřečte ani
 -- nezapíše, s aal2 ano. Uživatel bez faktoru (a s faktorem neověřeným) beze
