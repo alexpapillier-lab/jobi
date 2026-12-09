@@ -41,6 +41,8 @@ type Props = {
   isNarrow: boolean;
   onOpen: (item: CalendarItem) => void;
   onReschedule: (item: CalendarItem, iso: string | null) => void;
+  /** Rezervace z webu: přesun a další akce jdou přes dialog rezervace (s oznámením zákazníkovi). */
+  onAkceRezervace?: (item: CalendarItem, akce: "presunout") => void;
 };
 
 function buildGroups(items: CalendarItem[], now: Date): AgendaGroup[] {
@@ -111,7 +113,7 @@ function timeCell(group: GroupKey, item: CalendarItem, now: Date): { primary: st
   }
 }
 
-export function Agenda({ items, now, isNarrow, onOpen, onReschedule }: Props) {
+export function Agenda({ items, now, isNarrow, onOpen, onReschedule, onAkceRezervace }: Props) {
   const groups = useMemo(() => buildGroups(items, now), [items, now]);
   const [expandedNone, setExpandedNone] = useState(false);
   const [reschedule, setReschedule] = useState<{ item: CalendarItem; anchor: HTMLElement } | null>(null);
@@ -139,7 +141,7 @@ export function Agenda({ items, now, isNarrow, onOpen, onReschedule }: Props) {
   // termínu“ – bez nápovědy by stránka vypadala rozbitě.
   const hasDated = groups.some((g) => !g.collapsible);
   // První viditelná zakázka – na její „Změnit termín“ ukazuje průvodce Kalendáře.
-  const prvniViditelna = groups.find((g) => !(g.collapsible && !expandedNone))?.items[0] ?? null;
+  const prvniViditelna = groups.find((g) => !(g.collapsible && !expandedNone))?.items.find((i) => !i.isBooking) ?? null;
 
   const gridColumns = isNarrow
     ? "64px minmax(0, 1fr) auto"
@@ -261,20 +263,26 @@ export function Agenda({ items, now, isNarrow, onOpen, onReschedule }: Props) {
                     size="sm"
                     variant={isRescheduling ? "primary" : "soft"}
                     iconOnly={isNarrow}
-                    aria-label={`Změnit termín ${item.code}`}
-                    title="Změnit termín"
+                    aria-label={item.isBooking ? `Přesunout rezervaci ${item.customerName}` : `Změnit termín ${item.code}`}
+                    title={item.isBooking ? "Přesunout rezervaci" : "Změnit termín"}
                     icon={<ClockIcon size={14} />}
                     onClick={(e) => {
                       e.stopPropagation();
-                      setReschedule({ item, anchor: e.currentTarget });
+                      if (item.isBooking) onAkceRezervace?.(item, "presunout");
+                      else setReschedule({ item, anchor: e.currentTarget });
                     }}
                     style={{ flexShrink: 0, whiteSpace: "nowrap" }}
                   >
-                    Změnit termín
+                    {item.isBooking ? "Přesunout" : "Změnit termín"}
                   </Button>
                 );
 
-                const statusBadge = item.statusBg ? (
+                const statusBadge = item.isBooking ? (
+                  <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                    <Pill color="var(--info-strong, #075985)">{item.statusLabel}</Pill>
+                    {(item.kolize ?? 0) > 0 && <Pill color="var(--warning-text)">Kolize</Pill>}
+                  </span>
+                ) : item.statusBg ? (
                   <StatusBadge label={item.statusLabel} bg={item.statusBg} isFinal={item.isFinal} size="md" />
                 ) : (
                   <Pill>{item.statusLabel}</Pill>
@@ -284,6 +292,7 @@ export function Agenda({ items, now, isNarrow, onOpen, onReschedule }: Props) {
                   <div
                     key={`${item.type}-${item.id}`}
                     data-agenda-row
+                    data-rezervace-polozka={item.isBooking ? item.id : undefined}
                     role="button"
                     tabIndex={0}
                     onClick={openItem}
@@ -297,7 +306,8 @@ export function Agenda({ items, now, isNarrow, onOpen, onReschedule }: Props) {
                       borderBottom: "1px solid var(--border)",
                       cursor: "pointer",
                       minHeight: 44,
-                      background: "transparent",
+                      background: item.isBooking ? "var(--info-soft)" : "transparent",
+                      boxShadow: item.isBooking ? "inset 3px 0 0 var(--info)" : undefined,
                     }}
                   >
                     {/* Čas */}

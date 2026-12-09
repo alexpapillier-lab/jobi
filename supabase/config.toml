@@ -564,3 +564,18 @@ verify_jwt = false
 
 [functions.team-invite-list]
 verify_jwt = false
+
+# Oznámení zákazníkovi o potvrzení / přesunu / zrušení rezervace. Přihlášení
+# a členství si funkce ověřuje sama (jako sms-send, invoice-send-email).
+[functions.rezervace-oznameni]
+verify_jwt = false
+
+# Změna / zrušení rezervace zákazníkem přes odkaz z e-mailu (appjobi.com/rezervace).
+# Oprávnění = token v adrese, jako u email-odhlaseni.
+[functions.rezervace-zakaznik]
+verify_jwt = false
+
+# Připomínka rezervace den předem – volá jen pg_cron se sdíleným tajemstvím
+# z Vaultu (rezervace_pripominka_tick), jako zasilka-dpd nebo platby-pripominka.
+[functions.rezervace-pripominka]
+verify_jwt = false

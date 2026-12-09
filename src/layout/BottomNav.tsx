@@ -58,6 +58,8 @@ export type BottomNavProps = {
   provizeEnabled?: boolean;
   odmenyEnabled?: boolean;
   zasilkyBadge?: number;
+  /** Nové rezervace z webu – odznak u Kalendáře. */
+  rezervaceBadge?: number;
   onHelp?: () => void;
   helpBadge?: number;
   services?: Array<{ service_id: string; service_name: string; role: string }>;
@@ -81,6 +83,7 @@ export function BottomNav({
   provizeEnabled = false,
   odmenyEnabled = false,
   zasilkyBadge = 0,
+  rezervaceBadge = 0,
   onHelp,
   helpBadge = 0,
   services = [],
@@ -119,6 +122,9 @@ export function BottomNav({
   ];
 
   const moreActive = secondary.some((t) => t.key === active);
+  /** Odznak záložky: nepřečtené SMS, zásilky na cestě, nové rezervace (u Kalendáře). */
+  const odznak = (klic: Tab["key"]): number =>
+    klic === "sms" ? (smsEnabled ? smsUnreadCount : 0) : klic === "zasilky" ? (zasilkyEnabled ? zasilkyBadge : 0) : klic === "calendar" ? rezervaceBadge : 0;
 
   const activeService = services.find((s) => s.service_id === activeServiceId);
   const serviceName = activeService?.service_name || "Servis";
@@ -246,7 +252,7 @@ export function BottomNav({
                 tabButton(t, active === t.key, () => {
                   onNavigate(t.key);
                   setMoreOpen(false);
-                }, t.key === "sms" ? smsUnreadCount : t.key === "zasilky" ? zasilkyBadge : 0)
+                }, odznak(t.key))
               )}
             </div>
 
@@ -432,12 +438,12 @@ export function BottomNav({
           zIndex: 1002,
         }}
       >
-        {primary.map((t) => tabButton(t, active === t.key, () => onNavigate(t.key)))}
+        {primary.map((t) => tabButton(t, active === t.key, () => onNavigate(t.key), odznak(t.key)))}
         {tabButton(
           { key: "settings", label: "Více", icon: icon("M4 12h.01M12 12h.01M20 12h.01") },
           moreActive || moreOpen,
           () => setMoreOpen((v) => !v),
-          !moreOpen ? (smsEnabled ? smsUnreadCount : 0) + (zasilkyEnabled ? zasilkyBadge : 0) : 0
+          !moreOpen ? secondary.reduce((soucet, t) => soucet + odznak(t.key), 0) : 0
         )}
       </nav>
     </>

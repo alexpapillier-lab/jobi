@@ -22,7 +22,7 @@
     errorTitle: $('errorTitle'), errorText: $('errorText'), retryBtn: $('retryBtn'),
     offlineBanner: $('offlineBanner'),
     cardStatus: $('cardStatus'), cardQuote: $('cardQuote'), cardPrice: $('cardPrice'),
-    cardPhotos: $('cardPhotos'), cardSign: $('cardSign'),
+    cardPhotos: $('cardPhotos'), cardSign: $('cardSign'), cardContact: $('cardContact'),
     ftrText: $('ftrText'),
     lightbox: $('lightbox'), lbImg: $('lbImg'), lbClose: $('lbClose'), lbPrev: $('lbPrev'), lbNext: $('lbNext'), lbCounter: $('lbCounter'),
     toast: $('toast'),
@@ -84,7 +84,10 @@
     mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 7L2 7"/></svg>',
     pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>',
     globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/></svg>',
-    clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    device: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>',
+    wrench: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0 5 5L22 9a6 6 0 0 1-7.6 7.6l-6.6 6.6a2.1 2.1 0 0 1-3-3l6.6-6.6A6 6 0 0 1 19 6l-2.3 2.3a4 4 0 0 1-2-2z"/></svg>',
+    qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>',
   };
   function icon(name) { return h('span', { class: 'ico', html: ICON[name] || '' }); }
 
@@ -217,79 +220,174 @@
 
   /* ===================== Hlavička a patička ===================== */
 
+  /** Telefon, na který jde opravdu zavolat (aspoň 9 číslic). Jinak tlačítko „Zavolat“ nemá smysl. */
+  function platnyTelefon(phone) {
+    return str(phone).replace(/\D/g, '').length >= 9;
+  }
+  function adresa(service) {
+    return [service.addressStreet, [service.addressZip, service.addressCity].map(str).filter(Boolean).join(' ')].map(str).filter(Boolean).join(', ');
+  }
+
   function renderHeader(service) {
-    // Pobočka zakázky (když servis má víc míst) se ukáže za názvem servisu.
+    clear(el.svcName);
+    el.svcName.appendChild(document.createTextNode(service.name || 'Servis'));
+    // Pobočka zakázky (když servis má víc míst) pod názvem servisu.
+    if (service.branch) el.svcName.appendChild(h('span', { class: 'hdr-branch', text: service.branch }));
     const fullName = service.name ? (service.branch ? service.name + ' · ' + service.branch : service.name) : 'Servis';
-    el.svcName.textContent = fullName;
     el.topbarName.textContent = fullName;
     document.title = (service.name ? service.name + ' – ' : '') + 'Stav zakázky';
 
+    // Rychlé akce: zavolat, napsat, najít cestu. Celý kontakt je v kartě dole.
     clear(el.svcContacts);
-    if (service.openingHours) {
-      el.svcContacts.appendChild(h('span', { class: 'contact' }, [icon('clock'), h('span', { text: service.openingHours })]));
-    }
-    if (service.phone) {
-      el.svcContacts.appendChild(h('a', { class: 'contact', href: telHref(service.phone) }, [icon('phone'), h('span', { text: service.phone })]));
+    const tel = platnyTelefon(service.phone);
+    if (tel) {
+      el.svcContacts.appendChild(h('a', { class: 'act', href: telHref(service.phone) }, [icon('phone'), h('span', { text: 'Zavolat' })]));
       el.topbarPhone.href = telHref(service.phone);
       el.topbarPhone.hidden = false;
     } else {
       el.topbarPhone.hidden = true;
     }
     if (service.email) {
-      el.svcContacts.appendChild(h('a', { class: 'contact', href: 'mailto:' + service.email }, [icon('mail'), h('span', { text: service.email })]));
+      el.svcContacts.appendChild(h('a', { class: 'act', href: 'mailto:' + service.email }, [icon('mail'), h('span', { text: 'Napsat' })]));
     }
-    const addr = [service.addressStreet, [service.addressZip, service.addressCity].map(str).filter(Boolean).join(' ')].map(str).filter(Boolean).join(', ');
-    if (addr) {
-      el.svcContacts.appendChild(h('a', { class: 'contact', href: mapsHref(service), target: '_blank', rel: 'noopener' }, [icon('pin'), h('span', { text: addr })]));
+    if (adresa(service)) {
+      el.svcContacts.appendChild(h('a', { class: 'act', href: mapsHref(service), target: '_blank', rel: 'noopener' }, [icon('pin'), h('span', { text: 'Navigovat' })]));
     }
-    const web = webHref(service.website);
-    if (web) {
-      el.svcContacts.appendChild(h('a', { class: 'contact', href: web, target: '_blank', rel: 'noopener' }, [icon('globe'), h('span', { text: str(service.website).replace(/^https?:\/\//i, '') })]));
-    }
-    el.ftrText.textContent = 'Stránku provozuje servis ' + (service.name || '') + '.';
+    el.ftrText.textContent = service.name ? 'Stránku provozuje: ' + service.name : '';
   }
 
-  /* ===================== Karta: stav ===================== */
+  /* ===================== Karta: kontakt ===================== */
 
-  function renderStatus(ticket) {
+  function renderContact(service) {
+    const card = el.cardContact;
+    clear(card);
+    const radky = [];
+    const radek = (ikona, k, v, href, externi) => {
+      const obsah = [icon(ikona), h('div', {}, [h('span', { class: 'contact-k', text: k }), h('span', { class: 'contact-v', text: v })])];
+      radky.push(h('li', {}, href
+        ? h('a', { class: 'contact-row', href, target: externi ? '_blank' : null, rel: externi ? 'noopener' : null }, obsah)
+        : h('div', { class: 'contact-row' }, obsah)));
+    };
+    const addr = adresa(service);
+    if (addr) radek('pin', 'Adresa', addr, mapsHref(service), true);
+    if (service.openingHours) radek('clock', 'Otevírací doba', service.openingHours);
+    if (platnyTelefon(service.phone)) radek('phone', 'Telefon', service.phone, telHref(service.phone));
+    else if (service.phone) radek('phone', 'Telefon', service.phone);
+    if (service.email) radek('mail', 'E-mail', service.email, 'mailto:' + service.email);
+    const web = webHref(service.website);
+    if (web) radek('globe', 'Web', str(service.website).replace(/^https?:\/\//i, ''), web, true);
+    if (!radky.length) { card.hidden = true; return; }
+    card.hidden = false;
+    card.appendChild(h('h2', { class: 'card-title', id: 'contactTitle', text: 'Kontakt na servis' }));
+    card.appendChild(h('ul', { class: 'contact-list' }, radky));
+  }
+
+  /* ===================== Karta: zařízení a stav ===================== */
+
+  /*
+   * Kroky, které servis může zákazníkovi ukázat (Nastavení → Komunikace se
+   * zákazníkem → Zákaznický portál). Server posílá jen klíč kroku a datum
+   * posledního posunu, nikdy interní název stavu. Klíče musí sedět se
+   * supabase/functions/_shared/portalStav.ts (hlídá src/lib/portalStav.test.ts).
+   */
+  const KROKY = {
+    prijato: { kratce: 'Přijato', nadpis: 'Zařízení jsme přijali', popis: 'Brzy se na něj podíváme.' },
+    diagnostika: { kratce: 'Diagnostika', nadpis: 'Zjišťujeme, co mu je', popis: 'Technik hledá příčinu závady.' },
+    oprava: { kratce: 'Oprava', nadpis: 'Zařízení opravujeme', popis: 'Ozveme se, jakmile bude hotové.' },
+    hotovo: { kratce: 'Hotovo', nadpis: 'Hotovo, můžete si ho vyzvednout', popis: 'Zařízení je připravené k vyzvednutí.', ok: true },
+    predano: { kratce: 'Předáno', nadpis: 'Zařízení bylo předáno', popis: 'Děkujeme, že jste využili naše služby.', ok: true },
+    ukonceno: { kratce: 'Ukončeno', nadpis: 'Zakázka je ukončená', popis: 'Bez opravy. Podrobnosti vám řekne servis.', konec: true },
+  };
+  const OSA = ['prijato', 'diagnostika', 'oprava', 'hotovo', 'predano'];
+  /** Zakázka je z pohledu zákazníka hotová – podle uzavřeného stavu, nebo podle kroku, který servis zveřejnil. */
+  function jeHotova(ticket) {
+    const krok = ticket.progress && ticket.progress.step;
+    return !!(ticket.status && ticket.status.isFinal) || krok === 'hotovo' || krok === 'predano' || krok === 'ukonceno';
+  }
+
+  function renderProgress(ticket, service) {
+    const p = ticket.progress;
+    const krok = p && KROKY[p.step];
+    if (!krok) return null;
+    const wrap = h('div', { class: 'progress' });
+    const cekaNaSchvaleni = ticket.quote && ticket.quote.status === 'sent';
+    let popis = krok.popis;
+    if (cekaNaSchvaleni && (p.step === 'prijato' || p.step === 'diagnostika')) popis = 'Čekáme na vaše vyjádření k cenové nabídce níže.';
+    else if (p.step === 'hotovo' && service.openingHours) popis = 'Otevřeno: ' + service.openingHours;
+    const od = p.since ? 'od ' + fmtDateTime(p.since) : '';
+    wrap.appendChild(h('div', { class: 'now' + (krok.ok ? ' ok' : '') + (krok.konec ? ' end' : ''), role: 'status' }, [
+      icon(krok.ok ? 'check' : krok.konec ? 'cross' : 'wrench'),
+      h('div', {}, [
+        h('div', { class: 'now-title', text: krok.nadpis }),
+        h('div', { class: 'now-sub', text: [popis, od].filter(Boolean).join(' · ') }),
+      ]),
+    ]));
+    const i = OSA.indexOf(p.step);
+    if (i >= 0) {
+      const ol = h('ol', { class: 'steps' + (krok.ok ? ' ok' : ''), 'aria-label': 'Průběh opravy' });
+      OSA.forEach((k, j) => {
+        const stav = j < i ? 'done' : j === i ? 'current' : '';
+        ol.appendChild(h('li', {
+          class: 'step ' + stav,
+          'aria-current': j === i ? 'step' : null,
+          text: KROKY[k].kratce,
+        }, j < i ? h('span', { class: 'sr-only', text: ' (hotovo)' }) : null));
+      });
+      wrap.appendChild(ol);
+    }
+    return wrap;
+  }
+
+  function renderStatus(ticket, service) {
     const card = el.cardStatus;
     clear(card);
-    // Interní stav zakázky (Přijato, V opravě, …) zákazníkovi neukazujeme –
-    // je to pracovní členění servisu. Zákazník vidí termín, nabídku a cenu.
+    // Interní stav zakázky (Přijato, V opravě, …) se neukazuje. Zákazník vidí
+    // jen krok, který mu servis výslovně zveřejnil (ticket.progress).
     const status = ticket.status || {};
 
     card.appendChild(h('h2', { class: 'sr-only', id: 'statusTitle', text: 'Zakázka' }));
-    card.appendChild(h('div', { class: 'status-head' }, [
-      h('span', { class: 'code', text: ticket.code ? 'Zakázka ' + ticket.code : 'Zakázka' }),
+    const zarizeni = str(ticket.deviceLabel);
+    const kod = ticket.code ? 'Zakázka ' + ticket.code : 'Zakázka';
+    card.appendChild(h('div', { class: 'dev-head' }, [
+      h('div', {}, zarizeni
+        ? [h('div', { class: 'dev-name', text: zarizeni }), h('span', { class: 'code', text: kod })]
+        : [h('span', { class: 'code code-only', text: kod })]),
+      h('div', { class: 'dev-icon', 'aria-hidden': 'true', html: ICON.device }),
     ]));
 
-    const dl = h('dl', { class: 'dl' });
-    const add = (label, value, pre) => {
+    if (str(ticket.requestedRepair)) {
+      card.appendChild(h('p', { class: 'dev-repair' }, [h('span', { class: 'dev-repair-label', text: 'Požadovaná oprava' }), str(ticket.requestedRepair)]));
+    }
+
+    const facts = h('dl', { class: 'facts' });
+    const fakt = (label, value, siroky) => {
       if (!value) return;
-      dl.appendChild(h('dt', { text: label }));
-      dl.appendChild(h('dd', { class: pre ? 'pre' : null, text: value }));
+      facts.appendChild(h('div', { class: 'fact' + (siroky ? ' fact-wide' : '') }, [h('dt', { text: label }), h('dd', { text: value })]));
     };
-    add('Přijato', fmtDate(ticket.createdAt));
-    if (!status.isFinal) add('Předpokládané dokončení', fmtDateTime(ticket.expectedCompletionAt));
-    // Zásilky mezi pobočkami: jen „je v opravně“, bez názvu pobočky (viz _shared/portalPayload.ts).
-    if (!status.isFinal) add('Kde je zařízení', str(ticket.locationNote));
-    add('Zařízení', str(ticket.deviceLabel));
+    fakt('Přijato', fmtDate(ticket.createdAt));
+    if (!jeHotova(ticket)) fakt('Předpokládané dokončení', fmtDateTime(ticket.expectedCompletionAt));
     // Vlastní pole zařízení, která servis zveřejnil v portálu (citlivá nikdy).
     if (Array.isArray(ticket.deviceFields)) {
-      ticket.deviceFields.forEach((f) => { if (f) add(str(f.label), str(f.value)); });
+      ticket.deviceFields.forEach((f) => { if (f) fakt(str(f.label), str(f.value)); });
     }
-    add('Požadovaná oprava', str(ticket.requestedRepair), true);
-    add('Předání do servisu', methodLabel(ticket.handoffMethod));
-    add('Vrácení zákazníkovi', methodLabel(ticket.handbackMethod));
+    const predani = methodLabel(ticket.handoffMethod);
+    const vraceni = methodLabel(ticket.handbackMethod);
+    if (predani && predani === vraceni) fakt('Předání a vrácení', predani);
+    else { fakt('Předání do servisu', predani); fakt('Vrácení zákazníkovi', vraceni); }
     const hasPrice = (Array.isArray(ticket.performedRepairs) && ticket.performedRepairs.length) || num(ticket.totalPrice) > 0;
     // Odhad ceny je jen orientační číslo z příjmu. Jakmile servis pošle cenovou
     // nabídku, platí ta – dvě různé částky vedle sebe bez vysvětlení zákazníka
     // jen matou a při schvalování je to matení o penězích.
     const quoteStatus = str(ticket.quote && ticket.quote.status);
     const maNabidku = !!quoteStatus && quoteStatus !== 'none';
-    if (!hasPrice && !maNabidku && num(ticket.estimatedPrice) > 0) add('Odhad ceny', fmtMoney(ticket.estimatedPrice));
-    card.appendChild(dl);
+    if (!hasPrice && !maNabidku && num(ticket.estimatedPrice) > 0) fakt('Odhad ceny', fmtMoney(ticket.estimatedPrice));
+    if (facts.childNodes.length) card.appendChild(facts);
 
+    // Zásilky mezi pobočkami: jen „je v opravně“, bez názvu pobočky (viz _shared/portalPayload.ts).
+    if (!status.isFinal && str(ticket.locationNote)) card.appendChild(h('p', { class: 'location-note', text: str(ticket.locationNote) }));
+
+    const prubeh = renderProgress(ticket, service || {});
+    if (prubeh) card.appendChild(prubeh);
   }
 
   /* ===================== Karta: cenová nabídka ===================== */
@@ -300,10 +398,14 @@
     if (!quote.status || quote.status === 'none') { card.hidden = true; clear(card); return; }
     clear(card);
     card.hidden = false;
+    // Čekající nabídka je jediná věc, kterou zákazník musí udělat – karta se zvýrazní.
+    card.classList.toggle('ask', quote.status === 'sent');
 
+    if (quote.status === 'sent') card.appendChild(h('p', { class: 'ask-badge', text: 'Potřebujeme vaše vyjádření' }));
     card.appendChild(h('h2', { class: 'card-title', id: 'quoteTitle', text: 'Cenová nabídka' }));
     // Rozpis, když ho servis poslal. Starší nabídky mají jen částku.
-    var items = Array.isArray(quote.items) ? quote.items : [];
+    // U rozhodnuté nabídky stačí součet a výsledek – položky jsou v kartě ceny.
+    var items = quote.status === 'sent' && Array.isArray(quote.items) ? quote.items : [];
     if (items.length) {
       var ul = h('ul', { class: 'price-list' });
       items.forEach(function (i) {
@@ -311,9 +413,9 @@
       });
       card.appendChild(ul);
     }
-    card.appendChild(h('div', { class: 'quote-amount', text: fmtMoney(quote.amount) }));
-    if (quote.sentAt) card.appendChild(h('p', { class: 'card-note', text: 'Odesláno ' + fmtDateTime(quote.sentAt) }));
-    if (quote.note) card.appendChild(h('p', { class: 'quote-note', text: str(quote.note) }));
+    card.appendChild(h('div', { class: 'quote-total' }, [h('span', { text: 'Celkem' }), h('span', { class: 'quote-amount', text: fmtMoney(quote.amount) })]));
+    if (quote.note && quote.status === 'sent') card.appendChild(h('p', { class: 'quote-note', text: str(quote.note) }));
+    if (quote.sentAt && quote.status === 'sent') card.appendChild(h('p', { class: 'card-note mt', text: 'Odesláno ' + fmtDateTime(quote.sentAt) }));
 
     if (quote.status === 'approved') {
       card.appendChild(h('div', { class: 'result result-ok' }, [
@@ -331,7 +433,7 @@
     }
     if (quote.status !== 'sent') return;
 
-    card.appendChild(h('p', { class: 'card-sub', text: 'Prosíme o vyjádření k cenové nabídce. Bez schválení opravu nezahájíme.' }));
+    card.appendChild(h('p', { class: 'card-sub mt', text: 'Bez vašeho souhlasu opravu nezahájíme. Když nesouhlasíte, ozveme se vám s dalším postupem.' }));
 
     if (state.quoteMode === 'approve') {
       card.appendChild(h('div', { class: 'confirm', role: 'group', 'aria-label': 'Potvrzení schválení' }, [
@@ -395,13 +497,23 @@
 
   function renderPrice(ticket, payment, service) {
     const card = el.cardPrice;
-    const repairs = Array.isArray(ticket.performedRepairs) ? ticket.performedRepairs : [];
-    const total = num(ticket.totalPrice);
+    let repairs = Array.isArray(ticket.performedRepairs) ? ticket.performedRepairs : [];
+    let total = num(ticket.totalPrice);
+    /* Schválená nabídka, kterou servis ještě nepřenesl do provedených oprav:
+       cena je ta schválená. Bez toho karta ukazovala jinou částku než QR
+       platba pod ní (ta se řídí stejným pravidlem na serveru). */
+    const q = ticket.quote || {};
+    const podleNabidky = !repairs.length && total <= 0 && q.status === 'approved' && num(q.amount) > 0;
+    if (podleNabidky) {
+      repairs = Array.isArray(q.items) ? q.items : [];
+      total = num(q.amount);
+    }
     if (!repairs.length && total <= 0) { card.hidden = true; clear(card); return; }
     clear(card);
     card.hidden = false;
 
     card.appendChild(h('h2', { class: 'card-title', id: 'priceTitle', text: 'Cena opravy' }));
+    if (podleNabidky) card.appendChild(h('p', { class: 'card-sub', text: 'Podle schválené cenové nabídky.' }));
     if (repairs.length) {
       const ul = h('ul', { class: 'price-list' });
       repairs.forEach((r) => {
@@ -414,7 +526,7 @@
          server stejným vzorcem jako aplikace (_shared/penize.ts). */
       const soucet = repairs.reduce((s, r) => s + num(r && r.price), 0);
       const sleva = Math.round((soucet - total) * 100) / 100;
-      if (sleva > 0) {
+      if (sleva > 0 && !podleNabidky) {
         const d = ticket.discount || {};
         const popis = d.type === 'percentage' && num(d.value) > 0 ? 'Sleva ' + String(num(d.value)).replace('.', ',') + ' %' : 'Sleva';
         ul.appendChild(h('li', { class: 'discount' }, [h('span', { text: popis }), h('span', { text: '−' + fmtMoney(sleva) })]));
@@ -425,8 +537,8 @@
 
     if (payment && payment.spayd) {
       const pay = h('div', { class: 'pay' });
-      pay.appendChild(h('h3', { text: 'Platba předem / QR platba' }));
-      pay.appendChild(h('p', { class: 'card-note', text: 'Můžete zaplatit předem QR kódem, nebo při vyzvednutí.' }));
+      pay.appendChild(h('h3', { text: 'Zaplatit předem' }));
+      pay.appendChild(h('p', { class: 'card-note', text: 'Naskenujte QR kód v aplikaci banky. Zaplatit můžete i při vyzvednutí.' }));
       const qrWrap = h('div', { class: 'qr-wrap' });
       pay.appendChild(qrWrap);
       renderQr(qrWrap, payment.spayd);
@@ -683,7 +795,7 @@
 
     // Uzavřenou zakázku už není co brát do opravy. Nepodepsané převzetí
     // u zakázky, která je dávno hotová, jen mate – kartu vůbec neukazujeme.
-    const jeUzavrena = !!(ticket.status && ticket.status.isFinal);
+    const jeUzavrena = jeHotova(ticket);
     if (!ticket.intakeSignedAt && jeUzavrena) { card.hidden = true; return; }
 
     card.hidden = false;
@@ -711,7 +823,7 @@
       marketing: 'Souhlasím se zasíláním obchodních sdělení (nabídky, akce) formou SMS od ' + nazev + '.',
     };
     const souhlasy = {};
-    const souhlasBox = h('div', { class: 'card-sub' });
+    const souhlasBox = h('fieldset', { class: 'souhlasy' }, h('legend', { class: 'souhlasy-title', text: 'Zprávy od servisu' }));
     Object.keys(zneni).forEach((druh) => {
       const vstup = h('input', { type: 'checkbox' });
       souhlasy[druh] = vstup;
@@ -853,16 +965,16 @@
     const fps = {
       header: fp(service),
       // Stav nese i stav nabídky – odeslaná nabídka schová odhad ceny.
-      status: fp([ticket.code, ticket.createdAt, ticket.expectedCompletionAt, ticket.deviceLabel, ticket.deviceFields, ticket.requestedRepair, ticket.status, ticket.handoffMethod, ticket.handbackMethod, ticket.estimatedPrice, ticket.totalPrice, ticket.performedRepairs, ticket.quote && ticket.quote.status, ticket.locationNote]),
+      status: fp([ticket.code, ticket.createdAt, ticket.expectedCompletionAt, ticket.deviceLabel, ticket.deviceFields, ticket.requestedRepair, ticket.status, ticket.progress, ticket.handoffMethod, ticket.handbackMethod, ticket.estimatedPrice, ticket.totalPrice, ticket.performedRepairs, ticket.quote && ticket.quote.status, ticket.locationNote, service.openingHours]),
       quote: fp(ticket.quote),
-      price: fp([ticket.performedRepairs, ticket.discount, ticket.totalPrice, payment, service.bankAccount, service.iban]),
+      price: fp([ticket.performedRepairs, ticket.discount, ticket.totalPrice, ticket.quote, payment, service.bankAccount, service.iban]),
       /* Otisk se počítá z cesty k souboru, ne z celého odkazu. Odkazy jsou
          podepsané a při každém obnovení dat (jednou za minutu) přijdou jiné –
          podle celého odkazu by se karta s fotkami překreslovala pořád dokola
          a zákazníkovi by mizel otevřený náhled. */
       photos: fp([ticket.photosBefore, ticket.photos].map(bezPodpisuSeznam)),
       // Uzavření zakázky kartu s podpisem schová, proto je stav součástí otisku.
-      sign: fp([ticket.intakeSignedAt, bezPodpisu(ticket.intakeSignatureUrl), ticket.status]),
+      sign: fp([ticket.intakeSignedAt, bezPodpisu(ticket.intakeSignatureUrl), ticket.status, ticket.progress]),
     };
     /* Nejčerstvější odkazy si schováme vždycky, i když se karta nepřekresluje –
        lightbox z nich bere obrázek až v okamžiku otevření. */
@@ -873,8 +985,8 @@
 
     const changed = (k) => first || force || state.fingerprints[k] !== fps[k];
 
-    if (changed('header')) renderHeader(service);
-    if (changed('status')) renderStatus(ticket);
+    if (changed('header')) { renderHeader(service); renderContact(service); }
+    if (changed('status')) renderStatus(ticket, service);
     // Nabídku nepřekreslujeme, když v ní zákazník právě něco potvrzuje – jen když se změnila data
     if (changed('quote')) {
       if (state.fingerprints.quote !== fps.quote) state.quoteMode = 'idle';

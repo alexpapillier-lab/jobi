@@ -202,7 +202,11 @@ export type VstupDnes = {
   ted: Date;
 };
 
-export type SekceDnes = Record<SekceKlic, ZakazkaDnes[]> & { rezervace: RezervaceDnes[] };
+export type SekceDnes = Record<SekceKlic, ZakazkaDnes[]> & {
+  rezervace: RezervaceDnes[];
+  /** Nové (nepotvrzené) rezervace na jiný den než dnes nebo bez termínu – čekají na potvrzení. */
+  rezervaceNove: RezervaceDnes[];
+};
 
 /**
  * Roztřídí zakázky do sekcí stránky Dnes. Koncové (vydané) zakázky nejsou
@@ -221,7 +225,7 @@ export function roztridDnes(v: VstupDnes): SekceDnes {
   const konec = konecDne(v.ted).getTime();
   const dilNaCeste = v.zakazkySDilemNaCeste ?? new Set<string>();
 
-  const out: SekceDnes = { po_terminu: [], dnes_termin: [], ceka_dil: [], ceka_zakaznik: [], k_prevzeti: [], moje: [], rezervace: [] };
+  const out: SekceDnes = { po_terminu: [], dnes_termin: [], ceka_dil: [], ceka_zakaznik: [], k_prevzeti: [], moje: [], rezervace: [], rezervaceNove: [] };
 
   for (const z of v.zakazky) {
     const st = z.status ?? "";
@@ -243,6 +247,8 @@ export function roztridDnes(v: VstupDnes): SekceDnes {
   }
 
   out.rezervace = (v.rezervace ?? []).filter((r) => (r.status === "new" || r.status === "confirmed") && jeDnes(r.preferredAt, v.ted));
+  // Dnešní nové jsou už v „Rezervace na dnes“ – tady jen ostatní, ať se neopakují.
+  out.rezervaceNove = (v.rezervace ?? []).filter((r) => r.status === "new" && !jeDnes(r.preferredAt, v.ted));
   return seradSekce(out);
 }
 
@@ -280,6 +286,7 @@ export function seradSekce(s: SekceDnes): SekceDnes {
     k_prevzeti: [...s.k_prevzeti].sort(podleCekani),
     moje: [...s.moje].sort(podleTerminu),
     rezervace: [...s.rezervace].sort((a, b) => vzestupne(cas(a.preferredAt), cas(b.preferredAt)) || a.customerName.localeCompare(b.customerName, "cs")),
+    rezervaceNove: [...(s.rezervaceNove ?? [])].sort((a, b) => vzestupne(cas(a.preferredAt), cas(b.preferredAt)) || a.customerName.localeCompare(b.customerName, "cs")),
   };
 }
 

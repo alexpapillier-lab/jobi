@@ -25,8 +25,8 @@ import type { WarrantyClaimRow } from "./Orders/hooks/useWarrantyClaims";
 import { useBranches, filterByBranch } from "../context/BranchContext";
 import { Agenda } from "./Calendar/Agenda";
 import { Timeline } from "./Calendar/Timeline";
-import { RezervacePanel } from "./Calendar/Rezervace";
-import type { Rezervace } from "../lib/rezervace";
+import { RezervacePanel, otevritRezervaci, useRezervace, type AkceRezervace } from "./Calendar/Rezervace";
+import { kolizeRezervaci, intervalRezervace, type Rezervace } from "../lib/rezervace";
 import {
   addDays,
   computeTimelineRange,
@@ -86,6 +86,8 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
 
   /* Aktivní (nefinální) položky vždy všechny, dokončené jen pro okno časové
      osy – viz Calendar/nacitani.ts. Obě sady se mění i po jednom řádku z realtime. */
+  // Rezervace z webu: seznam nahoře i položky v agendě a na časové ose.
+  const { rezervace, nacti: nactiRezervace } = useRezervace(activeServiceId);
   const [zakazky, setZakazky] = useState<Sady<TicketEx>>(PRAZDNE);
   const [reklamace, setReklamace] = useState<Sady<WarrantyClaimRow>>(PRAZDNE);
   const allTickets = useMemo(() => spoj(zakazky.aktivni, zakazky.dokoncene), [zakazky]);
@@ -408,12 +410,41 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
         isClaim: true,
       });
     }
+
+    /* Otevřené rezervace s termínem – návštěva od termínu po dobu opravy
+       (aspoň 30 min). Bez termínu zůstávají jen v seznamu nahoře. */
+    const kolize = kolizeRezervaci(rezervace);
+    for (const r of rezervace) {
+      if (r.status !== "new" && r.status !== "confirmed") continue;
+      const i = intervalRezervace(r);
+      if (!i) continue;
+      out.push({
+        type: "booking",
+        id: r.id,
+        code: "Rezervace",
+        deviceLabel: r.model_name || r.device_label || "—",
+        issue: (r.repair_name || "").slice(0, 80) || "—",
+        customerName: r.customer_name || "—",
+        createdAt: new Date(i[0]),
+        expectedAt: new Date(i[0]),
+        completedAt: null,
+        statusKey: null,
+        statusLabel: r.status === "new" ? "Nová rezervace" : "Potvrzená rezervace",
+        statusBg: "var(--info)",
+        isFinal: false,
+        isClaim: false,
+        isBooking: true,
+        kolize: kolize.get(r.id)?.length ?? 0,
+        konec: new Date(i[1]),
+      });
+    }
     return out;
-  }, [tickets, claims, normalizeStatus, getByKey, isFinal]);
+  }, [tickets, claims, rezervace, normalizeStatus, getByKey, isFinal]);
 
   const filteredItems = useMemo(() => {
     if (selectedStatusKeys.size === 0) return allItems;
-    return allItems.filter((i) => i.statusKey !== null && selectedStatusKeys.has(i.statusKey));
+    // Filtr je na stavy zakázek – rezervace z webu zůstávají vidět vždy.
+    return allItems.filter((i) => i.isBooking || (i.statusKey !== null && selectedStatusKeys.has(i.statusKey)));
   }, [allItems, selectedStatusKeys]);
 
   const subtitle = useMemo(() => {
@@ -504,9 +535,14 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
   );
 
   const openItem = useCallback(
-    (item: CalendarItem) => (item.type === "claim" ? onOpenClaim(item.id) : onOpenTicket(item.id)),
+    (item: CalendarItem) => {
+      if (item.type === "booking") otevritRezervaci(item.id);
+      else if (item.type === "claim") onOpenClaim(item.id);
+      else onOpenTicket(item.id);
+    },
     [onOpenClaim, onOpenTicket]
   );
+  const akceRezervace = useCallback((item: CalendarItem, akce: AkceRezervace) => otevritRezervaci(item.id, akce), []);
 
   /* ---------- Navigace časové osy ---------- */
 
@@ -663,6 +699,8 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
       {/* Obsah */}
       <RezervacePanel
         activeServiceId={activeServiceId}
+        rezervace={rezervace}
+        nacti={nactiRezervace}
         onOpenTicket={onOpenTicket}
         onZalozitZakazku={(r) => onZalozitZakazku?.(r)}
       />
@@ -673,7 +711,7 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
         // tlačítko je vidět, ale klik spolkne kolečko. Na telefonu jsou obě
         // kolečka nad spodní navigací, tedy výš.
         <div style={{ flex: 1, overflow: "auto", minHeight: 0, paddingBottom: isNarrow ? 140 : 96 }}>
-          <Agenda items={filteredItems} now={now} isNarrow={isNarrow} onOpen={openItem} onReschedule={rescheduleItem} />
+          <Agenda items={filteredItems} now={now} isNarrow={isNarrow} onOpen={openItem} onReschedule={rescheduleItem} onAkceRezervace={akceRezervace} />
         </div>
       ) : (
         <Timeline

@@ -90,6 +90,8 @@ type Zakazka = {
   sPlatbou?: boolean;
   /** Provedené opravy 2 000 + 1 000 Kč se slevou 10 % (celkem 2 700 Kč). */
   sSlevou?: boolean;
+  /** Krok, který servis zveřejnil (Nastavení → Zákaznický portál); bez něj `progress: null`. */
+  krok?: string;
 };
 
 function payload(z: Zakazka = {}) {
@@ -123,6 +125,7 @@ function payload(z: Zakazka = {}) {
       intakeSignatureUrl: null,
       handoffMethod: "personal",
       handbackMethod: "personal",
+      progress: z.krok ? { step: z.krok, since: "2026-09-03T10:30:00.000Z" } : null,
     },
     service: {
       name: "E2E testovaci servis",
@@ -369,6 +372,29 @@ test.describe("zákaznický portál – chybové cesty", () => {
     await expect(page.getByRole("heading", { name: "Cenová nabídka" })).toBeVisible();
     await expect(page.getByText("Převzetí do opravy")).toHaveCount(0);
     await expect(page.locator("canvas.sig-pad")).toHaveCount(0);
+  });
+
+  test("zveřejněný krok ukáže osu průběhu opravy", async ({ page }) => {
+    await servirujStatiku(page);
+    await odchytFunkci(page, { quoteStatus: "approved", krok: "oprava" }, "sit");
+    await page.goto(ADRESA);
+
+    const osa = page.getByRole("list", { name: "Průběh opravy" });
+    await expect(osa).toBeVisible();
+    await expect(osa.getByRole("listitem")).toHaveCount(5);
+    await expect(osa.locator('[aria-current="step"]')).toHaveCount(1);
+    await expect(osa.locator('[aria-current="step"]')).toContainText(/oprav/i);
+    await expect(page.locator("#cardStatus [role=status]")).toContainText(/3\. 9\. 2026/);
+  });
+
+  test("bez zveřejněného kroku portál žádný stav neukazuje", async ({ page }) => {
+    await servirujStatiku(page);
+    await odchytFunkci(page, { quoteStatus: "approved" }, "sit");
+    await page.goto(ADRESA);
+
+    await expect(page.getByRole("heading", { name: "Cenová nabídka" })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Průběh opravy" })).toHaveCount(0);
+    await expect(page.locator(".progress")).toHaveCount(0);
   });
 
   test("portál běží pod ostrým CSP z web/_headers", async ({ page }) => {

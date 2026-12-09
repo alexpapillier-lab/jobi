@@ -1,4 +1,9 @@
 import { supabase } from "./supabaseClient";
+import { zavrenoZConfigu, type ZavrenoOdDo } from "../../supabase/functions/_shared/rezervaceTermin";
+import type { AkceOznameni, ZaznamOznameni } from "../../supabase/functions/_shared/rezervaceOznameni";
+import type { ZaznamHistorie } from "../../supabase/functions/_shared/rezervaceServis";
+
+export type { AkceOznameni, ZaznamOznameni, ZavrenoOdDo, ZaznamHistorie };
 
 /**
  * Rezervace z webu servisu (tabulka bookings). Zvenku je zakládá edge funkce
@@ -27,6 +32,10 @@ export type Rezervace = {
   preferred_at: string | null;
   ticket_id: string | null;
   created_at: string;
+  /** Co a kudy zákazník dostal (edge funkce rezervace-oznameni), nejstarší první. */
+  oznameni?: ZaznamOznameni[] | null;
+  /** Změny, které zákazník udělal sám přes odkaz z e-mailu (rezervace-zakaznik). */
+  historie?: ZaznamHistorie[] | null;
 };
 
 /** Nastavení online rezervací v service_settings.config.rezervace. */
@@ -38,9 +47,17 @@ export type NastaveniRezervaci = {
   do: string;
   krokMin: number;
   uvod: string;
+  /** Státní svátky zavřeno (výchozí ano). */
+  svatky: boolean;
+  /** Vlastní zavřené dny – dovolená, inventura (od–do včetně). */
+  zavreno: ZavrenoOdDo[];
+  /** Připomínka den před termínem e-mailem (potvrzeným rezervacím). */
+  pripominka: boolean;
+  /** …a SMS (jen se SMS modulem a souhlasem zákazníka). */
+  pripominkaSms: boolean;
 };
 
-export const VYCHOZI_NASTAVENI_REZERVACI: NastaveniRezervaci = { zapnuto: false, dny: [1, 2, 3, 4, 5], od: "09:00", do: "17:00", krokMin: 30, uvod: "" };
+export const VYCHOZI_NASTAVENI_REZERVACI: NastaveniRezervaci = { zapnuto: false, dny: [1, 2, 3, 4, 5], od: "09:00", do: "17:00", krokMin: 30, uvod: "", svatky: true, zavreno: [], pripominka: false, pripominkaSms: false };
 
 export function nastaveniRezervaciZConfigu(raw: unknown): NastaveniRezervaci {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -65,11 +82,15 @@ export function nastaveniRezervaciZConfigu(raw: unknown): NastaveniRezervaci {
     do: cas(r.do, d.do),
     krokMin: typeof r.krokMin === "number" && r.krokMin >= 10 && r.krokMin <= 120 ? r.krokMin : d.krokMin,
     uvod: typeof r.uvod === "string" ? r.uvod : "",
+    svatky: r.svatky !== false,
+    zavreno: zavrenoZConfigu(r.zavreno),
+    pripominka: r.pripominka === true,
+    pripominkaSms: r.pripominka === true && r.pripominkaSms === true,
   };
 }
 
 /** Nevyřízené rezervace (nové a potvrzené) plus posledních pár uzavřených, nejnovější první. */
-const SLOUPCE = "id, service_id, status, customer_name, customer_phone, customer_email, device_label, repair_name, repair_id, repair_ids, model_name, price_estimate, duration_min, note, preferred_at, ticket_id, created_at";
+const SLOUPCE = "id, service_id, status, customer_name, customer_phone, customer_email, device_label, repair_name, repair_id, repair_ids, model_name, price_estimate, duration_min, note, preferred_at, ticket_id, created_at, oznameni, historie";
 
 export async function nactiRezervace(serviceId: string): Promise<Rezervace[]> {
   if (!supabase) return [];
@@ -94,6 +115,97 @@ export async function nastavStavRezervace(id: string, status: StavRezervace, tic
   const { data, error } = await (supabase.from("bookings") as any).update(patch).eq("id", id).in("status", ["new", "confirmed"]).select("id");
   if (error) throw error;
   return Array.isArray(data) && data.length > 0;
+}
+
+/**
+ * Přesune termín otevřené rezervace. Vrací false, když už otevřená nebyla
+ * (kolega ji mezitím zrušil nebo převedl).
+ */
+export async function presunRezervaci(id: string, iso: string): Promise<boolean> {
+  if (!supabase) return false;
+  const { data, error } = await (supabase.from("bookings") as any).update({ preferred_at: iso, pripominka_at: null }).eq("id", id).in("status", ["new", "confirmed"]).select("id");
+  if (error) throw error;
+  return Array.isArray(data) && data.length > 0;
+}
+
+export type VysledekOznameni = { ok: boolean; zaznam?: ZaznamOznameni; chyba?: string };
+
+/**
+ * Pošle zákazníkovi oznámení o potvrzení / přesunu / zrušení (edge funkce
+ * rezervace-oznameni). Text skládá server ze šablony; SMS jde přes sms-send
+ * se souhlasem zákazníka a balíčkem. Nevyhazuje – chyba se vrací.
+ */
+export async function oznamZakaznikovi(bookingId: string, akce: AkceOznameni, kanaly: { email: boolean; sms: boolean }): Promise<VysledekOznameni> {
+  if (!supabase) return { ok: false, chyba: "Nejste připojeni." };
+  try {
+    const { data, error } = await supabase.functions.invoke("rezervace-oznameni", { body: { booking_id: bookingId, akce, email: kanaly.email, sms: kanaly.sms } });
+    if (error) {
+      let zprava = "Oznámení se nepodařilo odeslat.";
+      const ctx = (error as { context?: Response }).context;
+      if (ctx && typeof ctx.json === "function") {
+        const t = await ctx.json().catch(() => null) as { error?: string } | null;
+        if (t?.error) zprava = t.error;
+      }
+      return { ok: false, chyba: zprava };
+    }
+    const d = (data ?? {}) as { ok?: boolean; zaznam?: ZaznamOznameni };
+    return { ok: d.ok === true, zaznam: d.zaznam };
+  } catch {
+    return { ok: false, chyba: "Oznámení se nepodařilo odeslat." };
+  }
+}
+
+const NAZEV_AKCE: Record<ZaznamOznameni["akce"], string> = { potvrzeno: "potvrzení", presunuto: "oznámení o změně termínu", zruseno: "zrušení", pripomenuto: "připomínku" };
+
+/** „Zákazník dostal potvrzení e-mailem a SMS · 9. 12. 14:30“ / proč nedostal nic. */
+export function popisOznameni(z: ZaznamOznameni): { text: string; ok: boolean } {
+  const kdy = new Date(z.at).toLocaleString("cs-CZ", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+  const kanaly = [z.email === "odeslano" ? "e-mailem" : null, z.sms === "odeslano" ? "SMS" : null].filter(Boolean);
+  if (kanaly.length > 0) return { text: `Zákazník dostal ${NAZEV_AKCE[z.akce]} ${kanaly.join(" a ")} · ${kdy}`, ok: true };
+  if (z.email === "nepozadano" && z.sms === "nepozadano") return { text: `Zákazníkovi se ${NAZEV_AKCE[z.akce]} neposílalo · ${kdy}`, ok: false };
+  const proc = z.pozn || (z.email === "bez_kontaktu" ? "Zákazník nevyplnil e-mail." : "Oznámení se nepodařilo odeslat.");
+  return { text: `Zákazníkovi nic neodešlo (${NAZEV_AKCE[z.akce]}): ${proc} · ${kdy}`, ok: false };
+}
+
+/** „Zákazník sám přesunul termín z út 10. 12. 10:00 na čt 12. 12. 14:00 · 9. 12. 18:05“. */
+export function popisHistorie(z: ZaznamHistorie): string {
+  const f = (iso: string | null) =>
+    iso ? new Date(iso).toLocaleString("cs-CZ", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : "bez termínu";
+  const kdy = new Date(z.at).toLocaleString("cs-CZ", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+  return z.akce === "zrusil"
+    ? `Zákazník sám zrušil rezervaci (termín ${f(z.z)}) · ${kdy}`
+    : `Zákazník sám přesunul termín z ${f(z.z)} na ${f(z.na)} – potvrďte ho · ${kdy}`;
+}
+
+/** Výchozí délka návštěvy, když rezervace nemá odhad délky opravy. */
+const VYCHOZI_DELKA_MIN = 30;
+
+/** Interval rezervace v ms (termín + délka opravy, aspoň 30 min), nebo null bez termínu. */
+export function intervalRezervace(r: Pick<Rezervace, "preferred_at" | "duration_min">): [number, number] | null {
+  if (!r.preferred_at) return null;
+  const od = new Date(r.preferred_at).getTime();
+  if (Number.isNaN(od)) return null;
+  return [od, od + Math.max(VYCHOZI_DELKA_MIN, r.duration_min ?? 0) * 60_000];
+}
+
+/**
+ * Otevřené rezervace, které se časově překrývají s jinou otevřenou rezervací
+ * (id → id těch ostatních). Servis tak vidí dva zákazníky na stejný čas.
+ */
+export function kolizeRezervaci(rezervace: Rezervace[]): Map<string, string[]> {
+  const otevrene = rezervace
+    .filter((r) => r.status === "new" || r.status === "confirmed")
+    .map((r) => ({ r, i: intervalRezervace(r) }))
+    .filter((x): x is { r: Rezervace; i: [number, number] } => x.i !== null)
+    .sort((a, b) => a.i[0] - b.i[0]);
+  const out = new Map<string, string[]>();
+  for (let a = 0; a < otevrene.length; a++) {
+    for (let b = a + 1; b < otevrene.length && otevrene[b].i[0] < otevrene[a].i[1]; b++) {
+      out.set(otevrene[a].r.id, [...(out.get(otevrene[a].r.id) ?? []), otevrene[b].r.id]);
+      out.set(otevrene[b].r.id, [...(out.get(otevrene[b].r.id) ?? []), otevrene[a].r.id]);
+    }
+  }
+  return out;
 }
 
 /** Realtime: každá změna v rezervacích servisu zavolá callback (stačí znovu načíst). */

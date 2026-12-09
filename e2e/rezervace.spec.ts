@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { funkce, prihlasSe, testovaciJmeno, zavriDetail } from "./pomocnici";
+import { funkce, portalZRepozitare, prihlasSe, SUPABASE_URL, testovaciJmeno, zavriDetail } from "./pomocnici";
 
 /**
  * Online rezervace z webu: formulář na webu servisu volá veřejnou edge
@@ -109,4 +109,111 @@ test("rezervaci na zavřený den nebo mimo otevírací dobu server odmítne", as
   test.skip(vecer.status() === 429, "Vyčerpaný hodinový limit veřejných rezervací (10/hod z adresy).");
   expect(vecer.status()).toBe(400);
   expect((await vecer.json()).error).toMatch(/otevírací době/);
+});
+
+test("potvrzení a zrušení rezervace – servis vidí, co zákazník dostal", async ({ page, request }) => {
+  const zakaznik = testovaciJmeno("Oznámení");
+  // Bez termínu – nezávisí na dni v týdnu ani na svátcích.
+  const odpoved = await request.post(FUNKCE, {
+    data: { service: "e2e-servis", name: zakaznik, phone: "+420777555334", email: "oznameni@example.com", device: "Pixel 7 (oznámení)" },
+  });
+  test.skip(odpoved.status() === 429, "Vyčerpaný hodinový limit veřejných rezervací (10/hod z adresy).");
+  expect(odpoved.status()).toBe(201);
+
+  await prihlasSe(page);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "calendar" } })));
+  const panel = page.getByRole("region", { name: "Rezervace z webu" });
+  const radek = panel.locator("li", { hasText: zakaznik });
+  await expect(radek).toBeVisible({ timeout: 30_000 });
+
+  // Potvrdit → dialog s e-mailem zaškrtnutým (zákazník e-mail vyplnil).
+  await radek.getByRole("button", { name: "Potvrdit" }).click();
+  const dialog = page.getByRole("dialog", { name: "Potvrdit rezervaci" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("checkbox", { name: /Poslat e-mail/ })).toBeChecked();
+  await dialog.getByRole("button", { name: "Potvrdit", exact: true }).click();
+  await expect(dialog).toBeHidden({ timeout: 20_000 });
+  await expect(radek).toContainText("Potvrzená", { timeout: 20_000 });
+  /* Lokálně ani v CI není klíč Resend – e-mail neodejde a servis to u
+     rezervace vidí. V produkci tu stojí „Zákazník dostal potvrzení e-mailem“. */
+  await expect(radek.locator("[data-oznameni]")).toContainText(/potvrzení|E-mail neodešel/, { timeout: 20_000 });
+
+  // Zrušit s vypnutým oznámením → nic se neposílá.
+  await radek.getByRole("button", { name: "Zrušit" }).click();
+  const zrusit = page.getByRole("dialog", { name: "Zrušit rezervaci" });
+  await zrusit.getByRole("checkbox", { name: /Poslat e-mail/ }).uncheck();
+  await zrusit.getByRole("button", { name: "Zrušit rezervaci" }).click();
+  await expect(page.getByText("Rezervace zrušená. Zákazníkovi jsme nic neposílali.")).toBeVisible({ timeout: 20_000 });
+  await expect(panel.locator("li", { hasText: zakaznik })).toHaveCount(0);
+});
+
+test("státní svátek a vlastní zavřené dny server odmítne a formulář je zná", async ({ request }) => {
+  // Nejbližší pevný státní svátek ve všední den, aspoň zítra a do roka (server dál dopředu nebere).
+  const rok = new Date().getUTCFullYear();
+  const pevne = ["01-01", "05-01", "05-08", "07-05", "07-06", "09-28", "10-28", "11-17", "12-24", "12-25", "12-26"];
+  const svatek = [rok, rok + 1]
+    .flatMap((r) => pevne.map((d) => `${r}-${d}`))
+    .find((d) => {
+      const t = new Date(`${d}T12:00:00Z`);
+      return t.getTime() > Date.now() + 36 * 60 * 60 * 1000 && t.getUTCDay() !== 0 && t.getUTCDay() !== 6;
+    })!;
+  const nastaveni = await (await request.get(`${FUNKCE}?service=e2e-servis`)).json();
+  expect(Array.isArray(nastaveni.zavreno)).toBe(true);
+  const vSvatek = await request.post(FUNKCE, {
+    data: { service: "e2e-servis", name: testovaciJmeno("Svátek"), phone: "+420777555335", device: "iPhone", preferred_at: `${svatek}T09:00:00Z` },
+  });
+  test.skip(vSvatek.status() === 429, "Vyčerpaný hodinový limit veřejných rezervací (10/hod z adresy).");
+  expect(vSvatek.status()).toBe(400);
+  expect((await vSvatek.json()).error).toMatch(/státní svátek/);
+});
+
+test("zákazník si přes odkaz z e-mailu změní termín – servis to vidí v Kalendáři", async ({ page, context, request }) => {
+  const zakaznik = testovaciJmeno("Změna");
+  // Pondělí aspoň za týden, kdy servis nemá zavřeno v pondělí ani v úterý (svátky, dovolená).
+  const zavreno: string[] = (await (await request.get(`${FUNKCE}?service=e2e-servis`)).json()).zavreno ?? [];
+  const pondeli = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const plus = (d: Date, n: number) => new Date(d.getTime() + n * 24 * 60 * 60 * 1000);
+  while (pondeli.getUTCDay() !== 1 || zavreno.includes(iso(pondeli)) || zavreno.includes(iso(plus(pondeli, 1)))) pondeli.setUTCDate(pondeli.getUTCDate() + 1);
+  const den = pondeli.toISOString().slice(0, 10);
+  const posun = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Prague", timeZoneName: "longOffset" })
+    .formatToParts(new Date(`${den}T10:00:00Z`)).find((p) => p.type === "timeZoneName")!.value.replace("GMT", "");
+  const odpoved = await request.post(FUNKCE, {
+    data: { service: "e2e-servis", name: zakaznik, phone: "+420777555336", email: "zmena@example.com", device: "iPad (změna)", preferred_at: `${den}T10:00:00${posun}` },
+  });
+  test.skip(odpoved.status() === 429, "Vyčerpaný hodinový limit veřejných rezervací (10/hod z adresy).");
+  expect(odpoved.status()).toBe(201);
+
+  // Token z odkazu: člen servisu ho přes RLS přečte (zákazník ho dostane e-mailem).
+  await prihlasSe(page);
+  const pristup = await page.evaluate(() => {
+    const klic = Object.keys(localStorage).find((k) => k.includes("auth-token"));
+    return klic ? JSON.parse(localStorage.getItem(klic) as string)?.access_token : null;
+  });
+  const apikey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_ANON_KEY || "";
+  const radky = await (await request.get(`${SUPABASE_URL}/rest/v1/bookings?select=zmena_token&customer_name=eq.${encodeURIComponent(zakaznik)}`, {
+    headers: { apikey, Authorization: `Bearer ${pristup}` },
+  })).json();
+  const token = radky?.[0]?.zmena_token;
+  expect(token, "rezervace má mít token pro odkaz zákazníka").toBeTruthy();
+
+  // Zákazník: stránka z repozitáře na adrese z e-mailu.
+  await portalZRepozitare(context);
+  const zakaznikovo = await context.newPage();
+  await zakaznikovo.goto(`https://appjobi.com/rezervace/?t=${token}`);
+  await expect(zakaznikovo.getByRole("heading", { name: "Vaše rezervace čeká na potvrzení" })).toBeVisible({ timeout: 20_000 });
+  await zakaznikovo.getByRole("button", { name: "Změnit termín" }).click();
+  // Úterý po původním pondělí, 14:00.
+  const utery = iso(plus(pondeli, 1));
+  await zakaznikovo.getByLabel("Nový den").fill(utery);
+  await zakaznikovo.getByLabel("Čas").selectOption("14:00");
+  await zakaznikovo.getByRole("button", { name: "Poslat nový termín" }).click();
+  await expect(zakaznikovo.getByRole("heading", { name: "Nový termín jsme předali servisu" })).toBeVisible({ timeout: 20_000 });
+  await zakaznikovo.close();
+
+  // Servis: rezervace má nový termín a je vidět, že ho změnil zákazník.
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "calendar" } })));
+  const radek = page.getByRole("region", { name: "Rezervace z webu" }).locator("li", { hasText: zakaznik });
+  await expect(radek.locator("[data-zmena-zakaznika]")).toContainText("Zákazník sám přesunul termín", { timeout: 30_000 });
+  await expect(radek).toContainText("Nová");
 });

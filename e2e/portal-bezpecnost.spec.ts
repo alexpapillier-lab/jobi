@@ -133,6 +133,9 @@ test("odpověď neobsahuje nic z vnitřku servisu", async ({ request }) => {
     "performedRepairs",
     "photos",
     "photosBefore",
+    // Stav opravy pro zákazníka (#151): jen krok z pevného seznamu a datum,
+    // nikdy klíč ani název stavu servisu – hlídá to kontrola hodnoty níž.
+    "progress",
     "quote",
     "requestedRepair",
     "status",
@@ -158,6 +161,13 @@ test("odpověď neobsahuje nic z vnitřku servisu", async ({ request }) => {
   }
   // Ze stavu jde ven jen „uzavřeno / neuzavřeno“, ne interní název a barva.
   expect(Object.keys(data.ticket.status)).toEqual(["isFinal"]);
+  // Krok opravy: null (servis stav v portálu nezapnul), nebo jen krok a datum.
+  const progress = data.ticket.progress as Record<string, unknown> | null;
+  if (progress !== null) {
+    expect(Object.keys(progress).sort()).toEqual(["since", "step"]);
+    expect(["prijato", "diagnostika", "oprava", "hotovo", "predano", "ukonceno"]).toContain(progress.step);
+    expect(progress.since === null || typeof progress.since === "string").toBe(true);
+  }
 });
 
 test("odpověď se nekešuje", async ({ request }) => {

@@ -19,6 +19,7 @@
 import { buildSpayd } from "./spayd.ts";
 import { cenaZakazky, type TypSlevy } from "./penize.ts";
 import { radkyPoli, typyZarizeniZConfigu, type HodnotyPoli } from "./obory.ts";
+import { stavProPortal } from "./portalStav.ts";
 
 /**
  * Sloupce `tickets`, které portál vůbec načítá. Nic mimo tenhle seznam
@@ -39,7 +40,7 @@ export const TICKET_COLUMNS_ZAKLAD =
  * nemusí trefit do stejné minuty – při opačném pořadí by portál přestal
  * vydávat cokoli a zákazník by neměl jinou cestu k zakázce.
  */
-export const TICKET_COLUMNS = `${TICKET_COLUMNS_ZAKLAD}, portal_token_expires_at, location_branch_id, transit_shipment_id, firma_id, device_type, device_fields`;
+export const TICKET_COLUMNS = `${TICKET_COLUMNS_ZAKLAD}, portal_token_expires_at, location_branch_id, transit_shipment_id, firma_id, device_type, device_fields, status_changed_at`;
 
 export type TicketRow = {
   id: string;
@@ -80,6 +81,8 @@ export type TicketRow = {
   /** Zásilky mezi pobočkami: kde zařízení fyzicky je / jestli cestuje (migrace zasilky_mezi_pobockami). */
   location_branch_id?: string | null;
   transit_shipment_id?: string | null;
+  /** Kdy zakázka přešla do aktuálního stavu (migrace zakazka_ve_stavu_od). Ven jen přes `progress`. */
+  status_changed_at?: string | null;
 };
 
 export type StavRow = { key: string; label: string; bg: string | null; fg: string | null; is_final: boolean } | null;
@@ -227,6 +230,11 @@ export function sestavPayload(z: Zdroje) {
   // Zákazníkovi jde jen „uzavřeno / neuzavřeno“; interní název a barva
   // stavu jsou pracovní členění servisu a na portál nepatří.
   const status = { isFinal: z.stav?.is_final === true };
+  /* Krok pro zákazníka – jen když ho servis zapnul a stav nemá skrytý
+     (_shared/portalStav.ts). Ven jde jen krok a datum, nikdy klíč, název
+     ani barva stavu; skrytý stav vypadá stejně jako vypnutá funkce. */
+  const stavKrok = stavProPortal(z.config, z.stav, t.status_changed_at);
+  const progress = stavKrok ? { step: stavKrok.krok, since: stavKrok.od } : null;
 
   const cd = (z.config.companyData && typeof z.config.companyData === "object"
     ? z.config.companyData
@@ -282,6 +290,7 @@ export function sestavPayload(z: Zdroje) {
     ).map((r) => ({ label: r.nazev, value: r.hodnota })),
     requestedRepair: t.notes ?? "",
     status,
+    progress,
     locationNote,
     photosBefore: stringArray(t.diagnostic_photos_before),
     photos: stringArray(t.diagnostic_photos),
@@ -304,10 +313,17 @@ export function sestavPayload(z: Zdroje) {
     handbackMethod: t.handback_method,
   };
 
-  // Platba: schválená nabídka má přednost, jinak cena provedených oprav
+  /* Platba = stejná částka, jakou zákazník vidí v kartě „Cena opravy“:
+     - nabídka čeká na schválení → žádná platba (platit předem za něco, o čem
+       se ještě rozhoduje, nedává smysl, a cena se může změnit),
+     - jsou provedené opravy → jejich konečná cena (podle ní je i faktura),
+     - jinak schválená nabídka, kterou servis ještě nepřenesl do oprav.
+     Dřív měla schválená nabídka přednost vždy, takže po slevě nebo úpravě
+     oprav ukazovala karta jednu částku a QR platba pod ní jinou. */
   let amount: number | null = null;
-  if (t.quote_status === "approved" && quoteAmount !== null && quoteAmount > 0) amount = quoteAmount;
+  if (t.quote_status === "sent") amount = null;
   else if (totalPrice > 0) amount = totalPrice;
+  else if (t.quote_status === "approved" && quoteAmount !== null && quoteAmount > 0) amount = quoteAmount;
 
   let payment: { amount: number; vs: string; spayd: string | null } | null = null;
   if (amount !== null && (service.iban || service.bankAccount)) {

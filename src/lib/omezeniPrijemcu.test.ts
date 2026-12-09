@@ -99,7 +99,7 @@ describe("S7: předvolby SMS", () => {
   });
 
   it("sms-send i automatizace kontrolují předvolbu před rezervací kvóty", () => {
-    for (const cesta of ["supabase/functions/sms-send/index.ts", "supabase/functions/automations-run/index.ts"]) {
+    for (const cesta of ["supabase/functions/sms-send/index.ts", "supabase/functions/automations-run/index.ts", "supabase/functions/rezervace-pripominka/index.ts"]) {
       const f = zdrojBezKomentaru(cesta);
       expect(f.indexOf("povolenaPredvolba(")).toBeGreaterThan(0);
       expect(f.indexOf("povolenaPredvolba(")).toBeLessThan(f.indexOf("rezervujSms(svc"));
