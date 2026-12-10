@@ -38,6 +38,8 @@ test("CSV se zákazníky se naimportuje a duplicitní telefon se přeskočí", a
   // V dialogu jsou dvě „Zavřít“ (v hlavičce a u výsledku).
   await dialog.getByRole("button", { name: "Zavřít" }).last().click();
 
+  // Seznam vykresluje po 100 řádcích – v plném adresáři se nový zákazník hledá.
+  await page.getByPlaceholder("Jméno, telefon, IČO, zařízení…").fill(jmeno);
   await expect(page.getByText(jmeno, { exact: true }).first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(`Firma s.r.o. (${jmeno})`).first()).toBeVisible();
 });

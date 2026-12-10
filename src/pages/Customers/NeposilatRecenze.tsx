@@ -58,17 +58,19 @@ export function NeposilatRecenze({
   return (
     <label
       title={smiUpravit ? undefined : "Nemáte oprávnění upravovat zákazníky"}
-      style={{ marginTop: 12, display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--text)", cursor: smiUpravit ? "pointer" : "not-allowed", opacity: smiUpravit ? 1 : 0.6 }}
+      style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: 10, alignItems: "center", padding: "10px 0 2px", fontSize: 13, color: "var(--text)", cursor: smiUpravit ? "pointer" : "not-allowed", opacity: smiUpravit ? 1 : 0.6 }}
     >
+      <span>
+        <b>Neposílat žádosti o recenzi</b>
+        <span style={{ display: "block", color: "var(--muted)", fontSize: 12 }}>Automatizace v Nastavení → Komunikace se zákazníkem</span>
+      </span>
       <input
         type="checkbox"
         checked={hodnota}
         disabled={!smiUpravit || ukladam}
         onChange={(e) => void prepni(e.target.checked)}
-        style={{ width: 18, height: 18, accentColor: "var(--accent)" }}
+        style={{ width: 20, height: 20, accentColor: "var(--accent)" }}
       />
-      Neposílat žádosti o recenzi
-      <span style={{ color: "var(--muted)", fontSize: 12 }}>(automatizace v Nastavení → Komunikace se zákazníkem)</span>
     </label>
   );
 }

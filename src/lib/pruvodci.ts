@@ -210,12 +210,12 @@ export const PRUVODCI: Pruvodce[] = [
     page: "customers",
     kroky: [
       { page: "customers", title: "K čemu to je", description: "Adresář zákazníků. Zákazník vzniká sám s první zakázkou podle telefonu; tady opravíte jeho údaje, najdete všechny jeho zakázky a založíte mu novou.", selector: sel("sidebar-nav-customers"), icon: "customers" },
-      { page: "customers", title: "Najděte zákazníka", description: "Napište jméno, telefon, e-mail nebo firmu – seznam se zúží už při psaní.", selector: sel("customers-search"), icon: "customers" },
-      { page: "customers", title: "Klikněte na zákazníka", description: "Číslo vpravo je počet jeho zakázek. Karta s kontakty a adresou se otevře vedle seznamu.", selector: sel("customers-seznam"), icon: "customers" },
+      { page: "customers", title: "Najděte zákazníka", description: "Napište jméno, telefon, e-mail, IČO nebo zařízení (i bez háčků) – seznam se zúží už při psaní. Pod hledáním jsou filtry, například zákazníci s otevřenou zakázkou nebo možné duplicity.", selector: sel("customers-search"), icon: "customers" },
+      { page: "customers", title: "Klikněte na zákazníka", description: "Vpravo je počet zakázek nebo štítek otevřené zakázky a kdy byl zákazník naposledy v servisu. Karta se otevře vedle seznamu, na telefonu přes celou obrazovku.", selector: sel("customers-seznam"), icon: "customers" },
       { page: "customers", title: "Klikněte na Upravit", description: "Opravte jméno, telefon, e-mail, firmu, IČO nebo adresu pro doklady a klikněte na Uložit. Změna se zapíše do historie zákazníka.", selector: sel("customers-upravit"), klik: ["customers-prvni"], icon: "customers" },
-      { page: "customers", title: "Projděte jeho zakázky", description: "Pod kartou jsou všechny zakázky zákazníka, kliknutím otevřete detail. Zaškrtnutím Neposílat žádosti o recenzi ho vyřadíte z automatických žádostí.", selector: sel("customers-zakazky"), klik: ["customers-prvni"], icon: "orders" },
-      { page: "customers", title: "Klikněte na + Vytvořit zakázku", description: "Aplikace přepne na Zakázky a otevře příjem s tímto zákazníkem už vyplněným.", selector: sel("customers-nova-zakazka"), klik: ["customers-prvni"], icon: "orders" },
-      { page: "customers", title: "Hotovo", description: "Údaje zákazníka jsou uložené a nabídnou se při dalším příjmu i na fakturách. Zákazníky z jiného systému nahrajete najednou tlačítkem Import z CSV.", selector: sel("customers-import"), icon: "customers" },
+      { page: "customers", title: "Projděte jeho zakázky", description: "Na kartě jsou otevřené zakázky, zařízení zákazníka a historie zakázek, kliknutím otevřete detail. Níž jsou faktury a souhlasy; zaškrtnutím Neposílat žádosti o recenzi ho vyřadíte z automatických žádostí.", selector: sel("customers-zakazky"), klik: ["customers-prvni"], icon: "orders" },
+      { page: "customers", title: "Klikněte na + Nová zakázka", description: "Aplikace přepne na Zakázky a otevře příjem s tímto zákazníkem už vyplněným.", selector: sel("customers-nova-zakazka"), klik: ["customers-prvni"], icon: "orders" },
+      { page: "customers", title: "Hotovo", description: "Údaje zákazníka jsou uložené a nabídnou se při dalším příjmu i na fakturách. Zákazníky z jiného systému nahrajete najednou tlačítkem Import z CSV, jednotlivého zákazníka založíte tlačítkem + Zákazník.", selector: sel("customers-import"), icon: "customers" },
     ],
   },
   {
