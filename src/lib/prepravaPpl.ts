@@ -4,7 +4,7 @@
  * Volání PPL dělá edge funkce zasilka-ppl (client secret servisu je ve Vaultu,
  * klient ho nevidí). Tady je načtení nastavení a zásilek, volání funkce,
  * texty pro UI a výběr výchozího dopravce. Viz
- * supabase/migrations/20270116100000_zasilky_ppl.sql.
+ * supabase/migrations/20270121100000_zasilky_ppl.sql.
  */
 import { supabase, supabaseUrl, supabaseAnonKey, supabaseFetch } from "./supabaseClient";
 import { token } from "./prepravaDpd";

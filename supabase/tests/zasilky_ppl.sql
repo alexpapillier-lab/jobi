@@ -1,4 +1,4 @@
--- Testy přepravy PPL ze Zásilek (migrace 20270116100000_zasilky_ppl.sql).
+-- Testy přepravy PPL ze Zásilek (migrace 20270121100000_zasilky_ppl.sql).
 -- Jen LOKÁLNÍ databáze, vše v transakci s ROLLBACK:
 --   PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -d postgres -f supabase/tests/zasilky_ppl.sql
 --
