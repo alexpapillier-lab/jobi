@@ -92,6 +92,8 @@ export function mapSupabaseTicketToTicketEx(supabaseTicket: any): TicketEx {
     version: typeof supabaseTicket.version === "number" ? supabaseTicket.version : undefined,
     branchId: typeof supabaseTicket.branch_id === "string" ? supabaseTicket.branch_id : null,
     firmaId: typeof supabaseTicket.firma_id === "string" ? supabaseTicket.firma_id : null,
+    firmaRucne: supabaseTicket.firma_rucne === true,
+    firmaPravidloId: typeof supabaseTicket.firma_pravidlo_id === "string" ? supabaseTicket.firma_pravidlo_id : null,
     assignedTo: typeof supabaseTicket.assigned_to === "string" ? supabaseTicket.assigned_to : null,
     locationBranchId: typeof supabaseTicket.location_branch_id === "string" ? supabaseTicket.location_branch_id : null,
     transitShipmentId: typeof supabaseTicket.transit_shipment_id === "string" ? supabaseTicket.transit_shipment_id : null,

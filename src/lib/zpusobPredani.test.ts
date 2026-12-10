@@ -12,6 +12,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { druhPredani, duvodMimoPredani, normalizujDruhyPredani, predaniPlatiProAkci } from "./automations";
+import { predaniZObjednavky } from "../../supabase/functions/_shared/zpusobPredani";
 import { draftConditions, emptyDraft, ruleToDraft, validateDraft } from "../pages/Settings/Automations/helpers";
 import type { AutomationRule } from "./automations";
 
@@ -115,5 +116,21 @@ describe("editor pravidla", () => {
     expect(d.handoffFilter).toBe(true);
     expect(d.handoffKinds).toEqual(["osobne"]);
     expect(ruleToDraft({ ...rule, conditions: {} }, "ready").handoffFilter).toBe(false);
+  });
+});
+
+describe("doprava z webové objednávky", () => {
+  it("zásilka přepravcem se svozem kurýrem je pošta, ne kurýr", () => {
+    expect(druhPredani("Poštou – DPD – svoz kurýrem")).toBe("posta");
+    expect(druhPredani("Prostřednictvím kurýra po Praze")).toBe("kuryr");
+  });
+
+  it("text dopravy se převede na způsob předání bez zdvojení", () => {
+    expect(predaniZObjednavky("")).toBe("");
+    expect(predaniZObjednavky("Osobně")).toBe("Osobně");
+    expect(predaniZObjednavky("Poštou")).toBe("Poštou");
+    expect(predaniZObjednavky("DPD – svoz kurýrem")).toBe("Poštou – DPD – svoz kurýrem");
+    expect(predaniZObjednavky("Zásilkovna")).toBe("Poštou – Zásilkovna");
+    expect(predaniZObjednavky("Prostřednictvím kurýra po Praze")).toBe("Prostřednictvím kurýra po Praze");
   });
 });

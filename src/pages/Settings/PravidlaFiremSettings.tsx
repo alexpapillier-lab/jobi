@@ -4,57 +4,167 @@ import { SectionHeading } from "../../components/SectionHeading";
 import { PlusIcon, TrashIcon } from "../../components/icons";
 import { showToast } from "../../components/Toast";
 import { useBranches } from "../../context/BranchContext";
-import { loadDevicesFromDb, type DevicesData } from "../../lib/devicesDb";
+import { supabase } from "../../lib/supabaseClient";
+import { formatCurrency } from "../../lib/invoiceMath";
 import type { Firma } from "../../lib/firmy";
-import { KLIC_PRAVIDEL, normalizujPravidla, POPIS_TYPU, type PravidloFirmy, type TypPravidla } from "../../lib/firmyPravidla";
-import { mergeServiceConfig, nactiServiceConfig } from "../../lib/serviceSettingsSync";
+import {
+  bezPodminek,
+  dnesVPraze,
+  firmyBezIco,
+  nactiOdhad,
+  nactiPravidla,
+  ulozPravidla,
+  KODY_ZARIZENI,
+  POPIS_ZARIZENI,
+  type KodZarizeni,
+  type NastaveniPrirazeni,
+  type OdhadPravidla,
+  type Pravidlo,
+} from "../../lib/firmyPravidla";
+import { DRUH_PREDANI_LABELS, DRUHY_PREDANI, type DruhPredani } from "../../lib/automations";
+import { FieldLabel, TextInput } from "../../lib/settingsUi";
+
+const kc = (n: number) => formatCurrency(n, "CZK");
+
+/** Skupiny kódů zařízení pro výběr (pořadí jako KODY_ZARIZENI). */
+const SKUPINY_VYBERU: { nazev: string; kody: KodZarizeni[] }[] = [
+  { nazev: "Apple", kody: KODY_ZARIZENI.filter((k) => k.startsWith("apple")) as KodZarizeni[] },
+  { nazev: "Dyson", kody: KODY_ZARIZENI.filter((k) => k.startsWith("dyson")) as KodZarizeni[] },
+  { nazev: "Ostatní", kody: ["ostatni"] },
+];
+
+function novePravidlo(firmaId: string | null): Pravidlo {
+  return { id: crypto.randomUUID(), poradi: 0, nazev: "", aktivni: true, pobocky: [], zakaznici: [], jenB2b: false, zarizeni: [], predani: [], firmaId };
+}
+
+function Prepinac({ zapnuto, onClick, children, title }: { zapnuto: boolean; onClick: () => void; children: React.ReactNode; title?: string }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={zapnuto}
+      title={title}
+      onClick={onClick}
+      style={{
+        padding: "3px 10px", borderRadius: 999, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit",
+        border: `1px solid ${zapnuto ? "var(--accent)" : "var(--border)"}`,
+        background: zapnuto ? "var(--accent-soft)" : "var(--panel)",
+        color: zapnuto ? "var(--accent)" : "var(--muted)",
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Výběr konkrétních zákazníků: hledání podle jména / firmy, vybraní jako štítky. */
+function VyberZakazniku({ serviceId, ids, jmena, onZmena }: { serviceId: string; ids: string[]; jmena: Record<string, string>; onZmena: (ids: string[], nova: Record<string, string>) => void }) {
+  const [hledat, setHledat] = useState("");
+  const [nalezeno, setNalezeno] = useState<{ id: string; jmeno: string }[]>([]);
+  useEffect(() => {
+    const q = hledat.trim();
+    if (q.length < 2 || !supabase) { setNalezeno([]); return; }
+    let zruseno = false;
+    const t = setTimeout(() => {
+      const vzor = `%${q.replace(/[%_,()]/g, " ")}%`;
+      void (supabase!.from("customers") as any)
+        .select("id, name, company")
+        .eq("service_id", serviceId)
+        .or(`name.ilike.${vzor},company.ilike.${vzor}`)
+        .limit(8)
+        .then(({ data }: { data: { id: string; name: string | null; company: string | null }[] | null }) => {
+          if (!zruseno) setNalezeno((data ?? []).map((c) => ({ id: c.id, jmeno: [c.name, c.company].filter(Boolean).join(" · ") || "Bez jména" })));
+        });
+    }, 250);
+    return () => { zruseno = true; clearTimeout(t); };
+  }, [hledat, serviceId]);
+
+  return (
+    <div style={{ display: "grid", gap: 6 }}>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        {ids.map((id) => (
+          <span key={id} className="ui-pill" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+            {jmena[id] ?? "Smazaný zákazník"}
+            <button type="button" aria-label={`Odebrat ${jmena[id] ?? "zákazníka"}`} onClick={() => onZmena(ids.filter((x) => x !== id), {})}
+              style={{ border: 0, background: "none", cursor: "pointer", color: "var(--muted)", padding: 0, fontSize: 14, lineHeight: 1 }}>×</button>
+          </span>
+        ))}
+      </div>
+      <div style={{ position: "relative", maxWidth: 320 }}>
+        <TextInput value={hledat} onChange={(e) => setHledat(e.target.value)} placeholder="Přidat zákazníka – jméno nebo firma" aria-label="Hledat zákazníka pro pravidlo" style={{ width: "100%", padding: "6px 10px", fontSize: 13 }} />
+        {nalezeno.length > 0 && (
+          <div role="listbox" style={{ position: "absolute", zIndex: 5, top: "100%", left: 0, right: 0, background: "var(--panel)", border: "1px solid var(--border)", borderRadius: 10, boxShadow: "var(--shadow-md, 0 6px 20px rgba(0,0,0,.12))", marginTop: 4, overflow: "hidden" }}>
+            {nalezeno.map((c) => (
+              <button key={c.id} type="button" role="option" aria-selected={ids.includes(c.id)} disabled={ids.includes(c.id)}
+                onClick={() => { onZmena([...ids, c.id], { [c.id]: c.jmeno }); setHledat(""); }}
+                style={{ display: "block", width: "100%", textAlign: "left", padding: "7px 10px", border: 0, background: "none", cursor: "pointer", color: "var(--text)", fontSize: 13, fontFamily: "inherit" }}>
+                {c.jmeno}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function UpozorneniBezIco({ firmy }: { firmy: Firma[] }) {
+  if (firmy.length === 0) return null;
+  return (
+    <div role="alert" data-testid="firma-bez-ico" style={{ padding: "10px 12px", borderRadius: 10, border: "1px solid var(--danger)", background: "var(--danger-soft, rgba(220,38,38,.08))", color: "var(--danger-text)", fontSize: "var(--text-sm)", lineHeight: 1.5 }}>
+      <strong>Na dokladech bude chybět IČO.</strong>{" "}
+      {firmy.map((f) => f.nazev).join(", ")} {firmy.length === 1 ? "nemá" : "nemají"} vyplněné IČO, a přesto na {firmy.length === 1 ? "ni" : "ně"} pravidla
+      posílají zakázky. Zakázkový list, faktura i portál vyjdou bez IČO. Doplňte ho v úpravě firmy hned, jak ho firma dostane.
+    </div>
+  );
+}
 
 /**
- * Pravidla přiřazení firmy podle zařízení (Nastavení → Firmy). Při příjmu
- * se firma zakázky předvyplní podle nejpřesnějšího pravidla (model >
- * kategorie > značka > vše ostatní; pravidlo pobočky před „všemi pobočkami“).
- * Ukládá se celý seznam do configu servisu (`firmyPravidla`).
+ * Nastavení → Firmy → Pravidla přiřazení. Seřazený seznam „podmínky →
+ * firma“, první shoda vyhrává; podmínky v jednom pravidle platí zároveň.
+ * Rozhoduje server (migrace 20270115100000), tady se pravidla jen upravují.
  */
 export function PravidlaFiremSettings({ activeServiceId, firmy, nazevHlavni }: { activeServiceId: string; firmy: Firma[]; nazevHlavni: string }) {
   const { branches, isMulti } = useBranches();
-  const [pravidla, setPravidla] = useState<PravidloFirmy[]>([]);
-  const [ulozene, setUlozene] = useState("[]");
   const [stav, setStav] = useState<"nacitam" | "ok" | "chyba">("nacitam");
-  const [katalog, setKatalog] = useState<DevicesData | null>(null);
+  const [nastaveni, setNastaveni] = useState<NastaveniPrirazeni | null>(null);
+  const [pravidla, setPravidla] = useState<Pravidlo[]>([]);
+  const [ulozene, setUlozene] = useState<string>("");
+  const [puvodniIds, setPuvodniIds] = useState<string[]>([]);
+  const [jmena, setJmena] = useState<Record<string, string>>({});
   const [ukladam, setUkladam] = useState(false);
+  const [odhad, setOdhad] = useState<OdhadPravidla[] | null>(null);
+  const [odhadNacitam, setOdhadNacitam] = useState(false);
+  const [verze, setVerze] = useState(0);
 
   useEffect(() => {
     let zruseno = false;
     setStav("nacitam");
-    void nactiServiceConfig(activeServiceId).then((r) => {
+    void nactiPravidla(activeServiceId).then((r) => {
       if (zruseno) return;
-      // Při chybě načtení se neukládá – uložení by přepsalo pravidla v databázi prázdnými.
-      if (r.stav === "chyba") { setStav("chyba"); return; }
-      const p = normalizujPravidla(r.stav === "ok" ? r.config[KLIC_PRAVIDEL] : []);
-      setPravidla(p);
-      setUlozene(JSON.stringify(p));
+      // Bez načtení se neukládá – uložení by přepsalo pravidla v databázi.
+      if (!r.data) { setStav("chyba"); return; }
+      setNastaveni(r.data.nastaveni);
+      setPravidla(r.data.pravidla);
+      setPuvodniIds(r.data.pravidla.map((p) => p.id));
+      setUlozene(JSON.stringify([r.data.nastaveni, r.data.pravidla]));
       setStav("ok");
+      const ids = [...new Set(r.data.pravidla.flatMap((p) => p.zakaznici))];
+      if (ids.length > 0 && supabase) {
+        void (supabase.from("customers") as any).select("id, name, company").in("id", ids).then(({ data }: { data: { id: string; name: string | null; company: string | null }[] | null }) => {
+          if (!zruseno) setJmena(Object.fromEntries((data ?? []).map((c) => [c.id, [c.name, c.company].filter(Boolean).join(" · ") || "Bez jména"])));
+        });
+      }
     });
-    void loadDevicesFromDb(activeServiceId).then((r) => { if (!zruseno) setKatalog(r.data); });
     return () => { zruseno = true; };
-  }, [activeServiceId]);
+  }, [activeServiceId, verze]);
 
-  const nazvyCilu = useMemo(() => {
-    const znacky = new Map((katalog?.brands ?? []).map((b) => [b.id, b.name]));
-    const kategorie = new Map((katalog?.categories ?? []).map((c) => [c.id, `${znacky.get(c.brandId) ?? ""} › ${c.name}`]));
-    const modely = (katalog?.models ?? []).map((m) => ({ id: m.id, nazev: `${kategorie.get(m.categoryId) ?? ""} › ${m.name}` }));
-    return {
-      znacka: [...znacky.entries()].map(([id, nazev]) => ({ id, nazev })).sort((a, b) => a.nazev.localeCompare(b.nazev, "cs")),
-      kategorie: [...kategorie.entries()].map(([id, nazev]) => ({ id, nazev })).sort((a, b) => a.nazev.localeCompare(b.nazev, "cs")),
-      model: modely.sort((a, b) => a.nazev.localeCompare(b.nazev, "cs")),
-    } as Record<Exclude<TypPravidla, "vse">, { id: string; nazev: string }[]>;
-  }, [katalog]);
+  const zmeneno = stav === "ok" && JSON.stringify([nastaveni, pravidla]) !== ulozene;
+  const aktivniFirmy = firmy.filter((f) => !f.archivovana);
+  const bezIco = useMemo(() => firmyBezIco(firmy, pravidla, nastaveni), [firmy, pravidla, nastaveni]);
+  const nazevFirmy = (id: string | null) => (id ? (firmy.find((f) => f.id === id)?.nazev ?? "Smazaná firma") : (nazevHlavni || "Hlavní firma"));
 
-  const zmeneno = JSON.stringify(pravidla) !== ulozene;
-  const nekompletni = pravidla.some((p) => p.typ !== "vse" && !p.cilId);
-
-  const uprav = (id: string, zmena: Partial<PravidloFirmy>) =>
-    setPravidla((ps) => ps.map((p) => (p.id === id ? { ...p, ...zmena, ...(zmena.typ ? { cilId: null } : {}) } : p)));
+  const uprav = (id: string, zmena: Partial<Pravidlo>) => setPravidla((ps) => ps.map((p) => (p.id === id ? { ...p, ...zmena } : p)));
+  const prepni = <T,>(seznam: T[], x: T): T[] => (seznam.includes(x) ? seznam.filter((y) => y !== x) : [...seznam, x]);
   const posun = (i: number, o: number) => setPravidla((ps) => {
     const j = i + o;
     if (j < 0 || j >= ps.length) return ps;
@@ -64,73 +174,203 @@ export function PravidlaFiremSettings({ activeServiceId, firmy, nazevHlavni }: {
   });
 
   const uloz = async () => {
-    if (nekompletni) { showToast("U každého pravidla vyberte značku, kategorii nebo model.", "error"); return; }
+    if (nastaveni && !nastaveni.platneOd) { showToast("Vyplňte, od kdy pravidla platí.", "error"); return; }
     setUkladam(true);
-    const r = await mergeServiceConfig(activeServiceId, { [KLIC_PRAVIDEL]: pravidla });
+    const r = await ulozPravidla(activeServiceId, nastaveni, pravidla, puvodniIds);
     setUkladam(false);
     if (r.error) { showToast(`Uložení selhalo: ${r.error}`, "error"); return; }
-    setUlozene(JSON.stringify(pravidla));
     showToast("Pravidla uložena.", "success");
+    setOdhad(null);
+    setVerze((v) => v + 1);
   };
 
+  const spocitejOdhad = async () => {
+    setOdhadNacitam(true);
+    const r = await nactiOdhad(activeServiceId);
+    setOdhadNacitam(false);
+    if (r.error) { showToast(`Odhad se nepodařilo spočítat: ${r.error}`, "error"); return; }
+    setOdhad(r.odhad);
+  };
+  const odhadPravidla = (pravidloId: string | null) => odhad?.filter((o) => o.pravidloId === pravidloId).reduce((a, o) => ({ zakazek: a.zakazek + o.zakazek, castka: a.castka + o.castka }), { zakazek: 0, castka: 0 });
+  const odhadFirem = useMemo(() => {
+    if (!odhad) return [];
+    const m = new Map<string | null, { zakazek: number; castka: number }>();
+    for (const o of odhad) {
+      const x = m.get(o.firmaId) ?? { zakazek: 0, castka: 0 };
+      m.set(o.firmaId, { zakazek: x.zakazek + o.zakazek, castka: x.castka + o.castka });
+    }
+    return [...m.entries()].sort((a, b) => b[1].castka - a[1].castka);
+  }, [odhad]);
+
   const pole: React.CSSProperties = { width: "auto", minWidth: 0, padding: "6px 10px", fontSize: 13 };
-  const aktivniFirmy = firmy.filter((f) => !f.archivovana);
+  const radekPodminky: React.CSSProperties = { display: "grid", gridTemplateColumns: "minmax(90px, 110px) 1fr", gap: 8, alignItems: "start" };
+  const popisPodminky: React.CSSProperties = { color: "var(--muted)", fontSize: 12, fontWeight: 600, paddingTop: 4 };
+
+  const vybraneZarizeni = (p: Pravidlo) => p.zarizeni.map((k) => POPIS_ZARIZENI[k]).join(", ");
+  const shrnuti = (p: Pravidlo): string => {
+    const casti: string[] = [];
+    if (p.pobocky.length) casti.push(`pobočka ${p.pobocky.map((id) => branches.find((b) => b.id === id)?.name ?? "smazaná").join(" nebo ")}`);
+    if (p.zakaznici.length) casti.push(`zákazník ${p.zakaznici.map((id) => jmena[id] ?? "smazaný").join(" nebo ")}`);
+    if (p.jenB2b) casti.push("B2B zákazník");
+    if (p.zarizeni.length) casti.push(vybraneZarizeni(p));
+    if (p.predani.length) casti.push(p.predani.map((d) => DRUH_PREDANI_LABELS[d].toLowerCase()).join(" nebo "));
+    return casti.length ? casti.join(" a zároveň ") : "každá zakázka";
+  };
 
   return (
     <Card data-tour="firmy-pravidla">
-      <SectionHeading size="sm">Pravidla přiřazení podle zařízení</SectionHeading>
+      <SectionHeading size="sm">Automatické přiřazení firmy</SectionHeading>
       <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", marginTop: "calc(-1 * var(--space-2))", lineHeight: 1.5 }}>
-        Při příjmu se firma zakázky vyplní sama podle zařízení z katalogu. Platí nejpřesnější pravidlo: model, pak kategorie,
-        pak značka, nakonec „vše ostatní“; pravidlo pro pobočku má přednost před pravidlem pro všechny pobočky. Ručně jde firmu
-        u zakázky vždy změnit. Zařízení, na které nesedí žádné pravidlo, připadne hlavní firmě.
+        Firma se zakázce přiřadí sama při vzniku – i u objednávky z webu, rezervace nebo importu – a znovu při změně pobočky,
+        zákazníka, zařízení nebo způsobu předání, dokud zakázka nemá doklad (fakturu, podepsané převzetí, souhlas z webu).
+        Pravidla se zkoušejí shora dolů a platí <strong>první, které sedí</strong>. Podmínky v jednom pravidle musí platit
+        všechny najednou; pro „A nebo B“ přidejte dvě pravidla. Ruční výběr firmy u zakázky má vždy přednost.
       </div>
 
       {stav === "nacitam" && <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", marginTop: 12 }}>Načítání…</div>}
       {stav === "chyba" && <div style={{ color: "var(--danger-text)", fontSize: "var(--text-sm)", marginTop: 12 }}>Pravidla se nepodařilo načíst. Obnovte stránku – bez načtení je nejde uložit.</div>}
 
-      {stav === "ok" && (
-        <div style={{ display: "grid", gap: 8, marginTop: 12 }}>
-          {pravidla.length === 0 && <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)" }}>Zatím žádné pravidlo – všechny zakázky připadnou hlavní firmě, pokud firmu nevyberete ručně.</div>}
-          {pravidla.map((p, i) => (
-            <div key={p.id} data-testid="pravidlo-firmy" style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", padding: "8px 10px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--panel-2)" }}>
-              {isMulti && (
-                <select className="ui-input" aria-label="Pobočka pravidla" value={p.pobockaId ?? ""} onChange={(e) => uprav(p.id, { pobockaId: e.target.value || null })} style={pole}>
-                  <option value="">Všechny pobočky</option>
-                  {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-                </select>
-              )}
-              <select className="ui-input" aria-label="Druh pravidla" value={p.typ} onChange={(e) => uprav(p.id, { typ: e.target.value as TypPravidla })} style={pole}>
-                {(["znacka", "kategorie", "model", "vse"] as TypPravidla[]).map((t) => <option key={t} value={t}>{POPIS_TYPU[t]}</option>)}
-              </select>
-              {p.typ !== "vse" && (
-                <select className="ui-input" aria-label="Zařízení pravidla" value={p.cilId ?? ""} onChange={(e) => uprav(p.id, { cilId: e.target.value || null })} style={{ ...pole, maxWidth: 320, borderColor: p.cilId ? undefined : "var(--warning)" }}>
-                  <option value="">Vyberte…</option>
-                  {nazvyCilu[p.typ].map((c) => <option key={c.id} value={c.id}>{c.nazev}</option>)}
-                  {p.cilId && !nazvyCilu[p.typ].some((c) => c.id === p.cilId) && <option value={p.cilId}>Smazané z katalogu</option>}
-                </select>
-              )}
-              <span style={{ color: "var(--muted)" }}>→</span>
-              <select className="ui-input" aria-label="Firma pravidla" value={p.firmaId ?? ""} onChange={(e) => uprav(p.id, { firmaId: e.target.value || null })} style={pole}>
-                <option value="">{nazevHlavni || "Hlavní firma"}</option>
-                {aktivniFirmy.map((f) => <option key={f.id} value={f.id}>{f.nazev}</option>)}
-                {p.firmaId && !aktivniFirmy.some((f) => f.id === p.firmaId) && <option value={p.firmaId}>Archivovaná / smazaná firma</option>}
-              </select>
-              <span style={{ marginLeft: "auto", display: "flex", gap: 4 }}>
-                <Button size="sm" variant="ghost" iconOnly aria-label="Posunout nahoru" icon={<span aria-hidden>▲</span>} disabled={i === 0} onClick={() => posun(i, -1)} />
-                <Button size="sm" variant="ghost" iconOnly aria-label="Posunout dolů" icon={<span aria-hidden>▼</span>} disabled={i === pravidla.length - 1} onClick={() => posun(i, 1)} />
-                <Button size="sm" variant="ghost" iconOnly aria-label="Smazat pravidlo" icon={<TrashIcon size={13} />} onClick={() => setPravidla((ps) => ps.filter((x) => x.id !== p.id))} />
-              </span>
+      {stav === "ok" && !nastaveni && pravidla.length === 0 && (
+        <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginTop: 12 }}>
+          <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", flex: "1 1 260px" }}>Přiřazení je vypnuté – firmu vybíráte u zakázky ručně, jinak připadne hlavní firmě.</div>
+          <Button data-tour="firmy-pravidla-zapnout" size="sm" variant="primary" onClick={() => { setNastaveni({ zapnuto: true, platneOd: dnesVPraze(), vychoziFirmaId: null }); setPravidla([novePravidlo(aktivniFirmy[0]?.id ?? null)]); }}>
+            Nastavit pravidla
+          </Button>
+        </div>
+      )}
+
+      {stav === "ok" && (nastaveni || pravidla.length > 0) && (
+        <div style={{ display: "grid", gap: 12, marginTop: 12 }}>
+          <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-end", padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)" }}>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 600, color: "var(--text)", cursor: "pointer" }}>
+              <input type="checkbox" checked={nastaveni?.zapnuto ?? false} onChange={(e) => setNastaveni((n) => ({ platneOd: dnesVPraze(), vychoziFirmaId: null, ...n, zapnuto: e.target.checked }))} />
+              Přiřazovat automaticky
+            </label>
+            <div>
+              <FieldLabel>Platí od</FieldLabel>
+              <TextInput type="date" aria-label="Pravidla platí od" value={nastaveni?.platneOd ?? ""} onChange={(e) => setNastaveni((n) => ({ zapnuto: true, vychoziFirmaId: null, ...n, platneOd: e.target.value }))} style={pole} />
             </div>
-          ))}
+            <div>
+              <FieldLabel>Když žádné pravidlo nesedí</FieldLabel>
+              <select className="ui-input" aria-label="Výchozí firma" value={nastaveni?.vychoziFirmaId ?? ""} onChange={(e) => setNastaveni((n) => ({ zapnuto: true, platneOd: dnesVPraze(), ...n, vychoziFirmaId: e.target.value || null }))} style={pole}>
+                <option value="">{nazevHlavni || "Hlavní firma"}</option>
+                {aktivniFirmy.map((f) => <option key={f.id} value={f.id}>{f.nazev}{f.ico ? "" : " – bez IČO"}</option>)}
+              </select>
+            </div>
+            <div style={{ color: "var(--muted)", fontSize: 12, flex: "1 1 220px", lineHeight: 1.4 }}>
+              Zakázky založené před tímto dnem se nemění. Firma, která má vyplněné „Platí od“ později, dostane zakázky až od toho dne.
+            </div>
+          </div>
+
+          <UpozorneniBezIco firmy={bezIco} />
+
+          {pravidla.map((p, i) => {
+            const firma = firmy.find((f) => f.id === p.firmaId);
+            const o = odhadPravidla(p.id);
+            const zakryva = bezPodminek(p) && p.aktivni && i < pravidla.length - 1;
+            return (
+              <div key={p.id} data-testid="pravidlo-firmy" style={{ display: "grid", gap: 8, padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--panel-2)", opacity: p.aktivni ? 1 : 0.6 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <span style={{ fontWeight: 700, color: "var(--muted)", minWidth: 22 }}>{i + 1}.</span>
+                  <TextInput value={p.nazev} onChange={(e) => uprav(p.id, { nazev: e.target.value })} placeholder="Název (nepovinné), např. Apple a B2B" aria-label="Název pravidla" style={{ ...pole, flex: "1 1 200px" }} maxLength={120} />
+                  <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--muted)", cursor: "pointer" }}>
+                    <input type="checkbox" checked={p.aktivni} onChange={(e) => uprav(p.id, { aktivni: e.target.checked })} /> Zapnuté
+                  </label>
+                  <span style={{ display: "flex", gap: 4 }}>
+                    <Button size="sm" variant="ghost" iconOnly aria-label="Posunout nahoru" icon={<span aria-hidden>▲</span>} disabled={i === 0} onClick={() => posun(i, -1)} />
+                    <Button size="sm" variant="ghost" iconOnly aria-label="Posunout dolů" icon={<span aria-hidden>▼</span>} disabled={i === pravidla.length - 1} onClick={() => posun(i, 1)} />
+                    <Button size="sm" variant="ghost" iconOnly aria-label="Smazat pravidlo" icon={<TrashIcon size={13} />} onClick={() => setPravidla((ps) => ps.filter((x) => x.id !== p.id))} />
+                  </span>
+                </div>
+
+                {isMulti && (
+                  <div style={radekPodminky}>
+                    <span style={popisPodminky}>Pobočka</span>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      {branches.map((b) => <Prepinac key={b.id} zapnuto={p.pobocky.includes(b.id)} onClick={() => uprav(p.id, { pobocky: prepni(p.pobocky, b.id) })}>{b.name}</Prepinac>)}
+                    </div>
+                  </div>
+                )}
+                <div style={radekPodminky}>
+                  <span style={popisPodminky}>Zákazník</span>
+                  <div style={{ display: "grid", gap: 6 }}>
+                    <VyberZakazniku serviceId={activeServiceId} ids={p.zakaznici} jmena={jmena}
+                      onZmena={(ids, nova) => { setJmena((j) => ({ ...j, ...nova })); uprav(p.id, { zakaznici: ids }); }} />
+                    <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--text)", cursor: "pointer" }}>
+                      <input type="checkbox" checked={p.jenB2b} onChange={(e) => uprav(p.id, { jenB2b: e.target.checked })} />
+                      Jen B2B zákazník <span style={{ color: "var(--muted)", fontSize: 12 }}>(příznak B2B na kartě, nebo „B2B“ ve jméně či firmě)</span>
+                    </label>
+                  </div>
+                </div>
+                <div style={radekPodminky}>
+                  <span style={popisPodminky}>Zařízení</span>
+                  <div style={{ display: "grid", gap: 6 }}>
+                    {SKUPINY_VYBERU.map((s) => (
+                      <div key={s.nazev} style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                        {s.kody.map((k) => <Prepinac key={k} zapnuto={p.zarizeni.includes(k)} onClick={() => uprav(p.id, { zarizeni: prepni(p.zarizeni, k) })}>{POPIS_ZARIZENI[k]}</Prepinac>)}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div style={radekPodminky}>
+                  <span style={popisPodminky}>Předání</span>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    {DRUHY_PREDANI.map((d: DruhPredani) => <Prepinac key={d} zapnuto={p.predani.includes(d)} onClick={() => uprav(p.id, { predani: prepni(p.predani, d) })}>{DRUH_PREDANI_LABELS[d]}</Prepinac>)}
+                  </div>
+                </div>
+                <div style={radekPodminky}>
+                  <span style={{ ...popisPodminky, color: "var(--text)" }}>→ Firma</span>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                    <select className="ui-input" aria-label="Firma pravidla" value={p.firmaId ?? ""} onChange={(e) => uprav(p.id, { firmaId: e.target.value || null })} style={pole}>
+                      <option value="">{nazevHlavni || "Hlavní firma"}</option>
+                      {aktivniFirmy.map((f) => <option key={f.id} value={f.id}>{f.nazev}{f.ico ? "" : " – bez IČO"}</option>)}
+                      {p.firmaId && !aktivniFirmy.some((f) => f.id === p.firmaId) && <option value={p.firmaId}>{firma ? `${firma.nazev} (archivovaná – pravidlo se přeskočí)` : "Smazaná firma"}</option>}
+                    </select>
+                    {firma && !firma.ico.trim() && <span style={{ color: "var(--danger-text)", fontSize: 12, fontWeight: 700 }}>Bez IČO</span>}
+                  </div>
+                </div>
+                <div style={{ color: "var(--muted)", fontSize: 12, lineHeight: 1.5 }}>
+                  Když {shrnuti(p)} → <strong style={{ color: "var(--text)" }}>{nazevFirmy(p.firmaId)}</strong>
+                  {o && <> · za 12 měsíců by to bylo <strong>{o.zakazek}</strong> zakázek za <strong>{kc(o.castka)}</strong></>}
+                </div>
+                {zakryva && <div style={{ color: "var(--warning-text)", fontSize: 12 }}>Pravidlo bez podmínek sedí na každou zakázku – pravidla pod ním se nikdy nepoužijí.</div>}
+              </div>
+            );
+          })}
+
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "8px 12px", borderRadius: 10, border: "1px dashed var(--border)", color: "var(--muted)", fontSize: 13 }}>
+            Ostatní zakázky → <strong style={{ color: "var(--text)" }}>{nazevFirmy(nastaveni?.vychoziFirmaId ?? null)}</strong>
+            {odhad && (() => { const o = odhadPravidla(null); return o ? <span>· za 12 měsíců {o.zakazek} zakázek za {kc(o.castka)}</span> : null; })()}
+          </div>
+
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "space-between", marginTop: 4 }}>
-            <Button size="sm" variant="soft" icon={<PlusIcon size={13} />} onClick={() => setPravidla((ps) => [...ps, { id: crypto.randomUUID(), pobockaId: null, typ: "znacka", cilId: null, firmaId: aktivniFirmy[0]?.id ?? null }])}>
-              Přidat pravidlo
-            </Button>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <Button size="sm" variant="soft" icon={<PlusIcon size={13} />} onClick={() => setPravidla((ps) => [...ps, novePravidlo(aktivniFirmy[0]?.id ?? null)])}>Přidat pravidlo</Button>
+              <Button size="sm" variant="ghost" disabled={odhadNacitam || zmeneno} title={zmeneno ? "Nejdřív pravidla uložte" : "Podle vydaných zakázek za posledních 12 měsíců"} onClick={() => void spocitejOdhad()}>
+                {odhadNacitam ? "Počítám…" : "Odhad za 12 měsíců"}
+              </Button>
+            </div>
             <div style={{ display: "flex", gap: 8 }}>
-              {zmeneno && <Button size="sm" variant="ghost" onClick={() => setPravidla(JSON.parse(ulozene))} disabled={ukladam}>Zahodit změny</Button>}
+              {zmeneno && (
+                <Button size="sm" variant="ghost" disabled={ukladam} onClick={() => { const [n, ps] = JSON.parse(ulozene) as [NastaveniPrirazeni | null, Pravidlo[]]; setNastaveni(n); setPravidla(ps); }}>Zahodit změny</Button>
+              )}
               <Button data-tour="firmy-pravidla-ulozit" size="sm" variant="primary" onClick={() => void uloz()} disabled={!zmeneno || ukladam}>{ukladam ? "Ukládám…" : "Uložit pravidla"}</Button>
             </div>
           </div>
+
+          {odhad && (
+            <div data-testid="odhad-firem" style={{ padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)", fontSize: 13, display: "grid", gap: 4 }}>
+              <div style={{ fontWeight: 700, color: "var(--text)" }}>Odhad podle dnešních pravidel – vydané zakázky za posledních 12 měsíců</div>
+              {odhadFirem.length === 0 && <div style={{ color: "var(--muted)" }}>Žádné vydané zakázky.</div>}
+              {odhadFirem.map(([fid, x]) => (
+                <div key={fid ?? "hlavni"} style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+                  <span>{nazevFirmy(fid)}</span>
+                  <span style={{ fontVariantNumeric: "tabular-nums" }}>{x.zakazek} zakázek · <strong>{kc(x.castka)}</strong></span>
+                </div>
+              ))}
+              <div style={{ color: "var(--muted)", fontSize: 12 }}>Jen orientačně: nepočítá ruční výběr ani faktury bez zakázky. Limit plátce DPH je {kc(2_000_000)} za kalendářní rok – stav obratu je v přehledu níž.</div>
+            </div>
+          )}
         </div>
       )}
     </Card>
