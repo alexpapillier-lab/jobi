@@ -11,6 +11,8 @@ import { supabase } from "../../lib/supabaseClient";
 import { zkopirovat } from "../../lib/schranka";
 import { SmsSouhlasy } from "../../components/SmsSouhlasy";
 import { NeposilatRecenze } from "./NeposilatRecenze";
+import { StitkyZakaznika } from "./StitkyZakaznika";
+import type { BarvaStitku, Stitek } from "./slouceni";
 import type { CustomerRecord } from "./CustomerList";
 import {
   barvaAvataru, inicialy, pocetZakazek, relativneDatum, seskupZarizeni, telOdkaz, type SouhrnZakazek,
@@ -42,6 +44,25 @@ const POPISY_POLI: Record<string, string> = {
   name: "Jméno", phone: "Telefon", email: "E-mail", address_street: "Ulice", address_city: "Město", address_zip: "PSČ",
   company: "Firma", ico: "IČO", dic: "DIČ", note: "Poznámka",
 };
+
+/** Záznam sloučení v historii karty (zakaznik_sloucit). */
+type DiffSlouceni = {
+  slouceno_z?: { name?: string | null; phone?: string | null; email?: string | null };
+  presunuto?: { zakazky?: number; faktury?: number; reklamace?: number };
+};
+
+function popisSlouceni(diff: unknown): string {
+  const d = (diff ?? {}) as DiffSlouceni;
+  const z = d.slouceno_z ?? {};
+  const kdo = [z.name, z.phone, z.email].filter(Boolean).join(", ") || "jiná karta";
+  const p = d.presunuto ?? {};
+  const co = [
+    p.zakazky ? pocetZakazek(p.zakazky) : null,
+    p.faktury ? `${p.faktury} ${p.faktury === 1 ? "faktura" : p.faktury < 5 ? "faktury" : "faktur"}` : null,
+    p.reklamace ? `${p.reklamace} ${p.reklamace < 5 ? "reklamace" : "reklamací"}` : null,
+  ].filter(Boolean).join(", ");
+  return `Sloučeno s kartou: ${kdo}${co ? ` (přešlo ${co})` : ""}`;
+}
 
 const STAV_FAKTURY: Record<string, { text: string; trida: string }> = {
   draft: { text: "Koncept", trida: "zk-stitek--sedy" },
@@ -101,12 +122,18 @@ type CustomerDetailProps = {
   onDelete: (customerId: string) => Promise<void>;
   /** Má servis vůbec nějakého zákazníka? (prázdný adresář ≠ nikdo nevybraný) */
   prazdnyAdresar?: boolean;
+  stitky: readonly Stitek[];
+  prirazeneStitky: ReadonlySet<string>;
+  onPrepnoutStitek: (tagId: string, prirazeno: boolean) => Promise<void>;
+  onZalozitStitek: (nazev: string, barva: BarvaStitku) => Promise<Stitek | null>;
+  /** Otevře sloučení (zdroj = navržená duplicita, null = vybrat). Bez práva chybí. */
+  onSloucit?: (zdroj: CustomerRecord | null) => void;
 };
 
 export function CustomerDetail({
   customer, souhrn, duplicity, tickets, ticketsLoading, customerHistory, customerHistoryLoading, activeServiceId,
   smiUpravovat, isNarrow, onZpet, onUpravit, onOtevritZakaznika, onOpenTicket, onOpenSmsChat, onOpenInvoice,
-  onSave, onDelete, prazdnyAdresar,
+  onSave, onDelete, prazdnyAdresar, stitky, prirazeneStitky, onPrepnoutStitek, onZalozitStitek, onSloucit,
 }: CustomerDetailProps) {
   const smsEnabled = useSmsEnabled(activeServiceId);
   const { has } = useEntitlements(activeServiceId);
@@ -193,6 +220,11 @@ export function CustomerDetail({
           {isNarrow && email && <a className="zk-menu__polozka" role="menuitem" href={`mailto:${email}`} onClick={zavrit}>Napsat e-mail</a>}
           {muzeSms && <button type="button" className="zk-menu__polozka" role="menuitem" onClick={() => { zavrit(); otevritSms(); }}>Otevřít SMS konverzaci</button>}
           <button type="button" className="zk-menu__polozka" role="menuitem" onClick={() => { zavrit(); void kopirovat(); }}>Kopírovat kontakt</button>
+          {onSloucit && (
+            <button type="button" className="zk-menu__polozka" role="menuitem" data-sloucit-menu onClick={() => { zavrit(); onSloucit(null); }}>
+              Sloučit s jinou kartou…
+            </button>
+          )}
           {smiUpravovat && (
             <>
               <hr />
@@ -255,6 +287,13 @@ export function CustomerDetail({
               {adresa && <span style={{ color: "var(--muted)" }}>{adresa}</span>}
               {!telefon && !email && <span style={{ color: "var(--muted)" }}>Bez kontaktu</span>}
             </div>
+            <StitkyZakaznika
+              stitky={stitky}
+              prirazene={prirazeneStitky}
+              smiUpravovat={smiUpravovat}
+              onPrepnout={onPrepnoutStitek}
+              onZalozit={onZalozitStitek}
+            />
           </div>
           {!isNarrow && (
             <div className="zk-akce">
@@ -287,6 +326,7 @@ export function CustomerDetail({
               {[duplicita.phone, duplicita.email, duplicita.addressCity].filter(Boolean).map((x) => ` · ${x}`).join("")}
             </span>
             <span className="zk-akce">
+              {onSloucit && <Button size="sm" variant="primary" data-sloucit-duplicitu onClick={() => onSloucit(duplicita)}>Sloučit…</Button>}
               <Button size="sm" onClick={() => onOtevritZakaznika(duplicita.id)}>Otevřít</Button>
               <Button size="sm" variant="ghost" onClick={() => setSkrytaDuplicita(duplicita.id)}>Není to stejná osoba</Button>
             </span>
@@ -380,7 +420,9 @@ export function CustomerDetail({
                 <div style={{ color: "var(--muted)" }}>
                   {datumCas(h.changed_at)}{h.changed_by ? ` · ${jmenoClena(h.changed_by) ?? "člen týmu"}` : ""}
                 </div>
-                {Object.entries(h.diff || {}).map(([pole, z]) => (
+                {h.change_type === "merge" ? (
+                  <div data-historie-slouceni>{popisSlouceni(h.diff)}</div>
+                ) : Object.entries(h.diff || {}).map(([pole, z]) => (
                   <div key={pole}>
                     {POPISY_POLI[pole] ?? pole}: {z.old ? <s>{String(z.old)}</s> : <i>(prázdné)</i>} → <b>{z.new ? String(z.new) : "(prázdné)"}</b>
                   </div>

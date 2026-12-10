@@ -16,6 +16,13 @@ import { normalizePhone } from "../lib/phone";
 import { useActiveRole } from "../hooks/useActiveRole";
 import { useStatuses } from "../state/StatusesStore";
 import { cenaZakazky } from "../lib/pokladna";
+import { stahnoutSoubor } from "../lib/stahnoutSoubor";
+import { useEntitlements } from "../hooks/useEntitlements";
+import { SloucitZakazniky } from "./Customers/SloucitZakazniky";
+import {
+  exportUplny, jeBarvaStitku, nicKPresunu, popisPresunu, sestavCsv, seraditStitky,
+  type BarvaStitku, type PresunSlouceni, type RadekExportu, type Stitek,
+} from "./Customers/slouceni";
 import {
   FILTRY, indexHledani, najdiDuplicity, odpovidaFiltru, pocetZakazniku, prazdnySouhrn, seradZakazniky, shodaHledani,
   smazanoOpravdu, souhrnyZakazek, type FiltrZakazniku, type RazeniZakazniku, type ZakazkaZakaznika,
@@ -43,6 +50,7 @@ type CustomerHistoryEntry = {
 const SLOUPCE_ZAKAZNIKA = "id,service_id,name,phone,email,company,ico,dic,address_street,address_city,address_zip,note,created_at,updated_at,version";
 const SLOUPCE_ZAKAZKY_KARTY = "id,code,title,status,notes,device_serial,created_at,performed_repairs,discount_type,discount_value";
 const KLIC_RAZENI = "jobi_zakaznici_razeni_v1";
+const PRAZDNA_MNOZINA: ReadonlySet<string> = new Set();
 
 function mapSupabaseCustomerToCustomerRecord(r: any): CustomerRecord {
   return {
@@ -116,8 +124,17 @@ export default function Customers({
   const [customersError, setCustomersError] = useState<string | null>(null);
 
   /** Úpravy, mazání, import a nový zákazník jen se správou zákazníků (stejně jako RLS update/delete). */
-  const { hasCapability } = useActiveRole(activeServiceId);
+  const { hasCapability, isAdmin } = useActiveRole(activeServiceId);
   const smiUpravovat = hasCapability("can_manage_customers");
+  /** Export CSV jen vlastník a správce – server (zakaznici_export) to hlídá taky. */
+  const smiExportovat = isAdmin;
+  const { has: maModul } = useEntitlements(activeServiceId);
+  const [stitky, setStitky] = useState<Stitek[]>([]);
+  /** Přiřazení štítků: zákazník → id štítků. */
+  const [vazbyStitku, setVazbyStitku] = useState<ReadonlyMap<string, ReadonlySet<string>>>(new Map());
+  const [stitekFiltr, setStitekFiltr] = useState<string | null>(null);
+  const [slouceni, setSlouceni] = useState<{ zdroj: CustomerRecord | null } | null>(null);
+  const [exportuji, setExportuji] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
 
@@ -126,6 +143,8 @@ export default function Customers({
     setOpenId(null);
     setQuery("");
     setFiltr("vse");
+    setStitekFiltr(null);
+    setSlouceni(null);
   }, [activeServiceId]);
 
   // Zákazníci a jejich zakázky (úzké sloupce) – současně a po stránkách, nic se neusekne na 1 000 řádcích.
@@ -133,6 +152,8 @@ export default function Customers({
     if (!activeServiceId || !supabase) {
       setCustomers([]);
       setZakazkyServisu([]);
+      setStitky([]);
+      setVazbyStitku(new Map());
       setCustomersLoading(false);
       setCustomersError(null);
       return;
@@ -143,7 +164,7 @@ export default function Customers({
     const sb = supabase;
     (async () => {
       try {
-        const [{ data, error }, { data: tdata, error: terror }] = await Promise.all([
+        const [{ data, error }, { data: tdata, error: terror }, stitkyOdpoved, vazbyOdpoved] = await Promise.all([
           fetchAllPages((from, to) =>
             (typedSupabase.from("customers") as any)
               .select(SLOUPCE_ZAKAZNIKA)
@@ -163,9 +184,33 @@ export default function Customers({
               .order("id", { ascending: true })
               .range(from, to)
           ),
+          (sb.from("customer_tags") as any).select("id,name,color").eq("service_id", activeServiceId).limit(1000) as PromiseLike<{ data: unknown[] | null; error: unknown }>,
+          fetchAllPages<{ customer_id: string; tag_id: string }>((from, to) =>
+            (sb.from("customer_tag_links") as any)
+              .select("customer_id,tag_id")
+              .eq("service_id", activeServiceId)
+              .order("customer_id", { ascending: true })
+              .order("tag_id", { ascending: true })
+              .range(from, to)
+          ),
         ]);
         if (zruseno) return;
         if (error) throw error;
+        // Štítky jsou doplněk: když se nenačtou, seznam funguje dál bez nich.
+        setStitky(
+          stitkyOdpoved.error || !stitkyOdpoved.data
+            ? []
+            : (stitkyOdpoved.data as { id: string; name: string; color: string }[]).map((t) => ({ id: t.id, name: t.name, color: jeBarvaStitku(t.color) ? t.color : "seda" })),
+        );
+        const vazby = new Map<string, Set<string>>();
+        if (!vazbyOdpoved.error) {
+          for (const v of vazbyOdpoved.data) {
+            const m = vazby.get(v.customer_id);
+            if (m) m.add(v.tag_id);
+            else vazby.set(v.customer_id, new Set([v.tag_id]));
+          }
+        }
+        setVazbyStitku(vazby);
         setCustomers(((data as any[]) ?? []).map(mapSupabaseCustomerToCustomerRecord));
         setZakazkyServisu(
           terror || !tdata
@@ -223,13 +268,14 @@ export default function Customers({
   const nalezeni = useMemo(() => {
     const vysledek: RadekSeznamu[] = [];
     for (const c of customers) {
+      if (stitekFiltr && !vazbyStitku.get(c.id)?.has(stitekFiltr)) continue;
       const idx = indexy.get(c.id);
       if (!idx) continue;
       const shoda = shodaHledani(c, idx, souhrn(c.id), dotaz);
       if (shoda) vysledek.push({ zakaznik: c, duvod: shoda.duvod });
     }
     return vysledek;
-  }, [customers, indexy, souhrn, dotaz]);
+  }, [customers, indexy, souhrn, dotaz, stitekFiltr, vazbyStitku]);
 
   const poctyFiltru = useMemo(() => {
     const p = Object.fromEntries(FILTRY.map((f) => [f.id, 0])) as Record<FiltrZakazniku, number>;
@@ -402,6 +448,100 @@ export default function Customers({
     }
   }, [activeServiceId, openId]);
 
+  // ── Štítky ───────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (stitekFiltr && !stitky.some((s) => s.id === stitekFiltr)) setStitekFiltr(null);
+  }, [stitky, stitekFiltr]);
+  const stitkyPodleId = useMemo(() => new Map(stitky.map((s) => [s.id, s])), [stitky]);
+  const stitkyZakaznika = useCallback(
+    (id: string): Stitek[] => seraditStitky([...(vazbyStitku.get(id) ?? [])].map((t) => stitkyPodleId.get(t)).filter((s): s is Stitek => !!s)),
+    [vazbyStitku, stitkyPodleId],
+  );
+
+  const prepnoutStitek = useCallback(async (customerId: string, tagId: string, prirazeno: boolean) => {
+    if (!activeServiceId || !supabase) return;
+    const { data, error } = prirazeno
+      ? await (supabase.from("customer_tag_links") as any)
+          .upsert({ customer_id: customerId, tag_id: tagId, service_id: activeServiceId }, { onConflict: "customer_id,tag_id", ignoreDuplicates: true })
+          .select("tag_id")
+      : await (supabase.from("customer_tag_links") as any)
+          .delete()
+          .eq("customer_id", customerId)
+          .eq("tag_id", tagId)
+          .eq("service_id", activeServiceId)
+          .select("tag_id");
+    // Bez práva RLS zápis tiše odmítne (prázdné pole) – nehlásit úspěch.
+    if (error || (!prirazeno && !smazanoOpravdu(data))) {
+      showToast(prirazeno ? "Štítek se nepodařilo přiřadit." : "Štítek se nepodařilo odebrat.", "error");
+      return;
+    }
+    setVazbyStitku((prev) => {
+      const nove = new Map(prev);
+      const m = new Set(nove.get(customerId) ?? []);
+      if (prirazeno) m.add(tagId);
+      else m.delete(tagId);
+      nove.set(customerId, m);
+      return nove;
+    });
+  }, [activeServiceId]);
+
+  const zalozitStitek = useCallback(async (nazev: string, barva: BarvaStitku): Promise<Stitek | null> => {
+    if (!activeServiceId || !supabase) return null;
+    const { data, error } = await (supabase.from("customer_tags") as any)
+      .insert({ service_id: activeServiceId, name: nazev, color: barva })
+      .select("id,name,color")
+      .single();
+    if (error || !data) {
+      showToast(
+        (error as { code?: string } | null)?.code === "23505" ? `Štítek „${nazev}“ už existuje.` : "Štítek se nepodařilo založit.",
+        "error",
+      );
+      return null;
+    }
+    const s: Stitek = { id: data.id, name: data.name, color: jeBarvaStitku(data.color) ? data.color : "seda" };
+    setStitky((prev) => [...prev, s]);
+    return s;
+  }, [activeServiceId]);
+
+  // ── Sloučení ─────────────────────────────────────────────────────────
+  const poSlouceni = useCallback(async (cilId: string, presun: PresunSlouceni | null) => {
+    setSlouceni(null);
+    showToast(
+      presun && !nicKPresunu(presun, maModul("invoices")) ? `Sloučeno. Přešlo: ${popisPresunu(presun, maModul("invoices"))}.` : "Zákazníci sloučeni.",
+      "success",
+    );
+    setReloadTick((t) => t + 1);
+    setTicketsTick((t) => t + 1);
+    setOpenId(cilId);
+    setCustomerHistory(await nactiHistorii(cilId));
+  }, [maModul, nactiHistorii]);
+
+  // ── Export CSV ───────────────────────────────────────────────────────
+  const exportovat = useCallback(async () => {
+    if (!activeServiceId || !supabase || exportuji) return;
+    setExportuji(true);
+    try {
+      const sb = supabase;
+      const { data, error } = await fetchAllPages<RadekExportu>((from, to) =>
+        (sb.rpc as any)("zakaznici_export", { p_service: activeServiceId }).range(from, to)
+      );
+      if (error) {
+        const zprava = (error as { message?: string }).message ?? "";
+        showToast(zprava.includes("vlastník nebo správce") ? "Export smí jen vlastník nebo správce servisu." : "Export se nepodařil. Zkuste to znovu.", "error");
+        return;
+      }
+      // Méně řádků, než server napočítal = něco se cestou ztratilo. Neúplný soubor nestahovat.
+      if (!exportUplny(data)) {
+        showToast("Export se nenačetl celý. Zkuste to znovu.", "error");
+        return;
+      }
+      stahnoutSoubor(sestavCsv(data), `zakaznici-${new Date().toISOString().slice(0, 10)}.csv`, "text/csv;charset=utf-8");
+      showToast(`Exportováno: ${pocetZakazniku(data.length)}`, "success");
+    } finally {
+      setExportuji(false);
+    }
+  }, [activeServiceId, exportuji]);
+
   const novaZakazka = () => window.dispatchEvent(new CustomEvent("jobsheet:request-new-order", { detail: {} }));
   const doTelefonu = () =>
     window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "settings", subsection: "communication_kontakty" } }));
@@ -427,6 +567,11 @@ export default function Customers({
                 Do telefonu
               </Button>
             )}
+            {!isNarrow && smiExportovat && customers.length > 0 && (
+              <Button size="sm" variant="ghost" data-export-zakazniku disabled={exportuji} onClick={() => void exportovat()} title="Všichni zákazníci do souboru CSV (Excel)">
+                {exportuji ? "Exportuji…" : "Export CSV"}
+              </Button>
+            )}
             {!isNarrow && smiUpravovat && (
               <Button data-tour="customers-import" size="sm" onClick={() => setImportOpen(true)} title="Nahrát zákazníky z CSV (export z jiného systému nebo Excelu)">
                 Import z CSV
@@ -444,6 +589,11 @@ export default function Customers({
                     {smiUpravovat && (
                       <button type="button" data-tour="customers-import" className="zk-menu__polozka" role="menuitem" onClick={() => { zavrit(); setImportOpen(true); }}>
                         Import z CSV
+                      </button>
+                    )}
+                    {smiExportovat && customers.length > 0 && (
+                      <button type="button" data-export-zakazniku className="zk-menu__polozka" role="menuitem" disabled={exportuji} onClick={() => { zavrit(); void exportovat(); }}>
+                        Export CSV
                       </button>
                     )}
                     <button type="button" className="zk-menu__polozka" role="menuitem" onClick={() => { zavrit(); doTelefonu(); }}>
@@ -491,6 +641,10 @@ export default function Customers({
             onRazeni={setRazeni}
             souhrn={souhrn}
             duplicity={duplicity}
+            stitky={stitky}
+            stitkyZakaznika={stitkyZakaznika}
+            stitekFiltr={stitekFiltr}
+            onStitekFiltr={setStitekFiltr}
             onNovaZakazka={novaZakazka}
             onImport={smiUpravovat ? () => setImportOpen(true) : undefined}
           />
@@ -518,10 +672,27 @@ export default function Customers({
               onOpenInvoice={onOpenInvoice}
               onSave={handleSaveCustomer}
               onDelete={handleDeleteCustomer}
+              stitky={stitky}
+              prirazeneStitky={openId ? vazbyStitku.get(openId) ?? PRAZDNA_MNOZINA : PRAZDNA_MNOZINA}
+              onPrepnoutStitek={(tagId, prirazeno) => (openId ? prepnoutStitek(openId, tagId, prirazeno) : Promise.resolve())}
+              onZalozitStitek={zalozitStitek}
+              onSloucit={smiUpravovat ? (zdroj) => setSlouceni({ zdroj }) : undefined}
             />
           </div>
         )}
       </div>
+
+      <SloucitZakazniky
+        open={slouceni !== null && !!selectedCustomer}
+        activeServiceId={activeServiceId}
+        cil={selectedCustomer}
+        zdroj={slouceni?.zdroj ?? null}
+        kandidati={customers}
+        navrhy={duplicityVybraneho}
+        sFakturami={maModul("invoices")}
+        onZavrit={() => setSlouceni(null)}
+        onHotovo={(cilId, presun) => void poSlouceni(cilId, presun)}
+      />
 
       <ZakaznikFormular
         open={formular !== null}

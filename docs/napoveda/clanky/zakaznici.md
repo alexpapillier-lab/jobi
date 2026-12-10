@@ -2,10 +2,10 @@
 id: zakaznici
 kategorie: zakaznici
 nazev: Zákazníci – adresář, historie a import
-shrnuti: Karta zákazníka, hledání a filtry, rychlé akce, zařízení a útrata, duplicity, úpravy s ARES a historií, kontakty v telefonu, import z CSV a anonymizace.
+shrnuti: Karta zákazníka, hledání, filtry a štítky, rychlé akce, sloučení duplicit, úpravy s ARES, kontakty v telefonu, import a export CSV, anonymizace.
 obrazovky: [customers, settings:communication_kontakty, settings:service_gdpr]
 pruvodci: [zakaznici, nastaveni-gdpr]
-klicova_slova: [zákazník, adresář, kontakt, historie zákazníka, nový zákazník, duplicita, ares, dič, zavolat, imei, import zákazníků, csv, kontakty v telefonu, gdpr, anonymizace]
+klicova_slova: [zákazník, adresář, kontakt, historie zákazníka, nový zákazník, duplicita, sloučit zákazníky, štítek, ares, dič, zavolat, imei, import zákazníků, export zákazníků, csv, kontakty v telefonu, gdpr, anonymizace]
 overeno: 2026-12-10
 ---
 
@@ -19,7 +19,7 @@ Zákazníka bez zakázky (například firmu, se kterou teprve domlouváte spolup
 
 Na stránce **Zákazníci** napište jméno, telefon, e-mail, firmu, IČO nebo zařízení – seznam se zúží už při psaní. Hledá se i bez háčků („dvoracek“ najde Dvořáček), telefon i s mezerami a zařízení podle názvu, sériového čísla nebo IMEI. Když se zákazník našel podle zařízení, řádek to napíše.
 
-Pod hledáním jsou filtry **Otevřená zakázka**, **Firmy**, **Bez telefonu** a **Možné duplicity** a vpravo řazení podle jména, posledního příchodu do servisu, počtu zakázek nebo data založení. U zákazníka v seznamu vidíte, jestli má otevřenou zakázku, kolik zakázek měl a kdy byl v servisu naposledy.
+Pod hledáním jsou filtry **Otevřená zakázka**, **Firmy**, **Bez telefonu** a **Možné duplicity**, výběr podle štítku a vpravo řazení podle jména, posledního příchodu do servisu, počtu zakázek nebo data založení. U zákazníka v seznamu vidíte, jestli má otevřenou zakázku, kolik zakázek měl a kdy byl v servisu naposledy.
 
 ## Karta zákazníka
 
@@ -35,9 +35,19 @@ Tlačítkem **Upravit** opravíte jméno, telefon, e-mail, firmu, IČO, DIČ a a
 
 Upravovat, mazat, importovat a zakládat zákazníky v adresáři může jen ten, kdo má oprávnění **Správa zákazníků**. Ostatní kartu jen čtou; zákazníka při příjmu zakázky založí každý.
 
-## Možné duplicity
+## Štítky
+
+Štítkem si zákazníky roztřídíte podle sebe, třeba „Stálý zákazník“, „Firma – faktura měsíčně“ nebo „Neplatí včas“. V kartě klikněte na **+ Štítek**: zaškrtnete existující štítek, nebo napíšete nový, vyberete barvu a dáte **Založit a přiřadit**. Štítek odeberete křížkem. Štítky se ukazují i v seznamu a nad seznamem podle nich vyfiltrujete jen zákazníky s vybraným štítkem.
+
+Zakládat a přiřazovat štítky může ten, kdo má oprávnění **Správa zákazníků**. Ostatní je vidí.
+
+## Možné duplicity a sloučení karet
 
 Dva zákazníci nemůžou mít stejný telefon. Když má stejné jméno karta bez telefonu a karta s telefonem, nebo dvě karty stejný e-mail, ukáže karta upozornění **Možná duplicita** s odkazem na druhou kartu. Všechny takové karty najdete filtrem **Možné duplicity**.
+
+Když jde opravdu o jednoho člověka, klikněte v upozornění na **Sloučit…**. Libovolnou jinou kartu přisloučíte přes **⋯ → Sloučit s jinou kartou…**. Okno ukáže, která karta zůstane (šipkami ji prohodíte) a co z druhé karty přejde: zakázky, faktury, reklamace, žádosti o recenzi, historie změn a štítky. U údajů, které se na kartách liší (jméno, telefon, adresa…), vyberete, který se ponechá. Prázdné údaje se doplní z druhé karty samy a poznámky se spojí. Po **Sloučit** druhá karta zmizí a do historie se zapíše, kdo a kdy sloučil.
+
+Když má každá karta jiný telefon, ponechané číslo zůstane na kartě a druhé se zapíše do poznámky. SMS konverzace zůstává u čísla, na které se psalo. Pokud zákazník na druhém čísle SMS odmítl (STOP), platí odmítnutí i pro ponechané číslo. Slučovat může jen ten, kdo má oprávnění **Správa zákazníků**. Když se přesouvají zakázky, je potřeba i oprávnění upravovat zakázky.
 
 ## Žádosti o hodnocení a souhlasy se SMS
 
@@ -52,6 +62,10 @@ Zákazníka smažete v kartě přes **⋯ → Smazat zákazníka**. Potvrzení �
 V **{{nastaveni:communication_kontakty}}** si každý vytvoří přístup pro svůj telefon. Zákazníci servisu se pak objeví v Kontaktech telefonu a aktualizují se sami, včetně firmy, adresy a posledních zakázek v poznámce. Když zákazník volá, hned vidíte, kdo to je.
 
 Kontakty v telefonu jsou jen pro čtení, upravují se v jobi. Ztracenému telefonu přístup zrušíte ve stejné sekci.
+
+## Export zákazníků do CSV
+
+Majitel a administrátor stáhnou celý adresář tlačítkem **Export CSV** (na telefonu v nabídce **⋯**). Soubor se otevře v Excelu: obsahuje kontakty, firmu, IČO, DIČ, adresu, poznámku, štítky, počet zakázek a datum poslední zakázky. Stáhne se vždy celý adresář, i když má zákazníků tisíce. Kdyby se cestou něco nenačetlo, jobi soubor nestáhne a ohlásí chybu. Ostatní členové týmu export nemají, a to ani přes server.
 
 ## Import zákazníků z jiného systému
 

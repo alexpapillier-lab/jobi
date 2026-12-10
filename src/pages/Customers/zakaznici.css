@@ -201,6 +201,66 @@
   background: var(--panel); color: var(--text); resize: vertical; font: inherit; min-height: 84px;
 }
 
+/* ── Štítky zákazníků ────────────────────────────────────────────────── */
+[data-barva-stitku] { --tag: #8a94a6; }
+[data-barva-stitku="cervena"] { --tag: #d64545; }
+[data-barva-stitku="oranzova"] { --tag: #e07b24; }
+[data-barva-stitku="zluta"] { --tag: #c99a06; }
+[data-barva-stitku="zelena"] { --tag: #2e9e5b; }
+[data-barva-stitku="tyrkysova"] { --tag: #1a9aa0; }
+[data-barva-stitku="modra"] { --tag: #3d6fe0; }
+[data-barva-stitku="fialova"] { --tag: #8a5bd6; }
+[data-barva-stitku="ruzova"] { --tag: #d24f8f; }
+.zk-tag {
+  display: inline-flex; align-items: center; gap: 4px; max-width: 100%;
+  font: inherit; font-size: 12px; font-weight: 700; line-height: 1.3; padding: 3px 9px; border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--tag) 15%, transparent); color: color-mix(in srgb, var(--tag) 75%, var(--text));
+  border: 1px solid color-mix(in srgb, var(--tag) 30%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.zk-tag--maly { font-size: 11px; padding: 1px 7px; }
+.zk-tag--pridat { --tag: var(--muted); background: transparent; border-style: dashed; color: var(--muted); cursor: pointer; }
+.zk-tag--pridat:hover { color: var(--accent); border-color: var(--accent); }
+.zk-tag__x { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 0 0 2px; font-size: 14px; line-height: 1; opacity: .7; }
+.zk-tag__x:hover { opacity: 1; }
+.zk-tagy { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
+.zk-radek-tagy { display: inline-flex; gap: 4px; margin-left: 6px; vertical-align: 1px; }
+.zk-tagy-nabidka { left: 0; right: auto; width: 260px; padding: 10px; gap: 8px; }
+.zk-tagy-nabidka__seznam { display: grid; gap: 2px; max-height: 220px; overflow: auto; }
+.zk-tagy-nabidka__polozka { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 8px; cursor: pointer; min-height: 34px; }
+.zk-tagy-nabidka__polozka:hover { background: var(--panel-2); }
+.zk-tagy-nabidka__novy { border-top: 1px solid var(--border); padding-top: 6px; display: grid; gap: 8px; }
+.zk-tagy-nabidka__seznam:empty + .zk-tagy-nabidka__novy { border-top: 0; }
+.zk-barvy { display: flex; flex-wrap: wrap; gap: 6px; }
+.zk-barva { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; background: var(--tag); cursor: pointer; padding: 0; }
+.zk-barva[aria-checked="true"] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--tag); }
+.zk-filtr-stitek { max-width: 34%; text-overflow: ellipsis; }
+.zk-meta [data-pocet-zakazniku] { white-space: nowrap; }
+
+/* ── Sloučení karet ──────────────────────────────────────────────────── */
+.zk-pruh--info { background: var(--panel-2); color: var(--text); }
+.zk-slouceni-volba {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; width: 100%; text-align: left;
+  font: inherit; font-size: 13px; color: var(--text); background: none; border: 0; border-bottom: 1px solid var(--border);
+  padding: 10px 4px; cursor: pointer; min-height: 52px;
+}
+.zk-slouceni-volba:hover { background: var(--panel-2); }
+.zk-slouceni-volba > span:last-child { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zk-slouceni-karty { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; margin-top: 14px; }
+.zk-slouceni-karta { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; display: grid; gap: 2px; font-size: 12.5px; color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
+.zk-slouceni-karta small { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+.zk-slouceni-karta b { color: var(--text); font-size: 14px; }
+.zk-slouceni-karta--cil { border-color: var(--accent); background: var(--accent-soft); }
+.zk-slouceni-karta--cil small { color: var(--accent); }
+.zk-slouceni-pole { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.zk-slouceni-radek { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--border); font-size: 13px; align-items: start; }
+.zk-slouceni-radek:last-child { border-bottom: 0; }
+.zk-slouceni-radek__nazev { color: var(--muted); font-weight: 600; padding-top: 2px; }
+.zk-slouceni-radek__hodnota { overflow-wrap: anywhere; white-space: pre-wrap; }
+.zk-slouceni-radek__hodnota small { color: var(--muted); }
+.zk-slouceni-radek__volby { display: grid; gap: 4px; }
+.zk-slouceni-moznost { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; overflow-wrap: anywhere; white-space: pre-wrap; min-height: 28px; }
+.zk-slouceni-moznost input { margin-top: 3px; flex: none; }
+
 @media (max-width: 900px) {
   .zk-hlavicka { flex-wrap: nowrap; }
   .zk-podnadpis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -234,4 +294,8 @@
   .zk-okno__pata > :last-child { flex: 2; }
   .zk-formular-mrizka, .zk-formular-mrizka--3 { grid-template-columns: minmax(0, 1fr); }
   .zk-okno input { font-size: 16px; } /* menší písmo iOS při fokusu přiblíží celou stránku */
+  .zk-tagy-nabidka input { font-size: 16px; }
+  .zk-slouceni-karty { grid-template-columns: minmax(0, 1fr); }
+  .zk-slouceni-karty > .ui-btn { justify-self: center; }
+  .zk-slouceni-radek { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
