@@ -135,11 +135,18 @@ describe("druh dokladu", () => {
 });
 
 describe("filtry seznamu dokladů", () => {
-  it("„čeká na zaplacení“ zahrnuje vystavené i odeslané – pro servis je to jedna hromádka", () => {
-    expect(matchesFilter(faktura({ status: "issued" }), "issued")).toBe(true);
-    expect(matchesFilter(faktura({ status: "sent" }), "issued")).toBe(true);
-    expect(matchesFilter(faktura({ status: "paid" }), "issued")).toBe(false);
-    expect(matchesFilter(faktura({ status: "draft" }), "issued")).toBe(false);
+  it("„K úhradě“ zahrnuje vystavené, odeslané i po splatnosti – stejně jako dlaždice nahoře", () => {
+    expect(matchesFilter(faktura({ status: "issued" }), "unpaid")).toBe(true);
+    expect(matchesFilter(faktura({ status: "sent" }), "unpaid")).toBe(true);
+    expect(matchesFilter(faktura({ status: "overdue" }), "unpaid")).toBe(true);
+    expect(matchesFilter(faktura({ status: "paid" }), "unpaid")).toBe(false);
+    expect(matchesFilter(faktura({ status: "draft" }), "unpaid")).toBe(false);
+  });
+
+  it("dobropis není k úhradě ani po splatnosti – peníze vrací servis", () => {
+    expect(matchesFilter(faktura({ status: "issued", kind: "credit_note" }), "unpaid")).toBe(false);
+    expect(matchesFilter(faktura({ status: "overdue", kind: "credit_note" }), "overdue")).toBe(false);
+    expect(matchesFilter(faktura({ status: "overdue", kind: "proforma" }), "overdue")).toBe(true);
   });
 
   it("filtr „vše“ nic neschová, ani stornované doklady", () => {
