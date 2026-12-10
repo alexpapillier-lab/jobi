@@ -45,9 +45,9 @@ const zakazka = (prepis: Partial<ZakazkaProFakturu> = {}): ZakazkaProFakturu => 
 
 const kontext = (prepis: Partial<KontextFaktury> = {}): KontextFaktury => ({
   dph: NEPLATCE,
-  firmaServisu: { name: "iSwap s.r.o.", ico: "11111111" },
+  firmaServisu: { name: "Servis Alfa s.r.o.", ico: "11111111" },
   pobocka: null,
-  firma: { nazev: "iSwap Druhá s.r.o.", kod: "B", ico: "22222222", dic: "", bank_account: "123/0100" },
+  firma: { nazev: "Firma Beta s.r.o.", kod: "B", ico: "22222222", dic: "", bank_account: "123/0100" },
   jmenoTechnika: jmenoTechnikaS("root-id"),
   dnes: "2027-01-15",
   ...prepis,
@@ -95,7 +95,7 @@ describe("složení automatické faktury", () => {
       customer_dic: "CZ123",
       customer_address: "Hlavní 1, Plzeň, 30100",
       customer_email: "jan@example.com",
-      supplier_name: "iSwap Druhá s.r.o.",
+      supplier_name: "Firma Beta s.r.o.",
       supplier_ico: "22222222",
       supplier_bank_account: "123/0100",
       issue_date: "2027-01-15",
@@ -114,8 +114,8 @@ describe("složení automatické faktury", () => {
   });
 
   it("bez firmy zakázky je dodavatel firma servisu (přepsaná pobočkou)", () => {
-    const f = slozFakturuZakazky(zakazka({ firma_id: null }), null, kontext({ firma: null, pobocka: { company_name: "iSwap Praha", ico: "33333333" } }));
-    expect(f.faktura.supplier_name).toBe("iSwap Praha");
+    const f = slozFakturuZakazky(zakazka({ firma_id: null }), null, kontext({ firma: null, pobocka: { company_name: "Pobočka Praha", ico: "33333333" } }));
+    expect(f.faktura.supplier_name).toBe("Pobočka Praha");
     expect(f.faktura.supplier_ico).toBe("33333333");
   });
 
@@ -150,7 +150,7 @@ describe("souhrnná faktura za měsíc", () => {
     ];
     const souhrny = slozSouhrnyZakaznika(zakazky, karta, volby(new Map([["f", "FV2027-0007"]])));
     expect(souhrny.map((s) => [s.firmaId, s.vazby.map((v) => v.ticket_id)])).toEqual([[null, ["a"]], ["f2", ["b"]]]);
-    expect(souhrny[0].slozena.faktura).toMatchObject({ customer_name: "Alza a.s.", customer_ico: "27082440", supplier_name: "iSwap s.r.o." });
+    expect(souhrny[0].slozena.faktura).toMatchObject({ customer_name: "Alza a.s.", customer_ico: "27082440", supplier_name: "Servis Alfa s.r.o." });
     expect(souhrny[1].slozena.faktura.supplier_name).toBe("Firma f2");
     expect(souhrny[0].slozena.faktura.notes).toBe("Souhrnná faktura za 1 zakázku vydané v období 1. 1. 2027 – 31. 1. 2027.");
     expect(souhrny[0].vazby[0].castka).toBe(3480);

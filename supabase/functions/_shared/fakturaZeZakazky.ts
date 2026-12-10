@@ -334,7 +334,7 @@ function oriznout(text: string, max = MAX_NAZEV_POLOZKY): string {
 
 /**
  * Položka faktury z detailu zakázky: „iPhone 13 · Výměna displeje“. Model
- * zařízení jde před název opravy (přání iSwapu – ve Fakturoidu byl jen popis
+ * zařízení jde před název opravy (přání servisu – ve Fakturoidu byl jen popis
  * opravy). Když ho název opravy už obsahuje, neopakuje se.
  */
 export function nazevPolozkySModelem(model: string | null | undefined, nazev: string): string {

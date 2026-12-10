@@ -47,7 +47,7 @@ insert into public.service_entitlements (service_id, module, valid_until, quota,
   ('af100000-0000-0000-0000-00000000000a', 'access', null, null, 'rucne'),
   ('af100000-0000-0000-0000-00000000000a', 'invoices', null, null, 'rucne');
 insert into public.firmy (id, service_id, nazev, kod) values
-  ('af100000-0000-0000-0000-0000000000f1', 'af100000-0000-0000-0000-00000000000a', 'iSwap Druhá s.r.o.', 'B');
+  ('af100000-0000-0000-0000-0000000000f1', 'af100000-0000-0000-0000-00000000000a', 'Firma Beta s.r.o.', 'B');
 insert into public.service_statuses (service_id, key, label, is_final, order_index) values
   ('af100000-0000-0000-0000-00000000000a', 'received', 'Přijato', false, 1),
   ('af100000-0000-0000-0000-00000000000a', 'done', 'Hotovo', false, 2),

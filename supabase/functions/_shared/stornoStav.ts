@@ -2,7 +2,7 @@
  * Co je „storno“ – jedna definice pro celou aplikaci.
  *
  * Statistiky sčítaly do tržeb i zakázky, které servis stornoval. Majitel pak
- * v Přehledu viděl peníze, které nikdy nedostal (v iSwapu 7 550 Kč, v testovacím
+ * v Přehledu viděl peníze, které nikdy nedostal (v jednom servisu 7 550 Kč, v testovacím
  * servisu 132 000 Kč), a podle nich stavěl ceny. Počet zakázek storno naopak
  * obsahovat má – ta práce se odvedla, jen se za ni nezaplatilo.
  *
