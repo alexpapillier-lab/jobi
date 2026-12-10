@@ -70,6 +70,8 @@ jobs:
       - name: deno check
         run: |
           deno check \
+            supabase/functions/statistics-report-send/index.ts \
+            supabase/functions/_shared/statistikyEmail.ts \
             supabase/functions/_shared/klice.ts \
             supabase/functions/_shared/sms.ts \
             supabase/functions/sms-incoming/index.ts \

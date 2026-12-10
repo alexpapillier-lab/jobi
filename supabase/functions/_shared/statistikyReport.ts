@@ -192,7 +192,10 @@ function pondeliTydne(d: Date, pasmo: string): { rok: number; mesic: number; den
  * `ktere = "predchozi"` (výchozí, plánované odeslání): minulý celý měsíc /
  * minulý celý týden. `"aktualni"` (tlačítko Poslat teď): běžící měsíc nebo
  * týden od začátku do teď – klíč nese příponu, aby se nepletl s uzavřeným
- * obdobím, které přijde po jeho konci.
+ * obdobím, které přijde po jeho konci. Porovnává se pak se stejně dlouhým
+ * úsekem minulého období (1.–10. prosince s 1.–10. listopadu), stejně jako
+ * na stránce Statistiky – s celým minulým měsícem by běžící měsíc vypadal
+ * vždy jako propad.
  */
 export function obdobiReportu(
   frekvence: FrekvenceReportu,
@@ -208,9 +211,13 @@ export function obdobiReportu(
     const min = obdobiMesice(m1.rok, m1.mesic, pasmo);
     const predmin = obdobiMesice(m2.rok, m2.mesic, pasmo);
     if (ktere === "aktualni") {
+      // Do konce téhož dne minulého měsíce (31. 3. → 28./29. 2.).
+      const posledniDenMin = castiVPasmu(new Date(min.do.getTime() - 1), pasmo).den;
+      const den = Math.min(c.den, posledniDenMin);
+      const predDo = pulnocVPasmu(m1.rok, m1.mesic, den + 1, pasmo);
       return {
         od: akt.od, do: ted, klic: `${akt.klic}-rozpracovano`, nazev: `${akt.nazev} (do ${datumCesky(ted, pasmo)})`,
-        predchoziOd: min.od, predchoziDo: min.do, predchoziNazev: min.nazev, frekvence,
+        predchoziOd: min.od, predchoziDo: predDo, predchoziNazev: `${min.nazev} (do ${datumCesky(new Date(predDo.getTime() - 1), pasmo)})`, frekvence,
       };
     }
     return {
@@ -224,9 +231,12 @@ export function obdobiReportu(
   const min = obdobiTydne(pondeliTydne(new Date(akt.od.getTime() - 24 * 3600_000), pasmo), pasmo);
   const predmin = obdobiTydne(pondeliTydne(new Date(min.od.getTime() - 24 * 3600_000), pasmo), pasmo);
   if (ktere === "aktualni") {
+    // Minulý týden do stejného dne v týdnu.
+    const p = castiVPasmu(min.od, pasmo);
+    const predDo = pulnocVPasmu(p.rok, p.mesic, p.den + c.denVTydnu, pasmo);
     return {
       od: akt.od, do: ted, klic: `${akt.klic}-rozpracovano`, nazev: `Týden ${akt.tyden} (${datumCesky(akt.od, pasmo)} – do ${datumCesky(ted, pasmo)})`,
-      predchoziOd: min.od, predchoziDo: min.do, predchoziNazev: min.nazev, frekvence,
+      predchoziOd: min.od, predchoziDo: predDo, predchoziNazev: `Týden ${min.tyden} (${rozsahDatCesky(min.od, new Date(predDo.getTime() - 1), pasmo)})`, frekvence,
     };
   }
   return {

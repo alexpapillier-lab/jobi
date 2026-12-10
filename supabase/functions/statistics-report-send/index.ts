@@ -1,26 +1,35 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { escapeHtml } from "../_shared/html.ts";
 import { cenaZakazky } from "../_shared/penize.ts";
 import {
   castiVPasmu,
   hodnotniZakaznici,
   jeCasOdeslat,
   jeStornoStav,
-  korunyCele,
   nastaveniReportuZConfigu,
   nazevSouboru,
   obdobiReportu,
   pravidelniZakaznici,
-  procenta,
-  procentniZmena,
   pulnocVPasmu,
   rozsahDatCesky,
   type NastaveniReportu,
   type ObdobiReportu,
   type ZakazkaProZebricek,
 } from "../_shared/statistikyReport.ts";
-import { vykresliReportPdf, type KpiReportu, type Pisma, type ReportData } from "./pdf.ts";
+import { dphZeServisu } from "../_shared/statistikyDph.ts";
+import {
+  emailReportu,
+  sestavDataReportu,
+  type ClenSurovy,
+  type DilSurovy,
+  type DobaSurova,
+  type KpiSurove,
+  type OtevrenaZakazka,
+  type ReportData,
+  type StavServisu,
+} from "../_shared/statistikyEmail.ts";
+import type { RadekPostrehu } from "../_shared/statistikyPostrehy.ts";
+import { vykresliReportPdf, type Pisma } from "./pdf.ts";
 import { resendFetch, type PojistkaEmailu } from "../_shared/resend.ts";
 import { zamceniServisu, statusZamceni, mfaChybi } from "../_shared/pristup.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
@@ -40,9 +49,12 @@ import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
  *        preview – vrátí PDF v base64 bez odeslání (ukázka v Nastavení).
  *
  * Čísla jsou z týchž databázových funkcí jako stránka Statistiky
- * (statistiky_prehled, statistiky_technici) – co je v e-mailu, sedí s tím,
- * co majitel vidí v aplikaci. Zákazníci se počítají tady ze zakázek
- * (funkce žebříček zákazníků nemá).
+ * (statistiky_prehled, statistiky_podrobnosti, statistiky_clenove) a DPH
+ * i „Co se změnilo“ počítá týž kód jako stránka (_shared/statistikyDph.ts,
+ * _shared/statistikyPostrehy.ts) – co je v e-mailu, sedí s tím, co majitel
+ * vidí v aplikaci za stejné období. Obsah e-mailu skládá
+ * _shared/statistikyEmail.ts. Zákazníci (jen v PDF) se počítají tady ze
+ * zakázek (funkce žebříček zákazníků nemá).
  */
 
 const corsHeaders = {
@@ -93,12 +105,12 @@ serve(async (req) => {
       }
     }
 
-    const { config, nazevServisu } = await nactiNastaveni(svc, serviceId);
-    const nastaveni = nastaveniReportuZConfigu(config.statistiky_report);
+    const nacteno = await nactiNastaveni(svc, serviceId);
+    const nastaveni = nastaveniReportuZConfigu(nacteno.config.statistiky_report);
     const ktere = body.obdobi === "aktualni" ? "aktualni" : "predchozi";
     const obdobi = obdobiReportu(nastaveni.frekvence, ted, ktere);
 
-    const report = await sestavReport(svc, serviceId, obdobi, config, nazevServisu, ted);
+    const report = await sestavReport(svc, serviceId, obdobi, nacteno, ted);
 
     if (mode === "preview") {
       return json({ ok: true, filename: report.nazevSouboru, pdf_base64: doBase64(report.pdf), obdobi: obdobi.nazev });
@@ -214,8 +226,8 @@ async function planovanyBeh(svc: Svc, ted: Date, dryRun: boolean) {
       continue;
     }
     try {
-      const { config, nazevServisu } = await nactiNastaveni(svc, r.service_id);
-      const report = await sestavReport(svc, r.service_id, obdobi, config, nazevServisu, ted);
+      const nacteno = await nactiNastaveni(svc, r.service_id);
+      const report = await sestavReport(svc, r.service_id, obdobi, nacteno, ted);
       const vysledek = await odeslatEmail(nastaveni.emaily, report, false, { svc, serviceId: r.service_id, druh: "report_statistik" });
       await zapsatOdeslani(svc, {
         serviceId: r.service_id,
@@ -274,14 +286,15 @@ async function zapsatOdeslani(svc: Svc, z: { serviceId: string; klic: string; fr
 
 type ConfigServisu = { statistiky_report?: unknown; companyData?: Record<string, unknown>; abbreviation?: string } & Record<string, unknown>;
 
-async function nactiNastaveni(svc: Svc, serviceId: string): Promise<{ config: ConfigServisu; nazevServisu: string }> {
+async function nactiNastaveni(svc: Svc, serviceId: string): Promise<{ config: ConfigServisu; nazevServisu: string; sluzba: Record<string, unknown> | null }> {
   const [{ data: sluzba }, { data: nast }] = await Promise.all([
-    svc.from("services").select("name").eq("id", serviceId).maybeSingle(),
+    svc.from("services").select("name, vat_payer, prices_include_vat, default_vat_rate").eq("id", serviceId).maybeSingle(),
     svc.from("service_settings").select("config").eq("service_id", serviceId).maybeSingle(),
   ]);
   return {
     config: ((nast as { config?: ConfigServisu } | null)?.config ?? {}) as ConfigServisu,
     nazevServisu: (sluzba as { name?: string } | null)?.name ?? "",
+    sluzba: (sluzba as Record<string, unknown> | null) ?? null,
   };
 }
 
@@ -292,27 +305,73 @@ function cislo(v: unknown): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-function kpiZ(raw: unknown, reklamace: number, dokonceno: number): KpiReportu {
+function kpiZ(raw: unknown): KpiSurove {
   const o = (raw ?? {}) as Record<string, unknown>;
   return {
-    obrat: cislo(o.totalRevenue),
-    vydano: cislo(o.issuedTickets),
-    zisk: cislo(o.profit),
-    naklady: cislo(o.totalCosts),
-    slevy: cislo(o.totalDiscounts),
-    marzePct: cislo(o.marginPct),
-    prumernaCena: cislo(o.averageTicketPrice),
-    pocet: cislo(o.totalTickets),
-    dokonceno,
-    reklamace,
-    prumernaDobaDny: cislo(o.averageTicketDurationDays),
-    bezNakladu: cislo(o.entriesWithoutCost) + cislo(o.entriesMissingPurchasePrice),
+    totalTickets: cislo(o.totalTickets),
+    issuedTickets: cislo(o.issuedTickets),
+    totalRevenue: cislo(o.totalRevenue),
+    totalCosts: cislo(o.totalCosts),
+    totalDiscounts: cislo(o.totalDiscounts),
+    profit: cislo(o.profit),
+    marginPct: cislo(o.marginPct),
+    entriesWithoutCost: cislo(o.entriesWithoutCost),
+    entriesMissingPurchasePrice: cislo(o.entriesMissingPurchasePrice),
+    averageTicketPrice: cislo(o.averageTicketPrice),
+    averageTicketDurationDays: cislo(o.averageTicketDurationDays),
   };
 }
 
-const MESICE_KRATCE = ["led", "úno", "bře", "dub", "kvě", "čvn", "čvc", "srp", "zář", "říj", "lis", "pro"];
+/** Řádky marží jako na stránce (`marzeRadky` v src/lib/statistikyServer.ts). */
+function marze(raw: unknown, nazev?: (key: string, r: Record<string, unknown>) => string): RadekPostrehu[] {
+  return pole(raw).map((r) => {
+    const key = String(r.key ?? "");
+    return {
+      key,
+      name: nazev ? nazev(key, r) : typeof r.name === "string" ? r.name : "",
+      count: cislo(r.count),
+      revenue: cislo(r.revenue),
+      cost: cislo(r.cost),
+      margin: cislo(r.margin),
+      marginPct: cislo(r.marginPct),
+      noCostData: r.noCostData === true,
+    };
+  });
+}
 
-async function sestavReport(svc: Svc, serviceId: string, obdobi: ObdobiReportu, config: ConfigServisu, nazevServisu: string, ted: Date): Promise<SestavenyReport> {
+function nullCislo(v: unknown): number | null {
+  if (v === null || v === undefined) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+function clenZ(r: Record<string, unknown>): ClenSurovy {
+  const p = r.predchozi && typeof r.predchozi === "object" ? (r.predchozi as Record<string, unknown>) : null;
+  return {
+    klic: String(r.klic ?? ""),
+    name: String(r.name ?? ""),
+    prijato: cislo(r.prijato),
+    dokonceno: cislo(r.dokonceno),
+    trzba: cislo(r.trzba),
+    naklad: cislo(r.naklad),
+    zisk: cislo(r.zisk),
+    trzbaHodin: cislo(r.trzbaHodin),
+    dobaMedian: nullCislo(r.dobaMedian),
+    reklamace: cislo(r.reklamace),
+    predchozi: p
+      ? { prijato: cislo(p.prijato), dokonceno: cislo(p.dokonceno), trzba: cislo(p.trzba), naklad: cislo(p.naklad), zisk: cislo(p.zisk), dobaMedian: nullCislo(p.dobaMedian), reklamace: cislo(p.reklamace) }
+      : null,
+  };
+}
+
+async function sestavReport(
+  svc: Svc,
+  serviceId: string,
+  obdobi: ObdobiReportu,
+  nacteno: { config: ConfigServisu; nazevServisu: string; sluzba: Record<string, unknown> | null },
+  ted: Date,
+): Promise<SestavenyReport> {
+  const { config, nazevServisu } = nacteno;
   const nastaveni = nastaveniReportuZConfigu(config.statistiky_report);
   const firma = (config.companyData ?? {}) as Record<string, unknown>;
   const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -320,26 +379,31 @@ async function sestavReport(svc: Svc, serviceId: string, obdobi: ObdobiReportu, 
   // `do` je výlučné; funkce statistik bere `<= p_do`.
   const doVcetne = new Date(obdobi.do.getTime() - 1);
   const predDoVcetne = new Date(obdobi.predchoziDo.getTime() - 1);
-  const [prehled, technici, stavyServisu, pobocky, reklamace, reklamacePred, zakazky, graf] = await Promise.all([
+  const [prehled, prehledPred, podrobnosti, clenove, stavyServisu, pobocky, reklamace, reklamacePred, zakazky, graf, otevrene] = await Promise.all([
     rpcPrehled(svc, serviceId, obdobi.od, doVcetne, obdobi.predchoziOd, predDoVcetne),
-    svc.rpc("statistiky_technici", { p_service_ids: [serviceId], p_od: obdobi.od.toISOString(), p_do: doVcetne.toISOString(), p_branch_id: null }),
-    svc.from("service_statuses").select("key,label,bg,is_final").eq("service_id", serviceId),
+    // Žebříčky za minulé období (pro „Co se změnilo“) – stejně jako stránka.
+    rpcPrehled(svc, serviceId, obdobi.predchoziOd, predDoVcetne, null, null),
+    rpcObjekt(svc, "statistiky_podrobnosti", {
+      p_service_ids: [serviceId], p_od: obdobi.od.toISOString(), p_do: doVcetne.toISOString(), p_branch_id: null,
+      p_drill_typ: null, p_drill_hodnota: null, p_drill_rok: null, p_drill_mesic: null, p_tz: "Europe/Prague",
+    }),
+    svc.rpc("statistiky_clenove", {
+      p_service_ids: [serviceId], p_od: obdobi.od.toISOString(), p_do: doVcetne.toISOString(), p_branch_id: null,
+      p_prev_od: obdobi.predchoziOd.toISOString(), p_prev_do: predDoVcetne.toISOString(),
+    }),
+    svc.from("service_statuses").select("key,label,bg,is_final").eq("service_id", serviceId).order("order_index"),
     svc.from("branches").select("id,name").eq("service_id", serviceId),
     pocetReklamaci(svc, serviceId, obdobi.od, obdobi.do),
     pocetReklamaci(svc, serviceId, obdobi.predchoziOd, obdobi.predchoziDo),
     nactiZakazkyProZebricky(svc, serviceId, obdobi),
     rpcPrehled(svc, serviceId, zacatekMesiceZpet(obdobi.od, 5), doVcetne, null, null),
+    nactiOtevrene(svc, serviceId),
   ]);
+  if (clenove.error) throw new Error(`statistiky_clenove: ${clenove.error.message}`);
 
-  const stavy = ((stavyServisu.data ?? []) as Array<{ key: string; label: string; bg: string | null; is_final: boolean }>);
+  const stavy = (stavyServisu.data ?? []) as StavServisu[];
   const stavPodleKlice = new Map(stavy.map((s) => [s.key, s]));
   const jeKoncovy = (klic: string | null) => stavPodleKlice.get(klic ?? "")?.is_final === true;
-  const stavyVReportu = pole(prehled.stavy).map((r) => {
-    const key = String(r.key ?? "");
-    const s = stavPodleKlice.get(key);
-    return { nazev: s?.label ?? (key === "received" ? "Přijato" : key || "Bez stavu"), pocet: cislo(r.count), barva: s?.bg ?? null, konecny: s?.is_final === true };
-  });
-  const dokonceno = stavyVReportu.filter((s) => s.konecny).reduce((a, s) => a + s.pocet, 0);
 
   // Obrat zákazníka v období podle data vydání (koncový stav) – stejně jako
   // KPI nahoře; „pravidelnost“ (počet za 12 měsíců) zůstává podle přijetí.
@@ -359,27 +423,17 @@ async function sestavReport(svc: Svc, serviceId: string, obdobi: ObdobiReportu, 
   });
 
   const nazvyPobocek = new Map(((pobocky.data ?? []) as Array<{ id: string; name: string }>).map((b) => [b.id, b.name]));
-  const pobockyVReportu = pole(prehled.marzePobocky).map((r) => ({
-    nazev: nazvyPobocek.get(String(r.key ?? "")) ?? (typeof r.name === "string" ? r.name : "Bez pobočky"),
-    pocet: cislo(r.count),
-    obrat: cislo(r.revenue),
-    marze: cislo(r.margin),
-    marzePct: cislo(r.marginPct),
-  }));
-
-  const mesice = pole(graf.mesice)
-    .map((m) => ({ rok: cislo(m.year), mesic: cislo(m.monthIndex), obrat: cislo(m.revenue), zisk: cislo(m.margin), pocet: cislo(m.count) }))
-    .sort((a, b) => a.rok - b.rok || a.mesic - b.mesic)
-    .slice(-6)
-    .map((m) => ({ popisek: `${MESICE_KRATCE[m.mesic] ?? m.mesic + 1} ${String(m.rok).slice(2)}`, obrat: m.obrat, zisk: m.zisk, pocet: m.pocet }));
-
+  const nazevPobocky = (key: string) => (key ? nazvyPobocek.get(key) ?? "Pobočka" : "Bez pobočky");
   const rozpr = (prehled.rozpracovano ?? {}) as Record<string, unknown>;
+  const pod = podrobnosti;
+  const souhrn = (pod.dilySouhrn ?? {}) as Record<string, unknown>;
+  const doba = (pod.doba ?? {}) as Record<string, unknown>;
   const c = castiVPasmu(ted);
-  const data: ReportData = {
-    frekvence: obdobi.frekvence,
-    nazevObdobi: obdobi.nazev,
+
+  const data = sestavDataReportu({
+    obdobi,
     rozsah: rozsahDatCesky(obdobi.od, new Date(obdobi.do.getTime() - 1)),
-    predchoziNazev: obdobi.predchoziNazev,
+    serviceId,
     servis: {
       nazev: str(firma.name) || nazevServisu || "Servis",
       ico: str(firma.ico),
@@ -387,21 +441,38 @@ async function sestavReport(svc: Svc, serviceId: string, obdobi: ObdobiReportu, 
       telefon: str(firma.phone),
     },
     vygenerovano: `${c.den}. ${c.mesic}. ${c.rok} ${String(c.hodina).padStart(2, "0")}:${String(c.minuta).padStart(2, "0")}`,
-    kpi: kpiZ(prehled.kpi, reklamace, dokonceno),
-    kpiPredchozi: kpiZ(prehled.kpiPredchozi, reklamacePred, 0),
+    dph: dphZeServisu(nacteno.sluzba),
+    kpi: kpiZ(prehled.kpi),
+    kpiPredchozi: kpiZ(prehled.kpiPredchozi),
+    reklamace: { ted: reklamace, pred: reklamacePred },
     rozpracovano: { pocet: cislo(rozpr.pocet), nacenenych: cislo(rozpr.nacenenych), prijem: cislo(rozpr.prijem) },
-    mesice,
-    stavy: stavyVReportu,
-    topOpravy: pole(prehled.topOpravy).map((r) => ({ nazev: String(r.name ?? ""), pocet: cislo(r.count) })),
-    topZarizeni: pole(prehled.topZarizeni).map((r) => ({ nazev: String(r.name ?? ""), pocet: cislo(r.count) })),
+    otevrene,
+    stavy,
+    marzeOpravy: marze(prehled.marzeOpravy),
+    marzeOpravyPred: marze(prehledPred.marzeOpravy),
+    marzeZarizeni: marze(prehled.marzeZarizeni),
+    marzeZarizeniPred: marze(prehledPred.marzeZarizeni),
+    marzePobocky: nazvyPobocek.size > 0 ? marze(prehled.marzePobocky, nazevPobocky) : [],
+    marzePobockyPred: nazvyPobocek.size > 0 ? marze(prehledPred.marzePobocky, nazevPobocky) : [],
+    mesice: pole(graf.mesice).map((m) => ({ rok: cislo(m.year), mesic: cislo(m.monthIndex), revenue: cislo(m.revenue), margin: cislo(m.margin), count: cislo(m.count) })),
+    dily: pole(pod.dily).map((r): DilSurovy => ({
+      productId: typeof r.productId === "string" ? r.productId : null,
+      name: String(r.name ?? "—"),
+      kusu: cislo(r.kusu),
+      zakazek: cislo(r.zakazek),
+      naklad: cislo(r.naklad),
+      bezCeny: cislo(r.bezCeny),
+      prodej: cislo(r.prodej),
+      nakladProMarzi: cislo(r.nakladProMarzi),
+    })),
+    dilySouhrn: { kusu: cislo(souhrn.kusu), druhu: cislo(souhrn.druhu), naklad: cislo(souhrn.naklad), bezCeny: cislo(souhrn.bezCeny), prodej: cislo(souhrn.prodej), nakladProMarzi: cislo(souhrn.nakladProMarzi) },
+    doba: { pocet: cislo(doba.pocet), prumer: cislo(doba.prumer), median: cislo(doba.median) },
+    dobaOpravy: pole(pod.dobaOpravy).map((r): DobaSurova => ({ name: String(r.name ?? ""), pocet: cislo(r.pocet), prumer: cislo(r.prumer), median: cislo(r.median) })),
+    clenove: (Array.isArray(clenove.data) ? (clenove.data as Record<string, unknown>[]) : []).map(clenZ),
     hodnotni: hodnotniZakaznici(zebricek),
     pravidelni: pravidelniZakaznici(zebricek),
-    technici: (Array.isArray(technici.data) ? (technici.data as Array<Record<string, unknown>>) : [])
-      .map((t) => ({ jmeno: String(t.name ?? "—"), prijato: cislo(t.prijato), dokonceno: cislo(t.dokonceno), hodiny: cislo(t.odpracovanoHodin) }))
-      .filter((t) => t.prijato > 0 || t.dokonceno > 0 || t.hodiny > 0)
-      .sort((a, b) => b.dokonceno - a.dokonceno || b.prijato - a.prijato),
-    pobocky: pobockyVReportu,
-  };
+    ted,
+  });
 
   const pdf = await vykresliReportPdf(data, await nactiPisma());
   return { data, pdf, nazevSouboru: nazevSouboru(obdobi, str(config.abbreviation)), nastaveni };
@@ -434,6 +505,37 @@ async function rpcPrehled(svc: Svc, serviceId: string, od: Date, doVcetne: Date,
   });
   if (error) throw new Error(`statistiky_prehled: ${error.message}`);
   return (data && typeof data === "object" && !Array.isArray(data) ? data : {}) as Record<string, unknown>;
+}
+
+async function rpcObjekt(svc: Svc, funkce: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const { data, error } = await svc.rpc(funkce, args);
+  if (error) throw new Error(`${funkce}: ${error.message}`);
+  return (data && typeof data === "object" && !Array.isArray(data) ? data : {}) as Record<string, unknown>;
+}
+
+/**
+ * Otevřené zakázky (bez ohledu na období) pro kartu Rozpracované – stejný
+ * dotaz jako stránka; koncové stavy se odfiltrují podle seznamu stavů.
+ */
+async function nactiOtevrene(svc: Svc, serviceId: string): Promise<OtevrenaZakazka[]> {
+  const strana = 1000;
+  const vse: OtevrenaZakazka[] = [];
+  for (let i = 0; i < 50; i++) {
+    const { data, error } = await svc
+      .from("tickets")
+      .select("id, code, status, created_at, status_changed_at")
+      .eq("service_id", serviceId)
+      .is("deleted_at", null)
+      .eq("ukazka", false)
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(i * strana, (i + 1) * strana - 1);
+    if (error) throw new Error(`tickets (otevřené): ${error.message}`);
+    const radky = (data ?? []) as OtevrenaZakazka[];
+    vse.push(...radky);
+    if (radky.length < strana) break;
+  }
+  return vse;
 }
 
 async function pocetReklamaci(svc: Svc, serviceId: string, od: Date, doVylucne: Date): Promise<number> {
@@ -522,60 +624,12 @@ function doBase64(bytes: Uint8Array): string {
   return btoa(bin);
 }
 
-function zmenaText(akt: number, pred: number): string {
-  const z = procentniZmena(akt, pred);
-  if (z === null) return "";
-  const znak = z > 0 ? "▲" : z < 0 ? "▼" : "•";
-  const barva = z > 0 ? "#15803d" : z < 0 ? "#b91c1c" : "#64748b";
-  return `<span style="color:${barva};font-weight:700">${znak} ${escapeHtml(procenta(Math.abs(z), Math.abs(z) < 10 ? 1 : 0))}</span>`;
-}
-
 async function odeslatEmail(prijemci: string[], report: SestavenyReport, zkusebni: boolean, pojistka: PojistkaEmailu): Promise<{ ok: boolean; error?: string }> {
   const key = Deno.env.get("RESEND_API_KEY")?.trim();
   if (!key) return { ok: false, error: "Chybí RESEND_API_KEY v secrets edge funkcí." };
   const from = Deno.env.get("RESEND_FROM_EMAIL")?.trim() || "Jobi <onboarding@resend.dev>";
 
-  const d = report.data;
-  const k = d.kpi;
-  const kp = d.kpiPredchozi;
-  const druh = d.frekvence === "tydne" ? "Týdenní" : "Měsíční";
-  const predmet = `${zkusebni ? "[Zkušební] " : ""}${druh} report ${d.nazevObdobi} – ${d.servis.nazev}`;
-
-  const radek = (n: string, v: string, z: string) =>
-    `<tr><td style="padding:8px 0;color:#64748b;font-size:13px">${escapeHtml(n)}</td><td style="padding:8px 0;text-align:right;font-weight:700;font-size:15px;color:#0f172a">${escapeHtml(v)}</td><td style="padding:8px 0 8px 12px;text-align:right;font-size:12px">${z}</td></tr>`;
-
-  const html = [
-    '<!DOCTYPE html><html><head><meta charset="utf-8"></head>',
-    '<body style="margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Arial,sans-serif;background:#f1f5f9">',
-    '<table width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:24px 16px"><tr><td align="center">',
-    '<table width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,0.08)">',
-    `<tr><td style="background:#0f172a;padding:24px 28px"><div style="color:#93c5fd;font-size:11px;font-weight:700;letter-spacing:0.08em">${escapeHtml(druh.toUpperCase())} REPORT</div><div style="color:#fff;font-size:22px;font-weight:800;margin-top:4px">${escapeHtml(d.nazevObdobi)}</div><div style="color:#cbd5e1;font-size:12px;margin-top:4px">${escapeHtml(d.servis.nazev)} · ${escapeHtml(d.rozsah)}</div></td></tr>`,
-    '<tr><td style="padding:20px 28px">',
-    zkusebni ? '<p style="margin:0 0 12px;padding:8px 12px;background:#fef3c7;border-radius:8px;font-size:12px;color:#92400e">Zkušební odeslání z Nastavení – šlo jen na váš e-mail.</p>' : "",
-    '<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">',
-    radek("Obrat", korunyCele(k.obrat), zmenaText(k.obrat, kp.obrat)),
-    radek("Zisk", `${korunyCele(k.zisk)} (marže ${procenta(k.marzePct)})`, zmenaText(k.zisk, kp.zisk)),
-    radek("Zakázky", `přijato ${k.pocet} · vydáno ${k.vydano}`, zmenaText(k.pocet, kp.pocet)),
-    radek("Náklady", korunyCele(k.naklady), zmenaText(k.naklady, kp.naklady)),
-    radek("Reklamace", String(k.reklamace), zmenaText(k.reklamace, kp.reklamace)),
-    radek("Rozpracováno", `${d.rozpracovano.pocet} · naceněno ${korunyCele(d.rozpracovano.prijem)}`, ""),
-    "</table>",
-    '<p style="margin:12px 0 0;font-size:11px;color:#94a3b8">Obrat, zisk a náklady jsou ze zakázek vydaných v období; počet zakázek podle data přijetí. Rozpracované zakázky do obratu nepatří, dokud se nevydají.</p>',
-    `<p style="margin:16px 0 0;font-size:12px;color:#64748b">Srovnání je s obdobím ${escapeHtml(d.predchoziNazev)}. Celý report – opravy, zařízení, zákazníci, technici a pobočky – je v PDF v příloze.</p>`,
-    "</td></tr></table>",
-    '<p style="text-align:center;margin-top:16px;font-size:11px;color:#94a3b8">Odesláno z jobi · nastavení reportu najdete v Nastavení → Doplňkové služby → Report statistik</p>',
-    "</td></tr></table></body></html>",
-  ].join("");
-
-  const text = [
-    `${druh} report ${d.nazevObdobi} – ${d.servis.nazev}`,
-    `Obrat: ${korunyCele(k.obrat)}`,
-    `Zisk: ${korunyCele(k.zisk)} (marže ${procenta(k.marzePct)})`,
-    `Zakázky: přijato ${k.pocet}, vydáno ${k.vydano}, reklamace ${k.reklamace}`,
-    `Rozpracováno: ${d.rozpracovano.pocet} (naceněno ${korunyCele(d.rozpracovano.prijem)})`,
-    "",
-    "Celý report je v PDF v příloze.",
-  ].join("\n");
+  const { predmet, html, text } = emailReportu(report.data, { zkusebni });
 
   const res = await resendFetch({
     method: "POST",

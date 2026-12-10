@@ -73,6 +73,7 @@ import {
   type RezimDph,
 } from "./Statistics/dph";
 import { sestavPostrehy } from "./Statistics/coSeZmenilo";
+import type { ObdobiZOdkazu } from "./Statistics/odkaz";
 import { HlavniDlazdice, KostraDlazdice, MalaDlazdice, type Zmena } from "./Statistics/Dlazdice";
 import { TrendGraf } from "./Statistics/TrendGraf";
 import { Zebricek, type DruhZebricku } from "./Statistics/Zebricek";
@@ -219,9 +220,11 @@ type OtevrenaZakazka = {
 type StatisticsProps = {
   activeServiceId: string | null;
   onOpenTicket?: (ticketId: string) => void;
+  /** Období z odkazu „Otevřít Statistiky“ v e-mailovém reportu (nový objekt = nové nastavení). */
+  obdobiZOdkazu?: ObdobiZOdkazu | null;
 };
 
-export default function Statistics({ activeServiceId, onOpenTicket }: StatisticsProps) {
+export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkazu }: StatisticsProps) {
   const uzky = useIsNarrow();
   const { getByKey, statuses, isFinal } = useStatuses();
   /** Stav v databázi je anglický klíč – uživatel má vidět stejný název jako v Zakázkách. */
@@ -237,8 +240,8 @@ export default function Statistics({ activeServiceId, onOpenTicket }: Statistics
 
   // ---------- Volby na stránce ----------
   const [zalozka, setZalozka] = useState<Zalozka>("prehled");
-  const [periodType, setPeriodType] = useState<PeriodType>("month");
-  const [posun, setPosun] = useState(0);
+  const [periodType, setPeriodType] = useState<PeriodType>(() => obdobiZOdkazu?.periodType ?? "month");
+  const [posun, setPosun] = useState(() => obdobiZOdkazu?.posun ?? 0);
   const [customStartDate, setCustomStartDate] = useState("");
   const [customEndDate, setCustomEndDate] = useState("");
   const [rezimPorovnani, setRezimPorovnani] = useState<RezimPorovnani>("predchozi");
@@ -886,6 +889,16 @@ export default function Statistics({ activeServiceId, onOpenTicket }: Statistics
       setCustomEndDate("");
     }
   }, []);
+  // Odkaz z e-mailového reportu: stejné období, jaké bylo v e-mailu.
+  useEffect(() => {
+    if (!obdobiZOdkazu) return;
+    setZalozka("prehled");
+    setPeriodType(obdobiZOdkazu.periodType);
+    setPosun(obdobiZOdkazu.posun);
+    setDrillDown(null);
+    setCustomStartDate("");
+    setCustomEndDate("");
+  }, [obdobiZOdkazu]);
   const posunout = useCallback((o: number) => {
     setPosun((p) => Math.min(0, p + o));
     setDrillDown((d) => (d?.type === "month" ? null : d));

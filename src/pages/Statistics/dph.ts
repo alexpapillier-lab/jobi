@@ -18,77 +18,48 @@
  */
 import type { Kpis, Rozpracovano } from "./kpi";
 import type { MarginRow } from "./margin";
-import { marginPercent } from "./margin";
 import type { MonthStat } from "./typy";
 import type { ServerClen, ServerTechnik } from "../../lib/statistikyServer";
+import {
+  BEZ_PREPOCTU,
+  upravClenaDph,
+  upravDilDph,
+  upravKpiDph,
+  upravMesicDph,
+  upravRadekDph,
+  upravRozpracovanoDph,
+  ziskZeZakladu,
+  type Prepocet,
+  type RezimDph,
+} from "../../../supabase/functions/_shared/statistikyDph.ts";
 
-export type DphServisu = {
-  platce: boolean;
-  /** Ceny oprav jsou zadané včetně DPH. */
-  cenySDph: boolean;
-  /** Výchozí sazba v procentech (21). */
-  sazba: number;
-};
-
-export type RezimDph = "bez" | "s";
-
-export type Prepocet = {
-  /** Násobek pro zobrazené tržby (částky z cen zakázek). */
-  trzby: number;
-  /** Násobek, kterým se tržba zakázek převede na základ bez DPH (pro zisk). */
-  zaklad: number;
-  /** Ukazuje se přepínač s/bez DPH? Jen u plátce. */
-  prepinac: boolean;
-  /** Krátký štítek k tržbám („bez DPH“, „vč. DPH“); null u neplátce. */
-  stitek: string | null;
-};
-
-export const BEZ_PREPOCTU: Prepocet = { trzby: 1, zaklad: 1, prepinac: false, stitek: null };
-
-export function prepocetDph(dph: DphServisu | null, rezim: RezimDph): Prepocet {
-  if (!dph || !dph.platce) return BEZ_PREPOCTU;
-  const sazba = Number.isFinite(dph.sazba) && dph.sazba > 0 ? dph.sazba : 0;
-  const k = 1 + sazba / 100;
-  if (dph.cenySDph) {
-    return { trzby: rezim === "s" ? 1 : 1 / k, zaklad: 1 / k, prepinac: true, stitek: rezim === "s" ? "vč. DPH" : "bez DPH" };
-  }
-  return { trzby: rezim === "s" ? k : 1, zaklad: 1, prepinac: true, stitek: rezim === "s" ? "vč. DPH" : "bez DPH" };
-}
-
-/** Zisk ze základu: tržba (z cen zakázek) převedená na základ minus náklady. */
-function zisk(trzbaZakazek: number, naklady: number, p: Prepocet): number {
-  return trzbaZakazek * p.zaklad - naklady;
-}
+// Jádro (sazba, násobky, zisk ze základu) je sdílené s e-mailovým reportem,
+// ať e-mail a stránka za stejné období ukazují stejná čísla.
+export {
+  BEZ_PREPOCTU,
+  marzeDiluProcenta,
+  prepocetDph,
+  vetaODph,
+  type DphServisu,
+  type Prepocet,
+  type RezimDph,
+} from "../../../supabase/functions/_shared/statistikyDph.ts";
 
 export function upravKpi(k: Kpis, p: Prepocet): Kpis {
-  if (p === BEZ_PREPOCTU) return k;
-  const profit = zisk(k.totalRevenue, k.totalCosts, p);
-  return {
-    ...k,
-    totalRevenue: k.totalRevenue * p.trzby,
-    totalDiscounts: k.totalDiscounts * p.trzby,
-    averageTicketPrice: k.averageTicketPrice * p.trzby,
-    profit,
-    marginPct: marginPercent(profit, k.totalRevenue * p.zaklad),
-  };
+  return upravKpiDph(k, p);
 }
 
 export function upravRadek(r: MarginRow, p: Prepocet): MarginRow {
-  if (p === BEZ_PREPOCTU) return r;
-  const margin = zisk(r.revenue, r.cost, p);
-  return { ...r, revenue: r.revenue * p.trzby, margin, marginPct: marginPercent(margin, r.revenue * p.zaklad) };
+  return upravRadekDph(r, p);
 }
 
 /** Měsíc nese tržbu a marži; náklady = tržba − marže. */
 export function upravMesic(m: MonthStat, p: Prepocet): MonthStat {
-  if (p === BEZ_PREPOCTU) return m;
-  const naklady = m.revenue - m.margin;
-  return { ...m, revenue: m.revenue * p.trzby, margin: zisk(m.revenue, naklady, p) };
+  return upravMesicDph(m, p);
 }
 
 export function upravRozpracovano(r: Rozpracovano, p: Prepocet): Rozpracovano {
-  if (p === BEZ_PREPOCTU) return r;
-  return { ...r, prijem: r.prijem * p.trzby };
+  return upravRozpracovanoDph(r, p);
 }
 
 /** Tržba z hodinové práce je z cen na zakázkách – stejně jako ostatní tržby. */
@@ -99,17 +70,7 @@ export function upravTechnika(t: ServerTechnik, p: Prepocet): ServerTechnik {
 
 /** Jedna zakázka do tabulky a CSV. */
 export function upravZakazku(m: { revenue: number; cost: number }, p: Prepocet): { revenue: number; cost: number; margin: number } {
-  return { revenue: m.revenue * p.trzby, cost: m.cost, margin: zisk(m.revenue, m.cost, p) };
-}
-
-/** Věta do „Jak se počítá“ a do exportu. */
-export function vetaODph(dph: DphServisu | null, rezim: RezimDph): string {
-  if (!dph) return "";
-  if (!dph.platce) return "Servis není plátce DPH – částky jsou tak, jak jsou na zakázkách.";
-  const sazba = `${dph.sazba.toLocaleString("cs-CZ")} %`;
-  const zdroj = dph.cenySDph ? "Ceny oprav jsou zadané s DPH" : "Ceny oprav jsou zadané bez DPH";
-  const zobrazeni = rezim === "s" ? "tržby jsou zobrazené včetně DPH" : "tržby jsou zobrazené bez DPH";
-  return `${zdroj}, ${zobrazeni} (výchozí sazba servisu ${sazba}). Zisk a marže jsou vždy bez DPH – daň není peníz servisu. Náklady se berou, jak jsou zadané.`;
+  return { revenue: m.revenue * p.trzby, cost: m.cost, margin: ziskZeZakladu(m.revenue, m.cost, p) };
 }
 
 const KLIC = "jobi:statistiky:dph";
@@ -135,19 +96,10 @@ export function ulozRezimDph(r: RezimDph): void {
  * Minulé období stejně, ať trend porovnává stejná čísla.
  */
 export function upravClena(c: ServerClen, p: Prepocet): ServerClen {
-  if (p === BEZ_PREPOCTU) return c;
-  return {
-    ...c,
-    trzba: c.trzba * p.trzby,
-    zisk: zisk(c.trzba, c.naklad, p),
-    trzbaHodin: c.trzbaHodin * p.trzby,
-    predchozi: c.predchozi
-      ? { ...c.predchozi, trzba: c.predchozi.trzba * p.trzby, zisk: zisk(c.predchozi.trzba, c.predchozi.naklad, p) }
-      : null,
-  };
+  return upravClenaDph(c, p);
 }
 
 /** Díl: ceníková cena jako tržby (podle zobrazení), marže dílu ze základu. */
 export function upravDil<T extends { prodej: number; nakladProMarzi: number }>(d: T, p: Prepocet): T & { marze: number } {
-  return { ...d, prodej: d.prodej * p.trzby, marze: d.prodej * p.zaklad - d.nakladProMarzi };
+  return upravDilDph(d, p);
 }
