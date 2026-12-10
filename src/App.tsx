@@ -1569,6 +1569,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
             <div data-tour="page-sms" style={{ display: activePage === "sms" ? "block" : "none", height: "100%", minHeight: 0 }} aria-hidden={activePage !== "sms"}>
               <SmsChatsPage
                 activeServiceId={activeServiceId}
+                viditelna={activePage === "sms"}
                 openSmsIntent={openSmsIntent}
                 onOpenSmsIntentConsumed={clearOpenSmsIntent}
                 onOpenTicket={(ticketId, openSmsPanel) => {

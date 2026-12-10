@@ -8,6 +8,7 @@ import { oznacKonverzaciPrectenou, chatJeVidet, maNeprectenePrichozi, type Klien
 import { popisStavuSms, poradiStavu, smiPrepsatStav } from "../../supabase/functions/_shared/smsDorucenky";
 import { SmsRychleOdpovedi } from "./SmsRychleOdpovedi";
 import { vlozitText } from "../lib/rychleOdpovedi";
+import { klicDne, nazevDne } from "../lib/smsPrehled";
 
 /** E.164 for Twilio. Czech: +420 + 9 digits (no leading 0). */
 function normalizeE164(phone: string): string {
@@ -103,6 +104,8 @@ export function SmsChat({
   const [chybiUdaje, setChybiUdaje] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(true);
+  /** První zpráva, která byla při otevření chatu nepřečtená – nad ní čára „Nové zprávy“. */
+  const [prvniNovaId, setPrvniNovaId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -189,12 +192,21 @@ export function SmsChat({
           .select("id, direction, body, sent_at, read_at, status, chyba_kod")
           .eq("conversation_id", convId)
           .order("sent_at", { ascending: true });
-        if (!cancelled) setMessages((rows ?? []).map((r) => ({ ...r, direction: r.direction as "inbound" | "outbound", pending: false })));
+        if (!cancelled) {
+          const nactene = (rows ?? []).map((r) => ({ ...r, direction: r.direction as "inbound" | "outbound", pending: false }));
+          setMessages(nactene);
+          // Čára „Nové zprávy“ jen když nepřečtené nezačínají hned první zprávou.
+          const prvniNova = nactene.findIndex((m) => m.direction === "inbound" && !m.read_at);
+          setPrvniNovaId(prvniNova > 0 ? nactene[prvniNova].id : null);
+        }
 
         if (cancelled) return;
         await oznacPrectene(convId);
       } else {
-        if (!cancelled) setMessages([]);
+        if (!cancelled) {
+          setMessages([]);
+          setPrvniNovaId(null);
+        }
       }
       if (!cancelled) setLoading(false);
     })();
@@ -287,9 +299,27 @@ export function SmsChat({
     };
   }, [conversationId, oznacPrectene, obnovStavy]);
 
+  /*
+   * Posun na konec vlákna. Dřív se volal jen při změně počtu zpráv – ten se
+   * ale změní ještě během „Načítám…“, kdy vlákno není vykreslené, takže chat
+   * zůstal nahoře u nejstarší zprávy. Hned po načtení se navíc nepřečtené
+   * ukážou od čáry „Nové zprávy“, ne až od poslední zprávy.
+   */
+  const poNacteniRef = useRef(true);
   useEffect(() => {
-    scrollToBottom(false);
-  }, [messages.length, scrollToBottom]);
+    if (loading) {
+      poNacteniRef.current = true;
+      return;
+    }
+    const box = scrollContainerRef.current;
+    if (!box) return;
+    box.scrollTop = box.scrollHeight;
+    if (poNacteniRef.current) {
+      poNacteniRef.current = false;
+      const cara = box.querySelector<HTMLElement>('[data-testid="sms-nove-zpravy"]');
+      if (cara && cara.offsetTop - 8 < box.scrollTop) box.scrollTop = Math.max(0, cara.offsetTop - 8);
+    }
+  }, [messages.length, loading]);
 
   // Pole roste s textem (do 120 px): vložená rychlá odpověď je vidět celá.
   useEffect(() => {
@@ -433,6 +463,7 @@ export function SmsChat({
       <div
         ref={scrollContainerRef}
         style={{
+          position: "relative",
           flex: 1,
           overflowY: "auto",
           padding: "12px 12px 8px",
@@ -446,11 +477,32 @@ export function SmsChat({
           const stav = msg.direction === "outbound" && !msg.pending ? popisStavuSms(msg.status, msg.chyba_kod) : null;
           // Stav nenápadně jen u poslední odchozí zprávy; nedoručená je vidět vždy.
           const ukazatStav = !!stav && (stav.druh === "nedoruceno" || stav.druh === "zruseno" || msg.id === posledniOdchoziId);
-          const sameSender = prev && prev.direction === msg.direction;
+          const novyDen = !prev || klicDne(prev.sent_at) !== klicDne(msg.sent_at);
+          const sameSender = !novyDen && prev && prev.direction === msg.direction;
           const showTime = !sameSender || (prev && formatMessageTime(prev.sent_at) !== formatMessageTime(msg.sent_at));
           const isOut = msg.direction === "outbound";
           return (
             <div key={msg.id} style={{ display: "flex", flexDirection: "column", alignItems: isOut ? "flex-end" : "flex-start", marginTop: sameSender ? 4 : 12 }}>
+              {novyDen && (
+                <div
+                  data-testid="sms-den"
+                  style={{ alignSelf: "center", margin: "4px 0 10px", padding: "2px 10px", borderRadius: 999, border: "1px solid var(--border)", background: "var(--panel-2)", color: "var(--muted)", fontSize: "var(--text-xs)", fontWeight: 700 }}
+                >
+                  {nazevDne(msg.sent_at)}
+                </div>
+              )}
+              {msg.id === prvniNovaId && (
+                <div
+                  data-testid="sms-nove-zpravy"
+                  role="separator"
+                  aria-label="Nové zprávy"
+                  style={{ alignSelf: "stretch", display: "flex", alignItems: "center", gap: 8, margin: "4px 0 8px", color: "var(--danger)", fontSize: "var(--text-xs)", fontWeight: 800 }}
+                >
+                  <span style={{ flex: 1, height: 1, background: "var(--danger)", opacity: 0.45 }} />
+                  Nové zprávy
+                  <span style={{ flex: 1, height: 1, background: "var(--danger)", opacity: 0.45 }} />
+                </div>
+              )}
               <div
                 style={{
                   maxWidth: "75%",
@@ -583,10 +635,24 @@ export function SmsChat({
           </div>
         )}
         {input.trim() && (
-          <div style={{ marginTop: 6, fontSize: 12, color: rozbor.prilisDlouha ? "var(--danger)" : rozbor.segmentu > 1 ? "var(--warning-text)" : "var(--muted)" }}>
+          <div style={{ marginTop: 6, fontSize: 12, color: rozbor.prilisDlouha ? "var(--danger)" : "var(--muted)", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4 }}>
             {rozbor.prilisDlouha
               ? `${hlaskaPrilisDlouha(rozbor)} Zpráva se neodešle.`
-              : `${rozbor.znaku} znaků · ${rozbor.segmentu} SMS${rozbor.gsm7 ? "" : " (znaky mimo GSM – 70 na SMS)"}`}
+              : (
+                <span
+                  data-testid="sms-pocet"
+                  style={{
+                    padding: "0 8px",
+                    borderRadius: 999,
+                    border: rozbor.segmentu > 1 ? "1px solid transparent" : "1px solid var(--border)",
+                    background: rozbor.segmentu > 1 ? "var(--warning-soft)" : "var(--panel-2)",
+                    color: rozbor.segmentu > 1 ? "var(--warning-text)" : "var(--muted)",
+                    fontWeight: rozbor.segmentu > 1 ? 700 : 400,
+                  }}
+                >
+                  {`${rozbor.znaku} znaků · ${rozbor.segmentu} SMS${rozbor.gsm7 ? "" : " (znaky mimo GSM – 70 na SMS)"}`}
+                </span>
+              )}
             {!rozbor.prilisDlouha && rozbor.doplnenaIdentifikace && ` · na konec se doplní podpis „- ${rozbor.podpis}“`}
             {!rozbor.prilisDlouha && rozbor.doplnenoOdhlaseni && " · první zpráva: na konec se doplní odhlášení STOP"}
           </div>

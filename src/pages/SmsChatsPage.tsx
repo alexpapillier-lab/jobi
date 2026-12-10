@@ -1,655 +1,530 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { reportSilent } from "../lib/reportError";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getTypedSupabaseClient } from "../lib/typedSupabase";
 import { showToast } from "../components/Toast";
-import { reportError } from "../lib/reportError";
+import { reportError, reportSilent } from "../lib/reportError";
 import { SmsChat } from "../components/SmsChat";
+import { SmsSouhlasy } from "../components/SmsSouhlasy";
+import { Button, Input, Segmented } from "../components/ui";
 import { normalizePhone } from "../lib/phone";
 import { smsDoNotNotifyRef } from "../hooks/useSmsNotifications";
 import { useIsNarrow } from "../hooks/useIsNarrow";
 import { naSmsPrecteno } from "../lib/smsPrecteni";
-
-type ConversationRow = {
-  id: string;
-  customer_phone: string;
-  customer_name: string | null;
-  /** Jméno pro zobrazení (DB + zákazník / zakázka) */
-  display_name: string | null;
-  ticket_id: string | null;
-  updated_at: string;
-  archived: boolean;
-  ticket_code: string | null;
-  unread: number;
-};
+import { useStatuses } from "../state/StatusesStore";
+import {
+  barvaKolecka,
+  casVSeznamu,
+  filtrujPrehled,
+  inicialy,
+  jmenoRadku,
+  nactiSmsPrehled,
+  nahledZpravy,
+  posledniNedorucena,
+  telefonCitelne,
+  telefonKratce,
+  type KlientPrehledu,
+  type SmsPrehledRadek,
+} from "../lib/smsPrehled";
+import "./SmsChats/smsChaty.css";
 
 type OpenSmsIntent = { phone: string; displayName?: string; conversationId?: string };
+type Zalozka = "vse" | "neprectene" | "archiv";
 
 type Props = {
   activeServiceId: string | null;
+  /** Je stránka právě vidět? Skrytá stránka seznam po každé SMS nenačítá. */
+  viditelna?: boolean;
   onOpenTicket?: (ticketId: string, openSmsPanel: boolean) => void;
   openSmsIntent?: OpenSmsIntent | null;
   onOpenSmsIntentConsumed?: () => void;
 };
 
-function formatPhoneShort(phone: string): string {
-  const digits = phone.replace(/\D/g, "");
-  if (digits.length >= 9) return digits.slice(-9).replace(/(\d{3})(\d{3})(\d{3})/, "$1 $2 $3");
-  return phone;
-}
+const klient = () => getTypedSupabaseClient() as unknown as KlientPrehledu | null;
 
-async function enrichDisplayNames(
-  client: NonNullable<ReturnType<typeof getTypedSupabaseClient>>,
-  activeServiceId: string,
-  rows: Array<{
-    id: string;
-    customer_phone: string;
-    customer_name: string | null;
-  }>
-): Promise<Map<string, string>> {
-  const displayById = new Map<string, string>();
-  const phones = [...new Set(rows.map((r) => r.customer_phone))];
-  const nameByPhone: Record<string, string> = {};
+export default function SmsChatsPage({ activeServiceId, viditelna = true, onOpenTicket, openSmsIntent, onOpenSmsIntentConsumed }: Props) {
+  const isNarrow = useIsNarrow();
+  const { getByKey } = useStatuses();
+  const [aktivni, setAktivni] = useState<SmsPrehledRadek[]>([]);
+  const [archiv, setArchiv] = useState<SmsPrehledRadek[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [zalozka, setZalozka] = useState<Zalozka>("vse");
+  const [hledani, setHledani] = useState("");
+  const [vybranyId, setVybranyId] = useState<string | null>(null);
+  /** Konverzace otevřená odjinud (toast, zakázka), která v seznamu ještě není. */
+  const [synthetic, setSynthetic] = useState<{ phone: string; displayName: string } | null>(null);
+  /** Poslední známý řádek vybrané konverzace (kdyby z načteného seznamu vypadla). */
+  const [vybranyZaloha, setVybranyZaloha] = useState<SmsPrehledRadek | null>(null);
 
-  const { data: custs } = await client
-    .from("customers")
-    .select("name, phone_norm")
-    .eq("service_id", activeServiceId)
-    .in("phone_norm", phones);
-  for (const c of custs ?? []) {
-    const pn = (c as { phone_norm?: string; name?: string }).phone_norm;
-    const nm = (c as { name?: string }).name?.trim();
-    if (pn && nm) nameByPhone[pn] = nm;
-  }
-
-  const needTicket = phones.filter((p) => {
-    const row = rows.find((r) => r.customer_phone === p);
-    return !(row?.customer_name?.trim()) && !nameByPhone[p];
+  const zalozkaRef = useRef(zalozka);
+  useEffect(() => {
+    zalozkaRef.current = zalozka;
   });
 
-  if (needTicket.length > 0) {
-    const { data: tix } = await client
-      .from("tickets")
-      .select("customer_phone, customer_name, updated_at")
-      .eq("service_id", activeServiceId)
-      .not("customer_phone", "is", null)
-      .order("updated_at", { ascending: false })
-      .limit(4000);
-    const ticketNameByNorm: Record<string, string> = {};
-    const needSet = new Set(needTicket);
-    for (const t of tix ?? []) {
-      const raw = (t as { customer_phone?: string; customer_name?: string }).customer_phone;
-      const nm = (t as { customer_name?: string }).customer_name?.trim();
-      const n = raw ? normalizePhone(raw) : null;
-      if (!n || !nm || ticketNameByNorm[n] || !needSet.has(n)) continue;
-      ticketNameByNorm[n] = nm;
-    }
-    for (const p of needTicket) {
-      if (ticketNameByNorm[p]) nameByPhone[p] = ticketNameByNorm[p];
-    }
-  }
-
-  for (const r of rows) {
-    const d = r.customer_name?.trim() || nameByPhone[r.customer_phone] || null;
-    displayById.set(r.id, d ?? "");
-  }
-  return displayById;
-}
-
-export default function SmsChatsPage({ activeServiceId, onOpenTicket, openSmsIntent, onOpenSmsIntentConsumed }: Props) {
-  const [conversations, setConversations] = useState<ConversationRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [showArchived, setShowArchived] = useState(false);
-  const isNarrow = useIsNarrow();
-  const [selected, setSelected] = useState<ConversationRow | null>(null);
-  const [synthetic, setSynthetic] = useState<{ phone: string; displayName: string } | null>(null);
-
-  const loadConversations = useCallback(async (): Promise<ConversationRow[]> => {
-    const client = getTypedSupabaseClient();
-    if (!activeServiceId || !client) {
-      setConversations([]);
+  const nacist = useCallback(async (jenAktivni = false): Promise<SmsPrehledRadek[]> => {
+    const c = klient();
+    if (!activeServiceId || !c) {
+      setAktivni([]);
       setLoading(false);
       return [];
     }
-    const { data: rows, error } = await client
-      .from("sms_conversations")
-      .select("id, customer_phone, customer_name, ticket_id, updated_at, archived")
-      .eq("service_id", activeServiceId)
-      .eq("archived", showArchived)
-      .order("updated_at", { ascending: false });
-
-    if (error || !rows?.length) {
-      setConversations([]);
-      setLoading(false);
+    try {
+      const radky = await nactiSmsPrehled(c, activeServiceId, false);
+      setAktivni(radky);
+      if (!jenAktivni && zalozkaRef.current === "archiv") setArchiv(await nactiSmsPrehled(c, activeServiceId, true));
+      return radky;
+    } catch (error) {
+      reportSilent({ code: "sms.prehled_failed", error, source: "SmsChatsPage.nacist" });
       return [];
+    } finally {
+      setLoading(false);
     }
-
-    const list = rows as ConversationRow[];
-    const displayMap = await enrichDisplayNames(client, activeServiceId, list);
-
-    const ticketIds = list.map((r) => r.ticket_id).filter(Boolean) as string[];
-    let codes: Record<string, string> = {};
-    if (ticketIds.length > 0) {
-      const { data: tickets } = await client.from("tickets").select("id, code").in("id", ticketIds);
-      if (tickets) codes = Object.fromEntries(tickets.map((t) => [t.id, t.code ?? ""]));
-    }
-
-    const convIds = list.map((c) => c.id);
-    const unreadMap: Record<string, number> = {};
-    if (convIds.length > 0) {
-      const { data: msgRows } = await client
-        .from("sms_messages")
-        .select("conversation_id")
-        .in("conversation_id", convIds)
-        .eq("direction", "inbound")
-        .is("read_at", null);
-      if (msgRows) {
-        for (const r of msgRows) {
-          unreadMap[r.conversation_id] = (unreadMap[r.conversation_id] ?? 0) + 1;
-        }
-      }
-    }
-
-    const enriched: ConversationRow[] = list.map((c) => ({
-      ...c,
-      display_name: displayMap.get(c.id) || c.customer_name?.trim() || null,
-      ticket_code: c.ticket_id ? codes[c.ticket_id] ?? null : null,
-      unread: unreadMap[c.id] ?? 0,
-    }));
-
-    setConversations(enriched);
-    setLoading(false);
-
-    for (const c of enriched) {
-      const disp = c.display_name?.trim();
-      if (disp && !c.customer_name?.trim()) {
-        client.from("sms_conversations").update({ customer_name: disp })
-            .eq("id", c.id)
-            // Jde o odvozenou jmenovku, ne o práci uživatele, ale tichý zápis
-            // by se opakoval při každém načtení seznamu a nikdo by nevěděl proč.
-            .then(({ error }: { error: unknown }) => {
-              if (error) reportSilent({ code: "sms.conversation_name_failed", error, source: "SmsChatsPage.doplnJmeno" });
-            });
-      }
-    }
-
-    return enriched;
-  }, [activeServiceId, showArchived]);
+  }, [activeServiceId]);
 
   useEffect(() => {
     setLoading(true);
-    void loadConversations();
-  }, [loadConversations]);
+    setArchiv(null);
+    setVybranyId(null);
+    setSynthetic(null);
+    void nacist();
+  }, [nacist]);
+
+  // Archiv se načte až při otevření záložky.
+  useEffect(() => {
+    const c = klient();
+    if (zalozka !== "archiv" || !activeServiceId || !c) return;
+    let zruseno = false;
+    void nactiSmsPrehled(c, activeServiceId, true)
+      .then((r) => { if (!zruseno) setArchiv(r); })
+      .catch((error) => reportSilent({ code: "sms.prehled_failed", error, source: "SmsChatsPage.archiv" }));
+    return () => { zruseno = true; };
+  }, [zalozka, activeServiceId]);
 
   /*
-   * Odznaky v seznamu konverzací se dřív načetly jen jednou: přečtená
-   * konverzace svítila dál a nová příchozí SMS se v seznamu neobjevila,
-   * dokud se stránka neotevřela znovu. Teď se přečtená konverzace hned
-   * vynuluje a po přečtení i po nové SMS se seznam znovu načte z DB
-   * (s krátkým odkladem, ať se sejde realtime i zápis přečtení).
+   * Seznam se po nové SMS a po přečtení načte znovu (jedním dotazem). Když
+   * stránka není vidět, jen se poznamená, že je zastaralý, a načte se při
+   * návratu – dřív se celý seznam (5 dotazů) stahoval po každé SMS i na pozadí.
    */
-  const loadRef = useRef(loadConversations);
+  const nacistRef = useRef(nacist);
+  const viditelnaRef = useRef(viditelna);
+  const zastaraly = useRef(false);
   useEffect(() => {
-    loadRef.current = loadConversations;
+    nacistRef.current = nacist;
+    viditelnaRef.current = viditelna;
   });
   useEffect(() => {
-    const client = getTypedSupabaseClient();
-    if (!activeServiceId || !client) return;
+    if (viditelna && zastaraly.current) {
+      zastaraly.current = false;
+      void nacistRef.current();
+    }
+  }, [viditelna]);
+  useEffect(() => {
+    const c = getTypedSupabaseClient();
+    if (!activeServiceId || !c) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const nacistZnovu = () => {
+      if (!viditelnaRef.current) {
+        zastaraly.current = true;
+        return;
+      }
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => { void loadRef.current(); }, 300);
+      timer = setTimeout(() => { void nacistRef.current(); }, 400);
     };
     const odhlasPrecteni = naSmsPrecteno(({ conversationId }) => {
-      setConversations((prev) => prev.map((c) => (c.id === conversationId && c.unread ? { ...c, unread: 0 } : c)));
+      setAktivni((prev) => prev.map((r) => (r.id === conversationId && r.neprectene ? { ...r, neprectene: 0 } : r)));
       nacistZnovu();
     });
-    const channel = client
+    const channel = c
       .channel(`sms_chats_list:${activeServiceId}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "sms_messages" }, nacistZnovu)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "sms_messages" }, (p) => {
+        // Doručenka může změnit ⚠ Nedoručeno u poslední zprávy.
+        if ((p.new as { status?: string | null })?.status) nacistZnovu();
+      })
       .subscribe();
     return () => {
       if (timer) clearTimeout(timer);
       odhlasPrecteni();
-      void client.removeChannel(channel);
+      void c.removeChannel(channel);
     };
   }, [activeServiceId]);
 
+  const vybrany = useMemo(
+    () => (vybranyId ? aktivni.find((r) => r.id === vybranyId) ?? archiv?.find((r) => r.id === vybranyId) ?? (vybranyZaloha?.id === vybranyId ? vybranyZaloha : null) : null),
+    [vybranyId, aktivni, archiv, vybranyZaloha],
+  );
+
   useEffect(() => {
-    smsDoNotNotifyRef.conversationId = selected?.id ?? null;
+    smsDoNotNotifyRef.conversationId = vybranyId;
     return () => {
       smsDoNotNotifyRef.conversationId = null;
     };
-  }, [selected?.id]);
+  }, [vybranyId]);
 
+  const vybrat = (r: SmsPrehledRadek) => {
+    setSynthetic(null);
+    setVybranyId(r.id);
+    setVybranyZaloha(r);
+  };
+  const zavrit = () => {
+    setVybranyId(null);
+    setSynthetic(null);
+  };
+
+  // Otevření konverzace odjinud (toast příchozí SMS, detail zákazníka).
   useEffect(() => {
     if (!openSmsIntent || !activeServiceId || loading) return;
-
-    if (openSmsIntent.conversationId) {
-      const cid = openSmsIntent.conversationId;
-      const row = conversations.find((c) => c.id === cid);
-      if (row) {
-        setSelected(row);
-        setSynthetic(null);
-        onOpenSmsIntentConsumed?.();
-        return;
-      }
-      let cancelled = false;
-      void (async () => {
-        const client = getTypedSupabaseClient();
-        if (!client) {
-          onOpenSmsIntentConsumed?.();
-          return;
+    let zruseno = false;
+    void (async () => {
+      if (openSmsIntent.conversationId) {
+        const cid = openSmsIntent.conversationId;
+        let r = aktivni.find((x) => x.id === cid) ?? archiv?.find((x) => x.id === cid);
+        if (!r) {
+          const c = klient();
+          if (c) {
+            const radky = await nacist(true);
+            r = radky.find((x) => x.id === cid);
+            if (!r) {
+              const arch = await nactiSmsPrehled(c, activeServiceId, true).catch(() => [] as SmsPrehledRadek[]);
+              if (!zruseno) setArchiv(arch);
+              r = arch.find((x) => x.id === cid);
+              if (r && !zruseno) setZalozka("archiv");
+            }
+          }
         }
-        const { data: conv } = await client
-          .from("sms_conversations")
-          .select("id, customer_phone, customer_name, ticket_id, updated_at, archived")
-          .eq("id", cid)
-          .eq("service_id", activeServiceId)
-          .maybeSingle();
-        if (cancelled) return;
-        if (!conv) {
-          onOpenSmsIntentConsumed?.();
-          return;
-        }
-        if (conv.archived !== showArchived) {
-          setShowArchived(conv.archived);
-          return;
-        }
-        const enriched = await loadConversations();
-        if (cancelled) return;
-        const r = enriched.find((c) => c.id === cid);
+        if (zruseno) return;
         if (r) {
-          setSelected(r);
-          setSynthetic(null);
+          if (r.archived) setZalozka("archiv");
+          vybrat(r);
         } else {
-          const norm = normalizePhone(openSmsIntent.phone || conv.customer_phone);
+          const norm = normalizePhone(openSmsIntent.phone);
           if (norm) {
-            setSelected(null);
-            setSynthetic({
-              phone: norm,
-              displayName: (openSmsIntent.displayName ?? conv.customer_name ?? "").trim(),
-            });
+            setVybranyId(null);
+            setSynthetic({ phone: norm, displayName: (openSmsIntent.displayName ?? "").trim() });
           }
         }
         onOpenSmsIntentConsumed?.();
-      })();
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    const norm = normalizePhone(openSmsIntent.phone);
-    if (!norm) {
-      onOpenSmsIntentConsumed?.();
-      return;
-    }
-    const row = conversations.find((c) => c.customer_phone === norm);
-    if (row) {
-      setSelected(row);
-      setSynthetic(null);
-    } else {
-      setSelected(null);
-      setSynthetic({
-        phone: norm,
-        displayName: (openSmsIntent.displayName ?? "").trim(),
-      });
-    }
-    onOpenSmsIntentConsumed?.();
-  }, [
-    openSmsIntent,
-    loading,
-    conversations,
-    activeServiceId,
-    onOpenSmsIntentConsumed,
-    showArchived,
-    loadConversations,
-  ]);
-
-  const handleArchive = async (id: string, archive: boolean) => {
-    const client = getTypedSupabaseClient();
-    if (!client) return;
-    const { error } = await client.from("sms_conversations").update({ archived: archive }).eq("id", id);
-    if (error) {
-      reportError({
-        code: "smschatspage.client_failed",
-        error: undefined,
-        userMessage: "Nepodařilo archivovat",
-        source: "SmsChatsPage.client",
-      });
-      return;
-    }
-    setConversations((prev) => prev.filter((c) => c.id !== id));
-    setSelected((s) => (s?.id === id ? null : s));
-    showToast(archive ? "Přesunuto do archivu" : "Vyjmuto z archivu", "success");
-  };
-
-  const selectRow = (c: ConversationRow) => {
-    setSynthetic(null);
-    setSelected(c);
-  };
-
-  const handleConversationCreated = async (newId: string) => {
-    const enriched = await loadConversations();
-    let row = enriched.find((r) => r.id === newId);
-    const client = getTypedSupabaseClient();
-    if (!row && client && activeServiceId) {
-      const { data: raw } = await client
-        .from("sms_conversations")
-        .select("id, customer_phone, customer_name, ticket_id, updated_at, archived")
-        .eq("id", newId)
-        .maybeSingle();
-      if (raw) {
-        const dm = await enrichDisplayNames(client, activeServiceId, [raw as { id: string; customer_phone: string; customer_name: string | null }]);
-        let ticket_code: string | null = null;
-        if (raw.ticket_id) {
-          const { data: tk } = await client.from("tickets").select("code").eq("id", raw.ticket_id).maybeSingle();
-          ticket_code = (tk as { code?: string })?.code ?? null;
-        }
-        row = {
-          ...(raw as ConversationRow),
-          display_name: dm.get(raw.id) || (raw as { customer_name?: string }).customer_name?.trim() || null,
-          ticket_code,
-          unread: 0,
-        };
-        if ((raw as { archived?: boolean }).archived === showArchived) {
-          setConversations((prev) => [row!, ...prev.filter((c) => c.id !== newId)]);
+        return;
+      }
+      const norm = normalizePhone(openSmsIntent.phone);
+      if (norm) {
+        const r = aktivni.find((x) => x.customer_phone === norm) ?? archiv?.find((x) => x.customer_phone === norm);
+        if (r) vybrat(r);
+        else {
+          setVybranyId(null);
+          setSynthetic({ phone: norm, displayName: (openSmsIntent.displayName ?? "").trim() });
         }
       }
+      onOpenSmsIntentConsumed?.();
+    })();
+    return () => { zruseno = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reaguje jen na nový záměr a dokončené načtení
+  }, [openSmsIntent, loading, activeServiceId]);
+
+  const archivovat = async (r: SmsPrehledRadek, doArchivu: boolean) => {
+    const c = getTypedSupabaseClient();
+    if (!c) return;
+    const { error } = await c.from("sms_conversations").update({ archived: doArchivu }).eq("id", r.id);
+    if (error) {
+      reportError({ code: "smschatspage.client_failed", error, userMessage: doArchivu ? "Nepodařilo se archivovat" : "Nepodařilo se vrátit z archivu", source: "SmsChatsPage.archivovat" });
+      return;
     }
-    if (row) {
-      setSelected(row);
-      setSynthetic(null);
+    const posunuty = { ...r, archived: doArchivu };
+    if (doArchivu) {
+      setAktivni((prev) => prev.filter((x) => x.id !== r.id));
+      setArchiv((prev) => (prev ? [posunuty, ...prev.filter((x) => x.id !== r.id)] : prev));
+    } else {
+      setArchiv((prev) => (prev ? prev.filter((x) => x.id !== r.id) : prev));
+      setAktivni((prev) => [posunuty, ...prev.filter((x) => x.id !== r.id)]);
     }
+    setVybranyZaloha(posunuty);
+    if (doArchivu && zalozka !== "archiv") zavrit();
+    showToast(doArchivu ? "Chat je v archivu. Zprávy zůstávají u zakázky." : "Chat je zpět mezi aktivními", "success");
+  };
+
+  const poZalozeni = async (noveId: string) => {
+    const radky = await nacist(true);
+    const r = radky.find((x) => x.id === noveId);
+    if (r) vybrat(r);
   };
 
   if (!activeServiceId) {
-    return (
-      <div style={{ padding: 24, color: "var(--muted)", textAlign: "center" }}>
-        Vyberte servis v sidebaru.
-      </div>
-    );
+    return <div className="sms-prazdne">Vyberte servis v postranní liště.</div>;
   }
 
-  const panelTitle = selected
-    ? selected.display_name?.trim() || selected.customer_name?.trim() || "Zákazník"
-    : synthetic
-      ? synthetic.displayName || "Zákazník"
-      : "";
-  const panelPhone = selected?.customer_phone ?? synthetic?.phone ?? "";
-  const panelTicketId = selected?.ticket_id ?? null;
-  const panelTicketCode = selected?.ticket_code ?? null;
+  const pocetNeprectenych = aktivni.filter((r) => r.neprectene > 0).length;
+  const zdroj = zalozka === "archiv" ? archiv ?? [] : zalozka === "neprectene" ? aktivni.filter((r) => r.neprectene > 0 || r.id === vybranyId) : aktivni;
+  const zobrazene = filtrujPrehled(zdroj, hledani);
+  const nacitaSe = loading || (zalozka === "archiv" && archiv === null);
+  const otevreno = !!(vybrany || synthetic);
+  const ukazSeznam = !isNarrow || !otevreno;
+  const ukazChat = !isNarrow || otevreno;
+  const syntheticVSeznamu = !!synthetic && !aktivni.some((r) => r.customer_phone === synthetic.phone);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, padding: isNarrow ? "var(--pad-12)" : "var(--pad-24)" }}>
-      <div style={{ flexShrink: 0, marginBottom: 16 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 950, color: "var(--text)", margin: 0 }}>SMS chaty</h1>
-        {/* Na telefonu ukrajoval tenhle popisek tři řádky z obrazovky,
-            na které je jinak vidět jen pár zpráv. */}
-        {!isNarrow && (
-          <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>
-            Vyberte konverzaci – chat se zobrazí zde. Archivované zůstávají u zakázky, jen se tu neschovávají.
-          </p>
-        )}
-      </div>
-
-      {/*
-        Seznam (pevných 320 px) a chat vedle sebe se na telefon nevejdou –
-        seznam přetekl a na chat nezbylo nic. Stejně jako u Zákazníků se
-        proto ukazuje vždycky jen jedno.
-      */}
-      <div style={{ display: "flex", flexDirection: isNarrow ? "column" : "row", gap: isNarrow ? 12 : 24, flex: 1, minHeight: 0 }}>
-        {(!isNarrow || !(selected || synthetic)) && (
-        <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: isNarrow ? "1 1 auto" : "0 0 320px" }}>
-          <label data-tour="sms-archivovane" style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12, fontSize: 13, color: "var(--text)", cursor: "pointer" }}>
-            <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
-            Zobrazit archivované
-          </label>
-          {loading ? (
-            <div style={{ padding: 24, textAlign: "center", color: "var(--muted)" }}>Načítám…</div>
-          ) : conversations.length === 0 && !synthetic ? (
-            <div style={{ padding: 24, textAlign: "center", color: "var(--muted)", borderRadius: 12, background: "var(--panel-2)" }}>
-              {showArchived ? "Žádné archivované chaty." : "Žádné SMS konverzace."}
-            </div>
-          ) : (
-            <div data-tour="sms-seznam" style={{ display: "flex", flexDirection: "column", gap: 6, overflowY: "auto", flex: 1, minHeight: 0 }}>
-              {synthetic && !conversations.some((c) => c.customer_phone === synthetic.phone) && (
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 12,
-                    padding: "12px 16px",
-                    borderRadius: 12,
-                    border: "2px solid var(--accent)",
-                    background: "var(--panel-2)",
-                  }}
-                >
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, fontSize: 13, color: "var(--text)" }}>
-                      {synthetic.displayName || formatPhoneShort(synthetic.phone)}
-                    </div>
-                    <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>{synthetic.phone}</div>
-                    <div style={{ fontSize: 11, color: "var(--accent)", marginTop: 4 }}>Nový chat – pošlete první zprávu</div>
-                  </div>
-                </div>
-              )}
-              {conversations.map((c, i) => (
-                <div
-                  key={c.id}
-                  data-tour={i === 0 ? "sms-prvni" : undefined}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 12,
-                    padding: "12px 16px",
-                    borderRadius: 12,
-                    border: "1px solid var(--border)",
-                    background: selected?.id === c.id ? "var(--panel-2)" : "var(--panel)",
-                    cursor: "pointer",
-                  }}
-                  onClick={() => selectRow(c)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      selectRow(c);
-                    }
-                  }}
-                  role="button"
-                  tabIndex={0}
-                >
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                      <span style={{ fontWeight: 700, fontSize: 13, color: "var(--text)" }}>
-                        {c.display_name?.trim() || c.customer_name?.trim() || formatPhoneShort(c.customer_phone)}
-                      </span>
-                      {c.ticket_code && (
-                        <span
-                          style={{
-                            fontSize: 11,
-                            color: "var(--muted)",
-                            background: "var(--panel-2)",
-                            padding: "2px 6px",
-                            borderRadius: 6,
-                          }}
-                        >
-                          {c.ticket_code}
-                        </span>
-                      )}
-                      {c.unread > 0 && (
-                        <span
-                          style={{
-                            minWidth: 20,
-                            height: 20,
-                            borderRadius: 10,
-                            background: "#FF3B30",
-                            color: "#fff",
-                            fontSize: 11,
-                            fontWeight: 700,
-                            display: "inline-flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
-                        >
-                          {c.unread > 99 ? "99+" : c.unread}
-                        </span>
-                      )}
-                    </div>
-                    <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>{c.customer_phone}</div>
-                  </div>
-                  <button
-                    type="button"
-                    data-tour={i === 0 ? "sms-archivovat" : undefined}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleArchive(c.id, !showArchived);
-                    }}
-                    style={{
-                      padding: "6px 12px",
-                      fontSize: 12,
-                      border: "1px solid var(--border)",
-                      borderRadius: 8,
-                      background: "var(--panel-2)",
-                      color: "var(--muted)",
-                      cursor: "pointer",
-                      flexShrink: 0,
-                    }}
-                    title={showArchived ? "Vyjmout z archivu" : "Archivovat"}
-                  >
-                    {showArchived ? "Vyjmout" : "Archivovat"}
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
+    <div className={`sms-stranka${isNarrow ? " sms-stranka--uzka" : ""}`}>
+      {ukazSeznam && (
+        <div className="sms-hlavicka">
+          <h1>SMS chaty</h1>
+          {pocetNeprectenych > 0 && <span className="sms-pill">{pocetNeprectenych} {pocetNeprectenych === 1 ? "nepřečtená" : pocetNeprectenych < 5 ? "nepřečtené" : "nepřečtených"}</span>}
         </div>
-        )}
+      )}
 
-        {(!isNarrow || (selected || synthetic)) && (
-        <div
-          style={{
-            flex: 1,
-            minWidth: 0,
-            display: "flex",
-            flexDirection: "column",
-            border: "1px solid var(--border)",
-            borderRadius: 12,
-            background: "var(--panel)",
-            overflow: "hidden",
-          }}
-        >
-          {selected || synthetic ? (
-            <>
-              <div
-                style={{
-                  flexShrink: 0,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 12,
-                  padding: "12px 16px",
-                  borderBottom: "1px solid var(--border)",
-                }}
-              >
-                {isNarrow && (
-                  <button
-                    type="button"
-                    onClick={() => setSelected(null)}
-                    aria-label="Zpět na seznam konverzací"
-                    style={{
-                      flexShrink: 0,
-                      minWidth: "var(--touch-min)",
-                      minHeight: "var(--touch-min)",
-                      border: "none",
-                      background: "transparent",
-                      color: "var(--text)",
-                      fontSize: 18,
-                      cursor: "pointer",
-                    }}
-                  >
-                    ←
-                  </button>
-                )}
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontWeight: 700, fontSize: 15, color: "var(--text)" }}>{panelTitle}</div>
-                  <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>
-                    {panelTicketCode && panelTicketId && (
-                      <>
-                        {onOpenTicket ? (
-                          <button
-                            type="button"
-                            data-tour="sms-zakazka"
-                            onClick={() => onOpenTicket(panelTicketId, true)}
-                            style={{
-                              fontSize: 12,
-                              color: "var(--accent)",
-                              background: "none",
-                              border: "none",
-                              cursor: "pointer",
-                              textDecoration: "underline",
-                              padding: 0,
-                              marginRight: 8,
-                            }}
-                          >
-                            Zakázka {panelTicketCode}
-                          </button>
-                        ) : (
-                          <span style={{ marginRight: 8 }}>Zakázka {panelTicketCode}</span>
-                        )}
-                      </>
-                    )}
-                    <span>{panelPhone}</span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelected(null);
-                    setSynthetic(null);
-                  }}
-                  style={{
-                    width: 36,
-                    height: 36,
-                    border: "none",
-                    background: "var(--panel-2)",
-                    borderRadius: 8,
-                    cursor: "pointer",
-                    fontSize: 18,
-                    lineHeight: 1,
-                    color: "var(--muted)",
-                  }}
-                  aria-label="Zavřít chat"
-                >
-                  ×
+      <div className="sms-telo">
+        {ukazSeznam && (
+          <div className="sms-seznam">
+            <div className="sms-hledat">
+              <Input
+                type="search"
+                value={hledani}
+                onChange={(e) => setHledani(e.target.value)}
+                placeholder="Hledat jméno, telefon, zakázku…"
+                aria-label="Hledat v SMS chatech"
+                data-testid="sms-hledat"
+              />
+            </div>
+            <div className="sms-zalozky">
+              <Segmented<Zalozka>
+                size="sm"
+                ariaLabel="Které chaty zobrazit"
+                dataTour="sms-archivovane"
+                value={zalozka}
+                onChange={setZalozka}
+                options={[
+                  { value: "vse", label: "Vše" },
+                  { value: "neprectene", label: <>Nepřečtené{pocetNeprectenych > 0 && <span className="sms-zalozka-pocet">{pocetNeprectenych}</span>}</> },
+                  { value: "archiv", label: "Archiv" },
+                ]}
+              />
+            </div>
+            <div className="sms-radky" data-tour="sms-seznam" role="list" aria-busy={nacitaSe}>
+              {syntheticVSeznamu && synthetic && zalozka !== "archiv" && (
+                <button type="button" role="listitem" className="sms-radek sms-radek--vybrany sms-radek--novy" onClick={() => setVybranyId(null)}>
+                  <span className="sms-kolecko" style={{ background: "var(--accent)" }}>{inicialy(synthetic.displayName)}</span>
+                  <span className="sms-radek__tx">
+                    <span className="sms-radek__nahore"><span className="sms-radek__jmeno">{synthetic.displayName || telefonKratce(synthetic.phone)}</span></span>
+                    <span className="sms-radek__text"><span className="sms-radek__nahled" style={{ color: "var(--accent)" }}>Nový chat – napište první zprávu</span></span>
+                  </span>
                 </button>
-              </div>
-              <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
-                <SmsChat
-                  conversationId={selected?.id}
-                  ticketId={selected?.ticket_id ?? null}
-                  serviceId={activeServiceId}
-                  customerPhone={panelPhone}
-                  customerName={selected?.display_name?.trim() || selected?.customer_name?.trim() || synthetic?.displayName || null}
-                  onConversationCreated={handleConversationCreated}
-                />
-              </div>
-            </>
-          ) : (
-            <div
-              style={{
-                flex: 1,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "var(--muted)",
-                fontSize: 14,
-              }}
-            >
-              Vyberte konverzaci v seznamu vlevo
+              )}
+              {nacitaSe ? (
+                <>{[0, 1, 2, 3].map((i) => <div key={i} className="sms-kostra" />)}</>
+              ) : zobrazene.length === 0 && !(syntheticVSeznamu && zalozka !== "archiv") ? (
+                <PrazdnySeznam zalozka={zalozka} hledani={hledani} zadneChaty={aktivni.length === 0} onZrusitHledani={() => setHledani("")} onVse={() => setZalozka("vse")} />
+              ) : (
+                zobrazene.map((r, i) => {
+                  const jmeno = jmenoRadku(r);
+                  const nedor = posledniNedorucena(r);
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      role="listitem"
+                      data-tour={i === 0 ? "sms-prvni" : undefined}
+                      data-testid="sms-konverzace"
+                      aria-current={r.id === vybranyId ? "true" : undefined}
+                      className={["sms-radek", r.id === vybranyId ? "sms-radek--vybrany" : "", r.neprectene > 0 ? "sms-radek--neprectene" : ""].filter(Boolean).join(" ")}
+                      onClick={() => vybrat(r)}
+                    >
+                      <span className="sms-kolecko" style={{ background: r.zobrazene_jmeno ? barvaKolecka(r.id) : "var(--muted)" }} aria-hidden>
+                        {inicialy(r.zobrazene_jmeno)}
+                      </span>
+                      <span className="sms-radek__tx">
+                        <span className="sms-radek__nahore">
+                          <span className="sms-radek__jmeno">{jmeno}</span>
+                          <span className="sms-radek__cas">{casVSeznamu(r.posledni_at ?? r.updated_at)}</span>
+                        </span>
+                        <span className="sms-radek__text">
+                          <span className="sms-radek__nahled">{nahledZpravy(r) || telefonKratce(r.customer_phone)}</span>
+                          {r.neprectene > 0 && (
+                            <span className="sms-odznak" aria-label={`${r.neprectene} nepřečtené`}>{r.neprectene > 99 ? "99+" : r.neprectene}</span>
+                          )}
+                        </span>
+                        {(r.ticket_code || nedor) && (
+                          <span className="sms-radek__stitky">
+                            {r.ticket_code && <span className="sms-kod">{r.ticket_code}</span>}
+                            {nedor && <span className="sms-nedoruceno" data-testid="sms-seznam-nedoruceno">⚠ Nedoručeno</span>}
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
             </div>
-          )}
-        </div>
+          </div>
+        )}
+
+        {ukazChat && (
+          <div className="sms-chat">
+            {vybrany || synthetic ? (
+              <OtevrenyChat
+                key={vybrany?.id ?? synthetic?.phone}
+                radek={vybrany}
+                synthetic={vybrany ? null : synthetic}
+                serviceId={activeServiceId}
+                isNarrow={isNarrow}
+                stav={vybrany?.ticket_status ? getByKey(vybrany.ticket_status) : undefined}
+                onZpet={zavrit}
+                onOpenTicket={onOpenTicket}
+                onArchivovat={archivovat}
+                onConversationCreated={poZalozeni}
+              />
+            ) : (
+              <div className="sms-prazdne" style={{ flex: 1 }}>
+                <span className="sms-prazdne__ikona" aria-hidden>💬</span>
+                <strong>Vyberte konverzaci</strong>
+                Chat se otevře tady. Nepřečtené odpovědi jsou v seznamu tučně.
+              </div>
+            )}
+          </div>
         )}
       </div>
     </div>
+  );
+}
+
+function PrazdnySeznam({ zalozka, hledani, zadneChaty, onZrusitHledani, onVse }: {
+  zalozka: Zalozka; hledani: string; zadneChaty: boolean; onZrusitHledani: () => void; onVse: () => void;
+}) {
+  if (hledani.trim()) {
+    return (
+      <div className="sms-prazdne" data-testid="sms-prazdne">
+        <span className="sms-prazdne__ikona" aria-hidden>🔍</span>
+        <strong>Nic nenalezeno</strong>
+        Hledá se ve jménu, telefonu, kódu zakázky a poslední zprávě.
+        <Button size="sm" onClick={onZrusitHledani}>Zrušit hledání</Button>
+      </div>
+    );
+  }
+  if (zalozka === "archiv") {
+    return (
+      <div className="sms-prazdne" data-testid="sms-prazdne">
+        <span className="sms-prazdne__ikona" aria-hidden>🗄</span>
+        <strong>Archiv je prázdný</strong>
+        Archivované chaty zůstávají u zakázky, jen se neukazují mezi aktivními.
+      </div>
+    );
+  }
+  if (zalozka === "neprectene" && !zadneChaty) {
+    return (
+      <div className="sms-prazdne" data-testid="sms-prazdne">
+        <span className="sms-prazdne__ikona" aria-hidden>✅</span>
+        <strong>Všechno přečtené</strong>
+        Žádná odpověď zákazníka nečeká.
+        <Button size="sm" onClick={onVse}>Zobrazit vše</Button>
+      </div>
+    );
+  }
+  return (
+    <div className="sms-prazdne" data-testid="sms-prazdne">
+      <span className="sms-prazdne__ikona" aria-hidden>💬</span>
+      <strong>Zatím žádné SMS</strong>
+      Konverzaci začnete v detailu zakázky tlačítkem SMS. Odpovědi zákazníků se pak objeví tady.
+      <Button size="sm" onClick={() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "orders" } }))}>Otevřít zakázky</Button>
+    </div>
+  );
+}
+
+function OtevrenyChat({ radek, synthetic, serviceId, isNarrow, stav, onZpet, onOpenTicket, onArchivovat, onConversationCreated }: {
+  radek: SmsPrehledRadek | null;
+  synthetic: { phone: string; displayName: string } | null;
+  serviceId: string;
+  isNarrow: boolean;
+  stav: { label: string; bg?: string; fg?: string } | undefined;
+  onZpet: () => void;
+  onOpenTicket?: (ticketId: string, openSmsPanel: boolean) => void;
+  onArchivovat: (r: SmsPrehledRadek, doArchivu: boolean) => void;
+  onConversationCreated: (id: string) => void;
+}) {
+  const telefon = radek?.customer_phone ?? synthetic?.phone ?? "";
+  const jmeno = radek ? jmenoRadku(radek) : synthetic?.displayName || telefonKratce(telefon);
+  const zobrazeneJmeno = radek?.zobrazene_jmeno?.trim() || synthetic?.displayName || null;
+  const otevritKartu = radek?.customer_id
+    ? () => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "customers", openCustomerId: radek.customer_id, returnToPage: "sms" } }))
+    : null;
+  const sub = isNarrow && radek?.ticket_code
+    ? [radek.ticket_code, stav?.label].filter(Boolean).join(" · ")
+    : telefonCitelne(telefon);
+
+  return (
+    <>
+      <div className="sms-chat__hlava">
+        {isNarrow ? (
+          <Button variant="ghost" iconOnly icon={<span aria-hidden>←</span>} aria-label="Zpět na seznam konverzací" onClick={onZpet} style={{ minWidth: "var(--touch-min)", minHeight: "var(--touch-min)", fontSize: "var(--text-lg)" }} />
+        ) : (
+          <span className="sms-kolecko" style={{ background: zobrazeneJmeno && radek ? barvaKolecka(radek.id) : "var(--muted)" }} aria-hidden>{inicialy(zobrazeneJmeno)}</span>
+        )}
+        <div className="sms-chat__kdo">
+          <div className="sms-chat__jmeno" data-testid="sms-chat-jmeno">{jmeno}</div>
+          <div className="sms-chat__sub">{sub}</div>
+        </div>
+        <div className="sms-chat__akce">
+          {otevritKartu && (
+            <Button size="sm" variant="soft" onClick={otevritKartu} iconOnly={isNarrow} icon={<span aria-hidden>👤</span>} aria-label={isNarrow ? "Karta zákazníka" : undefined} title="Karta zákazníka">
+              Karta zákazníka
+            </Button>
+          )}
+          {radek && (
+            <Button
+              size="sm"
+              variant="soft"
+              data-tour="sms-archivovat"
+              data-testid="sms-archivovat"
+              iconOnly={isNarrow}
+              icon={<span aria-hidden>{radek.archived ? "↩" : "🗄"}</span>}
+              aria-label={isNarrow ? (radek.archived ? "Vrátit z archivu" : "Archivovat") : undefined}
+              title={radek.archived ? "Vrátit mezi aktivní chaty" : "Archivovat – chat zmizí ze seznamu, zprávy zůstanou u zakázky"}
+              onClick={() => onArchivovat(radek, !radek.archived)}
+            >
+              {radek.archived ? "Vrátit z archivu" : "Archivovat"}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {radek?.ticket_id && radek.ticket_code && !isNarrow && (
+        <div className="sms-zakazka">
+          <span aria-hidden>🧾</span>
+          <span className="sms-zakazka__tx">
+            <strong>Zakázka {radek.ticket_code}</strong>
+            {radek.ticket_zarizeni && <> · {radek.ticket_zarizeni}</>}
+          </span>
+          {stav && <span className="sms-stav" style={stav.bg ? { background: stav.bg, color: stav.fg ?? "var(--text)" } : undefined}>{stav.label}</span>}
+          {onOpenTicket && (
+            <Button size="sm" variant="primary" data-tour="sms-zakazka" onClick={() => onOpenTicket(radek.ticket_id!, false)}>
+              Otevřít zakázku
+            </Button>
+          )}
+        </div>
+      )}
+      {radek?.ticket_id && isNarrow && onOpenTicket && (
+        <div className="sms-zakazka">
+          <span className="sms-zakazka__tx">🧾 {radek.ticket_zarizeni || `Zakázka ${radek.ticket_code ?? ""}`}</span>
+          <Button size="sm" variant="soft" data-tour="sms-zakazka" onClick={() => onOpenTicket(radek.ticket_id!, false)}>Otevřít</Button>
+        </div>
+      )}
+
+      {radek && (
+        <details className="sms-souhlasy">
+          <summary>Souhlasy zákazníka se SMS</summary>
+          <SmsSouhlasy
+            serviceId={serviceId}
+            telefon={telefon}
+            zpusob={radek.ticket_id ? "prijem_zakazky" : "karta_zakaznika"}
+            ticketId={radek.ticket_id ?? undefined}
+          />
+        </details>
+      )}
+
+      <div className="sms-chat__vlakno">
+        <SmsChat
+          conversationId={radek?.id}
+          ticketId={radek?.ticket_id ?? null}
+          serviceId={serviceId}
+          customerPhone={telefon}
+          customerName={zobrazeneJmeno}
+          onConversationCreated={onConversationCreated}
+        />
+      </div>
+    </>
   );
 }
