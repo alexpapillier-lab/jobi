@@ -4,6 +4,7 @@ import { useEntitlements } from "../../hooks/useEntitlements";
 import { showToast } from "../../components/Toast";
 import { CheckIcon } from "../../components/icons";
 import { ApiObjednavkyNastaveni } from "./ApiObjednavkyNastaveni";
+import { ApiFakturyNastaveni } from "./ApiFakturyNastaveni";
 import { zkopirovat } from "../../lib/schranka";
 
 type Rezim = "hidden" | "boolean" | "exact";
@@ -26,6 +27,8 @@ const POPIS_ROZSAHU: Record<string, string> = {
   "catalog:write": "Měnit ceny a časy oprav",
   "inventory:write": "Měnit počty kusů a ceny produktů",
   orders: "Přijímat objednávky oprav z webu",
+  "invoices:read": "Číst faktury a stahovat PDF",
+  "invoices:write": "Vystavovat faktury a měnit jejich stav",
 };
 
 async function volejSpravu(telo: Record<string, unknown>) {
@@ -99,6 +102,8 @@ export function ApiNastaveni({ activeServiceId }: { activeServiceId: string | nu
   const maApi = maApiCenik || maSklad;
   const maCenik = maApiCenik || has("web_cenik") || has("rezervace_ceny");
   const maFormular = maApiCenik || has("web_formulare");
+  /* Faktury přes API: doplněk API + modul Fakturace, bez další ceny. */
+  const maFakturyApi = maApiCenik && has("invoices");
 
   /* Online rezervace: nastavení žije v service_settings.config.rezervace,
      čte ho edge funkce public-booking. */
@@ -581,7 +586,7 @@ export function ApiNastaveni({ activeServiceId }: { activeServiceId: string | nu
           }}
         />
         <div style={{ display: "grid", gap: 6 }}>
-          {(maCenik ? ["catalog:write"] : []).concat(maSklad ? ["inventory:write"] : []).concat(maCenik ? ["orders"] : []).map((r) => (
+          {(maCenik ? ["catalog:write"] : []).concat(maSklad ? ["inventory:write"] : []).concat(maCenik ? ["orders"] : []).concat(maFakturyApi ? ["invoices:read", "invoices:write"] : []).map((r) => (
             <label key={r} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, cursor: "pointer" }}>
               <input
                 type="checkbox"
@@ -644,6 +649,13 @@ export function ApiNastaveni({ activeServiceId }: { activeServiceId: string | nu
         platí okamžitě a nedá se vzít zpět – odvolané tokeny zůstávají v seznamu,
         ať je dohledatelné, co se kdy dělo.
       </p>
+
+      {maFakturyApi && (
+        <ApiFakturyNastaveni
+          activeServiceId={activeServiceId}
+          tokenyFaktur={tokeny.filter((t) => !t.revoked_at && t.scopes.some((r) => r.startsWith("invoices:"))).map((t) => t.name)}
+        />
+      )}
 
       </>)}
 

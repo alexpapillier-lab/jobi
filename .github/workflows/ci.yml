@@ -100,6 +100,8 @@ jobs:
             supabase/functions/service-create/index.ts \
             supabase/functions/_shared/limitUzivatele.ts \
             supabase/functions/document-pdf/index.ts \
+            supabase/functions/api-invoices/index.ts \
+            supabase/functions/api-tokens-manage/index.ts \
             supabase/functions/_shared/pripominky.ts \
             supabase/functions/email-odhlaseni/index.ts \
             supabase/functions/_shared/pozvanka.ts \
