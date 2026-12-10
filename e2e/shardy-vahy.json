@@ -46,6 +46,7 @@
   "zakazka.spec.ts": 82,
   "zakaznici-import.spec.ts": 5,
   "zakaznici-karta.spec.ts": 45,
+  "zakaznici-slouceni.spec.ts": 50,
   "zakaznici.spec.ts": 58,
   "zasilky.spec.ts": 15
 }
