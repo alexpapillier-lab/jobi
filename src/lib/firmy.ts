@@ -30,6 +30,10 @@ export type Firma = {
   swift: string;
   /** RRRR-MM-DD, od kdy firma doklady vystavuje; prázdné = bez omezení. */
   platnaOd: string;
+  /** Zápis v obchodním / živnostenském rejstříku – tiskne se na dokladech. */
+  zapisRejstrik: string;
+  /** Plátce DPH; neplátce = doklady bez DIČ a rekapitulace DPH. */
+  platceDph: boolean;
   archivovana: boolean;
   poradi: number;
 };
@@ -55,6 +59,8 @@ export function mapFirma(r: Record<string, unknown>): Firma {
     iban: str(r.iban),
     swift: str(r.swift),
     platnaOd: str(r.platna_od),
+    zapisRejstrik: str(r.zapis_rejstrik),
+    platceDph: r.platce_dph === true,
     archivovana: r.archivovana === true,
     poradi: typeof r.poradi === "number" ? r.poradi : 0,
   };
@@ -92,7 +98,11 @@ export function companyDataForFirma<T extends CompanyData | Record<string, unkno
   out.name = firma.nazev;
   // Jiné IČO = jiný subjekt; IČO a DIČ hlavní firmy by na dokladu byly špatně i prázdné.
   out.ico = firma.ico;
-  out.dic = firma.dic;
+  // Neplátce DPH: DIČ na doklad nepatří (rekapitulaci DPH vypne vatPayer).
+  out.dic = firma.platceDph ? firma.dic : "";
+  out.vatPayer = firma.platceDph;
+  // Zápis hlavní firmy by u jiného subjektu byl špatně – i prázdný přepíše.
+  out.registration = firma.zapisRejstrik;
   out.bankAccount = firma.bankAccount;
   out.iban = firma.iban;
   out.swift = firma.swift;
@@ -147,6 +157,8 @@ export async function ulozFirmu(serviceId: string, f: FirmaInput): Promise<{ fir
     iban: f.iban.replace(/\s/g, "").toUpperCase() || null,
     swift: n(f.swift.toUpperCase()),
     platna_od: f.platnaOd || null,
+    zapis_rejstrik: n(f.zapisRejstrik ?? ""),
+    platce_dph: f.platceDph === true,
   };
   if (typeof f.archivovana === "boolean") row.archivovana = f.archivovana;
   if (typeof f.poradi === "number") row.poradi = f.poradi;

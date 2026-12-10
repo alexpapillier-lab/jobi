@@ -26,7 +26,7 @@ import { DRUHY_PREDANI, type DruhPredani } from "../../supabase/functions/_share
 import type { Firma } from "./firmy";
 
 export type { KodZarizeni, NastaveniPrirazeni, PravidloPrirazeni, VysledekVyberu };
-export { KODY_ZARIZENI, POPIS_ZARIZENI } from "../../supabase/functions/_shared/kategorieZarizeni";
+export { KODY_ZARIZENI, POPIS_ZARIZENI, zarizeniNeurcene } from "../../supabase/functions/_shared/kategorieZarizeni";
 
 export type Pravidlo = PravidloPrirazeni & { nazev: string };
 
@@ -133,7 +133,7 @@ export async function ulozPravidla(serviceId: string, nastaveni: NastaveniPriraz
   return {};
 }
 
-export type OdhadPravidla = { pravidloId: string | null; firmaId: string | null; zakazek: number; castka: number };
+export type OdhadPravidla = { pravidloId: string | null; firmaId: string | null; zakazek: number; castka: number; neurceno: number };
 
 /** Kolik vydaných zakázek a Kč by pravidla přiřadila za posledních 12 měsíců. */
 export async function nactiOdhad(serviceId: string): Promise<{ odhad: OdhadPravidla[]; error?: string }> {
@@ -146,8 +146,20 @@ export async function nactiOdhad(serviceId: string): Promise<{ odhad: OdhadPravi
       firmaId: typeof r.firma_id === "string" ? r.firma_id : null,
       zakazek: Number(r.zakazek) || 0,
       castka: Number(r.castka) || 0,
+      neurceno: Number(r.neurceno) || 0,
     })),
   };
+}
+
+export type PrehledVychozi = { od: string; zakazek: number; neurceno: number };
+
+/** Kolik zakázek od „platí od“ skončilo ve výchozí firmě a kolik z nich s neurčeným zařízením. */
+export async function nactiPrehledVychozi(serviceId: string): Promise<{ prehled: PrehledVychozi | null; error?: string }> {
+  if (!supabase) return { prehled: null };
+  const { data, error } = await (supabase as any).rpc("firmy_vychozi_prehled", { p_service_id: serviceId });
+  if (error) return { prehled: null, error: String(error.message ?? error) };
+  const r = ((data ?? []) as Record<string, unknown>[])[0];
+  return { prehled: r ? { od: String(r.od ?? ""), zakazek: Number(r.zakazek) || 0, neurceno: Number(r.neurceno) || 0 } : null };
 }
 
 /** Pravidla servisu s živou aktualizací (pro náhled při příjmu). */

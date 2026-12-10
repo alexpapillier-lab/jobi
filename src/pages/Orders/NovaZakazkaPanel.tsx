@@ -14,7 +14,7 @@ import type React from "react";
 import { useEffect, useState } from "react";
 import { VyberFirmy } from "../../components/orders/VyberFirmy";
 import type { Firma } from "../../lib/firmy";
-import type { VysledekVyberu } from "../../lib/firmyPravidla";
+import { zarizeniNeurcene, type VysledekVyberu } from "../../lib/firmyPravidla";
 import { createPortal } from "react-dom";
 import { Button } from "../../components/ui";
 import { SectionHeading } from "../../components/SectionHeading";
@@ -368,14 +368,22 @@ export function NovaZakazkaPanel({
           .filter((d) => d.label)
           .map((d) => {
             const v = firmaPodlePravidel(d);
-            if (!v.pouzit) return { text: `${d.label} → pravidla ještě neplatí (${nazevHlavniFirmy || "hlavní firma"})`, bezIco: null as string | null };
+            if (!v.pouzit) return { text: `${d.label} → pravidla ještě neplatí (${nazevHlavniFirmy || "hlavní firma"})`, bezIco: null as string | null, neurcene: false };
             const f = v.firmaId ? firmy.find((x) => x.id === v.firmaId) : null;
-            return { text: `${d.label} → ${v.firmaId ? (f?.nazev ?? "neznámá firma") : (nazevHlavniFirmy || "hlavní firma")}`, bezIco: f && !f.ico.trim() ? f.nazev : null };
+            // Žádné pravidlo nesedělo, protože zařízení je jen „Ostatní“ / „Jiné“ nebo Dyson bez řady.
+            const neurcene = v.pravidloId === null && zarizeniNeurcene({ label: d.label });
+            return { text: `${d.label} → ${v.firmaId ? (f?.nazev ?? "neznámá firma") : (nazevHlavniFirmy || "hlavní firma")}`, bezIco: f && !f.ico.trim() ? f.nazev : null, neurcene };
           });
         const bezIco = [...new Set(radky.map((r) => r.bezIco).filter((x): x is string => !!x))];
+        const neurcene = radky.some((r) => r.neurcene);
         return radky.length > 0 ? (
           <div data-testid="firma-podle-pravidel" style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.5 }}>
             Firma podle pravidel: {radky.map((r) => r.text).join(" · ")}
+            {neurcene && (
+              <div data-testid="firma-doplnte-zarizeni" style={{ color: "var(--warning-text)" }}>
+                Firma podle výchozího pravidla – doplňte zařízení (značku a model), ať se zakázka přiřadí správně.
+              </div>
+            )}
             {bezIco.length > 0 && (
               <div role="alert" style={{ color: "var(--danger-text)", fontWeight: 700 }}>
                 Pozor: {bezIco.join(", ")} nemá IČO – na zakázkovém listu bude chybět.

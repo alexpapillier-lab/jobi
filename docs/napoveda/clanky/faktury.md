@@ -73,7 +73,7 @@ Fakturu jde odeslat do **iDokladu** nebo **Fakturoidu**, každou zvlášť; zál
 
 ## Víc firem v jednom servisu
 
-Když servis fakturuje pod víc IČO, přidáte další firmy v **{{nastaveni:service_firmy}}**. Hlavní firma jsou dál údaje firmy z nastavení. Firma zakázky se tiskne na zakázkový list, předávací protokol i fakturu a zákazník ji vidí v portálu u podpisu zakázky. V detailu zakázky ji můžete změnit ručně.
+Když servis fakturuje pod víc IČO, přidáte další firmy v **{{nastaveni:service_firmy}}**. Hlavní firma jsou dál údaje firmy z nastavení. U každé další firmy vyplníte i **Zápis v rejstříku** (u s.r.o. je na faktuře povinný, třeba „zapsaná v obchodním rejstříku vedeném Krajským soudem v …, oddíl C, vložka …“) a zaškrtnete, jestli je **Plátce DPH**. Doklady firmy, která plátcem není, vyjdou bez DIČ a bez rekapitulace DPH, s textem „Nejsme plátci DPH“. Firma zakázky se tiskne na zakázkový list, předávací protokol i fakturu a zákazník ji vidí v portálu u podpisu zakázky. V detailu zakázky ji můžete změnit ručně.
 
 ### Automatické přiřazení firmy
 
@@ -84,9 +84,11 @@ Aby nikdo nemusel u každé zakázky přemýšlet, pod koho patří, nastavte v 
 - **Zařízení** – Apple (iPhone, iPad, Mac…) nebo Dyson rozdělený na zařízení do zásuvky (fén, Airwrap, žehlička, čistička) a bezdrátové vysavače. Jobi pozná zařízení podle značky, modelu i názvu zakázky.
 - **Předání** – osobně, poštou / zásilkou, nebo kurýrem.
 
-Podmínky jednoho pravidla musí platit všechny zároveň. Pravidla se procházejí shora dolů a platí **první, které sedí** – pořadí změníte šipkami. Když nesedí žádné, dostane zakázka firmu z řádku **Když žádné pravidlo nesedí**. Tlačítko **Odhad za 12 měsíců** ukáže, kolik zakázek a tržeb by na každé pravidlo připadlo.
+Cílem pravidla může být i hlavní firma.
 
-Firma se určí při založení zakázky – ručně, z webové objednávky, z rezervace i z importu – a přepočítá se, když změníte zařízení, zákazníka, pobočku nebo způsob předání. Jakmile zákazník zakázkový list podepíše nebo odsouhlasí, nebo je k zakázce faktura, firma se už sama nemění. Firmu vybranou ručně v detailu zakázky pravidla nepřepíšou; volbou **Podle pravidel** ji vrátíte pravidlům. Ve formuláři objednávky na vašem webu zákazník vidí ještě před souhlasem, která firma zakázku přijme.
+Podmínky jednoho pravidla musí platit všechny zároveň. Pravidla se procházejí shora dolů a platí **první, které sedí** – pořadí změníte šipkami. Když nesedí žádné, dostane zakázka firmu z řádku **Když žádné pravidlo nesedí**. Tlačítko **Odhad za 12 měsíců** ukáže, kolik zakázek a tržeb by na každé pravidlo připadlo. U řádku výchozí firmy jobi ukáže, kolik zakázek do ní od začátku platnosti pravidel skončilo a kolik z nich mělo zařízení zadané jen jako „Ostatní“ nebo „Jiné“ – u takových zakázek stojí za to zařízení doplnit.
+
+Firma se určí při založení zakázky – ručně, z webové objednávky, z rezervace i z importu – a přepočítá se, když změníte zařízení, zákazníka, pobočku nebo způsob předání. Jakmile zákazník zakázkový list podepíše nebo odsouhlasí, nebo je k zakázce faktura, firma se už sama nemění. Firmu vybranou ručně v detailu zakázky pravidla nepřepíšou; volbou **Podle pravidel** ji vrátíte pravidlům. Když při příjmu napíšete jen „Ostatní“ nebo „Jiné“ bez značky a modelu, jobi upozorní **Firma podle výchozího pravidla – doplňte zařízení**. Ve formuláři objednávky na vašem webu zákazník vidí ještě před souhlasem, která firma zakázku přijme.
 
 Firma bez IČO (třeba nově zakládaná) jde do pravidel dát, ale jobi ji v nastavení i u zakázky výrazně označí – doklady s ní by neměly odejít, dokud IČO nedoplníte.
 

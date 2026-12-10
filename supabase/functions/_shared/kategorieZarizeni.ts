@@ -95,6 +95,24 @@ export function kategorieZarizeni(z: ZarizeniZakazky): KategorieZarizeni {
   return k ?? "ostatni";
 }
 
+/** Obecná slova, která o zařízení nic neříkají („Ostatní“, „Jiné zařízení“). Stejné v SQL zarizeni_neurcene. */
+export const OBECNA_SLOVA = "ostatni|jine|jiny|jina|zarizeni|nezname|neurceno|neuvedeno";
+
+/**
+ * Zařízení, podle kterého pravidla nic nepoznají: Dyson bez řady, nebo jen
+ * „Ostatní“ / „Jiné“ bez značky a modelu (i prázdné). Při příjmu se pak
+ * ukáže „doplňte zařízení“ – takové zakázky skončí ve výchozí firmě.
+ * Samsung a jiné značky neurčené nejsou: jen na ně pravidlo nemíří.
+ */
+export function zarizeniNeurcene(z: ZarizeniZakazky): boolean {
+  const k = kategorieZarizeni(z);
+  if (k === "dyson_neurceno") return true;
+  if (k !== "ostatni") return false;
+  const pole = [z.brand, z.model, z.label, z.type].filter((x) => x != null && x !== "").join(" ").trim();
+  const t = textProPravidla(pole || z.title || "");
+  return t.replace(new RegExp(`\\b(${OBECNA_SLOVA})\\b`, "g"), "").replace(/[^a-z0-9]/g, "") === "";
+}
+
 export const DYSON_230V: readonly KategorieZarizeni[] = ["dyson_airwrap", "dyson_supersonic", "dyson_zehlicka", "dyson_cisticka", "dyson_starsi"];
 export const DYSON_BATERIE: readonly KategorieZarizeni[] = ["dyson_tycovy", "dyson_washg1", "dyson_robot", "dyson_starsi_baterie"];
 

@@ -79,6 +79,7 @@ export const VARIABLES: VariableDef[] = [
   { key: "service.person", label: "Kontaktní osoba", group: G.service, sample: "Jakub Zima" },
   { key: "service.ico", label: "IČO servisu", group: G.service, sample: "01028359" },
   { key: "service.dic", label: "DIČ servisu", group: G.service, sample: "" },
+  { key: "service.registration", label: "Zápis v rejstříku", group: G.service, sample: "zapsaná v obchodním rejstříku vedeném Krajským soudem v Plzni, oddíl C, vložka 0000" },
   { key: "service.address", label: "Adresa servisu", group: G.service, sample: "U Vokovické školy 299/4, 160 00 Praha" },
   { key: "service.phone", label: "Telefon servisu", group: G.service, sample: "+420 773 118 472" },
   { key: "service.email", label: "E-mail servisu", group: G.service, sample: "servis@iswap.cz" },

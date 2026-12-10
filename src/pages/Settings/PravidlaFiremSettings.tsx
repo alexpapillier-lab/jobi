@@ -13,12 +13,14 @@ import {
   firmyBezIco,
   nactiOdhad,
   nactiPravidla,
+  nactiPrehledVychozi,
   ulozPravidla,
   KODY_ZARIZENI,
   POPIS_ZARIZENI,
   type KodZarizeni,
   type NastaveniPrirazeni,
   type OdhadPravidla,
+  type PrehledVychozi,
   type Pravidlo,
 } from "../../lib/firmyPravidla";
 import { DRUH_PREDANI_LABELS, DRUHY_PREDANI, type DruhPredani } from "../../lib/automations";
@@ -135,6 +137,7 @@ export function PravidlaFiremSettings({ activeServiceId, firmy, nazevHlavni }: {
   const [odhad, setOdhad] = useState<OdhadPravidla[] | null>(null);
   const [odhadNacitam, setOdhadNacitam] = useState(false);
   const [verze, setVerze] = useState(0);
+  const [prehled, setPrehled] = useState<PrehledVychozi | null>(null);
 
   useEffect(() => {
     let zruseno = false;
@@ -148,6 +151,9 @@ export function PravidlaFiremSettings({ activeServiceId, firmy, nazevHlavni }: {
       setPuvodniIds(r.data.pravidla.map((p) => p.id));
       setUlozene(JSON.stringify([r.data.nastaveni, r.data.pravidla]));
       setStav("ok");
+      // Skutečnost od „platí od“: kolik zakázek skončilo ve výchozí firmě.
+      if (r.data.nastaveni) void nactiPrehledVychozi(activeServiceId).then((p) => { if (!zruseno) setPrehled(p.prehled); });
+      else setPrehled(null);
       const ids = [...new Set(r.data.pravidla.flatMap((p) => p.zakaznici))];
       if (ids.length > 0 && supabase) {
         void (supabase.from("customers") as any).select("id, name, company").in("id", ids).then(({ data }: { data: { id: string; name: string | null; company: string | null }[] | null }) => {
@@ -191,7 +197,7 @@ export function PravidlaFiremSettings({ activeServiceId, firmy, nazevHlavni }: {
     if (r.error) { showToast(`Odhad se nepodařilo spočítat: ${r.error}`, "error"); return; }
     setOdhad(r.odhad);
   };
-  const odhadPravidla = (pravidloId: string | null) => odhad?.filter((o) => o.pravidloId === pravidloId).reduce((a, o) => ({ zakazek: a.zakazek + o.zakazek, castka: a.castka + o.castka }), { zakazek: 0, castka: 0 });
+  const odhadPravidla = (pravidloId: string | null) => odhad?.filter((o) => o.pravidloId === pravidloId).reduce((a, o) => ({ zakazek: a.zakazek + o.zakazek, castka: a.castka + o.castka, neurceno: a.neurceno + o.neurceno }), { zakazek: 0, castka: 0, neurceno: 0 });
   const odhadFirem = useMemo(() => {
     if (!odhad) return [];
     const m = new Map<string | null, { zakazek: number; castka: number }>();
@@ -340,7 +346,13 @@ export function PravidlaFiremSettings({ activeServiceId, firmy, nazevHlavni }: {
 
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "8px 12px", borderRadius: 10, border: "1px dashed var(--border)", color: "var(--muted)", fontSize: 13 }}>
             Ostatní zakázky → <strong style={{ color: "var(--text)" }}>{nazevFirmy(nastaveni?.vychoziFirmaId ?? null)}</strong>
-            {odhad && (() => { const o = odhadPravidla(null); return o ? <span>· za 12 měsíců {o.zakazek} zakázek za {kc(o.castka)}</span> : null; })()}
+            {odhad && (() => { const o = odhadPravidla(null); return o ? <span>· za 12 měsíců {o.zakazek} zakázek za {kc(o.castka)}{o.neurceno > 0 ? `, z toho ${o.neurceno} s neurčeným zařízením` : ""}</span> : null; })()}
+            {prehled && (
+              <div data-testid="vychozi-prehled" style={{ flexBasis: "100%", fontSize: 12 }}>
+                Od {new Date(prehled.od).toLocaleDateString("cs-CZ")} skončilo ve výchozí firmě <strong style={{ color: "var(--text)" }}>{prehled.zakazek}</strong> {prehled.zakazek === 1 ? "zakázka" : prehled.zakazek >= 2 && prehled.zakazek <= 4 ? "zakázky" : "zakázek"}
+                {prehled.neurceno > 0 && <span style={{ color: "var(--warning-text)" }}>, z toho {prehled.neurceno} s neurčeným zařízením („Ostatní“, „Jiné“, Dyson bez řady) – doplňte u nich zařízení</span>}.
+              </div>
+            )}
           </div>
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "space-between", marginTop: 4 }}>

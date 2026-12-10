@@ -41,6 +41,27 @@
 -- mění jen majitel a správce (is_owner_or_admin) – stejně jako tabulka firmy.
 -- ============================================================================
 
+-- ── 0) Údaje firmy pro doklady ─────────────────────────────────────────────
+-- Zápis v rejstříku (u s.r.o. na faktuře povinný: „zapsaná v OR vedeném KS
+-- v …, oddíl C, vložka …“; u fyzické osoby „zapsán v živnostenském
+-- rejstříku“) a plátcovství DPH zvlášť pro každou firmu. Neplátce: na
+-- dokladu bez DIČ a bez rekapitulace DPH. Texty doplní majitel – migrace
+-- je nevyplňuje. Plátcovství stávajících firem = jako servis (beze změny
+-- dokladů), nové firmy začínají jako neplátci.
+alter table public.firmy add column if not exists zapis_rejstrik text;
+alter table public.firmy add column if not exists platce_dph boolean not null default false;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'firmy_zapis_rejstrik_delka') then
+    alter table public.firmy add constraint firmy_zapis_rejstrik_delka check (zapis_rejstrik is null or char_length(zapis_rejstrik) <= 300);
+  end if;
+end $$;
+update public.firmy f set platce_dph = true
+  from public.services s
+ where s.id = f.service_id and s.vat_payer and not f.platce_dph;
+comment on column public.firmy.zapis_rejstrik is 'Text zápisu v obchodním / živnostenském rejstříku, tiskne se na dokladech firmy.';
+comment on column public.firmy.platce_dph is 'Firma je plátce DPH. false = doklady bez DIČ a bez rekapitulace DPH („Nejsme plátci DPH“).';
+
 -- ── 1) B2B zákazník ─────────────────────────────────────────────────────────
 alter table public.customers add column if not exists b2b boolean not null default false;
 comment on column public.customers.b2b is
@@ -132,6 +153,26 @@ begin
     if kt is not null and (k is null or kt not in ('dyson_neurceno', 'apple_ostatni')) then k := kt; end if;
   end if;
   return coalesce(k, 'ostatni');
+end;
+$$;
+
+-- Neurčené zařízení: Dyson bez řady, nebo jen „Ostatní“ / „Jiné“ bez značky
+-- a modelu. Musí odpovídat zarizeniNeurcene v kategorieZarizeni.ts.
+create or replace function public.zarizeni_neurcene(p_brand text, p_model text, p_label text, p_type text, p_title text)
+returns boolean
+language plpgsql
+immutable
+as $$
+declare
+  k text := public.zarizeni_kategorie(p_brand, p_model, p_label, p_type, p_title);
+  pole text := btrim(concat_ws(' ', nullif(p_brand, ''), nullif(p_model, ''), nullif(p_label, ''), nullif(p_type, '')));
+  t text;
+begin
+  if k = 'dyson_neurceno' then return true; end if;
+  if k <> 'ostatni' then return false; end if;
+  t := public.text_pro_pravidla(coalesce(nullif(pole, ''), p_title, ''));
+  t := regexp_replace(t, '\m(ostatni|jine|jiny|jina|zarizeni|nezname|neurceno|neuvedeno)\M', '', 'g');
+  return regexp_replace(t, '[^a-z0-9]', '', 'g') = '';
 end;
 $$;
 
@@ -657,7 +698,7 @@ grant execute on function public.web_objednavka_prevest(uuid, uuid) to authentic
 -- stejně jako firmy_obrat), vyhodnocené podle dnešních pravidel bez ohledu
 -- na „platí od“ a na ruční výběr. pravidlo_id null = výchozí firma.
 create or replace function public.firmy_pravidla_odhad(p_service_id uuid)
-returns table (pravidlo_id uuid, firma_id uuid, zakazek bigint, castka numeric)
+returns table (pravidlo_id uuid, firma_id uuid, zakazek bigint, castka numeric, neurceno bigint)
 language plpgsql
 stable
 security definer
@@ -682,7 +723,8 @@ begin
        and t.completed_at >= now() - interval '12 months'
   ),
   vyber as (
-    select z.cena, p.id as pid, p.firma_id as fid
+    select z.cena, p.id as pid, p.firma_id as fid,
+           public.zarizeni_neurcene(z.device_brand, z.device_model, z.device_label, z.device_type, z.title) as neurc
       from zakazky z
       left join lateral (
         select p.id, p.firma_id
@@ -698,7 +740,8 @@ begin
          limit 1
       ) p on true
   )
-  select v.pid, case when v.pid is null then n.vychozi_firma_id else v.fid end, count(*)::bigint, round(sum(v.cena), 2)
+  select v.pid, case when v.pid is null then n.vychozi_firma_id else v.fid end, count(*)::bigint, round(sum(v.cena), 2),
+         count(*) filter (where v.neurc)::bigint
     from vyber v
    group by v.pid, case when v.pid is null then n.vychozi_firma_id else v.fid end;
 end;
@@ -707,6 +750,38 @@ revoke all on function public.firmy_pravidla_odhad(uuid) from public, anon;
 grant execute on function public.firmy_pravidla_odhad(uuid) to authenticated;
 comment on function public.firmy_pravidla_odhad(uuid) is
   'Více firem: kolik vydaných zakázek a Kč za posledních 12 měsíců by připadlo na jednotlivá pravidla (jen přehled). Majitel a správce.';
+
+-- Skutečnost: kolik zakázek od „platí od“ skončilo ve výchozí firmě (žádné
+-- pravidlo nesedělo, firma nebyla vybraná ručně) a kolik z nich mělo
+-- neurčené zařízení („Ostatní“ bez značky) – ty stojí za doplnění.
+create or replace function public.firmy_vychozi_prehled(p_service_id uuid)
+returns table (od date, zakazek bigint, neurceno bigint)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  n public.firmy_prirazeni;
+begin
+  if not public.is_owner_or_admin(p_service_id) then
+    raise exception 'Přehled vidí jen majitel nebo správce servisu.' using errcode = '42501';
+  end if;
+  select * into n from public.firmy_prirazeni x where x.service_id = p_service_id;
+  if not found then return; end if;
+  return query
+  select n.platne_od, count(*)::bigint,
+         count(*) filter (where public.zarizeni_neurcene(t.device_brand, t.device_model, t.device_label, t.device_type, t.title))::bigint
+    from public.tickets t
+   where t.service_id = p_service_id
+     and t.deleted_at is null
+     and not t.firma_rucne
+     and t.firma_pravidlo_id is null
+     and (t.created_at at time zone 'Europe/Prague')::date >= n.platne_od;
+end;
+$$;
+revoke all on function public.firmy_vychozi_prehled(uuid) from public, anon;
+grant execute on function public.firmy_vychozi_prehled(uuid) to authenticated;
 
 -- Realtime pro Nastavení.
 do $$

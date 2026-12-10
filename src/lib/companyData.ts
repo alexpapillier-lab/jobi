@@ -17,6 +17,10 @@ export type CompanyData = {
   bankAccount: string;
   iban: string;
   swift: string;
+  /** Zápis v rejstříku – zatím jen u dalších firem (companyDataForFirma). */
+  registration?: string;
+  /** false = doklady bez DIČ a rekapitulace DPH – nastavuje companyDataForFirma. */
+  vatPayer?: boolean;
 };
 
 export function defaultCompanyData(): CompanyData {

@@ -14,6 +14,18 @@ describe("firmy", () => {
     expect(out).toMatchObject({ name: "Opravy B s.r.o.", ico: "12345678", dic: "", bankAccount: "123/0100", iban: "CZ65", addressStreet: "Dlouhá 1", phone: "+420 777" });
   });
 
+  it("neplátce DPH: bez DIČ, vatPayer false, zápis v rejstříku firmy", () => {
+    const neplatce = mapFirma({ ...{ id: "f2", service_id: "s1", nazev: "C s.r.o.", kod: "C", ico: "11111111", dic: "CZ11111111" }, zapis_rejstrik: "zapsaná v OR, oddíl C, vložka 1", platce_dph: false });
+    const cd = { ...defaultCompanyData(), dic: "CZ87654321", registration: "zápis hlavní firmy" };
+    expect(companyDataForFirma(cd, neplatce)).toMatchObject({ dic: "", vatPayer: false, registration: "zapsaná v OR, oddíl C, vložka 1" });
+  });
+
+  it("plátce DPH: DIČ zůstane; prázdný zápis přepíše zápis hlavní firmy", () => {
+    const platce = mapFirma({ id: "f3", service_id: "s1", nazev: "D s.r.o.", kod: "D", ico: "22222222", dic: "CZ22222222", platce_dph: true });
+    expect(platce).toMatchObject({ platceDph: true, zapisRejstrik: "" });
+    expect(companyDataForFirma({ ...defaultCompanyData(), registration: "zápis hlavní firmy" }, platce)).toMatchObject({ dic: "CZ22222222", vatPayer: true, registration: "" });
+  });
+
   it("bez sídla firmy zůstane adresa pobočky", () => {
     const bezSidla = { ...firma, adresaUlice: "", adresaMesto: "", adresaPsc: "" };
     expect(companyDataForFirma({ ...defaultCompanyData(), addressStreet: "Pobočka 5" }, bezSidla).addressStreet).toBe("Pobočka 5");

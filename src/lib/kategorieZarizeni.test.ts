@@ -5,12 +5,14 @@ import {
   KATEGORIE_APPLE,
   KATEGORIE_DYSON,
   KODY_ZARIZENI,
+  OBECNA_SLOVA,
   ZNAK_DYSON,
   kategorieZarizeni,
   skupinyKategorie,
   vstupZeZakazky,
   vyberFirmy,
   zakaznikJeB2b,
+  zarizeniNeurcene,
   type FirmaProVyber,
   type NastaveniPrirazeni,
   type PravidloPrirazeni,
@@ -23,6 +25,7 @@ const pripady = JSON.parse(readFileSync(resolve(koren, "supabase/tests/firmy_pra
   kategorie: { brand?: string; model?: string; label?: string | null; type?: string; title?: string; ocekavano: string }[];
   predani: { text: string | null; ocekavano: string }[];
   b2b: { jmeno: string; firma?: string; priznak?: boolean; ocekavano: boolean }[];
+  neurcene: { brand?: string; model?: string; label?: string | null; type?: string; title?: string; ocekavano: boolean }[];
 };
 
 describe("kategorie zařízení – shoda s migrací", () => {
@@ -62,6 +65,12 @@ describe("druh předání a B2B – společné případy", () => {
   for (const p of pripady.predani) {
     it(`„${p.text}“ → ${p.ocekavano}`, () => expect(druhPredani(p.text)).toBe(p.ocekavano));
   }
+  for (const p of pripady.neurcene) {
+    it(`neurčené: ${p.brand ?? ""} ${p.label ?? "—"} / ${p.title ?? "—"} → ${p.ocekavano}`, () => expect(zarizeniNeurcene(p)).toBe(p.ocekavano));
+  }
+  it("obecná slova jsou v SQL stejná", () => {
+    expect(migrace).toContain(`'\\m(${OBECNA_SLOVA})\\M'`);
+  });
   for (const p of pripady.b2b) {
     it(`B2B ${p.jmeno} ${p.firma ?? ""} ${p.priznak ? "(příznak)" : ""}`, () => expect(zakaznikJeB2b(p.priznak, p.jmeno, p.firma)).toBe(p.ocekavano));
   }
@@ -71,24 +80,26 @@ describe("druh předání a B2B – společné případy", () => {
 const BRNO = "pobocka-brno";
 const PRAHA = "pobocka-praha";
 const VELKOODBER = "zakaznik-velkoodber";
-const F230 = "firma-230v";
+// Hlavní firma (Údaje firmy, firma_id null) je cílem pravidel 1, 2 a 4 i výchozí firmou.
 const AA = "firma-apple";
 const SRO = "firma-sro";
+const BAT = "firma-baterie";
 const firmy: FirmaProVyber[] = [
-  { id: F230, archivovana: false, platnaOd: "" },
-  { id: AA, archivovana: false, platnaOd: "" },
+  { id: AA, archivovana: false, platnaOd: "2027-01-01" },
   { id: SRO, archivovana: false, platnaOd: "2027-01-01" },
+  { id: BAT, archivovana: false, platnaOd: "2027-01-01" },
 ];
 const p = (id: string, poradi: number, cast: Partial<PravidloPrirazeni>): PravidloPrirazeni => ({
   id, poradi, aktivni: true, pobocky: [], zakaznici: [], jenB2b: false, zarizeni: [], predani: [], firmaId: null, ...cast,
 });
 const pravidla: PravidloPrirazeni[] = [
   p("brno", 1, { pobocky: [BRNO], firmaId: null }),
-  p("velkoodber", 2, { zakaznici: [VELKOODBER], firmaId: F230 }),
+  p("velkoodber", 2, { zakaznici: [VELKOODBER], firmaId: null }),
   p("apple", 3, { zarizeni: ["apple"], firmaId: AA }),
   p("b2b", 4, { jenB2b: true, firmaId: AA }),
-  p("230v", 5, { zarizeni: ["dyson_230v"], firmaId: F230 }),
+  p("230v", 5, { zarizeni: ["dyson_230v"], firmaId: null }),
   p("posta", 6, { predani: ["posta"], firmaId: SRO }),
+  p("baterie", 7, { zarizeni: ["dyson_baterie"], predani: ["osobne"], firmaId: BAT }),
 ];
 const nastaveni: NastaveniPrirazeni = { zapnuto: true, platneOd: "2027-01-01", vychoziFirmaId: null };
 const zakazka = (cast: Partial<Parameters<typeof vstupZeZakazky>[0]>) =>
@@ -100,24 +111,31 @@ describe("výběr firmy – vzorový servis s více firmami", () => {
   it("iPhone poštou → Firma Apple", () => {
     expect(firma({ label: "iPhone 13", predani: "Pomocí poštovní zásilky" })).toEqual({ pouzit: true, firmaId: AA, pravidloId: "apple" });
   });
-  it("Airwrap poštou → Firma 230 V", () => {
-    expect(firma({ label: "Dyson Airwrap", predani: "Poštou – DPD – podání na pobočce" })).toEqual({ pouzit: true, firmaId: F230, pravidloId: "230v" });
+  it("Airwrap poštou → hlavní firma (pravidlo 230 V)", () => {
+    expect(firma({ label: "Dyson Airwrap", predani: "Poštou – DPD – podání na pobočce" })).toEqual({ pouzit: true, firmaId: null, pravidloId: "230v" });
   });
   it("V15 poštou → s.r.o.", () => {
     expect(firma({ label: "Dyson V15", predani: "Poštou" })).toEqual({ pouzit: true, firmaId: SRO, pravidloId: "posta" });
   });
-  it("V15 osobně → výchozí (hlavní firma)", () => {
-    expect(firma({ label: "Dyson V15" })).toEqual({ pouzit: true, firmaId: null, pravidloId: null });
+  it("V15 osobně → firma pro baterie", () => {
+    expect(firma({ label: "Dyson V15" })).toEqual({ pouzit: true, firmaId: BAT, pravidloId: "baterie" });
   });
-  it("V15 osobně s výchozí firmou → výchozí firma", () => {
-    expect(vyberFirmy({ ...nastaveni, vychoziFirmaId: F230 }, pravidla, firmy, zakazka({ label: "Dyson V15" }))).toEqual({ pouzit: true, firmaId: F230, pravidloId: null });
+  it("V15 kurýrem → výchozí (baterie platí jen osobně)", () => {
+    expect(firma({ label: "Dyson V15", predani: "Prostřednictvím kurýra po Praze" })).toEqual({ pouzit: true, firmaId: null, pravidloId: null });
+  });
+  it("„Ostatní“ bez značky → výchozí hlavní firma a zařízení je neurčené", () => {
+    expect(firma({ label: "Ostatní" })).toEqual({ pouzit: true, firmaId: null, pravidloId: null });
+    expect(zarizeniNeurcene({ label: "Ostatní" })).toBe(true);
+  });
+  it("výchozí firma jde nastavit", () => {
+    expect(vyberFirmy({ ...nastaveni, vychoziFirmaId: SRO }, pravidla, firmy, zakazka({ label: "Ostatní" }))).toEqual({ pouzit: true, firmaId: SRO, pravidloId: null });
   });
   it("Brno cokoli → hlavní firma", () => {
     expect(firma({ pobockaId: BRNO, label: "iPhone 13", predani: "Poštou" })).toEqual({ pouzit: true, firmaId: null, pravidloId: "brno" });
-    expect(firma({ pobockaId: BRNO, label: "Dyson Airwrap" })).toEqual({ pouzit: true, firmaId: null, pravidloId: "brno" });
+    expect(firma({ pobockaId: BRNO, label: "Dyson V15" })).toEqual({ pouzit: true, firmaId: null, pravidloId: "brno" });
   });
-  it("Velkoodběr (i s iPhonem) → Firma 230 V", () => {
-    expect(firma({ zakaznikId: VELKOODBER, zakaznikJmeno: "Velkoodběr (B2B)", label: "iPhone 13" })).toEqual({ pouzit: true, firmaId: F230, pravidloId: "velkoodber" });
+  it("Velkoodběr (i s iPhonem) → hlavní firma", () => {
+    expect(firma({ zakaznikId: VELKOODBER, zakaznikJmeno: "Velkoodběr (B2B)", label: "iPhone 13" })).toEqual({ pouzit: true, firmaId: null, pravidloId: "velkoodber" });
   });
   it("B2B zákazník s Dysonem poštou → Firma Apple", () => {
     expect(firma({ zakaznikJmeno: "Jan Ondič (B2B)", label: "Dyson V15", predani: "Poštou" })).toEqual({ pouzit: true, firmaId: AA, pravidloId: "b2b" });

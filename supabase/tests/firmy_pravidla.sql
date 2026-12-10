@@ -76,7 +76,14 @@ begin
       raise exception 'FAIL B2B %: čekal jsem %, je %', c, ocek, je;
     end if;
   end loop;
-  raise notice 'ok  společné případy kategorií, předání a B2B';
+  for c in select * from jsonb_array_elements((current_setting('testy.pripady')::jsonb) -> 'neurcene') loop
+    ocek := c ->> 'ocekavano';
+    je := public.zarizeni_neurcene(c ->> 'brand', c ->> 'model', c ->> 'label', c ->> 'type', c ->> 'title')::text;
+    if je is distinct from ocek then
+      raise exception 'FAIL neurčené %: čekal jsem %, je %', c, ocek, je;
+    end if;
+  end loop;
+  raise notice 'ok  společné případy kategorií, předání, B2B a neurčeného zařízení';
 end $$;
 
 -- ── Data ──
@@ -114,7 +121,8 @@ insert into public.customers (id, service_id, name, phone_norm, b2b) values
   ('f9000000-0000-0000-0000-0000000000d3', 'f9000000-0000-0000-0000-00000000000a', 'Jan Novák', '+420600000003', false),
   ('f9000000-0000-0000-0000-0000000000d9', 'f9000000-0000-0000-0000-00000000000b', 'Cizí zákazník', null, false);
 insert into public.firmy (id, service_id, nazev, kod, ico, platna_od) values
-  ('f9000000-0000-0000-0000-0000000000f1', 'f9000000-0000-0000-0000-00000000000a', 'Firma 230 V', 'K', '11111111', null),
+  -- Hlavní firma (Údaje firmy, firma_id null) je cílem Brna, velkoodběratele a 230 V.
+  ('f9000000-0000-0000-0000-0000000000f1', 'f9000000-0000-0000-0000-00000000000a', 'Firma baterie', 'B', '11111111', '2027-01-01'),
   ('f9000000-0000-0000-0000-0000000000f2', 'f9000000-0000-0000-0000-00000000000a', 'Firma Apple', 'AA', '22222222', null),
   -- s.r.o. ve založení: bez IČO, vystavuje od 1. 1. 2027.
   ('f9000000-0000-0000-0000-0000000000f3', 'f9000000-0000-0000-0000-00000000000a', 'Nová s.r.o.', 'S', null, '2027-01-01'),
@@ -138,12 +146,13 @@ select testy.jako('f9000000-0000-0000-0000-0000000000a2');
 insert into public.firmy_prirazeni (service_id, platne_od) values ('f9000000-0000-0000-0000-00000000000a', '2027-01-01');
 insert into public.firmy_pravidla (id, service_id, poradi, nazev, pobocky, zakaznici, jen_b2b, zarizeni, predani, firma_id) values
   ('f9000000-0000-0000-0000-000000000e01', 'f9000000-0000-0000-0000-00000000000a', 1, 'Brno beze změny', array['f9000000-0000-0000-0000-0000000000c2'::uuid], '{}', false, '{}', '{}', null),
-  ('f9000000-0000-0000-0000-000000000e02', 'f9000000-0000-0000-0000-00000000000a', 2, 'Velkoodběr', '{}', array['f9000000-0000-0000-0000-0000000000d1'::uuid], false, '{}', '{}', 'f9000000-0000-0000-0000-0000000000f1'),
+  ('f9000000-0000-0000-0000-000000000e02', 'f9000000-0000-0000-0000-00000000000a', 2, 'Velkoodběr', '{}', array['f9000000-0000-0000-0000-0000000000d1'::uuid], false, '{}', '{}', null),
   ('f9000000-0000-0000-0000-000000000e03', 'f9000000-0000-0000-0000-00000000000a', 3, 'Apple', '{}', '{}', false, array['apple'], '{}', 'f9000000-0000-0000-0000-0000000000f2'),
   ('f9000000-0000-0000-0000-000000000e04', 'f9000000-0000-0000-0000-00000000000a', 4, 'B2B', '{}', '{}', true, '{}', '{}', 'f9000000-0000-0000-0000-0000000000f2'),
-  ('f9000000-0000-0000-0000-000000000e05', 'f9000000-0000-0000-0000-00000000000a', 5, '230 V', '{}', '{}', false, array['dyson_230v'], '{}', 'f9000000-0000-0000-0000-0000000000f1'),
-  ('f9000000-0000-0000-0000-000000000e06', 'f9000000-0000-0000-0000-00000000000a', 6, 'Pošta', '{}', '{}', false, '{}', array['posta'], 'f9000000-0000-0000-0000-0000000000f3');
-select testy.rovno(6::bigint, testy.pocet('select count(*) from public.firmy_pravidla'), '2 správce založí pravidla');
+  ('f9000000-0000-0000-0000-000000000e05', 'f9000000-0000-0000-0000-00000000000a', 5, '230 V', '{}', '{}', false, array['dyson_230v'], '{}', null),
+  ('f9000000-0000-0000-0000-000000000e06', 'f9000000-0000-0000-0000-00000000000a', 6, 'Pošta', '{}', '{}', false, '{}', array['posta'], 'f9000000-0000-0000-0000-0000000000f3'),
+  ('f9000000-0000-0000-0000-000000000e07', 'f9000000-0000-0000-0000-00000000000a', 7, 'Baterie osobně', '{}', '{}', false, array['dyson_baterie'], array['osobne'], 'f9000000-0000-0000-0000-0000000000f1');
+select testy.rovno(7::bigint, testy.pocet('select count(*) from public.firmy_pravidla'), '2 správce založí pravidla');
 select testy.ma_selhat($$insert into public.firmy_pravidla (service_id, firma_id) values ('f9000000-0000-0000-0000-00000000000a', 'f9000000-0000-0000-0000-0000000000f9')$$,
   '2 pravidlo nepřijme firmu cizího servisu');
 select testy.ma_selhat($$insert into public.firmy_pravidla (service_id, pobocky) values ('f9000000-0000-0000-0000-00000000000a', array['f9000000-0000-0000-0000-0000000000c9'::uuid])$$,
@@ -156,14 +165,16 @@ select testy.ma_selhat($$update public.firmy_prirazeni set vychozi_firma_id = 'f
   '2 výchozí firma nesmí být z cizího servisu');
 
 select testy.jako('f9000000-0000-0000-0000-0000000000a3');
-select testy.rovno(6::bigint, testy.pocet('select count(*) from public.firmy_pravidla'), '3 člen pravidla čte');
+select testy.rovno(7::bigint, testy.pocet('select count(*) from public.firmy_pravidla'), '3 člen pravidla čte');
 select testy.rovno(1::bigint, testy.pocet('select count(*) from public.firmy_prirazeni'), '3 člen čte nastavení');
 update public.firmy_pravidla set firma_id = null;
 delete from public.firmy_pravidla;
 update public.firmy_prirazeni set zapnuto = false;
-select testy.rovno(6::bigint, testy.pocet('select count(*) from public.firmy_pravidla where firma_id is not null or poradi = 1'), '3 člen pravidla nezmění ani nesmaže');
+select testy.rovno(7::bigint, testy.pocet('select count(*) from public.firmy_pravidla'), '3 člen pravidla nesmaže');
+select testy.rovno(4::bigint, testy.pocet('select count(*) from public.firmy_pravidla where firma_id is not null'), '3 člen pravidla nezmění');
 select testy.rovno(true, (select zapnuto from public.firmy_prirazeni), '3 člen nastavení nevypne');
 select testy.ma_selhat($$select * from public.firmy_pravidla_odhad('f9000000-0000-0000-0000-00000000000a')$$, '3 člen nevidí odhad');
+select testy.ma_selhat($$select * from public.firmy_vychozi_prehled('f9000000-0000-0000-0000-00000000000a')$$, '3 člen nevidí přehled výchozí firmy');
 
 select testy.jako('f9000000-0000-0000-0000-0000000000b1');
 select testy.rovno(0::bigint, testy.pocet('select count(*) from public.firmy_pravidla'), '4 cizí servis pravidla nevidí');
@@ -175,7 +186,7 @@ set local role anon;
 select testy.ma_selhat($$select count(*) from public.firmy_pravidla$$, '5 anonym pravidla nečte');
 reset role;
 select set_config('request.jwt.claims', '', true) \g /dev/null
-select testy.rovno(0::bigint, testy.pocet($$select count(*) from public.firmy_pravidla where firma_id is null and poradi <> 1$$), '5 cizí ani člen nic nezměnili');
+select testy.rovno(3::bigint, testy.pocet($$select count(*) from public.firmy_pravidla where firma_id is null$$), '5 cizí ani člen nic nezměnili (jen Brno, velkoodběr a 230 V míří na hlavní firmu)');
 
 -- ── Výběr firmy při vzniku zakázky (1. 1. 2027 a později) ──
 insert into public.tickets (id, service_id, branch_id, customer_id, customer_name, code, title, device_label, handoff_method, status, created_at) values
@@ -187,6 +198,7 @@ insert into public.tickets (id, service_id, branch_id, customer_id, customer_nam
   ('f9000000-0000-0000-0000-000000000106', 'f9000000-0000-0000-0000-00000000000a', 'f9000000-0000-0000-0000-0000000000c1', 'f9000000-0000-0000-0000-0000000000d1', 'Velkoodběr (B2B)', 'T6', 'iPhone 13', 'iPhone 13', 'Osobně', 'received', '2027-01-05 10:00+01'),
   ('f9000000-0000-0000-0000-000000000107', 'f9000000-0000-0000-0000-00000000000a', 'f9000000-0000-0000-0000-0000000000c1', 'f9000000-0000-0000-0000-0000000000d2', 'Firma s příznakem', 'T7', 'Dyson V15', 'Dyson V15', 'Poštou', 'received', '2027-01-05 10:00+01'),
   ('f9000000-0000-0000-0000-000000000108', 'f9000000-0000-0000-0000-00000000000a', 'f9000000-0000-0000-0000-0000000000c1', null, 'Petr', 'T8', 'Dyson Dyson Supersonic', '', 'Osobně', 'received', '2027-01-05 10:00+01'),
+  ('f9000000-0000-0000-0000-000000000112', 'f9000000-0000-0000-0000-00000000000a', 'f9000000-0000-0000-0000-0000000000c1', null, 'Petr', 'T12', 'Oprava', 'Ostatní', 'Osobně', 'received', '2027-01-05 10:00+01'),
   -- Před platností pravidel (31. 12. 2026).
   ('f9000000-0000-0000-0000-000000000109', 'f9000000-0000-0000-0000-00000000000a', 'f9000000-0000-0000-0000-0000000000c1', null, 'Petr', 'T9', 'iPhone 13', 'iPhone 13', 'Poštou', 'received', '2026-12-31 23:30+01'),
   -- Servis bez pravidel.
@@ -195,13 +207,14 @@ insert into public.tickets (id, service_id, branch_id, customer_id, customer_nam
 create temporary table ocekavani (id uuid, firma uuid, pravidlo uuid, popis text) on commit drop;
 insert into ocekavani values
   ('f9000000-0000-0000-0000-000000000101', 'f9000000-0000-0000-0000-0000000000f2', 'f9000000-0000-0000-0000-000000000e03', '6 iPhone poštou → Firma Apple'),
-  ('f9000000-0000-0000-0000-000000000102', 'f9000000-0000-0000-0000-0000000000f1', 'f9000000-0000-0000-0000-000000000e05', '6 Airwrap poštou (DPD svoz kurýrem) → Firma 230 V'),
+  ('f9000000-0000-0000-0000-000000000102', null, 'f9000000-0000-0000-0000-000000000e05', '6 Airwrap poštou (DPD svoz kurýrem) → hlavní firma (230 V)'),
   ('f9000000-0000-0000-0000-000000000103', 'f9000000-0000-0000-0000-0000000000f3', 'f9000000-0000-0000-0000-000000000e06', '6 V15 poštou → s.r.o. (i bez IČO)'),
-  ('f9000000-0000-0000-0000-000000000104', null, null, '6 V15 osobně → výchozí = hlavní firma'),
+  ('f9000000-0000-0000-0000-000000000104', 'f9000000-0000-0000-0000-0000000000f1', 'f9000000-0000-0000-0000-000000000e07', '6 V15 osobně → Firma baterie'),
+  ('f9000000-0000-0000-0000-000000000112', null, null, '6 „Ostatní“ bez značky → výchozí = hlavní firma'),
   ('f9000000-0000-0000-0000-000000000105', null, 'f9000000-0000-0000-0000-000000000e01', '6 Brno cokoli → hlavní firma'),
-  ('f9000000-0000-0000-0000-000000000106', 'f9000000-0000-0000-0000-0000000000f1', 'f9000000-0000-0000-0000-000000000e02', '6 Velkoodběr (i s iPhonem) → Firma 230 V'),
+  ('f9000000-0000-0000-0000-000000000106', null, 'f9000000-0000-0000-0000-000000000e02', '6 Velkoodběr (i s iPhonem) → hlavní firma'),
   ('f9000000-0000-0000-0000-000000000107', 'f9000000-0000-0000-0000-0000000000f2', 'f9000000-0000-0000-0000-000000000e04', '6 zákazník s příznakem B2B → Firma Apple'),
-  ('f9000000-0000-0000-0000-000000000108', 'f9000000-0000-0000-0000-0000000000f1', 'f9000000-0000-0000-0000-000000000e05', '6 zařízení jen v názvu (Dyson Dyson Supersonic) → Firma 230 V'),
+  ('f9000000-0000-0000-0000-000000000108', null, 'f9000000-0000-0000-0000-000000000e05', '6 zařízení jen v názvu (Dyson Dyson Supersonic) → hlavní firma (230 V)'),
   ('f9000000-0000-0000-0000-000000000109', null, null, '6 zakázka před platností pravidel → beze změny'),
   ('f9000000-0000-0000-0000-000000000201', null, null, '6 servis bez pravidel → beze změny');
 do $$
@@ -217,8 +230,10 @@ end $$;
 
 -- ── Změny údajů ──
 update public.tickets set device_label = 'Dyson Airwrap' where id = 'f9000000-0000-0000-0000-000000000104';
-select testy.rovno('f9000000-0000-0000-0000-0000000000f1'::uuid, (select firma_id from public.tickets where id = 'f9000000-0000-0000-0000-000000000104'),
-  '7 změna zařízení bez dokladu firmu přepočítá');
+select testy.rovno(null::uuid, (select firma_id from public.tickets where id = 'f9000000-0000-0000-0000-000000000104'),
+  '7 změna zařízení bez dokladu firmu přepočítá (baterie → hlavní)');
+select testy.rovno('f9000000-0000-0000-0000-000000000e05'::uuid, (select firma_pravidlo_id from public.tickets where id = 'f9000000-0000-0000-0000-000000000104'),
+  '7 změna zařízení zapíše nové pravidlo');
 update public.tickets set device_label = 'iPhone 14' where id = 'f9000000-0000-0000-0000-000000000109';
 select testy.rovno(null::uuid, (select firma_id from public.tickets where id = 'f9000000-0000-0000-0000-000000000109'),
   '7 zakázka před platností se nemění ani při úpravě');
@@ -250,8 +265,8 @@ select testy.rovno('f9000000-0000-0000-0000-0000000000f3'::uuid, (select firma_i
   '9 podepsané převzetí: firma se nemění');
 insert into public.invoices (service_id, number, ticket_id) values ('f9000000-0000-0000-0000-00000000000a', 'FV-T1', 'f9000000-0000-0000-0000-000000000102');
 update public.tickets set device_label = 'iPhone 13' where id = 'f9000000-0000-0000-0000-000000000102';
-select testy.rovno('f9000000-0000-0000-0000-0000000000f1'::uuid, (select firma_id from public.tickets where id = 'f9000000-0000-0000-0000-000000000102'),
-  '9 faktura: firma se nemění');
+select testy.rovno('f9000000-0000-0000-0000-000000000e05'::uuid, (select firma_pravidlo_id from public.tickets where id = 'f9000000-0000-0000-0000-000000000102'),
+  '9 faktura: firma se nemění (iPhone by šel na Firmu Apple)');
 
 -- Vypnutá pravidla: nové zakázky beze změny.
 update public.firmy_prirazeni set zapnuto = false;
@@ -275,8 +290,8 @@ insert into public.web_objednavky (id, service_id, branch_id, externi_cislo, zar
 select testy.rovno('f9000000-0000-0000-0000-0000000000f3'::uuid, (select firma_id from public.web_objednavky where id = 'f9000000-0000-0000-0000-000000000301'),
   '11 objednávka V15 s dopravou → s.r.o.');
 select testy.rovno(true, (select firma_urcena from public.web_objednavky where id = 'f9000000-0000-0000-0000-000000000301'), '11 objednávka má firmu určenou');
-select testy.rovno('f9000000-0000-0000-0000-0000000000f1'::uuid, (select firma_id from public.web_objednavky where id = 'f9000000-0000-0000-0000-000000000302'),
-  '11 objednávka z telefonu velkoodběratele → Firma 230 V');
+select testy.rovno(true, (select firma_urcena and firma_id is null and firma_pravidlo_id = 'f9000000-0000-0000-0000-000000000e02' from public.web_objednavky where id = 'f9000000-0000-0000-0000-000000000302'),
+  '11 objednávka z telefonu velkoodběratele → hlavní firma');
 select testy.rovno(false, (select firma_urcena from public.web_objednavky where id = 'f9000000-0000-0000-0000-000000000303'), '11 servis bez pravidel – objednávka bez firmy');
 update public.web_objednavky set zakaznik_telefon = null, zakaznik_jmeno = 'Petr' where id = 'f9000000-0000-0000-0000-000000000302';
 select testy.rovno('f9000000-0000-0000-0000-0000000000f3'::uuid, (select firma_id from public.web_objednavky where id = 'f9000000-0000-0000-0000-000000000302'),
@@ -307,7 +322,12 @@ update public.tickets set status = 'done', completed_at = now() - interval '1 da
  where service_id = 'f9000000-0000-0000-0000-00000000000a';
 set local role authenticated;
 select testy.jako('f9000000-0000-0000-0000-0000000000a1');
-select testy.rovno(12::bigint, (select sum(zakazek)::bigint from public.firmy_pravidla_odhad('f9000000-0000-0000-0000-00000000000a')), '13 odhad počítá všechny vydané zakázky');
+select testy.rovno(13::bigint, (select sum(zakazek)::bigint from public.firmy_pravidla_odhad('f9000000-0000-0000-0000-00000000000a')), '13 odhad počítá všechny vydané zakázky');
+select testy.rovno(1::bigint, (select neurceno from public.firmy_pravidla_odhad('f9000000-0000-0000-0000-00000000000a') where pravidlo_id is null),
+  '13 odhad: ve výchozí firmě 1 zakázka s neurčeným zařízením');
+-- Skutečnost od „platí od“: výchozí firma bez ručního výběru (T11 vznikla s vypnutými pravidly, T12 „Ostatní“).
+select testy.rovno('2/1', (select zakazek || '/' || neurceno from public.firmy_vychozi_prehled('f9000000-0000-0000-0000-00000000000a')),
+  '13 přehled: 2 zakázky ve výchozí firmě, 1 s neurčeným zařízením');
 select testy.rovno(true, (select castka > 0 from public.firmy_pravidla_odhad('f9000000-0000-0000-0000-00000000000a') where pravidlo_id = 'f9000000-0000-0000-0000-000000000e03'),
   '13 odhad má částku u pravidla Apple');
 reset role;
