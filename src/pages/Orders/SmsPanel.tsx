@@ -8,6 +8,8 @@ import { Button } from "../../components/ui";
 import { SmsChat } from "../../components/SmsChat";
 import { SmsSouhlasy } from "../../components/SmsSouhlasy";
 import type { TicketEx, UIConfig } from "./typy";
+import { telefonCitelne } from "../../lib/smsPrehled";
+import { normalizePhone } from "../../lib/phone";
 
 type Props = {
   detailedTicket: TicketEx;
@@ -56,9 +58,26 @@ export function SmsPanel({ detailedTicket, activeServiceId, sidebarPosition, onC
           </div>
           <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>
             {detailedTicket.code && <span style={{ marginRight: 8 }}>Zakázka {detailedTicket.code}</span>}
-            {detailedTicket.customerPhone?.trim() && <span>{detailedTicket.customerPhone.trim()}</span>}
+            {detailedTicket.customerPhone?.trim() && <span>{telefonCitelne(normalizePhone(detailedTicket.customerPhone) ?? detailedTicket.customerPhone.trim())}</span>}
           </div>
         </div>
+        {/* Všechny konverzace pohromadě (archiv, hledání, další zákazníci). */}
+        {normalizePhone(detailedTicket.customerPhone) && (
+          <Button
+            variant="ghost"
+            size="sm"
+            data-testid="sms-panel-do-chatu"
+            title="Otevřít tuto konverzaci na stránce SMS chaty"
+            onClick={() => {
+              onClose();
+              window.dispatchEvent(new CustomEvent("jobsheet:navigate", {
+                detail: { page: "sms", openSmsPhone: normalizePhone(detailedTicket.customerPhone), openSmsName: detailedTicket.customerName ?? undefined },
+              }));
+            }}
+          >
+            SMS chaty ↗
+          </Button>
+        )}
         <Button variant="soft" onClick={onClose} style={{ width: 36, height: 36 }} aria-label="Zavřít">×</Button>
       </div>
       <details style={{ padding: "6px 12px", borderBottom: "1px solid var(--border)", fontSize: 13, maxHeight: "45%", overflow: "auto" }}>

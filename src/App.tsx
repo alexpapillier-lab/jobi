@@ -1003,7 +1003,7 @@ export default function App() {
   // Navigace ze zkratek – Orders posílá jobsheet:navigate (window i document)
   useEffect(() => {
     const onNav = (e: Event) => {
-      const ev = e as CustomEvent<{ page: NavKey; subsection?: string; openTicketId?: string; openCustomerId?: string; returnToPage?: NavKey }>;
+      const ev = e as CustomEvent<{ page: NavKey; subsection?: string; openTicketId?: string; openCustomerId?: string; returnToPage?: NavKey; openSmsPhone?: string; openSmsName?: string }>;
       const page = ev.detail?.page;
       // Zmínka v chatu (#SN26000012, #Pavel Konečný) otevře rovnou detail.
       // `returnToPage` (stránka Dnes): po zavření detailu zpátky tam.
@@ -1013,6 +1013,10 @@ export default function App() {
       }
       if (page === "customers" && typeof ev.detail?.openCustomerId === "string") {
         setOpenCustomerIntent({ customerId: ev.detail.openCustomerId });
+      }
+      // SMS panel v detailu zakázky: „Otevřít v SMS chatech“.
+      if (page === "sms" && typeof ev.detail?.openSmsPhone === "string") {
+        setOpenSmsIntent({ phone: ev.detail.openSmsPhone, displayName: ev.detail.openSmsName });
       }
       // Seznam je psaný ručně, takže na novou stránku se snadno zapomene –
       // chybějící „sms“ znamenalo, že na chaty se programově (a tedy ani
