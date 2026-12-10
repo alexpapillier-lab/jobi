@@ -229,7 +229,7 @@ export function DetailDalsiKarty({
             serviceId={activeServiceId}
             branches={branches}
             nazevPobocky={(id) => branchById(id)?.name ?? "jiná pobočka"}
-            onOtevritZasilky={() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "zasilky" } }))}
+            onOtevritZasilky={(shipmentId) => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "zasilky", ...(shipmentId ? { openShipmentId: shipmentId } : {}) } }))}
             onHistorie={(zasilky) => setHistorieZasilek({ ticketId: detailedTicket.id, zasilky })}
             dniBezZmeny={dniBezZmenyJinde(detailedTicket, nastaveniZasilek.upozorneniDni)}
           />

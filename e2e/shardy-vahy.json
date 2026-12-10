@@ -44,5 +44,6 @@
   "vypadky.spec.ts": 242,
   "zakazka.spec.ts": 82,
   "zakaznici-import.spec.ts": 5,
-  "zakaznici.spec.ts": 58
+  "zakaznici.spec.ts": 58,
+  "zasilky.spec.ts": 15
 }
