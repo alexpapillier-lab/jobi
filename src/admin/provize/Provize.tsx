@@ -16,6 +16,7 @@ import { Kpi, Prazdno, Skelet, Stav } from "../ui";
 import { jeDemo } from "../demoRezim";
 import { ProvizePanel } from "../../pages/Settings/ProvizePanel";
 import { textVyloucenych } from "../../lib/provizeVylouceneOpravy";
+import { POZNAMKA_BEZ_OPRAVY } from "../../lib/provizeBezOpravy";
 import { prectiCastku, type RozhodnutiProvize } from "../../lib/provizeKontrola";
 import { ctiRucniCastku } from "../../lib/provizeRucni";
 import { jeMesicPripsan, nactiKurzCnb, poznamkaPrepoctu, prepocetNaKc, type KurzCnb } from "../../lib/provizeMesicni";
@@ -170,14 +171,14 @@ function KrokVypoctu({ p, serviceId, cekajici, cesta, dnes, proved, vyuctovaniOz
     <section className="pv-krok" id="pv-vypocet" aria-labelledby="pv-vypocet-h">
       <h2 id="pv-vypocet-h"><span className="pv-cislo">1</span>Výpočet z cen zakázek</h2>
       <p className="pv-popis">
-        {n ? <>Sazba <b>{String(Math.round(n.sazba * 10000) / 100).replace(".", ",")} %</b> z ceny zakázek ve stavech {n.statusy.map((s) => `„${s}“`).join(", ")}{n.od ? ` od ${datum(n.od)}` : ""}{n.filtr ? ` · jen zařízení „${n.filtr}“` : ""}{n.jen_z_objednavek ? " · jen z objednávkového formuláře" : ""}{n.vylouceny_opravy?.length ? ` · bez oprav „${textVyloucenych(n.vylouceny_opravy)}“` : ""} · {n.zapnuto ? "zapnuto" : "vypnuto"}. </> : "Provize nejsou nastavené. "}
+        {n ? <>Sazba <b>{String(Math.round(n.sazba * 10000) / 100).replace(".", ",")} %</b> z ceny zakázek ve stavech {n.statusy.map((s) => `„${s}“`).join(", ")}{n.od ? ` od ${datum(n.od)}` : ""}{n.filtr ? ` · jen zařízení „${n.filtr}“` : ""}{n.jen_z_objednavek ? " · jen z objednávkového formuláře" : ""}{n.vylouceny_opravy?.length ? ` · bez oprav „${textVyloucenych(n.vylouceny_opravy)}“` : ""}{n.nepocitat_bez_opravy ? " · zakázky bez opravy (jen diagnostika / doprava) se nepočítají" : ""} · {n.zapnuto ? "zapnuto" : "vypnuto"}. </> : "Provize nejsou nastavené. "}
         Počítá databáze; sazby se tady nemění – <a href={sestavHash({ ...cesta, parametry: { ...par, z: "puvodni" } })}>nastavení v původním panelu</a>.
       </p>
       <div className="ow-kpis">
         <Kpi nazev="K vyúčtování" hodnota={kc(v.kVyuctovani.provize)} poznamka={`${cislo(v.kVyuctovani.pocet)} řádků · základ ${kc(v.kVyuctovani.zaklad)}`} napoveda="Nevyúčtované, nevyřazené a rozhodnuté řádky – půjdou do příštího vyúčtování. Ruční a měsíční položky včetně záporných." />
         <Kpi nazev="Ke kontrole" hodnota={<span data-ton={v.keKontrole ? "pozor" : undefined}>{cislo(v.keKontrole)}</span>} poznamka={v.keKontrole ? "do vyúčtování nepůjdou, dokud nerozhodnete" : "nic nečeká"} napoveda="Zakázky, kde vyloučené slovo sedí na položku s další prací. Rozhodněte: bez nich, plně, nebo vlastní základ." />
         <Kpi nazev="Čeká na vydání" hodnota={cekajici ? `≈ ${kc(cekajici.provize)}` : "–"} poznamka={cekajici ? `${cislo(cekajici.pocet)} zakázek ve výrobě · odhad` : "odhad není k dispozici"} napoveda="Odhad z rozpracovaných zakázek, které ještě nejsou ve sledovaném stavu. Nic se nezapisuje." />
-        <Kpi nazev="Ručně vyřazené" hodnota={cislo(v.vyrazenoRucne.pocet)} poznamka={<>{v.vyrazenoRucne.pocet ? `${kc(v.vyrazenoRucne.provize)} se nepočítá` : "žádné"}{v.vyrazenoAutomaticky ? <> · {cislo(v.vyrazenoAutomaticky)} dalších automaticky (jen vyloučené opravy)</> : null}</>} napoveda="Řádky, které jste ručně vyřadili z výpočtu – jdou vrátit. Zvlášť je počet zakázek vyřazených automaticky, protože na nich zbyly jen vyloučené opravy (provize 0); ty jsou ve filtru „Vyloučené opravami“." />
+        <Kpi nazev="Ručně vyřazené" hodnota={cislo(v.vyrazenoRucne.pocet)} poznamka={<>{v.vyrazenoRucne.pocet ? `${kc(v.vyrazenoRucne.provize)} se nepočítá` : "žádné"}{v.vyrazenoAutomaticky ? <> · {cislo(v.vyrazenoAutomaticky)} dalších automaticky (vyloučené opravy, bez opravy)</> : null}</>} napoveda="Řádky, které jste ručně vyřadili z výpočtu – jdou vrátit. Zvlášť je počet zakázek vyřazených automaticky, protože na nich zbyly jen vyloučené opravy nebo jen diagnostika a doprava (provize 0); ty jsou ve filtru „Vyloučené opravami“." />
       </div>
 
       <MesicniCastka p={p} serviceId={serviceId} dnes={dnes} proved={proved} />
@@ -215,7 +216,7 @@ function RadekPolozky({ x, pracuji, oznaceni, onRozhodni, onPlne, onVyradit, onS
   const [rozbal, setRozbal] = useState(x.ke_kontrole);
   const nevyuct = x.vyuctovani_id === null;
   const stav: { ton: "ok" | "pozor" | "klid" | "problem"; text: string } = x.ke_kontrole && nevyuct ? { ton: "pozor", text: "Ke kontrole" }
-    : x.vyrazeno ? { ton: "klid", text: "Vyřazeno" }
+    : x.vyrazeno ? { ton: "klid", text: x.poznamka === POZNAMKA_BEZ_OPRAVY ? "Bez opravy" : "Vyřazeno" }
     : !nevyuct ? { ton: "ok", text: `Vyúčtováno${oznaceni ? ` ${oznaceni}` : ""}` }
     : { ton: "klid", text: "K vyúčtování" };
   return (
@@ -228,7 +229,7 @@ function RadekPolozky({ x, pracuji, oznaceni, onRozhodni, onPlne, onVyradit, onS
       {nevyuct && (
         <div className="pv-radek-akce">
           {(x.ke_kontrole || (x.nejasne_opravy?.length ?? 0) > 0) && <button type="button" className="ow-btn" data-maly onClick={() => setRozbal((r) => !r)} aria-expanded={rozbal}>{x.ke_kontrole ? "Rozhodnout" : "Změnit rozhodnutí"}</button>}
-          {jeVyloucena(x) && !x.nejasne_opravy?.length && <button type="button" className="ow-btn" data-maly data-tichy disabled={pracuji} onClick={onPlne} title={x.pocitat_vse ? "Vrátit se k základu bez vyloučených oprav" : "Započítat plnou cenu včetně vyloučených oprav"}>{x.pocitat_vse ? "Bez vyloučených oprav" : `Počítat plně${x.zaklad_plny ? ` (${kc(Number(x.zaklad_plny))})` : ""}`}</button>}
+          {jeVyloucena(x) && !x.nejasne_opravy?.length && <button type="button" className="ow-btn" data-maly data-tichy disabled={pracuji} onClick={onPlne} title={x.pocitat_vse ? "Vrátit se k automatickému základu (bez vyloučených oprav / bez zakázky bez opravy)" : x.poznamka === POZNAMKA_BEZ_OPRAVY ? "Zakázka bez opravy (jen diagnostika / doprava) – započítat přesto plnou cenu" : "Započítat plnou cenu včetně vyloučených oprav"}>{x.pocitat_vse ? "Bez vyloučených oprav" : `Počítat plně${x.zaklad_plny ? ` (${kc(Number(x.zaklad_plny))})` : ""}`}</button>}
           {druh !== "zakazka" ? <button type="button" className="ow-btn" data-maly data-tichy disabled={pracuji} onClick={onSmazat}>Smazat</button>
             : <button type="button" className="ow-btn" data-maly data-tichy disabled={pracuji} onClick={onVyradit}>{x.vyrazeno ? "Vrátit do výpočtu" : "Vyřadit"}</button>}
           {pracuji && <span className="ow-dim">Ukládám…</span>}
