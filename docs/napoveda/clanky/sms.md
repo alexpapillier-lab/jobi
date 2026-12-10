@@ -5,8 +5,8 @@ nazev: SMS zákazníkům
 shrnuti: Zapnutí SMS, balíček a limit, proč bez diakritiky a kde jsou odpovědi zákazníků.
 obrazovky: [sms, settings:service_sms]
 pruvodci: [sms]
-klicova_slova: [esemeska, zpráva, diakritika, limit, balíček, odpověď, doručenka, doručeno, nedoručeno, rychlá odpověď, šablona]
-overeno: 2026-12-09
+klicova_slova: [esemeska, zpráva, diakritika, limit, balíček, odpověď, doručenka, doručeno, nedoručeno, rychlá odpověď, šablona, sms chaty, archiv, nepřečtené, hledání]
+overeno: 2026-12-10
 ---
 
 {{dostupnost:sms}} Zapínají se v **{{nastaveni:service_sms}}**.
@@ -30,3 +30,5 @@ SMS jdou jen na česká (+420) a slovenská (+421) čísla. Na číslo z jiné z
 **Rychlé odpovědi.** Tlačítko s bleskem vedle pole zprávy (v SMS chatech i v detailu zakázky) nabídne hotové texty. Jobi do nich doplní číslo zakázky, zařízení, cenu, stav, název a adresu servisu a text jen vloží do pole – nic se neodešle samo. Texty připravíte v **{{nastaveni:communication_automations}}**, postup je v návodu [Stavy zakázek a automatizace](/napoveda/stavy-a-automatizace).
 
 Odpovědi zákazníků chodí do **SMS chatů** v levém menu, takže konverzace zůstane u zakázky a ne v soukromém telefonu některého z techniků.
+
+**SMS chaty.** V seznamu je u každé konverzace čas a začátek poslední zprávy (u vaší zprávy s „Vy:“), číslo zakázky a nahoře ty s nejnovější zprávou. Nepřečtené odpovědi jsou tučně s červeným počtem a najdete je i v záložce **Nepřečtené**. Když se poslední odeslaná zpráva nedoručila, svítí u konverzace **⚠ Nedoručeno**. Hledat můžete podle jména, telefonu (i bez předvolby), čísla zakázky, zařízení nebo textu poslední zprávy. V otevřeném chatu je nahoře karta zakázky se zařízením a stavem a tlačítko **Otevřít zakázku**, u zákazníka s kartou tlačítko **Karta zákazníka** a pod nimi souhlasy zákazníka se SMS. Zprávy jsou rozdělené po dnech a čára **Nové zprávy** ukáže, odkud jste ještě nečetli. Vyřízený chat schováte tlačítkem **Archivovat** v hlavičce chatu. Zprávy zůstanou u zakázky a v záložce **Archiv** chat najdete a tlačítkem **Vrátit z archivu** vrátíte.
