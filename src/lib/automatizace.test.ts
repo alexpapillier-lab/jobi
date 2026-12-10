@@ -25,6 +25,8 @@ import {
   substituteTemplate,
   describeRule,
   formatHours,
+  duvodMimoPredani,
+  predaniPlatiProAkci,
   type Action,
   type AutomationRule,
   type Conditions,
@@ -50,6 +52,8 @@ type Zakazka = {
   customer_phone: string | null;
   customer_email: string | null;
   performed_repairs: Array<{ name: string; price: number }>;
+  /** Způsob předání servisu (tickets.handoff_method), volný text. */
+  handoff_method?: string | null;
   /** Od kdy je zakázka ve svém stavu – u status_age se z toho počítají hodiny. */
   status_od: number;
 };
@@ -193,6 +197,13 @@ async function vyhodnotPravidlo(s: Svet, r: AutomationRule, z: Zakazka, navic: N
     if (c.require_email && !z.customer_email?.includes("@")) {
       zapisBeh(s, r, z.id, ["skipped", "Zákazník nemá e-mail"], prefix);
       return;
+    }
+    if (predaniPlatiProAkci(r.action.type)) {
+      const mimo = duvodMimoPredani(c.handoff_kind, z.handoff_method);
+      if (mimo) {
+        zapisBeh(s, r, z.id, ["skipped", mimo], prefix);
+        return;
+      }
     }
 
     const vars: Record<string, string> = {
@@ -559,6 +570,71 @@ describe("automatizace: podmínky", () => {
   });
 });
 
+describe("automatizace: podmínka „Jen podle způsobu předání“", () => {
+  const pripraveno = (akce: Action) =>
+    pravidlo("r", NAS, { type: "status_change", status_key: "received" }, akce, { handoff_kind: ["osobne"] });
+
+  it("zakázka přijatá poštou nedostane SMS „připraveno k vyzvednutí“ a v logu je proč", async () => {
+    s.zakazky[0].handoff_method = "Poštou – DPD";
+    s.pravidla.push(pripraveno({ type: "sms", template: "Zakázka {{code}} je připravena k vyzvednutí." }));
+    await spustOkamzite(s, { service_id: NAS, ticket_id: "z1", event: "status_change", clenstvi: [NAS] });
+    expect(s.odeslane).toHaveLength(0);
+    expect(s.behy[0].result).toBe("skipped");
+    expect(s.behy[0].detail).toContain("„Poštou – DPD“");
+    expect(s.behy[0].detail).toContain("jen pro: osobně");
+  });
+
+  it("kurýr se přeskočí stejně jako pošta, i u e-mailu", async () => {
+    s.zakazky[0].handoff_method = "Svoz kurýrem";
+    s.pravidla.push(pripraveno({ type: "email", subject: "Hotovo", body: "Je to připravené." }));
+    await spustOkamzite(s, { service_id: NAS, ticket_id: "z1", event: "status_change", clenstvi: [NAS] });
+    expect(s.odeslane).toHaveLength(0);
+    expect(s.behy[0].detail).toMatch(/kurýrem/);
+  });
+
+  it("osobní zakázka SMS dostane", async () => {
+    s.zakazky[0].handoff_method = "Osobně na pobočce";
+    s.pravidla.push(pripraveno({ type: "sms", template: "Hotovo" }));
+    await spustOkamzite(s, { service_id: NAS, ticket_id: "z1", event: "status_change", clenstvi: [NAS] });
+    expect(s.odeslane).toHaveLength(1);
+  });
+
+  it("zakázka bez vyplněného způsobu předání se bere jako osobní – na nikoho se nezapomene", async () => {
+    s.zakazky[0].handoff_method = null;
+    s.pravidla.push(pripraveno({ type: "sms", template: "Hotovo" }));
+    await spustOkamzite(s, { service_id: NAS, ticket_id: "z1", event: "status_change", clenstvi: [NAS] });
+    expect(s.odeslane).toHaveLength(1);
+  });
+
+  it("platí i pro plánované spouštěče (ve stavu déle než)", async () => {
+    s.zakazky[0].handoff_method = "Pomocí poštovní zásilky";
+    s.zakazky[0].status_od = s.ted - 5 * HODINA;
+    s.pravidla.push(pravidlo("r", NAS, { type: "status_age", status_key: "received", after_hours: 1 }, { type: "sms", template: "X" }, { handoff_kind: ["osobne"] }));
+    await spustPlanovane(s, "x", "x");
+    expect(s.odeslane).toHaveLength(0);
+    expect(s.behy[0].result).toBe("skipped");
+  });
+
+  it("netýká se akcí, které zákazníkovi nepíšou", async () => {
+    s.zakazky[0].handoff_method = "Poštou";
+    s.pravidla.push(pripraveno({ type: "notify", message: "Zkontrolovat balení" }));
+    await spustOkamzite(s, { service_id: NAS, ticket_id: "z1", event: "status_change", clenstvi: [NAS] });
+    expect(s.poznamky).toHaveLength(1);
+  });
+
+  it("bez podmínky se posílá všem jako dřív", async () => {
+    s.zakazky[0].handoff_method = "Poštou";
+    s.pravidla.push(pravidlo("r", NAS, { type: "status_change", status_key: "received" }, { type: "sms", template: "Hotovo" }));
+    await spustOkamzite(s, { service_id: NAS, ticket_id: "z1", event: "status_change", clenstvi: [NAS] });
+    expect(s.odeslane).toHaveLength(1);
+  });
+
+  it("popis pravidla podmínku zmíní", () => {
+    const r = pripraveno({ type: "sms", template: "Hotovo" });
+    expect(describeRule(r, (k) => k)).toMatch(/\(jen osobně\)$/);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // 5. Plánovaný běh
 // ---------------------------------------------------------------------------
@@ -752,6 +828,15 @@ describe("pojistky ve zdrojácích automatizací", () => {
   it("do automation_runs se zapisuje servis pravidla, ne zakázky", () => {
     const zdroj = beh();
     expect(zdroj).toMatch(/automation_runs"\)\.insert\(\{[\s\S]{0,200}service_id: rule\.service_id/);
+  });
+
+  it("podmínka způsobu předání se v edge funkci vyhodnocuje a handoff_method se načítá", () => {
+    const zdroj = beh();
+    expect(zdroj).toMatch(/const TICKET_COLUMNS =[\s\S]{0,400}handoff_method/);
+    const telo = zdroj.slice(zdroj.indexOf("async function evaluateRule"), zdroj.indexOf("async function runStatusChange"));
+    expect(telo).toMatch(/predaniPlatiProAkci\(rule\.action\.type\)[\s\S]{0,160}duvodMimoPredani\(c\.handoff_kind, ticket\.handoff_method\)[\s\S]{0,80}log\("skipped"/);
+    // Kontrola musí být před akcí, jinak by se SMS poslala a teprve potom přeskočilo.
+    expect(telo.indexOf("duvodMimoPredani")).toBeLessThan(telo.indexOf("switch (a.type)"));
   });
 
   it("odesílání SMS se ptá na nárok na modul, ne jen na telefon", () => {

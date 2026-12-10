@@ -51,6 +51,7 @@ import { emailProSouhlas, jeCasPripominky, nastaveniPripominek, patickaOdhlaseni
 import { zamceniServisu, mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 import { zapisChybu } from "../_shared/chyby.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
+import { duvodMimoPredani, predaniPlatiProAkci, type DruhPredani } from "../_shared/zpusobPredani.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -111,6 +112,8 @@ type Conditions = {
   customer_once?: boolean;
   /** Žádost o recenzi jen u osobních zakázek, ne u zakázek z webové objednávky. */
   review_only_walk_in?: boolean;
+  /** Jen zakázky s tímto druhem předání (SMS a e-mail); nevyplněné předání = osobně. */
+  handoff_kind?: DruhPredani[];
 };
 
 type Rule = {
@@ -148,12 +151,14 @@ type TicketRow = {
   discount_value: number | string | null;
   portal_token: string | null;
   customer_id?: string | null;
+  /** Způsob předání servisu – volný text („Osobně“, „Poštou – DPD“, …). */
+  handoff_method?: string | null;
 };
 
 const TICKET_COLUMNS =
   "id, service_id, code, status, notes, created_at, updated_at, deleted_at, expected_completion_at, " +
   "customer_name, customer_phone, customer_email, device_label, device_brand, device_model, " +
-  "performed_repairs, discount_type, discount_value, portal_token, branch_id, customer_id";
+  "performed_repairs, discount_type, discount_value, portal_token, branch_id, customer_id, handoff_method";
 
 type StatusInfo = { key: string; label: string; is_final: boolean };
 
@@ -983,6 +988,12 @@ async function evaluateRule(
     }
     if (c.require_email && !strOrNull(ticket.customer_email)?.includes("@")) {
       return await log("skipped", "Zákazník nemá e-mail");
+    }
+    // „Jen podle způsobu předání“: zakázka poštou nedostane SMS „připraveno
+    // k vyzvednutí“. Nevyplněné předání se bere jako osobní.
+    if (predaniPlatiProAkci(rule.action.type)) {
+      const mimoPredani = duvodMimoPredani(c.handoff_kind, ticket.handoff_method);
+      if (mimoPredani) return await log("skipped", mimoPredani);
     }
 
     const a = rule.action;

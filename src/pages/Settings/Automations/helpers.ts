@@ -7,12 +7,15 @@
 import { supabase } from "../../../lib/supabaseClient";
 import {
   TEMPLATE_VARIABLES,
+  normalizujDruhyPredani,
+  predaniPlatiProAkci,
   type Action,
   type ActionType,
   type AutomationEvent,
   type AutomationRule,
   type AutomationRun,
   type Conditions,
+  type DruhPredani,
   type Trigger,
   type TriggerType,
 } from "../../../lib/automations";
@@ -48,6 +51,9 @@ export type RuleDraft = {
   oncePerTicket: boolean;
   requirePhone: boolean;
   requireEmail: boolean;
+  /** Podmínka „Jen podle způsobu předání“ zapnutá (jen SMS a e-mail). */
+  handoffFilter: boolean;
+  handoffKinds: DruhPredani[];
 };
 
 export const SMS_SINGLE_LIMIT = 160;
@@ -111,6 +117,8 @@ export function emptyDraft(firstStatusKey: string): RuleDraft {
     oncePerTicket: true,
     requirePhone: true,
     requireEmail: true,
+    handoffFilter: false,
+    handoffKinds: ["osobne"],
   };
 }
 
@@ -142,6 +150,8 @@ export function ruleToDraft(rule: AutomationRule, firstStatusKey: string): RuleD
   d.oncePerTicket = c.once_per_ticket !== false;
   d.requirePhone = c.require_phone !== false;
   d.requireEmail = c.require_email !== false;
+  const druhy = normalizujDruhyPredani(c.handoff_kind);
+  if (druhy.length) { d.handoffFilter = true; d.handoffKinds = druhy; }
   return d;
 }
 
@@ -196,6 +206,10 @@ export function draftConditions(d: RuleDraft): Conditions {
   };
   if (d.actionType === "sms") c.require_phone = d.requirePhone;
   if (d.actionType === "email") c.require_email = d.requireEmail;
+  if (predaniPlatiProAkci(d.actionType) && d.handoffFilter) {
+    const druhy = normalizujDruhyPredani(d.handoffKinds);
+    if (druhy.length) c.handoff_kind = druhy;
+  }
   return c;
 }
 
@@ -210,6 +224,9 @@ export function validateDraft(d: RuleDraft): string[] {
     if (d.repeatValue.trim() && draftToHours(d.repeatValue, d.repeatUnit) == null) errors.push("Interval opakování musí být větší než 0.");
   }
   if (d.triggerType === "manual" && d.actionType !== "sms") errors.push("Rychlá odpověď může být jen SMS.");
+  if (d.triggerType !== "manual" && predaniPlatiProAkci(d.actionType) && d.handoffFilter && normalizujDruhyPredani(d.handoffKinds).length === 0) {
+    errors.push("Vyberte aspoň jeden způsob předání, nebo podmínku vypněte.");
+  }
   switch (d.actionType) {
     case "sms": if (!d.smsTemplate.trim()) errors.push("Vyplňte text SMS."); break;
     case "email":

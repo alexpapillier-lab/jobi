@@ -10,6 +10,8 @@ import { supabase, getSupabaseClient } from "./supabaseClient";
 import { supabaseFetch } from "./supabaseClient";
 
 import { textChyby } from "../utils/errorNormalizer";
+import { DRUH_PREDANI_LABELS, normalizujDruhyPredani, predaniPlatiProAkci, type DruhPredani } from "../../supabase/functions/_shared/zpusobPredani";
+export { DRUHY_PREDANI, DRUH_PREDANI_LABELS, druhPredani, duvodMimoPredani, normalizujDruhyPredani, predaniPlatiProAkci, type DruhPredani } from "../../supabase/functions/_shared/zpusobPredani";
 export type TriggerType = "status_change" | "status_age" | "event" | "ticket_created" | "ticket_issued" | "manual";
 /**
  * Akce obecného editoru pravidel. Žádost o recenzi (`review_request`) sem
@@ -80,6 +82,12 @@ export type Conditions = {
   customer_once?: boolean;
   /** Žádost o recenzi jen u osobních zakázek, ne u zakázek z webové objednávky. */
   review_only_walk_in?: boolean;
+  /**
+   * Jen zakázky s tímto druhem předání (tickets.handoff_method převedený
+   * přes `druhPredani`). Platí pro akce SMS a e-mail; prázdné / chybí =
+   * bez omezení. Nevyplněný způsob předání se bere jako osobní.
+   */
+  handoff_kind?: DruhPredani[];
 };
 
 export type AutomationRule = {
@@ -209,7 +217,9 @@ export function describeRule(rule: AutomationRule | ReviewRule, statusLabel: (ke
     case "add_fee": then = `${ACTION_LABELS.add_fee} „${a.name}“ ${a.amount} Kč${a.per_day ? " za den" : ""}`; break;
     default: then = ACTION_LABELS.notify;
   }
-  return `${when} → ${then}`;
+  const druhy = predaniPlatiProAkci(a.type) ? normalizujDruhyPredani(rule.conditions?.handoff_kind) : [];
+  const jen = druhy.length ? ` (jen ${druhy.map((d) => DRUH_PREDANI_LABELS[d].toLowerCase()).join(", ")})` : "";
+  return `${when} → ${then}${jen}`;
 }
 
 export function formatHours(h: number): string {

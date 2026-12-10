@@ -7,11 +7,15 @@ import { useIsNarrow } from "../../../hooks/useIsNarrow";
 import type { StatusMeta } from "../../../state/StatusesStore";
 import {
   ACTION_LABELS,
+  DRUHY_PREDANI,
+  DRUH_PREDANI_LABELS,
   EVENT_LABELS,
   SPECIAL_TRIGGERS,
   TEMPLATE_VARIABLES,
   TRIGGER_LABELS,
   describeRule,
+  druhPredani,
+  predaniPlatiProAkci,
   substituteTemplate,
   type ActionType,
   type AutomationEvent,
@@ -19,6 +23,8 @@ import {
   type TriggerType,
 } from "../../../lib/automations";
 import { zkratit } from "../../../lib/rychleOdpovedi";
+import { getHandoffOptions } from "../../../lib/handoffOptions";
+import { nactiServiceConfig } from "../../../lib/serviceSettingsSync";
 import { rozborSms, hlaskaPrilisDlouha, useNazevServisuProSms, DOVETEK_STOP } from "../../../lib/smsNahled";
 import {
   SAMPLE_VARS,
@@ -57,6 +63,25 @@ function Field({ label, children, hint }: { label: ReactNode; children: ReactNod
       {hint ? <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)" }}>{hint}</div> : null}
     </div>
   );
+}
+
+/**
+ * Způsoby převzetí z Nastavení servisu (Zakázky → Způsoby předání).
+ * Jen pro zobrazení, ke kterému druhu který způsob patří – pravidlo ukládá druh.
+ */
+function useZpusobyPrevzeti(serviceId: string | undefined): string[] {
+  const [zpusoby, setZpusoby] = useState<string[]>(() => getHandoffOptions().receiveMethods);
+  useEffect(() => {
+    if (!serviceId) return;
+    let zruseno = false;
+    void nactiServiceConfig(serviceId).then((r) => {
+      if (zruseno || r.stav !== "ok") return;
+      const prijem = (r.config as { handoffOptions?: { receiveMethods?: unknown } }).handoffOptions?.receiveMethods;
+      if (Array.isArray(prijem)) setZpusoby(prijem.filter((v): v is string => typeof v === "string"));
+    });
+    return () => { zruseno = true; };
+  }, [serviceId]);
+  return zpusoby;
 }
 
 function StatusSelect({ value, onChange, statuses }: { value: string; onChange: (v: string) => void; statuses: StatusMeta[] }) {
@@ -204,6 +229,7 @@ export function RuleEditor({
   const nazevServisu = useNazevServisuProSms(serviceId);
   const [potvrditZavreni, setPotvrditZavreni] = useState(false);
   const narrow = useIsNarrow();
+  const zpusobyPrevzeti = useZpusobyPrevzeti(serviceId);
   const statusLabel = (key: string) => statuses.find((s) => s.key === key)?.label ?? key;
 
   useEffect(() => setDraft(initial), [initial]);
@@ -412,6 +438,40 @@ export function RuleEditor({
                 <input type="checkbox" checked={draft.requireEmail} onChange={(e) => set("requireEmail", e.target.checked)} style={{ width: 18, height: 18, accentColor: "var(--accent)" }} />
                 Přeskočit, když zákazník nemá e-mail
               </label>
+            )}
+            {predaniPlatiProAkci(draft.actionType) && (
+              <>
+                <label style={checkboxLabelStyle}>
+                  <input type="checkbox" checked={draft.handoffFilter} onChange={(e) => set("handoffFilter", e.target.checked)} style={{ width: 18, height: 18, accentColor: "var(--accent)" }} />
+                  Jen podle způsobu předání
+                </label>
+                {draft.handoffFilter && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-1)", paddingLeft: 26 }}>
+                    {DRUHY_PREDANI.map((druh) => {
+                      const zpusoby = zpusobyPrevzeti.filter((z) => druhPredani(z) === druh);
+                      return (
+                        <label key={druh} style={{ ...checkboxLabelStyle, alignItems: "flex-start" }}>
+                          <input
+                            type="checkbox"
+                            checked={draft.handoffKinds.includes(druh)}
+                            onChange={(e) => set("handoffKinds", e.target.checked ? [...draft.handoffKinds, druh] : draft.handoffKinds.filter((k) => k !== druh))}
+                            style={{ width: 18, height: 18, accentColor: "var(--accent)", marginTop: 2 }}
+                          />
+                          <span>
+                            {DRUH_PREDANI_LABELS[druh]}
+                            {zpusoby.length > 0 && (
+                              <span style={{ color: "var(--muted)", fontSize: "var(--text-sm)" }}> – {zpusoby.map((z) => `„${z}“`).join(", ")}</span>
+                            )}
+                          </span>
+                        </label>
+                      );
+                    })}
+                    <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)" }}>
+                      Pravidlo se spustí jen u zakázek, které servis převzal vybraným způsobem. Zakázka bez vyplněného způsobu předání (nebo s vlastním textem, který jobi nepozná) se bere jako osobní, aby se na nikoho nezapomnělo.
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </section>
 
