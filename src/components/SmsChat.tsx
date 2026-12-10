@@ -1,5 +1,5 @@
 import { rozborSms, hlaskaPrilisDlouha, useNazevServisuProSms } from "../lib/smsNahled";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { supabase, supabaseUrl, supabaseFetch } from "../lib/supabaseClient";
 import { getTypedSupabaseClient } from "../lib/typedSupabase";
 import { showToast } from "./Toast";
@@ -81,6 +81,12 @@ type SmsChatProps = {
   onInboundMarkedRead?: () => void;
   /** First outbound message created a new conversation (no conversationId prop). */
   onConversationCreated?: (conversationId: string) => void;
+  /** Text v prázdném poli (výchozí „Napište zprávu…“). */
+  placeholder?: string;
+  /** Popisek tlačítka odeslání pro čtečky (výchozí „Odeslat“). */
+  popisekOdeslani?: string;
+  /** Upozornění nad polem pro psaní – v chatu týmu „Placená SMS zákazníkovi“. */
+  upozorneniNadPsanim?: ReactNode;
 };
 
 export function SmsChat({
@@ -91,6 +97,9 @@ export function SmsChat({
   customerName: _customerName,
   onInboundMarkedRead,
   onConversationCreated,
+  placeholder = "Napište zprávu…",
+  popisekOdeslani = "Odeslat",
+  upozorneniNadPsanim,
 }: SmsChatProps) {
   const onInboundMarkedReadRef = useRef(onInboundMarkedRead);
   onInboundMarkedReadRef.current = onInboundMarkedRead;
@@ -560,6 +569,7 @@ export function SmsChat({
       </div>
 
       <div style={{ padding: "8px 12px 12px", borderTop: "1px solid var(--border)", background: "var(--panel)" }}>
+        {upozorneniNadPsanim}
         <div style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
           <SmsRychleOdpovedi
             serviceId={serviceId}
@@ -585,7 +595,7 @@ export function SmsChat({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Napište zprávu…"
+            placeholder={placeholder}
             rows={1}
             style={{
               flex: 1,
@@ -621,7 +631,7 @@ export function SmsChat({
               alignItems: "center",
               justifyContent: "center",
             }}
-            aria-label="Odeslat"
+            aria-label={popisekOdeslani}
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff">
               <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />

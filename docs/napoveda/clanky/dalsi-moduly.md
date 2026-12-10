@@ -5,7 +5,7 @@ nazev: Reklamace, pokladna, zásilky a týmový chat
 shrnuti: Reklamace, pokladna s denní uzávěrkou, zásilky mezi pobočkami s DPD a týmový chat.
 obrazovky: [orders, pokladna, zasilky, settings:service_pokladna, settings:orders_zasilky]
 pruvodci: [nova-reklamace, zasilky, nastaveni-chat]
-klicova_slova: [reklamace, záruka, pokladna, hotovost, uzávěrka, zásilka, dpd, chat, zmínka, upozornění]
+klicova_slova: [reklamace, záruka, pokladna, hotovost, uzávěrka, zásilka, dpd, chat, zmínka, upozornění, sms v chatu, zákazníci sms]
 overeno: 2026-12-10
 ---
 
@@ -21,5 +21,7 @@ overeno: 2026-12-10
 **Týmový chat** slouží k domluvě uvnitř servisu. Otevírá se bublinou vpravo dole. V seznamu konverzací je kanál celého servisu, kanály poboček a soukromé zprávy s kolegy; u každé konverzace vidíte poslední zprávu a počet nepřečtených (modré číslo se zavináčem znamená, že vás někdo zmínil). Na počítači jde panel tlačítkem ⤢ rozšířit, aby byl seznam konverzací vedle zpráv; na telefonu se nejdřív ukáže seznam a klepnutím otevřete konverzaci.
 
 Ve zprávě napište **#** a číslo zakázky nebo jméno zákazníka, případně **@** a jméno kolegy. Zmínka zakázky nebo zákazníka po kliknutí otevře jeho detail. Zprávy, které vás zmiňují, jsou zvýrazněné a nad nepřečtenými zprávami je čára **Nové zprávy**. Vlastní zprávu upravíte tužkou u zprávy nebo šipkou nahoru v prázdném poli. Přílohy (fotky, PDF) uvidí jen ti, kdo vidí samotnou zprávu.
+
+**SMS zákazníkům v chatu.** Když má servis zapnuté SMS, je nad seznamem konverzací přepínač **Tým / Zákazníci – SMS**. SMS se zákazníky se tak nemíchají s týmovými kanály. V části Zákazníci – SMS jsou nahoře konverzace s novou odpovědí zákazníka, pod nimi ostatní. U každé vidíte jméno zákazníka, číslo zakázky a zařízení a počet nepřečtených, stejný jako u SMS chatů v menu. Tlačítko **Otevřít zakázku** přepne na detail zakázky. Odpověď píšete stejně jako v SMS chatech, včetně rychlých odpovědí. Nad polem je ale vždy upozornění **Placená SMS zákazníkovi**, protože každá zpráva se započítá do SMS v tarifu a odejde zákazníkovi se jménem servisu. Vidíte jen konverzace k zakázkám, které smíte vidět; člen omezený na pobočky má jen zakázky svých poboček.
 
 Na co vás chat upozorní, si každý nastaví ikonou zvonku v panelu: **všechny zprávy**, **zmínky a soukromé zprávy**, nebo **nic** (jen číslo na bublině). Tamtéž vypnete zvuk nebo ztlumíte právě otevřený kanál. Nastavení platí pro dané zařízení.
