@@ -102,11 +102,16 @@ export type PobockaRow = {
   iban: string | null;
 } | null;
 
-/** Firma zakázky (Nastavení → Firmy): v portálu název a účet pro QR platbu. */
+/** Firma zakázky (Nastavení → Firmy): v portálu název, IČO, sídlo a účet pro QR platbu. */
 export type FirmaRow = {
   nazev: string;
   bank_account: string | null;
   iban: string | null;
+  ico?: string | null;
+  dic?: string | null;
+  adresa_ulice?: string | null;
+  adresa_mesto?: string | null;
+  adresa_psc?: string | null;
 } | null;
 
 export type Repair = { name: string; price: number };
@@ -217,10 +222,12 @@ export type Zdroje = {
   pobocka: PobockaRow;
   /** Firma zakázky; bez ní hlavní firma / pobočka jako dřív. */
   firma?: FirmaRow;
+  /** Servis má další firmy (víc IČO) – portál pak ukazuje IČO a sídlo, kdo zakázku přijímá. */
+  viceFirem?: boolean;
 };
 
 /** Zdroje, ze kterých se skládá název a kontakt servisu (bez dat zakázky). */
-export type ZdrojeServisu = Pick<Zdroje, "config" | "nazevServisu" | "pobocka" | "firma">;
+export type ZdrojeServisu = Pick<Zdroje, "config" | "nazevServisu" | "pobocka" | "firma" | "viceFirem">;
 
 /**
  * Název, kontakt a účet servisu tak, jak je vidí zákazník: firma zakázky
@@ -238,8 +245,24 @@ export function udajeServisu(z: ZdrojeServisu) {
   const serviceName = (firma && strOrNull(firma.nazev)) ?? (branch && strOrNull(branch.company_name)) ?? strOrNull(cd.name) ?? strOrNull(z.nazevServisu) ?? "";
   const branchHasBank = !!(branch && (strOrNull(branch.bank_account) || strOrNull(branch.iban)));
 
+  // Kdo zakázku přijímá (podpis převzetí, patička): IČO a sídlo firmy zakázky
+  // (víc IČO v servisu, migrace 20270115100000), jinak hlavní firmy z Údajů
+  // firmy – stejně jako na zakázkovém listu. IČO pobočky se ven nepouští.
+  // Sídlo firmy bez vlastní adresy = adresa provozovny (companyDataForFirma).
+  const adresa = (ulice: unknown, mesto: unknown, psc: unknown) =>
+    [strOrNull(ulice), [strOrNull(psc), strOrNull(mesto)].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null;
+  const adresaProvozovny = branchHasAddress
+    ? adresa(branch!.address_street, branch!.address_city, branch!.address_zip)
+    : adresa(cd.addressStreet, cd.addressCity, cd.addressZip);
+  // Servis s jednou firmou: beze změny (IČO a sídlo v portálu nebyly).
+  const ukazatSubjekt = !!firma || z.viceFirem === true;
+  const ico = !ukazatSubjekt ? null : firma ? strOrNull(firma.ico) : strOrNull(cd.ico);
+  const sidlo = !ukazatSubjekt ? null : firma ? (adresa(firma.adresa_ulice, firma.adresa_mesto, firma.adresa_psc) ?? adresaProvozovny) : adresa(cd.addressStreet, cd.addressCity, cd.addressZip) ?? adresaProvozovny;
+
   return {
     name: serviceName,
+    ico,
+    sidlo,
     // Název pobočky jen u vedlejších poboček – u výchozí („Hlavní pobočka“) by za názvem servisu jen překážel.
     branch: branch && !branch.is_default ? strOrNull(branch.name) : null,
     openingHours: branch ? strOrNull(branch.opening_hours) : null,

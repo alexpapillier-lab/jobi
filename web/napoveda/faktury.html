@@ -102,7 +102,8 @@
           <li><a href="#zalohova-faktura-a-dobropis"><span class="n">08</span><span>Zálohová faktura a dobropis</span></a></li>
           <li><a href="#variabilni-symbol"><span class="n">09</span><span>Variabilní symbol</span></a></li>
           <li><a href="#idoklad-a-fakturoid"><span class="n">10</span><span>iDoklad a Fakturoid</span></a></li>
-          <li><a href="#faktury-vasim-zakaznikum-a-faktury-za-jobi"><span class="n">11</span><span>Faktury vašim zákazníkům a faktury za jobi</span></a></li>
+          <li><a href="#vic-firem-v-jednom-servisu"><span class="n">11</span><span>Víc firem v jednom servisu</span></a></li>
+          <li><a href="#faktury-vasim-zakaznikum-a-faktury-za-jobi"><span class="n">12</span><span>Faktury vašim zákazníkům a faktury za jobi</span></a></li>
         </ol>
       </nav>
     </div>
@@ -134,6 +135,20 @@
 <p><b>Variabilní symbol</b> se odvodí z&nbsp;čísla dokladu a&nbsp;vpředu má číslici druhu: 1 pro fakturu, 2 pro zálohovou, 3 pro dobropis. Faktura FV2026-0001 tak má symbol 120260001. Bez toho by faktura a&nbsp;zálohová faktura se stejným pořadovým číslem měly symbol shodný a&nbsp;banka by platby nerozeznala. Symbol si můžete u&nbsp;konkrétního dokladu přepsat.</p>
 <h2 id="idoklad-a-fakturoid">iDoklad a&nbsp;Fakturoid</h2>
 <p>Fakturu jde odeslat do <b>iDokladu</b> nebo <b>Fakturoidu</b>, každou zvlášť; zálohové faktury a&nbsp;dobropisy se neodesílají. Účetní integrace je v&nbsp;ceně tarifů Business a&nbsp;Enterprise, ke Starteru se dokupuje jako doplněk. Napojení je ve stejné sekci; potřebujete z&nbsp;účetní aplikace API klíč. Kde ho najdete a&nbsp;ve kterém jejich tarifu je dostupný, popisuje nápověda iDokladu a&nbsp;Fakturoidu.</p>
+<h2 id="vic-firem-v-jednom-servisu">Víc firem v&nbsp;jednom servisu</h2>
+<p>Když servis fakturuje pod víc IČO, přidáte další firmy v&nbsp;<b>Nastavení → Firma → Firmy (více IČO)</b>. Hlavní firma jsou dál údaje firmy z&nbsp;nastavení. U&nbsp;každé další firmy vyplníte i&nbsp;<b>Zápis v&nbsp;rejstříku</b> (u&nbsp;s.r.o. je na faktuře povinný, třeba „zapsaná v&nbsp;obchodním rejstříku vedeném Krajským soudem v&nbsp;…, oddíl C, vložka …“) a&nbsp;zaškrtnete, jestli je <b>Plátce DPH</b>. Doklady firmy, která plátcem není, vyjdou bez DIČ a&nbsp;bez rekapitulace DPH, s&nbsp;textem „Nejsme plátci DPH“. Firma zakázky se tiskne na zakázkový list, předávací protokol i&nbsp;fakturu a&nbsp;zákazník ji vidí v&nbsp;portálu u&nbsp;podpisu zakázky. V&nbsp;detailu zakázky ji můžete změnit ručně.</p>
+<h3 id="automaticke-prirazeni-firmy">Automatické přiřazení firmy</h3>
+<p>Aby nikdo nemusel u&nbsp;každé zakázky přemýšlet, pod koho patří, nastavte v&nbsp;<b>Nastavení → Firma → Firmy (více IČO)</b> pravidla. Klikněte na <b>Nastavit pravidla</b>, zapněte <b>Přiřazovat automaticky</b> a&nbsp;zvolte datum <b>Platí od</b> – starší zakázky zůstanou, jak jsou. Každé pravidlo má podmínky a&nbsp;firmu:</p>
+<ul>
+<li><b>Pobočka</b> – jen zakázky vybraných poboček.</li>
+<li><b>Zákazník</b> – konkrétní zákazníci, nebo <b>Jen B2B zákazník</b>. Za B2B se bere zákazník se zapnutým přepínačem B2B na kartě zákazníka, nebo s&nbsp;„B2B“ ve jménu.</li>
+<li><b>Zařízení</b> – Apple (iPhone, iPad, Mac…) nebo Dyson rozdělený na zařízení do zásuvky (fén, Airwrap, žehlička, čistička) a&nbsp;bezdrátové vysavače. Jobi pozná zařízení podle značky, modelu i&nbsp;názvu zakázky.</li>
+<li><b>Předání</b> – osobně, poštou / zásilkou, nebo kurýrem.</li>
+</ul>
+<p>Cílem pravidla může být i&nbsp;hlavní firma.</p>
+<p>Podmínky jednoho pravidla musí platit všechny zároveň. Pravidla se procházejí shora dolů a&nbsp;platí <b>první, které sedí</b> – pořadí změníte šipkami. Když nesedí žádné, dostane zakázka firmu z&nbsp;řádku <b>Když žádné pravidlo nesedí</b>. Tlačítko <b>Odhad za 12 měsíců</b> ukáže, kolik zakázek a&nbsp;tržeb by na každé pravidlo připadlo. U&nbsp;řádku výchozí firmy jobi ukáže, kolik zakázek do ní od začátku platnosti pravidel skončilo a&nbsp;kolik z&nbsp;nich mělo zařízení zadané jen jako „Ostatní“ nebo „Jiné“ – u&nbsp;takových zakázek stojí za to zařízení doplnit.</p>
+<p>Firma se určí při založení zakázky – ručně, z&nbsp;webové objednávky, z&nbsp;rezervace i&nbsp;z importu – a&nbsp;přepočítá se, když změníte zařízení, zákazníka, pobočku nebo způsob předání. Jakmile zákazník zakázkový list podepíše nebo odsouhlasí, nebo je k&nbsp;zakázce faktura, firma se už sama nemění. Firmu vybranou ručně v&nbsp;detailu zakázky pravidla nepřepíšou; volbou <b>Podle pravidel</b> ji vrátíte pravidlům. Když při příjmu napíšete jen „Ostatní“ nebo „Jiné“ bez značky a&nbsp;modelu, jobi upozorní <b>Firma podle výchozího pravidla – doplňte zařízení</b>. Ve formuláři objednávky na vašem webu zákazník vidí ještě před souhlasem, která firma zakázku přijme.</p>
+<p>Firma bez IČO (třeba nově zakládaná) jde do pravidel dát, ale jobi ji v&nbsp;nastavení i&nbsp;u zakázky výrazně označí – doklady s&nbsp;ní by neměly odejít, dokud IČO nedoplníte.</p>
 <h2 id="faktury-vasim-zakaznikum-a-faktury-za-jobi">Faktury vašim zákazníkům a&nbsp;faktury za jobi</h2>
 <p>Tento návod je o&nbsp;fakturách, které <b>vy vystavujete svým zákazníkům</b> (stránka Faktury v&nbsp;levém menu). Faktury, které jobi vystavuje vám za předplatné, jsou jinde – v&nbsp;<b>Nastavení → Firma → Předplatné</b>, viz <a href="/napoveda/predplatne">Předplatné, tarify a&nbsp;doplňky</a>.</p>
 <h2 id="pruvodce-v-aplikaci">Ukázat přímo v aplikaci</h2>
