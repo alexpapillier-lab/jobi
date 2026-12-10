@@ -181,7 +181,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
 
   const stav = (z: ZakazkaDnes) => {
     const m = z.status ? getByKey(z.status) : undefined;
-    return m ? <StatusBadge label={m.label} bg={m.bg ?? "#6b7280"} /> : null;
+    return m ? <StatusBadge label={m.label} bg={m.bg ?? "#6b7280"} fg={m.fg} /> : null;
   };
   const kdo = (z: ZakazkaDnes) => {
     if (rozsah !== "tym" || !pridelovani || !z.assignedTo) return null;

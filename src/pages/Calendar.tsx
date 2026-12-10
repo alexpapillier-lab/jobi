@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { Button, PageHeader, Segmented } from "../components/ui";
-import { showToast } from "../components/Toast";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Button } from "../components/ui";
+import { showToast, showPersistentToast, removeToast } from "../components/Toast";
+import { SearchIcon, XIcon } from "../components/icons";
 import { supabase } from "../lib/supabaseClient";
 import { fetchAllPages } from "../lib/fetchAllPages";
 import { SLOUPCE_SEZNAMU } from "../lib/sloupceZakazky";
@@ -23,9 +23,17 @@ import { useIsNarrow } from "../hooks/useIsNarrow";
 import { mapSupabaseTicketToTicketEx, type TicketEx } from "./Orders";
 import type { WarrantyClaimRow } from "./Orders/hooks/useWarrantyClaims";
 import { useBranches, filterByBranch } from "../context/BranchContext";
-import { Agenda } from "./Calendar/Agenda";
+import { Agenda, type AkceAgendy } from "./Calendar/Agenda";
+import { OsaSeznam } from "./Calendar/OsaSeznam";
+import { TydenniPas } from "./Calendar/TydenniPas";
+import { FiltrPanel, NEPRIDELENE, type FiltrTechnika } from "./Calendar/FiltrPanel";
+import { VytizeniTechniku } from "./Calendar/VytizeniTechniku";
+import { useClenoveServisu } from "../hooks/useClenoveServisu";
+import { useAuth } from "../auth/AuthProvider";
+import { jeOtevreno, nastaveniNavrhuZConfigu, type KalendarServisu } from "../lib/navrhTerminu";
+import "./Calendar/kalendar.css";
 import { Timeline } from "./Calendar/Timeline";
-import { RezervacePanel, otevritRezervaci, useRezervace, type AkceRezervace } from "./Calendar/Rezervace";
+import { RezervacePanel, otevritRezervaci, useRezervace } from "./Calendar/Rezervace";
 import { kolizeRezervaci, intervalRezervace, type Rezervace } from "../lib/rezervace";
 import {
   addDays,
@@ -33,7 +41,10 @@ import {
   formatTimelineRangeLabel,
   isActive,
   isOverdue,
+  isoDen,
+  odpovidaHledani,
   pluralTerminy,
+  terminyPoDnech,
   readStoredMainView,
   startOfWeek,
   storeMainView,
@@ -115,10 +126,42 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
   const [selectedStatusKeys, setSelectedStatusKeys] = useState<Set<string>>(new Set());
   const [statusFilterOpen, setStatusFilterOpen] = useState(false);
   const filterAnchorRef = useRef<HTMLSpanElement>(null);
-  const [filterDropdownRect, setFilterDropdownRect] = useState<{ top: number; left: number } | null>(null);
   const hasInitializedFilter = useRef(false);
+  const [technik, setTechnik] = useState<FiltrTechnika>(null);
+  const [hledat, setHledat] = useState("");
+  const [hledatOtevreno, setHledatOtevreno] = useState(false);
+  const [rozbalenoBez, setRozbalenoBez] = useState(false);
+  const [rezervaceOtevreno, setRezervaceOtevreno] = useState(false);
+  const [legenda, setLegenda] = useState(false);
+  const [zvyraznena, setZvyraznena] = useState<string | null>(null);
 
   const isNarrow = useIsNarrow();
+  /* Pravý sloupec (rezervace, vytížení techniků) až od 1180 px – na menším
+     notebooku s postranní lištou by agendě zbylo moc málo místa. */
+  const siroky = useMinSirka(1180);
+
+  /* Nastavení servisu: přidělování technika a otevírací dny (z online rezervací). */
+  const [pridelovani, setPridelovani] = useState(false);
+  const [kalendarServisu, setKalendarServisu] = useState<KalendarServisu>({ dny: null, konecDne: "17:00" });
+  useEffect(() => {
+    if (!activeServiceId || !supabase) return;
+    let zruseno = false;
+    void (supabase.from("service_settings") as any)
+      .select("config")
+      .eq("service_id", activeServiceId)
+      .maybeSingle()
+      .then(({ data }: { data: { config?: Record<string, unknown> } | null }) => {
+        if (zruseno) return;
+        const config = data?.config ?? {};
+        setPridelovani(config.pridelovani_technika !== false);
+        setKalendarServisu(nastaveniNavrhuZConfigu(config).kalendar);
+      }, () => {});
+    return () => { zruseno = true; };
+  }, [activeServiceId]);
+  const otevreno = useCallback((d: Date) => jeOtevreno(d, kalendarServisu), [kalendarServisu]);
+  const clenove = useClenoveServisu(activeServiceId, pridelovani);
+  const { session } = useAuth();
+  const mojeId = session?.user?.id ?? null;
 
   // „Teď“ se obnovuje po minutě, aby „o 5 h“ a červená čára nezamrzly.
   const [now, setNow] = useState(() => new Date());
@@ -383,8 +426,10 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
         statusKey: st,
         statusLabel: meta?.label ?? String(t.status ?? "—"),
         statusBg: meta?.bg,
+        statusFg: meta?.fg,
         isFinal: st !== null && isFinal(st),
         isClaim: false,
+        assignedTo: t.assignedTo ?? null,
       });
     }
 
@@ -406,6 +451,7 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
         statusKey: st,
         statusLabel: meta?.label ?? String(c.status ?? "—"),
         statusBg: meta?.bg,
+        statusFg: meta?.fg,
         isFinal: st !== null && isFinal(st),
         isClaim: true,
       });
@@ -441,11 +487,26 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
     return out;
   }, [tickets, claims, rezervace, normalizeStatus, getByKey, isFinal]);
 
+  /* Filtr je na stavy zakázek – rezervace z webu zůstávají vidět vždy (kromě
+     filtru technika: rezervace technika nemají). Hledání platí na všechno. */
   const filteredItems = useMemo(() => {
-    if (selectedStatusKeys.size === 0) return allItems;
-    // Filtr je na stavy zakázek – rezervace z webu zůstávají vidět vždy.
-    return allItems.filter((i) => i.isBooking || (i.statusKey !== null && selectedStatusKeys.has(i.statusKey)));
-  }, [allItems, selectedStatusKeys]);
+    return allItems.filter((i) => {
+      if (!i.isBooking && selectedStatusKeys.size > 0 && !(i.statusKey !== null && selectedStatusKeys.has(i.statusKey))) return false;
+      if (technik !== null) {
+        if (i.isBooking) return false;
+        if (technik === NEPRIDELENE ? !!i.assignedTo : i.assignedTo !== technik) return false;
+      }
+      return odpovidaHledani(i, hledat);
+    });
+  }, [allItems, selectedStatusKeys, technik, hledat]);
+
+  /** Počty položek podle stavu (do filtru) – bez ohledu na filtr stavů. */
+  const poctyStavu = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const i of allItems) if (i.statusKey && !i.isBooking) m.set(i.statusKey, (m.get(i.statusKey) ?? 0) + 1);
+    return m;
+  }, [allItems]);
+  const poDnech = useMemo(() => terminyPoDnech(filteredItems), [filteredItems]);
 
   const subtitle = useMemo(() => {
     const weekStart = startOfWeek(now);
@@ -458,15 +519,31 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
       const at = item.expectedAt;
       if (at && at >= weekStart && at < weekEnd) thisWeek += 1;
     }
-    const parts = [`${pluralTerminy(thisWeek)} tento týden`];
-    if (overdue > 0) parts.push(`${overdue} po termínu`);
-    return parts.join(" · ");
+    return { text: `${pluralTerminy(thisWeek)} tento týden`, overdue };
   }, [filteredItems, now]);
+
+  /* Souhrn pro čipy v hlavičce. */
+  const souhrn = useMemo(() => {
+    const dnes = isoDen(now);
+    const zitra = isoDen(addDays(now, 1));
+    let dnesN = 0, zitraN = 0, bez = 0;
+    for (const i of filteredItems) {
+      if (!isActive(i)) continue;
+      if (!i.expectedAt) { bez += 1; continue; }
+      if (i.expectedAt.getTime() < now.getTime()) continue;
+      const k = isoDen(i.expectedAt);
+      if (k === dnes) dnesN += 1;
+      else if (k === zitra) zitraN += 1;
+    }
+    const rez = rezervace.filter((r) => r.status === "new" || r.status === "confirmed").length;
+    return { dnes: dnesN, zitra: zitraN, bez, rez };
+  }, [filteredItems, now, rezervace]);
 
   /* ---------- Změna termínu ---------- */
 
+  const rescheduleRef = useRef<(item: CalendarItem, iso: string | null, bezZpet?: boolean) => Promise<void>>(async () => {});
   const rescheduleItem = useCallback(
-    async (item: CalendarItem, iso: string | null) => {
+    async (item: CalendarItem, iso: string | null, bezZpet = false) => {
       if (!supabase || !activeServiceId) return;
       const table = item.type === "claim" ? "warranty_claims" : "tickets";
 
@@ -499,7 +576,21 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
           .eq("id", item.id)
           .eq("service_id", activeServiceId);
         if (updErr) throw updErr;
-        showToast("Termín změněn");
+        setZvyraznena(item.id);
+        window.setTimeout(() => setZvyraznena((z) => (z === item.id ? null : z)), 2500);
+        if (bezZpet) {
+          showToast("Termín vrácen");
+        } else {
+          /* „Zpět“ – rychlé volby a +1 den se ukládají jedním klepnutím, tak ať
+             jde omyl hned vrátit. Toast zmizí sám po 8 s. */
+          const novy: CalendarItem = { ...item, expectedAt: iso ? new Date(iso) : null };
+          const id = showPersistentToast(
+            iso ? `Termín změněn na ${new Date(iso).toLocaleString("cs-CZ", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}` : "Termín zrušen",
+            "success",
+            { actionLabel: "Zpět", onAction: () => { removeToast(id); void rescheduleRef.current(novy, previous, true); }, subtitle: item.code },
+          );
+          window.setTimeout(() => removeToast(id), 8000);
+        }
       } catch (e) {
         /*
          * Výpadek spojení: termín se do teď vrátil na původní hodnotu
@@ -533,6 +624,7 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
     },
     [activeServiceId]
   );
+  rescheduleRef.current = rescheduleItem;
 
   const openItem = useCallback(
     (item: CalendarItem) => {
@@ -542,7 +634,15 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
     },
     [onOpenClaim, onOpenTicket]
   );
-  const akceRezervace = useCallback((item: CalendarItem, akce: AkceRezervace) => otevritRezervaci(item.id, akce), []);
+  const akceRezervace = useCallback(
+    (item: CalendarItem, akce: AkceAgendy) => {
+      if (akce === "zalozit") {
+        const r = rezervace.find((x) => x.id === item.id);
+        if (r) onZalozitZakazku?.(r);
+      } else otevritRezervaci(item.id, akce);
+    },
+    [rezervace, onZalozitZakazku],
+  );
 
   /* ---------- Navigace časové osy ---------- */
 
@@ -564,18 +664,32 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
     return formatTimelineRangeLabel(timelineView, rangeStart, rangeEnd);
   }, [timelineView, baseDate]);
 
-  useLayoutEffect(() => {
-    if (!statusFilterOpen || !filterAnchorRef.current) {
-      setFilterDropdownRect(null);
-      return;
-    }
-    const rect = filterAnchorRef.current.getBoundingClientRect();
-    const dropdownWidth = 240;
-    let left = rect.right - dropdownWidth;
-    if (left + dropdownWidth > window.innerWidth - 12) left = window.innerWidth - dropdownWidth - 12;
-    if (left < 12) left = 12;
-    setFilterDropdownRect({ top: rect.bottom + 6, left });
-  }, [statusFilterOpen]);
+  /* ---------- Výchozí filtr a skoky na skupiny ---------- */
+
+  const rozpracovaneKlice = useMemo(() => statuses.filter((s) => !s.isFinal).map((s) => s.key), [statuses]);
+  const vychoziStavy = selectedStatusKeys.size === rozpracovaneKlice.length && rozpracovaneKlice.every((k) => selectedStatusKeys.has(k));
+  /** Kolik věcí filtr mění oproti výchozímu (rozpracované, všichni technici). */
+  const zmenFiltru = (vychoziStavy ? 0 : 1) + (technik !== null ? 1 : 0);
+  const zrusitZuzeni = useCallback(() => {
+    setSelectedStatusKeys(new Set(rozpracovaneKlice));
+    setTechnik(null);
+    setHledat("");
+  }, [rozpracovaneKlice]);
+
+  const skocNa = useCallback(
+    (selektor: string) => {
+      if (mainView !== "agenda") setMainView("agenda");
+      // Po přepnutí pohledu / rozbalení se skupina vykreslí až v dalším snímku.
+      window.setTimeout(() => {
+        const el = korenRef.current?.querySelector<HTMLElement>(selektor);
+        el?.scrollIntoView({ block: "start", behavior: "smooth" });
+      }, 60);
+    },
+    [mainView, setMainView],
+  );
+
+  const technici = useMemo(() => clenove.clenove.map((c) => ({ userId: c.userId, jmeno: c.jmeno })), [clenove.clenove]);
+  const ukazatTechniky = pridelovani && technici.length > 0;
 
   /* ---------- Stavy stránky ---------- */
 
@@ -583,231 +697,305 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
     return <div style={{ padding: 24, color: "var(--muted)", textAlign: "center" }}>Vyberte službu v postranním panelu.</div>;
   }
   if (loading) {
-    return <div style={{ padding: 24, color: "var(--muted)", textAlign: "center" }}>Načítání kalendáře…</div>;
+    return <Kostra isNarrow={isNarrow} />;
   }
   if (error) {
-    return <div style={{ padding: 24, color: "var(--danger)", textAlign: "center" }}>{error}</div>;
+    return (
+      <div className="kl-prazdne" role="alert">
+        <h2>Kalendář se nenačetl</h2>
+        <p>Zkontrolujte připojení a zkuste to znovu. Termíny změněné bez připojení se uloží samy.</p>
+        <p style={{ fontSize: 12 }}>{error}</p>
+        <Button variant="primary" onClick={() => { setError(null); obnov(); }}>Zkusit znovu</Button>
+      </div>
+    );
   }
 
-  const hasStatusFilter = selectedStatusKeys.size > 0;
-
-  return (
-    <div
-      ref={korenRef}
-      data-testid="kalendar"
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        height: "100%",
-        minHeight: 0,
-        background: "var(--bg)",
-        borderRadius: "var(--radius-lg)",
-        overflow: "hidden",
-        boxShadow: "0 4px 24px rgba(0,0,0,0.06)",
-      }}
-    >
-      {/* Hlavička + ovládání v jedné řadě */}
-      <div
-        style={{
-          padding: isNarrow ? "12px" : "14px 20px",
-          borderBottom: "1px solid var(--border)",
-          background: "var(--panel)",
-        }}
-      >
-        <PageHeader
-          title="Kalendář"
-          subtitle={subtitle}
-          actions={
-            <>
-              <Segmented
-                ariaLabel="Pohled"
-                size="sm"
-                dataTour="calendar-pohled"
-                value={mainView}
-                onChange={setMainView}
-                options={[
-                  { value: "agenda", label: "Agenda", dataTour: "calendar-pohled-agenda" },
-                  { value: "timeline", label: "Časová osa", dataTour: "calendar-pohled-osa" },
-                ]}
-              />
-
-              {mainView === "timeline" && (
-                <>
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-1)" }}>
-                    <Button size="sm" variant="soft" iconOnly aria-label="Předchozí období" onClick={() => shiftBase(-1)} icon={<span aria-hidden="true" style={{ fontSize: "var(--text-lg)", lineHeight: 1 }}>‹</span>} />
-                    <Button size="sm" variant="soft" onClick={() => setBaseDate(new Date())}>Dnes</Button>
-                    <Button size="sm" variant="soft" iconOnly aria-label="Další období" onClick={() => shiftBase(1)} icon={<span aria-hidden="true" style={{ fontSize: "var(--text-lg)", lineHeight: 1 }}>›</span>} />
-                  </span>
-                  <span
-                    style={{
-                      fontWeight: 700,
-                      fontSize: "var(--text-base)",
-                      color: "var(--text)",
-                      // Pevná šířka na širokém displeji, aby při listování týdny neposkakovala tlačítka vedle.
-                      minWidth: isNarrow ? 0 : 200,
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {rangeLabel}
-                  </span>
-                  <Segmented
-                    ariaLabel="Měřítko časové osy"
-                    dataTour="calendar-meritko"
-                    size="sm"
-                    value={timelineView}
-                    onChange={setTimelineView}
-                    options={[
-                      { value: "day", label: "Den" },
-                      { value: "week", label: "Týden" },
-                      { value: "month", label: "Měsíc" },
-                    ]}
-                  />
-                </>
-              )}
-
-              <span ref={filterAnchorRef} style={{ display: "inline-flex" }}>
-              <Button
-                data-tour="calendar-filtr"
-                size="sm"
-                variant={statusFilterOpen ? "primary" : "soft"}
-                aria-expanded={statusFilterOpen}
-                aria-haspopup="dialog"
-                onClick={() => setStatusFilterOpen((o) => !o)}
-              >
-                Filtr statusů
-                {hasStatusFilter && (
-                  <span
-                    style={{
-                      background: statusFilterOpen ? "rgba(255,255,255,0.25)" : "var(--accent)",
-                      color: "white",
-                      padding: "0 6px",
-                      borderRadius: "var(--radius-2xs)",
-                      fontSize: "var(--text-xs)",
-                      lineHeight: "16px",
-                    }}
-                  >
-                    {selectedStatusKeys.size}
-                  </span>
-                )}
-              </Button>
-              </span>
-            </>
-          }
-        />
-      </div>
-
-      {/* Obsah */}
-      <RezervacePanel
-        activeServiceId={activeServiceId}
-        rezervace={rezervace}
-        nacti={nactiRezervace}
-        onOpenTicket={onOpenTicket}
-        onZalozitZakazku={(r) => onZalozitZakazku?.(r)}
+  const hasStatusFilter = selectedStatusKeys.size > 0 && !vychoziStavy;
+  const agenda = mainView === "agenda";
+  const sOstranou = agenda && siroky && !isNarrow;
+  const hledani = (
+    <label className="kl-hledat" style={isNarrow ? undefined : { width: 240 }}>
+      <SearchIcon size={16} />
+      <input
+        type="search"
+        value={hledat}
+        onChange={(e) => setHledat(e.target.value)}
+        placeholder="Hledat zakázku, zákazníka…"
+        aria-label="Hledat v kalendáři"
+        autoFocus={isNarrow}
+        enterKeyHint="search"
       />
-
-      {mainView === "agenda" ? (
-        // Místo pod posledním řádkem: vpravo dole plave „+“ a bublina chatu
-        // a bez něj se poslední „Změnit termín“ nedá odscrollovat zpod nich –
-        // tlačítko je vidět, ale klik spolkne kolečko. Na telefonu jsou obě
-        // kolečka nad spodní navigací, tedy výš.
-        <div style={{ flex: 1, overflow: "auto", minHeight: 0, paddingBottom: isNarrow ? 140 : 96 }}>
-          <Agenda items={filteredItems} now={now} isNarrow={isNarrow} onOpen={openItem} onReschedule={rescheduleItem} onAkceRezervace={akceRezervace} />
-        </div>
-      ) : (
-        <Timeline
-          items={filteredItems}
-          view={timelineView}
-          baseDate={baseDate}
-          now={now}
-          isNarrow={isNarrow}
-          hasStatusFilter={hasStatusFilter}
-          onOpen={openItem}
-        />
+      {hledat && (
+        <button type="button" aria-label="Smazat hledání" onClick={() => setHledat("")} style={{ border: "none", background: "none", padding: 4, cursor: "pointer", color: "var(--muted)", display: "grid" }}>
+          <XIcon size={14} />
+        </button>
       )}
+    </label>
+  );
 
-      {/* Filtr statusů */}
-      {statusFilterOpen &&
-        createPortal(
-          <>
-            <div role="presentation" style={{ position: "fixed", inset: 0, zIndex: 9998 }} onClick={() => setStatusFilterOpen(false)} />
-            <div
-              role="dialog"
-              aria-label="Filtr statusů"
-              data-tour="calendar-filtr-okno"
-              style={{
-                position: "fixed",
-                top: filterDropdownRect?.top ?? 0,
-                left: filterDropdownRect?.left ?? 0,
-                zIndex: 9999,
-                width: 240,
-                padding: "var(--space-3)",
-                background: "var(--panel)",
-                border: "1px solid var(--border)",
-                borderRadius: "var(--radius-sm)",
-                boxShadow: "0 8px 24px rgba(0,0,0,0.12)",
-                visibility: filterDropdownRect ? "visible" : "hidden",
-              }}
-            >
-              <div style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--muted)", marginBottom: "var(--space-2)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
-                Zobrazit statusy
-              </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 2, maxHeight: 260, overflowY: "auto" }}>
-                {statuses.map((s) => {
-                  const checked = selectedStatusKeys.size === 0 || selectedStatusKeys.has(s.key);
-                  return (
-                    <label
-                      key={s.key}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "var(--space-2)",
-                        fontSize: "var(--text-base)",
-                        color: "var(--text)",
-                        cursor: "pointer",
-                        padding: "4px 6px",
-                        borderRadius: "var(--radius-2xs)",
-                      }}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => {
-                          if (selectedStatusKeys.size === 0) {
-                            setSelectedStatusKeys(new Set(statuses.filter((x) => x.key !== s.key).map((x) => x.key)));
-                          } else if (selectedStatusKeys.has(s.key)) {
-                            const next = new Set(selectedStatusKeys);
-                            next.delete(s.key);
-                            setSelectedStatusKeys(next.size > 0 ? next : new Set());
-                          } else {
-                            const next = new Set(selectedStatusKeys);
-                            next.add(s.key);
-                            setSelectedStatusKeys(next);
-                          }
-                        }}
-                        style={{ width: 16, height: 16 }}
-                      />
-                      <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                        {s.bg && <span style={{ width: 8, height: 8, borderRadius: 4, background: s.bg }} />}
-                        {s.label}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-              <div style={{ display: "flex", gap: "var(--space-2)", marginTop: "var(--space-2)", paddingTop: "var(--space-2)", borderTop: "1px solid var(--border)" }}>
-                <Button size="sm" variant="soft" style={{ flex: 1 }} onClick={() => setSelectedStatusKeys(new Set())}>
-                  Všechny
-                </Button>
-                <Button size="sm" variant="soft" style={{ flex: 1 }} onClick={() => setSelectedStatusKeys(new Set(statuses.map((s) => s.key)))}>
-                  Vybrat vše
-                </Button>
-              </div>
-            </div>
-          </>,
-          document.body
-        )}
+  const prepinacPohledu = (
+    <div className="kl-seg" role="group" aria-label="Pohled" data-tour="calendar-pohled">
+      <button type="button" aria-pressed={agenda} data-tour="calendar-pohled-agenda" onClick={() => setMainView("agenda")}>Agenda</button>
+      <button type="button" aria-pressed={!agenda} data-tour="calendar-pohled-osa" onClick={() => setMainView("timeline")}>Časová osa</button>
     </div>
   );
+
+  const tlacitkoFiltru = (
+    <span ref={filterAnchorRef} style={{ display: "inline-flex", position: "relative" }}>
+    <Button
+      data-tour="calendar-filtr"
+      variant={statusFilterOpen ? "primary" : "soft"}
+      size={isNarrow ? "md" : "sm"}
+      iconOnly={isNarrow}
+      className={isNarrow ? "kl-ikona" : undefined}
+      aria-label={zmenFiltru > 0 ? `Filtr statusů (upraven)` : "Filtr statusů"}
+      aria-expanded={statusFilterOpen}
+      aria-haspopup="dialog"
+      icon={<FiltrIkona />}
+      onClick={() => setStatusFilterOpen((o) => !o)}
+      style={{ position: "relative" }}
+    >
+      {isNarrow ? undefined : "Filtr"}
+      {zmenFiltru > 0 && <span className="kl-ikona__tecka" aria-hidden="true">{zmenFiltru}</span>}
+    </Button>
+    </span>
+  );
+
+  const cipy = (
+    <div className="kl-cipy" role="group" aria-label="Souhrn">
+      {subtitle.overdue > 0 ? (
+        <button type="button" className="kl-cip kl-cip--danger" onClick={() => skocNa('[data-skupina="overdue"]')}>Po termínu <b>{subtitle.overdue}</b></button>
+      ) : (
+        <span className="kl-cip kl-cip--ok">✓ Nic po termínu</span>
+      )}
+      <button type="button" className="kl-cip" onClick={() => skocNa('[data-skupina="today"]')} disabled={souhrn.dnes === 0}>Dnes <b>{souhrn.dnes}</b></button>
+      <button type="button" className="kl-cip" onClick={() => skocNa('[data-skupina="tomorrow"]')} disabled={souhrn.zitra === 0}>Zítra <b>{souhrn.zitra}</b></button>
+      {souhrn.rez > 0 && (
+        <button
+          type="button"
+          className="kl-cip kl-cip--info"
+          onClick={() => {
+            setRezervaceOtevreno(true);
+            window.setTimeout(() => korenRef.current?.querySelector("[data-rezervace-panel]")?.scrollIntoView({ block: "start", behavior: "smooth" }), 60);
+          }}
+        >
+          Rezervace <b>{souhrn.rez}</b>
+        </button>
+      )}
+      {souhrn.bez > 0 && (
+        <button type="button" className="kl-cip" onClick={() => { setRozbalenoBez(true); skocNa('[data-skupina="none"]'); }}>Bez termínu <b>{souhrn.bez}</b></button>
+      )}
+    </div>
+  );
+
+  const pas = <TydenniPas now={now} poDnech={poDnech} otevreno={otevreno} kompaktni={!isNarrow} onDen={(den) => skocNa(`[data-den="${den}"]`)} />;
+
+  const navigaceOsy = (
+    <div className="kl-navigace">
+      <Button size="sm" variant="soft" iconOnly aria-label="Předchozí období" onClick={() => shiftBase(-1)} icon={<span aria-hidden="true" style={{ fontSize: 18, lineHeight: 1 }}>‹</span>} style={isNarrow ? { width: 40, height: 40 } : undefined} />
+      <span className="kl-navigace__rozsah" style={isNarrow ? undefined : { minWidth: 210, textAlign: "center" }}>{rangeLabel}</span>
+      <Button size="sm" variant="soft" iconOnly aria-label="Další období" onClick={() => shiftBase(1)} icon={<span aria-hidden="true" style={{ fontSize: 18, lineHeight: 1 }}>›</span>} style={isNarrow ? { width: 40, height: 40 } : undefined} />
+      <Button size="sm" variant="soft" onClick={() => setBaseDate(new Date())} style={isNarrow ? { height: 40 } : undefined}>Dnes</Button>
+    </div>
+  );
+  const meritko = (
+    <div className="kl-seg" role="group" aria-label="Měřítko časové osy" data-tour="calendar-meritko">
+      {(["day", "week", "month"] as const).map((v) => (
+        <button key={v} type="button" aria-pressed={timelineView === v} onClick={() => setTimelineView(v)}>
+          {v === "day" ? "Den" : v === "week" ? "Týden" : "Měsíc"}
+        </button>
+      ))}
+    </div>
+  );
+
+  const rezervacePanel = (varianta: "strana" | "pruh") => (
+    <RezervacePanel
+      activeServiceId={activeServiceId}
+      rezervace={rezervace}
+      nacti={nactiRezervace}
+      onOpenTicket={onOpenTicket}
+      onZalozitZakazku={(r) => onZalozitZakazku?.(r)}
+      varianta={varianta}
+      otevreno={rezervaceOtevreno}
+      onOtevreno={setRezervaceOtevreno}
+    />
+  );
+
+  const agendaEl = (
+    <Agenda
+      items={filteredItems}
+      now={now}
+      isNarrow={isNarrow}
+      onOpen={openItem}
+      onReschedule={(item, iso) => void rescheduleItem(item, iso)}
+      onAkceRezervace={akceRezervace}
+      jmenoTechnika={pridelovani ? clenove.jmeno : undefined}
+      rozbalenoBez={rozbalenoBez}
+      onRozbalenoBez={setRozbalenoBez}
+      poDnech={poDnech}
+      otevreno={otevreno}
+      zuzeno={hledat.trim() !== "" || technik !== null || hasStatusFilter}
+      onZrusitZuzeni={zrusitZuzeni}
+      onNovaZakazka={() => window.dispatchEvent(new CustomEvent("jobsheet:request-new-order"))}
+      zvyraznena={zvyraznena}
+    />
+  );
+
+  return (
+    <div ref={korenRef} data-testid="kalendar" className={`kl${isNarrow ? " kl--uzky" : ""}`}>
+      <header className="kl-hlava">
+        <div className="kl-hlava__r1">
+          <div className="kl-hlava__nazev">
+            <h1>Kalendář</h1>
+            <div className="kl-hlava__sub">{subtitle.text}{hledat ? ` · hledáte „${hledat}“` : ""}</div>
+          </div>
+          <div className="kl-hlava__akce">
+            {isNarrow ? (
+              <Button
+                variant={hledatOtevreno || hledat ? "primary" : "soft"}
+                iconOnly
+                className="kl-ikona"
+                aria-label="Hledat"
+                aria-expanded={hledatOtevreno}
+                icon={<SearchIcon size={18} />}
+                onClick={() => { if (hledatOtevreno) setHledat(""); setHledatOtevreno((v) => !v); }}
+              />
+            ) : (
+              hledani
+            )}
+            {!isNarrow && prepinacPohledu}
+            {tlacitkoFiltru}
+          </div>
+        </div>
+        {isNarrow && hledatOtevreno && hledani}
+        {isNarrow ? (
+          <>
+            {cipy}
+            {prepinacPohledu}
+            {agenda ? pas : (<>{navigaceOsy}{meritko}</>)}
+          </>
+        ) : agenda ? (
+          <div className="kl-hlava__r2">{cipy}{pas}</div>
+        ) : (
+          <div className="kl-hlava__r2" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
+            {navigaceOsy}
+            <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              {meritko}
+              <Button size="sm" variant={legenda ? "primary" : "soft"} iconOnly aria-label="Legenda časové osy" aria-pressed={legenda} title="Co znamenají barvy a pruhy" onClick={() => setLegenda((v) => !v)} icon={<span aria-hidden="true" style={{ fontWeight: 800 }}>?</span>} />
+            </span>
+          </div>
+        )}
+      </header>
+
+      <div className={`kl-telo${sOstranou ? " kl-telo--se-stranou" : ""}`}>
+        {agenda ? (
+          <>
+            {/* Místo pod posledním řádkem: vpravo dole plave „+“ a bublina chatu
+                a bez něj se poslední „Změnit termín“ nedá odscrollovat zpod nich. */}
+            <div className="kl-hlavni" style={{ paddingBottom: isNarrow ? 140 : 96 }}>
+              {!sOstranou && rezervacePanel("pruh")}
+              {!sOstranou && <div style={{ height: rezervace.length > 0 ? 12 : 0 }} />}
+              {agendaEl}
+            </div>
+            {sOstranou && (
+              <aside className="kl-strana" aria-label="Přehled">
+                {rezervacePanel("strana")}
+                {ukazatTechniky && <VytizeniTechniku items={filteredItems} now={now} technici={technici} technik={technik} onTechnik={setTechnik} />}
+              </aside>
+            )}
+          </>
+        ) : isNarrow ? (
+          <div style={{ paddingBottom: 140 }}>
+            {rezervacePanel("pruh")}
+            <div style={{ height: rezervace.length > 0 ? 12 : 0 }} />
+            <OsaSeznam items={filteredItems} view={timelineView} baseDate={baseDate} now={now} onOpen={openItem} />
+          </div>
+        ) : (
+          <>
+            {rezervacePanel("pruh")}
+            <div style={{ height: rezervace.length > 0 ? 12 : 0 }} />
+            <Timeline
+              items={filteredItems}
+              view={timelineView}
+              baseDate={baseDate}
+              now={now}
+              isNarrow={isNarrow}
+              hasStatusFilter={hasStatusFilter}
+              legenda={legenda}
+              onOpen={openItem}
+            />
+          </>
+        )}
+      </div>
+
+      {statusFilterOpen && (
+        <FiltrPanel
+          anchor={filterAnchorRef.current}
+          dole={isNarrow}
+          statuses={statuses.map((s) => ({ key: s.key, label: s.label, bg: s.bg, fg: s.fg, isFinal: s.isFinal }))}
+          vybrane={selectedStatusKeys}
+          onVybrane={setSelectedStatusKeys}
+          pocty={poctyStavu}
+          technici={ukazatTechniky ? technici : []}
+          mojeId={mojeId}
+          technik={technik}
+          onTechnik={setTechnik}
+          vysledek={filteredItems.filter((i) => mainView === "timeline" || isActive(i)).length}
+          onClose={() => setStatusFilterOpen(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Šedá kostra místo „Načítání…“ – stránka pak při načtení neposkočí. */
+function Kostra({ isNarrow }: { isNarrow: boolean }) {
+  return (
+    <div className={`kl${isNarrow ? " kl--uzky" : ""}`} aria-busy="true">
+      <span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>Načítání kalendáře…</span>
+      <div className="kl-hlava">
+        <div className="kl-kostra__blok" style={{ width: 140, height: 26 }} />
+        <div className="kl-kostra__blok" style={{ width: 200, height: 14 }} />
+        <div style={{ display: "flex", gap: 8 }}>
+          {[90, 70, 70, 110].map((w, i) => <div key={i} className="kl-kostra__blok" style={{ width: w, height: 30, borderRadius: 999 }} />)}
+        </div>
+      </div>
+      <div className="kl-kostra">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="kl-kostra__radek">
+            <div className="kl-kostra__blok" style={{ height: 36 }} />
+            <div style={{ display: "grid", gap: 6 }}>
+              <div className="kl-kostra__blok" style={{ height: 12, width: "40%" }} />
+              <div className="kl-kostra__blok" style={{ height: 12, width: "75%" }} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function FiltrIkona() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ color: "inherit" }}>
+      <path d="M3 5h18M6 12h12M10 19h4" />
+    </svg>
+  );
+}
+
+/** True, když je okno aspoň `px` široké. */
+function useMinSirka(px: number): boolean {
+  const q = `(min-width: ${px}px)`;
+  const [ok, setOk] = useState(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(q).matches);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia(q);
+    const on = (e: MediaQueryListEvent) => setOk(e.matches);
+    mq.addEventListener("change", on);
+    setOk(mq.matches);
+    return () => mq.removeEventListener("change", on);
+  }, [q]);
+  return ok;
 }
 
 /** Aktivní + dokončené bez duplicit (položka může být chvíli v obou). */
