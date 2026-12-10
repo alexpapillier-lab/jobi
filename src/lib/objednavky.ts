@@ -30,6 +30,7 @@ export {
   STAV_API,
   UDALOSTI,
   VYCHOZI_UDALOSTI,
+  SKUPINY_UDALOSTI,
   jeOtevrena,
   odkazProCislo,
   type Udalost,

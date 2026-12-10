@@ -13,7 +13,7 @@ import { describe, it, expect, vi } from "vitest";
 
 vi.mock("./supabaseClient", () => ({ supabase: null }));
 
-const { nastaveniRezervaciZConfigu, popisTerminu, VYCHOZI_NASTAVENI_REZERVACI } = await import("./rezervace");
+const { nastaveniRezervaciZConfigu, popisTerminu, souhrnDnu, VYCHOZI_NASTAVENI_REZERVACI } = await import("./rezervace");
 
 describe("nastavení rezervací z uloženého configu", () => {
   it("prázdný nebo poškozený config dá výchozí nastavení, ne prázdné hodnoty", () => {
@@ -87,5 +87,15 @@ describe("popis termínu rezervace", () => {
   it("popis obsahuje den v týdnu, ať technik nemusí koukat do kalendáře", () => {
     // 8. 9. 2026 je úterý
     expect(popisTerminu({ preferred_at: new Date(2026, 8, 8, 9, 30).toISOString() })).toContain("út");
+  });
+});
+
+describe("souhrnDnu", () => {
+  it("zkrátí souvislé úseky", () => {
+    expect(souhrnDnu([1, 2, 3, 4, 5])).toBe("Po–Pá");
+    expect(souhrnDnu([5, 1, 3])).toBe("Po, St, Pá");
+    expect(souhrnDnu([1, 2, 7])).toBe("Po, Út, Ne");
+    expect(souhrnDnu([1, 2, 3, 4, 5, 6, 7])).toBe("Po–Ne");
+    expect(souhrnDnu([])).toBe("");
   });
 });

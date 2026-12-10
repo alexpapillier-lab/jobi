@@ -54,6 +54,9 @@ export const UDALOSTI = [
   // Faktury (API na faktury, migrace 20270106100000): vystavena, zaplacena, stornována –
   // z aplikace i z API. Servis si je zapíná sám, výchozí odběr je nemá.
   "invoice.created", "invoice.paid", "invoice.cancelled",
+  // Změna ceníku nebo skladu (migrace 20270110100000 – dřív samostatná adresa
+  // services.public_webhook_url). Posílá ji public-webhook-ping po uložení v aplikaci.
+  "catalog.changed",
 ] as const;
 export type Udalost = (typeof UDALOSTI)[number];
 
@@ -68,7 +71,15 @@ export const POPIS_UDALOSTI: Record<Udalost, string> = {
   "invoice.created": "Faktura vystavena",
   "invoice.paid": "Faktura zaplacena",
   "invoice.cancelled": "Faktura stornována",
+  "catalog.changed": "Změnil se ceník nebo sklad",
 };
+
+/** Skupiny událostí, jak je ukazuje Nastavení → Jobi Web a API → Upozornění. */
+export const SKUPINY_UDALOSTI: { nazev: string; udalosti: readonly Udalost[] }[] = [
+  { nazev: "Ceník a sklad", udalosti: ["catalog.changed"] },
+  { nazev: "Objednávky a zakázky", udalosti: ["order.converted", "ticket.status_changed", "ticket.completed", "order.cancelled"] },
+  { nazev: "Faktury", udalosti: ["invoice.created", "invoice.paid", "invoice.cancelled"] },
+];
 
 /**
  * Které události vzniknou při změně stavu zakázky navázané na objednávku.

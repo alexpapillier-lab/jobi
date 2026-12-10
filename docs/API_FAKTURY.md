@@ -17,7 +17,7 @@ Strojový popis: `https://api.appjobi.com/v1/openapi.json`,
 ## 1. Co je potřeba
 
 1. Servis má doplněk **API a webhooky** a modul **Fakturace**.
-2. Majitel nebo správce vytvoří v **Nastavení → Jobi Web a API** token se
+2. Majitel nebo správce vytvoří v **Nastavení → Jobi Web a API → Napojení programů** token se
    zaškrtnutým **Vystavovat faktury a měnit jejich stav** (`invoices:write`,
    zahrnuje čtení) nebo jen **Číst faktury a stahovat PDF** (`invoices:read`).
    Token se ukáže jen jednou; patří na server, **nikdy ne do JavaScriptu na stránce**.
@@ -146,7 +146,7 @@ z prohlížeče.
 
 ## 6. Webhooky
 
-U webhooku v **Nastavení → Jobi Web a API** může servis zaškrtnout události
+U webhooku v **Nastavení → Jobi Web a API → Upozornění** může servis zaškrtnout události
 faktur (z výroby vypnuté):
 
 | Událost | Kdy |

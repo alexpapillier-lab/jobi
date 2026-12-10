@@ -13,12 +13,12 @@ Strojový popis: `https://api.appjobi.com/v1/openapi.json`,
 
 ## 1. Co je potřeba
 
-1. Servis má zapnutý modul **Veřejné API** (Nastavení → API ukazuje zelené štítky).
-2. Majitel nebo správce vytvoří v **Nastavení → API → Zápis – tokeny** token se
+1. Servis má zapnutý doplněk **API** (Nastavení → Jobi Web a API → Přehled ukazuje, co je zapnuté).
+2. Majitel nebo správce vytvoří v **Nastavení → Jobi Web a API → Napojení programů** token (klíč) se
    zaškrtnutým **Přijímat objednávky oprav z webu** (scope `orders`). Token se
    ukáže jen jednou; patří na server webu, **nikdy ne do JavaScriptu na stránce**.
-3. Volitelně v **Nastavení → API → Objednávky z webu** adresu webhooku
-   (oznámení zpět) – tajemství pro ověření podpisu se ukáže jen jednou.
+3. Volitelně v **Nastavení → Jobi Web a API → Upozornění** adresu webhooku
+   (oznámení zpět) – tajný klíč pro ověření podpisu se ukáže jen jednou.
 
 Servis bez vlastního formuláře může místo API vložit hotový
 **formulář Jobi** (kapitola 8).
@@ -228,9 +228,11 @@ Zákazníkovi je dobré poslat kopii odsouhlaseného textu e-mailem.
 
 ## 5. Webhooky zpět na web
 
-Nastavení → API → Objednávky z webu → **Webhook**: adresa (jen `https`
-a veřejná adresa), události, zapnuto. Tajemství pro podpis se ukáže jednou
-(„Vyměnit tajemství“ vydá nové a staré hned přestane platit).
+Nastavení → Jobi Web a API → **Upozornění**: jedna adresa (jen `https`
+a veřejná adresa), zaškrtnuté události, zapnuto. Stejná adresa dostává
+i události faktur ([API_FAKTURY.md](API_FAKTURY.md)) a změnu ceníku
+(`catalog.changed`), pokud je servis zaškrtne. Tajný klíč pro podpis se
+ukáže jednou („Vyměnit tajný klíč podpisu“ vydá nový a starý hned přestane platit).
 
 Jobi pošle `POST` s JSONem:
 
@@ -253,7 +255,12 @@ Jobi pošle `POST` s JSONem:
 | `ticket.status_changed` | Zakázka z objednávky změnila stav. |
 | `ticket.completed` | Zakázka přešla do koncového stavu (vydáno apod.; `is_final: true`). Chodí navíc k `ticket.status_changed`. |
 | `order.cancelled` | Servis objednávku zrušil v Jobi. |
-| `ping` | Tlačítko **Poslat zkušební webhook** (`"test": true`). |
+| `ping` | Tlačítko **Poslat zkušební upozornění** (`"test": true`). |
+
+Událost `catalog.changed` (změnil se ceník nebo sklad) má jiné tělo:
+`{"event": "catalog.changed", "service": "<adresa servisu>", "at": "…"}` –
+web si podle ní přegeneruje stránky nebo stáhne `/catalog` a `/inventory`
+znovu. Víc změn krátce po sobě pošle jednu zprávu.
 
 `total` je cena zakázky v Kč (provedené opravy po slevě).
 
@@ -299,7 +306,7 @@ PHP: `hash_equals('sha256=' . hash_hmac('sha256', file_get_contents('php://input
 - Pořadí doručení není zaručené – řiďte se `updated_at`.
 - Jedno doručení může přijít dvakrát (opakování po timeoutu) – `X-Jobi-Delivery`
   je pro obě stejné.
-- Posledních 20 doručení i s chybou je v Nastavení → API → Poslední doručení.
+- Posledních 20 doručení i s chybou je v Nastavení → Jobi Web a API → Upozornění → Poslední doručení.
 - Přesměrování se nesleduje; adresa musí odpovědět přímo.
 
 ---
@@ -336,7 +343,7 @@ PHP: `hash_equals('sha256=' . hash_hmac('sha256', file_get_contents('php://input
 
 ## 8. Formulář Jobi (bez vlastního formuláře)
 
-Nastavení → API → Objednávky z webu → **Formulář Jobi pro váš web**:
+Nastavení → Jobi Web a API → Na váš web → **Formulář objednávky opravy**:
 zapnout, úvodní text, odkaz na podmínky, barva tlačítek. Na web vložte:
 
 ```html
