@@ -9,13 +9,21 @@ import { CENA_POBOCKY, CENA_SMS_BALICKU, DOPLNKY, TARIFY, cenaRocni, narokyTarif
  * (scripts/web/porovnani.ts). Po změně ceníku: node scripts/web/porovnani.ts
  */
 const koren = join(__dirname, "..", "..");
-const index = readFileSync(join(koren, "web", "index.html"), "utf8");
+const cenik = readFileSync(join(koren, "web", "cenik.html"), "utf8");
+const uvod = readFileSync(join(koren, "web", "index.html"), "utf8");
 
 describe("porovnání tarifů na webu", () => {
-  it("web/index.html obsahuje aktuálně vygenerované porovnání", () => {
-    const a = index.indexOf(ZNACKA_START) + ZNACKA_START.length;
-    const b = index.indexOf(ZNACKA_KONEC);
-    expect(index.slice(a, b).trim(), "spusťte: node scripts/web/porovnani.ts").toBe(porovnaniHtml().trim());
+  it("web/cenik.html obsahuje aktuálně vygenerované porovnání", () => {
+    const a = cenik.indexOf(ZNACKA_START) + ZNACKA_START.length;
+    const b = cenik.indexOf(ZNACKA_KONEC);
+    expect(cenik.slice(a, b).trim(), "spusťte: node scripts/web/porovnani.ts").toBe(porovnaniHtml().trim());
+  });
+
+  it("porovnání je jen na /cenik, úvod na něj odkazuje", () => {
+    expect(uvod).not.toContain(ZNACKA_START);
+    expect(uvod).not.toContain('id="porovnani"');
+    expect(uvod).toContain('href="/cenik#porovnani"');
+    expect(uvod).toContain('id="cenik"');
   });
 
   it("ceny tarifů měsíčně i ročně v záhlaví", () => {

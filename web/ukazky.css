@@ -283,3 +283,18 @@
 @media (prefers-reduced-motion: reduce) {
   .jd *, .jd *::before, .jd-hint *::before, .ad *, .ad *::before, .ad *::after, .pt *, .pt-log { animation: none !important; transition: none !important; }
 }
+
+/* Obory na úvodu vedou na oborové stránky (celá dlaždice je odkaz). */
+.ob-grid li { position: relative; }
+.ob-grid b a { color: inherit; text-decoration: none; }
+.ob-grid b a::before { content: ""; position: absolute; inset: 0; }
+.ob-grid li:has(a):hover { background: var(--c-surface); }
+.ob-grid li:has(a):hover b a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.ob-grid b a:focus-visible { outline: none; }
+.ob-grid b a:focus-visible::before { outline: 2px solid var(--c-focus); outline-offset: -2px; border-radius: inherit; }
+
+/* Ceník na úvodu: odkaz na podrobné porovnání, doplňky a kalkulačku na /cenik. */
+.cenik-dalsi { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-6); margin-top: var(--space-6); }
+
+/* Odložený snímek bez src: nezobrazovat alternativní text, než se načte. */
+img[data-src] { color: transparent; }

@@ -1,5 +1,5 @@
 /**
- * Detailní porovnání tarifů na webu (web/index.html, sekce #cenik).
+ * Detailní porovnání tarifů na webu (web/cenik.html, sekce #cenik).
  *
  *   node scripts/web/porovnani.ts   – přegeneruje blok mezi značkami
  *                                     <!-- POROVNANI:START --> a <!-- POROVNANI:END -->
@@ -236,16 +236,16 @@ export const ZNACKA_KONEC = "<!-- POROVNANI:END -->";
 export function vlozDoIndexu(html: string): string {
   const a = html.indexOf(ZNACKA_START);
   const b = html.indexOf(ZNACKA_KONEC);
-  if (a < 0 || b < a) throw new Error("V index.html chybí značky POROVNANI:START / POROVNANI:END.");
+  if (a < 0 || b < a) throw new Error("V cenik.html chybí značky POROVNANI:START / POROVNANI:END.");
   return html.slice(0, a + ZNACKA_START.length) + "\n" + porovnaniHtml() + "\n" + html.slice(b);
 }
 
 // Spuštění: node scripts/web/porovnani.ts
 if (import.meta.url === `file://${process.argv[1]}`) {
   const { readFileSync, writeFileSync } = await import("node:fs");
-  const cesta = new URL("../../web/index.html", import.meta.url);
+  const cesta = new URL("../../web/cenik.html", import.meta.url);
   writeFileSync(cesta, vlozDoIndexu(readFileSync(cesta, "utf8")));
-  console.log("web/index.html: porovnání tarifů přegenerováno");
+  console.log("web/cenik.html: porovnání tarifů přegenerováno");
 }
 
 export type { TarifKod };
