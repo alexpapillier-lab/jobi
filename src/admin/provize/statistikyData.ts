@@ -89,8 +89,8 @@ export function demoStatistiky(dnes: Date): StatData {
       if (o < 0) {
         const created = `${posunMesic(m, 1)}-03T09:00:00+00:00`;
         vyuctovani.push({ id: vyuId, serviceId: s.id, oznaceni: m, soucetProvize: Math.round(soucet * 100) / 100, createdAt: created, vyplacenoAt: null });
-        if (o < -2) prijmy.push({ id: `demo-p-${vyuId}`, vyuctovaniId: vyuId, prijato: `${posunMesic(m, 1)}-13`, castka: Math.round(soucet * 100) / 100, zdroj: "ucet", fakturaId: null, zruseno: false, poznamka: null });
-        else if (o === -2) prijmy.push({ id: `demo-p-${vyuId}`, vyuctovaniId: vyuId, prijato: `${posunMesic(m, 1)}-13`, castka: Math.round(soucet * 50) / 100, zdroj: "ucet", fakturaId: null, zruseno: false, poznamka: null });
+        if (o < -2) prijmy.push({ id: `demo-p-${vyuId}`, vyuctovaniId: vyuId, prijato: `${posunMesic(m, 1)}-13`, castka: Math.round(soucet * 100) / 100, zdroj: "hotove", fakturaId: null, zruseno: false, poznamka: null });
+        else if (o === -2) prijmy.push({ id: `demo-p-${vyuId}`, vyuctovaniId: vyuId, prijato: `${posunMesic(m, 1)}-13`, castka: Math.round(soucet * 50) / 100, zdroj: "hotove", fakturaId: null, zruseno: false, poznamka: null });
       }
     }
   }
