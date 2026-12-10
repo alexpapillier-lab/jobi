@@ -5,8 +5,8 @@ nazev: Stavy zakázek a automatizace
 shrnuti: Vlastní stavy zakázek a automatické zprávy zákazníkům – krok za krokem nastavení zprávy „Připraveno k vyzvednutí“.
 obrazovky: [settings:orders_statuses, settings:orders_dni_ve_stavu, settings:communication_automations, orders, dnes]
 pruvodci: [nastaveni-statusy, nastaveni-dni-ve-stavu, nastaveni-automatizace]
-klicova_slova: [status, stav, automatická zpráva, upomínka, recenze, storno, připraveno k vyzvednutí, dlouho ve stavu, zapomenutá zakázka, rychlá odpověď, šablona sms, hotová odpověď]
-overeno: 2026-12-09
+klicova_slova: [status, stav, automatická zpráva, upomínka, recenze, storno, připraveno k vyzvednutí, dlouho ve stavu, zapomenutá zakázka, rychlá odpověď, šablona sms, hotová odpověď, způsob předání, poštou, kurýr, osobně]
+overeno: 2026-12-10
 ---
 
 ## Stavy zakázek
@@ -52,6 +52,12 @@ Co může udělat: poslat zákazníkovi SMS nebo e-mail, přepnout zakázku do j
 Příklad textu: „Dobrý den, vaše zařízení je opravené a připravené k vyzvednutí. Stav a cenu vidíte tady: (odkaz na stav zakázky). (název servisu), (telefon servisu)“.
 
 Od teď stačí zakázku přepnout do stavu Připraveno a zpráva odejde sama. Co automatizace poslala nebo proč něco přeskočila, vidíte v přehledu spuštění pod pravidly.
+
+### Zakázky poslané poštou nebo kurýrem
+
+Zákazník, který vám zařízení poslal poštou, si ho nepřijde vyzvednout, a SMS „Připraveno k vyzvednutí“ ho jen zmate. V pravidle se SMS nebo e-mailem zaškrtněte v části Podmínky **Jen podle způsobu předání** a nechte zaškrtnuté jen **Osobně**. U každé možnosti (Osobně, Poštou / zásilkou, Kurýrem) jobi ukáže, které z vašich způsobů předání pod ni patří.
+
+Jobi pozná způsob předání podle textu na zakázce: „Poštou“, „Pomocí poštovní zásilky“ nebo „Poštou – DPD“ z webové objednávky patří pod poštu, text se slovem „kurýr“ pod kurýra. Zakázka bez vyplněného způsobu předání, nebo s vlastním textem, který jobi nepozná, se bere jako osobní, aby se na žádného zákazníka nezapomnělo. Přeskočené zakázky najdete v přehledu spuštění i s důvodem, třeba „Způsob předání „Poštou“ (poštou / zásilkou) – pravidlo platí jen pro: osobně“.
 
 ## Hotová pravidla na jedno kliknutí
 
