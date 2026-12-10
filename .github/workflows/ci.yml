@@ -76,6 +76,7 @@ jobs:
             supabase/functions/sms-status/index.ts \
             supabase/functions/_shared/twilioPodpis.ts \
             supabase/functions/_shared/smsDorucenky.ts \
+            supabase/functions/_shared/smsPristupZakazky.ts \
             supabase/functions/sms-send/index.ts \
             supabase/functions/rezervace-oznameni/index.ts \
             supabase/functions/rezervace-zakaznik/index.ts \
