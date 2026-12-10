@@ -24,10 +24,11 @@ import { useFinance } from "../finance/data";
 import { posunMesic, mesicZData } from "../finance/model";
 import { interniServisy } from "../ekonomika/vypocet";
 import { ProvizePrijmy } from "../ekonomika/ProvizePrijmy";
+import { StatistikyProvizi } from "./StatistikyProvizi";
 import { Info } from "../ekonomika/prvky";
 import { POPIS_STAVU_PROVIZE } from "../ekonomika/model";
 import {
-  druhPolozky, filtrujPolozky, jeVyloucena, krokVypocet, krokVyuctovani, stavRozhodnuti,
+  druhPolozky, filtrujPolozky, jeVyloucena, krokVypocet, krokVyuctovani, stavRozhodnuti, vychoziServisProvizi,
   type Filtr, type PolozkaProvize, type PrehledProvizi, type RadekVyuctovani,
 } from "./model";
 import {
@@ -35,7 +36,7 @@ import {
   testovaciServisy, useProvize, vyuctovat, zrusitVyuctovani, type Vysledek,
 } from "./data";
 
-const ZOBRAZENI = [{ id: "kroky", nazev: "Výpočet → vyúčtování → přijato" }, { id: "puvodni", nazev: "Původní panel" }] as const;
+const ZOBRAZENI = [{ id: "kroky", nazev: "Výpočet → vyúčtování → přijato" }, { id: "statistiky", nazev: "Statistiky" }, { id: "puvodni", nazev: "Původní panel" }] as const;
 const FILTRY: { id: Exclude<Filtr, number>; nazev: string }[] = [
   { id: "nevyuctovane", nazev: "Nevyúčtované" }, { id: "kontrola", nazev: "Ke kontrole" }, { id: "vyloucene", nazev: "Vyloučené opravami" }, { id: "vyrazene", nazev: "Vyřazené" }, { id: "vse", nazev: "Vše" },
 ];
@@ -43,7 +44,8 @@ const NA_STRANKU = 60;
 
 export function Provize({ cesta, data, servisy }: { cesta: Cesta; data: AdminData; servisy: { service_id: string; service_name: string; role?: string }[] }) {
   const par = cesta.parametry ?? {};
-  const zobrazeni = par.z === "puvodni" ? "puvodni" : "kroky";
+  const zobrazeni = par.z === "puvodni" || par.z === "statistiky" ? par.z : "kroky";
+  const dnesStat = useMemo(() => data.nacteno ?? new Date(), [data.nacteno]);
   return (
     <>
       <div className="ow-head">
@@ -58,6 +60,7 @@ export function Provize({ cesta, data, servisy }: { cesta: Cesta; data: AdminDat
       {zobrazeni === "puvodni"
         ? (jeDemo() ? <div className="ow-box"><Prazdno nadpis="V ukázkovém režimu nedostupné">Původní panel pracuje jen s ostrými daty.</Prazdno></div>
           : <><p className="ow-dim" style={{ margin: "0 0 10px" }}>Původní panel beze změny funkcí – záloha a místo pro nastavení provizí (sazba, sledované stavy, filtr zařízení, vyloučené opravy, e-mail, měsíční částka), sdílení se členy a import z Google tabulky.</p><div className="ow-puvodni"><ProvizePanel services={servisy.map((s) => ({ service_id: s.service_id, service_name: s.service_name }))} /></div></>)
+        : zobrazeni === "statistiky" ? <StatistikyProvizi cesta={cesta} dnes={dnesStat} />
         : <Kroky cesta={cesta} data={data} servisy={servisy} />}
     </>
   );
@@ -75,16 +78,22 @@ function Kroky({ cesta, data, servisy }: { cesta: Cesta; data: AdminData; servis
 
   // Servisy s provizemi: z nastavení provizí (v ukázce z ukázkových vyúčtování).
   const demoServisy = useMemo(() => [...new Set((ek.data?.vyuctovani ?? []).map((v) => v.serviceId))], [ek.data]);
-  const [sProvizemi, setSProvizemi] = useState<{ serviceId: string; zapnuto: boolean }[] | null>(null);
+  const [nacteneSProvizemi, setSProvizemi] = useState<{ serviceId: string; zapnuto: boolean }[] | null>(null);
   const [chybaSeznamu, setChybaSeznamu] = useState<string | null>(null);
   const demoKlic = demoServisy.join(",");
+  // Ukázka bez ukázkových vyúčtování nemá servisy s provizemi – prázdný stav místo nekonečného načítání.
+  const sProvizemi = jeDemo() && !demoKlic && (ek.data || ek.chyba) ? [] : nacteneSProvizemi;
   useEffect(() => {
     if (jeDemo() && !demoKlic) return;
     let zruseno = false;
     servisySProvizemi(demoKlic ? demoKlic.split(",") : []).then((s) => { if (!zruseno) setSProvizemi(s); }, (e: unknown) => { if (!zruseno) setChybaSeznamu(e instanceof Error ? e.message : String(e)); });
     return () => { zruseno = true; };
   }, [demoKlic]);
-  const vybrany = par.s && sProvizemi?.some((x) => x.serviceId === par.s) ? par.s : sProvizemi?.find((x) => x.zapnuto)?.serviceId ?? sProvizemi?.[0]?.serviceId ?? null;
+  // Výchozí servis se zvolí jednou (po načtení seznamu a položek Ekonomiky) – po vyúčtování neskáče jinam.
+  const [vychozi, setVychozi] = useState<string | null | undefined>(undefined);
+  const ekHotovo = !!ek.data || !!ek.chyba;
+  if (vychozi === undefined && sProvizemi && ekHotovo) setVychozi(vychoziServisProvizi(sProvizemi, ek.data?.polozkyProvizi ?? []));
+  const vybrany = par.s && sProvizemi?.some((x) => x.serviceId === par.s) ? par.s : vychozi ?? null;
   const st = useProvize(vybrany, ek.data?.vyuctovani ?? []);
   const p = st.prehled;
   const [zprava, setZprava] = useState<Vysledek | null>(null);
@@ -168,7 +177,7 @@ function KrokVypoctu({ p, serviceId, cekajici, cesta, dnes, proved, vyuctovaniOz
         <Kpi nazev="K vyúčtování" hodnota={kc(v.kVyuctovani.provize)} poznamka={`${cislo(v.kVyuctovani.pocet)} řádků · základ ${kc(v.kVyuctovani.zaklad)}`} napoveda="Nevyúčtované, nevyřazené a rozhodnuté řádky – půjdou do příštího vyúčtování. Ruční a měsíční položky včetně záporných." />
         <Kpi nazev="Ke kontrole" hodnota={<span data-ton={v.keKontrole ? "pozor" : undefined}>{cislo(v.keKontrole)}</span>} poznamka={v.keKontrole ? "do vyúčtování nepůjdou, dokud nerozhodnete" : "nic nečeká"} napoveda="Zakázky, kde vyloučené slovo sedí na položku s další prací. Rozhodněte: bez nich, plně, nebo vlastní základ." />
         <Kpi nazev="Čeká na vydání" hodnota={cekajici ? `≈ ${kc(cekajici.provize)}` : "–"} poznamka={cekajici ? `${cislo(cekajici.pocet)} zakázek ve výrobě · odhad` : "odhad není k dispozici"} napoveda="Odhad z rozpracovaných zakázek, které ještě nejsou ve sledovaném stavu. Nic se nezapisuje." />
-        <Kpi nazev="Vyřazené" hodnota={cislo(v.vyrazeno.pocet)} poznamka={v.vyrazeno.pocet ? `${kc(v.vyrazeno.provize)} se nepočítá` : "žádné"} napoveda="Řádky, které jste ručně vyřadili z výpočtu. Jdou vrátit." />
+        <Kpi nazev="Ručně vyřazené" hodnota={cislo(v.vyrazenoRucne.pocet)} poznamka={<>{v.vyrazenoRucne.pocet ? `${kc(v.vyrazenoRucne.provize)} se nepočítá` : "žádné"}{v.vyrazenoAutomaticky ? <> · {cislo(v.vyrazenoAutomaticky)} dalších automaticky (jen vyloučené opravy)</> : null}</>} napoveda="Řádky, které jste ručně vyřadili z výpočtu – jdou vrátit. Zvlášť je počet zakázek vyřazených automaticky, protože na nich zbyly jen vyloučené opravy (provize 0); ty jsou ve filtru „Vyloučené opravami“." />
       </div>
 
       <MesicniCastka p={p} serviceId={serviceId} dnes={dnes} proved={proved} />
