@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { druhPolozky, filtrujPolozky, jeVyloucena, krokVypocet, krokVyuctovani, type PolozkaProvize, type VyuctovaniProvizi } from "./model";
+import { druhPolozky, filtrujPolozky, jeVyloucena, krokVypocet, krokVyuctovani, vychoziServisProvizi, type PolozkaProvize, type VyuctovaniProvizi } from "./model";
 import type { ProvizePrijem } from "../ekonomika/model";
 
 const pol = (o: Partial<PolozkaProvize> & { id: number }): PolozkaProvize => ({
@@ -30,6 +30,8 @@ describe("provize – krok 1 výpočet", () => {
     expect(k.kVyuctovani.provize).toBe(Math.round((100 + 50.555 - 600 + 2342 + 0) * 100) / 100);
     expect(k.keKontrole).toBe(1);
     expect(k.vyrazeno).toEqual({ pocet: 1, provize: 70 });
+    expect(k.vyrazenoRucne).toEqual({ pocet: 1, provize: 70 });
+    expect(k.vyrazenoAutomaticky).toBe(0);
     expect(k.rucnich).toBe(2);
     expect(k.nevyuctovanych).toBe(7);
   });
@@ -84,5 +86,24 @@ describe("provize – krok 2 vyúčtování vs. krok 3 přijato", () => {
     const k = krokVyuctovani(v, p);
     expect(k.radky.map((r) => r.id)).toEqual([4, 3, 2, 1]);
     expect(k.radky.find((r) => r.id === 3)?.prijato).toBe(400);
+  });
+});
+
+describe("provize – vyřazené a výchozí servis", () => {
+  it("vyřazené se dělí na ručně a automaticky (jen vyloučené opravy), součet se nemění", () => {
+    const k = krokVypocet([pol({ id: 1, vyrazeno: true, provize: 30 }), pol({ id: 2, vyrazeno: true, provize: 0, poznamka: "jen vyloučené opravy", poradi: 0 }), pol({ id: 3, vyrazeno: true, provize: 0, poznamka: "jen vyloučené opravy", poradi: 0 })]);
+    expect(k.vyrazeno).toEqual({ pocet: 3, provize: 30 });
+    expect(k.vyrazenoRucne).toEqual({ pocet: 1, provize: 30 });
+    expect(k.vyrazenoAutomaticky).toBe(2);
+  });
+
+  it("výchozí servis = zapnutý s největší nevyúčtovanou provizí", () => {
+    const sv = [{ serviceId: "a", zapnuto: true }, { serviceId: "b", zapnuto: true }, { serviceId: "c", zapnuto: false }];
+    const p = (serviceId: string, provize: number, o: { vyuctovaniId?: number | null; vyrazeno?: boolean } = {}) => ({ serviceId, provize, vyuctovaniId: o.vyuctovaniId ?? null, vyrazeno: o.vyrazeno ?? false });
+    expect(vychoziServisProvizi(sv, [p("a", 100), p("b", 300), p("c", 9999)])).toBe("b");
+    expect(vychoziServisProvizi(sv, [p("a", 100), p("b", 300, { vyuctovaniId: 1 }), p("b", 500, { vyrazeno: true })])).toBe("a");
+    expect(vychoziServisProvizi(sv, [])).toBe("a");
+    expect(vychoziServisProvizi([{ serviceId: "c", zapnuto: false }], [])).toBe("c");
+    expect(vychoziServisProvizi([], [])).toBeNull();
   });
 });

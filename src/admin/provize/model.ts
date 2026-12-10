@@ -36,6 +36,9 @@ export const druhPolozky = (p: Pick<PolozkaProvize, "kod">): DruhPolozky => (jeR
 /** Zakázka, u které vyloučené opravy sebraly celý základ – nebo kde majitel vyloučení přebil (stejně jako původní panel). */
 export const jeVyloucena = (p: PolozkaProvize) => p.poradi === 0 && (p.poznamka === "jen vyloučené opravy" || p.pocitat_vse || p.rucni_zaklad != null);
 
+/** Vyřazeno automaticky: na zakázce zbyly jen vyloučené opravy (provize 0). Ostatní vyřazené vyřadil člověk. */
+export const jeVyrazenaAutomaticky = (p: PolozkaProvize) => p.vyrazeno && p.poznamka === "jen vyloučené opravy";
+
 export type Filtr = "nevyuctovane" | "kontrola" | "vyloucene" | "vyrazene" | "vse" | number;
 
 export function filtrujPolozky(polozky: readonly PolozkaProvize[], filtr: Filtr, dotaz: string): PolozkaProvize[] {
@@ -56,6 +59,9 @@ export type KrokVypocet = {
   /** Čeká na rozhodnutí u nejasných položek – do vyúčtování nejde. */
   keKontrole: number;
   vyrazeno: { pocet: number; provize: number };
+  /** Rozpad `vyrazeno`: ručně vyřazené a automaticky vyřazené (jen vyloučené opravy). */
+  vyrazenoRucne: { pocet: number; provize: number };
+  vyrazenoAutomaticky: number;
   rucnich: number;
   nevyuctovanych: number;
 };
@@ -72,6 +78,8 @@ export function krokVypocet(polozky: readonly PolozkaProvize[]): KrokVypocet {
     kVyuctovani: { pocet: k.length, zaklad: sum(k, (p) => Number(p.zaklad)), provize: sum(k, (p) => Number(p.provize)) },
     keKontrole: nev.filter((p) => p.ke_kontrole).length,
     vyrazeno: { pocet: vyr.length, provize: sum(vyr, (p) => Number(p.provize)) },
+    vyrazenoRucne: { pocet: vyr.filter((p) => !jeVyrazenaAutomaticky(p)).length, provize: sum(vyr.filter((p) => !jeVyrazenaAutomaticky(p)), (p) => Number(p.provize)) },
+    vyrazenoAutomaticky: vyr.filter(jeVyrazenaAutomaticky).length,
     rucnich: nev.filter((p) => druhPolozky(p) !== "zakazka").length,
     nevyuctovanych: nev.length,
   };
@@ -97,3 +105,20 @@ export function krokVyuctovani(vyuctovani: readonly VyuctovaniProvizi[], prijmy:
 
 /** Stav rozhodnutí u nejasné zakázky (převzato z původního panelu – stejná pravidla). */
 export const stavRozhodnuti = (p: PolozkaProvize): RozhodnutiProvize => rozhodnuti(p);
+
+/**
+ * Výchozí servis na Provizích: zapnutý s největší nevyúčtovanou provizí (z položek Ekonomiky),
+ * při shodě první v seznamu; bez zapnutých první v seznamu. Nic natvrdo, jen z dat.
+ */
+export function vychoziServisProvizi(
+  servisy: readonly { serviceId: string; zapnuto: boolean }[],
+  polozky: readonly { serviceId: string; provize: number; vyuctovaniId: number | null; vyrazeno: boolean }[],
+): string | null {
+  const zapnute = servisy.filter((s) => s.zapnuto);
+  if (zapnute.length === 0) return servisy[0]?.serviceId ?? null;
+  const nev = new Map<string, number>();
+  for (const p of polozky) if (!p.vyrazeno && p.vyuctovaniId === null) nev.set(p.serviceId, (nev.get(p.serviceId) ?? 0) + Number(p.provize));
+  let nej = zapnute[0];
+  for (const s of zapnute) if ((nev.get(s.serviceId) ?? 0) > (nev.get(nej.serviceId) ?? 0)) nej = s;
+  return nej.serviceId;
+}

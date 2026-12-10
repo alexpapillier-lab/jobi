@@ -80,7 +80,8 @@ function DialogPrijeti({ v, prijmy, faktury, nazev, dnes, zavri, hotovo }: { v: 
   const s = stavVyuctovani(v, prijmy);
   const [castka, setCastka] = useState(s.zbyva ? String(s.zbyva).replace(".", ",") : "");
   const [prijato, setPrijato] = useState(dnesIso(dnes));
-  const [zdroj, setZdroj] = useState<ProvizePrijem["zdroj"]>("ucet");
+  // Provize se na účet nevyplácí: nový zápis jen hotově nebo fakturou Jobi (stará data „na účet“ se dál zobrazí).
+  const [zdroj, setZdroj] = useState<ProvizePrijem["zdroj"]>("hotove");
   const [fakturaId, setFakturaId] = useState("");
   const [poznamka, setPoznamka] = useState("");
   const [klic] = useState(() => novyKlic());
@@ -149,7 +150,7 @@ function DialogPrijeti({ v, prijmy, faktury, nazev, dnes, zavri, hotovo }: { v: 
               <label className="ek-pole s2"><span>Přijato dne</span><input className="ow-input" type="date" value={prijato} max={dnesIso(dnes)} onChange={(e) => setPrijato(e.target.value)} /></label>
               <label className="ek-pole s2"><span>Způsob</span>
                 <select className="ow-input" value={zdroj} onChange={(e) => setZdroj(e.target.value as ProvizePrijem["zdroj"])}>
-                  <option value="ucet">Na účet</option><option value="hotove">Hotově</option><option value="faktura">Fakturou Jobi</option>
+                  <option value="hotove">Hotově</option><option value="faktura">Fakturou Jobi</option>
                 </select>
               </label>
               {zdroj === "faktura" && (
