@@ -14,12 +14,19 @@ type Svc = SupabaseClient<any, any, any>;
 
 export type DruhEmailu = "faktura" | "upominka_pred" | "upominka_1" | "upominka_5";
 
-export async function pdfZHtml(html: string): Promise<{ ok: true; pdf: Uint8Array<ArrayBuffer> } | { ok: false; chyba: string; status: number }> {
+/**
+ * PDF z HTML přes Cloudflare Browser Rendering.
+ * `cekatNaDorovnani`: doklad ze šablony JobiDocs sám hlásí, že doměřil stránku
+ * (`html[data-fit="done"]`, stejně jako v document-pdf) – bez čekání by se
+ * vytisklo před zmenšením písma u šablon „na jednu stranu“.
+ */
+export async function pdfZHtml(html: string, volby: { cekatNaDorovnani?: boolean } = {}): Promise<{ ok: true; pdf: Uint8Array<ArrayBuffer> } | { ok: false; chyba: string; status: number }> {
   const ucet = Deno.env.get("CF_ACCOUNT_ID") ?? "";
   const token = Deno.env.get("CF_BROWSER_RENDERING_TOKEN") ?? "";
   if (!ucet || !token) return { ok: false, chyba: "PDF na serveru není nastavené (CF_ACCOUNT_ID / CF_BROWSER_RENDERING_TOKEN).", status: 503 };
   const telo = JSON.stringify({
     html,
+    ...(volby.cekatNaDorovnani ? { waitForSelector: { selector: 'html[data-fit="done"]', timeout: 10000 } } : {}),
     gotoOptions: { waitUntil: "load", timeout: 20000 },
     pdfOptions: { format: "a4", printBackground: true, preferCSSPageSize: true },
   });

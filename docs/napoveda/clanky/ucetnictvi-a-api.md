@@ -2,11 +2,11 @@
 id: ucetnictvi-a-api
 kategorie: api-a-ucetnictvi
 nazev: Napojení na iDoklad, Fakturoid a vlastní systémy
-shrnuti: Odeslání faktur do iDokladu a Fakturoidu, veřejný ceník a sklad pro váš web, zápis přes token a oznámení o změnách.
+shrnuti: Odeslání faktur do iDokladu a Fakturoidu, faktury vystavené z e-shopu přes API, veřejný ceník a sklad pro váš web, zápis přes token a oznámení o změnách.
 obrazovky: [invoices, settings:service_billing, settings:service_api]
 pruvodci: [faktury, nastaveni-api, objednavky-z-webu]
-klicova_slova: [idoklad, fakturoid, účetnictví, účetní, api, token, webhook, napojení, integrace, e-shop, pokladna]
-overeno: 2026-12-07
+klicova_slova: [idoklad, fakturoid, účetnictví, účetní, api, token, webhook, napojení, integrace, e-shop, pokladna, faktura z e-shopu, api faktury, pdf faktury]
+overeno: 2026-12-09
 ---
 
 ## iDoklad a Fakturoid
@@ -38,6 +38,20 @@ Statický web se sám nedozví, že jste zdražili. Do pole **Upozornění na zm
 Udržuje sklad nebo ceník jiný systém, třeba pokladna nebo e-shop? S **tokenem** může zakládat, upravovat a mazat produkty i opravy a zakládat a přejmenovávat značky, kategorie a modely. Mazání značek, kategorií a modelů zůstává v aplikaci, aby se omylem neodnesl celý katalog. {{dostupnost:api}}
 
 Token vydává majitel nebo administrátor. Ukáže se jen jednou, hned po vytvoření, takže si ho rovnou uložte. Každý token jde kdykoli odvolat.
+
+## Faktury přes API
+
+Prodáváte přes e-shop nebo vlastní web a fakturujete v jobi? Váš systém může fakturu v jobi **vystavit sám**, přečíst faktury pro účetnictví, stáhnout PDF a označit fakturu jako zaplacenou nebo ji stornovat. Potřebujete API a modul Fakturace. {{dostupnost:api}}
+
+Faktura z API dostane číslo z vaší řady, údaje firmy, bankovní účet, QR platbu i stejnou šablonu jako faktura vystavená v aplikaci. V přehledu faktur ji najdete mezi ostatními a v detailu je u ní **Vznikla: přes API** s číslem objednávky z e-shopu. Zákazníkovi jobi nic samo neposílá – fakturu mu pošle váš e-shop, nebo ji odešlete tlačítkem Odeslat e-mailem.
+
+V **{{nastaveni:service_api}}** v části **Faktury přes API**:
+
+- vydáte token se zaškrtnutým **Vystavovat faktury a měnit jejich stav** (pro účetní program stačí **Číst faktury a stahovat PDF**),
+- zvolíte, co se s fakturou stane, když program neřekne jinak: **Uložit jako koncept** (doporučeno – zkontrolujete ji a vystavíte v jobi), nebo **Rovnou vystavit**,
+- zkopírujete ukázku pro programátora a odkaz na dokumentaci.
+
+Jedna objednávka z e-shopu nikdy nedostane dvě faktury, ani když se požadavek kvůli výpadku sítě pošle znovu. Zaplacenou fakturu nejde přes API stornovat; vystavte k ní dobropis. Když chcete, aby se váš web dozvěděl o vystavení, zaplacení nebo stornu faktury, zaškrtněte tyto události u **webhooku** ve stejné sekci.
 
 ## Objednávky z webu zpět do jobi
 

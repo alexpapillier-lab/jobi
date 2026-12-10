@@ -456,6 +456,10 @@ verify_jwt = false
 [functions.api-orders]
 verify_jwt = false
 
+# API na faktury (/v1/invoices): ověřuje token jobi_… sám, JWT Supabase nemá.
+[functions.api-invoices]
+verify_jwt = false
+
 # Odesílání webhooků objednávek: volá ho pg_cron (tajemství z Vaultu v těle)
 # i aplikace s tokenem člena (zkušební webhook, „pošli hned“) – identitu
 # ověřuje sama uvnitř.
