@@ -11,6 +11,29 @@
   ],
   "funkce": {
     "alerts-check": {},
+    "api-invoices": {
+      "volajici": [
+        "api-A",
+        "api-cizi",
+        "A",
+        "anon"
+      ],
+      "telo": {
+        "customer_id": "$B:customers",
+        "firma_id": "$B:firmy",
+        "branch_id": "$B:branches",
+        "related_invoice": "$B:invoices",
+        "items": [
+          {
+            "name": "Izolace",
+            "unit_price": 1,
+            "vat_rate": 0
+          }
+        ],
+        "status": "draft"
+      },
+      "poznamka": "API token servisu A vystavuje fakturu s vazbami (zákazník, firma, pobočka, související doklad) na servis B → 422 bez zápisu; GET s id ze servisu B → 4xx; cizí/vymyšlený token a JWT uživatele → 401"
+    },
     "api-orders": {
       "volajici": [
         "api-A",

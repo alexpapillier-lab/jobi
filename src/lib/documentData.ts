@@ -8,21 +8,16 @@
 import { radkyPoli, textPoli, type TypZarizeni } from "../../supabase/functions/_shared/obory";
 import type { DocumentData, LineItem, Party } from "../../jobidocs/core/types";
 import { hrubaCena, konecnaCena } from "./slevaZakazky";
-import { computeTotals } from "./invoiceMath";
-import { ibanZCislaUctu } from "./banka";
 import type { TicketEx } from "../pages/Orders";
 import type { WarrantyClaimRow } from "../pages/Orders/hooks/useWarrantyClaims";
 import { reklamovaneOpravyReklamace } from "./reklamacePrijem";
 import type { CompanyData } from "./companyData";
 import { portalUrl } from "./portal";
-import type { Database } from "../types/supabase";
 import { technikPrace } from "./rootOwner";
 import { mapujPodpisPrevzeti, obrazekPodpisuPrevzeti, souhlasDoDokumentu, type PodpisPrevzeti } from "./souhlasPrevzeti";
 
 export type { DocumentData } from "../../jobidocs/core/types";
 
-type Invoice = Database["public"]["Tables"]["invoices"]["Row"];
-type InvoiceItem = Database["public"]["Tables"]["invoice_items"]["Row"];
 
 const s = (v: unknown): string | undefined => (typeof v === "string" && v.trim() ? v.trim() : undefined);
 
@@ -259,90 +254,11 @@ function podpisReklamace(claim: WarrantyClaimRow): Pick<DocumentData, "consent" 
   return { consent: souhlasDoDokumentu(podpis.intakeConsent), intakeSignature: obrazekPodpisuPrevzeti(podpis) };
 }
 
-type InvoiceKind = "invoice" | "proforma" | "credit_note";
-
-/**
- * Rekapitulace DPH po sazbách z uložených položek dokladu.
- *
- * Vychází z uloženého `line_total`, ne z přepočtu `qty × unit_price`:
- * databáze drží množství na tři desetinná místa, takže by přepočet mohl
- * dát jiný základ, než jaký je uložený v hlavičce faktury.
- */
-function rozpisDph(items: InvoiceItem[]): Array<{ rate: number; base: number; vat: number }> | undefined {
-  const r = computeTotals(items.map((it) => ({ name: it.name, qty: 1, unit: it.unit, unit_price: it.line_total, vat_rate: it.vat_rate }))).vat_breakdown;
-  return r.length > 0 ? r : undefined;
-}
-
-/** Nadpis dokladu podle druhu; „daňový doklad“ smí na fakturu psát jen plátce DPH. */
-export function nadpisDokladu(kind: InvoiceKind, vatPayer: boolean): string {
-  if (kind === "proforma") return "Zálohová faktura";
-  if (kind === "credit_note") return "Dobropis";
-  return vatPayer ? "Faktura – daňový doklad" : "Faktura";
-}
-
-/**
- * Faktura, zálohová faktura nebo dobropis (podle inv.kind).
- *
- * `souvisejiciCislo` je číslo původní faktury u dobropisu, resp. zálohy
- * u vyúčtovací faktury – jde do textu dokladu a do {{extra.souvisejiciDoklad}}.
- */
-export function invoiceDocumentData(inv: Invoice, items: InvoiceItem[], cd: CompanyData, vatPayer = true, ticketCode?: string, souvisejiciCislo?: string): DocumentData {
-  const kind: InvoiceKind = inv.kind === "proforma" || inv.kind === "credit_note" ? inv.kind : "invoice";
-  const sorted = [...items].sort((a, b) => a.sort_order - b.sort_order);
-  // QR platba chce IBAN; když servis vyplnil jen číslo účtu, odvodí se z něj.
-  const iban = (inv.supplier_iban || cd.iban || "").replace(/\s/g, "") || ibanZCislaUctu(inv.supplier_bank_account ?? cd.bankAccount) || "";
-  // SPAYD jen pro kladnou částku – dobropis (a vyúčtování na nulu) nikdo neplatí.
-  const spayd = iban && inv.total > 0
-    ? ["SPD*1.0", `ACC:${iban}`, `AM:${inv.total.toFixed(2)}`, `CC:${inv.currency || "CZK"}`, inv.variable_symbol ? `X-VS:${inv.variable_symbol}` : "", `MSG:${kind === "proforma" ? "Zaloha" : "Faktura"} ${inv.number}`].filter(Boolean).join("*")
-    : undefined;
-  // Vazba na původní doklad musí být na dobropisu vždy, i když si uživatel poznámku přepsal.
-  const vazba = kind === "credit_note" && souvisejiciCislo ? `Dobropis k faktuře ${souvisejiciCislo}` : undefined;
-  const poznamka = s(inv.notes);
-  const note = vazba && !poznamka?.includes(souvisejiciCislo!) ? [vazba, poznamka].filter(Boolean).join("\n") : poznamka ?? vazba;
-  return {
-    title: nadpisDokladu(kind, vatPayer),
-    number: inv.number,
-    relatedNumber: ticketCode,
-    service: {
-      name: s(inv.supplier_name) ?? s(cd.name),
-      ico: s(inv.supplier_ico) ?? s(cd.ico),
-      dic: s(inv.supplier_dic) ?? s(cd.dic),
-      address: s(inv.supplier_address) ?? serviceParty(cd).address,
-      phone: s(inv.supplier_phone) ?? s(cd.phone),
-      email: s(inv.supplier_email) ?? s(cd.email),
-      web: s(cd.website)?.replace(/^https?:\/\//, ""),
-    },
-    customer: {
-      name: s(inv.customer_name),
-      ico: s(inv.customer_ico),
-      dic: s(inv.customer_dic),
-      address: s(inv.customer_address),
-      email: s(inv.customer_email),
-      phone: s(inv.customer_phone),
-    },
-    // Záloha není zdanitelné plnění – DUZP na ní být nesmí.
-    dates: { issued: inv.issue_date, due: inv.due_date, taxable: kind === "proforma" ? undefined : s(inv.taxable_date) },
-    items: sorted.map((it) => ({ name: it.name, qty: it.qty, unit: it.unit, unitPrice: it.unit_price, vatRate: it.vat_rate, total: it.line_total })),
-    totals: {
-      subtotal: inv.subtotal,
-      vat: inv.vat_amount,
-      total: inv.total,
-      rounding: inv.rounding || undefined,
-      // Rekapitulace po sazbách se počítá z položek dokladu stejným výpočtem
-      // jako v editoru – doklad tak ukazuje přesně ta čísla, která uživatel
-      // před vystavením viděl na obrazovce.
-      vatBreakdown: vatPayer ? rozpisDph(sorted) : undefined,
-      currency: inv.currency || "CZK",
-      vatPayer,
-    },
-    note,
-    payment: {
-      account: s(inv.supplier_bank_account) ?? s(cd.bankAccount),
-      iban: s(inv.supplier_iban) ?? s(cd.iban),
-      swift: s(inv.supplier_swift) ?? s(cd.swift),
-      vs: s(inv.variable_symbol),
-      spayd,
-    },
-    extra: { druhDokladu: kind, souvisejiciDoklad: souvisejiciCislo ?? "" },
-  };
-}
+/* Faktura → podklad dokladu je sdílený s edge funkcí api-invoices (PDF z API
+   musí vypadat stejně jako tisk z aplikace). */
+import { invoiceDocumentData as dokladFaktury, type DokladFaktury } from "../../supabase/functions/_shared/fakturaDokument";
+export { nadpisDokladu } from "../../supabase/functions/_shared/fakturaDokument";
+/** Podklad faktury je DocumentData – kdyby se tvary rozešly, ohlásí to typecheck tady. */
+export const invoiceDocumentData: (...a: Parameters<typeof dokladFaktury>) => DocumentData = dokladFaktury;
+const _sedi: DocumentData = {} as DokladFaktury;
+void _sedi;

@@ -90,6 +90,8 @@ jobs:
             supabase/functions/_shared/smsSouhlas.ts \
             supabase/functions/portal-ticket/index.ts \
             supabase/functions/public-order-form/index.ts \
+            supabase/functions/public-embed/index.ts \
+            supabase/functions/_shared/embedy.ts \
             supabase/functions/jobi-faktury/index.ts \
             supabase/functions/jobi-fakturace-automat/index.ts \
             supabase/functions/_shared/ares.ts \
@@ -98,6 +100,8 @@ jobs:
             supabase/functions/service-create/index.ts \
             supabase/functions/_shared/limitUzivatele.ts \
             supabase/functions/document-pdf/index.ts \
+            supabase/functions/api-invoices/index.ts \
+            supabase/functions/api-tokens-manage/index.ts \
             supabase/functions/_shared/pripominky.ts \
             supabase/functions/email-odhlaseni/index.ts \
             supabase/functions/_shared/pozvanka.ts \

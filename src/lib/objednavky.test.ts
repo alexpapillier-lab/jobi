@@ -477,8 +477,13 @@ describe("vložitelný formulář Jobi", () => {
 
   it("číslo objednávky a nastavení formuláře", () => {
     expect(novyKodObjednavky(ted)).toMatch(/^JOBI-261013-[2-9A-HJ-NP-Z]{6}$/);
-    expect(nastaveniFormulare({ zapnuto: true, uvod: " Ahoj ", podminkyUrl: "javascript:alert(1)" })).toEqual({ zapnuto: true, uvod: "Ahoj", podminkyUrl: null });
-    expect(nastaveniFormulare(undefined)).toEqual({ zapnuto: false, uvod: "", podminkyUrl: null });
+    expect(nastaveniFormulare({ zapnuto: true, uvod: " Ahoj ", podminkyUrl: "javascript:alert(1)" })).toEqual({ zapnuto: true, uvod: "Ahoj", podminkyUrl: null, akcent: null });
+    expect(nastaveniFormulare(undefined)).toEqual({ zapnuto: false, uvod: "", podminkyUrl: null, akcent: null });
+    // Barva jde do CSS na cizím webu – projde jen #rrggbb.
+    expect(nastaveniFormulare({ akcent: " #E11D48 " }).akcent).toBe("#e11d48");
+    for (const spatne of ["red", "#fff", "#e11d48;background:url(x)", "url(javascript:x)", 12]) {
+      expect(nastaveniFormulare({ akcent: spatne }).akcent, String(spatne)).toBeNull();
+    }
   });
 });
 

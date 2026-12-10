@@ -226,6 +226,9 @@ export function InvoiceDetail({
             <DetailRow label="DUZP" value={formatDate(inv.taxable_date)} />
             <DetailRow label="Variabilní symbol" value={inv.variable_symbol} />
             <DetailRow label="Měna" value={inv.currency} />
+            {inv.zdroj === "api" && (
+              <DetailRow label="Vznikla" value={inv.api_external_id ? `přes API · ${inv.api_external_id}` : "přes API"} />
+            )}
           </DetailSection>
 
           {related.length > 0 && (
