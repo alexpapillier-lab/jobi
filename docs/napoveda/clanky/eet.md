@@ -1,0 +1,74 @@
+---
+id: eet
+kategorie: faktury-a-pokladna
+nazev: EET 2.0 v Jobi – co nastavit před spuštěním
+shrnuti: Evidence tržeb od roku 2027: co eviduje Jobi samo z Pokladny, co musí servis zařídit v DIS+ a jak poznat tržbu, která vyžaduje řešení.
+obrazovky: [pokladna, settings:service_eet]
+pruvodci: []
+klicova_slova: [eet, eet 2.0, evidence tržeb, tržba, pok, certifikát, eič, dič, evidenční jednotka, provozovna, dis+, finanční správa, playground, storno, vratka, dobírka, qr platba]
+overeno: 2026-12-10
+---
+
+Od 1. 1. 2027 platí nová evidence tržeb (EET 2.0). Jobi umí tržby evidovat samo: když v **Pokladně** nebo tlačítkem **Zaplatit** u zakázky zapíšete platbu, tržba se hned odešle finanční správě. Obsluha nemusí nic dalšího dělat. Když spojení nevyjde, Jobi tržbu posílá znovu, dokud ji finanční správa nepřijme.
+
+## Co se eviduje
+
+- **Hotovost** vždy.
+- **Platba kartou** na terminálu v provozovně.
+- **Převod nebo QR kód**, jen když ho zákazník zadal přímo u vás na provozovně. V okně platby zaškrtněte **Zaplaceno tady na provozovně**.
+- **Záloha i doplatek** se evidují každý zvlášť, ve chvíli, kdy je zákazník zaplatí.
+- **Storno** a **vrácení části platby** (tlačítko ⤺ u platby v Historii) se evidují jako záporná tržba.
+
+**Neevidují se** převody předem nebo na fakturu, platby přes platební bránu nebo QR kód na webu a dobírky, které dopravce vybere a pošle na účet. Neevidují se ani vklady, výběry a převody mezi pokladnami.
+
+**Dýško** zapsané v okně platby se eviduje, když patří firmě. Když se rozděluje zaměstnancům, nastavte u firmy **Dýško patří: Zaměstnancům** a evidovat se nebude.
+
+**Za koho se tržba eviduje:** za firmu zakázky nebo faktury. U ručního příjmu můžete firmu vybrat v okně příjmu. Pobočka s vlastním IČO (zadaným v nastavení pobočky) eviduje sama za sebe, takže platby z její pokladny nejdou pod hlavní firmu.
+
+## Co musí servis zařídit před spuštěním
+
+### 1. Registrace v DIS+
+
+V daňové informační schránce finanční správy (DIS+) požádejte o přístup k EET, a to za každou firmu (IČO), která v servisu přijímá platby.
+
+### 2. Evidenční jednotky
+
+V DIS+ zaregistrujte každou provozovnu, kde přijímáte platby. Finanční správa jí přidělí číslo, například 11.
+
+### 3. Pokladní certifikát
+
+V DIS+ si pro každou firmu vygenerujte certifikát (soubor .p12) a zapamatujte si jeho heslo. Certifikát platí rok, pak je potřeba nový.
+
+### 4. Nastavení v Jobi
+
+V {{nastaveni:service_eet}} u každé firmy (i u pobočky s vlastním IČO) vyberte, kdo tržby eviduje:
+
+- **Eviduje Jobi**: vyplňte EIČ (obvykle DIČ), čísla evidenčních jednotek pro pobočky a nahrajte certifikát s heslem. Nastavit to může majitel nebo správce servisu.
+- **Jiný systém**: tržby evidujete jinou pokladnou nebo terminálem. Jobi je pak neposílá, aby nebyly v evidenci dvakrát.
+- **Neeviduje**: výchozí stav. Hodí se pro firmy, kterých se EET netýká (například poplatník v paušálním režimu, který si zvolil EET OFF).
+
+### 5. Zkouška
+
+Nově zapnutá evidence běží na zkušebním prostředí finanční správy (Playground). Zaplaťte zkušební platbu a v Historii Pokladny zkontrolujte, že má štítek **EET ✓ test**. Na ostrou evidenci vám ji pak přepneme. Platby zapsané před přepnutím se do ostré evidence neposílají.
+
+Platby, které jste zapsali dřív, než jste EET zapnuli, se dodatečně neevidují.
+
+## Kde vidím, že je všechno v pořádku
+
+V **Historii** Pokladny má každá evidovaná platba štítek **EET**:
+
+- **EET ✓**: finanční správa tržbu přijala. Po klepnutí uvidíte kód POK, pořadové číslo a provozovnu.
+- **EET …**: tržba čeká na odeslání nebo se právě posílá. Odejde sama.
+- **EET !**: tržba vyžaduje řešení. Například chybí certifikát nebo číslo provozovny, nebo certifikát vypršel. Po klepnutí uvidíte důvod a tlačítko **Odeslat znovu**.
+
+Když nějaká tržba vyžaduje řešení nebo čeká déle než hodinu, ukáže se nahoře v Pokladně červený pruh. Tržba musí odejít nejpozději do 48 hodin od zaplacení. Tlačítko **Odeslat čekající** pošle všechny čekající tržby hned.
+
+**Opakované kliknutí nevadí.** Když platbu potvrdíte dvakrát nebo vypadne spojení, Jobi zapíše platbu i tržbu jen jednou.
+
+## Faktury
+
+Fakturu firmy, která eviduje v Jobi, zaplacenou hotově nebo kartou zapište v Pokladně. Faktura se pak označí jako zaplacená sama a tržba se zaeviduje. Ve Fakturách ji jako zaplacenou hotově nebo kartou označit nejde, protože by se tržba nezaevidovala. Převodem ji tam označit jde.
+
+## Účtenka
+
+Účtenka zákazníkovi už podle nových pravidel povinná není. Kód POK najdete u platby v Historii Pokladny.

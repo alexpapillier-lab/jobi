@@ -1,0 +1,293 @@
+import { describe, expect, it } from "vitest";
+import {
+  EET_URL,
+  RE_POK,
+  formatCasCz,
+  formatCastka,
+  jednotkaVypadaPlatne,
+  kanonickeBody,
+  maSeEvidovat,
+  povahaChyby,
+  rozeberOdpoved,
+  sestavZpravu,
+  zkontrolujData,
+  type EetData,
+} from "../../supabase/functions/_shared/eet.ts";
+import { hlavniKlic, rozsifruj, zasifruj } from "../../supabase/functions/_shared/eetSifra.ts";
+import {
+  odesliTrzbu,
+  TEXT_CHYBI_CERTIFIKAT,
+  TEXT_CHYBI_JEDNOTKA,
+  TEXT_PRODUKCE_ZAKAZANA,
+  type TrzbaKOdeslani,
+  type Zavislosti,
+} from "../../supabase/functions/_shared/eetOdeslani.ts";
+
+const b64 = (u: ArrayBuffer | Uint8Array) => Buffer.from(u instanceof Uint8Array ? u : new Uint8Array(u)).toString("base64");
+
+async function novyKlic() {
+  const par = await crypto.subtle.generateKey(
+    { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+    true,
+    ["sign", "verify"],
+  );
+  const pkcs8 = await crypto.subtle.exportKey("pkcs8", par.privateKey);
+  return { par, pkcs8B64: b64(pkcs8) };
+}
+
+const DATA: EetData = {
+  eicPopl: "CZ00000019",
+  idJednotky: "11",
+  idPokl: "JOBI-1A2B3C4D",
+  poradCis: "2027/15",
+  datTrzby: "2027-01-09T16:45:36+01:00",
+  celkTrzba: "1250.00",
+};
+
+const POTVRZENI = (pok: string, varovani = "") => `<?xml version="1.0" encoding="UTF-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/"><soapenv:Body>
+<eet:Odpoved xmlns:eet="http://fs.gov.cz/eet/schema/v4">
+<eet:Hlavicka uuid_zpravy="b3a09b52-7c87-4014-a496-4c7a53cf9125" dat_prij="2027-01-09T16:45:37+01:00"/>
+<eet:Potvrzeni pok="${pok}" test="true"/>${varovani}
+</eet:Odpoved></soapenv:Body></soapenv:Envelope>`;
+const CHYBA = (kod: number) => `<S:Envelope xmlns:S="http://schemas.xmlsoap.org/soap/envelope/"><S:Body>
+<Odpoved xmlns="http://fs.gov.cz/eet/schema/v4"><Hlavicka dat_odmit="2027-01-09T16:45:37+01:00"/>
+<Chyba kod="${kod}" test="true">Chyba
+  zpracovani</Chyba></Odpoved></S:Body></S:Envelope>`;
+const POK = "9f4d95ca-3709-4f5e-bbc7-986a62bc2ad9-ff";
+
+describe("EET – formát dat", () => {
+  it("částka má vždy dvě desetinná místa a nikdy -0.00", () => {
+    expect(formatCastka(1250)).toBe("1250.00");
+    expect(formatCastka(249.5)).toBe("249.50");
+    expect(formatCastka(-300)).toBe("-300.00");
+    expect(formatCastka(0.1 + 0.2)).toBe("0.30");
+    expect(formatCastka(-0)).toBe("0.00");
+    expect(formatCastka(-0.001)).toBe("0.00");
+  });
+
+  it("čas je v české zóně s posunem (zima +01:00, léto +02:00) – stejně jako SQL eet_cas", () => {
+    expect(formatCasCz(new Date("2027-01-09T15:45:36.700Z"))).toBe("2027-01-09T16:45:36+01:00");
+    expect(formatCasCz(new Date("2027-06-09T03:25:28Z"))).toBe("2027-06-09T05:25:28+02:00");
+    // Přechod na letní čas 28. 3. 2027 ve 2:00 SEČ.
+    expect(formatCasCz(new Date("2027-03-28T00:59:59Z"))).toBe("2027-03-28T01:59:59+01:00");
+    expect(formatCasCz(new Date("2027-03-28T01:00:00Z"))).toBe("2027-03-28T03:00:00+02:00");
+  });
+
+  it("kontrola dat hlídá EIČ, pořadové číslo, pokladní zařízení a částku", () => {
+    expect(zkontrolujData(DATA)).toEqual([]);
+    expect(zkontrolujData({ ...DATA, eicPopl: "12345678" }).length).toBe(1);
+    expect(zkontrolujData({ ...DATA, poradCis: "x".repeat(26) }).length).toBe(1);
+    expect(zkontrolujData({ ...DATA, idPokl: "x".repeat(21) }).length).toBe(1);
+    expect(zkontrolujData({ ...DATA, celkTrzba: "-0.00" }).length).toBe(1);
+    expect(zkontrolujData({ ...DATA, celkTrzba: "12.5" }).length).toBe(1);
+  });
+
+  it("číslo jednotky má aspoň 2 číslice a končí 1–4 (jinak EET hlásí varování 6)", () => {
+    expect(jednotkaVypadaPlatne("11")).toBe(true);
+    expect(jednotkaVypadaPlatne("1234")).toBe(true);
+    expect(jednotkaVypadaPlatne("5")).toBe(false);
+    expect(jednotkaVypadaPlatne("15")).toBe(false);
+  });
+
+  it("Body je kanonické: atributy podle abecedy, prázdné elementy rozepsané", () => {
+    const body = kanonickeBody({ uuidZpravy: "b3a09b52-7c87-4014-a496-4c7a53cf9125", datOdesl: DATA.datTrzby, prvniZaslani: false }, DATA, "B-1");
+    expect(body).toContain('<eet:Hlavicka dat_odesl="2027-01-09T16:45:36+01:00" prvni_zaslani="false" uuid_zpravy="b3a09b52-7c87-4014-a496-4c7a53cf9125"></eet:Hlavicka>');
+    expect(body).toContain('<eet:Data celk_trzba="1250.00" dat_trzby="2027-01-09T16:45:36+01:00" eic_popl="CZ00000019" id_jednotky="11" id_pokl="JOBI-1A2B3C4D" porad_cis="2027/15"></eet:Data>');
+    expect(body).not.toMatch(/\/>/);
+  });
+});
+
+describe("EET – podpis zprávy", () => {
+  it("digest odpovídá Body a podpis SignedInfo jde ověřit veřejným klíčem", async () => {
+    const { par } = await novyKlic();
+    const xml = await sestavZpravu(
+      { uuidZpravy: "b3a09b52-7c87-4014-a496-4c7a53cf9125", datOdesl: DATA.datTrzby, prvniZaslani: true },
+      DATA,
+      { certDerB64: "AAAA", klic: par.privateKey },
+    );
+    const body = /<soap:Body[\s\S]*<\/soap:Body>/.exec(xml)![0];
+    const signedInfo = /<ds:SignedInfo[\s\S]*<\/ds:SignedInfo>/.exec(xml)![0];
+    const digest = /<ds:DigestValue>([^<]+)<\/ds:DigestValue>/.exec(xml)![1];
+    const podpis = /<ds:SignatureValue>([^<]+)<\/ds:SignatureValue>/.exec(xml)![1];
+    expect(b64(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body)))).toBe(digest);
+    const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", par.publicKey, Buffer.from(podpis, "base64"), new TextEncoder().encode(signedInfo));
+    expect(ok).toBe(true);
+    expect(xml).toContain('<wsse:BinarySecurityToken');
+    expect(new TextEncoder().encode(xml).length).toBeLessThan(12 * 1024);
+  });
+
+  it("chybná data zprávu vůbec nesestaví", async () => {
+    const { par } = await novyKlic();
+    await expect(sestavZpravu({ uuidZpravy: "b3a09b52-7c87-4014-a496-4c7a53cf9125", datOdesl: DATA.datTrzby, prvniZaslani: true }, { ...DATA, eicPopl: "X" }, { certDerB64: "AAAA", klic: par.privateKey }))
+      .rejects.toThrow();
+  });
+});
+
+describe("EET – odpověď", () => {
+  it("potvrzení s POK, testovací příznak a varování (libovolné prefixy)", () => {
+    const o = rozeberOdpoved(POTVRZENI(POK, '<eet:Varovani kod_varov="6">id_jednotky neodpovida formatem</eet:Varovani>'));
+    expect(o).toMatchObject({ typ: "potvrzeni", pok: POK, test: true, uuidZpravy: "b3a09b52-7c87-4014-a496-4c7a53cf9125" });
+    expect(o?.varovani).toEqual([{ kod: 6, text: "id_jednotky neodpovida formatem" }]);
+    expect(RE_POK.test(POK)).toBe(true);
+  });
+
+  it("chyba s kódem, výchozí jmenný prostor", () => {
+    expect(rozeberOdpoved(CHYBA(4))).toMatchObject({ typ: "chyba", kod: 4, text: "Chyba zpracovani", test: true });
+  });
+
+  it("neznámý tvar (HTML, SOAP Fault, POK ve špatném tvaru) = null", () => {
+    expect(rozeberOdpoved("<html>502 Bad Gateway</html>")).toBeNull();
+    expect(rozeberOdpoved(POTVRZENI("neplatny"))).toBeNull();
+  });
+
+  it("povaha chyby: záporné znovu, kladné oprava, 0 ověřovací mód", () => {
+    expect(povahaChyby(-1)).toBe("znovu");
+    expect(povahaChyby(4)).toBe("oprava");
+    expect(povahaChyby(0)).toBe("overeno");
+  });
+});
+
+describe("EET – co se eviduje (zrcadlo SQL eet_ma_evidovat)", () => {
+  const p = { smer: "prijem" as const, druh: "zakazka", zpusob: "cash" as const };
+  it("hotovost a karta ano, převod jen na provozovně", () => {
+    expect(maSeEvidovat(p)).toBe(true);
+    expect(maSeEvidovat({ ...p, zpusob: "card" })).toBe(true);
+    expect(maSeEvidovat({ ...p, zpusob: "transfer" })).toBe(false);
+    expect(maSeEvidovat({ ...p, zpusob: "transfer", eetEvidovat: true })).toBe(true);
+  });
+  it("ruční vyřazení, výdaje, vklady a převody mezi pokladnami ne", () => {
+    expect(maSeEvidovat({ ...p, eetEvidovat: false })).toBe(false);
+    expect(maSeEvidovat({ ...p, smer: "vydej" })).toBe(false);
+    expect(maSeEvidovat({ ...p, druh: "vklad" })).toBe(false);
+    expect(maSeEvidovat({ ...p, druh: "prevod" })).toBe(false);
+  });
+  it("dýško jen podle nastavení firmy nebo výslovné volby", () => {
+    const d = { ...p, druh: "prijem", kategorie: "Dýško" };
+    expect(maSeEvidovat(d)).toBe(false);
+    expect(maSeEvidovat(d, { dyskoEvidovat: true })).toBe(true);
+    expect(maSeEvidovat({ ...d, eetEvidovat: true })).toBe(true);
+  });
+});
+
+describe("EET – šifrování certifikátu", () => {
+  const hlavni = new Uint8Array(32).map((_, i) => i + 1);
+  const obsah = { klic: "a2xpYw==", cert: "Y2VydA==" };
+
+  it("projde tam a zpět jen se stejným klíčem a stejným nastavením", async () => {
+    const sifra = await zasifruj(hlavni, "nastaveni-1", obsah);
+    expect(sifra).not.toContain(obsah.klic);
+    await expect(rozsifruj(hlavni, "nastaveni-1", sifra)).resolves.toEqual(obsah);
+    await expect(rozsifruj(hlavni, "nastaveni-2", sifra)).rejects.toThrow(/rozšifrovat/);
+    await expect(rozsifruj(new Uint8Array(32), "nastaveni-1", sifra)).rejects.toThrow(/rozšifrovat/);
+  });
+
+  it("dvě šifry téhož obsahu se liší (náhodné IV)", async () => {
+    expect(await zasifruj(hlavni, "n", obsah)).not.toBe(await zasifruj(hlavni, "n", obsah));
+  });
+
+  it("chybějící nebo krátký hlavní klíč je chyba, ne slabá šifra", () => {
+    expect(() => hlavniKlic(undefined)).toThrow(/Chybí/);
+    expect(() => hlavniKlic(Buffer.alloc(16).toString("base64"))).toThrow(/32/);
+    expect(hlavniKlic(Buffer.alloc(32, 7).toString("base64")).length).toBe(32);
+  });
+});
+
+describe("EET – odeslání tržby z fronty", () => {
+  const TRZBA: TrzbaKOdeslani = {
+    id: "t1",
+    nastaveni_id: "n1",
+    prostredi: "playground",
+    eic: "CZ00000019",
+    id_jednotky: "11",
+    id_pokl: "JOBI-1A2B3C4D",
+    porad_cis: "2027/15",
+    dat_trzby: "2027-01-09T16:45:36+01:00",
+    celk_trzba: "1250.00",
+    prvni_odeslano_at: null,
+  };
+
+  async function zavislosti(odpoved: string | Error, navic: Partial<Zavislosti> = {}) {
+    const { pkcs8B64 } = await novyKlic();
+    const volani: Array<{ url: string; telo: string }> = [];
+    const f = (async (url: string, init?: RequestInit) => {
+      volani.push({ url: String(url), telo: String(init?.body) });
+      if (odpoved instanceof Error) throw odpoved;
+      return new Response(odpoved, { status: 200 });
+    }) as unknown as typeof fetch;
+    const z: Zavislosti = {
+      produkcePovolena: false,
+      fetch: f,
+      ted: () => new Date("2027-01-09T15:46:00Z"),
+      nactiCertifikat: async () => ({ tajemstvi: { klic: pkcs8B64, cert: "AAAA" }, cn: "CZ00000019", platnyDo: new Date("2027-05-14T00:00:00Z") }),
+      ...navic,
+    };
+    return { z, volani };
+  }
+
+  it("potvrzení → POK; první zaslání na Playground", async () => {
+    const { z, volani } = await zavislosti(POTVRZENI(POK));
+    const v = await odesliTrzbu(TRZBA, z);
+    expect(v).toMatchObject({ vysledek: "potvrzeno", pok: POK, test: true, prvniZaslani: true });
+    expect(volani).toHaveLength(1);
+    expect(volani[0].url).toBe(EET_URL.playground);
+    expect(volani[0].telo).toContain('prvni_zaslani="true"');
+  });
+
+  it("opakování po odeslání: prvni_zaslani=false, nové UUID, stejná Data", async () => {
+    const { z, volani } = await zavislosti(POTVRZENI(POK));
+    const v1 = await odesliTrzbu(TRZBA, z);
+    const v2 = await odesliTrzbu({ ...TRZBA, prvni_odeslano_at: "2027-01-09T15:45:40Z" }, z);
+    expect(v2.prvniZaslani).toBe(false);
+    expect(v2.uuidZpravy).not.toBe(v1.uuidZpravy);
+    expect(volani[1].telo).toContain('prvni_zaslani="false"');
+    const data = (t: string) => /<eet:Data [^>]*>/.exec(t)![0];
+    expect(data(volani[1].telo)).toBe(data(volani[0].telo));
+  });
+
+  it("produkce bez povolení nic neodešle", async () => {
+    const { z, volani } = await zavislosti(POTVRZENI(POK));
+    const v = await odesliTrzbu({ ...TRZBA, prostredi: "produkce" }, z);
+    expect(v).toMatchObject({ vysledek: "odmitnuto", text: TEXT_PRODUKCE_ZAKAZANA });
+    expect(volani).toHaveLength(0);
+  });
+
+  it("produkce s povolením jde na produkční adresu", async () => {
+    const { z, volani } = await zavislosti(POTVRZENI(POK), { produkcePovolena: true });
+    await odesliTrzbu({ ...TRZBA, prostredi: "produkce" }, z);
+    expect(volani[0].url).toBe(EET_URL.produkce);
+  });
+
+  it("bez jednotky, bez certifikátu, s cizím nebo propadlým certifikátem se neodesílá", async () => {
+    const { z, volani } = await zavislosti(POTVRZENI(POK));
+    expect((await odesliTrzbu({ ...TRZBA, id_jednotky: null }, z)).text).toBe(TEXT_CHYBI_JEDNOTKA);
+    expect((await odesliTrzbu(TRZBA, { ...z, nactiCertifikat: async () => null })).text).toBe(TEXT_CHYBI_CERTIFIKAT);
+    const cert = await z.nactiCertifikat("n1");
+    expect((await odesliTrzbu(TRZBA, { ...z, nactiCertifikat: async () => ({ ...cert!, cn: "CZ683555118" }) })).text).toMatch(/patří CZ683555118/);
+    expect((await odesliTrzbu(TRZBA, { ...z, nactiCertifikat: async () => ({ ...cert!, platnyDo: new Date("2027-01-01") }) })).text).toMatch(/vypršel/);
+    expect((await odesliTrzbu(TRZBA, { ...z, nactiCertifikat: async () => { throw new Error("Certifikát EET nejde rozšifrovat."); } })).text).toMatch(/rozšifrovat/);
+    expect(volani).toHaveLength(0);
+  });
+
+  it("chyba EET: kód a lidský text; kód 0 mimo ověřovací mód se nebere jako úspěch", async () => {
+    const { z } = await zavislosti(CHYBA(4));
+    expect(await odesliTrzbu(TRZBA, z)).toMatchObject({ vysledek: "chyba", kod: 4 });
+    const { z: z0 } = await zavislosti(CHYBA(0));
+    expect(await odesliTrzbu(TRZBA, z0)).toMatchObject({ vysledek: "chyba", kod: 8 });
+    const { z: zm } = await zavislosti(CHYBA(-1));
+    expect(await odesliTrzbu(TRZBA, zm)).toMatchObject({ vysledek: "chyba", kod: -1 });
+  });
+
+  it("výpadek sítě a neznámá odpověď jsou dočasné chyby", async () => {
+    const { z } = await zavislosti(new Error("connection reset"));
+    expect((await odesliTrzbu(TRZBA, z)).vysledek).toBe("sit");
+    const { z: z2 } = await zavislosti("<html>503</html>");
+    expect((await odesliTrzbu(TRZBA, z2)).vysledek).toBe("neznama_odpoved");
+  });
+
+  it("záporná tržba (storno) se pošle se znaménkem", async () => {
+    const { z, volani } = await zavislosti(POTVRZENI(POK));
+    await odesliTrzbu({ ...TRZBA, celk_trzba: -300 }, z);
+    expect(volani[0].telo).toContain('celk_trzba="-300.00"');
+  });
+});

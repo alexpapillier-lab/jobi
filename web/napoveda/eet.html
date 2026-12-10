@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EET 2.0 v Jobi – co nastavit před spuštěním – nápověda jobi</title>
+  <meta name="description" content="Evidence tržeb od roku 2027: co eviduje Jobi samo z Pokladny, co musí servis zařídit v DIS+ a jak poznat tržbu, která vyžaduje řešení.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://appjobi.com/napoveda/eet">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="jobi">
+  <meta property="og:locale" content="cs_CZ">
+  <meta property="og:url" content="https://appjobi.com/napoveda/eet">
+  <meta property="og:title" content="EET 2.0 v Jobi – co nastavit před spuštěním – nápověda jobi">
+  <meta property="og:description" content="Evidence tržeb od roku 2027: co eviduje Jobi samo z Pokladny, co musí servis zařídit v DIS+ a jak poznat tržbu, která vyžaduje řešení.">
+  <meta property="og:image" content="https://appjobi.com/img/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <!-- Písma jsou vlastní soubory ve /fonts, web nenačítá nic z cizích serverů. -->
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/kalibr.css?v=202612101000">
+  <link rel="stylesheet" href="/kalibr-pages-b.css?v=202612062200">
+  <link rel="stylesheet" href="/kalibr-v3.css?v=202612101500">
+  <style>
+    .napoveda-video { margin: 24px 0; }
+    .napoveda-video video { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid rgba(127, 127, 127, 0.25); background: #111; }
+    .napoveda-video figcaption { margin-top: 8px; font-size: 14px; opacity: 0.75; }
+  </style>
+  <script src="/app.js?v=202612101500" defer></script>
+</head>
+<body>
+<a class="skip" href="#obsah">Přeskočit na obsah</a>
+
+<!-- ============ HLAVIČKA (sdílená komponenta) ============ -->
+<header class="nav" id="hlavicka">
+  <div class="wrap nav-in">
+    <div class="brand-box">
+      <a class="brand" href="/" aria-label="jobi – domů">
+        <svg class="mark" viewBox="0 0 260 260" aria-hidden="true" focusable="false"><rect width="260" height="260" rx="58" fill="#2ec8ff"/><path fill="#fff" transform="translate(130 130) scale(0.7) translate(-132.8 -159.5) scale(1,-1) translate(0,-260) translate(46.55,15.48)" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></svg>
+        <b>jobi</b>
+      </a>
+    </div>
+    <nav class="nav-links" aria-label="Hlavní navigace">
+      <a href="/funkce">Funkce</a>
+      <a href="/upravy-na-miru">Úpravy na míru</a>
+      <a href="/cenik">Ceník</a>
+      <a href="/prechod-na-jobi">Přechod na jobi</a>
+      <a href="/o-nas">O&nbsp;nás</a>
+    </nav>
+    <div class="nav-act">
+      <a class="nav-login" href="/servis/">Přihlásit se</a>
+      <a class="btn btn-primary btn-sm" href="/servis/?registrace=1"><span class="cta-long">Vyzkoušet zdarma</span><span class="cta-short">Vyzkoušet</span></a>
+      <details class="menu" id="menu">
+        <summary class="menu-btn"><span class="t-open">Menu</span><span class="t-close">Zavřít</span></summary>
+        <div class="menu-sheet">
+          <nav aria-label="Hlavní navigace">
+            <a href="/funkce">Funkce</a>
+            <a href="/upravy-na-miru">Úpravy na míru</a>
+            <a href="/cenik">Ceník</a>
+            <a href="/prechod-na-jobi">Přechod na jobi</a>
+            <a href="/o-nas">O&nbsp;nás</a>
+            <a href="/servis/">Přihlásit se</a>
+          </nav>
+          <div class="menu-foot">
+            <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
+            <a class="btn btn-outline" href="/upravy-na-miru#konzultace">Domluvit konzultaci</a>
+            <p class="mono">software pro řízení servisů</p>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</header>
+
+<main id="obsah" tabindex="-1">
+
+<header class="page-head">
+  <div class="wrap">
+    <p class="mono"><a href="/napoveda">Nápověda</a> / <a href="/napoveda#faktury-a-pokladna">Faktury a pokladna</a></p>
+    <h1>EET 2.0 v Jobi – co nastavit před spuštěním</h1>
+    <p class="lead">Evidence tržeb od roku 2027: co eviduje Jobi samo z&nbsp;Pokladny, co musí servis zařídit v&nbsp;DIS+ a&nbsp;jak poznat tržbu, která vyžaduje řešení.</p>
+  </div>
+</header>
+
+<section class="sec" aria-label="EET 2.0 v Jobi – co nastavit před spuštěním">
+  <div class="wrap grid">
+    <div class="rail">
+      <nav class="toc" aria-label="Obsah článku">
+        <span class="mono">V článku</span>
+        <ol>
+          <li><a href="#co-se-eviduje"><span class="n">01</span><span>Co se eviduje</span></a></li>
+          <li><a href="#co-musi-servis-zaridit-pred-spustenim"><span class="n">02</span><span>Co musí servis zařídit před spuštěním</span></a></li>
+          <li><a href="#kde-vidim-ze-je-vsechno-v-poradku"><span class="n">03</span><span>Kde vidím, že je všechno v pořádku</span></a></li>
+          <li><a href="#faktury"><span class="n">04</span><span>Faktury</span></a></li>
+          <li><a href="#uctenka"><span class="n">05</span><span>Účtenka</span></a></li>
+        </ol>
+      </nav>
+    </div>
+    <div class="body prose-body">
+      <div class="prose">
+<p>Od 1. 1. 2027 platí nová evidence tržeb (EET 2.0). Jobi umí tržby evidovat samo: když v&nbsp;<b>Pokladně</b> nebo tlačítkem <b>Zaplatit</b> u&nbsp;zakázky zapíšete platbu, tržba se hned odešle finanční správě. Obsluha nemusí nic dalšího dělat. Když spojení nevyjde, Jobi tržbu posílá znovu, dokud ji finanční správa nepřijme.</p>
+<h2 id="co-se-eviduje">Co se eviduje</h2>
+<ul>
+<li><b>Hotovost</b> vždy.</li>
+<li><b>Platba kartou</b> na terminálu v&nbsp;provozovně.</li>
+<li><b>Převod nebo QR kód</b>, jen když ho zákazník zadal přímo u&nbsp;vás na provozovně. V&nbsp;okně platby zaškrtněte <b>Zaplaceno tady na provozovně</b>.</li>
+<li><b>Záloha i&nbsp;doplatek</b> se evidují každý zvlášť, ve chvíli, kdy je zákazník zaplatí.</li>
+<li><b>Storno</b> a&nbsp;<b>vrácení části platby</b> (tlačítko ⤺ u&nbsp;platby v&nbsp;Historii) se evidují jako záporná tržba.</li>
+</ul>
+<p><b>Neevidují se</b> převody předem nebo na fakturu, platby přes platební bránu nebo QR kód na webu a&nbsp;dobírky, které dopravce vybere a&nbsp;pošle na účet. Neevidují se ani vklady, výběry a&nbsp;převody mezi pokladnami.</p>
+<p><b>Dýško</b> zapsané v&nbsp;okně platby se eviduje, když patří firmě. Když se rozděluje zaměstnancům, nastavte u&nbsp;firmy <b>Dýško patří: Zaměstnancům</b> a&nbsp;evidovat se nebude.</p>
+<p><b>Za koho se tržba eviduje:</b> za firmu zakázky nebo faktury. U&nbsp;ručního příjmu můžete firmu vybrat v&nbsp;okně příjmu. Pobočka s&nbsp;vlastním IČO (zadaným v&nbsp;nastavení pobočky) eviduje sama za sebe, takže platby z&nbsp;její pokladny nejdou pod hlavní firmu.</p>
+<h2 id="co-musi-servis-zaridit-pred-spustenim">Co musí servis zařídit před spuštěním</h2>
+<h3 id="1-registrace-v-dis">1. Registrace v&nbsp;DIS+</h3>
+<p>V&nbsp;daňové informační schránce finanční správy (DIS+) požádejte o&nbsp;přístup k&nbsp;EET, a&nbsp;to za každou firmu (IČO), která v&nbsp;servisu přijímá platby.</p>
+<h3 id="2-evidencni-jednotky">2. Evidenční jednotky</h3>
+<p>V&nbsp;DIS+ zaregistrujte každou provozovnu, kde přijímáte platby. Finanční správa jí přidělí číslo, například 11.</p>
+<h3 id="3-pokladni-certifikat">3. Pokladní certifikát</h3>
+<p>V&nbsp;DIS+ si pro každou firmu vygenerujte certifikát (soubor .p12) a&nbsp;zapamatujte si jeho heslo. Certifikát platí rok, pak je potřeba nový.</p>
+<h3 id="4-nastaveni-v-jobi">4. Nastavení v&nbsp;Jobi</h3>
+<p>V&nbsp;Nastavení → Doplňkové služby → EET u&nbsp;každé firmy (i&nbsp;u pobočky s&nbsp;vlastním IČO) vyberte, kdo tržby eviduje:</p>
+<ul>
+<li><b>Eviduje Jobi</b>: vyplňte EIČ (obvykle DIČ), čísla evidenčních jednotek pro pobočky a&nbsp;nahrajte certifikát s&nbsp;heslem. Nastavit to může majitel nebo správce servisu.</li>
+<li><b>Jiný systém</b>: tržby evidujete jinou pokladnou nebo terminálem. Jobi je pak neposílá, aby nebyly v&nbsp;evidenci dvakrát.</li>
+<li><b>Neeviduje</b>: výchozí stav. Hodí se pro firmy, kterých se EET netýká (například poplatník v&nbsp;paušálním režimu, který si zvolil EET OFF).</li>
+</ul>
+<h3 id="5-zkouska">5. Zkouška</h3>
+<p>Nově zapnutá evidence běží na zkušebním prostředí finanční správy (Playground). Zaplaťte zkušební platbu a&nbsp;v Historii Pokladny zkontrolujte, že má štítek <b>EET ✓ test</b>. Na ostrou evidenci vám ji pak přepneme. Platby zapsané před přepnutím se do ostré evidence neposílají.</p>
+<p>Platby, které jste zapsali dřív, než jste EET zapnuli, se dodatečně neevidují.</p>
+<h2 id="kde-vidim-ze-je-vsechno-v-poradku">Kde vidím, že je všechno v&nbsp;pořádku</h2>
+<p>V&nbsp;<b>Historii</b> Pokladny má každá evidovaná platba štítek <b>EET</b>:</p>
+<ul>
+<li><b>EET ✓</b>: finanční správa tržbu přijala. Po klepnutí uvidíte kód POK, pořadové číslo a&nbsp;provozovnu.</li>
+<li><b>EET …</b>: tržba čeká na odeslání nebo se právě posílá. Odejde sama.</li>
+<li><b>EET !</b>: tržba vyžaduje řešení. Například chybí certifikát nebo číslo provozovny, nebo certifikát vypršel. Po klepnutí uvidíte důvod a&nbsp;tlačítko <b>Odeslat znovu</b>.</li>
+</ul>
+<p>Když nějaká tržba vyžaduje řešení nebo čeká déle než hodinu, ukáže se nahoře v&nbsp;Pokladně červený pruh. Tržba musí odejít nejpozději do 48 hodin od zaplacení. Tlačítko <b>Odeslat čekající</b> pošle všechny čekající tržby hned.</p>
+<p><b>Opakované kliknutí nevadí.</b> Když platbu potvrdíte dvakrát nebo vypadne spojení, Jobi zapíše platbu i&nbsp;tržbu jen jednou.</p>
+<h2 id="faktury">Faktury</h2>
+<p>Fakturu firmy, která eviduje v&nbsp;Jobi, zaplacenou hotově nebo kartou zapište v&nbsp;Pokladně. Faktura se pak označí jako zaplacená sama a&nbsp;tržba se zaeviduje. Ve Fakturách ji jako zaplacenou hotově nebo kartou označit nejde, protože by se tržba nezaevidovala. Převodem ji tam označit jde.</p>
+<h2 id="uctenka">Účtenka</h2>
+<p>Účtenka zákazníkovi už podle nových pravidel povinná není. Kód POK najdete u&nbsp;platby v&nbsp;Historii Pokladny.</p>
+
+<h2 id="souvisejici">Související návody</h2>
+<ul>
+<li><a href="/napoveda/faktury">Faktury a účetnictví</a></li>
+</ul>
+<h2 id="na-webu">Na webu jobi</h2>
+<ul>
+<li><a href="/funkce/fakturace">Fakturace a&nbsp;pokladna</a></li>
+</ul>
+<p class="mono">Ověřeno v&nbsp;aplikaci 10.&nbsp;12.&nbsp;2026</p>
+      </div>
+      <aside class="note" aria-labelledby="nenasli-h">
+        <h2 id="nenasli-h">Když tu odpověď nenajdete</h2>
+        <p>Napište na <a href="mailto:info@appjobi.com">info@appjobi.com</a>. Když jde o&nbsp;chybu v&nbsp;aplikaci, použijte raději <b>Nahlásit chybu</b> přímo v&nbsp;jobi. Přiloží se technické údaje a&nbsp;chyba se najde rychleji.</p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ============ PATIČKA (sdílená komponenta) ============ -->
+<footer class="site-foot" id="paticka">
+  <div class="wrap">
+    <div class="grid">
+      <div class="fb">
+        <a class="brand" href="/" aria-label="jobi – domů">
+          <svg class="mark" viewBox="0 0 260 260" aria-hidden="true" focusable="false"><rect width="260" height="260" rx="58" fill="#2ec8ff"/><path fill="#fff" transform="translate(130 130) scale(0.7) translate(-132.8 -159.5) scale(1,-1) translate(0,-260) translate(46.55,15.48)" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></svg>
+          <b>jobi</b>
+        </a>
+        <p>Software pro řízení servisů a&nbsp;opraven.</p>
+        <p class="mail"><a class="link" href="mailto:info@appjobi.com">info@appjobi.com</a></p>
+      </div>
+      <nav class="col" aria-labelledby="pat-produkt">
+        <h2 id="pat-produkt">Produkt</h2>
+        <a href="/funkce">Přehled funkcí</a>
+        <a href="/funkce/zakazky">Zakázky</a>
+        <a href="/funkce/komunikace">Komunikace</a>
+        <a href="/funkce/fakturace">Fakturace</a>
+        <a href="/funkce/sklad">Sklad</a>
+        <a href="/funkce/pobocky">Tým a&nbsp;pobočky</a>
+      </nav>
+      <nav class="col" aria-labelledby="pat-obory">
+        <h2 id="pat-obory">Pro obory</h2>
+        <a href="/servis-mobilu">Servis mobilů</a>
+        <a href="/servis-pocitacu">Servis počítačů</a>
+        <a href="/opravna-elektroniky">Opravna elektroniky</a>
+        <a href="/servis-kol">Servis kol</a>
+        <a href="/servis-hodinek">Servis hodinek</a>
+      </nav>
+      <nav class="col col-wide" aria-labelledby="pat-dalsi">
+        <h2 id="pat-dalsi">Další informace</h2>
+        <a href="/upravy-na-miru">Úpravy na míru</a>
+        <a href="/integrace">Integrace</a>
+        <a href="/cenik">Ceník</a>
+        <a href="/prechod-na-jobi">Přechod na jobi</a>
+        <a href="/jobi-vs-excel">Jobi, nebo Excel a&nbsp;papír</a>
+        <a href="/bezpecnost">Bezpečnost dat</a>
+        <a href="/novinky">Novinky</a>
+      </nav>
+      <nav class="col" aria-labelledby="pat-jobi">
+        <h2 id="pat-jobi">jobi</h2>
+        <a href="/o-nas">O&nbsp;nás</a>
+        <a href="/kontakt">Kontakt</a>
+        <a href="/napoveda" aria-current="page">Nápověda</a>
+        <a href="/status">Stav služeb</a>
+      </nav>
+    </div>
+    <div class="legal mono">
+      <p><span>© 2026 jobi</span> <span>Provozovatel Alex Papillier, IČO&nbsp;08902844</span></p>
+      <nav aria-label="Právní dokumenty">
+        <a href="/obchodni-podminky">Obchodní podmínky</a>
+        <a href="/ochrana-osobnich-udaju">Ochrana osobních údajů</a>
+        <a href="/zpracovani-udaju">Zpracování osobních údajů</a>
+      </nav>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

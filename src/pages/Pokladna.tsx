@@ -27,6 +27,7 @@ import {
   stornovat,
   subscribePokladna,
   uzavrit,
+  vratit,
   zapisPohyb,
   zaplatit,
   type KZaplaceni,
@@ -37,7 +38,19 @@ import {
   type Uzaverka,
   type ZpusobPlatby,
 } from "../lib/pokladna";
-import { PlatbaOkno, PrevodOkno, StornoOkno, UzaverkaOkno, ZapisOkno, type VysledekPlatby } from "./Pokladna/Okna";
+import { Okno, PlatbaOkno, PrevodOkno, StornoOkno, UzaverkaOkno, VratkaOkno, ZapisOkno, type VysledekPlatby } from "./Pokladna/Okna";
+import {
+  STAV_TEXT,
+  eetPoPlatbe,
+  eetVJobiZapnuta,
+  nactiPrehledEet,
+  nactiTrzbyPohybu,
+  odeslatCekajiciEet,
+  odeslatZnovuEet,
+  useEetNastaveni,
+  type EetPrehled,
+  type EetTrzba,
+} from "../lib/eet";
 import { Historie } from "./Pokladna/Historie";
 import { Prehled } from "./Pokladna/Prehled";
 import { kc } from "./Pokladna/format";
@@ -51,6 +64,8 @@ type OknoStav =
   | { typ: "prevod" }
   | { typ: "uzaverka" }
   | { typ: "storno"; pohyb: PohybPokladny }
+  | { typ: "vratka"; pohyb: PohybPokladny; zbyva: number }
+  | { typ: "eet"; trzba: EetTrzba; pohyb: PohybPokladny }
   | null;
 
 const ROZSAHY: Array<{ value: Rozsah; label: string }> = [
@@ -126,6 +141,12 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
   const [okno, setOkno] = useState<OknoStav>(null);
   const [nacitam, setNacitam] = useState(true);
   const [nacitamKZ, setNacitamKZ] = useState(true);
+  /* EET: nastavení po firmách, stav tržeb k pohybům v historii a souhrn k řešení. */
+  const { nastaveni: eetNastaveni } = useEetNastaveni(activeServiceId);
+  const eetAktivni = eetVJobiZapnuta(eetNastaveni);
+  const [eetTrzby, setEetTrzby] = useState<Map<string, EetTrzba>>(new Map());
+  const [eetPrehled, setEetPrehled] = useState<EetPrehled | null>(null);
+  const [eetOdesilam, setEetOdesilam] = useState(false);
 
   /* Pokladny k vybrané pobočce: její vlastní a ty bez pobočky (celý servis). */
   const pokladny = useMemo(
@@ -163,12 +184,13 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
       setStavy(s);
       setDnesPohyby(d);
       setStarsiHotovost(h);
+      if (eetNastaveni.length) setEetPrehled(await nactiPrehledEet(activeServiceId).catch(() => null));
     } catch (e) {
       reportError({ code: "pokladna.load_failed", error: e, userMessage: e instanceof Error ? e.message : "Pokladnu se nepodařilo načíst.", source: "Pokladna", serviceId: activeServiceId });
     } finally {
       setNacitam(false);
     }
-  }, [activeServiceId]);
+  }, [activeServiceId, eetNastaveni.length]);
 
   const nactiRozsah = useCallback(async () => {
     if (!activeServiceId) return;
@@ -240,6 +262,40 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
     });
   }, [pohyby, dnesPohyby]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /* Stav EET k pohybům v historii (realtime z eet_trzby obnoví i tohle). */
+  const idsHistorie = useMemo(() => [...pohyby, ...dnesPohyby].map((p) => p.id).sort().join(","), [pohyby, dnesPohyby]);
+  useEffect(() => {
+    if (!eetNastaveni.length || !idsHistorie) { setEetTrzby(new Map()); return; }
+    let zruseno = false;
+    void nactiTrzbyPohybu(idsHistorie.split(",")).then((m) => { if (!zruseno) setEetTrzby(m); }).catch(() => {});
+    return () => { zruseno = true; };
+  }, [idsHistorie, eetNastaveni.length]);
+
+  /** Po zápisu: tržby EET nových pohybů odejdou hned (jinak je do minuty dopošle server). */
+  const poslatEet = useCallback((pohybIds: string[]) => {
+    if (!eetAktivni || !pohybIds.length) return;
+    void eetPoPlatbe(pohybIds).then((problemy) => {
+      if (problemy.length) showToast(`EET: ${problemy[0].chyba ?? "tržbu se nepodařilo zaevidovat"}`, "error");
+      if (activeServiceId) void nactiPrehledEet(activeServiceId).then(setEetPrehled).catch(() => {});
+    });
+  }, [eetAktivni, activeServiceId]);
+
+  const odeslatCekajici = async () => {
+    if (!activeServiceId || eetOdesilam) return;
+    setEetOdesilam(true);
+    try {
+      const v = await odeslatCekajiciEet(activeServiceId);
+      const chyby = v.filter((x) => x.stav === "chyba");
+      showToast(chyby.length ? `EET: ${chyby[0].chyba ?? "chyba"}` : v.length ? `EET: odesláno ${v.length}.` : "EET: nic nečeká na odeslání.", chyby.length ? "error" : "success");
+      setEetPrehled(await nactiPrehledEet(activeServiceId));
+      await nactiRozsah();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : "EET se nepodařilo odeslat.", "error");
+    } finally {
+      setEetOdesilam(false);
+    }
+  };
+
   /* ---------- Odvozené ---------- */
   const dnesTato = useMemo(() => (vybrana ? dnesPohyby.filter((p) => p.pokladnaId === vybrana.id) : []), [dnesPohyby, vybrana]);
   const dnes = useMemo(() => souhrnPohybu(dnesTato), [dnesTato]);
@@ -265,7 +321,7 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
   /* ---------- Akce ---------- */
   const potvrditPlatbu = async (polozka: KZaplaceni, v: VysledekPlatby) => {
     if (!vybrana) return;
-    await zaplatit({
+    const platba = await zaplatit({
       pokladnaId: vybrana.id,
       druh: v.zaloha ? "zaloha" : polozka.ticketId ? "zakazka" : "faktura",
       castka: v.castka,
@@ -273,17 +329,22 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
       ticketId: polozka.ticketId,
       invoiceId: v.zaloha ? null : polozka.invoiceId,
       zaokrouhleni: v.zaokrouhleni,
+      klic: v.klic,
+      eetEvidovat: v.eetEvidovat,
     });
+    const noveIds = [platba.id];
     setHledat("");
     const co = polozka.kod || polozka.nazev;
     // Dýško je zvlášť příjem, ať platba zakázky sedí na cenu a hotovost v šuplíku na peníze.
     if (v.dysko > 0) {
       try {
-        await zapisPohyb({ pokladnaId: vybrana.id, druh: "prijem", castka: v.dysko, zpusob: v.zpusob, kategorie: "Dýško", popis: co });
+        const d = await zapisPohyb({ pokladnaId: vybrana.id, druh: "prijem", castka: v.dysko, zpusob: v.zpusob, kategorie: "Dýško", popis: co, klic: v.klicDysko, eetEvidovat: v.eetEvidovat, kPlatbe: platba.id });
+        noveIds.push(d.id);
       } catch (e) {
         showToast(`Platba zapsána, ale dýško ${kc(v.dysko)} ne: ${e instanceof Error ? e.message : "chyba"}. Zapište ho ručně jako příjem.`, "error");
       }
     }
+    poslatEet(noveIds);
     await poZapisu();
     void nactiKZ();
     // Vydání: jen celá platba zakázky, která ještě není v koncovém stavu.
@@ -348,6 +409,21 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
           )
         ) : undefined}
       />
+
+      {/* EET: tržby, které čekají déle nebo potřebují zásah (certifikát, jednotka…) */}
+      {eetPrehled && (eetPrehled.kReseni > 0 || eetPrehled.cekajici > 0) && (
+        <div role={eetPrehled.kReseni > 0 ? "alert" : "status"} style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "10px 14px", borderRadius: 14, border: `1px solid ${eetPrehled.kReseni > 0 ? "var(--danger, #dc2626)" : "var(--border)"}`, background: eetPrehled.kReseni > 0 ? "var(--danger-soft, transparent)" : "var(--panel)" }}>
+          <span style={{ flex: 1, minWidth: 220, fontSize: 14 }}>
+            {eetPrehled.kReseni > 0 ? (
+              <><strong>EET: {eetPrehled.kReseni} {eetPrehled.kReseni === 1 ? "tržba vyžaduje" : eetPrehled.kReseni < 5 ? "tržby vyžadují" : "tržeb vyžaduje"} řešení.</strong> Tržby se musí odeslat do 48 hodin – detail u štítku EET v Historii.</>
+            ) : (
+              <>EET: {eetPrehled.cekajici} {eetPrehled.cekajici === 1 ? "tržba čeká" : eetPrehled.cekajici < 5 ? "tržby čekají" : "tržeb čeká"} na odeslání – odejdou samy.</>
+            )}
+          </span>
+          <Button size="sm" variant={eetPrehled.kReseni > 0 ? "primary" : "ghost"} onClick={() => void odeslatCekajici()} disabled={eetOdesilam}>{eetOdesilam ? "Odesílám…" : "Odeslat čekající"}</Button>
+          {eetPrehled.kReseni > 0 && <Button size="sm" variant="ghost" onClick={() => setZalozka("historie")}>Historie</Button>}
+        </div>
+      )}
 
       {/* Stav a akce */}
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "stretch" }}>
@@ -464,6 +540,9 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
           kodZakazky={(id) => kody.get(id) ?? null}
           onOpenTicket={onOpenTicket}
           onStorno={(p) => setOkno({ typ: "storno", pohyb: p })}
+          onVratit={(p, zbyva) => setOkno({ typ: "vratka", pohyb: p, zbyva })}
+          eet={eetTrzby}
+          onEet={(t, p) => setOkno({ typ: "eet", trzba: t, pohyb: p })}
           nacitam={nacitam}
         />
       )}
@@ -487,6 +566,7 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
           vychoziZpusob={okno.zpusob}
           zaokrouhlovat={nastaveni.zaokrouhlovat}
           stavPoPlatbe={okno.polozka.ticketId && cilovyStav && !(okno.polozka.stav && getByKey(okno.polozka.stav)?.isFinal) && okno.polozka.stav !== cilovyStav ? getByKey(cilovyStav)?.label ?? null : null}
+          eetAktivni={eetAktivni}
           onClose={() => setOkno(null)}
           onPotvrdit={(v) => potvrditPlatbu(okno.polozka, v)}
         />
@@ -496,9 +576,12 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
           smer={okno.smer}
           pokladna={vybrana}
           kategorie={kategorie}
+          eetAktivni={eetAktivni}
+          firmy={firmy.filter((f) => !f.archivovana).map((f) => ({ id: f.id, nazev: f.nazev }))}
           onClose={() => setOkno(null)}
           onPotvrdit={async (v) => {
-            await zapisPohyb({ pokladnaId: vybrana.id, druh: v.druh, castka: v.castka, zpusob: v.zpusob, kategorie: v.kategorie, popis: v.popis });
+            const z = await zapisPohyb({ pokladnaId: vybrana.id, druh: v.druh, castka: v.castka, zpusob: v.zpusob, kategorie: v.kategorie, popis: v.popis, klic: v.klic, eetEvidovat: v.eetEvidovat, firmaId: v.firmaId });
+            poslatEet([z.id]);
             await poZapisu();
             showToast(`Zapsáno ${okno.smer === "prijem" ? "+" : "−"}${kc(v.castka)}`, "success");
           }}
@@ -539,9 +622,88 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
             await poZapisu();
             void nactiKZ();
             showToast("Pohyb stornován.", "success");
+            // Storno evidované platby je záporná tržba – pošle se hned s frontou.
+            if (eetAktivni && activeServiceId && eetTrzby.has(okno.pohyb.id)) void odeslatCekajiciEet(activeServiceId).catch(() => {});
+          }}
+        />
+      )}
+      {okno?.typ === "vratka" && (
+        <VratkaOkno
+          popis={`${kc(okno.pohyb.castka)} · ${okno.pohyb.kategorie ?? okno.pohyb.popis ?? (okno.pohyb.ticketId ? kody.get(okno.pohyb.ticketId) ?? "" : "")}`}
+          zbyva={okno.zbyva}
+          zpusob={okno.pohyb.zpusob}
+          onClose={() => setOkno(null)}
+          onPotvrdit={async (v) => {
+            const r = await vratit({ pohybId: okno.pohyb.id, castka: v.castka, duvod: v.duvod, klic: v.klic });
+            poslatEet([r.id]);
+            await poZapisu();
+            void nactiKZ();
+            showToast(`Vráceno ${kc(v.castka)}.`, "success");
+          }}
+        />
+      )}
+      {okno?.typ === "eet" && (
+        <EetOkno
+          trzba={eetTrzby.get(okno.pohyb.id) ?? okno.trzba}
+          onClose={() => setOkno(null)}
+          onZnovu={async () => {
+            const v = await odeslatZnovuEet(okno.trzba.id);
+            await nactiRozsah();
+            if (activeServiceId) setEetPrehled(await nactiPrehledEet(activeServiceId).catch(() => null));
+            if (v?.stav === "potvrzeno") { showToast("EET: evidováno.", "success"); setOkno(null); }
+            else showToast(`EET: ${v?.chyba ?? "odešle se automaticky"}`, v?.stav === "chyba" ? "error" : "info");
           }}
         />
       )}
     </div>
+  );
+}
+
+/** Detail tržby EET: údaje zprávy, POK nebo chyba, „Odeslat znovu“. */
+function EetOkno({ trzba: t, onClose, onZnovu }: { trzba: EetTrzba; onClose: () => void; onZnovu: () => Promise<void> }) {
+  const [pracuji, setPracuji] = useState(false);
+  const [chyba, setChyba] = useState<string | null>(null);
+  const radky: Array<[string, string]> = [
+    ["Stav", `${STAV_TEXT[t.stav]}${t.prostredi === "playground" ? " · Playground (zkušební)" : ""}`],
+    ["Částka", kc(t.celkTrzba)],
+    ["EIČ", t.eic],
+    ["Provozovna (jednotka)", t.idJednotky ?? "chybí"],
+    ["Pokladní zařízení", t.idPokl],
+    ["Pořadové číslo", t.poradCis],
+    ["Čas tržby", new Date(t.datTrzby).toLocaleString("cs-CZ")],
+  ];
+  if (t.pok) radky.push(["POK", t.pok]);
+  const znovu = async () => {
+    setPracuji(true);
+    setChyba(null);
+    try {
+      await onZnovu();
+    } catch (e) {
+      setChyba(e instanceof Error ? e.message : "Tržbu se nepodařilo odeslat.");
+    } finally {
+      setPracuji(false);
+    }
+  };
+  return (
+    <Okno titulek="Tržba v EET" podtitulek={t.druh === "trzba" ? "Platba" : t.druh === "storno" ? "Storno (záporná tržba)" : "Vratka (záporná tržba)"} onClose={onClose}>
+      <dl style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "6px 14px", margin: 0, fontSize: 14 }}>
+        {radky.map(([k, v]) => (
+          <div key={k} style={{ display: "contents" }}>
+            <dt style={{ color: "var(--muted)" }}>{k}</dt>
+            <dd style={{ margin: 0, fontWeight: 650, overflowWrap: "anywhere", fontVariantNumeric: "tabular-nums" }}>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {t.chybaText && t.stav !== "potvrzeno" && <div role="alert" style={{ fontSize: 13, color: "var(--danger-text, var(--danger))" }}>{t.chybaText}</div>}
+      {t.zrusenoDuvod && <div style={{ fontSize: 13, color: "var(--muted)" }}>{t.zrusenoDuvod}</div>}
+      {t.varovani?.length ? <div style={{ fontSize: 13, color: "var(--warning-text, #b45309)" }}>Varování EET: {t.varovani.map((v) => v.text).join("; ")}</div> : null}
+      {chyba && <div role="alert" style={{ fontSize: 13, color: "var(--danger-text, var(--danger))" }}>{chyba}</div>}
+      <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+        <Button variant="ghost" onClick={onClose}>Zavřít</Button>
+        {t.stav !== "potvrzeno" && t.stav !== "zruseno" && (
+          <Button variant="primary" onClick={() => void znovu()} disabled={pracuji}>{pracuji ? "Odesílám…" : "Odeslat znovu"}</Button>
+        )}
+      </div>
+    </Okno>
   );
 }

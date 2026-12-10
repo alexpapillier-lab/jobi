@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { DRUH_TEXT, ZPUSOB_TEXT, souhrnPohybu, stornovane, type PohybPokladny } from "../../lib/pokladna";
+import { DRUH_TEXT, ZPUSOB_TEXT, souhrnPohybu, stornovane, zbyvaVratit, type PohybPokladny } from "../../lib/pokladna";
+import { STAV_TEXT, trzbaKReseni, type EetTrzba } from "../../lib/eet";
 import { cas, denNadpis, kc } from "./format";
 
 function mistniDen(iso: string): string {
@@ -9,9 +10,29 @@ function mistniDen(iso: string): string {
 
 /** Barevná tečka podle druhu – rychlá orientace v dlouhém seznamu. */
 function barvaDruhu(p: PohybPokladny): string {
-  if (p.druh === "storno" || p.druh === "rozdil") return "var(--muted)";
+  if (p.druh === "storno" || p.druh === "rozdil" || p.druh === "vratka") return "var(--muted)";
   if (p.druh === "prevod") return "var(--accent)";
   return p.smer === "prijem" ? "var(--success, #16a34a)" : "var(--danger, #dc2626)";
+}
+
+/** Štítek EET u pohybu: zelený = evidováno (POK v nápovědě), oranžový = čeká, červený = vyžaduje řešení. */
+function StitekEet({ t, onClick }: { t: EetTrzba; onClick?: () => void }) {
+  const problem = trzbaKReseni(t);
+  const barva = t.stav === "potvrzeno" ? "var(--success-text, #15803d)" : problem ? "var(--danger-text, var(--danger))" : t.stav === "zruseno" ? "var(--muted)" : "var(--warning-text, #b45309)";
+  const titulek = t.stav === "potvrzeno"
+    ? `EET evidováno${t.test ? " (Playground – zkušební)" : ""} · POK ${t.pok ?? ""} · ${t.poradCis}${t.varovani?.length ? ` · varování: ${t.varovani.map((v) => v.text).join("; ")}` : ""}`
+    : `EET ${STAV_TEXT[t.stav]}${t.chybaText ? ` – ${t.chybaText}` : ""}${t.zrusenoDuvod ? ` – ${t.zrusenoDuvod}` : ""}`;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={titulek}
+      aria-label={titulek}
+      style={{ border: `1px solid ${barva}`, color: barva, background: "transparent", borderRadius: 999, fontSize: 10, fontWeight: 800, padding: "1px 7px", cursor: onClick ? "pointer" : "default", flexShrink: 0, fontFamily: "inherit", letterSpacing: "0.02em" }}
+    >
+      EET{t.stav === "potvrzeno" ? " ✓" : problem ? " !" : t.stav === "zruseno" ? " –" : " …"}{t.test ? " test" : ""}
+    </button>
+  );
 }
 
 /**
@@ -27,6 +48,9 @@ export function Historie({
   kodZakazky,
   onOpenTicket,
   onStorno,
+  onVratit,
+  eet,
+  onEet,
   nacitam,
 }: {
   pohyby: PohybPokladny[];
@@ -36,6 +60,11 @@ export function Historie({
   kodZakazky: (ticketId: string) => string | null;
   onOpenTicket: (ticketId: string) => void;
   onStorno: (p: PohybPokladny) => void;
+  /** Vrátit část platby (vratka); bez = akce se nenabízí. */
+  onVratit?: (p: PohybPokladny, zbyva: number) => void;
+  /** Tržby EET podle id pohybu. */
+  eet?: Map<string, EetTrzba>;
+  onEet?: (t: EetTrzba, p: PohybPokladny) => void;
   nacitam: boolean;
 }) {
   const zrusene = useMemo(() => stornovane(pohyby), [pohyby]);
@@ -67,7 +96,9 @@ export function Historie({
             <div style={{ borderRadius: 14, border: "1px solid var(--border)", background: "var(--panel)", overflow: "hidden" }}>
               {xs.map((p, i) => {
                 const zrusen = zrusene.has(p.id);
-                const druh = p.druh === "storno" && p.puvodniDruh ? `Storno · ${DRUH_TEXT[p.puvodniDruh]}` : DRUH_TEXT[p.druh];
+                const druh = (p.druh === "storno" || p.druh === "vratka") && p.puvodniDruh ? `${DRUH_TEXT[p.druh]} · ${DRUH_TEXT[p.puvodniDruh]}` : DRUH_TEXT[p.druh];
+                const t = eet?.get(p.id);
+                const zbyva = onVratit && !zrusen && p.smer === "prijem" && ["zakazka", "zaloha", "faktura", "prijem"].includes(p.druh) ? zbyvaVratit(p, pohyby) : 0;
                 const kod = p.ticketId ? kodZakazky(p.ticketId) : null;
                 const kdo = jmeno(p.createdBy);
                 const lze = !zrusen && p.druh !== "storno" && p.druh !== "rozdil";
@@ -92,6 +123,10 @@ export function Historie({
                     <span style={{ fontWeight: 850, fontSize: 15, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", color: p.smer === "prijem" ? "var(--success-text, var(--text))" : "var(--text)", textDecoration: zrusen ? "line-through" : undefined }}>
                       {p.smer === "prijem" ? "+" : "−"}{kc(p.castka)}
                     </span>
+                    {t ? <StitekEet t={t} onClick={onEet ? () => onEet(t, p) : undefined} /> : null}
+                    {zbyva > 0 && onVratit ? (
+                      <button type="button" onClick={() => onVratit(p, zbyva)} title="Vrátit část platby" aria-label="Vrátit část platby" style={{ border: "none", background: "none", color: "var(--muted)", cursor: "pointer", fontSize: 14, padding: "2px 4px", flexShrink: 0 }}>⤺</button>
+                    ) : null}
                     {lze ? (
                       <button type="button" onClick={() => onStorno(p)} title="Stornovat" aria-label="Stornovat pohyb" style={{ border: "none", background: "none", color: "var(--muted)", cursor: "pointer", fontSize: 16, padding: "2px 4px", flexShrink: 0 }}>↺</button>
                     ) : <span style={{ width: 24, flexShrink: 0 }} />}

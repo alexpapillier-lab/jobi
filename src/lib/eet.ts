@@ -1,0 +1,305 @@
+/**
+ * EET 2.0 v aplikaci: nastavení po firmách, stav tržeb a odeslání.
+ *
+ * Tržby vznikají samy v databázi z pokladních pohybů (trigger eet_po_pohybu)
+ * a odesílá je edge funkce `eet` – hned po platbě (eetPoPlatbe) a každou
+ * minutu z cronu. Aplikace jen ukazuje stav a nabízí „Odeslat znovu“.
+ */
+import { useCallback, useEffect, useState } from "react";
+import { supabase } from "./supabaseClient";
+import { jednotkaVypadaPlatne } from "../../supabase/functions/_shared/eet.ts";
+
+export { jednotkaVypadaPlatne };
+
+export type EetRezim = "vypnuto" | "jobi" | "externi";
+export type EetProstredi = "playground" | "produkce";
+export type EetStavTrzby = "ceka" | "odesila" | "potvrzeno" | "chyba_docasna" | "chyba" | "zruseno";
+
+export type EetNastaveni = {
+  id: string;
+  firmaId: string | null;
+  /** Pobočka s vlastním IČO (samostatný poplatník); null u firem. */
+  branchId: string | null;
+  rezim: EetRezim;
+  prostredi: EetProstredi;
+  eic: string | null;
+  aktivniOd: string | null;
+  externiNazev: string | null;
+  dyskoEvidovat: boolean;
+  certCn: string | null;
+  certPlatnyOd: string | null;
+  certPlatnyDo: string | null;
+  certNahranAt: string | null;
+};
+
+export type EetJednotka = { nastaveniId: string; branchId: string | null; idJednotky: string };
+
+export type EetTrzba = {
+  id: string;
+  pohybId: string;
+  firmaId: string | null;
+  druh: "trzba" | "storno" | "vratka";
+  prostredi: EetProstredi;
+  eic: string;
+  idJednotky: string | null;
+  idPokl: string;
+  poradCis: string;
+  datTrzby: string;
+  celkTrzba: number;
+  stav: EetStavTrzby;
+  pok: string | null;
+  test: boolean | null;
+  chybaText: string | null;
+  varovani: Array<{ kod: number; text: string }> | null;
+  zrusenoDuvod: string | null;
+};
+
+export type EetPrehled = { cekajici: number; kReseni: number; nejstarsi: string | null };
+
+export const STAV_TEXT: Record<EetStavTrzby, string> = {
+  ceka: "čeká na odeslání",
+  odesila: "odesílá se",
+  potvrzeno: "evidováno",
+  chyba_docasna: "zkusí se znovu",
+  chyba: "vyžaduje řešení",
+  zruseno: "neodesílá se",
+};
+
+/** Tržba, kterou musí někdo vyřešit: chyba, nebo visí déle než hodinu (lhůta 48 h). */
+export function trzbaKReseni(t: Pick<EetTrzba, "stav" | "datTrzby">, ted = new Date()): boolean {
+  if (t.stav === "chyba") return true;
+  if (t.stav === "potvrzeno" || t.stav === "zruseno") return false;
+  return ted.getTime() - new Date(t.datTrzby).getTime() > 3_600_000;
+}
+
+/** Nastavení poplatníka: firma (null = hlavní firma), nebo pobočka s vlastním IČO; bez řádku = EET vypnutá. */
+export function nastaveniFirmy(seznam: readonly EetNastaveni[], firmaId: string | null, branchId: string | null = null): EetNastaveni | null {
+  return seznam.find((n) => n.firmaId === firmaId && n.branchId === branchId) ?? null;
+}
+
+/** Eviduje Jobi za nějakou firmu servisu? (ukáže volbu „převod na provozovně“ a stav EET.) */
+export function eetVJobiZapnuta(seznam: readonly EetNastaveni[]): boolean {
+  return seznam.some((n) => n.rezim === "jobi");
+}
+
+/** Co chybí, aby firma mohla odesílat (pro Nastavení). */
+export function coChybi(n: EetNastaveni, jednotky: readonly EetJednotka[], ted = new Date()): string[] {
+  if (n.rezim !== "jobi") return [];
+  const out: string[] = [];
+  if (!n.eic) out.push("EIČ");
+  if (!jednotky.some((j) => j.nastaveniId === n.id)) out.push("číslo evidenční jednotky");
+  if (!n.certCn) out.push("certifikát");
+  else if (n.certPlatnyDo && new Date(n.certPlatnyDo).getTime() < ted.getTime()) out.push("platný certifikát (vypršel)");
+  else if (n.eic && n.certCn !== n.eic) out.push(`certifikát pro ${n.eic} (nahraný je pro ${n.certCn})`);
+  return out;
+}
+
+/** Dní do konce platnosti certifikátu (záporné = vypršel), null = bez certifikátu. */
+export function dniDoKonceCertifikatu(n: Pick<EetNastaveni, "certPlatnyDo">, ted = new Date()): number | null {
+  if (!n.certPlatnyDo) return null;
+  return Math.floor((new Date(n.certPlatnyDo).getTime() - ted.getTime()) / 86_400_000);
+}
+
+// ---------------------------------------------------------------------------
+// Databáze
+// ---------------------------------------------------------------------------
+
+const str = (v: unknown): string => (typeof v === "string" ? v : "");
+const strN = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
+
+export function mapNastaveni(r: Record<string, unknown>): EetNastaveni {
+  return {
+    id: str(r.id),
+    firmaId: strN(r.firma_id),
+    branchId: strN(r.branch_id),
+    rezim: r.rezim === "jobi" || r.rezim === "externi" ? r.rezim : "vypnuto",
+    prostredi: r.prostredi === "produkce" ? "produkce" : "playground",
+    eic: strN(r.eic),
+    aktivniOd: strN(r.aktivni_od),
+    externiNazev: strN(r.externi_nazev),
+    dyskoEvidovat: r.dysko_evidovat === true,
+    certCn: strN(r.cert_cn),
+    certPlatnyOd: strN(r.cert_platny_od),
+    certPlatnyDo: strN(r.cert_platny_do),
+    certNahranAt: strN(r.cert_nahran_at),
+  };
+}
+
+export function mapTrzba(r: Record<string, unknown>): EetTrzba {
+  const stav = str(r.stav) as EetStavTrzby;
+  return {
+    id: str(r.id),
+    pohybId: str(r.pohyb_id),
+    firmaId: strN(r.firma_id),
+    druh: r.druh === "storno" || r.druh === "vratka" ? r.druh : "trzba",
+    prostredi: r.prostredi === "produkce" ? "produkce" : "playground",
+    eic: str(r.eic),
+    idJednotky: strN(r.id_jednotky),
+    idPokl: str(r.id_pokl),
+    poradCis: str(r.porad_cis),
+    datTrzby: str(r.dat_trzby_at) || str(r.dat_trzby),
+    celkTrzba: Number(r.celk_trzba) || 0,
+    stav: stav in STAV_TEXT ? stav : "ceka",
+    pok: strN(r.pok),
+    test: typeof r.test === "boolean" ? r.test : null,
+    chybaText: strN(r.chyba_text),
+    varovani: Array.isArray(r.varovani) ? (r.varovani as Array<{ kod: number; text: string }>) : null,
+    zrusenoDuvod: strN(r.zruseno_duvod),
+  };
+}
+
+// deno-lint-ignore no-explicit-any
+const db = () => supabase as any;
+
+function chyba(e: unknown, vychozi: string): Error {
+  const m = (e as { message?: unknown } | null)?.message;
+  return new Error(typeof m === "string" && m ? m : vychozi);
+}
+
+const SLOUPCE_TRZBY = "id, pohyb_id, firma_id, druh, prostredi, eic, id_jednotky, id_pokl, porad_cis, dat_trzby, dat_trzby_at, celk_trzba, stav, pok, test, chyba_text, varovani, zruseno_duvod";
+
+export async function nactiNastaveniEet(serviceId: string): Promise<{ nastaveni: EetNastaveni[]; jednotky: EetJednotka[] }> {
+  if (!supabase) return { nastaveni: [], jednotky: [] };
+  const [n, j] = await Promise.all([
+    db().from("eet_nastaveni").select("*").eq("service_id", serviceId),
+    db().from("eet_jednotky").select("nastaveni_id, branch_id, id_jednotky").eq("service_id", serviceId),
+  ]);
+  if (n.error) throw chyba(n.error, "Nastavení EET se nepodařilo načíst.");
+  if (j.error) throw chyba(j.error, "Evidenční jednotky se nepodařilo načíst.");
+  return {
+    nastaveni: ((n.data ?? []) as Record<string, unknown>[]).map(mapNastaveni),
+    jednotky: ((j.data ?? []) as Record<string, unknown>[]).map((r) => ({ nastaveniId: str(r.nastaveni_id), branchId: strN(r.branch_id), idJednotky: str(r.id_jednotky) })),
+  };
+}
+
+/** Nastavení EET servisu pro Pokladnu (jen čtení; bez práv = prázdné). */
+export function useEetNastaveni(serviceId: string | null) {
+  const [nastaveni, setNastaveni] = useState<EetNastaveni[]>([]);
+  const nacti = useCallback(async () => {
+    if (!serviceId) { setNastaveni([]); return; }
+    try {
+      setNastaveni((await nactiNastaveniEet(serviceId)).nastaveni);
+    } catch {
+      setNastaveni([]);
+    }
+  }, [serviceId]);
+  useEffect(() => { void nacti(); }, [nacti]);
+  return { nastaveni, nacti };
+}
+
+export async function ulozNastaveniEet(v: { serviceId: string; firmaId: string | null; branchId?: string | null; rezim: EetRezim; prostredi: EetProstredi; eic: string | null; externiNazev?: string | null; dyskoEvidovat?: boolean }): Promise<EetNastaveni> {
+  if (!supabase) throw new Error("Není připojení k databázi.");
+  const { data, error } = await db().rpc("eet_nastaveni_uloz", {
+    p_service_id: v.serviceId, p_firma_id: v.firmaId, p_rezim: v.rezim, p_prostredi: v.prostredi, p_eic: v.eic,
+    p_externi_nazev: v.externiNazev ?? null, p_dysko_evidovat: v.dyskoEvidovat ?? true,
+    p_branch_id: v.branchId ?? null,
+  });
+  if (error) throw chyba(error, "Nastavení EET se nepodařilo uložit.");
+  return mapNastaveni(data as Record<string, unknown>);
+}
+
+export async function ulozJednotkuEet(nastaveniId: string, branchId: string | null, idJednotky: string | null): Promise<void> {
+  if (!supabase) throw new Error("Není připojení k databázi.");
+  const { error } = await db().rpc("eet_jednotka_uloz", { p_nastaveni_id: nastaveniId, p_branch_id: branchId, p_id_jednotky: idJednotky });
+  if (error) throw chyba(error, "Evidenční jednotku se nepodařilo uložit.");
+}
+
+async function volatEet<T>(body: Record<string, unknown>, vychozi: string): Promise<T> {
+  if (!supabase) throw new Error("Není připojení k databázi.");
+  const { data, error } = await supabase.functions.invoke("eet", { body });
+  if (error) {
+    // FunctionsHttpError nese odpověď funkce ({ error: "…" }) v context.
+    let text: string | null = null;
+    try {
+      const ctx = (error as { context?: Response }).context;
+      if (ctx && typeof ctx.json === "function") text = ((await ctx.json()) as { error?: string })?.error ?? null;
+    } catch { /* bez těla */ }
+    throw new Error(text || vychozi);
+  }
+  return data as T;
+}
+
+/** Nahraje / vymění certifikát (.p12 z DIS+). Heslo jde jen do edge funkce a nikam se neukládá. */
+export async function nahratCertifikatEet(nastaveniId: string, soubor: File, heslo: string): Promise<{ cn: string; platnyDo: string }> {
+  if (soubor.size > 20_000) throw new Error("Soubor je na pokladní certifikát příliš velký – vyberte .p12 z DIS+.");
+  const bajty = new Uint8Array(await soubor.arrayBuffer());
+  let s = "";
+  for (let i = 0; i < bajty.length; i += 0x8000) s += String.fromCharCode(...bajty.subarray(i, i + 0x8000));
+  return volatEet({ action: "certifikat", nastaveniId, p12: btoa(s), heslo }, "Certifikát se nepodařilo nahrát.");
+}
+
+export async function smazatCertifikatEet(nastaveniId: string): Promise<void> {
+  await volatEet({ action: "certifikat_smazat", nastaveniId }, "Certifikát se nepodařilo smazat.");
+}
+
+export async function nactiTrzbyPohybu(pohybIds: readonly string[]): Promise<Map<string, EetTrzba>> {
+  const m = new Map<string, EetTrzba>();
+  if (!supabase || !pohybIds.length) return m;
+  for (let i = 0; i < pohybIds.length; i += 200) {
+    const { data, error } = await db().from("eet_trzby").select(SLOUPCE_TRZBY).in("pohyb_id", pohybIds.slice(i, i + 200));
+    if (error) throw chyba(error, "Stav EET se nepodařilo načíst.");
+    for (const r of (data ?? []) as Record<string, unknown>[]) {
+      const t = mapTrzba(r);
+      m.set(t.pohybId, t);
+    }
+  }
+  return m;
+}
+
+export async function nactiTrzbyKReseni(serviceId: string): Promise<EetTrzba[]> {
+  if (!supabase) return [];
+  const { data, error } = await db().from("eet_trzby").select(SLOUPCE_TRZBY).eq("service_id", serviceId)
+    .in("stav", ["ceka", "odesila", "chyba_docasna", "chyba"]).order("dat_trzby_at").limit(200);
+  if (error) throw chyba(error, "Tržby EET se nepodařilo načíst.");
+  return ((data ?? []) as Record<string, unknown>[]).map(mapTrzba);
+}
+
+export async function nactiPrehledEet(serviceId: string): Promise<EetPrehled> {
+  if (!supabase) return { cekajici: 0, kReseni: 0, nejstarsi: null };
+  const { data, error } = await db().rpc("eet_stav", { p_service_id: serviceId });
+  if (error) throw chyba(error, "Stav EET se nepodařilo načíst.");
+  const r = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | undefined;
+  return { cekajici: Number(r?.cekajici) || 0, kReseni: Number(r?.k_reseni) || 0, nejstarsi: strN(r?.nejstarsi) };
+}
+
+type VysledekOdeslani = { id: string; stav: EetStavTrzby | null; pok: string | null; chyba: string | null };
+
+/**
+ * Hned po platbě: najde tržby nových pohybů a pošle je. Nikdy nevyhazuje –
+ * co se nepovede teď, dopošle cron. Vrací tržby, které potřebují zásah.
+ */
+export async function eetPoPlatbe(pohybIds: readonly string[]): Promise<VysledekOdeslani[]> {
+  try {
+    const trzby = await nactiTrzbyPohybu(pohybIds);
+    const out: VysledekOdeslani[] = [];
+    for (const t of trzby.values()) {
+      if (t.stav !== "ceka") continue;
+      const r = await volatEet<{ trzby?: VysledekOdeslani[] }>({ action: "odeslat", trzbaId: t.id }, "EET se nepodařilo odeslat.").catch(() => null);
+      out.push(...(r?.trzby ?? []));
+    }
+    return out.filter((v) => v.stav === "chyba");
+  } catch {
+    return [];
+  }
+}
+
+/** „Odeslat znovu“ u jedné tržby (po opravě certifikátu, jednotky…). */
+export async function odeslatZnovuEet(trzbaId: string): Promise<VysledekOdeslani | null> {
+  if (!supabase) throw new Error("Není připojení k databázi.");
+  const { error } = await db().rpc("eet_znovu", { p_trzba_id: trzbaId });
+  if (error) throw chyba(error, "Tržbu se nepodařilo zařadit k odeslání.");
+  const r = await volatEet<{ trzby?: VysledekOdeslani[] }>({ action: "odeslat", trzbaId }, "EET se nepodařilo odeslat.");
+  return r?.trzby?.[0] ?? null;
+}
+
+/** „Odeslat čekající“: popožene frontu servisu (jinak ji dopošle cron do minuty). */
+export async function odeslatCekajiciEet(serviceId: string): Promise<VysledekOdeslani[]> {
+  const r = await volatEet<{ trzby?: VysledekOdeslani[] }>({ action: "odeslat", serviceId }, "EET se nepodařilo odeslat.");
+  return r?.trzby ?? [];
+}
+
+export async function vyraditTrzbuEet(trzbaId: string, duvod: string): Promise<void> {
+  if (!supabase) throw new Error("Není připojení k databázi.");
+  const { error } = await db().rpc("eet_vyradit", { p_trzba_id: trzbaId, p_duvod: duvod });
+  if (error) throw chyba(error, "Tržbu se nepodařilo vyřadit.");
+}

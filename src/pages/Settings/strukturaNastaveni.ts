@@ -42,7 +42,7 @@ export type SettingsCategory = NovaKategorie | StaraKategorie;
 export const PODSEKCE = [
   "start_overview",
   "service_basic", "service_contact", "service_billing", "service_subscription", "service_branches", "service_firmy",
-  "service_pokladna", "service_migrace", "service_gdpr", "service_sms", "service_team", "service_odmeny", "service_owner", "service_api",
+  "service_pokladna", "service_eet", "service_migrace", "service_gdpr", "service_sms", "service_team", "service_odmeny", "service_owner", "service_api",
   "communication_automations", "communication_chat", "communication_report", "communication_kontakty", "communication_portal",
   "documents_sablony",
   "orders_statuses", "orders_filters", "orders_required_fields", "orders_tisk_dokumentu", "orders_reklamace", "orders_deleted",
@@ -261,6 +261,9 @@ export const SKUPINY: SkupinaDef[] = [
       { key: "service_pokladna", label: "Pokladna", rozsah: "servis",
         popis: "Platby hotově a kartou, pokladny poboček a denní uzávěrka.",
         keywords: ["pokladna", "hotovost", "hotově", "platba", "kartou", "uzávěrka", "tržba", "výdaj", "příjem", "zaokrouhlení", "šuplík"], vidi: admin },
+      { key: "service_eet", label: "EET", rozsah: "servis",
+        popis: "Evidence tržeb EET 2.0 po firmách: EIČ, provozovny, certifikát.",
+        keywords: ["eet", "evidence tržeb", "tržby", "certifikát", "eič", "dič", "provozovna", "evidenční jednotka", "pok", "finanční správa", "dis+"], vidi: admin },
       { key: "orders_nahradni", label: "Náhradní zařízení", rozsah: "servis",
         popis: "Telefony a zařízení, které půjčujete zákazníkům na dobu opravy.",
         keywords: ["náhradní", "zápůjčka", "půjčení", "zařízení", "kauce", "smlouva"] },

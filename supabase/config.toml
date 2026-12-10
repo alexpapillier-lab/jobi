@@ -524,6 +524,10 @@ verify_jwt = false
 [functions.gdpr-anonymizace]
 verify_jwt = false
 
+[functions.eet]
+# EET 2.0: volá ji i pg_cron (eet_tick) s tajemstvím z Vaultu, bez JWT; uživatele ověřuje funkce sama.
+verify_jwt = false
+
 [functions.zasilka-dpd]
 # Volá ji i pg_cron (preprava_dpd_tick) s tajemstvím z Vaultu, bez JWT; uživatele ověřuje funkce sama.
 verify_jwt = false

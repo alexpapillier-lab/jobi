@@ -46,6 +46,7 @@ import { PortalUpozorneniSettingsSection } from "./Settings/PortalUpozorneniSett
 import { PortalSettingsSection } from "./Settings/PortalSettingsSection";
 import { NavrhTerminuSettingsSection } from "./Settings/NavrhTerminuSettingsSection";
 import { PokladnaSettingsSection } from "./Settings/PokladnaSettingsSection";
+import { EetSettingsSection } from "./Settings/EetSettingsSection";
 import { PrihlaseniZabezpeceniSection } from "./Settings/PrihlaseniZabezpeceniSection";
 import { SdilenyPocitacSection } from "./Settings/SdilenyPocitacSection";
 import { KontaktyTelefonSection } from "./Settings/KontaktyTelefonSection";
@@ -1448,6 +1449,11 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       {/* FIRMA - POKLADNA: zapnutí modulu, pokladny, stav po zaplacení */}
       {section.subsection === "service_pokladna" && activeServiceId && isAdmin && (
         <PokladnaSettingsSection activeServiceId={activeServiceId} />
+      )}
+
+      {/* FIRMA - EET 2.0: evidence tržeb po firmách */}
+      {section.subsection === "service_eet" && activeServiceId && isAdmin && (
+        <EetSettingsSection activeServiceId={activeServiceId} />
       )}
 
       {/* FIRMA - MIGRACE Z JINÉHO SYSTÉMU: zákazníci, zakázky a ceník z CSV pohromadě */}
