@@ -23,7 +23,8 @@ takový test neuspokojí.
 | `portal.spec.ts` | zákazník schválí nabídku přes odkaz appjobi.com/z (stránka z `web/z/`, viz `portalZRepozitare`) |
 | `sms-souhlasy-prijem.spec.ts` | souhlasy se SMS při příjmu: předem jen servisní (nastavení), odškrtnutý se neuloží, „Zákazník souhlasí se vším“ |
 | `statistiky.spec.ts` | čísla odpovídají tomu, co se stalo |
-| `statistiky-prehled.spec.ts` | dlaždice Přijato / Rozpracováno / Celkový příjem a poznámka „podle data vydání“ přežijí přepnutí období |
+| `statistiky-prehled.spec.ts` | dlaždice Přijato / Rozpracováno / Tržby a poznámka „podle data vydání“ přežijí přepnutí období |
+| `statistiky-mobil.spec.ts` | Statistiky na počítači i na 390 px: šipky období, porovnání, záložky, export CSV, nic nepřetéká; plátce DPH vidí tržby bez DPH, přepínač s DPH a zisk se nemění |
 | `odmeny.spec.ts` | pravidlo odměn v Nastavení, přepínač Odměny v navigaci, zaměstnanec měsíce; po sobě uklidí |
 | `pruvodci.spec.ts` | otazník → Průvodce a nápověda → Spustit, Další, Hotovo, Přeskočit průvodce |
 | `kalendar.spec.ts` | slíbený termín dokončení |

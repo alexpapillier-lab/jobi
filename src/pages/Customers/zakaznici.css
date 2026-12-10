@@ -1,0 +1,237 @@
+/* Stránka Zákazníci – rozvržení, které se nedá rozumně psát inline (šířka okna, hover, lepivé prvky). */
+
+.zk-stranka { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+
+.zk-hlavicka { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.zk-nadpis { font-size: 22px; font-weight: 900; color: var(--text); margin: 0; line-height: 1.2; }
+.zk-podnadpis { color: var(--muted); font-size: var(--text-sm); margin-top: 2px; }
+.zk-akce { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
+.zk-stranka a.ui-btn, a.ui-btn.zk-odkaz-tlacitko { text-decoration: none; }
+.zk-cip__kratce { display: none; }
+
+.zk-rozlozeni { display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); gap: var(--space-3); align-items: start; min-width: 0; }
+
+.zk-panel {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow-soft);
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* ── Seznam ─────────────────────────────────────────────────────────── */
+.zk-seznam-hlava { padding: var(--space-3); border-bottom: 1px solid var(--border); display: grid; gap: 10px; }
+.zk-hledani {
+  display: flex; align-items: center; gap: 8px;
+  border: 1px solid var(--border); border-radius: 10px; padding: 0 10px;
+  background: var(--panel); min-width: 0;
+}
+.zk-hledani:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.zk-hledani input,
+.zk-hledani input:hover,
+.zk-hledani input:focus {
+  flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text);
+  box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+  font: inherit; font-size: 15px; padding: 10px 0;
+}
+.zk-hledani input::-webkit-search-cancel-button { display: none; }
+.zk-hledani__ikona { color: var(--muted); flex: none; font-size: 18px; line-height: 1; }
+.zk-hledani__smazat { border: 0; background: none; color: var(--muted); font-size: 18px; cursor: pointer; padding: 4px; line-height: 1; }
+
+.zk-cipy { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -2px; padding: 0 2px 2px; }
+.zk-cipy::-webkit-scrollbar { display: none; }
+.zk-cip {
+  flex: none; font: inherit; font-size: 12.5px; font-weight: 600; padding: 5px 10px; border-radius: var(--radius-pill);
+  border: 1px solid var(--border); color: var(--muted); background: var(--panel); cursor: pointer; white-space: nowrap;
+}
+.zk-cip__pocet { margin-left: 4px; font-variant-numeric: tabular-nums; opacity: .75; }
+.zk-cip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.zk-cip[aria-pressed="true"] .zk-cip__pocet { opacity: 1; }
+.zk-cip--pozor .zk-cip__pocet { color: var(--warning-text); opacity: 1; }
+
+.zk-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.zk-razeni, .zk-razeni:hover, .zk-razeni:focus { box-shadow: none; backdrop-filter: none; border: 0; }
+.zk-razeni { font: inherit; font-size: 12px; font-weight: 600; color: var(--text); border: 0; background: transparent; cursor: pointer; padding: 2px 0; max-width: 60%; }
+
+.zk-radek {
+  display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 10px; align-items: center;
+  width: 100%; text-align: left; font: inherit; color: var(--text);
+  padding: 10px 12px; min-height: 60px; border: 0; border-bottom: 1px solid var(--border);
+  background: transparent; cursor: pointer;
+}
+.zk-radek:hover { background: var(--panel-2); }
+.zk-radek[aria-current="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.zk-radek:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.zk-jmeno { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zk-jmeno small { font-weight: 500; color: var(--muted); }
+.zk-radka { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zk-radka mark { background: var(--warning-soft); color: inherit; border-radius: 3px; padding: 0 2px; }
+.zk-vpravo { text-align: right; font-size: 12px; color: var(--muted); white-space: nowrap; display: grid; gap: 2px; justify-items: end; }
+.zk-vpravo b { color: var(--text); font-size: 13px; }
+
+.zk-avatar {
+  width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  font-weight: 700; font-size: 13px; color: #fff; user-select: none;
+}
+.zk-avatar--velky { width: 56px; height: 56px; font-size: 19px; }
+.zk-avatar[data-barva="1"] { background: #5b7cf0; }
+.zk-avatar[data-barva="2"] { background: #2e9e78; }
+.zk-avatar[data-barva="3"] { background: #d9822b; }
+.zk-avatar[data-barva="4"] { background: #8a63d2; }
+.zk-avatar[data-barva="5"] { background: #d0567a; }
+.zk-avatar[data-barva="6"] { background: #4a9bc1; }
+
+.zk-stitek { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: var(--radius-pill); white-space: nowrap; }
+.zk-stitek--otevrena { background: var(--accent-soft); color: var(--accent); }
+.zk-stitek--pozor { background: var(--warning-soft); color: var(--warning-text); }
+.zk-stitek--firma { background: var(--info-soft); color: var(--info-text); }
+.zk-stitek--hotovo { background: var(--success-soft); color: var(--success-text); }
+.zk-stitek--sedy { background: var(--panel-2); color: var(--muted); }
+
+.zk-dalsi { padding: 12px; text-align: center; font-size: 12.5px; color: var(--muted); }
+.zk-prazdne { padding: 28px 18px; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.zk-prazdne b { display: block; color: var(--text); font-size: 15px; margin-bottom: 4px; }
+.zk-prazdne .zk-akce { justify-content: center; margin-top: 12px; }
+.zk-chyba { margin: 12px; padding: 14px; border-radius: 12px; background: var(--danger-soft); color: var(--danger-text); font-size: 13px; text-align: center; }
+
+/* ── Karta zákazníka ─────────────────────────────────────────────────── */
+.zk-karta-hlava { padding: 18px; display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 14px; align-items: start; border-bottom: 1px solid var(--border); }
+.zk-karta-jmeno { font-size: 20px; font-weight: 800; letter-spacing: -.01em; margin: 0; overflow-wrap: anywhere; }
+.zk-karta-pod { color: var(--muted); font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
+.zk-kontakty { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 13px; }
+.zk-kontakty a { color: var(--accent); text-decoration: none; font-weight: 600; overflow-wrap: anywhere; }
+.zk-kontakty a:hover { text-decoration: underline; }
+
+.zk-rychle { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 18px; border-bottom: 1px solid var(--border); }
+
+.zk-pruh { margin: 12px 18px 0; padding: 9px 12px; border-radius: 10px; font-size: 13px; display: flex; gap: 8px; align-items: flex-start; white-space: pre-wrap; overflow-wrap: anywhere; }
+.zk-pruh--poznamka { background: var(--warning-soft); border: 1px solid color-mix(in srgb, var(--warning) 30%, transparent); color: var(--text); }
+.zk-pruh--duplicita { background: var(--warning-soft); color: var(--text); justify-content: space-between; align-items: center; flex-wrap: wrap; white-space: normal; }
+
+.zk-cisla { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 14px 18px 4px; }
+.zk-cislo { background: var(--panel-2); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.zk-cislo__k { font-size: 12px; color: var(--muted); font-weight: 600; }
+.zk-cislo__v { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zk-cislo__v small { font-size: 12px; color: var(--muted); font-weight: 600; }
+.zk-cislo--zvyraznene .zk-cislo__v { color: var(--accent); }
+
+.zk-sekce { padding: 6px 18px 14px; }
+.zk-sekce__nadpis { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 10px 0 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; }
+.zk-odkaz { font: inherit; font-size: 12.5px; text-transform: none; letter-spacing: 0; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; font-weight: 600; }
+
+.zk-zakazka {
+  display: grid; grid-template-columns: 4px minmax(0, 1fr) auto; gap: 12px; align-items: center;
+  width: 100%; text-align: left; font: inherit; color: var(--text);
+  padding: 10px 12px 10px 0; border: 1px solid var(--border); border-radius: 12px; margin-bottom: 8px; background: var(--panel); overflow: hidden; cursor: pointer;
+}
+.zk-zakazka:hover { box-shadow: var(--shadow-hover); }
+.zk-zakazka__pruh { align-self: stretch; background: var(--border); }
+.zk-zakazka__kod { font-weight: 700; font-size: 13px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.zk-zakazka__popis { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.zk-zakazka__cena { text-align: right; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.zk-zarizeni { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.zk-zarizeni__kus { border: 1px solid var(--border); border-radius: 12px; padding: 9px 11px; font-size: 12.5px; color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
+.zk-zarizeni__kus b { display: block; font-size: 13px; color: var(--text); }
+
+.zk-faktura { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; width: 100%; background: none; border-left: 0; border-right: 0; border-top: 0; font-family: inherit; color: var(--text); cursor: pointer; text-align: left; }
+.zk-faktura:last-child { border-bottom: 0; }
+
+.zk-historie { border: 1px solid var(--border); border-radius: 12px; padding: 9px 12px; font-size: 13px; }
+.zk-historie summary { font-weight: 600; cursor: pointer; }
+.zk-historie__zmena { padding: 8px 0; border-top: 1px solid var(--border); margin-top: 8px; font-size: 12.5px; }
+.zk-historie__zmena s { color: var(--muted); }
+
+.zk-menu { position: relative; }
+.zk-menu__obsah {
+  position: absolute; right: 0; top: calc(100% + 6px); min-width: 230px; z-index: 30;
+  background: var(--panel); background: linear-gradient(var(--panel), var(--panel)), var(--bg);
+  border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); padding: 6px; display: grid;
+}
+.zk-menu__polozka { font: inherit; font-size: 13px; text-align: left; padding: 9px 10px; border-radius: 8px; border: 0; background: none; color: var(--text); cursor: pointer; min-height: 38px; }
+.zk-menu__polozka:hover { background: var(--panel-2); }
+.zk-menu__polozka--nebezpecne { color: var(--danger-text); font-weight: 600; }
+.zk-menu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
+
+.zk-zpet { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.zk-zpet__tlacitko { font: inherit; font-size: 15px; font-weight: 600; color: var(--accent); background: none; border: 0; padding: 8px 4px; min-height: var(--touch-min); cursor: pointer; }
+
+/* Lepivý pruh akcí na telefonu – přes portál do body, nad spodní navigací. */
+.zk-lepive {
+  position: fixed; left: 0; right: 0; z-index: 1050;
+  bottom: calc(var(--bottom-nav-h, 64px) + var(--safe-bottom, 0px));
+  background: var(--panel); background: linear-gradient(var(--panel), var(--panel)), var(--bg);
+  border-top: 1px solid var(--border); padding: 10px 12px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px;
+}
+.zk-lepive > * { min-height: 46px; }
+
+/* Na kartě zákazníka na telefonu plovoucí tlačítka (nová zakázka, chat) zakrývala obsah i lepivý pruh. */
+@media (max-width: 900px) {
+  body[data-zakaznik-karta] [data-tour="orders-fab"],
+  body[data-zakaznik-karta] [data-chat-bublina] { display: none !important; }
+}
+
+/* ── Okno úprav / nový zákazník ──────────────────────────────────────── */
+.zk-formular-skupina { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; margin: 16px 0 6px; }
+.zk-formular-mrizka { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.zk-formular-mrizka--3 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.zk-pole { min-width: 0; }
+.zk-pole--cela { grid-column: 1 / -1; }
+.zk-chyba-pole { font-size: 12px; margin-top: 4px; color: var(--danger-text); }
+.zk-napoveda-pole { font-size: 12px; margin-top: 4px; color: var(--muted); }
+.zk-napoveda-pole--ok { color: var(--success-text); }
+.zk-ico-radek { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+
+.zk-okno {
+  position: fixed; left: 50%; top: 50%; width: 720px; max-width: calc(100vw - 24px);
+  max-height: calc(100dvh / var(--ui-scale, 1) - 24px); display: flex; flex-direction: column;
+  background: var(--panel); background: linear-gradient(var(--panel), var(--panel)), var(--bg);
+  border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow); z-index: 1210;
+  transition: transform 180ms ease, opacity 180ms ease;
+}
+.zk-okno[data-otevreno="false"] { opacity: 0; pointer-events: none; transform: translate(-50%, -48%) scale(.98); }
+.zk-okno[data-otevreno="true"] { opacity: 1; transform: translate(-50%, -50%); }
+.zk-okno__hlava { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+.zk-okno__telo { flex: 1; overflow: auto; padding: 4px 18px 16px; overscroll-behavior: contain; }
+.zk-okno__pata { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 18px; border-top: 1px solid var(--border); }
+.zk-poznamka-pole {
+  width: 100%; padding: 10px 12px; border-radius: 12px; outline: none; border: 1px solid var(--border);
+  background: var(--panel); color: var(--text); resize: vertical; font: inherit; min-height: 84px;
+}
+
+@media (max-width: 900px) {
+  .zk-hlavicka { flex-wrap: nowrap; }
+  .zk-podnadpis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .zk-hlavicka .zk-akce { flex-wrap: nowrap; flex: none; }
+  .zk-cip__cele { display: none; }
+  .zk-cip__kratce { display: inline; }
+  .zk-rozlozeni { grid-template-columns: minmax(0, 1fr); }
+  .zk-panel--seznam { border-radius: 14px; }
+  .zk-radek { min-height: 62px; grid-template-columns: 42px minmax(0, 1fr) auto; padding: 11px 12px; }
+  .zk-radek .zk-avatar { width: 42px; height: 42px; }
+  .zk-karta { border: 0; box-shadow: none; background: transparent; overflow: visible; }
+  .zk-karta-hlava { grid-template-columns: 56px minmax(0, 1fr); padding: 4px 2px 14px; }
+  .zk-karta-hlava > .zk-akce { display: none; }
+  .zk-rychle { display: none; }
+  .zk-pruh { margin: 10px 0 0; }
+  .zk-cisla { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px 0 4px; }
+  .zk-sekce { padding: 6px 0 12px; }
+  /* Místo pro lepivý pruh akcí, ať nezakryje poslední sekci. */
+  .zk-karta { padding-bottom: 84px; }
+
+  /* Úpravy jako celoobrazovkový list, Uložit vždy vidět. */
+  .zk-okno {
+    left: 0; right: 0; bottom: 0; top: auto; width: 100%; max-width: 100%;
+    height: calc(100dvh / var(--ui-scale, 1) - 24px); max-height: none;
+    border-radius: 18px 18px 0 0; border-bottom: 0;
+  }
+  .zk-okno[data-otevreno="false"] { transform: translateY(24px); }
+  .zk-okno[data-otevreno="true"] { transform: none; }
+  .zk-okno__pata { padding-bottom: calc(12px + var(--safe-bottom, 0px)); }
+  .zk-okno__pata > * { flex: 1; min-height: 46px; }
+  .zk-okno__pata > :last-child { flex: 2; }
+  .zk-formular-mrizka, .zk-formular-mrizka--3 { grid-template-columns: minmax(0, 1fr); }
+  .zk-okno input { font-size: 16px; } /* menší písmo iOS při fokusu přiblíží celou stránku */
+}

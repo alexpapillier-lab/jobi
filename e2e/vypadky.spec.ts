@@ -69,13 +69,13 @@ async function naStranku(page: Page, stranka: string): Promise<void> {
 
 async function naZakazniky(page: Page): Promise<void> {
   await naStranku(page, "customers");
-  await expect(page.getByPlaceholder("Vyhledávání zákazníků…")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByPlaceholder("Jméno, telefon, IČO, zařízení…")).toBeVisible({ timeout: 30_000 });
 }
 
 /** Otevře v adresáři našeho zákazníka. */
 async function otevriZakaznika(page: Page): Promise<void> {
   await naZakazniky(page);
-  await page.getByPlaceholder("Vyhledávání zákazníků…").fill(zakaznik);
+  await page.getByPlaceholder("Jméno, telefon, IČO, zařízení…").fill(zakaznik);
   await page.locator(`:text-is("${zakaznik}"):visible`).first().click();
 }
 

@@ -110,12 +110,12 @@ export function SmsSouhlasy({
               </div>
               <div style={{ display: "flex", gap: 6 }}>
                 {!(a?.udelen) && (
-                  <button type="button" disabled={ukladam} onClick={() => setZaznam(zaznam === druh ? null : druh)} style={{ fontSize: 12 }}>
+                  <button type="button" disabled={ukladam} onClick={() => setZaznam(zaznam === druh ? null : druh)} className="ui-btn ui-btn--soft ui-btn--sm">
                     Zaznamenat souhlas
                   </button>
                 )}
                 {a?.udelen && (
-                  <button type="button" disabled={ukladam} onClick={() => void zapis(druh, false)} style={{ fontSize: 12 }}>
+                  <button type="button" disabled={ukladam} onClick={() => void zapis(druh, false)} className="ui-btn ui-btn--soft ui-btn--sm">
                     Odvolat
                   </button>
                 )}
@@ -135,7 +135,7 @@ export function SmsSouhlasy({
                 ) : (
                   <div style={{ marginTop: 6, color: "var(--muted)" }}>Zákazník souhlasil při příjmu této zakázky (doklad: zakázka).</div>
                 )}
-                <button type="button" disabled={ukladam} onClick={() => void zapis(druh, true)} style={{ marginTop: 6, fontSize: 12 }}>
+                <button type="button" disabled={ukladam} onClick={() => void zapis(druh, true)} className="ui-btn ui-btn--primary ui-btn--sm" style={{ marginTop: 6 }}>
                   Uložit souhlas
                 </button>
               </div>
@@ -145,7 +145,7 @@ export function SmsSouhlasy({
       })}
       {!!stav?.historie?.length && (
         <div style={{ marginTop: 8 }}>
-          <button type="button" onClick={() => setHistorie(!historie)} style={{ fontSize: 12 }}>
+          <button type="button" onClick={() => setHistorie(!historie)} className="ui-btn ui-btn--soft ui-btn--sm">
             {historie ? "Skrýt historii" : `Historie (${stav.historie.length})`}
           </button>
           {historie && (

@@ -1,16 +1,22 @@
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Button, Input, Label } from "../../components/ui";
-import { ChatIcon } from "../../components/icons";
+import { Button } from "../../components/ui";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { showToast } from "../../components/Toast";
 import { useStatuses } from "../../state/StatusesStore";
-import { CustomerRecord } from "./CustomerList";
-import { useCustomerActions } from "./hooks/useCustomerActions";
 import { useSmsEnabled } from "../../hooks/useSmsEnabled";
-import { NeposilatRecenze } from "./NeposilatRecenze";
+import { useEntitlements } from "../../hooks/useEntitlements";
+import { useClenoveServisu } from "../../hooks/useClenoveServisu";
+import { supabase } from "../../lib/supabaseClient";
+import { zkopirovat } from "../../lib/schranka";
 import { SmsSouhlasy } from "../../components/SmsSouhlasy";
+import { NeposilatRecenze } from "./NeposilatRecenze";
+import type { CustomerRecord } from "./CustomerList";
+import {
+  barvaAvataru, inicialy, pocetZakazek, relativneDatum, seskupZarizeni, telOdkaz, type SouhrnZakazek,
+} from "./zakaznici";
 
-type TicketLite = {
+export type TicketLite = {
   id: string;
   code: string;
   deviceLabel: string;
@@ -18,18 +24,8 @@ type TicketLite = {
   issueShort: string;
   createdAt: string;
   status: string;
-};
-
-type EditDraft = {
-  name: string;
-  phone: string;
-  email: string;
-  addressStreet: string;
-  addressCity: string;
-  addressZip: string;
-  company: string;
-  ico: string;
-  info: string;
+  /** Cena po slevě (součet provedených oprav). */
+  cena: number;
 };
 
 type CustomerHistoryEntry = {
@@ -40,690 +36,393 @@ type CustomerHistoryEntry = {
   diff: Record<string, { old: any; new: any }>;
 };
 
-function formatCZ(dtIso: string) {
-  const d = new Date(dtIso);
-  return d.toLocaleString("cs-CZ", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
+type FakturaZakaznika = { id: string; number: string; status: string; issue_date: string | null; total: number; currency: string | null; kind: string | null };
 
-function isEmailValid(v: string) {
-  const s = v.trim();
-  if (!s) return true;
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
-}
-function isPhoneValid(v: string) {
-  const s = v.trim();
-  if (!s) return true;
-  const digits = s.replace(/[^\d]/g, "");
-  return digits.length >= 9 && digits.length <= 15;
-}
-function isZipValid(v: string) {
-  const s = v.trim();
-  if (!s) return true;
-  const digits = s.replace(/[^\d]/g, "");
-  return digits.length === 5;
-}
-function isIcoValid(v: string) {
-  const s = v.trim();
-  if (!s) return true;
-  const digits = s.replace(/[^\d]/g, "");
-  return digits.length === 8;
-}
+const POPISY_POLI: Record<string, string> = {
+  name: "Jméno", phone: "Telefon", email: "E-mail", address_street: "Ulice", address_city: "Město", address_zip: "PSČ",
+  company: "Firma", ico: "IČO", dic: "DIČ", note: "Poznámka",
+};
 
-function draftFromCustomer(c: CustomerRecord): EditDraft {
-  return {
-    name: c.name ?? "",
-    phone: c.phone ?? "",
-    email: c.email ?? "",
-    addressStreet: c.addressStreet ?? "",
-    addressCity: c.addressCity ?? "",
-    addressZip: c.addressZip ?? "",
-    company: c.company ?? "",
-    ico: c.ico ?? "",
-    info: c.info ?? "",
-  };
+const STAV_FAKTURY: Record<string, { text: string; trida: string }> = {
+  draft: { text: "Koncept", trida: "zk-stitek--sedy" },
+  issued: { text: "Vystavená", trida: "zk-stitek--otevrena" },
+  sent: { text: "Odeslaná", trida: "zk-stitek--otevrena" },
+  paid: { text: "Zaplaceno", trida: "zk-stitek--hotovo" },
+  overdue: { text: "Po splatnosti", trida: "zk-stitek--pozor" },
+  cancelled: { text: "Stornována", trida: "zk-stitek--sedy" },
+};
+
+const datum = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString("cs-CZ") : "");
+const datumCas = (iso: string) => new Date(iso).toLocaleString("cs-CZ", { day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const castka = (n: number, mena?: string | null) =>
+  `${Math.round(n).toLocaleString("cs-CZ")} ${!mena || mena === "CZK" ? "Kč" : mena}`;
+const btn = (varianta: "primary" | "soft" | "ghost" = "soft") => `ui-btn ui-btn--${varianta} zk-odkaz-tlacitko`;
+
+/** Rozbalovací nabídka „⋯“ – zavře se klepnutím vedle nebo Escapem. */
+export function MenuTecky({ children, popis = "Další akce" }: { children: (zavrit: () => void) => ReactNode; popis?: string }) {
+  const [otevreno, setOtevreno] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!otevreno) return;
+    const venku = (e: Event) => { if (ref.current && !ref.current.contains(e.target as Node)) setOtevreno(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOtevreno(false); };
+    document.addEventListener("pointerdown", venku);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", venku); document.removeEventListener("keydown", esc); };
+  }, [otevreno]);
+  return (
+    <div className="zk-menu" ref={ref}>
+      <Button aria-label={popis} aria-haspopup="menu" aria-expanded={otevreno} onClick={() => setOtevreno((o) => !o)} style={{ minWidth: 40 }}>⋯</Button>
+      {otevreno && <div className="zk-menu__obsah" role="menu">{children(() => setOtevreno(false))}</div>}
+    </div>
+  );
 }
 
 type CustomerDetailProps = {
   customer: CustomerRecord | null;
+  souhrn: SouhrnZakazek;
+  /** Ostatní karty se stejným jménem nebo e-mailem. */
+  duplicity: CustomerRecord[];
   tickets: TicketLite[];
   ticketsLoading: boolean;
   customerHistory: CustomerHistoryEntry[];
   customerHistoryLoading: boolean;
   activeServiceId: string | null;
+  smiUpravovat: boolean;
+  isNarrow: boolean;
+  onZpet: () => void;
+  onUpravit: () => void;
+  onOtevritZakaznika: (id: string) => void;
   onOpenTicket: (ticketId: string, mode?: "panel" | "detail", returnToCustomerId?: string) => void;
   onOpenSmsChat?: (phone: string, displayName: string) => void;
+  onOpenInvoice?: (invoiceId: string) => void;
   onSave: (updatedCustomer: CustomerRecord, finalCustomerId: string) => void;
-  onDelete: (customerId: string) => void;
-  onHistoryRefresh?: () => void;
-  /**
-   * Má servis vůbec nějakého zákazníka? Bez toho tu na novém servisu svítilo
-   * „Vyber zákazníka vlevo.“ a vlevo nebyl nikdo – půl obrazovky vybízela
-   * k něčemu, co nejde udělat.
-   */
+  /** Smaže zákazníka; vyhodí chybu, když se nesmazal. */
+  onDelete: (customerId: string) => Promise<void>;
+  /** Má servis vůbec nějakého zákazníka? (prázdný adresář ≠ nikdo nevybraný) */
   prazdnyAdresar?: boolean;
 };
 
 export function CustomerDetail({
-  customer,
-  tickets,
-  ticketsLoading,
-  customerHistory,
-  customerHistoryLoading,
-  activeServiceId,
-  onOpenTicket,
-  onOpenSmsChat,
-  onSave,
-  onDelete,
-  onHistoryRefresh,
-  prazdnyAdresar,
+  customer, souhrn, duplicity, tickets, ticketsLoading, customerHistory, customerHistoryLoading, activeServiceId,
+  smiUpravovat, isNarrow, onZpet, onUpravit, onOtevritZakaznika, onOpenTicket, onOpenSmsChat, onOpenInvoice,
+  onSave, onDelete, prazdnyAdresar,
 }: CustomerDetailProps) {
   const smsEnabled = useSmsEnabled(activeServiceId);
-  const { getByKey } = useStatuses();
-  const normalizeStatus = (key: string): string | null => {
-    if (!key || typeof key !== "string") return null;
-    const trimmed = key.trim();
-    return trimmed || null;
-  };
+  const { has } = useEntitlements(activeServiceId);
+  const maFaktury = has("invoices") && !!onOpenInvoice;
+  const { getByKey, isFinal } = useStatuses();
+  const { jmeno: jmenoClena } = useClenoveServisu(activeServiceId, !!customer);
+  const [mazani, setMazani] = useState(false);
+  const [vsechnyZakazky, setVsechnyZakazky] = useState(false);
+  const [skrytaDuplicita, setSkrytaDuplicita] = useState<string | null>(null);
+  const [faktury, setFaktury] = useState<{ id: string; seznam: FakturaZakaznika[] } | null>(null);
 
-  const { saveEdit: saveEditFromHook } = useCustomerActions({
-    activeServiceId,
-    onSave,
-  });
+  const customerId = customer?.id ?? null;
+  useEffect(() => { setVsechnyZakazky(false); }, [customerId]);
 
-  const [editOpen, setEditOpen] = useState(false);
-  const [submitAttempted, setSubmitAttempted] = useState(false);
-  const [editDraft, setEditDraft] = useState<EditDraft>({
-    name: "",
-    phone: "",
-    email: "",
-    addressStreet: "",
-    addressCity: "",
-    addressZip: "",
-    company: "",
-    ico: "",
-    info: "",
-  });
-
-  /** Stav, se kterým se okno úprav otevřelo – podle něj se pozná rozepsaná změna. */
-  const [editVychozi, setEditVychozi] = useState<EditDraft | null>(null);
-  const [potvrditZavreni, setPotvrditZavreni] = useState(false);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [deleteCustomerId, setDeleteCustomerId] = useState<string | null>(null);
-
-  /** Je v okně něco rozepsaného? Porovnává se s tím, co se do něj načetlo. */
-  const editDirty = useMemo(
-    () => JSON.stringify(editDraft) !== JSON.stringify(editVychozi),
-    [editDraft, editVychozi],
-  );
-
-  const zavriEdit = useCallback(() => {
-    if (editDirty) {
-      setPotvrditZavreni(true);
-      return;
-    }
-    setEditOpen(false);
-  }, [editDirty]);
-
+  // Faktury jen s modulem Faktury (RLS ma_modul); chyba = sekce se neukáže, nic víc.
   useEffect(() => {
-    if (!editOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        zavriEdit();
-      }
-    };
-    document.addEventListener("keydown", onKey, true);
-    return () => document.removeEventListener("keydown", onKey, true);
-    // zavriEdit v závislostech schválně: bez něj by posluchač držel funkci
-    // z chvíle, kdy se okno otevřelo, a ta si pamatuje „nic rozepsaného".
-  }, [editOpen, zavriEdit]);
+    if (!customerId || !activeServiceId || !maFaktury || !supabase) { setFaktury(null); return; }
+    let zruseno = false;
+    void (supabase.from("invoices") as any)
+      .select("id,number,status,issue_date,total,currency,kind")
+      .eq("service_id", activeServiceId)
+      .eq("customer_id", customerId)
+      .order("issue_date", { ascending: false })
+      .limit(20)
+      .then(({ data, error }: { data: FakturaZakaznika[] | null; error: unknown }) => {
+        if (!zruseno) setFaktury(error ? null : { id: customerId, seznam: data ?? [] });
+      });
+    return () => { zruseno = true; };
+  }, [customerId, activeServiceId, maFaktury]);
+  const fakturyZakaznika = faktury && faktury.id === customerId ? faktury.seznam : null;
 
-  const openEdit = () => {
-    if (!customer) return;
-    setSubmitAttempted(false);
-    const vychozi = draftFromCustomer(customer);
-    setEditDraft(vychozi);
-    setEditVychozi(vychozi);
-    setEditOpen(true);
-  };
+  // Na telefonu plovoucí tlačítka (nová zakázka, chat) zakrývala kartu i lepivý pruh akcí.
+  useEffect(() => {
+    if (!isNarrow || !customer) return;
+    document.body.setAttribute("data-zakaznik-karta", "");
+    return () => document.body.removeAttribute("data-zakaznik-karta");
+  }, [isNarrow, customer]);
 
+  const serazene = useMemo(() => [...tickets].sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "")), [tickets]);
+  const otevrene = serazene.filter((t) => !isFinal(t.status));
+  const uzavrene = serazene.filter((t) => isFinal(t.status));
+  const utraceno = uzavrene.reduce((s, t) => s + (t.cena || 0), 0);
+  const zarizeni = useMemo(() => seskupZarizeni(tickets.map((t) => ({ title: t.deviceLabel, serial: t.serialOrImei ?? null }))), [tickets]);
 
-  /**
-   * Zavření okna úprav. Formulář má devět polí včetně volného textu, takže
-   * kliknutí vedle okna nebo Escape nesmí rozepsané údaje jen tak zahodit –
-   * technik dopíše poznámku k zákazníkovi, netrefí se do okna a je to pryč.
-   */
-
-  const errors = useMemo(() => {
-    const e: Record<string, string> = {};
-    if (!editDraft.name.trim()) e.name = "Jméno je povinné.";
-    if (!isPhoneValid(editDraft.phone)) e.phone = "Telefon vypadá neplatně.";
-    if (!isEmailValid(editDraft.email)) e.email = "E-mail vypadá neplatně.";
-    if (!isZipValid(editDraft.addressZip)) e.zip = "PSČ musí mít 5 číslic.";
-    if (!isIcoValid(editDraft.ico)) e.ico = "IČO musí mít 8 číslic.";
-    return e;
-  }, [editDraft]);
-
-  const canSave = Object.keys(errors).length === 0;
-
-  const border = "1px solid var(--border)";
-
-  const saveEdit = async () => {
-    if (!customer) return;
-    setSubmitAttempted(true);
-    if (!canSave) return;
-
-    /* Rozepsaný formulář si drží okno samo. Hook do něj schválně nesahá ani
-       při souběžné úpravě – dřív do něj dosadil verzi ze serveru a napsané
-       údaje byly pryč. */
-    const success = await saveEditFromHook(customer, editDraft);
-
-    // Only close modal if save was successful
-    if (!success) {
-      return; // Error or conflict - don't close modal
-    }
-
-    setEditOpen(false);
-    setSubmitAttempted(false);
-
-    // Refresh customer history after successful update
-    if (customer.id && activeServiceId && onHistoryRefresh) {
-      onHistoryRefresh();
-    }
-  };
-
-  // Sort tickets by creation date
-  const sortedTickets = useMemo(() => {
-    return [...tickets].sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
-  }, [tickets]);
-
-  return (
-    <>
-        {/* Detail */}
-        <div
-          style={{
-            border: border,
-            borderRadius: "var(--radius-lg)",
-            background: "var(--panel)",
-            backdropFilter: "var(--blur)",
-            WebkitBackdropFilter: "var(--blur)",
-            boxShadow: "var(--shadow-soft)",
-            padding: 14,
-            minHeight: 240,
-          }}
-        >
-          {!customer ? (
-            <div style={{ color: "var(--muted)", fontSize: 13, lineHeight: 1.6 }}>
-              {prazdnyAdresar
-                ? "Adresář je zatím prázdný. Zákazník do něj přibude sám, jakmile na něj v Zakázkách založíte první zakázku – telefon a jméno stačí zadat jednou."
-                : "Vyberte zákazníka vlevo."}
-            </div>
+  if (!customer) {
+    if (isNarrow) return null;
+    return (
+      <div className="zk-panel zk-karta" style={{ padding: 18, minHeight: 240 }}>
+        <div className="zk-prazdne">
+          {prazdnyAdresar ? (
+            <>
+              <b>Adresář je zatím prázdný</b>
+              Zákazník do něj přibude sám, jakmile na něj v Zakázkách založíte první zakázku – telefon a jméno stačí zadat jednou.
+            </>
           ) : (
             <>
-              {/*
-                Hlavička se musí umět zalomit. Skupina tlačítek se nesmršťuje,
-                takže na telefonu vytlačila jméno do sloupce o šířce jednoho
-                písmene – a stejně přetekla ven z karty.
-              */}
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "flex-start", flexWrap: "wrap" }}>
-                <div style={{ minWidth: 0, flex: "1 1 220px" }}>
-                  <div style={{ fontWeight: 900, fontSize: 16 }}>{customer.name}</div>
-                  <div style={{ color: "var(--muted)", marginTop: 4, fontSize: 12 }}>
-                    {[customer.phone, customer.email].filter(Boolean).join(" · ")}
-                  </div>
-                  <div style={{ color: "var(--muted)", marginTop: 4, fontSize: 12 }}>
-                    {[customer.company, customer.ico].filter(Boolean).join(" · ")}
-                  </div>
-                  <div style={{ color: "var(--muted)", marginTop: 4, fontSize: 12 }}>
-                    {[customer.addressStreet, customer.addressCity, customer.addressZip].filter(Boolean).join(", ")}
-                  </div>
-                </div>
-
-                <div style={{ display: "grid", gap: 8, justifyItems: "end", minWidth: 0, flex: "0 1 auto" }}>
-                  <div style={{ color: "var(--muted)", fontSize: 12, fontWeight: 800, whiteSpace: "nowrap" }}>
-                    Aktualizováno: {formatCZ(customer.updatedAt)}
-                  </div>
-
-                  <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "flex-end" }}>
-                    <Button data-tour="customers-upravit" variant="soft"
-                      onClick={openEdit}>
-                      Upravit
-                    </Button>
-
-                    <Button variant="danger"
-                      onClick={() => {
-                        setDeleteCustomerId(customer.id);
-                        setDeleteDialogOpen(true);
-                      }}>
-                      Smazat
-                    </Button>
-
-                    <Button data-tour="customers-nova-zakazka" variant="primary"
-                      onClick={() =>
-                        window.dispatchEvent(
-                          new CustomEvent("jobsheet:request-new-order", { detail: { customerId: customer.id } })
-                        )
-                      }>
-                      + Vytvořit zakázku
-                    </Button>
-                    {smsEnabled && onOpenSmsChat && (customer.phone?.trim() ?? "") !== "" && (
-                      <Button variant="soft"
-                        onClick={() => onOpenSmsChat(customer.phone!.trim(), (customer.name ?? "").trim())}
-                        title="Otevřít SMS chaty s tímto číslem">
-                        <ChatIcon size={14} /> SMS
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {customer.info && (
-                <div
-                  style={{
-                    marginTop: 12,
-                    border: border,
-                    borderRadius: 12,
-                    background: "var(--panel)",
-                    backdropFilter: "var(--blur)",
-                    WebkitBackdropFilter: "var(--blur)",
-                    padding: 12,
-                    color: "var(--text)",
-                    boxShadow: "var(--shadow-soft)",
-                  }}
-                >
-                  <div style={{ fontWeight: 900, fontSize: 12, color: "var(--muted)" }}>Informace</div>
-                  <div style={{ marginTop: 6 }}>{customer.info}</div>
-                </div>
-              )}
-
-              <NeposilatRecenze
-                customer={customer}
-                activeServiceId={activeServiceId}
-                onVersion={(version) => onSave({ ...customer, version }, customer.id)}
-              />
-
-              <SmsSouhlasy serviceId={activeServiceId} telefon={customer.phone} zpusob="karta_zakaznika" />
-
-              <div data-tour="customers-zakazky" style={{ marginTop: 12, fontWeight: 900, fontSize: 13 }}>Zakázky</div>
-
-              {ticketsLoading && (
-                <div style={{ padding: 16, textAlign: "center", color: "var(--muted)", fontSize: 13 }}>
-                  Načítání zakázek...
-                </div>
-              )}
-
-              {!ticketsLoading && (
-              <div style={{ marginTop: 8, display: "grid", gap: 10 }}>
-                {sortedTickets.map((t) => {
-                  const currentStatus = normalizeStatus(t.status);
-                  const meta = currentStatus !== null ? getByKey(currentStatus) : null;
-
-                  return (
-                    <button
-                      key={t.id}
-                      onClick={() => onOpenTicket(t.id, "detail", customer?.id || undefined)}
-                      style={{
-                        textAlign: "left",
-                        border: meta?.bg ? `2px solid ${meta.bg}80` : border,
-                        borderRadius: 14,
-                        background: meta?.bg ? `${meta.bg}30` : "var(--panel)",
-                        backdropFilter: "var(--blur)",
-                        WebkitBackdropFilter: "var(--blur)",
-                        padding: 0,
-                        cursor: "pointer",
-                        color: "var(--text)",
-                        boxShadow: meta?.bg ? `0 4px 16px ${meta.bg}40, 0 0 0 1px ${meta.bg}20` : "var(--shadow-soft)",
-                        transition: "var(--transition-smooth)",
-                        display: "flex",
-                        position: "relative",
-                        overflow: "hidden",
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.transform = "translateY(-1px)";
-                        e.currentTarget.style.boxShadow = meta?.bg ? `0 6px 20px ${meta.bg}50, 0 0 0 1px ${meta.bg}30` : "var(--shadow-hover)";
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.transform = "translateY(0)";
-                        e.currentTarget.style.boxShadow = meta?.bg ? `0 4px 16px ${meta.bg}40, 0 0 0 1px ${meta.bg}20` : "var(--shadow-soft)";
-                      }}
-                      title="Otevřít zakázku"
-                    >
-                      <div
-                        style={{
-                          width: 10,
-                          background: meta?.bg || "var(--border)",
-                          flexShrink: 0,
-                          boxShadow: meta?.bg ? `0 0 24px ${meta.bg}90, inset 0 0 12px ${meta.bg}60, 0 0 8px ${meta.bg}50` : "none",
-                        }}
-                      />
-                      {/* minWidth: 0 – bez něj dlouhý název zařízení roztáhne
-                          kartu přes okraj místo toho, aby se zalomil. */}
-                      <div style={{ flex: 1, minWidth: 0, padding: 12 }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-                          <div style={{ fontWeight: 900 }}>{t.code}</div>
-                          <div style={{ color: "var(--muted)", fontSize: 12 }}>{formatCZ(t.createdAt)}</div>
-                        </div>
-                        <div style={{ marginTop: 6, fontWeight: 850 }}>{t.deviceLabel}</div>
-                        <div style={{ marginTop: 4, color: "var(--muted)", fontSize: 12 }}>
-                          {[t.serialOrImei, meta?.label || t.status].filter(Boolean).join(" · ")}
-                        </div>
-                        <div style={{ marginTop: 6, opacity: 0.92 }}>{t.issueShort}</div>
-                      </div>
-                    </button>
-                  );
-                })}
-
-                {sortedTickets.length === 0 && <div style={{ color: "var(--muted)" }}>Zatím žádné zakázky.</div>}
-              </div>
-              )}
-
-              {/* Customer History */}
-              <div style={{ marginTop: 12 }}>
-                <div style={{ fontWeight: 900, fontSize: 13, marginBottom: 8 }}>Historie změn</div>
-                {customerHistoryLoading ? (
-                  <div style={{ padding: 16, textAlign: "center", color: "var(--muted)", fontSize: 13 }}>
-                    Načítání historie...
-                  </div>
-                ) : customerHistory.length === 0 ? (
-                  <div style={{ padding: 16, textAlign: "center", color: "var(--muted)", fontSize: 13 }}>
-                    Zatím žádné změny.
-                  </div>
-                ) : (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                    {customerHistory.map((entry) => {
-                      const fieldLabels: Record<string, string> = {
-                        name: "Jméno",
-                        phone: "Telefon",
-                        email: "E-mail",
-                        address_street: "Ulice",
-                        address_city: "Město",
-                        address_zip: "PSČ",
-                        company: "Firma",
-                        ico: "IČO",
-                        note: "Poznámka",
-                      };
-
-                      return (
-                        <div
-                          key={entry.id}
-                          style={{
-                            border: border,
-                            borderRadius: 8,
-                            background: "var(--panel)",
-                            backdropFilter: "var(--blur)",
-                            WebkitBackdropFilter: "var(--blur)",
-                            padding: 12,
-                            color: "var(--text)",
-                            boxShadow: "var(--shadow-soft)",
-                          }}
-                        >
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
-                            <div style={{ flex: 1 }}>
-                              <div style={{ fontWeight: 900, fontSize: 12, color: "var(--text)" }}>
-                                Změna údajů zákazníka
-                              </div>
-                              <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }}>
-                                {formatCZ(entry.changed_at)}
-                              </div>
-                            </div>
-                          </div>
-                          <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 6 }}>
-                            {Object.entries(entry.diff || {}).map(([field, change]) => (
-                              <div key={field} style={{ fontSize: 12 }}>
-                                <div style={{ fontWeight: 700, color: "var(--muted)", marginBottom: 2 }}>
-                                  {fieldLabels[field] || field}
-                                </div>
-                                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                                  <span style={{ color: "var(--text)", textDecoration: change.old ? "none" : "line-through" }}>
-                                    {change.old || "(prázdné)"}
-                                  </span>
-                                  <span style={{ color: "var(--muted)" }}>→</span>
-                                  <span style={{ color: "var(--accent)", fontWeight: 600 }}>
-                                    {change.new || "(prázdné)"}
-                                  </span>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+              <b>Vyberte zákazníka</b>
+              Kartu se zakázkami, zařízeními a kontakty otevřete klepnutím na jméno v seznamu.
             </>
           )}
         </div>
-      {/* =====  Úprava zákazníka  =====
+      </div>
+    );
+  }
 
-           Přes portál do <body>: <main> má transform kvůli plynulému
-           posouvání, a ten dělá z prvku vztažný rámec pro position: fixed.
-           Okno vykreslené uvnitř by se tak posouvalo s obsahem a spodní
-           navigace by ho překryla, i když má nižší z-index. */}
-      {createPortal(
+  const telefon = customer.phone?.trim() ?? "";
+  const email = customer.email?.trim() ?? "";
+  const muzeSms = smsEnabled && !!onOpenSmsChat && !!telefon;
+  const novaZakazka = () =>
+    window.dispatchEvent(new CustomEvent("jobsheet:request-new-order", { detail: { customerId: customer.id } }));
+  const otevritSms = () => onOpenSmsChat?.(telefon, (customer.name ?? "").trim());
+  const kopirovat = async () => {
+    const text = [customer.name, telefon, email, customer.company, customer.ico && `IČO ${customer.ico}`].filter(Boolean).join("\n");
+    const ok = await zkopirovat(text);
+    showToast(ok ? "Kontakt zkopírován" : "Kopírování se nepodařilo", ok ? "success" : "error");
+  };
+  const adresa = [customer.addressStreet, [customer.addressZip, customer.addressCity].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  const duplicita = duplicity.find((d) => d.id !== skrytaDuplicita) ?? null;
+
+  const menu = (
+    <MenuTecky>
+      {(zavrit) => (
         <>
-      <div
-        onClick={zavriEdit}
-        style={{
-          position: "fixed",
-          inset: 0,
-          background: "rgba(0,0,0,0.35)",
-          opacity: editOpen ? 1 : 0,
-          pointerEvents: editOpen ? "auto" : "none",
-          transition: "opacity 180ms ease",
-          zIndex: 1200,
-        }}
-      />
+          {isNarrow && email && <a className="zk-menu__polozka" role="menuitem" href={`mailto:${email}`} onClick={zavrit}>Napsat e-mail</a>}
+          {muzeSms && <button type="button" className="zk-menu__polozka" role="menuitem" onClick={() => { zavrit(); otevritSms(); }}>Otevřít SMS konverzaci</button>}
+          <button type="button" className="zk-menu__polozka" role="menuitem" onClick={() => { zavrit(); void kopirovat(); }}>Kopírovat kontakt</button>
+          {smiUpravovat && (
+            <>
+              <hr />
+              <button type="button" className="zk-menu__polozka zk-menu__polozka--nebezpecne" role="menuitem" onClick={() => { zavrit(); setMazani(true); }}>
+                Smazat zákazníka…
+              </button>
+            </>
+          )}
+        </>
+      )}
+    </MenuTecky>
+  );
 
-      {/* Okno zůstává v DOM a jen se prolíná, proto stav i pro testy: podle
-          opacity ho Playwright pořád vidí jako viditelné. */}
-      <div
-        data-upravy-zakaznika={editOpen ? "otevreno" : "zavreno"}
-        style={{
-          position: "fixed",
-          left: "50%",
-          top: "50%",
-          transform: editOpen ? "translate(-50%, -50%) scale(1)" : "translate(-50%, -48%) scale(0.98)",
-          opacity: editOpen ? 1 : 0,
-          pointerEvents: editOpen ? "auto" : "none",
-          transition: "transform 180ms ease, opacity 180ms ease",
-          width: 820,
-          maxWidth: "calc(100vw - 24px)",
-          maxHeight: "calc(100dvh / var(--ui-scale, 1) - 24px)",
-          overflow: "auto",
-          background: "var(--panel)",
-          backdropFilter: "var(--blur)",
-          WebkitBackdropFilter: "var(--blur)",
-          border: border,
-          borderRadius: "var(--radius-lg)",
-          boxShadow: "var(--shadow)",
-          padding: 18,
-          zIndex: 1210,
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* (zbytek tvého modalu nechávám beze změn) */}
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center" }}>
-          <div>
-            <div style={{ fontWeight: 900, fontSize: 16 }}>Upravit zákazníka</div>
-            <div style={{ color: "var(--muted)", fontSize: 12, marginTop: 4 }}>Změna se zapíše do historie zákazníka.</div>
+  const radekZakazky = (t: TicketLite) => {
+    const meta = t.status ? getByKey(t.status) : null;
+    const konecny = isFinal(t.status);
+    return (
+      <button key={t.id} type="button" className="zk-zakazka" onClick={() => onOpenTicket(t.id, "detail", customer.id)} title="Otevřít zakázku">
+        <span className="zk-zakazka__pruh" style={meta?.bg ? { background: meta.bg } : undefined} />
+        <span style={{ minWidth: 0 }}>
+          <span className="zk-zakazka__kod">
+            {t.code}{t.deviceLabel ? ` · ${t.deviceLabel}` : ""}
+            <span className={`zk-stitek ${konecny ? "zk-stitek--hotovo" : "zk-stitek--otevrena"}`}>{meta?.label ?? "Neznámý stav"}</span>
+          </span>
+          <span className="zk-zakazka__popis" style={{ display: "block" }}>
+            {[t.issueShort, datum(t.createdAt), t.serialOrImei].filter(Boolean).join(" · ")}
+          </span>
+        </span>
+        <span className="zk-zakazka__cena">{t.cena > 0 ? castka(t.cena) : ""}</span>
+      </button>
+    );
+  };
+
+  const zobrazeneUzavrene = vsechnyZakazky ? uzavrene : uzavrene.slice(0, 5);
+
+  return (
+    <>
+      {isNarrow && (
+        <div className="zk-zpet">
+          <button type="button" className="zk-zpet__tlacitko" onClick={onZpet}>‹ Zákazníci</button>
+          <div className="zk-akce">
+            {smiUpravovat && <Button size="sm" data-tour="customers-upravit" onClick={onUpravit}>Upravit</Button>}
+            {menu}
           </div>
-          <Button variant="soft"
-            onClick={zavriEdit}>
-            Zavřít
-          </Button>
+        </div>
+      )}
+
+      <div className="zk-panel zk-karta" data-karta-zakaznika={customer.id}>
+        <div className="zk-karta-hlava">
+          <span className="zk-avatar zk-avatar--velky" data-barva={barvaAvataru(customer.id)} aria-hidden>{inicialy(customer.name || "?")}</span>
+          <div style={{ minWidth: 0 }}>
+            <h2 className="zk-karta-jmeno">{customer.name}</h2>
+            <div className="zk-karta-pod">
+              {[customer.company, customer.ico && `IČO ${customer.ico}`, customer.dic && `DIČ ${customer.dic}`].filter(Boolean).join(" · ") ||
+                `Zákazník od ${new Date(customer.createdAt).toLocaleDateString("cs-CZ", { month: "long", year: "numeric" })}`}
+            </div>
+            <div className="zk-kontakty">
+              {telefon && <a href={telOdkaz(telefon)}>{telefon}</a>}
+              {email && <a href={`mailto:${email}`}>{email}</a>}
+              {adresa && <span style={{ color: "var(--muted)" }}>{adresa}</span>}
+              {!telefon && !email && <span style={{ color: "var(--muted)" }}>Bez kontaktu</span>}
+            </div>
+          </div>
+          {!isNarrow && (
+            <div className="zk-akce">
+              {smiUpravovat && <Button data-tour="customers-upravit" onClick={onUpravit}>Upravit</Button>}
+              {menu}
+            </div>
+          )}
         </div>
 
-        {/* --- form (beze změn, jen zkráceno v komentáři) --- */}
-        <div style={{ marginTop: 14 }}>
-          <Label>Jméno a příjmení *</Label>
-          <Input
-            aria-label="Jméno a příjmení"
-            value={editDraft.name}
-            onChange={(e) => setEditDraft((p) => ({ ...p, name: e.target.value }))}
-              invalid={submitAttempted && !!errors.name} />
-          {submitAttempted && errors.name && (
-            <div style={{ fontSize: 12, marginTop: 6, color: "var(--danger-text)" }}>{errors.name}</div>
-          )}
-
-          <div style={{ marginTop: 14 }}>
-            <Label>Telefon</Label>
-            <Input
-              aria-label="Telefon"
-            value={editDraft.phone}
-              onChange={(e) => setEditDraft((p) => ({ ...p, phone: e.target.value }))}
-              invalid={submitAttempted && !!errors.phone} />
-            {submitAttempted && errors.phone && (
-              <div style={{ fontSize: 12, marginTop: 6, color: "var(--danger-text)" }}>{errors.phone}</div>
-            )}
+        {!isNarrow && (
+          <div className="zk-rychle">
+            {telefon ? <a className={btn()} href={telOdkaz(telefon)}>☎ Zavolat</a> : <Button disabled title="Zákazník nemá telefon">☎ Zavolat</Button>}
+            {muzeSms && <Button onClick={otevritSms}>✉ SMS</Button>}
+            {email && <a className={btn()} href={`mailto:${email}`}>@ E-mail</a>}
+            <Button data-tour="customers-nova-zakazka" variant="primary" onClick={novaZakazka}>+ Nová zakázka</Button>
           </div>
+        )}
 
-          <div style={{ marginTop: 14 }}>
-            <Label>E-mail</Label>
-            <Input
-              type="email"
-              aria-label="E-mail"
-            value={editDraft.email}
-              onChange={(e) => setEditDraft((p) => ({ ...p, email: e.target.value }))}
-              invalid={submitAttempted && !!errors.email} />
-            {submitAttempted && errors.email && (
-              <div style={{ fontSize: 12, marginTop: 6, color: "var(--danger-text)" }}>{errors.email}</div>
-            )}
+        {customer.info && (
+          <div className="zk-pruh zk-pruh--poznamka" data-poznamka-zakaznika>
+            <span aria-hidden>📌</span>
+            <span><b>Poznámka:</b> {customer.info}</span>
           </div>
+        )}
 
-          <div style={{ marginTop: 14 }}>
-            <Label>Firma</Label>
-            <Input
-              aria-label="Firma"
-            value={editDraft.company}
-              onChange={(e) => setEditDraft((p) => ({ ...p, company: e.target.value }))} />
+        {duplicita && (
+          <div className="zk-pruh zk-pruh--duplicita" data-duplicita>
+            <span>
+              ⚠ Možná duplicita: <b>{duplicita.name}</b>
+              {[duplicita.phone, duplicita.email, duplicita.addressCity].filter(Boolean).map((x) => ` · ${x}`).join("")}
+            </span>
+            <span className="zk-akce">
+              <Button size="sm" onClick={() => onOtevritZakaznika(duplicita.id)}>Otevřít</Button>
+              <Button size="sm" variant="ghost" onClick={() => setSkrytaDuplicita(duplicita.id)}>Není to stejná osoba</Button>
+            </span>
           </div>
+        )}
 
-          <div style={{ marginTop: 14 }}>
-            <Label>IČO</Label>
-            <Input
-              aria-label="IČO"
-            value={editDraft.ico}
-              onChange={(e) => setEditDraft((p) => ({ ...p, ico: e.target.value }))}
-              invalid={submitAttempted && !!errors.ico} />
-            {submitAttempted && errors.ico && (
-              <div style={{ fontSize: 12, marginTop: 6, color: "var(--danger-text)" }}>{errors.ico}</div>
-            )}
+        <div className="zk-cisla">
+          <div className="zk-cislo"><div className="zk-cislo__k">Zakázek</div><div className="zk-cislo__v">{ticketsLoading ? "…" : tickets.length || souhrn.pocet}</div></div>
+          <div className="zk-cislo zk-cislo--zvyraznene"><div className="zk-cislo__k">Otevřené</div><div className="zk-cislo__v">{ticketsLoading ? "…" : otevrene.length}</div></div>
+          <div className="zk-cislo" title="Součet uzavřených zakázek po slevě"><div className="zk-cislo__k">Utraceno</div><div className="zk-cislo__v">{ticketsLoading ? "…" : <>{Math.round(utraceno).toLocaleString("cs-CZ")} <small>Kč</small></>}</div></div>
+          <div className="zk-cislo"><div className="zk-cislo__k">Naposledy</div><div className="zk-cislo__v">{relativneDatum(serazene[0]?.createdAt ?? souhrn.posledni) || "—"}</div></div>
+        </div>
+
+        {ticketsLoading && <div className="zk-prazdne">Načítání zakázek…</div>}
+
+        {!ticketsLoading && otevrene.length > 0 && (
+          <div className="zk-sekce">
+            <div className="zk-sekce__nadpis">Otevřené zakázky</div>
+            {otevrene.map(radekZakazky)}
           </div>
+        )}
 
-          <div style={{ marginTop: 14 }}>
-            <Label>Adresa – ulice</Label>
-            <Input
-              aria-label="Adresa – ulice"
-            value={editDraft.addressStreet}
-              onChange={(e) => setEditDraft((p) => ({ ...p, addressStreet: e.target.value }))} />
-          </div>
-
-          <div style={{ marginTop: 14, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 12 }}>
-            <div>
-              <Label>Město</Label>
-              <Input
-                aria-label="Město"
-            value={editDraft.addressCity}
-                onChange={(e) => setEditDraft((p) => ({ ...p, addressCity: e.target.value }))} />
+        {!ticketsLoading && zarizeni.length > 0 && (
+          <div className="zk-sekce">
+            <div className="zk-sekce__nadpis">Zařízení <span>{zarizeni.length}</span></div>
+            <div className="zk-zarizeni">
+              {zarizeni.map((z) => (
+                <div key={`${z.nazev}|${z.serial}`} className="zk-zarizeni__kus">
+                  <b>{z.nazev}</b>
+                  {[z.serial, z.pocet === 1 ? "1 oprava" : z.pocet < 5 ? `${z.pocet} opravy` : `${z.pocet} oprav`].filter(Boolean).join(" · ")}
+                </div>
+              ))}
             </div>
+          </div>
+        )}
 
-            <div>
-              <Label>PSČ</Label>
-              <Input
-                aria-label="PSČ"
-            value={editDraft.addressZip}
-                onChange={(e) => setEditDraft((p) => ({ ...p, addressZip: e.target.value }))}
-                invalid={submitAttempted && !!errors.zip} />
-              {submitAttempted && errors.zip && (
-                <div style={{ fontSize: 12, marginTop: 6, color: "var(--danger-text)" }}>{errors.zip}</div>
+        {!ticketsLoading && (
+          <div className="zk-sekce" data-tour="customers-zakazky">
+            <div className="zk-sekce__nadpis">
+              {otevrene.length > 0 ? "Historie zakázek" : "Zakázky"}
+              {uzavrene.length > 5 && (
+                <button type="button" className="zk-odkaz" onClick={() => setVsechnyZakazky((v) => !v)}>
+                  {vsechnyZakazky ? "Zobrazit méně" : `Zobrazit všech ${uzavrene.length}`}
+                </button>
               )}
             </div>
+            {zobrazeneUzavrene.map(radekZakazky)}
+            {tickets.length === 0 && (
+              <div className="zk-napoveda-pole">
+                Zatím žádné zakázky. <button type="button" className="zk-odkaz" onClick={novaZakazka}>Založit první zakázku</button>
+              </div>
+            )}
+            {tickets.length > 0 && uzavrene.length === 0 && <div className="zk-napoveda-pole">Žádná uzavřená zakázka.</div>}
           </div>
+        )}
 
-          <div style={{ marginTop: 14 }}>
-            <Label>Informace</Label>
-            <textarea
-              aria-label="Informace"
-            value={editDraft.info}
-              onChange={(e) => setEditDraft((p) => ({ ...p, info: e.target.value }))}
-              rows={4}
-              style={{
-                width: "100%",
-                padding: "10px 12px",
-                borderRadius: 12,
-                outline: "none",
-                border,
-                background: "var(--panel)",
-                backdropFilter: "var(--blur)",
-                WebkitBackdropFilter: "var(--blur)",
-                color: "var(--text)",
-                transition: "var(--transition-smooth)",
-                boxShadow: "var(--shadow-soft)",
-                resize: "vertical",
-                fontFamily: "inherit",
-              }}
-            />
+        {fakturyZakaznika && fakturyZakaznika.length > 0 && (
+          <div className="zk-sekce" data-sekce-faktury>
+            <div className="zk-sekce__nadpis">Faktury <span>{fakturyZakaznika.length}</span></div>
+            {fakturyZakaznika.map((f) => {
+              const st = STAV_FAKTURY[f.status] ?? { text: f.status, trida: "zk-stitek--sedy" };
+              return (
+                <button key={f.id} type="button" className="zk-faktura" onClick={() => onOpenInvoice?.(f.id)}>
+                  <span><b>{f.number}</b> · {datum(f.issue_date)}</span>
+                  <span style={{ display: "flex", gap: 8, alignItems: "center", whiteSpace: "nowrap" }}>
+                    <span className={`zk-stitek ${st.trida}`}>{st.text}</span>
+                    {castka(Number(f.total) || 0, f.currency)}
+                  </span>
+                </button>
+              );
+            })}
           </div>
+        )}
 
-          <div style={{ marginTop: 14, display: "flex", justifyContent: "flex-end", gap: 10 }}>
-            <Button variant="soft"
-              onClick={zavriEdit}>
-              Zrušit
-            </Button>
+        <div className="zk-sekce">
+          <div className="zk-sekce__nadpis">Komunikace a souhlasy</div>
+          <SmsSouhlasy serviceId={activeServiceId} telefon={customer.phone} zpusob="karta_zakaznika" />
+          <NeposilatRecenze
+            customer={customer}
+            activeServiceId={activeServiceId}
+            onVersion={(version) => onSave({ ...customer, version }, customer.id)}
+          />
+        </div>
 
-            <Button variant="primary" aria-disabled={!canSave}
-              onClick={saveEdit}>
-              Uložit
-            </Button>
-          </div>
+        <div className="zk-sekce">
+          <details className="zk-historie">
+            <summary>Historie změn karty {customerHistoryLoading ? "" : `(${customerHistory.length})`}</summary>
+            {!customerHistoryLoading && customerHistory.length === 0 && <div className="zk-napoveda-pole">Zatím žádné změny.</div>}
+            {customerHistory.map((h) => (
+              <div key={h.id} className="zk-historie__zmena">
+                <div style={{ color: "var(--muted)" }}>
+                  {datumCas(h.changed_at)}{h.changed_by ? ` · ${jmenoClena(h.changed_by) ?? "člen týmu"}` : ""}
+                </div>
+                {Object.entries(h.diff || {}).map(([pole, z]) => (
+                  <div key={pole}>
+                    {POPISY_POLI[pole] ?? pole}: {z.old ? <s>{String(z.old)}</s> : <i>(prázdné)</i>} → <b>{z.new ? String(z.new) : "(prázdné)"}</b>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </details>
         </div>
       </div>
-        </>,
-        document.body
-      )}
-      {/* Confirm Dialog for Delete Customer */}
+
+      {isNarrow &&
+        createPortal(
+          <div className="zk-lepive" data-lepive-akce>
+            {telefon ? <a className={btn()} href={telOdkaz(telefon)}>☎ Volat</a> : email ? <a className={btn()} href={`mailto:${email}`}>@ E-mail</a> : null}
+            {muzeSms && <Button onClick={otevritSms}>✉ SMS</Button>}
+            <Button data-tour="customers-nova-zakazka" variant="primary" onClick={novaZakazka}>+ Zakázka</Button>
+          </div>,
+          document.body,
+        )}
+
       <ConfirmDialog
-        open={potvrditZavreni}
-        title="Zahodit rozepsané změny?"
-        message="Úpravy zákazníka nejsou uložené. Když okno zavřete, přijdete o ně."
-        confirmLabel="Zahodit"
-        cancelLabel="Zpět k úpravám"
-        variant="danger"
-        onConfirm={() => {
-          setPotvrditZavreni(false);
-          setEditOpen(false);
-        }}
-        onCancel={() => setPotvrditZavreni(false)}
-      />
-      <ConfirmDialog
-        open={deleteDialogOpen}
-        title="Smazat zákazníka?"
-        message="Opravdu chceš smazat tohoto zákazníka? Jeho zakázky zůstanou zachované, jen už nebudou k zákazníkovi přiřazené. Smaže se i historie změn zákazníka. Tato akce je nevratná."
+        open={mazani}
+        title={`Smazat zákazníka ${customer.name}?`}
+        message={[
+          tickets.length > 0 || (fakturyZakaznika?.length ?? 0) > 0
+            ? `${[tickets.length > 0 ? pocetZakazek(tickets.length) : null, fakturyZakaznika?.length ? `${fakturyZakaznika.length} ${fakturyZakaznika.length === 1 ? "faktura" : fakturyZakaznika.length < 5 ? "faktury" : "faktur"}` : null].filter(Boolean).join(" a ")} zůstanou zachované, jen už nebudou u karty.`
+            : "Zákazník nemá žádné zakázky.",
+          "Smaže se i historie změn karty. Akce je nevratná.",
+        ].join(" ")}
         confirmLabel="Smazat"
         cancelLabel="Zrušit"
         variant="danger"
         onConfirm={async () => {
-          if (!deleteCustomerId) return;
           try {
-            await onDelete(deleteCustomerId);
-            setDeleteDialogOpen(false);
-            setDeleteCustomerId(null);
-          } catch (err) {
-            console.error("[Customers] Error deleting customer:", err);
-            // Error toast is shown by onDelete
+            await onDelete(customer.id);
+            setMazani(false);
+          } catch {
+            // Hlášku ukázal onDelete; okno zůstane, ať je vidět, že se nic nesmazalo.
+            setMazani(false);
           }
         }}
-        onCancel={() => {
-          setDeleteDialogOpen(false);
-          setDeleteCustomerId(null);
-        }}
+        onCancel={() => setMazani(false)}
       />
     </>
   );

@@ -5,7 +5,7 @@ import { showToast } from "../../../components/Toast";
 import { normalizePhone } from "../../../lib/phone";
 import { type CustomerRecord } from "../CustomerList";
 
-type EditDraft = {
+export type EditDraft = {
   name: string;
   phone: string;
   email: string;
@@ -14,6 +14,7 @@ type EditDraft = {
   addressZip: string;
   company: string;
   ico: string;
+  dic: string;
   info: string;
 };
 
@@ -39,6 +40,7 @@ function mapSupabaseCustomerToCustomerRecord(supabaseCustomer: any): CustomerRec
     addressZip: supabaseCustomer.address_zip || undefined,
     company: supabaseCustomer.company || undefined,
     ico: supabaseCustomer.ico || undefined,
+    dic: supabaseCustomer.dic || undefined,
     info: supabaseCustomer.note || undefined,
     ticketIds: [],
     createdAt: supabaseCustomer.created_at || new Date().toISOString(),
@@ -50,10 +52,72 @@ function mapSupabaseCustomerToCustomerRecord(supabaseCustomer: any): CustomerRec
 type UseCustomerActionsParams = {
   activeServiceId: string | null;
   onSave: (updatedCustomer: CustomerRecord, finalCustomerId: string) => void;
+  /** Telefon už má jiný zákazník – okno nabídne jeho kartu místo holé chyby. */
+  onKolize?: (existujici: { id: string; name: string }) => void;
 };
 
-export function useCustomerActions({ activeServiceId, onSave }: UseCustomerActionsParams) {
+const SLOUPCE_KARTY = "id,service_id,name,phone,email,company,ico,dic,address_street,address_city,address_zip,note,created_at,updated_at,version";
+
+export function useCustomerActions({ activeServiceId, onSave, onKolize }: UseCustomerActionsParams) {
   const [isSaving, setIsSaving] = useState(false);
+
+  /** Kdo už tenhle telefon má? Unikátní index (servis + phone_norm) nepustí druhou kartu. */
+  const ohlasKolizi = async (telefon: string) => {
+    const norm = normalizePhone(telefon);
+    if (supabase && activeServiceId && norm) {
+      const { data } = await (supabase.from("customers") as any)
+        .select("id,name").eq("service_id", activeServiceId).eq("phone_norm", norm).maybeSingle();
+      if (data?.id && onKolize) {
+        onKolize({ id: data.id, name: data.name || "" });
+        return;
+      }
+    }
+    showToast("Zákazník s tímto telefonním číslem už existuje", "error");
+  };
+
+  /**
+   * Nový zákazník z formuláře (bez zakázky). Zakládat smí každý člen – stejně
+   * jako při příjmu zakázky (RLS insert = členství); tlačítko ale aplikace
+   * ukazuje jen se správou zákazníků. Vrací id nové karty, nebo null.
+   */
+  const createCustomer = async (d: EditDraft): Promise<string | null> => {
+    if (!supabase || !activeServiceId) return null;
+    setIsSaving(true);
+    try {
+      const telefon = d.phone.trim();
+      const { data, error } = await (supabase.from("customers") as any)
+        .insert({
+          service_id: activeServiceId,
+          name: d.name.trim(),
+          phone: telefon || null,
+          phone_norm: normalizePhone(telefon) ?? null,
+          email: d.email.trim() || null,
+          company: d.company.trim() || null,
+          ico: d.ico.trim() || null,
+          dic: d.dic.trim() || null,
+          address_street: d.addressStreet.trim() || null,
+          address_city: d.addressCity.trim() || null,
+          address_zip: d.addressZip.trim() || null,
+          note: d.info.trim() || null,
+        })
+        .select(SLOUPCE_KARTY)
+        .single();
+      if (error) {
+        if (error.code === "23505") {
+          await ohlasKolizi(telefon);
+          return null;
+        }
+        showToast("Zákazníka se nepodařilo založit: " + (error.message || "neznámá chyba"), "error");
+        return null;
+      }
+      const novy = mapSupabaseCustomerToCustomerRecord(data);
+      onSave(novy, novy.id);
+      showToast("Zákazník založen", "success");
+      return novy.id;
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   const saveEdit = async (customer: CustomerRecord, editDraft: EditDraft) => {
     if (!customer || !supabase || !activeServiceId) return;
@@ -65,7 +129,7 @@ export function useCustomerActions({ activeServiceId, onSave }: UseCustomerActio
 
       // Load original customer record from DB for accurate diff
       const { data: originalData, error: fetchError } = await (supabase.from("customers") as any)
-        .select("name,phone,email,address_street,address_city,address_zip,company,ico,note,phone_norm,version")
+        .select("name,phone,email,address_street,address_city,address_zip,company,ico,dic,note,phone_norm,version")
         .eq("id", customer.id)
         .eq("service_id", activeServiceId)
         .single();
@@ -86,6 +150,7 @@ export function useCustomerActions({ activeServiceId, onSave }: UseCustomerActio
         address_zip: editDraft.addressZip.trim() || null,
         company: editDraft.company.trim() || null,
         ico: editDraft.ico.trim() || null,
+        dic: editDraft.dic.trim() || null,
         note: editDraft.info.trim() || null,
       };
 
@@ -105,6 +170,7 @@ export function useCustomerActions({ activeServiceId, onSave }: UseCustomerActio
         address_zip: customer.addressZip || null,
         company: customer.company || null,
         ico: customer.ico || null,
+        dic: customer.dic || null,
         note: customer.info || null,
       };
 
@@ -118,6 +184,7 @@ export function useCustomerActions({ activeServiceId, onSave }: UseCustomerActio
         address_zip: { oldKey: "address_zip", newKey: "address_zip" },
         company: { oldKey: "company", newKey: "company" },
         ico: { oldKey: "ico", newKey: "ico" },
+        dic: { oldKey: "dic", newKey: "dic" },
         note: { oldKey: "note", newKey: "note" },
       };
 
@@ -152,7 +219,7 @@ export function useCustomerActions({ activeServiceId, onSave }: UseCustomerActio
       // single() by na to odpověděl chybou PGRST116 – uživatel by viděl
       // obecné „Chyba při ukládání“ místo hlášky o souběžné úpravě níže.
       const { data, error } = await updateQuery
-        .select("id,name,phone,email,address_street,address_city,address_zip,company,ico,note,created_at,updated_at,version")
+        .select("id,name,phone,email,address_street,address_city,address_zip,company,ico,dic,note,created_at,updated_at,version")
         .maybeSingle();
 
       if (error) {
@@ -160,7 +227,7 @@ export function useCustomerActions({ activeServiceId, onSave }: UseCustomerActio
 
         // Handle unique constraint violation (duplicate phone_norm)
         if (error.code === "23505") {
-          showToast("Zákazník s tímto telefonním číslem už existuje", "error");
+          await ohlasKolizi(newPhone);
           return false; // Don't close modal
         }
 
@@ -196,6 +263,7 @@ export function useCustomerActions({ activeServiceId, onSave }: UseCustomerActio
               addressZip: editDraft.addressZip.trim() || undefined,
               company: editDraft.company.trim() || undefined,
               ico: editDraft.ico.trim() || undefined,
+              dic: editDraft.dic.trim() || undefined,
               info: editDraft.info.trim() || undefined,
               updatedAt: nowIso,
             },
@@ -216,7 +284,7 @@ export function useCustomerActions({ activeServiceId, onSave }: UseCustomerActio
         // Re-fetch the customer from DB
         try {
           const { data: refreshedData, error: refetchError } = await (supabase.from("customers") as any)
-            .select("id,service_id,name,phone,email,company,ico,address_street,address_city,address_zip,note,created_at,updated_at,version")
+            .select("id,service_id,name,phone,email,company,ico,dic,address_street,address_city,address_zip,note,created_at,updated_at,version")
             .eq("id", customer.id)
             .eq("service_id", activeServiceId)
             .single();
@@ -295,6 +363,7 @@ export function useCustomerActions({ activeServiceId, onSave }: UseCustomerActio
         addressZip: data.address_zip || undefined,
         company: data.company || undefined,
         ico: data.ico || undefined,
+        dic: data.dic || undefined,
         info: data.note || undefined,
         ticketIds: customer.ticketIds || [],
         createdAt: data.created_at || customer.createdAt,
@@ -313,6 +382,7 @@ export function useCustomerActions({ activeServiceId, onSave }: UseCustomerActio
 
   return {
     saveEdit,
+    createCustomer,
     isSaving,
   };
 }

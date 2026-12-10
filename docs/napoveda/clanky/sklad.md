@@ -2,10 +2,10 @@
 id: sklad
 kategorie: sklad
 nazev: Sklad, díly a marže
-shrnuti: Díly a nákupní ceny, příjem zboží skenem, historie pohybů, rezervace a odpis dílů, minimum a doobjednání, marže a KPI techniků.
+shrnuti: Díly a nákupní ceny, příjem zboží skenem, historie pohybů, rezervace a odpis dílů, minimum a doobjednání, marže a Statistiky (tržby, zisk, DPH, technici).
 obrazovky: [inventory, statistics]
 pruvodci: [sklad, sklad-objednavky, statistiky]
-klicova_slova: [díl, náhradní díl, zásoby, minimum, objednávka, marže, EAN, čárový kód, čtečka, příjem zboží, výdej, přesun, historie pohybů, export]
+klicova_slova: [díl, náhradní díl, zásoby, minimum, objednávka, marže, EAN, čárový kód, čtečka, příjem zboží, výdej, přesun, historie pohybů, export, statistiky, tržby, zisk, dph]
 overeno: 2026-12-10
 ---
 
@@ -28,6 +28,12 @@ Díl se na zakázce **rezervuje**, ne hned odepisuje. Ze skladu zmizí, až se z
 
 
 U produktu se dá nastavit **minimum**. Když počet klesne pod něj, jobi to označí a díl můžete doobjednat u dodavatele přímo z aplikace.
+
+
+**Statistiky** se otevřou na tomto měsíci. Šipkami vedle období listujete zpět po měsících (týdnech, kvartálech, rocích) a každé číslo ukazuje změnu oproti předchozímu období, nebo oproti stejnému období loni. Nahoře jsou tržby, zisk, marže a přijaté zakázky s křivkou za posledních 12 měsíců, pod nimi karta **Co se změnilo** (která oprava nebo pobočka roste či klesá a kde chybí náklady), rozpracované zakázky podle stavu i s tím, které v něm leží déle než týden, graf po měsících a žebříček oprav a zařízení. Klepnutím na měsíc, opravu nebo zařízení se celé Statistiky zúží jen na ně. Jednotlivé zakázky období jsou na záložce **Zakázky v období** a menu **Export** je stáhne jako CSV pro účetní, nebo celé Statistiky anonymně pro AI.
+
+
+Peníze se počítají ze zakázek vydaných v období, počty podle přijetí. Když je servis **plátce DPH**, jsou tržby ve výchozím stavu bez DPH a přepínač v liště je ukáže s DPH; zisk a marže jsou vždy bez DPH, protože daň není peníz servisu. Neplátce přepínač nevidí a částky jsou tak, jak jsou na zakázkách.
 
 
 Ve Statistikách je i karta **Technici**: kdo zakázky přijímá a dokončuje a kolik hodinové práce si kdo zapsal, za vybrané období a pobočku. Bere se z historie zakázek, takže platí, když má každý technik vlastní přihlášení a přezdívku v profilu.

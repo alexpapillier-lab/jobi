@@ -1622,6 +1622,11 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
                 setOpenSmsIntent({ phone, displayName });
                 setActivePage("sms");
               }}
+              onOpenInvoice={invoicesAvailable ? (id) => {
+                setOpenInvoiceId(id);
+                setInvoicePrefill(null);
+                setActivePage("invoices");
+              } : undefined}
                 onOpenTicket={(ticketId, mode, returnToCustomerId) => {
                 // Navigate to Orders and open ticket detail there (same as clicking in Orders)
                 // Mark that we should return to customers when ticket is closed
