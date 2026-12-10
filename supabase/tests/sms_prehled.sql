@@ -133,3 +133,40 @@ exception when insufficient_privilege then
 end $$;
 reset role;
 rollback;
+
+-- ── sms_zbyva (migrace 20270108110000) ─────────────────────────────────────
+begin;
+select testy.smspr_data();
+set local session_replication_role = replica;
+insert into public.service_entitlements (service_id, module, active, quota)
+values ('d9000000-0000-0000-0000-00000000000a', 'sms', true, 100);
+insert into public.sms_rezervace (service_id, mesic, segmenty, klic, stav) values
+  ('d9000000-0000-0000-0000-00000000000a', to_char(now() at time zone 'UTC', 'YYYY-MM'), 3, 't1', 'odeslano'),
+  ('d9000000-0000-0000-0000-00000000000a', to_char(now() at time zone 'UTC', 'YYYY-MM'), 5, 't2', 'uvolneno'),
+  ('d9000000-0000-0000-0000-00000000000a', '2000-01', 7, 't3', 'odeslano');
+-- dlouhá odchozí bez rezervace tento měsíc = 2 segmenty (161–306 znaků)
+insert into public.sms_messages (conversation_id, direction, body, sent_at)
+values ('d9000000-0000-0000-0000-0000000000c3', 'outbound', repeat('a', 200), now());
+set local session_replication_role = origin;
+set local role authenticated;
+select testy.smspr_jako('00000000-0000-0000-0000-00000000d902');
+-- rezervace 3 (uvolněná a jiný měsíc ne) + bez rezervace: „Oprava je hotová“ (3 h),
+-- „Ano“ (1 den; jen pokud je tento měsíc) a 200 znaků = 2
+select testy.rovno(100, (public.sms_zbyva('d9000000-0000-0000-0000-00000000000a') ->> 'limit')::int, 'Z technik vidí limit balíčku');
+select testy.rovno(
+  100 - (3 + 2 + (select count(*)::int from public.sms_messages m join public.sms_conversations c on c.id = m.conversation_id
+                    where c.service_id = 'd9000000-0000-0000-0000-00000000000a' and m.direction = 'outbound'
+                      and m.sent_at >= date_trunc('month', now() at time zone 'UTC') at time zone 'UTC' and length(m.body) <= 160)),
+  (public.sms_zbyva('d9000000-0000-0000-0000-00000000000a') ->> 'zbyva')::int,
+  'Z zbývá = limit − rezervace − odhad zpráv bez rezervace (i z pobočky, kterou technik nevidí)');
+select testy.smspr_jako('00000000-0000-0000-0000-00000000d903');
+do $$
+begin
+  perform public.sms_zbyva('d9000000-0000-0000-0000-00000000000a');
+  raise exception 'FAIL Z cizí servis zjistil balíček';
+exception when insufficient_privilege then
+  raise notice 'ok  Z cizí servis balíček nezjistí';
+end $$;
+select testy.rovno(false, (public.sms_zbyva('d9000000-0000-0000-0000-00000000000b') ->> 'aktivni')::boolean, 'Z vlastní servis bez modulu SMS: neaktivní');
+reset role;
+rollback;

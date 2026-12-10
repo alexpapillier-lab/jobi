@@ -25,6 +25,7 @@ import {
   type SmsPrehledRadek,
 } from "../lib/smsPrehled";
 import "./SmsChats/smsChaty.css";
+import { NovaSms } from "./SmsChats/NovaSms";
 
 type OpenSmsIntent = { phone: string; displayName?: string; conversationId?: string };
 type Zalozka = "vse" | "neprectene" | "archiv";
@@ -53,6 +54,7 @@ export default function SmsChatsPage({ activeServiceId, viditelna = true, onOpen
   const [synthetic, setSynthetic] = useState<{ phone: string; displayName: string } | null>(null);
   /** Poslední známý řádek vybrané konverzace (kdyby z načteného seznamu vypadla). */
   const [vybranyZaloha, setVybranyZaloha] = useState<SmsPrehledRadek | null>(null);
+  const [novaSms, setNovaSms] = useState(false);
 
   const zalozkaRef = useRef(zalozka);
   useEffect(() => {
@@ -240,6 +242,33 @@ export default function SmsChatsPage({ activeServiceId, viditelna = true, onOpen
     showToast(doArchivu ? "Chat je v archivu. Zprávy zůstávají u zakázky." : "Chat je zpět mezi aktivními", "success");
   };
 
+  /** Z „Nové SMS“: existující konverzace se otevře, jinak nový chat. */
+  const otevritTelefon = (telefon: string, jmeno: string) => {
+    setNovaSms(false);
+    const r = aktivni.find((x) => x.customer_phone === telefon) ?? archiv?.find((x) => x.customer_phone === telefon);
+    if (r) {
+      if (r.archived) setZalozka("archiv");
+      else if (zalozka === "archiv") setZalozka("vse");
+      vybrat(r);
+      return;
+    }
+    if (zalozka === "archiv") setZalozka("vse");
+    setVybranyId(null);
+    setSynthetic({ phone: telefon, displayName: jmeno });
+  };
+
+  /** Šipky nahoru/dolů v seznamu přepínají konverzace. */
+  const klavesyVSeznamu = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const radky = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("[data-testid=sms-konverzace]")];
+    if (!radky.length) return;
+    e.preventDefault();
+    const ted = radky.findIndex((b) => b === document.activeElement);
+    const dalsi = ted < 0 ? 0 : Math.min(Math.max(ted + (e.key === "ArrowDown" ? 1 : -1), 0), radky.length - 1);
+    radky[dalsi].focus();
+    radky[dalsi].click();
+  };
+
   const poZalozeni = async (noveId: string) => {
     const radky = await nacist(true);
     const r = radky.find((x) => x.id === noveId);
@@ -265,12 +294,17 @@ export default function SmsChatsPage({ activeServiceId, viditelna = true, onOpen
         <div className="sms-hlavicka">
           <h1>SMS chaty</h1>
           {pocetNeprectenych > 0 && <span className="sms-pill">{pocetNeprectenych} {pocetNeprectenych === 1 ? "nepřečtená" : pocetNeprectenych < 5 ? "nepřečtené" : "nepřečtených"}</span>}
+          <span className="sms-hlavicka__mezera" />
+          <Button variant="primary" size="sm" data-testid="sms-nova" onClick={() => setNovaSms(true)} icon={<span aria-hidden>✉</span>}>Nová SMS</Button>
         </div>
       )}
 
       <div className="sms-telo">
         {ukazSeznam && (
           <div className="sms-seznam">
+            {novaSms ? (
+              <NovaSms serviceId={activeServiceId} onVybrat={otevritTelefon} onZavrit={() => setNovaSms(false)} />
+            ) : (<>
             <div className="sms-hledat">
               <Input
                 type="search"
@@ -295,7 +329,7 @@ export default function SmsChatsPage({ activeServiceId, viditelna = true, onOpen
                 ]}
               />
             </div>
-            <div className="sms-radky" data-tour="sms-seznam" role="list" aria-busy={nacitaSe}>
+            <div className="sms-radky" data-tour="sms-seznam" role="list" aria-busy={nacitaSe} onKeyDown={klavesyVSeznamu}>
               {syntheticVSeznamu && synthetic && zalozka !== "archiv" && (
                 <button type="button" role="listitem" className="sms-radek sms-radek--vybrany sms-radek--novy" onClick={() => setVybranyId(null)}>
                   <span className="sms-kolecko" style={{ background: "var(--accent)" }}>{inicialy(synthetic.displayName)}</span>
@@ -350,11 +384,18 @@ export default function SmsChatsPage({ activeServiceId, viditelna = true, onOpen
                 })
               )}
             </div>
+            </>)}
           </div>
         )}
 
         {ukazChat && (
-          <div className="sms-chat">
+          <div
+            className="sms-chat"
+            onKeyDown={(e) => {
+              const t = e.target as HTMLElement;
+              if (e.key === "Escape" && !["TEXTAREA", "INPUT"].includes(t.tagName)) zavrit();
+            }}
+          >
             {vybrany || synthetic ? (
               <OtevrenyChat
                 key={vybrany?.id ?? synthetic?.phone}
@@ -503,14 +544,14 @@ function OtevrenyChat({ radek, synthetic, serviceId, isNarrow, stav, onZpet, onO
         </div>
       )}
 
-      {radek && (
+      {telefon && (
         <details className="sms-souhlasy">
           <summary>Souhlasy zákazníka se SMS</summary>
           <SmsSouhlasy
             serviceId={serviceId}
             telefon={telefon}
-            zpusob={radek.ticket_id ? "prijem_zakazky" : "karta_zakaznika"}
-            ticketId={radek.ticket_id ?? undefined}
+            zpusob={radek?.ticket_id ? "prijem_zakazky" : "karta_zakaznika"}
+            ticketId={radek?.ticket_id ?? undefined}
           />
         </details>
       )}
