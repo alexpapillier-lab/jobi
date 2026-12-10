@@ -1,9 +1,8 @@
 /**
  * PPL CPL API (myAPI2) – čistá logika pro přepravu mezi pobočkami (Zásilky).
  *
- * Převzato z ověřeného přihlášení na servis.iswap (functions/lib/ppl.js,
- * functions/api/admin/ppl-transfers.js). Tady jen to, co jde testovat bez
- * sítě; volání PPL dělá edge funkce zasilka-ppl.
+ * Tady jen to, co jde testovat bez sítě; volání PPL dělá edge funkce
+ * zasilka-ppl.
  *
  * Jak PPL funguje:
  *   – OAuth2 client_credentials na /login/getAccessToken (scope myapi2),
@@ -27,7 +26,7 @@ import { coChybiPobocce, rozdelUlici, telefonProDpd, type PobockaProDpd } from "
 export const PPL_BASE = "https://api.dhl.com/ecs/ppl/myapi2";
 export const PPL_SCOPE = "myapi2";
 
-/** Text jen v tisknutelném ASCII (PPL diakritiku odmítá): „Černá Pole“ → „Cerna Pole“. */
+/** Text jen v tisknutelném ASCII (PPL diakritiku odmítá): „Žluté Pole“ → „Zlute Pole“. */
 export function ascii(s: string | null | undefined): string {
   return String(s ?? "")
     .normalize("NFD")
@@ -148,7 +147,7 @@ export function vysledekDavky(data: unknown): VysledekDavky {
 export function cestaStitku(url: string | null | undefined): string | null {
   if (!url) return null;
   const base = new URL(PPL_BASE);
-  // Relativní cesta „/shipment/…“ je vůči PPL_BASE (jako v referenční implementaci).
+  // Relativní cesta „/shipment/…“ je vůči PPL_BASE.
   const absolutni = /^\/(?!\/)/.test(url) && !url.startsWith(`${base.pathname}/`) ? `${PPL_BASE}${url}` : url;
   let u: URL;
   try { u = new URL(absolutni, `${PPL_BASE}/`); } catch { return null; }

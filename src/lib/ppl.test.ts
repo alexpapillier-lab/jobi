@@ -14,13 +14,13 @@ import {
 } from "../../supabase/functions/_shared/ppl";
 import { jdeZrusitPpl, jeZiva, stavPplText, vychoziDopravce } from "./prepravaPpl";
 
-const praha = { name: "Hlavní pobočka", company_name: null, address_street: "U Vokovické školy 299/4", address_city: "Praha 6", address_zip: "160 00", phone: "773 118 472", email: "praha@example.test" };
-const brno = { name: "Brno", company_name: "VortexWorks s.r.o.", address_street: "Krkoškova 739/19", address_city: "Brno - Černá Pole", address_zip: "61300", phone: "+420773118415" };
+const praha = { name: "Hlavní pobočka", company_name: null, address_street: "Hlavní 1", address_city: "Praha 1", address_zip: "110 00", phone: "777 000 001", email: "praha@example.test" };
+const brno = { name: "Brno", company_name: "Firma Beta s.r.o.", address_street: "Dlouhá 2", address_city: "Brno - Žabovřesky", address_zip: "60200", phone: "+420777000002" };
 
 describe("ASCII pro PPL", () => {
   it("odstraní diakritiku a znaky mimo ASCII", () => {
     expect(ascii("Příliš žluťoučký kůň úpěl ďábelské ódy")).toBe("Prilis zlutoucky kun upel dabelske ody");
-    expect(ascii("ŘEDITELSTVÍ – Černá Pole")).toBe("REDITELSTVI - Cerna Pole");
+    expect(ascii("ŘEDITELSTVÍ – Žluté Pole")).toBe("REDITELSTVI - Zlute Pole");
     expect(ascii("„křehké“ ‚zboží‘")).toBe('"krehke" \'zbozi\'');
     expect(ascii("Łódź, Straße, Ærø")).toBe("Lodz, Strasse, AEro");
     expect(ascii("iPhone 📱 15")).toBe("iPhone 15");
@@ -37,23 +37,23 @@ describe("ASCII pro PPL", () => {
 
 describe("adresy poboček pro PPL", () => {
   it("firma pobočky, jinak název servisu; pobočka do name2; vše bez diakritiky", () => {
-    expect(adresaPobockyPpl(brno, "iSwap Repair Point")).toEqual({
-      name: "VortexWorks s.r.o.",
+    expect(adresaPobockyPpl(brno, "Servis Alfa")).toEqual({
+      name: "Firma Beta s.r.o.",
       name2: "Brno",
-      street: "Krkoskova 739/19",
-      city: "Brno - Cerna Pole",
-      zipCode: "61300",
+      street: "Dlouha 2",
+      city: "Brno - Zabovresky",
+      zipCode: "60200",
       country: "CZ",
-      phone: "+420773118415",
+      phone: "+420777000002",
     });
     expect(adresaPobockyPpl(praha, "Servis Ěšč")).toEqual({
       name: "Servis Esc",
       name2: "Hlavni pobocka",
-      street: "U Vokovicke skoly 299/4",
-      city: "Praha 6",
-      zipCode: "16000",
+      street: "Hlavni 1",
+      city: "Praha 1",
+      zipCode: "11000",
       country: "CZ",
-      phone: "+420773118472",
+      phone: "+420777000001",
       email: "praha@example.test",
     });
   });
@@ -66,7 +66,7 @@ describe("adresy poboček pro PPL", () => {
 
   it("chybějící údaje = null (zásilka by u PPL neprošla)", () => {
     expect(adresaPobockyPpl({ ...praha, address_street: "Bez čísla" }, "S")).toBeNull();
-    expect(adresaPobockyPpl({ ...praha, address_zip: "1600" }, "S")).toBeNull();
+    expect(adresaPobockyPpl({ ...praha, address_zip: "1100" }, "S")).toBeNull();
     expect(adresaPobockyPpl({ ...praha, phone: "" }, "S")).toBeNull();
     expect(adresaPobockyPpl({ ...praha, address_city: "" }, "S")).toBeNull();
   });
