@@ -15,6 +15,7 @@ import { loadServiceConfig } from "../lib/serviceSettingsSync";
 import { computeLine, computeTotals, emptyLineItem, type InvoiceLineItem } from "../lib/invoiceMath";
 import { useServiceVat, sazbaProNovouPolozku } from "../hooks/useServiceVat";
 import { generateInvoiceNumber, invoiceNumberToVS } from "../lib/invoiceNumbering";
+import { AutoFakturyLista } from "./Invoices/AutoFakturyLista";
 import { UzaverkaDialog, ZpusobPlatbyDialog } from "./Invoices/Uzaverka";
 import { invoiceDocumentData } from "../lib/documentData";
 import { printDocument, exportDocument, isJobiDocsRunning, renderPdf, formatJobiDocsErrorForUser } from "../lib/jobidocs";
@@ -1593,6 +1594,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         onExport={exportProUcetni}
         onNew={() => openNewInvoice()}
         onOpen={openDetail}
+        upozorneni={<AutoFakturyLista activeServiceId={activeServiceId} invoices={invoices} obnova={invoices.length} onOpen={openDetail} onOpenTicket={onOpenTicket} />}
       />
 
       {showDetail && detailInvoice && (

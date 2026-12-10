@@ -3,9 +3,9 @@ id: faktury
 kategorie: faktury-a-pokladna
 nazev: Faktury a účetnictví
 shrnuti: Faktura vašim zákazníkům ze zakázky, DPH, QR platba, zálohy, dobropisy, denní uzávěrka a odeslání do iDokladu či Fakturoidu.
-obrazovky: [invoices, settings:service_billing]
+obrazovky: [invoices, settings:service_billing, customers]
 pruvodci: [faktury, faktury-souhrnna]
-klicova_slova: [faktura, číselná řada, číslo faktury, splatnost, ares, vrátit úhradu, export pro účetní, csv, po splatnosti, datum úhrady, odeslat e-mailem, vyúčtování, dph, neplátce, záloha, dobropis, variabilní symbol, idoklad, fakturoid, uzávěrka]
+klicova_slova: [faktura, automatická faktura, souhrnná faktura za měsíc, číselná řada, číslo faktury, splatnost, ares, vrátit úhradu, export pro účetní, csv, po splatnosti, datum úhrady, odeslat e-mailem, vyúčtování, dph, neplátce, záloha, dobropis, variabilní symbol, idoklad, fakturoid, uzávěrka]
 overeno: 2026-12-10
 ---
 
@@ -19,6 +19,27 @@ Fakturu vystavíte přímo ze zakázky, položky se převezmou z provedených op
 
 
 Když nejste plátce DPH, nechte sazbu nulovou a do patičky faktury se doplní věta, že nejste plátce.
+
+
+## Automatická faktura při vydání zakázky
+
+jobi může fakturu vytvořit samo, když zakázka přejde do zvoleného stavu (typicky Vydáno). Zapnete to v **{{nastaveni:service_billing}}** v části **Automatická faktura** – měnit ji může jen majitel nebo správce servisu. Ve výchozím stavu je vypnutá.
+
+- **Při změně stavu na** – stav, při kterém faktura vznikne.
+- **Připravit koncept** – připraví se koncept faktury. V detailu zakázky se pak ukáže **Zkontrolovat a vystavit fakturu** a na stránce Faktury lišta s koncepty, které čekají na kontrolu.
+- **Rovnou vystavit** – faktura se vystaví s číslem z řady. Když chybí jméno odběratele nebo údaje firmy, připraví se jen koncept.
+
+Položky, ceny a sleva jsou stejné jako u tlačítka **Vystavit fakturu** v zakázce. Faktura jde na firmu (IČO) zakázky a do její číselné řady.
+
+Druhou fakturu zakázka nikdy nedostane. Platí to i tehdy, když ji vrátíte do jiného stavu a znovu vydáte, když stav změní dva lidé naráz, nebo když už fakturu má z ruky, ze souhrnné faktury či přes API. Automatická faktura se nevytvoří ani u reklamace a záruční opravy, u stornované zakázky a u zakázky s nulovou cenou nebo bez cen.
+
+Když zákazník zakázku zaplatil v **Pokladně**, faktura se rovnou označí jako zaplacená stejným způsobem (hotově, kartou, převodem) a platba se k ní připojí. Platí to i pro platbu zapsanou až po vzniku faktury. U konceptu se způsob platby předvyplní a faktura se označí zaplacená při vystavení. Evidence tržeb jde jen z platby v Pokladně, faktura sama nic neeviduje.
+
+Co se stalo, uvidíte v historii zakázky („Automaticky vytvořena faktura FV…“, případně proč se nevytvořila). Když se fakturu vytvořit nepodařilo, detail zakázky ukáže chybu s tlačítkem **Zkusit znovu**. Na stránce Faktury je pak seznam takových zakázek.
+
+### Souhrnná faktura za měsíc
+
+U odběratelů, kteří chtějí jednu fakturu za měsíc, zapněte na kartě zákazníka v části Fakturace **Souhrnná faktura za měsíc**. Jejich zakázky pak automatickou fakturu jednotlivě nedostanou. Prvního dne v měsíci jobi každému takovému zákazníkovi připraví koncept souhrnné faktury za vydané zakázky z minulého měsíce, zvlášť pro každou firmu. Zakázky, které už fakturu mají, se do ní nezapočítají. Hned ho připravíte tlačítkem **Připravit za minulý měsíc** v části Automatická faktura. Koncept zkontrolujete a vystavíte na stránce Faktury.
 
 
 ## Odběratel z ARES

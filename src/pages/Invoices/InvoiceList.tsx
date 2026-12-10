@@ -99,6 +99,7 @@ export function InvoiceList({
   onSouhrnna,
   onExport,
   onOpen,
+  upozorneni,
 }: {
   invoices: Invoice[];
   loading: boolean;
@@ -119,6 +120,8 @@ export function InvoiceList({
   /** Export pro účetní – dostane doklady podle aktuálního filtru. */
   onExport?: (doklady: Invoice[]) => void;
   onOpen: (inv: Invoice) => void;
+  /** Lišta pod hlavičkou (automatické koncepty a chyby). */
+  upozorneni?: ReactNode;
 }) {
   const today = todayIso();
   const uzke = useUzkeOkno();
@@ -183,6 +186,8 @@ export function InvoiceList({
           </>
         }
       />
+
+      {upozorneni}
 
       {hasAny && (
         <div className="fa-dlazdice" data-tour="invoices-dlazdice">

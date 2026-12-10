@@ -1,0 +1,104 @@
+/**
+ * Automatická faktura v Zakázkách.
+ *
+ * - `poZmeneStavu` – po úspěšné změně stavu „šťouchne“ do edge funkce,
+ *   aby faktura vznikla hned (jinak ji do minuty zpracuje plánovač).
+ *   O tom, jestli fakturu vytvořit, rozhoduje server; klient jen ukáže
+ *   výsledek a obnoví štítky faktur v seznamu.
+ * - `vysledekDetailu` – výsledek u otevřené zakázky pro upozornění
+ *   v hlavičce detailu (koncept ke kontrole, chyba se „Zkusit znovu“).
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+import { supabase } from "../../../lib/supabaseClient";
+import { showToast } from "../../../components/Toast";
+import { reportSilent } from "../../../lib/reportError";
+import {
+  nactiNastaveni,
+  nactiVysledekZakazky,
+  popisVysledku,
+  zpracujAutoFakturu,
+  type NastaveniAutoFaktury,
+  type VysledekAutoFaktury,
+} from "../../../lib/automatickaFaktura";
+
+export type AutoFakturaDetailu = {
+  vysledek: VysledekAutoFaktury;
+  /** Stav faktury (draft/issued/…), když vznikla. */
+  stavFaktury: string | null;
+};
+
+/** Přeskočení, o kterém není třeba hned dávat vědět (zakázka už fakturu má). */
+const TICHE_DUVODY = new Set(["vyfakturovano", "vypnuto", "stav_zmenen"]);
+
+export function useAutomatickaFaktura(activeServiceId: string | null, zapnuto: boolean, detailId: string | null) {
+  const [nastaveni, setNastaveni] = useState<NastaveniAutoFaktury | null>(null);
+  const [obnova, setObnova] = useState(0);
+  const [detail, setDetail] = useState<{ id: string; data: AutoFakturaDetailu | null } | null>(null);
+  const nastaveniRef = useRef<NastaveniAutoFaktury | null>(null);
+
+  useEffect(() => {
+    setNastaveni(null);
+    nastaveniRef.current = null;
+    if (!activeServiceId || !zapnuto) return;
+    let zruseno = false;
+    const nacti = () => void nactiNastaveni(activeServiceId).then((n) => {
+      if (zruseno) return;
+      nastaveniRef.current = n;
+      setNastaveni(n);
+    });
+    nacti();
+    // Nastavení mohl změnit kolega – při návratu do okna se načte znovu.
+    const priNavratu = () => { if (document.visibilityState === "visible") nacti(); };
+    document.addEventListener("visibilitychange", priNavratu);
+    return () => { zruseno = true; document.removeEventListener("visibilitychange", priNavratu); };
+  }, [activeServiceId, zapnuto]);
+
+  const nactiDetail = useCallback(async (ticketId: string) => {
+    const v = await nactiVysledekZakazky(ticketId);
+    let stavFaktury: string | null = null;
+    if (v?.invoice_id && supabase) {
+      const { data } = await (supabase.from("invoices") as any).select("status").eq("id", v.invoice_id).maybeSingle();
+      stavFaktury = (data as { status?: string } | null)?.status ?? null;
+    }
+    setDetail({ id: ticketId, data: v ? { vysledek: v, stavFaktury } : null });
+  }, []);
+
+  useEffect(() => {
+    if (!detailId || !zapnuto) return;
+    void nactiDetail(detailId);
+  }, [detailId, zapnuto, obnova, nactiDetail]);
+
+  const zpracuj = useCallback(async (ticketId: string, znovu: boolean) => {
+    const res = await zpracujAutoFakturu(ticketId, znovu);
+    if (!res.ok) {
+      // Výpadek nebo nenasazená funkce: frontu zpracuje plánovač na serveru.
+      reportSilent({ code: "invoices.auto_nudge_failed", error: new Error(res.error), source: "Orders.automatickaFaktura", serviceId: activeServiceId, context: { ticketId } });
+      if (znovu) showToast(`Fakturu se nepodařilo vytvořit: ${res.error}`, "error");
+      return;
+    }
+    const v = res.vysledek;
+    const popis = popisVysledku(v);
+    if (v && popis && !(v.stav === "preskoceno" && TICHE_DUVODY.has(v.duvod ?? "") && !znovu)) {
+      showToast(popis.text, popis.ton === "chyba" ? "error" : popis.ton === "ok" ? "success" : "info");
+    }
+    setObnova((x) => x + 1);
+  }, [activeServiceId]);
+
+  /** Po úspěšné změně stavu – jen když je automatická faktura pro ten stav zapnutá. */
+  const poZmeneStavu = useCallback((ticketId: string, statusKey: string) => {
+    const n = nastaveniRef.current;
+    if (!n?.zapnuto || n.stavKey !== statusKey) return;
+    void zpracuj(ticketId, false);
+  }, [zpracuj]);
+
+  const zkusitZnovu = useCallback((ticketId: string) => zpracuj(ticketId, true), [zpracuj]);
+
+  return {
+    nastaveni,
+    /** Změna čísla = znovu načíst faktury zakázek. */
+    obnova,
+    poZmeneStavu,
+    zkusitZnovu,
+    vysledekDetailu: detail && detail.id === detailId ? detail.data : null,
+  };
+}

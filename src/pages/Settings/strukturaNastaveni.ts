@@ -219,8 +219,8 @@ export const SKUPINY: SkupinaDef[] = [
     ikona: "prices",
     stranky: [
       { key: "service_billing", label: "Fakturace a DPH", rozsah: "servis",
-        popis: "Jestli jste plátce DPH, výchozí sazba a zda ceny zadáváte s DPH.",
-        keywords: ["dph", "faktura", "fakturace", "sazba", "plátce", "ceny s dph", "účetnictví"] },
+        popis: "Jestli jste plátce DPH, výchozí sazba, zda ceny zadáváte s DPH a automatická faktura.",
+        keywords: ["dph", "faktura", "fakturace", "sazba", "plátce", "ceny s dph", "účetnictví", "automatická faktura", "souhrnná faktura"] },
       { key: "orders_prace", label: "Hodinová práce", rozsah: "servis",
         popis: "Výchozí sazba za hodinu a stopky, které měří čas technika na zakázce.",
         keywords: ["hodinová", "sazba", "práce", "technik", "hodina", "kč/h", "hodinovka", "stopky", "čas"] },

@@ -37,6 +37,8 @@ import {
   printWarranty,
 } from "./tiskZakazky";
 import { opravyZJsonu, polozkyFakturyZeZakazky } from "../../lib/souhrnnaFaktura";
+import type { AutoFakturaDetailu } from "./hooks/useAutomatickaFaktura";
+import { AutoFakturaUpozorneni } from "./AutoFakturaUpozorneni";
 import type { NastaveniPokladny } from "../../lib/pokladna";
 import { ZaplatitZakazku } from "./ZaplatitZakazku";
 
@@ -96,6 +98,9 @@ type Props = {
   onCreateInvoice?: OrdersProps["onCreateInvoice"];
   onOpenInvoice?: OrdersProps["onOpenInvoice"];
   invoiceIdByTicketId: Record<string, string>;
+  /** Výsledek automatické faktury u otevřené zakázky (koncept ke kontrole, chyba). */
+  autoFaktura?: AutoFakturaDetailu | null;
+  onAutoFakturuZnovu?: (ticketId: string) => Promise<void>;
   dph: ServiceVat;
   setTicketHistoryModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
   /** Otevře okno Nová reklamace předvyplněné touto zakázkou. */
@@ -158,6 +163,8 @@ export function DetailHlavicka({
   onCreateInvoice,
   onOpenInvoice,
   invoiceIdByTicketId,
+  autoFaktura,
+  onAutoFakturuZnovu,
   dph,
   setTicketHistoryModalOpen,
   onNovaReklamaceZeZakazky,
@@ -323,6 +330,14 @@ export function DetailHlavicka({
             </div>
           );
         })()}
+        {detailedTicket && !detailedClaim && autoFaktura && (
+          <AutoFakturaUpozorneni
+            ticketId={detailedTicket.id}
+            autoFaktura={autoFaktura}
+            onOpenInvoice={onOpenInvoice}
+            onZkusitZnovu={onAutoFakturuZnovu}
+          />
+        )}
       </div>
 
       <div style={{ display: "flex", gap: 10, alignItems: "center", /* Na mobilu se tlačítka nesmí lámat pod sebe – sloupec sežral šířku a název zakázky se zmáčkl na pár znaků. Radši jedna řada, kterou lze posunout. */ flexWrap: isNarrow ? "nowrap" : "wrap", overflowX: isNarrow ? "auto" : "visible", paddingRight: isNarrow ? 0 : 70, paddingBottom: isNarrow ? 2 : 0 }}>
@@ -514,15 +529,17 @@ export function DetailHlavicka({
 
             {detailedTicket && !ukazka && (onCreateInvoice || onOpenInvoice) && (() => {
               const existingInvoiceId = invoiceIdByTicketId[detailedTicket.id];
+              // Koncept z automatické faktury čeká na kontrolu – tlačítko to řekne.
+              const autoKoncept = !!autoFaktura && autoFaktura.vysledek.invoice_id === existingInvoiceId && autoFaktura.stavFaktury === "draft";
               return existingInvoiceId && onOpenInvoice ? (
                 <Button
                   key="open-invoice"
-                  variant="soft"
+                  variant={autoKoncept ? "primary" : "soft"}
                   onClick={() => onOpenInvoice(existingInvoiceId)}
-                  title="Otevřít fakturu k této zakázce"
+                  title={autoKoncept ? "Automaticky připravený koncept – zkontrolujte ho a vystavte" : "Otevřít fakturu k této zakázce"}
                   icon={<CoinsIcon size={14} />}
                 >
-                  Přejít na fakturu
+                  {autoKoncept ? "Zkontrolovat a vystavit fakturu" : "Přejít na fakturu"}
                 </Button>
               ) : onCreateInvoice ? (
                 <span id="detail-vystavit-fakturu" style={{ display: "contents" }}>

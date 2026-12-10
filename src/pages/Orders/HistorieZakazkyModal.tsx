@@ -208,7 +208,9 @@ export function HistorieZakazkyModal({ entries, loading, error, expandedId, setE
                 {entries.map((e) => {
                   const detail = (e.details ?? {}) as Record<string, unknown>;
                   const preprava = e.action === "preprava";
-                  const actionLabel = preprava ? String(detail.titulek ?? "Přeprava") : e.action === "created" ? "Vytvořena" : e.action === "updated" ? "Upravena" : e.action === "deleted" ? "Smazána" : e.action === "restored" ? "Obnovena" : e.action === "cancel_reason" ? "Důvod storna" : e.action === "warranty_claim_created" ? "Založena reklamace" : e.action === "created_from_warranty_claim" ? "Vzniklo z reklamace" : e.action;
+                  // Přeprava a automatická faktura nesou vlastní titulek a popis.
+                  const vlastni = preprava || e.action === "automaticka_faktura";
+                  const actionLabel = vlastni ? String(detail.titulek ?? "Přeprava") : e.action === "created" ? "Vytvořena" : e.action === "updated" ? "Upravena" : e.action === "deleted" ? "Smazána" : e.action === "restored" ? "Obnovena" : e.action === "cancel_reason" ? "Důvod storna" : e.action === "warranty_claim_created" ? "Založena reklamace" : e.action === "created_from_warranty_claim" ? "Vzniklo z reklamace" : e.action;
                   // Doručení a stav ze sledování nemají autora – zapsalo je DPD.
                   const who = e.nickname || (e.changed_by ? "Kolega bez přezdívky" : preprava ? (String(detail.titulek ?? "").startsWith("DPD") ? "DPD" : "—") : "Systém");
                   const changes = e.action === "updated" && e.details ? getHistoryChanges(e.details) : [];
@@ -231,7 +233,7 @@ export function HistorieZakazkyModal({ entries, loading, error, expandedId, setE
                           {zmenenaPole.length > 0 && (
                             <div style={{ marginTop: 2 }}>{zmenenaPole.join(", ")}</div>
                           )}
-                          {preprava && detail.popis ? <div style={{ marginTop: 2 }}>{String(detail.popis)}</div> : null}
+                          {vlastni && detail.popis ? <div style={{ marginTop: 2 }}>{String(detail.popis)}</div> : null}
                           <div style={{ color: "var(--muted)", marginTop: 2 }}>{formatCZ(e.created_at)} · {who}</div>
                           {(e.action === "warranty_claim_created" || e.action === "created_from_warranty_claim") && (e.details as Record<string, unknown>)?.warranty_claim_code != null && (
                             <div style={{ marginTop: 4 }}>Reklamace {String((e.details as Record<string, unknown>).warranty_claim_code)}</div>
