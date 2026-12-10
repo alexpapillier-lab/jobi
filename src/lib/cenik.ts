@@ -78,7 +78,7 @@ export const DOPLNKY: Doplnek[] = [
   {
     kod: "api", nazev: "API a webhooky", cena: 490, dokoupitK: ["business"], vCene: ["enterprise"],
     moduly: [...MODULY_API],
-    popis: "Vlastní integrace s e-shopy, externími systémy a individuálně vyvíjenými řešeními.",
+    popis: "Vlastní integrace s e-shopy, externími systémy a individuálně vyvíjenými řešeními, včetně vystavování faktur.",
   },
 ];
 
@@ -235,7 +235,7 @@ export const NAZEV_MODULU: Record<string, string> = {
   web_formulare: "Jobi Web – formulář zaslání zařízení",
   web_cenik: "Jobi Web – ceník oprav na webu",
   rezervace_ceny: "Jobi Web – rezervace s výběrem opravy a ceny",
-  api_catalog: "API – ceník, katalog, objednávky, webhooky",
+  api_catalog: "API – ceník, katalog, objednávky, faktury, webhooky",
   api_inventory: "API – sklad",
   tym: "Týmové funkce (chat, odměny, PIN, oprávnění)",
   vice_ico: "Více IČO",

@@ -13,7 +13,7 @@ window.CAPTURE_CONFIG = { supabaseUrl: 'https://TVUJ_PROJEKT.supabase.co' };
 ## Nasazení na Cloudflare Pages
 
 1. Cloudflare Dashboard → Workers & Pages → **Upload your static files**
-2. Vyber složku `capture/` (nebo nahraj zip obsahující `index.html` a `capture.js`)
+2. Vyber složku `capture/` (nebo nahraj zip obsahující `index.html`, `capture.js` a `_headers` – hlavička noindex, stránka nemá být ve vyhledávači)
 3. Deploy
 
 ## Edge Functions

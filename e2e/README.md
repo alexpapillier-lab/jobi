@@ -17,6 +17,7 @@ takový test neuspokojí.
 | `vypadky.spec.ts` | výpadek u zákazníka, reklamace, nabídky, kontroly, termínu a objednávky dílů; zavření okna, přepnutí servisu, odhlášení, souběžná úprava |
 | `sklad.spec.ts` | produkty, počty kusů, odchod ze stránky před zápisem |
 | `cenik.spec.ts` | ceník oprav a opakování neúspěšného zápisu |
+| `embedy.spec.ts` | ceník a formulář objednávky na webu servisu (statická stránka, API podvržené): výběr modelu, hledání, Objednat → předvyplněný formulář, kontrola polí, světlý/tmavý web |
 | `objednavky-dilu.spec.ts` | objednávka u dodavatele od návrhu po naskladnění |
 | `faktura-a-nabidka.spec.ts` | nabídka, faktura, uzávěrka, rozepsaný doklad |
 | `portal.spec.ts` | zákazník schválí nabídku přes odkaz appjobi.com/z (stránka z `web/z/`, viz `portalZRepozitare`) |

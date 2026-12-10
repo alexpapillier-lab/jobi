@@ -517,6 +517,9 @@ export type Database = {
           kind: string
           related_invoice_id: string | null
           payment_method: string | null
+          api_external_id: string | null
+          zdroj: string
+          api_token_id: string | null
         }
         Insert: {
           id?: string
@@ -566,6 +569,9 @@ export type Database = {
           kind?: string
           related_invoice_id?: string | null
           payment_method?: string | null
+          api_external_id?: string | null
+          zdroj?: string
+          api_token_id?: string | null
         }
         Update: {
           id?: string
@@ -613,6 +619,9 @@ export type Database = {
           kind?: string
           related_invoice_id?: string | null
           payment_method?: string | null
+          api_external_id?: string | null
+          zdroj?: string
+          api_token_id?: string | null
         }
         Relationships: []
       }

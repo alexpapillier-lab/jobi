@@ -12,7 +12,8 @@
  * Zápis (/v1/write) se nikdy necachuje a jde rovnou dál i s tokenem.
  * Objednávky (/v1/orders) taky ne – ani GET: odpověď patří tokenu
  * z hlavičky Authorization, kterou cache nerozlišuje. Uložená odpověď by
- * se pak vrátila komukoli, kdo zná external_id.
+ * se pak vrátila komukoli, kdo zná external_id. Totéž faktury
+ * (/v1/invoices…) – faktury, PDF i tisknutelné HTML patří tokenu.
  */
 
 const PUVOD = "https://ijtvcgolsdsrquqbvjrz.supabase.co";
@@ -25,13 +26,20 @@ const MAPA = {
   "/v1/booking.js": "/functions/v1/public-booking/embed.js",
   "/v1/write": "/functions/v1/api-write",
   "/v1/orders": "/functions/v1/api-orders",
+  "/v1/invoices": "/functions/v1/api-invoices",
+  "/v1/invoices/status": "/functions/v1/api-invoices/status",
+  "/v1/invoices/pdf": "/functions/v1/api-invoices/pdf",
+  "/v1/invoices/html": "/functions/v1/api-invoices/html",
   "/v1/order-form": "/functions/v1/public-order-form",
   "/v1/order-form.js": "/functions/v1/public-order-form/embed.js",
   "/v1/openapi.json": "/functions/v1/public-docs",
 };
 
+/** CSP tisknutelné faktury: izolovaný původ, jen vložené styly, písma a obrázky (data:) a měřicí skript dokladu. */
+const CSP_FAKTURY = "sandbox allow-scripts allow-modals; default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'";
+
 /** Cesty, které jdou na původ vždy přímo, i s GET a hlavičkou Authorization. */
-const BEZ_CACHE = new Set(["/v1/orders"]);
+const BEZ_CACHE = new Set(["/v1/orders", "/v1/invoices", "/v1/invoices/status", "/v1/invoices/pdf", "/v1/invoices/html"]);
 
 /**
  * Vykreslená dokumentace. Servíruje ji Worker, ne edge funkce: Supabase
@@ -212,6 +220,14 @@ export default {
       for (const [k, v] of Object.entries(CORS)) hlavicky.set(k, v);
       hlavicky.set("Cache-Control", "no-store");
       hlavicky.set("X-Jobi-Cache", "BYPASS");
+      // Tisknutelná faktura: Supabase HTML z edge funkcí přepisuje na
+      // text/plain. Funkce ho označí hlavičkou a pošle CSP sandbox, takže
+      // dokument běží v izolovaném původu a k api.appjobi.com se nedostane.
+      if (cesta === "/v1/invoices/html" && odpoved.ok && odpoved.headers.get("X-Jobi-Html") === "1") {
+        hlavicky.set("Content-Type", "text/html; charset=utf-8");
+        hlavicky.set("Content-Security-Policy", CSP_FAKTURY);
+        hlavicky.set("X-Content-Type-Options", "nosniff");
+      }
       return new Response(odpoved.body, { status: odpoved.status, headers: hlavicky });
     }
 

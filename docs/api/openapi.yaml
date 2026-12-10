@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Jobi – veřejné API servisu
-  version: "1.1.0"
+  version: "1.2.0"
   license:
-    name: Proprietární – součást aplikace Jobi
+    name: Proprietární – součást aplikace jobi
   description: |
     Ceník oprav a sklad servisu pro použití na vlastním webu.
 
@@ -14,8 +14,12 @@ info:
     Zápis token vyžaduje (`Authorization: Bearer jobi_…`).
 
     Objednávky oprav z webu (`/orders`) taky – token se scope `orders`.
-    Servis se o nich dozví v Jobi a web dostává zpět webhooky o zakázce
+    Servis se o nich dozví v jobi a web dostává zpět webhooky o zakázce
     (viz sekce Webhooks). Česky podrobně: docs/API_OBJEDNAVKY.md.
+
+    Faktury (`/invoices`) – vystavení, čtení, PDF a změna stavu – potřebují
+    modul Fakturace a token se scope `invoices:write` (vystavovat a měnit
+    stav) nebo `invoices:read` (jen číst). Česky podrobně: docs/API_FAKTURY.md.
 
     Ceník a sklad jsou samostatné moduly. Servis, který má zapnutý jen
     jeden z nich, dostane u druhého 404 – stejně jako když slug neexistuje.
@@ -111,7 +115,7 @@ paths:
       description: |
         Nezávazná rezervace termínu. Bez tokenu; chrání ji limit 10 rezervací za hodinu
         z jedné adresy a 60 za hodinu na servis (429) a skryté pole `web`, které musí
-        zůstat prázdné. Servis dostane e-mail a rezervaci vidí v Jobi v Kalendáři.
+        zůstat prázdné. Servis dostane e-mail a rezervaci vidí v jobi v Kalendáři.
       requestBody:
         required: true
         content:
@@ -222,7 +226,7 @@ paths:
       summary: Poslat nebo aktualizovat objednávky opravy
       description: |
         Objednávka opravy z formuláře na webu nebo z e-shopu („Pošlete nám
-        zařízení“). V Jobi se objeví v Zakázkách → Příchozí objednávky
+        zařízení“). V jobi se objeví v Zakázkách → Příchozí objednávky
         a na stránce Dnes; když zařízení dorazí, servis z ní jedním
         kliknutím založí zakázku a web dostane webhook `order.converted`.
 
@@ -232,7 +236,7 @@ paths:
         je `unchanged`. Opakovat požadavek po výpadku sítě je tedy bezpečné.
 
         **Stav:** `new` → `in_transit` (předáno dopravci) → `arrived`; zrušit
-        jde `cancelled`. `converted` nastavuje jen Jobi (vznik zakázky); pak
+        jde `cancelled`. `converted` nastavuje jen jobi (vznik zakázky); pak
         jde měnit už jen `shipping.tracking`, `note` a `data`.
 
         Limit 60 požadavků za minutu na token, nejvýš 50 objednávek
@@ -297,7 +301,7 @@ paths:
           headers:
             Retry-After: { schema: { type: string } }
     get:
-      summary: Stav objednávky a zakázky v Jobi
+      summary: Stav objednávky a zakázky v jobi
       description: |
         ```bash
         curl "https://api.appjobi.com/v1/orders?external_id=SRV-2026-0123" -H "Authorization: Bearer jobi_…"
@@ -342,7 +346,7 @@ paths:
                   podminky: { type: [string, "null"], description: Odkaz na obchodní podmínky }
         "404": { $ref: "#/components/responses/Nedostupne" }
     post:
-      summary: Objednávka opravy z formuláře Jobi
+      summary: Objednávka opravy z formuláře jobi
       description: |
         Bez tokenu, pro servisy bez vlastního formuláře. Objednávka vznikne se zdrojem
         „formulář Jobi“ a číslem JOBI-RRMMDD-XXXXXX; zaškrtnutý souhlas (`consent: true`)
@@ -392,6 +396,231 @@ paths:
           content:
             application/javascript: { schema: { type: string } }
 
+  /invoices:
+    post:
+      summary: Vystavit fakturu
+      description: |
+        Vytvoří fakturu, zálohovou fakturu nebo dobropis v jobi – stejné
+        číslování, údaje firmy a šablona jako faktura z aplikace. Zákazníkovi
+        se nic samo neposílá. Potřebuje modul Fakturace a token se scope
+        `invoices:write`.
+
+        **Stav:** `status: "draft"` uloží koncept (číslo dostane hned, servis
+        ho v jobi zkontroluje a vystaví), `"issued"` fakturu rovnou vystaví.
+        Bez `status` platí výchozí volba servisu v Nastavení → Jobi Web a API
+        (z výroby koncept).
+
+        **Idempotence:** hlavička `Idempotency-Key` je povinná. Stejný klíč
+        se stejným tělem vrátí původní odpověď (`Idempotency-Replayed: true`),
+        s jiným tělem 409. `external_id` (číslo objednávky v e-shopu) je
+        v servisu jedinečné – druhá faktura ke stejné objednávce nevznikne
+        (409 s číslem té první).
+
+        **Ceny:** `unit_price` je bez DPH; s `prices_include_vat: true` se
+        z ceny s DPH dopočítá. Neplátce DPH posílá `vat_rate: 0`. Celková
+        částka v Kč se zaokrouhlí na celé koruny. Dobropis má položky se
+        zápornou `unit_price` a `related_invoice` (id nebo číslo faktury).
+
+        Limit 60 požadavků a 30 zápisů za minutu na token, nejvýš 100 položek,
+        tělo do 256 kB.
+
+        ```bash
+        curl -X POST https://api.appjobi.com/v1/invoices \
+          -H "Authorization: Bearer jobi_…" \
+          -H "Content-Type: application/json" \
+          -H "Idempotency-Key: eshop-0042" \
+          -d '{"external_id":"ESHOP-0042","status":"issued","customer":{"name":"Jan Novák","email":"jan@example.cz"},"items":[{"name":"Výměna displeje","qty":1,"unit_price":2490,"vat_rate":21}]}'
+        ```
+      security: [{ TokenApi: [] }]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, maxLength: 200 }
+          description: Jedinečný klíč požadavku, např. číslo objednávky v e-shopu.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NovaFaktura" }
+            examples:
+              faktura:
+                summary: Faktura z e-shopu, rovnou vystavená
+                value:
+                  external_id: ESHOP-0042
+                  status: issued
+                  customer: { name: Jan Novák, email: jan@example.cz, address: "Dlouhá 1, 110 00 Praha" }
+                  due_days: 14
+                  payment_method: transfer
+                  items:
+                    - { name: Výměna displeje iPhone 13, qty: 1, unit_price: 2490, vat_rate: 21 }
+                    - { name: Ochranné sklo, qty: 2, unit: ks, unit_price: 299, vat_rate: 21 }
+              zakazka:
+                summary: Koncept faktury k zakázce v jobi
+                value:
+                  order_code: IRPAZ2601527
+                  customer_id: 3f0c2a8e-5b1d-4c6e-9a7f-2d8b1e4c6a90
+                  items: [{ name: Oprava, qty: 1, unit_price: 1500, vat_rate: 21 }]
+              dobropis:
+                summary: Dobropis k vystavené faktuře
+                value:
+                  kind: credit_note
+                  status: issued
+                  related_invoice: FV2027-0042
+                  customer: { name: Jan Novák }
+                  items: [{ name: Vrácení ochranného skla, qty: 1, unit_price: -299, vat_rate: 21 }]
+      responses:
+        "201":
+          description: Faktura vznikla (nebo opakovaný požadavek se stejným klíčem)
+          headers:
+            Idempotency-Replayed: { schema: { type: string }, description: "`true` u opakovaného požadavku" }
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  invoice: { $ref: "#/components/schemas/Faktura" }
+        "400": { description: "Chybí Idempotency-Key, tělo není JSON nebo neprošlo kontrolou (`errors` – seznam chyb)" }
+        "401": { description: "Chybějící, neplatný nebo odvolaný token" }
+        "403": { description: "Token nemá scope invoices:write, nebo servis nemá API či Fakturaci" }
+        "409": { description: "Faktura s tímto external_id už existuje (`invoice` – její id a číslo), zakázka už je vyfakturovaná, nebo Idempotency-Key s jiným tělem" }
+        "413": { description: Tělo je větší než 256 kB }
+        "422": { description: "Odběratel, firma, pobočka nebo související faktura nepatří servisu; vystavení bez údajů firmy" }
+        "429":
+          description: Překročen limit požadavků
+          headers:
+            Retry-After: { schema: { type: string } }
+    get:
+      summary: Faktura, nebo seznam faktur
+      description: |
+        S jedním z parametrů `id`, `number` nebo `external_id` vrátí jednu
+        fakturu i s položkami a QR platbou (`{ "invoice": … }`). Bez nich
+        vrátí seznam bez položek, od naposledy změněných
+        (`{ "invoices": […], "next_cursor": … }`); další stránku načtete
+        s `cursor=<next_cursor>`. Pro synchronizaci s účetnictvím použijte
+        `updated_since`. Stačí scope `invoices:read`. Odpověď se necachuje.
+
+        ```bash
+        curl "https://api.appjobi.com/v1/invoices?external_id=ESHOP-0042" -H "Authorization: Bearer jobi_…"
+        curl "https://api.appjobi.com/v1/invoices?status=paid&updated_since=2027-01-01T00:00:00Z" -H "Authorization: Bearer jobi_…"
+        ```
+      security: [{ TokenApi: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/FakturaId" }
+        - { $ref: "#/components/parameters/FakturaCislo" }
+        - { $ref: "#/components/parameters/FakturaExterni" }
+        - { name: status, in: query, schema: { type: string, enum: [draft, issued, sent, paid, overdue, cancelled] } }
+        - { name: kind, in: query, schema: { type: string, enum: [invoice, proforma, credit_note] } }
+        - { name: from, in: query, schema: { type: string, format: date }, description: Datum vystavení od }
+        - { name: to, in: query, schema: { type: string, format: date }, description: Datum vystavení do }
+        - { name: updated_since, in: query, schema: { type: string, format: date-time }, description: Jen faktury změněné od tohoto okamžiku }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - { name: cursor, in: query, schema: { type: string }, description: "`next_cursor` z předchozí stránky" }
+      responses:
+        "200":
+          description: Faktura, nebo stránka seznamu
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    properties:
+                      invoice: { $ref: "#/components/schemas/Faktura" }
+                  - type: object
+                    properties:
+                      invoices: { type: array, items: { $ref: "#/components/schemas/Faktura" } }
+                      next_cursor: { type: [string, "null"] }
+        "400": { description: Neplatný filtr nebo víc adres faktury najednou }
+        "401": { description: Neplatný token }
+        "403": { description: "Token nemá scope invoices:read ani invoices:write" }
+        "404": { description: Faktura v servisu neexistuje }
+
+  /invoices/status:
+    post:
+      summary: Vystavit, označit zaplacenou, stornovat
+      description: |
+        `issue` vystaví koncept, `paid` označí fakturu jako zaplacenou
+        (volitelně `paid_at` a `payment_method`), `cancel` ji stornuje.
+        Zaplacenou fakturu stornovat nejde – vystavte dobropis. Opakovaná
+        stejná změna nic nemění a vrátí `result: unchanged`, takže je
+        bezpečné ji poslat znovu. Scope `invoices:write`.
+
+        ```bash
+        curl -X POST https://api.appjobi.com/v1/invoices/status \
+          -H "Authorization: Bearer jobi_…" -H "Content-Type: application/json" \
+          -d '{"external_id":"ESHOP-0042","action":"paid","payment_method":"card"}'
+        ```
+      security: [{ TokenApi: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              description: Fakturu adresujte právě jedním z id, number, external_id.
+              properties:
+                id: { type: string, format: uuid }
+                number: { type: string }
+                external_id: { type: string }
+                action: { type: string, enum: [issue, paid, cancel] }
+                paid_at: { type: string, format: date-time, description: "Jen u paid; bez něj teď" }
+                payment_method: { type: string, enum: [cash, card, transfer, other] }
+      responses:
+        "200":
+          description: Hotovo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: { type: string, enum: [updated, unchanged] }
+                  invoice: { $ref: "#/components/schemas/Faktura" }
+        "400": { description: Neplatný požadavek }
+        "404": { description: Faktura v servisu neexistuje }
+        "409": { description: "Změna v tomhle stavu nejde (např. storno zaplacené faktury, zaplacení konceptu)" }
+        "422": { description: "Koncept nejde vystavit – chybí odběratel nebo položky" }
+
+  /invoices/pdf:
+    get:
+      summary: PDF faktury
+      description: |
+        PDF ve stejné šabloně jako z aplikace. Vytvoří se při prvním stažení
+        a uloží; znovu se generuje, jen když se faktura nebo šablona změní.
+        Nová PDF: nejvýš 10 za minutu a 200 za den na servis, uložená se
+        stahují bez omezení. Stačí scope `invoices:read`.
+      security: [{ TokenApi: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/FakturaId" }
+        - { $ref: "#/components/parameters/FakturaCislo" }
+        - { $ref: "#/components/parameters/FakturaExterni" }
+      responses:
+        "200":
+          description: PDF
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+        "404": { description: Faktura v servisu neexistuje }
+        "429": { description: Překročen limit nových PDF }
+        "503": { description: "PDF teď nejde vytvořit – použijte /invoices/html a vytiskněte z prohlížeče" }
+
+  /invoices/html:
+    get:
+      summary: Faktura jako stránka k tisku
+      description: |
+        Stejný doklad jako HTML. Hodí se pro náhled nebo tisk z prohlížeče
+        (Uložit jako PDF). Stránka nespouští skripty. Stačí scope `invoices:read`.
+      security: [{ TokenApi: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/FakturaId" }
+        - { $ref: "#/components/parameters/FakturaCislo" }
+        - { $ref: "#/components/parameters/FakturaExterni" }
+      responses:
+        "200":
+          description: HTML dokladu
+          content:
+            text/html: { schema: { type: string } }
+        "404": { description: Faktura v servisu neexistuje }
+
 components:
   securitySchemes:
     TokenApi:
@@ -415,6 +644,22 @@ components:
       required: false
       schema: { type: string }
       description: ETag z minulé odpovědi. Když se nic nezměnilo, přijde 304.
+    FakturaId:
+      name: id
+      in: query
+      schema: { type: string, format: uuid }
+      description: Id faktury v jobi
+    FakturaCislo:
+      name: number
+      in: query
+      schema: { type: string }
+      description: Číslo faktury, např. FV2027-0042
+      example: FV2027-0042
+    FakturaExterni:
+      name: external_id
+      in: query
+      schema: { type: string, maxLength: 100 }
+      description: Vaše číslo z pole external_id
 
   headers:
     ETag:
@@ -504,6 +749,13 @@ components:
                     description: |
                       Jen modely, které jsou samy veřejné. Oprava, která
                       zbyla bez jediného veřejného modelu, se neposílá vůbec.
+                  model_order:
+                    type: object
+                    additionalProperties: { type: integer }
+                    description: |
+                      Pozice opravy v seznamu konkrétního modelu: klíč je id modelu.
+                      Seznam `repairs` je řazený společně; opravy skupinované podle modelu
+                      seřaďte podle tohoto čísla (model bez klíče = pořadí v seznamu `repairs`).
         generated_at: { type: string, format: date-time }
 
     Sklad:
@@ -725,7 +977,7 @@ components:
                       carrier: { type: string, description: "dpd, zasilkovna, ppl, gls, ceska_posta, balikovna – nebo název" }
                       number: { type: string, maxLength: 60 }
                       direction: { type: string, enum: [inbound, outbound] }
-                      url: { type: string, description: Vlastní odkaz na sledování (https); jinak ho Jobi sestaví podle dopravce }
+                      url: { type: string, description: Vlastní odkaz na sledování (https); jinak ho jobi sestaví podle dopravce }
         consent: { $ref: "#/components/schemas/Souhlas" }
         note: { type: string, maxLength: 4000 }
         data: { type: object, description: "Cokoli dalšího (cena dopravy, číslo platby…), nejvýš 20 kB. Jobi to jen uloží." }
@@ -756,7 +1008,7 @@ components:
           type: string
           description: |
             Podpis nakreslený na displeji: `data:image/png;base64,…` (nebo jpeg), nejvýš 200 kB,
-            nebo https odkaz, odkud si ho Jobi stáhne. Uloží se do soukromého úložiště servisu.
+            nebo https odkaz, odkud si ho jobi stáhne. Uloží se do soukromého úložiště servisu.
 
     VysledekObjednavek:
       type: object
@@ -810,7 +1062,7 @@ components:
 
     ZakazkaVeWebhooku:
       type: [object, "null"]
-      description: Zakázka v Jobi, která z objednávky vznikla.
+      description: Zakázka v jobi, která z objednávky vznikla.
       properties:
         code: { type: string, example: IRPAZ2601527 }
         status:
@@ -820,6 +1072,138 @@ components:
             label: { type: string, example: V opravě }
             is_final: { type: boolean, description: "Koncový stav (vydáno, nevyzvednuto…)" }
         total: { type: number, description: Cena zakázky v Kč (provedené opravy po slevě) }
+        updated_at: { type: string, format: date-time }
+
+    NovaFaktura:
+      type: object
+      required: [items]
+      properties:
+        kind: { type: string, enum: [invoice, proforma, credit_note], default: invoice, description: "Faktura (řada FV), zálohová faktura (ZF), dobropis (DB)" }
+        status: { type: string, enum: [draft, issued], description: "Bez něj výchozí volba servisu (z výroby draft)" }
+        external_id: { type: string, maxLength: 100, description: Vaše číslo dokladu, v servisu jedinečné }
+        customer:
+          type: object
+          description: "Odběratel. Pro status issued je povinný name, nebo customer_id."
+          properties:
+            name: { type: string, maxLength: 300 }
+            ico: { type: string, description: 8 číslic }
+            dic: { type: string }
+            address: { type: string }
+            email: { type: string, format: email }
+            phone: { type: string }
+        customer_id: { type: string, format: uuid, description: "Zákazník z jobi; chybějící údaje se doplní z jeho karty" }
+        order_code: { type: string, description: "Kód zakázky v jobi – faktura se k ní připojí (jen kind invoice)" }
+        related_invoice: { type: string, description: "Id nebo číslo původní faktury; u dobropisu povinné" }
+        firma_id: { type: string, format: uuid, description: "Firma servisu (víc IČO); jinak výchozí" }
+        branch_id: { type: string, format: uuid, description: Pobočka – údaje dodavatele a bankovní účet }
+        issue_date: { type: string, format: date, description: Bez něj dnes }
+        due_date: { type: string, format: date }
+        due_days: { type: integer, minimum: 0, maximum: 365, default: 14, description: Splatnost ve dnech místo due_date }
+        taxable_date: { type: string, format: date, description: "DUZP; bez něj datum vystavení. Zálohová faktura ho nemá." }
+        currency: { type: string, enum: [CZK, EUR], default: CZK }
+        payment_method: { type: string, enum: [cash, card, transfer, other] }
+        prices_include_vat: { type: boolean, default: false, description: "unit_price všech položek je včetně DPH" }
+        notes: { type: string, maxLength: 2000, description: Poznámka na faktuře }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required: [name, unit_price]
+            properties:
+              name: { type: string, maxLength: 500 }
+              qty: { type: number, exclusiveMinimum: 0, maximum: 1000000, default: 1 }
+              unit: { type: string, maxLength: 20, example: ks }
+              unit_price: { type: number, description: "Cena za jednotku bez DPH (záporná jen u dobropisu)" }
+              vat_rate: { type: number, enum: [0, 12, 21], description: "Bez ní výchozí sazba servisu; neplátce DPH 0" }
+
+    Faktura:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, example: FV2027-0042 }
+        kind: { type: string, enum: [invoice, proforma, credit_note] }
+        status: { type: string, enum: [draft, issued, sent, paid, overdue, cancelled] }
+        external_id: { type: [string, "null"] }
+        source: { type: string, enum: [api, app], description: Vznikla přes API, nebo v aplikaci }
+        variable_symbol: { type: [string, "null"], example: "120270042" }
+        currency: { type: string }
+        issue_date: { type: string, format: date }
+        due_date: { type: string, format: date }
+        taxable_date: { type: [string, "null"], format: date }
+        paid_at: { type: [string, "null"], format: date-time }
+        payment_method: { type: [string, "null"] }
+        subtotal: { type: number, description: Základ bez DPH }
+        vat_amount: { type: number }
+        rounding: { type: number, description: Zaokrouhlení na celé koruny }
+        total: { type: number, description: K úhradě }
+        supplier:
+          type: object
+          properties:
+            name: { type: [string, "null"] }
+            ico: { type: [string, "null"] }
+            dic: { type: [string, "null"] }
+            address: { type: [string, "null"] }
+            email: { type: [string, "null"] }
+            phone: { type: [string, "null"] }
+            bank_account: { type: [string, "null"] }
+            iban: { type: [string, "null"] }
+            swift: { type: [string, "null"] }
+        customer:
+          type: object
+          properties:
+            name: { type: [string, "null"] }
+            ico: { type: [string, "null"] }
+            dic: { type: [string, "null"] }
+            address: { type: [string, "null"] }
+            email: { type: [string, "null"] }
+            phone: { type: [string, "null"] }
+        customer_id: { type: [string, "null"], format: uuid }
+        order_code: { type: [string, "null"] }
+        related_invoice:
+          type: [object, "null"]
+          properties:
+            id: { type: string, format: uuid }
+            number: { type: [string, "null"] }
+        notes: { type: [string, "null"] }
+        items:
+          type: array
+          description: Jen v detailu jedné faktury
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              qty: { type: number }
+              unit: { type: [string, "null"] }
+              unit_price: { type: number }
+              vat_rate: { type: number }
+              line_total: { type: number }
+        qr_payment: { type: [string, "null"], description: "QR platba (SPAYD) – jen v detailu, jen u kladné částky s účtem" }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: [string, "null"], format: date-time }
+
+    WebhookFaktury:
+      type: object
+      properties:
+        event: { type: string, enum: [invoice.created, invoice.paid, invoice.cancelled] }
+        invoice:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            number: { type: string }
+            kind: { type: string }
+            status: { type: string }
+            external_id: { type: [string, "null"] }
+            source: { type: string, enum: [api, app] }
+            variable_symbol: { type: [string, "null"] }
+            currency: { type: string }
+            total: { type: number }
+            issue_date: { type: string, format: date }
+            due_date: { type: string, format: date }
+            paid_at: { type: [string, "null"], format: date-time }
+            payment_method: { type: [string, "null"] }
+            customer_name: { type: [string, "null"] }
         updated_at: { type: string, format: date-time }
 
     Webhook:
@@ -848,7 +1232,7 @@ webhooks:
         Události: `order.converted` (z objednávky vznikla zakázka),
         `ticket.status_changed` (zakázka změnila stav), `ticket.completed`
         (zakázka přešla do koncového stavu), `order.cancelled` (servis
-        objednávku zrušil v Jobi), `ping` (tlačítko Poslat zkušební webhook).
+        objednávku zrušil v jobi), `ping` (tlačítko Poslat zkušební webhook).
 
         Hlavičky: `X-Jobi-Event`, `X-Jobi-Delivery` (id doručení – stejné při
         opakování, podle něj poznáte duplicitu) a `X-Jobi-Signature:
@@ -861,11 +1245,26 @@ webhooks:
         const ok = ocekavany.length === podpis.length && crypto.timingSafeEqual(Buffer.from(ocekavany), Buffer.from(podpis));
         ```
 
-        Odpovězte 2xx do 10 s. Výpadek, 5xx, 408 a 429 Jobi zkusí znovu
+        Odpovězte 2xx do 10 s. Výpadek, 5xx, 408 a 429 jobi zkusí znovu
         3× (po 1, 5 a 30 minutách); ostatní 4xx neopakuje.
       requestBody:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/Webhook" }
+      responses:
+        "200": { description: Přijato }
+  faktura:
+    post:
+      summary: Oznámení o faktuře (stejná adresa a podpis jako u objednávek)
+      description: |
+        Události: `invoice.created` (faktura byla vystavena – z API i z
+        aplikace), `invoice.paid` (označena jako zaplacená), `invoice.cancelled`
+        (stornována). Chodí jen ty, které servis u webhooku zaškrtne
+        v Nastavení → Jobi Web a API; z výroby jsou vypnuté. Hlavičky, podpis
+        a opakování jsou stejné jako u webhooku objednávky.
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WebhookFaktury" }
       responses:
         "200": { description: Přijato }
