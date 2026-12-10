@@ -264,6 +264,85 @@ for (const f of funkce) {
   prehled.push(`${f.padEnd(26)} ${vysledky.join(" ")}`);
 }
 
+// ── sms-send: pobočka zakázky ───────────────────────────────────────────────
+// Člen omezený na pobočku X nesmí poslat SMS k zakázce pobočky Y – ani přes
+// ticket_id, ani přes telefon, jehož konverzace k té zakázce patří. Zakázka
+// bez pobočky, zakázka ležící na jeho pobočce, admin a majitel jako dřív.
+//
+// NIC SE NEODEŠLE: text má 1600 znaků, takže po doplnění podpisu servisu je
+// příliš dlouhý (400 prilis_dlouha), a bez TWILIO_ACCOUNT_SID funkce skončí
+// ještě dřív (503). Kladný případ jen ověří, že odmítnutí není „pobocka“.
+{
+  const A_ = SERVIS_A;
+  const X = "1a000000-0000-0000-0000-00000000bb01";
+  const Y = "1a000000-0000-0000-0000-00000000bb02";
+  const T = {
+    cizi: "1a000000-0000-0000-0000-00000000cc01",
+    vlastni: "1a000000-0000-0000-0000-00000000cc02",
+    bezPobocky: "1a000000-0000-0000-0000-00000000cc03",
+    leziUMe: "1a000000-0000-0000-0000-00000000cc04",
+  };
+  const TEL_CIZI = "+420777000901";
+  const vzorZakazky = psql(`select id from public.tickets where service_id = '${A_}' limit 1`);
+  const vzorPobocky = psql(`select id from public.branches where service_id = '${A_}' limit 1`);
+  if (!vzorZakazky || !vzorPobocky) chyby.push("sms-send pobočky: v servisu A chybí vzorová zakázka nebo pobočka");
+  else {
+    psql(`
+      set session_replication_role = replica;
+      insert into public.branches select (jsonb_populate_record(null::public.branches, to_jsonb(b) || jsonb_build_object('id', x.id, 'name', x.nazev, 'code', x.kod, 'is_default', false))).*
+        from public.branches b, (values ('${X}'::uuid, 'Izo X', 'IZX'), ('${Y}'::uuid, 'Izo Y', 'IZY')) x(id, nazev, kod) where b.id = '${vzorPobocky}'
+      on conflict (id) do nothing;
+      insert into public.tickets select (jsonb_populate_record(null::public.tickets, to_jsonb(t) || jsonb_build_object(
+          'id', z.id, 'branch_id', z.pobocka, 'location_branch_id', z.misto, 'code', z.kod, 'portal_token', null, 'deleted_at', null, 'ukazka', false))).*
+        from public.tickets t, (values
+          ('${T.cizi}'::uuid, '${Y}'::uuid, null::uuid, 'IZOSMS1'),
+          ('${T.vlastni}'::uuid, '${X}'::uuid, null::uuid, 'IZOSMS2'),
+          ('${T.bezPobocky}'::uuid, null::uuid, null::uuid, 'IZOSMS3'),
+          ('${T.leziUMe}'::uuid, '${Y}'::uuid, '${X}'::uuid, 'IZOSMS4')) z(id, pobocka, misto, kod)
+       where t.id = '${vzorZakazky}'
+      on conflict (id) do nothing;
+      insert into public.service_phone_numbers (service_id, twilio_number, active) values ('${A_}', '+420700999001', true)
+      on conflict (service_id) do update set active = true;
+      insert into public.sms_conversations (service_id, customer_phone, ticket_id) values ('${A_}', '${TEL_CIZI}', '${T.cizi}')
+      on conflict (service_id, customer_phone) do update set ticket_id = excluded.ticket_id;
+      set session_replication_role = origin;
+      update public.service_memberships set branch_ids = array['${X}'::uuid] where service_id = '${A_}' and user_id = '${UCTY.Aclen.id}';`);
+    const jwtAdmin = await prihlas(UCTY.Aadmin.email);
+    const posli = async (jwt, ticket, to) => {
+      const r = await fetch(`${API}/functions/v1/sms-send`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${jwt}`, apikey: KLIC, "Content-Type": "application/json" },
+        body: JSON.stringify({ service_id: A_, to, body: "x".repeat(1600), ...(ticket ? { ticket_id: ticket } : {}) }),
+        signal: AbortSignal.timeout(20000),
+      }).catch((e) => ({ status: 0, text: async () => String(e) }));
+      const text = await r.text();
+      let code = null;
+      try { code = JSON.parse(text).code ?? null; } catch { /* není JSON */ }
+      return { status: r.status, code, text: text.slice(0, 160) };
+    };
+    const pripady = [
+      ["člen X → zakázka pobočky Y", JWT.Aclen, T.cizi, "+420777000902", false],
+      ["člen X → telefon z konverzace zakázky Y", JWT.Aclen, null, TEL_CIZI, false],
+      ["člen X → zakázka vlastní pobočky", JWT.Aclen, T.vlastni, "+420777000903", true],
+      ["člen X → zakázka bez pobočky", JWT.Aclen, T.bezPobocky, "+420777000904", true],
+      ["člen X → zakázka Y ležící na X", JWT.Aclen, T.leziUMe, "+420777000905", true],
+      ["admin → zakázka pobočky Y", jwtAdmin, T.cizi, "+420777000906", true],
+      ["majitel → zakázka pobočky Y", JWT.A, T.cizi, "+420777000907", true],
+      ["člen X → zakázka servisu B", JWT.Aclen, B.zakazka, "+420777000908", false],
+    ];
+    for (const [popis, jwt, ticket, to, smi] of pripady) {
+      const v = await posli(jwt, ticket, to);
+      prehled.push(`sms-send pobočky: ${popis.padEnd(42)} ${v.status} ${v.code ?? ""}`);
+      if (v.status >= 200 && v.status < 300) chyby.push(`sms-send pobočky (${popis}): ${v.status} – zpráva by odešla, test ji odeslat nesmí`);
+      else if (!smi && !(v.status === 403 && v.code === "pobocka")) chyby.push(`sms-send pobočky (${popis}): čekalo se 403 pobocka, přišlo ${v.status} ${v.text}`);
+      else if (smi && v.code === "pobocka") chyby.push(`sms-send pobočky (${popis}): odmítnuto kvůli pobočce, ačkoli zakázku vidí`);
+      else if (smi && (v.status === 0 || (v.status >= 500 && v.status !== 503))) chyby.push(`sms-send pobočky (${popis}): ${v.status || "bez odpovědi"} ${v.text}`);
+    }
+    const odeslano = Number(psql(`select count(*) from public.sms_messages m join public.sms_conversations c on c.id = m.conversation_id where c.service_id = '${A_}' and c.customer_phone like '+42077700090%'`));
+    if (odeslano !== 0) chyby.push(`sms-send pobočky: v databázi je ${odeslano} odeslaných zpráv – test nesmí nic odeslat`);
+  }
+}
+
 console.log(prehled.join("\n"));
 console.log("");
 if (chyby.length) {
