@@ -718,6 +718,213 @@ export function souhrnNeprectenych(neprectene: Record<string, number>): number {
   return Object.values(neprectene).reduce((a, b) => a + b, 0);
 }
 
+// ---------------------------------------------------------------------------
+// Přehled konverzací (poslední zpráva, nepřečtené, zmínky mě)
+// ---------------------------------------------------------------------------
+
+export type PosledniZprava = {
+  id: string;
+  senderId: string;
+  text: string;
+  priloh: number;
+  createdAt: string;
+  smazana: boolean;
+};
+
+export type PrehledKanalu = {
+  neprectene: number;
+  /** Z nepřečtených ty, které zmiňují přihlášeného (@já). */
+  zminky: number;
+  posledni: PosledniZprava | null;
+};
+
+function cislo(v: unknown): number {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+
+/** Rozbalí odpověď `chat_prehled` – neznámé klíče a rozbité řádky zahodí. */
+export function mapujPrehled(data: unknown): Record<string, PrehledKanalu> {
+  const out: Record<string, PrehledKanalu> = {};
+  if (!data || typeof data !== "object" || Array.isArray(data)) return out;
+  for (const [kanal, v] of Object.entries(data as Record<string, unknown>)) {
+    if (!jePlatnyKlic(kanal) || !v || typeof v !== "object") continue;
+    const r = v as Record<string, unknown>;
+    const p = r.posledni && typeof r.posledni === "object" ? (r.posledni as Record<string, unknown>) : null;
+    out[kanal] = {
+      neprectene: cislo(r.neprectene),
+      zminky: cislo(r.zminky),
+      posledni:
+        p && typeof p.id === "string" && typeof p.created_at === "string"
+          ? {
+              id: p.id,
+              senderId: String(p.sender_id ?? ""),
+              text: typeof p.text === "string" ? p.text : "",
+              priloh: cislo(p.priloh),
+              createdAt: p.created_at,
+              smazana: p.smazana === true,
+            }
+          : null,
+    };
+  }
+  return out;
+}
+
+/** Databáze ještě bez migrace 20270107100000 – funkce chat_prehled neexistuje. */
+function chybiFunkce(err: unknown): boolean {
+  const e = err as { code?: string; message?: string } | null;
+  return e?.code === "PGRST202" || e?.code === "42883" || /chat_prehled/.test(e?.message ?? "");
+}
+
+/**
+ * Přehled všech viditelných kanálů jedním dotazem. Na databázi bez nové
+ * funkce spadne zpátky na `chat_neprectene` (jen počty, bez poslední zprávy).
+ */
+export async function nactiPrehled(serviceId: string): Promise<Record<string, PrehledKanalu>> {
+  const k = klient();
+  if (!k) return {};
+  const { data, error } = await k.rpc("chat_prehled", { p_service_id: serviceId });
+  if (!error) return mapujPrehled(data);
+  if (!chybiFunkce(error)) throw new Error(textChyby(error));
+  const neprectene = await nactiNeprectene(serviceId);
+  const out: Record<string, PrehledKanalu> = {};
+  for (const [kanal, n] of Object.entries(neprectene)) out[kanal] = { neprectene: n, zminky: 0, posledni: null };
+  return out;
+}
+
+/** Počty nepřečtených z přehledu (tvar jako `chat_neprectene`). */
+export function neprecteneZPrehledu(prehled: Record<string, PrehledKanalu>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(prehled)) if (v.neprectene > 0) out[k] = v.neprectene;
+  return out;
+}
+
+/** Zmiňuje zpráva člověka `userId` (@jméno)? */
+export function zminujeMe(z: Pick<ZpravaChatu, "mentions">, userId: string | null | undefined): boolean {
+  return !!userId && z.mentions.some((m) => m.typ === "clen" && m.id === userId);
+}
+
+/**
+ * Přehled po nové zprávě z realtime: poslední zpráva kanálu a u cizí zprávy,
+ * kterou zrovna nečtu, +1 nepřečtená (a +1 zmínka, zmiňuje-li mě).
+ */
+export function prehledPoZprave(
+  prehled: Record<string, PrehledKanalu>,
+  kanal: string,
+  z: ZpravaChatu,
+  v: { userId: string; prectena: boolean }
+): Record<string, PrehledKanalu> {
+  const puvodni = prehled[kanal] ?? { neprectene: 0, zminky: 0, posledni: null };
+  const novejsi = !puvodni.posledni || puvodni.posledni.createdAt <= z.createdAt;
+  const cizi = z.senderId !== v.userId && !z.deletedAt;
+  const pricist = cizi && !v.prectena;
+  return {
+    ...prehled,
+    [kanal]: {
+      neprectene: puvodni.neprectene + (pricist ? 1 : 0),
+      zminky: puvodni.zminky + (pricist && zminujeMe(z, v.userId) ? 1 : 0),
+      posledni: novejsi
+        ? { id: z.id, senderId: z.senderId, text: z.deletedAt ? "" : z.text, priloh: z.attachments.length, createdAt: z.createdAt, smazana: !!z.deletedAt }
+        : puvodni.posledni,
+    },
+  };
+}
+
+/** Text řádku v seznamu konverzací: „Ty: …“, „Petra: …“, „📎 soubor“. */
+export function nahledPosledni(p: PosledniZprava | null, v: { userId: string; jmeno: (id: string) => string; jeDm: boolean }): string {
+  if (!p) return "Zatím žádné zprávy";
+  if (p.smazana) return "Zpráva smazána";
+  const t = p.text.replace(/\s+/g, " ").trim();
+  const obsah = t || (p.priloh > 0 ? "📎 Příloha" : "");
+  if (p.senderId === v.userId) return `Ty: ${obsah}`;
+  if (v.jeDm) return obsah;
+  const jmeno = v.jmeno(p.senderId).split(" ")[0];
+  return `${jmeno}: ${obsah}`;
+}
+
+/** Krátký čas v seznamu konverzací: dnes hodina, tento týden den, jinak datum. */
+export function casVPrehledu(iso: string, ted: Date = new Date()): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  if (stejnyDen(d, ted)) return `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const vcera = new Date(ted);
+  vcera.setDate(ted.getDate() - 1);
+  if (stejnyDen(d, vcera)) return "Včera";
+  const rozdilDni = (ted.getTime() - d.getTime()) / 86_400_000;
+  if (rozdilDni > 0 && rozdilDni < 6) return DNY[d.getDay()];
+  return `${d.getDate()}. ${d.getMonth() + 1}.`;
+}
+
+// ---------------------------------------------------------------------------
+// Oddělovače ve vlákně
+// ---------------------------------------------------------------------------
+
+function stejnyDen(a: Date, b: Date): boolean {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+const DNY_DLOUHE = ["neděle", "pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota"];
+
+/** Popisek dne nad zprávami: „Dnes“, „Včera“, „pondělí 7. 12.“, „3. 1. 2026“. */
+export function popisekDne(iso: string, ted: Date = new Date()): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  if (stejnyDen(d, ted)) return "Dnes";
+  const vcera = new Date(ted);
+  vcera.setDate(ted.getDate() - 1);
+  if (stejnyDen(d, vcera)) return "Včera";
+  const rozdilDni = (ted.getTime() - d.getTime()) / 86_400_000;
+  if (rozdilDni > 0 && rozdilDni < 6) return `${DNY_DLOUHE[d.getDay()]} ${d.getDate()}. ${d.getMonth() + 1}.`;
+  const rok = d.getFullYear() === ted.getFullYear() ? "" : ` ${d.getFullYear()}`;
+  return `${d.getDate()}. ${d.getMonth() + 1}.${rok}`;
+}
+
+/** Začíná zpráva nový den oproti předchozí (nebo je první)? */
+export function jeNovyDen(predchozi: Pick<ZpravaChatu, "createdAt"> | undefined, z: Pick<ZpravaChatu, "createdAt">): boolean {
+  if (!predchozi) return true;
+  const a = new Date(predchozi.createdAt);
+  const b = new Date(z.createdAt);
+  if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return false;
+  return !stejnyDen(a, b);
+}
+
+/**
+ * Kde začínají nepřečtené: id první z posledních `pocet` cizích nesmazaných
+ * zpráv. Před ní se nakreslí čára „Nové zprávy“. Počet se bere v okamžiku
+ * otevření kanálu, aby čára nezmizela hned po označení přečteno.
+ */
+export function hraniceNeprectenych(zpravy: readonly ZpravaChatu[], pocet: number, userId: string): string | null {
+  if (pocet <= 0) return null;
+  let zbyva = pocet;
+  for (let i = zpravy.length - 1; i >= 0; i--) {
+    const z = zpravy[i];
+    if (z.senderId === userId || z.deletedAt || z.stav) continue;
+    zbyva -= 1;
+    if (zbyva === 0) return z.id;
+  }
+  // Nepřečtených je víc, než je načteno – čára nad první načtenou cizí zprávou.
+  const prvni = zpravy.find((z) => z.senderId !== userId && !z.deletedAt && !z.stav);
+  return prvni?.id ?? null;
+}
+
+/** Poslední vlastní zpráva, kterou jde upravit (šipka nahoru v prázdném poli). */
+export function posledniVlastniUpravitelna(zpravy: readonly ZpravaChatu[], userId: string): ZpravaChatu | null {
+  for (let i = zpravy.length - 1; i >= 0; i--) {
+    const z = zpravy[i];
+    if (z.senderId === userId && !z.deletedAt && !z.stav) return z;
+  }
+  return null;
+}
+
+/** Upraví text (a zmínky) vlastní zprávy. `edited_at` nastaví databáze. */
+export async function upravZpravu(id: string, text: string, mentions: Zminka[]): Promise<ZpravaChatu> {
+  const k = klient();
+  if (!k) throw new Error("Databáze není dostupná");
+  const { data, error } = await k.from("chat_messages").update({ text, mentions }).eq("id", id).select("*").single();
+  if (error) throw new Error(textChyby(error));
+  return mapujZpravu(data as Record<string, unknown>);
+}
+
 export async function pripni(id: string, pinned: boolean): Promise<void> {
   const k = klient();
   if (!k) throw new Error("Databáze není dostupná");
@@ -857,10 +1064,23 @@ export type UdalostZpravy = { udalost: "INSERT" | "UPDATE"; zprava: ZpravaChatu 
 /** `reakce: null` = u smazání nepřišly sloupce (bez REPLICA IDENTITY FULL) – reakce se mají načíst znovu. */
 export type UdalostReakce = { udalost: "INSERT" | "DELETE"; reakce: ReakceChatu | null };
 
-export function sledujChat(serviceId: string, onZprava: (u: UdalostZpravy) => void, onReakce: (u: UdalostReakce) => void): () => void {
+/**
+ * Stav odběru: `pripojeno` při prvním připojení, `znovu` po každém dalším
+ * (klient Supabase se po výpadku sám přihlásí znovu, ale co mezitím přišlo,
+ * nepošle – to si musí aplikace dotáhnout), `vypadek` při chybě či timeoutu.
+ */
+export type StavOdberu = "pripojeno" | "znovu" | "vypadek";
+
+export function sledujChat(
+  serviceId: string,
+  onZprava: (u: UdalostZpravy) => void,
+  onReakce: (u: UdalostReakce) => void,
+  onStav?: (s: StavOdberu) => void
+): () => void {
   const k = klient();
   if (!k) return () => {};
   const filter = `service_id=eq.${serviceId}`;
+  let pripojeno = false;
   const channel = k
     .channel(`chat:${serviceId}`)
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages", filter }, (p: any) => {
@@ -876,7 +1096,14 @@ export function sledujChat(serviceId: string, onZprava: (u: UdalostZpravy) => vo
     .on("postgres_changes", { event: "DELETE", schema: "public", table: "chat_reactions" }, (p: any) => {
       onReakce({ udalost: "DELETE", reakce: mapujReakci(p?.old ?? {}) });
     })
-    .subscribe();
+    .subscribe((status: string) => {
+      if (status === "SUBSCRIBED") {
+        onStav?.(pripojeno ? "znovu" : "pripojeno");
+        pripojeno = true;
+      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        onStav?.("vypadek");
+      }
+    });
   return () => {
     try {
       k.removeChannel(channel);

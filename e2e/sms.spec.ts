@@ -96,6 +96,32 @@ async function predstirejSms(page: Page): Promise<void> {
     ]);
   });
 
+  // Seznam SMS chatů jde jedním RPC (migrace 20270108100000_sms_prehled).
+  await page.route(/\/rest\/v1\/rpc\/sms_prehled/, async (route) => {
+    const archiv = (route.request().postDataJSON() as { p_archiv?: boolean } | null)?.p_archiv === true;
+    await odpovez(route, archiv ? [] : [
+      {
+        id: KONVERZACE,
+        customer_phone: TELEFON,
+        customer_name: "E2E Vyčerpaný balíček",
+        ticket_id: null,
+        updated_at: new Date().toISOString(),
+        archived: false,
+        zobrazene_jmeno: "E2E Vyčerpaný balíček",
+        customer_id: null,
+        ticket_code: null,
+        ticket_status: null,
+        ticket_zarizeni: null,
+        posledni_text: "Dobry den, je uz zakazka hotova?",
+        posledni_smer: "inbound",
+        posledni_at: new Date(Date.now() - 3_600_000).toISOString(),
+        posledni_stav: null,
+        posledni_chyba: null,
+        neprectene: 0,
+      },
+    ]);
+  });
+
   await page.route(/\/rest\/v1\/sms_messages/, async (route) => {
     if (route.request().method() !== "GET") return prazdneOk(route);
     await odpovez(route, [
@@ -257,6 +283,92 @@ test.describe("SMS chaty", () => {
     await expect(page.getByText("Zakazka je hotova, muzete si ji vyzvednout.")).toBeVisible();
     // Políčko se vyprázdní, ať se stejná zpráva neodešle dvakrát.
     await expect(policko).toHaveValue("");
+    expect(poruseni).toEqual([]);
+  });
+  test("seznam: náhled poslední zprávy, hledání, záložka Nepřečtené a archivace v hlavičce", async ({ page }) => {
+    const poruseni: string[] = [];
+    await zakazSit(page, poruseni);
+    await predstirejSms(page);
+    const zaklad = {
+      customer_name: null, ticket_id: null, updated_at: new Date().toISOString(), archived: false, customer_id: null,
+      ticket_status: null, ticket_zarizeni: null, posledni_stav: null, posledni_chyba: null,
+    };
+    // Registrováno později → má přednost před výchozím mockem z predstirejSms.
+    await page.route(/\/rest\/v1\/rpc\/sms_prehled/, async (route) => {
+      const archiv = (route.request().postDataJSON() as { p_archiv?: boolean } | null)?.p_archiv === true;
+      await odpovez(route, archiv ? [] : [
+        { ...zaklad, id: KONVERZACE, customer_phone: TELEFON, zobrazene_jmeno: "E2E Vyčerpaný balíček", ticket_code: "E2E-77",
+          posledni_text: "Muzu si to vyzvednout dnes?", posledni_smer: "inbound", posledni_at: new Date().toISOString(), neprectene: 2 },
+        { ...zaklad, id: "aaaaaaaa-bbbb-cccc-dddd-ffffffffffff", customer_phone: "+420777123457", zobrazene_jmeno: "E2E Přečtený zákazník", ticket_code: null,
+          posledni_text: "Oprava je hotova", posledni_smer: "outbound", posledni_at: new Date(Date.now() - 86_400_000 * 3).toISOString(),
+          posledni_stav: "undelivered", posledni_chyba: "30003", neprectene: 0 },
+      ]);
+    });
+
+    await prihlasSe(page);
+    await page.locator('[aria-label="Hlavní navigace"]').first().hover();
+    await page.waitForTimeout(700);
+    await page.getByRole("button", { name: "SMS chaty" }).first().click();
+    await page.mouse.move(900, 500);
+    await page.waitForTimeout(700);
+
+    const radky = page.getByTestId("sms-konverzace");
+    await expect(radky).toHaveCount(2);
+    await expect(radky.first()).toContainText("Muzu si to vyzvednout dnes?");
+    await expect(radky.first()).toContainText("E2E-77");
+    await expect(radky.nth(1)).toContainText("Vy: Oprava je hotova");
+    await expect(radky.nth(1).getByTestId("sms-seznam-nedoruceno")).toBeVisible();
+    // Archivovat už není u řádku (šlo omylem kliknout), jen v hlavičce chatu.
+    await expect(page.getByTestId("sms-archivovat")).toHaveCount(0);
+
+    // Hledání podle kódu zakázky i telefonu.
+    await page.getByTestId("sms-hledat").fill("e2e-77");
+    await expect(radky).toHaveCount(1);
+    await page.getByTestId("sms-hledat").fill("777 123 457");
+    await expect(radky).toHaveCount(1);
+    await expect(radky.first()).toContainText("E2E Přečtený zákazník");
+    await page.getByTestId("sms-hledat").fill("nikdo takovy");
+    await expect(page.getByText("Nic nenalezeno")).toBeVisible();
+    await page.getByRole("button", { name: "Zrušit hledání" }).click();
+
+    // Záložka Nepřečtené ukáže jen konverzaci s odznakem.
+    await page.getByRole("button", { name: /Nepřečtené/ }).click();
+    await expect(radky).toHaveCount(1);
+    await expect(radky.first()).toContainText("E2E Vyčerpaný balíček");
+
+    await radky.first().click();
+    await expect(page.getByTestId("sms-chat-jmeno")).toHaveText("E2E Vyčerpaný balíček");
+    await expect(page.getByTestId("sms-archivovat")).toBeVisible();
+    expect(poruseni).toEqual([]);
+  });
+  test("nová SMS na číslo otevře nový chat a upozorní na chybějící souhlas", async ({ page }) => {
+    const poruseni: string[] = [];
+    await zakazSit(page, poruseni);
+    await predstirejSms(page);
+    // Testovací telefon nemá v evidenci žádný souhlas – stav jako z databáze.
+    await page.route(/\/rest\/v1\/rpc\/sms_souhlasy_stav/, (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ aktualni: {}, historie: [] }) }));
+    // Nové číslo zatím žádné zprávy nemá (výchozí mock vrací zprávu zákazníka).
+    await page.route(/\/rest\/v1\/sms_messages/, (route) => (route.request().method() === "GET" ? odpovez(route, []) : prazdneOk(route)));
+    await page.route(/\/rest\/v1\/rpc\/sms_zbyva/, (route) =>
+      // Funkce vrací jsonb → PostgREST pošle rovnou objekt, ne pole.
+      route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ aktivni: true, limit: 300, spotrebovano: 100, zbyva: 200 }) }));
+
+    await prihlasSe(page);
+    await page.locator('[aria-label="Hlavní navigace"]').first().hover();
+    await page.waitForTimeout(700);
+    await page.getByRole("button", { name: "SMS chaty" }).first().click();
+    await page.mouse.move(900, 500);
+    await page.waitForTimeout(700);
+
+    await page.getByTestId("sms-nova").click();
+    await page.getByTestId("sms-nova-hledat").fill("777 123 999");
+    await page.getByTestId("sms-nova-cislo").click();
+    await expect(page.getByTestId("sms-chat-jmeno")).toHaveText("777 123 999");
+    await expect(page.getByText("Nový chat – napište první zprávu")).toBeVisible();
+    await expect(page.getByTestId("sms-souhlas-upozorneni")).toContainText("nemá zaznamenaný souhlas");
+    await page.getByPlaceholder("Napište zprávu…").fill("Dobry den");
+    await expect(page.getByTestId("sms-zbyva")).toContainText("zbývá 200 z 300 SMS");
     expect(poruseni).toEqual([]);
   });
 });

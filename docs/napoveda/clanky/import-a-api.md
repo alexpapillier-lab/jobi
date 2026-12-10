@@ -6,10 +6,10 @@ shrnuti: Rezervace z webu, jobi Web, API a webhooky a nahrání zákazníků, ka
 obrazovky: [calendar, dnes, customers, devices, settings:orders_rezervace, settings:service_api]
 pruvodci: [nastaveni-rezervace, kalendar, objednavky-z-webu, nastaveni-api]
 klicova_slova: [ceník na web, formulář objednávky, pošlete nám zařízení, rezervace, objednání, svátky, dovolená, oznámení zákazníkovi, připomínka, změna termínu, formulář na web, widget, import, csv, api, token, webhook]
-overeno: 2026-12-09
+overeno: 2026-12-10
 ---
 
-**Online rezervace** má každý tarif a nastavíte je v **{{nastaveni:orders_rezervace}}**: zapnete přijímání, vyplníte adresu servisu, otevírací dny a hodiny a zkopírujete kód formuláře na svůj web. Zákazník napíše, co má za zařízení a kdy chce přijít; rezervace přistane v **Kalendáři**, kde ji potvrdíte, přesunete nebo z ní jedním kliknutím založíte zakázku s předvyplněnými údaji. Nová rezervace se ohlásí upozorněním a číslem u Kalendáře v menu, i když máte otevřenou jinou obrazovku, a nepotvrzené najdete i na obrazovce **Dnes** v kartě „Nové rezervace k potvrzení“. S **jobi Webem** formulář navíc nabídne model a opravy z vašeho ceníku: zákazník si může zaškrtnout i víc oprav najednou a hned vidí předběžnou cenu, jak dlouho to potrvá a kdy bude hotovo. Zakázka založená z takové rezervace už má opravy připravené.
+**Online rezervace** má každý tarif a nastavíte je v **{{nastaveni:orders_rezervace}}**: zapnete přijímání, nastavíte otevírací dny a hodiny, zavřené dny a připomínku den předem a zkopírujete kód formuláře na svůj web. Adresu servisu, podle které formulář najde právě váš servis, nastavíte jednou pro celý web v **{{nastaveni:service_api}}** na záložce **Přehled**. Zákazník napíše, co má za zařízení a kdy chce přijít; rezervace přistane v **Kalendáři**, kde ji potvrdíte, přesunete nebo z ní jedním kliknutím založíte zakázku s předvyplněnými údaji. Nová rezervace se ohlásí upozorněním a číslem u Kalendáře v menu, i když máte otevřenou jinou obrazovku, a nepotvrzené najdete i na obrazovce **Dnes** v kartě „Nové rezervace k potvrzení“. S **jobi Webem** formulář navíc nabídne model a opravy z vašeho ceníku: zákazník si může zaškrtnout i víc oprav najednou a hned vidí předběžnou cenu, jak dlouho to potrvá a kdy bude hotovo. Zakázka založená z takové rezervace už má opravy připravené.
 
 Formulář nabízí jen dny a časy, kdy máte otevřeno: minulost, zavřené dny, státní svátky, vaši dovolenou ani časy, které dnes už uplynuly, si zákazník nevybere, a termín mimo otevírací dobu se neuloží ani z vlastního formuláře přes API. Otevírací doba se počítá v českém čase. Barvy formuláře se přizpůsobí barvě textu vašeho webu, takže je čitelný na světlém i tmavém pozadí. Státní svátky jsou zavřené samy (vypnete to zaškrtávátkem v nastavení rezervací) a dovolenou nebo inventuru přidáte tamtéž v části **Zavřeno navíc** jako období od–do. Formulář pod výběrem data ukáže, kdy máte v nejbližších týdnech zavřeno.
 
@@ -26,14 +26,14 @@ V nastavení rezervací můžete zapnout **připomínku den před termínem**: p
 Proti robotům formulář chrání limity (10 rezervací za hodinu z jedné adresy, 100 za den na servis) a ověření, že zákazník není robot, které se ukáže nad tlačítkem Odeslat. Má-li váš web přísnou bezpečnostní politiku (Content-Security-Policy), povolte v ní skript a rámy z appjobi.com.
 
 
-**Jobi Web** jsou hotové prvky pro váš vlastní web: formulář „Pošlete nám zařízení“, ceník oprav a rezervace s výběrem oprav a cenou. Kód pro vložení na web zkopírujete v **{{nastaveni:service_api}}**. {{dostupnost:web}}
+**Jobi Web** jsou hotové prvky pro váš vlastní web: formulář „Pošlete nám zařízení“, ceník oprav a rezervace s výběrem oprav a cenou. Kód pro vložení na web zkopírujete v **{{nastaveni:service_api}}** na záložce **Na váš web**; na záložce **Přehled** hned vidíte, co máte zapnuté a co ještě chybí. {{dostupnost:web}}
 
 **Ceník na webu** nevypisuje všechny modely naráz. Zákazník vybere typ zařízení a model, případně model rovnou vyhledá, a uvidí opravy s cenou a dobou opravy. Když máte na stejné stránce i formulář „Pošlete nám zařízení“, tlačítko **Objednat** u opravy formulář rovnou předvyplní modelem i opravou. Je-li formulář na jiné stránce vašeho webu, přidejte k ceníku atribut s její adresou, třeba `data-formular="/objednavka"`, a tlačítko ji otevře s předvyplněnou opravou.
 
-**Formulář „Pošlete nám zařízení“** vede zákazníka ve čtyřech krocích: zařízení a oprava z vašeho ceníku (s cenou), kontakt, jak zařízení předá (osobně nebo přepravcem s adresou pro vrácení) a souhlas s podmínkami. Chybně vyplněná pole ukáže přímo u nich. Barvu tlačítek nastavíte v {{nastaveni:service_api}} v části Formulář jobi pro váš web, u ceníku atributem `data-akcent="#e11d48"`. Ceník i formulář mají vlastní čitelné písmo, samy poznají, jestli je váš web světlý, nebo tmavý, a přizpůsobí se šířce místa, kam je vložíte, včetně mobilu.
+**Formulář „Pošlete nám zařízení“** vede zákazníka ve čtyřech krocích: zařízení a oprava z vašeho ceníku (s cenou), kontakt, jak zařízení předá (osobně nebo přepravcem s adresou pro vrácení) a souhlas s podmínkami. Chybně vyplněná pole ukáže přímo u nich. Barvu tlačítek nastavíte v {{nastaveni:service_api}} na záložce Na váš web u formuláře objednávky, u ceníku atributem `data-akcent="#e11d48"`. Ceník i formulář mají vlastní čitelné písmo, samy poznají, jestli je váš web světlý, nebo tmavý, a přizpůsobí se šířce místa, kam je vložíte, včetně mobilu.
 
 
-Pro vlastní napojení, třeba pokladny nebo e-shopu, slouží **API a webhooky**. {{dostupnost:api}} API umí i **zápis** s tokenem: přes něj jde zakládat, upravovat a mazat produkty a opravy a spravovat značky, kategorie a modely. Kdo má vlastní pokladnu, e-shop nebo si chce udělat vlastní rozhraní na sklad, nemusí nic klikat v jobi. Dokumentace je v {{nastaveni:service_api}}.
+Pro vlastní napojení, třeba pokladny nebo e-shopu, slouží **API a webhooky**. {{dostupnost:api}} API umí i **zápis** s tokenem: přes něj jde zakládat, upravovat a mazat produkty a opravy a spravovat značky, kategorie a modely. Kdo má vlastní pokladnu, e-shop nebo si chce udělat vlastní rozhraní na sklad, nemusí nic klikat v jobi. Klíče (tokeny) a dokumentaci najdete v {{nastaveni:service_api}} na záložce **Napojení programů**, upozornění pro váš web na záložce **Upozornění**.
 
 
 **Zákazníky** z jiného systému nahrajete v **Zákazníci → Import z CSV**: stačí export z předchozí aplikace nebo tabulka z Excelu uložená jako CSV. Sloupce se poznají podle názvů v hlavičce (jméno, telefon, e-mail, firma, IČO, adresa, poznámka) a jdou ručně opravit; zákazník s telefonem, který už v jobi máte, se přeskočí, takže import jde spustit i opakovaně.
@@ -48,4 +48,4 @@ Stejným způsobem, textovým souborem, jde nahrát **produkty do skladu** ze se
 Přecházíte-li z jiného programu, napište nám. Převod dat z jiného systému řešíme po individuální domluvě.
 
 
-Přes API jde vystavit váš ceník oprav nebo dostupnost skladu na vlastní web či e-shop, takže se ceny nikde neopisují. Tokeny se spravují v **{{nastaveni:service_api}}**; každý token jde kdykoli odvolat.
+Přes API jde vystavit váš ceník oprav nebo dostupnost skladu na vlastní web či e-shop, takže se ceny nikde neopisují. Klíče (tokeny) se spravují v **{{nastaveni:service_api}}** na záložce Napojení programů; každý jde kdykoli odvolat.

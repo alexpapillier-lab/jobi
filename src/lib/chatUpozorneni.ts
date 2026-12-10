@@ -84,13 +84,78 @@ export function zacinkej(): void {
   else zahraj();
 }
 
+// ---------------------------------------------------------------------------
+// Na co upozorňovat (nastavení na zařízení)
+// ---------------------------------------------------------------------------
+
 /**
- * Má se na zprávu upozornit? Ne na vlastní, ne na tu, kterou uživatel
- * právě čte (panel otevřený na tom kanálu a okno má fokus).
+ * `vse` – každá cizí zpráva; `zminky` – jen soukromé zprávy a zprávy, které
+ * mě zmiňují (@já); `nic` – jen červené číslo na bublině. Výchozí `vse`
+ * (stejné chování jako dřív), změnu si každý udělá sám.
  */
-export function maUpozornit(v: { jeCizi: boolean; kanal: string; aktivniKanal: string | null; panelOtevren: boolean; oknoMaFokus: boolean }): boolean {
+export type RezimUpozorneni = "vse" | "zminky" | "nic";
+export const KLIC_REZIMU = "jobi_chat_upozorneni";
+export const KLIC_ZTLUMENYCH = "jobi_chat_ztlumene";
+
+export function nactiRezim(): RezimUpozorneni {
+  try {
+    const v = typeof localStorage === "undefined" ? null : localStorage.getItem(KLIC_REZIMU);
+    return v === "zminky" || v === "nic" ? v : "vse";
+  } catch {
+    return "vse";
+  }
+}
+
+export function ulozRezim(r: RezimUpozorneni): void {
+  try {
+    localStorage.setItem(KLIC_REZIMU, r);
+  } catch {
+    /* soukromý režim */
+  }
+}
+
+/** Ztlumené kanály (klíče `servis`, `pobocka:<id>`, `dm:<id>`). */
+export function nactiZtlumene(): string[] {
+  try {
+    const v = typeof localStorage === "undefined" ? null : localStorage.getItem(KLIC_ZTLUMENYCH);
+    const pole = v ? (JSON.parse(v) as unknown) : [];
+    return Array.isArray(pole) ? pole.filter((x): x is string => typeof x === "string").slice(0, 200) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function ulozZtlumene(kanaly: readonly string[]): void {
+  try {
+    localStorage.setItem(KLIC_ZTLUMENYCH, JSON.stringify([...new Set(kanaly)]));
+  } catch {
+    /* soukromý režim */
+  }
+}
+
+/**
+ * Má se na zprávu upozornit (zvuk + systémové oznámení)? Ne na vlastní, ne
+ * na tu, kterou uživatel právě čte (panel otevřený na tom kanálu a okno má
+ * fokus). Dál podle režimu: ztlumený kanál mlčí, pokud mě zpráva přímo
+ * nezmiňuje; režim „zmínky“ pustí jen soukromé zprávy a zmínky mě.
+ */
+export function maUpozornit(v: {
+  jeCizi: boolean;
+  kanal: string;
+  aktivniKanal: string | null;
+  panelOtevren: boolean;
+  oknoMaFokus: boolean;
+  rezim?: RezimUpozorneni;
+  ztlumeno?: boolean;
+  zminujeMe?: boolean;
+}): boolean {
   if (!v.jeCizi) return false;
   if (v.panelOtevren && v.oknoMaFokus && v.aktivniKanal === v.kanal) return false;
+  const rezim = v.rezim ?? "vse";
+  if (rezim === "nic") return false;
+  if (v.zminujeMe) return true;
+  if (v.ztlumeno) return false;
+  if (rezim === "zminky") return v.kanal.startsWith("dm:");
   return true;
 }
 

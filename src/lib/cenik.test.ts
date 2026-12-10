@@ -196,14 +196,17 @@ describe("web/kalkulacka.js má stejný ceník a počítá stejně jako aplikace
   });
 });
 
-describe("ceník na webu odpovídá ceníku aplikace", () => {
-  const html = readFileSync(join(koren, "web", "index.html"), "utf8").replace(/&nbsp;/g, " ");
+describe("ceník na webu (/cenik) odpovídá ceníku aplikace", () => {
+  const html = readFileSync(join(koren, "web", "cenik.html"), "utf8").replace(/&nbsp;/g, " ");
+  const uvod = readFileSync(join(koren, "web", "index.html"), "utf8").replace(/&nbsp;/g, " ");
   const kc = (n: number) => `${n.toLocaleString("cs-CZ").replace(/\s/g, " ")} Kč`;
 
-  it("ceny tarifů měsíčně i ročně", () => {
+  it("ceny tarifů měsíčně i ročně (na /cenik i v kartách tarifů na úvodu)", () => {
     for (const t of TARIFY) {
-      expect(html).toContain(kc(t.cena));
-      expect(html).toContain(kc(cenaRocni(t.cena)));
+      for (const h of [html, uvod]) {
+        expect(h).toContain(kc(t.cena));
+        expect(h).toContain(kc(cenaRocni(t.cena)));
+      }
     }
   });
   it("ceny doplňků, pobočky a SMS", () => {

@@ -1,0 +1,178 @@
+/* Nastavení → Tým a oprávnění. Tokeny z src/styles/theme.css. */
+
+.tym-souhrn {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.tym-dlazdice {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  min-width: 0;
+}
+.tym-dlazdice__nazev { font-size: var(--text-xs); font-weight: 700; color: var(--muted); }
+.tym-dlazdice__cislo { font-size: var(--text-2xl); font-weight: 850; color: var(--text); line-height: 1.2; margin-top: 2px; }
+.tym-dlazdice__cislo small { font-size: var(--text-sm); font-weight: 600; color: var(--muted); margin-left: 4px; }
+.tym-dlazdice__popis { font-size: var(--text-xs); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.tym-hlavicka {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+.tym-hlavicka__nadpis { font-weight: 900; font-size: var(--text-base); color: var(--text); }
+.tym-hlavicka__popis { font-size: var(--text-xs); color: var(--muted); margin-top: 2px; max-width: 560px; line-height: 1.45; }
+.tym-pozvat { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.tym-mista { font-size: var(--text-xs); color: var(--muted); text-align: right; }
+.tym-mista--plno { color: var(--danger, #dc2626); }
+.tym-mista__ukazatel { width: 180px; height: 5px; border-radius: var(--radius-pill); background: var(--border); overflow: hidden; }
+.tym-mista__ukazatel > div { height: 100%; border-radius: var(--radius-pill); background: var(--accent); }
+
+/* Tabulka členů: na širokém okně řádky s čísly ve sloupcích, na úzkém karty. */
+.tym-tabulka { border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; container-type: inline-size; }
+.tym-radek {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) 56px 76px 96px 96px 176px;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+.tym-radek:last-child { border-bottom: none; }
+.tym-radek--hlavicka {
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
+  background: var(--panel-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.tym-radek--bez-statistik { grid-template-columns: minmax(220px, 1fr) 176px; }
+.tym-cislo { text-align: right; font-weight: 700; font-size: var(--text-base); color: var(--text); font-variant-numeric: tabular-nums; }
+.tym-cislo__popisek { display: none; }
+.tym-cislo__pruh { height: 4px; border-radius: var(--radius-pill); background: var(--border); margin: 4px 0 0 auto; width: 100%; max-width: 72px; overflow: hidden; }
+.tym-cislo__pruh > div { height: 100%; background: var(--accent); border-radius: var(--radius-pill); }
+.tym-naposledy { font-size: var(--text-sm); color: var(--muted); white-space: nowrap; }
+
+.tym-clen { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.tym-avatar { position: relative; flex-shrink: 0; width: 38px; height: 38px; }
+.tym-avatar img, .tym-avatar__pismeno { width: 38px; height: 38px; border-radius: 11px; object-fit: cover; }
+.tym-avatar__pismeno {
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-weight: 800;
+  font-size: var(--text-base);
+  background: linear-gradient(135deg, var(--accent), var(--accent-hover));
+}
+.tym-avatar__online {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #22c55e;
+  border: 2px solid var(--panel);
+}
+.tym-clen__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tym-clen__radek { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; min-width: 0; }
+.tym-clen__jmeno { font-weight: 750; font-size: var(--text-base); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.tym-clen__email { font-size: var(--text-xs); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tym-role {
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: var(--radius-pill);
+  padding: 1px 8px;
+  white-space: nowrap;
+  background: var(--panel-2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+.tym-role--owner { background: #f4ebff; color: #6941c6; border-color: transparent; }
+.tym-role--admin { background: var(--info-soft, #eef4ff); color: var(--info-text, #3538cd); border-color: transparent; }
+.tym-role--vy { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+
+.tym-cipy { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
+.tym-cip {
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.4;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  padding: 1px 6px;
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+select.tym-cip { appearance: auto; }
+.tym-cip:hover { border-color: var(--accent); }
+.tym-cip--domov { border-color: var(--accent); color: var(--accent); }
+
+.tym-akce { display: flex; gap: var(--space-2); justify-content: flex-end; align-items: center; }
+.tym-akce__pocet { color: var(--muted); font-weight: 600; margin-left: 4px; }
+.tym-akce__poznamka { font-size: var(--text-xs); color: var(--muted); white-space: nowrap; }
+
+.tym-menu {
+  position: fixed;
+  z-index: 10000;
+  min-width: 200px;
+  padding: 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+}
+.tym-menu button {
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  border: 0;
+  background: none;
+  color: var(--text);
+  padding: 7px 10px;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+}
+.tym-menu button:hover, .tym-menu button:focus-visible { background: var(--panel-2); outline: none; }
+.tym-menu button.tym-menu__nebezpecne { color: var(--danger, #dc2626); }
+.tym-menu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
+
+.tym-poznamka { font-size: var(--text-xs); color: var(--muted); margin-top: var(--space-3); line-height: 1.45; }
+
+@container (max-width: 820px) {
+  .tym-radek--hlavicka { display: none; }
+  .tym-radek, .tym-radek--bez-statistik {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-2) var(--space-3);
+  }
+  .tym-radek > .tym-clen, .tym-radek > .tym-akce { grid-column: 1 / -1; }
+  .tym-akce { justify-content: flex-start; }
+  .tym-cislo, .tym-naposledy { text-align: left; }
+  .tym-cislo__popisek { display: block; font-size: 11px; font-weight: 600; color: var(--muted); }
+  .tym-cislo__pruh { margin-left: 0; }
+}
+
+@media (max-width: 640px) {
+  .tym-pozvat { align-items: flex-start; }
+  .tym-mista { text-align: left; }
+}
+
+@container (max-width: 440px) {
+  .tym-radek, .tym-radek--bez-statistik { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

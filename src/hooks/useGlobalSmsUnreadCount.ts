@@ -4,6 +4,7 @@ import { getTypedSupabaseClient } from "../lib/typedSupabase";
 import { normalizePhone } from "../lib/phone";
 import { smsDoNotNotifyRef } from "./useSmsNotifications";
 import { naSmsPrecteno } from "../lib/smsPrecteni";
+import { nactiNeprecteneCelkem, type KlientPrehledu } from "../lib/smsPrehled";
 
 export type InboundSmsNavigatePayload = {
   phone: string;
@@ -45,23 +46,15 @@ export function useGlobalSmsUnreadCount(
     }
     let cancelled = false;
 
+    // Jeden dotaz (RPC sms_neprectene_celkem). Dřív se posílala id všech
+    // konverzací v adrese – u stovek konverzací přerostla limit a odznak ukázal 0.
     const load = async () => {
-      const { data: convs } = await client
-        .from("sms_conversations")
-        .select("id")
-        .eq("service_id", activeServiceId);
-      if (cancelled || !convs?.length) {
+      try {
+        const n = await nactiNeprecteneCelkem(client as unknown as KlientPrehledu, activeServiceId);
+        if (!cancelled) setCount(n);
+      } catch {
         if (!cancelled) setCount(0);
-        return;
       }
-      const convIds = convs.map((c) => c.id);
-      const { count: n, error } = await client
-        .from("sms_messages")
-        .select("id", { count: "exact", head: true })
-        .in("conversation_id", convIds)
-        .eq("direction", "inbound")
-        .is("read_at", null);
-      if (!cancelled) setCount(error ? 0 : n ?? 0);
     };
 
     load();

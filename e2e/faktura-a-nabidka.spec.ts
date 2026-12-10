@@ -66,8 +66,8 @@ test("zaplacení se ptá na způsob platby a faktura je v denní uzávěrce", as
   await expect(page.getByRole("button", { name: "Uzávěrka" })).toBeVisible({ timeout: 30_000 });
 
   // Poslední vystavená faktura (z předchozího testu) – otevřít detail a označit zaplacenou hotově.
-  // Filtr má v názvu i počet („Vystavené 22“).
-  await page.getByRole("button", { name: /^Vystavené/ }).click();
+  // Filtr má v názvu i počet („K úhradě 22“).
+  await page.getByRole("button", { name: /^K úhradě/ }).first().click();
   // Jen na stránce Faktury – karty zakázek za ní nesou štítek „Vyfakturováno v FV…“.
   const prvni = page.locator('[data-tour="page-invoices"]').getByText(/^FV\d{4}-\d{4}$/).first();
   await expect(prvni).toBeVisible({ timeout: 20_000 });
@@ -87,6 +87,18 @@ test("zaplacení se ptá na způsob platby a faktura je v denní uzávěrce", as
   await expect(uzaverka).toBeVisible();
   await expect(uzaverka).toContainText(cislo);
   await expect(uzaverka.locator("tfoot")).toContainText("Hotově");
+
+  /* Omylem zaznamenaná úhrada jde vrátit: doklad je znovu k úhradě
+     a v historii zůstane, kdo ji vrátil. */
+  await uzaverka.getByRole("button", { name: "Zavřít" }).click();
+  // Zaplacená faktura už ve filtru „K úhradě“ není – přepnout na všechny.
+  await page.locator('[data-tour="page-invoices"]').getByRole("button", { name: /^Vše/ }).first().click();
+  await page.locator('[data-tour="page-invoices"]').getByText(cislo, { exact: true }).first().click();
+  await page.getByRole("button", { name: /Další akce|Více akcí|Více/ }).first().click();
+  await page.getByText("Vrátit úhradu", { exact: true }).first().click();
+  await page.getByRole("button", { name: "Vrátit úhradu" }).last().click();
+  await expect(page.getByText(`Úhrada ${cislo} vrácena`).first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/Úhrada vrácena \(zapsaná na/).first()).toBeVisible({ timeout: 20_000 });
 });
 
 
@@ -95,7 +107,7 @@ test("faktura je po přenačtení pořád v databázi", async ({ page }) => {
   await prihlasSe(page);
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "invoices" } })));
   await expect(page.getByRole("button", { name: "Uzávěrka" })).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("button", { name: /^Vystavené/ }).click();
+  await page.getByRole("button", { name: /^K úhradě/ }).first().click();
   // Jen na stránce Faktury – karty zakázek za ní nesou štítek „Vyfakturováno v FV…“.
   const prvni = page.locator('[data-tour="page-invoices"]').getByText(/^FV\d{4}-\d{4}$/).first();
   await expect(prvni).toBeVisible({ timeout: 20_000 });
@@ -112,7 +124,7 @@ test("faktura je po přenačtení pořád v databázi", async ({ page }) => {
       return uzaverka.isVisible().catch(() => false);
     }, { timeout: 45_000, message: "Stránka Faktury se neotevřela." })
     .toBe(true);
-  await expect(page.getByText(cislo, { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('[data-tour="page-invoices"]').getByText(cislo, { exact: true }).first()).toBeVisible({ timeout: 20_000 });
 });
 
 test("faktura, která se neuloží, zůstane rozepsaná v editoru", async ({ page }) => {
@@ -168,7 +180,7 @@ test("e-mail s fakturou: text skládá server, jiná adresa se musí potvrdit", 
   await prihlasSe(page);
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "invoices" } })));
   await expect(page.getByRole("button", { name: "Uzávěrka" })).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("button", { name: /^Vystavené/ }).click();
+  await page.getByRole("button", { name: /^K úhradě/ }).first().click();
   await page.locator('[data-tour="page-invoices"]').getByText(/^FV\d{4}-\d{4}$/).first().click();
 
   // Bez PDF se aplikace zeptá, jestli poslat bez přílohy – tady ano.
@@ -179,7 +191,7 @@ test("e-mail s fakturou: text skládá server, jiná adresa se musí potvrdit", 
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, email_sent: true, priloha: true }) });
   });
 
-  await page.getByRole("button", { name: "Odeslat e-mailem" }).first().click();
+  await page.getByRole("button", { name: /^(Odeslat e-mailem|Odeslat znovu)$/ }).first().click();
   const okno = page.getByRole("dialog", { name: "Odeslat fakturu e-mailem" });
   await expect(okno).toBeVisible({ timeout: 20_000 });
   // Předmět ani text se nedají přepsat – je jen náhled šablony.

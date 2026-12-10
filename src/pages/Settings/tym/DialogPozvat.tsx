@@ -7,6 +7,7 @@
  * často nevěděl, a pozvaný čekal na e-mail, který nepřišel.
  */
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Button, Input, Label, Segmented } from "../../../components/ui";
 import { zkopirovat } from "../../../lib/schranka";
 import { vytvorPozvanku, type VysledekPozvani } from "../../../lib/pozvanky";
@@ -83,16 +84,18 @@ export function DialogPozvat({
     setChyba(null);
   };
 
-  return (
+  /* Portál do body: <main> má transform, takže by se position: fixed
+     počítalo od obsahu stránky a ne od okna – dialog by byl useknutý. */
+  return createPortal(
     <div
-      style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10000, padding: 16 }}
+      style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10000, padding: 16, overflowY: "auto" }}
       onClick={() => { if (!zamek.current) onClose(); }}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="dialog-pozvat-nadpis"
-        style={{ background: "var(--panel)", borderRadius: 16, padding: 24, maxWidth: 440, width: "100%", border: "1px solid var(--border)", boxShadow: "0 25px 60px rgba(0,0,0,0.22)" }}
+        style={{ background: "var(--panel)", borderRadius: 16, padding: 24, maxWidth: 440, width: "100%", maxHeight: "calc(100dvh - 32px)", overflowY: "auto", border: "1px solid var(--border)", boxShadow: "0 25px 60px rgba(0,0,0,0.22)" }}
         onClick={(e) => e.stopPropagation()}
       >
         {!vysledek ? (
@@ -177,6 +180,7 @@ export function DialogPozvat({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

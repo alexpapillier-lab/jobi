@@ -3,32 +3,48 @@ import {
   KANAL_SERVIS,
   frontaJakoZpravy,
   hledej,
+  hraniceNeprectenych,
   jePlatnyKlic,
   kanalZpravy,
   naFrontuChatu,
   nactiKanaly,
-  nactiNeprectene,
+  nactiPrehled,
   nactiPripnutou,
   nactiZpravy,
   nahledZpravy,
+  neprecteneZPrehledu,
   obnovReakce,
   odesliFrontuChatu,
   oznacPrecteno,
   posliZpravu,
+  prehledPoZprave,
   prepniReakci,
   pripni,
   reaguj,
   smaz,
   sledujChat,
   souhrnNeprectenych,
+  upravZpravu,
+  zminujeMe,
   type Kanal,
+  type PrehledKanalu,
   type NeodeslanaZprava,
   type PrilohaChatu,
   type Zminka,
   type ZpravaChatu,
 } from "../lib/chat";
 import { JMENO_PODPORA, bezRootOwnera, skrytyRootOwner } from "../lib/rootOwner";
-import { maUpozornit, oknoMaFokus, upozorniNaZpravu, zacinkej } from "../lib/chatUpozorneni";
+import {
+  maUpozornit,
+  nactiRezim,
+  nactiZtlumene,
+  oknoMaFokus,
+  ulozRezim,
+  ulozZtlumene,
+  upozorniNaZpravu,
+  zacinkej,
+  type RezimUpozorneni,
+} from "../lib/chatUpozorneni";
 import { useClenoveServisu } from "./useClenoveServisu";
 
 /**
@@ -91,7 +107,12 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
   const clen = useCallback((id: string | null | undefined) => (id ? clenPodleId.get(id) ?? null : null), [clenPodleId]);
 
   const [kanaly, setKanaly] = useState<Kanal[]>([]);
-  const [neprectene, setNeprectene] = useState<Record<string, number>>({});
+  const [prehled, setPrehled] = useState<Record<string, PrehledKanalu>>({});
+  const neprectene = useMemo(() => neprecteneZPrehledu(prehled), [prehled]);
+  const [rezim, setRezimState] = useState<RezimUpozorneni>(() => nactiRezim());
+  const [ztlumene, setZtlumene] = useState<string[]>(() => nactiZtlumene());
+  /** Kolik nepřečtených měl kanál v okamžiku otevření – pro čáru „Nové zprávy“. */
+  const [hranice, setHranice] = useState<{ kanal: string; pocet: number; id: string | null } | null>(null);
   const [aktivniKanal, setAktivniKanalState] = useState<string>(() => (serviceId ? nactiUlozenyKanal(serviceId) : KANAL_SERVIS));
   const [serverZpravy, setServerZpravy] = useState<ZpravaChatu[]>([]);
   const [fronta, setFronta] = useState<NeodeslanaZprava[]>([]);
@@ -107,6 +128,12 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
   const kanalyRef = useRef(kanaly);
   const jmenoRef = useRef(jmeno);
   const serverZpravyRef = useRef(serverZpravy);
+  const neprecteneRef = useRef(neprectene);
+  const rezimRef = useRef(rezim);
+  const ztlumeneRef = useRef(ztlumene);
+  neprecteneRef.current = neprectene;
+  rezimRef.current = rezim;
+  ztlumeneRef.current = ztlumene;
   aktivniKanalRef.current = aktivniKanal;
   otevrenoRef.current = otevreno;
   kanalyRef.current = kanaly;
@@ -117,10 +144,10 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
   const oznacAktivniPrecteno = useCallback(() => {
     if (!serviceId) return;
     const kanal = aktivniKanalRef.current;
-    setNeprectene((prev) => {
-      if (!prev[kanal]) return prev;
-      const { [kanal]: _pryc, ...zbytek } = prev;
-      return zbytek;
+    setPrehled((prev) => {
+      const p = prev[kanal];
+      if (!p || (p.neprectene === 0 && p.zminky === 0)) return prev;
+      return { ...prev, [kanal]: { ...p, neprectene: 0, zminky: 0 } };
     });
     void oznacPrecteno(serviceId, kanal);
   }, [serviceId]);
@@ -128,7 +155,7 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
   const nactiSouhrn = useCallback(async () => {
     if (!serviceId) return;
     try {
-      setNeprectene(await nactiNeprectene(serviceId));
+      setPrehled(await nactiPrehled(serviceId));
     } catch {
       /* bublina zůstane s posledním známým stavem */
     }
@@ -138,7 +165,7 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
   useEffect(() => {
     if (!aktivni || !serviceId) {
       setKanaly([]);
-      setNeprectene({});
+      setPrehled({});
       return;
     }
     let zivy = true;
@@ -247,6 +274,43 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
     return () => window.removeEventListener("online", znovu);
   }, [aktivni, otevreno, naOdeslano]);
 
+  /*
+   * Dotažení po výpadku: klient Supabase se po ztrátě spojení (uspání,
+   * přechod Wi-Fi → data) k odběru přihlásí sám, ale zprávy, které mezitím
+   * přišly, už nepošle. Přehled se načte znovu a aktivní kanál se doplní
+   * o nejnovější stránku. Když mezera přesáhne stránku, vlákno se nahradí
+   * nejnovějšími zprávami (starší jdou dočíst tlačítkem).
+   */
+  const dotahni = useCallback(async () => {
+    if (!serviceId) return;
+    void nactiSouhrn();
+    if (!otevrenoRef.current) return;
+    const kanal = aktivniKanalRef.current;
+    try {
+      const { zpravy: nove, maStarsi: dalsi } = await nactiZpravy(serviceId, kanal);
+      if (kanal !== aktivniKanalRef.current) return;
+      setServerZpravy((prev) => {
+        const ids = new Set(prev.map((z) => z.id));
+        const navazuje = prev.length === 0 || nove.length === 0 || nove.some((z) => ids.has(z.id)) || !dalsi;
+        if (!navazuje) return nove;
+        let out = prev;
+        for (const z of nove) out = slouc(out, z);
+        return out.slice().sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
+      });
+      if (dalsi) setMaStarsi(true);
+      if (otevrenoRef.current && oknoMaFokus()) oznacAktivniPrecteno();
+    } catch {
+      /* zkusí se při dalším připojení */
+    }
+  }, [serviceId, nactiSouhrn, oznacAktivniPrecteno]);
+
+  useEffect(() => {
+    if (!aktivni) return;
+    const naOnline = () => void dotahni();
+    window.addEventListener("online", naOnline);
+    return () => window.removeEventListener("online", naOnline);
+  }, [aktivni, dotahni]);
+
   // Realtime.
   const souhrnCasovac = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
@@ -259,6 +323,8 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
         const vAktivnim = kanal === aktivniKanalRef.current;
 
         if (udalost === "UPDATE") {
+          // Úprava nebo smazání poslední zprávy kanálu – přepsat náhled v přehledu.
+          setPrehled((prev) => (prev[kanal]?.posledni?.id === zprava.id ? prehledPoZprave(prev, kanal, zprava, { userId, prectena: true }) : prev));
           if (vAktivnim) {
             setServerZpravy((prev) => (prev.some((z) => z.id === zprava.id) ? slouc(prev, zprava) : prev));
             setPripnuta((prev) => {
@@ -269,17 +335,29 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
           return;
         }
 
+        const ctu = vAktivnim && otevrenoRef.current && oknoMaFokus();
+        setPrehled((prev) => prehledPoZprave(prev, kanal, zprava, { userId, prectena: ctu }));
         if (vAktivnim) {
           setServerZpravy((prev) => slouc(prev, zprava));
-          if (otevrenoRef.current && oknoMaFokus() && jeCizi) oznacAktivniPrecteno();
+          if (ctu && jeCizi) oznacAktivniPrecteno();
         }
-        if (jeCizi && !(vAktivnim && otevrenoRef.current && oknoMaFokus())) {
-          setNeprectene((prev) => ({ ...prev, [kanal]: (prev[kanal] ?? 0) + 1 }));
+        if (jeCizi && !ctu) {
           // Lokální počítadlo je odhad; server ví, co jsem četl jinde.
           if (souhrnCasovac.current) clearTimeout(souhrnCasovac.current);
           souhrnCasovac.current = setTimeout(() => void nactiSouhrn(), 2500);
         }
-        if (maUpozornit({ jeCizi, kanal, aktivniKanal: aktivniKanalRef.current, panelOtevren: otevrenoRef.current, oknoMaFokus: oknoMaFokus() })) {
+        if (
+          maUpozornit({
+            jeCizi,
+            kanal,
+            aktivniKanal: aktivniKanalRef.current,
+            panelOtevren: otevrenoRef.current,
+            oknoMaFokus: oknoMaFokus(),
+            rezim: rezimRef.current,
+            ztlumeno: ztlumeneRef.current.includes(kanal),
+            zminujeMe: zminujeMe(zprava, userId),
+          })
+        ) {
           zacinkej();
           const odesilatel = jmenoRef.current(zprava.senderId) ?? "Kolega";
           const nazevKanalu = kanalyRef.current.find((k) => k.kanal === kanal)?.nazev;
@@ -305,13 +383,16 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
           kopie[i] = { ...z, reakce: nove };
           return kopie;
         });
+      },
+      (stav) => {
+        if (stav === "znovu") void dotahni();
       }
     );
     return () => {
       odhlas();
       if (souhrnCasovac.current) clearTimeout(souhrnCasovac.current);
     };
-  }, [aktivni, serviceId, userId, oznacAktivniPrecteno, nactiSouhrn]);
+  }, [aktivni, serviceId, userId, oznacAktivniPrecteno, nactiSouhrn, dotahni]);
 
   // Návrat do okna s otevřeným panelem = přečteno.
   useEffect(() => {
@@ -326,6 +407,22 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
       document.removeEventListener("visibilitychange", naFokus);
     };
   }, [aktivni, otevreno, neprectene, oznacAktivniPrecteno]);
+
+  /* Čára „Nové zprávy“: počet nepřečtených v okamžiku otevření kanálu.
+     Musí se zapamatovat dřív, než ho další efekt vynuluje. */
+  useEffect(() => {
+    if (!aktivni || !otevreno) return;
+    setHranice({ kanal: aktivniKanal, pocet: neprecteneRef.current[aktivniKanal] ?? 0, id: null });
+  }, [aktivni, otevreno, aktivniKanal]);
+
+  // Id zprávy, nad kterou čára je – jednou po načtení zpráv kanálu, ať se
+  // s dalšími příchozími zprávami neposouvá.
+  useEffect(() => {
+    if (!userId || nacitam || !hranice || hranice.id || hranice.pocet <= 0 || serverZpravy.length === 0) return;
+    if (kanalZpravy(serverZpravy[serverZpravy.length - 1], userId) !== hranice.kanal) return;
+    const id = hraniceNeprectenych(serverZpravy, hranice.pocet, userId);
+    if (id) setHranice({ ...hranice, id });
+  }, [userId, nacitam, hranice, serverZpravy]);
 
   // Otevření panelu / přepnutí kanálu s nepřečtenými = přečteno.
   useEffect(() => {
@@ -375,6 +472,24 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
     [userId]
   );
 
+  const upravit = useCallback(async (id: string, text: string, mentions: Zminka[]) => {
+    const z = await upravZpravu(id, text, mentions);
+    setServerZpravy((prev) => slouc(prev, z));
+  }, []);
+
+  const setRezim = useCallback((r: RezimUpozorneni) => {
+    setRezimState(r);
+    ulozRezim(r);
+  }, []);
+
+  const prepniZtlumeni = useCallback((kanal: string) => {
+    setZtlumene((prev) => {
+      const nove = prev.includes(kanal) ? prev.filter((k) => k !== kanal) : [...prev, kanal];
+      ulozZtlumene(nove);
+      return nove;
+    });
+  }, []);
+
   const hledat = useCallback((dotaz: string) => (serviceId ? hledej(serviceId, dotaz) : Promise.resolve([])), [serviceId]);
 
   /* Zprávy k vykreslení: serverové + čekající ve frontě (které server ještě nevrátil). */
@@ -390,7 +505,14 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
   return {
     kanaly,
     neprectene,
+    prehled,
     celkemNeprectenych,
+    hraniceId: hranice && hranice.kanal === aktivniKanal ? hranice.id : null,
+    upravit,
+    rezim,
+    setRezim,
+    ztlumene,
+    prepniZtlumeni,
     aktivniKanal,
     setAktivniKanal,
     zpravy,

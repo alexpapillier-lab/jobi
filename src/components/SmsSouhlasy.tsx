@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { showToast } from "./Toast";
 import { useNazevServisuProSms } from "../lib/smsNahled";
+import { UDALOST_SMS_SOUHLAS } from "../lib/smsPredOdeslanim";
 import { normalizeE164 } from "../../supabase/functions/_shared/sms";
 import {
   DRUHY_SOUHLASU,
@@ -86,6 +87,8 @@ export function SmsSouhlasy({
     setZaznam(null);
     setDoklad("");
     showToast(udelen ? "Souhlas zaznamenán" : "Odvolání zaznamenáno", "success");
+    // Chat nad tímhle panelem si podle toho přepočítá upozornění u pole zprávy.
+    window.dispatchEvent(new CustomEvent(UDALOST_SMS_SOUHLAS, { detail: { telefon: e164 } }));
     void nacti();
   };
 

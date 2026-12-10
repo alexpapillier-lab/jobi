@@ -401,14 +401,142 @@ export async function prevezmiZasilku(id: string, ticketIds: string[]): Promise<
   if (error) throw new Error(error.message);
 }
 
-/** Realtime: cokoli na zásilkách nebo položkách servisu. Vrací odhlášení. */
-export function subscribeZasilky(serviceId: string, onChange: () => void): () => void {
+/**
+ * Přidá víc zakázek do konceptu jedním dotazem (místo N vložení a N
+ * obnovení přes realtime). Při kolizi (zakázka mezitím odjela jinou
+ * zásilkou) se nevloží nic a vrátí se srozumitelná chyba.
+ */
+export async function pridejDoZasilkyVice(shipmentId: string, ticketIds: string[]): Promise<void> {
+  if (!supabase) throw new Error("Supabase není k dispozici");
+  const ids = [...new Set(ticketIds)];
+  if (ids.length === 0) return;
+  const { error } = await (supabase.from("ticket_shipment_items") as any).insert(ids.map((ticket_id) => ({ shipment_id: shipmentId, ticket_id })));
+  if (error) {
+    if (error.code === "23505") throw new Error("Některá zakázka už v zásilce je, nebo právě cestuje jinou. Obnovte stránku a zkuste to znovu.");
+    throw new Error(error.message);
+  }
+}
+
+/** Zakázka, jak ji potřebuje stránka Zásilky (položky, nabídka, protokol). */
+export type ZakazkaZasilky = {
+  id: string;
+  code: string;
+  title: string;
+  customerName: string;
+  serial: string;
+  status: string | null;
+  branchId: string | null;
+  locationBranchId: string | null;
+  transitShipmentId: string | null;
+};
+
+const SLOUPCE_ZAKAZKY = "id, code, title, customer_name, device_serial, status, branch_id, location_branch_id, transit_shipment_id";
+
+export function mapZakazkaZasilky(r: Record<string, unknown>): ZakazkaZasilky {
+  return {
+    id: str(r.id),
+    code: str(r.code),
+    title: str(r.title),
+    customerName: str(r.customer_name),
+    serial: str(r.device_serial),
+    status: typeof r.status === "string" ? r.status : null,
+    branchId: typeof r.branch_id === "string" ? r.branch_id : null,
+    locationBranchId: typeof r.location_branch_id === "string" ? r.location_branch_id : null,
+    transitShipmentId: typeof r.transit_shipment_id === "string" ? r.transit_shipment_id : null,
+  };
+}
+
+/**
+ * Zakázky podle id (položky načtených zásilek), po dávkách, ať URL
+ * nepřeteče. Dřív se brala „3000 nejnovějších zakázek servisu“ a položky
+ * starších zásilek se tvářily jako „mimo váš přístup“.
+ */
+export async function nactiZakazkyPodleId(serviceId: string, ids: readonly string[]): Promise<ZakazkaZasilky[]> {
+  if (!supabase || ids.length === 0) return [];
+  const unikatni = [...new Set(ids)];
+  const davky: string[][] = [];
+  for (let i = 0; i < unikatni.length; i += 150) davky.push(unikatni.slice(i, i + 150));
+  const vysledky = await Promise.all(davky.map(async (d) => {
+    const { data, error } = await (supabase!.from("tickets") as any).select(SLOUPCE_ZAKAZKY).eq("service_id", serviceId).in("id", d);
+    if (error) throw new Error(error.message);
+    return ((data ?? []) as Record<string, unknown>[]).map(mapZakazkaZasilky);
+  }));
+  return vysledky.flat();
+}
+
+/**
+ * Zakázky, které jdou do konceptu z dané pobočky: fyzicky tam jsou
+ * (umístění = pobočka, nebo bez umístění a pobočka přijetí = ona)
+ * a právě necestují. Nejnovější napřed.
+ */
+export async function nactiZakazkyNaPobocce(serviceId: string, branchId: string, limit = 400): Promise<ZakazkaZasilky[]> {
+  if (!supabase) return [];
+  const { data, error } = await (supabase.from("tickets") as any)
+    .select(SLOUPCE_ZAKAZKY)
+    .eq("service_id", serviceId)
+    .is("deleted_at", null)
+    .is("transit_shipment_id", null)
+    .or(`location_branch_id.eq.${branchId},and(location_branch_id.is.null,branch_id.eq.${branchId})`)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as Record<string, unknown>[]).map(mapZakazkaZasilky);
+}
+
+/** Zakázka podle čísla (napsaného nebo naskenovaného), bez ohledu na velikost písmen. */
+export async function nactiZakazkuPodleKodu(serviceId: string, kod: string): Promise<ZakazkaZasilky | null> {
+  if (!supabase) return null;
+  const k = kod.trim().replace(/\s+/g, "");
+  if (!k) return null;
+  const { data, error } = await (supabase.from("tickets") as any)
+    .select(SLOUPCE_ZAKAZKY)
+    .eq("service_id", serviceId)
+    .is("deleted_at", null)
+    .ilike("code", k.replace(/[%_\\]/g, "\\$&"))
+    .limit(1);
+  if (error) throw new Error(error.message);
+  const r = ((data ?? []) as Record<string, unknown>[])[0];
+  return r ? mapZakazkaZasilky(r) : null;
+}
+
+/** Zakázky z pobočky `domu`, které leží na pobočce `kde` a můžou jet zpátky domů. */
+export async function nactiVracejiciSe(serviceId: string, kde: string, domu: string): Promise<ZakazkaZasilky[]> {
+  if (!supabase) return [];
+  const { data, error } = await (supabase.from("tickets") as any)
+    .select(SLOUPCE_ZAKAZKY)
+    .eq("service_id", serviceId)
+    .is("deleted_at", null)
+    .is("transit_shipment_id", null)
+    .eq("location_branch_id", kde)
+    .eq("branch_id", domu)
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as Record<string, unknown>[]).map(mapZakazkaZasilky);
+}
+
+/** Kolik zásilek jede na pobočku (bez pobočky všechny na cestě) – jen počet, bez položek. */
+export async function pocetPrichozichZasilek(serviceId: string, branchId: string | null): Promise<number> {
+  if (!supabase) return 0;
+  let q = (supabase.from("ticket_shipments") as any).select("id", { count: "exact", head: true }).eq("service_id", serviceId).eq("status", "sent");
+  if (branchId) q = q.eq("to_branch_id", branchId);
+  const { count, error } = await q;
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
+/**
+ * Realtime: cokoli na zásilkách nebo položkách servisu. Vrací odhlášení.
+ * `jenHlavicky`: jen tabulka zásilek (stačí na počet zásilek na cestě –
+ * kompletní převzetí mění stav zásilky).
+ */
+export function subscribeZasilky(serviceId: string, onChange: () => void, v: { jenHlavicky?: boolean } = {}): () => void {
   if (!supabase) return () => {};
-  const channel = supabase
-    .channel(`ticket_shipments:${serviceId}`)
-    .on("postgres_changes", { event: "*", schema: "public", table: "ticket_shipments", filter: `service_id=eq.${serviceId}` }, () => onChange())
-    .on("postgres_changes", { event: "*", schema: "public", table: "ticket_shipment_items" }, () => onChange())
-    .subscribe();
+  let channel = supabase
+    .channel(`ticket_shipments:${serviceId}:${v.jenHlavicky ? "h" : "v"}:${Math.random().toString(36).slice(2, 8)}`)
+    .on("postgres_changes", { event: "*", schema: "public", table: "ticket_shipments", filter: `service_id=eq.${serviceId}` }, () => onChange());
+  if (!v.jenHlavicky) channel = channel.on("postgres_changes", { event: "*", schema: "public", table: "ticket_shipment_items" }, () => onChange());
+  channel.subscribe();
   return () => { void supabase!.removeChannel(channel); };
 }
 

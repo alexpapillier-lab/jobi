@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type CSSProperties, type KeyboardEvent } from "react";
-import { nahrajPrilohu, najdiRozepsanouZminku, napovezZminky, vlozZminku, zminkyVTextu, type NapovedaZminky, type PrilohaChatu, type RozepsanaZminka, type Zminka } from "../../lib/chat";
+import { nahrajPrilohu, najdiRozepsanouZminku, napovezZminky, nahledZpravy, vlozZminku, zminkyVTextu, type NapovedaZminky, type PrilohaChatu, type RozepsanaZminka, type Zminka, type ZpravaChatu } from "../../lib/chat";
 import type { ClenServisu } from "../../hooks/useClenoveServisu";
 import { showToast } from "../Toast";
 import { XIcon } from "../icons";
@@ -25,9 +25,15 @@ export type ChatPsaniProps = {
   onOdeslat: (v: { text: string; mentions: Zminka[]; attachments: PrilohaChatu[] }) => void;
   /** Panel se právě otevřel – dát fokus do pole. */
   fokus: boolean;
+  /** Upravovaná vlastní zpráva – pole převezme její text, Enter uloží. */
+  uprava?: ZpravaChatu | null;
+  onUlozitUpravu?: (z: ZpravaChatu, v: { text: string; mentions: Zminka[] }) => void;
+  onZrusitUpravu?: () => void;
+  /** Šipka nahoru v prázdném poli: upravit poslední vlastní zprávu. */
+  onUpravitPosledni?: () => void;
 };
 
-export function ChatPsani({ serviceId, clenove, predvyplneni, onPredvyplneniPouzito, onOdeslat, fokus }: ChatPsaniProps) {
+export function ChatPsani({ serviceId, clenove, predvyplneni, onPredvyplneniPouzito, onOdeslat, fokus, uprava, onUlozitUpravu, onZrusitUpravu, onUpravitPosledni }: ChatPsaniProps) {
   const [text, setText] = useState("");
   const [mentions, setMentions] = useState<Zminka[]>([]);
   const [prilohy, setPrilohy] = useState<PrilohaChatu[]>([]);
@@ -57,6 +63,35 @@ export function ChatPsani({ serviceId, clenove, predvyplneni, onPredvyplneniPouz
   useEffect(() => {
     if (fokus) pole.current?.focus();
   }, [fokus]);
+
+  /* Začátek úpravy: rozepsaný text se odloží a po zrušení/uložení vrátí. */
+  const odlozeno = useRef<{ text: string; mentions: Zminka[] } | null>(null);
+  const textRef = useRef(text);
+  const mentionsRef = useRef(mentions);
+  textRef.current = text;
+  mentionsRef.current = mentions;
+  const upravaId = uprava?.id ?? null;
+  useEffect(() => {
+    if (!uprava) return;
+    if (!odlozeno.current) odlozeno.current = { text: textRef.current, mentions: mentionsRef.current };
+    setText(uprava.text);
+    setMentions(uprava.mentions);
+    kurzorPoVlozeni.current = -1;
+    // Jen při změně upravované zprávy, ne při každém novém objektu z realtime.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [upravaId]);
+
+  const ukonciUpravu = useCallback(() => {
+    const o = odlozeno.current;
+    odlozeno.current = null;
+    setText(o?.text ?? "");
+    setMentions(o?.mentions ?? []);
+  }, []);
+
+  const zrusUpravu = useCallback(() => {
+    ukonciUpravu();
+    onZrusitUpravu?.();
+  }, [ukonciUpravu, onZrusitUpravu]);
 
   useEffect(() => {
     const k = kurzorPoVlozeni.current;
@@ -121,6 +156,14 @@ export function ChatPsani({ serviceId, clenove, predvyplneni, onPredvyplneniPouz
 
   const odesli = useCallback(() => {
     const t = text.trim();
+    if (uprava) {
+      if (!t && uprava.attachments.length === 0) return;
+      if (t !== uprava.text) onUlozitUpravu?.(uprava, { text: t, mentions: zminkyVTextu(t, mentions) });
+      else onZrusitUpravu?.();
+      ukonciUpravu();
+      zavriNapovedu();
+      return;
+    }
     if ((!t && prilohy.length === 0) || nahravam > 0) return;
     onOdeslat({ text: t, mentions: zminkyVTextu(t, mentions), attachments: prilohy });
     setText("");
@@ -128,7 +171,7 @@ export function ChatPsani({ serviceId, clenove, predvyplneni, onPredvyplneniPouz
     setPrilohy([]);
     zavriNapovedu();
     potlacenoOd.current = null;
-  }, [text, prilohy, nahravam, mentions, onOdeslat, zavriNapovedu]);
+  }, [text, prilohy, nahravam, mentions, onOdeslat, zavriNapovedu, uprava, onUlozitUpravu, onZrusitUpravu, ukonciUpravu]);
 
   const naKlavesu = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     const otevreno = rozepsana !== null && polozky.length > 0;
@@ -153,6 +196,16 @@ export function ChatPsani({ serviceId, clenove, predvyplneni, onPredvyplneniPouz
       e.preventDefault();
       potlacenoOd.current = rozepsana.od;
       zavriNapovedu();
+      return;
+    }
+    if (e.key === "Escape" && uprava) {
+      e.preventDefault();
+      zrusUpravu();
+      return;
+    }
+    if (e.key === "ArrowUp" && !uprava && !text && prilohy.length === 0 && onUpravitPosledni) {
+      e.preventDefault();
+      onUpravitPosledni();
       return;
     }
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -259,7 +312,18 @@ export function ChatPsani({ serviceId, clenove, predvyplneni, onPredvyplneniPouz
         </div>
       )}
 
-      {(prilohy.length > 0 || nahravam > 0) && (
+      {uprava && (
+        <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--text-xs)", color: "var(--muted)" }}>
+          <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            <b style={{ color: "var(--accent)" }}>Upravujete zprávu</b> · {nahledZpravy(uprava, 60)} · Esc zruší
+          </span>
+          <button type="button" aria-label="Zrušit úpravu" onClick={zrusUpravu} style={{ border: "none", background: "none", color: "var(--muted)", cursor: "pointer", padding: 2, display: "inline-flex" }}>
+            <XIcon size={12} />
+          </button>
+        </div>
+      )}
+
+      {!uprava && (prilohy.length > 0 || nahravam > 0) && (
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           {prilohy.map((p) => (
             <span key={p.path} style={{ display: "inline-flex", alignItems: "center", gap: 6, border: "1px solid var(--border)", borderRadius: 999, padding: "3px 6px 3px 10px", fontSize: "var(--text-xs)", color: "var(--text)", background: "var(--panel-2, var(--panel))", maxWidth: "100%" }}>
@@ -286,7 +350,7 @@ export function ChatPsani({ serviceId, clenove, predvyplneni, onPredvyplneniPouz
             if (s.length > 0) void nahraj(s);
           }}
         />
-        <button
+        {!uprava && <button
           type="button"
           aria-label="Přiložit soubor"
           title="Přiložit obrázek nebo PDF (max 15 MB)"
@@ -294,7 +358,7 @@ export function ChatPsani({ serviceId, clenove, predvyplneni, onPredvyplneniPouz
           style={{ border: "1px solid var(--border)", background: "var(--panel)", color: "var(--muted)", borderRadius: 10, width: 36, height: 36, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flex: "0 0 auto", fontSize: 18 }}
         >
           📎
-        </button>
+        </button>}
         <textarea
           ref={pole}
           value={text}
@@ -331,8 +395,8 @@ export function ChatPsani({ serviceId, clenove, predvyplneni, onPredvyplneniPouz
         />
         <button
           type="button"
-          aria-label="Odeslat zprávu"
-          title="Odeslat (Enter)"
+          aria-label={uprava ? "Uložit úpravu" : "Odeslat zprávu"}
+          title={uprava ? "Uložit (Enter)" : "Odeslat (Enter)"}
           onClick={odesli}
           disabled={(!text.trim() && prilohy.length === 0) || nahravam > 0}
           style={{

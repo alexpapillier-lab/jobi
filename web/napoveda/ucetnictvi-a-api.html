@@ -24,13 +24,13 @@
   <link rel="preload" href="/fonts/ibm-plex-sans-var-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/kalibr.css?v=202612101000">
   <link rel="stylesheet" href="/kalibr-pages-b.css?v=202612062200">
-  <link rel="stylesheet" href="/kalibr-v3.css?v=202612072000">
+  <link rel="stylesheet" href="/kalibr-v3.css?v=202612101500">
   <style>
     .napoveda-video { margin: 24px 0; }
     .napoveda-video video { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid rgba(127, 127, 127, 0.25); background: #111; }
     .napoveda-video figcaption { margin-top: 8px; font-size: 14px; opacity: 0.75; }
   </style>
-  <script src="/app.js?v=202612070900" defer></script>
+  <script src="/app.js?v=202612101500" defer></script>
 </head>
 <body>
 <a class="skip" href="#obsah">Přeskočit na obsah</a>
@@ -47,8 +47,8 @@
     <nav class="nav-links" aria-label="Hlavní navigace">
       <a href="/funkce">Funkce</a>
       <a href="/upravy-na-miru">Úpravy na míru</a>
-      <a href="/#cenik">Ceník</a>
-      <a href="/#prechod">Přechod na jobi</a>
+      <a href="/cenik">Ceník</a>
+      <a href="/prechod-na-jobi">Přechod na jobi</a>
       <a href="/o-nas">O&nbsp;nás</a>
     </nav>
     <div class="nav-act">
@@ -60,8 +60,8 @@
           <nav aria-label="Hlavní navigace">
             <a href="/funkce">Funkce</a>
             <a href="/upravy-na-miru">Úpravy na míru</a>
-            <a href="/#cenik">Ceník</a>
-            <a href="/#prechod">Přechod na jobi</a>
+            <a href="/cenik">Ceník</a>
+            <a href="/prechod-na-jobi">Přechod na jobi</a>
             <a href="/o-nas">O&nbsp;nás</a>
             <a href="/servis/">Přihlásit se</a>
           </nav>
@@ -94,7 +94,7 @@
         <ol>
           <li><a href="#idoklad-a-fakturoid"><span class="n">01</span><span>iDoklad a Fakturoid</span></a></li>
           <li><a href="#cenik-a-sklad-na-vasem-webu"><span class="n">02</span><span>Ceník a sklad na vašem webu</span></a></li>
-          <li><a href="#upozorneni-na-zmenu-ceniku"><span class="n">03</span><span>Upozornění na změnu ceníku</span></a></li>
+          <li><a href="#upozorneni-na-vas-web"><span class="n">03</span><span>Upozornění na váš web</span></a></li>
           <li><a href="#zapis-pres-token"><span class="n">04</span><span>Zápis přes token</span></a></li>
           <li><a href="#faktury-pres-api"><span class="n">05</span><span>Faktury přes API</span></a></li>
           <li><a href="#objednavky-z-webu-zpet-do-jobi"><span class="n">06</span><span>Objednávky z webu zpět do jobi</span></a></li>
@@ -108,31 +108,32 @@
 <p>V&nbsp;<b>Nastavení → Ceny → Fakturace a&nbsp;DPH</b> v&nbsp;části <b>Propojení s&nbsp;fakturační aplikací</b> vložíte přístupové údaje z&nbsp;účetní aplikace a&nbsp;kliknete na <b>Uložit a&nbsp;ověřit</b>. Jobi hned vyzkouší, že spojení funguje. Kde údaje najdete a&nbsp;ve kterém jejich tarifu je napojení dostupné, popisuje nápověda iDokladu a&nbsp;Fakturoidu. Propojení nastavuje majitel nebo administrátor.</p>
 <p>Potom v&nbsp;detailu faktury jedním kliknutím pošlete fakturu i&nbsp;s odběratelem a&nbsp;položkami. Jobi si pamatuje, které faktury už odešly, takže se doklad nezaloží dvakrát. Propojit můžete i&nbsp;obě služby, tlačítko se pak v&nbsp;detailu faktury ukáže u&nbsp;každé. Zálohové faktury a&nbsp;dobropisy se neodesílají. Více o&nbsp;fakturách v&nbsp;článku <a href="/napoveda/faktury">Faktury a&nbsp;účetnictví</a>.</p>
 <h2 id="cenik-a-sklad-na-vasem-webu">Ceník a&nbsp;sklad na vašem webu</h2>
-<p>Jobi umí vystavit váš <b>ceník oprav</b> a&nbsp;<b>dostupnost dílů</b> pro vlastní web nebo e-shop, takže ceny udržujete jen na jednom místě. Čtení je veřejné a&nbsp;bez přihlášení. Adresy a&nbsp;ukázky pro webaře najdete v&nbsp;<b>Nastavení → Doplňkové služby → Jobi Web a&nbsp;API</b>.</p>
+<p>Jobi umí vystavit váš <b>ceník oprav</b> a&nbsp;<b>dostupnost dílů</b> pro vlastní web nebo e-shop, takže ceny udržujete jen na jednom místě. Čtení je veřejné a&nbsp;bez přihlášení. Kód pro vložení na web najdete v&nbsp;<b>Nastavení → Doplňkové služby → Jobi Web a&nbsp;API</b> na záložce <b>Na váš web</b>, adresy a&nbsp;ukázky pro webaře na záložce <b>Napojení programů</b>.</p>
 <p>Co se zveřejní, máte pod kontrolou:</p>
 <ul>
 <li>náklady na opravu (vaše marže) se ven nikdy nedostanou,</li>
 <li>u&nbsp;každé značky, kategorie, modelu i&nbsp;opravy jde určit, jestli se posílá ven; skrytá značka skryje i&nbsp;všechno pod sebou,</li>
 <li>u&nbsp;skladu vyberete, jestli web uvidí jen <b>Skladem / není skladem</b> (doporučeno), <b>přesná čísla</b>, nebo nic.</li>
 </ul>
-<p>Ve stejné sekci vidíte, kolik dotazů za poslední týden přišlo.</p>
-<h2 id="upozorneni-na-zmenu-ceniku">Upozornění na změnu ceníku</h2>
-<p>Statický web se sám nedozví, že jste zdražili. Do pole <b>Upozornění na změnu</b> zadáte adresu, kterou jobi zavolá po každé úpravě ceníku nebo skladu. Typicky je to odkaz, který spustí přegenerování vašeho webu. Tlačítkem <b>Poslat zkušební</b> si to vyzkoušíte.</p>
+<p>Na záložce Napojení programů vidíte, kolik dotazů za poslední týden přišlo.</p>
+<h2 id="upozorneni-na-vas-web">Upozornění na váš web</h2>
+<p>Statický web se sám nedozví, že jste zdražili ani že se změnil stav zakázky. V&nbsp;<b>Nastavení → Doplňkové služby → Jobi Web a&nbsp;API</b> na záložce <b>Upozornění</b> zadáte jednu adresu vašeho webu a&nbsp;zaškrtnete, o&nbsp;čem se má dozvědět: změna ceníku nebo skladu, objednávky a&nbsp;zakázky, faktury. Pro změnu ceníku to bývá odkaz, který spustí přegenerování webu. API a&nbsp;webhooky jsou v&nbsp;ceně tarifu Enterprise, k&nbsp;tarifu Business se dokupují jako doplněk.</p>
+<p>Jobi na adresu pošle zprávu podepsanou tajným klíčem, nedoručenou zkusí znovu a&nbsp;v seznamu <b>Poslední doručení</b> vidíte, co odešlo. Tlačítkem <b>Poslat zkušební upozornění</b> si adresu vyzkoušíte.</p>
 <h2 id="zapis-pres-token">Zápis přes token</h2>
 <p>Udržuje sklad nebo ceník jiný systém, třeba pokladna nebo e-shop? S&nbsp;<b>tokenem</b> může zakládat, upravovat a&nbsp;mazat produkty i&nbsp;opravy a&nbsp;zakládat a&nbsp;přejmenovávat značky, kategorie a&nbsp;modely. Mazání značek, kategorií a&nbsp;modelů zůstává v&nbsp;aplikaci, aby se omylem neodnesl celý katalog. API a&nbsp;webhooky jsou v&nbsp;ceně tarifu Enterprise, k&nbsp;tarifu Business se dokupují jako doplněk.</p>
-<p>Token vydává majitel nebo administrátor. Ukáže se jen jednou, hned po vytvoření, takže si ho rovnou uložte. Každý token jde kdykoli odvolat.</p>
+<p>Token vydává majitel nebo administrátor v&nbsp;Nastavení → Doplňkové služby → Jobi Web a&nbsp;API na záložce <b>Napojení programů</b>. Ukáže se jen jednou, hned po vytvoření, takže si ho rovnou uložte. Každý token jde kdykoli odvolat.</p>
 <h2 id="faktury-pres-api">Faktury přes API</h2>
 <p>Prodáváte přes e-shop nebo vlastní web a&nbsp;fakturujete v&nbsp;jobi? Váš systém může fakturu v&nbsp;jobi <b>vystavit sám</b>, přečíst faktury pro účetnictví, stáhnout PDF a&nbsp;označit fakturu jako zaplacenou nebo ji stornovat. Potřebujete API a&nbsp;modul Fakturace. API a&nbsp;webhooky jsou v&nbsp;ceně tarifu Enterprise, k&nbsp;tarifu Business se dokupují jako doplněk.</p>
 <p>Faktura z&nbsp;API dostane číslo z&nbsp;vaší řady, údaje firmy, bankovní účet, QR platbu i&nbsp;stejnou šablonu jako faktura vystavená v&nbsp;aplikaci. V&nbsp;přehledu faktur ji najdete mezi ostatními a&nbsp;v detailu je u&nbsp;ní <b>Vznikla: přes API</b> s&nbsp;číslem objednávky z&nbsp;e-shopu. Zákazníkovi jobi nic samo neposílá – fakturu mu pošle váš e-shop, nebo ji odešlete tlačítkem Odeslat e-mailem.</p>
-<p>V&nbsp;<b>Nastavení → Doplňkové služby → Jobi Web a&nbsp;API</b> v&nbsp;části <b>Faktury přes API</b>:</p>
+<p>V&nbsp;<b>Nastavení → Doplňkové služby → Jobi Web a&nbsp;API</b> na záložce <b>Napojení programů</b> v&nbsp;části <b>Faktury přes API</b>:</p>
 <ul>
 <li>vydáte token se zaškrtnutým <b>Vystavovat faktury a&nbsp;měnit jejich stav</b> (pro účetní program stačí <b>Číst faktury a&nbsp;stahovat PDF</b>),</li>
 <li>zvolíte, co se s&nbsp;fakturou stane, když program neřekne jinak: <b>Uložit jako koncept</b> (doporučeno – zkontrolujete ji a&nbsp;vystavíte v&nbsp;jobi), nebo <b>Rovnou vystavit</b>,</li>
 <li>zkopírujete ukázku pro programátora a&nbsp;odkaz na dokumentaci.</li>
 </ul>
-<p>Jedna objednávka z&nbsp;e-shopu nikdy nedostane dvě faktury, ani když se požadavek kvůli výpadku sítě pošle znovu. Zaplacenou fakturu nejde přes API stornovat; vystavte k&nbsp;ní dobropis. Když chcete, aby se váš web dozvěděl o&nbsp;vystavení, zaplacení nebo stornu faktury, zaškrtněte tyto události u&nbsp;<b>webhooku</b> ve stejné sekci.</p>
+<p>Jedna objednávka z&nbsp;e-shopu nikdy nedostane dvě faktury, ani když se požadavek kvůli výpadku sítě pošle znovu. Zaplacenou fakturu nejde přes API stornovat; vystavte k&nbsp;ní dobropis. Když chcete, aby se váš web dozvěděl o&nbsp;vystavení, zaplacení nebo stornu faktury, zaškrtněte tyto události na záložce <b>Upozornění</b>.</p>
 <h2 id="objednavky-z-webu-zpet-do-jobi">Objednávky z&nbsp;webu zpět do jobi</h2>
-<p>Formulář „Pošlete nám zařízení“ na vašem webu zakládá objednávky, které uvidíte v&nbsp;Zakázkách nahoře v&nbsp;<b>Příchozích objednávkách</b>. Když chcete, aby se váš web dozvěděl, co se se zakázkou děje, nastavíte ve stejné sekci <b>webhook</b>. Postup je v&nbsp;článku <a href="/napoveda/import-a-api">Online rezervace, Jobi Web, import dat a&nbsp;API</a>.</p>
+<p>Formulář „Pošlete nám zařízení“ na vašem webu zakládá objednávky, které uvidíte v&nbsp;Zakázkách nahoře v&nbsp;<b>Příchozích objednávkách</b>. Když chcete, aby se váš web dozvěděl, co se se zakázkou děje, nastavíte v&nbsp;Nastavení → Doplňkové služby → Jobi Web a&nbsp;API na záložce <b>Upozornění</b>. Postup je v&nbsp;článku <a href="/napoveda/import-a-api">Online rezervace, Jobi Web, import dat a&nbsp;API</a>.</p>
 <h2 id="pruvodce-v-aplikaci">Ukázat přímo v aplikaci</h2>
 <p>Průvodce vás provede obrazovkou krok za krokem. Odkaz ho spustí ve webové verzi jobi po přihlášení; v&nbsp;desktopové aplikaci ho najdete pod <b>?</b> v&nbsp;levém menu.</p>
 <ul>
@@ -141,7 +142,11 @@
 <li><a href="/servis/?pruvodce=objednavky-z-webu">Objednávky z webu</a></li>
 </ul>
 
-<p class="mono">Ověřeno v&nbsp;aplikaci 9.&nbsp;12.&nbsp;2026</p>
+<h2 id="na-webu">Na webu jobi</h2>
+<ul>
+<li><a href="/integrace">Integrace</a></li>
+</ul>
+<p class="mono">Ověřeno v&nbsp;aplikaci 10.&nbsp;12.&nbsp;2026</p>
       </div>
       <aside class="note" aria-labelledby="nenasli-h">
         <h2 id="nenasli-h">Když tu odpověď nenajdete</h2>
@@ -174,12 +179,21 @@
         <a href="/funkce/sklad">Sklad</a>
         <a href="/funkce/pobocky">Tým a&nbsp;pobočky</a>
       </nav>
+      <nav class="col" aria-labelledby="pat-obory">
+        <h2 id="pat-obory">Pro obory</h2>
+        <a href="/servis-mobilu">Servis mobilů</a>
+        <a href="/servis-pocitacu">Servis počítačů</a>
+        <a href="/opravna-elektroniky">Opravna elektroniky</a>
+        <a href="/servis-kol">Servis kol</a>
+        <a href="/servis-hodinek">Servis hodinek</a>
+      </nav>
       <nav class="col col-wide" aria-labelledby="pat-dalsi">
         <h2 id="pat-dalsi">Další informace</h2>
         <a href="/upravy-na-miru">Úpravy na míru</a>
         <a href="/integrace">Integrace</a>
-        <a href="/#cenik">Ceník</a>
-        <a href="/#prechod">Přechod na jobi</a>
+        <a href="/cenik">Ceník</a>
+        <a href="/prechod-na-jobi">Přechod na jobi</a>
+        <a href="/jobi-vs-excel">Jobi, nebo Excel a&nbsp;papír</a>
         <a href="/bezpecnost">Bezpečnost dat</a>
         <a href="/novinky">Novinky</a>
       </nav>

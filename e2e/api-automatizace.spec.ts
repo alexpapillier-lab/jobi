@@ -71,6 +71,11 @@ async function otevriApi(page: Page): Promise<boolean> {
   }
   await sekce.click();
   await hledani.fill("");
+  // Klíče, faktury a zápis jsou na záložce Napojení programů (bez API záložka není).
+  const napojeni = page.locator(`[data-tour="api-zalozka-napojeni"]`);
+  const vypnuto = page.getByText("Jobi Web ani API nejsou pro tenhle servis zapnuté");
+  await expect(napojeni.or(vypnuto).first()).toBeVisible({ timeout: 20_000 }).catch(() => {});
+  if (await napojeni.isVisible()) await napojeni.click();
   return true;
 }
 
@@ -98,10 +103,9 @@ async function apiJeZapnute(page: Page): Promise<boolean> {
 async function uklidStareTokeny(page: Page): Promise<void> {
   for (let i = 0; i < 12; i++) {
     const radek = page
-      .locator("div")
+      .locator("[data-token-radek]")
       .filter({ hasText: new RegExp(`^${PREDPONA}`) })
-      .filter({ has: page.getByRole("button", { name: "Odvolat" }) })
-      .last();
+      .filter({ has: page.getByRole("button", { name: "Odvolat" }) });
     if (!(await radek.isVisible().catch(() => false))) return;
     await radek.getByRole("button", { name: "Odvolat" }).click();
     await expect(page.getByText("Token odvolán")).toBeVisible({ timeout: 15_000 });
@@ -129,7 +133,7 @@ test("token se ukáže jedinkrát a v seznamu už nikde není", async ({ page })
   // by jen mátl.
   const vytvorit = page.getByRole("button", { name: /Vytvořit token/ });
   await expect(vytvorit).toBeDisabled();
-  await page.getByRole("checkbox").first().check();
+  await page.getByRole("checkbox", { name: /Měnit ceny a časy oprav/ }).check();
   await vytvorit.click();
 
   const ramecek = page.getByText("Token vytvořen. Uložte si ho teď.");
@@ -138,7 +142,7 @@ test("token se ukáže jedinkrát a v seznamu už nikde není", async ({ page })
   expect(token).toMatch(/^jobi_[0-9a-f]{64}$/);
 
   // Řádek v seznamu smí nést název a rozsahy, ne token.
-  const radek = page.locator("div").filter({ hasText: nazevTokenu }).last();
+  const radek = page.locator("[data-token-radek]").filter({ hasText: nazevTokenu });
   await expect(radek).toContainText("catalog:write");
   await expect(radek).not.toContainText(token);
 
@@ -259,16 +263,15 @@ test("odvolaný token přestane zapisovat okamžitě", async ({ page, request })
   expect(await otevriApi(page), "sekce Jobi Web a API").toBe(true);
 
   const radek = page
-    .locator("div")
+    .locator("[data-token-radek]")
     .filter({ hasText: nazevTokenu })
-    .filter({ has: page.getByRole("button", { name: "Odvolat" }) })
-    .last();
+    .filter({ has: page.getByRole("button", { name: "Odvolat" }) });
   await expect(radek).toBeVisible({ timeout: 20_000 });
   await radek.getByRole("button", { name: "Odvolat" }).click();
   await expect(page.getByText("Token odvolán")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText(nazevTokenu).first()).toBeVisible();
   // Odvolaný token ze seznamu nemizí – ať je dohledatelné, co se kdy dělo.
-  await expect(page.locator("div").filter({ hasText: nazevTokenu }).last()).toContainText("odvolán");
+  await expect(page.locator("[data-token-radek]").filter({ hasText: nazevTokenu })).toContainText("odvolán");
 
   const po = await request.post(api(`write`), {
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },

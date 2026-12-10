@@ -21,7 +21,7 @@ Jobi má tři tarify: Starter, Business a Enterprise. Všechny obsahují celý s
 - **Pobočky:** {{dostupnost:pobocky}}
 - **SMS:** {{dostupnost:sms}}
 
-Aktuální ceny a srovnání tarifů najdete v [ceníku](/#cenik).
+Aktuální ceny a srovnání tarifů najdete v [ceníku](/cenik).
 
 ## Doplňky
 
