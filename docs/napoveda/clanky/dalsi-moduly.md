@@ -5,8 +5,8 @@ nazev: Reklamace, pokladna, zásilky a týmový chat
 shrnuti: Reklamace, pokladna s denní uzávěrkou, zásilky mezi pobočkami s DPD a týmový chat.
 obrazovky: [orders, pokladna, zasilky, settings:service_pokladna, settings:orders_zasilky]
 pruvodci: [nova-reklamace, zasilky, nastaveni-chat]
-klicova_slova: [reklamace, záruka, pokladna, hotovost, uzávěrka, zásilka, dpd, chat]
-overeno: 2026-12-07
+klicova_slova: [reklamace, záruka, pokladna, hotovost, uzávěrka, zásilka, dpd, chat, zmínka, upozornění]
+overeno: 2026-12-10
 ---
 
 **Reklamace** se zakládají tlačítkem **Nová reklamace** na stránce Zakázky a mají vlastní filtr v seznamu. Najdete je i v oprávněních týmu; člen s vybranými pobočkami vidí jen reklamace těchto poboček.
@@ -18,4 +18,8 @@ overeno: 2026-12-07
 **Zásilky** mezi pobočkami se v levém menu objeví po zapnutí modulu **Přesuny mezi pobočkami** v Nastavení → Firma ({{od_tarifu:branches}}, aspoň dvě pobočky). Když vám zapneme přepravu DPD s vaší smlouvou u DPD, objednáte ji v detailu zásilky: vyberete štítek nebo kurýra, počet balíků a pracovní den svozu, a pak uvidíte stav, čísla balíků a můžete vytisknout štítek nebo přepravu zrušit.
 
 
-**Týmový chat** slouží k domluvě uvnitř servisu. Zmínka zakázky nebo zákazníka po kliknutí otevře jeho detail.
+**Týmový chat** slouží k domluvě uvnitř servisu. Otevírá se bublinou vpravo dole. V seznamu konverzací je kanál celého servisu, kanály poboček a soukromé zprávy s kolegy; u každé konverzace vidíte poslední zprávu a počet nepřečtených (modré číslo se zavináčem znamená, že vás někdo zmínil). Na počítači jde panel tlačítkem ⤢ rozšířit, aby byl seznam konverzací vedle zpráv; na telefonu se nejdřív ukáže seznam a klepnutím otevřete konverzaci.
+
+Ve zprávě napište **#** a číslo zakázky nebo jméno zákazníka, případně **@** a jméno kolegy. Zmínka zakázky nebo zákazníka po kliknutí otevře jeho detail. Zprávy, které vás zmiňují, jsou zvýrazněné a nad nepřečtenými zprávami je čára **Nové zprávy**. Vlastní zprávu upravíte tužkou u zprávy nebo šipkou nahoru v prázdném poli. Přílohy (fotky, PDF) uvidí jen ti, kdo vidí samotnou zprávu.
+
+Na co vás chat upozorní, si každý nastaví ikonou zvonku v panelu: **všechny zprávy**, **zmínky a soukromé zprávy**, nebo **nic** (jen číslo na bublině). Tamtéž vypnete zvuk nebo ztlumíte právě otevřený kanál. Nastavení platí pro dané zařízení.

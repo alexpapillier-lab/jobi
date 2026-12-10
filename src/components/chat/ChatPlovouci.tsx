@@ -5,20 +5,23 @@ import { useIsNarrow } from "../../hooks/useIsNarrow";
 import {
   KANAL_SERVIS,
   UDALOST_OTEVRIT_CHAT,
+  jeNovyDen,
   jePlatnyKlic,
   kanalZpravy,
   nahledZpravy,
+  popisekDne,
+  posledniVlastniUpravitelna,
   zahodNeodeslanou,
-  type Kanal,
+  zminujeMe,
   type OtevritChatDetail,
   type Zminka,
   type ZpravaChatu,
 } from "../../lib/chat";
-import { jeZvukZapnuty, nastavZvuk, pozadejOPovoleni } from "../../lib/chatUpozorneni";
+import { jeZvukZapnuty, nastavZvuk, pozadejOPovoleni, type RezimUpozorneni } from "../../lib/chatUpozorneni";
 import { supabase } from "../../lib/supabaseClient";
 import { showToast } from "../Toast";
-import { MenuItem } from "../ui";
 import { ChevronDownIcon, MailIcon, PinIcon, SearchIcon, XIcon } from "../icons";
+import { ChatKonverzace } from "./ChatKonverzace";
 import { Avatar, ChatZprava, TextSeZminkami } from "./ChatZprava";
 import { ChatPsani, type Predvyplneni } from "./ChatPsani";
 
@@ -49,6 +52,34 @@ export type ChatPlovouciProps = {
 };
 
 const KLIC_OTEVRENO = "jobi_chat_otevreno";
+const KLIC_SIROKY = "jobi_chat_siroky";
+/** Od jaké šířky okna se široký panel (konverzace vlevo, vlákno vpravo) zapne sám. */
+const SIROKY_OD_PX = 1100;
+
+function nactiSiroky(): boolean {
+  try {
+    const v = localStorage.getItem(KLIC_SIROKY);
+    if (v === "1") return true;
+    if (v === "0") return false;
+  } catch {
+    /* soukromý režim */
+  }
+  return typeof window !== "undefined" && window.innerWidth >= SIROKY_OD_PX;
+}
+
+function ulozSiroky(v: boolean): void {
+  try {
+    localStorage.setItem(KLIC_SIROKY, v ? "1" : "0");
+  } catch {
+    /* soukromý režim */
+  }
+}
+
+const REZIMY: Array<{ hodnota: RezimUpozorneni; nazev: string; popis: string }> = [
+  { hodnota: "vse", nazev: "Všechny zprávy", popis: "Každá nová zpráva v kanálech, které vidíte." },
+  { hodnota: "zminky", nazev: "Zmínky a soukromé zprávy", popis: "Když vás někdo zmíní (@) nebo napíše jen vám." },
+  { hodnota: "nic", nazev: "Nic", popis: "Jen číslo na bublině chatu." },
+];
 
 function nactiOtevreno(): boolean {
   try {
@@ -117,9 +148,18 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
   const chat = useChat({ serviceId, userId, zapnuto, otevreno });
   // Stabilní funkce z hooku – objekt `chat` je při každém vykreslení nový,
   // do závislostí efektů patří jen to, co se opravdu mění.
-  const { setAktivniKanal, hledat, clen, nactiStarsi: nactiStarsiZHooku } = chat;
+  const { setAktivniKanal, hledat, clen, nactiStarsi: nactiStarsiZHooku, upravit } = chat;
   const uzky = useIsNarrow();
-  const [vyberKanalu, setVyberKanalu] = useState(false);
+  const [sirokyNastaveni, setSirokyState] = useState<boolean>(() => nactiSiroky());
+  const siroky = sirokyNastaveni && !uzky;
+  const setSiroky = useCallback((v: boolean) => {
+    setSirokyState(v);
+    ulozSiroky(v);
+  }, []);
+  /** Úzký panel a telefon: místo vlákna seznam konverzací. */
+  const [seznamKonverzaci, setSeznamKonverzaci] = useState<boolean>(() => typeof window !== "undefined" && window.matchMedia?.("(max-width: 900px)").matches === true);
+  const [volbyUpozorneni, setVolbyUpozorneni] = useState(false);
+  const [upravovana, setUpravovana] = useState<ZpravaChatu | null>(null);
   const [hledam, setHledam] = useState(false);
   const [dotaz, setDotaz] = useState("");
   const [vysledky, setVysledky] = useState<{ dotaz: string; zpravy: ZpravaChatu[] } | null>(null);
@@ -128,7 +168,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
   const [fokusPsani, setFokusPsani] = useState(false);
   const seznam = useRef<HTMLDivElement | null>(null);
   const jsemDole = useRef(true);
-  const vyberRef = useRef<HTMLDivElement | null>(null);
+  const volbyRef = useRef<HTMLDivElement | null>(null);
 
   const jeSpravce = useMemo(() => {
     const r = clen(userId)?.role;
@@ -144,6 +184,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
       const d = (e as CustomEvent<OtevritChatDetail>).detail ?? {};
       if (d.kanal && jePlatnyKlic(d.kanal)) setAktivniKanal(d.kanal);
       if (d.text || d.zminka) setPredvyplneni({ text: d.text, zminka: d.zminka });
+      setSeznamKonverzaci(false);
       setHledam(false);
       setOtevreno(true);
       setFokusPsani(true);
@@ -193,15 +234,25 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
     }
   }, [otevreno, chat.aktivniKanal]);
 
-  // Zavření výběru kanálu klikem mimo.
+  // Zavření voleb upozornění klikem mimo.
   useEffect(() => {
-    if (!vyberKanalu) return;
+    if (!volbyUpozorneni) return;
     const na = (e: MouseEvent) => {
-      if (vyberRef.current && !vyberRef.current.contains(e.target as Node)) setVyberKanalu(false);
+      if (volbyRef.current && !volbyRef.current.contains(e.target as Node)) setVolbyUpozorneni(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setVolbyUpozorneni(false);
     };
     document.addEventListener("mousedown", na);
-    return () => document.removeEventListener("mousedown", na);
-  }, [vyberKanalu]);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", na);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [volbyUpozorneni]);
+
+  // Úprava platí jen v kanálu, kde začala – po přepnutí kanálu se neukazuje.
+  const upravovanaVKanalu = upravovana && kanalZpravy(upravovana, userId) === chat.aktivniKanal ? upravovana : null;
 
   // Hledání s prodlevou. Stav drží jen odpověď serveru; co se ukáže,
   // se odvozuje níž (`zobrazeneVysledky`), takže se tu nic nenuluje.
@@ -244,15 +295,30 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
 
   const predvyplneniPouzito = useCallback(() => setPredvyplneni(null), []);
 
+  const vyberKanal = useCallback(
+    (kanal: string) => {
+      setAktivniKanal(kanal);
+      setSeznamKonverzaci(false);
+      setHledam(false);
+      setFokusPsani(true);
+    },
+    [setAktivniKanal]
+  );
+
+  const ulozitUpravu = useCallback(
+    (z: ZpravaChatu, v: { text: string; mentions: Zminka[] }) => {
+      setUpravovana(null);
+      void upravit(z.id, v.text, v.mentions).catch(() => showToast("Úprava se neuložila", "error"));
+    },
+    [upravit]
+  );
+
   if (!aktivni || !serviceId) return null;
 
   const aktivniKanalInfo = chat.kanaly.find((k) => k.kanal === chat.aktivniKanal);
   const nazevKanalu = aktivniKanalInfo?.nazev ?? (chat.aktivniKanal === KANAL_SERVIS ? "Servis" : "Chat");
-  const skupiny: Array<{ nazev: string; polozky: Kanal[] }> = [
-    { nazev: "", polozky: chat.kanaly.filter((k) => k.typ === "servis") },
-    { nazev: "Pobočky", polozky: chat.kanaly.filter((k) => k.typ === "pobocka") },
-    { nazev: "Lidé", polozky: chat.kanaly.filter((k) => k.typ === "dm") },
-  ];
+  const jmenoProPrehled = (id: string) => (id === userId ? "Ty" : chat.jmeno(id) ?? "Kolega");
+  const ztlumenyAktivni = chat.ztlumene.includes(chat.aktivniKanal);
 
   const jmenoOdesilatele = (id: string) => (id === userId ? profil?.nickname || "Já" : chat.jmeno(id) ?? "Kolega");
   const avatarOdesilatele = (id: string) => (id === userId ? profil?.avatarUrl ?? null : chat.clen(id)?.avatarUrl ?? null);
@@ -302,8 +368,8 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
         position: "fixed",
         right: 24,
         bottom: 86,
-        width: 360,
-        height: 520,
+        width: siroky ? 780 : 360,
+        height: siroky ? 600 : 520,
         maxHeight: "calc(100dvh / var(--ui-scale, 1) - 110px)",
         maxWidth: "calc(100vw - 48px)",
         zIndex: 1090,
@@ -319,7 +385,9 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
         ...panelStyl,
         display: "flex",
         flexDirection: "column",
-        background: "var(--panel)",
+        // Na telefonu (přes celou obrazovku) bývá rozostření vypnuté (--blur: none)
+        // a přes 92% panel prosvítala aplikace – pod panel jde neprůhledné pozadí.
+        background: uzky ? "linear-gradient(var(--panel), var(--panel)), var(--bg)" : "var(--panel)",
         // Panel je z 92 % krytý jako ostatní plochy; bez rozostření pod ním prosvítal seznam zakázek.
         backdropFilter: "var(--blur)",
         WebkitBackdropFilter: "var(--blur)",
@@ -330,71 +398,91 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
       }}
     >
       {/* Hlavička */}
-      <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "8px 8px 8px 10px", borderBottom: "1px solid var(--border)", position: "relative" }} ref={vyberRef}>
-        <button
-          type="button"
-          aria-label={`Kanál: ${nazevKanalu}. Přepnout kanál`}
-          aria-haspopup="listbox"
-          aria-expanded={vyberKanalu}
-          onClick={() => setVyberKanalu((v) => !v)}
-          style={{ display: "flex", alignItems: "center", gap: 8, border: "none", background: "transparent", color: "var(--text)", cursor: "pointer", padding: "4px 6px", borderRadius: 10, minWidth: 0, flex: 1, textAlign: "left" }}
-        >
-          {aktivniKanalInfo?.typ === "dm" ? <Avatar jmeno={nazevKanalu} url={aktivniKanalInfo.avatarUrl} velikost={26} /> : <MailIcon size={18} color="var(--accent)" />}
-          <span style={{ fontWeight: 900, fontSize: 15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nazevKanalu}</span>
-          <ChevronDownIcon size={14} />
-        </button>
+      <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "8px 8px 8px 10px", borderBottom: "1px solid var(--border)", position: "relative" }} ref={volbyRef}>
+        {!siroky && !seznamKonverzaci && uzky && (
+          <button type="button" aria-label="Zpět na konverzace" onClick={() => setSeznamKonverzaci(true)} style={{ ...hlavickoveTlacitko, color: "var(--accent)", fontSize: 22, fontWeight: 800 }}>
+            ‹
+          </button>
+        )}
+        {!siroky && seznamKonverzaci ? (
+          <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 8, padding: "4px 6px" }}>
+            <MailIcon size={18} color="var(--accent)" />
+            <span style={{ fontWeight: 900, fontSize: 15 }}>Chat týmu</span>
+          </div>
+        ) : (
+          <button
+            type="button"
+            aria-label={`Kanál: ${nazevKanalu}. Přepnout kanál`}
+            aria-expanded={seznamKonverzaci}
+            onClick={() => {
+              if (!siroky) setSeznamKonverzaci(true);
+            }}
+            style={{ display: "flex", alignItems: "center", gap: 8, border: "none", background: "transparent", color: "var(--text)", cursor: siroky ? "default" : "pointer", padding: "4px 6px", borderRadius: 10, minWidth: 0, flex: 1, textAlign: "left" }}
+          >
+            {aktivniKanalInfo?.typ === "dm" ? <Avatar jmeno={nazevKanalu} url={aktivniKanalInfo.avatarUrl} velikost={26} /> : <MailIcon size={18} color="var(--accent)" />}
+            <span style={{ fontWeight: 900, fontSize: 15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nazevKanalu}</span>
+            {ztlumenyAktivni && <span title="Kanál je ztlumený" style={{ fontSize: 12, opacity: 0.6 }}>🔕</span>}
+            {!siroky && !uzky && <ChevronDownIcon size={14} />}
+          </button>
+        )}
         <button type="button" aria-label={hledam ? "Zavřít hledání" : "Hledat ve zprávách"} aria-pressed={hledam} onClick={() => { setHledam((h) => !h); setDotaz(""); }} style={{ ...hlavickoveTlacitko, color: hledam ? "var(--accent)" : hlavickoveTlacitko.color }}>
           <SearchIcon size={17} />
         </button>
         <button
           type="button"
-          aria-label={zvuk ? "Vypnout zvuk upozornění" : "Zapnout zvuk upozornění"}
-          aria-pressed={zvuk}
-          title={zvuk ? "Zvuk zapnutý" : "Zvuk vypnutý"}
-          onClick={() => {
-            nastavZvuk(!zvuk);
-            setZvuk(!zvuk);
-          }}
-          style={{ ...hlavickoveTlacitko, fontSize: 16, opacity: zvuk ? 1 : 0.55 }}
+          aria-label="Upozornění"
+          aria-haspopup="dialog"
+          aria-expanded={volbyUpozorneni}
+          title={chat.rezim === "vse" ? "Upozornění: všechny zprávy" : chat.rezim === "zminky" ? "Upozornění: zmínky a soukromé zprávy" : "Upozornění vypnutá"}
+          onClick={() => setVolbyUpozorneni((v) => !v)}
+          style={{ ...hlavickoveTlacitko, fontSize: 16, opacity: chat.rezim === "nic" ? 0.55 : 1, background: volbyUpozorneni ? "var(--accent-soft)" : "transparent" }}
         >
-          {zvuk ? "🔔" : "🔕"}
+          {chat.rezim === "nic" ? "🔕" : "🔔"}
         </button>
+        {!uzky && (
+          <button type="button" aria-label={siroky ? "Zúžit panel" : "Rozšířit panel"} title={siroky ? "Zúžit panel" : "Rozšířit panel – konverzace vedle zpráv"} onClick={() => setSiroky(!siroky)} style={{ ...hlavickoveTlacitko, fontSize: 15 }}>
+            {siroky ? "⤡" : "⤢"}
+          </button>
+        )}
         <button type="button" aria-label="Zavřít chat" onClick={() => setOtevreno(false)} style={hlavickoveTlacitko}>
           <XIcon size={18} />
         </button>
 
-        {vyberKanalu && (
+        {volbyUpozorneni && (
           <div
-            role="listbox"
-            aria-label="Kanály"
-            style={{ position: "absolute", top: "calc(100% + 4px)", left: 8, right: 8, maxHeight: 320, overflowY: "auto", background: "var(--panel)", border: "1px solid var(--border)", borderRadius: 12, boxShadow: "var(--shadow-soft)", padding: 6, zIndex: 3 }}
+            role="dialog"
+            aria-label="Upozornění chatu"
+            style={{ position: "absolute", top: "calc(100% + 4px)", right: 8, width: 290, maxWidth: "calc(100% - 16px)", background: "var(--panel)", border: "1px solid var(--border)", borderRadius: 14, boxShadow: "var(--shadow-soft)", padding: 10, zIndex: 4 }}
           >
-            {skupiny.map((s) =>
-              s.polozky.length === 0 ? null : (
-                <div key={s.nazev || "servis"}>
-                  {s.nazev && <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", fontWeight: 800, textTransform: "uppercase", letterSpacing: 0.4, padding: "8px 10px 2px" }}>{s.nazev}</div>}
-                  {s.polozky.map((k) => (
-                    <MenuItem
-                      key={k.kanal}
-                      role="option"
-                      layout="between"
-                      selected={k.kanal === chat.aktivniKanal}
-                      onClick={() => {
-                        chat.setAktivniKanal(k.kanal);
-                        setVyberKanalu(false);
-                        setHledam(false);
-                      }}
-                    >
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                        {k.typ === "dm" ? <Avatar jmeno={k.nazev} url={k.avatarUrl} velikost={22} /> : <MailIcon size={16} />}
-                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{k.nazev}</span>
-                      </span>
-                      <Odznak pocet={chat.neprectene[k.kanal] ?? 0} maly />
-                    </MenuItem>
-                  ))}
-                </div>
-              )
-            )}
+            <div style={{ fontWeight: 800, fontSize: "var(--text-sm)", padding: "2px 6px 6px" }}>Upozorňovat mě na</div>
+            <div role="radiogroup" aria-label="Upozorňovat mě na">
+              {REZIMY.map((r) => (
+                <label key={r.hodnota} style={{ display: "flex", gap: 9, alignItems: "flex-start", padding: 8, borderRadius: 10, cursor: "pointer", background: chat.rezim === r.hodnota ? "var(--accent-soft)" : "transparent" }}>
+                  <input type="radio" name="chat-rezim" checked={chat.rezim === r.hodnota} onChange={() => chat.setRezim(r.hodnota)} style={{ marginTop: 3 }} />
+                  <span>
+                    <span style={{ display: "block", fontWeight: 700, fontSize: "var(--text-sm)" }}>{r.nazev}</span>
+                    <span style={{ display: "block", color: "var(--muted)", fontSize: "var(--text-xs)" }}>{r.popis}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            <div style={{ height: 1, background: "var(--border)", margin: "8px 0" }} />
+            <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "6px 8px", fontSize: "var(--text-sm)", cursor: "pointer" }}>
+              Zvuk
+              <input
+                type="checkbox"
+                checked={zvuk}
+                onChange={() => {
+                  nastavZvuk(!zvuk);
+                  setZvuk(!zvuk);
+                }}
+              />
+            </label>
+            <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "6px 8px", fontSize: "var(--text-sm)", cursor: "pointer" }}>
+              <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Ztlumit „{nazevKanalu}“</span>
+              <input type="checkbox" checked={ztlumenyAktivni} onChange={() => chat.prepniZtlumeni(chat.aktivniKanal)} />
+            </label>
+            <div style={{ color: "var(--muted)", fontSize: "var(--text-xs)", padding: "4px 8px 2px" }}>Platí na tomto zařízení. Zmínka vás upozorní i ve ztlumeném kanálu.</div>
           </div>
         )}
       </div>
@@ -415,116 +503,171 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
         </div>
       )}
 
-      {/* Připnutá zpráva */}
-      {!hledam && chat.pripnuta && (
-        <div style={{ display: "flex", gap: 8, alignItems: "flex-start", padding: "8px 10px", borderBottom: "1px solid var(--border)", background: "var(--accent-soft)", fontSize: "var(--text-sm)" }}>
-          <PinIcon size={14} color="var(--accent)" />
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", fontWeight: 800 }}>Připnuto · {jmenoOdesilatele(chat.pripnuta.senderId)}</div>
-            <div style={{ overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>
-              <TextSeZminkami text={chat.pripnuta.text || nahledZpravy(chat.pripnuta)} mentions={chat.pripnuta.mentions} moje={false} />
-            </div>
+      <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
+        {(siroky || seznamKonverzaci) && !(hledam && !siroky) && (
+          <div
+            style={{
+              width: siroky ? 250 : "100%",
+              flex: siroky ? "0 0 250px" : 1,
+              borderRight: siroky ? "1px solid var(--border)" : "none",
+              background: siroky ? "var(--panel-2, var(--panel))" : "transparent",
+              overflowY: "auto",
+              minHeight: 0,
+            }}
+          >
+            <ChatKonverzace
+              kanaly={chat.kanaly}
+              prehled={chat.prehled}
+              aktivniKanal={chat.aktivniKanal}
+              userId={userId}
+              jmeno={jmenoProPrehled}
+              ztlumene={chat.ztlumene}
+              zvyraznitAktivni={siroky}
+              onVyber={vyberKanal}
+            />
           </div>
-          {jeSpravce && (
-            <button type="button" aria-label="Odepnout" title="Odepnout" onClick={() => void chat.pripnout(chat.pripnuta!.id, false).catch(() => showToast("Odepnutí se nepovedlo", "error"))} style={{ ...hlavickoveTlacitko, width: 24, height: 24 }}>
-              <XIcon size={14} />
-            </button>
-          )}
-        </div>
-      )}
+        )}
 
-      {/* Seznam zpráv / výsledky hledání */}
-      <div
-        ref={seznam}
-        role="log"
-        aria-live="polite"
-        aria-label={hledam ? "Výsledky hledání" : `Zprávy – ${nazevKanalu}`}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          jsemDole.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-        }}
-        style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "8px 10px 12px", display: "flex", flexDirection: "column" }}
-      >
-        {hledam ? (
-          zobrazeneVysledky === null ? (
-            <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", padding: 12, textAlign: "center" }}>{hledanyDotaz.length >= 2 ? "Hledám…" : "Zadejte aspoň dva znaky."}</div>
-          ) : zobrazeneVysledky.length === 0 ? (
-            <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", padding: 12, textAlign: "center" }}>Nic nenalezeno.</div>
-          ) : (
-            zobrazeneVysledky.map((z) => {
-              const kanal = kanalZpravy(z, userId);
-              const nazev = chat.kanaly.find((k) => k.kanal === kanal)?.nazev ?? "Servis";
-              return (
-                <button
-                  key={z.id}
-                  type="button"
-                  onClick={() => {
-                    chat.setAktivniKanal(kanal);
-                    setHledam(false);
-                  }}
-                  title={`Přejít do kanálu ${nazev}`}
-                  style={{ textAlign: "left", border: "1px solid var(--border)", background: "var(--panel-2, var(--panel))", color: "var(--text)", borderRadius: 12, padding: "8px 10px", marginBottom: 6, cursor: "pointer", font: "inherit" }}
-                >
-                  <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", fontWeight: 800, marginBottom: 2 }}>
-                    {jmenoOdesilatele(z.senderId)} · {nazev}
+        {(siroky || !seznamKonverzaci || hledam) && (
+          <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+            {/* Připnutá zpráva */}
+            {!hledam && chat.pripnuta && (
+              <div data-chat-pripnuto style={{ display: "flex", gap: 8, alignItems: "flex-start", padding: "8px 10px", borderBottom: "1px solid var(--border)", background: "var(--accent-soft)", fontSize: "var(--text-sm)" }}>
+                <PinIcon size={14} color="var(--accent)" />
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", fontWeight: 800 }}>Připnuto · {jmenoOdesilatele(chat.pripnuta.senderId)}</div>
+                  <div style={{ overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>
+                    <TextSeZminkami text={chat.pripnuta.text || nahledZpravy(chat.pripnuta)} mentions={chat.pripnuta.mentions} moje={false} />
                   </div>
-                  <div style={{ fontSize: "var(--text-sm)", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{nahledZpravy(z, 200)}</div>
-                </button>
-              );
-            })
-          )
-        ) : (
-          <>
-            {chat.maStarsi && (
-              <button type="button" onClick={nactiStarsi} disabled={chat.nacitamStarsi} className="ui-btn ui-btn--ghost ui-btn--sm" style={{ alignSelf: "center", marginBottom: 6 }}>
-                {chat.nacitamStarsi ? "Načítám…" : "Načíst starší"}
-              </button>
-            )}
-            {chat.chyba && <div style={{ color: "var(--danger)", fontSize: "var(--text-sm)", textAlign: "center", padding: 8 }}>{chat.chyba}</div>}
-            {chat.nacitam && chat.zpravy.length === 0 && <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", textAlign: "center", padding: 12 }}>Načítám…</div>}
-            {!chat.nacitam && chat.zpravy.length === 0 && !chat.chyba && (
-              <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", textAlign: "center", padding: "24px 12px", margin: "auto 0" }}>
-                Zatím žádné zprávy. Napište první – <b>#</b> zmíní zakázku, <b>@</b> kolegu.
+                </div>
+                {jeSpravce && (
+                  <button type="button" aria-label="Odepnout" title="Odepnout" onClick={() => void chat.pripnout(chat.pripnuta!.id, false).catch(() => showToast("Odepnutí se nepovedlo", "error"))} style={{ ...hlavickoveTlacitko, width: 24, height: 24 }}>
+                    <XIcon size={14} />
+                  </button>
+                )}
               </div>
             )}
-            {chat.zpravy.map((z, i) => {
-              const predchozi = chat.zpravy[i - 1];
-              const pokracovani = !!predchozi && predchozi.senderId === z.senderId && !predchozi.deletedAt && new Date(z.createdAt).getTime() - new Date(predchozi.createdAt).getTime() < 5 * 60_000;
-              return (
-                <ChatZprava
-                  key={z.id}
-                  zprava={z}
-                  moje={z.senderId === userId}
-                  pokracovani={pokracovani}
-                  jmeno={jmenoOdesilatele(z.senderId)}
-                  avatarUrl={avatarOdesilatele(z.senderId)}
-                  userId={userId}
-                  jeSpravce={jeSpravce}
-                  onReagovat={(zp, e) => void chat.reagovat(zp, e).catch((err: Error) => showToast(err.message, "error"))}
-                  onPripnout={(zp) => void chat.pripnout(zp.id, !zp.pinned).catch(() => showToast("Připnutí se nepovedlo", "error"))}
-                  onSmazat={(zp) => void chat.smazat(zp.id).catch(() => showToast("Smazání se nepovedlo", "error"))}
-                  onPrevzit={(m) => void prevzit(m)}
-                  onZahodit={(zp) => zahodNeodeslanou(zp.id)}
-                />
-              );
-            })}
-          </>
+
+            {/* Seznam zpráv / výsledky hledání */}
+            <div
+              ref={seznam}
+              role="log"
+              aria-live="polite"
+              aria-label={hledam ? "Výsledky hledání" : `Zprávy – ${nazevKanalu}`}
+              onScroll={(e) => {
+                const el = e.currentTarget;
+                jsemDole.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+              }}
+              style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "8px 12px 12px", display: "flex", flexDirection: "column" }}
+            >
+              {hledam ? (
+                zobrazeneVysledky === null ? (
+                  <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", padding: 12, textAlign: "center" }}>{hledanyDotaz.length >= 2 ? "Hledám…" : "Zadejte aspoň dva znaky."}</div>
+                ) : zobrazeneVysledky.length === 0 ? (
+                  <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", padding: 12, textAlign: "center" }}>Nic nenalezeno.</div>
+                ) : (
+                  zobrazeneVysledky.map((z) => {
+                    const kanal = kanalZpravy(z, userId);
+                    const nazev = chat.kanaly.find((k) => k.kanal === kanal)?.nazev ?? "Servis";
+                    return (
+                      <button
+                        key={z.id}
+                        type="button"
+                        onClick={() => vyberKanal(kanal)}
+                        title={`Přejít do kanálu ${nazev}`}
+                        style={{ textAlign: "left", border: "1px solid var(--border)", background: "var(--panel-2, var(--panel))", color: "var(--text)", borderRadius: 12, padding: "8px 10px", marginBottom: 6, cursor: "pointer", font: "inherit" }}
+                      >
+                        <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", fontWeight: 800, marginBottom: 2 }}>
+                          {jmenoOdesilatele(z.senderId)} · {nazev} · {popisekDne(z.createdAt)}
+                        </div>
+                        <div style={{ fontSize: "var(--text-sm)", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{nahledZpravy(z, 200)}</div>
+                      </button>
+                    );
+                  })
+                )
+              ) : (
+                <>
+                  {chat.maStarsi && (
+                    <button type="button" onClick={nactiStarsi} disabled={chat.nacitamStarsi} className="ui-btn ui-btn--ghost ui-btn--sm" style={{ alignSelf: "center", marginBottom: 6 }}>
+                      {chat.nacitamStarsi ? "Načítám…" : "Načíst starší"}
+                    </button>
+                  )}
+                  {chat.chyba && <div style={{ color: "var(--danger)", fontSize: "var(--text-sm)", textAlign: "center", padding: 8 }}>{chat.chyba}</div>}
+                  {chat.nacitam && chat.zpravy.length === 0 && <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", textAlign: "center", padding: 12 }}>Načítám…</div>}
+                  {!chat.nacitam && chat.zpravy.length === 0 && !chat.chyba && (
+                    <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", textAlign: "center", padding: "24px 12px", margin: "auto 0" }}>
+                      Zatím žádné zprávy. Napište první – <b>#</b> zmíní zakázku, <b>@</b> kolegu.
+                    </div>
+                  )}
+                  {chat.zpravy.map((z, i) => {
+                    const predchozi = chat.zpravy[i - 1];
+                    const novyDen = jeNovyDen(predchozi, z);
+                    const nove = z.id === chat.hraniceId;
+                    const pokracovani = !novyDen && !nove && !!predchozi && predchozi.senderId === z.senderId && !predchozi.deletedAt && new Date(z.createdAt).getTime() - new Date(predchozi.createdAt).getTime() < 5 * 60_000;
+                    return (
+                      <div key={z.id} style={{ display: "contents" }}>
+                        {novyDen && (
+                          <div role="separator" aria-label={popisekDne(z.createdAt)} style={{ alignSelf: "center", fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--muted)", background: "var(--panel-2, var(--panel))", border: "1px solid var(--border)", padding: "1px 10px", borderRadius: 999, margin: "10px 0 2px" }}>
+                            {popisekDne(z.createdAt)}
+                          </div>
+                        )}
+                        {nove && (
+                          <div role="separator" aria-label="Nové zprávy" style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--danger)", fontSize: "var(--text-xs)", fontWeight: 800, margin: "10px 0 0" }}>
+                            <span style={{ flex: 1, height: 1, background: "var(--danger)", opacity: 0.5 }} />
+                            Nové zprávy
+                            <span style={{ flex: 1, height: 1, background: "var(--danger)", opacity: 0.5 }} />
+                          </div>
+                        )}
+                        <ChatZprava
+                          zprava={z}
+                          moje={z.senderId === userId}
+                          pokracovani={pokracovani}
+                          jmeno={jmenoOdesilatele(z.senderId)}
+                          avatarUrl={avatarOdesilatele(z.senderId)}
+                          userId={userId}
+                          jeSpravce={jeSpravce}
+                          zminujeMe={zminujeMe(z, userId)}
+                          upravuje={upravovanaVKanalu?.id === z.id}
+                          onUpravit={(zp) => {
+                            setUpravovana(zp);
+                            setFokusPsani(true);
+                          }}
+                          onReagovat={(zp, e) => void chat.reagovat(zp, e).catch((err: Error) => showToast(err.message, "error"))}
+                          onPripnout={(zp) => void chat.pripnout(zp.id, !zp.pinned).catch(() => showToast("Připnutí se nepovedlo", "error"))}
+                          onSmazat={(zp) => void chat.smazat(zp.id).catch(() => showToast("Smazání se nepovedlo", "error"))}
+                          onPrevzit={(m) => void prevzit(m)}
+                          onZahodit={(zp) => zahodNeodeslanou(zp.id)}
+                        />
+                      </div>
+                    );
+                  })}
+                </>
+              )}
+            </div>
+
+            {!hledam && (
+              <ChatPsani
+                serviceId={serviceId}
+                clenove={chat.clenove.filter((c) => c.userId !== userId)}
+                predvyplneni={predvyplneni}
+                onPredvyplneniPouzito={predvyplneniPouzito}
+                onOdeslat={(v) => {
+                  chat.odeslat(v);
+                  jsemDole.current = true;
+                }}
+                fokus={fokusPsani}
+                uprava={upravovanaVKanalu}
+                onUlozitUpravu={ulozitUpravu}
+                onZrusitUpravu={() => setUpravovana(null)}
+                onUpravitPosledni={() => {
+                  const z = posledniVlastniUpravitelna(chat.zpravy, userId);
+                  if (z) setUpravovana(z);
+                }}
+              />
+            )}
+          </div>
         )}
       </div>
-
-      {!hledam && (
-        <ChatPsani
-          serviceId={serviceId}
-          clenove={chat.clenove.filter((c) => c.userId !== userId)}
-          predvyplneni={predvyplneni}
-          onPredvyplneniPouzito={predvyplneniPouzito}
-          onOdeslat={(v) => {
-            chat.odeslat(v);
-            jsemDole.current = true;
-          }}
-          fokus={fokusPsani}
-        />
-      )}
     </div>
   );
 
