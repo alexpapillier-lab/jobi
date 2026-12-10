@@ -25,13 +25,17 @@ async function otevriChat(page: Page): Promise<void> {
   await expect(panel(page)).toBeVisible({ timeout: 15_000 });
 }
 
+/**
+ * Přepne kanál. Na širokém panelu (okno od 1100 px) je seznam konverzací
+ * vidět pořád, na úzkém se otevře tlačítkem v hlavičce a po výběru zmizí.
+ */
 async function prepniKanal(page: Page, nazev: string | RegExp): Promise<void> {
   const p = panel(page);
-  await p.getByRole("button", { name: /Přepnout kanál/ }).click();
   const kanaly = p.getByRole("listbox", { name: "Kanály" });
+  if (!(await kanaly.isVisible().catch(() => false))) await p.getByRole("button", { name: /Přepnout kanál/ }).click();
   await expect(kanaly).toBeVisible();
   await kanaly.getByRole("option", { name: nazev }).first().click();
-  await expect(kanaly).toBeHidden();
+  await expect(p.getByRole("button", { name: /Přepnout kanál/ })).toBeVisible();
 }
 
 test("majitel napíše do kanálu servisu zprávu se zmínkou zakázky", async ({ page }) => {
@@ -83,9 +87,22 @@ test("technik vidí nepřečtenou, přečte ji, zakázku převezme a zmínka ote
   await otevriChat(page);
   await prepniKanal(page, /E2E majitel/);
   const pole = panel(page).getByRole("textbox", { name: "Text zprávy" });
+  await pole.fill(`Hotovo DM ${razitko}`);
+  await pole.press("Enter");
+  const odeslana = panel(page).getByRole("log").getByText(`Hotovo DM ${razitko}`);
+  await expect(odeslana).toBeVisible({ timeout: 20_000 });
+
+  // Úprava vlastní zprávy: šipka nahoru v prázdném poli ji vezme k úpravě
+  // (až je zpráva na serveru – čekající ve frontě upravit nejde).
+  await expect(panel(page).getByText("Odesílá se…")).toHaveCount(0, { timeout: 20_000 });
+  await pole.press("ArrowUp");
+  await expect(panel(page).getByText("Upravujete zprávu")).toBeVisible();
+  await expect(pole).toHaveValue(`Hotovo DM ${razitko}`);
   await pole.fill(`Hotovo, DM ${razitko}`);
   await pole.press("Enter");
-  await expect(panel(page).getByRole("log").getByText(`Hotovo, DM ${razitko}`)).toBeVisible({ timeout: 20_000 });
+  const upravena = panel(page).getByRole("log").getByText(`Hotovo, DM ${razitko}`);
+  await expect(upravena).toBeVisible({ timeout: 20_000 });
+  await expect(panel(page).getByRole("log").getByText("· upraveno").last()).toBeVisible({ timeout: 15_000 });
 });
 
 test("majitel dostane soukromou zprávu, najde ji hledáním a připne", async ({ page }) => {
@@ -112,11 +129,11 @@ test("majitel dostane soukromou zprávu, najde ji hledáním a připne", async (
   const bublinaDm = dm.locator("xpath=ancestor::*[.//button[@aria-label='Připnout zprávu' or @aria-label='Odepnout zprávu']][1]");
   await bublinaDm.hover();
   await bublinaDm.getByRole("button", { name: "Připnout zprávu" }).click();
-  // Připnutá zpráva je v panelu dvakrát: v seznamu a v proužku nahoře. Po
-  // odepnutí zůstane jen v seznamu – starší připnuté zprávy z minulých běhů
-  // tím nejsou dotčené, proto se počítá text, ne tlačítka.
-  const text = panel(page).getByText(`Hotovo, DM ${razitko}`);
-  await expect(text).toHaveCount(2, { timeout: 15_000 });
-  await panel(page).getByRole("button", { name: "Odepnout", exact: true }).first().click();
-  await expect(text).toHaveCount(1, { timeout: 15_000 });
+  // Připnutá zpráva se ukáže v proužku nad zprávami; po odepnutí z něj zmizí.
+  // (Text je v panelu i v seznamu konverzací jako náhled poslední zprávy,
+  // proto se hledá jen v proužku.)
+  const prouzek = panel(page).locator("[data-chat-pripnuto]");
+  await expect(prouzek.getByText(`Hotovo, DM ${razitko}`)).toBeVisible({ timeout: 15_000 });
+  await prouzek.getByRole("button", { name: "Odepnout", exact: true }).click();
+  await expect(prouzek.getByText(`Hotovo, DM ${razitko}`)).toHaveCount(0, { timeout: 15_000 });
 });
