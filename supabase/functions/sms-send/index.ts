@@ -11,6 +11,7 @@ import { zamceniServisu, statusZamceni, mfaChybi, odpovedMfa } from "../_shared/
 import { zapisChybu } from "../_shared/chyby.ts";
 import { urlDorucenek } from "../_shared/smsDorucenky.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
+import { HLASKA_CIZI_POBOCKA, smiPsatKZakazce, zakazkyKOvereni, type KlientUzivatele, type KlientZakazek } from "../_shared/smsPristupZakazky.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -128,6 +129,32 @@ serve(async (req) => {
           JSON.stringify({ error: "Ukázková zakázka – SMS se k ní neposílají.", code: "ukazka" }),
           { status: 409, headers: jsonHeaders }
         );
+      }
+    }
+
+    // Pobočka: člen omezený na pobočky smí psát jen k zakázkám, které vidí
+    // (stejné pravidlo jako RLS zakázek). Ověřuje se zakázka z požadavku
+    // i ta, ke které už je konverzace s tímhle číslem – jinak by šlo psát do
+    // vlákna cizí pobočky jen podle telefonu. Před rezervací kvóty, ať
+    // odmítnutí nic nestojí. Majitel, admin a zakázky bez pobočky jako dřív.
+    {
+      const { data: konv, error: konvErr } = await svc
+        .from("sms_conversations")
+        .select("ticket_id")
+        .eq("service_id", serviceId)
+        .eq("customer_phone", to)
+        .maybeSingle();
+      if (konvErr) {
+        return new Response(JSON.stringify({ error: "Zprávu teď nejde odeslat: nepodařilo se ověřit přístup k zakázce. Zkuste to prosím za chvíli." }), { status: 503, headers: jsonHeaders });
+      }
+      for (const t of zakazkyKOvereni(ticketId, (konv as { ticket_id?: string | null } | null)?.ticket_id ?? null)) {
+        const pristup = await smiPsatKZakazce(svc as unknown as KlientZakazek, userClient as unknown as KlientUzivatele, serviceId, t);
+        if (pristup === "chyba") {
+          return new Response(JSON.stringify({ error: "Zprávu teď nejde odeslat: nepodařilo se ověřit přístup k zakázce. Zkuste to prosím za chvíli." }), { status: 503, headers: jsonHeaders });
+        }
+        if (pristup === "ne") {
+          return new Response(JSON.stringify({ error: HLASKA_CIZI_POBOCKA, code: "pobocka" }), { status: 403, headers: jsonHeaders });
+        }
       }
     }
 
