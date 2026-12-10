@@ -1,0 +1,8 @@
+/* Štítek stavu (StatusBadge): text podle motivu. Barvy počítá
+   lib/barvyStavu a předává je jako --sb-fg (světlý) a --sb-fg-dark (tmavý).
+   Bez podpory light-dark() zůstane barva pro tmavý motiv (= dřívější vzhled). */
+.ui-stav-stitek { color: var(--sb-fg-dark); }
+.ui-stav-stitek svg { color: inherit; }
+@supports (color: light-dark(#000, #fff)) {
+  .ui-stav-stitek { color: light-dark(var(--sb-fg), var(--sb-fg-dark)); }
+}

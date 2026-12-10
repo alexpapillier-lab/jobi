@@ -1,398 +1,260 @@
 import { useMemo, useState, type KeyboardEvent } from "react";
-import { Button, Pill } from "../../components/ui";
-import { ClockIcon, ChevronDownIcon } from "../../components/icons";
+import { Button } from "../../components/ui";
+import { ClockIcon, ChevronDownIcon, PlusIcon } from "../../components/icons";
 import { StatusBadge } from "../../components/tickets/StatusBadge";
 import { ReschedulePopover } from "./ReschedulePopover";
+import { TechnikAvatar } from "./VytizeniTechniku";
 import {
   addDays,
   formatDayMonth,
   formatTime,
   formatWeekdayDay,
-  isActive,
   isSameDay,
   overdueLabel,
-  startOfDay,
-  startOfWeek,
+  skupinyAgendy,
   type CalendarItem,
+  type SkupinaAgendy,
 } from "./model";
 
 /**
- * Agenda – aktivní zakázky a reklamace seskupené podle termínu.
+ * Agenda – aktivní zakázky, reklamace a rezervace z webu podle termínu:
+ * Po termínu, Dnes, Zítra, další dny týdne, Příští týden, Později a
+ * (sbalené) Bez termínu.
  *
- * Odpovídá na otázku „co mám dnes / co hoří“, na kterou časová osa
- * odpovídala špatně: pruhy bez termínu se v ní vytrácely a po termínu
- * nebylo nic vidět, dokud člověk nenajel myší.
+ * Na telefonu je řádek karta: vlevo čas (nad ním den, pod ním „o 2 dny“),
+ * uprostřed kód se stavem, zařízení a zákazník, vpravo tlačítko termínu
+ * na palec. Na počítači tabulka s rychlými akcemi +1 den a Termín.
  */
 
-type GroupKey = "overdue" | "today" | "tomorrow" | "week" | "later" | "none";
-
-type AgendaGroup = {
-  key: GroupKey;
-  title: string;
-  items: CalendarItem[];
-  danger: boolean;
-  collapsible: boolean;
-};
+export type AkceAgendy = "presunout" | "zalozit";
 
 type Props = {
-  /** Položky už profiltrované podle statusů. */
+  /** Položky už profiltrované. */
   items: CalendarItem[];
   now: Date;
   isNarrow: boolean;
   onOpen: (item: CalendarItem) => void;
   onReschedule: (item: CalendarItem, iso: string | null) => void;
-  /** Rezervace z webu: přesun a další akce jdou přes dialog rezervace (s oznámením zákazníkovi). */
-  onAkceRezervace?: (item: CalendarItem, akce: "presunout") => void;
+  onAkceRezervace?: (item: CalendarItem, akce: AkceAgendy) => void;
+  /** Jméno přiděleného technika; null = nepřidělovat / nepřiděleno. */
+  jmenoTechnika?: (userId: string | null | undefined) => string | null;
+  rozbalenoBez: boolean;
+  onRozbalenoBez: (v: boolean) => void;
+  poDnech: Map<string, number>;
+  otevreno: (d: Date) => boolean;
+  /** Filtr nebo hledání něco skrývá – jiný text prázdného stavu. */
+  zuzeno: boolean;
+  onZrusitZuzeni?: () => void;
+  onNovaZakazka?: () => void;
+  /** Krátké zvýraznění řádku po změně termínu (id). */
+  zvyraznena?: string | null;
 };
 
-function buildGroups(items: CalendarItem[], now: Date): AgendaGroup[] {
-  const today = startOfDay(now);
-  const tomorrow = addDays(today, 1);
-  const dayAfter = addDays(today, 2);
-  const nextMonday = addDays(startOfWeek(now), 7);
-
-  const buckets: Record<GroupKey, CalendarItem[]> = {
-    overdue: [],
-    today: [],
-    tomorrow: [],
-    week: [],
-    later: [],
-    none: [],
-  };
-
-  for (const item of items) {
-    if (!isActive(item)) continue;
-    const at = item.expectedAt;
-    if (!at) {
-      buckets.none.push(item);
-      continue;
-    }
-    const t = at.getTime();
-    if (t < now.getTime()) buckets.overdue.push(item);
-    else if (t < tomorrow.getTime()) buckets.today.push(item);
-    else if (t < dayAfter.getTime()) buckets.tomorrow.push(item);
-    else if (t < nextMonday.getTime()) buckets.week.push(item);
-    else buckets.later.push(item);
-  }
-
-  const byExpected = (a: CalendarItem, b: CalendarItem) =>
-    (a.expectedAt?.getTime() ?? 0) - (b.expectedAt?.getTime() ?? 0);
-  const byCreated = (a: CalendarItem, b: CalendarItem) => a.createdAt.getTime() - b.createdAt.getTime();
-
-  (["overdue", "today", "tomorrow", "week", "later"] as GroupKey[]).forEach((k) => buckets[k].sort(byExpected));
-  buckets.none.sort(byCreated);
-
-  return [
-    { key: "overdue", title: "Po termínu", items: buckets.overdue, danger: true, collapsible: false },
-    { key: "today", title: "Dnes", items: buckets.today, danger: false, collapsible: false },
-    { key: "tomorrow", title: "Zítra", items: buckets.tomorrow, danger: false, collapsible: false },
-    { key: "week", title: "Tento týden", items: buckets.week, danger: false, collapsible: false },
-    { key: "later", title: "Později", items: buckets.later, danger: false, collapsible: false },
-    { key: "none", title: "Bez termínu", items: buckets.none, danger: false, collapsible: true },
-  ].filter((g) => g.items.length > 0) as AgendaGroup[];
-}
-
-/** Co se ukáže v levém sloupci řádku – závisí na skupině, ne na položce. */
-function timeCell(group: GroupKey, item: CalendarItem, now: Date): { primary: string; secondary?: string; secondaryDanger?: boolean } {
+/** Levý sloupec řádku – podle skupiny. */
+function casBunka(group: string, item: CalendarItem, now: Date): { den?: string; hod: string; po?: string } {
   const at = item.expectedAt;
-  if (!at) return { primary: "—" };
-  switch (group) {
-    case "overdue":
-      return {
-        primary: isSameDay(at, now) ? formatTime(at) : `${formatDayMonth(at)} ${formatTime(at)}`,
-        secondary: overdueLabel(at, now),
-        secondaryDanger: true,
-      };
-    case "today":
-    case "tomorrow":
-      return { primary: formatTime(at) };
-    case "week":
-      return { primary: formatWeekdayDay(at), secondary: formatTime(at) };
-    default:
-      return { primary: formatDayMonth(at), secondary: formatTime(at) };
+  if (!at) return { hod: "—", den: `přijato ${formatDayMonth(item.createdAt)}` };
+  const hod = item.isBooking && item.konec ? `${formatTime(at)}` : formatTime(at);
+  if (group === "overdue") {
+    const den = isSameDay(at, now) ? "dnes" : isSameDay(at, addDays(now, -1)) ? "včera" : formatWeekdayDay(at);
+    return { den, hod, po: overdueLabel(at, now) };
   }
+  if (group === "today") {
+    const za = at.getTime() - now.getTime();
+    return { hod, den: za < 3 * 3_600_000 ? `za ${za < 3_600_000 ? `${Math.max(1, Math.round(za / 60_000))} min` : `${Math.floor(za / 3_600_000)} h`}` : undefined };
+  }
+  if (group === "nextweek" || group === "later") return { den: formatWeekdayDay(at), hod };
+  return { hod };
 }
 
-export function Agenda({ items, now, isNarrow, onOpen, onReschedule, onAkceRezervace }: Props) {
-  const groups = useMemo(() => buildGroups(items, now), [items, now]);
-  const [expandedNone, setExpandedNone] = useState(false);
+/** +1 den; u zakázky po termínu zítra ve stejný čas (od starého termínu by zůstala po termínu). */
+export function plusDen(termin: Date, poTerminu: boolean, now: Date): Date {
+  if (!poTerminu) return addDays(termin, 1);
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, termin.getHours(), termin.getMinutes());
+}
+
+export function Agenda({
+  items, now, isNarrow, onOpen, onReschedule, onAkceRezervace, jmenoTechnika, rozbalenoBez, onRozbalenoBez,
+  poDnech, otevreno, zuzeno, onZrusitZuzeni, onNovaZakazka, zvyraznena,
+}: Props) {
+  const groups = useMemo(() => skupinyAgendy(items, now), [items, now]);
+  const rezervace = useMemo(() => items.filter((i) => i.isBooking && i.expectedAt), [items]);
   const [reschedule, setReschedule] = useState<{ item: CalendarItem; anchor: HTMLElement } | null>(null);
 
   if (groups.length === 0) {
-    return (
-      <div
-        style={{
-          padding: "var(--space-8) var(--space-4)",
-          textAlign: "center",
-          color: "var(--muted)",
-          fontSize: "var(--text-base)",
-          lineHeight: 1.6,
-          maxWidth: 420,
-          margin: "0 auto",
-        }}
-      >
-        <div style={{ fontWeight: 700, color: "var(--text)", marginBottom: "var(--space-1)" }}>Žádné termíny.</div>
-        Termín zadáte u zakázky v poli Předpokládaný termín dokončení.
+    return zuzeno ? (
+      <div className="kl-prazdne">
+        <h2>Nic neodpovídá</h2>
+        <p>Filtr nebo hledání skrývá všechny termíny.</p>
+        {onZrusitZuzeni && <Button onClick={onZrusitZuzeni}>Zrušit filtr</Button>}
+      </div>
+    ) : (
+      <div className="kl-prazdne">
+        <div className="kl-prazdne__ikona"><ClockIcon size={24} /></div>
+        <h2>Zatím žádné termíny</h2>
+        <p>Termín nastavíte v detailu zakázky v poli Předpokládaný termín dokončení. U rezervací z webu ho vyplní zákazník.</p>
+        {onNovaZakazka && <Button variant="primary" icon={<PlusIcon size={14} />} onClick={onNovaZakazka}>Nová zakázka</Button>}
       </div>
     );
   }
 
-  // Když má každá zakázka termín prázdný, zbyde jen sbalená skupina „Bez
-  // termínu“ – bez nápovědy by stránka vypadala rozbitě.
+  // Když má každá zakázka termín prázdný, zbyde jen sbalená skupina „Bez termínu“.
   const hasDated = groups.some((g) => !g.collapsible);
   // První viditelná zakázka – na její „Změnit termín“ ukazuje průvodce Kalendáře.
-  const prvniViditelna = groups.find((g) => !(g.collapsible && !expandedNone))?.items.find((i) => !i.isBooking) ?? null;
+  const prvniViditelna = groups.find((g) => !(g.collapsible && !rozbalenoBez))?.items.find((i) => !i.isBooking) ?? null;
 
-  const gridColumns = isNarrow
-    ? "64px minmax(0, 1fr) auto"
-    : "92px 104px minmax(0, 1fr) minmax(0, 180px) auto auto";
+  const radek = (group: SkupinaAgendy, item: CalendarItem) => {
+    const tc = casBunka(group.key, item, now);
+    const otevri = () => onOpen(item);
+    const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+      if (e.target !== e.currentTarget) return;
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        otevri();
+      }
+    };
+    const zarizeni = item.issue && item.issue !== "—" ? `${item.deviceLabel} · ${item.issue}` : item.deviceLabel;
+    const technik = !item.isBooking && item.assignedTo && jmenoTechnika ? jmenoTechnika(item.assignedTo) : null;
+    const otevrenoTlacitko = reschedule?.item.id === item.id && reschedule.item.type === item.type;
+
+    const stitek = item.isBooking ? (
+      <>
+        <span className={`kl-stitek ${item.statusLabel.startsWith("Nová") ? "kl-stitek--nova" : "kl-stitek--ok"}`}>{item.statusLabel.replace(" rezervace", "")}</span>
+        {(item.kolize ?? 0) > 0 && <span className="kl-stitek kl-stitek--warn">Kolize</span>}
+      </>
+    ) : item.statusBg ? (
+      <StatusBadge label={item.statusLabel} bg={item.statusBg} fg={item.statusFg} isFinal={item.isFinal} />
+    ) : (
+      <span className="kl-stitek kl-stitek--sede">{item.statusLabel}</span>
+    );
+    const reklamace = item.isClaim ? <span className="kl-stitek kl-stitek--rez" title="Reklamace">Reklamace</span> : null;
+
+    const terminTlacitko = (
+      <Button
+        data-tour={item === prvniViditelna ? "calendar-zmenit-termin" : undefined}
+        size="sm"
+        variant={otevrenoTlacitko ? "primary" : "soft"}
+        iconOnly={isNarrow || item.isBooking}
+        className={isNarrow ? "kl-termin-btn" : undefined}
+        aria-label={item.isBooking ? `Přesunout rezervaci ${item.customerName}` : `Změnit termín ${item.code}`}
+        title={item.isBooking ? "Přesunout rezervaci" : item.expectedAt ? "Změnit termín" : "Dát termín"}
+        icon={<ClockIcon size={isNarrow ? 18 : 14} />}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (item.isBooking) onAkceRezervace?.(item, "presunout");
+          else setReschedule({ item, anchor: e.currentTarget });
+        }}
+      >
+        {isNarrow || item.isBooking ? undefined : item.expectedAt ? "Termín" : "Dát termín"}
+      </Button>
+    );
+
+    const cls = ["kl-radek", group.key === "overdue" && "kl-radek--po", item.isBooking && "kl-radek--rez", zvyraznena === item.id && "kl-radek--zvyraznena"].filter(Boolean).join(" ");
+
+    return (
+      <div
+        key={`${item.type}-${item.id}`}
+        data-agenda-row
+        data-rezervace-polozka={item.isBooking ? item.id : undefined}
+        role="button"
+        tabIndex={0}
+        onClick={otevri}
+        onKeyDown={onKey}
+        className={cls}
+      >
+        <div className="kl-cas">
+          {isNarrow && tc.den && <div className="kl-cas__den">{tc.den}</div>}
+          <div className="kl-cas__hod">{!isNarrow && tc.den && group.key !== "today" ? `${tc.den} ${tc.hod}` : tc.hod}</div>
+          {!isNarrow && group.key === "today" && tc.den && <div className="kl-cas__den">{tc.den}</div>}
+          {item.isBooking && item.konec && <div className="kl-cas__den">do {formatTime(item.konec)}</div>}
+          {tc.po && <span className="kl-cas__po">{tc.po}</span>}
+        </div>
+
+        {isNarrow ? (
+          <>
+            <div className="kl-radek__stred">
+              <div className="kl-radek__r1">
+                {item.isBooking ? <span className="kl-stitek kl-stitek--rez">Rezervace</span> : <span className="kl-kod">{item.code}</span>}
+                {reklamace}
+                {stitek}
+              </div>
+              <div className="kl-text kl-zarizeni">{zarizeni}</div>
+              <div className="kl-radek__r3">
+                {technik && item.assignedTo && <TechnikAvatar userId={item.assignedTo} jmeno={technik} />}
+                <span className="kl-text">{item.customerName}</span>
+              </div>
+            </div>
+            {terminTlacitko}
+          </>
+        ) : (
+          <>
+            <div style={{ display: "flex", gap: 4, alignItems: "center", minWidth: 0 }}>
+              {item.isBooking ? <span className="kl-stitek kl-stitek--rez">Rezervace</span> : <span className="kl-kod">{item.code}</span>}
+            </div>
+            <div className="kl-text kl-zarizeni" title={zarizeni}>{zarizeni}</div>
+            <div className="kl-text kl-zakaznik" title={item.customerName}>{item.customerName}</div>
+            <div style={{ display: "flex", gap: 4, alignItems: "center", minWidth: 0, flexWrap: "wrap" }}>{reklamace}{stitek}</div>
+            <div>{technik && item.assignedTo && <TechnikAvatar userId={item.assignedTo} jmeno={technik} />}</div>
+            <div className="kl-akce">
+              {item.isBooking ? (
+                <Button size="sm" variant="primary" onClick={(e) => { e.stopPropagation(); onAkceRezervace?.(item, "zalozit"); }}>
+                  Založit zakázku
+                </Button>
+              ) : item.expectedAt ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  title={group.key === "overdue" ? "Zítra ve stejný čas" : "Posunout termín o den"}
+                  aria-label={`Posunout ${item.code} o den`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onReschedule(item, plusDen(item.expectedAt!, group.key === "overdue", now).toISOString());
+                  }}
+                >
+                  +1 den
+                </Button>
+              ) : null}
+              {terminTlacitko}
+            </div>
+          </>
+        )}
+      </div>
+    );
+  };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column" }}>
-      <style>{`
-        [data-agenda-row] { transition: background 0.12s ease; }
-        [data-agenda-row]:hover { background: var(--panel-2); }
-        [data-agenda-row]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-        [data-agenda-group-toggle]:hover { background: var(--panel-2); }
-      `}</style>
-
+    <div>
       {!hasDated && (
-        <div
-          style={{
-            padding: "var(--space-6) var(--space-4)",
-            textAlign: "center",
-            color: "var(--muted)",
-            fontSize: "var(--text-base)",
-            lineHeight: 1.6,
-            maxWidth: 460,
-            margin: "0 auto",
-          }}
-        >
-          <div style={{ fontWeight: 700, color: "var(--text)", marginBottom: "var(--space-1)" }}>Žádné zakázky s termínem.</div>
-          Termín nastavíte tlačítkem Změnit termín u zakázky níže, nebo v detailu zakázky v poli Předpokládaný termín dokončení.
+        <div className="kl-prazdne" style={{ paddingBottom: 20 }}>
+          <h2>Žádné zakázky s termínem</h2>
+          <p>Termín nastavíte tlačítkem u zakázky níže (rozbalte Bez termínu) nebo v detailu zakázky.</p>
         </div>
       )}
 
       {groups.map((group) => {
-        const collapsed = group.collapsible && !expandedNone;
-        const headerColor = group.danger ? "var(--danger-text)" : "var(--muted)";
-        const headerContent = (
+        const collapsed = group.collapsible && !rozbalenoBez;
+        const cls = ["kl-skupina", group.danger && "kl-skupina--danger", group.key === "today" && "kl-skupina--dnes"].filter(Boolean).join(" ");
+        const obsah = (
           <>
-            <span style={{ fontSize: "var(--text-xs)", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.05em", color: headerColor }}>
-              {group.title}
-            </span>
-            <Pill color={group.danger ? "var(--danger-text)" : undefined}>{group.items.length}</Pill>
+            {group.title}
+            <span className="kl-skupina__pocet">{group.items.length}</span>
             {group.collapsible && (
-              <span
-                aria-hidden="true"
-                style={{
-                  display: "inline-flex",
-                  color: "var(--muted)",
-                  transform: collapsed ? "rotate(-90deg)" : "none",
-                  transition: "transform 0.15s ease",
-                }}
-              >
+              <span aria-hidden="true" style={{ display: "inline-flex", transform: collapsed ? "rotate(-90deg)" : "none", transition: "transform 0.15s ease" }}>
                 <ChevronDownIcon size={14} />
               </span>
             )}
           </>
         );
-
         return (
-          <section key={group.key} aria-label={group.title}>
+          <section key={group.key} aria-label={group.title} data-skupina={group.key} data-den={group.den}>
             {group.collapsible ? (
-              <button
-                type="button"
-                data-agenda-group-toggle
-                aria-expanded={!collapsed}
-                onClick={() => setExpandedNone((v) => !v)}
-                style={{
-                  width: "100%",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "var(--space-2)",
-                  padding: isNarrow ? "10px 12px" : "10px 20px",
-                  border: "none",
-                  borderTop: "1px solid var(--border)",
-                  borderBottom: collapsed ? "none" : "1px solid var(--border)",
-                  background: "var(--panel)",
-                  cursor: "pointer",
-                  textAlign: "left",
-                  position: "sticky",
-                  top: 0,
-                  zIndex: 1,
-                }}
-              >
-                {headerContent}
+              <button type="button" data-agenda-group-toggle aria-expanded={!collapsed} onClick={() => onRozbalenoBez(!rozbalenoBez)} className={cls}>
+                {obsah}
               </button>
             ) : (
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "var(--space-2)",
-                  padding: isNarrow ? "10px 12px" : "10px 20px",
-                  borderTop: "1px solid var(--border)",
-                  borderBottom: "1px solid var(--border)",
-                  background: group.danger ? "var(--danger-soft)" : "var(--panel)",
-                  position: "sticky",
-                  top: 0,
-                  zIndex: 1,
-                }}
-              >
-                {headerContent}
-              </div>
+              <h2 className={cls}>{obsah}</h2>
             )}
-
-            {!collapsed &&
-              group.items.map((item) => {
-                const tc = timeCell(group.key, item, now);
-                const openItem = () => onOpen(item);
-                const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    openItem();
-                  }
-                };
-                const deviceLine = item.issue && item.issue !== "—" ? `${item.deviceLabel} · ${item.issue}` : item.deviceLabel;
-
-                const isRescheduling = reschedule?.item.id === item.id && reschedule.item.type === item.type;
-                const rescheduleBtn = (
-                  <Button
-                    data-tour={item === prvniViditelna ? "calendar-zmenit-termin" : undefined}
-                    size="sm"
-                    variant={isRescheduling ? "primary" : "soft"}
-                    iconOnly={isNarrow}
-                    aria-label={item.isBooking ? `Přesunout rezervaci ${item.customerName}` : `Změnit termín ${item.code}`}
-                    title={item.isBooking ? "Přesunout rezervaci" : "Změnit termín"}
-                    icon={<ClockIcon size={14} />}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (item.isBooking) onAkceRezervace?.(item, "presunout");
-                      else setReschedule({ item, anchor: e.currentTarget });
-                    }}
-                    style={{ flexShrink: 0, whiteSpace: "nowrap" }}
-                  >
-                    {item.isBooking ? "Přesunout" : "Změnit termín"}
-                  </Button>
-                );
-
-                const statusBadge = item.isBooking ? (
-                  <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap", justifyContent: "flex-end" }}>
-                    <Pill color="var(--info-strong, #075985)">{item.statusLabel}</Pill>
-                    {(item.kolize ?? 0) > 0 && <Pill color="var(--warning-text)">Kolize</Pill>}
-                  </span>
-                ) : item.statusBg ? (
-                  <StatusBadge label={item.statusLabel} bg={item.statusBg} isFinal={item.isFinal} size="md" />
-                ) : (
-                  <Pill>{item.statusLabel}</Pill>
-                );
-
-                return (
-                  <div
-                    key={`${item.type}-${item.id}`}
-                    data-agenda-row
-                    data-rezervace-polozka={item.isBooking ? item.id : undefined}
-                    role="button"
-                    tabIndex={0}
-                    onClick={openItem}
-                    onKeyDown={onKey}
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns: gridColumns,
-                      alignItems: "center",
-                      columnGap: "var(--space-3)",
-                      padding: isNarrow ? "8px 12px" : "8px 20px",
-                      borderBottom: "1px solid var(--border)",
-                      cursor: "pointer",
-                      minHeight: 44,
-                      background: item.isBooking ? "var(--info-soft)" : "transparent",
-                      boxShadow: item.isBooking ? "inset 3px 0 0 var(--info)" : undefined,
-                    }}
-                  >
-                    {/* Čas */}
-                    <div style={{ minWidth: 0, lineHeight: 1.25 }}>
-                      <div
-                        style={{
-                          fontSize: "var(--text-base)",
-                          fontWeight: 700,
-                          color: "var(--text)",
-                          fontVariantNumeric: "tabular-nums",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {tc.primary}
-                      </div>
-                      {tc.secondary && (
-                        <div
-                          style={{
-                            fontSize: "var(--text-xs)",
-                            fontWeight: tc.secondaryDanger ? 700 : 500,
-                            color: tc.secondaryDanger ? "var(--danger-text)" : "var(--muted)",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {tc.secondary}
-                        </div>
-                      )}
-                    </div>
-
-                    {isNarrow ? (
-                      <>
-                        <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", minWidth: 0 }}>
-                            <span style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: "var(--text-sm)", fontWeight: 700, color: "var(--text)" }}>
-                              {item.code}
-                            </span>
-                            {item.isClaim && <Pill color="var(--info-text)">Reklamace</Pill>}
-                            {statusBadge}
-                          </div>
-                          <div style={{ fontSize: "var(--text-base)", color: "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                            {deviceLine}
-                          </div>
-                          <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                            {item.customerName}
-                          </div>
-                        </div>
-                        {rescheduleBtn}
-                      </>
-                    ) : (
-                      <>
-                        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-1)", minWidth: 0 }}>
-                          <span style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: "var(--text-sm)", fontWeight: 700, color: "var(--text)", whiteSpace: "nowrap" }}>
-                            {item.code}
-                          </span>
-                          {item.isClaim && (
-                            <span
-                              title="Reklamace"
-                              aria-label="Reklamace"
-                              style={{
-                                fontSize: "var(--text-xs)",
-                                fontWeight: 800,
-                                padding: "0 5px",
-                                borderRadius: "var(--radius-2xs)",
-                                background: "var(--info-soft)",
-                                color: "var(--info-text)",
-                                lineHeight: "16px",
-                              }}
-                            >
-                              R
-                            </span>
-                          )}
-                        </div>
-                        <div style={{ minWidth: 0, fontSize: "var(--text-base)", color: "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={deviceLine}>
-                          {deviceLine}
-                        </div>
-                        <div style={{ minWidth: 0, fontSize: "var(--text-base)", color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={item.customerName}>
-                          {item.customerName}
-                        </div>
-                        <div style={{ display: "flex", justifyContent: "flex-end" }}>{statusBadge}</div>
-                        {rescheduleBtn}
-                      </>
-                    )}
-                  </div>
-                );
-              })}
+            {!collapsed && group.items.map((item) => radek(group, item))}
           </section>
         );
       })}
@@ -400,8 +262,13 @@ export function Agenda({ items, now, isNarrow, onOpen, onReschedule, onAkceRezer
       {reschedule && (
         <ReschedulePopover
           key={`${reschedule.item.type}-${reschedule.item.id}`}
+          item={reschedule.item}
           anchor={reschedule.anchor}
-          value={reschedule.item.expectedAt ? reschedule.item.expectedAt.toISOString() : null}
+          dole={isNarrow}
+          now={now}
+          poDnech={poDnech}
+          rezervace={rezervace}
+          otevreno={otevreno}
           onCommit={(iso) => onReschedule(reschedule.item, iso)}
           onClose={() => setReschedule(null)}
         />

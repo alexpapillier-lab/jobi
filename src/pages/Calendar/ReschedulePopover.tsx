@@ -1,146 +1,109 @@
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import { useMemo, useState } from "react";
 import { Button } from "../../components/ui";
 import { DateTimePicker } from "../../components/DateTimePicker";
-import { addDays } from "./model";
+import { Spodek } from "./Spodek";
+import { formatTime, formatWeekdayDay, isoDen, overdueLabel, pluralTerminy, rychleVolby, type CalendarItem } from "./model";
 
 /**
- * Bublina „Změnit termín“ u řádku agendy.
+ * „Změnit termín“ u zakázky v agendě.
  *
- * Rychlé volby (Dnes 17:00, Zítra 10:00, +1 den, Bez termínu) se uloží
- * hned – na to se sem uživatel nejčastěji chodí. Výběr v kalendáři je
- * dvoufázový (vybrat → Uložit), aby klikání po dnech nesypalo zápisy
- * do databáze.
+ * Rychlé volby (za 2 h, dnes 17:00, zítra 10:00, další otevřený den, +1 den)
+ * se uloží jedním klepnutím a u každé je vidět, kolik termínů ten den už je.
+ * Vlastní den a čas je dvoufázový (vybrat → Uložit), aby klikání po dnech
+ * nesypalo zápisy do databáze. Když nový termín padne na rezervaci z webu,
+ * okno na to upozorní.
  *
- * Kotví se k tlačítku, ze kterého se otevřela; když se pod ním nevejde,
- * vyskočí nad něj.
+ * Na telefonu panel zespodu, na počítači bublina u tlačítka.
  */
 
 type Props = {
+  item: CalendarItem;
   anchor: HTMLElement | null;
-  /** Aktuální termín (ISO) nebo null. */
-  value: string | null;
+  dole: boolean;
+  now: Date;
+  /** Termíny na den (isoDen → počet) – u rychlých voleb. */
+  poDnech: Map<string, number>;
+  /** Otevřené rezervace s termínem – kvůli upozornění na souběh. */
+  rezervace: CalendarItem[];
+  otevreno: (d: Date) => boolean;
   onCommit: (iso: string | null) => void;
   onClose: () => void;
 };
 
-const POPOVER_WIDTH = 340;
-const POPOVER_EST_HEIGHT = 250;
-
-function computePosition(anchor: HTMLElement | null): { top: number; left: number } | null {
-  if (!anchor) return null;
-  const rect = anchor.getBoundingClientRect();
-  const margin = 12;
-  let left = rect.right - POPOVER_WIDTH;
-  if (left < margin) left = margin;
-  if (left + POPOVER_WIDTH > window.innerWidth - margin) left = window.innerWidth - POPOVER_WIDTH - margin;
-  let top = rect.bottom + 6;
-  if (top + POPOVER_EST_HEIGHT > window.innerHeight - margin) {
-    top = Math.max(margin, rect.top - POPOVER_EST_HEIGHT - 6);
-  }
-  return { top, left };
-}
-
-export function ReschedulePopover({ anchor, value, onCommit, onClose }: Props) {
+export function ReschedulePopover({ item, anchor, dole, now, poDnech, rezervace, otevreno, onCommit, onClose }: Props) {
+  const value = item.expectedAt ? item.expectedAt.toISOString() : null;
   const [draft, setDraft] = useState<string | null>(value);
-  // Kotva se po otevření nemění (bublina se pro každý řádek znovu připojí),
-  // takže se poloha spočítá jednou při vzniku a nepotřebuje efekt.
-  const [pos] = useState(() => computePosition(anchor));
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const volby = useMemo(() => rychleVolby(now, item.expectedAt, otevreno), [now, item.expectedAt, otevreno]);
 
   const commit = (iso: string | null) => {
     onCommit(iso);
     onClose();
   };
 
-  const quickToday = () => {
-    const t = new Date();
-    t.setHours(17, 0, 0, 0);
-    commit(t.toISOString());
-  };
-  const quickTomorrow = () => {
-    const t = addDays(new Date(), 1);
-    t.setHours(10, 0, 0, 0);
-    commit(t.toISOString());
-  };
-  const quickPlusDay = () => {
-    const base = value ? new Date(value) : new Date();
-    commit(addDays(base, 1).toISOString());
-  };
-  const quickClear = () => commit(null);
+  /* Souběh s rezervací z webu: nový termín uvnitř návštěvy (nebo do hodiny před ní). */
+  const soubeh = useMemo(() => {
+    if (!draft || draft === value) return null;
+    const t = new Date(draft).getTime();
+    return rezervace.find((r) => r.expectedAt && t >= r.expectedAt.getTime() - 3_600_000 && t < (r.konec ?? r.expectedAt).getTime()) ?? null;
+  }, [draft, value, rezervace]);
 
   const dirty = draft !== value;
+  const po = item.expectedAt && item.expectedAt.getTime() < now.getTime();
 
-  return createPortal(
-    <>
-      <div
-        role="presentation"
-        style={{ position: "fixed", inset: 0, zIndex: 9998 }}
-        onClick={onClose}
-      />
-      <div
-        role="dialog"
-        aria-label="Změnit termín"
-        data-tour="calendar-termin"
-        style={{
-          position: "fixed",
-          top: pos?.top ?? 0,
-          left: pos?.left ?? 0,
-          width: POPOVER_WIDTH,
-          zIndex: 9999,
-          padding: "var(--space-3)",
-          background: "var(--panel)",
-          border: "1px solid var(--border)",
-          borderRadius: "var(--radius-sm)",
-          boxShadow: "0 12px 32px rgba(0,0,0,0.16)",
-          display: "flex",
-          flexDirection: "column",
-          gap: "var(--space-3)",
-          visibility: pos ? "visible" : "hidden",
-        }}
-      >
-        <div
-          style={{
-            fontSize: "var(--text-xs)",
-            fontWeight: 700,
-            color: "var(--muted)",
-            textTransform: "uppercase",
-            letterSpacing: "0.04em",
-          }}
-        >
-          Změnit termín
-        </div>
-
-        <div style={{ display: "flex", gap: "var(--space-1)", flexWrap: "wrap" }}>
-          <Button size="sm" variant="soft" onClick={quickToday}>Dnes 17:00</Button>
-          <Button size="sm" variant="soft" onClick={quickTomorrow}>Zítra 10:00</Button>
-          <Button size="sm" variant="soft" onClick={quickPlusDay}>+1 den</Button>
-          <Button size="sm" variant="ghost" onClick={quickClear} disabled={value === null}>
-            Bez termínu
-          </Button>
-        </div>
-
-        <DateTimePicker
-          value={draft}
-          onChange={setDraft}
-          inputStyle={{ fontSize: "var(--text-base)", padding: "8px 10px" }}
-        />
-
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--space-2)" }}>
-          <Button size="sm" variant="ghost" onClick={onClose}>Zrušit</Button>
-          <Button size="sm" variant="primary" onClick={() => commit(draft)} disabled={!dirty}>
-            Uložit
-          </Button>
-        </div>
+  return (
+    <Spodek ariaLabel="Změnit termín" dataTour="calendar-termin" anchor={anchor} dole={dole} sirka={380} onClose={onClose}>
+      <div className="kl-spodek__titul">Změnit termín</div>
+      <div className="kl-spodek__sub">
+        <span className="kl-kod">{item.code}</span>
+        {" · "}
+        {item.expectedAt ? (
+          <>
+            nyní {formatWeekdayDay(item.expectedAt)} {formatTime(item.expectedAt)}
+            {po && <b style={{ color: "var(--danger-text)" }}> ({overdueLabel(item.expectedAt, now)} po termínu)</b>}
+          </>
+        ) : (
+          "zatím bez termínu"
+        )}
       </div>
-    </>,
-    document.body
+
+      <div className="kl-volby">
+        {volby.map((v) => {
+          const n = poDnech.get(v.den) ?? 0;
+          const sub = v.klic === "plus1" ? "od původního" : v.klic === "za2h" ? formatTime(new Date(v.iso)) : n === 0 ? "volno" : pluralTerminy(n);
+          return (
+            <button key={v.klic} type="button" className="kl-volba" onClick={() => commit(v.iso)}>
+              {v.popisek}
+              <small>{sub}</small>
+            </button>
+          );
+        })}
+      </div>
+
+      <div style={{ display: "grid", gap: 6 }}>
+        <div className="kl-spodek__popisek">Jiný den a čas</div>
+        <DateTimePicker value={draft} onChange={setDraft} inputStyle={{ fontSize: 16, padding: "10px 12px", minHeight: 44 }} />
+        {draft && dirty && isoDen(new Date(draft)) !== isoDen(now) && (
+          <div className="small" style={{ fontSize: 12, color: "var(--muted)" }}>
+            Ten den: {pluralTerminy(poDnech.get(isoDen(new Date(draft))) ?? 0)}
+          </div>
+        )}
+      </div>
+
+      {soubeh && (
+        <div className="kl-upozorneni" role="status">
+          V tu dobu je rezervace z webu ({soubeh.customerName}, {formatTime(soubeh.expectedAt!)}).
+        </div>
+      )}
+
+      <div className="kl-spodek__paticka">
+        <Button variant="ghost" onClick={() => commit(null)} disabled={value === null}>
+          Bez termínu
+        </Button>
+        {!dole && <Button variant="ghost" onClick={onClose}>Zrušit</Button>}
+        <Button variant="primary" onClick={() => commit(draft)} disabled={!dirty}>
+          Uložit termín
+        </Button>
+      </div>
+    </Spodek>
   );
 }

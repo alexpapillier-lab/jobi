@@ -3,10 +3,10 @@ id: prijem-zakazky
 kategorie: zakazky
 nazev: Příjem a zpracování zakázky
 shrnuti: Nová zakázka, zařízení, řádek kroků, hodinová práce, kontrola po opravě, náhradní zařízení a povinná pole.
-obrazovky: [orders, settings:orders_prace, settings:orders_kontrola, settings:orders_nahradni, settings:orders_required_fields, settings:orders_navrh_terminu]
-pruvodci: [nova-zakazka, detail-zakazky, nastaveni-prace, nastaveni-kontrola, nastaveni-nahradni, nastaveni-povinna-pole]
-klicova_slova: [nová zakázka, příjem, zařízení, fotky, stopky, kauce, zápůjčka, checklist, termín dokončení, hotovo do, odhad termínu]
-overeno: 2026-12-09
+obrazovky: [orders, calendar, settings:orders_prace, settings:orders_kontrola, settings:orders_nahradni, settings:orders_required_fields, settings:orders_navrh_terminu]
+pruvodci: [nova-zakazka, detail-zakazky, kalendar, nastaveni-prace, nastaveni-kontrola, nastaveni-nahradni, nastaveni-povinna-pole]
+klicova_slova: [nová zakázka, příjem, zařízení, fotky, stopky, kauce, zápůjčka, checklist, termín dokončení, hotovo do, odhad termínu, kalendář, agenda, po termínu, změnit termín, vytížení]
+overeno: 2026-12-10
 ---
 
 ## Nová zakázka
@@ -27,6 +27,16 @@ Pod polem **Předpokládaný termín dokončení** vám jobi nabídne termín po
 Počítá se z dokončených zakázek vašeho servisu za posledních 6 měsíců se stejným typem zařízení a stejnou nebo podobnou opravou (nejdřív stejný model). Doba se měří od přijetí do přepnutí do stavu typu Připraveno nebo Hotovo, jinak do vydání. Storno a výjimečně dlouhé nebo krátké zakázky se nepočítají. Návrh se ukáže, až je podobných zakázek aspoň pět. Když máte v nastavení online rezervací vybrané otevírací dny, počítá se jen v nich a státní svátky se přeskočí.
 
 Návrh vypnete v **{{nastaveni:orders_navrh_terminu}}**.
+
+## Kalendář: co je dnes a co hoří
+
+**Kalendář** ukazuje rozpracované zakázky, reklamace a rezervace z webu podle termínu dokončení. Nahoře je souhrn (**Po termínu**, **Dnes**, **Zítra**, **Rezervace**, **Bez termínu**) a pás týdne s počtem termínů na každý den. Klepnutím na číslo nebo na den skočíte na příslušnou část agendy. Agenda je rozdělená na Po termínu, Dnes, Zítra, další dny týdne, Příští týden, Později a sbalené Bez termínu. U zakázky po termínu vidíte, o kolik je pozdě (třeba „o 2 dny“).
+
+Termín změníte tlačítkem s hodinami u zakázky (na počítači **Termín**). Rychlé volby **Za 2 h**, **Dnes 17:00**, **Zítra 10:00**, nejbližší další otevřený den a **+1 den** se uloží hned a u každé je vidět, kolik termínů už ten den máte. Jiný den a čas vyberete pod nimi a potvrdíte **Uložit termín**; **Bez termínu** termín smaže. Na počítači je u zakázky ještě **+1 den** (u zakázky po termínu zítra ve stejný čas). Po každé změně můžete v hlášce kliknout na **Zpět**. Když nový termín padne na rezervaci z webu, kalendář na to upozorní.
+
+**Filtr** nabízí předvolby **Rozpracované** (výchozí) a **Všechny** a jednotlivé stavy. Když servis přiděluje techniky, jde filtrovat i podle technika, včetně **Jen moje** a **Nepřidělené**. Na počítači je vpravo navíc **Vytížení techniků**: kolik termínů do konce týdne má kdo přidělených. Kliknutím na technika agendu vyfiltrujete. Lupou hledáte podle čísla zakázky, zákazníka nebo zařízení.
+
+**Časová osa** ukazuje na počítači zakázky jako pruhy od přijetí do termínu (vysvětlení barev je pod tlačítkem **?**), na telefonu dny pod sebou s časem a čarou „teď“. Den, týden a měsíc přepnete pod šipkami.
 
 ## Detail zakázky a řádek kroků
 
