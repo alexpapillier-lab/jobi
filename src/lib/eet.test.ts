@@ -162,11 +162,14 @@ describe("EET – co se eviduje (zrcadlo SQL eet_ma_evidovat)", () => {
     expect(maSeEvidovat({ ...p, druh: "vklad" })).toBe(false);
     expect(maSeEvidovat({ ...p, druh: "prevod" })).toBe(false);
   });
-  it("dýško jen podle nastavení firmy nebo výslovné volby", () => {
+  it("dýško jen podle nastavení firmy", () => {
     const d = { ...p, druh: "prijem", kategorie: "Dýško" };
     expect(maSeEvidovat(d)).toBe(false);
     expect(maSeEvidovat(d, { dyskoEvidovat: true })).toBe(true);
-    expect(maSeEvidovat({ ...d, eetEvidovat: true })).toBe(true);
+    // Kontrola: volba „převod na provozovně“ z okna platby se přenáší i na dýško –
+    // dýško zaměstnanců se tím do evidence firmy dostat nesmí.
+    expect(maSeEvidovat({ ...d, zpusob: "transfer", eetEvidovat: true })).toBe(false);
+    expect(maSeEvidovat({ ...d, zpusob: "transfer", eetEvidovat: true }, { dyskoEvidovat: true })).toBe(true);
   });
 });
 
@@ -213,7 +216,9 @@ describe("EET – odeslání tržby z fronty", () => {
     const f = (async (url: string, init?: RequestInit) => {
       volani.push({ url: String(url), telo: String(init?.body) });
       if (odpoved instanceof Error) throw odpoved;
-      return new Response(odpoved, { status: 200 });
+      // Server vrací UUID zprávy, na kterou odpovídá.
+      const uuid = /uuid_zpravy="([^"]+)"/.exec(String(init?.body))?.[1] ?? "";
+      return new Response(odpoved.replace("b3a09b52-7c87-4014-a496-4c7a53cf9125", uuid), { status: 200 });
     }) as unknown as typeof fetch;
     const z: Zavislosti = {
       produkcePovolena: false,
@@ -245,11 +250,42 @@ describe("EET – odeslání tržby z fronty", () => {
     expect(data(volani[1].telo)).toBe(data(volani[0].telo));
   });
 
-  it("produkce bez povolení nic neodešle", async () => {
+  it("produkce bez povolení nic neodešle a tržba počká (odloženo, ne chyba k ruční opravě)", async () => {
     const { z, volani } = await zavislosti(POTVRZENI(POK));
     const v = await odesliTrzbu({ ...TRZBA, prostredi: "produkce" }, z);
-    expect(v).toMatchObject({ vysledek: "odmitnuto", text: TEXT_PRODUKCE_ZAKAZANA });
+    expect(v).toMatchObject({ vysledek: "odlozeno", text: TEXT_PRODUKCE_ZAKAZANA });
     expect(volani).toHaveLength(0);
+  });
+
+  it("výpadek při načtení certifikátu = odloženo (zkusí se samo), chybějící certifikát = odmítnuto", async () => {
+    const { z, volani } = await zavislosti(POTVRZENI(POK));
+    expect((await odesliTrzbu(TRZBA, { ...z, nactiCertifikat: async () => { throw new Error("výpadek"); } })).vysledek).toBe("odlozeno");
+    expect((await odesliTrzbu(TRZBA, { ...z, nactiCertifikat: async () => null })).vysledek).toBe("odmitnuto");
+    expect(volani).toHaveLength(0);
+  });
+
+  it("před odesláním se tržba označí (eet_odesilam) a bez souhlasu se neodešle", async () => {
+    const { z, volani } = await zavislosti(POTVRZENI(POK));
+    const poradi: string[] = [];
+    const f = z.fetch!;
+    const zz: Zavislosti = {
+      ...z,
+      fetch: (async (u: string, i?: RequestInit) => { poradi.push("fetch"); return f(u, i); }) as unknown as typeof fetch,
+      predOdeslanim: async (t, d) => { poradi.push(`znacka:${t.id}:${d.celkTrzba}`); return true; },
+    };
+    expect((await odesliTrzbu(TRZBA, zz)).vysledek).toBe("potvrzeno");
+    expect(poradi).toEqual(["znacka:t1:1250.00", "fetch"]);
+    const v = await odesliTrzbu(TRZBA, { ...z, predOdeslanim: async () => false });
+    expect(v.vysledek).toBe("preskoceno");
+    const v2 = await odesliTrzbu(TRZBA, { ...z, predOdeslanim: async () => { throw new Error("db"); } });
+    expect(v2.vysledek).toBe("odlozeno");
+    expect(volani).toHaveLength(1);
+  });
+
+  it("odpověď k jiné zprávě se nebere jako potvrzení", async () => {
+    const { z } = await zavislosti(POTVRZENI(POK));
+    const cizi = (async () => new Response(POTVRZENI(POK), { status: 200 })) as unknown as typeof fetch;
+    expect((await odesliTrzbu(TRZBA, { ...z, fetch: cizi })).vysledek).toBe("neznama_odpoved");
   });
 
   it("produkce s povolením jde na produkční adresu", async () => {

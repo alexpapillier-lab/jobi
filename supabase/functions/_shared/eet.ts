@@ -365,7 +365,8 @@ export function maSeEvidovat(p: PohybProEet, o: { dyskoEvidovat?: boolean } = {}
   if (p.smer !== "prijem") return false;
   if (!["zakazka", "zaloha", "faktura", "prijem"].includes(p.druh)) return false;
   if (p.eetEvidovat === false) return false;
-  if (p.druh === "prijem" && (p.kategorie ?? "").trim().toLowerCase() === "dýško" && !o.dyskoEvidovat && p.eetEvidovat !== true) return false;
+  // Dýško zaměstnanců se neeviduje nikdy – ani když je zaplacené převodem „na provozovně“.
+  if (p.druh === "prijem" && (p.kategorie ?? "").trim().toLowerCase() === "dýško" && !o.dyskoEvidovat) return false;
   if (p.zpusob === "transfer") return p.eetEvidovat === true;
   return true;
 }
