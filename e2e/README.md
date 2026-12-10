@@ -26,6 +26,7 @@ takový test neuspokojí.
 | `statistiky-prehled.spec.ts` | dlaždice Přijato / Rozpracováno / Tržby a poznámka „podle data vydání“ přežijí přepnutí období |
 | `statistiky-mobil.spec.ts` | Statistiky na počítači i na 390 px: šipky období, porovnání, záložky, export CSV, nic nepřetéká; plátce DPH vidí tržby bez DPH, přepínač s DPH a zisk se nemění |
 | `statistiky-clenove.spec.ts` | Statistiky P2 na počítači i na 390 px: záložka Členové (opravil a tržba bez DPH přiděleného člena), karta Díly s marží ze základu, Doba opravy a heatmapa ze serveru, nic nepřetéká |
+| `statistiky-odkaz.spec.ts` | Odkaz „Otevřít Statistiky“ z e-mailového reportu (`?statistiky=RRRR-MM&servis=…`) otevře Statistiky na minulém měsíci a parametry z adresy zmizí |
 | `odmeny.spec.ts` | pravidlo odměn v Nastavení, přepínač Odměny v navigaci, zaměstnanec měsíce; po sobě uklidí |
 | `pruvodci.spec.ts` | otazník → Průvodce a nápověda → Spustit, Další, Hotovo, Přeskočit průvodce |
 | `kalendar.spec.ts` | slíbený termín dokončení |

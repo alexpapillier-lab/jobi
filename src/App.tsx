@@ -85,6 +85,7 @@ import { setAppIconFromPreset } from "./lib/setAppIcon";
 import { startPersonalPreferencesSync } from "./lib/personalPreferencesSync";
 import { odhlasitTotoZarizeni } from "./lib/odhlaseni";
 import { zrusRegistraciZOdkazu } from "./lib/registraceZOdkazu";
+import { adresaBezOdkazu, obdobiZOdkazu, precistOdkazStatistik, type ObdobiZOdkazu } from "./pages/Statistics/odkaz";
 import {
   getShortcut,
   formatShortcutForDisplay,
@@ -581,6 +582,26 @@ export default function App() {
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
     spustPruvodceId(id);
   }, [pruvodciDostupni, spustPruvodceId]);
+  /*
+   * Odkaz „Otevřít Statistiky“ z e-mailového reportu:
+   * /servis/?statistiky=2026-11&servis=<id>. Po načtení servisů přepne na
+   * servis z odkazu (jen když v něm uživatel je), otevře Statistiky a nastaví
+   * období. Parametry se z adresy hned odeberou. Bez práva na Statistiky
+   * vrátí uživatele na Zakázky hlídač níž – odkaz nic neodemyká.
+   */
+  const [odkazStatistik, setOdkazStatistik] = useState(() => (typeof window === "undefined" ? null : precistOdkazStatistik(window.location.search)));
+  const [obdobiZOdkazuStatistik, setObdobiZOdkazuStatistik] = useState<ObdobiZOdkazu | null>(null);
+  useEffect(() => {
+    if (!odkazStatistik || !session || !servicesLoaded) return;
+    window.history.replaceState(window.history.state, "", adresaBezOdkazu(window.location.href));
+    setOdkazStatistik(null);
+    if (odkazStatistik.servis && services.some((s) => s.service_id === odkazStatistik.servis)) {
+      setActiveServiceId(odkazStatistik.servis);
+    }
+    const obdobi = obdobiZOdkazu(odkazStatistik.klic, new Date());
+    if (obdobi) setObdobiZOdkazuStatistik(obdobi);
+    setActivePage("statistics");
+  }, [odkazStatistik, session, servicesLoaded, services]);
   const kontextAgenta = useMemo(
     () => ({
       role: jeRootOwner ? "majitel aplikace" : isAdmin ? "majitel/správce servisu" : "člen týmu",
@@ -1658,6 +1679,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
             <div data-tour="page-statistics" style={{ display: activePage === "statistics" ? "block" : "none", minHeight: "100%" }} aria-hidden={activePage !== "statistics"}>
               <Statistics
                 activeServiceId={activeServiceId}
+                obdobiZOdkazu={obdobiZOdkazuStatistik}
                 onOpenTicket={(ticketId) => {
                   setOpenTicketIntent({ ticketId, mode: "detail", returnToPage: "statistics" });
                   setActivePage("orders");

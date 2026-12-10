@@ -7,20 +7,42 @@ právě skončené období.
 
 ## Co je v reportu
 
-- **Obrat, zisk, zakázky** – velké dlaždice se změnou proti předchozímu období.
-- **Náklady, slevy, dokončenost, podíl reklamací, průměrná doba zakázky.**
-- **Vývoj obratu** za posledních 6 měsíců (sloupce; zisk tmavší barvou).
-- **Stavy zakázek** a **nejčastější opravy**.
-- **Typy zařízení** a **technici** (přijal / dokončil / hodiny).
-- **Hodnotní zákazníci** (podle obratu) a **pravidelní zákazníci**
-  (≥ 2 zakázky v období nebo ≥ 3 za posledních 12 měsíců).
-- **Pobočky** – jen u servisu s více pobočkami.
-- Poznámka, jak se čísla počítají.
+Od 10. 12. 2026 má e-mail i PDF stejnou strukturu a stejná čísla jako
+stránka Statistiky za stejné období:
+
+- **4 hlavní čísla** – Tržby, Zisk, Marže, Přijato zakázek – se změnou proti
+  minulému období (peníze v %, marže v p. b.); pod nimi průměrná zakázka,
+  náklady, reklamace a průměrná doba.
+- **Co se změnilo** – tytéž věty jako na stránce (`_shared/statistikyPostrehy.ts`).
+- **Rozpracované zakázky** podle stavů, včetně „déle než 7 dní“ a nejdéle
+  stojících zakázek (bez ohledu na období).
+- **Tržby a zisk po měsících** (6 měsíců; v e-mailu HTML pruhy, v PDF sloupce).
+- **Pobočky vedle sebe** – jen u servisu s více pobočkami.
+- **Kde se ztrácí marže**, **žebříčky oprav a zařízení** (podle zisku),
+  **díly**, **doba opravy** (medián), **členové týmu** (součet = tržby a zisk).
+- Jen v PDF navíc: **hodnotní a pravidelní zákazníci**, poznámka „Jak se počítá“.
+- Tlačítko **Otevřít Statistiky** – odkaz
+  `https://appjobi.com/servis/?statistiky=2026-11&servis=<id>` (týden
+  `2026-W45`). Aplikace přepne servis (jen pokud v něm uživatel je), otevře
+  Statistiky a nastaví období (`src/pages/Statistics/odkaz.ts`). Práva se
+  kontrolují jako vždy – odkaz nic neodemyká.
+
+**DPH** se přepočítává stejným kódem jako na stránce
+(`_shared/statistikyDph.ts`, stránka ho používá přes `src/pages/Statistics/dph.ts`):
+neplátce beze změny; plátce bez DPH s popiskem „bez DPH“; zisk a marže vždy
+ze základu bez DPH (dřív byl zisk u cen vč. DPH nadsazený o daň).
+
+**Porovnání:** uzavřené období s celým předchozím; „Poslat teď“ za běžící
+období se stejně dlouhým úsekem minulého (1.–10. 12. s 1.–10. 11.), jako stránka.
 
 Čísla jsou z týchž databázových funkcí jako stránka Statistiky
-(`statistiky_prehled`, `statistiky_technici`), takže sedí s aplikací.
+(`statistiky_prehled`, `statistiky_podrobnosti`, `statistiky_clenove`).
 Žebříčky zákazníků počítá edge funkce sama ze zakázek (obrat = konečná cena
 po slevě, storno = 0 Kč).
+
+**Vzhled e-mailu:** jeden sloupec do 600 px, rozložení tabulkami, inline
+styly, žádný JS ani obrázky kromě loga; tmavý režim přes `prefers-color-scheme`
+(Apple Mail) a barvy, které snesou automatické převrácení (Gmail).
 
 ## Kde co je
 
@@ -29,6 +51,8 @@ po slevě, storno = 0 Kč).
 | Nastavení v aplikaci | `src/pages/Settings/StatistikyReportSection.tsx` |
 | Uložené nastavení | `service_settings.config.statistiky_report` (`zapnuto`, `frekvence`, `emaily`, `hodina`) |
 | Období, termíny, žebříčky | `supabase/functions/_shared/statistikyReport.ts` (testy `src/lib/statistikyReport.test.ts`) |
+| Obsah e-mailu a PDF, DPH | `supabase/functions/_shared/statistikyEmail.ts`, `statistikyDph.ts`, `statistikyPostrehy.ts` (testy `src/lib/statistikyEmail.test.ts`, smyšlená data `statistikyEmail.ukazka.ts`) |
+| Odkaz do aplikace | `src/pages/Statistics/odkaz.ts` |
 | Edge funkce | `supabase/functions/statistics-report-send/index.ts` |
 | Kreslení PDF | `supabase/functions/statistics-report-send/pdf.ts` (pdf-lib, písmo Liberation Sans přibalené k funkci) |
 | Záznamy o odeslání | tabulka `statistiky_report_odeslani` |

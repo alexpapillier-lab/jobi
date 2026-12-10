@@ -113,11 +113,25 @@ describe("obdobiReportu", () => {
     expect(o.do).toEqual(ted);
     expect(o.klic).toBe("2026-09-rozpracovano");
     expect(o.nazev).toBe("Září 2026 (do 15. 9. 2026)");
-    expect(o.predchoziNazev).toBe("Srpen 2026");
+    // Srovnání jako na stránce: stejně dlouhý úsek, 1.–15. srpna.
+    expect(o.predchoziOd.toISOString()).toBe("2026-07-31T22:00:00.000Z");
+    expect(o.predchoziDo.toISOString()).toBe("2026-08-15T22:00:00.000Z");
+    expect(o.predchoziNazev).toBe("Srpen 2026 (do 15. 8. 2026)");
 
     const t = obdobiReportu("tydne", ted, "aktualni");
     expect(t.klic).toBe("2026-W38-rozpracovano");
     expect(t.nazev).toBe("Týden 38 (14. 9. 2026 – do 15. 9. 2026)");
+    // Úterý → minulý týden pondělí–úterý.
+    expect(t.predchoziOd.toISOString()).toBe("2026-09-06T22:00:00.000Z");
+    expect(t.predchoziDo.toISOString()).toBe("2026-09-08T22:00:00.000Z");
+    expect(t.predchoziNazev).toBe("Týden 37 (7. 9. – 8. 9. 2026)");
+  });
+
+  it("aktuální měsíc 31. 3. se srovnává s celým únorem", () => {
+    const o = obdobiReportu("mesicne", new Date("2027-03-31T10:00:00Z"), "aktualni");
+    expect(o.predchoziOd.toISOString()).toBe("2027-01-31T23:00:00.000Z");
+    expect(o.predchoziDo.toISOString()).toBe("2027-02-28T23:00:00.000Z");
+    expect(o.predchoziNazev).toBe("Únor 2027 (do 28. 2. 2027)");
   });
 
   it("týden přes přelom roku nese rok u obou dat", () => {
