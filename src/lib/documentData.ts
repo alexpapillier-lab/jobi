@@ -32,6 +32,7 @@ export function serviceParty(cd: CompanyData | Record<string, unknown>): Party {
     phone: s(c.phone),
     email: s(c.email),
     web: s(c.website)?.replace(/^https?:\/\//, ""),
+    registration: s(c.registration),
   };
 }
 
@@ -152,6 +153,8 @@ export function ticketDocumentData(ticket: TicketEx, cd: CompanyData | Record<st
       total: hasPrices ? total : undefined,
       estimated: ticket.estimatedPrice ?? undefined,
       currency: "CZK",
+      // Firma zakázky, která není plátce DPH (companyDataForFirma) – bez rekapitulace DPH.
+      ...((cd as Record<string, unknown>).vatPayer === false ? { vatPayer: false } : {}),
     },
     diagnostic: s(ticket.diagnosticText),
     checklist: kontrolaDoDokumentu(ticket.testChecklist),

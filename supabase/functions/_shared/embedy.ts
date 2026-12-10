@@ -387,6 +387,7 @@ const CSS_FORMULAR = String.raw`.jobi-o{--jobi-o-akcent:#0e7c86;--jobi-o-na-akce
 .jobi-o .jobi-o__vstup:focus{outline:none;border-color:var(--jobi-o-akcent);box-shadow:0 0 0 3px rgba(14,124,134,.22)}
 .jobi-o .jobi-o__vstup[aria-invalid=true]{border-color:var(--jobi-o-chyba)}
 .jobi-o .jobi-o__napoveda{margin:0;font-size:.84em;color:var(--jobi-o-tlum);line-height:1.45}
+.jobi-o .jobi-o__prijemce{margin:0 0 10px;font-size:.9em;line-height:1.45}
 .jobi-o .jobi-o__chyba-pole{margin:0;font-size:.85em;font-weight:600;color:var(--jobi-o-chyba)}
 .jobi-o .jobi-o__opravy{display:grid;gap:8px}
 .jobi-o .jobi-o__volba{display:flex;gap:10px;align-items:flex-start;margin:0;padding:0;font-size:.94em;line-height:1.45;cursor:pointer;color:inherit;font-weight:400}
@@ -743,6 +744,13 @@ const JS_FORMULAR = String.raw`  var host = document.getElementById("jobi-objedn
       var a = el("a", "jobi-o__odkaz", "Přečíst podmínky"); a.href = n.podminky; a.target = "_blank"; a.rel = "noopener";
       souhlasObsah.appendChild(a);
     }
+    // Kdo zakázku přijme (víc firem v servisu – pravidla podle zařízení a
+    // předání). Servis bez pravidel: server vrátí null a nic se neukáže.
+    var prijemce = el("p", "jobi-o__prijemce");
+    prijemce.setAttribute("data-jobi", "prijemce");
+    prijemce.setAttribute("aria-live", "polite");
+    prijemce.hidden = true;
+    s4.appendChild(prijemce);
     var souhlas = volba("checkbox", "jobi-souhlas", souhlasObsah, "jobi-o__volba--hlavni");
     s4.appendChild(souhlas.obal);
     var souhlasChyba = el("p", "jobi-o__chyba-pole"); souhlasChyba.hidden = true; souhlasChyba.id = "jobi-o-sch-" + (++pocitadlo);
@@ -776,6 +784,35 @@ const JS_FORMULAR = String.raw`  var host = document.getElementById("jobi-objedn
     konec.appendChild(souhrn); konec.appendChild(chyba); konec.appendChild(tlacitko);
     form.appendChild(konec);
     form.appendChild(past);
+
+    var prijemceDotaz = "", prijemceCasovac = 0;
+    function obnovPrijemce() {
+      clearTimeout(prijemceCasovac);
+      prijemceCasovac = setTimeout(function () {
+        var m = model && modely[model.vstup.value];
+        var dotaz = "?service=" + encodeURIComponent(SLUG) + "&firma=1"
+          + "&device=" + encodeURIComponent((m ? m.plny : zarizeni.vstup.value).slice(0, 200))
+          + "&model_id=" + encodeURIComponent(m ? m.m.id : "")
+          + "&handoff=" + (postou.vstup.checked ? "postou" : "osobne");
+        if (dotaz === prijemceDotaz) { return; }
+        prijemceDotaz = dotaz;
+        fetch(URL_FORMULAR + dotaz)
+          .then(function (r) { return r.ok ? r.json() : {}; })
+          .then(function (b) {
+            if (dotaz !== prijemceDotaz) { return; }
+            var f = b && b.firma;
+            if (!f) { prijemce.hidden = true; prijemce.textContent = ""; return; }
+            var casti = [f.nazev || "servis"];
+            if (f.ico) { casti.push("IČO " + f.ico); }
+            if (f.sidlo) { casti.push("sídlo " + f.sidlo); }
+            prijemce.textContent = "Zakázku přijímá: " + casti.join(", ") + ".";
+            prijemce.hidden = false;
+          })
+          .catch(function () { prijemceDotaz = ""; });
+      }, 350);
+    }
+    form.addEventListener("change", obnovPrijemce);
+    zarizeni.vstup.addEventListener("input", obnovPrijemce);
 
     function zkontroluj() {
       var spatne = [];
@@ -872,6 +909,7 @@ const JS_FORMULAR = String.raw`  var host = document.getElementById("jobi-objedn
           var dal = opravySeznam.querySelector(".jobi-o__dalsi");
           if (r.closest(".jobi-o__volba").hidden && dal) { dal.click(); r.checked = true; }
         }
+        obnovPrijemce();
       }
       setTimeout(function () { (m ? zavada.vstup : (typ || model).vstup).focus({ preventScroll: true }); }, 350);
     }

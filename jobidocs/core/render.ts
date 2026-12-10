@@ -392,9 +392,11 @@ function renderSlotItem(ctx: Ctx, item: SlotItem, titleOverride?: string): strin
       const name = s.name || (ctx.editor ? "Název servisu" : "");
       const line1 = [s.address, s.ico ? `IČO ${s.ico}` : undefined, s.dic ? `DIČ ${s.dic}` : undefined].filter(Boolean);
       const line2 = [s.phone, s.email, s.web].filter(Boolean);
+      // Zápis v rejstříku (firma zakázky / faktury) – u s.r.o. na dokladu povinný.
+      const line3 = s.registration?.trim();
       const contact =
-        item.showContact !== false && (line1.length || line2.length)
-          ? `<div class="brand-contact">${line1.length ? `<div>${line1.map((x) => escapeHtml(x)).join(" · ")}</div>` : ""}${line2.length ? `<div>${line2.map((x) => escapeHtml(x)).join(" · ")}</div>` : ""}</div>`
+        item.showContact !== false && (line1.length || line2.length || line3)
+          ? `<div class="brand-contact">${line1.length ? `<div>${line1.map((x) => escapeHtml(x)).join(" · ")}</div>` : ""}${line2.length ? `<div>${line2.map((x) => escapeHtml(x)).join(" · ")}</div>` : ""}${line3 ? `<div>${escapeHtml(line3)}</div>` : ""}</div>`
           : "";
       return wrapItem(`<div class="brand-name">${escapeHtml(name)}</div>${contact}`);
     }

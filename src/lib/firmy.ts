@@ -30,6 +30,10 @@ export type Firma = {
   swift: string;
   /** RRRR-MM-DD, od kdy firma doklady vystavuje; prázdné = bez omezení. */
   platnaOd: string;
+  /** Zápis v obchodním / živnostenském rejstříku – tiskne se na dokladech. */
+  zapisRejstrik: string;
+  /** Plátce DPH; neplátce = doklady bez DIČ a rekapitulace DPH. */
+  platceDph: boolean;
   archivovana: boolean;
   poradi: number;
 };
@@ -55,6 +59,8 @@ export function mapFirma(r: Record<string, unknown>): Firma {
     iban: str(r.iban),
     swift: str(r.swift),
     platnaOd: str(r.platna_od),
+    zapisRejstrik: str(r.zapis_rejstrik),
+    platceDph: r.platce_dph === true,
     archivovana: r.archivovana === true,
     poradi: typeof r.poradi === "number" ? r.poradi : 0,
   };
@@ -92,7 +98,11 @@ export function companyDataForFirma<T extends CompanyData | Record<string, unkno
   out.name = firma.nazev;
   // Jiné IČO = jiný subjekt; IČO a DIČ hlavní firmy by na dokladu byly špatně i prázdné.
   out.ico = firma.ico;
-  out.dic = firma.dic;
+  // Neplátce DPH: DIČ na doklad nepatří (rekapitulaci DPH vypne vatPayer).
+  out.dic = firma.platceDph ? firma.dic : "";
+  out.vatPayer = firma.platceDph;
+  // Zápis hlavní firmy by u jiného subjektu byl špatně – i prázdný přepíše.
+  out.registration = firma.zapisRejstrik;
   out.bankAccount = firma.bankAccount;
   out.iban = firma.iban;
   out.swift = firma.swift;
@@ -122,6 +132,7 @@ export async function nactiFirmy(serviceId: string): Promise<{ firmy: Firma[]; e
 
 function lidskaChyba(msg: string): string {
   if (/firmy_service_id_kod_key|duplicate key/i.test(msg)) return "Tuhle zkratku už má jiná firma.";
+  if (/firmy_pravidla|firmy_prirazeni/i.test(msg)) return "Firma je v pravidlech přiřazení (Nastavení → Firmy) – nejdřív ji z pravidel odeberte.";
   if (/foreign key|violates foreign key/i.test(msg)) return "Firma už má zakázky nebo doklady – smazat ji nejde, můžete ji archivovat.";
   if (/row-level security/i.test(msg)) return "Firmy může měnit jen majitel nebo správce servisu.";
   if (/kod_check/i.test(msg)) return "Zkratka smí mít jen velká písmena A–Z, nejvýš tři.";
@@ -146,6 +157,8 @@ export async function ulozFirmu(serviceId: string, f: FirmaInput): Promise<{ fir
     iban: f.iban.replace(/\s/g, "").toUpperCase() || null,
     swift: n(f.swift.toUpperCase()),
     platna_od: f.platnaOd || null,
+    zapis_rejstrik: n(f.zapisRejstrik ?? ""),
+    platce_dph: f.platceDph === true,
   };
   if (typeof f.archivovana === "boolean") row.archivovana = f.archivovana;
   if (typeof f.poradi === "number") row.poradi = f.poradi;
@@ -168,9 +181,12 @@ export async function smazFirmu(id: string): Promise<{ error?: string }> {
 }
 
 /** Firma zakázky / reklamace; null = hlavní firma. */
-export async function nastavFirmuZakazky(tabulka: "tickets" | "warranty_claims", id: string, firmaId: string | null): Promise<{ error?: string }> {
+export async function nastavFirmuZakazky(tabulka: "tickets" | "warranty_claims", id: string, firmaId: string | null, rucne = false): Promise<{ error?: string }> {
   if (!supabase) return { error: "Supabase není k dispozici" };
-  const { error } = await (supabase.from(tabulka) as any).update({ firma_id: firmaId }).eq("id", id);
+  // `rucne`: servis má pravidla přiřazení – výběr se uloží jako ruční (i hlavní firma),
+  // aby ho pravidla nepřepsala (migrace 20270115100000).
+  const zmena = tabulka === "tickets" && rucne ? { firma_id: firmaId, firma_rucne: true } : { firma_id: firmaId };
+  const { error } = await (supabase.from(tabulka) as any).update(zmena).eq("id", id);
   return error ? { error: lidskaChyba(String(error.message ?? error)) } : {};
 }
 
