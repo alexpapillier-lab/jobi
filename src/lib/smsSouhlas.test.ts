@@ -23,7 +23,7 @@ describe("znění souhlasů", () => {
   it("volba z formuláře: jen známé druhy s true", () => {
     expect(zvoleneSouhlasy({ servisni: true, marketing: "ano", hack: true })).toEqual(["servisni"]);
   });
-  for (const [soubor, cesta] of [["portál", "web/z/portal.js"], ["webový formulář", "supabase/functions/public-order-form/index.ts"]]) {
+  for (const [soubor, cesta] of [["portál", "web/z/portal.js"], ["webový formulář", "supabase/functions/_shared/embedy.ts"]]) {
     it(`${soubor} skládá stejné znění jako server`, () => {
       const zdroj = readFileSync(cesta, "utf8");
       for (const d of DRUHY_SOUHLASU) {
