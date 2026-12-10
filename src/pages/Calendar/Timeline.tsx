@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
+import { barvyPruhu } from "../../lib/barvyStavu";
 import { computeTimelineRange, formatFull, formatTime, isOverdue, type CalendarItem, type TimelineView } from "./model";
 
 /**
@@ -26,12 +27,14 @@ type Props = {
   now: Date;
   isNarrow: boolean;
   hasStatusFilter: boolean;
+  /** Legenda pod hlavičkou – přepíná ji tlačítko „?“ v Kalendáři. */
+  legenda: boolean;
   onOpen: (item: CalendarItem) => void;
 };
 
 const DAY_MS = 86_400_000;
 
-export function Timeline({ items, view, baseDate, now, isNarrow, hasStatusFilter, onOpen }: Props) {
+export function Timeline({ items, view, baseDate, now, isNarrow, hasStatusFilter, legenda, onOpen }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState<{ bar: Bar; x: number; y: number } | null>(null);
 
@@ -91,7 +94,7 @@ export function Timeline({ items, view, baseDate, now, isNarrow, hasStatusFilter
       return { timelineWidth: 24 * cw, columnWidth: cw };
     }
     if (view === "week") {
-      const cw = isNarrow ? Math.max(34, Math.floor(narrowTimelineSpace / 7)) : 120;
+      const cw = Math.max(isNarrow ? 34 : 120, Math.floor(narrowTimelineSpace / 7));
       return { timelineWidth: 7 * cw, columnWidth: cw };
     }
     const daysInMonth = new Date(baseDate.getFullYear(), baseDate.getMonth() + 1, 0).getDate();
@@ -129,6 +132,7 @@ export function Timeline({ items, view, baseDate, now, isNarrow, hasStatusFilter
   return (
     <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
       {/* Legenda */}
+      {legenda && (
       <div
         style={{
           display: "flex",
@@ -172,6 +176,7 @@ export function Timeline({ items, view, baseDate, now, isNarrow, hasStatusFilter
           </LegendItem>
         )}
       </div>
+      )}
 
       {/* Gantt */}
       <div ref={scrollRef} style={{ flex: 1, overflow: "auto", minHeight: 0 }}>
@@ -259,7 +264,9 @@ export function Timeline({ items, view, baseDate, now, isNarrow, hasStatusFilter
               const leftPx = Math.max(0, ((bar.start.getTime() - rangeStartMs) / totalMs) * timelineWidth);
               const rightPx = Math.min(timelineWidth, ((bar.end.getTime() - rangeStartMs) / totalMs) * timelineWidth);
               const widthPx = Math.max(4, rightPx - leftPx);
-              const color = item.statusBg || "var(--accent)";
+              const { background: color, color: textColor } = item.isBooking
+                ? { background: "var(--info)", color: "#fff" }
+                : barvyPruhu(item.statusBg || "var(--accent)", item.statusFg);
               const nowInBarPx = nowPositionPx !== null ? nowPositionPx - leftPx : null;
               const barBg =
                 bar.hasUnknownEnd && nowInBarPx !== null && nowInBarPx > 0 && nowInBarPx < widthPx
@@ -355,7 +362,7 @@ export function Timeline({ items, view, baseDate, now, isNarrow, hasStatusFilter
                         borderRadius: 4,
                         border: "none",
                         background: barBg,
-                        color: "white",
+                        color: textColor,
                         cursor: "pointer",
                         display: "flex",
                         alignItems: "center",

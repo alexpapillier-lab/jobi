@@ -56,7 +56,7 @@ export function DetailZasilky({
   kandidati: ZakazkaZasilky[];
   nazevPobocky: (id: string) => string;
   jmeno: (userId: string) => string | null | undefined;
-  stavZakazky: (key: string) => { label: string; bg?: string; isFinal?: boolean } | undefined;
+  stavZakazky: (key: string) => { label: string; bg?: string; fg?: string; isFinal?: boolean } | undefined;
   jeHotova: (key: string) => boolean;
   zaneprazdneno: boolean;
   akce: Akce;
@@ -159,7 +159,7 @@ export function DetailZasilky({
           ) : cizi && t?.branchId ? (
             <span className="zs-stitek zs-stitek--koncept" title={`Přijato na pobočce ${nazevPobocky(t.branchId)}`}>{nazevPobocky(t.branchId)}</span>
           ) : null}
-          {meta && <StatusBadge label={meta.label} bg={meta.bg ?? "var(--muted)"} isFinal={meta.isFinal} size="sm" />}
+          {meta && <StatusBadge label={meta.label} bg={meta.bg ?? "var(--muted)"} fg={meta.fg} isFinal={meta.isFinal} size="sm" />}
           {opts.vpravo}
         </div>
       </div>

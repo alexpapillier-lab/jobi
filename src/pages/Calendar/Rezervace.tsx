@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Button, Pill } from "../../components/ui";
+import { Button } from "../../components/ui";
+import { ChevronDownIcon } from "../../components/icons";
 import { showToast } from "../../components/Toast";
 import { DateTimePicker } from "../../components/DateTimePicker";
 import { useEntitlements } from "../../hooks/useEntitlements";
@@ -94,29 +95,52 @@ export function seradOtevrene(rezervace: Rezervace[]): Rezervace[] {
     });
 }
 
-const stitek = (status: Rezervace["status"]) => {
-  const map: Record<Rezervace["status"], { text: string; bg: string; fg: string }> = {
-    new: { text: "Nová", bg: "var(--accent-soft)", fg: "var(--accent)" },
-    confirmed: { text: "Potvrzená", bg: "rgba(22,163,74,0.12)", fg: "var(--success-text, #16a34a)" },
-    converted: { text: "Zakázka založena", bg: "var(--panel-2)", fg: "var(--muted)" },
-    cancelled: { text: "Zrušená", bg: "var(--panel-2)", fg: "var(--muted)" },
-  };
-  const m = map[status];
-  return <span style={{ display: "inline-block", padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: m.bg, color: m.fg }}>{m.text}</span>;
+const STITEK: Record<Rezervace["status"], { text: string; cls: string }> = {
+  new: { text: "Nová", cls: "kl-stitek--nova" },
+  confirmed: { text: "Potvrzená", cls: "kl-stitek--ok" },
+  converted: { text: "Zakázka založena", cls: "kl-stitek--sede" },
+  cancelled: { text: "Zrušená", cls: "kl-stitek--sede" },
 };
+const stitek = (status: Rezervace["status"]) => <span className={`kl-stitek ${STITEK[status].cls}`}>{STITEK[status].text}</span>;
 
+/** „zítra 10:00“ / „pá 11. 12. 10:00“ – nejbližší rezervace v proužku. */
+function kdyKratce(iso: string, ted: number): string {
+  const d = new Date(iso);
+  const dnes = new Date(ted);
+  const zitra = new Date(dnes.getFullYear(), dnes.getMonth(), dnes.getDate() + 1);
+  const cas = d.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" });
+  if (d.toDateString() === dnes.toDateString()) return `dnes ${cas}`;
+  if (d.toDateString() === zitra.toDateString()) return `zítra ${cas}`;
+  return `${d.toLocaleDateString("cs-CZ", { weekday: "short", day: "numeric", month: "numeric" })} ${cas}`;
+}
+
+const pluralRezervace = (n: number) => (n >= 5 ? `${n} rezervací` : `${n} rezervace`);
+
+/**
+ * Panel rezervací. `strana` = box v pravém sloupci (počítač), `pruh` =
+ * sbalitelný proužek nad agendou (telefon, tablet, časová osa) – sbalený
+ * ukazuje jen počet, nejbližší termín a kolize, aby na telefonu nezabral
+ * polovinu obrazovky.
+ */
 export function RezervacePanel({
   activeServiceId,
   rezervace,
   nacti,
   onZalozitZakazku,
   onOpenTicket,
+  varianta,
+  otevreno: otevrenoZvenku,
+  onOtevreno,
 }: {
   activeServiceId: string | null;
   rezervace: Rezervace[];
   nacti: () => Promise<void>;
   onZalozitZakazku: (rezervace: Rezervace) => void;
   onOpenTicket: (ticketId: string) => void;
+  varianta: "strana" | "pruh";
+  /** Proužek rozbalený (drží Kalendář – rozbalí ho i čip „Rezervace“ v hlavičce). */
+  otevreno: boolean;
+  onOtevreno: (v: boolean) => void;
 }) {
   const [zobrazitUzavrene, setZobrazitUzavrene] = useState(false);
   const [dialog, setDialog] = useState<{ r: Rezervace; akce: AkceRezervace } | null>(null);
@@ -132,19 +156,22 @@ export function RezervacePanel({
   const otevrene = useMemo(() => seradOtevrene(rezervace), [rezervace]);
   const uzavrene = rezervace.filter((r) => r.status === "converted" || r.status === "cancelled").slice(0, 10);
   const kolize = useMemo(() => kolizeRezervaci(rezervace), [rezervace]);
+  const rozbaleno = varianta === "strana" || otevrenoZvenku;
 
-  /* Otevření z Agendy / Dnes: zvýraznit řádek, případně rovnou dialog. */
+  /* Otevření z Agendy / Dnes: rozbalit, zvýraznit řádek, případně rovnou dialog. */
   const otevri = useCallback((id: string, akce?: AkceRezervace) => {
     const r = rezervace.find((x) => x.id === id);
     if (!r) return false;
+    onOtevreno(true);
+    if (r.status === "converted" || r.status === "cancelled") setZobrazitUzavrene(true);
     setZvyraznena(id);
     if (akce && (r.status === "new" || r.status === "confirmed")) setDialog({ r, akce });
     window.setTimeout(() => {
       seznamRef.current?.querySelector(`[data-rezervace="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    }, 50);
+    }, 80);
     window.setTimeout(() => setZvyraznena((z) => (z === id ? null : z)), 4000);
     return true;
-  }, [rezervace]);
+  }, [rezervace, onOtevreno]);
   useEffect(() => {
     const onOtevrit = (e: Event) => {
       const d = (e as CustomEvent<{ id: string; akce?: AkceRezervace }>).detail;
@@ -165,96 +192,143 @@ export function RezervacePanel({
     const prosla = otevrena && r.preferred_at && new Date(r.preferred_at).getTime() < ted;
     const posledni = r.oznameni && r.oznameni.length > 0 ? popisOznameni(r.oznameni[r.oznameni.length - 1]) : null;
     const zmenaZakaznika = r.historie && r.historie.length > 0 ? r.historie[r.historie.length - 1] : null;
+    const telefon = (r.customer_phone ?? "").replace(/\s+/g, "");
     return (
-      <li
-        key={r.id}
-        data-rezervace={r.id}
-        style={{
-          display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap",
-          padding: "10px 12px", borderRadius: 10, border: `1px solid ${zvyraznena === r.id ? "var(--accent)" : "var(--border)"}`,
-          boxShadow: zvyraznena === r.id ? "0 0 0 3px var(--accent-soft)" : undefined, background: "var(--panel)",
-        }}
-      >
-        <div style={{ display: "grid", gap: 2, minWidth: 0, fontSize: 13 }}>
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <span style={{ fontWeight: 800 }}>{r.customer_name}</span>
-            <span style={{ color: "var(--muted)" }}>{r.customer_phone}{r.customer_email ? ` · ${r.customer_email}` : ""}</span>
-            {stitek(r.status)}
-            {prosla && <Pill color="var(--danger-text)">Termín minul</Pill>}
-            {kol.length > 0 && (
-              <span title={`Ve stejnou dobu: ${kol.map(jmenoPodleId).join(", ")}`}>
-                <Pill color="var(--warning-text, #b45309)">Kolize s {kol.length === 1 ? jmenoPodleId(kol[0]) : `${kol.length} rezervacemi`}</Pill>
-              </span>
+      <li key={r.id} data-rezervace={r.id} className={`kl-rez${zvyraznena === r.id ? " kl-rez--zvyraznena" : ""}`}>
+        <div className="kl-rez__hlava">
+          <span className="kl-rez__jmeno">{r.customer_name}</span>
+          {stitek(r.status)}
+          {prosla && <span className="kl-stitek kl-stitek--danger">Termín minul</span>}
+          {kol.length > 0 && (
+            <span className="kl-stitek kl-stitek--warn" title={`Ve stejnou dobu: ${kol.map(jmenoPodleId).join(", ")}`}>
+              Kolize s {kol.length === 1 ? jmenoPodleId(kol[0]) : `${kol.length} rezervacemi`}
+            </span>
+          )}
+        </div>
+        <div>
+          <b>termín {popisTerminu(r)}</b>
+          {r.duration_min ? <span className="muted" style={{ color: "var(--muted)" }}>{` · cca ${r.duration_min >= 60 ? `${Math.round((r.duration_min / 60) * 10) / 10} h` : `${r.duration_min} min`}`}</span> : null}
+        </div>
+        <div>
+          {r.device_label}{r.model_name && r.model_name !== r.device_label ? ` (${r.model_name})` : ""}
+          {r.repair_name ? ` · ${r.repair_name}` : ""}
+          {r.price_estimate ? ` · cca ${r.price_estimate.toLocaleString("cs-CZ")} Kč` : ""}
+        </div>
+        <div className="kl-rez__kontakt">
+          {telefon ? <a href={`tel:${telefon}`} onClick={(e) => e.stopPropagation()}>{r.customer_phone}</a> : null}
+          {r.customer_email ? <span>{r.customer_email}</span> : null}
+        </div>
+        {r.note && <div style={{ color: "var(--muted)" }}>{r.note}</div>}
+        {zmenaZakaznika && (
+          <div data-zmena-zakaznika style={{ fontSize: 12, fontWeight: 700, color: "var(--info-text)" }}>
+            ↻ {popisHistorie(zmenaZakaznika)}
+          </div>
+        )}
+        {posledni && (
+          <div data-oznameni style={{ fontSize: 12, color: posledni.ok ? "var(--success-text)" : "var(--warning-text)" }}>
+            {posledni.ok ? "✓ " : "! "}{posledni.text}
+          </div>
+        )}
+        {(otevrena || (r.status === "converted" && r.ticket_id)) && (
+          <div className="kl-rez__akce">
+            {otevrena && (
+              <>
+                <Button size="sm" variant="primary" onClick={() => onZalozitZakazku(r)}>Založit zakázku</Button>
+                {r.status === "new" && <Button size="sm" variant="soft" onClick={() => setDialog({ r, akce: "potvrdit" })}>Potvrdit</Button>}
+                <Button size="sm" variant="soft" onClick={() => setDialog({ r, akce: "presunout" })}>Přesunout</Button>
+                <Button size="sm" variant="ghost" onClick={() => setDialog({ r, akce: "zrusit" })}>Zrušit</Button>
+              </>
+            )}
+            {r.status === "converted" && r.ticket_id && (
+              <Button size="sm" variant="soft" onClick={() => onOpenTicket(r.ticket_id!)}>Otevřít zakázku</Button>
             )}
           </div>
-          <div>
-            {r.device_label}{r.model_name && r.model_name !== r.device_label ? ` (${r.model_name})` : ""}
-            {r.repair_name ? ` · ${r.repair_name}` : ""}
-            {r.price_estimate ? ` · cca ${r.price_estimate.toLocaleString("cs-CZ")} Kč` : ""}
-            {r.duration_min ? ` · cca ${r.duration_min >= 60 ? `${Math.round((r.duration_min / 60) * 10) / 10} h` : `${r.duration_min} min`}` : ""}
-            <span style={{ color: "var(--muted)" }}> · termín {popisTerminu(r)}</span>
-          </div>
-          {r.note && <div style={{ color: "var(--muted)" }}>{r.note}</div>}
-          {zmenaZakaznika && (
-            <div data-zmena-zakaznika style={{ fontSize: 12, fontWeight: 700, color: "var(--info-strong, #075985)" }}>
-              ↻ {popisHistorie(zmenaZakaznika)}
-            </div>
-          )}
-          {posledni && (
-            <div data-oznameni style={{ fontSize: 12, color: posledni.ok ? "var(--success-text, #16a34a)" : "var(--warning-text, #b45309)" }}>
-              {posledni.ok ? "✓ " : "! "}{posledni.text}
-            </div>
-          )}
-        </div>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          {otevrena && (
-            <>
-              <Button size="sm" variant="primary" onClick={() => onZalozitZakazku(r)}>Založit zakázku</Button>
-              {r.status === "new" && <Button size="sm" variant="soft" onClick={() => setDialog({ r, akce: "potvrdit" })}>Potvrdit</Button>}
-              <Button size="sm" variant="soft" onClick={() => setDialog({ r, akce: "presunout" })}>Přesunout</Button>
-              <Button size="sm" variant="ghost" onClick={() => setDialog({ r, akce: "zrusit" })}>Zrušit</Button>
-            </>
-          )}
-          {r.status === "converted" && r.ticket_id && (
-            <Button size="sm" variant="soft" onClick={() => onOpenTicket(r.ticket_id!)}>Otevřít zakázku</Button>
-          )}
-        </div>
+        )}
       </li>
     );
   };
 
-  return (
-    <section data-tour="calendar-rezervace" aria-label="Rezervace z webu" style={{ padding: "12px 20px", borderBottom: "1px solid var(--border)", background: "var(--panel-2)", maxHeight: "45vh", overflow: "auto" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8 }}>
-        <div style={{ fontWeight: 900, fontSize: 14 }}>
-          Rezervace z webu{otevrene.length > 0 ? ` · ${otevrene.length} k vyřízení` : ""}
+  const nejblizsi = otevrene.find((r) => r.preferred_at && new Date(r.preferred_at).getTime() >= ted);
+  const pocetKolizi = otevrene.filter((r) => (kolize.get(r.id) ?? []).length > 0).length;
+  const souhrn = [
+    nejblizsi?.preferred_at ? `Nejbližší ${kdyKratce(nejblizsi.preferred_at, ted)}` : null,
+    pocetKolizi > 0 ? "kolize termínů" : null,
+  ].filter(Boolean).join(" · ") || (uzavrene.length > 0 ? `Vyřízené (${uzavrene.length})` : "");
+
+  const vyrizeneTlacitko = uzavrene.length > 0 && (
+    <Button size="sm" variant="ghost" onClick={() => setZobrazitUzavrene((v) => !v)}>
+      {zobrazitUzavrene ? "Skrýt vyřízené" : `Vyřízené (${uzavrene.length})`}
+    </Button>
+  );
+
+  const seznam = (
+    <>
+      {otevrene.length === 0 && !zobrazitUzavrene && (
+        <div style={{ fontSize: 13, color: "var(--muted)", padding: "10px 12px", borderTop: varianta === "pruh" ? "1px solid var(--border)" : undefined }}>
+          Žádná nevyřízená rezervace.
         </div>
-        {uzavrene.length > 0 && (
-          <Button size="sm" variant="ghost" onClick={() => setZobrazitUzavrene((v) => !v)}>
-            {zobrazitUzavrene ? "Skrýt vyřízené" : `Vyřízené (${uzavrene.length})`}
-          </Button>
-        )}
-      </div>
-      {otevrene.length === 0 && !zobrazitUzavrene && <div style={{ fontSize: 13, color: "var(--muted)" }}>Žádná nevyřízená rezervace.</div>}
-      <ul ref={seznamRef} style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 6 }}>
+      )}
+      <ul ref={seznamRef} className="kl-rez-seznam">
         {otevrene.map(radek)}
         {zobrazitUzavrene && uzavrene.map(radek)}
       </ul>
-      {dialog && (
-        <RezervaceAkceDialog
-          key={`${dialog.r.id}-${dialog.akce}`}
-          activeServiceId={activeServiceId}
-          rezervace={dialog.r}
-          vsechny={rezervace}
-          akce={dialog.akce}
-          onClose={() => setDialog(null)}
-          onHotovo={() => {
-            setDialog(null);
-            void nacti();
-          }}
-        />
-      )}
+      {varianta === "pruh" && vyrizeneTlacitko && <div className="kl-rez__paticka"><span /> {vyrizeneTlacitko}</div>}
+    </>
+  );
+
+  const dialogEl = dialog && (
+    <RezervaceAkceDialog
+      key={`${dialog.r.id}-${dialog.akce}`}
+      activeServiceId={activeServiceId}
+      rezervace={dialog.r}
+      vsechny={rezervace}
+      akce={dialog.akce}
+      onClose={() => setDialog(null)}
+      onHotovo={() => {
+        setDialog(null);
+        void nacti();
+      }}
+    />
+  );
+
+  if (varianta === "strana") {
+    return (
+      <section data-tour="calendar-rezervace" data-rezervace-panel aria-label="Rezervace z webu" className="kl-box">
+        <div className="kl-box__hlava">
+          Rezervace z webu
+          {otevrene.length > 0 && <span className="kl-stitek kl-stitek--nova">{otevrene.length} k vyřízení</span>}
+          <span className="kl-vpravo">{vyrizeneTlacitko}</span>
+        </div>
+        {seznam}
+        {dialogEl}
+      </section>
+    );
+  }
+
+  return (
+    <section data-tour="calendar-rezervace" data-rezervace-panel aria-label="Rezervace z webu" className="kl-pruh">
+      <button type="button" className="kl-pruh__hlava" aria-expanded={rozbaleno} onClick={() => onOtevreno(!rozbaleno)}>
+        <span className="kl-pruh__ikona" aria-hidden="true"><CalendarCheckIcon /></span>
+        <span style={{ minWidth: 0 }}>
+          <span className="kl-pruh__titul" style={{ display: "block" }}>
+            {otevrene.length > 0 ? `${pluralRezervace(otevrene.length)} z webu k vyřízení` : "Rezervace z webu"}
+          </span>
+          {souhrn && <span className="kl-pruh__sub" style={{ display: "block" }}>{souhrn}</span>}
+        </span>
+        <span className={`kl-pruh__sipka${rozbaleno ? " kl-pruh__sipka--otevreno" : ""}`} aria-hidden="true"><ChevronDownIcon size={16} /></span>
+      </button>
+      {rozbaleno && seznam}
+      {dialogEl}
     </section>
+  );
+}
+
+function CalendarCheckIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: "inherit" }}>
+      <rect x="3" y="4" width="18" height="17" rx="3" />
+      <path d="M8 2v4M16 2v4M3 10h18M9 15l2 2 4-4" />
+    </svg>
   );
 }
 
