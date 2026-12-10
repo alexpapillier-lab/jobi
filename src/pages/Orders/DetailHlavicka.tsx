@@ -36,8 +36,7 @@ import {
   exportWarrantyToPDF,
   printWarranty,
 } from "./tiskZakazky";
-import { technikPrace } from "../../lib/rootOwner";
-import { nazevPolozkySModelem } from "../../lib/souhrnnaFaktura";
+import { opravyZJsonu, polozkyFakturyZeZakazky } from "../../lib/souhrnnaFaktura";
 import type { NastaveniPokladny } from "../../lib/pokladna";
 import { ZaplatitZakazku } from "./ZaplatitZakazku";
 
@@ -531,7 +530,14 @@ export function DetailHlavicka({
                   key="create-invoice"
                   onClick={() => {
                     const t = detailedTicket;
-                    const repairs = (t.performedRepairs || []).filter((r) => r.name);
+                    // Položky, ceny a sleva ze sdíleného výpočtu – stejně jako
+                    // automatická faktura při změně stavu (faktury-automaticky).
+                    const items = polozkyFakturyZeZakazky({
+                      deviceLabel: t.deviceLabel ?? null,
+                      opravy: opravyZJsonu(t.performedRepairs ?? []),
+                      discountType: t.discountType ?? null,
+                      discountValue: t.discountValue ?? null,
+                    }, { sazba: sazbaProNovouPolozku(dph), cenySDph: dph.pricesIncludeVat });
                     onCreateInvoice({
                       ticketId: t.id,
                       customerId: t.customerId || undefined,
@@ -542,16 +548,7 @@ export function DetailHlavicka({
                       customerAddress: [t.customerAddressStreet, t.customerAddressCity, t.customerAddressZip].filter(Boolean).join(", ") || undefined,
                       branchId: t.branchId ?? null,
                       firmaId: t.firmaId ?? null,
-                      items: repairs.length > 0 ? repairs.map((r) => ({
-                        // Hodinová práce jde na fakturu jako hodiny × sazba, ne 1 ks.
-                        // Před opravu model zařízení: „iPhone 13 · Výměna displeje“.
-                        name: nazevPolozkySModelem(t.deviceLabel, r.type === "hourly" && technikPrace(r) ? `${r.name} (${technikPrace(r)})` : r.name),
-                        qty: r.type === "hourly" && (r.hodiny ?? 0) > 0 ? r.hodiny! : 1,
-                        unit: r.type === "hourly" ? "h" : "ks",
-                        unit_price: r.type === "hourly" && (r.hodiny ?? 0) > 0 ? (r.sazba ?? 0) : (r.price ?? 0),
-                        // Neplátce DPH má 0; dřív tu bylo napevno 21 %.
-                        vat_rate: sazbaProNovouPolozku(dph),
-                      })) : undefined,
+                      items: items.length > 0 ? items : undefined,
                     });
                   }}
                   title="Vytvořit fakturu z této zakázky"

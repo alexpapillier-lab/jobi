@@ -81,6 +81,9 @@
     "email-odhlaseni": {},
     "entitlements-manage": {},
     "error-logs-list": {},
+    "faktury-automaticky": {
+      "poznamka": "Vlastník/člen A s ticket_id servisu B → 404 (zakázka se čte pod RLS uživatele), anonym → 401. Režim souhrny jen přes is_owner_or_admin, plánované režimy (fronta, souhrny-vse) jen s tajemstvím z Vaultu."
+    },
     "gdpr-anonymizace": {},
     "invite-accept": {},
     "invite-delete": {},
