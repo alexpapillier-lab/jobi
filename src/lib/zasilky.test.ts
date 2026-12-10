@@ -219,6 +219,8 @@ describe("historie zásilky", () => {
     );
     expect(h.find((u) => u.text === "Přeprava DPD objednána")?.kdo).toBe("u7");
     expect(h.map((u) => u.text)).toEqual(["Zásilka založena", "Odeslána bez zakázek", "Přeprava DPD objednána", "DPD: balík doručen", "Zásilka převzata"]);
+    const p = historieZasilky(zas({}), kod, null, { createdAt: "2026-09-10T11:10:00Z", createdBy: "u8", cancelledAt: "2026-09-10T11:20:00Z", cancelledBy: "u8", deliveredAt: null });
+    expect(p.map((u) => u.text)).toEqual(["Zásilka založena", "Odeslána bez zakázek", "Přeprava PPL založena (štítek)", "Přeprava PPL zrušena"]);
     const s = historieZasilky(zas({ status: "cancelled", cancelledAt: "2026-09-10T12:00:00Z", cancelledBy: "u5" }), kod);
     expect(s[s.length - 1]).toEqual({ kdy: "2026-09-10T12:00:00Z", text: "Zásilka stornována", kdo: "u5" });
   });
@@ -274,6 +276,20 @@ describe("přeprava v historii zakázky", () => {
     expect(h.find((x) => x.titulek === "DPD: přeprava zrušena")).toMatchObject({ kdo: "u4" });
     expect(h.some((x) => x.titulek === "DPD: vytvořen štítek")).toBe(true);
     expect(h.some((x) => x.titulek.includes("sledování"))).toBe(false);
+  });
+
+  it("PPL: štítek, doručení a storno; odmítnutý pokus se nepíše", () => {
+    const ppl = {
+      id: "p1", shipmentId: z.id, status: "delivered", statusText: "Delivered", shipmentNumbers: ["40990000001"],
+      createdAt: "2026-11-10T09:00:00Z", createdBy: "u5", cancelledAt: null, cancelledBy: null, deliveredAt: "2026-11-11T12:00:00Z", trackingAt: "2026-11-11T12:05:00Z",
+    };
+    const h = historiePrepravy("t", [z], [], nazev, [ppl, { ...ppl, id: "p0", status: "error", shipmentNumbers: [], deliveredAt: null }]);
+    expect(h.filter((x) => x.titulek.startsWith("PPL")).map((x) => x.titulek)).toEqual(["PPL: doručeno", "PPL: vytvořen štítek"]);
+    expect(h.find((x) => x.titulek === "PPL: vytvořen štítek")).toMatchObject({ popis: "Z-0012 · Brno → Praha · zásilka 40990000001", kdo: "u5" });
+    const zrusena = historiePrepravy("t", [z], [], nazev, [{ ...ppl, status: "cancelled", deliveredAt: null, cancelledAt: "2026-11-10T10:00:00Z", cancelledBy: "u6" }]);
+    expect(zrusena.find((x) => x.titulek === "PPL: zásilka stornována")).toMatchObject({ kdo: "u6" });
+    expect(historiePrepravy("t", [z], [], nazev, [{ ...ppl, status: "in_transit", deliveredAt: null }]).find((x) => x.titulek === "PPL: poslední stav ze sledování")?.popis)
+      .toBe("Delivered · zásilka 40990000001");
   });
 
   it("zakázka, která v zásilce není, nemá v historii žádný pohyb", () => {
