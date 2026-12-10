@@ -34,11 +34,16 @@ async function naProdukty(page: Page) {
 }
 
 function radek(page: Page, nazev: string) {
-  return page.locator(`:text-is("${nazev}"):visible`).first().locator('xpath=ancestor::*[.//button[@aria-label="Přidat kus"]][1]');
+  return page.locator(`button.sk-radek[data-dil="${nazev}"]`);
+}
+
+/** Detail dílu (otevře se klikem na řádek) – Objednat, +/− po skladech. */
+function detail(page: Page, nazev: string) {
+  return page.getByRole("complementary", { name: `Detail dílu ${nazev}` });
 }
 
 async function pocetKusu(page: Page): Promise<number> {
-  const text = await radek(page, PRODUKT).innerText();
+  const text = await radek(page, PRODUKT).locator(".sk-kusy").innerText();
   return Number((text.match(/(\d+) ks/) ?? [])[1] ?? -1);
 }
 
@@ -52,8 +57,10 @@ test("z produktu vznikne návrh objednávky u jeho dodavatele", async ({ page })
   kusuPred = await pocetKusu(page);
   expect(kusuPred).toBeGreaterThanOrEqual(0);
 
-  await radek(page, PRODUKT).getByRole("button", { name: "Objednat" }).click();
-  await expect(page.getByText(/přidán do návrhu/i).first()).toBeVisible({ timeout: 20_000 });
+  await radek(page, PRODUKT).click();
+  await detail(page, PRODUKT).getByRole("button", { name: "Objednat" }).click();
+  // „1 ks přidán“ / „3 ks přidáno“ – kolik, navrhne detail podle minima a spotřeby.
+  await expect(page.getByText(/přidán[o]? do návrhu/i).first()).toBeVisible({ timeout: 20_000 });
 });
 
 test("návrh se odešle a přijme na sklad, zásoba naroste", async ({ page }) => {
@@ -114,8 +121,9 @@ test("přijatá objednávka zůstane v historii i po přenačtení", async ({ pa
   await expect(radek(page, PRODUKT)).toBeVisible({ timeout: 20_000 });
   // Odepíše se přesně tolik kusů, kolik se přijalo – jinak zásoba testovacího
   // produktu s každým během roste (a další běh pak padá na jiném čísle).
+  await radek(page, PRODUKT).click();
   for (let i = 0; i < prijato; i++) {
-    await radek(page, PRODUKT).getByRole("button", { name: "Odebrat kus" }).click();
+    await detail(page, PRODUKT).getByRole("button", { name: "Odebrat kus" }).first().click();
     await pockejNaZapisSnimku(page, "jobi_sklad_neulozeno_v1");
   }
   expect(await pocetKusu(page)).toBe(kusuPred);

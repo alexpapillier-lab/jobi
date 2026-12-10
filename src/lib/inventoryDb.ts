@@ -51,6 +51,8 @@ export type Product = {
   supplierId?: string | null;
   /** Kód dílu u dodavatele – jde do textu objednávky. */
   supplierSku?: string | null;
+  /** EAN / čárový kód výrobce. Hledá se podle něj a čtečka podle něj díl najde. */
+  barcode?: string | null;
   sku?: string;
   description?: string;
   imageUrl?: string;
@@ -73,7 +75,13 @@ export function minimalniZasoba(p: { minStock?: number | null }): number {
  * Sloupce produktu, které starší server nemusí mít. Čtení i zápis se při
  * chybě „column … does not exist“ zopakují bez nich.
  */
-const NOVE_SLOUPCE_PRODUKTU = ["min_stock", "supplier_id", "supplier_sku"] as const;
+const NOVE_SLOUPCE_PRODUKTU = ["min_stock", "supplier_id", "supplier_sku", "barcode"] as const;
+/**
+ * Nejnovější sloupce (migrace 20270111100000). Při jejich absenci se nejdřív
+ * zkouší vynechat jen je – kdyby se rovnou vynechaly všechny nové, zápis by
+ * na serveru, který min_stock už má, přepsal minimální zásobu na null.
+ */
+const NEJNOVEJSI_SLOUPCE_PRODUKTU = ["barcode"] as const;
 
 function jeChybaChybejicihoSloupce(err: { code?: string; message?: string } | null | undefined): boolean {
   if (!err) return false;
@@ -83,11 +91,11 @@ function jeChybaChybejicihoSloupce(err: { code?: string; message?: string } | nu
 }
 
 /** Řádky produktu bez sloupců, které starý server nezná. */
-function bezNovychSloupcu<T extends Record<string, unknown>>(rows: T[]): Omit<T, (typeof NOVE_SLOUPCE_PRODUKTU)[number]>[] {
+function bezSloupcu<T extends Record<string, unknown>>(rows: T[], sloupce: readonly string[]): Partial<T>[] {
   return rows.map((r) => {
     const kopie: Record<string, unknown> = { ...r };
-    for (const s of NOVE_SLOUPCE_PRODUKTU) delete kopie[s];
-    return kopie as Omit<T, (typeof NOVE_SLOUPCE_PRODUKTU)[number]>;
+    for (const s of sloupce) delete kopie[s];
+    return kopie as Partial<T>;
   });
 }
 
@@ -100,8 +108,11 @@ async function upsertProduktu(supabase: any, rows: ReturnType<typeof radekProduk
   const prvni = await supabase.from("inventory_products").upsert(rows, { onConflict: "id" });
   if (!prvni.error) return null;
   if (!jeChybaChybejicihoSloupce(prvni.error)) return prvni.error;
-  const druhy = await supabase.from("inventory_products").upsert(bezNovychSloupcu(rows), { onConflict: "id" });
-  return druhy.error ?? null;
+  const druhy = await supabase.from("inventory_products").upsert(bezSloupcu(rows, NEJNOVEJSI_SLOUPCE_PRODUKTU), { onConflict: "id" });
+  if (!druhy.error) return null;
+  if (!jeChybaChybejicihoSloupce(druhy.error)) return druhy.error;
+  const treti = await supabase.from("inventory_products").upsert(bezSloupcu(rows, NOVE_SLOUPCE_PRODUKTU), { onConflict: "id" });
+  return treti.error ?? null;
 }
 
 const ZAKLADNI_SLOUPCE_PRODUKTU = "id, name, price, purchase_price, sku, description, image_url, category_id, model_ids, repair_ids, created_at, public_visible";
@@ -128,6 +139,9 @@ async function vybratProdukty(supabase: any, serviceId: string) {
     );
   const prvni = await dotaz(`${ZAKLADNI_SLOUPCE_PRODUKTU}, ${NOVE_SLOUPCE_PRODUKTU.join(", ")}`);
   if (!prvni.error || !jeChybaChybejicihoSloupce(prvni.error)) return prvni;
+  const bezNejnovejsich = NOVE_SLOUPCE_PRODUKTU.filter((s) => !(NEJNOVEJSI_SLOUPCE_PRODUKTU as readonly string[]).includes(s));
+  const druhy = await dotaz(`${ZAKLADNI_SLOUPCE_PRODUKTU}, ${bezNejnovejsich.join(", ")}`);
+  if (!druhy.error || !jeChybaChybejicihoSloupce(druhy.error)) return druhy;
   return dotaz(ZAKLADNI_SLOUPCE_PRODUKTU);
 }
 
@@ -217,6 +231,7 @@ function mapProductRow(r: {
   min_stock?: number | string | null;
   supplier_id?: string | null;
   supplier_sku?: string | null;
+  barcode?: string | null;
 }, stavy: Record<string, number>): Product {
   const modelIds = Array.isArray(r.model_ids) ? (r.model_ids as string[]) : [];
   const repairIds = Array.isArray(r.repair_ids) ? (r.repair_ids as string[]) : undefined;
@@ -232,6 +247,7 @@ function mapProductRow(r: {
     minStock: r.min_stock === null || r.min_stock === undefined ? null : Number(r.min_stock),
     supplierId: r.supplier_id ?? null,
     supplierSku: r.supplier_sku ?? null,
+    barcode: r.barcode ?? null,
     sku: r.sku ?? undefined,
     description: r.description ?? undefined,
     imageUrl: r.image_url ?? undefined,
@@ -321,6 +337,7 @@ export function radekProduktu(p: Product, serviceId: string, i: number) {
     min_stock: p.minStock ?? null,
     supplier_id: p.supplierId ?? null,
     supplier_sku: p.supplierSku?.trim() || null,
+    barcode: p.barcode?.trim() || null,
     sku: p.sku ?? null,
     description: p.description ?? null,
     image_url: p.imageUrl ?? null,

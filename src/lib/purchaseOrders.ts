@@ -505,10 +505,16 @@ export async function loadReservations(serviceId: string | null): Promise<PoVysl
   const supabase = getSupabaseClient();
   if (!supabase || !serviceId) return bezKlienta(new Map());
   try {
-    const res = await (supabase.from("inventory_reservations") as any)
-      .select("product_id, qty, status")
-      .eq("service_id", serviceId)
-      .eq("status", "reserved");
+    // Stránkovat: PostgREST vrátí nejvýš 1000 řádků a o zbytku mlčí – servis
+    // s víc aktivními rezervacemi by u části dílů viděl „rezervováno 0“.
+    const res = await fetchAllPages<{ product_id: string; qty: number | string }>((od, doo) =>
+      (supabase.from("inventory_reservations") as any)
+        .select("id, product_id, qty")
+        .eq("service_id", serviceId)
+        .eq("status", "reserved")
+        .order("id")
+        .range(od, doo),
+    );
     if (res.error) return selhani(new Map(), res.error);
     const out = new Map<string, number>();
     for (const r of (res.data ?? []) as { product_id: string; qty: number | string }[]) {

@@ -24,14 +24,25 @@ async function naSklad(page: Page) {
   await expect(page.getByLabel("Hledat produkt").first()).toBeVisible({ timeout: 30_000 });
 }
 
-/** Řádek produktu i s tlačítky na počet kusů. */
+/** Řádek dílu v seznamu (počet kusů, cena). */
 function radek(page: Page, nazev: string) {
-  return page.locator(`:text-is("${nazev}"):visible`).first().locator('xpath=ancestor::*[.//button[@aria-label="Přidat kus"]][1]');
+  return page.locator(`button.sk-radek[data-dil="${nazev}"]`);
+}
+
+/** Detail dílu – tady jsou +/− po skladech, Upravit a Smazat. */
+function detail(page: Page, nazev: string) {
+  return page.getByRole("complementary", { name: `Detail dílu ${nazev}` });
 }
 
 async function najdi(page: Page, nazev: string) {
   await page.getByLabel("Hledat produkt").first().fill(nazev);
-  await expect(page.locator(`:text-is("${nazev}"):visible`).first()).toBeVisible({ timeout: 20_000 });
+  await expect(radek(page, nazev)).toBeVisible({ timeout: 20_000 });
+}
+
+async function otevriDetail(page: Page, nazev: string) {
+  await najdi(page, nazev);
+  await radek(page, nazev).click();
+  await expect(detail(page, nazev)).toBeVisible();
 }
 
 test("nový produkt se založí i s počtem kusů a cenou", async ({ page }) => {
@@ -39,16 +50,16 @@ test("nový produkt se založí i s počtem kusů a cenou", async ({ page }) => 
   await prihlasSe(page);
   await naSklad(page);
 
-  await page.getByRole("button", { name: "Nový produkt" }).first().click();
+  await page.getByRole("button", { name: "Nový díl" }).first().click();
   await page.getByRole("checkbox", { name: "Nepřiřazovat k zařízení" }).check();
-  await page.getByPlaceholder("Název produktu…").fill(produkt);
-  await page.getByPlaceholder("Sklad (ks)").fill("5");
-  await page.getByPlaceholder("Cena (Kč)").first().fill("249");
-  await page.getByRole("button", { name: "Přidat produkt" }).click();
+  await page.getByLabel("Název dílu").fill(produkt);
+  await page.getByLabel("Počáteční stav (ks)").fill("5");
+  await page.getByLabel("Prodejní cena (Kč)").fill("249");
+  await page.getByRole("button", { name: "Přidat díl" }).click();
 
-  /* Hláška „Produkt přidán" se ukazuje teprve po potvrzení z databáze –
-     dokud nesvítí, produkt je jen na obrazovce. */
-  await expect(page.getByText("Produkt přidán").first()).toBeVisible({ timeout: 30_000 });
+  /* Hláška „Díl přidán" se ukazuje teprve po potvrzení z databáze –
+     dokud nesvítí, díl je jen na obrazovce. */
+  await expect(page.getByText("Díl přidán").first()).toBeVisible({ timeout: 30_000 });
   await najdi(page, produkt);
   await expect(radek(page, produkt)).toContainText("5 ks");
   await pockejNaZapisSkladu(page);
@@ -68,9 +79,9 @@ test("přidaný kus přežije odchod ze stránky hned po kliknutí", async ({ pa
   test.setTimeout(120_000);
   await prihlasSe(page);
   await naSklad(page);
-  await najdi(page, produkt);
+  await otevriDetail(page, produkt);
 
-  await radek(page, produkt).getByRole("button", { name: "Přidat kus" }).click();
+  await detail(page, produkt).getByRole("button", { name: "Přidat kus" }).first().click();
   await expect(radek(page, produkt)).toContainText("6 ks");
 
   /* Odchod dřív, než uběhne odklad ukládání (1,2 s). Přesně takhle se dřív
@@ -99,7 +110,8 @@ test("změna skladu při výpadku sítě se doplní sama, až se spojení vrát�
     route.request().method() === "GET" ? route.continue() : route.abort("failed"),
   );
 
-  await radek(page, produkt).getByRole("button", { name: "Přidat kus" }).click();
+  await radek(page, produkt).click();
+  await detail(page, produkt).getByRole("button", { name: "Přidat kus" }).first().click();
   await expect(radek(page, produkt)).toContainText("7 ks");
 
   const ukazatel = page.locator("[data-neulozene-zmeny]");
@@ -148,14 +160,14 @@ test("úklid: testovací produkty se ze skladu smažou", async ({ page }) => {
      Maže se přes rozhraní, takže se u toho ověří i mazání. */
   await page.getByLabel("Hledat produkt").first().fill("Díl E2E");
   for (let i = 0; i < 30; i++) {
-    const prvni = page.locator(':text-matches("^Díl E2E ", ""):visible').first();
+    const prvni = page.locator('button.sk-radek[data-dil^="Díl E2E "]').first();
     if ((await prvni.count()) === 0) break;
-    const rad = prvni.locator('xpath=ancestor::*[.//button[@aria-label="Přidat kus"]][1]');
-    await rad.getByRole("button", { name: "Smazat" }).click();
+    await prvni.click();
+    await page.getByRole("complementary", { name: /^Detail dílu Díl E2E / }).getByRole("button", { name: "Smazat" }).click();
     await page.getByRole("button", { name: "Smazat produkt" }).click();
-    await expect(page.getByText("Produkt smazán").first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("Díl smazán").first()).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(500);
   }
   await pockejNaZapisSkladu(page);
-  await expect(page.locator(':text-matches("^Díl E2E ", ""):visible')).toHaveCount(0);
+  await expect(page.locator('button.sk-radek[data-dil^="Díl E2E "]')).toHaveCount(0);
 });

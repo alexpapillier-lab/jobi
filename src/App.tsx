@@ -1435,7 +1435,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
         <CiziServis serviceId={activeServiceId} onPristupZiskan={() => { void refreshServices(); }} />
         <StatusesProvider activeServiceId={activeServiceId}>
         {/* Uvnitř StatusesProvider: sekce „Zákazníci – SMS“ ukazuje stav zakázky. */}
-        <ChatPlovouci serviceId={activeServiceId} userId={session.user.id} profil={userProfile ? { nickname: userProfile.nickname, avatarUrl: userProfile.avatarUrl } : null} zapnuto={chatZapnuty && hasModule("tym")} bublinaSkryta={activePage === "invoices"} sms={smsEnabled ? { neprectene: globalSmsUnreadCount } : null} />
+        <ChatPlovouci serviceId={activeServiceId} userId={session.user.id} profil={userProfile ? { nickname: userProfile.nickname, avatarUrl: userProfile.avatarUrl } : null} zapnuto={chatZapnuty && hasModule("tym")} bublinaSkryta={activePage === "invoices" || (isNarrowFab && activePage === "inventory")} sms={smsEnabled ? { neprectene: globalSmsUnreadCount } : null} />
         <BranchProvider serviceId={activeServiceId} userId={presenceUserId} enabled={hasModule("branches")}>
         <AppTourOverlay
           active={isTourActive}
@@ -1781,6 +1781,9 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
               odeslat, takže se zpráva nedala odeslat vůbec. */}
           {uiCfg.app.fabNewOrderEnabled !== false &&
             !(isNarrowFab && activePage === "sms") &&
+            /* Na telefonu má Sklad dole vlastní lištu (Příjem zboží, Nový díl);
+               kolečko by ji zakrylo. */
+            !(isNarrowFab && activePage === "inventory") &&
             /* V Nastavení překrývalo pruh „Neuložené změny“ a ve Fakturách
                formulář – tam se nová zakázka nezakládá. */
             activePage !== "settings" &&

@@ -360,8 +360,10 @@ test("díl, který se do objednávky nezapsal, na obrazovce nezůstane", async (
 
   await page.getByRole("button", { name: /^Produkty/ }).first().click();
   await page.getByLabel("Hledat produkt").fill("AUDIT");
-  await page.getByRole("button", { name: "Objednat" }).first().click();
-  await expect(page.getByText(/přidán do návrhu/i).first()).toBeVisible({ timeout: 30_000 });
+  // Objednat je v detailu dílu – otevře se klikem na řádek.
+  await page.locator('button.sk-radek[data-dil*="AUDIT"]').first().click();
+  await page.getByRole("complementary", { name: /^Detail dílu / }).getByRole("button", { name: "Objednat" }).click();
+  await expect(page.getByText(/přidán[o]? do návrhu/i).first()).toBeVisible({ timeout: 30_000 });
 
   await page.getByRole("button", { name: /^Objednávky/ }).first().click();
   await page.getByText(/^OBJ/).first().click();
