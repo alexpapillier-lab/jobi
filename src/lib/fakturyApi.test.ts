@@ -149,6 +149,9 @@ describe("dodavatel", () => {
     expect(sPobockou).toMatchObject({ ico: "22222222", dic: "", addressCity: "Brno", name: "Servis s.r.o." });
     const sFirmou = udajeDodavatele(firma, null, { nazev: "Druhá s.r.o.", ico: "33333333", dic: null, bank_account: "999/0300" });
     expect(sFirmou).toMatchObject({ name: "Druhá s.r.o.", ico: "33333333", dic: "", bankAccount: "999/0300", addressCity: "Plzeň" });
+    // Neplátce DPH bez DIČ, zápis v rejstříku firmy (companyDataForFirma).
+    expect(udajeDodavatele(firma, null, { nazev: "Třetí s.r.o.", dic: "CZ44444444", platce_dph: false, zapis_rejstrik: "OR C 1" })).toMatchObject({ dic: "", registration: "OR C 1" });
+    expect(udajeDodavatele(firma, null, { nazev: "Čtvrtá s.r.o.", dic: "CZ55555555", platce_dph: true })).toMatchObject({ dic: "CZ55555555" });
   });
   it("sloupce supplier_* jako dodavatelZFirmy v aplikaci", () => {
     expect(sloupceDodavatele(firma)).toMatchObject({ supplier_name: "Servis s.r.o.", supplier_address: "Hlavní 1, Plzeň, 30100", supplier_swift: null });

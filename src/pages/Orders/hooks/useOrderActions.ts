@@ -272,7 +272,8 @@ type CreateTicketParams = {
    * Firma zařízení podle pravidel (Nastavení → Firmy), když ji člověk
    * nevybral ručně (`newDraft.firmaId === undefined`). null = hlavní firma.
    */
-  firmaProZarizeni?: (deviceLabel: string) => string | null;
+  /** Servis má zapnutá pravidla přiřazení firmy (pak se ručně vybraná hlavní firma ukládá jako ruční). */
+  pravidlaFiremZapnuta?: boolean;
 };
 
 type SaveTicketChangesParams = {
@@ -346,7 +347,7 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
   } = deps;
 
   const vytvorZakazku = useCallback(async (params: CreateTicketParams): Promise<boolean> => {
-    const { newDraft, branch, customerMatchDecision, onSuccess, draftCaptureToken, firmaProZarizeni } = params;
+    const { newDraft, branch, customerMatchDecision, onSuccess, draftCaptureToken, pravidlaFiremZapnuta } = params;
 
     if (!activeServiceId || !supabase) {
       showToast("Vytváření zakázek vyžaduje přihlášení a aktivní službu", "error");
@@ -416,11 +417,12 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
         const payload = {
           service_id: activeServiceId,
           branch_id: branch?.id ?? null,
-          // Firma: ručně vybraná, jinak podle pravidel pro zařízení; hlavní firma je null.
-          ...(() => {
-            const firmaId = newDraft.firmaId !== undefined ? newDraft.firmaId : (firmaProZarizeni?.((dev.deviceLabel || "").trim()) ?? null);
-            return firmaId ? { firma_id: firmaId } : {};
-          })(),
+          // Firma: ručně vybraná se pošle (server ji označí jako ruční), jinak ji
+          // určí pravidla na serveru (trigger tickets_firma_podle_pravidel).
+          // Ručně vybraná hlavní firma (null) potřebuje příznak, jinak by ji
+          // pravidla přepsala.
+          ...(newDraft.firmaId ? { firma_id: newDraft.firmaId } : {}),
+          ...(newDraft.firmaId === null && pravidlaFiremZapnuta ? { firma_rucne: true } : {}),
           code,
           title: (dev.deviceLabel || "").trim() || "Nová zakázka",
           status: statusKey,

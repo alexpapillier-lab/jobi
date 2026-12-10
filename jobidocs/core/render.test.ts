@@ -1,6 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { DOC_TYPES, defaultTemplate, renderDocument, sampleData, DEFAULT_BRAND, DEFAULT_THEME, variablesToDocumentData, migrateV1Config, substitute, isEmptyAfterSubstitution, formatMoney, formatDate, monthsText } from "./index.js";
 
+describe("zápis v rejstříku firmy dokladu", () => {
+  const zapis = "zapsaná v obchodním rejstříku vedeném Krajským soudem v Plzni, oddíl C, vložka 1";
+  it("tiskne se v hlavičce zakázkového listu i v tabulce dodavatele na faktuře", () => {
+    for (const druh of ["zakazkovy_list", "faktura"] as const) {
+      const data = sampleData(druh);
+      const html = renderDocument({ template: defaultTemplate(druh), brand: DEFAULT_BRAND, theme: DEFAULT_THEME, options: { mode: "print" as const }, data: { ...data, service: { ...data.service, registration: zapis } } });
+      expect(html, druh).toContain(zapis);
+    }
+  });
+  it("bez zápisu se nic navíc netiskne", () => {
+    const html = renderDocument({ template: defaultTemplate("faktura"), brand: DEFAULT_BRAND, theme: DEFAULT_THEME, options: { mode: "print" as const }, data: sampleData("faktura") });
+    expect(html).not.toContain(">Zápis<");
+  });
+});
+
 describe("podpis a elektronické odsouhlasení při převzetí", () => {
   const args = { template: defaultTemplate("zakazkovy_list"), brand: DEFAULT_BRAND, theme: DEFAULT_THEME, options: { mode: "print" as const } };
   const consent = { id: "ABC123", signedAt: "2026-10-13T12:32:00Z", method: "checkbox", source: "servis.iswap.cz", ip: "203.0.113.7", termsVersion: "v3" };

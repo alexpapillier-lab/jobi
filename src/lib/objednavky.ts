@@ -1,5 +1,6 @@
 import { supabase, supabaseUrl, supabaseAnonKey, supabaseFetch } from "./supabaseClient";
 import { odebirejZmeny } from "./zivyOdber";
+import { predaniZObjednavky } from "../../supabase/functions/_shared/zpusobPredani";
 import type { DevicesData } from "./catalogStorage";
 import type { PerformedRepair } from "../components/orders/types";
 import type { DeviceRow, NewOrderDraft, TicketEx } from "../pages/Orders/typy";
@@ -266,8 +267,8 @@ export function objednavkaNaKoncept(o: WebObjednavka, p: PodkladyPrijmu = {}): N
     purchaseProof: "",
     findMyOff: false,
     requestedRepair: pozadovanaOprava,
-    handoffMethod: s(o.doprava_tam) ? `Poštou – ${s(o.doprava_tam)}` : (p.handoffDefault ?? ""),
-    handbackMethod: s(o.doprava_zpet) ? `Poštou – ${s(o.doprava_zpet)}` : (p.handbackDefault ?? ""),
+    handoffMethod: predaniZObjednavky(o.doprava_tam) || (p.handoffDefault ?? ""),
+    handbackMethod: predaniZObjednavky(o.doprava_zpet) || (p.handbackDefault ?? ""),
     deviceNote: poznamka,
     externalId: o.externi_cislo,
     estimatedPrice: undefined,
@@ -351,7 +352,7 @@ export function objednavkaNaKonceptReklamace(o: WebObjednavka, k: KonceptReklama
     serialOrImei: s(o.sn_imei),
     devicePasscode: s(o.heslo_zarizeni),
     deviceAccessories: s(o.prislusenstvi),
-    handoffMethod: s(o.doprava_tam) ? `Poštou – ${s(o.doprava_tam)}` : k.handoffMethod,
+    handoffMethod: predaniZObjednavky(o.doprava_tam) || k.handoffMethod,
     popisZavady: [pozadovano, zavada && zavada !== pozadovano ? zavada : ""].filter(Boolean).join(" – "),
     poznamkaTechnik: poznamka,
     objednavka: { id: o.id, cislo: o.externi_cislo, zdroj: s(o.zdroj) || null },

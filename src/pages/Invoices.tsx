@@ -1173,7 +1173,9 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
       // Prázdné pole dodavatele doplní doklad z firemních údajů – musí to být údaje
       // firmy faktury, jinak by neplátci bez DIČ přibylo DIČ hlavní firmy.
       const cdFaktury = companyDataForFirma(companyDataForBranch(safeLoadCompanyData(), getCachedBranch(activeServiceId, inv.branch_id)), getCachedFirma(activeServiceId, inv.firma_id));
-      return invoiceDocumentData(inv, items, cdFaktury, dph.vatPayer, undefined, souvisejici);
+      // Firma faktury, která není plátce DPH, vypne rekapitulaci i v servisu plátce
+      // (opačný případ – plátce ve servisu neplátce – zatím neřešíme, viz PR).
+      return invoiceDocumentData(inv, items, cdFaktury, dph.vatPayer && cdFaktury.vatPayer !== false, undefined, souvisejici);
     },
     [loadItemsFor, dph.vatPayer],
   );

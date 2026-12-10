@@ -69,6 +69,7 @@ var VARIABLES = [
   { key: "service.person", label: "Kontaktní osoba", group: G.service, sample: "Jakub Zima" },
   { key: "service.ico", label: "IČO servisu", group: G.service, sample: "01028359" },
   { key: "service.dic", label: "DIČ servisu", group: G.service, sample: "" },
+  { key: "service.registration", label: "Zápis v rejstříku", group: G.service, sample: "zapsaná v obchodním rejstříku vedeném Krajským soudem v Plzni, oddíl C, vložka 0000" },
   { key: "service.address", label: "Adresa servisu", group: G.service, sample: "U Vokovické školy 299/4, 160 00 Praha" },
   { key: "service.phone", label: "Telefon servisu", group: G.service, sample: "+420 773 118 472" },
   { key: "service.email", label: "E-mail servisu", group: G.service, sample: "servis@iswap.cz" },
@@ -603,7 +604,7 @@ function faktura() {
     {
       id: id("b"),
       type: "columns",
-      left: [fields([row("Název", "{{service.name}}"), row("IČO", "{{service.ico}}"), row("DIČ", "{{service.dic}}"), row("Adresa", "{{service.address}}"), row("E-mail", "{{service.email}}"), row("Telefon", "{{service.phone}}")], "Dodavatel", "table")],
+      left: [fields([row("Název", "{{service.name}}"), row("IČO", "{{service.ico}}"), row("DIČ", "{{service.dic}}"), row("Adresa", "{{service.address}}"), row("E-mail", "{{service.email}}"), row("Telefon", "{{service.phone}}"), row("Zápis", "{{service.registration}}")], "Dodavatel", "table")],
       right: [fields([row("Název", "{{customer.name}}"), row("IČO", "{{customer.ico}}"), row("DIČ", "{{customer.dic}}"), row("Adresa", "{{customer.address}}"), row("E-mail", "{{customer.email}}")], "Odběratel", "table")]
     },
     fields([row("Datum vystavení", "{{dates.issued}}"), row("Datum zdanitelného plnění", "{{dates.taxable}}"), row("Datum splatnosti", "{{dates.due}}"), row("Variabilní symbol", "{{payment.vs}}"), row("Zakázka", "{{relatedNumber}}")]),
@@ -2660,7 +2661,8 @@ function renderSlotItem(ctx, item, titleOverride) {
       const name = s.name || (ctx.editor ? "Název servisu" : "");
       const line1 = [s.address, s.ico ? `IČO ${s.ico}` : void 0, s.dic ? `DIČ ${s.dic}` : void 0].filter(Boolean);
       const line2 = [s.phone, s.email, s.web].filter(Boolean);
-      const contact = item.showContact !== false && (line1.length || line2.length) ? `<div class="brand-contact">${line1.length ? `<div>${line1.map((x) => escapeHtml(x)).join(" · ")}</div>` : ""}${line2.length ? `<div>${line2.map((x) => escapeHtml(x)).join(" · ")}</div>` : ""}</div>` : "";
+      const line3 = s.registration?.trim();
+      const contact = item.showContact !== false && (line1.length || line2.length || line3) ? `<div class="brand-contact">${line1.length ? `<div>${line1.map((x) => escapeHtml(x)).join(" · ")}</div>` : ""}${line2.length ? `<div>${line2.map((x) => escapeHtml(x)).join(" · ")}</div>` : ""}${line3 ? `<div>${escapeHtml(line3)}</div>` : ""}</div>` : "";
       return wrapItem(`<div class="brand-name">${escapeHtml(name)}</div>${contact}`);
     }
     case "logo": {
