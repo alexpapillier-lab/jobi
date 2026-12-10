@@ -95,7 +95,7 @@ export const SKUPINY: Skupina[] = [
   {
     id: "integrace", nazev: "API a účetní integrace", radky: [
       { nazev: "Export faktur do iDokladu a Fakturoidu", odkaz: "/integrace#ucetnictvi", bunka: modul("accounting") },
-      { nazev: "API a webhooky", napoveda: "Pro e-shopy a vlastní systémy: ceník, sklad, objednávky a upozornění na změny.", odkaz: "/integrace#api", bunka: modul("api_catalog") },
+      { nazev: "API a webhooky", napoveda: "Pro e-shopy a vlastní systémy: ceník, sklad, objednávky, faktury a upozornění na změny.", odkaz: "/integrace#api", bunka: modul("api_catalog") },
     ],
   },
   {
