@@ -22,6 +22,10 @@ import { supabase } from "../../lib/supabaseClient";
 import { showToast } from "../Toast";
 import { ChevronDownIcon, MailIcon, PinIcon, SearchIcon, XIcon } from "../icons";
 import { ChatKonverzace } from "./ChatKonverzace";
+import { ChatSmsSeznam } from "./ChatSmsSeznam";
+import { ChatSmsVlakno } from "./ChatSmsVlakno";
+import { useSmsVChatu } from "../../hooks/useSmsVChatu";
+import { jmenoRadku, type SmsPrehledRadek } from "../../lib/smsPrehled";
 import { Avatar, ChatZprava, TextSeZminkami } from "./ChatZprava";
 import { ChatPsani, type Predvyplneni } from "./ChatPsani";
 
@@ -49,7 +53,15 @@ export type ChatPlovouciProps = {
    * plovoucí „+“ v App.tsx.
    */
   bublinaSkryta?: boolean;
+  /**
+   * Sekce „Zákazníci – SMS“ vedle kanálů týmu. Jen když má servis zapnuté
+   * SMS (modul + číslo); `neprectene` je stejné číslo jako odznak SMS v menu.
+   * Bez toho (null) se přepínač vůbec neukáže.
+   */
+  sms?: { neprectene: number } | null;
 };
+
+type Sekce = "tym" | "sms";
 
 const KLIC_OTEVRENO = "jobi_chat_otevreno";
 const KLIC_SIROKY = "jobi_chat_siroky";
@@ -138,7 +150,34 @@ function Odznak({ pocet, maly }: { pocet: number; maly?: boolean }) {
   );
 }
 
-export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta }: ChatPlovouciProps) {
+function PrepinacSekci({ sekce, onZmena, tym, sms }: { sekce: Sekce; onZmena: (s: Sekce) => void; tym: number; sms: number }) {
+  const tlacitko = (hodnota: Sekce, nazev: string, pocet: number, barva: string) => (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={sekce === hodnota}
+      aria-label={pocet > 0 ? `${nazev}, ${pocet} nepřečtených` : nazev}
+      data-chat-sekce={hodnota}
+      onClick={() => onZmena(hodnota)}
+      style={{ flex: hodnota === "tym" ? "0 0 auto" : 1, minWidth: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5, border: "none", borderRadius: 8, padding: hodnota === "tym" ? "5px 12px" : "5px 6px", font: "inherit", fontSize: "var(--text-xs)", fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap", background: sekce === hodnota ? "var(--panel)" : "transparent", color: sekce === hodnota ? "var(--text)" : "var(--muted)", boxShadow: sekce === hodnota ? "var(--shadow-soft)" : "none" }}
+    >
+      <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{nazev}</span>
+      {pocet > 0 && (
+        <span aria-hidden="true" style={{ minWidth: 16, height: 16, padding: "0 4px", borderRadius: 999, background: barva, color: "#fff", fontSize: 10, fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box" }}>
+          {pocet > 99 ? "99+" : pocet}
+        </span>
+      )}
+    </button>
+  );
+  return (
+    <div role="tablist" aria-label="Část chatu" style={{ display: "flex", gap: 2, margin: "8px 8px 2px", padding: 3, borderRadius: 10, background: "var(--panel-2, var(--bg))", border: "1px solid var(--border)" }}>
+      {tlacitko("tym", "Tým", tym, "var(--danger)")}
+      {tlacitko("sms", "Zákazníci – SMS", sms, "var(--success-strong)")}
+    </div>
+  );
+}
+
+export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta, sms = null }: ChatPlovouciProps) {
   const [otevreno, setOtevrenoState] = useState<boolean>(() => nactiOtevreno());
   const setOtevreno = useCallback((v: boolean) => {
     setOtevrenoState(v);
@@ -166,6 +205,15 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
   const [zvuk, setZvuk] = useState(() => jeZvukZapnuty());
   const [predvyplneni, setPredvyplneni] = useState<Predvyplneni>(null);
   const [fokusPsani, setFokusPsani] = useState(false);
+  const [sekceVolba, setSekce] = useState<Sekce>("tym");
+  /** Bez SMS (vypnutý modul, jiný servis) je vždy vidět tým. */
+  const sekce: Sekce = sms ? sekceVolba : "tym";
+  const [smsVyber, setSmsVyber] = useState<{ serviceId: string; radek: SmsPrehledRadek } | null>(null);
+  const smsVybrana = smsVyber && smsVyber.serviceId === serviceId ? smsVyber.radek : null;
+  const smsSeznam = useSmsVChatu(serviceId, otevreno && zapnuto && sekce === "sms");
+  // Řádek vybrané konverzace z čerstvého seznamu (nepřečtené, stav zakázky);
+  // když z něj vypadne (archivace), zůstane poslední známý.
+  const smsRadek = smsVybrana ? smsSeznam.radky.find((r) => r.id === smsVybrana.id) ?? smsVybrana : null;
   const seznam = useRef<HTMLDivElement | null>(null);
   const jsemDole = useRef(true);
   const volbyRef = useRef<HTMLDivElement | null>(null);
@@ -184,6 +232,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
       const d = (e as CustomEvent<OtevritChatDetail>).detail ?? {};
       if (d.kanal && jePlatnyKlic(d.kanal)) setAktivniKanal(d.kanal);
       if (d.text || d.zminka) setPredvyplneni({ text: d.text, zminka: d.zminka });
+      setSekce("tym");
       setSeznamKonverzaci(false);
       setHledam(false);
       setOtevreno(true);
@@ -313,6 +362,22 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
     [upravit]
   );
 
+  const vyberSms = useCallback(
+    (r: SmsPrehledRadek) => {
+      if (serviceId) setSmsVyber({ serviceId, radek: r });
+      setSeznamKonverzaci(false);
+    },
+    [serviceId]
+  );
+
+  const zmenSekci = useCallback((s: Sekce) => {
+    setSekce(s);
+    setHledam(false);
+    setVolbyUpozorneni(false);
+    // Na úzkém panelu se po přepnutí ukáže seznam té části.
+    setSeznamKonverzaci(true);
+  }, []);
+
   if (!aktivni || !serviceId) return null;
 
   const aktivniKanalInfo = chat.kanaly.find((k) => k.kanal === chat.aktivniKanal);
@@ -399,12 +464,19 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
     >
       {/* Hlavička */}
       <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "8px 8px 8px 10px", borderBottom: "1px solid var(--border)", position: "relative" }} ref={volbyRef}>
-        {!siroky && !seznamKonverzaci && uzky && (
+        {!siroky && !seznamKonverzaci && (uzky || sekce === "sms") && (
           <button type="button" aria-label="Zpět na konverzace" onClick={() => setSeznamKonverzaci(true)} style={{ ...hlavickoveTlacitko, color: "var(--accent)", fontSize: 22, fontWeight: 800 }}>
             ‹
           </button>
         )}
-        {!siroky && seznamKonverzaci ? (
+        {sekce === "sms" ? (
+          <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 8, padding: "4px 6px" }}>
+            <MailIcon size={18} color="var(--success-strong)" />
+            <span style={{ fontWeight: 900, fontSize: 15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {!siroky && !seznamKonverzaci && smsRadek ? jmenoRadku(smsRadek) : "Zákazníci – SMS"}
+            </span>
+          </div>
+        ) : !siroky && seznamKonverzaci ? (
           <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 8, padding: "4px 6px" }}>
             <MailIcon size={18} color="var(--accent)" />
             <span style={{ fontWeight: 900, fontSize: 15 }}>Chat týmu</span>
@@ -425,6 +497,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
             {!siroky && !uzky && <ChevronDownIcon size={14} />}
           </button>
         )}
+        {sekce === "tym" && (<>
         <button type="button" aria-label={hledam ? "Zavřít hledání" : "Hledat ve zprávách"} aria-pressed={hledam} onClick={() => { setHledam((h) => !h); setDotaz(""); }} style={{ ...hlavickoveTlacitko, color: hledam ? "var(--accent)" : hlavickoveTlacitko.color }}>
           <SearchIcon size={17} />
         </button>
@@ -439,6 +512,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
         >
           {chat.rezim === "nic" ? "🔕" : "🔔"}
         </button>
+        </>)}
         {!uzky && (
           <button type="button" aria-label={siroky ? "Zúžit panel" : "Rozšířit panel"} title={siroky ? "Zúžit panel" : "Rozšířit panel – konverzace vedle zpráv"} onClick={() => setSiroky(!siroky)} style={{ ...hlavickoveTlacitko, fontSize: 15 }}>
             {siroky ? "⤡" : "⤢"}
@@ -504,7 +578,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
       )}
 
       <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
-        {(siroky || seznamKonverzaci) && !(hledam && !siroky) && (
+        {(siroky || seznamKonverzaci) && !(hledam && !siroky && sekce === "tym") && (
           <div
             style={{
               width: siroky ? 250 : "100%",
@@ -515,20 +589,42 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
               minHeight: 0,
             }}
           >
-            <ChatKonverzace
-              kanaly={chat.kanaly}
-              prehled={chat.prehled}
-              aktivniKanal={chat.aktivniKanal}
-              userId={userId}
-              jmeno={jmenoProPrehled}
-              ztlumene={chat.ztlumene}
-              zvyraznitAktivni={siroky}
-              onVyber={vyberKanal}
-            />
+            {sms && <PrepinacSekci sekce={sekce} onZmena={zmenSekci} tym={chat.celkemNeprectenych} sms={sms.neprectene} />}
+            {sekce === "sms" ? (
+              <ChatSmsSeznam
+                radky={smsSeznam.radky}
+                nacitam={smsSeznam.nacitam}
+                chyba={smsSeznam.chyba}
+                vybranyId={smsRadek?.id ?? null}
+                zvyraznitVybrany={siroky}
+                onVyber={vyberSms}
+              />
+            ) : (
+              <ChatKonverzace
+                kanaly={chat.kanaly}
+                prehled={chat.prehled}
+                aktivniKanal={chat.aktivniKanal}
+                userId={userId}
+                jmeno={jmenoProPrehled}
+                ztlumene={chat.ztlumene}
+                zvyraznitAktivni={siroky}
+                onVyber={vyberKanal}
+              />
+            )}
           </div>
         )}
 
-        {(siroky || !seznamKonverzaci || hledam) && (
+        {sekce === "sms" && (siroky || !seznamKonverzaci) && (
+          smsRadek ? (
+            <ChatSmsVlakno radek={smsRadek} serviceId={serviceId} kompaktni={!siroky} />
+          ) : (
+            <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--muted)", fontSize: "var(--text-sm)", padding: 24, textAlign: "center" }}>
+              Vyberte konverzaci se zákazníkem.
+            </div>
+          )
+        )}
+
+        {sekce === "tym" && (siroky || !seznamKonverzaci || hledam) && (
           <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
             {/* Připnutá zpráva */}
             {!hledam && chat.pripnuta && (

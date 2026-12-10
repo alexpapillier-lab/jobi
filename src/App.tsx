@@ -1432,9 +1432,10 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
             )}
           </>
         )}
-        <ChatPlovouci serviceId={activeServiceId} userId={session.user.id} profil={userProfile ? { nickname: userProfile.nickname, avatarUrl: userProfile.avatarUrl } : null} zapnuto={chatZapnuty && hasModule("tym")} bublinaSkryta={activePage === "invoices"} />
         <CiziServis serviceId={activeServiceId} onPristupZiskan={() => { void refreshServices(); }} />
         <StatusesProvider activeServiceId={activeServiceId}>
+        {/* Uvnitř StatusesProvider: sekce „Zákazníci – SMS“ ukazuje stav zakázky. */}
+        <ChatPlovouci serviceId={activeServiceId} userId={session.user.id} profil={userProfile ? { nickname: userProfile.nickname, avatarUrl: userProfile.avatarUrl } : null} zapnuto={chatZapnuty && hasModule("tym")} bublinaSkryta={activePage === "invoices"} sms={smsEnabled ? { neprectene: globalSmsUnreadCount } : null} />
         <BranchProvider serviceId={activeServiceId} userId={presenceUserId} enabled={hasModule("branches")}>
         <AppTourOverlay
           active={isTourActive}
