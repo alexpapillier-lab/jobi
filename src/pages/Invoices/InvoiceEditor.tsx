@@ -1,10 +1,12 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Button, Card, Input, Label, MenuItem, Segmented } from "../../components/ui";
 import { SectionHeading } from "../../components/SectionHeading";
 import { ChevronDownIcon, DocumentIcon, PlusIcon, UserIcon, XIcon } from "../../components/icons";
 import { CustomerAutocomplete, type CustomerMatch } from "../../components/orders/CustomerAutocomplete";
 import { computeLine, emptyLineItem, formatCurrency, type InvoiceLineItem, type InvoiceTotals } from "../../lib/invoiceMath";
 import { pluralZakazky } from "../../lib/souhrnnaFaktura";
+import { nactiFirmuZAres, normalizujIco } from "../../lib/ares";
+import { textChyby } from "../../utils/errorNormalizer";
 import { KindPill, StatusPill } from "./InvoiceList";
 import { KIND_LABELS, asKind, formatDate, type EditorLineItem, type Invoice, type InvoiceKind } from "./types";
 
@@ -73,6 +75,34 @@ export function InvoiceEditor({
   // Souhrnná faktura je vždy běžná faktura – záloha zakázky nevyfakturuje.
   const lzePrepnoutDruh = isNew && kind !== "credit_note" && !invoice.related_invoice_id && !souhrn;
   const [customerMode, setCustomerMode] = useState<"card" | "form">(invoice.customer_name ? "card" : "form");
+
+  /* Odpověď ARES přijde se zpožděním – doplní se do aktuálního stavu,
+     ne do toho, který byl při kliknutí (jinak by smazala, co se mezitím psalo). */
+  const invoiceRef = useRef(invoice);
+  useEffect(() => {
+    invoiceRef.current = invoice;
+  }, [invoice]);
+  const [aresStav, setAresStav] = useState<{ nacitam: boolean; chyba: string | null }>({ nacitam: false, chyba: null });
+  const icoProAres = normalizujIco(invoice.customer_ico || "");
+  const nactiZAres = async () => {
+    if (!icoProAres) return;
+    setAresStav({ nacitam: true, chyba: null });
+    try {
+      const f = await nactiFirmuZAres(icoProAres);
+      const adresa = [f.addressStreet, [f.addressZip, f.addressCity].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+      const akt = invoiceRef.current;
+      setInvoice({
+        ...akt,
+        customer_ico: f.ico || icoProAres,
+        customer_name: f.nazev || akt.customer_name || "",
+        customer_dic: f.dic || akt.customer_dic || "",
+        customer_address: adresa || akt.customer_address || "",
+      });
+      setAresStav({ nacitam: false, chyba: null });
+    } catch (e) {
+      setAresStav({ nacitam: false, chyba: textChyby(e) });
+    }
+  };
 
   const updateField = <K extends keyof Invoice>(field: K, value: Invoice[K]) => {
     setInvoice({ ...invoice, [field]: value });
@@ -200,6 +230,19 @@ export function InvoiceEditor({
                   <Field label="IČO" value={invoice.customer_ico || ""} onChange={(v) => updateField("customer_ico", v)} />
                   <Field label="DIČ" value={invoice.customer_dic || ""} onChange={(v) => updateField("customer_dic", v)} />
                 </FieldGrid>
+                <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap", margin: "calc(-1 * var(--space-1)) 0 var(--space-3)" }}>
+                  <Button
+                    variant="soft"
+                    size="sm"
+                    data-testid="faktura-ares"
+                    disabled={!icoProAres || aresStav.nacitam}
+                    title={icoProAres ? "Doplní název, DIČ a adresu z veřejného rejstříku ARES" : "Napište platné osmimístné IČO"}
+                    onClick={() => void nactiZAres()}
+                  >
+                    {aresStav.nacitam ? "Načítám z ARES…" : "Načíst z ARES"}
+                  </Button>
+                  {aresStav.chyba && <span role="alert" style={{ fontSize: "var(--text-xs)", color: "var(--danger-text)" }}>{aresStav.chyba}</span>}
+                </div>
                 <Field label="Adresa" value={invoice.customer_address || ""} onChange={(v) => updateField("customer_address", v)} placeholder="Ulice, město, PSČ" />
                 <FieldGrid>
                   <Field label="E-mail" type="email" value={invoice.customer_email || ""} onChange={(v) => updateField("customer_email", v)} />

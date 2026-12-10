@@ -1,20 +1,16 @@
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import { Button, Card, Input, PageHeader, Pill, Segmented, Toolbar } from "../../components/ui";
-import { DocumentIcon, PlusIcon } from "../../components/icons";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Button, Card, Input, PageHeader, Pill } from "../../components/ui";
+import { DocumentIcon, DownloadIcon, PlusIcon } from "../../components/icons";
 import { formatCurrency } from "../../lib/invoiceMath";
 import {
   KIND_COLORS,
   KIND_LABELS,
   STATUS_COLORS,
   STATUS_LABELS,
-  UNPAID_STATUSES,
-  addDaysIso,
   asKind,
   asStatus,
   daysOverdue,
   formatDate,
-  matchesFilter,
-  matchesKind,
   pluralDny,
   pluralFaktury,
   todayIso,
@@ -25,255 +21,373 @@ import {
   type ListFilter,
 } from "./types";
 import { asZpusobPlatby, ZPUSOB_PLATBY_LABELS } from "./types";
+import {
+  OBDOBI_LABELS,
+  VYCHOZI_FILTR,
+  filtruj,
+  sectiPoMenach,
+  serad,
+  spoctiPrehled,
+  type FiltrFaktur,
+  type Obdobi,
+  type RadiciKlic,
+  type Razeni,
+  type SumyMen,
+} from "./prehled";
+import "./faktury.css";
 
-const KIND_FILTER_OPTIONS: { value: KindFilter; label: string }[] = [
+const STAVY: { value: ListFilter; label: string }[] = [
   { value: "all", label: "Vše" },
+  { value: "unpaid", label: "K úhradě" },
+  { value: "overdue", label: "Po splatnosti" },
+  { value: "paid", label: "Zaplacené" },
+  { value: "draft", label: "Koncepty" },
+  { value: "cancelled", label: "Stornované" },
+];
+
+const DRUHY: { value: KindFilter; label: string }[] = [
+  { value: "all", label: "Všechny druhy" },
   { value: "invoice", label: "Faktury" },
   { value: "proforma", label: "Zálohové" },
   { value: "credit_note", label: "Dobropisy" },
 ];
 
-/**
- * Seznam faktur: hlavička, přehledové dlaždice, filtr a řádky.
- *
- * Data a akce drží rodič (Invoices.tsx); tady se jen odvozují součty
- * a vykresluje. Dlaždice i filtr se ukazují teprve, když nějaká faktura
- * existuje – prázdná obrazovka místo nul říká, co udělat.
- */
-
 /** Kolik faktur se vykreslí hned a kolik přidá „Zobrazit další“. */
 const FAKTUR_NAPOPRVE = 100;
 const FAKTUR_DALSI = 200;
+
+/** Úzké okno (telefon) – seznam se kreslí jako karty, ne tabulka. */
+function useUzkeOkno(): boolean {
+  const dotaz = "(max-width: 900px)";
+  const [uzke, setUzke] = useState(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(dotaz).matches);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia(dotaz);
+    const zmena = () => setUzke(mq.matches);
+    zmena();
+    mq.addEventListener?.("change", zmena);
+    return () => mq.removeEventListener?.("change", zmena);
+  }, []);
+  return uzke;
+}
+
+/** „38 420,00 Kč + 310,00 €“ – měny se nesčítají dohromady. */
+function textSum(sumy: SumyMen): { hlavni: string; dalsi: string } {
+  if (sumy.length === 0) return { hlavni: formatCurrency(0), dalsi: "" };
+  const [prvni, ...ostatni] = sumy;
+  return { hlavni: formatCurrency(prvni.castka, prvni.mena), dalsi: ostatni.map((s) => `+ ${formatCurrency(s.castka, s.mena)}`).join(" ") };
+}
+
+/**
+ * Seznam faktur: přehled nahoře, filtry a tabulka (na telefonu karty).
+ *
+ * Data a akce drží rodič (Invoices.tsx); filtrování, součty a řazení jsou
+ * v prehled.ts, aby dlaždice a filtry počítaly stejně.
+ */
 export function InvoiceList({
   invoices,
   loading,
-  filter,
-  onFilterChange,
-  kindFilter,
-  onKindFilterChange,
-  search,
-  onSearchChange,
+  filtr,
+  onFiltr,
+  razeni,
+  onRazeni,
+  firmy = [],
+  nazevHlavniFirmy,
+  vybranaId,
   onNew,
   onUzaverka,
   onSouhrnna,
+  onExport,
   onOpen,
 }: {
   invoices: Invoice[];
   loading: boolean;
-  filter: ListFilter;
-  onFilterChange: (f: ListFilter) => void;
-  kindFilter: KindFilter;
-  onKindFilterChange: (f: KindFilter) => void;
-  search: string;
-  onSearchChange: (q: string) => void;
+  filtr: FiltrFaktur;
+  onFiltr: (f: FiltrFaktur) => void;
+  razeni: Razeni;
+  onRazeni: (r: Razeni) => void;
+  /** Další firmy (IČO) servisu – výběr firmy se ukáže, jen když nějaké jsou. */
+  firmy?: { id: string; nazev: string }[];
+  nazevHlavniFirmy?: string;
+  /** Doklad otevřený v detailu – řádek se zvýrazní. */
+  vybranaId?: string | null;
   onNew: () => void;
   /** Denní uzávěrka – zaplacené doklady podle způsobu platby. */
   onUzaverka?: () => void;
   /** Souhrnná faktura za víc zakázek jednoho zákazníka. */
   onSouhrnna?: () => void;
+  /** Export pro účetní – dostane doklady podle aktuálního filtru. */
+  onExport?: (doklady: Invoice[]) => void;
   onOpen: (inv: Invoice) => void;
 }) {
   const today = todayIso();
-
-  const stats = useMemo(() => {
-    const unpaidList = invoices.filter((i) => UNPAID_STATUSES.includes(asStatus(i.status)));
-    const overdueList = invoices.filter((i) => i.status === "overdue");
-    const since = addDaysIso(today, -30);
-    const paidRecent = invoices.filter((i) => {
-      if (i.status !== "paid") return false;
-      const when = (i.paid_at || i.updated_at || i.issue_date || "").slice(0, 10);
-      return when >= since;
-    });
-    const counts: Record<ListFilter, number> = {
-      all: invoices.length,
-      draft: invoices.filter((i) => i.status === "draft").length,
-      issued: invoices.filter((i) => i.status === "issued" || i.status === "sent").length,
-      paid: invoices.filter((i) => i.status === "paid").length,
-      overdue: overdueList.length,
-      cancelled: invoices.filter((i) => i.status === "cancelled").length,
-    };
-    return {
-      unpaidSum: unpaidList.reduce((s, i) => s + i.total, 0),
-      unpaidCount: unpaidList.length,
-      overdueSum: overdueList.reduce((s, i) => s + i.total, 0),
-      overdueCount: overdueList.length,
-      paidRecentSum: paidRecent.reduce((s, i) => s + i.total, 0),
-      paidRecentCount: paidRecent.length,
-      counts,
-    };
-  }, [invoices, today]);
-
-  const filtered = useMemo(() => {
-    let list = invoices.filter((i) => matchesFilter(i, filter) && matchesKind(i, kindFilter));
-    const q = search.trim().toLowerCase();
-    if (q) {
-      list = list.filter(
-        (i) =>
-          (i.number || "").toLowerCase().includes(q) ||
-          (i.customer_name || "").toLowerCase().includes(q) ||
-          (i.variable_symbol || "").toLowerCase().includes(q),
-      );
-    }
-    return list;
-  }, [invoices, filter, kindFilter, search]);
+  const uzke = useUzkeOkno();
+  const prehled = useMemo(() => spoctiPrehled(invoices, today, (d) => daysOverdue(d, today)), [invoices, today]);
+  const { vysledek, pocty } = useMemo(() => filtruj(invoices, filtr, today), [invoices, filtr, today]);
+  const serazene = useMemo(() => serad(vysledek, razeni), [vysledek, razeni]);
 
   // Vykresluje se jen začátek výsledku: tisíce řádků najednou blokovaly
-  // obrazovku na sekundy (5 000 faktur ≈ 4 s na pomalejším stroji). Filtry
-  // a hledání dál běží nad všemi fakturami; po jejich změně se začíná znovu.
+  // obrazovku na sekundy. Filtry a hledání dál běží nad všemi fakturami.
   const [limit, setLimit] = useState(FAKTUR_NAPOPRVE);
-  useEffect(() => setLimit(FAKTUR_NAPOPRVE), [filter, kindFilter, search]);
-  const videt = filtered.length > limit ? filtered.slice(0, limit) : filtered;
+  const [limitPro, setLimitPro] = useState({ filtr, razeni });
+  if (limitPro.filtr !== filtr || limitPro.razeni !== razeni) {
+    setLimitPro({ filtr, razeni });
+    setLimit(FAKTUR_NAPOPRVE);
+  }
+  const videt = serazene.length > limit ? serazene.slice(0, limit) : serazene;
 
   const hasAny = invoices.length > 0;
-  // Filtr druhu se ukáže, teprve když servis zálohy nebo dobropisy skutečně používá.
   const maDruhy = invoices.some((i) => asKind(i) !== "invoice");
+  const zmen = (patch: Partial<FiltrFaktur>) => onFiltr({ ...filtr, ...patch });
+  const filtrZapnuty = filtr.stav !== "all" || filtr.druh !== "all" || filtr.obdobi !== "vse" || filtr.firma !== "all" || filtr.hledat.trim() !== "";
+  const soucetVyberu = useMemo(() => textSum(sectiPoMenach(vysledek.filter((i) => i.status !== "draft" && i.status !== "cancelled"))), [vysledek]);
 
-  const filterOptions: { value: ListFilter; label: ReactNode }[] = (
-    [
-      ["all", "Vše"],
-      ["draft", "Koncepty"],
-      ["issued", "Vystavené"],
-      ["paid", "Zaplacené"],
-      ["overdue", "Po splatnosti"],
-      ["cancelled", "Stornované"],
-    ] as [ListFilter, string][]
-  ).map(([value, label]) => ({
-    value,
-    label: (
-      <>
-        {label}
-        <span style={{ marginLeft: "var(--space-1)", color: "var(--muted)", fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
-          {stats.counts[value]}
-        </span>
-      </>
-    ),
-  }));
+  const kUhrade = textSum(prehled.kUhrade.sumy);
+  const poSpl = textSum(prehled.poSplatnosti.sumy);
+  const zaplaceno = textSum(prehled.zaplacenoMesic.sumy);
+  const vystaveno = textSum(prehled.vystavenoMesic.sumy);
+  const mesic = new Date().toLocaleDateString("cs-CZ", { month: "long" });
 
   return (
-    <div style={{ height: "100%", display: "flex", flexDirection: "column", overflow: "hidden" }}>
-      <div style={{ padding: "var(--space-5) var(--space-6) 0", flexShrink: 0 }}>
-        <PageHeader
-          title="Faktury"
-          subtitle={hasAny ? `${pluralFaktury(invoices.length)} · ${formatCurrency(stats.unpaidSum)} nezaplaceno` : undefined}
-          actions={
-            <>
+    <div className="fa-stranka">
+      <PageHeader
+        title="Faktury"
+        subtitle={hasAny ? pluralFaktury(invoices.length) : undefined}
+        actions={
+          <>
             {onUzaverka && (
-              <Button data-tour="invoices-uzaverka" variant="soft" onClick={onUzaverka} title="Zaplacené doklady za den podle způsobu platby">
+              <Button data-tour="invoices-uzaverka" variant="soft" size={uzke ? "sm" : "md"} onClick={onUzaverka} title="Zaplacené doklady za den podle způsobu platby">
                 Uzávěrka
               </Button>
             )}
             {onSouhrnna && (
-              <Button variant="soft" data-tour="invoices-souhrnna" onClick={onSouhrnna} title="Jedna faktura za vydané zakázky zákazníka v období">
+              <Button variant="soft" size={uzke ? "sm" : "md"} data-tour="invoices-souhrnna" onClick={onSouhrnna} title="Jedna faktura za vydané zakázky zákazníka v období">
                 Souhrnná faktura
               </Button>
             )}
-            <Button data-tour="invoices-nova" variant="primary" icon={<PlusIcon size={16} />} onClick={onNew}>
+            {onExport && hasAny && (
+              <Button
+                variant="soft"
+                size={uzke ? "sm" : "md"}
+                icon={<DownloadIcon size={16} />}
+                onClick={() => onExport(serazene)}
+                data-testid="faktury-export"
+                title="CSV pro účetní: doklady podle aktuálního filtru (bez konceptů)"
+              >
+                Export pro účetní
+              </Button>
+            )}
+            <Button data-tour="invoices-nova" variant="primary" size={uzke ? "sm" : "md"} icon={<PlusIcon size={16} />} onClick={onNew}>
               Nová faktura
             </Button>
-            </>
-          }
-        />
+          </>
+        }
+      />
 
-        {hasAny && (
-          <>
-            <div
-              data-tour="invoices-dlazdice"
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))",
-                gap: "var(--space-3)",
-                margin: "var(--space-4) 0",
-              }}
-            >
-              <StatTile
-                label="Nezaplaceno"
-                value={formatCurrency(stats.unpaidSum)}
-                meta={pluralFaktury(stats.unpaidCount)}
-                active={filter === "issued"}
-                onClick={() => onFilterChange("issued")}
-              />
-              <StatTile
-                label="Po splatnosti"
-                value={formatCurrency(stats.overdueSum)}
-                meta={pluralFaktury(stats.overdueCount)}
-                tone={stats.overdueCount > 0 ? "danger" : undefined}
-                active={filter === "overdue"}
-                onClick={() => onFilterChange("overdue")}
-              />
-              <StatTile
-                label="Zaplaceno za 30 dní"
-                value={formatCurrency(stats.paidRecentSum)}
-                meta={pluralFaktury(stats.paidRecentCount)}
-                tone="success"
-                active={filter === "paid"}
-                onClick={() => onFilterChange("paid")}
-              />
-              <StatTile
-                label="Koncepty"
-                value={String(stats.counts.draft)}
-                meta={stats.counts.draft === 0 ? "žádné rozpracované" : "rozpracované"}
-                active={filter === "draft"}
-                onClick={() => onFilterChange("draft")}
+      {hasAny && (
+        <div className="fa-dlazdice" data-tour="invoices-dlazdice">
+          <StatTile
+            label="K úhradě"
+            value={kUhrade.hlavni}
+            extra={kUhrade.dalsi}
+            meta={prehled.kUhrade.poSplatnostiPocet > 0 ? `${pluralFaktury(prehled.kUhrade.pocet)} · ${prehled.kUhrade.poSplatnostiPocet} po splatnosti` : pluralFaktury(prehled.kUhrade.pocet)}
+            active={filtr.stav === "unpaid" && filtr.obdobi === "vse"}
+            onClick={() => onFiltr({ ...VYCHOZI_FILTR, stav: "unpaid" })}
+            testId="dlazdice-k-uhrade"
+          />
+          <StatTile
+            label="Po splatnosti"
+            value={poSpl.hlavni}
+            extra={poSpl.dalsi}
+            meta={prehled.poSplatnosti.pocet > 0 ? `${pluralFaktury(prehled.poSplatnosti.pocet)} · nejstarší ${pluralDny(prehled.poSplatnosti.nejstarsiDni)}` : "nic po splatnosti"}
+            tone={prehled.poSplatnosti.pocet > 0 ? "danger" : undefined}
+            active={filtr.stav === "overdue" && filtr.obdobi === "vse"}
+            onClick={() => onFiltr({ ...VYCHOZI_FILTR, stav: "overdue" })}
+            testId="dlazdice-po-splatnosti"
+          />
+          <StatTile
+            label={`Zaplaceno v ${mesicVLokalu(mesic)}`}
+            value={zaplaceno.hlavni}
+            extra={zaplaceno.dalsi}
+            meta={pluralDokladu(prehled.zaplacenoMesic.pocet)}
+            tone="success"
+            active={filtr.stav === "paid" && filtr.obdobi === "tento-mesic"}
+            onClick={() => onFiltr({ ...VYCHOZI_FILTR, stav: "paid", obdobi: "tento-mesic" })}
+            testId="dlazdice-zaplaceno"
+          />
+          <StatTile
+            label={`Vystaveno v ${mesicVLokalu(mesic)}`}
+            value={vystaveno.hlavni}
+            extra={vystaveno.dalsi}
+            meta={`${pluralDokladu(prehled.vystavenoMesic.pocet)}${prehled.vystavenoMesic.konceptu > 0 ? ` · ${prehled.vystavenoMesic.konceptu} ${prehled.vystavenoMesic.konceptu === 1 ? "koncept" : prehled.vystavenoMesic.konceptu < 5 ? "koncepty" : "konceptů"}` : ""}`}
+            testId="dlazdice-vystaveno"
+          />
+        </div>
+      )}
+
+      {loading && !hasAny ? (
+        <div style={{ textAlign: "center", padding: "var(--space-8)", color: "var(--muted)", fontSize: "var(--text-base)" }}>Načítám…</div>
+      ) : !hasAny ? (
+        <EmptyState onNew={onNew} />
+      ) : (
+        <div style={{ background: "var(--panel)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", overflow: "hidden" }}>
+          <div className="fa-filtry">
+            <div style={{ flex: "1 1 220px", minWidth: 0 }}>
+              <Input
+                type="search"
+                placeholder="Číslo, odběratel, IČO, VS nebo částka"
+                aria-label="Hledat faktury"
+                value={filtr.hledat}
+                onChange={(e) => zmen({ hledat: e.target.value })}
               />
             </div>
-
-            <Toolbar style={{ marginBottom: "var(--space-3)" }}>
-              <div style={{ flex: "1 1 220px", minWidth: 0 }}>
-                <Input
-                  type="search"
-                  placeholder="Hledat číslo, odběratele nebo VS"
-                  aria-label="Hledat faktury"
-                  value={search}
-                  onChange={(e) => onSearchChange(e.target.value)}
-                />
-              </div>
-              <Segmented size="sm" ariaLabel="Filtr podle stavu" value={filter} options={filterOptions} onChange={onFilterChange} />
-              {maDruhy && <Segmented size="sm" ariaLabel="Filtr podle druhu" value={kindFilter} options={KIND_FILTER_OPTIONS} onChange={onKindFilterChange} />}
-            </Toolbar>
-          </>
-        )}
-      </div>
-
-      <div style={{ flex: 1, overflow: "auto", padding: "0 var(--space-6) var(--space-6)" }}>
-        {loading && !hasAny ? (
-          <div style={{ textAlign: "center", padding: "var(--space-8)", color: "var(--muted)", fontSize: "var(--text-base)" }}>Načítám…</div>
-        ) : !hasAny ? (
-          <EmptyState onNew={onNew} />
-        ) : filtered.length === 0 ? (
-          <div style={{ textAlign: "center", padding: "var(--space-8)", color: "var(--muted)", display: "flex", flexDirection: "column", alignItems: "center", gap: "var(--space-3)" }}>
-            <div style={{ fontSize: "var(--text-base)" }}>Nic neodpovídá filtru</div>
-            <Button
-              variant="soft"
-              size="sm"
-              onClick={() => {
-                onFilterChange("all");
-                onKindFilterChange("all");
-                onSearchChange("");
-              }}
-            >
-              Vymazat
-            </Button>
-          </div>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
-            {videt.map((inv, i) => (
-              <InvoiceRow key={inv.id} invoice={inv} today={today} onOpen={() => onOpen(inv)} dataTour={i === 0 ? "invoices-prvni" : undefined} />
-            ))}
-            {filtered.length > videt.length && (
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "var(--space-3)", padding: "var(--space-3)", color: "var(--muted)", fontSize: "var(--text-sm)" }}>
-                <span>
-                  Zobrazeno {videt.length} z {filtered.length}
-                </span>
-                <Button variant="soft" size="sm" data-testid="faktury-dalsi" onClick={() => setLimit((l) => l + FAKTUR_DALSI)}>
-                  Zobrazit další ({Math.min(FAKTUR_DALSI, filtered.length - videt.length)})
-                </Button>
-              </div>
+            <div className="fa-stavy" role="group" aria-label="Filtr podle stavu">
+              {STAVY.map((s) => (
+                <button
+                  key={s.value}
+                  type="button"
+                  className={`fa-stav${s.value === "overdue" && pocty.overdue > 0 ? " fa-stav--cervena" : ""}`}
+                  aria-pressed={filtr.stav === s.value}
+                  onClick={() => zmen({ stav: s.value })}
+                >
+                  {s.label}
+                  <span className="fa-stav__pocet">{pocty[s.value]}</span>
+                </button>
+              ))}
+            </div>
+            <select className="fa-vyber" aria-label="Období" value={filtr.obdobi} onChange={(e) => zmen({ obdobi: e.target.value as Obdobi })} title={filtr.stav === "paid" ? "U zaplacených podle data úhrady" : "Podle data vystavení"}>
+              {(Object.keys(OBDOBI_LABELS) as Obdobi[]).map((o) => (
+                <option key={o} value={o}>
+                  {OBDOBI_LABELS[o]}
+                </option>
+              ))}
+            </select>
+            {(maDruhy || filtr.druh !== "all") && (
+              <select className="fa-vyber" aria-label="Druh dokladu" value={filtr.druh} onChange={(e) => zmen({ druh: e.target.value as KindFilter })}>
+                {DRUHY.map((d) => (
+                  <option key={d.value} value={d.value}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
+            )}
+            {firmy.length > 0 && (
+              <select className="fa-vyber" aria-label="Firma (IČO)" value={filtr.firma} onChange={(e) => zmen({ firma: e.target.value })}>
+                <option value="all">Všechny firmy</option>
+                <option value="hlavni">{nazevHlavniFirmy || "Hlavní firma"}</option>
+                {firmy.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.nazev}
+                  </option>
+                ))}
+              </select>
             )}
           </div>
-        )}
-      </div>
+
+          {serazene.length === 0 ? (
+            <div style={{ textAlign: "center", padding: "var(--space-8) var(--space-4)", color: "var(--muted)", display: "flex", flexDirection: "column", alignItems: "center", gap: "var(--space-3)" }}>
+              <div style={{ fontSize: "var(--text-base)" }}>{popisPrazdnehoFiltru(filtr)}</div>
+              {filtrZapnuty && (
+                <Button variant="soft" size="sm" onClick={() => onFiltr(VYCHOZI_FILTR)}>
+                  Zrušit filtr
+                </Button>
+              )}
+            </div>
+          ) : uzke ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)", padding: "var(--space-2)" }}>
+              {videt.map((inv, i) => (
+                <InvoiceCard key={inv.id} invoice={inv} today={today} onOpen={() => onOpen(inv)} dataTour={i === 0 ? "invoices-prvni" : undefined} />
+              ))}
+            </div>
+          ) : (
+            <div style={{ overflowX: "auto" }}>
+              <table className="fa-tabulka">
+                <thead>
+                  <tr>
+                    <th>Doklad</th>
+                    <SortTh klic="odberatel" razeni={razeni} onRazeni={onRazeni}>Odběratel</SortTh>
+                    <SortTh klic="vystaveno" razeni={razeni} onRazeni={onRazeni}>Vystaveno</SortTh>
+                    <SortTh klic="splatnost" razeni={razeni} onRazeni={onRazeni}>Splatnost</SortTh>
+                    <SortTh klic="castka" razeni={razeni} onRazeni={onRazeni} vpravo>Částka</SortTh>
+                    <th>Stav</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {videt.map((inv, i) => (
+                    <InvoiceRow key={inv.id} invoice={inv} today={today} vybrana={inv.id === vybranaId} onOpen={() => onOpen(inv)} dataTour={i === 0 ? "invoices-prvni" : undefined} />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {serazene.length > 0 && (
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "var(--space-3)",
+                flexWrap: "wrap",
+                padding: "var(--space-2) var(--space-3)",
+                borderTop: "1px solid var(--border)",
+                fontSize: "var(--text-sm)",
+                color: "var(--muted)",
+              }}
+            >
+              <span>
+                {serazene.length > videt.length ? `Zobrazeno ${videt.length} z ${serazene.length}` : pluralDokladu(serazene.length)}
+                {serazene.length > videt.length && (
+                  <Button variant="soft" size="sm" data-testid="faktury-dalsi" onClick={() => setLimit((l) => l + FAKTUR_DALSI)} style={{ marginLeft: "var(--space-2)" }}>
+                    Zobrazit další ({Math.min(FAKTUR_DALSI, serazene.length - videt.length)})
+                  </Button>
+                )}
+              </span>
+              <span data-testid="faktury-soucet-vyberu">
+                Součet výběru: <strong style={{ color: "var(--text)", fontVariantNumeric: "tabular-nums" }}>{soucetVyberu.hlavni}</strong>
+                {soucetVyberu.dalsi && <strong style={{ color: "var(--text)", fontVariantNumeric: "tabular-nums" }}> {soucetVyberu.dalsi}</strong>}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
+}
+
+/** „prosinec“ → „prosinci“ (6. pád pro „Zaplaceno v …“). */
+function mesicVLokalu(m: string): string {
+  const tvary: Record<string, string> = {
+    leden: "lednu",
+    únor: "únoru",
+    březen: "březnu",
+    duben: "dubnu",
+    květen: "květnu",
+    červen: "červnu",
+    červenec: "červenci",
+    srpen: "srpnu",
+    září: "září",
+    říjen: "říjnu",
+    listopad: "listopadu",
+    prosinec: "prosinci",
+  };
+  return tvary[m] ?? "tomto měsíci";
+}
+
+function pluralDokladu(n: number): string {
+  if (n === 1) return "1 doklad";
+  if (n >= 2 && n <= 4) return `${n} doklady`;
+  return `${n} dokladů`;
+}
+
+function popisPrazdnehoFiltru(f: FiltrFaktur): string {
+  const casti: string[] = [];
+  if (f.stav !== "all") casti.push(`stav „${STAVY.find((s) => s.value === f.stav)?.label}“`);
+  if (f.obdobi !== "vse") casti.push(`období „${OBDOBI_LABELS[f.obdobi].toLowerCase()}“`);
+  if (f.druh !== "all") casti.push(`druh „${DRUHY.find((d) => d.value === f.druh)?.label.toLowerCase()}“`);
+  if (f.firma !== "all") casti.push("vybraná firma");
+  if (f.hledat.trim()) casti.push(`hledání „${f.hledat.trim()}“`);
+  return casti.length ? `Žádný doklad neodpovídá: ${casti.join(", ")}.` : "Žádné doklady.";
 }
 
 // ─── Dlaždice ────────────────────────────────────────────────
@@ -281,47 +395,74 @@ export function InvoiceList({
 function StatTile({
   label,
   value,
+  extra,
   meta,
   tone,
   active,
   onClick,
+  testId,
 }: {
   label: string;
   value: string;
+  extra?: string;
   meta?: string;
   tone?: "danger" | "success";
   active?: boolean;
   onClick?: () => void;
+  testId?: string;
 }) {
   const color = tone === "danger" ? "var(--danger-text)" : tone === "success" ? "var(--success-text)" : "var(--text)";
+  const obsah = (
+    <>
+      <span style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: tone === "danger" ? "var(--danger-text)" : "var(--muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>{label}</span>
+      <span className="fa-dlazdice__hodnota" style={{ fontWeight: 800, color, fontVariantNumeric: "tabular-nums", lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value}</span>
+      {extra && <span style={{ fontSize: "var(--text-sm)", fontWeight: 600, color: "var(--muted)", fontVariantNumeric: "tabular-nums" }}>{extra}</span>}
+      {meta && <span style={{ fontSize: "var(--text-sm)", color: tone === "danger" ? "var(--danger-text)" : "var(--muted)", overflow: "hidden", textOverflow: "ellipsis" }}>{meta}</span>}
+    </>
+  );
+  const styl = {
+    textAlign: "left" as const,
+    fontFamily: "inherit",
+    background: tone === "danger" ? "var(--danger-soft)" : "var(--panel)",
+    border: `1px solid ${active ? "var(--accent)" : "var(--border)"}`,
+    boxShadow: active ? "0 0 0 3px var(--accent-soft)" : "none",
+    borderRadius: "var(--radius-md)",
+    padding: "var(--space-3) var(--space-4)",
+    display: "flex",
+    flexDirection: "column" as const,
+    gap: 2,
+    minWidth: 0,
+  };
+  if (!onClick) {
+    return (
+      <div data-testid={testId} style={styl}>
+        {obsah}
+      </div>
+    );
+  }
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      style={{
-        textAlign: "left",
-        fontFamily: "inherit",
-        cursor: onClick ? "pointer" : "default",
-        background: tone === "danger" ? "var(--danger-soft)" : "var(--panel)",
-        border: `1px solid ${active ? "var(--accent)" : "var(--border)"}`,
-        boxShadow: active ? "0 0 0 3px var(--accent-soft)" : "none",
-        borderRadius: "var(--radius-md)",
-        padding: "var(--space-3) var(--space-4)",
-        display: "flex",
-        flexDirection: "column",
-        gap: 2,
-        minWidth: 0,
-      }}
-    >
-      <span style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-        {label}
-      </span>
-      <span style={{ fontSize: "var(--text-xl)", fontWeight: 800, color, fontVariantNumeric: "tabular-nums", lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-        {value}
-      </span>
-      {meta && <span style={{ fontSize: "var(--text-sm)", color: tone === "danger" ? "var(--danger-text)" : "var(--muted)" }}>{meta}</span>}
+    <button type="button" data-testid={testId} onClick={onClick} aria-pressed={active} style={{ ...styl, cursor: "pointer" }}>
+      {obsah}
     </button>
+  );
+}
+
+function SortTh({ klic, razeni, onRazeni, vpravo, children }: { klic: RadiciKlic; razeni: Razeni; onRazeni: (r: Razeni) => void; vpravo?: boolean; children: ReactNode }) {
+  const aktivni = razeni.klic === klic;
+  // Částka a data začínají od největšího/nejnovějšího, odběratel abecedně.
+  const vychozi = klic === "odberatel" ? "asc" : "desc";
+  return (
+    <th className={vpravo ? "fa-cislo" : undefined} aria-sort={aktivni ? (razeni.smer === "asc" ? "ascending" : "descending") : "none"}>
+      <button
+        type="button"
+        className="fa-razeni"
+        data-aktivni={aktivni}
+        onClick={() => onRazeni({ klic, smer: aktivni ? (razeni.smer === "asc" ? "desc" : "asc") : vychozi })}
+      >
+        {children}
+        {aktivni ? (razeni.smer === "asc" ? " ↑" : " ↓") : ""}
+      </button>
+    </th>
   );
 }
 
@@ -346,7 +487,7 @@ function EmptyState({ onNew }: { onNew: () => void }) {
   );
 }
 
-// ─── Řádek ───────────────────────────────────────────────────
+// ─── Štítky ──────────────────────────────────────────────────
 
 export function StatusPill({ status }: { status: string }) {
   const s = asStatus(status);
@@ -368,72 +509,99 @@ export function KindPill({ kind }: { kind: InvoiceKind }) {
   );
 }
 
-function InvoiceRow({ invoice: inv, today, onOpen, dataTour }: { invoice: Invoice; today: string; onOpen: () => void; /** Kotva průvodce (první řádek). */ dataTour?: string }) {
-  const status: InvoiceStatus = asStatus(inv.status);
+// ─── Řádek a karta ───────────────────────────────────────────
+
+/** Text do sloupce Splatnost: „za 5 dní“, „9 dní po“, u zaplacené datum úhrady. */
+function splatnostText(inv: Invoice, status: InvoiceStatus, today: string): { text: string; tone?: "danger" | "success" } | null {
+  if (status === "draft") return null;
+  if (status === "paid") {
+    const z = asZpusobPlatby(inv.payment_method);
+    return inv.paid_at ? { text: `zaplaceno ${formatDate(inv.paid_at)}${z ? ` · ${ZPUSOB_PLATBY_LABELS[z].toLowerCase()}` : ""}`, tone: "success" } : null;
+  }
+  if (status === "overdue") return { text: `${pluralDny(daysOverdue(inv.due_date, today))} po splatnosti`, tone: "danger" };
+  if (status === "cancelled") return null;
+  if (inv.due_date === today) return { text: "splatná dnes" };
+  // daysOverdue s prohozenými argumenty = kolik dní zbývá do splatnosti.
+  const zbyva = daysOverdue(today, inv.due_date);
+  return zbyva > 0 ? { text: `za ${pluralDny(zbyva)}` } : null;
+}
+
+function InvoiceRow({ invoice: inv, today, vybrana, onOpen, dataTour }: { invoice: Invoice; today: string; vybrana: boolean; onOpen: () => void; /** Kotva průvodce (první řádek). */ dataTour?: string }) {
+  const status = asStatus(inv.status);
   const kind = asKind(inv);
-  const overdueDays = status === "overdue" ? daysOverdue(inv.due_date, today) : 0;
-  const isOverdue = status === "overdue";
-
-  const rowStyle: CSSProperties = {
-    display: "flex",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: "var(--space-3)",
-    padding: "var(--space-3) var(--space-4)",
-    background: "var(--panel)",
-    border: "1px solid var(--border)",
-    borderRadius: "var(--radius-sm)",
-    boxShadow: isOverdue ? "inset 3px 0 0 var(--danger)" : undefined,
-    cursor: "pointer",
-    textAlign: "left",
-    fontFamily: "inherit",
-    color: "var(--text)",
-    width: "100%",
-    opacity: status === "cancelled" ? 0.7 : 1,
-  };
-
+  const spl = splatnostText(inv, status, today);
+  const muted = { color: "var(--muted)", fontSize: "var(--text-sm)" };
   return (
-    <button type="button" data-tour={dataTour} onClick={onOpen} style={rowStyle} aria-label={`${KIND_LABELS[kind]} ${inv.number}`}>
-      <div style={{ flex: "1 1 180px", minWidth: 0 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", marginBottom: 2, flexWrap: "wrap" }}>
-          <span style={{ fontWeight: 700, fontSize: "var(--text-base)", whiteSpace: "nowrap" }}>{inv.number}</span>
-          {kind !== "invoice" && <KindPill kind={kind} />}
-          <StatusPill status={status} />
-        </div>
-        <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          {inv.customer_name || "Bez odběratele"}
-          <span aria-hidden="true"> · </span>
-          {status === "draft" ? `koncept z ${formatDate(inv.created_at ?? inv.issue_date)}` : `vystaveno ${formatDate(inv.issue_date)}`}
-        </div>
-      </div>
-
-      <div style={{ flex: "0 1 150px", minWidth: 110, fontSize: "var(--text-sm)", color: "var(--muted)" }}>
-        <div>Splatnost {formatDate(inv.due_date)}</div>
-        {overdueDays > 0 && (
-          <div style={{ color: "var(--danger-text)", fontWeight: 700 }}>po splatnosti o {pluralDny(overdueDays)}</div>
+    <tr
+      data-tour={dataTour}
+      data-po-splatnosti={status === "overdue"}
+      data-storno={status === "cancelled"}
+      aria-selected={vybrana}
+      onClick={onOpen}
+    >
+      <td style={{ whiteSpace: "nowrap" }}>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpen();
+          }}
+          aria-label={`${KIND_LABELS[kind]} ${inv.number || "koncept"}`}
+          style={{ font: "inherit", fontWeight: 700, color: "var(--text)", background: "none", border: 0, padding: 0, cursor: "pointer" }}
+        >
+          <span>{inv.number || "Bez čísla"}</span>
+        </button>
+        {kind !== "invoice" && (
+          <span style={{ marginLeft: "var(--space-2)" }}>
+            <KindPill kind={kind} />
+          </span>
         )}
-        {status === "paid" && inv.paid_at && (
-          <div style={{ color: "var(--success-text)" }}>
-            zaplaceno {formatDate(inv.paid_at)}{asZpusobPlatby(inv.payment_method) ? ` · ${ZPUSOB_PLATBY_LABELS[asZpusobPlatby(inv.payment_method)!].toLowerCase()}` : ""}
-          </div>
+      </td>
+      <td style={{ maxWidth: 280 }}>
+        <div style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{inv.customer_name || "Bez odběratele"}</div>
+        {inv.customer_ico && <div style={muted}>IČO {inv.customer_ico}</div>}
+      </td>
+      <td style={{ ...muted, whiteSpace: "nowrap" }}>{status === "draft" ? `koncept ${formatDate(inv.created_at ?? inv.issue_date)}` : formatDate(inv.issue_date)}</td>
+      <td style={{ whiteSpace: "nowrap", fontSize: "var(--text-sm)" }}>
+        {status === "draft" ? (
+          <span style={{ color: "var(--muted)" }}>—</span>
+        ) : (
+          <>
+            <span style={{ color: status === "overdue" ? "var(--danger-text)" : "var(--text)", fontWeight: status === "overdue" ? 700 : 400 }}>{formatDate(inv.due_date)}</span>
+            {spl && (
+              <div style={{ color: spl.tone === "danger" ? "var(--danger-text)" : spl.tone === "success" ? "var(--success-text)" : "var(--muted)", fontWeight: spl.tone === "danger" ? 700 : 400 }}>{spl.text}</div>
+            )}
+          </>
         )}
-      </div>
-
-      <div
-        style={{
-          flex: "0 0 auto",
-          marginLeft: "auto",
-          minWidth: 110,
-          textAlign: "right",
-          fontWeight: 800,
-          fontSize: "var(--text-lg)",
-          fontVariantNumeric: "tabular-nums",
-          whiteSpace: "nowrap",
-          textDecoration: status === "cancelled" ? "line-through" : undefined,
-        }}
-      >
+      </td>
+      <td className="fa-cislo" style={{ fontWeight: 800, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", textDecoration: status === "cancelled" ? "line-through" : undefined }}>
         {formatCurrency(inv.total, inv.currency)}
-      </div>
+      </td>
+      <td>
+        <StatusPill status={status} />
+      </td>
+    </tr>
+  );
+}
+
+function InvoiceCard({ invoice: inv, today, onOpen, dataTour }: { invoice: Invoice; today: string; onOpen: () => void; dataTour?: string }) {
+  const status = asStatus(inv.status);
+  const kind = asKind(inv);
+  // Na kartě je málo místa – u zaplacené stačí datum úhrady.
+  const spl = status === "paid" && inv.paid_at ? { text: `zaplaceno ${formatDate(inv.paid_at)}`, tone: "success" as const } : splatnostText(inv, status, today);
+  return (
+    <button type="button" className="fa-karta" data-tour={dataTour} data-po-splatnosti={status === "overdue"} onClick={onOpen} aria-label={`${KIND_LABELS[kind]} ${inv.number || "koncept"}`} style={{ opacity: status === "cancelled" ? 0.7 : 1 }}>
+      <span style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap", minWidth: 0 }}>
+        <span style={{ fontWeight: 700, whiteSpace: "nowrap" }}>{inv.number || "Bez čísla"}</span>
+        {kind !== "invoice" && <KindPill kind={kind} />}
+      </span>
+      <span style={{ fontWeight: 800, textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", textDecoration: status === "cancelled" ? "line-through" : undefined }}>
+        {formatCurrency(inv.total, inv.currency)}
+      </span>
+      <span style={{ fontSize: "var(--text-sm)", color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{inv.customer_name || "Bez odběratele"}</span>
+      <span style={{ fontSize: "var(--text-sm)", textAlign: "right", whiteSpace: "nowrap", color: spl?.tone === "danger" ? "var(--danger-text)" : spl?.tone === "success" ? "var(--success-text)" : "var(--muted)", fontWeight: spl?.tone === "danger" ? 700 : 400 }}>
+        {spl ? spl.text : <StatusPill status={status} />}
+      </span>
     </button>
   );
 }

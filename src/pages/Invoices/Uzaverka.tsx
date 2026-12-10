@@ -3,8 +3,9 @@ import { createPortal } from "react-dom";
 import { Button } from "../../components/ui";
 import { formatCurrency } from "../../lib/invoiceMath";
 import { showToast } from "../../components/Toast";
-import { ZPUSOB_PLATBY_LABELS, asZpusobPlatby, type Invoice, type ZpusobPlatby } from "./types";
+import { ZPUSOB_PLATBY_LABELS, addDaysIso, asZpusobPlatby, formatDate, type Invoice, type ZpusobPlatby } from "./types";
 import { SANDBOX_DOKLADU } from "../../lib/webPrint";
+import { paidAtZDatumu } from "./prehled";
 
 /**
  * Denní uzávěrka: co bylo ten den zaplaceno, rozdělené podle způsobu platby.
@@ -93,7 +94,10 @@ export function UzaverkaDialog({ open, onClose, invoices, nazevServisu }: { open
             <div style={{ color: "var(--muted)", fontSize: 13, marginTop: 4 }}>Zaplacené doklady podle způsobu platby. Hotovost má sedět s pokladnou, karty a převody s výpisem.</div>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <Button size="sm" variant="ghost" aria-label="Předchozí den" title="Předchozí den" onClick={() => setDatum((d) => addDaysIso(d, -1))}>‹</Button>
             <input type="date" aria-label="Den uzávěrky" value={datum} onChange={(e) => e.target.value && setDatum(e.target.value)} style={{ padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--panel-2)", color: "var(--text)", fontFamily: "inherit" }} />
+            <Button size="sm" variant="ghost" aria-label="Další den" title="Další den" disabled={datum >= dnes()} onClick={() => setDatum((d) => addDaysIso(d, 1))}>›</Button>
+            {datum !== dnes() && <Button size="sm" variant="soft" onClick={() => setDatum(dnes())}>Dnes</Button>}
             <Button size="sm" variant="soft" onClick={vytisknout} disabled={data.radky.length === 0}>Tisk</Button>
             <Button size="sm" variant="ghost" onClick={onClose}>Zavřít</Button>
           </div>
@@ -149,17 +153,72 @@ export function UzaverkaDialog({ open, onClose, invoices, nazevServisu }: { open
   );
 }
 
-/** Otázka při označení Zaplaceno: čím zákazník platil. */
-export function ZpusobPlatbyDialog({ open, cislo, onVybrat, onZrusit }: { open: boolean; cislo: string; onVybrat: (z: ZpusobPlatby) => void; onZrusit: () => void }) {
+/**
+ * Otázka při označení Zaplaceno: čím a kdy zákazník platil. Datum rozhoduje,
+ * do které denní uzávěrky úhrada patří – platba z výpisu za minulý týden
+ * nesmí spadnout do dnešní pokladny.
+ */
+export function ZpusobPlatbyDialog({
+  open,
+  cislo,
+  dueDate,
+  onVybrat,
+  onZrusit,
+}: {
+  open: boolean;
+  cislo: string;
+  /** Splatnost dokladu – nabídne se jako rychlá volba data. */
+  dueDate?: string | null;
+  onVybrat: (z: ZpusobPlatby, paidAt: string) => void;
+  onZrusit: () => void;
+}) {
+  const [datum, setDatum] = useState(dnes);
+  const [otevreno, setOtevreno] = useState(open);
+  // Při každém otevření začít dneškem.
+  if (open !== otevreno) {
+    setOtevreno(open);
+    if (open) setDatum(dnes());
+  }
   if (!open) return null;
+  const dnesek = dnes();
+  const rychle: { label: string; datum: string }[] = [
+    { label: "Dnes", datum: dnesek },
+    { label: "Včera", datum: addDaysIso(dnesek, -1) },
+    ...(dueDate && dueDate.slice(0, 10) < dnesek && dueDate.slice(0, 10) !== addDaysIso(dnesek, -1) ? [{ label: `Den splatnosti (${formatDate(dueDate)})`, datum: dueDate.slice(0, 10) }] : []),
+  ];
+  const platne = /^\d{4}-\d{2}-\d{2}$/.test(datum) && datum <= dnesek;
   return createPortal(
     <div role="dialog" aria-modal="true" aria-labelledby="platba-nadpis" data-escape-vlastni onMouseDown={(e) => e.stopPropagation()} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10_000, padding: 16 }}>
-      <div style={{ background: "var(--panel)", color: "var(--text)", borderRadius: 14, border: "1px solid var(--border)", padding: 20, width: "min(100%, 420px)", display: "grid", gap: 12, boxShadow: "0 20px 60px rgba(0,0,0,0.35)" }}>
+      <div style={{ background: "var(--panel)", color: "var(--text)", borderRadius: 14, border: "1px solid var(--border)", padding: 20, width: "min(100%, 440px)", display: "grid", gap: 12, boxShadow: "0 20px 60px rgba(0,0,0,0.35)" }}>
         <h2 id="platba-nadpis" style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Jak zákazník zaplatil {cislo}?</h2>
-        <div style={{ color: "var(--muted)", fontSize: 13 }}>Způsob platby jde do denní uzávěrky.</div>
+        <div style={{ display: "grid", gap: 6 }}>
+          <label htmlFor="platba-datum" style={{ fontSize: 12, fontWeight: 700, color: "var(--muted)" }}>Datum úhrady</label>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+            <input
+              id="platba-datum"
+              type="date"
+              value={datum}
+              max={dnesek}
+              onChange={(e) => setDatum(e.target.value)}
+              style={{ padding: "7px 10px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--panel-2)", color: "var(--text)", fontFamily: "inherit" }}
+            />
+            {rychle.map((r) => (
+              <button
+                key={r.label}
+                type="button"
+                aria-pressed={datum === r.datum}
+                onClick={() => setDatum(r.datum)}
+                style={{ font: "inherit", fontSize: 12, fontWeight: 600, padding: "4px 10px", borderRadius: 999, cursor: "pointer", border: `1px solid ${datum === r.datum ? "var(--accent)" : "var(--border)"}`, background: datum === r.datum ? "var(--accent-soft)" : "transparent", color: datum === r.datum ? "var(--accent)" : "var(--muted)" }}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+          <div style={{ color: "var(--muted)", fontSize: 12.5 }}>Úhrada se započítá do denní uzávěrky dne, kdy přišla.</div>
+        </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
           {(Object.keys(ZPUSOB_PLATBY_LABELS) as ZpusobPlatby[]).map((z) => (
-            <Button key={z} variant={z === "cash" ? "primary" : "soft"} onClick={() => onVybrat(z)}>{ZPUSOB_PLATBY_LABELS[z]}</Button>
+            <Button key={z} variant={z === "cash" ? "primary" : "soft"} disabled={!platne} onClick={() => onVybrat(z, paidAtZDatumu(datum, dnesek))}>{ZPUSOB_PLATBY_LABELS[z]}</Button>
           ))}
         </div>
         <div style={{ display: "flex", justifyContent: "flex-end" }}>
