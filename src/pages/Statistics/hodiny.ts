@@ -110,14 +110,7 @@ export function rozlozeniHodin(
     if (!dh) continue;
     matice[dh.den][dh.hodina] += 1;
   }
-  const podleHodiny = Array.from({ length: 24 }, (_, h) => matice.reduce((a, den) => a + den[h], 0));
-  const podleDne = matice.map((den) => den.reduce((a, b) => a + b, 0));
-  const celkem = podleDne.reduce((a, b) => a + b, 0);
-  const spicky = matice
-    .flatMap((den, d) => den.map((pocet, h) => ({ den: d, hodina: h, pocet })))
-    .filter((x) => x.pocet > 0)
-    .sort((a, b) => b.pocet - a.pocet || a.den - b.den || a.hodina - b.hodina);
-  return { matice, podleHodiny, podleDne, celkem, spicky };
+  return zMatice(matice);
 }
 
 /**
@@ -163,4 +156,52 @@ export function shrnutiHodin(r: RozlozeniHodin, udalost: Udalost): string | null
   const procentDne = Math.round((r.podleDne[denMax] / r.celkem) * 100);
   return `Nejvíc ${slovo} je v ${DNY_DLOUZE[denMax] === "úterý" ? "úterý" : DNY_DLOUZE[denMax]} (${procentDne} %). ` +
     `Nejsilnější hodiny jsou ${nejlepsi.od}–${blokDo} h, připadá na ně ${procent} % ${slovo}.`;
+}
+
+function zMatice(matice: number[][]): RozlozeniHodin {
+  const podleHodiny = Array.from({ length: 24 }, (_, h) => matice.reduce((a, den) => a + den[h], 0));
+  const podleDne = matice.map((den) => den.reduce((a, b) => a + b, 0));
+  const celkem = podleDne.reduce((a, b) => a + b, 0);
+  const spicky = matice
+    .flatMap((den, d) => den.map((pocet, h) => ({ den: d, hodina: h, pocet })))
+    .filter((x) => x.pocet > 0)
+    .sort((a, b) => b.pocet - a.pocet || a.den - b.den || a.hodina - b.hodina);
+  return { matice, podleHodiny, podleDne, celkem, spicky };
+}
+
+/**
+ * Buňka heatmapy spočítaná na serveru (statistiky_podrobnosti): den × hodina
+ * × způsob převzetí/předání. Do prohlížeče tak nechodí řádek za každou
+ * zakázku, jen nejvýš 7 × 24 × počet způsobů čísel.
+ */
+export type BunkaHodin = { udalost: Udalost; zpusob: string | null; den: number; hodina: number; pocet: number };
+
+/** Způsoby z buněk, od nejčastějšího; „neuvedeno“ vždy poslední (jako zpusobyPredani). */
+export function zpusobyZBunek(bunky: BunkaHodin[], udalost: Udalost): Array<{ zpusob: string; pocet: number }> {
+  const pocty = new Map<string, number>();
+  for (const b of bunky) {
+    if (b.udalost !== udalost) continue;
+    const z = b.zpusob?.trim() || NEUVEDENO;
+    pocty.set(z, (pocty.get(z) ?? 0) + b.pocet);
+  }
+  const porovnej = new Intl.Collator("cs").compare;
+  return [...pocty.entries()]
+    .map(([zpusob, pocet]) => ({ zpusob, pocet }))
+    .sort((a, b) => {
+      if (a.zpusob === NEUVEDENO) return 1;
+      if (b.zpusob === NEUVEDENO) return -1;
+      return b.pocet - a.pocet || porovnej(a.zpusob, b.zpusob);
+    });
+}
+
+/** Rozložení z buněk serveru; zpusob null = všechny způsoby. */
+export function rozlozeniZBunek(bunky: BunkaHodin[], udalost: Udalost, zpusob: string | null = null): RozlozeniHodin {
+  const matice = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
+  for (const b of bunky) {
+    if (b.udalost !== udalost) continue;
+    if (zpusob !== null && (b.zpusob?.trim() || NEUVEDENO) !== zpusob) continue;
+    if (b.den < 0 || b.den > 6 || b.hodina < 0 || b.hodina > 23) continue;
+    matice[b.den][b.hodina] += b.pocet;
+  }
+  return zMatice(matice);
 }

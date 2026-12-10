@@ -5,14 +5,13 @@ import {
   DNY_DLOUZE,
   DNY_KRATCE,
   NEUVEDENO,
-  podleZpusobu,
   popisHodiny,
-  rozlozeniHodin,
+  rozlozeniZBunek,
   rozsahHodin,
   shrnutiHodin,
-  zpusobyPredani,
+  zpusobyZBunek,
+  type BunkaHodin,
   type Udalost,
-  type ZakazkaProHodiny,
 } from "./hodiny";
 
 /**
@@ -24,16 +23,11 @@ import {
  * a pro kopírování do mailu.
  */
 export function HodinyChart({
-  prijate,
-  vydane,
-  jeStorno,
+  bunky,
   uzky = false,
 }: {
-  /** Zakázky přijaté v období. */
-  prijate: ZakazkaProHodiny[];
-  /** Zakázky vydané v období. */
-  vydane: ZakazkaProHodiny[];
-  jeStorno: (status: string) => boolean;
+  /** Buňky den × hodina × způsob ze serveru (příjmy i výdeje v období, storno bez výdeje). */
+  bunky: BunkaHodin[];
   /** Telefon: hodiny po dvou, bez sloupce „celkem“ – vejde se bez posouvání. */
   uzky?: boolean;
 }) {
@@ -44,15 +38,12 @@ export function HodinyChart({
   const [showTable, setShowTable] = useState(false);
   const [hover, setHover] = useState<{ den: number; hodina: number } | null>(null);
 
-  const zdroj = udalost === "prijem" ? prijate : vydane;
-  const zpusoby = useMemo(() => zpusobyPredani(zdroj, udalost), [zdroj, udalost]);
+  const zpusoby = useMemo(() => zpusobyZBunek(bunky, udalost), [bunky, udalost]);
+  const vsech = useMemo(() => zpusoby.reduce((a, z) => a + z.pocet, 0), [zpusoby]);
   // Po přepnutí události nemusí vybraný způsob existovat – pak zpátky na vše.
   const zpusobPlatny = zpusob !== null && zpusoby.some((z) => z.zpusob === zpusob) ? zpusob : null;
 
-  const r = useMemo(
-    () => rozlozeniHodin(podleZpusobu(zdroj, udalost, zpusobPlatny), udalost, { jeStorno }),
-    [zdroj, udalost, zpusobPlatny, jeStorno],
-  );
+  const r = useMemo(() => rozlozeniZBunek(bunky, udalost, zpusobPlatny), [bunky, udalost, zpusobPlatny]);
   const { od, do: doH } = rozsahHodin(r);
   const hodiny = Array.from({ length: doH - od + 1 }, (_, i) => od + i);
   /* Sloupce grafu: na počítači hodina, na telefonu dvě hodiny (8–10, 10–12…),
@@ -108,7 +99,7 @@ export function HodinyChart({
       <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap" }}>
         {ovladani}
         <span style={{ fontSize: "var(--text-sm)", color: "var(--muted)" }}>
-          {zakazky(r.celkem)}{zpusobPlatny ? ` z ${celeCislo(zdroj.length)}` : ""}{uzky ? "" : " · čas servisu (Praha)"}
+          {zakazky(r.celkem)}{zpusobPlatny ? ` z ${celeCislo(vsech)}` : ""}{uzky ? "" : " · čas servisu (Praha)"}
         </span>
         <span style={{ marginLeft: "auto" }}>
           <Button variant="ghost" size="sm" onClick={() => setShowTable((v) => !v)} aria-expanded={showTable}>

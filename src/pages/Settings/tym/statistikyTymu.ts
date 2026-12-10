@@ -2,7 +2,7 @@
  * Statistiky členů na stránce Nastavení → Tým a oprávnění.
  *
  * Nic nového se nesbírá ani neukládá. Čísla jsou ze stávajících zdrojů:
- *  - `statistiky_technici` (stejná funkce jako Statistiky → Technici):
+ *  - `statistiky_technici` (stejná funkce jako Statistiky → Členové):
  *    přijaté a dokončené zakázky a odpracované hodiny. Funkce v databázi
  *    sama ověří členství, právo na statistiky (správce a majitel ho mají
  *    vždy) a pobočky – technik omezený na pobočky by dostal jen svá čísla.

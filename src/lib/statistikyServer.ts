@@ -239,3 +239,186 @@ export async function nactiTechnici(
   }));
 }
 
+
+// ---------------------------------------------------------------------------
+// P2: díly, doba opravy, „Kdy lidé chodí“ (statistiky_podrobnosti)
+// ---------------------------------------------------------------------------
+
+export type ServerDil = {
+  productId: string | null;
+  name: string;
+  kusu: number;
+  zakazek: number;
+  /** Nákupní náklad (poslední přijatá objednávka, jinak ruční cena). */
+  naklad: number;
+  /** Kusů bez nákupní ceny. */
+  bezCeny: number;
+  /** Ceníková prodejní cena kusů, které mají nákupní i prodejní cenu. */
+  prodej: number;
+  /** Nákup těch samých kusů – marže dílu = prodej − nakladProMarzi. */
+  nakladProMarzi: number;
+};
+
+export type ServerDoba = { name: string; pocet: number; prumer: number; median: number };
+
+export type ServerBunkaHodin = {
+  udalost: "prijem" | "vydej";
+  /** Způsob převzetí / předání; null = neuvedeno. */
+  zpusob: string | null;
+  /** 0 = pondělí. */
+  den: number;
+  hodina: number;
+  pocet: number;
+};
+
+export type StatistikyPodrobnosti = {
+  dily: ServerDil[];
+  dilySouhrn: { kusu: number; druhu: number; naklad: number; bezCeny: number; prodej: number; nakladProMarzi: number };
+  doba: { pocet: number; prumer: number; median: number };
+  dobaOpravy: ServerDoba[];
+  dobaZarizeni: ServerDoba[];
+  hodiny: ServerBunkaHodin[];
+};
+
+function doby(raw: unknown): ServerDoba[] {
+  return pole(raw).map((r) => ({ name: String(r.name ?? ""), pocet: cislo(r.pocet), prumer: cislo(r.prumer), median: cislo(r.median) }));
+}
+
+export async function nactiPodrobnosti(client: SupabaseClient, dotaz: StatistikyDotaz): Promise<StatistikyPodrobnosti> {
+  const drill = dotaz.drill;
+  const { data, error } = await client.rpc("statistiky_podrobnosti", {
+    p_service_ids: dotaz.serviceIds,
+    p_od: dotaz.od ? dotaz.od.toISOString() : null,
+    p_do: dotaz.do ? dotaz.do.toISOString() : null,
+    p_branch_id: dotaz.branchId,
+    p_drill_typ: drill?.type ?? null,
+    p_drill_hodnota: drill && drill.type !== "month" ? drill.value : null,
+    p_drill_rok: drill?.type === "month" ? drill.year : null,
+    p_drill_mesic: drill?.type === "month" ? drill.month : null,
+    p_tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Prague",
+  });
+  if (error) throw error;
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("statistiky_podrobnosti vrátilo neočekávaná data.");
+  const o = data as Record<string, unknown>;
+  const s = (o.dilySouhrn ?? {}) as Record<string, unknown>;
+  const d = (o.doba ?? {}) as Record<string, unknown>;
+  return {
+    dily: pole(o.dily).map((r) => ({
+      productId: typeof r.productId === "string" ? r.productId : null,
+      name: String(r.name ?? "—"),
+      kusu: cislo(r.kusu),
+      zakazek: cislo(r.zakazek),
+      naklad: cislo(r.naklad),
+      bezCeny: cislo(r.bezCeny),
+      prodej: cislo(r.prodej),
+      nakladProMarzi: cislo(r.nakladProMarzi),
+    })),
+    dilySouhrn: {
+      kusu: cislo(s.kusu),
+      druhu: cislo(s.druhu),
+      naklad: cislo(s.naklad),
+      bezCeny: cislo(s.bezCeny),
+      prodej: cislo(s.prodej),
+      nakladProMarzi: cislo(s.nakladProMarzi),
+    },
+    doba: { pocet: cislo(d.pocet), prumer: cislo(d.prumer), median: cislo(d.median) },
+    dobaOpravy: doby(o.dobaOpravy),
+    dobaZarizeni: doby(o.dobaZarizeni),
+    hodiny: pole(o.hodiny).map((r) => ({
+      udalost: r.udalost === "vydej" ? "vydej" : "prijem",
+      zpusob: typeof r.zpusob === "string" && r.zpusob.trim() ? r.zpusob : null,
+      den: cislo(r.den),
+      hodina: cislo(r.hodina),
+      pocet: cislo(r.pocet),
+    })),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// P2: Členové (statistiky_clenove) – Přijal/Dokončil/Odpracováno = Tým
+// ---------------------------------------------------------------------------
+
+export type ClenPredchozi = {
+  prijato: number;
+  dokonceno: number;
+  opraveno: number;
+  trzba: number;
+  naklad: number;
+  zisk: number;
+  dobaMedian: number | null;
+  reklamace: number;
+};
+
+export type ServerClen = {
+  /** userId, „bez“ (portál, automat) nebo „jmeno:…“ (hodinová práce bez účtu). */
+  klic: string;
+  userId: string | null;
+  name: string;
+  prijato: number;
+  dokonceno: number;
+  opraveno: number;
+  odpracovanoHodin: number;
+  hodiny: number;
+  trzbaHodin: number;
+  trzba: number;
+  naklad: number;
+  zisk: number;
+  dobaPrumer: number | null;
+  dobaMedian: number | null;
+  reklamace: number;
+  predchozi: ClenPredchozi | null;
+};
+
+function cisloNull(v: unknown): number | null {
+  if (v === null || v === undefined) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+export async function nactiCleny(
+  client: SupabaseClient,
+  dotaz: { serviceIds: string[]; od: Date | null; do: Date | null; branchId: string | null; prevOd: Date | null; prevDo: Date | null },
+): Promise<ServerClen[]> {
+  const { data, error } = await client.rpc("statistiky_clenove", {
+    p_service_ids: dotaz.serviceIds,
+    p_od: dotaz.od ? dotaz.od.toISOString() : null,
+    p_do: dotaz.do ? dotaz.do.toISOString() : null,
+    p_branch_id: dotaz.branchId,
+    p_prev_od: dotaz.prevOd ? dotaz.prevOd.toISOString() : null,
+    p_prev_do: dotaz.prevDo ? dotaz.prevDo.toISOString() : null,
+  });
+  if (error) throw error;
+  if (!Array.isArray(data)) return [];
+  return (data as Array<Record<string, unknown>>).map((r) => {
+    const p = r.predchozi && typeof r.predchozi === "object" ? (r.predchozi as Record<string, unknown>) : null;
+    return {
+      klic: String(r.klic ?? r.userId ?? r.name ?? ""),
+      userId: typeof r.userId === "string" ? r.userId : null,
+      name: String(r.name ?? "—"),
+      prijato: cislo(r.prijato),
+      dokonceno: cislo(r.dokonceno),
+      opraveno: cislo(r.opraveno),
+      odpracovanoHodin: cislo(r.odpracovanoHodin),
+      hodiny: cislo(r.hodiny),
+      trzbaHodin: cislo(r.trzbaHodin),
+      trzba: cislo(r.trzba),
+      naklad: cislo(r.naklad),
+      zisk: cislo(r.zisk),
+      dobaPrumer: cisloNull(r.dobaPrumer),
+      dobaMedian: cisloNull(r.dobaMedian),
+      reklamace: cislo(r.reklamace),
+      predchozi: p
+        ? {
+            prijato: cislo(p.prijato),
+            dokonceno: cislo(p.dokonceno),
+            opraveno: cislo(p.opraveno),
+            trzba: cislo(p.trzba),
+            naklad: cislo(p.naklad),
+            zisk: cislo(p.zisk),
+            dobaMedian: cisloNull(p.dobaMedian),
+            reklamace: cislo(p.reklamace),
+          }
+        : null,
+    };
+  });
+}

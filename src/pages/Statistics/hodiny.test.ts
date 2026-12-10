@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { NEUVEDENO, denAHodina, podleZpusobu, popisHodiny, rozlozeniHodin, rozsahHodin, shrnutiHodin, zpusobUdalosti, zpusobyPredani } from "./hodiny";
+import { NEUVEDENO, denAHodina, podleZpusobu, popisHodiny, rozlozeniHodin, rozlozeniZBunek, rozsahHodin, shrnutiHodin, zpusobUdalosti, zpusobyPredani, zpusobyZBunek } from "./hodiny";
 
 describe("denAHodina", () => {
   it("převádí UTC do pražského času včetně letního", () => {
@@ -110,5 +110,51 @@ describe("popisHodiny", () => {
   it("formátuje interval", () => {
     expect(popisHodiny(10)).toBe("10–11 h");
     expect(popisHodiny(23)).toBe("23–0 h");
+  });
+});
+
+describe("buňky ze serveru (statistiky_podrobnosti)", () => {
+  const bunky = [
+    { udalost: "prijem" as const, zpusob: "Osobně", den: 0, hodina: 10, pocet: 3 },
+    { udalost: "prijem" as const, zpusob: null, den: 0, hodina: 10, pocet: 1 },
+    { udalost: "prijem" as const, zpusob: "Poštou", den: 4, hodina: 15, pocet: 2 },
+    { udalost: "vydej" as const, zpusob: "Osobně", den: 1, hodina: 17, pocet: 5 },
+  ];
+
+  it("sečte buňky stejně jako řádky zakázek", () => {
+    const r = rozlozeniZBunek(bunky, "prijem");
+    expect(r.celkem).toBe(6);
+    expect(r.matice[0][10]).toBe(4);
+    expect(r.spicky[0]).toEqual({ den: 0, hodina: 10, pocet: 4 });
+    expect(rozlozeniZBunek(bunky, "vydej").celkem).toBe(5);
+  });
+
+  it("filtr způsobu včetně neuvedeného", () => {
+    expect(rozlozeniZBunek(bunky, "prijem", "Osobně").celkem).toBe(3);
+    expect(rozlozeniZBunek(bunky, "prijem", NEUVEDENO).celkem).toBe(1);
+  });
+
+  it("způsoby od nejčastějšího, neuvedeno poslední", () => {
+    expect(zpusobyZBunek(bunky, "prijem")).toEqual([
+      { zpusob: "Osobně", pocet: 3 },
+      { zpusob: "Poštou", pocet: 2 },
+      { zpusob: NEUVEDENO, pocet: 1 },
+    ]);
+  });
+
+  it("buňky dají stejné rozložení jako řádky", () => {
+    const radky = [
+      { createdAt: "2026-07-06T08:30:00.000Z", prevzeti: "Osobně" },
+      { createdAt: "2026-07-06T08:45:00.000Z", prevzeti: null },
+    ];
+    const zRadku = rozlozeniHodin(radky, "prijem");
+    const zBunek = rozlozeniZBunek(
+      [
+        { udalost: "prijem", zpusob: "Osobně", den: 0, hodina: 10, pocet: 1 },
+        { udalost: "prijem", zpusob: null, den: 0, hodina: 10, pocet: 1 },
+      ],
+      "prijem",
+    );
+    expect(zBunek).toEqual(zRadku);
   });
 });

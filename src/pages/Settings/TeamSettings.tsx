@@ -1119,7 +1119,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
         )}
         {vidiStatistiky && teamMembers.length > 0 && (
           <div className="tym-poznamka">
-            Přijal = založené zakázky, Dokončil = kdo zakázku naposledy přepnul do hotového stavu (bez storna), Odpracováno = stopky, Naposledy = poslední změna v zakázkách. Čísla vidí jen vlastník a administrátoři a jsou stejná jako ve Statistikách → Technici.
+            Přijal = založené zakázky, Dokončil = kdo zakázku naposledy přepnul do hotového stavu (bez storna), Odpracováno = stopky, Naposledy = poslední změna v zakázkách. Čísla vidí jen vlastník a administrátoři a jsou stejná jako ve Statistikách → Členové.
           </div>
         )}
         {vidiStatistiky && statistikyChyba && (
