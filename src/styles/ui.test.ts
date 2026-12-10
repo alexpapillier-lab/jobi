@@ -87,7 +87,7 @@ describe("validační tlačítka zůstávají klikatelná", () => {
   // co je špatně – proto smí být jen `aria-disabled`.
   const forms = [
     ["pages/Orders/NovaZakazkaPanel.tsx", "canCreate"],
-    ["pages/Customers/CustomerDetail.tsx", "canSave"],
+    ["pages/Customers/ZakaznikFormular.tsx", "canSave"],
   ] as const;
 
   it.each(forms)("%s nezakazuje tlačítko přes %s", (file, flag) => {

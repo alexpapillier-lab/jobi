@@ -1,4 +1,9 @@
+import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui";
+import {
+  barvaAvataru, FILTRY, inicialy, pocetZakazek, pocetZakazniku, RAZENI, relativneDatum,
+  type FiltrZakazniku, type RazeniZakazniku, type SouhrnZakazek,
+} from "./zakaznici";
 
 export type CustomerRecord = {
   id: string;
@@ -10,6 +15,7 @@ export type CustomerRecord = {
   addressZip?: string;
   company?: string;
   ico?: string;
+  dic?: string;
   info?: string;
   ticketIds: string[];
   createdAt: string;
@@ -17,126 +23,197 @@ export type CustomerRecord = {
   version?: number;
 };
 
+/** Řádek seznamu: zákazník + proč ho hledání našlo (když to není vidět). */
+export type RadekSeznamu = { zakaznik: CustomerRecord; duvod: string | null };
+
+/** Kolik řádků se vykreslí najednou. 3 000 tlačítek v DOM zpomalovalo hlavně starší telefony. */
+const DAVKA = 100;
+
 type CustomerListProps = {
-  customers: CustomerRecord[];
+  radky: RadekSeznamu[];
   selectedCustomerId: string | null;
   onSelect: (customerId: string) => void;
   loading: boolean;
   error: string | null;
+  onRetry?: () => void;
   /**
-   * Kolik zákazníků servis má celkem, tedy před vyhledáváním.
-   *
-   * Bez toho seznam na obou případech psal „Nic nenalezeno.“ – i novému
-   * servisu, který zákazníka ještě žádného nemá. Ten to čte jako „hledání
-   * nic nenašlo“ a hledá chybu v tom, co napsal do vyhledávání, přestože
-   * nehledal nic. Rozlišuje se proto prázdný adresář od prázdného výsledku.
+   * Kolik zákazníků servis má celkem, tedy před hledáním a filtrem. Prázdný
+   * adresář („zatím žádní zákazníci“) je něco jiného než prázdný výsledek.
    */
-  celkem?: number;
+  celkem: number;
+  dotaz: string;
+  onDotaz: (q: string) => void;
+  filtr: FiltrZakazniku;
+  onFiltr: (f: FiltrZakazniku) => void;
+  poctyFiltru: Record<FiltrZakazniku, number>;
+  razeni: RazeniZakazniku;
+  onRazeni: (r: RazeniZakazniku) => void;
+  souhrn: (id: string) => SouhrnZakazek;
+  duplicity: ReadonlyMap<string, string[]>;
   /** Prázdný adresář: založit první zakázku (zákazník z ní vznikne sám). */
   onNovaZakazka?: () => void;
   /** Prázdný adresář: import z CSV; bez oprávnění se tlačítko neukáže. */
   onImport?: () => void;
 };
 
-/** 1 zákazník, 2–4 zákazníci, 0 a 5+ zákazníků – „1 zákazníků“ vypadalo jako překlep. */
-function pocetZakazniku(n: number): string {
-  if (n === 1) return "1 zákazník";
-  if (n >= 2 && n <= 4) return `${n} zákazníci`;
-  return `${n} zákazníků`;
-}
+export function CustomerList({
+  radky, selectedCustomerId, onSelect, loading, error, onRetry, celkem, dotaz, onDotaz,
+  filtr, onFiltr, poctyFiltru, razeni, onRazeni, souhrn, duplicity, onNovaZakazka, onImport,
+}: CustomerListProps) {
+  const [videt, setVidet] = useState(DAVKA);
+  const konecRef = useRef<HTMLDivElement | null>(null);
 
-export function CustomerList({ customers, selectedCustomerId, onSelect, loading, error, celkem, onNovaZakazka, onImport }: CustomerListProps) {
-  const border = "1px solid var(--border)";
+  // Nové hledání nebo filtr = zase od začátku, jinak by se po hledání vykreslily tisíce řádků naráz.
+  useEffect(() => setVidet(DAVKA), [dotaz, filtr, razeni]);
+
+  useEffect(() => {
+    const el = konecRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((z) => {
+      if (z.some((x) => x.isIntersecting)) setVidet((v) => v + DAVKA);
+    }, { rootMargin: "600px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [radky.length, videt]);
+
+  const zobrazene = radky.slice(0, videt);
+  const filtrNazev = FILTRY.find((f) => f.id === filtr)?.nazev ?? "";
 
   return (
-    <div
-      style={{
-        border: border,
-        borderRadius: "var(--radius-lg)",
-        background: "var(--panel)",
-        backdropFilter: "var(--blur)",
-        WebkitBackdropFilter: "var(--blur)",
-        boxShadow: "var(--shadow-soft)",
-        overflow: "hidden",
-      }}
-    >
-      <div style={{ padding: 12, borderBottom: border, color: "var(--muted)", fontSize: 12 }}>
-        {pocetZakazniku(customers.length)}
+    <div className="zk-panel zk-panel--seznam">
+      <div className="zk-seznam-hlava">
+        <label className="zk-hledani">
+          <span className="zk-hledani__ikona" aria-hidden>⌕</span>
+          <input
+            data-tour="customers-search"
+            type="search"
+            enterKeyHint="search"
+            autoComplete="off"
+            placeholder="Jméno, telefon, IČO, zařízení…"
+            aria-label="Hledat zákazníky"
+            value={dotaz}
+            onChange={(e) => onDotaz(e.target.value)}
+          />
+          {dotaz && (
+            <button type="button" className="zk-hledani__smazat" aria-label="Vymazat hledání" onClick={() => onDotaz("")}>×</button>
+          )}
+        </label>
+        <div className="zk-cipy" role="group" aria-label="Filtr zákazníků">
+          {FILTRY.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              className={`zk-cip${f.id === "duplicity" ? " zk-cip--pozor" : ""}`}
+              aria-pressed={filtr === f.id}
+              data-filtr={f.id}
+              onClick={() => onFiltr(filtr === f.id && f.id !== "vse" ? "vse" : f.id)}
+            >
+              <span className="zk-cip__cele">{f.nazev}</span>
+              <span className="zk-cip__kratce">{f.kratce}</span>
+              <span className="zk-cip__pocet">{poctyFiltru[f.id].toLocaleString("cs-CZ")}</span>
+            </button>
+          ))}
+        </div>
+        <div className="zk-meta">
+          <span data-pocet-zakazniku>{dotaz || filtr !== "vse" ? `Nalezeno ${radky.length.toLocaleString("cs-CZ")}` : pocetZakazniku(celkem)}</span>
+          <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
+            Řadit:
+            <select className="zk-razeni" aria-label="Řazení zákazníků" value={razeni} onChange={(e) => onRazeni(e.target.value as RazeniZakazniku)}>
+              {RAZENI.map((r) => <option key={r.id} value={r.id}>{r.nazev}</option>)}
+            </select>
+          </label>
+        </div>
       </div>
 
-      {loading && (
-        <div style={{ padding: 24, textAlign: "center", color: "var(--muted)" }}>
-          Načítání zákazníků...
-        </div>
-      )}
+      {loading && radky.length === 0 && <div className="zk-prazdne">Načítání zákazníků…</div>}
       {error && (
-        <div style={{ padding: 16, textAlign: "center", color: "rgba(239,68,68,0.9)", background: "rgba(239,68,68,0.1)", borderRadius: 12, border: "1px solid rgba(239,68,68,0.3)", margin: 12 }}>
-          {error}
+        <div className="zk-chyba" role="alert">
+          Zákazníky se nepodařilo načíst: {error}
+          {onRetry && <div style={{ marginTop: 8 }}><Button size="sm" onClick={onRetry}>Zkusit znovu</Button></div>}
         </div>
       )}
 
-      {!loading && !error && (
-        <div data-tour="customers-seznam" style={{ display: "grid" }}>
-          {customers.map((c, i) => {
-            const active = c.id === selectedCustomerId;
+      {!error && !(loading && radky.length === 0) && (
+        <div data-tour="customers-seznam" role="list" aria-label="Zákazníci">
+          {zobrazene.map(({ zakaznik: c, duvod }, i) => {
+            const s = souhrn(c.id);
+            const firma = c.company?.trim();
+            const radka = duvod ?? [c.phone, !firma ? c.email : c.ico ? `IČO ${c.ico}` : null, c.addressCity].filter(Boolean).join(" · ");
             return (
               <button
                 key={c.id}
+                type="button"
+                role="listitem"
+                className="zk-radek"
                 data-tour={i === 0 ? "customers-prvni" : undefined}
+                data-zakaznik-id={c.id}
+                aria-current={c.id === selectedCustomerId ? "true" : undefined}
                 onClick={() => onSelect(c.id)}
-                style={{
-                  textAlign: "left",
-                  padding: 12,
-                  border: "none",
-                  borderBottom: "1px solid rgba(0,0,0,0.06)",
-                  background: active ? "var(--accent-soft)" : "transparent",
-                  backdropFilter: active ? "var(--blur)" : "none",
-                  WebkitBackdropFilter: active ? "var(--blur)" : "none",
-                  cursor: "pointer",
-                  color: "var(--text)",
-                }}
               >
-                <div style={{ fontWeight: 900, display: "flex", justifyContent: "space-between", gap: 10 }}>
-                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</span>
-                  <span style={{ color: "var(--muted)", fontWeight: 800 }}>{(c.ticketIds ?? []).length}</span>
-                </div>
-                <div style={{ marginTop: 4, color: "var(--muted)", fontSize: 12 }}>
-                  {[c.phone, c.email, c.company].filter(Boolean).join(" · ")}
-                </div>
+                <span className="zk-avatar" data-barva={barvaAvataru(c.id)} aria-hidden>{inicialy(c.name || "?")}</span>
+                <span style={{ minWidth: 0 }}>
+                  <span className="zk-jmeno" style={{ display: "block" }}>
+                    {c.name || "Bez jména"}
+                    {firma && <small> · {firma}</small>}
+                  </span>
+                  <span className="zk-radka" style={{ display: "block" }}>
+                    {duvod ? <mark>{duvod}</mark> : radka || " "}
+                  </span>
+                </span>
+                <span className="zk-vpravo">
+                  {s.otevrene > 0 ? (
+                    <span className="zk-stitek zk-stitek--otevrena">{s.otevrene === 1 ? "otevřená" : `${s.otevrene} otevřené`}</span>
+                  ) : duplicity.has(c.id) ? (
+                    <span className="zk-stitek zk-stitek--pozor">duplicita?</span>
+                  ) : !c.phone ? (
+                    <span className="zk-stitek zk-stitek--pozor">bez telefonu</span>
+                  ) : (
+                    <b>{pocetZakazek(s.pocet)}</b>
+                  )}
+                  <span>{relativneDatum(s.posledni ?? c.createdAt)}</span>
+                </span>
               </button>
             );
           })}
 
-          {customers.length === 0 && (
-            <div style={{ padding: 16, color: "var(--muted)", fontSize: 13, lineHeight: 1.6 }}>
-              {(celkem ?? customers.length) === 0 ? (
-                <>
-                  <div style={{ fontWeight: 800, color: "var(--text)", marginBottom: 4 }}>Zatím žádní zákazníci</div>
-                  Zákazník se do adresáře přidá sám, jakmile na něj založíte zakázku – jméno a telefon stačí zadat jednou.
-                  Hotový seznam odjinud nahrajete z CSV.
-                  {(onNovaZakazka || onImport) && (
-                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-                      {onNovaZakazka && (
-                        <Button variant="primary" size="sm" onClick={onNovaZakazka}>
-                          Založit zakázku
-                        </Button>
-                      )}
-                      {onImport && (
-                        <Button variant="soft" size="sm" onClick={onImport}>
-                          Import z CSV
-                        </Button>
-                      )}
-                    </div>
-                  )}
-                </>
-              ) : (
-                "Hledání nic nenašlo. Zkuste jiné jméno, telefon nebo e-mail."
-              )}
+          {radky.length > videt && (
+            <div ref={konecRef} className="zk-dalsi">
+              <Button size="sm" variant="ghost" onClick={() => setVidet((v) => v + DAVKA * 5)}>
+                Zobrazit další ({(radky.length - videt).toLocaleString("cs-CZ")})
+              </Button>
             </div>
+          )}
+
+          {radky.length === 0 && (
+            celkem === 0 ? (
+              <div className="zk-prazdne">
+                <b>Zatím žádní zákazníci</b>
+                Zákazník se do adresáře přidá sám, jakmile na něj založíte zakázku – jméno a telefon stačí zadat jednou.
+                Hotový seznam odjinud nahrajete z CSV.
+                {(onNovaZakazka || onImport) && (
+                  <div className="zk-akce">
+                    {onNovaZakazka && <Button variant="primary" size="sm" onClick={onNovaZakazka}>Založit zakázku</Button>}
+                    {onImport && <Button size="sm" onClick={onImport}>Import z CSV</Button>}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="zk-prazdne" data-prazdny-vysledek>
+                <b>Nic nenalezeno</b>
+                {dotaz && filtr !== "vse"
+                  ? `Hledáte „${dotaz.trim()}“ jen ve filtru „${filtrNazev}“.`
+                  : dotaz
+                    ? "Zkuste jiné jméno, telefon, IČO nebo zařízení."
+                    : `Ve filtru „${filtrNazev}“ teď nikdo není.`}
+                <div className="zk-akce">
+                  {filtr !== "vse" && <Button size="sm" onClick={() => onFiltr("vse")}>Zrušit filtr</Button>}
+                  {dotaz && <Button size="sm" onClick={() => onDotaz("")}>Vymazat hledání</Button>}
+                </div>
+              </div>
+            )
           )}
         </div>
       )}
     </div>
   );
 }
-
