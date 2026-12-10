@@ -408,6 +408,8 @@ export default function App() {
 
   // one-shot intent: navigate to Customers and open a specific customer
   const [openCustomerIntent, setOpenCustomerIntent] = useState<OpenCustomerIntent | null>(null);
+  /* Zásilka k otevření na stránce Zásilky (z detailu zakázky); n = každý požadavek jinak. */
+  const [otevritZasilku, setOtevritZasilku] = useState<{ id: string; n: number } | null>(null);
 
   // create new order intent (prefill)
   const [newOrderPrefill, setNewOrderPrefill] = useState<{ customerId?: string; rezervace?: Rezervace; objednavka?: WebObjednavka } | null>(null);
@@ -432,7 +434,9 @@ export default function App() {
   // Musí být až za uiCfg, ze kterého čte předvolbu.
   const invoicesAvailable = hasModule("invoices") && uiCfg.invoicingEnabled !== false;
   /* Zásilky mezi pobočkami: zapíná správce v Nastavení, potřebuje modul poboček. */
-  const zasilkyZapnuty = useZasilkyZapnuty(activeServiceId);
+  // Až po přihlášení: dotaz před ním vrátí přes RLS prázdno a hook by se
+  // pro stejný servis už znovu nezeptal (Zásilky by chyběly v navigaci).
+  const zasilkyZapnuty = useZasilkyZapnuty(presenceUserId ? activeServiceId : null);
   const zasilkyAvailable = zasilkyZapnuty && hasModule("branches");
   /* Pokladna: zapíná správce v Nastavení → Doplňkové služby → Pokladna. Člen ji má,
      dokud mu někdo neodebere právo can_use_pokladna (chybějící klíč =
@@ -1003,13 +1007,16 @@ export default function App() {
   // Navigace ze zkratek – Orders posílá jobsheet:navigate (window i document)
   useEffect(() => {
     const onNav = (e: Event) => {
-      const ev = e as CustomEvent<{ page: NavKey; subsection?: string; openTicketId?: string; openCustomerId?: string; returnToPage?: NavKey; openSmsPhone?: string; openSmsName?: string }>;
+      const ev = e as CustomEvent<{ page: NavKey; subsection?: string; openTicketId?: string; openCustomerId?: string; openShipmentId?: string; returnToPage?: NavKey; openSmsPhone?: string; openSmsName?: string }>;
       const page = ev.detail?.page;
       // Zmínka v chatu (#SN26000012, #Pavel Konečný) otevře rovnou detail.
       // `returnToPage` (stránka Dnes): po zavření detailu zpátky tam.
       if (page === "orders" && typeof ev.detail?.openTicketId === "string") {
         const zpet = ev.detail.returnToPage;
         setOpenTicketIntent({ ticketId: ev.detail.openTicketId, mode: "detail", ...(zpet === "dnes" ? { returnToPage: zpet } : {}) });
+      }
+      if (page === "zasilky" && typeof ev.detail?.openShipmentId === "string") {
+        setOtevritZasilku({ id: ev.detail.openShipmentId, n: Date.now() });
       }
       if (page === "customers" && typeof ev.detail?.openCustomerId === "string") {
         setOpenCustomerIntent({ customerId: ev.detail.openCustomerId });
@@ -1702,6 +1709,8 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
             <div data-tour="page-zasilky" style={{ display: activePage === "zasilky" ? "block" : "none", minHeight: "100%" }} aria-hidden={activePage !== "zasilky"}>
               <Zasilky
                 activeServiceId={activeServiceId}
+                aktivni={activePage === "zasilky"}
+                otevritZasilku={otevritZasilku}
                 onOpenTicket={(ticketId) => {
                   setOpenTicketIntent({ ticketId, mode: "detail", returnToPage: "zasilky" });
                   setActivePage("orders");

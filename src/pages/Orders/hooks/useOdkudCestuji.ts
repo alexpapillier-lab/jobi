@@ -22,7 +22,7 @@ export function useOdkudCestuji(activeServiceId: string | null, zapnuto: boolean
         .catch((e) => console.warn("[zasilky] načtení zásilek na cestě selhalo", e));
     };
     nacti();
-    const odhlasit = subscribeZasilky(activeServiceId, nacti);
+    const odhlasit = subscribeZasilky(activeServiceId, nacti, { jenHlavicky: true });
     return () => { zruseno = true; odhlasit(); };
   }, [activeServiceId, zapnuto]);
 
