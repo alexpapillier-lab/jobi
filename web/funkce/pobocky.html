@@ -25,8 +25,8 @@
   <script type="application/ld+json">
   {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "jobi", "item": "https://appjobi.com/"}, {"@type": "ListItem", "position": 2, "name": "Funkce", "item": "https://appjobi.com/funkce"}, {"@type": "ListItem", "position": 3, "name": "Tým a pobočky", "item": "https://appjobi.com/funkce/pobocky"}]}
   </script>
-  <link rel="stylesheet" href="/kalibr-v3.css?v=202612072000">
-  <script src="/app.js?v=202612070900" defer></script>
+  <link rel="stylesheet" href="/kalibr-v3.css?v=202612101500">
+  <script src="/app.js?v=202612101500" defer></script>
 </head>
 <body>
 <a class="skip" href="#obsah">Přeskočit na obsah</a>
@@ -43,8 +43,8 @@
     <nav class="nav-links" aria-label="Hlavní navigace">
       <a href="/funkce" aria-current="true">Funkce</a>
       <a href="/upravy-na-miru">Úpravy na míru</a>
-      <a href="/#cenik">Ceník</a>
-      <a href="/#prechod">Přechod na jobi</a>
+      <a href="/cenik">Ceník</a>
+      <a href="/prechod-na-jobi">Přechod na jobi</a>
       <a href="/o-nas">O&nbsp;nás</a>
     </nav>
     <div class="nav-act">
@@ -56,8 +56,8 @@
           <nav aria-label="Hlavní navigace">
             <a href="/funkce" aria-current="true">Funkce</a>
             <a href="/upravy-na-miru">Úpravy na míru</a>
-            <a href="/#cenik">Ceník</a>
-            <a href="/#prechod">Přechod na jobi</a>
+            <a href="/cenik">Ceník</a>
+            <a href="/prechod-na-jobi">Přechod na jobi</a>
             <a href="/o-nas">O&nbsp;nás</a>
             <a href="/servis/">Přihlásit se</a>
           </nav>
@@ -120,13 +120,20 @@
 
 <section class="sec" id="tarify" aria-labelledby="tarify-h">
   <div class="wrap grid area-sec">
-    <div class="rail"><h2 id="tarify-h">Co je ve kterém tarifu</h2><a class="link arrow" href="/#cenik">Ceník a&nbsp;porovnání tarifů</a></div>
+    <div class="rail"><h2 id="tarify-h">Co je ve kterém tarifu</h2><a class="link arrow" href="/cenik">Ceník a&nbsp;porovnání tarifů</a></div>
     <div class="body">
       <table class="pin tiers">
         <caption class="sr-only">Dostupnost funkcí podle tarifu</caption>
         <tbody><tr><th class="s" scope="row">Oprávnění, PIN, zamknutí po nečinnosti</th><td class="w">Role a&nbsp;jednotlivá práva člena týmu.</td><td class="t">zamknutí všechny tarify; PIN a&nbsp;pokročilá oprávnění Business, Enterprise</td></tr><tr><th class="s" scope="row">Počet uživatelů</th><td class="w">Starter jeden uživatel, Business a&nbsp;Enterprise bez omezení.</td><td class="t">Starter 1, jinak neomezeně</td></tr><tr><th class="s" scope="row">Pobočky</th><td class="w">Vlastní adresa, IČO a&nbsp;účet, zkratka v&nbsp;čísle zakázky, výběr poboček u&nbsp;člena.</td><td class="t">Business 1, Enterprise 2, další 490&nbsp;Kč/měs.</td></tr><tr><th class="s" scope="row">Přesuny a&nbsp;sklady po pobočkách</th><td class="w">Zásilky mezi pobočkami, umístění zařízení, sklad pobočky.</td><td class="t">od Business, od dvou poboček</td></tr><tr><th class="s" scope="row">Přeprava DPD</th><td class="w">Mezi vašimi pobočkami, na vaši smlouvu s&nbsp;DPD.</td><td class="t">od Business, od dvou poboček, na vyžádání</td></tr><tr><th class="s" scope="row">Souhrnné statistiky za několik servisů</th><td class="w">Pro víc samostatných servisů, ne pro pobočky.</td><td class="t">Enterprise</td></tr></tbody>
       </table>
     </div>
+  </div>
+</section>
+
+<section class="sec" id="navody" aria-labelledby="navody-h">
+  <div class="wrap">
+    <div class="grid head"><h2 id="navody-h">Návody v&nbsp;nápovědě</h2></div>
+    <nav class="areas" aria-labelledby="navody-h"><a href="/napoveda/tym-a-pobocky"><strong>Tým, oprávnění a&nbsp;pobočky</strong><span>Pozvání kolegů, role a&nbsp;práva, přístup k&nbsp;pobočkám a&nbsp;tarify podle počtu uživatelů.</span></a><a href="/napoveda/pobocky-a-zasilky"><strong>Pobočky a&nbsp;zásilky mezi nimi</strong><span>Více provozoven v&nbsp;jednom servisu, přepínání poboček, přístup kolegů a&nbsp;zásilky zakázek mezi pobočkami s&nbsp;předávacím protokolem.</span></a></nav>
   </div>
 </section>
 
@@ -174,12 +181,21 @@
         <a href="/funkce/sklad">Sklad</a>
         <a href="/funkce/pobocky">Tým a&nbsp;pobočky</a>
       </nav>
+      <nav class="col" aria-labelledby="pat-obory">
+        <h2 id="pat-obory">Pro obory</h2>
+        <a href="/servis-mobilu">Servis mobilů</a>
+        <a href="/servis-pocitacu">Servis počítačů</a>
+        <a href="/opravna-elektroniky">Opravna elektroniky</a>
+        <a href="/servis-kol">Servis kol</a>
+        <a href="/servis-hodinek">Servis hodinek</a>
+      </nav>
       <nav class="col col-wide" aria-labelledby="pat-dalsi">
         <h2 id="pat-dalsi">Další informace</h2>
         <a href="/upravy-na-miru">Úpravy na míru</a>
         <a href="/integrace">Integrace</a>
-        <a href="/#cenik">Ceník</a>
-        <a href="/#prechod">Přechod na jobi</a>
+        <a href="/cenik">Ceník</a>
+        <a href="/prechod-na-jobi">Přechod na jobi</a>
+        <a href="/jobi-vs-excel">Jobi, nebo Excel a&nbsp;papír</a>
         <a href="/bezpecnost">Bezpečnost dat</a>
         <a href="/novinky">Novinky</a>
       </nav>

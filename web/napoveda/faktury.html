@@ -24,13 +24,13 @@
   <link rel="preload" href="/fonts/ibm-plex-sans-var-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/kalibr.css?v=202612101000">
   <link rel="stylesheet" href="/kalibr-pages-b.css?v=202612062200">
-  <link rel="stylesheet" href="/kalibr-v3.css?v=202612072000">
+  <link rel="stylesheet" href="/kalibr-v3.css?v=202612101500">
   <style>
     .napoveda-video { margin: 24px 0; }
     .napoveda-video video { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid rgba(127, 127, 127, 0.25); background: #111; }
     .napoveda-video figcaption { margin-top: 8px; font-size: 14px; opacity: 0.75; }
   </style>
-  <script src="/app.js?v=202612070900" defer></script>
+  <script src="/app.js?v=202612101500" defer></script>
 </head>
 <body>
 <a class="skip" href="#obsah">Přeskočit na obsah</a>
@@ -47,8 +47,8 @@
     <nav class="nav-links" aria-label="Hlavní navigace">
       <a href="/funkce">Funkce</a>
       <a href="/upravy-na-miru">Úpravy na míru</a>
-      <a href="/#cenik">Ceník</a>
-      <a href="/#prechod">Přechod na jobi</a>
+      <a href="/cenik">Ceník</a>
+      <a href="/prechod-na-jobi">Přechod na jobi</a>
       <a href="/o-nas">O&nbsp;nás</a>
     </nav>
     <div class="nav-act">
@@ -60,8 +60,8 @@
           <nav aria-label="Hlavní navigace">
             <a href="/funkce">Funkce</a>
             <a href="/upravy-na-miru">Úpravy na míru</a>
-            <a href="/#cenik">Ceník</a>
-            <a href="/#prechod">Přechod na jobi</a>
+            <a href="/cenik">Ceník</a>
+            <a href="/prechod-na-jobi">Přechod na jobi</a>
             <a href="/o-nas">O&nbsp;nás</a>
             <a href="/servis/">Přihlásit se</a>
           </nav>
@@ -93,28 +93,41 @@
         <span class="mono">V článku</span>
         <ol>
           <li><a href="#faktura-ze-zakazky"><span class="n">01</span><span>Faktura ze zakázky</span></a></li>
-          <li><a href="#odeslani-faktury-e-mailem"><span class="n">02</span><span>Odeslání faktury e-mailem</span></a></li>
-          <li><a href="#qr-platba"><span class="n">03</span><span>QR platba</span></a></li>
-          <li><a href="#zaplaceno-a-denni-uzaverka"><span class="n">04</span><span>Zaplaceno a denní uzávěrka</span></a></li>
-          <li><a href="#zalohova-faktura-a-dobropis"><span class="n">05</span><span>Zálohová faktura a dobropis</span></a></li>
-          <li><a href="#variabilni-symbol"><span class="n">06</span><span>Variabilní symbol</span></a></li>
-          <li><a href="#idoklad-a-fakturoid"><span class="n">07</span><span>iDoklad a Fakturoid</span></a></li>
-          <li><a href="#faktury-vasim-zakaznikum-a-faktury-za-jobi"><span class="n">08</span><span>Faktury vašim zákazníkům a faktury za jobi</span></a></li>
+          <li><a href="#odberatel-z-ares"><span class="n">02</span><span>Odběratel z ARES</span></a></li>
+          <li><a href="#odeslani-faktury-e-mailem"><span class="n">03</span><span>Odeslání faktury e-mailem</span></a></li>
+          <li><a href="#qr-platba"><span class="n">04</span><span>QR platba</span></a></li>
+          <li><a href="#prehled-a-hledani-faktur"><span class="n">05</span><span>Přehled a hledání faktur</span></a></li>
+          <li><a href="#zaplaceno-a-denni-uzaverka"><span class="n">06</span><span>Zaplaceno a denní uzávěrka</span></a></li>
+          <li><a href="#export-pro-ucetni"><span class="n">07</span><span>Export pro účetní</span></a></li>
+          <li><a href="#zalohova-faktura-a-dobropis"><span class="n">08</span><span>Zálohová faktura a dobropis</span></a></li>
+          <li><a href="#variabilni-symbol"><span class="n">09</span><span>Variabilní symbol</span></a></li>
+          <li><a href="#idoklad-a-fakturoid"><span class="n">10</span><span>iDoklad a Fakturoid</span></a></li>
+          <li><a href="#faktury-vasim-zakaznikum-a-faktury-za-jobi"><span class="n">11</span><span>Faktury vašim zákazníkům a faktury za jobi</span></a></li>
         </ol>
       </nav>
     </div>
     <div class="body prose-body">
       <div class="prose">
 <h2 id="faktura-ze-zakazky">Faktura ze zakázky</h2>
-<p>Fakturu vystavíte přímo ze zakázky, položky se převezmou z&nbsp;provedených oprav. Číselné řady, splatnost a&nbsp;údaje pro DPH nastavíte v&nbsp;<b>Nastavení → Ceny → Fakturace a&nbsp;DPH</b>.</p>
+<p>Fakturu vystavíte přímo ze zakázky, položky se převezmou z&nbsp;provedených oprav.</p>
+<p><b>Čísla faktur</b> přiděluje jobi samo, v&nbsp;řadě podle druhu a&nbsp;roku: FV2026-0001 pro fakturu, ZF pro zálohovou fakturu a&nbsp;DB pro dobropis. Nová řada začíná každý rok od 0001. Když máte víc firem (IČO), dostane každá vlastní řadu s&nbsp;kódem firmy, například FVB2026-0001 – kód nastavíte v&nbsp;<b>Nastavení → Firma → Firmy (více IČO)</b>. Ruční nastavení řady jobi nemá.</p>
+<p><b>Splatnost</b> je u&nbsp;nové faktury 14 dní; datum splatnosti změníte přímo ve faktuře. Plátcovství DPH a&nbsp;výchozí sazbu nastavíte v&nbsp;<b>Nastavení → Ceny → Fakturace a&nbsp;DPH</b>, číslo účtu pro QR platbu v&nbsp;<b>Nastavení → Firma → Údaje firmy</b>.</p>
 <p>Když nejste plátce DPH, nechte sazbu nulovou a&nbsp;do patičky faktury se doplní věta, že nejste plátce.</p>
+<h2 id="odberatel-z-ares">Odběratel z&nbsp;ARES</h2>
+<p>Když v&nbsp;editoru faktury vypíšete odběrateli IČO, tlačítkem <b>Načíst z&nbsp;ARES</b> doplníte název firmy, DIČ a&nbsp;adresu z&nbsp;veřejného rejstříku. E-mail a&nbsp;telefon zůstanou, jak jste je napsali.</p>
 <h2 id="odeslani-faktury-e-mailem">Odeslání faktury e-mailem</h2>
 <p>Vystavenou fakturu pošlete zákazníkovi tlačítkem <b>Odeslat e-mailem</b> v&nbsp;detailu faktury. PDF se přiloží samo. Předmět a&nbsp;text e-mailu jsou jednotné (druh a&nbsp;číslo dokladu, pozdrav s&nbsp;názvem vaší firmy) a&nbsp;v okně vidíte jejich náhled.</p>
 <p>E-mail se předvyplní adresou zákazníka z&nbsp;faktury. Když napíšete jinou adresu, třeba účetní zákazníka, jobi se zeptá, jestli ji opravdu chcete použít, a&nbsp;adresa se zapíše do historie faktury. Za den jde poslat omezený počet faktur e-mailem, ve zkušebním období menší. Při běžném provozu na limit nenarazíte. Když ano, jobi to napíše a&nbsp;další faktury půjdou odeslat druhý den. Před prvním odesláním musíte mít ověřený svůj e-mail.</p>
 <h2 id="qr-platba">QR platba</h2>
 <p>Na faktuře může být <b>QR platba</b>, takže zákazník zaplatí telefonem a&nbsp;nemusíte hlídat variabilní symbol. Stačí vyplnit číslo účtu, IBAN si jobi odvodí.</p>
+<h2 id="prehled-a-hledani-faktur">Přehled a&nbsp;hledání faktur</h2>
+<p>Dlaždice nad seznamem ukazují, kolik je <b>k&nbsp;úhradě</b> (vystavené a&nbsp;odeslané faktury včetně těch po splatnosti), kolik z&nbsp;toho je <b>po splatnosti</b> a&nbsp;co bylo v&nbsp;tomto měsíci zaplaceno a&nbsp;vystaveno. Kliknutím na dlaždici se seznam vyfiltruje na stejné doklady. Částky v&nbsp;cizí měně se nesčítají s&nbsp;korunami, ukazují se zvlášť. Dobropisy se do částky k&nbsp;úhradě nepočítají a&nbsp;po splatnosti se neoznačují.</p>
+<p>Seznam jde filtrovat podle stavu, období, druhu dokladu a&nbsp;u více IČO podle firmy. Hledat můžete podle čísla, odběratele, IČO, variabilního symbolu nebo částky. Kliknutím na název sloupce seznam seřadíte. V&nbsp;detailu faktury vidíte, jestli byla odeslána a&nbsp;kdy je splatná, a&nbsp;variabilní symbol zkopírujete jedním kliknutím.</p>
 <h2 id="zaplaceno-a-denni-uzaverka">Zaplaceno a&nbsp;denní uzávěrka</h2>
-<p>Při označení faktury jako zaplacené se jobi zeptá, čím zákazník platil (hotově, kartou, převodem). Tlačítko <b>Uzávěrka</b> nad seznamem faktur pak ukáže <b>denní uzávěrku</b>: zaplacené doklady daného dne rozdělené podle způsobu platby, s&nbsp;tiskem pro předání pokladny.</p>
+<p>Při označení faktury jako zaplacené se jobi zeptá, čím a&nbsp;kdy zákazník platil (hotově, kartou, převodem). Datum úhrady je předvyplněné na dnešek. Když zapisujete platbu z&nbsp;výpisu zpětně, vyberte den, kdy peníze přišly. Tlačítko <b>Uzávěrka</b> nad seznamem faktur pak ukáže <b>denní uzávěrku</b>: zaplacené doklady daného dne rozdělené podle způsobu platby, s&nbsp;tiskem pro předání pokladny. Šipkami přejdete na předchozí nebo další den. Uzávěrka počítá jen doklady vybrané pobočky.</p>
+<p>Když jste úhradu zaznamenali omylem, v&nbsp;detailu faktury zvolte v&nbsp;nabídce <b>⋯</b> možnost <b>Vrátit úhradu</b>. Faktura se vrátí do stavu před úhradou (u&nbsp;faktury po splatnosti rovnou mezi faktury po splatnosti) a&nbsp;v historii dokladu zůstane, kdo a&nbsp;kdy úhradu vrátil. Úhradu zapsanou v&nbsp;Pokladně takhle vrátit nejde. Vraťte ji stornem pohybu v&nbsp;Pokladně, aby seděla hotovost, a&nbsp;faktura se vrátí sama.</p>
+<h2 id="export-pro-ucetni">Export pro účetní</h2>
+<p>Tlačítko <b>Export pro účetní</b> stáhne doklady podle nastaveného filtru jako soubor CSV, který otevřete v&nbsp;Excelu nebo nahrajete do účetního programu. Obsahuje číslo, druh a&nbsp;stav dokladu, odběratele s&nbsp;IČO a&nbsp;DIČ, data vystavení, zdanitelného plnění, splatnosti a&nbsp;úhrady, způsob úhrady, základ, DPH a&nbsp;celkovou částku. Koncepty se nevyvážejí. Třeba za minulý měsíc: v&nbsp;seznamu zvolte období <b>Minulý měsíc</b> a&nbsp;klikněte na Export pro účetní.</p>
 <h2 id="zalohova-faktura-a-dobropis">Zálohová faktura a&nbsp;dobropis</h2>
 <p>Kromě běžné faktury vystavíte <b>zálohovou fakturu</b> (třeba na drahý díl) a&nbsp;po zaplacení ji jedním kliknutím vyúčtujete – záloha se odečte. K&nbsp;vystavené faktuře jde vystavit <b>dobropis</b>. Každý druh má vlastní číselnou řadu (FV, ZF, DB) a&nbsp;doklady na sebe odkazují.</p>
 <h2 id="variabilni-symbol">Variabilní symbol</h2>
@@ -130,7 +143,11 @@
 <li><a href="/servis/?pruvodce=faktury-souhrnna">Souhrnná faktura pro firmu</a></li>
 </ul>
 
-<p class="mono">Ověřeno v&nbsp;aplikaci 8.&nbsp;12.&nbsp;2026</p>
+<h2 id="na-webu">Na webu jobi</h2>
+<ul>
+<li><a href="/funkce/fakturace">Fakturace a&nbsp;pokladna</a></li>
+</ul>
+<p class="mono">Ověřeno v&nbsp;aplikaci 10.&nbsp;12.&nbsp;2026</p>
       </div>
       <aside class="note" aria-labelledby="nenasli-h">
         <h2 id="nenasli-h">Když tu odpověď nenajdete</h2>
@@ -163,12 +180,21 @@
         <a href="/funkce/sklad">Sklad</a>
         <a href="/funkce/pobocky">Tým a&nbsp;pobočky</a>
       </nav>
+      <nav class="col" aria-labelledby="pat-obory">
+        <h2 id="pat-obory">Pro obory</h2>
+        <a href="/servis-mobilu">Servis mobilů</a>
+        <a href="/servis-pocitacu">Servis počítačů</a>
+        <a href="/opravna-elektroniky">Opravna elektroniky</a>
+        <a href="/servis-kol">Servis kol</a>
+        <a href="/servis-hodinek">Servis hodinek</a>
+      </nav>
       <nav class="col col-wide" aria-labelledby="pat-dalsi">
         <h2 id="pat-dalsi">Další informace</h2>
         <a href="/upravy-na-miru">Úpravy na míru</a>
         <a href="/integrace">Integrace</a>
-        <a href="/#cenik">Ceník</a>
-        <a href="/#prechod">Přechod na jobi</a>
+        <a href="/cenik">Ceník</a>
+        <a href="/prechod-na-jobi">Přechod na jobi</a>
+        <a href="/jobi-vs-excel">Jobi, nebo Excel a&nbsp;papír</a>
         <a href="/bezpecnost">Bezpečnost dat</a>
         <a href="/novinky">Novinky</a>
       </nav>

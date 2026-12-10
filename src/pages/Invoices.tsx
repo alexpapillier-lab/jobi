@@ -47,11 +47,13 @@ import {
   type InvoiceItem,
   type InvoiceKind,
   type InvoiceStatus,
-  type KindFilter,
-  type ListFilter,
 } from "./Invoices/types";
 
 import { textChyby } from "../utils/errorNormalizer";
+import { fetchAllPages } from "../lib/fetchAllPages";
+import { stahnoutSoubor } from "../lib/stahnoutSoubor";
+import { VYCHOZI_FILTR, VYCHOZI_RAZENI, exportCsv, nazevExportu, vraceniUhrady, type FiltrFaktur, type Razeni } from "./Invoices/prehled";
+import { useUserProfile } from "../hooks/useUserProfile";
 import { druhDokladu, jinaNezZakaznik, predmetFaktury, textFaktury } from "../../supabase/functions/_shared/fakturaMail";
 /** Název souboru PDF bez diakritiky – Downloads na cizím počítači ji nemusí unést. */
 const KIND_FILENAME: Record<InvoiceKind, string> = { invoice: "Faktura", proforma: "Zalohova_faktura", credit_note: "Dobropis" };
@@ -247,15 +249,15 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
   /** Sazba pro nové položky – neplátce DPH má 0. */
   const sazbaNoveVPolozky = sazbaProNovouPolozku(dph);
   const { session } = useAuth();
+  const { profile } = useUserProfile();
   const [view, setView] = useState<View>("list");
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
 
-  // Filtr seznamu
-  const [filter, setFilter] = useState<ListFilter>("all");
-  const [kindFilter, setKindFilter] = useState<KindFilter>("all");
-  const [filterSearch, setFilterSearch] = useState("");
+  // Filtr a řazení seznamu
+  const [filtr, setFiltr] = useState<FiltrFaktur>(VYCHOZI_FILTR);
+  const [razeni, setRazeni] = useState<Razeni>(VYCHOZI_RAZENI);
 
   // Editor
   const [editorInvoice, setEditorInvoice] = useState<Partial<Invoice>>({});
@@ -326,12 +328,20 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
     if (!activeServiceId) return;
     setLoading(true);
     try {
-      const { data, error } = await typedSupabase
-        .from("invoices")
-        .select("*")
-        .eq("service_id", activeServiceId)
-        .is("deleted_at", null)
-        .order("created_at", { ascending: false });
+      /* Po stránkách: jeden dotaz vrátí nejvýš 1000 řádků (max_rows) a zbytek
+         tiše zahodí – servis s víc fakturami by starší neviděl v seznamu,
+         v hledání, v součtech ani v uzávěrce. Řazení podle id drží stránky
+         stabilní; pořadí v seznamu určuje až řazení v aplikaci. */
+      const { data, error } = await fetchAllPages<Invoice>((from, to) =>
+        typedSupabase
+          .from("invoices")
+          .select("*")
+          .eq("service_id", activeServiceId)
+          .is("deleted_at", null)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: true })
+          .range(from, to),
+      );
       if (error) throw error;
       setInvoices(data || []);
     } catch (err) {
@@ -355,7 +365,8 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
     const today = todayIso();
     const zkusene = zkusenePoSplatnostiRef.current;
     const overdueIds = invoices
-      .filter((i) => ["issued", "sent"].includes(i.status) && i.due_date < today && !zkusene.has(i.id))
+      // Dobropis se po splatnosti neoznačuje – peníze vrací servis, zákazník nic nedluží.
+      .filter((i) => ["issued", "sent"].includes(i.status) && asKind(i) !== "credit_note" && i.due_date < today && !zkusene.has(i.id))
       .map((i) => i.id);
     if (overdueIds.length === 0) return;
     for (const id of overdueIds) zkusene.add(id);
@@ -891,11 +902,12 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
     async (inv: Invoice, newStatus: InvoiceStatus, extra: Partial<Invoice> = {}) => {
       try {
         const updates: Partial<Invoice> = { status: newStatus, ...extra };
-        if (newStatus === "paid") updates.paid_at = new Date().toISOString();
+        // Datum úhrady může přijít zvenku (úhrada z výpisu za minulý týden).
+        if (newStatus === "paid" && !extra.paid_at) updates.paid_at = new Date().toISOString();
         if (newStatus === "sent") updates.sent_at = new Date().toISOString();
         const { error } = await typedSupabase.from("invoices").update(updates).eq("id", inv.id);
         if (error) throw error;
-        await logEvent(inv.id, "status_changed", { from: inv.status, to: newStatus });
+        await logEvent(inv.id, "status_changed", { from: inv.status, to: newStatus, ...(newStatus === "paid" && updates.paid_at ? { paid_at: updates.paid_at } : {}) });
         showToast(`Stav změněn na: ${STATUS_LABELS[newStatus]}`, "success");
         loadInvoices();
         if (showDetail && detailInvoice?.id === inv.id) {
@@ -911,6 +923,45 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
       }
     },
     [logEvent, loadInvoices, showDetail, detailInvoice, openDetail],
+  );
+
+  /**
+   * Vrácení omylem zaznamenané úhrady. Smí ho každý, kdo smí úhradu zapsat
+   * (stejná pravidla v databázi). Úhradu z Pokladny vrátit nejde – viz
+   * vraceniUhrady(). Do historie se zapíše, kdo a kdy úhradu vrátil.
+   */
+  const vratitUhradu = useCallback(
+    async (inv: Invoice, novyStav: InvoiceStatus) => {
+      try {
+        // Jen když je doklad pořád zaplacený – souběžná změna se nepřepíše.
+        const { data, error } = await typedSupabase
+          .from("invoices")
+          .update({ status: novyStav, paid_at: null, payment_method: null })
+          .eq("id", inv.id)
+          .eq("status", "paid")
+          .select("id");
+        if (error) throw error;
+        if ((data?.length ?? 0) === 0) throw new Error("doklad mezitím změnil stav, nebo k tomu nemáte oprávnění");
+        await logEvent(inv.id, "payment_reverted", {
+          from: "paid",
+          to: novyStav,
+          paid_at: inv.paid_at,
+          payment_method: inv.payment_method,
+          kdo: profile?.nickname || session?.user?.email || null,
+        });
+        showToast(`Úhrada ${inv.number} vrácena – doklad je znovu k úhradě`, "success");
+        loadInvoices();
+        if (showDetail && detailInvoice?.id === inv.id) openDetail({ ...inv, status: novyStav, paid_at: null, payment_method: null });
+      } catch (err) {
+        reportError({
+          code: "invoices.revert_payment_failed",
+          error: err,
+          userMessage: "Úhradu se nepodařilo vrátit: " + textChyby(err),
+          source: "Invoices.vratitUhradu",
+        });
+      }
+    },
+    [logEvent, loadInvoices, showDetail, detailInvoice, openDetail, profile?.nickname, session],
   );
 
   /** Vystavení z detailu – stejná validace jako v editoru. */
@@ -1417,6 +1468,33 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
     [openNewInvoice],
   );
 
+  // ─── Seznam a export ───────────────────────────────────────
+
+  /** Faktury vybrané pobočky (doklady bez pobočky patří všem). Seznam i uzávěrka počítají ze stejných. */
+  const viditelne = useMemo(
+    () => (activeBranchId ? invoices.filter((i) => !i.branch_id || i.branch_id === activeBranchId) : invoices),
+    [invoices, activeBranchId],
+  );
+
+  /**
+   * Export pro účetní: CSV dokladů podle aktuálního filtru. Bere jen to, co
+   * je v seznamu – tedy jen doklady, které uživatel smí vidět (RLS) a které
+   * patří vybrané pobočce. Koncepty vynechá exportCsv.
+   */
+  const exportProUcetni = useCallback(
+    (doklady: Invoice[]) => {
+      const cisla = new Map(invoices.map((i) => [i.id, i.number]));
+      const { csv, pocet } = exportCsv(doklady, cisla);
+      if (pocet === 0) {
+        showToast("Ve výběru nejsou žádné vystavené doklady (koncepty se nevyvážejí).", "info");
+        return;
+      }
+      stahnoutSoubor(new Blob([csv], { type: "text/csv;charset=utf-8" }), nazevExportu(filtr.obdobi, todayIso()), "text/csv");
+      showToast(`Export pro účetní: ${pocet} ${pocet === 1 ? "doklad" : pocet < 5 ? "doklady" : "dokladů"}`, "success");
+    },
+    [invoices, filtr.obdobi],
+  );
+
   // ─── Vykreslení ────────────────────────────────────────────
 
   if (!activeServiceId) {
@@ -1483,14 +1561,15 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
       <ZpusobPlatbyDialog
         open={!!platbaDialog}
         cislo={platbaDialog?.number ?? ""}
-        onVybrat={(z) => {
+        dueDate={platbaDialog?.due_date ?? null}
+        onVybrat={(z, paidAt) => {
           const inv = platbaDialog;
           setPlatbaDialog(null);
-          if (inv) void updateStatus(inv, "paid", { payment_method: z });
+          if (inv) void updateStatus(inv, "paid", { payment_method: z, paid_at: paidAt });
         }}
         onZrusit={() => setPlatbaDialog(null)}
       />
-      <UzaverkaDialog open={uzaverkaOpen} onClose={() => setUzaverkaOpen(false)} invoices={invoices} />
+      <UzaverkaDialog open={uzaverkaOpen} onClose={() => setUzaverkaOpen(false)} invoices={viditelne} />
       <SouhrnnaFakturaDialog
         open={souhrnnaOpen}
         activeServiceId={activeServiceId}
@@ -1502,14 +1581,16 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
       <InvoiceList
         onUzaverka={() => setUzaverkaOpen(true)}
         onSouhrnna={() => setSouhrnnaOpen(true)}
-        invoices={activeBranchId ? invoices.filter((i) => !i.branch_id || i.branch_id === activeBranchId) : invoices}
+        invoices={viditelne}
         loading={loading}
-        filter={filter}
-        onFilterChange={setFilter}
-        kindFilter={kindFilter}
-        onKindFilterChange={setKindFilter}
-        search={filterSearch}
-        onSearchChange={setFilterSearch}
+        filtr={filtr}
+        onFiltr={setFiltr}
+        razeni={razeni}
+        onRazeni={setRazeni}
+        firmy={firmy.map((f) => ({ id: f.id, nazev: f.ico ? `${f.nazev} (IČO ${f.ico})` : f.nazev }))}
+        nazevHlavniFirmy={safeLoadCompanyData().name || undefined}
+        vybranaId={showDetail ? detailInvoice?.id : null}
+        onExport={exportProUcetni}
         onNew={() => openNewInvoice()}
         onOpen={openDetail}
       />
@@ -1532,6 +1613,21 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           onIssue={() => issueFromDetail(detailInvoice)}
           onMarkPaid={() => setPlatbaDialog(detailInvoice)}
           onDuplicate={() => duplicateInvoice(detailInvoice)}
+          onVratitUhradu={() => {
+            const v = vraceniUhrady(detailInvoice, detailEvents, todayIso());
+            if (!v.lze) {
+              showToast(v.duvod, "info");
+              return;
+            }
+            const zapsano = formatDate(detailInvoice.paid_at);
+            setConfirm({
+              title: `Vrátit úhradu ${detailInvoice.number}`,
+              message: `Úhrada ze dne ${zapsano || "?"} se zruší a doklad bude znovu ve stavu „${STATUS_LABELS[v.novyStav]}“. Z denní uzávěrky toho dne zmizí. V historii dokladu zůstane záznam, kdo a kdy úhradu vrátil.`,
+              confirmLabel: "Vrátit úhradu",
+              variant: "danger",
+              onConfirm: () => void vratitUhradu(detailInvoice, v.novyStav),
+            });
+          }}
           exportProviders={exportProviders}
           exporting={exporting}
           onExportTo={(p) => void exportTo(detailInvoice, p)}

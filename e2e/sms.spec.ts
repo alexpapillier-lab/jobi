@@ -341,4 +341,34 @@ test.describe("SMS chaty", () => {
     await expect(page.getByTestId("sms-archivovat")).toBeVisible();
     expect(poruseni).toEqual([]);
   });
+  test("nová SMS na číslo otevře nový chat a upozorní na chybějící souhlas", async ({ page }) => {
+    const poruseni: string[] = [];
+    await zakazSit(page, poruseni);
+    await predstirejSms(page);
+    // Testovací telefon nemá v evidenci žádný souhlas – stav jako z databáze.
+    await page.route(/\/rest\/v1\/rpc\/sms_souhlasy_stav/, (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ aktualni: {}, historie: [] }) }));
+    // Nové číslo zatím žádné zprávy nemá (výchozí mock vrací zprávu zákazníka).
+    await page.route(/\/rest\/v1\/sms_messages/, (route) => (route.request().method() === "GET" ? odpovez(route, []) : prazdneOk(route)));
+    await page.route(/\/rest\/v1\/rpc\/sms_zbyva/, (route) =>
+      // Funkce vrací jsonb → PostgREST pošle rovnou objekt, ne pole.
+      route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ aktivni: true, limit: 300, spotrebovano: 100, zbyva: 200 }) }));
+
+    await prihlasSe(page);
+    await page.locator('[aria-label="Hlavní navigace"]').first().hover();
+    await page.waitForTimeout(700);
+    await page.getByRole("button", { name: "SMS chaty" }).first().click();
+    await page.mouse.move(900, 500);
+    await page.waitForTimeout(700);
+
+    await page.getByTestId("sms-nova").click();
+    await page.getByTestId("sms-nova-hledat").fill("777 123 999");
+    await page.getByTestId("sms-nova-cislo").click();
+    await expect(page.getByTestId("sms-chat-jmeno")).toHaveText("777 123 999");
+    await expect(page.getByText("Nový chat – napište první zprávu")).toBeVisible();
+    await expect(page.getByTestId("sms-souhlas-upozorneni")).toContainText("nemá zaznamenaný souhlas");
+    await page.getByPlaceholder("Napište zprávu…").fill("Dobry den");
+    await expect(page.getByTestId("sms-zbyva")).toContainText("zbývá 200 z 300 SMS");
+    expect(poruseni).toEqual([]);
+  });
 });

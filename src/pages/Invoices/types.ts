@@ -66,10 +66,11 @@ export function vystavenoText(kind: InvoiceKind, number: string): string {
 export type EditorLineItem = InvoiceLineItem & { id?: string };
 
 /**
- * Filtr seznamu. „issued“ zahrnuje vystavené i odeslané faktury – pro
- * uživatele je to jedna hromádka „čeká na zaplacení“.
+ * Filtr seznamu podle stavu. „unpaid“ (K úhradě) jsou vystavené, odeslané
+ * i po splatnosti doklady kromě dobropisů – stejná hromádka, jakou ukazuje
+ * dlaždice nahoře; „overdue“ je její část po splatnosti.
  */
-export type ListFilter = "all" | "draft" | "issued" | "paid" | "overdue" | "cancelled";
+export type ListFilter = "all" | "unpaid" | "overdue" | "paid" | "draft" | "cancelled";
 
 /** Filtr druhu dokladu v seznamu. */
 export type KindFilter = "all" | InvoiceKind;
@@ -99,9 +100,11 @@ export function asStatus(s: string): InvoiceStatus {
   return (s in STATUS_LABELS ? s : "draft") as InvoiceStatus;
 }
 
-export function matchesFilter(inv: Invoice, filter: ListFilter): boolean {
+export function matchesFilter(inv: Pick<Invoice, "status" | "kind">, filter: ListFilter): boolean {
   if (filter === "all") return true;
-  if (filter === "issued") return inv.status === "issued" || inv.status === "sent";
+  const dobropis = asKind(inv) === "credit_note";
+  if (filter === "unpaid") return !dobropis && (inv.status === "issued" || inv.status === "sent" || inv.status === "overdue");
+  if (filter === "overdue") return !dobropis && inv.status === "overdue";
   return inv.status === filter;
 }
 

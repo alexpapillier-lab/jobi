@@ -13,7 +13,7 @@
  *   {{dostupnost:web|ucetni|api|sms|uzivatele|pobocky}} → věta z src/lib/cenik.ts
  *   {{od_tarifu:modul}}      → „od tarifu Business“ podle narokyTarifu
  *   {{video:id|Popisek}}     → samostatný blok: video z web/napoveda/videa/<id>.mp4/.webm/.jpg
- * Ceny se do nápovědy nepíšou vůbec (odkaz na /#cenik).
+ * Ceny se do nápovědy nepíšou vůbec (odkaz na /cenik).
  */
 import ts from "typescript";
 import { DOPLNKY, TARIFY, narokyTarifu, type DoplnekKod, type TarifKod } from "../../src/lib/cenik.ts";
@@ -56,6 +56,35 @@ export const KATEGORIE: Kategorie[] = [
   { id: "predplatne", nazev: "Předplatné, tarify a doplňky", popis: "Předplatné jobi a jeho faktury." },
   { id: "problemy", nazev: "Nejčastější problémy", popis: "Když něco nejde, jak dál." },
 ];
+
+/**
+ * Stránky marketingového webu k jednotlivým kategoriím: článek na ně odkáže
+ * v části „Na webu jobi“ a stránky webu odkazují zpět na články (provázání oběma směry).
+ */
+export const WEB_KATEGORIE: Record<string, Array<{ url: string; nazev: string }>> = {
+  "prvni-kroky": [{ url: "/prechod-na-jobi", nazev: "Přechod na jobi" }, { url: "/cenik", nazev: "Ceník" }],
+  zakazky: [{ url: "/funkce/zakazky", nazev: "Evidence servisních zakázek" }],
+  zakaznici: [{ url: "/funkce/zakazky", nazev: "Evidence servisních zakázek" }, { url: "/prechod-na-jobi", nazev: "Přechod na jobi" }],
+  procesy: [
+    { url: "/servis-mobilu", nazev: "Servis mobilů" },
+    { url: "/servis-pocitacu", nazev: "Servis počítačů" },
+    { url: "/opravna-elektroniky", nazev: "Opravna elektroniky a spotřebičů" },
+    { url: "/servis-kol", nazev: "Servis kol a elektrokol" },
+    { url: "/servis-hodinek", nazev: "Servis hodinek a šperků" },
+  ],
+  nabidky: [{ url: "/funkce/komunikace", nazev: "Komunikace se zákazníky" }],
+  automatizace: [{ url: "/funkce/komunikace", nazev: "Komunikace se zákazníky" }],
+  "sms-a-emaily": [{ url: "/funkce/komunikace", nazev: "Komunikace se zákazníky" }],
+  "faktury-a-pokladna": [{ url: "/funkce/fakturace", nazev: "Fakturace a pokladna" }],
+  sklad: [{ url: "/funkce/sklad", nazev: "Sklad a náhradní díly" }],
+  tym: [{ url: "/funkce/pobocky", nazev: "Tým a pobočky" }],
+  pobocky: [{ url: "/funkce/pobocky", nazev: "Tým a pobočky" }],
+  dokumenty: [{ url: "/funkce/zakazky#dokumenty", nazev: "Dokumenty s vaším logem" }],
+  portal: [{ url: "/funkce/komunikace", nazev: "Komunikace se zákazníky" }],
+  "jobi-web": [{ url: "/integrace", nazev: "Integrace a jobi Web" }],
+  "api-a-ucetnictvi": [{ url: "/integrace", nazev: "Integrace" }],
+  predplatne: [{ url: "/cenik", nazev: "Ceník" }],
+};
 
 /** Slova, která do veřejné nápovědy nepatří (interní architektura, docs/CENTRUM_NAPOVEDY.md kap. 8). */
 export const ZAKAZANA_SLOVA = ["supabase", "postgres", "rls", "edge funkc", "service_role", "twilio", "cloudflare", "bucket", "migrac", "jwt", "anon key", "root owner"];
@@ -398,6 +427,10 @@ ${pruvodciHtml}
 ${souvisejici.length ? `<h2 id="souvisejici">Související návody</h2>
 <ul>
 ${souvisejici.map((x) => `<li><a href="/napoveda/${x.id}">${esc(x.nazev)}</a></li>`).join("\n")}
+</ul>` : ""}
+${(WEB_KATEGORIE[c.kategorie] ?? []).length ? `<h2 id="na-webu">Na webu jobi</h2>
+<ul>
+${WEB_KATEGORIE[c.kategorie].map((w) => `<li><a href="${w.url}">${nbsp(esc(w.nazev))}</a></li>`).join("\n")}
 </ul>` : ""}
 <p class="mono">Ověřeno v&nbsp;aplikaci ${overenoText[2]}.&nbsp;${overenoText[1]}.&nbsp;${overenoText[0]}</p>
       </div>

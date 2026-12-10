@@ -53,6 +53,11 @@ async function otevriApi(page: Page): Promise<boolean> {
   }
   await sekce.click();
   await hledani.fill("");
+  // Klíče, faktury a zápis jsou na záložce Napojení programů (bez API záložka není).
+  const napojeni = page.locator(`[data-tour="api-zalozka-napojeni"]`);
+  const vypnuto = page.getByText("Jobi Web ani API nejsou pro tenhle servis zapnuté");
+  await expect(napojeni.or(vypnuto).first()).toBeVisible({ timeout: 20_000 }).catch(() => {});
+  if (await napojeni.isVisible()) await napojeni.click();
   return true;
 }
 
@@ -60,10 +65,9 @@ async function otevriApi(page: Page): Promise<boolean> {
 async function uklidStareTokeny(page: Page): Promise<void> {
   for (let i = 0; i < 12; i++) {
     const radek = page
-      .locator("div")
+      .locator("[data-token-radek]")
       .filter({ hasText: new RegExp(`^${PREDPONA}`) })
-      .filter({ has: page.getByRole("button", { name: "Odvolat" }) })
-      .last();
+      .filter({ has: page.getByRole("button", { name: "Odvolat" }) });
     if (!(await radek.isVisible().catch(() => false))) return;
     await radek.getByRole("button", { name: "Odvolat" }).click();
     await expect(page.getByText("Token odvolán")).toBeVisible({ timeout: 15_000 });
@@ -96,7 +100,7 @@ test("Nastavení: faktury přes API a token s rozsahem pro faktury", async ({ pa
   token = (await page.locator("pre").filter({ hasText: /^jobi_/ }).first().innerText()).trim();
   expect(token).toMatch(/^jobi_[0-9a-f]{64}$/);
   await page.getByRole("button", { name: "Mám ho uložený" }).click();
-  await expect(page.locator("div").filter({ hasText: nazev }).last()).toContainText("invoices:write");
+  await expect(page.locator("[data-token-radek]").filter({ hasText: nazev })).toContainText("invoices:write");
 });
 
 test("API: koncept, idempotence, duplicita, vystavení, HTML a PDF", async ({ request }) => {
@@ -200,10 +204,9 @@ test("storno přes API a odvolání tokenu", async ({ page, request }) => {
   await prihlasSe(page);
   expect(await otevriApi(page), "sekce Jobi Web a API").toBe(true);
   const radek = page
-    .locator("div")
+    .locator("[data-token-radek]")
     .filter({ hasText: nazevTokenu })
-    .filter({ has: page.getByRole("button", { name: "Odvolat" }) })
-    .last();
+    .filter({ has: page.getByRole("button", { name: "Odvolat" }) });
   await expect(radek).toBeVisible({ timeout: 20_000 });
   await radek.getByRole("button", { name: "Odvolat" }).click();
   await expect(page.getByText("Token odvolán")).toBeVisible({ timeout: 20_000 });

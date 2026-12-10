@@ -1,0 +1,155 @@
+/* Stránka Faktury – rozvržení, které se nedá rozumně napsat inline (šířka okna, hover). */
+
+/* Celá stránka se posouvá jako jeden celek. Dřív se posouval jen seznam pod
+   pevnou hlavičkou a na telefonu mu po dlaždicích zbylo 24 px výšky. */
+.fa-stranka {
+  height: 100%;
+  overflow: auto;
+  padding: var(--space-5) var(--space-6) var(--space-6);
+}
+
+.fa-dlazdice {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+}
+
+.fa-filtry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.fa-stavy {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.fa-stav {
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.fa-stav[aria-pressed="true"] {
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.fa-stav__pocet {
+  margin-left: 5px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+.fa-stav[aria-pressed="true"] .fa-stav__pocet { color: var(--accent); opacity: 1; }
+.fa-stav--cervena .fa-stav__pocet { color: var(--danger-text); opacity: 1; }
+
+.fa-vyber {
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text);
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  max-width: 220px;
+}
+
+.fa-tabulka {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-base);
+}
+.fa-tabulka th {
+  text-align: left;
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  font-weight: 700;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.fa-tabulka th.fa-cislo, .fa-tabulka td.fa-cislo { text-align: right; }
+.fa-tabulka td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.fa-tabulka tbody tr { cursor: pointer; }
+.fa-tabulka tbody tr:hover td { background: var(--panel-2); }
+.fa-tabulka tbody tr:last-child td { border-bottom: 0; }
+.fa-tabulka tbody tr[data-po-splatnosti="true"] td:first-child { box-shadow: inset 3px 0 0 var(--danger); }
+.fa-tabulka tbody tr[data-storno="true"] td { color: var(--muted); }
+.fa-tabulka tbody tr[aria-selected="true"] td { background: var(--accent-soft); }
+
+.fa-razeni {
+  font: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.fa-razeni[data-aktivni="true"] { color: var(--text); }
+
+.fa-karta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px var(--space-3);
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  color: var(--text);
+  padding: var(--space-3);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.fa-karta[data-po-splatnosti="true"] { box-shadow: inset 3px 0 0 var(--danger); }
+
+@media (max-width: 900px) {
+  .fa-stranka { padding: var(--space-4) var(--space-3) calc(var(--space-6) + 72px); }
+  .fa-dlazdice { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin: var(--space-3) 0; }
+  /* Stavy se na úzkém displeji posouvají do strany, ne do čtyř řádků. */
+  .fa-stavy { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
+  .fa-filtry { padding: var(--space-2); }
+  .fa-vyber { flex: 1 1 40%; max-width: none; }
+}
+
+/* Detail faktury: neprůhledný (--panel je poloprůhledný a na telefonu by
+   bez tmavé kulisy prosvítal seznam), na telefonu přes celou šířku. */
+.fa-detail {
+  max-width: 92vw;
+  background: linear-gradient(var(--panel), var(--panel)), var(--bg) !important;
+}
+@media (max-width: 900px) {
+  .fa-detail { width: 100vw !important; max-width: 100vw; }
+}
+
+.fa-dlazdice__hodnota { font-size: var(--text-xl); }
+@media (max-width: 900px) {
+  .fa-dlazdice__hodnota { font-size: var(--text-lg); }
+}

@@ -220,7 +220,7 @@ export const SKUPINY: SkupinaDef[] = [
     stranky: [
       { key: "service_billing", label: "Fakturace a DPH", rozsah: "servis",
         popis: "Jestli jste plátce DPH, výchozí sazba a zda ceny zadáváte s DPH.",
-        keywords: ["dph", "faktura", "fakturace", "sazba", "plátce", "ceny s dph", "veřejné api", "adresa api", "slug", "účetnictví"] },
+        keywords: ["dph", "faktura", "fakturace", "sazba", "plátce", "ceny s dph", "účetnictví"] },
       { key: "orders_prace", label: "Hodinová práce", rozsah: "servis",
         popis: "Výchozí sazba za hodinu a stopky, které měří čas technika na zakázce.",
         keywords: ["hodinová", "sazba", "práce", "technik", "hodina", "kč/h", "hodinovka", "stopky", "čas"] },
@@ -266,7 +266,7 @@ export const SKUPINY: SkupinaDef[] = [
         keywords: ["náhradní", "zápůjčka", "půjčení", "zařízení", "kauce", "smlouva"] },
       { key: "service_api", label: "Jobi Web a API", rozsah: "servis",
         popis: "Ceník, sklad a formulář na váš web a napojení jiných systémů na data servisu.",
-        keywords: ["api", "jobi web", "formulář", "rezervace", "token", "webhook", "ceník", "sklad", "veřejné", "dokumentace", "openapi"],
+        keywords: ["api", "jobi web", "formulář", "rezervace", "token", "klíč", "webhook", "upozornění", "ceník", "sklad", "veřejné", "dokumentace", "openapi", "adresa servisu", "slug", "faktury přes api"],
         vidi: (v) => v.maApi },
       { key: "communication_report", label: "Report statistik", rozsah: "servis",
         popis: "PDF se statistikami servisu, které jednou za týden nebo měsíc přijde e-mailem.",

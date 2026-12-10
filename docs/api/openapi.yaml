@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Jobi – veřejné API servisu
-  version: "1.2.0"
+  version: "1.3.0"
   license:
     name: Proprietární – součást aplikace jobi
   description: |
@@ -15,7 +15,9 @@ info:
 
     Objednávky oprav z webu (`/orders`) taky – token se scope `orders`.
     Servis se o nich dozví v jobi a web dostává zpět webhooky o zakázce
-    (viz sekce Webhooks). Česky podrobně: docs/API_OBJEDNAVKY.md.
+    (viz sekce Webhooks). Webhook má servis jeden – jednu adresu, na kterou
+    chodí události, které si v jobi zaškrtne (objednávky a zakázky, faktury,
+    změna ceníku). Česky podrobně: docs/API_OBJEDNAVKY.md.
 
     Faktury (`/invoices`) – vystavení, čtení, PDF a změna stavu – potřebují
     modul Fakturace a token se scope `invoices:write` (vystavovat a měnit
@@ -1206,6 +1208,14 @@ components:
             customer_name: { type: [string, "null"] }
         updated_at: { type: string, format: date-time }
 
+    WebhookKatalogu:
+      type: object
+      description: Tělo je stejné jako u dřívějšího „upozornění na změnu ceníku“, jen nově podepsané.
+      properties:
+        event: { type: string, enum: [catalog.changed] }
+        service: { type: [string, "null"], description: Adresa servisu (slug) }
+        at: { type: string, format: date-time }
+
     Webhook:
       type: object
       properties:
@@ -1227,7 +1237,7 @@ components:
 webhooks:
   objednavka:
     post:
-      summary: Oznámení o objednávce a zakázce (POST na adresu z Nastavení → API)
+      summary: Oznámení o objednávce a zakázce (POST na adresu z Nastavení → Jobi Web a API → Upozornění)
       description: |
         Události: `order.converted` (z objednávky vznikla zakázka),
         `ticket.status_changed` (zakázka změnila stav), `ticket.completed`
@@ -1253,6 +1263,23 @@ webhooks:
             schema: { $ref: "#/components/schemas/Webhook" }
       responses:
         "200": { description: Přijato }
+  katalog:
+    post:
+      summary: Změnil se ceník nebo sklad (stejná adresa a podpis jako u objednávek)
+      description: |
+        Událost `catalog.changed` – servis v jobi uložil změnu ceníku oprav
+        nebo skladu. Typicky ji web použije ke spuštění přegenerování stránek
+        (deploy hook) nebo k vyprázdnění vlastní cache; aktuální data si pak
+        stáhne z `/catalog` a `/inventory` (cache na api.appjobi.com se obnoví
+        dřív, než zpráva odejde). Víc změn krátce po sobě pošle jednu zprávu.
+        Chodí jen servisu, který ji u webhooku zaškrtne. Hlavičky, podpis
+        a opakování jsou stejné jako u webhooku objednávky.
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WebhookKatalogu" }
+      responses:
+        "200": { description: Přijato }
   faktura:
     post:
       summary: Oznámení o faktuře (stejná adresa a podpis jako u objednávek)
@@ -1260,7 +1287,7 @@ webhooks:
         Události: `invoice.created` (faktura byla vystavena – z API i z
         aplikace), `invoice.paid` (označena jako zaplacená), `invoice.cancelled`
         (stornována). Chodí jen ty, které servis u webhooku zaškrtne
-        v Nastavení → Jobi Web a API; z výroby jsou vypnuté. Hlavičky, podpis
+        v Nastavení → Jobi Web a API → Upozornění; z výroby jsou vypnuté. Hlavičky, podpis
         a opakování jsou stejné jako u webhooku objednávky.
       requestBody:
         content:

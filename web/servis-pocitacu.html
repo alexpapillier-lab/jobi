@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Program pro servis počítačů a notebooků | jobi</title>
+  <meta name="description" content="Software pro servis počítačů: příjem notebooku se sériovým číslem a zálohou dat, diagnostický protokol, cenová nabídka ke schválení, díly ze skladu a kontrola po opravě.">
+  <link rel="canonical" href="https://appjobi.com/servis-pocitacu">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="jobi">
+  <meta property="og:locale" content="cs_CZ">
+  <meta property="og:url" content="https://appjobi.com/servis-pocitacu">
+  <meta property="og:title" content="Program pro servis počítačů a notebooků | jobi">
+  <meta property="og:description" content="Software pro servis počítačů: příjem notebooku se sériovým číslem a zálohou dat, diagnostický protokol, cenová nabídka ke schválení, díly ze skladu a kontrola po opravě.">
+  <meta property="og:image" content="https://appjobi.com/img/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-sans-var-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/kalibr.css?v=202612101000">
+  <link rel="stylesheet" href="/kalibr-pages.css?v=202612062200">
+  <script type="application/ld+json">
+  {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "jobi", "item": "https://appjobi.com/"}, {"@type": "ListItem", "position": 2, "name": "Servis počítačů", "item": "https://appjobi.com/servis-pocitacu"}]}
+  </script>
+  <script type="application/ld+json">
+  {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Kam zapíšu heslo k účtu zákazníka?", "acceptedAnswer": {"@type": "Answer", "text": "Do pole Heslo / kód u zařízení. Jobi ho při příjmu nabízí u telefonů, tabletů i notebooků."}}, {"@type": "Question", "name": "Jde u zakázky poznamenat, že se mají zálohovat data?", "acceptedAnswer": {"@type": "Answer", "text": "Ano. Typ Notebook / PC má pole Zálohovat data (ano/ne), které se tiskne na zakázkový list a do protokolu, takže ho vidí technik i zákazník."}}, {"@type": "Question", "name": "Můžu do jobi nahrát svůj ceník služeb?", "acceptedAnswer": {"@type": "Answer", "text": "Ano. Katalog zařízení a oprav nahrajete ze souboru a ceny hromadně změníte v XLSX. Ceník pak můžete s jobi Webem ukázat i na svém webu."}}, {"@type": "Question", "name": "Kolik jobi stojí?", "acceptedAnswer": {"@type": "Answer", "text": "Prvních 30 dní je zdarma bez platební karty. Potom si vyberete jeden ze tří tarifů, ceny jsou v ceníku."}}]}
+  </script>
+  <link rel="stylesheet" href="/kalibr-v3.css?v=202612101500">
+  <link rel="stylesheet" href="/kalibr-obory.css?v=202612101500">
+
+  <script src="/app.js?v=202612101500" defer></script>
+
+</head>
+<body>
+<a class="skip" href="#obsah">Přeskočit na obsah</a>
+
+<!-- ============ HLAVIČKA (sdílená komponenta) ============ -->
+<header class="nav" id="hlavicka">
+  <div class="wrap nav-in">
+    <div class="brand-box">
+      <a class="brand" href="/" aria-label="jobi – domů">
+        <svg class="mark" viewBox="0 0 260 260" aria-hidden="true" focusable="false"><rect width="260" height="260" rx="58" fill="#2ec8ff"/><path fill="#fff" transform="translate(130 130) scale(0.7) translate(-132.8 -159.5) scale(1,-1) translate(0,-260) translate(46.55,15.48)" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></svg>
+        <b>jobi</b>
+      </a>
+    </div>
+    <nav class="nav-links" aria-label="Hlavní navigace">
+      <a href="/funkce">Funkce</a>
+      <a href="/upravy-na-miru">Úpravy na míru</a>
+      <a href="/cenik">Ceník</a>
+      <a href="/prechod-na-jobi">Přechod na jobi</a>
+      <a href="/o-nas">O&nbsp;nás</a>
+    </nav>
+    <div class="nav-act">
+      <a class="nav-login" href="/servis/">Přihlásit se</a>
+      <a class="btn btn-primary btn-sm" href="/servis/?registrace=1"><span class="cta-long">Vyzkoušet zdarma</span><span class="cta-short">Vyzkoušet</span></a>
+      <details class="menu" id="menu">
+        <summary class="menu-btn"><span class="t-open">Menu</span><span class="t-close">Zavřít</span></summary>
+        <div class="menu-sheet">
+          <nav aria-label="Hlavní navigace">
+            <a href="/funkce">Funkce</a>
+            <a href="/upravy-na-miru">Úpravy na míru</a>
+            <a href="/cenik">Ceník</a>
+            <a href="/prechod-na-jobi">Přechod na jobi</a>
+            <a href="/o-nas">O&nbsp;nás</a>
+            <a href="/servis/">Přihlásit se</a>
+          </nav>
+          <div class="menu-foot">
+            <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
+            <a class="btn btn-outline" href="/upravy-na-miru#konzultace">Domluvit konzultaci</a>
+            <p class="mono">software pro řízení servisů</p>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</header>
+
+<main id="obsah" tabindex="-1">
+
+<section class="ph" aria-labelledby="ph-h">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="Drobečková navigace"><ol><li><a href="/">jobi</a></li><li><span aria-current="page">Servis počítačů</span></li></ol></nav>
+    <h1 id="ph-h">Program pro servis počítačů a&nbsp;notebooků</h1>
+    <p class="lead">Příjem notebooku se sériovým číslem, heslem a&nbsp;poznámkou o&nbsp;záloze dat, diagnostika podle osnovy, díly ze skladu a&nbsp;kontrola po opravě: start systému, klávesnice, displej, porty, baterie a&nbsp;teploty pod zátěží.</p>
+    <div class="actions">
+      <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
+      <a class="btn btn-outline" href="/cenik">Ceník</a>
+    </div>
+  </div>
+</section>
+<section class="sec zk-wrap" id="ukazka" aria-labelledby="ukazka-h">
+  <div class="wrap grid area-sec">
+    <div class="rail"><h2 id="ukazka-h">Takhle vypadá zakázka na notebook</h2>
+      <p>Typ Notebook / PC přidá obor Elektronika a&nbsp;IT. Pole pro IMEI se u&nbsp;něj nenabízí, místo něj je sériové číslo. Pole Zálohovat data se tiskne na zakázkový list.</p>
+    </div>
+    <figure class="zk" role="group" aria-label="Ukázka zakázky SN26000298 s fiktivními daty">
+      <div class="zk-head"><b>SN26000298</b><span class="zk-dev">Lenovo ThinkPad T14</span><span class="zk-stav" style="--c:#8b5cf6">Diagnostika</span></div>
+      <dl class="zk-dl">
+        <div class="zk-l"><dt>Zákazník</dt><dd>Tomáš Kříž</dd></div>
+        <div><dt>Typ zařízení</dt><dd>Notebook / PC</dd></div>
+        <div class="zk-l"><dt>Sériové číslo</dt><dd>PF3XK7Q2</dd></div>
+        <div><dt>Zálohovat data</dt><dd>Ano</dd></div>
+        <div class="zk-l"><dt>Heslo / kód</dt><dd>zapsáno u zakázky</dd></div>
+        <div><dt>Požadovaná oprava</dt><dd>Přehřívá se, vypíná při zátěži</dd></div>
+        <div class="zk-full"><dt>Stav při převzetí</dt><dd><div class="zk-chips"><span data-on>Oděrky víka</span><span>Prasklý displej</span><span>Chybí klávesa</span><span>Stopy kapaliny</span><span>Nezapíná se</span></div></dd></div>
+        <div class="zk-full"><dt>Příslušenství</dt><dd><div class="zk-chips"><span data-on>Nabíječka</span><span>Brašna</span><span>Myš</span></div></dd></div>
+        <div class="zk-full"><dt>Opravy z ceníku</dt><dd><table class="zk-opravy"><tbody><tr><td>Čištění a výměna teplovodivé pasty</td><td>990&nbsp;Kč</td></tr><tr><td>Záloha a přenos dat</td><td>590&nbsp;Kč</td></tr><tr class="zk-sum"><td>Celkem</td><td>1&nbsp;580&nbsp;Kč</td></tr></tbody></table></dd></div>
+        <div class="zk-l"><dt>Kontrola po opravě</dt><dd>Notebook a počítač, 8 bodů</dd></div>
+        <div><dt>Cenová nabídka</dt><dd>Čeká na schválení</dd></div>
+      </dl>
+      <figcaption class="zk-foot">Ukázka s&nbsp;fiktivními daty. Pole a&nbsp;nabídky odpovídají šabloně oboru Elektronika a&nbsp;IT.</figcaption>
+    </figure>
+  </div>
+</section>
+<section class="sec" id="prijem" aria-labelledby="prijem-h">
+  <div class="wrap grid area-sec">
+    <div class="rail"><h2 id="prijem-h">Příjem a&nbsp;diagnostika</h2><a class="link arrow" href="/funkce/zakazky">Evidence zakázek</a></div>
+    <div class="body">
+      <p>Zákazníka najdete podle jména nebo telefonu, model vyberete z&nbsp;katalogu nebo napíšete ručně. Když u&nbsp;vás zařízení se stejným sériovým číslem už bylo, jobi ukáže čísla dřívějších zakázek. Stav při převzetí a&nbsp;příslušenství naklikáte z&nbsp;nabídky, fotky pořídíte telefonem přes QR kód.</p>
+      <p>Diagnostiku zapíšete do diagnostického protokolu s&nbsp;vaším logem. Cenu pošlete zákazníkovi jako cenovou nabídku a&nbsp;on ji schválí nebo zamítne z&nbsp;telefonu.</p>
+      <ul class="pts-list"><li>Úkony: čištění, výměna disku, instalace systému, záloha a&nbsp;přenos dat, čištění a&nbsp;výměna teplovodivé pasty</li><li>Víc zařízení v&nbsp;jedné zakázce, třeba notebook a&nbsp;myš</li><li>Hodinová práce: hodiny krát sazba, volitelně se stopkami</li><li>Disky, paměti a&nbsp;další díly ze skladu, rezervované na zakázku</li></ul>
+    </div>
+  </div>
+</section>
+<section class="sec" id="vydani" aria-labelledby="vydani-h">
+  <div class="wrap grid area-sec">
+    <div class="rail"><h2 id="vydani-h">Kontrola po opravě a&nbsp;vydání</h2><a class="link arrow" href="/funkce/fakturace">Fakturace a pokladna</a></div>
+    <div class="body">
+      <p>Kontrola po opravě notebooku a&nbsp;počítače: start systému a&nbsp;přihlášení, klávesnice a&nbsp;touchpad, displej, porty USB, HDMI a&nbsp;čtečka, Wi-Fi a&nbsp;Bluetooth, baterie a&nbsp;nabíjení, zvuk, mikrofon a&nbsp;kamera, teploty a&nbsp;ventilátor pod zátěží. Výsledek se vytiskne do protokolu.</p>
+      <p>Při vydání se zapíše záruka opravy a&nbsp;fakturu vystavíte ze zakázky. Firmám můžete vystavit i&nbsp;souhrnnou fakturu za období.</p>
+      <ul class="pts-list"><li>Firemní zákazníci s&nbsp;IČO, ověření osmi číslic</li><li>Zápůjčka náhradního notebooku se smlouvou a&nbsp;kaucí</li><li>Reklamace s&nbsp;vazbou na původní zakázku</li></ul>
+    </div>
+  </div>
+</section>
+<section class="sec" id="faq" aria-labelledby="faq-h">
+  <div class="wrap grid">
+    <header class="rail">
+      <h2 id="faq-h">Časté dotazy</h2>
+      <div class="ask">
+        <p>Nenašli jste odpověď? Napište vývojáři, který jobi programuje.</p>
+        <p><a class="link" href="mailto:info@appjobi.com?subject=Dotaz%20k%20Jobi">info@appjobi.com</a></p>
+        <p><a class="link arrow" href="/napoveda">Nápověda k&nbsp;aplikaci</a></p>
+      </div>
+    </header>
+    <div class="body faq">
+      <details open>
+        <summary><span>Kam zapíšu heslo k&nbsp;účtu zákazníka?</span><span class="tog" aria-hidden="true"></span></summary>
+        <p>Do pole Heslo / kód u&nbsp;zařízení. Jobi ho při příjmu nabízí u&nbsp;telefonů, tabletů i&nbsp;notebooků.</p>
+      </details>
+      <details>
+        <summary><span>Jde u&nbsp;zakázky poznamenat, že se mají zálohovat data?</span><span class="tog" aria-hidden="true"></span></summary>
+        <p>Ano. Typ Notebook / PC má pole Zálohovat data (ano/ne), které se tiskne na zakázkový list a&nbsp;do protokolu, takže ho vidí technik i&nbsp;zákazník.</p>
+      </details>
+      <details>
+        <summary><span>Můžu do jobi nahrát svůj ceník služeb?</span><span class="tog" aria-hidden="true"></span></summary>
+        <p>Ano. Katalog zařízení a&nbsp;oprav nahrajete ze souboru a&nbsp;ceny hromadně změníte v&nbsp;XLSX. Ceník pak můžete s&nbsp;jobi Webem ukázat i&nbsp;na svém webu.</p>
+      </details>
+      <details>
+        <summary><span>Kolik jobi stojí?</span><span class="tog" aria-hidden="true"></span></summary>
+        <p>Prvních 30&nbsp;dní je zdarma bez platební karty. Potom si vyberete jeden ze tří tarifů, ceny jsou v <a class="link" href="/cenik">ceníku</a>.</p>
+      </details>
+    </div>
+  </div>
+</section>
+<section class="sec" aria-labelledby="dalsi-h">
+  <div class="wrap">
+    <div class="grid head"><h2 id="dalsi-h">Další obory a&nbsp;související stránky</h2></div>
+    <nav class="areas" aria-labelledby="dalsi-h"><a href="/servis-mobilu"><strong>Servis mobilů</strong><span>Telefony a&nbsp;tablety: IMEI, kód, stav displeje.</span></a><a href="/opravna-elektroniky"><strong>Opravna elektroniky a&nbsp;spotřebičů</strong><span>Konzole, kávovary, vysavače, velké spotřebiče.</span></a><a href="/servis-kol"><strong>Servis kol a&nbsp;elektrokol</strong><span>Číslo rámu, baterie ve Wh, najeté kilometry.</span></a><a href="/servis-hodinek"><strong>Servis hodinek a&nbsp;šperků</strong><span>Strojek, kalibr, vodotěsnost, deklarovaná hodnota.</span></a><a href="/napoveda/prijem-zakazky"><strong>Nápověda: příjem zakázky</strong><span>Krok za krokem v&nbsp;aplikaci.</span></a></nav>
+  </div>
+</section>
+<!-- ============ ZÁVĚREČNÁ VÝZVA ============ -->
+<section class="sec final" aria-labelledby="final-h">
+  <div class="wrap grid">
+    <h2 id="final-h">Vyzkoušejte jobi na vlastních zakázkách</h2>
+    <div class="r">
+      <p class="lead">Zkušební období trvá 30&nbsp;dní a&nbsp;nepotřebujete k&nbsp;němu platební kartu. Když si nebudete jistí, jestli jobi pokryje to, co váš servis potřebuje, napište nám předem.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
+        <a class="btn btn-outline" href="/upravy-na-miru#konzultace">Domluvit konzultaci</a>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- ============ PATIČKA (sdílená komponenta) ============ -->
+<footer class="site-foot" id="paticka">
+  <div class="wrap">
+    <div class="grid">
+      <div class="fb">
+        <a class="brand" href="/" aria-label="jobi – domů">
+          <svg class="mark" viewBox="0 0 260 260" aria-hidden="true" focusable="false"><rect width="260" height="260" rx="58" fill="#2ec8ff"/><path fill="#fff" transform="translate(130 130) scale(0.7) translate(-132.8 -159.5) scale(1,-1) translate(0,-260) translate(46.55,15.48)" d="M 137.21 173.82 L 177.14 157.15 L 128.35 40.31 Q 117.35 13.96 94.63 5.07 Q 71.9 -3.83 46.62 6.73 Q 17.56 18.87 6.43 39.89 Q -4.7 60.9 6.99 87.24 L 7.64 87.8 L 46.62 71.52 Q 41.35 58.88 45.26 50.31 Q 49.17 41.74 59.45 37.45 Q 67.25 34.19 75.19 39.27 Q 83.14 44.34 88.42 56.98 Z"/></svg>
+          <b>jobi</b>
+        </a>
+        <p>Software pro řízení servisů a&nbsp;opraven.</p>
+        <p class="mail"><a class="link" href="mailto:info@appjobi.com">info@appjobi.com</a></p>
+      </div>
+      <nav class="col" aria-labelledby="pat-produkt">
+        <h2 id="pat-produkt">Produkt</h2>
+        <a href="/funkce">Přehled funkcí</a>
+        <a href="/funkce/zakazky">Zakázky</a>
+        <a href="/funkce/komunikace">Komunikace</a>
+        <a href="/funkce/fakturace">Fakturace</a>
+        <a href="/funkce/sklad">Sklad</a>
+        <a href="/funkce/pobocky">Tým a&nbsp;pobočky</a>
+      </nav>
+      <nav class="col" aria-labelledby="pat-obory">
+        <h2 id="pat-obory">Pro obory</h2>
+        <a href="/servis-mobilu">Servis mobilů</a>
+        <a href="/servis-pocitacu">Servis počítačů</a>
+        <a href="/opravna-elektroniky">Opravna elektroniky</a>
+        <a href="/servis-kol">Servis kol</a>
+        <a href="/servis-hodinek">Servis hodinek</a>
+      </nav>
+      <nav class="col col-wide" aria-labelledby="pat-dalsi">
+        <h2 id="pat-dalsi">Další informace</h2>
+        <a href="/upravy-na-miru">Úpravy na míru</a>
+        <a href="/integrace">Integrace</a>
+        <a href="/cenik">Ceník</a>
+        <a href="/prechod-na-jobi">Přechod na jobi</a>
+        <a href="/jobi-vs-excel">Jobi, nebo Excel a&nbsp;papír</a>
+        <a href="/bezpecnost">Bezpečnost dat</a>
+        <a href="/novinky">Novinky</a>
+      </nav>
+      <nav class="col" aria-labelledby="pat-jobi">
+        <h2 id="pat-jobi">jobi</h2>
+        <a href="/o-nas">O&nbsp;nás</a>
+        <a href="/kontakt">Kontakt</a>
+        <a href="/napoveda">Nápověda</a>
+        <a href="/status">Stav služeb</a>
+      </nav>
+    </div>
+    <div class="legal mono">
+      <p><span>© 2026 jobi</span> <span>Provozovatel Alex Papillier, IČO&nbsp;08902844</span></p>
+      <nav aria-label="Právní dokumenty">
+        <a href="/obchodni-podminky">Obchodní podmínky</a>
+        <a href="/ochrana-osobnich-udaju">Ochrana osobních údajů</a>
+        <a href="/zpracovani-udaju">Zpracování osobních údajů</a>
+      </nav>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

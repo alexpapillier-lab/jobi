@@ -5,16 +5,25 @@ nazev: Faktury a účetnictví
 shrnuti: Faktura vašim zákazníkům ze zakázky, DPH, QR platba, zálohy, dobropisy, denní uzávěrka a odeslání do iDokladu či Fakturoidu.
 obrazovky: [invoices, settings:service_billing]
 pruvodci: [faktury, faktury-souhrnna]
-klicova_slova: [faktura, odeslat e-mailem, vyúčtování, dph, neplátce, záloha, dobropis, variabilní symbol, idoklad, fakturoid, uzávěrka]
-overeno: 2026-12-08
+klicova_slova: [faktura, číselná řada, číslo faktury, splatnost, ares, vrátit úhradu, export pro účetní, csv, po splatnosti, datum úhrady, odeslat e-mailem, vyúčtování, dph, neplátce, záloha, dobropis, variabilní symbol, idoklad, fakturoid, uzávěrka]
+overeno: 2026-12-10
 ---
 
 ## Faktura ze zakázky
 
-Fakturu vystavíte přímo ze zakázky, položky se převezmou z provedených oprav. Číselné řady, splatnost a údaje pro DPH nastavíte v **{{nastaveni:service_billing}}**.
+Fakturu vystavíte přímo ze zakázky, položky se převezmou z provedených oprav.
+
+**Čísla faktur** přiděluje jobi samo, v řadě podle druhu a roku: FV2026-0001 pro fakturu, ZF pro zálohovou fakturu a DB pro dobropis. Nová řada začíná každý rok od 0001. Když máte víc firem (IČO), dostane každá vlastní řadu s kódem firmy, například FVB2026-0001 – kód nastavíte v **{{nastaveni:service_firmy}}**. Ruční nastavení řady jobi nemá.
+
+**Splatnost** je u nové faktury 14 dní; datum splatnosti změníte přímo ve faktuře. Plátcovství DPH a výchozí sazbu nastavíte v **{{nastaveni:service_billing}}**, číslo účtu pro QR platbu v **{{nastaveni:service_basic}}**.
 
 
 Když nejste plátce DPH, nechte sazbu nulovou a do patičky faktury se doplní věta, že nejste plátce.
+
+
+## Odběratel z ARES
+
+Když v editoru faktury vypíšete odběrateli IČO, tlačítkem **Načíst z ARES** doplníte název firmy, DIČ a adresu z veřejného rejstříku. E-mail a telefon zůstanou, jak jste je napsali.
 
 
 ## Odeslání faktury e-mailem
@@ -29,9 +38,23 @@ E-mail se předvyplní adresou zákazníka z faktury. Když napíšete jinou adr
 Na faktuře může být **QR platba**, takže zákazník zaplatí telefonem a nemusíte hlídat variabilní symbol. Stačí vyplnit číslo účtu, IBAN si jobi odvodí.
 
 
+## Přehled a hledání faktur
+
+Dlaždice nad seznamem ukazují, kolik je **k úhradě** (vystavené a odeslané faktury včetně těch po splatnosti), kolik z toho je **po splatnosti** a co bylo v tomto měsíci zaplaceno a vystaveno. Kliknutím na dlaždici se seznam vyfiltruje na stejné doklady. Částky v cizí měně se nesčítají s korunami, ukazují se zvlášť. Dobropisy se do částky k úhradě nepočítají a po splatnosti se neoznačují.
+
+Seznam jde filtrovat podle stavu, období, druhu dokladu a u více IČO podle firmy. Hledat můžete podle čísla, odběratele, IČO, variabilního symbolu nebo částky. Kliknutím na název sloupce seznam seřadíte. V detailu faktury vidíte, jestli byla odeslána a kdy je splatná, a variabilní symbol zkopírujete jedním kliknutím.
+
+
 ## Zaplaceno a denní uzávěrka
 
-Při označení faktury jako zaplacené se jobi zeptá, čím zákazník platil (hotově, kartou, převodem). Tlačítko **Uzávěrka** nad seznamem faktur pak ukáže **denní uzávěrku**: zaplacené doklady daného dne rozdělené podle způsobu platby, s tiskem pro předání pokladny.
+Při označení faktury jako zaplacené se jobi zeptá, čím a kdy zákazník platil (hotově, kartou, převodem). Datum úhrady je předvyplněné na dnešek. Když zapisujete platbu z výpisu zpětně, vyberte den, kdy peníze přišly. Tlačítko **Uzávěrka** nad seznamem faktur pak ukáže **denní uzávěrku**: zaplacené doklady daného dne rozdělené podle způsobu platby, s tiskem pro předání pokladny. Šipkami přejdete na předchozí nebo další den. Uzávěrka počítá jen doklady vybrané pobočky.
+
+Když jste úhradu zaznamenali omylem, v detailu faktury zvolte v nabídce **⋯** možnost **Vrátit úhradu**. Faktura se vrátí do stavu před úhradou (u faktury po splatnosti rovnou mezi faktury po splatnosti) a v historii dokladu zůstane, kdo a kdy úhradu vrátil. Úhradu zapsanou v Pokladně takhle vrátit nejde. Vraťte ji stornem pohybu v Pokladně, aby seděla hotovost, a faktura se vrátí sama.
+
+
+## Export pro účetní
+
+Tlačítko **Export pro účetní** stáhne doklady podle nastaveného filtru jako soubor CSV, který otevřete v Excelu nebo nahrajete do účetního programu. Obsahuje číslo, druh a stav dokladu, odběratele s IČO a DIČ, data vystavení, zdanitelného plnění, splatnosti a úhrady, způsob úhrady, základ, DPH a celkovou částku. Koncepty se nevyvážejí. Třeba za minulý měsíc: v seznamu zvolte období **Minulý měsíc** a klikněte na Export pro účetní.
 
 
 ## Zálohová faktura a dobropis

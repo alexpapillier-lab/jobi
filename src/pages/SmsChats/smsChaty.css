@@ -64,3 +64,11 @@
 .sms-stranka--uzka .sms-chat__hlava { padding: var(--space-2); gap: var(--space-2); }
 .sms-stranka--uzka .sms-zakazka { margin: var(--space-2) var(--space-2) 0; }
 .sms-stranka--uzka .sms-souhlasy { margin: var(--space-2) var(--space-2) 0; }
+
+/* Nová SMS */
+.sms-nova { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); flex: 1; min-height: 0; }
+.sms-nova__hlava { display: flex; align-items: center; justify-content: space-between; }
+.sms-nova__nalezy { flex: 1; min-height: 0; overflow-y: auto; border-top: 1px solid var(--border); margin: 0 calc(-1 * var(--space-3)); }
+.sms-nova__pozn { margin: 0; font-size: var(--text-xs); color: var(--muted); }
+.sms-hlavicka__mezera { flex: 1; }
+.sms-nova__nalezy .sms-radek__jmeno, .sms-nova__nalezy .sms-radek__nahled { display: block; }

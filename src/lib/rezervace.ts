@@ -226,3 +226,21 @@ export function popisTerminu(r: Pick<Rezervace, "preferred_at">): string {
   if (!r.preferred_at) return "kdykoliv";
   return new Date(r.preferred_at).toLocaleString("cs-CZ", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
 }
+
+const ZKRATKY_DNU = ["Po", "Út", "St", "Čt", "Pá", "So", "Ne"];
+
+/** „Po–Pá“, „Po, St, Pá“, „Po–So, Ne“ – tři a víc dnů za sebou zkrátí pomlčkou. Dny 1 = pondělí … 7 = neděle. */
+export function souhrnDnu(dny: number[]): string {
+  const serazene = [...new Set(dny)].filter((d) => d >= 1 && d <= 7).sort((a, b) => a - b);
+  const useky: string[] = [];
+  let i = 0;
+  while (i < serazene.length) {
+    let j = i;
+    while (j + 1 < serazene.length && serazene[j + 1] === serazene[j] + 1) j++;
+    const od = ZKRATKY_DNU[serazene[i] - 1];
+    const doo = ZKRATKY_DNU[serazene[j] - 1];
+    useky.push(j - i >= 2 ? `${od}–${doo}` : j === i ? od : `${od}, ${doo}`);
+    i = j + 1;
+  }
+  return useky.join(", ");
+}

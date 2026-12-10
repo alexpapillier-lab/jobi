@@ -1,10 +1,11 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../../components/ui";
 import { PROVIDER_LABELS, type IntegrationProvider } from "../../lib/integrations";
 import { CheckIcon, DocumentIcon, EditIcon, LinkIcon, MailIcon, TrashIcon, XIcon } from "../../components/icons";
 import { OverflowMenu, type OverflowMenuItem } from "../../components/orders/OverflowMenu";
 import { formatCurrency } from "../../lib/invoiceMath";
+import { zkopirovat } from "../../lib/schranka";
 import { pluralZakazky, pocetZakazek } from "../../lib/souhrnnaFaktura";
 import { InvoicePrintMenu } from "./InvoicePrintMenu";
 import { KindPill, StatusPill } from "./InvoiceList";
@@ -44,6 +45,7 @@ export function InvoiceDetail({
   onIssue,
   onMarkPaid,
   onDuplicate,
+  onVratitUhradu,
   onCancelInvoice,
   onDelete,
   onOpenTicket,
@@ -69,6 +71,8 @@ export function InvoiceDetail({
   onIssue: () => void;
   onMarkPaid: () => void;
   onDuplicate: () => void;
+  /** Vrácení omylem zaznamenané úhrady (jen u zaplaceného dokladu). */
+  onVratitUhradu?: () => void;
   onCancelInvoice: () => void;
   onDelete: () => void;
   onOpenTicket?: () => void;
@@ -105,6 +109,9 @@ export function InvoiceDetail({
     menuItems.push({ label: "Vystavit dobropis", onSelect: onVystavitDobropis });
   }
   if (onOpenTicket) menuItems.push({ label: "Přejít na zakázku", icon: <LinkIcon size={15} />, onSelect: onOpenTicket });
+  if (status === "paid" && onVratitUhradu) {
+    menuItems.push({ label: "Vrátit úhradu", dividerBefore: true, title: "Omylem zaznamenaná úhrada – doklad se vrátí k úhradě", onSelect: onVratitUhradu });
+  }
   // Koncept nikdy nebyl vystaven – ten se maže, ne stornuje.
   if (!isDraft && status !== "cancelled" && status !== "paid") {
     menuItems.push({ label: "Stornovat", danger: true, dividerBefore: true, onSelect: onCancelInvoice });
@@ -119,9 +126,9 @@ export function InvoiceDetail({
       <div
         role="dialog"
         aria-label={`${KIND_LABELS[kind]} ${inv.number}`}
+        className="fa-detail"
         style={{
           width: 520,
-          maxWidth: "92vw",
           background: "var(--panel)",
           borderLeft: "1px solid var(--border)",
           display: "flex",
@@ -152,11 +159,25 @@ export function InvoiceDetail({
             <div style={{ fontSize: "var(--text-sm)", color: overdueDays > 0 ? "var(--danger-text)" : "var(--muted)", textAlign: "right" }}>
               {status === "paid"
                 ? `Zaplaceno ${formatDate(inv.paid_at) || ""}`.trim()
-                : overdueDays > 0
-                  ? `Splatnost ${formatDate(inv.due_date)} · po splatnosti o ${pluralDny(overdueDays)}`
-                  : `Splatnost ${formatDate(inv.due_date)}`}
+                : `Splatnost ${formatDate(inv.due_date)}`}
             </div>
           </div>
+
+          {!isDraft && status !== "cancelled" && <Prubeh invoice={inv} events={events} />}
+
+          {overdueDays > 0 && (
+            <div
+              role="status"
+              data-testid="faktura-po-splatnosti"
+              style={{ marginTop: "var(--space-3)", padding: "var(--space-2) var(--space-3)", borderRadius: "var(--radius-sm)", background: "var(--danger-soft)", color: "var(--text)", fontSize: "var(--text-sm)", lineHeight: 1.45 }}
+            >
+              <strong style={{ color: "var(--danger-text)" }}>{pluralDny(overdueDays)} po splatnosti.</strong>{" "}
+              {posledniOdeslani(events)
+                ? `Faktura odešla ${posledniOdeslani(events)}. Pošlete ji znovu, nebo se zákazníkovi ozvěte.`
+                : "Faktura zatím nebyla odeslána e-mailem. Pošlete ji zákazníkovi, nebo se mu ozvěte."}{" "}
+              Když už zaplatil, zaznamenejte úhradu s datem, kdy platba přišla.
+            </div>
+          )}
 
           {/* Akce */}
           <div data-tour="invoices-detail-akce" style={{ display: "flex", gap: "var(--space-2)", marginTop: "var(--space-4)", flexWrap: "wrap", alignItems: "center" }}>
@@ -177,7 +198,7 @@ export function InvoiceDetail({
             )}
             <InvoicePrintMenu onPrint={onPrint} onExport={onExport} onPreview={onPreview} />
             <Button variant="soft" icon={<MailIcon size={16} />} onClick={onSend} title={isDraft ? "Koncept lze odeslat až po vystavení" : undefined} disabled={isDraft}>
-              Odeslat e-mailem
+              {inv.sent_at || posledniOdeslani(events) ? "Odeslat znovu" : "Odeslat e-mailem"}
             </Button>
             {inv.external_provider ? (
               <a
@@ -211,6 +232,22 @@ export function InvoiceDetail({
 
         {/* Obsah */}
         <div style={{ flex: 1, overflow: "auto", padding: "var(--space-4) var(--space-6)" }}>
+          {awaitingPayment && kind !== "credit_note" && (
+            <DetailSection title="Platba">
+              <div data-testid="faktura-platba" style={{ background: "var(--panel-2)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", padding: "var(--space-2) var(--space-3)" }}>
+                <DetailRow label="Částka" value={formatCurrency(inv.total, inv.currency)} />
+                <DetailRow label="Účet" value={inv.supplier_bank_account || inv.supplier_iban} />
+                {inv.variable_symbol && (
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--space-3)", fontSize: "var(--text-base)", padding: "3px 0" }}>
+                    <span style={{ color: "var(--muted)" }}>Variabilní symbol</span>
+                    <KopirovatHodnotu hodnota={inv.variable_symbol} />
+                  </div>
+                )}
+                <DetailRow label="Splatnost" value={formatDate(inv.due_date)} />
+              </div>
+            </DetailSection>
+          )}
+
           <DetailSection title="Odběratel">
             <DetailRow label="Název" value={inv.customer_name} />
             <DetailRow label="IČO" value={inv.customer_ico} />
@@ -361,6 +398,79 @@ export function InvoiceDetail({
   );
 }
 
+// ─── Průběh dokladu ──────────────────────────────────────────
+
+/** Kdy a kam doklad naposledy odešel e-mailem („17. 11. 2026 na jana@…“). */
+function posledniOdeslani(events: InvoiceEvent[]): string | null {
+  const ev = events.find((e) => e.type === "sent");
+  if (!ev) return null;
+  const p = (ev.payload && typeof ev.payload === "object" && !Array.isArray(ev.payload) ? ev.payload : {}) as Record<string, unknown>;
+  return `${formatDate(ev.created_at)}${typeof p.recipient === "string" ? ` na ${p.recipient}` : ""}`;
+}
+
+/**
+ * Čtyři kroky dokladu: vystaveno → odesláno → splatnost → zaplaceno.
+ * Na první pohled je vidět, kde doklad je a co ještě chybí.
+ */
+function Prubeh({ invoice: inv, events }: { invoice: Invoice; events: InvoiceEvent[] }) {
+  const status = asStatus(inv.status);
+  const odeslano = inv.sent_at ?? events.find((e) => e.type === "sent")?.created_at ?? null;
+  const zaplaceno = status === "paid";
+  const poSplatnosti = status === "overdue";
+  const kroky: { label: string; hotovo: boolean; chyba?: boolean }[] = [
+    { label: `Vystaveno ${formatDate(inv.issue_date)}`, hotovo: true },
+    { label: odeslano ? `Odesláno ${formatDate(odeslano)}` : "Neodesláno", hotovo: !!odeslano },
+    { label: `Splatnost ${formatDate(inv.due_date)}`, hotovo: zaplaceno, chyba: poSplatnosti },
+    { label: zaplaceno ? `Zaplaceno ${formatDate(inv.paid_at)}` : "Zaplaceno", hotovo: zaplaceno },
+  ];
+  return (
+    <ol data-testid="faktura-prubeh" aria-label="Průběh dokladu" style={{ listStyle: "none", display: "flex", margin: "var(--space-3) 0 0", padding: 0, gap: 4 }}>
+      {kroky.map((k) => (
+        <li
+          key={k.label}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            paddingTop: 6,
+            borderTop: `3px solid ${k.chyba ? "var(--danger)" : k.hotovo ? "var(--accent)" : "var(--border)"}`,
+            fontSize: "var(--text-xs)",
+            fontWeight: 600,
+            color: k.chyba ? "var(--danger-text)" : k.hotovo ? "var(--text)" : "var(--muted)",
+            textAlign: "center",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+          }}
+        >
+          {k.label}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Hodnota s tlačítkem Kopírovat (variabilní symbol do bankovnictví). */
+function KopirovatHodnotu({ hodnota }: { hodnota: string }) {
+  const [zkopirovano, setZkopirovano] = useState(false);
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-2)" }}>
+      <span style={{ fontWeight: 700, color: "var(--text)", fontVariantNumeric: "tabular-nums" }}>{hodnota}</span>
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={() => {
+          void zkopirovat(hodnota).then((ok) => {
+            if (!ok) return;
+            setZkopirovano(true);
+            window.setTimeout(() => setZkopirovano(false), 1500);
+          });
+        }}
+      >
+        {zkopirovano ? "Zkopírováno" : "Kopírovat"}
+      </Button>
+    </span>
+  );
+}
+
 // ─── Popis události ──────────────────────────────────────────
 
 function describeEvent(ev: InvoiceEvent): string {
@@ -375,10 +485,16 @@ function describeEvent(ev: InvoiceEvent): string {
       return "Upraveno";
     case "status_changed": {
       const to = typeof p.to === "string" ? STATUS_LABELS[asStatus(p.to)] : null;
+      if (p.to === "paid" && typeof p.pokladna === "string") return `Zaplaceno v Pokladně „${p.pokladna}“`;
+      if (p.to === "paid" && typeof p.paid_at === "string") return `Zaplaceno (úhrada ze dne ${formatDate(p.paid_at)})`;
       return to ? `Stav změněn na ${to.toLowerCase()}` : "Stav změněn";
     }
     case "sent":
       return typeof p.recipient === "string" ? `Odesláno na ${p.recipient}` : "Odesláno e-mailem";
+    case "payment_reverted": {
+      const kdy = typeof p.paid_at === "string" ? ` (zapsaná na ${formatDate(p.paid_at)})` : "";
+      return `Úhrada vrácena${kdy}${typeof p.kdo === "string" && p.kdo ? ` · ${p.kdo}` : ""}`;
+    }
     case "deleted":
       return "Smazáno";
     default:

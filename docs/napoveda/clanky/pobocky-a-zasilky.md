@@ -5,8 +5,8 @@ nazev: Pobočky a zásilky mezi nimi
 shrnuti: Více provozoven v jednom servisu, přepínání poboček, přístup kolegů a zásilky zakázek mezi pobočkami s předávacím protokolem.
 obrazovky: [zasilky, settings:service_branches, settings:orders_zasilky]
 pruvodci: [nastaveni-pobocky, zasilky, zasilky-prevzit, zasilky-z-detailu]
-klicova_slova: [pobočka, provozovna, více poboček, zásilka, přesun, poslat na pobočku, převzít zásilku, předávací protokol]
-overeno: 2026-12-07
+klicova_slova: [pobočka, provozovna, více poboček, zásilka, přesun, poslat na pobočku, převzít zásilku, předávací protokol, čtečka čárových kódů, sledovací číslo]
+overeno: 2026-12-10
 ---
 
 ## K čemu jsou pobočky
@@ -25,11 +25,13 @@ V liště nad každou stránkou vyberete, kterou pobočku vidíte, nebo **Všech
 
 Přijímáte na jedné pobočce a opravujete na druhé? Místo stavů typu „Posláno do Prahy“ vede jobi zvlášť, kde zařízení fyzicky je. Zásilky zapnete v **{{nastaveni:orders_zasilky}}**.
 
-**Odeslání:** na stránce **Zásilky** vyberte, odkud a kam, klikněte na **+ Nová zásilka**, doplňte dopravce a sledovací číslo a přidejte zakázky, které dáváte do krabice. Vytiskněte **předávací protokol**, vložte ho do krabice a klikněte na **Odeslat**. Zakázky se označí „na cestě“, stav opravy zůstává, jak byl. Jednu zakázku pošlete i rovnou z jejího detailu.
+**Odeslání:** na stránce **Zásilky** klikněte na **+ Nová zásilka**, v okně vyberte, odkud a kam, a klikněte na **Založit zásilku**. Když se k vám vrací zakázky z jiné pobočky, okno je rovnou nabídne. V zásilce vyberte dopravce a doplňte sledovací číslo; u známých dopravců se objeví odkaz **Sledovat u dopravce**. Zakázky přidáte naskenováním štítku čtečkou čárových kódů (nebo napsáním čísla a Enter), případně je zaškrtnete v seznamu zakázek na pobočce. Vytiskněte **protokol**, vložte ho do krabice a klikněte dole na **Odeslat zásilku**. Zakázky se označí „na cestě“, stav opravy zůstává, jak byl. Jednu zakázku pošlete i rovnou z jejího detailu.
 
-**Převzetí:** cílová pobočka vidí příchozí zásilku s číslem u Zásilek v navigaci. Otevře ji v záložce **Na cestě**, podle protokolu zaškrtá, co v krabici opravdu je, a klikne na **Převzít vybrané**. Co chybí, zůstane „na cestě“ se štítkem, takže se nic neztratí bez povšimnutí.
+**Převzetí:** cílová pobočka vidí příchozí zásilky s číslem u Zásilek v navigaci a v dlaždici nahoře na stránce. Otevře zásilku, naskenuje nebo zaškrtá, co v krabici opravdu je, a klikne dole na **Převzít**. Co chybí, zůstane „na cestě“ se štítkem a dlaždicí, takže se nic neztratí bez povšimnutí.
 
-V detailu zakázky karta **Kde je zakázka** ukazuje, na které pobočce zařízení právě je.
+**Hledání:** pole nad seznamem najde zásilku podle čísla zásilky, čísla zakázky, zákazníka, zařízení nebo sledovacího čísla. Filtry nahoře přepínají koncepty, zásilky na cestě a převzaté, s vybranou pobočkou i směr k nám / od nás.
+
+V detailu zakázky karta **Kde je zakázka** ukazuje, na které pobočce zařízení právě je; číslo zásilky v ní otevře rovnou tu zásilku.
 
 ## Další volby přesunů
 

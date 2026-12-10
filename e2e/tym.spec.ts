@@ -23,11 +23,15 @@ async function otevriPovoleniTechnika(page: Page) {
   await page.getByRole("button", { name: /Tým/ }).first().click();
   await hledani.fill("");
 
-  const radek = page.getByText(TECHNIK.email).first().locator('xpath=ancestor::*[.//button[normalize-space()="Povolení"]][1]');
+  const radek = page.getByText(TECHNIK.email).first().locator('xpath=ancestor::*[.//button[@aria-label="Oprávnění"]][1]');
   await expect(radek).toBeVisible({ timeout: 30_000 });
-  await radek.getByRole("button", { name: "Povolení" }).click();
-  const okno = page.getByText("Povolení pro člena").first().locator("xpath=ancestor::div[1]");
+  await radek.getByRole("button", { name: "Oprávnění", exact: true }).click();
+  const okno = page.getByRole("dialog", { name: /^Oprávnění – / });
   await expect(okno).toBeVisible({ timeout: 20_000 });
+  // Dialog leží celý v okně (dřív se kvůli transformu <main> otevíral useknutý nahoře).
+  const box = await okno.boundingBox();
+  const vp = page.viewportSize();
+  expect(box && vp && box.y >= 0 && box.y + box.height <= vp.height + 1).toBeTruthy();
   return { okno, prepinac: okno.getByRole("checkbox", { name: POVOLENI }) };
 }
 
@@ -39,7 +43,7 @@ test("povolení člena jde zapnout a uložení přežije restart", async ({ page
   await expect(prepinac).toBeVisible({ timeout: 20_000 });
   await prepinac.check();
   await okno.getByRole("button", { name: "Uložit", exact: true }).click();
-  await expect(page.getByText("Povolení uložena").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Oprávnění uložena").first()).toBeVisible({ timeout: 30_000 });
 
   // Práva sdílí celý servis, takže se musí načíst i po restartu aplikace.
   await page.reload();
@@ -56,7 +60,7 @@ test("odebrané povolení zůstane odebrané", async ({ page }) => {
   await expect(prepinac).toBeVisible({ timeout: 20_000 });
   await prepinac.uncheck();
   await okno.getByRole("button", { name: "Uložit", exact: true }).click();
-  await expect(page.getByText("Povolení uložena").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Oprávnění uložena").first()).toBeVisible({ timeout: 30_000 });
 
   await page.reload();
   await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeVisible({ timeout: 45_000 });

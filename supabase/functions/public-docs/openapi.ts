@@ -4,11 +4,11 @@ export const POPIS = {
   "openapi": "3.1.0",
   "info": {
     "title": "Jobi – veřejné API servisu",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "license": {
       "name": "Proprietární – součást aplikace jobi"
     },
-    "description": "Ceník oprav a sklad servisu pro použití na vlastním webu.\n\nČtení je veřejné a bez tokenu – token v JavaScriptu na stránce stejně\nnení tajemství a rozbíjel by cachování. Servis se identifikuje slugem\nv parametru `service`.\n\nZápis token vyžaduje (`Authorization: Bearer jobi_…`).\n\nObjednávky oprav z webu (`/orders`) taky – token se scope `orders`.\nServis se o nich dozví v jobi a web dostává zpět webhooky o zakázce\n(viz sekce Webhooks). Česky podrobně: docs/API_OBJEDNAVKY.md.\n\nFaktury (`/invoices`) – vystavení, čtení, PDF a změna stavu – potřebují\nmodul Fakturace a token se scope `invoices:write` (vystavovat a měnit\nstav) nebo `invoices:read` (jen číst). Česky podrobně: docs/API_FAKTURY.md.\n\nCeník a sklad jsou samostatné moduly. Servis, který má zapnutý jen\njeden z nich, dostane u druhého 404 – stejně jako když slug neexistuje.\nJe to schválně: přes API nemá jít zjišťovat, které servisy existují.\n"
+    "description": "Ceník oprav a sklad servisu pro použití na vlastním webu.\n\nČtení je veřejné a bez tokenu – token v JavaScriptu na stránce stejně\nnení tajemství a rozbíjel by cachování. Servis se identifikuje slugem\nv parametru `service`.\n\nZápis token vyžaduje (`Authorization: Bearer jobi_…`).\n\nObjednávky oprav z webu (`/orders`) taky – token se scope `orders`.\nServis se o nich dozví v jobi a web dostává zpět webhooky o zakázce\n(viz sekce Webhooks). Webhook má servis jeden – jednu adresu, na kterou\nchodí události, které si v jobi zaškrtne (objednávky a zakázky, faktury,\nzměna ceníku). Česky podrobně: docs/API_OBJEDNAVKY.md.\n\nFaktury (`/invoices`) – vystavení, čtení, PDF a změna stavu – potřebují\nmodul Fakturace a token se scope `invoices:write` (vystavovat a měnit\nstav) nebo `invoices:read` (jen číst). Česky podrobně: docs/API_FAKTURY.md.\n\nCeník a sklad jsou samostatné moduly. Servis, který má zapnutý jen\njeden z nich, dostane u druhého 404 – stejně jako když slug neexistuje.\nJe to schválně: přes API nemá jít zjišťovat, které servisy existují.\n"
   },
   "security": [],
   "servers": [
@@ -2968,6 +2968,29 @@ export const POPIS = {
           }
         }
       },
+      "WebhookKatalogu": {
+        "type": "object",
+        "description": "Tělo je stejné jako u dřívějšího „upozornění na změnu ceníku“, jen nově podepsané.",
+        "properties": {
+          "event": {
+            "type": "string",
+            "enum": [
+              "catalog.changed"
+            ]
+          },
+          "service": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Adresa servisu (slug)"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "Webhook": {
         "type": "object",
         "properties": {
@@ -3044,7 +3067,7 @@ export const POPIS = {
   "webhooks": {
     "objednavka": {
       "post": {
-        "summary": "Oznámení o objednávce a zakázce (POST na adresu z Nastavení → API)",
+        "summary": "Oznámení o objednávce a zakázce (POST na adresu z Nastavení → Jobi Web a API → Upozornění)",
         "description": "Události: `order.converted` (z objednávky vznikla zakázka),\n`ticket.status_changed` (zakázka změnila stav), `ticket.completed`\n(zakázka přešla do koncového stavu), `order.cancelled` (servis\nobjednávku zrušil v jobi), `ping` (tlačítko Poslat zkušební webhook).\n\nHlavičky: `X-Jobi-Event`, `X-Jobi-Delivery` (id doručení – stejné při\nopakování, podle něj poznáte duplicitu) a `X-Jobi-Signature:\nsha256=<hex HMAC-SHA256 surového těla tajemstvím webhooku>`.\n\nOvěření v Node.js:\n```js\nimport crypto from \"node:crypto\";\nconst ocekavany = \"sha256=\" + crypto.createHmac(\"sha256\", process.env.JOBI_WEBHOOK_SECRET).update(surovéTělo).digest(\"hex\");\nconst ok = ocekavany.length === podpis.length && crypto.timingSafeEqual(Buffer.from(ocekavany), Buffer.from(podpis));\n```\n\nOdpovězte 2xx do 10 s. Výpadek, 5xx, 408 a 429 jobi zkusí znovu\n3× (po 1, 5 a 30 minutách); ostatní 4xx neopakuje.\n",
         "requestBody": {
           "content": {
@@ -3062,10 +3085,30 @@ export const POPIS = {
         }
       }
     },
+    "katalog": {
+      "post": {
+        "summary": "Změnil se ceník nebo sklad (stejná adresa a podpis jako u objednávek)",
+        "description": "Událost `catalog.changed` – servis v jobi uložil změnu ceníku oprav\nnebo skladu. Typicky ji web použije ke spuštění přegenerování stránek\n(deploy hook) nebo k vyprázdnění vlastní cache; aktuální data si pak\nstáhne z `/catalog` a `/inventory` (cache na api.appjobi.com se obnoví\ndřív, než zpráva odejde). Víc změn krátce po sobě pošle jednu zprávu.\nChodí jen servisu, který ji u webhooku zaškrtne. Hlavičky, podpis\na opakování jsou stejné jako u webhooku objednávky.\n",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookKatalogu"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Přijato"
+          }
+        }
+      }
+    },
     "faktura": {
       "post": {
         "summary": "Oznámení o faktuře (stejná adresa a podpis jako u objednávek)",
-        "description": "Události: `invoice.created` (faktura byla vystavena – z API i z\naplikace), `invoice.paid` (označena jako zaplacená), `invoice.cancelled`\n(stornována). Chodí jen ty, které servis u webhooku zaškrtne\nv Nastavení → Jobi Web a API; z výroby jsou vypnuté. Hlavičky, podpis\na opakování jsou stejné jako u webhooku objednávky.\n",
+        "description": "Události: `invoice.created` (faktura byla vystavena – z API i z\naplikace), `invoice.paid` (označena jako zaplacená), `invoice.cancelled`\n(stornována). Chodí jen ty, které servis u webhooku zaškrtne\nv Nastavení → Jobi Web a API → Upozornění; z výroby jsou vypnuté. Hlavičky, podpis\na opakování jsou stejné jako u webhooku objednávky.\n",
         "requestBody": {
           "content": {
             "application/json": {

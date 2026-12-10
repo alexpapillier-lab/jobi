@@ -211,6 +211,8 @@ h1, h2 { letter-spacing: -0.028em; font-stretch: 92%; }
 .site-foot a:hover { color: #fff; }
 .site-foot .mail, .site-foot .fb .link { color: var(--c-brand); }
 .site-foot .mono, .site-foot small { color: #8FA0AD; }
+/* Pět sloupců (logo, Produkt, Pro obory, Další informace, jobi): 3 + 2 + 2 + 3 + 2 = 12. */
+@media (min-width: 861px) { .site-foot .fb { grid-column: 1 / span 3; } }
 
 /* --- Skrýt zbytky předchozího stylu --- */
 .gap, .callout { display: none !important; }
@@ -524,4 +526,6 @@ h1, h2 { letter-spacing: -0.028em; font-stretch: 92%; }
     background-image: image-set(url("/img/vyrez-kontrola-po-oprave.webp") 1x, url("/img/vyrez-kontrola-po-oprave@2x.webp") 2x);
     background-size: 537.11% auto; background-position: 98.58% 0;
   }
+  /* Pozadí se stáhne až s odloženým snímkem (app.js, data-src), ne hned při načtení úvodu. */
+  .feat.big .shot:not(.phones) .app:has(img[data-src])::after { background-image: none; }
 }

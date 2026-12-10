@@ -1476,10 +1476,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
 
       {/* Owner – pouze pro root ownera; správa servisů (vytvoření, mazání, deaktivace). Admin vidí vše kromě této záložky a nemůže přidávat/mazat servisy. */}
       {section.subsection === "service_api" && maApi && (
-        <Card>
-          <CardHeader title="Jobi Web a API" description="Formulář a ceník na váš web, online rezervace a napojení jiného systému na data servisu." />
-          <ApiNastaveni activeServiceId={activeServiceId} />
-        </Card>
+        <ApiNastaveni activeServiceId={activeServiceId} />
       )}
 
       {section.subsection === "service_owner" && isRootOwner && refreshServices && (

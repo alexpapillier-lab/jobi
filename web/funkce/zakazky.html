@@ -25,8 +25,8 @@
   <script type="application/ld+json">
   {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "jobi", "item": "https://appjobi.com/"}, {"@type": "ListItem", "position": 2, "name": "Funkce", "item": "https://appjobi.com/funkce"}, {"@type": "ListItem", "position": 3, "name": "Zakázky", "item": "https://appjobi.com/funkce/zakazky"}]}
   </script>
-  <link rel="stylesheet" href="/kalibr-v3.css?v=202612072000">
-  <script src="/app.js?v=202612070900" defer></script>
+  <link rel="stylesheet" href="/kalibr-v3.css?v=202612101500">
+  <script src="/app.js?v=202612101500" defer></script>
 </head>
 <body>
 <a class="skip" href="#obsah">Přeskočit na obsah</a>
@@ -43,8 +43,8 @@
     <nav class="nav-links" aria-label="Hlavní navigace">
       <a href="/funkce" aria-current="true">Funkce</a>
       <a href="/upravy-na-miru">Úpravy na míru</a>
-      <a href="/#cenik">Ceník</a>
-      <a href="/#prechod">Přechod na jobi</a>
+      <a href="/cenik">Ceník</a>
+      <a href="/prechod-na-jobi">Přechod na jobi</a>
       <a href="/o-nas">O&nbsp;nás</a>
     </nav>
     <div class="nav-act">
@@ -56,8 +56,8 @@
           <nav aria-label="Hlavní navigace">
             <a href="/funkce" aria-current="true">Funkce</a>
             <a href="/upravy-na-miru">Úpravy na míru</a>
-            <a href="/#cenik">Ceník</a>
-            <a href="/#prechod">Přechod na jobi</a>
+            <a href="/cenik">Ceník</a>
+            <a href="/prechod-na-jobi">Přechod na jobi</a>
             <a href="/o-nas">O&nbsp;nás</a>
             <a href="/servis/">Přihlásit se</a>
           </nav>
@@ -141,13 +141,20 @@
 
 <section class="sec" id="tarify" aria-labelledby="tarify-h">
   <div class="wrap grid area-sec">
-    <div class="rail"><h2 id="tarify-h">Co je ve kterém tarifu</h2><a class="link arrow" href="/#cenik">Ceník a&nbsp;porovnání tarifů</a></div>
+    <div class="rail"><h2 id="tarify-h">Co je ve kterém tarifu</h2><a class="link arrow" href="/cenik">Ceník a&nbsp;porovnání tarifů</a></div>
     <div class="body">
       <table class="pin tiers">
         <caption class="sr-only">Dostupnost funkcí podle tarifu</caption>
         <tbody><tr><th class="s" scope="row">Zakázky, reklamace, kontrola po opravě, náhradní zařízení</th><td class="w">Příjem, stavy, hodinová práce, historie změn, záruka.</td><td class="t">všechny tarify</td></tr><tr><th class="s" scope="row">Dokumenty</th><td class="w">Šablony, editor, logo a&nbsp;razítko, tisk z&nbsp;prohlížeče.</td><td class="t">všechny tarify</td></tr><tr><th class="s" scope="row">Podpis převzetí do opravy</th><td class="w">V&nbsp;zákaznickém portálu, při příjmu zakázky.</td><td class="t">všechny tarify</td></tr><tr><th class="s" scope="row">Online rezervace</th><td class="w">Formulář na web, rezervace v&nbsp;kalendáři, zakázka z&nbsp;rezervace.</td><td class="t">všechny tarify</td></tr><tr><th class="s" scope="row">Rezervace s&nbsp;výběrem opravy a&nbsp;cenou</th><td class="w">Zákazník si v&nbsp;rezervaci vybere opravu z&nbsp;vašeho ceníku.</td><td class="t">Business, Enterprise; Starter s&nbsp;jobi Webem (199&nbsp;Kč/měs.)</td></tr></tbody>
       </table>
     </div>
+  </div>
+</section>
+
+<section class="sec" id="navody" aria-labelledby="navody-h">
+  <div class="wrap">
+    <div class="grid head"><h2 id="navody-h">Návody v&nbsp;nápovědě</h2></div>
+    <nav class="areas" aria-labelledby="navody-h"><a href="/napoveda/prijem-zakazky"><strong>Příjem a&nbsp;zpracování zakázky</strong><span>Nová zakázka, zařízení, řádek kroků, hodinová práce, kontrola po opravě, náhradní zařízení a&nbsp;povinná pole.</span></a><a href="/napoveda/typy-zarizeni"><strong>Obory, typy zařízení a&nbsp;vlastní pole</strong><span>Obor servisu přednastaví stavy a&nbsp;typy zařízení. U&nbsp;typu si nastavíte vlastní pole, třeba číslo rámu, chybový kód nebo motohodiny.</span></a><a href="/napoveda/tisk-dokumentu"><strong>Tisk dokumentů a&nbsp;JobiDocs</strong><span>Které dokumenty jobi umí, tisk z&nbsp;prohlížeče a&nbsp;tisk bez dialogu přes JobiDocs.</span></a><a href="/napoveda/zakaznici"><strong>Zákazníci – adresář, historie a&nbsp;import</strong><span>Jak vzniká karta zákazníka, úpravy s&nbsp;historií, všechny jeho zakázky, zákazníci v&nbsp;kontaktech telefonu, import z&nbsp;CSV a&nbsp;anonymizace.</span></a></nav>
   </div>
 </section>
 
@@ -195,12 +202,21 @@
         <a href="/funkce/sklad">Sklad</a>
         <a href="/funkce/pobocky">Tým a&nbsp;pobočky</a>
       </nav>
+      <nav class="col" aria-labelledby="pat-obory">
+        <h2 id="pat-obory">Pro obory</h2>
+        <a href="/servis-mobilu">Servis mobilů</a>
+        <a href="/servis-pocitacu">Servis počítačů</a>
+        <a href="/opravna-elektroniky">Opravna elektroniky</a>
+        <a href="/servis-kol">Servis kol</a>
+        <a href="/servis-hodinek">Servis hodinek</a>
+      </nav>
       <nav class="col col-wide" aria-labelledby="pat-dalsi">
         <h2 id="pat-dalsi">Další informace</h2>
         <a href="/upravy-na-miru">Úpravy na míru</a>
         <a href="/integrace">Integrace</a>
-        <a href="/#cenik">Ceník</a>
-        <a href="/#prechod">Přechod na jobi</a>
+        <a href="/cenik">Ceník</a>
+        <a href="/prechod-na-jobi">Přechod na jobi</a>
+        <a href="/jobi-vs-excel">Jobi, nebo Excel a&nbsp;papír</a>
         <a href="/bezpecnost">Bezpečnost dat</a>
         <a href="/novinky">Novinky</a>
       </nav>

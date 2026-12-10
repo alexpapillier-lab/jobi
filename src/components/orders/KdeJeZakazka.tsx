@@ -38,7 +38,8 @@ export function KdeJeZakazka({
   serviceId: string;
   branches: Array<{ id: string; name: string }>;
   nazevPobocky: (id: string) => string;
-  onOtevritZasilky: () => void;
+  /** Otevře stránku Zásilky; s id rovnou tu zásilku. */
+  onOtevritZasilky: (shipmentId?: string) => void;
   /** Načtená historie zásilek zakázky – rodič z ní skládá kroky v Postupu zakázky. */
   onHistorie?: (historie: Zasilka[]) => void;
   /** Leží mimo pobočku tolik dní bez změny (Nastavení → Přesuny mezi pobočkami); null = v pořádku. */
@@ -103,6 +104,7 @@ export function KdeJeZakazka({
   const vKonceptu = historie.find((z) => z.status === "draft");
   const datum = (iso: string | null) => (iso ? new Date(iso).toLocaleString("cs-CZ", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
   const muted: React.CSSProperties = { fontSize: 12, color: "var(--muted)" };
+  const odkaz: React.CSSProperties = { background: "none", border: "none", padding: 0, cursor: "pointer", color: "var(--accent)", fontWeight: 700, fontFamily: "inherit", fontSize: "inherit" };
 
   return (
     <div style={{ display: "grid", gap: 10 }}>
@@ -118,7 +120,16 @@ export function KdeJeZakazka({
         </span>
         {u.druh === "na_ceste" && (
           <span style={muted}>
-            zásilka {historie.find((z) => z.id === u.shipmentId) ? cisloZasilky(historie.find((z) => z.id === u.shipmentId)!) : ""} · převezme se na stránce Zásilky
+            {(() => {
+              const z = historie.find((x) => x.id === u.shipmentId);
+              return (
+                <>
+                  zásilka{" "}
+                  <button type="button" onClick={() => onOtevritZasilky(u.shipmentId)} style={odkaz}>{z ? cisloZasilky(z) : "otevřít"}</button>
+                  {" "}· převezme se na stránce Zásilky
+                </>
+              );
+            })()}
           </span>
         )}
         {u.druh !== "doma" && ticket.branchId && <span style={muted}>Přijato a vydá se: {domaci}</span>}
@@ -146,7 +157,7 @@ export function KdeJeZakazka({
               {koncept && <span style={muted}>přidá se do otevřeného konceptu {cisloZasilky(koncept)}</span>}
             </>
           )}
-          <Button size="sm" variant="ghost" onClick={onOtevritZasilky}>Otevřít Zásilky</Button>
+          <Button size="sm" variant="ghost" onClick={() => onOtevritZasilky(vKonceptu?.id)}>{vKonceptu ? `Otevřít ${cisloZasilky(vKonceptu)}` : "Otevřít Zásilky"}</Button>
         </div>
       )}
 
@@ -156,7 +167,7 @@ export function KdeJeZakazka({
           {historie.map((z) => (
             <div key={z.id} style={{ display: "grid", gap: 2 }}>
               <div style={{ display: "flex", gap: 8, alignItems: "baseline", fontSize: 13, flexWrap: "wrap" }}>
-                <span style={{ fontWeight: 700 }}>{cisloZasilky(z)}</span>
+                <button type="button" onClick={() => onOtevritZasilky(z.id)} style={odkaz} title="Otevřít zásilku">{cisloZasilky(z)}</button>
                 <span>{nazevPobocky(z.fromBranchId)} → {nazevPobocky(z.toBranchId)}</span>
                 <span style={muted}>
                   {z.status === "draft" ? "koncept" : z.status === "sent" ? `odesláno ${datum(z.sentAt)}` : z.status === "cancelled" ? `stornováno ${datum(z.cancelledAt)}` : `převzato ${datum(z.receivedAt)}`}

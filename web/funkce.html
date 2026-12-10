@@ -25,8 +25,8 @@
   <script type="application/ld+json">
   {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "jobi", "item": "https://appjobi.com/"}, {"@type": "ListItem", "position": 2, "name": "Funkce", "item": "https://appjobi.com/funkce"}]}
   </script>
-  <link rel="stylesheet" href="/kalibr-v3.css?v=202612072000">
-  <script src="/app.js?v=202612070900" defer></script>
+  <link rel="stylesheet" href="/kalibr-v3.css?v=202612101500">
+  <script src="/app.js?v=202612101500" defer></script>
 </head>
 <body>
 <a class="skip" href="#obsah">Přeskočit na obsah</a>
@@ -43,8 +43,8 @@
     <nav class="nav-links" aria-label="Hlavní navigace">
       <a href="/funkce" aria-current="page">Funkce</a>
       <a href="/upravy-na-miru">Úpravy na míru</a>
-      <a href="/#cenik">Ceník</a>
-      <a href="/#prechod">Přechod na jobi</a>
+      <a href="/cenik">Ceník</a>
+      <a href="/prechod-na-jobi">Přechod na jobi</a>
       <a href="/o-nas">O&nbsp;nás</a>
     </nav>
     <div class="nav-act">
@@ -56,8 +56,8 @@
           <nav aria-label="Hlavní navigace">
             <a href="/funkce" aria-current="page">Funkce</a>
             <a href="/upravy-na-miru">Úpravy na míru</a>
-            <a href="/#cenik">Ceník</a>
-            <a href="/#prechod">Přechod na jobi</a>
+            <a href="/cenik">Ceník</a>
+            <a href="/prechod-na-jobi">Přechod na jobi</a>
             <a href="/o-nas">O&nbsp;nás</a>
             <a href="/servis/">Přihlásit se</a>
           </nav>
@@ -78,7 +78,7 @@
   <div class="wrap">
     <h1 id="ph-h">Přehled funkcí jobi</h1>
     <p class="lead">Funkce jsou seřazené podle oblastí. Kde je uvedený tarif, je funkce dostupná jen v&nbsp;něm.</p>
-    <p class="small">Ve zkušebním období nejsou SMS ani souhrnné statistiky za několik servisů. Přechod z&nbsp;jiného systému řešíme individuálně, podrobnosti jsou v&nbsp;části <a class="link" href="/#prechod">Přechod na jobi</a>.</p>
+    <p class="small">Ve zkušebním období nejsou SMS ani souhrnné statistiky za několik servisů. Přechod z&nbsp;jiného systému řešíme individuálně, podrobnosti jsou v&nbsp;části <a class="link" href="/prechod-na-jobi">Přechod na jobi</a>.</p>
     <div class="actions">
       <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet zdarma</a>
       <a class="btn btn-outline" href="mailto:info@appjobi.com?subject=Dotaz%20k%20funkc%C3%ADm%20Jobi">Zeptat se na funkci</a>
@@ -137,11 +137,18 @@
       <ul><li>Oprávnění pro každého člena týmu zvlášť <span class="tier">od Business</span></li><li>Výběr poboček, ke kterým má člen přístup <span class="tier">od Business</span></li><li>Přepnutí člena týmu PINem <span class="tier">od Business</span></li><li>Zamknutí aplikace po nečinnosti</li><li>Neomezený počet uživatelů <span class="tier">od Business</span></li><li>Průvodci a&nbsp;ukázková data pro začátek</li></ul>
     </section>
     </div>
-    <p class="cat-foot">Chybí vám tu něco? Napište, co potřebujete, a&nbsp;probereme, jestli to do jobi doplnit: <a class="link" href="mailto:info@appjobi.com?subject=Chyb%C3%AD%20mi%20funkce">info@appjobi.com</a>. <a class="link" href="/#cenik">Ceník a&nbsp;porovnání tarifů</a></p>
+    <p class="cat-foot">Chybí vám tu něco? Napište, co potřebujete, a&nbsp;probereme, jestli to do jobi doplnit: <a class="link" href="mailto:info@appjobi.com?subject=Chyb%C3%AD%20mi%20funkce">info@appjobi.com</a>. <a class="link" href="/cenik">Ceník a&nbsp;porovnání tarifů</a></p>
   </div>
 </section>
 
 <!-- ============ ZÁVĚREČNÁ VÝZVA ============ -->
+<section class="sec" id="obory" aria-labelledby="obory-h">
+  <div class="wrap">
+    <div class="grid head"><h2 id="obory-h">Funkce podle oboru</h2><p class="lead">Obor při založení servisu přednastaví typy zařízení, jejich pole, stavy zakázek a&nbsp;kontroly po opravě. Jak to vypadá v&nbsp;praxi:</p></div>
+    <nav class="areas" aria-labelledby="obory-h"><a href="/servis-mobilu"><strong>Servis mobilů</strong><span>Telefony a&nbsp;tablety: IMEI, kód, stav displeje.</span></a><a href="/servis-pocitacu"><strong>Servis počítačů</strong><span>Notebooky a&nbsp;PC: sériové číslo, záloha dat, kontrola po opravě.</span></a><a href="/opravna-elektroniky"><strong>Opravna elektroniky a&nbsp;spotřebičů</strong><span>Konzole, kávovary, vysavače, velké spotřebiče.</span></a><a href="/servis-kol"><strong>Servis kol a&nbsp;elektrokol</strong><span>Číslo rámu, baterie ve Wh, najeté kilometry.</span></a><a href="/servis-hodinek"><strong>Servis hodinek a&nbsp;šperků</strong><span>Strojek, kalibr, vodotěsnost, deklarovaná hodnota.</span></a><a href="/napoveda/typy-zarizeni"><strong>Nápověda: obory a&nbsp;typy zařízení</strong><span>Vlastní pole, přidání dalšího oboru.</span></a></nav>
+  </div>
+</section>
+
 <section class="sec final" aria-labelledby="final-h">
   <div class="wrap grid">
     <h2 id="final-h">Vyzkoušejte jobi na vlastních zakázkách</h2>
@@ -178,12 +185,21 @@
         <a href="/funkce/sklad">Sklad</a>
         <a href="/funkce/pobocky">Tým a&nbsp;pobočky</a>
       </nav>
+      <nav class="col" aria-labelledby="pat-obory">
+        <h2 id="pat-obory">Pro obory</h2>
+        <a href="/servis-mobilu">Servis mobilů</a>
+        <a href="/servis-pocitacu">Servis počítačů</a>
+        <a href="/opravna-elektroniky">Opravna elektroniky</a>
+        <a href="/servis-kol">Servis kol</a>
+        <a href="/servis-hodinek">Servis hodinek</a>
+      </nav>
       <nav class="col col-wide" aria-labelledby="pat-dalsi">
         <h2 id="pat-dalsi">Další informace</h2>
         <a href="/upravy-na-miru">Úpravy na míru</a>
         <a href="/integrace">Integrace</a>
-        <a href="/#cenik">Ceník</a>
-        <a href="/#prechod">Přechod na jobi</a>
+        <a href="/cenik">Ceník</a>
+        <a href="/prechod-na-jobi">Přechod na jobi</a>
+        <a href="/jobi-vs-excel">Jobi, nebo Excel a&nbsp;papír</a>
         <a href="/bezpecnost">Bezpečnost dat</a>
         <a href="/novinky">Novinky</a>
       </nav>

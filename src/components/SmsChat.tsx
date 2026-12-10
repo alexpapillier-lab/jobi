@@ -9,6 +9,14 @@ import { popisStavuSms, poradiStavu, smiPrepsatStav } from "../../supabase/funct
 import { SmsRychleOdpovedi } from "./SmsRychleOdpovedi";
 import { vlozitText } from "../lib/rychleOdpovedi";
 import { klicDne, nazevDne } from "../lib/smsPrehled";
+import { moznostOdeslani, textZbyva, upozorneniSouhlasu, UDALOST_SMS_SOUHLAS, type StavSouhlasu, type ZbyvaSms } from "../lib/smsPredOdeslanim";
+
+/** Kolik zpráv se načte najednou; starší po kliknutí na „Načíst starší zprávy“. */
+const STRANKA_ZPRAV = 200;
+const SLOUPCE_ZPRAV = "id, direction, body, sent_at, read_at, status, chyba_kod";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- RPC nejsou v generovaných typech
+const rpcSms = (fn: string, args: Record<string, unknown>) => (getTypedSupabaseClient() as any)?.rpc(fn, args) as Promise<{ data: unknown; error: unknown }> | undefined;
 
 /** E.164 for Twilio. Czech: +420 + 9 digits (no leading 0). */
 function normalizeE164(phone: string): string {
@@ -115,6 +123,11 @@ export function SmsChat({
   const [loading, setLoading] = useState(true);
   /** První zpráva, která byla při otevření chatu nepřečtená – nad ní čára „Nové zprávy“. */
   const [prvniNovaId, setPrvniNovaId] = useState<string | null>(null);
+  /** Jsou v databázi starší zprávy, než je načteno? */
+  const [jsouStarsi, setJsouStarsi] = useState(false);
+  const [nacitamStarsi, setNacitamStarsi] = useState(false);
+  const [souhlasy, setSouhlasy] = useState<StavSouhlasu | null>(null);
+  const [zbyva, setZbyva] = useState<ZbyvaSms | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -196,13 +209,16 @@ export function SmsChat({
       setConversationId(convId);
 
       if (convId) {
+        // Posledních STRANKA_ZPRAV zpráv – dřív se načetla celá historie.
         const { data: rows } = await client
           .from("sms_messages")
-          .select("id, direction, body, sent_at, read_at, status, chyba_kod")
+          .select(SLOUPCE_ZPRAV)
           .eq("conversation_id", convId)
-          .order("sent_at", { ascending: true });
+          .order("sent_at", { ascending: false })
+          .limit(STRANKA_ZPRAV);
         if (!cancelled) {
-          const nactene = (rows ?? []).map((r) => ({ ...r, direction: r.direction as "inbound" | "outbound", pending: false }));
+          setJsouStarsi((rows ?? []).length === STRANKA_ZPRAV);
+          const nactene = (rows ?? []).reverse().map((r) => ({ ...r, direction: r.direction as "inbound" | "outbound", pending: false }));
           setMessages(nactene);
           // Čára „Nové zprávy“ jen když nepřečtené nezačínají hned první zprávou.
           const prvniNova = nactene.findIndex((m) => m.direction === "inbound" && !m.read_at);
@@ -215,6 +231,7 @@ export function SmsChat({
         if (!cancelled) {
           setMessages([]);
           setPrvniNovaId(null);
+          setJsouStarsi(false);
         }
       }
       if (!cancelled) setLoading(false);
@@ -315,6 +332,8 @@ export function SmsChat({
    * ukážou od čáry „Nové zprávy“, ne až od poslední zprávy.
    */
   const poNacteniRef = useRef(true);
+  /** Výška vlákna před přidáním starších zpráv – posun zůstane, kde byl. */
+  const zachovatPosunRef = useRef<number | null>(null);
   useEffect(() => {
     if (loading) {
       poNacteniRef.current = true;
@@ -322,6 +341,11 @@ export function SmsChat({
     }
     const box = scrollContainerRef.current;
     if (!box) return;
+    if (zachovatPosunRef.current != null) {
+      box.scrollTop = box.scrollHeight - zachovatPosunRef.current;
+      zachovatPosunRef.current = null;
+      return;
+    }
     box.scrollTop = box.scrollHeight;
     if (poNacteniRef.current) {
       poNacteniRef.current = false;
@@ -329,6 +353,49 @@ export function SmsChat({
       if (cara && cara.offsetTop - 8 < box.scrollTop) box.scrollTop = Math.max(0, cara.offsetTop - 8);
     }
   }, [messages.length, loading]);
+
+  const nactiStarsi = useCallback(async () => {
+    const client = getTypedSupabaseClient();
+    const nejstarsi = messagesRef.current.find((m) => !m.pending);
+    if (!client || !conversationId || !nejstarsi) return;
+    setNacitamStarsi(true);
+    const box = scrollContainerRef.current;
+    const vyskaPred = box?.scrollHeight ?? 0;
+    const { data } = await client
+      .from("sms_messages")
+      .select(SLOUPCE_ZPRAV)
+      .eq("conversation_id", conversationId)
+      .lt("sent_at", nejstarsi.sent_at)
+      .order("sent_at", { ascending: false })
+      .limit(STRANKA_ZPRAV);
+    setNacitamStarsi(false);
+    const starsi = (data ?? []).reverse().map((r) => ({ ...r, direction: r.direction as "inbound" | "outbound", pending: false }));
+    setJsouStarsi(starsi.length === STRANKA_ZPRAV);
+    if (!starsi.length) return;
+    poNacteniRef.current = false;
+    zachovatPosunRef.current = vyskaPred;
+    setMessages((prev) => [...starsi.filter((m) => !prev.some((p) => p.id === m.id)), ...prev]);
+  }, [conversationId]);
+
+  // Souhlas zákazníka a zbytek balíčku – upozornění u pole ještě před psaním.
+  const nactiSouhlasy = useCallback(async () => {
+    if (!active || !serviceId || !/^\+[0-9]{8,15}$/.test(phoneNorm)) { setSouhlasy(null); return; }
+    const r = await rpcSms("sms_souhlasy_stav", { p_service: serviceId, p_telefon: phoneNorm });
+    setSouhlasy(r && !r.error ? (r.data as StavSouhlasu) : null);
+  }, [active, serviceId, phoneNorm]);
+  const nactiZbyva = useCallback(async () => {
+    if (!active || !serviceId) return;
+    const r = await rpcSms("sms_zbyva", { p_service_id: serviceId });
+    // Bez migrace nebo při chybě se údaj jen neukáže.
+    setZbyva(r && !r.error ? (r.data as ZbyvaSms) : null);
+  }, [active, serviceId]);
+  useEffect(() => { void nactiSouhlasy(); }, [nactiSouhlasy]);
+  useEffect(() => { void nactiZbyva(); }, [nactiZbyva]);
+  useEffect(() => {
+    const h = () => { void nactiSouhlasy(); };
+    window.addEventListener(UDALOST_SMS_SOUHLAS, h);
+    return () => window.removeEventListener(UDALOST_SMS_SOUHLAS, h);
+  }, [nactiSouhlasy]);
 
   // Pole roste s textem (do 120 px): vložená rychlá odpověď je vidět celá.
   useEffect(() => {
@@ -339,6 +406,7 @@ export function SmsChat({
   }, [input]);
 
   const prvniZprava = !messages.some((m) => m.direction === "outbound" && !m.pending);
+  const souhlasHlaska = upozorneniSouhlasu(moznostOdeslani(souhlasy, messages));
   const posledniOdchoziId = [...messages].reverse().find((m) => m.direction === "outbound" && !m.pending)?.id ?? null;
   const rozbor = rozborSms(input, nazevServisu ?? "", prvniZprava);
 
@@ -408,6 +476,7 @@ export function SmsChat({
         if (!conversationIdProp) onConversationCreatedRef.current?.(newConvId);
       }
 
+      void nactiZbyva();
       setMessages((prev) => {
         // Realtime mohl zprávu (i s doručenkou) přidat dřív než odpověď serveru.
         if (messageId && prev.some((m) => m.id === messageId)) return prev.filter((m) => m.id !== tempId);
@@ -424,7 +493,7 @@ export function SmsChat({
     } finally {
       setSending(false);
     }
-  }, [active, conversationId, input, phoneNorm, sending, serviceId, ticketId ?? null, scrollToBottom, rozbor.prilisDlouha, rozbor.text]);
+  }, [active, conversationId, input, phoneNorm, sending, serviceId, ticketId ?? null, scrollToBottom, rozbor.prilisDlouha, rozbor.text, nactiZbyva]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -481,6 +550,17 @@ export function SmsChat({
           gap: 4,
         }}
       >
+        {jsouStarsi && (
+          <button
+            type="button"
+            data-testid="sms-starsi"
+            onClick={() => void nactiStarsi()}
+            disabled={nacitamStarsi}
+            style={{ alignSelf: "center", margin: "0 0 8px", padding: "4px 12px", borderRadius: 999, border: "1px solid var(--border)", background: "var(--panel)", color: "var(--accent)", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
+          >
+            {nacitamStarsi ? "Načítám…" : "Načíst starší zprávy"}
+          </button>
+        )}
         {messages.map((msg, idx) => {
           const prev = messages[idx - 1];
           const stav = msg.direction === "outbound" && !msg.pending ? popisStavuSms(msg.status, msg.chyba_kod) : null;
@@ -570,6 +650,22 @@ export function SmsChat({
 
       <div style={{ padding: "8px 12px 12px", borderTop: "1px solid var(--border)", background: "var(--panel)" }}>
         {upozorneniNadPsanim}
+        {souhlasHlaska && (
+          <div
+            data-testid="sms-souhlas-upozorneni"
+            role="status"
+            style={{
+              marginBottom: 8,
+              padding: "6px 10px",
+              borderRadius: 10,
+              fontSize: 12,
+              background: souhlasHlaska.zavazne ? "var(--warning-soft)" : "var(--info-soft)",
+              color: souhlasHlaska.zavazne ? "var(--warning-text)" : "var(--info-text)",
+            }}
+          >
+            {souhlasHlaska.text}
+          </div>
+        )}
         <div style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
           <SmsRychleOdpovedi
             serviceId={serviceId}
@@ -665,6 +761,10 @@ export function SmsChat({
               )}
             {!rozbor.prilisDlouha && rozbor.doplnenaIdentifikace && ` · na konec se doplní podpis „- ${rozbor.podpis}“`}
             {!rozbor.prilisDlouha && rozbor.doplnenoOdhlaseni && " · první zpráva: na konec se doplní odhlášení STOP"}
+            {!rozbor.prilisDlouha && (() => {
+              const z = textZbyva(zbyva, rozbor.segmentu);
+              return z ? <span data-testid="sms-zbyva" style={{ color: z.malo ? "var(--warning-text)" : undefined, fontWeight: z.malo ? 700 : undefined }}>{` · ${z.text}`}</span> : null;
+            })()}
           </div>
         )}
         {input.trim() && !rozbor.prilisDlouha && (rozbor.doplnenaIdentifikace || rozbor.doplnenoOdhlaseni) && (
