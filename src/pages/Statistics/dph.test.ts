@@ -3,7 +3,7 @@
  * (tržby s DPH − náklady). Teď je zisk vždy ze základu.
  */
 import { describe, it, expect } from "vitest";
-import { BEZ_PREPOCTU, prepocetDph, upravKpi, upravMesic, upravRadek, upravTechnika, upravZakazku } from "./dph";
+import { BEZ_PREPOCTU, prepocetDph, upravClena, upravDil, upravKpi, upravMesic, upravRadek, upravTechnika, upravZakazku } from "./dph";
 import { PRAZDNE_KPI } from "./kpi";
 
 const platceSDph = { platce: true, cenySDph: true, sazba: 21 };
@@ -79,5 +79,37 @@ describe("neplátce", () => {
 
   it("neznámé nastavení (ještě se načítá) nic nepřepočítá", () => {
     expect(prepocetDph(null, "bez")).toBe(BEZ_PREPOCTU);
+  });
+});
+
+describe("členové a díly (P2)", () => {
+  const clen = {
+    klic: "u1", userId: "u1", name: "Technik", prijato: 2, dokonceno: 1, opraveno: 1, odpracovanoHodin: 3, hodiny: 0,
+    trzbaHodin: 0, trzba: 1210, naklad: 400, zisk: 810, dobaPrumer: 2, dobaMedian: 2, reklamace: 0,
+    predchozi: { prijato: 1, dokonceno: 1, opraveno: 1, trzba: 605, naklad: 100, zisk: 505, dobaMedian: 1, reklamace: 0 },
+  };
+
+  it("plátce s cenami s DPH: zisk člena ze základu (1000 − 400), ne 1210 − 400", () => {
+    const c = upravClena(clen, prepocetDph(platceSDph, "bez"));
+    expect(c.trzba).toBeCloseTo(1000, 6);
+    expect(c.zisk).toBeCloseTo(600, 6);
+    expect(c.predchozi?.trzba).toBeCloseTo(500, 6);
+    expect(c.predchozi?.zisk).toBeCloseTo(400, 6);
+    const s = upravClena(clen, prepocetDph(platceSDph, "s"));
+    expect(s.trzba).toBeCloseTo(1210, 6);
+    expect(s.zisk).toBeCloseTo(600, 6);
+  });
+
+  it("neplátce: člen beze změny", () => {
+    expect(upravClena(clen, prepocetDph(neplatce, "s"))).toBe(clen);
+  });
+
+  it("díl: ceník jako tržby, marže ze základu", () => {
+    const d = upravDil({ prodej: 1210, nakladProMarzi: 400 }, prepocetDph(platceSDph, "bez"));
+    expect(d.prodej).toBeCloseTo(1000, 6);
+    expect(d.marze).toBeCloseTo(600, 6);
+    const s = upravDil({ prodej: 1210, nakladProMarzi: 400 }, prepocetDph(platceSDph, "s"));
+    expect(s.prodej).toBeCloseTo(1210, 6);
+    expect(s.marze).toBeCloseTo(600, 6);
   });
 });

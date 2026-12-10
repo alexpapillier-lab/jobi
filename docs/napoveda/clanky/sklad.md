@@ -2,10 +2,10 @@
 id: sklad
 kategorie: sklad
 nazev: Sklad, díly a marže
-shrnuti: Díly a nákupní ceny, příjem zboží skenem, historie pohybů, rezervace a odpis dílů, minimum a doobjednání, marže a Statistiky (tržby, zisk, DPH, technici).
+shrnuti: Díly a nákupní ceny, příjem skenem, historie pohybů, rezervace, minimum a doobjednání, marže a Statistiky (tržby, zisk, DPH, díly, doba opravy, členové).
 obrazovky: [inventory, statistics]
 pruvodci: [sklad, sklad-objednavky, statistiky]
-klicova_slova: [díl, náhradní díl, zásoby, minimum, objednávka, marže, EAN, čárový kód, čtečka, příjem zboží, výdej, přesun, historie pohybů, export, statistiky, tržby, zisk, dph]
+klicova_slova: [díl, náhradní díl, zásoby, minimum, objednávka, marže, EAN, čárový kód, čtečka, příjem zboží, výdej, přesun, historie pohybů, export, statistiky, tržby, zisk, dph, medián, doba opravy, členové, technik]
 overeno: 2026-12-10
 ---
 
@@ -36,7 +36,9 @@ U produktu se dá nastavit **minimum**. Když počet klesne pod něj, jobi to oz
 Peníze se počítají ze zakázek vydaných v období, počty podle přijetí. Když je servis **plátce DPH**, jsou tržby ve výchozím stavu bez DPH a přepínač v liště je ukáže s DPH; zisk a marže jsou vždy bez DPH, protože daň není peníz servisu. Neplátce přepínač nevidí a částky jsou tak, jak jsou na zakázkách.
 
 
-Ve Statistikách je i karta **Technici**: kdo zakázky přijímá a dokončuje a kolik hodinové práce si kdo zapsal, za vybrané období a pobočku. Bere se z historie zakázek, takže platí, když má každý technik vlastní přihlášení a přezdívku v profilu.
+Karta **Díly** ukazuje, které díly ze skladu se na vydaných zakázkách použily nejvíc, kolik stál jejich nákup a jaká je na nich marže (ceníková cena dílu ve skladu minus nákupní cena, u plátce bez DPH). Karta **Doba opravy** ukazuje medián – polovina zakázek byla hotová dřív – vedle průměru, celkem i podle opravy nebo zařízení; jedna zapomenutá zakázka medián nerozhodí. Karta **Kdy lidé chodí** ukazuje, ve které dny a hodiny lidé zařízení nosí a vyzvedávají.
+
+Na záložce **Členové** je pro každého člena týmu vidět, kolik zakázek přijal, opravil (zakázky, které má přidělené a byly v období vydané) a dokončil, tržba a zisk z jeho oprav, medián doby opravy a reklamace jeho zakázek, vše se změnou proti minulému období. Přijal, Dokončil a čas na opravách jsou stejná čísla jako v **Nastavení → Tým**; součet tržeb všech členů je stejný jako Tržby na Přehledu. Zakázky bez přiděleného technika, z portálu a automatizací jsou v řádku „Bez technika“. Čísla členů platí, když má každý technik vlastní přihlášení a zakázky přidělené na sebe.
 
 
 Nákupní ceny se propisují do **marže** ve Statistikách – uvidíte, kolik na které opravě a kterém technikovi skutečně zůstane.

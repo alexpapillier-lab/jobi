@@ -20,7 +20,7 @@ import type { Kpis, Rozpracovano } from "./kpi";
 import type { MarginRow } from "./margin";
 import { marginPercent } from "./margin";
 import type { MonthStat } from "./typy";
-import type { ServerTechnik } from "../../lib/statistikyServer";
+import type { ServerClen, ServerTechnik } from "../../lib/statistikyServer";
 
 export type DphServisu = {
   platce: boolean;
@@ -128,4 +128,26 @@ export function ulozRezimDph(r: RezimDph): void {
   } catch {
     /* soukromé okno – volba platí jen do zavření */
   }
+}
+
+/**
+ * Člen týmu: tržba z cen zakázek → zobrazení, zisk vždy ze základu.
+ * Minulé období stejně, ať trend porovnává stejná čísla.
+ */
+export function upravClena(c: ServerClen, p: Prepocet): ServerClen {
+  if (p === BEZ_PREPOCTU) return c;
+  return {
+    ...c,
+    trzba: c.trzba * p.trzby,
+    zisk: zisk(c.trzba, c.naklad, p),
+    trzbaHodin: c.trzbaHodin * p.trzby,
+    predchozi: c.predchozi
+      ? { ...c.predchozi, trzba: c.predchozi.trzba * p.trzby, zisk: zisk(c.predchozi.trzba, c.predchozi.naklad, p) }
+      : null,
+  };
+}
+
+/** Díl: ceníková cena jako tržby (podle zobrazení), marže dílu ze základu. */
+export function upravDil<T extends { prodej: number; nakladProMarzi: number }>(d: T, p: Prepocet): T & { marze: number } {
+  return { ...d, prodej: d.prodej * p.trzby, marze: d.prodej * p.zaklad - d.nakladProMarzi };
 }

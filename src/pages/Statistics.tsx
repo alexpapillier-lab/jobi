@@ -4,7 +4,16 @@ import { XIcon } from "../components/icons";
 import { supabase } from "../lib/supabaseClient";
 import { fetchAllPages } from "../lib/fetchAllPages";
 import { loadLastReceivedPrices } from "../lib/purchaseOrders";
-import { nactiStatistiky, type StatistikyPrehled, nactiTechnici, type ServerTechnik } from "../lib/statistikyServer";
+import {
+  nactiCleny,
+  nactiPodrobnosti,
+  nactiStatistiky,
+  nactiTechnici,
+  type ServerClen,
+  type ServerTechnik,
+  type StatistikyPodrobnosti,
+  type StatistikyPrehled,
+} from "../lib/statistikyServer";
 import { mapSupabaseTicketToTicketEx, type TicketEx } from "./Orders";
 import { useStatuses } from "../state/StatusesStore";
 import { useBranches, filterByBranch } from "../context/BranchContext";
@@ -36,7 +45,7 @@ import {
   type Kpis,
   type ZakazkyObdobi,
 } from "./Statistics/kpi";
-import { celeCislo, cislo, dny, formatCurrencyRounded, monthLabelLong, zakazky } from "./Statistics/format";
+import { celeCislo, cislo, dny, formatCurrencyRounded, formatDoba, monthLabelLong, zakazky } from "./Statistics/format";
 import { exportDoMarkdownu, nazevSouboruExportu, sestavExportProAi } from "./Statistics/exportProAi";
 import {
   POSUNUTELNA,
@@ -44,7 +53,6 @@ import {
   popisPorovnani,
   rozsahObdobi,
   rozsahPorovnani,
-  vObdobi,
   type DateRange,
   type PeriodType,
   type RezimPorovnani,
@@ -57,6 +65,7 @@ import {
   upravMesic,
   upravRadek,
   upravRozpracovano,
+  upravClena,
   upravTechnika,
   upravZakazku,
   vetaODph,
@@ -74,11 +83,12 @@ import {
   Pobocky,
   Rozpracovane,
   STARE_DNY,
-  Technici,
   type DruhExportu,
   type RozpracovanyStav,
 } from "./Statistics/Karty";
 import { TabulkaZakazek } from "./Statistics/TabulkaZakazek";
+import { DilyKarta, DobaKarta } from "./Statistics/Podrobnosti";
+import { Clenove } from "./Statistics/Clenove";
 import "./Statistics/statistiky.css";
 
 /*
@@ -97,7 +107,7 @@ type DrillDown =
   | { type: "repair"; value: string }
   | { type: "device"; value: string };
 
-type Zalozka = "prehled" | "zakazky";
+type Zalozka = "prehled" | "clenove" | "zakazky";
 
 const PERIOD_OPTIONS: Array<{ value: PeriodType; label: string }> = [
   { value: "today", label: "Dnes" },
@@ -111,12 +121,6 @@ const PERIOD_OPTIONS: Array<{ value: PeriodType; label: string }> = [
 
 /** Kolik měsíců se stahuje pro graf a křivky v dlaždicích (12 + loňských 12). */
 const MESICU_RADY = 24;
-
-function formatDuration(days: number): string {
-  if (days <= 0) return "—";
-  if (days < 1) return `${Math.round(days * 24)} h`;
-  return dny(Number(days.toFixed(1)));
-}
 
 function procenta(n: number): string {
   return `${cislo(n, Math.abs(n) < 10 ? 1 : 0)} %`;
@@ -201,16 +205,6 @@ function csvCell(value: string): string {
 function navigovat(page: "devices" | "inventory" | "orders", openTicketId?: string) {
   window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page, ...(openTicketId ? { openTicketId } : {}) } }));
 }
-
-type CasZakazky = {
-  id: string;
-  status: string;
-  created_at: string;
-  completed_at: string | null;
-  branch_id: string | null;
-  handoff_method: string | null;
-  handback_method: string | null;
-};
 
 type OtevrenaZakazka = {
   id: string;
@@ -508,52 +502,79 @@ export default function Statistics({ activeServiceId, onOpenTicket }: Statistics
       .map((s) => ({ ...s, zakazky: [...s.zakazky].sort((a, b) => b.dni - a.dni).slice(0, 5) }));
   }, [otevrene, activeBranchId, isFinal, nazevStavu, getByKey, statuses]);
 
-  // ---------- Časy zakázek pro „Kdy lidé chodí“ (jen v období) ----------
-  const [casyZakazek, setCasyZakazek] = useState<CasZakazky[]>([]);
-  const [casyNacitam, setCasyNacitam] = useState(false);
-  const [casyChyba, setCasyChyba] = useState<string | null>(null);
+  // ---------- Díly, doba opravy, „Kdy lidé chodí“ (agregace na serveru) ----------
+  const [podrobnosti, setPodrobnosti] = useState<StatistikyPodrobnosti | null>(null);
+  const [podrobnostiNacitam, setPodrobnostiNacitam] = useState(false);
+  const [podrobnostiChyba, setPodrobnostiChyba] = useState<string | null>(null);
   useEffect(() => {
     const client = supabase;
     if (!client || idsServisu.length === 0 || zalozka !== "prehled") return;
     let cancelled = false;
-    setCasyNacitam(true);
-    setCasyChyba(null);
-    (async () => {
-      const { data, error } = await fetchAllPages<CasZakazky>((from, to) => {
-        let q = client
-          .from("tickets")
-          .select("id, status, created_at, completed_at, branch_id, handoff_method, handback_method")
-          .in("service_id", idsServisu)
-          .is("deleted_at", null)
-          .eq("ukazka", false);
-        if (obdobi) {
-          const a = obdobi.start.toISOString();
-          const b = obdobi.end.toISOString();
-          q = q.or(`and(created_at.gte.${a},created_at.lte.${b}),and(completed_at.gte.${a},completed_at.lte.${b})`);
+    setPodrobnostiNacitam(true);
+    setPodrobnostiChyba(null);
+    nactiPodrobnosti(client, {
+      serviceIds: idsServisu,
+      od: obdobi?.start ?? null,
+      do: obdobi?.end ?? null,
+      branchId: activeBranchId,
+      drill: drillDown,
+      prevOd: null,
+      prevDo: null,
+    })
+      .then((d) => {
+        if (!cancelled) setPodrobnosti(d);
+      })
+      .catch((err) => {
+        console.warn("[Statistics] statistiky_podrobnosti selhalo", err);
+        if (!cancelled) {
+          setPodrobnosti(null);
+          setPodrobnostiChyba((err as { message?: string }).message ?? String(err));
         }
-        return q.order("created_at", { ascending: false }).order("id", { ascending: false }).range(from, to);
+      })
+      .finally(() => {
+        if (!cancelled) setPodrobnostiNacitam(false);
       });
-      if (cancelled) return;
-      if (error) setCasyChyba((error as { message?: string }).message ?? String(error));
-      else setCasyZakazek(data);
-      setCasyNacitam(false);
-    })();
     return () => {
       cancelled = true;
     };
-  }, [idsServisu, obdobi, zalozka, reloadToken]);
+  }, [idsServisu, obdobi, activeBranchId, drillDown, zalozka, reloadToken]);
 
-  const casyVObdobi = useMemo(() => {
-    const prijate: Array<{ createdAt: string; completedAt: string | null; status: string; prevzeti: string | null; predani: string | null }> = [];
-    const vydane: typeof prijate = [];
-    for (const t of casyZakazek) {
-      if (activeBranchId && t.branch_id && t.branch_id !== activeBranchId) continue;
-      const z = { createdAt: t.created_at, completedAt: t.completed_at, status: t.status, prevzeti: t.handoff_method, predani: t.handback_method };
-      if (!obdobi || vObdobi(t.created_at, obdobi)) prijate.push(z);
-      if (t.completed_at && isFinal(t.status ?? "") && (!obdobi || vObdobi(t.completed_at, obdobi))) vydane.push(z);
-    }
-    return { prijate, vydane };
-  }, [casyZakazek, activeBranchId, obdobi, isFinal]);
+  // ---------- Členové (Přijal/Dokončil/Na opravách = Tým) ----------
+  /** null = ještě nenačteno (jinak by na okamžik svítila prázdná tabulka). */
+  const [clenove, setClenove] = useState<ServerClen[] | null>(null);
+  const [clenoveNacitam, setClenoveNacitam] = useState(false);
+  const [clenoveChyba, setClenoveChyba] = useState<string | null>(null);
+  useEffect(() => {
+    const client = supabase;
+    if (!client || idsServisu.length === 0 || zalozka !== "clenove") return;
+    let cancelled = false;
+    setClenoveNacitam(true);
+    setClenoveChyba(null);
+    nactiCleny(client, {
+      serviceIds: idsServisu,
+      od: obdobi?.start ?? null,
+      do: obdobi?.end ?? null,
+      branchId: activeBranchId,
+      prevOd: srovnani?.start ?? null,
+      prevDo: srovnani?.end ?? null,
+    })
+      .then((rows) => {
+        if (!cancelled) setClenove(rows);
+      })
+      .catch((err) => {
+        console.warn("[Statistics] statistiky_clenove selhalo", err);
+        if (!cancelled) {
+          setClenove(null);
+          setClenoveChyba((err as { message?: string }).message ?? String(err));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setClenoveNacitam(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [idsServisu, obdobi, srovnani, activeBranchId, zalozka, reloadToken]);
 
   // ---------- Jednotlivé zakázky (tabulka, exporty, záloha) ----------
   const [allTickets, setAllTickets] = useState<TicketEx[]>([]);
@@ -806,6 +827,7 @@ export default function Statistics({ activeServiceId, onOpenTicket }: Statistics
   const pobockyPred = useMemo(() => uprav(pobockyPredSurove), [uprav, pobockyPredSurove]);
   const mesice = useMemo(() => mesiceSurove.map((m) => upravMesic(m, prepocet)), [mesiceSurove, prepocet]);
   const techniciUpr = useMemo(() => technici.map((t) => upravTechnika(t, prepocet)), [technici, prepocet]);
+  const clenoveUpr = useMemo(() => (clenove ? clenove.map((c) => upravClena(c, prepocet)) : null), [clenove, prepocet]);
 
   const postrehy = useMemo(
     () =>
@@ -1244,7 +1266,7 @@ export default function Statistics({ activeServiceId, onOpenTicket }: Statistics
         />
         <MalaDlazdice
           nazev="Průměrná doba"
-          hodnota={formatDuration(kpis.averageTicketDurationDays)}
+          hodnota={formatDoba(kpis.averageTicketDurationDays)}
           zmena={
             prevKpis && kpis.averageTicketDurationDays > 0 && prevKpis.averageTicketDurationDays > 0
               ? zmena((k) => k.averageTicketDurationDays, (n) => dny(Number(n.toFixed(1))), { absolute: true, invert: true })
@@ -1345,18 +1367,28 @@ export default function Statistics({ activeServiceId, onOpenTicket }: Statistics
         uzky={uzky}
       />
 
-      {techniciUpr.length > 0 && <Technici radky={techniciUpr} uzky={uzky} stitek={prepocet.stitek} />}
+      {podrobnosti ? (
+        <div className="st-mrizka2 st-mrizka2--pul">
+          <DilyKarta data={podrobnosti} prepocet={prepocet} uzky={uzky} onPrejdi={(p) => navigovat(p as "inventory")} />
+          <DobaKarta data={podrobnosti} uzky={uzky} />
+        </div>
+      ) : podrobnostiChyba ? (
+        <Card className="st-karta">
+          <div className="st-tlumene">Díly a dobu opravy se nepodařilo načíst: {podrobnostiChyba}</div>
+        </Card>
+      ) : null}
+
       {/* Celá šířka: 24 hodin vedle sebe se do půlky nevejde. */}
       <Card className="st-karta" data-tour="statistics-hodiny">
         <div className="st-karta__hlava">
           <h2>Kdy lidé chodí</h2>
         </div>
-        {casyChyba ? (
-          <div className="st-tlumene">Rozložení po hodinách se nepodařilo načíst: {casyChyba}</div>
-        ) : casyNacitam ? (
+        {podrobnostiChyba ? (
+          <div className="st-tlumene">Rozložení po hodinách se nepodařilo načíst: {podrobnostiChyba}</div>
+        ) : podrobnostiNacitam && !podrobnosti ? (
           <div className="st-tlumene">Načítám časy zakázek…</div>
         ) : (
-          <HodinyChart prijate={casyVObdobi.prijate} vydane={casyVObdobi.vydane} jeStorno={jeStornoStatus} uzky={uzky} />
+          <HodinyChart bunky={podrobnosti?.hodiny ?? []} uzky={uzky} />
         )}
       </Card>
     </>
@@ -1377,11 +1409,23 @@ export default function Statistics({ activeServiceId, onOpenTicket }: Statistics
             type="button"
             role="tab"
             className="st-zalozka"
+            data-tour="statistics-view-clenove"
+            aria-selected={zalozka === "clenove"}
+            onClick={() => setZalozka("clenove")}
+          >
+            Členové
+          </button>
+          <button
+            type="button"
+            role="tab"
+            className="st-zalozka"
             data-tour="statistics-view-tabulka"
             aria-selected={zalozka === "zakazky"}
+            aria-label="Zakázky v období"
             onClick={() => setZalozka("zakazky")}
           >
-            Zakázky v období
+            <span className="st-jen-pc">Zakázky v období</span>
+            <span className="st-jen-mobil">Zakázky</span>
           </button>
         </div>
       </div>
@@ -1391,6 +1435,18 @@ export default function Statistics({ activeServiceId, onOpenTicket }: Statistics
       {nacitani && kostra}
       {!nacitani && chybaKarta}
       {!nacitani && !chybaNacteni && zalozka === "prehled" && prehled}
+      {!nacitani && !chybaNacteni && zalozka === "clenove" && (
+        <Clenove
+          radky={clenoveUpr}
+          nacitam={clenoveNacitam}
+          chyba={clenoveChyba}
+          uzky={uzky}
+          stitek={prepocet.stitek}
+          ziskStitek={stitekZisku}
+          porovnani={porovnaniPopis}
+          zakladKZobrazeni={prepocet.trzby > 0 ? prepocet.zaklad / prepocet.trzby : 1}
+        />
+      )}
       {!nacitani && !chybaNacteni && zalozka === "zakazky" && (
         <TabulkaZakazek
           zakazkyObdobi={zakazkyObdobi}

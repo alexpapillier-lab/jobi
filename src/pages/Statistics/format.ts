@@ -68,3 +68,10 @@ export function zakazky(n: number): string {
   if (n >= 2 && n <= 4) return `${n} zakázky`;
   return `${celeCislo(n)} zakázek`;
 }
+
+/** Doba zakázky: „—“, „5 h“, „3,2 dne“. */
+export function formatDoba(days: number | null | undefined): string {
+  if (days === null || days === undefined || !Number.isFinite(days) || days <= 0) return "—";
+  if (days < 1) return `${Math.round(days * 24)} h`;
+  return dny(Number(days.toFixed(1)));
+}

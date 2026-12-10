@@ -1,8 +1,6 @@
 import { useState } from "react";
 import { Button, Card } from "../../components/ui";
 import { DownloadIcon } from "../../components/icons";
-import type { ServerTechnik } from "../../lib/statistikyServer";
-import { MAX_OTEVRENY_USEK_HODIN } from "../../lib/usekyPrace";
 import type { Postreh } from "./coSeZmenilo";
 import { celeCislo, cislo, dny, formatCurrencyRounded, zakazky } from "./format";
 import type { Kpis } from "./kpi";
@@ -275,86 +273,6 @@ export function KdeSeZtraciMarze({
           )}
         </div>
       </div>
-    </Card>
-  );
-}
-
-// ========================
-// Technici
-// ========================
-
-export function Technici({ radky, uzky, stitek }: { radky: ServerTechnik[]; uzky: boolean; stitek: string | null }) {
-  const maxDok = Math.max(1, ...radky.map((t) => t.dokonceno));
-  const bezici = radky.some((t) => t.bezicichUseku > 0);
-  const hodinyText = (h: number) => (h > 0 ? `${h.toLocaleString("cs-CZ", { maximumFractionDigits: 1 })} h` : "—");
-  return (
-    <Card className="st-karta" data-tour="statistics-technici">
-      <div className="st-karta__hlava">
-        <h2>Technici</h2>
-        <span className="st-tlumene">stejná čísla jako v Nastavení → Tým</span>
-      </div>
-      {uzky ? (
-        <div>
-          {radky.map((t) => (
-            <div key={t.userId ?? t.name} className="st-radek st-radek--bez" style={{ cursor: "default" }}>
-              <div className="st-radek__1">
-                <span className="st-radek__nazev">{t.name}</span>
-                <span className="st-radek__castka">dokončil {celeCislo(t.dokonceno)}</span>
-              </div>
-              <div className="st-radek__2">
-                <span>přijal {celeCislo(t.prijato)} · na opravách {hodinyText(t.odpracovanoHodin)}{t.bezicichUseku > 0 ? " ⏱" : ""}</span>
-                <span>{t.trzbaHodin > 0 ? `práce ${formatCurrencyRounded(t.trzbaHodin)}` : ""}</span>
-              </div>
-              <span className="st-pruh st-pruh--modry" aria-hidden="true"><i style={{ width: `${(t.dokonceno / maxDok) * 100}%` }} /></span>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div style={{ overflowX: "auto" }}>
-          <table className="st-tabulka">
-            <thead>
-              <tr>
-                <th>Technik</th>
-                <th className="c">Přijal</th>
-                <th className="c">Dokončil</th>
-                <th className="c">Na opravách</th>
-                <th className="c">Hodin práce</th>
-                <th className="c">Tržba z práce{stitek ? ` (${stitek})` : ""}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {radky.map((t) => (
-                <tr key={t.userId ?? t.name}>
-                  <td className="n"><b>{t.name}</b></td>
-                  <td className="c">{celeCislo(t.prijato)}</td>
-                  <td className="c">
-                    <span className="st-pruh st-pruh--modry" aria-hidden="true"><i style={{ width: `${(t.dokonceno / maxDok) * 100}%` }} /></span>
-                    <b>{celeCislo(t.dokonceno)}</b>
-                  </td>
-                  <td
-                    className="c"
-                    title={t.bezicichUseku > 0 ? `${t.bezicichUseku === 1 ? "Jeden úsek nemá konec a počítá se" : `${t.bezicichUseku} úseky nemají konec a počítají se`} nejvýš ${MAX_OTEVRENY_USEK_HODIN} h.` : "Odpracovaný čas ze stopek na zakázkách"}
-                  >
-                    {hodinyText(t.odpracovanoHodin)}
-                    {t.bezicichUseku > 0 && <span className="st-tlumene"> ⏱</span>}
-                  </td>
-                  <td className="c">{t.hodiny > 0 ? t.hodiny.toLocaleString("cs-CZ") : "—"}</td>
-                  <td className="c">{t.trzbaHodin > 0 ? formatCurrencyRounded(t.trzbaHodin) : "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <details className="st-poznamka" style={{ marginTop: "var(--space-2)" }}>
-        <summary>Jak se počítá ▾</summary>
-        <div>
-          Přijal a dokončil jsou z historie zakázek podle data události (storno se nepočítá, dokončení má jednoho autora – kdo zakázku do koncového stavu přepnul naposled).
-          Na opravách = čas ze stopek podle překryvu s obdobím{bezici && `, nezastavené stopky nejvýš ${MAX_OTEVRENY_USEK_HODIN} h za úsek (⏱)`}.
-          Hodin práce a tržba z práce jsou z hodinové práce na zakázkách přijatých v období (ze stornovaných ne){stitek ? `; tržba ${stitek}` : ""}.
-          Pobočka jako u ostatních čísel.
-        </div>
-      </details>
     </Card>
   );
 }
