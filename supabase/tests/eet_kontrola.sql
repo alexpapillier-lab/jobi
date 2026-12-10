@@ -70,8 +70,8 @@ insert into public.branches (id, service_id, name) values
 insert into public.service_memberships (service_id, user_id, role, capabilities) values
   ('ef000000-0000-4000-8000-00000000000a', '00000000-0000-0000-0000-0000000ee801', 'owner', '{}'::jsonb);
 insert into public.firmy (id, service_id, nazev, kod, ico, dic) values
-  ('ef000000-0000-4000-8000-0000000000f1', 'ef000000-0000-4000-8000-00000000000a', 'F1 s.r.o.', 'FA', '21791350', 'CZ21791350'),
-  ('ef000000-0000-4000-8000-0000000000f2', 'ef000000-0000-4000-8000-00000000000a', 'F2 s.r.o.', 'FB', '23723572', 'CZ23723572');
+  ('ef000000-0000-4000-8000-0000000000f1', 'ef000000-0000-4000-8000-00000000000a', 'Firma Alfa', 'FA', '12345679', 'CZ12345679'),
+  ('ef000000-0000-4000-8000-0000000000f2', 'ef000000-0000-4000-8000-00000000000a', 'Firma Beta', 'FB', '76543218', 'CZ76543218');
 insert into public.pokladny (id, service_id, branch_id, nazev) values
   ('ef000000-0000-4000-8000-0000000000c1', 'ef000000-0000-4000-8000-00000000000a', 'ef000000-0000-4000-8000-0000000000b1', 'Praha');
 insert into public.tickets (id, service_id, code, branch_id, firma_id) values
@@ -89,8 +89,8 @@ select testy.prihlas('00000000-0000-0000-0000-0000000ee801');
 
 -- Hlavní firma: Playground, dýško zaměstnanců (neevidovat). F1: Playground. F2: produkce.
 select public.eet_nastaveni_uloz('ef000000-0000-4000-8000-00000000000a', null, 'jobi', 'playground', 'CZ00000019', null, false);
-select public.eet_nastaveni_uloz('ef000000-0000-4000-8000-00000000000a', 'ef000000-0000-4000-8000-0000000000f1', 'jobi', 'playground', 'CZ21791350');
-select public.eet_nastaveni_uloz('ef000000-0000-4000-8000-00000000000a', 'ef000000-0000-4000-8000-0000000000f2', 'jobi', 'produkce', 'CZ23723572');
+select public.eet_nastaveni_uloz('ef000000-0000-4000-8000-00000000000a', 'ef000000-0000-4000-8000-0000000000f1', 'jobi', 'playground', 'CZ12345679');
+select public.eet_nastaveni_uloz('ef000000-0000-4000-8000-00000000000a', 'ef000000-0000-4000-8000-0000000000f2', 'jobi', 'produkce', 'CZ76543218');
 select public.eet_jednotka_uloz(id, null, '11') from public.eet_nastaveni where service_id = 'ef000000-0000-4000-8000-00000000000a';
 
 -- ── K5) Faktura hlavní firmy k zakázce firmy F1 → poplatník hlavní firma ──
@@ -128,7 +128,7 @@ select public.eet_zapis_vysledek(t.id, gen_random_uuid(), true, 'potvrzeno', nul
  where h.klic in ('ef000000-0000-4000-8000-000000000101', 'ef000000-0000-4000-8000-000000000201');
 set local role authenticated;
 select testy.prihlas('00000000-0000-0000-0000-0000000ee801');
-select public.eet_nastaveni_uloz('ef000000-0000-4000-8000-00000000000a', 'ef000000-0000-4000-8000-0000000000f1', 'jobi', 'produkce', 'CZ21791350');
+select public.eet_nastaveni_uloz('ef000000-0000-4000-8000-00000000000a', 'ef000000-0000-4000-8000-0000000000f1', 'jobi', 'produkce', 'CZ12345679');
 select public.pokladna_storno((select id from public.pokladna_pohyby where klic = 'ef000000-0000-4000-8000-000000000101'), 'testovací platba');
 select testy.rovno((select count(*)::int from public.eet_trzby t join public.pokladna_pohyby h on h.id = t.pohyb_id
   where h.storno_id = (select id from public.pokladna_pohyby where klic = 'ef000000-0000-4000-8000-000000000101') and t.prostredi = 'produkce'), 0,
@@ -149,7 +149,7 @@ select public.eet_zapis_vysledek(t.id, gen_random_uuid(), true, 'potvrzeno', nul
   from public.eet_trzby t join public.pokladna_pohyby h on h.id = t.pohyb_id where h.klic = 'ef000000-0000-4000-8000-000000000301';
 set local role authenticated;
 select testy.prihlas('00000000-0000-0000-0000-0000000ee801');
-select public.eet_nastaveni_uloz('ef000000-0000-4000-8000-00000000000a', 'ef000000-0000-4000-8000-0000000000f2', 'jobi', 'playground', 'CZ23723572');
+select public.eet_nastaveni_uloz('ef000000-0000-4000-8000-00000000000a', 'ef000000-0000-4000-8000-0000000000f2', 'jobi', 'playground', 'CZ76543218');
 select testy.rovno((select t.stav || '|' || t.prostredi from public.eet_trzby t join public.pokladna_pohyby h on h.id = t.pohyb_id where h.klic = 'ef000000-0000-4000-8000-000000000302'),
   'ceka|produkce', 'K4 přepnutí zpět na Playground nezahodí neodeslanou ostrou tržbu');
 select public.pokladna_storno((select id from public.pokladna_pohyby where klic = 'ef000000-0000-4000-8000-000000000301'), 'omyl');
