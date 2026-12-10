@@ -52,16 +52,16 @@ async function nastavAutomatickouFakturu(page: Page, zapnuto: boolean) {
   await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeVisible({ timeout: 45_000 });
 }
 
-/** Přepne stav v hlavičce otevřeného detailu. */
-async function prepniStav(page: Page, zakaznik: string, z: string, na: string) {
-  const hlavicka = page
-    .getByText(new RegExp(`^${zakaznik} · `))
-    .filter({ visible: true })
-    .first()
-    .locator(`xpath=ancestor::*[.//button[contains(., '${z}')]][1]`);
-  await hlavicka.getByRole("button", { name: new RegExp(z) }).first().click({ timeout: 30_000 });
+/**
+ * Přepne stav v hlavičce otevřeného detailu. Kotvou je výběr stavu
+ * (data-tour="detail-stav"), ne text tlačítka – ten se změnou stavu mění
+ * a hledání předka „s tlačítkem Dokončeno“ by po přepnutí nic nenašlo.
+ */
+async function prepniStav(page: Page, z: string, na: string) {
+  const stav = page.locator('[data-tour="detail-stav"]').filter({ visible: true }).first();
+  await stav.getByRole("button", { name: new RegExp(z) }).first().click({ timeout: 30_000 });
   await page.getByRole("button", { name: na, exact: true }).first().click();
-  await expect(hlavicka.getByRole("button", { name: new RegExp(na) }).first()).toBeVisible({ timeout: 20_000 });
+  await expect(stav.getByRole("button", { name: new RegExp(na) }).first()).toBeVisible({ timeout: 20_000 });
 }
 
 test("po vydání zakázky vznikne koncept faktury jen jednou", async ({ page }) => {
@@ -82,7 +82,7 @@ test("po vydání zakázky vznikne koncept faktury jen jednou", async ({ page })
     // Zápis opravy musí být v databázi dřív, než se změní stav.
     await page.waitForTimeout(1500);
 
-    await prepniStav(page, zakaznik, "Přijato", "Dokončeno");
+    await prepniStav(page, "Přijato", "Dokončeno");
 
     // Server připravil koncept: detail to řekne a tlačítko vede ke kontrole.
     await expect(page.locator('[data-auto-faktura="koncept"]').first()).toBeVisible({ timeout: 45_000 });
@@ -92,8 +92,8 @@ test("po vydání zakázky vznikne koncept faktury jen jednou", async ({ page })
     expect(cislo).toMatch(/^FV\d{4}-\d{4}$/);
 
     // Zpět a znovu do Dokončeno: druhá faktura nevznikne.
-    await prepniStav(page, zakaznik, "Dokončeno", "Přijato");
-    await prepniStav(page, zakaznik, "Přijato", "Dokončeno");
+    await prepniStav(page, "Dokončeno", "Přijato");
+    await prepniStav(page, "Přijato", "Dokončeno");
     await page.waitForTimeout(3000);
     await expect(page.getByRole("button", { name: "Zkontrolovat a vystavit fakturu" }).first()).toBeVisible();
 
