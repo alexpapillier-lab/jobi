@@ -82,6 +82,14 @@ export function eetVJobiZapnuta(seznam: readonly EetNastaveni[]): boolean {
   return seznam.some((n) => n.rezim === "jobi");
 }
 
+/** Veřejné testovací EIČ Playgroundu (zrcadlo TESTOVACI_EIC v _shared/eetOdeslani.ts). */
+export const TESTOVACI_EIC: ReadonlySet<string> = new Set(["CZ00000019", "CZ683555118", "CZ8551015704"]);
+
+/** Nahraný je veřejný testovací certifikát Playgroundu (zkušební provoz). */
+export function testovaciCertifikat(n: Pick<EetNastaveni, "certCn">): boolean {
+  return !!n.certCn && TESTOVACI_EIC.has(n.certCn);
+}
+
 /** Co chybí, aby firma mohla odesílat (pro Nastavení). */
 export function coChybi(n: EetNastaveni, jednotky: readonly EetJednotka[], ted = new Date()): string[] {
   if (n.rezim !== "jobi") return [];
@@ -90,7 +98,7 @@ export function coChybi(n: EetNastaveni, jednotky: readonly EetJednotka[], ted =
   if (!jednotky.some((j) => j.nastaveniId === n.id)) out.push("číslo evidenční jednotky");
   if (!n.certCn) out.push("certifikát");
   else if (n.certPlatnyDo && new Date(n.certPlatnyDo).getTime() < ted.getTime()) out.push("platný certifikát (vypršel)");
-  else if (n.eic && n.certCn !== n.eic) out.push(`certifikát pro ${n.eic} (nahraný je pro ${n.certCn})`);
+  else if (n.eic && n.certCn !== n.eic && !(n.prostredi === "playground" && testovaciCertifikat(n))) out.push(`certifikát pro ${n.eic} (nahraný je pro ${n.certCn})`);
   return out;
 }
 

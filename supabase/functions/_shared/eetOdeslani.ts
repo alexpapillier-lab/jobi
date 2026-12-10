@@ -71,6 +71,21 @@ export type Zavislosti = {
   timeoutMs?: number;
 };
 
+/**
+ * Veřejné testovací EIČ Playgroundu (certifikáty z dokumentace „Přístupové
+ * a provozní informace – Playground“, sdílené všemi vývojáři). Ostrý certifikát
+ * z DIS+ Playground nepřijímá, takže zkušební provoz servisu běží pod jedním
+ * z nich: na Playgroundu Jobi pošle tržbu pod EIČ certifikátu, ne pod EIČ firmy.
+ * V produkci platí vždy přísně CN certifikátu = EIČ firmy.
+ */
+export const TESTOVACI_EIC: ReadonlySet<string> = new Set(["CZ00000019", "CZ683555118", "CZ8551015704"]);
+
+/** Smí se certifikát s tímto CN použít pro firmu s EIČ v daném prostředí? */
+export function certifikatSedi(cn: string, eic: string | null, prostredi: EetProstredi): boolean {
+  if (!eic || cn === eic) return true;
+  return prostredi === "playground" && TESTOVACI_EIC.has(cn);
+}
+
 export const TEXT_PRODUKCE_ZAKAZANA = "Odesílání do ostré EET zatím není v Jobi zapnuté – tržba počká.";
 export const TEXT_CHYBI_JEDNOTKA = "Chybí číslo evidenční jednotky – doplňte ho v Nastavení → EET.";
 export const TEXT_CHYBI_CERTIFIKAT = "Chybí certifikát EET – nahrajte ho v Nastavení → EET.";
@@ -106,9 +121,11 @@ export async function odesliTrzbu(t: TrzbaKOdeslani, z: Zavislosti): Promise<Vys
     return odmitnuto(e instanceof Error ? e.message : "Certifikát EET nejde načíst.");
   }
   if (!cert) return odmitnuto(TEXT_CHYBI_CERTIFIKAT);
-  if (cert.cn && cert.cn !== t.eic) {
+  if (cert.cn && !certifikatSedi(cert.cn, t.eic, t.prostredi)) {
     return odmitnuto(`Certifikát EET patří ${cert.cn}, tržba je za ${t.eic} – nahrajte certifikát této firmy.`);
   }
+  // Zkušební provoz s veřejným testovacím certifikátem: EIČ firmy na Playground nejde.
+  if (cert.cn && cert.cn !== t.eic) data.eicPopl = cert.cn;
   if (cert.platnyDo && cert.platnyDo.getTime() < ted().getTime()) {
     return odmitnuto(`Certifikát EET vypršel ${cert.platnyDo.toISOString().slice(0, 10)} – nahrajte nový z DIS+.`);
   }

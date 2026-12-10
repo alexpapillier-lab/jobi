@@ -12,6 +12,7 @@ import {
   nahratCertifikatEet,
   nastaveniFirmy,
   smazatCertifikatEet,
+  testovaciCertifikat,
   ulozJednotkuEet,
   ulozNastaveniEet,
   type EetJednotka,
@@ -291,6 +292,7 @@ function Certifikat({ nastaveni: n, dni, onZmena }: { nastaveni: EetNastaveni; d
           <span>
             {n.certCn} · platí do <strong style={{ color: dni !== null && dni < 30 ? "var(--danger-text, var(--danger))" : undefined }}>{datum(n.certPlatnyDo)}</strong>
             {dni !== null && dni < 0 ? " – vypršel" : dni !== null && dni < 30 ? ` – vyprší za ${dni} dní, požádejte v DIS+ o nový` : ""}
+            {testovaciCertifikat(n) && n.certCn !== n.eic ? <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>Testovací certifikát Playgroundu: zkušební tržby se posílají pod {n.certCn}, ne pod EIČ firmy. Před ostrým provozem nahrajte certifikát firmy z DIS+.</span> : null}
           </span>
           <Button size="sm" variant="ghost" onClick={() => void smazat()}>Smazat</Button>
         </div>
@@ -298,7 +300,7 @@ function Certifikat({ nastaveni: n, dni, onZmena }: { nastaveni: EetNastaveni; d
         <div style={{ fontSize: 13, color: "var(--danger-text, var(--danger))" }}>Certifikát není nahraný – tržby čekají a neodešlou se.</div>
       )}
       <div style={{ fontSize: 13, color: "var(--muted)" }}>
-        Soubor .p12 z DIS+ (certifikát pro EIČ {n.eic ?? "firmy"}). Ukládá se jen zašifrovaný, heslo se neukládá. Nahrát ho může majitel nebo správce.
+        Soubor .p12 z DIS+ (certifikát pro EIČ {n.eic ?? "firmy"}). {n.prostredi === "playground" ? "Pro zkušební provoz na Playgroundu jde i veřejný testovací certifikát finanční správy. " : ""} Ukládá se jen zašifrovaný, heslo se neukládá. Nahrát ho může majitel nebo správce.
       </div>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <input key={vstup} type="file" accept=".p12,.pfx,application/x-pkcs12" onChange={(e) => setSoubor(e.target.files?.[0] ?? null)} aria-label="Soubor certifikátu" />

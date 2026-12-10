@@ -49,7 +49,7 @@ V {{nastaveni:service_eet}} u každé firmy (i u pobočky s vlastním IČO) vybe
 
 ### 5. Zkouška
 
-Nově zapnutá evidence běží na zkušebním prostředí finanční správy (Playground). Zaplaťte zkušební platbu a v Historii Pokladny zkontrolujte, že má štítek **EET ✓ test**. Na ostrou evidenci vám ji pak přepneme. Platby zapsané před přepnutím se do ostré evidence neposílají.
+Nově zapnutá evidence běží na zkušebním prostředí finanční správy (Playground). Na zkoušku stačí veřejný testovací certifikát finanční správy z eet.gov.cz (vlastní certifikát z DIS+ zkušební prostředí nepřijímá). Zkušební tržby pak jdou pod testovacím EIČ, ne pod EIČ firmy. Zaplaťte zkušební platbu a v Historii Pokladny zkontrolujte, že má štítek **EET ✓ test**. Před ostrou evidencí nahrajte certifikát firmy z DIS+ a na ostrou evidenci vám ji přepneme. Platby zapsané před přepnutím se do ostré evidence neposílají.
 
 Platby, které jste zapsali dřív, než jste EET zapnuli, se dodatečně neevidují.
 
