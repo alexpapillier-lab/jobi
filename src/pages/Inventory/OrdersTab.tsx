@@ -115,9 +115,12 @@ export function OrdersTab({
           <SectionHeading icon={<InboxIcon size={16} />}>Objednávky</SectionHeading>
           <div style={{ marginLeft: "auto", marginBottom: "var(--space-3)", display: "flex", gap: "var(--space-2)", alignItems: "center", flexWrap: "wrap" }}>
             {podMinimem > 0 && !nedostupne && (
-              <span style={{ fontSize: "var(--text-xs)", color: "var(--warning-text)", display: "inline-flex", alignItems: "center", gap: 4 }}>
+              <span
+                title="Díly pod minimem, kterým kusy chybí i po započtení objednaných. Na záložce Produkty je počet „Dochází“ bez objednaných kusů."
+                style={{ fontSize: "var(--text-xs)", color: "var(--warning-text)", display: "inline-flex", alignItems: "center", gap: 4 }}
+              >
                 <WarningIcon size={12} />
-                {sklonuj(podMinimem, ["produkt", "produkty", "produktů"])} pod minimem
+                {sklonuj(podMinimem, ["díl", "díly", "dílů"])} k doplnění
               </span>
             )}
             <Button

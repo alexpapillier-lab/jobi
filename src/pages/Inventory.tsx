@@ -1,9 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useState, useRef } from "react";
-import { Button, Input, PageHeader, Pill, Segmented, Toolbar, ToolbarSpacer, type SegmentedOption } from "../components/ui";
-import { BoxIcon, CheckIcon, ChevronDownIcon, DownloadIcon, EditIcon, PlusIcon, SearchIcon, TrashIcon, WarningIcon, XIcon } from "../components/icons";
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useState, useRef } from "react";
+import { createPortal } from "react-dom";
+import { Button, Field, Input, PageHeader, Segmented, Select, Textarea } from "../components/ui";
+import { BoxIcon, CameraIcon, CheckIcon, ChevronDownIcon, DownloadIcon, EditIcon, PlusIcon, SearchIcon, TrashIcon, WarningIcon, XIcon } from "../components/icons";
 import { SectionHeading } from "../components/SectionHeading";
-import { KpiStrip, type StockFilter } from "./Inventory/KpiStrip";
-import { RestockDialog } from "./Inventory/RestockDialog";
+import { PrehledSkladu, type FiltrZasoby } from "./Inventory/PrehledSkladu";
+import { SeznamDilu } from "./Inventory/SeznamDilu";
+import { DetailDilu } from "./Inventory/DetailDilu";
+import { PohybDialog, type DruhPohybu } from "./Inventory/PohybDialog";
+import { PrijemSkenem } from "./Inventory/PrijemSkenem";
+import "./Inventory/sklad.css";
 import { InventoryDialog } from "./Inventory/InventoryDialog";
 import { DeviceFilter } from "./Inventory/DeviceFilter";
 import { OrdersTab } from "./Inventory/OrdersTab";
@@ -28,6 +33,11 @@ import {
 import { nahrajObrazekProduktu, smazObrazekProduktu } from "../lib/productImages";
 import { oznamZmenuKatalogu } from "../lib/webhookPing";
 import { supabase } from "../lib/supabaseClient";
+import { stahnoutSoubor } from "../lib/stahnoutSoubor";
+import {
+  dochazi, kusyVeSkladech, najdiPodleKodu, odpovidaDotazu, POPIS_RAZENI, seradDily, skladCsv, textProHledani, vypadaJakoEan as vypadaJakoKod, type Razeni,
+} from "../lib/skladDily";
+import { nactiSpotrebu, type NovyStav } from "../lib/skladPohyby";
 import {
   loadSuppliers, loadOrders, loadReservations, saveSupplier, deleteSupplier, createOrder, updateItems, onOrderQty,
   HLASKA_NEDOSTUPNE, type Supplier, type SupplierInput, type PurchaseOrder, type OrderItemInput, type PoVysledek,
@@ -192,6 +202,8 @@ type Product = {
   supplierId?: string | null;
   /** Kód dílu u dodavatele – jde do textu objednávky. */
   supplierSku?: string | null;
+  /** EAN / čárový kód – hledá se podle něj a čte ho čtečka při příjmu. */
+  barcode?: string | null;
   sku?: string;
   description?: string;
   imageUrl?: string; // base64 or URL
@@ -312,140 +324,8 @@ function sladitSeSklady(data: InventoryData, sklady: Warehouse[]): InventoryData
   };
 }
 
-/**
- * Rychlá změna počtu kusů přímo v náhledu produktu.
- * Vlastní <button>, ne Button z ui – potřebujeme čtvercové tlačítko
- * bez vnitřního odsazení, aby stepper zabral stejnou výšku jako cena.
- */
-function StockStepper({
-  stock,
-  dense,
-  onAdjust,
-}: {
-  stock: number;
-  dense?: boolean;
-  onAdjust: (delta: number) => void;
-}) {
-  const size = dense ? 22 : 26;
-  const barva = stock === 0 ? "var(--danger-text)" : stock < 5 ? "var(--warning-text)" : "var(--text)";
-  const krok = (delta: number) => (e: React.MouseEvent) => {
-    e.stopPropagation();
-    onAdjust(delta);
-  };
-  const tlacitko = (disabled: boolean): React.CSSProperties => ({
-    width: size,
-    height: size,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    border: "1px solid var(--border)",
-    borderRadius: "var(--radius-2xs, 6px)",
-    background: "var(--panel-2)",
-    color: disabled ? "var(--muted)" : "var(--text)",
-    fontSize: dense ? 13 : 14,
-    fontWeight: 800,
-    lineHeight: 1,
-    cursor: disabled ? "default" : "pointer",
-    opacity: disabled ? 0.45 : 1,
-    padding: 0,
-  });
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: 4 }} title="Rychlá změna počtu kusů">
-      <button
-        type="button"
-        aria-label="Odebrat kus"
-        disabled={stock <= 0}
-        onClick={krok(-1)}
-        style={tlacitko(stock <= 0)}
-      >
-        −
-      </button>
-      <div
-        style={{
-          minWidth: dense ? 44 : 52,
-          textAlign: "center",
-          fontSize: dense ? 12 : 13,
-          fontWeight: 800,
-          color: barva,
-          whiteSpace: "nowrap",
-        }}
-      >
-        {stock} ks
-      </div>
-      <button type="button" aria-label="Přidat kus" onClick={krok(1)} style={tlacitko(false)}>
-        +
-      </button>
-    </div>
-  );
-}
 
-/**
- * Zásoba produktu v náhledu. Se dvěma a víc sklady musí být vidět, kterého
- * skladu se „+“ týká – jinak by uživatel přidával kusy naslepo. Filtr skladu
- * proto rovnou zužuje, co se ukazuje.
- */
-function StockCell({
-  product,
-  warehouses,
-  filterId,
-  dense,
-  onAdjust,
-}: {
-  product: { stock: number; stockByWarehouse: Record<string, number> };
-  warehouses: Warehouse[];
-  filterId: string;
-  dense?: boolean;
-  onAdjust: (warehouseId: string, delta: number) => void;
-}) {
-  const viditelne = filterId === "all" ? warehouses : warehouses.filter((w) => w.id === filterId);
-  if (viditelne.length === 0) return null;
-  // Jediný sklad: vypadá to přesně jako předtím, bez popisků navíc.
-  if (viditelne.length === 1) {
-    const w = viditelne[0];
-    return (
-      <StockStepper
-        stock={product.stockByWarehouse[w.id] ?? 0}
-        dense={dense}
-        onAdjust={(delta) => onAdjust(w.id, delta)}
-      />
-    );
-  }
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 3, alignItems: "flex-end" }}>
-      <div style={{ fontSize: 11, color: "var(--muted)", whiteSpace: "nowrap" }}>
-        {product.stock} ks celkem
-      </div>
-      {viditelne.map((w) => (
-        <div key={w.id} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <span
-            title={w.name}
-            style={{ fontSize: 11, color: "var(--muted)", maxWidth: 96, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-          >
-            {w.name}
-          </span>
-          <StockStepper
-            stock={product.stockByWarehouse[w.id] ?? 0}
-            dense
-            onAdjust={(delta) => onAdjust(w.id, delta)}
-          />
-        </div>
-      ))}
-    </div>
-  );
-}
 
-/** „Pod minimem“ = něco skladem, ale míň než minimální zásoba produktu (výchozí 5). Nula je „vyprodáno“. */
-function jePodMinimem(p: { stock: number; minStock?: number | null }) {
-  return p.stock > 0 && p.stock < minimalniZasoba(p);
-}
-
-const PODMINKA_ZASOBY: Record<StockFilter, (p: Pick<Product, "stock" | "modelIds" | "minStock">) => boolean> = {
-  all: () => true,
-  inStock: (p) => p.stock > 0,
-  lowStock: (p) => jePodMinimem(p),
-  outOfStock: (p) => p.stock === 0,
-  noModels: (p) => p.modelIds.length === 0,
-};
 
 function sklonuj(n: number, tvary: [string, string, string]) {
   const t = n === 1 ? tvary[0] : n >= 2 && n <= 4 ? tvary[1] : tvary[2];
@@ -461,13 +341,6 @@ function Pocet({ n }: { n: number }) {
   );
 }
 
-const filtrPopisek: React.CSSProperties = {
-  fontSize: "var(--text-xs)",
-  fontWeight: 700,
-  color: "var(--muted)",
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
-};
 
 function PrazdnyStav({ nadpis, text, akce }: { nadpis: string; text: string; akce: React.ReactNode }) {
   return (
@@ -514,14 +387,14 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
   const [editingProduct, setEditingProduct] = useState<string | null>(null);
   const [editingProductCategory, setEditingProductCategory] = useState<string | null>(null);
 
-  const [editProductData, setEditProductData] = useState({ name: "", stock: "", price: "", purchasePrice: "", minStock: "", supplierId: "", supplierSku: "", sku: "", description: "", imageUrl: "", repairIds: [] as string[], categoryId: "", modelIds: [] as string[], modelSearch: "" });
+  const [editProductData, setEditProductData] = useState({ name: "", stock: "", price: "", purchasePrice: "", minStock: "", supplierId: "", supplierSku: "", barcode: "", sku: "", description: "", imageUrl: "", repairIds: [] as string[], categoryId: "", modelIds: [] as string[], modelSearch: "" });
   const [editProductCategoryName, setEditProductCategoryName] = useState("");
 
   // Low stock warning dialog
   const [lowStockDialogOpen, setLowStockDialogOpen] = useState(false);
   const [lowStockCallback, setLowStockCallback] = useState<(() => void) | null>(null);
 
-  const [newProduct, setNewProduct] = useState({ name: "", stock: "", price: "", purchasePrice: "", minStock: "", supplierId: "", supplierSku: "", sku: "", description: "", modelIds: [] as string[], imageUrl: "", repairIds: [] as string[], categoryId: "" });
+  const [newProduct, setNewProduct] = useState({ name: "", stock: "", price: "", purchasePrice: "", minStock: "", supplierId: "", supplierSku: "", barcode: "", sku: "", description: "", modelIds: [] as string[], imageUrl: "", repairIds: [] as string[], categoryId: "" });
   /* Do kterého skladu se ukládá nový produkt a import. Prázdné = výchozí sklad. */
   const [newProductWarehouseId, setNewProductWarehouseId] = useState<string>("");
   /* Který sklad je vidět v seznamu. "all" = všechny, se součtem. */
@@ -544,14 +417,23 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
   
   // Filters for product list
   const [productSearchQuery, setProductSearchQuery] = useState("");
-  const [productStockFilter, setProductStockFilter] = useState<StockFilter>("all");
+  const [productStockFilter, setProductStockFilter] = useState<FiltrZasoby>("all");
+  /* Hledání se počítá z odložené hodnoty: psaní zůstane plynulé i nad
+     tisíci dílů, seznam se dopočítá hned, jak je na to čas. */
+  const hledanyText = useDeferredValue(productSearchQuery);
+  const [razeni, setRazeni] = useState<Razeni>("nazev");
+  const [vybranyDilId, setVybranyDilId] = useState<string | null>(null);
+  const [pohyb, setPohyb] = useState<DruhPohybu | null>(null);
+  const [filtryOtevrene, setFiltryOtevrene] = useState(false);
+  const obrazekNovyRef = useRef<HTMLInputElement>(null);
+  const obrazekUpravaRef = useRef<HTMLInputElement>(null);
+  /** Kusy odepsané na zakázky za posledních 90 dní, po dílech. */
+  const [spotreba, setSpotreba] = useState<Map<string, number>>(() => new Map());
   const [productDisplayMode, setProductDisplayMode] = useState<"grid" | "list" | "compact">(() => {
     const saved = localStorage.getItem(PRODUCT_DISPLAY_MODE_KEY);
     // Výchozí je řádkový seznam – stejné rozvržení jako u oprav v Zařízeních.
     return (saved as "grid" | "list" | "compact") || "list";
   });
-  /* Do kterého skladu se naskladňuje. Prázdné = výchozí sklad. */
-  const [restockWarehouseId, setRestockWarehouseId] = useState<string>("");
   const [nahravamObrazek, setNahravamObrazek] = useState(false);
   const [restockOpen, setRestockOpen] = useState(false);
   const [newProductOpen, setNewProductOpen] = useState(false);
@@ -916,6 +798,14 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
     void prenacistObjednavky();
   }, [activeServiceId, prenacistObjednavky]);
 
+  /* Spotřeba za 90 dní – jen nápověda v detailu („vydrží ~N dní“). */
+  useEffect(() => {
+    if (!activeServiceId) return;
+    let pryc = false;
+    void nactiSpotrebu(activeServiceId).then((m) => { if (!pryc) setSpotreba(m); });
+    return () => { pryc = true; };
+  }, [activeServiceId]);
+
   /* Odkaz z detailu zakázky („Objednat u dodavatele“ → toast → Sklad →
      Objednávky): App přepne stránku, tady se přepne záložka a otevře
      objednávka. Návrh vznikl na jiné stránce, proto se objednávky
@@ -1028,7 +918,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
   };
 
   /** Tlačítko „Objednat“ u produktu: 1 ks do návrhu u jeho dodavatele. */
-  const objednatProdukt = async (p: Product) => {
+  const objednatProdukt = async (p: Product, ks = 1) => {
     if (poNedostupne) {
       showToast(HLASKA_NEDOSTUPNE, "info");
       return;
@@ -1037,7 +927,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
       showToast("Nastavte dodavatele v úpravě produktu", "info");
       return;
     }
-    const r = await doNavrhu(p.supplierId, [{ productId: p.id, qty: 1, unitPrice: p.purchasePrice ?? null }]);
+    const r = await doNavrhu(p.supplierId, [{ productId: p.id, qty: ks, unitPrice: p.purchasePrice ?? null }]);
     if (!r.data) {
       reportError({
         code: "inventory.po.add_item_failed",
@@ -1048,7 +938,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
       return;
     }
     await prenacistObjednavky();
-    showToast(`1 ks přidán do návrhu ${r.data.number}`, "success");
+    showToast(`${ks} ks ${ks === 1 ? "přidán" : "přidáno"} do návrhu ${r.data.number}`, "success");
   };
 
   /* „Navrhnout objednávku pod minimem“: pro každého dodavatele jeden
@@ -1097,26 +987,6 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
     }
   };
 
-  /** Štítky „Objednáno N ks“ a „Rezervováno N“ u produktu. */
-  const stitkyObjednavek = (p: Product) => {
-    const objednano = naCeste.get(p.id) ?? 0;
-    const rezervovano = reservations.get(p.id) ?? 0;
-    if (objednano <= 0 && rezervovano <= 0) return null;
-    return (
-      <>
-        {objednano > 0 && (
-          <Pill color="var(--info-text)" title="Kusy v objednávkách, které ještě nedorazily" style={{ whiteSpace: "nowrap" }}>
-            Objednáno {objednano} ks
-          </Pill>
-        )}
-        {rezervovano > 0 && (
-          <Pill title="Kusy rezervované pro zakázky" style={{ whiteSpace: "nowrap" }}>
-            Rezervováno {rezervovano}
-          </Pill>
-        )}
-      </>
-    );
-  };
 
   /** Pole „Objednávání u dodavatele“ ve formuláři produktu (nový i úprava). */
   const poleObjednavani = (
@@ -1435,6 +1305,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
           minStock: celeNeboNull(newProduct.minStock),
           supplierId: newProduct.supplierId || null,
           supplierSku: newProduct.supplierSku.trim() || null,
+          barcode: newProduct.barcode.trim() || null,
           createdAt: new Date().toISOString(),
         };
         setData((d) => ({
@@ -1442,8 +1313,8 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
           warehouses: doplnenySklad ? [...d.warehouses, doplnenySklad] : d.warehouses,
           products: [...d.products, product],
         }));
-        setNewProduct({ name: "", stock: "", price: "", purchasePrice: "", minStock: "", supplierId: "", supplierSku: "", sku: "", description: "", modelIds: [], imageUrl: "", repairIds: [], categoryId: "" });
-        cekaHlaska.current = "Produkt přidán";
+        setNewProduct({ name: "", stock: "", price: "", purchasePrice: "", minStock: "", supplierId: "", supplierSku: "", barcode: "", sku: "", description: "", modelIds: [], imageUrl: "", repairIds: [], categoryId: "" });
+        cekaHlaska.current = "Díl přidán";
       });
       setLowStockDialogOpen(true);
       return;
@@ -1465,6 +1336,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
       minStock: celeNeboNull(newProduct.minStock),
       supplierId: newProduct.supplierId || null,
       supplierSku: newProduct.supplierSku.trim() || null,
+      barcode: newProduct.barcode.trim() || null,
       createdAt: new Date().toISOString(),
     };
     setData((d) => ({
@@ -1472,8 +1344,8 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
       warehouses: doplnenySklad ? [...d.warehouses, doplnenySklad] : d.warehouses,
       products: [...d.products, product],
     }));
-    setNewProduct({ name: "", stock: "", price: "", purchasePrice: "", minStock: "", supplierId: "", supplierSku: "", sku: "", description: "", modelIds: [], imageUrl: "", repairIds: [], categoryId: "" });
-    cekaHlaska.current = "Produkt přidán";
+    setNewProduct({ name: "", stock: "", price: "", purchasePrice: "", minStock: "", supplierId: "", supplierSku: "", barcode: "", sku: "", description: "", modelIds: [], imageUrl: "", repairIds: [], categoryId: "" });
+    cekaHlaska.current = "Díl přidán";
   };
 
   // Brands, categories and models are managed in Devices page - no delete functions needed
@@ -1482,7 +1354,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
     setData((d) => ({ ...d, products: d.products.filter((p) => p.id !== id) }));
     // Hláška až po potvrzení z databáze – jinak by „smazáno" tvrdila i změna,
     // která se neuložila a po obnovení stránky je produkt zpátky.
-    cekaHlaska.current = "Produkt smazán";
+    cekaHlaska.current = "Díl smazán";
   };
 
   const askDeleteProduct = (p: Product) => {
@@ -1511,33 +1383,67 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
     }));
   };
 
-  /** Naskladnění o `zmena` kusů do vybraného skladu. */
-  const naskladnit = (productId: string, zmena: number) => {
-    rychleUlozeni.current = true;
-    let cil = restockWarehouseId || vychoziSklad(data.warehouses);
-    /*
-     * Servis bez skladu měl tlačítko „Naskladnit“ mrtvé: dialog se otevřel,
-     * produkt se našel, kusy se zadaly – a odpovědí bylo „Servis nemá žádný
-     * sklad“. Sklad si proto založíme sami, hned tady; zápis do dat musí
-     * předcházet `adjustStock`, jinak by kusy ukazovaly na neexistující sklad.
-     */
-    if (!cil) {
-      // Dokud se sklad čte, nevíme, jestli servis nějaký má – vlastní bychom
-      // mu udělali druhý. Do dialogu se sice před dočtením nedá dostat
-      // (nemá co nabídnout), ale hádat se tu nebude.
-      if (!nactenoRef.current) {
-        showToast("Sklad se ještě načítá, zkuste to za chvíli.", "error");
-        return;
-      }
-      const doplneny = novyVychoziSklad();
-      cil = doplneny.id;
-      setData((d) => (d.warehouses.length > 0 ? d : { ...d, warehouses: [doplneny] }));
-    }
-    adjustStock(productId, cil, zmena);
-    const kam = data.warehouses.length > 1
-      ? ` (${data.warehouses.find((w) => w.id === cil)?.name ?? "sklad"})`
-      : "";
-    showToast(zmena > 0 ? `Přidáno ${zmena} ks${kam}` : `Odebráno ${Math.abs(zmena)} ks${kam}`, "success");
+
+  /* Před příjmem, výdejem a přesunem přes RPC dopsat rozdělané změny –
+     jinak by se po pohybu dosadil nový stav přes ještě neuložené +/−. */
+  const predZapisem = useCallback(async () => {
+    zrusOpakovaniSkladu();
+    await ulozSklad("Inventory.predPohybem");
+  }, [ulozSklad]);
+
+  /* Servis bez skladu: „Příjem zboží“ nesmí být slepá ulička. Výchozí sklad
+     se založí jako dřív u naskladnění – ale jen když už víme, že servis
+     opravdu žádný nemá (dokud se čte, je seznam prázdný jen zdánlivě) –
+     a hned se uloží, protože příjem pak jde přes RPC proti databázi. */
+  const zajistiSklad = useCallback(async (): Promise<string | null> => {
+    const ted = dataRef.current;
+    const existujici = vychoziSklad(ted.warehouses);
+    if (existujici) return existujici;
+    if (!nactenoRef.current) return null;
+    const novy = novyVychoziSklad();
+    const nova = { ...ted, warehouses: [...ted.warehouses, novy] };
+    dataRef.current = nova;
+    setData(nova);
+    await ulozSklad("Inventory.zajistiSklad");
+    return snimekProServis(sluzbaRef.current ?? "")?.warehouses.some((w) => w.id === novy.id) ? novy.id : null;
+  }, [ulozSklad]);
+
+  /** Dosadí stavy vrácené z RPC do dat i do snímku: databáze je už má, nic se neukládá. */
+  const pouzijStavy = useCallback((stavy: NovyStav[], hlaska: string) => {
+    const sid = sluzbaRef.current;
+    if (!sid) return;
+    const podle = new Map<string, NovyStav[]>();
+    for (const st of stavy) podle.set(st.productId, [...(podle.get(st.productId) ?? []), st]);
+    const uprav = (d: InventoryData): InventoryData => ({
+      ...d,
+      products: d.products.map((p) => {
+        const z = podle.get(p.id);
+        if (!z) return p;
+        const st = { ...p.stockByWarehouse };
+        for (const x of z) {
+          if (x.quantity > 0) st[x.warehouseId] = x.quantity;
+          else delete st[x.warehouseId];
+        }
+        return { ...p, stockByWarehouse: st, stock: celkemKusu(st) };
+      }),
+    });
+    lastSaveAtRef.current = Date.now();
+    if (posledniUlozeno?.sid === sid) posledniUlozeno = { sid, data: uprav(posledniUlozeno.data) };
+    dataRef.current = uprav(dataRef.current);
+    setData(uprav);
+    showToast(hlaska, "success");
+  }, []);
+
+  const exportovatCsv = () => {
+    const sklady = skladyPobocky;
+    const csv = skladCsv(filteredProducts, sklady, {
+      kategorie: (id) => (id ? data.productCategories.find((c) => c.id === id)?.name ?? "" : ""),
+      modely: (ids) => ids.map((id) => nazvyModelu.get(id)).filter(Boolean).join(", "),
+      dodavatel: (id) => (id ? suppliers.find((s) => s.id === id)?.name ?? "" : ""),
+      rezervovano: (id) => reservations.get(id) ?? 0,
+    });
+    stahnoutSoubor(csv, `sklad-${new Date().toISOString().slice(0, 10)}.csv`, "text/csv;charset=utf-8");
+    showToast(`Exportováno ${filteredProducts.length} dílů`, "success");
   };
 
   const addWarehouse = (name: string) => {
@@ -1605,56 +1511,12 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
 
   // Brands, categories and models are managed in Devices page - no update functions needed
 
-  const updateProduct = (id: string, productData: { name: string; stock: string; price: string; purchasePrice: string; minStock: string; supplierId: string; supplierSku: string; sku: string; description: string; imageUrl: string; repairIds: string[]; categoryId: string; modelIds: string[] }) => {
-    const stock = parseInt(productData.stock) || 0;
-    /* `stock` je jen součet přes sklady a do databáze se neposílá. Když se
-       přepsal sám, karta i DB držely starý počet, ale KPI a filtry počítaly
-       s novým. Rozdíl z formuláře proto jde do naskladňovacího skladu. */
-    const sladitStavy = (p: Product): Pick<Product, "stock" | "stockByWarehouse"> => {
-      const stavy = { ...p.stockByWarehouse };
-      const cil = restockWarehouseId || vychoziSklad(data.warehouses);
-      const rozdil = stock - celkemKusu(stavy);
-      if (rozdil !== 0 && cil) {
-        const novy = Math.max(0, (stavy[cil] ?? 0) + rozdil);
-        if (novy === 0) delete stavy[cil];
-        else stavy[cil] = novy;
-      }
-      return { stockByWarehouse: stavy, stock: celkemKusu(stavy) };
-    };
-
-    // Warning if stock would be less than 1
-    if (stock < 1) {
-      setLowStockCallback(() => () => {
-        setData((d) => ({
-          ...d,
-          products: d.products.map((p) =>
-            p.id === id
-              ? {
-                  ...p,
-                  name: productData.name.trim(),
-                  modelIds: productData.modelIds || [],
-                  ...sladitStavy(p),
-                  price: parseFloat(productData.price) || 0,
-                  sku: productData.sku.trim() || undefined,
-                  description: productData.description.trim() || undefined,
-                  imageUrl: productData.imageUrl || undefined,
-                  repairIds: productData.repairIds.length > 0 ? productData.repairIds : undefined,
-                  categoryId: productData.categoryId || undefined,
-                  purchasePrice: cisloNeboNull(productData.purchasePrice),
-                  minStock: celeNeboNull(productData.minStock),
-                  supplierId: productData.supplierId || null,
-                  supplierSku: productData.supplierSku.trim() || null,
-                }
-              : p
-          ),
-        }));
-        setEditingProduct(null);
-        cekaHlaska.current = "Produkt upraven";
-      });
-      setLowStockDialogOpen(true);
-      return;
-    }
-    
+  /* Úprava dílu mění jen popisné údaje. Počet kusů se ve formuláři nemění –
+     na to je +/− v detailu a Příjem/Výdej/Přesun, které se zapisují do
+     historie pohybů. Dřív formulář přepisoval celkový počet a rozdíl
+     tiše strkal do jednoho skladu. */
+  const updateProduct = (id: string, productData: typeof editProductData) => {
+    if (!productData.name.trim()) return;
     setData((d) => ({
       ...d,
       products: d.products.map((p) =>
@@ -1663,9 +1525,9 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
               ...p,
               name: productData.name.trim(),
               modelIds: productData.modelIds || [],
-              ...sladitStavy(p),
               price: parseFloat(productData.price) || 0,
               sku: productData.sku.trim() || undefined,
+              barcode: productData.barcode.trim() || null,
               description: productData.description.trim() || undefined,
               imageUrl: productData.imageUrl || undefined,
               repairIds: productData.repairIds.length > 0 ? productData.repairIds : undefined,
@@ -1679,7 +1541,28 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
       ),
     }));
     setEditingProduct(null);
-    cekaHlaska.current = "Produkt upraven";
+    cekaHlaska.current = "Díl upraven";
+  };
+
+  const zacitUpravu = (p: Product) => {
+    setEditProductData({
+      name: p.name,
+      stock: String(p.stock),
+      price: String(p.price),
+      sku: p.sku || "",
+      barcode: p.barcode || "",
+      description: p.description || "",
+      imageUrl: p.imageUrl || "",
+      repairIds: p.repairIds || [],
+      categoryId: p.categoryId || "",
+      modelIds: p.modelIds || [],
+      modelSearch: "",
+      purchasePrice: p.purchasePrice == null ? "" : String(p.purchasePrice),
+      minStock: p.minStock == null ? "" : String(p.minStock),
+      supplierId: p.supplierId || "",
+      supplierSku: p.supplierSku || "",
+    });
+    setEditingProduct(p.id);
   };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>, isEdit: boolean) => {
@@ -1802,91 +1685,91 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
     );
   };
 
-  /* Všechno kromě filtru zásoby. Z toho se počítají čísla v přepínači
-     (Skladem 12 · Vyprodáno 3…), aby seděla na to, co je zrovna vidět. */
-  const produktyPredZasobou = useMemo(() => {
-    let products = [...data.products];
-
-    // Filter by brand (all products for models of this brand)
-    if (selectedBrandId) {
-      const brandCategoryIds = devicesData.categories
-        .filter((c) => c.brandId === selectedBrandId)
-        .map((c) => c.id);
-      const brandModelIds = devicesData.models
-        .filter((m) => brandCategoryIds.includes(m.categoryId))
-        .map((m) => m.id);
-      products = products.filter((p) => p.modelIds.some((mid) => brandModelIds.includes(mid)));
-    }
-
-    // Filter by category (all products for models of this category)
-    if (selectedCategoryId) {
-      const categoryModelIds = devicesData.models
-        .filter((m) => m.categoryId === selectedCategoryId)
-        .map((m) => m.id);
-      products = products.filter((p) => p.modelIds.some((mid) => categoryModelIds.includes(mid)));
-    }
-
-    // Filter by model
-    if (selectedModelId) {
-      products = products.filter((p) => p.modelIds.includes(selectedModelId));
-    }
-
-    // Filter by product category
-    if (selectedProductCategoryId) {
-      products = products.filter((p) => p.categoryId === selectedProductCategoryId);
-    }
-
-    // Filter by search query
-    if (productSearchQuery.trim()) {
-      const query = productSearchQuery.toLowerCase();
-      products = products.filter((p) =>
-        p.name.toLowerCase().includes(query) ||
-        (p.sku && p.sku.toLowerCase().includes(query)) ||
-        (p.description && p.description.toLowerCase().includes(query))
-      );
-    }
-
-    return products;
-  }, [data.products, selectedBrandId, selectedCategoryId, selectedModelId, selectedProductCategoryId, productSearchQuery, devicesData]);
-
-  const pocty = useMemo(() => {
-    const p = produktyPredZasobou;
-    return {
-      all: p.length,
-      inStock: p.filter((x) => x.stock > 0).length,
-      lowStock: p.filter((x) => jePodMinimem(x)).length,
-      outOfStock: p.filter((x) => x.stock === 0).length,
-      noModels: p.filter((x) => x.modelIds.length === 0).length,
-    };
-  }, [produktyPredZasobou]);
-
   const skladyPobocky = useMemo(
     () => (activeBranchId ? data.warehouses.filter((w) => !w.branchId || w.branchId === activeBranchId) : data.warehouses),
     [data.warehouses, activeBranchId],
   );
-  const filteredProducts = useMemo(
-    () => produktyPredZasobou.filter(PODMINKA_ZASOBY[productStockFilter]),
-    [produktyPredZasobou, productStockFilter],
+  /* Které sklady se sčítají: vybraný, jinak sklady pobočky (null = všechny). */
+  const zobrazeneSklady = useMemo<string[] | null>(() => {
+    if (warehouseFilter !== "all") return [warehouseFilter];
+    return skladyPobocky.length === data.warehouses.length ? null : skladyPobocky.map((w) => w.id);
+  }, [warehouseFilter, skladyPobocky, data.warehouses.length]);
+  const kusy = useCallback((p: Product) => kusyVeSkladech(p, zobrazeneSklady), [zobrazeneSklady]);
+
+  /* Modely se značkou („Apple iPhone 13“) – hledá se i podle nich. */
+  const nazvyModelu = useMemo(() => {
+    const znacky = new Map(devicesData.brands.map((b) => [b.id, b.name]));
+    const kategorie = new Map(devicesData.categories.map((c) => [c.id, c.brandId]));
+    return new Map(devicesData.models.map((m) => [m.id, [znacky.get(kategorie.get(m.categoryId) ?? ""), m.name].filter(Boolean).join(" ")]));
+  }, [devicesData]);
+  const hledani = useMemo(
+    () => new Map(data.products.map((p) => [p.id, textProHledani(p, (id) => nazvyModelu.get(id))])),
+    [data.products, nazvyModelu],
   );
 
-  /* Dlaždice nahoře počítají z celého skladu, ne z filtru – jsou to
+  /* Všechno kromě filtru zásoby. Z toho se počítají čísla v čipech
+     (Skladem 12 · Vyprodáno 3…), aby seděla na to, co je zrovna vidět. */
+  const produktyPredZasobou = useMemo(() => {
+    let products = data.products;
+    if (selectedBrandId) {
+      const brandCategoryIds = new Set(devicesData.categories.filter((c) => c.brandId === selectedBrandId).map((c) => c.id));
+      const brandModelIds = new Set(devicesData.models.filter((m) => brandCategoryIds.has(m.categoryId)).map((m) => m.id));
+      products = products.filter((p) => p.modelIds.some((mid) => brandModelIds.has(mid)));
+    }
+    if (selectedCategoryId) {
+      const categoryModelIds = new Set(devicesData.models.filter((m) => m.categoryId === selectedCategoryId).map((m) => m.id));
+      products = products.filter((p) => p.modelIds.some((mid) => categoryModelIds.has(mid)));
+    }
+    if (selectedModelId) products = products.filter((p) => p.modelIds.includes(selectedModelId));
+    if (selectedProductCategoryId) products = products.filter((p) => p.categoryId === selectedProductCategoryId);
+    if (hledanyText.trim()) products = products.filter((p) => odpovidaDotazu(hledani.get(p.id) ?? "", hledanyText));
+    return products;
+  }, [data.products, selectedBrandId, selectedCategoryId, selectedModelId, selectedProductCategoryId, hledanyText, hledani, devicesData]);
+
+  const podminka = useCallback((f: FiltrZasoby) => (p: Product): boolean => {
+    const n = kusy(p);
+    switch (f) {
+      case "inStock": return n > 0;
+      case "dochazi": return dochazi({ stock: n, minStock: p.minStock });
+      case "outOfStock": return n === 0;
+      case "chybi": return (reservations.get(p.id) ?? 0) > n;
+      case "cesta": return (naCeste.get(p.id) ?? 0) > 0;
+      case "noModels": return p.modelIds.length === 0;
+      default: return true;
+    }
+  }, [kusy, reservations, naCeste]);
+
+  const pocty = useMemo(() => {
+    const p = produktyPredZasobou;
+    const n = (f: FiltrZasoby) => p.filter(podminka(f)).length;
+    return { all: p.length, inStock: n("inStock"), dochazi: n("dochazi"), outOfStock: n("outOfStock"), chybi: n("chybi"), cesta: n("cesta"), noModels: n("noModels") };
+  }, [produktyPredZasobou, podminka]);
+
+  const filteredProducts = useMemo(
+    () => seradDily(produktyPredZasobou.filter(podminka(productStockFilter)), razeni, kusy),
+    [produktyPredZasobou, podminka, productStockFilter, razeni, kusy],
+  );
+
+  /* Úkoly nahoře počítají z celého skladu (pobočky), ne z filtru – jsou to
      ukazatele stavu, ne shrnutí seznamu. Hodnota = kusy × nákupní cena;
      kde nákupní chybí, bere se prodejní, a dlaždice to řekne v tooltipu. */
-  const kpi = useMemo(() => {
-    let podMinimem = 0;
-    let vyprodano = 0;
-    let hodnota = 0;
-    let bezNakupni = 0;
+  const prehled = useMemo(() => {
+    let dochaziN = 0, vyprodano = 0, chybi = 0, cestaDilu = 0, cestaKusu = 0, hodnota = 0, bezNakupni = 0;
     for (const p of data.products) {
-      if (p.stock === 0) vyprodano += 1;
-      else if (jePodMinimem(p)) podMinimem += 1;
+      const n = kusy(p);
+      if (dochazi({ stock: n, minStock: p.minStock })) dochaziN += 1;
+      if (n === 0) vyprodano += 1;
+      if ((reservations.get(p.id) ?? 0) > n) chybi += 1;
+      const c = naCeste.get(p.id) ?? 0;
+      if (c > 0) { cestaDilu += 1; cestaKusu += c; }
       const cena = p.purchasePrice ?? p.price;
-      if (p.purchasePrice == null && p.stock > 0) bezNakupni += 1;
-      hodnota += p.stock * (Number.isFinite(cena) ? cena : 0);
+      if (p.purchasePrice == null && n > 0) bezNakupni += 1;
+      hodnota += n * (Number.isFinite(cena) ? cena : 0);
     }
-    return { podMinimem, vyprodano, hodnota, bezNakupni };
-  }, [data.products]);
+    return { dochazi: dochaziN, vyprodano, chybi, cestaDilu, cestaKusu, hodnota, bezNakupni };
+  }, [data.products, kusy, reservations, naCeste]);
 
+  const filtrAktivni = !!(selectedBrandId || selectedCategoryId || selectedModelId || selectedProductCategoryId);
   const vymazatFiltry = () => {
     setProductSearchQuery("");
     setSelectedBrandId(null);
@@ -1897,12 +1780,14 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
     setWarehouseFilter("all");
   };
 
-  const stockOptions: SegmentedOption<StockFilter>[] = [
-    { value: "all", label: <>Vše<Pocet n={pocty.all} /></> },
-    { value: "inStock", label: <>Skladem<Pocet n={pocty.inStock} /></> },
-    { value: "lowStock", label: <>Pod minimem<Pocet n={pocty.lowStock} /></>, title: "Produkty, kterých je skladem míň než jejich minimální zásoba (výchozí 5 ks)" },
-    { value: "outOfStock", label: <>Vyprodáno<Pocet n={pocty.outOfStock} /></> },
-    { value: "noModels", label: <>Bez modelu<Pocet n={pocty.noModels} /></>, title: "Produkty bez přiřazeného modelu zařízení" },
+  const cipy: { f: FiltrZasoby; popis: string; title?: string }[] = [
+    { f: "all", popis: "Vše" },
+    { f: "inStock", popis: "Skladem" },
+    { f: "dochazi", popis: "Dochází", title: "Skladem méně, než je minimální zásoba dílu (výchozí 5 ks), včetně vyprodaných" },
+    { f: "outOfStock", popis: "Vyprodáno" },
+    { f: "chybi", popis: "Chybí na zakázky", title: "Rezervováno pro zakázky víc kusů, než je skladem" },
+    { f: "cesta", popis: "Na cestě", title: "Objednáno u dodavatele, ještě nedorazilo" },
+    { f: "noModels", popis: "Bez modelu", title: "Díly bez přiřazeného modelu zařízení" },
   ];
 
   const selectedModel = devicesData.models.find((m) => m.id === selectedModelId);
@@ -2432,7 +2317,7 @@ POPIS: Náhradní baterie pro iPhone 15 Pro Max
             <Button variant="primary"
               onClick={executeImport} style={{ marginTop: 16, width: "100%" }}
             >
-              Provedit import ({importPreview.products.length} produktů)
+              Provést import ({importPreview.products.length} produktů)
             </Button>
           </div>
         )}
@@ -2440,23 +2325,142 @@ POPIS: Náhradní baterie pro iPhone 15 Pro Max
     );
   }
 
+  const vybranyDil = vybranyDilId ? data.products.find((p) => p.id === vybranyDilId) ?? null : null;
+
+  /** Nový díl; s EAN z čtečky nebo z hledání rovnou vyplněným. */
+  const otevritNovyDil = (ean?: string) => {
+    if (ean) setNewProduct((p) => ({ ...p, barcode: ean }));
+    setNewProductOpen(true);
+  };
+
+  /* Pole formuláře dílu – společná pro „Nový díl“ i „Upravit díl“. */
+  type HodnotyDilu = { name: string; price: string; purchasePrice: string; minStock: string; supplierId: string; supplierSku: string; barcode: string; sku: string; description: string; imageUrl: string; categoryId: string; repairIds: string[] };
+  const poleDilu = <T extends HodnotyDilu>(
+    v: T,
+    zmen: (patch: Partial<HodnotyDilu>) => void,
+    kde: "new" | "edit",
+    opravy: { id: string; name: string }[],
+    kategorie: ProductCategory[],
+    obrazekRef: React.RefObject<HTMLInputElement | null>,
+  ) => (
+    <>
+      <div style={{ display: "grid", gridTemplateColumns: isNarrow ? "1fr" : "1fr 1fr", gap: 10 }}>
+        <Field label="Kód (SKU)" optional hint="Váš vlastní kód dílu.">
+          {({ id }) => <Input id={id} value={v.sku} onChange={(e) => zmen({ sku: e.target.value })} autoComplete="off" />}
+        </Field>
+        <Field label="EAN / čárový kód" optional hint="Načtete čtečkou do pole.">
+          {({ id }) => (
+            <Input id={id} value={v.barcode} inputMode="numeric" maxLength={64} autoComplete="off" onChange={(e) => zmen({ barcode: e.target.value })}
+              onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); /* čtečka končí Enterem – neodesílat formulář */ }} />
+          )}
+        </Field>
+      </div>
+      {poleObjednavani(v, (patch) => zmen(patch), kde, inputStyle)}
+      <Field label="Kategorie dílu" optional>
+        {({ id }) => (
+          <Select id={id} value={v.categoryId} onChange={(e) => zmen({ categoryId: e.target.value })}>
+            <option value="">Bez kategorie</option>
+            {kategorie.map((cat) => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
+          </Select>
+        )}
+      </Field>
+      <Field label="Popis" optional>
+        {({ id }) => <Textarea id={id} rows={2} value={v.description} onChange={(e) => zmen({ description: e.target.value })} />}
+      </Field>
+      <div className="ui-field">
+        <span className="ui-field__label">Obrázek <span className="ui-field__optional">(nepovinné)</span></span>
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+          {v.imageUrl && <img src={v.imageUrl} alt="Náhled dílu" style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 8, border }} />}
+          <input ref={obrazekRef} type="file" accept="image/*" hidden onChange={(e) => { handleImageUpload(e, kde === "edit"); e.target.value = ""; }} />
+          <Button variant="soft" size="sm" icon={<CameraIcon size={14} />} disabled={nahravamObrazek} onClick={() => obrazekRef.current?.click()}>
+            {nahravamObrazek ? "Nahrávám…" : v.imageUrl ? "Změnit obrázek" : "Vybrat obrázek"}
+          </Button>
+          {v.imageUrl && (
+            <Button variant="ghost" size="sm" onClick={() => { void smazObrazekProduktu(supabase, v.imageUrl); zmen({ imageUrl: "" }); }}>
+              Odstranit
+            </Button>
+          )}
+        </div>
+      </div>
+      {opravy.length > 0 && (
+        <div className="ui-field">
+          <span className="ui-field__label">Používá se u oprav <span className="ui-field__optional">(díl se při přidání opravy na zakázku sám rezervuje)</span></span>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 160, overflowY: "auto", padding: 8, border, borderRadius: 8 }}>
+            {opravy.map((repair) => (
+              <label key={repair.id} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", minHeight: 28 }}>
+                <input
+                  type="checkbox"
+                  checked={v.repairIds.includes(repair.id)}
+                  onChange={(e) => zmen({ repairIds: e.target.checked ? [...v.repairIds, repair.id] : v.repairIds.filter((x) => x !== repair.id) })}
+                />
+                <span style={{ fontSize: 13 }}>{repair.name}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
+  );
+
+  const upravovany = editingProduct ? data.products.find((p) => p.id === editingProduct) ?? null : null;
+  const opravyUpravovaneho = upravovany
+    ? (devicesData.repairs || []).filter((r) => r.modelIds && editProductData.modelIds.some((m) => r.modelIds.includes(m)))
+    : [];
+
+  const vyberySkladuARazeni = (
+    <>
+    {skladyPobocky.length > 1 && (
+      <Select
+        aria-label="Který sklad ukazovat"
+        value={warehouseFilter}
+        onChange={(e) => setWarehouseFilter(e.target.value)}
+        style={{ flex: isNarrow ? "1 1 140px" : "0 0 auto", minWidth: 0, width: isNarrow ? "auto" : undefined }}
+      >
+        <option value="all">{hasBranches && activeBranchId ? "Sklady pobočky" : "Všechny sklady"}</option>
+        {skladyPobocky.map((w) => (
+          <option key={w.id} value={w.id}>{w.name}</option>
+        ))}
+      </Select>
+    )}
+    <Select
+      aria-label="Řazení"
+      value={razeni}
+      onChange={(e) => setRazeni(e.target.value as Razeni)}
+      style={{ flex: isNarrow ? "1 1 140px" : "0 0 auto", minWidth: 0, width: isNarrow ? "auto" : undefined }}
+    >
+      {(Object.keys(POPIS_RAZENI) as Razeni[]).map((r) => (
+        <option key={r} value={r}>Řadit: {POPIS_RAZENI[r]}</option>
+      ))}
+    </Select>
+    </>
+  );
+
   return (
     <div data-tour="inventory-main" style={{ display: "flex", flexDirection: "column", gap: "var(--space-5)" }}>
       <PageHeader
         title="Sklad"
         subtitle={`${sklonuj(data.products.length, ["produkt", "produkty", "produktů"])} · ${sklonuj(data.warehouses.length, ["sklad", "sklady", "skladů"])}`}
         actions={
-          zalozka === "products" ? (
+          zalozka === "products" && !isNarrow ? (
           <>
-            <Button variant="primary" icon={<BoxIcon size={14} />} data-tour="inventory-restock" onClick={() => setRestockOpen(true)}>
-              Naskladnit
+            {canAdjustInventoryQuantity && (
+              <Button variant="primary" icon={<BoxIcon size={14} />} data-tour="inventory-restock" onClick={() => setRestockOpen(true)}>
+                Příjem zboží
+              </Button>
+            )}
+            {canEditInventory && (
+              <Button variant="soft" icon={<PlusIcon size={14} />} data-tour="inventory-novy" onClick={() => otevritNovyDil()}>
+                Nový díl
+              </Button>
+            )}
+            <Button variant="ghost" icon={<DownloadIcon size={14} />} onClick={exportovatCsv} disabled={filteredProducts.length === 0} title="Stáhnout zobrazené díly jako CSV pro Excel">
+              Export
             </Button>
-            <Button variant="soft" icon={<PlusIcon size={14} />} data-tour="inventory-novy" onClick={() => setNewProductOpen(true)}>
-              Nový produkt
-            </Button>
-            <Button variant="soft" icon={<DownloadIcon size={14} />} data-tour="inventory-import" onClick={() => setShowImport(true)}>
-              Import
-            </Button>
+            {canEditInventory && (
+              <Button variant="ghost" icon={<DownloadIcon size={14} />} data-tour="inventory-import" onClick={() => setShowImport(true)}>
+                Import
+              </Button>
+            )}
           </>
           ) : undefined
         }
@@ -2517,641 +2521,249 @@ POPIS: Náhradní baterie pro iPhone 15 Pro Max
 
       {zalozka === "products" && (
       <>
-      <KpiStrip
-        pocetProduktu={data.products.length}
-        podMinimem={kpi.podMinimem}
-        vyprodano={kpi.vyprodano}
-        hodnotaSkladu={kpi.hodnota}
-        bezNakupniCeny={kpi.bezNakupni}
-        aktivniFiltr={productStockFilter}
+      <PrehledSkladu
+        dochazi={prehled.dochazi}
+        vyprodano={prehled.vyprodano}
+        chybiNaZakazky={prehled.chybi}
+        naCesteDilu={prehled.cestaDilu}
+        naCesteKusu={prehled.cestaKusu}
+        hodnota={prehled.hodnota}
+        bezNakupniCeny={prehled.bezNakupni}
+        filtr={productStockFilter}
         onFiltr={setProductStockFilter}
       />
 
-      {/* PRODUKTY – hlavní obsah stránky. Filtry sedí přímo nad seznamem;
-          správa skladů a kategorií je až dole, sbalená. */}
-      <div style={card} data-tour="inventory-products">
-        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", flexWrap: "wrap" }}>
-          <SectionHeading icon={<BoxIcon size={16} />}>Produkty</SectionHeading>
-          {ukazatViditelnost && filteredProducts.length > 0 && (
-            <div style={{ display: "flex", gap: 6, marginLeft: "auto", alignItems: "center" }}>
-              <span style={{ fontSize: 11, color: "var(--muted)" }}>
-                Posílat do veřejného API ({filteredProducts.length} zobrazených):
-              </span>
-              <Button variant="ghost" size="sm" onClick={() => hromadnaViditelnost(true)}>
-                Zveřejnit vše
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => hromadnaViditelnost(false)}>
-                Skrýt vše
-              </Button>
+      {!canAdjustInventoryQuantity && !canEditInventory && (
+        <div className="sk-rada sk-rada--info">Sklad máte jen pro čtení. Díly a počty kusů mění člen s právem upravovat sklad.</div>
+      )}
+
+      {/* DÍLY – seznam vlevo, detail vybraného dílu vpravo (na telefonu přes celou obrazovku). */}
+      <div className={`sk-rozlozeni${vybranyDil && !isNarrow ? "" : " sk-rozlozeni--bez-detailu"}`}>
+        <div className="sk-panel" data-tour="inventory-products">
+          {data.products.length === 0 ? (
+            <div style={{ padding: "var(--space-4)" }}>
+              <PrazdnyStav
+                nadpis="Zatím žádné díly"
+                text="Přidejte první díl s nákupní cenou, nebo naimportujte celý sklad z CSV. Díl navázaný na opravu se pak při přidání na zakázku sám rezervuje."
+                akce={
+                  <>
+                    {canEditInventory && (
+                      <Button variant="primary" icon={<PlusIcon size={14} />} onClick={() => otevritNovyDil()}>
+                        Přidat první díl
+                      </Button>
+                    )}
+                    {canEditInventory && (
+                      <Button variant="soft" icon={<DownloadIcon size={14} />} onClick={() => setShowImport(true)}>
+                        Import z CSV
+                      </Button>
+                    )}
+                    {/* Průvodce skladem spouští App.tsx (posluchač jobsheet:pruvodce). */}
+                    <Button variant="ghost" onClick={() => window.dispatchEvent(new CustomEvent("jobsheet:pruvodce", { detail: { id: "sklad" } }))}>
+                      Ukázat, jak
+                    </Button>
+                  </>
+                }
+              />
             </div>
+          ) : (
+            <>
+              <div className="sk-panel__hlava">
+                <div className="sk-hledani">
+                  <div className="sk-hledani__pole">
+                    <span aria-hidden="true"><SearchIcon size={15} /></span>
+                    <Input
+                      type="search"
+                      aria-label="Hledat produkt"
+                      placeholder={isNarrow ? "Díl, kód, EAN, model…" : "Hledat díl, kód, EAN nebo model… (čtečka: naskenujte a Enter)"}
+                      value={productSearchQuery}
+                      enterKeyHint="search"
+                      autoComplete="off"
+                      onChange={(e) => setProductSearchQuery(e.target.value)}
+                      onKeyDown={(e) => {
+                        /* Čtečka čárových kódů končí Enterem: přesný kód rovnou otevře díl. */
+                        if (e.key !== "Enter") return;
+                        const dil = najdiPodleKodu(productSearchQuery, data.products) ?? (filteredProducts.length === 1 ? filteredProducts[0] : null);
+                        if (dil) {
+                          e.preventDefault();
+                          setVybranyDilId(dil.id);
+                        }
+                      }}
+                    />
+                  </div>
+                  {!isNarrow && vyberySkladuARazeni}
+                  <Button
+                    variant={filtrAktivni || filtryOtevrene ? "soft" : "ghost"}
+                    size="sm"
+                    aria-expanded={filtryOtevrene}
+                    onClick={() => setFiltryOtevrene((o) => !o)}
+                    style={{ minHeight: isNarrow ? 40 : undefined }}
+                  >
+                    Filtry{filtrAktivni || (isNarrow && (warehouseFilter !== "all" || razeni !== "nazev")) ? " ●" : ""}
+                  </Button>
+                </div>
+
+                <div className="sk-cipy" role="group" aria-label="Filtr zásoby">
+                  {cipy.map((c) => (
+                    <button
+                      key={c.f}
+                      type="button"
+                      className="sk-cip"
+                      aria-pressed={productStockFilter === c.f}
+                      title={c.title}
+                      onClick={() => setProductStockFilter(c.f)}
+                    >
+                      {c.popis} <b>{pocty[c.f]}</b>
+                    </button>
+                  ))}
+                </div>
+
+                {filtryOtevrene && (
+                  <div style={{ display: "grid", gap: 10 }}>
+                    {isNarrow && <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{vyberySkladuARazeni}</div>}
+                    {data.productCategories.length > 0 && (
+                      <div className="sk-filtry">
+                        <Field label="Kategorie dílu">
+                          {({ id }) => (
+                            <Select id={id} value={selectedProductCategoryId ?? ""} onChange={(e) => setSelectedProductCategoryId(e.target.value || null)}>
+                              <option value="">Všechny kategorie</option>
+                              {data.productCategories.map((c) => (
+                                <option key={c.id} value={c.id}>{c.name}</option>
+                              ))}
+                            </Select>
+                          )}
+                        </Field>
+                      </div>
+                    )}
+                    {devicesData.brands.length > 0 && (
+                      <DeviceFilter
+                        brands={devicesData.brands}
+                        categories={devicesData.categories}
+                        models={devicesData.models}
+                        brandId={selectedBrandId}
+                        categoryId={selectedCategoryId}
+                        modelId={selectedModelId}
+                        onBrand={(id) => {
+                          setSelectedBrandId(id);
+                          setSelectedCategoryId(null);
+                          setSelectedModelId(null);
+                        }}
+                        onCategory={(id) => {
+                          setSelectedCategoryId(id);
+                          setSelectedModelId(null);
+                        }}
+                        onModel={setSelectedModelId}
+                        onClear={() => {
+                          setSelectedBrandId(null);
+                          setSelectedCategoryId(null);
+                          setSelectedModelId(null);
+                        }}
+                      />
+                    )}
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                      {(filtrAktivni || productStockFilter !== "all" || productSearchQuery) && (
+                        <Button variant="ghost" size="sm" icon={<XIcon size={14} />} onClick={vymazatFiltry}>Vymazat filtry</Button>
+                      )}
+                      {isNarrow && (
+                        <Button variant="ghost" size="sm" icon={<DownloadIcon size={14} />} onClick={exportovatCsv} disabled={filteredProducts.length === 0}>Export CSV</Button>
+                      )}
+                      {isNarrow && canEditInventory && (
+                        <Button variant="ghost" size="sm" icon={<DownloadIcon size={14} />} data-tour="inventory-import" onClick={() => setShowImport(true)}>Import</Button>
+                      )}
+                      {ukazatViditelnost && canEditInventory && filteredProducts.length > 0 && (
+                        <>
+                          <span style={{ fontSize: 12, color: "var(--muted)", marginLeft: "auto" }}>
+                            Veřejné API ({filteredProducts.length} zobrazených):
+                          </span>
+                          <Button variant="ghost" size="sm" onClick={() => hromadnaViditelnost(true)}>Zveřejnit vše</Button>
+                          <Button variant="ghost" size="sm" onClick={() => hromadnaViditelnost(false)}>Skrýt vše</Button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {filteredProducts.length === 0 ? (
+                <div style={{ padding: "var(--space-4)" }}>
+                  <PrazdnyStav
+                    nadpis="Nic neodpovídá filtru"
+                    text={vypadaJakoKod(productSearchQuery) && canEditInventory ? "Díl s tímhle kódem ve skladu není. Můžete ho rovnou založit." : "Zkuste jiné hledání, nebo filtr vymažte."}
+                    akce={
+                      <>
+                        <Button variant="soft" icon={<XIcon size={14} />} onClick={vymazatFiltry}>
+                          Vymazat filtr
+                        </Button>
+                        {vypadaJakoKod(productSearchQuery) && canEditInventory && (
+                          <Button variant="primary" icon={<PlusIcon size={14} />} onClick={() => otevritNovyDil(productSearchQuery.trim())}>
+                            Založit díl s tímto EAN
+                          </Button>
+                        )}
+                      </>
+                    }
+                  />
+                </div>
+              ) : (
+                <SeznamDilu
+                  key={`${productStockFilter}|${hledanyText}|${razeni}|${warehouseFilter}|${selectedModelId}|${selectedProductCategoryId}`}
+                  dily={filteredProducts}
+                  vybranyId={vybranyDilId}
+                  onVyber={setVybranyDilId}
+                  kusy={(p) => kusyVeSkladech(p, zobrazeneSklady)}
+                  rezervovano={(id) => reservations.get(id) ?? 0}
+                  naCeste={(id) => naCeste.get(id) ?? 0}
+                  popis={(p) =>
+                    [p.sku, p.modelIds.length ? p.modelIds.slice(0, 2).map((id) => nazvyModelu.get(id)).filter(Boolean).join(", ") + (p.modelIds.length > 2 ? ` +${p.modelIds.length - 2}` : "") : "bez modelu"]
+                      .filter(Boolean)
+                      .join(" · ")
+                  }
+                />
+              )}
+            </>
           )}
         </div>
 
-        {data.products.length === 0 ? (
-          <PrazdnyStav
-            nadpis="Zatím žádné produkty"
-            text="Přidejte první díl s nákupní cenou, nebo naimportujte celý sklad z CSV. Díl navázaný na opravu se pak při přidání na zakázku sám rezervuje."
-            akce={
-              <>
-                <Button variant="primary" icon={<PlusIcon size={14} />} onClick={() => setNewProductOpen(true)}>
-                  Přidat první díl
-                </Button>
-                <Button variant="soft" icon={<DownloadIcon size={14} />} onClick={() => setShowImport(true)}>
-                  Import z CSV
-                </Button>
-                {/* Průvodce skladem spouští App.tsx (posluchač jobsheet:pruvodce). */}
-                <Button variant="ghost" onClick={() => window.dispatchEvent(new CustomEvent("jobsheet:pruvodce", { detail: { id: "sklad" } }))}>
-                  Ukázat, jak
-                </Button>
-              </>
-            }
+        {vybranyDil && (
+          <DetailDilu
+            key={vybranyDil.id}
+            dil={vybranyDil}
+            serviceId={activeServiceId}
+            sklady={warehouseFilter === "all" ? skladyPobocky : skladyPobocky.filter((w) => w.id === warehouseFilter)}
+            rezervovano={reservations.get(vybranyDil.id) ?? 0}
+            naCeste={naCeste.get(vybranyDil.id) ?? 0}
+            spotreba90={spotreba.get(vybranyDil.id) ?? 0}
+            dodaciLhuta={suppliers.find((x) => x.id === vybranyDil.supplierId)?.leadDays ?? null}
+            dodavatel={suppliers.find((x) => x.id === vybranyDil.supplierId)?.name ?? null}
+            kategorie={vybranyDil.categoryId ? data.productCategories.find((c) => c.id === vybranyDil.categoryId)?.name ?? null : null}
+            modely={vybranyDil.modelIds.map((id) => nazvyModelu.get(id)).filter(Boolean).join(", ")}
+            canAdjust={canAdjustInventoryQuantity}
+            canEdit={canEditInventory}
+            stitekApi={canEditInventory ? stitekViditelnosti("products", vybranyDil) : null}
+            onZavrit={() => setVybranyDilId(null)}
+            onUpravit={() => zacitUpravu(vybranyDil)}
+            onSmazat={() => askDeleteProduct(vybranyDil)}
+            onUpravKusy={(wid, delta) => adjustStock(vybranyDil.id, wid, delta)}
+            onPohyb={setPohyb}
+            onObjednat={(ks) => void objednatProdukt(vybranyDil, ks)}
           />
-        ) : (
-          <>
-            <Toolbar style={{ marginBottom: "var(--space-3)" }}>
-              <div style={{ flex: "1 1 240px", minWidth: 0, position: "relative" }}>
-                <span aria-hidden="true" style={{ position: "absolute", left: "var(--space-3)", top: "50%", transform: "translateY(-50%)", color: "var(--muted)", display: "inline-flex" }}>
-                  <SearchIcon size={14} />
-                </span>
-                <Input
-                  aria-label="Hledat produkt"
-                  placeholder="Hledat produkt (název, SKU, popis)…"
-                  value={productSearchQuery}
-                  onChange={(e) => setProductSearchQuery(e.target.value)}
-                  style={{ paddingLeft: "calc(var(--space-3) + 22px)" }}
-                />
-              </div>
-              {skladyPobocky.length > 1 && skladyPobocky.length <= 4 && (
-                <Segmented
-                  size="sm"
-                  ariaLabel="Který sklad ukazovat"
-                  value={warehouseFilter}
-                  options={[{ value: "all", label: "Všechny sklady" }, ...skladyPobocky.map((w) => ({ value: w.id, label: w.name }))]}
-                  onChange={setWarehouseFilter}
-                />
-              )}
-              {skladyPobocky.length > 4 && (
-                <select
-                  className="ui-input"
-                  aria-label="Který sklad ukazovat"
-                  value={warehouseFilter}
-                  onChange={(e) => setWarehouseFilter(e.target.value)}
-                  style={{ width: "auto", padding: "6px var(--space-3)", fontSize: "var(--text-sm)" }}
-                >
-                  <option value="all">Všechny sklady</option>
-                  {skladyPobocky.map((w) => (
-                    <option key={w.id} value={w.id}>{w.name}</option>
-                  ))}
-                </select>
-              )}
-              <ToolbarSpacer />
-              <Segmented
-                size="sm"
-                ariaLabel="Zobrazení"
-                value={productDisplayMode}
-                options={[
-                  { value: "grid", label: "Mřížka" },
-                  { value: "list", label: "Seznam" },
-                  { value: "compact", label: "Kompaktní" },
-                ]}
-                onChange={setProductDisplayMode}
-              />
-            </Toolbar>
-
-            <Toolbar style={{ marginBottom: "var(--space-3)" }}>
-              <Segmented size="sm" ariaLabel="Filtr zásoby" value={productStockFilter} options={stockOptions} onChange={setProductStockFilter} />
-            </Toolbar>
-
-            {data.productCategories.length > 0 && (
-              <Toolbar style={{ marginBottom: "var(--space-3)" }}>
-                <span style={filtrPopisek}>Kategorie</span>
-                <Segmented
-                  size="sm"
-                  ariaLabel="Kategorie produktu"
-                  value={selectedProductCategoryId ?? ""}
-                  options={[{ value: "", label: "Všechny" }, ...data.productCategories.map((c) => ({ value: c.id, label: c.name }))]}
-                  onChange={(v) => setSelectedProductCategoryId(v || null)}
-                />
-              </Toolbar>
-            )}
-
-            {devicesData.brands.length > 0 && (
-              <div style={{ marginBottom: "var(--space-4)" }}>
-                <DeviceFilter
-                  brands={devicesData.brands}
-                  categories={devicesData.categories}
-                  models={devicesData.models}
-                  brandId={selectedBrandId}
-                  categoryId={selectedCategoryId}
-                  modelId={selectedModelId}
-                  onBrand={(id) => {
-                    setSelectedBrandId(id);
-                    setSelectedCategoryId(null);
-                    setSelectedModelId(null);
-                  }}
-                  onCategory={(id) => {
-                    setSelectedCategoryId(id);
-                    setSelectedModelId(null);
-                  }}
-                  onModel={setSelectedModelId}
-                  onClear={() => {
-                    setSelectedBrandId(null);
-                    setSelectedCategoryId(null);
-                    setSelectedModelId(null);
-                  }}
-                />
-              </div>
-            )}
-
-            {filteredProducts.length === 0 ? (
-              <PrazdnyStav
-                nadpis="Nic neodpovídá filtru"
-                text="Zkuste jiné hledání, nebo filtr vymažte."
-                akce={
-                  <Button variant="soft" icon={<XIcon size={14} />} onClick={vymazatFiltry}>
-                    Vymazat filtr
-                  </Button>
-                }
-              />
-            ) : (
-              <>
-              {/* Products Display */}
-              <div style={{ 
-                display: productDisplayMode === "grid" ? "grid" : "flex",
-                gridTemplateColumns: productDisplayMode === "grid" ? "repeat(auto-fill, minmax(min(100%, 300px), 1fr))" : undefined,
-                flexWrap: productDisplayMode === "grid" ? undefined : productDisplayMode === "list" ? "nowrap" : "wrap",
-                flexDirection: productDisplayMode === "list" ? "column" : "row",
-                gap: productDisplayMode === "compact" ? 8 : 16,
-                alignItems: productDisplayMode === "grid" ? "stretch" : undefined
-              }}>
-                {filteredProducts.map((p) => {
-                  const productModels = devicesData.models.filter((m) => p.modelIds.includes(m.id));
-                  const productCategory = p.categoryId ? data.productCategories.find((c) => c.id === p.categoryId) : null;
-                  const isEditing = editingProduct === p.id;
-                  const availableRepairsForProduct = (devicesData.repairs || []).filter((r: any) => r.modelIds && productModels.some((m) => r.modelIds.includes(m.id)));
-                  const hasNoModels = p.modelIds.length === 0;
-
-                  return (
-                    <div
-                      key={p.id}
-                        style={{
-                        padding: productDisplayMode === "compact" ? 12 : 16,
-                        borderRadius: 12,
-                        border: hasNoModels ? "1px solid var(--border)" : border,
-                          background: "var(--panel)",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: productDisplayMode === "compact" ? 8 : 12,
-                        flex: productDisplayMode === "grid" ? "1 1 auto" : productDisplayMode === "list" ? "0 0 auto" : "1 1 250px",
-                        minWidth: productDisplayMode === "list" ? "100%" : 0,
-                        height: productDisplayMode === "grid" ? "100%" : productDisplayMode === "compact" ? "auto" : "auto",
-                        minHeight: productDisplayMode === "grid" ? 320 : productDisplayMode === "compact" ? 220 : "auto",
-                        position: "relative",
-                        alignItems: "stretch",
-                      }}
-                    >
-                      {isEditing ? (
-                          <div style={{ display: "grid", gap: 8 }}>
-                            <input
-                              placeholder="Název produktu…"
-                              value={editProductData.name}
-                            onChange={(e) => setEditProductData((d) => ({ ...d, name: e.target.value }))}
-                              style={{ ...inputStyle, fontSize: 13, padding: "8px 10px" }}
-                            />
-                            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                              <input
-                                placeholder="Sklad (ks)"
-                                type="number"
-                                value={editProductData.stock}
-                              onChange={(e) => setEditProductData((d) => ({ ...d, stock: e.target.value }))}
-                                style={{ ...inputStyle, fontSize: 13, padding: "8px 10px" }}
-                              />
-                              <input
-                                placeholder="Cena (Kč)"
-                                type="number"
-                                value={editProductData.price}
-                              onChange={(e) => setEditProductData((d) => ({ ...d, price: e.target.value }))}
-                                style={{ ...inputStyle, fontSize: 13, padding: "8px 10px" }}
-                              />
-                            </div>
-                            {poleObjednavani(editProductData, (patch) => setEditProductData((d) => ({ ...d, ...patch })), "edit", { ...inputStyle, fontSize: 13, padding: "8px 10px" })}
-                            <input
-                              placeholder="SKU (volitelné)"
-                              value={editProductData.sku}
-                            onChange={(e) => setEditProductData((d) => ({ ...d, sku: e.target.value }))}
-                              style={{ ...inputStyle, fontSize: 13, padding: "8px 10px" }}
-                            />
-                            <textarea
-                              placeholder="Popis (volitelné)…"
-                              value={editProductData.description}
-                            onChange={(e) => setEditProductData((d) => ({ ...d, description: e.target.value }))}
-                            style={{ ...inputStyle, minHeight: 60, resize: "vertical", fontSize: 13, padding: "8px 10px" }}
-                          />
-                          <div>
-                            <label style={{ fontSize: 12, color: "var(--muted)", marginBottom: 4, display: "block" }}>
-                              Modely (samodoplnovací výběr)
-                            </label>
-                            <div style={{ position: "relative" }}>
-                              <input
-                                placeholder="Hledat model (např. dyson)…"
-                                value={editProductData.modelSearch}
-                                onChange={(e) => setEditProductData((d) => ({ ...d, modelSearch: e.target.value }))}
-                                style={{ ...inputStyle, fontSize: 13, padding: "8px 10px" }}
-                              />
-                              {editProductData.modelSearch && (
-                                <div style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 1000, background: "var(--panel)", border, borderRadius: 8, marginTop: 4, maxHeight: 200, overflowY: "auto" }}>
-                                  {devicesData.models
-                                    .filter((m) =>
-                                      m.name.toLowerCase().includes(editProductData.modelSearch.toLowerCase()) &&
-                                      !editProductData.modelIds.includes(m.id)
-                                    )
-                                    .slice(0, 10)
-                                    .map((m) => (
-                                      <div
-                                        key={m.id}
-                                        onClick={() => {
-                                          setEditProductData((prev) => ({
-                                            ...prev,
-                                            modelIds: [...prev.modelIds, m.id],
-                                            modelSearch: "",
-                                          }));
-                                        }}
-                                        style={{
-                                          padding: "8px 12px",
-                                          cursor: "pointer",
-                                          fontSize: 13,
-                                          borderBottom: border,
-                                        }}
-                                        onMouseEnter={(e) => {
-                                          e.currentTarget.style.background = "var(--accent-soft)";
-                                        }}
-                                        onMouseLeave={(e) => {
-                                          e.currentTarget.style.background = "transparent";
-                                        }}
-                                      >
-                                        {m.name}
-                                      </div>
-                                    ))}
-                                </div>
-                              )}
-                            </div>
-                            {editProductData.modelIds.length > 0 && (
-                              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
-                                {editProductData.modelIds.map((mid) => {
-                                  const model = devicesData.models.find((m) => m.id === mid);
-                                  if (!model) return null;
-                                  return (
-                                    <div
-                                      key={mid}
-                                      style={{
-                                        padding: "4px 10px",
-                                        background: "var(--accent-soft)",
-                                        borderRadius: 6,
-                                        fontSize: 12,
-                                        display: "flex",
-                                        alignItems: "center",
-                                        gap: 6,
-                                      }}
-                                    >
-                                      <span>{model.name}</span>
-                                      <button
-                                        onClick={() => {
-                                          setEditProductData((prev) => ({
-                                            ...prev,
-                                            modelIds: prev.modelIds.filter((id) => id !== mid),
-                                          }));
-                                        }}
-                                        style={{
-                                          background: "none",
-                                          border: "none",
-                                          color: "var(--accent)",
-                                          cursor: "pointer",
-                                          fontSize: 14,
-                                          padding: 0,
-                                          width: 16,
-                                          height: 16,
-                                          display: "flex",
-                                          alignItems: "center",
-                                          justifyContent: "center",
-                                        }}
-                                      >
-                                        ×
-                                      </button>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
-                          </div>
-                          <div>
-                            <label style={{ fontSize: 12, color: "var(--muted)", marginBottom: 4, display: "block" }}>
-                              Kategorie produktu (volitelné)
-                            </label>
-                            <select
-                              value={editProductData.categoryId}
-                              onChange={(e) => setEditProductData((d) => ({ ...d, categoryId: e.target.value }))}
-                              style={{ ...inputStyle, fontSize: 13, padding: "8px 10px" }}
-                            >
-                              <option value="">Bez kategorie</option>
-                              {data.productCategories
-                                .filter((cat) => {
-                                  const product = data.products.find((p) => editingProduct === p.id);
-                                  if (!product) return true;
-                                  if (product.modelIds.length === 0) return true;
-                                  return product.modelIds.some((mid) => (cat.modelIds || []).includes(mid));
-                                })
-                                .map((cat) => (
-                                  <option key={cat.id} value={cat.id}>
-                                    {cat.name}
-                                  </option>
-                                ))}
-                            </select>
-                          </div>
-                          <div>
-                            <label style={{ fontSize: 12, color: "var(--muted)", marginBottom: 4, display: "block" }}>
-                              Obrázek produktu (volitelné){nahravamObrazek ? " – nahrávám…" : ""}
-                            </label>
-                            <input
-                              type="file"
-                              accept="image/*"
-                              onChange={(e) => handleImageUpload(e, true)}
-                              style={{ ...inputStyle, fontSize: 13, padding: "8px 10px" }}
-                            />
-                            {editProductData.imageUrl && (
-                              <div style={{ marginTop: 8 }}>
-                                <img src={editProductData.imageUrl} alt="Preview" style={{ maxWidth: "100%", maxHeight: 150, borderRadius: 8, border }} />
-                                <Button variant="danger" size="sm"
-                                  onClick={() => { void smazObrazekProduktu(supabase, editProductData.imageUrl); setEditProductData((d) => ({ ...d, imageUrl: "" })); }} style={{ marginTop: 8,  fontSize: 12 }}
-                                >
-                                  Odstranit obrázek
-                                </Button>
-                              </div>
-                            )}
-                          </div>
-                          {availableRepairsForProduct.length > 0 && (
-                            <div>
-                              <label style={{ fontSize: 12, color: "var(--muted)", marginBottom: 4, display: "block" }}>
-                                Používá se u oprav (volitelné)
-                              </label>
-                              <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 150, overflowY: "auto", padding: 8, border, borderRadius: 8 }}>
-                                {availableRepairsForProduct.map((repair) => (
-                                  <label key={repair.id} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
-                                    <input
-                                      type="checkbox"
-                                      checked={editProductData.repairIds.includes(repair.id)}
-                                      onChange={(e) => {
-                                        if (e.target.checked) {
-                                          setEditProductData((d) => ({ ...d, repairIds: [...d.repairIds, repair.id] }));
-                                        } else {
-                                          setEditProductData((d) => ({ ...d, repairIds: d.repairIds.filter((id) => id !== repair.id) }));
-                                        }
-                                      }}
-                                    />
-                                    <span style={{ fontSize: 13 }}>{repair.name}</span>
-                                  </label>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                            <div style={{ display: "flex", gap: 6 }}>
-                              <Button variant="primary" onClick={() => updateProduct(p.id, editProductData)} style={{ flex: 1 }}>
-                                Uložit
-                              </Button>
-                              <Button variant="soft" onClick={() => setEditingProduct(null)}>
-                                Zrušit
-                              </Button>
-                            </div>
-                          </div>
-                        ) : productDisplayMode === "list" ? (
-                          <>
-                          {/* Řádek jako u oprav: vlevo popis, vpravo cena, sklad a akce.
-                              Na telefonu pod sebou – pravá skupina je širší než displej
-                              a levý sloupec se jinak zmáčkl na jedno písmeno na řádek. */}
-                          <div style={{ display: "flex", flexDirection: isNarrow ? "column" : "row", alignItems: isNarrow ? "stretch" : "flex-start", gap: isNarrow ? 10 : 16 }}>
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                              <div style={{ fontWeight: 800, fontSize: 14, color: "var(--text)", marginBottom: 2, display: "flex", alignItems: "center", gap: 8, flexWrap: isNarrow ? "wrap" : "nowrap" }}>
-                                {/* Na telefonu má název celý řádek, štítky jdou pod něj – jinak z názvu zbylo „Originální bat…“. */}
-                                <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: isNarrow ? "normal" : "nowrap", flex: isNarrow ? "1 1 100%" : "0 1 auto" }}>{p.name}</span>
-                                {stitekViditelnosti("products", p)}
-                                {stitkyObjednavek(p)}
-                                {hasNoModels && (
-                                  <span style={{
-                                    padding: "2px 6px",
-                                    background: "var(--accent-soft)",
-                                    borderRadius: 4,
-                                    fontSize: "var(--text-xs)",
-                                    fontWeight: 700,
-                                    color: "var(--muted)",
-                                    whiteSpace: "nowrap",
-                                  }}>
-                                    Nezávislý produkt
-                                  </span>
-                                )}
-                              </div>
-                              {productModels.length > 0 && (
-                                /* Zkrácený výčet, celý je v titulku – stejně jako u oprav. */
-                                <div
-                                  style={{ fontSize: 11, color: "var(--muted)" }}
-                                  title={productModels.map((m) => m.name).join(", ")}
-                                >
-                                  {productModels.slice(0, 3).map((m) => m.name).join(", ")}
-                                  {productModels.length > 3 && ` a ${productModels.length - 3} dalších`}
-                                </div>
-                              )}
-                              <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2, overflowWrap: "anywhere" }}>
-                                {[productCategory?.name, p.sku ? `SKU: ${p.sku}` : null].filter(Boolean).join(" · ") || "—"}
-                              </div>
-                              {p.description && (
-                                <div style={{
-                                  fontSize: 12,
-                                  color: "var(--muted)",
-                                  lineHeight: 1.4,
-                                  marginTop: 4,
-                                  display: "-webkit-box",
-                                  WebkitLineClamp: 2,
-                                  WebkitBoxOrient: "vertical",
-                                  overflow: "hidden",
-                                }}>
-                                  {p.description}
-                                </div>
-                              )}
-                            </div>
-
-                            <div style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0, flexWrap: isNarrow ? "wrap" : "nowrap", justifyContent: isNarrow ? "space-between" : "flex-end", borderTop: isNarrow ? "1px solid var(--border)" : "none", paddingTop: isNarrow ? 8 : 0 }}>
-                              <div style={{ textAlign: isNarrow ? "left" : "right" }}>
-                                <div style={{ fontSize: 14, fontWeight: 800, color: "var(--text)", whiteSpace: "nowrap" }}>
-                                  {p.price} Kč
-                                </div>
-                                {p.purchasePrice != null && (
-                                  <div style={{ fontSize: 11, color: "var(--muted)", whiteSpace: "nowrap" }}>
-                                    nákup {p.purchasePrice} Kč
-                                  </div>
-                                )}
-                              </div>
-                              <StockCell
-                                product={p}
-                                warehouses={skladyPobocky}
-                                filterId={warehouseFilter}
-                                onAdjust={(wid, delta) => adjustStock(p.id, wid, delta)}
-                              />
-                              <div style={{ display: "flex", gap: 6 }}>
-                                <Button variant="ghost" size="sm"
-                                  disabled={poNedostupne}
-                                  title={poNedostupne ? HLASKA_NEDOSTUPNE : p.supplierId ? "Přidá 1 ks do návrhu objednávky u dodavatele" : "Nastavte dodavatele v úpravě produktu"}
-                                  onClick={() => void objednatProdukt(p)} style={{ fontSize: 11 }}
-                                >
-                                  Objednat
-                                </Button>
-                                <Button variant="soft" size="sm"
-                                  onClick={() => {
-                                    setEditProductData({ 
-                                      name: p.name, 
-                                      stock: String(p.stock), 
-                                      price: String(p.price), 
-                                      sku: p.sku || "", 
-                                      description: p.description || "", 
-                                      imageUrl: p.imageUrl || "", 
-                                      repairIds: p.repairIds || [],
-                                      categoryId: p.categoryId || "",
-                                      modelIds: p.modelIds || [],
-                                      modelSearch: "",
-                                      purchasePrice: p.purchasePrice == null ? "" : String(p.purchasePrice),
-                                      minStock: p.minStock == null ? "" : String(p.minStock),
-                                      supplierId: p.supplierId || "",
-                                      supplierSku: p.supplierSku || "",
-                                    });
-                                    setEditingProduct(p.id);
-                                  }} style={{ fontSize: 11 }}
-                                >
-                                  Upravit
-                                </Button>
-                                <Button variant="danger" size="sm"
-                                  onClick={() => askDeleteProduct(p)} style={{ fontSize: 11 }}
-                                >
-                                  Smazat
-                                </Button>
-                              </div>
-                            </div>
-                          </div>
-                          </>
-                        ) : (
-                          <>
-                          {p.imageUrl && productDisplayMode !== "compact" && (
-                            <div style={{ width: "100%", aspectRatio: "16/9", borderRadius: 8, overflow: "hidden", background: "var(--panel-2)" }}>
-                              <img src={p.imageUrl} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                              </div>
-                          )}
-
-                          <div>
-                            <div style={{ fontWeight: 950, fontSize: productDisplayMode === "compact" ? 13 : 15, color: "var(--text)", marginBottom: 4, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                              <span>{p.name}</span>
-                                  {stitekViditelnosti("products", p)}
-                                {stitkyObjednavek(p)}
-                              {hasNoModels && (
-                                <span style={{
-                                  padding: "2px 6px",
-                                  background: "var(--accent-soft)",
-                                  borderRadius: 4,
-                                  fontSize: "var(--text-xs)",
-                                  fontWeight: 700,
-                                  color: "var(--muted)",
-                                }}>
-                                  Nezávislý produkt
-                                </span>
-                        )}
-                      </div>
-                            {productCategory && productDisplayMode !== "compact" && (
-                              <div style={{ fontSize: 11, color: "var(--muted)", marginBottom: 4 }}>
-                                {productCategory.name}
-                  </div>
-                            )}
-                            {productModels.length > 0 && (
-                              <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginBottom: 4 }}>
-                                Modely: {productModels.map((m) => m.name).join(", ")}
-                              </div>
-                            )}
-                          </div>
-
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 8, flexWrap: "wrap", paddingTop: 8, borderTop: border, marginTop: "auto" }}>
-                            <div style={{ minWidth: 0 }}>
-                              <div style={{ fontSize: productDisplayMode === "compact" ? 13 : 14, fontWeight: 800, color: "var(--text)", whiteSpace: "nowrap" }}>
-                                {p.price} Kč
-                              </div>
-                              {p.purchasePrice != null && (
-                                <div style={{ fontSize: 11, color: "var(--muted)", whiteSpace: "nowrap" }}>
-                                  nákup {p.purchasePrice} Kč
-                                </div>
-                              )}
-                              <div style={{ marginTop: 6 }}>
-                                <StockCell
-                                  product={p}
-                                  warehouses={skladyPobocky}
-                                  filterId={warehouseFilter}
-                                  dense={productDisplayMode === "compact"}
-                                  onAdjust={(wid, delta) => adjustStock(p.id, wid, delta)}
-                                />
-                              </div>
-                            </div>
-                            <div style={{ display: "flex", gap: 6 }}>
-                              <Button variant="ghost"
-                                disabled={poNedostupne}
-                                title={poNedostupne ? HLASKA_NEDOSTUPNE : p.supplierId ? "Přidá 1 ks do návrhu objednávky u dodavatele" : "Nastavte dodavatele v úpravě produktu"}
-                                onClick={() => void objednatProdukt(p)} style={{ padding: productDisplayMode === "compact" ? "6px 10px" : "8px 12px", fontSize: productDisplayMode === "compact" ? 11 : 12 }}
-                              >
-                                Objednat
-                              </Button>
-                              <Button variant="soft"
-                                onClick={() => {
-                                  setEditProductData({ 
-                                    name: p.name, 
-                                    stock: String(p.stock), 
-                                    price: String(p.price), 
-                                    sku: p.sku || "", 
-                                    description: p.description || "", 
-                                    imageUrl: p.imageUrl || "", 
-                                    repairIds: p.repairIds || [],
-                                    categoryId: p.categoryId || "",
-                                    modelIds: p.modelIds || [],
-                                    modelSearch: "",
-                                    purchasePrice: p.purchasePrice == null ? "" : String(p.purchasePrice),
-                                    minStock: p.minStock == null ? "" : String(p.minStock),
-                                    supplierId: p.supplierId || "",
-                                    supplierSku: p.supplierSku || "",
-                                  });
-                                  setEditingProduct(p.id);
-                                }} style={{ padding: productDisplayMode === "compact" ? "6px 10px" : "8px 12px", fontSize: productDisplayMode === "compact" ? 11 : 12 }}
-                              >
-                                Upravit
-                              </Button>
-                              <Button variant="danger"
-                                onClick={() => askDeleteProduct(p)} style={{ padding: productDisplayMode === "compact" ? "6px 10px" : "8px 12px", fontSize: productDisplayMode === "compact" ? 11 : 12 }}
-                              >
-                                Smazat
-                              </Button>
-                            </div>
-                          </div>
-
-                            {p.sku && productDisplayMode !== "compact" && (
-                            <div style={{ fontSize: 11, color: "var(--muted)" }}>
-                                SKU: {p.sku}
-                              </div>
-                            )}
-                            {p.description && productDisplayMode !== "compact" && (
-                            <div style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.4 }}>
-                              {p.description}
-                            </div>
-                            )}
-                </>
-              )}
-                      </div>
-                  );
-                })}
-                  </div>
-              </>
-            )}
-          </>
         )}
       </div>
+
+      {/* Portál do body jako plovoucí tlačítko v App.tsx – fixed uvnitř obsahu by se vztahovalo ke kontejneru. */}
+      {isNarrow && (canAdjustInventoryQuantity || canEditInventory) && !vybranyDil && !restockOpen && !newProductOpen && createPortal(
+        <div className="sk-lista">
+          {canAdjustInventoryQuantity && (
+            <Button variant="primary" icon={<BoxIcon size={16} />} data-tour="inventory-restock" onClick={() => setRestockOpen(true)}>
+              Příjem zboží
+            </Button>
+          )}
+          {canEditInventory && (
+            <Button variant="soft" icon={<PlusIcon size={16} />} data-tour="inventory-novy" onClick={() => otevritNovyDil()}>
+              Nový díl
+            </Button>
+          )}
+        </div>,
+        document.body,
+      )}
 
       {/* SPRÁVA SKLADU – sbaleno. Sklady a kategorie se zakládají párkrát
           za rok, nemají co dělat nad seznamem produktů. */}
@@ -3512,22 +3124,35 @@ POPIS: Náhradní baterie pro iPhone 15 Pro Max
       </>
       )}
 
-      <RestockDialog
+      {zalozka === "products" && isNarrow && (canAdjustInventoryQuantity || canEditInventory) && <div className="sk-lista-misto" aria-hidden="true" />}
+
+      <PrijemSkenem
         open={restockOpen}
-        onClose={() => setRestockOpen(false)}
-        products={data.products}
-        warehouses={data.warehouses}
-        devices={devicesData}
-        warehouseId={restockWarehouseId}
-        onWarehouseChange={setRestockWarehouseId}
-        canAdjust={canAdjustInventoryQuantity}
-        onRestock={naskladnit}
+        onZavrit={() => setRestockOpen(false)}
+        dily={data.products}
+        hledani={hledani}
+        sklady={skladyPobocky}
+        vychoziSkladId={(skladyPobocky.some((w) => w.id === vychoziSklad(data.warehouses)) ? vychoziSklad(data.warehouses) ?? "" : skladyPobocky[0]?.id ?? "")}
+        predZapisem={predZapisem}
+        onHotovo={pouzijStavy}
+        onNovyDil={canEditInventory ? (ean) => { setRestockOpen(false); otevritNovyDil(ean); } : undefined}
+        zajistiSklad={zajistiSklad}
+      />
+
+      <PohybDialog
+        druh={pohyb}
+        dil={vybranyDil}
+        sklady={skladyPobocky}
+        vychoziSkladId={warehouseFilter !== "all" ? warehouseFilter : vychoziSklad(skladyPobocky) ?? skladyPobocky[0]?.id ?? ""}
+        predZapisem={predZapisem}
+        onZavrit={() => setPohyb(null)}
+        onHotovo={pouzijStavy}
       />
 
       <InventoryDialog
         open={newProductOpen}
         onClose={() => setNewProductOpen(false)}
-        title="Nový produkt"
+        title="Nový díl"
         subtitle={
           selectedModel && !newProductUnassigned
             ? `Přiřadí se k modelu ${selectedModel.name}. Model měníte filtrem zařízení nad seznamem.`
@@ -3535,170 +3160,151 @@ POPIS: Náhradní baterie pro iPhone 15 Pro Max
         }
         width={560}
       >
-        <div data-tour="inventory-novy-formular" style={{ display: "grid", gap: 8 }}>
-          <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", marginBottom: 4 }}>
-            <input
-              type="checkbox"
-              checked={newProductUnassigned}
-              onChange={(e) => setNewProductUnassigned(e.target.checked)}
-            />
+        <form
+          data-tour="inventory-novy-formular"
+          style={{ display: "grid", gap: 12 }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!newProduct.name.trim()) return;
+            addProduct();
+            setNewProductOpen(false);
+          }}
+        >
+          <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+            <input type="checkbox" checked={newProductUnassigned} onChange={(e) => setNewProductUnassigned(e.target.checked)} />
             <span style={{ fontSize: 13, color: "var(--text)" }}>Nepřiřazovat k zařízení</span>
           </label>
-          <input
-            placeholder="Název produktu…"
-            value={newProduct.name}
-            onChange={(e) => setNewProduct((p) => ({ ...p, name: e.target.value }))}
-            style={inputStyle}
-          />
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-            <input
-              placeholder="Sklad (ks)"
-              type="number"
-              value={newProduct.stock}
-              onChange={(e) => setNewProduct((p) => ({ ...p, stock: e.target.value }))}
-              style={inputStyle}
-            />
-            <input
-              placeholder="Cena (Kč)"
-              type="number"
-              value={newProduct.price}
-              onChange={(e) => setNewProduct((p) => ({ ...p, price: e.target.value }))}
-              style={inputStyle}
-            />
-            {/* Nepovinná. Do veřejného API se neposílá, dokud si to
-                servis nezapne – prozrazuje marži. */}
-            <input
-              placeholder="Nákupní cena (Kč)"
-              title="Za kolik díl nakupujete. Nepovinné. Do veřejného API se neposílá, dokud si to nezapnete."
-              type="number"
-              value={newProduct.purchasePrice}
-              onChange={(e) => setNewProduct((p) => ({ ...p, purchasePrice: e.target.value }))}
-              /* Třetí pole v dvousloupci zůstávalo samo na druhém řádku
-                 a v půlce šířky se do něj nevešel ani popisek. */
-              style={{ ...inputStyle, gridColumn: "1 / -1" }}
-            />
+          <Field label="Název dílu" required>
+            {({ id }) => (
+              <Input id={id} value={newProduct.name} placeholder="Např. Displej iPhone 13 OLED" autoComplete="off" onChange={(e) => setNewProduct((p) => ({ ...p, name: e.target.value }))} />
+            )}
+          </Field>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+            <Field label="Počáteční stav (ks)">
+              {({ id }) => <Input id={id} type="number" inputMode="numeric" min={0} value={newProduct.stock} placeholder="0" onChange={(e) => setNewProduct((p) => ({ ...p, stock: e.target.value }))} />}
+            </Field>
+            <Field label="Prodejní cena (Kč)">
+              {({ id }) => <Input id={id} type="number" inputMode="decimal" min={0} value={newProduct.price} placeholder="0" onChange={(e) => setNewProduct((p) => ({ ...p, price: e.target.value }))} />}
+            </Field>
           </div>
-          {poleObjednavani(
-            { minStock: newProduct.minStock, supplierId: newProduct.supplierId, supplierSku: newProduct.supplierSku },
+          {data.warehouses.length > 1 && (
+            <Field label="Do kterého skladu">
+              {({ id }) => (
+                <Select id={id} value={newProductWarehouseId} onChange={(e) => setNewProductWarehouseId(e.target.value)}>
+                  <option value="">Výchozí ({data.warehouses.find((w) => w.isDefault)?.name ?? data.warehouses[0]?.name})</option>
+                  {data.warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+                </Select>
+              )}
+            </Field>
+          )}
+          {poleDilu(
+            newProduct,
             (patch) => setNewProduct((p) => ({ ...p, ...patch })),
             "new",
-            inputStyle,
+            availableRepairs,
+            data.productCategories.filter((cat) => newProductUnassigned || !selectedModelId || (cat.modelIds || []).includes(selectedModelId)),
+            obrazekNovyRef,
           )}
-          <input
-            placeholder="SKU (volitelné)"
-            value={newProduct.sku}
-            onChange={(e) => setNewProduct((p) => ({ ...p, sku: e.target.value }))}
-            style={inputStyle}
-          />
-          <textarea
-            placeholder="Popis (volitelné)…"
-            value={newProduct.description}
-            onChange={(e) => setNewProduct((p) => ({ ...p, description: e.target.value }))}
-            style={{ ...inputStyle, minHeight: 60, resize: "vertical" }}
-          />
-            <div>
-              <label style={{ fontSize: 12, color: "var(--muted)", marginBottom: 4, display: "block" }}>
-                Kategorie produktu (volitelné)
-              </label>
-              <select
-                value={newProduct.categoryId}
-                onChange={(e) => setNewProduct((p) => ({ ...p, categoryId: e.target.value }))}
-                style={inputStyle}
-              >
-                <option value="">Bez kategorie</option>
-                {data.productCategories
-                  .filter((cat) => newProductUnassigned || !selectedModelId || (cat.modelIds || []).includes(selectedModelId))
-                  .map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </option>
-                  ))}
-              </select>
-            </div>
-            {data.warehouses.length > 1 && (
-              <div>
-                <label style={{ fontSize: 12, color: "var(--muted)", marginBottom: 4, display: "block" }}>
-                  Do kterého skladu
-                </label>
-                <select
-                  value={newProductWarehouseId}
-                  onChange={(e) => setNewProductWarehouseId(e.target.value)}
-                  style={inputStyle}
-                >
-                  <option value="">
-                    Výchozí ({data.warehouses.find((w) => w.isDefault)?.name ?? data.warehouses[0]?.name})
-                  </option>
-                  {data.warehouses.map((w) => (
-                    <option key={w.id} value={w.id}>{w.name}</option>
-                  ))}
-                </select>
-              </div>
-            )}
-            <div>
-              <label style={{ fontSize: 12, color: "var(--muted)", marginBottom: 4, display: "block" }}>
-                Obrázek produktu (volitelné){nahravamObrazek ? " – nahrávám…" : ""}
-              </label>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => handleImageUpload(e, false)}
-                style={{ ...inputStyle, padding: "8px 12px" }}
-              />
-              {newProduct.imageUrl && (
-                <div style={{ marginTop: 8 }}>
-                  <img src={newProduct.imageUrl} alt="Preview" style={{ maxWidth: "100%", maxHeight: 150, borderRadius: 8, border }} />
-                  <Button variant="danger" size="sm"
-                    onClick={() => { void smazObrazekProduktu(supabase, newProduct.imageUrl); setNewProduct((p) => ({ ...p, imageUrl: "" })); }} style={{ marginTop: 8,  fontSize: 12 }}
-                  >
-                    Odstranit obrázek
-                  </Button>
-                </div>
-              )}
-            </div>
-            {availableRepairs.length > 0 && (
-              <div>
-                <label style={{ fontSize: 12, color: "var(--muted)", marginBottom: 4, display: "block" }}>
-                  Používá se u oprav (volitelné)
-                </label>
-                <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 150, overflowY: "auto", padding: 8, border, borderRadius: 8 }}>
-                  {availableRepairs.map((repair) => (
-                    <label key={repair.id} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
-                      <input
-                        type="checkbox"
-                        checked={newProduct.repairIds.includes(repair.id)}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setNewProduct((p) => ({ ...p, repairIds: [...p.repairIds, repair.id] }));
-                          } else {
-                            setNewProduct((p) => ({ ...p, repairIds: p.repairIds.filter((id) => id !== repair.id) }));
-                          }
-                        }}
-                      />
-                      <span style={{ fontSize: 13 }}>{repair.name}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            )}
           <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--space-2)", marginTop: "var(--space-2)" }}>
             <Button variant="ghost" onClick={() => setNewProductOpen(false)}>
               Zrušit
             </Button>
             <Button
+              type="submit"
               data-tour="inventory-pridat-produkt"
               variant="primary"
               disabled={!newProduct.name.trim()}
-              title={!newProduct.name.trim() ? "Zadejte název produktu" : "Přidat produkt"}
-              onClick={() => {
-                if (!newProduct.name.trim()) return;
-                addProduct();
-                setNewProductOpen(false);
-              }}
+              title={!newProduct.name.trim() ? "Zadejte název dílu" : "Přidat díl"}
             >
-              Přidat produkt
+              Přidat díl
             </Button>
           </div>
-        </div>
+        </form>
+      </InventoryDialog>
+
+      <InventoryDialog
+        open={!!upravovany}
+        onClose={() => setEditingProduct(null)}
+        title="Upravit díl"
+        subtitle="Počet kusů měníte v detailu dílu (+/−, Příjem, Výdej, Přesun) – zapíše se do historie."
+        width={600}
+      >
+        {upravovany && (
+          <form
+            style={{ display: "grid", gap: 12 }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              updateProduct(upravovany.id, editProductData);
+            }}
+          >
+            <Field label="Název dílu" required>
+              {({ id }) => <Input id={id} value={editProductData.name} onChange={(e) => setEditProductData((d) => ({ ...d, name: e.target.value }))} />}
+            </Field>
+            <Field label="Prodejní cena (Kč)">
+              {({ id }) => <Input id={id} type="number" inputMode="decimal" min={0} value={editProductData.price} onChange={(e) => setEditProductData((d) => ({ ...d, price: e.target.value }))} />}
+            </Field>
+            <Field label="Modely zařízení" optional hint={editProductData.modelIds.length === 0 ? "Bez modelu se díl nenabídne u oprav konkrétního zařízení." : undefined}>
+              {({ id }) => (
+                <div style={{ display: "grid", gap: 8 }}>
+                  <Input
+                    id={id}
+                    placeholder="Hledat model (např. iPhone 13)…"
+                    value={editProductData.modelSearch}
+                    autoComplete="off"
+                    onChange={(e) => setEditProductData((d) => ({ ...d, modelSearch: e.target.value }))}
+                  />
+                  {editProductData.modelSearch.trim() && (
+                    <div style={{ display: "grid", border, borderRadius: 8, maxHeight: 200, overflowY: "auto" }}>
+                      {devicesData.models
+                        .filter((m) => !editProductData.modelIds.includes(m.id) && odpovidaDotazu((nazvyModelu.get(m.id) ?? m.name).toLowerCase(), editProductData.modelSearch))
+                        .slice(0, 10)
+                        .map((m) => (
+                          <button
+                            key={m.id}
+                            type="button"
+                            className="sk-radek"
+                            style={{ gridTemplateColumns: "1fr", minHeight: 40 }}
+                            onClick={() => setEditProductData((prev) => ({ ...prev, modelIds: [...prev.modelIds, m.id], modelSearch: "" }))}
+                          >
+                            {nazvyModelu.get(m.id) ?? m.name}
+                          </button>
+                        ))}
+                    </div>
+                  )}
+                  {editProductData.modelIds.length > 0 && (
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                      {editProductData.modelIds.map((mid) => (
+                        <span key={mid} className="sk-stitek sk-stitek--cesta" style={{ fontSize: 12, padding: "3px 4px 3px 10px" }}>
+                          {nazvyModelu.get(mid) ?? "Model"}
+                          <button
+                            type="button"
+                            aria-label={`Odebrat model ${nazvyModelu.get(mid) ?? ""}`}
+                            onClick={() => setEditProductData((prev) => ({ ...prev, modelIds: prev.modelIds.filter((x) => x !== mid) }))}
+                            style={{ background: "none", border: 0, color: "inherit", cursor: "pointer", fontSize: 14, padding: "0 4px" }}
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </Field>
+            {poleDilu(
+              editProductData,
+              (patch) => setEditProductData((d) => ({ ...d, ...patch })),
+              "edit",
+              opravyUpravovaneho,
+              data.productCategories.filter((cat) => editProductData.modelIds.length === 0 || editProductData.modelIds.some((mid) => (cat.modelIds || []).includes(mid)) || cat.id === editProductData.categoryId),
+              obrazekUpravaRef,
+            )}
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--space-2)", marginTop: "var(--space-2)" }}>
+              <Button variant="ghost" onClick={() => setEditingProduct(null)}>Zrušit</Button>
+              <Button type="submit" variant="primary" disabled={!editProductData.name.trim()}>Uložit díl</Button>
+            </div>
+          </form>
+        )}
       </InventoryDialog>
 
       {/* „Nový dodavatel…“ ze selectu ve formuláři produktu. Po uložení se

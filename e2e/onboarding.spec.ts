@@ -240,7 +240,7 @@ test("prázdné obrazovky nového servisu neukazují NaN a poradí, čím začí
   const obrazovky: { stranka: string; znak: () => Promise<boolean> }[] = [
     // Ceník oprav žije na stránce Zařízení.
     { stranka: "devices", znak: () => page.getByLabel("Hledat opravu").first().isVisible().catch(() => false) },
-    { stranka: "inventory", znak: () => page.getByRole("button", { name: "Naskladnit" }).isVisible().catch(() => false) },
+    { stranka: "inventory", znak: () => page.getByRole("button", { name: "Příjem zboží" }).isVisible().catch(() => false) },
     { stranka: "customers", znak: () => page.getByPlaceholder("Jméno, telefon, IČO, zařízení…").first().isVisible().catch(() => false) },
     // Nadpisy stránek nejsou <h1>, jen prvek s třídou z návrhu.
     { stranka: "statistics", znak: () => page.locator(".ui-page-header__title", { hasText: "Statistiky" }).first().isVisible().catch(() => false) },
@@ -264,8 +264,8 @@ test("prázdné obrazovky nového servisu neukazují NaN a poradí, čím začí
   expect(chyby, chyby.join("\n")).toEqual([]);
 
   // Sklad nemá jen mlčet – nový servis musí z prázdné obrazovky poznat, co dál.
-  await naStranku(page, "inventory", () => page.getByRole("button", { name: "Naskladnit" }).isVisible().catch(() => false));
-  await page.getByRole("button", { name: "Naskladnit" }).click();
+  await naStranku(page, "inventory", () => page.getByRole("button", { name: "Příjem zboží" }).isVisible().catch(() => false));
+  await page.getByRole("button", { name: "Příjem zboží" }).click();
   const naskladneni = page.getByText(/Ve skladu zatím není žádný produkt/).first();
   await expect(naskladneni, "Naskladnění v prázdném skladu neporadí, že se má nejdřív založit produkt.").toBeVisible({
     timeout: 20_000,
@@ -330,44 +330,41 @@ test("nový servis má hned použitelné stavy zakázek a čísla podle své zkr
 
 test("první produkt si počáteční zásobu opravdu odnese do databáze", async ({ page }) => {
   await prihlasSeJakoNovacek(page);
-  await naStranku(page, "inventory", () => page.getByRole("button", { name: "Naskladnit" }).isVisible().catch(() => false));
+  await naStranku(page, "inventory", () => page.getByRole("button", { name: "Příjem zboží" }).isVisible().catch(() => false));
 
   const produkt = `Displej E2E ${Date.now().toString(36)}`;
 
-  // „Nový produkt“ je v hlavičce i uprostřed prázdného seznamu – obojí dělá totéž.
-  await page.getByRole("button", { name: "Nový produkt" }).first().click();
+  // „Nový díl“ je v hlavičce, „Přidat první díl“ uprostřed prázdného seznamu – obojí dělá totéž.
+  await page.getByRole("button", { name: "Nový díl" }).first().click();
   await page.getByLabel("Nepřiřazovat k zařízení").check();
-  await page.getByPlaceholder("Název produktu…").fill(produkt);
-  await page.getByPlaceholder("Sklad (ks)").fill("5");
-  // Přesně, ne podřetězcem: vedle je ještě „Nákupní cena (Kč)“.
-  await page.getByPlaceholder("Cena (Kč)", { exact: true }).fill("1990");
-  await page.getByRole("button", { name: "Přidat produkt" }).click();
+  await page.getByLabel("Název dílu").fill(produkt);
+  await page.getByLabel("Počáteční stav (ks)").fill("5");
+  await page.getByLabel("Prodejní cena (Kč)").fill("1990");
+  await page.getByRole("button", { name: "Přidat díl" }).click();
 
   /*
    * Zadaných pět kusů se dřív tiše ztrácelo: bez skladu neměly kam jít,
    * produkt se založil s nulou a nikdo se to nedozvěděl. Proto se kontroluje
    * až stav po přenačtení – to, co je na obrazovce, ještě nic neznamená.
    */
-  await expect(page.getByText("Produkt přidán").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Díl přidán").first()).toBeVisible({ timeout: 30_000 });
   await pockejNaZapisSnimku(page, "jobi_sklad_neulozeno_v1");
 
   /**
-   * Kolik kusů má produkt podle databáze.
+   * Kolik kusů má díl podle databáze.
    *
-   * Čte se z dialogu Naskladnění („Aktuální zásoba: N ks“), ne ze seznamu:
-   * v seznamu se počet vykresluje ve dvou rozvrženích a vedle je i cena,
-   * takže hledání čísla v řádku najde pokaždé něco jiného. A vždycky až po
-   * přenačtení stránky – to, co je na obrazovce, ještě neznamená uloženo.
+   * Čte se z detailu dílu („Skladem N ks · minimum M“), ne z řádku seznamu,
+   * kde je vedle i cena. A vždycky až po přenačtení stránky – to, co je na
+   * obrazovce, ještě neznamená uloženo.
    */
   const zasobaPoPrenacteni = async (): Promise<number> => {
     await page.reload();
-    await naStranku(page, "inventory", () => page.getByRole("button", { name: "Naskladnit" }).isVisible().catch(() => false));
-    await page.getByRole("button", { name: "Naskladnit" }).click();
-    const dialog = page.getByRole("dialog", { name: "Naskladnění" });
-    await expect(dialog).toBeVisible({ timeout: 20_000 });
-    await dialog.getByPlaceholder("Začněte psát název nebo SKU produktu…").fill(produkt);
-    const nalez = dialog.getByText(/Aktuální zásoba:\s*\d+\s*ks/).first();
-    await expect(nalez, "Produkt se v naskladnění nenašel.").toBeVisible({ timeout: 20_000 });
+    await naStranku(page, "inventory", () => page.getByRole("button", { name: "Příjem zboží" }).isVisible().catch(() => false));
+    await page.getByLabel("Hledat produkt").first().fill(produkt);
+    await page.locator(`button.sk-radek[data-dil="${produkt}"]`).click();
+    const detail = page.getByRole("complementary", { name: `Detail dílu ${produkt}` });
+    const nalez = detail.getByText(/^Skladem \d+ ks/).first();
+    await expect(nalez, "Díl se ve skladu nenašel.").toBeVisible({ timeout: 20_000 });
     return Number((await nalez.innerText()).match(/(\d+)\s*ks/)?.[1] ?? -1);
   };
 
@@ -383,16 +380,20 @@ test("první produkt si počáteční zásobu opravdu odnese do databáze", asyn
   expect(kolikSkladu, "Kusy se uložily, ale servis nemá sklad – to nedává smysl.").toBeGreaterThan(0);
 
   /*
-   * A tlačítko „Naskladnit“: v prázdném servisu do teď jen otevíralo dialog,
-   * ve kterém se nedalo nic najít. Teď má produkt najít a přidat mu kusy –
-   * a ty musí přežít přenačtení, ne zůstat jen na obrazovce.
+   * A „Příjem zboží“: v prázdném servisu dřív jen otevíralo dialog, ve kterém
+   * se nedalo nic najít. Teď díl najde podle názvu (bez čtečky), každé Enter
+   * přidá kus – a kusy musí přežít přenačtení, ne zůstat jen na obrazovce.
    */
-  const dialog = page.getByRole("dialog", { name: "Naskladnění" });
-  await dialog.getByRole("button", { name: "Upravit zásobu" }).first().click();
-  await dialog.getByLabel("Změna počtu kusů").fill("3");
-  await dialog.getByRole("button", { name: "Potvrdit změnu" }).click();
-  await expect(page.getByText(/Přidáno 3 ks/).first()).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("button", { name: "Zavřít" }).last().click();
+  await page.getByRole("button", { name: "Příjem zboží" }).click();
+  const prijem = page.getByRole("dialog", { name: "Příjem zboží" });
+  const pole = prijem.getByLabel("Naskenujte EAN nebo napište název dílu");
+  for (let i = 1; i <= 3; i++) {
+    await pole.fill(produkt);
+    await pole.press("Enter");
+    await expect(prijem.getByText(`v příjmu ${i} ks`)).toBeVisible({ timeout: 10_000 });
+  }
+  await prijem.getByRole("button", { name: "Přijmout 3 ks" }).click();
+  await expect(page.getByText(/Přijato 3 ks/).first()).toBeVisible({ timeout: 30_000 });
   await pockejNaZapisSnimku(page, "jobi_sklad_neulozeno_v1");
 
   expect(await zasobaPoPrenacteni(), "Naskladnění se neuložilo – po přenačtení je zásoba jiná.").toBe(8);
