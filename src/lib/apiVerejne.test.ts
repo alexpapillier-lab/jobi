@@ -982,11 +982,12 @@ describe("pojistky ve zdrojácích veřejného API", () => {
   });
 
   it("obrazovka v Nastavení ukazuje čerstvý token jen do zavření, seznam už ne", () => {
-    const zdroj = bezKomentaru("src/pages/Settings/ApiNastaveni.tsx");
+    const zdroj = bezKomentaru("src/pages/Settings/ApiNapojeni.tsx");
     // Token drží jedna proměnná ve stavu; „Mám ho uložený“ ji vynuluje.
     expect(zdroj).toMatch(/setCerstvyToken\(null\)/);
     // Seznam tokenů vykresluje jen název, rozsahy a časy – nic z tokenu.
-    const seznam = zdroj.slice(zdroj.indexOf("tokeny.map((t)"), zdroj.indexOf("Jak zapisovat"));
+    const seznam = zdroj.slice(zdroj.indexOf("tokeny.map((t)"), zdroj.indexOf("Zatím žádný klíč"));
+    expect(seznam.length, "seznam tokenů se v souboru našel").toBeGreaterThan(100);
     expect(seznam, "v seznamu se nesmí objevit hodnota tokenu").not.toMatch(/cerstvyToken|t\.token\b|token_hash/);
   });
 });

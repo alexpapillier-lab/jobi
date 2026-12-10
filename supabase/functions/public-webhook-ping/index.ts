@@ -1,17 +1,19 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { zkontrolujWebhook } from "../_shared/webhook.ts";
 import { zamceniServisu, statusZamceni, mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
 /**
- * Ping na webhook servisu po změně veřejného ceníku nebo skladu.
+ * Po změně veřejného ceníku nebo skladu.
  *
- *   POST { serviceId }        – z aplikace, s přihlášením
+ *   POST { serviceId }        – z aplikace, s přihlášením (src/lib/webhookPing.ts)
  *
- * Statický web se sám nedozví, že servis zdražil; tímhle si spustí
- * přegenerování. Adresa se kontroluje znovu tady, ne jen při ukládání –
- * do sloupce se dá zapsat i přímo přes REST.
+ * Statický web se sám nedozví, že servis zdražil. Když servis odebírá
+ * událost `catalog.changed` (Nastavení → Jobi Web a API → Upozornění),
+ * zařadí se do fronty webhooků (api_webhook_zarad_katalog) a odejde
+ * podepsaná stejně jako ostatní události – s opakováním a v logu doručení.
+ * Dřívější samostatná adresa services.public_webhook_url se už nepoužívá
+ * (migrace 20270110100000).
  *
  * Zároveň se obnoví cache Workeru na api.appjobi.com: ceník i sklad se
  * tam drží pět minut a bez tohohle by skrytý model nebo nová cena po
@@ -91,44 +93,31 @@ serve(async (req) => {
 
   const { data: servis } = await svc
     .from("services")
-    .select("public_webhook_url, public_slug")
+    .select("public_slug")
     .eq("id", serviceId)
     .maybeSingle();
 
   // Cache se obnovuje před webhookem: cizí build si pak stáhne už nový ceník.
   const obnoveno = servis?.public_slug ? await obnovCacheVerejnehoApi(servis.public_slug) : null;
 
-  const kontrola = zkontrolujWebhook(servis?.public_webhook_url);
-  if (!kontrola.ok) return json({ skipped: true, reason: kontrola.duvod, refreshed: obnoveno });
-
-  let stav = 0;
-  let chyba: string | null = null;
-  try {
-    // Krátký časový limit – čeká na to uživatel v aplikaci a cizí server
-    // může mlčet libovolně dlouho.
-    const odpoved = await fetch(kontrola.url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "User-Agent": "Jobi-Webhook/1" },
-      body: JSON.stringify({
-        event: "catalog.changed",
-        service: servis?.public_slug ?? null,
-        at: new Date().toISOString(),
-      }),
-      signal: AbortSignal.timeout(8000),
-      redirect: "error",   // přesměrování by kontrolu adresy obešlo
-    });
-    stav = odpoved.status;
-  } catch (e) {
-    chyba = String(e).slice(0, 200);
+  const { data: zarazeno, error } = await svc.rpc("api_webhook_zarad_katalog", { p_service_id: serviceId });
+  if (error) {
+    console.error("[public-webhook-ping] fronta:", error.message);
+    return json({ ok: false, error: "Upozornění se nepodařilo zařadit", refreshed: obnoveno }, 500);
   }
+  if (zarazeno !== true) return json({ ok: true, queued: false, refreshed: obnoveno });
 
-  await svc
-    .from("services")
-    .update({
-      public_webhook_last_at: new Date().toISOString(),
-      public_webhook_last_status: stav || null,
-    })
-    .eq("id", serviceId);
-
-  return json({ ok: stav >= 200 && stav < 300, status: stav, error: chyba, refreshed: obnoveno });
+  // Odeslat hned, ne až při dalším průchodu pg_cron: stejná cesta jako
+  // „kick“ po založení zakázky. Nejlepší snaha – co neodejde teď, pošle cron.
+  try {
+    await fetch(`${url}/functions/v1/api-webhooks`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: hlavicka, apikey: verejnyKlic()! },
+      body: JSON.stringify({ action: "kick", serviceId }),
+      signal: AbortSignal.timeout(12_000),
+    }).then((r) => r.body?.cancel());
+  } catch {
+    // cron to dožene
+  }
+  return json({ ok: true, queued: true, refreshed: obnoveno });
 });
