@@ -3,7 +3,7 @@ import { prihlasSe, testovaciJmeno, vidZakazku, zalozZakazku, zavriDetail } from
 
 /**
  * Odměny týmu: pravidlo v Nastavení → Tým → Odměny za opravy,
- * přepínač „Zobrazit Odměny v navigaci“ a stránka Odměny se zaměstnancem
+ * přepínač „Odměny v menu pro celý tým“ a stránka Odměny se zaměstnancem
  * měsíce. Pravidla jsou v service_settings celého servisu a přepočítávají
  * odměny za dřívější měsíce, proto si test po sobě pravidlo smaže
  * a přepínač vrátí, jak byl – i když spadne v půlce.
@@ -18,7 +18,14 @@ async function otevriOdmenyVNastaveni(page: Page) {
   await page.getByRole("button", { name: /Odměny za opravy/ }).first().click({ timeout: 20_000 });
   await hledani.fill("");
   // Přidat jde až po načtení nastavení z databáze – jinak by se přepsal celý seznam pravidel.
-  await expect(page.getByRole("button", { name: "Přidat pravidlo" })).toBeEnabled({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: /^(Přidat pravidlo|\+ Nové pravidlo)$/ }).first()).toBeEnabled({ timeout: 30_000 });
+}
+
+/** Formulář nového pravidla je za tlačítkem „+ Nové pravidlo“, když už nějaká pravidla jsou. */
+async function otevriFormularPravidla(page: Page) {
+  const nove = page.getByRole("button", { name: "+ Nové pravidlo" });
+  if (await nove.isVisible()) await nove.click();
+  await expect(page.getByPlaceholder("servisní čištění", { exact: true })).toBeVisible();
 }
 
 /** Řádek pravidla v tabulce – podle textu, který se hledá v názvu opravy (ten je unikátní). */
@@ -52,7 +59,7 @@ async function pripravOdmeny(page: Page) {
 }
 
 function prepinacNavigace(page: Page) {
-  return page.getByRole("checkbox", { name: /Zobrazit Odměny v navigaci/ });
+  return page.getByRole("switch", { name: /Odměny v menu pro celý tým/ });
 }
 
 async function pockejNaUlozeno(page: Page) {
@@ -70,6 +77,7 @@ test("pravidlo odměn se uloží, zapne stránku Odměny a po úklidu zmizí", a
 
   try {
     // Přidání pravidla: název, „v názvu opravy je“, částka v Kč.
+    await otevriFormularPravidla(page);
     await page.getByPlaceholder("Servisní čištění", { exact: true }).fill(nazev);
     await page.getByPlaceholder("servisní čištění", { exact: true }).fill(hledat);
     await page.getByPlaceholder("100", { exact: true }).fill("150");
@@ -134,6 +142,7 @@ test("pravidlo odměn se uloží, zapne stránku Odměny a po úklidu zmizí", a
 
 /** Přidá pravidlo v Kč (Nastavení musí být otevřené na Odměnách za opravy). */
 async function pridejPravidlo(page: Page, nazev: string, hledat: string, hodnota: string) {
+  await otevriFormularPravidla(page);
   await page.getByPlaceholder("Servisní čištění", { exact: true }).fill(nazev);
   await page.getByPlaceholder("servisní čištění", { exact: true }).fill(hledat);
   await page.getByPlaceholder("100", { exact: true }).fill(hodnota);
