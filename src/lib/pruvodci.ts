@@ -657,9 +657,9 @@ export const PRUVODCI: Pruvodce[] = [
     kroky: [
       { ...ns("people", "service_team"), title: "K čemu to je", description: "Každý kolega má vlastní účet: vidí stejné zakázky a v historii je poznat, kdo co udělal. Tady zvete členy a určujete, co smí.", selector: sel("settings-sub-service_team"), icon: "team" },
       { ...ns("people", "service_team"), title: "Rozhodněte o přidělování", description: "Zaškrtnutím zapnete kartu Technik v detailu zakázky („Přidělit mně“), skupinu Moje v přehledu a jméno technika na kartě. Servis s jedním technikem to nepotřebuje.", selector: sel("settings-team-pridelovani"), icon: "team" },
-      { ...ns("people", "service_team"), title: "Klikněte na Pozvat člena", description: "V okně napište e-mail kolegy, vyberte roli (člen nebo správce) a klikněte na Pozvat. Kolik míst tarif dovoluje, je napsané nad tlačítkem.", selector: sel("settings-team-pozvat"), icon: "team" },
+      { ...ns("people", "service_team"), title: "Klikněte na Pozvat člena", description: "V okně napište e-mail kolegy, vyberte roli (člen nebo správce) a klikněte na Pozvat. Kolik míst tarif dovoluje, je napsané pod tlačítkem.", selector: sel("settings-team-pozvat"), icon: "team" },
       { ...ns("people", "service_team"), title: "Počkejte na přijetí", description: "Kolegovi přijde e-mail s pozvánkou. Dokud ji nepřijme, je v Čekajících pozvánkách.", selector: sel("settings-team-cekajici"), icon: "team" },
-      { ...ns("people", "service_team"), title: "Nastavte oprávnění", description: "U člena klikněte na Oprávnění a zaškrtněte, co smí: mazat zakázky, měnit stav, zákazníky, statistiky, nastavení… S pobočkami tu vyberete domovskou pobočku a na které pobočky vidí.", selector: sel("settings-team-clenove"), icon: "team" },
+      { ...ns("people", "service_team"), title: "Nastavte oprávnění", description: "U člena klikněte na Oprávnění a zapněte, co smí: mazat zakázky, měnit stav, zákazníky, statistiky, nastavení… S pobočkami tu vyberete domovskou pobočku a na které pobočky vidí.", selector: sel("settings-team-clenove"), icon: "team" },
       { ...ns("people", "service_team"), title: "Hotovo", description: "Přijatý kolega je v seznamu členů a po přihlášení smí jen to, co mu povolíte. Role správce se oprávnění netýkají.", selector: sel("settings-team-clenove"), icon: "team" },
     ],
   },

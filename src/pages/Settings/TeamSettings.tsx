@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { MenuItem, SettingRow, SettingRows } from "../../components/ui";
+import { Button, MenuItem, Pill, Segmented, SettingRow, SettingRows } from "../../components/ui";
 import { createPortal } from "react-dom";
 import { supabase } from "../../lib/supabaseClient";
 import { devLog } from "../../lib/devLog";
@@ -16,7 +16,18 @@ import { useBranches } from "../../context/BranchContext";
 import { setMemberHomeBranch } from "../../lib/branches";
 import { PozvankyTymu } from "./tym/PozvankyTymu";
 import { DialogPozvat } from "./tym/DialogPozvat";
-import type { Pozvanka } from "../../lib/pozvanky";
+import { nazevRolePozvanky, type Pozvanka } from "../../lib/pozvanky";
+import {
+  OBDOBI_TYMU,
+  formatHodiny,
+  formatNaposledy,
+  nactiPosledniAktivitu,
+  nactiStatistikyTymu,
+  smiVidetStatistikyTymu,
+  type ObdobiTymu,
+  type StatistikyTymu,
+} from "./tym/statistikyTymu";
+import "./tym/tym.css";
 
 /** Šipka rozbalovací nabídky – nahrazuje textové ▼, které se v každém systému kreslilo jinak. */
 function ChevronDownIcon() {
@@ -129,6 +140,32 @@ export const CAPABILITY_INFO: Record<string, CapabilityInfo> = {
     group: "Sklad a zařízení",
   },
 };
+
+
+/** Práva, která se v dialogu nabízejí (bez starého „jen vlastní pobočka“). */
+const NABIZENA_PRAVA = CAPABILITY_KEYS.filter((k) => k !== "branch_only");
+
+/**
+ * Práva člena tak, jak platí: statistiky a pokladnu viděl dřív každý, takže
+ * chybějící klíč je „povoleno“. Stejně to čte App.tsx i databázová kontrola.
+ */
+function pravaClena(caps: Record<string, boolean> | null | undefined): Record<string, boolean> {
+  const c = caps ?? {};
+  const vysledek: Record<string, boolean> = {};
+  CAPABILITY_KEYS.forEach((k) => { vysledek[k] = c[k] === true; });
+  vysledek.can_view_statistics = c.can_view_statistics !== false;
+  vysledek.can_use_pokladna = c.can_use_pokladna !== false;
+  return vysledek;
+}
+
+function pocetPrav(caps: Record<string, boolean> | null | undefined): { zapnuto: number; celkem: number } {
+  const p = pravaClena(caps);
+  return { zapnuto: NABIZENA_PRAVA.filter((k) => p[k]).length, celkem: NABIZENA_PRAVA.length };
+}
+
+function sklonuj(n: number, jeden: string, dva: string, pet: string): string {
+  return `${n} ${n === 1 ? jeden : n >= 2 && n <= 4 ? dva : pet}`;
+}
 
 type TeamSettingsProps = {
   activeServiceId: string | null;
@@ -275,6 +312,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
     user_id: string;
     service_id: string;
     email: string | null;
+    jmeno: string;
     capabilities: Record<string, boolean>;
   } | null>(null);
   const [capabilitiesEdit, setCapabilitiesEdit] = useState<Record<string, boolean>>({});
@@ -298,6 +336,39 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
     return () => { zruseno = true; };
   }, [activeServiceId]);
   const serverZnaPravo = (key: string) => serverCapabilityKeys === null || serverCapabilityKeys.includes(key);
+
+  /* Statistiky členů – jen pro toho, kdo smí spravovat tým (viz tym/statistikyTymu). */
+  const [obdobi, setObdobi] = useState<ObdobiTymu>("30d");
+  const [statistiky, setStatistiky] = useState<StatistikyTymu | null>(null);
+  const [statistikyChyba, setStatistikyChyba] = useState<string | null>(null);
+  /* Databáze statistiky odmítla (42501) – např. majitel aplikace v cizím servisu. Pak se neukazují vůbec. */
+  const [statistikyOdmitnuty, setStatistikyOdmitnuty] = useState(false);
+  const [posledniAktivita, setPosledniAktivita] = useState<Record<string, string>>({});
+  /* Menu „⋯“ u člena (změna role, odebrání) – portálem, aby ho neořízla karta. */
+  const [menuClena, setMenuClena] = useState<{ userId: string; member: any; left: number; top?: number; bottom?: number } | null>(null);
+  const otevritMenuClena = (member: any, btn: HTMLElement) => {
+    if (menuClena?.userId === member.user_id) { setMenuClena(null); return; }
+    const r = btn.getBoundingClientRect();
+    const vyska = 110;
+    const left = Math.max(8, Math.min(r.right - 200, window.innerWidth - 208));
+    setMenuClena(window.innerHeight - r.bottom < vyska + 12 && r.top > vyska
+      ? { userId: member.user_id, member, left, bottom: window.innerHeight - r.top + 4 }
+      : { userId: member.user_id, member, left, top: r.bottom + 4 });
+  };
+  useEffect(() => {
+    if (!menuClena) return;
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t?.closest?.('[data-menu-clena="1"]') || t?.closest?.('[aria-haspopup="menu"]')) return;
+      setMenuClena(null);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuClena(null); };
+    const onScroll = () => setMenuClena(null);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", onScroll, true);
+    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); window.removeEventListener("scroll", onScroll, true); };
+  }, [menuClena]);
 
   const loadTeamDataInProgressRef = useRef(false);
 
@@ -495,6 +566,36 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
     loadTeamData();
   }, [activeServiceId, session?.access_token, rootOwnerId]);
 
+  // Statistiky členů za zvolené období a poslední aktivita. Jen pro správce
+  // a majitele; databáze to stejně ověří (statistiky_technici, RLS historie).
+  const idClenu = useMemo(() => (teamMembers as any[]).map((m) => String(m.user_id)).filter(Boolean).sort().join(","), [teamMembers]);
+  const smiStatistiky = smiVidetStatistikyTymu(services.find((x) => x.service_id === activeServiceId)?.role ?? null, isRootOwner);
+  useEffect(() => {
+    const client = supabase;
+    if (!client || !activeServiceId || !smiStatistiky || !idClenu) {
+      setStatistiky(null);
+      setPosledniAktivita({});
+      return;
+    }
+    let zruseno = false;
+    setStatistiky(null);
+    setStatistikyChyba(null);
+    setStatistikyOdmitnuty(false);
+    nactiStatistikyTymu(client as any, activeServiceId, obdobi)
+      .then((s) => { if (!zruseno) setStatistiky(s); })
+      .catch((err) => {
+        if (zruseno) return;
+        console.warn("[TeamSettings] statistiky týmu", err);
+        if ((err as { code?: string } | null)?.code === "42501") { setStatistikyOdmitnuty(true); return; }
+        setStatistiky({ podleClena: {}, celkem: { prijato: 0, dokonceno: 0, odpracovanoHodin: 0 } });
+        setStatistikyChyba(normalizeError(err));
+      });
+    nactiPosledniAktivitu(client as any, activeServiceId, idClenu.split(","))
+      .then((m) => { if (!zruseno) setPosledniAktivita(m); })
+      .catch(() => { if (!zruseno) setPosledniAktivita({}); });
+    return () => { zruseno = true; };
+  }, [activeServiceId, obdobi, smiStatistiky, idClenu]);
+
   // Set activeServiceId if null and services exist
   useEffect(() => {
     if (!activeServiceId && services.length > 0) {
@@ -668,19 +769,76 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
     return () => document.removeEventListener("mousedown", onDocClick);
   }, [serviceDropdownOpen]);
 
+  const mojeRole = services.find((s) => s.service_id === activeServiceId)?.role ?? null;
+  const vidiStatistiky = smiVidetStatistikyTymu(mojeRole, isRootOwner) && !statistikyOdmitnuty;
+  const mojeId = session?.user?.id ?? null;
+  const plno = limitClenu != null && obsazenoMist != null && obsazenoMist >= limitClenu;
+  const clenoveOnline = (teamMembers as any[]).filter((m) => onlineUserIds.has(m.user_id));
+  const jmenoClena = (m: any): string => memberProfiles[m.user_id]?.nickname?.trim() || m.email || m.user_id;
+  const pocetSpravcu = (teamMembers as any[]).filter((m) => m.role === "owner" || m.role === "admin").length;
+  const pocetTechniku = teamMembers.length - pocetSpravcu;
+  const popisObdobi = OBDOBI_TYMU.find((o) => o.value === obdobi)?.popis ?? "";
+  const maxDokonceno = Math.max(1, ...Object.values(statistiky?.podleClena ?? {}).map((s) => s.dokonceno));
+  const nejblizsiKonec = pendingInvites
+    .map((p) => (p.expires_at ? new Date(p.expires_at).getTime() : NaN))
+    .filter((t) => Number.isFinite(t) && t > Date.now())
+    .sort((a, b) => a - b)[0];
+
+  const otevritPovoleni = (member: any) => {
+    const caps = (member.capabilities as Record<string, boolean>) || {};
+    // Statistiky a pokladnu viděl dřív každý; chybějící klíč je proto „povoleno“.
+    // Stejně to čte App.tsx i databázová kontrola.
+    setCapabilitiesEdit(pravaClena(caps));
+    setCapabilitiesMember({
+      user_id: member.user_id,
+      service_id: member.service_id,
+      email: member.email ?? null,
+      jmeno: jmenoClena(member),
+      capabilities: caps,
+    });
+    setCapabilitiesDialogOpen(true);
+  };
+
   return (
     <>
       {/* Kotvy data-tour patří průvodci „Tým a oprávnění“ (lib/pruvodci). */}
-      <Card data-tour="settings-team-pridelovani">
-        <SettingRows>
-          <SettingRow
-            clickable
-            label="Přidělování zakázek technikům"
-            description="V detailu zakázky karta Technik („Přidělit mně“), v seznamu skupina Moje a jméno technika na kartě. Servis s jedním technikem to nepotřebuje."
-            control={<input type="checkbox" checked={pridelovaniTechnika} onChange={(e) => { void ulozPridelovani(e.target.checked); }} />}
-          />
-        </SettingRows>
-      </Card>
+      {!loading && !error && teamMembers.length > 0 && (
+        <div className="tym-souhrn" aria-label="Přehled týmu">
+          <div className="tym-dlazdice">
+            <div className="tym-dlazdice__nazev">Členové</div>
+            <div className="tym-dlazdice__cislo">{teamMembers.length}</div>
+            <div className="tym-dlazdice__popis">
+              {[pocetSpravcu ? sklonuj(pocetSpravcu, "administrátor", "administrátoři", "administrátorů") : null, pocetTechniku ? sklonuj(pocetTechniku, "člen", "členové", "členů") : null].filter(Boolean).join(" · ")}
+            </div>
+          </div>
+          <div className="tym-dlazdice">
+            <div className="tym-dlazdice__nazev">Právě online</div>
+            <div className="tym-dlazdice__cislo">{clenoveOnline.length}</div>
+            <div className="tym-dlazdice__popis" title={clenoveOnline.map(jmenoClena).join(", ")}>
+              {clenoveOnline.length ? clenoveOnline.map(jmenoClena).join(", ") : "nikdo z týmu"}
+            </div>
+          </div>
+          {vidiStatistiky && (
+            <div className="tym-dlazdice">
+              <div className="tym-dlazdice__nazev">Zakázky {popisObdobi}</div>
+              <div className="tym-dlazdice__cislo">{statistiky ? statistiky.celkem.prijato : "…"}<small>přijato</small></div>
+              <div className="tym-dlazdice__popis">{statistiky ? `${statistiky.celkem.dokonceno} dokončeno` : "načítám"}</div>
+            </div>
+          )}
+          <div className="tym-dlazdice">
+            <div className="tym-dlazdice__nazev">Čekající pozvánky</div>
+            <div className="tym-dlazdice__cislo">{pendingInvites.length}</div>
+            <div className="tym-dlazdice__popis">
+              {pendingInvites.length === 0
+                ? "žádná"
+                : nejblizsiKonec
+                  ? `nejbližší vyprší ${new Date(nejblizsiKonec).toLocaleDateString("cs-CZ")}`
+                  : "čekají na přijetí"}
+            </div>
+          </div>
+        </div>
+      )}
+
       <Card data-tour="settings-team-clenove">
         {isRootOwner && services.length > 1 && (
           <div ref={serviceDropdownRef} style={{ marginBottom: 16, position: "relative" }}>
@@ -688,32 +846,9 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
             <button
               ref={serviceDropdownButtonRef}
               type="button"
+              className="ui-input"
               onClick={() => setServiceDropdownOpen((o) => !o)}
-              style={{
-                width: "100%",
-                maxWidth: 360,
-                padding: "10px 14px",
-                borderRadius: "var(--radius-sm)",
-                border,
-                background: "var(--panel)",
-                color: "var(--text)",
-                fontSize: 13,
-                fontWeight: 500,
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 8,
-                transition: "border-color 0.2s, background 0.2s",
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.borderColor = "var(--accent)";
-                e.currentTarget.style.background = "var(--accent-soft)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.borderColor = "var(--border)";
-                e.currentTarget.style.background = "var(--panel)";
-              }}
+              style={{ width: "100%", maxWidth: 360, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}
             >
               <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{activeServiceName}</span>
               <ChevronDownIcon />
@@ -759,7 +894,52 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
             )}
           </div>
         )}
-        <div style={{ fontWeight: 950, fontSize: 14, marginBottom: 12, color: "var(--text)" }}>Členové týmu</div>
+
+        <div className="tym-hlavicka">
+          <div>
+            <div className="tym-hlavicka__nadpis">Členové týmu</div>
+            <div className="tym-hlavicka__popis">
+              {vidiStatistiky ? "Kdo v servisu pracuje, co smí a kolik toho udělal." : "Kdo v servisu pracuje a co smí."}
+            </div>
+          </div>
+          <div className="tym-pozvat">
+            <Button
+              variant="primary"
+              onClick={() => {
+                if (plno) {
+                  showToast(limitClenu === 1 ? "Tarif je pro jednoho člena. Další členy umí Business a vyšší." : "Tarif je plný – další členy umí vyšší tarif.", "error");
+                  return;
+                }
+                setInviteDialogOpen(true);
+              }}
+              aria-disabled={plno}
+              data-tour="settings-team-pozvat"
+              style={plno ? { opacity: 0.55 } : undefined}
+            >
+              Pozvat člena
+            </Button>
+            {limitClenu != null && obsazenoMist != null && (
+              <>
+                <div className={plno ? "tym-mista tym-mista--plno" : "tym-mista"}>
+                  {plno
+                    ? limitClenu === 1
+                      ? "Tarif je pro jednoho člověka. Další členy umí Business a vyšší – změnit ho jde v Předplatném."
+                      : `Tarif je plný: ${obsazenoMist} / ${limitClenu} členů (včetně čekajících pozvánek). Další členy umí vyšší tarif.`
+                    : `${obsazenoMist} / ${limitClenu} míst obsazeno (včetně čekajících pozvánek)`}
+                </div>
+                <div className="tym-mista__ukazatel" aria-hidden="true">
+                  <div style={{ width: `${Math.min(100, Math.round((obsazenoMist / Math.max(1, limitClenu)) * 100))}%` }} />
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+
+        {vidiStatistiky && teamMembers.length > 0 && (
+          <div style={{ marginBottom: 12 }}>
+            <Segmented size="sm" ariaLabel="Období statistik" value={obdobi} onChange={setObdobi} options={OBDOBI_TYMU.map((o) => ({ value: o.value, label: o.label }))} />
+          </div>
+        )}
 
         {loading && <div style={{ color: "var(--muted)", fontSize: 13, marginBottom: 16 }}>Načítám...</div>}
         {error && <div style={{ color: "rgba(239,68,68,0.9)", fontSize: 13, marginBottom: 16 }}>{error}</div>}
@@ -770,105 +950,90 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
           </div>
         )}
         {!loading && !error && teamMembers.length > 0 && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 24 }}>
-            {teamMembers.map((member: any) => (
-              <div
-                key={`${member.user_id}-${member.service_id}`}
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  padding: 12,
-                  borderRadius: 10,
-                  border,
-                  background: "var(--panel)",
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: 12, flex: 1, minWidth: 0 }}>
-                  <div style={{ position: "relative", flexShrink: 0 }}>
-                    {memberProfiles[member.user_id]?.avatarUrl ? (
-                      <img
-                        src={memberProfiles[member.user_id].avatarUrl!}
-                        alt=""
-                        style={{ width: 36, height: 36, borderRadius: 10, objectFit: "cover" }}
-                        onError={(e) => {
-                          const fallback = (e.target as HTMLImageElement).nextElementSibling as HTMLElement | null;
-                          if (fallback) fallback.style.display = "grid";
-                          (e.target as HTMLImageElement).style.display = "none";
-                        }}
-                      />
-                    ) : null}
-                    <div
-                      style={{
-                        width: 36,
-                        height: 36,
-                        borderRadius: 10,
-                        background: "linear-gradient(135deg, var(--accent), var(--accent-hover))",
-                        color: "white",
-                        display: memberProfiles[member.user_id]?.avatarUrl ? "none" : "grid",
-                        placeItems: "center",
-                        fontWeight: 700,
-                        fontSize: 14,
-                      }}
-                    >
-                      {(memberProfiles[member.user_id]?.nickname?.trim() || member.email || "?").charAt(0).toUpperCase()}
+          <div className="tym-tabulka" role="table" aria-label="Členové týmu">
+            <div className={vidiStatistiky ? "tym-radek tym-radek--hlavicka" : "tym-radek tym-radek--hlavicka tym-radek--bez-statistik"} role="row">
+              <span role="columnheader">Člen</span>
+              {vidiStatistiky && (
+                <>
+                  <span role="columnheader" style={{ textAlign: "right" }}>Přijal</span>
+                  <span role="columnheader" style={{ textAlign: "right" }}>Dokončil</span>
+                  <span role="columnheader" style={{ textAlign: "right" }}>Odpracováno</span>
+                  <span role="columnheader">Naposledy</span>
+                </>
+              )}
+              <span role="columnheader" aria-label="Akce" />
+            </div>
+            {teamMembers.map((member: any) => {
+              const profil = memberProfiles[member.user_id];
+              const prezdivka = profil?.nickname?.trim() || null;
+              const online = onlineUserIds.has(member.user_id);
+              const jsemTo = member.user_id === mojeId;
+              const stat = statistiky?.podleClena[member.user_id];
+              const naposledy = posledniAktivita[member.user_id];
+              const prava = member.role === "member" ? pocetPrav(member.capabilities) : null;
+              return (
+                <div
+                  key={`${member.user_id}-${member.service_id}`}
+                  className={vidiStatistiky ? "tym-radek" : "tym-radek tym-radek--bez-statistik"}
+                  role="row"
+                  data-clen={member.user_id}
+                >
+                  <div className="tym-clen" role="cell">
+                    <div className="tym-avatar">
+                      {profil?.avatarUrl ? (
+                        <img
+                          src={profil.avatarUrl}
+                          alt=""
+                          onError={(e) => {
+                            const fallback = (e.target as HTMLImageElement).nextElementSibling as HTMLElement | null;
+                            if (fallback) fallback.style.display = "grid";
+                            (e.target as HTMLImageElement).style.display = "none";
+                          }}
+                        />
+                      ) : null}
+                      <div className="tym-avatar__pismeno" style={{ display: profil?.avatarUrl ? "none" : "grid" }}>
+                        {(prezdivka || member.email || "?").charAt(0).toUpperCase()}
+                      </div>
+                      {online && <div className="tym-avatar__online" title="Právě online" />}
                     </div>
-                    {onlineUserIds.has(member.user_id) && (
-                      <div
-                        title="Právě online"
-                        style={{
-                          position: "absolute",
-                          bottom: -2,
-                          right: -2,
-                          width: 11,
-                          height: 11,
-                          borderRadius: "50%",
-                          background: "#22c55e",
-                          border: "2px solid var(--panel)",
-                        }}
-                      />
-                    )}
-                  </div>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, fontSize: 13, color: "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {memberProfiles[member.user_id]?.nickname?.trim() || member.email || member.user_id}
-                    </div>
-                    {memberProfiles[member.user_id]?.nickname?.trim() && member.email && (
-                      <div style={{ fontSize: 11, color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{member.email}</div>
-                    )}
-                    <div style={{ fontSize: 12, color: "var(--muted)", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                      <span>{member.role === "owner" ? "Owner" : member.role === "admin" ? "Administrátor" : "Člen"}</span>
+                    <div className="tym-clen__text">
+                      <div className="tym-clen__radek">
+                        <span className="tym-clen__jmeno">{prezdivka || member.email || member.user_id}</span>
+                        <span className={`tym-role tym-role--${member.role}`}>{nazevRolePozvanky(member.role)}</span>
+                        {jsemTo && <span className="tym-role tym-role--vy">Vy</span>}
+                      </div>
+                      {prezdivka && member.email && <div className="tym-clen__email">{member.email}</div>}
                       {hasBranches && (
-                        <select
-                          className="ui-input"
-                          aria-label="Domovská pobočka"
-                          title="Výchozí pobočka: co se členovi předvybere po přihlášení – filtr poboček a pobočka nové zakázky. Není to omezení, přepnout si může kdykoli."
-                          value={member.home_branch_id ?? ""}
-                          onChange={(e) => void changeHomeBranch(member, e.target.value || null)}
-                          style={{ width: "auto", padding: "2px 6px", fontSize: 11 }}
-                        >
-                          {/* „Výchozí:“ v textu volby, ať se na první pohled liší od „Přístup:“ vedle. */}
-                          <option value="">Výchozí: všechny pobočky</option>
-                          {(member.branch_ids ? branches.filter((b) => member.branch_ids.includes(b.id)) : branches).map((b) => (
-                            <option key={b.id} value={b.id}>Výchozí: {b.name}</option>
-                          ))}
-                        </select>
-                      )}
-                      {hasBranches && member.role === "member" && (
-                        <span style={{ position: "relative" }}>
-                          <button
-                            type="button"
-                            className="ui-input"
-                            aria-label="Přístup k pobočkám"
-                            aria-expanded={branchMenuFor === member.user_id}
-                            title="Přístup: na které pobočky člen vůbec vidí. Zakázky, reklamace, faktury i sklady ostatních poboček se mu neukážou – hlídá to i databáze."
-                            onClick={(e) => otevritBranchMenu(member.user_id, e.currentTarget)}
-                            style={{ width: "auto", padding: "2px 6px", fontSize: 11, cursor: "pointer" }}
+                        <div className="tym-cipy">
+                          <select
+                            className={member.home_branch_id ? "tym-cip tym-cip--domov" : "tym-cip"}
+                            aria-label="Domovská pobočka"
+                            title="Výchozí pobočka: co se členovi předvybere po přihlášení – filtr poboček a pobočka nové zakázky. Není to omezení, přepnout si může kdykoli."
+                            value={member.home_branch_id ?? ""}
+                            onChange={(e) => void changeHomeBranch(member, e.target.value || null)}
                           >
-                            Přístup: {member.branch_ids
-                              ? (branches.filter((b) => member.branch_ids.includes(b.id)).map((b) => b.name).join(", ") || "žádnou pobočku")
-                              : "všechny pobočky"} ▾
-                          </button>
+                            {/* „Výchozí:“ v textu volby, ať se na první pohled liší od „Přístup:“ vedle. */}
+                            <option value="">Výchozí: všechny pobočky</option>
+                            {(member.branch_ids ? branches.filter((b) => member.branch_ids.includes(b.id)) : branches).map((b) => (
+                              <option key={b.id} value={b.id}>Výchozí: {b.name}</option>
+                            ))}
+                          </select>
+                          {member.role === "member" ? (
+                            <button
+                              type="button"
+                              className="tym-cip"
+                              aria-label="Přístup k pobočkám"
+                              aria-expanded={branchMenuFor === member.user_id}
+                              title="Přístup: na které pobočky člen vůbec vidí. Zakázky, reklamace, faktury i sklady ostatních poboček se mu neukážou – hlídá to i databáze."
+                              onClick={(e) => otevritBranchMenu(member.user_id, e.currentTarget)}
+                            >
+                              Přístup: {member.branch_ids
+                                ? (branches.filter((b) => member.branch_ids.includes(b.id)).map((b) => b.name).join(", ") || "žádnou pobočku")
+                                : "všechny pobočky"} ▾
+                            </button>
+                          ) : (
+                            <span className="tym-cip" style={{ cursor: "default" }} title="Správce a majitel vidí vždy všechny pobočky.">Přístup: všechny pobočky</span>
+                          )}
                           {branchMenuFor === member.user_id && branchMenuPos && createPortal(
                             <div data-branch-menu="1" role="group" aria-label="Pobočky člena" style={{ position: "fixed", left: branchMenuPos.left, top: branchMenuPos.top, bottom: branchMenuPos.bottom, zIndex: 10000, minWidth: 220, maxHeight: "60vh", overflowY: "auto", padding: 8, borderRadius: 10, border, background: "var(--panel)", boxShadow: "var(--shadow)", display: "grid", gap: 4 }}>
                               <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12, padding: "4px 6px", cursor: "pointer" }}>
@@ -896,132 +1061,111 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
                             </div>,
                             document.body,
                           )}
-                        </span>
+                        </div>
                       )}
                     </div>
                   </div>
-                </div>
 
-                <div style={{ display: "flex", gap: 8 }}>
-                  {member.role === "member" && (
-                  <button
-                    onClick={() => {
-                      const caps = (member.capabilities as Record<string, boolean>) || {};
-                      const initial: Record<string, boolean> = {};
-                      CAPABILITY_KEYS.forEach((k) => {
-                        initial[k] = caps[k] === true;
-                      });
-                      // Statistiky viděl dřív každý; řádek bez klíče (starší člen,
-                      // databáze bez migrace) je proto „povoleno“, ne „zakázáno“.
-                      // Stejně to čte App.tsx i databázová kontrola.
-                      initial.can_view_statistics = caps.can_view_statistics !== false;
-                      initial.can_use_pokladna = caps.can_use_pokladna !== false;
-                      setCapabilitiesEdit(initial);
-                      setCapabilitiesMember({
-                        user_id: member.user_id,
-                        service_id: member.service_id,
-                        email: member.email ?? null,
-                        capabilities: caps,
-                      });
-                      setCapabilitiesDialogOpen(true);
-                    }}
-                    style={{
-                      padding: "6px 12px",
-                      borderRadius: 6,
-                      border,
-                      background: "var(--panel)",
-                      color: "var(--text)",
-                      fontSize: 11,
-                      fontWeight: 600,
-                      cursor: "pointer",
-                    }}
-                  >
-                    Povolení
-                  </button>
+                  {vidiStatistiky && (
+                    <>
+                      <div className="tym-cislo" role="cell">
+                        <span className="tym-cislo__popisek">Přijal</span>
+                        {statistiky ? (stat?.prijato ?? 0) : "…"}
+                      </div>
+                      <div className="tym-cislo" role="cell">
+                        <span className="tym-cislo__popisek">Dokončil</span>
+                        {statistiky ? (stat?.dokonceno ?? 0) : "…"}
+                        {statistiky && (
+                          <div className="tym-cislo__pruh" aria-hidden="true">
+                            <div style={{ width: `${Math.round(((stat?.dokonceno ?? 0) / maxDokonceno) * 100)}%` }} />
+                          </div>
+                        )}
+                      </div>
+                      <div className="tym-cislo" role="cell">
+                        <span className="tym-cislo__popisek">Odpracováno</span>
+                        {statistiky ? formatHodiny(stat?.odpracovanoHodin ?? 0) : "…"}
+                      </div>
+                      <div className="tym-naposledy" role="cell">
+                        <span className="tym-cislo__popisek">Naposledy</span>
+                        {online ? <Pill color="var(--success-text, #067647)" dot>online</Pill> : formatNaposledy(naposledy)}
+                      </div>
+                    </>
                   )}
-                  {member.role !== "owner" && (
-                  <button
-                    onClick={() => {
-                      setRoleChangeUserId(member.user_id);
-                      setRoleChangeNewRole(member.role === "admin" ? "member" : "admin");
-                      setRoleChangeServiceId(member.service_id);
-                      setRoleChangeDialogOpen(true);
-                    }}
-                    style={{
-                      padding: "6px 12px",
-                      borderRadius: 6,
-                      border,
-                      background: "var(--panel)",
-                      color: "var(--text)",
-                      fontSize: 11,
-                      fontWeight: 600,
-                      cursor: "pointer",
-                    }}
-                  >
-                    Změnit roli
-                  </button>
-                  )}
-                  {member.role !== "owner" && (
-                  <button
-                    onClick={() => {
-                      setRemoveUserId(member.user_id);
-                      setRemoveServiceId(member.service_id);
-                      setRemoveDialogOpen(true);
-                    }}
-                    style={{
-                      padding: "6px 12px",
-                      borderRadius: 6,
-                      border: "1px solid rgba(239,68,68,0.3)",
-                      background: "rgba(239,68,68,0.1)",
-                      color: "rgba(239,68,68,0.9)",
-                      fontSize: 11,
-                      fontWeight: 600,
-                      cursor: "pointer",
-                    }}
-                  >
-                    Odebrat
-                  </button>
-                  )}
+
+                  <div className="tym-akce" role="cell">
+                    {member.role === "member" && prava && (
+                      <Button size="sm" onClick={() => otevritPovoleni(member)} aria-label="Oprávnění" title={`Zapnuto ${prava.zapnuto} z ${prava.celkem} oprávnění`}>
+                        Oprávnění<span className="tym-akce__pocet">{prava.zapnuto}/{prava.celkem}</span>
+                      </Button>
+                    )}
+                    {member.role !== "member" && <span className="tym-akce__poznamka">{member.role === "owner" ? "Smí vše" : "Administrátor smí vše"}</span>}
+                    {member.role !== "owner" && !jsemTo && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Další akce: ${jmenoClena(member)}`}
+                        aria-haspopup="menu"
+                        aria-expanded={menuClena?.userId === member.user_id}
+                        onClick={(e) => otevritMenuClena(member, e.currentTarget)}
+                      >
+                        ⋯
+                      </Button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
-
-        {limitClenu != null && obsazenoMist != null && (
-          <div style={{ fontSize: 12, color: obsazenoMist >= limitClenu ? "var(--danger, #dc2626)" : "var(--muted)", marginBottom: 8 }}>
-            {obsazenoMist >= limitClenu
-              ? limitClenu === 1
-                ? "Tarif je pro jednoho člověka. Další členy umí Business a vyšší – změnit ho jde v Předplatném."
-                : `Tarif je plný: ${obsazenoMist} / ${limitClenu} členů (včetně čekajících pozvánek). Další členy umí vyšší tarif.`
-              : `${obsazenoMist} / ${limitClenu} členů (včetně čekajících pozvánek)`}
+        {vidiStatistiky && teamMembers.length > 0 && (
+          <div className="tym-poznamka">
+            Přijal = založené zakázky, Dokončil = kdo zakázku naposledy přepnul do hotového stavu (bez storna), Odpracováno = stopky, Naposledy = poslední změna v zakázkách. Čísla vidí jen vlastník a administrátoři a jsou stejná jako ve Statistikách → Technici.
           </div>
         )}
-        <button
-          onClick={() => {
-            if (limitClenu != null && obsazenoMist != null && obsazenoMist >= limitClenu) {
-              showToast(limitClenu === 1 ? "Tarif je pro jednoho člena. Další členy umí Business a vyšší." : "Tarif je plný – další členy umí vyšší tarif.", "error");
-              return;
-            }
-            setInviteDialogOpen(true);
-          }}
-          aria-disabled={limitClenu != null && obsazenoMist != null && obsazenoMist >= limitClenu}
-          data-tour="settings-team-pozvat"
-          style={{
-            padding: "10px 14px",
-            borderRadius: 12,
-            border,
-            background: "var(--accent)",
-            color: "white",
-            fontWeight: 900,
-            cursor: "pointer",
-            fontSize: 13,
-            opacity: limitClenu != null && obsazenoMist != null && obsazenoMist >= limitClenu ? 0.55 : 1,
-          }}
-        >
-          Pozvat člena
-        </button>
+        {vidiStatistiky && statistikyChyba && (
+          <div className="tym-poznamka">Statistiky se nepodařilo načíst: {statistikyChyba}</div>
+        )}
       </Card>
+
+      {menuClena && createPortal(
+        <div
+          className="tym-menu"
+          role="menu"
+          data-menu-clena="1"
+          style={{ left: menuClena.left, top: menuClena.top, bottom: menuClena.bottom }}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              const m = menuClena.member;
+              setMenuClena(null);
+              setRoleChangeUserId(m.user_id);
+              setRoleChangeNewRole(m.role === "admin" ? "member" : "admin");
+              setRoleChangeServiceId(m.service_id);
+              setRoleChangeDialogOpen(true);
+            }}
+          >
+            {menuClena.member.role === "admin" ? "Změnit na člena" : "Povýšit na administrátora"}
+          </button>
+          <hr />
+          <button
+            type="button"
+            role="menuitem"
+            className="tym-menu__nebezpecne"
+            onClick={() => {
+              const m = menuClena.member;
+              setMenuClena(null);
+              setRemoveUserId(m.user_id);
+              setRemoveServiceId(m.service_id);
+              setRemoveDialogOpen(true);
+            }}
+          >
+            Odebrat z týmu
+          </button>
+        </div>,
+        document.body,
+      )}
 
       {activeServiceId && (
         <PozvankyTymu
@@ -1031,6 +1175,18 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
           onZmena={() => void reloadPendingInvites()}
         />
       )}
+
+      <Card data-tour="settings-team-pridelovani" style={{ marginTop: 16 }}>
+        <div className="tym-hlavicka__nadpis" style={{ marginBottom: 4 }}>Nastavení týmu</div>
+        <SettingRows>
+          <SettingRow
+            clickable
+            label="Přidělování zakázek technikům"
+            description="V detailu zakázky karta Technik („Přidělit mně“), v seznamu skupina Moje a jméno technika na kartě. Servis s jedním technikem to nepotřebuje."
+            control={<input type="checkbox" checked={pridelovaniTechnika} onChange={(e) => { void ulozPridelovani(e.target.checked); }} />}
+          />
+        </SettingRows>
+      </Card>
 
       {inviteDialogOpen && activeServiceId && (
         <DialogPozvat
@@ -1086,10 +1242,10 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
           >
             <div style={{ padding: "20px 24px 14px", borderBottom: "1px solid var(--border)", flexShrink: 0 }}>
               <div id="dialog-povoleni-nadpis" style={{ fontWeight: 900, fontSize: 18, marginBottom: 4, color: "var(--text)" }}>
-                Povolení pro člena
+                Oprávnění – {capabilitiesMember.jmeno}
               </div>
               <div style={{ fontSize: 13, color: "var(--muted)" }}>
-                {capabilitiesMember.email || capabilitiesMember.user_id} · zaškrtnutá povolení platí v tomto servisu pro roli Člen.
+                {capabilitiesMember.jmeno !== capabilitiesMember.email && capabilitiesMember.email ? `${capabilitiesMember.email} · ` : ""}Zapnutá oprávnění platí v tomto servisu pro roli Člen. Administrátor smí vždy všechno.
               </div>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 20, padding: "18px 24px", overflowY: "auto", flex: "1 1 auto", minHeight: 0, overscrollBehavior: "contain" }}>
@@ -1171,7 +1327,10 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
                 );
               })}
             </div>
-            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", padding: "14px 24px", borderTop: "1px solid var(--border)", flexShrink: 0 }}>
+            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", alignItems: "center", padding: "14px 24px", borderTop: "1px solid var(--border)", flexShrink: 0 }}>
+              <span style={{ marginRight: "auto", fontSize: 12, color: "var(--muted)" }}>
+                {NABIZENA_PRAVA.filter((k) => capabilitiesEdit[k]).length} z {NABIZENA_PRAVA.length} zapnuto
+              </span>
               <button
                 type="button"
                 onClick={() => {
@@ -1225,7 +1384,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
                       });
                       if (rpcError) throw rpcError;
                     }
-                    showToast("Povolení uložena", "success");
+                    showToast("Oprávnění uložena", "success");
                     setCapabilitiesDialogOpen(false);
                     setCapabilitiesMember(null);
                     setTeamMembers((prev) =>
