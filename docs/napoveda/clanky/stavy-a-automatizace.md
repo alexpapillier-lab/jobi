@@ -57,7 +57,7 @@ Od teď stačí zakázku přepnout do stavu Připraveno a zpráva odejde sama. C
 
 Zákazník, který vám zařízení poslal poštou, si ho nepřijde vyzvednout, a SMS „Připraveno k vyzvednutí“ ho jen zmate. V pravidle se SMS nebo e-mailem zaškrtněte v části Podmínky **Jen podle způsobu předání** a nechte zaškrtnuté jen **Osobně**. U každé možnosti (Osobně, Poštou / zásilkou, Kurýrem) jobi ukáže, které z vašich způsobů předání pod ni patří.
 
-Jobi pozná způsob předání podle textu na zakázce: „Poštou“, „Pomocí poštovní zásilky“ nebo „Poštou – DPD“ z webové objednávky patří pod poštu, text se slovem „kurýr“ pod kurýra. Zakázka bez vyplněného způsobu předání, nebo s vlastním textem, který jobi nepozná, se bere jako osobní, aby se na žádného zákazníka nezapomnělo. Přeskočené zakázky najdete v přehledu spuštění i s důvodem, třeba „Způsob předání „Poštou“ (poštou / zásilkou) – pravidlo platí jen pro: osobně“.
+Jobi pozná způsob předání podle textu na zakázce: „Poštou“, „Pomocí poštovní zásilky“ nebo „Poštou – DPD – svoz kurýrem“ z webové objednávky patří pod poštu, ostatní text se slovem „kurýr“ (třeba „Prostřednictvím kurýra po Praze“) pod kurýra. Zakázka bez vyplněného způsobu předání, nebo s vlastním textem, který jobi nepozná, se bere jako osobní, aby se na žádného zákazníka nezapomnělo. Přeskočené zakázky najdete v přehledu spuštění i s důvodem, třeba „Způsob předání „Poštou“ (poštou / zásilkou) – pravidlo platí jen pro: osobně“.
 
 ## Hotová pravidla na jedno kliknutí
 

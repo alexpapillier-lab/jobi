@@ -174,6 +174,12 @@ serve(async (req) => {
       if (sluzba && typeof (sluzba as Record<string, unknown>).vat_payer === "boolean") {
         vatPayer = (sluzba as Record<string, boolean>).vat_payer;
       }
+      // Firma faktury, která není plátce DPH (víc firem, migrace 20270115100000).
+      const firmaId = (invoice as Record<string, unknown>).firma_id;
+      if (vatPayer && typeof firmaId === "string") {
+        const { data: firma } = await svc.from("firmy").select("platce_dph").eq("id", firmaId).eq("service_id", service_id).maybeSingle();
+        if (firma && (firma as Record<string, unknown>).platce_dph === false) vatPayer = false;
+      }
     }
 
     /* Příjemce a denní limit (migrace 20261229140000). Odeslání se tím

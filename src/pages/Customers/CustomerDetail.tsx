@@ -12,6 +12,8 @@ import { zkopirovat } from "../../lib/schranka";
 import { SmsSouhlasy } from "../../components/SmsSouhlasy";
 import { NeposilatRecenze } from "./NeposilatRecenze";
 import { SouhrnnaFakturaMesicne } from "./SouhrnnaFakturaMesicne";
+import { ZakaznikB2b } from "./ZakaznikB2b";
+import { useFirmy } from "../../lib/firmy";
 import { StitkyZakaznika } from "./StitkyZakaznika";
 import type { BarvaStitku, Stitek } from "./slouceni";
 import type { CustomerRecord } from "./CustomerList";
@@ -137,6 +139,8 @@ export function CustomerDetail({
   onSave, onDelete, prazdnyAdresar, stitky, prirazeneStitky, onPrepnoutStitek, onZalozitStitek, onSloucit,
 }: CustomerDetailProps) {
   const smsEnabled = useSmsEnabled(activeServiceId);
+  /* B2B příznak jen u servisu s víc firmami (pravidla přiřazení firmy). */
+  const maDalsiFirmy = useFirmy(activeServiceId).firmy.length > 0;
   const { has } = useEntitlements(activeServiceId);
   const maFaktury = has("invoices") && !!onOpenInvoice;
   const { getByKey, isFinal } = useStatuses();
@@ -399,6 +403,17 @@ export function CustomerDetail({
                 </button>
               );
             })}
+          </div>
+        )}
+
+        {maDalsiFirmy && (
+          <div className="zk-sekce">
+            <div className="zk-sekce__nadpis">Přiřazení firmy</div>
+            <ZakaznikB2b
+              customer={customer}
+              activeServiceId={activeServiceId}
+              onVersion={(version) => onSave({ ...customer, version }, customer.id)}
+            />
           </div>
         )}
 

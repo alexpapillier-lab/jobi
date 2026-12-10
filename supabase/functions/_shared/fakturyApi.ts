@@ -295,6 +295,7 @@ export type RadekFirmy = {
   nazev?: string | null; kod?: string | null; ico?: string | null; dic?: string | null;
   adresa_ulice?: string | null; adresa_mesto?: string | null; adresa_psc?: string | null;
   email?: string | null; telefon?: string | null; bank_account?: string | null; iban?: string | null; swift?: string | null;
+  zapis_rejstrik?: string | null; platce_dph?: boolean | null;
 };
 
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
@@ -324,7 +325,9 @@ export function udajeDodavatele(firmaServisu: FirmaProDoklad, pobocka: RadekPobo
   if (firma) {
     out.name = str(firma.nazev);
     out.ico = str(firma.ico);
-    out.dic = str(firma.dic);
+    // Neplátce DPH bez DIČ (companyDataForFirma); starší řádek bez sloupce DIČ nechá.
+    out.dic = firma.platce_dph === false ? "" : str(firma.dic);
+    out.registration = str(firma.zapis_rejstrik);
     out.bankAccount = str(firma.bank_account);
     out.iban = str(firma.iban);
     out.swift = str(firma.swift);

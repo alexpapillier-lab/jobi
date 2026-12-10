@@ -73,6 +73,9 @@ type Props = {
   firmy: Firma[];
   nazevHlavniFirmy: string;
   onZmenaFirmy: (druh: "zakazka" | "reklamace", id: string, firmaId: string | null) => void;
+  /** Servis má zapnutá pravidla přiřazení firmy – zakázka nabídne „Podle pravidel“. */
+  pravidlaFiremZapnuta?: boolean;
+  onFirmaPodlePravidel?: (ticketId: string) => void;
   onOpenCustomer?: (customerId: string) => void;
   saveClaimChanges: () => Promise<boolean>;
   setIsEditingClaim: React.Dispatch<React.SetStateAction<boolean>>;
@@ -139,6 +142,8 @@ export function DetailHlavicka({
   firmy,
   nazevHlavniFirmy,
   onZmenaFirmy,
+  pravidlaFiremZapnuta = false,
+  onFirmaPodlePravidel,
   onOpenCustomer,
   saveClaimChanges,
   setIsEditingClaim,
@@ -264,8 +269,23 @@ export function DetailHlavicka({
                 if (detailedClaim) onZmenaFirmy("reklamace", detailedClaim.id, firmaId);
                 else if (detailedTicket) onZmenaFirmy("zakazka", detailedTicket.id, firmaId);
               }}
+              auto={!detailedClaim && detailedTicket && pravidlaFiremZapnuta && onFirmaPodlePravidel ? {
+                jeVybrana: !detailedTicket.firmaRucne,
+                onVyber: () => onFirmaPodlePravidel(detailedTicket.id),
+                popis: detailedTicket.firmaId ? (firmy.find((f) => f.id === detailedTicket.firmaId)?.nazev ?? "jiná firma") : (nazevHlavniFirmy || "hlavní firma"),
+              } : undefined}
             />
           )}
+          {(() => {
+            const fid = detailedClaim ? (detailedClaim as { firma_id?: string | null }).firma_id : detailedTicket?.firmaId;
+            const f = fid ? firmy.find((x) => x.id === fid) : null;
+            return f && !f.ico.trim() ? (
+              <span role="alert" data-testid="firma-bez-ico-detail" title="Firma nemá vyplněné IČO (Nastavení → Firmy) – na zakázkovém listu, faktuře i v portálu bude chybět."
+                style={{ display: "inline-flex", alignItems: "center", padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700, border: "1px solid var(--danger)", color: "var(--danger-text)" }}>
+                Firma bez IČO
+              </span>
+            ) : null;
+          })()}
           {!detailedClaim && detailedTicket && hasBranches && (() => {
             const b = branchById(detailedTicket.branchId);
             return (

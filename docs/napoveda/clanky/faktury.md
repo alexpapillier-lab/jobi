@@ -5,7 +5,7 @@ nazev: Faktury a účetnictví
 shrnuti: Faktura vašim zákazníkům ze zakázky, DPH, QR platba, zálohy, dobropisy, denní uzávěrka a odeslání do iDokladu či Fakturoidu.
 obrazovky: [invoices, settings:service_billing, customers]
 pruvodci: [faktury, faktury-souhrnna]
-klicova_slova: [faktura, automatická faktura, souhrnná faktura za měsíc, číselná řada, číslo faktury, splatnost, ares, vrátit úhradu, export pro účetní, csv, po splatnosti, datum úhrady, odeslat e-mailem, vyúčtování, dph, neplátce, záloha, dobropis, variabilní symbol, idoklad, fakturoid, uzávěrka]
+klicova_slova: [faktura, automatická faktura, souhrnná faktura za měsíc, více firem, víc IČO, přiřazení firmy, b2b, číselná řada, číslo faktury, splatnost, ares, vrátit úhradu, export pro účetní, csv, po splatnosti, datum úhrady, odeslat e-mailem, vyúčtování, dph, neplátce, záloha, dobropis, variabilní symbol, idoklad, fakturoid, uzávěrka]
 overeno: 2026-12-10
 ---
 
@@ -91,6 +91,27 @@ Kromě běžné faktury vystavíte **zálohovou fakturu** (třeba na drahý díl
 ## iDoklad a Fakturoid
 
 Fakturu jde odeslat do **iDokladu** nebo **Fakturoidu**, každou zvlášť; zálohové faktury a dobropisy se neodesílají. {{dostupnost:ucetni}} Napojení je ve stejné sekci; potřebujete z účetní aplikace API klíč. Kde ho najdete a ve kterém jejich tarifu je dostupný, popisuje nápověda iDokladu a Fakturoidu.
+
+## Víc firem v jednom servisu
+
+Když servis fakturuje pod víc IČO, přidáte další firmy v **{{nastaveni:service_firmy}}**. Hlavní firma jsou dál údaje firmy z nastavení. U každé další firmy vyplníte i **Zápis v rejstříku** (u s.r.o. je na faktuře povinný, třeba „zapsaná v obchodním rejstříku vedeném Krajským soudem v …, oddíl C, vložka …“) a zaškrtnete, jestli je **Plátce DPH**. Doklady firmy, která plátcem není, vyjdou bez DIČ a bez rekapitulace DPH, s textem „Nejsme plátci DPH“. Firma zakázky se tiskne na zakázkový list, předávací protokol i fakturu a zákazník ji vidí v portálu u podpisu zakázky. V detailu zakázky ji můžete změnit ručně.
+
+### Automatické přiřazení firmy
+
+Aby nikdo nemusel u každé zakázky přemýšlet, pod koho patří, nastavte v **{{nastaveni:service_firmy}}** pravidla. Klikněte na **Nastavit pravidla**, zapněte **Přiřazovat automaticky** a zvolte datum **Platí od** – starší zakázky zůstanou, jak jsou. Každé pravidlo má podmínky a firmu:
+
+- **Pobočka** – jen zakázky vybraných poboček.
+- **Zákazník** – konkrétní zákazníci, nebo **Jen B2B zákazník**. Za B2B se bere zákazník se zapnutým přepínačem B2B na kartě zákazníka, nebo s „B2B“ ve jménu.
+- **Zařízení** – Apple (iPhone, iPad, Mac…) nebo Dyson rozdělený na zařízení do zásuvky (fén, Airwrap, žehlička, čistička) a bezdrátové vysavače. Jobi pozná zařízení podle značky, modelu i názvu zakázky.
+- **Předání** – osobně, poštou / zásilkou, nebo kurýrem.
+
+Cílem pravidla může být i hlavní firma.
+
+Podmínky jednoho pravidla musí platit všechny zároveň. Pravidla se procházejí shora dolů a platí **první, které sedí** – pořadí změníte šipkami. Když nesedí žádné, dostane zakázka firmu z řádku **Když žádné pravidlo nesedí**. Tlačítko **Odhad za 12 měsíců** ukáže, kolik zakázek a tržeb by na každé pravidlo připadlo. U řádku výchozí firmy jobi ukáže, kolik zakázek do ní od začátku platnosti pravidel skončilo a kolik z nich mělo zařízení zadané jen jako „Ostatní“ nebo „Jiné“ – u takových zakázek stojí za to zařízení doplnit.
+
+Firma se určí při založení zakázky – ručně, z webové objednávky, z rezervace i z importu – a přepočítá se, když změníte zařízení, zákazníka, pobočku nebo způsob předání. Jakmile zákazník zakázkový list podepíše nebo odsouhlasí, nebo je k zakázce faktura, firma se už sama nemění. Firmu vybranou ručně v detailu zakázky pravidla nepřepíšou; volbou **Podle pravidel** ji vrátíte pravidlům. Když při příjmu napíšete jen „Ostatní“ nebo „Jiné“ bez značky a modelu, jobi upozorní **Firma podle výchozího pravidla – doplňte zařízení**. Ve formuláři objednávky na vašem webu zákazník vidí ještě před souhlasem, která firma zakázku přijme.
+
+Firma bez IČO (třeba nově zakládaná) jde do pravidel dát, ale jobi ji v nastavení i u zakázky výrazně označí – doklady s ní by neměly odejít, dokud IČO nedoplníte.
 
 ## Faktury vašim zákazníkům a faktury za jobi
 
