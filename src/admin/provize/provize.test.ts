@@ -97,6 +97,16 @@ describe("provize – vyřazené a výchozí servis", () => {
     expect(k.vyrazenoAutomaticky).toBe(2);
   });
 
+  it("zakázka bez opravy (jen diagnostika / doprava) je vyřazená automaticky a patří mezi vyloučené", () => {
+    const bez = pol({ id: 4, vyrazeno: true, provize: 0, zaklad: 0, zaklad_plny: 679, poradi: 0, poznamka: "bez opravy (jen diagnostika / doprava)" });
+    const k = krokVypocet([pol({ id: 1, vyrazeno: true, provize: 30 }), bez]);
+    expect(k.vyrazenoRucne).toEqual({ pocet: 1, provize: 30 });
+    expect(k.vyrazenoAutomaticky).toBe(1);
+    expect(jeVyloucena(bez)).toBe(true);
+    expect(filtrujPolozky([bez], "vyloucene", "").map((p) => p.id)).toEqual([4]);
+    expect(jeVyloucena(pol({ id: 5, poradi: 0, poznamka: "stav mimo sledované" }))).toBe(false);
+  });
+
   it("výchozí servis = zapnutý s největší nevyúčtovanou provizí", () => {
     const sv = [{ serviceId: "a", zapnuto: true }, { serviceId: "b", zapnuto: true }, { serviceId: "c", zapnuto: false }];
     const p = (serviceId: string, provize: number, o: { vyuctovaniId?: number | null; vyrazeno?: boolean } = {}) => ({ serviceId, provize, vyuctovaniId: o.vyuctovaniId ?? null, vyrazeno: o.vyrazeno ?? false });

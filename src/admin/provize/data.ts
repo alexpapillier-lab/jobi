@@ -183,10 +183,11 @@ function demoProvize(sid: string, demoVyu: readonly DemoVyuctovani[]): { prehled
   polozky.push(polozka({ id: id++, kod: "Z2026620", zaklad: 0, provize: 0, zaklad_plny: 2000, zaklad_auto: 0, ke_kontrole: true, nejasne_opravy: ["Výměna baterie + servisní čištění"], poznamka: "jen vyloučené opravy", zarizeni: "iPhone 11 – baterie + čištění",
     opravy: [{ nazev: "Výměna baterie + servisní čištění", cena: 2000, pocita: false, nejasna: true }], zapsano_at: ted.toISOString() }));
   polozky.push(polozka({ id: id++, kod: "Z2026621", zaklad: 0, provize: 0, zaklad_plny: 1690, poznamka: "jen vyloučené opravy", zarizeni: "Samsung S21 – tělo", zapsano_at: ted.toISOString() }));
+  polozky.push(polozka({ id: id++, kod: "Z2026622", zaklad: 0, provize: 0, zaklad_plny: 679, vyrazeno: true, poznamka: "bez opravy (jen diagnostika / doprava)", zarizeni: "iPad Air – diagnostika + Zásilkovna", zapsano_at: ted.toISOString() }));
   polozky.push(polozka({ id: id++, kod: kodRucni(new Date(ted.getTime() - 86_400_000)), zaklad: 0, provize: -600, status: "Ruční položka", poznamka: "Ukázka: díl odebraný ze servisu", zapsano_at: ted.toISOString() }));
   return {
     prehled: {
-      nastaveni: { service_id: sid, zapnuto: true, sazba: 0.075, statusy: ["Připraveno k převzetí", "Vydáno"], od: null, filtr: null, jen_z_objednavek: false, vylouceny_opravy: ["bater", "těl"], email: null, posledni_sync_at: ted.toISOString(), mesicni_castka: 15, mesicni_mena: "USD" },
+      nastaveni: { service_id: sid, zapnuto: true, sazba: 0.075, statusy: ["Připraveno k převzetí", "Vydáno"], od: null, filtr: null, jen_z_objednavek: false, vylouceny_opravy: ["bater", "těl"], nepocitat_bez_opravy: true, bez_opravy_slova: ["Diagnostik", "Zásilkovn", "Poštovn", "Doprav", "DPD", "PPL"], email: null, posledni_sync_at: ted.toISOString(), mesicni_castka: 15, mesicni_mena: "USD" },
       statusy_servisu: ["Přijato", "V opravě", "Připraveno k převzetí", "Vydáno"], vyuctovani, polozky,
     },
     cekajici: { pocet: 5, s_cenou: 4, zaklad: 7400, provize: 555, podle_stavu: [{ stav: "V opravě", pocet: 3, provize: 330 }, { stav: "Přijato", pocet: 2, provize: 225 }] },

@@ -23,7 +23,7 @@ export type StatRadek = {
   id: number; servis: string; kod: string; poradi: number;
   zaklad: number; zakladPlny: number | null; sazba: number | null; provize: number;
   zapsanoAt: string; vyuctovaniId: number | null; vyrazeno: boolean;
-  /** Vyřazeno automaticky – na zakázce zbyly jen vyloučené opravy (nula, plná cena vedle). */
+  /** Vyřazeno automaticky – zbyly jen vyloučené opravy, nebo zakázka bez opravy (nula, plná cena vedle). */
   jenVyloucene: boolean;
   keKontrole: boolean;
   /** Řádek má zakázku (pobočka, značka, opravy dávají smysl). */
@@ -446,7 +446,7 @@ export function postrehy(v: VstupPostrehu, limit = 4): Postreh[] {
   }
   if (v.ted.vylouceno > 0) {
     const pred = v.pred && v.srovnani ? ` (${v.srovnani}: ${kcText(v.pred.vylouceno)})` : "";
-    out.push({ typ: "warn", nadpis: `Vyloučené opravy sebraly ≈ ${kcText(v.ted.vylouceno)}`, text: `${v.ted.zakazekSVyloucenim} zakázek${pred}. Rozhoduje seznam vyloučených oprav v nastavení provizí.` });
+    out.push({ typ: "warn", nadpis: `Vyloučené opravy sebraly ≈ ${kcText(v.ted.vylouceno)}`, text: `${v.ted.zakazekSVyloucenim} zakázek${pred}. Rozhoduje seznam vyloučených oprav a volba „Nepočítat zakázky bez opravy“ v nastavení provizí.` });
   }
   const stare = v.penize.stari.do60 + v.penize.stari.nad60;
   if (stare > 0) out.push({ typ: "warn", nadpis: `${kcText(stare)} čeká na doložení přes 30 dní`, text: "Vyúčtováno, ale přijetí peněz není zapsané.", akce: "dolozit" });

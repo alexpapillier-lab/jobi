@@ -11,11 +11,14 @@
  */
 import { jePolozkaBezZakazky, jeRucniPolozka } from "../../lib/provizeRucni";
 import { rozhodnuti, type RozhodnutiProvize } from "../../lib/provizeKontrola";
+import { jeAutomatickyDuvod } from "../../lib/provizeBezOpravy";
 import { stavVyuctovani, type ProvizePrijem, type StavVyuctovani } from "../ekonomika/model";
 
 export type NastaveniProvizi = {
   service_id: string; zapnuto: boolean; sazba: number; statusy: string[]; od: string | null; filtr: string | null;
-  jen_z_objednavek?: boolean; vylouceny_opravy: string[] | null; email: string | null; posledni_sync_at: string | null;
+  jen_z_objednavek?: boolean; vylouceny_opravy: string[] | null;
+  /** Nepočítat zakázky, na kterých je jen diagnostika / doprava (bez_opravy_slova). Chybí = starší databáze. */
+  nepocitat_bez_opravy?: boolean; bez_opravy_slova?: string[] | null; email: string | null; posledni_sync_at: string | null;
   mesicni_castka?: number | null; mesicni_mena?: string;
 };
 export type PolozkaProvize = {
@@ -33,11 +36,14 @@ export type Cekajici = { pocet: number; s_cenou: number; zaklad: number; provize
 export type DruhPolozky = "zakazka" | "rucni" | "mesicni";
 export const druhPolozky = (p: Pick<PolozkaProvize, "kod">): DruhPolozky => (jeRucniPolozka(p.kod) ? "rucni" : jePolozkaBezZakazky(p.kod) ? "mesicni" : "zakazka");
 
-/** Zakázka, u které vyloučené opravy sebraly celý základ – nebo kde majitel vyloučení přebil (stejně jako původní panel). */
-export const jeVyloucena = (p: PolozkaProvize) => p.poradi === 0 && (p.poznamka === "jen vyloučené opravy" || p.pocitat_vse || p.rucni_zaklad != null);
+/**
+ * Zakázka, u které vyloučené opravy sebraly celý základ nebo která je bez opravy (jen diagnostika /
+ * doprava) – nebo kde majitel vyloučení přebil (stejně jako původní panel).
+ */
+export const jeVyloucena = (p: PolozkaProvize) => p.poradi === 0 && (jeAutomatickyDuvod(p.poznamka) || p.pocitat_vse || p.rucni_zaklad != null);
 
-/** Vyřazeno automaticky: na zakázce zbyly jen vyloučené opravy (provize 0). Ostatní vyřazené vyřadil člověk. */
-export const jeVyrazenaAutomaticky = (p: PolozkaProvize) => p.vyrazeno && p.poznamka === "jen vyloučené opravy";
+/** Vyřazeno automaticky: zbyly jen vyloučené opravy, nebo zakázka bez opravy (provize 0). Ostatní vyřazené vyřadil člověk. */
+export const jeVyrazenaAutomaticky = (p: PolozkaProvize) => p.vyrazeno && jeAutomatickyDuvod(p.poznamka);
 
 export type Filtr = "nevyuctovane" | "kontrola" | "vyloucene" | "vyrazene" | "vse" | number;
 
@@ -59,7 +65,7 @@ export type KrokVypocet = {
   /** Čeká na rozhodnutí u nejasných položek – do vyúčtování nejde. */
   keKontrole: number;
   vyrazeno: { pocet: number; provize: number };
-  /** Rozpad `vyrazeno`: ručně vyřazené a automaticky vyřazené (jen vyloučené opravy). */
+  /** Rozpad `vyrazeno`: ručně vyřazené a automaticky vyřazené (jen vyloučené opravy, bez opravy). */
   vyrazenoRucne: { pocet: number; provize: number };
   vyrazenoAutomaticky: number;
   rucnich: number;

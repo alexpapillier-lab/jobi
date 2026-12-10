@@ -7,6 +7,7 @@ import { CopyButton } from "../../components/CopyButton";
 import { formatCurrency } from "../../lib/invoiceMath";
 import { radkyZCsv, type RadekImportuProvizi } from "../../lib/provizeImport";
 import { seznamVyloucenych, textVyloucenych } from "../../lib/provizeVylouceneOpravy";
+import { jeAutomatickyDuvod, seznamSlovBezOpravy, textSlovBezOpravy } from "../../lib/provizeBezOpravy";
 import { maNejasneOpravy, prectiCastku, rozhodnuti, type RozhodnutiProvize } from "../../lib/provizeKontrola";
 import { useAuth } from "../../auth/AuthProvider";
 import { ProvizeStatistiky } from "./ProvizeStatistiky";
@@ -36,6 +37,9 @@ type Nastaveni = {
   /** Jen zakázky převedené z objednávky z webu / API (objednávkový formulář). */
   jen_z_objednavek?: boolean;
   vylouceny_opravy: string[] | null;
+  /** Nepočítat zakázky, na kterých je jen diagnostika / doprava. Chybí = starší databáze. */
+  nepocitat_bez_opravy?: boolean;
+  bez_opravy_slova?: string[] | null;
   email: string | null;
   posledni_sync_at: string | null;
   /** Měsíční připomínka: pevná částka v cizí měně (null = vypnuto). */
@@ -122,6 +126,8 @@ export function ProvizePanel({ services }: { services: Service[] }) {
   const [formFiltr, setFormFiltr] = useState("");
   const [formJenZObjednavek, setFormJenZObjednavek] = useState(false);
   const [formVylouceno, setFormVylouceno] = useState("");
+  const [formBezOpravy, setFormBezOpravy] = useState(false);
+  const [formBezOpravySlova, setFormBezOpravySlova] = useState(textSlovBezOpravy(null));
   const [formEmail, setFormEmail] = useState("");
   const [formMesicniCastka, setFormMesicniCastka] = useState("");
   const [formMesicniMena, setFormMesicniMena] = useState("USD");
@@ -186,6 +192,8 @@ export function ProvizePanel({ services }: { services: Service[] }) {
         setFormFiltr(p.nastaveni?.filtr ?? "");
         setFormJenZObjednavek(p.nastaveni?.jen_z_objednavek ?? false);
         setFormVylouceno(textVyloucenych(p.nastaveni?.vylouceny_opravy));
+        setFormBezOpravy(p.nastaveni?.nepocitat_bez_opravy ?? false);
+        setFormBezOpravySlova(textSlovBezOpravy(p.nastaveni?.bez_opravy_slova));
         setFormEmail(p.nastaveni?.email ?? "");
         setFormMesicniCastka(p.nastaveni?.mesicni_castka ? String(p.nastaveni.mesicni_castka).replace(".", ",") : "");
         setFormMesicniMena(p.nastaveni?.mesicni_mena ?? "USD");
@@ -220,7 +228,7 @@ export function ProvizePanel({ services }: { services: Service[] }) {
   /** Zakázky, kde vyloučené opravy sebraly celý základ – a ty, kde majitel vyloučení přebil. */
   const jeVyloucena = (p: Polozka) =>
     // `!= null`: před nasazením migrace pole v přehledu chybí (undefined).
-    p.poradi === 0 && (p.poznamka === "jen vyloučené opravy" || p.pocitat_vse || p.rucni_zaklad != null);
+    p.poradi === 0 && (jeAutomatickyDuvod(p.poznamka) || p.pocitat_vse || p.rucni_zaklad != null);
   const vyloucene = useMemo(() => (data?.polozky ?? []).filter(jeVyloucena), [data]);
   const soucetZaklad = kVyuctovani.reduce((s, p) => s + Number(p.zaklad), 0);
   const soucetProvize = kVyuctovani.reduce((s, p) => s + Number(p.provize), 0);
@@ -301,7 +309,7 @@ export function ProvizePanel({ services }: { services: Service[] }) {
     setPracuji(true);
     const { error } = await db
       .from("provize_nastaveni")
-      .upsert({ service_id: serviceId, zapnuto, sazba, statusy: formStatusy, od: formOd || null, filtr: formFiltr.trim() || null, jen_z_objednavek: formJenZObjednavek, vylouceny_opravy: vylouceneOpravy.length ? vylouceneOpravy : null, email: formEmail.trim() || null, mesicni_castka: mesicni, mesicni_mena: formMesicniMena, updated_at: new Date().toISOString() }, { onConflict: "service_id" });
+      .upsert({ service_id: serviceId, zapnuto, sazba, statusy: formStatusy, od: formOd || null, filtr: formFiltr.trim() || null, jen_z_objednavek: formJenZObjednavek, vylouceny_opravy: vylouceneOpravy.length ? vylouceneOpravy : null, nepocitat_bez_opravy: formBezOpravy, bez_opravy_slova: seznamSlovBezOpravy(formBezOpravySlova), email: formEmail.trim() || null, mesicni_castka: mesicni, mesicni_mena: formMesicniMena, updated_at: new Date().toISOString() }, { onConflict: "service_id" });
     setPracuji(false);
     if (error) {
       showToast(`Uložení selhalo: ${error.message}`, "error");
@@ -552,7 +560,7 @@ export function ProvizePanel({ services }: { services: Service[] }) {
         <>
           <details open={!n} style={{ marginBottom: 16 }}>
             <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 700, color: "var(--text)" }}>
-              Nastavení {n ? `· ${String(Math.round(n.sazba * 10000) / 100).replace(".", ",")} % · ${n.filtr ? `jen „${n.filtr}“` : "všechna zařízení"}${n.jen_z_objednavek ? " · jen z objednávkového formuláře" : ""}${n.vylouceny_opravy?.length ? ` · bez oprav „${textVyloucenych(n.vylouceny_opravy)}“` : ""} · ${n.zapnuto ? "zapnuto" : "vypnuto"}` : "· provize pro tento servis zatím nejsou zapnuté"}
+              Nastavení {n ? `· ${String(Math.round(n.sazba * 10000) / 100).replace(".", ",")} % · ${n.filtr ? `jen „${n.filtr}“` : "všechna zařízení"}${n.jen_z_objednavek ? " · jen z objednávkového formuláře" : ""}${n.vylouceny_opravy?.length ? ` · bez oprav „${textVyloucenych(n.vylouceny_opravy)}“` : ""}${n.nepocitat_bez_opravy ? " · bez zakázek bez opravy" : ""} · ${n.zapnuto ? "zapnuto" : "vypnuto"}` : "· provize pro tento servis zatím nejsou zapnuté"}
             </summary>
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-end", marginTop: 12 }}>
               <label style={{ fontSize: 12, color: "var(--muted)", display: "grid", gap: 4 }}>
@@ -578,6 +586,19 @@ export function ProvizePanel({ services }: { services: Service[] }) {
                   Kmen slova s diakritikou: „těl“ chytí tělo i těla, „tělo“ na „výměna těla“ nesedí.
                 </span>
               </label>
+              <div style={{ fontSize: 12, color: "var(--muted)", display: "grid", gap: 4 }}>
+                <label style={{ display: "flex", gap: 6, alignItems: "center" }} title="Když technik zařízení neopraví a na zakázce je jen diagnostika a doprava (Zásilkovna, poštovné…), provize se z ní nepočítá – řádek se vyřadí se základem 0. Zakázka s aspoň jednou opravou se počítá celá, diagnostika i doprava včetně. Vyúčtované řádky se nemění.">
+                  <input type="checkbox" checked={formBezOpravy} onChange={(e) => setFormBezOpravy(e.target.checked)} />
+                  Nepočítat zakázky bez opravy
+                </label>
+                <label style={{ display: "grid", gap: 4 }} title="Začátky slov, podle kterých se pozná položka, která není oprava. Oddělují se čárkou, na velikosti písmen nezáleží. Slovo musí sedět na začátek slova v názvu („PPL“ nechytí „Apple“). Položka spojující víc úkonů („Diagnostika + výměna konektoru“) se bere jako oprava. Prázdné = výchozí slova.">
+                  Za diagnostiku / dopravu považovat položky začínající
+                  <input value={formBezOpravySlova} onChange={(e) => setFormBezOpravySlova(e.target.value)} disabled={!formBezOpravy} placeholder={textSlovBezOpravy(null)} style={{ ...pole, width: 260 }} aria-label="Slova pro položky, které nejsou oprava" />
+                </label>
+                <span style={{ fontSize: 11, maxWidth: 260 }}>
+                  Zakázka jen s těmito položkami nemá provizi. S opravou se počítá celá, včetně diagnostiky a dopravy.
+                </span>
+              </div>
               <label style={{ fontSize: 12, color: "var(--muted)", display: "grid", gap: 4 }} title="Kam přijde souhrn po vyúčtování. Prázdné = tvůj přihlašovací e-mail.">
                 E-mail pro vyúčtování
                 <input type="email" value={formEmail} onChange={(e) => setFormEmail(e.target.value)} placeholder={session?.user?.email ?? "e-mail"} style={{ ...pole, width: 220 }} />
