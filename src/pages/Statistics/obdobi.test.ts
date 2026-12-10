@@ -14,7 +14,11 @@ import {
   mondayOf,
   parseDatum,
   periodRange,
+  popisObdobi,
+  popisPorovnani,
   previousPeriodRange,
+  rozsahObdobi,
+  rozsahPorovnani,
   shiftMonths,
   startOfDay,
   vObdobi,
@@ -132,5 +136,87 @@ describe("pomocníci pro dny", () => {
     expect(startOfDay(d).getDate()).toBe(29);
     expect(endOfDay(d).getDate()).toBe(29);
     expect(endOfDay(d).getMilliseconds()).toBe(999);
+  });
+});
+
+describe("posun o celá období (šipky)", () => {
+  const ted = misto(2026, 12, 10, 14, 30);
+
+  it("posun 0 je aktuální období do dneška, jako dřív", () => {
+    expect(rozsahObdobi("month", 0, "", "", ted)).toEqual(periodRange("month", "", "", ted));
+  });
+
+  it("minulý měsíc je celý: 1.–30. listopadu", () => {
+    const r = rozsahObdobi("month", -1, "", "", ted)!;
+    expect(r.start).toEqual(misto(2026, 11, 1));
+    expect(r.end).toEqual(misto(2026, 11, 30, 23, 59, 59, 999));
+  });
+
+  it("přes přelom roku: −12 měsíců je prosinec 2025", () => {
+    const r = rozsahObdobi("month", -12, "", "", ted)!;
+    expect(r.start).toEqual(misto(2025, 12, 1));
+    expect(r.end).toEqual(misto(2025, 12, 31, 23, 59, 59, 999));
+  });
+
+  it("minulý kvartál a rok", () => {
+    expect(rozsahObdobi("quarter", -1, "", "", ted)!.start).toEqual(misto(2026, 7, 1));
+    expect(rozsahObdobi("quarter", -1, "", "", ted)!.end).toEqual(misto(2026, 9, 30, 23, 59, 59, 999));
+    expect(rozsahObdobi("year", -1, "", "", ted)!.end).toEqual(misto(2025, 12, 31, 23, 59, 59, 999));
+  });
+
+  it("minulý týden je pondělí–neděle", () => {
+    const r = rozsahObdobi("week", -1, "", "", ted)!;
+    expect(r.start).toEqual(misto(2026, 11, 30));
+    expect(r.end).toEqual(misto(2026, 12, 6, 23, 59, 59, 999));
+  });
+
+  it("do budoucnosti se posunout nedá", () => {
+    expect(rozsahObdobi("month", 3, "", "", ted)).toEqual(periodRange("month", "", "", ted));
+  });
+
+  it("Vše a Vlastní posun ignorují", () => {
+    expect(rozsahObdobi("all", -2, "", "", ted)).toBeNull();
+    expect(rozsahObdobi("custom", -2, "2026-01-01", "2026-01-31", ted)!.start).toEqual(misto(2026, 1, 1));
+  });
+});
+
+describe("období k porovnání", () => {
+  const ted = misto(2026, 12, 10, 14, 30);
+
+  it("aktuální měsíc se porovná se stejně dlouhým úsekem minulého", () => {
+    const r = rozsahPorovnani("month", 0, "predchozi", ted)!;
+    expect(r.start).toEqual(misto(2026, 11, 1));
+    expect(r.end.getDate()).toBe(10);
+  });
+
+  it("uzavřený listopad se porovná s celým říjnem", () => {
+    const r = rozsahPorovnani("month", -1, "predchozi", ted)!;
+    expect(r.start).toEqual(misto(2026, 10, 1));
+    expect(r.end).toEqual(misto(2026, 10, 31, 23, 59, 59, 999));
+  });
+
+  it("loni posune obě hranice o rok", () => {
+    const r = rozsahPorovnani("month", -1, "loni", ted)!;
+    expect(r.start).toEqual(misto(2025, 11, 1));
+    expect(r.end.getMonth()).toBe(10);
+    expect(r.end.getFullYear()).toBe(2025);
+  });
+
+  it("vypnuto, Vše a Vlastní nic neporovnávají", () => {
+    expect(rozsahPorovnani("month", 0, "vypnuto", ted)).toBeNull();
+    expect(rozsahPorovnani("all", 0, "predchozi", ted)).toBeNull();
+    expect(rozsahPorovnani("custom", 0, "predchozi", ted)).toBeNull();
+  });
+});
+
+describe("popisky období", () => {
+  const ted = misto(2026, 12, 10, 14, 30);
+  it("měsíc, kvartál, rok a porovnání česky", () => {
+    expect(popisObdobi("month", rozsahObdobi("month", -1, "", "", ted), -1)).toBe("Listopad 2026");
+    expect(popisObdobi("quarter", rozsahObdobi("quarter", -1, "", "", ted), -1)).toBe("3. kvartál 2026");
+    expect(popisObdobi("year", rozsahObdobi("year", -1, "", "", ted), -1)).toBe("Rok 2025");
+    expect(popisObdobi("week", rozsahObdobi("week", -1, "", "", ted), -1)).toBe("30. 11. – 6. 12. 2026");
+    expect(popisPorovnani("month", rozsahPorovnani("month", -1, "predchozi", ted), "predchozi")).toBe("oproti říjnu");
+    expect(popisPorovnani("month", rozsahPorovnani("month", -1, "loni", ted), "loni")).toBe("oproti stejnému období loni");
   });
 });
