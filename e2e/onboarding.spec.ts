@@ -241,7 +241,7 @@ test("prázdné obrazovky nového servisu neukazují NaN a poradí, čím začí
     // Ceník oprav žije na stránce Zařízení.
     { stranka: "devices", znak: () => page.getByLabel("Hledat opravu").first().isVisible().catch(() => false) },
     { stranka: "inventory", znak: () => page.getByRole("button", { name: "Naskladnit" }).isVisible().catch(() => false) },
-    { stranka: "customers", znak: () => page.getByPlaceholder("Vyhledávání zákazníků…").first().isVisible().catch(() => false) },
+    { stranka: "customers", znak: () => page.getByPlaceholder("Jméno, telefon, IČO, zařízení…").first().isVisible().catch(() => false) },
     // Nadpisy stránek nejsou <h1>, jen prvek s třídou z návrhu.
     { stranka: "statistics", znak: () => page.locator(".ui-page-header__title", { hasText: "Statistiky" }).first().isVisible().catch(() => false) },
     { stranka: "invoices", znak: () => page.getByRole("button", { name: "Nová faktura" }).first().isVisible().catch(() => false) },

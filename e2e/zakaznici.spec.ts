@@ -25,7 +25,7 @@ const telefon = nahodnyTelefon();
 /** Zákazníci se otevírají událostí; postranní lišta se při najetí rozbaluje. */
 async function naZakazniky(page: import("@playwright/test").Page) {
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "customers" } })));
-  await expect(page.getByPlaceholder("Vyhledávání zákazníků…")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByPlaceholder("Jméno, telefon, IČO, zařízení…")).toBeVisible({ timeout: 30_000 });
 }
 
 test("zákazník vznikne z příjmu zakázky i s telefonem", async ({ page }) => {
@@ -33,14 +33,14 @@ test("zákazník vznikne z příjmu zakázky i s telefonem", async ({ page }) =>
   await zalozZakazku(page, { zakaznik: jmeno, zarizeni: "Notebook (zákazníci)", telefon });
 
   await naZakazniky(page);
-  await page.getByPlaceholder("Vyhledávání zákazníků…").fill(jmeno);
+  await page.getByPlaceholder("Jméno, telefon, IČO, zařízení…").fill(jmeno);
   await expect(vidCelek(page, jmeno)).toBeVisible({ timeout: 20_000 });
 });
 
 test("hledání najde zákazníka podle telefonu i s mezerami", async ({ page }) => {
   await prihlasSe(page);
   await naZakazniky(page);
-  const hledani = page.getByPlaceholder("Vyhledávání zákazníků…");
+  const hledani = page.getByPlaceholder("Jméno, telefon, IČO, zařízení…");
 
   // Číslo opsané z papíru: jinak zapsané mezery nesmí hledání rozbít.
   const sMezerami = telefon.replace(/^(\+420)(\d{3})(\d{3})(\d{3})$/, "$1 $2 $3 $4");
@@ -54,7 +54,7 @@ test("hledání najde zákazníka podle telefonu i s mezerami", async ({ page })
 test("úprava zákazníka se uloží a je vidět v historii změn", async ({ page }) => {
   await prihlasSe(page);
   await naZakazniky(page);
-  await page.getByPlaceholder("Vyhledávání zákazníků…").fill(jmeno);
+  await page.getByPlaceholder("Jméno, telefon, IČO, zařízení…").fill(jmeno);
   await vidCelek(page, jmeno).click();
 
   await page.locator('button:text-is("Upravit"):visible').first().click();
@@ -70,7 +70,7 @@ test("úprava zákazníka se uloží a je vidět v historii změn", async ({ pag
   await page.reload();
   await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeVisible({ timeout: 45_000 });
   await naZakazniky(page);
-  await page.getByPlaceholder("Vyhledávání zákazníků…").fill(jmeno);
+  await page.getByPlaceholder("Jméno, telefon, IČO, zařízení…").fill(jmeno);
   await vidCelek(page, jmeno).click();
   await expect(vidObsah(page, mesto)).toBeVisible({ timeout: 20_000 });
   await expect(vidObsah(page, "Historie změn")).toBeVisible();
@@ -79,7 +79,7 @@ test("úprava zákazníka se uloží a je vidět v historii změn", async ({ pag
 test("neplatné údaje zákazníka nejdou uložit", async ({ page }) => {
   await prihlasSe(page);
   await naZakazniky(page);
-  await page.getByPlaceholder("Vyhledávání zákazníků…").fill(jmeno);
+  await page.getByPlaceholder("Jméno, telefon, IČO, zařízení…").fill(jmeno);
   await vidCelek(page, jmeno).click();
   await page.locator('button:text-is("Upravit"):visible').first().click();
 
@@ -108,13 +108,13 @@ test("neplatné údaje zákazníka nejdou uložit", async ({ page }) => {
 test("zakázky zákazníka jsou v jeho detailu a jde z nich založit další", async ({ page }) => {
   await prihlasSe(page);
   await naZakazniky(page);
-  await page.getByPlaceholder("Vyhledávání zákazníků…").fill(jmeno);
+  await page.getByPlaceholder("Jméno, telefon, IČO, zařízení…").fill(jmeno);
   await vidCelek(page, jmeno).click();
 
   await expect(vidObsah(page, "Notebook (zákazníci)")).toBeVisible({ timeout: 20_000 });
 
   // Přesně tlačítko u zákazníka: „Vytvořit zakázku“ se jmenuje i potvrzení v okně příjmu.
-  await page.locator('button:text-is("+ Vytvořit zakázku"):visible').first().click();
+  await page.locator('[data-tour="customers-nova-zakazka"]:visible').first().click();
   // Otevře se příjem s vybraným zákazníkem: místo pole pro jméno je jeho jmenovka
   // s telefonem a tlačítkem Změnit.
   // Pole telefon zobrazuje číslo po trojicích, porovnáváme tedy číslice.
@@ -145,9 +145,10 @@ test("zakázka otevřená ze zákazníka se otevře, i když se seznam zakázek 
   );
   await prihlasSe(page);
   await naZakazniky(page);
-  await page.getByPlaceholder("Vyhledávání zákazníků…").fill(jmeno);
+  await page.getByPlaceholder("Jméno, telefon, IČO, zařízení…").fill(jmeno);
   await vidCelek(page, jmeno).click();
-  await vidObsah(page, "Notebook (zákazníci)").click();
+  // Řádek zakázky na kartě (stejný název má i dlaždice v sekci Zařízení).
+  await page.locator(".zk-zakazka:visible", { hasText: "Notebook (zákazníci)" }).first().click();
 
   // Kliknuto během načítání; seznam teď doběhne.
   await page.waitForTimeout(1_000);
@@ -160,7 +161,7 @@ test("rozepsaná úprava zákazníka se nezahodí kliknutím vedle okna", async 
   test.setTimeout(120_000);
   await prihlasSe(page);
   await naZakazniky(page);
-  await page.getByPlaceholder("Vyhledávání zákazníků…").fill(jmeno);
+  await page.getByPlaceholder("Jméno, telefon, IČO, zařízení…").fill(jmeno);
   await vidCelek(page, jmeno).click();
 
   await page.locator('button:text-is("Upravit"):visible').first().click();

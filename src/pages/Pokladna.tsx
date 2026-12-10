@@ -420,7 +420,7 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
                       {x.ticketId ? (
                         <button type="button" onClick={() => onOpenTicket(x.ticketId!)} style={{ border: "none", background: "none", padding: 0, fontWeight: 850, fontSize: 15, color: "var(--text)", cursor: "pointer", fontFamily: "inherit" }}>{x.kod || "Zakázka"}</button>
                       ) : <span style={{ fontWeight: 850, fontSize: 15 }}>{x.kod}</span>}
-                      {meta ? <StatusBadge label={meta.label} bg={meta.bg ?? "#6b7280"} /> : null}
+                      {meta ? <StatusBadge label={meta.label} bg={meta.bg ?? "#6b7280"} fg={meta.fg} /> : null}
                       {x.invoiceId ? <span style={{ fontSize: 11, fontWeight: 700, padding: "1px 8px", borderRadius: 999, background: "var(--panel-2)", color: "var(--muted)" }}>faktura</span> : null}
                     </div>
                     <div style={{ fontSize: 13, color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
