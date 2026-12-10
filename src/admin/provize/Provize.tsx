@@ -164,6 +164,12 @@ function KrokVypoctu({ p, serviceId, cekajici, cesta, dnes, proved, vyuctovaniOz
   const radky = filtrujPolozky(p.polozky, filtr, dotaz).sort((a, b) => Number(b.ke_kontrole) - Number(a.ke_kontrole) || b.zapsano_at.localeCompare(a.zapsano_at));
   const pocty = Object.fromEntries(FILTRY.map((f) => [f.id, filtrujPolozky(p.polozky, f.id, "").length])) as Record<string, number>;
   const [stranka, setStranka] = useState(1);
+  // Seznam řádků je dlouhý a odsouvá vyúčtování dolů – výchozí je sbalený.
+  // Rozbalí se sám jen při práci se seznamem (filtr, hledání nebo odkaz na konkrétní vyúčtování).
+  const [seznamOtevren, setSeznamOtevren] = useState(() => Boolean(par.f || par.q || par.v));
+  const klicSeznamu = `${par.f ?? ""}|${par.q ?? ""}|${par.v ?? ""}`;
+  const [minulyKlic, setMinulyKlic] = useState(klicSeznamu);
+  if (klicSeznamu !== minulyKlic) { setMinulyKlic(klicSeznamu); if (par.f || par.q || par.v) setSeznamOtevren(true); }
   const [pracuji, setPracuji] = useState<number | null>(null);
   const akce = async (id: number, f: () => Promise<Vysledek>) => { setPracuji(id); await proved(f); setPracuji(null); };
 
@@ -184,6 +190,8 @@ function KrokVypoctu({ p, serviceId, cekajici, cesta, dnes, proved, vyuctovaniOz
       <MesicniCastka p={p} serviceId={serviceId} dnes={dnes} proved={proved} />
       <RucniPolozka serviceId={serviceId} proved={proved} />
 
+      <details className="pv-detail pv-seznam" open={seznamOtevren} onToggle={(e) => setSeznamOtevren((e.currentTarget as HTMLDetailsElement).open)}>
+      <summary>Řádky zakázek <span className="ow-dim">{cislo(pocty.nevyuctovane)} nevyúčtovaných · {cislo(pocty.vse)} celkem</span>{pocty.kontrola > 0 && <> <Stav ton="pozor">{cislo(pocty.kontrola)} ke kontrole</Stav></>}</summary>
       <div className="ow-lista" style={{ marginTop: 12 }}>
         <div className="ow-chips" role="group" aria-label="Řádky výpočtu">
           {typeof filtr === "number" && <button type="button" className="ow-chip" aria-pressed="true" onClick={() => nastavParametry(cesta, { v: null })}>Vyúčtování {vyuctovaniOznaceni.get(filtr) ?? filtr} ✕</button>}
@@ -201,6 +209,7 @@ function KrokVypoctu({ p, serviceId, cekajici, cesta, dnes, proved, vyuctovaniOz
         ))}
       </ul>
       {radky.length > stranka * NA_STRANKU && <div className="ow-dalsi"><button type="button" className="ow-btn" onClick={() => setStranka((s) => s + 1)}>Zobrazit dalších {Math.min(NA_STRANKU, radky.length - stranka * NA_STRANKU)}</button></div>}
+      </details>
     </section>
   );
 }
