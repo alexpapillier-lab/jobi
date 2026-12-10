@@ -279,6 +279,10 @@ test("hláška o prázdném období nesvítí nad plnými statistikami", async (
   await expect(page.locator(".stats-skeleton")).toHaveCount(0, { timeout: 60_000 });
 
   const prazdno = page.getByText(/Za vybrané období tu zatím nic není/);
+  // Celá historie: výchozí je tento měsíc a ten může být v testovacím servisu
+  // opravdu prázdný – tady jde o to, že hláška nesvítí nad plnými čísly.
+  await page.getByRole("group", { name: "Časové období" }).getByRole("button", { name: "Vše", exact: true }).click();
+  await expect(page.locator(".stats-skeleton")).toHaveCount(0, { timeout: 60_000 });
   // V kartách se jednotlivé zakázky vůbec nestahují (čísla chodí hotová ze
   // serveru), takže se hláška nesmí řídit tím, kolik jich je v paměti.
   await expect(prazdno).toBeHidden();

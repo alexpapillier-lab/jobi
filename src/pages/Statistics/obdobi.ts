@@ -116,3 +116,147 @@ export function vObdobi(cas: string | number | Date, range: DateRange): boolean 
   const d = cas instanceof Date ? cas : new Date(cas);
   return d >= range.start && d <= range.end;
 }
+
+// ========================
+// Posun o celá období (šipky ‹ › ve Statistikách)
+// ========================
+
+/** Období, která jde posouvat šipkami. „Vše“ a „Vlastní“ ne. */
+export const POSUNUTELNA: PeriodType[] = ["today", "week", "month", "quarter", "year"];
+
+/** Porovnání: s předchozím obdobím stejné délky, se stejným obdobím loni, nebo vůbec. */
+export type RezimPorovnani = "predchozi" | "loni" | "vypnuto";
+
+/**
+ * Začátek období posunutého o `posun` celých období (0 = aktuální,
+ * −1 = minulé…). Kladný posun se ořízne na 0 – budoucnost nemá čísla.
+ */
+function zacatekPosunuteho(period: PeriodType, posun: number, now: Date): Date | null {
+  const p = Math.min(0, Math.trunc(posun));
+  switch (period) {
+    case "today":
+      return shiftDays(startOfDay(now), p);
+    case "week":
+      return shiftDays(mondayOf(now), 7 * p);
+    case "month":
+      return new Date(now.getFullYear(), now.getMonth() + p, 1);
+    case "quarter":
+      return new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3 + 3 * p, 1);
+    case "year":
+      return new Date(now.getFullYear() + p, 0, 1);
+    default:
+      return null;
+  }
+}
+
+/** Konec celého období, které začíná `start` (poslední milisekunda). */
+function konecCelehoObdobi(period: PeriodType, start: Date): Date {
+  switch (period) {
+    case "today":
+      return endOfDay(start);
+    case "week":
+      return endOfDay(shiftDays(start, 6));
+    case "month":
+      return endOfDay(new Date(start.getFullYear(), start.getMonth() + 1, 0));
+    case "quarter":
+      return endOfDay(new Date(start.getFullYear(), start.getMonth() + 3, 0));
+    case "year":
+      return endOfDay(new Date(start.getFullYear(), 11, 31));
+    default:
+      return endOfDay(start);
+  }
+}
+
+/**
+ * Hranice vybraného období. Aktuální období (posun 0) končí dneškem – jako
+ * dřív; minulá období jsou celá (listopad = 1.–30. 11.).
+ */
+export function rozsahObdobi(
+  period: PeriodType,
+  posun: number,
+  customStart: string,
+  customEnd: string,
+  now: Date,
+): DateRange | null {
+  if (!POSUNUTELNA.includes(period) || posun >= 0) return periodRange(period, customStart, customEnd, now);
+  const start = zacatekPosunuteho(period, posun, now);
+  if (!start) return null;
+  return { start, end: konecCelehoObdobi(period, start) };
+}
+
+/**
+ * Období k porovnání. U aktuálního (neuzavřeného) období se porovnává stejně
+ * dlouhý úsek – 1.–10. prosince s 1.–10. listopadu, ne s celým listopadem,
+ * jinak by každý měsíc vypadal jako propad. U minulých období celé předchozí
+ * období. „Loni“ posune obě hranice o rok.
+ */
+export function rozsahPorovnani(
+  period: PeriodType,
+  posun: number,
+  rezim: RezimPorovnani,
+  now: Date,
+): DateRange | null {
+  if (rezim === "vypnuto" || !POSUNUTELNA.includes(period)) return null;
+  const aktualni = rozsahObdobi(period, posun, "", "", now);
+  if (!aktualni) return null;
+  if (rezim === "loni") {
+    return { start: shiftMonths(aktualni.start, -12), end: shiftMonths(aktualni.end, -12) };
+  }
+  if (posun >= 0) return previousPeriodRange(period, now);
+  const start = zacatekPosunuteho(period, posun - 1, now)!;
+  return { start, end: konecCelehoObdobi(period, start) };
+}
+
+const MESICE_1P = ["leden", "únor", "březen", "duben", "květen", "červen", "červenec", "srpen", "září", "říjen", "listopad", "prosinec"];
+/** 2. pád měsíce – „oproti listopadu“. */
+const MESICE_2P = ["lednu", "únoru", "březnu", "dubnu", "květnu", "červnu", "červenci", "srpnu", "září", "říjnu", "listopadu", "prosinci"];
+
+function kratkeDatum(d: Date): string {
+  return `${d.getDate()}. ${d.getMonth() + 1}.`;
+}
+
+function velke(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** Popisek období do šipek: „Prosinec 2026“, „3. kvartál 2026“, „30. 11. – 6. 12. 2026“. */
+export function popisObdobi(period: PeriodType, range: DateRange | null, posun: number): string {
+  if (!range) return period === "all" ? "Celá historie" : "Zvolte datum od–do";
+  const s = range.start;
+  const e = range.end;
+  switch (period) {
+    case "today":
+      return posun === 0 ? "Dnes" : posun === -1 ? "Včera" : `${kratkeDatum(s)} ${s.getFullYear()}`;
+    case "week":
+      return posun === 0 ? "Tento týden" : `${kratkeDatum(s)} – ${kratkeDatum(e)} ${e.getFullYear()}`;
+    case "month":
+      return `${velke(MESICE_1P[s.getMonth()])} ${s.getFullYear()}`;
+    case "quarter":
+      return `${Math.floor(s.getMonth() / 3) + 1}. kvartál ${s.getFullYear()}`;
+    case "year":
+      return `Rok ${s.getFullYear()}`;
+    default:
+      return `${kratkeDatum(s)} ${s.getFullYear()} – ${kratkeDatum(e)} ${e.getFullYear()}`;
+  }
+}
+
+/** Krátký popis srovnávacího období do vět: „oproti listopadu“, „oproti stejnému období loni“. */
+export function popisPorovnani(period: PeriodType, srovnani: DateRange | null, rezim: RezimPorovnani): string | null {
+  if (!srovnani || rezim === "vypnuto") return null;
+  if (rezim === "loni") return "oproti stejnému období loni";
+  const s = srovnani.start;
+  switch (period) {
+    case "today":
+      return "oproti předchozímu dni";
+    case "week":
+      return "oproti předchozímu týdnu";
+    case "month":
+      return `oproti ${MESICE_2P[s.getMonth()]}`;
+    case "quarter":
+      return `oproti ${Math.floor(s.getMonth() / 3) + 1}. kvartálu`;
+    case "year":
+      return `oproti roku ${s.getFullYear()}`;
+    default:
+      return "oproti předchozímu období";
+  }
+}

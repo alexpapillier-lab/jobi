@@ -2,8 +2,8 @@ import { test, expect, type Page } from "@playwright/test";
 import { prihlasSe } from "./pomocnici";
 
 /**
- * Přehled statistik: dlaždice „Přijato zakázek“, „Rozpracováno“ a „Celkový
- * příjem“ a poznámka, že peníze jdou podle data vydání a počty podle
+ * Přehled statistik: dlaždice „Přijato zakázek“, „Rozpracováno“ a „Tržby“
+ * a poznámka, že peníze jdou podle data vydání a počty podle
  * přijetí. Majitel si obrat porovnává s počtem přijatých zakázek a bez té
  * věty hledá chybu (viz Statistiky vs. Zakázkový list). Čísla samotná hlídá
  * `statistiky.spec.ts`; tady jde o to, že přepnutí období nic z toho
@@ -27,7 +27,7 @@ async function pockejNaDopocitani(page: Page) {
 }
 
 async function dlazdiceJsouVidet(page: Page) {
-  for (const nadpis of ["Přijato zakázek", "Rozpracováno", "Celkový příjem"]) {
+  for (const nadpis of ["Přijato zakázek", "Rozpracováno", "Tržby"]) {
     await expect(page.getByText(nadpis, { exact: true }).first(), nadpis).toBeVisible({ timeout: 20_000 });
   }
   // Poznámka pod klíčovými čísly – bez ní si majitel porovná obrat s počtem

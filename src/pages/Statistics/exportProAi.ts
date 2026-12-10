@@ -19,7 +19,7 @@ import type { TicketEx } from "../Orders";
 import type { Kpis, JeKoncovy, Rozpracovano, ZakazkyObdobi } from "./kpi";
 import { datumVydani } from "./kpi";
 import { ticketMargin, type CostSources, type JeStorno, type MarginRow } from "./margin";
-import type { MonthStat } from "./MonthlyChart";
+import type { MonthStat } from "./typy";
 import type { ServerTechnik } from "../../lib/statistikyServer";
 import type { PeriodType } from "./obdobi";
 import { DNY_KRATCE, DNY_DLOUZE, rozlozeniHodin, shrnutiHodin, zpusobyPredani, type RozlozeniHodin } from "./hodiny";
