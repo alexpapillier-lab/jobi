@@ -91,6 +91,8 @@ async function ppl(ucet: Ucet, path: string, init: { method?: string; body?: unk
     method: init.method ?? "GET",
     headers: {
       Accept: init.accept ?? "application/json",
+      // Texty událostí sledování česky.
+      "Accept-Language": "cs-CZ",
       Authorization: `Bearer ${await token(ucet)}`,
       ...(init.body === undefined ? {} : { "Content-Type": "application/json" }),
     },

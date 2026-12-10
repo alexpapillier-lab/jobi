@@ -30,9 +30,16 @@ describe("adresy poboček pro DPD", () => {
     expect(mestoProDpd("Ostrava")).toBe("Ostrava");
   });
 
+  it("kontakt pro avízo kurýra: telefon +420… a e-mail bez mezer", () => {
+    const a = adresaPobocky({ name: "Pobočka", address_street: "Dlouhá 2", address_city: "Brno", address_zip: "60200", phone: "420 777 000 003", email: " pobocka @example.test " }, "Servis Alfa");
+    expect(a?.info.contact).toEqual({ phone: "+420777000003", email: "pobocka@example.test" });
+  });
+
   it("telefon v mezinárodním tvaru", () => {
     expect(telefonProDpd("773 118 472")).toBe("+420773118472");
     expect(telefonProDpd("00420773118472")).toBe("+420773118472");
+    expect(telefonProDpd("420 777 000 003")).toBe("+420777000003");
+    expect(telefonProDpd("+420 777 000 003")).toBe("+420777000003");
     expect(telefonProDpd("")).toBeUndefined();
   });
 

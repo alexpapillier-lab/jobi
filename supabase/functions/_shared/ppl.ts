@@ -56,18 +56,19 @@ export type AdresaPpl = {
 /**
  * Adresa pobočky pro PPL; null = chybí něco, bez čeho PPL zásilku nevezme
  * (stejné požadavky jako u DPD, viz coChybiPobocce). Název = firma pobočky,
- * jinak název servisu; název pobočky jde do name2, když se liší.
+ * jinak název servisu; do name2 název servisu, jinak pobočky (co se od name
+ * liší). Kontaktní osoba se jako jméno nepoužívá.
  */
 export function adresaPobockyPpl(b: PobockaProDpd, nazevServisu: string): AdresaPpl | null {
   if (coChybiPobocce(b).length > 0) return null;
   const ulice = rozdelUlici(b.address_street ?? "");
   const telefon = telefonProDpd(b.phone)!;
   const name = ascii(b.company_name?.trim() || nazevServisu.trim() || b.name).slice(0, 50);
-  const pobocka = ascii(b.name).slice(0, 50);
+  const name2 = [nazevServisu, b.name].map((x) => ascii(x).slice(0, 50)).find((x) => x && x.toLowerCase() !== name.toLowerCase()) ?? "";
   const email = b.email?.trim();
   return {
     name,
-    ...(pobocka && pobocka.toLowerCase() !== name.toLowerCase() ? { name2: pobocka } : {}),
+    ...(name2 ? { name2 } : {}),
     street: ascii(`${ulice.street} ${ulice.houseNumber}`).slice(0, 60),
     city: ascii(b.address_city).slice(0, 50),
     zipCode: String(b.address_zip ?? "").replace(/\s/g, ""),
@@ -174,9 +175,14 @@ export function stavZeSledovani(data: unknown): { status: StavPpl | null; text: 
   const at = posledni?.eventDate ? String(posledni.eventDate) : null;
   const k = stav.toLowerCase();
   let status: StavPpl | null;
-  if (!k || k === "none" || k === "active" || k === "undefined" || k === "created") status = "created";
+  // PPL vrací i víc příznaků najednou („Undelivered, DataShipment, Active“).
+  // Doručeno je jen stav začínající „Delivered“; storno „Canceled“ / „Deleted.Cancelled“.
+  const priznaky = k.split(/[,;]\s*/).map((x) => x.trim()).filter(Boolean);
+  const bezPohybu = new Set(["none", "active", "undefined", "created", "datashipment", "undelivered"]);
+  // Samotné „Undelivered“ je nezdařený pokus o doručení (na cestě), s Active/DataShipment jen data.
+  if (priznaky.length === 0 || (priznaky.every((x) => bezPohybu.has(x)) && priznaky.some((x) => x !== "undelivered"))) status = "created";
   else if (/cancel/.test(k)) status = "cancelled";
-  else if (/deliver/.test(k) && !/not|un|back|return/.test(k)) status = "delivered";
+  else if (/^delivered/.test(k)) status = "delivered";
   else status = "in_transit";
   return { status, text, at };
 }

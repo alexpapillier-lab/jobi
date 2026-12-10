@@ -36,10 +36,10 @@ describe("ASCII pro PPL", () => {
 });
 
 describe("adresy poboček pro PPL", () => {
-  it("firma pobočky, jinak název servisu; pobočka do name2; vše bez diakritiky", () => {
+  it("name = firma pobočky, name2 = servis, jinak pobočka; vše bez diakritiky", () => {
     expect(adresaPobockyPpl(brno, "Servis Alfa")).toEqual({
       name: "Firma Beta s.r.o.",
-      name2: "Brno",
+      name2: "Servis Alfa",
       street: "Dlouha 2",
       city: "Brno - Zabovresky",
       zipCode: "60200",
@@ -171,6 +171,15 @@ describe("sledování", () => {
     expect(stavZeSledovani([{ shipmentState: "NotDelivered" }]).status).toBe("in_transit");
     expect(stavZeSledovani([{ shipmentState: "BackToSender" }]).status).toBe("in_transit");
     expect(stavZeSledovani([{ shipmentState: "Canceled" }]).status).toBe("cancelled");
+    expect(stavZeSledovani([{ shipmentState: "Canceled", trackAndTrace: { events: [{ eventDate: "2026-12-10T10:00:00", name: "Deleted.Cancelled" }] } }]))
+      .toMatchObject({ status: "cancelled", text: "Canceled · Deleted.Cancelled" });
+  });
+
+  it("„deliver“ uvnitř jiného stavu není doručení", () => {
+    expect(stavZeSledovani([{ shipmentState: "Undelivered, DataShipment, Active" }]).status).toBe("created");
+    expect(stavZeSledovani([{ shipmentState: "Undelivered" }]).status).toBe("in_transit");
+    expect(stavZeSledovani([{ shipmentState: "PickedUpFromSender, Undelivered" }]).status).toBe("in_transit");
+    expect(stavZeSledovani([{ shipmentState: "Delivered, Active" }]).status).toBe("delivered");
   });
 
   it("text a čas z poslední události", () => {
