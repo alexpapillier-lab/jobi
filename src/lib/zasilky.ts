@@ -642,7 +642,31 @@ export type NastaveniZasilek = {
    * null = servis nevybral, nabízí se všechny (původní chování).
    */
   stavyDomu: string[] | null;
+  /**
+   * Výchozí dopravce podle trasy, klíč `odkud>kam` (id poboček). Chybějící
+   * trasa = automaticky (podle svozu PPL pobočky odeslání).
+   */
+  dopravceTras: Record<string, "ppl" | "dpd">;
 };
+
+/** Klíč trasy v `zasilky_dopravce_tras`. */
+export function klicTrasy(odkud: string, kam: string): string {
+  return `${odkud}>${kam}`;
+}
+
+/** Dopravce nastavený pro trasu; null = automaticky. */
+export function dopravceTrasy(n: Pick<NastaveniZasilek, "dopravceTras">, odkud: string, kam: string): "ppl" | "dpd" | null {
+  return n.dopravceTras[klicTrasy(odkud, kam)] ?? null;
+}
+
+function normalizujDopravceTras(v: unknown): Record<string, "ppl" | "dpd"> {
+  const out: Record<string, "ppl" | "dpd"> = {};
+  if (!v || typeof v !== "object" || Array.isArray(v)) return out;
+  for (const [k, d] of Object.entries(v as Record<string, unknown>)) {
+    if (/^[^>]+>[^>]+$/.test(k) && (d === "ppl" || d === "dpd")) out[k] = d;
+  }
+  return out;
+}
 
 /** Seznam stavů z configu; prázdný nebo chybný = null (nevybráno). */
 export function normalizujStavyDomu(v: unknown): string[] | null {
@@ -660,6 +684,7 @@ export function normalizujNastaveniZasilek(config: Record<string, unknown> | nul
     upozorneniDni: Math.min(365, dni),
     portal: c.zasilky_portal !== false,
     stavyDomu: normalizujStavyDomu(c.zasilky_stavy_domu),
+    dopravceTras: normalizujDopravceTras(c.zasilky_dopravce_tras),
   };
 }
 

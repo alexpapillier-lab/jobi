@@ -49,6 +49,7 @@ export function DetailZasilky({
   ppl,
   pplZasilka,
   pobockaMaSvozPpl,
+  dopravceTrasy,
   onNacti,
   onOpenTicket,
   onProtokol,
@@ -76,6 +77,8 @@ export function DetailZasilky({
   pplZasilka: ZasilkaPpl | null;
   /** Pobočka odeslání má pravidelný svoz PPL (výchozí dopravce PPL). */
   pobockaMaSvozPpl: boolean;
+  /** Výchozí dopravce nastavený pro trasu zásilky; null = automaticky. */
+  dopravceTrasy: Dopravce | null;
   onNacti: () => void;
   onOpenTicket: (ticketId: string) => void;
   onProtokol: () => void;
@@ -101,9 +104,10 @@ export function DetailZasilky({
     () => historieZasilky(z, (id) => zakazky.get(id)?.code, dpdObjednavka, pplZasilka && pplZasilka.status !== "error" ? pplZasilka : null),
     [z, zakazky, dpdObjednavka, pplZasilka],
   );
-  /* Dopravce: živá přeprava rozhoduje; jinak výchozí podle svozu pobočky odeslání
-     (z pobočky se svozem PPL jede PPL, odjinud DPD), uživatel může přepnout. */
-  const vychozi = vychoziDopravce({ dpd: !!dpd?.zapnuto, ppl: !!ppl?.zapnuto, pobockaMaSvozPpl });
+  /* Dopravce: živá přeprava rozhoduje; jinak výchozí podle nastavení trasy,
+     bez něj podle svozu pobočky odeslání (z pobočky se svozem PPL jede PPL,
+     odjinud DPD), uživatel může přepnout. */
+  const vychozi = vychoziDopravce({ dpd: !!dpd?.zapnuto, ppl: !!ppl?.zapnuto, pobockaMaSvozPpl, dopravceTrasy });
   const [zvolenyDopravce, setZvolenyDopravce] = useState<Dopravce | null>(null);
   const dopravce: Dopravce | null = dpdZive ? "dpd" : pplZive ? "ppl" : zvolenyDopravce ?? vychozi;
   const obaDopravci = !!dpd?.zapnuto && !!ppl?.zapnuto && !dpdZive && !pplZive && (koncept || naCeste);

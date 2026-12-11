@@ -5,7 +5,7 @@ nazev: Pobočky a zásilky mezi nimi
 shrnuti: Více provozoven v jednom servisu, přepínání poboček, přístup kolegů a zásilky zakázek mezi pobočkami s předávacím protokolem.
 obrazovky: [zasilky, settings:service_branches, settings:orders_zasilky]
 pruvodci: [nastaveni-pobocky, zasilky, zasilky-prevzit, zasilky-z-detailu]
-klicova_slova: [pobočka, provozovna, více poboček, zásilka, přesun, poslat na pobočku, převzít zásilku, předávací protokol, čtečka čárových kódů, sledovací číslo, svoz ppl, jet domů, vrátit na pobočku, stav k odeslání]
+klicova_slova: [pobočka, provozovna, více poboček, zásilka, přesun, poslat na pobočku, převzít zásilku, předávací protokol, čtečka čárových kódů, sledovací číslo, svoz ppl, výchozí dopravce, jet domů, vrátit na pobočku, stav k odeslání]
 overeno: 2026-12-11
 ---
 
@@ -40,7 +40,8 @@ V **{{nastaveni:orders_zasilky}}** můžete dál zapnout:
 - kroky přesunu v postupu zakázky, aby recepce viděla, kde zakázka vázne,
 - rychlý filtr **Přesuny** v seznamu zakázek,
 - upozornění, když zakázka leží na jiné pobočce zvolený počet dní beze změny,
-- v zákaznickém portálu jen informaci „Zařízení je v opravně“ bez názvu pobočky.
+- v zákaznickém portálu jen informaci „Zařízení je v opravně“ bez názvu pobočky,
+- výchozího dopravce (PPL nebo DPD) pro každou trasu, když máte zapnuté oba; druhý zůstane v zásilce na výběr.
 
 ## Ve kterých stavech zakázka jede domů
 

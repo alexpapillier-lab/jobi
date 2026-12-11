@@ -180,8 +180,10 @@ test("převzetí v Brně: dlaždice, odškrtnutí číslem a převzít", async (
  * nabízí domů. Servis ale posílá domů jen v některých stavech (třeba až po
  * opravě); zakázka v jiném stavu musí zůstat v seznamu k ručnímu přidání,
  * bez pruhu a bez štítku „domů“. Bez výběru se nabízí jako dřív, s pobídkou.
+ * Na stejném konceptu pak výchozí dopravce nastavený pro trasu přebije
+ * automatické pravidlo (Brno bez svozu PPL → DPD) a DPD zůstane volitelné.
  */
-test("můžou jet domů: jen zakázky ve stavech z nastavení", async ({ page }) => {
+test("můžou jet domů podle stavů a výchozí dopravce podle trasy", async ({ page }) => {
   test.setTimeout(240_000);
   test.skip(!stav.kod || !stav.zasilka, "závisí na předchozím testu");
   const HLAVNI = "Hlavní pobočka";
@@ -200,6 +202,17 @@ test("můžou jet domů: jen zakázky ve stavech z nastavení", async ({ page })
       await ulozeno;
       await expect(box).toBeChecked({ checked: zapnout.includes(s) });
     }
+  }
+
+  /* Výchozí dopravce pro trasu Brno → Hlavní pobočka ("" = automaticky). */
+  async function nastavDopravce(hodnota: "" | "ppl" | "dpd"): Promise<void> {
+    await jdiNa(page, { page: "settings", subsection: "orders_zasilky" });
+    const vyber = page.getByRole("combobox", { name: `Výchozí dopravce ${BRNO} → ${HLAVNI}` });
+    await expect(vyber).toBeEnabled({ timeout: 20_000 });
+    if ((await vyber.inputValue()) === hodnota) return;
+    const ulozeno = page.waitForResponse((r) => r.url().includes("/rpc/update_service_settings") && r.ok());
+    await vyber.selectOption(hodnota);
+    await ulozeno;
   }
 
   /* Znovu načte aplikaci (čerstvé nastavení) a otevře koncept. */
@@ -256,6 +269,24 @@ test("můžou jet domů: jen zakázky ve stavech z nastavení", async ({ page })
     await expect(detail.getByRole("button", { name: /^Přidat (ji|všechny)/ })).toBeVisible();
     await expect(detail.locator('[data-tour="zasilky-stavy-domu-tip"]')).toHaveCount(0);
     await expect(nabidka()).toContainText("domů →");
+
+    // Výchozí dopravce podle trasy (oba dopravci podvržení, bez volání API).
+    // Brno nemá svoz PPL → automaticky DPD; trasa nastavená na PPL → PPL, DPD jde přepnout.
+    const objekt = (route: import("@playwright/test").Route, data: unknown) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(data) });
+    await page.route(/\/rest\/v1\/preprava_ppl\?/, (route) =>
+      objekt(route, { service_id: "x", zapnuto: true, client_id: "E2E", produkt: "PRIV", ma_klic: true, updated_at: null }));
+    await page.route(/\/rest\/v1\/preprava_dpd\?/, (route) =>
+      objekt(route, { service_id: "x", zapnuto: true, dsw: "1", testovaci: true, ma_klic: true, updated_at: null }));
+    await page.route(/\/rest\/v1\/ticket_shipment_ppl\?/, (route) => objekt(route, []));
+    const prepinac = () => page.locator('[data-tour="zasilky-detail"]').getByRole("group", { name: "Dopravce přepravy" });
+    detail = await otevriKoncept(koncept!);
+    await expect(prepinac().getByRole("button", { name: "DPD", exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 20_000 });
+    await nastavDopravce("ppl");
+    detail = await otevriKoncept(koncept!);
+    await expect(prepinac().getByRole("button", { name: "PPL", exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 20_000 });
+    await prepinac().getByRole("button", { name: "DPD", exact: true }).click();
+    await expect(prepinac().getByRole("button", { name: "DPD", exact: true })).toHaveAttribute("aria-pressed", "true");
   } finally {
     // Úklid: koncept smazat, výběr stavů zrušit.
     if (koncept) {
@@ -267,6 +298,8 @@ test("můžou jet domů: jen zakázky ve stavech z nastavení", async ({ page })
       }
     }
     await nastavStavy([]);
+    await nastavDopravce("");
+    await page.unrouteAll({ behavior: "ignoreErrors" });
   }
 });
 

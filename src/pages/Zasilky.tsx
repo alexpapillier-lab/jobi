@@ -20,6 +20,7 @@ import {
   nactiZakazkyPodleId,
   nactiZasilky,
   nepreveztePolozky,
+  dopravceTrasy,
   normalizujNastaveniZasilek,
   odesliZasilku,
   pridejDoZasilkyVice,
@@ -27,6 +28,7 @@ import {
   stornujZasilku,
   subscribeZasilky,
   vytvorZasilku,
+  type NastaveniZasilek,
   type Zasilka,
   type ZakazkaZasilky,
 } from "../lib/zasilky";
@@ -76,8 +78,9 @@ export default function Zasilky({
   const [dpd, setDpd] = useState<NastaveniDpd | null>(null);
   const [zasilkyPpl, setZasilkyPpl] = useState<Map<string, ZasilkaPpl>>(new Map());
   const [ppl, setPpl] = useState<NastaveniPpl | null>(null);
-  /* Stavy, ve kterých zakázka „může jet domů“ (Nastavení → Přesuny mezi pobočkami). */
-  const [stavyDomu, setStavyDomu] = useState<string[] | null>(null);
+  /* Nastavení → Přesuny mezi pobočkami: stavy „může jet domů“, dopravce podle trasy. */
+  const [nastaveni, setNastaveni] = useState<NastaveniZasilek>(() => normalizujNastaveniZasilek(undefined));
+  const stavyDomu = nastaveni.stavyDomu;
   const [nacitam, setNacitam] = useState(true);
   const [verze, setVerze] = useState(0);
 
@@ -105,7 +108,7 @@ export default function Zasilky({
     setNacitam(true);
     setDpd(null);
     setPpl(null);
-    setStavyDomu(null);
+    setNastaveni(normalizujNastaveniZasilek(undefined));
     if (activeServiceId) {
       void nactiNastaveniDpd(activeServiceId).then(setDpd);
       void nactiNastaveniPpl(activeServiceId).then(setPpl);
@@ -116,9 +119,9 @@ export default function Zasilky({
     if (!activeServiceId) return;
     let zruseno = false;
     void nactiServiceConfig(activeServiceId).then((r) => {
-      if (!zruseno && r.stav === "ok") setStavyDomu(normalizujNastaveniZasilek(r.config).stavyDomu);
+      if (!zruseno && r.stav === "ok") setNastaveni(normalizujNastaveniZasilek(r.config));
     });
-    const odhlasit = subscribeServiceConfig(activeServiceId, (config) => setStavyDomu(normalizujNastaveniZasilek(config).stavyDomu), "zasilky-stranka");
+    const odhlasit = subscribeServiceConfig(activeServiceId, (config) => setNastaveni(normalizujNastaveniZasilek(config)), "zasilky-stranka");
     return () => { zruseno = true; odhlasit(); };
   }, [activeServiceId]);
 
@@ -353,6 +356,7 @@ export default function Zasilky({
       ppl={ppl}
       pplZasilka={pplOtevrene}
       pobockaMaSvozPpl={!!branchById(otevrena.fromBranchId)?.pplSvoz}
+      dopravceTrasy={dopravceTrasy(nastaveni, otevrena.fromBranchId, otevrena.toBranchId)}
       onNacti={() => void nacti()}
       onOpenTicket={onOpenTicket}
       onProtokol={() => void tiskProtokolu(otevrena)}

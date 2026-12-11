@@ -222,6 +222,17 @@ describe("dopravce a stavy v aplikaci", () => {
     expect(vychoziDopravce({ dpd: false, ppl: false, pobockaMaSvozPpl: true })).toBeNull();
   });
 
+  it("výchozí dopravce nastavený pro trasu má přednost před svozem", () => {
+    // Trasa bez svozu PPL, nastaveno PPL → PPL (DPD zůstává v přepínači).
+    expect(vychoziDopravce({ dpd: true, ppl: true, pobockaMaSvozPpl: false, dopravceTrasy: "ppl" })).toBe("ppl");
+    expect(vychoziDopravce({ dpd: true, ppl: true, pobockaMaSvozPpl: true, dopravceTrasy: "dpd" })).toBe("dpd");
+    // Automaticky (null) = dnešní pravidlo.
+    expect(vychoziDopravce({ dpd: true, ppl: true, pobockaMaSvozPpl: false, dopravceTrasy: null })).toBe("dpd");
+    // Nastavený dopravce, který servis nemá zapnutý, se nepoužije.
+    expect(vychoziDopravce({ dpd: true, ppl: false, pobockaMaSvozPpl: false, dopravceTrasy: "ppl" })).toBe("dpd");
+    expect(vychoziDopravce({ dpd: false, ppl: true, pobockaMaSvozPpl: false, dopravceTrasy: "dpd" })).toBe("ppl");
+  });
+
   it("živá zásilka a zrušení", () => {
     expect(jeZiva({ status: "pending" })).toBe(true);
     expect(jeZiva({ status: "delivered" })).toBe(true);

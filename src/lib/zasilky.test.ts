@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cisloZasilky, muzeJetDomu, nabidkaDoKonceptu, normalizujNastaveniZasilek, normalizujStavyDomu, type ZakazkaZasilky, druhaPobocka, stavZasilkyText, historiePrepravy, historieZasilky, htmlProtokolu, pohybZakazkyVZasilce, jeMimoPobocku, krokyPresunu, mapZasilka, nepreveztePolozky, otevrenyKoncept, popisUmisteni, stitekUmisteni, umisteniZakazky, type Zasilka } from "./zasilky";
+import { cisloZasilky, dopravceTrasy, klicTrasy, muzeJetDomu, nabidkaDoKonceptu, normalizujNastaveniZasilek, normalizujStavyDomu, type ZakazkaZasilky, druhaPobocka, stavZasilkyText, historiePrepravy, historieZasilky, htmlProtokolu, pohybZakazkyVZasilce, jeMimoPobocku, krokyPresunu, mapZasilka, nepreveztePolozky, otevrenyKoncept, popisUmisteni, stitekUmisteni, umisteniZakazky, type Zasilka } from "./zasilky";
 
 const nazev = (id: string) => ({ b: "Brno", p: "Praha" }[id] ?? id);
 
@@ -73,9 +73,9 @@ describe("zásilka", () => {
 describe("nastavení modulu", () => {
   it("výchozí hodnoty a normalizace", async () => {
     const { normalizujNastaveniZasilek } = await import("./zasilky");
-    expect(normalizujNastaveniZasilek(undefined)).toEqual({ postup: true, filtr: true, upozorneniDni: 0, portal: true, stavyDomu: null });
+    expect(normalizujNastaveniZasilek(undefined)).toEqual({ postup: true, filtr: true, upozorneniDni: 0, portal: true, stavyDomu: null, dopravceTras: {} });
     expect(normalizujNastaveniZasilek({ zasilky_postup: false, zasilky_filtr: false, zasilky_upozorneni_dni: 3.7, zasilky_portal: false }))
-      .toEqual({ postup: false, filtr: false, upozorneniDni: 3, portal: false, stavyDomu: null });
+      .toEqual({ postup: false, filtr: false, upozorneniDni: 3, portal: false, stavyDomu: null, dopravceTras: {} });
     expect(normalizujNastaveniZasilek({ zasilky_upozorneni_dni: -5 }).upozorneniDni).toBe(0);
     expect(normalizujNastaveniZasilek({ zasilky_upozorneni_dni: "7" }).upozorneniDni).toBe(0);
   });
@@ -353,5 +353,15 @@ describe("nabídka „můžou jet domů“", () => {
     expect(normalizujStavyDomu("k_otestovani")).toBeNull();
     expect(normalizujStavyDomu(["a", "a", "", 3, "b"])).toEqual(["a", "b"]);
     expect(normalizujNastaveniZasilek({ zasilky_stavy_domu: ["k_otestovani"] }).stavyDomu).toEqual(["k_otestovani"]);
+  });
+
+  it("výchozí dopravce podle trasy: jen platné trasy a hodnoty, směr se rozlišuje", () => {
+    const n = normalizujNastaveniZasilek({ zasilky_dopravce_tras: { "h>b": "ppl", "b>h": "dpd", "h>o": "gls", spatne: "ppl" } });
+    expect(n.dopravceTras).toEqual({ "h>b": "ppl", "b>h": "dpd" });
+    expect(dopravceTrasy(n, "h", "b")).toBe("ppl");
+    expect(dopravceTrasy(n, "b", "h")).toBe("dpd");
+    expect(dopravceTrasy(n, "h", "o")).toBeNull();
+    expect(normalizujNastaveniZasilek({ zasilky_dopravce_tras: ["ppl"] }).dopravceTras).toEqual({});
+    expect(klicTrasy("h", "b")).toBe("h>b");
   });
 });

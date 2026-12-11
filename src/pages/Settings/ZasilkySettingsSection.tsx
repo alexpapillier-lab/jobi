@@ -5,7 +5,7 @@ import { useConfigNacteno } from "./useConfigNacteno";
 import { useBranches } from "../../context/BranchContext";
 import { useStatuses } from "../../state/StatusesStore";
 import { showToast } from "../../components/Toast";
-import { normalizujNastaveniZasilek, type NastaveniZasilek } from "../../lib/zasilky";
+import { klicTrasy, normalizujNastaveniZasilek, type NastaveniZasilek } from "../../lib/zasilky";
 
 /** Stejná hlavička karty jako v Settings.tsx (tam je jen lokální). */
 function CardHeader({ title, description, right }: { title: ReactNode; description?: ReactNode; right?: ReactNode }) {
@@ -157,6 +157,41 @@ export function ZasilkySettingsSection({ activeServiceId }: { activeServiceId: s
                 </div>
               }
             />
+            {isMulti && (
+              <SettingRow
+                label="Výchozí dopravce podle trasy"
+                description="Platí, když máte zapnutou přepravu DPD i PPL. Vybraný dopravce se v novém konceptu předvybere, druhý zůstane v přepínači. Automaticky: z pobočky se svozem PPL jede PPL, odjinud DPD."
+                control={
+                  <div role="group" aria-label="Výchozí dopravce podle trasy" data-tour="settings-zasilky-dopravce-tras" style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 280 }}>
+                    {branches.flatMap((odkud) => branches.filter((kam) => kam.id !== odkud.id).map((kam) => {
+                      const klic = klicTrasy(odkud.id, kam.id);
+                      return (
+                        <label key={klic} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, fontSize: 13 }}>
+                          <span>{odkud.name} → {kam.name}</span>
+                          <select
+                            className="ui-input"
+                            style={{ width: 150 }}
+                            disabled={!nacteno}
+                            aria-label={`Výchozí dopravce ${odkud.name} → ${kam.name}`}
+                            value={volby.dopravceTras[klic] ?? ""}
+                            onChange={(e) => {
+                              const nove = { ...volby.dopravceTras };
+                              if (e.target.value === "ppl" || e.target.value === "dpd") nove[klic] = e.target.value; else delete nove[klic];
+                              setVolby({ ...volby, dopravceTras: nove });
+                              void ulozPatch({ zasilky_dopravce_tras: nove });
+                            }}
+                          >
+                            <option value="">Automaticky</option>
+                            <option value="ppl">PPL</option>
+                            <option value="dpd">DPD</option>
+                          </select>
+                        </label>
+                      );
+                    }))}
+                  </div>
+                }
+              />
+            )}
             <SettingRow
               label="Upozornit, když zakázka leží jinde bez změny"
               description="Zakázka mimo svou pobočku, která se tolik dní neuložila (žádná změna stavu ani oprav), dostane v seznamu červený štítek a v detailu upozornění. 0 = vypnuto."

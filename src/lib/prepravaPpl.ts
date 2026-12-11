@@ -171,11 +171,12 @@ export type Dopravce = "dpd" | "ppl";
 
 /**
  * Kterého dopravce nabídnout u zásilky. Jen zapnutí dopravci; když jsou oba,
- * rozhoduje svoz: z pobočky s pravidelným svozem PPL jede PPL, odjinud DPD
- * (PPL tam nesváží, DPD pošle kurýra).
+ * rozhoduje nejdřív dopravce nastavený pro trasu (Nastavení → Přesuny mezi
+ * pobočkami), bez něj svoz: z pobočky s pravidelným svozem PPL jede PPL,
+ * odjinud DPD (PPL tam nesváží, DPD pošle kurýra).
  */
-export function vychoziDopravce(v: { dpd: boolean; ppl: boolean; pobockaMaSvozPpl: boolean }): Dopravce | null {
-  if (v.ppl && v.dpd) return v.pobockaMaSvozPpl ? "ppl" : "dpd";
+export function vychoziDopravce(v: { dpd: boolean; ppl: boolean; pobockaMaSvozPpl: boolean; dopravceTrasy?: Dopravce | null }): Dopravce | null {
+  if (v.ppl && v.dpd) return v.dopravceTrasy ?? (v.pobockaMaSvozPpl ? "ppl" : "dpd");
   if (v.ppl) return "ppl";
   if (v.dpd) return "dpd";
   return null;
