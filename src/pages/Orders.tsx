@@ -2575,6 +2575,7 @@ export default function Orders({
         }
         reklamace={detailedClaim && (
           <DetailReklamace
+            dotahniZakazky={dotahniZakazky}
             detailedClaim={detailedClaim}
             editedClaim={editedClaim}
             setEditedClaim={setEditedClaim}
