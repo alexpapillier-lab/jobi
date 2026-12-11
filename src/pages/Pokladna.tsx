@@ -150,6 +150,9 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
   const [eetPrehled, setEetPrehled] = useState<EetPrehled | null>(null);
   const [eetOdesilam, setEetOdesilam] = useState(false);
   const [eetSeznam, setEetSeznam] = useState(false);
+  /* Zvýší se, když se mohl změnit stav tržeb EET (realtime, odeslání) – štítky v historii se načtou znovu,
+     i když se seznam pohybů nezměnil (potvrzení tržby nemění pohyb, jen eet_trzby). */
+  const [eetVerze, setEetVerze] = useState(0);
 
   /* Pokladny k vybrané pobočce: její vlastní a ty bez pobočky (celý servis). */
   const pokladny = useMemo(
@@ -231,7 +234,7 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
     if (!activeServiceId) return;
     return subscribePokladna(activeServiceId, () => {
       if (casovac.current) window.clearTimeout(casovac.current);
-      casovac.current = window.setTimeout(() => { void nactiZaklad(); void nactiRozsah(); }, 400);
+      casovac.current = window.setTimeout(() => { void nactiZaklad(); void nactiRozsah(); setEetVerze((v) => v + 1); }, 400);
     });
   }, [activeServiceId, nactiZaklad, nactiRozsah]);
 
@@ -272,7 +275,7 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
     let zruseno = false;
     void nactiTrzbyPohybu(idsHistorie.split(",")).then((m) => { if (!zruseno) setEetTrzby(m); }).catch(() => {});
     return () => { zruseno = true; };
-  }, [idsHistorie, eetNastaveni.length]);
+  }, [idsHistorie, eetNastaveni.length, eetVerze]);
 
   /** Po zápisu: tržby EET nových pohybů odejdou hned (jinak je do minuty dopošle server). */
   const poslatEet = useCallback((pohybIds: string[]) => {
@@ -280,6 +283,7 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
     void eetPoPlatbe(pohybIds).then((problemy) => {
       if (problemy.length) showToast(`EET: ${problemy[0].chyba ?? "tržbu se nepodařilo zaevidovat"}`, "error");
       if (activeServiceId) void nactiPrehledEet(activeServiceId).then(setEetPrehled).catch(() => {});
+      setEetVerze((v) => v + 1);
     });
   }, [eetAktivni, activeServiceId]);
 
@@ -291,6 +295,7 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
       const chyby = v.filter((x) => x.stav === "chyba");
       showToast(chyby.length ? `EET: ${chyby[0].chyba ?? "chyba"}` : v.length ? `EET: odesláno ${v.length}.` : "EET: nic nečeká na odeslání.", chyby.length ? "error" : "success");
       setEetPrehled(await nactiPrehledEet(activeServiceId));
+      setEetVerze((v) => v + 1);
       await nactiRozsah();
     } catch (e) {
       showToast(e instanceof Error ? e.message : "EET se nepodařilo odeslat.", "error");
@@ -665,6 +670,7 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
           onClose={() => setOkno(null)}
           onZnovu={async () => {
             const v = await odeslatZnovuEet(okno.trzba.id);
+            setEetVerze((x) => x + 1);
             await nactiRozsah();
             if (activeServiceId) setEetPrehled(await nactiPrehledEet(activeServiceId).catch(() => null));
             if (v?.stav === "potvrzeno") { showToast("EET: evidováno.", "success"); setOkno(null); }
