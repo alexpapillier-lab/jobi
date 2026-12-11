@@ -17,6 +17,8 @@ const DOVETEK = "Pro odhlaseni odpovezte STOP.";
 const PODPIS = "Opravna E2E, tel. 123 456 789";
 
 async function otevriSms(page: Page) {
+  // Po přihlášení i po obnovení počkat, až aplikace naslouchá navigaci.
+  await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeVisible({ timeout: 30_000 });
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "settings", subsection: "service_sms" } })));
   await expect(page.getByTestId("sms-doplnky")).toBeVisible({ timeout: 20_000 });
 }
