@@ -637,7 +637,19 @@ export type NastaveniZasilek = {
   upozorneniDni: number;
   /** Zákaznický portál řekne „Zařízení je v opravně“, když je zakázka mimo svou pobočku. */
   portal: boolean;
+  /**
+   * Stavy, ve kterých zakázka z cizí pobočky „může jet domů“ (nabídka v konceptu).
+   * null = servis nevybral, nabízí se všechny (původní chování).
+   */
+  stavyDomu: string[] | null;
 };
+
+/** Seznam stavů z configu; prázdný nebo chybný = null (nevybráno). */
+export function normalizujStavyDomu(v: unknown): string[] | null {
+  if (!Array.isArray(v)) return null;
+  const klice = [...new Set(v.filter((x): x is string => typeof x === "string" && x.trim() !== ""))];
+  return klice.length > 0 ? klice : null;
+}
 
 export function normalizujNastaveniZasilek(config: Record<string, unknown> | null | undefined): NastaveniZasilek {
   const c = config ?? {};
@@ -647,7 +659,54 @@ export function normalizujNastaveniZasilek(config: Record<string, unknown> | nul
     filtr: c.zasilky_filtr !== false,
     upozorneniDni: Math.min(365, dni),
     portal: c.zasilky_portal !== false,
+    stavyDomu: normalizujStavyDomu(c.zasilky_stavy_domu),
   };
+}
+
+/**
+ * Může zakázka touto zásilkou jet domů? Musí patřit cílové pobočce a, pokud
+ * servis stavy vybral, být v jednom z nich. Bez výběru stačí pobočka.
+ */
+export function muzeJetDomu(
+  t: { branchId: string | null; status: string | null },
+  cilovaPobockaId: string,
+  stavyDomu: string[] | null,
+): boolean {
+  if (!t.branchId || t.branchId !== cilovaPobockaId) return false;
+  if (!stavyDomu) return true;
+  return !!t.status && stavyDomu.includes(t.status);
+}
+
+/**
+ * Nabídka zakázek do konceptu zásilky: „domů“ (zakázky cílové pobočky
+ * v povolených stavech, hotové napřed) a ostatní. Zakázky cílové pobočky
+ * v jiných stavech spadnou mezi ostatní, aby šly přidat ručně.
+ */
+export function nabidkaDoKonceptu(
+  kandidati: ZakazkaZasilky[],
+  opts: {
+    vZasilce: Iterable<string>;
+    cilovaPobockaId: string;
+    hledat: string;
+    iHotove: boolean;
+    jeHotova: (status: string) => boolean;
+    stavyDomu: string[] | null;
+  },
+): { domu: ZakazkaZasilky[]; ostatni: ZakazkaZasilky[] } {
+  const domu: ZakazkaZasilky[] = [];
+  const ostatni: ZakazkaZasilky[] = [];
+  const uz = new Set(opts.vZasilce);
+  const q = opts.hledat.trim().toLowerCase();
+  for (const t of kandidati) {
+    if (uz.has(t.id) || t.transitShipmentId) continue;
+    if (q && !`${t.code} ${t.title} ${t.customerName} ${t.serial}`.toLowerCase().includes(q)) continue;
+    if (muzeJetDomu(t, opts.cilovaPobockaId, opts.stavyDomu)) { domu.push(t); continue; }
+    if (!opts.iHotove && t.status && opts.jeHotova(t.status)) continue;
+    ostatni.push(t);
+  }
+  const hotova = (t: ZakazkaZasilky) => Number(!!t.status && opts.jeHotova(t.status));
+  domu.sort((a, b) => hotova(b) - hotova(a));
+  return { domu, ostatni };
 }
 
 /**

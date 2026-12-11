@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../../components/ui";
-import { cisloZasilky, druhaPobocka, nactiVracejiciSe, otevrenyKoncept, type Zasilka, type ZakazkaZasilky } from "../../lib/zasilky";
+import { cisloZasilky, druhaPobocka, muzeJetDomu, nactiVracejiciSe, otevrenyKoncept, type Zasilka, type ZakazkaZasilky } from "../../lib/zasilky";
 
 /**
  * Dialog „Nová zásilka“: odkud → kam (s prohozením), nabídka zakázek, které
@@ -15,6 +15,7 @@ export function NovaZasilkaDialog({
   vychoziOdkud,
   zasilky,
   nazevPobocky,
+  stavyDomu,
   zaneprazdneno,
   onZavrit,
   onOtevrit,
@@ -26,6 +27,8 @@ export function NovaZasilkaDialog({
   vychoziOdkud: string;
   zasilky: readonly Zasilka[];
   nazevPobocky: (id: string) => string;
+  /** Stavy, ve kterých zakázka může jet domů; null = servis nevybral (všechny). */
+  stavyDomu: string[] | null;
   zaneprazdneno: boolean;
   onZavrit: () => void;
   onOtevrit: (shipmentId: string) => void;
@@ -63,7 +66,7 @@ export function NovaZasilkaDialog({
   if (!open) return null;
   // Zakázka už ležící v jiném konceptu by se v něm „zdvojila“ – nenabízet.
   const vKonceptech = new Set(zasilky.filter((z) => z.status === "draft").flatMap((z) => z.polozky.map((p) => p.ticketId)));
-  const nabidka = vraceji.filter((t) => !vKonceptech.has(t.id));
+  const nabidka = vraceji.filter((t) => !vKonceptech.has(t.id) && muzeJetDomu(t, kam, stavyDomu));
   const koncept = odkud && kam ? otevrenyKoncept([...zasilky], odkud, kam) : null;
   const prohodit = () => { if (kam) { setOdkud(kam); setKam(odkud); } };
 

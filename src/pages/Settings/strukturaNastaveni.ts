@@ -148,7 +148,7 @@ export const SKUPINY: SkupinaDef[] = [
         vidi: (v) => v.isAdmin && v.maModul("branches") },
       { key: "orders_zasilky", label: "Přesuny mezi pobočkami", rozsah: "servis",
         popis: "Jak se zakázky a díly posílají mezi pobočkami a kdo je přebírá.",
-        keywords: ["zásilka", "zásilky", "přesun", "pobočka", "poslat", "odeslat", "převzít", "svoz", "sledovací číslo", "dopravce"],
+        keywords: ["zásilka", "zásilky", "přesun", "pobočka", "poslat", "odeslat", "převzít", "svoz", "sledovací číslo", "dopravce", "domů", "jet domů", "vrátit", "stav", "k otestování"],
         vidi: (v) => v.isAdmin && v.maModul("branches") },
       { key: "service_subscription", label: "Předplatné", rozsah: "servis",
         popis: "Jaký máte tarif a moduly, do kdy běží zkušební období a kdy je další platba.",

@@ -8,6 +8,8 @@ import { jeZiva, vychoziDopravce, type Dopravce, type NastaveniPpl, type Zasilka
 import {
   cisloZasilky,
   historieZasilky,
+  muzeJetDomu,
+  nabidkaDoKonceptu,
   nactiZakazkuPodleKodu,
   nepreveztePolozky,
   odeberZeZasilky,
@@ -39,6 +41,7 @@ export function DetailZasilky({
   jmeno,
   stavZakazky,
   jeHotova,
+  stavyDomu,
   zaneprazdneno,
   akce,
   dpd,
@@ -63,6 +66,8 @@ export function DetailZasilky({
   jmeno: (userId: string) => string | null | undefined;
   stavZakazky: (key: string) => { label: string; bg?: string; fg?: string; isFinal?: boolean } | undefined;
   jeHotova: (key: string) => boolean;
+  /** Stavy, ve kterých zakázka může jet domů; null = servis nevybral (všechny). */
+  stavyDomu: string[] | null;
   zaneprazdneno: boolean;
   akce: Akce;
   dpd: NastaveniDpd | null;
@@ -117,24 +122,20 @@ export function DetailZasilky({
   const odkaz = odkazSledovani(z.carrier, z.trackingNumber);
   const vlastniDopravce = !!z.carrier && !DOPRAVCI.some((d) => d.toLowerCase() === z.carrier.toLowerCase());
 
-  /* Nabídka do konceptu: vracející se domů (zakázky cílové pobočky) zvlášť
-     a nahoru, hotové napřed; ostatní bez hotových, pokud je uživatel nechce. */
+  /* Nabídka do konceptu: vracející se domů (zakázky cílové pobočky ve stavech,
+     které servis vybral) zvlášť a nahoru, hotové napřed; ostatní bez hotových,
+     pokud je uživatel nechce. */
   const nabidka = useMemo(() => {
-    const domu: ZakazkaZasilky[] = [];
-    const ostatni: ZakazkaZasilky[] = [];
-    if (!koncept) return { domu, ostatni };
-    const uz = new Set(z.polozky.map((p) => p.ticketId));
-    const q = hledat.trim().toLowerCase();
-    for (const t of kandidati) {
-      if (uz.has(t.id) || t.transitShipmentId) continue;
-      if (q && !`${t.code} ${t.title} ${t.customerName} ${t.serial}`.toLowerCase().includes(q)) continue;
-      if (t.branchId && t.branchId === z.toBranchId) { domu.push(t); continue; }
-      if (!iHotove && t.status && jeHotova(t.status)) continue;
-      ostatni.push(t);
-    }
-    domu.sort((a, b) => Number(!!b.status && jeHotova(b.status)) - Number(!!a.status && jeHotova(a.status)));
-    return { domu, ostatni };
-  }, [koncept, z, kandidati, hledat, iHotove, jeHotova]);
+    if (!koncept) return { domu: [] as ZakazkaZasilky[], ostatni: [] as ZakazkaZasilky[] };
+    return nabidkaDoKonceptu(kandidati, {
+      vZasilce: z.polozky.map((p) => p.ticketId),
+      cilovaPobockaId: z.toBranchId,
+      hledat,
+      iHotove,
+      jeHotova,
+      stavyDomu,
+    });
+  }, [koncept, z, kandidati, hledat, iHotove, jeHotova, stavyDomu]);
   const LIMIT = 80;
 
   const ulozHlavicku = (patch: { carrier?: string; trackingNumber?: string; note?: string }) => void akce(() => ulozHlavickuZasilky(z.id, patch));
@@ -331,6 +332,15 @@ export function DetailZasilky({
               Přidat {nabidka.domu.length === 1 ? "ji" : `všechny ${nabidka.domu.length}`}
             </Button>
           </div>
+          {!stavyDomu && (
+            <div className="zs-navrh__pozn" data-tour="zasilky-stavy-domu-tip">
+              Nabízíme všechny zakázky pobočky {nazevPobocky(z.toBranchId)} bez ohledu na stav.{" "}
+              <button type="button" className="zs-odkaz" onClick={() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "settings", subsection: "orders_zasilky" } }))}>
+                Vyberte stavy, ve kterých posíláte domů
+              </button>{" "}
+              (např. „K otestování“).
+            </div>
+          )}
         </div>
       )}
 
@@ -396,6 +406,7 @@ export function DetailZasilky({
             <div className="zs-polozky" style={{ maxHeight: 440, overflowY: "auto" }}>
               {[...nabidka.domu, ...nabidka.ostatni].slice(0, LIMIT).map((t) =>
                 radek(t.id, t, {
+                  domu: muzeJetDomu(t, z.toBranchId, stavyDomu),
                   vybrano: vybraneKPridani.has(t.id),
                   onVyber: (v) => setVybraneKPridani((prev) => { const n = new Set(prev); if (v) n.add(t.id); else n.delete(t.id); return n; }),
                   vpravo: <Button size="sm" variant="soft" disabled={zaneprazdneno} onClick={() => void akce(() => pridejDoZasilky(z.id, t.id))}>Přidat</Button>,

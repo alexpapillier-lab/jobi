@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cisloZasilky, druhaPobocka, stavZasilkyText, historiePrepravy, historieZasilky, htmlProtokolu, pohybZakazkyVZasilce, jeMimoPobocku, krokyPresunu, mapZasilka, nepreveztePolozky, otevrenyKoncept, popisUmisteni, stitekUmisteni, umisteniZakazky, type Zasilka } from "./zasilky";
+import { cisloZasilky, muzeJetDomu, nabidkaDoKonceptu, normalizujNastaveniZasilek, normalizujStavyDomu, type ZakazkaZasilky, druhaPobocka, stavZasilkyText, historiePrepravy, historieZasilky, htmlProtokolu, pohybZakazkyVZasilce, jeMimoPobocku, krokyPresunu, mapZasilka, nepreveztePolozky, otevrenyKoncept, popisUmisteni, stitekUmisteni, umisteniZakazky, type Zasilka } from "./zasilky";
 
 const nazev = (id: string) => ({ b: "Brno", p: "Praha" }[id] ?? id);
 
@@ -73,9 +73,9 @@ describe("zásilka", () => {
 describe("nastavení modulu", () => {
   it("výchozí hodnoty a normalizace", async () => {
     const { normalizujNastaveniZasilek } = await import("./zasilky");
-    expect(normalizujNastaveniZasilek(undefined)).toEqual({ postup: true, filtr: true, upozorneniDni: 0, portal: true });
+    expect(normalizujNastaveniZasilek(undefined)).toEqual({ postup: true, filtr: true, upozorneniDni: 0, portal: true, stavyDomu: null });
     expect(normalizujNastaveniZasilek({ zasilky_postup: false, zasilky_filtr: false, zasilky_upozorneni_dni: 3.7, zasilky_portal: false }))
-      .toEqual({ postup: false, filtr: false, upozorneniDni: 3, portal: false });
+      .toEqual({ postup: false, filtr: false, upozorneniDni: 3, portal: false, stavyDomu: null });
     expect(normalizujNastaveniZasilek({ zasilky_upozorneni_dni: -5 }).upozorneniDni).toBe(0);
     expect(normalizujNastaveniZasilek({ zasilky_upozorneni_dni: "7" }).upozorneniDni).toBe(0);
   });
@@ -294,5 +294,64 @@ describe("přeprava v historii zakázky", () => {
 
   it("zakázka, která v zásilce není, nemá v historii žádný pohyb", () => {
     expect(historiePrepravy("jina", [z], [], nazev)).toEqual([]);
+  });
+});
+
+describe("nabídka „můžou jet domů“", () => {
+  const zak = (id: string, branchId: string | null, status: string | null, extra: Partial<ZakazkaZasilky> = {}): ZakazkaZasilky => ({
+    id, code: `TST-${id}`, title: "Testovací zařízení", customerName: "Jan Testovací", serial: `SN-${id}`,
+    status, branchId, locationBranchId: "p", transitShipmentId: null, ...extra,
+  });
+  const jeHotova = (s: string) => s === "hotovo";
+  const zaklad = { vZasilce: [] as string[], cilovaPobockaId: "b", hledat: "", iHotove: false, jeHotova };
+  const kandidati = [
+    zak("1", "b", "k_otestovani"),
+    zak("2", "b", "napsat_zakaznik"),
+    zak("3", "b", "ceka_na_zakaznika"),
+    zak("4", "b", "hotovo"),
+    zak("5", "p", "prijato"),
+    zak("6", "p", "hotovo"),
+  ];
+  const ids = (l: ZakazkaZasilky[]) => l.map((t) => t.id);
+
+  it("bez vybraných stavů nabízí domů všechny zakázky cílové pobočky (původní chování), hotové napřed", () => {
+    const n = nabidkaDoKonceptu(kandidati, { ...zaklad, stavyDomu: null });
+    expect(ids(n.domu)).toEqual(["4", "1", "2", "3"]);
+    expect(ids(n.ostatni)).toEqual(["5"]);
+  });
+
+  it("s vybranými stavy jedou domů jen zakázky v nich, ostatní zůstanou k ručnímu přidání", () => {
+    const n = nabidkaDoKonceptu(kandidati, { ...zaklad, stavyDomu: ["k_otestovani", "hotovo"] });
+    expect(ids(n.domu)).toEqual(["4", "1"]);
+    expect(ids(n.ostatni)).toEqual(["2", "3", "5"]);
+  });
+
+  it("hotová zakázka cílové pobočky mimo vybrané stavy se mezi ostatními ukáže jen s „I hotové“", () => {
+    const n = nabidkaDoKonceptu(kandidati, { ...zaklad, stavyDomu: ["k_otestovani"] });
+    expect(ids(n.domu)).toEqual(["1"]);
+    expect(ids(n.ostatni)).not.toContain("4");
+    const vse = nabidkaDoKonceptu(kandidati, { ...zaklad, iHotove: true, stavyDomu: ["k_otestovani"] });
+    expect(ids(vse.ostatni)).toEqual(["2", "3", "4", "5", "6"]);
+  });
+
+  it("vynechá zakázky už v zásilce, na cestě a nevyhovující hledání", () => {
+    const l = [...kandidati, zak("7", "b", "k_otestovani", { transitShipmentId: "z9" })];
+    const n = nabidkaDoKonceptu(l, { ...zaklad, vZasilce: ["1"], stavyDomu: ["k_otestovani"] });
+    expect(ids(n.domu)).toEqual([]);
+    const h = nabidkaDoKonceptu(l, { ...zaklad, hledat: "sn-2", stavyDomu: null });
+    expect(ids(h.domu)).toEqual(["2"]);
+    expect(ids(h.ostatni)).toEqual([]);
+  });
+
+  it("muzeJetDomu a normalizace stavů z configu", () => {
+    expect(muzeJetDomu({ branchId: "b", status: "k_otestovani" }, "b", ["k_otestovani"])).toBe(true);
+    expect(muzeJetDomu({ branchId: "b", status: null }, "b", ["k_otestovani"])).toBe(false);
+    expect(muzeJetDomu({ branchId: "p", status: "k_otestovani" }, "b", null)).toBe(false);
+    expect(muzeJetDomu({ branchId: null, status: "k_otestovani" }, "b", null)).toBe(false);
+    expect(normalizujStavyDomu(undefined)).toBeNull();
+    expect(normalizujStavyDomu([])).toBeNull();
+    expect(normalizujStavyDomu("k_otestovani")).toBeNull();
+    expect(normalizujStavyDomu(["a", "a", "", 3, "b"])).toEqual(["a", "b"]);
+    expect(normalizujNastaveniZasilek({ zasilky_stavy_domu: ["k_otestovani"] }).stavyDomu).toEqual(["k_otestovani"]);
   });
 });

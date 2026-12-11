@@ -3,6 +3,7 @@ import { Card, SettingRow, SettingRows, useSavedHint } from "../../components/ui
 import { nactiServiceConfig, mergeServiceConfig, subscribeServiceConfig } from "../../lib/serviceSettingsSync";
 import { useConfigNacteno } from "./useConfigNacteno";
 import { useBranches } from "../../context/BranchContext";
+import { useStatuses } from "../../state/StatusesStore";
 import { showToast } from "../../components/Toast";
 import { normalizujNastaveniZasilek, type NastaveniZasilek } from "../../lib/zasilky";
 
@@ -31,6 +32,7 @@ export function ZasilkySettingsSection({ activeServiceId }: { activeServiceId: s
   const [volby, setVolby] = useState<NastaveniZasilek>(() => normalizujNastaveniZasilek(undefined));
   const { nacteno, oznacNacteno } = useConfigNacteno(activeServiceId);
   const { branches, isMulti } = useBranches();
+  const { statuses } = useStatuses();
   const hint = useSavedHint();
 
   useEffect(() => {
@@ -113,6 +115,47 @@ export function ZasilkySettingsSection({ activeServiceId }: { activeServiceId: s
               label="Rychlý filtr „Přesuny“ v seznamu zakázek"
               description="Vedle Aktivní / Vše přibude záložka se zakázkami, které jsou na cestě nebo leží na jiné pobočce. Z Aktivních se skryjí; ve Vše zůstávají vidět (se štítkem, kde jsou)."
               control={<input type="checkbox" checked={volby.filtr} disabled={!nacteno} aria-label="Rychlý filtr Přesuny" onChange={(e) => { setVolby({ ...volby, filtr: e.target.checked }); void ulozPatch({ zasilky_filtr: e.target.checked }); }} />}
+            />
+            <SettingRow
+              label="Ve kterých stavech může zakázka jet domů"
+              description={volby.stavyDomu
+                ? `V konceptu zásilky nabídneme „můžou jet domů“ jen zakázky ve stavech: ${statuses.filter((s) => volby.stavyDomu?.includes(s.key)).map((s) => s.label).join(", ") || "vybrané stavy"}. Zakázky v jiných stavech jdou do zásilky přidat ručně.`
+                : "Zatím nevybráno: nabízíme domů všechny zakázky z cizí pobočky bez ohledu na stav. Vyberte stavy, ve kterých je opravdu posíláte zpátky, třeba „K otestování“ nebo „Hotovo“."}
+              control={
+                <div role="group" aria-label="Stavy, ve kterých může zakázka jet domů" data-tour="settings-zasilky-stavy-domu" style={{ display: "flex", flexWrap: "wrap", gap: 6, maxWidth: 420, justifyContent: "flex-end" }}>
+                  {statuses.map((s) => {
+                    const vybrano = !!volby.stavyDomu?.includes(s.key);
+                    return (
+                      <label
+                        key={s.key}
+                        data-stav={s.key}
+                        style={{
+                          display: "inline-flex", alignItems: "center", gap: 6, cursor: nacteno ? "pointer" : "default",
+                          padding: "4px 10px", borderRadius: 999, fontSize: 13, fontWeight: 600,
+                          border: `1px solid ${vybrano ? "var(--accent)" : "var(--border)"}`,
+                          background: vybrano ? "color-mix(in srgb, var(--accent) 12%, transparent)" : "transparent",
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={vybrano}
+                          disabled={!nacteno}
+                          onChange={(e) => {
+                            const nove = new Set(volby.stavyDomu ?? []);
+                            if (e.target.checked) nove.add(s.key); else nove.delete(s.key);
+                            /* Pořadí podle stavů servisu; prázdný výběr = nevybráno (všechny). */
+                            const klice = statuses.map((x) => x.key).filter((k) => nove.has(k));
+                            setVolby({ ...volby, stavyDomu: klice.length > 0 ? klice : null });
+                            void ulozPatch({ zasilky_stavy_domu: klice.length > 0 ? klice : null });
+                          }}
+                        />
+                        {s.bg ? <span aria-hidden style={{ width: 10, height: 10, borderRadius: 999, background: s.bg, border: "1px solid var(--border)" }} /> : null}
+                        {s.label}
+                      </label>
+                    );
+                  })}
+                </div>
+              }
             />
             <SettingRow
               label="Upozornit, když zakázka leží jinde bez změny"

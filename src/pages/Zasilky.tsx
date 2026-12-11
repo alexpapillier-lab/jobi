@@ -4,6 +4,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { showToast } from "../components/Toast";
 import { reportError } from "../lib/reportError";
 import { supabase } from "../lib/supabaseClient";
+import { nactiServiceConfig, subscribeServiceConfig } from "../lib/serviceSettingsSync";
 import { printHtmlInBrowser } from "../lib/webPrint";
 import { safeLoadCompanyData } from "../lib/companyData";
 import { useBranches } from "../context/BranchContext";
@@ -19,6 +20,7 @@ import {
   nactiZakazkyPodleId,
   nactiZasilky,
   nepreveztePolozky,
+  normalizujNastaveniZasilek,
   odesliZasilku,
   pridejDoZasilkyVice,
   smazKoncept,
@@ -74,6 +76,8 @@ export default function Zasilky({
   const [dpd, setDpd] = useState<NastaveniDpd | null>(null);
   const [zasilkyPpl, setZasilkyPpl] = useState<Map<string, ZasilkaPpl>>(new Map());
   const [ppl, setPpl] = useState<NastaveniPpl | null>(null);
+  /* Stavy, ve kterých zakázka „může jet domů“ (Nastavení → Přesuny mezi pobočkami). */
+  const [stavyDomu, setStavyDomu] = useState<string[] | null>(null);
   const [nacitam, setNacitam] = useState(true);
   const [verze, setVerze] = useState(0);
 
@@ -101,10 +105,21 @@ export default function Zasilky({
     setNacitam(true);
     setDpd(null);
     setPpl(null);
+    setStavyDomu(null);
     if (activeServiceId) {
       void nactiNastaveniDpd(activeServiceId).then(setDpd);
       void nactiNastaveniPpl(activeServiceId).then(setPpl);
     }
+  }, [activeServiceId]);
+
+  useEffect(() => {
+    if (!activeServiceId) return;
+    let zruseno = false;
+    void nactiServiceConfig(activeServiceId).then((r) => {
+      if (!zruseno && r.stav === "ok") setStavyDomu(normalizujNastaveniZasilek(r.config).stavyDomu);
+    });
+    const odhlasit = subscribeServiceConfig(activeServiceId, (config) => setStavyDomu(normalizujNastaveniZasilek(config).stavyDomu), "zasilky-stranka");
+    return () => { zruseno = true; odhlasit(); };
   }, [activeServiceId]);
 
   /* Zakázky už načtené (mapa) – načítání doplní jen chybějící a ty v živých zásilkách. */
@@ -330,6 +345,7 @@ export default function Zasilky({
       jmeno={jmeno}
       stavZakazky={getByKey}
       jeHotova={isFinal}
+      stavyDomu={stavyDomu}
       zaneprazdneno={zauzlovano}
       akce={akce}
       dpd={dpd}
@@ -431,6 +447,7 @@ export default function Zasilky({
         vychoziOdkud={vychoziOdkud}
         zasilky={zasilky}
         nazevPobocky={nazevPobocky}
+        stavyDomu={stavyDomu}
         zaneprazdneno={zauzlovano}
         onZavrit={() => setNovaOtevrena(false)}
         onOtevrit={(id) => { setNovaOtevrena(false); setStav("aktivni"); setDotaz(""); setTrasa(""); setJenChybi(false); otevrit(id); }}
