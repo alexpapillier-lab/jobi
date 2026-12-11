@@ -64,6 +64,26 @@ import { useUserProfile } from "./hooks/useUserProfile";
 import { clearOnServiceChange } from "./lib/storageInvalidation";
 import { pushContextToJobiDocs, openJobiDocsDownload, isJobiDocsRunning, launchJobiDocsApp } from "./lib/jobidocs";
 import { isWeb } from "./lib/platform";
+
+/**
+ * Připnutí boční lišty. Na webu je výchozí připnutá – odepne ji jen
+ * výslovná volba uživatele (špendlík v liště ukládá „jobsheet_sidebar_pinned“).
+ * Uložené `sidebar.pinned` se na webu nebere: dřív se tam ukládalo výchozí
+ * false i bez volby. V desktopové aplikaci zůstává výchozí odepnutá.
+ */
+function vychoziPripnuti(ulozene: unknown): boolean {
+  if (isWeb()) {
+    try {
+      const volba = localStorage.getItem("jobsheet_sidebar_pinned");
+      if (volba === "0") return false;
+      if (volba === "1") return true;
+    } catch {
+      // ignore
+    }
+    return true;
+  }
+  return typeof ulozene === "boolean" ? ulozene : false;
+}
 import { loadDocumentsConfigRawFromDB } from "./lib/documentSettings";
 import { useActiveRole } from "./hooks/useActiveRole";
 import { getLogoColors, LOGO_PRESETS } from "./lib/logoPresets";
@@ -153,7 +173,7 @@ function defaultReducedEffects(): boolean {
 function defaultUIConfig(): UIConfig {
   return {
     app: { fabNewOrderEnabled: true, uiScale: 1, reducedEffects: defaultReducedEffects() },
-    sidebar: { position: "left", pinned: false },
+    sidebar: { position: "left", pinned: vychoziPripnuti(undefined) },
     home: { orderFilters: { selectedQuickStatusFilters: [] } },
     orders: { displayMode: "list", pageSize: 50, zvyrazneniStavu: VYCHOZI_ZVYRAZNENI },
     invoicingEnabled: true,
@@ -192,7 +212,7 @@ function safeLoadUIConfig(): UIConfig {
       },
       sidebar: {
         position: VALID_SIDEBAR_POSITIONS.includes(sidebarPos) ? sidebarPos : d.sidebar.position,
-        pinned: typeof parsed?.sidebar?.pinned === "boolean" ? parsed.sidebar.pinned : false,
+        pinned: vychoziPripnuti(parsed?.sidebar?.pinned),
       },
       home: {
         orderFilters: {
