@@ -9,6 +9,7 @@
  *   - životní cyklus: edge service-manage (rename / deactivate / activate / export / hardDelete),
  *                    založení servisu edge invite_create (mode „stock“)
  *   - DPD:           RPC preprava_dpd_nastav přes src/lib/prepravaDpd.ts
+ *   - PPL:           RPC preprava_ppl_nastav přes src/lib/prepravaPpl.ts
  *   - čtení profilu: RPC owner_servis_profil (jen čtení, bez tajemství)
  * Každá z nich sama ověřuje majitele Jobi (ROOT_OWNER_ID / je_root_owner).
  *

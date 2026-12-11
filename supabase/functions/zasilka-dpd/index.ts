@@ -116,6 +116,8 @@ async function vytvorit(svc: Svc, uid: string, body: Record<string, unknown>) {
   if (!z) throw new Chyba("Zásilka nenalezena.", 404);
   if (z.status !== "draft" && z.status !== "sent") throw new Chyba("Přepravu jde objednat jen ke konceptu nebo k odeslané zásilce.");
   if (await zivaObjednavka(svc, z.id)) throw new Chyba("Zásilka už má objednanou přepravu DPD.", 409);
+  const { data: ppl } = await svc.from("ticket_shipment_ppl").select("id").eq("shipment_id", z.id).not("status", "in", "(cancelled,error)").limit(1);
+  if ((ppl ?? []).length > 0) throw new Chyba("Zásilka už má založenou přepravu PPL – nejdřív ji zrušte.", 409);
   // Nová objednávka přepravy jen s platným předplatným (storno a sledování jdou dál).
   const zamceni = await zamceniServisu(svc, z.service_id, uid);
   if (zamceni.zamceno) throw new Chyba(zamceni.duvod, statusZamceni(zamceni));

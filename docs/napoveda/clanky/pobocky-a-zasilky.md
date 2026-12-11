@@ -5,7 +5,7 @@ nazev: Pobočky a zásilky mezi nimi
 shrnuti: Více provozoven v jednom servisu, přepínání poboček, přístup kolegů a zásilky zakázek mezi pobočkami s předávacím protokolem.
 obrazovky: [zasilky, settings:service_branches, settings:orders_zasilky]
 pruvodci: [nastaveni-pobocky, zasilky, zasilky-prevzit, zasilky-z-detailu]
-klicova_slova: [pobočka, provozovna, více poboček, zásilka, přesun, poslat na pobočku, převzít zásilku, předávací protokol, čtečka čárových kódů, sledovací číslo]
+klicova_slova: [pobočka, provozovna, více poboček, zásilka, přesun, poslat na pobočku, převzít zásilku, předávací protokol, čtečka čárových kódů, sledovací číslo, svoz ppl]
 overeno: 2026-12-10
 ---
 
@@ -15,7 +15,7 @@ Máte víc provozoven? Každá zakázka patří pobočce. Na doklady jde adresa 
 
 ## Přidání pobočky
 
-V **{{nastaveni:service_branches}}** klikněte na **Přidat pobočku**, napište název a zkratku do čísla zakázky (až tři písmena) a doplňte adresu, telefon, e-mail a otevírací dobu. Tyto údaje jdou na doklady a do portálu zákazníka. Fajfkou nastavíte výchozí pobočku pro nové zakázky. Pobočky spravuje majitel nebo administrátor.
+V **{{nastaveni:service_branches}}** klikněte na **Přidat pobočku**, napište název a zkratku do čísla zakázky (až tři písmena) a doplňte adresu, telefon, e-mail a otevírací dobu. Tyto údaje jdou na doklady a do portálu zákazníka. Fajfkou nastavíte výchozí pobočku pro nové zakázky. Pokud používáte přepravu PPL, označíte tu i pobočku, kde máte **pravidelný svoz PPL**; zásilky z ní pak v Zásilkách pojedou přes PPL. Pobočky spravuje majitel nebo administrátor.
 
 ## Přepínání poboček
 

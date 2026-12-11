@@ -94,6 +94,59 @@ test("odeslání: nová zásilka, zakázka číslem, dopravce a odeslat", async 
   await expect(detail.getByRole("button", { name: /Odeslat zásilku/ })).toHaveCount(0);
 });
 
+/**
+ * Přeprava PPL vedle DPD. Bez volání PPL i bez nastavení v DB: nastavení
+ * obou dopravců a funkce zasilka-ppl se podvrhnou (page.route). Hlídá výběr
+ * dopravce (z pobočky bez svozu PPL je výchozí DPD), přepnutí na PPL
+ * a založení štítku – co jde do funkce a co se pak ukáže v detailu.
+ */
+test("přeprava: výchozí DPD, přepnutí na PPL a štítek (podvržené API)", async ({ page }) => {
+  test.setTimeout(180_000);
+  test.skip(!stav.kod || !stav.zasilka, "závisí na prvním testu");
+  const objekt = (route: import("@playwright/test").Route, data: unknown) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(data) });
+  let pplRadek: Record<string, unknown> | null = null;
+  let telo: Record<string, unknown> | null = null;
+  await page.route(/\/rest\/v1\/preprava_ppl\?/, (route) =>
+    objekt(route, { service_id: "x", zapnuto: true, client_id: "E2E", produkt: "PRIV", ma_klic: true, updated_at: null }));
+  await page.route(/\/rest\/v1\/preprava_dpd\?/, (route) =>
+    objekt(route, { service_id: "x", zapnuto: true, dsw: "1", testovaci: true, ma_klic: true, updated_at: null }));
+  await page.route(/\/rest\/v1\/ticket_shipment_ppl\?/, (route) => objekt(route, pplRadek ? [pplRadek] : []));
+  await page.route(/\/functions\/v1\/zasilka-ppl/, async (route) => {
+    telo = route.request().postDataJSON() as Record<string, unknown>;
+    pplRadek = {
+      id: "00000000-0000-4000-8000-00000000e2e1", shipment_id: telo.shipmentId, parcels: telo.parcels, produkt: "PRIV", reference: "JOBI-Z-E2E",
+      shipment_numbers: ["40990000099"], status: "created", status_text: "Pobočka nemá pravidelný svoz PPL – balík se štítkem podejte na výdejním místě PPL.",
+      last_error: null, delivered_at: null, tracking_at: null, created_at: new Date().toISOString(), created_by: null, cancelled_at: null, cancelled_by: null,
+    };
+    await objekt(route, { ok: true, objednavka: pplRadek, labelBase64: null, varovani: null });
+  });
+
+  await prihlasSe(page);
+  await otevriZasilky(page);
+  await page.getByRole("searchbox", { name: "Hledat zásilku" }).fill(stav.kod!);
+  await page.locator('[data-tour="zasilky-seznam"]').getByRole("button", { name: new RegExp(stav.zasilka!) }).click();
+  const detail = page.locator('[data-tour="zasilky-detail"]');
+  await expect(detail).toContainText(stav.zasilka!, { timeout: 15_000 });
+
+  // Hlavní pobočka nemá svoz PPL → výchozí DPD, přepínač nabízí obě.
+  const dpd = detail.locator('[data-tour="zasilky-dpd"]');
+  await expect(dpd).toBeVisible({ timeout: 15_000 });
+  await dpd.getByRole("group", { name: "Dopravce přepravy" }).getByRole("button", { name: "PPL", exact: true }).click();
+  const ppl = detail.locator('[data-tour="zasilky-ppl"]');
+  await expect(ppl).toContainText("nemá pravidelný svoz PPL");
+  await ppl.getByRole("spinbutton", { name: "Počet balíků" }).fill("2");
+  await ppl.getByRole("button", { name: "Vytvořit štítek PPL" }).click();
+
+  await expect(ppl).toContainText("štítek připraven", { timeout: 15_000 });
+  await expect(ppl.getByRole("link", { name: "40990000099" })).toHaveAttribute("href", /ppl\.cz.*40990000099/);
+  await expect(ppl.getByRole("button", { name: "Zrušit zásilku" })).toBeVisible();
+  // S živou zásilkou PPL už výběr dopravce není.
+  await expect(detail.getByRole("group", { name: "Dopravce přepravy" })).toHaveCount(0);
+  expect(telo).toMatchObject({ action: "create", parcels: 2 });
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 test("převzetí v Brně: dlaždice, odškrtnutí číslem a převzít", async ({ page }) => {
   test.setTimeout(180_000);
   test.skip(!stav.kod || !stav.zasilka, "závisí na předchozím testu");
