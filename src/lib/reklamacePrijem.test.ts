@@ -6,7 +6,10 @@ import {
   diagnostikaZReklamace,
   duvodBlokace,
   fotkyReklamace,
+  jePrijataZakazka,
   jeKonceptRozepsany,
+  konceptZPrijateZakazky,
+  predvyplnZachovatPrijem,
   komentareProPrevod,
   konceptNaReklamaci,
   lzePrevestNaZakazku,
@@ -296,5 +299,55 @@ describe("převod reklamace na zakázku", () => {
     expect(reklamovaneOpravyReklamace(stary)).toEqual([]);
     expect(fotkyReklamace(stary)).toEqual([]);
     expect(reklamovaneOpravyReklamace(reklamace())).toEqual([{ id: "r-1", name: "Výměna displeje", price: 3500 }]);
+  });
+});
+
+describe("reklamace z přijaté zakázky", () => {
+  const isFinal = (k: string) => k === "issued";
+  const prijata = {
+    id: "t-new", code: "Z2", status: "received", customerName: "Jan", customerPhone: "777111222",
+    deviceLabel: "iPhone 15 Pro", serialOrImei: "SN123", deviceCondition: "zelený displej", deviceAccessories: "bez krabice",
+    handoffMethod: "Poštou", requestedRepair: "Po výměně displeje svítí zeleně", branchId: "b1",
+    diagnosticPhotosBefore: ["https://x/a.jpg"], performedRepairs: [],
+  };
+  const puvodni = {
+    id: "t-old", code: "Z1", status: "issued", customerName: "Jan Novák", deviceLabel: "Apple iPhone 15 Pro", serialOrImei: "SN-OLD",
+    warrantyUntil: "2027-04-20", branchId: "b2", performedRepairs: [{ id: "r1", name: "Výměna displeje", price: 3000 }],
+  };
+
+  it("pozná čerstvý příjem od původní opravy", () => {
+    expect(jePrijataZakazka(prijata, isFinal)).toBe(true);
+    expect(jePrijataZakazka(puvodni, isFinal)).toBe(false);
+    expect(jePrijataZakazka({ ...prijata, status: "issued" }, isFinal)).toBe(false);
+  });
+
+  it("převezme všechno z příjmu a zapamatuje si přijatou zakázku", () => {
+    const k = konceptZPrijateZakazky(vychoziKoncept("Osobně"), prijata);
+    expect(k.zdroj).toBeNull();
+    expect(k.serialOrImei).toBe("SN123");
+    expect(k.deviceCondition).toBe("zelený displej");
+    expect(k.deviceAccessories).toBe("bez krabice");
+    expect(k.handoffMethod).toBe("Poštou");
+    expect(k.popisZavady).toBe("Po výměně displeje svítí zeleně");
+    expect(k.prijata).toEqual({ ticketId: "t-new", kod: "Z2", fotky: ["https://x/a.jpg"], smazat: true });
+  });
+
+  it("výběr původní zakázky: zdroj a opravy z ní, údaje z příjmu zůstanou", () => {
+    const k = predvyplnZachovatPrijem(konceptZPrijateZakazky(vychoziKoncept("Osobně"), prijata), puvodni);
+    expect(k.zdroj?.ticketId).toBe("t-old");
+    expect(k.reklamovaneOpravy).toEqual(["r1"]);
+    expect(k.serialOrImei).toBe("SN123");
+    expect(k.customerName).toBe("Jan");
+    expect(k.handoffMethod).toBe("Poštou");
+    expect(k.deviceCondition).toBe("zelený displej");
+    expect(k.branchId).toBe("b1");
+    expect(k.prijata?.ticketId).toBe("t-new");
+    expect(konceptNaReklamaci(k).source_ticket_id).toBe("t-old");
+  });
+
+  it("přijatá zakázka přežije uložení konceptu", () => {
+    const k = konceptZPrijateZakazky(vychoziKoncept("Osobně"), prijata);
+    expect(nactiKoncept(JSON.parse(JSON.stringify(k)))?.prijata?.ticketId).toBe("t-new");
+    expect(jeKonceptRozepsany({ ...vychoziKoncept(), prijata: k.prijata })).toBe(true);
   });
 });
