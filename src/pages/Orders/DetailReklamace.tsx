@@ -31,6 +31,8 @@ import type { DeviceRepair } from "../../lib/catalogStorage";
 import { META_PREVEDENO, STAV_PREVEDENO, fotkyReklamace, reklamovaneOpravyReklamace } from "../../lib/reklamacePrijem";
 import { card, fieldLabel, baseFieldInput, baseFieldTextArea } from "./styly";
 import { ZObjednavky } from "./PrichoziObjednavky";
+import { najdiStejneZarizeni } from "../../lib/zarizeniHistorie";
+import { useDotazeniZakazek } from "./hooks/useDotazeniZakazek";
 
 type Props = {
   detailedClaim: WarrantyClaimRow;
@@ -70,6 +72,8 @@ type Props = {
   commentAuthorProfiles: Record<string, { nickname: string | null; avatarUrl: string | null }>;
   /** Otevře zakázku (proklik „Převedeno na zakázku …“). */
   otevritZakazku: (ticketId: string) => void;
+  /** Serverové stránkování: dotáhne zakázky se stejným SN (jinak by v seznamu chyběly). */
+  dotahniZakazky?: (hledani: string) => Promise<void>;
 };
 
 export function DetailReklamace({
@@ -106,8 +110,24 @@ export function DetailReklamace({
   currentUserId,
   commentAuthorProfiles,
   otevritZakazku,
+  dotahniZakazky,
 }: Props) {
   const c = { ...detailedClaim, ...editedClaim };
+  useDotazeniZakazek(dotahniZakazky, [detailedClaim.device_serial ?? "", detailedClaim.device_imei ?? ""]);
+  /* Historie zařízení: všechny zakázky se stejným SN / IMEI (nejnovější
+     první) a k tomu zdrojová zakázka, i kdyby SN měla jiné nebo prázdné. */
+  const historie = (() => {
+    const podleSn = [
+      ...najdiStejneZarizeni(cloudTickets, detailedClaim.device_serial),
+      ...najdiStejneZarizeni(cloudTickets, detailedClaim.device_imei),
+    ];
+    const zdroj = detailedClaim.source_ticket_id ? cloudTickets.find((t) => t.id === detailedClaim.source_ticket_id) : undefined;
+    const vse = zdroj ? [zdroj, ...podleSn] : podleSn;
+    const videno = new Set<string>();
+    return vse
+      .filter((t) => (videno.has(t.id) ? false : (videno.add(t.id), true)))
+      .sort((a, b) => String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? "")));
+  })();
   /* Diagnostika napojené zakázky se odsud rovnou zapisuje, takže se
      ukáže až s celou zakázkou – z řádku seznamu by byla prázdná a
      první úhoz by tu původní přepsal. */
@@ -233,6 +253,37 @@ export function DetailReklamace({
         </div>
       )}
     </div>
+    {historie.length > 0 && (
+      <div style={{ ...card, gridColumn: "1 / -1" }} data-tour="reklamace-historie-zarizeni">
+        <div style={{ fontWeight: 950, fontSize: 14, color: "var(--text)", marginBottom: 10 }}><HashIcon size={14} /> Historie zařízení ({historie.length}×)</div>
+        <div style={{ display: "grid", gap: 6 }}>
+          {historie.map((t) => {
+            const stav = t.status ? getByKey(t.status) : undefined;
+            const opravy = (t.performedRepairs ?? []).map((o) => (o?.name ?? "").trim()).filter(Boolean);
+            const jeZdroj = t.id === detailedClaim.source_ticket_id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => otevritZakazku(t.id)}
+                title="Otevřít zakázku"
+                style={{ display: "grid", gap: 2, width: "100%", padding: "8px 12px", textAlign: "left", border: `1px solid ${jeZdroj ? "color-mix(in srgb, var(--accent) 45%, transparent)" : "var(--border)"}`, borderRadius: 10, background: "var(--panel-2)", color: "var(--text)", fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}
+              >
+                <span style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                  <strong>{t.code ?? "—"}</strong>
+                  <span style={{ color: "var(--muted)" }}>{t.createdAt ? formatCZ(t.createdAt) : ""}</span>
+                  {stav && <span style={{ fontSize: 11, fontWeight: 700, padding: "1px 8px", borderRadius: 999, background: stav.bg, color: stav.fg }}>{stav.label}</span>}
+                  {jeZdroj && <span style={{ fontSize: 11, fontWeight: 700, color: "var(--accent)" }}>reklamovaná zakázka</span>}
+                </span>
+                <span style={{ color: "var(--muted)", fontSize: 12 }}>
+                  {opravy.length > 0 ? opravy.join(", ") : (t.requestedRepair || t.issueShort || "—")}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    )}
     <div style={{ ...card, gridColumn: "1 / -1" }}>
       <div style={{ fontWeight: 950, fontSize: 14, color: "var(--text)", marginBottom: 12 }}><NoteIcon size={14} /> Popis reklamované závady</div>
       {!isEditingClaim ? (

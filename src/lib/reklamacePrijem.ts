@@ -90,7 +90,16 @@ export type KonceptReklamace = {
   fotky: string[];
   /** Objednávka z webu, ze které reklamace vzniká – po založení se převede. */
   objednavka: ObjednavkaReklamace | null;
+  /**
+   * Přijatá zakázka, která se ukázala jako reklamace (zařízení přijelo jako
+   * nová zakázka). Údaje z příjmu jdou do reklamace, zdrojem je původní
+   * oprava a přijatá zakázka se po založení přesune do smazaných.
+   */
+  prijata?: PrijataZakazka | null;
 };
+
+/** Přijatá zakázka, ze které reklamace vzniká (viz KonceptReklamace.prijata). */
+export type PrijataZakazka = { ticketId: string; kod: string | null; fotky: string[]; smazat: boolean };
 
 /** Odkaz na objednávku z webu (Zakázky → Příchozí objednávky → Reklamace). */
 export type ObjednavkaReklamace = { id: string; cislo: string; zdroj: string | null };
@@ -122,6 +131,7 @@ export function vychoziKoncept(handoffMethod = ""): KonceptReklamace {
     reklamovaneOpravy: [],
     fotky: [],
     objednavka: null,
+    prijata: null,
   };
 }
 
@@ -163,13 +173,21 @@ export function nactiKoncept(raw: unknown, handoffMethod = ""): KonceptReklamace
     objednavka: r.objednavka && typeof r.objednavka === "object" && typeof r.objednavka.id === "string" && typeof r.objednavka.cislo === "string"
       ? { id: r.objednavka.id, cislo: r.objednavka.cislo, zdroj: typeof r.objednavka.zdroj === "string" ? r.objednavka.zdroj : null }
       : null,
+    prijata: r.prijata && typeof r.prijata === "object" && typeof r.prijata.ticketId === "string"
+      ? {
+          ticketId: r.prijata.ticketId,
+          kod: typeof r.prijata.kod === "string" ? r.prijata.kod : null,
+          fotky: Array.isArray(r.prijata.fotky) ? r.prijata.fotky.filter((x): x is string => typeof x === "string") : [],
+          smazat: r.prijata.smazat !== false,
+        }
+      : null,
   };
 }
 
 /** Je v konceptu něco rozepsaného? (Výchozí způsob převzetí se nepočítá.) */
 export function jeKonceptRozepsany(k: KonceptReklamace): boolean {
   const v = vychoziKoncept(k.handoffMethod);
-  if (k.zdroj || k.bezZakazky || k.customerId || k.objednavka || k.fotky.length > 0 || k.terminVyrizeni || k.reklamovaneOpravy.length > 0) return true;
+  if (k.zdroj || k.bezZakazky || k.customerId || k.objednavka || k.prijata || k.fotky.length > 0 || k.terminVyrizeni || k.reklamovaneOpravy.length > 0) return true;
   const pole: (keyof KonceptReklamace)[] = [
     "customerName", "customerPhone", "customerEmail", "addressStreet", "addressCity", "addressZip", "company", "ico", "customerInfo",
     "deviceLabel", "serialOrImei", "devicePasscode", "deviceCondition", "deviceAccessories", "popisZavady", "poznamkaTechnik",
@@ -201,6 +219,14 @@ export type ZakazkaProReklamaci = {
   deviceModel?: string | null;
   deviceImei?: string | null;
   customerAddressCountry?: string | null;
+  status?: string | null;
+  deviceCondition?: string | null;
+  deviceAccessories?: string | null;
+  handoffMethod?: string | null;
+  requestedRepair?: string | null;
+  deviceNote?: string | null;
+  firmaId?: string | null;
+  diagnosticPhotosBefore?: ReadonlyArray<string> | null;
 };
 
 /** Provedené opravy zakázky jako nabídka k reklamaci (bez prázdných názvů). */
@@ -256,6 +282,75 @@ export function predvyplnZeZakazky(k: KonceptReklamace, t: ZakazkaProReklamaci):
     devicePasscode: s(t.devicePasscode),
     reklamovaneOpravy: opravy.length === 1 ? [opravy[0].id] : [],
   };
+}
+
+/**
+ * Je zakázka čerstvě přijatá (zařízení teprve přijelo), nebo jde o původní
+ * opravu? Přijatá = neuzavřená a bez provedených oprav. Z takové zakázky
+ * reklamace nevzniká „k ní“ – zákazník reklamuje dřívější opravu a tahle
+ * zakázka je jen omylem založený příjem.
+ */
+export function jePrijataZakazka(t: ZakazkaProReklamaci, isFinal: (key: string) => boolean): boolean {
+  if (t.status && isFinal(t.status)) return false;
+  return opravyZakazky(t).length === 0;
+}
+
+/**
+ * Koncept z přijaté zakázky: všechno z příjmu (zákazník, zařízení, SN,
+ * heslo, stav, příslušenství, způsob převzetí, pobočka, fotky, závada).
+ * Zdrojovou (původní) zakázku vybere uživatel, nebo se vybere sama.
+ */
+export function konceptZPrijateZakazky(k: KonceptReklamace, t: ZakazkaProReklamaci): KonceptReklamace {
+  const s = (v: string | null | undefined) => (v ?? "").trim();
+  return {
+    ...k,
+    zdroj: null,
+    bezZakazky: false,
+    objednavka: null,
+    branchId: t.branchId ?? k.branchId,
+    firmaId: t.firmaId ?? k.firmaId ?? null,
+    customerId: t.customerId ?? null,
+    customerName: s(t.customerName),
+    customerPhone: s(t.customerPhone),
+    customerEmail: s(t.customerEmail),
+    addressStreet: s(t.customerAddressStreet),
+    addressCity: s(t.customerAddressCity),
+    addressZip: s(t.customerAddressZip).replace(/\D/g, ""),
+    company: s(t.customerCompany),
+    ico: s(t.customerIco).replace(/\D/g, ""),
+    customerInfo: s(t.customerInfo),
+    deviceLabel: s(t.deviceLabel),
+    serialOrImei: s(t.serialOrImei) || s(t.deviceImei),
+    devicePasscode: s(t.devicePasscode),
+    deviceCondition: s(t.deviceCondition),
+    deviceAccessories: s(t.deviceAccessories),
+    handoffMethod: s(t.handoffMethod) || k.handoffMethod,
+    popisZavady: s(t.requestedRepair) || k.popisZavady,
+    poznamkaTechnik: s(t.deviceNote) || k.poznamkaTechnik,
+    reklamovaneOpravy: [],
+    prijata: {
+      ticketId: t.id,
+      kod: t.code ?? null,
+      fotky: (t.diagnosticPhotosBefore ?? []).filter((u) => typeof u === "string" && u.trim()),
+      smazat: true,
+    },
+  };
+}
+
+/**
+ * Výběr původní zakázky ke konceptu z přijaté zakázky: zdroj, záruka
+ * a opravy z původní, ale co je vyplněné z příjmu (dnešní stav zařízení,
+ * převzetí, kontakt, SN…), zůstává – to platí teď, ne při původní opravě.
+ */
+export function predvyplnZachovatPrijem(k: KonceptReklamace, t: ZakazkaProReklamaci): KonceptReklamace {
+  const z = predvyplnZeZakazky(k, t);
+  const pole = [
+    "customerName", "customerPhone", "customerEmail", "addressStreet", "addressCity", "addressZip",
+    "company", "ico", "customerInfo", "deviceLabel", "serialOrImei", "devicePasscode",
+  ] as const;
+  const out: KonceptReklamace = { ...z, branchId: k.branchId ?? z.branchId, customerId: k.customerId ?? z.customerId };
+  for (const p of pole) if (k[p].trim()) out[p] = k[p];
+  return out;
 }
 
 /** Odpojí zdrojovou zakázku; vyplněné údaje zůstanou k ruční úpravě. */

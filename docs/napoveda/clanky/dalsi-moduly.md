@@ -11,6 +11,10 @@ overeno: 2026-12-11
 
 **Reklamace** se zakládají tlačítkem **Nová reklamace** na stránce Zakázky a mají vlastní filtr v seznamu. Najdete je i v oprávněních týmu; člen s vybranými pobočkami vidí jen reklamace těchto poboček.
 
+Když zařízení přijmete jako novou zakázku a teprve pak zjistíte, že zákazník reklamuje dřívější opravu, otevřete v detailu té zakázky nabídku **…** → **Založit reklamaci z této zakázky**. Údaje z příjmu (SN, stav zařízení, příslušenství, způsob převzetí, fotky) se převezmou. Jobi podle SN a telefonu navrhne **původní zakázku**, ke které reklamace patří. Přijatá zakázka se po založení reklamace přesune do smazaných, aby zařízení nebylo v systému dvakrát. Když to nechcete, zrušte zaškrtnutí v okně reklamace.
+
+V detailu reklamace je karta **Historie zařízení**. Ukazuje všechny zakázky se stejným SN nebo IMEI a zakázku, ke které reklamace patří. Klepnutím zakázku otevřete.
+
 
 **Pokladna** je samostatná stránka v levém menu. Eviduje pohyby hotovosti včetně záloh a doplatků k zakázkám, odvodů a storen (storno vrací pohyb zpět tlačítkem u řádku) a nabízí denní uzávěrku. Můžete mít více pokladen a mezi nimi přepínat.
 
