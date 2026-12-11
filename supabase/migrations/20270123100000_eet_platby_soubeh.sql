@@ -5,8 +5,8 @@
 --    zakázku (a fakturu) a platbu odmítne, když se součet mezitím změnil.
 --    Starý klient bez parametru projde jako dřív, jen zámek seřadí zápisy.
 -- 2) Fakturu nejde označit „zaplaceno hotově / kartou“ mimo Pokladnu, dokud
---    platby v Pokladně (zakázka, záloha, faktura, mínus storna a vratky)
---    nepokryjí celou částku faktury (tolerance pod 1 Kč). Dřív stačila
+--    platby v Pokladně (zakázka, záloha, faktura, mínus storna; počítá se
+--    stejně jako automatická faktura) nepokryjí celou částku faktury (tolerance pod 1 Kč). Dřív stačila
 --    jakákoli dřívější platba a zbytek se do EET nedostal.
 -- 3) Skutečný čas platby: když obsluha zapisuje platbu později (výpadek
 --    internetu), zadá, kdy zákazník platil. Nejvýš 48 h zpátky, ne do
@@ -63,7 +63,9 @@ revoke all on function public.pokladna_zaplaceno_zakazky(uuid) from public, anon
 grant execute on function public.pokladna_zaplaceno_zakazky(uuid) to authenticated;
 
 -- Kolik je na faktuře zaplaceno ve všech pokladnách servisu (pro hlídač):
--- platby s fakturou a platby jejích zakázek.
+-- platby s fakturou a platby jejích zakázek. Storno odečítá, vratka ne –
+-- stejně jako automatická faktura (faktura_auto_propoj_platby, 20270122100000),
+-- aby hlídač nezastavil fakturu, kterou ona podle plateb označí za uhrazenou.
 create or replace function public.pokladna_zaplaceno_faktury(p_invoice_id uuid, p_ticket_id uuid)
 returns numeric
 language sql
@@ -74,7 +76,7 @@ set row_security = off
 as $$
   select coalesce(round(sum((case when h.smer = 'prijem' then 1 else -1 end) * (h.castka - coalesce(h.zaokrouhleni, 0))), 2), 0)
     from public.pokladna_pohyby h
-   where (case when h.druh in ('storno', 'vratka') then h.puvodni_druh else h.druh end) in ('zakazka', 'zaloha', 'faktura')
+   where coalesce(case when h.druh = 'storno' then h.puvodni_druh end, h.druh) in ('zakazka', 'zaloha', 'faktura')
      and (h.invoice_id = p_invoice_id
           or h.ticket_id = p_ticket_id
           or h.ticket_id in (select it.ticket_id from public.invoice_tickets it where it.invoice_id = p_invoice_id));

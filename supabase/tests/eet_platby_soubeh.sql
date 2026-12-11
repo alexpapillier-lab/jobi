@@ -68,12 +68,14 @@ insert into public.tickets (id, service_id, code) values
   ('ef100000-0000-4000-8000-0000000000d2', 'ef100000-0000-4000-8000-00000000000a', 'P-T2'),
   ('ef100000-0000-4000-8000-0000000000d3', 'ef100000-0000-4000-8000-00000000000a', 'P-T3'),
   ('ef100000-0000-4000-8000-0000000000d4', 'ef100000-0000-4000-8000-00000000000a', 'P-T4'),
-  ('ef100000-0000-4000-8000-0000000000d5', 'ef100000-0000-4000-8000-00000000000a', 'P-T5');
+  ('ef100000-0000-4000-8000-0000000000d5', 'ef100000-0000-4000-8000-00000000000a', 'P-T5'),
+  ('ef100000-0000-4000-8000-0000000000d6', 'ef100000-0000-4000-8000-00000000000a', 'P-T6');
 insert into public.invoices (id, service_id, number, status, ticket_id, total) values
   ('ef100000-0000-4000-8000-0000000000e2', 'ef100000-0000-4000-8000-00000000000a', 'FV-P-2', 'issued', 'ef100000-0000-4000-8000-0000000000d2', 1000),
   ('ef100000-0000-4000-8000-0000000000e3', 'ef100000-0000-4000-8000-00000000000a', 'FV-P-3', 'issued', 'ef100000-0000-4000-8000-0000000000d3', 500),
   ('ef100000-0000-4000-8000-0000000000e4', 'ef100000-0000-4000-8000-00000000000a', 'FV-P-4', 'issued', 'ef100000-0000-4000-8000-0000000000d4', 100),
-  ('ef100000-0000-4000-8000-0000000000e5', 'ef100000-0000-4000-8000-00000000000a', 'FV-P-5', 'issued', 'ef100000-0000-4000-8000-0000000000d5', 200);
+  ('ef100000-0000-4000-8000-0000000000e5', 'ef100000-0000-4000-8000-00000000000a', 'FV-P-5', 'issued', 'ef100000-0000-4000-8000-0000000000d5', 200),
+  ('ef100000-0000-4000-8000-0000000000e6', 'ef100000-0000-4000-8000-00000000000a', 'FV-P-6', 'issued', 'ef100000-0000-4000-8000-0000000000d6', 300);
 set local session_replication_role = origin;
 
 set local role authenticated;
@@ -141,6 +143,14 @@ select testy.rovno((select status from public.invoices where id = 'ef100000-0000
 -- Výjimka platí jen pro tu fakturu: jiná v téže transakci hlídač dál drží.
 select testy.rovno(testy.chyba($$update public.invoices set status = 'paid', paid_at = now(), payment_method = 'card' where id = 'ef100000-0000-4000-8000-0000000000e5'$$) is not null, true,
   'P2 výjimka z Pokladny se nepřenese na jinou fakturu');
+
+-- Vratka části platby fakturu „neodplatí“ – počítá se stejně jako automatická
+-- faktura (jinak by hlídač zastavil její označení za uhrazenou).
+select public.pokladna_zaplatit('ef100000-0000-4000-8000-0000000000c1', 'zakazka', 300, 'cash', 'ef100000-0000-4000-8000-0000000000d6', null, 0, null,
+  'ef100000-0000-4000-8000-000000000205');
+select public.pokladna_vratit((select id from public.pokladna_pohyby where klic = 'ef100000-0000-4000-8000-000000000205'), 100, 'sleva');
+select testy.rovno(testy.chyba($$update public.invoices set status = 'paid', paid_at = now(), payment_method = 'cash' where id = 'ef100000-0000-4000-8000-0000000000e6'$$), null::text,
+  'P2 vratka po plné platbě označení faktury nebrání (shodně s automatickou fakturou)');
 
 -- ── P3) Skutečný čas platby ──────────────────────────────────────────────
 select testy.rovno(testy.chyba($$select public.pokladna_zaplatit('ef100000-0000-4000-8000-0000000000c1', 'zakazka', 10, 'cash', 'ef100000-0000-4000-8000-0000000000d4', null, 0, null,

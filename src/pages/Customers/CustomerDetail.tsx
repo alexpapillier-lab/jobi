@@ -11,6 +11,7 @@ import { supabase } from "../../lib/supabaseClient";
 import { zkopirovat } from "../../lib/schranka";
 import { SmsSouhlasy } from "../../components/SmsSouhlasy";
 import { NeposilatRecenze } from "./NeposilatRecenze";
+import { SouhrnnaFakturaMesicne } from "./SouhrnnaFakturaMesicne";
 import { ZakaznikB2b } from "./ZakaznikB2b";
 import { useFirmy } from "../../lib/firmy";
 import { StitkyZakaznika } from "./StitkyZakaznika";
@@ -409,6 +410,17 @@ export function CustomerDetail({
           <div className="zk-sekce">
             <div className="zk-sekce__nadpis">Přiřazení firmy</div>
             <ZakaznikB2b
+              customer={customer}
+              activeServiceId={activeServiceId}
+              onVersion={(version) => onSave({ ...customer, version }, customer.id)}
+            />
+          </div>
+        )}
+
+        {has("invoices") && (
+          <div className="zk-sekce">
+            <div className="zk-sekce__nadpis">Fakturace</div>
+            <SouhrnnaFakturaMesicne
               customer={customer}
               activeServiceId={activeServiceId}
               onVersion={(version) => onSave({ ...customer, version }, customer.id)}

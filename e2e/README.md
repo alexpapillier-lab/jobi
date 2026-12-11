@@ -21,6 +21,7 @@ takový test neuspokojí.
 | `objednavky-dilu.spec.ts` | objednávka u dodavatele od návrhu po naskladnění |
 | `faktura-a-nabidka.spec.ts` | nabídka, faktura, uzávěrka, rozepsaný doklad |
 | `pokladna-eet.spec.ts` | okno platby se zapnutou EET (Playground): platbu, kterou mezitím předběhlo jiné zařízení, nezapíše; skutečný čas platby po výpadku jde do pohybu i tržby EET |
+| `automaticka-faktura.spec.ts` | automatická faktura: zapnutí v Nastavení, koncept po vydání zakázky, druhé vydání druhou fakturu nevytvoří; po sobě vypne |
 | `portal.spec.ts` | zákazník schválí nabídku přes odkaz appjobi.com/z (stránka z `web/z/`, viz `portalZRepozitare`) |
 | `sms-souhlasy-prijem.spec.ts` | souhlasy se SMS při příjmu: předem jen servisní (nastavení), odškrtnutý se neuloží, „Zákazník souhlasí se vším“ |
 | `statistiky.spec.ts` | čísla odpovídají tomu, co se stalo |
