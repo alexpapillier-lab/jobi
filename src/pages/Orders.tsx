@@ -21,7 +21,7 @@ import { useStatusActionsMap, runStatusChangeAutomations, runTicketCreatedAutoma
 import { type WarrantyClaimRow, useWarrantyClaims } from "./Orders/hooks/useWarrantyClaims";
 import { NovaReklamacePanel } from "./Orders/NovaReklamacePanel";
 import { useNovaReklamaceKoncept } from "./Orders/hooks/useNovaReklamaceKoncept";
-import { META_PREVEDENO, STAV_PREVEDENO, lzePrevestNaZakazku, reklamaceNaZakazku } from "../lib/reklamacePrijem";
+import { META_PREVEDENO, STAV_PREVEDENO, jePrijataZakazka, lzePrevestNaZakazku, reklamaceNaZakazku } from "../lib/reklamacePrijem";
 import { getHandoffOptions } from "../lib/handoffOptions";
 import { useAuth } from "../auth/AuthProvider";
 import { useUserProfile } from "../hooks/useUserProfile";
@@ -1060,6 +1060,10 @@ export default function Orders({
     statusKey: statusKeysSet.has("received") ? "received" : statuses[0]?.key ?? "received",
     existingClaimCodes: cloudClaims,
     nactiPlnouZakazku: zajistiPlnouZakazku,
+    onPrijataSmazana: (ticketId) => {
+      setCloudTickets((prev) => prev.filter((t) => t.id !== ticketId));
+      void releaseReservations(ticketId);
+    },
     onCreated: async (claim) => {
       // Po založení rovnou detail reklamace – jako detail zakázky po příjmu.
       setCloudClaims((p) => [claim, ...p.filter((c) => c.id !== claim.id)]);
@@ -2548,7 +2552,20 @@ export default function Orders({
             onAutoFakturuZnovu={autoFaktura.zkusitZnovu}
             dph={dph}
             setTicketHistoryModalOpen={setTicketHistoryModalOpen}
-            onNovaReklamaceZeZakazky={(t) => novaReklamace.otevri(t)}
+            onNovaReklamaceZeZakazky={(t) => {
+              // Čerstvě přijatá zakázka (bez oprav, neuzavřená) = zařízení přijelo
+              // jako zakázka, ale reklamuje se dřívější oprava → hledá se původní.
+              if (!jePrijataZakazka(t, (key) => !!getByKey(key)?.isFinal)) {
+                novaReklamace.otevri(t);
+                return;
+              }
+              void (async () => {
+                const sn = (t.serialOrImei ?? "").trim();
+                if (serverSeznamRef.current) await Promise.all([dotahniZakazky(sn), dotahniZakazky(t.customerPhone ?? "")]);
+                const ostatni = cloudTicketsRef.current.filter((x) => x.id !== t.id);
+                await novaReklamace.otevriZPrijate(t, navrhPuvodniZakazky({ sn_imei: sn, zakaznik_telefon: t.customerPhone ?? null }, ostatni));
+              })();
+            }}
             onPrevestNaZakazku={detailedClaim && muzePrevestReklamaci ? () => setPrevodReklamace(detailedClaim) : undefined}
             chatZapnuty={chatZapnuty}
             setDeleteTicketId={setDeleteTicketId}
@@ -2558,6 +2575,7 @@ export default function Orders({
         }
         reklamace={detailedClaim && (
           <DetailReklamace
+            dotahniZakazky={dotahniZakazky}
             detailedClaim={detailedClaim}
             editedClaim={editedClaim}
             setEditedClaim={setEditedClaim}
