@@ -1,6 +1,7 @@
 import { useMemo, useState, useEffect, useRef, useCallback, type ChangeEvent, type ReactNode } from "react";
 import { prijmiPozvanku } from "../lib/pozvanky";
 import { SouhlasyPriPrijmuSection } from "./Settings/SouhlasyPriPrijmuSection";
+import { SmsDoplnkySection } from "./Settings/SmsDoplnkySection";
 import { Field, Advanced, InputWithUnit, Button, Segmented, Input, SettingRow, SettingRows, UnsavedBar, useSavedHint } from "../components/ui";
 import { CheckIcon, ChevronDownIcon } from "../components/icons";
 import { UnsavedGuardProvider, type UnsavedHandle } from "./Settings/hooks/useUnsavedGuard";
@@ -1404,6 +1405,10 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
               </>
             )}
           </Card>
+
+          <div style={{ marginTop: 24 }}>
+            <SmsDoplnkySection serviceId={activeServiceId} />
+          </div>
 
           <div style={{ marginTop: 24 }}>
             <Card>

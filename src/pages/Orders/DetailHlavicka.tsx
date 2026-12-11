@@ -185,7 +185,9 @@ export function DetailHlavicka({
   return (
     <div style={{ flex: "0 0 auto", display: "flex", flexDirection: isNarrow ? "column" : "row", justifyContent: "space-between", gap: isNarrow ? 10 : 12, alignItems: isNarrow ? "stretch" : "flex-start", zIndex: 5, background: "var(--panel)", padding: 18, paddingBottom: 12, borderBottom: "1px solid var(--border)" }}>
       <div style={{ minWidth: 0, paddingRight: 44 }}>
-        <div style={{ fontWeight: 950, fontSize: 18, color: "var(--text)", display: "flex", alignItems: "center", gap: 8 }}>
+        {/* Zalamovat: stav, firma, pobočka a kolegové se jinak v úzkém detailu
+            vysunou přes tlačítka vpravo (štítek firmy překrýval „Upravit“). */}
+        <div style={{ fontWeight: 950, fontSize: 18, color: "var(--text)", display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           {/* Číslo zakázky umí i řádek seznamu, takže v hlavičce nebliká pomlčka,
               než se dotáhne zbytek sloupců. */}
           {detailedClaim ? detailedClaim.code : (otevrenaZeSeznamu?.code ?? "—")}

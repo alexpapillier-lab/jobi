@@ -147,43 +147,178 @@ export type RozborSms = {
   znaku: number;
   segmentu: number;
   gsm7: boolean;
-  /** Na konec textu se doplnil podpis „- Název servisu“. */
+  /** Na konec textu se doplnil podpis servisu. */
   doplnenaIdentifikace: boolean;
-  /** Doplněný podpis přesně tak, jak odejde (bez oddělovače), jinak null. */
+  /** Doplněný podpis bez oddělovače (název servisu, nebo vlastní text), jinak null. */
   podpis: string | null;
+  /** Doplněný řádek podpisu přesně tak, jak odejde („- Servis Novak“ nebo vlastní text), jinak null. */
+  radekPodpisu: string | null;
   doplnenoOdhlaseni: boolean;
+  /** Doplněný dovětek o odhlášení přesně tak, jak odejde, jinak null. */
+  dovetek: string | null;
   /** Nad stropem Twilia – neodesílat, uživatel musí text zkrátit. */
   prilisDlouha: boolean;
 };
+
+// ---------------------------------------------------------------------------
+// Doplňky SMS: podpis servisu a dovětek o odhlášení (Nastavení → SMS)
+// ---------------------------------------------------------------------------
+
+/** Klíč v `service_settings.config`. Chybí-li, platí výchozí (dnešní) chování. */
+export const KLIC_DOPLNKU_SMS = "smsDoplnky";
+
+/** Druh zprávy podle souhlasu, který potřebuje (stejné hodnoty jako `sms_smi_poslat`). */
+export type UcelSms = "servisni" | "recenze" | "marketing";
+
+export type DoplnkySms = {
+  /** Připojit podpis servisu, když ho text sám nemá. */
+  podpis: boolean;
+  /** Vlastní řádek podpisu; prázdný = „- Název servisu“. */
+  podpisText: string;
+  /** Připojit k první zprávě zákazníkovi dovětek o odhlášení (STOP). */
+  stop: boolean;
+  /** Vlastní dovětek; prázdný = `DOVETEK_STOP`. Musí obsahovat STOP a pokyn k odhlášení. */
+  stopText: string;
+};
+
+export const VYCHOZI_DOPLNKY_SMS: DoplnkySms = { podpis: true, podpisText: "", stop: true, stopText: "" };
+
+export const MAX_DELKA_PODPISU = 80;
+export const MAX_DELKA_DOVETKU = 120;
+
+/**
+ * Obchodní sdělení (marketing) a žádost o recenzi musí podle § 7 zákona
+ * č. 480/2004 Sb. nezastírat odesílatele a nabízet odhlášení. U nich se
+ * podpis i dovětek připojí vždy, bez ohledu na nastavení servisu (vlastní
+ * text se použije). Vypnout je jde jen u servisních zpráv o zakázce.
+ */
+export function doplnkyPovinne(ucel: UcelSms | undefined): boolean {
+  return ucel === "marketing" || ucel === "recenze";
+}
+
+/** Text doplňku tak, jak odejde: GSM-7, jeden řádek, bez okrajových mezer. */
+export function normalizujDoplnek(text: string | null | undefined): string {
+  return textProSms(text ?? "").replace(/\s+/g, " ").trim();
+}
+
+/** Nastavení doplňků z configu servisu; cokoli neplatného = výchozí hodnota. */
+export function doplnkySmsZConfigu(config: Record<string, unknown> | null | undefined): DoplnkySms {
+  const r = config?.[KLIC_DOPLNKU_SMS];
+  const o = (r && typeof r === "object" && !Array.isArray(r) ? r : {}) as Record<string, unknown>;
+  const text = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
+  return {
+    podpis: o.podpis !== false,
+    podpisText: text(o.podpisText, MAX_DELKA_PODPISU),
+    stop: o.stop !== false,
+    stopText: text(o.stopText, MAX_DELKA_DOVETKU),
+  };
+}
+
+/** Proč vlastní podpis nejde uložit (null = v pořádku, prázdný je v pořádku). */
+export function chybaVlastnihoPodpisu(text: string): string | null {
+  const t = normalizujDoplnek(text);
+  if (t.length > MAX_DELKA_PODPISU) return `Podpis může mít nejvýš ${MAX_DELKA_PODPISU} znaků.`;
+  return null;
+}
+
+/**
+ * Proč vlastní dovětek nejde uložit. Odhlášení technicky dělá jen slovo STOP
+ * (Twilio ho zpracuje sám a zablokuje další zprávy z čísla), takže dovětek
+ * musí STOP uvést i s pokynem – jinak by zákazníkovi radil něco, co nefunguje.
+ */
+export function chybaVlastnihoDovetku(text: string): string | null {
+  const t = normalizujDoplnek(text);
+  if (!t) return null;
+  if (t.length > MAX_DELKA_DOVETKU) return `Dovětek může mít nejvýš ${MAX_DELKA_DOVETKU} znaků.`;
+  if (!jeVetaOdhlaseni(t.replace(/[.!?]\s+/g, " "))) return "Dovětek musí obsahovat slovo STOP a pokyn k odhlášení, např. „Pro odhlášení odpovězte STOP.“";
+  return null;
+}
+
+/** Řádek podpisu, který se doplní (bez oddělovače před ním), nebo null, když není co doplnit. */
+function radekPodpisu(nazev: string, d: DoplnkySms): string | null {
+  const vlastni = normalizujDoplnek(d.podpisText).slice(0, MAX_DELKA_PODPISU);
+  if (vlastni) return vlastni;
+  return nazev ? `- ${nazev}` : null;
+}
+
+/** Dovětek, který se doplní. Neplatný vlastní text → výchozí `DOVETEK_STOP`. */
+function textDovetku(d: DoplnkySms): string {
+  const vlastni = normalizujDoplnek(d.stopText);
+  return vlastni && chybaVlastnihoDovetku(vlastni) === null ? vlastni : DOVETEK_STOP;
+}
+
+/** Končí text (bez koncového dovětku o odhlášení) tímto řádkem? */
+function konciRadkem(text: string, radek: string, dovetek: string): boolean {
+  let t = proPorovnani(text);
+  const d = proPorovnani(dovetek);
+  if (d && t.endsWith(d)) t = t.slice(0, -d.length).trim();
+  const casti = vety(t);
+  while (casti.length > 1 && jeVetaOdhlaseni(casti[casti.length - 1])) casti.pop();
+  t = casti.join(" ");
+  const r = proPorovnani(radek);
+  return !!r && t.endsWith(r);
+}
 
 /** Název servisu tak, jak půjde do podpisu (bez diakritiky, max. 60 znaků). */
 export function nazevDoPodpisu(nazevServisu: string): string {
   return textProSms(nazevServisu ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
 }
 
-export function rozborSms(text: string, nazevServisu: string, prvniZprava: boolean): RozborSms {
+export type VolbyRozboru = {
+  /** Nastavení servisu (Nastavení → SMS). Chybí-li, platí výchozí chování. */
+  doplnky?: Partial<DoplnkySms> | null;
+  /** Druh zprávy; u marketingu a recenze se doplňky vypnout nedají. Výchozí servisní. */
+  ucel?: UcelSms;
+};
+
+/**
+ * Jediné místo, kde se skládá text SMS zákazníkovi – volá ho server
+ * (sms-send, automations-run, rezervace-pripominka) i náhled v aplikaci.
+ */
+export function rozborSms(text: string, nazevServisu: string, prvniZprava: boolean, volby: VolbyRozboru = {}): RozborSms {
+  const d: DoplnkySms = { ...VYCHOZI_DOPLNKY_SMS, ...(volby.doplnky ?? {}) };
+  const povinne = doplnkyPovinne(volby.ucel);
   const nazev = nazevDoPodpisu(nazevServisu);
   const t = textProSms(text).trim();
-  const doplnitNazev = !!nazev && !maIdentifikaci(t, nazev);
-  const doplnitStop = prvniZprava && !maOdhlaseni(t);
-  let vysledek = t;
-  if (doplnitNazev) vysledek = vysledek ? `${vysledek}${PODPIS_ODDELOVAC}${nazev}` : nazev;
-  if (doplnitStop) vysledek = vysledek ? `${vysledek}${ODDELOVAC_DOVETKU}${DOVETEK_STOP}` : DOVETEK_STOP;
+  const dovetek = textDovetku(d);
+
+  // Text, který už dovětek má (i vlastní o víc větách), se posuzuje bez něj.
+  const maDovetek = t.endsWith(dovetek);
+  const bezDovetku = maDovetek ? t.slice(0, -dovetek.length).trim() : t;
+
+  const radek = (d.podpis || povinne) ? radekPodpisu(nazev, d) : null;
+  const vlastniPodpis = !!normalizujDoplnek(d.podpisText);
+  const doplnitPodpis = !!radek && (vlastniPodpis
+    // Vlastní podpis: nedoplňuje se, když text už končí jím nebo je podepsaný názvem.
+    ? !konciRadkem(bezDovetku, radek, dovetek) && !(nazev && maIdentifikaci(bezDovetku, nazev))
+    : !maIdentifikaci(bezDovetku, nazev));
+  const doplnitStop = (d.stop || povinne) && prvniZprava && !maDovetek && !maOdhlaseni(t);
+
+  let vysledek = doplnitPodpis ? bezDovetku : t;
+  if (doplnitPodpis && radek) {
+    if (!vysledek) vysledek = vlastniPodpis ? radek : nazev;
+    else vysledek = vlastniPodpis ? `${vysledek}\n${radek}` : `${vysledek}${PODPIS_ODDELOVAC}${nazev}`;
+    // Podpis patří před dovětek, který text už měl.
+    if (maDovetek) vysledek = `${vysledek}${ODDELOVAC_DOVETKU}${dovetek}`;
+  }
+  if (doplnitStop) vysledek = vysledek ? `${vysledek}${ODDELOVAC_DOVETKU}${dovetek}` : dovetek;
   return {
     text: vysledek,
     znaku: vysledek.length,
     segmentu: segmentu(vysledek),
     gsm7: jeGsm7(vysledek),
-    doplnenaIdentifikace: doplnitNazev,
-    podpis: doplnitNazev ? nazev : null,
+    doplnenaIdentifikace: doplnitPodpis,
+    podpis: doplnitPodpis && radek ? (vlastniPodpis ? radek : nazev) : null,
+    radekPodpisu: doplnitPodpis && radek ? (vlastniPodpis ? radek : `- ${nazev}`) : null,
     doplnenoOdhlaseni: doplnitStop,
+    dovetek: doplnitStop ? dovetek : null,
     prilisDlouha: vysledek.length > SMS_MAX_BODY_LENGTH,
   };
 }
 
 /** Výsledný text (bez zkracování). Délku hlídá volající přes `rozborSms`. */
-export function identifikovanaSms(text: string, nazevServisu: string, prvniZprava: boolean): string {
-  return rozborSms(text, nazevServisu, prvniZprava).text;
+export function identifikovanaSms(text: string, nazevServisu: string, prvniZprava: boolean, volby: VolbyRozboru = {}): string {
+  return rozborSms(text, nazevServisu, prvniZprava, volby).text;
 }
 
 export function hlaskaPrilisDlouha(r: RozborSms): string {
@@ -193,14 +328,21 @@ export function hlaskaPrilisDlouha(r: RozborSms): string {
 /** Název servisu pro SMS: obchodní název z údajů firmy, jinak název servisu. */
 // deno-lint-ignore no-explicit-any
 export async function nazevServisuProSms(svc: { from: (t: string) => any }, serviceId: string): Promise<string> {
+  return (await smsNastaveniServisu(svc, serviceId)).nazev;
+}
+
+/** Název servisu do podpisu a nastavení doplňků (podpis, STOP) jedním čtením. */
+// deno-lint-ignore no-explicit-any
+export async function smsNastaveniServisu(svc: { from: (t: string) => any }, serviceId: string): Promise<{ nazev: string; doplnky: DoplnkySms }> {
   const [nastaveni, servis] = await Promise.all([
     svc.from("service_settings").select("config").eq("service_id", serviceId).maybeSingle(),
     svc.from("services").select("name").eq("id", serviceId).maybeSingle(),
   ]);
-  const cd = (nastaveni?.data?.config as { companyData?: { name?: unknown } } | null)?.companyData;
+  const config = (nastaveni?.data?.config ?? null) as Record<string, unknown> | null;
+  const cd = (config as { companyData?: { name?: unknown } } | null)?.companyData;
   const zFirmy = typeof cd?.name === "string" ? cd.name.trim() : "";
   const zeServisu = typeof servis?.data?.name === "string" ? servis.data.name.trim() : "";
-  return zFirmy || zeServisu;
+  return { nazev: zFirmy || zeServisu, doplnky: doplnkySmsZConfigu(config) };
 }
 
 /**
