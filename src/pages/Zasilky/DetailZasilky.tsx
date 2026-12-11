@@ -433,19 +433,6 @@ export function DetailZasilky({
         </div>
       )}
 
-      <details className="zs-historie" open={!koncept}>
-        <summary>Historie zásilky ({historie.length})</summary>
-        <ol>
-          {historie.map((u, i) => (
-            <li key={`${u.kdy}-${i}`}>
-              <span>{datumZasilky(u.kdy)}</span>
-              <span style={{ minWidth: 0 }}>{u.text}</span>
-              <span>{u.kdo ? jmeno(u.kdo) ?? "člen týmu" : ""}</span>
-            </li>
-          ))}
-        </ol>
-      </details>
-
       {koncept && (
         <div className="zs-pata">
           <span className="zs-pata__text">Po odeslání se zakázky označí „na cestě“ a pobočka {nazevPobocky(z.toBranchId)} uvidí zásilku u Zásilek v navigaci.</span>
@@ -472,6 +459,19 @@ export function DetailZasilky({
           <Button variant="primary" disabled={zaneprazdneno} onClick={() => void akce(() => prevezmiZasilku(z.id, []), "Zásilka převzata.")}>Potvrdit převzetí</Button>
         </div>
       )}
+
+      <details className="zs-historie" open={!koncept}>
+        <summary>Historie zásilky ({historie.length})</summary>
+        <ol>
+          {historie.map((u, i) => (
+            <li key={`${u.kdy}-${i}`}>
+              <span>{datumZasilky(u.kdy)}</span>
+              <span style={{ minWidth: 0 }}>{u.text}</span>
+              <span>{u.kdo ? jmeno(u.kdo) ?? "člen týmu" : ""}</span>
+            </li>
+          ))}
+        </ol>
+      </details>
     </div>
   );
 }

@@ -95,7 +95,7 @@
 .zs-navrh { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; border: 1px solid var(--success); background: var(--success-soft); color: var(--text); border-radius: 12px; padding: 10px 12px; font-size: 13px; }
 
 .zs-pata {
-  position: sticky; bottom: 0; z-index: 2; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap;
   padding: 12px 18px; border-top: 1px solid var(--border); background: var(--panel);
 }
 .zs-pata__text { font-size: 12px; color: var(--muted); flex: 1 1 220px; }
