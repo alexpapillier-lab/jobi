@@ -71,6 +71,8 @@ export type PohybPokladny = {
   uzaverkaId: string | null;
   createdAt: string;
   createdBy: string | null;
+  /** Skutečný čas platby zapsané později (výpadek internetu); null = v čase zápisu. */
+  casPlatby: string | null;
 };
 
 export type StavPokladny = { pokladnaId: string; stav: number; posledniUzaverkaAt: string | null; hotovostniOdUzaverky: number };
@@ -463,6 +465,7 @@ export function mapPohyb(r: Record<string, unknown>): PohybPokladny {
     uzaverkaId: strN(r.uzaverka_id),
     createdAt: str(r.created_at),
     createdBy: strN(r.created_by),
+    casPlatby: strN(r.cas_platby),
   };
 }
 
@@ -562,12 +565,48 @@ export async function zapisPohyb(v: { pokladnaId: string; druh: "prijem" | "vyde
   return mapPohyb(r);
 }
 
-export async function zaplatit(v: { pokladnaId: string; druh: "zakazka" | "zaloha" | "faktura"; castka: number; zpusob: ZpusobPlatby; ticketId?: string | null; invoiceId?: string | null; zaokrouhleni?: number; popis?: string | null; klic?: string | null; eetEvidovat?: boolean | null }): Promise<PohybPokladny> {
-  const r = await rpc<Record<string, unknown>>("pokladna_zaplatit", {
+/** Zakázku mezitím zaplatil někdo jiný (jiné zařízení) – okno platby je neaktuální. */
+export class PlatbaNeaktualni extends Error {}
+
+export async function zaplatit(v: { pokladnaId: string; druh: "zakazka" | "zaloha" | "faktura"; castka: number; zpusob: ZpusobPlatby; ticketId?: string | null; invoiceId?: string | null; zaokrouhleni?: number; popis?: string | null; klic?: string | null; eetEvidovat?: boolean | null;
+  /** Kolik bylo na zakázce zaplaceno, když se okno otevřelo; server platbu odmítne, když se to mezitím změnilo. */
+  zaplacenoDosud?: number | null;
+  /** Skutečný čas platby (ISO), když se zapisuje později; null = teď. */
+  casPlatby?: string | null }): Promise<PohybPokladny> {
+  if (!supabase) throw new Error("Není připojení k databázi.");
+  const { data, error } = await db().rpc("pokladna_zaplatit", {
     p_pokladna_id: v.pokladnaId, p_druh: v.druh, p_castka: v.castka, p_zpusob: v.zpusob, p_ticket_id: v.ticketId ?? null, p_invoice_id: v.invoiceId ?? null, p_zaokrouhleni: v.zaokrouhleni ?? 0, p_popis: v.popis ?? null,
-    p_klic: v.klic ?? null, p_eet_evidovat: v.eetEvidovat ?? null,
-  }, "Platbu se nepodařilo zapsat.");
-  return mapPohyb(r);
+    p_klic: v.klic ?? null, p_eet_evidovat: v.eetEvidovat ?? null, p_zaplaceno_dosud: v.zaplacenoDosud ?? null, p_cas_platby: v.casPlatby ?? null,
+  });
+  if (error) {
+    const e = chyba(error, "Platbu se nepodařilo zapsat.");
+    throw (error as { code?: string }).code === "40001" ? new PlatbaNeaktualni(e.message) : e;
+  }
+  return mapPohyb(data as Record<string, unknown>);
+}
+
+/** Jak daleko zpátky jde zadat skutečný čas platby (stejně jako server). */
+export const CAS_PLATBY_MAX_HODIN = 48;
+
+/**
+ * Pole „skutečný čas platby“ (datetime-local, místní čas). Prázdné = teď.
+ * Vrací ISO čas pro server, nebo chybu pro obsluhu.
+ */
+export function ctiCasPlatby(text: string, ted: Date = new Date()): { cas: string | null; chyba: string | null } {
+  const t = text.trim();
+  if (!t) return { cas: null, chyba: null };
+  const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})$/.exec(t);
+  const d = m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : null;
+  if (!d || Number.isNaN(d.getTime()) || d.getMonth() !== +m![2] - 1 || d.getDate() !== +m![3]) return { cas: null, chyba: "Čas platby není platný." };
+  if (d.getTime() > ted.getTime() + 60_000) return { cas: null, chyba: "Čas platby nemůže být v budoucnosti." };
+  if (d.getTime() < ted.getTime() - CAS_PLATBY_MAX_HODIN * 3_600_000) return { cas: null, chyba: `Čas platby může být nejvýš ${CAS_PLATBY_MAX_HODIN} hodin zpátky.` };
+  return { cas: d.toISOString(), chyba: null };
+}
+
+/** Hodnota pro datetime-local (místní čas, na minuty). */
+export function poleCasu(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
 /** Částečná (nebo celá) vratka platby stejným způsobem; v EET jako záporná tržba. */

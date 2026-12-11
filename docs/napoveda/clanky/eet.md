@@ -5,8 +5,8 @@ nazev: EET 2.0 v Jobi – co nastavit před spuštěním
 shrnuti: Evidence tržeb od roku 2027: co eviduje Jobi samo z Pokladny, co musí servis zařídit v DIS+ a jak poznat tržbu, která vyžaduje řešení.
 obrazovky: [pokladna, settings:service_eet]
 pruvodci: []
-klicova_slova: [eet, eet 2.0, evidence tržeb, tržba, pok, certifikát, eič, dič, evidenční jednotka, provozovna, dis+, finanční správa, playground, storno, vratka, dobírka, qr platba]
-overeno: 2026-12-10
+klicova_slova: [eet, eet 2.0, evidence tržeb, tržba, pok, certifikát, eič, dič, evidenční jednotka, provozovna, dis+, finanční správa, playground, storno, vratka, dobírka, qr platba, výpadek internetu, čas platby, dvě zařízení]
+overeno: 2026-12-11
 ---
 
 Od 1. 1. 2027 platí nová evidence tržeb (EET 2.0). Jobi umí tržby evidovat samo: když v **Pokladně** nebo tlačítkem **Zaplatit** u zakázky zapíšete platbu, tržba se hned odešle finanční správě. Obsluha nemusí nic dalšího dělat. Když spojení nevyjde, Jobi tržbu posílá znovu, dokud ji finanční správa nepřijme.
@@ -65,9 +65,25 @@ Když nějaká tržba vyžaduje řešení nebo čeká déle než hodinu, ukáže
 
 **Opakované kliknutí nevadí.** Když platbu potvrdíte dvakrát nebo vypadne spojení, Jobi zapíše platbu i tržbu jen jednou.
 
+**Dvě zařízení naráz.** Když zakázku mezitím zaplatil někdo jiný (třeba kolega na druhém počítači), Jobi vaši platbu nezapíše a ukáže, kolik už je zaplaceno. Okno se zavře. Zkontrolujte částku a případný doplatek zapište znovu.
+
+## Výpadek internetu
+
+Bez internetu Jobi platbu zapsat nemůže. Když vypadne:
+
+- Platbu od zákazníka normálně přijměte.
+- Na papír si zapište zakázku, částku, způsob platby (hotově, kartou) a **čas**, kdy zákazník platil.
+- Až internet naskočí, zapište platbu v Pokladně nebo tlačítkem **Zaplatit** u zakázky. V okně platby klepněte na **Zákazník platil dřív? Zadat skutečný čas platby** a vyplňte čas z papíru.
+
+Do EET pak půjde čas, kdy zákazník skutečně platil, ne čas zápisu. U platby zůstane uložené i to, kdo a kdy ji zapsal. Čas jde zadat nejvýš 48 hodin zpátky, protože do 48 hodin musí tržba odejít do EET. Platbu starší než 48 hodin Jobi nepřijme, proto ji řešte s účetní.
+
+Tlačítko **Zadat skutečný čas platby** se v okně platby ukazuje, jen když eviduje Jobi.
+
 ## Faktury
 
 Fakturu firmy, která eviduje v Jobi, zaplacenou hotově nebo kartou zapište v Pokladně. Faktura se pak označí jako zaplacená sama a tržba se zaeviduje. Ve Fakturách ji jako zaplacenou hotově nebo kartou označit nejde, protože by se tržba nezaevidovala. Převodem ji tam označit jde.
+
+Když zákazník část faktury zaplatil v Pokladně (třeba zálohu), ve Fakturách ji jako zaplacenou hotově nebo kartou označit jde, až platby v Pokladně pokryjí celou částku faktury. Do té doby zapište zbytek v Pokladně, jinak by se zbytek tržby nezaevidoval. Jobi v hlášce ukáže, kolik je v Pokladně zaplaceno z celkové částky.
 
 ## Účtenka
 
