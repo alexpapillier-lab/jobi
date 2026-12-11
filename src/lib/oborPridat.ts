@@ -6,6 +6,7 @@
  * mezitím nezměnil (otisk), jinak se náhled načte znovu.
  */
 import { supabase } from "./supabaseClient";
+import { jeKonflikt } from "./konflikt";
 import {
   SABLONY,
   naplanujZmeny,
@@ -45,7 +46,7 @@ export async function pouzijPlan(serviceId: string, otisk: string, plan: PlanZme
     p_patch: plan.config,
   });
   if (error) {
-    if (error.code === "40001") throw new ZmenaBehemNahledu(error.message);
+    if (jeKonflikt(error)) throw new ZmenaBehemNahledu(error.message);
     throw new Error(error.message);
   }
 }

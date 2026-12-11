@@ -5,6 +5,7 @@
 import { STORAGE_KEYS } from "../../constants/storageKeys";
 import { jeZvyrazneni, VYCHOZI_ZVYRAZNENI } from "../../lib/zvyrazneniStavu";
 import type { DisplayMode, UIConfig } from "./typy";
+import { normalizujDostupneFiltry } from "./dalsiFiltry";
 
 export const VALID_PAGE_SIZES = [0, 25, 50, 100, 200] as const;
 export const VALID_DISPLAY_MODES: DisplayMode[] = ["list", "grid", "compact", "compact-extra", "timeline", "stripe", "status-grouped"];
@@ -59,6 +60,8 @@ export function safeLoadUIConfig(): UIConfig {
         // dostaly vždy výchozí „jemné“ – „Výrazné“ i „Plné“ nedělaly nic.
         zvyrazneniStavu: jeZvyrazneni(parsed?.orders?.zvyrazneniStavu) ? parsed.orders.zvyrazneniStavu : VYCHOZI_ZVYRAZNENI,
         rucniPoradi: parsed?.orders?.rucniPoradi === true,
+        // Další filtry nad seznamem (Nastavení → Filtry a stránkování).
+        dalsiFiltry: normalizujDostupneFiltry(parsed?.orders?.dalsiFiltry),
       },
     };
   } catch {
