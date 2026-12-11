@@ -1,6 +1,6 @@
 /**
  * Automatická faktura – složení faktury pro SQL funkce faktura_auto_vytvor
- * a faktura_auto_souhrn_vytvor (migrace 20270115110000_automaticka_faktura.sql).
+ * a faktura_auto_souhrn_vytvor (migrace 20270122100000_automaticka_faktura.sql).
  *
  * Čistá logika bez Deno API (testy src/lib/fakturyAutomaticky.test.ts). Edge
  * funkce faktury-automaticky jen načte řádky z databáze a zavolá tohle.

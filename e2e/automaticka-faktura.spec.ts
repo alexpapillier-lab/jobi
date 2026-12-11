@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { prihlasSe, testovaciJmeno, zalozZakazku, zavriDetail } from "./pomocnici";
+import { prihlasSe, testovaciJmeno, zalozZakazku } from "./pomocnici";
 
 /**
  * Automatická faktura při změně stavu zakázky (Nastavení → Fakturace a DPH
@@ -117,8 +117,9 @@ test("po vydání zakázky vznikne koncept faktury jen jednou", async ({ page })
     // Otevřený editor faktury by přechod do Nastavení zdržel – nejdřív zavřít.
     const zpet = page.getByRole("button", { name: "Zpět na seznam faktur" });
     if (await zpet.isVisible().catch(() => false)) await zpet.click().catch(() => undefined);
-    await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "orders" } }))).catch(() => undefined);
-    await zavriDetail(page).catch(() => undefined);
+    /* Bez zavriDetail: po přechodu na Faktury detail zakázky otevřený není
+       a klik na skrytý křížek „Zavřít“ by čekal až do limitu testu (CI běh
+       48720638086). Úklid jde rovnou do Nastavení. */
     await nastavAutomatickouFakturu(page, false).catch(() => undefined);
   }
 });

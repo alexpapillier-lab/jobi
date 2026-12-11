@@ -11,7 +11,7 @@ import type { CustomerRecord } from "./CustomerList";
  * Zakázky takového zákazníka nedostávají automatickou fakturu jednotlivě;
  * prvního dne v měsíci se mu připraví koncept souhrnné faktury za minulý
  * měsíc (edge funkce faktury-automaticky). Ukládá se hned, stejně jako
- * „Neposílat žádosti o recenzi“. Bez migrace 20270115110000 se neukáže.
+ * „Neposílat žádosti o recenzi“. Bez migrace 20270122100000 se neukáže.
  */
 export function SouhrnnaFakturaMesicne({
   customer,

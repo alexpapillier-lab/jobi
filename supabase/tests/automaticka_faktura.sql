@@ -1,4 +1,4 @@
--- Automatická faktura při změně stavu zakázky (migrace 20270115110000_automaticka_faktura.sql).
+-- Automatická faktura při změně stavu zakázky (migrace 20270122100000_automaticka_faktura.sql).
 --
 -- Hlídá: výchozí vypnuto, nastavení mění jen majitel/správce (RLS), fronta
 -- vzniká jen ve zvoleném stavu a jen jednou na zakázku (i po návratu stavu

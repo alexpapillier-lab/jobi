@@ -2,7 +2,7 @@
  * Edge Function: faktury-automaticky
  *
  * Automatická faktura při změně stavu zakázky a měsíční koncepty souhrnných
- * faktur (migrace 20270115110000_automaticka_faktura.sql).
+ * faktur (migrace 20270122100000_automaticka_faktura.sql).
  *
  * O tom, ŽE faktura vznikne, rozhoduje databáze: trigger na tickets zařadí
  * zakázku do fronty faktury_auto_zakazky a SQL funkce faktura_auto_vytvor

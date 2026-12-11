@@ -1,7 +1,7 @@
 /**
  * Automatická faktura při změně stavu zakázky – klientská část.
  *
- * Rozhoduje a fakturu zakládá server (migrace 20270115110000, edge funkce
+ * Rozhoduje a fakturu zakládá server (migrace 20270122100000, edge funkce
  * faktury-automaticky): trigger na tickets zařadí zakázku do fronty, edge
  * funkce složí položky stejnou logikou jako „Vystavit fakturu“ v detailu
  * a SQL funkce pod zámkem zakázky zkontroluje, že zakázka fakturu ještě nemá.
