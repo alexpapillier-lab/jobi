@@ -71,8 +71,13 @@ test("okno platby: souběh dvou zařízení a skutečný čas platby po výpadku
 
   try {
     // Načíst aplikaci znovu, ať vidí zapnutou pokladnu i EET.
+    // Zakázku nejde založit, dokud se nenačtou statusy servisu („Statusy se
+    // ještě načítají“) – po reloadu na ně počkat, stejně jako prihlasSe.
+    const statusy = page.waitForResponse((r) => r.url().includes("/rest/v1/service_statuses") && r.ok(), { timeout: 45_000 });
     await page.reload();
     await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeVisible({ timeout: 45_000 });
+    await statusy;
+    await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
     const kod = await zalozZakazku(page, { zakaznik, zarizeni: "iPhone 13", nechatOtevrene: true });
     const [zakazka] = await radky<{ id: string }>(page, p, `tickets?service_id=eq.${SERVIS.id}&code=eq.${kod}&select=id`);
     expect(zakazka?.id, "zakázka v databázi").toBeTruthy();
