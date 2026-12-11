@@ -11,6 +11,7 @@
  */
 import { useEffect, useSyncExternalStore } from "react";
 import { supabase } from "../../lib/supabaseClient";
+import { jeKonflikt } from "../../lib/konflikt";
 import { jeDemo } from "../demoRezim";
 import { demoData } from "../demo";
 import {
@@ -209,11 +210,11 @@ export async function hledejFaktury(dotaz: string): Promise<{ id: string; cislo:
 // ── Zápisy ─────────────────────────────────────────────────────────────────
 export type Vysledek = { ok: true; zprava: string; id?: string; verze?: number } | { ok: false; zprava: string; duplicita?: boolean; konflikt?: boolean };
 
-function preloz(e: { code?: string; message: string; hint?: string }): Vysledek {
+export function preloz(e: { code?: string; message: string; hint?: string }): Vysledek {
   if (e.code === "42501" || /Jen majitel|permission denied|row-level security/i.test(e.message)) return { ok: false, zprava: "Nemáte oprávnění (jen majitel aplikace)." };
   if (CHYBI_MIGRACE(e)) return { ok: false, zprava: "CRM na serveru ještě není (čeká na migraci)." };
   if (e.hint === "crm_duplicita" || /Možná duplicita/.test(e.message)) return { ok: false, zprava: e.message, duplicita: true };
-  if (e.code === "40001" || /mezitím|od té doby/.test(e.message)) return { ok: false, zprava: e.message, konflikt: true };
+  if (jeKonflikt(e) || /mezitím|od té doby/.test(e.message)) return { ok: false, zprava: e.message, konflikt: true };
   if (/crm_zakaznici_check/.test(e.message)) return { ok: false, zprava: "Ukončená spolupráce potřebuje důvod ukončení." };
   if (/crm_zajemci_ico/.test(e.message)) return { ok: false, zprava: "Zájemce se stejným IČO už existuje." };
   if (/violates check constraint/.test(e.message)) return { ok: false, zprava: "Některá hodnota je neplatná nebo příliš dlouhá." };

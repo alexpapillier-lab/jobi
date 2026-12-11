@@ -55,6 +55,11 @@ export type DotazSeznamu = {
   hlidaniDlouho?: Record<string, number> | null;
   /** Filtr „Dlouho ve stavu“ zapnutý: stránka jen se zakázkami po limitu. */
   jenDlouho?: boolean;
+  /**
+   * Další filtry (dalsiFiltry.ts → filtryProServer). Posílá se jen vyplněné,
+   * jinak dotaz beze změny i proti databázi bez parametru p_filtry.
+   */
+  filtry?: Record<string, unknown> | null;
 };
 
 export type RadekStranky = { typ: "ticket" | "claim"; id: string; radek: Record<string, unknown> };
@@ -108,6 +113,7 @@ export async function nactiStranku(klient: Klient, d: DotazSeznamu, offset: numb
       p_offset: o,
       p_limit: l,
       ...(d.jenDlouho && d.hlidaniDlouho ? { p_dlouho: d.hlidaniDlouho } : {}),
+      ...(d.filtry ? { p_filtry: d.filtry } : {}),
     });
     if (error) throw error;
     return (data ?? []) as { typ: "ticket" | "claim"; id: string; radek: Record<string, unknown>; celkem: number }[];
