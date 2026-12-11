@@ -58,8 +58,8 @@ Platby, které jste zapsali dřív, než jste EET zapnuli, se dodatečně neevid
 V **Historii** Pokladny má každá evidovaná platba štítek **EET**:
 
 - **EET ✓**: finanční správa tržbu přijala. Po klepnutí uvidíte kód POK, pořadové číslo a provozovnu.
-- **EET …**: tržba čeká na odeslání nebo se právě posílá. Odejde sama.
-- **EET !**: tržba vyžaduje řešení. Například chybí certifikát nebo číslo provozovny, nebo certifikát vypršel. Po klepnutí uvidíte důvod a tlačítko **Odeslat znovu**.
+- **EET čeká**: tržba čeká na odeslání nebo se právě posílá. Odejde sama.
+- **EET chyba**: tržba vyžaduje řešení. Například chybí certifikát nebo číslo provozovny, nebo certifikát vypršel. Po klepnutí uvidíte důvod a tlačítko **Odeslat znovu**.
 
 Když nějaká tržba vyžaduje řešení nebo čeká déle než hodinu, ukáže se nahoře v Pokladně červený pruh. Tržba musí odejít nejpozději do 48 hodin od zaplacení. Tlačítko **Zobrazit tržby** ukáže všechny takové tržby, i ze starších dnů a z jiných pokladen: kdy a za kolik byly, proč visí a tlačítko **Odeslat znovu**. Tlačítko **Odeslat čekající** pošle všechny čekající tržby hned.
 

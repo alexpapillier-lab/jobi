@@ -15,6 +15,9 @@ function barvaDruhu(p: PohybPokladny): string {
   return p.smer === "prijem" ? "var(--success, #16a34a)" : "var(--danger, #dc2626)";
 }
 
+/** Šířka štítku EET; řádky bez tržby mají stejně široké prázdné místo, ať jsou částky pod sebou. */
+const SIRKA_STITKU_EET = 104;
+
 /** Štítek EET u pohybu: zelený = evidováno (POK v nápovědě), oranžový = čeká, červený = vyžaduje řešení. */
 function StitekEet({ t, onClick }: { t: EetTrzba; onClick?: () => void }) {
   const problem = trzbaKReseni(t);
@@ -28,9 +31,11 @@ function StitekEet({ t, onClick }: { t: EetTrzba; onClick?: () => void }) {
       onClick={onClick}
       title={titulek}
       aria-label={titulek}
-      style={{ border: `1px solid ${barva}`, color: barva, background: "transparent", borderRadius: 999, fontSize: 10, fontWeight: 800, padding: "1px 7px", cursor: onClick ? "pointer" : "default", flexShrink: 0, whiteSpace: "nowrap", fontFamily: "inherit", letterSpacing: "0.02em" }}
+      style={{ border: `1px solid ${barva}`, color: barva, background: "transparent", borderRadius: 999, fontSize: 10, fontWeight: 800, padding: "1px 7px", cursor: onClick ? "pointer" : "default", flexShrink: 0, width: SIRKA_STITKU_EET, boxSizing: "border-box", textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", fontFamily: "inherit", letterSpacing: "0.02em" }}
     >
-      EET{t.stav === "potvrzeno" ? " ✓" : problem ? " !" : t.stav === "zruseno" ? " –" : " …"}{t.test ? " test" : ""}
+      {/* Slovem, ne „…“ – tři tečky vypadaly jako useknutý text. „test“ podle prostředí, ať je vidět i před odesláním.
+          Pevná šířka (SIRKA_STITKU_EET), ať se částky v historii při změně stavu neposouvají. */}
+      EET{t.stav === "potvrzeno" ? " ✓" : problem ? " chyba" : t.stav === "zruseno" ? " –" : " čeká"}{t.test || t.prostredi === "playground" ? " test" : ""}
     </button>
   );
 }
@@ -123,7 +128,7 @@ export function Historie({
                     <span style={{ fontWeight: 850, fontSize: 15, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", color: p.smer === "prijem" ? "var(--success-text, var(--text))" : "var(--text)", textDecoration: zrusen ? "line-through" : undefined }}>
                       {p.smer === "prijem" ? "+" : "−"}{kc(p.castka)}
                     </span>
-                    {t ? <StitekEet t={t} onClick={onEet ? () => onEet(t, p) : undefined} /> : null}
+                    {t ? <StitekEet t={t} onClick={onEet ? () => onEet(t, p) : undefined} /> : eet?.size ? <span aria-hidden style={{ width: SIRKA_STITKU_EET, flexShrink: 0 }} /> : null}
                     {zbyva > 0 && onVratit ? (
                       <button type="button" onClick={() => onVratit(p, zbyva)} title="Vrátit část platby" aria-label="Vrátit část platby" style={{ border: "none", background: "none", color: "var(--muted)", cursor: "pointer", fontSize: 14, padding: "2px 4px", flexShrink: 0 }}>⤺</button>
                     ) : null}
