@@ -63,7 +63,7 @@ test("okno platby: souběh dvou zařízení a skutečný čas platby po výpadku
 
   // Pokladna a EET (Playground) pro hlavní firmu servisu.
   await rpc(page, p, "update_service_settings", { p_service_id: SERVIS.id, p_patch: { config: { pokladna: true, pokladna_zaokrouhlovat: false } } });
-  const pokladny = await radky<{ id: string }>(page, p, `pokladny?service_id=eq.${SERVIS.id}&archivovana=is.false&select=id`);
+  const pokladny = await radky<{ id: string }>(page, p, `pokladny?service_id=eq.${SERVIS.id}&archivovana_at=is.null&select=id`);
   if (!pokladny.length) {
     await rpc(page, p, "pokladna_uloz", { p_id: null, p_service_id: SERVIS.id, p_nazev: "E2E pokladna", p_branch_id: null, p_pocatecni_stav: 0, p_poradi: null, p_archivovat: false });
   }
@@ -84,7 +84,7 @@ test("okno platby: souběh dvou zařízení a skutečný čas platby po výpadku
     const okno = page.getByRole("dialog").filter({ hasText: "Platba" });
     await expect(okno).toBeVisible();
     // Mezitím zaplatí jiné zařízení (okno pořád ukazuje „zaplaceno 0“).
-    const pokladnaId = (await radky<{ id: string }>(page, p, `pokladny?service_id=eq.${SERVIS.id}&archivovana=is.false&select=id&order=poradi,created_at`))[0].id;
+    const pokladnaId = (await radky<{ id: string }>(page, p, `pokladny?service_id=eq.${SERVIS.id}&archivovana_at=is.null&select=id&order=poradi,created_at`))[0].id;
     await rpc(page, p, "pokladna_zaplatit", {
       p_pokladna_id: pokladnaId, p_druh: "zakazka", p_castka: 50, p_zpusob: "cash", p_ticket_id: zakazka.id, p_invoice_id: null,
       p_zaokrouhleni: 0, p_popis: null, p_klic: crypto.randomUUID(), p_eet_evidovat: null, p_zaplaceno_dosud: 0,
