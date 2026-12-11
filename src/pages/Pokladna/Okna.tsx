@@ -2,10 +2,13 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button, Input, Segmented } from "../../components/ui";
 import {
+  CAS_PLATBY_MAX_HODIN,
   PLATIDLA,
   ZPUSOB_TEXT,
+  ctiCasPlatby,
   ctiCastku,
   kolikVratit,
+  poleCasu,
   soucetPlatidel,
   zaokrouhliHotovost,
   type KZaplaceni,
@@ -122,7 +125,39 @@ export type VysledekPlatby = {
   klicDysko: string;
   /** EET: true = převod na provozovně (evidovat), null = podle pravidla. */
   eetEvidovat: boolean | null;
+  /** Skutečný čas platby (ISO), když se zapisuje později (výpadek internetu); null = teď. */
+  casPlatby: string | null;
 };
+
+/**
+ * EET: platba zapsaná později (výpadek internetu, zapomenutá platba) – do
+ * EET má jít čas, kdy zákazník skutečně platil, ne čas zápisu.
+ */
+function VolbaCasuPlatby({ zapnuto, onZapnuto, value, onChange }: { zapnuto: boolean; onZapnuto: (v: boolean) => void; value: string; onChange: (v: string) => void }) {
+  if (!zapnuto) {
+    return (
+      <button type="button" onClick={() => onZapnuto(true)} style={{ justifySelf: "start", border: "none", background: "transparent", padding: 0, color: "var(--muted)", fontSize: 12, textDecoration: "underline", cursor: "pointer", fontFamily: "inherit" }}>
+        Zákazník platil dřív? Zadat skutečný čas platby
+      </button>
+    );
+  }
+  const ted = new Date();
+  return (
+    <div style={{ display: "grid", gap: 6, padding: "10px 12px", borderRadius: 12, border: "1px solid var(--border)", background: "var(--panel-2)" }}>
+      <label style={{ display: "grid", gap: 6 }}>
+        <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 700 }}>Skutečný čas platby</span>
+        <Input type="datetime-local" value={value} onChange={(e) => onChange(e.target.value)} aria-label="Skutečný čas platby"
+          max={poleCasu(ted)} min={poleCasu(new Date(ted.getTime() - CAS_PLATBY_MAX_HODIN * 3_600_000))} />
+      </label>
+      <span style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.4 }}>
+        Pro platbu zapisovanou později, třeba po výpadku internetu – nejvýš {CAS_PLATBY_MAX_HODIN} h zpátky. Tento čas půjde do EET; u platby zůstane i kdo a kdy ji zapsal.
+      </span>
+      <button type="button" onClick={() => { onZapnuto(false); onChange(""); }} style={{ justifySelf: "start", border: "none", background: "transparent", padding: 0, color: "var(--muted)", fontSize: 12, textDecoration: "underline", cursor: "pointer", fontFamily: "inherit" }}>
+        Platil teď
+      </button>
+    </div>
+  );
+}
 
 /**
  * Platba zakázky nebo faktury. Hotově: na celé koruny (podle nastavení)
@@ -161,6 +196,8 @@ export function PlatbaOkno({
   const [dyskoText, setDyskoText] = useState("");
   const [pracuji, setPracuji] = useState(false);
   const [chyba, setChyba] = useState<string | null>(null);
+  const [jindy, setJindy] = useState(false);
+  const [casText, setCasText] = useState("");
 
   const zbyva = polozka.zbyva;
   const bezCeny = zbyva <= 0;
@@ -193,10 +230,13 @@ export function PlatbaOkno({
     if (dyskoText.trim() && ctiCastku(dyskoText) === null) { setChyba("Dýško není platná částka."); return; }
     if (zpusob === "cash" && dal !== null && vratit === null && zbytek !== null) { setChyba("Dýško je víc než to, co zákazník dal navíc."); return; }
     if (zaloha && zaokr.castka >= zbyva && zbyva > 0) { setChyba("Záloha je stejná nebo vyšší než cena – zaplaťte celou částku."); return; }
+    const cas = jindy ? ctiCasPlatby(casText) : { cas: null, chyba: null };
+    if (cas.chyba) { setChyba(cas.chyba); return; }
+    if (jindy && !cas.cas) { setChyba("Zadejte skutečný čas platby, nebo zvolte „Platil teď“."); return; }
     setPracuji(true);
     setChyba(null);
     try {
-      await onPotvrdit({ castka: zaokr.castka, zaokrouhleni: zaokr.zaokrouhleni, zpusob, zaloha, dysko, klic, klicDysko, eetEvidovat: zpusob === "transfer" && eetAktivni && naProvozovne ? true : null });
+      await onPotvrdit({ castka: zaokr.castka, zaokrouhleni: zaokr.zaokrouhleni, zpusob, zaloha, dysko, klic, klicDysko, eetEvidovat: zpusob === "transfer" && eetAktivni && naProvozovne ? true : null, casPlatby: cas.cas });
     } catch (e) {
       setChyba(e instanceof Error ? e.message : "Platbu se nepodařilo zapsat.");
       setPracuji(false);
@@ -214,7 +254,12 @@ export function PlatbaOkno({
       {zpusob === "transfer" && eetAktivni && <VolbaProvozovny value={naProvozovne} onChange={setNaProvozovne} />}
 
       {zaloha || bezCeny ? (
-        <PoleCastky value={castkaText} onChange={setCastkaText} label={zaloha ? "Výše zálohy" : "Částka (zakázka nemá cenu)"} onEnter={() => void potvrdit()} />
+        <>
+          <PoleCastky value={castkaText} onChange={setCastkaText} label={zaloha ? "Výše zálohy" : "Částka (zakázka nemá cenu)"} onEnter={() => void potvrdit()} />
+          {bezCeny && polozka.zaplaceno > 0 && (
+            <div style={{ fontSize: 12, color: "var(--muted)", marginTop: -8 }}>Na zakázce je už zaplaceno {kc(polozka.zaplaceno)}.</div>
+          )}
+        </>
       ) : (
         <div style={{ display: "grid", gap: 4, padding: "14px 16px", borderRadius: 14, background: "var(--panel-2)", border: "1px solid var(--border)" }}>
           <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 700 }}>K zaplacení</span>
@@ -273,6 +318,11 @@ export function PlatbaOkno({
           <input type="checkbox" checked={zaloha} onChange={(e) => { setZaloha(e.target.checked); setChyba(null); }} />
           Jen záloha (zakázka zůstane v práci)
         </label>
+      )}
+
+      {eetAktivni && (
+        <VolbaCasuPlatby zapnuto={jindy} value={casText} onChange={setCasText}
+          onZapnuto={(v) => { setJindy(v); setChyba(null); if (v && !casText) setCasText(poleCasu(new Date())); }} />
       )}
 
       <Chyba text={chyba} />

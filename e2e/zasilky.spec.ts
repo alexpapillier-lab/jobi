@@ -174,6 +174,135 @@ test("převzetí v Brně: dlaždice, odškrtnutí číslem a převzít", async (
   await expect(detail.getByText("Převzato", { exact: true }).first()).toBeVisible();
 });
 
+/**
+ * Nabídka „můžou jet domů“ podle stavů z nastavení. Zakázka po převzetí leží
+ * v Brně a patří hlavní pobočce, takže v konceptu Brno → Hlavní pobočka se
+ * nabízí domů. Servis ale posílá domů jen v některých stavech (třeba až po
+ * opravě); zakázka v jiném stavu musí zůstat v seznamu k ručnímu přidání,
+ * bez pruhu a bez štítku „domů“. Bez výběru se nabízí jako dřív, s pobídkou.
+ * Na stejném konceptu pak výchozí dopravce nastavený pro trasu přebije
+ * automatické pravidlo (Brno bez svozu PPL → DPD) a DPD zůstane volitelné.
+ */
+test("můžou jet domů podle stavů a výchozí dopravce podle trasy", async ({ page }) => {
+  test.setTimeout(240_000);
+  test.skip(!stav.kod || !stav.zasilka, "závisí na předchozím testu");
+  const HLAVNI = "Hlavní pobočka";
+  const skupina = () => page.getByRole("group", { name: "Stavy, ve kterých může zakázka jet domů" });
+
+  /* Nastaví vybrané stavy a počká, až se uloží. */
+  async function nastavStavy(zapnout: string[]): Promise<void> {
+    await jdiNa(page, { page: "settings", subsection: "orders_zasilky" });
+    await expect(skupina()).toBeVisible({ timeout: 20_000 });
+    for (const s of ["Přijato", "Testování"]) {
+      const box = skupina().getByRole("checkbox", { name: s, exact: true });
+      await expect(box).toBeEnabled({ timeout: 20_000 });
+      if ((await box.isChecked()) === zapnout.includes(s)) continue;
+      const ulozeno = page.waitForResponse((r) => r.url().includes("/rpc/update_service_settings") && r.ok());
+      await box.click();
+      await ulozeno;
+      await expect(box).toBeChecked({ checked: zapnout.includes(s) });
+    }
+  }
+
+  /* Výchozí dopravce pro trasu Brno → Hlavní pobočka ("" = automaticky). */
+  async function nastavDopravce(hodnota: "" | "ppl" | "dpd"): Promise<void> {
+    await jdiNa(page, { page: "settings", subsection: "orders_zasilky" });
+    const vyber = page.getByRole("combobox", { name: `Výchozí dopravce ${BRNO} → ${HLAVNI}` });
+    await expect(vyber).toBeEnabled({ timeout: 20_000 });
+    if ((await vyber.inputValue()) === hodnota) return;
+    const ulozeno = page.waitForResponse((r) => r.url().includes("/rpc/update_service_settings") && r.ok());
+    await vyber.selectOption(hodnota);
+    await ulozeno;
+  }
+
+  /* Znovu načte aplikaci (čerstvé nastavení) a otevře koncept. */
+  async function otevriKoncept(cislo: string) {
+    await page.reload();
+    await otevriZasilky(page);
+    await prepniPobocku(page, BRNO);
+    await page.getByRole("searchbox", { name: "Hledat zásilku" }).fill(cislo);
+    await page.locator('[data-tour="zasilky-seznam"]').getByRole("button", { name: new RegExp(cislo) }).click();
+    const detail = page.locator('[data-tour="zasilky-detail"]');
+    await expect(detail).toContainText(cislo, { timeout: 15_000 });
+    return detail;
+  }
+
+  await prihlasSe(page);
+  let koncept: string | undefined;
+  try {
+    // Domů jen „Testování“ – nová zakázka je „Přijato“.
+    await nastavStavy(["Testování"]);
+
+    await page.reload();
+    await otevriZasilky(page);
+    await prepniPobocku(page, BRNO);
+    await page.getByRole("button", { name: "+ Nová zásilka" }).click();
+    const dialog = page.getByRole("dialog", { name: "Nová zásilka" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("combobox", { name: "Na pobočku" }).selectOption({ label: HLAVNI });
+    await expect(dialog.getByText(/Na cestu domů/)).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Založit zásilku" }).click();
+    await expect(dialog).toBeHidden({ timeout: 15_000 });
+    let detail = page.locator('[data-tour="zasilky-detail"]');
+    await expect(detail).toContainText(`→ ${HLAVNI}`, { timeout: 15_000 });
+    koncept = ((await detail.innerText()).match(/Z-\d{4,}/) ?? [])[0];
+    expect(koncept, "číslo konceptu").toBeTruthy();
+
+    // Zakázka je v seznamu k ručnímu přidání, ale bez nabídky domů.
+    const nabidka = () => detail.locator('[data-tour="zasilky-pridat-zakazky"]').locator(".zs-polozka", { hasText: stav.kod! });
+    await expect(nabidka()).toBeVisible({ timeout: 20_000 });
+    await expect(nabidka()).toContainText("Přijato");
+    await expect(nabidka()).not.toContainText("domů →");
+    await expect(detail.getByText(/jet domů\./)).toHaveCount(0);
+
+    // Bez výběru stavů: nabízí domů jako dřív a pobídne k výběru.
+    await nastavStavy([]);
+    detail = await otevriKoncept(koncept!);
+    await expect(detail.getByText(/(může|můžou) jet domů\./)).toBeVisible({ timeout: 20_000 });
+    await expect(detail.locator('[data-tour="zasilky-stavy-domu-tip"]')).toBeVisible();
+    await expect(nabidka()).toContainText("domů →");
+
+    // Vybraný stav zakázky: pruh i štítek, bez pobídky.
+    await nastavStavy(["Přijato", "Testování"]);
+    detail = await otevriKoncept(koncept!);
+    await expect(detail.getByText(/(může|můžou) jet domů\./)).toBeVisible({ timeout: 20_000 });
+    await expect(detail.getByRole("button", { name: /^Přidat (ji|všechny)/ })).toBeVisible();
+    await expect(detail.locator('[data-tour="zasilky-stavy-domu-tip"]')).toHaveCount(0);
+    await expect(nabidka()).toContainText("domů →");
+
+    // Výchozí dopravce podle trasy (oba dopravci podvržení, bez volání API).
+    // Brno nemá svoz PPL → automaticky DPD; trasa nastavená na PPL → PPL, DPD jde přepnout.
+    const objekt = (route: import("@playwright/test").Route, data: unknown) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(data) });
+    await page.route(/\/rest\/v1\/preprava_ppl\?/, (route) =>
+      objekt(route, { service_id: "x", zapnuto: true, client_id: "E2E", produkt: "PRIV", ma_klic: true, updated_at: null }));
+    await page.route(/\/rest\/v1\/preprava_dpd\?/, (route) =>
+      objekt(route, { service_id: "x", zapnuto: true, dsw: "1", testovaci: true, ma_klic: true, updated_at: null }));
+    await page.route(/\/rest\/v1\/ticket_shipment_ppl\?/, (route) => objekt(route, []));
+    const prepinac = () => page.locator('[data-tour="zasilky-detail"]').getByRole("group", { name: "Dopravce přepravy" });
+    detail = await otevriKoncept(koncept!);
+    await expect(prepinac().getByRole("button", { name: "DPD", exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 20_000 });
+    await nastavDopravce("ppl");
+    detail = await otevriKoncept(koncept!);
+    await expect(prepinac().getByRole("button", { name: "PPL", exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 20_000 });
+    await prepinac().getByRole("button", { name: "DPD", exact: true }).click();
+    await expect(prepinac().getByRole("button", { name: "DPD", exact: true })).toHaveAttribute("aria-pressed", "true");
+  } finally {
+    // Úklid: koncept smazat, výběr stavů zrušit.
+    if (koncept) {
+      const detail = await otevriKoncept(koncept).catch(() => null);
+      if (detail) {
+        await detail.getByRole("button", { name: "Smazat koncept" }).click();
+        await page.getByRole("button", { name: "Smazat", exact: true }).click();
+        await expect(page.locator('[data-tour="zasilky-detail"]')).not.toContainText(koncept, { timeout: 15_000 }).catch(() => undefined);
+      }
+    }
+    await nastavStavy([]);
+    await nastavDopravce("");
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  }
+});
+
 test("odkaz z detailu zakázky otevře zásilku; modul zase vypnout", async ({ page }) => {
   test.setTimeout(180_000);
   test.skip(!stav.kod || !stav.zasilka, "závisí na předchozím testu");

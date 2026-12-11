@@ -12,6 +12,8 @@ import { Button, Segmented } from "../../components/ui";
 import { TicketCardList, TicketCardGrid, TicketCardCompact, TicketCardCompactExtra, TicketCardStripe, TicketTimeline, TicketStatusGrouped, ClaimStatusGrouped, CombinedStatusGrouped, ClaimCard, type TicketCardData } from "../../components/tickets";
 import { PrintMenu, StatusPicker } from "../../components/orders";
 import { StatusFilter, type StatusFilterOption } from "../../components/orders/StatusFilter";
+import { DalsiFiltry, type MoznostFiltru } from "../../components/orders/DalsiFiltry";
+import type { KlicFiltru, VybraneFiltry } from "./dalsiFiltry";
 import { OnboardingChecklist } from "../../components/OnboardingChecklist";
 import { SectionHeading } from "../../components/SectionHeading";
 import { PresenceAvatars } from "../../components/PresenceAvatars";
@@ -51,6 +53,13 @@ type Props = {
   statusFilterOptions: { options: StatusFilterOption[]; total: number };
   /** Rychlý filtr „Dlouho ve stavu (N)“; null = hlídání vypnuté (Nastavení → Průběh zakázky → Dlouho ve stavu). */
   filtrDlouho?: { zapnuto: boolean; pocet: number; prepni: (v: boolean) => void } | null;
+  /** Další filtry (Nastavení → Filtry a stránkování → Další filtry zakázek). */
+  dalsiFiltry?: {
+    filtry: { klic: KlicFiltru; moznosti: MoznostFiltru[] }[];
+    vybrane: VybraneFiltry;
+    nastav: (klic: KlicFiltru, hodnota: string) => void;
+    zrusVse: () => void;
+  };
   claimsSubGroup: ClaimsSubGroup;
   setClaimsSubGroup: React.Dispatch<React.SetStateAction<ClaimsSubGroup>>;
   showSecondaryFiltersRow: boolean;
@@ -125,6 +134,7 @@ export function SeznamZakazek({
   setActiveStatusKey,
   statusFilterOptions,
   filtrDlouho,
+  dalsiFiltry,
   claimsSubGroup,
   setClaimsSubGroup,
   showSecondaryFiltersRow,
@@ -447,6 +457,9 @@ export function SeznamZakazek({
       )}
       {activeGroup !== "reklamace" && filtrDlouho && (
         <FiltrDlouhoVeStavu zapnuto={filtrDlouho.zapnuto} pocet={filtrDlouho.pocet} onChange={filtrDlouho.prepni} />
+      )}
+      {activeGroup !== "reklamace" && dalsiFiltry && (
+        <DalsiFiltry filtry={dalsiFiltry.filtry} vybrane={dalsiFiltry.vybrane} onChange={dalsiFiltry.nastav} onZrusitVse={dalsiFiltry.zrusVse} />
       )}
       </div>
 

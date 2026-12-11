@@ -37,6 +37,8 @@ import {
   predvolbySms,
   rezervujSms,
   rozborSms,
+  doplnkySmsZConfigu,
+  type DoplnkySms,
   textProSms,
   vazbaProOdeslani,
   type SmsKlient,
@@ -88,7 +90,7 @@ type Radek = {
   oznameni: ZaznamOznameni[] | null;
 };
 
-type Servis = { nastaveni: NastaveniRezervaci; kontakt: KontaktServisu; nazevSms: string; zamceno: boolean; sms: { cislo: string } | null | undefined };
+type Servis = { nastaveni: NastaveniRezervaci; kontakt: KontaktServisu; nazevSms: string; smsDoplnky: DoplnkySms; zamceno: boolean; sms: { cislo: string } | null | undefined };
 
 /** SMS připomínka – vrací stav kanálu a případnou hlášku pro obsluhu. */
 async function posliSms(svc: SupabaseClient, serviceId: string, servis: Servis, r: Radek): Promise<[StavKanalu, string | null]> {
@@ -115,7 +117,7 @@ async function posliSms(svc: SupabaseClient, serviceId: string, servis: Servis, 
   if (smiErr || !smi) return ["chyba", "SMS neodešla: souhlas zákazníka se nepodařilo ověřit."];
   if ((smi as { smi?: boolean }).smi !== true) return ["bez_souhlasu", "SMS neodešla: zákazník nemá souhlas se servisními SMS."];
 
-  const rozbor = rozborSms(textProSms(smsPripominky(servis.kontakt, r.preferred_at)), servis.nazevSms, await jePrvniZprava(svc, serviceId, to));
+  const rozbor = rozborSms(textProSms(smsPripominky(servis.kontakt, r.preferred_at)), servis.nazevSms, await jePrvniZprava(svc, serviceId, to), { doplnky: servis.smsDoplnky, ucel: "servisni" });
   if (rozbor.prilisDlouha) return ["chyba", "SMS neodešla: text je příliš dlouhý."];
   // Klíč podle rezervace – opakovaný běh stejnou připomínku nezaplatí dvakrát.
   const rez = await rezervujSms(svc as unknown as SmsKlient & SmsRpc, serviceId, rozbor.segmentu, `rez-pripominka-${r.id.replace(/-/g, "")}`, "automatizace");
@@ -210,6 +212,7 @@ serve(async (req) => {
         nastaveni: nastaveniZConfigu(config.rezervace),
         kontakt,
         nazevSms: kontakt.name ?? "Servis",
+        smsDoplnky: doplnkySmsZConfigu(config),
         zamceno: zamceni.zamceno || (s as { active?: boolean } | null)?.active === false,
         sms: undefined,
       };

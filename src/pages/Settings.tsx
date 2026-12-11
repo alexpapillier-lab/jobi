@@ -1,6 +1,7 @@
 import { useMemo, useState, useEffect, useRef, useCallback, type ChangeEvent, type ReactNode } from "react";
 import { prijmiPozvanku } from "../lib/pozvanky";
 import { SouhlasyPriPrijmuSection } from "./Settings/SouhlasyPriPrijmuSection";
+import { SmsDoplnkySection } from "./Settings/SmsDoplnkySection";
 import { Field, Advanced, InputWithUnit, Button, Segmented, Input, SettingRow, SettingRows, UnsavedBar, useSavedHint } from "../components/ui";
 import { CheckIcon, ChevronDownIcon } from "../components/icons";
 import { UnsavedGuardProvider, type UnsavedHandle } from "./Settings/hooks/useUnsavedGuard";
@@ -101,6 +102,7 @@ import { ZacinameSection } from "./Settings/ZacinameSection";
 import { useStavNastaveni } from "./Settings/hooks/useStavNastaveni";
 import { SettingsNav } from "./Settings/components/SettingsNav";
 import "./Settings/nastaveni.css";
+import { KLICE_FILTRU, POPISY_FILTRU, normalizujDostupneFiltry, type KlicFiltru } from "./Orders/dalsiFiltry";
 
 /**
  * Struktura (skupiny, stránky, popisy, klíčová slova) je v
@@ -214,6 +216,8 @@ type UIConfig = {
     zvyrazneniStavu?: ZvyrazneniStavu;
     /** Ruční pořadí zakázek uvnitř stavů (zobrazení Podle statusu). */
     rucniPoradi?: boolean;
+    /** Další filtry nad seznamem zakázek (Orders/dalsiFiltry.ts). */
+    dalsiFiltry?: KlicFiltru[];
   };
   /** Zapnutý modul Faktury. Vypnout, pokud používáte vlastní fakturační systém. */
   invoicingEnabled?: boolean;
@@ -290,6 +294,7 @@ function safeLoadUIConfig(): UIConfig {
         customerPhoneRequired: typeof customerPhoneRequired === "boolean" ? customerPhoneRequired : d.orders.customerPhoneRequired,
         statusGroupedOrder: Array.isArray(parsed?.orders?.statusGroupedOrder) ? parsed.orders.statusGroupedOrder.filter((x: any) => typeof x === "string") : undefined,
         rucniPoradi: parsed?.orders?.rucniPoradi === true,
+        dalsiFiltry: normalizujDostupneFiltry(parsed?.orders?.dalsiFiltry),
       },
       invoicingEnabled: typeof invoicingEnabled === "boolean" ? invoicingEnabled : true,
     };
@@ -947,6 +952,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
   const hintModuly = useSavedHint();
   const hintStrankovani = useSavedHint();
   const hintFiltry = useSavedHint();
+  const hintDalsiFiltry = useSavedHint();
   const hintReklamace = useSavedHint();
   const hintZaruka = useSavedHint();
   const hintSazba = useSavedHint();
@@ -1399,6 +1405,10 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
               </>
             )}
           </Card>
+
+          <div style={{ marginTop: 24 }}>
+            <SmsDoplnkySection serviceId={activeServiceId} />
+          </div>
 
           <div style={{ marginTop: 24 }}>
             <Card>
@@ -2530,6 +2540,39 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                       </span>
                     }
                     control={<input type="checkbox" checked={checked} onChange={() => { toggleQuick(s.key); hintFiltry.show(); }} />}
+                  />
+                );
+              })}
+            </SettingRows>
+          </Card>
+          <Card>
+            <CardHeader
+              title="Další filtry zakázek"
+              description="Filtry, které se ukážou nad seznamem zakázek vedle filtru podle stavu. V přehledu pak u každého vyberete hodnotu, třeba jen zakázky, které přišly poštou. Na začátku jsou zapnuté Převzetí a Odevzdání."
+              right={hintDalsiFiltry.node}
+            />
+            <SettingRows>
+              {KLICE_FILTRU.map((k) => {
+                const zapnute = normalizujDostupneFiltry(uiCfg.orders.dalsiFiltry);
+                const checked = zapnute.includes(k);
+                return (
+                  <SettingRow
+                    key={k}
+                    clickable
+                    dataTour={`settings-dalsi-filtr-${k}`}
+                    label={POPISY_FILTRU[k].nazev}
+                    description={POPISY_FILTRU[k].popis}
+                    control={
+                      <input
+                        type="checkbox"
+                        aria-label={`Filtr ${POPISY_FILTRU[k].nazev} v přehledu zakázek`}
+                        checked={checked}
+                        onChange={() => {
+                          const dalsi = normalizujDostupneFiltry(checked ? zapnute.filter((x) => x !== k) : [...zapnute, k]);
+                          updateUi({ ...uiCfg, orders: { ...uiCfg.orders, dalsiFiltry: dalsi } }, hintDalsiFiltry);
+                        }}
+                      />
+                    }
                   />
                 );
               })}
