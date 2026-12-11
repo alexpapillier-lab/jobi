@@ -2,10 +2,10 @@
 id: dalsi-moduly
 kategorie: zakazky
 nazev: Reklamace, pokladna, zásilky a týmový chat
-shrnuti: Reklamace, pokladna s denní uzávěrkou, zásilky mezi pobočkami s DPD a týmový chat.
+shrnuti: Reklamace, pokladna s denní uzávěrkou, zásilky mezi pobočkami s DPD nebo PPL a týmový chat.
 obrazovky: [orders, pokladna, zasilky, settings:service_pokladna, settings:orders_zasilky]
 pruvodci: [nova-reklamace, zasilky, nastaveni-chat]
-klicova_slova: [reklamace, záruka, pokladna, hotovost, uzávěrka, zásilka, dpd, chat, zmínka, upozornění, sms v chatu, zákazníci sms]
+klicova_slova: [reklamace, záruka, pokladna, hotovost, uzávěrka, zásilka, dpd, ppl, štítek ppl, chat, zmínka, upozornění, sms v chatu, zákazníci sms]
 overeno: 2026-12-10
 ---
 
@@ -16,6 +16,8 @@ overeno: 2026-12-10
 
 
 **Zásilky** mezi pobočkami se v levém menu objeví po zapnutí modulu **Přesuny mezi pobočkami** v Nastavení → Firma ({{od_tarifu:branches}}, aspoň dvě pobočky). Když vám zapneme přepravu DPD s vaší smlouvou u DPD, objednáte ji v detailu zásilky: vyberete štítek nebo kurýra, počet balíků a pracovní den svozu, a pak uvidíte stav, čísla balíků a můžete vytisknout štítek nebo přepravu zrušit.
+
+Podobně funguje **přeprava PPL** s vaší smlouvou u PPL: v detailu zásilky zadejte počet balíků a klikněte na **Vytvořit štítek PPL**. Štítek se otevře k tisku a číslo zásilky se zapíše do zásilky. Kurýra PPL jobi neobjednává. Z pobočky, kterou máte v Nastavení → Firma → Pobočky označenou jako **Pobočka má pravidelný svoz PPL**, vezme balík pravidelný svoz. Z ostatních poboček podejte balík se štítkem na výdejním místě PPL. Když máte zapnuté DPD i PPL, nabídne jobi u zásilky z pobočky se svozem PPL rovnou PPL, u ostatních DPD; dopravce můžete přepnout. Zásilku PPL zrušíte, dokud ji PPL nepřevezme.
 
 
 **Týmový chat** slouží k domluvě uvnitř servisu. Otevírá se bublinou vpravo dole. V seznamu konverzací je kanál celého servisu, kanály poboček a soukromé zprávy s kolegy; u každé konverzace vidíte poslední zprávu a počet nepřečtených (modré číslo se zavináčem znamená, že vás někdo zmínil). Na počítači jde panel tlačítkem ⤢ rozšířit, aby byl seznam konverzací vedle zpráv; na telefonu se nejdřív ukáže seznam a klepnutím otevřete konverzaci.

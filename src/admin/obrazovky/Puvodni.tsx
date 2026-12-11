@@ -9,6 +9,7 @@ import { FakturyJobiPanel } from "../../pages/Settings/FakturyJobiPanel";
 import { FinanceJobiPanel } from "../../pages/Settings/FinanceJobiPanel";
 import { PlatbyServisuPanel } from "../../pages/Settings/PlatbyServisuPanel";
 import { PrepravaDpdPanel } from "../../pages/Settings/PrepravaDpdPanel";
+import { PrepravaPplPanel } from "../../pages/Settings/PrepravaPplPanel";
 import { ProvizePanel } from "../../pages/Settings/ProvizePanel";
 import { SmsPoolPanel } from "../../pages/Settings/SmsPoolPanel";
 import { SpotrebaPanel } from "../../pages/Settings/SpotrebaPanel";
@@ -25,7 +26,7 @@ const POPIS: Record<string, string> = {
   "provoz/spotreba": "Úložiště a SMS po servisech.",
   "nastaveni/fakturace": "Příjmy, automat fakturace, nespárované platby a export pro účetnictví.",
   "nastaveni/moduly": "Nároky na moduly napříč všemi servisy.",
-  "nastaveni/doprava": "Zapnutí přepravy DPD jednotlivým servisům.",
+  "nastaveni/doprava": "Zapnutí přepravy DPD a PPL jednotlivým servisům.",
 };
 
 export function PuvodniPanel({ sekce, cast, servisy }: { sekce: Sekce; cast: string; servisy: ServisProPanel[] }) {
@@ -39,7 +40,7 @@ export function PuvodniPanel({ sekce, cast, servisy }: { sekce: Sekce; cast: str
     "provoz/spotreba": <SpotrebaPanel />,
     "nastaveni/fakturace": <FinanceJobiPanel />,
     "nastaveni/moduly": <EntitlementsPanel services={servisy} />,
-    "nastaveni/doprava": <PrepravaDpdPanel services={servisy} />,
+    "nastaveni/doprava": <><PrepravaDpdPanel services={servisy} /><PrepravaPplPanel services={servisy} /></>,
   };
   return (
     <>

@@ -123,7 +123,10 @@ export type DpdUdalosti = { createdAt: string; createdBy?: string | null; cancel
  * dávka převzetí (zakázky mohou dorazit postupně), storno a přeprava DPD.
  * Skládá se z toho, co už zásilka nese, nic navíc se neukládá.
  */
-export function historieZasilky(z: Zasilka, kodZakazky: (ticketId: string) => string | null | undefined, dpd?: DpdUdalosti | null): UdalostZasilky[] {
+/** Co do historie přidává přeprava PPL (stejný tvar jako u DPD). */
+export type PplUdalosti = DpdUdalosti;
+
+export function historieZasilky(z: Zasilka, kodZakazky: (ticketId: string) => string | null | undefined, dpd?: DpdUdalosti | null, ppl?: PplUdalosti | null): UdalostZasilky[] {
   const out: UdalostZasilky[] = [];
   if (z.createdAt) out.push({ kdy: z.createdAt, text: "Zásilka založena", kdo: z.createdBy });
   // Přidání zakázek: dávky stejného člověka v rámci jedné minuty („Přidat vše“
@@ -143,6 +146,7 @@ export function historieZasilky(z: Zasilka, kodZakazky: (ticketId: string) => st
     out.push({ kdy: z.sentAt, text: n > 0 ? `Odeslána (${n} ${n === 1 ? "zakázka" : n >= 2 && n <= 4 ? "zakázky" : "zakázek"})` : "Odeslána bez zakázek", kdo: z.sentBy });
   }
   if (dpd?.createdAt) out.push({ kdy: dpd.createdAt, text: "Přeprava DPD objednána", kdo: dpd.createdBy ?? null });
+  if (ppl?.createdAt) out.push({ kdy: ppl.createdAt, text: "Přeprava PPL založena (štítek)", kdo: ppl.createdBy ?? null });
 
   // Dávky převzetí: položky převzaté ve stejný okamžik stejným člověkem.
   const davky = new Map<string, { kdy: string; kdo: string | null; kody: string[] }>();
@@ -163,6 +167,8 @@ export function historieZasilky(z: Zasilka, kodZakazky: (ticketId: string) => st
   if (z.cancelledAt) out.push({ kdy: z.cancelledAt, text: "Zásilka stornována", kdo: z.cancelledBy });
   if (dpd?.deliveredAt) out.push({ kdy: dpd.deliveredAt, text: "DPD: balík doručen", kdo: null });
   if (dpd?.cancelledAt) out.push({ kdy: dpd.cancelledAt, text: "Přeprava DPD zrušena", kdo: dpd.cancelledBy ?? null });
+  if (ppl?.deliveredAt) out.push({ kdy: ppl.deliveredAt, text: "PPL: zásilka doručena", kdo: null });
+  if (ppl?.cancelledAt) out.push({ kdy: ppl.cancelledAt, text: "Přeprava PPL zrušena", kdo: ppl.cancelledBy ?? null });
   return out.sort((a, b) => a.kdy.localeCompare(b.kdy));
 }
 
@@ -201,6 +207,21 @@ export type DpdProHistorii = {
   trackingAt: string | null;
 };
 
+/** Co ze zásilky PPL jde do historie – podmnožina ZasilkaPpl (lib/prepravaPpl). */
+export type PplProHistorii = {
+  id: string;
+  shipmentId: string;
+  status: string;
+  statusText: string | null;
+  shipmentNumbers: string[];
+  createdAt: string;
+  createdBy: string | null;
+  cancelledAt: string | null;
+  cancelledBy: string | null;
+  deliveredAt: string | null;
+  trackingAt: string | null;
+};
+
 const datumKratce = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("cs-CZ", { day: "numeric", month: "numeric" });
 
 /**
@@ -214,6 +235,7 @@ export function historiePrepravy(
   zasilky: readonly Zasilka[],
   dpd: readonly DpdProHistorii[],
   nazevPobocky: (id: string) => string,
+  ppl: readonly PplProHistorii[] = [],
 ): UdalostPrepravy[] {
   const out: UdalostPrepravy[] = [];
   for (const z of zasilky) {
@@ -235,6 +257,17 @@ export function historiePrepravy(
         out.push({ id: `dpd:${o.id}:doruceno`, kdy: o.deliveredAt, titulek: "DPD: doručeno", popis: `${trasa}${baliky}`, kdo: null });
       } else if (o.trackingAt && o.status === "in_transit") {
         out.push({ id: `dpd:${o.id}:sledovani`, kdy: o.trackingAt, titulek: "DPD: poslední stav ze sledování", popis: `${o.statusText ?? "na cestě"}${baliky}`, kdo: null });
+      }
+    }
+    // Odmítnuté pokusy (PPL zásilku nepřijalo) se do historie zakázky nepíšou.
+    for (const o of ppl.filter((x) => x.shipmentId === z.id && x.status !== "error")) {
+      const cisla = o.shipmentNumbers.length ? ` · zásilka ${o.shipmentNumbers.join(", ")}` : "";
+      out.push({ id: `ppl:${o.id}:zalozeno`, kdy: o.createdAt, titulek: "PPL: vytvořen štítek", popis: `${trasa}${cisla}`, kdo: o.createdBy });
+      if (o.cancelledAt) out.push({ id: `ppl:${o.id}:zruseno`, kdy: o.cancelledAt, titulek: "PPL: zásilka stornována", popis: trasa, kdo: o.cancelledBy });
+      if (o.deliveredAt) {
+        out.push({ id: `ppl:${o.id}:doruceno`, kdy: o.deliveredAt, titulek: "PPL: doručeno", popis: `${trasa}${cisla}`, kdo: null });
+      } else if (o.trackingAt && o.status === "in_transit") {
+        out.push({ id: `ppl:${o.id}:sledovani`, kdy: o.trackingAt, titulek: "PPL: poslední stav ze sledování", popis: `${o.statusText ?? "na cestě"}${cisla}`, kdo: null });
       }
     }
   }

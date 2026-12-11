@@ -15,6 +15,7 @@ import {
 } from "../../supabase/functions/_shared/eet.ts";
 import { hlavniKlic, rozsifruj, zasifruj } from "../../supabase/functions/_shared/eetSifra.ts";
 import {
+  certifikatSedi,
   odesliTrzbu,
   TEXT_CHYBI_CERTIFIKAT,
   TEXT_CHYBI_JEDNOTKA,
@@ -299,10 +300,28 @@ describe("EET – odeslání tržby z fronty", () => {
     expect((await odesliTrzbu({ ...TRZBA, id_jednotky: null }, z)).text).toBe(TEXT_CHYBI_JEDNOTKA);
     expect((await odesliTrzbu(TRZBA, { ...z, nactiCertifikat: async () => null })).text).toBe(TEXT_CHYBI_CERTIFIKAT);
     const cert = await z.nactiCertifikat("n1");
-    expect((await odesliTrzbu(TRZBA, { ...z, nactiCertifikat: async () => ({ ...cert!, cn: "CZ683555118" }) })).text).toMatch(/patří CZ683555118/);
+    expect((await odesliTrzbu(TRZBA, { ...z, nactiCertifikat: async () => ({ ...cert!, cn: "CZ12345678" }) })).text).toMatch(/patří CZ12345678/);
     expect((await odesliTrzbu(TRZBA, { ...z, nactiCertifikat: async () => ({ ...cert!, platnyDo: new Date("2027-01-01") }) })).text).toMatch(/vypršel/);
     expect((await odesliTrzbu(TRZBA, { ...z, nactiCertifikat: async () => { throw new Error("Certifikát EET nejde rozšifrovat."); } })).text).toMatch(/rozšifrovat/);
     expect(volani).toHaveLength(0);
+  });
+
+  it("zkušební provoz: testovací certifikát jen na Playgroundu, tržba jde pod jeho EIČ", async () => {
+    const { z, volani } = await zavislosti(POTVRZENI(POK), { produkcePovolena: true });
+    const cert = await z.nactiCertifikat("n1");
+    const kontrola: string[] = [];
+    const testovaci = { ...z, nactiCertifikat: async () => ({ ...cert!, cn: "CZ683555118" }), predOdeslanim: async (_t: unknown, d: { eicPopl: string }) => { kontrola.push(d.eicPopl); return true; } };
+    const firmy = { ...TRZBA, eic: "CZ12345679" };
+    expect((await odesliTrzbu(firmy, testovaci)).vysledek).toBe("potvrzeno");
+    expect(volani[0].telo).toContain('eic_popl="CZ683555118"');
+    expect(volani[0].telo).not.toContain("CZ12345679");
+    // eet_odesilam porovnává uložená Data tržby → dostane EIČ firmy, ne testovací.
+    expect(kontrola).toEqual(["CZ12345679"]);
+    expect((await odesliTrzbu({ ...firmy, prostredi: "produkce" }, testovaci)).text).toMatch(/patří CZ683555118/);
+    expect(volani).toHaveLength(1);
+    expect(certifikatSedi("CZ00000019", "CZ12345679", "playground")).toBe(true);
+    expect(certifikatSedi("CZ00000019", "CZ12345679", "produkce")).toBe(false);
+    expect(certifikatSedi("CZ12345678", "CZ12345679", "playground")).toBe(false);
   });
 
   it("chyba EET: kód a lidský text; kód 0 mimo ověřovací mód se nebere jako úspěch", async () => {

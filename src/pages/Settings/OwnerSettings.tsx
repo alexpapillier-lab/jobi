@@ -17,6 +17,7 @@ import { FinanceJobiPanel } from "./FinanceJobiPanel";
 import { SpotrebaPanel } from "./SpotrebaPanel";
 import { SmsPoolPanel } from "./SmsPoolPanel";
 import { PrepravaDpdPanel } from "./PrepravaDpdPanel";
+import { PrepravaPplPanel } from "./PrepravaPplPanel";
 import { formatInviteEmailReason } from "../../utils/errorNormalizer";
 import { zkopirovat } from "../../lib/schranka";
 
@@ -334,6 +335,7 @@ export function OwnerSettings({ services, refreshServices, setActiveServiceId, j
           <PlatbyServisuPanel />
           <ProvizePanel services={services} />
           <PrepravaDpdPanel services={services} />
+          <PrepravaPplPanel services={services} />
           <ErrorLogsPanel />
         </>
       )}

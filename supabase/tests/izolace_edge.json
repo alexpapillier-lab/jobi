@@ -229,7 +229,8 @@
       ],
       "poznamka": "jen POST; GET bez těla končí 500 místo 405 (robustnost, ne izolace)"
     },
-    "zasilka-dpd": {}
+    "zasilka-dpd": {},
+    "zasilka-ppl": {}
   },
   "vyjimky": {}
 }

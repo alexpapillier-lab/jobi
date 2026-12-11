@@ -113,7 +113,8 @@ export class ChybaDpd extends Error {
   }
 }
 
-async function token(): Promise<string> {
+/** Platný přístupový token přihlášeného (pro volání edge funkcí přepravy). */
+export async function token(): Promise<string> {
   if (!supabase) throw new Error("Není připojení k databázi.");
   const { data } = await supabase.auth.getSession();
   const s = data?.session;

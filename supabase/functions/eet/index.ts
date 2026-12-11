@@ -25,7 +25,7 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 import { mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 import { hlavniKlic, rozsifruj, zasifruj } from "../_shared/eetSifra.ts";
-import { odesliTrzbu, type TrzbaKOdeslani, type VysledekTrzby } from "../_shared/eetOdeslani.ts";
+import { certifikatSedi, odesliTrzbu, type TrzbaKOdeslani, type VysledekTrzby } from "../_shared/eetOdeslani.ts";
 import { RE_EIC } from "../_shared/eet.ts";
 import { ChybaCertifikatu, rozbalP12 } from "./p12.ts";
 
@@ -157,7 +157,7 @@ async function nahratCertifikat(svc: Svc, user: Svc, uid: string, body: Record<s
   if (!p12) throw new Chyba("Vyberte soubor certifikátu (.p12).");
   if (p12.length > (MAX_P12_BAJTU * 4) / 3 + 4) throw new Chyba("Soubor je na pokladní certifikát příliš velký.");
 
-  const { data: n } = await svc.from("eet_nastaveni").select("id, eic").eq("id", nastaveniId).maybeSingle();
+  const { data: n } = await svc.from("eet_nastaveni").select("id, eic, prostredi").eq("id", nastaveniId).maybeSingle();
   if (!n) throw new Chyba("Nastavení EET nenalezeno.", 404);
 
   let r;
@@ -168,7 +168,10 @@ async function nahratCertifikat(svc: Svc, user: Svc, uid: string, body: Record<s
     throw new Chyba("Certifikát nejde přečíst.");
   }
   if (!RE_EIC.test(r.cn)) throw new Chyba(`Certifikát nepatří poplatníkovi EET (CN „${r.cn.slice(0, 40)}“).`);
-  if (n.eic && r.cn !== n.eic) throw new Chyba(`Certifikát je pro ${r.cn}, firma má EIČ ${n.eic}.`);
+  // Na Playgroundu jde i veřejný testovací certifikát (zkušební provoz); v produkci jen certifikát firmy.
+  if (!certifikatSedi(r.cn, n.eic, n.prostredi === "produkce" ? "produkce" : "playground")) {
+    throw new Chyba(`Certifikát je pro ${r.cn}, firma má EIČ ${n.eic}.`);
+  }
   if (r.platnyDo.getTime() < Date.now()) throw new Chyba(`Certifikát vypršel ${r.platnyDo.toISOString().slice(0, 10)}.`);
 
   const sifra = await zasifruj(hlavniKlic(Deno.env.get("EET_SIFROVACI_KLIC")), nastaveniId, { klic: r.klicPkcs8B64, cert: r.certDerB64 });

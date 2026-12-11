@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CAPABILITY_INFO, CAPABILITY_KEYS } from "../../pages/Settings/TeamSettings";
 import { OwnerSettings } from "../../pages/Settings/OwnerSettings";
 import { PrepravaDpdPanel } from "../../pages/Settings/PrepravaDpdPanel";
+import { PrepravaPplPanel } from "../../pages/Settings/PrepravaPplPanel";
 import { ulozNastaveniDpd } from "../../lib/prepravaDpd";
 import { formatInviteEmailReason, textChyby } from "../../utils/errorNormalizer";
 import { sestavHash } from "../smerovani";
@@ -73,6 +74,7 @@ export function TymIntegrace({ id, nazev, sprava, servisy, obnovVse, dialog, nas
 
       <PuvodniZaloha nazev="Tým a správa servisu">{() => <OwnerSettings jen="sprava" vybranyServisId={id} services={servisy} refreshServices={obnovVse} />}</PuvodniZaloha>
       <PuvodniZaloha nazev="Přeprava DPD">{() => <PrepravaDpdPanel services={[{ service_id: id, service_name: nazev }]} />}</PuvodniZaloha>
+      <PuvodniZaloha nazev="Přeprava PPL">{() => <PrepravaPplPanel services={[{ service_id: id, service_name: nazev }]} />}</PuvodniZaloha>
 
       {dpdOtevreno && <DialogDpd id={id} dpd={profil?.dpd ?? null} onZavrit={() => setDpdOtevreno(false)} poUlozeni={sprava.obnov} />}
     </>
