@@ -237,23 +237,28 @@ const POBOCKA_SLOUPCE =
 
 /** Nastavení, název, pobočka a firma zakázky – z toho se skládá název a kontakt servisu. */
 async function nactiZdrojeServisu(svc: Svc, t: TicketRow): Promise<ZdrojeServisu> {
-  const [settingsRes, serviceRes, branchRes, firmaRes] = await Promise.all([
+  const [settingsRes, serviceRes, branchRes, firmaRes, firmyRes] = await Promise.all([
     svc.from("service_settings").select("config").eq("service_id", t.service_id).maybeSingle(),
     svc.from("services").select("name").eq("id", t.service_id).maybeSingle(),
     // Pobočka zakázky: její adresa, telefon a e-mail mají v portálu přednost před firemními.
     t.branch_id
       ? svc.from("branches").select(POBOCKA_SLOUPCE).eq("id", t.branch_id).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
-    // Firma zakázky (víc IČO v servisu): název a účet pro QR platbu.
+    // Firma zakázky (víc IČO v servisu): název, IČO, sídlo a účet pro QR platbu.
     t.firma_id
-      ? svc.from("firmy").select("nazev, bank_account, iban").eq("id", t.firma_id).eq("service_id", t.service_id).maybeSingle()
+      ? svc.from("firmy").select("nazev, bank_account, iban, ico, dic, adresa_ulice, adresa_mesto, adresa_psc").eq("id", t.firma_id).eq("service_id", t.service_id).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
+    // Má servis další firmy? Pak portál ukáže IČO a sídlo i u hlavní firmy.
+    t.firma_id
+      ? Promise.resolve({ count: 1, error: null })
+      : svc.from("firmy").select("id", { count: "exact", head: true }).eq("service_id", t.service_id),
   ]);
   return {
     config: (settingsRes.data?.config ?? {}) as Record<string, unknown>,
     nazevServisu: (serviceRes.data?.name ?? null) as string | null,
     pobocka: (branchRes?.data ?? null) as PobockaRow,
     firma: (firmaRes?.data ?? null) as FirmaRow,
+    viceFirem: (firmyRes?.count ?? 0) > 0,
   };
 }
 

@@ -36,9 +36,26 @@ export function druhPredani(text: string | null | undefined): DruhPredani {
   if (!t) return "osobne";
   // „Osobně – přivezl kurýr firmy“ je pořád osobní převzetí na pobočce.
   if (/^osobn/.test(t)) return "osobne";
+  // „Poštou – DPD – svoz kurýrem“ je zásilka přepravcem, ne kurýr po městě.
+  if (/^(postou|posta|postovn|zasilk|balik)/.test(t)) return "posta";
   if (/kuryr|courier/.test(t)) return "kuryr";
   if (/(^|[^a-z])post(a|ou|ovn|e|y|u\b)|zasilk|balik|\b(dpd|ppl|gls|dhl|ups|fedex|wedo)\b/.test(t)) return "posta";
   return "osobne";
+}
+
+/**
+ * Způsob předání zakázky z dopravy objednávky z webu (web_objednavky.doprava_tam):
+ * bez dopravy prázdné (výchozí způsob servisu), „Osobně“ zůstane, kurýr zůstane,
+ * jiný dopravce („DPD“, „Zásilkovna“) = „Poštou – DPD“. Druh pak odpovídá
+ * druh_predani_objednavky v SQL (firma objednávky = firma zakázky).
+ */
+export function predaniZObjednavky(doprava: string | null | undefined): string {
+  const text = String(doprava ?? "").trim();
+  if (!text) return "";
+  const t = bezDiakritiky(text);
+  // „DPD – svoz kurýrem" je pořád zásilka; kurýr jen když tak doprava začíná.
+  if (/^(osobn|post|kury|prostrednictvim kury)/.test(t)) return text;
+  return `Poštou – ${text}`;
 }
 
 /** Platné druhy z uložené podmínky (cokoli jiného se zahodí, pořadí podle DRUHY_PREDANI). */

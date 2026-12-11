@@ -14,6 +14,14 @@ describe("ticketDocumentData", () => {
     expect([r.getFullYear(), r.getMonth(), r.getDate()]).toEqual([2027, 4, 15]);
   });
 
+  it("firma zakázky: zápis v rejstříku a neplátce DPH jdou na doklad (companyDataForFirma)", () => {
+    const d = ticketDocumentData(zakazka({}), { name: "C s.r.o.", registration: "OR C 1", vatPayer: false, dic: "" });
+    expect(d.service.registration).toBe("OR C 1");
+    expect(d.totals?.vatPayer).toBe(false);
+    // Hlavní firma beze změny: vatPayer se neposílá.
+    expect(ticketDocumentData(zakazka({}), { name: "Servis" }).totals?.vatPayer).toBeUndefined();
+  });
+
   it("sleva se promítne do celkové částky na dokladu", () => {
     const d = ticketDocumentData(zakazka({ performedRepairs: [{ id: "a", name: "Displej", type: "manual", price: 1000 }], discountType: "percentage", discountValue: 10 } as Partial<TicketEx>), {});
     expect(d.totals?.total).toBe(900);

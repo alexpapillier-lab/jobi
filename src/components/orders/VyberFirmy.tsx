@@ -14,8 +14,8 @@ export function VyberFirmy({ firmy, hodnota, nazevHlavni, onZmena, ariaLabel, ja
   /** Malý štítek v hlavičce detailu místo běžného pole. */
   jakoStitek?: boolean;
   disabled?: boolean;
-  /** Volba „Podle pravidel“ (příjem): vybraná, když `jeVybrana`; `onVyber` ji zapne. */
-  auto?: { jeVybrana: boolean; onVyber: () => void };
+  /** Volba „Podle pravidel“: vybraná, když `jeVybrana`; `onVyber` ji zapne. `popis` = firma, kterou pravidla určila. */
+  auto?: { jeVybrana: boolean; onVyber: () => void; popis?: string };
 }) {
   const nabidka = firmy.filter((f) => !f.archivovana || f.id === hodnota);
   if (nabidka.length === 0) return null;
@@ -38,7 +38,7 @@ export function VyberFirmy({ firmy, hodnota, nazevHlavni, onZmena, ariaLabel, ja
       }}
       style={styl}
     >
-      {auto && <option value="__auto__">Firma podle pravidel</option>}
+      {auto && <option value="__auto__">{auto.popis ? `Podle pravidel: ${auto.popis}` : "Firma podle pravidel"}</option>}
       <option value="">{nazevHlavni || "Hlavní firma"}</option>
       {nabidka.map((f) => (
         <option key={f.id} value={f.id}>{f.nazev}{f.archivovana ? " (archivovaná)" : ""}</option>

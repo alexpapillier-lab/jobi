@@ -609,7 +609,7 @@ export const POPIS = {
       },
       "get": {
         "summary": "Stav objednávky a zakázky v jobi",
-        "description": "```bash\ncurl \"https://api.appjobi.com/v1/orders?external_id=SRV-2026-0123\" -H \"Authorization: Bearer jobi_…\"\n```\nOdpověď se necachuje.\n",
+        "description": "```bash\ncurl \"https://api.appjobi.com/v1/orders?external_id=SRV-2026-0123\" -H \"Authorization: Bearer jobi_…\"\n```\nOdpověď se necachuje.\n\n**Kdo zakázku přijme (servis s víc firmami):** s `preview=company` vrátí\nfirmu (název, IČO, sídlo), na kterou bude zakázka – ještě před odesláním\nobjednávky, aby ji web ukázal na zakázkovém listu k podpisu. Určí ji\npravidla v Nastavení → Firmy podle zařízení, dopravy, pobočky\na zákazníka. `{ \"company\": null }` = servis pravidla nemá, platí údaje\nz webu jako dosud.\n\n```bash\ncurl \"https://api.appjobi.com/v1/orders?preview=company&device=Dyson%20V15&shipping=DPD\" -H \"Authorization: Bearer jobi_…\"\n```\n",
         "security": [
           {
             "TokenApi": []
@@ -619,16 +619,90 @@ export const POPIS = {
           {
             "name": "external_id",
             "in": "query",
-            "required": true,
+            "description": "Číslo objednávky (bez `preview`)",
             "schema": {
               "type": "string",
               "maxLength": 100
+            }
+          },
+          {
+            "name": "preview",
+            "in": "query",
+            "description": "`company` – jen určit firmu pro novou objednávku",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "company"
+              ]
+            }
+          },
+          {
+            "name": "device",
+            "in": "query",
+            "description": "Pro preview: zařízení jako v `device.name`",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "model_id",
+            "in": "query",
+            "description": "Pro preview: `device.model_id`",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "shipping",
+            "in": "query",
+            "description": "Pro preview: `shipping.inbound` (prázdné = osobně)",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "branch_id",
+            "in": "query",
+            "description": "Pro preview: `branch_id`",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "phone",
+            "in": "query",
+            "description": "Pro preview: `customer.phone` (stálý zákazník servisu)",
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Pro preview: `customer.name`",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "company",
+            "in": "query",
+            "description": "Pro preview: `customer.company`",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "Objednávka",
+            "description": "Objednávka, nebo s `preview=company` firma",
             "content": {
               "application/json": {
                 "schema": {
@@ -636,6 +710,16 @@ export const POPIS = {
                   "properties": {
                     "order": {
                       "$ref": "#/components/schemas/StavObjednavky"
+                    },
+                    "company": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/PrijemceZakazky"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   }
                 }
@@ -660,15 +744,52 @@ export const POPIS = {
     "/order-form": {
       "get": {
         "summary": "Nastavení vložitelného formuláře objednávky",
-        "description": "404, když servis formulář nemá zapnutý (Nastavení → API → Objednávky z webu) nebo nemá veřejné API.",
+        "description": "404, když servis formulář nemá zapnutý (Nastavení → API → Objednávky z webu) nebo nemá veřejné API.\n\nS `firma=1` vrátí místo nastavení `{ \"firma\": { nazev, ico, sidlo } | null }` – kdo zakázku\npřijme podle pravidel v Nastavení → Firmy (formulář to ukáže nad souhlasem). null = servis\npravidla nemá.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/Service"
+          },
+          {
+            "name": "firma",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          },
+          {
+            "name": "device",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "model_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "handoff",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "osobne",
+                "postou"
+              ]
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Nastavení",
+            "description": "Nastavení (s `firma=1` firma)",
             "content": {
               "application/json": {
                 "schema": {
@@ -686,6 +807,32 @@ export const POPIS = {
                         "null"
                       ],
                       "description": "Odkaz na obchodní podmínky"
+                    },
+                    "firma": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "nazev": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "ico": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "sidlo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
                     }
                   }
                 }
@@ -786,7 +933,7 @@ export const POPIS = {
         },
         "responses": {
           "201": {
-            "description": "Přijato – { ok: true, number: \"JOBI-261013-7KQ2MX\" }"
+            "description": "Přijato – { ok: true, number: \"JOBI-261013-7KQ2MX\" }; u servisu s víc firmami i firma: { nazev, ico, sidlo }"
           },
           "400": {
             "description": "Chybí nebo je špatně vyplněné pole"
@@ -2383,6 +2530,36 @@ export const POPIS = {
           },
           "ticket": {
             "$ref": "#/components/schemas/ZakazkaVeWebhooku"
+          },
+          "company": {
+            "$ref": "#/components/schemas/PrijemceZakazky",
+            "description": "Jen u servisu s víc firmami (pravidla v Nastavení → Firmy) – kdo zakázku přijímá."
+          }
+        }
+      },
+      "PrijemceZakazky": {
+        "type": "object",
+        "description": "Firma, která zakázku přijímá (víc firem / IČO v jednom servisu).",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ico": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "null = firma ještě nemá IČO"
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Sídlo v jednom řádku"
           }
         }
       },
