@@ -97,12 +97,15 @@ test("po vydání zakázky vznikne koncept faktury jen jednou", async ({ page })
     await page.waitForTimeout(3000);
     await expect(page.getByRole("button", { name: "Zkontrolovat a vystavit fakturu" }).first()).toBeVisible();
 
-    // Koncept otevřený z detailu: položka z hodinové práce, 1 200 Kč.
+    /* Koncept se z detailu otevře rovnou v editoru faktury (kontrola a
+       vystavení) – položky jsou tam v polích formuláře, ne jako text. */
     await zkontrolovat.click();
     const faktury = page.locator('[data-tour="page-invoices"]');
     await expect(faktury.getByText(cislo!).first()).toBeVisible({ timeout: 30_000 });
-    await expect(faktury.getByText(/Diagnostika \(E2E autofaktura\)/).first()).toBeVisible({ timeout: 20_000 });
-    await expect(faktury.getByText(/Vytvořeno automaticky při změně stavu zakázky/).first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByPlaceholder("Název položky").first()).toHaveValue(/Diagnostika \(E2E autofaktura\)/, { timeout: 20_000 });
+    await expect(faktury.getByText("1 200,00 Kč").first()).toBeVisible({ timeout: 20_000 });
+    // Zpět do seznamu bez úprav – koncept zůstane, jak ho připravil server.
+    await page.getByRole("button", { name: "Zpět na seznam faktur" }).click();
 
     // V seznamu faktur je pro zákazníka jediný doklad a lišta konceptů ke kontrole.
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "invoices" } })));
@@ -111,6 +114,9 @@ test("po vydání zakázky vznikne koncept faktury jen jednou", async ({ page })
     // Řádky seznamu (detail faktury vpravo nese číslo taky, proto ne getByText).
     await expect(faktury.locator("td.fa-cislo, button.fa-karta")).toHaveCount(1, { timeout: 20_000 });
   } finally {
+    // Otevřený editor faktury by přechod do Nastavení zdržel – nejdřív zavřít.
+    const zpet = page.getByRole("button", { name: "Zpět na seznam faktur" });
+    if (await zpet.isVisible().catch(() => false)) await zpet.click().catch(() => undefined);
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "orders" } }))).catch(() => undefined);
     await zavriDetail(page).catch(() => undefined);
     await nastavAutomatickouFakturu(page, false).catch(() => undefined);
