@@ -77,8 +77,10 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
   const set = <K extends keyof KonceptReklamace>(pole: K, hodnota: KonceptReklamace[K]) => r.setKoncept((p) => ({ ...p, [pole]: hodnota }));
   // U reklamace z objednávky jsou bez hledání nahoře navržené zakázky (shoda SN/telefonu).
   const nalezene = useMemo(
-    () => (r.koncept.objednavka && !dotaz.trim() && r.navrhy.length > 0 ? r.navrhy : najdiZakazky(cloudTickets, dotaz)),
-    [cloudTickets, dotaz, r.koncept.objednavka, r.navrhy],
+    () => ((r.koncept.objednavka || r.koncept.prijata) && !dotaz.trim() && r.navrhy.length > 0
+      ? r.navrhy
+      : najdiZakazky(cloudTickets, dotaz).filter((t) => t.id !== r.koncept.prijata?.ticketId)),
+    [cloudTickets, dotaz, r.koncept.objednavka, r.koncept.prijata, r.navrhy],
   );
   const handoff = getHandoffOptions();
   const err = (pole: string) => (r.ukazChybu(pole) ? <div style={fieldHint}>{r.chyby[pole]}</div> : null);
@@ -173,6 +175,22 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
               </button>
             </div>
           )}
+          {k.prijata && (
+            <div role="status" style={{ display: "grid", gap: 6, fontSize: 13, padding: "8px 12px", borderRadius: 10, background: "var(--accent-soft)", border: "1px solid color-mix(in srgb, var(--accent) 35%, transparent)" }}>
+              <span>
+                Ze zakázky <strong>{k.prijata.kod ?? "—"}</strong> – údaje z příjmu (SN, stav, příslušenství, převzetí, fotky) jsou převzaté.
+                {" "}Níže vyberte <strong>původní zakázku</strong>, jejíž opravu zákazník reklamuje.
+              </span>
+              <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+                <input
+                  type="checkbox"
+                  checked={k.prijata.smazat}
+                  onChange={(e) => r.setKoncept((p) => (p.prijata ? { ...p, prijata: { ...p.prijata, smazat: e.target.checked } } : p))}
+                />
+                Po založení reklamace přesunout zakázku {k.prijata.kod ?? ""} do smazaných (ať zařízení není v systému dvakrát)
+              </label>
+            </div>
+          )}
           {/* ===== ZDROJOVÁ ZAKÁZKA ===== */}
           <div data-tour="nova-reklamace-zdroj" style={{ ...card, ...stylSekce("opravy") }}>
             <SectionHeading icon={<InboxIcon size={16} />} size="sm" barva={BARVA_SEKCE.opravy}>Zdrojová zakázka</SectionHeading>
@@ -252,8 +270,8 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
                   onChange={(e) => setDotaz(e.target.value)}
                   style={{ ...baseFieldInput, marginBottom: 10 }}
                 />
-                {k.objednavka && !dotaz.trim() && r.navrhy.length > 0 && (
-                  <div style={{ ...subHeading, marginTop: 0 }}>Navrženo podle SN a telefonu z objednávky</div>
+                {(k.objednavka || k.prijata) && !dotaz.trim() && r.navrhy.length > 0 && (
+                  <div style={{ ...subHeading, marginTop: 0 }}>Navrženo podle SN a telefonu {k.prijata ? "z přijaté zakázky" : "z objednávky"}</div>
                 )}
                 <div style={{ maxHeight: 240, overflowY: "auto", display: "grid", gap: 6, marginBottom: 10 }}>
                   {nalezene.length === 0 ? (
