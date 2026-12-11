@@ -30,7 +30,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { urlDorucenek } from "../_shared/smsDorucenky.ts";
-import { dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, textProSms, vazbaProOdeslani, rozborSms, hlaskaPrilisDlouha, jePrvniZprava, HLASKA_ODHLASENO, hlaskaPredvolby, povolenaPredvolba, predvolbySms, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
+import { dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, textProSms, vazbaProOdeslani, rozborSms, hlaskaPrilisDlouha, jePrvniZprava, doplnkySmsZConfigu, type DoplnkySms, HLASKA_ODHLASENO, hlaskaPredvolby, povolenaPredvolba, predvolbySms, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
 import { escapeHtml } from "../_shared/html.ts";
 import { castkaBezMeny, cenaZakazky, formatujCastku, naHalere } from "../_shared/penize.ts";
 import {
@@ -167,6 +167,8 @@ type ServiceCtx = {
   serviceId: string;
   statuses: Map<string, StatusInfo>;
   serviceName: string;
+  /** Podpis a dovětek STOP v SMS (Nastavení → SMS). */
+  smsDoplnky: DoplnkySms;
   servicePhone: string;
   serviceEmail: string;
   /** „Dlouhá 12, 110 00 Praha“ z údajů firmy. */
@@ -336,6 +338,7 @@ async function loadServiceCtx(svc: SupabaseClient, serviceId: string): Promise<S
     serviceId,
     statuses,
     serviceName: strOrNull(cd.name) ?? strOrNull(serviceRes.data?.name) ?? "",
+    smsDoplnky: doplnkySmsZConfigu(config),
     servicePhone: strOrNull(cd.phone) ?? "",
     serviceEmail: strOrNull(cd.email) ?? "",
     serviceAddress: formatAdresa(cd.addressStreet, cd.addressCity, cd.addressZip),
@@ -541,7 +544,7 @@ async function actionSms(
 
   // Identifikace servisu a STOP v první zprávě; segmenty a balíček se
   // počítají z toho, co skutečně odejde. Text se nezkracuje.
-  const rozbor = rozborSms(text, ctx.serviceName, await jePrvniZprava(svc, ctx.serviceId, telefon));
+  const rozbor = rozborSms(text, ctx.serviceName, await jePrvniZprava(svc, ctx.serviceId, telefon), { doplnky: ctx.smsDoplnky, ucel });
   if (rozbor.prilisDlouha) return ["error", `${hlaskaPrilisDlouha(rozbor)} Upravte šablonu automatizace.`];
   const body = rozbor.text;
 

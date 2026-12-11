@@ -6,7 +6,7 @@
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { SMS_MAX_BODY_LENGTH, dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, vazbaProOdeslani, rozborSms, hlaskaPrilisDlouha, jePrvniZprava, nazevServisuProSms, HLASKA_ODHLASENO, hlaskaPredvolby, povolenaPredvolba, predvolbySms, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
+import { SMS_MAX_BODY_LENGTH, dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, vazbaProOdeslani, rozborSms, hlaskaPrilisDlouha, jePrvniZprava, smsNastaveniServisu, HLASKA_ODHLASENO, hlaskaPredvolby, povolenaPredvolba, predvolbySms, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
 import { zamceniServisu, statusZamceni, mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 import { zapisChybu } from "../_shared/chyby.ts";
 import { urlDorucenek } from "../_shared/smsDorucenky.ts";
@@ -205,11 +205,12 @@ serve(async (req) => {
        je nové odeslání), jen už nepřetáhne strop. */
     // Sdílené číslo platformy: zpráva musí říct, který servis píše, a první
     // zpráva zákazníkovi i jak se odhlásit. Segmenty až z výsledného textu.
-    const [nazevServisu, prvniZprava] = await Promise.all([
-      nazevServisuProSms(svc, serviceId),
+    // Podpis a dovětek jde u servisních zpráv vypnout/upravit (Nastavení → SMS).
+    const [{ nazev: nazevServisu, doplnky }, prvniZprava] = await Promise.all([
+      smsNastaveniServisu(svc, serviceId),
       jePrvniZprava(svc, serviceId, to),
     ]);
-    const rozbor = rozborSms(messageBody, nazevServisu, prvniZprava);
+    const rozbor = rozborSms(messageBody, nazevServisu, prvniZprava, { doplnky, ucel: "servisni" });
     if (rozbor.prilisDlouha) {
       // Nezkracuje se – obsluha musí text upravit sama.
       return new Response(
