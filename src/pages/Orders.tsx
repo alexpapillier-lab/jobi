@@ -114,6 +114,7 @@ import { useNovaZakazkaKoncept } from "./Orders/hooks/useNovaZakazkaKoncept";
 import { useKatalogASklad } from "./Orders/hooks/useKatalogASklad";
 import { useFiltrSeznamu } from "./Orders/hooks/useFiltrSeznamu";
 import { useFakturyZakazek } from "./Orders/hooks/useFakturyZakazek";
+import { useAutomatickaFaktura } from "./Orders/hooks/useAutomatickaFaktura";
 import { useOdkudCestuji } from "./Orders/hooks/useOdkudCestuji";
 import { stitekFaktury } from "../lib/fakturyZakazek";
 import { SeznamZakazek } from "./Orders/SeznamZakazek";
@@ -714,7 +715,9 @@ export default function Orders({
      z invoice_tickets, takže platí i pro souhrnnou fakturu za víc zakázek;
      záloha dál přes invoices.ticket_id (viz lib/fakturyZakazek). */
   const fakturyZapnute = !!(onCreateInvoice || onOpenInvoice);
-  const fakturaByTicketId = useFakturyZakazek(activeServiceId, fakturyZapnute, !closeDetailWhen);
+  // Automatická faktura při změně stavu (server); tady jen šťouchnutí a výsledek.
+  const autoFaktura = useAutomatickaFaktura(activeServiceId, fakturyZapnute, detailId);
+  const fakturaByTicketId = useFakturyZakazek(activeServiceId, fakturyZapnute, !closeDetailWhen, autoFaktura.obnova);
   const odkudCestuji = useOdkudCestuji(activeServiceId, zasilkyZapnuty && hasBranches);
   const invoiceIdByTicketId = useMemo(() => {
     const m: Record<string, string> = {};
@@ -1652,6 +1655,7 @@ export default function Orders({
             statusKey: next,
             hasRules: hasAutomationRulesFor(next),
           });
+          autoFaktura.poZmeneStavu(ticketId, next);
         }
       return true;
       } catch (err: any) {
@@ -2580,6 +2584,8 @@ export default function Orders({
             onCreateInvoice={onCreateInvoice}
             onOpenInvoice={onOpenInvoice}
             invoiceIdByTicketId={invoiceIdByTicketId}
+            autoFaktura={autoFaktura.vysledekDetailu}
+            onAutoFakturuZnovu={autoFaktura.zkusitZnovu}
             dph={dph}
             setTicketHistoryModalOpen={setTicketHistoryModalOpen}
             onNovaReklamaceZeZakazky={(t) => novaReklamace.otevri(t)}
