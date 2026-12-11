@@ -29,6 +29,7 @@ import {
   uzavrit,
   vratit,
   zapisPohyb,
+  PlatbaNeaktualni,
   zaplatit,
   type KZaplaceni,
   type NastaveniPokladny,
@@ -333,6 +334,17 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
       zaokrouhleni: v.zaokrouhleni,
       klic: v.klic,
       eetEvidovat: v.eetEvidovat,
+      // Souběh: platba projde, jen když na zakázce mezitím nikdo jiný neplatil.
+      zaplacenoDosud: polozka.ticketId ? polozka.zaplaceno : null,
+      casPlatby: v.casPlatby,
+    }).catch((e: unknown) => {
+      if (e instanceof PlatbaNeaktualni) {
+        setOkno(null);
+        void nactiKZ();
+        void nactiZaklad();
+        showToast(e.message, "error");
+      }
+      throw e;
     });
     const noveIds = [platba.id];
     setHledat("");
