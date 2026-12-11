@@ -254,7 +254,12 @@ export function PlatbaOkno({
       {zpusob === "transfer" && eetAktivni && <VolbaProvozovny value={naProvozovne} onChange={setNaProvozovne} />}
 
       {zaloha || bezCeny ? (
-        <PoleCastky value={castkaText} onChange={setCastkaText} label={zaloha ? "Výše zálohy" : "Částka (zakázka nemá cenu)"} onEnter={() => void potvrdit()} />
+        <>
+          <PoleCastky value={castkaText} onChange={setCastkaText} label={zaloha ? "Výše zálohy" : "Částka (zakázka nemá cenu)"} onEnter={() => void potvrdit()} />
+          {bezCeny && polozka.zaplaceno > 0 && (
+            <div style={{ fontSize: 12, color: "var(--muted)", marginTop: -8 }}>Na zakázce je už zaplaceno {kc(polozka.zaplaceno)}.</div>
+          )}
+        </>
       ) : (
         <div style={{ display: "grid", gap: 4, padding: "14px 16px", borderRadius: 14, background: "var(--panel-2)", border: "1px solid var(--border)" }}>
           <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 700 }}>K zaplacení</span>

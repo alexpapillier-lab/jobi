@@ -101,9 +101,11 @@ test("okno platby: souběh dvou zařízení a skutečný čas platby po výpadku
     expect((await platby()).map((x) => Number(x.castka)), "druhá platba se nezapsala").toEqual([50]);
 
     // ── 2) Skutečný čas platby ─────────────────────────────────────────────
-    // Tlačítko po obnovení ukazuje zaplacenou částku; další platba (doplatek) jde přes něj.
-    await page.getByRole("button", { name: /Zaplaceno 50/ }).click();
+    // Zakázka bez ceny má i po platbě tlačítko „Zaplatit“. Okno musí znát
+    // aktuální stav (zaplaceno 50), jinak by doplatek server zase odmítl.
+    await page.getByRole("button", { name: /^Zaplatit/ }).click();
     await expect(okno).toBeVisible();
+    await expect(okno.getByText(/Na zakázce je už zaplaceno 50/)).toBeVisible({ timeout: 15_000 });
     await okno.getByLabel("Částka (zakázka nemá cenu)").fill("30");
     await okno.getByRole("button", { name: /Zadat skutečný čas platby/ }).click();
     const pole = okno.getByLabel("Skutečný čas platby");
