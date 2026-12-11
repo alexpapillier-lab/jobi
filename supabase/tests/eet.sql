@@ -252,7 +252,7 @@ select testy.rovno((select count(*)::int from public.eet_trzby t join public.pok
 
 -- ── 6) Faktura mimo pokladnu ─────────────────────────────────────────────
 select testy.rovno(testy.chyba($$update public.invoices set status = 'paid', paid_at = now(), payment_method = 'cash' where id = 'ee000000-0000-4000-8000-0000000000e2'$$),
-  'Firma eviduje tržby v EET: platbu hotově nebo kartou zapište v Pokladně, faktura se označí jako zaplacená sama.',
+  'Firma eviduje tržby v EET: platbu hotově nebo kartou zapište v Pokladně, faktura se označí jako zaplacená sama. Platby v Pokladně zatím pokrývají 0,00 z 700,00 Kč.',
   '6 faktura firmy s EET nejde zaplatit hotově mimo pokladnu');
 update public.invoices set status = 'paid', paid_at = now(), payment_method = 'transfer' where id = 'ee000000-0000-4000-8000-0000000000e2';
 select testy.rovno((select status from public.invoices where id = 'ee000000-0000-4000-8000-0000000000e2'), 'paid', '6 převodem ji označit jde');

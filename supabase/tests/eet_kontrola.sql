@@ -104,7 +104,7 @@ update public.eet_nastaveni set rezim = 'vypnuto', aktivni_od = null where firma
 set local role authenticated;
 select testy.prihlas('00000000-0000-0000-0000-0000000ee801');
 select testy.rovno(testy.chyba($$update public.invoices set status = 'paid', paid_at = now(), payment_method = 'cash' where id = 'ef000000-0000-4000-8000-0000000000e2'$$),
-  'Firma eviduje tržby v EET: platbu hotově nebo kartou zapište v Pokladně, faktura se označí jako zaplacená sama.',
+  'Firma eviduje tržby v EET: platbu hotově nebo kartou zapište v Pokladně, faktura se označí jako zaplacená sama. Platby v Pokladně zatím pokrývají 0,00 z 650,00 Kč.',
   'K5 faktura hlavní firmy (zakázka firmy bez EET) nejde zaplatit hotově mimo pokladnu');
 reset role;
 update public.eet_nastaveni set rezim = 'jobi', aktivni_od = now() - interval '1 minute' where firma_id = 'ef000000-0000-4000-8000-0000000000f1';
