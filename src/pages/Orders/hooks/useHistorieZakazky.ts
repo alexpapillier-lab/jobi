@@ -9,11 +9,12 @@ import { autorProOstatni } from "../../../lib/rootOwner";
 import type { ZaznamHistorie } from "../HistorieZakazkyModal";
 import { historiePrepravy, nactiZasilkyZakazky } from "../../../lib/zasilky";
 import { nactiObjednavkyDpdZasilek } from "../../../lib/prepravaDpd";
+import { nactiZasilkyPplZasilek } from "../../../lib/prepravaPpl";
 import { getCachedBranch } from "../../../lib/branches";
 import { nactiPrezdivkyClenu } from "../../../lib/profilyClenu";
 
 /**
- * Přeprava zakázky (zásilky mezi pobočkami, DPD) jako řádky historie.
+ * Přeprava zakázky (zásilky mezi pobočkami, DPD, PPL) jako řádky historie.
  * Je to doplněk – když se nenačte (servis bez zásilek, výpadek), historie
  * zakázky se ukáže i bez něj.
  */
@@ -21,9 +22,13 @@ async function nactiPrepravu(ticketId: string, serviceId: string): Promise<Zazna
   try {
     const zasilky = await nactiZasilkyZakazky(ticketId);
     if (zasilky.length === 0) return [];
-    const dpd = await nactiObjednavkyDpdZasilek(zasilky.map((z) => z.id)).catch(() => []);
+    const ids = zasilky.map((z) => z.id);
+    const [dpd, ppl] = await Promise.all([
+      nactiObjednavkyDpdZasilek(ids).catch(() => []),
+      nactiZasilkyPplZasilek(ids).catch(() => []),
+    ]);
     const nazev = (id: string) => getCachedBranch(serviceId, id)?.name ?? "jiná pobočka";
-    return historiePrepravy(ticketId, zasilky, dpd, nazev).map((u) => ({
+    return historiePrepravy(ticketId, zasilky, dpd, nazev, ppl).map((u) => ({
       id: u.id,
       action: "preprava",
       changed_by: u.kdo,

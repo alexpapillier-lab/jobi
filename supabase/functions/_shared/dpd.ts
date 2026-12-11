@@ -98,6 +98,8 @@ export function telefonProDpd(s: string | null | undefined): string | undefined 
   if (t.startsWith("+")) return t;
   if (t.startsWith("00")) return `+${t.slice(2)}`;
   if (t.length === 9) return `+420${t}`;
+  // „420 777 …“ bez plus: DPD posílá SMS o příjezdu kurýra jen na tvar +420…
+  if (/^42[01]\d{9}$/.test(t)) return `+${t}`;
   return t;
 }
 
@@ -108,7 +110,8 @@ export function adresaPobocky(b: PobockaProDpd, nazevServisu: string): AdresaDpd
   const psc = String(b.address_zip ?? "").replace(/\s/g, "");
   const telefon = telefonProDpd(b.phone);
   if (!ulice.street || !ulice.houseNumber || !mesto || !/^\d{5}$/.test(psc) || !telefon) return null;
-  const email = b.email?.trim() || undefined;
+  // E-mail bez mezer – DPD na něj posílá avízo o příjezdu kurýra.
+  const email = b.email?.replace(/\s+/g, "") || undefined;
   return {
     info: { name1: (b.company_name?.trim() || nazevServisu.trim() || b.name).slice(0, 35), contact: { phone: telefon, ...(email ? { email } : {}) } },
     address: { street: ulice.street, houseNumber: ulice.houseNumber, city: mesto, postalCode: psc, country: { isoAlpha2: "CZ" } },
