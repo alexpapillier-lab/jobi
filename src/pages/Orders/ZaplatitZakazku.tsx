@@ -14,6 +14,7 @@ import {
   type Pokladna,
 } from "../../lib/pokladna";
 import { PlatbaOkno, type VysledekPlatby } from "../Pokladna/Okna";
+import { eetPoPlatbe, eetVJobiZapnuta, useEetNastaveni } from "../../lib/eet";
 import { kc } from "../Pokladna/format";
 
 /**
@@ -46,6 +47,8 @@ export function ZaplatitZakazku({
   const [pokladny, setPokladny] = useState<Pokladna[]>([]);
   const [polozka, setPolozka] = useState<KZaplaceni | null>(null);
   const [otevreno, setOtevreno] = useState(false);
+  const { nastaveni: eetNastaveni } = useEetNastaveni(serviceId);
+  const eetAktivni = eetVJobiZapnuta(eetNastaveni);
 
   const nacti = useCallback(async () => {
     try {
@@ -78,7 +81,7 @@ export function ZaplatitZakazku({
   const cilovyStav = stavPoZaplaceni(nastaveni, statuses);
 
   const potvrdit = async (v: VysledekPlatby) => {
-    await zaplatit({
+    const platba = await zaplatit({
       pokladnaId: pokladna.id,
       druh: v.zaloha ? "zaloha" : polozka.invoiceId ? "faktura" : "zakazka",
       castka: v.castka,
@@ -86,16 +89,26 @@ export function ZaplatitZakazku({
       ticketId,
       invoiceId: v.zaloha ? null : polozka.invoiceId,
       zaokrouhleni: v.zaokrouhleni,
+      klic: v.klic,
+      eetEvidovat: v.eetEvidovat,
     });
+    const noveIds = [platba.id];
     const co = polozka.kod || polozka.nazev;
     if (v.dysko > 0) {
       try {
-        await zapisPohyb({ pokladnaId: pokladna.id, druh: "prijem", castka: v.dysko, zpusob: v.zpusob, kategorie: "Dýško", popis: co });
+        const d = await zapisPohyb({ pokladnaId: pokladna.id, druh: "prijem", castka: v.dysko, zpusob: v.zpusob, kategorie: "Dýško", popis: co, klic: v.klicDysko, eetEvidovat: v.eetEvidovat, kPlatbe: platba.id });
+        noveIds.push(d.id);
       } catch (e) {
         showToast(`Platba zapsána, ale dýško ${kc(v.dysko)} ne: ${e instanceof Error ? e.message : "chyba"}. Zapište ho ručně v Pokladně jako příjem.`, "error");
       }
     }
     setOtevreno(false);
+    // EET: tržba odejde hned; co se nepovede, dopošle server a ukáže Pokladna.
+    if (eetAktivni) {
+      void eetPoPlatbe(noveIds).then((problemy) => {
+        if (problemy.length) showToast(`EET: ${problemy[0].chyba ?? "tržbu se nepodařilo zaevidovat"} – detail v Pokladně.`, "error");
+      });
+    }
     const meni = !v.zaloha && cilovyStav && stav !== cilovyStav && !(stav && getByKey(stav)?.isFinal);
     if (!meni) {
       showToast(`${v.zaloha ? "Záloha" : "Zaplaceno"} ${kc(v.castka)}${v.dysko > 0 ? ` + dýško ${kc(v.dysko)}` : ""} · ${co}`, "success");
@@ -134,6 +147,7 @@ export function ZaplatitZakazku({
           zaokrouhlovat={nastaveni.zaokrouhlovat}
           stavPoPlatbe={cilovyStav && !(stav && getByKey(stav)?.isFinal) && stav !== cilovyStav ? getByKey(cilovyStav)?.label ?? null : null}
           pokladna={kandidati.length > 1 ? pokladna.nazev : undefined}
+          eetAktivni={eetAktivni}
           onClose={() => setOtevreno(false)}
           onPotvrdit={potvrdit}
         />
