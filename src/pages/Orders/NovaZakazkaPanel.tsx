@@ -14,6 +14,7 @@ import type React from "react";
 import { useEffect, useState } from "react";
 import { VyberFirmy } from "../../components/orders/VyberFirmy";
 import type { Firma } from "../../lib/firmy";
+import { zarizeniNeurcene, type VysledekVyberu } from "../../lib/firmyPravidla";
 import { createPortal } from "react-dom";
 import { Button } from "../../components/ui";
 import { SectionHeading } from "../../components/SectionHeading";
@@ -67,8 +68,8 @@ type Props = {
   /** Další firmy servisu (Nastavení → Firmy); prázdné = výběr se neukáže. */
   firmy: Firma[];
   nazevHlavniFirmy: string;
-  /** Firma zařízení podle pravidel (Nastavení → Firmy); bez pravidel undefined. */
-  firmaPodlePravidel?: (deviceLabel: string) => string | null;
+  /** Náhled firmy podle pravidel (Nastavení → Firmy); bez zapnutých pravidel undefined. Rozhoduje server. */
+  firmaPodlePravidel?: (dev: { label: string; predani: string | null }) => VysledekVyberu;
   closeNewOrder: () => void;
   discardNewOrder: () => void;
   createTicket: () => void;
@@ -360,18 +361,34 @@ export function NovaZakazkaPanel({
     </div>
 
     <div ref={newOrderBodyRef} style={{ marginTop: 14, display: "grid", gap: 14 }}>
-      {/* Firma podle pravidel: u každého zařízení je vidět, na kterou firmu připadne. */}
+      {/* Firma podle pravidel: u každého zařízení je vidět, na kterou firmu připadne (náhled – rozhodne server). */}
       {firmaPodlePravidel && newDraft.firmaId === undefined && (() => {
         const radky = (newDraft.devices ?? [])
-          .map((d) => (d.deviceLabel || "").trim())
-          .filter(Boolean)
-          .map((label) => {
-            const id = firmaPodlePravidel(label);
-            return `${label} → ${id ? (firmy.find((f) => f.id === id)?.nazev ?? "neznámá firma") : (nazevHlavniFirmy || "hlavní firma")}`;
+          .map((d) => ({ label: (d.deviceLabel || "").trim(), predani: d.handoffMethod || null }))
+          .filter((d) => d.label)
+          .map((d) => {
+            const v = firmaPodlePravidel(d);
+            if (!v.pouzit) return { text: `${d.label} → pravidla ještě neplatí (${nazevHlavniFirmy || "hlavní firma"})`, bezIco: null as string | null, neurcene: false };
+            const f = v.firmaId ? firmy.find((x) => x.id === v.firmaId) : null;
+            // Žádné pravidlo nesedělo, protože zařízení je jen „Ostatní“ / „Jiné“ nebo Dyson bez řady.
+            const neurcene = v.pravidloId === null && zarizeniNeurcene({ label: d.label });
+            return { text: `${d.label} → ${v.firmaId ? (f?.nazev ?? "neznámá firma") : (nazevHlavniFirmy || "hlavní firma")}`, bezIco: f && !f.ico.trim() ? f.nazev : null, neurcene };
           });
+        const bezIco = [...new Set(radky.map((r) => r.bezIco).filter((x): x is string => !!x))];
+        const neurcene = radky.some((r) => r.neurcene);
         return radky.length > 0 ? (
           <div data-testid="firma-podle-pravidel" style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.5 }}>
-            Firma podle pravidel: {radky.join(" · ")}
+            Firma podle pravidel: {radky.map((r) => r.text).join(" · ")}
+            {neurcene && (
+              <div data-testid="firma-doplnte-zarizeni" style={{ color: "var(--warning-text)" }}>
+                Firma podle výchozího pravidla – doplňte zařízení (značku a model), ať se zakázka přiřadí správně.
+              </div>
+            )}
+            {bezIco.length > 0 && (
+              <div role="alert" style={{ color: "var(--danger-text)", fontWeight: 700 }}>
+                Pozor: {bezIco.join(", ")} nemá IČO – na zakázkovém listu bude chybět.
+              </div>
+            )}
           </div>
         ) : null;
       })()}

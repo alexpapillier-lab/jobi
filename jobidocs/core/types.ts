@@ -58,6 +58,8 @@ export type Party = {
   phone?: string;
   email?: string;
   web?: string;
+  /** Zápis v obchodním / živnostenském rejstříku (u servisu; firma zakázky). */
+  registration?: string;
   /** Poznámka k zákazníkovi (customerInfo). */
   note?: string;
 };

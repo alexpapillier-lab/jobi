@@ -203,6 +203,27 @@ metoda, IP, prohlížeč, verze podmínek).
 Nové `id` = nový souhlas (např. zákazník podepsal znovu). Po převodu na
 zakázku se souhlas už nemění; na zakázce ho nemůže změnit ani servis.
 
+### Víc firem v servisu: kdo zakázku přijímá
+
+Když servis fakturuje pod víc IČO (Nastavení → Firmy → Automatické přiřazení
+firmy), zakázkový list k podpisu musí nést správnou firmu. Zjistěte ji
+**před zobrazením listu** – stejnými údaji, jaké pak pošlete v objednávce:
+
+```
+GET https://api.appjobi.com/v1/orders?preview=company&device=Dyson%20V15&shipping=DPD&phone=%2B420…
+Authorization: Bearer jobi_…
+```
+
+```json
+{ "company": { "name": "Firma s.r.o.", "ico": "12345678", "address": "Ulice 1, 110 00 Praha" } }
+```
+
+`"company": null` = servis pravidla nemá – list zůstává, jak je. Parametry:
+`device`, `model_id`, `shipping` (= `shipping.inbound`, prázdné = osobně),
+`branch_id`, `phone`, `name`, `company`. Stejnou firmu vrátí
+`GET …?external_id=` v poli `company` (po převodu firma zakázky – servis ji
+mohl ručně změnit). `ico: null` znamená, že firma ještě IČO nemá.
+
 ### Jak generovat ID
 
 - Náhodné a jedinečné – nejlépe **UUID v4** (`crypto.randomUUID()`), případně

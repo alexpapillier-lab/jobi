@@ -40,7 +40,7 @@ import { dniVeStavu } from "../lib/dniVeStavu";
 import { useBranches, filterByBranch } from "../context/BranchContext";
 import { companyDataForBranch, getCachedBranch, setTicketBranch, type Branch } from "../lib/branches";
 import { companyDataForFirma, getCachedFirma, nastavFirmuZakazky, useFirmy } from "../lib/firmy";
-import { firmaProZarizeni as firmaPodlePravidel, usePravidlaFirem, type ModelKatalogu } from "../lib/firmyPravidla";
+import { firmaZakazkyPodlePravidel, nahledFirmy, usePravidlaFirem } from "../lib/firmyPravidla";
 import { BranchPickerDialog } from "../components/orders/BranchPickerDialog";
 import {
   reserveForRepair,
@@ -365,8 +365,9 @@ export default function Orders({
   /* Další firmy (IČO) servisu – výběr u zakázky a doklady na firmu zakázky. */
   const { firmy } = useFirmy(activeServiceId);
   const nazevHlavniFirmy = safeLoadCompanyData().name;
-  /* Pravidla firem podle zařízení (Nastavení → Firmy) – předvyplní firmu při příjmu. */
+  /* Pravidla přiřazení firmy (Nastavení → Firmy). Rozhoduje server; tady jen náhled při příjmu. */
   const pravidlaFirem = usePravidlaFirem(firmy.length > 0 ? activeServiceId : null);
+  const pravidlaFiremZapnuta = pravidlaFirem.nastaveni?.zapnuto === true;
   const [moveBranchOpen, setMoveBranchOpen] = useState(false);
   const tickets = useMemo(() => filterByBranch(cloudTickets, activeBranchId), [cloudTickets, activeBranchId]);
 
@@ -727,12 +728,6 @@ export default function Orders({
     modelsWithHierarchy,
     repairsForDeviceLabel,
   } = useKatalogASklad(activeServiceId, detailId);
-  /** Katalog pro pravidla firem: model → kategorie → značka. */
-  const modelyProPravidla = useMemo<ModelKatalogu[]>(
-    () => modelsWithHierarchy.map((m) => ({ id: m.id, name: m.name, categoryId: m.categoryId, brandId: m.brandId ?? null, brandName: m.brandName, fullName: m.fullName })),
-    [modelsWithHierarchy],
-  );
-
   const {
     isNewOpen,
     setIsNewOpen,
@@ -1327,8 +1322,8 @@ export default function Orders({
     if (!window.confirm(`Převést ${druh === "zakazka" ? "zakázku" : "reklamaci"} na firmu „${nazev}“?\n\nNové doklady vyjdou na tuto firmu. Co už je vytištěné${maFakturu ? " a vystavená faktura" : ""}, zůstává na původní firmu.`)) return;
     if (druh === "zakazka") {
       const prev = cloudTicketsRef.current.find((t) => t.id === id)?.firmaId ?? null;
-      setCloudTickets((list) => list.map((x) => (x.id === id ? { ...x, firmaId } : x)));
-      void nastavFirmuZakazky("tickets", id, firmaId).then((res) => {
+      setCloudTickets((list) => list.map((x) => (x.id === id ? { ...x, firmaId, firmaRucne: true, firmaPravidloId: null } : x)));
+      void nastavFirmuZakazky("tickets", id, firmaId, pravidlaFiremZapnuta).then((res) => {
         if (!res.error) { showToast(`Zakázka převedena na firmu ${nazev}.`, "success"); return; }
         setCloudTickets((list) => list.map((x) => (x.id === id ? { ...x, firmaId: prev } : x)));
         showToast(`Změna firmy se nepodařila: ${res.error}`, "error");
@@ -1342,7 +1337,19 @@ export default function Orders({
         showToast(`Změna firmy se nepodařila: ${res.error}`, "error");
       });
     }
-  }, [firmy, nazevHlavniFirmy, invoiceIdByTicketId, cloudClaims, setCloudClaims]);
+  }, [firmy, nazevHlavniFirmy, invoiceIdByTicketId, cloudClaims, setCloudClaims, pravidlaFiremZapnuta]);
+
+  /** Zpět na pravidla: server firmu přepočítá (i u zakázky s dokladem – je to výslovná volba). */
+  const firmaPodlePravidel = useCallback((id: string) => {
+    const maFakturu = !!invoiceIdByTicketId[id];
+    if (!window.confirm(`Nechat firmu zakázky určit pravidla?\n\nPravidla firmu přepočítají a zakázka už nebude mít ručně vybranou firmu.${maFakturu ? " Vystavená faktura zůstává na původní firmu." : ""}`)) return;
+    void firmaZakazkyPodlePravidel(id).then((res) => {
+      if (res.error) { showToast(`Změna firmy se nepodařila: ${res.error}`, "error"); return; }
+      setCloudTickets((list) => list.map((x) => (x.id === id ? { ...x, firmaId: res.firmaId ?? null, firmaRucne: false, firmaPravidloId: res.pravidloId ?? null } : x)));
+      const nazev = res.firmaId ? (firmy.find((f) => f.id === res.firmaId)?.nazev ?? "vybraná firma") : (nazevHlavniFirmy || "hlavní firma");
+      showToast(`Firma podle pravidel: ${nazev}.`, "success");
+    });
+  }, [firmy, nazevHlavniFirmy, invoiceIdByTicketId]);
 
   const setClaimStatus = async (claimId: string, next: string) => {
     const prev = cloudClaims.find((c) => c.id === claimId);
@@ -2052,7 +2059,7 @@ export default function Orders({
       branch: chosenBranch ? { id: chosenBranch.id, code: chosenBranch.code } : null,
       customerMatchDecision,
       draftCaptureToken: draftCaptureTokenRef.current ?? undefined,
-      firmaProZarizeni: pravidlaFirem.length > 0 ? (label) => firmaPodlePravidel(label, chosenBranch?.id ?? null, pravidlaFirem, modelyProPravidla) : undefined,
+      pravidlaFiremZapnuta,
       onSuccess: async (tickets) => {
         draftCaptureTokenRef.current = null;
         setDraftCapturePreviewUrls([]);
@@ -2402,7 +2409,14 @@ export default function Orders({
         branchForNew={branchForNew}
         firmy={firmy}
         nazevHlavniFirmy={nazevHlavniFirmy}
-        firmaPodlePravidel={pravidlaFirem.length > 0 ? (label) => firmaPodlePravidel(label, (branchById(newDraft.branchId) ?? branchForNew)?.id ?? null, pravidlaFirem, modelyProPravidla) : undefined}
+        firmaPodlePravidel={pravidlaFiremZapnuta ? (dev) => nahledFirmy(pravidlaFirem, firmy, {
+          pobockaId: (branchById(newDraft.branchId) ?? branchForNew)?.id ?? null,
+          zakaznikId: newDraft.customerId ?? null,
+          zakaznikJmeno: newDraft.customerName,
+          zakaznikFirma: newDraft.company,
+          zarizeni: dev.label,
+          predani: dev.predani,
+        }) : undefined}
         closeNewOrder={closeNewOrder}
         discardNewOrder={discardNewOrder}
         createTicket={createTicket}
@@ -2500,6 +2514,8 @@ export default function Orders({
             firmy={firmy}
             nazevHlavniFirmy={nazevHlavniFirmy}
             onZmenaFirmy={zmenFirmu}
+            pravidlaFiremZapnuta={pravidlaFiremZapnuta}
+            onFirmaPodlePravidel={firmaPodlePravidel}
             onOpenCustomer={onOpenCustomer}
             saveClaimChanges={saveClaimChanges}
             setIsEditingClaim={setIsEditingClaim}

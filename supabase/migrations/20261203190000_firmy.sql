@@ -1,8 +1,8 @@
 -- Více firem v jednom servisu
 -- ============================================================================
 --
--- iSwap bude od 1. 1. 2027 v pražské pobočce rozdělovat zakázky mezi víc
--- firem (každá pod limitem plátce DPH). Firma = právní subjekt na dokladech:
+-- Servis může vystavovat doklady za víc firem (právních subjektů).
+-- Firma = právní subjekt na dokladech:
 -- název, IČO, DIČ, sídlo, účet. Pobočka zůstává místem (adresa provozovny,
 -- otevírací doba, sklad).
 --

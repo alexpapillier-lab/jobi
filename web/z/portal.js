@@ -269,7 +269,8 @@
     if (adresa(service)) {
       el.svcContacts.appendChild(h('a', { class: 'act', href: mapsHref(service), target: '_blank', rel: 'noopener' }, [icon('pin'), h('span', { text: 'Navigovat' })]));
     }
-    el.ftrText.textContent = service.name ? 'Stránku provozuje: ' + service.name : '';
+    // IČO firmy, která zakázku přijímá – jen u servisu s víc firmami (jinak ico chybí).
+    el.ftrText.textContent = service.name ? 'Stránku provozuje: ' + service.name + (service.ico ? ', IČO ' + service.ico : '') : '';
   }
 
   /* ===================== Karta: kontakt ===================== */
@@ -828,6 +829,12 @@
     }
 
     card.appendChild(h('p', { class: 'card-sub', text: 'Podpisem potvrzujete převzetí zařízení do opravy dle příjmového protokolu.' }));
+    // Kdo zakázku přijímá (servis s víc firmami): název, IČO a sídlo jako na zakázkovém listu.
+    const svc = (state.data && state.data.service) || {};
+    if (svc.ico || svc.sidlo) {
+      const kdo = [str(svc.name), svc.ico ? 'IČO ' + str(svc.ico) : '', svc.sidlo ? 'sídlo ' + str(svc.sidlo) : ''].filter(Boolean).join(', ');
+      card.appendChild(h('p', { class: 'card-sub', 'data-testid': 'portal-prijima', text: 'Zakázku přijímá: ' + kdo + '.' }));
+    }
 
     // Souhlasy se SMS – dobrovolné, nic není předvyplněné. Znění musí
     // odpovídat zneniSouhlasu() v supabase/functions/_shared/smsSouhlas.ts
