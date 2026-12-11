@@ -67,7 +67,7 @@ describe("placené edge funkce ověřují předplatné", () => {
   const placene = [
     "sms-send", "sms-provision", "automations-run", "invoice-send-email", "invoice-export",
     "api-write", "api-orders", "api-tokens-manage", "api-webhooks", "public-order-form",
-    "public-catalog", "public-inventory", "statistics-report-send", "zasilka-dpd",
+    "public-catalog", "public-inventory", "statistics-report-send", "zasilka-dpd", "zasilka-ppl",
     "public-booking", "capture-upload",
   ];
   for (const f of placene) {

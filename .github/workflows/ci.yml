@@ -119,7 +119,10 @@ jobs:
             supabase/functions/invite-get-token/index.ts \
             supabase/functions/invite-resend/index.ts \
             supabase/functions/team-invite-list/index.ts \
-            supabase/functions/team-list/index.ts
+            supabase/functions/team-list/index.ts \
+            supabase/functions/_shared/ppl.ts \
+            supabase/functions/zasilka-ppl/index.ts \
+            supabase/functions/zasilka-dpd/index.ts
 
   # Databáze z migrací na čisto + RLS + izolace servisů, UŽ PŘED MERGEM.
   # Žádné secrets: lokální PostgreSQL 17 v runneru se stuby Supabase

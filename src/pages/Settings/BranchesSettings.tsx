@@ -10,6 +10,7 @@ import { useBranches } from "../../context/BranchContext";
 import { useEntitlements } from "../../hooks/useEntitlements";
 import { deleteBranch, normalizeBranchCode, saveBranch, setBranchDefault, type Branch, type BranchInput } from "../../lib/branches";
 import { FieldLabel, TextInput } from "../../lib/settingsUi";
+import { nactiNastaveniPpl } from "../../lib/prepravaPpl";
 
 type WarehouseOption = { id: string; name: string; branchId: string | null };
 
@@ -52,6 +53,7 @@ function toInput(b: Branch): BranchInput {
     defaultWarehouseId: b.defaultWarehouseId,
     isDefault: b.isDefault,
     orderIndex: b.orderIndex,
+    pplSvoz: b.pplSvoz,
   };
 }
 
@@ -77,6 +79,14 @@ export function BranchesSettings({ activeServiceId, abbreviation }: { activeServ
   const [saving, setSaving] = useState(false);
   const [deleteFor, setDeleteFor] = useState<Branch | null>(null);
   const [warehouses, setWarehouses] = useState<WarehouseOption[]>([]);
+  // Příznak svozu PPL má smysl, jen když servis přepravu PPL používá (nebo ho už má některá pobočka).
+  const [pplZapnuto, setPplZapnuto] = useState<{ serviceId: string; zapnuto: boolean } | null>(null);
+  useEffect(() => {
+    let zruseno = false;
+    if (activeServiceId) void nactiNastaveniPpl(activeServiceId).then((n) => { if (!zruseno) setPplZapnuto({ serviceId: activeServiceId, zapnuto: !!n?.zapnuto }); });
+    return () => { zruseno = true; };
+  }, [activeServiceId]);
+  const ukazatSvozPpl = (pplZapnuto?.serviceId === activeServiceId && pplZapnuto.zapnuto) || branches.some((b) => b.pplSvoz);
 
   useEffect(() => {
     if (!supabase || !activeServiceId) return;
@@ -205,6 +215,7 @@ export function BranchesSettings({ activeServiceId, abbreviation }: { activeServ
                     {b.isDefault && <Pill color="var(--accent)">Výchozí</Pill>}
                     {b.pozastavena && <Pill title="Servis je nad limitem tarifu. Data zůstávají, nové zakázky do pobočky nejdou.">Pozastavená</Pill>}
                     {b.code && <Pill>{b.code}</Pill>}
+                    {ukazatSvozPpl && b.pplSvoz && <Pill title="Zásilky z této pobočky jedou v Zásilkách výchozím dopravcem PPL">svoz PPL</Pill>}
                   </div>
                   <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", marginTop: 2, display: "flex", gap: 10, flexWrap: "wrap" }}>
                     <span>{addr || "Adresa firmy"}</span>
@@ -334,6 +345,12 @@ export function BranchesSettings({ activeServiceId, abbreviation }: { activeServ
               <input type="checkbox" checked={editing.isDefault} onChange={(e) => setEditing({ ...editing, isDefault: e.target.checked })} />
               Výchozí pobočka (nové zakázky bez zvolené pobočky, starší klienti, API)
             </label>
+            {ukazatSvozPpl && (
+              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--text-sm)", color: "var(--text)", cursor: "pointer" }}>
+                <input type="checkbox" checked={editing.pplSvoz === true} onChange={(e) => setEditing({ ...editing, pplSvoz: e.target.checked })} />
+                Pobočka má pravidelný svoz PPL (zásilky z ní jedou v Zásilkách přes PPL; balík vezme svoz)
+              </label>
+            )}
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
               <Button variant="soft" onClick={() => setEditing(null)} disabled={saving}>Zrušit</Button>
               <Button data-tour="pobocky-ulozit" variant="primary" onClick={submit} disabled={saving}>{saving ? "Ukládám…" : "Uložit pobočku"}</Button>

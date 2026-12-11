@@ -36,7 +36,7 @@ api, webhook, integrace, napojeni
 idoklad, fakturoid, ucetnictvi, ucetni
 import, nahrat, csv, prevod dat
 reklamace, zaruka, zarucni oprava
-zasilka, dpd, posta, kuryr, preprava
+zasilka, dpd, ppl, posta, kuryr, preprava
 nahradni zarizeni, zapujcka, pujceni, kauce
 dph, platce dph, neplatce, sazba
 qr platba, qr kod, platba prevodem

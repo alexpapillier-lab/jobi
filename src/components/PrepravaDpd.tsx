@@ -35,6 +35,7 @@ export function PrepravaDpd({
   muzeObjednat,
   testovaci,
   serviceId,
+  prepinac,
   onZmena,
 }: {
   shipmentId: string;
@@ -44,6 +45,8 @@ export function PrepravaDpd({
   muzeObjednat: boolean;
   testovaci: boolean;
   serviceId: string | null;
+  /** Výběr dopravce (PPL / DPD), když má servis zapnuté oba. */
+  prepinac?: React.ReactNode;
   onZmena: () => void;
 }) {
   const [rezim, setRezim] = useState<RezimDpd>("label");
@@ -81,6 +84,7 @@ export function PrepravaDpd({
     <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
       <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", color: "var(--muted)" }}>Přeprava DPD</span>
       {testovaci && <Pill>testovací prostředí</Pill>}
+      {prepinac && <span style={{ marginLeft: "auto" }}>{prepinac}</span>}
     </div>
   );
 

@@ -2,6 +2,7 @@ import { Input, Segmented } from "../../components/ui";
 import { cisloZasilky, nepreveztePolozky, type Zasilka } from "../../lib/zasilky";
 import { chybiPriPrevzeti, prubehPrevzeti, smerZasilky, type FiltrSmeru, type FiltrStavu, type SkupinaZasilek } from "../../lib/zasilkyPrehled";
 import { stavDpdText, type ObjednavkaDpd } from "../../lib/prepravaDpd";
+import { jeZiva, stavPplText, type ZasilkaPpl } from "../../lib/prepravaPpl";
 import { datumZasilky, StitekStavu } from "./spolecne";
 
 /**
@@ -26,6 +27,7 @@ export function SeznamZasilek({
   nacitam,
   nazevPobocky,
   objednavkyDpd,
+  zasilkyPpl,
   prazdne,
 }: {
   skupiny: SkupinaZasilek[];
@@ -45,6 +47,7 @@ export function SeznamZasilek({
   nacitam: boolean;
   nazevPobocky: (id: string) => string;
   objednavkyDpd: Map<string, ObjednavkaDpd>;
+  zasilkyPpl: Map<string, ZasilkaPpl>;
   prazdne: React.ReactNode;
 }) {
   const nazevTrasy = (t: string) => { const [a, b] = t.split(">"); return `${nazevPobocky(a)} → ${nazevPobocky(b)}`; };
@@ -104,7 +107,7 @@ export function SeznamZasilek({
               {skupiny.length > 1 && <div className="zs-skupina">{g.nazev} ({g.zasilky.length})</div>}
               {g.zasilky.map((z) => {
                 // Průvodce otevře první zásilku v seznamu, když uživatel žádnou nevybral.
-                return <RadekZasilky key={z.id} z={z} dataTour={z.id === prvniId ? "zasilky-prvni" : undefined} aktivni={z.id === otevrenaId} onOtevrit={onOtevrit} mojePobocka={mojePobocka} nazevPobocky={nazevPobocky} dpd={objednavkyDpd.get(z.id) ?? null} />;
+                return <RadekZasilky key={z.id} z={z} dataTour={z.id === prvniId ? "zasilky-prvni" : undefined} aktivni={z.id === otevrenaId} onOtevrit={onOtevrit} mojePobocka={mojePobocka} nazevPobocky={nazevPobocky} dpd={objednavkyDpd.get(z.id) ?? null} ppl={zasilkyPpl.get(z.id) ?? null} />;
               })}
             </div>
           ))}
@@ -114,7 +117,7 @@ export function SeznamZasilek({
   );
 }
 
-function RadekZasilky({ z, dataTour, aktivni, onOtevrit, mojePobocka, nazevPobocky, dpd }: {
+function RadekZasilky({ z, dataTour, aktivni, onOtevrit, mojePobocka, nazevPobocky, dpd, ppl }: {
   z: Zasilka;
   dataTour: string | undefined;
   aktivni: boolean;
@@ -122,11 +125,14 @@ function RadekZasilky({ z, dataTour, aktivni, onOtevrit, mojePobocka, nazevPoboc
   mojePobocka: string | null;
   nazevPobocky: (id: string) => string;
   dpd: ObjednavkaDpd | null;
+  ppl: ZasilkaPpl | null;
 }) {
   const smer = smerZasilky(z, mojePobocka);
   const { prevzato, celkem } = prubehPrevzeti(z);
   const chybi = nepreveztePolozky(z).length;
-  const dopravce = dpd && dpd.status !== "cancelled" ? `DPD ${stavDpdText(dpd)}` : [z.carrier, z.trackingNumber].filter(Boolean).join(" · ");
+  const dopravce = dpd && dpd.status !== "cancelled" ? `DPD ${stavDpdText(dpd)}`
+    : ppl && jeZiva(ppl) ? `PPL ${stavPplText(ppl)}`
+    : [z.carrier, z.trackingNumber].filter(Boolean).join(" · ");
   const kdy = z.status === "draft" ? `založeno ${datumZasilky(z.createdAt)}` : z.status === "sent" ? `odesláno ${datumZasilky(z.sentAt)}` : z.status === "cancelled" ? `stornováno ${datumZasilky(z.cancelledAt)}` : `převzato ${datumZasilky(z.receivedAt)}`;
   return (
     <button type="button" className="zs-radek" data-tour={dataTour} aria-current={aktivni} onClick={() => onOtevrit(z.id)}>
