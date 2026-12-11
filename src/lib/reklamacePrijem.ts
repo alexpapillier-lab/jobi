@@ -224,6 +224,7 @@ export type ZakazkaProReklamaci = {
   deviceAccessories?: string | null;
   handoffMethod?: string | null;
   requestedRepair?: string | null;
+  deviceNote?: string | null;
   firmaId?: string | null;
   diagnosticPhotosBefore?: ReadonlyArray<string> | null;
 };
@@ -325,6 +326,7 @@ export function konceptZPrijateZakazky(k: KonceptReklamace, t: ZakazkaProReklama
     deviceAccessories: s(t.deviceAccessories),
     handoffMethod: s(t.handoffMethod) || k.handoffMethod,
     popisZavady: s(t.requestedRepair) || k.popisZavady,
+    poznamkaTechnik: s(t.deviceNote) || k.poznamkaTechnik,
     reklamovaneOpravy: [],
     prijata: {
       ticketId: t.id,

@@ -307,7 +307,7 @@ describe("reklamace z přijaté zakázky", () => {
   const prijata = {
     id: "t-new", code: "Z2", status: "received", customerName: "Jan", customerPhone: "777111222",
     deviceLabel: "iPhone 15 Pro", serialOrImei: "SN123", deviceCondition: "zelený displej", deviceAccessories: "bez krabice",
-    handoffMethod: "Poštou", requestedRepair: "Po výměně displeje svítí zeleně", branchId: "b1",
+    handoffMethod: "Poštou", requestedRepair: "Po výměně displeje svítí zeleně", branchId: "b1", deviceNote: "Z objednávky SRV-1",
     diagnosticPhotosBefore: ["https://x/a.jpg"], performedRepairs: [],
   };
   const puvodni = {
@@ -329,6 +329,8 @@ describe("reklamace z přijaté zakázky", () => {
     expect(k.deviceAccessories).toBe("bez krabice");
     expect(k.handoffMethod).toBe("Poštou");
     expect(k.popisZavady).toBe("Po výměně displeje svítí zeleně");
+    expect(k.poznamkaTechnik).toBe("Z objednávky SRV-1");
+    expect(k.devicePasscode).toBe("");
     expect(k.prijata).toEqual({ ticketId: "t-new", kod: "Z2", fotky: ["https://x/a.jpg"], smazat: true });
   });
 
@@ -343,6 +345,14 @@ describe("reklamace z přijaté zakázky", () => {
     expect(k.branchId).toBe("b1");
     expect(k.prijata?.ticketId).toBe("t-new");
     expect(konceptNaReklamaci(k).source_ticket_id).toBe("t-old");
+  });
+
+  it("prázdné SN v příjmu doplní z původní zakázky", () => {
+    const k = predvyplnZachovatPrijem(konceptZPrijateZakazky(vychoziKoncept("Osobně"), { ...prijata, serialOrImei: "" }), puvodni);
+    expect(k.serialOrImei).toBe("SN-OLD");
+    const radek = konceptNaReklamaci(k);
+    expect(radek).toMatchObject({ device_serial: "SN-OLD", handoff_method: "Poštou", device_condition: "zelený displej", device_accessories: "bez krabice", device_note: "Z objednávky SRV-1", notes: "Po výměně displeje svítí zeleně" });
+    expect(radek.claimed_repairs).toEqual([{ id: "r1", name: "Výměna displeje", price: 3000 }]);
   });
 
   it("přijatá zakázka přežije uložení konceptu", () => {
