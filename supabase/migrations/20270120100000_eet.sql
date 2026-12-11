@@ -341,7 +341,7 @@ begin
     return;
   end if;
   -- Pobočka dokladu s vlastním IČO, jinak pobočka pokladny s vlastním IČO
-  -- (peníze z brněnské pokladny nepatří hlavní firmě).
+  -- (peníze z pokladny takové pobočky nepatří hlavní firmě).
   select b.id into v_branch from public.branches b
    where b.id in (v_branch, p_pokladna_branch_id) and btrim(coalesce(b.ico, '')) <> ''
    order by (b.id = v_branch) desc nulls last

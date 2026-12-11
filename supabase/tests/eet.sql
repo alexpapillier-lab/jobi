@@ -60,7 +60,7 @@ set client_min_messages = notice;
 begin;
 
 -- ── Data ─────────────────────────────────────────────────────────────────
--- Servis A: hlavní firma + firma F1 (AwesomeApple) a F2 (externí EET), pobočka P,
+-- Servis A: hlavní firma + firma F1 (Firma Alfa) a F2 (externí EET), pobočka P,
 -- pokladna K (pobočka P), zakázky Z0 (hlavní firma), Z1 (F1), Z2 (F2), faktura FA1 (F1).
 -- Servis B: vlastník C, pokladna KB, vlastní nastavení EET.
 set local session_replication_role = replica;
@@ -74,20 +74,20 @@ insert into public.service_entitlements (service_id, module, zdroj) values
   ('ee000000-0000-4000-8000-00000000000b', 'access', 'rucne');
 insert into public.branches (id, service_id, name) values
   ('ee000000-0000-4000-8000-0000000000b1', 'ee000000-0000-4000-8000-00000000000a', 'Praha');
--- Pobočka Brno s vlastním IČO = samostatný poplatník (jako na dokladech).
+-- Pobočka 2 s vlastním IČO = samostatný poplatník (jako na dokladech).
 insert into public.branches (id, service_id, name, ico, dic) values
-  ('ee000000-0000-4000-8000-0000000000b2', 'ee000000-0000-4000-8000-00000000000a', 'Brno', '29862051', 'CZ29862051');
+  ('ee000000-0000-4000-8000-0000000000b2', 'ee000000-0000-4000-8000-00000000000a', 'Pobočka 2', '45678901', 'CZ45678901');
 insert into public.service_memberships (service_id, user_id, role, capabilities) values
   ('ee000000-0000-4000-8000-00000000000a', '00000000-0000-0000-0000-0000000ee701', 'owner', '{}'::jsonb),
   ('ee000000-0000-4000-8000-00000000000a', '00000000-0000-0000-0000-0000000ee702', 'member', '{}'::jsonb),
   ('ee000000-0000-4000-8000-00000000000b', '00000000-0000-0000-0000-0000000ee703', 'owner', '{}'::jsonb);
 insert into public.firmy (id, service_id, nazev, kod, ico, dic) values
-  ('ee000000-0000-4000-8000-0000000000f1', 'ee000000-0000-4000-8000-00000000000a', 'AwesomeApple s.r.o.', 'AA', '21791350', 'CZ21791350'),
-  ('ee000000-0000-4000-8000-0000000000f2', 'ee000000-0000-4000-8000-00000000000a', 'Cyclone Systems s.r.o.', 'CS', '23723572', 'CZ23723572');
+  ('ee000000-0000-4000-8000-0000000000f1', 'ee000000-0000-4000-8000-00000000000a', 'Firma Alfa s.r.o.', 'FA', '12345679', 'CZ12345679'),
+  ('ee000000-0000-4000-8000-0000000000f2', 'ee000000-0000-4000-8000-00000000000a', 'Firma Beta s.r.o.', 'FB', '76543218', 'CZ76543218');
 insert into public.pokladny (id, service_id, branch_id, nazev) values
   ('ee000000-0000-4000-8000-0000000000c1', 'ee000000-0000-4000-8000-00000000000a', 'ee000000-0000-4000-8000-0000000000b1', 'Praha'),
   ('ee000000-0000-4000-8000-0000000000c2', 'ee000000-0000-4000-8000-00000000000a', 'ee000000-0000-4000-8000-0000000000b1', 'Praha 2'),
-  ('ee000000-0000-4000-8000-0000000000c3', 'ee000000-0000-4000-8000-00000000000a', 'ee000000-0000-4000-8000-0000000000b2', 'Brno'),
+  ('ee000000-0000-4000-8000-0000000000c3', 'ee000000-0000-4000-8000-00000000000a', 'ee000000-0000-4000-8000-0000000000b2', 'Pobočka 2'),
   ('ee000000-0000-4000-8000-0000000000cb', 'ee000000-0000-4000-8000-00000000000b', null, 'B');
 insert into public.tickets (id, service_id, code, branch_id, firma_id) values
   ('ee000000-0000-4000-8000-0000000000d0', 'ee000000-0000-4000-8000-00000000000a', 'EET-Z0', 'ee000000-0000-4000-8000-0000000000b1', null),
@@ -125,7 +125,7 @@ select testy.rovno(testy.chyba($$select public.eet_nastaveni_uloz('ee000000-0000
 
 -- Hlavní firma: dýško patří zaměstnancům (neevidovat); ostatní firmy výchozí = evidovat.
 select public.eet_nastaveni_uloz('ee000000-0000-4000-8000-00000000000a', null, 'jobi', 'playground', 'cz 000 000 19', null, false);
-select public.eet_nastaveni_uloz('ee000000-0000-4000-8000-00000000000a', 'ee000000-0000-4000-8000-0000000000f1', 'jobi', 'playground', 'CZ21791350');
+select public.eet_nastaveni_uloz('ee000000-0000-4000-8000-00000000000a', 'ee000000-0000-4000-8000-0000000000f1', 'jobi', 'playground', 'CZ12345679');
 select public.eet_nastaveni_uloz('ee000000-0000-4000-8000-00000000000a', 'ee000000-0000-4000-8000-0000000000f2', 'externi', 'playground', null, 'Pokladna XY');
 select testy.rovno((select eic from public.eet_nastaveni where service_id = 'ee000000-0000-4000-8000-00000000000a' and firma_id is null and branch_id is null), 'CZ00000019',
   '2 EIČ se normalizuje (mezery, velká písmena)');
@@ -187,17 +187,17 @@ select public.pokladna_zaplatit('ee000000-0000-4000-8000-0000000000c1', 'zakazka
 select public.pokladna_zaplatit('ee000000-0000-4000-8000-0000000000c1', 'zakazka', 900, 'cash', 'ee000000-0000-4000-8000-0000000000d2', null, 0, null, 'ee000000-0000-4000-8000-000000000c02');
 select public.pokladna_zaplatit('ee000000-0000-4000-8000-0000000000c1', 'faktura', 500, 'card', null, 'ee000000-0000-4000-8000-0000000000e1', 0, null, 'ee000000-0000-4000-8000-000000000c03');
 select testy.rovno((select t.eic || '|' || (t.id_jednotky is null)::text || '|' || (t.porad_cis ~ '^\d{4}/1$')::text from public.eet_trzby t join public.pokladna_pohyby h on h.id = t.pohyb_id
-  where h.klic = 'ee000000-0000-4000-8000-000000000c01'), 'CZ21791350|true|true',
+  where h.klic = 'ee000000-0000-4000-8000-000000000c01'), 'CZ12345679|true|true',
   '4 zakázka firmy F1 → EIČ F1, vlastní řada pořadových čísel, jednotka zatím chybí');
 select testy.rovno((select count(*)::int from public.eet_trzby t join public.pokladna_pohyby h on h.id = t.pohyb_id
   where h.klic = 'ee000000-0000-4000-8000-000000000c02'), 0, '4 firma s externím EET → Jobi neeviduje');
 select testy.rovno((select t.eic from public.eet_trzby t join public.pokladna_pohyby h on h.id = t.pohyb_id
-  where h.klic = 'ee000000-0000-4000-8000-000000000c03'), 'CZ21791350', '4 platba faktury → firma faktury');
+  where h.klic = 'ee000000-0000-4000-8000-000000000c03'), 'CZ12345679', '4 platba faktury → firma faktury');
 
 -- Ruční příjem s vybranou firmou → firma příjmu; dýško firmy s výchozím nastavením se eviduje.
 select public.pokladna_zapis('ee000000-0000-4000-8000-0000000000c1', 'prijem', 40, 'cash', 'Dýško', null, 'ee000000-0000-4000-8000-000000000c04', null, 'ee000000-0000-4000-8000-0000000000f1');
 select testy.rovno((select t.eic from public.eet_trzby t join public.pokladna_pohyby h on h.id = t.pohyb_id
-  where h.klic = 'ee000000-0000-4000-8000-000000000c04'), 'CZ21791350', '4 ruční příjem s vybranou firmou → EIČ firmy; dýško firmy (výchozí) se eviduje');
+  where h.klic = 'ee000000-0000-4000-8000-000000000c04'), 'CZ12345679', '4 ruční příjem s vybranou firmou → EIČ firmy; dýško firmy (výchozí) se eviduje');
 select testy.rovno((select dysko_evidovat from public.eet_nastaveni where firma_id = 'ee000000-0000-4000-8000-0000000000f1'), true,
   '4 výchozí: dýško se eviduje (bezpečnější volba)');
 
@@ -205,21 +205,21 @@ select testy.rovno((select dysko_evidovat from public.eet_nastaveni where firma_
 select public.pokladna_zapis('ee000000-0000-4000-8000-0000000000c1', 'prijem', 30, 'cash', 'Dýško', 'EET-Z1', 'ee000000-0000-4000-8000-000000000c08', null, null,
   (select id from public.pokladna_pohyby where klic = 'ee000000-0000-4000-8000-000000000c01'));
 select testy.rovno((select t.eic from public.eet_trzby t join public.pokladna_pohyby h on h.id = t.pohyb_id
-  where h.klic = 'ee000000-0000-4000-8000-000000000c08'), 'CZ21791350', '4 dýško k platbě zakázky F1 → firma F1');
+  where h.klic = 'ee000000-0000-4000-8000-000000000c08'), 'CZ12345679', '4 dýško k platbě zakázky F1 → firma F1');
 
--- Pobočka s vlastním IČO (Brno): samostatný poplatník, platby z její pokladny nejdou pod hlavní firmu.
+-- Pobočka s vlastním IČO (pobočka 2): samostatný poplatník, platby z její pokladny nejdou pod hlavní firmu.
 select testy.rovno(testy.chyba($$select public.eet_nastaveni_uloz('ee000000-0000-4000-8000-00000000000a', null, 'jobi', 'playground', 'CZ00000019', null, true, 'ee000000-0000-4000-8000-0000000000b1')$$),
   'Samostatně se EET nastavuje jen pobočce s vlastním IČO.', '4 pobočka bez vlastního IČO nemá vlastní EET');
 select public.pokladna_zaplatit('ee000000-0000-4000-8000-0000000000c3', 'zakazka', 333, 'cash', 'ee000000-0000-4000-8000-0000000000d0', null, 0, null, 'ee000000-0000-4000-8000-000000000c05');
 select testy.rovno((select count(*)::int from public.eet_trzby t join public.pokladna_pohyby h on h.id = t.pohyb_id
-  where h.klic = 'ee000000-0000-4000-8000-000000000c05'), 0, '4 brněnská pokladna bez nastavení pobočky → neeviduje se pod hlavní firmou');
-select public.eet_nastaveni_uloz('ee000000-0000-4000-8000-00000000000a', null, 'jobi', 'playground', 'CZ29862051', null, false, 'ee000000-0000-4000-8000-0000000000b2');
+  where h.klic = 'ee000000-0000-4000-8000-000000000c05'), 0, '4 pokladna pobočky s IČO bez nastavení pobočky → neeviduje se pod hlavní firmou');
+select public.eet_nastaveni_uloz('ee000000-0000-4000-8000-00000000000a', null, 'jobi', 'playground', 'CZ45678901', null, false, 'ee000000-0000-4000-8000-0000000000b2');
 select public.pokladna_zaplatit('ee000000-0000-4000-8000-0000000000c3', 'zakazka', 444, 'card', 'ee000000-0000-4000-8000-0000000000d0', null, 0, null, 'ee000000-0000-4000-8000-000000000c06');
 select public.pokladna_zaplatit('ee000000-0000-4000-8000-0000000000c3', 'zakazka', 555, 'cash', 'ee000000-0000-4000-8000-0000000000d3', null, 0, null, 'ee000000-0000-4000-8000-000000000c07');
 select testy.rovno((select string_agg(h.klic::text || '=' || t.eic, ',' order by h.klic) from public.eet_trzby t join public.pokladna_pohyby h on h.id = t.pohyb_id
   where h.klic in ('ee000000-0000-4000-8000-000000000c06', 'ee000000-0000-4000-8000-000000000c07')),
-  'ee000000-0000-4000-8000-000000000c06=CZ29862051,ee000000-0000-4000-8000-000000000c07=CZ21791350',
-  '4 Brno: platba z brněnské pokladny → IČO pobočky; zakázka firmy F1 → F1');
+  'ee000000-0000-4000-8000-000000000c06=CZ45678901,ee000000-0000-4000-8000-000000000c07=CZ12345679',
+  '4 pobočka s IČO: platba z její pokladny → IČO pobočky; zakázka firmy F1 → F1');
 
 -- Doplnění jednotky se propíše do čekajících tržeb firmy.
 select public.eet_jednotka_uloz((select id from public.eet_nastaveni where firma_id = 'ee000000-0000-4000-8000-0000000000f1'), null, '21');
@@ -319,13 +319,13 @@ select testy.rovno(testy.chyba($$select public.eet_vyradit((select id from publi
 -- Přepnutí firmy do produkce: neodeslané tržby z Playgroundu se neodešlou do ostré EET.
 select testy.rovno((select count(*)::int from public.eet_trzby where firma_id = 'ee000000-0000-4000-8000-0000000000f1' and prvni_odeslano_at is null and stav <> 'zruseno') > 0, true,
   '9 firma F1 má neodeslané tržby z Playgroundu');
-select public.eet_nastaveni_uloz('ee000000-0000-4000-8000-00000000000a', 'ee000000-0000-4000-8000-0000000000f1', 'jobi', 'produkce', 'CZ21791350');
+select public.eet_nastaveni_uloz('ee000000-0000-4000-8000-00000000000a', 'ee000000-0000-4000-8000-0000000000f1', 'jobi', 'produkce', 'CZ12345679');
 select testy.rovno((select count(*)::int from public.eet_trzby where firma_id = 'ee000000-0000-4000-8000-0000000000f1'
   and (prostredi = 'produkce' or (prvni_odeslano_at is null and stav <> 'zruseno'))), 0,
   '9 po přepnutí do produkce se testovací tržby zruší, žádná se nepřesune do produkce');
 select testy.rovno((select count(*)::int from public.eet_trzby where firma_id = 'ee000000-0000-4000-8000-0000000000f1' and stav = 'potvrzeno'), 1,
   '9 potvrzená testovací tržba zůstane, jak byla');
-select public.eet_nastaveni_uloz('ee000000-0000-4000-8000-00000000000a', 'ee000000-0000-4000-8000-0000000000f1', 'vypnuto', 'playground', 'CZ21791350');
+select public.eet_nastaveni_uloz('ee000000-0000-4000-8000-00000000000a', 'ee000000-0000-4000-8000-0000000000f1', 'vypnuto', 'playground', 'CZ12345679');
 
 -- ── 10) Izolace servisů ──────────────────────────────────────────────────
 select testy.prihlas('00000000-0000-0000-0000-0000000ee703');
