@@ -28,7 +28,7 @@ function StitekEet({ t, onClick }: { t: EetTrzba; onClick?: () => void }) {
       onClick={onClick}
       title={titulek}
       aria-label={titulek}
-      style={{ border: `1px solid ${barva}`, color: barva, background: "transparent", borderRadius: 999, fontSize: 10, fontWeight: 800, padding: "1px 7px", cursor: onClick ? "pointer" : "default", flexShrink: 0, fontFamily: "inherit", letterSpacing: "0.02em" }}
+      style={{ border: `1px solid ${barva}`, color: barva, background: "transparent", borderRadius: 999, fontSize: 10, fontWeight: 800, padding: "1px 7px", cursor: onClick ? "pointer" : "default", flexShrink: 0, whiteSpace: "nowrap", fontFamily: "inherit", letterSpacing: "0.02em" }}
     >
       EET{t.stav === "potvrzeno" ? " ✓" : problem ? " !" : t.stav === "zruseno" ? " –" : " …"}{t.test ? " test" : ""}
     </button>
