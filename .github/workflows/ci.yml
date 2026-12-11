@@ -123,6 +123,8 @@ jobs:
             supabase/functions/_shared/ppl.ts \
             supabase/functions/zasilka-ppl/index.ts \
             supabase/functions/zasilka-dpd/index.ts
+      - name: deno test (skládání SMS)
+        run: deno test --no-prompt supabase/functions/_shared/smsDoplnky_test.ts
 
   # Databáze z migrací na čisto + RLS + izolace servisů, UŽ PŘED MERGEM.
   # Žádné secrets: lokální PostgreSQL 17 v runneru se stuby Supabase

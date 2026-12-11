@@ -236,8 +236,8 @@ export const SKUPINY: SkupinaDef[] = [
     ikona: "customers",
     stranky: [
       { key: "service_sms", label: "SMS", rozsah: "servis",
-        popis: "Vlastní telefonní číslo servisu pro SMS a hovory se zákazníky.",
-        keywords: ["sms", "telefonní číslo", "zprávy", "přesměrování", "hovory", "šablona zprávy"], vidi: admin },
+        popis: "Vlastní telefonní číslo servisu pro SMS a hovory se zákazníky, podpis a odhlášení STOP v SMS.",
+        keywords: ["sms", "telefonní číslo", "zprávy", "přesměrování", "hovory", "šablona zprávy", "podpis", "podpis servisu", "STOP", "odhlášení", "dovětek"], vidi: admin },
       { key: "communication_automations", label: "Automatizace", rozsah: "servis",
         popis: "Pravidla, která za vás pošlou SMS nebo e-mail, přepnou stav nebo připíšou poplatek, a rychlé odpovědi do SMS chatu.",
         keywords: ["automatizace", "pravidla", "připomínka", "sms", "e-mail", "skladné", "recenze", "vyzvednutí", "automatická zpráva", "rychlé odpovědi", "šablona zprávy"], vidi: admin },
