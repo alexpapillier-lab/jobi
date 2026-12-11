@@ -93,17 +93,18 @@
         <span class="mono">V článku</span>
         <ol>
           <li><a href="#faktura-ze-zakazky"><span class="n">01</span><span>Faktura ze zakázky</span></a></li>
-          <li><a href="#odberatel-z-ares"><span class="n">02</span><span>Odběratel z ARES</span></a></li>
-          <li><a href="#odeslani-faktury-e-mailem"><span class="n">03</span><span>Odeslání faktury e-mailem</span></a></li>
-          <li><a href="#qr-platba"><span class="n">04</span><span>QR platba</span></a></li>
-          <li><a href="#prehled-a-hledani-faktur"><span class="n">05</span><span>Přehled a hledání faktur</span></a></li>
-          <li><a href="#zaplaceno-a-denni-uzaverka"><span class="n">06</span><span>Zaplaceno a denní uzávěrka</span></a></li>
-          <li><a href="#export-pro-ucetni"><span class="n">07</span><span>Export pro účetní</span></a></li>
-          <li><a href="#zalohova-faktura-a-dobropis"><span class="n">08</span><span>Zálohová faktura a dobropis</span></a></li>
-          <li><a href="#variabilni-symbol"><span class="n">09</span><span>Variabilní symbol</span></a></li>
-          <li><a href="#idoklad-a-fakturoid"><span class="n">10</span><span>iDoklad a Fakturoid</span></a></li>
-          <li><a href="#vic-firem-v-jednom-servisu"><span class="n">11</span><span>Víc firem v jednom servisu</span></a></li>
-          <li><a href="#faktury-vasim-zakaznikum-a-faktury-za-jobi"><span class="n">12</span><span>Faktury vašim zákazníkům a faktury za jobi</span></a></li>
+          <li><a href="#automaticka-faktura-pri-vydani-zakazky"><span class="n">02</span><span>Automatická faktura při vydání zakázky</span></a></li>
+          <li><a href="#odberatel-z-ares"><span class="n">03</span><span>Odběratel z ARES</span></a></li>
+          <li><a href="#odeslani-faktury-e-mailem"><span class="n">04</span><span>Odeslání faktury e-mailem</span></a></li>
+          <li><a href="#qr-platba"><span class="n">05</span><span>QR platba</span></a></li>
+          <li><a href="#prehled-a-hledani-faktur"><span class="n">06</span><span>Přehled a hledání faktur</span></a></li>
+          <li><a href="#zaplaceno-a-denni-uzaverka"><span class="n">07</span><span>Zaplaceno a denní uzávěrka</span></a></li>
+          <li><a href="#export-pro-ucetni"><span class="n">08</span><span>Export pro účetní</span></a></li>
+          <li><a href="#zalohova-faktura-a-dobropis"><span class="n">09</span><span>Zálohová faktura a dobropis</span></a></li>
+          <li><a href="#variabilni-symbol"><span class="n">10</span><span>Variabilní symbol</span></a></li>
+          <li><a href="#idoklad-a-fakturoid"><span class="n">11</span><span>iDoklad a Fakturoid</span></a></li>
+          <li><a href="#vic-firem-v-jednom-servisu"><span class="n">12</span><span>Víc firem v jednom servisu</span></a></li>
+          <li><a href="#faktury-vasim-zakaznikum-a-faktury-za-jobi"><span class="n">13</span><span>Faktury vašim zákazníkům a faktury za jobi</span></a></li>
         </ol>
       </nav>
     </div>
@@ -114,6 +115,19 @@
 <p><b>Čísla faktur</b> přiděluje jobi samo, v&nbsp;řadě podle druhu a&nbsp;roku: FV2026-0001 pro fakturu, ZF pro zálohovou fakturu a&nbsp;DB pro dobropis. Nová řada začíná každý rok od 0001. Když máte víc firem (IČO), dostane každá vlastní řadu s&nbsp;kódem firmy, například FVB2026-0001 – kód nastavíte v&nbsp;<b>Nastavení → Firma → Firmy (více IČO)</b>. Ruční nastavení řady jobi nemá.</p>
 <p><b>Splatnost</b> je u&nbsp;nové faktury 14 dní; datum splatnosti změníte přímo ve faktuře. Plátcovství DPH a&nbsp;výchozí sazbu nastavíte v&nbsp;<b>Nastavení → Ceny → Fakturace a&nbsp;DPH</b>, číslo účtu pro QR platbu v&nbsp;<b>Nastavení → Firma → Údaje firmy</b>.</p>
 <p>Když nejste plátce DPH, nechte sazbu nulovou a&nbsp;do patičky faktury se doplní věta, že nejste plátce.</p>
+<h2 id="automaticka-faktura-pri-vydani-zakazky">Automatická faktura při vydání zakázky</h2>
+<p>jobi může fakturu vytvořit samo, když zakázka přejde do zvoleného stavu (typicky Vydáno). Zapnete to v&nbsp;<b>Nastavení → Ceny → Fakturace a&nbsp;DPH</b> v&nbsp;části <b>Automatická faktura</b> – měnit ji může jen majitel nebo správce servisu. Ve výchozím stavu je vypnutá.</p>
+<ul>
+<li><b>Při změně stavu na</b> – stav, při kterém faktura vznikne.</li>
+<li><b>Připravit koncept</b> – připraví se koncept faktury. V&nbsp;detailu zakázky se pak ukáže <b>Zkontrolovat a&nbsp;vystavit fakturu</b> a&nbsp;na stránce Faktury lišta s&nbsp;koncepty, které čekají na kontrolu.</li>
+<li><b>Rovnou vystavit</b> – faktura se vystaví s&nbsp;číslem z&nbsp;řady. Když chybí jméno odběratele nebo údaje firmy, připraví se jen koncept.</li>
+</ul>
+<p>Položky, ceny a&nbsp;sleva jsou stejné jako u&nbsp;tlačítka <b>Vystavit fakturu</b> v&nbsp;zakázce. Faktura jde na firmu (IČO) zakázky a&nbsp;do její číselné řady.</p>
+<p>Druhou fakturu zakázka nikdy nedostane. Platí to i&nbsp;tehdy, když ji vrátíte do jiného stavu a&nbsp;znovu vydáte, když stav změní dva lidé naráz, nebo když už fakturu má z&nbsp;ruky, ze souhrnné faktury či přes API. Automatická faktura se nevytvoří ani u&nbsp;reklamace a&nbsp;záruční opravy, u&nbsp;stornované zakázky a&nbsp;u zakázky s&nbsp;nulovou cenou nebo bez cen.</p>
+<p>Když zákazník zakázku zaplatil v&nbsp;<b>Pokladně</b>, faktura se rovnou označí jako zaplacená stejným způsobem (hotově, kartou, převodem) a&nbsp;platba se k&nbsp;ní připojí. Platí to i&nbsp;pro platbu zapsanou až po vzniku faktury. U&nbsp;konceptu se způsob platby předvyplní a&nbsp;faktura se označí zaplacená při vystavení. Evidence tržeb jde jen z&nbsp;platby v&nbsp;Pokladně, faktura sama nic neeviduje.</p>
+<p>Co se stalo, uvidíte v&nbsp;historii zakázky („Automaticky vytvořena faktura FV…“, případně proč se nevytvořila). Když se fakturu vytvořit nepodařilo, detail zakázky ukáže chybu s&nbsp;tlačítkem <b>Zkusit znovu</b>. Na stránce Faktury je pak seznam takových zakázek.</p>
+<h3 id="souhrnna-faktura-za-mesic">Souhrnná faktura za měsíc</h3>
+<p>U&nbsp;odběratelů, kteří chtějí jednu fakturu za měsíc, zapněte na kartě zákazníka v&nbsp;části Fakturace <b>Souhrnná faktura za měsíc</b>. Jejich zakázky pak automatickou fakturu jednotlivě nedostanou. Prvního dne v&nbsp;měsíci jobi každému takovému zákazníkovi připraví koncept souhrnné faktury za vydané zakázky z&nbsp;minulého měsíce, zvlášť pro každou firmu. Zakázky, které už fakturu mají, se do ní nezapočítají. Hned ho připravíte tlačítkem <b>Připravit za minulý měsíc</b> v&nbsp;části Automatická faktura. Koncept zkontrolujete a&nbsp;vystavíte na stránce Faktury.</p>
 <h2 id="odberatel-z-ares">Odběratel z&nbsp;ARES</h2>
 <p>Když v&nbsp;editoru faktury vypíšete odběrateli IČO, tlačítkem <b>Načíst z&nbsp;ARES</b> doplníte název firmy, DIČ a&nbsp;adresu z&nbsp;veřejného rejstříku. E-mail a&nbsp;telefon zůstanou, jak jste je napsali.</p>
 <h2 id="odeslani-faktury-e-mailem">Odeslání faktury e-mailem</h2>
