@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   chybiUzaverka,
   csvPohybu,
+  ctiCasPlatby,
   ctiCastku,
+  poleCasu,
   kategorieKNabidce,
   kolikVratit,
   normalizujNastaveniPokladny,
@@ -23,7 +25,7 @@ import {
 let n = 0;
 const pohyb = (p: Partial<PohybPokladny>): PohybPokladny => ({
   id: `h${++n}`, pokladnaId: "a", smer: "prijem", castka: 100, zpusob: "cash", druh: "prijem", puvodniDruh: null, vracenoZId: null, eetEvidovat: null, kategorie: null, popis: null,
-  ticketId: null, invoiceId: null, zaokrouhleni: 0, prevodId: null, stornoId: null, uzaverkaId: null, createdAt: "2026-11-04T10:00:00Z", createdBy: "u1",
+  ticketId: null, invoiceId: null, zaokrouhleni: 0, prevodId: null, stornoId: null, uzaverkaId: null, createdAt: "2026-11-04T10:00:00Z", createdBy: "u1", casPlatby: null,
   ...p,
 });
 
@@ -214,5 +216,33 @@ describe("vratky", () => {
   it("v CSV je vratka s druhem vrácené platby", () => {
     const csv = csvPohybu([pohyb({ druh: "vratka", puvodniDruh: "zaloha", smer: "vydej", castka: 50 })], () => "A", () => "", () => "");
     expect(csv).toContain("Vratka – Záloha");
+  });
+});
+
+describe("skutečný čas platby (zápis po výpadku)", () => {
+  const ted = new Date(2026, 11, 11, 14, 30);
+  it("prázdné pole = teď (server vezme čas zápisu)", () => {
+    expect(ctiCasPlatby("", ted)).toEqual({ cas: null, chyba: null });
+    expect(ctiCasPlatby("   ", ted)).toEqual({ cas: null, chyba: null });
+  });
+  it("místní čas z pole se pošle jako ISO", () => {
+    const r = ctiCasPlatby("2026-12-11T09:15", ted);
+    expect(r.chyba).toBeNull();
+    expect(new Date(r.cas!).getTime()).toBe(new Date(2026, 11, 11, 9, 15).getTime());
+  });
+  it("ne do budoucnosti (minuta rezerva na hodiny zařízení)", () => {
+    expect(ctiCasPlatby("2026-12-11T14:31", ted).chyba).toBeNull();
+    expect(ctiCasPlatby("2026-12-11T14:40", ted).chyba).toBe("Čas platby nemůže být v budoucnosti.");
+  });
+  it("nejvýš 48 hodin zpátky", () => {
+    expect(ctiCasPlatby("2026-12-09T14:30", ted).chyba).toBeNull();
+    expect(ctiCasPlatby("2026-12-09T14:29", ted).chyba).toBe("Čas platby může být nejvýš 48 hodin zpátky.");
+  });
+  it("nesmysl odmítne", () => {
+    expect(ctiCasPlatby("včera", ted).chyba).toBe("Čas platby není platný.");
+    expect(ctiCasPlatby("2026-02-30T10:00", ted).chyba).toBe("Čas platby není platný.");
+  });
+  it("předvyplnění pole je místní čas na minuty", () => {
+    expect(poleCasu(new Date(2026, 0, 5, 7, 3, 59))).toBe("2026-01-05T07:03");
   });
 });

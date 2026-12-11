@@ -7,6 +7,7 @@ import {
   nactiPokladny,
   nactiPolozkuZakazky,
   stavPoZaplaceni,
+  PlatbaNeaktualni,
   zaplatit,
   zapisPohyb,
   type KZaplaceni,
@@ -91,6 +92,16 @@ export function ZaplatitZakazku({
       zaokrouhleni: v.zaokrouhleni,
       klic: v.klic,
       eetEvidovat: v.eetEvidovat,
+      // Souběh: platba projde, jen když na zakázce mezitím nikdo jiný neplatil.
+      zaplacenoDosud: polozka.zaplaceno,
+      casPlatby: v.casPlatby,
+    }).catch((e: unknown) => {
+      if (e instanceof PlatbaNeaktualni) {
+        setOtevreno(false);
+        void nacti();
+        showToast(e.message, "error");
+      }
+      throw e;
     });
     const noveIds = [platba.id];
     const co = polozka.kod || polozka.nazev;
