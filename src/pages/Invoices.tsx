@@ -598,13 +598,19 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
     (async () => {
       try {
         const { data: inv, error } = await typedSupabase.from("invoices").select("*").eq("id", openInvoiceId).single();
-        if (cancelled || error || !inv) {
+        /* Zrušený běh požadavek nespotřebuje: efekt se ruší i tehdy, když se
+           během načítání změní openEditInvoice/openDetail (na studené stránce
+           Faktury se dotáhne DPH servisu). Kdyby ho spotřeboval, nový běh by
+           už neměl co otevřít a faktura by se tiše neotevřela. */
+        if (cancelled) return;
+        if (error || !inv) {
           onOpenInvoiceIdConsumed();
           return;
         }
         if (inv.status === "draft") await openEditInvoice(inv);
         else await openDetail(inv);
       } catch (e) {
+        if (cancelled) return;
         reportSilent({ code: "invoices.open_by_id_failed", error: e, source: "Invoices.openInvoiceId" });
       }
       onOpenInvoiceIdConsumed();
