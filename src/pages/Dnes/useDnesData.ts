@@ -2,13 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { fetchAllPages } from "../../lib/fetchAllPages";
 import { reportSilent } from "../../lib/reportError";
+import { nactiZakazkySDilemNaCeste } from "../../lib/dilyNaCeste";
 import { nactiKanaly, nactiNeprectene } from "../../lib/chat";
 import { UDALOST_ZMENY_CONFIGU, loadServiceConfig, subscribeServiceConfig } from "../../lib/serviceSettingsSync";
 import type { Rezervace } from "../../lib/rezervace";
 import {
   mapujZakazkuDnes,
-  zakazkySDilemNaCeste,
-  type PolozkaObjednavkyDnes,
   type ZakazkaDnes,
 } from "../../lib/dnes";
 
@@ -115,28 +114,8 @@ export function useDnesData({
     if (!serviceId || !supabase) return;
     const client = supabase;
     try {
-      const obj = await (client.from("inventory_purchase_orders") as Dotaz)
-        .select("id,status")
-        .eq("service_id", serviceId)
-        .in("status", ["draft", "ordered"]);
-      if (obj.error) throw obj.error;
-      const stavObjednavky = new Map<string, string>(((obj.data ?? []) as Array<{ id: string; status: string }>).map((o) => [o.id, o.status]));
-      if (stavObjednavky.size === 0) {
-        setDilNaCeste((prev) => (prev.size === 0 ? prev : new Set()));
-        return;
-      }
-      const pol = await (client.from("inventory_purchase_order_items") as Dotaz)
-        .select("order_id,ticket_id,qty,received_qty")
-        .in("order_id", [...stavObjednavky.keys()])
-        .not("ticket_id", "is", null);
-      if (pol.error) throw pol.error;
-      const polozky: PolozkaObjednavkyDnes[] = ((pol.data ?? []) as Array<Record<string, unknown>>).map((p) => ({
-        ticketId: typeof p.ticket_id === "string" ? p.ticket_id : null,
-        qty: Number(p.qty) || 0,
-        receivedQty: Number(p.received_qty) || 0,
-        orderStatus: stavObjednavky.get(String(p.order_id)) ?? "",
-      }));
-      setDilNaCeste(zakazkySDilemNaCeste(polozky));
+      const dily = await nactiZakazkySDilemNaCeste(client, serviceId);
+      setDilNaCeste((prev) => (prev.size === 0 && dily.size === 0 ? prev : dily));
     } catch (error) {
       // Objednávky nemusí být na serveru zapnuté nebo je člen nesmí číst –
       // sekce Čeká na díl pak stojí jen na stavech.

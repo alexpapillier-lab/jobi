@@ -28,6 +28,9 @@ import { useUserProfile } from "../hooks/useUserProfile";
 import { isWeb } from "../lib/platform";
 import { useFoceniNaTelefonu } from "../hooks/useFoceniNaTelefonu";
 import { useClenoveServisu } from "../hooks/useClenoveServisu";
+import { useB2bZakaznici } from "./Orders/hooks/useB2bZakaznici";
+import { MOZNOSTI_PEVNE, NIC, normalizujDostupneFiltry } from "./Orders/dalsiFiltry";
+import { useDilNaCeste } from "./Orders/hooks/useDilNaCeste";
 import { SLOUPCE_DETAILU } from "../lib/sloupceZakazky";
 import { nastavStavRezervace } from "../lib/rezervace";
 import { navrhPuvodniZakazky, odesliWebhookyHned, prevedObjednavku, type WebObjednavka } from "../lib/objednavky";
@@ -711,9 +714,10 @@ export default function Orders({
   /* Zakázka → faktura pro „Přejít na fakturu“ a štítek v seznamu. Čte se
      z invoice_tickets, takže platí i pro souhrnnou fakturu za víc zakázek;
      záloha dál přes invoices.ticket_id (viz lib/fakturyZakazek). */
+  const fakturyZapnute = !!(onCreateInvoice || onOpenInvoice);
   // Automatická faktura při změně stavu (server); tady jen šťouchnutí a výsledek.
-  const autoFaktura = useAutomatickaFaktura(activeServiceId, !!(onCreateInvoice || onOpenInvoice), detailId);
-  const fakturaByTicketId = useFakturyZakazek(activeServiceId, !!(onCreateInvoice || onOpenInvoice), !closeDetailWhen, autoFaktura.obnova);
+  const autoFaktura = useAutomatickaFaktura(activeServiceId, fakturyZapnute, detailId);
+  const fakturaByTicketId = useFakturyZakazek(activeServiceId, fakturyZapnute, !closeDetailWhen, autoFaktura.obnova);
   const odkudCestuji = useOdkudCestuji(activeServiceId, zasilkyZapnuty && hasBranches);
   const invoiceIdByTicketId = useMemo(() => {
     const m: Record<string, string> = {};
@@ -892,6 +896,39 @@ export default function Orders({
     setMatchedCustomerEdit(null);
   };
 
+  /* Další filtry nad seznamem (Nastavení → Filtry a stránkování). Filtr,
+     který v servisu nemá co nabídnout (technik bez přidělování, firma bez
+     dalších firem, typ bez typů zařízení), se neukazuje. */
+  const typyZarizeniAktivni = useMemo(() => typyZarizeni.filter((t) => !t.archivovano), [typyZarizeni]);
+  const dostupneDalsiFiltry = useMemo(
+    () => normalizujDostupneFiltry(uiCfg.orders.dalsiFiltry).filter((k) =>
+      k === "technik" ? pridelovaniTechnika
+      : k === "firma" ? firmy.length > 0
+      : k === "typZarizeni" ? typyZarizeniAktivni.length > 0
+      // Faktury se čtou jen s modulem Faktury (useFakturyZakazek).
+      : k === "faktura" ? fakturyZapnute
+      : true),
+    [uiCfg.orders.dalsiFiltry, pridelovaniTechnika, firmy.length, typyZarizeniAktivni.length, fakturyZapnute],
+  );
+  const b2bZakaznici = useB2bZakaznici(activeServiceId, dostupneDalsiFiltry.includes("b2b"));
+  const dilNaCeste = useDilNaCeste(activeServiceId, dostupneDalsiFiltry.includes("cekaNaDil"));
+  /** Vyfakturované zakázky (štítek faktury v seznamu; záloha se nepočítá). */
+  const vyfakturovane = useMemo(
+    () => new Set(Object.entries(fakturaByTicketId).filter(([, f]) => f.druh === "faktura").map(([id]) => id)),
+    [fakturaByTicketId],
+  );
+  const moznostiDalsichFiltru = useMemo(
+    () => dostupneDalsiFiltry.map((klic) => ({
+      klic,
+      moznosti:
+        MOZNOSTI_PEVNE[klic] ? MOZNOSTI_PEVNE[klic]!
+        : klic === "technik" ? [...clenove.clenove.map((c) => ({ value: c.userId, label: c.jmeno })), { value: NIC, label: "Nepřiděleno" }]
+        : klic === "typZarizeni" ? [...typyZarizeniAktivni.map((t) => ({ value: t.id, label: t.nazev })), { value: NIC, label: "Bez typu" }]
+        : [{ value: NIC, label: nazevHlavniFirmy || "Hlavní firma" }, ...firmy.map((f) => ({ value: f.id, label: f.nazev }))],
+    })),
+    [dostupneDalsiFiltry, clenove.clenove, typyZarizeniAktivni, firmy, nazevHlavniFirmy],
+  );
+
   const statusKeysSet = useMemo(() => new Set(statuses.map((s) => s.key)), [statuses]);
   const statusesReady = !statusesLoading && statuses.length > 0;
 
@@ -915,6 +952,7 @@ export default function Orders({
     claimsSubGroup,
     setClaimsSubGroup,
     filtrDlouho,
+    dalsiFiltry,
     query,
     setQuery,
     statusById,
@@ -942,6 +980,7 @@ export default function Orders({
     serverPrvniNacteni,
     serverChyba,
   } = useFiltrSeznamu({
+    dalsiFiltry: { dostupne: dostupneDalsiFiltry, b2bZakaznici, vyfakturovane, dilNaCeste },
     tickets,
     cloudClaims,
     statuses,
@@ -2345,6 +2384,7 @@ export default function Orders({
         setActiveStatusKey={setActiveStatusKey}
         statusFilterOptions={statusFilterOptions}
         filtrDlouho={filtrDlouho}
+        dalsiFiltry={{ filtry: moznostiDalsichFiltru, vybrane: dalsiFiltry.vybrane, nastav: dalsiFiltry.nastav, zrusVse: dalsiFiltry.zrusVse }}
         claimsSubGroup={claimsSubGroup}
         setClaimsSubGroup={setClaimsSubGroup}
         showSecondaryFiltersRow={showSecondaryFiltersRow}
