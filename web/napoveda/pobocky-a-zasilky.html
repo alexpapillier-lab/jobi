@@ -97,6 +97,7 @@
           <li><a href="#prepinani-pobocek"><span class="n">03</span><span>Přepínání poboček</span></a></li>
           <li><a href="#zasilky-zakazky-na-ceste-mezi-pobockami"><span class="n">04</span><span>Zásilky: zakázky na cestě mezi pobočkami</span></a></li>
           <li><a href="#dalsi-volby-presunu"><span class="n">05</span><span>Další volby přesunů</span></a></li>
+          <li><a href="#ve-kterych-stavech-zakazka-jede-domu"><span class="n">06</span><span>Ve kterých stavech zakázka jede domů</span></a></li>
         </ol>
       </nav>
     </div>
@@ -110,7 +111,7 @@
 <p>V&nbsp;liště nad každou stránkou vyberete, kterou pobočku vidíte, nebo <b>Všechny pobočky</b>. Nové zakázky se zakládají na vybranou pobočku. Komu se jaká pobočka zobrazí, nastavíte v&nbsp;článku <a href="/napoveda/tym-a-pobocky">Tým, oprávnění a&nbsp;pobočky</a>.</p>
 <h2 id="zasilky-zakazky-na-ceste-mezi-pobockami">Zásilky: zakázky na cestě mezi pobočkami</h2>
 <p>Přijímáte na jedné pobočce a&nbsp;opravujete na druhé? Místo stavů typu „Posláno do Prahy“ vede jobi zvlášť, kde zařízení fyzicky je. Zásilky zapnete v&nbsp;<b>Nastavení → Firma → Přesuny mezi pobočkami</b>.</p>
-<p><b>Odeslání:</b> na stránce <b>Zásilky</b> klikněte na <b>+ Nová zásilka</b>, v&nbsp;okně vyberte, odkud a&nbsp;kam, a&nbsp;klikněte na <b>Založit zásilku</b>. Když se k&nbsp;vám vrací zakázky z&nbsp;jiné pobočky, okno je rovnou nabídne. V&nbsp;zásilce vyberte dopravce a&nbsp;doplňte sledovací číslo; u&nbsp;známých dopravců se objeví odkaz <b>Sledovat u&nbsp;dopravce</b>. Zakázky přidáte naskenováním štítku čtečkou čárových kódů (nebo napsáním čísla a&nbsp;Enter), případně je zaškrtnete v&nbsp;seznamu zakázek na pobočce. Vytiskněte <b>protokol</b>, vložte ho do krabice a&nbsp;klikněte dole na <b>Odeslat zásilku</b>. Zakázky se označí „na cestě“, stav opravy zůstává, jak byl. Jednu zakázku pošlete i&nbsp;rovnou z&nbsp;jejího detailu.</p>
+<p><b>Odeslání:</b> na stránce <b>Zásilky</b> klikněte na <b>+ Nová zásilka</b>, v&nbsp;okně vyberte, odkud a&nbsp;kam, a&nbsp;klikněte na <b>Založit zásilku</b>. Když u&nbsp;vás leží zakázky z&nbsp;cílové pobočky, které můžou jet domů, okno je rovnou nabídne; v&nbsp;zásilce je pak ukazuje zelený pruh s&nbsp;tlačítkem <b>Přidat všechny</b> a&nbsp;štítkem „domů“. V&nbsp;zásilce vyberte dopravce a&nbsp;doplňte sledovací číslo; u&nbsp;známých dopravců se objeví odkaz <b>Sledovat u&nbsp;dopravce</b>. Zakázky přidáte naskenováním štítku čtečkou čárových kódů (nebo napsáním čísla a&nbsp;Enter), případně je zaškrtnete v&nbsp;seznamu zakázek na pobočce. Vytiskněte <b>protokol</b>, vložte ho do krabice a&nbsp;klikněte dole na <b>Odeslat zásilku</b>. Zakázky se označí „na cestě“, stav opravy zůstává, jak byl. Jednu zakázku pošlete i&nbsp;rovnou z&nbsp;jejího detailu.</p>
 <p><b>Převzetí:</b> cílová pobočka vidí příchozí zásilky s&nbsp;číslem u&nbsp;Zásilek v&nbsp;navigaci a&nbsp;v dlaždici nahoře na stránce. Otevře zásilku, naskenuje nebo zaškrtá, co v&nbsp;krabici opravdu je, a&nbsp;klikne dole na <b>Převzít</b>. Co chybí, zůstane „na cestě“ se štítkem a&nbsp;dlaždicí, takže se nic neztratí bez povšimnutí.</p>
 <p><b>Hledání:</b> pole nad seznamem najde zásilku podle čísla zásilky, čísla zakázky, zákazníka, zařízení nebo sledovacího čísla. Filtry nahoře přepínají koncepty, zásilky na cestě a&nbsp;převzaté, s&nbsp;vybranou pobočkou i&nbsp;směr k&nbsp;nám / od nás.</p>
 <p>V&nbsp;detailu zakázky karta <b>Kde je zakázka</b> ukazuje, na které pobočce zařízení právě je; číslo zásilky v&nbsp;ní otevře rovnou tu zásilku.</p>
@@ -120,8 +121,12 @@
 <li>kroky přesunu v&nbsp;postupu zakázky, aby recepce viděla, kde zakázka vázne,</li>
 <li>rychlý filtr <b>Přesuny</b> v&nbsp;seznamu zakázek,</li>
 <li>upozornění, když zakázka leží na jiné pobočce zvolený počet dní beze změny,</li>
-<li>v&nbsp;zákaznickém portálu jen informaci „Zařízení je v&nbsp;opravně“ bez názvu pobočky.</li>
+<li>v&nbsp;zákaznickém portálu jen informaci „Zařízení je v&nbsp;opravně“ bez názvu pobočky,</li>
+<li>výchozího dopravce (PPL nebo DPD) pro každou trasu, když máte zapnuté oba; druhý zůstane v&nbsp;zásilce na výběr.</li>
 </ul>
+<h2 id="ve-kterych-stavech-zakazka-jede-domu">Ve kterých stavech zakázka jede domů</h2>
+<p>V&nbsp;<b>Nastavení → Firma → Přesuny mezi pobočkami</b> u&nbsp;volby <b>Ve kterých stavech může zakázka jet domů</b> zaškrtněte stavy, ve kterých zakázky posíláte zpátky na pobočku, kde je zákazník odevzdal, třeba „K&nbsp;otestování“ nebo „Hotovo“. Nabídka „můžou jet domů“ pak ukáže jen zakázky v&nbsp;těchto stavech. Zakázky v&nbsp;jiných stavech (například když čekáte na zákazníka) zůstanou v&nbsp;seznamu zakázek na pobočce a&nbsp;do zásilky je přidáte ručně.</p>
+<p>Dokud nic nevyberete, jobi nabízí domů všechny zakázky z&nbsp;cizí pobočky bez ohledu na stav a&nbsp;v zásilce vás upozorní, ať si stavy vyberete.</p>
 <h2 id="pruvodce-v-aplikaci">Ukázat přímo v aplikaci</h2>
 <p>Průvodce vás provede obrazovkou krok za krokem. Odkaz ho spustí ve webové verzi jobi po přihlášení; v&nbsp;desktopové aplikaci ho najdete pod <b>?</b> v&nbsp;levém menu.</p>
 <ul>
@@ -135,7 +140,7 @@
 <ul>
 <li><a href="/funkce/pobocky">Tým a&nbsp;pobočky</a></li>
 </ul>
-<p class="mono">Ověřeno v&nbsp;aplikaci 10.&nbsp;12.&nbsp;2026</p>
+<p class="mono">Ověřeno v&nbsp;aplikaci 11.&nbsp;12.&nbsp;2026</p>
       </div>
       <aside class="note" aria-labelledby="nenasli-h">
         <h2 id="nenasli-h">Když tu odpověď nenajdete</h2>
