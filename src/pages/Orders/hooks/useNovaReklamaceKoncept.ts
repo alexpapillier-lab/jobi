@@ -21,6 +21,8 @@ import {
   konceptNaReklamaci,
   nactiKoncept,
   odpojZdroj,
+  konceptZPrijateZakazky,
+  predvyplnZachovatPrijem,
   predvyplnZeZakazky,
   vychoziKoncept,
   type KonceptReklamace,
@@ -64,6 +66,8 @@ type Vstup = {
   /** Dotáhne celou zakázku (seznam nečte adresu, opravy, záruku…). */
   nactiPlnouZakazku: (ticketId: string) => Promise<TicketEx | null>;
   onCreated: (claim: WarrantyClaimRow) => void | Promise<void>;
+  /** Přijatá zakázka, ze které vznikla reklamace, je přesunutá do smazaných. */
+  onPrijataSmazana?: (ticketId: string) => void;
 };
 
 export function useNovaReklamaceKoncept({
@@ -74,6 +78,7 @@ export function useNovaReklamaceKoncept({
   existingClaimCodes,
   nactiPlnouZakazku,
   onCreated,
+  onPrijataSmazana,
 }: Vstup) {
   const { zalozReklamaci } = useWarrantyClaims(activeServiceId);
   const [otevreno, setOtevreno] = useState(false);
@@ -113,7 +118,7 @@ export function useNovaReklamaceKoncept({
     if (odZnova) setKoncept(vychoziKoncept(vychoziPrevzeti()));
     try {
       const plna = (await nactiPlnouZakazku(t.id)) ?? t;
-      setKoncept((k) => predvyplnZeZakazky(k, plna));
+      setKoncept((k) => (k.prijata ? predvyplnZachovatPrijem(k, plna) : predvyplnZeZakazky(k, plna)));
     } finally {
       setNacitamZdroj(false);
     }
@@ -158,6 +163,30 @@ export function useNovaReklamaceKoncept({
     }
   }, [koncept, vyberZdroj]);
 
+  /**
+   * Otevře okno z přijaté zakázky (zařízení přijelo jako nová zakázka, ale
+   * jde o reklamaci dřívější opravy): údaje z příjmu, nahoře navržené
+   * původní zakázky (SN, telefon), `jista` se rovnou vybere.
+   */
+  const otevriZPrijate = useCallback(async (t: TicketEx, n: { kandidati: TicketEx[]; jista: TicketEx | null }) => {
+    setSubmitAttempted(false);
+    setOtevreno(true);
+    setNavrhy(n.kandidati);
+    if (koncept.prijata?.ticketId === t.id) return;
+    if (jeKonceptRozepsany(koncept)) {
+      const co = koncept.prijata?.kod ? `reklamaci ze zakázky ${koncept.prijata.kod}` : koncept.zdroj?.kod ? `reklamaci k zakázce ${koncept.zdroj.kod}` : "reklamaci";
+      if (!window.confirm(`Máte rozepsanou ${co}. Nahradit ji reklamací ze zakázky ${t.code ?? ""}?`)) return;
+    }
+    setNacitamZdroj(true);
+    try {
+      const plna = (await nactiPlnouZakazku(t.id)) ?? t;
+      setKoncept(konceptZPrijateZakazky(vychoziKoncept(vychoziPrevzeti()), plna));
+    } finally {
+      setNacitamZdroj(false);
+    }
+    if (n.jista) void vyberZdroj(n.jista);
+  }, [koncept, nactiPlnouZakazku, vyberZdroj]);
+
   /** Zavře okno; rozepsané údaje zůstávají v konceptu. */
   const zavri = useCallback(() => setOtevreno(false), []);
 
@@ -198,7 +227,7 @@ export function useNovaReklamaceKoncept({
         statusKey,
         existingClaims: existingClaimCodes,
         fotkyDataUrl: koncept.fotky,
-        fotkyHotove: qrFotky,
+        fotkyHotove: [...(koncept.prijata?.fotky ?? []), ...qrFotky],
         serviceName,
       });
       if (!claim) return; // chyba: formulář zůstává vyplněný
@@ -216,6 +245,17 @@ export function useNovaReklamaceKoncept({
           })
           .catch((e) => showToast(`Reklamace je založená, ale objednávku ${objednavka.cislo} se nepodařilo označit jako vyřízenou: ${normalizeError(e)}`, "error"));
       }
+      // Reklamace z přijaté zakázky: zakázka byla jen omylem založený příjem –
+      // do smazaných (jde obnovit), ať zařízení není v systému dvakrát.
+      const prijata = koncept.prijata;
+      if (prijata?.smazat && supabase) {
+        const { error } = await (supabase as any).rpc("soft_delete_ticket", { p_ticket_id: prijata.ticketId });
+        if (error) showToast(`Reklamace je založená, ale zakázku ${prijata.kod ?? ""} se nepodařilo přesunout do smazaných: ${normalizeError(error)}`, "error");
+        else {
+          showToast(`Zakázka ${prijata.kod ?? ""} je přesunutá do smazaných – zařízení teď vede reklamace ${claim.code ?? ""}.`, "success");
+          onPrijataSmazana?.(prijata.ticketId);
+        }
+      }
       setNavrhy([]);
       vycisti();
       setOtevreno(false);
@@ -223,7 +263,7 @@ export function useNovaReklamaceKoncept({
     } finally {
       setVytvarim(false);
     }
-  }, [lzeVytvorit, vytvarim, zalozReklamaci, koncept, statusKey, existingClaimCodes, qrFotky, serviceName, vycisti, onCreated, activeServiceId]);
+  }, [lzeVytvorit, vytvarim, zalozReklamaci, koncept, statusKey, existingClaimCodes, qrFotky, serviceName, vycisti, onCreated, onPrijataSmazana, activeServiceId]);
 
   // ⌘/Ctrl+Enter = Vytvořit reklamaci (jako u nové zakázky).
   const vytvoritRef = useRef(vytvorit);
@@ -346,6 +386,7 @@ export function useNovaReklamaceKoncept({
     otevreno,
     otevri,
     otevriZObjednavky,
+    otevriZPrijate,
     navrhy,
     zavri,
     zahod,
