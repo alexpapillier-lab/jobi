@@ -32,6 +32,8 @@ import {
   type KontextSkupiny,
 } from "./pravidlaSeznamu";
 import type { ClaimsSubGroup, GroupKey, TicketEx } from "./typy";
+import { NIC, odpovidaFiltrum, type VybraneFiltry } from "./dalsiFiltry";
+import { zakaznikJeB2b } from "../../../supabase/functions/_shared/kategorieZarizeni";
 import type { WarrantyClaimRow } from "./hooks/useWarrantyClaims";
 
 const SOUBOR = resolve(__dirname, "../../../supabase/tests/zakazky_seznam_parita.sql");
@@ -45,6 +47,17 @@ const ZNAME = ["received", "in_progress", "ready", "done"];
 const FINALNI = ["done", PREVEDENO];
 const K_PREVZETI = ["ready"];
 const NAHRADNI = "received";
+// Další filtry (dalsiFiltry.ts): firma a karty zákazníků.
+const F1 = "f1000000-0000-4000-8000-000000000001";
+const K_PRIZNAK = "cb000000-0000-4000-8000-000000000001";
+const K_JMENO = "cb000000-0000-4000-8000-000000000002";
+const K_BEZ = "cb000000-0000-4000-8000-000000000003";
+const ZAKAZNICI = [
+  { id: K_PRIZNAK, name: "Ukázkový odběratel", company: null, b2b: true },
+  { id: K_JMENO, name: "Odběratel B2B", company: null, b2b: false },
+  { id: K_BEZ, name: "Jan Ukázka", company: "Dílna s.r.o.", b2b: false },
+];
+const B2B_KARTY: ReadonlySet<string> = new Set(ZAKAZNICI.filter((c) => zakaznikJeB2b(c.b2b, c.name, c.company)).map((c) => c.id));
 const TED = new Date(2026, 11, 7, 10, 0, 0); // místní čas běhu
 
 const HRANICE = new Date(TED.getFullYear(), TED.getMonth(), TED.getDate() + PRAH_TERMINU_DNI + 1);
@@ -114,6 +127,19 @@ function vytvorData() {
       branch_id: pick(pobocky),
     });
   }
+  // Pole dalších filtrů – vlastní generátor, ať se původní data (a jejich
+  // očekávané výsledky) nezmění.
+  const r2 = rng(11);
+  const pick2 = <T,>(a: readonly T[]) => a[Math.floor(r2() * a.length)];
+  const predani = ["Osobně", "Poštou", "Pomocí poštovní zásilky", "Kurýrem", "", null, "Poštou – DPD", "Osobně – přivezl kurýr", "Zásilkovna", "Balík do ruky"];
+  for (const t of tickets) {
+    t.handoff_method = pick2(predani);
+    t.handback_method = pick2(predani);
+    t.device_type = pick2(["kolo", "telefon", null]);
+    t.firma_id = pick2([F1, null]);
+    t.customer_id = pick2([K_PRIZNAK, K_JMENO, K_BEZ, null, null]);
+    t.customer_company = pick2([null, null, "Ukázka B2B s.r.o.", "Dílna s.r.o."]);
+  }
   // Sloupce NOT NULL v databázi: null tam nastat nemůže, prázdný text ano.
   for (const t of tickets) {
     t.title ??= "";
@@ -139,6 +165,8 @@ type Pripad = {
   filtrPresunu: boolean;
   sReklamacemi: boolean;
   podskupina: ClaimsSubGroup;
+  /** Další filtry (jen případy z pripadyFiltru). */
+  filtry?: VybraneFiltry;
 };
 
 function vypocti(data: ReturnType<typeof vytvorData>, p: Pripad) {
@@ -169,8 +197,11 @@ function vypocti(data: ReturnType<typeof vytvorData>, p: Pripad) {
     skrytaMimoPobocku: skryta,
   };
   // Stejné skládání jako useFiltrSeznamu.
-  const filtered = filtrujZakazky({ ticketsOdNejnovejsich: tickets, stavZakazky, kontext, activeStatusKey: p.stav, q, terminZakazky: termin });
-  const filteredClaims = filtrujReklamace(claimsInBranch, q);
+  const filtrovat = !!p.filtry && Object.keys(p.filtry).length > 0;
+  const filtered = filtrujZakazky({ ticketsOdNejnovejsich: tickets, stavZakazky, kontext, activeStatusKey: p.stav, q, terminZakazky: termin })
+    .filter((t) => !filtrovat || odpovidaFiltrum(t, p.filtry!, B2B_KARTY));
+  // S dalšími filtry se reklamace neukazují (jako useFiltrSeznamu).
+  const filteredClaims = filtrovat ? [] : filtrujReklamace(claimsInBranch, q);
   const showClaims = (p.skupina === "all" || p.skupina === "final") && p.sReklamacemi;
   let polozky: string[];
   if (p.skupina === "reklamace") {
@@ -228,6 +259,28 @@ function pripady(): Pripad[] {
   return out;
 }
 
+/** Případy dalších filtrů: každý filtr zvlášť i kombinace, v několika záložkách. */
+function pripadyFiltru(): Pripad[] {
+  const out: Pripad[] = [];
+  const filtry: VybraneFiltry[] = [
+    { prevzeti: "osobne" }, { prevzeti: "posta" }, { prevzeti: "kuryr" },
+    { odevzdani: "osobne" }, { odevzdani: "posta" }, { odevzdani: "kuryr" },
+    { technik: JA }, { technik: NIC },
+    { typZarizeni: "kolo" }, { typZarizeni: NIC },
+    { firma: F1 }, { firma: NIC },
+    { b2b: "ano" }, { b2b: "ne" },
+    { prevzeti: "posta", odevzdani: "osobne", b2b: "ne" },
+    { technik: KOLEGA, firma: NIC, typZarizeni: "telefon" },
+  ];
+  for (const f of filtry)
+    for (const skupina of ["all", "active", "final", "termin"] as GroupKey[])
+      for (const stav of [null, "in_progress"])
+        for (const h of ["", "777 123"])
+          for (const pobocka of [null, B1])
+            out.push({ skupina, stav, hledani: h, pobocka, filtrPresunu: false, sReklamacemi: true, podskupina: "all", filtry: f });
+  return out;
+}
+
 function vygeneruj(): string {
   const data = vytvorData();
   const r: string[] = [];
@@ -245,7 +298,10 @@ end $$;`);
   // Data bez triggerů a FK (neznámý stav „stary_stav“ by trigger odmítl – přesně ten ale zkoušíme).
   r.push(`set local session_replication_role = replica;`);
   r.push(`insert into public.services (id, name) values ('${SERVIS}', 'Parita seznamu');`);
-  const sloupceT = ["id", "service_id", "code", "title", "status", "notes", "customer_name", "customer_phone", "device_serial", "external_id", "device_fields_hledani", "created_at", "branch_id", "location_branch_id", "transit_shipment_id", "assigned_to", "expected_completion_at", "deleted_at"];
+  r.push(`insert into public.customers (id, service_id, name, company, b2b) values`);
+  r.push(ZAKAZNICI.map((c) => `  ('${c.id}', '${SERVIS}', ${sqlText(c.name)}, ${sqlText(c.company)}, ${c.b2b})`).join(",\n") + ";");
+  const sloupceT = ["id", "service_id", "code", "title", "status", "notes", "customer_name", "customer_phone", "device_serial", "external_id", "device_fields_hledani", "created_at", "branch_id", "location_branch_id", "transit_shipment_id", "assigned_to", "expected_completion_at", "deleted_at",
+    "handoff_method", "handback_method", "device_type", "firma_id", "customer_id", "customer_company"];
   r.push(`insert into public.tickets (${sloupceT.join(", ")}) values`);
   r.push(data.tickets.map((t) => `  (${sloupceT.map((c) => sqlText((t[c] as string | null) ?? null)).join(", ")})`).join(",\n") + ";");
   const sloupceC = ["id", "service_id", "code", "status", "customer_name", "customer_phone", "device_serial", "device_label", "notes", "created_at", "branch_id"];
@@ -293,6 +349,35 @@ begin
   end if;
   raise notice 'ok  parita seznamu zakázek: % případů', v_n;
 end $$;`);
+  // Další filtry: zakazky_seznam s p_filtry = filtr v prohlížeči (odpovidaFiltrum).
+  r.push(`create temp table parita_filtry (n int, skupina text, stav text, hledani text, pobocka uuid, filtry jsonb, md5 text, pocet int) on commit drop;`);
+  r.push(`insert into parita_filtry values`);
+  const vseF = pripadyFiltru();
+  r.push(
+    vseF
+      .map((p, i) => {
+        const v = vypocti(data, p);
+        return `(${i},${sqlText(p.skupina)},${sqlText(p.stav)},${sqlText(p.hledani)},${p.pobocka ? `'${p.pobocka}'` : "null"},${sqlText(JSON.stringify(p.filtry))},'${md5(v.polozky.join(","))}',${v.polozky.length})`;
+      })
+      .join(",\n") + ";",
+  );
+  const argF = `'${SERVIS}'::uuid, p.pobocka, p.skupina, p.stav, p.hledani, ${spolecne}, false, '${HRANICE.toISOString()}'::timestamptz`;
+  r.push(`do $$
+declare
+  p record; v_je text; v_n int := 0; v_neprazdne int := 0; v_chyby text[] := '{}';
+begin
+  for p in select * from parita_filtry order by n loop
+    select md5(coalesce(string_agg(s.typ || ':' || s.id, ',' order by s.k), '')) into v_je
+      from public.zakazky_seznam(${argF}, true, 'all', 0, 500, null, p.filtry) with ordinality as s(typ, id, radek, celkem, k);
+    if v_je is distinct from p.md5 then v_chyby := v_chyby || format('%s %s', p.n, p.filtry); end if;
+    if p.pocet > 0 then v_neprazdne := v_neprazdne + 1; end if;
+    v_n := v_n + 1;
+  end loop;
+  if cardinality(v_chyby) > 0 then
+    raise exception 'FAIL parita dalších filtrů: % rozdílů z % případů, první: %', cardinality(v_chyby), v_n, array_to_string(v_chyby[1:5], '; ');
+  end if;
+  raise notice 'ok  parita dalších filtrů seznamu: % případů (% neprázdných)', v_n, v_neprazdne;
+end $$;`);
   // Oprávnění: funkce jsou SECURITY INVOKER, takže vidí jen to, co RLS tabulek.
   const VLASTNIK = "c5000000-0000-4000-8000-000000000001";
   const OMEZENY = "c5000000-0000-4000-8000-000000000002";
@@ -332,7 +417,7 @@ begin
   if (select seznam from parita_rls where uzivatel = 'omezeny') >= (select seznam from parita_rls where uzivatel = 'vlastnik') then
     raise exception 'FAIL parita RLS: člen omezený na pobočku vidí všechno (test by nic neověřil)';
   end if;
-  if has_function_privilege('anon', 'public.zakazky_seznam(uuid,uuid,text,text,text,text[],text,text[],text[],uuid,boolean,timestamptz,boolean,text,integer,integer,jsonb)', 'execute')
+  if has_function_privilege('anon', 'public.zakazky_seznam(uuid,uuid,text,text,text,text[],text,text[],text[],uuid,boolean,timestamptz,boolean,text,integer,integer,jsonb,jsonb)', 'execute')
      or has_function_privilege('anon', 'public.zakazky_pocty(uuid,uuid,text,text,text,text[],text,text[],text[],uuid,boolean,timestamptz,boolean,jsonb)', 'execute') then
     raise exception 'FAIL parita RLS: anon smí volat seznam zakázek';
   end if;
@@ -348,6 +433,22 @@ describe("parita seznamu zakázek (prohlížeč × server)", () => {
     const obsah = vygeneruj();
     if (process.env.PARITA_ZAPIS === "1") writeFileSync(SOUBOR, obsah);
     expect(readFileSync(SOUBOR, "utf8"), "pravidla se změnila – PARITA_ZAPIS=1 a znovu spustit SQL test").toBe(obsah);
+  });
+
+  it("případy dalších filtrů nejsou triviální (každý filtr něco najde i něco vyřadí)", () => {
+    const data = vytvorData();
+    const zaklad = vypocti(data, { skupina: "all", stav: null, hledani: "", pobocka: null, filtrPresunu: false, sReklamacemi: false, podskupina: "all" }).polozky.length;
+    const videne = new Set<string>();
+    for (const p of pripadyFiltru()) {
+      if (p.skupina !== "all" || p.stav || p.hledani || p.pobocka) continue;
+      const n = vypocti(data, p).polozky.length;
+      const klic = JSON.stringify(p.filtry);
+      if (videne.has(klic)) continue;
+      videne.add(klic);
+      expect(n, klic).toBeGreaterThan(0);
+      expect(n, klic).toBeLessThan(zaklad);
+    }
+    expect(videne.size).toBe(16);
   });
 
   it("data pokrývají všechny záložky (žádný případ není triviálně prázdný)", () => {

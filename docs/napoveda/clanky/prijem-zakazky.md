@@ -2,11 +2,11 @@
 id: prijem-zakazky
 kategorie: zakazky
 nazev: Příjem a zpracování zakázky
-shrnuti: Nová zakázka, zařízení, řádek kroků, hodinová práce, kontrola po opravě, náhradní zařízení a povinná pole.
-obrazovky: [orders, calendar, settings:orders_prace, settings:orders_kontrola, settings:orders_nahradni, settings:orders_required_fields, settings:orders_navrh_terminu]
+shrnuti: Nová zakázka, filtry v seznamu zakázek, zařízení, řádek kroků, hodinová práce, kontrola po opravě, náhradní zařízení a povinná pole.
+obrazovky: [orders, calendar, settings:orders_prace, settings:orders_kontrola, settings:orders_nahradni, settings:orders_required_fields, settings:orders_navrh_terminu, settings:orders_filters]
 pruvodci: [nova-zakazka, detail-zakazky, kalendar, nastaveni-prace, nastaveni-kontrola, nastaveni-nahradni, nastaveni-povinna-pole]
-klicova_slova: [nová zakázka, příjem, zařízení, fotky, stopky, kauce, zápůjčka, checklist, termín dokončení, hotovo do, odhad termínu, kalendář, agenda, po termínu, změnit termín, vytížení]
-overeno: 2026-12-10
+klicova_slova: [nová zakázka, příjem, zařízení, fotky, stopky, kauce, zápůjčka, checklist, termín dokončení, hotovo do, odhad termínu, kalendář, agenda, po termínu, změnit termín, vytížení, filtr zakázek, další filtry, převzetí, odevzdání, poštou, osobně, kurýrem, filtr podle technika, filtr podle firmy, b2b]
+overeno: 2026-12-11
 ---
 
 ## Nová zakázka
@@ -19,6 +19,21 @@ Zákazníka stačí začít psát a jobi napoví z těch, které už máte. U fi
 
 Do jedné zakázky se vejde víc zařízení. U každého se zvlášť eviduje stav při převzetí, příslušenství a fotky.
 
+
+## Filtry v seznamu zakázek
+
+Nad seznamem zakázek vyberete skupinu (Aktivní, Vše, Dokončené…) a stav. Další filtry si zapnete v **{{nastaveni:orders_filters}}** v kartě **Další filtry zakázek**. Zaškrtnuté filtry se pak ukážou nad seznamem vedle filtru podle stavu a u každého vyberete jednu hodnotu:
+
+- **Převzetí** – jak zařízení přišlo do servisu: **Osobně**, **Poštou / zásilkou** nebo **Kurýrem**,
+- **Odevzdání** – jak se zařízení vrací zákazníkovi (na zakázce Způsob předání), se stejnými možnostmi,
+- **Technik** – komu je zakázka přidělená, nebo **Nepřiděleno**; jen když servis přiděluje zakázky technikům,
+- **Typ zařízení** – typ ze zakázky, nebo **Bez typu**; jen když máte typy zařízení,
+- **Firma** – hlavní firma nebo další firma (IČO); jen když má servis další firmy,
+- **B2B zákazník** – **Jen B2B** nebo **Bez B2B**.
+
+Způsob převzetí a odevzdání si každý servis pojmenovává sám, proto jobi rozpozná druh podle textu stejně jako u automatického přiřazení firmy: „Poštou – DPD“, „Pomocí poštovní zásilky“ nebo „Zásilkovna“ je pošta, „Kurýrem“ je kurýr a nevyplněný nebo jiný text je osobně. Za B2B se bere zákazník s příznakem B2B na kartě nebo se slovem „B2B“ ve jméně či názvu firmy.
+
+Víc filtrů najednou musí platit všechny. Filtry platí uvnitř zvolené skupiny a stavu, počty u skupin nemění a reklamace se s nimi neukazují. Tlačítkem **Zrušit filtry** je zrušíte všechny. Které filtry máte zapnuté, je vaše osobní volba, ostatním v servisu se nic nemění.
 
 ## Návrh termínu dokončení
 

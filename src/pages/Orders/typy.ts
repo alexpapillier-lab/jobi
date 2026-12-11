@@ -15,6 +15,7 @@ import type { NastaveniPokladny } from "../../lib/pokladna";
 import type { PortalTicketFields } from "../../lib/portal";
 import type { ZvyrazneniStavu } from "../../lib/zvyrazneniStavu";
 import type { DeviceModel } from "../../lib/catalogStorage";
+import type { KlicFiltru } from "./dalsiFiltry";
 
 export type GroupKey = "all" | "active" | "final" | "reklamace" | "moje" | "presun" | "termin";
 export type ClaimsSubGroup = "all" | "active" | "final";
@@ -23,7 +24,7 @@ export type UIConfig = {
   app: { fabNewOrderEnabled: boolean; uiScale: number; postupZakazky?: boolean };
   sidebar: { position: "left" | "right" | "bottom" };
   home: { orderFilters: { selectedQuickStatusFilters: string[] } };
-  orders: { displayMode: DisplayMode; pageSize: number; customerPhoneRequired: boolean; statusGroupedOrder?: string[]; zvyrazneniStavu?: ZvyrazneniStavu; rucniPoradi?: boolean };
+  orders: { displayMode: DisplayMode; pageSize: number; customerPhoneRequired: boolean; statusGroupedOrder?: string[]; zvyrazneniStavu?: ZvyrazneniStavu; rucniPoradi?: boolean; dalsiFiltry?: KlicFiltru[] };
 };
 export type OpenTicketIntent = {
   ticketId: string;

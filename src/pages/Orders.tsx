@@ -28,6 +28,8 @@ import { useUserProfile } from "../hooks/useUserProfile";
 import { isWeb } from "../lib/platform";
 import { useFoceniNaTelefonu } from "../hooks/useFoceniNaTelefonu";
 import { useClenoveServisu } from "../hooks/useClenoveServisu";
+import { useB2bZakaznici } from "./Orders/hooks/useB2bZakaznici";
+import { B2B_ANO, B2B_NE, MOZNOSTI_PREDANI, NIC } from "./Orders/dalsiFiltry";
 import { SLOUPCE_DETAILU } from "../lib/sloupceZakazky";
 import { nastavStavRezervace } from "../lib/rezervace";
 import { navrhPuvodniZakazky, odesliWebhookyHned, prevedObjednavku, type WebObjednavka } from "../lib/objednavky";
@@ -889,6 +891,29 @@ export default function Orders({
     setMatchedCustomerEdit(null);
   };
 
+  /* Další filtry nad seznamem (Nastavení → Filtry a stránkování). Filtr,
+     který v servisu nemá co nabídnout (technik bez přidělování, firma bez
+     dalších firem, typ bez typů zařízení), se neukazuje. */
+  const typyZarizeniAktivni = useMemo(() => typyZarizeni.filter((t) => !t.archivovano), [typyZarizeni]);
+  const dostupneDalsiFiltry = useMemo(
+    () => (uiCfg.orders.dalsiFiltry ?? []).filter((k) =>
+      k === "technik" ? pridelovaniTechnika : k === "firma" ? firmy.length > 0 : k === "typZarizeni" ? typyZarizeniAktivni.length > 0 : true),
+    [uiCfg.orders.dalsiFiltry, pridelovaniTechnika, firmy.length, typyZarizeniAktivni.length],
+  );
+  const b2bZakaznici = useB2bZakaznici(activeServiceId, dostupneDalsiFiltry.includes("b2b"));
+  const moznostiDalsichFiltru = useMemo(
+    () => dostupneDalsiFiltry.map((klic) => ({
+      klic,
+      moznosti:
+        klic === "prevzeti" || klic === "odevzdani" ? MOZNOSTI_PREDANI
+        : klic === "technik" ? [...clenove.clenove.map((c) => ({ value: c.userId, label: c.jmeno })), { value: NIC, label: "Nepřiděleno" }]
+        : klic === "typZarizeni" ? [...typyZarizeniAktivni.map((t) => ({ value: t.id, label: t.nazev })), { value: NIC, label: "Bez typu" }]
+        : klic === "firma" ? [{ value: NIC, label: nazevHlavniFirmy || "Hlavní firma" }, ...firmy.map((f) => ({ value: f.id, label: f.nazev }))]
+        : [{ value: B2B_ANO, label: "Jen B2B" }, { value: B2B_NE, label: "Bez B2B" }],
+    })),
+    [dostupneDalsiFiltry, clenove.clenove, typyZarizeniAktivni, firmy, nazevHlavniFirmy],
+  );
+
   const statusKeysSet = useMemo(() => new Set(statuses.map((s) => s.key)), [statuses]);
   const statusesReady = !statusesLoading && statuses.length > 0;
 
@@ -912,6 +937,7 @@ export default function Orders({
     claimsSubGroup,
     setClaimsSubGroup,
     filtrDlouho,
+    dalsiFiltry,
     query,
     setQuery,
     statusById,
@@ -939,6 +965,7 @@ export default function Orders({
     serverPrvniNacteni,
     serverChyba,
   } = useFiltrSeznamu({
+    dalsiFiltry: { dostupne: dostupneDalsiFiltry, b2bZakaznici },
     tickets,
     cloudClaims,
     statuses,
@@ -2337,6 +2364,7 @@ export default function Orders({
         setActiveStatusKey={setActiveStatusKey}
         statusFilterOptions={statusFilterOptions}
         filtrDlouho={filtrDlouho}
+        dalsiFiltry={{ filtry: moznostiDalsichFiltru, vybrane: dalsiFiltry.vybrane, nastav: dalsiFiltry.nastav, zrusVse: dalsiFiltry.zrusVse }}
         claimsSubGroup={claimsSubGroup}
         setClaimsSubGroup={setClaimsSubGroup}
         showSecondaryFiltersRow={showSecondaryFiltersRow}
