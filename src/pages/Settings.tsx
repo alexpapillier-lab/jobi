@@ -2541,12 +2541,12 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
           <Card>
             <CardHeader
               title="Další filtry zakázek"
-              description="Filtry, které se ukážou nad seznamem zakázek vedle filtru podle stavu. V přehledu pak u každého vyberete hodnotu, třeba jen zakázky, které přišly poštou."
+              description="Filtry, které se ukážou nad seznamem zakázek vedle filtru podle stavu. V přehledu pak u každého vyberete hodnotu, třeba jen zakázky, které přišly poštou. Na začátku jsou zapnuté Převzetí a Odevzdání."
               right={hintDalsiFiltry.node}
             />
             <SettingRows>
               {KLICE_FILTRU.map((k) => {
-                const zapnute = uiCfg.orders.dalsiFiltry ?? [];
+                const zapnute = normalizujDostupneFiltry(uiCfg.orders.dalsiFiltry);
                 const checked = zapnute.includes(k);
                 return (
                   <SettingRow

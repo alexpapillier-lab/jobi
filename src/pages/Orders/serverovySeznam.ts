@@ -59,7 +59,7 @@ export type DotazSeznamu = {
    * Další filtry (dalsiFiltry.ts → filtryProServer). Posílá se jen vyplněné,
    * jinak dotaz beze změny i proti databázi bez parametru p_filtry.
    */
-  filtry?: Record<string, string> | null;
+  filtry?: Record<string, unknown> | null;
 };
 
 export type RadekStranky = { typ: "ticket" | "claim"; id: string; radek: Record<string, unknown> };

@@ -32,7 +32,8 @@ import {
   type KontextSkupiny,
 } from "./pravidlaSeznamu";
 import type { ClaimsSubGroup, GroupKey, TicketEx } from "./typy";
-import { NIC, odpovidaFiltrum, type VybraneFiltry } from "./dalsiFiltry";
+import { NIC, filtryProServer, odpovidaFiltrum, type KontextFiltru, type VybraneFiltry } from "./dalsiFiltry";
+import { zakazkySDilemNaCeste } from "../../lib/dnes";
 import { zakaznikJeB2b } from "../../../supabase/functions/_shared/kategorieZarizeni";
 import type { WarrantyClaimRow } from "./hooks/useWarrantyClaims";
 
@@ -58,6 +59,17 @@ const ZAKAZNICI = [
   { id: K_BEZ, name: "Jan Ukázka", company: "Dílna s.r.o.", b2b: false },
 ];
 const B2B_KARTY: ReadonlySet<string> = new Set(ZAKAZNICI.filter((c) => zakaznikJeB2b(c.b2b, c.name, c.company)).map((c) => c.id));
+// Objednávky dílů (stav) a stavy typu „Čeká na díl“ pro filtr Čeká na díl.
+const OBJEDNAVKY = [
+  { id: "0b000000-0000-4000-8000-000000000001", status: "draft" },
+  { id: "0b000000-0000-4000-8000-000000000002", status: "ordered" },
+  { id: "0b000000-0000-4000-8000-000000000003", status: "received" },
+  { id: "0b000000-0000-4000-8000-000000000004", status: "cancelled" },
+];
+const PRODUKT = "0c000000-0000-4000-8000-000000000001";
+const STAVY_CEKA_NA_DIL = ["in_progress"];
+/** „Teď“ pro filtr stáří: hranice 7 dní padne doprostřed vygenerovaných zakázek. */
+const TED_FILTRU = new Date(2026, 10, 9, 10, 0, 0);
 const TED = new Date(2026, 11, 7, 10, 0, 0); // místní čas běhu
 
 const HRANICE = new Date(TED.getFullYear(), TED.getMonth(), TED.getDate() + PRAH_TERMINU_DNI + 1);
@@ -139,7 +151,21 @@ function vytvorData() {
     t.firma_id = pick2([F1, null]);
     t.customer_id = pick2([K_PRIZNAK, K_JMENO, K_BEZ, null, null]);
     t.customer_company = pick2([null, null, "Ukázka B2B s.r.o.", "Dílna s.r.o."]);
+    t.warranty_claim = pick2([true, false, null, null]);
   }
+  // Faktury: aktivní vazba = vyfakturováno, neaktivní (storno) ne.
+  const faktury: { invoice_id: string; ticket_id: string; aktivni: boolean }[] = [];
+  // Položky objednávek dílů s vazbou na zakázku.
+  const polozky: { id: string; order_id: string; ticket_id: string; qty: number; received_qty: number }[] = [];
+  tickets.forEach((t, i) => {
+    const f = r2();
+    if (f < 0.3) faktury.push({ invoice_id: uuid("1f000000", i), ticket_id: String(t.id), aktivni: true });
+    else if (f < 0.4) faktury.push({ invoice_id: uuid("1f000000", i), ticket_id: String(t.id), aktivni: false });
+    if (r2() < 0.25) {
+      const qty = 1 + Math.floor(r2() * 2);
+      polozky.push({ id: uuid("0d000000", i), order_id: pick2(OBJEDNAVKY).id, ticket_id: String(t.id), qty, received_qty: pick2([0, qty]) });
+    }
+  });
   // Sloupce NOT NULL v databázi: null tam nastat nemůže, prázdný text ano.
   for (const t of tickets) {
     t.title ??= "";
@@ -151,7 +177,18 @@ function vytvorData() {
     c.notes ??= "";
     c.status ??= "";
   }
-  return { tickets, claims };
+  return { tickets, claims, faktury, polozky };
+}
+
+function kontextFiltru(data: ReturnType<typeof vytvorData>): KontextFiltru {
+  const stav = new Map(OBJEDNAVKY.map((o) => [o.id, o.status] as const));
+  return {
+    b2bZakaznici: B2B_KARTY,
+    vyfakturovane: new Set(data.faktury.filter((f) => f.aktivni).map((f) => f.ticket_id)),
+    dilNaCeste: zakazkySDilemNaCeste(data.polozky.map((p) => ({ ticketId: p.ticket_id, qty: p.qty, receivedQty: p.received_qty, orderStatus: stav.get(p.order_id) ?? "" }))),
+    stavyCekaNaDil: new Set(STAVY_CEKA_NA_DIL),
+    ted: TED_FILTRU,
+  };
 }
 
 const normalizeStatus = (key: string | null | undefined): string => (key === PREVEDENO ? key : key && ZNAME.includes(key) ? key : NAHRADNI);
@@ -199,7 +236,7 @@ function vypocti(data: ReturnType<typeof vytvorData>, p: Pripad) {
   // Stejné skládání jako useFiltrSeznamu.
   const filtrovat = !!p.filtry && Object.keys(p.filtry).length > 0;
   const filtered = filtrujZakazky({ ticketsOdNejnovejsich: tickets, stavZakazky, kontext, activeStatusKey: p.stav, q, terminZakazky: termin })
-    .filter((t) => !filtrovat || odpovidaFiltrum(t, p.filtry!, B2B_KARTY));
+    .filter((t) => !filtrovat || odpovidaFiltrum(t, p.filtry!, kontextFiltru(data)));
   // S dalšími filtry se reklamace neukazují (jako useFiltrSeznamu).
   const filteredClaims = filtrovat ? [] : filtrujReklamace(claimsInBranch, q);
   const showClaims = (p.skupina === "all" || p.skupina === "final") && p.sReklamacemi;
@@ -271,6 +308,11 @@ function pripadyFiltru(): Pripad[] {
     { b2b: "ano" }, { b2b: "ne" },
     { prevzeti: "posta", odevzdani: "osobne", b2b: "ne" },
     { technik: KOLEGA, firma: NIC, typZarizeni: "telefon" },
+    { stari: "7" },
+    { zaruka: "ano" }, { zaruka: "ne" },
+    { faktura: "ano" }, { faktura: "ne" },
+    { cekaNaDil: "ano" }, { cekaNaDil: "ne" },
+    { stari: "7", cekaNaDil: "ano", faktura: "ne" },
   ];
   for (const f of filtry)
     for (const skupina of ["all", "active", "final", "termin"] as GroupKey[])
@@ -301,9 +343,16 @@ end $$;`);
   r.push(`insert into public.customers (id, service_id, name, company, b2b) values`);
   r.push(ZAKAZNICI.map((c) => `  ('${c.id}', '${SERVIS}', ${sqlText(c.name)}, ${sqlText(c.company)}, ${c.b2b})`).join(",\n") + ";");
   const sloupceT = ["id", "service_id", "code", "title", "status", "notes", "customer_name", "customer_phone", "device_serial", "external_id", "device_fields_hledani", "created_at", "branch_id", "location_branch_id", "transit_shipment_id", "assigned_to", "expected_completion_at", "deleted_at",
-    "handoff_method", "handback_method", "device_type", "firma_id", "customer_id", "customer_company"];
+    "handoff_method", "handback_method", "device_type", "firma_id", "customer_id", "customer_company", "warranty_claim"];
+  const hodnota = (v: unknown) => (typeof v === "boolean" ? String(v) : sqlText((v as string | null) ?? null));
   r.push(`insert into public.tickets (${sloupceT.join(", ")}) values`);
-  r.push(data.tickets.map((t) => `  (${sloupceT.map((c) => sqlText((t[c] as string | null) ?? null)).join(", ")})`).join(",\n") + ";");
+  r.push(data.tickets.map((t) => `  (${sloupceT.map((c) => hodnota(t[c])).join(", ")})`).join(",\n") + ";");
+  r.push(`insert into public.invoice_tickets (invoice_id, ticket_id, service_id, aktivni) values`);
+  r.push(data.faktury.map((f) => `  ('${f.invoice_id}', '${f.ticket_id}', '${SERVIS}', ${f.aktivni})`).join(",\n") + ";");
+  r.push(`insert into public.inventory_purchase_orders (id, service_id, number, status) values`);
+  r.push(OBJEDNAVKY.map((o, i) => `  ('${o.id}', '${SERVIS}', 'OBJ-PARITA-${i + 1}', '${o.status}')`).join(",\n") + ";");
+  r.push(`insert into public.inventory_purchase_order_items (id, order_id, product_id, ticket_id, qty, received_qty) values`);
+  r.push(data.polozky.map((p) => `  ('${p.id}', '${p.order_id}', '${PRODUKT}', '${p.ticket_id}', ${p.qty}, ${p.received_qty})`).join(",\n") + ";");
   const sloupceC = ["id", "service_id", "code", "status", "customer_name", "customer_phone", "device_serial", "device_label", "notes", "created_at", "branch_id"];
   r.push(`insert into public.warranty_claims (${sloupceC.join(", ")}) values`);
   r.push(data.claims.map((c) => `  (${sloupceC.map((k) => sqlText((c[k] as string | null) ?? null)).join(", ")})`).join(",\n") + ";");
@@ -357,7 +406,7 @@ end $$;`);
     vseF
       .map((p, i) => {
         const v = vypocti(data, p);
-        return `(${i},${sqlText(p.skupina)},${sqlText(p.stav)},${sqlText(p.hledani)},${p.pobocka ? `'${p.pobocka}'` : "null"},${sqlText(JSON.stringify(p.filtry))},'${md5(v.polozky.join(","))}',${v.polozky.length})`;
+        return `(${i},${sqlText(p.skupina)},${sqlText(p.stav)},${sqlText(p.hledani)},${p.pobocka ? `'${p.pobocka}'` : "null"},${sqlText(JSON.stringify(filtryProServer(p.filtry!, kontextFiltru(data))))},'${md5(v.polozky.join(","))}',${v.polozky.length})`;
       })
       .join(",\n") + ";",
   );
@@ -448,7 +497,7 @@ describe("parita seznamu zakázek (prohlížeč × server)", () => {
       expect(n, klic).toBeGreaterThan(0);
       expect(n, klic).toBeLessThan(zaklad);
     }
-    expect(videne.size).toBe(16);
+    expect(videne.size).toBe(24);
   });
 
   it("data pokrývají všechny záložky (žádný případ není triviálně prázdný)", () => {

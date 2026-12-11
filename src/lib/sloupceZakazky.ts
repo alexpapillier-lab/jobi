@@ -63,11 +63,13 @@ export const SLOUPCE_SEZNAMU = [
   "device_fields_hledani",
   // Kdy zakázka přešla do aktuálního stavu – štítek „V tomto stavu N dní“ (migrace 20261230100000).
   "status_changed_at",
-  // Další filtry seznamu (dalsiFiltry.ts, migrace 20270124110000): převzetí, odevzdání a B2B.
+  // Další filtry seznamu (dalsiFiltry.ts, migrace 20270124110000): převzetí, odevzdání, B2B a záruka.
   "customer_id",
   "customer_company",
   "handoff_method",
   "handback_method",
+  // Filtr Záruka (záruční / pozáruční oprava).
+  "warranty_claim",
 ].join(",");
 
 /**

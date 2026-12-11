@@ -3,8 +3,9 @@ import { prihlasSe, testovaciJmeno, vidZakazku, zalozZakazku } from "./pomocnici
 
 /**
  * Další filtry seznamu zakázek (Nastavení → Rozhraní → Filtry a stránkování
- * → Další filtry zakázek): filtr „Převzetí“ se zapne v nastavení, objeví se
- * nad seznamem a „Poštou / zásilkou“ nechá jen zakázky, které přišly poštou.
+ * → Další filtry zakázek): filtr „Převzetí“ (je ve výchozí sadě) jde vypnout
+ * a zapnout v nastavení, objeví se nad seznamem a „Poštou / zásilkou“ nechá
+ * jen zakázky, které přišly poštou.
  */
 
 /** Nastavení → Filtry a stránkování (přes hledání, viz nastaveni.spec.ts). */
@@ -75,7 +76,7 @@ test("filtr Převzetí: zapnout v nastavení a vybrat zakázky poštou", async (
   await expect(vidZakazku(page, posta).first()).toBeVisible({ timeout: 20_000 });
   await expect(vidZakazku(page, osobne).first()).toBeVisible({ timeout: 20_000 });
 
-  // Úklid: předvolba zpátky vypnutá, ať další testy začínají od výchozího stavu.
-  await prepniFiltrPrevzeti(page, false);
+  // Filtr Převzetí patří do výchozí sady – test končí zapnutý, ať další běhy
+  // začínají od výchozího stavu.
   await page.waitForTimeout(1500);
 });

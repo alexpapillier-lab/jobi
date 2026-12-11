@@ -39,7 +39,7 @@ import {
   vezmiPozadavekFiltruDlouho,
   type NastaveniDniVeStavu,
 } from "../../../lib/dniVeStavu";
-import { filtryProServer, jeNejakyFiltr, odpovidaFiltrum, platneVybrane, type KlicFiltru, type VybraneFiltry } from "../dalsiFiltry";
+import { filtryProServer, jeNejakyFiltr, odpovidaFiltrum, platneVybrane, type KlicFiltru, type KontextFiltru, type VybraneFiltry } from "../dalsiFiltry";
 
 type Vstup = {
   /** Zakázky aktivní pobočky. */
@@ -63,7 +63,14 @@ type Vstup = {
    * Další filtry (dalsiFiltry.ts): které jsou v přehledu k dispozici
    * (předvolba omezená na to, co servis používá) a id karet B2B zákazníků.
    */
-  dalsiFiltry?: { dostupne: readonly KlicFiltru[]; b2bZakaznici: ReadonlySet<string> };
+  dalsiFiltry?: {
+    dostupne: readonly KlicFiltru[];
+    b2bZakaznici: ReadonlySet<string>;
+    /** Zakázky s aktivní fakturou (štítek faktury v seznamu). */
+    vyfakturovane: ReadonlySet<string>;
+    /** Zakázky s objednaným dílem, který ještě nepřišel (jako Dnes). */
+    dilNaCeste: ReadonlySet<string>;
+  };
   /**
    * Serverové stránkování (serverovySeznam.ts). Bez něj / „vypnuto“ se vše
    * počítá v prohlížeči přesně jako dřív.
@@ -149,7 +156,6 @@ export function useFiltrSeznamu({
    */
   const [vybraneFiltryVolba, setVybraneFiltry] = useState<VybraneFiltry>({});
   const dostupneFiltry = dalsiFiltry?.dostupne;
-  const b2bZakaznici = dalsiFiltry?.b2bZakaznici;
   const vybraneFiltry = useMemo(
     () => (activeGroup === "reklamace" || !dostupneFiltry ? {} : platneVybrane(vybraneFiltryVolba, dostupneFiltry)),
     [activeGroup, dostupneFiltry, vybraneFiltryVolba],
@@ -201,9 +207,23 @@ export function useFiltrSeznamu({
     (t: TicketEx): boolean => !!nastaveniDniVeStavu && jeDlouhoVeStavu({ status: t.status as string | null, statusChangedAt: t.statusChangedAt }, nastaveniDniVeStavu, ted),
     [nastaveniDniVeStavu, ted],
   );
-  const kPrevzeti = useMemo(
-    () => rozpoznejRoleStavu(statuses.map((s) => ({ key: s.key, label: s.label, isFinal: s.isFinal }))).kPrevzeti,
+  const roleStavu = useMemo(
+    () => rozpoznejRoleStavu(statuses.map((s) => ({ key: s.key, label: s.label, isFinal: s.isFinal }))),
     [statuses],
+  );
+  const kPrevzeti = roleStavu.kPrevzeti;
+  /** Data pro další filtry; „teď“ jen po dnech (stáří se počítá kalendářně). */
+  const tedDen = ted.toDateString();
+  const kontextFiltru = useMemo(
+    (): KontextFiltru => ({
+      b2bZakaznici: dalsiFiltry?.b2bZakaznici ?? new Set(),
+      vyfakturovane: dalsiFiltry?.vyfakturovane ?? new Set(),
+      dilNaCeste: dalsiFiltry?.dilNaCeste ?? new Set(),
+      stavyCekaNaDil: roleStavu.cekaNaDil,
+      ted: new Date(ted.getFullYear(), ted.getMonth(), ted.getDate()),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- ted jen po dnech (tedDen)
+    [dalsiFiltry?.b2bZakaznici, dalsiFiltry?.vyfakturovane, dalsiFiltry?.dilNaCeste, roleStavu.cekaNaDil, tedDen],
   );
   const terminById = useMemo(() => {
     const out = new Map<string, StavTerminu | null>();
@@ -297,8 +317,8 @@ export function useFiltrSeznamu({
         terminZakazky: (t) => terminById.get(t.id) ?? null,
       });
     const poDlouho = jenDlouho ? vysledek.filter(jeDlouho) : vysledek;
-    return filtrujeSe ? poDlouho.filter((t) => odpovidaFiltrum(t, vybraneFiltry, b2bZakaznici ?? new Set())) : poDlouho;
-  }, [ticketsOdNejnovejsich, hledanyText, statusById, activeStatusKey, normalizeStatus, activeGroup, terminById, isFinal, mojeId, hledam, skrytaMimoPobocku, jenDlouho, jeDlouho, filtrujeSe, vybraneFiltry, b2bZakaznici]);
+    return filtrujeSe ? poDlouho.filter((t) => odpovidaFiltrum(t, vybraneFiltry, kontextFiltru)) : poDlouho;
+  }, [ticketsOdNejnovejsich, hledanyText, statusById, activeStatusKey, normalizeStatus, activeGroup, terminById, isFinal, mojeId, hledam, skrytaMimoPobocku, jenDlouho, jeDlouho, filtrujeSe, vybraneFiltry, kontextFiltru]);
 
   /** Reklamace podle aktivní pobočky – stejné pravidlo jako u zakázek (bez pobočky = vidět všude). */
   const claimsInBranch = useMemo(
@@ -388,10 +408,10 @@ export function useFiltrSeznamu({
       // Jen když je hlídání zapnuté – jinak dotaz beze změny (i proti databázi bez p_dlouho).
       ...(hlidaniDlouho ? { hlidaniDlouho, jenDlouho } : {}),
       // Jen s vybraným filtrem – jinak dotaz beze změny (i proti databázi bez p_filtry).
-      ...(filtrujeSe ? { filtry: filtryProServer(vybraneFiltry) } : {}),
+      ...(filtrujeSe ? { filtry: filtryProServer(vybraneFiltry, kontextFiltru) } : {}),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- ted jen přes datum (hranice)
-  }, [rezim, server?.serviceId, nahradniStav, statusKeysSet, activeBranchId, activeGroup, activeStatusKey, hledanyText, isFinal, kPrevzeti, mojeId, filtrPresunu, ted.toDateString(), ordersShowClaimsInList, claimsSubGroup, hlidaniDlouho, jenDlouho, klicFiltru]);
+  }, [rezim, server?.serviceId, nahradniStav, statusKeysSet, activeBranchId, activeGroup, activeStatusKey, hledanyText, isFinal, kPrevzeti, mojeId, filtrPresunu, ted.toDateString(), ordersShowClaimsInList, claimsSubGroup, hlidaniDlouho, jenDlouho, klicFiltru, kontextFiltru]);
   /* Režimy bez stránkování (vše na jedné stránce, seskupení podle stavů)
      potřebují celý odpovídající seznam – ten se načte po dávkách. */
   const serverVse = pageSize <= 0 || (uiCfg.orders.displayMode === "status-grouped" && activeGroup !== "reklamace");

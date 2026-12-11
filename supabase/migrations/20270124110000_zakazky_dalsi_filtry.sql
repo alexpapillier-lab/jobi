@@ -1,6 +1,6 @@
 -- ════════════════════════════════════════════════════════════════════════
--- Další filtry seznamu zakázek: převzetí, odevzdání, technik, typ zařízení,
--- firma, B2B zákazník
+-- Další filtry seznamu zakázek: převzetí, odevzdání, stáří, čeká na díl,
+-- technik, typ zařízení, záruka, faktura, firma, B2B zákazník
 -- ════════════════════════════════════════════════════════════════════════
 --
 -- Filtry si každý zapíná v Nastavení → Rozhraní → Filtry a stránkování
@@ -10,11 +10,14 @@
 --   * public.zakazka_odpovida_filtrum(tickets, jsonb) – kopie
 --     odpovidaFiltrum(); druh předání přes public.druh_predani (stejné
 --     pravidlo jako přiřazení firem), B2B jako public.firmy_je_b2b,
+--     faktura = aktivní vazba v invoice_tickets (štítek faktury v seznamu),
+--     čeká na díl = stav z cekaNaDilStavy (role stavů zná prohlížeč, jako
+--     p_k_prevzeti) nebo díl na cestě (zakazkySDilemNaCeste ze stránky Dnes),
 --   * zakazky_seznam dostal parametr p_filtry (poslední, výchozí null –
 --     stará verze aplikace volá funkci beze změny); vyplněný = jen
 --     zakázky, které filtrům odpovídají, bez reklamací (jako p_dlouho),
 --   * řádek stránky nese navíc customer_id, customer_company,
---     handoff_method a handback_method (SLOUPCE_SEZNAMU – filtr v prohlížeči
+--     handoff_method, handback_method a warranty_claim (SLOUPCE_SEZNAMU – filtr v prohlížeči
 --     je potřebuje u každé zakázky).
 -- zakazky_pocty se nemění: počty v záložkách a stavech filtry neovlivňují
 -- (stejně jako „Dlouho ve stavu“).
@@ -24,7 +27,10 @@
 
 -- p_filtry: {"prevzeti": "osobne|posta|kuryr", "odevzdani": …,
 --   "technik": uuid | "__nic", "typZarizeni": id | "__nic",
---   "firma": uuid | "__nic" (hlavní firma), "b2b": "ano" | "ne"}.
+--   "firma": uuid | "__nic" (hlavní firma), "b2b": "ano" | "ne",
+--   "stariPred": timestamptz (přijatá před), "zaruka": "ano" | "ne",
+--   "faktura": "ano" | "ne", "cekaNaDil": "ano" | "ne",
+--   "cekaNaDilStavy": [klíče stavů typu „Čeká na díl“]}.
 -- Neznámé klíče se ignorují.
 create or replace function public.zakazka_odpovida_filtrum(t public.tickets, p jsonb)
 returns boolean
@@ -45,6 +51,18 @@ as $$
           public.zakaznik_je_b2b(false, t.customer_name, t.customer_company)
           or coalesce((select public.zakaznik_je_b2b(c.b2b, c.name, c.company)
                          from public.customers c where c.id = t.customer_id), false)))
+    and (not (p ? 'stariPred') or t.created_at < (p ->> 'stariPred')::timestamptz)
+    and (not (p ? 'zaruka') or coalesce(t.warranty_claim, false) = (p ->> 'zaruka' = 'ano'))
+    and (not (p ? 'faktura') or exists (
+          select 1 from public.invoice_tickets it where it.ticket_id = t.id and it.aktivni) = (p ->> 'faktura' = 'ano'))
+    and (not (p ? 'cekaNaDil') or (
+          coalesce(t.status in (select jsonb_array_elements_text(case when jsonb_typeof(p -> 'cekaNaDilStavy') = 'array'
+                                                                       then p -> 'cekaNaDilStavy' else '[]'::jsonb end)), false)
+          or exists (
+            select 1 from public.inventory_purchase_order_items i
+              join public.inventory_purchase_orders o on o.id = i.order_id
+             where i.ticket_id = t.id and o.status in ('draft', 'ordered') and i.received_qty < i.qty)
+        ) = (p ->> 'cekaNaDil' = 'ano'))
   )
 $$;
 
@@ -164,7 +182,8 @@ as $$
              'ukazka', t.ukazka, 'device_type', t.device_type, 'device_fields_hledani', t.device_fields_hledani,
              'status_changed_at', t.status_changed_at,
              'customer_id', t.customer_id, 'customer_company', t.customer_company,
-             'handoff_method', t.handoff_method, 'handback_method', t.handback_method)
+             'handoff_method', t.handoff_method, 'handback_method', t.handback_method,
+             'warranty_claim', t.warranty_claim)
              from public.tickets t where t.id = s.id)
          else (select to_jsonb(c) from public.warranty_claims c where c.id = s.id) end as radek,
          s.celkem
