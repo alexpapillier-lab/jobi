@@ -162,12 +162,14 @@ begin
 
   -- Okno platby poslalo, kolik bylo na zakázce zaplaceno, když ho obsluha
   -- otevřela. Když se to mezitím změnilo (platba z jiného zařízení), platba
-  -- se odmítne a okno se musí načíst znovu.
+  -- se odmítne a okno se musí načíst znovu. Kód PT409 = HTTP 409 v PostgRESTu;
+  -- 40001 ne: ten PostgREST bere jako konflikt serializace a transakci
+  -- opakuje donekonečna (požadavek nikdy neodpoví).
   if p_zaplaceno_dosud is not null and p_ticket_id is not null then
     v_dosud := public.pokladna_zaplaceno_zakazky(p_ticket_id);
     if abs(v_dosud - round(p_zaplaceno_dosud, 2)) >= 0.01 then
       raise exception 'Zakázku mezitím zaplatil někdo jiný (zaplaceno je teď % Kč). Zkontrolujte částku a zaplaťte znovu.',
-        replace(to_char(v_dosud, 'FM999999990.00'), '.', ',') using errcode = '40001';
+        replace(to_char(v_dosud, 'FM999999990.00'), '.', ',') using errcode = 'PT409';
     end if;
   end if;
   v_cas := public.pokladna_cas_platby(p_cas_platby);

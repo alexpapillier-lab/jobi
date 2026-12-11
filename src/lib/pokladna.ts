@@ -580,7 +580,7 @@ export async function zaplatit(v: { pokladnaId: string; druh: "zakazka" | "zaloh
   });
   if (error) {
     const e = chyba(error, "Platbu se nepodařilo zapsat.");
-    throw (error as { code?: string }).code === "40001" ? new PlatbaNeaktualni(e.message) : e;
+    throw (error as { code?: string }).code === "PT409" ? new PlatbaNeaktualni(e.message) : e;
   }
   return mapPohyb(data as Record<string, unknown>);
 }
