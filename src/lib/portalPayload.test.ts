@@ -230,9 +230,11 @@ describe("sestavPayload – přesný obsah odpovědi", () => {
       "branch",
       "email",
       "iban",
+      "ico",
       "name",
       "openingHours",
       "phone",
+      "sidlo",
       "website",
     ]);
   });
@@ -690,6 +692,31 @@ describe("firma zakázky v portálu (víc IČO v servisu)", () => {
   it("bez firmy zůstává hlavní firma", () => {
     const p = sestavPayload(zdroje()) as unknown as { service: { name: string; bankAccount: string | null } };
     expect(p.service).toMatchObject({ name: "Servis Novák", bankAccount: "123456789/0100" });
+  });
+
+  it("servis s jednou firmou: IČO a sídlo se neukazují (beze změny)", () => {
+    const p = sestavPayload(zdroje({ config: { companyData: { name: "Servis Novák", ico: "87654321" } } }));
+    expect(p.service).toMatchObject({ ico: null, sidlo: null });
+  });
+
+  it("hlavní firma v servisu s víc firmami: IČO z Údajů firmy", () => {
+    const p = sestavPayload(zdroje({ viceFirem: true, config: { companyData: { name: "Servis Novák", ico: "87654321" } } }));
+    expect(p.service.ico).toBe("87654321");
+  });
+
+  it("IČO a sídlo jsou firmy zakázky – u podpisu převzetí je vidět, kdo zakázku přijímá", () => {
+    const p = sestavPayload(zdroje({ firma: { nazev: "Opravy B s.r.o.", bank_account: null, iban: null, ico: "12345678", adresa_ulice: "Dlouhá 5", adresa_mesto: "Praha", adresa_psc: "110 00" } }));
+    expect(p.service).toMatchObject({ name: "Opravy B s.r.o.", ico: "12345678", sidlo: "Dlouhá 5, 110 00 Praha" });
+  });
+
+  it("firma bez IČO a bez sídla: IČO chybí, sídlo = adresa provozovny", () => {
+    const p = sestavPayload(zdroje({
+      viceFirem: true,
+      config: { companyData: { name: "Servis Novák", ico: "87654321", addressStreet: "Krátká 1", addressCity: "Praha", addressZip: "120 00" } },
+      firma: { nazev: "Nová s.r.o.", bank_account: null, iban: null, ico: null },
+    }));
+    expect(p.service.ico).toBeNull();
+    expect(p.service.sidlo).toBe("Krátká 1, 120 00 Praha");
   });
 });
 

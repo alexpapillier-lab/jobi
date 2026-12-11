@@ -11,6 +11,7 @@ import { useStatuses } from "../state/StatusesStore";
 import { useIsNarrow } from "../hooks/useIsNarrow";
 import { useClenoveServisu } from "../hooks/useClenoveServisu";
 import { jdeZrusit, nactiNastaveniDpd, nactiObjednavkyDpd, zrusitDpd, type NastaveniDpd, type ObjednavkaDpd } from "../lib/prepravaDpd";
+import { jdeZrusitPpl, jeZiva, nactiNastaveniPpl, nactiZasilkyPpl, zrusitPpl, type NastaveniPpl, type ZasilkaPpl } from "../lib/prepravaPpl";
 import {
   cisloZasilky,
   htmlProtokolu,
@@ -71,6 +72,8 @@ export default function Zasilky({
   const [zakazky, setZakazky] = useState<Map<string, ZakazkaZasilky>>(new Map());
   const [objednavkyDpd, setObjednavkyDpd] = useState<Map<string, ObjednavkaDpd>>(new Map());
   const [dpd, setDpd] = useState<NastaveniDpd | null>(null);
+  const [zasilkyPpl, setZasilkyPpl] = useState<Map<string, ZasilkaPpl>>(new Map());
+  const [ppl, setPpl] = useState<NastaveniPpl | null>(null);
   const [nacitam, setNacitam] = useState(true);
   const [verze, setVerze] = useState(0);
 
@@ -93,10 +96,15 @@ export default function Zasilky({
     setZasilky([]);
     setZakazky(new Map());
     setObjednavkyDpd(new Map());
+    setZasilkyPpl(new Map());
     setOtevrenaId(null);
     setNacitam(true);
     setDpd(null);
-    if (activeServiceId) void nactiNastaveniDpd(activeServiceId).then(setDpd);
+    setPpl(null);
+    if (activeServiceId) {
+      void nactiNastaveniDpd(activeServiceId).then(setDpd);
+      void nactiNastaveniPpl(activeServiceId).then(setPpl);
+    }
   }, [activeServiceId]);
 
   /* Zakázky už načtené (mapa) – načítání doplní jen chybějící a ty v živých zásilkách. */
@@ -110,14 +118,16 @@ export default function Zasilky({
       const z = await nactiZasilky(servis);
       const zive = new Set(sbirejVse(z.filter((x) => x.status === "draft" || x.status === "sent")));
       const chybi = sbirejVse(z).filter((id) => zive.has(id) || !zakazkyRef.current.has(id));
-      const [nove, dpdMapa] = await Promise.all([
+      const [nove, dpdMapa, pplMapa] = await Promise.all([
         nactiZakazkyPodleId(servis, chybi),
-        // Objednávky DPD jen čtou; když selžou, zásilky se ukážou i bez nich.
+        // Objednávky DPD a PPL jen čtou; když selžou, zásilky se ukážou i bez nich.
         nactiObjednavkyDpd(servis).catch(() => new Map<string, ObjednavkaDpd>()),
+        nactiZasilkyPpl(servis).catch(() => new Map<string, ZasilkaPpl>()),
       ]);
       setZasilky(z);
       setZakazky((prev) => { const m = new Map(prev); for (const t of nove) m.set(t.id, t); return m; });
       setObjednavkyDpd(dpdMapa);
+      setZasilkyPpl(pplMapa);
       setVerze((v) => v + 1);
     } catch (error) {
       reportError({ code: "zasilky.load_failed", error, userMessage: "Zásilky se nepodařilo načíst.", source: "Zasilky", serviceId: servis });
@@ -277,6 +287,8 @@ export default function Zasilky({
 
   const dpdOtevrene = otevrena ? objednavkyDpd.get(otevrena.id) ?? null : null;
   const dpdZive = dpdOtevrene && dpdOtevrene.status !== "cancelled" ? dpdOtevrene : null;
+  const pplOtevrene = otevrena ? zasilkyPpl.get(otevrena.id) ?? null : null;
+  const pplZive = pplOtevrene && jeZiva(pplOtevrene) ? pplOtevrene : null;
   const vychoziOdkud = activeBranchId ?? branchForNew?.id ?? branches[0]?.id ?? "";
   const malo = branches.length < 2;
 
@@ -322,6 +334,9 @@ export default function Zasilky({
       akce={akce}
       dpd={dpd}
       dpdObjednavka={dpdOtevrene}
+      ppl={ppl}
+      pplZasilka={pplOtevrene}
+      pobockaMaSvozPpl={!!branchById(otevrena.fromBranchId)?.pplSvoz}
       onNacti={() => void nacti()}
       onOpenTicket={onOpenTicket}
       onProtokol={() => void tiskProtokolu(otevrena)}
@@ -391,6 +406,7 @@ export default function Zasilky({
               nacitam={nacitam}
               nazevPobocky={nazevPobocky}
               objednavkyDpd={objednavkyDpd}
+              zasilkyPpl={zasilkyPpl}
               prazdne={prazdnySeznam}
             />
             {!isNarrow && (
@@ -451,7 +467,8 @@ export default function Zasilky({
         title={otevrena ? `Stornovat zásilku ${cisloZasilky(otevrena)}?` : "Stornovat zásilku?"}
         message={otevrena
           ? `Nepřevzaté zakázky (${nepreveztePolozky(otevrena).length}) se vrátí na pobočku ${nazevPobocky(otevrena.fromBranchId)}, odkud zásilka vyjela. Už převzaté zůstanou, kde jsou. Zásilka zůstane v přehledu jako stornovaná.${
-              dpdZive ? (jdeZrusit(dpdZive) ? ` Objednaná přeprava DPD se zruší${dpdZive.pickupOrderId ? " i se svozem" : ""}.` : " Balík DPD už je na cestě – jeho vrácení řešte s DPD.") : ""}`
+              dpdZive ? (jdeZrusit(dpdZive) ? ` Objednaná přeprava DPD se zruší${dpdZive.pickupOrderId ? " i se svozem" : ""}.` : " Balík DPD už je na cestě – jeho vrácení řešte s DPD.") : ""}${
+              pplZive ? (jdeZrusitPpl(pplZive) ? " Zásilka PPL se u PPL stornuje." : " PPL už zásilku převzalo – její vrácení řešte s PPL.") : ""}`
           : ""}
         confirmLabel="Stornovat"
         onCancel={() => setPotvrditStorno(false)}
@@ -461,6 +478,7 @@ export default function Zasilky({
           await akce(async () => {
             // Nejdřív DPD: když zrušení svozu selže, zásilka zůstane, jak byla.
             const varovani = dpdZive && jdeZrusit(dpdZive) ? await zrusitDpd(otevrena.id) : null;
+            if (pplZive && jdeZrusitPpl(pplZive)) await zrusitPpl(otevrena.id);
             await stornujZasilku(otevrena.id);
             if (varovani) showToast(varovani, "error");
           }, "Zásilka stornována.");

@@ -191,7 +191,7 @@ function faktura(): Template {
     {
       id: id("b"),
       type: "columns",
-      left: [fields([row("Název", "{{service.name}}"), row("IČO", "{{service.ico}}"), row("DIČ", "{{service.dic}}"), row("Adresa", "{{service.address}}"), row("E-mail", "{{service.email}}"), row("Telefon", "{{service.phone}}")], "Dodavatel", "table")],
+      left: [fields([row("Název", "{{service.name}}"), row("IČO", "{{service.ico}}"), row("DIČ", "{{service.dic}}"), row("Adresa", "{{service.address}}"), row("E-mail", "{{service.email}}"), row("Telefon", "{{service.phone}}"), row("Zápis", "{{service.registration}}")], "Dodavatel", "table")],
       right: [fields([row("Název", "{{customer.name}}"), row("IČO", "{{customer.ico}}"), row("DIČ", "{{customer.dic}}"), row("Adresa", "{{customer.address}}"), row("E-mail", "{{customer.email}}")], "Odběratel", "table")],
     },
     fields([row("Datum vystavení", "{{dates.issued}}"), row("Datum zdanitelného plnění", "{{dates.taxable}}"), row("Datum splatnosti", "{{dates.due}}"), row("Variabilní symbol", "{{payment.vs}}"), row("Zakázka", "{{relatedNumber}}")]),

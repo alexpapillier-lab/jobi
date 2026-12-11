@@ -71,6 +71,16 @@ describe("embedy na web servisu", () => {
     }
   });
 
+  it("formulář ukáže, kdo zakázku přijme, jen podle odpovědi serveru (víc firem)", () => {
+    expect(formular).toContain('"&firma=1"');
+    expect(formular).toContain("Zakázku přijímá: ");
+    // Servis bez pravidel: server vrátí firma: null a řádek zůstane skrytý.
+    expect(formular).toMatch(/if \(!f\) \{ prijemce\.hidden = true;/);
+    // Náhled se neptá podle telefonu (nedá se jím zjišťovat, kdo je zákazník).
+    expect(formular).not.toMatch(/firma=1[^;]*phone/);
+    expect(readFileSync("supabase/functions/public-order-form/index.ts", "utf8")).toContain('searchParams.get("firma") === "1"');
+  });
+
   it("edge funkce používají sdílený modul", () => {
     expect(readFileSync("supabase/functions/public-embed/index.ts", "utf8")).toContain("cenikSkript(");
     expect(readFileSync("supabase/functions/public-order-form/index.ts", "utf8")).toContain("formularSkript(");

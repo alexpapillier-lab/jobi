@@ -11,7 +11,7 @@ import { PravidlaFiremSettings } from "./PravidlaFiremSettings";
 import { ObratFiremSettings } from "./ObratFiremSettings";
 
 function prazdna(): FirmaInput {
-  return { nazev: "", kod: "", ico: "", dic: "", adresaUlice: "", adresaMesto: "", adresaPsc: "", email: "", telefon: "", bankAccount: "", iban: "", swift: "", platnaOd: "" };
+  return { nazev: "", kod: "", ico: "", dic: "", adresaUlice: "", adresaMesto: "", adresaPsc: "", email: "", telefon: "", bankAccount: "", iban: "", swift: "", platnaOd: "", zapisRejstrik: "", platceDph: false };
 }
 
 function doFormulare(f: Firma): FirmaInput {
@@ -119,6 +119,8 @@ export function FirmySettings({ activeServiceId, hlavniFirma }: { activeServiceI
                 </div>
                 <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", marginTop: 2, display: "flex", gap: 10, flexWrap: "wrap" }}>
                   <span>{f.ico ? `IČO ${f.ico}` : "bez IČO"}</span>
+                  <span>{f.platceDph ? "plátce DPH" : "neplátce DPH"}</span>
+                  {!f.zapisRejstrik.trim() && <span style={{ color: "var(--warning-text)" }}>bez zápisu v rejstříku</span>}
                   {(f.bankAccount || f.iban) ? <span>vlastní účet</span> : <span style={{ color: "var(--warning-text)" }}>bez účtu – QR platba se neukáže</span>}
                   {f.platnaOd && <span>od {new Date(f.platnaOd).toLocaleDateString("cs-CZ")}</span>}
                   <span>faktury {prefixFaktury("FV", f)}{rok}-0001</span>
@@ -144,12 +146,20 @@ export function FirmySettings({ activeServiceId, hlavniFirma }: { activeServiceI
             </div>
             <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : "1fr 1fr 1fr", gap: 14 }}>
               {pole("ico", "IČO", { chyba: chyby.ico })}
-              {pole("dic", "DIČ", { placeholder: "Neplátce nechte prázdné" })}
+              <div>
+                {pole("dic", "DIČ", { placeholder: editace.platceDph ? "CZ…" : "Neplátce – na doklad nejde" })}
+                <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6, fontSize: 13, color: "var(--text)", cursor: "pointer" }}>
+                  <input type="checkbox" aria-label="Plátce DPH" checked={editace.platceDph} onChange={(e) => setEditace({ ...editace, platceDph: e.target.checked })} />
+                  Plátce DPH
+                </label>
+              </div>
               <div>
                 <FieldLabel>Platí od</FieldLabel>
                 <TextInput type="date" value={editace.platnaOd} onChange={(e) => setEditace({ ...editace, platnaOd: e.target.value })} style={{ width: "100%" }} />
               </div>
             </div>
+            {pole("zapisRejstrik", "Zápis v rejstříku", { placeholder: "zapsaná v obchodním rejstříku vedeném Krajským soudem v …, oddíl C, vložka …", poznamka: "U s.r.o. je na faktuře povinný; u fyzické osoby „zapsán v živnostenském rejstříku“. Tiskne se na dokladech této firmy." })}
+            {!editace.platceDph && <div style={{ color: "var(--muted)", fontSize: 12, marginTop: -6 }}>Neplátce DPH: doklady firmy budou bez DIČ a bez rekapitulace DPH, s textem „Nejsme plátci DPH“.</div>}
             {pole("adresaUlice", "Sídlo – ulice a číslo", { placeholder: "Prázdné = adresa pobočky" })}
             <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : "2fr 1fr", gap: 14 }}>
               {pole("adresaMesto", "Město")}

@@ -93,6 +93,7 @@ insert into testy.izo_seed_rucne values
   ('sms_souhlasy', 'customer_email', 'null'),
   ('ticket_shipments', 'to_branch_id', 'gen_random_uuid()'),
   ('api_webhooky', 'url', $$'https://izo.example.com/hook'$$),
+  ('eet_jednotky', 'id_jednotky', $$'11'$$),
   ('automation_rules', 'trigger', $${"type": "manual"}$$ || '::jsonb'),
   ('automation_rules', 'action', $${"type": "notify"}$$ || '::jsonb')
 on conflict do nothing;

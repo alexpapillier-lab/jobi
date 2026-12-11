@@ -15,7 +15,7 @@ import { ibanZCislaUctu } from "./banka.ts";
  * Typ je tady zvlášť, aby edge funkce nesahala mimo supabase/functions;
  * že sedí na DocumentData, hlídá typecheck aplikace (documentData.ts).
  */
-type Strana = { name?: string; ico?: string; dic?: string; address?: string; phone?: string; email?: string; web?: string };
+type Strana = { name?: string; ico?: string; dic?: string; address?: string; phone?: string; email?: string; web?: string; registration?: string };
 export type DokladFaktury = {
   title: string;
   number: string;
@@ -83,6 +83,8 @@ export type FirmaProDoklad = {
   addressStreet?: string; addressCity?: string; addressZip?: string;
   phone?: string; email?: string; website?: string;
   bankAccount?: string; iban?: string; swift?: string;
+  /** Zápis v rejstříku firmy faktury (víc firem v servisu). */
+  registration?: string;
 };
 
 function adresaFirmy(cd: FirmaProDoklad): string | undefined {
@@ -142,6 +144,7 @@ export function invoiceDocumentData(inv: FakturaProDoklad, items: PolozkaProDokl
       phone: s(inv.supplier_phone) ?? s(cd.phone),
       email: s(inv.supplier_email) ?? s(cd.email),
       web: s(cd.website)?.replace(/^https?:\/\//, ""),
+      registration: s(cd.registration),
     },
     customer: {
       name: s(inv.customer_name),

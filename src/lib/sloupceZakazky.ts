@@ -124,6 +124,9 @@ export const SLOUPCE_DETAILU = [
   "branch_id",
   // Firma (IČO) zakázky – migrace 20261203190000; null = hlavní firma.
   "firma_id",
+  // Ručně vybraná firma / pravidlo, které ji určilo – migrace 20270115100000.
+  "firma_rucne",
+  "firma_pravidlo_id",
   "assigned_to",
   "location_branch_id",
   "transit_shipment_id",

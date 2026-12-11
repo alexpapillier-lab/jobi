@@ -38,7 +38,7 @@ const CSV_ZL = [
   "Kód;Přijetí zařízení do opravy;Zakázka vydána;Stav;Jméno a příjmení;Telefonní číslo;E-mailová adresa;Zařízení;Sériové číslo;IMEI;Požadovaná oprava;Popis stavu zařízení;Předpokládaná cena;Položky opravy;Přijal",
   "IRPAZ2200001;19.11.2022 18:34;08.12.2022 09:51;Stornováno;;;;iPhone X;;123123123;vymena displeje;;Nebyla stanovená předpokládaná cena zakázky.;;Jakub Zima",
   "IRPAZ2200002;08.12.2022 09:53;;Zakládá se;;;;iPhone 8;;;Výněnba baterie;;-;;-",
-  'IRPAZ2200004;08.12.2022 14:38;15.12.2022 07:26;Vydáno;Marek Pilař;+420 722 687 902;marek.pilar@hotmail.cz;iPhone 11 Pro;F17C93F7N6Y6;;Výměna zadního skla;Škrábance na rámu;2 490,00 Kč;"Výměna baterie;200,00 Kč;950,00 Kč|Vymena baterie;300,00 Kč;300,00 Kč";Jakub Zima',
+  'IRPAZ2200004;08.12.2022 14:38;15.12.2022 07:26;Vydáno;Jan Testovací;+420 777 000 902;jan.testovaci@example.cz;iPhone 11 Pro;F17C93F7N6Y6;;Výměna zadního skla;Škrábance na rámu;2 490,00 Kč;"Výměna baterie;200,00 Kč;950,00 Kč|Vymena baterie;300,00 Kč;300,00 Kč";Jakub Zima',
   "IRPAZ2200004;09.12.2022 10:00;;Přijato;Dvojník;;;iPhone 12;;;duplicitní kód;;;;",
   "IRPAZ2200005;nesmysl;;Přijato;Chyba;;;iPhone 13;;;špatné datum;;;;",
   ";;;;;;;;;;;;;;",
@@ -164,9 +164,9 @@ describe("importZakazek – příprava řádků", () => {
     const vydano = nove[1];
     expect(vydano.code).toBe("IRPAZ2200004");
     expect(vydano.status).toBe("issued");
-    expect(vydano.customer_name).toBe("Marek Pilař");
-    expect(vydano.customer_phone).toBe("+420 722 687 902");
-    expect(vydano.customer_email).toBe("marek.pilar@hotmail.cz");
+    expect(vydano.customer_name).toBe("Jan Testovací");
+    expect(vydano.customer_phone).toBe("+420 777 000 902");
+    expect(vydano.customer_email).toBe("jan.testovaci@example.cz");
     expect(vydano.device_serial).toBe("F17C93F7N6Y6");
     expect(vydano.device_condition).toBe("Škrábance na rámu");
     expect(vydano.estimated_price).toBe(2490);

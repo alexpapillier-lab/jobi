@@ -141,6 +141,10 @@ export type TicketEx = Ticket & {
   branchId?: string | null;
   /** Firma (IČO) na dokladech zakázky; null = hlavní firma servisu. */
   firmaId?: string | null;
+  /** Firmu vybral člověk – pravidla přiřazení ji nemění (migrace 20270115100000). */
+  firmaRucne?: boolean;
+  /** Pravidlo, které firmu určilo; null = výchozí firma, ručně nebo bez pravidel. */
+  firmaPravidloId?: string | null;
   /**
    * Má řádek všechny sloupce (detail), nebo jen ty pro seznam?
    *

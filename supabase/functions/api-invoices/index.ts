@@ -156,7 +156,7 @@ async function htmlFaktury(svc: Svc, sid: string, f: RadekFaktury, nast: Awaited
     nactiPolozky(svc, f.id),
     svc.from("service_document_settings").select("config, version").eq("service_id", sid).maybeSingle(),
     f.branch_id ? svc.from("branches").select("address_street, address_city, address_zip, phone, email, company_name, ico, dic, bank_account, iban").eq("id", f.branch_id).eq("service_id", sid).maybeSingle() : Promise.resolve({ data: null }),
-    f.firma_id ? svc.from("firmy").select("nazev, kod, ico, dic, adresa_ulice, adresa_mesto, adresa_psc, email, telefon, bank_account, iban, swift").eq("id", f.firma_id).eq("service_id", sid).maybeSingle() : Promise.resolve({ data: null }),
+    f.firma_id ? svc.from("firmy").select("nazev, kod, ico, dic, adresa_ulice, adresa_mesto, adresa_psc, email, telefon, bank_account, iban, swift, zapis_rejstrik, platce_dph").eq("id", f.firma_id).eq("service_id", sid).maybeSingle() : Promise.resolve({ data: null }),
     souvisejici(svc, sid, f, nast.platceDph),
   ]);
   const cd = udajeDodavatele(nast.firma, (pob.data as RadekPobocky | null) ?? null, (firma.data as RadekFirmy | null) ?? null);
@@ -255,7 +255,7 @@ serve(async (req) => {
           ? svc.from("branches").select("address_street, address_city, address_zip, phone, email, company_name, ico, dic, bank_account, iban").eq("id", faktura.branch_id).eq("service_id", sid).maybeSingle()
           : svc.from("branches").select("address_street, address_city, address_zip, phone, email, company_name, ico, dic, bank_account, iban").eq("service_id", sid).eq("is_default", true).maybeSingle(),
         faktura.firma_id
-          ? svc.from("firmy").select("nazev, kod, ico, dic, adresa_ulice, adresa_mesto, adresa_psc, email, telefon, bank_account, iban, swift").eq("id", faktura.firma_id).eq("service_id", sid).maybeSingle()
+          ? svc.from("firmy").select("nazev, kod, ico, dic, adresa_ulice, adresa_mesto, adresa_psc, email, telefon, bank_account, iban, swift, zapis_rejstrik, platce_dph").eq("id", faktura.firma_id).eq("service_id", sid).maybeSingle()
           : Promise.resolve({ data: null }),
       ]);
       const dodavatel = sloupceDodavatele(udajeDodavatele(nast.firma, (pob.data as RadekPobocky | null) ?? null, (fir.data as RadekFirmy | null) ?? null));

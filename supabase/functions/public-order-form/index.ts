@@ -7,6 +7,7 @@ import { DRUHY_SOUHLASU, jePlatneZneni } from "../_shared/smsSouhlas.ts";
 import { normalizeE164 } from "../_shared/sms.ts";
 import { tajnyKlic } from "../_shared/klice.ts";
 import { adresyEmbedu, formularSkript } from "../_shared/embedy.ts";
+import { prijemceZakazky, type Prijemce } from "../_shared/prijemceZakazky.ts";
 
 /**
  * Vložitelný formulář objednávky opravy – pro servisy bez vlastního
@@ -17,6 +18,9 @@ import { adresyEmbedu, formularSkript } from "../_shared/embedy.ts";
  *                                               device, model_id?, repair_id?, serial?, issue,
  *                                               handoff: "osobne"|"postou", street?, city?, zip?,
  *                                               note?, consent: true, web: "" }
+ *   GET  /v1/order-form?service=<slug>&firma=1&device=…&model_id=…&handoff=osobne|postou
+ *                                             → kdo zakázku přijme { firma: { nazev, ico, sidlo } | null }
+ *                                               (víc firem v servisu; null = pravidla nejsou zapnutá)
  *   GET  /v1/order-form.js?service=<slug>    → hotový formulář do <div id="jobi-objednavka">
  *                                               (vzhled a napojení na ceník: _shared/embedy.ts)
  *
@@ -46,7 +50,7 @@ const LIMIT_NA_SERVIS_HOD = 60;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- tabulky nejsou v typech klienta
 type Svc = SupabaseClient<any, any, any>;
-type Servis = { id: string; nazev: string | null; nastaveni: NastaveniFormulare };
+type Servis = { id: string; nazev: string | null; nastaveni: NastaveniFormulare; companyData: Record<string, unknown> };
 
 async function najdiServis(svc: Svc, slug: string): Promise<Servis | null> {
   if (!slug) return null;
@@ -62,7 +66,7 @@ async function najdiServis(svc: Svc, slug: string): Promise<Servis | null> {
   if (!nastaveni.zapnuto) return null;
   const firma = (config.companyData ?? {}) as Record<string, unknown>;
   const nazev = typeof firma.name === "string" && firma.name.trim() ? firma.name.trim() : (servis.name as string | null);
-  return { id: servis.id as string, nazev, nastaveni };
+  return { id: servis.id as string, nazev, nastaveni, companyData: firma };
 }
 
 async function pocet(svc: Svc, klic: string): Promise<number> {
@@ -70,6 +74,31 @@ async function pocet(svc: Svc, klic: string): Promise<number> {
   if (error) console.error("[public-order-form] počítadlo limitu selhalo:", error.message);
   return typeof data === "number" ? data : 0;
 }
+
+/**
+ * Firma, která zakázku přijme (pravidla v Nastavení → Firmy). Stejná funkce
+ * jako trigger při uložení objednávky; v náhledu bez telefonu, aby se přes
+ * veřejný formulář nedalo zjišťovat, kdo je zákazníkem servisu.
+ * null = servis pravidla nemá nebo ještě neplatí (beze změny).
+ */
+async function prijemce(svc: Svc, servis: Servis, vstup: { zarizeni: string; modelId: string | null; postou: boolean; telefon?: string | null; jmeno?: string | null }): Promise<Prijemce | null> {
+  const { data, error } = await svc.rpc("firmy_pro_objednavku", {
+    p_service: servis.id, p_branch: null, p_zarizeni: vstup.zarizeni, p_model_id: vstup.modelId,
+    p_doprava: vstup.postou ? "Poštou" : "Osobně", p_telefon: vstup.telefon ?? null, p_jmeno: vstup.jmeno ?? null, p_firma: null,
+  });
+  if (error) { console.error("[public-order-form] firma podle pravidel:", error.code); return null; }
+  const r = (Array.isArray(data) ? data[0] : data) as { pouzit?: boolean; firma_id?: string | null } | null;
+  return r?.pouzit ? await udajePrijemce(svc, servis, r.firma_id ?? null) : null;
+}
+
+async function udajePrijemce(svc: Svc, servis: Servis, firmaId: string | null): Promise<Prijemce> {
+  if (!firmaId) return prijemceZakazky(null, servis.companyData, servis.nazev);
+  const { data } = await svc.from("firmy").select("nazev, ico, adresa_ulice, adresa_mesto, adresa_psc")
+    .eq("service_id", servis.id).eq("id", firmaId).maybeSingle();
+  return prijemceZakazky(data ?? null, servis.companyData, servis.nazev);
+}
+
+const JE_UUID_PARAM = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function embedSkript(slug: string): string {
   const adresy = adresyEmbedu(Deno.env.get("SUPABASE_URL") ?? "");
@@ -88,6 +117,15 @@ serve(async (req) => {
     }
     const servis = await najdiServis(svc, slug);
     if (!servis) return json({ error: "Formulář není k dispozici" }, 404);
+    if (url.searchParams.get("firma") === "1") {
+      const modelId = url.searchParams.get("model_id")?.trim() ?? "";
+      const firma = await prijemce(svc, servis, {
+        zarizeni: (url.searchParams.get("device") ?? "").slice(0, 200),
+        modelId: JE_UUID_PARAM.test(modelId) ? modelId : null,
+        postou: url.searchParams.get("handoff") === "postou",
+      });
+      return json({ firma }, 200, { "Cache-Control": "no-store" });
+    }
     return json({ service: servis.nazev, uvod: servis.nastaveni.uvod, podminky: servis.nastaveni.podminkyUrl, akcent: servis.nastaveni.akcent }, 200, { "Cache-Control": "public, max-age=300" });
   }
   if (req.method !== "POST") return json({ error: "Podporováno je GET a POST" }, 405);
@@ -135,17 +173,19 @@ serve(async (req) => {
   // Číslo je náhodné; srážka je nepravděpodobná, ale zkusí se ještě jednou.
   for (let pokus = 0; pokus < 2; pokus++) {
     const cislo = novyKodObjednavky();
-    const { error } = await svc.from("web_objednavky").insert({
+    const { data: ulozena, error } = await svc.from("web_objednavky").insert({
       ...v.hodnoty,
       service_id: servis.id,
       externi_cislo: cislo,
       zdroj: "formulář Jobi",
       stav: "nova",
       souhlas: v.hodnoty.souhlas ? { ...(v.hodnoty.souhlas as Record<string, unknown>), id: `${cislo}-S` } : null,
-    });
+    }).select("firma_id, firma_urcena").single();
     if (!error) {
       await zapisSouhlasySms(svc, servis.id, v.hodnoty.zakaznik_telefon, telo.sms_consent, cislo, klientskaIp(req), req.headers.get("User-Agent") ?? "");
-      return json({ ok: true, number: cislo }, 201);
+      // Firmu určil trigger podle pravidel (víc firem v servisu); jinak se nic nevrací.
+      const firma = ulozena?.firma_urcena ? await udajePrijemce(svc, servis, (ulozena.firma_id as string | null) ?? null) : null;
+      return json({ ok: true, number: cislo, ...(firma ? { firma } : {}) }, 201);
     }
     if (!/duplicate key|unique/i.test(error.message)) {
       console.error("[public-order-form] insert", error);

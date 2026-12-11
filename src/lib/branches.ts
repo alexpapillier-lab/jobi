@@ -38,6 +38,11 @@ export type Branch = {
    * mezi aktivní). Data zůstávají, nové zakázky ani přesuny do ní nejdou.
    */
   pozastavena?: boolean;
+  /**
+   * Pobočka má pravidelný svoz PPL (registrovaná adresa účtu PPL). Zásilky
+   * z ní mají v Zásilkách PPL jako výchozího dopravce.
+   */
+  pplSvoz?: boolean;
 };
 
 export type BranchInput = Omit<Branch, "id" | "serviceId" | "orderIndex" | "pozastavena"> & { id?: string; orderIndex?: number };
@@ -65,6 +70,8 @@ export function mapBranchRow(r: Record<string, unknown>): Branch {
     isDefault: r.is_default === true,
     orderIndex: typeof r.order_index === "number" ? r.order_index : 0,
     pozastavena: r.pozastavena === true,
+    // undefined = sloupec v DB ještě není (starší databáze) – pak se ani neukládá.
+    pplSvoz: typeof r.ppl_svoz === "boolean" ? r.ppl_svoz : undefined,
   };
 }
 
@@ -116,6 +123,7 @@ export async function saveBranch(serviceId: string, input: BranchInput): Promise
     is_default: input.isDefault === true,
   };
   if (typeof input.orderIndex === "number") row.order_index = input.orderIndex;
+  if (typeof input.pplSvoz === "boolean") row.ppl_svoz = input.pplSvoz;
   if (input.id) row.id = input.id;
   const { data, error } = await (supabase.from("branches") as any).upsert(row, { onConflict: "id" }).select("*").single();
   if (error) return { error: humanizeBranchError(error.message ?? String(error)) };

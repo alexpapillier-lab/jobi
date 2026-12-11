@@ -2,7 +2,9 @@ import { useMemo, useState } from "react";
 import { Button, Input, Segmented } from "../../components/ui";
 import { StatusBadge } from "../../components/tickets/StatusBadge";
 import { PrepravaDpd } from "../../components/PrepravaDpd";
+import { PrepravaPpl } from "../../components/PrepravaPpl";
 import type { NastaveniDpd, ObjednavkaDpd } from "../../lib/prepravaDpd";
+import { jeZiva, vychoziDopravce, type Dopravce, type NastaveniPpl, type ZasilkaPpl } from "../../lib/prepravaPpl";
 import {
   cisloZasilky,
   historieZasilky,
@@ -41,6 +43,9 @@ export function DetailZasilky({
   akce,
   dpd,
   dpdObjednavka,
+  ppl,
+  pplZasilka,
+  pobockaMaSvozPpl,
   onNacti,
   onOpenTicket,
   onProtokol,
@@ -62,6 +67,10 @@ export function DetailZasilky({
   akce: Akce;
   dpd: NastaveniDpd | null;
   dpdObjednavka: ObjednavkaDpd | null;
+  ppl: NastaveniPpl | null;
+  pplZasilka: ZasilkaPpl | null;
+  /** Pobočka odeslání má pravidelný svoz PPL (výchozí dopravce PPL). */
+  pobockaMaSvozPpl: boolean;
   onNacti: () => void;
   onOpenTicket: (ticketId: string) => void;
   onProtokol: () => void;
@@ -82,7 +91,29 @@ export function DetailZasilky({
   const upravitHlavicku = koncept || naCeste;
   const chybi = nepreveztePolozky(z);
   const dpdZive = dpdObjednavka && dpdObjednavka.status !== "cancelled" ? dpdObjednavka : null;
-  const historie = useMemo(() => historieZasilky(z, (id) => zakazky.get(id)?.code, dpdObjednavka), [z, zakazky, dpdObjednavka]);
+  const pplZive = pplZasilka && jeZiva(pplZasilka) ? pplZasilka : null;
+  const historie = useMemo(
+    () => historieZasilky(z, (id) => zakazky.get(id)?.code, dpdObjednavka, pplZasilka && pplZasilka.status !== "error" ? pplZasilka : null),
+    [z, zakazky, dpdObjednavka, pplZasilka],
+  );
+  /* Dopravce: živá přeprava rozhoduje; jinak výchozí podle svozu pobočky odeslání
+     (z pobočky se svozem PPL jede PPL, odjinud DPD), uživatel může přepnout. */
+  const vychozi = vychoziDopravce({ dpd: !!dpd?.zapnuto, ppl: !!ppl?.zapnuto, pobockaMaSvozPpl });
+  const [zvolenyDopravce, setZvolenyDopravce] = useState<Dopravce | null>(null);
+  const dopravce: Dopravce | null = dpdZive ? "dpd" : pplZive ? "ppl" : zvolenyDopravce ?? vychozi;
+  const obaDopravci = !!dpd?.zapnuto && !!ppl?.zapnuto && !dpdZive && !pplZive && (koncept || naCeste);
+  const prepinacDopravce = obaDopravci ? (
+    <Segmented<Dopravce>
+      size="sm"
+      ariaLabel="Dopravce přepravy"
+      value={dopravce ?? "ppl"}
+      onChange={setZvolenyDopravce}
+      options={[
+        { value: "ppl", label: pobockaMaSvozPpl ? "PPL (svoz)" : "PPL" },
+        { value: "dpd", label: "DPD" },
+      ]}
+    />
+  ) : undefined;
   const odkaz = odkazSledovani(z.carrier, z.trackingNumber);
   const vlastniDopravce = !!z.carrier && !DOPRAVCI.some((d) => d.toLowerCase() === z.carrier.toLowerCase());
 
@@ -196,7 +227,8 @@ export function DetailZasilky({
             <Button size="sm" variant="ghost" onClick={onStorno} disabled={zaneprazdneno} title="Zásilka nikam nejede – nepřevzaté zakázky se vrátí na pobočku odeslání">Stornovat</Button>
           )}
           {koncept && (
-            <Button size="sm" variant="ghost" onClick={onSmazat} disabled={zaneprazdneno || !!dpdZive} title={dpdZive ? "Koncept má objednanou přepravu DPD – nejdřív ji zrušte" : undefined}>Smazat koncept</Button>
+            <Button size="sm" variant="ghost" onClick={onSmazat} disabled={zaneprazdneno || !!dpdZive || !!pplZive}
+              title={dpdZive ? "Koncept má objednanou přepravu DPD – nejdřív ji zrušte" : pplZive ? "Koncept má založenou přepravu PPL – nejdřív ji zrušte" : undefined}>Smazat koncept</Button>
           )}
         </div>
       </div>
@@ -262,15 +294,30 @@ export function DetailZasilky({
         </div>
       </div>
 
-      {dpd?.zapnuto && (
+      {dopravce === "dpd" && (dpd?.zapnuto || dpdZive) && (
         <div className="zs-sekce">
           <PrepravaDpd
             shipmentId={z.id}
             cislo={cisloZasilky(z)}
             objednavka={dpdObjednavka}
-            muzeObjednat={koncept || naCeste}
-            testovaci={dpd.testovaci}
+            muzeObjednat={(koncept || naCeste) && !!dpd?.zapnuto}
+            testovaci={!!dpd?.testovaci}
             serviceId={serviceId}
+            prepinac={prepinacDopravce}
+            onZmena={onNacti}
+          />
+        </div>
+      )}
+      {dopravce === "ppl" && (ppl?.zapnuto || pplZive) && (
+        <div className="zs-sekce">
+          <PrepravaPpl
+            shipmentId={z.id}
+            cislo={cisloZasilky(z)}
+            zasilka={pplZasilka}
+            muzeObjednat={(koncept || naCeste) && !!ppl?.zapnuto}
+            pobockaMaSvoz={pobockaMaSvozPpl}
+            serviceId={serviceId}
+            prepinac={prepinacDopravce}
             onZmena={onNacti}
           />
         </div>

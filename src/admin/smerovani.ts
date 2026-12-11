@@ -59,7 +59,7 @@ export const CASTI: Record<Sekce, readonly { id: string; nazev: string }[]> = {
   nastaveni: [
     { id: "fakturace", nazev: "Fakturace a automat" },
     { id: "moduly", nazev: "Moduly hromadně" },
-    { id: "doprava", nazev: "Přeprava DPD" },
+    { id: "doprava", nazev: "Přeprava DPD a PPL" },
   ],
 };
 
