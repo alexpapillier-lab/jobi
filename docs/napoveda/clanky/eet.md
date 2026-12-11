@@ -61,7 +61,7 @@ V **Historii** Pokladny má každá evidovaná platba štítek **EET**:
 - **EET …**: tržba čeká na odeslání nebo se právě posílá. Odejde sama.
 - **EET !**: tržba vyžaduje řešení. Například chybí certifikát nebo číslo provozovny, nebo certifikát vypršel. Po klepnutí uvidíte důvod a tlačítko **Odeslat znovu**.
 
-Když nějaká tržba vyžaduje řešení nebo čeká déle než hodinu, ukáže se nahoře v Pokladně červený pruh. Tržba musí odejít nejpozději do 48 hodin od zaplacení. Tlačítko **Odeslat čekající** pošle všechny čekající tržby hned.
+Když nějaká tržba vyžaduje řešení nebo čeká déle než hodinu, ukáže se nahoře v Pokladně červený pruh. Tržba musí odejít nejpozději do 48 hodin od zaplacení. Tlačítko **Zobrazit tržby** ukáže všechny takové tržby, i ze starších dnů a z jiných pokladen: kdy a za kolik byly, proč visí a tlačítko **Odeslat znovu**. Tlačítko **Odeslat čekající** pošle všechny čekající tržby hned.
 
 **Opakované kliknutí nevadí.** Když platbu potvrdíte dvakrát nebo vypadne spojení, Jobi zapíše platbu i tržbu jen jednou.
 

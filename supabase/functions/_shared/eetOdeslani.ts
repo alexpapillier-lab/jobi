@@ -3,10 +3,15 @@
  * a proti Playgroundu skriptem, v edge funkci eet se jen dosadí závislosti).
  *
  * Nikdy nevyhazuje: vždy vrátí výsledek k zápisu přes eet_zapis_vysledek.
- *  - „odmitnuto“ = Jobi zprávu vůbec neodeslalo (chybí jednotka, certifikát,
- *    produkce není povolená…) → tržba čeká na zásah, prvni_zaslani se nemění.
+ *  - „odmitnuto“ = Jobi zprávu vůbec neodeslalo a bez zásahu to nepůjde
+ *    (chybí jednotka, certifikát…) → tržba čeká na opravu.
+ *  - „odlozeno“ = Jobi zprávu neodeslalo, ale zkusí to samo znovu (produkce
+ *    ještě není povolená, výpadek při načtení certifikátu).
+ *  - „preskoceno“ = těsně před odesláním se ukázalo, že tržbu už nedrží tento
+ *    běh (zámek vypršel, tržba zrušená, Data se změnila) – nic se nezapisuje.
  *  - jinak se zpráva odeslala (nebo mohla odejít – timeout) a příští pokus
- *    půjde s prvni_zaslani=false, novým UUID a stejnými Daty.
+ *    půjde s prvni_zaslani=false, novým UUID a stejnými Daty. Že mohla
+ *    odejít, se zapíše už PŘED odesláním (predOdeslanim → eet_odesilam).
  */
 import {
   EET_URL,
@@ -38,6 +43,8 @@ export type TrzbaKOdeslani = {
   dat_trzby: string;
   celk_trzba: number | string;
   prvni_odeslano_at: string | null;
+  /** Identita zámku z eet_vezmi_k_odeslani. */
+  zamek_id?: string | null;
 };
 
 export type CertifikatProOdeslani = {
@@ -49,7 +56,7 @@ export type CertifikatProOdeslani = {
 export type VysledekTrzby = {
   uuidZpravy: string;
   prvniZaslani: boolean;
-  vysledek: "potvrzeno" | "chyba" | "timeout" | "sit" | "neznama_odpoved" | "odmitnuto";
+  vysledek: "potvrzeno" | "chyba" | "timeout" | "sit" | "neznama_odpoved" | "odmitnuto" | "odlozeno" | "preskoceno";
   kod: number | null;
   text: string | null;
   pok: string | null;
@@ -65,6 +72,12 @@ export type Zavislosti = {
   nactiCertifikat: (nastaveniId: string) => Promise<CertifikatProOdeslani | null>;
   /** Do produkční EET jen s výslovným povolením (tajemství EET_PRODUKCE=povolena). */
   produkcePovolena: boolean;
+  /**
+   * Těsně před odesláním (zpráva je sestavená): zapíše, že zpráva může odejít,
+   * a ověří, že tržbu pořád drží tento běh se stejnými Daty. false = neodesílat.
+   * Smí vyhodit (výpadek databáze) – pak se neodesílá a zkusí se později.
+   */
+  predOdeslanim?: (t: TrzbaKOdeslani, data: EetData) => Promise<boolean>;
   fetch?: typeof fetch;
   ted?: () => Date;
   url?: Partial<Record<EetProstredi, string>>;
@@ -98,9 +111,11 @@ export async function odesliTrzbu(t: TrzbaKOdeslani, z: Zavislosti): Promise<Vys
     uuidZpravy, prvniZaslani, kod: null, text: null, pok: null, test: null, varovani: null, http: null, transakce: null, ms: null, ...v,
   });
   const odmitnuto = (text: string) => vysledek({ vysledek: "odmitnuto", text });
+  const odlozeno = (text: string) => vysledek({ vysledek: "odlozeno", text });
 
   if (t.prostredi !== "playground" && t.prostredi !== "produkce") return odmitnuto("Neznámé prostředí EET.");
-  if (t.prostredi === "produkce" && !z.produkcePovolena) return odmitnuto(TEXT_PRODUKCE_ZAKAZANA);
+  // Tržba nesmí zůstat viset: až se produkce povolí, odejde sama.
+  if (t.prostredi === "produkce" && !z.produkcePovolena) return odlozeno(TEXT_PRODUKCE_ZAKAZANA);
   if (!t.id_jednotky) return odmitnuto(TEXT_CHYBI_JEDNOTKA);
 
   const data: EetData = {
@@ -118,14 +133,16 @@ export async function odesliTrzbu(t: TrzbaKOdeslani, z: Zavislosti): Promise<Vys
   try {
     cert = await z.nactiCertifikat(t.nastaveni_id);
   } catch (e) {
-    return odmitnuto(e instanceof Error ? e.message : "Certifikát EET nejde načíst.");
+    // Výpadek databáze, chybějící tajemství… – oprava nepotřebuje obsluhu, zkusí se znovu.
+    return odlozeno(e instanceof Error ? e.message : "Certifikát EET nejde načíst.");
   }
   if (!cert) return odmitnuto(TEXT_CHYBI_CERTIFIKAT);
   if (cert.cn && !certifikatSedi(cert.cn, t.eic, t.prostredi)) {
     return odmitnuto(`Certifikát EET patří ${cert.cn}, tržba je za ${t.eic} – nahrajte certifikát této firmy.`);
   }
   // Zkušební provoz s veřejným testovacím certifikátem: EIČ firmy na Playground nejde.
-  if (cert.cn && cert.cn !== t.eic) data.eicPopl = cert.cn;
+  // Jen ve zprávě – kontrola před odesláním (predOdeslanim) dál porovnává uložená Data tržby.
+  const zprava: EetData = cert.cn && cert.cn !== t.eic ? { ...data, eicPopl: cert.cn } : data;
   if (cert.platnyDo && cert.platnyDo.getTime() < ted().getTime()) {
     return odmitnuto(`Certifikát EET vypršel ${cert.platnyDo.toISOString().slice(0, 10)} – nahrajte nový z DIS+.`);
   }
@@ -133,9 +150,19 @@ export async function odesliTrzbu(t: TrzbaKOdeslani, z: Zavislosti): Promise<Vys
   let xml: string;
   try {
     const klic = await importujKlic(base64NaBajty(cert.tajemstvi.klic));
-    xml = await sestavZpravu({ uuidZpravy, datOdesl: formatCasCz(ted()), prvniZaslani }, data, { certDerB64: cert.tajemstvi.cert, klic });
+    xml = await sestavZpravu({ uuidZpravy, datOdesl: formatCasCz(ted()), prvniZaslani }, zprava, { certDerB64: cert.tajemstvi.cert, klic });
   } catch (e) {
     return odmitnuto(`Zprávu EET nejde sestavit: ${e instanceof Error ? e.message : String(e)} (certifikát?)`);
+  }
+
+  if (z.predOdeslanim) {
+    let smi = false;
+    try {
+      smi = await z.predOdeslanim(t, data);
+    } catch {
+      return odlozeno("Tržbu se nepodařilo označit k odeslání – zkusí se znovu.");
+    }
+    if (!smi) return vysledek({ vysledek: "preskoceno", text: "Tržbu mezitím převzal jiný běh nebo byla zrušena." });
   }
 
   const url = z.url?.[t.prostredi] ?? EET_URL[t.prostredi];
@@ -144,6 +171,10 @@ export async function odesliTrzbu(t: TrzbaKOdeslani, z: Zavislosti): Promise<Vys
     return vysledek({ vysledek: r.duvod, text: r.detail, http: r.http, transakce: r.transakce, ms: r.ms });
   }
   const o = r.odpoved;
+  // Odpověď musí patřit k této zprávě (jinak nevíme, co se zaevidovalo).
+  if (o.uuidZpravy && o.uuidZpravy.toLowerCase() !== uuidZpravy.toLowerCase()) {
+    return vysledek({ vysledek: "neznama_odpoved", text: "Odpověď EET patří k jiné zprávě.", http: r.http, transakce: r.transakce, ms: r.ms });
+  }
   const spolecne = { http: r.http, transakce: r.transakce, ms: r.ms, test: o.test, varovani: o.varovani.length ? o.varovani : null };
   if (o.typ === "potvrzeni") return vysledek({ vysledek: "potvrzeno", pok: o.pok, ...spolecne });
   // Kód 0 = ověřovací mód – fronta ho neposílá; kdyby přišel, tržba evidovaná není.

@@ -52,6 +52,7 @@ import {
   type EetTrzba,
 } from "../lib/eet";
 import { Historie } from "./Pokladna/Historie";
+import { EetKReseni } from "./Pokladna/EetKReseni";
 import { Prehled } from "./Pokladna/Prehled";
 import { kc } from "./Pokladna/format";
 
@@ -147,6 +148,7 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
   const [eetTrzby, setEetTrzby] = useState<Map<string, EetTrzba>>(new Map());
   const [eetPrehled, setEetPrehled] = useState<EetPrehled | null>(null);
   const [eetOdesilam, setEetOdesilam] = useState(false);
+  const [eetSeznam, setEetSeznam] = useState(false);
 
   /* Pokladny k vybrané pobočce: její vlastní a ty bez pobočky (celý servis). */
   const pokladny = useMemo(
@@ -415,13 +417,16 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
         <div role={eetPrehled.kReseni > 0 ? "alert" : "status"} style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "10px 14px", borderRadius: 14, border: `1px solid ${eetPrehled.kReseni > 0 ? "var(--danger, #dc2626)" : "var(--border)"}`, background: eetPrehled.kReseni > 0 ? "var(--danger-soft, transparent)" : "var(--panel)" }}>
           <span style={{ flex: 1, minWidth: 220, fontSize: 14 }}>
             {eetPrehled.kReseni > 0 ? (
-              <><strong>EET: {eetPrehled.kReseni} {eetPrehled.kReseni === 1 ? "tržba vyžaduje" : eetPrehled.kReseni < 5 ? "tržby vyžadují" : "tržeb vyžaduje"} řešení.</strong> Tržby se musí odeslat do 48 hodin – detail u štítku EET v Historii.</>
+              <><strong>EET: {eetPrehled.kReseni} {eetPrehled.kReseni === 1 ? "tržba vyžaduje" : eetPrehled.kReseni < 5 ? "tržby vyžadují" : "tržeb vyžaduje"} řešení.</strong> Tržby se musí odeslat do 48 hodin.</>
             ) : (
               <>EET: {eetPrehled.cekajici} {eetPrehled.cekajici === 1 ? "tržba čeká" : eetPrehled.cekajici < 5 ? "tržby čekají" : "tržeb čeká"} na odeslání – odejdou samy.</>
             )}
           </span>
           <Button size="sm" variant={eetPrehled.kReseni > 0 ? "primary" : "ghost"} onClick={() => void odeslatCekajici()} disabled={eetOdesilam}>{eetOdesilam ? "Odesílám…" : "Odeslat čekající"}</Button>
-          {eetPrehled.kReseni > 0 && <Button size="sm" variant="ghost" onClick={() => setZalozka("historie")}>Historie</Button>}
+          {eetPrehled.kReseni > 0 && <Button size="sm" variant="ghost" onClick={() => setEetSeznam((v) => !v)} aria-expanded={eetSeznam}>{eetSeznam ? "Skrýt" : "Zobrazit tržby"}</Button>}
+          {eetPrehled.kReseni > 0 && eetSeznam && activeServiceId && (
+            <EetKReseni serviceId={activeServiceId} onZmena={() => void nactiPrehledEet(activeServiceId).then(setEetPrehled).catch(() => {})} />
+          )}
         </div>
       )}
 

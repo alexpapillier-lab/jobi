@@ -14,9 +14,11 @@
  *    EET_SIFROVACI_KLIC); heslo k .p12 se neukládá; nic z toho se neloguje.
  *  - Ostrá EET jen s tajemstvím EET_PRODUKCE=povolena. Bez něj tržby
  *    v produkčním režimu čekají s chybou „není zapnuté“ (nic neodejde).
- *  - Tržby bere atomicky eet_vezmi_k_odeslani (zámek), takže souběh aplikace
- *    a cronu nikdy nepošle tutéž tržbu dvakrát současně; opakované zaslání
- *    nese stejná Data a EET ho podle nich spáruje.
+ *  - Tržby bere atomicky eet_vezmi_k_odeslani (zámek s identitou), po jedné
+ *    a jen v časovém rozpočtu, aby zámek (60 s) nevypršel uprostřed dávky.
+ *    Těsně před odesláním eet_odesilam ověří zámek a Data a zapíše, že zpráva
+ *    mohla odejít – souběh aplikace a cronu tutéž tržbu nepošle dvakrát
+ *    a opakované zaslání nese vždy stejná Data (EET ho podle nich spáruje).
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -36,6 +38,8 @@ const json = (body: unknown, status = 200) =>
 
 type Svc = SupabaseClient<any, any, any>;
 const MAX_P12_BAJTU = 20_000;
+/** Po této době běh nebere další tržby (zámek 60 s, odeslání max. 5 s). */
+const ROZPOCET_MS = 40_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 class Chyba extends Error {
@@ -54,16 +58,18 @@ async function overitTajemstvi(svc: Svc, secret: string): Promise<boolean> {
 }
 
 // ── Odesílání ───────────────────────────────────────────────────────────────
-async function zpracuj(svc: Svc, trzby: TrzbaKOdeslani[]) {
+async function zpracuj(svc: Svc, args: { max: number; trzbaId?: string; serviceId?: string }) {
   const produkcePovolena = Deno.env.get("EET_PRODUKCE") === "povolena";
   let hlavni: Uint8Array | null = null;
   const certy = new Map<string, Awaited<ReturnType<typeof nactiCert>>>();
 
   async function nactiCert(nastaveniId: string) {
-    const [{ data: c }, { data: n }] = await Promise.all([
+    const [{ data: c, error: e1 }, { data: n, error: e2 }] = await Promise.all([
       svc.from("eet_certifikaty").select("sifra").eq("nastaveni_id", nastaveniId).maybeSingle(),
       svc.from("eet_nastaveni").select("cert_cn, cert_platny_do").eq("id", nastaveniId).maybeSingle(),
     ]);
+    // Výpadek databáze ≠ „chybí certifikát“: vyhodit, ať se tržba zkusí znovu sama.
+    if (e1 || e2) throw new Error("Certifikát EET se nepodařilo načíst – zkusí se znovu.");
     if (!c?.sifra) return null;
     hlavni ??= hlavniKlic(Deno.env.get("EET_SIFROVACI_KLIC"));
     return {
@@ -74,7 +80,12 @@ async function zpracuj(svc: Svc, trzby: TrzbaKOdeslani[]) {
   }
 
   const vysledky: Array<Record<string, unknown>> = [];
-  for (const t of trzby) {
+  const zacatek = Date.now();
+  for (let i = 0; i < args.max; i++) {
+    if (i > 0 && Date.now() - zacatek > ROZPOCET_MS) break;
+    // Po jedné: zámek se bere až těsně před zpracováním, takže nevyprší ve frontě dávky.
+    const [t] = await vezmi(svc, { limit: 1, trzbaId: args.trzbaId, serviceId: args.serviceId });
+    if (!t) break;
     let v: VysledekTrzby;
     try {
       v = await odesliTrzbu(t, {
@@ -83,11 +94,24 @@ async function zpracuj(svc: Svc, trzby: TrzbaKOdeslani[]) {
           if (!certy.has(id)) certy.set(id, await nactiCert(id));
           return certy.get(id) ?? null;
         },
+        predOdeslanim: async (x, d) => {
+          const { data, error } = await svc.rpc("eet_odesilam", {
+            p_trzba_id: x.id, p_zamek_id: x.zamek_id ?? null, p_prostredi: x.prostredi, p_eic: d.eicPopl,
+            p_id_jednotky: d.idJednotky, p_id_pokl: d.idPokl, p_porad_cis: d.poradCis, p_dat_trzby: d.datTrzby,
+            p_celk_trzba: Number(x.celk_trzba),
+          });
+          if (error) throw new Error("eet_odesilam");
+          return data === true;
+        },
       });
     } catch (e) {
       // odesliTrzbu nevyhazuje; tohle je pojistka, ať tržba nezůstane zamčená.
       console.error("[eet] neočekávaná chyba u tržby", t.id, e instanceof Error ? e.name : "");
-      v = { uuidZpravy: crypto.randomUUID(), prvniZaslani: !t.prvni_odeslano_at, vysledek: "odmitnuto", kod: null, text: "Neočekávaná chyba při odesílání – zkusí se znovu.", pok: null, test: null, varovani: null, http: null, transakce: null, ms: null };
+      v = { uuidZpravy: crypto.randomUUID(), prvniZaslani: !t.prvni_odeslano_at, vysledek: "odlozeno", kod: null, text: "Neočekávaná chyba při odesílání – zkusí se znovu.", pok: null, test: null, varovani: null, http: null, transakce: null, ms: null };
+    }
+    if (v.vysledek === "preskoceno") {
+      vysledky.push({ id: t.id, stav: null, pok: null, chyba: null });
+      continue;
     }
     const { data: ulozeno, error } = await svc.rpc("eet_zapis_vysledek", {
       p_trzba_id: t.id,
@@ -102,6 +126,7 @@ async function zpracuj(svc: Svc, trzby: TrzbaKOdeslani[]) {
       p_http: v.http,
       p_transakce: v.transakce,
       p_ms: v.ms,
+      p_zamek_id: t.zamek_id ?? null,
     });
     if (error) console.error("[eet] zápis výsledku selhal", t.id, error.code);
     const u = (ulozeno ?? {}) as Record<string, unknown>;
@@ -186,7 +211,7 @@ serve(async (req) => {
     if (typeof body.secret === "string" && body.secret) {
       if (!(await overitTajemstvi(svc, body.secret))) return json({ error: "Unauthorized" }, 401);
       if (body.action !== "fronta") return json({ error: "Neznámá akce" }, 400);
-      const vysledky = await zpracuj(svc, await vezmi(svc, { limit: 50 }));
+      const vysledky = await zpracuj(svc, { max: 50 });
       return json({ ok: true, zpracovano: vysledky.length });
     }
 
@@ -207,7 +232,7 @@ serve(async (req) => {
           // Vidí ji (RLS: člen servisu s přístupem k pokladně) = smí ji popohnat.
           const { data: t } = await user.from("eet_trzby").select("id").eq("id", trzbaId).maybeSingle();
           if (!t) throw new Chyba("Tržba nenalezena.", 404);
-          const vysledky = await zpracuj(svc, await vezmi(svc, { limit: 1, trzbaId }));
+          const vysledky = (await zpracuj(svc, { max: 1, trzbaId })).filter((v) => v.stav !== null);
           if (!vysledky.length) {
             // Právě ji posílá někdo jiný (cron) nebo je hotová – vrátí se aktuální stav.
             const { data: s } = await user.from("eet_trzby").select("id, stav, pok, chyba_text").eq("id", trzbaId).maybeSingle();
@@ -219,7 +244,7 @@ serve(async (req) => {
           if (!UUID.test(serviceId)) throw new Chyba("Neplatný servis.");
           const { data: n } = await user.from("eet_nastaveni").select("id").eq("service_id", serviceId).limit(1);
           if (!n?.length) throw new Chyba("Servis nenalezen.", 404);
-          return json({ ok: true, trzby: await zpracuj(svc, await vezmi(svc, { limit: 20, serviceId })) });
+          return json({ ok: true, trzby: await zpracuj(svc, { max: 20, serviceId }) });
         }
         throw new Chyba("Chybí tržba nebo servis.");
       }
