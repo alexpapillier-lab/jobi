@@ -36,8 +36,9 @@ import {
   exportWarrantyToPDF,
   printWarranty,
 } from "./tiskZakazky";
-import { technikPrace } from "../../lib/rootOwner";
-import { nazevPolozkySModelem } from "../../lib/souhrnnaFaktura";
+import { opravyZJsonu, polozkyFakturyZeZakazky } from "../../lib/souhrnnaFaktura";
+import type { AutoFakturaDetailu } from "./hooks/useAutomatickaFaktura";
+import { AutoFakturaUpozorneni } from "./AutoFakturaUpozorneni";
 import type { NastaveniPokladny } from "../../lib/pokladna";
 import { ZaplatitZakazku } from "./ZaplatitZakazku";
 
@@ -100,6 +101,9 @@ type Props = {
   onCreateInvoice?: OrdersProps["onCreateInvoice"];
   onOpenInvoice?: OrdersProps["onOpenInvoice"];
   invoiceIdByTicketId: Record<string, string>;
+  /** Výsledek automatické faktury u otevřené zakázky (koncept ke kontrole, chyba). */
+  autoFaktura?: AutoFakturaDetailu | null;
+  onAutoFakturuZnovu?: (ticketId: string) => Promise<void>;
   dph: ServiceVat;
   setTicketHistoryModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
   /** Otevře okno Nová reklamace předvyplněné touto zakázkou. */
@@ -164,6 +168,8 @@ export function DetailHlavicka({
   onCreateInvoice,
   onOpenInvoice,
   invoiceIdByTicketId,
+  autoFaktura,
+  onAutoFakturuZnovu,
   dph,
   setTicketHistoryModalOpen,
   onNovaReklamaceZeZakazky,
@@ -344,6 +350,14 @@ export function DetailHlavicka({
             </div>
           );
         })()}
+        {detailedTicket && !detailedClaim && autoFaktura && (
+          <AutoFakturaUpozorneni
+            ticketId={detailedTicket.id}
+            autoFaktura={autoFaktura}
+            onOpenInvoice={onOpenInvoice}
+            onZkusitZnovu={onAutoFakturuZnovu}
+          />
+        )}
       </div>
 
       <div style={{ display: "flex", gap: 10, alignItems: "center", /* Na mobilu se tlačítka nesmí lámat pod sebe – sloupec sežral šířku a název zakázky se zmáčkl na pár znaků. Radši jedna řada, kterou lze posunout. */ flexWrap: isNarrow ? "nowrap" : "wrap", overflowX: isNarrow ? "auto" : "visible", paddingRight: isNarrow ? 0 : 70, paddingBottom: isNarrow ? 2 : 0 }}>
@@ -535,15 +549,17 @@ export function DetailHlavicka({
 
             {detailedTicket && !ukazka && (onCreateInvoice || onOpenInvoice) && (() => {
               const existingInvoiceId = invoiceIdByTicketId[detailedTicket.id];
+              // Koncept z automatické faktury čeká na kontrolu – tlačítko to řekne.
+              const autoKoncept = !!autoFaktura && autoFaktura.vysledek.invoice_id === existingInvoiceId && autoFaktura.stavFaktury === "draft";
               return existingInvoiceId && onOpenInvoice ? (
                 <Button
                   key="open-invoice"
-                  variant="soft"
+                  variant={autoKoncept ? "primary" : "soft"}
                   onClick={() => onOpenInvoice(existingInvoiceId)}
-                  title="Otevřít fakturu k této zakázce"
+                  title={autoKoncept ? "Automaticky připravený koncept – zkontrolujte ho a vystavte" : "Otevřít fakturu k této zakázce"}
                   icon={<CoinsIcon size={14} />}
                 >
-                  Přejít na fakturu
+                  {autoKoncept ? "Zkontrolovat a vystavit fakturu" : "Přejít na fakturu"}
                 </Button>
               ) : onCreateInvoice ? (
                 <span id="detail-vystavit-fakturu" style={{ display: "contents" }}>
@@ -551,7 +567,14 @@ export function DetailHlavicka({
                   key="create-invoice"
                   onClick={() => {
                     const t = detailedTicket;
-                    const repairs = (t.performedRepairs || []).filter((r) => r.name);
+                    // Položky, ceny a sleva ze sdíleného výpočtu – stejně jako
+                    // automatická faktura při změně stavu (faktury-automaticky).
+                    const items = polozkyFakturyZeZakazky({
+                      deviceLabel: t.deviceLabel ?? null,
+                      opravy: opravyZJsonu(t.performedRepairs ?? []),
+                      discountType: t.discountType ?? null,
+                      discountValue: t.discountValue ?? null,
+                    }, { sazba: sazbaProNovouPolozku(dph), cenySDph: dph.pricesIncludeVat });
                     onCreateInvoice({
                       ticketId: t.id,
                       customerId: t.customerId || undefined,
@@ -562,16 +585,7 @@ export function DetailHlavicka({
                       customerAddress: [t.customerAddressStreet, t.customerAddressCity, t.customerAddressZip].filter(Boolean).join(", ") || undefined,
                       branchId: t.branchId ?? null,
                       firmaId: t.firmaId ?? null,
-                      items: repairs.length > 0 ? repairs.map((r) => ({
-                        // Hodinová práce jde na fakturu jako hodiny × sazba, ne 1 ks.
-                        // Před opravu model zařízení: „iPhone 13 · Výměna displeje“.
-                        name: nazevPolozkySModelem(t.deviceLabel, r.type === "hourly" && technikPrace(r) ? `${r.name} (${technikPrace(r)})` : r.name),
-                        qty: r.type === "hourly" && (r.hodiny ?? 0) > 0 ? r.hodiny! : 1,
-                        unit: r.type === "hourly" ? "h" : "ks",
-                        unit_price: r.type === "hourly" && (r.hodiny ?? 0) > 0 ? (r.sazba ?? 0) : (r.price ?? 0),
-                        // Neplátce DPH má 0; dřív tu bylo napevno 21 %.
-                        vat_rate: sazbaProNovouPolozku(dph),
-                      })) : undefined,
+                      items: items.length > 0 ? items : undefined,
                     });
                   }}
                   title="Vytvořit fakturu z této zakázky"

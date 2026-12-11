@@ -499,6 +499,10 @@ verify_jwt = false
 [functions.automations-run]
 verify_jwt = false
 
+# Automatická faktura: pg_cron volá bez JWT (tajemství v těle), aplikace s JWT – ověřuje si ho funkce sama.
+[functions.faktury-automaticky]
+verify_jwt = false
+
 # Stripe volá webhook bez přihlášení Jobi; identitu ověřuje podpis v hlavičce.
 [functions.billing-webhook]
 verify_jwt = false
