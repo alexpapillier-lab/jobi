@@ -1,4 +1,4 @@
-import { rozborSms, hlaskaPrilisDlouha, useNazevServisuProSms } from "../lib/smsNahled";
+import { rozborSms, hlaskaPrilisDlouha, useSmsNastaveni } from "../lib/smsNahled";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { supabase, supabaseUrl, supabaseFetch } from "../lib/supabaseClient";
 import { getTypedSupabaseClient } from "../lib/typedSupabase";
@@ -133,7 +133,8 @@ export function SmsChat({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   // Co skutečně odejde (stejně jako server): podpis servisu, STOP v první
   // zprávě a skutečný počet segmentů. Příliš dlouhá zpráva se neodešle.
-  const nazevServisu = useNazevServisuProSms(serviceId);
+  const smsNastaveni = useSmsNastaveni(serviceId);
+  const nazevServisu = smsNastaveni?.nazev ?? null;
 
   const phoneNorm = customerPhone ? normalizeE164(customerPhone) : "";
 
@@ -408,7 +409,7 @@ export function SmsChat({
   const prvniZprava = !messages.some((m) => m.direction === "outbound" && !m.pending);
   const souhlasHlaska = upozorneniSouhlasu(moznostOdeslani(souhlasy, messages));
   const posledniOdchoziId = [...messages].reverse().find((m) => m.direction === "outbound" && !m.pending)?.id ?? null;
-  const rozbor = rozborSms(input, nazevServisu ?? "", prvniZprava);
+  const rozbor = rozborSms(input, nazevServisu ?? "", prvniZprava, { doplnky: smsNastaveni?.doplnky, ucel: "servisni" });
 
   const sendMessage = useCallback(async () => {
     const body = input.trim();
@@ -759,7 +760,7 @@ export function SmsChat({
                   {`${rozbor.znaku} znaků · ${rozbor.segmentu} SMS${rozbor.gsm7 ? "" : " (znaky mimo GSM – 70 na SMS)"}`}
                 </span>
               )}
-            {!rozbor.prilisDlouha && rozbor.doplnenaIdentifikace && ` · na konec se doplní podpis „- ${rozbor.podpis}“`}
+            {!rozbor.prilisDlouha && rozbor.doplnenaIdentifikace && ` · na konec se doplní podpis „${rozbor.radekPodpisu}“`}
             {!rozbor.prilisDlouha && rozbor.doplnenoOdhlaseni && " · první zpráva: na konec se doplní odhlášení STOP"}
             {!rozbor.prilisDlouha && (() => {
               const z = textZbyva(zbyva, rozbor.segmentu);
