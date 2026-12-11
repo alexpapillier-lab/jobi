@@ -1,0 +1,130 @@
+import { useMemo, useState } from "react";
+import { Button, Card, Field, Input, SettingRow, SettingRows, Switch } from "../../components/ui";
+import { showToast } from "../../components/Toast";
+import { mergeServiceConfig } from "../../lib/serviceSettingsSync";
+import {
+  chybaVlastnihoDovetku,
+  chybaVlastnihoPodpisu,
+  DOVETEK_STOP,
+  KLIC_DOPLNKU_SMS,
+  MAX_DELKA_DOVETKU,
+  MAX_DELKA_PODPISU,
+  nazevDoPodpisu,
+  rozborSms,
+  useSmsNastaveni,
+  type DoplnkySms,
+} from "../../lib/smsNahled";
+
+const VZOROVA_ZPRAVA = "Dobrý den, zakázka Z-1042 je opravená a připravená k vyzvednutí.";
+
+/**
+ * Nastavení → SMS: podpis servisu a dovětek o odhlášení (STOP), které se
+ * doplňují ke zprávám zákazníkům. Výchozí stav = obojí zapnuto s výchozím
+ * textem (chování před zavedením nastavení). Skládá se stejnou funkcí
+ * `rozborSms` jako na serveru, takže náhled ukazuje přesně, co odejde.
+ */
+export function SmsDoplnkySection({ serviceId }: { serviceId: string }) {
+  const nastaveni = useSmsNastaveni(serviceId);
+  // Rozpracované změny; null = zobrazuje se uložené nastavení.
+  const [upraveno, setDraft] = useState<DoplnkySms | null>(null);
+  const [ukladam, setUkladam] = useState(false);
+  const draft = upraveno ?? nastaveni?.doplnky ?? null;
+
+  const nazev = nastaveni?.nazev ?? "";
+  const nahled = useMemo(() => {
+    if (!draft) return null;
+    return {
+      prvni: rozborSms(VZOROVA_ZPRAVA, nazev, true, { doplnky: draft, ucel: "servisni" }),
+      dalsi: rozborSms(VZOROVA_ZPRAVA, nazev, false, { doplnky: draft, ucel: "servisni" }),
+    };
+  }, [draft, nazev]);
+
+  if (!nastaveni || !draft || !nahled) return null;
+
+  const chybaPodpisu = chybaVlastnihoPodpisu(draft.podpisText);
+  const chybaDovetku = chybaVlastnihoDovetku(draft.stopText);
+  const ulozene = nastaveni.doplnky;
+  const zmeneno = JSON.stringify(ulozene) !== JSON.stringify(draft);
+  const set = <K extends keyof DoplnkySms>(k: K, v: DoplnkySms[K]) => setDraft({ ...draft, [k]: v });
+
+  const uloz = async () => {
+    if (chybaPodpisu || chybaDovetku) return;
+    setUkladam(true);
+    const hodnota: DoplnkySms = { ...draft, podpisText: draft.podpisText.trim(), stopText: draft.stopText.trim() };
+    const { error } = await mergeServiceConfig(serviceId, { [KLIC_DOPLNKU_SMS]: hodnota } as Record<string, unknown>);
+    setUkladam(false);
+    if (error) { showToast("Nastavení se nepodařilo uložit: " + error, "error"); return; }
+    setDraft(hodnota);
+    showToast("Podpis a odhlášení v SMS uloženo.", "success");
+  };
+
+  const vychoziPodpis = nazev ? `- ${nazevDoPodpisu(nazev)}` : "- Název servisu";
+
+  return (
+    <Card data-testid="sms-doplnky">
+      <div style={{ marginBottom: "var(--space-3)" }}>
+        <div style={{ fontWeight: 900, fontSize: "var(--text-base)", color: "var(--text)" }}>Podpis a odhlášení v SMS</div>
+        <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginTop: 2, lineHeight: 1.5 }}>
+          Co jobi doplní na konec SMS zákazníkovi (zprávy z chatu, automatizace, připomínky rezervací). Platí pro celý servis.
+        </div>
+      </div>
+      <SettingRows>
+        <SettingRow
+          clickable
+          label="Připojit podpis servisu"
+          description={draft.podpis
+            ? "Když text zprávy servis nepodepisuje, doplní se na nový řádek podpis."
+            : "Číslo jobi může sdílet víc servisů, takže bez podpisu zákazník nemusí poznat, kdo mu píše. Marketingové SMS a žádosti o recenzi podpis dostanou vždy."}
+          control={<Switch aria-label="Připojit podpis servisu" checked={draft.podpis} onChange={(e) => set("podpis", e.target.checked)} />}
+        />
+        {draft.podpis && (
+          <div style={{ padding: "var(--space-2) 0 var(--space-3)" }}>
+            <Field label="Text podpisu" optional hint={`Prázdné = „${vychoziPodpis}“. Diakritika se odstraní. Nejvýš ${MAX_DELKA_PODPISU} znaků.`} error={chybaPodpisu}>
+              {({ id, describedBy, invalid }) => (
+                <Input id={id} aria-describedby={describedBy} invalid={invalid} value={draft.podpisText} maxLength={MAX_DELKA_PODPISU + 20} placeholder={vychoziPodpis} onChange={(e) => set("podpisText", e.target.value)} />
+              )}
+            </Field>
+          </div>
+        )}
+        <SettingRow
+          clickable
+          label="Připojit dovětek o odhlášení (STOP)"
+          description={draft.stop
+            ? "První zpráva zákazníkovi skončí pokynem, jak si SMS odhlásit."
+            : "Odpověď STOP funguje dál (další SMS z čísla zákazníkovi nepřijdou), jen o ní první zpráva neinformuje. Vypnout jde jen u servisních zpráv o zakázce: marketingové SMS a žádosti o recenzi dovětek dostanou vždy, protože to u obchodních sdělení vyžaduje zákon."}
+          control={<Switch aria-label="Připojit dovětek o odhlášení (STOP)" checked={draft.stop} onChange={(e) => set("stop", e.target.checked)} />}
+        />
+        {draft.stop && (
+          <div style={{ padding: "var(--space-2) 0 var(--space-3)" }}>
+            <Field label="Text dovětku" optional hint={`Prázdné = „${DOVETEK_STOP}“. Musí obsahovat slovo STOP a pokyn k odhlášení. Nejvýš ${MAX_DELKA_DOVETKU} znaků.`} error={chybaDovetku}>
+              {({ id, describedBy, invalid }) => (
+                <Input id={id} aria-describedby={describedBy} invalid={invalid} value={draft.stopText} maxLength={MAX_DELKA_DOVETKU + 20} placeholder={DOVETEK_STOP} onChange={(e) => set("stopText", e.target.value)} />
+              )}
+            </Field>
+          </div>
+        )}
+      </SettingRows>
+
+      <div data-testid="sms-doplnky-nahled" style={{ marginTop: "var(--space-3)", display: "grid", gap: "var(--space-2)", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
+        {([["První zpráva zákazníkovi", nahled.prvni], ["Další zprávy", nahled.dalsi]] as const).map(([titulek, r]) => (
+          <div key={titulek} style={{ padding: "var(--space-2) var(--space-3)", borderRadius: "var(--radius-xs)", background: "var(--panel-2)", border: "1px dashed var(--border)", fontSize: "var(--text-sm)", color: "var(--text)", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+            <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", fontWeight: 700, marginBottom: 2 }}>
+              {titulek} · {r.znaku} znaků · {r.segmentu} SMS
+            </div>
+            {r.text}
+          </div>
+        ))}
+      </div>
+      <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: 4 }}>
+        Náhled servisní zprávy se vzorovým textem. Podpis a dovětek se počítají do délky a ceny SMS.
+      </div>
+
+      <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--space-2)", marginTop: "var(--space-3)" }}>
+        {zmeneno && <Button variant="ghost" disabled={ukladam} onClick={() => setDraft(null)}>Vrátit</Button>}
+        <Button variant="primary" disabled={!zmeneno || ukladam || !!chybaPodpisu || !!chybaDovetku} onClick={() => void uloz()}>
+          {ukladam ? "Ukládám…" : "Uložit"}
+        </Button>
+      </div>
+    </Card>
+  );
+}

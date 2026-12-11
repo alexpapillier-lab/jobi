@@ -25,7 +25,7 @@ import {
 import { zkratit } from "../../../lib/rychleOdpovedi";
 import { getHandoffOptions } from "../../../lib/handoffOptions";
 import { nactiServiceConfig } from "../../../lib/serviceSettingsSync";
-import { rozborSms, hlaskaPrilisDlouha, useNazevServisuProSms, DOVETEK_STOP } from "../../../lib/smsNahled";
+import { rozborSms, hlaskaPrilisDlouha, useSmsNastaveni, type DoplnkySms, type UcelSms } from "../../../lib/smsNahled";
 import {
   SAMPLE_VARS,
   SMS_SINGLE_LIMIT,
@@ -116,7 +116,7 @@ function HoursInput({
  * hodnoty jdou vyměnit (karta Žádost o recenzi má vlastní sadu s odkazem).
  */
 export function TemplateArea({
-  value, onChange, rows = 4, counter, placeholder, variables = TEMPLATE_VARIABLES, samples = SAMPLE_VARS, preview: previewText, nazevServisu,
+  value, onChange, rows = 4, counter, placeholder, variables = TEMPLATE_VARIABLES, samples = SAMPLE_VARS, preview: previewText, nazevServisu, doplnky, ucel = "servisni",
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -129,6 +129,10 @@ export function TemplateArea({
   preview?: string;
   /** Skutečný název servisu pro podpis SMS (jinak vzorový). */
   nazevServisu?: string | null;
+  /** Podpis a dovětek STOP podle Nastavení → SMS (jinak výchozí). */
+  doplnky?: DoplnkySms | null;
+  /** Druh SMS – u marketingu a recenze se podpis i dovětek připojí vždy. */
+  ucel?: UcelSms;
 }) {
   const ref = useRef<HTMLTextAreaElement | null>(null);
   const insert = (key: string) => {
@@ -150,8 +154,9 @@ export function TemplateArea({
   // Počítá se text, který skutečně odejde: s podpisem servisu (pokud v textu
   // není) a u první zprávy zákazníkovi i s odhlášením STOP.
   const podpis = nazevServisu || samples.service_name || "";
-  const dalsi = rozborSms(previewText ?? substituteTemplate(value, samples), podpis, false);
-  const prvni = rozborSms(previewText ?? substituteTemplate(value, samples), podpis, true);
+  const volby = { doplnky, ucel };
+  const dalsi = rozborSms(previewText ?? substituteTemplate(value, samples), podpis, false, volby);
+  const prvni = rozborSms(previewText ?? substituteTemplate(value, samples), podpis, true, volby);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
       <textarea ref={ref} value={value} rows={rows} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className="ui-input ui-textarea" style={textareaStyle} />
@@ -186,8 +191,8 @@ export function TemplateArea({
           {dalsi.gsm7
             ? `Bez diakritiky: ${SMS_SINGLE_LIMIT} znaků na SMS (znaky jako € [ ] { } ~ se počítají dvakrát).`
             : `Obsahuje znaky mimo GSM (např. emoji): jen ${SMS_UNICODE_LIMIT} znaků na SMS.`}
-          {dalsi.doplnenaIdentifikace && ` Na konec se doplní podpis „- ${dalsi.podpis}“, protože text servis nepodepisuje.`}
-          {prvni.doplnenoOdhlaseni && ` První zpráva zákazníkovi končí „${DOVETEK_STOP}“`}
+          {dalsi.doplnenaIdentifikace && ` Na konec se doplní podpis „${dalsi.radekPodpisu}“, protože text servis nepodepisuje.`}
+          {prvni.doplnenoOdhlaseni && ` První zpráva zákazníkovi končí „${prvni.dovetek}“.`}
           {" Počty už to zahrnují (se vzorovými údaji)."}
           {prvni.prilisDlouha && <div style={{ fontWeight: 700 }}>{hlaskaPrilisDlouha(prvni)} Taková SMS se neodešle.</div>}
         </div>
@@ -226,7 +231,8 @@ export function RuleEditor({
 }) {
   const [draft, setDraft] = useState<RuleDraft>(initial);
   const [touched, setTouched] = useState(false);
-  const nazevServisu = useNazevServisuProSms(serviceId);
+  const smsNastaveni = useSmsNastaveni(serviceId);
+  const nazevServisu = smsNastaveni?.nazev ?? null;
   const [potvrditZavreni, setPotvrditZavreni] = useState(false);
   const narrow = useIsNarrow();
   const zpusobyPrevzeti = useZpusobyPrevzeti(serviceId);
@@ -316,7 +322,7 @@ export function RuleEditor({
           )}
           {rucni && (
             <Field label="Text SMS">
-              <TemplateArea value={draft.smsTemplate} onChange={(v) => set("smsTemplate", v)} counter nazevServisu={nazevServisu} placeholder="Dobrý den, zakázka {{code}} je hotová. {{service_name}}, {{service_address}}" />
+              <TemplateArea value={draft.smsTemplate} onChange={(v) => set("smsTemplate", v)} counter nazevServisu={nazevServisu} doplnky={smsNastaveni?.doplnky} placeholder="Dobrý den, zakázka {{code}} je hotová. {{service_name}}, {{service_address}}" />
             </Field>
           )}
           {/* KDY */}
@@ -374,7 +380,7 @@ export function RuleEditor({
                   </select>
                 </Field>
                 <Field label="Text SMS">
-                  <TemplateArea value={draft.smsTemplate} onChange={(v) => set("smsTemplate", v)} counter nazevServisu={nazevServisu} placeholder="Dobrý den, zakázka {{code}} je ve stavu {{status}}." />
+                  <TemplateArea value={draft.smsTemplate} onChange={(v) => set("smsTemplate", v)} counter nazevServisu={nazevServisu} doplnky={smsNastaveni?.doplnky} ucel={draft.smsUcel} placeholder="Dobrý den, zakázka {{code}} je ve stavu {{status}}." />
                 </Field>
               </>
             )}
