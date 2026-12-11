@@ -24,7 +24,8 @@ function chybiTabulka(err: unknown): boolean {
   return m.includes("does not exist") || m.includes("could not find") || m.includes("schema cache");
 }
 
-export function useFakturyZakazek(activeServiceId: string | null, zapnuto: boolean, naStrance: boolean): Record<string, FakturaZakazky> {
+/** `obnova` – číslo, jehož změna vynutí nové načtení (např. po automatické faktuře). */
+export function useFakturyZakazek(activeServiceId: string | null, zapnuto: boolean, naStrance: boolean, obnova = 0): Record<string, FakturaZakazky> {
   const [mapa, setMapa] = useState<Record<string, FakturaZakazky>>({});
 
   useEffect(() => {
@@ -79,7 +80,7 @@ export function useFakturyZakazek(activeServiceId: string | null, zapnuto: boole
       }
     })();
     return () => { zruseno = true; };
-  }, [activeServiceId, zapnuto, naStrance]);
+  }, [activeServiceId, zapnuto, naStrance, obnova]);
 
   return mapa;
 }

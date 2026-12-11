@@ -263,6 +263,7 @@ export function InvoiceDetail({
             <DetailRow label="DUZP" value={formatDate(inv.taxable_date)} />
             <DetailRow label="Variabilní symbol" value={inv.variable_symbol} />
             <DetailRow label="Měna" value={inv.currency} />
+            {inv.zdroj === "auto" && <DetailRow label="Vznikla" value={inv.ticket_id ? "automaticky při změně stavu zakázky" : "automaticky – souhrnná faktura za měsíc"} />}
             {inv.zdroj === "api" && (
               <DetailRow label="Vznikla" value={inv.api_external_id ? `přes API · ${inv.api_external_id}` : "přes API"} />
             )}
@@ -480,6 +481,8 @@ function describeEvent(ev: InvoiceEvent): string {
       if (typeof p.credit_note_for_number === "string") return `Vytvořeno jako dobropis k faktuře ${p.credit_note_for_number}`;
       if (typeof p.settles_proforma_number === "string") return `Vytvořeno vyúčtováním zálohy ${p.settles_proforma_number}`;
       if (p.souhrnna) return typeof p.zakazek === "number" ? `Vytvořeno jako souhrnná faktura za ${pluralZakazky(p.zakazek)}` : "Vytvořeno jako souhrnná faktura";
+      if (p.zdroj === "auto" && typeof p.souhrn === "string") return `Připraveno automaticky jako souhrnná faktura za ${p.souhrn}${typeof p.zakazek === "number" ? ` (${pluralZakazky(p.zakazek)})` : ""}`;
+      if (p.zdroj === "auto") return typeof p.zakazka === "string" ? `Vytvořeno automaticky při změně stavu zakázky ${p.zakazka}` : "Vytvořeno automaticky";
       return p.duplicated_from ? "Vytvořeno duplikací" : "Vytvořeno";
     case "updated":
       return "Upraveno";
