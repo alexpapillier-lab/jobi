@@ -19,7 +19,7 @@ import { hrubaCena, konecnaCena, type TypSlevy } from "./slevaZakazky";
 import { jeVydanyStav } from "./recenze";
 
 export type ZpusobPlatby = "cash" | "card" | "transfer";
-export type DruhPohybu = "zakazka" | "zaloha" | "faktura" | "prijem" | "vydej" | "vklad" | "vyber" | "odvod" | "prevod" | "rozdil" | "storno";
+export type DruhPohybu = "zakazka" | "zaloha" | "faktura" | "prijem" | "vydej" | "vklad" | "vyber" | "odvod" | "prevod" | "rozdil" | "storno" | "vratka";
 
 export const ZPUSOB_TEXT: Record<ZpusobPlatby, string> = { cash: "Hotově", card: "Kartou", transfer: "Převodem" };
 
@@ -35,6 +35,7 @@ export const DRUH_TEXT: Record<DruhPohybu, string> = {
   prevod: "Převod",
   rozdil: "Rozdíl z uzávěrky",
   storno: "Storno",
+  vratka: "Vratka",
 };
 
 export type Pokladna = {
@@ -54,8 +55,12 @@ export type PohybPokladny = {
   castka: number;
   zpusob: ZpusobPlatby;
   druh: DruhPohybu;
-  /** U storna: druh rušeného pohybu. */
+  /** U storna a vratky: druh rušeného / vraceného pohybu. */
   puvodniDruh: DruhPohybu | null;
+  /** Vratka: z jaké platby se vracelo. */
+  vracenoZId: string | null;
+  /** EET: ruční volba obsluhy (true = převod na provozovně, false = neevidovat), null = podle pravidla. */
+  eetEvidovat: boolean | null;
   kategorie: string | null;
   popis: string | null;
   ticketId: string | null;
@@ -173,9 +178,9 @@ export function znamenko(p: Pick<PohybPokladny, "smer">): 1 | -1 {
 
 const TRZBA: ReadonlySet<DruhPohybu> = new Set(["zakazka", "zaloha", "faktura", "prijem"]);
 
-/** Čím pohyb je pro součty: storno se počítá k druhu, který ruší. */
+/** Čím pohyb je pro součty: storno a vratka se počítají k druhu, který ruší / vrací. */
 function ucetniDruh(p: Pick<PohybPokladny, "druh" | "puvodniDruh">): DruhPohybu | null {
-  return p.druh === "storno" ? p.puvodniDruh : p.druh;
+  return p.druh === "storno" || p.druh === "vratka" ? p.puvodniDruh : p.druh;
 }
 
 export type SouhrnPohybu = {
@@ -200,7 +205,7 @@ export function souhrnPohybu(pohyby: readonly PohybPokladny[]): SouhrnPohybu {
     if (!druh) continue;
     if (TRZBA.has(druh)) {
       trzba[p.zpusob] += z;
-      if (p.druh !== "storno") plateb += 1;
+      if (p.druh !== "storno" && p.druh !== "vratka") plateb += 1;
     } else if (druh === "vydej") {
       vydaje -= z;
     }
@@ -395,7 +400,7 @@ export function csvPohybu(
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     .map((p) => {
       const d = new Date(p.createdAt);
-      const druh = p.druh === "storno" && p.puvodniDruh ? `Storno – ${DRUH_TEXT[p.puvodniDruh]}` : DRUH_TEXT[p.druh];
+      const druh = (p.druh === "storno" || p.druh === "vratka") && p.puvodniDruh ? `${DRUH_TEXT[p.druh]} – ${DRUH_TEXT[p.puvodniDruh]}` : DRUH_TEXT[p.druh];
       return [
         d.toLocaleDateString("cs-CZ"),
         d.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" }),
@@ -446,6 +451,8 @@ export function mapPohyb(r: Record<string, unknown>): PohybPokladny {
     zpusob: zpusob(r.zpusob),
     druh: druh(r.druh) ?? "prijem",
     puvodniDruh: druh(r.puvodni_druh),
+    vracenoZId: strN(r.vraceno_z_id),
+    eetEvidovat: typeof r.eet_evidovat === "boolean" ? r.eet_evidovat : null,
     kategorie: strN(r.kategorie),
     popis: strN(r.popis),
     ticketId: strN(r.ticket_id),
@@ -538,18 +545,46 @@ export async function ulozPokladnu(v: { id: string | null; serviceId: string; na
   return mapPokladna(r);
 }
 
-export async function zapisPohyb(v: { pokladnaId: string; druh: "prijem" | "vydej" | "vklad" | "vyber" | "odvod"; castka: number; zpusob?: ZpusobPlatby; kategorie?: string | null; popis?: string | null }): Promise<PohybPokladny> {
+/**
+ * `klic` = idempotenční klíč dialogu (crypto.randomUUID při otevření): opakované
+ * odeslání po výpadku nebo dvojklik vrátí už zapsaný pohyb, nezapíše druhý
+ * (a nevznikne ani druhá tržba EET).
+ */
+export async function zapisPohyb(v: { pokladnaId: string; druh: "prijem" | "vydej" | "vklad" | "vyber" | "odvod"; castka: number; zpusob?: ZpusobPlatby; kategorie?: string | null; popis?: string | null; klic?: string | null; eetEvidovat?: boolean | null;
+  /** Ruční příjem: firma, které patří (EET); null = podle pobočky / hlavní firma. */
+  firmaId?: string | null;
+  /** Dýško k této platbě: patří stejné firmě jako platba. */
+  kPlatbe?: string | null }): Promise<PohybPokladny> {
   const r = await rpc<Record<string, unknown>>("pokladna_zapis", {
     p_pokladna_id: v.pokladnaId, p_druh: v.druh, p_castka: v.castka, p_zpusob: v.zpusob ?? "cash", p_kategorie: v.kategorie ?? null, p_popis: v.popis ?? null,
+    p_klic: v.klic ?? null, p_eet_evidovat: v.eetEvidovat ?? null, p_firma_id: v.firmaId ?? null, p_k_platbe: v.kPlatbe ?? null,
   }, "Pohyb se nepodařilo zapsat.");
   return mapPohyb(r);
 }
 
-export async function zaplatit(v: { pokladnaId: string; druh: "zakazka" | "zaloha" | "faktura"; castka: number; zpusob: ZpusobPlatby; ticketId?: string | null; invoiceId?: string | null; zaokrouhleni?: number; popis?: string | null }): Promise<PohybPokladny> {
+export async function zaplatit(v: { pokladnaId: string; druh: "zakazka" | "zaloha" | "faktura"; castka: number; zpusob: ZpusobPlatby; ticketId?: string | null; invoiceId?: string | null; zaokrouhleni?: number; popis?: string | null; klic?: string | null; eetEvidovat?: boolean | null }): Promise<PohybPokladny> {
   const r = await rpc<Record<string, unknown>>("pokladna_zaplatit", {
     p_pokladna_id: v.pokladnaId, p_druh: v.druh, p_castka: v.castka, p_zpusob: v.zpusob, p_ticket_id: v.ticketId ?? null, p_invoice_id: v.invoiceId ?? null, p_zaokrouhleni: v.zaokrouhleni ?? 0, p_popis: v.popis ?? null,
+    p_klic: v.klic ?? null, p_eet_evidovat: v.eetEvidovat ?? null,
   }, "Platbu se nepodařilo zapsat.");
   return mapPohyb(r);
+}
+
+/** Částečná (nebo celá) vratka platby stejným způsobem; v EET jako záporná tržba. */
+export async function vratit(v: { pohybId: string; castka: number; duvod?: string | null; klic?: string | null }): Promise<PohybPokladny> {
+  const r = await rpc<Record<string, unknown>>("pokladna_vratit", {
+    p_pohyb_id: v.pohybId, p_castka: v.castka, p_duvod: v.duvod ?? null, p_klic: v.klic ?? null,
+  }, "Vratku se nepodařilo zapsat.");
+  return mapPohyb(r);
+}
+
+/** Kolik z platby ještě jde vrátit (platba minus nestornované vratky). */
+export function zbyvaVratit(platba: Pick<PohybPokladny, "id" | "castka">, pohyby: readonly PohybPokladny[]): number {
+  const zrusene = stornovane(pohyby);
+  const vraceno = pohyby
+    .filter((p) => p.druh === "vratka" && p.vracenoZId === platba.id && !zrusene.has(p.id))
+    .reduce((s, p) => s + p.castka, 0);
+  return naHalere(Math.max(0, platba.castka - vraceno));
 }
 
 export async function prevest(v: { z: string; do: string; castka: number; popis?: string | null }): Promise<void> {
@@ -712,6 +747,7 @@ export function subscribePokladna(serviceId: string, onChange: () => void): () =
     .channel(`pokladna:${serviceId}:${Math.random().toString(36).slice(2, 8)}`)
     .on("postgres_changes", { event: "*", schema: "public", table: "pokladna_pohyby", filter: `service_id=eq.${serviceId}` }, () => onChange())
     .on("postgres_changes", { event: "*", schema: "public", table: "pokladny", filter: `service_id=eq.${serviceId}` }, () => onChange())
+    .on("postgres_changes", { event: "*", schema: "public", table: "eet_trzby", filter: `service_id=eq.${serviceId}` }, () => onChange())
     .subscribe();
   return () => { void client.removeChannel(kanal); };
 }

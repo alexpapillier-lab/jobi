@@ -78,6 +78,12 @@
     "document-pdf": {
       "smi_503": "Cloudflare Browser Rendering (CF_*): v CI není nastavené tajemství třetí strany – funkce odpoví 503 dřív, než sáhne do dat (odpověď ani databáze se dál kontrolují)"
     },
+    "eet": {
+      "telo": {
+        "action": "odeslat"
+      },
+      "poznamka": "odeslání tržeb servisu B (serviceId z B) → 404; certifikát cizího nastavení odmítne eet_smim_spravovat (SQL test eet.sql); cron jen s tajemstvím z Vaultu"
+    },
     "email-odhlaseni": {},
     "entitlements-manage": {},
     "error-logs-list": {},

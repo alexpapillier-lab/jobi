@@ -12,6 +12,7 @@ import {
   souhrnPohybu,
   stavPoZaplaceni,
   stornovane,
+  zbyvaVratit,
   zaokrouhliHotovost,
   zaplacenoPodleZakazek,
   type FakturaProPokladnu,
@@ -21,7 +22,7 @@ import {
 
 let n = 0;
 const pohyb = (p: Partial<PohybPokladny>): PohybPokladny => ({
-  id: `h${++n}`, pokladnaId: "a", smer: "prijem", castka: 100, zpusob: "cash", druh: "prijem", puvodniDruh: null, kategorie: null, popis: null,
+  id: `h${++n}`, pokladnaId: "a", smer: "prijem", castka: 100, zpusob: "cash", druh: "prijem", puvodniDruh: null, vracenoZId: null, eetEvidovat: null, kategorie: null, popis: null,
   ticketId: null, invoiceId: null, zaokrouhleni: 0, prevodId: null, stornoId: null, uzaverkaId: null, createdAt: "2026-11-04T10:00:00Z", createdBy: "u1",
   ...p,
 });
@@ -195,5 +196,23 @@ describe("tržba po firmách", () => {
     expect(m.get("hlavni")?.trzbaCelkem).toBe(100);
     expect(m.get("B")?.trzbaCelkem).toBe(80);
     expect(m.get("bez")?.trzbaCelkem).toBe(7);
+  });
+});
+
+describe("vratky", () => {
+  it("vratka snižuje tržbu i zaplaceno na zakázku, storno vratky je vrací", () => {
+    const platba = pohyb({ druh: "zakazka", castka: 800, ticketId: "t1" });
+    const vratka = pohyb({ druh: "vratka", puvodniDruh: "zakazka", smer: "vydej", castka: 300, ticketId: "t1", vracenoZId: platba.id });
+    expect(souhrnPohybu([platba, vratka])).toMatchObject({ trzbaCelkem: 500, plateb: 1, zmenaHotovosti: 500 });
+    expect(zaplacenoPodleZakazek([platba, vratka]).get("t1")).toBe(500);
+    expect(zbyvaVratit(platba, [platba, vratka])).toBe(500);
+    const storno = pohyb({ druh: "storno", puvodniDruh: "zakazka", smer: "prijem", castka: 300, ticketId: "t1", stornoId: vratka.id });
+    expect(souhrnPohybu([platba, vratka, storno]).trzbaCelkem).toBe(800);
+    expect(zbyvaVratit(platba, [platba, vratka, storno])).toBe(800);
+  });
+
+  it("v CSV je vratka s druhem vrácené platby", () => {
+    const csv = csvPohybu([pohyb({ druh: "vratka", puvodniDruh: "zaloha", smer: "vydej", castka: 50 })], () => "A", () => "", () => "");
+    expect(csv).toContain("Vratka – Záloha");
   });
 });

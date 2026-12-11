@@ -80,6 +80,27 @@ function VolbaZpusobu({ value, onChange, moznosti = ["cash", "card"] }: { value:
   return <Segmented<ZpusobPlatby> value={value} onChange={onChange} ariaLabel="Způsob platby" options={moznosti.map((z) => ({ value: z, label: ZPUSOB_TEXT[z] }))} />;
 }
 
+/**
+ * EET: převod se eviduje, jen když ho zákazník zadal na provozovně (QR kód
+ * u pultu, platba mobilem na místě). Dálkový převod na fakturu se neeviduje.
+ */
+function VolbaProvozovny({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: 13, cursor: "pointer", lineHeight: 1.4 }}>
+      <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} style={{ marginTop: 2 }} />
+      <span>
+        Zaplaceno tady na provozovně (QR kód, převod u pultu)
+        <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>Zaeviduje se v EET. Převod předem nebo na fakturu nezaškrtávejte.</span>
+      </span>
+    </label>
+  );
+}
+
+/** Nový klíč pro jedno otevření okna: opakovaný zápis (dvojklik, výpadek) vrátí tentýž pohyb. */
+export function novyKlic(): string {
+  return crypto.randomUUID();
+}
+
 function Chyba({ text }: { text: string | null }) {
   if (!text) return null;
   return <div role="alert" style={{ fontSize: 13, color: "var(--danger-text, var(--danger))", background: "var(--danger-soft, transparent)", borderRadius: 10, padding: "8px 10px" }}>{text}</div>;
@@ -90,7 +111,18 @@ function Chyba({ text }: { text: string | null }) {
 // ---------------------------------------------------------------------------
 
 /** `dysko`: co zákazník nechal navíc (zapíše se zvlášť jako příjem „Dýško“); 0 = nic. */
-export type VysledekPlatby = { castka: number; zaokrouhleni: number; zpusob: ZpusobPlatby; zaloha: boolean; dysko: number };
+export type VysledekPlatby = {
+  castka: number;
+  zaokrouhleni: number;
+  zpusob: ZpusobPlatby;
+  zaloha: boolean;
+  dysko: number;
+  /** Idempotenční klíče platby a dýška (jedno otevření okna). */
+  klic: string;
+  klicDysko: string;
+  /** EET: true = převod na provozovně (evidovat), null = podle pravidla. */
+  eetEvidovat: boolean | null;
+};
 
 /**
  * Platba zakázky nebo faktury. Hotově: na celé koruny (podle nastavení)
@@ -103,6 +135,7 @@ export function PlatbaOkno({
   zaokrouhlovat,
   stavPoPlatbe,
   pokladna,
+  eetAktivni = false,
   onClose,
   onPotvrdit,
 }: {
@@ -113,10 +146,15 @@ export function PlatbaOkno({
   stavPoPlatbe: string | null;
   /** Název pokladny, do které se platba zapíše – ukáže se v hlavičce okna (jen když se vybírá mimo stránku Pokladna). */
   pokladna?: string;
+  /** Servis eviduje tržby v EET přes Jobi – ukáže volbu „převod na provozovně“. */
+  eetAktivni?: boolean;
   onClose: () => void;
   onPotvrdit: (v: VysledekPlatby) => Promise<void>;
 }) {
   const [zpusob, setZpusob] = useState<ZpusobPlatby>(vychoziZpusob);
+  const [klic] = useState(novyKlic);
+  const [klicDysko] = useState(novyKlic);
+  const [naProvozovne, setNaProvozovne] = useState(false);
   const [zaloha, setZaloha] = useState(false);
   const [castkaText, setCastkaText] = useState("");
   const [dalText, setDalText] = useState("");
@@ -158,7 +196,7 @@ export function PlatbaOkno({
     setPracuji(true);
     setChyba(null);
     try {
-      await onPotvrdit({ castka: zaokr.castka, zaokrouhleni: zaokr.zaokrouhleni, zpusob, zaloha, dysko });
+      await onPotvrdit({ castka: zaokr.castka, zaokrouhleni: zaokr.zaokrouhleni, zpusob, zaloha, dysko, klic, klicDysko, eetEvidovat: zpusob === "transfer" && eetAktivni && naProvozovne ? true : null });
     } catch (e) {
       setChyba(e instanceof Error ? e.message : "Platbu se nepodařilo zapsat.");
       setPracuji(false);
@@ -173,6 +211,7 @@ export function PlatbaOkno({
       onClose={onClose}
     >
       <VolbaZpusobu value={zpusob} onChange={setZpusob} moznosti={["cash", "card", "transfer"]} />
+      {zpusob === "transfer" && eetAktivni && <VolbaProvozovny value={naProvozovne} onChange={setNaProvozovne} />}
 
       {zaloha || bezCeny ? (
         <PoleCastky value={castkaText} onChange={setCastkaText} label={zaloha ? "Výše zálohy" : "Částka (zakázka nemá cenu)"} onEnter={() => void potvrdit()} />
@@ -272,16 +311,24 @@ export function ZapisOkno({
   smer,
   pokladna,
   kategorie,
+  eetAktivni = false,
+  firmy = [],
   onClose,
   onPotvrdit,
 }: {
   smer: "prijem" | "vydej";
   pokladna: Pokladna;
   kategorie: { prijem: string[]; vydej: string[] };
+  eetAktivni?: boolean;
+  /** Další firmy servisu: u příjmu jde vybrat, které firmě patří (EET, rozpad tržby). Prázdné = jen hlavní. */
+  firmy?: Array<{ id: string; nazev: string }>;
   onClose: () => void;
-  onPotvrdit: (v: { druh: DruhZapisu; castka: number; zpusob: ZpusobPlatby; kategorie: string | null; popis: string | null }) => Promise<void>;
+  onPotvrdit: (v: { druh: DruhZapisu; castka: number; zpusob: ZpusobPlatby; kategorie: string | null; popis: string | null; klic: string; eetEvidovat: boolean | null; firmaId: string | null }) => Promise<void>;
 }) {
+  const [firmaId, setFirmaId] = useState<string>("");
   const [druh, setDruh] = useState<DruhZapisu>(smer);
+  const [klic] = useState(novyKlic);
+  const [naProvozovne, setNaProvozovne] = useState(false);
   const [castkaText, setCastkaText] = useState("");
   const [kat, setKat] = useState<string>("");
   const [popis, setPopis] = useState("");
@@ -298,7 +345,8 @@ export function ZapisOkno({
     setPracuji(true);
     setChyba(null);
     try {
-      await onPotvrdit({ druh, castka, zpusob: sKategorii ? zpusob : "cash", kategorie: sKategorii ? kat.trim() || null : null, popis: popis.trim() || null });
+      const z = sKategorii ? zpusob : "cash";
+      await onPotvrdit({ druh, castka, zpusob: z, kategorie: sKategorii ? kat.trim() || null : null, popis: popis.trim() || null, klic, eetEvidovat: druh === "prijem" && z === "transfer" && eetAktivni && naProvozovne ? true : null, firmaId: druh === "prijem" && firmaId ? firmaId : null });
     } catch (e) {
       setChyba(e instanceof Error ? e.message : "Pohyb se nepodařilo zapsat.");
       setPracuji(false);
@@ -307,7 +355,7 @@ export function ZapisOkno({
 
   return (
     <Okno titulek={smer === "prijem" ? "Příjem do pokladny" : "Výdaj z pokladny"} podtitulek={pokladna.nazev} onClose={onClose}>
-      <Segmented<DruhZapisu> value={druh} onChange={(d) => { setDruh(d); setChyba(null); }} ariaLabel="Druh pohybu" options={smer === "prijem" ? DRUHY_PRIJMU : DRUHY_VYDAJE} />
+      <Segmented<DruhZapisu> value={druh} onChange={(d) => { setDruh(d); setChyba(null); if (d !== "prijem" && zpusob === "transfer") setZpusob("cash"); }} ariaLabel="Druh pohybu" options={smer === "prijem" ? DRUHY_PRIJMU : DRUHY_VYDAJE} />
       <div style={{ fontSize: 13, color: "var(--muted)", marginTop: -6 }}>{POPIS_DRUHU[druh]}</div>
       <PoleCastky value={castkaText} onChange={setCastkaText} onEnter={() => void potvrdit()} />
       {sKategorii && (
@@ -330,7 +378,17 @@ export function ZapisOkno({
         <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 700 }}>Poznámka</span>
         <Input value={popis} onChange={(e) => setPopis(e.target.value)} placeholder={druh === "vydej" ? "např. displej iPhone 13, Mobilparts" : "nepovinné"} aria-label="Poznámka" maxLength={500} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void potvrdit(); } }} />
       </label>
-      {sKategorii && <VolbaZpusobu value={zpusob} onChange={setZpusob} />}
+      {sKategorii && <VolbaZpusobu value={zpusob} onChange={setZpusob} moznosti={eetAktivni && druh === "prijem" ? ["cash", "card", "transfer"] : ["cash", "card"]} />}
+      {druh === "prijem" && zpusob === "transfer" && eetAktivni && <VolbaProvozovny value={naProvozovne} onChange={setNaProvozovne} />}
+      {druh === "prijem" && firmy.length > 0 && (
+        <label style={{ display: "grid", gap: 6 }}>
+          <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 700 }}>Firma</span>
+          <select value={firmaId} onChange={(e) => setFirmaId(e.target.value)} aria-label="Firma příjmu" style={{ padding: "8px 10px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--panel)", color: "var(--text)", fontFamily: "inherit", fontSize: 14 }}>
+            <option value="">Hlavní firma (podle pobočky)</option>
+            {firmy.map((f) => <option key={f.id} value={f.id}>{f.nazev}</option>)}
+          </select>
+        </label>
+      )}
       <Chyba text={chyba} />
       <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
         <Button variant="ghost" onClick={onClose}>Zrušit</Button>
@@ -520,6 +578,53 @@ export function StornoOkno({ popis, onClose, onPotvrdit }: { popis: ReactNode; o
       <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
         <Button variant="ghost" onClick={onClose}>Zpět</Button>
         <Button variant="danger" onClick={() => void potvrdit()} disabled={pracuji}>{pracuji ? "Stornuji…" : "Stornovat"}</Button>
+      </div>
+    </Okno>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Vratka (část platby zpět zákazníkovi)
+// ---------------------------------------------------------------------------
+
+export function VratkaOkno({ popis, zbyva, zpusob, onClose, onPotvrdit }: {
+  popis: ReactNode;
+  /** Kolik z platby ještě jde vrátit. */
+  zbyva: number;
+  zpusob: ZpusobPlatby;
+  onClose: () => void;
+  onPotvrdit: (v: { castka: number; duvod: string | null; klic: string }) => Promise<void>;
+}) {
+  const [klic] = useState(novyKlic);
+  const [castkaText, setCastkaText] = useState("");
+  const [duvod, setDuvod] = useState("");
+  const [pracuji, setPracuji] = useState(false);
+  const [chyba, setChyba] = useState<string | null>(null);
+  const potvrdit = async () => {
+    if (pracuji) return;
+    const castka = ctiCastku(castkaText);
+    if (castka === null || castka <= 0) { setChyba("Zadejte vracenou částku."); return; }
+    if (castka > zbyva) { setChyba(`Vrátit jde nejvýš ${kc(zbyva)}.`); return; }
+    setPracuji(true);
+    setChyba(null);
+    try {
+      await onPotvrdit({ castka, duvod: duvod.trim() || null, klic });
+    } catch (e) {
+      setChyba(e instanceof Error ? e.message : "Vratku se nepodařilo zapsat.");
+      setPracuji(false);
+    }
+  };
+  return (
+    <Okno titulek="Vrátit část platby" podtitulek={popis} onClose={onClose}>
+      <div style={{ fontSize: 13, color: "var(--muted)" }}>
+        Vrací se stejným způsobem ({ZPUSOB_TEXT[zpusob].toLowerCase()}), nejvýš {kc(zbyva)}. Platba zůstane, vratka se zapíše vedle ní (v EET jako záporná tržba).
+      </div>
+      <PoleCastky value={castkaText} onChange={setCastkaText} label="Vrátit" onEnter={() => void potvrdit()} />
+      <Input value={duvod} onChange={(e) => setDuvod(e.target.value)} placeholder="Důvod (např. reklamace, sleva po opravě)" aria-label="Důvod vratky" maxLength={500} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void potvrdit(); } }} />
+      <Chyba text={chyba} />
+      <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+        <Button variant="ghost" onClick={onClose}>Zpět</Button>
+        <Button variant="danger" onClick={() => void potvrdit()} disabled={pracuji}>{pracuji ? "Zapisuji…" : "Vrátit"}</Button>
       </div>
     </Okno>
   );
