@@ -6,7 +6,7 @@ function pohyb(x: Partial<PohybPokladny> & { id: string }): PohybPokladny {
   return {
     pokladnaId: "k", smer: "prijem", castka: 100, zpusob: "cash", druh: "prijem", puvodniDruh: null, vracenoZId: null,
     eetEvidovat: null, kategorie: null, popis: null, ticketId: null, invoiceId: null, zaokrouhleni: 0, prevodId: null,
-    stornoId: null, uzaverkaId: null, createdAt: "2026-12-11T10:00:00Z", createdBy: null, casPlatby: null, ...x,
+    stornoId: null, uzaverkaId: null, createdAt: "2026-12-11T10:00:00Z", createdBy: null, casPlatby: null, poznamka: null, poznamkaAt: null, poznamkaBy: null, ...x,
   };
 }
 

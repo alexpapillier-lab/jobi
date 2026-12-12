@@ -73,6 +73,10 @@ export type PohybPokladny = {
   createdBy: string | null;
   /** Skutečný čas platby zapsané později (výpadek internetu); null = v čase zápisu. */
   casPlatby: string | null;
+  /** Poznámka dopsaná dodatečně (pokladna_poznamka); kdo a kdy ji naposledy změnil. */
+  poznamka: string | null;
+  poznamkaAt: string | null;
+  poznamkaBy: string | null;
 };
 
 export type StavPokladny = { pokladnaId: string; stav: number; posledniUzaverkaAt: string | null; hotovostniOdUzaverky: number };
@@ -466,6 +470,9 @@ export function mapPohyb(r: Record<string, unknown>): PohybPokladny {
     createdAt: str(r.created_at),
     createdBy: strN(r.created_by),
     casPlatby: strN(r.cas_platby),
+    poznamka: strN(r.poznamka),
+    poznamkaAt: strN(r.poznamka_at),
+    poznamkaBy: strN(r.poznamka_by),
   };
 }
 
@@ -628,6 +635,32 @@ export function zbyvaVratit(platba: Pick<PohybPokladny, "id" | "castka">, pohyby
 
 export async function prevest(v: { z: string; do: string; castka: number; popis?: string | null }): Promise<void> {
   await rpc("pokladna_prevod", { p_z: v.z, p_do: v.do, p_castka: v.castka, p_popis: v.popis ?? null }, "Převod se nepodařilo zapsat.");
+}
+
+/** Poznámka k pohybu dopsaná dodatečně; prázdná ji smaže. */
+export async function ulozPoznamku(pohybId: string, poznamka: string): Promise<void> {
+  await rpc("pokladna_poznamka", { p_pohyb_id: pohybId, p_poznamka: poznamka }, "Poznámku se nepodařilo uložit.");
+}
+
+export type FakturaPohybu = { id: string; cislo: string | null; stav: string | null };
+
+/**
+ * Faktury k pohybu pro detail platby: přímo navázaná faktura, u platby
+ * zakázky i faktury té zakázky (aktivní vazby), bez smazaných a dobropisů.
+ */
+export async function nactiFakturyPohybu(serviceId: string, p: Pick<PohybPokladny, "invoiceId" | "ticketId">): Promise<FakturaPohybu[]> {
+  if (!supabase) return [];
+  const ids = new Set<string>(p.invoiceId ? [p.invoiceId] : []);
+  if (p.ticketId) {
+    const { data } = await db().from("invoice_tickets").select("invoice_id").eq("service_id", serviceId).eq("aktivni", true).eq("ticket_id", p.ticketId);
+    for (const r of (data ?? []) as Array<{ invoice_id: string }>) ids.add(r.invoice_id);
+  }
+  if (!ids.size) return [];
+  const { data, error } = await db().from("invoices").select("id, number, status, kind, created_at").eq("service_id", serviceId).is("deleted_at", null).in("id", [...ids]).order("created_at", { ascending: false });
+  if (error) return [];
+  return ((data ?? []) as Array<Record<string, unknown>>)
+    .filter((f) => !f.kind || f.kind === "invoice")
+    .map((f) => ({ id: str(f.id), cislo: strN(f.number), stav: strN(f.status) }));
 }
 
 export async function stornovat(pohybId: string, duvod?: string | null): Promise<void> {

@@ -16,7 +16,7 @@ Když zařízení přijmete jako novou zakázku a teprve pak zjistíte, že zák
 V detailu reklamace je karta **Historie zařízení**. Ukazuje všechny zakázky se stejným SN nebo IMEI a zakázku, ke které reklamace patří. Klepnutím zakázku otevřete.
 
 
-**Pokladna** je samostatná stránka v levém menu. Eviduje pohyby hotovosti včetně záloh a doplatků k zakázkám, odvodů a storen a nabízí denní uzávěrku. Klepnutím na pohyb v Historii otevřete jeho **detail**: kdo a kdy ho zapsal, způsob platby, zakázku, navazující storno nebo vratky, stav v EET a tlačítka **Vrátit část…** a **Stornovat…**. Můžete mít více pokladen a mezi nimi přepínat.
+**Pokladna** je samostatná stránka v levém menu. Eviduje pohyby hotovosti včetně záloh a doplatků k zakázkám, odvodů a storen a nabízí denní uzávěrku. Klepnutím na pohyb v Historii otevřete jeho **detail**: kdo a kdy ho zapsal, způsob platby, zakázku a její fakturu (klepnutím ji otevřete), navazující storno nebo vratky, stav v EET a tlačítka **Vrátit část…** a **Stornovat…**. K pohybu můžete i později **dopsat poznámku**, třeba komu se vracelo. Částka ani popis se tím nemění a u poznámky je vidět, kdo a kdy ji naposledy upravil. Můžete mít více pokladen a mezi nimi přepínat.
 
 
 **Zásilky** mezi pobočkami se v levém menu objeví po zapnutí modulu **Přesuny mezi pobočkami** v Nastavení → Firma ({{od_tarifu:branches}}, aspoň dvě pobočky). Když vám zapneme přepravu DPD s vaší smlouvou u DPD, objednáte ji v detailu zásilky: vyberete štítek nebo kurýra, počet balíků a pracovní den svozu, a pak uvidíte stav, čísla balíků a můžete vytisknout štítek nebo přepravu zrušit.

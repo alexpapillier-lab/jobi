@@ -25,7 +25,7 @@ import {
 let n = 0;
 const pohyb = (p: Partial<PohybPokladny>): PohybPokladny => ({
   id: `h${++n}`, pokladnaId: "a", smer: "prijem", castka: 100, zpusob: "cash", druh: "prijem", puvodniDruh: null, vracenoZId: null, eetEvidovat: null, kategorie: null, popis: null,
-  ticketId: null, invoiceId: null, zaokrouhleni: 0, prevodId: null, stornoId: null, uzaverkaId: null, createdAt: "2026-11-04T10:00:00Z", createdBy: "u1", casPlatby: null,
+  ticketId: null, invoiceId: null, zaokrouhleni: 0, prevodId: null, stornoId: null, uzaverkaId: null, createdAt: "2026-11-04T10:00:00Z", createdBy: "u1", casPlatby: null, poznamka: null, poznamkaAt: null, poznamkaBy: null,
   ...p,
 });
 
