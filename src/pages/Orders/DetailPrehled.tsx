@@ -15,7 +15,8 @@ import { PostupZakazky, sjetNaKartu } from "../../components/orders/PostupZakazk
 import { shrnutiKontroly } from "../../lib/kontrolniSeznamy";
 import { krokyPresunu, type NastaveniZasilek, type Zasilka } from "../../lib/zasilky";
 import { BARVA_SEKCE, stylSekce, type SkrytelnaSekce } from "../../lib/sekceDetailu";
-import { najdiStejneZarizeni } from "../../lib/zarizeniHistorie";
+import { najdiStejneZarizeni, normalizujSeriove } from "../../lib/zarizeniHistorie";
+import { HistorieZarizeni } from "./HistorieZarizeni";
 import type { Branch } from "../../lib/branches";
 import type { StatusMeta } from "../../state/StatusesStore";
 import type { WarrantyClaimRow } from "./hooks/useWarrantyClaims";
@@ -264,25 +265,6 @@ export function DetailPrehled({
                 </div>
               );
             })()}
-            {(() => {
-              const drive = najdiStejneZarizeni(cloudTickets, detailedTicket.serialOrImei, detailedTicket.id);
-              if (drive.length === 0) return null;
-              return (
-                <div style={{ fontSize: 12, color: "var(--muted)", display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                  <span>Toto zařízení u vás už bylo ({drive.length}×):</span>
-                  {drive.slice(0, 4).map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => { setDetailId(t.id); setDetailClaimId(null); }}
-                      style={{ background: "transparent", border: "none", padding: 0, color: "var(--accent)", fontWeight: 700, cursor: "pointer", fontSize: 12, fontFamily: "inherit" }}
-                    >
-                      {t.code ?? "—"} · {formatCZ(t.createdAt)}
-                    </button>
-                  ))}
-                </div>
-              );
-            })()}
             <div
               style={{
                 fontSize: 14,
@@ -341,6 +323,26 @@ export function DetailPrehled({
             >
               {zReklamace.code}
             </button>
+          </div>
+        );
+      })()}
+
+      {/* Historie zařízení: dřívější zakázky a reklamace se stejným SN / IMEI. */}
+      {(() => {
+        const drive = najdiStejneZarizeni(cloudTickets, detailedTicket.serialOrImei, detailedTicket.id);
+        const klic = normalizujSeriove(detailedTicket.serialOrImei);
+        const reklamace = klic.length < 6 ? [] : cloudClaims.filter((c) => normalizujSeriove(c.device_serial) === klic || normalizujSeriove(c.device_imei) === klic);
+        if (drive.length === 0 && reklamace.length === 0) return null;
+        return (
+          <div style={{ marginTop: 16 }}>
+            <HistorieZarizeni
+              zakazky={drive}
+              reklamace={reklamace}
+              getByKey={getByKey}
+              onOtevritZakazku={(id) => { setDetailId(id); setDetailClaimId(null); }}
+              onOtevritReklamaci={(id) => { setDetailClaimId(id); setDetailId(null); }}
+              dataTour="zakazka-historie-zarizeni"
+            />
           </div>
         );
       })()}

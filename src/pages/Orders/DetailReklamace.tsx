@@ -33,6 +33,7 @@ import { card, fieldLabel, baseFieldInput, baseFieldTextArea } from "./styly";
 import { ZObjednavky } from "./PrichoziObjednavky";
 import { najdiStejneZarizeni } from "../../lib/zarizeniHistorie";
 import { useDotazeniZakazek } from "./hooks/useDotazeniZakazek";
+import { HistorieZarizeni } from "./HistorieZarizeni";
 
 type Props = {
   detailedClaim: WarrantyClaimRow;
@@ -253,37 +254,14 @@ export function DetailReklamace({
         </div>
       )}
     </div>
-    {historie.length > 0 && (
-      <div style={{ ...card, gridColumn: "1 / -1" }} data-tour="reklamace-historie-zarizeni">
-        <div style={{ fontWeight: 950, fontSize: 14, color: "var(--text)", marginBottom: 10 }}><HashIcon size={14} /> Historie zařízení ({historie.length}×)</div>
-        <div style={{ display: "grid", gap: 6 }}>
-          {historie.map((t) => {
-            const stav = t.status ? getByKey(t.status) : undefined;
-            const opravy = (t.performedRepairs ?? []).map((o) => (o?.name ?? "").trim()).filter(Boolean);
-            const jeZdroj = t.id === detailedClaim.source_ticket_id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => otevritZakazku(t.id)}
-                title="Otevřít zakázku"
-                style={{ display: "grid", gap: 2, width: "100%", padding: "8px 12px", textAlign: "left", border: `1px solid ${jeZdroj ? "color-mix(in srgb, var(--accent) 45%, transparent)" : "var(--border)"}`, borderRadius: 10, background: "var(--panel-2)", color: "var(--text)", fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}
-              >
-                <span style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                  <strong>{t.code ?? "—"}</strong>
-                  <span style={{ color: "var(--muted)" }}>{t.createdAt ? formatCZ(t.createdAt) : ""}</span>
-                  {stav && <span style={{ fontSize: 11, fontWeight: 700, padding: "1px 8px", borderRadius: 999, background: stav.bg, color: stav.fg }}>{stav.label}</span>}
-                  {jeZdroj && <span style={{ fontSize: 11, fontWeight: 700, color: "var(--accent)" }}>reklamovaná zakázka</span>}
-                </span>
-                <span style={{ color: "var(--muted)", fontSize: 12 }}>
-                  {opravy.length > 0 ? opravy.join(", ") : (t.requestedRepair || t.issueShort || "—")}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    )}
+    <HistorieZarizeni
+      zakazky={historie}
+      getByKey={getByKey}
+      onOtevritZakazku={otevritZakazku}
+      zvyraznitId={detailedClaim.source_ticket_id}
+      popisekZvyraznene="reklamovaná zakázka"
+      dataTour="reklamace-historie-zarizeni"
+    />
     <div style={{ ...card, gridColumn: "1 / -1" }}>
       <div style={{ fontWeight: 950, fontSize: 14, color: "var(--text)", marginBottom: 12 }}><NoteIcon size={14} /> Popis reklamované závady</div>
       {!isEditingClaim ? (
