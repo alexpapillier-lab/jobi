@@ -39,9 +39,8 @@ import {
   type Uzaverka,
   type ZpusobPlatby,
 } from "../lib/pokladna";
-import { Okno, PlatbaOkno, PrevodOkno, StornoOkno, UzaverkaOkno, VratkaOkno, ZapisOkno, type VysledekPlatby } from "./Pokladna/Okna";
+import { PlatbaOkno, PrevodOkno, StornoOkno, UzaverkaOkno, VratkaOkno, ZapisOkno, type VysledekPlatby } from "./Pokladna/Okna";
 import {
-  STAV_TEXT,
   eetPoPlatbe,
   eetVJobiZapnuta,
   nactiPrehledEet,
@@ -53,6 +52,7 @@ import {
   type EetTrzba,
 } from "../lib/eet";
 import { Historie } from "./Pokladna/Historie";
+import { DetailPlatby } from "./Pokladna/DetailPlatby";
 import { EetKReseni } from "./Pokladna/EetKReseni";
 import { Prehled } from "./Pokladna/Prehled";
 import { kc } from "./Pokladna/format";
@@ -67,7 +67,7 @@ type OknoStav =
   | { typ: "uzaverka" }
   | { typ: "storno"; pohyb: PohybPokladny }
   | { typ: "vratka"; pohyb: PohybPokladny; zbyva: number }
-  | { typ: "eet"; trzba: EetTrzba; pohyb: PohybPokladny }
+  | { typ: "detail"; pohyb: PohybPokladny }
   | null;
 
 const ROZSAHY: Array<{ value: Rozsah; label: string }> = [
@@ -561,10 +561,8 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
           jmeno={jmeno}
           kodZakazky={(id) => kody.get(id) ?? null}
           onOpenTicket={onOpenTicket}
-          onStorno={(p) => setOkno({ typ: "storno", pohyb: p })}
-          onVratit={(p, zbyva) => setOkno({ typ: "vratka", pohyb: p, zbyva })}
+          onDetail={(p) => setOkno({ typ: "detail", pohyb: p })}
           eet={eetTrzby}
-          onEet={(t, p) => setOkno({ typ: "eet", trzba: t, pohyb: p })}
           nacitam={nacitam}
         />
       )}
@@ -664,69 +662,29 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
           }}
         />
       )}
-      {okno?.typ === "eet" && (
-        <EetOkno
-          trzba={eetTrzby.get(okno.pohyb.id) ?? okno.trzba}
-          onClose={() => setOkno(null)}
-          onZnovu={async () => {
-            const v = await odeslatZnovuEet(okno.trzba.id);
+      {okno?.typ === "detail" && (
+        <DetailPlatby
+          pohyb={pohybyZobrazene.find((x) => x.id === okno.pohyb.id) ?? okno.pohyb}
+          pohyby={pohybyZobrazene}
+          trzba={eetTrzby.get(okno.pohyb.id) ?? null}
+          nazevPokladny={nazevPokladny}
+          jmeno={jmeno}
+          kodZakazky={(id) => kody.get(id) ?? null}
+          onOpenTicket={onOpenTicket}
+          onOtevrit={(p) => setOkno({ typ: "detail", pohyb: p })}
+          onVratit={(p, zbyva) => setOkno({ typ: "vratka", pohyb: p, zbyva })}
+          onStorno={(p) => setOkno({ typ: "storno", pohyb: p })}
+          onEetZnovu={async (t) => {
+            const v = await odeslatZnovuEet(t.id);
             setEetVerze((x) => x + 1);
             await nactiRozsah();
             if (activeServiceId) setEetPrehled(await nactiPrehledEet(activeServiceId).catch(() => null));
-            if (v?.stav === "potvrzeno") { showToast("EET: evidováno.", "success"); setOkno(null); }
+            if (v?.stav === "potvrzeno") showToast("EET: evidováno.", "success");
             else showToast(`EET: ${v?.chyba ?? "odešle se automaticky"}`, v?.stav === "chyba" ? "error" : "info");
           }}
+          onClose={() => setOkno(null)}
         />
       )}
     </div>
-  );
-}
-
-/** Detail tržby EET: údaje zprávy, POK nebo chyba, „Odeslat znovu“. */
-function EetOkno({ trzba: t, onClose, onZnovu }: { trzba: EetTrzba; onClose: () => void; onZnovu: () => Promise<void> }) {
-  const [pracuji, setPracuji] = useState(false);
-  const [chyba, setChyba] = useState<string | null>(null);
-  const radky: Array<[string, string]> = [
-    ["Stav", `${STAV_TEXT[t.stav]}${t.prostredi === "playground" ? " · Playground (zkušební)" : ""}`],
-    ["Částka", kc(t.celkTrzba)],
-    ["EIČ", t.eic],
-    ["Provozovna (jednotka)", t.idJednotky ?? "chybí"],
-    ["Pokladní zařízení", t.idPokl],
-    ["Pořadové číslo", t.poradCis],
-    ["Čas tržby", new Date(t.datTrzby).toLocaleString("cs-CZ")],
-  ];
-  if (t.pok) radky.push(["POK", t.pok]);
-  const znovu = async () => {
-    setPracuji(true);
-    setChyba(null);
-    try {
-      await onZnovu();
-    } catch (e) {
-      setChyba(e instanceof Error ? e.message : "Tržbu se nepodařilo odeslat.");
-    } finally {
-      setPracuji(false);
-    }
-  };
-  return (
-    <Okno titulek="Tržba v EET" podtitulek={t.druh === "trzba" ? "Platba" : t.druh === "storno" ? "Storno (záporná tržba)" : "Vratka (záporná tržba)"} onClose={onClose}>
-      <dl style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "6px 14px", margin: 0, fontSize: 14 }}>
-        {radky.map(([k, v]) => (
-          <div key={k} style={{ display: "contents" }}>
-            <dt style={{ color: "var(--muted)" }}>{k}</dt>
-            <dd style={{ margin: 0, fontWeight: 650, overflowWrap: "anywhere", fontVariantNumeric: "tabular-nums" }}>{v}</dd>
-          </div>
-        ))}
-      </dl>
-      {t.chybaText && t.stav !== "potvrzeno" && <div role="alert" style={{ fontSize: 13, color: "var(--danger-text, var(--danger))" }}>{t.chybaText}</div>}
-      {t.zrusenoDuvod && <div style={{ fontSize: 13, color: "var(--muted)" }}>{t.zrusenoDuvod}</div>}
-      {t.varovani?.length ? <div style={{ fontSize: 13, color: "var(--warning-text, #b45309)" }}>Varování EET: {t.varovani.map((v) => v.text).join("; ")}</div> : null}
-      {chyba && <div role="alert" style={{ fontSize: 13, color: "var(--danger-text, var(--danger))" }}>{chyba}</div>}
-      <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-        <Button variant="ghost" onClick={onClose}>Zavřít</Button>
-        {t.stav !== "potvrzeno" && t.stav !== "zruseno" && (
-          <Button variant="primary" onClick={() => void znovu()} disabled={pracuji}>{pracuji ? "Odesílám…" : "Odeslat znovu"}</Button>
-        )}
-      </div>
-    </Okno>
   );
 }
