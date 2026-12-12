@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "../../components/ui";
-import { ZPUSOB_TEXT, stornovane, type PohybPokladny } from "../../lib/pokladna";
+import { ZPUSOB_TEXT, nactiFakturyPohybu, stornovane, type FakturaPohybu, type PohybPokladny } from "../../lib/pokladna";
 import { STAV_TEXT, type EetTrzba } from "../../lib/eet";
 import { barvaEet, lzeStornovat, lzeVratit, textDruhu } from "./pohybDetail";
 import { Okno } from "./Okna";
@@ -27,6 +27,8 @@ function Nadpis({ children }: { children: ReactNode }) {
   return <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: "0.04em", textTransform: "uppercase", color: "var(--muted)" }}>{children}</div>;
 }
 
+const STAV_FAKTURY: Record<string, string> = { draft: "koncept", issued: "vystavená", sent: "odeslaná", paid: "zaplacená", overdue: "po splatnosti", cancelled: "stornovaná" };
+
 const odkaz = { border: "none", background: "none", padding: 0, color: "var(--accent)", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: "inherit", textAlign: "left" as const };
 
 /**
@@ -34,6 +36,7 @@ const odkaz = { border: "none", background: "none", padding: 0, color: "var(--ac
  * navazující storna a vratky, stav v EET a akce (vrátit část, stornovat).
  */
 export function DetailPlatby({
+  serviceId,
   pohyb: p,
   pohyby,
   trzba,
@@ -45,8 +48,11 @@ export function DetailPlatby({
   onVratit,
   onStorno,
   onEetZnovu,
+  onOpenInvoice,
+  onUlozitPoznamku,
   onClose,
 }: {
+  serviceId: string | null;
   pohyb: PohybPokladny;
   /** Pohyby v historii – pro navazující storna a vratky. */
   pohyby: readonly PohybPokladny[];
@@ -60,10 +66,42 @@ export function DetailPlatby({
   onVratit: (p: PohybPokladny, zbyva: number) => void;
   onStorno: (p: PohybPokladny) => void;
   onEetZnovu: (t: EetTrzba) => Promise<void>;
+  /** Otevře fakturu (bez = faktury se ukážou bez odkazu, třeba když modul Faktury není). */
+  onOpenInvoice?: (invoiceId: string) => void;
+  onUlozitPoznamku: (p: PohybPokladny, poznamka: string) => Promise<void>;
   onClose: () => void;
 }) {
   const [posilam, setPosilam] = useState(false);
   const [chybaEet, setChybaEet] = useState<string | null>(null);
+  const [faktury, setFaktury] = useState<FakturaPohybu[]>([]);
+  const [pise, setPise] = useState(false);
+  const [text, setText] = useState(p.poznamka ?? "");
+  const [ukladam, setUkladam] = useState(false);
+  const [chybaPoznamky, setChybaPoznamky] = useState<string | null>(null);
+
+  /* Faktura k platbě: přímo navázaná, u platby zakázky i faktura té zakázky. */
+  useEffect(() => {
+    if (!serviceId || (!p.invoiceId && !p.ticketId)) { setFaktury([]); return; }
+    let zruseno = false;
+    void nactiFakturyPohybu(serviceId, p).then((f) => { if (!zruseno) setFaktury(f); }).catch(() => {});
+    return () => { zruseno = true; };
+  }, [serviceId, p.id, p.invoiceId, p.ticketId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* Jiný pohyb v témže okně (odkaz na storno / vratku): zavřít rozepsanou poznámku. */
+  useEffect(() => { setPise(false); setText(p.poznamka ?? ""); setChybaPoznamky(null); }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const ulozit = async () => {
+    setUkladam(true);
+    setChybaPoznamky(null);
+    try {
+      await onUlozitPoznamku(p, text);
+      setPise(false);
+    } catch (e) {
+      setChybaPoznamky(e instanceof Error ? e.message : "Poznámku se nepodařilo uložit.");
+    } finally {
+      setUkladam(false);
+    }
+  };
 
   const zrusen = stornovane(pohyby).has(p.id);
   const storno = pohyby.find((x) => x.stornoId === p.id) ?? null;
@@ -77,7 +115,20 @@ export function DetailPlatby({
   const radky: Array<[string, ReactNode]> = [["Druh", textDruhu(p)], ["Způsob", ZPUSOB_TEXT[p.zpusob]]];
   if (p.popis) radky.push(["Popis", p.popis]);
   if (p.ticketId) radky.push(["Zakázka", <button key="z" type="button" style={odkaz} onClick={() => { onClose(); onOpenTicket(p.ticketId!); }}>{kod && kod !== "—" ? kod : "Otevřít zakázku"}</button>]);
-  if (p.invoiceId) radky.push(["Faktura", "platba je navázaná na fakturu"]);
+  if (faktury.length) {
+    radky.push([faktury.length > 1 ? "Faktury" : "Faktura", (
+      <span key="f" style={{ display: "inline-flex", gap: 10, flexWrap: "wrap" }}>
+        {faktury.map((f) => {
+          const popis = `${f.cislo ?? "bez čísla"}${f.stav && STAV_FAKTURY[f.stav] ? ` · ${STAV_FAKTURY[f.stav]}` : ""}`;
+          return onOpenInvoice
+            ? <button key={f.id} type="button" style={odkaz} onClick={() => { onClose(); onOpenInvoice(f.id); }}>{popis}</button>
+            : <span key={f.id}>{popis}</span>;
+        })}
+      </span>
+    )]);
+  } else if (p.invoiceId) {
+    radky.push(["Faktura", "platba je navázaná na fakturu"]);
+  }
   radky.push(["Pokladna", nazevPokladny(p.pokladnaId)]);
   radky.push(["Zapsal", `${kdo ?? "—"} · ${datumCas(p.createdAt)}`]);
   if (p.casPlatby) radky.push(["Zaplaceno", `${datumCas(p.casPlatby)} (zapsáno později)`]);
@@ -137,6 +188,41 @@ export function DetailPlatby({
       </div>
 
       <Radky radky={radky} />
+
+      <div style={{ display: "grid", gap: 6 }}>
+        <Nadpis>Poznámka</Nadpis>
+        {pise ? (
+          <>
+            <textarea
+              className="ui-input"
+              autoFocus
+              rows={3}
+              maxLength={1000}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void ulozit(); } }}
+              placeholder="Třeba komu se vracelo, číslo účtenky z terminálu…"
+              style={{ width: "100%", boxSizing: "border-box", resize: "vertical", fontFamily: "inherit" }}
+              aria-label="Poznámka k platbě"
+            />
+            {chybaPoznamky && <div role="alert" style={{ fontSize: 13, color: "var(--danger-text, var(--danger))" }}>{chybaPoznamky}</div>}
+            <div style={{ display: "flex", gap: 8 }}>
+              <Button size="sm" variant="primary" onClick={() => void ulozit()} disabled={ukladam}>{ukladam ? "Ukládám…" : "Uložit poznámku"}</Button>
+              <Button size="sm" variant="ghost" onClick={() => { setPise(false); setText(p.poznamka ?? ""); setChybaPoznamky(null); }} disabled={ukladam}>Zrušit</Button>
+            </div>
+          </>
+        ) : p.poznamka ? (
+          <div style={{ display: "grid", gap: 4 }}>
+            <div style={{ fontSize: 14, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{p.poznamka}</div>
+            <div style={{ fontSize: 12, color: "var(--muted)" }}>
+              {[jmeno(p.poznamkaBy), p.poznamkaAt ? datumCas(p.poznamkaAt) : null].filter(Boolean).join(" · ")}
+              {" · "}<button type="button" style={odkaz} onClick={() => setPise(true)}>Upravit</button>
+            </div>
+          </div>
+        ) : (
+          <div><button type="button" style={{ ...odkaz, fontSize: 14 }} onClick={() => setPise(true)}>+ Dopsat poznámku</button></div>
+        )}
+      </div>
 
       {navazujici.length > 0 && (
         <div style={{ display: "grid", gap: 6, fontSize: 14 }}>

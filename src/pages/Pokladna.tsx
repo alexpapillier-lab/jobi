@@ -26,6 +26,7 @@ import {
   stavPoZaplaceni,
   stornovat,
   subscribePokladna,
+  ulozPoznamku,
   uzavrit,
   vratit,
   zapisPohyb,
@@ -113,11 +114,13 @@ function stahniCsv(obsah: string, nazev: string) {
  * a nezaplacené faktury – jedno klepnutí na Hotově / Kartou), Historie
  * a Přehled s exportem pro účetní.
  */
-export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTicket }: {
+export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTicket, onOpenInvoice }: {
   activeServiceId: string | null;
   nastaveni: NastaveniPokladny;
   aktivni: boolean;
   onOpenTicket: (ticketId: string) => void;
+  /** Otevře fakturu (detail platby); bez modulu Faktury chybí. */
+  onOpenInvoice?: (invoiceId: string) => void;
 }) {
   const { activeBranchId, branchById, isMulti } = useBranches();
   const { statuses, getByKey } = useStatuses();
@@ -664,6 +667,7 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
       )}
       {okno?.typ === "detail" && (
         <DetailPlatby
+          serviceId={activeServiceId}
           pohyb={pohybyZobrazene.find((x) => x.id === okno.pohyb.id) ?? okno.pohyb}
           pohyby={pohybyZobrazene}
           trzba={eetTrzby.get(okno.pohyb.id) ?? null}
@@ -681,6 +685,12 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
             if (activeServiceId) setEetPrehled(await nactiPrehledEet(activeServiceId).catch(() => null));
             if (v?.stav === "potvrzeno") showToast("EET: evidováno.", "success");
             else showToast(`EET: ${v?.chyba ?? "odešle se automaticky"}`, v?.stav === "chyba" ? "error" : "info");
+          }}
+          onOpenInvoice={onOpenInvoice}
+          onUlozitPoznamku={async (p, text) => {
+            await ulozPoznamku(p.id, text);
+            await nactiRozsah();
+            showToast(text.trim() ? "Poznámka uložena." : "Poznámka smazána.", "success");
           }}
           onClose={() => setOkno(null)}
         />

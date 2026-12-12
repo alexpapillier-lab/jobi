@@ -1777,6 +1777,11 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
                   setOpenTicketIntent({ ticketId, mode: "detail", returnToPage: "pokladna" });
                   setActivePage("orders");
                 }}
+                onOpenInvoice={invoicesAvailable ? (id) => {
+                  setOpenInvoiceId(id);
+                  setInvoicePrefill(null);
+                  setActivePage("invoices");
+                } : undefined}
               />
             </div>
           )}
