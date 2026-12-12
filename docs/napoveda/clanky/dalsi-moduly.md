@@ -6,7 +6,7 @@ shrnuti: Reklamace, pokladna s denní uzávěrkou, zásilky mezi pobočkami s DP
 obrazovky: [orders, pokladna, zasilky, settings:service_pokladna, settings:orders_zasilky]
 pruvodci: [nova-reklamace, zasilky, nastaveni-chat]
 klicova_slova: [reklamace, záruka, pokladna, hotovost, uzávěrka, zásilka, dpd, ppl, štítek ppl, chat, zmínka, upozornění, sms v chatu, zákazníci sms]
-overeno: 2026-12-11
+overeno: 2026-12-12
 ---
 
 **Reklamace** se zakládají tlačítkem **Nová reklamace** na stránce Zakázky a mají vlastní filtr v seznamu. Najdete je i v oprávněních týmu; člen s vybranými pobočkami vidí jen reklamace těchto poboček.
@@ -16,7 +16,7 @@ Když zařízení přijmete jako novou zakázku a teprve pak zjistíte, že zák
 V detailu reklamace je karta **Historie zařízení**. Ukazuje všechny zakázky se stejným SN nebo IMEI a zakázku, ke které reklamace patří. Klepnutím zakázku otevřete.
 
 
-**Pokladna** je samostatná stránka v levém menu. Eviduje pohyby hotovosti včetně záloh a doplatků k zakázkám, odvodů a storen (storno vrací pohyb zpět tlačítkem u řádku) a nabízí denní uzávěrku. Můžete mít více pokladen a mezi nimi přepínat.
+**Pokladna** je samostatná stránka v levém menu. Eviduje pohyby hotovosti včetně záloh a doplatků k zakázkám, odvodů a storen a nabízí denní uzávěrku. Klepnutím na pohyb v Historii otevřete jeho **detail**: kdo a kdy ho zapsal, způsob platby, zakázku, navazující storno nebo vratky, stav v EET a tlačítka **Vrátit část…** a **Stornovat…**. Můžete mít více pokladen a mezi nimi přepínat.
 
 
 **Zásilky** mezi pobočkami se v levém menu objeví po zapnutí modulu **Přesuny mezi pobočkami** v Nastavení → Firma ({{od_tarifu:branches}}, aspoň dvě pobočky). Když vám zapneme přepravu DPD s vaší smlouvou u DPD, objednáte ji v detailu zásilky: vyberete štítek nebo kurýra, počet balíků a pracovní den svozu, a pak uvidíte stav, čísla balíků a můžete vytisknout štítek nebo přepravu zrušit.

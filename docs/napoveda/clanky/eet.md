@@ -6,7 +6,7 @@ shrnuti: Evidence tržeb od roku 2027: co eviduje Jobi samo z Pokladny, co musí
 obrazovky: [pokladna, settings:service_eet]
 pruvodci: []
 klicova_slova: [eet, eet 2.0, evidence tržeb, tržba, pok, certifikát, eič, dič, evidenční jednotka, provozovna, dis+, finanční správa, playground, storno, vratka, dobírka, qr platba, výpadek internetu, čas platby, dvě zařízení]
-overeno: 2026-12-11
+overeno: 2026-12-12
 ---
 
 Od 1. 1. 2027 platí nová evidence tržeb (EET 2.0). Jobi umí tržby evidovat samo: když v **Pokladně** nebo tlačítkem **Zaplatit** u zakázky zapíšete platbu, tržba se hned odešle finanční správě. Obsluha nemusí nic dalšího dělat. Když spojení nevyjde, Jobi tržbu posílá znovu, dokud ji finanční správa nepřijme.
@@ -17,7 +17,7 @@ Od 1. 1. 2027 platí nová evidence tržeb (EET 2.0). Jobi umí tržby evidovat 
 - **Platba kartou** na terminálu v provozovně.
 - **Převod nebo QR kód**, jen když ho zákazník zadal přímo u vás na provozovně. V okně platby zaškrtněte **Zaplaceno tady na provozovně**.
 - **Záloha i doplatek** se evidují každý zvlášť, ve chvíli, kdy je zákazník zaplatí.
-- **Storno** a **vrácení části platby** (tlačítko ⤺ u platby v Historii) se evidují jako záporná tržba.
+- **Storno** a **vrácení části platby** (v detailu platby v Historii) se evidují jako záporná tržba.
 
 **Neevidují se** převody předem nebo na fakturu, platby přes platební bránu nebo QR kód na webu a dobírky, které dopravce vybere a pošle na účet. Neevidují se ani vklady, výběry a převody mezi pokladnami.
 
@@ -49,17 +49,19 @@ V {{nastaveni:service_eet}} u každé firmy (i u pobočky s vlastním IČO) vybe
 
 ### 5. Zkouška
 
-Nově zapnutá evidence běží na zkušebním prostředí finanční správy (Playground). Na zkoušku stačí veřejný testovací certifikát finanční správy z eet.gov.cz (vlastní certifikát z DIS+ zkušební prostředí nepřijímá). Zkušební tržby pak jdou pod testovacím EIČ, ne pod EIČ firmy. Zaplaťte zkušební platbu a v Historii Pokladny zkontrolujte, že má štítek **EET ✓ test**. Před ostrou evidencí nahrajte certifikát firmy z DIS+ a na ostrou evidenci vám ji přepneme. Platby zapsané před přepnutím se do ostré evidence neposílají.
+Nově zapnutá evidence běží na zkušebním prostředí finanční správy (Playground). Na zkoušku stačí veřejný testovací certifikát finanční správy z eet.gov.cz (vlastní certifikát z DIS+ zkušební prostředí nepřijímá). Zkušební tržby pak jdou pod testovacím EIČ, ne pod EIČ firmy. Zaplaťte zkušební platbu a v Historii Pokladny zkontrolujte, že má zelenou značku ✓ a v detailu platby stav „evidováno · Playground (zkušební)“. Před ostrou evidencí nahrajte certifikát firmy z DIS+ a na ostrou evidenci vám ji přepneme. Platby zapsané před přepnutím se do ostré evidence neposílají.
 
 Platby, které jste zapsali dřív, než jste EET zapnuli, se dodatečně neevidují.
 
 ## Kde vidím, že je všechno v pořádku
 
-V **Historii** Pokladny má každá evidovaná platba štítek **EET**:
+V **Historii** Pokladny má každá evidovaná platba před částkou značku EET:
 
-- **EET ✓**: finanční správa tržbu přijala. Po klepnutí uvidíte kód POK, pořadové číslo a provozovnu.
-- **EET čeká**: tržba čeká na odeslání nebo se právě posílá. Odejde sama.
-- **EET chyba**: tržba vyžaduje řešení. Například chybí certifikát nebo číslo provozovny, nebo certifikát vypršel. Po klepnutí uvidíte důvod a tlačítko **Odeslat znovu**.
+- **✓** (zelená): finanční správa tržbu přijala.
+- **…** (oranžová): tržba čeká na odeslání nebo se právě posílá. Odejde sama.
+- **!** (červená): tržba vyžaduje řešení. Například chybí certifikát nebo číslo provozovny, nebo certifikát vypršel.
+
+Klepnutím na platbu otevřete její detail. V části **EET** uvidíte stav, kód POK, pořadové číslo, provozovnu a u chyby její důvod s tlačítkem **Odeslat do EET znovu**.
 
 Když nějaká tržba vyžaduje řešení nebo čeká déle než hodinu, ukáže se nahoře v Pokladně červený pruh. Tržba musí odejít nejpozději do 48 hodin od zaplacení. Tlačítko **Zobrazit tržby** ukáže všechny takové tržby, i ze starších dnů a z jiných pokladen: kdy a za kolik byly, proč visí a tlačítko **Odeslat znovu**. Tlačítko **Odeslat čekající** pošle všechny čekající tržby hned.
 
