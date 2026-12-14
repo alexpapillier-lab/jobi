@@ -168,6 +168,19 @@ export function TicketFaktura({ cislo }: { cislo?: string | null }) {
   );
 }
 
+/** Zakázka je připravená k převzetí a zákazník má půjčené náhradní zařízení. */
+export function TicketZapujcka({ nazev }: { nazev?: string | null }) {
+  if (!nazev) return null;
+  return (
+    <span
+      title={`Zákazník má půjčené náhradní zařízení ${nazev} – při vydání si ho převezměte zpět`}
+      style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--warning-text)", background: "color-mix(in srgb, currentColor 10%, transparent)", border: "1px solid color-mix(in srgb, currentColor 35%, transparent)", borderRadius: 999, padding: "0 7px", whiteSpace: "nowrap", flexShrink: 0 }}
+    >
+      Vrátit náhradní zařízení
+    </span>
+  );
+}
+
 /**
  * Kde zakázka fyzicky je, když ne na své pobočce (zásilky mezi pobočkami).
  * `varovani` = leží tam moc dlouho bez změny (Nastavení → Přesuny mezi pobočkami).
@@ -259,14 +272,15 @@ export function MetaSeparator() {
  * sada pro všechna zobrazení seznamu – dřív je časová osa a seskupení podle
  * stavu neukazovaly, takže přesuny mezi pobočkami v nich nebyly vidět.
  */
-export function TicketStitky({ t }: { t: { technik?: string | null; pobocka?: string | null; umisteni?: string | null; umisteniVaruje?: number | null; faktura?: string | null; termin?: StavTerminu | null; veStavuDni?: number | null } }) {
-  if (!t.technik && !t.pobocka && !t.umisteni && !t.faktura && !t.termin && t.veStavuDni == null) return null;
+export function TicketStitky({ t }: { t: { technik?: string | null; pobocka?: string | null; umisteni?: string | null; umisteniVaruje?: number | null; faktura?: string | null; vratitZapujcku?: string | null; termin?: StavTerminu | null; veStavuDni?: number | null } }) {
+  if (!t.technik && !t.pobocka && !t.umisteni && !t.faktura && !t.vratitZapujcku && !t.termin && t.veStavuDni == null) return null;
   return (
     <>
       <TicketTechnik name={t.technik} />
       <TicketPobocka label={t.pobocka} />
       <TicketUmisteni label={t.umisteni} varovani={t.umisteniVaruje} />
       <TicketFaktura cislo={t.faktura} />
+      <TicketZapujcka nazev={t.vratitZapujcku} />
       <TicketTermin stav={t.termin} />
       <TicketDniVeStavu dni={t.veStavuDni} />
     </>

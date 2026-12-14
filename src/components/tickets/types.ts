@@ -41,6 +41,8 @@ export type TicketCardData = {
   veStavuDni?: number | null;
   /** Číslo faktury, která zakázku kryje (i souhrnná); null = nevyfakturováno. */
   faktura?: string | null;
+  /** Název náhradního zařízení, které má zákazník vrátit (zakázka připravená k převzetí). */
+  vratitZapujcku?: string | null;
 };
 
 export type TicketCardActions = {

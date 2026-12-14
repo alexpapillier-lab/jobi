@@ -10,10 +10,8 @@ import type { NavKey } from "../layout/Sidebar";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { formularZmenen } from "../lib/formularZmeny";
 import { StornoDialog } from "../components/orders/StornoDialog";
-import { VraceniZapujckyDialog } from "../components/orders/VraceniZapujckyDialog";
-import { dnesDatum, doplnKdo, vratitPriVydani, type ZapujckaData } from "../lib/zapujcka";
-import { jeVydanyStav } from "../lib/recenze";
-import { nactiServiceConfig } from "../lib/serviceSettingsSync";
+import { dnesDatum, doplnKdo, nevracenaZapujcka } from "../lib/zapujcka";
+import { rozpoznejRoleStavu } from "../lib/dnes";
 import { supabase } from "../lib/supabaseClient";
 import { devLog } from "../lib/devLog";
 import { ulozNaPozdeji, jeTrvalaChyba } from "../lib/frontaZapisu";
@@ -174,6 +172,16 @@ export default function Orders({
      stavy servisu není (ty jsou sdílené se zakázkami) – viz lib/reklamacePrijem. */
   const getByKey = useCallback((key: string) => (key === STAV_PREVEDENO ? META_PREVEDENO : getByKeyServisu(key)), [getByKeyServisu]);
   const isFinal = useCallback((key: string) => key === STAV_PREVEDENO || isFinalServisu(key), [isFinalServisu]);
+  /** Stavy „připraveno k převzetí“ – u nich se hlásí nevrácené náhradní zařízení. */
+  const stavyKPrevzeti = useMemo(
+    () => rozpoznejRoleStavu(statuses.map((s) => ({ key: s.key, label: s.label, isFinal: s.isFinal }))).kPrevzeti,
+    [statuses],
+  );
+  /** Náhradní zařízení, které má zákazník vrátit – jen u zakázky připravené k převzetí. */
+  const zapujckaKVraceni = useCallback(
+    (status: string | null | undefined, loaner: unknown) => (status && stavyKPrevzeti.has(status) ? nevracenaZapujcka(loaner) : null),
+    [stavyKPrevzeti],
+  );
   const dph = useServiceVat(activeServiceId);
   const { session } = useAuth();
   const mojeId = session?.user?.id ?? null;
@@ -530,8 +538,6 @@ export default function Orders({
 
   /** Otázky při stornu: na kterou zakázku a do jakého stavu se čeká na odpověď. */
   const [stornoDotaz, setStornoDotaz] = useState<{ ticketId: string; next: string } | null>(null);
-  /** Vydání zakázky, ke které má zákazník půjčené náhradní zařízení (VraceniZapujckyDialog). */
-  const [vraceniDotaz, setVraceniDotaz] = useState<{ ticketId: string; next: string; zapujcka: ZapujckaData; automaticky: boolean } | null>(null);
   const [openQuickPrintTicket, setOpenQuickPrintTicket] = useState<TicketEx | null>(null);
   /** Jen pro přepínání tlačítka na kartě – ať se kvůli němu nepřekresluje celý seznam. */
   const openQuickPrintTicketRef = useRef<TicketEx | null>(null);
@@ -1505,39 +1511,7 @@ export default function Orders({
       setStornoDotaz({ ticketId, next });
       return;
     }
-    /* Vydání se zapůjčeným náhradním zařízením: připomenout, ať si ho obsluha
-       převezme zpět. Jen při přechodu do vydaného stavu, ne mezi vydanými. */
-    const vydava = (klic: string) => jeVydanyStav(klic, getByKey(klic)?.label, isFinal(klic));
-    let zapujcka: ZapujckaData | null = null;
-    if (vydava(next) && !vydava(String(soucasny ?? ""))) {
-      // Seznam zakázek zápůjčku nenačítá (jen detail), proto ji při vydání dotáhneme.
-      zapujcka = (cloudTickets.find((t) => t.id === ticketId)?.loaner ?? null) as ZapujckaData | null;
-      if (!zapujcka && supabase) {
-        const { data } = await (supabase.from("tickets") as any).select("loaner").eq("id", ticketId).maybeSingle();
-        zapujcka = (data?.loaner ?? null) as ZapujckaData | null;
-      }
-    }
-    if (zapujcka && typeof zapujcka === "object" && zapujcka.nazev && !zapujcka.vraceno) {
-      let automaticky = false;
-      if (activeServiceId) {
-        const r = await nactiServiceConfig(activeServiceId).catch(() => null);
-        automaticky = r?.stav === "ok" && vratitPriVydani(r.config as Record<string, unknown>);
-      }
-      setVraceniDotaz({ ticketId, next, zapujcka, automaticky });
-      return;
-    }
     await provedZmenuStavu(ticketId, next);
-  };
-
-  const vydatSVracenim = async (prevzato: boolean) => {
-    if (!vraceniDotaz) return;
-    const { ticketId, next, zapujcka } = vraceniDotaz;
-    if (prevzato) {
-      const vracena = doplnKdo(zapujcka, { ...zapujcka, vraceno: dnesDatum() }, { id: session?.user?.id, jmeno: userProfile?.nickname });
-      await ulozZapujcku(ticketId, vracena);
-    }
-    const zmeneno = await provedZmenuStavu(ticketId, next);
-    if (zmeneno) setVraceniDotaz(null);
   };
 
   const potvrdStorno = async (odpoved: { duvod: string; poznamka: string }) => {
@@ -2394,7 +2368,8 @@ export default function Orders({
     termin: terminById.get(t.id) ?? null,
     // Číslo faktury, která zakázku kryje (i souhrnná); záloha štítek nemá.
     faktura: stitekFaktury(fakturaByTicketId[t.id]),
-  }), [statusById, pridelovaniTechnika, clenove, zasilkyZapnuty, hasBranches, branchById, activeBranchId, nastaveniZasilek.upozorneniDni, fakturaByTicketId, odkudCestuji, terminById, nastaveniDniVeStavu]);
+    vratitZapujcku: zapujckaKVraceni((t.status as any) ?? statusById[t.id] ?? null, t.loaner)?.nazev ?? null,
+  }), [zapujckaKVraceni, statusById, pridelovaniTechnika, clenove, zasilkyZapnuty, hasBranches, branchById, activeBranchId, nastaveniZasilek.upozorneniDni, fakturaByTicketId, odkudCestuji, terminById, nastaveniDniVeStavu]);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
@@ -2690,6 +2665,27 @@ export default function Orders({
           />
         )}
         prehled={detailedTicket && (
+          <>
+          {(() => {
+            const z = zapujckaKVraceni(statusById[detailedTicket.id] ?? (detailedTicket.status as string | null), detailedTicket.loaner);
+            if (!z) return null;
+            const kauce = typeof z.kauce === "number" && z.kauce > 0 ? z.kauce : 0;
+            return (
+              <div role="status" style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 12, padding: "10px 14px", borderRadius: 12, border: "1px solid color-mix(in srgb, var(--warning) 45%, transparent)", background: "var(--warning-soft)", color: "var(--text)", fontSize: 14 }}>
+                <div style={{ flex: "1 1 260px" }}>
+                  <strong>Zákazník má půjčené náhradní zařízení:</strong> {z.nazev}{z.seriove ? ` (SN ${z.seriove})` : ""}.
+                  {" "}Při vydání si ho převezměte zpět{kauce ? ` a vraťte kauci ${kauce.toLocaleString("cs-CZ")} Kč` : ""}.
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void ulozZapujcku(detailedTicket.id, doplnKdo(z, { ...z, vraceno: dnesDatum() }, { id: session?.user?.id, jmeno: userProfile?.nickname }))}
+                  style={{ border: "1px solid var(--border)", background: "var(--panel)", color: "var(--text)", borderRadius: 10, padding: "6px 12px", fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}
+                >
+                  Převzato zpět
+                </button>
+              </div>
+            );
+          })()}
           <DetailPrehled
             typyZarizeni={typyZarizeni}
             detailedTicket={detailedTicket}
@@ -2711,6 +2707,7 @@ export default function Orders({
             setDetailId={setDetailId}
             setDetailClaimId={setDetailClaimId}
           />
+          </>
         )}
         uprava={detailedTicket && (
           <UpravaZakazky
@@ -2837,15 +2834,6 @@ export default function Orders({
       />
 
       {/* ConfirmDialog for soft delete */}
-      <VraceniZapujckyDialog
-        open={!!vraceniDotaz}
-        zapujcka={vraceniDotaz?.zapujcka ?? null}
-        nazevStavu={vraceniDotaz ? getByKey(vraceniDotaz.next)?.label ?? vraceniDotaz.next : ""}
-        automatickeVraceni={vraceniDotaz?.automaticky ?? false}
-        onPrevzato={() => vydatSVracenim(true)}
-        onBezVraceni={() => vydatSVracenim(false)}
-        onZrusit={() => setVraceniDotaz(null)}
-      />
       <StornoDialog
         open={!!stornoDotaz}
         nazevStavu={stornoDotaz ? getByKey(stornoDotaz.next)?.label ?? stornoDotaz.next : ""}

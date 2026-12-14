@@ -190,6 +190,14 @@ export function jeVraceno(z: ZapujckaData | null | undefined): boolean {
   return !!z?.vraceno;
 }
 
+/** Zápůjčka, kterou zákazník ještě nevrátil (tickets.loaner bez data vrácení), jinak null. */
+export function nevracenaZapujcka(z: unknown): ZapujckaData | null {
+  if (!z || typeof z !== "object") return null;
+  const zap = z as ZapujckaData;
+  if (typeof zap.nazev !== "string" || !zap.nazev.trim()) return null;
+  return zap.vraceno ? null : zap;
+}
+
 /** Klíč v service_settings.config: při vydání zakázky označit náhradní zařízení jako vrácené. */
 export const KLIC_VRATIT_PRI_VYDANI = "nahradni_vratit_pri_vydani";
 

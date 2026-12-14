@@ -70,6 +70,8 @@ export const SLOUPCE_SEZNAMU = [
   "handback_method",
   // Filtr Záruka (záruční / pozáruční oprava).
   "warranty_claim",
+  // Štítek „Vrátit náhradní zařízení“ u zakázky připravené k převzetí.
+  "loaner",
 ].join(",");
 
 /**
