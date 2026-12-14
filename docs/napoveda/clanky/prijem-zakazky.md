@@ -83,7 +83,7 @@ Před předáním projde technik **kontrolu po opravě**: šablona se vybere pod
 
 ## Náhradní zařízení
 
-Když zákazníkovi půjčíte **náhradní zařízení**, zapíšete ho v detailu zakázky včetně kauce a vytisknete **smlouvu o zápůjčce**. Při vrácení stačí jedno tlačítko. Uloží se, kdo zařízení půjčil a kdo ho převzal zpět; celou historii zápůjček najdete v detailu zařízení v **{{nastaveni:orders_nahradni}}**. Pokud to máte v **{{nastaveni:orders_nahradni}}** zapnuté, označí se zařízení jako vrácené samo při vydání zakázky. Když vydáváte zakázku a zákazník půjčené zařízení ještě nevrátil, jobi vás na to upozorní: ukáže, co je půjčené a jakou kauci vrátit, a tlačítkem **Převzato zpět, vydat** zapíše vrácení i vydání najednou.
+Když zákazníkovi půjčíte **náhradní zařízení**, zapíšete ho v detailu zakázky včetně kauce a vytisknete **smlouvu o zápůjčce**. Při vrácení stačí jedno tlačítko. Uloží se, kdo zařízení půjčil a kdo ho převzal zpět; celou historii zápůjček najdete v detailu zařízení v **{{nastaveni:orders_nahradni}}**. Pokud to máte v **{{nastaveni:orders_nahradni}}** zapnuté, označí se zařízení jako vrácené samo při vydání zakázky. Když je zakázka připravená k převzetí a zákazník půjčené zařízení ještě nevrátil, ukáže se v seznamu štítek **Vrátit náhradní zařízení** a v detailu zakázky upozornění s kaucí k vrácení. Tlačítkem **Převzato zpět** vrácení rovnou zapíšete.
 
 
 ## Fotky z telefonu
