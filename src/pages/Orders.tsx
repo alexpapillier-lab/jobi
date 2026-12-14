@@ -10,6 +10,10 @@ import type { NavKey } from "../layout/Sidebar";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { formularZmenen } from "../lib/formularZmeny";
 import { StornoDialog } from "../components/orders/StornoDialog";
+import { VraceniZapujckyDialog } from "../components/orders/VraceniZapujckyDialog";
+import { dnesDatum, doplnKdo, vratitPriVydani, type ZapujckaData } from "../lib/zapujcka";
+import { jeVydanyStav } from "../lib/recenze";
+import { nactiServiceConfig } from "../lib/serviceSettingsSync";
 import { supabase } from "../lib/supabaseClient";
 import { devLog } from "../lib/devLog";
 import { ulozNaPozdeji, jeTrvalaChyba } from "../lib/frontaZapisu";
@@ -526,6 +530,8 @@ export default function Orders({
 
   /** Otázky při stornu: na kterou zakázku a do jakého stavu se čeká na odpověď. */
   const [stornoDotaz, setStornoDotaz] = useState<{ ticketId: string; next: string } | null>(null);
+  /** Vydání zakázky, ke které má zákazník půjčené náhradní zařízení (VraceniZapujckyDialog). */
+  const [vraceniDotaz, setVraceniDotaz] = useState<{ ticketId: string; next: string; zapujcka: ZapujckaData; automaticky: boolean } | null>(null);
   const [openQuickPrintTicket, setOpenQuickPrintTicket] = useState<TicketEx | null>(null);
   /** Jen pro přepínání tlačítka na kartě – ať se kvůli němu nepřekresluje celý seznam. */
   const openQuickPrintTicketRef = useRef<TicketEx | null>(null);
@@ -1499,7 +1505,39 @@ export default function Orders({
       setStornoDotaz({ ticketId, next });
       return;
     }
+    /* Vydání se zapůjčeným náhradním zařízením: připomenout, ať si ho obsluha
+       převezme zpět. Jen při přechodu do vydaného stavu, ne mezi vydanými. */
+    const vydava = (klic: string) => jeVydanyStav(klic, getByKey(klic)?.label, isFinal(klic));
+    let zapujcka: ZapujckaData | null = null;
+    if (vydava(next) && !vydava(String(soucasny ?? ""))) {
+      // Seznam zakázek zápůjčku nenačítá (jen detail), proto ji při vydání dotáhneme.
+      zapujcka = (cloudTickets.find((t) => t.id === ticketId)?.loaner ?? null) as ZapujckaData | null;
+      if (!zapujcka && supabase) {
+        const { data } = await (supabase.from("tickets") as any).select("loaner").eq("id", ticketId).maybeSingle();
+        zapujcka = (data?.loaner ?? null) as ZapujckaData | null;
+      }
+    }
+    if (zapujcka && typeof zapujcka === "object" && zapujcka.nazev && !zapujcka.vraceno) {
+      let automaticky = false;
+      if (activeServiceId) {
+        const r = await nactiServiceConfig(activeServiceId).catch(() => null);
+        automaticky = r?.stav === "ok" && vratitPriVydani(r.config as Record<string, unknown>);
+      }
+      setVraceniDotaz({ ticketId, next, zapujcka, automaticky });
+      return;
+    }
     await provedZmenuStavu(ticketId, next);
+  };
+
+  const vydatSVracenim = async (prevzato: boolean) => {
+    if (!vraceniDotaz) return;
+    const { ticketId, next, zapujcka } = vraceniDotaz;
+    if (prevzato) {
+      const vracena = doplnKdo(zapujcka, { ...zapujcka, vraceno: dnesDatum() }, { id: session?.user?.id, jmeno: userProfile?.nickname });
+      await ulozZapujcku(ticketId, vracena);
+    }
+    const zmeneno = await provedZmenuStavu(ticketId, next);
+    if (zmeneno) setVraceniDotaz(null);
   };
 
   const potvrdStorno = async (odpoved: { duvod: string; poznamka: string }) => {
@@ -2799,6 +2837,15 @@ export default function Orders({
       />
 
       {/* ConfirmDialog for soft delete */}
+      <VraceniZapujckyDialog
+        open={!!vraceniDotaz}
+        zapujcka={vraceniDotaz?.zapujcka ?? null}
+        nazevStavu={vraceniDotaz ? getByKey(vraceniDotaz.next)?.label ?? vraceniDotaz.next : ""}
+        automatickeVraceni={vraceniDotaz?.automaticky ?? false}
+        onPrevzato={() => vydatSVracenim(true)}
+        onBezVraceni={() => vydatSVracenim(false)}
+        onZrusit={() => setVraceniDotaz(null)}
+      />
       <StornoDialog
         open={!!stornoDotaz}
         nazevStavu={stornoDotaz ? getByKey(stornoDotaz.next)?.label ?? stornoDotaz.next : ""}

@@ -6,7 +6,7 @@ shrnuti: Nová zakázka, filtry v seznamu zakázek, zařízení, řádek kroků,
 obrazovky: [orders, calendar, settings:orders_prace, settings:orders_kontrola, settings:orders_nahradni, settings:orders_required_fields, settings:orders_navrh_terminu, settings:orders_filters]
 pruvodci: [nova-zakazka, detail-zakazky, kalendar, nastaveni-prace, nastaveni-kontrola, nastaveni-nahradni, nastaveni-povinna-pole]
 klicova_slova: [nová zakázka, příjem, zařízení, fotky, stopky, kauce, zápůjčka, checklist, termín dokončení, hotovo do, odhad termínu, kalendář, agenda, po termínu, změnit termín, vytížení, filtr zakázek, další filtry, převzetí, odevzdání, poštou, osobně, kurýrem, filtr podle technika, filtr podle firmy, b2b, stáří zakázky, čeká na díl, záruční oprava, pozáruční, bez faktury, vyfakturováno]
-overeno: 2026-12-12
+overeno: 2026-12-14
 ---
 
 ## Nová zakázka
@@ -83,7 +83,7 @@ Před předáním projde technik **kontrolu po opravě**: šablona se vybere pod
 
 ## Náhradní zařízení
 
-Když zákazníkovi půjčíte **náhradní zařízení**, zapíšete ho v detailu zakázky včetně kauce a vytisknete **smlouvu o zápůjčce**. Při vrácení stačí jedno tlačítko. Uloží se, kdo zařízení půjčil a kdo ho převzal zpět; celou historii zápůjček najdete v detailu zařízení v **{{nastaveni:orders_nahradni}}**. Pokud to máte v **{{nastaveni:orders_nahradni}}** zapnuté, označí se zařízení jako vrácené samo při vydání zakázky.
+Když zákazníkovi půjčíte **náhradní zařízení**, zapíšete ho v detailu zakázky včetně kauce a vytisknete **smlouvu o zápůjčce**. Při vrácení stačí jedno tlačítko. Uloží se, kdo zařízení půjčil a kdo ho převzal zpět; celou historii zápůjček najdete v detailu zařízení v **{{nastaveni:orders_nahradni}}**. Pokud to máte v **{{nastaveni:orders_nahradni}}** zapnuté, označí se zařízení jako vrácené samo při vydání zakázky. Když vydáváte zakázku a zákazník půjčené zařízení ještě nevrátil, jobi vás na to upozorní: ukáže, co je půjčené a jakou kauci vrátit, a tlačítkem **Převzato zpět, vydat** zapíše vrácení i vydání najednou.
 
 
 ## Fotky z telefonu
