@@ -1,3 +1,4 @@
+import { RadekReklamaceSkupiny } from "./RadekReklamaceSkupiny";
 import React, { useMemo } from "react";
 import { useIsNarrow } from "../../hooks/useIsNarrow";
 import { RadekMobil } from "./RadekMobil";
@@ -44,16 +45,6 @@ const smsBadge = (n: number) =>
       {n > 99 ? "99+" : n}
     </span>
   ) : null;
-
-function formatCZ(dt: string | null | undefined): string {
-  if (!dt) return "—";
-  try {
-    const d = new Date(dt);
-    return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`;
-  } catch {
-    return "—";
-  }
-}
 
 function TicketRow({
   ticket: t,
@@ -163,80 +154,6 @@ function TicketRow({
   );
 }
 
-function ClaimRow({
-  claim,
-  statusColor,
-  stav,
-  onClickDetail,
-  statusPicker,
-  printButton,
-}: {
-  claim: ClaimLike;
-  statusColor: string;
-  stav: StylStavu;
-  onClickDetail: (id: string) => void;
-  statusPicker: React.ReactNode;
-  printButton: React.ReactNode;
-}) {
-  const uzke = useIsNarrow();
-  if (uzke) {
-    return (
-      <RadekMobil
-        onClick={() => onClickDetail(claim.id)}
-        styl={{ ...promenneRadku(stav), border: `1px solid ${stav.ramecek}`, background: stav.pozadi, color: stav.barvaPisma }}
-        kod={<span style={{ fontWeight: 800, fontSize: 12, color: stav.plnaVyplne ? "var(--text)" : "#0d9488", whiteSpace: "nowrap" }}>{claim.code}</span>}
-        datum={<span style={{ fontSize: "var(--text-xs)", color: "var(--muted)", whiteSpace: "nowrap" }}>{formatCZ(claim.created_at ?? null)}</span>}
-        cena={null}
-        zarizeni={<span style={{ fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{claim.device_label || "—"}</span>}
-        info={<span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{claim.customer_name || "—"}</span>}
-        ovladani={
-          <>
-            <div style={{ ...promenneOvladani(stav), minWidth: 0 }}>{statusPicker}</div>
-            <div style={promenneOvladani(stav)}>{printButton}</div>
-          </>
-        }
-      />
-    );
-  }
-  return (
-    <div
-      onClick={() => onClickDetail(claim.id)}
-      style={{
-        ...promenneRadku(stav),
-        padding: "8px 12px",
-        borderRadius: 8,
-        border: `1px solid ${stav.ramecek}`,
-        background: stav.pozadi,
-        color: stav.barvaPisma,
-        cursor: "pointer",
-        transition: "transform 0.1s ease, box-shadow 0.1s ease",
-        display: "flex",
-        alignItems: "center",
-        /* Bez zalomení řádek nesmrštitelnými prvky (kód, datum, stav, tisk)
-           přeteče přes okraj – na telefonu o víc než sto pixelů. */
-        flexWrap: "wrap",
-        gap: 10,
-      }}
-      onMouseEnter={(e) => {
-        e.currentTarget.style.transform = "translateX(3px)";
-        e.currentTarget.style.boxShadow = `0 2px 8px ${statusColor}12`;
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.transform = "translateX(0)";
-        e.currentTarget.style.boxShadow = "none";
-      }}
-    >
-      <span style={{ fontWeight: 800, fontSize: 12, color: stav.plnaVyplne ? "var(--text)" : "#0d9488", whiteSpace: "nowrap", flexShrink: 0 }}>{claim.code}</span>
-      <span style={{ fontSize: "var(--text-xs)", color: "var(--muted)", whiteSpace: "nowrap", flexShrink: 0 }}>{formatCZ(claim.created_at ?? null)}</span>
-      <span style={{ fontWeight: 600, fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, minWidth: 0 }}>{claim.device_label || "—"}</span>
-      <span style={{ fontSize: 11, color: "var(--muted)", whiteSpace: "nowrap", flexShrink: 0 }}>{claim.customer_name || "—"}</span>
-      <div style={{ ...promenneOvladani(stav), display: "flex", alignItems: "center", gap: 4, flexShrink: 0, marginLeft: "auto" }} onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
-        {statusPicker}
-        {printButton}
-      </div>
-    </div>
-  );
-}
 
 type Item = { type: "ticket"; data: TicketCardData } | { type: "claim"; data: ClaimLike };
 
@@ -351,7 +268,7 @@ export function CombinedStatusGrouped({
                     smsUnread={smsUnreadByTicketId[it.data.id] ?? 0}
                   />
                 ) : (
-                  <ClaimRow
+                  <RadekReklamaceSkupiny
                     key={`c-${it.data.id}`}
                     claim={it.data}
                     statusColor={color}
