@@ -10,7 +10,7 @@ import type { NavKey } from "../layout/Sidebar";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { formularZmenen } from "../lib/formularZmeny";
 import { StornoDialog } from "../components/orders/StornoDialog";
-import { dnesDatum, doplnKdo, nevracenaZapujcka } from "../lib/zapujcka";
+import { dnesDatum, doplnKdo, nevracenaZapujcka, type ZapujckaData } from "../lib/zapujcka";
 import { rozpoznejRoleStavu } from "../lib/dnes";
 import { supabase } from "../lib/supabaseClient";
 import { devLog } from "../lib/devLog";
@@ -177,10 +177,15 @@ export default function Orders({
     () => rozpoznejRoleStavu(statuses.map((s) => ({ key: s.key, label: s.label, isFinal: s.isFinal }))).kPrevzeti,
     [statuses],
   );
+  /* Zápůjčky zakázek připravených k převzetí. Seznam sloupec loaner nečte
+     (sada sloupců je svázaná se serverovým seznamem), proto jeden malý dotaz
+     navíc – jen na zakázky v těchto stavech, které zápůjčku mají. */
+  const [zapujckyPripravenych, setZapujckyPripravenych] = useState<Record<string, ZapujckaData>>({});
   /** Náhradní zařízení, které má zákazník vrátit – jen u zakázky připravené k převzetí. */
   const zapujckaKVraceni = useCallback(
-    (status: string | null | undefined, loaner: unknown) => (status && stavyKPrevzeti.has(status) ? nevracenaZapujcka(loaner) : null),
-    [stavyKPrevzeti],
+    (ticketId: string, status: string | null | undefined, loaner: unknown) =>
+      status && stavyKPrevzeti.has(status) ? nevracenaZapujcka(loaner !== undefined ? loaner : zapujckyPripravenych[ticketId]) : null,
+    [stavyKPrevzeti, zapujckyPripravenych],
   );
   const dph = useServiceVat(activeServiceId);
   const { session } = useAuth();
@@ -386,6 +391,29 @@ export default function Orders({
   const pravidlaFiremZapnuta = pravidlaFirem.nastaveni?.zapnuto === true;
   const [moveBranchOpen, setMoveBranchOpen] = useState(false);
   const tickets = useMemo(() => filterByBranch(cloudTickets, activeBranchId), [cloudTickets, activeBranchId]);
+  /** Které zakázky jsou teď připravené k převzetí – při změně se zápůjčky načtou znovu. */
+  const pripraveneKlic = useMemo(
+    () => cloudTickets.filter((t) => stavyKPrevzeti.has(String((t.status as any) ?? ""))).map((t) => t.id).sort().join(","),
+    [cloudTickets, stavyKPrevzeti],
+  );
+  useEffect(() => {
+    if (!supabase || !activeServiceId || stavyKPrevzeti.size === 0) {
+      setZapujckyPripravenych({});
+      return;
+    }
+    let zruseno = false;
+    (supabase.from("tickets") as any)
+      .select("id,loaner")
+      .eq("service_id", activeServiceId)
+      .in("status", [...stavyKPrevzeti])
+      .not("loaner", "is", null)
+      .is("deleted_at", null)
+      .then(({ data, error }: { data: { id: string; loaner: ZapujckaData }[] | null; error: unknown }) => {
+        if (zruseno || error || !data) return;
+        setZapujckyPripravenych(Object.fromEntries(data.map((r) => [r.id, r.loaner])));
+      });
+    return () => { zruseno = true; };
+  }, [activeServiceId, pripraveneKlic, stavyKPrevzeti]);
 
   /* Zákaznický portál a Diagnostika v detailu jsou výchozím stavem sbalené –
      při běžné práci se nečtou a odsouvaly opravy a stav o obrazovku níž. */
@@ -2368,7 +2396,7 @@ export default function Orders({
     termin: terminById.get(t.id) ?? null,
     // Číslo faktury, která zakázku kryje (i souhrnná); záloha štítek nemá.
     faktura: stitekFaktury(fakturaByTicketId[t.id]),
-    vratitZapujcku: zapujckaKVraceni((t.status as any) ?? statusById[t.id] ?? null, t.loaner)?.nazev ?? null,
+    vratitZapujcku: zapujckaKVraceni(t.id, (t.status as any) ?? statusById[t.id] ?? null, t.loaner)?.nazev ?? null,
   }), [zapujckaKVraceni, statusById, pridelovaniTechnika, clenove, zasilkyZapnuty, hasBranches, branchById, activeBranchId, nastaveniZasilek.upozorneniDni, fakturaByTicketId, odkudCestuji, terminById, nastaveniDniVeStavu]);
 
   return (
@@ -2667,7 +2695,7 @@ export default function Orders({
         prehled={detailedTicket && (
           <>
           {(() => {
-            const z = zapujckaKVraceni(statusById[detailedTicket.id] ?? (detailedTicket.status as string | null), detailedTicket.loaner);
+            const z = zapujckaKVraceni(detailedTicket.id, statusById[detailedTicket.id] ?? (detailedTicket.status as string | null), detailedTicket.loaner);
             if (!z) return null;
             const kauce = typeof z.kauce === "number" && z.kauce > 0 ? z.kauce : 0;
             return (
