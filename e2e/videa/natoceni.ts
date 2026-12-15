@@ -83,6 +83,35 @@ export async function uklidZakazku(browser: Browser, stav: Awaited<ReturnType<ty
   }
 }
 
+/**
+ * Smaže všechny zakázky daného (vymyšleného) zákazníka mimo záznam – i ty, které
+ * zůstaly po přerušeném natáčení.
+ */
+export async function uklidZakaznika(browser: Browser, stav: Awaited<ReturnType<typeof prihlaseni>>, jmeno: string) {
+  const ctx = await browser.newContext({ viewport: VELIKOST, locale: "cs-CZ", storageState: stav });
+  const page = await ctx.newPage();
+  try {
+    await page.addInitScript(([k, id]) => localStorage.setItem(k, id), [KLIC_SERVISU, DEMO_SERVIS_ID]);
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeVisible({ timeout: 60_000 });
+    await page.getByRole("button", { name: /^Vše/ }).first().click();
+    await page.getByPlaceholder("Vyhledávání…").fill(jmeno);
+    await page.waitForTimeout(1500);
+    for (let i = 0; i < 10; i++) {
+      const karta = page.locator(`:text-is("${jmeno}"):visible`).first();
+      if (!(await karta.isVisible().catch(() => false))) break;
+      await karta.click();
+      await page.getByRole("button", { name: "Další akce" }).first().click();
+      await page.getByText("Smazat zakázku").first().click();
+      await page.getByRole("button", { name: "Smazat", exact: true }).click();
+      await page.waitForTimeout(2500);
+      await page.keyboard.press("Escape").catch(() => {});
+    }
+  } finally {
+    await ctx.close();
+  }
+}
+
 /** Píše po znacích, ať je ve videu vidět, co se vyplňuje. */
 export async function napis(page: Page, pole: ReturnType<Page["locator"]>, text: string) {
   await pole.click();

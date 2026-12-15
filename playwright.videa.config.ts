@@ -21,7 +21,7 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   reporter: [["list"]],
-  timeout: 240_000,
+  timeout: 600_000,
   expect: { timeout: 30_000 },
   outputDir: "test-results/videa",
   use: {
@@ -30,7 +30,6 @@ export default defineConfig({
     locale: "cs-CZ",
     timezoneId: "Europe/Prague",
     viewport: { width: 1280, height: 800 },
-    launchOptions: { slowMo: 350 },
     screenshot: "only-on-failure",
   },
   webServer: {

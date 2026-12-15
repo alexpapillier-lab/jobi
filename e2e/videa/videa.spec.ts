@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { napis, natacej, naStranku, pauza, prihlaseni, uklidZakazku, vymyslenyTelefon } from "./natoceni";
+import { napis, natacej, naStranku, pauza, prihlaseni, uklidZakaznika, uklidZakazku, vymyslenyTelefon } from "./natoceni";
 
 /**
  * Tři videa do nápovědy. Každé je samostatný test, aby šlo přetočit jen
@@ -51,16 +51,20 @@ async function prepniStav(page: Page, zakaznik: string, z: RegExp, na: string) {
 
 test("první zakázka od příjmu po vydání", async ({ browser }) => {
   const zakaznik = "Jana Ukázková";
-  const { page, dokonci } = await natacej(browser, stav);
-  await page.goto("/");
-  await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeVisible({ timeout: 60_000 });
-  await pauza(page, 1500);
-  const kod = await prijmi(page, zakaznik, "iPhone 13", "Výměna displeje");
-  await prepniStav(page, zakaznik, /Přijato/, "Oprava");
-  await prepniStav(page, zakaznik, /Oprava/, "Připraveno");
-  await prepniStav(page, zakaznik, /Připraveno/, "Dokončeno");
-  await dokonci("prvni-zakazka");
-  await uklidZakazku(browser, stav, kod);
+  await uklidZakaznika(browser, stav, zakaznik);
+  try {
+    const { page, dokonci } = await natacej(browser, stav);
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeVisible({ timeout: 60_000 });
+    await pauza(page, 1500);
+    await prijmi(page, zakaznik, "iPhone 13", "Výměna displeje");
+    await prepniStav(page, zakaznik, /Přijato/, "Oprava");
+    await prepniStav(page, zakaznik, /Oprava/, "Připraveno");
+    await prepniStav(page, zakaznik, /Připraveno/, "Dokončeno");
+    await dokonci("prvni-zakazka");
+  } finally {
+    await uklidZakaznika(browser, stav, zakaznik);
+  }
 });
 
 test("cenová nabídka a schválení zákazníkem", async ({ browser }) => {
