@@ -201,6 +201,9 @@ insert into public.platby_prijem (id, ucet) values (true, '123456789/0100') on c
 insert into public.services (id, name, zkusebni_do) values ('70000000-0000-0000-0000-000000000003', 'Fakturace doplňků', null);
 insert into public.platby_nastaveni (service_id, tarif, cena_mesicne, aktivni, doplnky)
   values ('70000000-0000-0000-0000-000000000003', 'starter', 789, true, array['web']);
+-- Faktura za minulý měsíc kryje jen do jeho konce + splatnost (14 dní = do 15.).
+-- Delší splatnost, ať test nezávisí na dni v měsíci.
+update public.jobi_fakturace set splatnost_dni = 45;
 select set_config('request.jwt.claim.role', 'authenticated', true), set_config('request.jwt.claim.sub', 'f3b27eb3-7059-48e0-839f-de1eb988fe70', true);
 select public.jobi_faktura_vystav('70000000-0000-0000-0000-000000000003', to_char(now() - interval '1 month', 'YYYY-MM'));
 select testy.rovno(789::numeric, (select castka from public.jobi_faktury where service_id = '70000000-0000-0000-0000-000000000003'), '5 faktura Starter + web 789');

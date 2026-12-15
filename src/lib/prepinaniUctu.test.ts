@@ -54,6 +54,9 @@ function brana() {
 }
 
 const piny: Record<string, string> = {};
+/** Kolik dotazů ještě narazí na prošlý přístupový token (do ruční obnovy). */
+let prosleTokeny = 0;
+let obnovaSelze = false;
 /** Refresh tokeny, které server už nevezme (spotřebované obnovou nebo odhlášené). */
 const mrtveTokeny = new Set<string>();
 let hesla: Record<string, string> = {};
@@ -82,6 +85,12 @@ const hlavni = {
       localStorage.setItem(KLIC, JSON.stringify({ ...relace(s.user.id, verze) }));
     });
   },
+  /** Ruční obnova (supabase.auth.refreshSession) – po ní je token zase platný. */
+  async refreshSession() {
+    if (obnovaSelze) return { data: { session: null }, error: { message: "Invalid Refresh Token" } };
+    prosleTokeny = 0;
+    return { data: { session: ulozena() ?? relace("prihlaseny") }, error: null };
+  },
   /** Přihlášení heslem na hlavním klientovi – zámek nebere (auth-js 2.89, GoTrueClient.signInWithPassword). */
   async signInWithPassword({ email }: { email: string }) {
     const id = email.split("@")[0];
@@ -94,6 +103,7 @@ vi.mock("./supabaseClient", () => ({
   supabase: {
     auth: hlavni,
     async rpc(nazev: string, args: { p_user: string; p_pin?: string }) {
+      if (prosleTokeny > 0) return { data: null, error: { message: "JWT expired", code: "PGRST303" } };
       if (nazev === "over_pin") {
         if (!piny[args.p_user]) return { data: { ok: false, duvod: "bez_pinu" }, error: null };
         return { data: piny[args.p_user] === args.p_pin ? { ok: true } : { ok: false, duvod: "spatny", zbyva: 4 }, error: null };
@@ -467,5 +477,28 @@ describe("PIN a zámek", () => {
     expect(P.zamekPoMinutach(s)).toBe(0);
     P.nastavZamekPoMinutach(0, s);
     expect(s.getItem(P.KLIC_ZAMEK)).toBeNull();
+  });
+});
+
+describe("PIN po spánku počítače (prošlý token přihlášeného)", () => {
+  beforeEach(() => { prosleTokeny = 0; obnovaSelze = false; });
+
+  it("token se obnoví a PIN se ověří, žádné „JWT expired“", async () => {
+    piny["arman"] = "1234";
+    prosleTokeny = 1;
+    await expect(P.overPin("arman", "1234")).resolves.toEqual({ ok: true });
+  });
+
+  it("když obnova neprojde, je to čitelná výzva k heslu", async () => {
+    piny["arman"] = "1234";
+    prosleTokeny = 1;
+    obnovaSelze = true;
+    await expect(P.overPin("arman", "1234")).rejects.toThrow("Přihlaste se heslem");
+  });
+
+  it("rozpozná chybu tokenu podle textu i kódu", () => {
+    expect(P.jeChybaTokenu({ message: "JWT expired" })).toBe(true);
+    expect(P.jeChybaTokenu({ message: "x", code: "PGRST301" })).toBe(true);
+    expect(P.jeChybaTokenu({ message: "Nesprávný PIN" })).toBe(false);
   });
 });

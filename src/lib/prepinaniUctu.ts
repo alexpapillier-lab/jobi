@@ -124,22 +124,48 @@ function klient() {
   return supabase;
 }
 
-export async function maPin(userId: string): Promise<boolean> {
-  const { data, error } = await (klient() as any).rpc("ma_pin", { p_user: userId });
+/** Chyba prošlého nebo neplatného přístupového tokenu (PostgREST: „JWT expired“, PGRST301/303). */
+export function jeChybaTokenu(e: { message?: string; code?: string } | null | undefined): boolean {
+  if (!e) return false;
+  return /jwt/i.test(e.message ?? "") || /^PGRST30[1-3]$/.test(e.code ?? "");
+}
+
+const PRIHLASENI_VYPRSELO = "Přihlášení na tomto počítači vypršelo. Přihlaste se heslem.";
+
+/**
+ * PIN ověřuje server pod relací toho, kdo je na počítači přihlášený (i když
+ * se přepíná na kolegu). Po dlouhém spánku počítače může mít ta relace
+ * prošlý přístupový token dřív, než ho supabase-js stihne obnovit – server
+ * pak vrátí „JWT expired“ a dřív se ta hláška ukázala přímo. Teď se token
+ * jednou obnoví a dotaz zopakuje; když ani obnova neprojde, je to čitelná
+ * výzva k přihlášení heslem.
+ */
+async function rpcPinu<T>(nazev: string, args: Record<string, unknown>): Promise<T> {
+  const k = klient() as any;
+  let { data, error } = await k.rpc(nazev, args);
+  if (error && jeChybaTokenu(error)) {
+    const obnova = await k.auth.refreshSession().catch((e: unknown) => ({ error: e }));
+    if (obnova?.error || !obnova?.data?.session) throw new Error(PRIHLASENI_VYPRSELO);
+    ({ data, error } = await k.rpc(nazev, args));
+    if (error && jeChybaTokenu(error)) throw new Error(PRIHLASENI_VYPRSELO);
+  }
   if (error) throw new Error(error.message);
+  return data as T;
+}
+
+export async function maPin(userId: string): Promise<boolean> {
+  const data = await rpcPinu<unknown>("ma_pin", { p_user: userId });
   return data === true;
 }
 
 export async function nastavPin(pin: string | null): Promise<void> {
   if (pin !== null && !jePlatnyPin(pin)) throw new Error("PIN musí mít přesně čtyři číslice.");
-  const { error } = await (klient() as any).rpc("nastav_pin", { p_pin: pin });
-  if (error) throw new Error(error.message);
+  await rpcPinu<unknown>("nastav_pin", { p_pin: pin });
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(UDALOST_PIN_ZMENEN));
 }
 
 export async function overPin(userId: string, pin: string): Promise<VysledekPinu> {
-  const { data, error } = await (klient() as any).rpc("over_pin", { p_user: userId, p_pin: pin });
-  if (error) throw new Error(error.message);
+  const data = await rpcPinu<VysledekPinu | null>("over_pin", { p_user: userId, p_pin: pin });
   return (data ?? { ok: false, duvod: "spatny" }) as VysledekPinu;
 }
 
