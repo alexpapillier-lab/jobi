@@ -86,6 +86,9 @@
     },
     "email-odhlaseni": {},
     "entitlements-manage": {},
+    "error-log-anon": {
+      "smi_2xx": "veřejný zápis chyby bez přihlášení: vždy 204, nic nečte ani nevrací; ukládá bez user_id a service_id, kód s předponou anon."
+    },
     "error-logs-list": {},
     "faktury-automaticky": {
       "poznamka": "Vlastník/člen A s ticket_id servisu B → 404 (zakázka se čte pod RLS uživatele), anonym → 401. Režim souhrny jen přes is_owner_or_admin, plánované režimy (fronta, souhrny-vse) jen s tajemstvím z Vaultu."
