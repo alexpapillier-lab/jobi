@@ -5,13 +5,17 @@ nazev: Když něco nejde – nejčastější problémy
 shrnuti: Zapomenuté heslo, aplikace se nepřipojí, chybějící stránka nebo zakázky, neodeslaná SMS, tisk, smazaná zakázka, ukázková data a jak nahlásit chybu.
 obrazovky: [settings:about_help, settings:appearance_modules, settings:orders_deleted, settings:service_subscription, settings:profile_me]
 pruvodci: []
-klicova_slova: [nejde, nefunguje, chyba, problém, heslo, zapomenuté heslo, dvoufázové ověření, 2fa, ověřovací aplikace, kód z aplikace, nevidím, chybí, nahlásit chybu, podpora, ukázková data, připojení, cloud není dostupný, offline, internet, oznámení od jobi, proužek, údržba, novinka]
-overeno: 2026-12-09
+klicova_slova: [nejde, nefunguje, chyba, problém, heslo, zapomenuté heslo, pin, přepnutí účtu, dvoufázové ověření, 2fa, ověřovací aplikace, kód z aplikace, nevidím, chybí, nahlásit chybu, podpora, ukázková data, připojení, cloud není dostupný, offline, internet, oznámení od jobi, proužek, údržba, novinka]
+overeno: 2026-12-15
 ---
 
 ## Zapomněl jsem heslo
 
 Na přihlašovací obrazovce klikněte na **Zapomněl jsem heslo** a zadejte e-mail, kterým se přihlašujete. Přijde vám kód, se kterým si nastavíte nové heslo.
+
+Na sdíleném počítači to jde i z přepínače účtů: u **Přihlásit se heslem** klikněte na **Zapomněl jsem heslo**, opište kód z e-mailu, nastavte nové heslo a přihlaste se jím.
+
+Když PIN po delší pauze počítače nejde ověřit, aplikace se nejdřív sama znovu připojí. Kdyby to nestačilo, napíše, ať se přihlásíte heslem.
 
 
 Nové heslo musí mít alespoň 8 znaků. Starší kratší heslo platí dál, dokud si ho nezměníte.

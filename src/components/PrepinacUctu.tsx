@@ -8,10 +8,12 @@ import {
   cekaNaPin, dokonciPrepnuti, jePlatnyPin, jinyClovekVUlozisti, maPin, nactiZaparkovane, nastavPin, odeberZaparkovanyUcet, odemkniAktualni,
   prepniNaUcet, pridejUcetHeslem, zahodCekaniNaPin, zamcenaObrazovka, zamekPoMinutach, zamkniObrazovku, type ZaparkovanyUcet,
 } from "../lib/prepinaniUctu";
-import { klicRelace } from "../lib/supabaseClient";
 import { clearOnSignOut } from "../lib/storageInvalidation";
 
 import { textChyby } from "../utils/errorNormalizer";
+import { klicRelace, supabase } from "../lib/supabaseClient";
+import { textChybyFunkce } from "../lib/edgeFunctionError";
+import { chybaHesla, PLACEHOLDER_HESLA } from "../lib/pravidlaHesla";
 import { odhlasitTotoZarizeni } from "../lib/odhlaseni";
 /**
  * Přepínač účtů a zámek obrazovky na sdíleném počítači.
@@ -62,6 +64,10 @@ export function PrepinacUctu({ userId, email, profil }: {
   const [heslem, setHeslem] = useState<Heslem | null>(null);
   const [novyEmail, setNovyEmail] = useState("");
   const [noveHeslo, setNoveHeslo] = useState("");
+  /* Zapomenuté heslo přímo v přepínači: kód z e-mailu a nové heslo (stejné funkce jako přihlašovací obrazovka). */
+  const [obnova, setObnova] = useState<null | "kod">(null);
+  const [kodObnovy, setKodObnovy] = useState("");
+  const [hesloObnovy, setHesloObnovy] = useState("");
   /* Krok po přihlášení heslem, když účet PIN ještě nemá (nebo ho člověk zapomněl). */
   const [pinKrok, setPinKrok] = useState<{ jmeno: string } | null>(() =>
     cekaNaPinPoNacteni ? { jmeno: profil?.nickname?.trim() || email?.split("@")[0] || "účet" } : null);
@@ -75,7 +81,7 @@ export function PrepinacUctu({ userId, email, profil }: {
     maPin(userId).then(setMamPin).catch(() => setMamPin(null));
   }, [userId]);
 
-  const vynuluj = () => { setVybrany(null); setPin(""); setChyba(null); setHeslem(null); setPinKrok(null); };
+  const vynuluj = () => { setVybrany(null); setPin(""); setChyba(null); setHeslem(null); setPinKrok(null); setObnova(null); };
 
   /* Zamčení je jen v úložišti, ne ve stavu: dokud tam záznam pro tohoto
      člověka leží, obrazovka je zamčená – po F5, v nové záložce i kdyby
@@ -280,6 +286,49 @@ export function PrepinacUctu({ userId, email, profil }: {
     }
   };
 
+  const posliKodObnovy = async () => {
+    if (pracuje || !supabase) return;
+    if (!novyEmail.trim()) { setChyba("Vyplňte e-mail."); return; }
+    setPracuje(true);
+    setChyba(null);
+    try {
+      const { data, error } = await supabase.functions.invoke("password-reset-request", { body: { email: novyEmail.trim() } });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setKodObnovy("");
+      setHesloObnovy("");
+      setObnova("kod");
+    } catch (err) {
+      setChyba(await textChybyFunkce(err, "Nepodařilo se odeslat kód."));
+    } finally {
+      setPracuje(false);
+    }
+  };
+
+  const zmenHeslo = async (e: FormEvent) => {
+    e.preventDefault();
+    if (pracuje || !supabase) return;
+    if (!kodObnovy.trim()) { setChyba("Zadejte kód z e-mailu."); return; }
+    const spatne = chybaHesla(hesloObnovy);
+    if (spatne) { setChyba(spatne); return; }
+    setPracuje(true);
+    setChyba(null);
+    try {
+      const { data, error } = await supabase.functions.invoke("password-reset-confirm", {
+        body: { email: novyEmail.trim(), token: kodObnovy.trim(), newPassword: hesloObnovy },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setObnova(null);
+      setNoveHeslo("");
+      showToast("Heslo je změněné. Přihlaste se novým heslem.", "success");
+    } catch (err) {
+      setChyba(await textChybyFunkce(err, "Nepodařilo se změnit heslo."));
+    } finally {
+      setPracuje(false);
+    }
+  };
+
   const ulozNovyPin = async (e: FormEvent) => {
     e.preventDefault();
     if (pracuje) return;
@@ -458,13 +507,29 @@ export function PrepinacUctu({ userId, email, profil }: {
           </div>
         )}
 
-        {heslem && (
+        {heslem && obnova === "kod" && (
+          <form onSubmit={zmenHeslo} style={{ display: "grid", gap: 10, minWidth: 0 }}>
+            <div style={{ fontSize: 13, color: "var(--muted)" }}>
+              Pokud účet <b>{novyEmail}</b> existuje, přišel na něj e-mail s kódem. Zadejte ho a nové heslo.
+            </div>
+            <input inputMode="numeric" autoComplete="one-time-code" required autoFocus placeholder="Kód z e-mailu" value={kodObnovy} onChange={(e) => setKodObnovy(e.target.value)} disabled={pracuje} aria-label="Kód z e-mailu" style={poleStyl} />
+            <input type="password" required autoComplete="new-password" placeholder={PLACEHOLDER_HESLA} value={hesloObnovy} onChange={(e) => setHesloObnovy(e.target.value)} disabled={pracuje} aria-label="Nové heslo" style={poleStyl} />
+            {chyba && <div role="alert" style={{ color: "var(--danger, #c0392b)", fontSize: 13 }}>{chyba}</div>}
+            <div style={{ display: "flex", gap: 8, justifyContent: "space-between" }}>
+              <Button variant="ghost" size="sm" type="button" onClick={() => { setObnova(null); setChyba(null); }} disabled={pracuje}>Zpět</Button>
+              <Button variant="primary" size="sm" type="submit" disabled={pracuje || !kodObnovy || !hesloObnovy}>{pracuje ? "Ukládám…" : "Změnit heslo"}</Button>
+            </div>
+          </form>
+        )}
+
+        {heslem && !obnova && (
           <form onSubmit={pridej} style={{ display: "grid", gap: 10, minWidth: 0 }}>
             <div style={{ fontSize: 13, color: "var(--muted)" }}>
               {heslem.duvod ?? <>Přihlásí dalšího člověka heslem; <b>{jmeno}</b> zůstane přihlášený a vrátí se PINem.</>}
             </div>
             <input type="email" required autoComplete="username" placeholder="E-mail" value={novyEmail} onChange={(e) => setNovyEmail(e.target.value)} readOnly={!!heslem.userId} disabled={pracuje} aria-label="E-mail" style={{ ...poleStyl, opacity: heslem.userId ? 0.7 : 1 }} />
             <input type="password" required autoComplete="current-password" placeholder="Heslo" value={noveHeslo} onChange={(e) => setNoveHeslo(e.target.value)} disabled={pracuje} aria-label="Heslo" autoFocus={!!heslem.userId} style={poleStyl} />
+            <button type="button" onClick={posliKodObnovy} disabled={pracuje || !novyEmail} style={{ justifySelf: "start", background: "none", border: "none", padding: 0, color: "var(--accent)", fontSize: 13, cursor: "pointer" }}>Zapomněl jsem heslo</button>
             {chyba && <div role="alert" style={{ color: "var(--danger, #c0392b)", fontSize: 13 }}>{chyba}</div>}
             <div style={{ display: "flex", gap: 8, justifyContent: "space-between" }}>
               <Button variant="ghost" size="sm" type="button" onClick={() => { setHeslem(null); setChyba(null); }} disabled={pracuje}>Zpět</Button>
