@@ -1,3 +1,4 @@
+import { ohlasZobrazenouChybu } from "./zobrazeneChyby";
 import { MIN_DELKA_HESLA } from "./pravidlaHesla";
 /**
  * České hlášky pro chyby přihlášení a registrace.
@@ -56,6 +57,19 @@ const PODLE_TEXTU: Array<[string, string]> = [
  * tak nemusí řešit, jestli vůbec nějaká přišla.
  */
 export function prelozAuthChybu(chyba: AuthChyba, zaloha = "Přihlášení se nepodařilo."): string {
+  const text = prelozAuthChybuBezZapisu(chyba, zaloha);
+  // Špatné heslo nebo neověřený e-mail je běžný překlep, ne porucha aplikace.
+  const kod = chyba && (typeof chyba.error_code === "string" ? chyba.error_code : typeof chyba.code === "string" ? chyba.code : "");
+  if (chyba && !BEZ_ZAPISU.has(kod || "") && !/invalid login credentials|email not confirmed/i.test(String(chyba.message ?? ""))) {
+    ohlasZobrazenouChybu(chyba, text, "auth");
+  }
+  return text;
+}
+
+/** Odmítnutí, která způsobil člověk (heslo, e-mail), ne aplikace. */
+const BEZ_ZAPISU = new Set(["invalid_credentials", "email_not_confirmed", "weak_password", "same_password", "user_already_exists", "email_exists"]);
+
+function prelozAuthChybuBezZapisu(chyba: AuthChyba, zaloha: string): string {
   if (!chyba) return zaloha;
   const kod = typeof chyba.error_code === "string" ? chyba.error_code : typeof chyba.code === "string" ? chyba.code : "";
   const podleKodu = PODLE_KODU[kod];

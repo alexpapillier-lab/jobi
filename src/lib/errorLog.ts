@@ -13,7 +13,7 @@
  */
 
 import { getSupabaseClient } from "./supabaseClient";
-import { textChyby } from "../utils/errorNormalizer";
+import { textChybyBezZapisu } from "../utils/errorNormalizer";
 
 /**
  * ID běhu aplikace. Vzniká jednou při načtení a drží se do zavření okna.
@@ -119,7 +119,7 @@ export async function logError({ code, error, source, serviceId, context }: LogE
     if (!allowedByRateLimit()) return;
 
     // Supabase vrací chybu jako obyčejný objekt – String() z něj dělal „[object Object]“.
-    const rawMessage = error == null ? "" : textChyby(error);
+    const rawMessage = error == null ? "" : textChybyBezZapisu(error);
     const message = scrubPII(rawMessage) || "(bez hlášky)";
 
     const dedupeKey = `${code}|${message}`;
@@ -129,14 +129,37 @@ export async function logError({ code, error, source, serviceId, context }: LogE
     const client = getSupabaseClient();
     if (!client) return;
 
-    const { data: userRes } = await client.auth.getUser();
-    const userId = userRes?.user?.id;
-    // Bez přihlášení RLS zápis stejně nepustí.
-    if (!userId) return;
-
     const stack = error instanceof Error && error.stack ? scrubPII(error.stack).slice(0, MAX_STACK) : null;
+    // Automatické testy (Playwright nastaví navigator.webdriver) chyby
+    // vyvolávají schválně – výpadek sítě, odmítnutý zápis. Označí se, aby je
+    // přehled chyb ani hlídač provozu nebral jako skutečné.
+    const automat = typeof navigator !== "undefined" && navigator.webdriver === true;
+    const znacky = { session_id: SESSION_ID, ...(import.meta.env.DEV ? { dev: true } : {}), ...(automat ? { automat: true } : {}) };
+
+    // getUser ověřuje token na serveru: prošlé nebo zrušené přihlášení dá chybu
+    // a žádného uživatele – stejně jako nepřihlášený člověk.
+    const { data: userRes } = await client.auth.getUser().catch(() => ({ data: null }));
+    const userId = userRes?.user?.id;
 
     lastSentByKey.set(dedupeKey, Date.now());
+
+    if (!userId) {
+      // RLS bez platného přihlášení zápis nepustí. Chyby z přihlašovací
+      // obrazovky, z prošlého přihlášení nebo z PINu jdou přes veřejnou
+      // funkci error-log-anon (bez uživatele a servisu, s předponou anon.).
+      await client.functions.invoke("error-log-anon", {
+        body: {
+          code,
+          message,
+          stack,
+          source: source ?? null,
+          context: { ...(context ?? {}), ...znacky },
+          app_version: import.meta.env.VITE_APP_VERSION ?? null,
+          platform: detectPlatform(),
+        },
+      });
+      return;
+    }
 
     // Servis: když ho volající nepředal, vezme se aktivní z prohlížeče – bez
     // něj se v Owner → Chyby nedá filtrovat, komu co padá.
@@ -144,11 +167,6 @@ export async function logError({ code, error, source, serviceId, context }: LogE
     if (!servis) {
       try { servis = localStorage.getItem("jobsheet_active_service_id_v1"); } catch { /* bez úložiště */ }
     }
-    // Automatické testy (Playwright nastaví navigator.webdriver) chyby
-    // vyvolávají schválně – výpadek sítě, odmítnutý zápis. Označí se, aby je
-    // přehled chyb ani hlídač provozu nebral jako skutečné.
-    const automat = typeof navigator !== "undefined" && navigator.webdriver === true;
-
     await (client.from("error_logs") as unknown as {
       insert: (v: Record<string, unknown>) => Promise<unknown>;
     }).insert({
@@ -161,7 +179,7 @@ export async function logError({ code, error, source, serviceId, context }: LogE
       // Vývojový server sype chyby, které zákazník nikdy neuvidí (hlavně
       // „Should have a queue“ po hot reloadu). Nemažou se, jen se označí,
       // aby je hlídač provozu nebral jako výpadek.
-      context: { ...(context ?? {}), session_id: SESSION_ID, ...(import.meta.env.DEV ? { dev: true } : {}), ...(automat ? { automat: true } : {}) },
+      context: { ...(context ?? {}), ...znacky },
       app_version: import.meta.env.VITE_APP_VERSION ?? null,
       platform: detectPlatform(),
     });

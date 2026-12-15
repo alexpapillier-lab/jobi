@@ -1,0 +1,44 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+/**
+ * Bez platného přihlášení (prošlý token, přihlašovací obrazovka, PIN) RLS
+ * zápis do error_logs nepustí – chyba jde přes veřejnou funkci error-log-anon.
+ */
+const insert = vi.fn(async () => ({ error: null }));
+const invoke = vi.fn(async () => ({ data: null, error: null }));
+let uzivatel: string | null = null;
+
+vi.mock("./supabaseClient", () => ({
+  getSupabaseClient: () => ({
+    auth: {
+      getUser: async () =>
+        uzivatel ? { data: { user: { id: uzivatel } }, error: null } : { data: { user: null }, error: { message: "JWT expired" } },
+    },
+    from: () => ({ insert }),
+    functions: { invoke },
+  }),
+}));
+
+const { logError } = await import("./errorLog");
+
+describe("logError bez přihlášení", () => {
+  beforeEach(() => { insert.mockClear(); invoke.mockClear(); });
+
+  it("prošlé přihlášení: zápis přes error-log-anon, ne do tabulky", async () => {
+    uzivatel = null;
+    await logError({ code: "ui.zobrazena_chyba", error: "JWT expired pro jan@firma.cz", source: "/prihlaseni" });
+    expect(insert).not.toHaveBeenCalled();
+    expect(invoke).toHaveBeenCalledTimes(1);
+    const [nazev, volby] = invoke.mock.calls[0] as unknown as [string, { body: Record<string, unknown> }];
+    expect(nazev).toBe("error-log-anon");
+    expect(volby.body.message).toBe("JWT expired pro [email]");
+    expect(volby.body.code).toBe("ui.zobrazena_chyba");
+  });
+
+  it("přihlášený zapisuje rovnou do tabulky", async () => {
+    uzivatel = "u1";
+    await logError({ code: "ui.zobrazena_chyba", error: "Nepodařilo se uložit" });
+    expect(insert).toHaveBeenCalledTimes(1);
+    expect(invoke).not.toHaveBeenCalled();
+  });
+});

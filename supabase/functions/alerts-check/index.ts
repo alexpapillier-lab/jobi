@@ -39,6 +39,13 @@ const corsHeaders = {
 
 /** Kolik chyb za hodinu už není normální provoz. */
 const PRAH_CHYB = 5;
+/**
+ * Chyby, které aplikace jen ukázala člověku (ui./auth.zobrazena_chyba), a
+ * chyby nepřihlášených (anon.*) přibývají i při běžném provozu – výpadek
+ * Wi-Fi, překlep. Do „hodně chyb“ se nepočítají; e-mail až při jejich vlně.
+ */
+const PRAH_ZOBRAZENYCH = 30;
+const jeZobrazena = (code: string) => code.startsWith("ui.") || code.startsWith("auth.") || code.startsWith("anon.");
 /** Kolik pádů aplikace stačí – pád znamená bílou obrazovku u zákazníka. */
 const PRAH_PADU = 2;
 /** Stejné upozornění se neopakuje dřív než za tolik hodin. */
@@ -231,7 +238,15 @@ async function zjistitPodnety(
   }
 
   // Zbytek chyb se počítá dohromady; jednotlivá chyba je běžný provoz.
-  const ostatni = radky.filter((r) => r.code !== "react.render_crash" && !jeServerova(r.code));
+  const zobrazene = radky.filter((r) => jeZobrazena(r.code));
+  if (zobrazene.length >= PRAH_ZOBRAZENYCH) {
+    podnety.push({
+      druh: "hodne_zobrazenych_chyb",
+      nadpis: `${zobrazene.length} chyb ukázaných lidem za posledních ${popisOkna(oknoMinut)}`,
+      podrobnosti: shrnout(zobrazene),
+    });
+  }
+  const ostatni = radky.filter((r) => r.code !== "react.render_crash" && !jeServerova(r.code) && !jeZobrazena(r.code));
   if (ostatni.length >= PRAH_CHYB) {
     podnety.push({
       druh: "hodne_chyb",
@@ -243,7 +258,8 @@ async function zjistitPodnety(
   // Jedna chyba, která se opakuje v jednom servisu, znamená, že tam někdo
   // pořád dokola naráží do stejné zdi.
   const podleKombinace = new Map<string, number>();
-  for (const r of radky.filter((r) => !jeServerova(r.code))) {
+  // Zobrazené chyby mají jeden společný kód – hlídá je práh výš.
+  for (const r of radky.filter((r) => !jeServerova(r.code) && !jeZobrazena(r.code))) {
     const k = `${r.code}|${r.service_id ?? "-"}`;
     podleKombinace.set(k, (podleKombinace.get(k) ?? 0) + 1);
   }

@@ -89,7 +89,8 @@ serve(async (req) => {
     // výslovného „vcetneTestu“ se neukazují (viz _shared/testovaciUcty.ts).
     if (body?.vcetneTestu !== true) {
       q = q
-        .not("user_id", "in", `(${TESTOVACI_UCTY.join(",")})`)
+        // NOT IN s NULL dá NULL – bez „is.null“ by zmizely chyby nepřihlášených (anon.*).
+        .or(`user_id.is.null,user_id.not.in.(${TESTOVACI_UCTY.join(",")})`)
         .or("context->>dev.is.null,context->>dev.neq.true")
         .or("context->>automat.is.null,context->>automat.neq.true");
     }

@@ -1,3 +1,5 @@
+import { ohlasZobrazenouChybu } from "./zobrazeneChyby";
+
 /**
  * Text chyby z volání edge funkce, který je k něčemu.
  *
@@ -8,6 +10,12 @@
  * větu, ze které se nedá poznat, co je špatně.
  */
 export async function textChybyFunkce(err: unknown, vychozi: string): Promise<string> {
+  const text = await textChybyFunkceBezZapisu(err, vychozi);
+  ohlasZobrazenouChybu(err, text);
+  return text;
+}
+
+async function textChybyFunkceBezZapisu(err: unknown, vychozi: string): Promise<string> {
   const ctx = (err as { context?: unknown } | null)?.context;
   if (ctx && typeof (ctx as Response).clone === "function") {
     try {
