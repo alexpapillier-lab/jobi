@@ -419,6 +419,10 @@ verify_jwt = false
 [functions.password-reset-confirm]
 verify_jwt = false
 
+# Zápis chyb bez přihlášení (přihlašovací obrazovka, prošlé přihlášení, PIN).
+[functions.error-log-anon]
+verify_jwt = false
+
 [functions.capture-upload]
 verify_jwt = false
 

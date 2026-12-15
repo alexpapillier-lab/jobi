@@ -1,3 +1,5 @@
+import { ohlasZobrazenouChybu } from "../lib/zobrazeneChyby";
+
 function getErrorCode(error: unknown): string | undefined {
   if (error && typeof error === "object" && "code" in error && typeof (error as { code: unknown }).code === "string") {
     return (error as { code: string }).code;
@@ -11,6 +13,13 @@ function getErrorCode(error: unknown): string | undefined {
  * uživatel viděl místo hlášky, proč se něco neuložilo.
  */
 export function textChyby(error: unknown): string {
+  const text = textChybyBezZapisu(error);
+  ohlasZobrazenouChybu(error, text);
+  return text;
+}
+
+/** Text chyby bez zápisu do přehledu chyb – pro samotný zápis a interní porovnávání. */
+export function textChybyBezZapisu(error: unknown): string {
   if (error instanceof Error) return error.message;
   if (typeof error === "string") return error;
   if (error && typeof error === "object") {
