@@ -31,6 +31,7 @@ export default defineConfig({
     timezoneId: "Europe/Prague",
     viewport: { width: 1280, height: 800 },
     launchOptions: { slowMo: 350 },
+    screenshot: "only-on-failure",
   },
   webServer: {
     command: `npm run dev:web -- --port ${PORT} --strictPort`,

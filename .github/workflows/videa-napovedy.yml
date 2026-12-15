@@ -72,3 +72,13 @@ jobs:
           name: videa-napovedy
           path: videa/
           retention-days: 14
+
+      - name: Snímek chyby
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: videa-chyba
+          path: |
+            test-results/videa/**/*.png
+            test-results/videa/**/error-context.md
+          retention-days: 3
