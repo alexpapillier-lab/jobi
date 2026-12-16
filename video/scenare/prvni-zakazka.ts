@@ -24,7 +24,23 @@ export const prvniZakazka: Scenar = {
       kamera: [
         { cil: "seznam", podleFormatu: { "4x5": { cil: "nova" }, "9x16": { cil: "nova" } } },
         { v: { id: "formular" }, cil: "formular" },
-        { v: { id: "zarizeni" }, cil: "zarizeni", okraj: 140 },
+        // Blok Zákazník (jméno + telefon), ať je psaní čitelné.
+        // Na výšku se nevejde celý řádek: nejdřív jméno, pak telefon.
+        {
+          v: { id: "jmeno", posun: -0.2 },
+          cil: { x: 200, y: 110, w: 880, h: 110 },
+          okraj: 30,
+          podleFormatu: { "4x5": { cil: "jmeno", okraj: 30 }, "9x16": { cil: "jmeno", okraj: 30 } },
+        },
+        {
+          v: { id: "telefon", posun: -0.3 },
+          cil: { x: 200, y: 110, w: 880, h: 110 },
+          okraj: 30,
+          podleFormatu: { "4x5": { cil: "telefon", okraj: 30 }, "9x16": { cil: "telefon", okraj: 30 } },
+        },
+        // Po telefonu se formulář posune (souhlasy, přiřazení zákazníka) – oddálit.
+        { v: { id: "telefon", kraj: "do", posun: 0.2 }, cil: "formular" },
+        { v: { id: "zarizeni", posun: -0.4 }, cil: "zarizeni", okraj: 140 },
         { v: { id: "cenik", posun: -0.4 }, cil: "cenik-pred", okraj: 60 },
         { v: { id: "vytvorit", posun: -0.2 }, cil: "vytvorit", okraj: 160 },
       ],
