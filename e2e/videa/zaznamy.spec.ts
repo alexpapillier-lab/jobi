@@ -58,8 +58,16 @@ test("záznam: první zakázka", async ({ browser }) => {
     const zarizeni = page.getByPlaceholder("Název nebo typ zařízení…").first();
     await z.napis(zarizeni, "iPhone 13", "zarizeni");
     await z.pauza(500);
+    // Našeptávač zařízení: vybrat model, jak to dělá servis (a seznam zmizí).
+    const navrh = page.getByText("Apple iPhone 13", { exact: true }).first();
+    if (await navrh.isVisible().catch(() => false)) {
+      await z.klik(navrh, "zarizeni-navrh");
+      await z.pauza(400);
+    }
     const stitek = page.locator("button[aria-pressed]").filter({ hasText: /^Výměna displeje/ }).first();
     await expect(stitek).toBeVisible();
+    await stitek.scrollIntoViewIfNeeded();
+    await z.pauza(300);
     await z.znacka("cenik-pred", stitek.locator("xpath=.."));
     await z.klik(stitek, "cenik");
     await z.pauza(500);
@@ -71,7 +79,7 @@ test("záznam: první zakázka", async ({ browser }) => {
     const podnadpis = page.getByText(new RegExp(`^${zakaznik} · `)).first();
     await expect(podnadpis).toBeVisible({ timeout: 30_000 });
     await z.pauza(1200);
-    const karta = page.getByText(/Předpokládaná cena/).first().locator("xpath=ancestor::*[contains(., 'Zařízení')][1]");
+    const karta = page.getByText(/Předpokládaná cena/).first().locator("xpath=ancestor::*[.//*[normalize-space()='Zařízení']][1]");
     await z.znacka("detail", hlavickaDetailu(page, zakaznik));
     await z.znacka("predpokladana-cena", karta);
 
@@ -80,7 +88,7 @@ test("záznam: první zakázka", async ({ browser }) => {
     const celkem = page.getByText("Celková cena oprav").first();
     await celkem.scrollIntoViewIfNeeded();
     await z.pauza(700);
-    await z.znacka("cena", celkem.locator("xpath=ancestor::*[contains(., 'Kč')][1]"));
+    await z.znacka("cena", celkem.locator("xpath=ancestor::*[.//*[normalize-space()='Provedené opravy']][1]"));
     await expect(page.getByText(/3\s?490,00\s?Kč/).first()).toBeVisible();
 
     await prepniStav(z, zakaznik, /Oprava/, "Připraveno", "pripraveno");
@@ -89,7 +97,7 @@ test("záznam: první zakázka", async ({ browser }) => {
     const zaruka = page.getByText(/Záruka na opravu do/).first();
     await zaruka.scrollIntoViewIfNeeded();
     await z.pauza(900);
-    await z.znacka("zaruka", zaruka.locator("xpath=ancestor::*[contains(., 'Zařízení')][1]"));
+    await z.znacka("zaruka", zaruka.locator("xpath=ancestor::*[.//*[normalize-space()='Zařízení']][1]"));
     await z.pauza(600);
     await z.konec();
   } finally {

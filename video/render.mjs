@@ -24,11 +24,12 @@ mkdirSync(path.join(koren, "out"), { recursive: true });
 for (const c of vybrane) {
   const composition = await selectComposition({ serveUrl, id: c.id });
   const vystup = path.join(koren, "out", `${c.id}.mp4`);
+  let posledni = -1;
   console.log(`▶ ${c.id} (${(composition.durationInFrames / composition.fps).toFixed(1)} s, ${composition.width}×${composition.height})`);
   await renderMedia({
     composition, serveUrl, codec: "h264", outputLocation: vystup, crf: 18, pixelFormat: "yuv420p",
     concurrency: Number(process.env.REMOTION_SOUBEZNOST ?? 0) || null,
-    onProgress: ({ progress }) => process.stdout.write(`\r  ${Math.round(progress * 100)} %`),
+    onProgress: ({ progress }) => { const p = Math.floor(progress * 10); if (p !== posledni) { posledni = p; process.stdout.write(` ${p * 10}%`); } },
   });
   console.log(`\n  ✓ ${vystup}`);
 }

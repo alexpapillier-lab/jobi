@@ -78,7 +78,9 @@ export class Zaznam {
     cdp.on("Page.screencastFrame", (f) => {
       const soubor = `s${String(++n).padStart(6, "0")}.jpg`;
       writeFileSync(join(adresar, "snimky", soubor), Buffer.from(f.data, "base64"));
-      const t = f.metadata.timestamp ?? Date.now() / 1000;
+      // Čas příchodu snímku, ne metadata.timestamp – ten má jiné hodiny než Date.now()
+      // (v CI posun o několik sekund) a události by neseděly na obraz.
+      const t = Date.now() / 1000;
       if (!z.t0) z.t0 = t;
       z.snimky.push({ soubor, t });
       void cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {});
