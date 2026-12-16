@@ -9,7 +9,7 @@ Natáčení a střih jsou oddělené:
 2. **Render** – Remotion podle scénáře (`video/scenare/*.ts`) střihne, zrychlí,
    řídí kameru, kreslí kurzor a kliknutí, přidá titulky, úvod a závěr.
 
-Workflow **Produktová videa** (`.github/workflows/videa-produkt.yml`) udělá obojí
+Workflow **Videa do nápovědy** (`.github/workflows/videa-napovedy.yml`) udělá obojí
 a nahraje hotová videa jako artefakt. Nic nenasazuje.
 
 ## Scénář

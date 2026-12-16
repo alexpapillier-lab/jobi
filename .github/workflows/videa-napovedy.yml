@@ -1,17 +1,25 @@
 name: Videa do nápovědy
 
-# Natočí videa do appjobi.com/napoveda (E5, docs/CENTRUM_NAPOVEDY.md) v ukázkovém
-# servisu s vymyšlenými daty a nahraje je jako artefakt. Nic nenasazuje: videa
-# se z artefaktu commitují do web/napoveda/videa/ v běžném PR. Pouští se ručně,
-# když se změní obrazovka, kterou video ukazuje.
+# Videa do nápovědy a produktová videa (video/README.md): Playwright nahraje skutečnou aplikaci
+# v ukázkovém servisu s vymyšlenými daty (e2e/videa/zaznamy.spec.ts),
+# Remotion z toho podle scénáře (video/scenare) vyrenderuje hotová videa.
+# Nic nenasazuje ani nezveřejňuje – výsledky jsou jen artefakty ke kontrole.
 
 on:
   workflow_dispatch:
     inputs:
-      video:
-        description: "Které video (část názvu, např. „nabídka“). Prázdné = všechna."
+      zaznam:
+        description: "Který záznam (část názvu testu v e2e/videa/zaznamy.spec.ts)"
         type: string
-        default: ""
+        default: "první zakázka"
+      rezim:
+        description: "Režimy: showcase, tutorial (čárkou)"
+        type: string
+        default: "showcase"
+      format:
+        description: "Formáty: 16x9, 4x5, 9x16 (čárkou)"
+        type: string
+        default: "16x9,4x5,9x16"
 
 concurrency:
   # Sdílí testovací účet s E2E – běží jen jeden naráz.
@@ -24,7 +32,7 @@ permissions:
 jobs:
   videa:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
 
@@ -32,54 +40,55 @@ jobs:
         with:
           node-version: 20
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            video/package-lock.json
 
       - name: Instalace závislostí
-        run: npm ci
+        run: |
+          npm ci
+          npm ci --prefix video
 
       - name: Prohlížeč a ffmpeg
         run: |
           npx playwright install --with-deps chromium
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
 
-      - name: Natáčení
+      - name: Záznam aplikace
         env:
           E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_ROOT_OWNER_ID: ${{ secrets.VITE_ROOT_OWNER_ID }}
-          VIDEO: ${{ github.event.inputs.video }}
-        run: |
-          if [ -n "$VIDEO" ]; then
-            npx playwright test -c playwright.videa.config.ts -g "$VIDEO"
-          else
-            npx playwright test -c playwright.videa.config.ts
-          fi
-
-      - name: Převod na MP4 a WebM
-        run: |
-          mkdir -p videa
-          for f in test-results/videa-hotova/*.webm; do
-            n=$(basename "$f" .webm)
-            # H.264 pro Safari, faststart = přehraje se bez stažení celého souboru.
-            # Úvodní načítání pryč: scénář zapíše, od které sekundy je video zajímavé.
-            ss=0; [ -f "test-results/videa-hotova/$n.start" ] && ss=$(cat "test-results/videa-hotova/$n.start")
-            ffmpeg -loglevel error -y -ss "$ss" -i "$f" -c:v libx264 -preset slow -crf 26 -pix_fmt yuv420p -movflags +faststart -an "videa/$n.mp4"
-            ffmpeg -loglevel error -y -ss "$ss" -i "$f" -c:v libvpx-vp9 -b:v 0 -crf 38 -an "videa/$n.webm"
-            ffmpeg -loglevel error -y -i "test-results/videa-hotova/$n.png" -vf "scale=1280:-2" -q:v 4 "videa/$n.jpg"
-          done
-          ls -la videa
+          ZAZNAM: ${{ github.event.inputs.zaznam }}
+        run: npx playwright test -c playwright.videa.config.ts e2e/videa/zaznamy.spec.ts -g "$ZAZNAM"
 
       - uses: actions/upload-artifact@v7
         with:
-          name: videa-napovedy
-          path: videa/
+          name: zaznamy
+          path: test-results/zaznamy/
+          retention-days: 7
+
+      - name: Render (Remotion)
+        env:
+          REZIM: ${{ github.event.inputs.rezim }}
+          FORMAT: ${{ github.event.inputs.format }}
+        run: |
+          mkdir -p video/public/zaznamy
+          cp -r test-results/zaznamy/* video/public/zaznamy/
+          cd video && node render.mjs --rezim "$REZIM" --format "$FORMAT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: videa-produkt
+          path: video/out/
           retention-days: 14
 
       - name: Snímek chyby
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: videa-chyba
+          name: videa-produkt-chyba
           path: |
             test-results/videa/**/*.png
             test-results/videa/**/error-context.md
