@@ -10,6 +10,7 @@ import { Kpi, Neni, Prazdno, Skelet, Stav } from "../ui";
 import { Graf } from "../Graf";
 import type { AdminData } from "../data";
 import { useAnalytikaServisu } from "../analytika/hooky";
+import { useSamoObnova } from "../samoObnova";
 import { NAZEV_OBDOBI, NAZEV_SESKUPENI, OBDOBI, aktivnichDni, denPraha, jeObdobi, radaZeDnu, obdobiAPredtim, seskup, seskupeniProObdobi, type Obdobi, type Seskupeni } from "../analytika/rady";
 import { NAZEV_STAVU, tvar, type FunkceServisu, type StavFunkce } from "../analytika/funkce";
 import { chybiVNastaveni, fazeCyklu, krokyCyklu } from "../analytika/cyklus";
@@ -33,6 +34,7 @@ export function AnalytikaServisu({ id, s, data, cesta, kontext }: { id: string; 
   const pripraveno = !!data.nacteno;
   const a = useAnalytikaServisu(id, obdobi, kontext, pripraveno);
   const [otevrena, setOtevrena] = useState<string | null>(null);
+  useSamoObnova(a.data?.nacteno ?? null, a.nacitam, a.obnov);
   const ted = a.data?.nacteno ?? new Date();
 
   return (
@@ -41,10 +43,8 @@ export function AnalytikaServisu({ id, s, data, cesta, kontext }: { id: string; 
         <div className="ow-segment" role="group" aria-label="Období">
           {OBDOBI.map((o) => <button key={o} type="button" aria-pressed={obdobi === o} onClick={() => nastavParametry(cesta, { obdobi: o === 30 ? null : String(o) })}>{NAZEV_OBDOBI[o]}</button>)}
         </div>
-        <span className="ow-lista-pocet">
-          {a.data && <span className="ow-num" title="Čas, kdy se data načetla z databáze">Stav k {a.data.nacteno.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" })}</span>}
-        </span>
-        <button type="button" className="ow-btn" onClick={a.obnov} disabled={a.nacitam}>{a.nacitam ? "Načítám…" : "Obnovit"}</button>
+        <span className="ow-lista-pocet" />
+        <button type="button" className="ow-btn" onClick={a.obnov} disabled={a.nacitam} title={a.data ? `Obnovuje se samo každou minutu (naposledy ${a.data.nacteno.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" })})` : undefined}>{a.nacitam && !a.data ? "Načítám…" : "Obnovit"}</button>
       </div>
 
       {a.chyba ? <div className="ow-box"><Prazdno nadpis="Analytiku se nepodařilo načíst">{a.chyba}</Prazdno></div>
