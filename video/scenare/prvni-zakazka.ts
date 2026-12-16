@@ -36,11 +36,12 @@ export const prvniZakazka: Scenar = {
     },
     {
       id: "cena",
-      od: { id: "vytvorit", posun: 0.15 },
+      od: { id: "detail", posun: -0.3 },
       do: { id: "predpokladana-cena", posun: 0.1 },
       rychlost: 1.4,
       drzet: { showcase: 1.6, tutorial: 2.2 },
-      kamera: { v: { id: "predpokladana-cena" }, cil: "predpokladana-cena", okraj: 40 },
+      // Karta Zařízení s předpokládanou cenou (obdélník ze záznamu, CSS px).
+      kamera: { cil: { x: 648, y: 280, w: 513, h: 163 }, okraj: 40 },
       titulek: {
         showcase: { nadpis: "Cena se doplní z ceníku", text: "Žádné přepisování, žádné chyby v účtování" },
         tutorial: { nadpis: "2. Zakázka má číslo i cenu", text: "Předpokládaná cena se vzala z vašeho ceníku" },
@@ -52,7 +53,7 @@ export const prvniZakazka: Scenar = {
       do: { id: "oprava-hotovo", posun: 0.1 },
       rychlost: { showcase: 1.3, tutorial: 1 },
       drzet: { tutorial: 0.8 },
-      kamera: { cil: "detail", okraj: 24, podleFormatu: { "4x5": { cil: "oprava-otevrit", okraj: 120 }, "9x16": { cil: "oprava-otevrit", okraj: 90 } } },
+      kamera: { cil: "detail", okraj: 24 },
       titulek: {
         showcase: { nadpis: "Stav změníte jedním klikem", text: "Celý tým hned ví, v jaké fázi zakázka je" },
         tutorial: { nadpis: "3. Pusťte se do opravy", text: "Stav přepnete v hlavičce zakázky" },
@@ -74,7 +75,7 @@ export const prvniZakazka: Scenar = {
       do: { id: "dokonceno-hotovo", posun: 0.1 },
       rychlost: { showcase: 1.6, tutorial: 1 },
       prechod: "prolnuti",
-      kamera: { cil: "detail", okraj: 24, podleFormatu: { "4x5": { cil: "pripraveno-otevrit", okraj: 120 }, "9x16": { cil: "pripraveno-otevrit", okraj: 90 } } },
+      kamera: { cil: "detail", okraj: 24 },
       titulek: {
         showcase: { nadpis: "Připraveno, vydáno, hotovo", text: "Přehled o každé zakázce bez sešitu a lepíků" },
         tutorial: { nadpis: "5. Připraveno a vydáno", text: "Po opravě Připraveno, při vydání zákazníkovi Dokončeno" },

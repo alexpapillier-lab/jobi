@@ -72,7 +72,10 @@ export function kameraNaCil(
   w = Math.min(w, maxW);
   const h = w / pomer;
   const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
-  let x = cx - w / 2, y = cy - h / 2;
+  // Cíl širší než výřez (na výšku běžné): zarovnat k jeho levému okraji –
+  // rozhraní se čte zleva a useknutý začátek textu vypadá jako chyba.
+  let x = r.w > w ? r.x : cx - w / 2;
+  let y = r.h > h ? r.y : cy - h / 2;
   x = Math.max(0, Math.min(x, aplikace.width - w));
   y = Math.max(0, Math.min(y, aplikace.height - h));
   r = { x, y, w, h };

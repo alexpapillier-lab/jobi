@@ -36,8 +36,8 @@ export function JobiVideo(p: VideoProps) {
     <AbsoluteFill style={{ background: BARVY.plocha, fontFamily: PISMO, color: BARVY.inkoust }}>
       <Pozadi />
       {osa.uvod > 0 && osa.uvodText && (
-        <Sequence durationInFrames={osa.uvod + 10} name="Úvod">
-          <Uvod nadpis={osa.uvodText.nadpis} text={osa.uvodText.text} delka={osa.uvod + 10} formatId={p.formatId} />
+        <Sequence durationInFrames={osa.uvod} name="Úvod">
+          <Uvod nadpis={osa.uvodText.nadpis} text={osa.uvodText.text} delka={osa.uvod} formatId={p.formatId} />
         </Sequence>
       )}
       <Sequence from={osa.uvod} durationInFrames={osa.obsah} name="Aplikace">
@@ -86,7 +86,7 @@ function Uvod({ nadpis, text, delka, formatId }: { nadpis: string; text?: string
   const { fps } = useVideoConfig();
   const fmt = FORMATY[formatId];
   const vstup = spring({ frame: f, fps, config: { damping: 200 } });
-  const vystup = interpolate(f, [delka - 12, delka], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const vystup = interpolate(f, [delka - 8, delka], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const nadpisVstup = spring({ frame: f - 6, fps, config: { damping: 200 } });
   return (
     <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", opacity: vystup, gap: 36, padding: 80, textAlign: "center" }}>

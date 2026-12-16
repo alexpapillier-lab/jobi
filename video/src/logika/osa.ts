@@ -18,7 +18,8 @@ export type Usek = {
   prolnuti?: boolean;
 };
 
-export type KlicKam = { snimek: number; kamera: Kamera };
+/** Klíč kamery: do `snimek` má dojet; přejezd nezačne dřív než `nejdriv` (střih scény). */
+export type KlicKam = { snimek: number; kamera: Kamera; nejdriv: number; /** Při střihu kamera skočí bez přejezdu. */ skok?: boolean };
 export type Klik = { snimek: number; x: number; y: number };
 export type TitulekNaOse = { od: number; do: number; titulek: Titulek };
 
@@ -122,6 +123,8 @@ export function spocitejOsu(scenar: Scenar, z: ZaznamJson, rezim: Rezim, format:
       const f = k.v ? naSnimek(cas(z, k.v)) ?? zacatekSceny : zacatekSceny;
       kamera.push({
         snimek: Math.round(f),
+        nejdriv: zacatekSceny,
+        skok: !k.v && zacatekSceny > uvod,
         kamera: kameraNaCil(obdelnikCile(z, vlastni.cil), z.viewport, format, { okraj: vlastni.okraj, zoom: vlastni.zoom }),
       });
     }
@@ -135,7 +138,7 @@ export function spocitejOsu(scenar: Scenar, z: ZaznamJson, rezim: Rezim, format:
   }
 
   if (kamera.length === 0 || kamera[0].snimek > uvod) {
-    kamera.unshift({ snimek: uvod, kamera: kamera[0]?.kamera ?? kameraNaCil(null, z.viewport, format) });
+    kamera.unshift({ snimek: uvod, nejdriv: uvod, kamera: kamera[0]?.kamera ?? kameraNaCil(null, z.viewport, format) });
   }
   kamera.sort((a, b) => a.snimek - b.snimek);
 
@@ -153,12 +156,16 @@ const plynule = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t < 0.5 ? 4 * t * t * 
 /** Kamera ve snímku: k dalšímu klíči dojede za `prejezd` snímků (dorazí v čase klíče). */
 export function kameraVeSnimku(osa: Osa, f: number, prejezd = 18): Kamera {
   const k = osa.kamera;
+  // Přejezd končí v čase klíče, ale nezačne před střihem své scény
+  // (jinak by kamera mířila na místo, které ve starém záběru ještě není).
+  const start = (x: KlicKam) => (x.skok ? x.snimek : Math.max(x.snimek - prejezd, x.nejdriv));
   let i = 0;
-  while (i + 1 < k.length && k[i + 1].snimek - prejezd <= f) i++;
+  while (i + 1 < k.length && start(k[i + 1]) <= f) i++;
   const a = k[Math.max(0, i - 1)], b = k[i];
   if (i === 0) return b.kamera;
-  const start = b.snimek - prejezd;
-  const t = plynule((f - start) / prejezd);
+  if (b.skok) return b.kamera;
+  const s0 = start(b);
+  const t = plynule((f - s0) / Math.max(1, Math.max(b.snimek, s0 + prejezd) - s0));
   const m = Math.exp(Math.log(a.kamera.meritko) + (Math.log(b.kamera.meritko) - Math.log(a.kamera.meritko)) * t);
   return { x: a.kamera.x + (b.kamera.x - a.kamera.x) * t, y: a.kamera.y + (b.kamera.y - a.kamera.y) * t, meritko: m };
 }
