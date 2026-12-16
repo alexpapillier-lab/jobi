@@ -61,8 +61,10 @@ jobs:
           for f in test-results/videa-hotova/*.webm; do
             n=$(basename "$f" .webm)
             # H.264 pro Safari, faststart = přehraje se bez stažení celého souboru.
-            ffmpeg -loglevel error -y -i "$f" -c:v libx264 -preset slow -crf 26 -pix_fmt yuv420p -movflags +faststart -an "videa/$n.mp4"
-            ffmpeg -loglevel error -y -i "$f" -c:v libvpx-vp9 -b:v 0 -crf 38 -an "videa/$n.webm"
+            # Úvodní načítání pryč: scénář zapíše, od které sekundy je video zajímavé.
+            ss=0; [ -f "test-results/videa-hotova/$n.start" ] && ss=$(cat "test-results/videa-hotova/$n.start")
+            ffmpeg -loglevel error -y -ss "$ss" -i "$f" -c:v libx264 -preset slow -crf 26 -pix_fmt yuv420p -movflags +faststart -an "videa/$n.mp4"
+            ffmpeg -loglevel error -y -ss "$ss" -i "$f" -c:v libvpx-vp9 -b:v 0 -crf 38 -an "videa/$n.webm"
             ffmpeg -loglevel error -y -i "test-results/videa-hotova/$n.png" -vf "scale=1280:-2" -q:v 4 "videa/$n.jpg"
           done
           ls -la videa

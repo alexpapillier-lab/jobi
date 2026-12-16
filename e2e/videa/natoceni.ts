@@ -1,5 +1,5 @@
 import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import { mkdirSync, renameSync } from "node:fs";
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { heslo, SERVIS as E2E } from "../pomocnici";
 
 /** Ukázkový servis s vymyšlenými daty (viz scripts/snimky-pro-web.mjs). */
@@ -28,6 +28,70 @@ export async function prihlaseni(browser: Browser): Promise<Awaited<ReturnType<B
   return stav;
 }
 
+/**
+ * Kurzor a titulky do videa. Nahrávání myš nekreslí, tak ji kreslíme sami
+ * (šipka + kroužek při kliknutí). Titulek je pruh dole: window.__titulek(text).
+ */
+function prekryv() {
+  const pripoj = () => {
+    if (document.getElementById("__kurzor")) return;
+    const k = document.createElement("div");
+    k.id = "__kurzor";
+    k.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+    Object.assign(k.style, { position: "fixed", left: "-40px", top: "-40px", zIndex: "2147483647", pointerEvents: "none", filter: "drop-shadow(0 1px 2px rgba(0,0,0,.35))" });
+    document.body.appendChild(k);
+    const t = document.createElement("div");
+    t.id = "__titulek";
+    Object.assign(t.style, {
+      position: "fixed", left: "50%", bottom: "28px", transform: "translateX(-50%)", zIndex: "2147483646", pointerEvents: "none",
+      background: "rgba(17,24,39,.88)", color: "#fff", font: "600 19px/1.35 -apple-system, system-ui, sans-serif",
+      padding: "12px 22px", borderRadius: "14px", maxWidth: "80%", textAlign: "center", opacity: "0", transition: "opacity .35s",
+      boxShadow: "0 8px 24px rgba(0,0,0,.25)",
+    });
+    document.body.appendChild(t);
+  };
+  document.addEventListener("DOMContentLoaded", pripoj);
+  window.addEventListener("mousemove", (e) => {
+    pripoj();
+    const k = document.getElementById("__kurzor");
+    if (k) { k.style.left = `${e.clientX - 3}px`; k.style.top = `${e.clientY - 2}px`; }
+  }, true);
+  window.addEventListener("mousedown", (e) => {
+    const r = document.createElement("div");
+    Object.assign(r.style, {
+      position: "fixed", left: `${e.clientX - 18}px`, top: `${e.clientY - 18}px`, width: "36px", height: "36px", borderRadius: "50%",
+      border: "3px solid rgba(37,99,235,.85)", zIndex: "2147483646", pointerEvents: "none", transition: "transform .45s, opacity .45s", transform: "scale(.4)",
+    });
+    document.body.appendChild(r);
+    requestAnimationFrame(() => { r.style.transform = "scale(1.3)"; r.style.opacity = "0"; });
+    setTimeout(() => r.remove(), 600);
+  }, true);
+  (window as unknown as { __titulek: (text: string) => void }).__titulek = (text: string) => {
+    pripoj();
+    const t = document.getElementById("__titulek");
+    if (!t) return;
+    t.textContent = text;
+    t.style.opacity = text ? "1" : "0";
+  };
+}
+
+/** Ukáže (nebo s prázdným textem skryje) titulek ve videu. */
+export async function titulek(page: Page, text: string, ms = 2200) {
+  await page.evaluate((t) => (window as unknown as { __titulek?: (x: string) => void }).__titulek?.(t), text);
+  if (text) await pauza(page, ms);
+}
+
+/** Kurzor dojede k prvku a klikne – ve videu je vidět, kam se kliklo. */
+export async function klik(page: Page, prvek: ReturnType<Page["locator"]>) {
+  await prvek.scrollIntoViewIfNeeded();
+  const box = await prvek.boundingBox();
+  if (box) {
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 18 });
+    await pauza(page, 250);
+  }
+  await prvek.click();
+}
+
 /** Kontext, který se nahrává; po `dokonci` je video v CIL/<nazev>.webm. */
 export async function natacej(
   browser: Browser,
@@ -43,11 +107,18 @@ export async function natacej(
     recordVideo: { dir: "test-results/videa-surova", size: viewport },
     ...(moznosti.mobil ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}),
   });
+  const zacatekNahravani = Date.now();
+  let zacatek = 0;
   const page = await ctx.newPage();
   if (stav) await page.addInitScript(([k, id]) => localStorage.setItem(k, id), [KLIC_SERVISU, DEMO_SERVIS_ID]);
+  await page.addInitScript(prekryv);
   return {
     page,
+    /** Od teď je video zajímavé – úvodní načítání se ve workflow ořízne. */
+    oznacZacatek() { zacatek = (Date.now() - zacatekNahravani) / 1000; },
     async dokonci(nazev: string) {
+      mkdirSync(CIL, { recursive: true });
+      if (zacatek > 0) writeFileSync(`${CIL}/${nazev}.start`, zacatek.toFixed(2));
       await pauza(page, 1500);
       // Plakát pro <video preload="none"> – poslední záběr.
       mkdirSync(CIL, { recursive: true });
@@ -114,7 +185,7 @@ export async function uklidZakaznika(browser: Browser, stav: Awaited<ReturnType<
 
 /** Píše po znacích, ať je ve videu vidět, co se vyplňuje. */
 export async function napis(page: Page, pole: ReturnType<Page["locator"]>, text: string) {
-  await pole.click();
+  await klik(page, pole);
   await pole.pressSequentially(text, { delay: 45 });
 }
 

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { napis, natacej, naStranku, pauza, prihlaseni, uklidZakaznika, uklidZakazku, vymyslenyTelefon } from "./natoceni";
+import { klik, napis, natacej, naStranku, pauza, prihlaseni, titulek, uklidZakaznika, uklidZakazku, vymyslenyTelefon } from "./natoceni";
 
 /**
  * Tři videa do nápovědy. Každé je samostatný test, aby šlo přetočit jen
@@ -15,17 +15,25 @@ test.beforeAll(async ({ browser }) => {
 });
 
 /** Vyplní příjem a vrátí číslo zakázky z hlavičky otevřeného detailu. */
-async function prijmi(page: Page, zakaznik: string, zarizeni: string, zavada: string): Promise<string> {
-  await page.getByRole("button", { name: "+ Nová zakázka" }).click();
+async function prijmi(page: Page, zakaznik: string, zarizeni: string, zavada: string, zCeniku?: RegExp): Promise<string> {
+  await klik(page, page.getByRole("button", { name: "+ Nová zakázka" }));
   await pauza(page);
   await napis(page, page.getByPlaceholder("Jan Novák"), zakaznik);
   await napis(page, page.getByPlaceholder("+420 777 123 456"), vymyslenyTelefon());
-  await napis(page, page.getByPlaceholder("Název nebo typ zařízení…").first(), zarizeni);
-  await napis(page, page.getByPlaceholder("Výměna displeje, výměna baterie, diagnostika").first(), zavada);
   const bezPrirazeni = page.getByRole("button", { name: /Ne, pokračovat bez přiřazení/ });
-  if (await bezPrirazeni.isVisible().catch(() => false)) await bezPrirazeni.click();
+  if (await bezPrirazeni.isVisible().catch(() => false)) await klik(page, bezPrirazeni);
+  await napis(page, page.getByPlaceholder("Název nebo typ zařízení…").first(), zarizeni);
+  await pauza(page, 600);
+  if (zCeniku) {
+    const stitek = page.locator("button[aria-pressed]").filter({ hasText: zCeniku }).first();
+    if (await stitek.isVisible().catch(() => false)) await klik(page, stitek);
+    else await napis(page, page.getByPlaceholder("Výměna displeje, výměna baterie, diagnostika").first(), zavada);
+  } else {
+    await napis(page, page.getByPlaceholder("Výměna displeje, výměna baterie, diagnostika").first(), zavada);
+  }
+  if (await bezPrirazeni.isVisible().catch(() => false)) await klik(page, bezPrirazeni);
   await pauza(page);
-  await page.getByRole("button", { name: "Vytvořit zakázku" }).click();
+  await klik(page, page.getByRole("button", { name: "Vytvořit zakázku" }));
   const podnadpis = page.getByText(new RegExp(`^${zakaznik} · `)).first();
   await expect(podnadpis).toBeVisible({ timeout: 30_000 });
   const hlavicka = podnadpis.locator("xpath=..");
@@ -43,9 +51,9 @@ async function prepniStav(page: Page, zakaznik: string, z: RegExp, na: string) {
     .filter({ visible: true })
     .first()
     .locator("xpath=ancestor::*[.//button][1]");
-  await hlavicka.getByRole("button", { name: z }).first().click();
+  await klik(page, hlavicka.getByRole("button", { name: z }).first());
   await pauza(page);
-  await page.getByRole("button", { name: na, exact: true }).first().click();
+  await klik(page, page.getByRole("button", { name: na, exact: true }).first());
   await pauza(page, 1500);
 }
 
@@ -53,14 +61,33 @@ test("první zakázka od příjmu po vydání", async ({ browser }) => {
   const zakaznik = "Jana Ukázková";
   await uklidZakaznika(browser, stav, zakaznik);
   try {
-    const { page, dokonci } = await natacej(browser, stav);
+    const { page, dokonci, oznacZacatek } = await natacej(browser, stav);
     await page.goto("/");
     await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeVisible({ timeout: 60_000 });
-    await pauza(page, 1500);
-    await prijmi(page, zakaznik, "iPhone 13", "Výměna displeje");
+    await expect(page.getByText("Načítání zakázek")).toHaveCount(0, { timeout: 60_000 });
+    await page.mouse.move(640, 300);
+    await pauza(page, 800);
+    oznacZacatek();
+    await titulek(page, "Jak projde zakázka servisem – od příjmu po vydání", 2600);
+    await titulek(page, "1. Zákazník přinese telefon: kliknete na + Nová zakázka", 1200);
+    await titulek(page, "");
+    await prijmi(page, zakaznik, "iPhone 13", "Výměna displeje", /^Výměna displeje/);
+    await titulek(page, "Zakázka má své číslo a stav Přijato", 3000);
+    await titulek(page, "2. Pustíte se do opravy – stav přepnete na Oprava", 1200);
     await prepniStav(page, zakaznik, /Přijato/, "Oprava");
+    await titulek(page, "3. Co jste opravili, vyberete z ceníku – cena se doplní sama", 1400);
+    const vyber = page.getByRole("button", { name: /Vyberte opravu/ }).first();
+    await klik(page, vyber);
+    await pauza(page, 700);
+    const polozka = page.getByRole("listbox").getByText(/Výměna displeje/).first();
+    await klik(page, polozka);
+    await pauza(page, 1800);
+    await titulek(page, "4. Hotovo – stav Připraveno, zákazník si může přijít", 1200);
     await prepniStav(page, zakaznik, /Oprava/, "Připraveno");
+    await titulek(page, "5. Při vydání přepnete na Dokončeno – běží záruka na opravu", 1200);
     await prepniStav(page, zakaznik, /Připraveno/, "Dokončeno");
+    await pauza(page, 1500);
+    await titulek(page, "Hotovo. Celá historie zakázky zůstává v jobi.", 3000);
     await dokonci("prvni-zakazka");
   } finally {
     await uklidZakaznika(browser, stav, zakaznik);
