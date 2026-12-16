@@ -59,12 +59,6 @@ test("záznam: první zakázka", async ({ browser }) => {
     const zarizeni = page.getByPlaceholder("Název nebo typ zařízení…").first();
     await z.napis(zarizeni, "iPhone 13", "zarizeni");
     await z.pauza(500);
-    // Našeptávač zařízení: vybrat model, jak to dělá servis (a seznam zmizí).
-    const navrh = page.getByText("Apple iPhone 13", { exact: true }).first();
-    if (await navrh.isVisible().catch(() => false)) {
-      await z.klik(navrh, "zarizeni-navrh");
-      await z.pauza(400);
-    }
     const stitek = page.locator("button[aria-pressed]").filter({ hasText: /^Výměna displeje/ }).first();
     await expect(stitek).toBeVisible();
     await stitek.scrollIntoViewIfNeeded();
