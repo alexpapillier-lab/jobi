@@ -34,6 +34,9 @@ z `src/lib/cenik.ts`.
 
 ## Místně
 
+Workflow „Videa do nápovědy“ standardně jen natočí záznam (asi 2 min); render v CI
+zapne vstup `render`. Rychlejší je renderovat lokálně:
+
 ```bash
 cd video && npm ci
 # záznam z artefaktu „zaznamy“ rozbalte do video/public/zaznamy/

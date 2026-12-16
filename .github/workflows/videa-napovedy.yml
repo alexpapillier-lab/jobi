@@ -20,6 +20,10 @@ on:
         description: "Formáty: 16x9, 4x5, 9x16 (čárkou)"
         type: string
         default: "16x9,4x5,9x16"
+      render:
+        description: "Vyrenderovat videa i v CI (jinak jen záznam, render lokálně v video/)"
+        type: boolean
+        default: false
 
 concurrency:
   # Sdílí testovací účet s E2E – běží jen jeden naráz.
@@ -47,7 +51,7 @@ jobs:
       - name: Instalace závislostí
         run: |
           npm ci
-          npm install --prefix video --no-audit --no-fund
+          if [ "${{ inputs.render }}" = "true" ]; then npm install --prefix video --no-audit --no-fund; fi
 
       - name: Prohlížeč a ffmpeg
         run: |
@@ -70,6 +74,7 @@ jobs:
           retention-days: 7
 
       - name: Render (Remotion)
+        if: ${{ inputs.render }}
         env:
           REZIM: ${{ github.event.inputs.rezim }}
           FORMAT: ${{ github.event.inputs.format }}
@@ -79,6 +84,7 @@ jobs:
           cd video && node render.mjs --rezim "$REZIM" --format "$FORMAT"
 
       - uses: actions/upload-artifact@v7
+        if: ${{ inputs.render }}
         with:
           name: videa-produkt
           path: video/out/
