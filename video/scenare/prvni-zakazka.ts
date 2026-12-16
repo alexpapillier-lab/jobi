@@ -20,8 +20,7 @@ export const prvniZakazka: Scenar = {
       id: "prijem",
       od: { id: "nova", posun: -0.5 },
       do: { id: "vytvorit", posun: 0.15 },
-      rychlost: { showcase: 1.5, tutorial: 1 },
-      rychlostPsani: 3,
+      rychlostPsani: { showcase: 1.8, tutorial: 1.3 },
       kamera: [
         { cil: "seznam", podleFormatu: { "4x5": { cil: "nova" }, "9x16": { cil: "nova" } } },
         { v: { id: "formular" }, cil: "formular" },

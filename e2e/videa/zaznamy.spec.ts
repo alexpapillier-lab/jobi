@@ -62,12 +62,13 @@ test("záznam: první zakázka", async ({ browser }) => {
     const stitek = page.locator("button[aria-pressed]").filter({ hasText: /^Výměna displeje/ }).first();
     await expect(stitek).toBeVisible();
     await stitek.scrollIntoViewIfNeeded();
-    await z.pauza(300);
+    await z.pauza(600);
     await z.znacka("cenik-pred", stitek.locator("xpath=.."));
     await z.klik(stitek, "cenik");
-    await z.pauza(500);
+    await z.pauza(900);
     await z.znacka("cenik-po", stitek.locator("xpath=.."));
     if (await bezPrirazeni.isVisible().catch(() => false)) await z.klik(bezPrirazeni);
+    await z.pauza(500);
     await z.klik(page.getByRole("button", { name: "Vytvořit zakázku" }), "vytvorit");
 
     // Detail

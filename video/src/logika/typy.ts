@@ -52,7 +52,7 @@ export type Scena = {
   /** Rychlost přehrávání (2 = dvakrát rychleji). */
   rychlost?: PodleRezimu<number>;
   /** Psaní do polí se zrychlí ještě tímto násobkem. */
-  rychlostPsani?: number;
+  rychlostPsani?: PodleRezimu<number>;
   /** Kolik sekund zůstane na konci stát poslední snímek (důležitý výsledek). */
   drzet?: PodleRezimu<number>;
   kamera?: KlicKamery | KlicKamery[];

@@ -75,14 +75,15 @@ export function spocitejOsu(scenar: Scenar, z: ZaznamJson, rezim: Rezim, format:
     const zacatekSceny = snimek;
 
     // Psaní uvnitř scény se zrychlí zvlášť.
-    const psani = s.rychlostPsani
+    const rychlostPsani = podleRezimu(s.rychlostPsani, rezim) ?? 1;
+    const psani = rychlostPsani !== 1
       ? z.udalosti.flatMap((u) => (u.typ === "psani" && u.do > od && u.od < doo ? [[Math.max(u.od, od), Math.min(u.do, doo)] as const] : []))
       : [];
     const hranice: { od: number; do: number; r: number }[] = [];
     let t = od;
     for (const [po, pd] of psani.sort((a, b) => a[0] - b[0])) {
       if (po > t) hranice.push({ od: t, do: po, r: rychlost });
-      hranice.push({ od: Math.max(po, t), do: pd, r: rychlost * (s.rychlostPsani ?? 1) });
+      hranice.push({ od: Math.max(po, t), do: pd, r: rychlost * rychlostPsani });
       t = pd;
     }
     if (t < doo) hranice.push({ od: t, do: doo, r: rychlost });

@@ -119,10 +119,14 @@ export class Zaznam {
 
   /** Vyplní pole po znacích (render psaní zrychlí). */
   async napis(pole: Locator, text: string, id?: string) {
+    // Lidské tempo: kurzor má čas dojet k poli, píše se čitelně a po poli je krátký nádech.
+    await this.pauza(350);
     await this.klik(pole);
+    await this.pauza(150);
     const od = this.ted();
-    await pole.pressSequentially(text, { delay: 25 });
+    await pole.pressSequentially(text, { delay: 70 });
     this.udalosti.push({ typ: "psani", id, od, do: this.ted(), cil: await obdelnik(pole) });
+    await this.pauza(250);
   }
 
   async pauza(ms: number) {
