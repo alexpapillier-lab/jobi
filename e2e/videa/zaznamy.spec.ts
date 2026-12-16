@@ -179,7 +179,10 @@ test("záznam: fotky z telefonu", async ({ browser }) => {
 
     // Na počítači se okno s QR zavře – fotka přijde rovnou do zakázky.
     await z.klik(okno.getByRole("button", { name: /^Zavřít/ }), "qr-zavrit");
-    await z.pauza(600);
+    await z.pauza(300);
+    // Po zavření okna stránka odskočí – fotky vrátit doprostřed, ať je vidět, jak fotka přibude.
+    await fotkyPred.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "smooth" }));
+    await z.pauza(900);
     await z.znacka("ceka", fotkyPred);
 
     await tel.klik(tel.page.locator("#shutterBtn"), "spoust");

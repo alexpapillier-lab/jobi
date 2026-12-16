@@ -2,75 +2,99 @@ import type { Scenar } from "../src/logika/typy";
 
 /**
  * Pilot: zakázka od příjmu po vydání (záznam „prvni-zakazka“ z e2e/videa/zaznamy.spec.ts).
- * Showcase do 30 s, tutorial podrobněji. Titulky říkají, co to servisu přinese.
+ * Showcase ~20 s: střídá rozvržení (text vlevo, detail prvku, titulek nahoře),
+ * rutinní vyplňování vynechá a ukazuje hlavně výsledek akcí.
+ * Tutorial projde všechny kroky s popisem.
  */
 export const prvniZakazka: Scenar = {
   id: "prvni-zakazka",
   zaznam: "prvni-zakazka",
   uvod: {
-    showcase: { nadpis: "Od příjmu po vydání. Bez papírů.", delka: 1.6 },
+    showcase: { nadpis: "Od příjmu po vydání. Bez papírů.", delka: 1.5 },
     tutorial: { nadpis: "Jak projde zakázka servisem", text: "Příjem, oprava, vydání – krok za krokem", delka: 2.4 },
   },
-  zaver: {
-    showcase: { nadpis: "Zakázky, ceník a záruky na jednom místě.", delka: 3 },
-    tutorial: { nadpis: "Vyzkoušejte to na vlastních zakázkách.", delka: 3.2 },
-  },
+  zaver: { showcase: { delka: 3.4 }, tutorial: { delka: 3.4 } },
   sceny: [
+    // Showcase: jen otevření formuláře, vyplňování zákazníka přeskočí.
+    {
+      id: "prijem-start",
+      rezimy: ["showcase"],
+      od: { id: "nova", posun: -0.4 },
+      do: { id: "formular", posun: 0.5 },
+      rozvrzeni: "vlevo",
+      kamera: [{ cil: "seznam" }, { v: { id: "formular" }, cil: "formular" }],
+      titulek: { nadpis: "Nová zakázka za pár vteřin." },
+    },
+    {
+      id: "prijem-cenik",
+      rezimy: ["showcase"],
+      od: { id: "zarizeni", posun: -0.35 },
+      do: { id: "vytvorit", posun: 0.15 },
+      rozvrzeni: "vlevo",
+      prechod: "posun",
+      rychlost: 1.15,
+      rychlostPsani: 1.4,
+      kamera: [
+        { cil: "zarizeni", okraj: 150 },
+        { v: { id: "cenik", posun: -0.4 }, cil: "cenik-pred", okraj: 70 },
+        { v: { id: "vytvorit", posun: -0.1 }, cil: "vytvorit", okraj: 200 },
+      ],
+      zvyrazneni: [{ v: { id: "cenik", posun: 0.05 }, do: { id: "vytvorit", posun: -0.25 }, cil: "cenik", stitek: "Z ceníku", okraj: 6 }],
+      titulek: { nadpis: "Nová zakázka za pár vteřin." },
+    },
+    // Tutorial: celý příjem.
     {
       id: "prijem",
+      rezimy: ["tutorial"],
       od: { id: "nova", posun: -0.5 },
       do: { id: "vytvorit", posun: 0.15 },
-      rychlostPsani: { showcase: 1.8, tutorial: 1.3 },
+      rychlostPsani: 1.3,
       kamera: [
         { cil: "seznam", podleFormatu: { "4x5": { cil: "nova" }, "9x16": { cil: "nova" } } },
         { v: { id: "formular" }, cil: "formular" },
-        // Blok Zákazník (jméno + telefon), ať je psaní čitelné.
-        // Na výšku se nevejde celý řádek: nejdřív jméno, pak telefon.
         {
-          v: { id: "jmeno", posun: -0.2 },
-          cil: { x: 200, y: 110, w: 880, h: 110 },
-          okraj: 30,
+          v: { id: "jmeno", posun: -0.2 }, cil: { x: 200, y: 110, w: 880, h: 110 }, okraj: 30,
           podleFormatu: { "4x5": { cil: "jmeno", okraj: 30 }, "9x16": { cil: "jmeno", okraj: 30 } },
         },
         {
-          v: { id: "telefon", posun: -0.3 },
-          cil: { x: 200, y: 110, w: 880, h: 110 },
-          okraj: 30,
+          v: { id: "telefon", posun: -0.3 }, cil: { x: 200, y: 110, w: 880, h: 110 }, okraj: 30,
           podleFormatu: { "4x5": { cil: "telefon", okraj: 30 }, "9x16": { cil: "telefon", okraj: 30 } },
         },
-        // Po telefonu se formulář posune (souhlasy, přiřazení zákazníka) – oddálit.
         { v: { id: "telefon", kraj: "do", posun: 0.2 }, cil: "formular" },
         { v: { id: "zarizeni", posun: -0.4 }, cil: "zarizeni", okraj: 140 },
         { v: { id: "cenik", posun: -0.4 }, cil: "cenik-pred", okraj: 60 },
         { v: { id: "vytvorit", posun: -0.2 }, cil: "vytvorit", okraj: 160 },
       ],
-      titulek: {
-        showcase: { nadpis: "Příjem zakázky za pár vteřin", text: "Zákazník, zařízení a oprava z ceníku na jedné obrazovce" },
-        tutorial: { nadpis: "1. Přijměte zakázku", text: "Vyplňte zákazníka a zařízení, opravu vyberte z ceníku" },
-      },
+      zvyrazneni: [{ v: { id: "cenik", posun: 0.05 }, do: { id: "vytvorit", posun: -0.25 }, cil: "cenik", stitek: "Z ceníku", okraj: 6 }],
+      titulek: { tutorial: { nadpis: "1. Přijměte zakázku", text: "Vyplňte zákazníka a zařízení, opravu vyberte z ceníku" } },
     },
     {
       id: "cena",
       od: { id: "detail", posun: -0.3 },
       do: { id: "predpokladana-cena", posun: 0.1 },
       rychlost: 1.4,
-      drzet: { showcase: 1.6, tutorial: 2.2 },
-      // Karta Zařízení s předpokládanou cenou (obdélník ze záznamu, CSS px).
-      kamera: { cil: { x: 648, y: 280, w: 513, h: 163 }, okraj: 40 },
+      drzet: { showcase: 1.9, tutorial: 2.2 },
+      rozvrzeni: { showcase: "detail" },
+      prechod: "posun",
+      kamera: { cil: "predpokladana-cena-text", okraj: 60 },
+      zvyrazneni: [{ v: { id: "predpokladana-cena", posun: 0.05 }, cil: "predpokladana-cena-text", stitek: "Doplněno samo", okraj: 8 }],
       titulek: {
-        showcase: { nadpis: "Cena se doplní z ceníku", text: "Žádné přepisování, žádné chyby v účtování" },
+        showcase: { nadpis: "Cena se doplní sama." },
         tutorial: { nadpis: "2. Zakázka má číslo i cenu", text: "Předpokládaná cena se vzala z vašeho ceníku" },
       },
     },
     {
       id: "oprava",
-      od: { id: "oprava-otevrit", posun: -0.5 },
+      od: { id: "oprava-otevrit", posun: -0.4 },
       do: { id: "oprava-hotovo", posun: 0.1 },
-      rychlost: { showcase: 1.3, tutorial: 1 },
-      drzet: { tutorial: 0.8 },
+      rychlost: { showcase: 1.15, tutorial: 1 },
+      drzet: { showcase: 0.7, tutorial: 0.8 },
+      rozvrzeni: { showcase: "vlevo" },
+      prechod: "posun",
       kamera: { cil: "detail", okraj: 24 },
+      zvyrazneni: [{ v: { id: "oprava-hotovo", posun: -0.3 }, cil: "oprava-stav", stitek: "Celý tým to vidí", okraj: 6 }],
       titulek: {
-        showcase: { nadpis: "Stav změníte jedním klikem", text: "Celý tým hned ví, v jaké fázi zakázka je" },
+        showcase: { nadpis: "Stav změníte jedním klikem." },
         tutorial: { nadpis: "3. Pusťte se do opravy", text: "Stav přepnete v hlavičce zakázky" },
       },
     },
@@ -86,25 +110,29 @@ export const prvniZakazka: Scenar = {
     },
     {
       id: "vydani",
-      od: { id: "pripraveno-otevrit", posun: -0.4 },
+      od: { id: "pripraveno-otevrit", posun: -0.3 },
       do: { id: "dokonceno-hotovo", posun: 0.1 },
-      rychlost: { showcase: 1.6, tutorial: 1 },
+      rychlost: { showcase: 1.5, tutorial: 1 },
+      drzet: { showcase: 0.9, tutorial: 0.6 },
       prechod: "prolnuti",
       kamera: { cil: "detail", okraj: 24 },
+      zvyrazneni: [{ v: { id: "dokonceno-hotovo", posun: -0.3 }, cil: "dokonceno-stav", stitek: "Vydáno", okraj: 6 }],
       titulek: {
-        showcase: { nadpis: "Připraveno, vydáno, hotovo", text: "Přehled o každé zakázce bez sešitu a lepíků" },
+        showcase: { nadpis: "Připraveno, vydáno, hotovo." },
         tutorial: { nadpis: "5. Připraveno a vydáno", text: "Po opravě Připraveno, při vydání zákazníkovi Dokončeno" },
       },
     },
     {
       id: "zaruka",
       od: { id: "zaruka", posun: -0.1 },
-      do: { id: "zaruka", posun: 0.5 },
-      drzet: { showcase: 1.8, tutorial: 2.4 },
-      prechod: "prolnuti",
-      kamera: { cil: "zaruka", okraj: 36 },
+      do: { id: "zaruka", posun: 0.4 },
+      drzet: { showcase: 2.1, tutorial: 2.4 },
+      rozvrzeni: { showcase: "detail" },
+      prechod: "posun",
+      kamera: { cil: "zaruka-text", okraj: 60 },
+      zvyrazneni: [{ v: { id: "zaruka", posun: 0.1 }, cil: "zaruka-text", stitek: "Hlídá se samo", okraj: 8 }],
       titulek: {
-        showcase: { nadpis: "Záruka se hlídá sama", text: "Datum konce záruky vidíte u každé zakázky" },
+        showcase: { nadpis: "Záruka se spočítá sama." },
         tutorial: { nadpis: "6. Záruka běží", text: "Po vydání jobi samo spočítá, do kdy na opravu platí záruka" },
       },
     },

@@ -16,6 +16,8 @@ export type Usporadani = {
   nadpis: number;
   /** Telefon (jen rozvržení „telefon“). */
   telefon?: Obdelnik;
+  /** Nejmenší výřez pro toto rozvržení (detail přibližuje víc). */
+  minVyrez?: number;
 };
 
 export type Format = {
@@ -38,7 +40,7 @@ export const FORMATY: Record<FormatId, Format> = {
     rozvrzeni: {
       nahore: { okno: { x: 272, y: 216, w: 1376, h: 820 }, titulky: { x: 120, y: 40, w: 1680, h: 150 }, zarovnani: "stred", nadpis: 72 },
       vlevo: { okno: { x: 760, y: 110, w: 1080, h: 860 }, titulky: { x: 110, y: 110, w: 590, h: 860 }, zarovnani: "vlevo", nadpis: 88 },
-      detail: { okno: { x: 470, y: 250, w: 980, h: 640 }, titulky: { x: 120, y: 50, w: 1680, h: 150 }, zarovnani: "stred", nadpis: 72 },
+      detail: { okno: { x: 200, y: 230, w: 1520, h: 760 }, titulky: { x: 120, y: 44, w: 1680, h: 150 }, zarovnani: "stred", nadpis: 72, minVyrez: 380 },
       telefon: {
         okno: { x: 100, y: 230, w: 1180, h: 760 }, titulky: { x: 100, y: 50, w: 1180, h: 150 }, zarovnani: "vlevo", nadpis: 70,
         telefon: { x: 1370, y: 80, w: 440, h: 952 },
@@ -55,7 +57,7 @@ export const FORMATY: Record<FormatId, Format> = {
       nahore: { okno: { x: 48, y: 330, w: 984, h: 972 }, titulky: { x: 64, y: 56, w: 952, h: 250 }, zarovnani: "stred", nadpis: 78 },
       // Na výšku se text vlevo nevejde – velký text nahoře zarovnaný vlevo.
       vlevo: { okno: { x: 48, y: 400, w: 984, h: 902 }, titulky: { x: 72, y: 60, w: 936, h: 320 }, zarovnani: "vlevo", nadpis: 92 },
-      detail: { okno: { x: 90, y: 420, w: 900, h: 760 }, titulky: { x: 64, y: 70, w: 952, h: 290 }, zarovnani: "stred", nadpis: 82 },
+      detail: { okno: { x: 48, y: 400, w: 984, h: 820 }, titulky: { x: 64, y: 70, w: 952, h: 290 }, zarovnani: "stred", nadpis: 82, minVyrez: 300 },
       telefon: {
         okno: { x: 40, y: 330, w: 700, h: 560 }, titulky: { x: 64, y: 56, w: 952, h: 250 }, zarovnani: "stred", nadpis: 76,
         telefon: { x: 620, y: 450, w: 400, h: 866 },
@@ -71,7 +73,7 @@ export const FORMATY: Record<FormatId, Format> = {
     rozvrzeni: {
       nahore: { okno: { x: 48, y: 540, w: 984, h: 1280 }, titulky: { x: 64, y: 150, w: 952, h: 350 }, zarovnani: "stred", nadpis: 92 },
       vlevo: { okno: { x: 48, y: 640, w: 984, h: 1180 }, titulky: { x: 76, y: 160, w: 928, h: 440 }, zarovnani: "vlevo", nadpis: 108 },
-      detail: { okno: { x: 70, y: 640, w: 940, h: 900 }, titulky: { x: 64, y: 180, w: 952, h: 400 }, zarovnani: "stred", nadpis: 96 },
+      detail: { okno: { x: 48, y: 620, w: 984, h: 1000 }, titulky: { x: 64, y: 180, w: 952, h: 400 }, zarovnani: "stred", nadpis: 96, minVyrez: 280 },
       telefon: {
         okno: { x: 48, y: 470, w: 984, h: 620 }, titulky: { x: 64, y: 120, w: 952, h: 320 }, zarovnani: "stred", nadpis: 88,
         telefon: { x: 300, y: 840, w: 480, h: 1038 },
@@ -92,13 +94,13 @@ export function kameraNaCil(
   aplikace: { width: number; height: number },
   format: Format,
   okno: Obdelnik,
-  moznosti: { okraj?: number; zoom?: number } = {},
+  moznosti: { okraj?: number; zoom?: number; minVyrez?: number } = {},
 ): Kamera {
   const pomer = okno.w / okno.h;
   // Celá aplikace: na šířku vejde celá, na výšku co nejvíc z levé/střední části.
   const maxW = Math.min(aplikace.width, aplikace.height * pomer);
   const okraj = moznosti.okraj ?? 28;
-  const minW = Math.min(maxW, Math.max(format.minVyrez, moznosti.zoom ? maxW / moznosti.zoom : 0));
+  const minW = Math.min(maxW, Math.max(moznosti.minVyrez ?? format.minVyrez, moznosti.zoom ? maxW / moznosti.zoom : 0));
   const r: Obdelnik = cil
     ? { x: cil.x - okraj, y: cil.y - okraj, w: cil.w + 2 * okraj, h: cil.h + 2 * okraj }
     : { x: 0, y: 0, w: maxW, h: maxW / pomer };

@@ -85,7 +85,7 @@ export function spocitejOsu(scenar: Scenar, z: ZaznamJson, rezim: Rezim, format:
     const rychlost = podleRezimu(s.rychlost, rezim) ?? 1;
     const drzet = podleRezimu(s.drzet, rezim) ?? 0;
     const rozvrzeni = podleRezimu(s.rozvrzeni, rezim) ?? "nahore";
-    const okno = format.rozvrzeni[rozvrzeni].okno;
+    const { okno, minVyrez } = format.rozvrzeni[rozvrzeni];
     const zacatekSceny = snimek;
 
     // Psaní uvnitř scény se zrychlí zvlášť.
@@ -144,7 +144,7 @@ export function spocitejOsu(scenar: Scenar, z: ZaznamJson, rezim: Rezim, format:
         snimek: Math.round(f),
         nejdriv: zacatekSceny,
         skok: !k.v && zacatekSceny > uvod && prechod === "strih",
-        kamera: kameraNaCil(obdelnikCile(z, vlastni.cil), z.viewport, format, okno, { okraj: vlastni.okraj, zoom: vlastni.zoom }),
+        kamera: kameraNaCil(obdelnikCile(z, vlastni.cil), z.viewport, format, okno, { okraj: vlastni.okraj, zoom: vlastni.zoom, minVyrez }),
       });
     }
 
