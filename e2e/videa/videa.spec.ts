@@ -75,13 +75,13 @@ test("první zakázka od příjmu po vydání", async ({ browser }) => {
     await titulek(page, "Zakázka má své číslo a stav Přijato", 3000);
     await titulek(page, "2. Pustíte se do opravy – stav přepnete na Oprava", 1200);
     await prepniStav(page, zakaznik, /Přijato/, "Oprava");
-    await titulek(page, "3. Co jste opravili, vyberete z ceníku – cena se doplní sama", 1400);
-    const vyber = page.getByRole("button", { name: /Vyberte opravu/ }).first();
-    await klik(page, vyber);
-    await pauza(page, 700);
-    const polozka = page.getByRole("listbox").getByText(/Výměna displeje/).first();
-    await klik(page, polozka);
-    await pauza(page, 1800);
+    // Oprava z ceníku vybraná při příjmu už je v zakázce i s cenou – jen ji ukážeme.
+    const celkem = page.getByText("Celková cena oprav").first();
+    await celkem.scrollIntoViewIfNeeded();
+    const box = await celkem.boundingBox();
+    if (box) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 18 });
+    await titulek(page, "3. Oprava z ceníku je v zakázce i s cenou – nic nepřepisujete", 3200);
+    await expect(page.getByText(/3\s?490,00\s?Kč/).first()).toBeVisible();
     await titulek(page, "4. Hotovo – stav Připraveno, zákazník si může přijít", 1200);
     await prepniStav(page, zakaznik, /Oprava/, "Připraveno");
     await titulek(page, "5. Při vydání přepnete na Dokončeno – běží záruka na opravu", 1200);
