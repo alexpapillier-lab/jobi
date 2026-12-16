@@ -195,6 +195,25 @@ export async function uklidZakaznika(browser: Browser, stav: Awaited<ReturnType<
       await page.waitForTimeout(2500);
       await page.keyboard.press("Escape").catch(() => {});
     }
+    // I karta zákazníka, jinak ho příští natáčení nabízí a při psaní problikne
+    // „Chcete zákazníka přiřadit k této zakázce?“.
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "customers" } })));
+    const hledani = page.getByPlaceholder("Jméno, telefon, IČO, zařízení…");
+    await expect(hledani).toBeVisible({ timeout: 30_000 });
+    for (let i = 0; i < 10; i++) {
+      if (await hledani.isHidden().catch(() => true)) await page.getByRole("button", { name: "‹ Zákazníci" }).click();
+      await hledani.fill(jmeno);
+      await page.waitForTimeout(1500);
+      const radek = page.locator(`.zk-radek:visible:has-text("${jmeno}")`).first();
+      if (!(await radek.isVisible().catch(() => false))) break;
+      await radek.click();
+      const karta = page.locator("[data-karta-zakaznika]:visible").first();
+      await karta.getByRole("button", { name: "Další akce" }).click();
+      await page.getByRole("menuitem", { name: "Smazat zákazníka…" }).click();
+      await page.getByRole("button", { name: "Smazat", exact: true }).click();
+      await expect(page.getByText("Zákazník smazán", { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+      await page.waitForTimeout(1000);
+    }
   } finally {
     await ctx.close();
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { FORMATY, kameraNaCil } from "./format";
-import { kameraVeSnimku, spocitejOsu } from "./osa";
+import { FORMATY, kameraNaCil, transformace } from "./format";
+import { kameraVeSnimku, scenaVeSnimku, spocitejOsu } from "./osa";
 import type { Scenar, ZaznamJson } from "./typy";
 
 const zaznam: ZaznamJson = {
@@ -31,8 +31,8 @@ describe("časová osa videa", () => {
     expect(osa.obsah).toBe(45);
     expect(osa.celkem).toBe(30 + 45 + 60);
     expect(osa.useky.map((u) => u.rychlost)).toEqual([2, 6, 2]);
-    expect(osa.kliky).toEqual([{ snimek: 30, x: 100, y: 100 }]);
-    expect(osa.titulky).toEqual([{ od: 30, do: 75, titulek: { nadpis: "Jedna" } }]);
+    expect(osa.kliky).toEqual([{ snimek: 30, x: 100, y: 100, telefon: false }]);
+    expect(osa.titulky).toEqual([{ od: 30, do: 75, titulek: { nadpis: "Jedna" }, rozvrzeni: "nahore" }]);
   });
 
   it("scéna jen pro tutorial a zastavený snímek", () => {
@@ -49,17 +49,32 @@ describe("časová osa videa", () => {
 
   it("kamera drží poměr okna, nepřiblíží víc než dovoluje formát a nevyjede z aplikace", () => {
     for (const f of Object.values(FORMATY)) {
-      const k = kameraNaCil({ x: 1250, y: 780, w: 20, h: 10 }, zaznam.viewport, f);
-      const sirka = f.okno.w / k.meritko;
-      expect(sirka).toBeGreaterThanOrEqual(f.minVyrez - 0.01);
-      expect(k.x + sirka).toBeLessThanOrEqual(1280.01);
-      expect(k.y + sirka / (f.okno.w / f.okno.h)).toBeLessThanOrEqual(800.01);
+      for (const u of Object.values(f.rozvrzeni)) {
+        const k = kameraNaCil({ x: 1250, y: 780, w: 20, h: 10 }, zaznam.viewport, f, u.okno);
+        const t = transformace(k, u.okno, zaznam.viewport);
+        const sirka = u.okno.w / t.meritko;
+        expect(sirka).toBeGreaterThanOrEqual(Math.min(f.minVyrez, 800 * (u.okno.w / u.okno.h)) - 0.01);
+        expect(t.x + sirka).toBeLessThanOrEqual(1280.01);
+        expect(t.y + u.okno.h / t.meritko).toBeLessThanOrEqual(800.01);
+      }
     }
   });
 
   it("kamera dojede na další klíč plynule", () => {
     const osa = spocitejOsu(scenar, zaznam, "showcase", FORMATY["16x9"]);
     const k = kameraVeSnimku(osa, osa.uvod);
-    expect(k.meritko).toBeGreaterThan(1);
+    expect(k.w).toBeLessThan(1280);
+  });
+
+  it("okno přejede mezi rozvrženími scén", () => {
+    const s: Scenar = { ...scenar, sceny: [
+      { id: "s1", od: { id: "a" }, do: { id: "b" }, rozvrzeni: "vlevo" },
+      { id: "s2", od: { id: "b" }, do: { id: "c" }, rozvrzeni: "detail", prechod: "posun" },
+    ] };
+    const osa = spocitejOsu(s, zaznam, "showcase", FORMATY["16x9"]);
+    const druha = osa.sceny[1];
+    expect(scenaVeSnimku(osa, druha.od).t).toBe(0);
+    expect(scenaVeSnimku(osa, druha.od + 30).t).toBe(1);
+    expect(osa.useky.find((u) => u.sceneId === "s2")?.prechod).toBe("posun");
   });
 });

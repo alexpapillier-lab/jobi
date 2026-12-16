@@ -16,7 +16,9 @@ export function Root() {
         REZIMY.flatMap((rezim) =>
           (Object.keys(FORMATY) as FormatId[]).map((formatId) => {
             const fmt = FORMATY[formatId];
-            const vychozi: VideoProps = { scenarId: scenar.id, rezim, formatId, zaznam: scenar.zaznam, viewport: { width: 1280, height: 800 }, osa: null };
+            const vychozi: VideoProps = {
+              scenarId: scenar.id, rezim, formatId, zaznam: scenar.zaznam, viewport: { width: 1280, height: 800 }, osa: null, zvuky: true,
+            };
             return (
               <Composition
                 key={`${scenar.id}-${rezim}-${formatId}`}
@@ -28,9 +30,16 @@ export function Root() {
                 durationInFrames={FPS}
                 defaultProps={vychozi}
                 calculateMetadata={async ({ props }) => {
-                  const z = (await fetch(staticFile(`zaznamy/${scenar.zaznam}/zaznam.json`)).then((r) => r.json())) as ZaznamJson;
+                  const nacti = (soubor: string) => fetch(staticFile(`zaznamy/${scenar.zaznam}/${soubor}`)).then((r) => r.json()) as Promise<ZaznamJson>;
+                  // Záznam jiného scénáře tu být nemusí – kompozice pak zůstane prázdná.
+                  const z = await nacti("zaznam.json").catch(() => null);
+                  if (!z) return { durationInFrames: FPS, props };
+                  if (scenar.telefon) z.telefon = await nacti("telefon.json");
                   const osa = spocitejOsu(scenar, z, rezim, fmt, FPS);
-                  return { durationInFrames: osa.celkem, props: { ...props, osa, viewport: z.viewport } };
+                  return {
+                    durationInFrames: osa.celkem,
+                    props: { ...props, osa, viewport: z.viewport, telefonViewport: z.telefon?.viewport ?? null },
+                  };
                 }}
               />
             );

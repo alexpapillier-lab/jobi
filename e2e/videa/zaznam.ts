@@ -13,11 +13,16 @@ import { DEMO_SERVIS_ID, type prihlaseni } from "./natoceni";
  * zaměřit. Kurzor, přiblížení, titulky, zrychlení a formáty dělá až render
  * ve video/ podle scénáře. Záznam proto nemusí čekat „pro diváka“.
  *
- * Výstup v test-results/zaznamy/<nazev>/: zaznam.mp4 (30 fps) a zaznam.json.
+ * Výstup v test-results/zaznamy/<nazev>/: zaznam.mp4 (30 fps) a zaznam.json;
+ * záznam telefonu (`zacniTelefon`) vedle něj telefon.mp4 a telefon.json se
+ * stejnými hodinami, aby render oba ukázal souběžně.
  */
 
 export const VIEWPORT = { width: 1280, height: 800 };
 const DSF = 2;
+/** Telefon (iPhone 13/14) pro záznam mobilní stránky. */
+export const VIEWPORT_TELEFONU = { width: 390, height: 844 };
+const DSF_TELEFONU = 3;
 const KLIC_SERVISU = "jobsheet_active_service_id_v1";
 export const ZAZNAMY = "test-results/zaznamy";
 
@@ -50,13 +55,15 @@ export class Zaznam {
     private readonly cdp: CDPSession,
     private readonly nazev: string,
     private readonly adresar: string,
+    private readonly soubor: string,
+    private readonly viewport: { width: number; height: number },
+    private readonly dsf: number,
     private readonly zavri: () => Promise<void>,
   ) {}
 
   static async zacni(browser: Browser, stav: Awaited<ReturnType<typeof prihlaseni>>, nazev: string): Promise<Zaznam> {
     const adresar = join(ZAZNAMY, nazev);
     rmSync(adresar, { recursive: true, force: true });
-    mkdirSync(join(adresar, "snimky"), { recursive: true });
     const ctx = await browser.newContext({
       viewport: VIEWPORT,
       deviceScaleFactor: DSF,
@@ -66,6 +73,42 @@ export class Zaznam {
     });
     const page = await ctx.newPage();
     await page.addInitScript(([k, id]) => localStorage.setItem(k, id), [KLIC_SERVISU, DEMO_SERVIS_ID]);
+    return Zaznam.spust(page, ctx, nazev, adresar, "zaznam", VIEWPORT, DSF);
+  }
+
+  /**
+   * Telefon vedle běžícího záznamu: mobilní okno se stejnými hodinami
+   * (časy událostí i snímků se počítají od začátku záznamu počítače).
+   * Kamera prohlížeče je falešná – obraz z fotky (playwright.videa.config.ts).
+   */
+  async zacniTelefon(browser: Browser): Promise<Zaznam> {
+    const ctx = await browser.newContext({
+      viewport: VIEWPORT_TELEFONU,
+      deviceScaleFactor: DSF_TELEFONU,
+      isMobile: true,
+      hasTouch: true,
+      locale: "cs-CZ",
+      timezoneId: "Europe/Prague",
+      permissions: ["camera"],
+      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
+    });
+    const page = await ctx.newPage();
+    const t = await Zaznam.spust(page, ctx, this.nazev, this.adresar, "telefon", VIEWPORT_TELEFONU, DSF_TELEFONU, this.t0);
+    return t;
+  }
+
+  private static async spust(
+    page: Page,
+    ctx: { close(): Promise<void>; newCDPSession(p: Page): Promise<CDPSession> },
+    nazev: string,
+    adresar: string,
+    soubor: string,
+    viewport: { width: number; height: number },
+    dsf: number,
+    t0 = 0,
+  ): Promise<Zaznam> {
+    const snimky = join(adresar, `snimky-${soubor}`);
+    mkdirSync(snimky, { recursive: true });
     // Skrýt systémový kurzor i posuvníky – kurzor kreslí až render.
     await page.addInitScript(() => {
       const s = document.createElement("style");
@@ -73,23 +116,24 @@ export class Zaznam {
       document.addEventListener("DOMContentLoaded", () => document.head.appendChild(s));
     });
     const cdp = await ctx.newCDPSession(page);
-    const z = new Zaznam(page, cdp, nazev, adresar, () => ctx.close());
+    const z = new Zaznam(page, cdp, nazev, adresar, soubor, viewport, dsf, () => ctx.close());
+    z.t0 = t0;
     let n = 0;
     cdp.on("Page.screencastFrame", (f) => {
-      const soubor = `s${String(++n).padStart(6, "0")}.jpg`;
-      writeFileSync(join(adresar, "snimky", soubor), Buffer.from(f.data, "base64"));
+      const jmeno = `s${String(++n).padStart(6, "0")}.jpg`;
+      writeFileSync(join(snimky, jmeno), Buffer.from(f.data, "base64"));
       // Čas příchodu snímku, ne metadata.timestamp – ten má jiné hodiny než Date.now()
       // (v CI posun o několik sekund) a události by neseděly na obraz.
       const t = Date.now() / 1000;
       if (!z.t0) z.t0 = t;
-      z.snimky.push({ soubor, t });
+      z.snimky.push({ soubor: jmeno, t });
       void cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {});
     });
     await cdp.send("Page.startScreencast", {
       format: "jpeg",
       quality: 92,
-      maxWidth: VIEWPORT.width * DSF,
-      maxHeight: VIEWPORT.height * DSF,
+      maxWidth: viewport.width * dsf,
+      maxHeight: viewport.height * dsf,
       everyNthFrame: 1,
     });
     return z;
@@ -133,10 +177,10 @@ export class Zaznam {
     await this.page.waitForTimeout(ms);
   }
 
-  /** Ukončí záznam a složí zaznam.mp4 (30 fps) + zaznam.json. */
-  async konec(): Promise<ZaznamJson> {
-    await this.pauza(500);
-    const konec = this.ted();
+  /** Ukončí záznam a složí <soubor>.mp4 (30 fps) + <soubor>.json; `do` = společný konec s druhým záznamem. */
+  async konec(doCasu?: number): Promise<ZaznamJson> {
+    if (doCasu === undefined) await this.pauza(500);
+    const konec = doCasu ?? this.ted();
     await this.cdp.send("Page.stopScreencast").catch(() => {});
     await this.zavri();
     const fps = 30;
@@ -144,24 +188,26 @@ export class Zaznam {
     // Screencast posílá snímky jen při změně a někdy v dávkách. Složíme přesnou
     // řadu po 1/30 s: pro každý výstupní snímek poslední zachycený do té doby
     // (pevné odkazy, žádné kopírování). Délka videa pak sedí s časovou osou.
-    mkdirSync(join(this.adresar, "rada"), { recursive: true });
+    const rada = join(this.adresar, `rada-${this.soubor}`);
+    const snimky = join(this.adresar, `snimky-${this.soubor}`);
+    mkdirSync(rada, { recursive: true });
     const pocet = Math.max(1, Math.round(konec * fps));
     let j = 0;
     for (let k = 0; k < pocet; k++) {
       const t = this.t0 + k / fps;
       while (j + 1 < this.snimky.length && this.snimky[j + 1].t <= t) j++;
-      linkSync(join(this.adresar, "snimky", this.snimky[j].soubor), join(this.adresar, "rada", `r${String(k).padStart(6, "0")}.jpg`));
+      linkSync(join(snimky, this.snimky[j].soubor), join(rada, `r${String(k).padStart(6, "0")}.jpg`));
     }
     execFileSync("ffmpeg", [
-      "-loglevel", "error", "-y", "-framerate", String(fps), "-i", "rada/r%06d.jpg",
-      "-vf", `scale=${VIEWPORT.width * DSF}:${VIEWPORT.height * DSF}:flags=lanczos`,
+      "-loglevel", "error", "-y", "-framerate", String(fps), "-i", `rada-${this.soubor}/r%06d.jpg`,
+      "-vf", `scale=${this.viewport.width * this.dsf}:${this.viewport.height * this.dsf}:flags=lanczos`,
       "-c:v", "libx264", "-preset", "medium", "-crf", "14", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-      "zaznam.mp4",
+      `${this.soubor}.mp4`,
     ], { cwd: this.adresar });
-    rmSync(join(this.adresar, "rada"), { recursive: true, force: true });
-    rmSync(join(this.adresar, "snimky"), { recursive: true, force: true });
-    const json: ZaznamJson = { nazev: this.nazev, viewport: VIEWPORT, dsf: DSF, fps, delka: konec, udalosti: this.udalosti };
-    writeFileSync(join(this.adresar, "zaznam.json"), JSON.stringify(json, null, 2));
+    rmSync(rada, { recursive: true, force: true });
+    rmSync(snimky, { recursive: true, force: true });
+    const json: ZaznamJson = { nazev: this.nazev, viewport: this.viewport, dsf: this.dsf, fps, delka: konec, udalosti: this.udalosti };
+    writeFileSync(join(this.adresar, `${this.soubor}.json`), JSON.stringify(json, null, 2));
     return json;
   }
 }

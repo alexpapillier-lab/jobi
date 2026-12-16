@@ -17,9 +17,13 @@ export type ZaznamJson = {
   fps: number;
   delka: number;
   udalosti: Udalost[];
+  /** Záznam telefonu se stejnými hodinami (doplní ho načtení, pokud ho scénář chce). */
+  telefon?: ZaznamJson;
 };
 
 export type Rezim = "tutorial" | "showcase";
+/** Kompozice scény: titulek nahoře, velký text vlevo, detail prvku, počítač s telefonem. */
+export type Rozvrzeni = "nahore" | "vlevo" | "detail" | "telefon";
 export type FormatId = "16x9" | "4x5" | "9x16";
 
 /** Hodnota, která se může lišit podle režimu. */
@@ -45,6 +49,18 @@ export type KlicKamery = {
 
 export type Titulek = { nadpis: string; text?: string };
 
+/** Jemné zvýraznění prvku (rámeček se září, volitelně štítek s výsledkem). */
+export type Zvyrazneni = {
+  /** Od kdy (výchozí začátek scény) a do kdy (výchozí konec scény). */
+  v?: Kotva;
+  do?: Kotva;
+  cil: Cil;
+  /** Krátký štítek u prvku, např. „Z ceníku“. */
+  stitek?: string;
+  /** Odsazení rámečku od prvku v CSS px. */
+  okraj?: number;
+};
+
 export type Scena = {
   id: string;
   od: Kotva;
@@ -58,7 +74,10 @@ export type Scena = {
   kamera?: KlicKamery | KlicKamery[];
   titulek?: PodleRezimu<Titulek | null>;
   /** Přechod z předchozí scény. */
-  prechod?: "strih" | "prolnuti";
+  prechod?: "strih" | "prolnuti" | "posun";
+  /** Kompozice scény (výchozí „nahore“). */
+  rozvrzeni?: PodleRezimu<Rozvrzeni>;
+  zvyrazneni?: Zvyrazneni[];
   /** Ve kterých režimech scéna je (výchozí oba). */
   rezimy?: Rezim[];
 };
@@ -67,6 +86,8 @@ export type Scenar = {
   id: string;
   /** Název složky záznamu (video/public/zaznamy/<zaznam>/). */
   zaznam: string;
+  /** Záznam telefonu ve stejné složce (telefon.mp4 + telefon.json, stejné hodiny). */
+  telefon?: boolean;
   uvod?: PodleRezimu<{ nadpis: string; text?: string; delka?: number } | null>;
   zaver?: PodleRezimu<{ nadpis?: string; delka?: number } | null>;
   sceny: Scena[];
