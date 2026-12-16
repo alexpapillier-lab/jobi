@@ -1,6 +1,6 @@
 import type { Browser, CDPSession, Locator, Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { linkSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DEMO_SERVIS_ID, type prihlaseni } from "./natoceni";
 
@@ -137,24 +137,25 @@ export class Zaznam {
     await this.zavri();
     const fps = 30;
     if (this.snimky.length === 0) throw new Error("Záznam nemá žádné snímky.");
-    // Screencast posílá snímky jen při změně – délka snímku = do dalšího.
-    const radky: string[] = [];
-    this.snimky.forEach((s, i) => {
-      const dalsi = this.snimky[i + 1]?.t ?? this.t0 + konec;
-      // Skutečná délka i pod 1/30 s – snímky chodí v dávkách a zaokrouhlení
-      // nahoru by video natáhlo proti časové ose (fps filtr je pak vybere).
-      radky.push(`file 'snimky/${s.soubor}'`, `duration ${Math.max(0.001, dalsi - s.t).toFixed(4)}`);
-    });
-    radky.push(`file 'snimky/${this.snimky[this.snimky.length - 1].soubor}'`);
-    writeFileSync(join(this.adresar, "snimky.txt"), radky.join("\n"));
+    // Screencast posílá snímky jen při změně a někdy v dávkách. Složíme přesnou
+    // řadu po 1/30 s: pro každý výstupní snímek poslední zachycený do té doby
+    // (pevné odkazy, žádné kopírování). Délka videa pak sedí s časovou osou.
+    mkdirSync(join(this.adresar, "rada"), { recursive: true });
+    const pocet = Math.max(1, Math.round(konec * fps));
+    let j = 0;
+    for (let k = 0; k < pocet; k++) {
+      const t = this.t0 + k / fps;
+      while (j + 1 < this.snimky.length && this.snimky[j + 1].t <= t) j++;
+      linkSync(join(this.adresar, "snimky", this.snimky[j].soubor), join(this.adresar, "rada", `r${String(k).padStart(6, "0")}.jpg`));
+    }
     execFileSync("ffmpeg", [
-      "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", "snimky.txt",
-      "-vf", `fps=${fps},scale=${VIEWPORT.width * DSF}:${VIEWPORT.height * DSF}:flags=lanczos`,
+      "-loglevel", "error", "-y", "-framerate", String(fps), "-i", "rada/r%06d.jpg",
+      "-vf", `scale=${VIEWPORT.width * DSF}:${VIEWPORT.height * DSF}:flags=lanczos`,
       "-c:v", "libx264", "-preset", "medium", "-crf", "14", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
       "zaznam.mp4",
     ], { cwd: this.adresar });
+    rmSync(join(this.adresar, "rada"), { recursive: true, force: true });
     rmSync(join(this.adresar, "snimky"), { recursive: true, force: true });
-    rmSync(join(this.adresar, "snimky.txt"), { force: true });
     const json: ZaznamJson = { nazev: this.nazev, viewport: VIEWPORT, dsf: DSF, fps, delka: konec, udalosti: this.udalosti };
     writeFileSync(join(this.adresar, "zaznam.json"), JSON.stringify(json, null, 2));
     return json;
