@@ -74,7 +74,7 @@ test("záznam: první zakázka", async ({ browser }) => {
     const podnadpis = page.getByText(new RegExp(`^${zakaznik} · `)).first();
     await expect(podnadpis).toBeVisible({ timeout: 30_000 });
     await z.pauza(1200);
-    const karta = page.getByText(/Předpokládaná cena/).first().locator("xpath=ancestor::*[.//*[normalize-space()='Zařízení']][1]");
+    const karta = page.getByText("Zařízení", { exact: true }).filter({ visible: true }).first().locator("xpath=ancestor::*[contains(., 'Předpokládaná cena')][1]");
     await z.znacka("detail", hlavickaDetailu(page, zakaznik));
     await z.znacka("predpokladana-cena", karta);
 

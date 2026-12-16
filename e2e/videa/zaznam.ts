@@ -141,7 +141,9 @@ export class Zaznam {
     const radky: string[] = [];
     this.snimky.forEach((s, i) => {
       const dalsi = this.snimky[i + 1]?.t ?? this.t0 + konec;
-      radky.push(`file 'snimky/${s.soubor}'`, `duration ${Math.max(1 / fps, dalsi - s.t).toFixed(4)}`);
+      // Skutečná délka i pod 1/30 s – snímky chodí v dávkách a zaokrouhlení
+      // nahoru by video natáhlo proti časové ose (fps filtr je pak vybere).
+      radky.push(`file 'snimky/${s.soubor}'`, `duration ${Math.max(0.001, dalsi - s.t).toFixed(4)}`);
     });
     radky.push(`file 'snimky/${this.snimky[this.snimky.length - 1].soubor}'`);
     writeFileSync(join(this.adresar, "snimky.txt"), radky.join("\n"));
