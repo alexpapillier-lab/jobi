@@ -4,7 +4,7 @@
  * načítá zvlášť: když jeden selže, zbytek adminu funguje dál a Přehled
  * řekne, co se nenačetlo.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase, supabaseAnonKey, supabaseFetch, supabaseUrl } from "../lib/supabaseClient";
 import { obdobiZData, prevedPlatbu, type PlatbaServisu } from "../lib/platbyServisu";
 import { textChyby } from "../utils/errorNormalizer";
@@ -87,6 +87,9 @@ export type AdminData = {
 
 const PRAZDNA: AdminData = { servisy: [], naroky: [], platby: [], chyby: [], sms: null, fakturace: null, zakazky: null, pobocek: null, selhalo: {}, nacteno: null, nacitam: true };
 
+/** Jak často se Owner sám obnovuje (jen při viditelné kartě). */
+export const AUTO_OBNOVA_MS = 60_000;
+
 export function useAdminData(zapnuto: boolean): AdminData & { obnov: () => Promise<void> } {
   const [data, setData] = useState<AdminData>(PRAZDNA);
 
@@ -141,6 +144,25 @@ export function useAdminData(zapnuto: boolean): AdminData & { obnov: () => Promi
   // obnov() nastavuje stav až po await (načtení dat), ne synchronně v efektu.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (zapnuto) void obnov(); }, [zapnuto, obnov]);
+
+  // Samo se obnovuje: každou minutu, když je karta vidět, a hned po návratu
+  // na kartu, pokud jsou data starší než minuta. Jedno načtení naráz.
+  const nactenoRef = useRef<Date | null>(null);
+  const bezi = useRef(false);
+  useEffect(() => { nactenoRef.current = data.nacteno; bezi.current = data.nacitam; }, [data.nacteno, data.nacitam]);
+  useEffect(() => {
+    if (!zapnuto) return;
+    const zkus = () => {
+      if (document.visibilityState !== "visible" || bezi.current) return;
+      const n = nactenoRef.current;
+      if (n && Date.now() - n.getTime() < AUTO_OBNOVA_MS - 1000) return;
+      bezi.current = true;
+      void obnov();
+    };
+    const t = window.setInterval(zkus, AUTO_OBNOVA_MS);
+    document.addEventListener("visibilitychange", zkus);
+    return () => { window.clearInterval(t); document.removeEventListener("visibilitychange", zkus); };
+  }, [zapnuto, obnov]);
 
   // Stabilní identita: Owner se překresluje při každé změně adresy (i při psaní
   // do hledání). Nový objekt při každém renderu by zneplatnil všechny useMemo

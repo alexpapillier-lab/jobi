@@ -239,8 +239,7 @@ function Owner() {
             <button type="button" className="ow-btn ow-jen-mobil" data-tichy data-ikona onClick={() => setPaleta(true)} aria-label="Hledat servis, zájemce, fakturu nebo obrazovku" title="Hledat">
               <Ikona><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></Ikona>
             </button>
-            {data.nacteno && <span className="ow-dim ow-num ow-skryt-mobil">Stav k {data.nacteno.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" })}</span>}
-            <button type="button" className="ow-btn" data-tichy data-ikona onClick={() => void data.obnov()} disabled={data.nacitam} aria-label="Obnovit data" title="Obnovit data">
+            <button type="button" className="ow-btn" data-tichy data-ikona onClick={() => void data.obnov()} disabled={data.nacitam} aria-label="Obnovit data" title={data.nacteno ? `Obnovuje se samo každou minutu (naposledy ${data.nacteno.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" })})` : "Obnovit data"}>
               <Ikona><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></Ikona>
             </button>
           </div>
