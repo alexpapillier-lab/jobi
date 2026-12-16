@@ -47,7 +47,7 @@ jobs:
       - name: Instalace závislostí
         run: |
           npm ci
-          npm ci --prefix video
+          npm install --prefix video --no-audit --no-fund
 
       - name: Prohlížeč a ffmpeg
         run: |
