@@ -76,8 +76,14 @@ export const prvniZakazka: Scenar = {
       drzet: { showcase: 1.9, tutorial: 2.2 },
       rozvrzeni: { showcase: "detail" },
       prechod: "posun",
-      kamera: { cil: "predpokladana-cena-text", okraj: 60 },
-      zvyrazneni: [{ v: { id: "predpokladana-cena", posun: 0.05 }, cil: "predpokladana-cena-text", stitek: "Doplněno samo", okraj: 8 }],
+      // Karta Zařízení a řádek s cenou (obdélníky ze záznamu v CSS px – značka
+      // „predpokladana-cena-text“ chytá skrytý řádek v seznamu za detailem).
+      kamera: {
+        cil: { x: 650, y: 280, w: 510, h: 162 }, okraj: 24,
+        // Na výšku jen řádky opravy a ceny, ať jsou čitelné na telefonu.
+        podleFormatu: { "4x5": { cil: { x: 664, y: 378, w: 262, h: 48 }, okraj: 18 }, "9x16": { cil: { x: 664, y: 378, w: 262, h: 48 }, okraj: 18 } },
+      },
+      zvyrazneni: [{ v: { id: "predpokladana-cena", posun: 0.05 }, cil: { x: 670, y: 400, w: 254, h: 22 }, stitek: "Doplněno z ceníku", okraj: 8 }],
       titulek: {
         showcase: { nadpis: "Cena se doplní sama." },
         tutorial: { nadpis: "2. Zakázka má číslo i cenu", text: "Předpokládaná cena se vzala z vašeho ceníku" },

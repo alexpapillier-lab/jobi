@@ -75,8 +75,8 @@ export const FORMATY: Record<FormatId, Format> = {
       vlevo: { okno: { x: 48, y: 640, w: 984, h: 1180 }, titulky: { x: 76, y: 160, w: 928, h: 440 }, zarovnani: "vlevo", nadpis: 108 },
       detail: { okno: { x: 48, y: 620, w: 984, h: 1000 }, titulky: { x: 64, y: 180, w: 952, h: 400 }, zarovnani: "stred", nadpis: 96, minVyrez: 280 },
       telefon: {
-        okno: { x: 48, y: 470, w: 984, h: 620 }, titulky: { x: 64, y: 120, w: 952, h: 320 }, zarovnani: "stred", nadpis: 88,
-        telefon: { x: 300, y: 840, w: 480, h: 1038 },
+        okno: { x: 48, y: 380, w: 984, h: 640 }, titulky: { x: 64, y: 100, w: 952, h: 260 }, zarovnani: "stred", nadpis: 88,
+        telefon: { x: 330, y: 1000, w: 420, h: 909 },
       },
     },
   },

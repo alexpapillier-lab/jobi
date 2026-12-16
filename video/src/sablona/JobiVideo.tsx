@@ -30,7 +30,7 @@ export type VideoProps = {
 /** Zkušební doba jako na webu (appjobi.com, sekce Ceník). */
 const ZKUSEBNI_DNY = 30;
 const nejnizsiCena = Math.min(...TARIFY.map((t) => t.cena));
-const kc = (n: number) => `${n.toLocaleString("cs-CZ")} Kč`;
+const kc = (n: number) => `${n.toLocaleString("cs-CZ")}\u00a0Kč`;
 const VYCHOZI_ZAVER = "Vytvořeno servisáky pro servisáky.";
 
 const pruzina = (frame: number, fps: number, damping = 200) => spring({ frame, fps, config: { damping } });
@@ -309,9 +309,12 @@ function Zvyrazneni({ r, d, zbyva, stitek, okno, pismo }: { r: Obdelnik; d: numb
   const vlna = d > 0 ? Math.max(0, 1 - d / 24) : 0;
   const o = Math.min(1, Math.max(0, v)) * pryc;
   const sk = pruzina(d - 6, fps, 14);
-  // Štítek nad pravým horním rohem, ale uvnitř okna.
-  const sx = Math.min(r.x + r.w, okno.w - 20);
-  const sy = Math.max(r.y - 12, pismo * 2.4);
+  // Štítek vpravo vedle prvku, když se tam vejde (uvnitř okna).
+  const sirkaStitku = (stitek?.length ?? 0) * pismo * 0.56 + pismo * 3.2;
+  const vpravo = r.x + r.w + 16 + sirkaStitku < okno.w - 12;
+  const sx = vpravo ? r.x + r.w + 16 + sirkaStitku : Math.min(r.x + r.w, okno.w - 20);
+  // Jinak pod prvek (nad ním bývá popisek, který by štítek zakryl).
+  const sy = vpravo ? r.y + r.h / 2 + pismo * 0.95 : Math.min(r.y + r.h + 14 + pismo * 2, okno.h - 12);
   return (
     <>
       <div style={{
