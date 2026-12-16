@@ -30,6 +30,8 @@ export default defineConfig({
     locale: "cs-CZ",
     timezoneId: "Europe/Prague",
     viewport: { width: 1280, height: 800 },
+    // Zaseknutý krok spadne hned, ne až po limitu celého natáčení.
+    actionTimeout: 20_000,
     screenshot: "only-on-failure",
   },
   webServer: {

@@ -8,6 +8,22 @@ const KLIC_SERVISU = "jobsheet_active_service_id_v1";
 const VELIKOST = { width: 1280, height: 800 };
 export const CIL = "test-results/videa-hotova";
 
+const DEMO_NAZEV = "Servis Novák";
+
+/**
+ * Ověří, že je otevřený ukázkový servis (testovací účet má i jiné), jinak
+ * ho přepne. Natáčení ani úklid nesmí běžet v jiném servisu.
+ */
+export async function zajistiDemoServis(page: Page) {
+  const prepinac = page.getByRole("button", { name: /^Servis: / }).first();
+  await expect(prepinac).toBeVisible({ timeout: 60_000 });
+  if ((await prepinac.getAttribute("aria-label")) !== `Servis: ${DEMO_NAZEV}`) {
+    await prepinac.click();
+    await page.getByRole("listbox").getByText(DEMO_NAZEV, { exact: true }).first().click();
+  }
+  await expect(page.getByRole("button", { name: `Servis: ${DEMO_NAZEV}` }).first()).toBeVisible({ timeout: 30_000 });
+}
+
 export const pauza = (page: Page, ms = 900) => page.waitForTimeout(ms);
 
 /**
@@ -165,6 +181,7 @@ export async function uklidZakaznika(browser: Browser, stav: Awaited<ReturnType<
     await page.addInitScript(([k, id]) => localStorage.setItem(k, id), [KLIC_SERVISU, DEMO_SERVIS_ID]);
     await page.goto("/");
     await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeVisible({ timeout: 60_000 });
+    await zajistiDemoServis(page);
     await page.getByRole("button", { name: /^Vše/ }).first().click();
     await page.getByPlaceholder("Vyhledávání…").fill(jmeno);
     await page.waitForTimeout(1500);

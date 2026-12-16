@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { prihlaseni, uklidZakaznika, vymyslenyTelefon } from "./natoceni";
+import { prihlaseni, uklidZakaznika, vymyslenyTelefon, zajistiDemoServis } from "./natoceni";
 import { Zaznam } from "./zaznam";
 
 /**
@@ -40,6 +40,7 @@ test("záznam: první zakázka", async ({ browser }) => {
     await page.goto("/");
     const nova = page.getByRole("button", { name: "+ Nová zakázka" });
     await expect(nova).toBeVisible({ timeout: 60_000 });
+    await zajistiDemoServis(page);
     await expect(page.getByText("Načítání zakázek")).toHaveCount(0, { timeout: 60_000 });
     await z.pauza(600);
     await z.znacka("seznam", page.locator("main").first());
