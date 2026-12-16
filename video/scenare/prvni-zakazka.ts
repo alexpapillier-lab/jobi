@@ -20,9 +20,17 @@ export const prvniZakazka: Scenar = {
       id: "prijem-start",
       rezimy: ["showcase"],
       od: { id: "nova", posun: -0.4 },
-      do: { id: "formular", posun: 0.5 },
+      // Jméno a telefon se píšou zrychleně, ale bez skoku – formulář se vyplňuje před očima.
+      do: { id: "zarizeni", posun: -0.35 },
       rozvrzeni: "vlevo",
-      kamera: [{ cil: "seznam" }, { v: { id: "formular" }, cil: "formular" }],
+      rychlost: 1.3,
+      rychlostPsani: 1.8,
+      kamera: [
+        { cil: "seznam" },
+        { v: { id: "formular" }, cil: "formular" },
+        // Obě pole naráz (jméno + telefon, CSS px ze záznamu), ať telefon na výšku neuteče z výřezu.
+        { v: { id: "jmeno", posun: -0.3 }, cil: { x: 212, y: 140, w: 856, h: 70 }, okraj: 40 },
+      ],
       titulek: { nadpis: "Nová zakázka za pár vteřin." },
     },
     {
@@ -31,7 +39,8 @@ export const prvniZakazka: Scenar = {
       od: { id: "zarizeni", posun: -0.35 },
       do: { id: "vytvorit", posun: 0.15 },
       rozvrzeni: "vlevo",
-      prechod: "posun",
+      // Navazuje plynule na předchozí scénu (stejný okamžik záznamu).
+      prechod: "strih",
       rychlost: 1.15,
       rychlostPsani: 1.4,
       kamera: [
