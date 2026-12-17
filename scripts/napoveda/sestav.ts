@@ -327,8 +327,20 @@ export function telo(md: string, k: Kontext): { html: string; sekce: Sekce[] } {
 
 const ZAKLAD = "https://appjobi.com";
 
-function stranka(sablona: string, o: { titulek: string; popis: string; cesta: string; ogTyp: string; obsah: string }): string {
+/** Drobečková navigace pro vyhledávače (schema.org BreadcrumbList): jobi → Nápověda → článek. */
+function drobecky(polozky: { nazev: string; cesta: string }[]): string {
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: polozky.map((p, i) => ({ "@type": "ListItem", position: i + 1, name: p.nazev, item: ZAKLAD + p.cesta })),
+  };
+  // „<“ escapujeme, aby text článku nemohl ukončit <script>.
+  return `<script type="application/ld+json">${JSON.stringify(data).replaceAll("<", "\\u003c")}</script>`;
+}
+
+function stranka(sablona: string, o: { titulek: string; popis: string; cesta: string; ogTyp: string; obsah: string; drobecky: { nazev: string; cesta: string }[] }): string {
   return sablona
+    .replace("{{strukturovana_data}}", drobecky(o.drobecky))
     .replaceAll("{{titulek}}", esc(o.titulek))
     .replaceAll("{{popis}}", esc(o.popis))
     .replaceAll("{{kanonicka}}", ZAKLAD + o.cesta)
@@ -439,7 +451,7 @@ ${NENASLI}
   </div>
 </section>
 `;
-    soubory[`web/napoveda/${c.id}.html`] = stranka(z.sablona, { titulek: `${c.nazev} – nápověda jobi`, popis: c.shrnuti, cesta: `/napoveda/${c.id}`, ogTyp: "article", obsah });
+    soubory[`web/napoveda/${c.id}.html`] = stranka(z.sablona, { titulek: `${c.nazev} – nápověda jobi`, popis: c.shrnuti, cesta: `/napoveda/${c.id}`, ogTyp: "article", obsah, drobecky: [{ nazev: "jobi", cesta: "/" }, { nazev: "Nápověda", cesta: "/napoveda" }, { nazev: c.nazev, cesta: `/napoveda/${c.id}` }] });
   }
 
   // Odkazy mezi články a kotvy
@@ -511,6 +523,7 @@ ${NENASLI}
     cesta: "/napoveda",
     ogTyp: "website",
     obsah: uvod,
+    drobecky: [{ nazev: "jobi", cesta: "/" }, { nazev: "Nápověda", cesta: "/napoveda" }],
   });
   const synonyma = [...nactiSynonyma(z.synonyma)];
   if (synonyma.length < 10) chyby.push("synonyma.txt: slovník je prázdný nebo se nenačetl");

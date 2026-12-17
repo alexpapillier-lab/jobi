@@ -23,7 +23,10 @@
   <link rel="stylesheet" href="/kalibr.css?v=202612101000">
   <link rel="stylesheet" href="/kalibr-pages.css?v=202612062200">
   <script type="application/ld+json">
-  {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "jobi", "item": "https://appjobi.com/"}, {"@type": "ListItem", "position": 2, "name": "Funkce", "item": "https://appjobi.com/funkce"}, {"@type": "ListItem", "position": 3, "name": "Zakázky", "item": "https://appjobi.com/funkce/zakazky"}]}
+  {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "jobi", "item": "https://appjobi.com/"}, {"@type": "ListItem", "position": 2, "name": "Funkce", "item": "https://appjobi.com/funkce"}, {"@type": "ListItem", "position": 3, "name": "Evidence servisních zakázek", "item": "https://appjobi.com/funkce/zakazky"}]}
+  </script>
+  <script type="application/ld+json">
+  {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Co všechno je v evidenci servisních zakázek?", "acceptedAnswer": {"@type": "Answer", "text": "U každé zakázky je zákazník, zařízení s IMEI nebo sériovým číslem, stav při převzetí, provedené opravy s cenou a náklady, stav zakázky, termín, fotky a historie změn. Ze zakázky se tisknou dokumenty a vystavuje faktura."}}, {"@type": "Question", "name": "Najdu, jestli u nás stejné zařízení už bylo?", "acceptedAnswer": {"@type": "Answer", "text": "Ano. Když při příjmu zadáte IMEI nebo sériové číslo, které už v evidenci je, jobi upozorní a ukáže čísla dřívějších zakázek. Na kartě zákazníka jsou všechny jeho zakázky."}}, {"@type": "Question", "name": "Můžu přejít na jobi z Excelu nebo jiného programu?", "acceptedAnswer": {"@type": "Answer", "text": "Zákazníky nahrajete sami z CSV, třeba z exportu předchozího programu nebo z tabulky v Excelu. Převod zakázek z jiného systému řešíme po domluvě, viz Přechod na jobi. Rozdíly proti evidenci v tabulce popisuje stránka jobi vs. Excel."}}, {"@type": "Question", "name": "Ve kterém tarifu je evidence zakázek?", "acceptedAnswer": {"@type": "Answer", "text": "Zakázky, reklamace, kontrola po opravě a dokumenty jsou ve všech tarifech. Prvních 30 dní je zdarma a k vyzkoušení nepotřebujete platební kartu, ceny jsou v ceníku."}}]}
   </script>
   <link rel="stylesheet" href="/kalibr-v3.css?v=202612101500">
   <script src="/app.js?v=202612101500" defer></script>
@@ -77,7 +80,7 @@
 <section class="ph" aria-labelledby="ph-h">
   <div class="wrap">
     <h1 id="ph-h">Evidence servisních zakázek</h1>
-    <p class="lead">Zakázka v&nbsp;jobi drží pohromadě zákazníka, zařízení, provedené opravy, náklady i&nbsp;stav. Od příjmu po vydání.</p>
+    <p class="lead">Evidence servisních zakázek v&nbsp;jobi drží u&nbsp;každé opravy pohromadě zákazníka, zařízení, provedené opravy, náklady i&nbsp;stav. Od příjmu po vydání, s&nbsp;historií všech zakázek zákazníka i&nbsp;zařízení.</p>
     <div class="actions">
       <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet zdarma</a>
       <a class="btn btn-outline" href="mailto:info@appjobi.com?subject=Dotaz%20k%20funkc%C3%ADm%20Jobi">Zeptat se na funkci</a>
@@ -87,7 +90,7 @@
 
 <section class="sec" id="prijem" aria-labelledby="prijem-h">
   <div class="wrap grid area-sec">
-    <div class="rail"><h2 id="prijem-h">Příjem: zákazníka najdete podle telefonu</h2></div>
+    <div class="rail"><h2 id="prijem-h">Příjem zakázky: zákazníka najdete podle telefonu</h2></div>
     <div class="body">
       <p>Začnete psát jméno nebo telefonní číslo a&nbsp;jobi zákazníka najde mezi vašimi zákazníky. Zařízení vyberete z&nbsp;katalogu nebo napíšete ručně a&nbsp;k&nbsp;modelu se nabídnou opravy s&nbsp;cenou z&nbsp;vašeho ceníku.</p><p>Když u&nbsp;vás zařízení se stejným IMEI nebo sériovým číslem už bylo, jobi na to upozorní a&nbsp;ukáže čísla dřívějších zakázek.</p>
       <ul class="pts-list"><li>Víc zařízení v&nbsp;jedné zakázce, jedním formulářem</li><li>Oprava mimo ceník se dá přidat ručně</li><li>IMEI se ověří podle kontrolní číslice</li><li>Fotografie z&nbsp;telefonu přes QR kód, i&nbsp;před uložením zakázky</li><li>Podpis převzetí do opravy v&nbsp;zákaznickém portálu: na telefonu zákazníka nebo na tabletu v&nbsp;provozovně</li><li>Povinná pole zakázky si určíte sami</li><li>Typy zařízení s&nbsp;vlastními poli, třeba sériové číslo baterie u&nbsp;elektrokola nebo motohodiny u&nbsp;sekačky</li><li>Při založení servisu vyberete obor a&nbsp;jobi připraví stavy, typy zařízení a&nbsp;kontroly</li></ul>
@@ -139,6 +142,17 @@
   </div>
 </section>
 
+<section class="sec" id="prehled" aria-labelledby="prehled-h">
+  <div class="wrap grid area-sec">
+    <div class="rail"><h2 id="prehled-h">Přehled všech zakázek na jednom místě</h2><a class="link arrow" href="/napoveda/prijem-zakazky#filtry-v-seznamu-zakazek">Filtry v&nbsp;nápovědě</a></div>
+    <div class="body">
+      <p>V&nbsp;seznamu zakázek je vidět, co čeká na díl, co je hotové a&nbsp;co si zákazník ještě nevyzvedl. Zakázku najdete podle čísla, zákazníka, zařízení i&nbsp;podle hodnoty vlastního pole, třeba čísla rámu.</p>
+      <p>Zakázky, které leží v&nbsp;jednom stavu déle, než jste si nastavili, dostanou červený štítek a&nbsp;na stránce Dnes je uvidíte v&nbsp;kartě Zapomenuté zakázky.</p>
+      <ul class="pts-list"><li>Skupiny Aktivní, Vše a&nbsp;Dokončené a&nbsp;filtr podle stavu</li><li>Další filtry: způsob převzetí a&nbsp;odevzdání, stáří zakázky, čeká na díl, technik, typ zařízení, záruka, faktura, firma a&nbsp;B2B zákazník</li><li>Reklamace s&nbsp;vlastním filtrem</li><li>U&nbsp;více poboček funguje pobočka jako filtr</li></ul>
+    </div>
+  </div>
+</section>
+
 <section class="sec" id="tarify" aria-labelledby="tarify-h">
   <div class="wrap grid area-sec">
     <div class="rail"><h2 id="tarify-h">Co je ve kterém tarifu</h2><a class="link arrow" href="/cenik">Ceník a&nbsp;porovnání tarifů</a></div>
@@ -151,6 +165,36 @@
   </div>
 </section>
 
+<section class="sec" id="faq" aria-labelledby="faq-h">
+  <div class="wrap grid">
+    <header class="rail">
+      <h2 id="faq-h">Časté dotazy k&nbsp;evidenci zakázek</h2>
+      <div class="ask">
+        <p>Nenašli jste odpověď? Napište vývojáři, který jobi programuje.</p>
+        <p><a class="link" href="mailto:info@appjobi.com?subject=Dotaz%20k%20Jobi">info@appjobi.com</a></p>
+        <p><a class="link arrow" href="/napoveda">Nápověda k&nbsp;aplikaci</a></p>
+      </div>
+    </header>
+    <div class="body faq">
+      <details open>
+        <summary><span>Co všechno je v&nbsp;evidenci servisních zakázek?</span><span class="tog" aria-hidden="true"></span></summary>
+        <p>U&nbsp;každé zakázky je zákazník, zařízení s&nbsp;IMEI nebo sériovým číslem, stav při převzetí, provedené opravy s&nbsp;cenou a&nbsp;náklady, stav zakázky, termín, fotky a&nbsp;historie změn. Ze zakázky se tisknou dokumenty a&nbsp;vystavuje faktura.</p>
+      </details>
+      <details>
+        <summary><span>Najdu, jestli u&nbsp;nás stejné zařízení už bylo?</span><span class="tog" aria-hidden="true"></span></summary>
+        <p>Ano. Když při příjmu zadáte IMEI nebo sériové číslo, které už v&nbsp;evidenci je, jobi upozorní a&nbsp;ukáže čísla dřívějších zakázek. Na kartě zákazníka jsou všechny jeho zakázky.</p>
+      </details>
+      <details>
+        <summary><span>Můžu přejít na jobi z&nbsp;Excelu nebo jiného programu?</span><span class="tog" aria-hidden="true"></span></summary>
+        <p>Zákazníky nahrajete sami z&nbsp;CSV, třeba z&nbsp;exportu předchozího programu nebo z&nbsp;tabulky v&nbsp;Excelu. Převod zakázek z&nbsp;jiného systému řešíme po domluvě, viz <a class="link" href="/prechod-na-jobi">Přechod na jobi</a>. Rozdíly proti evidenci v&nbsp;tabulce popisuje stránka <a class="link" href="/jobi-vs-excel">jobi vs. Excel</a>.</p>
+      </details>
+      <details>
+        <summary><span>Ve kterém tarifu je evidence zakázek?</span><span class="tog" aria-hidden="true"></span></summary>
+        <p>Zakázky, reklamace, kontrola po opravě a&nbsp;dokumenty jsou ve všech tarifech. Prvních 30&nbsp;dní je zdarma a&nbsp;k&nbsp;vyzkoušení nepotřebujete platební kartu, ceny jsou v&nbsp;<a class="link" href="/cenik">ceníku</a>.</p>
+      </details>
+    </div>
+  </div>
+</section>
 <section class="sec" id="navody" aria-labelledby="navody-h">
   <div class="wrap">
     <div class="grid head"><h2 id="navody-h">Návody v&nbsp;nápovědě</h2></div>
