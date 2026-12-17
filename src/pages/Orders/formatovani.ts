@@ -1,3 +1,4 @@
+import { bezNulyZaPredvolbou } from "../../../supabase/functions/_shared/telefon";
 /**
  * Ověření a formátování polí příjmu (telefon, e-mail, PSČ, IČO).
  * Vyneseno z Orders.tsx beze změny obsahu.
@@ -17,7 +18,7 @@ export function isPhoneValid(v: string) {
 }
 
 export function formatPhoneNumber(value: string): string {
-  const cleaned = value.replace(/[^\d+]/g, "");
+  const cleaned = bezNulyZaPredvolbou(value).replace(/[^\d+]/g, "");
   if (cleaned.length === 0) return "";
 
   if (cleaned.startsWith("+")) {

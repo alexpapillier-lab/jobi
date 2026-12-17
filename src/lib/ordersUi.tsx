@@ -3,6 +3,7 @@
  */
 
 import React from "react";
+import { bezNulyZaPredvolbou } from "../../supabase/functions/_shared/telefon";
 
 export function formatCZ(dtIso: string) {
   const d = new Date(dtIso);
@@ -16,7 +17,7 @@ export function formatCZ(dtIso: string) {
 }
 
 export function formatPhoneNumber(value: string): string {
-  const cleaned = value.replace(/[^\d+]/g, "");
+  const cleaned = bezNulyZaPredvolbou(value).replace(/[^\d+]/g, "");
   if (cleaned.length === 0) return "";
 
   if (cleaned.startsWith("+")) {

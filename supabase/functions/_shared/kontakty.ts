@@ -11,6 +11,7 @@
  *   /carddav/home/       domovská složka
  *   /carddav/home/zakaznici/<uid>.vcf
  */
+import { bezNulyZaPredvolbou } from "./telefon.ts";
 
 export const BASE = "/carddav/";
 export const HOME = "/carddav/home/";
@@ -47,12 +48,21 @@ export function hashStr(s: string): string {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 
-/** Telefon v mezinárodním tvaru; české a slovenské bez předvolby doplní. */
-export function normTelefon(p: string | null | undefined): string {
-  let d = String(p ?? "").replace(/[^\d+]/g, "");
+const SLOVENSKO = /^(sk|svk|slovensko|slovakia|slovenská republika)$/i;
+
+/**
+ * Telefon v mezinárodním tvaru, jak ho iPhone správně rozpozná.
+ * České a slovenské bez předvolby doplní: slovenské se poznají podle vnitrostátní
+ * nuly (0905 123 456 – česká čísla nulu nemají) nebo podle země zákazníka.
+ * Nadbytečnou nulu za předvolbou (+421 0905…) odstraní.
+ */
+export function normTelefon(p: string | null | undefined, zeme?: string | null): string {
+  let d = bezNulyZaPredvolbou(String(p ?? "")).replace(/[^\d+]/g, "");
   if (!d) return "";
   if (d.startsWith("00")) d = `+${d.slice(2)}`;
-  if (/^\d{9}$/.test(d)) d = `+420${d}`;
+  if (/^42[01]0\d{9}$/.test(d)) d = d.replace(/^(42[01])0/, "$1");
+  if (/^0\d{9}$/.test(d)) d = `+421${d.slice(1)}`;
+  if (/^\d{9}$/.test(d)) d = `${SLOVENSKO.test(String(zeme ?? "").trim()) ? "+421" : "+420"}${d}`;
   if (/^42[01]\d{9}$/.test(d)) d = `+${d}`;
   return d;
 }
@@ -74,7 +84,7 @@ export function vizitka(k: KartaZakaznika, servis: string): Vizitka {
   const casti = jmeno.split(/\s+/);
   const prijmeni = casti.length > 1 ? casti.pop()! : "";
   const krestni = casti.join(" ") || jmeno;
-  const tel = normTelefon(k.telefon);
+  const tel = normTelefon(k.telefon, k.zeme);
   const email = String(k.email ?? "").trim().toLowerCase();
   const zakazky = (k.zakazky ?? []).filter((z) => z && (z.kod || z.zarizeni));
   const posledni = zakazky[0];
