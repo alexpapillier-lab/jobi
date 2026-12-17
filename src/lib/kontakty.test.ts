@@ -43,6 +43,14 @@ describe("vizitka zákazníka", () => {
     expect(esc("a;b,c\\d\ne")).toBe("a\\;b\\,c\\\\d\\ne");
     expect(normTelefon("00421 905 123 456")).toBe("+421905123456");
     expect(normTelefon("420777123456")).toBe("+420777123456");
+    // Slovenská čísla: vnitrostátní nula, nula navíc za předvolbou, země zákazníka.
+    expect(normTelefon("0905 123 456")).toBe("+421905123456");
+    expect(normTelefon("+421 0905 123 456")).toBe("+421905123456");
+    expect(normTelefon("4210905123456")).toBe("+421905123456");
+    expect(normTelefon("905 123 456", "Slovensko")).toBe("+421905123456");
+    expect(normTelefon("905 123 456", "SK")).toBe("+421905123456");
+    expect(normTelefon("777 123 456", "Česko")).toBe("+420777123456");
+    expect(normTelefon("+420 0777 123 456")).toBe("+420777123456");
     expect(normTelefon("")).toBe("");
   });
 
