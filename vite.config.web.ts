@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import baseConfig from "./vite.config";
 import { buildId } from "./vite.buildId";
 import { JOBIDOCS_INLINE_SKRIPTY } from "./jobidocs/core/render";
-import { inlineSkripty, sestavCspServis } from "./src/lib/cspServis";
+import { CSP_HLAVICKA_PRODUKCE, inlineSkripty, sestavCspServis } from "./src/lib/cspServis";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const stub = (name: string) => path.resolve(__dirname, "web-stubs", name);
@@ -85,9 +85,9 @@ const cloudflareHeaders = () => ({
       "",
       `${prefix}/*`,
       "  X-Frame-Options: SAMEORIGIN",
-      // Zatím jen hlášení do konzole, nic se neblokuje. Na vynucení stačí
-      // přejmenovat hlavičku na Content-Security-Policy (popis v src/lib/cspServis.ts).
-      `  Content-Security-Policy-Report-Only: ${csp}`,
+      // Vynucená CSP (src/lib/cspServis.ts). Návrat k pouhému hlášení:
+      // CSP_HLAVICKA_PRODUKCE = "Content-Security-Policy-Report-Only".
+      `  ${CSP_HLAVICKA_PRODUKCE}: ${csp}`,
       "  X-Content-Type-Options: nosniff",
       "  Referrer-Policy: strict-origin-when-cross-origin",
       // Webová verze je záložní nástroj pro servisy, ne veřejný produkt.
@@ -114,7 +114,8 @@ const cloudflareHeaders = () => ({
 });
 
 /**
- * Stejná CSP (Report-Only) i na vývojovém serveru – jen na vyžádání
+ * Stejná CSP i na vývojovém serveru, ale jen Report-Only (inline preambule
+ * React Refresh by vynucenou politiku neprošla) – jen na vyžádání
  * (`JOBI_CSP_DEV=1`, zapíná ji playwright.config.ts pro E2E). Vývojáři by
  * jinak konzoli zaplavila hlášení o inline preambuli React Refresh.
  * Hlavička musí jít od serveru: dokument podvržený v testu přes route.fulfill
