@@ -14,6 +14,11 @@
  * soubor dá načíst z Dena i z Vite.
  */
 
+/** Kopie `bezNulyZaPredvolbou` z telefon.ts (soubor je bez importů); shodu hlídá test. */
+export function bezNulyZaPredvolbou(telefon: string): string {
+  return telefon.replace(/^(\s*(?:\+|00)\s*42[01])([\s\-/]*)0(?=[\s\-/]*\d)/, "$1$2");
+}
+
 // ── Stav ────────────────────────────────────────────────────────────────────
 
 export type StavDb = "nova" | "na_ceste" | "dorazilo" | "prevedeno" | "zrusena";
@@ -425,6 +430,7 @@ export function overObjednavku(vstup: unknown, prefix: string): VysledekOvereni 
       const c = r.customer;
       text(c, "name", "customer.name", "zakaznik_jmeno", 200);
       text(c, "phone", "customer.phone", "zakaznik_telefon", 40);
+      if (typeof h.zakaznik_telefon === "string") h.zakaznik_telefon = bezNulyZaPredvolbou(h.zakaznik_telefon);
       text(c, "email", "customer.email", "zakaznik_email", 200);
       if (typeof h.zakaznik_email === "string" && !JE_EMAIL.test(h.zakaznik_email)) fail("customer.email nevypadá platně");
       text(c, "company", "customer.company", "zakaznik_firma", 200);
@@ -721,7 +727,7 @@ export function formularNaObjednavku(
   return {
     hodnoty: {
       zakaznik_jmeno: jmeno,
-      zakaznik_telefon: telefon,
+      zakaznik_telefon: bezNulyZaPredvolbou(telefon),
       zakaznik_email: email || null,
       zakaznik_ulice: postou ? ulice : null,
       zakaznik_mesto: postou ? mesto : null,

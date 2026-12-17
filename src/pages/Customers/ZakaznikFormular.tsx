@@ -5,6 +5,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { nactiFirmuZAres, normalizujIco } from "../../lib/ares";
 import type { EditDraft } from "./hooks/useCustomerActions";
 import type { CustomerRecord } from "./CustomerList";
+import { bezNulyZaPredvolbou } from "../../../supabase/functions/_shared/telefon";
 
 export const PRAZDNY_FORMULAR: EditDraft = {
   name: "", phone: "", email: "", addressStreet: "", addressCity: "", addressZip: "", company: "", ico: "", dic: "", info: "",
@@ -176,7 +177,7 @@ export function ZakaznikFormular({ open, rezim, vychozi, ukladam, onUlozit, onZa
               </div>
               <div className="zk-pole">
                 <Label>Telefon</Label>
-                <Input aria-label="Telefon" type="tel" inputMode="tel" autoComplete="off" value={draft.phone} onChange={nastav("phone")} invalid={pokus && !!chyby.phone} />
+                <Input aria-label="Telefon" type="tel" inputMode="tel" autoComplete="off" value={draft.phone} onChange={(e) => nastav("phone")({ target: { value: bezNulyZaPredvolbou(e.target.value) } })} invalid={pokus && !!chyby.phone} />
                 {chyba("phone")}
               </div>
               <div className="zk-pole">

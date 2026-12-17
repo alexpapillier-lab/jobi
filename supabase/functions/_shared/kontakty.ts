@@ -11,6 +11,7 @@
  *   /carddav/home/       domovská složka
  *   /carddav/home/zakaznici/<uid>.vcf
  */
+import { bezNulyZaPredvolbou } from "./telefon.ts";
 
 export const BASE = "/carddav/";
 export const HOME = "/carddav/home/";
@@ -56,10 +57,10 @@ const SLOVENSKO = /^(sk|svk|slovensko|slovakia|slovenská republika)$/i;
  * Nadbytečnou nulu za předvolbou (+421 0905…) odstraní.
  */
 export function normTelefon(p: string | null | undefined, zeme?: string | null): string {
-  let d = String(p ?? "").replace(/[^\d+]/g, "");
+  let d = bezNulyZaPredvolbou(String(p ?? "")).replace(/[^\d+]/g, "");
   if (!d) return "";
   if (d.startsWith("00")) d = `+${d.slice(2)}`;
-  if (/^\+?42[01]0\d{9}$/.test(d)) d = d.replace(/^(\+?42[01])0/, "$1");
+  if (/^42[01]0\d{9}$/.test(d)) d = d.replace(/^(42[01])0/, "$1");
   if (/^0\d{9}$/.test(d)) d = `+421${d.slice(1)}`;
   if (/^\d{9}$/.test(d)) d = `${SLOVENSKO.test(String(zeme ?? "").trim()) ? "+421" : "+420"}${d}`;
   if (/^42[01]\d{9}$/.test(d)) d = `+${d}`;

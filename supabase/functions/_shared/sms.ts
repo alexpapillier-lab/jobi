@@ -1,3 +1,4 @@
+import { bezNulyZaPredvolbou } from "./telefon.ts";
 /**
  * SMS: text, segmenty, balíček a přiřazení příchozí zprávy k servisu.
  *
@@ -414,9 +415,12 @@ export function zacatekMesice(ted: Date = new Date()): string {
 
 /** E.164 pro Twilio. Česko: +420 a devět číslic (bez nuly na začátku). */
 export function normalizeE164(phone: string): string {
+  phone = bezNulyZaPredvolbou(phone);
   const digits = phone.replace(/\D/g, "");
   if (!digits.length) return phone.trim().startsWith("+") ? phone.trim() : `+${phone.trim()}`;
   if (digits.length === 9 && /^[79]/.test(digits)) return `+420${digits}`;
+  // Slovenské mobilní číslo s vnitrostátní nulou (0905…); česká čísla nulu nemají.
+  if (digits.length === 10 && digits.startsWith("09")) return `+421${digits.slice(1)}`;
   if (digits.length === 10 && digits.startsWith("0") && /^0[79]/.test(digits)) return `+420${digits.slice(1)}`;
   if (digits.startsWith("420") && digits.length === 12) return `+${digits}`;
   if (digits.startsWith("00420") && digits.length === 14) return `+420${digits.slice(5)}`;
