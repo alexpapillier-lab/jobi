@@ -22,6 +22,8 @@ import {
   SLOUPCE_FAKTURY,
   soucty,
   udajeDodavatele,
+  platceDokladu,
+  jeUuid,
   type DruhFaktury,
   type RadekFaktury,
   type RadekFirmy,
@@ -160,7 +162,8 @@ async function htmlFaktury(svc: Svc, sid: string, f: RadekFaktury, nast: Awaited
     souvisejici(svc, sid, f, nast.platceDph),
   ]);
   const cd = udajeDodavatele(nast.firma, (pob.data as RadekPobocky | null) ?? null, (firma.data as RadekFirmy | null) ?? null);
-  const data = invoiceDocumentData(f, polozky, cd, nast.platceDph, undefined, s.related_number ?? undefined);
+  const platce = platceDokladu(nast.platceDph, (firma.data as RadekFirmy | null) ?? null);
+  const data = invoiceDocumentData(f, polozky, cd, platce, s.order_code ?? undefined, s.related_number ?? undefined);
   const docs = normalizeDocuments(documentsFromConfig((ds as { config?: unknown } | null)?.config ?? null));
   const html = renderDocument({
     template: templateFor(docs, "faktura"), data, brand: docs.brand, theme: docs.theme,
@@ -239,14 +242,37 @@ serve(async (req) => {
       try { telo = JSON.parse(surove); } catch { return json({ error: "Tělo není platný JSON" }, 400); }
 
       const otiskT = await otiskTela(telo);
-      const { data: drive } = await svc.from("api_idempotency").select("otisk_tela, odpoved")
-        .eq("token_id", zaznam.id).eq("klic", klic).maybeSingle();
-      if (drive) {
-        if ((drive as { otisk_tela: string }).otisk_tela !== otiskT) return json({ error: "Idempotency-Key už byl použit s jiným tělem" }, 409);
-        return json((drive as { odpoved: unknown }).odpoved, 201, { "Idempotency-Replayed": "true" });
+      /* Klíč se obsadí dřív, než se faktura vystaví: dvě souběžná volání se
+         stejným klíčem se srazí na primárním klíči a fakturu vystaví jen
+         jedno. Dřív se klíč jen četl a zapsal až po vystavení. */
+      const { error: obsazeno } = await svc.from("api_idempotency").insert({
+        service_id: sid, token_id: zaznam.id, klic, otisk_tela: otiskT, odpoved: { zpracovava_se: true },
+      });
+      if (obsazeno) {
+        if (obsazeno.code !== "23505") throw new Error(obsazeno.message);
+        const { data: drive } = await svc.from("api_idempotency").select("otisk_tela, odpoved")
+          .eq("token_id", zaznam.id).eq("klic", klic).maybeSingle();
+        const d = drive as { otisk_tela: string; odpoved: { zpracovava_se?: boolean } } | null;
+        if (d && d.otisk_tela !== otiskT) return json({ error: "Idempotency-Key už byl použit s jiným tělem" }, 409);
+        if (!d || d.odpoved?.zpracovava_se) {
+          return json({ error: "Požadavek se stejným Idempotency-Key se právě zpracovává, nebo nedoběhl. Ověřte přes GET /v1/invoices, zda faktura vznikla; pro nový pokus použijte nový klíč." }, 409, { "Retry-After": "5" });
+        }
+        return json(d.odpoved, 201, { "Idempotency-Replayed": "true" });
       }
+      // Odmítnutý požadavek klíč uvolní (jde opravit a poslat znovu); po vystavení už ne.
+      let vystaveno = false;
+      // Volání databáze spadlo bez odpovědi: neví se, jestli faktura vznikla – klíč zůstane obsazený.
+      let nejisto = false;
+      try {
 
-      const { faktura, chyby } = overNovouFakturu(telo, { ...nast, dnes: dnesVPraze() });
+      // Plátcovství se bere z firmy dokladu: firma neplátce má sazbu 0 i v servisu plátce.
+      const firmaTela = (telo as { firma_id?: unknown } | null)?.firma_id;
+      let platce = nast.platceDph;
+      if (platce && jeUuid(firmaTela)) {
+        const { data: ft } = await svc.from("firmy").select("platce_dph").eq("id", firmaTela).eq("service_id", sid).maybeSingle();
+        platce = platceDokladu(platce, ft as { platce_dph?: boolean | null } | null);
+      }
+      const { faktura, chyby } = overNovouFakturu(telo, { ...nast, platceDph: platce, vychoziSazba: platce ? nast.vychoziSazba : 0, dnes: dnesVPraze() });
       if (!faktura) return json({ error: "Faktura neprošla kontrolou", errors: chyby }, 400);
 
       // Dodavatel se zmrazí do faktury jako v aplikaci: firma → pobočka → další firma (IČO).
@@ -264,6 +290,7 @@ serve(async (req) => {
       }
 
       const { customer, items, ...hlava } = faktura;
+      nejisto = true;
       const { data: v, error: chybaRpc } = await svc.rpc("api_vystav_fakturu", {
         p_service_id: sid,
         p_token_id: zaznam.id,
@@ -277,6 +304,7 @@ serve(async (req) => {
         },
         p_polozky: polozkyDoDb(items),
       });
+      nejisto = false;
       if (chybaRpc) {
         if (chybaRpc.code === "22023") return json({ error: chybaRpc.message }, 400);
         if (chybaRpc.code === "23514") return json({ error: chybaRpc.message }, 422);
@@ -287,13 +315,18 @@ serve(async (req) => {
         const status = vysledek.chyba === "vazba" ? 422 : 409;
         return json({ error: vysledek.zprava, code: vysledek.chyba, ...(vysledek.id ? { invoice: { id: vysledek.id, number: vysledek.number } } : {}) }, status);
       }
+      vystaveno = true;
       const nova = await nactiFakturu(svc, sid, { id: vysledek.id });
       const odpoved = { invoice: await detail(svc, sid, nova!, nast.platceDph) };
-      const { error: chybaKlice } = await svc.from("api_idempotency").insert({
-        service_id: sid, token_id: zaznam.id, klic, otisk_tela: otiskT, odpoved,
-      });
+      const { error: chybaKlice } = await svc.from("api_idempotency").update({ odpoved }).eq("token_id", zaznam.id).eq("klic", klic);
       if (chybaKlice) console.error("[api-invoices] idempotenční klíč se neuložil:", chybaKlice.message);
       return json(odpoved, 201);
+      } finally {
+        if (!vystaveno && !nejisto) {
+          const { error: chybaUvolneni } = await svc.from("api_idempotency").delete().eq("token_id", zaznam.id).eq("klic", klic);
+          if (chybaUvolneni) console.error("[api-invoices] idempotenční klíč se neuvolnil:", chybaUvolneni.message);
+        }
+      }
     }
 
     // ── POST /v1/invoices/status – změna stavu ────────────────────────────
@@ -305,6 +338,8 @@ serve(async (req) => {
         p_service_id: sid, p_token_id: zaznam.id, p_ref: zmena.ref, p_akce: zmena.action,
         p_paid_at: zmena.paid_at, p_payment_method: zmena.payment_method,
       });
+      // 23514: pravidlo dokladu v databázi (např. faktura s dobropisem nejde stornovat).
+      if (error?.code === "23514") return json({ error: error.message, code: "stav" }, 409);
       if (error) throw new Error(error.message);
       const r = v as { id?: string; vysledek?: string; chyba?: string; zprava?: string };
       if (r.chyba) return json({ error: r.zprava, code: r.chyba }, r.chyba === "nenalezeno" ? 404 : r.chyba === "validace" ? 422 : 409);

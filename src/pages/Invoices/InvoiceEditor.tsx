@@ -41,6 +41,7 @@ export function InvoiceEditor({
   isNew,
   dirty,
   vatRate,
+  platceDph = true,
   searchCustomers,
   onSave,
   onIssue,
@@ -58,6 +59,8 @@ export function InvoiceEditor({
   dirty: boolean;
   /** Sazba pro nové položky podle nastavení servisu (neplátce 0). */
   vatRate: number;
+  /** Dodavatel dokladu je plátce DPH; neplátce sazbu volit nemůže (jen vrátit na 0). */
+  platceDph?: boolean;
   searchCustomers: (q: string) => Promise<InvoiceCustomerMatch[]>;
   /** Uloží bez změny stavu (koncept zůstane konceptem). */
   onSave: () => void;
@@ -350,11 +353,15 @@ export function InvoiceEditor({
                                ukládá do databáze. */
                             onChange={(e) => updateItem(idx, "vat_rate", parseFloat(e.target.value) || 0)}
                             aria-label="Sazba DPH"
-                            style={{ ...cellInput, textAlign: "right", cursor: "pointer" }}
+                            disabled={!platceDph && !(item.vat_rate > 0)}
+                            title={platceDph ? undefined : "Dodavatel není plátce DPH"}
+                            style={{ ...cellInput, textAlign: "right", cursor: platceDph ? "pointer" : "default" }}
                           >
                             <option value="0">0 %</option>
-                            <option value="12">12 %</option>
-                            <option value="21">21 %</option>
+                            {platceDph && <option value="12">12 %</option>}
+                            {platceDph && <option value="21">21 %</option>}
+                            {/* Uložená sazba mimo nabídku (starší doklad, neplátce) se ukáže, ať jde vidět a opravit. */}
+                            {item.vat_rate > 0 && (!platceDph || ![12, 21].includes(item.vat_rate)) && <option value={item.vat_rate}>{item.vat_rate} %</option>}
                           </select>
                         </td>
                         <td style={{ ...tdStyle, textAlign: "right", fontWeight: 600, fontVariantNumeric: "tabular-nums", fontSize: "var(--text-base)", color: "var(--text)", whiteSpace: "nowrap" }}>
