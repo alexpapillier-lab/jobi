@@ -115,6 +115,8 @@ type AppTourOverlayProps = {
   onNext: () => void;
   onPrev: () => void;
   onClose: () => void;
+  /** Nový vzhled: přerušit průvodce a zapamatovat krok (bez označení za zhlédnutý). */
+  onPozdeji?: () => void;
 };
 
 const SPOTLIGHT_PADDING = 10;
@@ -214,7 +216,7 @@ function useTourTarget(active: boolean, page: NavKey, selector: string | undefin
  * a šipkou na něj ukazuje. Bez prvku (úvodní a závěrečný krok) je dole
  * uprostřed. Esc průvodce zavře stejně jako křížek.
  */
-function BublinaPruvodce({ cil, step, stepIndex, celkem, onNext, onPrev, onClose }: {
+function BublinaPruvodce({ cil, step, stepIndex, celkem, onNext, onPrev, onClose, onPozdeji }: {
   cil: Obdelnik | null;
   step: TourStep;
   stepIndex: number;
@@ -222,6 +224,7 @@ function BublinaPruvodce({ cil, step, stepIndex, celkem, onNext, onPrev, onClose
   onNext: () => void;
   onPrev: () => void;
   onClose: () => void;
+  onPozdeji?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [misto, setMisto] = useState<UmisteniBubliny | null>(null);
@@ -277,7 +280,7 @@ function BublinaPruvodce({ cil, step, stepIndex, celkem, onNext, onPrev, onClose
       <p>{step.description}</p>
       <div className="pv-bublina__postup" aria-hidden="true"><i style={{ width: `${((stepIndex + 1) / celkem) * 100}%` }} /></div>
       <div className="pv-bublina__pata">
-        <span className="pv-bublina__kolik">{stepIndex + 1} z {celkem}</span>
+        <span className="pv-bublina__kolik">{stepIndex + 1} z {celkem}{onPozdeji && !posledni && stepIndex > 0 ? <> · <button type="button" className="pv-bublina__pozdeji" onClick={onPozdeji} title="Průvodce si zapamatuje krok; pokračovat jde z Oznámení">Později</button></> : null}</span>
         {stepIndex > 0 && <button type="button" className="pv-bublina__tl" onClick={onPrev}>Zpět</button>}
         <button type="button" className="pv-bublina__tl pv-bublina__tl--hlavni" onClick={posledni ? onClose : onNext}>{posledni ? "Hotovo" : "Další"}</button>
       </div>
@@ -293,6 +296,7 @@ export function AppTourOverlay({
   onNext,
   onPrev,
   onClose,
+  onPozdeji,
 }: AppTourOverlayProps) {
   const step = steps[stepIndex] ?? null;
   const onStepPage = step ? activePage === step.page : false;
@@ -569,7 +573,7 @@ export function AppTourOverlay({
       )}
       {novyVzhled ? createPortal(
         <div style={{ ...vrstva, zIndex: 10500 }}>
-          <BublinaPruvodce cil={dira ? { x: dira.x, y: dira.y, width: dira.w, height: dira.h } : null} step={step} stepIndex={stepIndex} celkem={steps.length} onNext={onNext} onPrev={onPrev} onClose={onClose} />
+          <BublinaPruvodce cil={dira ? { x: dira.x, y: dira.y, width: dira.w, height: dira.h } : null} step={step} stepIndex={stepIndex} celkem={steps.length} onNext={onNext} onPrev={onPrev} onClose={onClose} onPozdeji={onPozdeji} />
         </div>,
         document.body
       ) : createPortal(
