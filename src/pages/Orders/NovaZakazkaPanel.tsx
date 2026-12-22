@@ -46,6 +46,9 @@ import { useDotazeniZakazek } from "./hooks/useDotazeniZakazek";
 import { loadServiceConfig } from "../../lib/serviceSettingsSync";
 import { druhyKZaskrtnuti, jeRecenzePredvyplnena, platneSouhlasy, predemZaskrtnuteDruhy, sPredvyplnenymiSouhlasy, souhlasyPredvyplnit, zneniPredvyplnene } from "../../lib/souhlasyPriPrijmu";
 import { normalizeE164 } from "../../../supabase/functions/_shared/sms";
+import { krokyPrijmu } from "./krokyPrijmu";
+import { useNovyVzhled } from "../../theme/useNovyVzhled";
+import { CheckIcon } from "../../components/icons";
 
 const ZADNE_SOUHLASY: ReturnType<typeof platneSouhlasy> = {};
 
@@ -268,6 +271,13 @@ export function NovaZakazkaPanel({
     setNewDraft((p) => sPredvyplnenymiSouhlasy(p, druhy, (d) => zneniPredvyplnene(d, nazevSms)));
   }, [maTelefon, predemKlic, nazevSms, setNewDraft]);
   const kZaskrtnuti = druhyKZaskrtnuti(platne, newDraft.smsSouhlasy);
+  /* Nový vzhled (Nastavení → Rozhraní): pruh kroků pod hlavičkou. */
+  const novyVzhled = useNovyVzhled();
+  const kroky = novyVzhled ? krokyPrijmu(newDraft, errors) : [];
+  const sjetNaKrok = (cil: string) => {
+    if (cil === "nova-dalsi-udaje") setNewOrderMoreOpen(true);
+    newOrderBodyRef.current?.querySelector(`[data-tour="${cil}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   return createPortal(
     <>
   <div
@@ -294,6 +304,7 @@ export function NovaZakazkaPanel({
   <div
     // Rozdělaná práce: tichá obnova webu (lib/aktualizaceWebu) čeká, dokud je panel otevřený.
     data-jobi-rozdelano={isNewOpen ? "" : undefined}
+    className="zk-prijem"
     style={{
       position: "fixed",
       // Vystředění okraji, ne translate(-50%, -50%) – viz detail zakázky níž (rozmazaný text ve WebKitu).
@@ -324,7 +335,7 @@ export function NovaZakazkaPanel({
     }}
     onClick={(e) => e.stopPropagation()}
   >
-    <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", position: "sticky", top: 0, left: 0, right: 0, zIndex: 3, background: "var(--panel)", margin: "0 -18px 0", padding: "18px 18px 12px", borderBottom: "1px solid var(--border)" }}>
+    <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", position: "sticky", top: 0, left: 0, right: 0, zIndex: 3, background: "var(--panel)", margin: "0 -18px 0", padding: "18px 18px 12px", borderBottom: "1px solid var(--border)", flexWrap: novyVzhled ? "wrap" : undefined }}>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontWeight: 950, fontSize: 16, color: "var(--text)" }}>Nová zakázka</div>
         {/* Hlavička je lepivá, takže tenhle popisek na telefonu ukrajoval
@@ -358,6 +369,26 @@ export function NovaZakazkaPanel({
         auto={firmaPodlePravidel ? { jeVybrana: newDraft.firmaId === undefined, onVyber: () => setNewDraft((p) => { const { firmaId: _f, ...bez } = p; return bez; }) } : undefined}
       />
       <Button variant="soft" iconOnly icon={<XIcon size={16} />} aria-label="Zavřít" title="Zavřít (rozpracované údaje zůstanou uložené)" onClick={closeNewOrder} />
+      {novyVzhled && (
+        <nav className="zk-kroky" aria-label="Kroky příjmu">
+          {kroky.map((k, i) => (
+            <button
+              key={k.id}
+              type="button"
+              className="zk-krok"
+              data-stav={k.stav}
+              data-krok={k.id}
+              onClick={() => sjetNaKrok(k.cil)}
+              title={k.stav === "hotovo" ? "Vyplněno – přejít na krok" : k.stav === "nepovinne" ? "Nepovinné – přejít na krok" : "Chybí povinné údaje – přejít na krok"}
+            >
+              <span className="zk-krok__cislo" aria-hidden="true">{k.stav === "hotovo" ? <CheckIcon size={12} /> : i + 1}</span>
+              <span className="zk-krok__nazev">{k.nazev}</span>
+              {k.shrnuti && <span className="zk-krok__shrnuti">{k.shrnuti}</span>}
+              <span className="zk-krok__stav">{k.stav === "hotovo" ? "vyplněno" : k.stav === "nepovinne" ? "nepovinné" : "chybí údaje"}</span>
+            </button>
+          ))}
+        </nav>
+      )}
     </div>
 
     <div ref={newOrderBodyRef} style={{ marginTop: 14, display: "grid", gap: 14 }}>
