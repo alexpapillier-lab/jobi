@@ -32,6 +32,7 @@ export function BranchBar({ narrow = false }: { narrow?: boolean }) {
       role="region"
       aria-label="Aktivní pobočka"
       data-testid="branch-bar"
+      className="app-pobocky"
       style={{
         display: "flex",
         alignItems: "center",

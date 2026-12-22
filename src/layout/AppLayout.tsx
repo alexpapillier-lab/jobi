@@ -261,6 +261,8 @@ export function AppLayout({
           68 px z 375, obsah by se nevešel. Navigaci přebírá BottomNav. */}
       {!isNarrow && (
       <aside
+        className="app-lista"
+        data-vysunuta={isFlyout ? "" : undefined}
         style={{
           ...sidebarStyle,
           ...asidePositionStyle,

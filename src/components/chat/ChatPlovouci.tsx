@@ -398,6 +398,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
       title="Chat týmu"
       onClick={() => setOtevreno(!otevreno)}
       data-chat-bublina
+      className="app-fab app-fab--chat"
       style={{
         position: "fixed",
         right: 92,

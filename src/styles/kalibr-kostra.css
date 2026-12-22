@@ -1,0 +1,141 @@
+/* Nový vzhled – kostra aplikace: postranní lišta, pruh poboček, plovoucí
+   tlačítka. Platí jen se zapnutým přepínačem (Nastavení → Rozhraní);
+   starý vzhled tyhle třídy nemá čím zasáhnout.
+
+   Rozložení, kotvy průvodců (data-tour) ani šířky lišty se nemění – jen
+   se ubírá váha: žádné rámečky kolem ikon, žádná záře, nižší řádky. */
+
+/* ---------- Postranní lišta ---------- */
+html[data-ui="kalibr"] .app-lista {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+/* Připnutá lišta leží vedle obsahu – stačí jí linka. Stín zůstává jen
+   vysunuté, která obsah překrývá. */
+html[data-ui="kalibr"] .app-lista:not([data-vysunuta]) {
+  box-shadow: none !important;
+}
+html[data-ui="kalibr"] .app-lista__znacka {
+  box-shadow: none !important;
+  border-radius: var(--radius-sm) !important;
+}
+
+html[data-ui="kalibr"] .app-lista__polozka {
+  border-radius: var(--radius-sm) !important;
+  box-shadow: none !important;
+  transition: background-color 120ms ease !important;
+}
+html[data-ui="kalibr"] .app-lista__polozka[data-rozbaleno] {
+  padding: 6px 10px !important;
+  gap: 10px !important;
+  min-height: 36px;
+}
+html[data-ui="kalibr"] .app-lista__polozka:not([data-rozbaleno]) {
+  padding: 8px 4px !important;
+}
+html[data-ui="kalibr"] .app-lista__polozka:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: -2px;
+}
+
+/* Ikona bez rámečku: 40px čtverce s rozostřením dělaly z lišty řadu
+   tlačítek a braly popiskům místo. */
+html[data-ui="kalibr"] .app-lista__ikona {
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  min-height: 24px !important;
+  max-width: 24px !important;
+  max-height: 24px !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: var(--muted) !important;
+}
+html[data-ui="kalibr"] .app-lista__ikona svg {
+  width: 18px;
+  height: 18px;
+  color: inherit;
+}
+html[data-ui="kalibr"] .app-lista__polozka:hover .app-lista__ikona {
+  color: var(--text) !important;
+}
+html[data-ui="kalibr"] .app-lista__polozka[aria-current="page"] .app-lista__ikona {
+  color: var(--accent) !important;
+}
+
+html[data-ui="kalibr"] .app-lista__popis {
+  font-weight: 500 !important;
+  font-size: 14px !important;
+}
+html[data-ui="kalibr"] .app-lista__polozka[aria-current="page"] .app-lista__popis {
+  font-weight: 600 !important;
+}
+
+/* Klávesová zkratka se ukáže až u položky, na které člověk je – trvale
+   vypsané zkratky uřezávaly popisky („Statis…“). */
+html[data-ui="kalibr"] .app-lista__zkratka {
+  display: none;
+  background: transparent !important;
+  font-family: inherit;
+}
+html[data-ui="kalibr"] .app-lista__polozka:hover .app-lista__zkratka,
+html[data-ui="kalibr"] .app-lista__polozka:focus-visible .app-lista__zkratka {
+  display: inline-block;
+}
+
+html[data-ui="kalibr"] .app-lista__polozka--pruvodce svg {
+  width: 18px;
+  height: 18px;
+}
+html[data-ui="kalibr"] .app-lista__polozka--pruvodce > span:last-of-type {
+  font-weight: 500 !important;
+}
+
+/* ---------- Pruh poboček nad obsahem ---------- */
+html[data-ui="kalibr"] .app-pobocky {
+  min-height: 36px !important;
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+}
+html[data-ui="kalibr"] .app-pobocky span {
+  font-weight: 500 !important;
+}
+html[data-ui="kalibr"] .app-pobocky span + span + span {
+  font-weight: 600 !important;
+}
+
+/* ---------- Plovoucí tlačítka vpravo dole ---------- */
+/* Jedno hlavní („+“ nová zakázka) a jedno vedlejší (chat). Dřív dva modré
+   kruhy se září; vedlejší je teď neutrální, ať je jasné, které je hlavní. */
+html[data-ui="kalibr"] .app-fab {
+  background: var(--brand) !important;
+  color: var(--on-brand) !important;
+  box-shadow: 0 6px 16px rgba(16, 24, 32, 0.22) !important;
+  transform: none !important;
+  font-family: inherit !important;
+  font-weight: 500 !important;
+  transition: background-color 120ms ease !important;
+}
+html[data-ui="kalibr"] .app-fab:hover {
+  background: var(--brand-hover, var(--brand)) !important;
+}
+html[data-ui="kalibr"] .app-fab:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+html[data-ui="kalibr"] .app-fab--chat {
+  background: var(--panel) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: 0 4px 12px rgba(16, 24, 32, 0.14) !important;
+}
+html[data-ui="kalibr"] .app-fab--chat:hover {
+  background: var(--panel-2) !important;
+}
+html[data-ui="kalibr"] .app-fab--chat svg {
+  color: var(--text) !important;
+  stroke: currentColor !important;
+}

@@ -19,6 +19,7 @@ export type NavKey = "dnes" | "orders" | "sms" | "calendar" | "inventory" | "dev
 function IconBox({ children, size = 40 }: { children: React.ReactNode; size?: number }) {
   return (
     <div
+      className="app-lista__ikona"
       style={{
         width: size,
         height: size,
@@ -841,6 +842,8 @@ export function Sidebar({
         key={item.key}
         type="button"
         data-tour={`sidebar-nav-${item.key}`}
+        className="app-lista__polozka"
+        data-rozbaleno={expanded ? "" : undefined}
         onClick={() => onNavigate(item.key)}
         aria-label={item.label}
         aria-current={isActive ? "page" : undefined}
@@ -917,12 +920,13 @@ export function Sidebar({
             pointerEvents: expanded ? "auto" : "none",
           }}
         >
-          <span style={{ fontWeight: 600, fontSize: "var(--text-base)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: isActive ? "var(--accent)" : "var(--text)" }}>
+          <span className="app-lista__popis" style={{ fontWeight: 600, fontSize: "var(--text-base)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: isActive ? "var(--accent)" : "var(--text)" }}>
             {item.label}
           </span>
           {shortcut && (
             <kbd
               aria-hidden
+              className="app-lista__zkratka"
               style={{
                 flexShrink: 0,
                 fontSize: "var(--text-xs)",
@@ -976,7 +980,7 @@ export function Sidebar({
           minHeight: expanded ? "auto" : 40,
           position: "relative",
           overflow: "visible",
-        }}>
+        }} className="app-lista__znacka">
           {/* Expanded content */}
           <div
             style={{
@@ -1143,6 +1147,8 @@ export function Sidebar({
           <button
             type="button"
             data-tour="sidebar-help"
+            className="app-lista__polozka app-lista__polozka--pruvodce"
+            data-rozbaleno={expanded ? "" : undefined}
             onClick={onHelp}
             aria-label="Průvodce a novinky"
             title={expanded ? undefined : helpBadge > 0 ? `Průvodce · ${helpBadge} ${helpBadge === 1 ? "novinka" : "novinky"}` : "Průvodce touto stránkou"}
