@@ -475,6 +475,9 @@ verify_jwt = false
 [functions.public-order-form]
 verify_jwt = false
 
+[functions.public-site]
+verify_jwt = false
+
 [functions.public-embed]
 verify_jwt = false
 

@@ -387,7 +387,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
   const { isAdmin, hasCapability, loaded: roleNactena } = useActiveRole(activeServiceId);
   const { has: maModul } = useEntitlements(activeServiceId);
   /** Sekce „Jobi Web a API“ se ukazuje, jen když servis aspoň jeden z modulů má. */
-  const maApi = maModul("api_catalog") || maModul("api_inventory") || maModul("web_formulare") || maModul("web_cenik") || maModul("rezervace_ceny");
+  const maApi = maModul("api_catalog") || maModul("api_inventory") || maModul("web_formulare") || maModul("web_cenik") || maModul("rezervace_ceny") || maModul("web_stranky");
   /* Motiv ZL je modul servisu: povoluje ho majitel aplikace v Owner →
      Nároky servisů. Bez něj se předvolba v nabídce vůbec neukáže. */
   const motivZlZapnuty = maModul("motiv_zl");

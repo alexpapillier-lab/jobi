@@ -172,6 +172,91 @@ async function spustWorkflow(env, soubor, f = fetch) {
   }
 }
 
+/* ---------- Weby servisů: <adresa servisu>.appjobi.com ---------- */
+
+/** Subdomény, které web servisu být nemůžou (úplný seznam hlídá public-site). */
+const NE_WEB = new Set(["api", "www"]);
+const DOMENA_WEBU = ".appjobi.com";
+
+/** Adresa servisu z hostitele, nebo null (api.appjobi.com, cizí hostitel, víc úrovní). */
+function slugWebu(hostname) {
+  const h = hostname.toLowerCase();
+  if (!h.endsWith(DOMENA_WEBU)) return null;
+  const slug = h.slice(0, -DOMENA_WEBU.length);
+  if (!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(slug) || NE_WEB.has(slug)) return null;
+  return slug;
+}
+
+const HLAVICKY_WEBU = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+};
+
+function stranka404() {
+  return new Response(
+    '<!doctype html><html lang="cs"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Web není k dispozici</title><body style="font:16px/1.5 system-ui,sans-serif;margin:15vh auto;max-width:30em;padding:0 24px;color:#15171b"><h1 style="font-size:22px">Tenhle web teď není k dispozici</h1><p style="color:#62666e">Adresa neexistuje, nebo servis svůj web ještě nezveřejnil.</p></body></html>',
+    { status: 404, headers: { ...HLAVICKY_WEBU, "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'" } },
+  );
+}
+
+/**
+ * Web servisu. HTML skládá edge funkce public-site; Supabase ho posílá jako
+ * text/plain, takže typ a CSP (z hlavičky X-Jobi-Csp) nastavuje až Worker.
+ *
+ * Do cache jde jedna odpověď na servis (klíč bez dotazu, ať se nedá tříštit
+ * parametry). Cache obejít nejde – tvrdé obnovení v prohlížeči návštěvníka
+ * k původu nechodí, změna nastavení se projeví do pěti minut.
+ */
+async function webServisu(request, url, slug, ctx) {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return new Response("Podporováno je jen GET", { status: 405, headers: HLAVICKY_WEBU });
+  }
+  const cesta = url.pathname;
+
+  // Písma z marketingového webu pod stejným původem (CSP webu: font-src 'self').
+  const font = /^\/_jobi\/fonts\/([a-z0-9-]+\.woff2)$/.exec(cesta);
+  if (font) {
+    const r = await fetch(`https://appjobi.com/fonts/${font[1]}`, { cf: { cacheEverything: true, cacheTtl: 86400 } });
+    if (!r.ok) return new Response(null, { status: 404 });
+    return new Response(r.body, { headers: { "Content-Type": "font/woff2", "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" } });
+  }
+  if (cesta === "/robots.txt") {
+    return new Response("User-agent: *\nAllow: /\n", { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
+  }
+  if (cesta !== "/") return stranka404();
+
+  const cache = caches.default;
+  const klic = new Request(`${url.origin}/`, { method: "GET" });
+  let odpoved = await cache.match(klic);
+  const zCache = Boolean(odpoved);
+
+  if (!odpoved) {
+    const puvodni = await fetch(`${PUVOD}/functions/v1/public-site?service=${encodeURIComponent(slug)}`, { method: "GET" });
+    if (puvodni.status === 404) return stranka404();
+    if (!puvodni.ok || puvodni.headers.get("X-Jobi-Html") !== "1") {
+      return new Response("Web se teď nepodařilo načíst. Zkuste to za chvíli.", {
+        status: puvodni.status === 429 ? 429 : 503,
+        headers: { ...HLAVICKY_WEBU, "Content-Type": "text/plain; charset=utf-8", "Retry-After": "30", "Cache-Control": "no-store" },
+      });
+    }
+    odpoved = new Response(puvodni.body, {
+      status: 200,
+      headers: {
+        ...HLAVICKY_WEBU,
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Security-Policy": puvodni.headers.get("X-Jobi-Csp") || "default-src 'none'; style-src 'unsafe-inline'",
+        "Cache-Control": "public, max-age=300",
+      },
+    });
+    ctx.waitUntil(cache.put(klic, odpoved.clone()).catch(() => {}));
+  }
+
+  const hlavicky = new Headers(odpoved.headers);
+  hlavicky.set("X-Jobi-Cache", zCache ? "HIT" : "MISS");
+  return new Response(request.method === "HEAD" ? null : odpoved.body, { status: 200, headers: hlavicky });
+}
+
 export default {
   async scheduled(event, env, ctx) {
     const soubory = PLAN_HLIDACU[event.cron] ?? [];
@@ -182,6 +267,11 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const cesta = url.pathname.replace(/\/+$/, "") || "/";
+
+    // Weby servisů běží na <adresa>.appjobi.com (route *.appjobi.com/*).
+    // Všechno ostatní níže patří api.appjobi.com.
+    const web = slugWebu(url.hostname);
+    if (web) return webServisu(request, url, web, ctx);
 
     // CardDAV: iPhone hledá /.well-known/carddav, pak mluví s /carddav/…
     if (cesta === "/.well-known/carddav") {

@@ -1,0 +1,118 @@
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { otiskKlienta, vyhodnotLimit } from "../_shared/limity.ts";
+import { zamceniServisu } from "../_shared/pristup.ts";
+import { tajnyKlic } from "../_shared/klice.ts";
+import { nastaveniFormulare } from "../_shared/objednavky.ts";
+import { sestavKatalog } from "../_shared/verejnyKatalog.ts";
+import { adresaWebu, normalizujWeb, prekazkaAdresyWebu, profilWebu } from "../_shared/webServisu/nastaveni.ts";
+import { cspWebu, otiskSkriptu, vykresliWeb } from "../_shared/webServisu/vykresli.ts";
+
+/**
+ * Web servisu – hotová stránka v HTML. Bez přihlášení.
+ *
+ *   GET https://<adresa servisu>.appjobi.com/        (přes Worker)
+ *   (přímo: /functions/v1/public-site?service=<slug>)
+ *
+ * Podmínky, aby něco vrátil (jinak vždy stejné 404, ať se tudy nedá
+ * zjišťovat, které adresy existují):
+ *   - servis má adresu (public_slug), která není vyhrazená,
+ *   - má platný nárok `web_stranky`,
+ *   - web SÁM ZVEŘEJNIL: service_settings.config.web.zverejneno = true,
+ *   - není zamčený (vypnutý servis, konec předplatného).
+ *
+ * Co jde ven, určují čisté funkce v _shared: profil (název, kontakty a
+ * adresy poboček – nic dalšího z údajů firmy), ceník jako u public-catalog
+ * a texty, které servis pro web napsal. Vše escapované, žádné vlastní HTML.
+ *
+ * Supabase přepisuje HTML z edge funkcí na text/plain. Stránku proto vydává
+ * Worker (infra/cloudflare/jobi-api-worker.js): podle hlavičky X-Jobi-Html
+ * vrátí typ text/html a přidá CSP z hlavičky X-Jobi-Csp.
+ */
+
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS" };
+
+const nenalezeno = () =>
+  new Response("Web není k dispozici", {
+    status: 404,
+    headers: { ...cors, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=60" },
+  });
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "GET" && req.method !== "HEAD") return new Response("Podporováno je jen GET", { status: 405, headers: cors });
+
+  const slug = new URL(req.url).searchParams.get("service")?.trim().toLowerCase() ?? "";
+  if (prekazkaAdresyWebu(slug)) return nenalezeno();
+
+  const url = Deno.env.get("SUPABASE_URL")!;
+  const svc = createClient(url, tajnyKlic()!);
+
+  const { data: servis } = await svc
+    .from("services")
+    .select("id, name, vat_payer, default_vat_rate, prices_include_vat")
+    .eq("public_slug", slug)
+    .maybeSingle();
+  if (!servis) return nenalezeno();
+
+  const { data: narok } = await svc.rpc("has_entitlement", { p_service_id: servis.id, p_module: "web_stranky" });
+  if (narok !== true) return nenalezeno();
+
+  const { data: nast, error: chybaNast } = await svc.from("service_settings").select("config").eq("service_id", servis.id).maybeSingle();
+  if (chybaNast) return new Response("Web se teď nepodařilo načíst", { status: 503, headers: { ...cors, "Retry-After": "30" } });
+  const config = (nast?.config && typeof nast.config === "object" ? nast.config : {}) as Record<string, unknown>;
+  const web = normalizujWeb(config.web);
+  if (!web.zverejneno) return nenalezeno();
+  if ((await zamceniServisu(svc, servis.id, undefined, { bezLimitu: true })).zamceno) return nenalezeno();
+
+  // Limit až tady – neexistující adresa nesmí jít použít k vyčerpání cizího limitu.
+  const { data: pocty } = await svc.rpc("api_zapocitej_cteni", {
+    p_service_id: servis.id,
+    p_klic: await otiskKlienta(req),
+    p_endpoint: "site",
+  });
+  const radek = Array.isArray(pocty) ? pocty[0] : pocty;
+  const limit = vyhodnotLimit(Number(radek?.za_servis ?? 0), Number(radek?.za_klic ?? 0));
+  if (limit.prekroceno) return new Response(limit.duvod, { status: 429, headers: { ...cors, "Retry-After": "60" } });
+
+  const [pobocky, znacky, kategorie, modely, opravy, formular] = await Promise.all([
+    svc.from("branches").select("name, address_street, address_city, address_zip, phone, email, opening_hours, is_default")
+      .eq("service_id", servis.id).order("is_default", { ascending: false }).order("order_index").order("id"),
+    svc.from("device_brands").select("id, name").eq("service_id", servis.id).eq("public_visible", true).order("name").order("id"),
+    svc.from("device_categories").select("id, brand_id, name").eq("service_id", servis.id).eq("public_visible", true).order("order_index").order("id"),
+    svc.from("device_models").select("id, category_id, name").eq("service_id", servis.id).eq("public_visible", true).order("order_index").order("id"),
+    // costs se nevybírá záměrně
+    svc.from("repairs").select("id, name, price, estimated_time, details, model_ids, public_hidden_model_ids, model_order").eq("service_id", servis.id).eq("public_visible", true).order("order_index").order("id"),
+    svc.rpc("has_entitlement", { p_service_id: servis.id, p_module: "web_formulare" }),
+  ]);
+
+  // Selhaný dotaz by vydal prázdný, ale „úspěšný“ web. Radši chyba.
+  const selhalo = [pobocky, znacky, kategorie, modely, opravy].find((r) => r.error);
+  if (selhalo) {
+    console.error("[public-site] dotaz selhal:", selhalo.error?.message);
+    return new Response("Web se teď nepodařilo načíst", { status: 503, headers: { ...cors, "Retry-After": "30" } });
+  }
+
+  // Formulář objednávky jen tomu, kdo ho má zapnutý (stejná podmínka jako public-order-form).
+  const maFormular = formular.data === true &&
+    nastaveniFormulare((config.objednavky as Record<string, unknown> | undefined)?.formular).zapnuto;
+
+  const html = vykresliWeb({
+    profil: profilWebu(servis.name, config, pobocky.data ?? []),
+    web,
+    katalog: sestavKatalog(servis, znacky.data ?? [], kategorie.data ?? [], modely.data ?? [], opravy.data ?? []),
+    adresa: adresaWebu(slug),
+    objednavkaSkript: maFormular ? `${url}/functions/v1/public-order-form/embed.js?service=${encodeURIComponent(slug)}` : null,
+    fonty: "/_jobi/fonts/",
+  });
+
+  return new Response(html, {
+    headers: {
+      ...cors,
+      "Content-Type": "text/html; charset=utf-8",
+      "X-Jobi-Html": "1",
+      "X-Jobi-Csp": cspWebu(await otiskSkriptu(), new URL(url).origin),
+      "Cache-Control": "public, max-age=300",
+    },
+  });
+});
