@@ -9,6 +9,7 @@ import { useEntitlements } from "../../hooks/useEntitlements";
 import { useClenoveServisu } from "../../hooks/useClenoveServisu";
 import { supabase } from "../../lib/supabaseClient";
 import { zkopirovat } from "../../lib/schranka";
+import { useStrankaAktivni } from "../../lib/strankaAktivni";
 import { SmsSouhlasy } from "../../components/SmsSouhlasy";
 import { NeposilatRecenze } from "./NeposilatRecenze";
 import { SouhrnnaFakturaMesicne } from "./SouhrnnaFakturaMesicne";
@@ -139,6 +140,7 @@ export function CustomerDetail({
   onSave, onDelete, prazdnyAdresar, stitky, prirazeneStitky, onPrepnoutStitek, onZalozitStitek, onSloucit,
 }: CustomerDetailProps) {
   const smsEnabled = useSmsEnabled(activeServiceId);
+  const strankaAktivni = useStrankaAktivni();
   /* B2B příznak jen u servisu s víc firmami (pravidla přiřazení firmy). */
   const maDalsiFirmy = useFirmy(activeServiceId).firmy.length > 0;
   const { has } = useEntitlements(activeServiceId);
@@ -172,10 +174,11 @@ export function CustomerDetail({
 
   // Na telefonu plovoucí tlačítka (nová zakázka, chat) zakrývala kartu i lepivý pruh akcí.
   useEffect(() => {
-    if (!isNarrow || !customer) return;
+    // Jen na zobrazené stránce – jinak by tlačítka zůstala schovaná i na ostatních stránkách.
+    if (!isNarrow || !customer || !strankaAktivni) return;
     document.body.setAttribute("data-zakaznik-karta", "");
     return () => document.body.removeAttribute("data-zakaznik-karta");
-  }, [isNarrow, customer]);
+  }, [isNarrow, customer, strankaAktivni]);
 
   const serazene = useMemo(() => [...tickets].sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "")), [tickets]);
   const otevrene = serazene.filter((t) => !isFinal(t.status));
@@ -460,7 +463,8 @@ export function CustomerDetail({
         </div>
       </div>
 
-      {isNarrow &&
+      {/* Jen na zobrazené stránce: portál leží mimo kontejner stránky, který App.tsx schovává přes display: none. */}
+      {isNarrow && strankaAktivni &&
         createPortal(
           <div className="zk-lepive" data-lepive-akce>
             {telefon ? <a className={btn()} href={telOdkaz(telefon)}>☎ Volat</a> : email ? <a className={btn()} href={`mailto:${email}`}>@ E-mail</a> : null}
