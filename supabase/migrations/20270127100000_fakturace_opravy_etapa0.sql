@@ -208,8 +208,11 @@ begin
      se zapíše a faktura zůstane k úhradě. Koncept se neplatí: zůstane
      konceptem a zaplaceným se stane při vystavení
      (invoices_auto_zaplaceno_pri_vystaveni). */
-  if v_invoice_id is not null and p_druh <> 'zaloha' and inv.status in ('issued', 'sent', 'overdue') then
-    v_uhrazeno := public.pokladna_zaplaceno_faktury(v_invoice_id, coalesce(p_ticket_id, inv.ticket_id));
+  -- Vnořené podmínky: bez faktury není záznam inv přiřazený a číst ho nejde.
+  if v_invoice_id is not null and p_druh <> 'zaloha' then
+    if inv.status in ('issued', 'sent', 'overdue') then
+      v_uhrazeno := public.pokladna_zaplaceno_faktury(v_invoice_id, coalesce(p_ticket_id, inv.ticket_id));
+    end if;
     if v_uhrazeno >= inv.total - 0.99 then
       -- Platba z Pokladny: hlídač faktur ji pustí (tržba vzniká tady).
       perform set_config('jobi.pokladna_faktura', v_invoice_id::text, true);
