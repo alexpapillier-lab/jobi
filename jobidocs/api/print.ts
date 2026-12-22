@@ -25,7 +25,13 @@ export async function printPdf(
 
   const args = printerName ? ["-d", printerName, tmpPath] : [tmpPath];
 
-  const jobId = await new Promise<string>((resolve, reject) => {
+  // Dočasné PDF obsahuje údaje zákazníka – smazat ho i když tisk selže.
+  // Zpoždění dává CUPS čas soubor načíst.
+  const uklid = () => setTimeout(() => fs.unlink(tmpPath).catch(() => {}), 5000);
+
+  let jobId: string;
+  try {
+    jobId = await new Promise<string>((resolve, reject) => {
     const child = spawn(LP_BIN, args, {
       env: process.env,
       stdio: ["ignore", "pipe", "pipe"],
@@ -50,9 +56,9 @@ export async function printPdf(
         resolve(stdout.trim());
       }
     });
-  });
-
-  // Odložené smazání, aby CUPS stihl soubor načíst
-  setTimeout(() => fs.unlink(tmpPath).catch(() => {}), 5000);
+    });
+  } finally {
+    uklid();
+  }
   return jobId;
 }
