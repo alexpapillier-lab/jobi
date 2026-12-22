@@ -27,4 +27,10 @@ describe("stylSekce", () => {
     expect(String(s.background)).toContain("var(--panel)");
     expect(String(s.border)).toContain(BARVA_SEKCE.opravy);
   });
+
+  it("barvy jsou jen záloha proměnných, kterými je nový vzhled přepíše na neutrální kartu", () => {
+    const s = stylSekce("zakaznik");
+    expect(String(s.background)).toMatch(/^var\(--sekce-pozadi, /);
+    expect(String(s.border)).toBe(`1px solid var(--sekce-ramecek, ${BARVA_SEKCE.zakaznik}55)`);
+  });
 });
