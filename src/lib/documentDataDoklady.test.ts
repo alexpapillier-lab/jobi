@@ -293,6 +293,29 @@ describe("faktura, záloha a dobropis", () => {
     expect(d.payment?.spayd).toBeUndefined();
   });
 
+  it("zaplacená faktura má na dokladu Uhrazeno a nemá QR platbu – nikdo ji nezaplatí podruhé", () => {
+    const d = invoiceDocumentData(faktura({ status: "paid", paid_at: "2026-09-05T08:30:00.000Z", payment_method: "cash", notes: "Děkujeme." }), [], firma({ iban: "CZ6508000000192000145399" }));
+    expect(d.payment?.spayd).toBeUndefined();
+    expect(d.note).toBe("Uhrazeno 5. 9. 2026 hotově – neplaťte.\nDěkujeme.");
+    expect(d.extra).toMatchObject({ uhrazeno: "Uhrazeno 5. 9. 2026 hotově – neplaťte.", uhrazenoDne: "5. 9. 2026", zpusobUhrady: "hotově" });
+  });
+
+  it("den úhrady je den v Praze, ne v UTC", () => {
+    const d = invoiceDocumentData(faktura({ status: "paid", paid_at: "2026-09-05T22:30:00.000Z", payment_method: "other" }), [], firma());
+    expect(d.note).toBe("Uhrazeno 6. 9. 2026 – neplaťte.");
+  });
+
+  it("nezaplacená faktura Uhrazeno nemá a QR platbu ano", () => {
+    const d = invoiceDocumentData(faktura({ status: "issued" }), [], firma({ iban: "CZ6508000000192000145399" }));
+    expect(d.extra?.uhrazeno).toBe("");
+    expect(d.note ?? "").not.toContain("Uhrazeno");
+    expect(d.payment?.spayd).toBeTruthy();
+  });
+
+  it("číslo zakázky jde na fakturu", () => {
+    expect(invoiceDocumentData(faktura(), [], firma(), true, "Z26000098").relatedNumber).toBe("Z26000098");
+  });
+
   it("QR platba nese částku i variabilní symbol z dokladu", () => {
     const d = invoiceDocumentData(faktura(), [], firma({ iban: "CZ65 0800 0000 1920 0014 5399" }));
     expect(d.payment?.spayd).toContain("AM:1210.00");

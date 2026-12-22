@@ -22,3 +22,10 @@ describe("validateInvoiceForSave – znaménko podle druhu", () => {
     expect(validateInvoiceForSave({ ...zaklad, kind: "proforma" }, [polozka(-500)])).not.toEqual([]);
   });
 });
+
+describe("validateInvoiceForSave – množství", () => {
+  it("nulové množství odmítne dřív než databáze", () => {
+    const chyby = validateInvoiceForSave(zaklad, [{ ...polozka(1000), qty: 0 }, polozka(100)]);
+    expect(chyby.map((e) => e.message).join(" ")).toMatch(/nulové množství/);
+  });
+});
