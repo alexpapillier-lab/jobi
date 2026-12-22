@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useIsNarrow } from "../../hooks/useIsNarrow";
+import { useStrankaAktivni } from "../../lib/strankaAktivni";
 import { Button } from "../../components/ui";
 import { EditIcon, TrashIcon, XIcon } from "../../components/icons";
 import { minimalniZasoba } from "../../lib/inventoryDb";
@@ -108,7 +109,10 @@ export function DetailDilu({
   const vice = sklady.length > 1;
   /* Na telefonu přes celou obrazovku – do body, ať ho nepřekryje lišta
      pobočky ani spodní navigace a nezáleží na posunutí stránky. */
-  const naCelouObrazovku = useIsNarrow();
+  /* Portál do body jen na zobrazené stránce – jinak by detail zůstal ležet přes
+     jinou stránku, když se odejde jinudy než tlačítkem zpět (hledání, upozornění). */
+  const strankaAktivni = useStrankaAktivni();
+  const naCelouObrazovku = useIsNarrow() && strankaAktivni;
 
   const obsah = (
     <aside className="sk-panel sk-detail" aria-label={`Detail dílu ${dil.name}`}>

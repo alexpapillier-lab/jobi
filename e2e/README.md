@@ -16,6 +16,7 @@ takový test neuspokojí.
 | `nahradni-vraceni.spec.ts` | náhradní zařízení se při vydání označí jako vrácené (jen se zapnutým nastavením) |
 | `vypadky.spec.ts` | výpadek u zákazníka, reklamace, nabídky, kontroly, termínu a objednávky dílů; zavření okna, přepnutí servisu, odhlášení, souběžná úprava |
 | `sklad.spec.ts` | produkty, počty kusů, odchod ze stránky před zápisem |
+| `listy-mobil.spec.ts` | na 390 px: lišta Skladu „Příjem zboží / Nový díl“ a lepivý pruh karty zákazníka zmizí po odchodu na jinou stránku a nic po nich nebere dotyky |
 | `cenik.spec.ts` | ceník oprav a opakování neúspěšného zápisu |
 | `embedy.spec.ts` | ceník a formulář objednávky na webu servisu (statická stránka, API podvržené): výběr modelu, hledání, Objednat → předvyplněný formulář, kontrola polí, světlý/tmavý web |
 | `objednavky-dilu.spec.ts` | objednávka u dodavatele od návrhu po naskladnění |
