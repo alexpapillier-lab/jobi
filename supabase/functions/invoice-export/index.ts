@@ -383,6 +383,11 @@ serve(async (req) => {
     if (!inv) return json({ error: "Faktura nenalezena." }, 404);
     const invoice = inv as InvoiceRow;
     if (invoice.status === "draft") return json({ error: "Koncept nejde odeslat – fakturu nejdřív vystavte." }, 400);
+    if (invoice.status === "cancelled") return json({ error: "Stornovanou fakturu do účetnictví neposílám." }, 400);
+    // iDoklad dostává částky bez měny – faktura v eurech by tam vyšla v korunách.
+    if (provider !== "fakturoid" && (invoice.currency || "CZK") !== "CZK") {
+      return json({ error: `Fakturu v měně ${invoice.currency} do iDokladu poslat neumím – vyšla by v korunách. Vystavte ji přímo v iDokladu.` }, 400);
+    }
     /* Dobropis a zálohová faktura ven nejdou: dobropis má záporná množství
        a záloha není zdanitelné plnění, takže by v účetnictví vznikla běžná
        vydaná faktura ve špatné řadě. Aplikace tlačítko skrývá, ale funkci
@@ -396,19 +401,41 @@ serve(async (req) => {
     const { data: items } = await svc.from("invoice_items").select("name, qty, unit, unit_price, vat_rate, sort_order").eq("invoice_id", invoice_id).order("sort_order");
     if (!items || items.length === 0) return json({ error: "Faktura nemá žádné položky." }, 400);
 
+    /* Zámek proti dvojímu odeslání (dvojklik, dvě zařízení): fakturu si
+       funkce nejdřív zabere jedním podmíněným zápisem, a teprve ten, komu
+       se to povedlo, ji pošle. Zábor bez výsledku starší než 10 minut je
+       pokus, který nedoběhl – ten jde zopakovat. */
+    const zaborOd = new Date().toISOString();
+    const { data: zabrano, error: zaborErr } = await svc.from("invoices")
+      .update({ external_provider: provider, exported_at: zaborOd })
+      .eq("id", invoice_id)
+      .or(`external_provider.is.null,and(external_id.is.null,exported_at.lt.${new Date(Date.now() - 10 * 60_000).toISOString()})`)
+      .select("id");
+    if (zaborErr) return json({ ok: false, error: zaborErr.message }, 500);
+    if (!zabrano || zabrano.length === 0) {
+      const { data: ted } = await svc.from("invoices").select("external_id, external_number, external_url").eq("id", invoice_id).maybeSingle();
+      const t = (ted ?? {}) as { external_id?: string | null; external_number?: string | null; external_url?: string | null };
+      if (t.external_id) return json({ ok: true, already: true, external_id: t.external_id, external_number: t.external_number, external_url: t.external_url });
+      return json({ ok: false, error: "Faktura se právě odesílá z jiného okna. Zkuste to za chvíli znovu." }, 409);
+    }
+    const uvolni = () => svc.from("invoices").update({ external_provider: null, exported_at: null }).eq("id", invoice_id).is("external_id", null);
+
     try {
       const out = provider === "fakturoid"
         ? await exportToFakturoid(cfg, invoice, items as ItemRow[])
         : await exportToIdoklad(await idokladToken(cfg), invoice, items as ItemRow[]);
       const exportedAt = new Date().toISOString();
-      await svc.from("invoices").update({
+      const { error: zapisErr } = await svc.from("invoices").update({
         external_provider: provider, external_id: out.id, external_number: out.number || null, external_url: out.url, exported_at: exportedAt,
       }).eq("id", invoice_id);
+      // Doklad v účetnictví už je; zábor zůstane, aby se neposlal podruhé.
+      if (zapisErr) console.error("[invoice-export] výsledek se neuložil:", invoice_id, out.id, zapisErr.message);
       await svc.from("invoice_events").insert({ invoice_id, type: "exported", payload: { provider, external_id: out.id, external_number: out.number }, created_by: userId }).then(() => {}, () => {});
       await svc.from("service_integrations").update({ last_ok_at: exportedAt, last_error: null }).eq("service_id", service_id).eq("provider", provider);
       return json({ ok: true, external_id: out.id, external_number: out.number, external_url: out.url });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
+      await uvolni();
       await markError(msg);
       return json({ ok: false, error: msg }, 400);
     }

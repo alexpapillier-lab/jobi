@@ -5,7 +5,7 @@ import { XIcon } from "../components/icons";
 import { typedSupabase } from "../lib/typedSupabase";
 import { useAuth } from "../auth/AuthProvider";
 import { companyDataForBranch, getCachedBranch } from "../lib/branches";
-import { companyDataForFirma, getCachedFirma, prefixFaktury, useFirmy } from "../lib/firmy";
+import { companyDataForFirma, getCachedFirma, platceDokladu, polozkyPodlePlatcovstvi, prefixFaktury, useFirmy } from "../lib/firmy";
 import { VyberFirmy } from "../components/orders/VyberFirmy";
 import { supabase } from "../lib/supabaseClient";
 import { showToast } from "../components/Toast";
@@ -165,6 +165,14 @@ function hlavickaZDokladu(zdroj: Invoice) {
 
 function radekZPolozky(it: InvoiceItem): InvoiceLineItem {
   return { name: it.name, qty: it.qty, unit: it.unit, unit_price: it.unit_price, vat_rate: it.vat_rate };
+}
+
+/**
+ * Databáze bere jen kladné množství (invoice_items_qty_kladne). Záporný řádek
+ * (dobropis, odečet) se proto ukládá se zápornou cenou – částka řádku je stejná.
+ */
+function sKladnymMnozstvim<T extends { qty: number; unit_price: number }>(it: T): T {
+  return it.qty < 0 ? { ...it, qty: -it.qty, unit_price: -it.unit_price } : it;
 }
 
 /** Prefill nového dokladu – ze zakázky (s ticketId) nebo ze souhrnné faktury (bez něj). */
@@ -438,7 +446,9 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         firma_id: firmaFaktury?.id ?? null,
         ...(souhrn?.poznamka ? { notes: souhrn.poznamka } : {}),
       };
-      const items: EditorLineItem[] = prefill?.items?.length ? prefill.items.map((i) => ({ ...i })) : [emptyLineItem(sazbaNoveVPolozky)];
+      // Sazba podle firmy dokladu: firma neplátce má 0 i v servisu plátce.
+      const sazbaFirmy = platceDokladu(dph.vatPayer, firmaFaktury) ? dph.defaultVatRate : 0;
+      const items: EditorLineItem[] = prefill?.items?.length ? prefill.items.map((i) => ({ ...i })) : [emptyLineItem(sazbaFirmy)];
       setEditorInvoice(inv);
       setEditorItems(items);
       setEditorBaseline(snapshot(inv, items));
@@ -671,6 +681,14 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
       // Nová faktura bez ručně vyplněného čísla ho dostane až po kontrole –
       // zamítnutý pokus o uložení nesmí spálit číslo z řady.
       const bezCisla = !editingId && !editorInvoice.number?.trim();
+      // Neplátce DPH nesmí vystavit doklad s daní – kdo ji na doklad uvede, musí ji odvést.
+      const jeKoncept = (editorInvoice.status || "draft") === "draft";
+      // Dobropis přebírá sazby původní faktury (mohla vzniknout, když dodavatel plátcem byl).
+      if (jeKoncept && asKind(editorInvoice) !== "credit_note" && !platceDokladu(dph.vatPayer, getCachedFirma(activeServiceId, editorInvoice.firma_id)) && editorItems.some((it) => it.vat_rate > 0)) {
+        showToast("Dodavatel není plátce DPH – položky musí mít sazbu 0 %.", "error");
+        setSaving(false);
+        return;
+      }
       const validation = issue ? validateInvoiceForIssue : validateInvoiceForSave;
       const errors = validation(toValidationData(bezCisla ? { ...editorInvoice, number: "auto" } : editorInvoice), editorItems);
       if (errors.length > 0) {
@@ -719,7 +737,8 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           return;
         }
 
-        const totals = computeTotals(editorItems, faktura.currency);
+        const polozkyKUlozeni = editorItems.map(sKladnymMnozstvim);
+        const totals = computeTotals(polozkyKUlozeni, faktura.currency);
         const wasDraft = (faktura.status || "draft") === "draft";
         const nextStatus = issue && wasDraft ? "issued" : faktura.status || "draft";
         // Sloupce kind a related_invoice_id přidává migrace 20260907150000; u běžné
@@ -730,7 +749,10 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           ...(kind !== "invoice" ? { kind } : {}),
           ...(faktura.related_invoice_id ? { related_invoice_id: faktura.related_invoice_id } : {}),
           service_id: activeServiceId,
-          status: nextStatus,
+          /* Vystavení ve dvou krocích: doklad se uloží jako koncept, a teprve
+             když má položky, přepne se na vystavený. Výpadek uprostřed tak
+             nenechá vystavený doklad bez položek. */
+          status: issue && wasDraft ? "draft" : nextStatus,
           subtotal: totals.subtotal,
           vat_amount: totals.vat_amount,
           total: totals.total_rounded,
@@ -776,7 +798,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           }
         }
 
-        const itemsPayload = editorItems.map((it, idx) => ({
+        const itemsPayload = polozkyKUlozeni.map((it, idx) => ({
           invoice_id: invoiceId,
           sort_order: idx,
           name: it.name,
@@ -794,6 +816,10 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         if (itemsPayload.length > 0) {
           const { error: itemsErr } = await typedSupabase.from("invoice_items").insert(itemsPayload);
           if (itemsErr) throw itemsErr;
+        }
+        if (issue && wasDraft) {
+          const { error: vystavErr } = await typedSupabase.from("invoices").update({ status: nextStatus }).eq("id", invoiceId);
+          if (vystavErr) throw vystavErr;
         }
 
         await logEvent(invoiceId, editingId ? "updated" : "created", {
@@ -828,7 +854,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         setSaving(false);
       }
     },
-    [activeServiceId, saving, editorInvoiceStav, editorItems, editingId, editorSouhrn, logEvent, loadInvoices, openDetail],
+    [activeServiceId, saving, editorInvoiceStav, editorItems, editingId, editorSouhrn, logEvent, loadInvoices, openDetail, dph.vatPayer],
   );
 
   const saveDraft = useCallback(() => persistEditor(false), [persistEditor]);
@@ -1032,7 +1058,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
 
         const { data: puvodni, error: itemsLoadErr } = await typedSupabase.from("invoice_items").select("*").eq("invoice_id", zdroj.id).order("sort_order");
         if (itemsLoadErr) throw itemsLoadErr;
-        const polozky = volby.polozky(puvodni ?? []);
+        const polozky = volby.polozky(puvodni ?? []).map(sKladnymMnozstvim);
         const totals = computeTotals(polozky, zdroj.currency);
 
         const newInv = {
@@ -1075,7 +1101,11 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
             line_total: computeLine(it).line_total,
           }));
           const { error: itemsErr } = await typedSupabase.from("invoice_items").insert(newItems);
-          if (itemsErr) throw itemsErr;
+          if (itemsErr) {
+            // Koncept bez položek by zůstal viset v seznamu s částkou – zahodí se.
+            await typedSupabase.from("invoices").update({ deleted_at: new Date().toISOString() }).eq("id", created!.id);
+            throw itemsErr;
+          }
         }
 
         await logEvent(created!.id, "created", { ...volby.udalost, number });
@@ -1108,7 +1138,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
     [zalozOdvozenyDoklad],
   );
 
-  /** Dobropis k vystavené či zaplacené faktuře: stejné položky se záporným množstvím. */
+  /** Dobropis k vystavené či zaplacené faktuře: stejné položky se zápornou cenou. */
   const vystavitDobropis = useCallback(
     (inv: Invoice) =>
       zalozOdvozenyDoklad(inv, "credit_note", {
@@ -1116,7 +1146,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         // Zakázku dobropis nenese – v Zakázkách by se pak nabízel jako „faktura zakázky“.
         ticketId: null,
         notes: `Dobropis k faktuře ${inv.number} ze dne ${formatDate(inv.issue_date)}`,
-        polozky: (p) => p.map((it) => ({ ...radekZPolozky(it), qty: -it.qty })),
+        polozky: (p) => p.map((it) => ({ ...radekZPolozky(it), unit_price: -it.unit_price })),
         udalost: { credit_note_for: inv.id, credit_note_for_number: inv.number },
         hlaska: (n) => `Vytvořen koncept dobropisu ${n}`,
         chyba: { code: "invoices.credit_note_failed", userMessage: "Dobropis se nepodařilo vytvořit", source: "Invoices.vystavitDobropis" },
@@ -1182,7 +1212,13 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
       const cdFaktury = companyDataForFirma(companyDataForBranch(safeLoadCompanyData(), getCachedBranch(activeServiceId, inv.branch_id)), getCachedFirma(activeServiceId, inv.firma_id));
       // Firma faktury, která není plátce DPH, vypne rekapitulaci i v servisu plátce
       // (opačný případ – plátce ve servisu neplátce – zatím neřešíme, viz PR).
-      return invoiceDocumentData(inv, items, cdFaktury, dph.vatPayer && cdFaktury.vatPayer !== false, undefined, souvisejici);
+      // Číslo zakázky na doklad; souhrnná faktura (víc zakázek) ho nemá.
+      let kodZakazky: string | undefined;
+      if (inv.ticket_id) {
+        const { data } = await typedSupabase.from("tickets").select("code").eq("id", inv.ticket_id).maybeSingle();
+        kodZakazky = data?.code?.trim() || undefined;
+      }
+      return invoiceDocumentData(inv, items, cdFaktury, dph.vatPayer && cdFaktury.vatPayer !== false, kodZakazky, souvisejici);
     },
     [loadItemsFor, dph.vatPayer],
   );
@@ -1530,10 +1566,13 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
   );
 
   if (view === "editor") {
+    /** Plátcovství dodavatele dokladu v editoru (servis i firma dokladu). */
+    const platceEditoru = platceDokladu(dph.vatPayer, getCachedFirma(activeServiceId, editorInvoice.firma_id));
     return (
       <>
         <InvoiceEditor
-          vatRate={sazbaNoveVPolozky}
+          vatRate={platceEditoru ? dph.defaultVatRate : 0}
+          platceDph={platceEditoru}
           invoice={editorInvoice}
           setInvoice={setEditorInvoice}
           items={editorItems}
@@ -1556,6 +1595,15 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
               onZmena={(firmaId) => {
                 const cdNova = companyDataForFirma(companyDataForBranch(safeLoadCompanyData(), getCachedBranch(activeServiceId, editorInvoice.branch_id)), getCachedFirma(activeServiceId, firmaId));
                 setEditorInvoice({ ...editorInvoice, firma_id: firmaId, ...dodavatelZFirmy(cdNova) });
+                // Jiné plátcovství firmy: sazby (a ceny s DPH) položek se přepočtou.
+                const platceNove = platceDokladu(dph.vatPayer, getCachedFirma(activeServiceId, firmaId));
+                if (platceNove !== platceEditoru) {
+                  const prepoctene = polozkyPodlePlatcovstvi(editorItems, platceNove, dph);
+                  if (prepoctene.some((it, i) => it !== editorItems[i])) {
+                    setEditorItems(prepoctene);
+                    showToast(platceNove ? "Firma je plátce DPH – položkám jsem nastavil sazbu, zkontrolujte ceny." : "Firma není plátce DPH – položky mají sazbu 0 %, zkontrolujte ceny.", "info");
+                  }
+                }
               }}
             />
           ) : undefined}
