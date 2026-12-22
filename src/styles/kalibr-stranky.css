@@ -170,3 +170,74 @@ html[data-ui="kalibr"] .zpr-odeslat:disabled {
 html[data-ui="kalibr"] .zpr-odeslat svg {
   stroke: currentColor;
 }
+
+/* ---------- Otevírání záznamu: panel zprava (zákazník) ----------
+   Zakázka zůstává v okně, menší záznamy se otevírají v panelu zprava.
+   Seznam má plnou šířku a jde v něm dál klikat; panel ho jen překrývá. */
+html[data-ui="kalibr"] .zk-rozlozeni--panel {
+  grid-template-columns: minmax(0, 1fr);
+}
+html[data-ui="kalibr"] .zaz-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 900;
+  width: min(560px, calc(100vw - 96px));
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border-left: 1px solid var(--border);
+  box-shadow: -12px 0 36px rgba(16, 24, 32, 0.16);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Dole místo pro plovoucí tlačítka (chat, nová zakázka), aby nezakryla konec karty. */
+  padding: 0 16px 96px;
+}
+html[data-ui="kalibr"] .zaz-panel__lista {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 -16px 12px;
+  padding: 10px 16px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+html[data-ui="kalibr"] .zaz-panel__poradi {
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+html[data-ui="kalibr"] .zaz-panel__tl {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--muted);
+  cursor: pointer;
+}
+html[data-ui="kalibr"] .zaz-panel__tl:hover:not(:disabled) {
+  background: var(--panel-2);
+  color: var(--text);
+}
+html[data-ui="kalibr"] .zaz-panel__tl:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+html[data-ui="kalibr"] .zaz-panel__tl svg {
+  transform: rotate(180deg);
+}
+html[data-ui="kalibr"] .zaz-panel__tl--dalsi svg {
+  transform: none;
+}
+html[data-ui="kalibr"] .zaz-panel__tl:last-child svg {
+  transform: none;
+}
