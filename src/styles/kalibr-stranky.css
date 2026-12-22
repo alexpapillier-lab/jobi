@@ -241,3 +241,13 @@ html[data-ui="kalibr"] .zaz-panel__tl--dalsi svg {
 html[data-ui="kalibr"] .zaz-panel__tl:last-child svg {
   transform: none;
 }
+
+/* Díl ve Skladu v panelu zprava: karta dílu se v panelu neposouvá sama a křížek má lišta panelu. */
+html[data-ui="kalibr"] .zaz-panel .sk-detail {
+  position: static;
+  max-height: none;
+  overflow: visible;
+}
+html[data-ui="kalibr"] .zaz-panel .sk-detail .sk-jen-pocitac {
+  display: none;
+}
