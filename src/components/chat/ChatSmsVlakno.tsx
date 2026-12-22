@@ -4,6 +4,8 @@ import { smsDoNotNotifyRef } from "../../hooks/useSmsNotifications";
 import { otevriZakazkuZeSms, popisZakazkySms } from "../../lib/chatSms";
 import { jmenoRadku, telefonCitelne, type SmsPrehledRadek } from "../../lib/smsPrehled";
 import { useStatuses } from "../../state/StatusesStore";
+import { ChatIcon } from "../icons";
+import { Znak } from "../Znak";
 
 /**
  * Vlákno SMS se zákazníkem v chatu týmu: hlavička se zakázkou a tlačítkem
@@ -66,7 +68,7 @@ export function ChatSmsVlakno({ radek, serviceId, kompaktni }: ChatSmsVlaknoProp
           popisekOdeslani="Odeslat SMS"
           upozorneniNadPsanim={
             <div data-chat-sms-placena role="note" style={{ display: "flex", gap: 8, alignItems: "flex-start", padding: "7px 10px", margin: "0 0 8px", borderRadius: 10, background: "var(--warning-soft)", color: "var(--warning-text)", fontSize: "var(--text-xs)", lineHeight: 1.4 }}>
-              <span aria-hidden="true">💬</span>
+              <span aria-hidden="true"><Znak emoji="💬" ikona={<ChatIcon size={15} />} /></span>
               <span>
                 <b>Placená SMS zákazníkovi</b>
                 {kompaktni ? "." : <> na {telefon}. Započítá se do SMS v tarifu nebo dokoupených balíčků a odejde se jménem servisu.</>}

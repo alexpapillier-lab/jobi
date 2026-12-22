@@ -25,6 +25,8 @@ import {
   type SmsPrehledRadek,
 } from "../lib/smsPrehled";
 import "./SmsChats/smsChaty.css";
+import { Znak } from "../components/Znak";
+import { ArchiveIcon, ChatIcon, CheckIcon, DocumentIcon, MailIcon, SearchIcon, UndoIcon, UserIcon } from "../components/icons";
 import { NovaSms } from "./SmsChats/NovaSms";
 
 type OpenSmsIntent = { phone: string; displayName?: string; conversationId?: string };
@@ -295,7 +297,7 @@ export default function SmsChatsPage({ activeServiceId, viditelna = true, onOpen
           <h1>SMS chaty</h1>
           {pocetNeprectenych > 0 && <span className="sms-pill">{pocetNeprectenych} {pocetNeprectenych === 1 ? "nepřečtená" : pocetNeprectenych < 5 ? "nepřečtené" : "nepřečtených"}</span>}
           <span className="sms-hlavicka__mezera" />
-          <Button variant="primary" size="sm" data-testid="sms-nova" onClick={() => setNovaSms(true)} icon={<span aria-hidden>✉</span>}>Nová SMS</Button>
+          <Button variant="primary" size="sm" data-testid="sms-nova" onClick={() => setNovaSms(true)} icon={<span aria-hidden><Znak emoji="✉" ikona={<MailIcon size={15} />} /></span>}>Nová SMS</Button>
         </div>
       )}
 
@@ -411,7 +413,7 @@ export default function SmsChatsPage({ activeServiceId, viditelna = true, onOpen
               />
             ) : (
               <div className="sms-prazdne" style={{ flex: 1 }}>
-                <span className="sms-prazdne__ikona" aria-hidden>💬</span>
+                <span className="sms-prazdne__ikona" aria-hidden><Znak emoji="💬" ikona={<ChatIcon size={28} />} /></span>
                 <strong>Vyberte konverzaci</strong>
                 Chat se otevře tady. Nepřečtené odpovědi jsou v seznamu tučně.
               </div>
@@ -429,7 +431,7 @@ function PrazdnySeznam({ zalozka, hledani, zadneChaty, onZrusitHledani, onVse }:
   if (hledani.trim()) {
     return (
       <div className="sms-prazdne" data-testid="sms-prazdne">
-        <span className="sms-prazdne__ikona" aria-hidden>🔍</span>
+        <span className="sms-prazdne__ikona" aria-hidden><Znak emoji="🔍" ikona={<SearchIcon size={28} />} /></span>
         <strong>Nic nenalezeno</strong>
         Hledá se ve jménu, telefonu, kódu zakázky a poslední zprávě.
         <Button size="sm" onClick={onZrusitHledani}>Zrušit hledání</Button>
@@ -439,7 +441,7 @@ function PrazdnySeznam({ zalozka, hledani, zadneChaty, onZrusitHledani, onVse }:
   if (zalozka === "archiv") {
     return (
       <div className="sms-prazdne" data-testid="sms-prazdne">
-        <span className="sms-prazdne__ikona" aria-hidden>🗄</span>
+        <span className="sms-prazdne__ikona" aria-hidden><Znak emoji="🗄" ikona={<ArchiveIcon size={28} />} /></span>
         <strong>Archiv je prázdný</strong>
         Archivované chaty zůstávají u zakázky, jen se neukazují mezi aktivními.
       </div>
@@ -448,7 +450,7 @@ function PrazdnySeznam({ zalozka, hledani, zadneChaty, onZrusitHledani, onVse }:
   if (zalozka === "neprectene" && !zadneChaty) {
     return (
       <div className="sms-prazdne" data-testid="sms-prazdne">
-        <span className="sms-prazdne__ikona" aria-hidden>✅</span>
+        <span className="sms-prazdne__ikona" aria-hidden><Znak emoji="✅" ikona={<CheckIcon size={28} />} /></span>
         <strong>Všechno přečtené</strong>
         Žádná odpověď zákazníka nečeká.
         <Button size="sm" onClick={onVse}>Zobrazit vše</Button>
@@ -457,7 +459,7 @@ function PrazdnySeznam({ zalozka, hledani, zadneChaty, onZrusitHledani, onVse }:
   }
   return (
     <div className="sms-prazdne" data-testid="sms-prazdne">
-      <span className="sms-prazdne__ikona" aria-hidden>💬</span>
+      <span className="sms-prazdne__ikona" aria-hidden><Znak emoji="💬" ikona={<ChatIcon size={28} />} /></span>
       <strong>Zatím žádné SMS</strong>
       Konverzaci začnete v detailu zakázky tlačítkem SMS. Odpovědi zákazníků se pak objeví tady.
       <Button size="sm" onClick={() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "orders" } }))}>Otevřít zakázky</Button>
@@ -500,7 +502,7 @@ function OtevrenyChat({ radek, synthetic, serviceId, isNarrow, stav, onZpet, onO
         </div>
         <div className="sms-chat__akce">
           {otevritKartu && (
-            <Button size="sm" variant="soft" onClick={otevritKartu} iconOnly={isNarrow} icon={<span aria-hidden>👤</span>} aria-label={isNarrow ? "Karta zákazníka" : undefined} title="Karta zákazníka">
+            <Button size="sm" variant="soft" onClick={otevritKartu} iconOnly={isNarrow} icon={<span aria-hidden><Znak emoji="👤" ikona={<UserIcon size={15} />} /></span>} aria-label={isNarrow ? "Karta zákazníka" : undefined} title="Karta zákazníka">
               Karta zákazníka
             </Button>
           )}
@@ -511,7 +513,7 @@ function OtevrenyChat({ radek, synthetic, serviceId, isNarrow, stav, onZpet, onO
               data-tour="sms-archivovat"
               data-testid="sms-archivovat"
               iconOnly={isNarrow}
-              icon={<span aria-hidden>{radek.archived ? "↩" : "🗄"}</span>}
+              icon={<span aria-hidden>{radek.archived ? <Znak emoji="↩" ikona={<UndoIcon size={15} />} /> : <Znak emoji="🗄" ikona={<ArchiveIcon size={15} />} />}</span>}
               aria-label={isNarrow ? (radek.archived ? "Vrátit z archivu" : "Archivovat") : undefined}
               title={radek.archived ? "Vrátit mezi aktivní chaty" : "Archivovat – chat zmizí ze seznamu, zprávy zůstanou u zakázky"}
               onClick={() => onArchivovat(radek, !radek.archived)}
@@ -524,7 +526,7 @@ function OtevrenyChat({ radek, synthetic, serviceId, isNarrow, stav, onZpet, onO
 
       {radek?.ticket_id && radek.ticket_code && !isNarrow && (
         <div className="sms-zakazka">
-          <span aria-hidden>🧾</span>
+          <span aria-hidden><Znak emoji="🧾" ikona={<DocumentIcon size={15} />} /></span>
           <span className="sms-zakazka__tx">
             <strong>Zakázka {radek.ticket_code}</strong>
             {radek.ticket_zarizeni && <> · {radek.ticket_zarizeni}</>}
@@ -539,7 +541,7 @@ function OtevrenyChat({ radek, synthetic, serviceId, isNarrow, stav, onZpet, onO
       )}
       {radek?.ticket_id && isNarrow && onOpenTicket && (
         <div className="sms-zakazka">
-          <span className="sms-zakazka__tx">🧾 {radek.ticket_zarizeni || `Zakázka ${radek.ticket_code ?? ""}`}</span>
+          <span className="sms-zakazka__tx"><Znak emoji="🧾" ikona={<DocumentIcon size={13} />} /> {radek.ticket_zarizeni || `Zakázka ${radek.ticket_code ?? ""}`}</span>
           <Button size="sm" variant="soft" data-tour="sms-zakazka" onClick={() => onOpenTicket(radek.ticket_id!, false)}>Otevřít</Button>
         </div>
       )}

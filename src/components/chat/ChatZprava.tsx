@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from "react";
 import { EMOJI_REAKCI, formatCasZpravy, inicialy, otevriZminku, rozdelTextPodleZminek, type Zminka, type ZpravaChatu } from "../../lib/chat";
-import { EditIcon, PinIcon, TrashIcon, XIcon } from "../icons";
+import { EditIcon, PinIcon, SmileIcon, TrashIcon, XIcon } from "../icons";
+import { Znak } from "../Znak";
 import { ChatPriloha } from "./ChatPriloha";
 
 /**
@@ -282,7 +283,7 @@ export function ChatZprava({ zprava: z, moje, pokracovani, jmeno, avatarUrl, use
           ) : (
             <>
               <button type="button" aria-label="Reagovat" title="Reagovat" onClick={() => setVyberReakce(true)} style={ikonTlacitko}>
-                ☺
+                <Znak emoji="☺" ikona={<SmileIcon size={14} />} />
               </button>
               {muzuUpravit && (
                 <button type="button" aria-label="Upravit zprávu" title="Upravit" onClick={() => onUpravit?.(z)} style={ikonTlacitko}>

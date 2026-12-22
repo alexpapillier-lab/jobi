@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { casVPrehledu, nahledPosledni, type Kanal, type PrehledKanalu } from "../../lib/chat";
-import { HashIcon, PinIcon } from "../icons";
+import { BellOffIcon, HashIcon, PinIcon } from "../icons";
+import { Znak } from "../Znak";
 import { Avatar } from "./ChatZprava";
 
 /**
@@ -121,7 +122,7 @@ export function ChatKonverzace({ kanaly, prehled, aktivniKanal, userId, jmeno, z
                     <span style={{ display: "flex", justifyContent: "space-between", gap: 6, alignItems: "baseline" }}>
                       <span style={{ fontWeight: nep ? 900 : 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {k.nazev}
-                        {ztlumeny && <span title="Ztlumeno" style={{ marginLeft: 4, opacity: 0.6, fontSize: 12 }}>🔕</span>}
+                        {ztlumeny && <span title="Ztlumeno" style={{ marginLeft: 4, opacity: 0.6, fontSize: 12 }}><Znak emoji="🔕" ikona={<BellOffIcon size={12} />} /></span>}
                       </span>
                       {p?.posledni && <span style={{ fontSize: 11, color: "var(--muted)", flex: "0 0 auto" }}>{casVPrehledu(p.posledni.createdAt)}</span>}
                     </span>
