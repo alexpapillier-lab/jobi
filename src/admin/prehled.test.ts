@@ -86,6 +86,22 @@ describe("souhrn servisu – čtyři nezávislé stavy", () => {
     expect(seradServisy(seznam, { sloupec: "nazev", sestupne: false }).map((s) => s.nazev)).toEqual(["Alfa", "Žlutý kůň"]);
     expect(seradServisy(seznam, { sloupec: "cena", sestupne: true }).map((s) => s.cenaMesicne)).toEqual([1500, 500]);
   });
+
+  it("zakladatel: e-mail a datum založení jdou do souhrnu, hledání i řazení", () => {
+    const seznam = sestavSouhrny(zdroje({ servisy: [
+      servis(A, "Alfa", { owner_email: "Zdenek@Priklad.cz", created_at: pred(3) }),
+      servis(B, "Beta", { owner_email: "anna@priklad.cz", created_at: pred(30) }),
+      servis(C, "Gama"),
+    ] }), TED);
+    const alfa = seznam.find((s) => s.id === A)!;
+    expect(alfa.vlastnikEmail).toBe("Zdenek@Priklad.cz");
+    expect(alfa.zalozeno).toBe(pred(3));
+    expect(seznam.find((s) => s.id === C)).toMatchObject({ vlastnikEmail: null, zalozeno: null });
+    expect(odpovidaHledani(alfa, "zdenek@")).toBe(true);
+    expect(odpovidaHledani(alfa, "anna@")).toBe(false);
+    expect(seradServisy(seznam, { sloupec: "vlastnik", sestupne: false }).map((s) => s.nazev)).toEqual(["Gama", "Beta", "Alfa"]);
+    expect(seradServisy(seznam, { sloupec: "zalozeno", sestupne: true }).map((s) => s.nazev)).toEqual(["Alfa", "Beta", "Gama"]);
+  });
 });
 
 describe("k vyřízení", () => {

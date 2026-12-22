@@ -67,7 +67,7 @@ serve(async (req) => {
     if (isRootOwner) {
       const { data: allServices, error: allErr } = await svc
         .from("services")
-        .select("id, name, active");
+        .select("id, name, active, created_at");
 
       if (allErr) {
         return new Response(
@@ -109,12 +109,46 @@ serve(async (req) => {
         memberCounts = byService;
       }
 
-      const servicesWithRole = (allServices || []).map((s: { id: string; name?: string; active?: boolean }) => ({
+      // Vlastník servisu pro admin: přihlašovací e-mail nejstaršího vlastníka
+      // (zakladatele). Jen pro majitele aplikace; když se nenačte, seznam
+      // servisů funguje dál a e-mail prostě chybí.
+      const vlastnikServisu: Record<string, string> = {};
+      const emailUctu: Record<string, string> = {};
+      try {
+        for (const davka of poDavkach(ids)) {
+          const { data: vlastnici, error: vlErr } = await svc
+            .from("service_memberships")
+            .select("service_id, user_id, created_at")
+            .eq("role", "owner")
+            .eq("skryty", false)
+            .in("service_id", davka)
+            .order("created_at", { ascending: true });
+          if (vlErr) throw vlErr;
+          for (const v of vlastnici || []) {
+            if (!vlastnikServisu[v.service_id]) vlastnikServisu[v.service_id] = v.user_id;
+          }
+        }
+        const hledane = new Set(Object.values(vlastnikServisu));
+        for (let strana = 1; hledane.size > 0 && strana <= 50; strana++) {
+          const { data: u, error: uErr } = await svc.auth.admin.listUsers({ page: strana, perPage: 1000 });
+          if (uErr) throw uErr;
+          for (const ucet of u?.users || []) {
+            if (hledane.has(ucet.id) && ucet.email) emailUctu[ucet.id] = ucet.email;
+          }
+          if ((u?.users || []).length < 1000) break;
+        }
+      } catch (e) {
+        console.error("services-list: vlastníci se nenačetli", (e as Error)?.message);
+      }
+
+      const servicesWithRole = (allServices || []).map((s: { id: string; name?: string; active?: boolean; created_at?: string }) => ({
         service_id: s.id,
         service_name: s.name || "Unnamed service",
         role: "owner",
         active: s.active !== false,
         member_count: memberCounts[s.id] ?? 0,
+        created_at: s.created_at ?? null,
+        owner_email: emailUctu[vlastnikServisu[s.id]] ?? null,
       }));
 
       return new Response(
