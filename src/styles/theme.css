@@ -946,6 +946,10 @@ button:active:not(:disabled), a:active, [role="button"]:active {
   box-shadow: 0 8px 25px rgba(0,0,0,0.1);
 }
 
+/* Hlášky nového vzhledu (HlaskyNove.tsx); klíčové snímky musí být mimo kalibr*.css. */
+@keyframes hlaskaUbyva { to { transform: scaleX(0); } }
+@keyframes hlaskaDovnitr { from { opacity: 0; transform: translateY(14px) scale(0.96); } to { opacity: 1; transform: none; } }
+
 @keyframes toastSlideIn {
   from {
     transform: translateX(100%);
