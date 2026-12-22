@@ -21,6 +21,7 @@ export function TicketCardStripe({ ticket: t, meta, onClick, statusPicker, print
 
   return (
     <div
+      className="zk-karta"
       onClick={onClick}
       style={{
         ...promenneRadku(stav),

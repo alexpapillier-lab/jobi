@@ -23,6 +23,7 @@ export function TicketCardCompact({ ticket: t, meta, onClick, statusPicker, prin
 
   return (
     <div
+      className="zk-karta"
       onClick={onClick}
       style={{
         ...promenneRadku(stav),

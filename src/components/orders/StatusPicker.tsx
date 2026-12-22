@@ -208,6 +208,8 @@ export function StatusPicker({ value, statuses, getByKey, onChange, size = "md",
       <button
         ref={btnRef}
         type="button"
+        className="zk-stav-volba"
+        data-velikost={size}
         onClick={() => setOpen((v) => !v)}
         style={{
           display: "inline-flex",
@@ -243,6 +245,7 @@ export function StatusPicker({ value, statuses, getByKey, onChange, size = "md",
         title="Změnit stav"
       >
         <span
+          className="zk-stav-volba__tecka"
           style={{
             width: 12,
             height: 12,

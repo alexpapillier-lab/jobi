@@ -1,0 +1,39 @@
+/*
+ * Nový vzhled – detail zakázky, příjem, úprava a reklamace.
+ *
+ * Platí jen pod <html data-ui="kalibr">. Tahle místa mají styly napsané
+ * přímo u prvků (přes 5 000 inline stylů v aplikaci), takže se tu sahá na
+ * to, co jde ovlivnit zvenku: proměnné, písmo a pár tříd.
+ */
+
+/* Karty sekcí (lib/sekceDetailu.ts → stylSekce): neutrální karta místo
+   podbarvené. Sekci dál odlišuje barevná ikona v nadpisu. */
+html[data-ui="kalibr"] {
+  --sekce-pozadi: var(--panel);
+  --sekce-ramecek: var(--border);
+}
+
+/* Písmo. Starší místa si vynucují systémové písmo a váhu 900–950 přímo
+   u prvku; v novém vzhledu má celá aplikace jedno písmo a tučné je 600–650. */
+html[data-ui="kalibr"] [style*="font-family: system-ui"] {
+  font-family: inherit !important;
+}
+html[data-ui="kalibr"] [style*="font-weight: 950"],
+html[data-ui="kalibr"] [style*="font-weight: 900"] {
+  font-weight: 650 !important;
+}
+html[data-ui="kalibr"] [style*="font-weight: 800"] {
+  font-weight: 600 !important;
+}
+
+/* Nadpis sekce: klidnější, ikona zůstává barevná. */
+html[data-ui="kalibr"] .ui-section-heading {
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.005em;
+}
+
+/* Okno detailu. */
+html[data-ui="kalibr"] .zk-detail {
+  border-radius: var(--radius-lg) !important;
+}
