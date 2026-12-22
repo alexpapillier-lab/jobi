@@ -153,7 +153,7 @@ function SlotPanel({ template, slot, onAddSlotItem, onSelect, onClose }: Props &
       <div className="ed-pane-head">Místo<CloseBtn onClose={onClose} /></div>
       <div className="ed-pane-body">
         <h3 className="in-title">{SLOT_LABELS[slot]}</h3>
-        <p className="in-sub">{slot.startsWith("header") ? "Opakuje se na každé straně dokumentu." : "Sedí u spodního okraje poslední strany."}</p>
+        <p className="in-sub">{slot.startsWith("header") ? "Je nahoře na první straně dokumentu." : "Sedí u spodního okraje poslední strany."}</p>
         {items.length === 0 && <p className="in-sub">Zatím prázdné.</p>}
         {items.map((i) => (
           <div key={i.id} className="ol-item" onClick={() => onSelect({ kind: "slotItem", id: i.id })} role="button" tabIndex={0}>
