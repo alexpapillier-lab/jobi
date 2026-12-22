@@ -36,6 +36,7 @@ function seradPuvodne(seznam: SouhrnServisu[], sloupec: (typeof SLOUPCE_RAZENI)[
   const klic = (s: SouhrnServisu): number | string => ({
     nazev: () => bezDiakritiky(s.nazev), obchod: () => PO[s.obchod], cena: () => c(s.cenaMesicne), platba: () => PP[s.platba],
     aktivita: () => s.posledniZakazka ?? "", zakazky: () => c(s.zakazky30), clenu: () => c(s.clenu), chyby: () => s.chyb24h,
+    vlastnik: () => (s.vlastnikEmail ?? "").toLowerCase(), zalozeno: () => s.zalozeno ?? "",
   })[sloupec]();
   const smer = sestupne ? -1 : 1;
   return [...seznam].sort((a, b) => {
