@@ -33,6 +33,8 @@ import { useAuth } from "../auth/AuthProvider";
 import { jeOtevreno, nastaveniNavrhuZConfigu, type KalendarServisu } from "../lib/navrhTerminu";
 import "./Calendar/kalendar.css";
 import { Timeline } from "./Calendar/Timeline";
+import { OsaPoDnech } from "./Calendar/OsaPoDnech";
+import { useNovyVzhled } from "../theme/useNovyVzhled";
 import { RezervacePanel, otevritRezervaci, useRezervace } from "./Calendar/Rezervace";
 import { kolizeRezervaci, intervalRezervace, type Rezervace } from "../lib/rezervace";
 import {
@@ -133,6 +135,10 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
   const [rozbalenoBez, setRozbalenoBez] = useState(false);
   const [rezervaceOtevreno, setRezervaceOtevreno] = useState(false);
   const [legenda, setLegenda] = useState(false);
+  const novyVzhled = useNovyVzhled();
+  /* Nový vzhled: týden jako řádky podle techniků. Volba se pamatuje v prohlížeči. */
+  const [seskupit, setSeskupit] = useState(() => { try { return localStorage.getItem("jobsheet_calendar_seskupit") === "1"; } catch { return false; } });
+  const prepniSeskupeni = useCallback(() => setSeskupit((v) => { try { localStorage.setItem("jobsheet_calendar_seskupit", v ? "0" : "1"); } catch { /* volba se jen nezapamatuje */ } return !v; }), []);
   const [zvyraznena, setZvyraznena] = useState<string | null>(null);
 
   const isNarrow = useIsNarrow();
@@ -841,13 +847,39 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
     />
   );
 
+  const osaPoDnech = (
+    <OsaPoDnech
+      items={filteredItems}
+      view={timelineView}
+      baseDate={baseDate}
+      now={now}
+      uzky={isNarrow}
+      seskupit={seskupit && ukazatTechniky}
+      technici={ukazatTechniky ? technici : []}
+      otevreno={otevreno}
+      konecDne={kalendarServisu.konecDne}
+      zvyraznena={zvyraznena}
+      onOpen={openItem}
+      onReschedule={(item, iso) => void rescheduleItem(item, iso)}
+      onDen={(den) => { setBaseDate(den); if (!isNarrow) setTimelineView("day"); }}
+    />
+  );
+  /* Nový vzhled: podnadpis mluví o tom, co je na ose vidět, ne vždy o tomto týdnu. */
+  const podnadpis = novyVzhled && !agenda
+    ? (() => {
+        const { rangeStart, rangeEnd } = computeTimelineRange(isNarrow && timelineView !== "month" ? "day" : timelineView, baseDate);
+        const n = filteredItems.filter((i) => isActive(i) && i.expectedAt && i.expectedAt >= rangeStart && i.expectedAt < rangeEnd).length;
+        return `${pluralTerminy(n)} v zobrazeném ${timelineView === "month" ? "měsíci" : isNarrow || timelineView === "day" ? "dni" : "týdnu"}`;
+      })()
+    : subtitle.text;
+
   return (
     <div ref={korenRef} data-testid="kalendar" className={`kl${isNarrow ? " kl--uzky" : ""}`}>
       <header className="kl-hlava">
         <div className="kl-hlava__r1">
           <div className="kl-hlava__nazev">
             <h1>Kalendář</h1>
-            <div className="kl-hlava__sub">{subtitle.text}{hledat ? ` · hledáte „${hledat}“` : ""}</div>
+            <div className="kl-hlava__sub">{podnadpis}{hledat ? ` · hledáte „${hledat}“` : ""}</div>
           </div>
           <div className="kl-hlava__akce">
             {isNarrow ? (
@@ -881,7 +913,10 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
             {navigaceOsy}
             <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
               {meritko}
-              <Button size="sm" variant={legenda ? "primary" : "soft"} iconOnly aria-label="Legenda časové osy" aria-pressed={legenda} title="Co znamenají barvy a pruhy" onClick={() => setLegenda((v) => !v)} icon={<span aria-hidden="true" style={{ fontWeight: 800 }}>?</span>} />
+              {novyVzhled && ukazatTechniky && timelineView === "week" && (
+                <Button size="sm" variant={seskupit ? "primary" : "soft"} aria-pressed={seskupit} onClick={prepniSeskupeni} title="Každý technik dostane vlastní řádek">Seskupit podle technika</Button>
+              )}
+              {!novyVzhled && <Button size="sm" variant={legenda ? "primary" : "soft"} iconOnly aria-label="Legenda časové osy" aria-pressed={legenda} title="Co znamenají barvy a pruhy" onClick={() => setLegenda((v) => !v)} icon={<span aria-hidden="true" style={{ fontWeight: 800 }}>?</span>} />}
             </span>
           </div>
         )}
@@ -908,13 +943,15 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
           <div style={{ paddingBottom: 140 }}>
             {rezervacePanel("pruh")}
             <div style={{ height: rezervace.length > 0 ? 12 : 0 }} />
-            <OsaSeznam items={filteredItems} view={timelineView} baseDate={baseDate} now={now} onOpen={openItem} />
+            {novyVzhled && timelineView !== "month"
+              ? osaPoDnech
+              : <OsaSeznam items={filteredItems} view={timelineView} baseDate={baseDate} now={now} onOpen={openItem} />}
           </div>
         ) : (
           <>
             {rezervacePanel("pruh")}
             <div style={{ height: rezervace.length > 0 ? 12 : 0 }} />
-            <Timeline
+            {novyVzhled ? osaPoDnech : <Timeline
               items={filteredItems}
               view={timelineView}
               baseDate={baseDate}
@@ -923,7 +960,7 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
               hasStatusFilter={hasStatusFilter}
               legenda={legenda}
               onOpen={openItem}
-            />
+            />}
           </>
         )}
       </div>
