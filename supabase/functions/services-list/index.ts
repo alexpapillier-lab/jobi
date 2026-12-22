@@ -128,15 +128,17 @@ serve(async (req) => {
             if (!vlastnikServisu[v.service_id]) vlastnikServisu[v.service_id] = v.user_id;
           }
         }
-        const hledane = new Set(Object.values(vlastnikServisu));
-        for (let strana = 1; hledane.size > 0 && strana <= 50; strana++) {
-          const { data: u, error: uErr } = await svc.auth.admin.listUsers({ page: strana, perPage: 1000 });
-          if (uErr) throw uErr;
-          for (const ucet of u?.users || []) {
-            if (hledane.has(ucet.id) && ucet.email) emailUctu[ucet.id] = ucet.email;
+        // Po jednom účtu (jako team-list): hromadný výpis účtů selže celý,
+        // když má jediný účet v databázi neúplný řádek.
+        const hledane = [...new Set(Object.values(vlastnikServisu))];
+        await Promise.all(hledane.map(async (uid) => {
+          try {
+            const { data: u } = await svc.auth.admin.getUserById(uid);
+            if (u?.user?.email) emailUctu[uid] = u.user.email;
+          } catch (e) {
+            console.error("services-list: účet vlastníka se nenačetl", (e as Error)?.message);
           }
-          if ((u?.users || []).length < 1000) break;
-        }
+        }));
       } catch (e) {
         console.error("services-list: vlastníci se nenačetli", (e as Error)?.message);
       }
