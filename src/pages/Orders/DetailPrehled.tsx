@@ -28,6 +28,7 @@ import { stavZarukyOpravy, textZarukyOpravy } from "../../lib/zarukaOpravy";
 import { formatCurrency } from "../../lib/invoiceMath";
 import { stavTerminu, textTerminu } from "../../lib/terminZakazky";
 import { useDotazeniZakazek } from "./hooks/useDotazeniZakazek";
+import { useCastDetailu } from "./castDetailu";
 
 type Props = {
   detailedTicket: TicketEx;
@@ -76,7 +77,9 @@ export function DetailPrehled({
   typyZarizeni = [],
 }: Props) {
   // „Toto zařízení u vás už bylo“ hledá v paměti – při stránkování se dotáhne.
-  useDotazeniZakazek(dotahniZakazky, [detailedTicket.serialOrImei]);
+  /* Nový vzhled kreslí detail po částech (castDetailu.tsx); bez něj je `v` vždy true. */
+  const v = useCastDetailu();
+  useDotazeniZakazek(v("hlavni") ? dotahniZakazky : undefined, [detailedTicket.serialOrImei]);
   // „Teď“ pro termín dokončení: detail se otevírá na chvíli, stačí okamžik
   // otevření. Date.now() přímo při vykreslení lint (čistota renderu) odmítá.
   const [ted] = useState(() => new Date());
@@ -84,7 +87,7 @@ export function DetailPrehled({
     <>
       {/* Kde zakázka je a co je na řadě. Kroky se čtou z dat, nic se neukládá.
           Zkušený člověk si řádek skryje křížkem nebo v Nastavení → Rozhraní. */}
-      {postupZakazky !== false && (() => {
+      {v("postup") && postupZakazky !== false && (() => {
         const t = detailedTicket;
         const maFotky = (t.diagnosticPhotosBefore?.length ?? 0) + (t.diagnosticPhotos?.length ?? 0) > 0;
         const maOpravy = (t.performedRepairs ?? []).some((r) => !!r.name);
@@ -141,7 +144,9 @@ export function DetailPrehled({
           </div>
         );
       })()}
+      {(v("hlavni") || v("bok")) && (
       <div style={{ marginTop: 20, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 16 }}>
+        {v("bok") && (
         <div style={{ ...card, ...stylSekce("zakaznik") }}>
           <SectionHeading icon={<UserIcon size={16} />} barva={BARVA_SEKCE.zakaznik}>Zákazník</SectionHeading>
           <div style={{ display: "grid", gap: 8 }}>
@@ -204,7 +209,9 @@ export function DetailPrehled({
             )}
           </div>
         </div>
+        )}
 
+        {v("hlavni") && (
         <div style={{ ...card, ...stylSekce("zarizeni") }}>
           <SectionHeading icon={<DeviceIcon size={16} />} barva={BARVA_SEKCE.zarizeni}>Zařízení</SectionHeading>
           <div style={{ display: "grid", gap: 8 }}>
@@ -304,11 +311,13 @@ export function DetailPrehled({
             </div>
           </div>
         </div>
+        )}
       </div>
+      )}
       {/* Reklamace mimo mřížku Zákazník/Zařízení: karta přes celou šíři v
           mřížce s auto-fit by roztáhla mřížku na pět sloupců a obě karty
           zúžila na pětinu. */}
-      {(() => {
+      {v("hlavni") && (() => {
         // Zakázka vznikla převodem reklamace („Není to reklamace“).
         const zReklamace = cloudClaims.find((c) => c.converted_ticket_id === detailedTicket.id);
         if (!zReklamace) return null;
@@ -328,7 +337,7 @@ export function DetailPrehled({
       })()}
 
       {/* Historie zařízení: dřívější zakázky a reklamace se stejným SN / IMEI. */}
-      {(() => {
+      {v("hlavni") && (() => {
         const drive = najdiStejneZarizeni(cloudTickets, detailedTicket.serialOrImei, detailedTicket.id);
         const klic = normalizujSeriove(detailedTicket.serialOrImei);
         const reklamace = klic.length < 6 ? [] : cloudClaims.filter((c) => normalizujSeriove(c.device_serial) === klic || normalizujSeriove(c.device_imei) === klic);
@@ -347,7 +356,7 @@ export function DetailPrehled({
         );
       })()}
 
-      {(() => {
+      {v("hlavni") && (() => {
         const claimsForTicket = detailedTicket ? cloudClaims.filter((c) => c.source_ticket_id === detailedTicket.id) : [];
         return claimsForTicket.length > 0 ? (
           <div style={{ marginTop: 16, ...card, border: "2px solid rgba(13,148,136,0.3)", background: "linear-gradient(180deg, rgba(20,184,166,0.05) 0%, rgba(15,118,110,0.03) 100%)" }}>

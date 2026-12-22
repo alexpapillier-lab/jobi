@@ -125,6 +125,7 @@ import { DetailZakazky } from "./Orders/DetailZakazky";
 import { DetailHlavicka } from "./Orders/DetailHlavicka";
 import { DetailReklamace } from "./Orders/DetailReklamace";
 import { DetailPrehled } from "./Orders/DetailPrehled";
+import { VCastiDetailu } from "./Orders/castDetailu";
 import { UpravaZakazky } from "./Orders/UpravaZakazky";
 import { DetailDalsiKarty } from "./Orders/DetailDalsiKarty";
 import { DetailOpravy } from "./Orders/DetailOpravy";
@@ -2694,6 +2695,7 @@ export default function Orders({
         )}
         prehled={detailedTicket && (
           <>
+          <VCastiDetailu cast="postup">
           {(() => {
             const z = zapujckaKVraceni(detailedTicket.id, statusById[detailedTicket.id] ?? (detailedTicket.status as string | null), detailedTicket.loaner);
             if (!z) return null;
@@ -2714,6 +2716,7 @@ export default function Orders({
               </div>
             );
           })()}
+          </VCastiDetailu>
           <DetailPrehled
             typyZarizeni={typyZarizeni}
             detailedTicket={detailedTicket}
