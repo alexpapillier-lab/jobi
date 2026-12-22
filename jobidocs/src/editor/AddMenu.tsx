@@ -35,7 +35,7 @@ export function AddSlotItemDialog({ slot, onPick, onClose }: { slot: SlotName; o
     <div className="dlg-backdrop" onClick={onClose}>
       <div className="dlg" onClick={(e) => e.stopPropagation()}>
         <h3>Přidat prvek: {SLOT_LABELS[slot].toLowerCase()}</h3>
-        <p>Prvky v hlavičce se opakují na každé straně, prvky dole sedí u spodního okraje poslední strany. Mezi místy je lze přetahovat.</p>
+        <p>Prvky v hlavičce jsou nahoře na první straně, prvky dole sedí u spodního okraje poslední strany. Mezi místy je lze přetahovat.</p>
         <div className="ab-menu">
           {SLOT_ORDER.map((t) => (
             <button key={t} type="button" className="ab-item" onClick={() => onPick(t)}>

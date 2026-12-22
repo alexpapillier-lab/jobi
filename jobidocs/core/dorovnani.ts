@@ -88,9 +88,21 @@ export async function dorovnejDokument(doc: Document, limitMs = 3000): Promise<V
     }
     const over = pretok();
     let stran = doc.querySelectorAll(".page").length;
-    if (over > 0.5) stran += Math.ceil(over / px(296.6));
-    doc.querySelectorAll(".page").forEach((p, i) => {
-      p.querySelectorAll("[data-page-no]").forEach((e) => { e.textContent = String(i + 1); });
+    // Kolik listů navíc zabere hlavní strana, když přeteče. Číslo strany stojí
+    // na jejím konci, tedy na POSLEDNÍM z těch listů – dřív tam bylo vždy „1“.
+    let navic = 0;
+    if (over > 0.5) {
+      const hlavni = doc.querySelector(".page[data-main]") as HTMLElement;
+      const cs = (doc.defaultView ?? window).getComputedStyle(hlavni);
+      const vypln = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+      const list = px(296.6) - vypln;
+      navic = list > 1 ? Math.max(1, Math.ceil((hlavni.getBoundingClientRect().height - vypln - 0.5) / list) - 1) : 1;
+    }
+    stran += navic;
+    let n = 0;
+    doc.querySelectorAll(".page").forEach((p) => {
+      n += 1 + (p.hasAttribute("data-main") ? navic : 0);
+      p.querySelectorAll("[data-page-no]").forEach((e) => { e.textContent = String(n); });
     });
     doc.querySelectorAll("[data-page-total]").forEach((e) => { e.textContent = String(stran); });
     return hotovo({ stran, pismo: zvolene[0], pretece: over > 0.5 });
