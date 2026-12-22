@@ -964,6 +964,10 @@ spadl. Opraveno (bere skutečnou výstupní složku).
   s uloženou chybnou odpovědí. Dlouhá mezipaměť by ušetřila pár dotazů při
   návratu, ale vyžaduje, aby chybějící soubor vracel 404.
 - **Přepnutí kalendáře na časovou osu** blokuje při CPU 4× hlavní vlákno
-  ~0,5 s (jedna dlouhá úloha) – jediný krok nad 250 ms.
+  ~0,5 s – jediný krok nad 250 ms. Profil (5 000 zakázek): z 322 ms je jen
+  ~40 ms JavaScript, zbytek je rozvržení a kreslení prohlížeče – osa vykreslí
+  naráz ~9 000 prvků. Pomohlo by vykreslovat jen viditelné řádky
+  (`content-visibility: auto` nebo virtualizace); obojí může změnit, co z řádku
+  přečnívá (bubliny, přetahování), proto jen jako návrh.
 - Stejná nastavení se při startu čtou víckrát (`service_settings` 9×,
   `warranty_claims` 5×). Dotazy jdou souběžně, čas neprodlužují.
