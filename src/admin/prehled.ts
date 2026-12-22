@@ -10,7 +10,7 @@ import { dniPoSplatnosti, stavPlatby, type PlatbaServisu, type StavPlatby } from
 import type { Cesta } from "./smerovani";
 import { zacatekObdobi } from "./analytika/rady";
 
-export type Servis = { service_id: string; service_name: string; role?: string; active?: boolean; member_count?: number };
+export type Servis = { service_id: string; service_name: string; role?: string; active?: boolean; member_count?: number; created_at?: string | null; owner_email?: string | null };
 export type Narok = { service_id: string; module: string; active: boolean; valid_until: string | null; zdroj?: string | null; quota?: number | null };
 export type Chyba = { service_id: string | null; service_name: string | null; code: string; created_at: string; message?: string | null; app_version?: string | null; platform?: string | null };
 export type SmsPrehled = { kolize: unknown[]; neprirazene: unknown[] };
@@ -69,6 +69,10 @@ export type SouhrnServisu = {
   posledniZakazka: string | null;
   aktivita: Aktivita;
   clenu: number | null;
+  /** Přihlašovací e-mail zakladatele (nejstaršího vlastníka); null = neznámý. */
+  vlastnikEmail: string | null;
+  /** Kdy servis vznikl. */
+  zalozeno: string | null;
   modulu: number;
   chyb24h: number;
   chybiFakturacni: string[];
@@ -173,6 +177,8 @@ export function sestavSouhrny(z: Zdroje, ted: Date): SouhrnServisu[] {
       posledniZakazka: a?.posledni || null,
       aktivita,
       clenu: typeof s.member_count === "number" ? s.member_count : null,
+      vlastnikEmail: s.owner_email || null,
+      zalozeno: s.created_at || null,
       modulu: moje.filter((n) => n.module !== "access").length,
       chyb24h: chyby.get(s.service_id) ?? 0,
       chybiFakturacni: chybi,
@@ -210,13 +216,14 @@ export function odpovidaPohledu(s: SouhrnServisu, p: Pohled): boolean {
 export function bezDiakritiky(t: string): string {
   return t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 }
-export function odpovidaHledani(s: { id: string; nazev: string }, dotaz: string): boolean {
+export function odpovidaHledani(s: { id: string; nazev: string; vlastnikEmail?: string | null }, dotaz: string): boolean {
   const d = bezDiakritiky(dotaz);
   if (!d) return true;
+  if (s.vlastnikEmail && s.vlastnikEmail.toLowerCase().includes(d)) return true;
   return bezDiakritiky(s.nazev).includes(d) || s.id.replace(/-/g, "").startsWith(d.replace(/-/g, ""));
 }
 
-export const SLOUPCE_RAZENI = ["nazev", "obchod", "cena", "platba", "aktivita", "zakazky", "clenu", "chyby"] as const;
+export const SLOUPCE_RAZENI = ["nazev", "obchod", "cena", "platba", "aktivita", "zakazky", "clenu", "chyby", "vlastnik", "zalozeno"] as const;
 export type Razeni = { sloupec: (typeof SLOUPCE_RAZENI)[number]; sestupne: boolean };
 
 const PORADI_PLATBY: Record<StavPlatby, number> = { po_splatnosti: 0, splatne: 1, ceka: 2, zaplaceno: 3, neaktivni: 4 };
@@ -234,6 +241,8 @@ export function seradServisy(seznam: SouhrnServisu[], r: Razeni): SouhrnServisu[
       case "zakazky": return cislo(s.zakazky30);
       case "clenu": return cislo(s.clenu);
       case "chyby": return s.chyb24h;
+      case "vlastnik": return (s.vlastnikEmail ?? "").toLowerCase();
+      case "zalozeno": return s.zalozeno ?? "";
     }
   };
   const smer = r.sestupne ? -1 : 1;

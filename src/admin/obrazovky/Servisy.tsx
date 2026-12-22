@@ -14,7 +14,7 @@ import { ulozSeznam } from "../seznamServisu";
 import { UlozenePohledy } from "../crm/UlozenePohledy";
 import { zkopirovat } from "../../lib/schranka";
 
-type Sloupec = "obchod" | "pozornost" | "cena" | "platba" | "aktivita" | "zakazky" | "clenu" | "chyby";
+type Sloupec = "obchod" | "pozornost" | "cena" | "platba" | "aktivita" | "zakazky" | "clenu" | "chyby" | "vlastnik" | "zalozeno";
 const SLOUPCE: { id: Sloupec; nazev: string; vpravo?: boolean }[] = [
   { id: "obchod", nazev: "Stav" },
   { id: "pozornost", nazev: "Pozornost" },
@@ -24,6 +24,8 @@ const SLOUPCE: { id: Sloupec; nazev: string; vpravo?: boolean }[] = [
   { id: "zakazky", nazev: "Zakázky 30 d", vpravo: true },
   { id: "clenu", nazev: "Členů", vpravo: true },
   { id: "chyby", nazev: "Chyby 24 h", vpravo: true },
+  { id: "vlastnik", nazev: "Zakladatel" },
+  { id: "zalozeno", nazev: "Založeno" },
 ];
 const KLIC_SLOUPCU = "jobi_owner_sloupce_v1";
 const NA_STRANKU = 100;
@@ -108,7 +110,7 @@ export const Servisy = memo(function Servisy({ cesta, souhrny, data }: { cesta: 
       </div>
 
       <div className="ow-lista">
-        <input ref={pole} className="ow-input" type="search" value={dotaz} onChange={(e) => nastavParametry(cesta, { q: e.target.value, strana: null })} placeholder="Hledat název nebo ID…  /" aria-label="Hledat servis" />
+        <input ref={pole} className="ow-input" type="search" value={dotaz} onChange={(e) => nastavParametry(cesta, { q: e.target.value, strana: null })} placeholder="Hledat název, e-mail nebo ID…  /" aria-label="Hledat servis" />
         {data.zakazky && !data.zakazky.uplne && <span className="ow-dim" title="Zakázek za 60 dní je víc, než prohlížeč načte najednou. Počty se proto neukazují vůbec – dolní odhad by vypadal jako pokles. Řeší to serverová agregace (jobi-interni:docs/OWNER_2.md).">Aktivita: nutná serverová agregace</span>}
         <span className="ow-lista-pocet">{prvni ? "" : dotaz.trim() ? `${nalezene.length} nalezeno` : `${nalezene.length} servisů`}</span>
         <UlozenePohledy oblast="servisy" cesta={cesta} sloupce={{ skryte: [...skryte], nastav: (x) => { setSkryte(new Set(x as Sloupec[])); try { localStorage.setItem(KLIC_SLOUPCU, JSON.stringify(x)); } catch { /* úložiště nedostupné */ } } }} />
@@ -147,6 +149,8 @@ export const Servisy = memo(function Servisy({ cesta, souhrny, data }: { cesta: 
                   {vidim("zakazky") && <td data-sloupec="zakazky" className="ow-vpravo">{s.zakazky30 === null ? <Neni /> : <>{t && t.smer !== "stejne" && <span className="ow-trend" data-smer={t.smer} style={{ marginRight: 8 }}>{t.text}</span>}{s.zakazky30}</>}</td>}
                   {vidim("clenu") && <td data-sloupec="clenu" className="ow-vpravo">{s.clenu ?? <Neni />}</td>}
                   {vidim("chyby") && <td data-sloupec="chyby" className="ow-vpravo">{s.chyb24h > 0 ? <span style={{ color: "var(--ow-warn)", fontWeight: 550 }}>{s.chyb24h}</span> : <span className="ow-neni">0</span>}</td>}
+                  {vidim("vlastnik") && <td data-sloupec="vlastnik">{s.vlastnikEmail ?? <Neni proc="Servis nemá vlastníka s e-mailem" />}</td>}
+                  {vidim("zalozeno") && <td data-sloupec="zalozeno">{s.zalozeno ? kratkeDatum(s.zalozeno) : <Neni />}</td>}
                   <td className="ow-akce">
                     <Nabidka popis={`Akce pro ${s.nazev}`} tlacitko={TRI_TECKY}>
                       <a className="ow-menu-polozka" href={sestavHash({ sekce: "servisy", servis: s.id })}>Otevřít detail</a>
@@ -164,7 +168,7 @@ export const Servisy = memo(function Servisy({ cesta, souhrny, data }: { cesta: 
         {!prvni && nalezene.length === 0 && (
           souhrny.length === 0
             ? <Prazdno nadpis={"Servisy" in data.selhalo ? "Servisy se nepodařilo načíst" : "Zatím žádný servis"}>{"Servisy" in data.selhalo ? data.selhalo.Servisy : "První založíte tlačítkem Nový servis."}</Prazdno>
-            : <Prazdno nadpis={dotaz.trim() ? "Žádný servis neodpovídá" : "V tomhle pohledu nic není"}>{dotaz.trim() ? "Zkuste jiný název nebo začátek ID." : "Zkuste jiný pohled."}</Prazdno>
+            : <Prazdno nadpis={dotaz.trim() ? "Žádný servis neodpovídá" : "V tomhle pohledu nic není"}>{dotaz.trim() ? "Zkuste jiný název, e-mail nebo začátek ID." : "Zkuste jiný pohled."}</Prazdno>
         )}
       </div>
       {videt.length < nalezene.length && (
@@ -197,6 +201,8 @@ function Nahled({ s, onZavrit }: { s: SouhrnServisu; onZavrit: () => void }) {
           <div><dt>Aktivita</dt><dd><Stav ton={TON_AKTIVITY[s.aktivita]}>{NAZEV_AKTIVITY[s.aktivita]}</Stav></dd></div>
           <div><dt>Zakázky za 30 dní</dt><dd>{s.zakazky30 ?? "–"}{t && <span className="ow-trend" data-smer={t.smer} style={{ marginLeft: 8 }}>{t.text}</span>}</dd></div>
           <div><dt>Poslední zakázka</dt><dd>{s.posledniZakazka ? predCasem(s.posledniZakazka) : s.zakazky30 === null ? "–" : "déle než 60 dní"}</dd></div>
+          <div><dt>Zakladatel</dt><dd style={{ overflowWrap: "anywhere" }}>{s.vlastnikEmail ?? "–"}</dd></div>
+          <div><dt>Založeno</dt><dd>{s.zalozeno ? kratkeDatum(s.zalozeno) : "–"}</dd></div>
           <div><dt>Členů týmu</dt><dd>{s.clenu ?? "–"}</dd></div>
           <div><dt>Placené moduly</dt><dd>{s.modulu}</dd></div>
           <div><dt>Chyby za 24 h</dt><dd>{s.chyb24h}</dd></div>
