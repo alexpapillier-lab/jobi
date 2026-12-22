@@ -66,7 +66,7 @@ export type NovaFaktura = {
 };
 
 export type Kontext = {
-  /** Servis je plátce DPH (services.vat_payer). */
+  /** Dodavatel dokladu je plátce DPH (platceDokladu: servis i firma dokladu). */
   platceDph: boolean;
   /** Výchozí sazba servisu pro položku bez vat_rate (neplátce 0). */
   vychoziSazba: number;
@@ -229,7 +229,7 @@ export function overNovouFakturu(telo: unknown, k: Kontext): { faktura: NovaFakt
       if (o.vat_rate !== undefined) {
         const v = cislo(o.vat_rate, `${p}.vat_rate`, chyby, { min: 0, max: 100 });
         if (v !== null) {
-          if (!k.platceDph && v !== 0) { chyby.push(`${p}.vat_rate: servis není plátce DPH, sazba musí být 0`); return; }
+          if (!k.platceDph && v !== 0) { chyby.push(`${p}.vat_rate: dodavatel není plátce DPH, sazba musí být 0`); return; }
           if (k.platceDph && !(SAZBY_PLATCE as readonly number[]).includes(v)) { chyby.push(`${p}.vat_rate musí být jedna ze sazeb ${SAZBY_PLATCE.join(", ")} %`); return; }
           sazba = v;
         }
@@ -340,6 +340,16 @@ export function udajeDodavatele(firmaServisu: FirmaProDoklad, pobocka: RadekPobo
     if (str(firma.email).trim()) out.email = str(firma.email);
   }
   return out;
+}
+
+/**
+ * Je dodavatel dokladu plátce DPH? Servis plátce a firma dokladu není neplátce.
+ * Platí pro sazbu položek i pro tisk – jinak má firma neplátce v servisu
+ * plátce na dokladu daň a k tomu „Nejsme plátci DPH“. Zrcadlo platceDokladu
+ * v src/lib/firmy.ts.
+ */
+export function platceDokladu(servisPlatce: boolean, firma: Pick<RadekFirmy, "platce_dph"> | null | undefined): boolean {
+  return servisPlatce && firma?.platce_dph !== false;
 }
 
 /** Sloupce supplier_* faktury z údajů dodavatele (dodavatelZFirmy v aplikaci). */

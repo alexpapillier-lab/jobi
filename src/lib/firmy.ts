@@ -76,6 +76,38 @@ export function prefixFaktury(prefixDruhu: string, firma: Pick<Firma, "kod"> | n
   return firma?.kod ? `${prefixDruhu}${firma.kod}` : prefixDruhu;
 }
 
+/**
+ * Je dodavatel dokladu plátce DPH? Servis plátce a firma dokladu není neplátce.
+ * Platí pro sazbu položek i pro tisk. Zrcadlo platceDokladu v
+ * supabase/functions/_shared/fakturyApi.ts.
+ */
+export function platceDokladu(servisPlatce: boolean, firma: Pick<Firma, "platceDph"> | null | undefined): boolean {
+  return servisPlatce && (firma ? firma.platceDph : true);
+}
+
+/**
+ * Položky dokladu po změně firmy na firmu s jiným plátcovstvím.
+ * Neplátce: sazba 0; když má servis ceny s DPH, cena řádku se vrátí na cenu
+ * s daní (zákazník platí stejně). Plátce: řádky se sazbou 0 dostanou výchozí
+ * sazbu a z ceny s DPH se daň vyjme. Kvůli haléřům ze zaokrouhlení má
+ * volající uživatele vyzvat ke kontrole cen.
+ */
+export function polozkyPodlePlatcovstvi<T extends { unit_price: number; vat_rate: number }>(
+  polozky: T[],
+  platce: boolean,
+  dph: { defaultVatRate: number; pricesIncludeVat: boolean },
+): T[] {
+  const naHalere = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+  return polozky.map((it) => {
+    if (!platce) {
+      if (!(it.vat_rate > 0)) return it;
+      return { ...it, vat_rate: 0, unit_price: dph.pricesIncludeVat ? naHalere(it.unit_price * (1 + it.vat_rate / 100)) : it.unit_price };
+    }
+    if (it.vat_rate !== 0 || !(dph.defaultVatRate > 0)) return it;
+    return { ...it, vat_rate: dph.defaultVatRate, unit_price: dph.pricesIncludeVat ? naHalere(it.unit_price / (1 + dph.defaultVatRate / 100)) : it.unit_price };
+  });
+}
+
 /** Chyby formuláře firmy; prázdný objekt = v pořádku. */
 export function chybyFirmy(f: Pick<FirmaInput, "nazev" | "kod" | "ico">, ostatniKody: string[]): Partial<Record<"nazev" | "kod" | "ico", string>> {
   const out: Partial<Record<"nazev" | "kod" | "ico", string>> = {};

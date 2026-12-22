@@ -17,7 +17,7 @@ export type CompanyData = {
   bankAccount: string;
   iban: string;
   swift: string;
-  /** Zápis v rejstříku – zatím jen u dalších firem (companyDataForFirma). */
+  /** Zápis v rejstříku (u s.r.o. povinný na faktuře); další firma ho přepíše svým (companyDataForFirma). */
   registration?: string;
   /** false = doklady bez DIČ a rekapitulace DPH – nastavuje companyDataForFirma. */
   vatPayer?: boolean;
@@ -92,6 +92,7 @@ export function safeLoadCompanyData(): CompanyData {
       bankAccount: typeof parsed?.bankAccount === "string" ? parsed.bankAccount : d.bankAccount,
       iban: typeof parsed?.iban === "string" ? parsed.iban : d.iban,
       swift: typeof parsed?.swift === "string" ? parsed.swift : d.swift,
+      ...(typeof parsed?.registration === "string" && parsed.registration.trim() ? { registration: parsed.registration.trim() } : {}),
     };
   } catch {
     return defaultCompanyData();

@@ -39,6 +39,11 @@ export function validateInvoiceForSave(
     errors.push({ field: "items", message: "Alespoň jedna položka musí mít název" });
   }
 
+  // Nulové množství databáze odmítne (invoice_items_qty_kladne) – řekne se to dřív a česky.
+  if (items.some((it) => it.qty === 0)) {
+    errors.push({ field: "items", message: "Položka má nulové množství – doplňte ho, nebo řádek smažte" });
+  }
+
   // Znaménko částky určuje druh dokladu: záporná faktura je ve skutečnosti
   // dobropis a kladný dobropis nedává smysl – účetnictví by je nepřijalo.
   const total = computeTotals(items).total;
