@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { STORAGE_KEYS } from "../constants/storageKeys";
+import { atributyVzhledu, pouzijAtributyVzhledu, prectiNovyVzhled } from "./novyVzhled";
 
 export type ThemeMode = "light" | "dark" | "blue" | "green" | "orange" | "purple" | "pink" | "light-blue" | "light-green" | "light-orange" | "light-purple" | "light-pink" | "paper-mint" | "sand-ink" | "sky-blueprint" | "lilac-frost" | "synthwave" | "zl";
 
@@ -86,8 +87,13 @@ export function resolvePreference(p: ThemePreference, dark: boolean = systemPref
   return themeFor(dark ? "dark" : "light", accent);
 }
 
+/** Jen atributy na <html>, bez události – volá se i při přepnutí nového vzhledu. */
+function applyAttributes(theme: ThemeMode) {
+  pouzijAtributyVzhledu(atributyVzhledu(theme, splitTheme(theme), prectiNovyVzhled()));
+}
+
 function applyThemeToDom(theme: ThemeMode) {
-  document.documentElement.setAttribute("data-theme", theme);
+  applyAttributes(theme);
   window.dispatchEvent(new CustomEvent("jobsheet:theme-changed", { detail: { theme } }));
 }
 
@@ -137,6 +143,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener("jobsheet:theme-changed", onExternalChange);
     return () => window.removeEventListener("jobsheet:theme-changed", onExternalChange);
   }, []);
+
+  // Přepínač „Nový vzhled“ je v osobních volbách (UI_SETTINGS). Po jeho změně
+  // – tady i na jiném zařízení – stačí přepsat atributy, motiv zůstává.
+  useEffect(() => {
+    const onUiUpdated = () => applyAttributes(theme);
+    window.addEventListener("jobsheet:ui-updated", onUiUpdated);
+    return () => window.removeEventListener("jobsheet:ui-updated", onUiUpdated);
+  }, [theme]);
 
   // useCallback, ne obyčejné funkce: useMemo níž je uvádí v hodnotě kontextu,
   // ale bez toho by je v závislostech neměl. Taková memoizace lže a React

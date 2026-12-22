@@ -143,7 +143,7 @@ const VALID_SIDEBAR_POSITIONS: SidebarPosition[] = ["left", "right", "bottom"];
 type StartovniStranka = "orders" | "dnes";
 
 type UIConfig = {
-  app: { fabNewOrderEnabled: boolean; uiScale: number; reducedEffects?: boolean; startPage?: StartovniStranka; dnesVNavigaci?: boolean };
+  app: { fabNewOrderEnabled: boolean; uiScale: number; reducedEffects?: boolean; startPage?: StartovniStranka; dnesVNavigaci?: boolean; /** Nový vzhled „Kalibr“ – jen na zapnutí, viz theme/novyVzhled.ts. */ novyVzhled?: boolean };
   /** `pinned` – lišta trvale rozbalená (viz AppLayout); chybí-li, bere se false. */
   sidebar: { position: SidebarPosition; pinned?: boolean };
   home: { orderFilters: { selectedQuickStatusFilters: string[] } };
@@ -209,6 +209,7 @@ function safeLoadUIConfig(): UIConfig {
         // Výchozí Zakázky – nikomu se po aktualizaci nezmění, kde začíná.
         startPage: parsed?.app?.startPage === "dnes" ? "dnes" : "orders",
         dnesVNavigaci: parsed?.app?.dnesVNavigaci === true,
+        novyVzhled: parsed?.app?.novyVzhled === true,
       },
       sidebar: {
         position: VALID_SIDEBAR_POSITIONS.includes(sidebarPos) ? sidebarPos : d.sidebar.position,

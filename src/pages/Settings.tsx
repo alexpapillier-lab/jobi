@@ -193,6 +193,8 @@ type UIConfig = {
     fabNewOrderEnabled: boolean;
     uiScale: number;
     reducedEffects?: boolean;
+    /** Nový vzhled „Kalibr“ – jen na zapnutí, výchozí vypnuto (theme/novyVzhled.ts). */
+    novyVzhled?: boolean;
     /** Řádek kroků v detailu zakázky. Pomáhá novým lidem; zkušení si ho vypnou. */
     postupZakazky?: boolean;
     /** Stránka po přihlášení; výchozí Zakázky (App.tsx čte totéž). */
@@ -274,6 +276,7 @@ function safeLoadUIConfig(): UIConfig {
         postupZakazky: typeof parsed?.app?.postupZakazky === "boolean" ? parsed.app.postupZakazky : d.app.postupZakazky,
         startPage: parsed?.app?.startPage === "dnes" ? "dnes" : "orders",
         dnesVNavigaci: parsed?.app?.dnesVNavigaci === true,
+        novyVzhled: parsed?.app?.novyVzhled === true,
       },
       sidebar: {
         position: VALID_SIDEBAR_POSITIONS.includes(sidebarPos) ? sidebarPos : d.sidebar.position,
@@ -941,6 +944,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
 
   // „Uloženo“ u samoukládacích prvků – jedno na kartu.
   const hintEfekty = useSavedHint();
+  const hintNovyVzhled = useSavedHint();
   const hintMeritko = useSavedHint();
   const hintFab = useSavedHint();
   const hintZvuky = useSavedHint();
@@ -2042,6 +2046,27 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       {/* VZHLED A CHOVÁNÍ - UI */}
       {section.subsection === "appearance_ui" && (
         <>
+          <Card>
+            <CardHeader
+              title="Nový vzhled"
+              description="Klidnější a přehlednější podoba jobi, kterou postupně dokončujeme. Je na zkoušku: některé části zatím vypadají jako dřív. Vypnutím se hned vrátíte k původnímu vzhledu a o žádné nastavení nepřijdete."
+              right={hintNovyVzhled.node}
+            />
+            <SettingRows>
+              <SettingRow
+                clickable
+                label="Zapnout nový vzhled"
+                description="Platí jen pro vás a přenese se na vaše další zařízení. Váš motiv zůstává uložený; v novém vzhledu se z něj použije světlý nebo tmavý režim a barva akcentu."
+                control={
+                  <input
+                    type="checkbox"
+                    checked={uiCfg.app.novyVzhled === true}
+                    onChange={(e) => updateUi({ ...uiCfg, app: { ...uiCfg.app, novyVzhled: e.target.checked } }, hintNovyVzhled)}
+                  />
+                }
+              />
+            </SettingRows>
+          </Card>
           <Card>
             <CardHeader title="Zobrazení zakázek" description="Způsob zobrazení seznamu na stránce Zakázky." right={hintZobrazeni.node} />
             {(() => {
