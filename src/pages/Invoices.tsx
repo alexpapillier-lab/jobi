@@ -1598,7 +1598,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           }
           const v = pohodaXml(vystavene, polozky, {
             icoDodavatele: ico,
-            platce: (d) => platceDokladu(dph.vatPayer, firma(d)),
+            platce: (d) => (typeof d.supplier_vat_payer === "boolean" ? d.supplier_vat_payer : platceDokladu(dph.vatPayer, firma(d))),
             cislaSouvisejicich: cisla,
             idDavky: `jobi-${dnes}-${Date.now().toString(36)}`,
           });

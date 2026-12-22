@@ -347,3 +347,33 @@ describe("faktura, záloha a dobropis", () => {
     expect(d.service.ico).toBe("87654321");
   });
 });
+
+// Firma, která se stala plátcem DPH (nebo jím být přestala), nesmí přepsat
+// doklady vystavené předtím: zákazník má v ruce jejich tehdejší podobu.
+describe("doklad si pamatuje dodavatele ze dne vystavení", () => {
+  const polozky = [{ sort_order: 0, name: "Oprava", qty: 1, unit: "ks", unit_price: 1000, vat_rate: 21, line_total: 1000 }] as never;
+
+  it("vystavený jako neplátce se tiskne bez „daňový doklad“, i když je firma dnes plátce", () => {
+    const d = invoiceDocumentData(faktura({ supplier_vat_payer: false }), polozky, firma(), true);
+    expect(d.title).toBe("Faktura");
+    expect(d.totals?.vatPayer).toBe(false);
+    expect(d.totals?.vatBreakdown).toBeUndefined();
+  });
+
+  it("vystavený jako plátce zůstane daňovým dokladem, i když firma dnes plátce není", () => {
+    const d = invoiceDocumentData(faktura({ supplier_vat_payer: true }), polozky, firma(), false);
+    expect(d.title).toBe("Faktura – daňový doklad");
+    expect(d.totals?.vatPayer).toBe(true);
+  });
+
+  it("zápis v rejstříku bere z dokladu, prázdný zapsaný zápis dnešní nepřebije", () => {
+    expect(invoiceDocumentData(faktura({ supplier_registration: "C 123 vedená u KS v Plzni" }), [], firma({ registration: "C 999 nový" })).service.registration).toBe("C 123 vedená u KS v Plzni");
+    expect(invoiceDocumentData(faktura({ supplier_registration: "" }), [], firma({ registration: "C 999 nový" })).service.registration).toBeUndefined();
+  });
+
+  it("starší doklad bez zapsaných údajů se řídí dnešním nastavením jako dosud", () => {
+    const d = invoiceDocumentData(faktura({ supplier_vat_payer: null, supplier_registration: null }), polozky, firma({ registration: "C 999 nový" }), false);
+    expect(d.title).toBe("Faktura");
+    expect(d.service.registration).toBe("C 999 nový");
+  });
+});
