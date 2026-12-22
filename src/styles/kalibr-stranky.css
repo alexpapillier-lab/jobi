@@ -73,3 +73,26 @@ html[data-ui="kalibr"] .zk-akce .ui-btn--sm {
   font-size: var(--text-base);
   border-radius: var(--radius-sm);
 }
+
+/* ---------- Písmo ovládacích prvků ---------- */
+/* Tlačítka, pole a výběry písmo od stránky nedědí a prohlížeč jim dává
+   vlastní (Arial). Bylo to vidět ve výběru stavu zakázky a v Nastavení.
+   :where drží váhu selektoru na samotném prvku, takže místa s vlastním písmem
+   (kódy, zkratky) zůstávají, jak jsou. */
+:where(html[data-ui="kalibr"]) button,
+:where(html[data-ui="kalibr"]) input,
+:where(html[data-ui="kalibr"]) select,
+:where(html[data-ui="kalibr"]) textarea,
+:where(html[data-ui="kalibr"]) optgroup {
+  font-family: inherit;
+}
+
+/* ---------- Kalendář: víc místa pro zařízení a zákazníka ---------- */
+/* Na běžné šířce se název zařízení i jméno zákazníka uřezávaly, zatímco
+   sloupec akcí a postranní panel měly místa nazbyt. */
+html[data-ui="kalibr"] .kl-telo--se-stranou {
+  grid-template-columns: minmax(0, 1fr) 288px;
+}
+html[data-ui="kalibr"] .kl:not(.kl--uzky) .kl-radek {
+  grid-template-columns: 118px 96px minmax(0, 1.6fr) minmax(0, 1fr) 112px 24px 152px;
+}

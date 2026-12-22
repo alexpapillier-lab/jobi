@@ -14,10 +14,13 @@
  * stejnou váhu jako původní pravidla v theme.css a nepřebila třídy.
  */
 
+/* Rozsah váhy končí na 650 schválně: starší obrazovky mají v kódu váhy
+   700–950 a prohlížeč je všechny vykreslí nejtučnějším dostupným řezem.
+   Nový vzhled tak má jednu „tučnou“ bez přepisování každého místa. */
 @font-face {
   font-family: "IBM Plex Sans";
   font-style: normal;
-  font-weight: 100 700;
+  font-weight: 100 650;
   font-stretch: 75% 100%;
   font-display: swap;
   src: url("../assets/fonts/ibm-plex-sans-var-latin.woff2") format("woff2");
@@ -26,7 +29,7 @@
 @font-face {
   font-family: "IBM Plex Sans";
   font-style: normal;
-  font-weight: 100 700;
+  font-weight: 100 650;
   font-stretch: 75% 100%;
   font-display: swap;
   src: url("../assets/fonts/ibm-plex-sans-var-latin-ext.woff2") format("woff2");
