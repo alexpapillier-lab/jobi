@@ -936,6 +936,23 @@ Přepínání stránek, detail a hledání se nezměnily (rozdíly jsou šum str
 byly rychlé už předtím a hlídá je teď rozpočet. Vzhled se nezměnil: snímky
 všech stránek ve starém i novém vzhledu jsou před a po shodné na bajt.
 
+### Otevření zakázky: dotažení už při najetí (dávka 2)
+
+Detail po otevření čekal na jeden dotaz podle `id` („Načítám zakázku…“, oddíl 6).
+Nově se tentýž dotaz pošle už při najetí myší na řádek (po 70 ms) nebo při
+stisku – `src/pages/Orders/hooks/usePrednacteniDetailu.ts`. Volá stejnou
+funkci jako otevření detailu, takže se nemění, co se čte, jen kdy; v úsporném
+režimu dat se nepřednačítá.
+
+| Co se měří (odezva serveru 150 ms, CPU 4×) | před | po |
+|---|---:|---:|
+| kliknutí po 250 ms míření → obsah detailu | 280 ms | 113 ms |
+| otevření okna detailu (hlavička, bez obsahu) | 60 ms | 59 ms |
+
+Workflow „Výkon aplikace“ od 14. 12. neběžel: plugin hlaviček ve
+`vite.config.web.ts` četl natvrdo `dist-web/index.html` a build do jiné složky
+spadl. Opraveno (bere skutečnou výstupní složku).
+
 ### Co zůstává
 
 - **Zakázky jsou pořád 1 MB ve vstupním souboru** (detail, příjem, reklamace).

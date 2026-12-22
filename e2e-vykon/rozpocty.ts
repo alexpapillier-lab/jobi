@@ -43,6 +43,7 @@ export const ROZPOCET_PLYNULOSTI: Record<string, number> = {
   "settings podruhé": 200, // 55
   "zakázky ← settings": 300, // 90
   "detail zakázky – otevření": 300, // 75
+  "detail – obsah po najetí": 350, // 113 při odezvě serveru 150 ms (bez přednačtení 280)
   "nová zakázka – otevření": 250, // 60
   "hledání – nejhorší úhoz": 150, // 32
   "kalendář → časová osa": 1_500, // 619

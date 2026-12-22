@@ -118,6 +118,7 @@ import { useFiltrSeznamu } from "./Orders/hooks/useFiltrSeznamu";
 import { useFakturyZakazek } from "./Orders/hooks/useFakturyZakazek";
 import { useAutomatickaFaktura } from "./Orders/hooks/useAutomatickaFaktura";
 import { useOdkudCestuji } from "./Orders/hooks/useOdkudCestuji";
+import { usePrednacteniDetailu } from "./Orders/hooks/usePrednacteniDetailu";
 import { stitekFaktury } from "../lib/fakturyZakazek";
 import { SeznamZakazek } from "./Orders/SeznamZakazek";
 import { NovaZakazkaPanel } from "./Orders/NovaZakazkaPanel";
@@ -1125,6 +1126,8 @@ export default function Orders({
     return plna;
   }, [refetchTicketById, evidenceZapisu]);
   zajistiPlnouZakazkuRef.current = zajistiPlnouZakazku;
+  // Najetí myší nebo stisk na řádku seznamu: zakázka se dotáhne dřív, než se detail otevře.
+  usePrednacteniDetailu(zajistiPlnouZakazku, !closeDetailWhen);
 
   /** Zakázka znovu načtená po konfliktu verzí nesmí shodit neuložené opravy ani rozepsanou diagnostiku. */
   const sloucitZDb = useCallback(
