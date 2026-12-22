@@ -80,6 +80,7 @@ export function DetailZakazky({
       <div
     // Rozdělaná práce: tichá obnova webu (lib/aktualizaceWebu) čeká, dokud je detail otevřený.
     data-jobi-rozdelano={(detailId || detailClaimId) ? "" : undefined}
+    className="zk-detail"
     style={{
       position: "fixed",
       /* Vystředění okraji, ne translate(-50%, -50%): posun o půlku

@@ -67,7 +67,10 @@ export function normalizujSkryteSekce(raw: unknown): Set<SkrytelnaSekce> {
 export function stylSekce(sekce: SekceDetailu): React.CSSProperties {
   const barva = BARVA_SEKCE[sekce];
   return {
-    background: `linear-gradient(${barva}17, ${barva}17), var(--panel)`,
-    border: `1px solid ${barva}55`,
+    /* Nový vzhled (styles/kalibr-detail.css) obě proměnné nastaví na neutrální
+       kartu – sekci tam nese jen barevná ikona v nadpisu. Bez nich (starý
+       vzhled) platí podbarvení za čárkou. */
+    background: `var(--sekce-pozadi, linear-gradient(${barva}17, ${barva}17), var(--panel))`,
+    border: `1px solid var(--sekce-ramecek, ${barva}55)`,
   };
 }

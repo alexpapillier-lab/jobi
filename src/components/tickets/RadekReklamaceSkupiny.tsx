@@ -89,6 +89,7 @@ export function RadekReklamaceSkupiny({
   }
   return (
     <div
+      className="zk-karta"
       onClick={() => onClickDetail(claim.id)}
       style={{
         ...promenneRadku(stav),

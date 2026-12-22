@@ -1,0 +1,269 @@
+/*
+ * Nový vzhled „Kalibr“ – jen na zapnutí (Nastavení → Rozhraní).
+ *
+ * Všechno v tomhle souboru platí POUZE pod <html data-ui="kalibr">.
+ * Bez toho atributu se nepoužije nic a aplikace vypadá jako dřív. Atribut
+ * nastavuje theme/novyVzhled.ts; `data-theme` je při zapnutém novém vzhledu
+ * vždy jen "light" nebo "dark", akcent nese `data-ui-accent`.
+ *
+ * Etapa 1: jen hodnoty tokenů a sdílené třídy z ui.css. Místa, která mají
+ * barvu, stín nebo zaoblení napsané přímo u prvku, zůstávají zatím stará
+ * a přijdou na řadu se svou stránkou.
+ *
+ * Globální pravidla na značky (button, input…) jsou v :where(), aby měla
+ * stejnou váhu jako původní pravidla v theme.css a nepřebila třídy.
+ */
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 100 700;
+  font-stretch: 75% 100%;
+  font-display: swap;
+  src: url("../assets/fonts/ibm-plex-sans-var-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 100 700;
+  font-stretch: 75% 100%;
+  font-display: swap;
+  src: url("../assets/fonts/ibm-plex-sans-var-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* ---------- Tokeny: světlý režim ---------- */
+html[data-ui="kalibr"] {
+  --bg: #f4f6f8;
+  --panel: #ffffff;
+  --panel-2: #f7f9fa;
+  --text: #101820;
+  --muted: #5b6672;
+  --border: #dce2e8;
+  --icon: #5b6672;
+
+  /* Stín jen pod vrstvami nad obsahem (nabídky, okna). Karty a pole žádný. */
+  --shadow: 0 8px 24px rgba(16, 24, 32, 0.12);
+  --shadow-soft: 0 0 0 rgba(0, 0, 0, 0);
+  --shadow-hover: 0 8px 24px rgba(16, 24, 32, 0.14);
+  --glow: 0 0 0 rgba(0, 0, 0, 0);
+  --sidebar-shadow-flyout: 0 12px 32px rgba(16, 24, 32, 0.16);
+
+  --radius-lg: 12px;
+  --radius-md: 10px;
+  --radius-sm: 8px;
+  --radius-xs: 6px;
+  --radius-2xs: 4px;
+
+  /* --accent nese text, odkazy, výběr a pozadí pod bílým textem (6,3 : 1).
+     Azurová značky je zvlášť v --brand a patří jen hlavnímu tlačítku,
+     kde je na ní tmavý text (9,2 : 1). */
+  --accent: #00698f;
+  --accent-hover: #00557a;
+  --accent-soft: rgba(46, 200, 255, 0.16);
+  --accent-glow: rgba(0, 0, 0, 0);
+  --brand: #2ec8ff;
+  --brand-hover: #14b8f2;
+  --on-brand: #101820;
+
+  --blur: none;
+  --transition-smooth: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+  --transition-bounce: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+
+  --font-ui: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+}
+
+/* ---------- Tokeny: tmavý režim ---------- */
+html[data-ui="kalibr"][data-theme="dark"] {
+  --bg: #0e1216;
+  --panel: #161b21;
+  --panel-2: #1b2128;
+  --text: #e8edf2;
+  --muted: #9aa6b2;
+  --border: #2a323b;
+  --icon: #9aa6b2;
+
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-hover: 0 8px 24px rgba(0, 0, 0, 0.55);
+  --sidebar-shadow-flyout: 0 12px 32px rgba(0, 0, 0, 0.6);
+
+  --accent: #4fc3f0;
+  --accent-hover: #7ad4f5;
+  --accent-soft: rgba(46, 200, 255, 0.18);
+  --brand: #2ec8ff;
+  --brand-hover: #5fd4ff;
+  --on-brand: #101820;
+}
+
+/* ---------- Akcenty (odvozené z vybraného motivu) ---------- */
+html[data-ui="kalibr"][data-ui-accent="blue"]   { --accent: #1d4ed8; --accent-hover: #1e40af; --accent-soft: rgba(37, 99, 235, 0.14); --brand: #2563eb; --brand-hover: #1d4ed8; --on-brand: #ffffff; }
+html[data-ui="kalibr"][data-ui-accent="green"]  { --accent: #15803d; --accent-hover: #166534; --accent-soft: rgba(22, 163, 74, 0.14); --brand: #15803d; --brand-hover: #166534; --on-brand: #ffffff; }
+html[data-ui="kalibr"][data-ui-accent="orange"] { --accent: #c2410c; --accent-hover: #9a3412; --accent-soft: rgba(234, 88, 12, 0.14); --brand: #c2410c; --brand-hover: #9a3412; --on-brand: #ffffff; }
+html[data-ui="kalibr"][data-ui-accent="purple"] { --accent: #6d28d9; --accent-hover: #5b21b6; --accent-soft: rgba(124, 58, 237, 0.14); --brand: #6d28d9; --brand-hover: #5b21b6; --on-brand: #ffffff; }
+html[data-ui="kalibr"][data-ui-accent="pink"]   { --accent: #be185d; --accent-hover: #9d174d; --accent-soft: rgba(219, 39, 119, 0.14); --brand: #be185d; --brand-hover: #9d174d; --on-brand: #ffffff; }
+
+html[data-ui="kalibr"][data-theme="dark"][data-ui-accent="blue"]   { --accent: #7cb0fb; --accent-hover: #a5c8fc; --accent-soft: rgba(96, 165, 250, 0.2); --brand: #60a5fa; --brand-hover: #93c5fd; --on-brand: #101820; }
+html[data-ui="kalibr"][data-theme="dark"][data-ui-accent="green"]  { --accent: #4ade80; --accent-hover: #86efac; --accent-soft: rgba(74, 222, 128, 0.18); --brand: #4ade80; --brand-hover: #86efac; --on-brand: #101820; }
+html[data-ui="kalibr"][data-theme="dark"][data-ui-accent="orange"] { --accent: #fb923c; --accent-hover: #fdba74; --accent-soft: rgba(251, 146, 60, 0.18); --brand: #fb923c; --brand-hover: #fdba74; --on-brand: #101820; }
+html[data-ui="kalibr"][data-theme="dark"][data-ui-accent="purple"] { --accent: #b197fc; --accent-hover: #c9b8fd; --accent-soft: rgba(167, 139, 250, 0.2); --brand: #a78bfa; --brand-hover: #c4b5fd; --on-brand: #101820; }
+html[data-ui="kalibr"][data-theme="dark"][data-ui-accent="pink"]   { --accent: #f472b6; --accent-hover: #f9a8d4; --accent-soft: rgba(244, 114, 182, 0.18); --brand: #f472b6; --brand-hover: #f9a8d4; --on-brand: #101820; }
+
+/* ---------- Základ stránky ---------- */
+html[data-ui="kalibr"] body {
+  font-family: var(--font-ui);
+  font-feature-settings: "tnum" 1, "zero" 0;
+  transition: none;
+}
+
+/* Žádné rozostření za panely – plochy jsou neprůhledné. */
+html[data-ui="kalibr"],
+html[data-ui="kalibr"] * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Původní theme.css dává každému tlačítku zaoblení 16 px, nadskočení a stín
+   při najetí myší. Tady se to ruší; stejná váha jako původní pravidla. */
+:where(html[data-ui="kalibr"]) button,
+:where(html[data-ui="kalibr"]) a,
+:where(html[data-ui="kalibr"]) [role="button"] {
+  border-radius: var(--radius-sm);
+  transition: var(--transition-smooth);
+}
+:where(html[data-ui="kalibr"]) button:hover:not(:disabled),
+:where(html[data-ui="kalibr"]) a:hover,
+:where(html[data-ui="kalibr"]) [role="button"]:hover {
+  transform: none;
+  box-shadow: none;
+}
+:where(html[data-ui="kalibr"]) button:active:not(:disabled),
+:where(html[data-ui="kalibr"]) a:active,
+:where(html[data-ui="kalibr"]) [role="button"]:active {
+  transform: none;
+}
+:where(html[data-ui="kalibr"]) svg {
+  transition: none;
+}
+
+:where(html[data-ui="kalibr"]) input,
+:where(html[data-ui="kalibr"]) textarea,
+:where(html[data-ui="kalibr"]) select {
+  box-shadow: none;
+  font-family: inherit;
+}
+:where(html[data-ui="kalibr"]) input:hover,
+:where(html[data-ui="kalibr"]) textarea:hover,
+:where(html[data-ui="kalibr"]) select:hover {
+  box-shadow: none;
+  border-color: color-mix(in srgb, var(--text) 32%, var(--border));
+}
+:where(html[data-ui="kalibr"]) input:focus,
+:where(html[data-ui="kalibr"]) textarea:focus,
+:where(html[data-ui="kalibr"]) select:focus {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-color: var(--accent);
+}
+
+html[data-ui="kalibr"] .glass-panel,
+html[data-ui="kalibr"] .card {
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+}
+html[data-ui="kalibr"] .glass-panel:hover,
+html[data-ui="kalibr"] .card:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+/* ---------- Sdílené třídy z ui.css ---------- */
+html[data-ui="kalibr"] .ui-btn {
+  font-weight: 600;
+  transition: var(--transition-smooth);
+}
+html[data-ui="kalibr"] .ui-btn--primary,
+html[data-ui="kalibr"] .btn-primary {
+  background: var(--brand);
+  color: var(--on-brand);
+  box-shadow: none;
+}
+html[data-ui="kalibr"] .ui-btn--primary svg,
+html[data-ui="kalibr"] .btn-primary svg {
+  color: inherit;
+}
+html[data-ui="kalibr"] .ui-btn--primary:hover:not(:disabled),
+html[data-ui="kalibr"] .btn-primary:hover {
+  background: var(--brand-hover);
+  transform: none;
+  box-shadow: none;
+}
+html[data-ui="kalibr"] .ui-btn--primary:active:not(:disabled) {
+  box-shadow: none;
+}
+html[data-ui="kalibr"] .ui-btn--soft:hover:not(:disabled),
+html[data-ui="kalibr"] .btn-soft:hover {
+  background: var(--panel-2);
+  border-color: color-mix(in srgb, var(--text) 32%, var(--border));
+  transform: none;
+  box-shadow: none;
+}
+html[data-ui="kalibr"] .ui-btn--ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+html[data-ui="kalibr"] .ui-pill {
+  font-weight: 600;
+}
+
+html[data-ui="kalibr"] .ui-page-header__title {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+html[data-ui="kalibr"] .ui-segmented__option {
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+}
+html[data-ui="kalibr"] .ui-segmented__option:hover:not(:disabled) {
+  transform: none;
+  border-color: color-mix(in srgb, var(--text) 32%, var(--border));
+}
+html[data-ui="kalibr"] .ui-segmented__option[aria-pressed="true"],
+html[data-ui="kalibr"] .ui-segmented__option[aria-checked="true"] {
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+html[data-ui="kalibr"] .ui-input,
+html[data-ui="kalibr"] .ui-unsaved-bar {
+  box-shadow: none;
+}
+html[data-ui="kalibr"] .ui-input:focus-visible {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+html[data-ui="kalibr"] .ui-unsaved-bar {
+  border: 1px solid var(--border);
+  border-bottom: 0;
+}
+
+html[data-ui="kalibr"] .ui-menu-item[aria-pressed="true"],
+html[data-ui="kalibr"] .ui-setting-row__label,
+html[data-ui="kalibr"] .ui-unsaved-bar__label,
+html[data-ui="kalibr"] .ui-advanced > summary,
+html[data-ui="kalibr"] .ui-form__section {
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-ui="kalibr"] {
+    --transition-smooth: none;
+    --transition-bounce: none;
+  }
+}
+
+/* Starší místa mají pozadí akcentem a bílý text napsané přímo u prvku.
+   Ve světlém režimu je akcent dost tmavý (6,3 : 1). V tmavém je světlý,
+   takže na něm musí být tmavý text – dokud ta místa nepřejdou na .ui-btn. */
+html[data-ui="kalibr"][data-theme="dark"] [style*="background: var(--accent)"] {
+  color: #101820 !important;
+}
