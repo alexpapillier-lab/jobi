@@ -7,6 +7,7 @@ import { typedSupabase } from "../../lib/typedSupabase";
 import { reportSilent } from "../../lib/reportError";
 import { formatCurrency, type InvoiceLineItem } from "../../lib/invoiceMath";
 import { stornoPodleStavu } from "../../lib/stornoStav";
+import { getCachedFirma } from "../../lib/firmy";
 import { useStatuses } from "../../state/StatusesStore";
 import {
   SLOUPCE_ZAKAZKY,
@@ -139,21 +140,43 @@ export function SouhrnnaFakturaDialog({
       try {
         // Karta zákazníka, nebo stejné IČO (jiná kontaktní osoba téže firmy).
         const ico = normalizujIco(zakaznik.ico)?.replace(/[^0-9A-Za-z]/g, "");
-        const kdo = [`customer_id.eq.${zakaznik.id}`, ...(ico ? [`customer_ico.eq.${ico}`] : [])].join(",");
+        /* Zakázky podle IČO hledá databáze bez mezer: IČO zapsané u zakázky
+           jako „123 45 678“ přesné porovnání textu minulo. */
+        let idsPodleIco: string[] = [];
+        if (ico) {
+          const { data: idsData, error: idsErr } = await (typedSupabase as any).rpc("zakazky_ids_podle_ico", { p_service_id: activeServiceId, p_ica: [ico], p_od: obdobi.start.toISOString() });
+          if (idsErr) throw idsErr;
+          idsPodleIco = ((idsData ?? []) as Array<string | { id: string }>).map((r) => (typeof r === "string" ? r : r.id));
+        }
         // Vydání (completed_at) je nejpozději poslední změnou – od začátku období
         // se proto dá hledat podle updated_at a přesné období dopočítat tady.
-        const { data, error } = await typedSupabase
-          .from("tickets")
-          .select(SLOUPCE_ZAKAZKY)
-          .eq("service_id", activeServiceId)
-          .is("deleted_at", null)
-          .eq("ukazka", false)
-          .gte("updated_at", obdobi.start.toISOString())
-          .or(kdo)
-          .order("created_at", { ascending: true })
-          .limit(2000);
-        if (error) throw error;
-        const radky = (data ?? []).map(zakazkaZRadku);
+        // Po stránkách: databáze vrací nejvýš 1 000 řádků na dotaz.
+        const STRANKA = 1000;
+        const nalezene = new Map<string, ReturnType<typeof zakazkaZRadku>>();
+        const davky: Array<["customer_id" | "id", string[]]> = [["customer_id", [zakaznik.id]]];
+        for (let i = 0; i < idsPodleIco.length; i += DAVKA) davky.push(["id", idsPodleIco.slice(i, i + DAVKA)]);
+        for (const [pole, hodnoty] of davky) {
+          for (let od0 = 0; ; od0 += STRANKA) {
+            const { data, error } = await typedSupabase
+              .from("tickets")
+              .select(SLOUPCE_ZAKAZKY)
+              .eq("service_id", activeServiceId)
+              .is("deleted_at", null)
+              .eq("ukazka", false)
+              .gte("updated_at", obdobi.start.toISOString())
+              .in(pole, hodnoty)
+              .order("created_at", { ascending: true })
+              .order("id", { ascending: true })
+              .range(od0, od0 + STRANKA - 1);
+            if (error) throw error;
+            for (const r of data ?? []) {
+              const z = zakazkaZRadku(r);
+              nalezene.set(z.id, z);
+            }
+            if ((data ?? []).length < STRANKA) break;
+          }
+        }
+        const radky = [...nalezene.values()];
 
         const mapa = new Map<string, string>();
         const ids = radky.map((z) => z.id);
@@ -212,7 +235,13 @@ export function SouhrnnaFakturaDialog({
   }, [vyber.kandidati]);
 
   const zaskrtnute = useMemo(() => vyber.kandidati.filter((k) => vybrane.has(k.zakazka.id)), [vyber.kandidati, vybrane]);
-  const polozky = useMemo(() => sestavPolozky(zaskrtnute, dph, rozpad), [zaskrtnute, dph, rozpad]);
+  // Firma zakázek, která není plátce DPH, má sazbu 0 i v servisu plátce.
+  const firmaVyberu = zaskrtnute[0]?.zakazka.firmaId ?? null;
+  const dphFirmy = useMemo(
+    () => (firmaVyberu && getCachedFirma(activeServiceId, firmaVyberu)?.platceDph === false ? { ...dph, sazba: 0 } : dph),
+    [dph, firmaVyberu, activeServiceId],
+  );
+  const polozky = useMemo(() => sestavPolozky(zaskrtnute, dphFirmy, rozpad), [zaskrtnute, dphFirmy, rozpad]);
   const souhrn = useMemo(() => souhrnVyberu(zaskrtnute, polozky), [zaskrtnute, polozky]);
 
   /* Jeden objekt pro daný výběr: rodič podle něj pozná dvojklik na

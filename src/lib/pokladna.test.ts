@@ -123,6 +123,11 @@ describe("k zaplacení", () => {
     expect(sestavKZaplaceni([zakazka({})], [faktura({ ticketIds: ["t1"], status: "paid" })], new Map())).toEqual([]);
   });
 
+  it("částečně zaplacená faktura bez zakázky nabídne jen doplatek", () => {
+    const k = sestavKZaplaceni([], [faktura({ total: 1000, zaplaceno: 100 })], new Map());
+    expect(k[0]).toMatchObject({ invoiceId: "f1", celkem: 1000, zaplaceno: 100, zbyva: 900 });
+  });
+
   it("souhrnná faktura se platí jako faktura, faktura bez zakázky taky", () => {
     const k = sestavKZaplaceni(
       [zakazka({}), zakazka({ id: "t2", code: "Z2" })],

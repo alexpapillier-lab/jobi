@@ -136,10 +136,14 @@ select testy.rovno(testy.chyba($$update public.invoices set status = 'paid', pai
 -- Převodem na účet jde označit vždy (nejde do EET).
 select testy.rovno(testy.chyba($$update public.invoices set status = 'paid', paid_at = now(), payment_method = 'transfer' where id = 'ef100000-0000-4000-8000-0000000000e4'$$), null::text,
   'P2 platba převodem jde označit bez Pokladny');
--- Částečná platba faktury přímo v Pokladně ji označí zaplacenou jako dřív (tržba vzniká v Pokladně).
+-- Částečná platba faktury přímo v Pokladně ji nezaplatí (20270127100000): faktura
+-- na 500 Kč zůstane po platbě 200 Kč vystavená, zaplacená je až po doplatku.
 select public.pokladna_zaplatit('ef100000-0000-4000-8000-0000000000c1', 'faktura', 200, 'cash', 'ef100000-0000-4000-8000-0000000000d3', 'ef100000-0000-4000-8000-0000000000e3', 0, null,
   'ef100000-0000-4000-8000-000000000204');
-select testy.rovno((select status from public.invoices where id = 'ef100000-0000-4000-8000-0000000000e3'), 'paid', 'P2 platba faktury v Pokladně ji označí zaplacenou');
+select testy.rovno((select status from public.invoices where id = 'ef100000-0000-4000-8000-0000000000e3'), 'issued', 'P2 částečná platba faktury v Pokladně ji nezaplatí');
+select public.pokladna_zaplatit('ef100000-0000-4000-8000-0000000000c1', 'faktura', 300, 'cash', 'ef100000-0000-4000-8000-0000000000d3', 'ef100000-0000-4000-8000-0000000000e3', 0, null,
+  'ef100000-0000-4000-8000-000000000206');
+select testy.rovno((select status from public.invoices where id = 'ef100000-0000-4000-8000-0000000000e3'), 'paid', 'P2 doplatek faktury v Pokladně ji označí zaplacenou');
 -- Výjimka platí jen pro tu fakturu: jiná v téže transakci hlídač dál drží.
 select testy.rovno(testy.chyba($$update public.invoices set status = 'paid', paid_at = now(), payment_method = 'card' where id = 'ef100000-0000-4000-8000-0000000000e5'$$) is not null, true,
   'P2 výjimka z Pokladny se nepřenese na jinou fakturu');

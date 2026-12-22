@@ -18,7 +18,7 @@ Fakturu vystavíte přímo ze zakázky, položky se převezmou z provedených op
 **Splatnost** je u nové faktury 14 dní; datum splatnosti změníte přímo ve faktuře. Plátcovství DPH a výchozí sazbu nastavíte v **{{nastaveni:service_billing}}**, číslo účtu pro QR platbu v **{{nastaveni:service_basic}}**.
 
 
-Když nejste plátce DPH, nechte sazbu nulovou a do patičky faktury se doplní věta, že nejste plátce.
+Když nejste plátce DPH, mají položky sazbu 0 % a jinou zvolit nejde; do patičky faktury se doplní věta, že nejste plátce.
 
 
 ## Automatická faktura při vydání zakázky
@@ -33,7 +33,7 @@ Položky, ceny a sleva jsou stejné jako u tlačítka **Vystavit fakturu** v zak
 
 Druhou fakturu zakázka nikdy nedostane. Platí to i tehdy, když ji vrátíte do jiného stavu a znovu vydáte, když stav změní dva lidé naráz, nebo když už fakturu má z ruky, ze souhrnné faktury či přes API. Automatická faktura se nevytvoří ani u reklamace a záruční opravy, u stornované zakázky a u zakázky s nulovou cenou nebo bez cen.
 
-Když zákazník zakázku zaplatil v **Pokladně**, faktura se rovnou označí jako zaplacená stejným způsobem (hotově, kartou, převodem) a platba se k ní připojí. Platí to i pro platbu zapsanou až po vzniku faktury. U konceptu se způsob platby předvyplní a faktura se označí zaplacená při vystavení. Evidence tržeb jde jen z platby v Pokladně, faktura sama nic neeviduje.
+Když zákazník zakázku zaplatil v **Pokladně**, faktura se rovnou označí jako zaplacená stejným způsobem (hotově, kartou, převodem) a platba se k ní připojí. Platí to i pro platbu zapsanou až po vzniku faktury. Zaplacená je faktura, až když ji platby pokryjí celou: po částečné platbě zůstane k úhradě a Pokladna příště nabídne jen doplatek. Stornovaná faktura, dobropis a faktura v cizí měně se v Pokladně neplatí. U konceptu se způsob platby předvyplní a faktura se označí zaplacená při vystavení. Evidence tržeb jde jen z platby v Pokladně, faktura sama nic neeviduje.
 
 Co se stalo, uvidíte v historii zakázky („Automaticky vytvořena faktura FV…“, případně proč se nevytvořila). Když se fakturu vytvořit nepodařilo, detail zakázky ukáže chybu s tlačítkem **Zkusit znovu**. Na stránce Faktury je pak seznam takových zakázek.
 
@@ -68,7 +68,7 @@ Seznam jde filtrovat podle stavu, období, druhu dokladu a u více IČO podle fi
 
 ## Zaplaceno a denní uzávěrka
 
-Při označení faktury jako zaplacené se jobi zeptá, čím a kdy zákazník platil (hotově, kartou, převodem). Datum úhrady je předvyplněné na dnešek. Když zapisujete platbu z výpisu zpětně, vyberte den, kdy peníze přišly. Tlačítko **Uzávěrka** nad seznamem faktur pak ukáže **denní uzávěrku**: zaplacené doklady daného dne rozdělené podle způsobu platby, s tiskem pro předání pokladny. Šipkami přejdete na předchozí nebo další den. Uzávěrka počítá jen doklady vybrané pobočky.
+Při označení faktury jako zaplacené se jobi zeptá, čím a kdy zákazník platil (hotově, kartou, převodem). Datum úhrady je předvyplněné na dnešek. Zaplacená faktura se pak tiskne s poznámkou „Uhrazeno“, dnem a způsobem úhrady a bez QR platby, aby ji zákazník nezaplatil podruhé. Když zapisujete platbu z výpisu zpětně, vyberte den, kdy peníze přišly. Tlačítko **Uzávěrka** nad seznamem faktur pak ukáže **denní uzávěrku**: zaplacené doklady daného dne rozdělené podle způsobu platby, s tiskem pro předání pokladny. Šipkami přejdete na předchozí nebo další den. Uzávěrka počítá jen doklady vybrané pobočky.
 
 Když jste úhradu zaznamenali omylem, v detailu faktury zvolte v nabídce **⋯** možnost **Vrátit úhradu**. Faktura se vrátí do stavu před úhradou (u faktury po splatnosti rovnou mezi faktury po splatnosti) a v historii dokladu zůstane, kdo a kdy úhradu vrátil. Úhradu zapsanou v Pokladně takhle vrátit nejde. Vraťte ji stornem pohybu v Pokladně, aby seděla hotovost, a faktura se vrátí sama.
 
@@ -80,7 +80,7 @@ Tlačítko **Export pro účetní** stáhne doklady podle nastaveného filtru ja
 
 ## Zálohová faktura a dobropis
 
-Kromě běžné faktury vystavíte **zálohovou fakturu** (třeba na drahý díl) a po zaplacení ji jedním kliknutím vyúčtujete – záloha se odečte. K vystavené faktuře jde vystavit **dobropis**. Každý druh má vlastní číselnou řadu (FV, ZF, DB) a doklady na sebe odkazují.
+Kromě běžné faktury vystavíte **zálohovou fakturu** (třeba na drahý díl) a po zaplacení ji jedním kliknutím vyúčtujete – záloha se odečte. K vystavené faktuře jde vystavit **dobropis**: převezme položky faktury se zápornou cenou, takže stačí smazat nebo upravit, co se nevrací. Dobropisy dohromady nesmí přesáhnout částku faktury a fakturu, která dobropis má, nejde stornovat. Každý druh má vlastní číselnou řadu (FV, ZF, DB) a doklady na sebe odkazují.
 
 
 ## Variabilní symbol
@@ -94,7 +94,7 @@ Fakturu jde odeslat do **iDokladu** nebo **Fakturoidu**, každou zvlášť; zál
 
 ## Víc firem v jednom servisu
 
-Když servis fakturuje pod víc IČO, přidáte další firmy v **{{nastaveni:service_firmy}}**. Hlavní firma jsou dál údaje firmy z nastavení. U každé další firmy vyplníte i **Zápis v rejstříku** (u s.r.o. je na faktuře povinný, třeba „zapsaná v obchodním rejstříku vedeném Krajským soudem v …, oddíl C, vložka …“) a zaškrtnete, jestli je **Plátce DPH**. Doklady firmy, která plátcem není, vyjdou bez DIČ a bez rekapitulace DPH, s textem „Nejsme plátci DPH“. Firma zakázky se tiskne na zakázkový list, předávací protokol i fakturu a zákazník ji vidí v portálu u podpisu zakázky. V detailu zakázky ji můžete změnit ručně.
+Když servis fakturuje pod víc IČO, přidáte další firmy v **{{nastaveni:service_firmy}}**. Hlavní firma jsou dál údaje firmy z nastavení, kde má vlastní pole **Zápis v rejstříku**. U každé další firmy vyplníte i **Zápis v rejstříku** (u s.r.o. je na faktuře povinný, třeba „zapsaná v obchodním rejstříku vedeném Krajským soudem v …, oddíl C, vložka …“) a zaškrtnete, jestli je **Plátce DPH**. Doklady firmy, která plátcem není, vyjdou bez DIČ a bez rekapitulace DPH, s textem „Nejsme plátci DPH“, a položky mají sazbu 0 %. Firma zakázky se tiskne na zakázkový list, předávací protokol i fakturu a zákazník ji vidí v portálu u podpisu zakázky. V detailu zakázky ji můžete změnit ručně.
 
 ### Automatické přiřazení firmy
 
