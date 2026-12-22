@@ -6,6 +6,7 @@
 import { useRef, type ReactNode } from "react";
 import { DOC_TYPE_LABELS, SLOT_LABELS, SLOT_NAMES, type Block, type BlockWhen, type FieldRow, type ItemsColumn, type SlotItem, type SlotName, type Template, type TitleSize } from "../../core/index";
 import { newId } from "../../core/index";
+import { klavesaJakoKlik } from "../components/klavesy";
 import type { Selection } from "./Canvas";
 import { BLOCK_TYPE_LABELS, SLOT_ITEM_LABELS, fieldRowFromVariable, findBlock, findSlotItem } from "./templateOps";
 import { VariablePicker, insertAtCursor } from "./VariablePicker";
@@ -156,7 +157,7 @@ function SlotPanel({ template, slot, onAddSlotItem, onSelect, onClose }: Props &
         <p className="in-sub">{slot.startsWith("header") ? "Opakuje se na každé straně dokumentu." : "Sedí u spodního okraje poslední strany."}</p>
         {items.length === 0 && <p className="in-sub">Zatím prázdné.</p>}
         {items.map((i) => (
-          <div key={i.id} className="ol-item" onClick={() => onSelect({ kind: "slotItem", id: i.id })} role="button" tabIndex={0}>
+          <div key={i.id} className="ol-item" onClick={() => onSelect({ kind: "slotItem", id: i.id })} role="button" tabIndex={0} onKeyDown={klavesaJakoKlik}>
             {SLOT_ITEM_LABELS[i.type]}
           </div>
         ))}

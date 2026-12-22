@@ -48,6 +48,20 @@ export async function loadDocumentsConfigRawFromDB(
   return r.stav === "ok" ? { config: r.config, version: r.version } : null;
 }
 
+/**
+ * Totéž, ale rozliší „servis ještě nic nemá“ (`prazdno` – platí výchozí
+ * šablony) od „nepodařilo se načíst“ (`chyba`). Tisk to rozlišit musí:
+ * při výpadku spojení by jinak doklad vyjel ve výchozí šabloně bez loga.
+ */
+export async function nactiConfigDokumentu(
+  serviceId: string | null
+): Promise<{ stav: "ok"; config: any; version: number } | { stav: "prazdno" } | { stav: "chyba" }> {
+  if (!serviceId) return { stav: "prazdno" };
+  const r = await nactiConfig(serviceId);
+  if (r.stav === "chyba") return { stav: "chyba" };
+  return r;
+}
+
 /** Uloží změnu jedné části configu; zbytek nechá být. Vrací, jestli to prošlo. */
 async function ulozCast(
   serviceId: string | null,

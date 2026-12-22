@@ -712,7 +712,7 @@ function normalizeDocuments(raw) {
   };
 }
 
-// node_modules/qrcode-generator/dist/qrcode.mjs
+// jobidocs/node_modules/qrcode-generator/dist/qrcode.mjs
 var qrcode = function(typeNumber, errorCorrectionLevel) {
   const PAD0 = 236;
   const PAD1 = 17;
