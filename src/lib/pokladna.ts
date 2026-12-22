@@ -307,7 +307,11 @@ export type ZakazkaProPokladnu = {
   discountValue: number | null;
 };
 
-export type FakturaProPokladnu = { id: string; number: string; total: number; status: string; customerName: string | null; branchId: string | null; ticketIds: string[] };
+export type FakturaProPokladnu = {
+  id: string; number: string; total: number; status: string; customerName: string | null; branchId: string | null; ticketIds: string[];
+  /** Už zaplaceno v pokladně přímo na fakturu (částečné platby faktury bez zakázky). */
+  zaplaceno?: number;
+};
 
 /** Cena zakázky po slevě – stejný vzorec jako karta zakázky a provize. */
 export function cenaZakazky(t: Pick<ZakazkaProPokladnu, "performedRepairs" | "discountType" | "discountValue">): number {
@@ -378,8 +382,9 @@ export function sestavKZaplaceni(
       stav: null,
       branchId: f.branchId,
       celkem: naHalere(Number(f.total) || 0),
-      zaplaceno: 0,
-      zbyva: naHalere(Number(f.total) || 0),
+      // Částečná platba fakturu nezaplatí (pokladna_zaplatit) – nabídne se jen doplatek.
+      zaplaceno: naHalere(f.zaplaceno ?? 0),
+      zbyva: Math.max(0, naHalere((Number(f.total) || 0) - (f.zaplaceno ?? 0))),
     });
   }
   return out;
@@ -710,8 +715,20 @@ async function nactiFaktury(serviceId: string, ticketIds: string[], jenNezaplace
       vazby.set(r.invoice_id, [...(vazby.get(r.invoice_id) ?? []), r.ticket_id]);
     }
   }
+  // Platby zapsané přímo na fakturu bez zakázky (částečné úhrady); storno a vratka odečítají.
+  const zaplaceno = new Map<string, number>();
+  if (jenNezaplacene && ids.length) {
+    const { data } = await db().from("pokladna_pohyby").select("invoice_id, smer, castka, zaokrouhleni, druh, puvodni_druh").is("ticket_id", null).in("invoice_id", ids);
+    for (const r of (data ?? []) as Array<Record<string, unknown>>) {
+      const druh = r.druh === "storno" || r.druh === "vratka" ? r.puvodni_druh : r.druh;
+      if (druh !== "zakazka" && druh !== "zaloha" && druh !== "faktura") continue;
+      const id = str(r.invoice_id);
+      zaplaceno.set(id, naHalere((zaplaceno.get(id) ?? 0) + (r.smer === "prijem" ? 1 : -1) * (num(r.castka) - num(r.zaokrouhleni))));
+    }
+  }
   return radky.map((f) => ({
     id: str(f.id), number: str(f.number), total: num(f.total), status: str(f.status), customerName: strN(f.customer_name), branchId: strN(f.branch_id), ticketIds: vazby.get(str(f.id)) ?? [],
+    ...(zaplaceno.has(str(f.id)) ? { zaplaceno: zaplaceno.get(str(f.id)) } : {}),
   }));
 }
 

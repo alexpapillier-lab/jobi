@@ -20,6 +20,7 @@ type CompanyData = {
   bankAccount: string;
   iban: string;
   swift: string;
+  registration?: string;
 };
 
 type UseSettingsActionsParams = {
