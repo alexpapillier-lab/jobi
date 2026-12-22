@@ -6,7 +6,7 @@
  */
 import type React from "react";
 import { VyberFirmy } from "../../components/orders/VyberFirmy";
-import type { Firma } from "../../lib/firmy";
+import { platceDokladu, type Firma } from "../../lib/firmy";
 import { Button } from "../../components/ui";
 import { StatusPicker, PrintMenu, OverflowMenu } from "../../components/orders";
 import { CopyButton } from "../../components/CopyButton";
@@ -576,7 +576,8 @@ export function DetailHlavicka({
                       opravy: opravyZJsonu(t.performedRepairs ?? []),
                       discountType: t.discountType ?? null,
                       discountValue: t.discountValue ?? null,
-                    }, { sazba: sazbaProNovouPolozku(dph), cenySDph: dph.pricesIncludeVat });
+                      // Firma zakázky, která není plátce, má sazbu 0 i v servisu plátce.
+                    }, { sazba: platceDokladu(dph.vatPayer, t.firmaId ? firmy.find((f) => f.id === t.firmaId) ?? null : null) ? sazbaProNovouPolozku(dph) : 0, cenySDph: dph.pricesIncludeVat });
                     onCreateInvoice({
                       ticketId: t.id,
                       customerId: t.customerId || undefined,

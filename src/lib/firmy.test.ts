@@ -64,3 +64,33 @@ describe("limit plátce DPH", () => {
     expect(normalizujObratMimo({ hlavni: { "2027": 1000, x: 5, "2026": -1 }, f1: { "2027": "250" }, spatne: 3 })).toEqual({ hlavni: { "2027": 1000 }, f1: { "2027": 250 } });
   });
 });
+
+describe("plátcovství dokladu podle firmy", () => {
+  it("plátce je jen servis plátce s firmou, která není neplátce", async () => {
+    const { platceDokladu } = await import("./firmy");
+    expect(platceDokladu(true, null)).toBe(true);
+    expect(platceDokladu(true, { platceDph: true })).toBe(true);
+    expect(platceDokladu(true, { platceDph: false })).toBe(false);
+    expect(platceDokladu(false, { platceDph: true })).toBe(false);
+    expect(platceDokladu(false, null)).toBe(false);
+  });
+
+  it("firma neplátce: sazba 0 a cena s DPH zůstane cenou pro zákazníka", async () => {
+    const { polozkyPodlePlatcovstvi } = await import("./firmy");
+    const polozky = [{ name: "Oprava", unit_price: 825.62, vat_rate: 21 }, { name: "Bez daně", unit_price: 50, vat_rate: 0 }];
+    expect(polozkyPodlePlatcovstvi(polozky, false, { defaultVatRate: 21, pricesIncludeVat: true })).toEqual([
+      { name: "Oprava", unit_price: 999, vat_rate: 0 },
+      { name: "Bez daně", unit_price: 50, vat_rate: 0 },
+    ]);
+    // Ceny bez DPH: neplátce účtuje základ.
+    expect(polozkyPodlePlatcovstvi(polozky, false, { defaultVatRate: 21, pricesIncludeVat: false })[0]).toMatchObject({ unit_price: 825.62, vat_rate: 0 });
+  });
+
+  it("zpět na plátce: řádky se sazbou 0 dostanou výchozí sazbu", async () => {
+    const { polozkyPodlePlatcovstvi } = await import("./firmy");
+    expect(polozkyPodlePlatcovstvi([{ unit_price: 999, vat_rate: 0 }, { unit_price: 100, vat_rate: 12 }], true, { defaultVatRate: 21, pricesIncludeVat: true })).toEqual([
+      { unit_price: 825.62, vat_rate: 21 },
+      { unit_price: 100, vat_rate: 12 },
+    ]);
+  });
+});

@@ -19,6 +19,7 @@ type CompanyData = {
   bankAccount: string;
   iban: string;
   swift: string;
+  registration?: string;
 };
 
 type ServiceSettingsProps = {
@@ -124,6 +125,20 @@ export function ServiceSettings({ activeServiceId, onSave }: ServiceSettingsProp
                 onChange={(e: any) => setCompanyData((p) => ({ ...p, dic: e.target.value }))}
                 placeholder="CZ12345678"
               />
+            </div>
+          </div>
+
+          <div>
+            <FieldLabel>Zápis v rejstříku</FieldLabel>
+            <TextInput
+              type="text"
+              value={companyData.registration ?? ""}
+              onChange={(e: any) => setCompanyData((p) => ({ ...p, registration: e.target.value }))}
+              placeholder="zapsaná v obchodním rejstříku vedeném Krajským soudem v …, oddíl C, vložka …"
+              maxLength={300}
+            />
+            <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 6 }}>
+              U s.r.o. je na faktuře povinný; u fyzické osoby „zapsán v živnostenském rejstříku“. Tiskne se na fakturách.
             </div>
           </div>
 

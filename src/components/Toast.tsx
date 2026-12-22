@@ -2,6 +2,8 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { playSaved, playDeleted, areSoundsEnabled } from "../lib/sounds";
 import { resetTauriFetchState } from "../lib/supabaseClient";
+import { useNovyVzhled } from "../theme/useNovyVzhled";
+import { HlaskyNove } from "./HlaskyNove";
 
 type Toast = {
   id: string;
@@ -141,7 +143,10 @@ export function ToastContainer() {
     };
   }, []);
 
+  const novyVzhled = useNovyVzhled();
   if (toasts.length === 0) return null;
+  /* Nový vzhled má vlastní podobu i pravidla hlášek; fronta je společná. */
+  if (novyVzhled) return <HlaskyNove hlasky={[...toasts]} onZavrit={removeToast} />;
 
   return createPortal(
     <div

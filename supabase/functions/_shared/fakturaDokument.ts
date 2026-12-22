@@ -64,7 +64,33 @@ export type FakturaProDoklad = {
   customer_address: string | null;
   customer_email: string | null;
   customer_phone: string | null;
+  /** Stav, datum a způsob úhrady – zaplacený doklad se tiskne s „Uhrazeno“ a bez QR platby. */
+  status?: string | null;
+  paid_at?: string | null;
+  payment_method?: string | null;
 };
+
+const ZPUSOB_UHRADY: Record<string, string> = { cash: "hotově", card: "kartou", transfer: "převodem" };
+
+/** Den úhrady v Praze, „22. 12. 2026“. */
+function denUhrady(paidAt: string | null | undefined): string {
+  if (!paidAt) return "";
+  const d = new Date(paidAt);
+  if (Number.isNaN(d.getTime())) return "";
+  const [r, m, den] = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Prague", year: "numeric", month: "2-digit", day: "2-digit" }).format(d).split("-");
+  return `${Number(den)}. ${Number(m)}. ${r}`;
+}
+
+/**
+ * Text „Uhrazeno …“ zaplaceného dokladu; prázdný u nezaplaceného. Dobropis
+ * se neplatí (vrací se), proto ho nemá.
+ */
+export function textUhrazeno(inv: Pick<FakturaProDoklad, "status" | "paid_at" | "payment_method" | "kind">): string {
+  if (inv.status !== "paid" || inv.kind === "credit_note") return "";
+  const den = denUhrady(inv.paid_at);
+  const zpusob = ZPUSOB_UHRADY[inv.payment_method ?? ""] ?? "";
+  return ["Uhrazeno", den, zpusob].filter(Boolean).join(" ") + " – neplaťte.";
+}
 
 /** Položka faktury (řádek z tabulky invoice_items). */
 export type PolozkaProDoklad = {
@@ -125,13 +151,17 @@ export function invoiceDocumentData(inv: FakturaProDoklad, items: PolozkaProDokl
   // QR platba chce IBAN; když servis vyplnil jen číslo účtu, odvodí se z něj.
   const iban = (inv.supplier_iban || cd.iban || "").replace(/\s/g, "") || ibanZCislaUctu(inv.supplier_bank_account ?? cd.bankAccount) || "";
   // SPAYD jen pro kladnou částku – dobropis (a vyúčtování na nulu) nikdo neplatí.
-  const spayd = iban && inv.total > 0
+  // Zaplacený doklad QR nemá: kdo dostane kopii po zaplacení u pultu, zaplatil by podruhé.
+  const uhrazeno = textUhrazeno(inv);
+  const spayd = iban && inv.total > 0 && !uhrazeno
     ? ["SPD*1.0", `ACC:${iban}`, `AM:${inv.total.toFixed(2)}`, `CC:${inv.currency || "CZK"}`, inv.variable_symbol ? `X-VS:${inv.variable_symbol}` : "", `MSG:${kind === "proforma" ? "Zaloha" : "Faktura"} ${inv.number}`].filter(Boolean).join("*")
     : undefined;
   // Vazba na původní doklad musí být na dobropisu vždy, i když si uživatel poznámku přepsal.
   const vazba = kind === "credit_note" && souvisejiciCislo ? `Dobropis k faktuře ${souvisejiciCislo}` : undefined;
   const poznamka = s(inv.notes);
-  const note = vazba && !poznamka?.includes(souvisejiciCislo!) ? [vazba, poznamka].filter(Boolean).join("\n") : poznamka ?? vazba;
+  const sVazbou = vazba && !poznamka?.includes(souvisejiciCislo!) ? [vazba, poznamka].filter(Boolean).join("\n") : poznamka ?? vazba;
+  // „Uhrazeno“ jde do poznámky, aby bylo na dokladu s každou šablonou; šablona si ho může vzít i z {{extra.uhrazeno}}.
+  const note = uhrazeno ? [uhrazeno, sVazbou].filter(Boolean).join("\n") : sVazbou;
   return {
     title: nadpisDokladu(kind, vatPayer),
     number: inv.number,
@@ -177,6 +207,12 @@ export function invoiceDocumentData(inv: FakturaProDoklad, items: PolozkaProDokl
       vs: s(inv.variable_symbol),
       spayd,
     },
-    extra: { druhDokladu: kind, souvisejiciDoklad: souvisejiciCislo ?? "" },
+    extra: {
+      druhDokladu: kind,
+      souvisejiciDoklad: souvisejiciCislo ?? "",
+      uhrazeno,
+      uhrazenoDne: uhrazeno ? denUhrady(inv.paid_at) : "",
+      zpusobUhrady: uhrazeno ? ZPUSOB_UHRADY[inv.payment_method ?? ""] ?? "" : "",
+    },
   };
 }
