@@ -1852,6 +1852,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
               <button
                 type="button"
                 data-tour="orders-fab"
+                className="app-fab"
                 onClick={() => {
                   window.dispatchEvent(new CustomEvent("jobsheet:request-new-order", { detail: {} }));
                 }}
