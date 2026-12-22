@@ -11,6 +11,7 @@ import "./styles/kalibr-zakazky.css";
 import "./styles/kalibr-detail.css";
 import "./styles/kalibr-kostra.css";
 import "./styles/kalibr-stranky.css";
+import "./styles/kalibr-kalendar.css";
 import "./styles/mobile.css";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { zapniObnovuPoChybeModulu } from "./lib/aktualizaceWebu";
