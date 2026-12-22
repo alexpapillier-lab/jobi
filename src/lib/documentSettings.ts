@@ -55,7 +55,7 @@ export async function loadDocumentsConfigRawFromDB(
  */
 export async function nactiConfigDokumentu(
   serviceId: string | null
-): Promise<{ stav: "ok"; config: any; version: number } | { stav: "prazdno" } | { stav: "chyba" }> {
+): Promise<{ stav: "ok"; config: Record<string, unknown>; version: number } | { stav: "prazdno" } | { stav: "chyba" }> {
   if (!serviceId) return { stav: "prazdno" };
   const r = await nactiConfig(serviceId);
   if (r.stav === "chyba") return { stav: "chyba" };
