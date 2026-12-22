@@ -875,3 +875,78 @@ ten na IP. Zvyšovat je zatím nevidím důvod.
 Skripty jen čtou. Jediná stopa jsou řádky v `api_read_hits` – počítadlo
 limitu, jeden řádek na servis/klíč/minutu/endpoint. Maže je denně pg_cron
 (`jobi-uklid-api`, viz `docs/ZADANI_API.md`). Nic jiného po měření nezbývá.
+
+## 9. První načtení a start webové verze (22. 12. 2026, větev vykon/web-rychlost)
+
+Oddíly 5–8 řešily velký seznam. Tohle je to, co cítí každý při každém
+otevření `appjobi.com/servis`: jak dlouho trvá, než je co vidět, a jak dlouho
+po obnovení stránky se objeví zakázky.
+
+### Jak se měří
+
+    npm run test:vykon:mock -- mock-nacteni      # první načtení a návrat přihlášeného
+    npm run test:vykon:mock -- mock-plynulost    # přepínání stránek, detail, hledání, rolování
+    VYKON_SIT=pomale4g VYKON_CPU=4 VYKON_MOCK_PORT=5198 …   # zpomalená síť a procesor, jiné sestavení vedle
+    node scripts/velikost-balicku.mjs            # strop vstupního JavaScriptu (běží i v CI)
+
+`mock-plynulost` měří od stisku do snímku, na kterém je cíl vidět, a k tomu
+odezvu vstupu podle prohlížeče (Event Timing) a dlouhé úlohy; rozpočty jsou
+v `e2e-vykon/rozpocty.ts`. `VYKON_LATENCE=200` přidá každé odpovědi falešného
+backendu 200 ms – tak se pozná, kolik síťových kol jde **za sebou**.
+
+### Co bylo pomalé a proč
+
+1. **Celá aplikace byla jeden soubor JavaScriptu** – 3,4 MB, po kompresi
+   834 kB (na produkci 1,05 MB). Třetinu tvořilo Nastavení, které při startu
+   nikdo nepotřebuje. Na pomalém mobilním připojení se zpomaleným procesorem
+   trvala přihlašovací obrazovka 4,9 s.
+2. **`supabase.auth.getUser()` drží zámek relace po dobu dotazu na server**
+   a každý další požadavek na ten zámek čeká (bere si z relace token). Při
+   startu se volalo třikrát (kontrola smazaného účtu, osobní předvolby,
+   kontrola členství) a pokaždé zdrželo všechno ostatní o celou odezvu sítě.
+3. **Aplikace se začala montovat až po odpovědi kontroly připojení**
+   (`OnlineGate`), takže první dotaz na zakázky odešel o další kolo později.
+
+### Změny
+
+| oblast | změna |
+|---|---|
+| Balíček | stránky mimo Zakázky a Dnes mají vlastní soubor (`src/lib/linaStranka.tsx`, `src/App.tsx`); po přihlášení se v klidu přednačtou a při najetí na položku menu hned, takže přepnutí zůstává okamžité. Styly stránek zůstaly v hlavním souboru ve stejném pořadí (výsledné CSS je až na kostru načítání shodné). |
+| Start | kdo je přihlášený, se bere z relace v paměti (`src/lib/prihlasenyUzivatel.ts`); ověření smazaného účtu na serveru zůstalo, jen si nebere zámek. |
+| Kontrola připojení | aplikace se montuje už pod obrazovkou „Kontrola připojení“; když se cloud neozve, odmontuje se a zůstane „Cloud není dostupný“ jako dřív. |
+| Nepovedené stažení stránky | chyba jen místo té stránky („Zkusit znovu“, „Obnovit aplikaci“); samovolné obnovení záložky se nespustí bez sítě ani nad rozdělanou prací. |
+
+### Před a po
+
+Falešný backend, 5 000 zakázek, medián ze tří průchodů, soubory servírované
+s kompresí brotli.
+
+| Co se měří | před | po |
+|---|---:|---:|
+| vstupní JavaScript (rozbaleno / po kompresi) | 3 440 / 834 kB | 1 950 / 521 kB |
+| přihlašovací obrazovka – pomalé 4G, CPU 4× | 4 946 ms | 3 289 ms |
+| přihlašovací obrazovka – rychlé 4G, CPU 4× | 1 241 ms | 891 ms |
+| návrat přihlášeného → první řádek, odezva serveru 100 ms | 479 ms | 275 ms |
+| návrat přihlášeného → první řádek, odezva serveru 200 ms | 819 ms | 340 ms |
+| přepnutí stránky poprvé / podruhé (CPU 4×) | 65–206 / 36–77 ms | 69–176 / 33–59 ms |
+| otevření detailu, nové zakázky (CPU 4×) | 63, 61 ms | 75, 60 ms |
+| nejhorší úhoz do hledání (CPU 4×) | 33 ms | 32 ms |
+
+Přepínání stránek, detail a hledání se nezměnily (rozdíly jsou šum stroje) –
+byly rychlé už předtím a hlídá je teď rozpočet. Vzhled se nezměnil: snímky
+všech stránek ve starém i novém vzhledu jsou před a po shodné na bajt.
+
+### Co zůstává
+
+- **Zakázky jsou pořád 1 MB ve vstupním souboru** (detail, příjem, reklamace).
+  Dají se oddělit stejně jako stránky, ale `Orders.tsx` se právě přestavuje.
+- **Přihlašovací obrazovka čeká na kontrolu připojení** (jedno síťové kolo).
+  Ukázat ji hned a kontrolu nechat doběhnout je změna chování při výpadku.
+- **Soubory aplikace se při každém otevření ověřují na serveru**
+  (`must-revalidate`, viz `vite.config.web.ts`) – záměrně, po incidentu
+  s uloženou chybnou odpovědí. Dlouhá mezipaměť by ušetřila pár dotazů při
+  návratu, ale vyžaduje, aby chybějící soubor vracel 404.
+- **Přepnutí kalendáře na časovou osu** blokuje při CPU 4× hlavní vlákno
+  ~0,5 s (jedna dlouhá úloha) – jediný krok nad 250 ms.
+- Stejná nastavení se při startu čtou víckrát (`service_settings` 9×,
+  `warranty_claims` 5×). Dotazy jdou souběžně, čas neprodlužují.

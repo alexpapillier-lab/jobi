@@ -54,6 +54,11 @@ jobs:
       - name: Build webové verze
         run: npm run build:web
 
+      # Stránky mimo Zakázky mají vlastní soubor JS; hlídá, aby se vstupní
+      # soubor znovu nenafoukl (přímý import stránky v App.tsx).
+      - name: Velikost vstupního balíčku webu
+        run: node scripts/velikost-balicku.mjs
+
       - name: Audit produkčních závislostí
         run: npm audit --omit=dev
 

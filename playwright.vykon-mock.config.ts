@@ -6,7 +6,8 @@ import { defineConfig, devices } from "@playwright/test";
  * žádná síť a žádná produkce. `npm run test:vykon:mock`.
  * Proti skutečnému Supabase měří `playwright.vykon.config.ts`.
  */
-const PORT = 5198;
+// Jiný port = měření jiného (už běžícího) sestavení vedle sebe, třeba před/po.
+const PORT = Number(process.env.VYKON_MOCK_PORT ?? 5198);
 
 export default defineConfig({
   testDir: "./e2e-vykon",

@@ -227,6 +227,12 @@ export function zapniObnovuPoChybeModulu(): void {
   if (typeof window === "undefined") return;
   const KLIC = "jobi:reload-po-chybe-modulu";
   window.addEventListener("vite:preloadError", (e) => {
+    /* Stránky mají vlastní soubory (linaStranka) a stahují se i na pozadí.
+       Nepovedené stažení nesmí obnovit záložku bez sítě (obnovení by
+       skončilo chybou prohlížeče) ani nad rozdělanou prací – tam chybu
+       dostane stránka sama a nabídne „Zkusit znovu“. */
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    if (jeOtevrenyDialog() || neulozeneZmeny().length > 0) return;
     let nedavno = false;
     try {
       const posledni = Number(sessionStorage.getItem(KLIC) ?? 0);
