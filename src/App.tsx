@@ -3,6 +3,7 @@ import type { Rezervace } from "./lib/rezervace";
 import type { WebObjednavka } from "./lib/objednavky";
 import { useIsNarrow } from "./hooks/useIsNarrow";
 import { createPortal } from "react-dom";
+import { StrankaAktivniContext } from "./lib/strankaAktivni";
 import Orders from "./pages/Orders";
 import Settings, { type SettingsCategory, type SettingsSubsection } from "./pages/Settings";
 import Customers from "./pages/Customers";
@@ -1655,6 +1656,8 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
 
           {visitedPages.has("customers") && (
               <div data-tour="page-customers" style={{ display: activePage === "customers" ? "block" : "none", minHeight: "100%" }} aria-hidden={activePage !== "customers"}>
+            {/* Lepivý pruh akcí na kartě zákazníka jde portálem do body, takže ho display: none neschová. */}
+            <StrankaAktivniContext value={activePage === "customers"}>
             <Customers
               activeServiceId={activeServiceId}
               openCustomerIntent={openCustomerIntent}
@@ -1680,12 +1683,16 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
                 setActivePage("orders");
               }}
             />
+            </StrankaAktivniContext>
               </div>
           )}
 
           {visitedPages.has("inventory") && (
             <div data-tour="page-inventory" style={{ display: activePage === "inventory" ? "block" : "none", minHeight: "100%" }} aria-hidden={activePage !== "inventory"}>
-              <Inventory activeServiceId={activeServiceId} />
+              {/* Lišta „Příjem zboží / Nový díl“ jde portálem do body, takže ji display: none neschová. */}
+              <StrankaAktivniContext value={activePage === "inventory"}>
+                <Inventory activeServiceId={activeServiceId} />
+              </StrankaAktivniContext>
             </div>
           )}
 

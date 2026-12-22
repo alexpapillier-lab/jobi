@@ -23,6 +23,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useActiveRole } from "../hooks/useActiveRole";
 import { useEntitlements } from "../hooks/useEntitlements";
 import { useIsNarrow } from "../hooks/useIsNarrow";
+import { useStrankaAktivni } from "../lib/strankaAktivni";
 import { useBranches } from "../context/BranchContext";
 import { STORAGE_KEYS, getInventoryKey } from "../constants/storageKeys";
 import { loadDevicesFromDb } from "../lib/devicesDb";
@@ -370,6 +371,7 @@ const EMPTY_INVENTORY: InventoryData = { productCategories: [], products: [], wa
 
 export default function Inventory({ activeServiceId }: InventoryProps) {
   const isNarrow = useIsNarrow();
+  const strankaAktivni = useStrankaAktivni();
   const { hasCapability } = useActiveRole(activeServiceId);
   const { has: maModul } = useEntitlements(activeServiceId);
   /* Přepínač viditelnosti dává smysl jen když servis sklad ven vůbec posílá. */
@@ -2749,7 +2751,8 @@ POPIS: Náhradní baterie pro iPhone 15 Pro Max
       </div>
 
       {/* Portál do body jako plovoucí tlačítko v App.tsx – fixed uvnitř obsahu by se vztahovalo ke kontejneru. */}
-      {isNarrow && (canAdjustInventoryQuantity || canEditInventory) && !vybranyDil && !restockOpen && !newProductOpen && createPortal(
+      {/* Jen na zobrazené stránce: portál leží mimo kontejner stránky, který App.tsx schovává přes display: none. */}
+      {strankaAktivni && isNarrow && (canAdjustInventoryQuantity || canEditInventory) && !vybranyDil && !restockOpen && !newProductOpen && createPortal(
         <div className="sk-lista">
           {canAdjustInventoryQuantity && (
             <Button variant="primary" icon={<BoxIcon size={16} />} data-tour="inventory-restock" onClick={() => setRestockOpen(true)}>
