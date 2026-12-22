@@ -27,6 +27,8 @@ import type { DocMode } from "./tiskZakazky";
 import { META_PREVEDENO, STAV_PREVEDENO } from "../../lib/reklamacePrijem";
 import { usePoradiZakazek } from "../../lib/poradiZakazek";
 import type { RucniPoradiSkupin } from "../../components/tickets/RucniPoradi";
+import { TabulkaZakazek, RadekZakazky, RadekReklamace } from "../../components/tickets/TabulkaZakazek";
+import { useNovyVzhled } from "../../theme/useNovyVzhled";
 
 /** Řádek smíšeného seznamu (Vše / Dokončené se zapnutým míšením reklamací). */
 export type RadekSeznamu =
@@ -198,6 +200,11 @@ export function SeznamZakazek({
   /* Seskupení reklamací podle stavu zná i systémový stav „Převedeno na
      zakázku“ – mezi stavy servisu není, a reklamace by jinak spadly do
      „Bez statusu“. Do přepínačů stavu se schválně nedává. */
+  /* Nový vzhled (Nastavení → Rozhraní): Seznam a Kompaktní se kreslí jako
+     tabulka se sloupci. Ostatní režimy i celý starý vzhled jdou původní větví. */
+  const novyVzhled = useNovyVzhled();
+  const tabulka = novyVzhled && (ordersCfg.displayMode === "list" || ordersCfg.displayMode === "compact");
+  const husta = ordersCfg.displayMode === "compact";
   const statusyReklamaci = useMemo(() => [...statuses, META_PREVEDENO], [statuses]);
   /* Ruční pořadí zakázek ve stavech (Nastavení → Rozhraní, jen pro tohoto
      člověka). Zakázka viděná v jiném stavu, než ve kterém má uložené místo,
@@ -246,6 +253,7 @@ export function SeznamZakazek({
           void zajistiPlnouZakazku(t.id).then((plna) => setOpenQuickPrintTicket(plna));
         }}
         title="Tisk"
+        className="zk-tisk"
         style={{ display: "flex", alignItems: "center", justifyContent: "center", width: sz, height: sz, minWidth: sz, minHeight: sz, borderRadius: small ? 6 : 8, border: "1px solid var(--border)", background: "var(--panel)", color: "var(--text)", cursor: "pointer", fontSize: small ? 12 : 14, flexShrink: 0 }}
       ><PrintIcon size={small ? 13 : 15} /></button>
     );
@@ -339,6 +347,9 @@ export function SeznamZakazek({
     /* Síla zvýraznění stavu platí pro všechny režimy zobrazení – dřív ji
        znal jen Seznam a v ostatních režimech volba v Nastavení nic nedělala. */
     const zvyrazneni = ordersCfg.zvyrazneniStavu;
+    if (tabulka) {
+      return <RadekZakazky key={t.id} ticket={cardData} meta={metaOrNull} zvyrazneni={zvyrazneni} onClick={onClick} statusPicker={statusNode} printButton={renderPrintButton(cardData, true)} smsNeprectene={smsUnreadForTicket(t.id)} />;
+    }
     switch (mode) {
       case "compact":
         return wrap(<TicketCardCompact ticket={cardData} meta={metaOrNull} onClick={onClick} statusPicker={statusNode} printButton={renderPrintButton(cardData, true)} zvyrazneni={zvyrazneni} />);
@@ -359,6 +370,19 @@ export function SeznamZakazek({
     const currentStatus = normalizeStatus(rawStatus);
     const claimMeta = currentStatus !== null ? getByKey(currentStatus) : null;
     const statusColor = claimMeta?.bg || "var(--border)";
+    if (tabulka) {
+      return (
+        <RadekReklamace
+          key={`${keyPrefix}${c.id}`}
+          claim={c}
+          meta={claimMeta ?? null}
+          zvyrazneni={ordersCfg.zvyrazneniStavu}
+          onClick={() => { setDetailClaimId(c.id); setDetailId(null); }}
+          statusPicker={<StatusPicker value={c.status} statuses={statuses as any} getByKey={getByKey as any} onChange={(next) => setClaimStatus(c.id, next)} size="sm" />}
+          printButton={renderClaimPrintButton(c.id)}
+        />
+      );
+    }
     return (
       <ClaimCard
         key={`${keyPrefix}${c.id}`}
@@ -374,25 +398,12 @@ export function SeznamZakazek({
       />
     );
   };
-  return (
+  const poleHledani = (placeholder: string) => (
     <>
-      {/* První kroky nového servisu – jen pro majitele a správce, sám zmizí. */}
-      {activeServiceId && isAdmin && (
-        <OnboardingChecklist activeServiceId={activeServiceId} ticketIds={ticketIds} />
-      )}
-      {/* Header */}
-      <div>
-        <div style={{ fontSize: 22, fontWeight: 950, color: "var(--text)" }}>Zakázky</div>
-      </div>
-
-      {/* Toolbar */}
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 16, alignItems: "flex-start", flexWrap: "wrap" }}>
-        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", flex: 1, minWidth: 0 }}>
-          <div style={{ position: "relative", width: 360, maxWidth: "100%", minWidth: 0 }}>
             <input
               ref={searchInputRef}
               data-tour="orders-search"
-              placeholder="Vyhledávání…"
+              placeholder={placeholder}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
@@ -419,6 +430,39 @@ export function SeznamZakazek({
                 <XIcon size={14} />
               </button>
             )}
+    </>
+  );
+  return (
+    <>
+      {/* První kroky nového servisu – jen pro majitele a správce, sám zmizí. */}
+      {activeServiceId && isAdmin && (
+        <OnboardingChecklist activeServiceId={activeServiceId} ticketIds={ticketIds} />
+      )}
+      {/* Hlavička a lišta. V novém vzhledu jeden řádek: nadpis, hledání a vpravo
+          akce – hlavní je jen Nová zakázka, reklamace je vedlejší tlačítko. */}
+      {novyVzhled ? (
+        <div className="zk-hlava">
+          <div className="zk-hlava__nadpis">Zakázky</div>
+          <div className="zk-hlava__hledani">
+            {poleHledani("Hledat číslo, zákazníka, zařízení…")}
+          </div>
+          <div className="zk-hlava__akce">
+            <Button data-tour="orders-new-claim-btn" onClick={onNovaReklamace}>Nová reklamace</Button>
+            <Button variant="primary" data-tour="orders-new-btn" onClick={openNewOrder}>+ Nová zakázka</Button>
+          </div>
+        </div>
+      ) : (
+      <>
+      {/* Header */}
+      <div>
+        <div style={{ fontSize: 22, fontWeight: 950, color: "var(--text)" }}>Zakázky</div>
+      </div>
+
+      {/* Toolbar */}
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 16, alignItems: "flex-start", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", flex: 1, minWidth: 0 }}>
+          <div style={{ position: "relative", width: 360, maxWidth: "100%", minWidth: 0 }}>
+            {poleHledani("Vyhledávání…")}
           </div>
           <Button variant="primary" data-tour="orders-new-btn" onClick={openNewOrder}>
             + Nová zakázka
@@ -431,6 +475,8 @@ export function SeznamZakazek({
           </Button>
         </div>
       </div>
+      </>
+      )}
 
       {/* Group tabs + filtr podle stavu */}
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
@@ -537,7 +583,7 @@ export function SeznamZakazek({
       {statusesReady && (activeGroup === "reklamace" ? !claimsLoading && !claimsError : !ticketsLoading && !ticketsError) && (
       <div data-tour="orders-list" style={{ 
         marginTop: 16, 
-        ...(ordersCfg.displayMode === "timeline" || ordersCfg.displayMode === "status-grouped"
+        ...(ordersCfg.displayMode === "timeline" || ordersCfg.displayMode === "status-grouped" || tabulka
           ? { minWidth: 0 }
           : {
               display: "grid",
@@ -607,7 +653,8 @@ export function SeznamZakazek({
           />
         )}
         {/* Card-based modes: render individual cards (skip if table/timeline/status-grouped already rendered above) */}
-        {activeGroup === "reklamace" && ordersCfg.displayMode !== "timeline" && ordersCfg.displayMode !== "status-grouped"
+        {(() => {
+          const radky = activeGroup === "reklamace" && ordersCfg.displayMode !== "timeline" && ordersCfg.displayMode !== "status-grouped"
           ? paginatedClaims.map((c) => renderClaimCard(c))
           : ordersCfg.displayMode !== "timeline" && ordersCfg.displayMode !== "status-grouped" && showClaimsInOrdersList
             ? paginatedCombined.map((row) =>
@@ -617,8 +664,9 @@ export function SeznamZakazek({
               )
           : ordersCfg.displayMode !== "timeline" && ordersCfg.displayMode !== "status-grouped"
             ? paginatedTickets.map((t) => renderTicketCard(t))
-            : null
-        }
+            : null;
+          return tabulka && radky && radky.length > 0 ? <TabulkaZakazek husty={husta}>{radky}</TabulkaZakazek> : radky;
+        })()}
 
         {/* Seskupení podle stavu stránkuje jen reklamace; zakázky ukazuje po
             skupinách s vlastním „Zobrazit další“ – stránky by tam nic nedělaly. */}
@@ -660,6 +708,7 @@ export function SeznamZakazek({
           const btnDisabled = { opacity: 0.45, cursor: "not-allowed" as const };
           return (
             <div
+              className="zk-strankovani"
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -772,6 +821,8 @@ export function SeznamZakazek({
                 customOrder={ordersCfg.statusGroupedOrder}
                 zvyrazneni={ordersCfg.zvyrazneniStavu}
               />
+            ) : tabulka ? (
+              <TabulkaZakazek husty={husta}>{aktivniReklamaceVidet.map((c) => renderClaimCard(c, "aktivni-"))}</TabulkaZakazek>
             ) : (
               <div style={{
                 display: "grid",
@@ -803,6 +854,7 @@ export function SeznamZakazek({
 
         {listLength === 0 && (
           <div
+            className="zk-prazdno"
             style={{
               padding: 48,
               borderRadius: "var(--radius-lg)",

@@ -99,6 +99,7 @@ export function TicketTimeline({ tickets, getByKey, normalizeStatus, onClickDeta
               return (
                 <div
                   key={t.id}
+                  className="zk-karta"
                   onClick={() => onClickDetail(t.id)}
                   style={{
                     ...promenneRadku(stav),

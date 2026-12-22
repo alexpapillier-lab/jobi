@@ -89,6 +89,7 @@ function GroupedCard({
   }
   return (
     <div
+      className="zk-karta"
       onClick={() => onClickDetail(t.id)}
       style={{
         ...promenneRadku(stav),

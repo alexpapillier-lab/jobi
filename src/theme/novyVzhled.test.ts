@@ -89,6 +89,14 @@ describe("kalibr.css", () => {
     for (const s of selektory) expect(s, s).toContain('[data-ui="kalibr"]');
   });
 
+  it("i styly seznamu zakázek platí jen pod data-ui=kalibr", () => {
+    const zakazky = readFileSync(join(__dirname, "../styles/kalibr-zakazky.css"), "utf-8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const bezAt = zakazky.replace(/@(media|container)[^{]*\{/g, "");
+    const selektory = [...bezAt.matchAll(/([^{}]+)\{/g)].flatMap((m) => m[1].split(",")).map((x) => x.trim()).filter(Boolean);
+    expect(selektory.length).toBeGreaterThan(30);
+    for (const x of selektory) expect(x, x).toContain('[data-ui="kalibr"]');
+  });
+
   it("text na hlavním tlačítku a akcent mají kontrast aspoň 4,5 : 1", () => {
     const lum = (hex: string) => {
       const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
