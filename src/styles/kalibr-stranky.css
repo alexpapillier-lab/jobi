@@ -1,0 +1,75 @@
+/* Nový vzhled – ostatní stránky (etapa 4). Platí jen se zapnutým
+   přepínačem (Nastavení → Rozhraní).
+
+   První dávka: stejná hlavička na každé stránce. Dřív měl nadpis na každé
+   stránce jinou velikost (20–24 px), váhu (600–950) i polohu a tlačítka
+   vpravo jinou výšku, takže při přepínání stránek obsah poskakoval. */
+
+/* ---------- Nadpis stránky ---------- */
+html[data-ui="kalibr"] .ui-page-header__title,
+html[data-ui="kalibr"] .zk-hlava__nadpis,
+html[data-ui="kalibr"] .zk-nadpis,
+html[data-ui="kalibr"] .kl-hlava__nazev h1,
+html[data-ui="kalibr"] .st-hlavicka h1,
+html[data-ui="kalibr"] .str-nadpis {
+  font-size: 22px !important;
+  font-weight: 600 !important;
+  line-height: 1.25 !important;
+  letter-spacing: -0.01em;
+}
+html[data-ui="kalibr"] .ui-page-header__subtitle,
+html[data-ui="kalibr"] .zk-podnadpis,
+html[data-ui="kalibr"] .kl-hlava__sub,
+html[data-ui="kalibr"] .st-podnadpis {
+  font-size: 13px;
+  margin-top: 2px;
+}
+
+/* ---------- Okraje: obsah začíná všude na stejném místě ---------- */
+/* Faktury a Statistiky si přidávaly vlastní okraj k okraji stránky. */
+html[data-ui="kalibr"] .fa-stranka {
+  padding: 0 0 var(--space-6);
+}
+html[data-ui="kalibr"] .st-stranka {
+  padding: 0 0 var(--space-8);
+  margin: 0;
+}
+@media (max-width: 900px) {
+  html[data-ui="kalibr"] .fa-stranka,
+  html[data-ui="kalibr"] .st-stranka {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
+/* Kalendář byl jediná stránka zabalená do stínovaného panelu. Hlavička je
+   teď přímo na stránce jako jinde; panel zůstává jen kolem obsahu. */
+html[data-ui="kalibr"] .kl {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  overflow: visible;
+}
+html[data-ui="kalibr"] .kl-hlava {
+  background: transparent;
+  border-bottom: 0;
+  padding: 0 0 12px;
+}
+html[data-ui="kalibr"] .kl--uzky .kl-hlava {
+  padding: 0 0 10px;
+}
+html[data-ui="kalibr"] .kl > .kl-telo,
+html[data-ui="kalibr"] .kl > .kl-kostra {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 12px);
+  overflow: hidden;
+}
+
+/* ---------- Tlačítka v hlavičce stránky ---------- */
+/* Zákazníci měli v hlavičce malá tlačítka, ostatní stránky běžná. */
+html[data-ui="kalibr"] .zk-akce .ui-btn--sm {
+  padding: 8px var(--space-4);
+  font-size: var(--text-base);
+  border-radius: var(--radius-sm);
+}

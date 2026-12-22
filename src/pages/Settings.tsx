@@ -1081,7 +1081,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
   return (
     <UnsavedGuardProvider register={registerUnsaved}>
     <div data-tour="settings-content" data-section={section.subsection} style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
-      <div style={{ fontSize: "var(--text-xl)", fontWeight: 950, color: "var(--text)" }}>Nastavení</div>
+      <div className="str-nadpis" style={{ fontSize: "var(--text-xl)", fontWeight: 950, color: "var(--text)" }}>Nastavení</div>
 
       <div
         className={isNarrow ? undefined : "settings-mrizka--pocitac"}
