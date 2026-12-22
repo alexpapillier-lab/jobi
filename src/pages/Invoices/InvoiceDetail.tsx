@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../../components/ui";
 import { PROVIDER_LABELS, type IntegrationProvider } from "../../lib/integrations";
-import { CheckIcon, DocumentIcon, EditIcon, LinkIcon, MailIcon, TrashIcon, XIcon } from "../../components/icons";
+import { CheckIcon, ChevronDownIcon, DocumentIcon, EditIcon, LinkIcon, MailIcon, TrashIcon, XIcon } from "../../components/icons";
 import { OverflowMenu, type OverflowMenuItem } from "../../components/orders/OverflowMenu";
 import { formatCurrency } from "../../lib/invoiceMath";
 import { zkopirovat } from "../../lib/schranka";
@@ -36,6 +36,7 @@ export function InvoiceDetail({
   invoice: inv,
   items,
   events,
+  navigace,
   onClose,
   onEdit,
   onPrint,
@@ -62,6 +63,8 @@ export function InvoiceDetail({
   invoice: Invoice;
   items: InvoiceItem[];
   events: InvoiceEvent[];
+  /** Nový vzhled: pořadí v seznamu a šipky na sousední doklad. Bez ní se lišta neukáže. */
+  navigace?: { pozice: number; celkem: number; onPredchozi?: () => void; onDalsi?: () => void };
   onClose: () => void;
   onEdit: () => void;
   onPrint: () => void;
@@ -149,7 +152,20 @@ export function InvoiceDetail({
                 {inv.customer_name || "Bez odběratele"}
               </div>
             </div>
-            <Button variant="ghost" iconOnly aria-label="Zavřít" title="Zavřít" icon={<XIcon size={16} />} onClick={onClose} />
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+              {navigace && (
+                <>
+                  {navigace.pozice > 0 && <span className="zaz-panel__poradi" style={{ marginRight: 4 }}>{navigace.pozice} z {navigace.celkem}</span>}
+                  <button type="button" className="zaz-panel__tl" aria-label="Předchozí doklad" title="Předchozí doklad" disabled={!navigace.onPredchozi} onClick={navigace.onPredchozi}>
+                    <ChevronDownIcon size={16} />
+                  </button>
+                  <button type="button" className="zaz-panel__tl zaz-panel__tl--dalsi" aria-label="Další doklad" title="Další doklad" disabled={!navigace.onDalsi} onClick={navigace.onDalsi}>
+                    <ChevronDownIcon size={16} />
+                  </button>
+                </>
+              )}
+              <Button variant="ghost" iconOnly aria-label="Zavřít" title="Zavřít" icon={<XIcon size={16} />} onClick={onClose} />
+            </div>
           </div>
 
           <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "var(--space-3)", flexWrap: "wrap" }}>
