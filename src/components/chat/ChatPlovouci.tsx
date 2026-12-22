@@ -20,7 +20,8 @@ import {
 import { jeZvukZapnuty, nastavZvuk, pozadejOPovoleni, type RezimUpozorneni } from "../../lib/chatUpozorneni";
 import { supabase } from "../../lib/supabaseClient";
 import { showToast } from "../Toast";
-import { ChevronDownIcon, MailIcon, PinIcon, SearchIcon, XIcon } from "../icons";
+import { BellIcon, BellOffIcon, ChevronDownIcon, MailIcon, PinIcon, SearchIcon, XIcon } from "../icons";
+import { Znak } from "../Znak";
 import { ChatKonverzace } from "./ChatKonverzace";
 import { ChatSmsSeznam } from "./ChatSmsSeznam";
 import { ChatSmsVlakno } from "./ChatSmsVlakno";
@@ -494,7 +495,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
           >
             {aktivniKanalInfo?.typ === "dm" ? <Avatar jmeno={nazevKanalu} url={aktivniKanalInfo.avatarUrl} velikost={26} /> : <MailIcon size={18} color="var(--accent)" />}
             <span style={{ fontWeight: 900, fontSize: 15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nazevKanalu}</span>
-            {ztlumenyAktivni && <span title="Kanál je ztlumený" style={{ fontSize: 12, opacity: 0.6 }}>🔕</span>}
+            {ztlumenyAktivni && <span title="Kanál je ztlumený" style={{ fontSize: 12, opacity: 0.6 }}><Znak emoji="🔕" ikona={<BellOffIcon size={13} />} /></span>}
             {!siroky && !uzky && <ChevronDownIcon size={14} />}
           </button>
         )}
@@ -511,7 +512,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
           onClick={() => setVolbyUpozorneni((v) => !v)}
           style={{ ...hlavickoveTlacitko, fontSize: 16, opacity: chat.rezim === "nic" ? 0.55 : 1, background: volbyUpozorneni ? "var(--accent-soft)" : "transparent" }}
         >
-          {chat.rezim === "nic" ? "🔕" : "🔔"}
+          {chat.rezim === "nic" ? <Znak emoji="🔕" ikona={<BellOffIcon size={16} />} /> : <Znak emoji="🔔" ikona={<BellIcon size={16} />} />}
         </button>
         </>)}
         {!uzky && (

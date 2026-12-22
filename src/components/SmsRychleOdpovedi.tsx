@@ -76,6 +76,7 @@ export function SmsRychleOdpovedi({
     <div ref={obal} style={{ position: "relative", flexShrink: 0 }}>
       <button
         type="button"
+        className="zpr-nastroj"
         data-tour="sms-rychle-odpovedi"
         data-testid="sms-rychle-odpovedi"
         disabled={disabled}

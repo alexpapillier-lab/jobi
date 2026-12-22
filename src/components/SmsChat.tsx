@@ -10,6 +10,8 @@ import { SmsRychleOdpovedi } from "./SmsRychleOdpovedi";
 import { vlozitText } from "../lib/rychleOdpovedi";
 import { klicDne, nazevDne } from "../lib/smsPrehled";
 import { moznostOdeslani, textZbyva, upozorneniSouhlasu, UDALOST_SMS_SOUHLAS, type StavSouhlasu, type ZbyvaSms } from "../lib/smsPredOdeslanim";
+import { Znak } from "./Znak";
+import { SendIcon } from "./icons";
 
 /** Kolik zpráv se načte najednou; starší po kliknutí na „Načíst starší zprávy“. */
 const STRANKA_ZPRAV = 200;
@@ -687,6 +689,7 @@ export function SmsChat({
             }}
           />
           <textarea
+            className="zpr-pole"
             data-tour="sms-zprava"
             ref={textareaRef}
             value={input}
@@ -711,6 +714,7 @@ export function SmsChat({
             }}
           />
           <button
+            className="zpr-odeslat"
             data-tour="sms-odeslat"
             type="button"
             disabled={!input.trim() || sending || rozbor.prilisDlouha}
@@ -730,9 +734,15 @@ export function SmsChat({
             }}
             aria-label={popisekOdeslani}
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff">
-              <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
-            </svg>
+            <Znak
+              emoji=""
+              ikona={<SendIcon size={18} />}
+              puvodni={
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff">
+                  <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
+                </svg>
+              }
+            />
           </button>
         </div>
         {chybiUdaje.some((m) => input.includes(m)) && (

@@ -62,6 +62,9 @@ html[data-ui="kalibr"] {
   /* --accent nese text, odkazy, výběr a pozadí pod bílým textem (6,3 : 1).
      Azurová značky je zvlášť v --brand a patří jen hlavnímu tlačítku,
      kde je na ní tmavý text (9,2 : 1). */
+  /* Text na ploše v barvě --accent (bubliny zpráv, tlačítka v Nastavení).
+     Mimo nový vzhled proměnná neexistuje a text dědí barvu okolí. */
+  --accent-fg: #ffffff;
   --accent: #00698f;
   --accent-hover: #00557a;
   --accent-soft: rgba(46, 200, 255, 0.16);
@@ -91,6 +94,7 @@ html[data-ui="kalibr"][data-theme="dark"] {
   --shadow-hover: 0 8px 24px rgba(0, 0, 0, 0.55);
   --sidebar-shadow-flyout: 0 12px 32px rgba(0, 0, 0, 0.6);
 
+  --accent-fg: #101820;
   --accent: #4fc3f0;
   --accent-hover: #7ad4f5;
   --accent-soft: rgba(46, 200, 255, 0.18);

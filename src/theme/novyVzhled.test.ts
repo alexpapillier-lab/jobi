@@ -124,4 +124,21 @@ describe("kalibr.css", () => {
     for (const s of selektory.filter((x) => /\.zk-radek(?![\w-])/.test(x))) expect(s, s).toContain(".zk-tabulka");
     for (const s of selektory.filter((x) => /\.zk-karta(?![\w-])/.test(x))) expect(s, s).toContain(":not(.zk-stranka .zk-karta)");
   });
+
+  it("text na ploše v barvě akcentu má v novém vzhledu vlastní barvu ve světlém i tmavém motivu", () => {
+    // Bez --accent-fg dědí bublina odeslané SMS tmavý text okolí a na tmavém akcentu není čitelná.
+    const css = readFileSync(join(__dirname, "../styles/kalibr.css"), "utf-8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const bloky = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /--accent-fg\s*:/.test(m[2]));
+    expect(bloky.map((m) => m[1].trim())).toEqual(['html[data-ui="kalibr"]', 'html[data-ui="kalibr"][data-theme="dark"]']);
+  });
+
+  it("psaní zprávy má v SMS i v chatu týmu stejné třídy, podle kterých ho nový vzhled sjednocuje", () => {
+    const cti = (c: string) => readFileSync(join(__dirname, c), "utf-8");
+    const sms = cti("../components/SmsChat.tsx") + cti("../components/SmsRychleOdpovedi.tsx");
+    const chat = cti("../components/chat/ChatPsani.tsx");
+    for (const trida of ["zpr-pole", "zpr-nastroj", "zpr-odeslat"]) {
+      expect(sms, trida).toContain(`className="${trida}"`);
+      expect(chat, trida).toContain(`className="${trida}"`);
+    }
+  });
 });

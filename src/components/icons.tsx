@@ -264,3 +264,31 @@ export function CopyIcon(p: IconProps) {
 export function XIcon(p: IconProps) {
   return <Svg {...p}><path d="M18 6L6 18M6 6l12 12" /></Svg>;
 }
+/** Archiv (krabice se štítkem) */
+export function ArchiveIcon(p: IconProps) {
+  return <Svg {...p}><rect x="3" y="4" width="18" height="4" rx="1" /><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4" /></Svg>;
+}
+/** Vrátit zpět */
+export function UndoIcon(p: IconProps) {
+  return <Svg {...p}><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></Svg>;
+}
+/** Příloha (kancelářská sponka) */
+export function PaperclipIcon(p: IconProps) {
+  return <Svg {...p}><path d="M21.4 11.05 12.2 20.2a6 6 0 0 1-8.5-8.5l9.2-9.15a4 4 0 0 1 5.65 5.65l-9.2 9.2a2 2 0 0 1-2.8-2.85l8.5-8.45" /></Svg>;
+}
+/** Upozornění zapnutá */
+export function BellIcon(p: IconProps) {
+  return <Svg {...p}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" /></Svg>;
+}
+/** Upozornění vypnutá */
+export function BellOffIcon(p: IconProps) {
+  return <Svg {...p}><path d="M13.7 21a2 2 0 0 1-3.4 0M18.6 13A17.9 17.9 0 0 1 18 8M6.3 6.3A5.9 5.9 0 0 0 6 8c0 7-3 9-3 9h14M18 8a6 6 0 0 0-9.3-5M2 2l20 20" /></Svg>;
+}
+/** Reakce (smajlík) */
+export function SmileIcon(p: IconProps) {
+  return <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01" /></Svg>;
+}
+/** Odeslat zprávu (papírová vlaštovka) */
+export function SendIcon(p: IconProps) {
+  return <Svg {...p}><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z" /></Svg>;
+}

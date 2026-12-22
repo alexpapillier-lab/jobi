@@ -96,3 +96,77 @@ html[data-ui="kalibr"] .kl-telo--se-stranou {
 html[data-ui="kalibr"] .kl:not(.kl--uzky) .kl-radek {
   grid-template-columns: 118px 96px minmax(0, 1.6fr) minmax(0, 1fr) 112px 24px 152px;
 }
+
+/* ---------- SMS chaty a Pokladna: stejná hlavička a okraje jako jinde ---------- */
+html[data-ui="kalibr"] .sms-stranka {
+  padding: 0;
+}
+html[data-ui="kalibr"] .sms-hlavicka {
+  align-items: flex-start;
+}
+html[data-ui="kalibr"] .sms-hlavicka h1 {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+/* Ikony místo emoji (components/Znak.tsx) – v prázdných stavech tlumené. */
+html[data-ui="kalibr"] .sms-prazdne__ikona {
+  display: inline-flex;
+  color: var(--muted);
+}
+html[data-ui="kalibr"] .sms-prazdne__ikona svg {
+  color: inherit;
+}
+html[data-ui="kalibr"] .sms-zakazka__tx svg {
+  vertical-align: -2px;
+}
+html[data-ui="kalibr"] .str-pokladna {
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+/* ---------- Psaní zprávy: SMS i chat týmu mají jedno pole a jedno tlačítko ----------
+   SMS měla kulaté prvky a přechod, chat týmu hranaté. Chování odeslání se nemění,
+   jen tvar a barva (třídy zpr-* v SmsChat, SmsRychleOdpovedi a ChatPsani). */
+html[data-ui="kalibr"] .zpr-pole {
+  min-height: 40px !important;
+  padding: 9px 12px !important;
+  border-radius: var(--radius-sm) !important;
+  background: var(--panel) !important;
+  line-height: 1.4 !important;
+}
+html[data-ui="kalibr"] .zpr-pole:focus-visible {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+html[data-ui="kalibr"] .zpr-nastroj {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: var(--radius-sm) !important;
+  background: var(--panel) !important;
+  color: var(--muted) !important;
+}
+html[data-ui="kalibr"] .zpr-nastroj:hover:not(:disabled) {
+  background: var(--panel-2) !important;
+  color: var(--text) !important;
+}
+html[data-ui="kalibr"] .zpr-odeslat {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: var(--radius-sm) !important;
+  background: var(--brand) !important;
+  color: var(--on-brand) !important;
+}
+html[data-ui="kalibr"] .zpr-odeslat:hover:not(:disabled) {
+  background: var(--brand-hover) !important;
+}
+html[data-ui="kalibr"] .zpr-odeslat:disabled {
+  background: var(--panel-2) !important;
+  color: var(--muted) !important;
+  box-shadow: inset 0 0 0 1px var(--border);
+  cursor: not-allowed !important;
+}
+html[data-ui="kalibr"] .zpr-odeslat svg {
+  stroke: currentColor;
+}

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type CSS
 import { nahrajPrilohu, najdiRozepsanouZminku, napovezZminky, nahledZpravy, vlozZminku, zminkyVTextu, type NapovedaZminky, type PrilohaChatu, type RozepsanaZminka, type Zminka, type ZpravaChatu } from "../../lib/chat";
 import type { ClenServisu } from "../../hooks/useClenoveServisu";
 import { showToast } from "../Toast";
-import { XIcon } from "../icons";
+import { PaperclipIcon, XIcon } from "../icons";
+import { Znak } from "../Znak";
 import { Avatar } from "./ChatZprava";
 
 /**
@@ -352,14 +353,16 @@ export function ChatPsani({ serviceId, clenove, predvyplneni, onPredvyplneniPouz
         />
         {!uprava && <button
           type="button"
+          className="zpr-nastroj"
           aria-label="Přiložit soubor"
           title="Přiložit obrázek nebo PDF (max 15 MB)"
           onClick={() => soubor.current?.click()}
           style={{ border: "1px solid var(--border)", background: "var(--panel)", color: "var(--muted)", borderRadius: 10, width: 36, height: 36, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flex: "0 0 auto", fontSize: 18 }}
         >
-          📎
+          <Znak emoji="📎" ikona={<PaperclipIcon size={18} />} />
         </button>}
         <textarea
+          className="zpr-pole"
           ref={pole}
           value={text}
           rows={1}
@@ -395,6 +398,7 @@ export function ChatPsani({ serviceId, clenove, predvyplneni, onPredvyplneniPouz
         />
         <button
           type="button"
+          className="zpr-odeslat"
           aria-label={uprava ? "Uložit úpravu" : "Odeslat zprávu"}
           title={uprava ? "Uložit (Enter)" : "Odeslat (Enter)"}
           onClick={odesli}
