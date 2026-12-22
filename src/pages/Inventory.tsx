@@ -6,6 +6,8 @@ import { SectionHeading } from "../components/SectionHeading";
 import { PrehledSkladu, type FiltrZasoby } from "./Inventory/PrehledSkladu";
 import { SeznamDilu } from "./Inventory/SeznamDilu";
 import { DetailDilu } from "./Inventory/DetailDilu";
+import { PanelZaznamu } from "../components/PanelZaznamu";
+import { useNovyVzhled } from "../theme/useNovyVzhled";
 import { PohybDialog, type DruhPohybu } from "./Inventory/PohybDialog";
 import { PrijemSkenem } from "./Inventory/PrijemSkenem";
 import "./Inventory/sklad.css";
@@ -371,6 +373,9 @@ const EMPTY_INVENTORY: InventoryData = { productCategories: [], products: [], wa
 
 export default function Inventory({ activeServiceId }: InventoryProps) {
   const isNarrow = useIsNarrow();
+  /* Nový vzhled na počítači: detail dílu je v panelu zprava a seznam zůstává v plné šířce. */
+  const vPanelu = useNovyVzhled() && !isNarrow;
+  const zavritDil = useCallback(() => setVybranyDilId(null), []);
   const strankaAktivni = useStrankaAktivni();
   const { hasCapability } = useActiveRole(activeServiceId);
   const { has: maModul } = useEntitlements(activeServiceId);
@@ -2540,7 +2545,7 @@ POPIS: Náhradní baterie pro iPhone 15 Pro Max
       )}
 
       {/* DÍLY – seznam vlevo, detail vybraného dílu vpravo (na telefonu přes celou obrazovku). */}
-      <div className={`sk-rozlozeni${vybranyDil && !isNarrow ? "" : " sk-rozlozeni--bez-detailu"}`}>
+      <div className={`sk-rozlozeni${vybranyDil && !isNarrow && !vPanelu ? "" : " sk-rozlozeni--bez-detailu"}`}>
         <div className="sk-panel" data-tour="inventory-products">
           {data.products.length === 0 ? (
             <div style={{ padding: "var(--space-4)" }}>
@@ -2724,30 +2729,45 @@ POPIS: Náhradní baterie pro iPhone 15 Pro Max
           )}
         </div>
 
-        {vybranyDil && (
-          <DetailDilu
-            key={vybranyDil.id}
-            dil={vybranyDil}
-            serviceId={activeServiceId}
-            sklady={warehouseFilter === "all" ? skladyPobocky : skladyPobocky.filter((w) => w.id === warehouseFilter)}
-            rezervovano={reservations.get(vybranyDil.id) ?? 0}
-            naCeste={naCeste.get(vybranyDil.id) ?? 0}
-            spotreba90={spotreba.get(vybranyDil.id) ?? 0}
-            dodaciLhuta={suppliers.find((x) => x.id === vybranyDil.supplierId)?.leadDays ?? null}
-            dodavatel={suppliers.find((x) => x.id === vybranyDil.supplierId)?.name ?? null}
-            kategorie={vybranyDil.categoryId ? data.productCategories.find((c) => c.id === vybranyDil.categoryId)?.name ?? null : null}
-            modely={vybranyDil.modelIds.map((id) => nazvyModelu.get(id)).filter(Boolean).join(", ")}
-            canAdjust={canAdjustInventoryQuantity}
-            canEdit={canEditInventory}
-            stitekApi={canEditInventory ? stitekViditelnosti("products", vybranyDil) : null}
-            onZavrit={() => setVybranyDilId(null)}
-            onUpravit={() => zacitUpravu(vybranyDil)}
-            onSmazat={() => askDeleteProduct(vybranyDil)}
-            onUpravKusy={(wid, delta) => adjustStock(vybranyDil.id, wid, delta)}
-            onPohyb={setPohyb}
-            onObjednat={(ks) => void objednatProdukt(vybranyDil, ks)}
-          />
-        )}
+        {vybranyDil && (() => {
+          const detail = (
+            <DetailDilu
+              key={vybranyDil.id}
+              dil={vybranyDil}
+              serviceId={activeServiceId}
+              sklady={warehouseFilter === "all" ? skladyPobocky : skladyPobocky.filter((w) => w.id === warehouseFilter)}
+              rezervovano={reservations.get(vybranyDil.id) ?? 0}
+              naCeste={naCeste.get(vybranyDil.id) ?? 0}
+              spotreba90={spotreba.get(vybranyDil.id) ?? 0}
+              dodaciLhuta={suppliers.find((x) => x.id === vybranyDil.supplierId)?.leadDays ?? null}
+              dodavatel={suppliers.find((x) => x.id === vybranyDil.supplierId)?.name ?? null}
+              kategorie={vybranyDil.categoryId ? data.productCategories.find((c) => c.id === vybranyDil.categoryId)?.name ?? null : null}
+              modely={vybranyDil.modelIds.map((id) => nazvyModelu.get(id)).filter(Boolean).join(", ")}
+              canAdjust={canAdjustInventoryQuantity}
+              canEdit={canEditInventory}
+              stitekApi={canEditInventory ? stitekViditelnosti("products", vybranyDil) : null}
+              onZavrit={() => setVybranyDilId(null)}
+              onUpravit={() => zacitUpravu(vybranyDil)}
+              onSmazat={() => askDeleteProduct(vybranyDil)}
+              onUpravKusy={(wid, delta) => adjustStock(vybranyDil.id, wid, delta)}
+              onPohyb={setPohyb}
+              onObjednat={(ks) => void objednatProdukt(vybranyDil, ks)}
+            />
+          );
+          return vPanelu ? (
+            <PanelZaznamu
+              nazev="Detail dílu"
+              ceho="díl"
+              poradi={filteredProducts.map((p) => p.id)}
+              otevreny={vybranyDil.id}
+              onOtevrit={setVybranyDilId}
+              onZavrit={zavritDil}
+              blokovano={pohyb !== null || restockOpen || newProductOpen || deleteProductInfo !== null}
+            >
+              {detail}
+            </PanelZaznamu>
+          ) : detail;
+        })()}
       </div>
 
       {/* Portál do body jako plovoucí tlačítko v App.tsx – fixed uvnitř obsahu by se vztahovalo ke kontejneru. */}
