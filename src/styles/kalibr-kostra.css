@@ -331,6 +331,72 @@ html[data-ui="kalibr"] .app-spodni__odznak {
   }
 }
 
+/* ---------- Hlášky (HlaskyNove.tsx) ----------
+   Vlevo dole vedle postranní lišty; na telefonu nad spodní navigací. */
+html[data-ui="kalibr"] .hl-sloupec {
+  position: fixed;
+  bottom: 16px;
+  z-index: 12000;
+  width: min(360px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+html[data-ui="kalibr"] .hl-sloupec--uzky {
+  left: 10px;
+  right: 10px;
+  width: auto;
+  bottom: calc(var(--bottom-nav-h) + var(--safe-bottom, 0px) + 12px);
+}
+html[data-ui="kalibr"] .hl {
+  pointer-events: auto;
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  padding: 11px 10px 12px 12px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  font-size: 13.5px;
+  line-height: 1.4;
+  animation: hlaskaDovnitr 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+html[data-ui="kalibr"] .hl__znak {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 13px;
+  margin-top: 1px;
+  background: var(--accent);
+}
+html[data-ui="kalibr"] .hl--info .hl__znak { color: var(--accent-fg); }
+html[data-ui="kalibr"] .hl--success .hl__znak { background: var(--success-strong, #15803d); }
+html[data-ui="kalibr"] .hl--error .hl__znak { background: var(--danger-strong, #b91c1c); }
+html[data-ui="kalibr"] .hl--error { border-color: color-mix(in srgb, var(--danger, #ef4444) 45%, var(--border)); }
+html[data-ui="kalibr"] .hl__nazev,
+html[data-ui="kalibr"] .hl__odkaz { font-weight: 600; overflow-wrap: anywhere; user-select: text; }
+html[data-ui="kalibr"] .hl__odkaz { display: block; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; text-decoration: underline; box-shadow: none; transform: none; }
+html[data-ui="kalibr"] .hl__pod { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; user-select: text; }
+html[data-ui="kalibr"] .hl__akce { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+html[data-ui="kalibr"] .hl__tl { padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; box-shadow: none; transform: none; }
+html[data-ui="kalibr"] .hl__tl--hlavni { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+html[data-ui="kalibr"] .hl__x { width: 26px; height: 26px; display: grid; place-items: center; border: 0; border-radius: var(--radius-xs); background: none; color: var(--muted); cursor: pointer; padding: 0; box-shadow: none; transform: none; }
+html[data-ui="kalibr"] .hl__x:hover { background: var(--panel-2); color: var(--text); box-shadow: none; transform: none; }
+html[data-ui="kalibr"] .hl__cas { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--accent); transform-origin: left; animation: hlaskaUbyva linear forwards; }
+html[data-ui="kalibr"] .hl-sloupec--stoji .hl__cas { animation-play-state: paused; }
+html[data-ui="kalibr"] .hl-dalsi { pointer-events: auto; align-self: flex-start; padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--panel); color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; box-shadow: var(--shadow); transform: none; }
+html[data-ui="kalibr"] .hl__znak svg { color: #fff; stroke: #fff; }
+html[data-ui="kalibr"] .hl--info .hl__znak svg { color: var(--accent-fg); stroke: var(--accent-fg); }
+
 /* ---------- Bublina průvodce (AppTourOverlay.tsx) ----------
    Sedí u prvku, o kterém krok mluví, a šipkou na něj ukazuje. */
 html[data-ui="kalibr"] .pv-bublina {
