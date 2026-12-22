@@ -30,6 +30,7 @@ import type { NovaProvedenaOprava, TicketEx } from "./typy";
 import { printZapujcku } from "./tiskZakazky";
 import { ZObjednavky } from "./PrichoziObjednavky";
 import { card } from "./styly";
+import { useCastDetailu } from "./castDetailu";
 
 type Props = {
   detailedTicket: TicketEx;
@@ -104,11 +105,15 @@ export function DetailDalsiKarty({
   typyZarizeni = [],
   ulozKontrolu,
 }: Props) {
+  /* Nový vzhled kreslí detail po částech (castDetailu.tsx); bez něj je `v` vždy true. */
+  const v = useCastDetailu();
+  const maInfoOZakaznikovi = Boolean(detailedTicket.customerCompany || detailedTicket.customerIco || detailedTicket.customerInfo);
   return (
     <>
       {/* Stav zakázky je v hlavičce (pilulka = přepínač), tady už se neopakuje. */}
+      {(v("hlavni") || (v("bok") && maInfoOZakaznikovi)) && (
       <div style={{ marginTop: 20, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 16 }}>
-        {(detailedTicket.customerCompany || detailedTicket.customerIco || detailedTicket.customerInfo) && (
+        {v("bok") && maInfoOZakaznikovi && (
         <div style={{ ...card, opacity: 0.85 }}>
           <SectionHeading size="sm">Dodatečné informace o zákazníkovi</SectionHeading>
           <div style={{ display: "grid", gap: 6, fontSize: 13 }}>
@@ -141,6 +146,7 @@ export function DetailDalsiKarty({
         </div>
         )}
 
+        {v("hlavni") && (
         <div style={{ ...card, opacity: 0.85 }}>
           <SectionHeading size="sm">Technické detaily</SectionHeading>
           <div style={{ display: "grid", gap: 6, fontSize: 13 }}>
@@ -194,11 +200,13 @@ export function DetailDalsiKarty({
             </div>
           </div>
         </div>
+        )}
       </div>
+      )}
 
-      {opravy}
+      {v("hlavni") && opravy}
 
-      {activeServiceId && !skryteSekce.has("portal") && (
+      {v("hlavni") && activeServiceId && !skryteSekce.has("portal") && (
         <div id="detail-portal" data-tour="detail-portal">
         <PortalCard
           key={detailedTicket.id}
@@ -218,9 +226,9 @@ export function DetailDalsiKarty({
         </div>
       )}
 
-      {diagnostika}
+      {v("hlavni") && diagnostika}
 
-      {zasilkyZapnuty && hasBranches && activeServiceId && (
+      {v("bok") && zasilkyZapnuty && hasBranches && activeServiceId && (
         <div id="detail-presun" data-tour="detail-kde-je" style={{ ...card, ...stylSekce("presun"), marginTop: 16 }}>
           <SectionHeading icon={<PinIcon size={16} />} barva={BARVA_SEKCE.presun}>Kde je zakázka</SectionHeading>
           <KdeJeZakazka
@@ -236,7 +244,7 @@ export function DetailDalsiKarty({
         </div>
       )}
 
-      {!skryteSekce.has("nahradni") && (
+      {v("hlavni") && !skryteSekce.has("nahradni") && (
       <div id="detail-zapujcka" style={{ ...card, ...stylSekce("nahradni"), marginTop: 16 }}>
         <SectionHeading icon={<DeviceIcon size={16} />} barva={BARVA_SEKCE.nahradni}>Náhradní zařízení</SectionHeading>
         <ZapujckaKarta
@@ -260,7 +268,7 @@ export function DetailDalsiKarty({
       </div>
       )}
 
-      {pridelovaniTechnika && (
+      {v("bok") && pridelovaniTechnika && (
         <div id="detail-technik" data-tour="detail-technik" style={{ ...card, ...stylSekce("technik"), marginTop: 16 }}>
           <SectionHeading icon={<UserIcon size={16} />} barva={BARVA_SEKCE.technik}>Technik</SectionHeading>
           <TechnikZakazky
@@ -272,7 +280,7 @@ export function DetailDalsiKarty({
         </div>
       )}
 
-      {casNaOpraveZapnuto && activeServiceId && (
+      {v("bok") && casNaOpraveZapnuto && activeServiceId && (
         <div id="detail-cas" data-tour="detail-cas" style={{ ...card, ...stylSekce("cas"), marginTop: 16 }}>
           <SectionHeading icon={<HistoryIcon size={16} />} barva={BARVA_SEKCE.cas}>Čas na opravě</SectionHeading>
           <CasNaOprave
@@ -288,7 +296,7 @@ export function DetailDalsiKarty({
         </div>
       )}
 
-      {activeServiceId && (
+      {v("bok") && activeServiceId && (
         <PripominkaServisu
           serviceId={activeServiceId}
           ticketId={detailedTicket.id}
@@ -303,7 +311,7 @@ export function DetailDalsiKarty({
         />
       )}
 
-      {!skryteSekce.has("kontrola") && (
+      {v("hlavni") && !skryteSekce.has("kontrola") && (
       <div id="detail-kontrola" data-tour="detail-kontrola" style={{ ...card, ...stylSekce("kontrola"), marginTop: 16 }}>
         <SectionHeading icon={<CheckIcon size={16} />} barva={BARVA_SEKCE.kontrola}>Kontrola po opravě</SectionHeading>
         <KontrolaPoOprave

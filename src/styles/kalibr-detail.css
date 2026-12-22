@@ -37,3 +37,25 @@ html[data-ui="kalibr"] .ui-section-heading {
 html[data-ui="kalibr"] .zk-detail {
   border-radius: var(--radius-lg) !important;
 }
+
+/* Dva sloupce na širší obrazovce (pages/Orders/castDetailu.tsx): vlevo práce
+   na zakázce, vpravo zákazník, technik, čas a umístění. Okraje karet jsou
+   napsané u prvků, proto !important u první karty sloupce. */
+html[data-ui="kalibr"] .zk-detail[data-sloupce] {
+  width: 1200px !important;
+}
+html[data-ui="kalibr"] .zk-detail__sloupce {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 16px;
+  align-items: start;
+  margin-top: 16px;
+}
+html[data-ui="kalibr"] .zk-detail__hlavni,
+html[data-ui="kalibr"] .zk-detail__bok {
+  min-width: 0;
+}
+html[data-ui="kalibr"] .zk-detail__hlavni > :first-child,
+html[data-ui="kalibr"] .zk-detail__bok > :first-child {
+  margin-top: 0 !important;
+}

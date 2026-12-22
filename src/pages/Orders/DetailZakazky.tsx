@@ -20,6 +20,9 @@ import { Button } from "../../components/ui";
 import type { WarrantyClaimRow } from "./hooks/useWarrantyClaims";
 import type { TicketEx } from "./typy";
 import { border, card } from "./styly";
+import { CastDetailuProvider } from "./castDetailu";
+import { useNovyVzhled } from "../../theme/useNovyVzhled";
+import { useIsNarrow } from "../../hooks/useIsNarrow";
 
 type Props = {
   detailId: string | null;
@@ -62,6 +65,11 @@ export function DetailZakazky({
   komentare,
   smsPanel,
 }: Props) {
+  /* Nový vzhled na širší obrazovce: dva sloupce (viz castDetailu.tsx). Na úzké
+     a ve starém vzhledu zůstává jeden sloupec v původním pořadí. */
+  const novyVzhled = useNovyVzhled();
+  const uzke = useIsNarrow();
+  const dvaSloupce = novyVzhled && !uzke;
   return createPortal(
     <>
       <div
@@ -81,6 +89,7 @@ export function DetailZakazky({
     // Rozdělaná práce: tichá obnova webu (lib/aktualizaceWebu) čeká, dokud je detail otevřený.
     data-jobi-rozdelano={(detailId || detailClaimId) ? "" : undefined}
     className="zk-detail"
+    data-sloupce={dvaSloupce ? "" : undefined}
     style={{
       position: "fixed",
       /* Vystředění okraji, ne translate(-50%, -50%): posun o půlku
@@ -134,10 +143,27 @@ export function DetailZakazky({
     )}
     {detailedTicket && (
       <>
-        {!isEditing ? prehled : uprava}
+        {dvaSloupce && !isEditing ? (
+          <>
+            <CastDetailuProvider value="postup">{prehled}</CastDetailuProvider>
+            <div className="zk-detail__sloupce">
+              <div className="zk-detail__hlavni">
+                <CastDetailuProvider value="hlavni">{prehled}{dalsiKarty}</CastDetailuProvider>
+                {komentare}
+              </div>
+              <aside className="zk-detail__bok" aria-label="Zákazník a přidělení">
+                <CastDetailuProvider value="bok">{prehled}{dalsiKarty}</CastDetailuProvider>
+              </aside>
+            </div>
+          </>
+        ) : (
+          <>
+            {!isEditing ? prehled : uprava}
 
-        {!isEditing && dalsiKarty}
-        {komentare}
+            {!isEditing && dalsiKarty}
+            {komentare}
+          </>
+        )}
       </>
     )}
     </div>
