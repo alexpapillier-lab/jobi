@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isoDen, odpovidaHledani, rychleVolby, skupinyAgendy, terminyPoDnech, type CalendarItem } from "./model";
+import { dniVServisu, isoDen, mrizkaMesice, odpovidaHledani, rozdelOsu, rychleVolby, skupinyAgendy, terminNaDen, terminyPoDnech, type CalendarItem } from "./model";
 
 const polozka = (id: string, expectedAt: Date | null, extra: Partial<CalendarItem> = {}): CalendarItem => ({
   type: "ticket", id, code: id, deviceLabel: "iPhone 13", issue: "Výměna baterie", customerName: "Zákazník Testový",
@@ -64,5 +64,47 @@ describe("odpovidaHledani", () => {
     expect(odpovidaHledani(p, "zk1000")).toBe(true);
     expect(odpovidaHledani(p, "iphone")).toBe(true);
     expect(odpovidaHledani(p, "samsung")).toBe(false);
+  });
+});
+
+describe("časová osa po dnech", () => {
+  it("rozdělí na po termínu, dny a bez termínu", () => {
+    const r = rozdelOsu([
+      polozka("stara", h(8, 9)), polozka("dnes-rano", h(10, 9)), polozka("dnes", h(10, 15)), polozka("dnes-driv", h(10, 12)),
+      polozka("bez", null), polozka("hotova", h(8, 9), { isFinal: true, completedAt: h(9, 14) }),
+      polozka("hotova-bez", null, { isFinal: true }),
+      polozka("rez", h(10, 8), { type: "booking", isBooking: true }),
+    ], ted);
+    expect(r.poTerminu.map((i) => i.id)).toEqual(["stara", "dnes-rano"]);
+    expect(r.bezTerminu.map((i) => i.id)).toEqual(["bez"]);
+    // Rezervace, která už proběhla, zůstává ve svém dni; den je seřazený podle času.
+    expect(r.podleDne.get("2026-12-10")!.map((i) => i.id)).toEqual(["rez", "dnes-driv", "dnes"]);
+    // Dokončená leží v den dokončení, ne v den původního termínu.
+    expect(r.podleDne.get("2026-12-09")!.map((i) => i.id)).toEqual(["hotova"]);
+    expect(r.podleDne.has("2026-12-08")).toBe(false);
+  });
+
+  it("přetažení na jiný den nechá hodinu termínu", () => {
+    const d = new Date(terminNaDen(polozka("a", new Date(2026, 11, 10, 15, 30)), new Date(2026, 11, 14, 3, 0), "17:00"));
+    expect([d.getDate(), d.getHours(), d.getMinutes()]).toEqual([14, 15, 30]);
+  });
+
+  it("zakázka bez termínu dostane konec pracovního dne", () => {
+    const d = new Date(terminNaDen(polozka("a", null), new Date(2026, 11, 14), "16:30"));
+    expect([d.getDate(), d.getHours(), d.getMinutes()]).toEqual([14, 16, 30]);
+    expect(new Date(terminNaDen(polozka("a", null), new Date(2026, 11, 14), "")).getHours()).toBe(17);
+  });
+
+  it("dny v servisu počítá od přijetí, u dokončené do dokončení", () => {
+    expect(dniVServisu(polozka("a", null), ted)).toBe(9);
+    expect(dniVServisu(polozka("a", null, { isFinal: true, completedAt: h(4, 9) }), ted)).toBe(3);
+  });
+
+  it("mřížka měsíce jsou celé týdny od pondělí", () => {
+    const m = mrizkaMesice(new Date(2026, 11, 22));
+    expect(m.length % 7).toBe(0);
+    expect(isoDen(m[0])).toBe("2026-11-30");
+    expect(isoDen(m[m.length - 1])).toBe("2027-01-03");
+    expect(mrizkaMesice(new Date(2027, 1, 10)).length).toBe(28);
   });
 });
