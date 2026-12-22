@@ -62,7 +62,9 @@ type Svc = SupabaseClient<any, any, any>;
 
 const JE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const POBOCKA_SLOUPCE = "address_street, address_city, address_zip, phone, email, company_name, ico, dic, bank_account, iban";
-const FIRMA_SLOUPCE = "nazev, kod, ico, dic, adresa_ulice, adresa_mesto, adresa_psc, email, telefon, bank_account, iban, swift";
+/** Řádků na jeden dotaz – strop rozhraní databáze (max_rows) je 1 000. */
+const STRANKA = 1000;
+const FIRMA_SLOUPCE = "nazev, kod, ico, dic, adresa_ulice, adresa_mesto, adresa_psc, email, telefon, bank_account, iban, swift, zapis_rejstrik, platce_dph";
 /** Kolik řádků fronty na jedno plánované volání (všechny servisy dohromady). */
 const MAX_FRONTA = 40;
 
@@ -126,11 +128,13 @@ async function nactiKontext(svc: Svc, sid: string): Promise<KontextServisu> {
 }
 
 function kontextFaktury(k: KontextServisu, branchId: string | null, firmaId: string | null): KontextFaktury {
+  const firma = firmaId ? k.firmy.get(firmaId) ?? null : null;
   return {
-    dph: k.dph,
+    // Firma neplátce má sazbu 0 i v servisu plátce (platceDokladu).
+    dph: firma?.platce_dph === false ? { ...k.dph, sazba: 0 } : k.dph,
     firmaServisu: k.firmaServisu,
     pobocka: (branchId && k.pobocky.get(branchId)) || k.vychoziPobocka.radek,
-    firma: firmaId ? k.firmy.get(firmaId) ?? null : null,
+    firma,
     jmenoTechnika: k.jmenoTechnika,
   };
 }
@@ -203,9 +207,13 @@ async function souhrnyServisu(svc: Svc, sid: string, rok: number, mesic: number)
   const zamceni = await zamceniServisu(svc, sid);
   if (zamceni.zamceno) return { mesic: m.klic, vysledky: [], preskoceno: zamceni.duvod };
 
-  const { data: karty, error: chK } = await svc.from("customers").select(SLOUPCE_ZAKAZNIKA).eq("service_id", sid).eq("souhrnna_faktura_mesicne", true).limit(500);
-  if (chK) throw new Error(chK.message);
-  const zakaznici = (karty ?? []) as KartaZakaznika[];
+  const zakaznici: KartaZakaznika[] = [];
+  for (let od0 = 0; ; od0 += STRANKA) {
+    const { data: karty, error: chK } = await svc.from("customers").select(SLOUPCE_ZAKAZNIKA).eq("service_id", sid).eq("souhrnna_faktura_mesicne", true).order("id").range(od0, od0 + STRANKA - 1);
+    if (chK) throw new Error(chK.message);
+    zakaznici.push(...((karty ?? []) as unknown as KartaZakaznika[]));
+    if ((karty ?? []).length < STRANKA) break;
+  }
   if (zakaznici.length === 0) return { mesic: m.klic, vysledky: [] };
 
   const [stavy, k] = await Promise.all([
@@ -222,16 +230,31 @@ async function souhrnyServisu(svc: Svc, sid: string, rok: number, mesic: number)
   const ica = [...new Set(zakaznici.map((c) => (c.ico ?? "").replace(/\s+/g, "")).filter(Boolean))];
   const od = m.obdobi.start.toISOString();
   const zakazky: ZakazkaProFakturu[] = [];
-  for (const [pole, hodnoty] of [["customer_id", ids], ["customer_ico", ica]] as const) {
-    if (hodnoty.length === 0) continue;
+  const maZakazku = new Set<string>();
+  /* Zakázky podle IČO hledá databáze bez mezer (zakazky_ids_podle_ico): IČO
+     zapsané u zakázky jako „123 45 678“ přesné porovnání textu minulo
+     a zakázka ze souhrnu tiše vypadla. */
+  let idsPodleIco: string[] = [];
+  if (ica.length > 0) {
+    const { data, error } = await svc.rpc("zakazky_ids_podle_ico", { p_service_id: sid, p_ica: ica, p_od: od });
+    if (error) throw new Error(error.message);
+    idsPodleIco = ((data ?? []) as Array<string | { id: string }>).map((r) => (typeof r === "string" ? r : r.id));
+  }
+  for (const [pole, hodnoty] of [["customer_id", ids], ["id", idsPodleIco]] as const) {
     for (let i = 0; i < hodnoty.length; i += 100) {
-      const { data, error } = await svc.from("tickets").select(SLOUPCE_ZAKAZKY_FAKTURY)
-        .eq("service_id", sid).is("deleted_at", null).eq("ukazka", false)
-        .in(pole, hodnoty.slice(i, i + 100))
-        .or(`completed_at.gte.${od},updated_at.gte.${od}`)
-        .limit(5000);
-      if (error) throw new Error(error.message);
-      for (const z of (data ?? []) as unknown as ZakazkaProFakturu[]) if (!zakazky.some((x) => x.id === z.id)) zakazky.push(z);
+      /* Po stránkách: rozhraní databáze vrací nejvýš 1 000 řádků na dotaz,
+         ať je limit v dotazu jakýkoli. Bez stránkování zbytek chyběl. */
+      for (let od0 = 0; ; od0 += STRANKA) {
+        const { data, error } = await svc.from("tickets").select(SLOUPCE_ZAKAZKY_FAKTURY)
+          .eq("service_id", sid).is("deleted_at", null).eq("ukazka", false)
+          .in(pole, hodnoty.slice(i, i + 100))
+          .or(`completed_at.gte.${od},updated_at.gte.${od}`)
+          .order("id").range(od0, od0 + STRANKA - 1);
+        if (error) throw new Error(error.message);
+        const radky = (data ?? []) as unknown as ZakazkaProFakturu[];
+        for (const z of radky) if (!maZakazku.has(z.id)) { maZakazku.add(z.id); zakazky.push(z); }
+        if (radky.length < STRANKA) break;
+      }
     }
   }
 
@@ -323,9 +346,14 @@ serve(async (req) => {
     if (body.mode === "souhrny-vse") {
       const odmitnuti = await overTajemstvi(svc, body);
       if (odmitnuti) return odmitnuti;
-      const { data, error } = await svc.from("customers").select("service_id").eq("souhrnna_faktura_mesicne", true).limit(10000);
-      if (error) throw new Error(error.message);
-      const servisy = [...new Set(((data ?? []) as Array<{ service_id: string }>).map((r) => r.service_id))];
+      const servisySet = new Set<string>();
+      for (let od0 = 0; ; od0 += STRANKA) {
+        const { data, error } = await svc.from("customers").select("service_id").eq("souhrnna_faktura_mesicne", true).order("id").range(od0, od0 + STRANKA - 1);
+        if (error) throw new Error(error.message);
+        for (const r of (data ?? []) as Array<{ service_id: string }>) servisySet.add(r.service_id);
+        if ((data ?? []).length < STRANKA) break;
+      }
+      const servisy = [...servisySet];
       const { rok, mesic } = minulyMesicVPraze();
       let pripraveno = 0;
       for (const sid of servisy) {

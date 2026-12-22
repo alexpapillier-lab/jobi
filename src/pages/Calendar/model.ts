@@ -310,3 +310,72 @@ export function odpovidaHledani(item: CalendarItem, dotaz: string): boolean {
 function bezDiakritiky(s: string): string {
   return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 }
+
+/* ---------- Časová osa po dnech (nový vzhled) ---------- */
+
+export type RozdeleniOsy = {
+  /** Aktivní zakázky a reklamace, kterým termín už uplynul – nejstarší první. */
+  poTerminu: CalendarItem[];
+  /** Aktivní zakázky a reklamace bez termínu. */
+  bezTerminu: CalendarItem[];
+  /** Klíč dne (isoDen) → položky toho dne seřazené podle času. */
+  podleDne: Map<string, CalendarItem[]>;
+};
+
+/** Kdy položka na ose leží: dokončená v den dokončení, jinak v den termínu. */
+export function kdyNaOse(item: CalendarItem): Date | null {
+  return item.isFinal && item.completedAt ? item.completedAt : item.expectedAt;
+}
+
+/**
+ * Rozdělí položky pro časovou osu po dnech. Rezervace zůstávají ve svém dni
+ * i po uplynutí – návštěva není slib, který by šel „nestihnout“.
+ */
+export function rozdelOsu(items: CalendarItem[], now: Date): RozdeleniOsy {
+  const poTerminu: CalendarItem[] = [];
+  const bezTerminu: CalendarItem[] = [];
+  const podleDne = new Map<string, CalendarItem[]>();
+  for (const item of items) {
+    if (!item.isBooking && isOverdue(item, now)) { poTerminu.push(item); continue; }
+    const kdy = kdyNaOse(item);
+    if (!kdy) { if (isActive(item)) bezTerminu.push(item); continue; }
+    const k = isoDen(kdy);
+    const den = podleDne.get(k);
+    if (den) den.push(item); else podleDne.set(k, [item]);
+  }
+  const cas = (i: CalendarItem) => kdyNaOse(i)?.getTime() ?? 0;
+  poTerminu.sort((a, b) => cas(a) - cas(b));
+  bezTerminu.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  for (const den of podleDne.values()) den.sort((a, b) => cas(a) - cas(b));
+  return { poTerminu, bezTerminu, podleDne };
+}
+
+/**
+ * Nový termín po přetažení na jiný den: hodina zůstává, mění se jen den.
+ * Zakázka bez termínu dostane konec pracovního dne servisu.
+ */
+export function terminNaDen(item: CalendarItem, den: Date, konecDne: string): string {
+  const d = startOfDay(den);
+  if (item.expectedAt) {
+    d.setHours(item.expectedAt.getHours(), item.expectedAt.getMinutes(), 0, 0);
+  } else {
+    const shoda = /^(\d{1,2}):(\d{2})$/.exec(konecDne.trim());
+    d.setHours(shoda ? Number(shoda[1]) : 17, shoda ? Number(shoda[2]) : 0, 0, 0);
+  }
+  return d.toISOString();
+}
+
+/** Kolik celých dní je zakázka v servisu (od přijetí do teď, dokončená do dokončení). */
+export function dniVServisu(item: CalendarItem, now: Date): number {
+  const do_ = item.isFinal && item.completedAt ? item.completedAt : now;
+  return Math.max(0, Math.floor((startOfDay(do_).getTime() - startOfDay(item.createdAt).getTime()) / 86400000));
+}
+
+/** Mřížka měsíce: celé týdny od pondělí, které měsíc pokrývají. */
+export function mrizkaMesice(baseDate: Date): Date[] {
+  const prvni = new Date(baseDate.getFullYear(), baseDate.getMonth(), 1);
+  const posledni = new Date(baseDate.getFullYear(), baseDate.getMonth() + 1, 0);
+  const out: Date[] = [];
+  for (let d = startOfWeek(prvni); d <= posledni || out.length % 7 !== 0; d = addDays(d, 1)) out.push(d);
+  return out;
+}
