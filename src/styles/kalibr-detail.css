@@ -6,12 +6,9 @@
  * to, co jde ovlivnit zvenku: proměnné, písmo a pár tříd.
  */
 
-/* Karty sekcí (lib/sekceDetailu.ts → stylSekce): neutrální karta místo
-   podbarvené. Sekci dál odlišuje barevná ikona v nadpisu. */
-html[data-ui="kalibr"] {
-  --sekce-pozadi: var(--panel);
-  --sekce-ramecek: var(--border);
-}
+/* Karty sekcí (lib/sekceDetailu.ts → stylSekce) zůstávají barevně odlišené
+   i v novém vzhledu: podbarvení a rámeček v barvě sekce jsou záměr, podle
+   nich se v dlouhém detailu pozná, kde člověk je. Nepřebarvovat. */
 
 /* Písmo. Starší místa si vynucují systémové písmo a váhu 900–950 přímo
    u prvku; v novém vzhledu má celá aplikace jedno písmo a tučné je 600–650. */
