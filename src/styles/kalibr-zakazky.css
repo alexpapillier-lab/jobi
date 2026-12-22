@@ -48,7 +48,10 @@ html[data-ui="kalibr"] .zk-tabulka[data-husty] {
   --zk-sloupce: 196px minmax(0, 1.2fr) minmax(0, 1fr) 108px 196px;
 }
 html[data-ui="kalibr"] .zk-tabulka__hlavicka,
-html[data-ui="kalibr"] .zk-radek {
+/* Pozor na shodu jmen: stránka Zákazníci (pages/Customers/zakaznici.css)
+   má vlastní .zk-radek a .zk-karta. Řádky zakázek se proto vybírají jen
+   uvnitř .zk-tabulka a karty mimo .zk-stranka. */
+html[data-ui="kalibr"] .zk-tabulka .zk-radek {
   display: grid;
   grid-template-columns: var(--zk-sloupce);
   column-gap: 14px;
@@ -68,7 +71,7 @@ html[data-ui="kalibr"] .zk-tabulka__cena {
   text-align: right;
 }
 
-html[data-ui="kalibr"] .zk-radek {
+html[data-ui="kalibr"] .zk-tabulka .zk-radek {
   min-height: 54px;
   padding-top: 7px;
   padding-bottom: 7px;
@@ -80,19 +83,19 @@ html[data-ui="kalibr"] .zk-radek {
   line-height: 1.3;
   outline: none;
 }
-html[data-ui="kalibr"] .zk-radek:last-child {
+html[data-ui="kalibr"] .zk-tabulka .zk-radek:last-child {
   border-bottom: 0;
 }
-html[data-ui="kalibr"] .zk-radek:hover {
+html[data-ui="kalibr"] .zk-tabulka .zk-radek:hover {
   filter: brightness(0.965);
 }
-html[data-ui="kalibr"][data-theme="dark"] .zk-radek:hover {
+html[data-ui="kalibr"][data-theme="dark"] .zk-tabulka .zk-radek:hover {
   filter: brightness(1.14);
 }
-html[data-ui="kalibr"] .zk-radek:focus-visible {
+html[data-ui="kalibr"] .zk-tabulka .zk-radek:focus-visible {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
-html[data-ui="kalibr"] .zk-radek[data-plna]:focus-visible {
+html[data-ui="kalibr"] .zk-tabulka .zk-radek[data-plna]:focus-visible {
   box-shadow: inset 0 0 0 2px var(--text);
 }
 
@@ -222,7 +225,7 @@ html[data-ui="kalibr"] .zk-tabulka[data-husty] .zk-radek__stitky {
   html[data-ui="kalibr"] .zk-tabulka__hlavicka {
     display: none;
   }
-  html[data-ui="kalibr"] .zk-radek,
+  html[data-ui="kalibr"] .zk-tabulka .zk-radek,
   html[data-ui="kalibr"] .zk-tabulka[data-husty] .zk-radek {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "kod cena" "zarizeni zarizeni" "zakaznik zakaznik" "ovladani ovladani";
@@ -267,7 +270,7 @@ html[data-ui="kalibr"] .zk-tabulka[data-husty] .zk-radek__stitky {
 
 /* Střední šířka (tablet, úzké okno): stav zůstává vpravo přes celou výšku řádku. */
 @container (min-width: 521px) and (max-width: 760px) {
-  html[data-ui="kalibr"] .zk-radek,
+  html[data-ui="kalibr"] .zk-tabulka .zk-radek,
   html[data-ui="kalibr"] .zk-tabulka[data-husty] .zk-radek {
     grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas: "kod cena ovladani" "zarizeni zarizeni ovladani" "zakaznik zakaznik ovladani";
@@ -321,15 +324,15 @@ html[data-ui="kalibr"] .zk-tisk {
 
 /* ---------- Ostatní režimy zobrazení (karty, pruhy, skupiny, osa) ---------- */
 /* Rozložení zůstává, mizí jen stíny a poskakování při najetí. */
-html[data-ui="kalibr"] .zk-karta {
+html[data-ui="kalibr"] .zk-karta:not(.zk-stranka .zk-karta) {
   box-shadow: none !important;
   transform: none !important;
   border-radius: var(--radius-sm) !important;
 }
-html[data-ui="kalibr"] .zk-karta:hover {
+html[data-ui="kalibr"] .zk-karta:not(.zk-stranka .zk-karta):hover {
   filter: brightness(0.965);
 }
-html[data-ui="kalibr"][data-theme="dark"] .zk-karta:hover {
+html[data-ui="kalibr"][data-theme="dark"] .zk-karta:not(.zk-stranka .zk-karta):hover {
   filter: brightness(1.14);
 }
 

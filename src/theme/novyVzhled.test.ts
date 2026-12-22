@@ -89,7 +89,7 @@ describe("kalibr.css", () => {
     for (const s of selektory) expect(s, s).toContain('[data-ui="kalibr"]');
   });
 
-  it.each(["kalibr-zakazky.css", "kalibr-detail.css", "kalibr-kostra.css"])("i %s platí jen pod data-ui=kalibr", (soubor) => {
+  it.each(["kalibr-zakazky.css", "kalibr-detail.css", "kalibr-kostra.css", "kalibr-stranky.css"])("i %s platí jen pod data-ui=kalibr", (soubor) => {
     const dalsi = readFileSync(join(__dirname, "../styles", soubor), "utf-8").replace(/\/\*[\s\S]*?\*\//g, "");
     const bezAt = dalsi.replace(/@(media|container)[^{]*\{/g, "");
     const selektory = [...bezAt.matchAll(/([^{}]+)\{/g)].flatMap((m) => m[1].split(",")).map((x) => x.trim()).filter(Boolean);
@@ -116,5 +116,12 @@ describe("kalibr.css", () => {
       }
     }
     expect(overeno).toBe(12);
+  });
+
+  it("řádky a karty zakázek se nevybírají na stránce Zákazníci, která má stejně pojmenované třídy", () => {
+    const zakazky = readFileSync(join(__dirname, "../styles/kalibr-zakazky.css"), "utf-8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const selektory = [...zakazky.replace(/@(media|container)[^{]*\{/g, "").matchAll(/([^{}]+)\{/g)].flatMap((m) => m[1].split(",")).map((x) => x.trim());
+    for (const s of selektory.filter((x) => /\.zk-radek(?![\w-])/.test(x))) expect(s, s).toContain(".zk-tabulka");
+    for (const s of selektory.filter((x) => /\.zk-karta(?![\w-])/.test(x))) expect(s, s).toContain(":not(.zk-stranka .zk-karta)");
   });
 });
