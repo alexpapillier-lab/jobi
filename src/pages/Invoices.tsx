@@ -31,6 +31,8 @@ import { useBranches } from "../context/BranchContext";
 import { exportInvoice, loadActiveProviders, type IntegrationProvider } from "../lib/integrations";
 import { InvoiceEditor, type InvoiceCustomerMatch } from "./Invoices/InvoiceEditor";
 import { InvoiceDetail } from "./Invoices/InvoiceDetail";
+import { useNovyVzhled } from "../theme/useNovyVzhled";
+import { sousedniZaznam } from "../lib/sousedniZaznam";
 import { SouhrnnaFakturaDialog, type SouhrnnaFakturaPrefill } from "./Invoices/SouhrnnaFakturaDialog";
 import {
   KIND_ACCUSATIVE,
@@ -314,6 +316,9 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
   // Zakázky souhrnné faktury v detailu; ref hlídá, aby pozdní odpověď nepatřila jinému dokladu.
   const [detailSouhrn, setDetailSouhrn] = useState<ZakazkaFaktury[]>([]);
   const detailIdRef = useRef<string | null>(null);
+  /* Nový vzhled: doklady v pořadí ze seznamu, aby šlo v detailu listovat šipkami. */
+  const novyVzhled = useNovyVzhled();
+  const [poradiDokladu, setPoradiDokladu] = useState<Invoice[]>([]);
   const [showDetail, setShowDetail] = useState(false);
 
   // Odeslání e-mailem
@@ -1650,6 +1655,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         onExport={exportProUcetni}
         onNew={() => openNewInvoice()}
         onOpen={openDetail}
+        onPoradi={novyVzhled ? setPoradiDokladu : undefined}
         upozorneni={<AutoFakturyLista activeServiceId={activeServiceId} invoices={invoices} obnova={invoices.length} onOpen={openDetail} onOpenTicket={onOpenTicket} />}
       />
 
@@ -1659,6 +1665,11 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           items={detailItems}
           events={detailEvents}
           related={detailRelated}
+          navigace={novyVzhled ? (() => {
+            const s = sousedniZaznam(poradiDokladu.map((d) => d.id), detailInvoice.id);
+            const jdi = (id: string | null) => { const d = id ? poradiDokladu.find((x) => x.id === id) : null; return d ? () => void openDetail(d) : undefined; };
+            return { pozice: s.pozice, celkem: poradiDokladu.length, onPredchozi: jdi(s.predchozi), onDalsi: jdi(s.dalsi) };
+          })() : undefined}
           onOpenRelated={(r) => void openDetail(r)}
           onVystavitDobropis={() => vystavitDobropis(detailInvoice)}
           onVyuctovatZalohu={() => vyuctovatZalohu(detailInvoice)}

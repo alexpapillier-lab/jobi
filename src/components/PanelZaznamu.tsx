@@ -1,0 +1,62 @@
+import { useEffect, useRef, type ReactNode } from "react";
+import { ChevronDownIcon, XIcon } from "./icons";
+import { sousedniZaznam } from "../lib/sousedniZaznam";
+
+/**
+ * Panel zprava pro menší záznam (nový vzhled): seznam pod ním zůstává v plné
+ * šířce a jde v něm dál klikat. Lišta nahoře ukazuje pořadí v seznamu, šipky
+ * na předchozí a další záznam a zavření; Esc panel zavře, pokud nad ním není
+ * otevřené okno nebo nabídka a nepíše se do pole.
+ */
+export function PanelZaznamu({ nazev, ceho, poradi, otevreny, onOtevrit, onZavrit, blokovano = false, children }: {
+  /** Popisek panelu pro čtečky, např. „Detail dílu“. */
+  nazev: string;
+  /** Druhý pád pro tlačítka: „Předchozí díl“, „Další díl“. */
+  ceho: string;
+  poradi: string[];
+  otevreny: string;
+  onOtevrit: (id: string) => void;
+  onZavrit: () => void;
+  /** Otevřený dialog stránky – Esc pak patří jemu. */
+  blokovano?: boolean;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const soused = sousedniZaznam(poradi, otevreny);
+  useEffect(() => {
+    if (blokovano) return;
+    const naKlavesu = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const panel = ref.current;
+      // Stránka zůstává připojená i na pozadí; skrytý panel na Esc nereaguje.
+      if (!panel || panel.getClientRects().length === 0) return;
+      const cil = e.target as HTMLElement | null;
+      if (cil?.closest('[role="dialog"], [role="menu"]')) return;
+      if (cil && (cil.tagName === "INPUT" || cil.tagName === "TEXTAREA" || cil.tagName === "SELECT" || cil.isContentEditable)) return;
+      // Viditelné okno nad panelem má přednost, i když v něm zrovna není kurzor.
+      const okna = document.querySelectorAll<HTMLElement>('[role="dialog"], [aria-modal="true"]');
+      for (const o of okna) if (!panel.contains(o) && o.getClientRects().length > 0) return;
+      onZavrit();
+    };
+    window.addEventListener("keydown", naKlavesu);
+    return () => window.removeEventListener("keydown", naKlavesu);
+  }, [blokovano, onZavrit]);
+
+  return (
+    <div ref={ref} className="zaz-panel" role="complementary" aria-label={nazev} data-panel-zaznamu="">
+      <div className="zaz-panel__lista">
+        <span className="zaz-panel__poradi">{soused.pozice > 0 ? `${soused.pozice} z ${poradi.length}` : ""}</span>
+        <button type="button" className="zaz-panel__tl" aria-label={`Předchozí ${ceho}`} title={`Předchozí ${ceho}`} disabled={!soused.predchozi} onClick={() => soused.predchozi && onOtevrit(soused.predchozi)}>
+          <ChevronDownIcon size={16} />
+        </button>
+        <button type="button" className="zaz-panel__tl zaz-panel__tl--dalsi" aria-label={`Další ${ceho}`} title={`Další ${ceho}`} disabled={!soused.dalsi} onClick={() => soused.dalsi && onOtevrit(soused.dalsi)}>
+          <ChevronDownIcon size={16} />
+        </button>
+        <button type="button" className="zaz-panel__tl" aria-label={`Zavřít ${nazev.toLowerCase()}`} title="Zavřít (Esc)" onClick={onZavrit}>
+          <XIcon size={16} />
+        </button>
+      </div>
+      {children}
+    </div>
+  );
+}

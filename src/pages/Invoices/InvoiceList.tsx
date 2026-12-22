@@ -99,6 +99,7 @@ export function InvoiceList({
   onSouhrnna,
   onExport,
   onOpen,
+  onPoradi,
   upozorneni,
 }: {
   invoices: Invoice[];
@@ -120,6 +121,8 @@ export function InvoiceList({
   /** Export pro účetní – dostane doklady podle aktuálního filtru. */
   onExport?: (doklady: Invoice[]) => void;
   onOpen: (inv: Invoice) => void;
+  /** Doklady v pořadí, v jakém jsou právě vidět – pro šipky „předchozí / další“ v detailu. */
+  onPoradi?: (doklady: Invoice[]) => void;
   /** Lišta pod hlavičkou (automatické koncepty a chyby). */
   upozorneni?: ReactNode;
 }) {
@@ -128,6 +131,7 @@ export function InvoiceList({
   const prehled = useMemo(() => spoctiPrehled(invoices, today, (d) => daysOverdue(d, today)), [invoices, today]);
   const { vysledek, pocty } = useMemo(() => filtruj(invoices, filtr, today), [invoices, filtr, today]);
   const serazene = useMemo(() => serad(vysledek, razeni), [vysledek, razeni]);
+  useEffect(() => { onPoradi?.(serazene); }, [serazene, onPoradi]);
 
   // Vykresluje se jen začátek výsledku: tisíce řádků najednou blokovaly
   // obrazovku na sekundy. Filtry a hledání dál běží nad všemi fakturami.
