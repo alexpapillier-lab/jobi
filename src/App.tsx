@@ -1542,6 +1542,8 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
           }}
           smsUnreadCount={globalSmsUnreadCount}
           smsEnabled={smsEnabled}
+          novaZakazkaVListe={uiCfg.app.fabNewOrderEnabled !== false}
+          pocetKonceptu={draftCount}
           statisticsEnabled={canViewStatistics}
           zasilkyEnabled={zasilkyAvailable}
           pokladnaEnabled={pokladnaAvailable}
@@ -1840,6 +1842,8 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
           {/* Na telefonu ne v SMS chatu: kolečko sedí přesně na tlačítku
               odeslat, takže se zpráva nedala odeslat vůbec. */}
           {uiCfg.app.fabNewOrderEnabled !== false &&
+            /* Nový vzhled na telefonu: „+“ je uprostřed spodní lišty. */
+            !(isNarrowFab && uiCfg.app.novyVzhled === true) &&
             !(isNarrowFab && activePage === "sms") &&
             /* Na telefonu má Sklad dole vlastní lištu (Příjem zboží, Nový díl);
                kolečko by ji zakrylo. */

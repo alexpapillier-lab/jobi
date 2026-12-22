@@ -60,6 +60,8 @@ export function AppLayout({
   onZavritNovinky,
   sidebarPinned = false,
   onSidebarPinnedChange,
+  novaZakazkaVListe = false,
+  pocetKonceptu = 0,
 }: {
   children: React.ReactNode;
   pageTitle: string;
@@ -95,6 +97,9 @@ export function AppLayout({
   /** Výchozí hodnota z uiCfg – localStorage klíč lišty má přednost. */
   sidebarPinned?: boolean;
   onSidebarPinnedChange?: (pinned: boolean) => void;
+  /** Nový vzhled na telefonu: „+“ nové zakázky ve spodní liště (viz BottomNav). */
+  novaZakazkaVListe?: boolean;
+  pocetKonceptu?: number;
 }) {
   const handleSignOut = async () => {
     clearOnSignOut();
@@ -335,6 +340,8 @@ export function AppLayout({
           userEmail={userEmail}
           userProfile={userProfile ?? null}
           onSignOut={handleSignOut}
+          novaZakazkaVListe={novaZakazkaVListe}
+          pocetKonceptu={pocetKonceptu}
         />
       )}
 
