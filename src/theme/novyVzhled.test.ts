@@ -89,11 +89,11 @@ describe("kalibr.css", () => {
     for (const s of selektory) expect(s, s).toContain('[data-ui="kalibr"]');
   });
 
-  it("i styly seznamu zakázek platí jen pod data-ui=kalibr", () => {
-    const zakazky = readFileSync(join(__dirname, "../styles/kalibr-zakazky.css"), "utf-8").replace(/\/\*[\s\S]*?\*\//g, "");
-    const bezAt = zakazky.replace(/@(media|container)[^{]*\{/g, "");
+  it.each(["kalibr-zakazky.css", "kalibr-detail.css"])("i %s platí jen pod data-ui=kalibr", (soubor) => {
+    const dalsi = readFileSync(join(__dirname, "../styles", soubor), "utf-8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const bezAt = dalsi.replace(/@(media|container)[^{]*\{/g, "");
     const selektory = [...bezAt.matchAll(/([^{}]+)\{/g)].flatMap((m) => m[1].split(",")).map((x) => x.trim()).filter(Boolean);
-    expect(selektory.length).toBeGreaterThan(30);
+    expect(selektory.length).toBeGreaterThan(5);
     for (const x of selektory) expect(x, x).toContain('[data-ui="kalibr"]');
   });
 
