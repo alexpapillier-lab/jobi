@@ -77,6 +77,12 @@ Když jste úhradu zaznamenali omylem, v detailu faktury zvolte v nabídce **⋯
 
 Tlačítko **Export pro účetní** stáhne doklady podle nastaveného filtru jako soubor CSV, který otevřete v Excelu nebo nahrajete do účetního programu. Obsahuje číslo, druh a stav dokladu, odběratele s IČO a DIČ, data vystavení, zdanitelného plnění, splatnosti a úhrady, způsob úhrady, základ, DPH a celkovou částku. Koncepty se nevyvážejí. Třeba za minulý měsíc: v seznamu zvolte období **Minulý měsíc** a klikněte na Export pro účetní.
 
+Tlačítko **⋯** vedle něj nabízí další soubory ze stejného výběru:
+
+- **CSV s položkami** – jeden řádek na položku dokladu: množství, cena za jednotku bez DPH, sazba, základ, daň a součet.
+- **CSV s rozpisem DPH** – jeden řádek na doklad se základem a daní v každé sazbě a s částkami dokladu pro kontrolu.
+- **Pohoda XML** – vydané faktury, zálohové faktury a dobropisy k importu do účetního programu Pohoda (Soubor → Datová komunikace → XML import). Dávka je vždy pro jednu firmu; máte-li v servisu víc firem, nejdřív jednu vyfiltrujte. Stornované doklady a doklady v cizí měně se do Pohody nevyvážejí. První import si s účetní zkontrolujte na několika dokladech.
+
 
 ## Zálohová faktura a dobropis
 
