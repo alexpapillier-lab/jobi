@@ -13,6 +13,10 @@ import { JobiDocsStatus } from "../components/JobiDocsStatus";
 import { isDesktop } from "../lib/platform";
 import { useBranches } from "../context/BranchContext";
 import { getShortcut, formatShortcutForDisplay, SHORTCUTS_CHANGED_EVENT, type ShortcutId } from "../lib/keyboardShortcuts";
+import { useNovyVzhled } from "../theme/useNovyVzhled";
+import { PaletaPrikazu, UDALOST_OTEVRIT_PALETU } from "../components/PaletaPrikazu";
+import { KLIC_HLEDANI, pozadejHledaniVZakazkach, type Prikaz } from "../lib/paletaPrikazu";
+import { SearchIcon } from "../components/icons";
 
 export type NavKey = "dnes" | "orders" | "sms" | "calendar" | "inventory" | "devices" | "customers" | "invoices" | "zasilky" | "pokladna" | "statistics" | "provize" | "odmeny" | "settings";
 
@@ -318,6 +322,7 @@ export function Sidebar({
   pinned = false,
   onTogglePin,
 }: SidebarProps) {
+  const novyVzhled = useNovyVzhled();
   /* Zkratky žijí v localStorage; Nastavení po změně vysílá událost. */
   const [shortcutsVersion, setShortcutsVersion] = useState(0);
   useEffect(() => {
@@ -654,6 +659,23 @@ export function Sidebar({
     );
   };
 
+  /* Nový vzhled (Nastavení → Rozhraní): hledání a rychlý skok ⌘K / Ctrl+K. */
+  const zkratkaPalety = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl+K";
+  const prikazyPalety: Prikaz[] = [
+    { klic: "akce:nova-zakazka", nazev: "Nová zakázka", druh: "Akce" },
+    ...[...navGroups.flat(), SETTINGS_ITEM].map((n): Prikaz => ({ klic: `nav:${n.key}`, nazev: n.label, druh: "Stránka", zkratka: shortcuts[n.key] ?? null })),
+  ];
+  const paleta = novyVzhled ? (
+    <PaletaPrikazu
+      prikazy={prikazyPalety}
+      onVyber={(klic, dotaz) => {
+        if (klic === KLIC_HLEDANI) { pozadejHledaniVZakazkach(dotaz); onNavigate("orders"); }
+        else if (klic === "akce:nova-zakazka") window.dispatchEvent(new CustomEvent("jobsheet:request-new-order", { detail: {} }));
+        else if (klic.startsWith("nav:")) onNavigate(klic.slice(4) as NavKey);
+      }}
+    />
+  ) : null;
+
   if (horizontal) {
     const horizontalItems: NavItem[] = [...navGroups.flat(), SETTINGS_ITEM];
     return (
@@ -673,6 +695,7 @@ export function Sidebar({
           minWidth: 0,
         }}
       >
+        {paleta}
         {/* Nav items in a row – horizontální scroll při větším počtu položek */}
         <nav aria-label="Hlavní navigace" style={{ display: "flex", flexDirection: "row", gap: 12, alignItems: "center", flex: "1 1 0", minWidth: 0, overflowX: "auto", overflowY: "hidden", scrollbarWidth: "thin", WebkitOverflowScrolling: "touch", padding: "2px 4px" }}>
           {horizontalItems.map((item) => {
@@ -948,8 +971,223 @@ export function Sidebar({
     );
   };
 
+  /* Přepínač servisu a pobočky. Ve starém vzhledu dole pod účtem, v novém
+     nahoře pod značkou – „kde jsem“ patří k sobě a na jedno místo. */
+  const prepinace = (
+    <>
+        {/* Výběr servisu – jen rozbalené; ve sbalené liště nese název servisu tooltip účtu. */}
+        {expanded && showServiceDropdown && (
+          <div ref={serviceMenuRef} style={{ position: "relative", padding: "0 4px" }}>
+            <button
+              ref={serviceMenuButtonRef}
+              type="button"
+              aria-haspopup="listbox"
+              aria-expanded={serviceMenuOpen}
+              aria-label={`Servis: ${serviceName}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                if (serviceMenuButtonRef.current) {
+                  const rect = serviceMenuButtonRef.current.getBoundingClientRect();
+                  setServiceMenuPosition(computeServiceDropdownPosition(rect));
+                }
+                setServiceMenuOpen((prev) => !prev);
+              }}
+              style={{
+                background: "var(--panel-2)",
+                border: "1px solid var(--border)",
+                color: "var(--text)",
+                fontSize: "var(--text-sm)",
+                fontWeight: 600,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                cursor: "pointer",
+                padding: "6px 10px",
+                borderRadius: "var(--radius-xs)",
+                display: "flex",
+                alignItems: "center",
+                gap: "var(--space-2)",
+                width: "100%",
+                textAlign: "left",
+                transition: "background 0.2s",
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = "var(--accent-soft)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = "var(--panel-2)";
+              }}
+            >
+              <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis" }}>{serviceName}</span>
+              <span style={{ color: "var(--muted)", display: "flex", flexShrink: 0 }}><ChevronDownIcon size={14} /></span>
+            </button>
+            {serviceMenuOpen && serviceMenuPosition && createPortal(
+              <div
+                ref={serviceMenuDropdownRef}
+                role="listbox"
+                style={{
+                  position: "fixed",
+                  ...(serviceMenuPosition.anchor === "top"
+                    ? { top: serviceMenuPosition.top }
+                    : { bottom: serviceMenuPosition.bottom }),
+                  left: serviceMenuPosition.left,
+                  background: "var(--panel)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "var(--radius-md)",
+                  boxShadow: "var(--shadow)",
+                  zIndex: 10000,
+                  minWidth: 200,
+                  maxWidth: 300,
+                  maxHeight: serviceMenuPosition.maxHeight,
+                  overflowX: "hidden",
+                  overflowY: "auto",
+                  pointerEvents: "auto",
+                }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                }}
+              >
+                {services.length === 0 ? (
+                  <div style={{ padding: "12px 12px", color: "var(--muted)", fontSize: "var(--text-sm)" }}>
+                    Zatím žádné servisy
+                  </div>
+                ) : (
+                  services.map((service) => (
+                    <MenuItem
+                      layout="row"
+                      selected={service.service_id === activeServiceId}
+                      key={service.service_id}
+                      data-servis={service.service_id}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        e.preventDefault();
+                        setActiveServiceId(service.service_id);
+                        setServiceMenuOpen(false);
+                        setServiceMenuPosition(null);
+                      }}
+                    >
+                      <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis" }}>
+                        {service.service_name}
+                      </span>
+                      {service.service_id === activeServiceId && (
+                        <span style={{ fontSize: "var(--text-sm)" }}>✓</span>
+                      )}
+                    </MenuItem>
+                  ))
+                )}
+                <MenuItem
+                  layout="row"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    setServiceMenuOpen(false);
+                    setServiceMenuPosition(null);
+                    otevriZalozeniServisu();
+                  }}
+                >
+                  <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis" }}>+ Nový servis</span>
+                </MenuItem>
+              </div>,
+              document.body
+            )}
+          </div>
+        )}
+
+        {/* Výběr pobočky – jen když jich servis má víc. „Všechny“ = bez filtru. */}
+        {expanded && branchCtx.isMulti && (
+          <div ref={branchMenuRef} style={{ position: "relative", padding: "0 4px" }}>
+            <button
+              ref={branchMenuButtonRef}
+              type="button"
+              aria-haspopup="listbox"
+              aria-expanded={branchMenuOpen}
+              aria-label={`Pobočka: ${activeBranchName ?? ""}`}
+              title="Pobočka – filtr zakázek, kalendáře, skladu a statistik"
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                if (branchMenuButtonRef.current) {
+                  setBranchMenuPosition(computeServiceDropdownPosition(branchMenuButtonRef.current.getBoundingClientRect()));
+                }
+                setBranchMenuOpen((prev) => !prev);
+              }}
+              style={{
+                background: branchCtx.activeBranch ? "var(--accent-soft)" : "var(--panel-2)",
+                border: "1px solid var(--border)",
+                color: branchCtx.activeBranch ? "var(--accent)" : "var(--text)",
+                fontSize: "var(--text-xs)",
+                fontWeight: 600,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                cursor: "pointer",
+                padding: "5px 10px",
+                borderRadius: "var(--radius-xs)",
+                display: "flex",
+                alignItems: "center",
+                gap: "var(--space-2)",
+                width: "100%",
+                textAlign: "left",
+                transition: "background 0.2s",
+              }}
+            >
+              <span aria-hidden style={{ display: "flex", flexShrink: 0 }}>
+                <svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              </span>
+              <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis" }}>{activeBranchName}</span>
+              <span style={{ color: "var(--muted)", display: "flex", flexShrink: 0 }}><ChevronDownIcon size={12} /></span>
+            </button>
+            {branchMenuOpen && branchMenuPosition && createPortal(
+              <div
+                ref={branchMenuDropdownRef}
+                role="listbox"
+                style={{
+                  position: "fixed",
+                  ...(branchMenuPosition.anchor === "top" ? { top: branchMenuPosition.top } : { bottom: branchMenuPosition.bottom }),
+                  left: branchMenuPosition.left,
+                  background: "var(--panel)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "var(--radius-md)",
+                  boxShadow: "var(--shadow)",
+                  zIndex: 10000,
+                  minWidth: 200,
+                  maxWidth: 300,
+                  maxHeight: branchMenuPosition.maxHeight,
+                  overflowX: "hidden",
+                  overflowY: "auto",
+                  pointerEvents: "auto",
+                }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                {[{ id: null as string | null, name: "Všechny pobočky" }, ...branchCtx.branches.map((b) => ({ id: b.id as string | null, name: b.name }))].map((opt) => (
+                  <MenuItem
+                    layout="row"
+                    selected={opt.id === branchCtx.activeBranchId}
+                    key={opt.id ?? "all"}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      e.preventDefault();
+                      branchCtx.setActiveBranchId(opt.id);
+                      setBranchMenuOpen(false);
+                      setBranchMenuPosition(null);
+                    }}
+                  >
+                    <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis" }}>{opt.name}</span>
+                    {opt.id === branchCtx.activeBranchId && <span style={{ fontSize: "var(--text-sm)" }}>✓</span>}
+                  </MenuItem>
+                ))}
+              </div>,
+              document.body
+            )}
+          </div>
+        )}
+    </>
+  );
+
   return (
     <div
+      className="app-lista__telo"
       style={{
         padding: "var(--pad-16)",
         display: "flex",
@@ -1092,6 +1330,27 @@ export function Sidebar({
           </button>
         )}
       </div>
+
+      {novyVzhled && (
+        <div className="app-lista__kde" style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)", flexShrink: 0 }}>
+          {/* Hledání je první: po rozbalení lišty se pod ním objeví přepínače,
+              ale samo se nepohne – klik ze sbalené lišty tak neskončí vedle. */}
+          <button
+            type="button"
+            className="app-lista__hledat"
+            data-rozbaleno={expanded ? "" : undefined}
+            aria-label="Hledat nebo skočit"
+            title={expanded ? undefined : `Hledat nebo skočit · ${zkratkaPalety}`}
+            onClick={() => window.dispatchEvent(new CustomEvent(UDALOST_OTEVRIT_PALETU))}
+          >
+            <SearchIcon size={16} />
+            {expanded && <span>Hledat…</span>}
+            {expanded && <kbd aria-hidden>{zkratkaPalety}</kbd>}
+          </button>
+          {prepinace}
+        </div>
+      )}
+      {paleta}
 
       <div style={{ height: 1, background: "var(--border)", margin: "2px 0", flexShrink: 0 }} />
 
@@ -1357,213 +1616,7 @@ export function Sidebar({
           )}
         </div>
 
-        {/* Výběr servisu – jen rozbalené; ve sbalené liště nese název servisu tooltip účtu. */}
-        {expanded && showServiceDropdown && (
-          <div ref={serviceMenuRef} style={{ position: "relative", padding: "0 4px" }}>
-            <button
-              ref={serviceMenuButtonRef}
-              type="button"
-              aria-haspopup="listbox"
-              aria-expanded={serviceMenuOpen}
-              aria-label={`Servis: ${serviceName}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                e.preventDefault();
-                if (serviceMenuButtonRef.current) {
-                  const rect = serviceMenuButtonRef.current.getBoundingClientRect();
-                  setServiceMenuPosition(computeServiceDropdownPosition(rect));
-                }
-                setServiceMenuOpen((prev) => !prev);
-              }}
-              style={{
-                background: "var(--panel-2)",
-                border: "1px solid var(--border)",
-                color: "var(--text)",
-                fontSize: "var(--text-sm)",
-                fontWeight: 600,
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                cursor: "pointer",
-                padding: "6px 10px",
-                borderRadius: "var(--radius-xs)",
-                display: "flex",
-                alignItems: "center",
-                gap: "var(--space-2)",
-                width: "100%",
-                textAlign: "left",
-                transition: "background 0.2s",
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = "var(--accent-soft)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = "var(--panel-2)";
-              }}
-            >
-              <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis" }}>{serviceName}</span>
-              <span style={{ color: "var(--muted)", display: "flex", flexShrink: 0 }}><ChevronDownIcon size={14} /></span>
-            </button>
-            {serviceMenuOpen && serviceMenuPosition && createPortal(
-              <div
-                ref={serviceMenuDropdownRef}
-                role="listbox"
-                style={{
-                  position: "fixed",
-                  ...(serviceMenuPosition.anchor === "top"
-                    ? { top: serviceMenuPosition.top }
-                    : { bottom: serviceMenuPosition.bottom }),
-                  left: serviceMenuPosition.left,
-                  background: "var(--panel)",
-                  border: "1px solid var(--border)",
-                  borderRadius: "var(--radius-md)",
-                  boxShadow: "var(--shadow)",
-                  zIndex: 10000,
-                  minWidth: 200,
-                  maxWidth: 300,
-                  maxHeight: serviceMenuPosition.maxHeight,
-                  overflowX: "hidden",
-                  overflowY: "auto",
-                  pointerEvents: "auto",
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                }}
-              >
-                {services.length === 0 ? (
-                  <div style={{ padding: "12px 12px", color: "var(--muted)", fontSize: "var(--text-sm)" }}>
-                    Zatím žádné servisy
-                  </div>
-                ) : (
-                  services.map((service) => (
-                    <MenuItem
-                      layout="row"
-                      selected={service.service_id === activeServiceId}
-                      key={service.service_id}
-                      data-servis={service.service_id}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        e.preventDefault();
-                        setActiveServiceId(service.service_id);
-                        setServiceMenuOpen(false);
-                        setServiceMenuPosition(null);
-                      }}
-                    >
-                      <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis" }}>
-                        {service.service_name}
-                      </span>
-                      {service.service_id === activeServiceId && (
-                        <span style={{ fontSize: "var(--text-sm)" }}>✓</span>
-                      )}
-                    </MenuItem>
-                  ))
-                )}
-                <MenuItem
-                  layout="row"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    e.preventDefault();
-                    setServiceMenuOpen(false);
-                    setServiceMenuPosition(null);
-                    otevriZalozeniServisu();
-                  }}
-                >
-                  <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis" }}>+ Nový servis</span>
-                </MenuItem>
-              </div>,
-              document.body
-            )}
-          </div>
-        )}
-
-        {/* Výběr pobočky – jen když jich servis má víc. „Všechny“ = bez filtru. */}
-        {expanded && branchCtx.isMulti && (
-          <div ref={branchMenuRef} style={{ position: "relative", padding: "0 4px" }}>
-            <button
-              ref={branchMenuButtonRef}
-              type="button"
-              aria-haspopup="listbox"
-              aria-expanded={branchMenuOpen}
-              aria-label={`Pobočka: ${activeBranchName ?? ""}`}
-              title="Pobočka – filtr zakázek, kalendáře, skladu a statistik"
-              onClick={(e) => {
-                e.stopPropagation();
-                e.preventDefault();
-                if (branchMenuButtonRef.current) {
-                  setBranchMenuPosition(computeServiceDropdownPosition(branchMenuButtonRef.current.getBoundingClientRect()));
-                }
-                setBranchMenuOpen((prev) => !prev);
-              }}
-              style={{
-                background: branchCtx.activeBranch ? "var(--accent-soft)" : "var(--panel-2)",
-                border: "1px solid var(--border)",
-                color: branchCtx.activeBranch ? "var(--accent)" : "var(--text)",
-                fontSize: "var(--text-xs)",
-                fontWeight: 600,
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                cursor: "pointer",
-                padding: "5px 10px",
-                borderRadius: "var(--radius-xs)",
-                display: "flex",
-                alignItems: "center",
-                gap: "var(--space-2)",
-                width: "100%",
-                textAlign: "left",
-                transition: "background 0.2s",
-              }}
-            >
-              <span aria-hidden style={{ display: "flex", flexShrink: 0 }}>
-                <svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-              </span>
-              <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis" }}>{activeBranchName}</span>
-              <span style={{ color: "var(--muted)", display: "flex", flexShrink: 0 }}><ChevronDownIcon size={12} /></span>
-            </button>
-            {branchMenuOpen && branchMenuPosition && createPortal(
-              <div
-                ref={branchMenuDropdownRef}
-                role="listbox"
-                style={{
-                  position: "fixed",
-                  ...(branchMenuPosition.anchor === "top" ? { top: branchMenuPosition.top } : { bottom: branchMenuPosition.bottom }),
-                  left: branchMenuPosition.left,
-                  background: "var(--panel)",
-                  border: "1px solid var(--border)",
-                  borderRadius: "var(--radius-md)",
-                  boxShadow: "var(--shadow)",
-                  zIndex: 10000,
-                  minWidth: 200,
-                  maxWidth: 300,
-                  maxHeight: branchMenuPosition.maxHeight,
-                  overflowX: "hidden",
-                  overflowY: "auto",
-                  pointerEvents: "auto",
-                }}
-                onClick={(e) => e.stopPropagation()}
-              >
-                {[{ id: null as string | null, name: "Všechny pobočky" }, ...branchCtx.branches.map((b) => ({ id: b.id as string | null, name: b.name }))].map((opt) => (
-                  <MenuItem
-                    layout="row"
-                    selected={opt.id === branchCtx.activeBranchId}
-                    key={opt.id ?? "all"}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      e.preventDefault();
-                      branchCtx.setActiveBranchId(opt.id);
-                      setBranchMenuOpen(false);
-                      setBranchMenuPosition(null);
-                    }}
-                  >
-                    <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis" }}>{opt.name}</span>
-                    {opt.id === branchCtx.activeBranchId && <span style={{ fontSize: "var(--text-sm)" }}>✓</span>}
-                  </MenuItem>
-                ))}
-              </div>,
-              document.body
-            )}
-          </div>
-        )}
+        {!novyVzhled && prepinace}
       </div>
     </div>
   );

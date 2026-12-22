@@ -8,6 +8,7 @@
  * nastavují vlastní stav (stav mimo nabídku, stránka po změně filtru), takže
  * jejich dřívější místo v pořadí efektů nic nemění.
  */
+import { UDALOST_HLEDANI, vyzvedniHledaniVZakazkach } from "../../../lib/paletaPrikazu";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { StatusMeta } from "../../../state/StatusesStore";
 import type { StatusFilterOption } from "../../../components/orders/StatusFilter";
@@ -164,7 +165,13 @@ export function useFiltrSeznamu({
   /** Klíč výběru pro závislosti efektů (objekt se mění při každém přepočtu). */
   const klicFiltru = JSON.stringify(vybraneFiltry);
 
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => vyzvedniHledaniVZakazkach() ?? "");
+  /* Hledání z palety (⌘K v novém vzhledu): text dorazí i na už otevřený seznam. */
+  useEffect(() => {
+    const prevezmi = () => { const t = vyzvedniHledaniVZakazkach(); if (t !== null) setQuery(t); };
+    window.addEventListener(UDALOST_HLEDANI, prevezmi);
+    return () => window.removeEventListener(UDALOST_HLEDANI, prevezmi);
+  }, []);
   // Filtr běží nad celým seznamem (u velkého servisu 10 000+ zakázek) –
   // s odloženou hodnotou React nejdřív vykreslí písmeno v poli a seznam
   // přepočítá až potom, takže psaní nečeká na filtr (docs/ZATEZ.md, oddíl 7).

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import type { NavKey } from "./Sidebar";
 import { useBranches } from "../context/BranchContext";
+import { useNovyVzhled } from "../theme/useNovyVzhled";
 
 /**
  * Spodní navigace pro úzké obrazovky (webová verze na telefonu).
@@ -68,6 +69,10 @@ export type BottomNavProps = {
   userEmail?: string | null;
   userProfile?: { nickname: string | null; avatarUrl: string | null } | null;
   onSignOut?: () => Promise<void> | void;
+  /** Nový vzhled: „+“ nové zakázky sedí uprostřed lišty místo plovoucího kolečka. */
+  novaZakazkaVListe?: boolean;
+  /** Rozpracované zakázky – odznak u „+“. */
+  pocetKonceptu?: number;
 };
 
 export function BottomNav({
@@ -92,7 +97,10 @@ export function BottomNav({
   userEmail = null,
   userProfile = null,
   onSignOut,
+  novaZakazkaVListe = false,
+  pocetKonceptu = 0,
 }: BottomNavProps) {
+  const plusVListe = useNovyVzhled() && novaZakazkaVListe;
   const [moreOpen, setMoreOpen] = useState(false);
   const [servicesOpen, setServicesOpen] = useState(false);
   const [branchesOpen, setBranchesOpen] = useState(false);
@@ -438,7 +446,23 @@ export function BottomNav({
           zIndex: 1002,
         }}
       >
-        {primary.map((t) => tabButton(t, active === t.key, () => onNavigate(t.key), odznak(t.key)))}
+        {primary.slice(0, plusVListe ? 2 : primary.length).map((t) => tabButton(t, active === t.key, () => onNavigate(t.key), odznak(t.key)))}
+        {plusVListe && (
+          <button
+            type="button"
+            className="app-spodni__plus"
+            data-tour="orders-fab"
+            aria-label={pocetKonceptu > 0 ? `Nová zakázka, rozpracované: ${pocetKonceptu}` : "Nová zakázka"}
+            onClick={() => {
+              setMoreOpen(false);
+              window.dispatchEvent(new CustomEvent("jobsheet:request-new-order", { detail: {} }));
+            }}
+          >
+            <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
+            {pocetKonceptu > 0 && <span className="app-spodni__odznak">{pocetKonceptu}</span>}
+          </button>
+        )}
+        {plusVListe && primary.slice(2).map((t) => tabButton(t, active === t.key, () => onNavigate(t.key), odznak(t.key)))}
         {tabButton(
           { key: "settings", label: "Více", icon: icon("M4 12h.01M12 12h.01M20 12h.01") },
           moreActive || moreOpen,
