@@ -266,7 +266,7 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
 
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         {kroky.map((k) => (
-          <div key={k.id} style={{ display: "flex", alignItems: "center", gap: 10, opacity: k.hotovo ? 0.6 : 1 }}>
+          <div key={k.id} style={{ display: "flex", alignItems: "center", gap: 10, /* Na telefonu se akce zalomí pod text; dřív text kroku zbyl na pár písmen na řádek. */ flexWrap: "wrap", opacity: k.hotovo ? 0.6 : 1 }}>
             <span
               aria-hidden
               style={{
@@ -283,7 +283,7 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
             >
               {k.hotovo && <CheckIcon size={12} />}
             </span>
-            <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ flex: "1 1 200px", minWidth: 0 }}>
               <span style={{ display: "block", fontSize: 13, fontWeight: 700, color: "var(--text)", textDecoration: k.hotovo ? "line-through" : "none" }}>
                 {k.label}
                 {k.volitelny && <span style={{ fontWeight: 500, color: "var(--muted)" }}> · nepovinné</span>}
@@ -291,7 +291,7 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
               <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{k.popis}</span>
             </span>
             {!k.hotovo && (
-              <span style={{ flex: "0 0 auto", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+              <span style={{ flex: "0 1 auto", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "flex-end", marginLeft: "auto" }}>
                 <button
                   type="button"
                   onClick={() => ukazJak(k.pruvodce)}

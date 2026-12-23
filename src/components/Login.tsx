@@ -15,7 +15,8 @@ import { poslouchejChybyOAuth, vezmiChybuOAuth } from "../lib/chybaOAuth";
 import { textChybyFunkce } from "../lib/edgeFunctionError";
 import { nactiInfoPozvanky, nazevRolePozvanky, datumKratce, type InfoPozvanky } from "../lib/pozvanky";
 import { B, OBAL, KARTA } from "./vstupniVzhled";
-import { MIN_DELKA_HESLA, PLACEHOLDER_HESLA, PRAVIDLO_HESLA, chybaHesla } from "../lib/pravidlaHesla";
+import { EyeIcon, EyeOffIcon } from "./icons";
+import { MIN_DELKA_HESLA, PRAVIDLO_HESLA, chybaHesla } from "../lib/pravidlaHesla";
 
 /** Kratší text kód z pozvánky být nemůže – při psaní se na server neptáme po každém znaku. */
 const MIN_DELKA_KODU = 8;
@@ -26,6 +27,23 @@ export function textNactenePozvanky(servis: string): string {
   return nazev
     ? `Pozvánka načtena – přidáte se do servisu ${nazev}. E-mail jsme doplnili podle pozvánky.`
     : "Pozvánka načtena. E-mail jsme doplnili podle pozvánky.";
+}
+
+/** Tlačítko v poli hesla: přepne čitelné zobrazení. Při odeslání formuláře se nic nemění. */
+function OkoHesla({ videt, onPrepni }: { videt: boolean; onPrepni: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onPrepni}
+      aria-label={videt ? "Skrýt heslo" : "Zobrazit heslo"}
+      aria-pressed={videt}
+      title={videt ? "Skrýt heslo" : "Zobrazit heslo"}
+      data-oko-hesla
+      style={{ position: "absolute", top: "50%", right: 8, transform: "translateY(-50%)", width: 40, height: 40, display: "grid", placeItems: "center", border: "none", borderRadius: 10, background: "transparent", color: "#64748b", cursor: "pointer", padding: 0, boxShadow: "none" }}
+    >
+      {videt ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
+    </button>
+  );
 }
 
 export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
@@ -54,6 +72,8 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
   const [info, setInfo] = useState(() => (navratOvereni?.stav === "overeno" ? "E-mail je ověřený. Teď se přihlaste." : ""));
   /** E-mail, kterému přihlášení odmítlo neověřený e-mail – nabídne se nový odkaz. */
   const [neoverenyEmail, setNeoverenyEmail] = useState<string | null>(null);
+  /** Zobrazit hesla čitelně (tlačítko s okem v poli). Platí pro všechna pole hesla na obrazovce. */
+  const [hesloVidet, setHesloVidet] = useState(false);
   const [posilamOdkaz, setPosilamOdkaz] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [prefillLoading, setPrefillLoading] = useState(false);
@@ -333,7 +353,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
               ? "Obnovení hesla"
               : isSignUp
                 ? "Vytvořte si nový účet"
-                : "Přihlaste se do systému"}
+                : "Přihlaste se ke svému servisu"}
           </p>
         </div>
 
@@ -423,50 +443,56 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                   <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1e293b", marginBottom: 8 }}>
                     Nové heslo
                   </label>
-                  <input
-                    type="password"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder={PLACEHOLDER_HESLA}
-                    minLength={MIN_DELKA_HESLA}
-                    style={{
-                      width: "100%",
-                      padding: "16px 18px",
-                      borderRadius: 12,
-                      border: "1px solid #e2e8f0",
-                      background: "#ffffff",
-                      color: "#1e293b",
-                      fontSize: 15,
-                      fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif",
-                      outline: "none",
-                      boxSizing: "border-box",
-                    }}
-                  />
+                  <div style={{ position: "relative" }}>
+                    <input
+                      type={hesloVidet ? "text" : "password"}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="••••••••"
+                      minLength={MIN_DELKA_HESLA}
+                      style={{
+                        width: "100%",
+                        padding: "16px 52px 16px 18px",
+                        borderRadius: 12,
+                        border: "1px solid #e2e8f0",
+                        background: "#ffffff",
+                        color: "#1e293b",
+                        fontSize: 15,
+                        fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif",
+                        outline: "none",
+                        boxSizing: "border-box",
+                      }}
+                    />
+                    <OkoHesla videt={hesloVidet} onPrepni={() => setHesloVidet((v) => !v)} />
+                  </div>
                   <div data-pravidlo-hesla style={{ marginTop: 6, fontSize: 12, color: "#64748b" }}>{PRAVIDLO_HESLA}</div>
                 </div>
                 <div>
                   <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1e293b", marginBottom: 8 }}>
                     Heslo znovu
                   </label>
-                  <input
-                    type="password"
-                    value={newPasswordConfirm}
-                    onChange={(e) => setNewPasswordConfirm(e.target.value)}
-                    placeholder="••••••••"
-                    minLength={MIN_DELKA_HESLA}
-                    style={{
-                      width: "100%",
-                      padding: "16px 18px",
-                      borderRadius: 12,
-                      border: "1px solid #e2e8f0",
-                      background: "#ffffff",
-                      color: "#1e293b",
-                      fontSize: 15,
-                      fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif",
-                      outline: "none",
-                      boxSizing: "border-box",
-                    }}
-                  />
+                  <div style={{ position: "relative" }}>
+                    <input
+                      type={hesloVidet ? "text" : "password"}
+                      value={newPasswordConfirm}
+                      onChange={(e) => setNewPasswordConfirm(e.target.value)}
+                      placeholder="••••••••"
+                      minLength={MIN_DELKA_HESLA}
+                      style={{
+                        width: "100%",
+                        padding: "16px 52px 16px 18px",
+                        borderRadius: 12,
+                        border: "1px solid #e2e8f0",
+                        background: "#ffffff",
+                        color: "#1e293b",
+                        fontSize: 15,
+                        fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif",
+                        outline: "none",
+                        boxSizing: "border-box",
+                      }}
+                    />
+                    <OkoHesla videt={hesloVidet} onPrepni={() => setHesloVidet((v) => !v)} />
+                  </div>
                 </div>
                 {error && (
                   <div
@@ -688,7 +714,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                     marginBottom: 8,
                   }}
                 >
-                  Email
+                  E-mail
                 </label>
                 <input
                   type="email"
@@ -880,7 +906,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                   marginBottom: 8,
                 }}
               >
-                Email
+                E-mail
               </label>
               <input
                 type="email"
@@ -926,35 +952,38 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
             >
               Heslo
             </label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={isSignUp ? PLACEHOLDER_HESLA : "••••••••"}
-              aria-describedby={isSignUp ? "pravidlo-hesla" : undefined}
-              required
-              style={{
-                width: "100%",
-                padding: "16px 18px",
-                borderRadius: 12,
-                border: error ? "2px solid #ef4444" : "1px solid #e2e8f0",
-                background: "#ffffff",
-                color: "#1e293b",
-                fontSize: 15,
-                fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif",
-                outline: "none",
-                transition: "all 0.2s ease",
-                boxShadow: error ? "0 0 0 3px rgba(239, 68, 68, 0.1)" : "none",
-              }}
-              onFocus={(e) => {
-                e.currentTarget.style.borderColor = B.accentText;
-                e.currentTarget.style.boxShadow = B.focusRing;
-              }}
-              onBlur={(e) => {
-                e.currentTarget.style.borderColor = error ? "#ef4444" : "#e2e8f0";
-                e.currentTarget.style.boxShadow = error ? "0 0 0 3px rgba(239, 68, 68, 0.1)" : "none";
-              }}
-            />
+            <div style={{ position: "relative" }}>
+              <input
+                type={hesloVidet ? "text" : "password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                aria-describedby={isSignUp ? "pravidlo-hesla" : undefined}
+                required
+                style={{
+                  width: "100%",
+                  padding: "16px 52px 16px 18px",
+                  borderRadius: 12,
+                  border: error ? "2px solid #ef4444" : "1px solid #e2e8f0",
+                  background: "#ffffff",
+                  color: "#1e293b",
+                  fontSize: 15,
+                  fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif",
+                  outline: "none",
+                  transition: "all 0.2s ease",
+                  boxShadow: error ? "0 0 0 3px rgba(239, 68, 68, 0.1)" : "none",
+                }}
+                onFocus={(e) => {
+                  e.currentTarget.style.borderColor = B.accentText;
+                  e.currentTarget.style.boxShadow = B.focusRing;
+                }}
+                onBlur={(e) => {
+                  e.currentTarget.style.borderColor = error ? "#ef4444" : "#e2e8f0";
+                  e.currentTarget.style.boxShadow = error ? "0 0 0 3px rgba(239, 68, 68, 0.1)" : "none";
+                }}
+              />
+              <OkoHesla videt={hesloVidet} onPrepni={() => setHesloVidet((v) => !v)} />
+            </div>
             {isSignUp && (
               <div id="pravidlo-hesla" data-pravidlo-hesla style={{ marginTop: 6, fontSize: 12, color: "#64748b" }}>
                 {PRAVIDLO_HESLA}
@@ -975,34 +1004,37 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
               >
                 Heslo znovu
               </label>
-              <input
-                type="password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="••••••••"
-                required
-                style={{
-                  width: "100%",
-                  padding: "16px 18px",
-                  borderRadius: 12,
-                  border: error && password !== confirmPassword ? "2px solid #ef4444" : "1px solid #e2e8f0",
-                  background: "#ffffff",
-                  color: "#1e293b",
-                  fontSize: 15,
-                  fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif",
-                  outline: "none",
-                  transition: "all 0.2s ease",
-                  boxShadow: error && password !== confirmPassword ? "0 0 0 3px rgba(239, 68, 68, 0.1)" : "none",
-                }}
-                onFocus={(e) => {
-                  e.currentTarget.style.borderColor = B.accentText;
-                  e.currentTarget.style.boxShadow = B.focusRing;
-                }}
-                onBlur={(e) => {
-                  e.currentTarget.style.borderColor = error && password !== confirmPassword ? "#ef4444" : "#e2e8f0";
-                  e.currentTarget.style.boxShadow = error && password !== confirmPassword ? "0 0 0 3px rgba(239, 68, 68, 0.1)" : "none";
-                }}
-              />
+              <div style={{ position: "relative" }}>
+                <input
+                  type={hesloVidet ? "text" : "password"}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="••••••••"
+                  required
+                  style={{
+                    width: "100%",
+                    padding: "16px 52px 16px 18px",
+                    borderRadius: 12,
+                    border: error && password !== confirmPassword ? "2px solid #ef4444" : "1px solid #e2e8f0",
+                    background: "#ffffff",
+                    color: "#1e293b",
+                    fontSize: 15,
+                    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif",
+                    outline: "none",
+                    transition: "all 0.2s ease",
+                    boxShadow: error && password !== confirmPassword ? "0 0 0 3px rgba(239, 68, 68, 0.1)" : "none",
+                  }}
+                  onFocus={(e) => {
+                    e.currentTarget.style.borderColor = B.accentText;
+                    e.currentTarget.style.boxShadow = B.focusRing;
+                  }}
+                  onBlur={(e) => {
+                    e.currentTarget.style.borderColor = error && password !== confirmPassword ? "#ef4444" : "#e2e8f0";
+                    e.currentTarget.style.boxShadow = error && password !== confirmPassword ? "0 0 0 3px rgba(239, 68, 68, 0.1)" : "none";
+                  }}
+                />
+                <OkoHesla videt={hesloVidet} onPrepni={() => setHesloVidet((v) => !v)} />
+              </div>
             </div>
           )}
 
