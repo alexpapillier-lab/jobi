@@ -406,6 +406,25 @@ describe("měna v dokumentu (bezpečnostní test 8. 12. 2026)", () => {
   });
 });
 
+describe("zaplacená faktura", () => {
+  const faktura = (extra?: Record<string, string>) =>
+    renderDocument({ template: defaultTemplate("faktura"), brand: DEFAULT_BRAND, theme: DEFAULT_THEME, options: { mode: "print" as const }, data: { ...sampleData("faktura"), extra } });
+
+  it("nevyzývá k úhradě a řekne, kdy a jak byla zaplacena", () => {
+    const html = faktura({ uhrazeno: "Uhrazeno 6. 12. 2026 kartou – neplaťte.", uhrazenoDne: "6. 12. 2026", zpusobUhrady: "kartou" });
+    expect(html).not.toContain("Celkem k úhradě");
+    expect(html).toContain("<th>Celkem</th>");
+    expect(html).toContain("<th>Uhrazeno 6. 12. 2026 kartou</th>");
+    expect(html).toMatch(/<th>Zbývá uhradit<\/th><td class="num">0,00/);
+  });
+
+  it("nezaplacená zůstává „Celkem k úhradě“", () => {
+    expect(faktura()).toContain("Celkem k úhradě");
+    expect(faktura({ uhrazeno: "" })).toContain("Celkem k úhradě");
+    expect(faktura()).not.toContain("Zbývá uhradit");
+  });
+});
+
 describe("přepnutí vzhledu dokumentů", () => {
   const barva = (styl: string) => THEME_PRESETS.find((p) => p.style === styl)!.accent;
 

@@ -35,7 +35,8 @@ export function PanelZaznamu({ nazev, ceho, poradi, otevreny, onOtevrit, onZavri
       if (cil && (cil.tagName === "INPUT" || cil.tagName === "TEXTAREA" || cil.tagName === "SELECT" || cil.isContentEditable)) return;
       // Viditelné okno nad panelem má přednost, i když v něm zrovna není kurzor.
       const okna = document.querySelectorAll<HTMLElement>('[role="dialog"], [aria-modal="true"]');
-      for (const o of okna) if (!panel.contains(o) && o.getClientRects().length > 0) return;
+      // Některá okna zůstávají v dokumentu i zavřená (jen skrytá přes aria-hidden) – ta se nepočítají.
+      for (const o of okna) if (!panel.contains(o) && o.getAttribute("aria-hidden") !== "true" && o.getClientRects().length > 0) return;
       onZavrit();
     };
     window.addEventListener("keydown", naKlavesu);

@@ -299,7 +299,17 @@ function renderVatSummary(ctx: Ctx, block: Extract<Block, { type: "vatSummary" }
     if (payer && t.vat != null) rows.push(`<tr><th>DPH${sazba}</th><td class="num">${formatMoney(t.vat, ctx.currency)}</td></tr>`);
   }
   if (t.rounding) rows.push(`<tr><th>Zaokrouhlení</th><td class="num">${formatMoney(t.rounding, ctx.currency)}</td></tr>`);
-  if (total != null) rows.push(`<tr class="total"><th>Celkem k úhradě</th><td class="num">${formatMoney(total, ctx.currency)}</td></tr>`);
+  // Zaplacený doklad (Jobi posílá extra.uhrazeno) nesmí vyzývat k úhradě:
+  // kdo dostane kopii po zaplacení u pultu, četl by „Celkem k úhradě“.
+  const uhrazeno = !!ctx.data.extra?.uhrazeno?.trim();
+  if (total != null) {
+    rows.push(`<tr class="total"><th>${uhrazeno ? "Celkem" : "Celkem k úhradě"}</th><td class="num">${formatMoney(total, ctx.currency)}</td></tr>`);
+    if (uhrazeno) {
+      const kdy = [ctx.data.extra?.uhrazenoDne, ctx.data.extra?.zpusobUhrady].map((x) => x?.trim()).filter(Boolean).join(" ");
+      rows.push(`<tr><th>Uhrazeno${kdy ? ` ${escapeHtml(kdy)}` : ""}</th><td class="num">${formatMoney(total, ctx.currency)}</td></tr>`);
+      rows.push(`<tr><th>Zbývá uhradit</th><td class="num">${formatMoney(0, ctx.currency)}</td></tr>`);
+    }
+  }
   if (!payer) rows.push(`<tr><td colspan="2" class="muted">Nejsme plátci DPH.</td></tr>`);
   if (!rows.length && !ctx.editor) return "";
   return wrap(ctx, block, `<table class="summary"><tbody>${rows.join("") || `<tr><td class="ph">Rekapitulace – doplní se z faktury.</td></tr>`}</tbody></table>`);

@@ -18,12 +18,81 @@ function address(street: unknown, city: unknown, zip: unknown): string | undefin
   return out || undefined;
 }
 
-function ticketToData(row: Rec, service: Party): DocumentData {
+/** Nastavení servisu, které se do dokladu promítá a v řádku zakázky není. */
+export type NastaveniNahledu = {
+  /** Záruční doba z nastavení dokumentů (warrantyCertificate). */
+  zaruka?: { months?: number; days?: number };
+  /** Servis je plátce DPH; `false` vypne rekapitulaci DPH. */
+  vatPayer?: boolean;
+  /**
+   * Id majitele aplikace (`null` = žádný není). Jeho jméno u hodinové práce
+   * na doklad nejde (technikPrace v Jobi). Když ho náhled nezná (desktop,
+   * `undefined`), jména techniků neukáže vůbec – radši o údaj míň než
+   * jméno, které se tisknout nesmí.
+   */
+  rootOwnerId?: string | null;
+};
+
+const naHalere = (x: number) => Math.round(x * 100) / 100;
+
+/** Záruční doba z nastavení dokumentů – stejné čtení jako zarucniDobaZNastaveni v Jobi. */
+export function zarukaZNastaveni(config: unknown): NastaveniNahledu["zaruka"] {
+  const wc = (config as { warrantyCertificate?: Rec } | null | undefined)?.warrantyCertificate;
+  if (!wc || typeof wc !== "object" || wc.warrantyType === "custom") return undefined;
+  const delka = Number(wc.warrantyUnifiedDuration);
+  if (!Number.isFinite(delka) || delka <= 0) return undefined;
+  if (wc.warrantyUnifiedUnit === "days") return { days: Math.round(delka) };
+  if (wc.warrantyUnifiedUnit === "years") return { months: Math.round(delka * 12) };
+  return { months: Math.round(delka) };
+}
+
+function pridejMesice(d: Date, mesicu: number): Date {
+  const den = d.getDate();
+  const x = new Date(d.getTime());
+  x.setDate(1);
+  x.setMonth(x.getMonth() + mesicu);
+  x.setDate(Math.min(den, new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate()));
+  return x;
+}
+
+/**
+ * Řádek tabulky `tickets` jako data dokladu.
+ *
+ * Musí dát totéž, co při skutečném tisku poskládá Jobi
+ * (mapSupabaseTicketToTicketEx + ticketDocumentData) – jinak náhled
+ * „Skutečné z jobi“ ukazuje jiný doklad, než jaký vyjede z tiskárny.
+ * Shodu hlídá src/lib/nahledSkutecnaData.test.ts.
+ */
+export function ticketToData(row: Rec, service: Party, nastaveni: NastaveniNahledu = {}): DocumentData {
   const repairs = Array.isArray(row.performed_repairs) ? (row.performed_repairs as Rec[]) : [];
-  const items: LineItem[] = repairs.filter((r) => s(r.name)).map((r) => ({ name: String(r.name), qty: 1, unit: "ks", unitPrice: n(r.price), total: n(r.price) }));
+  const items: LineItem[] = repairs
+    .filter((r) => r && s(r.name))
+    .map((r) => {
+      const cena = n(r.price);
+      const hodiny = n(r.hodiny) ?? 0;
+      if (r.type === "hourly" && hodiny > 0) {
+        const kdo = nastaveni.rootOwnerId !== undefined && (!nastaveni.rootOwnerId || r.technikUserId !== nastaveni.rootOwnerId) ? s(r.technik) : undefined;
+        return { name: kdo ? `${String(r.name)} (${kdo})` : String(r.name), qty: hodiny, unit: "h", unitPrice: n(r.sazba), total: cena };
+      }
+      return { name: String(r.name), qty: 1, unit: "ks", unitPrice: cena, total: cena };
+    });
   const hasPrices = items.some((i) => i.total != null);
-  const total = items.reduce((sum, i) => sum + (i.total ?? 0), 0);
+  const hruba = naHalere(items.reduce((sum, i) => sum + (i.total ?? 0), 0));
+  const typSlevy = row.discount_type === "percentage" || row.discount_type === "amount" ? row.discount_type : undefined;
+  const hodnotaSlevy = row.discount_value == null ? 0 : Number(row.discount_value);
+  const maSlevu = !!typSlevy && Number.isFinite(hodnotaSlevy) && hodnotaSlevy > 0;
+  const sleva = maSlevu && hruba > 0 ? Math.min(hruba, naHalere(typSlevy === "percentage" ? (hruba * hodnotaSlevy) / 100 : hodnotaSlevy)) : 0;
+  const total = Math.max(0, naHalere(hruba - sleva));
   const photos = Array.isArray(row.diagnostic_photos) ? (row.diagnostic_photos as unknown[]).filter((u): u is string => typeof u === "string" && u.trim().length > 0) : [];
+  const completed = s(row.completed_at);
+  const zaruka = nastaveni.zaruka;
+  const mesice = zaruka?.months || undefined;
+  const dny = mesice ? undefined : zaruka?.days || undefined;
+  const zarukaDo = completed ? (mesice ? pridejMesice(new Date(completed), mesice).toISOString() : dny ? new Date(new Date(completed).getTime() + dny * 86_400_000).toISOString() : undefined) : undefined;
+  const loaner = row.loaner && typeof row.loaner === "object" ? (row.loaner as Rec) : null;
+  const kontrola = row.test_checklist && typeof row.test_checklist === "object" ? (row.test_checklist as Rec) : null;
+  const polozkyKontroly = kontrola && Array.isArray(kontrola.polozky) ? (kontrola.polozky as Rec[]) : [];
+  const stavKontroly: Record<string, "ok" | "fail" | "skipped"> = { ok: "ok", chyba: "fail", neoverovano: "skipped" };
   return {
     number: s(row.code),
     service,
@@ -37,23 +106,47 @@ function ticketToData(row: Rec, service: Party): DocumentData {
       note: s(row.customer_info),
     },
     device: {
-      name: s(row.device_label) ?? [s(row.device_brand), s(row.device_model)].filter(Boolean).join(" ") ?? undefined,
-      serial: s(row.device_serial),
-      imei: s(row.device_imei),
+      // V tabulce je název zařízení ve sloupci `title` a požadavek zákazníka
+      // v `notes` – dřív náhled ukazoval název zařízení jako popis závady.
+      name: s(row.title),
+      serial: s(row.device_serial) ?? s(row.device_imei),
       passcode: s(row.device_passcode),
       condition: s(row.device_condition),
       accessories: s(row.device_accessories),
-      issue: s(row.title) ?? s(row.notes),
+      issue: s(row.notes),
       note: s(row.device_note),
+      warrantyClaim: typeof row.warranty_claim === "boolean" ? row.warranty_claim : undefined,
+      purchaseDate: s(row.purchase_date),
+      purchaseProof: s(row.purchase_proof),
+      findMyOff: typeof row.find_my_off === "boolean" ? row.find_my_off : undefined,
     },
-    dates: { received: s(row.created_at), eta: s(row.expected_completion_at), completed: s(row.completed_at), diagnosed: s(row.diagnostic_text) ? s(row.updated_at) ?? s(row.created_at) : undefined },
+    dates: { received: s(row.created_at), eta: s(row.expected_completion_at), completed, diagnosed: s(row.diagnostic_text) ? s(row.updated_at) ?? s(row.created_at) : undefined },
     handoff: { receive: s(row.handoff_method), return: s(row.handback_method) },
     items,
-    totals: { total: hasPrices ? total : undefined, estimated: n(row.estimated_price), currency: "CZK" },
+    discount: maSlevu ? { type: typSlevy!, value: hodnotaSlevy } : undefined,
+    totals: { total: hasPrices ? total : undefined, estimated: n(row.estimated_price) || undefined, currency: "CZK", ...(nastaveni.vatPayer === false ? { vatPayer: false } : {}) },
     diagnostic: s(row.diagnostic_text),
-    note: s(row.notes),
+    checklist:
+      polozkyKontroly.length > 0
+        ? {
+            title: s(kontrola!.sablonaNazev),
+            items: polozkyKontroly.map((p) => ({ text: String(p.text ?? ""), status: typeof p.stav === "string" ? stavKontroly[p.stav] ?? null : null, note: p.stav === "chyba" ? s(p.poznamka) : undefined })),
+          }
+        : undefined,
+    loaner: loaner
+      ? {
+          name: s(loaner.nazev),
+          serial: s(loaner.seriove),
+          accessories: s(loaner.prislusenstvi),
+          deposit: n(loaner.kauce) && n(loaner.kauce)! > 0 ? n(loaner.kauce) : undefined,
+          lentAt: s(loaner.pujceno),
+          returnedAt: s(loaner.vraceno),
+          note: s(loaner.poznamka),
+        }
+      : undefined,
+    // `notes` je požadavek zákazníka (device.issue) – jako poznámka by se tiskl dvakrát.
     photos,
-    warranty: { months: 12 },
+    warranty: mesice ? { months: mesice, until: zarukaDo } : dny ? { days: dny, until: zarukaDo } : undefined,
   };
 }
 
@@ -95,23 +188,42 @@ function claimToData(row: Rec, service: Party): DocumentData {
   };
 }
 
-function invoiceToData(row: Rec, items: Rec[], service: Party): DocumentData {
+const ZPUSOB_UHRADY: Record<string, string> = { cash: "hotově", card: "kartou", transfer: "převodem" };
+
+/** Den úhrady v Praze, „22. 12. 2026“. */
+function denUhrady(paidAt: string | undefined): string {
+  if (!paidAt) return "";
+  const d = new Date(paidAt);
+  if (Number.isNaN(d.getTime())) return "";
+  const [r, m, den] = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Prague", year: "numeric", month: "2-digit", day: "2-digit" }).format(d).split("-");
+  return `${Number(den)}. ${Number(m)}. ${r}`;
+}
+
+/** Faktura z tabulek `invoices` a `invoice_items` – stejná pravidla jako fakturaDokument.ts v Jobi. */
+export function invoiceToData(row: Rec, items: Rec[], service: Party, nastaveni: NastaveniNahledu = {}): DocumentData {
   const iban = (s(row.supplier_iban) ?? "").replace(/\s/g, "");
   const total = n(row.total) ?? 0;
+  const vatPayer = nastaveni.vatPayer !== false;
+  const kind = row.kind === "proforma" || row.kind === "credit_note" ? row.kind : "invoice";
+  // Zaplacený doklad nemá QR platbu a říká to; dobropis se neplatí vůbec.
+  const zaplaceno = row.status === "paid" && kind !== "credit_note";
+  const uhrazeno = zaplaceno ? ["Uhrazeno", denUhrady(s(row.paid_at)), ZPUSOB_UHRADY[String(row.payment_method ?? "")] ?? ""].filter(Boolean).join(" ") + " – neplaťte." : undefined;
   return {
+    title: kind === "proforma" ? "Zálohová faktura" : kind === "credit_note" ? "Dobropis" : vatPayer ? "Faktura – daňový doklad" : "Faktura",
     number: s(row.number),
     service: { ...service, name: s(row.supplier_name) ?? service.name, ico: s(row.supplier_ico) ?? service.ico, dic: s(row.supplier_dic) ?? service.dic, address: s(row.supplier_address) ?? service.address },
     customer: { name: s(row.customer_name), ico: s(row.customer_ico), dic: s(row.customer_dic), address: s(row.customer_address), email: s(row.customer_email), phone: s(row.customer_phone) },
-    dates: { issued: s(row.issue_date), due: s(row.due_date), taxable: s(row.taxable_date) },
-    items: items.map((it) => ({ name: String(it.name ?? ""), qty: n(it.qty), unit: s(it.unit), unitPrice: n(it.unit_price), vatRate: n(it.vat_rate), total: n(it.line_total) })),
-    totals: { subtotal: n(row.subtotal), vat: n(row.vat_amount), total: n(row.total), rounding: n(row.rounding) || undefined, currency: s(row.currency) ?? "CZK", vatPayer: true },
-    note: s(row.notes),
+    dates: { issued: s(row.issue_date), due: s(row.due_date), taxable: kind === "proforma" ? undefined : s(row.taxable_date) },
+    items: [...items].sort((a, b) => (n(a.sort_order) ?? 0) - (n(b.sort_order) ?? 0)).map((it) => ({ name: String(it.name ?? ""), qty: n(it.qty), unit: s(it.unit), unitPrice: n(it.unit_price), vatRate: n(it.vat_rate), total: n(it.line_total) })),
+    totals: { subtotal: n(row.subtotal), vat: n(row.vat_amount), total: n(row.total), rounding: n(row.rounding) || undefined, currency: s(row.currency) ?? "CZK", vatPayer },
+    note: [uhrazeno, s(row.notes)].filter(Boolean).join("\n") || undefined,
+    extra: { druhDokladu: kind, souvisejiciDoklad: "", uhrazeno: uhrazeno ?? "", uhrazenoDne: uhrazeno ? denUhrady(s(row.paid_at)) : "", zpusobUhrady: uhrazeno ? ZPUSOB_UHRADY[String(row.payment_method ?? "")] ?? "" : "" },
     payment: {
       account: s(row.supplier_bank_account),
       iban: s(row.supplier_iban),
       swift: s(row.supplier_swift),
       vs: s(row.variable_symbol),
-      spayd: iban ? ["SPD*1.0", `ACC:${iban}`, `AM:${total.toFixed(2)}`, `CC:${s(row.currency) ?? "CZK"}`, s(row.variable_symbol) ? `X-VS:${s(row.variable_symbol)}` : "", `MSG:Faktura ${s(row.number) ?? ""}`].filter(Boolean).join("*") : undefined,
+      spayd: iban && total > 0 && !uhrazeno ? ["SPD*1.0", `ACC:${iban}`, `AM:${total.toFixed(2)}`, `CC:${s(row.currency) ?? "CZK"}`, s(row.variable_symbol) ? `X-VS:${s(row.variable_symbol)}` : "", `MSG:${kind === "proforma" ? "Zaloha" : "Faktura"} ${s(row.number) ?? ""}`].filter(Boolean).join("*") : undefined,
     },
   };
 }
@@ -189,6 +301,27 @@ export async function loadRecent(serviceId: string, docType: DocType, service: P
   return loadRecentWithClient(sb, serviceId, docType, service, limit);
 }
 
+/**
+ * Záruční doba a plátcovství DPH servisu. Když se nepodaří načíst, náhled
+ * se vykreslí bez záruční doby a s DPH – nikdy kvůli tomu nespadne.
+ */
+async function nactiNastaveniNahledu(sb: Pick<SupabaseClient, "from">, serviceId: string): Promise<NastaveniNahledu> {
+  const out: NastaveniNahledu = {};
+  try {
+    const { data } = await sb.from("service_document_settings").select("config").eq("service_id", serviceId).maybeSingle();
+    out.zaruka = zarukaZNastaveni((data as Rec | null)?.config);
+  } catch {
+    /* bez záruční doby */
+  }
+  try {
+    const { data } = await sb.from("services").select("vat_payer").eq("id", serviceId).maybeSingle();
+    if ((data as Rec | null)?.vat_payer === false) out.vatPayer = false;
+  } catch {
+    /* počítá se s plátcem */
+  }
+  return out;
+}
+
 /** Klient pro čtení posledních dokladů: databáze a podepisování fotek. */
 export type KlientPoslednichDokladu = Pick<SupabaseClient, "from"> & KlientUloziste;
 
@@ -197,15 +330,16 @@ export type KlientPoslednichDokladu = Pick<SupabaseClient, "from"> & KlientUlozi
  * který mu poslalo Jobi (`loadRecent`); webová verze Jobi předá svého
  * přihlášeného klienta (src/lib/sablonyDokumentuWeb.ts).
  */
-export async function loadRecentWithClient(sb: KlientPoslednichDokladu, serviceId: string, docType: DocType, service: Party, limit = 6): Promise<RecentDocument[]> {
+export async function loadRecentWithClient(sb: KlientPoslednichDokladu, serviceId: string, docType: DocType, service: Party, limit = 6, rootOwnerId?: string | null): Promise<RecentDocument[]> {
   try {
+    const nastaveni: NastaveniNahledu = { ...(await nactiNastaveniNahledu(sb, serviceId)), rootOwnerId };
     if (docType === "faktura") {
       const { data } = await sb.from("invoices").select("*").eq("service_id", serviceId).is("deleted_at", null).order("created_at", { ascending: false }).limit(limit);
       const rows = (data ?? []) as Rec[];
       const out: RecentDocument[] = [];
       for (const row of rows) {
         const { data: items } = await sb.from("invoice_items").select("*").eq("invoice_id", String(row.id)).order("sort_order");
-        out.push({ id: String(row.id), label: `${s(row.number) ?? "?"} · ${s(row.customer_name) ?? ""}`.trim(), data: invoiceToData(row, (items ?? []) as Rec[], service) });
+        out.push({ id: String(row.id), label: `${s(row.number) ?? "?"} · ${s(row.customer_name) ?? ""}`.trim(), data: invoiceToData(row, (items ?? []) as Rec[], service, nastaveni) });
       }
       return out;
     }
@@ -214,7 +348,7 @@ export async function loadRecentWithClient(sb: KlientPoslednichDokladu, serviceI
       return ((data ?? []) as Rec[]).map((row) => ({ id: String(row.id), label: `${s(row.code) ?? "?"} · ${s(row.customer_name) ?? ""} · ${s(row.device_label) ?? ""}`.trim(), data: claimToData(row, service) }));
     }
     const { data } = await sb.from("tickets").select("*").eq("service_id", serviceId).is("deleted_at", null).order("created_at", { ascending: false }).limit(limit);
-    const zakazky = ((data ?? []) as Rec[]).map((row) => ({ id: String(row.id), label: `${s(row.code) ?? "?"} · ${s(row.customer_name) ?? ""} · ${s(row.device_label) ?? ""}`.trim(), data: ticketToData(row, service) }));
+    const zakazky = ((data ?? []) as Rec[]).map((row) => ({ id: String(row.id), label: `${s(row.code) ?? "?"} · ${s(row.customer_name) ?? ""} · ${s(row.title) ?? ""}`.trim(), data: ticketToData(row, service, nastaveni) }));
     for (const z of zakazky) {
       if (z.data.photos && z.data.photos.length > 0) z.data.photos = await podepsFotkyNahledu(sb, z.data.photos);
     }
