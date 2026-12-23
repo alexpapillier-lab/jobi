@@ -9,7 +9,8 @@ import { supabase } from "../../lib/supabaseClient";
 import { fotkyDoDokumentu } from "../../lib/podepsaneFotky";
 import { isWeb } from "../../lib/platform";
 import { companyDataForBranch, getCachedBranch } from "../../lib/branches";
-import { companyDataForFirma, getCachedFirma } from "../../lib/firmy";
+import { companyDataForFirma, getCachedFirma, zajistiFirmuDokladu } from "../../lib/firmy";
+import { nactiFirmuZakazky, zapisVydanyDoklad } from "../../lib/vydaneDoklady";
 import { printDocumentInBrowser, type WebPrintDocType } from "../../lib/webPrint";
 import { stahnoutDokumentJakoPdf } from "../../lib/pdfServer";
 import { nastartujJobiDocs, spustDesktopovyDokument, spustWebovyDokument, type ZavislostiDokumentu } from "../../lib/tiskDokumentu";
@@ -98,6 +99,28 @@ export async function runDesktopDocument(mode: DocMode, docType: DocTypeForPrint
   return spustDesktopovyDokument(mode, docType, sid, data, defaultFileName, zavislostiDokumentu);
 }
 
+/**
+ * Závislosti, které si navíc pamatují, jestli doklad opravdu vyšel (tiskárna
+ * úlohu přijala, PDF se uložilo, otevřel se tiskový dialog). Zavřený dialog
+ * „Uložit jako“ ani neběžící JobiDocs se nepočítají.
+ */
+export function sledujVydani(z: ZavislostiDokumentu): { z: ZavislostiDokumentu; vydano: () => boolean } {
+  let ok = false;
+  const exportVProhlizeci = z.exportPdfVProhlizeci;
+  return {
+    vydano: () => ok,
+    z: {
+      ...z,
+      tisk: async (...a) => { const r = await z.tisk(...a); if (r.ok) ok = true; return r; },
+      exportPdf: async (...a) => { const r = await z.exportPdf(...a); if (r.ok) ok = true; return r; },
+      tiskVProhlizeci: async (...a) => { await z.tiskVProhlizeci(...a); ok = true; },
+      exportPdfVProhlizeci: exportVProhlizeci
+        ? async (...a) => { const v = await exportVProhlizeci(...a); if (v.stav === "hotovo") ok = true; return v; }
+        : undefined,
+    },
+  };
+}
+
 export const TICKET_DOC_FILE_PREFIX: Partial<Record<DocTypeForPrint, string>> = {
   zakazkovy_list: "zakazka",
   zarucni_list: "zarucni-list",
@@ -132,9 +155,21 @@ export async function runTicketDocument(mode: DocMode, docType: DocTypeForPrint,
     showToast(mode === "print" ? "Vyberte servis pro tisk." : "Vyberte servis pro export.", "error");
     return;
   }
+  // Firma na dokladu = firma zakázky v databázi v okamžiku tisku. Okno může
+  // mít starší stav (firmu mezitím změnil kolega nebo pravidla po úpravě
+  // zařízení); když se čerstvá firma načíst nepovede, platí ta z okna.
+  const cerstva = await nactiFirmuZakazky(ticket.id);
+  const firmaId = cerstva.ok ? cerstva.firmaId : (ticket.firmaId ?? null);
+  try {
+    // Nenačtený seznam firem nesmí doklad potichu převést na hlavní firmu.
+    await zajistiFirmuDokladu(sid, firmaId);
+  } catch (e) {
+    showToast(textChyby(e), "error");
+    return;
+  }
   // Odkaz na zákaznický portál do dokumentu (QR „Stav zakázky online“ v JobiDocs).
   // Token vzniká při prvním tisku; když RPC selže (starší server), tiskne se bez něj.
-  let withToken = ticket;
+  let withToken: TicketEx = { ...ticket, firmaId };
   if (!ticket.portalToken) {
     try {
       const token = await ensurePortalToken(ticket.id);
@@ -160,8 +195,12 @@ export async function runTicketDocument(mode: DocMode, docType: DocTypeForPrint,
     const diagnosed = ticket.diagnosticText ? await nactiDatumDiagnostiky(ticket.id) : undefined;
     data = { ...data, dates: { ...data.dates, ...(cisla?.prijato ? { received: cisla.prijato } : {}), diagnosed } };
   }
-  if (isWeb()) return runWebDocument(mode, docType, sid, data);
-  return runDesktopDocument(mode, docType, sid, data, `${TICKET_DOC_FILE_PREFIX[docType] ?? docType}-${cisla?.number ?? ticket.code}.pdf`);
+  const stopa = sledujVydani(zavislostiDokumentu);
+  if (isWeb()) await spustWebovyDokument(mode, docType, sid, data, stopa.z);
+  else await spustDesktopovyDokument(mode, docType, sid, data, `${TICKET_DOC_FILE_PREFIX[docType] ?? docType}-${cisla?.number ?? ticket.code}.pdf`, stopa.z);
+  // Vydaný doklad zamyká firmu zakázky proti automatické změně pravidly
+  // (zákazník má v ruce papír s konkrétní firmou) – viz lib/vydaneDoklady.
+  if (stopa.vydano()) void zapisVydanyDoklad(ticket.id, docType, mode === "print" ? "tisk" : "export", firmaId);
 }
 
 export async function exportTicketToPDF(ticket: TicketEx, serviceId?: string | null) {

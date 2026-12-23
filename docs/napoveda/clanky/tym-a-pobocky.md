@@ -6,7 +6,7 @@ shrnuti: Pozvání kolegů, role a práva, přístup k pobočkám, odměny za op
 obrazovky: [settings:service_team, settings:service_branches, settings:service_odmeny, odmeny]
 pruvodci: [nastaveni-tym, nastaveni-pobocky, nastaveni-odmeny, odmeny]
 klicova_slova: [kolega, zaměstnanec, technik, role, oprávnění, pozvánka, pobočka, odměny, prémie, provize, nabídnuto navíc, žebříček]
-overeno: 2026-12-10
+overeno: 2026-12-23
 ---
 
 Technikovi, který má pracovat jen s některými pobočkami, vyberete v **{{nastaveni:service_team}}** pobočky, ke kterým má přístup: zakázky, reklamace a faktury ostatních poboček neuvidí. Správce a majitel vidí vždy všechno. Hlídá to databáze, ne jen aplikace.
@@ -26,7 +26,7 @@ Role jsou tři. **Vlastník** (owner) může všechno včetně smazání servisu
 {{dostupnost:uzivatele}} Přístup můžete dát i brigádníkovi jen na příjem zakázek.
 
 
-**Pobočky:** {{dostupnost:pobocky}} Zakázky, sklad a faktury se dají vést odděleně po pobočkách, každá může mít vlastní IČO, bankovní účet a hlavičku dokumentů. Člověk má domovskou pobočku, ale může se přepnout na kteroukoli, ke které má přístup. Zakládání poboček a zásilky zakázek mezi nimi popisuje článek [Pobočky a zásilky mezi nimi](/napoveda/pobocky-a-zasilky).
+**Pobočky:** {{dostupnost:pobocky}} Zakázky, sklad a faktury se dají vést odděleně po pobočkách, každá může mít vlastní IČO, bankovní účet a hlavičku dokumentů. Pobočka s vlastním IČO je na dokladech jiný subjekt, proto se u ní netiskne zápis v rejstříku hlavní firmy; subjekt s vlastním zápisem v rejstříku a nastavením DPH přidejte jako firmu v **{{nastaveni:service_firmy}}**. Člověk má domovskou pobočku, ale může se přepnout na kteroukoli, ke které má přístup. Zakládání poboček a zásilky zakázek mezi nimi popisuje článek [Pobočky a zásilky mezi nimi](/napoveda/pobocky-a-zasilky).
 
 ## Odměny za opravy
 

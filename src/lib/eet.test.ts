@@ -346,3 +346,23 @@ describe("EET – odeslání tržby z fronty", () => {
     expect(volani[0].telo).toContain('celk_trzba="-300.00"');
   });
 });
+
+describe("varování o neevidovaných platbách (firma bez nastavené EET)", () => {
+  it("skloňuje počet plateb", async () => {
+    const { pocetPlateb } = await import("./eet");
+    expect([1, 2, 4, 5, 12].map(pocetPlateb)).toEqual(["1 platba", "2 platby", "4 platby", "5 plateb", "12 plateb"]);
+  });
+
+  it("jmenuje poplatníka: firma, pobočka s vlastním IČO, hlavní firma", async () => {
+    const { nazevPoplatnika } = await import("./eet");
+    const firmy = [{ id: "f1", nazev: "Jablečná opravna s.r.o." }];
+    const pobocky = [{ id: "b1", name: "Brno", companyName: "Brněnská opravna s.r.o." }, { id: "b2", name: "Plzeň", companyName: "" }];
+    expect(nazevPoplatnika({ firmaId: "f1", branchId: null }, firmy, pobocky)).toBe("Jablečná opravna s.r.o.");
+    expect(nazevPoplatnika({ firmaId: null, branchId: "b1" }, firmy, pobocky)).toBe("Brněnská opravna s.r.o. (pobočka Brno)");
+    expect(nazevPoplatnika({ firmaId: null, branchId: "b2" }, firmy, pobocky)).toBe("Plzeň (pobočka Plzeň)");
+    expect(nazevPoplatnika({ firmaId: null, branchId: null }, firmy, pobocky)).toBe("hlavní firma");
+    // Firma nebo pobočka, kterou klient nezná (archiv, nenačteno), pořád dostane srozumitelný název.
+    expect(nazevPoplatnika({ firmaId: "x", branchId: null }, firmy, pobocky)).toBe("další firma servisu");
+    expect(nazevPoplatnika({ firmaId: null, branchId: "x" }, firmy, pobocky)).toBe("pobočka s vlastním IČO");
+  });
+});

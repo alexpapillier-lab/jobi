@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, Input, Segmented, type SegmentedOption } from "../../components/ui";
 import { showToast } from "../../components/Toast";
+import { getCachedFirmy } from "../../lib/firmy";
+import { nactiNeshodyFirem, textNeshodyFirmy, type NeshodaFirmy } from "../../lib/objednavky";
 import { useBranches } from "../../context/BranchContext";
 import { otevriVProhlizeci } from "../../lib/platform";
 import {
@@ -202,6 +204,19 @@ export function PrichoziObjednavky({
   onOpenClaim?: (claimId: string) => void;
 }) {
   const { objednavky, setObjednavky, nacti } = useObjednavky(activeServiceId, true);
+  // Víc firem: objednávky, u kterých zákazník odsouhlasil list jiné firmy, než určují pravidla.
+  // Seznam firem drží App (useFirmy) v synchronní cache – tady stačí číst.
+  const firmy = getCachedFirmy(activeServiceId);
+  const [neshody, setNeshody] = useState<Map<string, NeshodaFirmy>>(() => new Map());
+  const maFirmy = firmy.length > 0;
+  const pocetObjednavek = objednavky.length;
+  useEffect(() => {
+    if (!activeServiceId || !maFirmy) return;
+    let zruseno = false;
+    void nactiNeshodyFirem(activeServiceId).then((m) => { if (!zruseno) setNeshody(m); });
+    return () => { zruseno = true; };
+  }, [activeServiceId, maFirmy, pocetObjednavek]);
+  const nazevFirmy = (id: string | null) => (id ? (firmy.find((f) => f.id === id)?.nazev ?? "jiná firma") : "hlavní firma");
   const { activeBranchId, branches } = useBranches();
   // Objednávka bez pobočky (smazaná pobočka) patří do výchozí, ne do všech.
   const vychoziPobocka = branches.find((b) => b.isDefault)?.id ?? null;
@@ -272,6 +287,12 @@ export function PrichoziObjednavky({
         <div className="po-cislo">
           <span className="po-mono">{o.externi_cislo}</span>
           <StitekObjednavky stav={o.stav} />
+          {maFirmy && neshody.has(o.id) && (
+            <span role="alert" data-testid="objednavka-neshoda-firmy" title={textNeshodyFirmy(neshody.get(o.id)!, nazevFirmy)}
+              style={{ display: "inline-flex", alignItems: "center", padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700, border: "1px solid var(--warning)", background: "var(--warning-soft)", color: "var(--warning-text)" }}>
+              Firma podle podpisu, ne podle pravidel
+            </span>
+          )}
         </div>
         <div className="po-zakaznik">
           <span className="po-silne po-jeden">{o.zakaznik_jmeno || "Zákazník"}</span>

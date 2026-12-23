@@ -4,6 +4,7 @@
  * tisk, SMS, faktura, další akce) a zavření.
  * Vyneseno z Orders.tsx beze změny obsahu.
  */
+import { ZamekFirmyStitek } from "./ZamekFirmyStitek";
 import type React from "react";
 import { VyberFirmy } from "../../components/orders/VyberFirmy";
 import { platceDokladu, type Firma } from "../../lib/firmy";
@@ -291,6 +292,9 @@ export function DetailHlavicka({
               </span>
             ) : null;
           })()}
+          {!detailedClaim && detailedTicket && firmy.length > 0 && (
+            <ZamekFirmyStitek ticketId={detailedTicket.id} firmaId={detailedTicket.firmaId} firmy={firmy} nazevHlavni={nazevHlavniFirmy} />
+          )}
           {!detailedClaim && detailedTicket && hasBranches && (() => {
             const b = branchById(detailedTicket.branchId);
             return (

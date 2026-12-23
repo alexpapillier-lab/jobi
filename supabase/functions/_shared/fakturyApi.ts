@@ -319,7 +319,8 @@ export function udajeDodavatele(firmaServisu: FirmaProDoklad, pobocka: RadekPobo
     if (str(pobocka.phone).trim()) out.phone = str(pobocka.phone);
     if (str(pobocka.email).trim()) out.email = str(pobocka.email);
     if (str(pobocka.company_name).trim()) out.name = str(pobocka.company_name);
-    if (str(pobocka.ico).trim()) { out.ico = str(pobocka.ico); out.dic = str(pobocka.dic); }
+    // Jiné IČO = jiný subjekt: zápis v rejstříku hlavní firmy na jeho doklad nepatří (companyDataForBranch).
+    if (str(pobocka.ico).trim()) { out.ico = str(pobocka.ico); out.dic = str(pobocka.dic); out.registration = ""; }
     else if (str(pobocka.dic).trim()) out.dic = str(pobocka.dic);
     if (str(pobocka.bank_account).trim() || str(pobocka.iban).trim()) {
       out.bankAccount = str(pobocka.bank_account);
