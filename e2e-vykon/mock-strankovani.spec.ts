@@ -33,6 +33,12 @@ test("serverové stránkování: realtime, změna záložky, okamžité vypnutí
   const data = vytvorData(N);
   data.serverove_strankovani = [{ id: SERVIS, service_id: SERVIS, rezim: "zapnuto" }];
   await pripojBackend(page, data, stat);
+  // Než se načte režim servisu, smí odejít jen první stránka seznamu z prohlížeče.
+  const dalsiStranky: string[] = [];
+  page.on("request", (pozadavek) => {
+    const u = new URL(pozadavek.url());
+    if (u.pathname === "/rest/v1/tickets" && Number(u.searchParams.get("offset") ?? 0) > 0) dalsiStranky.push(u.search);
+  });
   await page.goto("/");
   await page.locator('input[type="email"]').first().fill("vykon@jobi.test");
   await page.locator('input[type="password"]').first().fill("x");
@@ -41,7 +47,9 @@ test("serverové stránkování: realtime, změna záložky, okamžité vypnutí
 
   // Serverový režim je aktivní (režim servisu se čte se zpožděním).
   await expect.poll(() => stat.podleCesty.get("POST /rest/v1/rpc/zakazky_seznam")?.n ?? 0, { timeout: 10_000 }).toBeGreaterThan(0);
-  expect(stat.podleCesty.get("GET /rest/v1/tickets")?.b ?? 0, "celý seznam se nestáhl").toBeLessThan(N * 150);
+  // Dřív tu byl strop v bajtech (N × 150), který přerostly samotné řádky první
+  // stránky (přibyly sloupce). Hlídá se přímo to podstatné: žádná další stránka.
+  expect(dalsiStranky, "celý seznam se nestáhl – jen první stránka").toEqual([]);
   await page.getByRole("button", { name: /^Aktivní\s*\d+$/ }).first().click();
   await expect.poll(() => pocetVZalozce(page, "Aktivní")).toBeGreaterThan(0);
   const aktivnichPred = await pocetVZalozce(page, "Aktivní");
