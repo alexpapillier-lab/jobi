@@ -85,7 +85,7 @@ Kromě běžné faktury vystavíte **zálohovou fakturu** (třeba na drahý díl
 
 ## Číslo faktury
 
-Koncept číslo nemá – v seznamu je vidět jako **Koncept**. Číslo z řady dostane doklad až ve chvíli, kdy ho **vystavíte**. Čísla tak jdou po sobě podle toho, jak doklady skutečně vystavujete, a smazaný koncept nenechá v řadě díru. Každý druh dokladu má vlastní řadu (faktury FV, zálohové faktury ZF, dobropisy DB) a každá firma servisu také. Rok v čísle je rok data vystavení.
+Koncept číslo nemá – v seznamu je vidět jako **Koncept**. Číslo z řady dostane doklad až ve chvíli, kdy ho **vystavíte**. Čísla tak jdou po sobě podle toho, jak doklady skutečně vystavujete, a smazaný koncept nenechá v řadě díru. Každý druh dokladu má vlastní řadu (faktury FV, zálohové faktury ZF, dobropisy DB) a každá firma servisu také. Rok v čísle je rok **data vystavení**, ne den, kdy na Vystavit kliknete: faktura s datem vystavení v prosinci, kterou vystavíte až v lednu, dostane další číslo loňské řady. Vystavit jde doklad s datem vystavení v loňském, letošním nebo příštím roce; jiný rok aplikace odmítne – upravte datum vystavení.
 
 Vlastní číslo můžete napsat do pole **Číslo faktury** v části Údaje dokladu; takové číslo se při vystavení nemění. Variabilní symbol se doplní z čísla, pokud ho nevyplníte sami.
 
