@@ -252,6 +252,14 @@ export function ChevronDownIcon(p: IconProps) {
 export function HistoryIcon(p: IconProps) {
   return <Svg {...p}><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /><path d="M12 7v5l3 3" /></Svg>;
 }
+/** Zobrazit heslo */
+export function EyeIcon(p: IconProps) {
+  return <Svg {...p}><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></Svg>;
+}
+/** Skrýt heslo */
+export function EyeOffIcon(p: IconProps) {
+  return <Svg {...p}><path d="M10.6 5.1A10.9 10.9 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-2.9 3.9M6.6 6.6A17.3 17.3 0 0 0 2 12s3.6 7 10 7a10.5 10.5 0 0 0 5.4-1.6" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /><path d="M3 3l18 18" /></Svg>;
+}
 /** Přidat */
 export function PlusIcon(p: IconProps) {
   return <Svg {...p}><path d="M12 5v14M5 12h14" /></Svg>;

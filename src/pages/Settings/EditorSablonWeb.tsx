@@ -97,7 +97,11 @@ function Ram({ nazev, onClose, children, zalozky }: { nazev: string; onClose: ()
   );
 }
 
-function ObsahEditoru({ serviceId, serviceName, canManage, onClose }: EditorSablonWebProps) {
+/**
+ * Editor nad úložištěm z kontextu. Vyvezený kvůli testům v prohlížeči
+ * (e2e/dokumenty/editor.tsx), které mu podstrčí úložiště v paměti.
+ */
+export function ObsahEditoru({ serviceId, serviceName, canManage, onClose }: EditorSablonWebProps) {
   const uzky = useIsNarrow();
   const [zalozka, setZalozka] = useState<Zalozka>("dokumenty");
   const [ptatSe, setPtatSe] = useState(false);
