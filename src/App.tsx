@@ -49,6 +49,9 @@ import { spustHlidacFronty } from "./lib/frontaZapisu";
    se dopíše hned, jak je spojení. */
 spustHlidacFronty();
 import { AppTourOverlay, type TourStep } from "./components/AppTourOverlay";
+import { CentrumOznameni } from "./components/CentrumOznameni";
+import { useNovyVzhled } from "./theme/useNovyVzhled";
+import { nactiRozdelanehoPruvodce, ulozRozdelanehoPruvodce, type RozdelanyPruvodce } from "./lib/historieHlasek";
 import { NapovedaPanel } from "./components/NapovedaPanel";
 import { PRUVODCI, dostupniPruvodci, nactiStavPruvodcu, nastavStavPruvodcu, oznacProsly, pruvodciProMisto, ulozStavPruvodcu, useStavPruvodcu, zahodNovinky, zjistiNovinky, type KontextPruvodcu, type Pruvodce } from "./lib/pruvodci";
 import { ConfirmDialog } from "./components/ConfirmDialog";
@@ -492,6 +495,10 @@ export default function App() {
   const [aktivniPruvodce, setAktivniPruvodce] = useState<Pruvodce | null>(null);
   const TOUR_STEPS: TourStep[] = useMemo(() => aktivniPruvodce?.kroky ?? [], [aktivniPruvodce]);
   const stavPruvodcu = useStavPruvodcu();
+  const novyVzhledApp = useNovyVzhled();
+  /* Průvodce přerušený tlačítkem „Později“ – nabízí ho centrum oznámení (nový vzhled). */
+  const [rozdelanyPruvodce, setRozdelanyPruvodce] = useState<RozdelanyPruvodce | null>(null);
+  useEffect(() => { const uid = session?.user?.id; setRozdelanyPruvodce(uid ? nactiRozdelanehoPruvodce(uid) : null); }, [session?.user?.id]);
   /** Co má uživatel k dispozici: podle role, stránek v navigaci a modulů – průvodce k API bez API nikdo neuvidí. */
   const kontextPruvodcu = useMemo<KontextPruvodcu>(
     () => ({
@@ -699,7 +706,20 @@ export default function App() {
   const tourOnClose = useCallback(() => {
     setIsTourActive(false);
     onTourEnded();
-  }, [onTourEnded]);
+    const uid = session?.user?.id;
+    if (uid && rozdelanyPruvodce?.id === aktivniPruvodce?.id) { ulozRozdelanehoPruvodce(uid, null); setRozdelanyPruvodce(null); }
+  }, [onTourEnded, session?.user?.id, rozdelanyPruvodce, aktivniPruvodce]);
+  /** „Později“ v bublině průvodce (nový vzhled): krok se zapamatuje a průvodce se neoznačí za zhlédnutý. */
+  const tourPozdeji = useCallback(() => {
+    const uid = session?.user?.id;
+    if (uid && aktivniPruvodce) {
+      const r = { id: aktivniPruvodce.id, krok: tourStep };
+      ulozRozdelanehoPruvodce(uid, r);
+      setRozdelanyPruvodce(r);
+      showToast("Průvodce je přerušený – pokračovat můžete z Oznámení.", "info");
+    }
+    setIsTourActive(false);
+  }, [session?.user?.id, aktivniPruvodce, tourStep]);
 
   // Load services and set activeServiceId when session changes
   const servicesListRunRef = useRef(0);
@@ -1488,6 +1508,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
           onNext={tourOnNext}
           onPrev={tourOnPrev}
           onClose={tourOnClose}
+          onPozdeji={tourPozdeji}
         />
         <ConfirmDialog
           open={showJobiDocsDownloadPrompt}
@@ -2052,6 +2073,20 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
           </div>
         )}
           <ToastContainer />
+          {novyVzhledApp && (
+            <CentrumOznameni
+              novinky={stavPruvodcu.novinky.map((id) => pruvodciDostupni.find((p) => p.id === id)).filter((p): p is Pruvodce => !!p).map((p) => ({ id: p.id, nazev: p.nazev, popis: p.popis }))}
+              rozdelany={(() => { const p = rozdelanyPruvodce ? pruvodciDostupni.find((x) => x.id === rozdelanyPruvodce.id) : null; return p && rozdelanyPruvodce ? { id: p.id, nazev: p.nazev, krok: Math.min(rozdelanyPruvodce.krok, p.kroky.length - 1), celkem: p.kroky.length } : null; })()}
+              onPruvodce={(id, krok) => {
+                // Pokračování rozdělaného průvodce: zapamatovaný krok už není potřeba.
+                const uid = session?.user?.id;
+                if (uid && rozdelanyPruvodce?.id === id) { ulozRozdelanehoPruvodce(uid, null); setRozdelanyPruvodce(null); }
+                spustPruvodceId(id, krok);
+              }}
+              onZahoditRozdelany={() => { const uid = session?.user?.id; if (uid) ulozRozdelanehoPruvodce(uid, null); setRozdelanyPruvodce(null); }}
+              onZavritNovinky={zavritNovinky}
+            />
+          )}
         </BranchProvider>
         </StatusesProvider>
       </OnlineGate>

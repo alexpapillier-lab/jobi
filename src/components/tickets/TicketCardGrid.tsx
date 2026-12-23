@@ -27,6 +27,7 @@ export function TicketCardGrid({ ticket: t, meta, onClick, statusPicker, printBu
   return (
     <div
       className="zk-karta"
+      data-zakazka-id={t.id}
       onClick={onClick}
       style={{
         ...promenneRadku(stav),

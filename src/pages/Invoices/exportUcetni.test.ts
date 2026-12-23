@@ -86,7 +86,7 @@ describe("Pohoda XML", () => {
   it("dobropis zůstává záporný a odkazuje na původní fakturu", () => {
     const d = doklad({ id: "d1", number: "DB2026-0001", kind: "credit_note", related_invoice_id: "i1", total: -605 });
     const v = pohodaXml([d], new Map([["d1", [polozka("Oprava", 1, -500, 21)]]]), { ...volby, cislaSouvisejicich: new Map([["i1", "FV2026-0001"]]) });
-    expect(v.xml).toContain("<inv:invoiceType>issuedCreditNotice</inv:invoiceType>");
+    expect(v.xml).toContain("<inv:invoiceType>issuedCorrectiveTax</inv:invoiceType>");
     expect(v.xml).toContain("<inv:originalDocument>FV2026-0001</inv:originalDocument>");
     expect(v.xml).toContain("<typ:unitPrice>-500.00</typ:unitPrice>");
     expect(v.xml).toContain("<inv:quantity>1</inv:quantity>");
@@ -100,17 +100,37 @@ describe("Pohoda XML", () => {
     expect(v.xml).toContain("<inv:dateAccounting>2026-12-01</inv:dateAccounting>");
   });
 
-  it("koncept, stornovaný doklad a doklad v cizí měně v dávce nejsou – a ví se kolik", () => {
+  it("koncept a stornovaný doklad v dávce nejsou – a ví se kolik", () => {
     const v = pohodaXml(
-      [doklad({}), doklad({ id: "k", number: "KONCEPT-AAAA", status: "draft" }), doklad({ id: "s", number: "FV2026-0002", status: "cancelled" }), doklad({ id: "e", number: "FV2026-0003", currency: "EUR" })],
+      [doklad({}), doklad({ id: "k", number: "KONCEPT-AAAA", status: "draft" }), doklad({ id: "s", number: "FV2026-0002", status: "cancelled" })],
       polozky,
       volby,
     );
     expect(v.pocet).toBe(1);
-    expect(v.vynechano).toEqual({ koncepty: 1, stornovane: 1, ciziMena: 1 });
+    expect(v.vynechano).toEqual({ koncepty: 1, stornovane: 1 });
+    expect(v.ciziMena).toBe(0);
     expect(v.xml).not.toContain("KONCEPT-AAAA");
     expect(v.xml).not.toContain("FV2026-0002");
-    expect(v.xml).not.toContain("FV2026-0003");
+    // Příznak storna Pohoda při importu nepřijímá – v dávce nesmí být.
+    expect(v.xml).not.toContain("inv:storno");
+  });
+
+  it("doklad v cizí měně jde s částkami v cizí měně a kódem měny, bez tuzemských částek", () => {
+    const v = pohodaXml([doklad({ id: "e", number: "FV2026-0003", currency: "eur", rounding: 0 })], new Map([["e", polozky.get("i1") ?? []]]), volby);
+    expect(v.pocet).toBe(1);
+    expect(v.ciziMena).toBe(1);
+    expect(v.xml).toContain("<inv:foreignCurrency><typ:currency><typ:ids>EUR</typ:ids></typ:currency><typ:amount>1</typ:amount></inv:foreignCurrency>");
+    expect(v.xml).toMatch(/<inv:invoiceItem>[\s\S]*<inv:foreignCurrency><typ:unitPrice>[\d.]+<\/typ:unitPrice><\/inv:foreignCurrency>/);
+    expect(v.xml).not.toContain("inv:homeCurrency");
+    // Kurz Jobi neeviduje, do dávky se nevymýšlí.
+    expect(v.xml).not.toContain("typ:rate");
+  });
+
+  it("dobropis plátce je opravný daňový doklad, neplátce prostý dobropis", () => {
+    const d = doklad({ id: "d", number: "DB2026-0001", kind: "credit_note" });
+    const p = new Map([["d", polozky.get("i1") ?? []]]);
+    expect(pohodaXml([d], p, { ...volby, platce: () => true }).xml).toContain("<inv:invoiceType>issuedCorrectiveTax</inv:invoiceType>");
+    expect(pohodaXml([d], p, { ...volby, platce: () => false }).xml).toContain("<inv:invoiceType>issuedCreditNotice</inv:invoiceType>");
   });
 
   it("úhrada hotově a kartou se přenese, jinak platební příkaz", () => {

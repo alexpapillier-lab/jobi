@@ -3,7 +3,7 @@
  *
  * Komentář se ukládá až tlačítkem / Enterem. Dřív žil rozepsaný text jen
  * v paměti, takže po zavření detailu nebo obnovení stránky beze stopy
- * zmizel – obsluha si myslela, že komentář napsala (8. 12. 2026, iSwap).
+ * zmizel – obsluha si myslela, že komentář napsala (8. 12. 2026).
  * Klíč obsahuje servis i zakázku; prázdný text klíč maže.
  */
 const PREFIX = "jobi:koncept-komentare:";

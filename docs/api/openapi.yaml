@@ -270,7 +270,7 @@ paths:
                 value:
                   orders:
                     - external_id: SRV-2026-0123
-                      source: servis.iswap.cz
+                      source: servis.example.cz
                       customer: { name: Jan Novák, phone: "+420777123456", email: jan@example.cz, address: { street: Dlouhá 1, city: Praha, zip: "110 00" } }
                       device: { name: iPhone 13, serial: "356789123456789", passcode: "1234", accessories: obal }
                       issue: Prasklý displej, nereaguje dotyk
@@ -680,7 +680,7 @@ components:
       required: true
       schema: { type: string }
       description: Adresa servisu ve veřejném API (Nastavení → Základní údaje).
-      example: iswap-praha
+      example: ukazkovy-servis
     IfNoneMatch:
       name: If-None-Match
       in: header

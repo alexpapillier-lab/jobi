@@ -64,7 +64,7 @@ const OBDOBI = { start: new Date("2026-03-01T00:00:00+01:00"), end: new Date("20
 
 function vstup(): VstupExportu {
   return {
-    servis: "iSwap",
+    servis: "Ukázkový servis",
     obdobi: { typ: "month", od: OBDOBI.start, do: OBDOBI.end },
     predchoziObdobi: null,
     pobocka: null,
@@ -166,7 +166,7 @@ describe("exportDoMarkdownu", () => {
   const md = exportDoMarkdownu(sestavExportProAi(vstup()));
 
   it("má všechny oddíly a tabulky", () => {
-    for (const nadpis of ["# Statistiky servisu iSwap", "## Jak číst tento soubor", "## Klíčová čísla", "## Měsíční přehled", "## Zakázky podle stavu", "## Marže podle oprav", "## Technici", "## Doba zakázky", "## Kdy lidé chodí", "## Zákazníci (anonymně)", "## Zakázky (5)"]) {
+    for (const nadpis of ["# Statistiky servisu Ukázkový servis", "## Jak číst tento soubor", "## Klíčová čísla", "## Měsíční přehled", "## Zakázky podle stavu", "## Marže podle oprav", "## Technici", "## Doba zakázky", "## Kdy lidé chodí", "## Zákazníci (anonymně)", "## Zakázky (5)"]) {
       expect(md).toContain(nadpis);
     }
     expect(md).toContain("| Celkový příjem | 4 500 Kč |");

@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useCallback, useDeferredValue } from "react";
-import { ChevronDownIcon, XIcon } from "../components/icons";
+import { useEffect, useMemo, useState, useCallback, useDeferredValue } from "react";
 import { showToast } from "../components/Toast";
 import { reportError } from "../lib/reportError";
 import { supabase } from "../lib/supabaseClient";
@@ -30,7 +29,7 @@ import {
 } from "./Customers/zakaznici";
 import "./Customers/zakaznici.css";
 import { useNovyVzhled } from "../theme/useNovyVzhled";
-import { sousedniZaznam } from "../lib/sousedniZaznam";
+import { PanelZaznamu } from "../components/PanelZaznamu";
 
 type CustomersProps = {
   activeServiceId: string | null;
@@ -558,25 +557,8 @@ export default function Customers({
    */
   const novyVzhled = useNovyVzhled();
   const vPanelu = novyVzhled && !isNarrow;
-  const panelRef = useRef<HTMLDivElement>(null);
   const poradi = useMemo(() => radky.map((r) => r.zakaznik.id), [radky]);
-  const soused = sousedniZaznam(poradi, openId);
   const dialogOtevreny = formular !== null || slouceni !== null || importOpen;
-  useEffect(() => {
-    if (!vPanelu || !openId || dialogOtevreny) return;
-    const naKlavesu = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      // Stránka zůstává připojená i na pozadí; skrytý panel na Esc nereaguje.
-      if (!panelRef.current || panelRef.current.getClientRects().length === 0) return;
-      // Esc nejdřív patří tomu, co je otevřené nad panelem (nabídka, okno, rozepsané pole).
-      const cil = e.target as HTMLElement | null;
-      if (cil?.closest('[role="dialog"], [role="menu"]')) return;
-      if (cil && (cil.tagName === "INPUT" || cil.tagName === "TEXTAREA" || cil.tagName === "SELECT" || cil.isContentEditable)) return;
-      setOpenId(null);
-    };
-    window.addEventListener("keydown", naKlavesu);
-    return () => window.removeEventListener("keydown", naKlavesu);
-  }, [vPanelu, openId, dialogOtevreny]);
 
   return (
     <div className="zk-stranka">
@@ -680,29 +662,8 @@ export default function Customers({
           />
         )}
 
-        {(vPanelu ? !!selectedCustomer : !isNarrow || selectedCustomer) && (
-          <div
-            ref={panelRef}
-            style={{ minWidth: 0 }}
-            className={vPanelu ? "zaz-panel" : undefined}
-            role={vPanelu ? "complementary" : undefined}
-            aria-label={vPanelu ? "Karta zákazníka" : undefined}
-            data-panel-zaznamu={vPanelu ? "" : undefined}
-          >
-            {vPanelu && (
-              <div className="zaz-panel__lista">
-                <span className="zaz-panel__poradi">{soused.pozice > 0 ? `${soused.pozice} z ${poradi.length}` : ""}</span>
-                <button type="button" className="zaz-panel__tl" aria-label="Předchozí zákazník" title="Předchozí zákazník" disabled={!soused.predchozi} onClick={() => soused.predchozi && otevrit(soused.predchozi)}>
-                  <ChevronDownIcon size={16} />
-                </button>
-                <button type="button" className="zaz-panel__tl zaz-panel__tl--dalsi" aria-label="Další zákazník" title="Další zákazník" disabled={!soused.dalsi} onClick={() => soused.dalsi && otevrit(soused.dalsi)}>
-                  <ChevronDownIcon size={16} />
-                </button>
-                <button type="button" className="zaz-panel__tl" aria-label="Zavřít kartu zákazníka" title="Zavřít (Esc)" onClick={() => setOpenId(null)}>
-                  <XIcon size={16} />
-                </button>
-              </div>
-            )}
+        {(() => {
+          const karta = (
             <CustomerDetail
               customer={selectedCustomer}
               souhrn={openId ? souhrn(openId) : prazdnySouhrn()}
@@ -729,8 +690,16 @@ export default function Customers({
               onZalozitStitek={zalozitStitek}
               onSloucit={smiUpravovat ? (zdroj) => setSlouceni({ zdroj }) : undefined}
             />
-          </div>
-        )}
+          );
+          if (vPanelu) {
+            return selectedCustomer && openId ? (
+              <PanelZaznamu nazev="Karta zákazníka" ceho="zákazník" poradi={poradi} otevreny={openId} onOtevrit={otevrit} onZavrit={() => setOpenId(null)} blokovano={dialogOtevreny}>
+                {karta}
+              </PanelZaznamu>
+            ) : null;
+          }
+          return !isNarrow || selectedCustomer ? <div style={{ minWidth: 0 }}>{karta}</div> : null;
+        })()}
       </div>
 
       <SloucitZakazniky
