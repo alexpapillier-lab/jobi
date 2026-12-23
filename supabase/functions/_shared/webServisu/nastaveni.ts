@@ -8,10 +8,17 @@
  * co zná, a délky textů mají strop.
  */
 
-export const SABLONY = ["dilna"] as const;
+export const SABLONY = ["dilna", "atelier", "puls"] as const;
 export type Sablona = (typeof SABLONY)[number];
 
-export const PISMA = ["bezpatkove", "patkove", "technicke"] as const;
+export const NAZVY_SABLON: Record<Sablona, { nazev: string; popis: string }> = {
+  dilna: { nazev: "Dílna", popis: "Věcná a technická: mřížka, bezpatkové písmo, ceník jako tabulka." },
+  atelier: { nazev: "Ateliér", popis: "Klidná a elegantní: patkové písmo, hodně místa, ceník jako lístek." },
+  puls: { nazev: "Puls", popis: "Výrazná a tmavá: velké nadpisy, zaoblené panely, svítivá barva." },
+};
+
+/** „sablona“ = písmo, které k šabloně patří (Dílna bezpatkové, Ateliér patkové). */
+export const PISMA = ["sablona", "bezpatkove", "patkove", "technicke"] as const;
 export type PismoNadpisu = (typeof PISMA)[number];
 
 /** Sekce, které jde vypnout a seřadit. Úvod a patička jsou vždy. */
@@ -47,7 +54,7 @@ export type WebNastaveni = {
   poradi: SekceWebu[];
 };
 
-export const AKCENT_SABLONY: Record<Sablona, string> = { dilna: "#ff4f1a" };
+export const AKCENT_SABLONY: Record<Sablona, string> = { dilna: "#ff4f1a", atelier: "#1f4d3a", puls: "#c8ff3e" };
 
 export const MAX = { obor: 80, nadpis: 120, podtitul: 300, onas: 1500, otazka: 160, odpoved: 600, otazek: 12 } as const;
 
@@ -56,7 +63,7 @@ export const VYCHOZI_WEB: WebNastaveni = {
   sablona: "dilna",
   akcent: null,
   rohy: 3,
-  pismo: "bezpatkove",
+  pismo: "sablona",
   obor: "",
   nadpis: "",
   podtitul: "",
@@ -95,7 +102,7 @@ export function normalizujWeb(raw: unknown): WebNastaveni {
     sablona: (SABLONY as readonly unknown[]).includes(r.sablona) ? (r.sablona as Sablona) : "dilna",
     akcent: jeBarva(r.akcent) ? r.akcent.toLowerCase() : null,
     rohy,
-    pismo: (PISMA as readonly unknown[]).includes(r.pismo) ? (r.pismo as PismoNadpisu) : "bezpatkove",
+    pismo: (PISMA as readonly unknown[]).includes(r.pismo) ? (r.pismo as PismoNadpisu) : "sablona",
     obor: text(r.obor, MAX.obor),
     nadpis: text(r.nadpis, MAX.nadpis),
     podtitul: text(r.podtitul, MAX.podtitul),

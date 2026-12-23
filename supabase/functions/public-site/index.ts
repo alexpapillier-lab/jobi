@@ -7,7 +7,7 @@ import { nastaveniFormulare } from "../_shared/objednavky.ts";
 import { nastaveniZConfigu } from "../_shared/rezervaceServis.ts";
 import { sestavKatalog } from "../_shared/verejnyKatalog.ts";
 import { adresaWebu, normalizujWeb, prekazkaAdresyWebu, profilWebu, smiWebVen } from "../_shared/webServisu/nastaveni.ts";
-import { cspWebu, otiskSkriptu, vykresliWeb } from "../_shared/webServisu/vykresli.ts";
+import { CESTA_MODELU, cspWebu, otiskSkriptu, sitemapWebu, strankyModelu, vykresliWeb } from "../_shared/webServisu/vykresli.ts";
 
 /**
  * Web servisu – hotová stránka v HTML. Bez přihlášení.
@@ -46,8 +46,13 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "GET" && req.method !== "HEAD") return new Response("Podporováno je jen GET", { status: 405, headers: cors });
 
-  const slug = new URL(req.url).searchParams.get("service")?.trim().toLowerCase() ?? "";
+  const dotaz = new URL(req.url).searchParams;
+  const slug = dotaz.get("service")?.trim().toLowerCase() ?? "";
   if (prekazkaAdresyWebu(slug)) return nenalezeno();
+  // Cesta na webu servisu: úvod, sitemap, nebo stránka modelu. Nic jiného web nemá.
+  const cesta = dotaz.get("path") || "/";
+  const model = /^\/oprava\/([a-z0-9-]{1,80})$/.exec(cesta)?.[1] ?? null;
+  if (cesta !== "/" && cesta !== "/sitemap.xml" && !model) return nenalezeno();
 
   const url = Deno.env.get("SUPABASE_URL")!;
   const svc = createClient(url, tajnyKlic()!);
@@ -112,10 +117,21 @@ serve(async (req) => {
     ? `https://api.appjobi.com/v1/booking.js?service=${encodeURIComponent(slug)}`
     : `${url}/functions/v1/public-booking/embed.js?service=${encodeURIComponent(slug)}`;
 
+  const katalog = sestavKatalog(servis, znacky.data ?? [], kategorie.data ?? [], modely.data ?? [], opravy.data ?? []);
+  if (cesta === "/sitemap.xml") {
+    return new Response(sitemapWebu(adresaWebu(slug), web, katalog), {
+      headers: { ...cors, "Content-Type": "application/xml; charset=utf-8", "X-Jobi-Xml": "1", "Cache-Control": "public, max-age=300" },
+    });
+  }
+  // Stránky modelů jsou jen u webu, který ceník ukazuje.
+  const stranka = model && web.sekce.cenik ? strankyModelu(katalog).find((s) => s.adresa === model) ?? null : null;
+  if (model && !stranka) return nenalezeno();
+
   const html = vykresliWeb({
     profil: profilWebu(servis.name, config, pobocky.data ?? []),
     web,
-    katalog: sestavKatalog(servis, znacky.data ?? [], kategorie.data ?? [], modely.data ?? [], opravy.data ?? []),
+    katalog,
+    stranka,
     adresa: adresaWebu(slug),
     objednavkaSkript: maFormular ? `${url}/functions/v1/public-order-form/embed.js?service=${encodeURIComponent(slug)}` : null,
     rezervaceSkript: maRezervace ? skriptRezervaci : null,

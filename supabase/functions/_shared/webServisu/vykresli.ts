@@ -12,7 +12,7 @@
  */
 import { escapeHtml as e } from "../html.ts";
 import type { VerejnyKatalog, VerejnaOprava } from "../verejnyKatalog.ts";
-import { AKCENT_SABLONY, barvaTextuNa, type ProfilWebu, type SekceWebu, type WebNastaveni } from "./nastaveni.ts";
+import { AKCENT_SABLONY, barvaTextuNa, type PismoNadpisu, type ProfilWebu, type Sablona, type SekceWebu, type WebNastaveni } from "./nastaveni.ts";
 
 export type VstupWebu = {
   profil: ProfilWebu;
@@ -28,6 +28,8 @@ export type VstupWebu = {
   fonty: string;
   /** Náhled v aplikaci: noindex a žádné načítání formuláře. */
   nahled?: boolean;
+  /** Stránka jednoho modelu (/oprava/<adresa>); bez ní úvodní stránka. */
+  stranka?: StrankaModelu | null;
 };
 
 /* ---------- ceník jako strom ---------- */
@@ -135,6 +137,16 @@ export function cspWebu(otisk: string, puvodFunkci: string | null, rezervace = f
 
 /* ---------- šablona Dílna ---------- */
 
+const PATKOVE = `"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif`;
+const BEZPATKOVE = `"Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif`;
+
+/** Barvy a základní písmo šablony; akcent, rohy a písmo nadpisů si servis mění sám. */
+const VZHLED: Record<Sablona, { bg: string; plocha: string; text: string; tlum: string; linka: string; font: string; nadpis: Exclude<PismoNadpisu, "sablona"> }> = {
+  dilna: { bg: "#f3f2ee", plocha: "#fbfaf8", text: "#15171b", tlum: "#62666e", linka: "#d6d3cb", font: BEZPATKOVE, nadpis: "bezpatkove" },
+  atelier: { bg: "#f5efe4", plocha: "#fbf7ef", text: "#241f19", tlum: "#6f665a", linka: "#d9cfbe", font: PATKOVE, nadpis: "patkove" },
+  puls: { bg: "#0c0e11", plocha: "#16191e", text: "#f3f5f7", tlum: "#9aa1ab", linka: "#2a2f37", font: BEZPATKOVE, nadpis: "bezpatkove" },
+};
+
 const PISMO_NADPISU = {
   bezpatkove: `"Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif`,
   patkove: `"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif`,
@@ -208,6 +220,7 @@ details.mod>summary small{font:400 12.5px var(--mono);opacity:.7;white-space:now
 .opr .c{font:500 15px var(--mono);white-space:nowrap}
 .opr .tl{padding:8px 12px;font-size:14px}
 .pozn{margin-top:14px;font-size:14px;color:var(--tlum)}
+.vic{margin:0;padding:10px 16px;border-top:1px solid var(--linka);font-size:13.5px;color:var(--tlum)}
 .kroky{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--text);margin:0;padding:0;list-style:none}
 .kroky li{padding:20px 20px 0 0;border-right:1px solid var(--linka)}
 .kroky li+li{padding-left:20px}
@@ -223,7 +236,7 @@ details.mod>summary small{font:400 12.5px var(--mono);opacity:.7;white-space:now
 .zp>label{display:inline-flex;align-items:center;margin:0 8px 14px 0;padding:10px 14px;border:1px solid var(--text);border-radius:var(--r);font:600 14px var(--font);cursor:pointer}
 .zp>input:checked+label{background:var(--text);color:var(--bg)}.zp>input:focus-visible+label{outline:2px solid var(--akcent);outline-offset:2px}
 .zp-p{display:none}#zp-r:checked~.zp-pr,#zp-o:checked~.zp-po{display:block}
-#jobi-rezervace .jobi-rez{--jobi-akcent:var(--akcent)}
+#jobi-rezervace .jobi-rez{--jobi-akcent:var(--akcent)}#jobi-rezervace .jobi-rez__odeslat{color:var(--na)}
 .faq summary::after{content:"+";font:400 22px var(--mono);color:var(--akcent)}
 .faq details[open] summary::after{content:"–"}
 .faq summary::-webkit-details-marker{display:none}
@@ -237,6 +250,7 @@ details.mod>summary small{font:400 12.5px var(--mono);opacity:.7;white-space:now
 .pata .w{display:flex;gap:20px;flex-wrap:wrap;justify-content:space-between}
 .pata a{color:inherit}
 .dole{display:none}
+.oblouk{display:none}
 @media (max-width:900px){
 .hl nav{display:none}.hl .w{height:56px}.hl .tl{margin-left:auto;padding:9px 12px;font-size:14px}
 .hero .w{padding-block:40px}section{padding-block:44px}
@@ -247,6 +261,152 @@ details.mod>summary small{font:400 12.5px var(--mono);opacity:.7;white-space:now
 .dole .tl{justify-content:center}.dole.j{grid-template-columns:1fr}
 }`;
 
+/**
+ * Šablona Ateliér: stejná kostra stránky, jiný vzhled i rozvržení (úvod ve
+ * dvou sloupcích s obloukem, ceník jako lístek uprostřed, kroky s římskými
+ * číslicemi, iniciála v „O nás“). Pravidla jsou pod třídou .s-atelier, takže
+ * přebíjejí základ bez !important.
+ */
+const CSS_ATELIER = `.s-atelier{font-size:18px;line-height:1.65}
+.s-atelier h1,.s-atelier h2,.s-atelier h3{font-weight:400;letter-spacing:-.015em}
+.s-atelier h2{font-size:clamp(32px,4.6vw,54px);line-height:1.05;text-wrap:balance}
+.s-atelier .mono{font:500 12px/1.4 var(--sans);letter-spacing:.16em;color:var(--akcent)}
+.s-atelier .tl{font:500 13px var(--sans);letter-spacing:.12em;text-transform:uppercase;padding:15px 24px}
+.s-atelier .tl.ob{box-shadow:none;padding:0 0 3px;border-radius:0;border-bottom:1px solid currentColor}
+.s-atelier .lista{font:400 12.5px/1.3 var(--sans)}
+.s-atelier .hl .w{height:76px}
+.s-atelier .logo{font:italic 400 25px var(--nadpis)}
+.s-atelier .logo i{display:none}
+.s-atelier .hl nav{font:400 14px var(--sans)}
+.s-atelier .hero{background:none}
+.s-atelier .hero::before{display:none}
+.s-atelier .hero .w{display:grid;grid-template-columns:1.15fr .85fr;gap:64px;align-items:center;padding-block:72px}
+.s-atelier .hero h1{font-size:clamp(44px,7vw,92px);font-weight:400;line-height:1;margin:22px 0 26px}
+.s-atelier .hero p{font-size:20px;margin-bottom:34px}
+.s-atelier .hero .ak{gap:26px;align-items:center}
+.s-atelier .oblouk{display:block;aspect-ratio:4/5;border-radius:999px 999px var(--r) var(--r);background:var(--akcent);background-image:radial-gradient(circle at 30% 25%,rgba(255,255,255,.38),transparent 70%),repeating-radial-gradient(circle at 50% 110%,transparent 0 38px,rgba(255,255,255,.1) 38px 39px)}
+.s-atelier section{padding-block:96px}
+.s-atelier .nad{text-align:center;margin-bottom:36px}
+.s-atelier .nad p{margin:16px auto 0;max-width:32em}
+.s-atelier .hled{margin-inline:auto;max-width:560px}
+.s-atelier .hled input{font:italic 400 22px var(--font);border:0;border-bottom:1px solid var(--text);border-radius:0;background:none;padding:10px 0;text-align:center}
+.s-atelier .sk{max-width:760px;margin-inline:auto;margin-top:40px}
+.s-atelier .sk>h3{font:italic 400 24px var(--nadpis);letter-spacing:0;text-transform:none;color:var(--text);text-align:center;margin-bottom:14px}
+.s-atelier .cen{position:relative;border:1px solid var(--linka);padding:12px 34px 16px;overflow:visible}
+.s-atelier .cen::before{content:"";position:absolute;inset:6px;border:1px solid var(--linka);pointer-events:none}
+.s-atelier details.mod>summary{padding:14px 0;font-size:20px;font-weight:400}
+.s-atelier details.mod>summary:hover{background:none;color:var(--akcent)}
+.s-atelier details.mod[open]>summary{background:none;color:var(--akcent);font-style:italic}
+.s-atelier details.mod>summary small{font:400 13px var(--sans)}
+.s-atelier .opr li{padding:12px 0;border-top:1px dotted var(--tlum)}
+.s-atelier .opr p{font:400 14px var(--sans)}
+.s-atelier .opr .t{font:400 13px var(--sans)}
+.s-atelier .opr .c{font:italic 400 20px var(--font)}
+.s-atelier .opr .tl{padding:9px 14px;font-size:11px}
+.s-atelier .vic{padding:10px 0;font:400 13.5px var(--sans)}
+.s-atelier .pozn{text-align:center;font:400 15px var(--sans)}
+.s-atelier .zp{text-align:center}
+.s-atelier .zp>label{font:500 12px var(--sans);letter-spacing:.12em;text-transform:uppercase;border-color:var(--linka);border-radius:99px}
+.s-atelier .zp-p{text-align:left}
+.s-atelier .kroky{grid-template-columns:1fr;max-width:760px;margin-inline:auto;border-top:0;counter-reset:krok}
+.s-atelier .kroky li,.s-atelier .kroky li+li{display:grid;grid-template-columns:86px 1fr;padding:26px 0;border-right:0;border-bottom:1px solid var(--linka);counter-increment:krok}
+.s-atelier .kroky li:last-child{border-bottom:0}
+.s-atelier .kroky b{grid-row:1/3;font-size:0}
+.s-atelier .kroky b::before{content:counter(krok,upper-roman) ".";font:italic 400 44px/1 var(--nadpis);color:var(--akcent)}
+.s-atelier .kroky h3{font-size:26px;margin:0 0 6px}
+.s-atelier .kroky p{font-size:17px}
+.s-atelier .onas .w{max-width:760px}
+.s-atelier .onas .mono,.s-atelier .onas h2{text-align:center}
+.s-atelier .onas p{font-size:22px;margin-top:28px;max-width:none}
+.s-atelier .onas p::first-letter{font:italic 400 3.6em/.82 var(--nadpis);float:left;padding:6px 12px 0 0;color:var(--akcent)}
+.s-atelier .faq .w{grid-template-columns:1fr;gap:36px;max-width:760px;text-align:center}
+.s-atelier .faq details{text-align:left}
+.s-atelier .faq summary{font:italic 400 23px var(--nadpis)}
+.s-atelier .faq summary::after{font-family:var(--sans)}
+.s-atelier .faq details p{font-size:17px}
+.s-atelier .pob{text-align:center}
+.s-atelier .pob h3{font:500 12px var(--sans);letter-spacing:.16em;color:var(--akcent)}
+.s-atelier .pob .v{font:italic 400 26px/1.3 var(--nadpis)}
+.s-atelier .pob p{font:400 16px/1.6 var(--sans)}
+.s-atelier .pata{font:400 13px var(--sans);text-align:center}
+.s-atelier .pata .w{justify-content:center}
+.s-atelier .dole{border-top-color:var(--linka)}
+@media (max-width:900px){
+.s-atelier{font-size:17px}
+.s-atelier .hl .w{height:60px}.s-atelier .logo{font-size:21px}.s-atelier .hl .tl{padding:11px 14px;font-size:11px}
+.s-atelier .hero .w{grid-template-columns:1fr;gap:32px;padding-block:44px}.s-atelier .oblouk{aspect-ratio:5/3}
+.s-atelier section{padding-block:60px}
+.s-atelier .cen{padding:8px 20px 12px}
+.s-atelier .kroky li,.s-atelier .kroky li+li{grid-template-columns:64px 1fr;padding:22px 0}
+.s-atelier .dole .tl{padding:13px 10px}.s-atelier .dole .tl.ob{border:0;text-decoration:underline;text-underline-offset:4px}
+}`;
+
+/**
+ * Šablona Puls: tmavá, sekce jako zaoblené panely, plovoucí hlavička,
+ * obří nadpis verzálkami, ceník jako samostatné karty modelů. Zaoblení
+ * panelů se odvozuje od nastavení rohů (--r), tlačítka jsou vždy pilulky.
+ */
+const CSS_PULS = `.s-puls{color-scheme:dark}
+.s-puls h1,.s-puls h2,.s-puls h3{font-weight:700;letter-spacing:-.04em}
+.s-puls h2{font-size:clamp(34px,5.4vw,64px);line-height:.98}
+.s-puls .mono{font:600 13px/1.4 var(--font);letter-spacing:.08em;color:var(--akcent)}
+.s-puls .tl{font-weight:700;padding:13px 20px;border-radius:99px;justify-content:center}
+.s-puls .tl.ob{background:var(--plocha);box-shadow:inset 0 0 0 1px var(--linka)}
+.s-puls .lista{border:0;font:500 13px/1.3 var(--font)}
+.s-puls .hl{top:0;padding-top:10px;background:linear-gradient(var(--bg) 55%,transparent);border:0;margin-bottom:6px}
+.s-puls .hl .w{height:auto;gap:6px;padding:7px 7px 7px 20px;max-width:1132px;border-radius:99px;background:rgba(22,25,30,.86);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:inset 0 0 0 1px var(--linka)}
+.s-puls .logo{font-weight:700;font-size:19px;letter-spacing:-.03em;margin-right:auto}
+.s-puls .logo i{width:12px;height:12px;border-radius:50%;background:var(--akcent);font-size:0}
+.s-puls .hl nav{gap:0;margin-left:0}
+.s-puls .hl nav a{padding:9px 14px;border-radius:99px;font-size:14px;font-weight:500}
+.s-puls .hl nav a:hover{background:var(--bg)}
+.s-puls .hero{background:none;border:0}
+.s-puls .hero::before{inset:auto -10% 0 auto;width:60%;height:70%;background:radial-gradient(ellipse at 70% 60%,var(--akcent),transparent 65%);opacity:.14;filter:blur(40px)}
+.s-puls .hero .w{padding-block:56px 44px}
+.s-puls .hero h1{font-size:clamp(48px,10.5vw,148px);font-weight:700;text-transform:uppercase;letter-spacing:-.055em;line-height:.96;max-width:none;margin:18px 0 26px}
+.s-puls .hero p{font-size:20px}
+.s-puls main{gap:10px;padding-bottom:40px}
+.s-puls section{border:0;padding-block:0}
+.s-puls section>.w{background:var(--plocha);border-radius:calc(var(--r)*1.6 + 8px);padding:clamp(22px,4vw,52px);box-shadow:inset 0 0 0 1px var(--linka);max-width:1132px}
+.s-puls .hled input{border:0;border-radius:99px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--linka);padding:15px 22px}
+.s-puls .sk>h3{font:600 13px var(--font);letter-spacing:.08em}
+.s-puls .cen{border:0;background:none;display:grid;gap:8px;overflow:visible}
+.s-puls details.mod,.s-puls details.mod:last-child{border:0;border-radius:calc(var(--r) + 6px);background:var(--bg);box-shadow:inset 0 0 0 1px var(--linka);overflow:hidden}
+.s-puls details.mod>summary{padding:18px 20px;font-size:18px;font-weight:700;letter-spacing:-.02em}
+.s-puls details.mod>summary:hover{background:none;box-shadow:inset 0 0 0 1px var(--akcent);border-radius:inherit}
+.s-puls details.mod[open]>summary{background:var(--akcent);color:var(--na)}
+.s-puls details.mod>summary small{font:600 13px var(--font);opacity:.8}
+.s-puls .opr li{padding:14px 20px}
+.s-puls .vic{padding:12px 20px}
+.s-puls .opr .t{font:500 13px var(--font)}
+.s-puls .opr .c{font:700 17px var(--font);letter-spacing:-.02em}
+.s-puls .zp>label{border-radius:99px;border-color:var(--linka);font-weight:600}
+.s-puls .zp>input:checked+label{background:var(--akcent);color:var(--na);border-color:var(--akcent)}
+.s-puls .kroky{border-top:0;gap:10px}
+.s-puls .kroky li,.s-puls .kroky li+li{padding:22px;border:0;border-radius:calc(var(--r) + 6px);background:var(--bg);box-shadow:inset 0 0 0 1px var(--linka)}
+.s-puls .kroky li:first-child{background:var(--akcent);color:var(--na);box-shadow:none}
+.s-puls .kroky li:first-child b,.s-puls .kroky li:first-child p{color:inherit}
+.s-puls .kroky b{font:700 34px/1 var(--font);letter-spacing:-.04em}
+.s-puls .kroky h3{font-size:22px;margin-top:38px}
+.s-puls .onas p{font-size:clamp(20px,2.6vw,30px);line-height:1.35;letter-spacing:-.02em;font-weight:500;max-width:30em}
+.s-puls .faq details{border:0;border-radius:calc(var(--r) + 6px);background:var(--bg);box-shadow:inset 0 0 0 1px var(--linka);padding:0 20px;margin-bottom:8px}
+.s-puls .faq details:last-child{border:0}
+.s-puls .faq summary{font-weight:700;letter-spacing:-.02em}
+.s-puls .pob>div{padding:22px;border-radius:calc(var(--r) + 6px);background:var(--bg);box-shadow:inset 0 0 0 1px var(--linka)}
+.s-puls .pob{gap:10px}
+.s-puls .pob h3{font:600 13px var(--font);letter-spacing:.08em;color:var(--akcent)}
+.s-puls .pob .v{font-size:26px;font-weight:700;letter-spacing:-.03em}
+.s-puls .dole{border-top-color:var(--linka)}
+@media (max-width:900px){
+.s-puls .hl .w{margin-inline:10px;padding-left:16px}
+.s-puls .hero .w{padding-block:32px}
+.s-puls section{padding-inline:10px}
+.s-puls .kroky li,.s-puls .kroky li+li{padding:20px!important}.s-puls .kroky h3{margin-top:16px}
+.s-puls .opr li{padding:14px 16px}
+}`;
+
+const CSS_SABLONY: Record<Sablona, string> = { dilna: "", atelier: CSS_ATELIER, puls: CSS_PULS };
+
 const KROKY: [string, string][] = [
   ["Vyberete opravu", "V ceníku najdete své zařízení a cenu znáte dřív, než vyrazíte."],
   ["Předáte zařízení", "Přinesete ho osobně, nebo se s námi domluvíte na jiném způsobu předání."],
@@ -254,6 +414,47 @@ const KROKY: [string, string][] = [
 ];
 
 const telOdkaz = (t: string) => `tel:${t.replace(/[^\d+]/g, "")}`;
+
+/** Stránka modelu: vlastní adresa, titulek a ceník jen toho modelu. */
+export type StrankaModelu = { adresa: string; skupina: string; model: ModelCeniku };
+
+export const CESTA_MODELU = "/oprava/";
+const MAX_STRANEK = 2000;
+
+/** „iPhone 15 Pro Max“ → „iphone-15-pro-max“. */
+export function adresaModelu(nazev: string): string {
+  return nazev.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "");
+}
+
+/**
+ * Modely s veřejnou opravou a jejich adresy. Stejně pojmenované modely
+ * (stejný název u dvou značek) dostanou příponu -2, -3… v pořadí ceníku.
+ */
+export function strankyModelu(k: VerejnyKatalog): StrankaModelu[] {
+  const pouzite = new Set<string>();
+  const ven: StrankaModelu[] = [];
+  for (const s of stromCeniku(k).skupiny) {
+    for (const model of s.modely) {
+      if (ven.length >= MAX_STRANEK) return ven;
+      const zaklad = adresaModelu(model.nazev);
+      if (!zaklad) continue;
+      let adresa = zaklad;
+      for (let i = 2; pouzite.has(adresa); i++) adresa = `${zaklad}-${i}`;
+      pouzite.add(adresa);
+      ven.push({ adresa, skupina: s.nazev, model });
+    }
+  }
+  return ven;
+}
+
+const xml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** sitemap.xml: úvodní stránka a stránky modelů (jen když web ceník ukazuje). */
+export function sitemapWebu(adresa: string, web: WebNastaveni, k: VerejnyKatalog): string {
+  const adresy = [`${adresa}/`, ...(web.sekce.cenik ? strankyModelu(k).map((s) => `${adresa}${CESTA_MODELU}${s.adresa}`) : [])];
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+    adresy.map((a) => `<url><loc>${xml(a)}</loc></url>`).join("\n") + `\n</urlset>\n`;
+}
 
 function radekOpravy(o: VerejnaOprava, modelId: string, objednavat: Zpusoby): string {
   const slovo = objednavat.formular ? "Objednat" : "Rezervovat";
@@ -287,16 +488,27 @@ function blokObjednavky(v: VstupWebu, z: Zpusoby): string {
 }
 
 function sekceCenik(v: VstupWebu, objednavat: Zpusoby): string {
+  const dphVeta = v.katalog.vat.payer ? "Ceny jsou včetně DPH." : "Nejsme plátci DPH, ceny jsou konečné.";
+  if (v.stranka) {
+    const { model: m, skupina } = v.stranka;
+    return `<section id="cenik"><div class="w"><div class="nad"><div class="mono">${e(skupina)}</div><h2>Ceník oprav ${e(m.nazev)}</h2><p>${dphVeta} Když při opravě zjistíme něco navíc, nejdřív se ozveme.</p></div>` +
+      `<div class="sk"><div class="cen"><details class="mod" open><summary><span>${e(m.nazev)}</span>${m.od != null ? `<small>od ${kc(m.od)}</small>` : ""}</summary>` +
+      `<ul class="opr">${m.opravy.map((o) => radekOpravy(o, m.id, objednavat)).join("")}</ul></details></div></div>` +
+      `<p class="pozn"><a href="/#cenik">Celý ceník – všechna zařízení</a></p>` +
+      blokObjednavky(v, objednavat) + `</div></section>`;
+  }
+  const adresy = new Map(v.nahled ? [] : strankyModelu(v.katalog).map((s) => [s.model.id, s.adresa] as const));
   const { skupiny, obecne } = stromCeniku(v.katalog);
   if (skupiny.length === 0 && obecne.length === 0) {
     return `<section id="cenik"><div class="w"><div class="nad"><div class="mono">Ceník</div><h2>Kolik to bude stát</h2><p>Ceník připravujeme. Zavolejte nebo napište, cenu vám řekneme hned.</p></div></div></section>`;
   }
-  const dph = v.katalog.vat.payer ? "Ceny jsou včetně DPH." : "Nejsme plátci DPH, ceny jsou konečné.";
+  const dph = dphVeta;
   const telo = skupiny.map((s) =>
     `<div class="sk"><h3>${e(s.nazev)}</h3><div class="cen">` +
     s.modely.map((m) =>
       `<details class="mod" data-n="${e(s.nazev + " " + m.nazev)}"><summary><span>${e(m.nazev)}</span>${m.od != null ? `<small>od ${kc(m.od)}</small>` : ""}</summary>` +
-      `<ul class="opr">${m.opravy.map((o) => radekOpravy(o, m.id, objednavat)).join("")}</ul></details>`).join("") +
+      `<ul class="opr">${m.opravy.map((o) => radekOpravy(o, m.id, objednavat)).join("")}</ul>` +
+      (adresy.has(m.id) ? `<p class="vic"><a href="${CESTA_MODELU}${adresy.get(m.id)}">Opravy ${e(m.nazev)} na samostatné stránce</a></p>` : "") + `</details>`).join("") +
     `</div></div>`).join("") +
     (obecne.length
       ? `<div class="sk"><h3>Ostatní služby</h3><div class="cen"><details class="mod" data-n="Ostatní služby"${skupiny.length ? "" : " open"}><summary><span>Služby pro všechna zařízení</span></summary>` +
@@ -345,15 +557,29 @@ const NAV: Record<SekceWebu, string> = { cenik: "Ceník", postup: "Jak to probí
 export function vykresliWeb(v: VstupWebu): string {
   const { profil: p, web: w } = v;
   const akcent = w.akcent ?? AKCENT_SABLONY[w.sablona];
+  const vz = VZHLED[w.sablona];
+  const pismoNadpisu = PISMO_NADPISU[w.pismo === "sablona" ? vz.nadpis : w.pismo];
   const zpusoby: Zpusoby = { formular: !!v.objednavkaSkript && w.sekce.cenik, rezervace: !!v.rezervaceSkript && w.sekce.cenik, neco: false };
   zpusoby.neco = zpusoby.formular || zpusoby.rezervace;
   const objednavat = zpusoby.neco;
   const slovoAkce = zpusoby.formular ? "Objednat opravu" : "Rezervovat termín";
-  const nadpis = w.nadpis || `${p.nazev}${p.mesto ? ` – ${p.mesto}` : ""}`;
+  const st = v.stranka && w.sekce.cenik ? v.stranka : null;
   const obor = w.obor || "Servis a opravy";
-  const titulek = `${p.nazev} – ${obor.toLowerCase()}${p.mesto ? `, ${p.mesto}` : ""}`;
-  const popis = (w.podtitul || `${obor}${p.mesto ? ` – ${p.mesto}` : ""}. Ceník oprav a kontakt.`).slice(0, 200);
-  const casti = w.poradi.filter((k) => w.sekce[k]).map((k) => ({ k, html: sekce(k, v, zpusoby) })).filter((x) => x.html);
+  const nadpis = st ? `Oprava ${st.model.nazev}${p.mesto ? ` – ${p.mesto}` : ""}` : w.nadpis || `${p.nazev}${p.mesto ? ` – ${p.mesto}` : ""}`;
+  const titulek = st
+    ? `Oprava ${st.model.nazev} – ceník${p.mesto ? `, ${p.mesto}` : ""} | ${p.nazev}`
+    : `${p.nazev} – ${obor.toLowerCase()}${p.mesto ? `, ${p.mesto}` : ""}`;
+  const sCenou = st ? st.model.opravy.filter((o) => o.price_incl_vat > 0).slice(0, 3).map((o) => `${o.name} ${kc(o.price_incl_vat)}`).join(", ") : "";
+  const popis = (st
+    ? `Ceník oprav ${st.model.nazev}${p.mesto ? ` – ${p.mesto}` : ""}${sCenou ? `: ${sCenou}` : ""}. ${p.nazev}.`
+    : w.podtitul || `${obor}${p.mesto ? ` – ${p.mesto}` : ""}. Ceník oprav a kontakt.`).slice(0, 200);
+  const podtitul = st ? (st.model.od != null ? `Opravy ${st.model.nazev} od ${kc(st.model.od)}. Cenu znáte předem.` : "") : w.podtitul;
+  const kanonicka = st ? `${v.adresa}${CESTA_MODELU}${st.adresa}` : `${v.adresa}/`;
+  // Stránka modelu má jen ceník toho modelu a kontakt; ostatní sekce jsou na úvodní stránce.
+  const naStrance = (k: SekceWebu) => !st || k === "cenik" || k === "kontakt";
+  const vsechny = w.poradi.filter((k) => w.sekce[k]);
+  const casti = vsechny.filter(naStrance).map((k) => ({ k, html: sekce(k, st ? v : { ...v, stranka: null }, zpusoby) })).filter((x) => x.html);
+  const doma = st ? "/" : "";
   const prvni = p.pobocky[0];
   const adresa1 = [prvni?.ulice, [prvni?.psc, prvni?.mesto].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   const maCenik = casti.some((x) => x.k === "cenik");
@@ -366,6 +592,9 @@ export function vykresliWeb(v: VstupWebu): string {
     "@type": "LocalBusiness",
     name: p.nazev,
     url: v.adresa,
+    ...(st
+      ? { makesOffer: st.model.opravy.filter((o) => o.price_incl_vat > 0).slice(0, 40).map((o) => ({ "@type": "Offer", name: `${o.name} – ${st.model.nazev}`, price: o.price_incl_vat, priceCurrency: "CZK" })) }
+      : {}),
     ...(p.telefon ? { telephone: p.telefon } : {}),
     ...(p.email ? { email: p.email } : {}),
     ...(prvni && (prvni.ulice || prvni.mesto)
@@ -382,31 +611,31 @@ export function vykresliWeb(v: VstupWebu): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${e(titulek)}</title>
 <meta name="description" content="${e(popis)}">
-${v.nahled ? `<meta name="robots" content="noindex">` : `<link rel="canonical" href="${e(v.adresa)}/">`}
+${v.nahled ? `<meta name="robots" content="noindex">` : `<link rel="canonical" href="${e(kanonicka)}">`}
 <meta property="og:type" content="website">
 <meta property="og:title" content="${e(titulek)}">
 <meta property="og:description" content="${e(popis)}">
-<meta property="og:url" content="${e(v.adresa)}/">
+<meta property="og:url" content="${e(kanonicka)}">
 <meta property="og:locale" content="cs_CZ">
-<meta name="theme-color" content="#f3f2ee">
-<style>${fontFace(v.fonty)}:root{--bg:#f3f2ee;--plocha:#fbfaf8;--text:#15171b;--tlum:#62666e;--linka:#d6d3cb;--akcent:${akcent};--na:${barvaTextuNa(akcent)};--r:${w.rohy}px;--font:"Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--nadpis:${PISMO_NADPISU[w.pismo]};--mono:"Plex Mono",ui-monospace,"SF Mono",Menlo,monospace}
-${CSS}</style>
+<meta name="theme-color" content="${vz.bg}">
+<style>${fontFace(v.fonty)}:root{--bg:${vz.bg};--plocha:${vz.plocha};--text:${vz.text};--tlum:${vz.tlum};--linka:${vz.linka};--akcent:${akcent};--na:${barvaTextuNa(akcent)};--r:${w.rohy}px;--font:${vz.font};--sans:${BEZPATKOVE};--nadpis:${pismoNadpisu};--mono:"Plex Mono",ui-monospace,"SF Mono",Menlo,monospace}
+${CSS}${CSS_SABLONY[w.sablona]}</style>
 <script type="application/ld+json">${ldText}</script>
 </head>
-<body>
+<body class="s-${w.sablona}">
 <a class="sr" href="#obsah">Přeskočit na obsah</a>
 <div class="lista"><div class="w"><span>${e(adresa1 || obor)}</span>${p.telefon ? `<a href="${e(telOdkaz(p.telefon))}">${e(p.telefon)}</a>` : ""}</div></div>
 <header class="hl"><div class="w">
-<a class="logo" href="#"><i aria-hidden="true">${e(p.nazev.trim().charAt(0).toUpperCase())}</i><span>${e(p.nazev)}</span></a>
-<nav aria-label="Hlavní">${casti.map((x) => `<a href="#${x.k}">${NAV[x.k]}</a>`).join("")}</nav>
+<a class="logo" href="${st ? "/" : "#"}"><i aria-hidden="true">${e(p.nazev.trim().charAt(0).toUpperCase())}</i><span>${e(p.nazev)}</span></a>
+<nav aria-label="Hlavní">${(st ? vsechny : casti.map((x) => x.k)).map((k) => `<a href="${naStrance(k) ? "" : doma}#${k}">${NAV[k]}</a>`).join("")}</nav>
 ${objednavat ? `<a class="tl" href="#objednavka">${slovoAkce}</a>` : p.telefon ? `<a class="tl" href="${e(telOdkaz(p.telefon))}">Zavolat</a>` : ""}
 </div></header>
-<div class="hero"><div class="w">
+<div class="hero"><div class="w"><div>
 <div class="mono">${e(obor)}${p.mesto ? ` — ${e(p.mesto)}` : ""}</div>
 <h1>${e(nadpis)}</h1>
-${w.podtitul ? `<p>${e(w.podtitul)}</p>` : ""}
+${podtitul ? `<p>${e(podtitul)}</p>` : ""}
 <div class="ak">${hlavniAkce}${p.telefon ? `<a class="tl ob" href="${e(telOdkaz(p.telefon))}">${e(p.telefon)}</a>` : ""}</div>
-</div></div>
+</div><div class="oblouk" aria-hidden="true"></div></div></div>
 <main id="obsah">
 ${casti.map((x) => x.html).join("\n")}
 </main>
