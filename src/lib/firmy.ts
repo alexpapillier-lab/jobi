@@ -239,6 +239,29 @@ export function getCachedFirma(serviceId: string | null | undefined, firmaId: st
   return cache.get(serviceId)?.find((f) => f.id === firmaId) ?? null;
 }
 
+/** Hláška, když firmu dokladu nejde načíst – doklad se pak nevydá (ne na hlavní firmu). */
+export const CHYBA_FIRMA_NENACTENA = "Firmu zakázky se nepodařilo načíst, doklad by vyšel na jinou firmu. Zkontrolujte připojení a zkuste to znovu.";
+
+/**
+ * Firma pro doklad – nikdy potichu hlavní firma místo nenačtené.
+ *
+ * getCachedFirma vrací null i ve chvíli, kdy se seznam firem ještě nenačetl
+ * (hned po startu, po výpadku sítě); doklad zakázky jiné firmy by pak vyšel
+ * s údaji hlavní firmy. Tady se v tom případě seznam načte, a když firma
+ * pořád chybí, vyhodí se chyba.
+ */
+export async function zajistiFirmuDokladu(serviceId: string | null | undefined, firmaId: string | null | undefined): Promise<Firma | null> {
+  if (!firmaId) return null;
+  const zCache = getCachedFirma(serviceId, firmaId);
+  if (zCache) return zCache;
+  if (!serviceId) throw new Error(CHYBA_FIRMA_NENACTENA);
+  const { firmy, error } = await nactiFirmy(serviceId);
+  if (!error) setCachedFirmy(serviceId, firmy);
+  const firma = firmy.find((f) => f.id === firmaId);
+  if (!firma) throw new Error(CHYBA_FIRMA_NENACTENA);
+  return firma;
+}
+
 export function getCachedFirmy(serviceId: string | null | undefined): Firma[] {
   if (!serviceId) return [];
   return cache.get(serviceId) ?? [];
