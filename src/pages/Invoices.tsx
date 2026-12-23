@@ -14,6 +14,7 @@ import { safeLoadCompanyData, companyCacheBelongsTo, defaultCompanyData, type Co
 import { loadServiceConfig } from "../lib/serviceSettingsSync";
 import { computeLine, computeTotals, emptyLineItem, type InvoiceLineItem } from "../lib/invoiceMath";
 import { useSplatnostDni } from "../hooks/useSplatnostDni";
+import { radkyCastecneVratky } from "../lib/vratkaDobropis";
 import { useServiceVat, sazbaProNovouPolozku } from "../hooks/useServiceVat";
 import { invoiceNumberToVS, jeCisloKonceptu, konceptCislo } from "../lib/invoiceNumbering";
 import { AutoFakturyLista } from "./Invoices/AutoFakturyLista";
@@ -92,6 +93,9 @@ type Props = {
   onPrefillConsumed?: () => void;
   /** When set, open this invoice in the editor (e.g. from Zakázky "Přejít na fakturu"). */
   openInvoiceId?: string | null;
+  /** Vratka v Pokladně: založit koncept dobropisu k faktuře na vrácenou částku. */
+  dobropisKFakture?: { invoiceId: string; castka: number } | null;
+  onDobropisKFaktureConsumed?: () => void;
   onOpenInvoiceIdConsumed?: () => void;
   /** When user wants to go to the linked order from invoice detail. */
   onOpenTicket?: (ticketId: string) => void;
@@ -255,7 +259,7 @@ function snapshot(inv: Partial<Invoice>, items: EditorLineItem[]): string {
  * (InvoiceDetail). Modální okna pro e-mail a náhled PDF zůstávají tady,
  * protože pracují se stejnými akcemi jako detail.
  */
-export default function Invoices({ activeServiceId, prefillFromTicket, onPrefillConsumed, openInvoiceId, onOpenInvoiceIdConsumed, onOpenTicket, jenCteni = false }: Props) {
+export default function Invoices({ activeServiceId, prefillFromTicket, onPrefillConsumed, openInvoiceId, onOpenInvoiceIdConsumed, onOpenTicket, jenCteni = false, dobropisKFakture, onDobropisKFaktureConsumed }: Props) {
   /* Další firmy servisu: výběr firmy faktury a cache pro doklady a číselné řady. */
   const { firmy } = useFirmy(activeServiceId);
   const dph = useServiceVat(activeServiceId);
@@ -1154,19 +1158,44 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
 
   /** Dobropis k vystavené či zaplacené faktuře: stejné položky se zápornou cenou. */
   const vystavitDobropis = useCallback(
-    (inv: Invoice) =>
+    (inv: Invoice, vratka?: number) =>
       zalozOdvozenyDoklad(inv, "credit_note", {
         relatedInvoiceId: inv.id,
         // Zakázku dobropis nenese – v Zakázkách by se pak nabízel jako „faktura zakázky“.
         ticketId: null,
         notes: `Dobropis k faktuře ${inv.number} ze dne ${formatDate(inv.issue_date)}`,
-        polozky: (p) => p.map((it) => ({ ...radekZPolozky(it), unit_price: -it.unit_price })),
-        udalost: { credit_note_for: inv.id, credit_note_for_number: inv.number },
+        // Částečná vratka z Pokladny: jen vrácená částka, rozdělená podle sazeb faktury.
+        polozky: (p) => {
+          const rozpis = computeTotals(p.map(radekZPolozky), inv.currency).vat_breakdown;
+          const celkem = rozpis.reduce((s, r) => s + r.base + r.vat, 0);
+          if (vratka !== undefined && vratka > 0 && vratka < celkem - 0.005) return radkyCastecneVratky(rozpis, vratka, inv.number);
+          return p.map((it) => ({ ...radekZPolozky(it), unit_price: -it.unit_price }));
+        },
+        udalost: { credit_note_for: inv.id, credit_note_for_number: inv.number, ...(vratka !== undefined ? { vratka_z_pokladny: vratka } : {}) },
         hlaska: () => "Vytvořen koncept dobropisu",
         chyba: { code: "invoices.credit_note_failed", userMessage: "Dobropis se nepodařilo vytvořit", source: "Invoices.vystavitDobropis" },
       }),
     [zalozOdvozenyDoklad],
   );
+
+  // Vratka v Pokladně → koncept dobropisu k faktuře.
+  useEffect(() => {
+    if (!dobropisKFakture || !onDobropisKFaktureConsumed) return;
+    let zruseno = false;
+    (async () => {
+      const { data: inv, error } = await typedSupabase.from("invoices").select("*").eq("id", dobropisKFakture.invoiceId).single();
+      if (zruseno) return;
+      onDobropisKFaktureConsumed();
+      if (error || !inv) {
+        showToast("Fakturu k vratce se nepodařilo načíst, dobropis vystavte z detailu faktury.", "error");
+        return;
+      }
+      await vystavitDobropis(inv, dobropisKFakture.castka);
+    })();
+    return () => {
+      zruseno = true;
+    };
+  }, [dobropisKFakture, onDobropisKFaktureConsumed, vystavitDobropis]);
 
   /**
    * Vyúčtování zaplacené zálohy: běžná faktura se stejnými položkami a odečtem

@@ -111,6 +111,16 @@ Upravit a smazat jde jen **koncept**. Jakmile doklad vystavíte, jeho číslo, d
 
 Dál jde měnit stav dokladu (odesláno, zaplaceno), způsob a datum úhrady a interní poznámka.
 
+## Storno, dobropis a vratka
+
+**Stornovat** jde fakturu, která ještě neodešla zákazníkovi – typicky překlep, kterého si všimnete hned. Fakturu, kterou jste už **odeslali e-mailem**, stornovat nejde: opraví se **dobropisem** (v detailu faktury ⋯ → Vystavit dobropis). Zálohovou fakturu stornovat jde i po odeslání.
+
+Když v **Pokladně** vrátíte zákazníkovi peníze za platbu, ke které patří vystavená faktura, jobi nabídne **Vytvořit dobropis**. Vznikne koncept dobropisu k té faktuře: při vrácení celé částky se všemi položkami, při částečné vratce s jedním řádkem na vrácenou částku (u plátce rozděleným podle sazeb DPH). Koncept zkontrolujte a vystavte.
+
+## Uzamčení období
+
+V **Nastavení → Firma → Fakturace a DPH** si můžete zvolit den, do kterého jsou doklady **uzamčené** – třeba konec měsíce, za který už má podklady účetní. Doklad s datem vystavení do toho dne včetně pak nejde vystavit ani stornovat; opravíte ho dobropisem s novějším datem. Zaznamenat úhradu jde dál. Uzamčení je volitelné a po instalaci vypnuté; vypnete ho smazáním data.
+
 ## Variabilní symbol
 
 **Variabilní symbol** se odvodí z čísla dokladu a vpředu má číslici druhu: 1 pro fakturu, 2 pro zálohovou, 3 pro dobropis. Faktura FV2026-0001 tak má symbol 120260001. Bez toho by faktura a zálohová faktura se stejným pořadovým číslem měly symbol shodný a banka by platby nerozeznala. Symbol si můžete u konkrétního dokladu přepsat.
