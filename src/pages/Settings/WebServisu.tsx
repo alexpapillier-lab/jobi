@@ -7,7 +7,7 @@ import { nastaveniFormulare } from "../../../supabase/functions/_shared/objednav
 import { nastaveniZConfigu } from "../../../supabase/functions/_shared/rezervaceServis";
 import { sestavKatalog, type VerejnyKatalog } from "../../../supabase/functions/_shared/verejnyKatalog";
 import {
-  AKCENT_SABLONY, MAX, NAZVY_SEKCI, adresaWebu, jeBarva, normalizujWeb, prekazkaAdresyWebu, profilWebu,
+  AKCENT_SABLONY, MAX, NAZVY_SABLON, NAZVY_SEKCI, SABLONY, adresaWebu, jeBarva, normalizujWeb, prekazkaAdresyWebu, profilWebu,
   type PismoNadpisu, type ProfilWebu, type RadekPobocky, type SekceWebu, type WebNastaveni,
 } from "../../../supabase/functions/_shared/webServisu/nastaveni";
 import { vykresliWeb } from "../../../supabase/functions/_shared/webServisu/vykresli";
@@ -19,6 +19,7 @@ const VYSKA_NAHLEDU = 620;
 const PRAZDNY_KATALOG: VerejnyKatalog = sestavKatalog({}, [], [], [], []);
 
 const PISMA: { value: PismoNadpisu; label: string }[] = [
+  { value: "sablona", label: "Podle šablony" },
   { value: "bezpatkove", label: "Bezpatkové" },
   { value: "patkove", label: "Patkové" },
   { value: "technicke", label: "Technické" },
@@ -179,8 +180,16 @@ export function WebServisu({ activeServiceId, slug, config, onConfig, maFormular
         </Card>
 
         <Card>
-          <HlavickaKarty title="Vzhled" description="Barva, tvar tlačítek a písmo nadpisů. Další šablony přibudou." />
+          <HlavickaKarty title="Vzhled" description="Šablona určuje rozvržení a celkový dojem; barvu, tvar tlačítek a písmo nadpisů si doladíte." />
           <div style={{ display: "grid", gap: "var(--space-3)" }}>
+            <Field label="Šablona" hint={NAZVY_SABLON[web.sablona].popis}>
+              <Segmented
+                value={web.sablona}
+                options={SABLONY.map((s) => ({ value: s, label: NAZVY_SABLON[s].nazev }))}
+                onChange={(sablona) => uprav({ sablona })}
+                ariaLabel="Šablona webu"
+              />
+            </Field>
             <Field label="Hlavní barva" hint="Prázdné pole = barva šablony.">
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 <ColorField
