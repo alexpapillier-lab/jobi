@@ -12,8 +12,10 @@ import { showToast } from "../components/Toast";
 import { reportError, reportSilent } from "../lib/reportError";
 import { safeLoadCompanyData, companyCacheBelongsTo, defaultCompanyData, type CompanyData } from "../lib/companyData";
 import { loadServiceConfig } from "../lib/serviceSettingsSync";
-import { computeLine, computeTotals, emptyLineItem, type InvoiceLineItem } from "../lib/invoiceMath";
+import { computeLine, computeTotals, emptyLineItem, pocitaSeShora, type InvoiceLineItem } from "../lib/invoiceMath";
 import { useSplatnostDni } from "../hooks/useSplatnostDni";
+import { radkyCastecneVratky } from "../lib/vratkaDobropis";
+import { dataPriVystaveni, duzp } from "../lib/souhrnnaFaktura";
 import { useServiceVat, sazbaProNovouPolozku } from "../hooks/useServiceVat";
 import { invoiceNumberToVS, jeCisloKonceptu, konceptCislo } from "../lib/invoiceNumbering";
 import { AutoFakturyLista } from "./Invoices/AutoFakturyLista";
@@ -92,6 +94,9 @@ type Props = {
   onPrefillConsumed?: () => void;
   /** When set, open this invoice in the editor (e.g. from Zakázky "Přejít na fakturu"). */
   openInvoiceId?: string | null;
+  /** Vratka v Pokladně: založit koncept dobropisu k faktuře na vrácenou částku. */
+  dobropisKFakture?: { invoiceId: string; castka: number } | null;
+  onDobropisKFaktureConsumed?: () => void;
   onOpenInvoiceIdConsumed?: () => void;
   /** When user wants to go to the linked order from invoice detail. */
   onOpenTicket?: (ticketId: string) => void;
@@ -169,19 +174,19 @@ function hlavickaZDokladu(zdroj: Invoice) {
 }
 
 function radekZPolozky(it: InvoiceItem): InvoiceLineItem {
-  return { name: it.name, qty: it.qty, unit: it.unit, unit_price: it.unit_price, vat_rate: it.vat_rate };
+  return { name: it.name, qty: it.qty, unit: it.unit, unit_price: it.unit_price, vat_rate: it.vat_rate, ...(it.unit_price_gross != null ? { unit_price_gross: it.unit_price_gross } : {}) };
 }
 
 /**
  * Databáze bere jen kladné množství (invoice_items_qty_kladne). Záporný řádek
  * (dobropis, odečet) se proto ukládá se zápornou cenou – částka řádku je stejná.
  */
-function sKladnymMnozstvim<T extends { qty: number; unit_price: number }>(it: T): T {
-  return it.qty < 0 ? { ...it, qty: -it.qty, unit_price: -it.unit_price } : it;
+function sKladnymMnozstvim<T extends { qty: number; unit_price: number; unit_price_gross?: number | null }>(it: T): T {
+  return it.qty < 0 ? { ...it, qty: -it.qty, unit_price: -it.unit_price, ...(it.unit_price_gross != null ? { unit_price_gross: -it.unit_price_gross } : {}) } : it;
 }
 
 /** Prefill nového dokladu – ze zakázky (s ticketId) nebo ze souhrnné faktury (bez něj). */
-type NovyDokladPrefill = Omit<NonNullable<Props["prefillFromTicket"]>, "ticketId"> & { ticketId?: string };
+type NovyDokladPrefill = Omit<NonNullable<Props["prefillFromTicket"]>, "ticketId"> & { ticketId?: string; /** Den, kdy plnění skončilo (souhrnná faktura: konec období). */ plneni?: Date | string | null };
 
 /**
  * Souhrnná faktura v editoru: které zakázky kryje. Nový doklad vazby
@@ -255,7 +260,7 @@ function snapshot(inv: Partial<Invoice>, items: EditorLineItem[]): string {
  * (InvoiceDetail). Modální okna pro e-mail a náhled PDF zůstávají tady,
  * protože pracují se stejnými akcemi jako detail.
  */
-export default function Invoices({ activeServiceId, prefillFromTicket, onPrefillConsumed, openInvoiceId, onOpenInvoiceIdConsumed, onOpenTicket, jenCteni = false }: Props) {
+export default function Invoices({ activeServiceId, prefillFromTicket, onPrefillConsumed, openInvoiceId, onOpenInvoiceIdConsumed, onOpenTicket, jenCteni = false, dobropisKFakture, onDobropisKFaktureConsumed }: Props) {
   /* Další firmy servisu: výběr firmy faktury a cache pro doklady a číselné řady. */
   const { firmy } = useFirmy(activeServiceId);
   const dph = useServiceVat(activeServiceId);
@@ -441,7 +446,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         status: "draft",
         issue_date: today,
         due_date: addDaysIso(today, splatnost),
-        taxable_date: today,
+        taxable_date: duzp(prefill?.plneni, today),
         currency: "CZK",
         ...dodavatelZFirmy(cd),
         customer_name: prefill?.customerName || "",
@@ -521,7 +526,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         return;
       }
       const items: EditorLineItem[] = rows?.length
-        ? rows.map((it) => ({ id: it.id, name: it.name, qty: it.qty, unit: it.unit, unit_price: it.unit_price, vat_rate: it.vat_rate }))
+        ? rows.map((it) => ({ id: it.id, ...radekZPolozky(it) }))
         : [emptyLineItem(sazbaNoveVPolozky)];
       setEditorInvoice(inv);
       setEditorItems(items);
@@ -732,6 +737,19 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           // Záloha není zdanitelné plnění – DUZP nemá.
           taxable_date: kind === "proforma" ? null : editorInvoice.taxable_date ?? null,
         };
+        /* Starší koncept vystavený dnes: datum vystavení a splatnost se posunou
+           na dnešek – jen když na datum v editoru nikdo nesáhl. */
+        let posunuto = false;
+        if (issue && editingId && (editorInvoice.status || "draft") === "draft") {
+          let puvodniDatum: unknown;
+          try { puvodniDatum = (JSON.parse(editorBaseline) as [Partial<Invoice>])[0]?.issue_date; } catch { puvodniDatum = undefined; }
+          const nova = puvodniDatum === editorInvoice.issue_date ? dataPriVystaveni(editorInvoice, todayIso()) : null;
+          if (nova) {
+            faktura.issue_date = nova.issue_date;
+            if (nova.due_date) faktura.due_date = nova.due_date;
+            posunuto = true;
+          }
+        }
 
         // Číslo si lze přepsat ručně – dvě faktury se stejným číslem účetnictví nepřijme.
         const { data: stejne, error: kolizeErr } = await typedSupabase
@@ -816,6 +834,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           unit: it.unit,
           unit_price: it.unit_price,
           vat_rate: it.vat_rate,
+          unit_price_gross: pocitaSeShora(it) ? it.unit_price_gross : null,
           /* Cena řádku ze společného výpočtu, ne z vlastní kopie vzorce.
              Holé `Math.round` posílá půlku k plus nekonečnu, takže dobropis
              na 0,5 h × 100,01 Kč uložil řádek −50,00 Kč, kdežto hlavička
@@ -846,6 +865,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         }
 
         showToast(issue && wasDraft ? vystavenoText(kind, vystaveneCislo) : editingId ? (kind === "credit_note" ? "Dobropis uložen" : `${KIND_LABELS[kind]} uložena`) : "Koncept uložen", "success");
+        if (posunuto) showToast("Datum vystavení je dnešní, splatnost se posunula s ním.", "info");
         setEditorInvoice(faktura);
         setEditorBaseline(snapshot(faktura, editorItems));
         setView("list");
@@ -867,7 +887,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         setSaving(false);
       }
     },
-    [activeServiceId, saving, editorInvoiceStav, editorItems, editingId, editorSouhrn, logEvent, loadInvoices, openDetail, dph.vatPayer],
+    [activeServiceId, saving, editorInvoiceStav, editorItems, editingId, editorSouhrn, logEvent, loadInvoices, openDetail, dph.vatPayer, editorBaseline],
   );
 
   const saveDraft = useCallback(() => persistEditor(false), [persistEditor]);
@@ -951,6 +971,14 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         // Datum úhrady může přijít zvenku (úhrada z výpisu za minulý týden).
         if (newStatus === "paid" && !extra.paid_at) updates.paid_at = new Date().toISOString();
         if (newStatus === "sent") updates.sent_at = new Date().toISOString();
+        // Starší koncept vystavený dnes nese dnešní datum vystavení (DUZP zůstává).
+        if (inv.status === "draft" && newStatus !== "draft") {
+          const nova = dataPriVystaveni(inv, todayIso());
+          if (nova) {
+            updates.issue_date = nova.issue_date;
+            if (nova.due_date) updates.due_date = nova.due_date;
+          }
+        }
         const { data: poZmene, error } = await typedSupabase.from("invoices").update(updates).eq("id", inv.id).select("number, variable_symbol").maybeSingle();
         if (error) throw error;
         // Vystavením koncept dostane číslo z řady a variabilní symbol.
@@ -1111,6 +1139,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
             unit: it.unit,
             unit_price: it.unit_price,
             vat_rate: it.vat_rate,
+            unit_price_gross: pocitaSeShora(it) ? it.unit_price_gross : null,
             // Tentýž vzorec jako v hlavičce (computeTotals) – viz persistEditor.
             line_total: computeLine(it).line_total,
           }));
@@ -1154,19 +1183,44 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
 
   /** Dobropis k vystavené či zaplacené faktuře: stejné položky se zápornou cenou. */
   const vystavitDobropis = useCallback(
-    (inv: Invoice) =>
+    (inv: Invoice, vratka?: number) =>
       zalozOdvozenyDoklad(inv, "credit_note", {
         relatedInvoiceId: inv.id,
         // Zakázku dobropis nenese – v Zakázkách by se pak nabízel jako „faktura zakázky“.
         ticketId: null,
         notes: `Dobropis k faktuře ${inv.number} ze dne ${formatDate(inv.issue_date)}`,
-        polozky: (p) => p.map((it) => ({ ...radekZPolozky(it), unit_price: -it.unit_price })),
-        udalost: { credit_note_for: inv.id, credit_note_for_number: inv.number },
+        // Částečná vratka z Pokladny: jen vrácená částka, rozdělená podle sazeb faktury.
+        polozky: (p) => {
+          const rozpis = computeTotals(p.map(radekZPolozky), inv.currency).vat_breakdown;
+          const celkem = rozpis.reduce((s, r) => s + r.base + r.vat, 0);
+          if (vratka !== undefined && vratka > 0 && vratka < celkem - 0.005) return radkyCastecneVratky(rozpis, vratka, inv.number);
+          return p.map((it) => ({ ...radekZPolozky(it), unit_price: -it.unit_price, ...(it.unit_price_gross != null ? { unit_price_gross: -it.unit_price_gross } : {}) }));
+        },
+        udalost: { credit_note_for: inv.id, credit_note_for_number: inv.number, ...(vratka !== undefined ? { vratka_z_pokladny: vratka } : {}) },
         hlaska: () => "Vytvořen koncept dobropisu",
         chyba: { code: "invoices.credit_note_failed", userMessage: "Dobropis se nepodařilo vytvořit", source: "Invoices.vystavitDobropis" },
       }),
     [zalozOdvozenyDoklad],
   );
+
+  // Vratka v Pokladně → koncept dobropisu k faktuře.
+  useEffect(() => {
+    if (!dobropisKFakture || !onDobropisKFaktureConsumed) return;
+    let zruseno = false;
+    (async () => {
+      const { data: inv, error } = await typedSupabase.from("invoices").select("*").eq("id", dobropisKFakture.invoiceId).single();
+      if (zruseno) return;
+      onDobropisKFaktureConsumed();
+      if (error || !inv) {
+        showToast("Fakturu k vratce se nepodařilo načíst, dobropis vystavte z detailu faktury.", "error");
+        return;
+      }
+      await vystavitDobropis(inv, dobropisKFakture.castka);
+    })();
+    return () => {
+      zruseno = true;
+    };
+  }, [dobropisKFakture, onDobropisKFaktureConsumed, vystavitDobropis]);
 
   /**
    * Vyúčtování zaplacené zálohy: běžná faktura se stejnými položkami a odečtem
@@ -1520,6 +1574,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           branchId: p.branchId,
           firmaId: p.firmaId,
           items: p.polozky,
+          plneni: p.konecObdobi,
         },
         { vazby: p.vazby, zakazky: p.zakazky, ulozeno: false, poznamka: p.poznamka },
       );
@@ -1575,7 +1630,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           const { data, error } = await fetchAllPages<Pick<InvoiceItem, "invoice_id" | "name" | "qty" | "unit" | "unit_price" | "vat_rate" | "sort_order">>((from, to) =>
             typedSupabase
               .from("invoice_items")
-              .select("invoice_id, name, qty, unit, unit_price, vat_rate, sort_order")
+              .select("invoice_id, name, qty, unit, unit_price, vat_rate, sort_order, unit_price_gross")
               .in("invoice_id", davka)
               .order("invoice_id")
               .order("sort_order")

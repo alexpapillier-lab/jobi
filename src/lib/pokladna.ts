@@ -862,3 +862,29 @@ export function trzbaPoFirmach(
   }
   return new Map([...skupiny.entries()].map(([k, l]) => [k, souhrnPohybu(l)]));
 }
+
+/**
+ * Vystavená faktura, ke které platba patří: přímo (platba faktury), nebo přes
+ * zakázku (faktura zakázky, případně souhrnná). Koncepty, storna, zálohové
+ * faktury a dobropisy se nepočítají – k těm se dobropis nevystavuje.
+ */
+export async function fakturaKPlatbe(
+  serviceId: string,
+  pohyb: Pick<PohybPokladny, "invoiceId" | "ticketId">,
+): Promise<{ id: string; number: string } | null> {
+  if (!supabase) return null;
+  const db = supabase as any;
+  const vystavene = (q: any) => q.eq("service_id", serviceId).eq("kind", "invoice").in("status", ["issued", "sent", "paid", "overdue"]).is("deleted_at", null);
+  if (pohyb.invoiceId) {
+    const { data } = await vystavene(db.from("invoices").select("id, number")).eq("id", pohyb.invoiceId).maybeSingle();
+    return data ?? null;
+  }
+  if (!pohyb.ticketId) return null;
+  const { data: prima } = await vystavene(db.from("invoices").select("id, number")).eq("ticket_id", pohyb.ticketId).order("created_at", { ascending: false }).limit(1);
+  if (prima?.[0]) return prima[0];
+  const { data: vazby } = await db.from("invoice_tickets").select("invoice_id").eq("ticket_id", pohyb.ticketId);
+  const ids = (vazby ?? []).map((v: { invoice_id: string }) => v.invoice_id);
+  if (ids.length === 0) return null;
+  const { data: souhrnne } = await vystavene(db.from("invoices").select("id, number")).in("id", ids).order("created_at", { ascending: false }).limit(1);
+  return souhrnne?.[0] ?? null;
+}
