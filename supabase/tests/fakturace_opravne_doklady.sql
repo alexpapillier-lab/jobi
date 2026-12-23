@@ -1,4 +1,4 @@
--- Testy migrace 20270201100000_fakturace_opravne_doklady.sql.
+-- Testy migrace 20270201100000_fakturace_opravne_doklady_a_dph.sql (část 1).
 --
 -- Běží proti LOKÁLNÍ databázi se všemi migracemi, NIKDY proti produkci
 -- (v CI: scripts/test-migrace-na-cisto.sh se SQL_TESTY=1). Vše v transakci

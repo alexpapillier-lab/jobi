@@ -13,10 +13,12 @@
  * (stormware.cz/schema/version_2/invoice.xsd, type.xsd, data.xsd).
  * Skutečný import do Pohody ověřuje účetní.
  */
-import { computeLine } from "../../lib/invoiceMath";
+import { computeLine, pocitaSeShora } from "../../lib/invoiceMath";
 import { asKind, asStatus, asZpusobPlatby, KIND_LABELS, STATUS_LABELS, type Invoice, type InvoiceItem, type InvoiceKind } from "./types";
 
-export type PolozkyDokladu = Map<string, Pick<InvoiceItem, "name" | "qty" | "unit" | "unit_price" | "vat_rate" | "sort_order">[]>;
+/** Cena s daní (`unit_price_gross`) je jen u řádků počítaných shora – viz invoiceMath.computeLine. */
+export type PolozkaExportu = Pick<InvoiceItem, "name" | "qty" | "unit" | "unit_price" | "vat_rate"> & { unit_price_gross?: number | null };
+export type PolozkyDokladu = Map<string, (PolozkaExportu & Pick<InvoiceItem, "sort_order">)[]>;
 
 const jeDoklad = (i: Pick<Invoice, "status">) => i.status !== "draft";
 const mena = (i: Pick<Invoice, "currency">) => (i.currency || "CZK").trim().toUpperCase() || "CZK";
@@ -54,7 +56,7 @@ export function csvPolozky(doklady: Invoice[], polozky: PolozkyDokladu): { csv: 
   ];
   for (const i of vybrane) {
     for (const p of serazene(polozky, i.id)) {
-      const r = computeLine({ name: p.name, qty: Number(p.qty), unit: p.unit, unit_price: Number(p.unit_price), vat_rate: Number(p.vat_rate) });
+      const r = computeLine({ name: p.name, qty: Number(p.qty), unit: p.unit, unit_price: Number(p.unit_price), vat_rate: Number(p.vat_rate), unit_price_gross: p.unit_price_gross == null ? null : Number(p.unit_price_gross) });
       radky.push([
         i.number || "",
         KIND_LABELS[asKind(i)],
@@ -79,10 +81,10 @@ export function csvPolozky(doklady: Invoice[], polozky: PolozkyDokladu): { csv: 
 }
 
 /** Základ a daň dokladu po sazbách, seřazeno podle sazby. */
-export function rozpisDph(polozkyDokladu: Pick<InvoiceItem, "name" | "qty" | "unit" | "unit_price" | "vat_rate">[]): { sazba: number; zaklad: number; dan: number }[] {
+export function rozpisDph(polozkyDokladu: PolozkaExportu[]): { sazba: number; zaklad: number; dan: number }[] {
   const poSazbach = new Map<number, { zaklad: number; dan: number }>();
   for (const p of polozkyDokladu) {
-    const r = computeLine({ name: p.name, qty: Number(p.qty), unit: p.unit, unit_price: Number(p.unit_price), vat_rate: Number(p.vat_rate) });
+    const r = computeLine({ name: p.name, qty: Number(p.qty), unit: p.unit, unit_price: Number(p.unit_price), vat_rate: Number(p.vat_rate), unit_price_gross: p.unit_price_gross == null ? null : Number(p.unit_price_gross) });
     const s = poSazbach.get(r.vat_rate) ?? { zaklad: 0, dan: 0 };
     s.zaklad += r.line_total;
     s.dan += r.line_vat;
@@ -268,10 +270,12 @@ export function pohodaXml(doklady: Invoice[], polozky: PolozkyDokladu, volby: Vo
       out.push(`     <inv:text>${xml(p.name, 90)}</inv:text>`);
       out.push(`     <inv:quantity>${cislo(Number(p.qty), 4)}</inv:quantity>`);
       if (p.unit) out.push(`     <inv:unit>${xml(p.unit, 10)}</inv:unit>`);
-      // Ceny v Jobi jsou bez DPH.
-      out.push("     <inv:payVAT>false</inv:payVAT>");
+      // Ceny v Jobi jsou bez DPH; řádek zadaný s daní jde s cenou včetně DPH,
+      // aby Pohoda došla ke stejné dani (cena s daní − základ).
+      const sDani = platce && pocitaSeShora({ unit_price_gross: p.unit_price_gross == null ? null : Number(p.unit_price_gross), vat_rate: Number(p.vat_rate) });
+      out.push(`     <inv:payVAT>${sDani ? "true" : "false"}</inv:payVAT>`);
       out.push(`     ${sazbaPohoda(platce ? Number(p.vat_rate) : 0)}`);
-      out.push(`     <${blokMeny}><typ:unitPrice>${castka(Number(p.unit_price))}</typ:unitPrice></${blokMeny}>`);
+      out.push(`     <${blokMeny}><typ:unitPrice>${castka(Number(sDani ? p.unit_price_gross : p.unit_price))}</typ:unitPrice></${blokMeny}>`);
       out.push("    </inv:invoiceItem>");
     }
     out.push("   </inv:invoiceDetail>");

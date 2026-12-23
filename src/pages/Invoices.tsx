@@ -1630,7 +1630,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           const { data, error } = await fetchAllPages<Pick<InvoiceItem, "invoice_id" | "name" | "qty" | "unit" | "unit_price" | "vat_rate" | "sort_order">>((from, to) =>
             typedSupabase
               .from("invoice_items")
-              .select("invoice_id, name, qty, unit, unit_price, vat_rate, sort_order")
+              .select("invoice_id, name, qty, unit, unit_price, vat_rate, sort_order, unit_price_gross")
               .in("invoice_id", davka)
               .order("invoice_id")
               .order("sort_order")
