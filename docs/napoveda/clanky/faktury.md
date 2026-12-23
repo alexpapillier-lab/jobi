@@ -134,7 +134,7 @@ V **Nastavení → Firma → Fakturace a DPH** si můžete zvolit den, do které
 
 ## iDoklad a Fakturoid
 
-Fakturu jde odeslat do **iDokladu** nebo **Fakturoidu**, každou zvlášť; zálohové faktury a dobropisy se neodesílají. {{dostupnost:ucetni}} Napojení je ve stejné sekci; potřebujete z účetní aplikace API klíč. Kde ho najdete a ve kterém jejich tarifu je dostupný, popisuje nápověda iDokladu a Fakturoidu.
+Fakturu jde odeslat do **iDokladu** nebo **Fakturoidu**, každou zvlášť; zálohové faktury a dobropisy se neodesílají. {{dostupnost:ucetni}} Napojení je ve stejné sekci; potřebujete z účetní aplikace API klíč. Propojení je jedno na servis a patří hlavní firmě: fakturu vystavenou na další firmu (víc IČO) jobi do iDokladu ani Fakturoidu nepošle, protože by vznikla v účetnictví hlavní firmy. Takové faktury předejte účetní přes **Export pro účetní** s filtrem na firmu. Kde ho najdete a ve kterém jejich tarifu je dostupný, popisuje nápověda iDokladu a Fakturoidu.
 
 ## Víc firem v jednom servisu
 

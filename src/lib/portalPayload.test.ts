@@ -709,6 +709,35 @@ describe("firma zakázky v portálu (víc IČO v servisu)", () => {
     expect(p.service).toMatchObject({ name: "Opravy B s.r.o.", ico: "12345678", sidlo: "Dlouhá 5, 110 00 Praha" });
   });
 
+  describe("pobočka jako vlastní subjekt v servisu s víc firmami", () => {
+    const pobocka = {
+      name: "Pobočka Brno", phone: null, email: null, address_street: "Nádražní 1", address_city: "Brno", address_zip: "602 00",
+      opening_hours: null, is_default: false, company_name: "Brněnská opravna s.r.o.", ico: "22222222", bank_account: null, iban: null,
+    } as PobockaRow;
+    const config = { companyData: { name: "Servis Novák", ico: "87654321", addressStreet: "Krátká 1", addressCity: "Praha", addressZip: "120 00" } };
+
+    it("název, IČO i adresa jsou pobočky – ne název pobočky s IČO hlavní firmy", () => {
+      const p = sestavPayload(zdroje({ viceFirem: true, config, pobocka }));
+      expect(p.service).toMatchObject({ name: "Brněnská opravna s.r.o.", ico: "22222222", sidlo: "Nádražní 1, 602 00 Brno" });
+      expect(JSON.stringify(p.service)).not.toContain("87654321");
+    });
+
+    it("firma zakázky má přednost před subjektem pobočky", () => {
+      const p = sestavPayload(zdroje({ viceFirem: true, config, pobocka, firma: { nazev: "Opravy B s.r.o.", bank_account: null, iban: null, ico: "12345678" } }));
+      expect(p.service).toMatchObject({ name: "Opravy B s.r.o.", ico: "12345678" });
+    });
+
+    it("pobočka bez vlastního IČO: IČO a sídlo hlavní firmy (jako na zakázkovém listu)", () => {
+      const p = sestavPayload(zdroje({ viceFirem: true, config, pobocka: { ...pobocka!, ico: null } }));
+      expect(p.service).toMatchObject({ ico: "87654321", sidlo: "Krátká 1, 120 00 Praha" });
+    });
+
+    it("servis s jednou firmou: IČO pobočky se dál neukazuje", () => {
+      const p = sestavPayload(zdroje({ config, pobocka }));
+      expect(p.service).toMatchObject({ ico: null, sidlo: null });
+    });
+  });
+
   it("firma bez IČO a bez sídla: IČO chybí, sídlo = adresa provozovny", () => {
     const p = sestavPayload(zdroje({
       viceFirem: true,
