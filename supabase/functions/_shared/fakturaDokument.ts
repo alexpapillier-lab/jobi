@@ -38,6 +38,9 @@ const s = (v: unknown): string | undefined => (typeof v === "string" && v.trim()
 /** Sloupce faktury, které doklad potřebuje (řádek z tabulky invoices). */
 export type FakturaProDoklad = {
   kind?: string | null;
+  /** Plátcovství a zápis v rejstříku zapsané při vystavení (prázdné u starších dokladů). */
+  supplier_vat_payer?: boolean | null;
+  supplier_registration?: string | null;
   number: string;
   variable_symbol: string | null;
   issue_date: string;
@@ -148,6 +151,11 @@ export function nadpisDokladu(kind: InvoiceKind, vatPayer: boolean): string {
 export function invoiceDocumentData(inv: FakturaProDoklad, items: PolozkaProDoklad[], cd: FirmaProDoklad, vatPayer = true, ticketCode?: string, souvisejiciCislo?: string): DokladFaktury {
   const kind: InvoiceKind = inv.kind === "proforma" || inv.kind === "credit_note" ? inv.kind : "invoice";
   const sorted = [...items].sort((a, b) => a.sort_order - b.sort_order);
+  /* Co si doklad zapamatoval při vystavení, má přednost před dnešním
+     nastavením: firma, která se mezitím stala plátcem (nebo jím být
+     přestala), nesmí přepsat starší doklady. */
+  if (typeof inv.supplier_vat_payer === "boolean") vatPayer = inv.supplier_vat_payer;
+  if (typeof inv.supplier_registration === "string") cd = { ...cd, registration: inv.supplier_registration };
   // QR platba chce IBAN; když servis vyplnil jen číslo účtu, odvodí se z něj.
   const iban = (inv.supplier_iban || cd.iban || "").replace(/\s/g, "") || ibanZCislaUctu(inv.supplier_bank_account ?? cd.bankAccount) || "";
   // SPAYD jen pro kladnou částku – dobropis (a vyúčtování na nulu) nikdo neplatí.

@@ -364,6 +364,9 @@ export default function App() {
      nesmí stránka ztratit. Server to čte stejně; tady jde o to, aby po
      odebrání stránka zmizela z navigace a nešla otevřít zkratkou. */
   const canViewStatistics = isAdmin || capabilities.can_view_statistics !== false;
+  /* Fakturaci měl dřív každý člen, proto chybějící klíč znamená „smí“; bez
+     práva faktury jen čte (zápis mu nedovolí ani databáze). */
+  const smiFakturovat = isAdmin || capabilities.can_manage_invoices !== false;
   /* Servisy, ve kterých majitel aplikace sdílí s tímhle účtem své provize
      (provize_sdileni). Záložka Provize je jen tam – sdílí se jménem účtu,
      ne rolí, takže vlastník servisu ji bez sdílení nevidí. */
@@ -1650,7 +1653,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
                       setOpenCustomerIntent({ customerId });
                     }
                   }}
-                  onCreateInvoice={invoicesAvailable ? (prefill) => {
+                  onCreateInvoice={invoicesAvailable && smiFakturovat ? (prefill) => {
                     setInvoicePrefill(prefill);
                     setOpenInvoiceId(null);
                     setActivePage("invoices");
@@ -1807,6 +1810,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
             <div data-tour="page-invoices" style={{ display: activePage === "invoices" ? "block" : "none", height: "100%", minHeight: 0 }} aria-hidden={activePage !== "invoices"}>
               <Invoices
                 activeServiceId={activeServiceId}
+                jenCteni={!smiFakturovat}
                 prefillFromTicket={invoicePrefill}
                 onPrefillConsumed={() => setInvoicePrefill(null)}
                 openInvoiceId={openInvoiceId}

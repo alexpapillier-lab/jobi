@@ -28,6 +28,7 @@
  * Nasazuje se s --no-verify-jwt (plánované volání JWT nemá); uživatelské
  * volání si JWT ověřuje samo.
  */
+import { splatnostDni } from "../_shared/splatnost.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
@@ -88,6 +89,7 @@ type KontextServisu = {
   vychoziPobocka: { id: string | null; radek: RadekPobocky | null };
   firmy: Map<string, RadekFirmy>;
   jmenoTechnika: ReturnType<typeof jmenoTechnikaS>;
+  splatnostDni: number;
 };
 
 let rootOwner: string | null | undefined;
@@ -124,6 +126,7 @@ async function nactiKontext(svc: Svc, sid: string): Promise<KontextServisu> {
     vychoziPobocka: vychozi,
     firmy: mapaFirem,
     jmenoTechnika: jmenoTechnikaS(root),
+    splatnostDni: splatnostDni(config),
   };
 }
 
@@ -136,6 +139,7 @@ function kontextFaktury(k: KontextServisu, branchId: string | null, firmaId: str
     pobocka: (branchId && k.pobocky.get(branchId)) || k.vychoziPobocka.radek,
     firma,
     jmenoTechnika: k.jmenoTechnika,
+    splatnostDni: k.splatnostDni,
   };
 }
 
