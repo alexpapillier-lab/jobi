@@ -204,8 +204,8 @@ function stranka404() {
  * Web servisu. HTML skládá edge funkce public-site; Supabase ho posílá jako
  * text/plain, takže typ a CSP (z hlavičky X-Jobi-Csp) nastavuje až Worker.
  *
- * Do cache jde jedna odpověď na servis (klíč bez dotazu, ať se nedá tříštit
- * parametry). Cache obejít nejde – tvrdé obnovení v prohlížeči návštěvníka
+ * Cesty: úvod, /sitemap.xml a /oprava/<model>. Do cache jde jedna odpověď na
+ * cestu (klíč bez dotazu, ať se nedá tříštit parametry); 404 se neukládá. Cache obejít nejde – tvrdé obnovení v prohlížeči návštěvníka
  * k původu nechodí, změna nastavení se projeví do pěti minut.
  */
 async function webServisu(request, url, slug, ctx) {
@@ -222,19 +222,20 @@ async function webServisu(request, url, slug, ctx) {
     return new Response(r.body, { headers: { "Content-Type": "font/woff2", "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" } });
   }
   if (cesta === "/robots.txt") {
-    return new Response("User-agent: *\nAllow: /\n", { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
+    return new Response(`User-agent: *\nAllow: /\nSitemap: ${url.origin}/sitemap.xml\n`, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
   }
-  if (cesta !== "/") return stranka404();
+  const sitemap = cesta === "/sitemap.xml";
+  if (cesta !== "/" && !sitemap && !/^\/oprava\/[a-z0-9-]{1,80}$/.test(cesta)) return stranka404();
 
   const cache = caches.default;
-  const klic = new Request(`${url.origin}/`, { method: "GET" });
+  const klic = new Request(`${url.origin}${cesta}`, { method: "GET" });
   let odpoved = await cache.match(klic);
   const zCache = Boolean(odpoved);
 
   if (!odpoved) {
-    const puvodni = await fetch(`${PUVOD}/functions/v1/public-site?service=${encodeURIComponent(slug)}`, { method: "GET" });
+    const puvodni = await fetch(`${PUVOD}/functions/v1/public-site?service=${encodeURIComponent(slug)}&path=${encodeURIComponent(cesta)}`, { method: "GET" });
     if (puvodni.status === 404) return stranka404();
-    if (!puvodni.ok || puvodni.headers.get("X-Jobi-Html") !== "1") {
+    if (!puvodni.ok || puvodni.headers.get(sitemap ? "X-Jobi-Xml" : "X-Jobi-Html") !== "1") {
       return new Response("Web se teď nepodařilo načíst. Zkuste to za chvíli.", {
         status: puvodni.status === 429 ? 429 : 503,
         headers: { ...HLAVICKY_WEBU, "Content-Type": "text/plain; charset=utf-8", "Retry-After": "30", "Cache-Control": "no-store" },
@@ -242,12 +243,14 @@ async function webServisu(request, url, slug, ctx) {
     }
     odpoved = new Response(puvodni.body, {
       status: 200,
-      headers: {
-        ...HLAVICKY_WEBU,
-        "Content-Type": "text/html; charset=utf-8",
-        "Content-Security-Policy": puvodni.headers.get("X-Jobi-Csp") || "default-src 'none'; style-src 'unsafe-inline'",
-        "Cache-Control": "public, max-age=300",
-      },
+      headers: sitemap
+        ? { ...HLAVICKY_WEBU, "Content-Type": "application/xml; charset=utf-8", "Content-Security-Policy": "default-src 'none'", "Cache-Control": "public, max-age=300" }
+        : {
+          ...HLAVICKY_WEBU,
+          "Content-Type": "text/html; charset=utf-8",
+          "Content-Security-Policy": puvodni.headers.get("X-Jobi-Csp") || "default-src 'none'; style-src 'unsafe-inline'",
+          "Cache-Control": "public, max-age=300",
+        },
     });
     ctx.waitUntil(cache.put(klic, odpoved.clone()).catch(() => {}));
   }
