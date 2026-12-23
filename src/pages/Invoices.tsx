@@ -5,7 +5,7 @@ import { XIcon } from "../components/icons";
 import { typedSupabase } from "../lib/typedSupabase";
 import { useAuth } from "../auth/AuthProvider";
 import { companyDataForBranch, getCachedBranch } from "../lib/branches";
-import { companyDataForFirma, getCachedFirma, platceDokladu, polozkyPodlePlatcovstvi, prefixFaktury, useFirmy } from "../lib/firmy";
+import { companyDataForFirma, getCachedFirma, platceDokladu, polozkyPodlePlatcovstvi, useFirmy } from "../lib/firmy";
 import { VyberFirmy } from "../components/orders/VyberFirmy";
 import { supabase } from "../lib/supabaseClient";
 import { showToast } from "../components/Toast";
@@ -14,7 +14,7 @@ import { safeLoadCompanyData, companyCacheBelongsTo, defaultCompanyData, type Co
 import { loadServiceConfig } from "../lib/serviceSettingsSync";
 import { computeLine, computeTotals, emptyLineItem, type InvoiceLineItem } from "../lib/invoiceMath";
 import { useServiceVat, sazbaProNovouPolozku } from "../hooks/useServiceVat";
-import { generateInvoiceNumber, invoiceNumberToVS } from "../lib/invoiceNumbering";
+import { invoiceNumberToVS, jeCisloKonceptu, konceptCislo } from "../lib/invoiceNumbering";
 import { AutoFakturyLista } from "./Invoices/AutoFakturyLista";
 import { UzaverkaDialog, ZpusobPlatbyDialog } from "./Invoices/Uzaverka";
 import { invoiceDocumentData } from "../lib/documentData";
@@ -37,7 +37,6 @@ import { SouhrnnaFakturaDialog, type SouhrnnaFakturaPrefill } from "./Invoices/S
 import {
   KIND_ACCUSATIVE,
   KIND_LABELS,
-  KIND_PREFIX,
   STATUS_LABELS,
   addDaysIso,
   asKind,
@@ -595,7 +594,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
       // Mezitím přišel jiný prefill – tenhle už neplatí.
       if (zpracovanyPrefillRef.current !== prefill) return;
       if (uz) {
-        showToast(`Zakázka je už vyfakturovaná v dokladu ${uz.number}.`, "info");
+        showToast(jeCisloKonceptu(uz.number) ? "Zakázka už má koncept faktury." : `Zakázka je už vyfakturovaná v dokladu ${uz.number}.`, "info");
         if (uz.status === "draft") await openEditInvoice(uz);
         else await openDetail(uz);
         return;
@@ -683,9 +682,8 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         }
       }
 
-      // Nová faktura bez ručně vyplněného čísla ho dostane až po kontrole –
-      // zamítnutý pokus o uložení nesmí spálit číslo z řady.
-      const bezCisla = !editingId && !editorInvoice.number?.trim();
+      // Doklad bez ručně vyplněného čísla dostane číslo z řady až při vystavení.
+      const bezCisla = !editorInvoice.number?.trim();
       // Neplátce DPH nesmí vystavit doklad s daní – kdo ji na doklad uvede, musí ji odvést.
       const jeKoncept = (editorInvoice.status || "draft") === "draft";
       // Dobropis přebírá sazby původní faktury (mohla vzniknout, když dodavatel plátcem byl).
@@ -718,12 +716,13 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         }
         // Každý druh má vlastní řadu (FV / ZF / DB), aby dobropisy nedělaly díry ve fakturách.
         // Každá firma (IČO) má vlastní řadu: FV, FVB, FVC…
-        const cislo = bezCisla ? await generateInvoiceNumber(activeServiceId, prefixFaktury(KIND_PREFIX[kind], getCachedFirma(activeServiceId, editorInvoice.firma_id))) : editorInvoice.number!.trim();
+        // Číslo z řady přidělí databáze až při vystavení; koncept nese zástupné.
+        const cislo = bezCisla ? konceptCislo() : editorInvoice.number!.trim();
         const faktura: Partial<Invoice> = {
           ...editorInvoice,
           kind,
           number: cislo,
-          variable_symbol: editorInvoice.variable_symbol?.trim() || invoiceNumberToVS(cislo, kind),
+          variable_symbol: editorInvoice.variable_symbol?.trim() || (jeCisloKonceptu(cislo) ? null : invoiceNumberToVS(cislo, kind)),
           // Záloha není zdanitelné plnění – DUZP nemá.
           taxable_date: kind === "proforma" ? null : editorInvoice.taxable_date ?? null,
         };
@@ -822,13 +821,16 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           const { error: itemsErr } = await typedSupabase.from("invoice_items").insert(itemsPayload);
           if (itemsErr) throw itemsErr;
         }
+        // Po vystavení má doklad číslo z řady – přidělila ho databáze.
+        let vystaveneCislo = cislo;
         if (issue && wasDraft) {
-          const { error: vystavErr } = await typedSupabase.from("invoices").update({ status: nextStatus }).eq("id", invoiceId);
+          const { data: vystavena, error: vystavErr } = await typedSupabase.from("invoices").update({ status: nextStatus }).eq("id", invoiceId).select("number").single();
           if (vystavErr) throw vystavErr;
+          vystaveneCislo = vystavena?.number || cislo;
         }
 
         await logEvent(invoiceId, editingId ? "updated" : "created", {
-          number: cislo,
+          number: vystaveneCislo,
           total: totals.total_rounded,
           items_count: editorItems.length,
           ...(novySouhrn ? { souhrnna: true, zakazek: novySouhrn.vazby.length } : {}),
@@ -837,7 +839,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           await logEvent(invoiceId, "status_changed", { from: "draft", to: "issued" });
         }
 
-        showToast(issue && wasDraft ? vystavenoText(kind, cislo) : editingId ? (kind === "credit_note" ? "Dobropis uložen" : `${KIND_LABELS[kind]} uložena`) : "Koncept uložen", "success");
+        showToast(issue && wasDraft ? vystavenoText(kind, vystaveneCislo) : editingId ? (kind === "credit_note" ? "Dobropis uložen" : `${KIND_LABELS[kind]} uložena`) : "Koncept uložen", "success");
         setEditorInvoice(faktura);
         setEditorBaseline(snapshot(faktura, editorItems));
         setView("list");
@@ -943,8 +945,10 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         // Datum úhrady může přijít zvenku (úhrada z výpisu za minulý týden).
         if (newStatus === "paid" && !extra.paid_at) updates.paid_at = new Date().toISOString();
         if (newStatus === "sent") updates.sent_at = new Date().toISOString();
-        const { error } = await typedSupabase.from("invoices").update(updates).eq("id", inv.id);
+        const { data: poZmene, error } = await typedSupabase.from("invoices").update(updates).eq("id", inv.id).select("number, variable_symbol").maybeSingle();
         if (error) throw error;
+        // Vystavením koncept dostane číslo z řady a variabilní symbol.
+        if (poZmene) Object.assign(updates, { number: poZmene.number, variable_symbol: poZmene.variable_symbol });
         await logEvent(inv.id, "status_changed", { from: inv.status, to: newStatus, ...(newStatus === "paid" && updates.paid_at ? { paid_at: updates.paid_at } : {}) });
         showToast(`Stav změněn na: ${STATUS_LABELS[newStatus]}`, "success");
         loadInvoices();
@@ -1038,9 +1042,8 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
 
   /**
    * Založí koncept odvozený z jiného dokladu (duplikát, dobropis, vyúčtování
-   * zálohy): hlavičku převezme, položky dostane od volajícího, číslo přidělí
-   * v řadě daného druhu, součty spočítá znovu a otevře editor. Číslo se tu
-   * bere hned, protože koncept vzniká v databázi – uživatel ho vidí v seznamu.
+   * zálohy): hlavičku převezme, položky dostane od volajícího, součty spočítá znovu
+   * a otevře editor. Číslo z řady daného druhu dostane až při vystavení.
    */
   const zalozOdvozenyDoklad = useCallback(
     async (
@@ -1058,7 +1061,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
     ) => {
       if (!activeServiceId) return;
       try {
-        const number = await generateInvoiceNumber(activeServiceId, prefixFaktury(KIND_PREFIX[kind], getCachedFirma(activeServiceId, zdroj.firma_id)));
+        const number = konceptCislo();
         const today = todayIso();
 
         const { data: puvodni, error: itemsLoadErr } = await typedSupabase.from("invoice_items").select("*").eq("invoice_id", zdroj.id).order("sort_order");
@@ -1074,7 +1077,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           ...(volby.relatedInvoiceId ? { related_invoice_id: volby.relatedInvoiceId } : {}),
           ticket_id: volby.ticketId,
           number,
-          variable_symbol: invoiceNumberToVS(number, kind),
+          variable_symbol: null,
           status: "draft",
           issue_date: today,
           due_date: addDaysIso(today, 14),
@@ -1137,7 +1140,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         notes: inv.notes,
         polozky: (p) => p.map(radekZPolozky),
         udalost: { duplicated_from: inv.id },
-        hlaska: (n) => `Vytvořen koncept ${n}`,
+        hlaska: () => "Vytvořen koncept",
         chyba: { code: "invoices.duplicate_failed", userMessage: "Fakturu se nepodařilo duplikovat", source: "Invoices.duplicateInvoice" },
       }),
     [zalozOdvozenyDoklad],
@@ -1153,7 +1156,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         notes: `Dobropis k faktuře ${inv.number} ze dne ${formatDate(inv.issue_date)}`,
         polozky: (p) => p.map((it) => ({ ...radekZPolozky(it), unit_price: -it.unit_price })),
         udalost: { credit_note_for: inv.id, credit_note_for_number: inv.number },
-        hlaska: (n) => `Vytvořen koncept dobropisu ${n}`,
+        hlaska: () => "Vytvořen koncept dobropisu",
         chyba: { code: "invoices.credit_note_failed", userMessage: "Dobropis se nepodařilo vytvořit", source: "Invoices.vystavitDobropis" },
       }),
     [zalozOdvozenyDoklad],
@@ -1184,7 +1187,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           return [...kopie, ...odecty];
         },
         udalost: { settles_proforma: zaloha.id, settles_proforma_number: zaloha.number },
-        hlaska: (n) => `Vytvořen koncept vyúčtovací faktury ${n}`,
+        hlaska: () => "Vytvořen koncept vyúčtovací faktury",
         chyba: { code: "invoices.settle_proforma_failed", userMessage: "Vyúčtování zálohy se nepodařilo vytvořit", source: "Invoices.vyuctovatZalohu" },
       }),
     [zalozOdvozenyDoklad],
@@ -1721,7 +1724,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           onDelete={() =>
             setConfirm({
               title: "Smazat koncept",
-              message: `Opravdu chcete smazat koncept ${detailInvoice.number}?`,
+              message: jeCisloKonceptu(detailInvoice.number) ? "Opravdu chcete smazat tento koncept?" : `Opravdu chcete smazat koncept ${detailInvoice.number}?`,
               confirmLabel: "Smazat",
               variant: "danger",
               onConfirm: () => deleteInvoice(detailInvoice),

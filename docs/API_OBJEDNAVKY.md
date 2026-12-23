@@ -37,7 +37,7 @@ Content-Type: application/json
 {
   "orders": [{
     "external_id": "SRV-2026-0123",
-    "source": "servis.iswap.cz",
+    "source": "servis.example.cz",
     "customer": {
       "name": "Jan Novák", "phone": "+420777123456", "email": "jan@example.cz",
       "company": "Novák s.r.o.", "ico": "12345678", "dic": "CZ12345678",
@@ -72,7 +72,7 @@ Content-Type: application/json
 |---|---|---|
 | `external_id` | ano | Číslo objednávky u vás (do 100 znaků). **V servisu jedinečné** – podle něj se objednávka aktualizuje. |
 | `status` | ne | `new` (výchozí), `in_transit` (předáno dopravci), `arrived` (doručeno), `cancelled` (zrušeno). `converted` nastavuje jen Jobi. |
-| `source` | ne | Odkud objednávka je; bez něj název tokenu. Vytiskne se u elektronického odsouhlasení („formulář servis.iswap.cz“). |
+| `source` | ne | Odkud objednávka je; bez něj název tokenu. Vytiskne se u elektronického odsouhlasení („formulář servis.example.cz“). |
 | `branch_id` | ne | Pobočka servisu, kam zařízení jede (UUID z Jobi). |
 | `customer.*` | ne | Jméno, telefon, e-mail, firma, IČO, DIČ, adresa (objekt nebo text). |
 | `device` | ne | Text, nebo objekt `name`, `model_id` (model z `/v1/catalog`), `serial` (nebo `imei`), `passcode`, `accessories`. |
@@ -154,7 +154,7 @@ Authorization: Bearer jobi_…
 
 ```json
 { "order": {
-  "external_id": "SRV-2026-0123", "status": "converted", "source": "servis.iswap.cz",
+  "external_id": "SRV-2026-0123", "status": "converted", "source": "servis.example.cz",
   "tracking": [{ "carrier": "dpd", "number": "13912345678901", "direction": "inbound", "url": "https://tracking.dpd.de/…" }],
   "consent": { "id": "c-7f3a…", "signed_at": "2026-10-13T12:32:05.000Z", "method": "drawn", "has_signature_image": true },
   "arrived_at": "…", "converted_at": "…",
@@ -180,7 +180,7 @@ list a podmínky, pošlete to v `consent`. Při založení zakázky se souhlas
 
 - **obrázek podpisu**, když jste ho poslali (`signature_image`), nebo
 - text **„Elektronicky odsouhlaseno 13. 10. 2026 14:32 · ID c-7f3a… · formulář
-  servis.iswap.cz“** a pod ním malým písmem IP a verze podmínek.
+  servis.example.cz“** a pod ním malým písmem IP a verze podmínek.
 
 Když zákazník při převzetí v dílně podepíše ještě ručně, vytiskne se ruční
 podpis a text odsouhlasení zůstane pod ním – nic se nepřepisuje. V detailu
@@ -261,7 +261,7 @@ Jobi pošle `POST` s JSONem:
 {
   "event": "ticket.status_changed",
   "external_id": "SRV-2026-0123",
-  "source": "servis.iswap.cz",
+  "source": "servis.example.cz",
   "order_status": "converted",
   "ticket_code": "IRPAZ2601527",
   "status": { "key": "in_progress", "label": "V opravě", "is_final": false },
