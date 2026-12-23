@@ -4,6 +4,7 @@ import { SectionHeading } from "../../components/SectionHeading";
 import { ChevronDownIcon, DocumentIcon, PlusIcon, UserIcon, XIcon } from "../../components/icons";
 import { CustomerAutocomplete, type CustomerMatch } from "../../components/orders/CustomerAutocomplete";
 import { computeLine, emptyLineItem, formatCurrency, type InvoiceLineItem, type InvoiceTotals } from "../../lib/invoiceMath";
+import { jeCisloKonceptu } from "../../lib/invoiceNumbering";
 import { pluralZakazky } from "../../lib/souhrnnaFaktura";
 import { nactiFirmuZAres, normalizujIco } from "../../lib/ares";
 import { textChyby } from "../../utils/errorNormalizer";
@@ -165,7 +166,7 @@ export function InvoiceEditor({
     return () => window.removeEventListener("keydown", onKey);
   }, [dirty, saving, onSave]);
 
-  const title = isNew ? (kind === "proforma" ? "Nová zálohová faktura" : "Nová faktura") : `${KIND_LABELS[kind]} ${invoice.number || ""}`;
+  const title = isNew ? (kind === "proforma" ? "Nová zálohová faktura" : "Nová faktura") : `${KIND_LABELS[kind]} ${jeCisloKonceptu(invoice.number) ? "– koncept" : invoice.number || ""}`;
 
   return (
     <div style={{ height: "100%", display: "flex", flexDirection: "column", overflow: "hidden" }}>
@@ -409,7 +410,7 @@ export function InvoiceEditor({
           <Collapsible
             title="Údaje dokladu"
             summary={[
-              invoice.number || "číslo se přidělí při uložení",
+              (jeCisloKonceptu(invoice.number) ? "" : invoice.number) || "číslo se přidělí při vystavení",
               invoice.issue_date ? `vystaveno ${formatDate(invoice.issue_date)}` : null,
               invoice.due_date ? `splatnost ${formatDate(invoice.due_date)}` : null,
             ]
@@ -418,7 +419,7 @@ export function InvoiceEditor({
             defaultOpen={!isNew}
           >
             <FieldGrid>
-              <Field label="Číslo faktury" value={invoice.number || ""} onChange={(v) => updateField("number", v)} placeholder="Přidělí se při uložení" />
+              <Field label="Číslo faktury" value={jeCisloKonceptu(invoice.number) ? "" : invoice.number || ""} onChange={(v) => updateField("number", v)} placeholder="Přidělí se při vystavení" />
               <Field label="Variabilní symbol" value={invoice.variable_symbol || ""} onChange={(v) => updateField("variable_symbol", v)} />
             </FieldGrid>
             <FieldGrid columns={3}>
