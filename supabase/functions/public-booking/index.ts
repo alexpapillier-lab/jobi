@@ -542,6 +542,7 @@ function embedSkript(slug: string): string {
             opr.forEach(function (r) {
               var check = el("input", {});
               check.type = "checkbox";
+              check.setAttribute("data-oprava", r.id);
               var text = el("span", { class: "jobi-rez__oprava-nazev" }, [el("span", { text: r.name })]);
               if (typeof r.estimated_time === "number" && r.estimated_time > 0) { text.appendChild(el("span", { class: "jobi-rez__oprava-cas", text: "trvá cca " + cas(r.estimated_time) })); }
               var radek = el("label", { class: "jobi-rez__oprava" }, [check, text, el("span", { class: "jobi-rez__oprava-cena", text: typeof r.price === "number" ? fmt(r.price) : "" })]);
@@ -565,6 +566,24 @@ function embedSkript(slug: string): string {
       }
       casSel.vstup.addEventListener("change", hotovo);
       datum.vstup.addEventListener("change", function () { zkontrolujDen(); hotovo(); });
+
+      // Předvyplnění z ceníku na stejné stránce (web servisu): událost
+      // jobi:rezervovat s { model_id, repair_id } vybere model a zaškrtne opravu.
+      function predvypln(v) {
+        if (!maCenik || !v || !v.model_id) { return; }
+        modelSel.value = v.model_id;
+        if (modelSel.value !== v.model_id) { return; }
+        modelSel.dispatchEvent(new Event("change"));
+        var boxy = opravyBox.querySelectorAll("input[data-oprava]");
+        for (var i = 0; i < boxy.length; i++) {
+          if (boxy[i].getAttribute("data-oprava") === v.repair_id && !boxy[i].checked) {
+            boxy[i].checked = true;
+            boxy[i].dispatchEvent(new Event("change"));
+          }
+        }
+      }
+      document.addEventListener("jobi:rezervovat", function (e) { predvypln(e.detail); });
+      if (window.__jobiRezervovat) { predvypln(window.__jobiRezervovat); }
 
       form.addEventListener("submit", function (ev) {
         ev.preventDefault();
