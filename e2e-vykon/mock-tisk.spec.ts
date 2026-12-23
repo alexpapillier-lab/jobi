@@ -27,7 +27,7 @@ test("tisk ze seznamu: vykreslení se stáhne zvlášť a doklad se sestaví", a
   expect(vykresleni, "přihlašovací obrazovka vykreslení dokladů nestahuje").toEqual([]);
   await page.locator('input[type="email"]').first().fill("vykon@jobi.test");
   await page.locator('input[type="password"]').first().fill("x");
-  await page.getByRole("button", { name: "Přihlásit se" }).click();
+  await page.getByRole("button", { name: "Přihlásit se", exact: true }).click();
   const seznam = page.locator('[data-tour="orders-list"]');
   await seznam.locator("text=/^ZK\\d{6}$/").first().waitFor();
   const kod = (await seznam.locator("text=/^ZK\\d{6}$/").first().textContent())!.trim();

@@ -21,7 +21,7 @@ export async function prihlaseni(browser: Browser): Promise<Awaited<ReturnType<B
   await page.goto("/");
   await page.locator('input[type="email"]').first().fill(E2E.email);
   await page.locator('input[type="password"]').first().fill(heslo());
-  await page.getByRole("button", { name: "Přihlásit se" }).click();
+  await page.getByRole("button", { name: "Přihlásit se", exact: true }).click();
   await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeVisible({ timeout: 60_000 });
   const stav = await ctx.storageState();
   await ctx.close();

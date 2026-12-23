@@ -16,7 +16,7 @@ test("stránka, jejíž kód se nestáhl: chyba jen místo ní, pak se načte", 
   await page.goto("/");
   await page.locator('input[type="email"]').first().fill("vykon@jobi.test");
   await page.locator('input[type="password"]').first().fill("x");
-  await page.getByRole("button", { name: "Přihlásit se" }).click();
+  await page.getByRole("button", { name: "Přihlásit se", exact: true }).click();
   await prihlaseno();
 
   // První neúspěch: záložka se smí jednou sama obnovit (chybějící soubor po
@@ -63,7 +63,7 @@ test("nepovedené přednačtení stránky záložku neobnoví", async ({ page })
   await page.goto("/");
   await page.locator('input[type="email"]').first().fill("vykon@jobi.test");
   await page.locator('input[type="password"]').first().fill("x");
-  await page.getByRole("button", { name: "Přihlásit se" }).click();
+  await page.getByRole("button", { name: "Přihlásit se", exact: true }).click();
   await page.locator('[data-tour="orders-list"]').locator("text=/^ZK\\d{6}$/").first().waitFor();
   let nacteni = 0;
   page.on("load", () => nacteni++);

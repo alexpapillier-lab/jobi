@@ -60,7 +60,7 @@ test(`načtení – síť ${process.env.VYKON_SIT ?? "bez omezení"}, CPU ${CPU}
       // 2) Přihlášení a návrat (obnovení stránky s uloženým přihlášením, soubory z mezipaměti).
       await page.locator('input[type="email"]').first().fill("vykon@jobi.test");
       await page.locator('input[type="password"]').first().fill("x");
-      await page.getByRole("button", { name: "Přihlásit se" }).click();
+      await page.getByRole("button", { name: "Přihlásit se", exact: true }).click();
       const prvni = page.locator('[data-tour="orders-list"]').locator("text=/^ZK\\d{6}$/").first();
       await prvni.waitFor({ timeout: 120_000 });
       await page.waitForTimeout(3_000);

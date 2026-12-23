@@ -44,7 +44,7 @@ async function prihlas(page: Page, email: string, heslo: string): Promise<void> 
   await page.goto("/");
   await page.locator('input[type="email"]').first().fill(email);
   await page.locator('input[type="password"]').first().fill(heslo);
-  await page.getByRole("button", { name: "Přihlásit se" }).click();
+  await page.getByRole("button", { name: "Přihlásit se", exact: true }).click();
 }
 
 async function odhlasLokalne(page: Page): Promise<void> {
