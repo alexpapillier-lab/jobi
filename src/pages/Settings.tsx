@@ -11,6 +11,7 @@ import { assetUrl } from "../lib/assetUrl";
 import { jeZvyrazneni, VYCHOZI_ZVYRAZNENI, type ZvyrazneniStavu } from "../lib/zvyrazneniStavu";
 import { useStatuses, type StatusMeta } from "../state/StatusesStore";
 import { useTheme, splitTheme, themeFor, type ThemeMode, type ThemeAccent, type ThemePreference } from "../theme/ThemeProvider";
+import { novyVzhledZVoleb, volbaVzhledu, zapisVolbyVzhledu, type VolbaVzhledu } from "../theme/novyVzhled";
 import { STATUS_COLOR_PALETTE, getContrastText } from "../utils/statusColors";
 import { supabase, supabaseUrl, supabaseFetch } from "../lib/supabaseClient";
 import { getTypedSupabaseClient } from "../lib/typedSupabase";
@@ -195,8 +196,12 @@ type UIConfig = {
     fabNewOrderEnabled: boolean;
     uiScale: number;
     reducedEffects?: boolean;
-    /** Nový vzhled „Kalibr“ – jen na zapnutí, výchozí vypnuto (theme/novyVzhled.ts). */
+    /** Platí nový vzhled „Kalibr“? Výchozí ano (theme/novyVzhled.ts). */
     novyVzhled?: boolean;
+    /** Výslovná volba vzhledu; bez ní platí nový. */
+    vzhled?: VolbaVzhledu;
+    /** Jednorázové oznámení o novém vzhledu už viděl. */
+    vzhledOznamen?: boolean;
     /** Řádek kroků v detailu zakázky. Pomáhá novým lidem; zkušení si ho vypnou. */
     postupZakazky?: boolean;
     /** Stránka po přihlášení; výchozí Zakázky (App.tsx čte totéž). */
@@ -240,7 +245,7 @@ function defaultReducedEffects(): boolean {
 
 function defaultUIConfig(): UIConfig {
   return {
-    app: { fabNewOrderEnabled: true, uiScale: 1, reducedEffects: defaultReducedEffects(), postupZakazky: true },
+    app: { fabNewOrderEnabled: true, uiScale: 1, reducedEffects: defaultReducedEffects(), postupZakazky: true, novyVzhled: true },
     sidebar: { position: "left" },
     home: { orderFilters: { selectedQuickStatusFilters: [] } },
     orders: { displayMode: "list", pageSize: 50, customerPhoneRequired: true },
@@ -278,7 +283,11 @@ function safeLoadUIConfig(): UIConfig {
         postupZakazky: typeof parsed?.app?.postupZakazky === "boolean" ? parsed.app.postupZakazky : d.app.postupZakazky,
         startPage: parsed?.app?.startPage === "dnes" ? "dnes" : "orders",
         dnesVNavigaci: parsed?.app?.dnesVNavigaci === true,
-        novyVzhled: parsed?.app?.novyVzhled === true,
+        novyVzhled: novyVzhledZVoleb(parsed?.app),
+        // Výslovná volba a „oznámení už viděl“ se musí uložením z Nastavení
+        // přenést dál – ukládá se celý objekt, co tu není, zmizí.
+        ...(volbaVzhledu(parsed?.app) ? { vzhled: volbaVzhledu(parsed?.app) } : {}),
+        ...(parsed?.app?.vzhledOznamen === true ? { vzhledOznamen: true } : {}),
       },
       sidebar: {
         position: VALID_SIDEBAR_POSITIONS.includes(sidebarPos) ? sidebarPos : d.sidebar.position,
@@ -2052,20 +2061,21 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
         <>
           <Card>
             <CardHeader
-              title="Nový vzhled"
-              description="Klidnější a přehlednější podoba jobi, kterou postupně dokončujeme. Je na zkoušku: některé části zatím vypadají jako dřív. Vypnutím se hned vrátíte k původnímu vzhledu a o žádné nastavení nepřijdete."
+              title="Vzhled aplikace"
+              description="Jobi má nový, klidnější a přehlednější vzhled. Kdo je zvyklý na původní, může se k němu tady kdykoli vrátit – o žádné nastavení nepřijde."
               right={hintNovyVzhled.node}
             />
             <SettingRows>
               <SettingRow
                 clickable
-                label="Zapnout nový vzhled"
-                description="Platí jen pro vás a přenese se na vaše další zařízení. Váš motiv zůstává uložený; v novém vzhledu se z něj použije světlý nebo tmavý režim a barva akcentu."
+                label="Používat nový vzhled"
+                description="Vypnutím se vrátíte ke starému vzhledu. Platí jen pro vás a přenese se na vaše další zařízení. Váš motiv zůstává uložený; v novém vzhledu se z něj použije světlý nebo tmavý režim a barva akcentu."
                 control={
                   <input
                     type="checkbox"
-                    checked={uiCfg.app.novyVzhled === true}
-                    onChange={(e) => updateUi({ ...uiCfg, app: { ...uiCfg.app, novyVzhled: e.target.checked } }, hintNovyVzhled)}
+                    data-prepinac-vzhledu
+                    checked={uiCfg.app.novyVzhled !== false}
+                    onChange={(e) => updateUi({ ...uiCfg, app: { ...uiCfg.app, ...zapisVolbyVzhledu(e.target.checked) } }, hintNovyVzhled)}
                   />
                 }
               />

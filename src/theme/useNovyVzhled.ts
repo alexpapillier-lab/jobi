@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { prectiNovyVzhled } from "./novyVzhled";
 
 /**
- * Je zapnutý nový vzhled? (Nastavení → Rozhraní → Nový vzhled.)
+ * Platí nový vzhled? Je výchozí; starý si člověk vrací v Nastavení → Rozhraní.
  *
  * Většinu nového vzhledu dělá CSS navázané na <html data-ui="kalibr">.
  * Tenhle hook je pro místa, kde nestačí přebarvit – kde se mění samotné
@@ -19,5 +19,5 @@ function prihlas(zmena: () => void) {
 }
 
 export function useNovyVzhled(): boolean {
-  return useSyncExternalStore(prihlas, prectiNovyVzhled, () => false);
+  return useSyncExternalStore(prihlas, prectiNovyVzhled, () => true);
 }
