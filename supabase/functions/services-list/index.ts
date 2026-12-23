@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 import { mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
+import { adminSmi, adminZaznam } from "../_shared/adminPravomoci.ts";
 
 /** Dávky pro .in(): 100 uuid ≈ 3,7 kB v URL, bezpečně pod limitem. */
 function poDavkach<T>(pole: readonly T[], velikost = 100): T[][] {
@@ -63,8 +64,24 @@ serve(async (req) => {
     const rootOwnerId = Deno.env.get("ROOT_OWNER_ID")?.trim() || null;
     const isRootOwner = !!rootOwnerId && userId.toLowerCase() === rootOwnerId.toLowerCase();
 
+    // Pozvaný člověk z Jobi adminu (pravomoc „servisy“): stejný seznam jako vlastník,
+    // ale JEN když si o něj admin výslovně řekne ({ admin: true }). V běžné aplikaci
+    // (přepínač servisů) dostane jako každý jiný jen servisy, kde je členem.
+    // Kontakt zakladatele jen s pravomocí „kontakty“; rozhoduje databáze (admin_smi).
+    let adminNahled = false;
+    let adminKontakty = false;
+    if (!isRootOwner) {
+      const telo = await req.json().catch(() => null);
+      if (telo?.admin === true && await adminSmi(userClient, "servisy")) {
+        adminNahled = true;
+        adminKontakty = await adminSmi(userClient, "kontakty");
+        // Čtení kontaktů se zapisuje (jednou denně na člověka); bez záznamu se kontakty nevydají.
+        if (adminKontakty && !(await adminZaznam(userClient, "kontakty_zobrazeni", { denne: true }))) adminKontakty = false;
+      }
+    }
+
     // Root owner: vrátí všechny servisy v systému (včetně active a member_count)
-    if (isRootOwner) {
+    if (isRootOwner || adminNahled) {
       const { data: allServices, error: allErr } = await svc
         .from("services")
         .select("id, name, active, created_at");
@@ -94,7 +111,7 @@ serve(async (req) => {
             .from("service_memberships")
             .select("service_id")
             .eq("skryty", false)
-            .neq("user_id", rootOwnerId!)
+            .neq("user_id", rootOwnerId ?? "00000000-0000-0000-0000-000000000000")
             .in("service_id", davka);
           if (countsErr) {
             return new Response(
@@ -115,7 +132,7 @@ serve(async (req) => {
       const vlastnikServisu: Record<string, string> = {};
       const emailUctu: Record<string, string> = {};
       try {
-        for (const davka of poDavkach(ids)) {
+        for (const davka of (isRootOwner || adminKontakty ? poDavkach(ids) : [])) {
           const { data: vlastnici, error: vlErr } = await svc
             .from("service_memberships")
             .select("service_id, user_id, created_at")
@@ -146,7 +163,8 @@ serve(async (req) => {
       const servicesWithRole = (allServices || []).map((s: { id: string; name?: string; active?: boolean; created_at?: string }) => ({
         service_id: s.id,
         service_name: s.name || "Unnamed service",
-        role: "owner",
+        // Pozvaný z adminu není členem servisu – roli nemá.
+        role: isRootOwner ? "owner" : null,
         active: s.active !== false,
         member_count: memberCounts[s.id] ?? 0,
         created_at: s.created_at ?? null,

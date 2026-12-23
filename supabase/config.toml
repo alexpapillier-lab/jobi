@@ -403,6 +403,10 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 [functions.team-list]
 verify_jwt = false
 
+# Pozvánka do Jobi adminu e-mailem; vlastníka ověřuje databáze (admin_clovek_pozvi).
+[functions.admin-lide]
+verify_jwt = false
+
 [functions.team-remove-member]
 verify_jwt = false
 

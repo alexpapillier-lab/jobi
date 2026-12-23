@@ -190,7 +190,10 @@ jobs:
             supabase/functions/team-list/index.ts \
             supabase/functions/_shared/ppl.ts \
             supabase/functions/zasilka-ppl/index.ts \
-            supabase/functions/zasilka-dpd/index.ts
+            supabase/functions/zasilka-dpd/index.ts \
+            supabase/functions/_shared/adminMail.ts \
+            supabase/functions/_shared/adminPravomoci.ts \
+            supabase/functions/admin-lide/index.ts
       - name: deno test (skládání SMS)
         run: deno test --no-prompt supabase/functions/_shared/smsDoplnky_test.ts
 

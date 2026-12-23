@@ -1,8 +1,9 @@
 /**
  * Edge Function: entitlements-manage
  *
- * Správa nároků servisů na placené moduly. Volat smí VÝHRADNĚ majitel
- * aplikace (root owner) – tabulka service_entitlements má RLS, která zápis
+ * Správa nároků servisů na placené moduly. Volat smí majitel aplikace
+ * (root owner) a pozvaní lidé z Jobi adminu s pravomocí „trzby“ (čtení)
+ * nebo „tarify“ (změny) – tabulka service_entitlements má RLS, která zápis
  * nikomu nepovoluje, takže se sem chodí přes service_role po ověření
  * identity. Stejný vzor jako services-list a error-logs-list.
  *
@@ -19,6 +20,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 import { mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
+import { adminSmi, adminZaznam } from "../_shared/adminPravomoci.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -66,10 +68,13 @@ serve(async (req) => {
     const rootOwnerId = Deno.env.get("ROOT_OWNER_ID")?.trim() || null;
     const isRootOwner =
       !!rootOwnerId && userRes.user.id.toLowerCase() === rootOwnerId.toLowerCase();
-    if (!isRootOwner) return json({ error: "Forbidden" }, 403);
-
     const body = await req.json().catch(() => ({}));
     const action = typeof body?.action === "string" ? body.action : "list";
+    // Vlastník smí vše. Pozvaný z Jobi adminu: čtení s pravomocí „trzby“, změny
+    // s pravomocí „tarify“ – rozhoduje databáze (admin_smi), odebrání platí hned.
+    if (!isRootOwner && !(await adminSmi(userClient, action === "list" ? "trzby" : "tarify"))) {
+      return json({ error: "Forbidden" }, 403);
+    }
     const svc = createClient(supabaseUrl, serviceKey);
 
     if (action === "list") {
@@ -92,7 +97,10 @@ serve(async (req) => {
       const { data: billingRows } = await svc
         .from("service_billing")
         .select("service_id, status, plan, branches_quantity, current_period_end, cancel_at_period_end, stripe_customer_id");
-      for (const b of billingRows ?? []) billing[b.service_id as string] = b;
+      for (const b of billingRows ?? []) {
+        // Identifikátor zákazníka u platební brány jen vlastníkovi.
+        billing[b.service_id as string] = isRootOwner ? b : { ...b, stripe_customer_id: undefined };
+      }
 
       const integrations: Record<string, string[]> = {};
       const { data: integRows } = await svc
@@ -142,6 +150,13 @@ serve(async (req) => {
     // Ověřit, že servis existuje – jinak by šlo založit nárok na překlep.
     const { data: service } = await svc.from("services").select("id").eq("id", serviceId).maybeSingle();
     if (!service) return json({ error: "Servis nenalezen." }, 404);
+
+    if (action !== "grant" && action !== "revoke") return json({ error: `Neznámá akce "${action}".` }, 400);
+    // Zásah pozvaného se nejdřív zapíše do záznamu pod jeho jménem; bez záznamu se
+    // neprovede. (Změny vlastníka zapisuje rozhraní adminu a trigger bezpecnostni_audit.)
+    if (!isRootOwner && !(await adminZaznam(userClient, action === "grant" ? "narok_udelen" : "narok_odebran", { serviceId, detail: { modul: module } }))) {
+      return json({ error: "Změnu se nepodařilo zapsat do záznamu, proto se neprovedla. Zkuste to znovu." }, 503);
+    }
 
     if (action === "grant") {
       // Pole, která tělo neposlalo, se nepřepisují – jinak by nastavení počtu

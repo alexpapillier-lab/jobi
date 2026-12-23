@@ -125,8 +125,13 @@ begin
    where has_table_privilege('authenticated', 'public.' || t, 'truncate');
   if v is not null then raise exception 'FAIL katalog: authenticated smí TRUNCATE: %', v; end if;
   -- Každá politika na tabulkách Owneru se opírá o je_root_owner() (USING i WITH CHECK).
+  -- Výjimka: čtení CRM a příjemců oznámení jde přes admin_smi('<pravomoc>') – vlastník
+  -- vše, pozvaný do adminu jen se zaškrtnutou pravomocí (migrace 20270202100000,
+  -- podrobný test admin_lide.sql). Běžní členové servisů v téhle matici dál nic nevidí.
   select string_agg(tablename || '.' || policyname, ', ') into v from pg_policies
    where schemaname = 'public' and tablename in (select t from testy.tabulky)
+     and not ((tablename ~ '^crm_' and cmd = 'SELECT' and qual ~ 'admin_smi\(''obchod''::text\)' and with_check is null)
+           or (tablename = 'oznameni_prijemci' and cmd = 'SELECT' and qual ~ 'admin_smi\(''oznameni''::text\)' and with_check is null))
      and (coalesce(qual, '') !~ 'je_root_owner\(\)' or (with_check is not null and with_check !~ 'je_root_owner\(\)'));
   if v is not null then raise exception 'FAIL katalog: politiky bez je_root_owner(): %', v; end if;
   -- oznameni: jediná politika, jen čtení zveřejněného pro vlastní servis; bez zápisu.
