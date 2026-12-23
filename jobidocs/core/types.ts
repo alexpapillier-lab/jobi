@@ -49,7 +49,7 @@ export const DOC_TYPE_LABELS: Record<DocType, string> = {
 
 export type Party = {
   name?: string;
-  /** Kontaktní osoba / majitel (u servisu „iSwap Repair Point – Jakub Zima“). */
+  /** Kontaktní osoba / majitel (u servisu „Ukázkový servis – Petr Vzorný“). */
   person?: string;
   company?: string;
   ico?: string;
