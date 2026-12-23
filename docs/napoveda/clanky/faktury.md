@@ -50,6 +50,12 @@ Faktury smí zakládat, vystavovat a měnit každý člen týmu, dokud mu to maj
 
 Nová faktura má splatnost 14 dní od vystavení. Jiný počet dní nastavíte v **Nastavení → Firma → Fakturace a DPH → Splatnost faktur**. Platí pro faktury z aplikace, automatické faktury i faktury z API, pokud program splatnost sám nepošle. U jednotlivé faktury jde datum splatnosti v editoru změnit; už založených faktur se změna nastavení netýká.
 
+## Ceny s DPH a data na dokladu
+
+Máte-li ceny oprav zadané **včetně DPH**, faktura ze zakázky zní přesně na částku ze zakázky: daň se u každého řádku počítá jako rozdíl ceny s daní a základu. Součet základu a daně tak vyjde na haléř stejně jako cena, kterou zákazník u zakázky vidí, a na faktuře nepřibývá řádek se zaokrouhlením haléřů. Když cenu nebo sazbu řádku v editoru přepíšete, počítá se řádek dál z ceny bez daně, kterou jste zadali. Dříve vystavených dokladů se změna netýká.
+
+**Datum vystavení** konceptu je den, kdy koncept vznikl. Vystavíte-li ho až později, jobi datum vystavení posune na dnešek a splatnost o stejný počet dní; **datum zdanitelného plnění** nechá. Datum, které jste sami nastavili před vznik konceptu nebo do budoucna, zůstává. Automatická faktura má datum zdanitelného plnění v den vydání zakázky, souhrnná faktura poslední den fakturovaného období (nejpozději v den vystavení). Datum zdanitelného plnění jde v editoru vždy přepsat.
+
 ## Odběratel z ARES
 
 Když v editoru faktury vypíšete odběrateli IČO, tlačítkem **Načíst z ARES** doplníte název firmy, DIČ a adresu z veřejného rejstříku. E-mail a telefon zůstanou, jak jste je napsali.
@@ -110,6 +116,16 @@ Faktury, kterým uběhla splatnost, se označí **Po splatnosti** samy – není
 Upravit a smazat jde jen **koncept**. Jakmile doklad vystavíte, jeho číslo, data, odběratel, položky ani částky už změnit nejdou – hlídá to přímo databáze, ne jen tlačítka v aplikaci. Chybu opravíte **dobropisem** a novou fakturou. Vystavený doklad nejde ani smazat: buď ho stornujete (zůstane v přehledu přeškrtnutý), nebo k němu vystavíte dobropis. Stornovaný doklad už zpět nevrátíte a zaplacenou fakturu stornovat nejde – nejdřív vraťte úhradu.
 
 Dál jde měnit stav dokladu (odesláno, zaplaceno), způsob a datum úhrady a interní poznámka.
+
+## Storno, dobropis a vratka
+
+**Stornovat** jde fakturu, která ještě neodešla zákazníkovi – typicky překlep, kterého si všimnete hned. Fakturu, kterou jste už **odeslali e-mailem**, stornovat nejde: opraví se **dobropisem** (v detailu faktury ⋯ → Vystavit dobropis). Zálohovou fakturu stornovat jde i po odeslání.
+
+Když v **Pokladně** vrátíte zákazníkovi peníze za platbu, ke které patří vystavená faktura, jobi nabídne **Vytvořit dobropis**. Vznikne koncept dobropisu k té faktuře: při vrácení celé částky se všemi položkami, při částečné vratce s jedním řádkem na vrácenou částku (u plátce rozděleným podle sazeb DPH). Koncept zkontrolujte a vystavte.
+
+## Uzamčení období
+
+V **Nastavení → Firma → Fakturace a DPH** si můžete zvolit den, do kterého jsou doklady **uzamčené** – třeba konec měsíce, za který už má podklady účetní. Doklad s datem vystavení do toho dne včetně pak nejde vystavit ani stornovat; opravíte ho dobropisem s novějším datem. Zaznamenat úhradu jde dál. Uzamčení je volitelné a po instalaci vypnuté; vypnete ho smazáním data.
 
 ## Variabilní symbol
 
