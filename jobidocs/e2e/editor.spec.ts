@@ -32,8 +32,8 @@ test("přidaný blok je v osnově i v náhledu; Zpět ho odebere, Znovu vrátí"
   await expect(zpet).toBeDisabled();
 
   await okno.getByRole("button", { name: "+ Přidat blok" }).click();
-  await okno.getByRole("dialog").locator(".ab-item", { hasText: "Oddělovací čára" }).click();
-  await expect(okno.getByRole("dialog")).toHaveCount(0);
+  await okno.locator(".dlg").locator(".ab-item", { hasText: "Oddělovací čára" }).click();
+  await expect(okno.locator(".dlg")).toHaveCount(0);
   await expect(cary).toHaveCount(pred + 1);
   await expect(okno.getByText("● Neuložené změny")).toBeVisible();
 
@@ -57,13 +57,13 @@ test("Výchozí šablona vrátí úpravy dokladu a nechá se vzít zpět", async
   await expect(vychozi).toBeVisible();
 
   await vychozi.click();
-  const dialog = okno.getByRole("alertdialog");
+  const dialog = okno.locator(".dlg");
   await expect(dialog).toContainText("Vrátit výchozí šablonu?");
   await dialog.getByRole("button", { name: "Zrušit" }).click();
   await expect(pismo).not.toHaveValue(puvodni);
 
   await vychozi.click();
-  await okno.getByRole("alertdialog").getByRole("button", { name: "Vrátit výchozí" }).click();
+  await okno.locator(".dlg").getByRole("button", { name: "Vrátit výchozí" }).click();
   await expect(pismo).toHaveValue(puvodni);
   await expect(vychozi).toHaveCount(0);
 
