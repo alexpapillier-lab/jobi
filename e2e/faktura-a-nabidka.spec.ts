@@ -40,9 +40,9 @@ test("ze zakázky jde vystavit faktura", async ({ page }) => {
   await page.getByRole("button", { name: /Vystavit fakturu/ }).first().click();
 
   // Otevře se editor faktury s předvyplněným odběratelem. Číslo z řady se
-  // přidělí až při uložení – zavřený koncept by jinak v řadě nechal díru.
+  // přidělí až při vystavení – koncept (i uložený) by jinak v řadě nechal díru.
   await expect(page.getByText("Nová faktura")).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText("číslo se přidělí při uložení").first()).toBeVisible();
+  await expect(page.getByText("číslo se přidělí při vystavení").first()).toBeVisible();
 
   // Prázdnou fakturu vystavovat nebudeme – doplníme položku a vystavíme.
   await page.getByPlaceholder("Název položky").first().fill("Oprava (E2E)");
