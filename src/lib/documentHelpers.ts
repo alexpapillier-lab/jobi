@@ -43,6 +43,22 @@ export interface AutoPrintConfig {
   vydaniReklamaceOnStatusKey?: string | null;
 }
 
+/**
+ * Které doklady reklamace se mají samy vytisknout při přepnutí do stavu `next`
+ * (Nastavení → JobiDocs a automatický tisk). Do 12/2026 se tyhle dvě volby
+ * daly nastavit, ale při změně stavu reklamace je nic nečetlo.
+ */
+export function dokladyReklamaceProStav(
+  autoPrint: AutoPrintConfig | null | undefined,
+  next: string
+): Array<"prijemka_reklamace" | "vydejka_reklamace"> {
+  if (!autoPrint || !next) return [];
+  const doklady: Array<"prijemka_reklamace" | "vydejka_reklamace"> = [];
+  if (autoPrint.prijetiReklamaceOnStatusKey === next) doklady.push("prijemka_reklamace");
+  if (autoPrint.vydaniReklamaceOnStatusKey === next) doklady.push("vydejka_reklamace");
+  return doklady;
+}
+
 export interface WarrantyCertificateExtras {
   includeWarranty?: boolean;
   warrantyType?: "unified" | "custom";

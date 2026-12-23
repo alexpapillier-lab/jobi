@@ -4,7 +4,7 @@
  * se šablonami.
  */
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { DEFAULT_BRAND, THEME_PRESETS, defaultTemplate, renderDocument, sampleData, serviceFromCompanyData, type Brand, type DocumentsV2, type Theme } from "../../core/index";
+import { DEFAULT_BRAND, THEME_PRESETS, themeWithStyle, defaultTemplate, renderDocument, sampleData, serviceFromCompanyData, type Brand, type DocumentsV2, type Theme } from "../../core/index";
 import { ConflictDialog } from "../editor/ConflictDialog";
 import type { SaveState } from "../state/useDocuments";
 import { useDocumentsStorage } from "../storage/context";
@@ -96,9 +96,9 @@ export function BrandPage({ docs, setDocs, dirty, save, onSave, onReload, canMan
         <div className="th-grid">
           {THEME_PRESETS.map((pr) => {
             const active = theme.style === pr.style;
-            const previewTheme: Theme = { ...theme, style: pr.style, accent: active ? theme.accent : pr.accent };
+            const previewTheme: Theme = themeWithStyle(theme, pr.style);
             return (
-              <button key={pr.style} type="button" className={`th-card ${active ? "active" : ""}`} onClick={() => setTheme({ style: pr.style, accent: pr.accent })}>
+              <button key={pr.style} type="button" className={`th-card ${active ? "active" : ""}`} onClick={() => setTheme(themeWithStyle(theme, pr.style))}>
                 <ThemeThumb theme={previewTheme} brand={brand} companyData={companyData} />
                 <b>{pr.name}</b>
                 <span>{pr.description}</span>

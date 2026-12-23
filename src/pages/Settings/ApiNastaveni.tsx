@@ -9,8 +9,9 @@ import { HlavickaKarty, Stav, Tlacitko, kdy, stylChyba, stylPopis, volejSpravuTo
 import { ApiNaWeb, type Rezim } from "./ApiNaWeb";
 import { ApiNapojeni, type TokenRadek } from "./ApiNapojeni";
 import { ApiUpozorneni, type Doruceni, type Webhook } from "./ApiUpozorneni";
+import { WebServisu } from "./WebServisu";
 
-export type Zalozka = "prehled" | "web" | "napojeni" | "upozorneni";
+export type Zalozka = "prehled" | "web" | "stranky" | "napojeni" | "upozorneni";
 
 /**
  * Nastavení → Doplňkové služby → Jobi Web a API.
@@ -20,7 +21,8 @@ export type Zalozka = "prehled" | "web" | "napojeni" | "upozorneni";
  *   Přehled           – adresa servisu (jediné místo, kde se mění) a co je zapnuté,
  *   Na váš web        – formulář objednávky, rezervace, ceník a sklad: kód ke zkopírování,
  *   Napojení programů – klíče (tokeny), faktury přes API, čtení a zápis pro webaře,
- *   Upozornění        – jeden webhook s výběrem událostí a log doručení.
+ *   Upozornění        – jeden webhook s výběrem událostí a log doručení,
+ *   Web servisu       – hotový web na adrese servisu (jen s nárokem web_stranky).
  *
  * Data se načítají tady a záložky je dostávají – Přehled z nich skládá stav.
  * Jobi Web (web_*) a API (api_*) jsou oddělené nároky: veřejný ceník čte
@@ -48,6 +50,8 @@ export function ApiNastaveni({ activeServiceId }: { activeServiceId: string | nu
   const maFakturyApi = maApiCenik && has("invoices");
   /* Webhooky odesílá api-webhooks jen servisu s api_catalog. */
   const maUpozorneni = maApiCenik;
+  /* Hotový web servisu: samostatný nárok, zatím ho uděluje jen majitel aplikace. */
+  const maStranky = has("web_stranky");
 
   useEffect(() => {
     if (!activeServiceId || !supabase) {
@@ -108,7 +112,7 @@ export function ApiNastaveni({ activeServiceId }: { activeServiceId: string | nu
 
   if (modulyLoading || nacitam) return <div style={{ color: "var(--muted)" }}>Načítám…</div>;
 
-  if (!maCenik && !maSklad && !maFormular) {
+  if (!maCenik && !maSklad && !maFormular && !maStranky) {
     return (
       <Card>
         <div style={{ color: "var(--muted)", fontSize: 13, lineHeight: 1.6 }}>
@@ -122,6 +126,7 @@ export function ApiNastaveni({ activeServiceId }: { activeServiceId: string | nu
   const zalozky: { value: Zalozka; label: string; dataTour: string }[] = [
     { value: "prehled", label: "Přehled", dataTour: "api-zalozka-prehled" },
     { value: "web", label: "Na váš web", dataTour: "api-zalozka-web" },
+    ...(maStranky ? [{ value: "stranky" as const, label: "Web servisu", dataTour: "api-zalozka-stranky" }] : []),
     ...(maApi ? [{ value: "napojeni" as const, label: "Napojení programů", dataTour: "api-zalozka-napojeni" }] : []),
     ...(maUpozorneni ? [{ value: "upozorneni" as const, label: "Upozornění (webhooky)", dataTour: "api-zalozka-upozorneni" }] : []),
   ];
@@ -168,6 +173,16 @@ export function ApiNastaveni({ activeServiceId }: { activeServiceId: string | nu
           onConfig={setConfig}
           rezim={rezim}
           onRezim={setRezim}
+        />
+      )}
+      {zalozka === "stranky" && maStranky && (
+        <WebServisu
+          activeServiceId={activeServiceId}
+          slug={slug}
+          config={config}
+          onConfig={setConfig}
+          maFormular={maFormular}
+          onNastavitAdresu={() => setZalozka("prehled")}
         />
       )}
       {zalozka === "napojeni" && maApi && (
