@@ -2,7 +2,7 @@
  * Jobi admin: pravomoci pozvaných lidí v edge funkcích.
  *
  * Rozhoduje databáze – funkce `admin_smi(pravomoc)` (migrace
- * 20270202100000_admin_lide_pravomoci.sql): vlastník (root owner) smí vše,
+ * 20270210100000_admin_lide_pravomoci.sql): vlastník (root owner) smí vše,
  * pozvaný jen zaškrtnuté pravomoci a jen dokud je aktivní; platí i pravidlo
  * dvoufázového ověření. Volá se klientem s tokenem uživatele, takže edge
  * funkce nerozhoduje sama a odebrání přístupu platí hned.

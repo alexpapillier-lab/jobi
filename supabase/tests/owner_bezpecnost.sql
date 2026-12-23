@@ -126,7 +126,7 @@ begin
   if v is not null then raise exception 'FAIL katalog: authenticated smí TRUNCATE: %', v; end if;
   -- Každá politika na tabulkách Owneru se opírá o je_root_owner() (USING i WITH CHECK).
   -- Výjimka: čtení CRM a příjemců oznámení jde přes admin_smi('<pravomoc>') – vlastník
-  -- vše, pozvaný do adminu jen se zaškrtnutou pravomocí (migrace 20270202100000,
+  -- vše, pozvaný do adminu jen se zaškrtnutou pravomocí (migrace 20270210100000,
   -- podrobný test admin_lide.sql). Běžní členové servisů v téhle matici dál nic nevidí.
   select string_agg(tablename || '.' || policyname, ', ') into v from pg_policies
    where schemaname = 'public' and tablename in (select t from testy.tabulky)

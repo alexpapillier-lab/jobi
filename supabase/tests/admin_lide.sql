@@ -1,4 +1,4 @@
--- Jobi admin: pozvaní lidé a pravomoci (migrace 20270202100000_admin_lide_pravomoci).
+-- Jobi admin: pozvaní lidé a pravomoci (migrace 20270210100000_admin_lide_pravomoci).
 --
 -- Ověřuje, že pravomoci hlídá DATABÁZE:
 --   * spravovat lidi smí jen vlastník (root owner); pozvaný si sám nic nepřidá,
