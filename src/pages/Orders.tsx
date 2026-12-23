@@ -44,7 +44,7 @@ import { dniBezZmenyJinde, stitekUmisteni, umisteniZakazky, type Zasilka } from 
 import { dniVeStavu } from "../lib/dniVeStavu";
 import { useBranches, filterByBranch } from "../context/BranchContext";
 import { companyDataForBranch, getCachedBranch, setTicketBranch, type Branch } from "../lib/branches";
-import { companyDataForFirma, getCachedFirma, nastavFirmuZakazky, useFirmy } from "../lib/firmy";
+import { companyDataForFirma, nastavFirmuZakazky, useFirmy, zajistiFirmuDokladu } from "../lib/firmy";
 import { nactiVydaneDoklady, textJineFirmy, zamekFirmy } from "../lib/vydaneDoklady";
 import { firmaZakazkyPodlePravidel, nahledFirmy, usePravidlaFirem } from "../lib/firmyPravidla";
 import { BranchPickerDialog } from "../components/orders/BranchPickerDialog";
@@ -1172,7 +1172,15 @@ export default function Orders({
       const config = await loadDocumentsConfigFromDB(activeServiceId);
       if (config?.autoPrint?.prijetiReklamaceOnCreate && activeServiceId) {
         const zdrojKod = claim.source_ticket_id ? (cloudTicketsRef.current.find((t) => t.id === claim.source_ticket_id)?.code ?? "") : "";
-        const data = claimDocumentData(claim, companyDataForFirma(companyDataForBranch(safeLoadCompanyData(), getCachedBranch(activeServiceId, claim.branch_id)), getCachedFirma(activeServiceId, claim.firma_id)), zdrojKod);
+        // Nenačtená firma reklamace nesmí potichu skončit jako hlavní firma.
+        let firmaReklamace;
+        try {
+          firmaReklamace = await zajistiFirmuDokladu(activeServiceId, claim.firma_id);
+        } catch (e) {
+          showToast(e instanceof Error ? e.message : String(e), "error");
+          return;
+        }
+        const data = claimDocumentData(claim, companyDataForFirma(companyDataForBranch(safeLoadCompanyData(), getCachedBranch(activeServiceId, claim.branch_id)), firmaReklamace), zdrojKod);
         if (isWeb()) await runWebDocument("print", "prijemka_reklamace", activeServiceId, data);
         else await runDesktopDocument("print", "prijemka_reklamace", activeServiceId, data, `prijemka-reklamace-${claim.code}.pdf`);
       }
@@ -2412,9 +2420,17 @@ export default function Orders({
     // Výdejka se tiskne při vrácení zařízení – bez zapsaného data vydání je to
     // dnešek. Záruka na provedené úkony má stejnou délku jako na záručním listu.
     const zaruka = docType === "vydejka_reklamace" ? zarucniDobaProTisk(sid) : undefined;
+    // Nenačtená firma reklamace nesmí potichu skončit jako hlavní firma.
+    let firmaReklamace;
+    try {
+      firmaReklamace = await zajistiFirmuDokladu(sid, claim.firma_id);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : String(e), "error");
+      return;
+    }
     const data = claimDocumentData(
       claim,
-      companyDataForFirma(companyDataForBranch(safeLoadCompanyData(), getCachedBranch(sid, claim.branch_id)), getCachedFirma(sid, claim.firma_id)),
+      companyDataForFirma(companyDataForBranch(safeLoadCompanyData(), getCachedBranch(sid, claim.branch_id)), firmaReklamace),
       original?.code ?? "",
       docType === "vydejka_reklamace" ? { warrantyMonths: zaruka?.months, warrantyDays: zaruka?.days, releasedAt: new Date().toISOString() } : undefined
     );
