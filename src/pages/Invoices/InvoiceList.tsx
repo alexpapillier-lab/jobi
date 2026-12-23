@@ -95,6 +95,7 @@ export function InvoiceList({
   nazevHlavniFirmy,
   vybranaId,
   onNew,
+  jenCteni = false,
   onUzaverka,
   onSouhrnna,
   onExport,
@@ -114,6 +115,8 @@ export function InvoiceList({
   /** Doklad otevřený v detailu – řádek se zvýrazní. */
   vybranaId?: string | null;
   onNew: () => void;
+  /** Člen bez práva fakturovat: bez tlačítek pro založení dokladu. */
+  jenCteni?: boolean;
   /** Denní uzávěrka – zaplacené doklady podle způsobu platby. */
   onUzaverka?: () => void;
   /** Souhrnná faktura za víc zakázek jednoho zákazníka. */
@@ -184,9 +187,11 @@ export function InvoiceList({
                 Export pro účetní
               </Button>
             )}
-            <Button data-tour="invoices-nova" variant="primary" size={uzke ? "sm" : "md"} icon={<PlusIcon size={16} />} onClick={onNew}>
-              Nová faktura
-            </Button>
+            {!jenCteni && (
+              <Button data-tour="invoices-nova" variant="primary" size={uzke ? "sm" : "md"} icon={<PlusIcon size={16} />} onClick={onNew}>
+                Nová faktura
+              </Button>
+            )}
           </>
         }
       />
@@ -237,7 +242,7 @@ export function InvoiceList({
       {loading && !hasAny ? (
         <div style={{ textAlign: "center", padding: "var(--space-8)", color: "var(--muted)", fontSize: "var(--text-base)" }}>Načítám…</div>
       ) : !hasAny ? (
-        <EmptyState onNew={onNew} />
+        <EmptyState onNew={jenCteni ? undefined : onNew} />
       ) : (
         <div style={{ background: "var(--panel)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", overflow: "hidden" }}>
           <div className="fa-filtry">
@@ -477,7 +482,7 @@ function SortTh({ klic, razeni, onRazeni, vpravo, children }: { klic: RadiciKlic
 
 // ─── Prázdný stav ────────────────────────────────────────────
 
-function EmptyState({ onNew }: { onNew: () => void }) {
+function EmptyState({ onNew }: { onNew?: () => void }) {
   return (
     <div style={{ display: "flex", justifyContent: "center", paddingTop: "var(--space-8)" }}>
       <Card style={{ maxWidth: 440, width: "100%", textAlign: "center", padding: "var(--space-8) var(--space-6)" }}>
@@ -488,7 +493,7 @@ function EmptyState({ onNew }: { onNew: () => void }) {
         <p style={{ margin: "0 0 var(--space-5)", fontSize: "var(--text-base)", color: "var(--muted)", lineHeight: 1.5 }}>
           Fakturu vystavíte tlačítkem Nová faktura, nebo přímo z dokončené zakázky tlačítkem Vystavit fakturu.
         </p>
-        <Button variant="primary" icon={<PlusIcon size={16} />} onClick={onNew}>
+        <Button variant="primary" icon={<PlusIcon size={16} />} onClick={onNew} style={onNew ? undefined : { display: "none" }}>
           Nová faktura
         </Button>
       </Card>

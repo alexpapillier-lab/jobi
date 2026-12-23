@@ -42,6 +42,10 @@ Co se stalo, uvidíte v historii zakázky („Automaticky vytvořena faktura FV�
 U odběratelů, kteří chtějí jednu fakturu za měsíc, zapněte na kartě zákazníka v části Fakturace **Souhrnná faktura za měsíc**. Jejich zakázky pak automatickou fakturu jednotlivě nedostanou. Prvního dne v měsíci jobi každému takovému zákazníkovi připraví koncept souhrnné faktury za vydané zakázky z minulého měsíce, zvlášť pro každou firmu. Zakázky, které už fakturu mají, se do ní nezapočítají. Hned ho připravíte tlačítkem **Připravit za minulý měsíc** v části Automatická faktura. Koncept zkontrolujete a vystavíte na stránce Faktury.
 
 
+## Kdo smí fakturovat
+
+Faktury smí zakládat, vystavovat a měnit každý člen týmu, dokud mu to majitel nebo správce nezakáže: v **Nastavení → Tým** u člena vypněte oprávnění **Fakturace**. Takový člen faktury dál vidí, vytiskne a vyveze, ale nezaloží novou, nevystaví koncept, neoznačí fakturu jako zaplacenou ani ji nestornuje. Platba přijatá v Pokladně fakturu označí jako zaplacenou i jemu.
+
 ## Odběratel z ARES
 
 Když v editoru faktury vypíšete odběrateli IČO, tlačítkem **Načíst z ARES** doplníte název firmy, DIČ a adresu z veřejného rejstříku. E-mail a telefon zůstanou, jak jste je napsali.

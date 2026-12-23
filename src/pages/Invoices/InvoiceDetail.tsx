@@ -34,6 +34,7 @@ import {
  */
 export function InvoiceDetail({
   invoice: inv,
+  jenCteni = false,
   items,
   events,
   navigace,
@@ -71,6 +72,8 @@ export function InvoiceDetail({
   onExport: () => void;
   onPreview: () => void;
   onSend: () => void;
+  /** Člen bez práva fakturovat: jen čtení, tisk a export. */
+  jenCteni?: boolean;
   onIssue: () => void;
   onMarkPaid: () => void;
   onDuplicate: () => void;
@@ -103,23 +106,23 @@ export function InvoiceDetail({
   const maVyuctovani = related.some((r) => r.related_invoice_id === inv.id && asKind(r) === "invoice" && r.status !== "cancelled");
 
   const menuItems: OverflowMenuItem[] = [];
-  if (isDraft) menuItems.push({ label: "Upravit", icon: <EditIcon size={15} />, onSelect: onEdit });
+  if (isDraft && !jenCteni) menuItems.push({ label: "Upravit", icon: <EditIcon size={15} />, onSelect: onEdit });
   // Dobropis bez vazby na fakturu nedává smysl – ten se neduplikuje.
   // Souhrnná faktura se neduplikuje: kopie by nesla tytéž zakázky bez vazby a šly by vyfakturovat dvakrát.
   const souhrnna = souhrnZakazky.length > 0;
-  if (kind !== "credit_note" && !souhrnna) menuItems.push({ label: "Duplikovat", onSelect: onDuplicate });
-  if (kind === "invoice" && (awaitingPayment || status === "paid") && onVystavitDobropis) {
+  if (kind !== "credit_note" && !souhrnna && !jenCteni) menuItems.push({ label: "Duplikovat", onSelect: onDuplicate });
+  if (kind === "invoice" && (awaitingPayment || status === "paid") && onVystavitDobropis && !jenCteni) {
     menuItems.push({ label: "Vystavit dobropis", onSelect: onVystavitDobropis });
   }
   if (onOpenTicket) menuItems.push({ label: "Přejít na zakázku", icon: <LinkIcon size={15} />, onSelect: onOpenTicket });
-  if (status === "paid" && onVratitUhradu) {
+  if (status === "paid" && onVratitUhradu && !jenCteni) {
     menuItems.push({ label: "Vrátit úhradu", dividerBefore: true, title: "Omylem zaznamenaná úhrada – doklad se vrátí k úhradě", onSelect: onVratitUhradu });
   }
   // Koncept nikdy nebyl vystaven – ten se maže, ne stornuje.
-  if (!isDraft && status !== "cancelled" && status !== "paid") {
+  if (!isDraft && status !== "cancelled" && status !== "paid" && !jenCteni) {
     menuItems.push({ label: "Stornovat", danger: true, dividerBefore: true, onSelect: onCancelInvoice });
   }
-  if (isDraft) {
+  if (isDraft && !jenCteni) {
     menuItems.push({ label: "Smazat koncept", icon: <TrashIcon size={15} />, danger: true, onSelect: onDelete });
   }
 
@@ -197,17 +200,17 @@ export function InvoiceDetail({
 
           {/* Akce */}
           <div data-tour="invoices-detail-akce" style={{ display: "flex", gap: "var(--space-2)", marginTop: "var(--space-4)", flexWrap: "wrap", alignItems: "center" }}>
-            {isDraft && (
+            {isDraft && !jenCteni && (
               <Button variant="primary" icon={<CheckIcon size={16} />} onClick={onIssue}>
                 Vystavit
               </Button>
             )}
-            {awaitingPayment && (
+            {awaitingPayment && !jenCteni && (
               <Button variant="primary" icon={<CheckIcon size={16} />} onClick={onMarkPaid}>
                 Označit zaplacenou
               </Button>
             )}
-            {kind === "proforma" && status === "paid" && !maVyuctovani && onVyuctovatZalohu && (
+            {kind === "proforma" && status === "paid" && !maVyuctovani && onVyuctovatZalohu && !jenCteni && (
               <Button variant="primary" icon={<DocumentIcon size={16} />} onClick={onVyuctovatZalohu} title="Vytvoří koncept faktury se stejnými položkami a odečtem uhrazené zálohy">
                 Vyúčtovat zálohu
               </Button>
@@ -242,7 +245,7 @@ export function InvoiceDetail({
                 </Button>
               ))
             )}
-            <OverflowMenu items={menuItems} />
+            {menuItems.length > 0 && <OverflowMenu items={menuItems} />}
           </div>
         </div>
 
