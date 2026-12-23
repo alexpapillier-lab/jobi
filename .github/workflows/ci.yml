@@ -83,6 +83,12 @@ jobs:
           npm ci
           npm ci --prefix jobidocs
 
+      # Instalace neběží se skripty balíčků, takže si Electron svou
+      # binárku nestáhne sám.
+      - name: Binárka Electronu
+        working-directory: jobidocs
+        run: node node_modules/electron/install.js
+
       - name: Typecheck JobiDocs
         working-directory: jobidocs
         run: |
