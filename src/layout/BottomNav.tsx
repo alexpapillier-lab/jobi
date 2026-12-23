@@ -100,7 +100,8 @@ export function BottomNav({
   novaZakazkaVListe = false,
   pocetKonceptu = 0,
 }: BottomNavProps) {
-  const plusVListe = useNovyVzhled() && novaZakazkaVListe;
+  const novyVzhled = useNovyVzhled();
+  const plusVListe = novyVzhled && novaZakazkaVListe;
   const [moreOpen, setMoreOpen] = useState(false);
   const [servicesOpen, setServicesOpen] = useState(false);
   const [branchesOpen, setBranchesOpen] = useState(false);
@@ -395,6 +396,20 @@ export function BottomNav({
                   );
                 })}
               </div>
+            )}
+
+            {novyVzhled && (
+              <button
+                type="button"
+                data-oznameni-tlacitko=""
+                onClick={() => {
+                  setMoreOpen(false);
+                  window.dispatchEvent(new CustomEvent("jobi:oznameni"));
+                }}
+                style={{ ...rowStyle, fontWeight: 600 }}
+              >
+                Oznámení
+              </button>
             )}
 
             {onHelp && (
