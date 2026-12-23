@@ -11,7 +11,7 @@
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { lzeExportovat, radkyProExport, sazbaIdokladu } from "../_shared/ucetnictvi.ts";
+import { duvodNeexportuFirmy, lzeExportovat, radkyProExport, sazbaIdokladu } from "../_shared/ucetnictvi.ts";
 import { zamceniServisu, statusZamceni, mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 
@@ -35,7 +35,7 @@ type InvoiceRow = {
   customer_name: string | null; customer_ico: string | null; customer_dic: string | null;
   customer_address: string | null; customer_email: string | null; customer_phone: string | null;
   notes: string | null; external_provider: string | null; external_id: string | null; external_number: string | null; external_url: string | null;
-  kind: string | null; rounding: number | null;
+  kind: string | null; rounding: number | null; firma_id: string | null;
 };
 type ItemRow = { name: string; qty: number; unit: string; unit_price: number; vat_rate: number; sort_order: number };
 
@@ -397,6 +397,14 @@ serve(async (req) => {
     }
     if (invoice.external_provider) {
       return json({ ok: true, already: true, external_id: invoice.external_id, external_number: invoice.external_number, external_url: invoice.external_url });
+    }
+    /* Propojení je jedno na servis a patří hlavní firmě. Faktura další firmy
+       (víc IČO v servisu) by se založila v účetnictví hlavní firmy pod jejím
+       IČO – místo toho ji nepošleme a řekneme proč. Už odeslané (větev výše)
+       se nemění. */
+    if (invoice.firma_id) {
+      const { data: firma } = await svc.from("firmy").select("nazev").eq("id", invoice.firma_id).eq("service_id", service_id).maybeSingle();
+      return json({ ok: false, error: duvodNeexportuFirmy(invoice.firma_id, (firma as { nazev?: string } | null)?.nazev, jmenoSluzby) }, 400);
     }
     const { data: items } = await svc.from("invoice_items").select("name, qty, unit, unit_price, vat_rate, sort_order").eq("invoice_id", invoice_id).order("sort_order");
     if (!items || items.length === 0) return json({ error: "Faktura nemá žádné položky." }, 400);

@@ -247,8 +247,12 @@ export function udajeServisu(z: ZdrojeServisu) {
 
   // Kdo zakázku přijímá (podpis převzetí, patička): IČO a sídlo firmy zakázky
   // (víc IČO v servisu, migrace 20270115100000), jinak hlavní firmy z Údajů
-  // firmy – stejně jako na zakázkovém listu. IČO pobočky se ven nepouští.
-  // Sídlo firmy bez vlastní adresy = adresa provozovny (companyDataForFirma).
+  // firmy – stejně jako na zakázkovém listu. Sídlo firmy bez vlastní adresy
+  // = adresa provozovny (companyDataForFirma).
+  // Pobočka s vlastním IČO (vlastní subjekt) bez firmy zakázky: zakázkový list
+  // nese název, IČO i adresu pobočky (companyDataForBranch), portál musí
+  // ukázat totéž – dřív stál název pobočky vedle IČO hlavní firmy. V servisu
+  // s jednou firmou se IČO neukazuje vůbec, tedy ani IČO pobočky.
   const adresa = (ulice: unknown, mesto: unknown, psc: unknown) =>
     [strOrNull(ulice), [strOrNull(psc), strOrNull(mesto)].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null;
   const adresaProvozovny = branchHasAddress
@@ -256,8 +260,15 @@ export function udajeServisu(z: ZdrojeServisu) {
     : adresa(cd.addressStreet, cd.addressCity, cd.addressZip);
   // Servis s jednou firmou: beze změny (IČO a sídlo v portálu nebyly).
   const ukazatSubjekt = !!firma || z.viceFirem === true;
-  const ico = !ukazatSubjekt ? null : firma ? strOrNull(firma.ico) : strOrNull(cd.ico);
-  const sidlo = !ukazatSubjekt ? null : firma ? (adresa(firma.adresa_ulice, firma.adresa_mesto, firma.adresa_psc) ?? adresaProvozovny) : adresa(cd.addressStreet, cd.addressCity, cd.addressZip) ?? adresaProvozovny;
+  const icoPobocky = !firma && branch ? strOrNull(branch.ico) : null;
+  const ico = !ukazatSubjekt ? null : firma ? strOrNull(firma.ico) : (icoPobocky ?? strOrNull(cd.ico));
+  const sidlo = !ukazatSubjekt
+    ? null
+    : firma
+      ? (adresa(firma.adresa_ulice, firma.adresa_mesto, firma.adresa_psc) ?? adresaProvozovny)
+      : icoPobocky
+        ? adresaProvozovny
+        : adresa(cd.addressStreet, cd.addressCity, cd.addressZip) ?? adresaProvozovny;
 
   return {
     name: serviceName,
