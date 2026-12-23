@@ -175,7 +175,23 @@ async function spustWorkflow(env, soubor, f = fetch) {
 /* ---------- Weby servisů: <adresa servisu>.appjobi.com ---------- */
 
 /** Subdomény, které web servisu být nemůžou (úplný seznam hlídá public-site). */
-const NE_WEB = new Set(["api", "www"]);
+/**
+ * Subdomény, které NEJSOU weby servisů. Route *.appjobi.com/* chytá všechny
+ * subdomény; co tady chybí, vezme Worker jako adresu servisu a vrátí 404
+ * „Web není k dispozici“ (takhle 22. 12. 2026 přestalo fungovat
+ * capture.appjobi.com). PŘED přidáním nové subdomény ji sem doplňte.
+ * Seznam je stejný jako REZERVOVANE_ADRESY v _shared/webServisu/nastaveni.ts,
+ * shodu hlídá test.
+ */
+const NE_WEB = new Set([
+  "www", "api", "capture", "app", "admin", "administrace", "servis", "servisadmin", "status", "mail", "email",
+  "smtp", "imap", "mx", "ftp", "cdn", "static", "assets", "img", "media", "files", "upload", "download", "docs",
+  "jobidocs", "napoveda", "help", "podpora", "support", "blog", "web", "weby", "test", "staging", "stage", "dev",
+  "demo", "beta", "preview", "sandbox", "login", "prihlaseni", "auth", "sso", "ucet", "account", "jobi", "appjobi",
+  "portal", "rezervace", "objednavka", "objednavky", "overeni", "foto", "fotky", "platby", "pay", "billing",
+  "fakturace", "webhook", "webhooks", "ws", "db", "supabase", "git", "vpn", "internal", "interni", "root", "z", "ns",
+  "ns1", "ns2", "autodiscover", "autoconfig",
+]);
 const DOMENA_WEBU = ".appjobi.com";
 
 /** Adresa servisu z hostitele, nebo null (api.appjobi.com, cizí hostitel, víc úrovní). */
