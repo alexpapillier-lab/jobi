@@ -953,6 +953,34 @@ Workflow „Výkon aplikace“ od 14. 12. neběžel: plugin hlaviček ve
 `vite.config.web.ts` četl natvrdo `dist-web/index.html` a build do jiné složky
 spadl. Opraveno (bere skutečnou výstupní složku).
 
+### Vykreslení dokladů ve vlastním souboru (dávka 3)
+
+Ve vstupním souboru bylo i vykreslení dokladů (`jobidocs/core/render`)
+s přibaleným písmem Roboto – 75 kB dat v base64, která se nedají zkomprimovat.
+K ničemu na přihlašovací obrazovce ani v seznamu nejsou; potřebuje je až tisk,
+náhled a PDF. `webPrint.ts` si je teď stáhne zvlášť (`render-*.js`): po
+přihlášení v klidu jako první, nejpozději při prvním tisku. Sestavení dokladu
+bylo asynchronní už dřív (čte šablony servisu), takže se nemění, co tisk dělá.
+
+Aby vykreslení ve vstupním souboru opravdu nezůstalo, nesmí ho nic stahovat
+staticky: `webPrint.ts` a `nazevPdf.ts` berou jádro z jednotlivých souborů
+(ne z `core/index`, který vyváží i vykreslení) a název tabulky šablon je
+v `src/lib/tabulkaSablon.ts`. Hlídá to `scripts/velikost-balicku.mjs`
+(`render` musí mít vlastní soubor, strop vstupního JS snížen na 470 kB).
+
+| co (5 000 zakázek, CPU 4×, medián ze 3) | před | po |
+|---|---:|---:|
+| vstupní JavaScript po kompresi | 520 kB | 448 kB |
+| přihlašovací obrazovka – pomalé 4G | 3 297 ms | 2 924 ms |
+| přihlašovací obrazovka – rychlé 4G | 863 ms | 796 ms |
+| obnovení stránky → první řádek – pomalé 4G | 3 331 ms | 2 981 ms |
+
+Tisk hlídá `e2e-vykon/mock-tisk.spec.ts`: přihlašovací obrazovka vykreslení
+nestahuje, a tisk ze seznamu sestaví doklad, i když se soubor předem stáhnout
+nestihl. Stará záložka po novém nasazení má vykreslení už v paměti
+(stáhne se pár vteřin po přihlášení); kdyby ne, tisk skončí stejnou hláškou
+jako jiná chyba tisku a po obnovení stránky funguje.
+
 ### Co zůstává
 
 - **Zakázky jsou pořád 1 MB ve vstupním souboru** (detail, příjem, reklamace).
@@ -969,5 +997,7 @@ spadl. Opraveno (bere skutečnou výstupní složku).
   naráz ~9 000 prvků. Pomohlo by vykreslovat jen viditelné řádky
   (`content-visibility: auto` nebo virtualizace); obojí může změnit, co z řádku
   přečnívá (bubliny, přetahování), proto jen jako návrh.
-- Stejná nastavení se při startu čtou víckrát (`service_settings` 9×,
-  `warranty_claims` 5×). Dotazy jdou souběžně, čas neprodlužují.
+- Stejná nastavení se při startu čtou víckrát (`service_settings` 9×).
+  Dotazy jdou souběžně, čas neprodlužují. Pět dotazů na `warranty_claims`
+  v měření opakování není: zkušební servis má přesně 1 000 reklamací, takže
+  po plné první stránce jdou čtyři další stránky naráz (`fetchAllPages`).

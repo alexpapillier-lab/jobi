@@ -9,7 +9,7 @@
  * Mimo webPrint.ts, protože ten tahá konfiguraci ze Supabase a v testu
  * se importovat nedá.
  */
-import { DOC_TYPE_LABELS, type DocType } from "../../jobidocs/core/index";
+import { DOC_TYPE_LABELS, type DocType } from "../../jobidocs/core/types";
 
 function bezDiakritiky(s: string): string {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "");

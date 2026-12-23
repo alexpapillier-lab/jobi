@@ -8,6 +8,7 @@ import Orders from "./pages/Orders";
 import type { SettingsCategory, SettingsSubsection } from "./pages/Settings";
 import Dnes from "./pages/Dnes";
 import { linaStranka, prednactiVKlidu } from "./lib/linaStranka";
+import { prednactiVykresleniDokladu } from "./lib/webPrint";
 import { UDALOST_ZMENY_CONFIGU, nactiServiceConfig, subscribeServiceConfig } from "./lib/serviceSettingsSync";
 import { normalizujOdmeny } from "./lib/odmeny";
 import { AKTUALNI_BUILD, strankaPoObnove, useAktualizaceWebu } from "./lib/aktualizaceWebu";
@@ -311,7 +312,8 @@ export default function App() {
   const prihlasen = !!session;
   useEffect(() => {
     if (!prihlasen) return;
-    const zrus = prednactiVKlidu(Object.values(LINE_STRANKY));
+    // Vykreslení dokladů první: tisk ze zakázky je nejčastější věc, která kód navíc potřebuje.
+    const zrus = prednactiVKlidu([{ prednacti: prednactiVykresleniDokladu }, ...Object.values(LINE_STRANKY)]);
     const najeti = (e: Event) => {
       const polozka = (e.target as Element | null)?.closest?.('[data-tour^="sidebar-nav-"]');
       const klic = polozka?.getAttribute("data-tour")?.slice("sidebar-nav-".length) as NavKey | undefined;

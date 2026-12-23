@@ -15,10 +15,10 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 
-/** Strop pro vstupní JavaScript po kompresi brotli (kB). Změřeno 484 kB. */
-const STROP_VSTUP_JS_KB = 540;
-/** Stránky, které musí mít vlastní soubor (nesmí být ve vstupním). */
-const VLASTNI_SOUBOR = ["Settings", "Inventory", "Invoices", "Statistics", "Customers", "Devices", "Calendar"];
+/** Strop pro vstupní JavaScript po kompresi brotli (kB). Změřeno 415 kB (build s adresou Supabase; bez ní 330 kB). */
+const STROP_VSTUP_JS_KB = 470;
+/** Stránky a vykreslení dokladů (`render`), které musí mít vlastní soubor (nesmí být ve vstupním). */
+const VLASTNI_SOUBOR = ["Settings", "Inventory", "Invoices", "Statistics", "Customers", "Devices", "Calendar", "render"];
 
 const slozka = path.resolve(process.argv[2] ?? "dist-web");
 const index = fs.readFileSync(path.join(slozka, "index.html"), "utf8");

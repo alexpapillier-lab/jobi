@@ -33,7 +33,9 @@ import type { DocumentData } from "./documentData";
 import { nazevPdfProTisk } from "./nazevPdf";
 import { spustWebovyDokument, type DruhHlasky } from "./tiskDokumentu";
 
-export const TABULKA_SABLON = "service_document_settings";
+import { TABULKA_SABLON } from "./tabulkaSablon";
+
+export { TABULKA_SABLON };
 export const BUCKET_ZNACKY = "service-document-assets";
 
 /* ------------------------------------------------------------------------- */
