@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, electron, type Context } from "./api";
 import { AppLogo } from "./components/AppLogo";
+import { DialogKeys } from "./components/DialogKeys";
 import { ActivityIcon, DocIcon, InfoIcon, PrinterIcon } from "./components/icons";
 import { DocumentEditor } from "./editor/DocumentEditor";
 import { BrandPage } from "./pages/BrandPage";
@@ -174,7 +175,8 @@ export default function App() {
 
       {pendingTab && (
         <div className="dlg-backdrop" onClick={() => setPendingTab(null)}>
-          <div className="dlg" onClick={(e) => e.stopPropagation()}>
+          <div className="dlg" role="alertdialog" aria-modal="true" aria-label="Neuložené změny" onClick={(e) => e.stopPropagation()}>
+            <DialogKeys onClose={() => setPendingTab(null)} />
             <h3>Neuložené změny</h3>
             <p>V dokumentech máte neuložené změny. Chcete je před odchodem uložit?</p>
             <div className="actions">

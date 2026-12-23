@@ -5,6 +5,7 @@
  * Náhled se renderuje přímo z jádra – tou samou funkcí, kterou API dělá PDF.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DialogKeys } from "../components/DialogKeys";
 import { DOC_TYPES, DOC_TYPE_LABELS, renderDocument, sampleData, serviceFromCompanyData, templateFor, VARIABLES, type Block, type DocType, type DocumentData, type DocumentsV2, type SampleKind, type SlotItem, type SlotName, type Template } from "../../core/index";
 import type { Draft, SaveState } from "../state/useDocuments";
 import { useDocumentsStorage } from "../storage/context";
@@ -416,7 +417,8 @@ export function DocumentEditor(p: Props) {
       )}
       {resetConfirm && (
         <div className="dlg-backdrop" onClick={() => setResetConfirm(false)}>
-          <div className="dlg" onClick={(e) => e.stopPropagation()}>
+          <div className="dlg" role="alertdialog" aria-modal="true" aria-label="Vrátit výchozí šablonu?" onClick={(e) => e.stopPropagation()}>
+            <DialogKeys onClose={() => setResetConfirm(false)} />
             <h3>Vrátit výchozí šablonu?</h3>
             <p>Vaše úpravy dokumentu „{DOC_TYPE_LABELS[docType]}“ se nahradí výchozí šablonou JobiDocs. Ostatní dokumenty ani Značka se nezmění. Změnu lze vzít zpět tlačítkem Zpět, dokud neuložíte.</p>
             <div className="actions">
