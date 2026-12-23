@@ -53,6 +53,7 @@ export const CAPABILITY_KEYS = [
   "can_edit_service_settings",
   "can_view_statistics",
   "can_use_pokladna",
+  "can_manage_invoices",
   "branch_only",
 ] as const;
 
@@ -124,6 +125,11 @@ export const CAPABILITY_INFO: Record<string, CapabilityInfo> = {
     description: "Může otevřít Pokladnu – přijímat platby za zakázky, zapisovat příjmy a výdaje, dělat uzávěrku a vidět stav a historii. Platí, jen když má servis Pokladnu zapnutou. Nově pozvaní členové ji mají, dokud jim právo neodeberete.",
     group: "Pokladna",
   },
+  can_manage_invoices: {
+    label: "Fakturace",
+    description: "Může faktury zakládat, upravovat, vystavovat, označovat jako zaplacené a stornovat. Po odebrání faktury jen čte, tiskne a vyváží. Platí, jen když má servis modul Faktury.",
+    group: "Fakturace",
+  },
   can_edit_devices: {
     label: "Stránka Zařízení",
     description: "Může měnit údaje na stránce Zařízení.",
@@ -146,7 +152,7 @@ export const CAPABILITY_INFO: Record<string, CapabilityInfo> = {
 const NABIZENA_PRAVA = CAPABILITY_KEYS.filter((k) => k !== "branch_only");
 
 /**
- * Práva člena tak, jak platí: statistiky a pokladnu viděl dřív každý, takže
+ * Práva člena tak, jak platí: statistiky, pokladnu a fakturaci měl dřív každý, takže
  * chybějící klíč je „povoleno“. Stejně to čte App.tsx i databázová kontrola.
  */
 function pravaClena(caps: Record<string, boolean> | null | undefined): Record<string, boolean> {
@@ -155,6 +161,7 @@ function pravaClena(caps: Record<string, boolean> | null | undefined): Record<st
   CAPABILITY_KEYS.forEach((k) => { vysledek[k] = c[k] === true; });
   vysledek.can_view_statistics = c.can_view_statistics !== false;
   vysledek.can_use_pokladna = c.can_use_pokladna !== false;
+  vysledek.can_manage_invoices = c.can_manage_invoices !== false;
   return vysledek;
 }
 
@@ -1249,7 +1256,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
               </div>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 20, padding: "18px 24px", overflowY: "auto", flex: "1 1 auto", minHeight: 0, overscrollBehavior: "contain" }}>
-              {(["Zakázky", "Zákazníci", "Nastavení", "Sklad a zařízení", "Statistiky", "Pokladna"] as const).map((group) => {
+              {(["Zakázky", "Zákazníci", "Nastavení", "Sklad a zařízení", "Statistiky", "Pokladna", "Fakturace"] as const).map((group) => {
                 const keysInGroup = CAPABILITY_KEYS.filter((k) => k !== "branch_only" && CAPABILITY_INFO[k]?.group === group);
                 if (keysInGroup.length === 0) return null;
                 return (
