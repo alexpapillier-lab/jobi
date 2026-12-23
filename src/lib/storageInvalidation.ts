@@ -74,7 +74,7 @@ export function clearOnServiceChange(prevServiceId: string | null, nextServiceId
     // Firemní údaje: dřív se tu jen smazaly. Jenže do 4. 9. 2026 žily jen
     // v localStorage (DB je dostala až s service_settings.config.companyData),
     // takže přepnutí servisu je nenávratně zahodilo – tak zmizely údaje
-    // servisu MajkaPajka. Teď se odloží pod klíč předchozího servisu a při
+    // jiného servisu. Teď se odloží pod klíč předchozího servisu a při
     // návratu k němu se vrátí; Nastavení je při načtení pošle do DB, pokud
     // tam ještě nejsou.
     const company = localStorage.getItem(STORAGE_KEYS.COMPANY);

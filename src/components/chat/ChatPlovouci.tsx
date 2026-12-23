@@ -23,6 +23,8 @@ import { showToast } from "../Toast";
 import { BellIcon, BellOffIcon, ChevronDownIcon, MailIcon, PinIcon, SearchIcon, XIcon } from "../icons";
 import { Znak } from "../Znak";
 import { ChatKonverzace } from "./ChatKonverzace";
+import { ChatNovaZprava } from "./ChatNovaZprava";
+import { useNovyVzhled } from "../../theme/useNovyVzhled";
 import { ChatSmsSeznam } from "./ChatSmsSeznam";
 import { ChatSmsVlakno } from "./ChatSmsVlakno";
 import { useSmsVChatu } from "../../hooks/useSmsVChatu";
@@ -197,6 +199,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
     ulozSiroky(v);
   }, []);
   /** Úzký panel a telefon: místo vlákna seznam konverzací. */
+  const novyVzhled = useNovyVzhled();
   const [seznamKonverzaci, setSeznamKonverzaci] = useState<boolean>(() => typeof window !== "undefined" && window.matchMedia?.("(max-width: 900px)").matches === true);
   const [volbyUpozorneni, setVolbyUpozorneni] = useState(false);
   const [upravovana, setUpravovana] = useState<ZpravaChatu | null>(null);
@@ -500,6 +503,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
           </button>
         )}
         {sekce === "tym" && (<>
+        {novyVzhled && <ChatNovaZprava kanaly={chat.kanaly} onVyber={vyberKanal} sPopiskem={siroky} />}
         <button type="button" aria-label={hledam ? "Zavřít hledání" : "Hledat ve zprávách"} aria-pressed={hledam} onClick={() => { setHledam((h) => !h); setDotaz(""); }} style={{ ...hlavickoveTlacitko, color: hledam ? "var(--accent)" : hlavickoveTlacitko.color }}>
           <SearchIcon size={17} />
         </button>

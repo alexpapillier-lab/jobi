@@ -170,7 +170,7 @@ select testy.rovno(array['api'], (select doplnky from public.platby_nastaveni wh
 set local role authenticated;
 select testy.rovno(1980::numeric, (public.jobi_predplatne_moje('70000000-0000-0000-0000-000000000002') ->> 'cenaCenik')::numeric, '4 přehled servisu: cena podle ceníku');
 reset role;
--- Servis bez tarifu s dohodnutou cenou (jako MajkaPajka 400 Kč): výběr tarifu cenu nemění.
+-- Servis bez tarifu s dohodnutou cenou (jako servis se 400 Kč): výběr tarifu cenu nemění.
 update public.platby_nastaveni set tarif = null, doplnky = '{}', cena_mesicne = 400 where service_id = '70000000-0000-0000-0000-000000000002';
 set local role authenticated;
 select public.jobi_predplatne_pozadat('70000000-0000-0000-0000-000000000002', 'business', null, 0, 0, false, array['api']);

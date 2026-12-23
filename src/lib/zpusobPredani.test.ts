@@ -1,7 +1,7 @@
 /**
  * Podmínka automatizací „Jen podle způsobu předání“.
  *
- * Servis iSwap nechce platit SMS „připraveno k vyzvednutí“ u zakázek, které
+ * Jeden servis nechce platit SMS „připraveno k vyzvednutí“ u zakázek, které
  * přišly poštou a poštou se vrací. Způsob předání je na zakázce volný text
  * (z Nastavení, z webové objednávky, ručně napsaný), proto se převádí na
  * druh. Chyba tady znamená buď zbytečnou SMS, nebo – horší – zákazníka
