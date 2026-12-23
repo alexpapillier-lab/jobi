@@ -21,7 +21,8 @@ import { formatJobiDocsErrorForUser, type DocTypeForPrint } from "./jobidocs";
 import { textChyby } from "../utils/errorNormalizer";
 export type RezimDokumentu = "print" | "export";
 
-export type VysledekJobiDocs = { ok: boolean; error?: string };
+export type VysledekJobiDocs = { ok: boolean; error?: string; job?: string; printer?: string };
+export type StavTiskoveUlohy = { stav: "tiskne_se" | "hotovo" | "chyba" | "neznamy"; tiskarna?: string; duvod?: string };
 
 export type DruhHlasky = "success" | "error" | "info";
 
@@ -36,6 +37,18 @@ export type ZaznamTelemetrie = {
 export type ZavislostiDokumentu = {
   /** Běží JobiDocs? Bez něj se na desktopu netiskne ani neexportuje. */
   jobiDocsBezi: () => Promise<boolean>;
+  /**
+   * Spustí JobiDocs (jen desktop). `true` = příkaz ke spuštění prošel.
+   * Bez něj se neběžící JobiDocs jen ohlásí.
+   */
+  spustJobiDocs?: () => Promise<boolean>;
+  /**
+   * Stav tiskové úlohy ve frontě systému. Bez něj (nebo se starším JobiDocs)
+   * končí tisk hláškou o odeslání do fronty.
+   */
+  stavTisku?: (job: string) => Promise<StavTiskoveUlohy>;
+  /** Čekání při startu JobiDocs a mezi dotazy na stav tisku; oddělené kvůli testům. */
+  pockej?: (ms: number) => Promise<void>;
   tisk: (docType: DocTypeForPrint, serviceId: string, data: DocumentData) => Promise<VysledekJobiDocs>;
   exportPdf: (docType: DocTypeForPrint, serviceId: string, data: DocumentData, cesta: string) => Promise<VysledekJobiDocs>;
   /** Nativní dialog „Uložit jako“. `null` = uživatel dialog zavřel. */
@@ -103,7 +116,8 @@ export async function spustDesktopovyDokument(
       const res = await z.tisk(docType, serviceId, sFotkami);
       if (res.ok) {
         z.telemetrie({ action: "print", docType, result: "success", durationMs: trvani() });
-        z.hlaska("Úloha odeslána do fronty", "success");
+        if (res.job && z.stavTisku) void sledujTisk(res.job, res.printer, z);
+        else z.hlaska("Úloha odeslána do fronty", "success");
       } else {
         z.telemetrie({ action: "print", docType, result: "error", durationMs: trvani(), errorMessage: res.error });
         z.hlaska(`JobiDocs: ${formatJobiDocsErrorForUser(res.error)}`, "error");
@@ -130,6 +144,43 @@ export async function spustDesktopovyDokument(
     z.telemetrie({ action: rezim, docType, result: "error", durationMs: trvani(), errorMessage: msg });
     z.hlaska(`Chyba ${nazevAkce2Pad(rezim)}: ${msg}`, "error");
   }
+}
+
+/** Jak dlouho se po odeslání sleduje, jestli papír vyjel. */
+export const SLEDOVANI_TISKU_MS = 45_000;
+const KROK_SLEDOVANI_MS = 1_500;
+
+/** Název fronty tak, jak ho člověk pozná: „EPSON_XP_6000_Series“ → „EPSON XP 6000 Series“. */
+export function nazevTiskarny(fronta: string | undefined): string {
+  const n = (fronta ?? "").replace(/_/g, " ").trim();
+  return !n || n === "default" ? "výchozí tiskárně" : `tiskárně ${n}`;
+}
+
+/**
+ * Po odeslání na tiskárnu řekne, jak to dopadlo.
+ *
+ * „Odesláno do fronty“ neznamená „vytištěno“: když v tiskárně došel papír
+ * nebo je vypnutá, úloha ve frontě visí a obsluha to dřív zjistila až
+ * u prázdného zásobníku. Sleduje se na pozadí – tisk dalšího dokladu
+ * na to nečeká.
+ */
+export async function sledujTisk(job: string, tiskarna: string | undefined, z: Pick<ZavislostiDokumentu, "stavTisku" | "pockej" | "hlaska">): Promise<void> {
+  const pockej = z.pockej ?? ((ms: number) => new Promise<void>((hotovo) => setTimeout(hotovo, ms)));
+  const kde = (s: StavTiskoveUlohy) => nazevTiskarny(s.tiskarna ?? tiskarna);
+  let posledni: StavTiskoveUlohy = { stav: "neznamy" };
+  for (let cekano = 0; cekano <= SLEDOVANI_TISKU_MS; cekano += KROK_SLEDOVANI_MS) {
+    try {
+      posledni = (await z.stavTisku?.(job)) ?? { stav: "neznamy" };
+    } catch {
+      posledni = { stav: "neznamy" };
+    }
+    if (posledni.stav === "hotovo") return z.hlaska(`Vytištěno na ${kde(posledni)}`, "success");
+    if (posledni.stav === "chyba") return z.hlaska(`Nevytištěno: ${posledni.duvod ?? "tiskárna neodpovídá"} (na ${kde(posledni)}). Doklad čeká ve frontě a vytiskne se, až bude tiskárna v pořádku.`, "error");
+    // Starší JobiDocs nebo systém, kde se stav zjistit nedá.
+    if (posledni.stav === "neznamy") return z.hlaska("Úloha odeslána do fronty", "success");
+    await pockej(KROK_SLEDOVANI_MS);
+  }
+  z.hlaska(`Doklad pořád čeká ve frontě na ${kde(posledni)}. Zkontrolujte, že je tiskárna zapnutá a má papír.`, "info");
 }
 
 /**
@@ -169,10 +220,47 @@ export async function vychoziSlozkaProExport(cesty: {
   }
 }
 
-/** Společná kontrola dostupnosti JobiDocs i s hláškou, co má uživatel udělat. */
-async function jeJobiDocsSpusteny(z: ZavislostiDokumentu, rezim: RezimDokumentu): Promise<boolean> {
+/** Jak dlouho se čeká, než se právě spuštěný JobiDocs ohlásí. */
+export const START_JOBIDOCS_MS = 20_000;
+const KROK_CEKANI_MS = 500;
+/**
+ * Jobi posílá JobiDocs přihlášení a šablony každých 5 s (App.tsx). Čerstvě
+ * spuštěný JobiDocs je bez nich „offline“ a tiskl by výchozí šablonou.
+ */
+export const CEKANI_NA_KONTEXT_MS = 6_000;
+
+/**
+ * Běží JobiDocs? Když ne (někdo ho během dne zavřel), Jobi ho samo spustí
+ * a počká, až se ohlásí – u pultu nemá tisk končit hláškou „spusťte si to“.
+ * `false` = neběží a spustit se nepodařilo; co s tím, říká volající.
+ */
+export async function nastartujJobiDocs(z: Pick<ZavislostiDokumentu, "jobiDocsBezi" | "spustJobiDocs" | "pockej" | "hlaska">): Promise<boolean> {
   if (await z.jobiDocsBezi()) return true;
-  z.hlaska(rezim === "print" ? "Spusťte JobiDocs pro tisk." : "Spusťte JobiDocs pro export do PDF.", "error");
+  if (!z.spustJobiDocs) return false;
+  z.hlaska("JobiDocs neběží, spouštím ho…", "info");
+  const pockej = z.pockej ?? ((ms: number) => new Promise<void>((hotovo) => setTimeout(hotovo, ms)));
+  let spusteno = false;
+  try {
+    spusteno = await z.spustJobiDocs();
+  } catch {
+    spusteno = false;
+  }
+  if (!spusteno) return false;
+  for (let cekano = 0; cekano < START_JOBIDOCS_MS; cekano += KROK_CEKANI_MS) {
+    await pockej(KROK_CEKANI_MS);
+    if (await z.jobiDocsBezi()) {
+      await pockej(CEKANI_NA_KONTEXT_MS);
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Kontrola dostupnosti JobiDocs i s hláškou, co má uživatel udělat. */
+async function jeJobiDocsSpusteny(z: ZavislostiDokumentu, rezim: RezimDokumentu): Promise<boolean> {
+  if (await nastartujJobiDocs(z)) return true;
+  const kCemu = rezim === "print" ? "tisk" : "export do PDF";
+  z.hlaska(z.spustJobiDocs ? `JobiDocs se nepodařilo spustit. Zkontrolujte, že je nainstalovaný, otevřete ho a zkuste ${kCemu} znovu.` : `Spusťte JobiDocs pro ${kCemu}.`, "error");
   return false;
 }
 

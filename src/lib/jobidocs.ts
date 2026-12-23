@@ -147,7 +147,10 @@ export async function pushContextToJobiDocs(
   }
 }
 
-type Result = { ok: boolean; error?: string };
+type Result = { ok: boolean; error?: string; /** Číslo tiskové úlohy pro stavTisku(). */ job?: string; printer?: string };
+
+/** Stav tiskové úlohy, jak ho hlásí JobiDocs (/v2/print-job). */
+export type StavTisku = { stav: "tiskne_se" | "hotovo" | "chyba" | "neznamy"; tiskarna?: string; duvod?: string };
 
 async function postJson(path: string, body: unknown, timeoutMs: number): Promise<Response> {
   const f = await getJobiDocsFetch();
@@ -160,9 +163,25 @@ async function postJson(path: string, body: unknown, timeoutMs: number): Promise
 }
 
 async function toResult(r: Response): Promise<Result> {
-  const d = (await r.json().catch(() => ({}))) as { error?: string };
+  const d = (await r.json().catch(() => ({}))) as { error?: string; job?: unknown; printer?: unknown };
   if (!r.ok) return { ok: false, error: d.error || r.statusText };
-  return { ok: true };
+  return { ok: true, job: typeof d.job === "string" ? d.job : undefined, printer: typeof d.printer === "string" ? d.printer : undefined };
+}
+
+/**
+ * Co se stalo s tiskovou úlohou. Starší JobiDocs dotaz nezná (404) – pak je
+ * stav „neznámý“ a Jobi zůstane u hlášky o odeslání do fronty.
+ */
+export async function stavTisku(job: string): Promise<StavTisku> {
+  try {
+    const f = await getJobiDocsFetch();
+    const r = await f(`${JOBIDOCS_API}/v2/print-job?job=${encodeURIComponent(job)}`, { method: "GET", connectTimeout: 8000 } as Req);
+    if (!r.ok) return { stav: "neznamy" };
+    const d = (await r.json().catch(() => ({}))) as Partial<StavTisku>;
+    return d.stav === "tiskne_se" || d.stav === "hotovo" || d.stav === "chyba" ? { stav: d.stav, tiskarna: d.tiskarna, duvod: d.duvod } : { stav: "neznamy" };
+  } catch {
+    return { stav: "neznamy" };
+  }
 }
 
 /** Tisk dokumentu: JobiDocs vloží data do šablony servisu a pošle na tiskárnu. */

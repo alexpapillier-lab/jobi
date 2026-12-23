@@ -22,6 +22,7 @@ import { AutoFakturyLista } from "./Invoices/AutoFakturyLista";
 import { UzaverkaDialog, ZpusobPlatbyDialog } from "./Invoices/Uzaverka";
 import { invoiceDocumentData } from "../lib/documentData";
 import { printDocument, exportDocument, isJobiDocsRunning, renderPdf, formatJobiDocsErrorForUser } from "../lib/jobidocs";
+import { zajistiJobiDocs } from "./Orders/tiskZakazky";
 import { spojCestu, vychoziSlozkaProExport } from "../lib/tiskDokumentu";
 import { isWeb } from "../lib/platform";
 import { printDocumentInBrowser, buildDocumentPreviewUrlForWeb, SANDBOX_DOKLADU } from "../lib/webPrint";
@@ -1306,12 +1307,12 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         }
         return;
       }
-      const running = await isJobiDocsRunning();
+      const running = await zajistiJobiDocs();
       if (!running) {
         reportError({
           code: "invoices.running_failed",
           error: undefined,
-          userMessage: "JobiDocs není spuštěn. Spusťte JobiDocs pro tisk.",
+          userMessage: "JobiDocs se nepodařilo spustit. Otevřete JobiDocs pro tisk.",
           source: "Invoices.running",
         });
         return;
@@ -1366,12 +1367,12 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         }
         return;
       }
-      const running = await isJobiDocsRunning();
+      const running = await zajistiJobiDocs();
       if (!running) {
         reportError({
           code: "invoices.running_failed",
           error: undefined,
-          userMessage: "JobiDocs není spuštěn. Spusťte JobiDocs pro export PDF.",
+          userMessage: "JobiDocs se nepodařilo spustit. Otevřete JobiDocs pro export PDF.",
           source: "Invoices.running",
         });
         return;
@@ -1432,12 +1433,12 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         }
         return;
       }
-      const running = await isJobiDocsRunning();
+      const running = await zajistiJobiDocs();
       if (!running) {
         reportError({
           code: "invoices.running_failed",
           error: undefined,
-          userMessage: "JobiDocs není spuštěn. Spusťte JobiDocs pro náhled.",
+          userMessage: "JobiDocs se nepodařilo spustit. Otevřete JobiDocs pro náhled.",
           source: "Invoices.running",
         });
         return;

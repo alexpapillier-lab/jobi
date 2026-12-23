@@ -58,6 +58,11 @@ async function spustApi(options?: { sPdf?: boolean; selhaniTisku?: string; klicO
       return "test-job-1";
     },
     listPrintersNative: async () => [{ name: "Testovací tiskárna", status: "idle", available: true }],
+    // Fronta systému: úloha test-job-1 je dokončená, test-job-2 visí na pozastavené tiskárně.
+    spustPrikaz: async (_prikaz: string, argumenty: string[]) => {
+      if (argumenty[0] === "-p") return "printer test-job disabled since Tue Dec 22 10:00:00 2026 -\n\tmedia-empty-error";
+      return argumenty.includes("completed") ? "test-job-1 obsluha 1024 Tue Dec 22 10:00:00 2026\n" : "test-job-2 obsluha 1024 Tue Dec 22 10:00:00 2026\n";
+    },
   });
   return { server, api: `http://127.0.0.1:${port}`, dataDir, tisky, rendery };
 }
@@ -632,5 +637,36 @@ test.describe("Přehled aktivit, kontext na disku a záloha pro jiný servis", (
     const cizi = await html("11111111-2222-4333-8444-555555555555");
     expect(cizi).toContain('<section class="page" data-main');
     expect(cizi).not.toContain("E2E testovací servis");
+  });
+});
+
+test.describe("Stav tiskové úlohy", () => {
+  let p: Prostredi;
+  test.beforeAll(async () => { p = await spustApi({ sPdf: true }); });
+  test.afterAll(async () => { await p.server.fastify.close(); });
+
+  test("tisk vrátí číslo úlohy a dotaz na něj řekne, jak to dopadlo", async () => {
+    const r = await post(p.api, "/v2/print", { service_id: E2E_SERVICE_ID, doc_type: "zakazkovy_list", sample: "short" });
+    expect(r.status).toBe(200);
+    const tisk = (await r.json()) as { job?: string; job_id?: string };
+    expect(tisk.job).toBe("test-job-1");
+    // Starší Jobi čte job_id – musí zůstat.
+    expect(tisk.job_id).toBe("test-job-1");
+
+    const hotovo = await (await fetch(`${p.api}/v2/print-job?job=${tisk.job}`)).json();
+    expect(hotovo).toEqual({ stav: "hotovo", tiskarna: "test-job" });
+
+    const stoji = await (await fetch(`${p.api}/v2/print-job?job=test-job-2`)).json();
+    expect(stoji).toEqual({ stav: "chyba", tiskarna: "test-job", duvod: "došel papír" });
+
+    const neznama = await (await fetch(`${p.api}/v2/print-job?job=test-job-99`)).json();
+    expect(neznama).toEqual({ stav: "neznamy", tiskarna: "test-job" });
+  });
+
+  test("neplatné číslo úlohy se k systémovému příkazu nedostane", async () => {
+    for (const job of ["", "-o-1", "x; rm -rf /-1", "bezcisla"]) {
+      const r = await fetch(`${p.api}/v2/print-job?job=${encodeURIComponent(job)}`);
+      expect(r.status, job).toBe(400);
+    }
   });
 });

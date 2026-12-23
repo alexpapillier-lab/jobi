@@ -6,7 +6,7 @@
  * selhání dozví a že se nic neztratí potichu.
  */
 import { describe, it, expect, vi } from "vitest";
-import { spojCestu, spustDesktopovyDokument, spustWebovyDokument, vychoziSlozkaProExport, type ZavislostiDokumentu } from "./tiskDokumentu";
+import { CEKANI_NA_KONTEXT_MS, START_JOBIDOCS_MS, spojCestu, spustDesktopovyDokument, spustWebovyDokument, vychoziSlozkaProExport, type ZavislostiDokumentu } from "./tiskDokumentu";
 import type { DocumentData } from "./documentData";
 
 const DATA = { ticket: { code: "Z-1" } } as unknown as DocumentData;
@@ -122,6 +122,37 @@ describe("desktopový export do PDF", () => {
     await spustDesktopovyDokument("export", "zakazkovy_list", SERVIS, DATA, "z.pdf", z);
     expect(chyby(zaznamy)[0].text).toBe("Chyba exportu: dialog.save not allowed");
     expect(zaznamy.telemetrie[0]).toMatchObject({ action: "export", result: "error" });
+  });
+
+  it("neběžící JobiDocs se spustí, počká se na něj a tiskne se dál", async () => {
+    let dotazu = 0;
+    const cekani: number[] = [];
+    const tisk = vi.fn(async () => ({ ok: true as const }));
+    const { z, zaznamy } = zavislosti({
+      // Neběží, spustí se, ohlásí se až při třetím dotazu.
+      jobiDocsBezi: async () => ++dotazu >= 3,
+      spustJobiDocs: async () => true,
+      pockej: async (ms) => void cekani.push(ms),
+      tisk,
+    });
+    await spustDesktopovyDokument("print", "zakazkovy_list", SERVIS, DATA, "z.pdf", z);
+    expect(tisk).toHaveBeenCalledTimes(1);
+    expect(zaznamy.hlasky.map((h) => h.text)).toEqual(["JobiDocs neběží, spouštím ho…", "Úloha odeslána do fronty"]);
+    // Po startu se čeká, než Jobi pošle přihlášení a šablony.
+    expect(cekani.at(-1)).toBe(CEKANI_NA_KONTEXT_MS);
+  });
+
+  it("JobiDocs, který se nespustí, skončí návodem a nic se netiskne", async () => {
+    const tisk = vi.fn();
+    let cekano = 0;
+    for (const spustJobiDocs of [async () => false, async () => true, async () => Promise.reject(new Error("chybí"))]) {
+      const { z, zaznamy } = zavislosti({ jobiDocsBezi: async () => false, spustJobiDocs, pockej: async (ms) => void (cekano += ms), tisk });
+      await spustDesktopovyDokument("print", "zakazkovy_list", SERVIS, DATA, "z.pdf", z);
+      expect(chyby(zaznamy)[0].text).toContain("JobiDocs se nepodařilo spustit");
+    }
+    expect(tisk).not.toHaveBeenCalled();
+    // Čeká se jen tam, kde příkaz ke spuštění prošel, a nejvýš stanovenou dobu.
+    expect(cekano).toBe(START_JOBIDOCS_MS);
   });
 
   it("bez JobiDocs se dialog vůbec neotevře", async () => {
