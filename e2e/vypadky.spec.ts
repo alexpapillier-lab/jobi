@@ -310,7 +310,7 @@ test("reklamace rozepsaná při výpadku se doplní sama", async ({ page }) => {
   await prihlasSe(page);
 
   const jmeno = testovaciJmeno("Reklamace výpadek");
-  await page.getByRole("button", { name: "+ Nová reklamace" }).click();
+  await page.getByRole("button", { name: /^(\+ )?Nová reklamace$/ }).click();
   await page.getByRole("button", { name: "Reklamace bez propojení na zakázku" }).click();
   await vyplnReklamaci(page, { zakaznik: jmeno, zarizeni: "Tablet (výpadek)" });
   await page.getByRole("button", { name: "Vytvořit reklamaci" }).click();

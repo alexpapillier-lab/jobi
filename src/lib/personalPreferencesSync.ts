@@ -157,8 +157,11 @@ function naplanujOdeslani() {
  * starý stav a přepsala tím čerstvou změnu z prvního zařízení. Projevilo se to
  * tak, že se zobrazení zakázek vracelo na mřížku. Na server se teď píše jen
  * tehdy, když uživatel opravdu něco změní.
+ *
+ * `poNacteni` se zavolá jednou, když jsou stažené volby zapsané (nebo se
+ * stáhnout nepodařily) – pro kroky, které se mají řídit už volbami z účtu.
  */
-export function startPersonalPreferencesSync(): () => void {
+export function startPersonalPreferencesSync(poNacteni?: () => void): () => void {
   let zruseno = false;
 
   const events = Object.values(REFRESH_EVENT);
@@ -167,6 +170,8 @@ export function startPersonalPreferencesSync(): () => void {
   pullPersonalPreferences().finally(() => {
     if (zruseno) return;
     for (const ev of events) window.addEventListener(ev, handler);
+    // Až s posluchači: co `poNacteni` uloží, se rovnou pošle na server.
+    try { poNacteni?.(); } catch { /* volitelný krok nesmí shodit sync */ }
   });
 
   return () => {

@@ -78,7 +78,7 @@ test("hledání najde zakázku podle čísla i podle jména", async ({ page }) =
   const chyby = hlidejChyby(page);
   await prihlasSe(page);
 
-  const hledani = page.getByPlaceholder("Vyhledávání…");
+  const hledani = page.getByPlaceholder(/^(Vyhledávání…|Hledat číslo, zákazníka, zařízení…)$/);
   await hledani.fill(kod);
   await expect(vidZakazku(page, kod).first()).toBeVisible({ timeout: 30_000 });
 

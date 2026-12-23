@@ -42,6 +42,8 @@ spustHlidacFronty();
 import { AppTourOverlay, type TourStep } from "./components/AppTourOverlay";
 import { CentrumOznameni } from "./components/CentrumOznameni";
 import { useNovyVzhled } from "./theme/useNovyVzhled";
+import { novyVzhledZVoleb } from "./theme/novyVzhled";
+import { oznamNovyVzhled } from "./theme/oznameniNovehoVzhledu";
 import { nactiRozdelanehoPruvodce, ulozRozdelanehoPruvodce, type RozdelanyPruvodce } from "./lib/historieHlasek";
 import { NapovedaPanel } from "./components/NapovedaPanel";
 import { PRUVODCI, dostupniPruvodci, nactiStavPruvodcu, nastavStavPruvodcu, oznacProsly, pruvodciProMisto, ulozStavPruvodcu, useStavPruvodcu, zahodNovinky, zjistiNovinky, type KontextPruvodcu, type Pruvodce } from "./lib/pruvodci";
@@ -163,7 +165,7 @@ const VALID_SIDEBAR_POSITIONS: SidebarPosition[] = ["left", "right", "bottom"];
 type StartovniStranka = "orders" | "dnes";
 
 type UIConfig = {
-  app: { fabNewOrderEnabled: boolean; uiScale: number; reducedEffects?: boolean; startPage?: StartovniStranka; dnesVNavigaci?: boolean; /** Nový vzhled „Kalibr“ – jen na zapnutí, viz theme/novyVzhled.ts. */ novyVzhled?: boolean };
+  app: { fabNewOrderEnabled: boolean; uiScale: number; reducedEffects?: boolean; startPage?: StartovniStranka; dnesVNavigaci?: boolean; /** Platí nový vzhled „Kalibr“? Výchozí ano, viz theme/novyVzhled.ts. */ novyVzhled?: boolean };
   /** `pinned` – lišta trvale rozbalená (viz AppLayout); chybí-li, bere se false. */
   sidebar: { position: SidebarPosition; pinned?: boolean };
   home: { orderFilters: { selectedQuickStatusFilters: string[] } };
@@ -192,7 +194,7 @@ function defaultReducedEffects(): boolean {
 
 function defaultUIConfig(): UIConfig {
   return {
-    app: { fabNewOrderEnabled: true, uiScale: 1, reducedEffects: defaultReducedEffects() },
+    app: { fabNewOrderEnabled: true, uiScale: 1, reducedEffects: defaultReducedEffects(), novyVzhled: true },
     sidebar: { position: "left", pinned: vychoziPripnuti(undefined) },
     home: { orderFilters: { selectedQuickStatusFilters: [] } },
     orders: { displayMode: "list", pageSize: 50, zvyrazneniStavu: VYCHOZI_ZVYRAZNENI },
@@ -229,7 +231,7 @@ function safeLoadUIConfig(): UIConfig {
         // Výchozí Zakázky – nikomu se po aktualizaci nezmění, kde začíná.
         startPage: parsed?.app?.startPage === "dnes" ? "dnes" : "orders",
         dnesVNavigaci: parsed?.app?.dnesVNavigaci === true,
-        novyVzhled: parsed?.app?.novyVzhled === true,
+        novyVzhled: novyVzhledZVoleb(parsed?.app),
       },
       sidebar: {
         position: VALID_SIDEBAR_POSITIONS.includes(sidebarPos) ? sidebarPos : d.sidebar.position,
@@ -493,8 +495,11 @@ export default function App() {
      UI configu se tímhle nemění. */
   useEffect(() => {
     if (!session?.user?.id) return;
-    return startPersonalPreferencesSync();
-  }, [session?.user?.id]);
+    // Oznámení o novém vzhledu až po stažení voleb: teprve pak je jisté, že ho
+    // člověk neviděl na jiném zařízení a že si nevrátil starý vzhled.
+    const ucetZalozen = session.user.created_at;
+    return startPersonalPreferencesSync(() => oznamNovyVzhled(ucetZalozen));
+  }, [session?.user?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- datum založení účtu se s uživatelem nemění
 
   // Faktury: nárok servisu A zároveň to, že si je uživatel neskryl.
   // Musí být až za uiCfg, ze kterého čte předvolbu.

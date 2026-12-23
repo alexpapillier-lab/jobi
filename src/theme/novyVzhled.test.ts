@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { atributyVzhledu, prectiNovyVzhled, pouzijAtributyVzhledu } from "./novyVzhled";
+import { atributyVzhledu, prectiNovyVzhled, pouzijAtributyVzhledu, novyVzhledZVoleb, volbaVzhledu, zapisVolbyVzhledu } from "./novyVzhled";
 
 /* Prostředí testů je "node", ne jsdom – úložiště i prvek jsou drobné atrapy. */
 function atrapaPrvku() {
@@ -60,22 +60,51 @@ describe("nový vzhled – uložená volba", () => {
     vi.stubGlobal("window", { localStorage: uloziste });
   });
 
-  it("výchozí je vypnuto", () => {
-    expect(prectiNovyVzhled()).toBe(false);
+  it("výchozí je nový vzhled – i bez uložených voleb", () => {
+    expect(prectiNovyVzhled()).toBe(true);
     localStorage.setItem("jobsheet_ui_settings_v1", JSON.stringify({ app: { uiScale: 1 } }));
-    expect(prectiNovyVzhled()).toBe(false);
+    expect(prectiNovyVzhled()).toBe(true);
   });
 
-  it("zapnuto jen při výslovném true", () => {
-    localStorage.setItem("jobsheet_ui_settings_v1", JSON.stringify({ app: { novyVzhled: "ano" } }));
+  it("starý vzhled jen po výslovné volbě", () => {
+    localStorage.setItem("jobsheet_ui_settings_v1", JSON.stringify({ app: { vzhled: "stary" } }));
     expect(prectiNovyVzhled()).toBe(false);
+    localStorage.setItem("jobsheet_ui_settings_v1", JSON.stringify({ app: { vzhled: "novy" } }));
+    expect(prectiNovyVzhled()).toBe(true);
+    localStorage.setItem("jobsheet_ui_settings_v1", JSON.stringify({ app: { vzhled: "cokoli" } }));
+    expect(prectiNovyVzhled()).toBe(true);
+  });
+
+  it("dřívější „vypnuto“ se nebere jako volba starého vzhledu", () => {
+    // Staré false neumí rozlišit „nikdy nezapnul“ od „zkusil a vypnul“.
+    localStorage.setItem("jobsheet_ui_settings_v1", JSON.stringify({ app: { novyVzhled: false } }));
+    expect(prectiNovyVzhled()).toBe(true);
     localStorage.setItem("jobsheet_ui_settings_v1", JSON.stringify({ app: { novyVzhled: true } }));
     expect(prectiNovyVzhled()).toBe(true);
   });
 
-  it("poškozená data nový vzhled nezapnou", () => {
-    localStorage.setItem("jobsheet_ui_settings_v1", "{neplatne");
+  it("výslovná volba má přednost před starším klíčem", () => {
+    localStorage.setItem("jobsheet_ui_settings_v1", JSON.stringify({ app: { novyVzhled: true, vzhled: "stary" } }));
     expect(prectiNovyVzhled()).toBe(false);
+  });
+
+  it("přepnutí zapisuje nový klíč i klíč pro starší verze aplikace", () => {
+    expect(zapisVolbyVzhledu(false)).toEqual({ vzhled: "stary", novyVzhled: false });
+    expect(zapisVolbyVzhledu(true)).toEqual({ vzhled: "novy", novyVzhled: true });
+    expect(novyVzhledZVoleb(zapisVolbyVzhledu(false))).toBe(false);
+    expect(volbaVzhledu({})).toBeUndefined();
+  });
+
+  it("poškozená data dají výchozí, tedy nový vzhled", () => {
+    localStorage.setItem("jobsheet_ui_settings_v1", "{neplatne");
+    expect(prectiNovyVzhled()).toBe(true);
+  });
+
+  it("Nastavení při ukládání volbu vzhledu neztratí", () => {
+    const nastaveni = readFileSync(join(__dirname, "../pages/Settings.tsx"), "utf-8");
+    expect(nastaveni).toContain("vzhled: volbaVzhledu(parsed?.app)");
+    expect(nastaveni).toContain("vzhledOznamen: true");
+    expect(nastaveni).toContain("zapisVolbyVzhledu(e.target.checked)");
   });
 });
 

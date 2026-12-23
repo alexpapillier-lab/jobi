@@ -94,6 +94,11 @@ test("štítky: založení s barvou, štítek v seznamu, filtr podle štítku a 
   await expect(radky(page, jmeno)).toHaveCount(1);
 
   // Odebrání: filtr pak nic nenajde a nabídne zrušení.
+  // V novém vzhledu Escape výš zavřel i panel s kartou – otevřít ji znovu.
+  if (!(await naKarte.isVisible().catch(() => false))) {
+    await radky(page, jmeno).first().click();
+    await expect(naKarte).toBeVisible({ timeout: 20_000 });
+  }
   await naKarte.getByRole("button", { name: `Odebrat štítek ${stitek}` }).click();
   await expect(page.locator("[data-prazdny-vysledek]:visible")).toContainText(`štítkem „${stitek}“`, { timeout: 20_000 });
   await page.getByRole("button", { name: "Všechny štítky" }).click();

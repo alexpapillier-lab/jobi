@@ -44,6 +44,12 @@ test("nový zákazník z adresáře, poznámka nahoře na kartě a odkaz na zavo
   await expect(karta(page).locator(`a[href="tel:${tel}"]`).first()).toBeVisible();
 
   // Stejný telefon podruhé: místo holé chyby nabídne existující kartu.
+  // V novém vzhledu je karta v panelu přes seznam – nejdřív ho zavřít.
+  const panel = page.locator("[data-panel-zaznamu]");
+  if (await panel.isVisible().catch(() => false)) {
+    await panel.getByRole("button", { name: /^Zavřít / }).click();
+    await expect(panel).toBeHidden();
+  }
   await page.locator("[data-novy-zakaznik]:visible").click();
   await page.getByLabel("Jméno a příjmení").fill(`${jmeno} druhý`);
   await page.getByLabel("Telefon").fill(telefon);
