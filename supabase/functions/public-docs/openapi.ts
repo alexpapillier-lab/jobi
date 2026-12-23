@@ -483,7 +483,7 @@ export const POPIS = {
                     "orders": [
                       {
                         "external_id": "SRV-2026-0123",
-                        "source": "servis.iswap.cz",
+                        "source": "servis.example.cz",
                         "customer": {
                           "name": "Jan Novák",
                           "phone": "+420777123456",
@@ -1457,7 +1457,7 @@ export const POPIS = {
           "type": "string"
         },
         "description": "Adresa servisu ve veřejném API (Nastavení → Základní údaje).",
-        "example": "iswap-praha"
+        "example": "ukazkovy-servis"
       },
       "IfNoneMatch": {
         "name": "If-None-Match",

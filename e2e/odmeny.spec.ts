@@ -188,7 +188,7 @@ async function otevriStrankuOdmeny(page: Page): Promise<Record<string, unknown>>
 }
 
 /*
- * Arman (iSwap, říjen 2026) při příjmu zaškrtl „Nabídnuto navíc“, na stránce
+ * Technik (říjen 2026) při příjmu zaškrtl „Nabídnuto navíc“, na stránce
  * Odměny nic neviděl (zakázka ještě nebyla vydaná) a odměnu zadal ještě
  * ručně – po vydání by ji měl dvakrát. Teď: věta u zaškrtávátka, sekce
  * „Čeká na vydání“, varování v Přidat odměnu a po vydání řádek v tabulce.
@@ -344,7 +344,7 @@ async function prepniPobockuNaOdmenach(page: Page, pobocka: string | null): Prom
 }
 
 /*
- * Majitel iSwapu přepnutý na Brno viděl na stránce Odměny odměny za zakázky
+ * Majitel servisu přepnutý na Brno viděl na stránce Odměny odměny za zakázky
  * Prahy – stránka pobočku z horní lišty vůbec nepoužívala. Teď se řídí
  * pobočkou jako Zakázky a Statistiky: nadpis řekne, za kterou pobočku čísla
  * jsou, zakázka jiné pobočky se neukáže a ruční odměna přidaná v Brně
