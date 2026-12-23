@@ -86,7 +86,7 @@ describe("zakázka s dírami v datech", () => {
   });
 
   it("web servisu se na doklad tiskne bez https://", () => {
-    expect(serviceParty({ website: "https://servis.iswap.cz" }).web).toBe("servis.iswap.cz");
+    expect(serviceParty({ website: "https://servis.example.cz" }).web).toBe("servis.example.cz");
   });
 });
 

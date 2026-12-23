@@ -235,6 +235,7 @@ export const NAZEV_MODULU: Record<string, string> = {
   web_formulare: "Jobi Web – formulář zaslání zařízení",
   web_cenik: "Jobi Web – ceník oprav na webu",
   rezervace_ceny: "Jobi Web – rezervace s výběrem opravy a ceny",
+  web_stranky: "Jobi Web – hotový web servisu",
   api_catalog: "API – ceník, katalog, objednávky, faktury, webhooky",
   api_inventory: "API – sklad",
   tym: "Týmové funkce (chat, odměny, PIN, oprávnění)",

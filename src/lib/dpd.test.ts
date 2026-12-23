@@ -44,11 +44,11 @@ describe("adresy poboček pro DPD", () => {
   });
 
   it("adresa pobočky: firma pobočky, jinak název servisu", () => {
-    expect(adresaPobocky(brno, "iSwap Repair Point Praha")).toEqual({
+    expect(adresaPobocky(brno, "Ukázkový servis Praha")).toEqual({
       info: { name1: "VortexWorks s.r.o.", contact: { phone: "+420773118415" } },
       address: { street: "Krkoškova", houseNumber: "739/19", city: "Brno", postalCode: "61300", country: { isoAlpha2: "CZ" } },
     });
-    expect(adresaPobocky(praha, "iSwap Repair Point Praha")?.info.name1).toBe("iSwap Repair Point Praha");
+    expect(adresaPobocky(praha, "Ukázkový servis Praha")?.info.name1).toBe("Ukázkový servis Praha");
     expect(adresaPobocky(praha, "x")?.address.postalCode).toBe("16000");
   });
 
@@ -60,8 +60,8 @@ describe("adresy poboček pro DPD", () => {
 });
 
 describe("zásilka DPD", () => {
-  const a = adresaPobocky(praha, "iSwap")!;
-  const b = adresaPobocky(brno, "iSwap")!;
+  const a = adresaPobocky(praha, "Ukázkový servis")!;
+  const b = adresaPobocky(brno, "Ukázkový servis")!;
 
   it("z neregistrované pobočky: štítek = Return s dpdReturn, kurýr = Collection; plátce z registrované adresy", () => {
     const [stitek] = teloZasilky({ dsw: "15500476", varianta: "return", balicku: 2, reference: "Z-0016", poznamka: "křehké", odesilatel: a, prijemce: b, adresaPlatce: { it4emId: 77 } }) as any[];
@@ -77,7 +77,7 @@ describe("zásilka DPD", () => {
     expect(kuryr.payer).toEqual({ customer: { dsw: "1" }, customerAddress: { id: 5 } });
   });
 
-  it("Brno → Praha (cíl je adresa účtu): kurýr jako zákaznický svoz na servis.iswap.cz", () => {
+  it("Brno → Praha (cíl je adresa účtu): kurýr jako zákaznický svoz na servis.example.cz", () => {
     const [kuryr] = teloZasilky({ dsw: "15500476", varianta: "collection", balicku: 1, reference: "Z-0020", odesilatel: a, prijemce: b, adresaPlatce: { it4emId: 77 }, prijemceJeUcet: true }) as any[];
     expect(kuryr.shipmentType).toBe("Collection");
     expect(kuryr.payer).toEqual({ customer: { dsw: "15500476" } });
@@ -98,7 +98,7 @@ describe("zásilka DPD", () => {
 
   it("varianty podle registrované adresy a tisk štítku", () => {
     expect(variantyZasilky("label", true)).toEqual(["standard_shop", "standard"]);
-    // Kurýr vždy jako zákaznický svoz na servis.iswap.cz (Collection), i z registrované adresy.
+    // Kurýr vždy jako zákaznický svoz na servis.example.cz (Collection), i z registrované adresy.
     expect(variantyZasilky("courier", true)).toEqual(["collection"]);
     expect(variantyZasilky("label", false)).toEqual(["return"]);
     expect(variantyZasilky("courier", false)).toEqual(["collection"]);

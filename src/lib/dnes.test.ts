@@ -24,7 +24,7 @@ const VYCHOZI: StavDnes[] = [
   { key: "cancelled", label: "Zrušeno", isFinal: true },
 ];
 
-/** Servis s vlastními stavy (jako iSwap po importu ze Zakázkového listu). */
+/** Servis s vlastními stavy (jako servis po importu ze Zakázkového listu). */
 const VLASTNI: StavDnes[] = [
   { key: "prijato", label: "Přijato", isFinal: false },
   { key: "v_dilne", label: "V dílně", isFinal: false },
