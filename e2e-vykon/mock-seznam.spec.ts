@@ -79,7 +79,7 @@ async function jedenPruchod(browser: Browser, n: number, i: number): Promise<Pru
     await page.locator('input[type="password"]').first().fill("x");
 
     const t0 = await page.evaluate(() => performance.now());
-    await page.getByRole("button", { name: "Přihlásit se" }).click();
+    await page.getByRole("button", { name: "Přihlásit se", exact: true }).click();
     const seznam = page.locator('[data-tour="orders-list"]');
     const prvniRadek = seznam.locator("text=/^ZK\\d{6}$/").first();
     await prvniRadek.waitFor({ state: "visible", timeout: 120_000 });

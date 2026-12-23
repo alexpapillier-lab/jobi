@@ -4,6 +4,19 @@ import App from "./App";
 import { AuthProvider } from "./auth/AuthProvider";
 import { AppUpdateProvider } from "./context/AppUpdateContext";
 
+// Styly stránek, jejichž kód se stahuje zvlášť (App.tsx, linaStranka), zůstávají
+// v hlavním souboru stylů a ve stejném pořadí jako dřív: před theme.css,
+// ui.css a mobile.css, které je při stejné váze selektoru přebíjejí. Kdyby
+// se stahovaly až se stránkou, přišly by po nich a pořadí by se obrátilo.
+import "./pages/Settings/tym/tym.css";
+import "./pages/Settings/nastaveni.css";
+import "./pages/Customers/zakaznici.css";
+import "./pages/Inventory/sklad.css";
+import "./pages/Statistics/statistiky.css";
+import "./pages/Calendar/kalendar.css";
+import "./pages/Invoices/faktury.css";
+import "./pages/SmsChats/smsChaty.css";
+import "./pages/Zasilky/zasilky.css";
 import "./styles/theme.css";
 import "./styles/ui.css";
 import "./styles/kalibr.css";

@@ -7,7 +7,7 @@ import { showToast } from "./Toast";
 import { isDesktop } from "../lib/platform";
 import { zaznamenejOnboarding } from "../lib/telemetrie";
 import { isJobiDocsRunning, JOBIDOCS_DOWNLOAD_URL } from "../lib/jobidocs";
-import { TABULKA_SABLON } from "../lib/sablonyDokumentuWeb";
+import { TABULKA_SABLON } from "../lib/tabulkaSablon";
 import { NAPOVEDA_WEB, onboardingKroky, pocetHotovych, vsePovinneHotovo as vsePovinneHotovoZ } from "../lib/onboardingKroky";
 import { rootOwnerId } from "../lib/rootOwner";
 import { useNovyVzhled } from "../theme/useNovyVzhled";
