@@ -113,8 +113,21 @@ export async function saveDocuments(serviceId: string, docs: DocumentsV2, ifVers
     // uložení z JobiDocs mazalo třeba nastavení záručního listu. Webový editor
     // (src/lib/sablonyDokumentuWeb.ts, configSeSablonami) dělá totéž.
     const nextConfig = { ...(row?.config ?? {}), v2: documents };
-    const { error } = await sb.from("service_document_settings").upsert({ service_id: serviceId, config: nextConfig }, { onConflict: "service_id" });
-    if (error) return { ok: false, error: error.message };
+    if (row && ifVersion != null) {
+      // Podmíněný zápis: projde jen když řádek mezitím nikdo nezměnil. Dřív se
+      // verze přečetla, porovnala a pak zapsalo bez podmínky – dvě uložení
+      // těsně po sobě se tak mohla tiše přepsat. Stejně to dělá webový editor.
+      const { data, error } = await sb.from("service_document_settings").update({ config: nextConfig }).eq("service_id", serviceId).eq("version", row.version).select("version");
+      if (error) return { ok: false, error: error.message };
+      if (!Array.isArray(data) || data.length === 0) {
+        const ted = await loadRowFromSupabase(serviceId, auth);
+        if (ted && ted.version !== row.version) return { ok: false, conflict: true, version: ted.version, updated_at: ted.updated_at };
+        return { ok: false, error: "Šablony se nepodařilo uložit (chybí oprávnění?)." };
+      }
+    } else {
+      const { error } = await sb.from("service_document_settings").upsert({ service_id: serviceId, config: nextConfig }, { onConflict: "service_id" });
+      if (error) return { ok: false, error: error.message };
+    }
     const after = await loadRowFromSupabase(serviceId, auth);
     await putDocumentsConfig(serviceId, nextConfig).catch(() => {});
     return { ok: true, version: after?.version ?? (row?.version ?? 0) + 1, updated_at: after?.updated_at ?? null, documents, savedTo: "supabase" };
