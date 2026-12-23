@@ -260,7 +260,9 @@ export function udajeServisu(z: ZdrojeServisu) {
     : adresa(cd.addressStreet, cd.addressCity, cd.addressZip);
   // Servis s jednou firmou: beze změny (IČO a sídlo v portálu nebyly).
   const ukazatSubjekt = !!firma || z.viceFirem === true;
-  const icoPobocky = !firma && branch ? strOrNull(branch.ico) : null;
+  // Pobočka se stejným IČO jako hlavní firma je táž firma (jen jiná provozovna) – sídlo zůstává firmy.
+  const cislice = (v: unknown) => String(v ?? "").replace(/\D/g, "");
+  const icoPobocky = !firma && branch && cislice(branch.ico) !== cislice(cd.ico) ? strOrNull(branch.ico) : null;
   const ico = !ukazatSubjekt ? null : firma ? strOrNull(firma.ico) : (icoPobocky ?? strOrNull(cd.ico));
   const sidlo = !ukazatSubjekt
     ? null

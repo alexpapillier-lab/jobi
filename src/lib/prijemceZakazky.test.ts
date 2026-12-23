@@ -87,3 +87,10 @@ describe("příjemce zakázky pro API – shoda s doklady z aplikace", () => {
     expect(denVPraze(new Date("2027-06-30T22:00:00Z"))).toBe("2027-07-01");
   });
 });
+
+describe("pobočka se stejným IČO jako hlavní firma je táž firma", () => {
+  it("náhled firmy v API nechá DIČ i zápis v rejstříku hlavní firmy", () => {
+    const p = prijemceUplny(null, { name: "Hlavní opravna s.r.o.", ico: "11111111", dic: "CZ11111111", registration: "OR C 1" }, { pobocka: { ico: "111 11 111", address_city: "Brno" }, servisPlatce: true });
+    expect(p).toMatchObject({ dic: "CZ11111111", zapis: "OR C 1", mesto: "Brno" });
+  });
+});

@@ -732,6 +732,11 @@ describe("firma zakázky v portálu (víc IČO v servisu)", () => {
       expect(p.service).toMatchObject({ ico: "87654321", sidlo: "Krátká 1, 120 00 Praha" });
     });
 
+    it("pobočka se stejným IČO jako hlavní firma: sídlo zůstává hlavní firmy", () => {
+      const p = sestavPayload(zdroje({ viceFirem: true, config, pobocka: { ...pobocka!, company_name: null, ico: "876 54 321" } }));
+      expect(p.service).toMatchObject({ ico: "87654321", sidlo: "Krátká 1, 120 00 Praha" });
+    });
+
     it("servis s jednou firmou: IČO pobočky se dál neukazuje", () => {
       const p = sestavPayload(zdroje({ config, pobocka }));
       expect(p.service).toMatchObject({ ico: null, sidlo: null });

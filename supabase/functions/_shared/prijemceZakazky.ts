@@ -101,8 +101,13 @@ export function prijemceUplny(
     if (s(b.company_name)) nazev = s(b.company_name);
     // Jiné IČO = jiný subjekt; DIČ firmy servisu by u něj bylo špatně i prázdné.
     // … a zápis v rejstříku hlavní firmy k němu nepatří (companyDataForBranch).
-    if (s(b.ico)) { ico = s(b.ico); dic = s(b.dic); zapis = null; }
-    else if (s(b.dic)) dic = s(b.dic);
+    // Totéž IČO jako firma = stejný subjekt (jen jiná provozovna): DIČ a zápis firmy zůstávají.
+    const stejnySubjekt = (s(b.ico) ?? "").replace(/\D/g, "") === (ico ?? "").replace(/\D/g, "");
+    if (s(b.ico) && !stejnySubjekt) { ico = s(b.ico); dic = s(b.dic); zapis = null; }
+    else {
+      if (s(b.ico)) ico = s(b.ico);
+      if (s(b.dic)) dic = s(b.dic);
+    }
   }
   if (firma) {
     nazev = s(firma.nazev);

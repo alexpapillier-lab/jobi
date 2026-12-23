@@ -296,6 +296,19 @@ export function pocetPlateb(n: number): string {
   return `${n} ${n === 1 ? "platba" : n >= 2 && n <= 4 ? "platby" : "plateb"}`;
 }
 
+/**
+ * Je pobočka s vlastním IČO samostatným poplatníkem EET? Ne, když se její IČO
+ * shoduje s hlavní firmou nebo s některou firmou servisu – pak eviduje pod
+ * nastavením té firmy (zrcadlo eet_poplatnik_pobocky v databázi). IČO se
+ * porovnává jen podle číslic.
+ */
+export function samostatnyPoplatnik(icoPobocky: string | null | undefined, icoHlavni: string | null | undefined, icaFirem: ReadonlyArray<string | null | undefined>): boolean {
+  const c = (v: string | null | undefined) => String(v ?? "").replace(/\D/g, "");
+  const ico = c(icoPobocky);
+  if (!ico) return false;
+  return ico !== c(icoHlavni) && !icaFirem.some((f) => c(f) === ico);
+}
+
 /** Jméno poplatníka do varování: firma, pobočka s vlastním IČO, nebo hlavní firma. */
 export function nazevPoplatnika(
   r: Pick<EetNeevidovano, "firmaId" | "branchId">,
