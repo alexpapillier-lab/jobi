@@ -272,6 +272,11 @@ export default {
     // Všechno ostatní níže patří api.appjobi.com.
     const web = slugWebu(url.hostname);
     if (web) return webServisu(request, url, web, ctx);
+    // Route *.appjobi.com/* chytí i www a další vlastní subdomény jobi. Ty
+    // Worker neobsluhuje – pustí je dál na jejich původ beze změny, i kdyby
+    // jim v panelu chyběla výjimka z route.
+    const hostitel = url.hostname.toLowerCase();
+    if (hostitel.endsWith(DOMENA_WEBU) && hostitel !== "api.appjobi.com") return fetch(request);
 
     // CardDAV: iPhone hledá /.well-known/carddav, pak mluví s /carddav/…
     if (cesta === "/.well-known/carddav") {

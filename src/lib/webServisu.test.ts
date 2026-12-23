@@ -277,6 +277,16 @@ describe("Worker: <adresa>.appjobi.com", () => {
     expect(p.volani).toHaveLength(1);
   });
 
+  it("www a další vlastní subdomény pustí dál beze změny", async () => {
+    const p = prostredi(() => new Response("marketing", { status: 200 }));
+    const r = await worker.fetch(new Request("https://www.appjobi.com/cenik?x=1"), {}, p.ctx);
+    expect(await r.text()).toBe("marketing");
+    expect(p.volani).toEqual(["https://www.appjobi.com/cenik?x=1"]);
+    const r2 = await worker.fetch(new Request("https://a.b.appjobi.com/"), {}, p.ctx);
+    expect(await r2.text()).toBe("marketing");
+    expect(p.volani[1]).toBe("https://a.b.appjobi.com/");
+  });
+
   it("nezveřejněný web je 404 a do cache nejde", async () => {
     const p = prostredi(() => new Response("Web není k dispozici", { status: 404 }));
     const r = await worker.fetch(new Request("https://neexistuje.appjobi.com/"), {}, p.ctx);
