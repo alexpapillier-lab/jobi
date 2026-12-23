@@ -38,6 +38,17 @@ export const THEME_PRESETS: { style: ThemeStyle; name: string; description: stri
   { style: "form", name: "Formulář", description: "Rámečky kolem polí, zřetelné kolonky pro podpis a razítko.", accent: "#1f4e79" },
 ];
 
+/**
+ * Přepnutí vzhledu dokumentů. Barvu mění jen tehdy, když si servis žádnou
+ * vlastní nevybral (má pořád výchozí barvu dosavadního vzhledu) – dřív klik
+ * na jiný vzhled vlastní barvu bez upozornění zahodil.
+ */
+export function themeWithStyle(theme: Theme, style: ThemeStyle): Theme {
+  const vychozi = (s: ThemeStyle) => THEME_PRESETS.find((p) => p.style === s)?.accent.toLowerCase();
+  const maVychoziBarvu = !theme.accent || theme.accent.toLowerCase() === vychozi(theme.style);
+  return { ...theme, style, accent: maVychoziBarvu ? vychozi(style) ?? theme.accent : theme.accent };
+}
+
 export const LEGAL_TEXTS: Partial<Record<DocType, string>> = {
   zakazkovy_list:
     "Předáním zařízení do servisu zákazník objednává diagnostiku a případnou opravu popsanou výše a zavazuje se uhradit sjednanou cenu. Překročí-li skutečná cena opravy uvedený odhad, servis si před pokračováním vyžádá souhlas zákazníka.\n\nServis neodpovídá za data uložená v zařízení; zákazník potvrzuje, že si před předáním pořídil zálohu. Nevyzvedne-li zákazník zařízení do 30 dnů od výzvy k převzetí, může servis účtovat skladné 20 Kč za každý započatý den; zařízení nevyzvednuté do 6 měsíců od výzvy může servis po předchozím upozornění prodat na účet zákazníka (§ 2609 občanského zákoníku).\n\nZákazník podpisem stvrzuje správnost uvedených údajů a souhlas s těmito podmínkami.",

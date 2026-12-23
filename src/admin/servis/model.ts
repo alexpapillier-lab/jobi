@@ -21,7 +21,7 @@ import type { FunkceServisu } from "../analytika/funkce";
 /** Stejný seznam jako KNOWN_MODULES v edge funkci entitlements-manage. */
 export const VSECHNY_MODULY = [
   "access", "sms", "invoices", "api_catalog", "api_inventory", "branches", "accounting", "consolidated", "motiv_zl", "members",
-  "web_formulare", "web_cenik", "rezervace_ceny", "tym", "vice_ico", "pdf_reporty",
+  "web_formulare", "web_cenik", "rezervace_ceny", "tym", "vice_ico", "pdf_reporty", "web_stranky",
 ] as const;
 
 /** Moduly prodávané po kusech (QUOTA_MODULES v entitlements-manage) a jednotka limitu. */
@@ -32,7 +32,7 @@ export const OBLASTI_MODULU: readonly { id: string; nazev: string; moduly: reado
   { id: "komunikace", nazev: "Komunikace", moduly: ["sms"] },
   { id: "provoz", nazev: "Provoz a pobočky", moduly: ["branches", "vice_ico", "consolidated"] },
   { id: "tym", nazev: "Tým a reporty", moduly: ["tym", "pdf_reporty"] },
-  { id: "web", nazev: "Jobi Web", moduly: ["web_formulare", "web_cenik", "rezervace_ceny"] },
+  { id: "web", nazev: "Jobi Web", moduly: ["web_formulare", "web_cenik", "rezervace_ceny", "web_stranky"] },
   { id: "integrace", nazev: "Integrace", moduly: ["accounting", "api_catalog", "api_inventory"] },
   { id: "vzhled", nazev: "Vzhled dokladů", moduly: ["motiv_zl"] },
 ];
