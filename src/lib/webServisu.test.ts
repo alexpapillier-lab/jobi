@@ -349,3 +349,70 @@ describe("kdy public-site web vydá", () => {
     expect([...new Set(tabulky)]).toEqual(["branches", "device_brands", "device_categories", "device_models", "repairs", "service_settings", "services"]);
   });
 });
+
+describe("objednání na webu: formulář a rezervace termínu", () => {
+  const F = "https://funkce.example.cz/public-order-form/embed.js?service=lumen";
+  const R = "https://api.appjobi.com/v1/booking.js?service=lumen";
+
+  it("jen rezervace: jeden blok, tlačítka v ceníku říkají Rezervovat", () => {
+    const html = vykresliWeb(vstup({}, { rezervaceSkript: R }));
+    expect(html).toContain('<div id="jobi-rezervace"></div>');
+    expect(html).toContain(`<script src="${R}" defer></script>`);
+    expect(html).not.toContain('id="jobi-objednavka"');
+    expect(html).not.toContain('name="zp"');
+    expect(html).toContain(">Rezervovat</a>");
+    expect(html).toContain(">Rezervovat termín</a>");
+    expect(html).toContain("<h3>Rezervace termínu</h3>");
+  });
+
+  it("obojí: přepínač bez skriptu, výchozí je termín, načtou se oba skripty", () => {
+    const html = vykresliWeb(vstup({}, { objednavkaSkript: F, rezervaceSkript: R }));
+    expect(html).toContain('<input class="sr" type="radio" name="zp" id="zp-r" checked>');
+    expect(html).toContain('id="jobi-rezervace"');
+    expect(html).toContain('id="jobi-objednavka"');
+    expect(html).toContain(`<script src="${F}" defer></script>`);
+    expect(html).toContain(`<script src="${R}" defer></script>`);
+    expect(html.match(/id="objednavka"/g)).toHaveLength(1);
+    expect(html).toContain(">Objednat</a>");
+  });
+
+  it("bez formuláře i rezervací se nic nenačítá a tlačítka Objednat nejsou", () => {
+    const html = vykresliWeb(vstup({}, {}));
+    expect(html).not.toContain("jobi-rezervace\"");
+    expect(html).not.toContain('id="objednavka"');
+    expect(html).not.toContain("data-o=");
+  });
+
+  it("vypnutá sekce ceníku vypne i objednání", () => {
+    const html = vykresliWeb(vstup({ sekce: { ...VYCHOZI_WEB.sekce, cenik: false } }, { objednavkaSkript: F, rezervaceSkript: R }));
+    expect(html).not.toContain("booking.js");
+    expect(html).not.toContain("embed.js");
+  });
+
+  it("náhled žádný skript rezervací nenačítá", () => {
+    const html = vykresliWeb(vstup({}, { nahled: true, rezervaceSkript: R }));
+    expect(html).not.toContain("booking.js");
+    expect(html).toContain("v náhledu se nenačítá");
+  });
+
+  it("CSP povolí rám ověření jen s rezervacemi", async () => {
+    const otisk = await otiskSkriptu();
+    expect(cspWebu(otisk, "https://projekt.example.cz")).not.toContain("frame-src");
+    expect(cspWebu(otisk, "https://projekt.example.cz", true)).toContain("frame-src https://appjobi.com");
+  });
+
+  it("skript webu předá výběr z ceníku formuláři i rezervaci", () => {
+    expect(SKRIPT_WEBU).toContain("jobi:objednat");
+    expect(SKRIPT_WEBU).toContain("jobi:rezervovat");
+  });
+
+  it("widget rezervací umí předvyplnění a public-site bere stejnou podmínku jako public-booking", async () => {
+    const { readFileSync } = await import("node:fs");
+    const rez = readFileSync("supabase/functions/public-booking/index.ts", "utf8");
+    expect(rez).toContain('document.addEventListener("jobi:rezervovat"');
+    expect(rez).toContain("window.__jobiRezervovat");
+    const web = readFileSync("supabase/functions/public-site/index.ts", "utf8");
+    expect(web).toContain("nastaveniZConfigu(config.rezervace).zapnuto");
+    expect(web.indexOf("nastaveniZConfigu(config.rezervace)")).toBeGreaterThan(web.indexOf("if (!smiWebVen("));
+  });
+});
