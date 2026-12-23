@@ -18,6 +18,7 @@ import {
   type EetJednotka,
   type EetNastaveni,
   type EetRezim,
+  samostatnyPoplatnik,
 } from "../../lib/eet";
 
 function CardHeader({ title, description }: { title: ReactNode; description?: ReactNode }) {
@@ -69,14 +70,17 @@ export function EetSettingsSection({ activeServiceId }: { activeServiceId: strin
   useEffect(() => { void nacti(); }, [nacti]);
 
   const hlavni = safeLoadCompanyData();
-  const pobockySIco = branches.filter((b) => b.ico.trim());
+  // Jedna karta na IČO: pobočka se stejným IČO jako hlavní firma nebo firma
+  // servisu eviduje pod její kartou (jen má vlastní číslo provozovny).
+  const icaFirem = firmy.map((f) => f.ico);
+  const pobockySIco = branches.filter((b) => samostatnyPoplatnik(b.ico, hlavni.ico, icaFirem));
   const seznam: FirmaEet[] = [
     { firmaId: null, branchId: null, nazev: hlavni.name || "Hlavní firma", dic: hlavni.dic },
     ...firmy.filter((f) => !f.archivovana).map((f) => ({ firmaId: f.id, branchId: null, nazev: f.nazev, dic: f.dic })),
     ...pobockySIco.map((b) => ({ firmaId: null, branchId: b.id, nazev: `${b.companyName.trim() || b.name} (pobočka ${b.name}, IČO ${b.ico.trim()})`, dic: b.dic })),
   ];
-  // Pobočka s vlastním IČO eviduje pod sebou; ostatním firmám zbývají pobočky bez IČO.
-  const pobockyFirem = isMulti ? branches.filter((b) => !b.ico.trim()).map((b) => ({ id: b.id, nazev: b.name })) : [];
+  // Samostatná pobočka eviduje pod sebou; firmám zbývají pobočky bez IČO a pobočky se shodným IČO.
+  const pobockyFirem = isMulti ? branches.filter((b) => !samostatnyPoplatnik(b.ico, hlavni.ico, icaFirem)).map((b) => ({ id: b.id, nazev: b.name })) : [];
 
   return (
     <div style={{ display: "grid", gap: "var(--space-4)" }}>

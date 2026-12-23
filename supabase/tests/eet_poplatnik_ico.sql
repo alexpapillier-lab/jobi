@@ -1,0 +1,166 @@
+-- EET: jeden poplatník (IČO) = jedno nastavení
+-- (migrace 20270211100000_eet_poplatnik_podle_ico.sql).
+--
+-- Běží proti LOKÁLNÍ databázi se všemi migracemi, NIKDY proti produkci
+-- (v CI: scripts/test-migrace-na-cisto.sh se SQL_TESTY=1). Vše v transakci
+-- s rollbackem. Nic se neodesílá. Firmy a IČO jsou smyšlené.
+--
+--   I1 poplatník podle IČO: pobočka se shodným IČO eviduje pod firmou / hlavní firmou,
+--   I2 sloučení dřív uložených nastavení: nic se nemaže, vítěz podle certifikátu,
+--   I3 po sloučení: prodej bez zakázky i zakázka s firmou jdou pod jedno
+--      nastavení a jednu řadu čísel, provozovna podle pobočky pokladny,
+--   I4 pobočce se shodným IČO nejde založit vlastní nastavení,
+--   I5 pobočka s IČO, které nikdo jiný nemá, zůstává samostatným poplatníkem,
+--   I6 opakované spuštění sloučení nic nezmění; servis bez poboček s IČO beze změny.
+
+\set ON_ERROR_STOP 1
+\set QUIET 1
+set client_min_messages = warning;
+
+create schema if not exists testy;
+grant usage on schema testy to authenticated, anon;
+
+create or replace function testy.rovno(p_ma anyelement, p_je anyelement, p_popis text)
+returns void language plpgsql as $$
+begin
+  if p_ma is distinct from p_je then
+    raise exception 'FAIL %: čekal jsem %, je %', p_popis, p_je, p_ma;
+  end if;
+  raise notice 'ok  %', p_popis;
+end $$;
+
+create or replace function testy.prihlas(p_uid uuid) returns void language sql as $$
+  select set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated', 'aal', 'aal1')::text, true),
+         set_config('request.jwt.claim.sub', p_uid::text, true),
+         set_config('request.jwt.claim.role', 'authenticated', true);
+$$;
+
+create or replace function testy.chyba(p_sql text) returns text language plpgsql as $$
+begin
+  execute p_sql;
+  return null;
+exception when others then
+  return sqlerrm;
+end $$;
+grant execute on all functions in schema testy to authenticated;
+
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000eec01', 'eeti-vlastnik@example.com') on conflict do nothing;
+
+set client_min_messages = notice;
+
+begin;
+
+-- ── Data: stav před opravou ──────────────────────────────────────────────
+-- Hlavní firma IČO 11111111, firma F IČO 22222222. Pobočky: B1 (IČO hlavní
+-- firmy, zapsané s mezerami), B2 (IČO firmy F), B3 (vlastní IČO 33333333),
+-- B4 (bez IČO). Uložená nastavení jako před opravou:
+--   hlavní firma: vypnuto, bez certifikátu, jednotka 10
+--   pobočka B1:   jobi, certifikát, 5 odeslaných čísel, jednotka 11 („celý poplatník“)
+--   firma F:      jobi, certifikát Playground (starší), jednotka 20 pro B4
+--   pobočka B2:   jobi, certifikát v ostrém prostředí (novější), jednotka 21
+--   pobočka B3:   jobi, jednotka 31
+set local session_replication_role = replica;
+insert into public.services (id, name, active) values ('ec000000-0000-4000-8000-00000000000a', 'EET poplatník podle IČO', true);
+insert into public.service_settings (service_id, config) values ('ec000000-0000-4000-8000-00000000000a', '{"companyData": {"name": "Hlavní opravna s.r.o.", "ico": "11111111"}}'::jsonb)
+  on conflict (service_id) do update set config = excluded.config;
+insert into public.service_entitlements (service_id, module, zdroj) values
+  ('ec000000-0000-4000-8000-00000000000a', 'access', 'rucne'), ('ec000000-0000-4000-8000-00000000000a', 'branches', 'rucne'), ('ec000000-0000-4000-8000-00000000000a', 'invoices', 'rucne');
+insert into public.service_memberships (service_id, user_id, role, capabilities) values ('ec000000-0000-4000-8000-00000000000a', '00000000-0000-0000-0000-0000000eec01', 'owner', '{}'::jsonb);
+insert into public.firmy (id, service_id, nazev, kod, ico) values ('ec000000-0000-4000-8000-0000000000f1', 'ec000000-0000-4000-8000-00000000000a', 'Jablečná opravna s.r.o.', 'JA', '22222222');
+insert into public.branches (id, service_id, name, ico) values
+  ('ec000000-0000-4000-8000-0000000000b1', 'ec000000-0000-4000-8000-00000000000a', 'Praha', '111 11 111'), ('ec000000-0000-4000-8000-0000000000b2', 'ec000000-0000-4000-8000-00000000000a', 'Brno', '22222222'), ('ec000000-0000-4000-8000-0000000000b3', 'ec000000-0000-4000-8000-00000000000a', 'Plzeň', '33333333'), ('ec000000-0000-4000-8000-0000000000b4', 'ec000000-0000-4000-8000-00000000000a', 'Ostrava', null);
+insert into public.pokladny (id, service_id, branch_id, nazev) values
+  ('ec000000-0000-4000-8000-0000000000c1', 'ec000000-0000-4000-8000-00000000000a', 'ec000000-0000-4000-8000-0000000000b1', 'Praha'), ('ec000000-0000-4000-8000-0000000000c2', 'ec000000-0000-4000-8000-00000000000a', 'ec000000-0000-4000-8000-0000000000b2', 'Brno'), ('ec000000-0000-4000-8000-0000000000c3', 'ec000000-0000-4000-8000-00000000000a', 'ec000000-0000-4000-8000-0000000000b3', 'Plzeň'), ('ec000000-0000-4000-8000-0000000000c4', 'ec000000-0000-4000-8000-00000000000a', 'ec000000-0000-4000-8000-0000000000b4', 'Ostrava');
+insert into public.eet_nastaveni (id, service_id, firma_id, branch_id, rezim, prostredi, eic, aktivni_od, cert_otisk, cert_nahran_at, porad_rok, porad_posledni, created_at) values
+  ('ec000000-0000-4000-8000-0000000000a0',  'ec000000-0000-4000-8000-00000000000a', null, null,   'vypnuto', 'playground', 'CZ11111111', null, null, null, null, 0, now() - interval '5 days'),
+  ('ec000000-0000-4000-8000-0000000000a1', 'ec000000-0000-4000-8000-00000000000a', null, 'ec000000-0000-4000-8000-0000000000b1', 'jobi', 'playground', 'CZ11111111', now() - interval '1 day', 'otisk-b1', now() - interval '2 days', extract(year from now())::int, 5, now() - interval '4 days'),
+  ('ec000000-0000-4000-8000-0000000000a2',  'ec000000-0000-4000-8000-00000000000a', 'ec000000-0000-4000-8000-0000000000f1', null,  'jobi', 'playground', 'CZ22222222', now() - interval '1 day', 'otisk-f', now() - interval '3 days', null, 0, now() - interval '3 days'),
+  ('ec000000-0000-4000-8000-0000000000a3', 'ec000000-0000-4000-8000-00000000000a', null, 'ec000000-0000-4000-8000-0000000000b2', 'jobi', 'produkce',   'CZ22222222', now() - interval '1 day', 'otisk-b2', now() - interval '1 day', null, 0, now() - interval '2 days'),
+  ('ec000000-0000-4000-8000-0000000000a4', 'ec000000-0000-4000-8000-00000000000a', null, 'ec000000-0000-4000-8000-0000000000b3', 'jobi', 'playground', 'CZ33333333', now() - interval '1 day', null, null, null, 0, now() - interval '1 day');
+insert into public.eet_jednotky (service_id, nastaveni_id, branch_id, id_jednotky) values
+  ('ec000000-0000-4000-8000-00000000000a', 'ec000000-0000-4000-8000-0000000000a0', null, '10'), ('ec000000-0000-4000-8000-00000000000a', 'ec000000-0000-4000-8000-0000000000a1', null, '11'), ('ec000000-0000-4000-8000-00000000000a', 'ec000000-0000-4000-8000-0000000000a2', 'ec000000-0000-4000-8000-0000000000b4', '20'), ('ec000000-0000-4000-8000-00000000000a', 'ec000000-0000-4000-8000-0000000000a3', null, '21'), ('ec000000-0000-4000-8000-00000000000a', 'ec000000-0000-4000-8000-0000000000a4', null, '31');
+insert into public.tickets (id, service_id, code, branch_id, firma_id) values
+  ('ec000000-0000-4000-8000-0000000000d1', 'ec000000-0000-4000-8000-00000000000a', 'I-Z1', 'ec000000-0000-4000-8000-0000000000b2', 'ec000000-0000-4000-8000-0000000000f1'),
+  ('ec000000-0000-4000-8000-0000000000d2', 'ec000000-0000-4000-8000-00000000000a', 'I-Z2', 'ec000000-0000-4000-8000-0000000000b2', null),
+  ('ec000000-0000-4000-8000-0000000000d3', 'ec000000-0000-4000-8000-00000000000a', 'I-Z3', 'ec000000-0000-4000-8000-0000000000b1', null);
+set local session_replication_role = origin;
+
+-- ── I1) Poplatník podle IČO ──────────────────────────────────────────────
+select testy.rovno((select coalesce(firma_id::text, '-') || '|' || coalesce(branch_id::text, '-') from public.eet_subjekt(null, null, null, 'ec000000-0000-4000-8000-0000000000b1')), '-|-',
+  'I1 pobočka s IČO hlavní firmy (i zapsaným s mezerami) eviduje pod hlavní firmou');
+select testy.rovno((select coalesce(firma_id::text, '-') || '|' || coalesce(branch_id::text, '-') from public.eet_subjekt(null, null, null, 'ec000000-0000-4000-8000-0000000000b2')), 'ec000000-0000-4000-8000-0000000000f1|-',
+  'I1 pobočka s IČO firmy eviduje pod tou firmou (prodej bez zakázky)');
+select testy.rovno((select coalesce(firma_id::text, '-') || '|' || coalesce(branch_id::text, '-') from public.eet_subjekt(null, 'ec000000-0000-4000-8000-0000000000d2', null, 'ec000000-0000-4000-8000-0000000000b2')), 'ec000000-0000-4000-8000-0000000000f1|-',
+  'I1 starší zakázka pobočky bez firmy → táž firma');
+select testy.rovno((select coalesce(firma_id::text, '-') || '|' || coalesce(branch_id::text, '-') from public.eet_subjekt(null, 'ec000000-0000-4000-8000-0000000000d1', null, 'ec000000-0000-4000-8000-0000000000b2')), 'ec000000-0000-4000-8000-0000000000f1|-',
+  'I1 zakázka s firmou → firma (beze změny)');
+select testy.rovno((select coalesce(firma_id::text, '-') || '|' || coalesce(branch_id::text, '-') from public.eet_subjekt(null, null, null, 'ec000000-0000-4000-8000-0000000000b3')), '-|ec000000-0000-4000-8000-0000000000b3',
+  'I5 pobočka s IČO, které nikdo jiný nemá, zůstává samostatným poplatníkem');
+select testy.rovno((select coalesce(firma_id::text, '-') || '|' || coalesce(branch_id::text, '-') from public.eet_subjekt(null, null, null, 'ec000000-0000-4000-8000-0000000000b4')), '-|-',
+  'I1 pobočka bez IČO → hlavní firma (beze změny)');
+
+-- ── I2) Sloučení uložených nastavení ─────────────────────────────────────
+select testy.rovno(public.eet_sloucit_poplatniky(), 2, 'I2 sloučila se dvě nastavení poboček');
+select testy.rovno((select count(*)::int from public.eet_nastaveni where service_id = 'ec000000-0000-4000-8000-00000000000a'), 5, 'I2 žádný řádek nastavení se nesmazal');
+select testy.rovno((select coalesce(firma_id::text, '-') || '|' || coalesce(branch_id::text, '-') || '|' || cert_otisk || '|' || porad_posledni from public.eet_nastaveni where id = 'ec000000-0000-4000-8000-0000000000a1'),
+  '-|-|otisk-b1|5', 'I2 nastavení pobočky s certifikátem je teď nastavením hlavní firmy (id, certifikát i řada zůstaly)');
+select testy.rovno((select coalesce(firma_id::text, '-') || '|' || coalesce(branch_id::text, '-') from public.eet_nastaveni where id = 'ec000000-0000-4000-8000-0000000000a0'),
+  '-|ec000000-0000-4000-8000-0000000000b1', 'I2 prázdné nastavení hlavní firmy je odložené, ne smazané');
+select testy.rovno((select coalesce(firma_id::text, '-') || '|' || coalesce(branch_id::text, '-') || '|' || prostredi from public.eet_nastaveni where id = 'ec000000-0000-4000-8000-0000000000a3'),
+  'ec000000-0000-4000-8000-0000000000f1|-|produkce', 'I2 oba certifikáty: platí nastavení v ostrém prostředí (uložené u pobočky)');
+select testy.rovno((select coalesce(firma_id::text, '-') || '|' || coalesce(branch_id::text, '-') || '|' || cert_otisk from public.eet_nastaveni where id = 'ec000000-0000-4000-8000-0000000000a2'),
+  '-|ec000000-0000-4000-8000-0000000000b2|otisk-f', 'I2 starší nastavení firmy je odložené i s certifikátem');
+select testy.rovno((select string_agg(coalesce(branch_id::text, 'null') || '=' || id_jednotky, ',' order by id_jednotky) from public.eet_jednotky where nastaveni_id = 'ec000000-0000-4000-8000-0000000000a1'),
+  'null=10,ec000000-0000-4000-8000-0000000000b1=11', 'I2 provozovna pobočky zůstala u pobočky, jednotka hlavní firmy se přidala');
+select testy.rovno((select string_agg(coalesce(branch_id::text, 'null') || '=' || id_jednotky, ',' order by id_jednotky) from public.eet_jednotky where nastaveni_id = 'ec000000-0000-4000-8000-0000000000a3'),
+  'ec000000-0000-4000-8000-0000000000b4=20,ec000000-0000-4000-8000-0000000000b2=21', 'I2 provozovny firmy: Brno z pobočky, Ostrava z původního nastavení firmy');
+select testy.rovno((select count(*)::int || '|' || count(odlozeny_radek)::int || '|' || bool_and(odlozeny_radek ? 'cert_otisk')::text from public.eet_nastaveni_slouceni where service_id = 'ec000000-0000-4000-8000-00000000000a'),
+  '2|2|true', 'I2 každé sloučení má záznam s kopií odloženého řádku');
+select testy.rovno((select count(*)::int from public.eet_nastaveni where id = 'ec000000-0000-4000-8000-0000000000a4' and branch_id = 'ec000000-0000-4000-8000-0000000000b3'), 1, 'I5 nastavení samostatné pobočky se nezměnilo');
+
+-- ── I3) Po sloučení: jedno nastavení, jedna řada ─────────────────────────
+set local role authenticated;
+select testy.prihlas('00000000-0000-0000-0000-0000000eec01');
+-- Brno: prodej bez zakázky, zakázka s firmou, starší zakázka bez firmy.
+select public.pokladna_zapis('ec000000-0000-4000-8000-0000000000c2', 'prijem', 100, 'cash', 'Prodej', null, 'ec000000-0000-4000-8000-000000000901');
+select public.pokladna_zaplatit('ec000000-0000-4000-8000-0000000000c2', 'zakazka', 200, 'cash', 'ec000000-0000-4000-8000-0000000000d1', null, 0, null, 'ec000000-0000-4000-8000-000000000902');
+select public.pokladna_zaplatit('ec000000-0000-4000-8000-0000000000c2', 'zakazka', 300, 'cash', 'ec000000-0000-4000-8000-0000000000d2', null, 0, null, 'ec000000-0000-4000-8000-000000000903');
+-- Ostrava (pobočka bez IČO): ruční příjem pro firmu F.
+select public.pokladna_zapis('ec000000-0000-4000-8000-0000000000c4', 'prijem', 400, 'cash', 'Prodej', null, 'ec000000-0000-4000-8000-000000000904', null, 'ec000000-0000-4000-8000-0000000000f1');
+-- Praha: prodej bez zakázky a zakázka bez firmy.
+select public.pokladna_zapis('ec000000-0000-4000-8000-0000000000c1', 'prijem', 500, 'cash', 'Prodej', null, 'ec000000-0000-4000-8000-000000000905');
+select public.pokladna_zaplatit('ec000000-0000-4000-8000-0000000000c1', 'zakazka', 600, 'cash', 'ec000000-0000-4000-8000-0000000000d3', null, 0, null, 'ec000000-0000-4000-8000-000000000906');
+reset role;
+select testy.rovno((select count(distinct t.nastaveni_id)::int || '|' || min(t.nastaveni_id::text) || '|' || count(*)::int || '|' || count(distinct t.porad_cis)::int
+    from public.eet_trzby t join public.pokladna_pohyby h on h.id = t.pohyb_id where h.klic in ('ec000000-0000-4000-8000-000000000901', 'ec000000-0000-4000-8000-000000000902', 'ec000000-0000-4000-8000-000000000903', 'ec000000-0000-4000-8000-000000000904')),
+  '1|ec000000-0000-4000-8000-0000000000a3|4|4', 'I3 firma: prodej bez zakázky, zakázka s firmou i bez ní → jedno nastavení, jedna řada čísel');
+select testy.rovno((select string_agg(t.id_jednotky, ',' order by h.castka) from public.eet_trzby t join public.pokladna_pohyby h on h.id = t.pohyb_id
+    where h.klic in ('ec000000-0000-4000-8000-000000000901', 'ec000000-0000-4000-8000-000000000904')), '21,20', 'I3 číslo provozovny podle pobočky pokladny (Brno 21, Ostrava 20)');
+select testy.rovno((select count(distinct t.nastaveni_id)::int || '|' || min(t.nastaveni_id::text) || '|' || string_agg(t.id_jednotky, ',' order by h.castka)
+    from public.eet_trzby t join public.pokladna_pohyby h on h.id = t.pohyb_id where h.klic in ('ec000000-0000-4000-8000-000000000905', 'ec000000-0000-4000-8000-000000000906')),
+  '1|ec000000-0000-4000-8000-0000000000a1|11,11', 'I3 hlavní firma: platby na pobočce se shodným IČO jdou pod jedno nastavení');
+select testy.rovno((select porad_posledni from public.eet_nastaveni where id = 'ec000000-0000-4000-8000-0000000000a1'), 7, 'I3 řada pořadových čísel pokračuje (5 → 7), nezačíná znovu');
+select testy.rovno((select count(*)::int from public.eet_trzby where nastaveni_id in ('ec000000-0000-4000-8000-0000000000a0', 'ec000000-0000-4000-8000-0000000000a2')), 0, 'I3 pod odložená nastavení nejde žádná nová tržba');
+
+-- ── I4) Pobočce se shodným IČO nejde založit vlastní nastavení ───────────
+set local role authenticated;
+select testy.prihlas('00000000-0000-0000-0000-0000000eec01');
+reset role;
+set local session_replication_role = replica;
+insert into public.branches (id, service_id, name, ico) values ('ec000000-0000-4000-8000-0000000000b5', 'ec000000-0000-4000-8000-00000000000a', 'Liberec', '2222 2222');
+set local session_replication_role = origin;
+set local role authenticated;
+select testy.prihlas('00000000-0000-0000-0000-0000000eec01');
+select testy.rovno(testy.chyba($$select public.eet_nastaveni_uloz('ec000000-0000-4000-8000-00000000000a', null, 'jobi', 'playground', 'CZ22222222', null, true, 'ec000000-0000-4000-8000-0000000000b5')$$),
+  'Pobočka má stejné IČO jako firma servisu – EET se nastavuje u té firmy, ne zvlášť u pobočky.', 'I4 pobočce se shodným IČO nejde založit vlastní nastavení');
+select testy.rovno((select rezim from public.eet_nastaveni_uloz('ec000000-0000-4000-8000-00000000000a', null, 'jobi', 'playground', 'CZ33333333', null, true, 'ec000000-0000-4000-8000-0000000000b3')), 'jobi',
+  'I5 samostatná pobočka se dál nastavuje zvlášť');
+reset role;
+
+-- ── I6) Opakované spuštění a servis bez poboček s IČO ────────────────────
+select testy.rovno(public.eet_sloucit_poplatniky(), 0, 'I6 druhé spuštění nic nesloučí');
+select testy.rovno((select coalesce(firma_id::text, '-') || '|' || coalesce(branch_id::text, '-') from public.eet_nastaveni where id = 'ec000000-0000-4000-8000-0000000000a1'), '-|-', 'I6 … a nic nepřehodí zpět');
+select testy.rovno((select count(*)::int from public.eet_nastaveni_slouceni where service_id = 'ec000000-0000-4000-8000-00000000000a'), 2, 'I6 … ani nepřidá záznam');
+select testy.rovno((select count(*)::int from pg_indexes where schemaname = 'public' and indexname = 'eet_nastaveni_subjekt_uniq'), 1, 'I6 unikátní index nastavení je zpět');
+
+rollback;

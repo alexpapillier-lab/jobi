@@ -233,6 +233,11 @@ function humanizeBranchError(msg: string): string {
  * telefon, e-mail, případně vlastní subjekt s IČO, DIČ a účtem), má přednost;
  * zbytek zůstává firemní. Výchozí pobočka bez vyplněných polí se chová jako dřív.
  */
+/** IČO jen jako číslice – „123 45 678“ a „12345678“ je totéž. */
+export function jenCislice(v: unknown): string {
+  return String(v ?? "").replace(/\D/g, "");
+}
+
 export function companyDataForBranch<T extends CompanyData | Record<string, unknown>>(cd: T, branch: Branch | null | undefined): T {
   if (!branch) return cd;
   const out: Record<string, unknown> = { ...(cd as Record<string, unknown>) };
@@ -247,12 +252,19 @@ export function companyDataForBranch<T extends CompanyData | Record<string, unkn
   // Vlastní subjekt pobočky: název, IČO, DIČ a účet mají přednost, když jsou vyplněné.
   if (branch.companyName.trim()) out.name = branch.companyName;
   if (branch.ico.trim()) {
+    // Pobočka může mít vyplněné totéž IČO jako firma (stejný subjekt, jen jiná
+    // provozovna) – pak jí zůstává DIČ i zápis v rejstříku firmy.
+    const stejnySubjekt = jenCislice(branch.ico) === jenCislice((cd as Record<string, unknown>).ico);
     out.ico = branch.ico;
-    // Jiné IČO = jiný plátce; DIČ firmy by na dokladu bylo špatně i prázdné.
-    out.dic = branch.dic;
-    // Jiné IČO = jiný subjekt: zápis v rejstříku hlavní firmy na jeho doklad nepatří
-    // (pobočka vlastní zápis nemá – subjekt s vlastním zápisem se zakládá v Nastavení → Firmy).
-    out.registration = "";
+    if (!stejnySubjekt) {
+      // Jiné IČO = jiný plátce; DIČ firmy by na dokladu bylo špatně i prázdné.
+      out.dic = branch.dic;
+      // Jiné IČO = jiný subjekt: zápis v rejstříku hlavní firmy na jeho doklad nepatří
+      // (pobočka vlastní zápis nemá – subjekt s vlastním zápisem se zakládá v Nastavení → Firmy).
+      out.registration = "";
+    } else if (branch.dic.trim()) {
+      out.dic = branch.dic;
+    }
   } else if (branch.dic.trim()) {
     out.dic = branch.dic;
   }

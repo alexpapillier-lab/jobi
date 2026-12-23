@@ -23,6 +23,13 @@ describe("pobočka s vlastním IČO: zápis v rejstříku hlavní firmy se netis
     expect(companyDataForBranch(hlavni, null).registration).toBe(hlavni.registration);
   });
 
+  it("pobočka se STEJNÝM IČO jako firma je táž firma: DIČ i zápis v rejstříku zůstávají", () => {
+    const cd = companyDataForBranch(hlavni, pobocka({ ico: "111 11 111", addressStreet: "Nádražní 1", addressCity: "Brno" }));
+    expect(cd).toMatchObject({ dic: "CZ11111111", registration: hlavni.registration, addressStreet: "Nádražní 1" });
+    const servis = { ...hlavni, bankAccount: "123/0100", email: "a@example.com" };
+    expect(udajeDodavatele(servis, { ico: "111 11 111" }, null)).toMatchObject({ dic: "CZ11111111", registration: hlavni.registration });
+  });
+
   it("firma zakázky má přednost a nese vlastní zápis", () => {
     const firma = { nazev: "Jablečná opravna s.r.o.", ico: "33333333", dic: "", platceDph: false, zapisRejstrik: "zapsaná v OR, oddíl C, vložka 3", bankAccount: "", iban: "", swift: "", adresaUlice: "", adresaMesto: "", adresaPsc: "", telefon: "", email: "" } as unknown as Firma;
     const cd = companyDataForFirma(companyDataForBranch(hlavni, pobocka({ companyName: "Brněnská opravna s.r.o.", ico: "22222222" })), firma);

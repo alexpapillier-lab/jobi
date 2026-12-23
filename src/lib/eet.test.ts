@@ -366,3 +366,15 @@ describe("varování o neevidovaných platbách (firma bez nastavené EET)", () 
     expect(nazevPoplatnika({ firmaId: null, branchId: "x" }, firmy, pobocky)).toBe("pobočka s vlastním IČO");
   });
 });
+
+describe("jeden poplatník (IČO) = jedna karta EET", () => {
+  it("pobočka se shodným IČO není samostatný poplatník", async () => {
+    const { samostatnyPoplatnik } = await import("./eet");
+    const firmy = ["22222222", null, ""];
+    expect(samostatnyPoplatnik("111 11 111", "11111111", firmy)).toBe(false); // IČO hlavní firmy, jinak zapsané
+    expect(samostatnyPoplatnik("22222222", "11111111", firmy)).toBe(false); // IČO firmy servisu
+    expect(samostatnyPoplatnik("33333333", "11111111", firmy)).toBe(true); // vlastní IČO, které nikdo jiný nemá
+    expect(samostatnyPoplatnik("", "11111111", firmy)).toBe(false); // pobočka bez IČO
+    expect(samostatnyPoplatnik("33333333", "", [])).toBe(true); // hlavní firma bez IČO se s ničím neshoduje
+  });
+});
