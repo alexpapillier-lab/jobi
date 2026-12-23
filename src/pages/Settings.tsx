@@ -9,6 +9,7 @@ import { UnsavedChangesDialog } from "./Settings/components/UnsavedChangesDialog
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { assetUrl } from "../lib/assetUrl";
 import { jeZvyrazneni, VYCHOZI_ZVYRAZNENI, type ZvyrazneniStavu } from "../lib/zvyrazneniStavu";
+import { prevedZobrazeniZakazek } from "../lib/zobrazeniZakazek";
 import { useStatuses, type StatusMeta } from "../state/StatusesStore";
 import { useTheme, splitTheme, themeFor, type ThemeMode, type ThemeAccent, type ThemePreference } from "../theme/ThemeProvider";
 import { novyVzhledZVoleb, volbaVzhledu, zapisVolbyVzhledu, type VolbaVzhledu } from "../theme/novyVzhled";
@@ -188,7 +189,7 @@ const ORDERS_PAGE_SIZE_CHOICES: { value: number; label: string }[] = [
   { value: 0, label: "Vše" },
 ];
 
-type DisplayMode = "list" | "grid" | "compact" | "compact-extra" | "timeline" | "stripe" | "status-grouped";
+type DisplayMode = "list" | "grid" | "compact" | "compact-extra" | "timeline" | "status-grouped";
 type SidebarPosition = "left" | "right" | "bottom";
 
 type UIConfig = {
@@ -232,7 +233,7 @@ type UIConfig = {
   invoicingEnabled?: boolean;
 };
 
-const VALID_DISPLAY_MODES: DisplayMode[] = ["list", "grid", "compact", "compact-extra", "timeline", "stripe", "status-grouped"];
+const VALID_DISPLAY_MODES: DisplayMode[] = ["list", "grid", "compact", "compact-extra", "timeline", "status-grouped"];
 const VALID_SIDEBAR_POSITIONS: SidebarPosition[] = ["left", "right", "bottom"];
 
 /** Windows startují s vypnutými efekty – rozostření tam prokazatelně trhá.
@@ -263,7 +264,7 @@ function safeLoadUIConfig(): UIConfig {
     const quick = parsed?.home?.orderFilters?.selectedQuickStatusFilters;
     const fab = parsed?.app?.fabNewOrderEnabled;
     const scale = parsed?.app?.uiScale;
-    const displayMode = parsed?.orders?.displayMode;
+    const displayMode = prevedZobrazeniZakazek(parsed?.orders?.displayMode);
     const pageSize = parsed?.orders?.pageSize;
     const customerPhoneRequired = parsed?.orders?.customerPhoneRequired;
     const invoicingEnabled = parsed?.invoicingEnabled;
@@ -2099,16 +2100,6 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                 ) },
                 { value: "compact-extra", label: "Kompaktní extra", description: "Jeden řádek na zakázku, nejvíc zakázek na obrazovku.", thumb: (
                   <div style={{ display: "flex", flexDirection: "column", gap: 2, width: "100%" }}>{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}</div>
-                ) },
-                { value: "stripe", label: "Pruhy", description: "Barevný pruh se statusem u každé zakázky.", thumb: (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 4, width: "100%" }}>
-                    {["var(--accent)", "var(--warning)", "var(--success)"].map((c) => (
-                      <div key={c} style={{ display: "flex", gap: 3, alignItems: "stretch" }}>
-                        <div style={{ width: 3, borderRadius: 2, background: c }} />
-                        {bar("100%", 8)}
-                      </div>
-                    ))}
-                  </div>
                 ) },
                 { value: "status-grouped", label: "Podle statusu", description: "Zakázky seskupené a seřazené podle statusu.", thumb: (
                   <div style={{ display: "flex", flexDirection: "column", gap: 3, width: "100%" }}>

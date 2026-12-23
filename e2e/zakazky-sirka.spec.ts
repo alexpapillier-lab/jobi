@@ -9,7 +9,7 @@ import { prihlasSe } from "./pomocnici";
  * vodorovně a zařízení ani zákazník nebyly vidět. Hlídá se každé zobrazení
  * zakázek v novém i starém vzhledu na šířce 375 a 320 px.
  */
-const REZIMY = ["timeline", "list", "grid", "compact", "compact-extra", "stripe", "status-grouped"] as const;
+const REZIMY = ["timeline", "list", "grid", "compact", "compact-extra", "status-grouped"] as const;
 
 async function nastav(page: Page, rezim: string, novyVzhled: boolean) {
   await page.evaluate(
