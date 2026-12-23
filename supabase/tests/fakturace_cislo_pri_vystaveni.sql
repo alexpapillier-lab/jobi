@@ -94,13 +94,26 @@ select testy.rovno((select variable_symbol from public.invoices where id = 'fe20
 update public.invoices set status = 'issued' where id = 'fe200000-0000-4000-8000-0000000000e4';
 select testy.rovno((select number || '/' || variable_symbol from public.invoices where id = 'fe200000-0000-4000-8000-0000000000e4'), 'ZFB' || extract(year from current_date)::int || '-0001/777', 'C1 záloha druhé firmy má vlastní řadu, zadaný symbol zůstal');
 
+-- Starší verze aplikace (otevřená záložka) odvodila symbol ze zástupného čísla
+-- „KONCEPT-AB12CD34“ → 11234. Při vystavení se nahradí symbolem ze skutečného čísla.
+reset role;
+set local session_replication_role = replica;
+insert into public.invoices (id, service_id, number, status, kind, total, variable_symbol) values
+  ('fe200000-0000-4000-8000-0000000000f1', 'fe200000-0000-4000-8000-00000000000a', 'KONCEPT-AB12CD34', 'draft', 'invoice', 100, '11234');
+insert into public.invoice_items (invoice_id, sort_order, name, qty, unit, unit_price, vat_rate, line_total) values
+  ('fe200000-0000-4000-8000-0000000000f1', 0, 'Oprava', 1, 'ks', 100, 0, 100);
+set local session_replication_role = origin;
+set local role authenticated;
+update public.invoices set status = 'issued' where id = 'fe200000-0000-4000-8000-0000000000f1';
+select testy.rovno((select variable_symbol from public.invoices where id = 'fe200000-0000-4000-8000-0000000000f1'), '1' || extract(year from current_date)::int || '0003', 'C1 symbol odvozený ze zástupného čísla se nahradí');
+
 -- ── C2) Skutečné a ručně zadané číslo ────────────────────────────────────
 update public.invoices set status = 'issued' where id = 'fe200000-0000-4000-8000-0000000000e5';
 select testy.rovno((select number from public.invoices where id = 'fe200000-0000-4000-8000-0000000000e5'), 'MOJE-15', 'C2 koncept s vlastním číslem si ho nechá');
--- Někdo si číslo 0003 obsadil ručně: další vystavení ho přeskočí.
-update public.invoices set number = 'FV' || extract(year from current_date)::int || '-0003' where id = 'fe200000-0000-4000-8000-0000000000ec';
+-- Někdo si číslo 0004 obsadil ručně: další vystavení ho přeskočí.
+update public.invoices set number = 'FV' || extract(year from current_date)::int || '-0004' where id = 'fe200000-0000-4000-8000-0000000000ec';
 update public.invoices set status = 'issued' where id = 'fe200000-0000-4000-8000-0000000000e6';
-select testy.rovno((select number from public.invoices where id = 'fe200000-0000-4000-8000-0000000000e6'), 'FV' || extract(year from current_date)::int || '-0004', 'C2 ručně obsazené číslo se přeskočí');
+select testy.rovno((select number from public.invoices where id = 'fe200000-0000-4000-8000-0000000000e6'), 'FV' || extract(year from current_date)::int || '-0005', 'C2 ručně obsazené číslo se přeskočí');
 
 -- ── C3) Bez položek ──────────────────────────────────────────────────────
 select testy.rovno(testy.chyba($$update public.invoices set status = 'issued' where id = 'fe200000-0000-4000-8000-0000000000e7'$$), 'Doklad nemá žádnou položku, vystavit ho nejde.', 'C3 koncept bez položek vystavit nejde');
