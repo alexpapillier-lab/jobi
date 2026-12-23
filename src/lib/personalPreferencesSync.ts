@@ -23,6 +23,7 @@ import { STORAGE_KEYS } from "../constants/storageKeys";
 import { SHORTCUTS_CHANGED_EVENT } from "./keyboardShortcuts";
 import { THEME_PREFERENCE_STORAGE_KEY } from "../theme/ThemeProvider";
 import { KLIC_PORADI_ZAKAZEK, UDALOST_PORADI_ZAKAZEK } from "./poradiZakazek";
+import { prihlasenyUzivatel } from "./prihlasenyUzivatel";
 
 /** Klíče v localStorage, které se sdílí. Přidat další stačí sem. */
 const SYNCED_KEYS = [
@@ -115,11 +116,11 @@ export function writeSyncedKeys(data: Record<string, unknown>): void {
 /** Stáhne uložené volby a napíše je do localStorage. Volá se jednou po přihlášení. */
 export async function pullPersonalPreferences(): Promise<void> {
   if (!supabase) return;
-  const { data: userRes } = await supabase.auth.getUser();
-  if (!userRes?.user) return;
+  const uzivatel = await prihlasenyUzivatel();
+  if (!uzivatel) return;
   const { data, error } = await (supabase.from("user_preferences") as any)
     .select("data")
-    .eq("user_id", userRes.user.id)
+    .eq("user_id", uzivatel.id)
     .maybeSingle();
   if (error || !data?.data) return;
   writeSyncedKeys(data.data as Record<string, unknown>);

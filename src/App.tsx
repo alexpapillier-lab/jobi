@@ -5,23 +5,14 @@ import { useIsNarrow } from "./hooks/useIsNarrow";
 import { createPortal } from "react-dom";
 import { StrankaAktivniContext } from "./lib/strankaAktivni";
 import Orders from "./pages/Orders";
-import Settings, { type SettingsCategory, type SettingsSubsection } from "./pages/Settings";
-import Customers from "./pages/Customers";
-import Devices from "./pages/Devices";
-import Inventory from "./pages/Inventory";
-import Statistics from "./pages/Statistics";
+import type { SettingsCategory, SettingsSubsection } from "./pages/Settings";
 import Dnes from "./pages/Dnes";
-import { ProvizeSdilene } from "./pages/ProvizeSdilene";
-import { Odmeny } from "./pages/Odmeny";
+import { linaStranka, prednactiVKlidu } from "./lib/linaStranka";
+import { prednactiVykresleniDokladu } from "./lib/webPrint";
 import { UDALOST_ZMENY_CONFIGU, nactiServiceConfig, subscribeServiceConfig } from "./lib/serviceSettingsSync";
 import { normalizujOdmeny } from "./lib/odmeny";
 import { AKTUALNI_BUILD, strankaPoObnove, useAktualizaceWebu } from "./lib/aktualizaceWebu";
 import { kPripomenuti, prevedPlatbu } from "./lib/platbyServisu";
-import Calendar from "./pages/Calendar";
-import Invoices from "./pages/Invoices";
-import SmsChatsPage from "./pages/SmsChatsPage";
-import Zasilky from "./pages/Zasilky";
-import Pokladna from "./pages/Pokladna";
 import { useNastaveniPokladny } from "./hooks/useNastaveniPokladny";
 import { useZasilkyZapnuty } from "./hooks/useZasilkyZapnuty";
 
@@ -119,6 +110,31 @@ import {
   ALL_SHORTCUT_IDS,
   type ShortcutId,
 } from "./lib/keyboardShortcuts";
+
+/**
+ * Stránky mimo Zakázky a Dnes mají vlastní soubor JS: první načtení tak
+ * nestahuje a nezpracovává Nastavení, Sklad, Faktury… dřív, než je někdo
+ * otevře. Aby přepnutí zůstalo okamžité, kód se po přihlášení v klidu
+ * přednačte (viz efekt s `prednactiVKlidu`) a při najetí na položku menu hned.
+ */
+const Settings = linaStranka(() => import("./pages/Settings").then((m) => m.default));
+const Customers = linaStranka(() => import("./pages/Customers").then((m) => m.default));
+const Devices = linaStranka(() => import("./pages/Devices").then((m) => m.default));
+const Inventory = linaStranka(() => import("./pages/Inventory").then((m) => m.default));
+const Statistics = linaStranka(() => import("./pages/Statistics").then((m) => m.default));
+const Calendar = linaStranka(() => import("./pages/Calendar").then((m) => m.default));
+const Invoices = linaStranka(() => import("./pages/Invoices").then((m) => m.default));
+const SmsChatsPage = linaStranka(() => import("./pages/SmsChatsPage").then((m) => m.default));
+const Zasilky = linaStranka(() => import("./pages/Zasilky").then((m) => m.default));
+const Pokladna = linaStranka(() => import("./pages/Pokladna").then((m) => m.default));
+const ProvizeSdilene = linaStranka(() => import("./pages/ProvizeSdilene").then((m) => m.ProvizeSdilene));
+const Odmeny = linaStranka(() => import("./pages/Odmeny").then((m) => m.Odmeny));
+/** Podle klíče stránky v menu – pořadí je i pořadí přednačítání v klidu. */
+const LINE_STRANKY: Partial<Record<NavKey, { prednacti: () => Promise<void> }>> = {
+  calendar: Calendar, customers: Customers, invoices: Invoices, inventory: Inventory, devices: Devices,
+  statistics: Statistics, settings: Settings, sms: SmsChatsPage, zasilky: Zasilky, pokladna: Pokladna,
+  provize: ProvizeSdilene, odmeny: Odmeny,
+};
 
 type OpenTicketIntent = {
   ticketId: string;
@@ -295,6 +311,25 @@ export default function App() {
       return new Set([...prev, activePage]);
     });
   }, [activePage]);
+  // Kód ostatních stránek: po přihlášení v klidu, při najetí na položku menu hned.
+  const prihlasen = !!session;
+  useEffect(() => {
+    if (!prihlasen) return;
+    // Vykreslení dokladů první: tisk ze zakázky je nejčastější věc, která kód navíc potřebuje.
+    const zrus = prednactiVKlidu([{ prednacti: prednactiVykresleniDokladu }, ...Object.values(LINE_STRANKY)]);
+    const najeti = (e: Event) => {
+      const polozka = (e.target as Element | null)?.closest?.('[data-tour^="sidebar-nav-"]');
+      const klic = polozka?.getAttribute("data-tour")?.slice("sidebar-nav-".length) as NavKey | undefined;
+      if (klic) void LINE_STRANKY[klic]?.prednacti();
+    };
+    document.addEventListener("pointerover", najeti, { passive: true });
+    document.addEventListener("focusin", najeti);
+    return () => {
+      zrus();
+      document.removeEventListener("pointerover", najeti);
+      document.removeEventListener("focusin", najeti);
+    };
+  }, [prihlasen]);
   /** Když uživatel klikne „Jít do nastavení“ v toastu aktualizace, otevřeme Settings na této subsekci */
   const [openSettingsToSubsection, setOpenSettingsToSubsection] = useState<{ category: SettingsCategory; subsection: SettingsSubsection } | null>(null);
   const [activeServiceId, setActiveServiceId] = useState<string | null>(() => {

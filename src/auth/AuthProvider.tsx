@@ -40,9 +40,12 @@ const AuthContext = createContext<AuthContextType | null>(null);
  * jestli účet a relace ještě existují, a když ne, odhlásíme se. Jen na
  * jednoznačnou odpověď serveru – bez sítě (offline, výpadek) se nic neděje.
  */
-async function odhlasitSmazanyUcet(): Promise<void> {
+async function odhlasitSmazanyUcet(token: string): Promise<void> {
   if (!supabase) return;
-  const { error } = await supabase.auth.getUser();
+  /* S tokenem v argumentu se getUser ptá serveru stejně, jen si nebere zámek
+     relace. Bez něj za tímhle dotazem čekaly všechny ostatní požadavky
+     startu (každý si ze zámčené relace bere token) – o celou odezvu sítě. */
+  const { error } = await supabase.auth.getUser(token);
   if (!error) return;
   const kod = (error as { code?: string }).code;
   const zprava = error.message ?? "";
@@ -79,7 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .getSession()
       .then(({ data: { session } }) => {
         setSession(session);
-        if (session) void odhlasitSmazanyUcet();
+        if (session) void odhlasitSmazanyUcet(session.access_token);
       })
       .finally(() => setInitializing(false));
 

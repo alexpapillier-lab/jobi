@@ -25,7 +25,7 @@ for (const n of VELIKOSTI) {
     await page.goto("/");
     await page.locator('input[type="email"]').first().fill("vykon@jobi.test");
     await page.locator('input[type="password"]').first().fill("x");
-    await page.getByRole("button", { name: "Přihlásit se" }).click();
+    await page.getByRole("button", { name: "Přihlásit se", exact: true }).click();
     await page.locator('[data-tour="orders-list"]').locator("text=/^ZK\\d{6}$/").first().waitFor({ timeout: 120_000 });
     // Klid = 400 ms bez dotazu; nejdéle 15 s (periodické dotazy by čekání nikdy neukončily).
     const klid = async () => {

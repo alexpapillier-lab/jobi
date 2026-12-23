@@ -513,7 +513,7 @@ test("odhlášení s rozdělanou prací o ni nepřipraví", async ({ page }) => 
   await page.evaluate((id) => localStorage.setItem("jobsheet_active_service_id_v1", id), SERVIS.id);
   await page.locator('input[type="email"]').first().fill(SERVIS.email);
   await page.locator('input[type="password"]').first().fill(heslo("owner"));
-  await page.getByRole("button", { name: "Přihlásit se" }).click();
+  await page.getByRole("button", { name: "Přihlásit se", exact: true }).click();
   await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeVisible({ timeout: 45_000 });
   await pockejNaVyprazdneni(page);
 

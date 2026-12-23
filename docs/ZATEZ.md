@@ -875,3 +875,143 @@ ten na IP. Zvyšovat je zatím nevidím důvod.
 Skripty jen čtou. Jediná stopa jsou řádky v `api_read_hits` – počítadlo
 limitu, jeden řádek na servis/klíč/minutu/endpoint. Maže je denně pg_cron
 (`jobi-uklid-api`, viz `docs/ZADANI_API.md`). Nic jiného po měření nezbývá.
+
+## 9. První načtení a start webové verze (22. 12. 2026, větev vykon/web-rychlost)
+
+Oddíly 5–8 řešily velký seznam. Tohle je to, co cítí každý při každém
+otevření `appjobi.com/servis`: jak dlouho trvá, než je co vidět, a jak dlouho
+po obnovení stránky se objeví zakázky.
+
+### Jak se měří
+
+    npm run test:vykon:mock -- mock-nacteni      # první načtení a návrat přihlášeného
+    npm run test:vykon:mock -- mock-plynulost    # přepínání stránek, detail, hledání, rolování
+    VYKON_SIT=pomale4g VYKON_CPU=4 VYKON_MOCK_PORT=5198 …   # zpomalená síť a procesor, jiné sestavení vedle
+    node scripts/velikost-balicku.mjs            # strop vstupního JavaScriptu (běží i v CI)
+
+`mock-plynulost` měří od stisku do snímku, na kterém je cíl vidět, a k tomu
+odezvu vstupu podle prohlížeče (Event Timing) a dlouhé úlohy; rozpočty jsou
+v `e2e-vykon/rozpocty.ts`. `VYKON_LATENCE=200` přidá každé odpovědi falešného
+backendu 200 ms – tak se pozná, kolik síťových kol jde **za sebou**.
+
+### Co bylo pomalé a proč
+
+1. **Celá aplikace byla jeden soubor JavaScriptu** – 3,4 MB, po kompresi
+   834 kB (na produkci 1,05 MB). Třetinu tvořilo Nastavení, které při startu
+   nikdo nepotřebuje. Na pomalém mobilním připojení se zpomaleným procesorem
+   trvala přihlašovací obrazovka 4,9 s.
+2. **`supabase.auth.getUser()` drží zámek relace po dobu dotazu na server**
+   a každý další požadavek na ten zámek čeká (bere si z relace token). Při
+   startu se volalo třikrát (kontrola smazaného účtu, osobní předvolby,
+   kontrola členství) a pokaždé zdrželo všechno ostatní o celou odezvu sítě.
+3. **Aplikace se začíná montovat až po odpovědi kontroly připojení**
+   (`OnlineGate`), takže první dotaz na zakázky odchází o další kolo později.
+   Tohle zůstalo – viz „Co zůstává“.
+
+### Změny
+
+| oblast | změna |
+|---|---|
+| Balíček | stránky mimo Zakázky a Dnes mají vlastní soubor (`src/lib/linaStranka.tsx`, `src/App.tsx`); po přihlášení se v klidu přednačtou a při najetí na položku menu hned, takže přepnutí zůstává okamžité. Styly stránek zůstaly v hlavním souboru ve stejném pořadí (výsledné CSS je až na kostru načítání shodné). |
+| Start | kdo je přihlášený, se bere z relace v paměti (`src/lib/prihlasenyUzivatel.ts`); ověření smazaného účtu na serveru zůstalo, jen si nebere zámek. |
+| Nepovedené stažení stránky | chyba jen místo té stránky („Zkusit znovu“, „Obnovit aplikaci“); samovolné obnovení záložky se nespustí bez sítě, nad rozdělanou prací ani kvůli stahování dopředu, na které nikdo nečeká (`src/lib/zajemOKod.ts`). |
+
+### Před a po
+
+Falešný backend, 5 000 zakázek, medián ze tří průchodů, soubory servírované
+s kompresí brotli.
+
+| Co se měří | před | po |
+|---|---:|---:|
+| vstupní JavaScript (rozbaleno / po kompresi) | 3 440 / 834 kB | 1 950 / 521 kB |
+| přihlašovací obrazovka – pomalé 4G, CPU 4× | 4 946 ms | 3 289 ms |
+| přihlašovací obrazovka – rychlé 4G, CPU 4× | 1 241 ms | 891 ms |
+| návrat přihlášeného → první řádek, odezva serveru 100 ms | 479 ms | 359 ms |
+| návrat přihlášeného → první řádek, odezva serveru 200 ms | 819 ms | 576 ms |
+| přepnutí stránky poprvé / podruhé (CPU 4×) | 65–206 / 36–77 ms | 69–176 / 33–59 ms |
+| otevření detailu, nové zakázky (CPU 4×) | 63, 61 ms | 75, 60 ms |
+| nejhorší úhoz do hledání (CPU 4×) | 33 ms | 32 ms |
+
+Přepínání stránek, detail a hledání se nezměnily (rozdíly jsou šum stroje) –
+byly rychlé už předtím a hlídá je teď rozpočet. Vzhled se nezměnil: snímky
+všech stránek ve starém i novém vzhledu jsou před a po shodné na bajt.
+
+### Otevření zakázky: dotažení už při najetí (dávka 2)
+
+Detail po otevření čekal na jeden dotaz podle `id` („Načítám zakázku…“, oddíl 6).
+Nově se tentýž dotaz pošle už při najetí myší na řádek (po 70 ms) nebo při
+stisku – `src/pages/Orders/hooks/usePrednacteniDetailu.ts`. Volá stejnou
+funkci jako otevření detailu, takže se nemění, co se čte, jen kdy; v úsporném
+režimu dat se nepřednačítá.
+
+Pojistky: nejvýš dvě dotažení dopředu naráz (další najetí se přeskočí, stisk
+se dotáhne vždy); nepovedené dotažení dopředu se nikde nehlásí a otevření
+detailu to zkusí znovu; a odpověď, která dorazí až po úpravě řádku (člověk
+najel a hned přepnul stav), tu úpravu nepřepíše – na odpověď se přenesou
+sloupce, které se v paměti během dotazu změnily
+(`slouceniZakazky.podrzZmenyBehemDotazu`, platí i pro otevření detailu).
+
+| Co se měří (odezva serveru 150 ms, CPU 4×) | před | po |
+|---|---:|---:|
+| kliknutí po 250 ms míření → obsah detailu | 280 ms | 113 ms |
+| otevření okna detailu (hlavička, bez obsahu) | 60 ms | 59 ms |
+
+Workflow „Výkon aplikace“ od 14. 12. neběžel: plugin hlaviček ve
+`vite.config.web.ts` četl natvrdo `dist-web/index.html` a build do jiné složky
+spadl. Opraveno (bere skutečnou výstupní složku).
+
+### Vykreslení dokladů ve vlastním souboru (dávka 3)
+
+Ve vstupním souboru bylo i vykreslení dokladů (`jobidocs/core/render`)
+s přibaleným písmem Roboto – 75 kB dat v base64, která se nedají zkomprimovat.
+K ničemu na přihlašovací obrazovce ani v seznamu nejsou; potřebuje je až tisk,
+náhled a PDF. `webPrint.ts` si je teď stáhne zvlášť (`render-*.js`): po
+přihlášení v klidu jako první, nejpozději při prvním tisku. Sestavení dokladu
+bylo asynchronní už dřív (čte šablony servisu), takže se nemění, co tisk dělá.
+
+Aby vykreslení ve vstupním souboru opravdu nezůstalo, nesmí ho nic stahovat
+staticky: `webPrint.ts` a `nazevPdf.ts` berou jádro z jednotlivých souborů
+(ne z `core/index`, který vyváží i vykreslení) a název tabulky šablon je
+v `src/lib/tabulkaSablon.ts`. Hlídá to `scripts/velikost-balicku.mjs`
+(`render` musí mít vlastní soubor, strop vstupního JS snížen na 470 kB).
+
+| co (5 000 zakázek, CPU 4×, medián ze 3) | před | po |
+|---|---:|---:|
+| vstupní JavaScript po kompresi | 520 kB | 448 kB |
+| přihlašovací obrazovka – pomalé 4G | 3 297 ms | 2 924 ms |
+| přihlašovací obrazovka – rychlé 4G | 863 ms | 796 ms |
+| obnovení stránky → první řádek – pomalé 4G | 3 331 ms | 2 981 ms |
+
+Tisk hlídá `e2e-vykon/mock-tisk.spec.ts`: přihlašovací obrazovka vykreslení
+nestahuje, a tisk ze seznamu sestaví doklad, i když se soubor předem stáhnout
+nestihl. Stará záložka po novém nasazení má vykreslení už v paměti
+(stáhne se pár vteřin po přihlášení); kdyby ne, tisk skončí stejnou hláškou
+jako jiná chyba tisku a po obnovení stránky funguje.
+
+### Co zůstává
+
+- **Zakázky jsou pořád 1 MB ve vstupním souboru** (detail, příjem, reklamace).
+  Dají se oddělit stejně jako stránky, ale `Orders.tsx` se právě přestavuje.
+- **Přihlašovací obrazovka i celá aplikace čekají na kontrolu připojení**
+  (jedno síťové kolo). Zkoušelo se montovat aplikaci už pod obrazovkou
+  „Kontrola připojení“: návrat → první řádek by byl 232 ms místo 359 ms
+  (odezva 100 ms) a 344 ms místo 576 ms (odezva 200 ms). Vráceno po prověrce –
+  při nedostupném cloudu by stránky pod překryvem posílaly padající dotazy,
+  fungovaly by klávesové zkratky a odkaz „otevřít zakázku“ by se spotřeboval
+  a ztratil. Šlo by to s pojistkami (klávesy pod překryvem blokovat, odkaz
+  nespotřebovat, dokud kontrola neprojde); je to změna chování při výpadku,
+  tedy na rozhodnutí.
+- **Soubory aplikace se při každém otevření ověřují na serveru**
+  (`must-revalidate`, viz `vite.config.web.ts`) – záměrně, po incidentu
+  s uloženou chybnou odpovědí. Dlouhá mezipaměť by ušetřila pár dotazů při
+  návratu, ale vyžaduje, aby chybějící soubor vracel 404.
+- **Přepnutí kalendáře na časovou osu** blokuje při CPU 4× hlavní vlákno
+  ~0,5 s – jediný krok nad 250 ms. Profil (5 000 zakázek): z 322 ms je jen
+  ~40 ms JavaScript, zbytek je rozvržení a kreslení prohlížeče – osa vykreslí
+  naráz ~9 000 prvků. Pomohlo by vykreslovat jen viditelné řádky
+  (`content-visibility: auto` nebo virtualizace); obojí může změnit, co z řádku
+  přečnívá (bubliny, přetahování), proto jen jako návrh.
+- Stejná nastavení se při startu čtou víckrát (`service_settings` 9×).
+  Dotazy jdou souběžně, čas neprodlužují. Pět dotazů na `warranty_claims`
+  v měření opakování není: zkušební servis má přesně 1 000 reklamací, takže
+  po plné první stránce jdou čtyři další stránky naráz (`fetchAllPages`).
