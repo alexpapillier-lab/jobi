@@ -98,7 +98,6 @@ export function ClaimCard({ claim: c, displayMode, statusColor, statusLabel, isF
       e.currentTarget.style.boxShadow = "none";
     },
   };
-  const pruh = <div style={{ width: stav.sirkaProuzku, background: statusColor, flexShrink: 0 }} />;
 
   if (displayMode === "compact-extra") {
     return (
@@ -111,27 +110,6 @@ export function ClaimCard({ claim: c, displayMode, statusColor, statusLabel, isF
           <span style={{ fontSize: 11, color: "var(--muted)", maxWidth: 110, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flexShrink: 0 }}>{c.customer_name ?? "—"}</span>
           {c.notes && (
             <span style={{ flex: 1, minWidth: 0, fontSize: "var(--text-xs)", color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {c.notes.slice(0, 60)}
-            </span>
-          )}
-          <ClaimBadge size="small" plna={plna} />
-          {ovladani}
-        </div>
-      </div>
-    );
-  }
-
-  if (displayMode === "stripe") {
-    return (
-      <div className="zk-karta" onClick={onClick} style={{ ...zaklad, borderRadius: 6, alignItems: "stretch", transition: "transform 0.1s ease, box-shadow 0.1s ease" }} {...hover}>
-        {pruh}
-        <div style={{ flex: 1, minWidth: 0, padding: "6px 10px", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <span style={{ fontWeight: 800, fontSize: 12, color: barvaKodu, whiteSpace: "nowrap", flexShrink: 0, minWidth: 65 }}>{c.code}</span>
-          <span style={{ fontSize: "var(--text-xs)", color: "var(--muted)", whiteSpace: "nowrap", flexShrink: 0 }}>{dateStr}</span>
-          <span style={{ fontWeight: 700, fontSize: 12, color: "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 80, maxWidth: 180, flexShrink: 1 }}>{c.device_label || "—"}</span>
-          <span style={{ fontSize: 11, color: "var(--muted)", whiteSpace: "nowrap", flexShrink: 0, maxWidth: 120, overflow: "hidden", textOverflow: "ellipsis" }}>{c.customer_name ?? "—"}</span>
-          {c.notes && (
-            <span style={{ fontSize: 11, color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, minWidth: 0 }}>
               {c.notes.slice(0, 60)}
             </span>
           )}

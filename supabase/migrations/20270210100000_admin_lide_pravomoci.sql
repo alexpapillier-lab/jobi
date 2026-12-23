@@ -73,6 +73,8 @@ create table if not exists public.admin_lide (
   overeni_hash text,
   overeni_do timestamptz,
   overeni_pokusu integer not null default 0,
+  -- Špatné ověřovací kódy celkem za život pozvánky; po 20 se pozvánka zneplatní.
+  overeni_spatne integer not null default 0,
   overeni_poslano integer not null default 0,
   overeni_okno timestamptz,
   pozval uuid,
@@ -145,40 +147,50 @@ comment on function public.admin_smi(text) is
 
 -- ── 3a. Záznam (owner_audit) ────────────────────────────────────────────────
 -- Zápis pod konkrétním člověkem. Jen zevnitř security definer funkcí.
+-- ZÁMĚRNĚ BEZ KLÍČE (owner_audit.klic): klíče posílá klient do funkcí obchodu
+-- (idempotence), takže by si pozvaný mohl předem „obsadit“ klíč serverového záznamu
+-- a ten by se pak tiše nezapsal. Co se má zapsat jen jednou za období, se hlídá
+-- dotazem na už zapsané řádky – tam klient nic podvrhnout nemůže.
+drop function if exists public._admin_audit(text, text, text, jsonb, jsonb, text, uuid, text);
+drop function if exists public._admin_audit_za(uuid, text, text, text, jsonb, jsonb, text, uuid, text);
 create or replace function public._admin_audit_za(
   p_kdo uuid, p_entita text, p_entita_id text, p_akce text, p_puvodni jsonb, p_nove jsonb,
-  p_duvod text default null, p_service_id uuid default null, p_klic text default null)
+  p_duvod text default null, p_service_id uuid default null)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  insert into public.owner_audit (kdo, kdo_email, service_id, entita, entita_id, akce, puvodni, nove, duvod, klic)
+  insert into public.owner_audit (kdo, kdo_email, service_id, entita, entita_id, akce, puvodni, nove, duvod)
   values (p_kdo,
           coalesce(case when p_kdo = auth.uid() then nullif(auth.jwt() ->> 'email', '') end,
                    (select u.email from auth.users u where u.id = p_kdo)),
           p_service_id, p_entita, p_entita_id, p_akce,
           public._owner_audit_bez_tajemstvi(p_puvodni), public._owner_audit_bez_tajemstvi(p_nove),
-          nullif(btrim(left(p_duvod, 1000)), ''), p_klic)
-  on conflict (klic) do nothing;
+          nullif(btrim(left(p_duvod, 1000)), ''));
 end $$;
-revoke all on function public._admin_audit_za(uuid, text, text, text, jsonb, jsonb, text, uuid, text) from public, anon, authenticated;
+revoke all on function public._admin_audit_za(uuid, text, text, text, jsonb, jsonb, text, uuid) from public, anon, authenticated;
 
 create or replace function public._admin_audit(
   p_entita text, p_entita_id text, p_akce text, p_puvodni jsonb, p_nove jsonb,
-  p_duvod text default null, p_service_id uuid default null, p_klic text default null)
+  p_duvod text default null, p_service_id uuid default null)
 returns void language sql security definer set search_path = public as $$
-  select public._admin_audit_za(auth.uid(), p_entita, p_entita_id, p_akce, p_puvodni, p_nove, p_duvod, p_service_id, p_klic);
+  select public._admin_audit_za(auth.uid(), p_entita, p_entita_id, p_akce, p_puvodni, p_nove, p_duvod, p_service_id);
 $$;
-revoke all on function public._admin_audit(text, text, text, jsonb, jsonb, text, uuid, text) from public, anon, authenticated;
+revoke all on function public._admin_audit(text, text, text, jsonb, jsonb, text, uuid) from public, anon, authenticated;
 
 -- Neúspěšný pokus (správa lidí ne-vlastníkem, přijetí cizí pozvánky, špatný ověřovací
 -- kód). Funkce, které pokus zapisují, proto NEVYHAZUJÍ výjimku – ta by vrátila i tento
--- zápis – a vracejí {"ok": false}. Nejvýš jeden řádek za hodinu, člověka a druh pokusu,
--- aby záznam nešlo zaplavit.
+-- zápis – a vracejí {"ok": false}. Nejvýš jeden řádek za hodinu, člověka a druh pokusu
+-- (p_cast), aby záznam nešlo zaplavit.
 create or replace function public._admin_pokus(p_co text, p_cast text, p_detail jsonb, p_kdo uuid default auth.uid())
 returns void language plpgsql security definer set search_path = public as $$
 begin
   if p_kdo is null then return; end if;
-  perform public._admin_audit_za(p_kdo, 'admin_pokus', null, p_co, null, p_detail, null, null,
-    left('pokus:' || p_co || ':' || coalesce(p_cast, '') || ':' || p_kdo::text || ':' || to_char(now() at time zone 'utc', 'YYMMDDHH24'), 100));
+  if exists (select 1 from public.owner_audit a
+              where a.entita = 'admin_pokus' and a.akce = p_co and a.kdo = p_kdo
+                and a.nove ->> 'cast' = coalesce(p_cast, '') and a.at > now() - interval '1 hour') then
+    return;
+  end if;
+  perform public._admin_audit_za(p_kdo, 'admin_pokus', null, p_co, null,
+    coalesce(p_detail, '{}'::jsonb) || jsonb_build_object('cast', coalesce(p_cast, '')));
 end $$;
 revoke all on function public._admin_pokus(text, text, jsonb, uuid) from public, anon, authenticated;
 
@@ -212,8 +224,13 @@ create or replace function public._admin_kontakty_zaznam(p_zdroj text, p_kdo uui
 returns void language plpgsql security definer set search_path = public as $$
 begin
   if p_kdo is null or p_kdo = public.root_owner_id() then return; end if;
-  perform public._admin_audit_za(p_kdo, 'admin_akce', null, 'kontakty_zobrazeni', null, jsonb_build_object('zdroj', p_zdroj), null, null,
-    'admin:kontakty:' || p_zdroj || ':' || p_kdo::text || ':' || to_char(now() at time zone 'Europe/Prague', 'YYYY-MM-DD'));
+  if exists (select 1 from public.owner_audit a
+              where a.entita = 'admin_akce' and a.akce = 'kontakty_zobrazeni' and a.kdo = p_kdo
+                and a.nove ->> 'zdroj' = p_zdroj
+                and a.at >= date_trunc('day', now() at time zone 'Europe/Prague') at time zone 'Europe/Prague') then
+    return;
+  end if;
+  perform public._admin_audit_za(p_kdo, 'admin_akce', null, 'kontakty_zobrazeni', null, jsonb_build_object('zdroj', p_zdroj));
 end $$;
 revoke all on function public._admin_kontakty_zaznam(text, uuid) from public, anon, authenticated;
 
@@ -318,7 +335,7 @@ begin
   end if;
   update public.admin_lide
      set kod_hash = public._admin_kod_hash(v_kod), pozvanka_do = v_do, email_stav = null,
-         overeni_hash = null, overeni_do = null, overeni_pokusu = 0, updated_at = now()
+         overeni_hash = null, overeni_do = null, overeni_pokusu = 0, overeni_spatne = 0, updated_at = now()
    where id = p_id;
   perform public._admin_audit('admin_clovek', p_id::text, 'pozvani_znovu', null, jsonb_build_object('email', r.email));
   return jsonb_build_object('ok', true, 'id', p_id, 'email', r.email, 'kod', v_kod, 'platiDo', v_do, 'pravomoci', to_jsonb(r.pravomoci));
@@ -472,7 +489,18 @@ begin
     return jsonb_build_object('ok', false, 'kod', 'overeni_vycerpano', 'chyba', 'Příliš mnoho špatných pokusů. Nechte si poslat nový kód.');
   end if;
   if public._admin_kod_hash(r.id::text || ':' || regexp_replace(coalesce(p_overeni, ''), '\s', '', 'g')) is distinct from r.overeni_hash then
-    update public.admin_lide set overeni_pokusu = overeni_pokusu + 1 where id = r.id;
+    -- Celkový strop: po 20 špatných kódech (přes všechny vyžádané kódy) pozvánka končí.
+    -- Vlastník ji uvidí jako vypršelou a může poslat novou.
+    if r.overeni_spatne + 1 >= 20 then
+      update public.admin_lide
+         set kod_hash = null, overeni_hash = null, overeni_do = null, overeni_spatne = overeni_spatne + 1,
+             pozvanka_do = least(pozvanka_do, now() - interval '1 second'), updated_at = now()
+       where id = r.id;
+      perform public._admin_pokus('prijeti', 'zneplatneni', jsonb_build_object('pozvanka', r.id, 'duvod', 'prilis_mnoho_pokusu'));
+      return jsonb_build_object('ok', false, 'kod', 'zneplatnena',
+        'chyba', 'Pozvánka byla po mnoha špatných pokusech zneplatněna. Požádejte o novou.');
+    end if;
+    update public.admin_lide set overeni_pokusu = overeni_pokusu + 1, overeni_spatne = overeni_spatne + 1 where id = r.id;
     perform public._admin_pokus('prijeti', 'kod', jsonb_build_object('pozvanka', r.id, 'duvod', 'spatny_overovaci_kod'));
     return jsonb_build_object('ok', false, 'kod', 'overeni_spatne', 'zbyva', 4 - r.overeni_pokusu,
       'chyba', 'Ověřovací kód nesedí.');
@@ -508,7 +536,7 @@ begin
   if p_akce = 'kontakty_zobrazeni' then
     perform public._admin_kontakty_zaznam('servisy', p_kdo);
   else
-    perform public._admin_audit_za(p_kdo, 'admin_akce', null, p_akce, null, p_detail, null, p_service_id, null);
+    perform public._admin_audit_za(p_kdo, 'admin_akce', null, p_akce, null, p_detail, null, p_service_id);
   end if;
 end $$;
 revoke all on function public.admin_audit_server(uuid, text, uuid, jsonb) from public, anon, authenticated;
@@ -555,6 +583,26 @@ begin
 end $$;
 revoke all on function public._admin_brana_faktury() from public, anon, authenticated;
 
+-- Profil servisu pro pozvané: bez názvů API tokenů, adres webhooků a textů chyb
+-- integrací (mohou prozradit, s čím a jak je servis propojený). Stav a časy zůstávají.
+create or replace function public._admin_profil_pro(v jsonb)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select case when v is null or public.je_root_owner() then v else
+    v || jsonb_build_object(
+      'api', jsonb_build_object('tokeny', coalesce((
+        select jsonb_agg(t.x - 'nazev' order by t.i) from jsonb_array_elements(v -> 'api' -> 'tokeny') with ordinality t(x, i)), '[]'::jsonb)),
+      'webhooky', coalesce((
+        select jsonb_agg(w.x || jsonb_build_object('host', null, 'chyba', case when w.x ->> 'chyba' is not null then 'chyba – podrobnosti vidí vlastník' end) order by w.i)
+          from jsonb_array_elements(v -> 'webhooky') with ordinality w(x, i)), '[]'::jsonb),
+      'ucetnictvi', coalesce((
+        select jsonb_agg(u.x || jsonb_build_object('chyba', case when u.x ->> 'chyba' is not null then 'chyba – podrobnosti vidí vlastník' end) order by u.i)
+          from jsonb_array_elements(v -> 'ucetnictvi') with ordinality u(x, i)), '[]'::jsonb),
+      'verejnyWebhook', case when jsonb_typeof(v -> 'verejnyWebhook') = 'object'
+                             then (v -> 'verejnyWebhook') || jsonb_build_object('host', null) else v -> 'verejnyWebhook' end)
+  end;
+$$;
+revoke all on function public._admin_profil_pro(jsonb) from public, anon, authenticated;
+
 -- Interní poznámky k platbám vidí jen vlastník (a serverové úlohy).
 create or replace function public._admin_vidi_poznamky()
 returns boolean language sql stable security definer set search_path = public as $$
@@ -582,6 +630,14 @@ returns jsonb language sql stable security definer set search_path = public as $
   select case when p is null or public.admin_smi('trzby') then p else p - p_pole end;
 $$;
 revoke all on function public._crm_bez_penez(jsonb, text) from public, anon, authenticated;
+
+-- Kontaktní osobu při založení zájemce smí zapsat jen ten, kdo kontakty i vidí;
+-- ostatním se klíč „kontakt“ vypustí (zájemce se založí bez ní).
+create or replace function public._crm_bez_kontaktu(p jsonb)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select case when p is null or public.admin_smi('kontakty') then p else p - 'kontakt' end;
+$$;
+revoke all on function public._crm_bez_kontaktu(jsonb) from public, anon, authenticated;
 
 -- Čtení pro pozvané. Tabulky crm_zajemci, crm_prilezitosti, crm_zakaznici a crm_kontakty
 -- zůstávají v RLS jen vlastníkovi; pozvaný čte přes tyto funkce, které skryjí částky
@@ -683,6 +739,14 @@ begin
       v_def := replace(v_def, c_pozn, '''poznamka'', case when (select public._admin_vidi_poznamky()) then n.poznamka end,');
     end if;
 
+    if r.f = 'public.owner_servis_profil(uuid)' then
+      -- Výsledek pro pozvané projde filtrem (názvy tokenů, adresy webhooků, texty chyb).
+      if (length(v_def) - length(replace(v_def, 'return v;', ''))) / length('return v;') <> 1 then
+        raise exception 'admin_lide: owner_servis_profil nemá očekávané „return v;“ – filtr pro pozvané by nebyl jistý';
+      end if;
+      v_def := replace(v_def, 'return v;', 'return public._admin_profil_pro(v);');
+    end if;
+
     if r.f like 'public.owner_zkusebni_prodlouzit(%' then
       -- Zápis auditu veřejnou owner_audit_zapis je jen pro vlastníka – pozvanému by volání spadlo.
       if (length(v_def) - length(replace(v_def, c_zkus, ''))) / length(c_zkus) <> 1 then
@@ -698,7 +762,7 @@ begin
   for r in
     select * from (values
       ('public.crm_zakaznik_uloz(uuid, jsonb, integer, text, text)',      'perform public._crm_smi(''obchod''); p_zmeny := public._crm_bez_penez(p_zmeny, ''podminky'');'),
-      ('public.crm_zajemce_uloz(uuid, jsonb, integer, boolean, text)',    'perform public._crm_smi(''obchod''); p_data := public._crm_bez_penez(p_data, ''hodnota_mesicne'');'),
+      ('public.crm_zajemce_uloz(uuid, jsonb, integer, boolean, text)',    'perform public._crm_smi(''obchod''); p_data := public._crm_bez_kontaktu(public._crm_bez_penez(p_data, ''hodnota_mesicne''));'),
       ('public.crm_prilezitost_uloz(uuid, jsonb, integer, text)',         'perform public._crm_smi(''obchod''); p_data := public._crm_bez_penez(p_data, ''mrr_navyseni'');'),
       ('public.crm_zajemce_duplicity(text, text, uuid)',                  'perform public._crm_smi(''obchod'');'),
       ('public.crm_zajemce_archivuj(uuid, text, text)',                   'perform public._crm_smi(''obchod'');'),
@@ -733,6 +797,13 @@ begin
     end if;
     execute format('alter policy %I on public.%I using ((select public.admin_smi(%L)))', r.tabulka || '_root', r.tabulka, r.pravomoc);
   end loop;
+
+  -- 10d. Tabulky s částkami a kontakty: politika čtení VÝSLOVNĚ „jen vlastník“,
+  -- ať výsledek nezávisí na tom, co na které databázi běželo dřív.
+  foreach v_def in array array['crm_zajemci', 'crm_prilezitosti', 'crm_zakaznici', 'crm_kontakty'] loop
+    execute format('drop policy if exists %I on public.%I', v_def || '_root', v_def);
+    execute format('create policy %I on public.%I for select to authenticated using ((select public.je_root_owner()))', v_def || '_root', v_def);
+  end loop;
 end $$;
 
 -- Hlášky „Jen majitel aplikace.“ v přepsaných funkcích zůstávají – pro pozvaného bez
@@ -740,7 +811,8 @@ end $$;
 
 -- ROLLBACK (pozvaní lidé přijdou o přístup; auditní záznamy zůstanou):
 --   Funkce z kroku 10a vrátit opačným přepisem výrazu brány na public.je_root_owner()
---   (u jobi_faktury_servisy vrátit i obě maskování kontaktů a STABLE, u platby_prehled
+--   (u owner_servis_profil „return public._admin_profil_pro(v);“ zpět na „return v;“,
+--   u jobi_faktury_servisy vrátit i obě maskování kontaktů a STABLE, u platby_prehled
 --   pole poznamka, u owner_zkusebni_prodlouzit _admin_audit_narok zpět na owner_audit_zapis),
 --   funkce z kroku 10b vrátit na „perform public._crm_root();“, politiky z 10c:
 --     alter policy <tabulka>_root on public.<tabulka> using ((select public.je_root_owner()));
@@ -755,7 +827,8 @@ end $$;
 --     public.admin_clovek_pozvi(text, text, text[], text), public.admin_lide_seznam(), public.admin_ja(),
 --     public._admin_kod_hash(text), public._admin_kontakty_zaznam(text, uuid), public._admin_audit_narok(uuid, text, jsonb, jsonb, text),
 --     public._admin_odmitnuto(), public._admin_vlastnik(text), public._admin_pokus(text, text, jsonb, uuid),
---     public._admin_audit(text, text, text, jsonb, jsonb, text, uuid, text),
---     public._admin_audit_za(uuid, text, text, text, jsonb, jsonb, text, uuid, text),
+--     public._admin_audit(text, text, text, jsonb, jsonb, text, uuid),
+--     public._admin_audit_za(uuid, text, text, text, jsonb, jsonb, text, uuid),
+--     public._admin_profil_pro(jsonb), public._crm_bez_kontaktu(jsonb),
 --     public.admin_smi(text), public._admin_pravomoci_norm(text[]), public.admin_pravomoci_katalog();
 --   drop table if exists public.admin_lide;

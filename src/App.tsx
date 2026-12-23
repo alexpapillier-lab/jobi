@@ -52,6 +52,7 @@ import { supabase } from "./lib/supabaseClient";
 import { zaznamenejAktivitu } from "./lib/telemetrie";
 import { startServicePresence } from "./lib/presence";
 import { jeZvyrazneni, VYCHOZI_ZVYRAZNENI, type ZvyrazneniStavu } from "./lib/zvyrazneniStavu";
+import { prevedZobrazeniZakazek } from "./lib/zobrazeniZakazek";
 import { getPendingInviteToken, clearPendingInviteToken } from "./lib/pendingInvite";
 import { PrijetiPozvanky, PrijimamPozvanku, type StavPrijeti } from "./components/PrijetiPozvanky";
 import { jeKonecnaChybaPrijeti, prijmiPozvanku } from "./lib/pozvanky";
@@ -156,9 +157,9 @@ type OpenClaimIntent = {
 };
 
 const ORDERS_PAGE_SIZE_OPTIONS = [25, 50, 100, 200] as const;
-type DisplayMode = "list" | "grid" | "compact" | "compact-extra" | "timeline" | "stripe" | "status-grouped";
+type DisplayMode = "list" | "grid" | "compact" | "compact-extra" | "timeline" | "status-grouped";
 type SidebarPosition = "left" | "right" | "bottom";
-const VALID_DISPLAY_MODES: DisplayMode[] = ["list", "grid", "compact", "compact-extra", "timeline", "stripe", "status-grouped"];
+const VALID_DISPLAY_MODES: DisplayMode[] = ["list", "grid", "compact", "compact-extra", "timeline", "status-grouped"];
 const VALID_SIDEBAR_POSITIONS: SidebarPosition[] = ["left", "right", "bottom"];
 
 /** Stránka po přihlášení / otevření aplikace (Nastavení → Rozhraní). */
@@ -212,7 +213,7 @@ function safeLoadUIConfig(): UIConfig {
     const quick = parsed?.home?.orderFilters?.selectedQuickStatusFilters;
     const fab = parsed?.app?.fabNewOrderEnabled;
     const scale = parsed?.app?.uiScale;
-    const displayMode = parsed?.orders?.displayMode;
+    const displayMode = prevedZobrazeniZakazek(parsed?.orders?.displayMode);
     const pageSize = parsed?.orders?.pageSize;
     const sidebarPos = parsed?.sidebar?.position;
     const validPageSize = typeof pageSize === "number" && (pageSize === 0 || ORDERS_PAGE_SIZE_OPTIONS.includes(pageSize as any))

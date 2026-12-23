@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detailNaroku, narokOdmitnut } from "../../supabase/functions/_shared/adminPravomoci.ts";
+import { detailNaroku, kvotaOdmitnuta, narokOdmitnut } from "../../supabase/functions/_shared/adminPravomoci.ts";
 import { mailOvereniPozvanky, mailPozvankyDoAdminu, nazvyPravomoci, odkazNaPozvankuDoAdminu } from "../../supabase/functions/_shared/adminMail.ts";
 
 describe("pozvánka do Jobi adminu (e-mail)", () => {
@@ -61,5 +61,38 @@ describe("změna nároku pozvaným (entitlements-manage)", () => {
     expect(detailNaroku("pobocky", { platnost: "2027-03-01", kvota: 5 }, { active: true, valid_until: null, quota: 2 }))
       .toEqual({ modul: "pobocky", platnost: "2027-03-01", kvota: 5, puvodni: { aktivni: true, platnost: null, kvota: 2 } });
     expect(detailNaroku("sms", null, null)).toEqual({ modul: "sms", puvodni: null });
+  });
+});
+
+describe("pozvaný nesnižuje počty (členové, pobočky, SMS)", () => {
+  const ted = new Date("2026-12-23T10:00:00Z");
+  const z = { vlastnik: false, kvotovy: true, akce: "grant" as const, nova: null as number | null, novaPlatnost: null as string | null, puvodni: null as Parameters<typeof kvotaOdmitnuta>[0]["puvodni"], vyuziti: null as number | null, ted };
+  it("vlastník a moduly bez počtu: bez omezení", () => {
+    expect(kvotaOdmitnuta({ ...z, vlastnik: true, akce: "revoke" })).toBeNull();
+    expect(kvotaOdmitnuta({ ...z, kvotovy: false, akce: "revoke" })).toBeNull();
+  });
+  it("zamknutí servisu snížením počtu členů neprojde", () => {
+    // Servis má 5 členů a limit 5 → pozvaný pošle quota 1.
+    expect(kvotaOdmitnuta({ ...z, nova: 1, puvodni: { active: true, quota: 5 }, vyuziti: 5 })).toContain("jen vlastník");
+    // Z „bez omezení“ na číslo je taky snížení.
+    expect(kvotaOdmitnuta({ ...z, nova: 50, puvodni: { active: true, quota: null }, vyuziti: 5 })).toContain("jen vlastník");
+    // Bez dosavadního nároku: pod současné využití ne.
+    expect(kvotaOdmitnuta({ ...z, nova: 3, puvodni: null, vyuziti: 5 })).toContain("využívá 5");
+    expect(kvotaOdmitnuta({ ...z, nova: 3, puvodni: { active: false, quota: 9 }, vyuziti: 5 })).toContain("využívá 5");
+  });
+  it("zrušení a zkrácení platnosti taky ne", () => {
+    expect(kvotaOdmitnuta({ ...z, akce: "revoke" })).toContain("jen vlastník");
+    expect(kvotaOdmitnuta({ ...z, nova: 5, novaPlatnost: "2027-01-01", puvodni: { active: true, quota: 5, valid_until: null }, vyuziti: 2 })).toContain("jen vlastník");
+    expect(kvotaOdmitnuta({ ...z, nova: 5, novaPlatnost: "2027-01-01", puvodni: { active: true, quota: 5, valid_until: "2027-06-01" }, vyuziti: 2 })).toContain("jen vlastník");
+    expect(kvotaOdmitnuta({ ...z, nova: 5, novaPlatnost: "nesmysl", puvodni: { active: true, quota: 5, valid_until: "2027-06-01" }, vyuziti: 2 })).toContain("jen vlastník");
+  });
+  it("zvýšení, prodloužení a stejná hodnota projdou", () => {
+    expect(kvotaOdmitnuta({ ...z, nova: 8, puvodni: { active: true, quota: 5 }, vyuziti: 5 })).toBeNull();
+    expect(kvotaOdmitnuta({ ...z, nova: 5, puvodni: { active: true, quota: 5 }, vyuziti: 5 })).toBeNull();
+    expect(kvotaOdmitnuta({ ...z, nova: null, puvodni: { active: true, quota: 5 }, vyuziti: 5 })).toBeNull();
+    expect(kvotaOdmitnuta({ ...z, nova: 5, novaPlatnost: "2027-09-01", puvodni: { active: true, quota: 5, valid_until: "2027-06-01" }, vyuziti: 2 })).toBeNull();
+    expect(kvotaOdmitnuta({ ...z, nova: 5, novaPlatnost: null, puvodni: { active: true, quota: 5, valid_until: "2027-06-01" }, vyuziti: 2 })).toBeNull();
+    // Vypršelý nárok se nepočítá jako platný – rozhoduje jen využití.
+    expect(kvotaOdmitnuta({ ...z, nova: 6, puvodni: { active: true, quota: 9, valid_until: "2026-01-01" }, vyuziti: 5 })).toBeNull();
   });
 });

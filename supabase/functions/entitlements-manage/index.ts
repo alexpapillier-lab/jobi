@@ -20,7 +20,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 import { mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
-import { adminSmi, adminZaznam, detailNaroku, narokOdmitnut } from "../_shared/adminPravomoci.ts";
+import { adminSmi, adminZaznam, detailNaroku, kvotaOdmitnuta, narokOdmitnut } from "../_shared/adminPravomoci.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -163,6 +163,22 @@ serve(async (req) => {
       if (duvod) return json({ error: duvod }, 403);
     }
 
+    // Kolik servis právě využívá (jen pro kontrolu pozvaného u modulů na kusy).
+    const vyuziti = async (): Promise<number | null> => {
+      if (module === "members") {
+        const { count, error } = await svc.from("service_memberships").select("service_id", { count: "exact", head: true })
+          .eq("service_id", serviceId).eq("skryty", false).eq("pozastaveno", false);
+        if (error) throw new Error("Využití se nepodařilo zjistit.");
+        return count ?? 0;
+      }
+      if (module === "branches") {
+        const { count, error } = await svc.from("branches").select("service_id", { count: "exact", head: true }).eq("service_id", serviceId);
+        if (error) throw new Error("Využití se nepodařilo zjistit.");
+        return count ?? 0;
+      }
+      return null;
+    };
+
     if (action === "grant") {
       // Pole, která tělo neposlalo, se nepřepisují – jinak by nastavení počtu
       // poboček smazalo poznámku i platnost, které se nastavovaly zvlášť.
@@ -199,6 +215,11 @@ serve(async (req) => {
         return json({ error: `Modul "${module}" se nepočítá na kusy.` }, 400);
       }
 
+      // Pozvaný u modulů na kusy nic nesnižuje (počet, platnost, pod současné využití).
+      if (!isRootOwner && QUOTA_MODULES.includes(module)) {
+        const duvod = kvotaOdmitnuta({ vlastnik: false, kvotovy: true, akce: "grant", nova: quota, novaPlatnost: validUntil, puvodni: existing, vyuziti: await vyuziti() });
+        if (duvod) return json({ error: duvod }, 403);
+      }
       // Zásah pozvaného se nejdřív zapíše do záznamu pod jeho jménem (včetně platnosti
       // a počtu, před i po); bez záznamu se neprovede. Změny vlastníka zapisuje
       // rozhraní adminu a trigger bezpecnostni_audit.
@@ -231,6 +252,8 @@ serve(async (req) => {
 
     if (action === "revoke") {
       if (!isRootOwner) {
+        const duvod = kvotaOdmitnuta({ vlastnik: false, kvotovy: QUOTA_MODULES.includes(module), akce: "revoke", nova: null, novaPlatnost: null, puvodni: null, vyuziti: null });
+        if (duvod) return json({ error: duvod }, 403);
         const { data: existing } = await svc.from("service_entitlements").select("valid_until, quota, active")
           .eq("service_id", serviceId).eq("module", module).maybeSingle();
         if (!(await adminZaznam(svc, userRes.user.id, "narok_odebran", {
