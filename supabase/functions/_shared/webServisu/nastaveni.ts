@@ -129,11 +129,20 @@ export const DOMENA_WEBU = "appjobi.com";
  * Adresy servisu, které web mít nemůžou – kolidují s vlastními adresami jobi
  * nebo by mátly („admin“, „login“). Servis s takovou adresou si ji nechá pro
  * widgety a API; web mu jen řekne, ať si zvolí jinou.
+ *
+ * Stejný seznam musí mít Worker (NE_WEB v infra/cloudflare/jobi-api-worker.js):
+ * route *.appjobi.com/* chytá každou subdoménu a co v seznamu není, bere Worker
+ * jako adresu servisu. Shodu hlídá test v src/lib/webServisu.test.ts.
  */
 export const REZERVOVANE_ADRESY = new Set([
-  "www", "api", "app", "admin", "servis", "servisadmin", "status", "mail", "email", "smtp", "ftp", "cdn", "static",
-  "assets", "docs", "napoveda", "help", "podpora", "support", "blog", "web", "weby", "test", "staging", "dev", "demo",
-  "login", "prihlaseni", "ucet", "account", "jobi", "appjobi", "portal", "rezervace", "overeni", "z", "ns1", "ns2",
+  // subdomény, na kterých jobi něco provozuje (capture = focení diagnostiky přes QR)
+  "www", "api", "capture",
+  // obecné názvy, které by na adrese jobi mátly nebo je jobi může potřebovat
+  "app", "admin", "administrace", "servis", "servisadmin", "status", "mail", "email", "smtp", "imap", "mx", "ftp", "cdn", "static",
+  "assets", "img", "media", "files", "upload", "download", "docs", "jobidocs", "napoveda", "help", "podpora", "support", "blog", "web", "weby",
+  "test", "staging", "stage", "dev", "demo", "beta", "preview", "sandbox", "login", "prihlaseni", "auth", "sso", "ucet", "account",
+  "jobi", "appjobi", "portal", "rezervace", "objednavka", "objednavky", "overeni", "foto", "fotky", "platby", "pay", "billing", "fakturace",
+  "webhook", "webhooks", "ws", "db", "supabase", "git", "vpn", "internal", "interni", "root", "z", "ns", "ns1", "ns2", "autodiscover", "autoconfig",
 ]);
 
 export function adresaWebu(slug: string): string {
