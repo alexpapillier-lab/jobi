@@ -51,6 +51,18 @@ export function lzeExportovat(kind: string | null | undefined): boolean {
   return !(NEEXPORTOVATELNE_DRUHY as readonly string[]).includes(k);
 }
 
+/**
+ * Proč faktura další firmy servisu (víc IČO, Nastavení → Firmy) do účetnictví
+ * nejde: propojení je jedno na servis a patří hlavní firmě, takže by faktura
+ * jiné firmy vznikla v účetnictví hlavní firmy pod jejím IČO. `null` = faktura
+ * je hlavní firmy a odeslat jde.
+ */
+export function duvodNeexportuFirmy(firmaId: string | null | undefined, nazevFirmy: string | null | undefined, jmenoSluzby: string): string | null {
+  if (!firmaId) return null;
+  const firma = (nazevFirmy ?? "").trim();
+  return `Faktura je vystavená na ${firma ? `firmu „${firma}“` : "další firmu servisu"}, ale propojení s ${jmenoSluzby === "Fakturoid" ? "Fakturoidem" : "iDokladem"} patří hlavní firmě servisu – faktura by vznikla v jejím účetnictví pod jiným IČO. Neposílám ji; předejte ji účetní této firmy exportem pro účetní.`;
+}
+
 /** Název řádku, kterým se do účetnictví přenáší zaokrouhlení dokladu. */
 export const RADEK_ZAOKROUHLENI = "Zaokrouhlení";
 
