@@ -278,10 +278,16 @@ serve(async (req) => {
     // Servis bez pravidel klíč `company` nemá – odpověď beze změny.
     let company: Awaited<ReturnType<typeof firmaProApi>> | undefined;
     try {
+      // Servis se zapnutými pravidly dostane firmu vždy – i hlavní (objednávka
+      // odsouhlasená dřív, než pravidla začala platit), stejně jako v náhledu.
+      const maPravidla = async () => {
+        const { data: nast } = await svc.from("firmy_prirazeni").select("zapnuto").eq("service_id", sid).maybeSingle();
+        return (nast as { zapnuto?: boolean } | null)?.zapnuto === true;
+      };
       if (r.ticket_id) {
         const { data: t } = await svc.from("tickets").select("firma_id, branch_id").eq("id", r.ticket_id).maybeSingle();
-        if (t?.firma_id || r.firma_urcena) company = await firmaProApi(svc, sid, (t?.firma_id as string | null) ?? null, (t?.branch_id as string | null) ?? r.branch_id);
-      } else if (r.firma_urcena) {
+        if (t?.firma_id || r.firma_urcena || await maPravidla()) company = await firmaProApi(svc, sid, (t?.firma_id as string | null) ?? null, (t?.branch_id as string | null) ?? r.branch_id);
+      } else if (r.firma_urcena || await maPravidla()) {
         company = await firmaProApi(svc, sid, r.firma_id, r.branch_id);
       }
     } catch (e) {
