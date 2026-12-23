@@ -218,3 +218,16 @@ describe("název souboru", () => {
     expect(nazevSouboru("dph", "2026-12-22")).toBe("faktury_dph_2026-12-22.csv");
   });
 });
+
+describe("řádek s cenou zadanou s daní (počítaný shora)", () => {
+  const shora = { name: "Oprava", qty: 1, unit: "ks", unit_price: 82.64, vat_rate: 21, sort_order: 0, unit_price_gross: 100 };
+  it("rozpis DPH dá daň jako rozdíl ceny s daní a základu", () => {
+    expect(rozpisDph([shora])).toEqual([{ sazba: 21, zaklad: 82.64, dan: 17.36 }]);
+    expect(rozpisDph([{ ...shora, unit_price_gross: null }])).toEqual([{ sazba: 21, zaklad: 82.64, dan: 17.35 }]);
+  });
+  it("do Pohody jde s cenou včetně DPH a příznakem payVAT", () => {
+    const v = pohodaXml([doklad({})], new Map([["i1", [shora]]]), volby);
+    expect(v.xml).toContain("<inv:payVAT>true</inv:payVAT>");
+    expect(v.xml).toContain("<typ:unitPrice>100.00</typ:unitPrice>");
+  });
+});

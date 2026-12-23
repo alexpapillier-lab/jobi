@@ -637,6 +637,7 @@ export type Database = {
           qty: number
           unit: string
           unit_price: number
+          unit_price_gross: number | null
           vat_rate: number
           line_total: number
           created_at: string
@@ -649,6 +650,7 @@ export type Database = {
           qty?: number
           unit?: string
           unit_price?: number
+          unit_price_gross?: number | null
           vat_rate?: number
           line_total?: number
           created_at?: string
@@ -661,6 +663,7 @@ export type Database = {
           qty?: number
           unit?: string
           unit_price?: number
+          unit_price_gross?: number | null
           vat_rate?: number
           line_total?: number
           created_at?: string
