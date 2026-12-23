@@ -37,8 +37,8 @@ export const UCET = "e2e@jobi.test";
  * hlídač poslal do zákaznických dat a nikdo by si toho nevšiml.
  */
 export const ZAKAZANE_SERVISY = [
-  "d9762a27-6c8d-43c4-9207-5c837e2713a0", // iSwap Repair Point
-  "9a34c559-2af7-4537-9d0e-ce87e5936c4b", // MajkaPajka
+  "d9762a27-6c8d-43c4-9207-5c837e2713a0", // servis 1
+  "9a34c559-2af7-4537-9d0e-ce87e5936c4b", // servis 2
 ];
 
 /** Zakázky hlídače se poznají podle čísla – podle toho je maže i denní úklid. */
