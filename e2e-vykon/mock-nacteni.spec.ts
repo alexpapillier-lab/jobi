@@ -38,8 +38,7 @@ test(`načtení – síť ${process.env.VYKON_SIT ?? "bez omezení"}, CPU ${CPU}
       if (CPU > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: CPU });
 
       // 1) Studený start → přihlašovací obrazovka.
-      // Aplikace se montuje už pod obrazovkou „Kontrola připojení“ – hotovo
-      // je až ve chvíli, kdy ta zmizí a přihlášení je opravdu vidět.
+      // Hotovo je až ve chvíli, kdy zmizí „Kontrola připojení“ a přihlášení je opravdu vidět.
       await page.goto("/");
       const prihlaseni = await page.evaluate(() => new Promise<number>((res) => {
         const tik = () => {

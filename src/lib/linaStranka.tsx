@@ -1,4 +1,5 @@
-import { useEffect, useState, type ComponentType } from "react";
+import { createElement, useEffect, useState, useSyncExternalStore, type ComponentType } from "react";
+import { stahniNaPozadi, zacniCekatNaKod } from "./zajemOKod";
 
 /**
  * Stránka, jejíž kód se stahuje zvlášť (vlastní soubor JS), ne s prvním
@@ -16,33 +17,58 @@ export type LinaStranka<P> = ComponentType<P> & {
   prednacti: () => Promise<void>;
 };
 
-export function linaStranka<P extends object>(zavadec: () => Promise<ComponentType<P>>): LinaStranka<P> {
-  let Hotova: ComponentType<P> | null = null;
+/**
+ * Stav stahování jedné stránky mimo React: kód, slib a posluchači. Zvlášť,
+ * aby šel vyzkoušet bez vykreslování – a aby stránka četla stav přes
+ * `useSyncExternalStore`. Ten si po přihlášení k odběru stav přečte znovu,
+ * takže kód, který dorazí mezi vykreslením obalu a jeho efektem, neuteče
+ * (dřív v tom okně zůstala viset kostra do dalšího překreslení aplikace).
+ */
+export function zavadecStranky<K>(zavadec: () => Promise<K>) {
+  let hotova: K | null = null;
   let slib: Promise<void> | null = null;
+  const posluchaci = new Set<() => void>();
   const nacti = (): Promise<void> =>
     (slib ??= zavadec().then(
-      (K) => { Hotova = K; },
+      (k) => {
+        hotova = k;
+        for (const p of [...posluchaci]) p();
+      },
       (e) => { slib = null; throw e; },
     ));
+  return {
+    nacti,
+    hotova: (): K | null => hotova,
+    odebirej: (p: () => void): (() => void) => {
+      posluchaci.add(p);
+      return () => { posluchaci.delete(p); };
+    },
+  };
+}
+
+export function linaStranka<P extends object>(zavadec: () => Promise<ComponentType<P>>): LinaStranka<P> {
+  const stav = zavadecStranky(zavadec);
 
   function Stranka(props: P) {
-    const [, prekresli] = useState(0);
+    const Hotova = useSyncExternalStore(stav.odebirej, stav.hotova, stav.hotova);
     const [selhalo, setSelhalo] = useState(false);
     const [pokusu, setPokusu] = useState(0);
     useEffect(() => {
-      if (Hotova || selhalo) return;
+      if (stav.hotova() || selhalo) return;
       let zije = true;
-      nacti().then(
-        () => { if (zije) prekresli((n) => n + 1); },
-        () => { if (zije) { setSelhalo(true); setPokusu((n) => n + 1); } },
+      // Na tuhle stránku člověk opravdu jde – chybějící soubor smí záložku obnovit.
+      const docekano = zacniCekatNaKod();
+      stav.nacti().then(
+        () => docekano(),
+        () => {
+          docekano();
+          if (zije) { setSelhalo(true); setPokusu((n) => n + 1); }
+        },
       );
-      return () => { zije = false; };
+      return () => { zije = false; docekano(); };
     }, [selhalo]);
 
-    if (Hotova) {
-      const K = Hotova;
-      return <K {...props} />;
-    }
+    if (Hotova) return createElement(Hotova, props);
     if (selhalo) {
       return (
         <div data-stranka-nacita="chyba" role="alert" style={{ padding: 32, display: "flex", flexDirection: "column", alignItems: "center", gap: 12, color: "var(--muted)", textAlign: "center" }}>
@@ -59,7 +85,8 @@ export function linaStranka<P extends object>(zavadec: () => Promise<ComponentTy
     return <KostraStranky />;
   }
   const S = Stranka as LinaStranka<P>;
-  S.prednacti = () => nacti().catch(() => { /* zkusí se znovu při otevření */ });
+  // Stažení dopředu: nepovede-li se, nic se neděje a zkusí se znovu při otevření.
+  S.prednacti = () => stahniNaPozadi(stav.nacti).catch(() => undefined);
   return S;
 }
 

@@ -21,6 +21,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { neulozeneZmeny } from "./frontaZapisu";
+import { jenStahovaniNaPozadi } from "./zajemOKod";
 
 export const AKTUALNI_BUILD: string = typeof __JOBI_BUILD__ === "string" && __JOBI_BUILD__ ? __JOBI_BUILD__ : "dev";
 
@@ -231,6 +232,9 @@ export function zapniObnovuPoChybeModulu(): void {
        Nepovedené stažení nesmí obnovit záložku bez sítě (obnovení by
        skončilo chybou prohlížeče) ani nad rozdělanou prací – tam chybu
        dostane stránka sama a nabídne „Zkusit znovu“. */
+    /* Stahování dopředu (v klidu po přihlášení, při najetí na menu): nikdo
+       na ten kód nečeká, takže se záložka kvůli němu sama obnovit nesmí. */
+    if (jenStahovaniNaPozadi()) return;
     if (typeof navigator !== "undefined" && navigator.onLine === false) return;
     if (jeOtevrenyDialog() || neulozeneZmeny().length > 0) return;
     let nedavno = false;

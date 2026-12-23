@@ -904,8 +904,9 @@ backendu 200 ms – tak se pozná, kolik síťových kol jde **za sebou**.
    a každý další požadavek na ten zámek čeká (bere si z relace token). Při
    startu se volalo třikrát (kontrola smazaného účtu, osobní předvolby,
    kontrola členství) a pokaždé zdrželo všechno ostatní o celou odezvu sítě.
-3. **Aplikace se začala montovat až po odpovědi kontroly připojení**
-   (`OnlineGate`), takže první dotaz na zakázky odešel o další kolo později.
+3. **Aplikace se začíná montovat až po odpovědi kontroly připojení**
+   (`OnlineGate`), takže první dotaz na zakázky odchází o další kolo později.
+   Tohle zůstalo – viz „Co zůstává“.
 
 ### Změny
 
@@ -913,8 +914,7 @@ backendu 200 ms – tak se pozná, kolik síťových kol jde **za sebou**.
 |---|---|
 | Balíček | stránky mimo Zakázky a Dnes mají vlastní soubor (`src/lib/linaStranka.tsx`, `src/App.tsx`); po přihlášení se v klidu přednačtou a při najetí na položku menu hned, takže přepnutí zůstává okamžité. Styly stránek zůstaly v hlavním souboru ve stejném pořadí (výsledné CSS je až na kostru načítání shodné). |
 | Start | kdo je přihlášený, se bere z relace v paměti (`src/lib/prihlasenyUzivatel.ts`); ověření smazaného účtu na serveru zůstalo, jen si nebere zámek. |
-| Kontrola připojení | aplikace se montuje už pod obrazovkou „Kontrola připojení“; když se cloud neozve, odmontuje se a zůstane „Cloud není dostupný“ jako dřív. |
-| Nepovedené stažení stránky | chyba jen místo té stránky („Zkusit znovu“, „Obnovit aplikaci“); samovolné obnovení záložky se nespustí bez sítě ani nad rozdělanou prací. |
+| Nepovedené stažení stránky | chyba jen místo té stránky („Zkusit znovu“, „Obnovit aplikaci“); samovolné obnovení záložky se nespustí bez sítě, nad rozdělanou prací ani kvůli stahování dopředu, na které nikdo nečeká (`src/lib/zajemOKod.ts`). |
 
 ### Před a po
 
@@ -926,8 +926,8 @@ s kompresí brotli.
 | vstupní JavaScript (rozbaleno / po kompresi) | 3 440 / 834 kB | 1 950 / 521 kB |
 | přihlašovací obrazovka – pomalé 4G, CPU 4× | 4 946 ms | 3 289 ms |
 | přihlašovací obrazovka – rychlé 4G, CPU 4× | 1 241 ms | 891 ms |
-| návrat přihlášeného → první řádek, odezva serveru 100 ms | 479 ms | 275 ms |
-| návrat přihlášeného → první řádek, odezva serveru 200 ms | 819 ms | 340 ms |
+| návrat přihlášeného → první řádek, odezva serveru 100 ms | 479 ms | 359 ms |
+| návrat přihlášeného → první řádek, odezva serveru 200 ms | 819 ms | 576 ms |
 | přepnutí stránky poprvé / podruhé (CPU 4×) | 65–206 / 36–77 ms | 69–176 / 33–59 ms |
 | otevření detailu, nové zakázky (CPU 4×) | 63, 61 ms | 75, 60 ms |
 | nejhorší úhoz do hledání (CPU 4×) | 33 ms | 32 ms |
@@ -943,6 +943,13 @@ Nově se tentýž dotaz pošle už při najetí myší na řádek (po 70 ms) neb
 stisku – `src/pages/Orders/hooks/usePrednacteniDetailu.ts`. Volá stejnou
 funkci jako otevření detailu, takže se nemění, co se čte, jen kdy; v úsporném
 režimu dat se nepřednačítá.
+
+Pojistky: nejvýš dvě dotažení dopředu naráz (další najetí se přeskočí, stisk
+se dotáhne vždy); nepovedené dotažení dopředu se nikde nehlásí a otevření
+detailu to zkusí znovu; a odpověď, která dorazí až po úpravě řádku (člověk
+najel a hned přepnul stav), tu úpravu nepřepíše – na odpověď se přenesou
+sloupce, které se v paměti během dotazu změnily
+(`slouceniZakazky.podrzZmenyBehemDotazu`, platí i pro otevření detailu).
 
 | Co se měří (odezva serveru 150 ms, CPU 4×) | před | po |
 |---|---:|---:|
@@ -985,8 +992,15 @@ jako jiná chyba tisku a po obnovení stránky funguje.
 
 - **Zakázky jsou pořád 1 MB ve vstupním souboru** (detail, příjem, reklamace).
   Dají se oddělit stejně jako stránky, ale `Orders.tsx` se právě přestavuje.
-- **Přihlašovací obrazovka čeká na kontrolu připojení** (jedno síťové kolo).
-  Ukázat ji hned a kontrolu nechat doběhnout je změna chování při výpadku.
+- **Přihlašovací obrazovka i celá aplikace čekají na kontrolu připojení**
+  (jedno síťové kolo). Zkoušelo se montovat aplikaci už pod obrazovkou
+  „Kontrola připojení“: návrat → první řádek by byl 232 ms místo 359 ms
+  (odezva 100 ms) a 344 ms místo 576 ms (odezva 200 ms). Vráceno po prověrce –
+  při nedostupném cloudu by stránky pod překryvem posílaly padající dotazy,
+  fungovaly by klávesové zkratky a odkaz „otevřít zakázku“ by se spotřeboval
+  a ztratil. Šlo by to s pojistkami (klávesy pod překryvem blokovat, odkaz
+  nespotřebovat, dokud kontrola neprojde); je to změna chování při výpadku,
+  tedy na rozhodnutí.
 - **Soubory aplikace se při každém otevření ověřují na serveru**
   (`must-revalidate`, viz `vite.config.web.ts`) – záměrně, po incidentu
   s uloženou chybnou odpovědí. Dlouhá mezipaměť by ušetřila pár dotazů při

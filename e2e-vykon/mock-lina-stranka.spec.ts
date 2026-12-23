@@ -50,3 +50,32 @@ test("stránka, jejíž kód se nestáhl: chyba jen místo ní, pak se načte", 
   await expect(page.locator('[data-tour="page-customers"] [data-stranka-nacita]')).toHaveCount(0);
   await expect(page.locator('[data-tour="page-customers"]')).toContainText("Zákazníci");
 });
+
+/**
+ * Kód stránek se stahuje i dopředu (v klidu po přihlášení, při najetí na
+ * položku menu). Když se takové stažení nepovede, nikdo na stránku nečeká –
+ * záložka se kvůli tomu sama obnovit nesmí (src/lib/zajemOKod.ts).
+ */
+test("nepovedené přednačtení stránky záložku neobnoví", async ({ page }) => {
+  let pokusu = 0;
+  await page.route(/\/static\/Customers-.*\.js/, (r) => { pokusu++; return r.abort(); });
+  await pripojBackend(page, vytvorData(300), { dotazu: 0, bajtu: 0, podleCesty: new Map(), osa: [] });
+  await page.goto("/");
+  await page.locator('input[type="email"]').first().fill("vykon@jobi.test");
+  await page.locator('input[type="password"]').first().fill("x");
+  await page.getByRole("button", { name: "Přihlásit se" }).click();
+  await page.locator('[data-tour="orders-list"]').locator("text=/^ZK\\d{6}$/").first().waitFor();
+  let nacteni = 0;
+  page.on("load", () => nacteni++);
+  // Přednačtení v klidu (začíná 1,5 s po přihlášení) a pak dvakrát najetí na položku menu.
+  await expect.poll(() => pokusu, { timeout: 20_000 }).toBeGreaterThan(0);
+  const zakaznici = page.locator('[data-tour="sidebar-nav-customers"]').first();
+  for (let i = 0; i < 2; i++) {
+    await zakaznici.hover();
+    await page.waitForTimeout(800);
+    await page.locator('[data-tour="orders-list"]').first().hover();
+  }
+  await page.waitForTimeout(1_500);
+  expect(nacteni, "záložka se sama neobnovila").toBe(0);
+  await expect(page.locator('[data-tour="orders-list"]').locator("text=/^ZK\\d{6}$/").first()).toBeVisible();
+});

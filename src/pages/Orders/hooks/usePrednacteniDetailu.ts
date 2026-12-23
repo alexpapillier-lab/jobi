@@ -2,6 +2,12 @@ import { useEffect, useRef } from "react";
 
 /** Jak dlouho musí kurzor na řádku zůstat, než se zakázka začne dotahovat (ms). */
 export const PRODLEVA_NAJETI_MS = 70;
+/**
+ * Kolik dotažení dopředu smí běžet naráz. Na pomalém spojení by rychlý
+ * přejezd přes seznam jinak nastřádal frontu dotazů, které nikdo nechce;
+ * nad stropem se najetí přeskočí (stisk se dotáhne vždy – to už člověk kliká).
+ */
+export const MAX_SOUBEZNYCH_DOTAZENI = 2;
 
 /**
  * Z prvku pod kurzorem pozná, na které zakázce seznamu kurzor je.
@@ -19,6 +25,49 @@ export function zakazkaPodKurzorem(cil: Element | null, seznam: Element): string
     if (tlacitka.length > 1) return null;
   }
   return null;
+}
+
+/**
+ * Rozhodování, kdy dotahovat, bez prohlížeče (ať se dá vyzkoušet): najetí
+ * čeká PRODLEVA_NAJETI_MS a nad stropem souběžných dotazů se přeskočí, stisk
+ * dotahuje hned.
+ */
+export function vytvorPrednacitani(dotahni: (id: string) => unknown) {
+  let casovac: ReturnType<typeof setTimeout> | undefined;
+  let cekaNa: string | null = null;
+  let bezi = 0;
+  const zrus = () => {
+    if (casovac !== undefined) clearTimeout(casovac);
+    casovac = undefined;
+    cekaNa = null;
+  };
+  const dotahniTed = (id: string) => {
+    bezi++;
+    void Promise.resolve()
+      .then(() => dotahni(id))
+      .catch(() => undefined)
+      .then(() => { bezi--; });
+  };
+  return {
+    /** Kurzor je nad zakázkou `id` (null = mimo řádky). */
+    najeti: (id: string | null) => {
+      if (id === cekaNa) return;
+      zrus();
+      if (!id) return;
+      cekaNa = id;
+      casovac = setTimeout(() => {
+        casovac = undefined;
+        cekaNa = null;
+        if (bezi < MAX_SOUBEZNYCH_DOTAZENI) dotahniTed(id);
+      }, PRODLEVA_NAJETI_MS);
+    },
+    /** Stisk (prst nebo myš) na zakázce `id`. */
+    stisk: (id: string) => {
+      zrus();
+      dotahniTed(id);
+    },
+    zrus,
+  };
 }
 
 /**
@@ -40,39 +89,21 @@ export function usePrednacteniDetailu(dotahni: (id: string) => unknown, zapnuto:
     if (!zapnuto || typeof document === "undefined") return;
     // Úsporný režim dat: nic navíc nestahovat.
     if ((navigator as unknown as { connection?: { saveData?: boolean } }).connection?.saveData) return;
-    let casovac: number | undefined;
-    let cekaNa: string | null = null;
-    const zrus = () => {
-      if (casovac !== undefined) window.clearTimeout(casovac);
-      casovac = undefined;
-      cekaNa = null;
-    };
+    const prednacitani = vytvorPrednacitani((id) => dotahniRef.current(id));
     const najdi = (e: Event): string | null => {
       const cil = e.target as Element | null;
       const seznam = cil?.closest?.('[data-tour="orders-list"]');
       return seznam ? zakazkaPodKurzorem(cil, seznam) : null;
     };
-    const najeti = (e: Event) => {
-      const id = najdi(e);
-      if (id === cekaNa) return;
-      zrus();
-      if (!id) return;
-      cekaNa = id;
-      casovac = window.setTimeout(() => {
-        casovac = undefined;
-        void dotahniRef.current(id);
-      }, PRODLEVA_NAJETI_MS);
-    };
+    const najeti = (e: Event) => prednacitani.najeti(najdi(e));
     const stisk = (e: Event) => {
       const id = najdi(e);
-      if (!id) return;
-      zrus();
-      void dotahniRef.current(id);
+      if (id) prednacitani.stisk(id);
     };
     document.addEventListener("pointerover", najeti, { passive: true });
     document.addEventListener("pointerdown", stisk, { passive: true });
     return () => {
-      zrus();
+      prednacitani.zrus();
       document.removeEventListener("pointerover", najeti);
       document.removeEventListener("pointerdown", stisk);
     };

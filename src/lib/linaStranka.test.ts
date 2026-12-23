@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { linaStranka, prednactiVKlidu } from "./linaStranka";
+import { linaStranka, prednactiVKlidu, zavadecStranky } from "./linaStranka";
 
 const Prazdna = () => null;
 
@@ -41,5 +41,37 @@ describe("prednactiVKlidu", () => {
     expect(poradi).toEqual(["a", "b"]);
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  });
+});
+
+describe("zavadecStranky", () => {
+  it("kód, který dorazil před přihlášením k odběru, je hned k přečtení", async () => {
+    // Okno mezi vykreslením obalu (kód ještě není) a jeho efektem (kód už je):
+    // useSyncExternalStore si po přihlášení přečte `hotova()` znovu.
+    const stav = zavadecStranky(async () => Prazdna);
+    expect(stav.hotova()).toBeNull();
+    await stav.nacti();
+    const posluchac = vi.fn();
+    const odhlas = stav.odebirej(posluchac);
+    expect(stav.hotova()).toBe(Prazdna);
+    expect(posluchac).not.toHaveBeenCalled();
+    odhlas();
+  });
+
+  it("přihlášeným dá vědět, až kód dorazí, odhlášeným ne", async () => {
+    let pust: (k: typeof Prazdna) => void = () => {};
+    const stav = zavadecStranky(() => new Promise<typeof Prazdna>((r) => { pust = r; }));
+    const prvni = vi.fn();
+    const druhy = vi.fn();
+    stav.odebirej(prvni);
+    const odhlas = stav.odebirej(druhy);
+    const slib = stav.nacti();
+    odhlas();
+    expect(prvni).not.toHaveBeenCalled();
+    pust(Prazdna);
+    await slib;
+    expect(prvni).toHaveBeenCalledTimes(1);
+    expect(druhy).not.toHaveBeenCalled();
+    expect(stav.hotova()).toBe(Prazdna);
   });
 });

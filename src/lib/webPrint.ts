@@ -30,9 +30,10 @@ const nactiVykresleni = () => import("../../jobidocs/core/render");
 
 /** Stáhne vykreslení dokladu předem, ať první tisk nečeká. Chyba se nehlásí – tisk si ho stáhne sám. */
 export function prednactiVykresleniDokladu(): Promise<void> {
-  return nactiVykresleni().then(() => undefined, () => undefined);
+  return stahniNaPozadi(nactiVykresleni).then(() => undefined, () => undefined);
 }
 import { loadDocumentsConfigRawFromDB } from "./documentSettings";
+import { stahniNaPozadi } from "./zajemOKod";
 import type { DocumentData } from "./documentData";
 import { nazevPdfProTisk } from "./nazevPdf";
 

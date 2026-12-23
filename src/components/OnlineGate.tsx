@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { supabase, supabaseUrl, supabaseAnonKey, supabaseFetch, resetTauriFetchState, msSinceSupabaseResponse } from "../lib/supabaseClient";
 
 import { textChyby } from "../utils/errorNormalizer";
@@ -53,12 +53,8 @@ function realtimeConnected(): boolean {
 /**
  * OnlineGate hlídá dostupnost Supabase.
  *
- * Blokuje jen první start: dokud se cloud aspoň jednou neozve, aplikace není
- * vidět. Už se ale pod obrazovkou „Kontrola připojení“ montuje a posílá své
- * dotazy – dřív na odpověď kontroly čekala a všechno (přihlášení, seznam
- * zakázek) se tím při každém načtení opozdilo o jednu síťovou odezvu. Když
- * se cloud neozve vůbec, aplikace se zase odmontuje a zůstane „Cloud není
- * dostupný“ jako dřív. Jakmile byla aplikace online, při výpadku už se NEODMONTUJE –
+ * Blokuje jen první start: dokud se cloud aspoň jednou neozve, aplikace se
+ * nevykreslí. Jakmile byla aplikace online, při výpadku už se NEODMONTUJE –
  * ukáže se jen tenký proužek nahoře a kontrola běží dál. Dřív každý
  * neúspěšný kontrolní dotaz (uspané připojení, zaseknutý HTTP klient v
  * Tauri, chvilkový výpadek) shodil celou aplikaci na obrazovku „Cloud není
@@ -251,23 +247,16 @@ export function OnlineGate({ children }: OnlineGateProps) {
     checkConnection();
   };
 
-  /* Aplikace má ve všech větvích stejný klíč, takže ji přechod mezi
-     „kontroluji“, „běží“ a „běží s proužkem“ nepřemontuje. */
-  const aplikace = <Fragment key="aplikace">{children}</Fragment>;
-
-  // První start: čekat na cloud. Aplikace startuje pod neprůhlednou vrstvou.
+  // První start: čekat na cloud.
   if (isOnline === null) {
     return (
-      <>
       <div
-        key="kontrola"
         style={{
           position: "fixed",
           top: 0,
           left: 0,
           right: 0,
           bottom: 0,
-          zIndex: 2147483000,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -303,8 +292,6 @@ export function OnlineGate({ children }: OnlineGateProps) {
           )}
         </div>
       </div>
-      {aplikace}
-      </>
     );
   }
 
@@ -313,7 +300,6 @@ export function OnlineGate({ children }: OnlineGateProps) {
     return (
       <>
         <div
-          key="pruh"
           role="alert"
           style={{
             position: "fixed",
@@ -353,7 +339,7 @@ export function OnlineGate({ children }: OnlineGateProps) {
             {isChecking ? "Kontroluji…" : "Zkusit znovu"}
           </button>
         </div>
-        {aplikace}
+        {children}
       </>
     );
   }
@@ -438,5 +424,5 @@ export function OnlineGate({ children }: OnlineGateProps) {
     );
   }
 
-  return <>{aplikace}</>;
+  return <>{children}</>;
 }
