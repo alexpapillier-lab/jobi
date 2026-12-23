@@ -181,7 +181,7 @@
 <h2 id="variabilni-symbol">Variabilní symbol</h2>
 <p><b>Variabilní symbol</b> se odvodí z&nbsp;čísla dokladu a&nbsp;vpředu má číslici druhu: 1 pro fakturu, 2 pro zálohovou, 3 pro dobropis. Faktura FV2026-0001 tak má symbol 120260001. Bez toho by faktura a&nbsp;zálohová faktura se stejným pořadovým číslem měly symbol shodný a&nbsp;banka by platby nerozeznala. Symbol si můžete u&nbsp;konkrétního dokladu přepsat.</p>
 <h2 id="idoklad-a-fakturoid">iDoklad a&nbsp;Fakturoid</h2>
-<p>Fakturu jde odeslat do <b>iDokladu</b> nebo <b>Fakturoidu</b>, každou zvlášť; zálohové faktury a&nbsp;dobropisy se neodesílají. Účetní integrace je v&nbsp;ceně tarifů Business a&nbsp;Enterprise, ke Starteru se dokupuje jako doplněk. Napojení je ve stejné sekci; potřebujete z&nbsp;účetní aplikace API klíč. Kde ho najdete a&nbsp;ve kterém jejich tarifu je dostupný, popisuje nápověda iDokladu a&nbsp;Fakturoidu.</p>
+<p>Fakturu jde odeslat do <b>iDokladu</b> nebo <b>Fakturoidu</b>, každou zvlášť; zálohové faktury a&nbsp;dobropisy se neodesílají. Účetní integrace je v&nbsp;ceně tarifů Business a&nbsp;Enterprise, ke Starteru se dokupuje jako doplněk. Napojení je ve stejné sekci; potřebujete z&nbsp;účetní aplikace API klíč. Propojení je jedno na servis a&nbsp;patří hlavní firmě: fakturu vystavenou na další firmu (víc IČO) jobi do iDokladu ani Fakturoidu nepošle, protože by vznikla v&nbsp;účetnictví hlavní firmy. Takové faktury předejte účetní přes <b>Export pro účetní</b> s&nbsp;filtrem na firmu. Kde ho najdete a&nbsp;ve kterém jejich tarifu je dostupný, popisuje nápověda iDokladu a&nbsp;Fakturoidu.</p>
 <h2 id="vic-firem-v-jednom-servisu">Víc firem v&nbsp;jednom servisu</h2>
 <p>Když servis fakturuje pod víc IČO, přidáte další firmy v&nbsp;<b>Nastavení → Firma → Firmy (více IČO)</b>. Hlavní firma jsou dál údaje firmy z&nbsp;nastavení, kde má vlastní pole <b>Zápis v&nbsp;rejstříku</b>. U&nbsp;každé další firmy vyplníte i&nbsp;<b>Zápis v&nbsp;rejstříku</b> (u&nbsp;s.r.o. je na faktuře povinný, třeba „zapsaná v&nbsp;obchodním rejstříku vedeném Krajským soudem v&nbsp;…, oddíl C, vložka …“) a&nbsp;zaškrtnete, jestli je <b>Plátce DPH</b>. Doklady firmy, která plátcem není, vyjdou bez DIČ a&nbsp;bez rekapitulace DPH, s&nbsp;textem „Nejsme plátci DPH“, a&nbsp;položky mají sazbu 0 %. Firma zakázky se tiskne na zakázkový list, předávací protokol i&nbsp;fakturu a&nbsp;zákazník ji vidí v&nbsp;portálu u&nbsp;podpisu zakázky. V&nbsp;detailu zakázky ji můžete změnit ručně.</p>
 <h3 id="automaticke-prirazeni-firmy">Automatické přiřazení firmy</h3>
@@ -212,7 +212,7 @@
 <ul>
 <li><a href="/funkce/fakturace">Fakturace a&nbsp;pokladna</a></li>
 </ul>
-<p class="mono">Ověřeno v&nbsp;aplikaci 10.&nbsp;12.&nbsp;2026</p>
+<p class="mono">Ověřeno v&nbsp;aplikaci 23.&nbsp;12.&nbsp;2026</p>
       </div>
       <aside class="note" aria-labelledby="nenasli-h">
         <h2 id="nenasli-h">Když tu odpověď nenajdete</h2>

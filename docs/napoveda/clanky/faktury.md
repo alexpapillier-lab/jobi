@@ -6,7 +6,7 @@ shrnuti: Faktura vašim zákazníkům ze zakázky, DPH, QR platba, zálohy, dobr
 obrazovky: [invoices, settings:service_billing, customers]
 pruvodci: [faktury, faktury-souhrnna]
 klicova_slova: [faktura, automatická faktura, souhrnná faktura za měsíc, více firem, víc IČO, přiřazení firmy, b2b, číselná řada, číslo faktury, splatnost, ares, vrátit úhradu, export pro účetní, csv, po splatnosti, datum úhrady, odeslat e-mailem, vyúčtování, dph, neplátce, záloha, dobropis, variabilní symbol, idoklad, fakturoid, uzávěrka]
-overeno: 2026-12-10
+overeno: 2026-12-23
 ---
 
 ## Faktura ze zakázky
@@ -134,7 +134,7 @@ V **Nastavení → Firma → Fakturace a DPH** si můžete zvolit den, do které
 
 ## iDoklad a Fakturoid
 
-Fakturu jde odeslat do **iDokladu** nebo **Fakturoidu**, každou zvlášť; zálohové faktury a dobropisy se neodesílají. {{dostupnost:ucetni}} Napojení je ve stejné sekci; potřebujete z účetní aplikace API klíč. Kde ho najdete a ve kterém jejich tarifu je dostupný, popisuje nápověda iDokladu a Fakturoidu.
+Fakturu jde odeslat do **iDokladu** nebo **Fakturoidu**, každou zvlášť; zálohové faktury a dobropisy se neodesílají. {{dostupnost:ucetni}} Napojení je ve stejné sekci; potřebujete z účetní aplikace API klíč. Propojení je jedno na servis a patří hlavní firmě: fakturu vystavenou na další firmu (víc IČO) jobi do iDokladu ani Fakturoidu nepošle, protože by vznikla v účetnictví hlavní firmy. Takové faktury předejte účetní přes **Export pro účetní** s filtrem na firmu. Kde ho najdete a ve kterém jejich tarifu je dostupný, popisuje nápověda iDokladu a Fakturoidu.
 
 ## Víc firem v jednom servisu
 
