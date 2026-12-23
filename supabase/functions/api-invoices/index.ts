@@ -128,7 +128,7 @@ async function nactiFakturu(svc: Svc, sid: string, ref: { id?: string; number?: 
 
 async function nactiPolozky(svc: Svc, invoiceId: string): Promise<PolozkaProDoklad[]> {
   const { data, error } = await svc.from("invoice_items")
-    .select("sort_order, name, qty, unit, unit_price, vat_rate, line_total")
+    .select("sort_order, name, qty, unit, unit_price, vat_rate, line_total, unit_price_gross")
     .eq("invoice_id", invoiceId).order("sort_order");
   if (error) throw new Error(error.message);
   return (data ?? []) as PolozkaProDoklad[];

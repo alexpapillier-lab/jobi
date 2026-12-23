@@ -26,6 +26,7 @@ import {
   type RadekPobocky,
 } from "./fakturyApi.ts";
 import {
+  duzp,
   normalizujIco,
   polozkyFakturyZeZakazky,
   poznamkaSouhrnuText,
@@ -138,7 +139,7 @@ export type SlozenaFaktura = {
   total: number;
 };
 
-function hlavicka(odberatel: Odberatel, k: KontextFaktury, polozky: ReturnType<typeof polozkyDoDb>, items: Parameters<typeof soucty>[0]): SlozenaFaktura {
+function hlavicka(odberatel: Odberatel, k: KontextFaktury, polozky: ReturnType<typeof polozkyDoDb>, items: Parameters<typeof soucty>[0], plneni?: Date | string | null): SlozenaFaktura {
   const dnes = k.dnes ?? dnesVPraze();
   const s = soucty(items, "CZK");
   return {
@@ -147,7 +148,8 @@ function hlavicka(odberatel: Odberatel, k: KontextFaktury, polozky: ReturnType<t
       ...sloupceDodavatele(udajeDodavatele(k.firmaServisu, k.pobocka, k.firma)),
       issue_date: dnes,
       due_date: pridejDny(dnes, SPLATNOST_DNI),
-      taxable_date: dnes,
+      // Plnění skončilo vydáním zakázky / koncem období, ne dnem, kdy doklad vznikl.
+      taxable_date: duzp(plneni, dnes),
       subtotal: s.subtotal,
       vat_amount: s.vat_amount,
       total: s.total,
@@ -162,7 +164,7 @@ function hlavicka(odberatel: Odberatel, k: KontextFaktury, polozky: ReturnType<t
 export function slozFakturuZakazky(z: ZakazkaProFakturu, karta: KartaZakaznika | null, k: KontextFaktury): SlozenaFaktura {
   const zakazka = zakazkaZRadkuS(z, k.jmenoTechnika);
   const items = polozkyFakturyZeZakazky(zakazka, k.dph);
-  return hlavicka(odberatelZeZakazky(z, karta), k, polozkyDoDb(items), items);
+  return hlavicka(odberatelZeZakazky(z, karta), k, polozkyDoDb(items), items, z.completed_at);
 }
 
 export type SouhrnFirmy = {
@@ -208,7 +210,7 @@ export function slozSouhrnyZakaznika(
   for (const [firmaId, skupina] of podleFirmy) {
     const k = volby.kontext(firmaId);
     const items = sestavPolozky(skupina, k.dph, false);
-    const slozena = hlavicka(odberatelZKarty(karta), k, polozkyDoDb(items), items);
+    const slozena = hlavicka(odberatelZKarty(karta), k, polozkyDoDb(items), items, volby.obdobi.end);
     slozena.faktura.notes = poznamkaSouhrnuText(volby.popisObdobi, skupina.length);
     out.push({ firmaId, kandidati: skupina, slozena, vazby: vazbyZVyberu(skupina) });
   }

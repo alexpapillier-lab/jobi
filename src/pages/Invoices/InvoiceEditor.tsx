@@ -112,7 +112,10 @@ export function InvoiceEditor({
   };
 
   const updateItem = <K extends keyof InvoiceLineItem>(index: number, field: K, value: InvoiceLineItem[K]) => {
-    const next = items.map((it, i) => (i === index ? { ...it, [field]: value } : it));
+    // Ruční změna ceny nebo sazby: cena s daní z původního zdroje už neplatí
+    // a řádek se dál počítá ze zadané ceny bez daně.
+    const zrusSDani = field === "unit_price" || field === "vat_rate";
+    const next = items.map((it, i) => (i === index ? { ...it, [field]: value, ...(zrusSDani ? { unit_price_gross: null } : {}) } : it));
     setItems(next);
   };
 

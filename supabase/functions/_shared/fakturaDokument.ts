@@ -7,7 +7,7 @@
  *
  * Bez Deno API a bez importů z aplikace, aby šel použít na obou stranách.
  */
-import { computeTotals } from "./invoiceMath.ts";
+import { computeTotals, naHalere, pocitaSeShora } from "./invoiceMath.ts";
 import { ibanZCislaUctu } from "./banka.ts";
 
 /**
@@ -101,6 +101,8 @@ export type PolozkaProDoklad = {
   unit_price: number;
   vat_rate: number;
   line_total: number;
+  /** Jednotková cena s daní u řádku počítaného shora (invoiceMath.computeLine). */
+  unit_price_gross?: number | null;
 };
 
 /** Údaje firmy z nastavení (CompanyData) – jen to, co doklad čte. */
@@ -128,7 +130,11 @@ export type InvoiceKind = "invoice" | "proforma" | "credit_note";
  * dát jiný základ, než jaký je uložený v hlavičce faktury.
  */
 function rozpisDph(items: PolozkaProDoklad[]): Array<{ rate: number; base: number; vat: number }> | undefined {
-  const r = computeTotals(items.map((it) => ({ name: it.name, qty: 1, unit: it.unit, unit_price: it.line_total, vat_rate: it.vat_rate }))).vat_breakdown;
+  const r = computeTotals(items.map((it) => ({
+    name: it.name, qty: 1, unit: it.unit, unit_price: it.line_total, vat_rate: it.vat_rate,
+    // Řádek s cenou s daní: daň je rozdíl částky řádku a základu, ne základ × sazba.
+    ...(pocitaSeShora(it) ? { unit_price_gross: naHalere(it.qty * it.unit_price_gross!) } : {}),
+  }))).vat_breakdown;
   return r.length > 0 ? r : undefined;
 }
 
