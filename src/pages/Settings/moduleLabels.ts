@@ -13,6 +13,7 @@ export const MODULE_LABELS: Record<string, string> = {
   web_formulare: "Jobi Web – formulář",
   web_cenik: "Jobi Web – ceník na webu",
   rezervace_ceny: "Jobi Web – rezervace s cenou",
+  web_stranky: "Jobi Web – hotový web servisu",
   tym: "Týmové funkce (chat, odměny, PIN, oprávnění)",
   vice_ico: "Více IČO",
   pdf_reporty: "Automatické PDF reporty",

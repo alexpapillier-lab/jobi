@@ -1,0 +1,351 @@
+/**
+ * Web servisu: nastavení, profil, ceník a vykreslení.
+ *
+ * Testuje se odsud, protože edge funkce běží v Denu a vlastní testy nemá.
+ * Soubory v _shared/webServisu jsou proto záměrně bez Deno API. Smyšlená data.
+ */
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { sestavKatalog } from "../../supabase/functions/_shared/verejnyKatalog";
+import {
+  VYCHOZI_WEB, adresaWebu, barvaTextuNa, normalizujWeb, prekazkaAdresyWebu, profilWebu, type WebNastaveni,
+} from "../../supabase/functions/_shared/webServisu/nastaveni";
+import { SKRIPT_WEBU, cspWebu, kc, otiskSkriptu, stromCeniku, vykresliWeb, type VstupWebu } from "../../supabase/functions/_shared/webServisu/vykresli";
+// @ts-expect-error – Worker je prostý JavaScript bez typů
+import worker from "../../infra/cloudflare/jobi-api-worker.js";
+
+const katalog = sestavKatalog(
+  { vat_payer: true, default_vat_rate: 21, prices_include_vat: true },
+  [{ id: "z1", name: "Apple" }, { id: "z2", name: "Samsung" }],
+  [{ id: "k1", brand_id: "z1", name: "iPhone" }, { id: "k2", brand_id: "z1", name: "iPad" }, { id: "k3", brand_id: "z2", name: "Samsung" }],
+  [
+    { id: "m1", category_id: "k1", name: "iPhone 13" },
+    { id: "m2", category_id: "k2", name: "iPad Air" },
+    { id: "m3", category_id: "k3", name: "Galaxy S23" },
+    { id: "m4", category_id: "k3", name: "Galaxy bez oprav" },
+  ],
+  [
+    { id: "o1", name: "Výměna displeje", price: 3890, estimated_time: 60, details: "Včetně <b>dílu</b>", model_ids: ["m1", "m3"], model_order: { m1: 2 } },
+    { id: "o2", name: "Výměna baterie", price: 1490, estimated_time: 30, model_ids: ["m1", "m2"], model_order: { m1: 1 } },
+    { id: "o3", name: "Diagnostika", price: 0, estimated_time: null, model_ids: [] },
+    { id: "o4", name: "Skrytá u iPadu", price: 500, estimated_time: 10, model_ids: ["m2"], public_hidden_model_ids: ["m2"] },
+  ],
+);
+
+const profil = profilWebu("Opravna Lumen", { companyData: { name: "Lumen s.r.o.", ico: "00000000", bankAccount: "123/0100", phone: "+420 555 010 203", email: "servis@lumen.example.cz", addressStreet: "Příkladná 12", addressCity: "Brno", addressZip: "602 00" } }, [
+  { name: "Hlavní pobočka", is_default: true, opening_hours: "Po–Pá 9–18", address_street: null, address_city: null },
+]);
+
+const vstup = (web: Partial<WebNastaveni> = {}, dalsi: Partial<VstupWebu> = {}): VstupWebu => ({
+  profil,
+  web: normalizujWeb({ ...VYCHOZI_WEB, zverejneno: true, ...web }),
+  katalog,
+  adresa: adresaWebu("lumen"),
+  objednavkaSkript: null,
+  fonty: "/_jobi/fonts/",
+  ...dalsi,
+});
+
+describe("normalizujWeb", () => {
+  it("z ničeho udělá výchozí nezveřejněný web", () => {
+    expect(normalizujWeb(undefined)).toEqual(VYCHOZI_WEB);
+    expect(normalizujWeb("nesmysl").zverejneno).toBe(false);
+  });
+
+  it("zveřejněno je jen přesné true", () => {
+    expect(normalizujWeb({ zverejneno: "true" }).zverejneno).toBe(false);
+    expect(normalizujWeb({ zverejneno: 1 }).zverejneno).toBe(false);
+    expect(normalizujWeb({ zverejneno: true }).zverejneno).toBe(true);
+  });
+
+  it("neplatnou barvu, šablonu a písmo nahradí výchozími", () => {
+    const w = normalizujWeb({ akcent: "red;}body{display:none", sablona: "cizi", pismo: "comic", rohy: 999 });
+    expect(w.akcent).toBeNull();
+    expect(w.sablona).toBe("dilna");
+    expect(w.pismo).toBe("bezpatkove");
+    expect(w.rohy).toBe(20);
+    expect(normalizujWeb({ akcent: "#2563EB" }).akcent).toBe("#2563eb");
+  });
+
+  it("texty ořízne na strop a zahodí řídicí znaky", () => {
+    const w = normalizujWeb({ nadpis: "  A\u0000B  ", podtitul: "x".repeat(999) });
+    expect(w.nadpis).toBe("AB");
+    expect(w.podtitul).toHaveLength(300);
+  });
+
+  it("pořadí sekcí: jen známé, bez opakování, chybějící na konec", () => {
+    const w = normalizujWeb({ poradi: ["kontakt", "cizi", "kontakt", "cenik"], sekce: { faq: false } });
+    expect(w.poradi).toEqual(["kontakt", "cenik", "postup", "onas", "faq"]);
+    expect(w.sekce.faq).toBe(false);
+    expect(w.sekce.cenik).toBe(true);
+  });
+
+  it("otázky bez odpovědi zahodí a počet omezí", () => {
+    const faq = [{ q: "A?", a: "" }, ...Array.from({ length: 20 }, (_, i) => ({ q: `Otázka ${i}?`, a: "Ano." }))];
+    expect(normalizujWeb({ faq }).faq).toHaveLength(12);
+  });
+});
+
+describe("adresa webu", () => {
+  it("vyhrazené a nepoužitelné adresy odmítne", () => {
+    expect(prekazkaAdresyWebu("lumen")).toBeNull();
+    expect(prekazkaAdresyWebu("api")).toMatch(/vyhrazená/);
+    expect(prekazkaAdresyWebu("www")).toMatch(/vyhrazená/);
+    expect(prekazkaAdresyWebu(null)).toMatch(/nemá adresu/);
+    expect(prekazkaAdresyWebu("a.b")).not.toBeNull();
+    expect(adresaWebu("lumen")).toBe("https://lumen.appjobi.com");
+  });
+
+  it("text na akcentu je čitelný", () => {
+    expect(barvaTextuNa("#c8ff3e")).toBe("#10141a");
+    expect(barvaTextuNa("#1f4d3a")).toBe("#ffffff");
+  });
+});
+
+describe("profilWebu", () => {
+  it("bere název servisu, ne právní název firmy, a kontakty z údajů firmy", () => {
+    expect(profil.nazev).toBe("Opravna Lumen");
+    expect(profil.telefon).toBe("+420 555 010 203");
+    expect(profil.pobocky).toHaveLength(1);
+    expect(profil.pobocky[0]).toMatchObject({ nazev: null, ulice: "Příkladná 12", mesto: "Brno", oteviraci: "Po–Pá 9–18" });
+  });
+
+  it("nikdy nevydá IČO ani bankovní účet", () => {
+    const vse = JSON.stringify(profil);
+    expect(vse).not.toContain("00000000");
+    expect(vse).not.toContain("123/0100");
+    expect(vse).not.toContain("s.r.o.");
+  });
+
+  it("víc poboček: každá se svým názvem a adresou", () => {
+    const p = profilWebu("Servis", { companyData: { phone: "+420 555 000 001" } }, [
+      { name: "Centrum", address_street: "Ukázková 1", address_city: "Plzeň", phone: "+420 555 000 002" },
+      { name: "Sever", address_street: "Vzorová 2", address_city: "Plzeň" },
+    ]);
+    expect(p.pobocky.map((x) => x.nazev)).toEqual(["Centrum", "Sever"]);
+    expect(p.pobocky[1].telefon).toBe("+420 555 000 001");
+    expect(p.telefon).toBe("+420 555 000 002");
+  });
+});
+
+describe("stromCeniku", () => {
+  const { skupiny, obecne } = stromCeniku(katalog);
+
+  it("skupiny po kategoriích, název podle značky", () => {
+    expect(skupiny.map((s) => s.nazev)).toEqual(["Apple · iPhone", "Apple · iPad", "Samsung"]);
+  });
+
+  it("opravy modelu řadí podle model_order a počítá cenu od", () => {
+    const iphone = skupiny[0].modely[0];
+    expect(iphone.opravy.map((o) => o.name)).toEqual(["Výměna baterie", "Výměna displeje"]);
+    expect(iphone.od).toBe(1490);
+  });
+
+  it("model bez veřejné opravy a oprava skrytá u modelu ven nejdou", () => {
+    expect(skupiny[2].modely.map((m) => m.nazev)).toEqual(["Galaxy S23"]);
+    expect(skupiny[1].modely[0].opravy.map((o) => o.name)).toEqual(["Výměna baterie"]);
+    expect(obecne.map((o) => o.name)).toEqual(["Diagnostika"]);
+  });
+
+  it("formát ceny", () => {
+    expect(kc(3890)).toBe("3\u00a0890\u00a0Kč");
+    expect(kc(1234567.5)).toBe("1\u00a0234\u00a0567,50\u00a0Kč");
+  });
+});
+
+describe("vykresliWeb", () => {
+  it("vypíše název, ceník s cenami a kontakt", () => {
+    const html = vykresliWeb(vstup({ nadpis: "Telefon opravíme, než dopijete kávu." }));
+    expect(html).toContain("<h1>Telefon opravíme, než dopijete kávu.</h1>");
+    expect(html).toContain("iPhone 13");
+    expect(html).toContain("3\u00a0890\u00a0Kč");
+    expect(html).toContain("od 1\u00a0490\u00a0Kč");
+    expect(html).toContain("na dotaz");
+    expect(html).toContain('href="tel:+420555010203"');
+    expect(html).toContain("Po–Pá 9–18");
+    expect(html).toContain('<link rel="canonical" href="https://lumen.appjobi.com/">');
+    expect(html).not.toContain("noindex");
+  });
+
+  it("texty servisu i ceníku escapuje – vlastní HTML se nevloží", () => {
+    const html = vykresliWeb(vstup({ nadpis: '<script>alert(1)</script>', onas: '"><img src=x onerror=alert(1)>', faq: [{ q: "<b>?</b>", a: "</details><script>x</script>" }] }));
+    expect(html).not.toContain("<script>alert(1)</script>");
+    expect(html).not.toContain("<img src=x");
+    expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+    expect(html).toContain("Včetně &lt;b&gt;dílu&lt;/b&gt;");
+    // jediné skripty: JSON-LD a náš vložený skript
+    expect(html.match(/<script/g)).toHaveLength(2);
+  });
+
+  it("JSON-LD nejde ukončit názvem servisu", () => {
+    const html = vykresliWeb(vstup({}, { profil: { ...profil, nazev: "</script><script>alert(1)</script>" } }));
+    expect(html).not.toContain("</script><script>alert(1)");
+  });
+
+  it("vypnutá sekce se nevykreslí a pořadí se dodrží", () => {
+    const html = vykresliWeb(vstup({ sekce: { ...VYCHOZI_WEB.sekce, postup: false }, poradi: ["kontakt", "cenik", "postup", "onas", "faq"] }));
+    expect(html).not.toContain('id="postup"');
+    expect(html.indexOf('id="kontakt"')).toBeLessThan(html.indexOf('id="cenik"'));
+  });
+
+  it("prázdné O nás a otázky sekci vynechají i z navigace", () => {
+    const html = vykresliWeb(vstup());
+    expect(html).not.toContain('id="onas"');
+    expect(html).not.toContain('href="#faq"');
+  });
+
+  it("bez formuláře nenabízí Objednat ani nenačítá cizí skript", () => {
+    const html = vykresliWeb(vstup());
+    expect(html).not.toContain("jobi-objednavka");
+    expect(html).not.toContain("<script src=");
+    expect(html).toContain(">Zavolat</a>");
+  });
+
+  it("s formulářem přidá tlačítka Objednat s modelem a opravou", () => {
+    const html = vykresliWeb(vstup({ akcent: "#2563eb" }, { objednavkaSkript: "https://funkce.example.cz/public-order-form/embed.js?service=lumen" }));
+    expect(html).toContain('<div id="jobi-objednavka" data-akcent="#2563eb">');
+    expect(html).toContain('data-m="m1" data-o="o1"');
+    expect(html).toContain('<script src="https://funkce.example.cz/public-order-form/embed.js?service=lumen" defer>');
+  });
+
+  it("náhled je noindex a formulář nenačítá", () => {
+    const html = vykresliWeb(vstup({}, { nahled: true, objednavkaSkript: "https://funkce.example.cz/x.js" }));
+    expect(html).toContain('<meta name="robots" content="noindex">');
+    expect(html).not.toContain("<script src=");
+  });
+
+  it("barva, rohy a písmo jdou do proměnných stylu", () => {
+    const html = vykresliWeb(vstup({ akcent: "#c8ff3e", rohy: 16, pismo: "patkove" }));
+    expect(html).toContain("--akcent:#c8ff3e;--na:#10141a;--r:16px");
+    expect(html).toContain("Iowan Old Style");
+  });
+
+  it("prázdný ceník řekne, ať se zákazník ozve", () => {
+    const prazdny = sestavKatalog({}, [], [], [], []);
+    expect(vykresliWeb(vstup({}, { katalog: prazdny }))).toContain("Ceník připravujeme");
+  });
+});
+
+describe("CSP webu", () => {
+  it("povolí jen náš skript otiskem a jobi", async () => {
+    const otisk = await otiskSkriptu();
+    expect(otisk).toMatch(/^sha256-[A-Za-z0-9+/]{43}=$/);
+    const csp = cspWebu(otisk, "https://projekt.example.cz");
+    expect(csp).toContain(`script-src '${otisk}' https://api.appjobi.com https://projekt.example.cz`);
+    expect(csp).toContain("default-src 'none'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).not.toContain("unsafe-inline' https");
+    expect(SKRIPT_WEBU).not.toContain("</script");
+  });
+});
+
+describe("Worker: <adresa>.appjobi.com", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function prostredi(odpovedPuvodu: () => Response) {
+    const ulozeno = new Map<string, Response>();
+    const volani: string[] = [];
+    vi.stubGlobal("caches", { default: {
+      match: async (r: Request) => ulozeno.get(r.url)?.clone(),
+      put: async (r: Request, o: Response) => { ulozeno.set(r.url, o); },
+    } });
+    vi.stubGlobal("fetch", async (u: string | Request) => { volani.push(typeof u === "string" ? u : u.url); return odpovedPuvodu(); });
+    const cekani: Promise<unknown>[] = [];
+    const ctx = { waitUntil: (p: Promise<unknown>) => { cekani.push(p); } };
+    return { volani, ctx, hotovo: () => Promise.all(cekani) };
+  }
+  const html = () => new Response("<!doctype html><h1>Lumen</h1>", { headers: { "Content-Type": "text/plain", "X-Jobi-Html": "1", "X-Jobi-Csp": "default-src 'none'", "Set-Cookie": "__cf_bm=x" } });
+
+  it("vydá HTML s CSP, bez cookie, a podruhé z cache", async () => {
+    const p = prostredi(html);
+    const r1 = await worker.fetch(new Request("https://lumen.appjobi.com/?utm=1"), {}, p.ctx);
+    await p.hotovo();
+    expect(r1.status).toBe(200);
+    expect(r1.headers.get("Content-Type")).toBe("text/html; charset=utf-8");
+    expect(r1.headers.get("Content-Security-Policy")).toBe("default-src 'none'");
+    expect(r1.headers.get("Set-Cookie")).toBeNull();
+    expect(r1.headers.get("X-Jobi-Cache")).toBe("MISS");
+    expect(await r1.text()).toContain("Lumen");
+    expect(p.volani[0]).toContain("/functions/v1/public-site?service=lumen");
+
+    const r2 = await worker.fetch(new Request("https://lumen.appjobi.com/?jine=2"), {}, p.ctx);
+    expect(r2.headers.get("X-Jobi-Cache")).toBe("HIT");
+    expect(p.volani).toHaveLength(1);
+
+    // Cache nejde obejít hlavičkou – jinak by šel každým dotazem zatížit původ.
+    const r3 = await worker.fetch(new Request("https://lumen.appjobi.com/", { headers: { "Cache-Control": "no-cache", "X-Jobi-Obnovit": "1" } }), {}, p.ctx);
+    expect(r3.headers.get("X-Jobi-Cache")).toBe("HIT");
+    expect(p.volani).toHaveLength(1);
+  });
+
+  it("www a další vlastní subdomény pustí dál beze změny", async () => {
+    const p = prostredi(() => new Response("marketing", { status: 200 }));
+    const r = await worker.fetch(new Request("https://www.appjobi.com/cenik?x=1"), {}, p.ctx);
+    expect(await r.text()).toBe("marketing");
+    expect(p.volani).toEqual(["https://www.appjobi.com/cenik?x=1"]);
+    const r2 = await worker.fetch(new Request("https://a.b.appjobi.com/"), {}, p.ctx);
+    expect(await r2.text()).toBe("marketing");
+    expect(p.volani[1]).toBe("https://a.b.appjobi.com/");
+  });
+
+  it("nezveřejněný web je 404 a do cache nejde", async () => {
+    const p = prostredi(() => new Response("Web není k dispozici", { status: 404 }));
+    const r = await worker.fetch(new Request("https://neexistuje.appjobi.com/"), {}, p.ctx);
+    expect(r.status).toBe(404);
+    expect(r.headers.get("Cache-Control")).toBe("no-store");
+    expect(await r.text()).toContain("noindex");
+  });
+
+  it("odpověď bez značky HTML nevydá jako stránku", async () => {
+    const p = prostredi(() => new Response("<h1>cizí</h1>", { status: 200 }));
+    const r = await worker.fetch(new Request("https://lumen.appjobi.com/"), {}, p.ctx);
+    expect(r.status).toBe(503);
+    expect(r.headers.get("Content-Type")).toContain("text/plain");
+  });
+
+  it("jiné cesty, metody a api.appjobi.com se webu netýkají", async () => {
+    const p = prostredi(html);
+    expect((await worker.fetch(new Request("https://lumen.appjobi.com/admin"), {}, p.ctx)).status).toBe(404);
+    expect((await worker.fetch(new Request("https://lumen.appjobi.com/", { method: "POST" }), {}, p.ctx)).status).toBe(405);
+    expect((await worker.fetch(new Request("https://lumen.appjobi.com/robots.txt"), {}, p.ctx)).status).toBe(200);
+    expect(p.volani).toHaveLength(0);
+    const api = await worker.fetch(new Request("https://api.appjobi.com/v1/neznama"), {}, p.ctx);
+    expect(api.status).toBe(404);
+    expect(await api.json()).toHaveProperty("known");
+  });
+});
+
+describe("kdy public-site web vydá", () => {
+  const ok = { slug: "lumen", servisExistuje: true, narok: true as unknown, web: { zverejneno: true } as unknown, zamceno: false };
+
+  it("jen když platí všechno naráz", async () => {
+    const { smiWebVen } = await import("../../supabase/functions/_shared/webServisu/nastaveni");
+    expect(smiWebVen(ok)).toBe(true);
+    expect(smiWebVen({ ...ok, narok: false })).toBe(false);
+    expect(smiWebVen({ ...ok, narok: null })).toBe(false);
+    expect(smiWebVen({ ...ok, narok: "true" })).toBe(false);
+    expect(smiWebVen({ ...ok, web: {} })).toBe(false);
+    expect(smiWebVen({ ...ok, web: undefined })).toBe(false);
+    expect(smiWebVen({ ...ok, web: { zverejneno: "true" } })).toBe(false);
+    expect(smiWebVen({ ...ok, zamceno: true })).toBe(false);
+    expect(smiWebVen({ ...ok, servisExistuje: false })).toBe(false);
+    expect(smiWebVen({ ...ok, slug: "admin" })).toBe(false);
+    expect(smiWebVen({ ...ok, slug: null })).toBe(false);
+  });
+
+  it("funkce čte pobočky a ceník až za bránou a jen vyjmenované sloupce", async () => {
+    const { readFileSync } = await import("node:fs");
+    const kod = readFileSync("supabase/functions/public-site/index.ts", "utf8");
+    const brana = kod.indexOf("if (!smiWebVen(");
+    expect(brana).toBeGreaterThan(0);
+    for (const t of ["branches", "device_brands", "device_categories", "device_models", "repairs"]) {
+      expect(kod.indexOf(`.from("${t}")`), t).toBeGreaterThan(brana);
+    }
+    expect(kod.indexOf("servis.active === false")).toBeGreaterThan(0);
+    expect(kod.indexOf("servis.active === false")).toBeLessThan(brana);
+    // Žádné select("*"), žádné náklady, zákazníci ani zakázky.
+    expect(kod).not.toMatch(/select\(\s*["'`]\*/);
+    expect(kod).not.toMatch(/costs|customers|tickets|invoices/);
+    const tabulky = [...kod.matchAll(/\.from\("([a-z_]+)"\)/g)].map((m) => m[1]).sort();
+    expect([...new Set(tabulky)]).toEqual(["branches", "device_brands", "device_categories", "device_models", "repairs", "service_settings", "services"]);
+  });
+});
