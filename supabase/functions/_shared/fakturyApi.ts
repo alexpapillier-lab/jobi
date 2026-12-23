@@ -514,7 +514,7 @@ export const SLOUPCE_FAKTURY =
   "id, kind, status, number, variable_symbol, api_external_id, zdroj, customer_id, ticket_id, related_invoice_id, firma_id, branch_id, " +
   "issue_date, due_date, taxable_date, paid_at, payment_method, currency, subtotal, vat_amount, total, rounding, notes, " +
   "supplier_name, supplier_ico, supplier_dic, supplier_address, supplier_email, supplier_phone, supplier_bank_account, supplier_iban, supplier_swift, " +
-  "customer_name, customer_ico, customer_dic, customer_address, customer_email, customer_phone, created_at, updated_at";
+  "customer_name, customer_ico, customer_dic, customer_address, customer_email, customer_phone, created_at, updated_at, supplier_vat_payer, supplier_registration";
 
 /** Faktura v podobě pro API (detail; seznam bez položek). */
 export function fakturaProApi(

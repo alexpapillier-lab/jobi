@@ -180,6 +180,9 @@ serve(async (req) => {
         const { data: firma } = await svc.from("firmy").select("platce_dph").eq("id", firmaId).eq("service_id", service_id).maybeSingle();
         if (firma && (firma as Record<string, unknown>).platce_dph === false) vatPayer = false;
       }
+      // Co si doklad zapamatoval při vystavení, má přednost před dnešním nastavením.
+      const zapsano = (invoice as Record<string, unknown>).supplier_vat_payer;
+      if (typeof zapsano === "boolean") vatPayer = zapsano;
     }
 
     /* Příjemce a denní limit (migrace 20261229140000). Odeslání se tím
