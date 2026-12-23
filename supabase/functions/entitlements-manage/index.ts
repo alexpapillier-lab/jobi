@@ -20,7 +20,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 import { mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
-import { adminSmi, adminZaznam } from "../_shared/adminPravomoci.ts";
+import { adminSmi, adminZaznam, detailNaroku, narokOdmitnut } from "../_shared/adminPravomoci.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -136,7 +136,8 @@ serve(async (req) => {
         memberCounts,
         billing,
         integrations,
-        entitlements: (rows ?? []).map((r) => ({ ...r, service_name: names[r.service_id] ?? null })),
+        // Interní poznámka u nároku jen vlastníkovi.
+        entitlements: (rows ?? []).map((r) => ({ ...r, note: isRootOwner ? r.note : null, service_name: names[r.service_id] ?? null })),
       });
     }
 
@@ -152,10 +153,14 @@ serve(async (req) => {
     if (!service) return json({ error: "Servis nenalezen." }, 404);
 
     if (action !== "grant" && action !== "revoke") return json({ error: `Neznámá akce "${action}".` }, 400);
-    // Zásah pozvaného se nejdřív zapíše do záznamu pod jeho jménem; bez záznamu se
-    // neprovede. (Změny vlastníka zapisuje rozhraní adminu a trigger bezpecnostni_audit.)
-    if (!isRootOwner && !(await adminZaznam(userClient, action === "grant" ? "narok_udelen" : "narok_odebran", { serviceId, detail: { modul: module } }))) {
-      return json({ error: "Změnu se nepodařilo zapsat do záznamu, proto se neprovedla. Zkuste to znovu." }, 503);
+    const NEZAPSANO = "Změnu se nepodařilo zapsat do záznamu, proto se neprovedla. Zkuste to znovu.";
+    if (!isRootOwner) {
+      // Přístup do aplikace mění jen vlastník; nikdo si nepřidává moduly ve vlastním servisu.
+      const { data: clen, error: clenErr } = await svc.from("service_memberships").select("service_id")
+        .eq("service_id", serviceId).eq("user_id", userRes.user.id).limit(1);
+      if (clenErr) return json({ error: "Oprávnění se nepodařilo ověřit." }, 500);
+      const duvod = narokOdmitnut({ vlastnik: false, modul: module, clenServisu: (clen ?? []).length > 0 });
+      if (duvod) return json({ error: duvod }, 403);
     }
 
     if (action === "grant") {
@@ -163,7 +168,7 @@ serve(async (req) => {
       // poboček smazalo poznámku i platnost, které se nastavovaly zvlášť.
       const { data: existing } = await svc
         .from("service_entitlements")
-        .select("valid_until, note, quota")
+        .select("valid_until, note, quota, active")
         .eq("service_id", serviceId)
         .eq("module", module)
         .maybeSingle();
@@ -171,7 +176,8 @@ serve(async (req) => {
       const validUntil = "validUntil" in (body ?? {})
         ? (typeof body.validUntil === "string" && body.validUntil.trim() ? body.validUntil : null)
         : (existing?.valid_until ?? null);
-      const note = "note" in (body ?? {})
+      // Poznámku pozvaný nevidí, proto ji ani nemění.
+      const note = isRootOwner && "note" in (body ?? {})
         ? (typeof body.note === "string" && body.note.trim() ? body.note : null)
         : (existing?.note ?? null);
 
@@ -192,6 +198,14 @@ serve(async (req) => {
       if (quota !== null && !QUOTA_MODULES.includes(module)) {
         return json({ error: `Modul "${module}" se nepočítá na kusy.` }, 400);
       }
+
+      // Zásah pozvaného se nejdřív zapíše do záznamu pod jeho jménem (včetně platnosti
+      // a počtu, před i po); bez záznamu se neprovede. Změny vlastníka zapisuje
+      // rozhraní adminu a trigger bezpecnostni_audit.
+      if (!isRootOwner && !(await adminZaznam(svc, userRes.user.id, "narok_udelen", {
+        serviceId,
+        detail: detailNaroku(module, { platnost: validUntil, kvota: quota }, existing),
+      }))) return json({ error: NEZAPSANO }, 503);
 
       const { error } = await svc.from("service_entitlements").upsert(
         {
@@ -216,6 +230,14 @@ serve(async (req) => {
     }
 
     if (action === "revoke") {
+      if (!isRootOwner) {
+        const { data: existing } = await svc.from("service_entitlements").select("valid_until, quota, active")
+          .eq("service_id", serviceId).eq("module", module).maybeSingle();
+        if (!(await adminZaznam(svc, userRes.user.id, "narok_odebran", {
+          serviceId,
+          detail: detailNaroku(module, null, existing),
+        }))) return json({ error: NEZAPSANO }, 503);
+      }
       // Záměrně se nemaže – historie, kdo co kdy měl, je k něčemu dobrá.
       const { error } = await svc
         .from("service_entitlements")
