@@ -24,7 +24,7 @@ describe("popisCasu", () => {
     expect(popisCasu(1440)).toBe("1 den");
     expect(popisCasu(2880)).toBe("2 dny");
     expect(popisCasu(7200)).toBe("5 dní");
-    // skutečná hodnota z ceníku iSwapu
+    // skutečná hodnota z ceníku jednoho servisu
     expect(popisCasu(10080)).toBe("7 dní");
   });
 
