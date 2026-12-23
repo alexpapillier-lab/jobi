@@ -2,7 +2,7 @@
  * Edge Function: admin-lide
  *
  * Pozvání člověka do Jobi adminu e-mailem. Všechno rozhodování a zápis dělá
- * databáze (migrace 20270202100000_admin_lide_pravomoci.sql): funkce se volají
+ * databáze (migrace 20270210100000_admin_lide_pravomoci.sql): funkce se volají
  * klientem s tokenem přihlášeného uživatele, takže projdou jen vlastníkovi
  * (root owner) a každé pozvání je v auditu. Tahle funkce navíc jen odešle
  * e-mail s jednorázovým odkazem – kód pozvánky se do prohlížeče nevrací.
