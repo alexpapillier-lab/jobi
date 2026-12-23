@@ -416,3 +416,15 @@ describe("objednání na webu: formulář a rezervace termínu", () => {
     expect(web.indexOf("nastaveniZConfigu(config.rezervace)")).toBeGreaterThan(web.indexOf("if (!smiWebVen("));
   });
 });
+
+describe("kontakty na webu", () => {
+  it("telefon bez číslic a e-mail bez zavináče se neukážou", () => {
+    const p = profilWebu("Lumen", { companyData: { phone: "abc", email: "napiste nam" } }, []);
+    expect(p.telefon).toBeNull();
+    expect(p.email).toBeNull();
+    expect(p.pobocky[0].telefon).toBeNull();
+    const ok = profilWebu("Lumen", { companyData: { phone: "+420 555 010 020", email: "servis@example.cz" } }, [{ phone: "viz web", email: "x" }]);
+    expect(ok.telefon).toBe("+420 555 010 020");
+    expect(ok.email).toBe("servis@example.cz");
+  });
+});

@@ -170,6 +170,10 @@ export type ProfilWebu = {
 };
 
 const neprazdny = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
+/** Telefon jen když v něm je aspoň šest číslic – „abc“ nebo „viz web“ na web nepatří (odkaz tel: by nikam nevedl). */
+const telefon = (v: unknown): string | null => { const t = neprazdny(v); return t && t.replace(/\D/g, "").length >= 6 ? t : null; };
+/** E-mail jen když vypadá jako adresa. */
+const email = (v: unknown): string | null => { const t = neprazdny(v); return t && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t) ? t : null; };
 
 /**
  * Co o servisu smí na web: název, kontakty a adresy poboček. Výčet je
@@ -185,15 +189,15 @@ export function profilWebu(nazevServisu: unknown, config: Record<string, unknown
       ulice: maAdresu ? neprazdny(p.address_street) : neprazdny(cd.addressStreet),
       mesto: maAdresu ? neprazdny(p.address_city) : neprazdny(cd.addressCity),
       psc: maAdresu ? neprazdny(p.address_zip) : neprazdny(cd.addressZip),
-      telefon: neprazdny(p.phone) ?? neprazdny(cd.phone),
-      email: neprazdny(p.email) ?? neprazdny(cd.email),
+      telefon: telefon(p.phone) ?? telefon(cd.phone),
+      email: email(p.email) ?? email(cd.email),
       oteviraci: neprazdny(p.opening_hours),
     };
   });
   if (seznam.length === 0) {
     seznam.push({
       nazev: null, ulice: neprazdny(cd.addressStreet), mesto: neprazdny(cd.addressCity), psc: neprazdny(cd.addressZip),
-      telefon: neprazdny(cd.phone), email: neprazdny(cd.email), oteviraci: null,
+      telefon: telefon(cd.phone), email: email(cd.email), oteviraci: null,
     });
   }
   return {

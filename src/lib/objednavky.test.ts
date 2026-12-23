@@ -477,8 +477,11 @@ describe("vložitelný formulář Jobi", () => {
 
   it("číslo objednávky a nastavení formuláře", () => {
     expect(novyKodObjednavky(ted)).toMatch(/^JOBI-261013-[2-9A-HJ-NP-Z]{6}$/);
-    expect(nastaveniFormulare({ zapnuto: true, uvod: " Ahoj ", podminkyUrl: "javascript:alert(1)" })).toEqual({ zapnuto: true, uvod: "Ahoj", podminkyUrl: null, akcent: null });
-    expect(nastaveniFormulare(undefined)).toEqual({ zapnuto: false, uvod: "", podminkyUrl: null, akcent: null });
+    expect(nastaveniFormulare({ zapnuto: true, uvod: " Ahoj ", podminkyUrl: "javascript:alert(1)" })).toEqual({ zapnuto: true, uvod: "Ahoj", podminkyUrl: null, akcent: null, potvrzeni: false });
+    expect(nastaveniFormulare(undefined)).toEqual({ zapnuto: false, uvod: "", podminkyUrl: null, akcent: null, potvrzeni: false });
+    // Potvrzení zákazníkovi je vypnuté, dokud ho servis výslovně nezapne.
+    expect(nastaveniFormulare({ potvrzeni: "true" }).potvrzeni).toBe(false);
+    expect(nastaveniFormulare({ potvrzeni: true }).potvrzeni).toBe(true);
     // Barva jde do CSS na cizím webu – projde jen #rrggbb.
     expect(nastaveniFormulare({ akcent: " #E11D48 " }).akcent).toBe("#e11d48");
     for (const spatne of ["red", "#fff", "#e11d48;background:url(x)", "url(javascript:x)", 12]) {
