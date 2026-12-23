@@ -83,6 +83,12 @@ Tlačítko **Export pro účetní** stáhne doklady podle nastaveného filtru ja
 Kromě běžné faktury vystavíte **zálohovou fakturu** (třeba na drahý díl) a po zaplacení ji jedním kliknutím vyúčtujete – záloha se odečte. K vystavené faktuře jde vystavit **dobropis**: převezme položky faktury se zápornou cenou, takže stačí smazat nebo upravit, co se nevrací. Dobropisy dohromady nesmí přesáhnout částku faktury a fakturu, která dobropis má, nejde stornovat. Každý druh má vlastní číselnou řadu (FV, ZF, DB) a doklady na sebe odkazují.
 
 
+## Vystavený doklad se nemění
+
+Upravit a smazat jde jen **koncept**. Jakmile doklad vystavíte, jeho číslo, data, odběratel, položky ani částky už změnit nejdou – hlídá to přímo databáze, ne jen tlačítka v aplikaci. Chybu opravíte **dobropisem** a novou fakturou. Vystavený doklad nejde ani smazat: buď ho stornujete (zůstane v přehledu přeškrtnutý), nebo k němu vystavíte dobropis. Stornovaný doklad už zpět nevrátíte a zaplacenou fakturu stornovat nejde – nejdřív vraťte úhradu.
+
+Dál jde měnit stav dokladu (odesláno, zaplaceno), způsob a datum úhrady a interní poznámka.
+
 ## Variabilní symbol
 
 **Variabilní symbol** se odvodí z čísla dokladu a vpředu má číslici druhu: 1 pro fakturu, 2 pro zálohovou, 3 pro dobropis. Faktura FV2026-0001 tak má symbol 120260001. Bez toho by faktura a zálohová faktura se stejným pořadovým číslem měly symbol shodný a banka by platby nerozeznala. Symbol si můžete u konkrétního dokladu přepsat.
