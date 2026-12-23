@@ -1,7 +1,7 @@
 /**
  * Adresář zákazníků pro telefon (CardDAV, jen pro čtení) – čistá logika.
  *
- * Převzato z ověřené implementace na servis.iswap (functions/lib/carddav.js,
+ * Převzato z ověřené implementace na servis.example (functions/lib/carddav.js,
  * iPhone s ní synchronizuje): stejné cesty, sync-token, multiget s atributy
  * v <href> a odpověď „bez změn“ při aktuálním tokenu. Tady bez sítě a
  * databáze – vstupem jsou karty z RPC kontakty_karty, výstupem odpověď.

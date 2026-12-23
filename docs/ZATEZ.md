@@ -515,7 +515,7 @@ Na E2E servisu je většina sloupců prázdná, a přesto se ušetřilo 59 % –
 polovinu úspory můžou samotné názvy sloupců.** PostgREST je opakuje v každém
 řádku, takže i sloupec plný `null` stojí ~20 kB na tisíc zakázek. U servisu
 s vyplněnou diagnostikou, kontrolními seznamy a adresami je úspora větší:
-u iSwapu (3 590 zakázek) vychází stejný poměr na **5 MB → ~2 MB**, ve
+u jednoho servisu (3 590 zakázek) vychází stejný poměr na **5 MB → ~2 MB**, ve
 skutečnosti spíš míň – čím víc má servis vyplněno, tím víc se ubráním
 sloupců ušetří.
 
