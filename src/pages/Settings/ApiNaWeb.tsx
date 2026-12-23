@@ -135,6 +135,15 @@ function FormularObjednavky({ activeServiceId, slug, config, onConfig, bezAdresy
                     maxLength={500}
                     onBlur={(e) => { const v = e.target.value.trim() || null; if (v !== formular.podminkyUrl) void ulozFormular({ ...formular, podminkyUrl: v }); }}
                   />
+                  <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 13, cursor: "pointer" }}>
+                    <Switch checked={formular.potvrzeni} onChange={(e) => void ulozFormular({ ...formular, potvrzeni: e.target.checked })} />
+                    <span>
+                      <span style={{ color: "var(--text)", fontWeight: 700 }}>Poslat zákazníkovi potvrzení e-mailem</span>
+                      <span style={{ ...stylPopis, display: "block", margin: "2px 0 0" }}>
+                        Když zákazník vyplní e-mail, přijde mu číslo objednávky, oprava z ceníku a váš kontakt. Text, který do formuláře napsal, v e-mailu není.
+                      </span>
+                    </span>
+                  </label>
                   <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
                     <label htmlFor="formular-akcent" style={{ color: "var(--text)" }}>Barva tlačítek</label>
                     <input id="formular-akcent" type="color"

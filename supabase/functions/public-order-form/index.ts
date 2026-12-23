@@ -8,6 +8,9 @@ import { normalizeE164 } from "../_shared/sms.ts";
 import { tajnyKlic } from "../_shared/klice.ts";
 import { adresyEmbedu, formularSkript } from "../_shared/embedy.ts";
 import { prijemceZakazky, type Prijemce } from "../_shared/prijemceZakazky.ts";
+import { resendFetch } from "../_shared/resend.ts";
+import { kontaktZConfigu } from "../_shared/rezervaceServis.ts";
+import { mailPotvrzeniObjednavkyHtml, predmetPotvrzeniObjednavky, type ObjednavkaMail } from "../_shared/objednavkaMail.ts";
 
 /**
  * Vložitelný formulář objednávky opravy – pro servisy bez vlastního
@@ -35,6 +38,11 @@ import { prijemceZakazky, type Prijemce } from "../_shared/prijemceZakazky.ts";
  *
  * Ochrana: 10 objednávek za hodinu z jedné adresy, 60 za hodinu na servis,
  * skryté pole proti robotům.
+ *
+ * Potvrzení zákazníkovi e-mailem jen když si ho servis zapne
+ * (config.objednavky.formular.potvrzeni). Má stejný limit na adresu a na
+ * servis za den jako potvrzení rezervace (rezervace_potvrzeni_povol)
+ * a neobsahuje volný text z formuláře – viz _shared/objednavkaMail.ts.
  */
 
 const cors = {
@@ -96,6 +104,39 @@ async function udajePrijemce(svc: Svc, servis: Servis, firmaId: string | null): 
   const { data } = await svc.from("firmy").select("nazev, ico, adresa_ulice, adresa_mesto, adresa_psc")
     .eq("service_id", servis.id).eq("id", firmaId).maybeSingle();
   return prijemceZakazky(data ?? null, servis.companyData, servis.nazev);
+}
+
+/**
+ * Potvrzení zákazníkovi. Nesmí vyhodit výjimku: objednávka už je uložená
+ * a spadlý poskytovatel e-mailu nesmí vrátit „nepodařilo se uložit“.
+ */
+async function potvrdZakaznikovi(svc: Svc, servis: Servis, email: string, o: ObjednavkaMail): Promise<void> {
+  const key = Deno.env.get("RESEND_API_KEY")?.trim();
+  if (!key) return;
+  try {
+    // Limit na adresu (napříč servisy) a na servis za den – formulář je veřejný,
+    // jinak by šel použít k zahlcení cizí schránky. Při chybě počítadla se nepošle nic.
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(email.trim().toLowerCase()));
+    const otisk = [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const { data: povoleni, error: chybaLimitu } = await svc.rpc("rezervace_potvrzeni_povol", { p_service_id: servis.id, p_adresa_otisk: otisk });
+    if (chybaLimitu || (povoleni as { ok?: boolean } | null)?.ok !== true) {
+      console.warn("[public-order-form] potvrzení vynecháno:", chybaLimitu ? chybaLimitu.code : (povoleni as { duvod?: string } | null)?.duvod);
+      return;
+    }
+    const kontakt = kontaktZConfigu({ companyData: servis.companyData }, servis.nazev);
+    const from = Deno.env.get("RESEND_FROM_EMAIL")?.trim() || "Jobi <onboarding@resend.dev>";
+    const odp = await resendFetch({
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from, to: [email], reply_to: kontakt.email ?? undefined,
+        subject: predmetPotvrzeniObjednavky(kontakt, o), html: mailPotvrzeniObjednavkyHtml(kontakt, o),
+      }),
+    }, { svc, serviceId: servis.id, druh: "objednavka_web" });
+    if (!odp.ok) console.warn("[public-order-form] potvrzení odmítnuto", odp.status);
+  } catch (e) {
+    console.warn("[public-order-form] potvrzení se neposlalo", e instanceof Error ? e.name : "chyba");
+  }
 }
 
 const JE_UUID_PARAM = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -163,11 +204,18 @@ serve(async (req) => {
   if (typeof v === "string") return json({ error: v }, 400);
 
   // Model a oprava z ceníku jen tohoto servisu; cizí id se tiše vynechá.
+  // Názvy (a cena) jdou do potvrzení zákazníkovi – jen u veřejných položek ceníku.
+  const zCeniku: { model: string | null; oprava: string | null; cena: number | null } = { model: null, oprava: null, cena: null };
   for (const [klicSloupce, tabulka] of [["model_id", "device_models"], ["repair_id", "repairs"]] as const) {
     const id = v.hodnoty[klicSloupce];
     if (typeof id !== "string") continue;
-    const { data } = await svc.from(tabulka).select("id").eq("service_id", servis.id).eq("id", id).maybeSingle();
-    if (!data) delete v.hodnoty[klicSloupce];
+    const { data } = await svc.from(tabulka).select(tabulka === "repairs" ? "id, name, price, public_visible" : "id, name, public_visible")
+      .eq("service_id", servis.id).eq("id", id).maybeSingle();
+    if (!data) { delete v.hodnoty[klicSloupce]; continue; }
+    const radek = data as { name?: unknown; price?: unknown; public_visible?: unknown };
+    if (radek.public_visible !== true || typeof radek.name !== "string") continue;
+    if (tabulka === "repairs") { zCeniku.oprava = radek.name; zCeniku.cena = typeof radek.price === "number" ? radek.price : null; }
+    else zCeniku.model = radek.name;
   }
 
   // Číslo je náhodné; srážka je nepravděpodobná, ale zkusí se ještě jednou.
@@ -185,6 +233,10 @@ serve(async (req) => {
       await zapisSouhlasySms(svc, servis.id, v.hodnoty.zakaznik_telefon, telo.sms_consent, cislo, klientskaIp(req), req.headers.get("User-Agent") ?? "");
       // Firmu určil trigger podle pravidel (víc firem v servisu); jinak se nic nevrací.
       const firma = ulozena?.firma_urcena ? await udajePrijemce(svc, servis, (ulozena.firma_id as string | null) ?? null) : null;
+      const email = v.hodnoty.zakaznik_email;
+      if (servis.nastaveni.potvrzeni && typeof email === "string" && email) {
+        await potvrdZakaznikovi(svc, servis, email, { cislo, ...zCeniku, postou: v.hodnoty.doprava_tam === "Poštou" });
+      }
       return json({ ok: true, number: cislo, ...(firma ? { firma } : {}) }, 201);
     }
     if (!/duplicate key|unique/i.test(error.message)) {

@@ -122,7 +122,7 @@ export async function prihlasSe(page: Page, kdo: "owner" | "technik" = "owner"):
   await expect(email).toBeVisible();
   await email.fill(kdo === "technik" ? TECHNIK.email : SERVIS.email);
   await page.locator('input[type="password"]').first().fill(heslo(kdo));
-  await page.getByRole("button", { name: "Přihlásit se" }).click();
+  await page.getByRole("button", { name: "Přihlásit se", exact: true }).click();
   // Tlačítko „+ Nová zakázka" je první věc, která existuje jen po přihlášení
   // a jen na seznamu zakázek; nadpis Zakázky je i v postranní navigaci.
   await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeVisible({ timeout: 45_000 });

@@ -128,7 +128,7 @@ async function pruchod(browser: Browser) {
     const profil = process.env.VYKON_PROFIL;
     if (profil) { await cdp.send("Profiler.enable"); await cdp.send("Profiler.setSamplingInterval", { interval: 200 }); await cdp.send("Profiler.start"); }
     let t0 = await ted(page);
-    await page.getByRole("button", { name: "Přihlásit se" }).click();
+    await page.getByRole("button", { name: "Přihlásit se", exact: true }).click();
     await radek.first().waitFor({ state: "visible", timeout: 120_000 });
     // Čas z MutationObserveru ve stránce: Playwright si prvku při vytíženém
     // vlákně všimne o stovky ms později.

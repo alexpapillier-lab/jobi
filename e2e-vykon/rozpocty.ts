@@ -26,3 +26,25 @@ export const ROZPOCET = {
  * E2E servisu, který se denně uklízí.
  */
 export const VELKY_SERVIS = 10_000;
+
+/**
+ * Plynulost (`mock-plynulost.spec.ts`): od stisku do snímku, na kterém je cíl
+ * vidět (ms). Falešný backend, 5 000 zakázek, procesor zpomalený 4×, medián
+ * ze tří průchodů. Stropy jsou zhruba trojnásobek toho, co se 22. 12. 2026
+ * naměřilo (v závorce) – hlídají skokové zhoršení, ne šum stroje.
+ */
+export const ROZPOCET_PLYNULOSTI: Record<string, number> = {
+  "customers poprvé": 400, // 99
+  "calendar poprvé": 600, // 176
+  "invoices poprvé": 500, // 160
+  "statistics poprvé": 500, // 154
+  "settings poprvé": 400, // 101
+  "calendar podruhé": 150, // 39
+  "settings podruhé": 200, // 55
+  "zakázky ← settings": 300, // 90
+  "detail zakázky – otevření": 300, // 75
+  "detail – obsah po najetí": 350, // 113 při odezvě serveru 150 ms (bez přednačtení 280)
+  "nová zakázka – otevření": 250, // 60
+  "hledání – nejhorší úhoz": 150, // 32
+  "kalendář → časová osa": 1_500, // 619
+};

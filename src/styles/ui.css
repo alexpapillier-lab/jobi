@@ -739,3 +739,23 @@ textarea.ui-input,
 /* Hustší pole do řádků seznamů (stavy zařízení, slevy, typy zařízení). */
 .ui-input--sm { padding: 7px var(--space-3); border-radius: var(--radius-xs); }
 select.ui-input--sm { padding: 7px var(--space-8) 7px var(--space-3); }
+
+/* Kostra stránky, jejíž kód se teprve stahuje (src/lib/linaStranka.tsx).
+   Objeví se až po 150 ms – rychlé stažení neproblikne. */
+.stranka-nacita {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  opacity: 0;
+  animation: strankaNacitaIn 200ms ease-out 150ms forwards;
+}
+.stranka-nacita__radek {
+  max-width: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+}
+@keyframes strankaNacitaIn {
+  to { opacity: 1; }
+}
