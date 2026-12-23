@@ -75,6 +75,9 @@ insert into public.invoices (id, service_id, number, status, kind, currency, tic
   ('fe000000-0000-4000-8000-0000000000e6', 'fe000000-0000-4000-8000-00000000000a', 'FV-F-6', 'issued',    'invoice', 'CZK', null, 121),
   ('fe000000-0000-4000-8000-0000000000e7', 'fe000000-0000-4000-8000-00000000000a', 'FV-F-7', 'cancelled', 'invoice', 'CZK', 'fe000000-0000-4000-8000-0000000000d3', 200),
   ('fe000000-0000-4000-8000-0000000000e8', 'fe000000-0000-4000-8000-00000000000a', 'DB-F-8', 'issued',    'credit_note', 'CZK', null, -50);
+-- Koncept, který se v testu vystavuje, má položku (bez ní ho vystavit nejde).
+insert into public.invoice_items (invoice_id, sort_order, name, qty, unit, unit_price, vat_rate, line_total) values
+  ('fe000000-0000-4000-8000-0000000000e4', 0, 'Oprava', 1, 'ks', 300, 0, 300);
 set local session_replication_role = origin;
 
 select testy.prihlas('00000000-0000-0000-0000-0000000fe001');
