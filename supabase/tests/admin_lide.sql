@@ -113,6 +113,8 @@ insert into public.platby_nastaveni (service_id, aktivni, cena_mesicne, fakturac
   ('ad000000-0000-4000-8000-00000000a001', true, 1490, 'fakturace@test.local', 'interní poznámka')
   on conflict (service_id) do update set fakturacni_email = excluded.fakturacni_email, cena_mesicne = excluded.cena_mesicne, poznamka = excluded.poznamka;
 insert into auth.mfa_factors (user_id, friendly_name, status) values ('ad000000-0000-4000-8000-0000000000b8', 'test', 'verified');
+insert into public.api_tokens (service_id, name, token_hash) values ('ad000000-0000-4000-8000-00000000a001', 'Sklad u dodavatele X', 'hash-admin-test');
+insert into public.api_webhooky (service_id, url, tajemstvi, posledni_chyba) values ('ad000000-0000-4000-8000-00000000a001', 'https://interni.firma-a.test/hook', 'tajne', 'HTTP 500 od interni.firma-a.test');
 
 set local role authenticated;
 
@@ -243,6 +245,26 @@ set local role authenticated;
 select testy.rovno(testy.overeni('ceka', 'ad000000-0000-4000-8000-0000000000b7') ->> 'kod', 'neplatna', '5 vypršelá pozvánka: kód se nevydá');
 select testy.rovno(public.admin_pozvanka_prijmi((select kod from testy.kody where kdo = 'ceka'), '123456') ->> 'kod', 'neplatna', '5 vypršelá pozvánka neprojde');
 select testy.rovno(public.admin_smi('servisy'), false, '5 po vypršení nic nesmí');
+-- Celkový strop špatných ověřovacích kódů: po dvacátém pozvánka končí, ani správný kód nepomůže.
+select testy.jako('00000000-0000-0000-0000-0000000000a1');
+update testy.kody set kod = (public.admin_clovek_pozvi_znovu(id) ->> 'kod') where kdo = 'ceka';
+reset role;
+update public.admin_lide set overeni_okno = now() - interval '2 hours' where email = 'ceka@test.local';
+set local role authenticated;
+select testy.jako('ad000000-0000-4000-8000-0000000000b7');
+create table testy.oc2 as select testy.overeni('ceka', 'ad000000-0000-4000-8000-0000000000b7') as o;
+select testy.rovno(public.admin_pozvanka_prijmi((select kod from testy.kody where kdo = 'ceka'), '000000x') ->> 'kod', 'overeni_spatne', '5 strop: první špatný kód se jen počítá');
+reset role;
+select testy.rovno((select overeni_spatne from public.admin_lide where email = 'ceka@test.local'), 1, '5 strop: špatné kódy se sčítají za celou pozvánku');
+update public.admin_lide set overeni_spatne = 19, overeni_pokusu = 0 where email = 'ceka@test.local';
+set local role authenticated;
+select testy.rovno(public.admin_pozvanka_prijmi((select kod from testy.kody where kdo = 'ceka'), '000000x') ->> 'kod', 'zneplatnena', '5 strop: dvacátý špatný kód pozvánku zneplatní');
+select testy.rovno(public.admin_pozvanka_prijmi((select kod from testy.kody where kdo = 'ceka'), (select o ->> 'overeni' from testy.oc2)) ->> 'kod', 'neplatna', '5 strop: po zneplatnění neprojde ani správný kód');
+select testy.rovno(testy.overeni('ceka', 'ad000000-0000-4000-8000-0000000000b7') ->> 'kod', 'neplatna', '5 strop: další ověřovací kód se nevydá');
+select testy.rovno(public.admin_smi('servisy'), false, '5 strop: nic nesmí');
+reset role;
+select testy.rovno((select count(*)::int from public.owner_audit where entita = 'admin_pokus' and kdo = 'ad000000-0000-4000-8000-0000000000b7' and nove ->> 'duvod' = 'prilis_mnoho_pokusu'), 1, '5 strop: zneplatnění je v záznamu');
+set local role authenticated;
 -- Nový kód: starý neplatí, nový ano (a limit ověřovacích kódů běží dál po hodině).
 select testy.jako('00000000-0000-0000-0000-0000000000a1');
 select testy.rovno((select o ->> 'stav' from jsonb_array_elements(public.admin_lide_seznam() -> 'lide') o where o ->> 'email' = 'ceka@test.local'), 'vyprsela', '5 vlastník vidí vypršelou pozvánku');
@@ -262,6 +284,14 @@ select testy.rovno(array[public.admin_smi('servisy'), public.admin_smi('kontakty
                    array[true, true, true, false, false, false], '6 obchodník: admin_smi po pravomocích');
 select testy.rovno(testy.stav($$select public.owner_aktivita_servisu(30)$$), 'ok', '6 obchodník: aktivita servisů');
 select testy.rovno((public.owner_servis_profil('ad000000-0000-4000-8000-00000000a001') -> 'servis' ->> 'nazev'), 'Admin test A', '6 obchodník: profil servisu');
+select testy.rovno((select jsonb_build_array(o -> 'api' -> 'tokeny' -> 0 ? 'nazev', o -> 'api' -> 'tokeny' -> 0 ? 'zalozen', o -> 'webhooky' -> 0 -> 'host', o -> 'webhooky' -> 0 -> 'chyba', jsonb_array_length(o -> 'webhooky'))
+                      from (select public.owner_servis_profil('ad000000-0000-4000-8000-00000000a001') as o) x),
+                   '[false, true, null, "chyba – podrobnosti vidí vlastník", 1]'::jsonb, '6 pozvaný: profil bez názvů tokenů, adres webhooků a textů chyb');
+select testy.rovno(position('firma-a' in public.owner_servis_profil('ad000000-0000-4000-8000-00000000a001')::text) + position('dodavatele' in public.owner_servis_profil('ad000000-0000-4000-8000-00000000a001')::text), 0, '6 pozvaný: v profilu není hostitel ani název tokenu nikde');
+select testy.jako('00000000-0000-0000-0000-0000000000a1');
+select testy.rovno((select jsonb_build_array(o -> 'api' -> 'tokeny' -> 0 -> 'nazev', o -> 'webhooky' -> 0 -> 'host', o -> 'webhooky' -> 0 -> 'chyba') from (select public.owner_servis_profil('ad000000-0000-4000-8000-00000000a001') as o) x),
+                   '["Sklad u dodavatele X", "interni.firma-a.test", "HTTP 500 od interni.firma-a.test"]'::jsonb, '6 vlastník vidí profil celý jako dřív');
+select testy.jako('ad000000-0000-4000-8000-0000000000b1');
 select testy.rovno(testy.stav($$select public.crm_zajemce_duplicity('Nikdo', null, null)$$), 'ok', '6 obchodník: CRM funkce');
 select testy.rovno(((public.crm_zajemce_uloz(null, '{"nazev":"Zájemce obchodníka"}', null, false, 'admin-test-zajemce-01')) ->> 'ok')::boolean, true, '6 obchodník: založí zájemce');
 select testy.rovno((select count(*)::int from public.crm_zajemci_cti()), 1, '6 obchodník: čte zájemce (přes funkci)');
@@ -389,6 +419,11 @@ select testy.rovno(
   (select array_agg(tablename::text || ':' || policyname::text order by 1) from pg_policies where schemaname = 'public' and coalesce(qual, '') || coalesce(with_check, '') ~ 'admin_smi'),
   array['crm_poznamky:crm_poznamky_root', 'crm_ukoly:crm_ukoly_root', 'oznameni_prijemci:oznameni_prijemci_root']::text[],
   '6a politiky otevřené pozvaným = výslovný seznam');
+select testy.rovno(
+  (select array_agg(tablename::text || ':' || cmd || ':' || (replace(qual, ' ', '') ~ '^\(*SELECT\(*(public\.)?je_root_owner\(\)') order by 1) from pg_policies
+    where schemaname = 'public' and tablename in ('crm_zajemci', 'crm_prilezitosti', 'crm_zakaznici', 'crm_kontakty')),
+  array['crm_kontakty:SELECT:true', 'crm_prilezitosti:SELECT:true', 'crm_zajemci:SELECT:true', 'crm_zakaznici:SELECT:true']::text[],
+  '6a tabulky s částkami a kontakty: jediná politika, čtení jen vlastník');
 select testy.rovno(position('je_root_owner()' in (select prosrc from pg_proc where oid = 'public._crm_root()'::regprocedure)) > 0
                and position('_crm_root()' in (select prosrc from pg_proc where oid = 'public.owner_audit_vrat(bigint, text, text)'::regprocedure)) > 0,
   true, '6a _crm_root a owner_audit_vrat zůstaly jen vlastníkovi');
@@ -410,6 +445,11 @@ select testy.rovno((select count(*)::int from public.crm_prilezitosti_cti()), 1,
 select testy.rovno(testy.stav($$select * from public.crm_kontakty_cti()$$), '42501', '6b jen obchod: kontaktní osoby nečte');
 select testy.rovno((select count(*)::int from public.crm_kontakty), 0, '6b jen obchod: kontakty nečte ani přímo z tabulky');
 select testy.rovno(testy.stav(format($$select public.crm_kontakt_uloz(null, null, %L, '{"jmeno":"X"}', 'admin-test-kontakt-01')$$, (select id from testy.z))), '42501', '6b jen obchod: kontakt nezaloží');
+-- Ani oklikou přes založení zájemce: klíč „kontakt“ se bez „kontakty“ vypustí.
+select testy.rovno((public.crm_zajemce_uloz(null, '{"nazev":"Zájemce od obchodu","kontakt":{"jmeno":"Podstrčený","email":"podstrceny@test.local"}}', null, false, 'admin-test-zajemce-05') ->> 'id') is not null, true, '6b jen obchod: zájemce založí');
+reset role;
+select testy.rovno((select count(*)::int from public.crm_kontakty), 1, '6b jen obchod: kontaktní osobu při založení zájemce nezapíše');
+set local role authenticated;
 -- Zápis částky bez „trzby“ se vypustí, ostatní pole se uloží; uložená částka zůstane.
 select public.crm_zajemce_uloz((select id from testy.z), '{"mesto":"Brno","hodnota_mesicne":5}', null, false, 'admin-test-zajemce-03');
 select public.crm_zakaznik_uloz('ad000000-0000-4000-8000-00000000a001', '{"vztah":"rozvoj","podminky":"přepsáno"}', null, null, 'admin-test-zakaznik-02');
@@ -420,6 +460,10 @@ select testy.rovno((select count(*)::int from public.owner_audit where akce = 'k
 set local role authenticated;
 -- Obchodník (obchod + kontakty, bez tržeb): kontakty čte a je to v záznamu.
 select testy.jako('ad000000-0000-4000-8000-0000000000b1');
+-- Záznam o čtení nejde předem potlačit: serverové zápisy nemají klíč, který by klient obsadil.
+select public.crm_ukol_uloz(null, jsonb_build_object('nazev', 'Obsazení klíče', 'zajemce_id', (select id from testy.z)), 'admin:kontakty:crm:ad000000-0000-4000-8000-0000000000b1:' || to_char(now() at time zone 'Europe/Prague', 'YYYY-MM-DD'));
+select public.crm_ukol_uloz(null, jsonb_build_object('nazev', 'Obsazení klíče 2', 'zajemce_id', (select id from testy.z)), 'pokus:sprava_lidi:ad000000-0000-4000-8000-0000000000b1:' || to_char(now(), 'YYYY-MM-DD-HH24'));
+select testy.rovno((public.admin_clovek_pozvi('podstrceny2@test.local', null, array['servisy'], null) ->> 'ok')::boolean, false, '6b obchodník lidi nepozve');
 select testy.rovno((select email from public.crm_kontakty_cti()), 'jan@test.local', '6b obchodník: kontaktní osoby čte');
 select count(*) from public.crm_kontakty_cti();
 select testy.rovno((select count(*)::int from public.crm_zajemci_cti() where hodnota_mesicne is not null), 0, '6b obchodník: částky nevidí');
@@ -431,6 +475,9 @@ select testy.rovno((select hodnota_mesicne::int from public.crm_zajemci_cti() wh
 reset role;
 select testy.rovno((select string_agg(nove ->> 'zdroj', ',' order by nove ->> 'zdroj') from public.owner_audit where entita = 'admin_akce' and akce = 'kontakty_zobrazeni' and kdo = 'ad000000-0000-4000-8000-0000000000b1'),
                    'crm', '6b obchodník: čtení kontaktů z obchodu je v záznamu jednou za den');
+select testy.rovno(testy.pokusu('sprava_lidi', 'ad000000-0000-4000-8000-0000000000b1') >= 1, true, '6b pokus je v záznamu i po pokusu obsadit klíč');
+select testy.rovno((select count(*)::int from public.owner_audit where entita in ('admin_akce', 'admin_pokus', 'admin_clovek', 'oznameni') and klic is not null), 0, '6b serverové zápisy nemají klíč (nejde je předem obsadit)');
+select testy.rovno((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname in ('_admin_audit', '_admin_audit_za', '_admin_pokus', '_admin_kontakty_zaznam') and prosrc ~ 'klic'), 0, '6b zápisové funkce s klíčem vůbec nepracují');
 select testy.rovno((select string_agg(nove ->> 'zdroj', ',' order by nove ->> 'zdroj') from public.owner_audit where entita = 'admin_akce' and akce = 'kontakty_zobrazeni' and kdo = 'ad000000-0000-4000-8000-0000000000b4'),
                    'crm,fakturace', '6b čtení fakturačních kontaktů (jobi_faktury_servisy) i kontaktů z obchodu je v záznamu, každé jednou za den');
 select testy.rovno((select count(*)::int from public.owner_audit where akce = 'kontakty_zobrazeni' and kdo = '00000000-0000-0000-0000-0000000000a1'), 0, '6b čtení vlastníka se nezapisuje');
@@ -482,9 +529,9 @@ select testy.rovno((select kdo_email from public.owner_audit where entita = 'adm
 select testy.rovno((select count(*)::int from public.owner_audit where entita = 'admin_clovek' and akce = 'pozvani'), 8, '8 osm pozvání v auditu');
 select testy.rovno((select count(*)::int from public.owner_audit where entita = 'admin_clovek' and akce = 'prijeti'), 7, '8 sedm přijetí v auditu');
 select testy.rovno((select count(*) > 0 from public.owner_audit where entita = 'admin_pokus' and akce = 'sprava_lidi' and kdo = 'ad000000-0000-4000-8000-0000000000b6'), true, '8 vlastník vidí pokusy cizího účtu o správu lidí');
-select testy.rovno((select count(*)::int from public.owner_audit where nove::text ~ '"overeni"' or nove::text ~ (select o ->> 'overeni' from testy.oc)), 0, '8 ověřovací kódy v auditu nejsou');
+select testy.rovno((select count(*)::int from public.owner_audit where nove ? 'overeni' or puvodni ? 'overeni' or nove::text ~ (select o ->> 'overeni' from testy.oc) or nove::text ~ (select o ->> 'overeni' from testy.oc2)), 0, '8 ověřovací kódy v auditu nejsou');
 select testy.rovno((select kdo from public.owner_audit where entita = 'admin_clovek' and akce = 'prijeti' and entita_id = (select id::text from testy.kody where kdo = 'obchodnik')), 'ad000000-0000-4000-8000-0000000000b1'::uuid, '8 přijetí je zapsané na pozvaného');
-select testy.rovno((select count(*)::int from public.owner_audit where entita = 'admin_clovek' and akce = 'pozvani_znovu'), 1, '8 opakované pozvání v auditu');
+select testy.rovno((select count(*)::int from public.owner_audit where entita = 'admin_clovek' and akce = 'pozvani_znovu'), 2, '8 opakovaná pozvání v auditu');
 select testy.rovno((select count(*)::int from public.owner_audit where nove::text ~ (select string_agg(kod, '|') from testy.kody)), 0, '8 kódy pozvánek v auditu nejsou');
 select testy.rovno(testy.stav($$delete from public.owner_audit where entita = 'admin_clovek'$$), '42501', '8 ani vlastník audit nesmaže');
 select testy.rovno(testy.stav($$update public.owner_audit set duvod = 'x' where entita = 'admin_clovek'$$), '42501', '8 ani vlastník audit nezmění');

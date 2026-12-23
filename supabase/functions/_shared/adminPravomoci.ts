@@ -88,3 +88,33 @@ export function detailNaroku(modul: string, po: { platnost: string | null; kvota
     puvodni: pred ? { aktivni: pred.active === true, platnost: pred.valid_until ?? null, kvota: pred.quota ?? null } : null,
   };
 }
+
+const JEN_VLASTNIK_SNIZUJE = "Snížit nebo zrušit počet (členové, pobočky, SMS) smí jen vlastník – servis by to mohlo zamknout.";
+
+/**
+ * Pozvaný s „tarify“ nesmí u modulů počítaných na kusy nic snížit: zrušit nárok,
+ * snížit počet (ani z „bez omezení“ na číslo), zkrátit platnost, ani nastavit
+ * počet pod to, kolik servis právě využívá. Jinak by snížením zamkl cizí servis.
+ * Vrací důvod odmítnutí, nebo null. Vlastník smí vše.
+ */
+export function kvotaOdmitnuta(o: {
+  vlastnik: boolean; kvotovy: boolean; akce: "grant" | "revoke";
+  nova: number | null; novaPlatnost: string | null; puvodni: StavNaroku; vyuziti: number | null; ted?: Date;
+}): string | null {
+  if (o.vlastnik || !o.kvotovy) return null;
+  if (o.akce === "revoke") return JEN_VLASTNIK_SNIZUJE;
+  const ted = (o.ted ?? new Date()).getTime();
+  const cas = (d: string | null | undefined) => (d ? new Date(d).getTime() : null);
+  const stara = cas(o.puvodni?.valid_until);
+  const plati = !!o.puvodni && o.puvodni.active === true && (stara === null || (Number.isFinite(stara) && stara > ted));
+  if (plati) {
+    const puvodniPocet = o.puvodni?.quota ?? null;
+    if (o.nova !== null && (puvodniPocet === null || o.nova < puvodniPocet)) return JEN_VLASTNIK_SNIZUJE;
+    const novaDo = cas(o.novaPlatnost);
+    if (novaDo !== null && (stara === null || !Number.isFinite(novaDo) || novaDo < stara)) return JEN_VLASTNIK_SNIZUJE;
+  }
+  if (o.nova !== null && o.vyuziti !== null && o.nova < o.vyuziti) {
+    return `Servis teď využívá ${o.vyuziti}. Nižší počet smí nastavit jen vlastník.`;
+  }
+  return null;
+}
