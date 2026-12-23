@@ -15,7 +15,7 @@
  * odeslání nebo cíle). Přeprava musí mít servis zapnutou v preprava_dpd
  * (zapíná majitel aplikace v Owner) a klíč DPD ve Vaultu.
  *
- * Postup a pasti DPD převzaté z ověřeného zákaznického toku servis.iswap
+ * Postup a pasti DPD převzaté z ověřeného zákaznického toku servis.example
  * (audit docs/dpd-preprava-audit.md tamtéž, 23. 10. 2026) – viz _shared/dpd.ts.
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -148,7 +148,7 @@ async function vytvorit(svc: Svc, uid: string, body: Record<string, unknown>) {
   const adresaPlatce = vyberAdresuPlatce(seznamAdres, hlavni.address_zip ?? undefined, zalohaPlatce);
   // Pobočka odeslání jako registrovaná adresa účtu → běžná zásilka Standard.
   const registrovana = registrovanaAdresa(seznamAdres, z1.address_zip);
-  // Cíl je registrovaná adresa (Brno → Praha) → zásilka jako zákaznický svoz na servis.iswap.cz.
+  // Cíl je registrovaná adresa (Brno → Praha) → zásilka jako zákaznický svoz na servis.example.cz.
   const prijemceJeUcet = !!registrovanaAdresa(seznamAdres, z2.address_zip);
 
   const reference = `Z-${String(z.cislo).padStart(4, "0")}`;

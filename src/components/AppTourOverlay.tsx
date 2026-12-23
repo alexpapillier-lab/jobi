@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { NavKey } from "../layout/Sidebar";
 import {
@@ -13,6 +13,8 @@ import {
   WarningIcon,
   WrenchIcon,
 } from "./icons";
+import { useNovyVzhled } from "../theme/useNovyVzhled";
+import { umistiBublinu, type Obdelnik, type UmisteniBubliny } from "../lib/umisteniBubliny";
 
 export type TourStep = {
   page: NavKey;
@@ -113,6 +115,8 @@ type AppTourOverlayProps = {
   onNext: () => void;
   onPrev: () => void;
   onClose: () => void;
+  /** Nový vzhled: přerušit průvodce a zapamatovat krok (bez označení za zhlédnutý). */
+  onPozdeji?: () => void;
 };
 
 const SPOTLIGHT_PADDING = 10;
@@ -207,6 +211,83 @@ function useTourTarget(active: boolean, page: NavKey, selector: string | undefin
   return rect;
 }
 
+/**
+ * Bublina průvodce v novém vzhledu: sedí přímo u prvku, o kterém krok mluví,
+ * a šipkou na něj ukazuje. Bez prvku (úvodní a závěrečný krok) je dole
+ * uprostřed. Esc průvodce zavře stejně jako křížek.
+ */
+function BublinaPruvodce({ cil, step, stepIndex, celkem, onNext, onPrev, onClose, onPozdeji }: {
+  cil: Obdelnik | null;
+  step: TourStep;
+  stepIndex: number;
+  celkem: number;
+  onNext: () => void;
+  onPrev: () => void;
+  onClose: () => void;
+  onPozdeji?: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [misto, setMisto] = useState<UmisteniBubliny | null>(null);
+  const cx = cil?.x, cy = cil?.y, cw = cil?.width, ch = cil?.height;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const prepocitej = () => {
+      const z = meritkoDokumentu();
+      const dalsi = umistiBublinu(
+        cx == null || cy == null || cw == null || ch == null ? null : { x: cx, y: cy, width: cw, height: ch },
+        { width: el.offsetWidth, height: el.offsetHeight },
+        { width: window.innerWidth / z, height: window.innerHeight / z },
+      );
+      setMisto((p) => (p && p.x === dalsi.x && p.y === dalsi.y && p.strana === dalsi.strana && p.sipka === dalsi.sipka ? p : dalsi));
+    };
+    prepocitej();
+    window.addEventListener("resize", prepocitej);
+    return () => window.removeEventListener("resize", prepocitej);
+  }, [cx, cy, cw, ch, stepIndex, step.description]);
+
+  useEffect(() => {
+    const naKlavesu = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      // Esc nejdřív patří oknu nebo nabídce, kterou si člověk podle kroku otevřel.
+      const bublina = ref.current;
+      const okno = (e.target as HTMLElement | null)?.closest<HTMLElement>('[role="dialog"], [role="menu"]');
+      if (okno && okno !== bublina) return;
+      for (const o of document.querySelectorAll<HTMLElement>('[role="dialog"], [aria-modal="true"]')) if (o !== bublina && o.getAttribute("aria-hidden") !== "true" && o.getClientRects().length > 0) return;
+      onClose();
+    };
+    window.addEventListener("keydown", naKlavesu);
+    return () => window.removeEventListener("keydown", naKlavesu);
+  }, [onClose]);
+
+  const posledni = stepIndex === celkem - 1;
+  const sipka: CSSProperties | undefined = !misto || misto.strana === "volne" ? undefined
+    : misto.strana === "pod" || misto.strana === "nad" ? { left: misto.sipka } : { top: misto.sipka };
+  return (
+    <div
+      ref={ref}
+      className="pv-bublina"
+      data-strana={misto?.strana ?? "volne"}
+      role="dialog"
+      aria-label={`Průvodce: ${step.title}`}
+      style={{ left: misto?.x ?? 0, top: misto?.y ?? 0, visibility: misto ? "visible" : "hidden" }}
+    >
+      {sipka && <span className="pv-bublina__sipka" style={sipka} aria-hidden="true" />}
+      <div className="pv-bublina__hlava">
+        <h3>{step.title}</h3>
+        <button type="button" className="pv-bublina__x" onClick={onClose} aria-label="Zavřít průvodce" title="Zavřít (Esc)">×</button>
+      </div>
+      <p>{step.description}</p>
+      <div className="pv-bublina__postup" aria-hidden="true"><i style={{ width: `${((stepIndex + 1) / celkem) * 100}%` }} /></div>
+      <div className="pv-bublina__pata">
+        <span className="pv-bublina__kolik">{stepIndex + 1} z {celkem}{onPozdeji && !posledni && stepIndex > 0 ? <> · <button type="button" className="pv-bublina__pozdeji" onClick={onPozdeji} title="Průvodce si zapamatuje krok; pokračovat jde z Oznámení">Později</button></> : null}</span>
+        {stepIndex > 0 && <button type="button" className="pv-bublina__tl" onClick={onPrev}>Zpět</button>}
+        <button type="button" className="pv-bublina__tl pv-bublina__tl--hlavni" onClick={posledni ? onClose : onNext}>{posledni ? "Hotovo" : "Další"}</button>
+      </div>
+    </div>
+  );
+}
+
 export function AppTourOverlay({
   active,
   stepIndex,
@@ -215,11 +296,13 @@ export function AppTourOverlay({
   onNext,
   onPrev,
   onClose,
+  onPozdeji,
 }: AppTourOverlayProps) {
   const step = steps[stepIndex] ?? null;
   const onStepPage = step ? activePage === step.page : false;
   const targetRect = useTourTarget(active && !!step && onStepPage, step?.page ?? "home", step?.selector);
   useKlikyKroku(active && onStepPage, step);
+  const novyVzhled = useNovyVzhled();
 
   if (!active || steps.length === 0) return null;
   if (!step) return null;
@@ -476,10 +559,11 @@ export function AppTourOverlay({
                 top: dira.y,
                 width: dira.w,
                 height: dira.h,
-                borderRadius: 16,
+                borderRadius: novyVzhled ? 12 : 16,
                 boxShadow: `0 0 0 9999px ${BACKDROP_COLOR}`,
                 pointerEvents: "none",
-                border: "3px solid var(--accent)",
+                border: novyVzhled ? "2px solid var(--accent)" : "3px solid var(--accent)",
+                transition: novyVzhled ? "left 0.3s ease, top 0.3s ease, width 0.3s ease, height 0.3s ease" : undefined,
                 boxSizing: "border-box",
               }}
             />
@@ -487,7 +571,12 @@ export function AppTourOverlay({
         </div>,
         document.body
       )}
-      {createPortal(
+      {novyVzhled ? createPortal(
+        <div style={{ ...vrstva, zIndex: 10500 }}>
+          <BublinaPruvodce cil={dira ? { x: dira.x, y: dira.y, width: dira.w, height: dira.h } : null} step={step} stepIndex={stepIndex} celkem={steps.length} onNext={onNext} onPrev={onPrev} onClose={onClose} onPozdeji={onPozdeji} />
+        </div>,
+        document.body
+      ) : createPortal(
         // Karta zvlášť a výš (nad dialogy 10000 – pozvánka, potvrzení): ať ji
         // dialog, který si uživatel podle kroku otevřel, nepřekryje a Další
         // jde vždycky kliknout.
