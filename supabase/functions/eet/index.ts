@@ -5,8 +5,9 @@
  *   { action: "odeslat", trzbaId }      → hned po platbě: odešle tu tržbu (člen, který ji vidí)
  *   { action: "odeslat", serviceId }    → „Odeslat čekající“: až 20 tržeb servisu
  *   { action: "certifikat", nastaveniId, p12, heslo, prepsatEic? } → nahraje / vymění certifikát (majitel, správce);
- *       EIČ se doplní z certifikátu, když ještě není vyplněné. Jiné než vyplněné EIČ → 409 { kod: "eic_nesedi" };
- *       s prepsatEic: true se EIČ nastavení přepíše podle certifikátu.
+ *       EIČ se doplní z certifikátu, když ještě není vyplněné a certifikát odpovídá IČO firmy (CZ + IČO).
+ *       Neodpovídá-li (jiné číslo, fyzická osoba) → 409 { kod: "eic_potvrdit" }; jiné než vyplněné EIČ →
+ *       409 { kod: "eic_nesedi" }. S prepsatEic: true (výslovné potvrzení) se EIČ vezme z certifikátu.
  *   { action: "certifikat_smazat", nastaveniId }      → smaže certifikát (majitel, správce)
  * Z cronu (eet_tick, tajemství z Vaultu):
  *   { secret, action: "fronta" }        → doposílá čekající tržby všech servisů
@@ -159,8 +160,23 @@ async function nahratCertifikat(svc: Svc, user: Svc, uid: string, body: Record<s
   if (!p12) throw new Chyba("Vyberte soubor certifikátu (.p12).");
   if (p12.length > (MAX_P12_BAJTU * 4) / 3 + 4) throw new Chyba("Soubor je na pokladní certifikát příliš velký.");
 
-  const { data: n } = await svc.from("eet_nastaveni").select("id, eic, prostredi").eq("id", nastaveniId).maybeSingle();
+  const { data: n } = await svc.from("eet_nastaveni").select("id, eic, prostredi, service_id, firma_id, branch_id").eq("id", nastaveniId).maybeSingle();
   if (!n) throw new Chyba("Nastavení EET nenalezeno.", 404);
+  // IČO poplatníka – křížová kontrola certifikátu, když EIČ ještě není vyplněné.
+  let icoFirmy = "";
+  if (!n.eic) {
+    if (n.firma_id) {
+      const { data: f } = await svc.from("firmy").select("ico").eq("id", n.firma_id).maybeSingle();
+      icoFirmy = String(f?.ico ?? "");
+    } else if (n.branch_id) {
+      const { data: b } = await svc.from("branches").select("ico").eq("id", n.branch_id).maybeSingle();
+      icoFirmy = String(b?.ico ?? "");
+    } else {
+      const { data: ss } = await svc.from("service_settings").select("config").eq("service_id", n.service_id).maybeSingle();
+      icoFirmy = String((ss?.config as { companyData?: { ico?: unknown } } | null)?.companyData?.ico ?? "");
+    }
+    icoFirmy = icoFirmy.replace(/\D/g, "");
+  }
 
   let r;
   try {
@@ -173,9 +189,19 @@ async function nahratCertifikat(svc: Svc, user: Svc, uid: string, body: Record<s
   if (!RE_EIC.test(r.cn)) throw new Chyba("Certifikát nepatří poplatníkovi EET – nahrajte pokladní certifikát z DIS+.");
   // Na Playgroundu jde i veřejný testovací certifikát (zkušební provoz); v produkci jen certifikát firmy.
   // EIČ se nezadává předem: prázdné se doplní z certifikátu, jiné se přepíše jen na výslovné přání.
-  const rozhodnuti = eicPoNahrani(r.cn, n.eic, n.prostredi === "produkce" ? "produkce" : "playground", body.prepsatEic === true);
+  // Bez vyplněného EIČ se certifikát přijme rovnou jen tehdy, když odpovídá IČO firmy (CZ + IČO);
+  // jinak až po výslovném potvrzení – ať se omylem neuloží certifikát jiného poplatníka.
+  const rozhodnuti = eicPoNahrani(r.cn, n.eic, n.prostredi === "produkce" ? "produkce" : "playground", { potvrzeno: body.prepsatEic === true, icoFirmy });
   if (!rozhodnuti.ok) {
-    throw new Chyba(`Certifikát je vydaný pro EIČ ${eicProZobrazeni(r.cn)}, v nastavení je ${eicProZobrazeni(n.eic)}.`, 409, "eic_nesedi");
+    if (rozhodnuti.duvod === "nesedi") {
+      throw new Chyba(`Certifikát je vydaný pro EIČ ${eicProZobrazeni(r.cn)}, v nastavení je ${eicProZobrazeni(n.eic)}.`, 409, "eic_nesedi");
+    }
+    // Delší EIČ = fyzická osoba (CZ + rodné číslo): ukazuje se jen konec, k potvrzení to stačí.
+    throw new Chyba(
+      r.cn.length > 10
+        ? `Certifikát je vystaven na EIČ ${eicProZobrazeni(r.cn)}. Potvrďte, že patří této firmě.`
+        : `Certifikát je vystaven na jiné číslo (${r.cn}) než IČO firmy (${icoFirmy || "není vyplněné"}).`,
+      409, "eic_potvrdit");
   }
   if (r.platnyDo.getTime() < Date.now()) throw new Chyba(`Certifikát vypršel ${r.platnyDo.toISOString().slice(0, 10)}.`);
 

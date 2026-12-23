@@ -47,7 +47,7 @@ V kartě firmy vyberte, kdo tržby eviduje:
 
 - **Eviduje Jobi**: postupujte shora dolů.
   1. **Pokladní certifikát**: vyberte soubor .p12 z DIS+, zadejte jeho heslo a klikněte na **Nahrát**.
-  2. **EIČ**: nemusíte ho opisovat, Jobi si ho přečte z certifikátu. Když už je vyplněné a certifikát je vydaný pro jiné, Jobi certifikát neuloží a nabídne **Použít EIČ z certifikátu**. Použijte ho jen tehdy, když je správně certifikát; jinak nahrajte certifikát té firmy.
+  2. **EIČ**: nemusíte ho opisovat, Jobi si ho přečte z certifikátu. Když certifikát neodpovídá IČO firmy (u fyzické osoby vždy, její EIČ není IČO), Jobi se nejdřív zeptá, jestli certifikát opravdu patří této firmě. Když už je vyplněné a certifikát je vydaný pro jiné, Jobi certifikát neuloží a nabídne **Použít EIČ z certifikátu**. Použijte ho jen tehdy, když je správně certifikát; jinak nahrajte certifikát té firmy.
   3. **Čísla provozoven**: vyplňte číslo evidenční jednotky u každé pobočky, kde firma přijímá platby. Ostatní pobočky nechte prázdné.
   4. Klikněte na **Zapnout EET**.
 
@@ -77,7 +77,7 @@ Když nějaká tržba vyžaduje řešení nebo čeká déle než hodinu, ukáže
 
 **Dvě zařízení naráz.** Když zakázku mezitím zaplatil někdo jiný (třeba kolega na druhém počítači), Jobi vaši platbu nezapíše a ukáže, kolik už je zaplaceno. Okno se zavře. Zkontrolujte částku a případný doplatek zapište znovu.
 
-**Víc firem v servisu:** každá firma má vlastní nastavení EET – jedno na IČO. Pobočka s vlastním IČO má vlastní kartu jen tehdy, když to IČO nemá hlavní firma ani žádná firma v {{nastaveni:service_firmy}}. Pobočka se stejným IČO, jako má některá firma, eviduje pod kartou té firmy (stejný certifikát i řada čísel tržeb) a v její kartě má jen vlastní číslo provozovny. Když jedna firma v jobi eviduje a druhá EET nastavenou nemá, platby té druhé se neevidují. Pokladna na to upozorní červeným pruhem **EET: některé platby se neevidují** s názvem firmy, počtem plateb a částkou. Správce servisu jí EET nastaví v {{nastaveni:service_eet}}; když firma eviduje v jiném systému, zvolí **Jiný systém** a upozornění zmizí. Platby zapsané před nastavením se dodatečně neodešlou.
+**Víc firem v servisu:** každá firma má vlastní nastavení EET – jedno na IČO. Pobočka s vlastním IČO má vlastní kartu jen tehdy, když to IČO nemá hlavní firma ani žádná firma v {{nastaveni:service_firmy}}. Pobočka se stejným IČO, jako má některá firma, eviduje pod kartou té firmy (stejný certifikát i řada čísel tržeb) a v její kartě má jen vlastní číslo provozovny. Totéž se stane samo, když shoda vznikne později – třeba když pobočce nebo firmě změníte IČO: dosavadní nastavení pobočky i řada čísel tržeb přejdou pod firmu. Když jedna firma v jobi eviduje a druhá EET nastavenou nemá, platby té druhé se neevidují. Pokladna na to upozorní červeným pruhem **EET: některé platby se neevidují** s názvem firmy, počtem plateb a částkou. Správce servisu jí EET nastaví v {{nastaveni:service_eet}}; když firma eviduje v jiném systému, zvolí **Jiný systém** a upozornění zmizí. Platby zapsané před nastavením se dodatečně neodešlou.
 
 ## Výpadek internetu
 

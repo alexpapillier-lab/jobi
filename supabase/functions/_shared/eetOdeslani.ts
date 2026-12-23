@@ -29,6 +29,7 @@ import {
   type EetData,
   type EetProstredi,
   type EetVarovani,
+  eicProZobrazeni,
 } from "./eet.ts";
 import type { EetTajemstvi } from "./eetSifra.ts";
 
@@ -101,17 +102,29 @@ export function certifikatSedi(cn: string, eic: string | null, prostredi: EetPro
 
 /**
  * Co s EIČ při nahrání certifikátu:
- *   – EIČ ještě není vyplněné → vezme se z certifikátu (CN), nic se nezadává ručně,
  *   – EIČ sedí → beze změny,
- *   – EIČ je jiné → odmítnout; přepíše se jen na výslovné přání (prepsat),
+ *   – EIČ ještě není vyplněné → vezme se z certifikátu (CN), ale jen když CN
+ *     odpovídá IČO firmy (CZ + IČO, právnická osoba). Jinak – jiné číslo, firma
+ *     bez IČO, fyzická osoba (CZ + rodné číslo) – až po výslovném potvrzení,
+ *     aby se omylem neuložil certifikát jiného poplatníka,
+ *   – EIČ je jiné → odmítnout; přepíše se jen na výslovné přání,
  *   – veřejný testovací certifikát na Playgroundu → EIČ firmy se nemění
  *     (jeho CN je sdílené testovací EIČ, ne EIČ firmy).
  * eic v odpovědi = nová hodnota k uložení, null = neměnit.
+ * duvod: "nesedi" = vyplněné EIČ je jiné, "potvrdit" = EIČ chybí a certifikát neodpovídá IČO firmy.
  */
-export function eicPoNahrani(cn: string, eic: string | null, prostredi: EetProstredi, prepsat = false): { ok: true; eic: string | null } | { ok: false } {
-  if (TESTOVACI_EIC.has(cn)) return prostredi === "playground" || !eic || eic === cn ? { ok: true, eic: null } : { ok: false };
-  if (!eic || prepsat) return { ok: true, eic: eic === cn ? null : cn };
-  return eic === cn ? { ok: true, eic: null } : { ok: false };
+export function eicPoNahrani(
+  cn: string,
+  eic: string | null,
+  prostredi: EetProstredi,
+  volby: { potvrzeno?: boolean; icoFirmy?: string | null } = {},
+): { ok: true; eic: string | null } | { ok: false; duvod: "nesedi" | "potvrdit" } {
+  if (TESTOVACI_EIC.has(cn)) return prostredi === "playground" || !eic || eic === cn ? { ok: true, eic: null } : { ok: false, duvod: "nesedi" };
+  if (eic === cn) return { ok: true, eic: null };
+  if (volby.potvrzeno) return { ok: true, eic: cn };
+  if (eic) return { ok: false, duvod: "nesedi" };
+  const ico = String(volby.icoFirmy ?? "").replace(/\D/g, "");
+  return ico.length === 8 && cn === `CZ${ico}` ? { ok: true, eic: cn } : { ok: false, duvod: "potvrdit" };
 }
 
 export const TEXT_PRODUKCE_ZAKAZANA = "Odesílání do ostré EET zatím není v Jobi zapnuté – tržba počká.";
@@ -153,7 +166,8 @@ export async function odesliTrzbu(t: TrzbaKOdeslani, z: Zavislosti): Promise<Vys
   }
   if (!cert) return odmitnuto(TEXT_CHYBI_CERTIFIKAT);
   if (cert.cn && !certifikatSedi(cert.cn, t.eic, t.prostredi)) {
-    return odmitnuto(`Certifikát EET patří ${cert.cn}, tržba je za ${t.eic} – nahrajte certifikát této firmy.`);
+    // Text jde do eet_trzby.chyba_text a eet_pokusy – EIČ fyzické osoby (rodné číslo) jen zkráceně.
+    return odmitnuto(`Certifikát EET patří ${eicProZobrazeni(cert.cn)}, tržba je za ${eicProZobrazeni(t.eic)} – nahrajte certifikát této firmy.`);
   }
   // Zkušební provoz s veřejným testovacím certifikátem: EIČ firmy na Playground nejde.
   // Jen ve zprávě – kontrola před odesláním (predOdeslanim) dál porovnává uložená Data tržby.

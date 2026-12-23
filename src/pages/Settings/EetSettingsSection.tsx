@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Button, Card, Input, Pill, Segmented, SettingRow, SettingRows } from "../../components/ui";
 import { showToast } from "../../components/Toast";
 import { useBranches } from "../../context/BranchContext";
+import { jenCislice } from "../../lib/branches";
 import { useFirmy } from "../../lib/firmy";
 import { safeLoadCompanyData } from "../../lib/companyData";
 import {
@@ -86,9 +87,16 @@ export function EetSettingsSection({ activeServiceId }: { activeServiceId: strin
   // servisu eviduje pod její kartou (jen má vlastní číslo provozovny).
   const icaFirem = firmy.map((f) => f.ico);
   const pobockySIco = branches.filter((b) => samostatnyPoplatnik(b.ico, hlavni.ico, icaFirem));
+  // Archivovaná firma kartu nemá – kromě té, pod kterou se dál eviduje: má
+  // zapnuté nastavení, nebo pod ni podle IČO patří pobočka (a žádná jiná firma to IČO nemá).
+  const archivovanaEviduje = (f: (typeof firmy)[number]) =>
+    (nastaveniFirmy(nastaveni, f.id)?.rezim ?? "vypnuto") !== "vypnuto"
+    || (jenCislice(f.ico) !== ""
+      && branches.some((b) => jenCislice(b.ico) === jenCislice(f.ico))
+      && !firmy.some((g) => !g.archivovana && jenCislice(g.ico) === jenCislice(f.ico)));
   const seznam: FirmaEet[] = [
     { firmaId: null, branchId: null, nazev: hlavni.name || "Hlavní firma", dic: hlavni.dic },
-    ...firmy.filter((f) => !f.archivovana).map((f) => ({ firmaId: f.id, branchId: null, nazev: f.nazev, dic: f.dic })),
+    ...firmy.filter((f) => !f.archivovana || archivovanaEviduje(f)).map((f) => ({ firmaId: f.id, branchId: null, nazev: f.archivovana ? `${f.nazev} (archivovaná firma)` : f.nazev, dic: f.dic })),
     ...pobockySIco.map((b) => ({ firmaId: null, branchId: b.id, nazev: `${b.companyName.trim() || b.name} (pobočka ${b.name}, IČO ${b.ico.trim()})`, dic: b.dic })),
   ];
   // Samostatná pobočka eviduje pod sebou; firmám zbývají pobočky bez IČO a pobočky se shodným IČO.
@@ -363,7 +371,8 @@ function Certifikat({ nastaveni: n, dni, zajistiNastaveni, onZmena, nazev }: { n
   const [pracuji, setPracuji] = useState(false);
   const [vstup, setVstup] = useState(0);
   // Certifikát je vydaný pro jiné EIČ, než je vyplněné: text hlášky + nabídka přepsání.
-  const [nesedi, setNesedi] = useState<string | null>(null);
+  // Totéž okno slouží i potvrzení, když EIČ chybí a certifikát neodpovídá IČO firmy.
+  const [nesedi, setNesedi] = useState<{ text: string; potvrdit: boolean } | null>(null);
 
   const nahrat = async (prepsatEic = false) => {
     if (!soubor) return;
@@ -377,8 +386,8 @@ function Certifikat({ nastaveni: n, dni, zajistiNastaveni, onZmena, nazev }: { n
       await onZmena();
       showToast(`Certifikát uložen (platí do ${datum(r.platnyDo)}).${r.eicDoplneno ? " EIČ se doplnilo z certifikátu." : ""}`, "success");
     } catch (e) {
-      if (e instanceof ChybaEet && e.kod === "eic_nesedi") {
-        setNesedi(e.message);
+      if (e instanceof ChybaEet && (e.kod === "eic_nesedi" || e.kod === "eic_potvrdit")) {
+        setNesedi({ text: e.message, potvrdit: e.kod === "eic_potvrdit" });
         await onZmena().catch(() => undefined);
       } else {
         showToast(e instanceof Error ? e.message : "Certifikát se nepodařilo nahrát.", "error");
@@ -425,9 +434,9 @@ function Certifikat({ nastaveni: n, dni, zajistiNastaveni, onZmena, nazev }: { n
       </div>
       {nesedi ? (
         <div role="alert" style={{ display: "grid", gap: 8, padding: "10px 12px", border: "1px solid var(--warning, #d97706)", borderRadius: "var(--radius-md, 10px)", background: "var(--warning-soft, transparent)", fontSize: 13 }}>
-          <span>{nesedi} Certifikát se neuložil. Je-li správně certifikát, použijte jeho EIČ. Je-li správně vyplněné EIČ, nahrajte certifikát té firmy.</span>
+          <span>{nesedi.text} Certifikát se zatím neuložil. {nesedi.potvrdit ? "Patří-li certifikát této firmě, potvrďte to. Jinak vyberte certifikát správné firmy." : "Je-li správně certifikát, použijte jeho EIČ. Je-li správně vyplněné EIČ, nahrajte certifikát té firmy."}</span>
           <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <Button size="sm" variant="primary" onClick={() => void nahrat(true)} disabled={!soubor || pracuji}>Použít EIČ z certifikátu</Button>
+            <Button size="sm" variant="primary" onClick={() => void nahrat(true)} disabled={!soubor || pracuji}>{nesedi.potvrdit ? "Ano, použít EIČ z certifikátu" : "Použít EIČ z certifikátu"}</Button>
             <Button size="sm" variant="ghost" onClick={() => setNesedi(null)}>Zrušit</Button>
           </span>
         </div>

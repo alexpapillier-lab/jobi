@@ -317,7 +317,7 @@ describe("EET – odeslání tržby z fronty", () => {
     expect(volani[0].telo).not.toContain("CZ12345679");
     // eet_odesilam porovnává uložená Data tržby → dostane EIČ firmy, ne testovací.
     expect(kontrola).toEqual(["CZ12345679"]);
-    expect((await odesliTrzbu({ ...firmy, prostredi: "produkce" }, testovaci)).text).toMatch(/patří CZ683555118/);
+    expect((await odesliTrzbu({ ...firmy, prostredi: "produkce" }, testovaci)).text).toMatch(/patří CZ••••••118, tržba je za CZ12345679/);
     expect(volani).toHaveLength(1);
     expect(certifikatSedi("CZ00000019", "CZ12345679", "playground")).toBe(true);
     expect(certifikatSedi("CZ00000019", "CZ12345679", "produkce")).toBe(false);
@@ -380,22 +380,31 @@ describe("jeden poplatník (IČO) = jedna karta EET", () => {
 });
 
 describe("EIČ z certifikátu", () => {
-  it("prázdné EIČ se doplní, shodné zůstane, jiné se bez souhlasu nepřepíše", async () => {
+  it("prázdné EIČ se doplní jen z certifikátu, který odpovídá IČO firmy", async () => {
     const { eicPoNahrani } = await import("../../supabase/functions/_shared/eetOdeslani.ts");
-    expect(eicPoNahrani("CZ12345678", null, "playground")).toEqual({ ok: true, eic: "CZ12345678" });
-    expect(eicPoNahrani("CZ12345678", null, "produkce")).toEqual({ ok: true, eic: "CZ12345678" });
+    expect(eicPoNahrani("CZ12345678", null, "playground", { icoFirmy: "123 45 678" })).toEqual({ ok: true, eic: "CZ12345678" });
+    expect(eicPoNahrani("CZ12345678", null, "produkce", { icoFirmy: "12345678" })).toEqual({ ok: true, eic: "CZ12345678" });
+    // jiné číslo, firma bez IČO, fyzická osoba (CZ + rodné číslo) → až po potvrzení
+    expect(eicPoNahrani("CZ12345678", null, "playground", { icoFirmy: "87654321" })).toEqual({ ok: false, duvod: "potvrdit" });
+    expect(eicPoNahrani("CZ12345678", null, "playground")).toEqual({ ok: false, duvod: "potvrdit" });
+    expect(eicPoNahrani("CZ0000000019", null, "playground", { icoFirmy: "12345678" })).toEqual({ ok: false, duvod: "potvrdit" });
+    expect(eicPoNahrani("CZ0000000019", null, "playground", { icoFirmy: "12345678", potvrzeno: true })).toEqual({ ok: true, eic: "CZ0000000019" });
+  });
+
+  it("vyplněné EIČ: shodné zůstane, jiné se bez souhlasu nepřepíše", async () => {
+    const { eicPoNahrani } = await import("../../supabase/functions/_shared/eetOdeslani.ts");
     expect(eicPoNahrani("CZ12345678", "CZ12345678", "produkce")).toEqual({ ok: true, eic: null });
-    expect(eicPoNahrani("CZ12345678", "CZ87654321", "playground")).toEqual({ ok: false });
-    expect(eicPoNahrani("CZ12345678", "CZ87654321", "produkce", true)).toEqual({ ok: true, eic: "CZ12345678" });
+    expect(eicPoNahrani("CZ12345678", "CZ87654321", "playground", { icoFirmy: "12345678" })).toEqual({ ok: false, duvod: "nesedi" });
+    expect(eicPoNahrani("CZ12345678", "CZ87654321", "produkce", { potvrzeno: true })).toEqual({ ok: true, eic: "CZ12345678" });
   });
 
   it("veřejný testovací certifikát EIČ firmy nemění a v ostrém provozu k cizímu EIČ nejde", async () => {
     const { eicPoNahrani } = await import("../../supabase/functions/_shared/eetOdeslani.ts");
     expect(eicPoNahrani("CZ00000019", null, "playground")).toEqual({ ok: true, eic: null });
     expect(eicPoNahrani("CZ00000019", "CZ12345678", "playground")).toEqual({ ok: true, eic: null });
-    expect(eicPoNahrani("CZ00000019", "CZ12345678", "playground", true)).toEqual({ ok: true, eic: null });
-    expect(eicPoNahrani("CZ00000019", "CZ12345678", "produkce")).toEqual({ ok: false });
-    expect(eicPoNahrani("CZ00000019", "CZ12345678", "produkce", true)).toEqual({ ok: false });
+    expect(eicPoNahrani("CZ00000019", "CZ12345678", "playground", { potvrzeno: true })).toEqual({ ok: true, eic: null });
+    expect(eicPoNahrani("CZ00000019", "CZ12345678", "produkce")).toEqual({ ok: false, duvod: "nesedi" });
+    expect(eicPoNahrani("CZ00000019", "CZ12345678", "produkce", { potvrzeno: true })).toEqual({ ok: false, duvod: "nesedi" });
   });
 
   it("delší EIČ (fyzická osoba) se v hláškách ukazuje jen koncem", async () => {
