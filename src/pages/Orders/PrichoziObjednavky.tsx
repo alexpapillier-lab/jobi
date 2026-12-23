@@ -77,7 +77,7 @@ export function useObjednavky(activeServiceId: string | null, upozornitNaNove = 
 }
 
 /**
- * Detail zakázky: „Z objednávky SRV-2026-0123 (servis.iswap.cz)“ a pod tím
+ * Detail zakázky: „Z objednávky SRV-2026-0123 (servis.example.cz)“ a pod tím
  * „Elektronicky odsouhlaseno … (ID …)“ s rozbalitelným detailem (čas,
  * metoda, IP, prohlížeč, verze podmínek). Nic z toho = nic se neukáže.
  */

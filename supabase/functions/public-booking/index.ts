@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { otiskKlienta, vyhodnotLimit } from "../_shared/limity.ts";
 import { mailServisuHtml, mailZakaznikoviHtml, predmetServisu, predmetZakaznikovi, type RezervaceMail } from "../_shared/bookingMail.ts";
 import { resendFetch, type PojistkaKlient } from "../_shared/resend.ts";
@@ -47,12 +47,15 @@ const LIMIT_NA_KLIENTA_DEN = 30;
 // Za den na servis (D1) – i malý servis má rezervací jednotky denně; víc je útok.
 const LIMIT_NA_SERVIS_DEN = 100;
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- tabulky nejsou v typech klienta
+type Svc = SupabaseClient<any, any, any>;
+
 type Nastaveni = NastaveniRezervaci;
 
 type Servis = { id: string; name: string | null; nastaveni: Nastaveni; email: string | null; telefon: string | null; adresa: string | null };
 
 /** Servis podle slugu, včetně kontroly modulu a zapnutých rezervací. */
-async function najdiServis(svc: ReturnType<typeof createClient>, slug: string): Promise<Servis | null> {
+async function najdiServis(svc: Svc, slug: string): Promise<Servis | null> {
   if (!slug) return null;
   // `active` schválně: servis vypnutý majitelem aplikace nesmí přijímat
   // rezervace. Databázová hradba se edge funkcí netýká (jede pod service_role),
@@ -71,7 +74,7 @@ async function najdiServis(svc: ReturnType<typeof createClient>, slug: string): 
 const s = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 /** Má servis aspoň jeden z nároků (has_entitlement: aktivní a v platnosti)? */
-async function maNarok(svc: ReturnType<typeof createClient>, serviceId: string, moduly: string[]): Promise<boolean> {
+async function maNarok(svc: Svc, serviceId: string, moduly: string[]): Promise<boolean> {
   for (const m of moduly) {
     const { data } = await svc.rpc("has_entitlement", { p_service_id: serviceId, p_module: m });
     if (data === true) return true;
@@ -85,7 +88,7 @@ async function otiskAdresy(adresa: string): Promise<string> {
   return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function pocet(svc: ReturnType<typeof createClient>, kanal: string, klic: string, minut: number): Promise<number> {
+async function pocet(svc: Svc, kanal: string, klic: string, minut: number): Promise<number> {
   const { data, error } = await svc.rpc("pocet_udalosti", { p_kanal: kanal, p_klic: klic, p_minut: minut });
   // Rozbité počítadlo znamená rezervace bez limitu. Nezavírá se kvůli němu
   // veřejný formulář, ale musí být poznat v logu – jinak by se na to přišlo
@@ -672,7 +675,7 @@ function embedSkript(slug: string): string {
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const url = new URL(req.url);
-  const svc = createClient(Deno.env.get("SUPABASE_URL")!, tajnyKlic()!);
+  const svc: Svc = createClient(Deno.env.get("SUPABASE_URL")!, tajnyKlic()!);
 
   if (req.method === "GET") {
     const slug = (url.searchParams.get("service")?.trim().toLowerCase() ?? "").slice(0, 80);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DOC_TYPES, defaultTemplate, renderDocument, sampleData, DEFAULT_BRAND, DEFAULT_THEME, variablesToDocumentData, migrateV1Config, substitute, isEmptyAfterSubstitution, formatMoney, formatDate, monthsText } from "./index.js";
+import { DOC_TYPES, themeWithStyle, THEME_PRESETS, defaultTemplate, renderDocument, sampleData, DEFAULT_BRAND, DEFAULT_THEME, variablesToDocumentData, migrateV1Config, substitute, isEmptyAfterSubstitution, formatMoney, formatDate, monthsText } from "./index.js";
 
 describe("zápis v rejstříku firmy dokladu", () => {
   const zapis = "zapsaná v obchodním rejstříku vedeném Krajským soudem v Plzni, oddíl C, vložka 1";
@@ -403,5 +403,40 @@ describe("měna v dokumentu (bezpečnostní test 8. 12. 2026)", () => {
     expect(formatMoney(10, "<b>x</b>")).not.toMatch(/[<>]/);
     expect(formatMoney(10, "QQQ")).toContain("QQQ");
     expect(formatMoney(10, "")).toBe(formatMoney(10, "CZK"));
+  });
+});
+
+describe("zaplacená faktura", () => {
+  const faktura = (extra?: Record<string, string>) =>
+    renderDocument({ template: defaultTemplate("faktura"), brand: DEFAULT_BRAND, theme: DEFAULT_THEME, options: { mode: "print" as const }, data: { ...sampleData("faktura"), extra } });
+
+  it("nevyzývá k úhradě a řekne, kdy a jak byla zaplacena", () => {
+    const html = faktura({ uhrazeno: "Uhrazeno 6. 12. 2026 kartou – neplaťte.", uhrazenoDne: "6. 12. 2026", zpusobUhrady: "kartou" });
+    expect(html).not.toContain("Celkem k úhradě");
+    expect(html).toContain("<th>Celkem</th>");
+    expect(html).toContain("<th>Uhrazeno 6. 12. 2026 kartou</th>");
+    expect(html).toMatch(/<th>Zbývá uhradit<\/th><td class="num">0,00/);
+  });
+
+  it("nezaplacená zůstává „Celkem k úhradě“", () => {
+    expect(faktura()).toContain("Celkem k úhradě");
+    expect(faktura({ uhrazeno: "" })).toContain("Celkem k úhradě");
+    expect(faktura()).not.toContain("Zbývá uhradit");
+  });
+});
+
+describe("přepnutí vzhledu dokumentů", () => {
+  const barva = (styl: string) => THEME_PRESETS.find((p) => p.style === styl)!.accent;
+
+  it("vlastní barvu servisu nechá být", () => {
+    const vlastni = { ...DEFAULT_THEME, style: "modern" as const, accent: "#DB2777" };
+    expect(themeWithStyle(vlastni, "form")).toMatchObject({ style: "form", accent: "#DB2777" });
+    expect(themeWithStyle(themeWithStyle(vlastni, "form"), "modern").accent).toBe("#DB2777");
+  });
+
+  it("výchozí barva se mění s vzhledem", () => {
+    const vychozi = { ...DEFAULT_THEME, style: "modern" as const, accent: barva("modern").toUpperCase() };
+    expect(themeWithStyle(vychozi, "form").accent).toBe(barva("form"));
+    expect(themeWithStyle(vychozi, "modern").accent.toLowerCase()).toBe(barva("modern"));
   });
 });

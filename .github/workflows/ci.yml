@@ -96,6 +96,7 @@ jobs:
             supabase/functions/_shared/objednavkaMail.ts \
             supabase/functions/public-site/index.ts \
             supabase/functions/public-catalog/index.ts \
+            supabase/functions/public-booking/index.ts \
             supabase/functions/public-embed/index.ts \
             supabase/functions/_shared/embedy.ts \
             supabase/functions/jobi-faktury/index.ts \

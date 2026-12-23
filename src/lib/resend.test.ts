@@ -19,7 +19,7 @@ describe("testovací adresy se přes Resend neposílají", () => {
     for (const a of ["e2e@jobi.test", "x@foo.example", "a@b.invalid", "dev@localhost", "jan@example.com", "Jan <jan@EXAMPLE.org>", "x@sub.jobi.test."]) {
       expect(jeTestovaciEmail(a), a).toBe(true);
     }
-    for (const a of ["jan@gmail.com", "servis@iswap.cz", "hlidac@appjobi.com", "x@testy.cz", "x@example.com.cz", "", null]) {
+    for (const a of ["jan@gmail.com", "servis@servis-praha.cz", "hlidac@appjobi.com", "x@testy.cz", "x@example.com.cz", "", null]) {
       expect(jeTestovaciEmail(a), String(a)).toBe(false);
     }
   });

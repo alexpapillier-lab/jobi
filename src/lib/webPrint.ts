@@ -15,7 +15,7 @@
  * - „Uložit PDF“ = v dialogu zvolit cíl „Uložit jako PDF“.
  */
 import { documentsFromConfig, dorovnejDokument, normalizeDocuments, renderDocument, templateFor, type DocType, type DocumentsV2 } from "../../jobidocs/core/index";
-import { loadDocumentsConfigRawFromDB } from "./documentSettings";
+import { nactiConfigDokumentu } from "./documentSettings";
 import type { DocumentData } from "./documentData";
 import { nazevPdfProTisk } from "./nazevPdf";
 
@@ -23,13 +23,19 @@ export type WebPrintDocType = DocType;
 
 const cache = new Map<string, { at: number; docs: DocumentsV2 }>();
 
+export const CHYBA_NACTENI_SABLON = "Šablony dokumentů se nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu.";
+
 /** Šablony servisu ze Supabase (krátká cache, ať se při tisku a náhledu nečte dvakrát). */
 export async function loadDocumentsForWeb(serviceId: string | null): Promise<DocumentsV2> {
   const key = serviceId ?? "";
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < 15000) return hit.docs;
-  const raw = await loadDocumentsConfigRawFromDB(serviceId);
-  const docs = normalizeDocuments(documentsFromConfig(raw?.config ?? null));
+  const nacteno = await nactiConfigDokumentu(serviceId);
+  // Nepodařilo se načíst ≠ servis nemá vlastní šablony. Dřív obojí skončilo
+  // u výchozích šablon: při výpadku spojení vyjel doklad bez loga a vlastních
+  // textů, nikdo se to nedozvěděl a výsledek se ještě 15 s držel v paměti.
+  if (nacteno.stav === "chyba") throw new Error(CHYBA_NACTENI_SABLON);
+  const docs = normalizeDocuments(documentsFromConfig(nacteno.stav === "ok" ? nacteno.config : null));
   cache.set(key, { at: Date.now(), docs });
   return docs;
 }

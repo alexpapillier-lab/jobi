@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../components/ui";
 import { nactiChyby, type ChybaSouhrnu, type VysledekAutoFaktury } from "../../lib/automatickaFaktura";
+import { zobrazCislo } from "../../lib/invoiceNumbering";
 import type { Invoice } from "./types";
 
 /**
@@ -43,7 +44,7 @@ export function AutoFakturyLista({
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
             {koncepty.slice(0, 8).map((k) => (
               <Button key={k.id} size="sm" variant="soft" onClick={() => onOpen(k)}>
-                {k.number || "Koncept"} · {k.customer_name || "bez odběratele"}
+                {zobrazCislo(k.number) || "Koncept"} · {k.customer_name || "bez odběratele"}
               </Button>
             ))}
           </div>
