@@ -40,9 +40,9 @@ test("ze zakázky jde vystavit faktura", async ({ page }) => {
   await page.getByRole("button", { name: /Vystavit fakturu/ }).first().click();
 
   // Otevře se editor faktury s předvyplněným odběratelem. Číslo z řady se
-  // přidělí až při uložení – zavřený koncept by jinak v řadě nechal díru.
+  // přidělí až při vystavení – koncept (i uložený) by jinak v řadě nechal díru.
   await expect(page.getByText("Nová faktura")).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText("číslo se přidělí při uložení").first()).toBeVisible();
+  await expect(page.getByText("číslo se přidělí při vystavení").first()).toBeVisible();
 
   // Prázdnou fakturu vystavovat nebudeme – doplníme položku a vystavíme.
   await page.getByPlaceholder("Název položky").first().fill("Oprava (E2E)");
@@ -80,7 +80,8 @@ test("zaplacení se ptá na způsob platby a faktura je v denní uzávěrce", as
   await expect(page.getByText("Stav změněn na: Zaplaceno").first()).toBeVisible({ timeout: 20_000 });
 
   // Detail je panel přes seznam – zavřít, jinak klik na Uzávěrku skončí na kulise.
-  await page.getByRole("button", { name: "Zavřít" }).last().click();
+  // Křížek se hledá v detailu: „poslední Zavřít na stránce“ je i křížek trvalé hlášky.
+  await page.getByRole("dialog", { name: new RegExp(cislo) }).getByRole("button", { name: "Zavřít", exact: true }).click();
   // Uzávěrka dnešního dne ji má v řádku Hotově.
   await page.getByRole("button", { name: "Uzávěrka" }).click();
   const uzaverka = page.getByRole("dialog", { name: "Denní uzávěrka" });
@@ -158,10 +159,11 @@ test("faktura, která se neuloží, zůstane rozepsaná v editoru", async ({ pag
   await expect(page.getByText("Koncept uložen").first()).toBeVisible({ timeout: 30_000 });
 
   /* Úklid: koncepty z testů nemají v servisu zůstat. V testovacím servisu
-     žádné jiné koncepty nejsou, tak se smažou všechny. */
+     žádné jiné koncepty nejsou, tak se smažou všechny. Koncept nemá číslo
+     z řady, v seznamu je místo něj „Koncept“. */
   await page.getByRole("button", { name: /^Koncepty/ }).first().click();
   for (let i = 0; i < 10; i++) {
-    const radek = page.locator('[data-tour="page-invoices"]').getByText(/^FV\d{4}-\d{4}$|^Bez čísla$/).first();
+    const radek = page.locator('[data-tour="page-invoices"]').getByText(/^Koncept$|^Bez čísla$/).first();
     if ((await radek.count()) === 0) break;
     await radek.click();
     const nabidka = page.getByRole("button", { name: /Další akce|Více akcí|Více/ }).first();
