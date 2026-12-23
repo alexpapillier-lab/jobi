@@ -13,6 +13,7 @@ import type { Chyba, Fakturace, Narok, Servis, SmsPrehled, Zakazky } from "./pre
 import { demoData } from "./demo";
 import { agregace, nactiVse, ZAKAZKY_SKUTECNE } from "./analytika/cteni";
 import { zacatekObdobi } from "./analytika/rady";
+import { VLASTNIK, smi, type Ja } from "./lide/pravomoci";
 
 async function token(): Promise<string> {
   if (!supabase) throw new Error("Chybí konfigurace Supabase.");
@@ -51,7 +52,7 @@ const DNI_ZAKAZEK = 60;
  * obsah, bez ukázkových a smazaných. Čte se po stránkách (PostgREST vrací
  * nejvýš 1000 řádků na dotaz), takže výsledek je buď úplný, nebo žádný.
  */
-async function nactiZakazky(): Promise<Zakazky> {
+async function nactiZakazky(jenServer = false): Promise<Zakazky | null> {
   // 1) Serverová agregace: jeden požadavek, čísla po servisech (N kalendářních dnů v Praze).
   const srv = await agregace<{ service_id: string; zalozene: number; zalozene_predtim: number; posledni_zalozena: string | null }[]>("owner_aktivita_servisu", { p_dni: 30 });
   if ("data" in srv) {
@@ -60,6 +61,8 @@ async function nactiZakazky(): Promise<Zakazky> {
     return { radky: [], dni: DNI_ZAKAZEK, uplne: true, poServisech, zdroj: "server" };
   }
   if ("chyba" in srv) throw new Error(srv.chyba);
+  // Pozvaný člověk zakázky servisů číst nesmí (RLS) – bez agregace aktivitu neuvidí.
+  if (jenServer) return null;
   // 2) Bez nasazené agregace: čtení řádků po stránkách (od začátku pražského dne před 59 dny).
   const od = zacatekObdobi(new Date(), DNI_ZAKAZEK);
   const r = await nactiVse<Zakazky["radky"][number]>({ tabulka: "tickets", sloupce: "id, service_id, created_at", cas: "created_at", od, filtry: ZAKAZKY_SKUTECNE, rozpocet: ROZPOCET_ZAKAZEK });
@@ -88,56 +91,73 @@ export type AdminData = {
 
 const PRAZDNA: AdminData = { servisy: [], naroky: [], platby: [], chyby: [], sms: null, fakturace: null, zakazky: null, pobocek: null, selhalo: {}, nacteno: null, nacitam: true };
 
-export function useAdminData(zapnuto: boolean): AdminData & { obnov: () => Promise<void> } {
+/**
+ * `ja` říká, které zdroje má smysl číst: pozvanému se nenačítá nic, co by mu server
+ * stejně odmítl (chyby, SMS, bez „trzby“ ani tarify a platby). Vynechaný zdroj není
+ * selhání – obrazovky pozvaného ho vůbec neukazují. Rozhoduje ale vždy server.
+ */
+export function useAdminData(zapnuto: boolean, ja: Ja = VLASTNIK): AdminData & { obnov: () => Promise<void> } {
   const [data, setData] = useState<AdminData>(PRAZDNA);
 
   const obnov = useCallback(async () => {
     const demo = demoData();
     // Odložit o mikroúlohu: obnov() se volá i z efektu a synchronní setState v něm vadí.
-    if (demo) { await Promise.resolve(); setData(demo); return; }
+    if (demo) {
+      await Promise.resolve();
+      // Ukázka pohledu pozvaného: stejné omezení, jaké by udělal server.
+      setData(ja.vlastnik ? demo : {
+        ...demo, chyby: [], sms: null, selhalo: {},
+        servisy: smi(ja, "kontakty") ? demo.servisy : demo.servisy.map((s) => ({ ...s, owner_email: null })),
+        ...(smi(ja, "trzby") ? {} : { naroky: [], platby: [], fakturace: null, pobocek: null }),
+      });
+      return;
+    }
     if (!supabase) return;
     const client = supabase;
     setData((d) => ({ ...d, nacitam: true }));
     const selhalo: Record<string, string> = {};
     let pobocek: Record<string, number> | null = null;
+    const vlastnik = ja.vlastnik;
+    const trzby = smi(ja, "trzby");
     const zkus = async <T,>(nazev: string, f: () => Promise<T>, nahrada: T): Promise<T> => {
       try { return await f(); } catch (e) { selhalo[nazev] = textChyby(e); return nahrada; }
     };
     const [servisy, naroky, platby, chyby, sms, fakturace, zakazky] = await Promise.all([
       zkus("Servisy", async () => {
-        const { data: d, error } = await client.functions.invoke("services-list", { headers: { Authorization: `Bearer ${await token()}` } });
+        // Pozvaný si o pohled adminu říká výslovně; v běžné aplikaci vidí jen své servisy.
+        const { data: d, error } = await client.functions.invoke("services-list", { headers: { Authorization: `Bearer ${await token()}` }, ...(vlastnik ? {} : { body: { admin: true } }) });
         if (error) throw error;
         return ((d as { services?: Servis[] })?.services ?? []) as Servis[];
       }, [] as Servis[]),
-      zkus("Tarify a moduly", async () => {
+      !trzby ? [] as Narok[] : zkus("Tarify a moduly", async () => {
         const o = await funkce<{ entitlements?: Narok[]; branchCounts?: Record<string, number> }>("entitlements-manage", { action: "list" });
         pobocek = o.branchCounts ?? null;
         return o.entitlements ?? [];
       }, [] as Narok[]),
-      zkus("Platby", async () => {
+      !trzby ? [] as PlatbaServisu[] : zkus("Platby", async () => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- RPC není v generovaných typech
         const { data: d, error } = await (client as any).rpc("platby_prehled", { p_obdobi: obdobiZData(new Date()) });
         if (error) throw error;
         return Array.isArray(d) ? d.map(prevedPlatbu) : [];
       }, [] as PlatbaServisu[]),
-      zkus("Chyby", async () => (await funkce<{ logs?: Chyba[] }>("error-logs-list", { sinceHours: 24, vcetneTestu: false })).logs ?? [], [] as Chyba[]),
-      zkus("SMS", async () => {
+      !vlastnik ? [] as Chyba[] : zkus("Chyby", async () => (await funkce<{ logs?: Chyba[] }>("error-logs-list", { sinceHours: 24, vcetneTestu: false })).logs ?? [], [] as Chyba[]),
+      !vlastnik ? null : zkus("SMS", async () => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- RPC není v generovaných typech
         const { data: d, error } = await (client as any).rpc("sms_owner_prehled");
         if (error) throw error;
         const o = (d ?? {}) as Partial<SmsPrehled>;
         return { kolize: Array.isArray(o.kolize) ? o.kolize : [], neprirazene: Array.isArray(o.neprirazene) ? o.neprirazene : [] };
       }, null as SmsPrehled | null),
-      zkus("Tarify a fakturační údaje", async () => {
+      !trzby ? null : zkus("Tarify a fakturační údaje", async () => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- RPC není v generovaných typech
         const { data: d, error } = await (client as any).rpc("jobi_faktury_servisy");
         if (error) throw error;
         return (Array.isArray(d) ? d : []) as Fakturace[];
       }, null as Fakturace[] | null),
-      zkus("Aktivita servisů", () => nactiZakazky(), null as Zakazky | null),
+      zkus("Aktivita servisů", () => nactiZakazky(!vlastnik), null as Zakazky | null),
     ]);
     setData({ servisy, naroky, platby, chyby, sms, fakturace, zakazky, pobocek, selhalo, nacteno: new Date(), nacitam: false });
-  }, []);
+  }, [ja]);
 
   // obnov() nastavuje stav až po await (načtení dat), ne synchronně v efektu.
   // eslint-disable-next-line react-hooks/set-state-in-effect

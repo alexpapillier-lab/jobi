@@ -1,11 +1,11 @@
 /**
- * Adresy Jobi Owneru (appjobi.com/servisadmin). Směrování je v hashi
+ * Adresy Jobi adminu (appjobi.com/servisadmin). Směrování je v hashi
  * (#/servisy/<id>/moduly?…): Cloudflare Pages tak nepotřebuje přepisy a každá
  * obrazovka, pohled i otevřený náhled má vlastní adresu.
  *
  * Tvar: #/<sekce>[/<část>][/<záložka>][?klíč=hodnota&…]
  */
-export const SEKCE = ["prehled", "servisy", "obchod", "analytika", "penize", "provoz", "nastaveni"] as const;
+export const SEKCE = ["prehled", "servisy", "obchod", "penize", "oznameni", "analytika", "provoz", "lide", "nastaveni"] as const;
 export type Sekce = (typeof SEKCE)[number];
 
 export const NAZEV_SEKCE: Record<Sekce, string> = {
@@ -14,6 +14,8 @@ export const NAZEV_SEKCE: Record<Sekce, string> = {
   obchod: "Obchod",
   analytika: "Analytika",
   penize: "Peníze",
+  oznameni: "Oznámení",
+  lide: "Lidé a pravomoci",
   provoz: "Provoz",
   nastaveni: "Nastavení",
 };
@@ -36,7 +38,6 @@ export const CASTI: Record<Sekce, readonly { id: string; nazev: string }[]> = {
     { id: "zdravi", nazev: "Zdraví zákazníků" },
     { id: "porovnani", nazev: "Porovnání servisů" },
     { id: "feedback", nazev: "Feedback Center" },
-    { id: "oznameni", nazev: "Oznámení" },
     { id: "report", nazev: "Měsíční report" },
   ],
   penize: [
@@ -45,6 +46,10 @@ export const CASTI: Record<Sekce, readonly { id: string; nazev: string }[]> = {
     { id: "provize", nazev: "Provize" },
     { id: "ekonomika", nazev: "Ekonomika" },
   ],
+  // Oznámení servisům bývalo podstránkou Analytiky (stará adresa #/analytika/oznameni funguje dál).
+  oznameni: [],
+  // Kdo má do adminu přístup a co smí (src/admin/lide/) – jen vlastník.
+  lide: [],
   provoz: [
     { id: "stav", nazev: "Stav Jobi" },
     { id: "chyby", nazev: "Chyby" },
@@ -69,7 +74,7 @@ export const CASTI: Record<Sekce, readonly { id: string; nazev: string }[]> = {
  * Uvnitř sekce přepíná podstránky PodnavigaceSekce. Test hlídá, že je dosažitelné všechno.
  */
 export const MOBIL_LISTA: readonly Sekce[] = ["prehled", "servisy", "obchod", "penize"];
-export const MOBIL_DALSI: readonly Sekce[] = ["penize", "obchod", "analytika", "provoz", "nastaveni"];
+export const MOBIL_DALSI: readonly Sekce[] = ["penize", "obchod", "oznameni", "analytika", "provoz", "lide", "nastaveni"];
 
 /** Záložky detailu servisu. */
 export const ZALOZKY_SERVISU = [
@@ -109,6 +114,8 @@ export function parseCestu(hash: string): Cesta {
   for (const [k, v] of new URLSearchParams(dotaz)) if (k && v) parametry[k] = v;
   const p = Object.keys(parametry).length ? { parametry } : {};
 
+  // Oznámení bývalo pod Analytikou – staré odkazy a záložky v prohlížeči vedou na nové místo.
+  if (casti[0] === "analytika" && casti[1] === "oznameni") return { sekce: "oznameni", ...p };
   const sekce = (SEKCE as readonly string[]).includes(casti[0]) ? (casti[0] as Sekce) : "prehled";
   if (sekce === "servisy") {
     const servis = casti[1];
@@ -124,6 +131,15 @@ export function parseCestu(hash: string): Cesta {
   if (seznam.length === 0) return { sekce, ...p };
   const cast = seznam.some((c) => c.id === casti[1]) ? casti[1] : seznam[0].id;
   return { sekce, cast, ...p };
+}
+
+/**
+ * Kód pozvánky do adminu z adresy #/pozvanka/<kód> (64 šestnáctkových znaků), jinak null.
+ * Kód je za „#“, takže ho prohlížeč neposílá serveru.
+ */
+export function kodPozvanky(hash: string): string | null {
+  const m = /^#\/?pozvanka\/([0-9a-f]{64})$/i.exec(hash.split("?")[0]);
+  return m ? m[1].toLowerCase() : null;
 }
 
 export function sestavHash(c: Cesta): string {

@@ -46,6 +46,16 @@ export function atributyVzhledu(
   return { "data-theme": rozklad.mode, "data-ui": "kalibr", "data-ui-accent": rozklad.accent ?? "default" };
 }
 
+let vzdy = false;
+/**
+ * Stránka, která nový vzhled nenabízí jako volbu, ale má ho napořád (Jobi admin) –
+ * i když si uživatel v aplikaci vrátil starý. Volá se před vykreslením; uložené volby se nemění.
+ */
+export function vzdyNovyVzhled(): void {
+  vzdy = true;
+  if (typeof document !== "undefined") document.documentElement.setAttribute("data-ui", "kalibr");
+}
+
 export type VolbaVzhledu = "novy" | "stary";
 
 /** Výslovná volba vzhledu z části `app` uložených voleb; nic = nerozhodl se. */
@@ -66,6 +76,7 @@ export function zapisVolbyVzhledu(novy: boolean): { vzhled: VolbaVzhledu; novyVz
 
 /** Platný vzhled z uložených voleb – synchronně, ať se při startu neproblikne ten druhý. */
 export function prectiNovyVzhled(): boolean {
+  if (vzdy) return true;
   if (typeof window === "undefined") return true;
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.UI_SETTINGS);
