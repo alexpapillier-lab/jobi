@@ -50,10 +50,11 @@ serve(async (req) => {
 
   const { data: servis } = await svc
     .from("services")
-    .select("id, name, vat_payer, default_vat_rate, prices_include_vat")
+    .select("id, name, active, vat_payer, default_vat_rate, prices_include_vat")
     .eq("public_slug", slug)
     .maybeSingle();
-  if (!servis) return nenalezeno();
+  // Servis vypnutý majitelem aplikace web nemá (funkce jede pod service_role, hradba databáze se jí netýká).
+  if (!servis || servis.active === false) return nenalezeno();
 
   const { data: narok } = await svc.rpc("has_entitlement", { p_service_id: servis.id, p_module: "web_stranky" });
   if (narok !== true) return nenalezeno();

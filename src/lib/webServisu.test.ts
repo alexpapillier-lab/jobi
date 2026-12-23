@@ -340,6 +340,8 @@ describe("kdy public-site web vydá", () => {
     for (const t of ["branches", "device_brands", "device_categories", "device_models", "repairs"]) {
       expect(kod.indexOf(`.from("${t}")`), t).toBeGreaterThan(brana);
     }
+    expect(kod.indexOf("servis.active === false")).toBeGreaterThan(0);
+    expect(kod.indexOf("servis.active === false")).toBeLessThan(brana);
     // Žádné select("*"), žádné náklady, zákazníci ani zakázky.
     expect(kod).not.toMatch(/select\(\s*["'`]\*/);
     expect(kod).not.toMatch(/costs|customers|tickets|invoices/);
