@@ -54,6 +54,7 @@ import {
 import { textChyby } from "../utils/errorNormalizer";
 import { fetchAllPages } from "../lib/fetchAllPages";
 import { stahnoutSoubor } from "../lib/stahnoutSoubor";
+import { csvPolozky, csvRozpisDph, nazevSouboru, pohodaXml, type PolozkyDokladu } from "./Invoices/exportUcetni";
 import { VYCHOZI_FILTR, VYCHOZI_RAZENI, exportCsv, nazevExportu, vraceniUhrady, type FiltrFaktur, type Razeni } from "./Invoices/prehled";
 import { useUserProfile } from "../hooks/useUserProfile";
 import { druhDokladu, jinaNezZakaznik, predmetFaktury, textFaktury } from "../../supabase/functions/_shared/fakturaMail";
@@ -1548,6 +1549,86 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
     [invoices, filtr.obdobi],
   );
 
+  /**
+   * Další exporty pro účetní (položky, rozpis DPH, Pohoda XML). Položky se
+   * dotáhnou po dávkách dokladů a po stránkách – jeden dotaz vrátí nejvýš
+   * tisíc řádků a zbytek by tiše chyběl.
+   */
+  const exportDalsi = useCallback(
+    async (druh: "polozky" | "dph" | "pohoda", doklady: Invoice[]) => {
+      if (!activeServiceId) return;
+      const vystavene = doklady.filter((d) => d.status !== "draft");
+      if (vystavene.length === 0) {
+        showToast("Ve výběru nejsou žádné vystavené doklady (koncepty se nevyvážejí).", "info");
+        return;
+      }
+      try {
+        const polozky: PolozkyDokladu = new Map();
+        const ids = vystavene.map((d) => d.id);
+        for (let od = 0; od < ids.length; od += 100) {
+          const davka = ids.slice(od, od + 100);
+          const { data, error } = await fetchAllPages<Pick<InvoiceItem, "invoice_id" | "name" | "qty" | "unit" | "unit_price" | "vat_rate" | "sort_order">>((from, to) =>
+            typedSupabase
+              .from("invoice_items")
+              .select("invoice_id, name, qty, unit, unit_price, vat_rate, sort_order")
+              .in("invoice_id", davka)
+              .order("invoice_id")
+              .order("sort_order")
+              .order("id")
+              .range(from, to),
+          );
+          if (error) throw error;
+          for (const p of data) {
+            const seznam = polozky.get(p.invoice_id) ?? [];
+            seznam.push(p);
+            polozky.set(p.invoice_id, seznam);
+          }
+        }
+        const dnes = todayIso();
+        const slovo = (n: number) => (n === 1 ? "doklad" : n < 5 ? "doklady" : "dokladů");
+        if (druh === "pohoda") {
+          const cisla = new Map(invoices.map((i) => [i.id, i.number]));
+          const firma = (d: Invoice) => getCachedFirma(activeServiceId, d.firma_id);
+          // Dávka patří jedné účetní jednotce – podle dodavatele prvního dokladu.
+          const ico = (vystavene.find((d) => d.status !== "cancelled") ?? vystavene[0]).supplier_ico || "";
+          const jine = vystavene.filter((d) => (d.supplier_ico || "") !== ico).length;
+          if (jine > 0) {
+            showToast("Ve výběru jsou doklady víc firem. Vyfiltrujte jednu firmu – Pohoda bere dávku pro jedno IČO.", "error");
+            return;
+          }
+          const v = pohodaXml(vystavene, polozky, {
+            icoDodavatele: ico,
+            platce: (d) => platceDokladu(dph.vatPayer, firma(d)),
+            cislaSouvisejicich: cisla,
+            idDavky: `jobi-${dnes}-${Date.now().toString(36)}`,
+          });
+          if (v.pocet === 0) {
+            showToast("Ve výběru není žádný doklad pro Pohodu (koncepty a stornované doklady se nevyvážejí).", "info");
+            return;
+          }
+          stahnoutSoubor(new Blob([v.xml], { type: "application/xml;charset=utf-8" }), nazevSouboru("pohoda", dnes), "application/xml");
+          const poznamky = [
+            v.vynechano.stornovane ? `vynecháno stornovaných: ${v.vynechano.stornovane} – storno udělejte v Pohodě ručně` : "",
+            v.ciziMena ? `v cizí měně: ${v.ciziMena} – kurz doplní Pohoda, zkontrolujte ho` : "",
+          ].filter(Boolean);
+          showToast(`Pohoda XML: ${v.pocet} ${slovo(v.pocet)}${poznamky.length ? ` (${poznamky.join("; ")})` : ""}`, "success");
+          return;
+        }
+        const { csv, pocet } = druh === "polozky" ? csvPolozky(vystavene, polozky) : csvRozpisDph(vystavene, polozky);
+        stahnoutSoubor(new Blob([csv], { type: "text/csv;charset=utf-8" }), nazevSouboru(druh, dnes), "text/csv");
+        showToast(`${druh === "polozky" ? "CSV s položkami" : "CSV s rozpisem DPH"}: ${pocet} ${slovo(pocet)}`, "success");
+      } catch (err) {
+        reportError({
+          code: "invoices.export_ucetni_failed",
+          error: err,
+          userMessage: "Export se nepodařil: " + textChyby(err),
+          source: "Invoices.exportDalsi",
+        });
+      }
+    },
+    [activeServiceId, invoices, dph.vatPayer],
+  );
+
   // ─── Vykreslení ────────────────────────────────────────────
 
   if (!activeServiceId) {
@@ -1656,6 +1737,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         nazevHlavniFirmy={safeLoadCompanyData().name || undefined}
         vybranaId={showDetail ? detailInvoice?.id : null}
         onExport={exportProUcetni}
+        onExportDalsi={(druh, doklady) => void exportDalsi(druh, doklady)}
         onNew={() => openNewInvoice()}
         onOpen={openDetail}
         onPoradi={novyVzhled ? setPoradiDokladu : undefined}
