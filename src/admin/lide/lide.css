@@ -1,0 +1,113 @@
+/* Jobi admin – nový vzhled („Kalibr“) a sekce Lidé a pravomoci.
+   Barvy a písmo bere z tokenů styles/kalibr.css (admin má data-ui="kalibr" napořád).
+   Tady je jen to, čím se admin liší: větší text, azurové hlavní tlačítko,
+   aktivní položka nabídky v barvě akcentu a záložky podstránek i na počítači. */
+.ow { font-family: var(--font-ui); font-size: 14px; --ow-r: 10px; }
+.ow-side { background: var(--panel); }
+.ow-top { background: var(--panel); backdrop-filter: none; }
+.ow-brand { font-size: 15px; }
+.ow-nav-item { height: 34px; border-radius: 8px; }
+.ow-nav-item[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
+.ow-btn, .ow-input, .ow-search { border-radius: 8px; }
+.ow .ow-btn[data-hlavni]:not([data-nebezpecne]) { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+.ow .ow-btn[data-hlavni]:not([data-nebezpecne]):hover:not(:disabled) { background: var(--brand-hover); border-color: var(--brand-hover); }
+.ow-tab[aria-current="page"], .ow-tab[aria-pressed="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.ow-tabulka { font-size: 14px; }
+.ow-sec h2 { font-size: 14px; }
+.ow-head h1 { font-size: 22px; }
+.ow-dialog { box-shadow: var(--shadow); }
+.ow-podnav { display: flex; }
+.ow-podnav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); box-shadow: none; }
+@media (min-width: 761px) {
+  /* Na počítači záložky nezabírají celou šířku. */
+  .ow-podnav { width: max-content; max-width: 100%; }
+  .ow-podnav a { flex: 0 0 auto; min-height: 32px; padding: 0 14px; }
+  .ow-podnav[data-posun] { -webkit-mask-image: none; mask-image: none; padding-right: 3px; flex-wrap: wrap; }
+}
+
+/* ── Lidé a pravomoci ───────────────────────────────────────────────────── */
+.al-lide { overflow: visible; }
+.al-clovek { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 12px 14px; border-top: 1px solid var(--ow-line-soft); }
+.al-clovek:first-child { border-top: 0; }
+.al-clovek[data-otevreny] { background: var(--ow-hover); }
+.al-clovek[data-odebran] .al-kdo b { color: var(--ow-dim); font-weight: 550; }
+.al-kdo { flex: 1 1 260px; min-width: 0; display: grid; gap: 2px; text-align: left; }
+.al-kdo b { font-weight: 600; overflow-wrap: anywhere; }
+.al-kdo small { color: var(--ow-dim); font-size: 12.5px; overflow-wrap: anywhere; }
+.al-kdo-btn { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.al-stitek-vlastnik { background: var(--accent-soft); color: var(--accent); }
+.al-souhrn { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.al-souhrn i { font-style: normal; font-size: 12px; padding: 1px 7px; border-radius: 5px; background: var(--ow-active); color: var(--ow-dim); }
+.al-souhrn i[data-citliva] { background: color-mix(in srgb, var(--ow-warn) 12%, transparent); color: var(--ow-warn); }
+.al-uprava { flex: 1 1 100%; display: grid; gap: 14px; padding: 12px 0 4px; border-top: 1px solid var(--ow-line-soft); margin-top: 4px; }
+.al-akce { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-items: center; }
+.al-akce > .ow-btn[data-tichy]:first-child { margin-right: auto; }
+.al-odebrat { display: grid; gap: 8px; padding: 12px; border: 1px solid color-mix(in srgb, var(--ow-bad) 35%, transparent); border-radius: var(--ow-r); background: color-mix(in srgb, var(--ow-bad) 6%, transparent); }
+.al-odebrat small { color: var(--ow-dim); }
+.ow .al-btn-nebezpecne { background: var(--ow-bad); border-color: var(--ow-bad); color: #fff; }
+.ow .al-btn-nebezpecne:hover:not(:disabled) { background: color-mix(in srgb, var(--ow-bad) 88%, #000); border-color: transparent; }
+.ow button.al-odkaz { border: 0; background: none; font: inherit; cursor: pointer; padding: 0; }
+
+.al-pravomoci { display: grid; gap: 2px; border: 1px solid var(--ow-line); border-radius: var(--ow-r); background: var(--ow-surface); padding: 4px; }
+.ow .al-pravomoc { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border-radius: 7px; cursor: pointer; min-height: 0; }
+.ow label.al-pravomoc:hover { background: var(--ow-hover); }
+.al-pravomoc input { margin: 3px 0 0; flex: none; width: 16px; height: 16px; accent-color: var(--accent); }
+.al-pravomoc span { display: grid; gap: 1px; min-width: 0; }
+.al-pravomoc b { font-weight: 550; }
+.al-pravomoc small { color: var(--ow-dim); font-size: 12.5px; line-height: 1.4; }
+.al-pravomoc[data-vzdy], .al-pravomoc[data-pripravujeme] { cursor: default; }
+.al-pravomoc[data-pripravujeme] b { color: var(--ow-dim); }
+.al-citlive { margin-left: 8px; padding: 1px 6px; border-radius: 5px; font-style: normal; font-size: 11px; font-weight: 600; background: color-mix(in srgb, var(--ow-warn) 12%, transparent); color: var(--ow-warn); vertical-align: 1px; }
+.al-citlive[data-klid] { background: var(--ow-active); color: var(--ow-dim); }
+
+.al-sablony { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.al-sablona { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--ow-line); border-radius: var(--ow-r); background: var(--ow-surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.al-sablona small { color: var(--ow-dim); font-size: 12.5px; line-height: 1.35; }
+button.al-sablona:hover { border-color: color-mix(in srgb, var(--text) 25%, transparent); }
+.al-sablona[aria-pressed="true"], .al-sablona[aria-current="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
+.al-sablona[data-pasivni] { cursor: default; }
+.al-sablona[data-pasivni]:not([aria-current]) { border-style: dashed; background: transparent; }
+
+.al-pozvani { margin-bottom: 16px; overflow: visible; }
+.al-pozvani-telo { display: grid; gap: 14px; padding: 14px; }
+.al-pozvani-pata { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--ow-line-soft); }
+.al-vysledek { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; padding: 12px 14px; border-color: color-mix(in srgb, var(--ow-ok) 40%, transparent); background: color-mix(in srgb, var(--ow-ok) 6%, var(--panel)); }
+.al-vysledek-telo { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.al-vysledek-telo p { margin: 0; }
+.al-email { font-weight: 600; overflow-wrap: anywhere; }
+
+.al-cloudflare { margin-top: 16px; padding: 0; }
+.al-cloudflare summary { display: grid; gap: 2px; padding: 12px 14px; cursor: pointer; list-style: none; }
+.al-cloudflare summary::-webkit-details-marker { display: none; }
+.al-cloudflare summary b::after { content: "  ▸"; color: var(--ow-faint); }
+.al-cloudflare[open] summary b::after { content: "  ▾"; }
+.al-cloudflare summary small { color: var(--ow-dim); }
+.al-cloudflare ol { margin: 0; padding: 4px 14px 4px 34px; display: grid; gap: 6px; line-height: 1.5; }
+.al-cloudflare p { margin: 10px 14px 14px; font-size: 12.5px; line-height: 1.5; max-width: 80ch; }
+
+.al-zaznam { align-items: flex-start; }
+.al-zaznam-kdy { flex: none; width: 104px; color: var(--ow-dim); font-size: 12.5px; padding-top: 1px; }
+.al-kpis-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.al-zkusebni { display: inline-flex; gap: 6px; margin-left: 10px; vertical-align: middle; }
+.al-zkusebni .ow-input { width: 150px; }
+.al-kdo-jsem { display: grid; padding: 2px 8px 8px; }
+.al-kdo-jsem b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.al-kdo-jsem small { color: var(--ow-dim); font-size: 12px; }
+
+.al-pozvanka > div { max-width: 440px; display: grid; gap: 12px; justify-items: center; }
+.al-pozvanka img { border-radius: 10px; }
+.al-pozvanka p { margin: 0; line-height: 1.5; }
+.al-pred-prihlasenim { position: fixed; z-index: 50; top: 0; left: 0; right: 0; margin: 0; padding: 10px 16px; background: var(--accent-soft); color: var(--text); border-bottom: 1px solid var(--border); font: 14px/1.45 var(--font-ui); text-align: center; }
+
+@media (max-width: 760px) {
+  .al-sablony { grid-template-columns: 1fr; }
+  .al-kpis-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .al-kpis-3 .ow-kpi:nth-child(3) { border-left: 1px solid var(--ow-line-soft); border-top: 0; }
+  .al-zaznam { flex-direction: column; gap: 2px; }
+  .al-zaznam-kdy { width: auto; }
+  .al-pravomoc input { width: 22px; height: 22px; margin-top: 0; }
+  .al-akce > .ow-btn { flex: 1 1 auto; }
+  .al-zkusebni { display: flex; margin: 8px 0 0; }
+  /* Tlačítka u řádků se na telefonu jinak schovávají (.ow-row .ow-btn) – tahle jsou jediná cesta k akci. */
+  .ow-row .ow-btn.al-vzdy { display: inline-flex; }
+}

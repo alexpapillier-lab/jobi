@@ -18,10 +18,16 @@ import "./provoz/provoz.css";
 import "./servis/servis.css";
 import "./provize/provize.css";
 import { AdminApp } from "./AdminApp";
+import { vzdyNovyVzhled } from "../theme/novyVzhled";
 
 import "../styles/theme.css";
 import "../styles/ui.css";
+import "../styles/kalibr.css";
 import "./admin.css";
+import "./lide/lide.css";
+
+// Admin má nový vzhled („Kalibr“) napořád – nezávisle na volbě v aplikaci.
+vzdyNovyVzhled();
 
 // Kolečko myši nesmí měnit ceny a limity v číselných polích.
 zapniOchranuCiselnychPoli(document);

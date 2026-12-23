@@ -38,8 +38,19 @@ export function atributyVzhledu(
   return { "data-theme": rozklad.mode, "data-ui": "kalibr", "data-ui-accent": rozklad.accent ?? "default" };
 }
 
+let vzdy = false;
+/**
+ * Stránka, která nový vzhled nenabízí jako volbu, ale má ho napořád (Jobi admin).
+ * Volá se před vykreslením; uložené volby uživatele se nemění.
+ */
+export function vzdyNovyVzhled(): void {
+  vzdy = true;
+  if (typeof document !== "undefined") document.documentElement.setAttribute("data-ui", "kalibr");
+}
+
 /** Stav přepínače z uložených voleb – synchronně, ať se při startu neproblikne starý vzhled. */
 export function prectiNovyVzhled(): boolean {
+  if (vzdy) return true;
   if (typeof window === "undefined") return false;
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.UI_SETTINGS);
