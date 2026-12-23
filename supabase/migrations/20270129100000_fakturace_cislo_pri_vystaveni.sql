@@ -29,6 +29,7 @@ declare
   v_prefix text;
   v_cislo text;
   v_pokus integer := 0;
+  v_druh text;
 begin
   if new.status = 'draft' then
     return new;
@@ -65,13 +66,15 @@ begin
     end if;
   end loop;
 
-  new.number := v_cislo;
-  if coalesce(btrim(new.variable_symbol), '') = '' then
-    -- Stejné pravidlo jako invoiceNumberToVS v aplikaci: číslice druhu + číslice čísla, nejvýš 10.
-    new.variable_symbol := left(
-      case new.kind when 'proforma' then '2' when 'credit_note' then '3' else '1' end || regexp_replace(v_cislo, '[^0-9]', '', 'g'),
-      10);
+  -- Variabilní symbol: stejné pravidlo jako invoiceNumberToVS v aplikaci (číslice
+  -- druhu + číslice čísla, nejvýš 10). Doplní se, když chybí – a také když ho
+  -- starší verze aplikace (otevřená záložka) odvodila ze zástupného čísla.
+  v_druh := case new.kind when 'proforma' then '2' when 'credit_note' then '3' else '1' end;
+  if coalesce(btrim(new.variable_symbol), '') = ''
+     or btrim(new.variable_symbol) = left(v_druh || regexp_replace(new.number, '[^0-9]', '', 'g'), 10) then
+    new.variable_symbol := left(v_druh || regexp_replace(v_cislo, '[^0-9]', '', 'g'), 10);
   end if;
+  new.number := v_cislo;
   return new;
 end;
 $$;
