@@ -94,6 +94,8 @@ type Props = {
   onOpenInvoiceIdConsumed?: () => void;
   /** When user wants to go to the linked order from invoice detail. */
   onOpenTicket?: (ticketId: string) => void;
+  /** Člen bez práva fakturovat: faktury jen čte, tiskne a vyváží. */
+  jenCteni?: boolean;
 };
 
 /**
@@ -252,7 +254,7 @@ function snapshot(inv: Partial<Invoice>, items: EditorLineItem[]): string {
  * (InvoiceDetail). Modální okna pro e-mail a náhled PDF zůstávají tady,
  * protože pracují se stejnými akcemi jako detail.
  */
-export default function Invoices({ activeServiceId, prefillFromTicket, onPrefillConsumed, openInvoiceId, onOpenInvoiceIdConsumed, onOpenTicket }: Props) {
+export default function Invoices({ activeServiceId, prefillFromTicket, onPrefillConsumed, openInvoiceId, onOpenInvoiceIdConsumed, onOpenTicket, jenCteni = false }: Props) {
   /* Další firmy servisu: výběr firmy faktury a cache pro doklady a číselné řady. */
   const { firmy } = useFirmy(activeServiceId);
   const dph = useServiceVat(activeServiceId);
@@ -375,7 +377,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
   // se zápis + nové načtení všech faktur opakovaly donekonečna.
   const zkusenePoSplatnostiRef = useRef<Set<string>>(new Set());
   useEffect(() => {
-    if (!activeServiceId || invoices.length === 0) return;
+    if (!activeServiceId || invoices.length === 0 || jenCteni) return;
     const today = todayIso();
     const zkusene = zkusenePoSplatnostiRef.current;
     const overdueIds = invoices
@@ -396,7 +398,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         reportSilent({ code: "invoices.mark_overdue_failed", error: e, source: "Invoices.markOverdue" });
       }
     })();
-  }, [invoices, activeServiceId, loadInvoices]);
+  }, [invoices, activeServiceId, loadInvoices, jenCteni]);
 
   // ─── Otevření editoru / detailu ────────────────────────────
 
@@ -1725,8 +1727,9 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         onVytvorit={otevritSouhrnnou}
       />
       <InvoiceList
+        jenCteni={jenCteni}
         onUzaverka={() => setUzaverkaOpen(true)}
-        onSouhrnna={() => setSouhrnnaOpen(true)}
+        onSouhrnna={jenCteni ? undefined : () => setSouhrnnaOpen(true)}
         invoices={viditelne}
         loading={loading}
         filtr={filtr}
@@ -1746,6 +1749,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
 
       {showDetail && detailInvoice && (
         <InvoiceDetail
+          jenCteni={jenCteni}
           invoice={detailInvoice}
           items={detailItems}
           events={detailEvents}
