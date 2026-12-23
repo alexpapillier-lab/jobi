@@ -55,6 +55,7 @@ import {
 import { Historie } from "./Pokladna/Historie";
 import { DetailPlatby } from "./Pokladna/DetailPlatby";
 import { EetKReseni } from "./Pokladna/EetKReseni";
+import { EetNeevidovano } from "./Pokladna/EetNeevidovano";
 import { Prehled } from "./Pokladna/Prehled";
 import { kc } from "./Pokladna/format";
 
@@ -122,7 +123,7 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
   /** Otevře fakturu (detail platby); bez modulu Faktury chybí. */
   onOpenInvoice?: (invoiceId: string) => void;
 }) {
-  const { activeBranchId, branchById, isMulti } = useBranches();
+  const { activeBranchId, branchById, isMulti, branches } = useBranches();
   const { statuses, getByKey } = useStatuses();
   const { jmeno } = useClenoveServisu(activeServiceId, true);
   /* Víc firem (IČO): rozpad tržby v Přehledu. */
@@ -431,6 +432,9 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
           )
         ) : undefined}
       />
+
+      {/* EET: platby firmy bez nastavené EET se neevidují – říct to, ne mlčet. */}
+      {eetAktivni && activeServiceId && <EetNeevidovano serviceId={activeServiceId} verze={eetVerze} firmy={firmy} pobocky={branches} />}
 
       {/* EET: tržby, které čekají déle nebo potřebují zásah (certifikát, jednotka…) */}
       {eetPrehled && (eetPrehled.kReseni > 0 || eetPrehled.cekajici > 0) && (
