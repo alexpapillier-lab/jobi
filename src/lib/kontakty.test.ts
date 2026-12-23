@@ -17,7 +17,7 @@ const karta = {
 
 describe("vizitka zákazníka", () => {
   it("jméno, telefon +420, e-mail malými, firma, adresa, IČO a zakázky v poznámce", () => {
-    const v = vizitka(karta, "iSwap").vcard;
+    const v = vizitka(karta, "Ukázkový servis").vcard;
     expect(v).toContain("UID:jobi-c1\r\n");
     expect(v).toContain("FN:Jan Novák\r\n");
     expect(v).toContain("N:Novák;Jan;;;\r\n");
@@ -26,7 +26,7 @@ describe("vizitka zákazníka", () => {
     expect(v).toContain("TEL;TYPE=CELL:+420777123456\r\n");
     expect(v).toContain("EMAIL;TYPE=INTERNET:jan@example.cz\r\n");
     expect(v).toContain("ADR;TYPE=HOME:;;Dlouhá 5;Praha;;11000;\r\n");
-    expect(v).toContain("NOTE:IČO: 12345678\\nZakázky iSwap:\\nIRP26000253 · Dyson V10 · 23. 10. 2026\r\n");
+    expect(v).toContain("NOTE:IČO: 12345678\\nZakázky Ukázkový servis:\\nIRP26000253 · Dyson V10 · 23. 10. 2026\r\n");
     expect(v.startsWith("BEGIN:VCARD\r\nVERSION:3.0\r\n")).toBe(true);
   });
 
@@ -60,13 +60,13 @@ describe("vizitka zákazníka", () => {
 });
 
 describe("CardDAV odpovědi", () => {
-  const karty = vizitky([karta], "iSwap");
-  const zavolej = (metoda: string, cesta: string, telo = "", depth = "1") => odpovezDav({ metoda, cesta, depth, telo, karty, nazevAdresare: "Zákazníci iSwap" });
+  const karty = vizitky([karta], "Ukázkový servis");
+  const zavolej = (metoda: string, cesta: string, telo = "", depth = "1") => odpovezDav({ metoda, cesta, depth, telo, karty, nazevAdresare: "Zákazníci Ukázkový servis" });
 
   it("principal ukazuje domovskou složku, adresář má sync-token a kartu", () => {
     expect(zavolej("PROPFIND", "/carddav/", "", "0").body).toContain("<card:addressbook-home-set><d:href>/carddav/home/</d:href>");
     const kniha = zavolej("PROPFIND", BOOK).body!;
-    expect(kniha).toContain("<d:displayname>Zákazníci iSwap</d:displayname>");
+    expect(kniha).toContain("<d:displayname>Zákazníci Ukázkový servis</d:displayname>");
     expect(kniha).toContain(`${BOOK}jobi-c1.vcf`);
     expect(kniha).toMatch(/<d:sync-token>https:\/\/api\.appjobi\.com\/carddav\/sync\/v1-/);
   });

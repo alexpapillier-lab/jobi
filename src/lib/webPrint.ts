@@ -14,22 +14,46 @@
  * - Hlavičkový papír jako PDF (`letterheadPdfUrl`) se nesloučí.
  * - „Uložit PDF“ = v dialogu zvolit cíl „Uložit jako PDF“.
  */
-import { documentsFromConfig, dorovnejDokument, normalizeDocuments, renderDocument, templateFor, type DocType, type DocumentsV2 } from "../../jobidocs/core/index";
-import { loadDocumentsConfigRawFromDB } from "./documentSettings";
+// Z jednotlivých souborů jádra, ne z `core/index`: index vyváží i vykreslení
+// a to by se tím dostalo zpátky do vstupního souboru aplikace.
+import { normalizeDocuments, templateFor } from "../../jobidocs/core/defaults";
+import { documentsFromConfig } from "../../jobidocs/core/migrate";
+import { dorovnejDokument } from "../../jobidocs/core/dorovnani";
+import type { DocType, DocumentsV2 } from "../../jobidocs/core/types";
+import { nactiConfigDokumentu } from "./documentSettings";
+import { stahniNaPozadi } from "./zajemOKod";
 import type { DocumentData } from "./documentData";
 import { nazevPdfProTisk } from "./nazevPdf";
+
+/**
+ * Vykreslení dokladu (s přibaleným písmem ~75 kB) se stahuje zvlášť, až když
+ * je potřeba – při prvním tisku nebo náhledu, případně předem v klidu po
+ * přihlášení (App.tsx). Sestavení HTML bylo asynchronní už dřív (čte šablony).
+ */
+const nactiVykresleni = () => import("../../jobidocs/core/render");
+
+/** Stáhne vykreslení dokladu předem, ať první tisk nečeká. Chyba se nehlásí – tisk si ho stáhne sám. */
+export function prednactiVykresleniDokladu(): Promise<void> {
+  return stahniNaPozadi(nactiVykresleni).then(() => undefined, () => undefined);
+}
 
 export type WebPrintDocType = DocType;
 
 const cache = new Map<string, { at: number; docs: DocumentsV2 }>();
+
+export const CHYBA_NACTENI_SABLON = "Šablony dokumentů se nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu.";
 
 /** Šablony servisu ze Supabase (krátká cache, ať se při tisku a náhledu nečte dvakrát). */
 export async function loadDocumentsForWeb(serviceId: string | null): Promise<DocumentsV2> {
   const key = serviceId ?? "";
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < 15000) return hit.docs;
-  const raw = await loadDocumentsConfigRawFromDB(serviceId);
-  const docs = normalizeDocuments(documentsFromConfig(raw?.config ?? null));
+  const nacteno = await nactiConfigDokumentu(serviceId);
+  // Nepodařilo se načíst ≠ servis nemá vlastní šablony. Dřív obojí skončilo
+  // u výchozích šablon: při výpadku spojení vyjel doklad bez loga a vlastních
+  // textů, nikdo se to nedozvěděl a výsledek se ještě 15 s držel v paměti.
+  if (nacteno.stav === "chyba") throw new Error(CHYBA_NACTENI_SABLON);
+  const docs = normalizeDocuments(documentsFromConfig(nacteno.stav === "ok" ? nacteno.config : null));
   cache.set(key, { at: Date.now(), docs });
   return docs;
 }
@@ -54,7 +78,7 @@ export async function buildDocumentHtmlForWeb(
   data: DocumentData,
   volby: { browserPrint?: boolean } = {},
 ): Promise<string> {
-  const docs = await loadDocumentsForWeb(serviceId);
+  const [docs, { renderDocument }] = await Promise.all([loadDocumentsForWeb(serviceId), nactiVykresleni()]);
   return renderDocument({
     template: templateFor(docs, docType), data, brand: docs.brand, theme: docs.theme,
     options: { mode: "print", browserPrint: volby.browserPrint !== false },

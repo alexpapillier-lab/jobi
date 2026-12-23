@@ -55,6 +55,7 @@ function GroupedCard({
   if (uzke) {
     return (
       <RadekMobil
+        zakazkaId={t.id}
         onClick={() => onClickDetail(t.id)}
         styl={{ ...promenneRadku(stav), border: `1px solid ${stav.ramecek}`, background: stav.pozadi, color: stav.barvaPisma }}
         kod={<TicketCode code={t.code} dense>{smsBadge(smsUnread)}</TicketCode>}
@@ -90,6 +91,7 @@ function GroupedCard({
   return (
     <div
       className="zk-karta"
+      data-zakazka-id={t.id}
       onClick={() => onClickDetail(t.id)}
       style={{
         ...promenneRadku(stav),

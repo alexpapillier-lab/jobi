@@ -28,12 +28,15 @@
  */
 import { documentsFromConfig, normalizeDocuments, renderDocument, serviceFromCompanyData, templateFor, type DocType, type DocumentsV2 } from "../../jobidocs/core/index";
 import { loadRecentWithClient, type KlientPoslednichDokladu } from "../../jobidocs/api/recent";
+import { rootOwnerId } from "./rootOwner";
 import { chybaKonfliktu, type BrandAssetKind, type Context, type DocumentsStorage, type LoadedDocuments, type PrintRequest, type SavedDocuments, type ServiceEntry } from "../../jobidocs/src/storage/types";
 import type { DocumentData } from "./documentData";
 import { nazevPdfProTisk } from "./nazevPdf";
 import { spustWebovyDokument, type DruhHlasky } from "./tiskDokumentu";
 
-export const TABULKA_SABLON = "service_document_settings";
+import { TABULKA_SABLON } from "./tabulkaSablon";
+
+export { TABULKA_SABLON };
 export const BUCKET_ZNACKY = "service-document-assets";
 
 /* ------------------------------------------------------------------------- */
@@ -385,7 +388,7 @@ export function vytvorWeboveUloziste(z: ZavislostiWebu): DocumentsStorage {
       return r;
     },
     prepareBrandAsset: (file, kind) => (z.pripravObrazek ?? pripravObrazekZnacky)(file, kind),
-    recent: (serviceId, docType) => loadRecentWithClient(z.klient as unknown as KlientPoslednichDokladu, serviceId, docType, serviceFromCompanyData(z.companyData())),
+    recent: (serviceId, docType) => loadRecentWithClient(z.klient as unknown as KlientPoslednichDokladu, serviceId, docType, serviceFromCompanyData(z.companyData()), 6, rootOwnerId()),
     async testPrint(req) {
       await tiskUkazky(z, "print", req);
       return null;

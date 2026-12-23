@@ -9,7 +9,7 @@ const firma = mapFirma({
 
 describe("firmy", () => {
   it("firma přepíše subjekt na dokladu, telefon provozovny zůstane", () => {
-    const cd = { ...defaultCompanyData(), name: "iSwap", ico: "87654321", dic: "CZ87654321", phone: "+420 777", addressStreet: "Pobočka 5" };
+    const cd = { ...defaultCompanyData(), name: "Ukázkový servis", ico: "87654321", dic: "CZ87654321", phone: "+420 777", addressStreet: "Pobočka 5" };
     const out = companyDataForFirma(cd, firma);
     expect(out).toMatchObject({ name: "Opravy B s.r.o.", ico: "12345678", dic: "", bankAccount: "123/0100", iban: "CZ65", addressStreet: "Dlouhá 1", phone: "+420 777" });
   });
@@ -32,7 +32,7 @@ describe("firmy", () => {
   });
 
   it("hlavní firma (bez firmy) nic nemění", () => {
-    const cd = { ...defaultCompanyData(), name: "iSwap" };
+    const cd = { ...defaultCompanyData(), name: "Ukázkový servis" };
     expect(companyDataForFirma(cd, null)).toBe(cd);
   });
 

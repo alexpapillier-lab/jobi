@@ -22,6 +22,7 @@ export function RadekMobil({
   ovladani,
   styl,
   onClick,
+  zakazkaId,
 }: {
   kod: React.ReactNode;
   datum: React.ReactNode;
@@ -33,10 +34,12 @@ export function RadekMobil({
   /** Barvy a rámeček podle stavu (z nadřazeného řádku). */
   styl: React.CSSProperties;
   onClick: () => void;
+  /** Id zakázky do `data-zakazka-id` – podle něj okno zakázky pozná sousední řádky. */
+  zakazkaId?: string;
 }) {
   const radek: React.CSSProperties = { display: "flex", alignItems: "center", gap: 8, minWidth: 0 };
   return (
-    <div className="zk-karta" onClick={onClick} style={{ ...styl, padding: "8px 12px", borderRadius: 8, cursor: "pointer", display: "grid", gap: 4, minWidth: 0 }}>
+    <div className="zk-karta" data-zakazka-id={zakazkaId} onClick={onClick} style={{ ...styl, padding: "8px 12px", borderRadius: 8, cursor: "pointer", display: "grid", gap: 4, minWidth: 0 }}>
       <div style={{ ...radek, justifyContent: "space-between" }}>
         <div style={{ ...radek, gap: 10 }}>
           {kod}

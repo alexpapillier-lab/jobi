@@ -36,7 +36,7 @@ import { useDilNaCeste } from "./Orders/hooks/useDilNaCeste";
 import { SLOUPCE_DETAILU } from "../lib/sloupceZakazky";
 import { nastavStavRezervace } from "../lib/rezervace";
 import { navrhPuvodniZakazky, odesliWebhookyHned, prevedObjednavku, type WebObjednavka } from "../lib/objednavky";
-import { sloucZakazkuZDb, zapisZakazkyBezi } from "../lib/slouceniZakazky";
+import { podrzZmenyBehemDotazu, sloucZakazkuZDb, zapisZakazkyBezi } from "../lib/slouceniZakazky";
 import { drzeneKlice, poleZFormulare, sloucSRozepsanym, type PoleZakazky } from "../lib/editaceZamek";
 import { sjetNaKartu } from "../components/orders/PostupZakazky";
 import { useSbaleno } from "../components/orders/SbalitelnaSekce";
@@ -64,6 +64,7 @@ import { useTicketViewers, useTicketViewersMap, setPresenceTicket } from "../lib
 import {
   loadDocumentsConfigFromDB,
   zarucniDobaProTisk,
+  dokladyReklamaceProStav,
 } from "../lib/documentHelpers";
 
 import {
@@ -118,10 +119,13 @@ import { useFiltrSeznamu } from "./Orders/hooks/useFiltrSeznamu";
 import { useFakturyZakazek } from "./Orders/hooks/useFakturyZakazek";
 import { useAutomatickaFaktura } from "./Orders/hooks/useAutomatickaFaktura";
 import { useOdkudCestuji } from "./Orders/hooks/useOdkudCestuji";
+import { usePrednacteniDetailu } from "./Orders/hooks/usePrednacteniDetailu";
 import { stitekFaktury } from "../lib/fakturyZakazek";
 import { SeznamZakazek } from "./Orders/SeznamZakazek";
 import { NovaZakazkaPanel } from "./Orders/NovaZakazkaPanel";
 import { DetailZakazky } from "./Orders/DetailZakazky";
+import { useNovyVzhled } from "../theme/useNovyVzhled";
+import { sousedniZaznam } from "../lib/sousedniZaznam";
 import { DetailHlavicka } from "./Orders/DetailHlavicka";
 import { DetailReklamace } from "./Orders/DetailReklamace";
 import { DetailPrehled } from "./Orders/DetailPrehled";
@@ -270,6 +274,11 @@ export default function Orders({
   const [neodeslanyKomentar, setNeodeslanyKomentar] = useState<string | null>(null);
   /** Rozhodnuto v dialogu – další zavření už se na komentář neptá. */
   const zavritBezKomentareRef = useRef(false);
+  /* Šipky další/předchozí v okně zakázky (nový vzhled): zavření projde všemi
+     pojistkami handleCloseDetail a na konci místo zavření otevře tuhle zakázku. */
+  const prejitNaRef = useRef<string | null>(null);
+  const handleCloseDetailRef = useRef<() => Promise<void>>(async () => {});
+  const [poradiVSeznamu, setPoradiVSeznamu] = useState<string[]>([]);
   const { updateClaimStatus, updateClaim, deleteClaim, oznacPrevedeni, prekopirujKomentare } = useWarrantyClaims(activeServiceId);
 
   // State declarations (moved up to fix dependency order)
@@ -1087,26 +1096,29 @@ export default function Orders({
    * Souběžná volání pro stejnou zakázku sdílí jeden dotaz: detail se otevírá
    * a zároveň se překresluje hlavička, to by jinak byly dva stejné dotazy.
    */
-  const dotahovaneZakazkyRef = useRef<Map<string, Promise<TicketEx | null>>>(new Map());
+  const dotahovaneZakazkyRef = useRef<Map<string, { beh: Promise<TicketEx | null>; predDotazem: TicketEx | undefined }>>(new Map());
   /** Zakázka, které se nepovedlo dotáhnout zbytek sloupců (typicky výpadek sítě). */
   const [nedotazenaZakazka, setNedotazenaZakazka] = useState<string | null>(null);
-  const zajistiPlnouZakazku = useCallback(async (ticketId: string): Promise<TicketEx | null> => {
+  const zajistiPlnouZakazku = useCallback(async (ticketId: string, volby?: { tise?: boolean }): Promise<TicketEx | null> => {
     const servis = activeServiceIdRef.current;
     const znama = cloudTicketsRef.current.find((t) => t.id === ticketId);
     if (znama?.uplna) return znama;
 
     const rozdelane = dotahovaneZakazkyRef.current;
-    let beh = rozdelane.get(ticketId);
-    if (!beh) {
-      beh = refetchTicketById(ticketId).finally(() => rozdelane.delete(ticketId));
-      rozdelane.set(ticketId, beh);
+    let dotaz = rozdelane.get(ticketId);
+    if (!dotaz) {
+      // `predDotazem`: podle něj se pozná, co se v paměti změnilo, než dorazila odpověď.
+      dotaz = { beh: refetchTicketById(ticketId).finally(() => rozdelane.delete(ticketId)), predDotazem: znama };
+      rozdelane.set(ticketId, dotaz);
     }
-    const plna = await beh;
+    const { predDotazem } = dotaz;
+    const plna = await dotaz.beh;
     // Mezitím přepnutý servis: zakázka starého servisu do paměti nového nepatří.
     if (activeServiceIdRef.current !== servis) return null;
     if (!plna) {
       // Ať se to dá poznat na obrazovce; „načítám…“ do nekonečna nikomu nic neřekne.
-      setNedotazenaZakazka(ticketId);
+      // Dotažení dopředu (najetí na řádek) chybu nehlásí – detail nikdo neotevřel.
+      if (!volby?.tise) setNedotazenaZakazka(ticketId);
       return cloudTicketsRef.current.find((t) => t.id === ticketId) ?? null;
     }
     setNedotazenaZakazka((p) => (p === ticketId ? null : p));
@@ -1120,11 +1132,14 @@ export default function Orders({
          zakázka reklamace, zakázka z jiné stránky) – přidá se. Seznam
          ukazuje jen řádky stránky ze serveru, takže se v něm navíc neobjeví. */
       if (serverSeznamRef.current && !prev.some((t) => t.id === ticketId)) return [...prev, plna];
-      return prev.map((t) => (t.id === ticketId ? sloucZakazkuZDb(t, plna, evidence, ticketId, ["performedRepairs", "discountType", "discountValue"]) : t));
+      return prev.map((t) => (t.id === ticketId ? podrzZmenyBehemDotazu(predDotazem, t, sloucZakazkuZDb(t, plna, evidence, ticketId, ["performedRepairs", "discountType", "discountValue"])) : t));
     });
     return plna;
   }, [refetchTicketById, evidenceZapisu]);
   zajistiPlnouZakazkuRef.current = zajistiPlnouZakazku;
+  // Najetí myší nebo stisk na řádku seznamu: zakázka se dotáhne dřív, než se detail otevře.
+  const dotahniDopredu = useCallback((id: string) => zajistiPlnouZakazku(id, { tise: true }), [zajistiPlnouZakazku]);
+  usePrednacteniDetailu(dotahniDopredu, !closeDetailWhen);
 
   /** Zakázka znovu načtená po konfliktu verzí nesmí shodit neuložené opravy ani rozepsanou diagnostiku. */
   const sloucitZDb = useCallback(
@@ -1236,6 +1251,21 @@ export default function Orders({
      zakázku, která v seznamu není (smazaná, cizí servis), skončí jako dřív –
      prázdným oknem, ne věčným „načítám“. */
   const detailSeNacita = !!otevrenaZeSeznamu && !detailedTicket;
+
+  /* Pořadí řádků, jak je seznam právě ukazuje (každý režim zobrazení řadí jinak,
+     proto se čte z obrazovky podle data-zakazka-id). Jen pro šipky v novém vzhledu. */
+  const novyVzhledZakazek = useNovyVzhled();
+  useEffect(() => {
+    if (!novyVzhledZakazek || !detailId) return;
+    const ids = [...new Set([...document.querySelectorAll<HTMLElement>("[data-zakazka-id]")].map((el) => el.dataset.zakazkaId ?? "").filter(Boolean))];
+    setPoradiVSeznamu((p) => (p.length === ids.length && p.every((x, i) => x === ids[i]) ? p : ids));
+  }, [novyVzhledZakazek, detailId]);
+  const sousedeZakazky = useMemo(() => sousedniZaznam(poradiVSeznamu, detailId), [poradiVSeznamu, detailId]);
+  const prejdiNaZakazku = useCallback((id: string | null) => {
+    if (!id) return;
+    prejitNaRef.current = id;
+    void handleCloseDetailRef.current();
+  }, []);
 
   /* Dotažení zbylých sloupců otevřené zakázky.
      Podmínka je „nemáme plnou zakázku“, ne jen „otevřel se detail“: kdyby
@@ -1457,6 +1487,15 @@ export default function Orders({
     const ok = await updateClaimStatus(claimId, next, completedAt ?? undefined, prev?.code ?? undefined);
     if (!ok && prev) {
       setCloudClaims((p) => p.map((c) => (c.id === claimId ? { ...c, status: prev.status } : c)));
+    }
+    // Automatický tisk podle Nastavení → JobiDocs a automatický tisk: přijetí
+    // a vydání reklamace při přepnutí do zvoleného stavu. Jen po úspěšné změně
+    // a jen když se stav opravdu změnil.
+    if (ok && activeServiceId && prev && prev.status !== next) {
+      const config = await loadDocumentsConfigFromDB(activeServiceId);
+      for (const doklad of dokladyReklamaceProStav(config?.autoPrint, next)) {
+        await runClaimDocument("print", doklad, claimId);
+      }
     }
   };
 
@@ -1870,6 +1909,7 @@ export default function Orders({
 
     if (hasEditingChanges || hasEditingClaimChanges) {
       showToast("Máte neuložené změny. Uložte nebo zrušte úpravy.", "error");
+      prejitNaRef.current = null;
       return;
     }
     if (isEditing) {
@@ -1882,21 +1922,34 @@ export default function Orders({
     dokoncitOdlozeneZapisyOprav();
     // Totéž u zákroků reklamace. Když zápis trvale selže (hlášku ukázal
     // updateClaim), detail zůstane otevřený i se zákroky na obrazovce.
-    if (detailClaimId && !(await ulozZakrokyHned())) return;
+    if (detailClaimId && !(await ulozZakrokyHned())) { prejitNaRef.current = null; return; }
 
     const hasDirtyAutoSave = dirtyFlags.diagnosticText || dirtyFlags.diagnosticPhotos || dirtyFlags.performedRepairs;
     if (hasDirtyAutoSave) {
       try {
         const saved = await saveTicketChanges();
         if (!saved) {
+          prejitNaRef.current = null;
           return;
         }
         // Nad změnou, která teprve čeká ve frontě, by „uloženo“ byla lež.
         if (!zapisSkoncilVeFronteRef.current) showToast("Změny uloženy", "success");
       } catch (err) {
         showToast("Chyba při ukládání změn: " + (err instanceof Error ? err.message : "Neznámá chyba"), "error");
+        prejitNaRef.current = null;
         return;
       }
+    }
+
+    // Šipka další/předchozí: všechno je uložené, místo zavření otevřít sousední zakázku.
+    const dalsiZakazka = prejitNaRef.current;
+    prejitNaRef.current = null;
+    if (dalsiZakazka) {
+      setDetailClaimId(null);
+      setIsEditingClaim(false);
+      setEditedClaim({});
+      setDetailId(dalsiZakazka);
+      return;
     }
 
     const page = returnToPage;
@@ -1911,6 +1964,7 @@ export default function Orders({
       onReturnToPage(page, customerId);
     }
   }, [saveTicketChanges, returnToPage, onReturnToPage, dirtyFlags, isEditing, editedTicket, isEditingClaim, editedClaim, dokoncitOdlozeneZapisyOprav, detailClaimId, ulozZakrokyHned, detailId, commentDraftByTicket]);
+  useEffect(() => { handleCloseDetailRef.current = handleCloseDetail; }, [handleCloseDetail]);
 
   // Escape: zavřít detail/modal; v capture phase + preventDefault, aby v fullscreen neukončil fullscreen
   useEffect(() => {
@@ -2584,6 +2638,7 @@ export default function Orders({
             pokladna={pokladna}
             detailedClaim={detailedClaim}
             otevrenaZeSeznamu={otevrenaZeSeznamu}
+            navigace={novyVzhledZakazek && detailId && !detailClaimId && sousedeZakazky.pozice > 0 ? { pozice: sousedeZakazky.pozice, celkem: poradiVSeznamu.length, onPredchozi: sousedeZakazky.predchozi ? () => prejdiNaZakazku(sousedeZakazky.predchozi) : undefined, onDalsi: sousedeZakazky.dalsi ? () => prejdiNaZakazku(sousedeZakazky.dalsi) : undefined } : undefined}
             detailedTicket={detailedTicket}
             isEditing={isEditing}
             isEditingClaim={isEditingClaim}
@@ -2943,7 +2998,7 @@ export default function Orders({
           zavritBezKomentareRef.current = true;
           await handleCloseDetail();
         }}
-        onDismiss={() => setNeodeslanyKomentar(null)}
+        onDismiss={() => { prejitNaRef.current = null; setNeodeslanyKomentar(null); }}
       />
 
       <ConfirmDialog

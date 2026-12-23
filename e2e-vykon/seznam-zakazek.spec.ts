@@ -64,7 +64,7 @@ async function jedenPruchod(browser: Browser): Promise<Pruchod> {
     await page.locator('input[type="password"]').first().fill(HESLO);
 
     await znacka(page);
-    await page.getByRole("button", { name: "Přihlásit se" }).click();
+    await page.getByRole("button", { name: "Přihlásit se", exact: true }).click();
     const prvniRadek = page.locator('[data-tour="orders-list"]').locator("text=/^[A-Z0-9]{2,8}\\d{4,}$/").first();
     await prvniRadek.waitFor({ state: "visible", timeout: 120_000 });
     const tPrvni = await odZnacky(page);

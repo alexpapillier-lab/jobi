@@ -5,23 +5,14 @@ import { useIsNarrow } from "./hooks/useIsNarrow";
 import { createPortal } from "react-dom";
 import { StrankaAktivniContext } from "./lib/strankaAktivni";
 import Orders from "./pages/Orders";
-import Settings, { type SettingsCategory, type SettingsSubsection } from "./pages/Settings";
-import Customers from "./pages/Customers";
-import Devices from "./pages/Devices";
-import Inventory from "./pages/Inventory";
-import Statistics from "./pages/Statistics";
+import type { SettingsCategory, SettingsSubsection } from "./pages/Settings";
 import Dnes from "./pages/Dnes";
-import { ProvizeSdilene } from "./pages/ProvizeSdilene";
-import { Odmeny } from "./pages/Odmeny";
+import { linaStranka, prednactiVKlidu } from "./lib/linaStranka";
+import { prednactiVykresleniDokladu } from "./lib/webPrint";
 import { UDALOST_ZMENY_CONFIGU, nactiServiceConfig, subscribeServiceConfig } from "./lib/serviceSettingsSync";
 import { normalizujOdmeny } from "./lib/odmeny";
 import { AKTUALNI_BUILD, strankaPoObnove, useAktualizaceWebu } from "./lib/aktualizaceWebu";
 import { kPripomenuti, prevedPlatbu } from "./lib/platbyServisu";
-import Calendar from "./pages/Calendar";
-import Invoices from "./pages/Invoices";
-import SmsChatsPage from "./pages/SmsChatsPage";
-import Zasilky from "./pages/Zasilky";
-import Pokladna from "./pages/Pokladna";
 import { useNastaveniPokladny } from "./hooks/useNastaveniPokladny";
 import { useZasilkyZapnuty } from "./hooks/useZasilkyZapnuty";
 
@@ -49,6 +40,9 @@ import { spustHlidacFronty } from "./lib/frontaZapisu";
    se dopíše hned, jak je spojení. */
 spustHlidacFronty();
 import { AppTourOverlay, type TourStep } from "./components/AppTourOverlay";
+import { CentrumOznameni } from "./components/CentrumOznameni";
+import { useNovyVzhled } from "./theme/useNovyVzhled";
+import { nactiRozdelanehoPruvodce, ulozRozdelanehoPruvodce, type RozdelanyPruvodce } from "./lib/historieHlasek";
 import { NapovedaPanel } from "./components/NapovedaPanel";
 import { PRUVODCI, dostupniPruvodci, nactiStavPruvodcu, nastavStavPruvodcu, oznacProsly, pruvodciProMisto, ulozStavPruvodcu, useStavPruvodcu, zahodNovinky, zjistiNovinky, type KontextPruvodcu, type Pruvodce } from "./lib/pruvodci";
 import { ConfirmDialog } from "./components/ConfirmDialog";
@@ -116,6 +110,31 @@ import {
   ALL_SHORTCUT_IDS,
   type ShortcutId,
 } from "./lib/keyboardShortcuts";
+
+/**
+ * Stránky mimo Zakázky a Dnes mají vlastní soubor JS: první načtení tak
+ * nestahuje a nezpracovává Nastavení, Sklad, Faktury… dřív, než je někdo
+ * otevře. Aby přepnutí zůstalo okamžité, kód se po přihlášení v klidu
+ * přednačte (viz efekt s `prednactiVKlidu`) a při najetí na položku menu hned.
+ */
+const Settings = linaStranka(() => import("./pages/Settings").then((m) => m.default));
+const Customers = linaStranka(() => import("./pages/Customers").then((m) => m.default));
+const Devices = linaStranka(() => import("./pages/Devices").then((m) => m.default));
+const Inventory = linaStranka(() => import("./pages/Inventory").then((m) => m.default));
+const Statistics = linaStranka(() => import("./pages/Statistics").then((m) => m.default));
+const Calendar = linaStranka(() => import("./pages/Calendar").then((m) => m.default));
+const Invoices = linaStranka(() => import("./pages/Invoices").then((m) => m.default));
+const SmsChatsPage = linaStranka(() => import("./pages/SmsChatsPage").then((m) => m.default));
+const Zasilky = linaStranka(() => import("./pages/Zasilky").then((m) => m.default));
+const Pokladna = linaStranka(() => import("./pages/Pokladna").then((m) => m.default));
+const ProvizeSdilene = linaStranka(() => import("./pages/ProvizeSdilene").then((m) => m.ProvizeSdilene));
+const Odmeny = linaStranka(() => import("./pages/Odmeny").then((m) => m.Odmeny));
+/** Podle klíče stránky v menu – pořadí je i pořadí přednačítání v klidu. */
+const LINE_STRANKY: Partial<Record<NavKey, { prednacti: () => Promise<void> }>> = {
+  calendar: Calendar, customers: Customers, invoices: Invoices, inventory: Inventory, devices: Devices,
+  statistics: Statistics, settings: Settings, sms: SmsChatsPage, zasilky: Zasilky, pokladna: Pokladna,
+  provize: ProvizeSdilene, odmeny: Odmeny,
+};
 
 type OpenTicketIntent = {
   ticketId: string;
@@ -292,6 +311,25 @@ export default function App() {
       return new Set([...prev, activePage]);
     });
   }, [activePage]);
+  // Kód ostatních stránek: po přihlášení v klidu, při najetí na položku menu hned.
+  const prihlasen = !!session;
+  useEffect(() => {
+    if (!prihlasen) return;
+    // Vykreslení dokladů první: tisk ze zakázky je nejčastější věc, která kód navíc potřebuje.
+    const zrus = prednactiVKlidu([{ prednacti: prednactiVykresleniDokladu }, ...Object.values(LINE_STRANKY)]);
+    const najeti = (e: Event) => {
+      const polozka = (e.target as Element | null)?.closest?.('[data-tour^="sidebar-nav-"]');
+      const klic = polozka?.getAttribute("data-tour")?.slice("sidebar-nav-".length) as NavKey | undefined;
+      if (klic) void LINE_STRANKY[klic]?.prednacti();
+    };
+    document.addEventListener("pointerover", najeti, { passive: true });
+    document.addEventListener("focusin", najeti);
+    return () => {
+      zrus();
+      document.removeEventListener("pointerover", najeti);
+      document.removeEventListener("focusin", najeti);
+    };
+  }, [prihlasen]);
   /** Když uživatel klikne „Jít do nastavení“ v toastu aktualizace, otevřeme Settings na této subsekci */
   const [openSettingsToSubsection, setOpenSettingsToSubsection] = useState<{ category: SettingsCategory; subsection: SettingsSubsection } | null>(null);
   const [activeServiceId, setActiveServiceId] = useState<string | null>(() => {
@@ -492,6 +530,10 @@ export default function App() {
   const [aktivniPruvodce, setAktivniPruvodce] = useState<Pruvodce | null>(null);
   const TOUR_STEPS: TourStep[] = useMemo(() => aktivniPruvodce?.kroky ?? [], [aktivniPruvodce]);
   const stavPruvodcu = useStavPruvodcu();
+  const novyVzhledApp = useNovyVzhled();
+  /* Průvodce přerušený tlačítkem „Později“ – nabízí ho centrum oznámení (nový vzhled). */
+  const [rozdelanyPruvodce, setRozdelanyPruvodce] = useState<RozdelanyPruvodce | null>(null);
+  useEffect(() => { const uid = session?.user?.id; setRozdelanyPruvodce(uid ? nactiRozdelanehoPruvodce(uid) : null); }, [session?.user?.id]);
   /** Co má uživatel k dispozici: podle role, stránek v navigaci a modulů – průvodce k API bez API nikdo neuvidí. */
   const kontextPruvodcu = useMemo<KontextPruvodcu>(
     () => ({
@@ -699,7 +741,20 @@ export default function App() {
   const tourOnClose = useCallback(() => {
     setIsTourActive(false);
     onTourEnded();
-  }, [onTourEnded]);
+    const uid = session?.user?.id;
+    if (uid && rozdelanyPruvodce?.id === aktivniPruvodce?.id) { ulozRozdelanehoPruvodce(uid, null); setRozdelanyPruvodce(null); }
+  }, [onTourEnded, session?.user?.id, rozdelanyPruvodce, aktivniPruvodce]);
+  /** „Později“ v bublině průvodce (nový vzhled): krok se zapamatuje a průvodce se neoznačí za zhlédnutý. */
+  const tourPozdeji = useCallback(() => {
+    const uid = session?.user?.id;
+    if (uid && aktivniPruvodce) {
+      const r = { id: aktivniPruvodce.id, krok: tourStep };
+      ulozRozdelanehoPruvodce(uid, r);
+      setRozdelanyPruvodce(r);
+      showToast("Průvodce je přerušený – pokračovat můžete z Oznámení.", "info");
+    }
+    setIsTourActive(false);
+  }, [session?.user?.id, aktivniPruvodce, tourStep]);
 
   // Load services and set activeServiceId when session changes
   const servicesListRunRef = useRef(0);
@@ -1488,6 +1543,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
           onNext={tourOnNext}
           onPrev={tourOnPrev}
           onClose={tourOnClose}
+          onPozdeji={tourPozdeji}
         />
         <ConfirmDialog
           open={showJobiDocsDownloadPrompt}
@@ -2052,6 +2108,20 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
           </div>
         )}
           <ToastContainer />
+          {novyVzhledApp && (
+            <CentrumOznameni
+              novinky={stavPruvodcu.novinky.map((id) => pruvodciDostupni.find((p) => p.id === id)).filter((p): p is Pruvodce => !!p).map((p) => ({ id: p.id, nazev: p.nazev, popis: p.popis }))}
+              rozdelany={(() => { const p = rozdelanyPruvodce ? pruvodciDostupni.find((x) => x.id === rozdelanyPruvodce.id) : null; return p && rozdelanyPruvodce ? { id: p.id, nazev: p.nazev, krok: Math.min(rozdelanyPruvodce.krok, p.kroky.length - 1), celkem: p.kroky.length } : null; })()}
+              onPruvodce={(id, krok) => {
+                // Pokračování rozdělaného průvodce: zapamatovaný krok už není potřeba.
+                const uid = session?.user?.id;
+                if (uid && rozdelanyPruvodce?.id === id) { ulozRozdelanehoPruvodce(uid, null); setRozdelanyPruvodce(null); }
+                spustPruvodceId(id, krok);
+              }}
+              onZahoditRozdelany={() => { const uid = session?.user?.id; if (uid) ulozRozdelanehoPruvodce(uid, null); setRozdelanyPruvodce(null); }}
+              onZavritNovinky={zavritNovinky}
+            />
+          )}
         </BranchProvider>
         </StatusesProvider>
       </OnlineGate>

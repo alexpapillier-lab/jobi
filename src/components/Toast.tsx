@@ -4,6 +4,7 @@ import { playSaved, playDeleted, areSoundsEnabled } from "../lib/sounds";
 import { resetTauriFetchState } from "../lib/supabaseClient";
 import { useNovyVzhled } from "../theme/useNovyVzhled";
 import { HlaskyNove } from "./HlaskyNove";
+import { zapisHlasku } from "../lib/historieHlasek";
 
 type Toast = {
   id: string;
@@ -70,6 +71,8 @@ export function showToast(message: string, type: "success" | "error" | "info" = 
   // vidět déle, najede myší (odpočet se zastaví).
   const duration = type === "error" ? 7000 : type === "info" ? 4500 : 3000;
   toasts.push({ id, message, type, createdAt: Date.now(), duration });
+  // Chyba zůstává k nalezení v centru oznámení (nový vzhled), i když hláška zmizí.
+  if (type === "error") zapisHlasku({ id, zprava: message, druh: "error", kdy: Date.now() });
   notify();
 }
 
@@ -119,6 +122,7 @@ export function showPersistentToast(
     createdAt: Date.now(),
     duration: 0,
   });
+  zapisHlasku({ id, zprava: message, pod: options.subtitle, druh: type, kdy: Date.now() });
   notify();
   return id;
 }

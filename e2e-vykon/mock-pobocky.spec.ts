@@ -40,7 +40,7 @@ test("omezený člen: pobočky jednou, filtr na domovské, „všechny“ jen po
   await page.goto("/");
   await page.locator('input[type="email"]').first().fill("vykon@jobi.test");
   await page.locator('input[type="password"]').first().fill("x");
-  await page.getByRole("button", { name: "Přihlásit se" }).click();
+  await page.getByRole("button", { name: "Přihlásit se", exact: true }).click();
   await page.locator('[data-tour="orders-list"]').locator("text=/^ZK\\d{6}$/").first().waitFor({ timeout: 60_000 });
 
   // 1) Žádná smyčka: za 5 s klidu nanejvýš pár načtení poboček a členství.
