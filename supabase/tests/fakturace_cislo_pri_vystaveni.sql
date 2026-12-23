@@ -119,6 +119,44 @@ select testy.rovno((select number from public.invoices where id = 'fe200000-0000
 select testy.rovno(testy.chyba($$update public.invoices set status = 'issued' where id = 'fe200000-0000-4000-8000-0000000000e7'$$), 'Doklad nemá žádnou položku, vystavit ho nejde.', 'C3 koncept bez položek vystavit nejde');
 select testy.rovno((select number from public.invoices where id = 'fe200000-0000-4000-8000-0000000000e7'), 'KONCEPT-FFFFFFFF', 'C3 a číslo z řady nespotřeboval');
 
+-- Starší verze aplikace: vlastní číslo, nejdřív hlavička, položky až potom.
+reset role;
+set local session_replication_role = replica;
+insert into public.invoices (id, service_id, number, status, kind, total, variable_symbol) values
+  ('fe200000-0000-4000-8000-0000000000f2', 'fe200000-0000-4000-8000-00000000000a', 'STARA-2027-8', 'draft', 'invoice', 100, null),
+  ('fe200000-0000-4000-8000-0000000000f3', 'fe200000-0000-4000-8000-00000000000a', 'KONCEPT-AB12CD99', 'draft', 'invoice', 100, '11299');
+set local session_replication_role = origin;
+set local role authenticated;
+update public.invoices set status = 'issued' where id = 'fe200000-0000-4000-8000-0000000000f2';
+insert into public.invoice_items (invoice_id, sort_order, name, qty, unit, unit_price, vat_rate, line_total) values
+  ('fe200000-0000-4000-8000-0000000000f2', 0, 'Oprava', 1, 'ks', 100, 0, 100);
+select testy.rovno((select status || '/' || (select count(*) from public.invoice_items where invoice_id = i.id) from public.invoices i where id = 'fe200000-0000-4000-8000-0000000000f2'), 'issued/1', 'C3 starší aplikace s vlastním číslem vystaví koncept a položky zapíše hned potom');
+-- Táž verze si ke konceptu se zástupným číslem dosadí číslo vlastní; symbol měla odvozený ze zástupného.
+update public.invoices set status = 'issued', number = 'STARA-2027-9' where id = 'fe200000-0000-4000-8000-0000000000f3';
+select testy.rovno((select number || '/' || variable_symbol from public.invoices where id = 'fe200000-0000-4000-8000-0000000000f3'), 'STARA-2027-9/120279', 'C3 symbol ze zástupného čísla se přepočítá i při vlastním čísle');
+
+-- ── C5) Obsazené číslo se hledá v celém servisu ──────────────────────────
+select testy.rovno(public.faktura_cislo_obsazeno('fe200000-0000-4000-8000-00000000000a', 'MOJE-15', null), true, 'C5 člen servisu se dozví, že číslo je obsazené');
+select testy.rovno(public.faktura_cislo_obsazeno('fe200000-0000-4000-8000-00000000000a', 'MOJE-15', 'fe200000-0000-4000-8000-0000000000e5'), false, 'C5 vlastní doklad se nepočítá');
+select testy.rovno((select prosecdef and proconfig @> array['row_security=off'] from pg_proc where oid = 'public.faktura_cislo_obsazeno(uuid,text,uuid)'::regprocedure), true, 'C5 kontrola nezávisí na tom, co volající vidí (pobočka)');
+reset role;
+select testy.prihlas('00000000-0000-0000-0000-0000000fe2ff');
+set local role authenticated;
+select testy.rovno(public.faktura_cislo_obsazeno('fe200000-0000-4000-8000-00000000000a', 'MOJE-15', null), false, 'C5 cizímu servisu funkce neodpoví');
+reset role;
+select testy.prihlas('00000000-0000-0000-0000-0000000fe201');
+
+-- ── C6) Obrat firem počítá i odeslané faktury ────────────────────────────
+set local role authenticated;
+create temp table obrat_pred as select coalesce(sum(obrat), 0) as o from public.firmy_obrat('fe200000-0000-4000-8000-00000000000a', extract(year from current_date)::int);
+reset role;
+set local session_replication_role = replica;
+insert into public.invoices (id, service_id, number, status, kind, total, issue_date, due_date) values
+  ('fe200000-0000-4000-8000-0000000000f4', 'fe200000-0000-4000-8000-00000000000a', 'ODESLANA-1', 'sent', 'invoice', 123.45, current_date, current_date + 30);
+set local session_replication_role = origin;
+set local role authenticated;
+select testy.rovno((select coalesce(sum(obrat), 0) from public.firmy_obrat('fe200000-0000-4000-8000-00000000000a', extract(year from current_date)::int)) - (select o from obrat_pred), 123.45, 'C6 odeslaná faktura bez zakázky je v obratu firmy');
+
 -- ── C4) Po splatnosti ────────────────────────────────────────────────────
 select testy.rovno(testy.chyba($$select public.faktury_oznac_po_splatnosti()$$) is not null, true, 'C4 klient funkci nezavolá');
 reset role;
