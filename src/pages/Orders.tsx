@@ -64,6 +64,7 @@ import { useTicketViewers, useTicketViewersMap, setPresenceTicket } from "../lib
 import {
   loadDocumentsConfigFromDB,
   zarucniDobaProTisk,
+  dokladyReklamaceProStav,
 } from "../lib/documentHelpers";
 
 import {
@@ -1479,6 +1480,15 @@ export default function Orders({
     const ok = await updateClaimStatus(claimId, next, completedAt ?? undefined, prev?.code ?? undefined);
     if (!ok && prev) {
       setCloudClaims((p) => p.map((c) => (c.id === claimId ? { ...c, status: prev.status } : c)));
+    }
+    // Automatický tisk podle Nastavení → JobiDocs a automatický tisk: přijetí
+    // a vydání reklamace při přepnutí do zvoleného stavu. Jen po úspěšné změně
+    // a jen když se stav opravdu změnil.
+    if (ok && activeServiceId && prev && prev.status !== next) {
+      const config = await loadDocumentsConfigFromDB(activeServiceId);
+      for (const doklad of dokladyReklamaceProStav(config?.autoPrint, next)) {
+        await runClaimDocument("print", doklad, claimId);
+      }
     }
   };
 

@@ -16,7 +16,8 @@ import { getShortcut, formatShortcutForDisplay, SHORTCUTS_CHANGED_EVENT, type Sh
 import { useNovyVzhled } from "../theme/useNovyVzhled";
 import { PaletaPrikazu, UDALOST_OTEVRIT_PALETU } from "../components/PaletaPrikazu";
 import { KLIC_HLEDANI, pozadejHledaniVZakazkach, type Prikaz } from "../lib/paletaPrikazu";
-import { SearchIcon } from "../components/icons";
+import { BellIcon, SearchIcon } from "../components/icons";
+import { useHistorieHlasek } from "../lib/historieHlasek";
 
 export type NavKey = "dnes" | "orders" | "sms" | "calendar" | "inventory" | "devices" | "customers" | "invoices" | "zasilky" | "pokladna" | "statistics" | "provize" | "odmeny" | "settings";
 
@@ -117,6 +118,36 @@ function OdmenyIcon({ size = 20 }: { size?: number }) {
     </svg>
   );
 }
+/**
+ * Položka „Oznámení“ (jen nový vzhled): otevírá centrum oznámení a ukazuje,
+ * kolik hlášek člověk ještě neviděl. Centrum samo žije v App (CentrumOznameni).
+ */
+function PolozkaOznameni({ expanded }: { expanded: boolean }) {
+  const { neprectene } = useHistorieHlasek();
+  return (
+    <button
+      type="button"
+      data-oznameni-tlacitko=""
+      className="app-lista__polozka"
+      data-rozbaleno={expanded ? "" : undefined}
+      onClick={() => window.dispatchEvent(new CustomEvent("jobi:oznameni"))}
+      aria-label={neprectene > 0 ? `Oznámení, ${neprectene} nepřečtených` : "Oznámení"}
+      title={expanded ? undefined : "Oznámení"}
+      style={{ position: "relative", width: "100%", border: "none", background: "transparent", color: "var(--text)", padding: expanded ? "10px 12px" : "12px 4px", borderRadius: 16, display: "flex", alignItems: "center", justifyContent: expanded ? "flex-start" : "center", gap: expanded ? 12 : 0, cursor: "pointer", textAlign: "left", outline: "none", minWidth: 0, fontFamily: "inherit" }}
+    >
+      <span style={{ position: "relative", display: "inline-flex", flexShrink: 0 }}>
+        <BellIcon size={expanded ? 20 : 16} />
+        {neprectene > 0 && (
+          <span aria-hidden style={{ position: "absolute", top: -4, right: -6, minWidth: 14, height: 14, padding: "0 3px", borderRadius: 999, background: "var(--accent)", color: "var(--accent-fg)", fontSize: 10, fontWeight: 700, lineHeight: "14px", textAlign: "center" }}>
+            {neprectene > 9 ? "9+" : neprectene}
+          </span>
+        )}
+      </span>
+      {expanded && <span style={{ fontSize: 14, fontWeight: 600 }}>Oznámení</span>}
+    </button>
+  );
+}
+
 function HelpIcon({ size = 20 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -1401,6 +1432,7 @@ export function Sidebar({
       >
         {/* Průvodce a novinky: otazník nad Nastavením, s odznakem neprošlých novinek.
             Křížek vedle (v rozbalené liště) novinky zavře bez procházení průvodců. */}
+        {novyVzhled && <PolozkaOznameni expanded={expanded} />}
         {onHelp && (
           <div style={{ position: "relative" }}>
           <button

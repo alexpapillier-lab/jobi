@@ -1,8 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { cenoveVarianty } from "../_shared/ceny.ts";
-import { popisCasu } from "../_shared/cas.ts";
-import { viditelneVetve } from "../_shared/viditelnost.ts";
+import { sestavKatalog } from "../_shared/verejnyKatalog.ts";
 import { otiskKlienta, vyhodnotLimit } from "../_shared/limity.ts";
 import { zamceniServisu } from "../_shared/pristup.ts";
 import { tajnyKlic } from "../_shared/klice.ts";
@@ -125,66 +123,12 @@ serve(async (req) => {
     return json({ error: "Ceník se teď nepodařilo načíst" }, 503, { "Retry-After": "30" });
   }
 
-  const { kategorie: viditelneKategorie, modely: viditelneModely, idModelu } =
-    viditelneVetve(znacky.data ?? [], kategorie.data ?? [], modely.data ?? []);
-
-  // Modely, u kterých se oprava zveřejní: musí být samy viditelné a nesmí být
-  // vyjmenované ve výjimkách té opravy. Výjimky řeší případ „reinstalaci
-  // nabízíme u všech iPhonů kromě 6s“ – model_ids se kvůli tomu nesahá,
-  // uvnitř aplikace se oprava na zakázce vybírá dál.
-  const modelyOpravy = (r: { model_ids: unknown; public_hidden_model_ids?: unknown }) => {
-    const vsechny = Array.isArray(r.model_ids) ? (r.model_ids as string[]) : [];
-    const vyjimky = new Set(
-      Array.isArray(r.public_hidden_model_ids) ? (r.public_hidden_model_ids as string[]) : [],
-    );
-    return vsechny.filter((id) => idModelu.has(id) && !vyjimky.has(id));
-  };
-
-  /** {modelId: pozice} jen pro veřejné modely opravy. */
-  const poradiModelu = (v: unknown, modelIds: string[]): Record<string, number> => {
-    if (!v || typeof v !== "object" || Array.isArray(v)) return {};
-    const out: Record<string, number> = {};
-    for (const id of modelIds) {
-      const n = (v as Record<string, unknown>)[id];
-      if (typeof n === "number" && Number.isFinite(n)) out[id] = n;
-    }
-    return out;
-  };
-
-  const platce = servis.vat_payer !== false;
-  const sazba = Number(servis.default_vat_rate ?? 21);
-  const vcetne = servis.prices_include_vat !== false;
-
+  // Co z ceníku smí ven, rozhoduje _shared/verejnyKatalog.ts (stejná
+  // funkce skládá ceník i pro web servisu a jeho náhled v aplikaci).
+  const katalog = sestavKatalog(servis, znacky.data ?? [], kategorie.data ?? [], modely.data ?? [], opravy.data ?? []);
   const vystup = {
     service: { name: servis.name, slug },
-    vat: { payer: platce, rate: platce ? sazba : 0, prices_include_vat: vcetne },
-    brands: znacky.data ?? [],
-    categories: viditelneKategorie,
-    models: viditelneModely,
-    // Oprava vázaná jen na skryté modely ven nepatří – jinak by u schované
-    // větve zůstal veřejně viditelný název i cena, jen bez modelů. Opravy,
-    // které model nemají od začátku (obecné úkony), se nechávají být.
-    repairs: (opravy.data ?? []).filter((r) => {
-      const modelIds = Array.isArray(r.model_ids) ? r.model_ids : [];
-      return modelIds.length === 0 || modelyOpravy(r).length > 0;
-    }).map((r) => {
-      const modelIds = modelyOpravy(r);
-      return {
-        id: r.id,
-        name: r.name,
-        ...cenoveVarianty(Number(r.price ?? 0), sazba, vcetne, platce),
-        estimated_time: r.estimated_time,
-        // Syrové minuty (10080) se na web napsat nedají – posíláme i podobu
-        // pro člověka, ať to nemusí řešit každý web zvlášť.
-        estimated_time_label: popisCasu(r.estimated_time),
-        details: r.details ?? "",
-        model_ids: modelIds,
-        // Pozice opravy v seznamu konkrétního modelu. Seznam `repairs` je
-        // řazený společně; kdo opravy skupinuje podle modelu, seřadí je podle
-        // tohohle (model bez klíče = pořadí v seznamu).
-        model_order: poradiModelu(r.model_order, modelIds),
-      };
-    }),
+    ...katalog,
     generated_at: new Date().toISOString(),
   };
 
