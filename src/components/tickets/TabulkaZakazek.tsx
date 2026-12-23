@@ -20,6 +20,8 @@ import { promenneOvladani, promenneRadku, stylStavu, type ZvyrazneniStavu } from
 type MetaStavu = { bg?: string; label?: string; isFinal?: boolean } | null;
 
 type RadekProps = {
+  /** Id zakázky do `data-zakazka-id` – podle něj okno zakázky pozná sousední řádky. */
+  zakazkaId?: string;
   kod: string;
   datum?: string | null;
   /** Odznak za číslem (reklamace, nepřečtené SMS). */
@@ -53,7 +55,7 @@ export function TabulkaZakazek({ husty, children }: { husty?: boolean; children:
   );
 }
 
-export function RadekTabulky({ kod, datum, zaKodem, zarizeni, zavada, zakaznik, stitky, cena = 0, meta, zvyrazneni = "jemne", onClick, statusPicker, printButton }: RadekProps) {
+export function RadekTabulky({ kod, datum, zaKodem, zarizeni, zavada, zakaznik, stitky, cena = 0, meta, zvyrazneni = "jemne", onClick, statusPicker, printButton, zakazkaId }: RadekProps) {
   const stav = stylStavu(meta?.bg, zvyrazneni, meta?.isFinal);
   const barva = meta?.bg || "var(--border)";
   return (
@@ -62,6 +64,7 @@ export function RadekTabulky({ kod, datum, zaKodem, zarizeni, zavada, zakaznik, 
       role="row"
       tabIndex={0}
       data-plna={stav.plnaVyplne ? "" : undefined}
+      data-zakazka-id={zakazkaId}
       onClick={onClick}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
@@ -125,6 +128,7 @@ export function RadekZakazky({ ticket: t, smsNeprectene = 0, ...rest }: {
       zakaznik={t.customerName}
       stitky={maStitky ? stitky : undefined}
       cena={computeFinalPrice(t)}
+      zakazkaId={t.id}
       {...rest}
     />
   );
