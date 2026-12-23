@@ -131,7 +131,7 @@ async function prihlasSeJakoNovacek(page: Page): Promise<void> {
   await expect(email).toBeVisible({ timeout: 30_000 });
   await email.fill(UCET);
   await page.locator('input[type="password"]').first().fill(HESLO);
-  await page.getByRole("button", { name: "Přihlásit se" }).click();
+  await page.getByRole("button", { name: "Přihlásit se", exact: true }).click();
   await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeVisible({ timeout: 60_000 });
   await page.waitForLoadState("networkidle").catch(() => {});
 }

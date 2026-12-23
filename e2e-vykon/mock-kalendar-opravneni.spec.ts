@@ -22,6 +22,16 @@ test("kalendář – oprávnění, výpadek a souběh", async ({ page }) => {
   page.on("pageerror", (e) => chyby.push(String(e)));
   const stat: Statistika = { dotazu: 0, bajtu: 0, podleCesty: new Map(), osa: [] };
   const data = vytvorData(1000);
+  // Data jsou ukotvená k pevnému dni, test se ale ptá na týdny kolem dneška –
+  // bez posunu by z testovaného období časem vypadla (stalo se po 14. 12. 2026).
+  const posun = Date.now() - Math.max(...data.tickets.map((t) => Date.parse(String(t.created_at))));
+  const posunDat = (r: Record<string, unknown>) => {
+    for (const [k, v] of Object.entries(r)) {
+      if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}T/.test(v)) r[k] = new Date(Date.parse(v) + posun).toISOString();
+    }
+  };
+  data.tickets.forEach(posunDat);
+  data.warranty_claims?.forEach(posunDat);
   const pobocka = (id: string, name: string) => ({ ...data.branches[0], id, name, is_default: false });
   data.branches.push(pobocka(B2, "Druhá pobočka"), pobocka(B3, "Cizí pobočka"));
   // Technik omezený na dvě pobočky (branch_ids); třetí nevidí.
@@ -34,7 +44,7 @@ test("kalendář – oprávnění, výpadek a souběh", async ({ page }) => {
   await page.goto("/");
   await page.locator('input[type="email"]').first().fill("vykon@jobi.test");
   await page.locator('input[type="password"]').first().fill("x");
-  await page.getByRole("button", { name: "Přihlásit se" }).click();
+  await page.getByRole("button", { name: "Přihlásit se", exact: true }).click();
   await page.locator('[data-tour="orders-list"]').locator("text=/^ZK\\d{6}$/").first().waitFor({ timeout: 120_000 });
   await page.locator('[data-tour="sidebar-nav-calendar"]').first().click();
   await page.getByText("Načítání kalendáře").waitFor({ state: "detached", timeout: 60_000 }).catch(() => {});

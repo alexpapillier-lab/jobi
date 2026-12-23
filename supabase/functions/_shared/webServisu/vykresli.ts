@@ -22,6 +22,8 @@ export type VstupWebu = {
   adresa: string;
   /** Formulář objednávky (Jobi Web): adresa skriptu, nebo null = jen telefon a e-mail. */
   objednavkaSkript: string | null;
+  /** Online rezervace termínu: adresa skriptu, nebo null = servis rezervace nemá zapnuté. */
+  rezervaceSkript?: string | null;
   /** Základ adresy písem, např. "/_jobi/fonts/". Prázdné = systémová písma. */
   fonty: string;
   /** Náhled v aplikaci: noindex a žádné načítání formuláře. */
@@ -97,7 +99,8 @@ if(nic)nic.hidden=neco||!q.length});}
 d.addEventListener("click",function(ev){
 var a=ev.target.closest&&ev.target.closest("a[data-o]");if(!a)return;
 var v={model_id:a.getAttribute("data-m")||"",repair_id:a.getAttribute("data-o")};
-window.__jobiObjednat=v;d.dispatchEvent(new CustomEvent("jobi:objednat",{detail:v}));});
+window.__jobiObjednat=v;d.dispatchEvent(new CustomEvent("jobi:objednat",{detail:v}));
+window.__jobiRezervovat=v;d.dispatchEvent(new CustomEvent("jobi:rezervovat",{detail:v}));});
 })();`;
 
 /** Otisk skriptu pro CSP: `script-src 'sha256-…'`. */
@@ -113,7 +116,7 @@ export async function otiskSkriptu(): Promise<string> {
  * spojení jen na jobi. `puvodFunkci` je původ edge funkcí (formulář odesílá
  * přímo tam, aby limity viděly adresu návštěvníka).
  */
-export function cspWebu(otisk: string, puvodFunkci: string | null): string {
+export function cspWebu(otisk: string, puvodFunkci: string | null, rezervace = false): string {
   const jobi = ["https://api.appjobi.com", ...(puvodFunkci ? [puvodFunkci] : [])].join(" ");
   return [
     "default-src 'none'",
@@ -122,6 +125,8 @@ export function cspWebu(otisk: string, puvodFunkci: string | null): string {
     "font-src 'self'",
     "img-src 'self' data:",
     `connect-src ${jobi}`,
+    // Rezervace: rám s ověřením „nejste robot“ běží na appjobi.com/overeni.
+    ...(rezervace ? ["frame-src https://appjobi.com"] : []),
     "base-uri 'none'",
     "form-action 'none'",
     "frame-ancestors 'none'",
@@ -215,6 +220,10 @@ details.mod>summary small{font:400 12.5px var(--mono);opacity:.7;white-space:now
 .faq details{border-top:1px solid var(--linka)}
 .faq details:last-child{border-bottom:1px solid var(--linka)}
 .faq summary{cursor:pointer;padding:18px 0;font-weight:600;font-size:18px;list-style:none;display:flex;justify-content:space-between;gap:16px}
+.zp>label{display:inline-flex;align-items:center;margin:0 8px 14px 0;padding:10px 14px;border:1px solid var(--text);border-radius:var(--r);font:600 14px var(--font);cursor:pointer}
+.zp>input:checked+label{background:var(--text);color:var(--bg)}.zp>input:focus-visible+label{outline:2px solid var(--akcent);outline-offset:2px}
+.zp-p{display:none}#zp-r:checked~.zp-pr,#zp-o:checked~.zp-po{display:block}
+#jobi-rezervace .jobi-rez{--jobi-akcent:var(--akcent)}
 .faq summary::after{content:"+";font:400 22px var(--mono);color:var(--akcent)}
 .faq details[open] summary::after{content:"–"}
 .faq summary::-webkit-details-marker{display:none}
@@ -246,14 +255,38 @@ const KROKY: [string, string][] = [
 
 const telOdkaz = (t: string) => `tel:${t.replace(/[^\d+]/g, "")}`;
 
-function radekOpravy(o: VerejnaOprava, modelId: string, objednavat: boolean): string {
+function radekOpravy(o: VerejnaOprava, modelId: string, objednavat: Zpusoby): string {
+  const slovo = objednavat.formular ? "Objednat" : "Rezervovat";
   const cena = o.price_incl_vat > 0 ? kc(o.price_incl_vat) : "na dotaz";
   return `<li data-n="${e(o.name)}"><div><strong>${e(o.name)}</strong>${o.details ? `<p>${e(o.details.slice(0, 400))}</p>` : ""}</div>` +
     `<span class="t">${o.estimated_time_label ? e(o.estimated_time_label) : ""}</span><span class="c">${cena}</span>` +
-    (objednavat ? `<a class="tl" href="#objednavka" data-m="${e(modelId)}" data-o="${e(o.id)}" aria-label="Objednat: ${e(o.name)}">Objednat</a>` : "<span></span>") + `</li>`;
+    (objednavat.neco ? `<a class="tl" href="#objednavka" data-m="${e(modelId)}" data-o="${e(o.id)}" aria-label="${slovo}: ${e(o.name)}">${slovo}</a>` : "<span></span>") + `</li>`;
 }
 
-function sekceCenik(v: VstupWebu, objednavat: boolean): string {
+/** Jak jde na webu objednat: formulář objednávky (i poštou) a/nebo rezervace termínu. */
+type Zpusoby = { formular: boolean; rezervace: boolean; neco: boolean };
+
+function blokObjednavky(v: VstupWebu, z: Zpusoby): string {
+  if (!z.neco) return "";
+  const akcent = e(v.web.akcent ?? AKCENT_SABLONY[v.web.sablona]);
+  const bezJs = `<noscript><p class="pozn">Objednávka potřebuje zapnutý JavaScript. Můžete nám také zavolat nebo napsat.</p></noscript>`;
+  const formular = v.nahled
+    ? `<p class="pozn">Tady bude váš formulář objednávky (v náhledu se nenačítá).</p>`
+    : `<div id="jobi-objednavka" data-akcent="${akcent}"></div>`;
+  const rezervace = v.nahled
+    ? `<p class="pozn">Tady bude výběr termínu z vašich online rezervací (v náhledu se nenačítá).</p>`
+    : `<div id="jobi-rezervace"></div>`;
+  if (z.formular && z.rezervace) {
+    // Přepínání bez skriptu: dvě volby a CSS podle té zaškrtnuté.
+    return `<div class="sk zp" id="objednavka"><h3>Objednávka opravy</h3>` +
+      `<input class="sr" type="radio" name="zp" id="zp-r" checked><label for="zp-r">Přijdu osobně – vybrat termín</label>` +
+      `<input class="sr" type="radio" name="zp" id="zp-o"><label for="zp-o">Pošlu zařízení nebo objednám bez termínu</label>` +
+      `<div class="zp-p zp-pr">${rezervace}</div><div class="zp-p zp-po">${formular}</div>${v.nahled ? "" : bezJs}</div>`;
+  }
+  return `<div class="sk" id="objednavka"><h3>${z.formular ? "Objednávka opravy" : "Rezervace termínu"}</h3>${z.formular ? formular : rezervace}${v.nahled ? "" : bezJs}</div>`;
+}
+
+function sekceCenik(v: VstupWebu, objednavat: Zpusoby): string {
   const { skupiny, obecne } = stromCeniku(v.katalog);
   if (skupiny.length === 0 && obecne.length === 0) {
     return `<section id="cenik"><div class="w"><div class="nad"><div class="mono">Ceník</div><h2>Kolik to bude stát</h2><p>Ceník připravujeme. Zavolejte nebo napište, cenu vám řekneme hned.</p></div></div></section>`;
@@ -272,9 +305,7 @@ function sekceCenik(v: VstupWebu, objednavat: boolean): string {
   return `<section id="cenik"><div class="w"><div class="nad"><div class="mono">Ceník</div><h2>Kolik to bude stát</h2><p>${dph} Když při opravě zjistíme něco navíc, nejdřív se ozveme.</p></div>` +
     `<div class="hled" id="hled" hidden><label class="sr" for="hl">Hledat zařízení nebo opravu</label><input id="hl" type="search" autocomplete="off" placeholder="Hledat zařízení nebo opravu…"></div>` +
     telo + `<p class="pozn" id="nic" hidden>Nic jsme nenašli. Ozvěte se nám, cenu vám řekneme.</p>` +
-    (objednavat
-      ? `<div class="sk" id="objednavka"><h3>Objednávka opravy</h3>${v.nahled ? `<p class="pozn">Tady bude váš formulář objednávky (v náhledu se nenačítá).</p>` : `<div id="jobi-objednavka" data-akcent="${e(v.web.akcent ?? AKCENT_SABLONY[v.web.sablona])}"></div><noscript><p class="pozn">Objednávka potřebuje zapnutý JavaScript. Můžete nám také zavolat nebo napsat.</p></noscript>`}</div>`
-      : "") +
+    blokObjednavky(v, objednavat) +
     `</div></section>`;
 }
 
@@ -291,7 +322,7 @@ function sekceKontakt(v: VstupWebu): string {
   return `<section id="kontakt"><div class="w"><div class="nad"><div class="mono">Kontakt</div><h2>Ozvěte se nebo se stavte</h2></div><div class="pob">${bloky}</div></div></section>`;
 }
 
-function sekce(k: SekceWebu, v: VstupWebu, objednavat: boolean): string {
+function sekce(k: SekceWebu, v: VstupWebu, objednavat: Zpusoby): string {
   const w = v.web;
   if (k === "cenik") return sekceCenik(v, objednavat);
   if (k === "postup") {
@@ -314,12 +345,15 @@ const NAV: Record<SekceWebu, string> = { cenik: "Ceník", postup: "Jak to probí
 export function vykresliWeb(v: VstupWebu): string {
   const { profil: p, web: w } = v;
   const akcent = w.akcent ?? AKCENT_SABLONY[w.sablona];
-  const objednavat = !!v.objednavkaSkript && w.sekce.cenik;
+  const zpusoby: Zpusoby = { formular: !!v.objednavkaSkript && w.sekce.cenik, rezervace: !!v.rezervaceSkript && w.sekce.cenik, neco: false };
+  zpusoby.neco = zpusoby.formular || zpusoby.rezervace;
+  const objednavat = zpusoby.neco;
+  const slovoAkce = zpusoby.formular ? "Objednat opravu" : "Rezervovat termín";
   const nadpis = w.nadpis || `${p.nazev}${p.mesto ? ` – ${p.mesto}` : ""}`;
   const obor = w.obor || "Servis a opravy";
   const titulek = `${p.nazev} – ${obor.toLowerCase()}${p.mesto ? `, ${p.mesto}` : ""}`;
   const popis = (w.podtitul || `${obor}${p.mesto ? ` – ${p.mesto}` : ""}. Ceník oprav a kontakt.`).slice(0, 200);
-  const casti = w.poradi.filter((k) => w.sekce[k]).map((k) => ({ k, html: sekce(k, v, objednavat) })).filter((x) => x.html);
+  const casti = w.poradi.filter((k) => w.sekce[k]).map((k) => ({ k, html: sekce(k, v, zpusoby) })).filter((x) => x.html);
   const prvni = p.pobocky[0];
   const adresa1 = [prvni?.ulice, [prvni?.psc, prvni?.mesto].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   const maCenik = casti.some((x) => x.k === "cenik");
@@ -365,7 +399,7 @@ ${CSS}</style>
 <header class="hl"><div class="w">
 <a class="logo" href="#"><i aria-hidden="true">${e(p.nazev.trim().charAt(0).toUpperCase())}</i><span>${e(p.nazev)}</span></a>
 <nav aria-label="Hlavní">${casti.map((x) => `<a href="#${x.k}">${NAV[x.k]}</a>`).join("")}</nav>
-${objednavat ? `<a class="tl" href="#objednavka">Objednat opravu</a>` : p.telefon ? `<a class="tl" href="${e(telOdkaz(p.telefon))}">Zavolat</a>` : ""}
+${objednavat ? `<a class="tl" href="#objednavka">${slovoAkce}</a>` : p.telefon ? `<a class="tl" href="${e(telOdkaz(p.telefon))}">Zavolat</a>` : ""}
 </div></header>
 <div class="hero"><div class="w">
 <div class="mono">${e(obor)}${p.mesto ? ` — ${e(p.mesto)}` : ""}</div>
@@ -377,9 +411,10 @@ ${w.podtitul ? `<p>${e(w.podtitul)}</p>` : ""}
 ${casti.map((x) => x.html).join("\n")}
 </main>
 <footer class="pata"><div class="w"><span>© ${new Date().getFullYear()} ${e(p.nazev)}</span><span>Web běží na <a href="https://appjobi.com" rel="noopener">jobi</a></span></div></footer>
-${p.telefon || objednavat ? `<div class="dole${p.telefon && objednavat ? "" : " j"}">${p.telefon ? `<a class="tl ob" href="${e(telOdkaz(p.telefon))}">Zavolat</a>` : ""}${objednavat ? `<a class="tl" href="#objednavka">Objednat opravu</a>` : ""}</div>` : ""}
+${p.telefon || objednavat ? `<div class="dole${p.telefon && objednavat ? "" : " j"}">${p.telefon ? `<a class="tl ob" href="${e(telOdkaz(p.telefon))}">Zavolat</a>` : ""}${objednavat ? `<a class="tl" href="#objednavka">${slovoAkce}</a>` : ""}</div>` : ""}
 <script>${SKRIPT_WEBU}</script>
-${objednavat && !v.nahled ? `<script src="${e(v.objednavkaSkript!)}" defer></script>` : ""}
+${zpusoby.formular && !v.nahled ? `<script src="${e(v.objednavkaSkript!)}" defer></script>` : ""}
+${zpusoby.rezervace && !v.nahled ? `<script src="${e(v.rezervaceSkript!)}" defer></script>` : ""}
 </body>
 </html>`;
 }

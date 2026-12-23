@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 import { isJobiDocsRunning } from "../../../lib/jobidocs";
-import { TABULKA_SABLON } from "../../../lib/sablonyDokumentuWeb";
+import { TABULKA_SABLON } from "../../../lib/tabulkaSablon";
 import { rootOwnerId } from "../../../lib/rootOwner";
 import { polozkyZaciname, stavPodsekci, type PolozkaZaciname, type StavPodsekci } from "../stavNastaveni";
 import type { Viditelnost } from "../strukturaNastaveni";
