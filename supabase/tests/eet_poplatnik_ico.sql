@@ -13,7 +13,8 @@
 --   I5 pobočka s IČO, které nikdo jiný nemá, zůstává samostatným poplatníkem,
 --   I6 opakované spuštění sloučení nic nezmění; servis bez poboček s IČO beze změny,
 --   I8 shoda IČO vzniklá později (nová firma, změna IČO) se sloučí hned a řada pokračuje,
---   I9 odložené nastavení nejde znovu zapnout ani mu nahrát certifikát.
+--   I9 odložené nastavení nejde znovu zapnout ani mu nahrát certifikát,
+--   I7 EIČ se doplní z certifikátu (migrace 20270212100000_eet_eic_z_certifikatu.sql).
 
 \set ON_ERROR_STOP 1
 \set QUIET 1
@@ -223,5 +224,28 @@ select testy.rovno(testy.chyba($$select public.eet_uloz_certifikat('ec000000-000
 select testy.rovno((select count(*)::int from public.eet_certifikaty where nastaveni_id = 'ec000000-0000-4000-8000-0000000000a2'), 0, 'I9 … a šifra se neuloží');
 update public.eet_nastaveni set porad_posledni = porad_posledni + 1 where id = 'ec000000-0000-4000-8000-0000000000a2';
 select testy.rovno((select rezim || '|' || (odlozeno_at is not null)::text from public.eet_nastaveni where id = 'ec000000-0000-4000-8000-0000000000a2'), 'vypnuto|true', 'I9 pořadové číslo storna dřívější tržby odloženému řádku zapsat jde');
+
+-- ── I7) EIČ z certifikátu (migrace 20270212100000) ───────────────────────
+-- Volá jen edge funkce (service_role); tady jako postgres.
+update public.eet_nastaveni set eic = null, rezim = 'vypnuto' where id = 'ec000000-0000-4000-8000-0000000000a4';
+select public.eet_uloz_certifikat('ec000000-0000-4000-8000-0000000000a4', '{"v":1}', 'CZ33333333', now(), now() + interval '1 year', 'otisk-i7', null, 'CZ33333333');
+select testy.rovno((select eic || '|' || cert_cn || '|' || rezim from public.eet_nastaveni where id = 'ec000000-0000-4000-8000-0000000000a4'), 'CZ33333333|CZ33333333|vypnuto',
+  'I7 certifikát jde nahrát bez EIČ – doplní se z něj (a EET se tím nezapne)');
+select public.eet_uloz_certifikat('ec000000-0000-4000-8000-0000000000a4', '{"v":1}', 'CZ00000019', now(), now() + interval '1 year', 'otisk-i7b', null);
+select testy.rovno((select eic || '|' || cert_cn from public.eet_nastaveni where id = 'ec000000-0000-4000-8000-0000000000a4'), 'CZ33333333|CZ00000019',
+  'I7 bez p_eic (testovací certifikát, starší verze funkce) se EIČ nemění');
+select testy.rovno(testy.chyba($$select public.eet_uloz_certifikat('ec000000-0000-4000-8000-0000000000a4', '{"v":1}', 'CZ1', now(), now(), 'x', null, 'CZ1')$$),
+  'EIČ musí mít tvar CZ a 8–10 číslic (obvykle DIČ).', 'I7 neplatné EIČ se neuloží');
+-- Přepsání EIČ: neodeslané tržby převezmou nové, odeslané zůstávají.
+update public.eet_trzby set stav = 'ceka', prvni_odeslano_at = null where nastaveni_id = 'ec000000-0000-4000-8000-0000000000a3';
+update public.eet_trzby set prvni_odeslano_at = now() where id = (select id from public.eet_trzby where nastaveni_id = 'ec000000-0000-4000-8000-0000000000a3' order by porad_cis limit 1);
+select public.eet_uloz_certifikat('ec000000-0000-4000-8000-0000000000a3', '{"v":1}', 'CZ22222229', now(), now() + interval '1 year', 'otisk-i7c', null, 'CZ22222229');
+select testy.rovno((select string_agg(distinct eic, ',' order by eic) filter (where prvni_odeslano_at is null) || '|' || string_agg(distinct eic, ',') filter (where prvni_odeslano_at is not null)
+    from public.eet_trzby where nastaveni_id = 'ec000000-0000-4000-8000-0000000000a3'), 'CZ22222229|CZ22222222', 'I7 neodeslané tržby převezmou nové EIČ, už odeslané ne');
+set local role authenticated;
+select testy.prihlas('00000000-0000-0000-0000-0000000eec01');
+select testy.rovno(testy.chyba($$select public.eet_uloz_certifikat('ec000000-0000-4000-8000-0000000000a4', 'x', 'CZ33333333', now(), now(), 'x', null, 'CZ33333333')$$) is not null, true,
+  'I7 klient uložení certifikátu nevolá (jen edge funkce)');
+reset role;
 
 rollback;

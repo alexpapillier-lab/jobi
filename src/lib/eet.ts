@@ -7,9 +7,9 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabaseClient";
-import { jednotkaVypadaPlatne } from "../../supabase/functions/_shared/eet.ts";
+import { eicProZobrazeni, jednotkaVypadaPlatne } from "../../supabase/functions/_shared/eet.ts";
 
-export { jednotkaVypadaPlatne };
+export { eicProZobrazeni, jednotkaVypadaPlatne };
 
 export type EetRezim = "vypnuto" | "jobi" | "externi";
 export type EetProstredi = "playground" | "produkce";
@@ -98,7 +98,43 @@ export function coChybi(n: EetNastaveni, jednotky: readonly EetJednotka[], ted =
   if (!jednotky.some((j) => j.nastaveniId === n.id)) out.push("číslo evidenční jednotky");
   if (!n.certCn) out.push("certifikát");
   else if (n.certPlatnyDo && new Date(n.certPlatnyDo).getTime() < ted.getTime()) out.push("platný certifikát (vypršel)");
-  else if (n.eic && n.certCn !== n.eic && !(n.prostredi === "playground" && testovaciCertifikat(n))) out.push(`certifikát pro ${n.eic} (nahraný je pro ${n.certCn})`);
+  else if (n.eic && n.certCn !== n.eic && !(n.prostredi === "playground" && testovaciCertifikat(n))) out.push(`certifikát pro ${eicProZobrazeni(n.eic)} (nahraný je pro ${eicProZobrazeni(n.certCn)})`);
+  return out;
+}
+
+/** Krok přehledu v Nastavení → EET: hotovo / chybí (+ krátký popis). */
+export type EetKrok = { klic: "certifikat" | "provozovna" | "zkouska" | "ostry"; nazev: string; hotovo: boolean; text: string };
+
+/**
+ * Přehled poplatníka, který eviduje v Jobi: certifikát (platnost), provozovna,
+ * zkušební platba, ostrý provoz. zkusebnich = počet potvrzených zkušebních tržeb.
+ */
+export function krokyEet(n: EetNastaveni, jednotky: readonly EetJednotka[], zkusebnich: number, ted = new Date()): EetKrok[] {
+  const dni = dniDoKonceCertifikatu(n, ted);
+  const moje = jednotky.filter((j) => j.nastaveniId === n.id);
+  const testovaci = testovaciCertifikat(n);
+  const certOk = !!n.certCn && dni !== null && dni >= 0;
+  const ostry = n.prostredi === "produkce";
+  return [
+    {
+      klic: "certifikat", nazev: "Certifikát", hotovo: certOk,
+      text: !n.certCn ? "není nahraný" : dni !== null && dni < 0 ? "vypršel" : `${testovaci ? "testovací, " : ""}platí do ${new Date(n.certPlatnyDo as string).toLocaleDateString("cs-CZ")}`,
+    },
+    { klic: "provozovna", nazev: "Provozovna", hotovo: moje.length > 0, text: moje.length ? [...new Set(moje.map((j) => j.idJednotky))].join(", ") : "chybí číslo" },
+    { klic: "zkouska", nazev: "Zkušební platba", hotovo: zkusebnich > 0 || ostry, text: zkusebnich > 0 ? `prošla (${zkusebnich}×)` : ostry ? "přeskočena" : "zatím žádná" },
+    { klic: "ostry", nazev: "Ostrý provoz", hotovo: ostry && certOk && !testovaci, text: ostry ? (testovaci ? "chybí certifikát firmy" : "zapnutý") : "zatím zkušební" },
+  ];
+}
+
+/** Počet potvrzených zkušebních tržeb podle nastavení (pro přehled v Nastavení → EET). */
+export async function nactiZkusebniPlatbyEet(nastaveniIds: readonly string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (!supabase || !nastaveniIds.length) return out;
+  await Promise.all(nastaveniIds.map(async (id) => {
+    const { count, error } = await db().from("eet_trzby").select("id", { count: "exact", head: true })
+      .eq("nastaveni_id", id).eq("prostredi", "playground").eq("stav", "potvrzeno");
+    if (!error) out.set(id, count ?? 0);
+  }));
   return out;
 }
 
@@ -212,28 +248,39 @@ export async function ulozJednotkuEet(nastaveniId: string, branchId: string | nu
   if (error) throw chyba(error, "Evidenční jednotku se nepodařilo uložit.");
 }
 
+/** Chyba edge funkce `eet` s kódem (např. eic_nesedi), podle kterého UI nabídne další krok. */
+export class ChybaEet extends Error {
+  constructor(message: string, public kod: string | null = null) {
+    super(message);
+  }
+}
+
 async function volatEet<T>(body: Record<string, unknown>, vychozi: string): Promise<T> {
   if (!supabase) throw new Error("Není připojení k databázi.");
   const { data, error } = await supabase.functions.invoke("eet", { body });
   if (error) {
-    // FunctionsHttpError nese odpověď funkce ({ error: "…" }) v context.
-    let text: string | null = null;
+    // FunctionsHttpError nese odpověď funkce ({ error: "…", kod? }) v context.
+    let telo: { error?: string; kod?: string } | null = null;
     try {
       const ctx = (error as { context?: Response }).context;
-      if (ctx && typeof ctx.json === "function") text = ((await ctx.json()) as { error?: string })?.error ?? null;
+      if (ctx && typeof ctx.json === "function") telo = (await ctx.json()) as { error?: string; kod?: string };
     } catch { /* bez těla */ }
-    throw new Error(text || vychozi);
+    throw new ChybaEet(telo?.error || vychozi, typeof telo?.kod === "string" ? telo.kod : null);
   }
   return data as T;
 }
 
-/** Nahraje / vymění certifikát (.p12 z DIS+). Heslo jde jen do edge funkce a nikam se neukládá. */
-export async function nahratCertifikatEet(nastaveniId: string, soubor: File, heslo: string): Promise<{ cn: string; platnyDo: string }> {
+/**
+ * Nahraje / vymění certifikát (.p12 z DIS+). Heslo jde jen do edge funkce a nikam se neukládá.
+ * EIČ se doplní z certifikátu, když ještě není vyplněné. Je-li vyplněné jiné,
+ * funkce odmítne (ChybaEet s kódem eic_nesedi); s prepsatEic se EIČ přepíše.
+ */
+export async function nahratCertifikatEet(nastaveniId: string, soubor: File, heslo: string, prepsatEic = false): Promise<{ cn: string; platnyDo: string; eicDoplneno?: boolean }> {
   if (soubor.size > 20_000) throw new Error("Soubor je na pokladní certifikát příliš velký – vyberte .p12 z DIS+.");
   const bajty = new Uint8Array(await soubor.arrayBuffer());
   let s = "";
   for (let i = 0; i < bajty.length; i += 0x8000) s += String.fromCharCode(...bajty.subarray(i, i + 0x8000));
-  return volatEet({ action: "certifikat", nastaveniId, p12: btoa(s), heslo }, "Certifikát se nepodařilo nahrát.");
+  return volatEet({ action: "certifikat", nastaveniId, p12: btoa(s), heslo, ...(prepsatEic ? { prepsatEic: true } : {}) }, "Certifikát se nepodařilo nahrát.");
 }
 
 export async function smazatCertifikatEet(nastaveniId: string): Promise<void> {

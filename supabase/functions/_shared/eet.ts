@@ -44,6 +44,18 @@ const BASE64BIN = "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-soap-
 
 // ── Formáty položek (masky z technické specifikace) ─────────────────────────
 export const RE_EIC = /^CZ[0-9]{8,10}$/;
+
+/**
+ * EIČ do hlášek a přehledů. U fyzické osoby je EIČ „CZ“ + rodné číslo, proto
+ * se z delšího čísla ukazují jen poslední tři číslice; EIČ firmy (CZ + 8
+ * číslic = IČO, veřejný údaj) zůstává celé.
+ */
+export function eicProZobrazeni(eic: string | null | undefined): string {
+  const s = String(eic ?? "").replace(/\s/g, "").toUpperCase();
+  const m = /^CZ([0-9]+)$/.exec(s);
+  if (!m || m[1].length <= 8) return s;
+  return `CZ${"•".repeat(m[1].length - 3)}${m[1].slice(-3)}`;
+}
 export const RE_ID_JEDNOTKY = /^[1-9][0-9]{0,8}$/;
 export const RE_ID_POKL = /^[0-9a-zA-Z.,:;/#\-_ ]{1,20}$/;
 export const RE_PORAD_CIS = /^[0-9a-zA-Z.,:;/#\-_ ]{1,25}$/;

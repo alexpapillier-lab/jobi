@@ -4,7 +4,10 @@
  * Akce (přihlášený uživatel, token v Authorization):
  *   { action: "odeslat", trzbaId }      → hned po platbě: odešle tu tržbu (člen, který ji vidí)
  *   { action: "odeslat", serviceId }    → „Odeslat čekající“: až 20 tržeb servisu
- *   { action: "certifikat", nastaveniId, p12, heslo } → nahraje / vymění certifikát (majitel, správce)
+ *   { action: "certifikat", nastaveniId, p12, heslo, prepsatEic? } → nahraje / vymění certifikát (majitel, správce);
+ *       EIČ se doplní z certifikátu, když ještě není vyplněné a certifikát odpovídá IČO firmy (CZ + IČO).
+ *       Neodpovídá-li (jiné číslo, fyzická osoba) → 409 { kod: "eic_potvrdit" }; jiné než vyplněné EIČ →
+ *       409 { kod: "eic_nesedi" }. S prepsatEic: true (výslovné potvrzení) se EIČ vezme z certifikátu.
  *   { action: "certifikat_smazat", nastaveniId }      → smaže certifikát (majitel, správce)
  * Z cronu (eet_tick, tajemství z Vaultu):
  *   { secret, action: "fronta" }        → doposílá čekající tržby všech servisů
@@ -25,8 +28,8 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 import { mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 import { hlavniKlic, rozsifruj, zasifruj } from "../_shared/eetSifra.ts";
-import { certifikatSedi, odesliTrzbu, type TrzbaKOdeslani, type VysledekTrzby } from "../_shared/eetOdeslani.ts";
-import { RE_EIC } from "../_shared/eet.ts";
+import { eicPoNahrani, odesliTrzbu, type TrzbaKOdeslani, type VysledekTrzby } from "../_shared/eetOdeslani.ts";
+import { eicProZobrazeni, RE_EIC } from "../_shared/eet.ts";
 import { ChybaCertifikatu, rozbalP12 } from "./p12.ts";
 
 const corsHeaders = {
@@ -43,7 +46,7 @@ const ROZPOCET_MS = 40_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 class Chyba extends Error {
-  constructor(message: string, public status = 400) {
+  constructor(message: string, public status = 400, public kod: string | null = null) {
     super(message);
   }
 }
@@ -157,8 +160,23 @@ async function nahratCertifikat(svc: Svc, user: Svc, uid: string, body: Record<s
   if (!p12) throw new Chyba("Vyberte soubor certifikátu (.p12).");
   if (p12.length > (MAX_P12_BAJTU * 4) / 3 + 4) throw new Chyba("Soubor je na pokladní certifikát příliš velký.");
 
-  const { data: n } = await svc.from("eet_nastaveni").select("id, eic, prostredi").eq("id", nastaveniId).maybeSingle();
+  const { data: n } = await svc.from("eet_nastaveni").select("id, eic, prostredi, service_id, firma_id, branch_id").eq("id", nastaveniId).maybeSingle();
   if (!n) throw new Chyba("Nastavení EET nenalezeno.", 404);
+  // IČO poplatníka – křížová kontrola certifikátu, když EIČ ještě není vyplněné.
+  let icoFirmy = "";
+  if (!n.eic) {
+    if (n.firma_id) {
+      const { data: f } = await svc.from("firmy").select("ico").eq("id", n.firma_id).maybeSingle();
+      icoFirmy = String(f?.ico ?? "");
+    } else if (n.branch_id) {
+      const { data: b } = await svc.from("branches").select("ico").eq("id", n.branch_id).maybeSingle();
+      icoFirmy = String(b?.ico ?? "");
+    } else {
+      const { data: ss } = await svc.from("service_settings").select("config").eq("service_id", n.service_id).maybeSingle();
+      icoFirmy = String((ss?.config as { companyData?: { ico?: unknown } } | null)?.companyData?.ico ?? "");
+    }
+    icoFirmy = icoFirmy.replace(/\D/g, "");
+  }
 
   let r;
   try {
@@ -167,10 +185,23 @@ async function nahratCertifikat(svc: Svc, user: Svc, uid: string, body: Record<s
     if (e instanceof ChybaCertifikatu) throw new Chyba(e.message);
     throw new Chyba("Certifikát nejde přečíst.");
   }
-  if (!RE_EIC.test(r.cn)) throw new Chyba(`Certifikát nepatří poplatníkovi EET (CN „${r.cn.slice(0, 40)}“).`);
+  // CN mimo tvar EIČ se neopisuje do hlášky (může nést jméno nebo jiný osobní údaj).
+  if (!RE_EIC.test(r.cn)) throw new Chyba("Certifikát nepatří poplatníkovi EET – nahrajte pokladní certifikát z DIS+.");
   // Na Playgroundu jde i veřejný testovací certifikát (zkušební provoz); v produkci jen certifikát firmy.
-  if (!certifikatSedi(r.cn, n.eic, n.prostredi === "produkce" ? "produkce" : "playground")) {
-    throw new Chyba(`Certifikát je pro ${r.cn}, firma má EIČ ${n.eic}.`);
+  // EIČ se nezadává předem: prázdné se doplní z certifikátu, jiné se přepíše jen na výslovné přání.
+  // Bez vyplněného EIČ se certifikát přijme rovnou jen tehdy, když odpovídá IČO firmy (CZ + IČO);
+  // jinak až po výslovném potvrzení – ať se omylem neuloží certifikát jiného poplatníka.
+  const rozhodnuti = eicPoNahrani(r.cn, n.eic, n.prostredi === "produkce" ? "produkce" : "playground", { potvrzeno: body.prepsatEic === true, icoFirmy });
+  if (!rozhodnuti.ok) {
+    if (rozhodnuti.duvod === "nesedi") {
+      throw new Chyba(`Certifikát je vydaný pro EIČ ${eicProZobrazeni(r.cn)}, v nastavení je ${eicProZobrazeni(n.eic)}.`, 409, "eic_nesedi");
+    }
+    // Delší EIČ = fyzická osoba (CZ + rodné číslo): ukazuje se jen konec, k potvrzení to stačí.
+    throw new Chyba(
+      r.cn.length > 10
+        ? `Certifikát je vystaven na EIČ ${eicProZobrazeni(r.cn)}. Potvrďte, že patří této firmě.`
+        : `Certifikát je vystaven na jiné číslo (${r.cn}) než IČO firmy (${icoFirmy || "není vyplněné"}).`,
+      409, "eic_potvrdit");
   }
   if (r.platnyDo.getTime() < Date.now()) throw new Chyba(`Certifikát vypršel ${r.platnyDo.toISOString().slice(0, 10)}.`);
 
@@ -183,9 +214,10 @@ async function nahratCertifikat(svc: Svc, user: Svc, uid: string, body: Record<s
     p_platny_do: r.platnyDo.toISOString(),
     p_otisk: r.otisk,
     p_user_id: uid,
+    ...(rozhodnuti.eic ? { p_eic: rozhodnuti.eic } : {}),
   });
   if (error) throw new Chyba("Certifikát se nepodařilo uložit.", 500);
-  return json({ ok: true, cn: r.cn, platnyOd: r.platnyOd, platnyDo: r.platnyDo, otisk: r.otisk });
+  return json({ ok: true, cn: r.cn, platnyOd: r.platnyOd, platnyDo: r.platnyDo, otisk: r.otisk, eicDoplneno: !!rozhodnuti.eic });
 }
 
 async function smazatCertifikat(svc: Svc, user: Svc, uid: string, body: Record<string, unknown>) {
@@ -253,7 +285,7 @@ serve(async (req) => {
       default: return json({ error: "Neznámá akce" }, 400);
     }
   } catch (e) {
-    if (e instanceof Chyba) return json({ error: e.message }, e.status);
+    if (e instanceof Chyba) return json(e.kod ? { error: e.message, kod: e.kod } : { error: e.message }, e.status);
     // Bez detailu: chyba může nést část vstupu (soubor certifikátu, heslo).
     console.error("[eet]", e instanceof Error ? e.name : "chyba");
     return json({ error: "Interní chyba EET." }, 500);

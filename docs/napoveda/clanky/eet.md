@@ -41,9 +41,17 @@ V DIS+ si pro každou firmu vygenerujte certifikát (soubor .p12) a zapamatujte 
 
 ### 4. Nastavení v Jobi
 
-V {{nastaveni:service_eet}} u každé firmy (i u pobočky s vlastním IČO) vyberte, kdo tržby eviduje:
+V {{nastaveni:service_eet}} má každá firma (IČO) jednu kartu. Nahoře je přehled všech firem: u těch, které evidují v Jobi, ukazuje certifikát a jeho platnost, číslo provozovny, zkušební platbu a ostrý provoz – co je hotové, je zelené, co chybí, červené. Firmy, které neevidují, jsou dole v jednom řádku s tlačítkem **Nastavit**.
 
-- **Eviduje Jobi**: vyplňte EIČ (obvykle DIČ), čísla evidenčních jednotek pro pobočky a nahrajte certifikát s heslem. Nastavit to může majitel nebo správce servisu.
+V kartě firmy vyberte, kdo tržby eviduje:
+
+- **Eviduje Jobi**: postupujte shora dolů.
+  1. **Pokladní certifikát**: vyberte soubor .p12 z DIS+, zadejte jeho heslo a klikněte na **Nahrát**.
+  2. **EIČ**: nemusíte ho opisovat, Jobi si ho přečte z certifikátu. Když certifikát neodpovídá IČO firmy (u fyzické osoby vždy, její EIČ není IČO), Jobi se nejdřív zeptá, jestli certifikát opravdu patří této firmě. Když už je vyplněné a certifikát je vydaný pro jiné, Jobi certifikát neuloží a nabídne **Použít EIČ z certifikátu**. Použijte ho jen tehdy, když je správně certifikát; jinak nahrajte certifikát té firmy.
+  3. **Čísla provozoven**: vyplňte číslo evidenční jednotky u každé pobočky, kde firma přijímá platby. Ostatní pobočky nechte prázdné.
+  4. Klikněte na **Zapnout EET**.
+
+  Nastavit to může majitel nebo správce servisu.
 - **Jiný systém**: tržby evidujete jinou pokladnou nebo terminálem. Jobi je pak neposílá, aby nebyly v evidenci dvakrát.
 - **Neeviduje**: výchozí stav. Hodí se pro firmy, kterých se EET netýká (například poplatník v paušálním režimu, který si zvolil EET OFF).
 
