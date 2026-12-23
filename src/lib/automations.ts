@@ -177,7 +177,7 @@ export const TEMPLATE_VARIABLES: Array<{ key: string; label: string; sample: str
   { key: "expected_date", label: "Předpokládané dokončení", sample: "8. 9. 2026" },
   { key: "days", label: "Počet dní (u časových pravidel)", sample: "3" },
   { key: "portal_url", label: "Odkaz na stav zakázky", sample: "https://appjobi.com/z/?t=…" },
-  { key: "service_name", label: "Název servisu", sample: "iSwap Repair Point Praha" },
+  { key: "service_name", label: "Název servisu", sample: "Ukázkový servis Praha" },
   { key: "service_phone", label: "Telefon servisu", sample: "+420 773 118 472" },
   { key: "service_address", label: "Adresa servisu", sample: "Dlouhá 12, 110 00 Praha" },
 ];
