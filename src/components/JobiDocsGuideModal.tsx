@@ -8,13 +8,12 @@ type JobiDocsGuideModalProps = {
 
 const STEPS_JOBIDOCS = [
   "Vyberte výchozí tiskárnu pro tisk dokumentů.",
-  "Nahrajte logo firmy a razítko (např. pro záruční listy).",
-  "Upravte rozložení sekcí, záhlaví/zápatí a vlastní texty.",
-  "Zvolte design dokumentu (Klasický, Moderní, Minimální, Profesionální).",
+  "V části Značka nahrajte logo a razítko a zvolte vzhled a barvu dokumentů (Moderní, Strohý nebo Formulář).",
+  "V části Dokumenty upravte, co je na jednotlivých dokladech: údaje, texty a podpisy.",
 ];
 
 const STEPS_JOBI = [
-  "V Nastavení → Tisk dokumentů nastavte automatický tisk při vytvoření zakázky nebo změně stavu.",
+  "V Nastavení → JobiDocs a automatický tisk nastavte, které doklady se mají tisknout samy při vytvoření zakázky nebo změně stavu.",
 ];
 
 export function JobiDocsGuideModal({ open, onClose }: JobiDocsGuideModalProps) {
