@@ -27,7 +27,7 @@ import type { DocMode } from "./tiskZakazky";
 import { META_PREVEDENO, STAV_PREVEDENO } from "../../lib/reklamacePrijem";
 import { usePoradiZakazek } from "../../lib/poradiZakazek";
 import type { RucniPoradiSkupin } from "../../components/tickets/RucniPoradi";
-import { TabulkaZakazek, RadekZakazky, RadekReklamace } from "../../components/tickets/TabulkaZakazek";
+import { TabulkaZakazek, RadekZakazky, RadekReklamace, hustotaTabulky } from "../../components/tickets/TabulkaZakazek";
 import { useNovyVzhled } from "../../theme/useNovyVzhled";
 
 /** Řádek smíšeného seznamu (Vše / Dokončené se zapnutým míšením reklamací). */
@@ -203,8 +203,9 @@ export function SeznamZakazek({
   /* Nový vzhled (Nastavení → Rozhraní): Seznam a Kompaktní se kreslí jako
      tabulka se sloupci. Ostatní režimy i celý starý vzhled jdou původní větví. */
   const novyVzhled = useNovyVzhled();
-  const tabulka = novyVzhled && (ordersCfg.displayMode === "list" || ordersCfg.displayMode === "compact");
-  const husta = ordersCfg.displayMode === "compact";
+  const tabulka = novyVzhled && (ordersCfg.displayMode === "list" || ordersCfg.displayMode === "compact" || ordersCfg.displayMode === "compact-extra");
+  /* Hustota tabulky: „Kompaktní extra“ musí být vždy nižší než „Kompaktní“ a to nižší než „Seznam“. */
+  const husta = hustotaTabulky(ordersCfg.displayMode);
   const statusyReklamaci = useMemo(() => [...statuses, META_PREVEDENO], [statuses]);
   /* Ruční pořadí zakázek ve stavech (Nastavení → Rozhraní, jen pro tohoto
      člověka). Zakázka viděná v jiném stavu, než ve kterém má uložené místo,
