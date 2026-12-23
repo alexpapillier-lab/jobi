@@ -1,0 +1,56 @@
+import { useSyncExternalStore } from "react";
+
+/**
+ * Paměť hlášek pro centrum oznámení (nový vzhled). Drží se jen v paměti
+ * okna: po obnovení stránky je prázdná a nic se neukládá na disk ani server.
+ * Zapisují se chyby a hlášky s akcí – „Uloženo“ by ji jen zaplevelilo.
+ */
+export type ZaznamHlasky = { id: string; zprava: string; pod?: string; druh: "success" | "error" | "info"; kdy: number };
+
+export const NEJVYS_V_HISTORII = 50;
+
+type Stav = { polozky: ZaznamHlasky[]; neprectene: number };
+let stav: Stav = { polozky: [], neprectene: 0 };
+const posluchaci = new Set<() => void>();
+const oznam = () => { for (const p of posluchaci) p(); };
+
+/** Čistý krok: nový záznam nahoru, stejná zpráva se neopakuje, délka je omezená. */
+export function pridejDoHistorie(s: Stav, z: ZaznamHlasky): Stav {
+  const bez = s.polozky.filter((p) => !(p.zprava === z.zprava && p.druh === z.druh && p.pod === z.pod));
+  const pribylo = bez.length === s.polozky.length;
+  return { polozky: [z, ...bez].slice(0, NEJVYS_V_HISTORII), neprectene: Math.min(NEJVYS_V_HISTORII, s.neprectene + (pribylo ? 1 : 0)) };
+}
+
+export function zapisHlasku(z: ZaznamHlasky): void { stav = pridejDoHistorie(stav, z); oznam(); }
+export function oznacHlaskyPrectene(): void { if (stav.neprectene === 0) return; stav = { ...stav, neprectene: 0 }; oznam(); }
+export function vymazHistoriiHlasek(): void { stav = { polozky: [], neprectene: 0 }; oznam(); }
+
+export function useHistorieHlasek(): Stav {
+  return useSyncExternalStore((cb) => { posluchaci.add(cb); return () => posluchaci.delete(cb); }, () => stav, () => stav);
+}
+
+/** „před 3 min“, „před 2 h“ – stačí hrubě, historie žije jen do obnovení stránky. */
+export function predJakDlouho(kdy: number, ted: number): string {
+  const min = Math.floor(Math.max(0, ted - kdy) / 60000);
+  if (min < 1) return "teď";
+  if (min < 60) return `před ${min} min`;
+  return `před ${Math.floor(min / 60)} h`;
+}
+
+/* ---------- Rozdělaný průvodce („Později“) ---------- */
+
+export type RozdelanyPruvodce = { id: string; krok: number };
+const klicRozdelaneho = (userId: string) => `jobsheet_pruvodce_rozdelany_v1:${userId}`;
+
+export function nactiRozdelanehoPruvodce(userId: string): RozdelanyPruvodce | null {
+  try {
+    const r = JSON.parse(localStorage.getItem(klicRozdelaneho(userId)) || "null") as Partial<RozdelanyPruvodce> | null;
+    return r && typeof r.id === "string" && typeof r.krok === "number" && r.krok >= 0 ? { id: r.id, krok: Math.floor(r.krok) } : null;
+  } catch { return null; }
+}
+export function ulozRozdelanehoPruvodce(userId: string, r: RozdelanyPruvodce | null): void {
+  try {
+    if (r) localStorage.setItem(klicRozdelaneho(userId), JSON.stringify(r));
+    else localStorage.removeItem(klicRozdelaneho(userId));
+  } catch { /* úložiště nemusí být dostupné – průvodce se jen nezapamatuje */ }
+}
