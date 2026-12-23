@@ -61,7 +61,7 @@ describe("normalizujWeb", () => {
     const w = normalizujWeb({ akcent: "red;}body{display:none", sablona: "cizi", pismo: "comic", rohy: 999 });
     expect(w.akcent).toBeNull();
     expect(w.sablona).toBe("dilna");
-    expect(w.pismo).toBe("bezpatkove");
+    expect(w.pismo).toBe("sablona");
     expect(w.rohy).toBe(20);
     expect(normalizujWeb({ akcent: "#2563EB" }).akcent).toBe("#2563eb");
   });
@@ -426,5 +426,34 @@ describe("kontakty na webu", () => {
     const ok = profilWebu("Lumen", { companyData: { phone: "+420 555 010 020", email: "servis@example.cz" } }, [{ phone: "viz web", email: "x" }]);
     expect(ok.telefon).toBe("+420 555 010 020");
     expect(ok.email).toBe("servis@example.cz");
+  });
+});
+
+describe("šablona Ateliér", () => {
+  it("má vlastní barvy, patkové písmo a oblouk v úvodu; Dílna zůstává stejná", () => {
+    const a = vykresliWeb(vstup({ sablona: "atelier" }));
+    expect(a).toContain('<body class="s-atelier">');
+    expect(a).toContain("--bg:#f5efe4");
+    expect(a).toContain("--akcent:#1f4d3a");
+    expect(a).toContain("--nadpis:\"Iowan Old Style\"");
+    expect(a).toContain(".s-atelier .oblouk{display:block");
+    expect(a).toContain('<meta name="theme-color" content="#f5efe4">');
+    const d = vykresliWeb(vstup({}));
+    expect(d).toContain('<body class="s-dilna">');
+    expect(d).toContain("--bg:#f3f2ee");
+    expect(d).toContain("--akcent:#ff4f1a");
+    expect(d).toContain("--nadpis:\"Plex Sans\"");
+    expect(d).not.toContain(".s-atelier");
+  });
+
+  it("písmo nadpisů a akcent jdou v šabloně přebít", () => {
+    const a = vykresliWeb(vstup({ sablona: "atelier", pismo: "technicke", akcent: "#7c3aed" }));
+    expect(a).toContain("--nadpis:\"Plex Mono\"");
+    expect(a).toContain("--akcent:#7c3aed");
+  });
+
+  it("obsah a pořadí sekcí jsou v obou šablonách stejné", () => {
+    const bezStylu = (h: string) => h.replace(/<style>[\s\S]*?<\/style>/, "").replace(/class="s-[a-z]+"/, "").replace(/theme-color" content="[^"]+"/, "");
+    expect(bezStylu(vykresliWeb(vstup({ sablona: "atelier" })))).toBe(bezStylu(vykresliWeb(vstup({}))));
   });
 });

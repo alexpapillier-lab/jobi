@@ -12,7 +12,7 @@
  */
 import { escapeHtml as e } from "../html.ts";
 import type { VerejnyKatalog, VerejnaOprava } from "../verejnyKatalog.ts";
-import { AKCENT_SABLONY, barvaTextuNa, type ProfilWebu, type SekceWebu, type WebNastaveni } from "./nastaveni.ts";
+import { AKCENT_SABLONY, barvaTextuNa, type PismoNadpisu, type ProfilWebu, type Sablona, type SekceWebu, type WebNastaveni } from "./nastaveni.ts";
 
 export type VstupWebu = {
   profil: ProfilWebu;
@@ -135,6 +135,15 @@ export function cspWebu(otisk: string, puvodFunkci: string | null, rezervace = f
 
 /* ---------- šablona Dílna ---------- */
 
+const PATKOVE = `"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif`;
+const BEZPATKOVE = `"Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif`;
+
+/** Barvy a základní písmo šablony; akcent, rohy a písmo nadpisů si servis mění sám. */
+const VZHLED: Record<Sablona, { bg: string; plocha: string; text: string; tlum: string; linka: string; font: string; nadpis: Exclude<PismoNadpisu, "sablona"> }> = {
+  dilna: { bg: "#f3f2ee", plocha: "#fbfaf8", text: "#15171b", tlum: "#62666e", linka: "#d6d3cb", font: BEZPATKOVE, nadpis: "bezpatkove" },
+  atelier: { bg: "#f5efe4", plocha: "#fbf7ef", text: "#241f19", tlum: "#6f665a", linka: "#d9cfbe", font: PATKOVE, nadpis: "patkove" },
+};
+
 const PISMO_NADPISU = {
   bezpatkove: `"Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif`,
   patkove: `"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif`,
@@ -237,6 +246,7 @@ details.mod>summary small{font:400 12.5px var(--mono);opacity:.7;white-space:now
 .pata .w{display:flex;gap:20px;flex-wrap:wrap;justify-content:space-between}
 .pata a{color:inherit}
 .dole{display:none}
+.oblouk{display:none}
 @media (max-width:900px){
 .hl nav{display:none}.hl .w{height:56px}.hl .tl{margin-left:auto;padding:9px 12px;font-size:14px}
 .hero .w{padding-block:40px}section{padding-block:44px}
@@ -246,6 +256,87 @@ details.mod>summary small{font:400 12.5px var(--mono);opacity:.7;white-space:now
 .dole{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;position:sticky;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--text);z-index:15}
 .dole .tl{justify-content:center}.dole.j{grid-template-columns:1fr}
 }`;
+
+/**
+ * Šablona Ateliér: stejná kostra stránky, jiný vzhled i rozvržení (úvod ve
+ * dvou sloupcích s obloukem, ceník jako lístek uprostřed, kroky s římskými
+ * číslicemi, iniciála v „O nás“). Pravidla jsou pod třídou .s-atelier, takže
+ * přebíjejí základ bez !important.
+ */
+const CSS_ATELIER = `.s-atelier{font-size:18px;line-height:1.65}
+.s-atelier h1,.s-atelier h2,.s-atelier h3{font-weight:400;letter-spacing:-.015em}
+.s-atelier h2{font-size:clamp(32px,4.6vw,54px);line-height:1.05;text-wrap:balance}
+.s-atelier .mono{font:500 12px/1.4 var(--sans);letter-spacing:.16em;color:var(--akcent)}
+.s-atelier .tl{font:500 13px var(--sans);letter-spacing:.12em;text-transform:uppercase;padding:15px 24px}
+.s-atelier .tl.ob{box-shadow:none;padding:0 0 3px;border-radius:0;border-bottom:1px solid currentColor}
+.s-atelier .lista{font:400 12.5px/1.3 var(--sans)}
+.s-atelier .hl .w{height:76px}
+.s-atelier .logo{font:italic 400 25px var(--nadpis)}
+.s-atelier .logo i{display:none}
+.s-atelier .hl nav{font:400 14px var(--sans)}
+.s-atelier .hero{background:none}
+.s-atelier .hero::before{display:none}
+.s-atelier .hero .w{display:grid;grid-template-columns:1.15fr .85fr;gap:64px;align-items:center;padding-block:72px}
+.s-atelier .hero h1{font-size:clamp(44px,7vw,92px);font-weight:400;line-height:1;margin:22px 0 26px}
+.s-atelier .hero p{font-size:20px;margin-bottom:34px}
+.s-atelier .hero .ak{gap:26px;align-items:center}
+.s-atelier .oblouk{display:block;aspect-ratio:4/5;border-radius:999px 999px var(--r) var(--r);background:var(--akcent);background-image:radial-gradient(circle at 30% 25%,rgba(255,255,255,.38),transparent 70%),repeating-radial-gradient(circle at 50% 110%,transparent 0 38px,rgba(255,255,255,.1) 38px 39px)}
+.s-atelier section{padding-block:96px}
+.s-atelier .nad{text-align:center;margin-bottom:36px}
+.s-atelier .nad p{margin:16px auto 0;max-width:32em}
+.s-atelier .hled{margin-inline:auto;max-width:560px}
+.s-atelier .hled input{font:italic 400 22px var(--font);border:0;border-bottom:1px solid var(--text);border-radius:0;background:none;padding:10px 0;text-align:center}
+.s-atelier .sk{max-width:760px;margin-inline:auto;margin-top:40px}
+.s-atelier .sk>h3{font:italic 400 24px var(--nadpis);letter-spacing:0;text-transform:none;color:var(--text);text-align:center;margin-bottom:14px}
+.s-atelier .cen{position:relative;border:1px solid var(--linka);padding:12px 34px 16px;overflow:visible}
+.s-atelier .cen::before{content:"";position:absolute;inset:6px;border:1px solid var(--linka);pointer-events:none}
+.s-atelier details.mod>summary{padding:14px 0;font-size:20px;font-weight:400}
+.s-atelier details.mod>summary:hover{background:none;color:var(--akcent)}
+.s-atelier details.mod[open]>summary{background:none;color:var(--akcent);font-style:italic}
+.s-atelier details.mod>summary small{font:400 13px var(--sans)}
+.s-atelier .opr li{padding:12px 0;border-top:1px dotted var(--tlum)}
+.s-atelier .opr p{font:400 14px var(--sans)}
+.s-atelier .opr .t{font:400 13px var(--sans)}
+.s-atelier .opr .c{font:italic 400 20px var(--font)}
+.s-atelier .opr .tl{padding:9px 14px;font-size:11px}
+.s-atelier .pozn{text-align:center;font:400 15px var(--sans)}
+.s-atelier .zp{text-align:center}
+.s-atelier .zp>label{font:500 12px var(--sans);letter-spacing:.12em;text-transform:uppercase;border-color:var(--linka);border-radius:99px}
+.s-atelier .zp-p{text-align:left}
+.s-atelier .kroky{grid-template-columns:1fr;max-width:760px;margin-inline:auto;border-top:0;counter-reset:krok}
+.s-atelier .kroky li,.s-atelier .kroky li+li{display:grid;grid-template-columns:86px 1fr;padding:26px 0;border-right:0;border-bottom:1px solid var(--linka);counter-increment:krok}
+.s-atelier .kroky li:last-child{border-bottom:0}
+.s-atelier .kroky b{grid-row:1/3;font-size:0}
+.s-atelier .kroky b::before{content:counter(krok,upper-roman) ".";font:italic 400 44px/1 var(--nadpis);color:var(--akcent)}
+.s-atelier .kroky h3{font-size:26px;margin:0 0 6px}
+.s-atelier .kroky p{font-size:17px}
+.s-atelier .onas .w{max-width:760px}
+.s-atelier .onas .mono,.s-atelier .onas h2{text-align:center}
+.s-atelier .onas p{font-size:22px;margin-top:28px;max-width:none}
+.s-atelier .onas p::first-letter{font:italic 400 3.6em/.82 var(--nadpis);float:left;padding:6px 12px 0 0;color:var(--akcent)}
+.s-atelier .faq .w{grid-template-columns:1fr;gap:36px;max-width:760px;text-align:center}
+.s-atelier .faq details{text-align:left}
+.s-atelier .faq summary{font:italic 400 23px var(--nadpis)}
+.s-atelier .faq summary::after{font-family:var(--sans)}
+.s-atelier .faq details p{font-size:17px}
+.s-atelier .pob{text-align:center}
+.s-atelier .pob h3{font:500 12px var(--sans);letter-spacing:.16em;color:var(--akcent)}
+.s-atelier .pob .v{font:italic 400 26px/1.3 var(--nadpis)}
+.s-atelier .pob p{font:400 16px/1.6 var(--sans)}
+.s-atelier .pata{font:400 13px var(--sans);text-align:center}
+.s-atelier .pata .w{justify-content:center}
+.s-atelier .dole{border-top-color:var(--linka)}
+@media (max-width:900px){
+.s-atelier{font-size:17px}
+.s-atelier .hl .w{height:60px}.s-atelier .logo{font-size:21px}.s-atelier .hl .tl{padding:11px 14px;font-size:11px}
+.s-atelier .hero .w{grid-template-columns:1fr;gap:32px;padding-block:44px}.s-atelier .oblouk{aspect-ratio:5/3}
+.s-atelier section{padding-block:60px}
+.s-atelier .cen{padding:8px 20px 12px}
+.s-atelier .kroky li,.s-atelier .kroky li+li{grid-template-columns:64px 1fr;padding:22px 0}
+.s-atelier .dole .tl{padding:13px 10px}.s-atelier .dole .tl.ob{border:0;text-decoration:underline;text-underline-offset:4px}
+}`;
+
+const CSS_SABLONY: Record<Sablona, string> = { dilna: "", atelier: CSS_ATELIER };
 
 const KROKY: [string, string][] = [
   ["Vyberete opravu", "V ceníku najdete své zařízení a cenu znáte dřív, než vyrazíte."],
@@ -345,6 +436,8 @@ const NAV: Record<SekceWebu, string> = { cenik: "Ceník", postup: "Jak to probí
 export function vykresliWeb(v: VstupWebu): string {
   const { profil: p, web: w } = v;
   const akcent = w.akcent ?? AKCENT_SABLONY[w.sablona];
+  const vz = VZHLED[w.sablona];
+  const pismoNadpisu = PISMO_NADPISU[w.pismo === "sablona" ? vz.nadpis : w.pismo];
   const zpusoby: Zpusoby = { formular: !!v.objednavkaSkript && w.sekce.cenik, rezervace: !!v.rezervaceSkript && w.sekce.cenik, neco: false };
   zpusoby.neco = zpusoby.formular || zpusoby.rezervace;
   const objednavat = zpusoby.neco;
@@ -388,12 +481,12 @@ ${v.nahled ? `<meta name="robots" content="noindex">` : `<link rel="canonical" h
 <meta property="og:description" content="${e(popis)}">
 <meta property="og:url" content="${e(v.adresa)}/">
 <meta property="og:locale" content="cs_CZ">
-<meta name="theme-color" content="#f3f2ee">
-<style>${fontFace(v.fonty)}:root{--bg:#f3f2ee;--plocha:#fbfaf8;--text:#15171b;--tlum:#62666e;--linka:#d6d3cb;--akcent:${akcent};--na:${barvaTextuNa(akcent)};--r:${w.rohy}px;--font:"Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--nadpis:${PISMO_NADPISU[w.pismo]};--mono:"Plex Mono",ui-monospace,"SF Mono",Menlo,monospace}
-${CSS}</style>
+<meta name="theme-color" content="${vz.bg}">
+<style>${fontFace(v.fonty)}:root{--bg:${vz.bg};--plocha:${vz.plocha};--text:${vz.text};--tlum:${vz.tlum};--linka:${vz.linka};--akcent:${akcent};--na:${barvaTextuNa(akcent)};--r:${w.rohy}px;--font:${vz.font};--sans:${BEZPATKOVE};--nadpis:${pismoNadpisu};--mono:"Plex Mono",ui-monospace,"SF Mono",Menlo,monospace}
+${CSS}${CSS_SABLONY[w.sablona]}</style>
 <script type="application/ld+json">${ldText}</script>
 </head>
-<body>
+<body class="s-${w.sablona}">
 <a class="sr" href="#obsah">Přeskočit na obsah</a>
 <div class="lista"><div class="w"><span>${e(adresa1 || obor)}</span>${p.telefon ? `<a href="${e(telOdkaz(p.telefon))}">${e(p.telefon)}</a>` : ""}</div></div>
 <header class="hl"><div class="w">
@@ -401,12 +494,12 @@ ${CSS}</style>
 <nav aria-label="Hlavní">${casti.map((x) => `<a href="#${x.k}">${NAV[x.k]}</a>`).join("")}</nav>
 ${objednavat ? `<a class="tl" href="#objednavka">${slovoAkce}</a>` : p.telefon ? `<a class="tl" href="${e(telOdkaz(p.telefon))}">Zavolat</a>` : ""}
 </div></header>
-<div class="hero"><div class="w">
+<div class="hero"><div class="w"><div>
 <div class="mono">${e(obor)}${p.mesto ? ` — ${e(p.mesto)}` : ""}</div>
 <h1>${e(nadpis)}</h1>
 ${w.podtitul ? `<p>${e(w.podtitul)}</p>` : ""}
 <div class="ak">${hlavniAkce}${p.telefon ? `<a class="tl ob" href="${e(telOdkaz(p.telefon))}">${e(p.telefon)}</a>` : ""}</div>
-</div></div>
+</div><div class="oblouk" aria-hidden="true"></div></div></div>
 <main id="obsah">
 ${casti.map((x) => x.html).join("\n")}
 </main>
