@@ -75,15 +75,15 @@ export const VARIABLES: VariableDef[] = [
   { key: "handoff.receive", label: "Převzetí zařízení servisem", group: G.dates, sample: "Osobně" },
   { key: "handoff.return", label: "Převzetí zařízení zákazníkem", group: G.dates, sample: "Pomocí poštovní zásilky" },
 
-  { key: "service.name", label: "Název servisu", group: G.service, sample: "iSwap Repair Point Praha" },
-  { key: "service.person", label: "Kontaktní osoba", group: G.service, sample: "Jakub Zima" },
-  { key: "service.ico", label: "IČO servisu", group: G.service, sample: "01028359" },
+  { key: "service.name", label: "Název servisu", group: G.service, sample: "Ukázkový servis Praha" },
+  { key: "service.person", label: "Kontaktní osoba", group: G.service, sample: "Petr Vzorný" },
+  { key: "service.ico", label: "IČO servisu", group: G.service, sample: "12345678" },
   { key: "service.dic", label: "DIČ servisu", group: G.service, sample: "" },
   { key: "service.registration", label: "Zápis v rejstříku", group: G.service, sample: "zapsaná v obchodním rejstříku vedeném Krajským soudem v Plzni, oddíl C, vložka 0000" },
-  { key: "service.address", label: "Adresa servisu", group: G.service, sample: "U Vokovické školy 299/4, 160 00 Praha" },
-  { key: "service.phone", label: "Telefon servisu", group: G.service, sample: "+420 773 118 472" },
-  { key: "service.email", label: "E-mail servisu", group: G.service, sample: "servis@iswap.cz" },
-  { key: "service.web", label: "Web servisu", group: G.service, sample: "www.servis.iswap.cz" },
+  { key: "service.address", label: "Adresa servisu", group: G.service, sample: "Ukázková 12, 110 00 Praha 1" },
+  { key: "service.phone", label: "Telefon servisu", group: G.service, sample: "+420 123 456 789" },
+  { key: "service.email", label: "E-mail servisu", group: G.service, sample: "servis@example.cz" },
+  { key: "service.web", label: "Web servisu", group: G.service, sample: "www.example.cz" },
 
   { key: "totals.total", label: "Celková cena", group: G.price, sample: "5 990,00 Kč" },
   { key: "totals.subtotal", label: "Základ daně", group: G.price, sample: "4 950,41 Kč" },
@@ -110,12 +110,12 @@ export const VARIABLES: VariableDef[] = [
   { key: "warranty.until", label: "Záruka do", group: G.other, sample: "3. 9. 2027" },
   { key: "warranty.text", label: "Text záruky", group: G.other, sample: "" },
 
-  { key: "consent.text", label: "Elektronické odsouhlasení – celý řádek", group: G.consent, sample: "Elektronicky odsouhlaseno 13. 10. 2026 14:32 · ID ABC123 · formulář servis.iswap.cz" },
+  { key: "consent.text", label: "Elektronické odsouhlasení – celý řádek", group: G.consent, sample: "Elektronicky odsouhlaseno 13. 10. 2026 14:32 · ID ABC123 · formulář servis.example.cz" },
   { key: "consent.detail", label: "Elektronické odsouhlasení – IP a podmínky", group: G.consent, sample: "IP 203.0.113.7 · podmínky v3" },
   { key: "consent.id", label: "ID odsouhlasení", group: G.consent, sample: "ABC123" },
   { key: "consent.signedAt", label: "Odsouhlaseno (datum a čas)", group: G.consent, sample: "13. 10. 2026 14:32" },
   { key: "consent.method", label: "Způsob odsouhlasení", group: G.consent, sample: "zaškrtnutím souhlasu" },
-  { key: "consent.source", label: "Odkud souhlas přišel", group: G.consent, sample: "servis.iswap.cz" },
+  { key: "consent.source", label: "Odkud souhlas přišel", group: G.consent, sample: "servis.example.cz" },
   { key: "consent.signerName", label: "Kdo odsouhlasil", group: G.consent, sample: "Jan Novák" },
   { key: "consent.ip", label: "IP adresa při odsouhlasení", group: G.consent, sample: "203.0.113.7" },
   { key: "consent.termsVersion", label: "Verze podmínek", group: G.consent, sample: "v3" },
@@ -280,7 +280,7 @@ const CONSENT_METHODS: Record<string, string> = {
   other: "jiným způsobem",
 };
 
-/** „Elektronicky odsouhlaseno 13. 10. 2026 14:32 · ID ABC123 · formulář servis.iswap.cz“. */
+/** „Elektronicky odsouhlaseno 13. 10. 2026 14:32 · ID ABC123 · formulář servis.example.cz“. */
 export function consentText(data: DocumentData): string {
   const c = data.consent;
   if (!c || (!c.id && !c.signedAt)) return "";
