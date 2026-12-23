@@ -2,7 +2,6 @@ export { TicketCardList } from "./TicketCardList";
 export { TicketCardGrid } from "./TicketCardGrid";
 export { TicketCardCompact } from "./TicketCardCompact";
 export { TicketCardCompactExtra } from "./TicketCardCompactExtra";
-export { TicketCardStripe } from "./TicketCardStripe";
 export { TicketTimeline } from "./TicketTimeline";
 export { TicketStatusGrouped } from "./TicketStatusGrouped";
 export { ClaimStatusGrouped } from "./ClaimStatusGrouped";

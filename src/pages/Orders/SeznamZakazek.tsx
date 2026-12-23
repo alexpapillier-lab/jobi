@@ -9,7 +9,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, Segmented } from "../../components/ui";
-import { TicketCardList, TicketCardGrid, TicketCardCompact, TicketCardCompactExtra, TicketCardStripe, TicketTimeline, TicketStatusGrouped, ClaimStatusGrouped, CombinedStatusGrouped, ClaimCard, type TicketCardData } from "../../components/tickets";
+import { TicketCardList, TicketCardGrid, TicketCardCompact, TicketCardCompactExtra, TicketTimeline, TicketStatusGrouped, ClaimStatusGrouped, CombinedStatusGrouped, ClaimCard, type TicketCardData } from "../../components/tickets";
 import { PrintMenu, StatusPicker } from "../../components/orders";
 import { StatusFilter, type StatusFilterOption } from "../../components/orders/StatusFilter";
 import { DalsiFiltry, type MoznostFiltru } from "../../components/orders/DalsiFiltry";
@@ -27,7 +27,7 @@ import type { DocMode } from "./tiskZakazky";
 import { META_PREVEDENO, STAV_PREVEDENO } from "../../lib/reklamacePrijem";
 import { usePoradiZakazek } from "../../lib/poradiZakazek";
 import type { RucniPoradiSkupin } from "../../components/tickets/RucniPoradi";
-import { TabulkaZakazek, RadekZakazky, RadekReklamace } from "../../components/tickets/TabulkaZakazek";
+import { TabulkaZakazek, RadekZakazky, RadekReklamace, hustotaTabulky } from "../../components/tickets/TabulkaZakazek";
 import { useNovyVzhled } from "../../theme/useNovyVzhled";
 
 /** Řádek smíšeného seznamu (Vše / Dokončené se zapnutým míšením reklamací). */
@@ -203,8 +203,9 @@ export function SeznamZakazek({
   /* Nový vzhled (Nastavení → Rozhraní): Seznam a Kompaktní se kreslí jako
      tabulka se sloupci. Ostatní režimy i celý starý vzhled jdou původní větví. */
   const novyVzhled = useNovyVzhled();
-  const tabulka = novyVzhled && (ordersCfg.displayMode === "list" || ordersCfg.displayMode === "compact");
-  const husta = ordersCfg.displayMode === "compact";
+  const tabulka = novyVzhled && (ordersCfg.displayMode === "list" || ordersCfg.displayMode === "compact" || ordersCfg.displayMode === "compact-extra");
+  /* Hustota tabulky: „Kompaktní extra“ musí být vždy nižší než „Kompaktní“ a to nižší než „Seznam“. */
+  const husta = hustotaTabulky(ordersCfg.displayMode);
   const statusyReklamaci = useMemo(() => [...statuses, META_PREVEDENO], [statuses]);
   /* Ruční pořadí zakázek ve stavech (Nastavení → Rozhraní, jen pro tohoto
      člověka). Zakázka viděná v jiném stavu, než ve kterém má uložené místo,
@@ -357,8 +358,6 @@ export function SeznamZakazek({
         return wrap(<TicketCardCompactExtra ticket={cardData} meta={metaOrNull} onClick={onClick} statusPicker={statusNode} printButton={renderPrintButton(cardData, true)} zvyrazneni={zvyrazneni} />);
       case "grid":
         return wrap(<TicketCardGrid ticket={cardData} meta={metaOrNull} onClick={onClick} statusPicker={statusNode} printButton={renderPrintButton(cardData, true)} zvyrazneni={zvyrazneni} />);
-      case "stripe":
-        return wrap(<TicketCardStripe ticket={cardData} meta={metaOrNull} onClick={onClick} statusPicker={statusNode} printButton={renderPrintButton(cardData, true)} zvyrazneni={zvyrazneni} />);
       case "list":
       default:
         return wrap(<TicketCardList ticket={cardData} meta={metaOrNull} onClick={onClick} statusPicker={statusNode} printButton={renderPrintButton(cardData, true)} zvyrazneni={zvyrazneni} />);
@@ -591,7 +590,7 @@ export function SeznamZakazek({
               /* U plné výplně řádky těsně u sebe jako v Zakázkovém listu – mezery
                  mezi sytě barevnými pruhy by rozbily dojem souvislého seznamu. */
               gap: ordersCfg.displayMode === "grid" ? 12
-                : ordersCfg.displayMode === "compact-extra" || ordersCfg.displayMode === "stripe" || ordersCfg.zvyrazneniStavu === "plne" ? 2
+                : ordersCfg.displayMode === "compact-extra" || ordersCfg.zvyrazneniStavu === "plne" ? 2
                 : 6,
               minWidth: 0,
             }),
@@ -828,7 +827,7 @@ export function SeznamZakazek({
                 display: "grid",
                 gridTemplateColumns: ordersCfg.displayMode === "grid" ? "repeat(auto-fill, minmax(min(100%, 280px), 1fr))" : "minmax(min(100%, 260px), 1fr)",
                 gap: ordersCfg.displayMode === "grid" ? 12
-                  : ordersCfg.displayMode === "compact-extra" || ordersCfg.displayMode === "stripe" || ordersCfg.zvyrazneniStavu === "plne" ? 2
+                  : ordersCfg.displayMode === "compact-extra" || ordersCfg.zvyrazneniStavu === "plne" ? 2
                   : 6,
                 minWidth: 0,
               }}>

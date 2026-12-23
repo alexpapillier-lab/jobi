@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import type { NavKey } from "./Sidebar";
 import { useBranches } from "../context/BranchContext";
 import { useNovyVzhled } from "../theme/useNovyVzhled";
+import { useIsRootOwner } from "../hooks/useIsRootOwner";
+import { maPrepinacServisu } from "./prepinacServisu";
 
 /**
  * Spodní navigace pro úzké obrazovky (webová verze na telefonu).
@@ -137,9 +139,10 @@ export function BottomNav({
 
   const activeService = services.find((s) => s.service_id === activeServiceId);
   const serviceName = activeService?.service_name || "Servis";
-  /* Rozbalit jde i s jediným servisem – je v tom seznamu položka „Nový
-     servis“, bez které se druhá provozovna nedá založit. */
-  const canSwitchService = services.length > 0 && !!setActiveServiceId;
+  const isRootOwner = useIsRootOwner();
+  /* V novém vzhledu se s jediným servisem nic nerozbaluje – řádek je jen
+     informace. „Nový servis“ je v Nastavení → Můj účet. */
+  const canSwitchService = !!setActiveServiceId && maPrepinacServisu({ pocetServisu: services.length, majitelAplikace: isRootOwner, novyVzhled });
 
   const displayName = userProfile?.nickname || userEmail || "Účet";
   const avatarUrl = userProfile?.avatarUrl;
@@ -299,19 +302,27 @@ export function BottomNav({
             </div>
 
             {/* Servis */}
-            {services.length > 0 && (
+            {services.length > 0 && !canSwitchService && (
+              <div data-radek-servis style={{ ...rowStyle, background: "var(--panel-2)", cursor: "default" }}>
+                <span style={{ color: "var(--muted)", flex: "0 0 auto" }}>Servis</span>
+                <span style={{ flex: 1, minWidth: 0, fontWeight: 700, textAlign: "right", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {serviceName}
+                </span>
+              </div>
+            )}
+            {services.length > 0 && canSwitchService && (
               <button
                 type="button"
-                disabled={!canSwitchService}
-                aria-expanded={canSwitchService ? servicesOpen : undefined}
-                onClick={() => canSwitchService && setServicesOpen((v) => !v)}
-                style={{ ...rowStyle, background: "var(--panel-2)", cursor: canSwitchService ? "pointer" : "default" }}
+                data-radek-servis
+                aria-expanded={servicesOpen}
+                onClick={() => setServicesOpen((v) => !v)}
+                style={{ ...rowStyle, background: "var(--panel-2)", cursor: "pointer" }}
               >
                 <span style={{ color: "var(--muted)", flex: "0 0 auto" }}>Servis</span>
                 <span style={{ flex: 1, minWidth: 0, fontWeight: 700, textAlign: "right", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {serviceName}
                 </span>
-                {canSwitchService && <span style={{ fontSize: 10, color: "var(--muted)", flex: "0 0 auto" }}>{servicesOpen ? "▲" : "▼"}</span>}
+                <span style={{ fontSize: 10, color: "var(--muted)", flex: "0 0 auto" }}>{servicesOpen ? "▲" : "▼"}</span>
               </button>
             )}
 
