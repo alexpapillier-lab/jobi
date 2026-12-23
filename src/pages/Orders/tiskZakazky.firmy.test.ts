@@ -20,7 +20,7 @@ vi.stubGlobal("localStorage", {
 describe("doklady zakázky podle firmy", () => {
   beforeEach(async () => {
     const { STORAGE_KEYS } = await import("../../constants/storageKeys");
-    pamet.set(STORAGE_KEYS.COMPANY, JSON.stringify({ name: "iSwap Repair Point", ico: "11111111", dic: "CZ11111111", addressStreet: "Sídlo iSwap 1", phone: "+420 111" }));
+    pamet.set(STORAGE_KEYS.COMPANY, JSON.stringify({ name: "Ukázkový servis", ico: "11111111", dic: "CZ11111111", addressStreet: "Sídlo 1", phone: "+420 111" }));
     const { setCachedFirmy, mapFirma } = await import("../../lib/firmy");
     setCachedFirmy("s1", [mapFirma({ id: "fB", service_id: "s1", nazev: "Opravy B s.r.o.", kod: "B", ico: "22222222", dic: "", adresa_ulice: "Sídlo B 2", adresa_mesto: "Praha", adresa_psc: "11000" })]);
   });
@@ -36,6 +36,6 @@ describe("doklady zakázky podle firmy", () => {
 
   it("zakázka bez firmy zůstává na hlavní firmě", async () => {
     const { ticketDocData } = await import("./tiskZakazky");
-    expect(ticketDocData(zakazka(null), "zakazkovy_list" as never).service).toMatchObject({ name: "iSwap Repair Point", ico: "11111111", dic: "CZ11111111" });
+    expect(ticketDocData(zakazka(null), "zakazkovy_list" as never).service).toMatchObject({ name: "Ukázkový servis", ico: "11111111", dic: "CZ11111111" });
   });
 });
