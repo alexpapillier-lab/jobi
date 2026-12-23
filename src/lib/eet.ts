@@ -120,7 +120,7 @@ export function krokyEet(n: EetNastaveni, jednotky: readonly EetJednotka[], zkus
       klic: "certifikat", nazev: "Certifikát", hotovo: certOk,
       text: !n.certCn ? "není nahraný" : dni !== null && dni < 0 ? "vypršel" : `${testovaci ? "testovací, " : ""}platí do ${new Date(n.certPlatnyDo as string).toLocaleDateString("cs-CZ")}`,
     },
-    { klic: "provozovna", nazev: "Provozovna", hotovo: moje.length > 0, text: moje.length ? moje.map((j) => j.idJednotky).join(", ") : "chybí číslo" },
+    { klic: "provozovna", nazev: "Provozovna", hotovo: moje.length > 0, text: moje.length ? [...new Set(moje.map((j) => j.idJednotky))].join(", ") : "chybí číslo" },
     { klic: "zkouska", nazev: "Zkušební platba", hotovo: zkusebnich > 0 || ostry, text: zkusebnich > 0 ? `prošla (${zkusebnich}×)` : ostry ? "přeskočena" : "zatím žádná" },
     { klic: "ostry", nazev: "Ostrý provoz", hotovo: ostry && certOk && !testovaci, text: ostry ? (testovaci ? "chybí certifikát firmy" : "zapnutý") : "zatím zkušební" },
   ];
