@@ -2,7 +2,7 @@
  * Tisk a export dokumentů zakázky (zakázkový list, záruční list, diagnostický
  * protokol, smlouva o zápůjčce). Vyneseno z Orders.tsx beze změny obsahu.
  */
-import { isJobiDocsRunning, printDocument, exportDocument, type DocTypeForPrint } from "../../lib/jobidocs";
+import { isJobiDocsRunning, launchJobiDocsApp, printDocument, exportDocument, stavTisku, type DocTypeForPrint } from "../../lib/jobidocs";
 import { ticketDocumentData, type DocumentData } from "../../lib/documentData";
 import { showToast, showPersistentToast } from "../../components/Toast";
 import { supabase } from "../../lib/supabaseClient";
@@ -13,7 +13,7 @@ import { companyDataForFirma, getCachedFirma, zajistiFirmuDokladu } from "../../
 import { nactiFirmuZakazky, zapisVydanyDoklad } from "../../lib/vydaneDoklady";
 import { printDocumentInBrowser, type WebPrintDocType } from "../../lib/webPrint";
 import { stahnoutDokumentJakoPdf } from "../../lib/pdfServer";
-import { spustDesktopovyDokument, spustWebovyDokument, type ZavislostiDokumentu } from "../../lib/tiskDokumentu";
+import { nastartujJobiDocs, spustDesktopovyDokument, spustWebovyDokument, type ZavislostiDokumentu } from "../../lib/tiskDokumentu";
 import { safeLoadCompanyData } from "../../lib/companyData";
 import { trackDocumentAction } from "../../lib/documentTelemetry";
 import { ensurePortalToken } from "../../lib/portal";
@@ -56,6 +56,8 @@ export function ticketDocData(ticket: TicketEx, docType: DocTypeForPrint): Docum
  */
 export const zavislostiDokumentu: ZavislostiDokumentu = {
   jobiDocsBezi: isJobiDocsRunning,
+  spustJobiDocs: launchJobiDocsApp,
+  stavTisku,
   tisk: printDocument,
   exportPdf: exportDocument,
   vyberCilovySoubor: async (vychoziNazev) => {
@@ -83,6 +85,11 @@ export const zavislostiDokumentu: ZavislostiDokumentu = {
   telemetrie: trackDocumentAction,
   ted: () => performance.now(),
 };
+
+/** Běží JobiDocs, nebo se ho podařilo spustit? Pro tisk mimo zakázky (faktury). */
+export function zajistiJobiDocs(): Promise<boolean> {
+  return nastartujJobiDocs(zavislostiDokumentu);
+}
 
 export async function runWebDocument(mode: DocMode, docType: DocTypeForPrint, sid: string, data: DocumentData) {
   return spustWebovyDokument(mode, docType, sid, data, zavislostiDokumentu);

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
    pobočku → firmu (Nastavení → Firmy). Moduly, které sahají na prohlížeč
    nebo síť, se tu nahrazují. */
 vi.mock("../../lib/supabaseClient", () => ({ supabase: null }));
-vi.mock("../../lib/jobidocs", () => ({ isJobiDocsRunning: vi.fn(), printDocument: vi.fn(), exportDocument: vi.fn() }));
+vi.mock("../../lib/jobidocs", () => ({ isJobiDocsRunning: vi.fn(), launchJobiDocsApp: vi.fn(), stavTisku: vi.fn(), printDocument: vi.fn(), exportDocument: vi.fn() }));
 vi.mock("../../lib/webPrint", () => ({ printDocumentInBrowser: vi.fn() }));
 vi.mock("../../lib/pdfServer", () => ({ stahnoutDokumentJakoPdf: vi.fn() }));
 vi.mock("../../components/Toast", () => ({ showToast: vi.fn(), showPersistentToast: vi.fn() }));

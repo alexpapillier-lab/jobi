@@ -16,4 +16,4 @@ Dokumenty, které jobi umí: zakázkový list, diagnostický protokol, záručn�
 Jobi tiskne přes prohlížeč: při tisku se otevře tiskový dialog.
 
 
-Kdo používá doplněk **JobiDocs**, tiskne bez dialogového okna – na příjmu tak vyjede zakázkový list jedním kliknutím. Doplněk se zapíná v **{{nastaveni:orders_tisk_dokumentu}}**. Tam se taky nastavuje, které dokumenty se mají tisknout samy a na jaké tiskárně.
+Kdo používá doplněk **JobiDocs**, tiskne bez dialogového okna – na příjmu tak vyjede zakázkový list jedním kliknutím. Doplněk se zapíná v **{{nastaveni:orders_tisk_dokumentu}}**. Tam se taky nastavuje, které dokumenty se mají tisknout samy a na jaké tiskárně. Když JobiDocs zrovna neběží (někdo ho během dne zavřel), jobi ho při tisku samo spustí a doklad vytiskne.
