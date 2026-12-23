@@ -44,8 +44,11 @@ const sha256 = (text: string) => `sha256-${createHash("sha256").update(text, "ut
 
 const cloudflareHeaders = () => ({
   name: "cloudflare-headers",
-  writeBundle() {
-    const outDir = path.resolve(__dirname, "dist-web");
+  writeBundle(vystup: { dir?: string }) {
+    // Skutečný výstup téhle buildy. Natvrdo „dist-web“ shodilo každý build
+    // s jiným --outDir (výkonnostní testy staví do dist-web-mock) na chybějícím
+    // dist-web/index.html – workflow „Výkon aplikace“ kvůli tomu od 14. 12. neběžel.
+    const outDir = vystup.dir ? path.resolve(vystup.dir) : path.resolve(__dirname, "dist-web");
     const prefix = WEB_BASE === "/" ? "" : WEB_BASE.replace(/\/$/, "");
     // CSP (audit S1). Hashe se počítají z toho, co se opravdu nasadí:
     // inline skripty ve výsledném index.html + skripty dokladů JobiDocs.

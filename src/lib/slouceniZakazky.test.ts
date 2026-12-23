@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { sloucZakazkuZDb, zapisZakazkyBezi, zacniZapis, ukonciZapis, type EvidenceZapisu } from "./slouceniZakazky";
+import { podrzZmenyBehemDotazu, sloucZakazkuZDb, zapisZakazkyBezi, zacniZapis, ukonciZapis, type EvidenceZapisu } from "./slouceniZakazky";
 
 /**
  * Chyba z 5. 9.: majitel přidal opravu (rezervace dílu vznikla hned), technik
@@ -85,5 +85,44 @@ describe("sloučení zakázky z databáze s místním stavem", () => {
     const bezici = new Map<string, number>();
     ukonciZapis(bezici, "z1");
     expect(bezici.has("z1")).toBe(false);
+  });
+});
+
+describe("podrzZmenyBehemDotazu", () => {
+  type Z = { id: string; status: string; version?: number; uplna?: boolean; opravy: string[]; adresa?: string };
+  const zSeznamu: Z = { id: "z1", status: "received", version: 3, opravy: [] };
+  const zDb: Z = { id: "z1", status: "received", version: 3, uplna: true, opravy: ["displej"], adresa: "Dlouhá 1" };
+
+  it("řádek se během dotazu nezměnil → odpověď beze změny", () => {
+    expect(podrzZmenyBehemDotazu(zSeznamu, zSeznamu, zDb)).toBe(zDb);
+    expect(podrzZmenyBehemDotazu(undefined, zSeznamu, zDb)).toBe(zDb);
+  });
+
+  it("stav přepnutý během dotazu zůstane, zbytek je z databáze", () => {
+    const ted: Z = { ...zSeznamu, status: "done" };
+    expect(podrzZmenyBehemDotazu(zSeznamu, ted, zDb)).toEqual({ ...zDb, status: "done" });
+  });
+
+  it("stejné hodnoty v novém objektu (znovu načtený seznam) odpověď nepřepíšou", () => {
+    const ted: Z = { ...zSeznamu, opravy: [] };
+    expect(podrzZmenyBehemDotazu(zSeznamu, ted, zDb)).toBe(zDb);
+  });
+
+  it("celý řádek z realtime zůstane, není-li odpověď novější", () => {
+    const zRealtime: Z = { ...zDb, status: "done", version: 4 };
+    expect(podrzZmenyBehemDotazu(zSeznamu, zRealtime, zDb)).toBe(zRealtime);
+    const novejsiOdpoved: Z = { ...zDb, version: 5 };
+    expect(podrzZmenyBehemDotazu(zSeznamu, zRealtime, novejsiOdpoved)).toBe(novejsiOdpoved);
+  });
+
+  it("seznam mezitím přinesl novější verzi než odpověď → jeho sloupce platí", () => {
+    const ted: Z = { ...zSeznamu, status: "done", version: 4 };
+    expect(podrzZmenyBehemDotazu(zSeznamu, ted, zDb)).toEqual({ ...zDb, status: "done", version: 4 });
+  });
+
+  it("seznam mezitím přinesl verzi, kterou odpověď už zná → platí odpověď", () => {
+    const ted: Z = { ...zSeznamu, status: "in_progress", version: 4 };
+    const odpoved: Z = { ...zDb, status: "done", version: 5 };
+    expect(podrzZmenyBehemDotazu(zSeznamu, ted, odpoved)).toBe(odpoved);
   });
 });
