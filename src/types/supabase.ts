@@ -516,6 +516,7 @@ export type Database = {
           exported_at: string | null
           kind: string
           related_invoice_id: string | null
+          vystaveno_at: string | null
           payment_method: string | null
           api_external_id: string | null
           zdroj: string
