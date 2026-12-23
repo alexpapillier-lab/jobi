@@ -113,7 +113,7 @@ export function EntitlementsPanel({ services }: { services: Service[] }) {
     try {
       const data = await callManage({ action: "list" });
       setRows(data.entitlements ?? []);
-      setModules(data.modules ?? ["access", "sms", "invoices", "api_catalog", "api_inventory", "branches", "accounting", "consolidated", "motiv_zl", "members", "web_formulare", "web_cenik", "rezervace_ceny", "tym", "vice_ico", "pdf_reporty"]);
+      setModules(data.modules ?? ["access", "sms", "invoices", "api_catalog", "api_inventory", "branches", "accounting", "consolidated", "motiv_zl", "members", "web_formulare", "web_cenik", "rezervace_ceny", "tym", "vice_ico", "pdf_reporty", "web_stranky"]);
       setQuotaModules(data.quotaModules ?? ["branches"]);
       setBranchCounts(data.branchCounts ?? {});
       setMemberCounts(data.memberCounts ?? {});

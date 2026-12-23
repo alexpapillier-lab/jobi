@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DOC_TYPES, defaultTemplate, renderDocument, sampleData, DEFAULT_BRAND, DEFAULT_THEME, variablesToDocumentData, migrateV1Config, substitute, isEmptyAfterSubstitution, formatMoney, formatDate, monthsText } from "./index.js";
+import { DOC_TYPES, themeWithStyle, THEME_PRESETS, defaultTemplate, renderDocument, sampleData, DEFAULT_BRAND, DEFAULT_THEME, variablesToDocumentData, migrateV1Config, substitute, isEmptyAfterSubstitution, formatMoney, formatDate, monthsText } from "./index.js";
 
 describe("zápis v rejstříku firmy dokladu", () => {
   const zapis = "zapsaná v obchodním rejstříku vedeném Krajským soudem v Plzni, oddíl C, vložka 1";
@@ -422,5 +422,21 @@ describe("zaplacená faktura", () => {
     expect(faktura()).toContain("Celkem k úhradě");
     expect(faktura({ uhrazeno: "" })).toContain("Celkem k úhradě");
     expect(faktura()).not.toContain("Zbývá uhradit");
+  });
+});
+
+describe("přepnutí vzhledu dokumentů", () => {
+  const barva = (styl: string) => THEME_PRESETS.find((p) => p.style === styl)!.accent;
+
+  it("vlastní barvu servisu nechá být", () => {
+    const vlastni = { ...DEFAULT_THEME, style: "modern" as const, accent: "#DB2777" };
+    expect(themeWithStyle(vlastni, "form")).toMatchObject({ style: "form", accent: "#DB2777" });
+    expect(themeWithStyle(themeWithStyle(vlastni, "form"), "modern").accent).toBe("#DB2777");
+  });
+
+  it("výchozí barva se mění s vzhledem", () => {
+    const vychozi = { ...DEFAULT_THEME, style: "modern" as const, accent: barva("modern").toUpperCase() };
+    expect(themeWithStyle(vychozi, "form").accent).toBe(barva("form"));
+    expect(themeWithStyle(vychozi, "modern").accent.toLowerCase()).toBe(barva("modern"));
   });
 });

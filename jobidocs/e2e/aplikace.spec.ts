@@ -67,6 +67,26 @@ test("okno se otevře, vykreslí editor a v konzoli nejsou chyby", async () => {
   expect(a.chyby, `chyby v konzoli okna:\n${a.chyby.join("\n")}`).toEqual([]);
 });
 
+test("dialogy jdou zavřít klávesou Escape a osnova se ovládá klávesnicí", async () => {
+  const { okno } = a;
+  await poslikontext(a.api);
+  await expect(okno.frameLocator("iframe.cv-frame").locator("section.page[data-main]")).toBeVisible();
+
+  // Přidat blok → dialog má roli, fokus je uvnitř a Escape ho zavře.
+  await okno.getByRole("button", { name: "+ Přidat blok" }).click();
+  const dialog = okno.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+  await okno.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  // Položka osnovy: Enter ji vybere stejně jako klik.
+  const polozka = okno.locator(".ol-item", { hasText: "Zákazník" }).first();
+  await polozka.focus();
+  await okno.keyboard.press("Enter");
+  await expect(polozka).toHaveClass(/active/);
+});
+
 test("úprava šablony se uloží a přežije znovunačtení okna", async () => {
   const { okno } = a;
   await poslikontext(a.api);
