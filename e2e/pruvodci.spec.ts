@@ -4,7 +4,8 @@ import { prihlasSe } from "./pomocnici";
 /**
  * Průvodci: otazník v postranním panelu otevře „Průvodce a nápověda“,
  * „Spustit“ pustí průvodce stránkou (na Zakázkách „Přehled zakázek“),
- * karta má „Další →“ a na konci „Hotovo“, „Přeskočit průvodce“ ji
+ * karta má „Další“ a na konci „Hotovo“, křížek (ve starém vzhledu
+ * „Přeskočit průvodce“) ji
  * zavře. Co kdo prošel, se pamatuje jen v localStorage prohlížeče, takže
  * test v databázi nic nemění.
  */
@@ -27,10 +28,12 @@ async function otevriNapovedu(page: Page) {
   return panel;
 }
 
-/** Karta právě běžícího průvodce – pozná se podle tlačítka, které je jen na ní. */
+/** Karta právě běžícího průvodce – pozná se podle tlačítka, které je jen na ní.
+ *  Nový vzhled má bublinu s křížkem „Zavřít průvodce“, starý kartu s „Přeskočit průvodce“. */
 function kartaPruvodce(page: Page) {
-  return page.getByRole("button", { name: "Přeskočit průvodce" });
+  return page.getByRole("button", { name: /^(Přeskočit průvodce|Zavřít průvodce)$/ }).first();
 }
+const DALSI = { name: /^Další( →)?$/ };
 
 async function spustPruvodceStranky(page: Page) {
   const panel = await otevriNapovedu(page);
@@ -49,10 +52,10 @@ test("otazník otevře nápovědu, Spustit pustí průvodce a Přeskočit ho zav
   await prihlasSe(page);
   await spustPruvodceStranky(page);
 
-  await page.getByRole("button", { name: "Další →" }).click();
+  await page.getByRole("button", DALSI).click();
   await expect(page.getByRole("heading", { level: 3, name: "Hledání" })).toBeVisible();
   // Od druhého kroku jde i zpátky.
-  await expect(page.getByRole("button", { name: "← Zpět" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(← )?Zpět$/ })).toBeVisible();
 
   await kartaPruvodce(page).click();
   await expect(kartaPruvodce(page)).toBeHidden();
@@ -69,7 +72,7 @@ test("průvodce se dá projít až na „Hotovo“ a nápověda zavřít kříž
   // Kroků je pár; když by „Hotovo“ nepřišlo, je průvodce v cyklu a test má spadnout.
   const hotovo = page.getByRole("button", { name: "Hotovo", exact: true });
   for (let i = 0; i < 12 && !(await hotovo.isVisible().catch(() => false)); i++) {
-    await page.getByRole("button", { name: "Další →" }).click();
+    await page.getByRole("button", DALSI).click();
   }
   await expect(hotovo).toBeVisible();
   await hotovo.click();

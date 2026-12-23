@@ -6,7 +6,7 @@ shrnuti: Evidence tržeb od roku 2027: co eviduje Jobi samo z Pokladny, co musí
 obrazovky: [pokladna, settings:service_eet]
 pruvodci: []
 klicova_slova: [eet, eet 2.0, evidence tržeb, tržba, pok, certifikát, eič, dič, evidenční jednotka, provozovna, dis+, finanční správa, playground, storno, vratka, dobírka, qr platba, výpadek internetu, čas platby, dvě zařízení]
-overeno: 2026-12-12
+overeno: 2026-12-23
 ---
 
 Od 1. 1. 2027 platí nová evidence tržeb (EET 2.0). Jobi umí tržby evidovat samo: když v **Pokladně** nebo tlačítkem **Zaplatit** u zakázky zapíšete platbu, tržba se hned odešle finanční správě. Obsluha nemusí nic dalšího dělat. Když spojení nevyjde, Jobi tržbu posílá znovu, dokud ji finanční správa nepřijme.
@@ -68,6 +68,8 @@ Když nějaká tržba vyžaduje řešení nebo čeká déle než hodinu, ukáže
 **Opakované kliknutí nevadí.** Když platbu potvrdíte dvakrát nebo vypadne spojení, Jobi zapíše platbu i tržbu jen jednou.
 
 **Dvě zařízení naráz.** Když zakázku mezitím zaplatil někdo jiný (třeba kolega na druhém počítači), Jobi vaši platbu nezapíše a ukáže, kolik už je zaplaceno. Okno se zavře. Zkontrolujte částku a případný doplatek zapište znovu.
+
+**Víc firem v servisu:** každá firma (i pobočka s vlastním IČO) má vlastní nastavení EET. Když jedna firma v jobi eviduje a druhá EET nastavenou nemá, platby té druhé se neevidují. Pokladna na to upozorní červeným pruhem **EET: některé platby se neevidují** s názvem firmy, počtem plateb a částkou. Správce servisu jí EET nastaví v {{nastaveni:service_eet}}; když firma eviduje v jiném systému, zvolí **Jiný systém** a upozornění zmizí. Platby zapsané před nastavením se dodatečně neodešlou.
 
 ## Výpadek internetu
 

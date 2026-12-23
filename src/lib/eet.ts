@@ -270,6 +270,46 @@ export async function nactiPrehledEet(serviceId: string): Promise<EetPrehled> {
   return { cekajici: Number(r?.cekajici) || 0, kReseni: Number(r?.k_reseni) || 0, nejstarsi: strN(r?.nejstarsi) };
 }
 
+/** Poplatník bez nastavené EET, jehož platby se od zapnutí EET v servisu neevidovaly (funkce eet_neevidovano). */
+export type EetNeevidovano = { firmaId: string | null; branchId: string | null; pocet: number; castka: number; prvni: string | null; posledni: string | null };
+
+/**
+ * Platby, které se měly evidovat, ale jejich firma (nebo pobočka s vlastním
+ * IČO) EET nastavenou nemá. Prázdné = vše v pořádku, nebo servis v jobi
+ * neeviduje vůbec. Chybu polyká – varování nesmí shodit Pokladnu.
+ */
+export async function nactiNeevidovanoEet(serviceId: string): Promise<EetNeevidovano[]> {
+  if (!supabase) return [];
+  try {
+    const { data, error } = await db().rpc("eet_neevidovano", { p_service_id: serviceId });
+    if (error) return [];
+    return ((data ?? []) as Record<string, unknown>[])
+      .map((r) => ({ firmaId: strN(r.firma_id), branchId: strN(r.branch_id), pocet: Number(r.pocet) || 0, castka: Number(r.castka) || 0, prvni: strN(r.prvni), posledni: strN(r.posledni) }))
+      .filter((r) => r.pocet > 0);
+  } catch {
+    return [];
+  }
+}
+
+/** „1 platba“ / „3 platby“ / „5 plateb“. */
+export function pocetPlateb(n: number): string {
+  return `${n} ${n === 1 ? "platba" : n >= 2 && n <= 4 ? "platby" : "plateb"}`;
+}
+
+/** Jméno poplatníka do varování: firma, pobočka s vlastním IČO, nebo hlavní firma. */
+export function nazevPoplatnika(
+  r: Pick<EetNeevidovano, "firmaId" | "branchId">,
+  firmy: ReadonlyArray<{ id: string; nazev: string }>,
+  pobocky: ReadonlyArray<{ id: string; name: string; companyName?: string }>,
+): string {
+  if (r.firmaId) return firmy.find((f) => f.id === r.firmaId)?.nazev.trim() || "další firma servisu";
+  if (r.branchId) {
+    const b = pobocky.find((x) => x.id === r.branchId);
+    return b ? `${(b.companyName ?? "").trim() || b.name} (pobočka ${b.name})` : "pobočka s vlastním IČO";
+  }
+  return "hlavní firma";
+}
+
 type VysledekOdeslani = { id: string; stav: EetStavTrzby | null; pok: string | null; chyba: string | null };
 
 /**

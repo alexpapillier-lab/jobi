@@ -111,7 +111,15 @@ test.describe("na telefonu", () => {
     // Nic nepřetéká do strany a plovoucí „nová zakázka“ nezakrývá lištu skladu.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
     await expect(page.locator(".sk-lista").getByRole("button", { name: "Příjem zboží" })).toBeVisible();
-    await expect(page.locator('[data-tour="orders-fab"]')).toHaveCount(0);
+    // Starý vzhled plovoucí kolečko na Skladu skrývá úplně; v novém je „+“
+    // součástí spodní lišty a nesmí do lišty skladu zasahovat.
+    const prekryv = await page.evaluate(() => {
+      const plus = document.querySelector('[data-tour="orders-fab"]')?.getBoundingClientRect();
+      const lista = document.querySelector(".sk-lista")?.getBoundingClientRect();
+      if (!plus || !lista) return false;
+      return plus.left < lista.right && plus.right > lista.left && plus.top < lista.bottom && plus.bottom > lista.top;
+    });
+    expect(prekryv, "„+ nová zakázka“ nesmí zakrývat lištu skladu").toBe(false);
 
     await naskenujDoHledani(page, EAN);
     await expect(detail(page)).toBeVisible({ timeout: 20_000 });
