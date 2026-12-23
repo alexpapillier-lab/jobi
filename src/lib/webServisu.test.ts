@@ -303,3 +303,37 @@ describe("Worker: <adresa>.appjobi.com", () => {
     expect(await api.json()).toHaveProperty("known");
   });
 });
+
+describe("kdy public-site web vydá", () => {
+  const ok = { slug: "lumen", servisExistuje: true, narok: true as unknown, web: { zverejneno: true } as unknown, zamceno: false };
+
+  it("jen když platí všechno naráz", async () => {
+    const { smiWebVen } = await import("../../supabase/functions/_shared/webServisu/nastaveni");
+    expect(smiWebVen(ok)).toBe(true);
+    expect(smiWebVen({ ...ok, narok: false })).toBe(false);
+    expect(smiWebVen({ ...ok, narok: null })).toBe(false);
+    expect(smiWebVen({ ...ok, narok: "true" })).toBe(false);
+    expect(smiWebVen({ ...ok, web: {} })).toBe(false);
+    expect(smiWebVen({ ...ok, web: undefined })).toBe(false);
+    expect(smiWebVen({ ...ok, web: { zverejneno: "true" } })).toBe(false);
+    expect(smiWebVen({ ...ok, zamceno: true })).toBe(false);
+    expect(smiWebVen({ ...ok, servisExistuje: false })).toBe(false);
+    expect(smiWebVen({ ...ok, slug: "admin" })).toBe(false);
+    expect(smiWebVen({ ...ok, slug: null })).toBe(false);
+  });
+
+  it("funkce čte pobočky a ceník až za bránou a jen vyjmenované sloupce", async () => {
+    const { readFileSync } = await import("node:fs");
+    const kod = readFileSync("supabase/functions/public-site/index.ts", "utf8");
+    const brana = kod.indexOf("if (!smiWebVen(");
+    expect(brana).toBeGreaterThan(0);
+    for (const t of ["branches", "device_brands", "device_categories", "device_models", "repairs"]) {
+      expect(kod.indexOf(`.from("${t}")`), t).toBeGreaterThan(brana);
+    }
+    // Žádné select("*"), žádné náklady, zákazníci ani zakázky.
+    expect(kod).not.toMatch(/select\(\s*["'`]\*/);
+    expect(kod).not.toMatch(/costs|customers|tickets|invoices/);
+    const tabulky = [...kod.matchAll(/\.from\("([a-z_]+)"\)/g)].map((m) => m[1]).sort();
+    expect([...new Set(tabulky)]).toEqual(["branches", "device_brands", "device_categories", "device_models", "repairs", "service_settings", "services"]);
+  });
+});

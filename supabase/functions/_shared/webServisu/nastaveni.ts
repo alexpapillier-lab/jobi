@@ -204,3 +204,14 @@ export function profilWebu(nazevServisu: unknown, config: Record<string, unknown
     pobocky: seznam,
   };
 }
+
+/* ---------- kdy web smí ven ---------- */
+
+/**
+ * Jediné místo, které rozhoduje, jestli `public-site` web vydá. Všechny
+ * podmínky musí platit naráz; cokoli jiného je 404 se stejným tvarem, ať
+ * se z odpovědi nedá poznat, jestli servis existuje nebo proč web nemá.
+ */
+export function smiWebVen(s: { slug: string | null | undefined; servisExistuje: boolean; narok: unknown; web: unknown; zamceno: boolean }): boolean {
+  return !prekazkaAdresyWebu(s.slug) && s.servisExistuje && s.narok === true && normalizujWeb(s.web).zverejneno && !s.zamceno;
+}

@@ -5,7 +5,7 @@ import { zamceniServisu } from "../_shared/pristup.ts";
 import { tajnyKlic } from "../_shared/klice.ts";
 import { nastaveniFormulare } from "../_shared/objednavky.ts";
 import { sestavKatalog } from "../_shared/verejnyKatalog.ts";
-import { adresaWebu, normalizujWeb, prekazkaAdresyWebu, profilWebu } from "../_shared/webServisu/nastaveni.ts";
+import { adresaWebu, normalizujWeb, prekazkaAdresyWebu, profilWebu, smiWebVen } from "../_shared/webServisu/nastaveni.ts";
 import { cspWebu, otiskSkriptu, vykresliWeb } from "../_shared/webServisu/vykresli.ts";
 
 /**
@@ -63,7 +63,10 @@ serve(async (req) => {
   const config = (nast?.config && typeof nast.config === "object" ? nast.config : {}) as Record<string, unknown>;
   const web = normalizujWeb(config.web);
   if (!web.zverejneno) return nenalezeno();
-  if ((await zamceniServisu(svc, servis.id, undefined, { bezLimitu: true })).zamceno) return nenalezeno();
+  const zamceno = (await zamceniServisu(svc, servis.id, undefined, { bezLimitu: true })).zamceno;
+  // Brána: pod tímhle řádkem se teprve čtou pobočky a ceník. Podmínky výš jsou
+  // jen zkratky; rozhoduje tahle jedna funkce (testy v src/lib/webServisu.test.ts).
+  if (!smiWebVen({ slug, servisExistuje: true, narok, web: config.web, zamceno })) return nenalezeno();
 
   // Limit až tady – neexistující adresa nesmí jít použít k vyčerpání cizího limitu.
   const { data: pocty } = await svc.rpc("api_zapocitej_cteni", {
@@ -81,7 +84,7 @@ serve(async (req) => {
     svc.from("device_brands").select("id, name").eq("service_id", servis.id).eq("public_visible", true).order("name").order("id"),
     svc.from("device_categories").select("id, brand_id, name").eq("service_id", servis.id).eq("public_visible", true).order("order_index").order("id"),
     svc.from("device_models").select("id, category_id, name").eq("service_id", servis.id).eq("public_visible", true).order("order_index").order("id"),
-    // costs se nevybírá záměrně
+    // náklady oprav se nevybírají záměrně
     svc.from("repairs").select("id, name, price, estimated_time, details, model_ids, public_hidden_model_ids, model_order").eq("service_id", servis.id).eq("public_visible", true).order("order_index").order("id"),
     svc.rpc("has_entitlement", { p_service_id: servis.id, p_module: "web_formulare" }),
   ]);
