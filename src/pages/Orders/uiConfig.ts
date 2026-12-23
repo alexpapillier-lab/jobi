@@ -6,9 +6,10 @@ import { STORAGE_KEYS } from "../../constants/storageKeys";
 import { jeZvyrazneni, VYCHOZI_ZVYRAZNENI } from "../../lib/zvyrazneniStavu";
 import type { DisplayMode, UIConfig } from "./typy";
 import { normalizujDostupneFiltry } from "./dalsiFiltry";
+import { prevedZobrazeniZakazek } from "../../lib/zobrazeniZakazek";
 
 export const VALID_PAGE_SIZES = [0, 25, 50, 100, 200] as const;
-export const VALID_DISPLAY_MODES: DisplayMode[] = ["list", "grid", "compact", "compact-extra", "timeline", "stripe", "status-grouped"];
+export const VALID_DISPLAY_MODES: DisplayMode[] = ["list", "grid", "compact", "compact-extra", "timeline", "status-grouped"];
 export function defaultUIConfig(): UIConfig {
   return {
     app: { fabNewOrderEnabled: true, uiScale: 1, postupZakazky: true },
@@ -27,7 +28,7 @@ export function safeLoadUIConfig(): UIConfig {
     const quick = parsed?.home?.orderFilters?.selectedQuickStatusFilters;
     const fab = parsed?.app?.fabNewOrderEnabled;
     const scale = parsed?.app?.uiScale;
-    const displayMode = parsed?.orders?.displayMode;
+    const displayMode = prevedZobrazeniZakazek(parsed?.orders?.displayMode);
     const pageSize = parsed?.orders?.pageSize;
     const customerPhoneRequired = parsed?.orders?.customerPhoneRequired;
     const validPageSize = typeof pageSize === "number" && (VALID_PAGE_SIZES as readonly number[]).includes(pageSize)

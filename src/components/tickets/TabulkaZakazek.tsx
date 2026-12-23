@@ -40,12 +40,22 @@ type RadekProps = {
   printButton?: React.ReactNode;
 };
 
-export function TabulkaZakazek({ husty, children }: { husty?: boolean; children: React.ReactNode }) {
+/**
+ * Hustota tabulky podle zvoleného zobrazení zakázek. Pořadí výšek řádku musí
+ * platit vždy: „Kompaktní extra“ < „Kompaktní“ < „Seznam“ (hlídá
+ * TabulkaZakazek.test.tsx a e2e/zakazky-hustota.spec.ts).
+ */
+export type HustotaTabulky = false | true | "extra";
+export function hustotaTabulky(zobrazeni: string): HustotaTabulky {
+  return zobrazeni === "compact-extra" ? "extra" : zobrazeni === "compact";
+}
+
+export function TabulkaZakazek({ husty, children }: { husty?: HustotaTabulky; children: React.ReactNode }) {
   return (
-    <div className="zk-tabulka" data-husty={husty ? "" : undefined} role="table" aria-label="Zakázky">
+    <div className="zk-tabulka" data-husty={husty === "extra" ? "extra" : husty ? "" : undefined} role="table" aria-label="Zakázky">
       <div className="zk-tabulka__hlavicka" role="row">
         <span role="columnheader">Číslo</span>
-        <span role="columnheader">Zařízení a závada</span>
+        <span role="columnheader">{husty === "extra" ? "Zařízení" : "Zařízení a závada"}</span>
         <span role="columnheader">Zákazník</span>
         <span role="columnheader" className="zk-tabulka__cena">Cena</span>
         <span role="columnheader">Stav</span>

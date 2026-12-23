@@ -84,3 +84,48 @@ describe("řádek reklamace a tabulka", () => {
     expect(renderToStaticMarkup(<TabulkaZakazek><div /></TabulkaZakazek>)).not.toContain("data-husty");
   });
 });
+
+describe("hustota tabulky – pořadí výšek řádku", () => {
+  it("každé zobrazení má svou hustotu", async () => {
+    const { hustotaTabulky } = await import("./TabulkaZakazek");
+    expect(hustotaTabulky("list")).toBe(false);
+    expect(hustotaTabulky("compact")).toBe(true);
+    expect(hustotaTabulky("compact-extra")).toBe("extra");
+  });
+
+  it("„Kompaktní extra“ se pozná v HTML a nemá sloupec závady v hlavičce", () => {
+    const html = renderToStaticMarkup(<TabulkaZakazek husty="extra"><div /></TabulkaZakazek>);
+    expect(html).toContain('data-husty="extra"');
+    expect(html).not.toContain("Zařízení a závada");
+  });
+
+  it("v novém vzhledu je i „Kompaktní extra“ tabulka, ne karta", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const seznam = readFileSync(join(__dirname, "../../pages/Orders/SeznamZakazek.tsx"), "utf-8");
+    expect(seznam).toMatch(/const tabulka = novyVzhled && \([^)]*"compact-extra"/);
+  });
+
+  it("nejnižší řádek má extra kompaktní, pak kompaktní, pak seznam", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const css = readFileSync(join(__dirname, "../../styles/kalibr-zakazky.css"), "utf-8").replace(/\/\*[\s\S]*?\*\//g, "");
+    // První pravidlo s přesně tímhle selektorem, které výšku určuje.
+    const vyska = (selektor: string) => {
+      const hledany = `html[data-ui="kalibr"] ${selektor}`;
+      for (const m of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+        if (!m[1].split(",").some((x) => x.trim() === hledany)) continue;
+        const v = /min-height:\s*(\d+)px/.exec(m[2])?.[1];
+        if (v) return Number(v);
+      }
+      throw new Error(`Pravidlo s min-height pro ${selektor} v kalibr-zakazky.css není.`);
+    };
+    const seznam = vyska(".zk-tabulka .zk-radek");
+    const kompaktni = vyska(".zk-tabulka[data-husty] .zk-radek");
+    const extra = vyska('.zk-tabulka[data-husty="extra"] .zk-radek');
+    expect(extra).toBeLessThan(kompaktni);
+    expect(kompaktni).toBeLessThan(seznam);
+    // Bez data a popisu závady, jinak by se na úzké šířce řádek zalomil výš než kompaktní.
+    expect(css).toMatch(/\[data-husty="extra"\] \.zk-radek__datum,\s*html\[data-ui="kalibr"\] \.zk-tabulka\[data-husty="extra"\] \.zk-radek__zavada\s*\{\s*display:\s*none/);
+  });
+});
