@@ -19,6 +19,7 @@ import { setDocumentsConfigPath } from "./documentsConfig.js";
 import { printPdf } from "./print.js";
 import { loadDocuments, saveDocuments, type SupabaseAuth } from "./documentsStore.js";
 import { loadRecent } from "./recent.js";
+import { cisloUlohy, platneCisloUlohy, stavTiskoveUlohy, type SpusteniPrikazu } from "./printJob.js";
 import {
   DOC_TYPES,
   renderDocument,
@@ -170,6 +171,8 @@ export type StartOptions = {
   klicOkna?: string;
   /** Nativní tisk pro platformy bez CUPS (Windows). Bez něj se použije lp. */
   printPdfNative?: (pdf: Buffer, printerName?: string) => Promise<string>;
+  /** Náhrada systémových příkazů (lpstat) v testech. */
+  spustPrikaz?: SpusteniPrikazu;
   listPrintersNative?: () => Promise<PrinterInfo[]>;
   appVersion?: string;
 };
@@ -572,11 +575,20 @@ export async function startApiServer(port: number = PORT, userDataPath?: string,
       const pdf = await buildPdf(r);
       const { printer, jobId } = await printBuffer(r.serviceId, pdf, req.body?.printer);
       pushActivity("print", "ok", [printer, jobId ? `(${jobId})` : ""].filter(Boolean).join(" "));
-      return { ok: true, status: "queued", job_id: jobId || undefined, printer };
+      // `job` je číslo úlohy pro dotaz na /v2/print-job; `job_id` zůstává
+      // kvůli starším verzím Jobi (celý řádek z příkazu lp).
+      return { ok: true, status: "queued", job_id: jobId || undefined, job: cisloUlohy(jobId) ?? undefined, printer };
     } catch (err) {
       pushActivity("print", "error", err instanceof Error ? err.message : String(err));
       return sendError(reply, err);
     }
+  });
+
+  // Co se s úlohou stalo po zařazení do fronty: vytištěno, čeká, stojí.
+  fastify.get<{ Querystring: { job?: string } }>("/v2/print-job", async (req, reply) => {
+    const job = req.query?.job;
+    if (!platneCisloUlohy(job)) return reply.status(400).send({ error: "job invalid" });
+    return stavTiskoveUlohy(job, options?.spustPrikaz);
   });
 
   fastify.post<{ Body: V2Body }>("/v2/export", async (req, reply) => {
