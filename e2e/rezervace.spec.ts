@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { funkce, portalZRepozitare, prihlasSe, SUPABASE_URL, testovaciJmeno, zavriDetail } from "./pomocnici";
+import { jePracovniDenCz } from "../supabase/functions/_shared/svatky";
 
 /**
  * Online rezervace z webu: formulář na webu servisu volá veřejnou edge
@@ -25,7 +26,9 @@ test("rezervace z webu se objeví v Kalendáři a jde z ní založit zakázka", 
      hodinu v minulosti (400 „Termín je v minulosti“), takže napevno zapsané
      datum test po jeho uplynutí položí, i když rezervace fungují. */
   const termin = new Date(Date.now() + 24 * 60 * 60 * 1000);
-  while (termin.getUTCDay() === 0 || termin.getUTCDay() === 6) termin.setUTCDate(termin.getUTCDate() + 1);
+  /* Pracovní den, ne jen všední: ve státní svátek má servis zavřeno a server
+     rezervaci správně odmítne (400). Test 23. 12. bral 24. 12. a padal. */
+  while (!jePracovniDenCz(termin.toISOString().slice(0, 10))) termin.setUTCDate(termin.getUTCDate() + 1);
   /* 10:30 pražského času v ten den – posun se bere z kalendáře, ne napevno.
      Napevno zapsané „+02:00“ od přechodu na zimní čas (25. 10.) posílalo
      9:30 a test denně padal, přestože rezervace fungovaly. Aplikace termín
