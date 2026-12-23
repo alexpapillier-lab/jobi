@@ -1,4 +1,4 @@
--- Testy migrace 20270131100000_fakturace_pravo_fakturovat.sql.
+-- Testy migrace 20270130100000_fakturace_dodavatel_a_pravo.sql (část 2).
 --
 -- Běží proti LOKÁLNÍ databázi se všemi migracemi, NIKDY proti produkci
 -- (v CI: scripts/test-migrace-na-cisto.sh se SQL_TESTY=1). Vše v transakci
