@@ -53,7 +53,7 @@ describe("overObjednavku", () => {
     const p = ok({
       external_id: " SRV-2026-0123 ",
       status: "in_transit",
-      source: "servis.iswap.cz",
+      source: "servis.example.cz",
       customer: { name: "Jan Novák", phone: "+420777123456", email: "jan@example.cz", company: "Firma", ico: "12345678", dic: "CZ12345678", address: { street: "Dlouhá 1", city: "Praha", zip: "110 00" } },
       device: { name: "iPhone 13", model_id: "0A7587F1-1111-4222-8333-444455556666", serial: "356789", passcode: "1234", accessories: "nabíječka" },
       issue: "Prasklý displej",
@@ -65,7 +65,7 @@ describe("overObjednavku", () => {
     expect(p.externiCislo).toBe("SRV-2026-0123");
     expect(p.stav).toBe("na_ceste");
     expect(p.hodnoty).toMatchObject({
-      zdroj: "servis.iswap.cz",
+      zdroj: "servis.example.cz",
       zakaznik_jmeno: "Jan Novák",
       zakaznik_email: "jan@example.cz",
       zakaznik_ulice: "Dlouhá 1",
@@ -290,7 +290,7 @@ describe("opakování a výběr událostí", () => {
 
 describe("objednávka → příjem zakázky", () => {
   const o: WebObjednavka = {
-    id: "o1", service_id: "s1", branch_id: "b2", externi_cislo: "SRV-2026-0123", zdroj: "servis.iswap.cz", stav: "dorazilo",
+    id: "o1", service_id: "s1", branch_id: "b2", externi_cislo: "SRV-2026-0123", zdroj: "servis.example.cz", stav: "dorazilo",
     zakaznik_jmeno: " Jan Novák ", zakaznik_telefon: "+420777123456", zakaznik_email: "jan@example.cz", zakaznik_firma: "Firma s.r.o.",
     zakaznik_ico: "12345678", zakaznik_dic: "CZ12345678", zakaznik_ulice: "Dlouhá 1", zakaznik_mesto: "Praha", zakaznik_psc: "110 00",
     zarizeni: "iphone 13 modrý", model_id: "m1", sn_imei: "356789", heslo_zarizeni: "1234", prislusenstvi: "obal",
@@ -333,7 +333,7 @@ describe("objednávka → příjem zakázky", () => {
       handbackMethod: "Poštou – Zásilkovna",
       externalId: "SRV-2026-0123",
     });
-    expect(d.deviceNote).toContain("Z objednávky SRV-2026-0123 (servis.iswap.cz)");
+    expect(d.deviceNote).toContain("Z objednávky SRV-2026-0123 (servis.example.cz)");
     expect(d.deviceNote).toContain("Zákazník uvedl: iphone 13 modrý");
     expect(d.deviceNote).toContain("Výdejní místo: Z-BOX Praha 7");
     expect(d.deviceNote).toContain("Zásilky: DPD 139");
@@ -431,17 +431,17 @@ describe("elektronické odsouhlasení (consent)", () => {
   });
 
   it("přenos na zakázku: data dokumentu mají souhlas a podpis do kolonky převzetí", () => {
-    const souhlas = { id: "ABC123", signed_at: "2026-10-13T12:32:00Z", method: "checkbox" as const, ip: "203.0.113.7", terms_version: "v3", external_id: "SRV-2026-0123", source: "servis.iswap.cz", signature_url: "https://x.supabase.co/storage/v1/object/public/diagnostic-photos/s1/objednavky/o1.png" };
+    const souhlas = { id: "ABC123", signed_at: "2026-10-13T12:32:00Z", method: "checkbox" as const, ip: "203.0.113.7", terms_version: "v3", external_id: "SRV-2026-0123", source: "servis.example.cz", signature_url: "https://x.supabase.co/storage/v1/object/public/diagnostic-photos/s1/objednavky/o1.png" };
     const zakazka = { id: "t1", code: "A-1", customerName: "Jan", createdAt: "2026-10-13T12:40:00Z", performedRepairs: [], intakeConsent: souhlas } as unknown as Parameters<typeof ticketDocumentData>[0];
     const d = ticketDocumentData(zakazka, {});
-    expect(d.consent).toMatchObject({ id: "ABC123", signedAt: "2026-10-13T12:32:00Z", source: "servis.iswap.cz", ip: "203.0.113.7", termsVersion: "v3", orderNumber: "SRV-2026-0123" });
+    expect(d.consent).toMatchObject({ id: "ABC123", signedAt: "2026-10-13T12:32:00Z", source: "servis.example.cz", ip: "203.0.113.7", termsVersion: "v3", orderNumber: "SRV-2026-0123" });
     expect(d.intakeSignature).toBe(souhlas.signature_url);
     // Ruční podpis z dílny / portálu má přednost, souhlas zůstává.
     const sRucnim = ticketDocumentData({ ...zakazka, intakeSignatureUrl: "https://x/rucni.png" } as typeof zakazka, {});
     expect(sRucnim.intakeSignature).toBe("https://x/rucni.png");
     expect(sRucnim.consent?.id).toBe("ABC123");
     expect(ticketDocumentData({ ...zakazka, intakeConsent: undefined } as typeof zakazka, {}).consent).toBeUndefined();
-    expect(textSouhlasu(souhlas)).toBe("Elektronicky odsouhlaseno 13. 10. 2026 14:32 · ID ABC123 · formulář servis.iswap.cz");
+    expect(textSouhlasu(souhlas)).toBe("Elektronicky odsouhlaseno 13. 10. 2026 14:32 · ID ABC123 · formulář servis.example.cz");
     expect(detailSouhlasu(souhlas)).toContainEqual(["IP adresa", "203.0.113.7"]);
     expect(detailSouhlasu(souhlas)).toContainEqual(["Způsob", "zaškrtnutím souhlasu"]);
     expect(mapujPodpisPrevzeti({ intake_signature_url: "", intake_consent: { bez: "id" } })).toEqual({});
@@ -509,7 +509,7 @@ describe("odpovidaHledani", () => {
 
 describe("objednávka → reklamace", () => {
   const o = {
-    id: "o9", service_id: "s1", branch_id: null, externi_cislo: "SRV-2026-0400", zdroj: "servis.iswap.cz", stav: "dorazilo",
+    id: "o9", service_id: "s1", branch_id: null, externi_cislo: "SRV-2026-0400", zdroj: "servis.example.cz", stav: "dorazilo",
     zakaznik_jmeno: "Jan Novák", zakaznik_telefon: "+420 777 123 456", zakaznik_email: "jan@example.cz", zakaznik_firma: null,
     zakaznik_ico: null, zakaznik_dic: null, zakaznik_ulice: "Dlouhá 1", zakaznik_mesto: "Praha", zakaznik_psc: "110 00",
     zarizeni: "Dyson V15", model_id: null, sn_imei: "ze7-eu-rdj1433a", heslo_zarizeni: null, prislusenstvi: null,
@@ -524,9 +524,9 @@ describe("objednávka → reklamace", () => {
     expect(k).toMatchObject({
       branchId: "b1", customerName: "Jan Novák", deviceLabel: "Dyson V15", serialOrImei: "ze7-eu-rdj1433a",
       handoffMethod: "Poštou – DPD – svoz kurýrem", popisZavady: "Po opravě zase nejde", addressZip: "11000",
-      objednavka: { id: "o9", cislo: "SRV-2026-0400", zdroj: "servis.iswap.cz" },
+      objednavka: { id: "o9", cislo: "SRV-2026-0400", zdroj: "servis.example.cz" },
     });
-    expect(k.poznamkaTechnik).toContain("Z objednávky SRV-2026-0400 (servis.iswap.cz)");
+    expect(k.poznamkaTechnik).toContain("Z objednávky SRV-2026-0400 (servis.example.cz)");
     expect(k.poznamkaTechnik).toContain("Doprava zpět: Zásilkovna");
     // Objednávka přežije uložení konceptu do localStorage.
     expect(nactiKoncept(JSON.parse(JSON.stringify(k)))?.objednavka).toEqual(k.objednavka);

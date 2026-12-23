@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DialogKeys } from "../components/DialogKeys";
 import type { BlockType, SlotItemType, SlotName } from "../../core/index";
 import { SLOT_LABELS, variableGroups } from "../../core/index";
 import { BLOCK_TYPE_DESCRIPTIONS, BLOCK_TYPE_LABELS, SLOT_ITEM_DESCRIPTIONS, SLOT_ITEM_LABELS } from "./templateOps";
@@ -9,7 +10,8 @@ const SLOT_ORDER: SlotItemType[] = ["title", "brand", "logo", "stamp", "signatur
 export function AddBlockDialog({ onPick, onClose, title = "Přidat blok" }: { onPick: (t: BlockType) => void; onClose: () => void; title?: string }) {
   return (
     <div className="dlg-backdrop" onClick={onClose}>
-      <div className="dlg" onClick={(e) => e.stopPropagation()}>
+      <div className="dlg" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <DialogKeys onClose={onClose} />
         <h3>{title}</h3>
         <p>Blok se přidá do dokumentu. Přesunout ho můžete tažením v osnově nebo přímo v dokumentu.</p>
         <div className="ab-menu">
@@ -33,7 +35,8 @@ export function AddBlockDialog({ onPick, onClose, title = "Přidat blok" }: { on
 export function AddSlotItemDialog({ slot, onPick, onClose }: { slot: SlotName; onPick: (t: SlotItemType) => void; onClose: () => void }) {
   return (
     <div className="dlg-backdrop" onClick={onClose}>
-      <div className="dlg" onClick={(e) => e.stopPropagation()}>
+      <div className="dlg" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <DialogKeys onClose={onClose} />
         <h3>Přidat prvek: {SLOT_LABELS[slot].toLowerCase()}</h3>
         <p>Prvky v hlavičce jsou nahoře na první straně, prvky dole sedí u spodního okraje poslední strany. Mezi místy je lze přetahovat.</p>
         <div className="ab-menu">
@@ -61,7 +64,8 @@ export function VariableDialog({ onPick, onClose }: { onPick: (key: string) => v
     .filter((g) => g.items.length > 0);
   return (
     <div className="dlg-backdrop" onMouseDown={onClose}>
-      <div className="dlg" onMouseDown={(e) => e.stopPropagation()}>
+      <div className="dlg" role="dialog" aria-modal="true" aria-label="Vložit údaj" onMouseDown={(e) => e.stopPropagation()}>
+        <DialogKeys onClose={onClose} />
         <h3>Vložit údaj</h3>
         <p>Na místo kurzoru se vloží údaj ze zakázky. Při tisku ho jobi nahradí skutečnou hodnotou.</p>
         <input className="ui-input" placeholder="Hledat…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus style={{ marginBottom: 8 }} />

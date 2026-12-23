@@ -9,11 +9,11 @@ Majitel aplikace (root owner, id v `app_nastaveni.root_owner_id`,
 
 | Servis | Role | Členství |
 | --- | --- | --- |
-| iSwap Repair Point Praha, MajkaPajka, TEST2 | owner | **viditelné** (`skryty = false`) |
+| servisy majitele | owner | **viditelné** (`skryty = false`) |
 | ostatní (5 servisů) | admin | skryté (`skryty = true`, od 20260910150000) |
 
 Skryté členství už dřív schovávalo tým, počty a chat. Díra byla ve vlastních
-dílnách majitele – tam byl vidět všude, i když v iSwap Praha pracuje pod
+dílnách majitele – tam byl vidět všude, i když v jednom servisu pracuje pod
 druhým účtem („Aleki“, ten zůstává normálně viditelný). A v celém systému
 se jeho **akce** (historie, komentáře, stopky, přidělení, odměny, statistiky)
 ukazovaly pod jeho jménem.

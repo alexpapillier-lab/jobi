@@ -28,6 +28,7 @@ function KanbanCard({
     <div
       draggable
       onDragStart={(e) => onDragStart(e, t.id)}
+      data-zakazka-id={t.id}
       onClick={() => onClickDetail(t.id)}
       style={{
         padding: "10px 12px",

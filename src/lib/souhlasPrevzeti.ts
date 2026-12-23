@@ -70,7 +70,7 @@ export function obrazekPodpisuPrevzeti(p: PodpisPrevzeti): string | undefined {
   return p.intakeSignatureUrl || p.intakeConsent?.signature_url || undefined;
 }
 
-/** „Elektronicky odsouhlaseno 13. 10. 2026 14:32 · ID ABC123 · formulář servis.iswap.cz“ – stejný text jako v tisku. */
+/** „Elektronicky odsouhlaseno 13. 10. 2026 14:32 · ID ABC123 · formulář servis.example.cz“ – stejný text jako v tisku. */
 export function textSouhlasu(c: SouhlasZakazky): string {
   return consentText({ service: {}, consent: souhlasDoDokumentu(c) });
 }

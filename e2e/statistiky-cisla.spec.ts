@@ -9,7 +9,7 @@ import { prihlasSe, SERVIS, testovaciJmeno, zalozZakazku } from "./pomocnici";
  * staví ceny a rozděluje prémie, takže „skoro správně“ tu nestačí.
  *
  * Ověřené případy odpovídají tomu, co se v ostrých datech opravdu rozcházelo:
- *   1) stornovaná zakázka se počítala do tržeb (7 550 Kč u iSwapu),
+ *   1) stornovaná zakázka se počítala do tržeb (7 550 Kč u jednoho servisu),
  *   2) pevná sleva vyšší než cena oprav se vykazovala celá a marži hnala
  *      hluboko pod nulu,
  *   3) nezastavené stopky rostly do konce období a nafoukly hodiny technika,
