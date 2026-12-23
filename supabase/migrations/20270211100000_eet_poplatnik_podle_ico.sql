@@ -19,8 +19,10 @@
 --   * číslo provozovny se dál bere podle pobočky pokladny (eet_jednotky).
 --   * pobočce se shodným IČO nejde založit vlastní nastavení.
 --
--- ZMĚNA EXISTUJÍCÍCH ŘÁDKŮ (funkce eet_sloucit_poplatniky, volá se na konci):
--- týká se jen řádků eet_nastaveni, které patří pobočce se shodným IČO.
+-- ZMĚNA EXISTUJÍCÍCH ŘÁDKŮ (funkce eet_sloucit_poplatniky): týká se jen
+-- řádků eet_nastaveni, které patří pobočce se shodným IČO. Spustí se na konci
+-- migrace a pak pokaždé, když shoda IČO vznikne později (změna IČO firmy,
+-- pobočky nebo hlavní firmy, založení firmy se stejným IČO).
 --   a) Poplatník (firma / hlavní firma) vlastní řádek nemá → řádek pobočky se
 --      na něj jen přepíše (firma_id / branch_id). Id řádku zůstává, takže
 --      s ním zůstává certifikát (šifra je vázaná na id), čísla provozoven,
@@ -28,15 +30,27 @@
 --   b) Oba řádky existují → vybere se jeden: ten s certifikátem; mají-li ho
 --      oba, ten v ostrém prostředí, pak ten s novějším certifikátem, pak ten
 --      s tržbami, pak zapnutý; při shodě řádek firmy. Vítěz dostane klíč
---      poplatníka. Druhý řádek se NEMAŽE: zůstane „odložený“ pod klíčem
---      pobočky (který už nikdo nepoužívá), i se svým certifikátem a tržbami –
---      jejich storna a doposílání fungují dál. Čísla provozoven, která vítěz
---      nemá, se do něj zkopírují.
---   c) Každý takový krok se zapíše do eet_nastaveni_slouceni (kdo vyhrál, kdo
---      je odložený, proč, a kopie odloženého řádku bez tajných dat).
--- Nic se nemaže, žádná tržba se nemění. Jednotka pobočky uložená „pro celého
--- poplatníka“ (branch_id null) se u řádku pobočky převede na tu pobočku, aby
--- po sloučení neplatila pro všechny provozovny firmy.
+--      poplatníka a jeho řada pořadových čísel pokračuje nejméně od čísla,
+--      kam došla řada druhého řádku (stejné EIČ nesmí dostat číslo dvakrát).
+--   c) Druhý řádek se NEMAŽE, jen se odloží: dostane klíč pobočky (který už
+--      nikdo nepoužívá), odlozeno_at, režim „vypnuto“ a aktivni_od null.
+--      Jeho tržby zůstávají (storna a doposílání fungují dál). Šifrovaná
+--      kopie jeho certifikátu se smaže, když vítěz certifikát má a odložený
+--      řádek nemá žádnou tržbu, ke které by ho potřeboval; jinak zůstává.
+--      Čísla provozoven jednotlivých poboček, která vítěz nemá, se do něj
+--      zkopírují. Výchozí číslo („pro všechny pobočky“) odloženého řádku se
+--      v servisu s více pobočkami NEKOPÍRUJE – platilo by i pro pobočky,
+--      kde být nemá; tržba bez čísla provozovny počká k řešení.
+--   d) Každý krok se zapíše do eet_nastaveni_slouceni (kdo vyhrál, kdo je
+--      odložený, proč, co se stalo s certifikátem, a kopie odloženého řádku
+--      a jeho čísel provozoven – bez šifry certifikátu).
+-- Žádný řádek nastavení ani tržba se nemaže. Jednotka pobočky uložená „pro
+-- celého poplatníka“ (branch_id null) se v servisu s více pobočkami převede
+-- na tu pobočku, aby po sloučení neplatila pro všechny provozovny firmy.
+--
+-- Odložený řádek nejde znovu zapnout ani mu nahrát certifikát (starší verze
+-- aplikace dostane srozumitelnou chybu). Unikátní klíč poplatníka je nově
+-- omezení kontrolované až na konci příkazu, aby šly dva řádky prohodit.
 
 create or replace function public.eet_ico(p text)
 returns text
@@ -127,8 +141,25 @@ end;
 $$;
 revoke all on function public.eet_subjekt(uuid, uuid, uuid, uuid) from public, anon, authenticated;
 
--- Pobočce se shodným IČO nejde založit vlastní nastavení (aplikace její kartu
--- neukazuje; pojistka pro přímé volání eet_nastaveni_uloz).
+-- ── Unikátní klíč poplatníka: omezení místo indexu ─────────────────────────
+-- Stejný význam (null = hlavní firma / žádná pobočka), ale kontroluje se až na
+-- konci příkazu – jedním UPDATE tak jde dvěma řádkům prohodit klíče.
+alter table public.eet_nastaveni add column if not exists odlozeno_at timestamptz;
+comment on column public.eet_nastaveni.odlozeno_at is 'EET: nastavení pobočky, které po sloučení poplatníků podle IČO přestalo platit (viz eet_nastaveni_slouceni). Nikdo ho už nepoužije; drží jen svoje dřívější tržby.';
+drop index if exists public.eet_nastaveni_subjekt_uniq;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'eet_nastaveni_subjekt_uniq' and conrelid = 'public.eet_nastaveni'::regclass) then
+    alter table public.eet_nastaveni
+      add constraint eet_nastaveni_subjekt_uniq unique nulls not distinct (service_id, firma_id, branch_id)
+      deferrable initially immediate;
+  end if;
+end $$;
+
+-- Pobočce se shodným IČO nejde založit vlastní nastavení a odložené nastavení
+-- nejde znovu zapnout (aplikace jejich kartu neukazuje; pojistka pro starší
+-- verze aplikace a přímé volání). Pořadová čísla a vypnutí projdou – storna
+-- dřívějších tržeb odloženého řádku fungují dál.
 create or replace function public.eet_nastaveni_jen_poplatnik()
 returns trigger
 language plpgsql
@@ -136,8 +167,19 @@ security definer
 set search_path = public
 as $$
 begin
-  if new.branch_id is not null
-     and not exists (select 1 from public.eet_poplatnik_pobocky(new.branch_id) p where p.branch_id = new.branch_id) then
+  if new.branch_id is null or current_setting('jobi.eet_slouceni', true) = '1' then
+    return new;
+  end if;
+  if exists (select 1 from public.eet_poplatnik_pobocky(new.branch_id) p where p.branch_id = new.branch_id) then
+    -- Pobočka je (znovu) samostatný poplatník: řádek je její platné nastavení.
+    new.odlozeno_at := null;
+    return new;
+  end if;
+  if tg_op = 'INSERT'
+     or (new.rezim is distinct from old.rezim and new.rezim <> 'vypnuto')
+     or new.prostredi is distinct from old.prostredi
+     or new.eic is distinct from old.eic
+     or (new.cert_otisk is distinct from old.cert_otisk and new.cert_otisk is not null) then
     raise exception 'Pobočka má stejné IČO jako firma servisu – EET se nastavuje u té firmy, ne zvlášť u pobočky.' using errcode = '22023';
   end if;
   return new;
@@ -145,7 +187,7 @@ end;
 $$;
 revoke all on function public.eet_nastaveni_jen_poplatnik() from public, anon, authenticated;
 drop trigger if exists eet_nastaveni_jen_poplatnik on public.eet_nastaveni;
-create trigger eet_nastaveni_jen_poplatnik before insert on public.eet_nastaveni
+create trigger eet_nastaveni_jen_poplatnik before insert or update on public.eet_nastaveni
   for each row execute function public.eet_nastaveni_jen_poplatnik();
 
 -- Záznam o sloučení nastavení (nic se nemaže; tady je vidět, co se stalo).
@@ -159,7 +201,7 @@ create table if not exists public.eet_nastaveni_slouceni (
   odlozeny_radek jsonb,
   created_at timestamptz not null default now()
 );
-comment on table public.eet_nastaveni_slouceni is 'EET: záznam o sloučení nastavení pobočky se shodným IČO do nastavení poplatníka (migrace 20270211100000). odlozeny_radek = kopie řádku, který přestal platit (bez šifry certifikátu). Jen pro správu, klienti nečtou.';
+comment on table public.eet_nastaveni_slouceni is 'EET: záznam o sloučení nastavení pobočky se shodným IČO do nastavení poplatníka (migrace 20270211100000). odlozeny_radek = kopie řádku, který přestal platit, a jeho čísel provozoven (bez šifry certifikátu). Jen pro správu, klienti nečtou.';
 alter table public.eet_nastaveni_slouceni enable row level security;
 revoke all on public.eet_nastaveni_slouceni from anon, authenticated;
 -- Stejná brána jako ostatní tabulky EET (klienti sem stejně nemají práva).
@@ -167,11 +209,13 @@ drop trigger if exists trg_brana_zapisu on public.eet_nastaveni_slouceni;
 create trigger trg_brana_zapisu before insert or update or delete on public.eet_nastaveni_slouceni
   for each row execute function public._brana_zapisu();
 
-create or replace function public.eet_sloucit_poplatniky()
+drop function if exists public.eet_sloucit_poplatniky();
+create or replace function public.eet_sloucit_poplatniky(p_service_id uuid default null)
 returns integer
 language plpgsql
 security definer
 set search_path = public
+set row_security = off
 as $$
 declare
   r record;
@@ -180,26 +224,34 @@ declare
   v_r_trzby boolean; v_x_trzby boolean;
   v_vyhraje_pobocka boolean;
   v_duvod text;
+  v_vitez uuid; v_odlozeny uuid;
+  v_snimek jsonb;
+  v_vic_pobocek boolean;
+  v_cert text;
   v_n integer := 0;
 begin
-  -- Při výměně klíčů dvou řádků by unikátní index selhal uprostřed kroku.
-  drop index if exists public.eet_nastaveni_subjekt_uniq;
+  -- Pojistka eet_nastaveni_jen_poplatnik tyhle zápisy pustí.
+  perform set_config('jobi.eet_slouceni', '1', true);
   for r in
     select n.*, p.firma_id as cil_firma
       from public.eet_nastaveni n
       cross join lateral public.eet_poplatnik_pobocky(n.branch_id) p
-     where n.branch_id is not null and p.branch_id is null
-       and not exists (select 1 from public.eet_nastaveni_slouceni s where s.odlozeny_id = n.id)
+     where n.branch_id is not null and p.branch_id is null and n.odlozeno_at is null
+       and (p_service_id is null or n.service_id = p_service_id)
      order by n.created_at, n.id
+     for update of n
   loop
+    v_vic_pobocek := (select count(*) from public.branches b where b.service_id = r.service_id) > 1;
     -- Jednotka „pro celého poplatníka“ u řádku pobočky patří té pobočce.
-    update public.eet_jednotky j set branch_id = r.branch_id
-     where j.nastaveni_id = r.id and j.branch_id is null
-       and not exists (select 1 from public.eet_jednotky j2 where j2.nastaveni_id = r.id and j2.branch_id = r.branch_id);
+    if v_vic_pobocek then
+      update public.eet_jednotky j set branch_id = r.branch_id
+       where j.nastaveni_id = r.id and j.branch_id is null
+         and not exists (select 1 from public.eet_jednotky j2 where j2.nastaveni_id = r.id and j2.branch_id = r.branch_id);
+    end if;
 
     select * into x from public.eet_nastaveni n
      where n.service_id = r.service_id and n.firma_id is not distinct from r.cil_firma and n.branch_id is null and n.id <> r.id
-     limit 1;
+     for update;
 
     if x.id is null then
       update public.eet_nastaveni set firma_id = r.cil_firma, branch_id = null where id = r.id;
@@ -228,33 +280,101 @@ begin
     end if;
 
     if v_vyhraje_pobocka then
-      -- Výměna klíčů: řádek pobočky se stane nastavením poplatníka, původní
-      -- nastavení poplatníka se odloží pod klíč pobočky (nikdo ho už nepoužije).
-      update public.eet_nastaveni set firma_id = null, branch_id = r.branch_id where id = x.id;
-      update public.eet_nastaveni set firma_id = r.cil_firma, branch_id = null where id = r.id;
-      insert into public.eet_jednotky (service_id, nastaveni_id, branch_id, id_jednotky)
-      select j.service_id, r.id, j.branch_id, j.id_jednotky from public.eet_jednotky j
-       where j.nastaveni_id = x.id
-         and not exists (select 1 from public.eet_jednotky j2 where j2.nastaveni_id = r.id and j2.branch_id is not distinct from j.branch_id);
-      insert into public.eet_nastaveni_slouceni (service_id, pobocka_id, vitez_id, odlozeny_id, duvod, odlozeny_radek)
-      values (r.service_id, r.branch_id, r.id, x.id, 'Platí nastavení uložené u pobočky: ' || v_duvod || '.', to_jsonb(x));
+      v_vitez := r.id; v_odlozeny := x.id;
+      v_duvod := 'Platí nastavení uložené u pobočky: ' || v_duvod || '.';
     else
-      insert into public.eet_jednotky (service_id, nastaveni_id, branch_id, id_jednotky)
-      select j.service_id, x.id, j.branch_id, j.id_jednotky from public.eet_jednotky j
-       where j.nastaveni_id = r.id
-         and not exists (select 1 from public.eet_jednotky j2 where j2.nastaveni_id = x.id and j2.branch_id is not distinct from j.branch_id);
-      insert into public.eet_nastaveni_slouceni (service_id, pobocka_id, vitez_id, odlozeny_id, duvod, odlozeny_radek)
-      values (r.service_id, r.branch_id, x.id, r.id, 'Platí nastavení uložené u firmy: ' || v_duvod || '.', to_jsonb(r) - 'cil_firma');
+      v_vitez := x.id; v_odlozeny := r.id;
+      v_duvod := 'Platí nastavení uložené u firmy: ' || v_duvod || '.';
     end if;
+
+    -- Kopie odloženého řádku a jeho čísel provozoven (před změnou).
+    select to_jsonb(n) || jsonb_build_object('jednotky', coalesce((
+             select jsonb_agg(jsonb_build_object('branch_id', j.branch_id, 'id_jednotky', j.id_jednotky) order by j.id_jednotky)
+               from public.eet_jednotky j where j.nastaveni_id = n.id), '[]'::jsonb))
+      into v_snimek from public.eet_nastaveni n where n.id = v_odlozeny;
+
+    -- Vítěz dostane klíč poplatníka, druhý řádek klíč pobočky (nikdo ho už
+    -- nepoužije) – jedním příkazem, unikátní klíč se kontroluje až na konci.
+    -- Řada čísel vítěze nesmí zopakovat číslo, které už pod týmž EIČ vydal druhý řádek.
+    update public.eet_nastaveni n
+       set firma_id = case when n.id = v_vitez then r.cil_firma end,
+           branch_id = case when n.id = v_vitez then null else r.branch_id end,
+           odlozeno_at = case when n.id = v_odlozeny then now() end,
+           rezim = case when n.id = v_odlozeny then 'vypnuto' else n.rezim end,
+           aktivni_od = case when n.id = v_odlozeny then null else n.aktivni_od end,
+           porad_rok = case when n.id = v_vitez and d.porad_rok > coalesce(n.porad_rok, 0) then d.porad_rok else n.porad_rok end,
+           porad_posledni = case when n.id <> v_vitez or d.porad_rok is null or d.porad_rok < coalesce(n.porad_rok, 0) then n.porad_posledni
+                                 when d.porad_rok > coalesce(n.porad_rok, 0) then d.porad_posledni
+                                 else greatest(n.porad_posledni, d.porad_posledni) end
+      from public.eet_nastaveni d
+     where n.id in (v_vitez, v_odlozeny) and d.id = (case when n.id = v_vitez then v_odlozeny else v_vitez end);
+
+    -- Čísla provozoven poboček, která vítěz nemá. Výchozí číslo (bez pobočky)
+    -- se při více pobočkách nepřenáší – platilo by i tam, kde být nemá.
+    insert into public.eet_jednotky (service_id, nastaveni_id, branch_id, id_jednotky)
+    select j.service_id, v_vitez, j.branch_id, j.id_jednotky from public.eet_jednotky j
+     where j.nastaveni_id = v_odlozeny
+       and (j.branch_id is not null or not v_vic_pobocek)
+       and not exists (select 1 from public.eet_jednotky j2 where j2.nastaveni_id = v_vitez and j2.branch_id is not distinct from j.branch_id);
+
+    -- Certifikát odloženého řádku: smazat jen tehdy, když už ho nic nepotřebuje.
+    if (v_snimek ->> 'cert_otisk') is null then
+      v_cert := '';
+    elsif (case when v_vyhraje_pobocka then v_r_cert else v_x_cert end)
+          and not (case when v_vyhraje_pobocka then v_x_trzby else v_r_trzby end) then
+      delete from public.eet_certifikaty where nastaveni_id = v_odlozeny;
+      update public.eet_nastaveni
+         set cert_cn = null, cert_platny_od = null, cert_platny_do = null, cert_otisk = null, cert_nahran_at = null
+       where id = v_odlozeny;
+      v_cert := ' Certifikát odloženého nastavení byl smazán (platné nastavení má vlastní).';
+    else
+      v_cert := ' Certifikát odloženého nastavení zůstává uložený (kvůli jeho dřívějším tržbám, nebo protože platné nastavení certifikát nemá).';
+    end if;
+
+    insert into public.eet_nastaveni_slouceni (service_id, pobocka_id, vitez_id, odlozeny_id, duvod, odlozeny_radek)
+    values (r.service_id, r.branch_id, v_vitez, v_odlozeny, v_duvod || v_cert, v_snimek);
     v_n := v_n + 1;
   end loop;
-  create unique index if not exists eet_nastaveni_subjekt_uniq
-    on public.eet_nastaveni (service_id, coalesce(firma_id, '00000000-0000-0000-0000-000000000000'::uuid),
-                             coalesce(branch_id, '00000000-0000-0000-0000-000000000000'::uuid));
+  perform set_config('jobi.eet_slouceni', '', true);
   return v_n;
 end;
 $$;
-revoke all on function public.eet_sloucit_poplatniky() from public, anon, authenticated;
-comment on function public.eet_sloucit_poplatniky() is 'EET: sloučí nastavení poboček se shodným IČO do nastavení poplatníka (viz migrace 20270211100000). Bezpečné pustit opakovaně; nic nemaže.';
+revoke all on function public.eet_sloucit_poplatniky(uuid) from public, anon, authenticated;
+comment on function public.eet_sloucit_poplatniky(uuid) is 'EET: sloučí nastavení poboček se shodným IČO do nastavení poplatníka (viz migrace 20270211100000). Volá se v migraci a při každé změně IČO firmy, pobočky nebo hlavní firmy. Bezpečné pustit opakovaně; žádný řádek nastavení nemaže.';
+
+-- ── Shoda IČO, která vznikne později ───────────────────────────────────────
+-- Změna IČO firmy / pobočky / hlavní firmy nebo nová firma se stejným IČO jako
+-- samostatně evidující pobočka: bez sloučení by pobočka zůstala bez platného
+-- nastavení (platby by se neevidovaly) a pod stejným EIČ by začala nová řada.
+create or replace function public.eet_sloucit_po_zmene_ico()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_service uuid := (to_jsonb(new) ->> 'service_id')::uuid;
+begin
+  if exists (select 1 from public.eet_nastaveni n where n.service_id = v_service and n.branch_id is not null and n.odlozeno_at is null) then
+    perform public.eet_sloucit_poplatniky(v_service);
+  end if;
+  return null;
+end;
+$$;
+revoke all on function public.eet_sloucit_po_zmene_ico() from public, anon, authenticated;
+
+drop trigger if exists eet_sloucit_po_zmene_ico on public.firmy;
+create trigger eet_sloucit_po_zmene_ico after insert or update of ico, archivovana, poradi on public.firmy
+  for each row execute function public.eet_sloucit_po_zmene_ico();
+drop trigger if exists eet_sloucit_po_zmene_ico on public.branches;
+create trigger eet_sloucit_po_zmene_ico after insert or update of ico on public.branches
+  for each row execute function public.eet_sloucit_po_zmene_ico();
+drop trigger if exists eet_sloucit_po_zmene_ico_ins on public.service_settings;
+create trigger eet_sloucit_po_zmene_ico_ins after insert on public.service_settings
+  for each row execute function public.eet_sloucit_po_zmene_ico();
+drop trigger if exists eet_sloucit_po_zmene_ico_upd on public.service_settings;
+create trigger eet_sloucit_po_zmene_ico_upd after update of config on public.service_settings
+  for each row when (public.eet_ico(old.config -> 'companyData' ->> 'ico') is distinct from public.eet_ico(new.config -> 'companyData' ->> 'ico'))
+  execute function public.eet_sloucit_po_zmene_ico();
 
 select public.eet_sloucit_poplatniky();

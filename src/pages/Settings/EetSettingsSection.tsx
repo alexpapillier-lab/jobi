@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button, Card, Input, Segmented, SettingRow, SettingRows } from "../../components/ui";
 import { showToast } from "../../components/Toast";
 import { useBranches } from "../../context/BranchContext";
+import { jenCislice } from "../../lib/branches";
 import { useFirmy } from "../../lib/firmy";
 import { safeLoadCompanyData } from "../../lib/companyData";
 import {
@@ -74,9 +75,16 @@ export function EetSettingsSection({ activeServiceId }: { activeServiceId: strin
   // servisu eviduje pod její kartou (jen má vlastní číslo provozovny).
   const icaFirem = firmy.map((f) => f.ico);
   const pobockySIco = branches.filter((b) => samostatnyPoplatnik(b.ico, hlavni.ico, icaFirem));
+  // Archivovaná firma kartu nemá – kromě té, pod kterou se dál eviduje: má
+  // zapnuté nastavení, nebo pod ni podle IČO patří pobočka (a žádná jiná firma to IČO nemá).
+  const archivovanaEviduje = (f: (typeof firmy)[number]) =>
+    (nastaveniFirmy(nastaveni, f.id)?.rezim ?? "vypnuto") !== "vypnuto"
+    || (jenCislice(f.ico) !== ""
+      && branches.some((b) => jenCislice(b.ico) === jenCislice(f.ico))
+      && !firmy.some((g) => !g.archivovana && jenCislice(g.ico) === jenCislice(f.ico)));
   const seznam: FirmaEet[] = [
     { firmaId: null, branchId: null, nazev: hlavni.name || "Hlavní firma", dic: hlavni.dic },
-    ...firmy.filter((f) => !f.archivovana).map((f) => ({ firmaId: f.id, branchId: null, nazev: f.nazev, dic: f.dic })),
+    ...firmy.filter((f) => !f.archivovana || archivovanaEviduje(f)).map((f) => ({ firmaId: f.id, branchId: null, nazev: f.archivovana ? `${f.nazev} (archivovaná firma)` : f.nazev, dic: f.dic })),
     ...pobockySIco.map((b) => ({ firmaId: null, branchId: b.id, nazev: `${b.companyName.trim() || b.name} (pobočka ${b.name}, IČO ${b.ico.trim()})`, dic: b.dic })),
   ];
   // Samostatná pobočka eviduje pod sebou; firmám zbývají pobočky bez IČO a pobočky se shodným IČO.
