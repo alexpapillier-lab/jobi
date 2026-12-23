@@ -79,6 +79,51 @@ export type WebObjednavka = {
 const SLOUPCE =
   "id, service_id, branch_id, externi_cislo, zdroj, stav, zakaznik_jmeno, zakaznik_telefon, zakaznik_email, zakaznik_firma, zakaznik_ico, zakaznik_dic, zakaznik_ulice, zakaznik_mesto, zakaznik_psc, zarizeni, model_id, sn_imei, heslo_zarizeni, prislusenstvi, popis_zavady, pozadovana_oprava, repair_id, doprava_tam, doprava_zpet, vydejni_misto, adresa_zpet, sledovaci_cisla, poznamka, ticket_id, claim_id, created_at, updated_at, dorazilo_at";
 
+/**
+ * Zákazník na webu odsouhlasil zakázkový list jiné firmy, než kterou k tomu
+ * dni určují pravidla servisu (migrace 20270202100000). Objednávka je na
+ * odsouhlasené firmě; servis má rozdíl vidět.
+ */
+export type NeshodaFirmy = {
+  /** Firma, kterou zákazník odsouhlasil (null = hlavní). */
+  firmaId: string | null;
+  /** Firma podle pravidel (null = hlavní). */
+  podlePravidel: string | null;
+  /** Den souhlasu RRRR-MM-DD. */
+  den: string | null;
+};
+
+/**
+ * Neshody firem u nevyřízených objednávek. Čte se zvlášť a chyba se
+ * polyká: starší databáze sloupec nezná a seznam objednávek kvůli tomu
+ * nesmí přestat fungovat.
+ */
+export async function nactiNeshodyFirem(serviceId: string): Promise<Map<string, NeshodaFirmy>> {
+  const out = new Map<string, NeshodaFirmy>();
+  if (!supabase) return out;
+  try {
+    const { data, error } = await (supabase.from("web_objednavky" as never) as any)
+      .select("id, firma_id, firma_neshoda")
+      .eq("service_id", serviceId)
+      .in("stav", ["nova", "na_ceste", "dorazilo"])
+      .not("firma_neshoda", "is", null);
+    if (error) return out;
+    for (const r of (data ?? []) as { id: string; firma_id: string | null; firma_neshoda: { podle_pravidel?: string; den?: string } | null }[]) {
+      const p = r.firma_neshoda?.podle_pravidel;
+      out.set(r.id, { firmaId: r.firma_id ?? null, podlePravidel: p && p !== "main" ? p : null, den: r.firma_neshoda?.den ?? null });
+    }
+  } catch {
+    /* bez upozornění */
+  }
+  return out;
+}
+
+/** Text upozornění k neshodě firmy objednávky. `nazev` převádí id firmy (null = hlavní) na název. */
+export function textNeshodyFirmy(n: NeshodaFirmy, nazev: (firmaId: string | null) => string): string {
+  const den = n.den && /^\d{4}-\d{2}-\d{2}$/.test(n.den) ? ` k ${Number(n.den.slice(8))}. ${Number(n.den.slice(5, 7))}. ${n.den.slice(0, 4)}` : "";
+  return `Zákazník na webu odsouhlasil zakázkový list firmy ${nazev(n.firmaId)}, pravidla${den} určují firmu ${nazev(n.podlePravidel)}. Zakázka vznikne na firmě, kterou zákazník odsouhlasil; když ji změníte, vytiskněte mu nový zakázkový list.`;
+}
+
 /** Nevyřízené objednávky všechny, vyřízené (převedené, zrušené) jen posledních 20. */
 export async function nactiObjednavky(serviceId: string): Promise<WebObjednavka[]> {
   if (!supabase) return [];

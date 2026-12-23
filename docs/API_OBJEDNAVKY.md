@@ -197,6 +197,7 @@ metoda, IP, prohlížeč, verze podmínek).
 | `terms_version`, `document_version` | ne | Verze podmínek a textu zakázkového listu, které zákazník viděl. |
 | `text_hash` | ne | Otisk přesného odsouhlaseného textu (např. `sha256:…`). |
 | `terms_url` | ne | Odkaz na znění podmínek (https). |
+| `company_id` | ne | Servis s víc firmami: `company.id` z `preview=company` – firma, jejíž list zákazník viděl (`main` nebo id firmy). Platí podepsaná firma; rozdíl proti pravidlům ke dni `signed_at` vrátí `warnings`, viz „Víc firem v servisu“. |
 | `signature_image` | ne | Podpis nakreslený na displeji: `data:image/png;base64,…` (nebo jpeg) do 200 kB, nebo https odkaz, odkud si ho Jobi stáhne. Uloží se do **soukromého úložiště servisu** (čtou ho jen členové servisu přes časově omezený odkaz), ne do databázového řádku. |
 
 **Stejné `id` poslané znovu nic nemění** (obrázek se znovu nenahrává).
@@ -215,14 +216,55 @@ Authorization: Bearer jobi_…
 ```
 
 ```json
-{ "company": { "name": "Firma s.r.o.", "ico": "12345678", "address": "Ulice 1, 110 00 Praha" } }
+{
+  "company": {
+    "id": "main",
+    "name": "Firma s.r.o.",
+    "ico": "12345678",
+    "dic": null,
+    "vat_payer": false,
+    "address": "Ulice 1, 110 00 Praha",
+    "address_street": "Ulice 1",
+    "address_city": "Praha",
+    "address_zip": "110 00",
+    "register_entry": "zapsaná v obchodním rejstříku …",
+    "valid_on": "2027-01-01"
+  }
+}
 ```
 
-`"company": null` = servis pravidla nemá – list zůstává, jak je. Parametry:
-`device`, `model_id`, `shipping` (= `shipping.inbound`, prázdné = osobně),
-`branch_id`, `phone`, `name`, `company`. Stejnou firmu vrátí
-`GET …?external_id=` v poli `company` (po převodu firma zakázky – servis ji
-mohl ručně změnit). `ico: null` znamená, že firma ještě IČO nemá.
+`"company": null` = servis pravidla nemá – list zůstává, jak je. Servis,
+jehož pravidla ten den ještě neplatí, dostane hlavní firmu (`id: "main"`).
+Parametry: `device`, `model_id`, `shipping` (= `shipping.inbound`, prázdné =
+osobně), `branch_id`, `phone`, `name`, `company` a `date` (den `RRRR-MM-DD`
+pražského času, ke kterému se pravidla vyhodnotí; bez něj dnešek – hodí se
+na zkoušku před změnou pravidel). Údaje respektují pobočku stejně jako
+doklady tištěné z jobi (adresa provozovny, případně vlastní název a IČO
+pobočky). Stejný tvar vrátí `GET …?external_id=` v poli `company` (po převodu
+firma zakázky – servis ji mohl ručně změnit). `ico: null` znamená, že firma
+ještě IČO nemá; `dic: null` neplátce nebo firmu bez DIČ.
+
+**Po podpisu pošlete `company.id` zpět jako `consent.company_id`.** O firmě
+zakázky rozhoduje den `consent.signed_at` (pražský čas), ne den odeslání
+objednávky ani den, kdy ji servis převede na zakázku. **Platí firma, kterou
+zákazník podepsal.** Když se `company_id` liší od firmy, kterou pravidla
+k tomu dni určí (náhled načtený před půlnocí a podpis po ní, pravidla
+změněná mezi podpisem a odesláním objednávky), objednávka se uloží na
+odsouhlasenou firmu, výsledek položky je `created` / `updated` a odpověď
+nese navíc pole `warnings`:
+
+```json
+{ "ok": true, "orders": [{ "index": 0, "external_id": "SRV-2027-0001", "result": "created", "status": "new", "ticket_code": null }],
+  "warnings": ["orders[0]: consent.company_id: zákazník odsouhlasil zakázkový list jiné firmy, než kterou pravidla servisu určují k 2027-01-05 (podle pravidel „…“). Objednávka je uložená na firmu, kterou zákazník odsouhlasil; servis rozdíl uvidí u objednávky."] }
+```
+
+Servis rozdíl vidí u objednávky v jobi. Chybou položky (v `errors`,
+objednávka se **neuloží**) skončí jen firma, kterou zákazník podepsat
+nemohl: nepatří servisu, je archivovaná nebo v den souhlasu ještě
+nevystavuje doklady. Bez `company_id` se firma určí pravidly ke dni
+`signed_at`. Po uloženém souhlasu se firma objednávky už nemění – ani
+pozdější úpravou objednávky, ani změnou pravidel v servisu; změní ji jen
+nový souhlas (jiné `id`).
 
 ### Jak generovat ID
 

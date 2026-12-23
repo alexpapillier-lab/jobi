@@ -609,7 +609,7 @@ export const POPIS = {
       },
       "get": {
         "summary": "Stav objednávky a zakázky v jobi",
-        "description": "```bash\ncurl \"https://api.appjobi.com/v1/orders?external_id=SRV-2026-0123\" -H \"Authorization: Bearer jobi_…\"\n```\nOdpověď se necachuje.\n\n**Kdo zakázku přijme (servis s víc firmami):** s `preview=company` vrátí\nfirmu (název, IČO, sídlo), na kterou bude zakázka – ještě před odesláním\nobjednávky, aby ji web ukázal na zakázkovém listu k podpisu. Určí ji\npravidla v Nastavení → Firmy podle zařízení, dopravy, pobočky\na zákazníka. `{ \"company\": null }` = servis pravidla nemá, platí údaje\nz webu jako dosud.\n\n```bash\ncurl \"https://api.appjobi.com/v1/orders?preview=company&device=Dyson%20V15&shipping=DPD\" -H \"Authorization: Bearer jobi_…\"\n```\n",
+        "description": "```bash\ncurl \"https://api.appjobi.com/v1/orders?external_id=SRV-2026-0123\" -H \"Authorization: Bearer jobi_…\"\n```\nOdpověď se necachuje.\n\n**Kdo zakázku přijme (servis s víc firmami):** s `preview=company` vrátí\nfirmu, na kterou bude zakázka – ještě před odesláním objednávky, aby ji\nweb ukázal na zakázkovém listu k podpisu: stabilní `id`, název, IČO,\nDIČ, plátcovství DPH, sídlo a zápis v rejstříku. Určí ji pravidla\nv Nastavení → Firmy podle zařízení, dopravy, pobočky a zákazníka\nk dnešnímu dni (pražský čas), nebo ke dni v `date`. Údaje respektují\npobočku stejně jako doklady tištěné z jobi. `{ \"company\": null }` =\nservis pravidla nemá, platí údaje z webu jako dosud; servis, jehož\npravidla ten den ještě neplatí, dostane hlavní firmu (`id: \"main\"`).\n\n`company.id` pošlete po podpisu zpět jako `consent.company_id` –\nzakázka pak vznikne na firmě, jejíž list zákazník odsouhlasil.\n\n```bash\ncurl \"https://api.appjobi.com/v1/orders?preview=company&device=Dyson%20V15&shipping=DPD\" -H \"Authorization: Bearer jobi_…\"\ncurl \"https://api.appjobi.com/v1/orders?preview=company&device=Dyson%20V15&date=2027-01-01\" -H \"Authorization: Bearer jobi_…\"\n```\n",
         "security": [
           {
             "TokenApi": []
@@ -698,6 +698,16 @@ export const POPIS = {
               "type": "string",
               "maxLength": 200
             }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "description": "Pro preview: den (pražský čas), ke kterému se pravidla vyhodnotí; bez něj dnešek",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2027-01-01"
+            }
           }
         ],
         "responses": {
@@ -727,7 +737,7 @@ export const POPIS = {
             }
           },
           "400": {
-            "description": "Chybí external_id"
+            "description": "Chybí external_id; u preview neplatné `date` nebo `branch_id`, které v servisu není"
           },
           "401": {
             "description": "Neplatný token"
@@ -2289,7 +2299,7 @@ export const POPIS = {
           "id",
           "signed_at"
         ],
-        "description": "Elektronické odsouhlasení zakázkového listu zákazníkem na vašem webu.\nPři založení zakázky se přenese na zakázku a vytiskne se na zakázkovém\nlistu v kolonce podpisu převzetí: s obrázkem podpisu obrázek, jinak\n„Elektronicky odsouhlaseno 13. 10. 2026 14:32 · ID … · formulář …“.\nJobi je jen kopie – důkaz (přesné znění, které zákazník viděl, a log\nodsouhlasení) si uchovejte u sebe, viz docs/API_OBJEDNAVKY.md.\nStejné `id` poslané znovu nic nemění (ani obrázek se nenahraje znovu).\n",
+        "description": "Elektronické odsouhlasení zakázkového listu zákazníkem na vašem webu.\nPři založení zakázky se přenese na zakázku a vytiskne se na zakázkovém\nlistu v kolonce podpisu převzetí: s obrázkem podpisu obrázek, jinak\n„Elektronicky odsouhlaseno 13. 10. 2026 14:32 · ID … · formulář …“.\nJobi je jen kopie – důkaz (přesné znění, které zákazník viděl, a log\nodsouhlasení) si uchovejte u sebe, viz docs/API_OBJEDNAVKY.md.\nStejné `id` poslané znovu nic nemění (ani obrázek se nenahraje znovu).\n\n**Víc firem v servisu:** o firmě, která zakázku přijme, rozhoduje den\n`signed_at` (pražský čas) – ne den odeslání objednávky ani den, kdy\nji servis převede na zakázku. Po uložení souhlasu se firma objednávky\nnemění, dokud nepřijde souhlas s jiným `id`.\n",
         "properties": {
           "id": {
             "type": "string",
@@ -2344,6 +2354,11 @@ export const POPIS = {
           "terms_url": {
             "type": "string",
             "description": "Odkaz na znění podmínek (https)"
+          },
+          "company_id": {
+            "type": "string",
+            "description": "`company.id` z `GET /orders?preview=company`, tedy firma, jejíž\nzakázkový list zákazník viděl: `main` (hlavní firma servisu) nebo\nid firmy. Platí to, co zákazník podepsal: když se liší od firmy,\nkterou pravidla servisu určí ke dni `signed_at` (pravidla se mezi\npodpisem a odesláním změnila, náhled byl z jiného dne), objednávka\nse uloží na odsouhlasenou firmu a odpověď nese `warnings`; servis\nrozdíl uvidí u objednávky. Firma, která servisu nepatří, je\narchivovaná nebo v den souhlasu ještě nevystavuje doklady, skončí\nchybou položky v `errors` a objednávka se neuloží. Bez hodnoty se\nfirma určí pravidly ke dni `signed_at`.\n",
+            "example": "main"
           },
           "signature_image": {
             "type": "string",
@@ -2402,6 +2417,13 @@ export const POPIS = {
               "type": "string"
             },
             "description": "Chyby po položkách („orders[1]: customer.email nevypadá platně“). Odpověď má pak stav 207."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Upozornění k uloženým položkám – např. zákazník odsouhlasil zakázkový list jiné firmy, než určují pravidla servisu (`consent.company_id`). Stav odpovědi nemění."
           }
         }
       },
@@ -2541,6 +2563,11 @@ export const POPIS = {
         "type": "object",
         "description": "Firma, která zakázku přijímá (víc firem / IČO v jednom servisu).",
         "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stabilní identifikátor: `main` = hlavní firma servisu, jinak id firmy. Posílá se zpět v `consent.company_id`.",
+            "example": "main"
+          },
           "name": {
             "type": [
               "string",
@@ -2554,12 +2581,53 @@ export const POPIS = {
             ],
             "description": "null = firma ještě nemá IČO"
           },
+          "dic": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "DIČ tak, jak je na dokladech z jobi; null u neplátce nebo bez DIČ"
+          },
+          "vat_payer": {
+            "type": "boolean",
+            "description": "Firma je plátce DPH"
+          },
           "address": {
             "type": [
               "string",
               "null"
             ],
             "description": "Sídlo v jednom řádku"
+          },
+          "address_street": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "address_city": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "address_zip": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "register_entry": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Zápis v obchodním / živnostenském rejstříku; null = není vyplněný"
+          },
+          "valid_on": {
+            "type": "string",
+            "format": "date",
+            "description": "Jen u `preview=company`: den, ke kterému byla firma určena"
           }
         }
       },

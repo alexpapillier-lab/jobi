@@ -311,14 +311,21 @@ paths:
         Odpověď se necachuje.
 
         **Kdo zakázku přijme (servis s víc firmami):** s `preview=company` vrátí
-        firmu (název, IČO, sídlo), na kterou bude zakázka – ještě před odesláním
-        objednávky, aby ji web ukázal na zakázkovém listu k podpisu. Určí ji
-        pravidla v Nastavení → Firmy podle zařízení, dopravy, pobočky
-        a zákazníka. `{ "company": null }` = servis pravidla nemá, platí údaje
-        z webu jako dosud.
+        firmu, na kterou bude zakázka – ještě před odesláním objednávky, aby ji
+        web ukázal na zakázkovém listu k podpisu: stabilní `id`, název, IČO,
+        DIČ, plátcovství DPH, sídlo a zápis v rejstříku. Určí ji pravidla
+        v Nastavení → Firmy podle zařízení, dopravy, pobočky a zákazníka
+        k dnešnímu dni (pražský čas), nebo ke dni v `date`. Údaje respektují
+        pobočku stejně jako doklady tištěné z jobi. `{ "company": null }` =
+        servis pravidla nemá, platí údaje z webu jako dosud; servis, jehož
+        pravidla ten den ještě neplatí, dostane hlavní firmu (`id: "main"`).
+
+        `company.id` pošlete po podpisu zpět jako `consent.company_id` –
+        zakázka pak vznikne na firmě, jejíž list zákazník odsouhlasil.
 
         ```bash
         curl "https://api.appjobi.com/v1/orders?preview=company&device=Dyson%20V15&shipping=DPD" -H "Authorization: Bearer jobi_…"
+        curl "https://api.appjobi.com/v1/orders?preview=company&device=Dyson%20V15&date=2027-01-01" -H "Authorization: Bearer jobi_…"
         ```
       security: [{ TokenApi: [] }]
       parameters:
@@ -337,6 +344,7 @@ paths:
         - { name: phone, in: query, description: "Pro preview: `customer.phone` (stálý zákazník servisu)", schema: { type: string, maxLength: 40 } }
         - { name: name, in: query, description: "Pro preview: `customer.name`", schema: { type: string, maxLength: 200 } }
         - { name: company, in: query, description: "Pro preview: `customer.company`", schema: { type: string, maxLength: 200 } }
+        - { name: date, in: query, description: "Pro preview: den (pražský čas), ke kterému se pravidla vyhodnotí; bez něj dnešek", schema: { type: string, format: date, example: "2027-01-01" } }
       responses:
         "200":
           description: Objednávka, nebo s `preview=company` firma
@@ -350,7 +358,7 @@ paths:
                     oneOf:
                       - { $ref: "#/components/schemas/PrijemceZakazky" }
                       - { type: "null" }
-        "400": { description: Chybí external_id }
+        "400": { description: "Chybí external_id; u preview neplatné `date` nebo `branch_id`, které v servisu není" }
         "401": { description: Neplatný token }
         "403": { description: Token nemá scope `orders` }
         "404": { description: Objednávka s tímhle číslem v servisu není }
@@ -1036,6 +1044,11 @@ components:
         Jobi je jen kopie – důkaz (přesné znění, které zákazník viděl, a log
         odsouhlasení) si uchovejte u sebe, viz docs/API_OBJEDNAVKY.md.
         Stejné `id` poslané znovu nic nemění (ani obrázek se nenahraje znovu).
+
+        **Víc firem v servisu:** o firmě, která zakázku přijme, rozhoduje den
+        `signed_at` (pražský čas) – ne den odeslání objednávky ani den, kdy
+        ji servis převede na zakázku. Po uložení souhlasu se firma objednávky
+        nemění, dokud nepřijde souhlas s jiným `id`.
       properties:
         id: { type: string, maxLength: 100, description: "Vaše ID odsouhlasení – jedinečné, náhodné (UUID), ne pořadové číslo" }
         signed_at: { type: string, format: date-time, description: Kdy zákazník odsouhlasil (ISO 8601 s časovou zónou) }
@@ -1047,6 +1060,20 @@ components:
         document_version: { type: string, maxLength: 100, description: Verze textu zakázkového listu }
         text_hash: { type: string, maxLength: 200, description: "Otisk přesného textu, který zákazník odsouhlasil (např. sha256:…)" }
         terms_url: { type: string, description: Odkaz na znění podmínek (https) }
+        company_id:
+          type: string
+          description: |
+            `company.id` z `GET /orders?preview=company`, tedy firma, jejíž
+            zakázkový list zákazník viděl: `main` (hlavní firma servisu) nebo
+            id firmy. Platí to, co zákazník podepsal: když se liší od firmy,
+            kterou pravidla servisu určí ke dni `signed_at` (pravidla se mezi
+            podpisem a odesláním změnila, náhled byl z jiného dne), objednávka
+            se uloží na odsouhlasenou firmu a odpověď nese `warnings`; servis
+            rozdíl uvidí u objednávky. Firma, která servisu nepatří, je
+            archivovaná nebo v den souhlasu ještě nevystavuje doklady, skončí
+            chybou položky v `errors` a objednávka se neuloží. Bez hodnoty se
+            firma určí pravidly ke dni `signed_at`.
+          example: main
         signature_image:
           type: string
           description: |
@@ -1071,6 +1098,10 @@ components:
           type: array
           items: { type: string }
           description: "Chyby po položkách („orders[1]: customer.email nevypadá platně“). Odpověď má pak stav 207."
+        warnings:
+          type: array
+          items: { type: string }
+          description: "Upozornění k uloženým položkám – např. zákazník odsouhlasil zakázkový list jiné firmy, než určují pravidla servisu (`consent.company_id`). Stav odpovědi nemění."
 
     StavObjednavky:
       type: object
@@ -1110,9 +1141,17 @@ components:
       type: object
       description: Firma, která zakázku přijímá (víc firem / IČO v jednom servisu).
       properties:
+        id: { type: string, description: "Stabilní identifikátor: `main` = hlavní firma servisu, jinak id firmy. Posílá se zpět v `consent.company_id`.", example: main }
         name: { type: [string, "null"] }
         ico: { type: [string, "null"], description: "null = firma ještě nemá IČO" }
+        dic: { type: [string, "null"], description: "DIČ tak, jak je na dokladech z jobi; null u neplátce nebo bez DIČ" }
+        vat_payer: { type: boolean, description: Firma je plátce DPH }
         address: { type: [string, "null"], description: Sídlo v jednom řádku }
+        address_street: { type: [string, "null"] }
+        address_city: { type: [string, "null"] }
+        address_zip: { type: [string, "null"] }
+        register_entry: { type: [string, "null"], description: "Zápis v obchodním / živnostenském rejstříku; null = není vyplněný" }
+        valid_on: { type: string, format: date, description: "Jen u `preview=company`: den, ke kterému byla firma určena" }
 
     ZakazkaVeWebhooku:
       type: [object, "null"]

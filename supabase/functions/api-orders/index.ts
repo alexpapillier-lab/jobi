@@ -21,7 +21,7 @@ import {
   type ZakazkaApi,
 } from "../_shared/objednavky.ts";
 import { tajnyKlic } from "../_shared/klice.ts";
-import { prijemceZakazky } from "../_shared/prijemceZakazky.ts";
+import { denVPraze, prijemceProApi, prijemceUplny } from "../_shared/prijemceZakazky.ts";
 
 /**
  * Objednávky oprav z webu servisu (formulář „Zaslat zařízení“, e-shop).
@@ -37,10 +37,17 @@ import { prijemceZakazky } from "../_shared/prijemceZakazky.ts";
  *     → stav objednávky včetně čísla a stavu zakázky v Jobi; u servisu
  *       s víc firmami i `company` (kdo zakázku přijme – na zakázkový list).
  *
- *   GET https://api.appjobi.com/v1/orders?preview=company&device=…&shipping=…
- *     → { company: { name, ico, address } | null } ještě před odesláním –
- *       aby web ukázal ke smlouvě správnou firmu (pravidla v Nastavení →
- *       Firmy, migrace 20270115100000). null = servis pravidla nemá.
+ *   GET https://api.appjobi.com/v1/orders?preview=company&device=…&shipping=…[&date=RRRR-MM-DD]
+ *     → { company: { id, name, ico, dic, vat_payer, address, address_street,
+ *       address_city, address_zip, register_entry, valid_on } | null } ještě
+ *       před odesláním – aby web ukázal ke smlouvě správnou firmu (pravidla
+ *       v Nastavení → Firmy, migrace 20270115100000). null = servis pravidla
+ *       nemá. `id` je „main“ (hlavní firma) nebo id firmy; web ho po podpisu
+ *       pošle zpět jako `consent.company_id`. Platí firma, kterou zákazník
+ *       podepsal; když se liší od pravidel ke dni souhlasu, objednávka se
+ *       uloží na odsouhlasenou firmu a odpověď nese `warnings` (trigger
+ *       web_objednavky_firma, sloupec firma_neshoda, migrace 20270202100000).
+ *       Údaje respektují pobočku stejně jako doklady tištěné z jobi.
  *
  * Proč samostatná funkce a ne další sekce api-write: potřebuje GET (api-write
  * je jen POST a Worker GET cachuje – tady nesmí, odpověď závisí na tokenu),
@@ -88,21 +95,32 @@ type Svc = SupabaseClient<any, any, any>;
 
 /** Sloupce s daty objednávky, které obnova (reopen) bez hodnoty v položce smaže. */
 const OBNOVA_MAZE = ["zakaznik_jmeno", "zakaznik_telefon", "zakaznik_email", "zakaznik_firma", "zakaznik_ico", "zakaznik_dic", "zakaznik_ulice", "zakaznik_mesto", "zakaznik_psc", "zarizeni", "model_id", "sn_imei", "heslo_zarizeni", "prislusenstvi", "popis_zavady", "pozadovana_oprava", "repair_id", "doprava_tam", "doprava_zpet", "vydejni_misto", "adresa_zpet", "sledovaci_cisla", "souhlas", "poznamka", "data"];
-const SLOUPCE = "firma_id, firma_urcena, id, service_id, branch_id, externi_cislo, zdroj, stav, zakaznik_jmeno, zakaznik_telefon, zakaznik_email, zakaznik_firma, zakaznik_ico, zakaznik_dic, zakaznik_ulice, zakaznik_mesto, zakaznik_psc, zarizeni, model_id, sn_imei, heslo_zarizeni, prislusenstvi, popis_zavady, pozadovana_oprava, repair_id, doprava_tam, doprava_zpet, vydejni_misto, adresa_zpet, sledovaci_cisla, souhlas, poznamka, data, ticket_id, claim_id, created_at, updated_at, dorazilo_at, prevedeno_at";
+const SLOUPCE = "firma_id, firma_urcena, firma_neshoda, id, service_id, branch_id, externi_cislo, zdroj, stav, zakaznik_jmeno, zakaznik_telefon, zakaznik_email, zakaznik_firma, zakaznik_ico, zakaznik_dic, zakaznik_ulice, zakaznik_mesto, zakaznik_psc, zarizeni, model_id, sn_imei, heslo_zarizeni, prislusenstvi, popis_zavady, pozadovana_oprava, repair_id, doprava_tam, doprava_zpet, vydejni_misto, adresa_zpet, sledovaci_cisla, souhlas, poznamka, data, ticket_id, claim_id, created_at, updated_at, dorazilo_at, prevedeno_at";
 
 const JE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Kdo zakázku přijme: firma z pravidel, null = hlavní firma (Údaje firmy). */
-async function firmaProApi(svc: Svc, sid: string, firmaId: string | null) {
-  const [{ data: nast }, firma] = await Promise.all([
+/**
+ * Kdo zakázku přijme: firma z pravidel, null = hlavní firma (Údaje firmy).
+ * Pobočka se promítne stejně jako na dokladech z aplikace (adresa provozovny,
+ * případně vlastní subjekt pobočky u hlavní firmy). `den` = den, ke kterému
+ * byla firma určena (jen u náhledu).
+ */
+async function firmaProApi(svc: Svc, sid: string, firmaId: string | null, pobockaId: string | null, den: string | null = null) {
+  const [{ data: nast }, { data: servis }, firma, pobocka] = await Promise.all([
     svc.from("service_settings").select("config").eq("service_id", sid).maybeSingle(),
+    svc.from("services").select("name, vat_payer").eq("id", sid).maybeSingle(),
     firmaId
-      ? svc.from("firmy").select("nazev, ico, adresa_ulice, adresa_mesto, adresa_psc").eq("service_id", sid).eq("id", firmaId).maybeSingle().then((r) => r.data)
+      ? svc.from("firmy").select("id, nazev, ico, dic, adresa_ulice, adresa_mesto, adresa_psc, zapis_rejstrik, platce_dph").eq("service_id", sid).eq("id", firmaId).maybeSingle().then((r) => r.data)
+      : Promise.resolve(null),
+    pobockaId
+      ? svc.from("branches").select("company_name, ico, dic, address_street, address_city, address_zip").eq("service_id", sid).eq("id", pobockaId).maybeSingle().then((r) => r.data)
       : Promise.resolve(null),
   ]);
+  // Firma zakázky, kterou se nepodařilo načíst, nesmí potichu spadnout na hlavní firmu.
+  if (firmaId && !firma) throw new Error("firma zakázky se nenačetla");
   const config = (nast?.config ?? {}) as Record<string, unknown>;
-  const p = prijemceZakazky(firma, (config.companyData ?? {}) as Record<string, unknown>);
-  return { name: p.nazev, ico: p.ico, address: p.sidlo };
+  const s = (servis ?? {}) as { name?: string | null; vat_payer?: boolean | null };
+  return prijemceProApi(prijemceUplny(firma, (config.companyData ?? {}) as Record<string, unknown>, { nazevServisu: s.name ?? null, pobocka, servisPlatce: s.vat_payer !== false }), den);
 }
 
 /** Reklamace, na kterou servis objednávku převedl (místo zakázky). */
@@ -211,16 +229,39 @@ serve(async (req) => {
     if (q.get("preview") === "company") {
       const t = (k: string, max: number) => (q.get(k) ?? "").trim().slice(0, max) || null;
       const id = (k: string) => { const v = t(k, 36); return v && JE_UUID.test(v) ? v.toLowerCase() : null; };
+      // Den, ke kterému se pravidla vyhodnotí (pražský); bez něj dnešek.
+      const denVstup = t("date", 10);
+      if (denVstup && (!/^\d{4}-\d{2}-\d{2}$/.test(denVstup) || Number.isNaN(Date.parse(`${denVstup}T12:00:00Z`)))) {
+        return json({ error: "date musí být den ve tvaru RRRR-MM-DD" }, 400);
+      }
+      const den = denVstup ?? denVPraze();
+      // Cizí nebo neexistující pobočka se nebere (stejně jako v POST).
+      let pobockaId = id("branch_id");
+      if (pobockaId) {
+        const { data: b } = await svc.from("branches").select("id").eq("service_id", sid).eq("id", pobockaId).maybeSingle();
+        if (!b) return json({ error: `branch_id ${pobockaId} v tomhle servisu není` }, 400);
+        pobockaId = (b as { id: string }).id;
+      }
       const { data, error } = await svc.rpc("firmy_pro_objednavku", {
-        p_service: sid, p_branch: id("branch_id"), p_zarizeni: t("device", 200), p_model_id: id("model_id"),
+        p_service: sid, p_branch: pobockaId, p_zarizeni: t("device", 200), p_model_id: id("model_id"),
         p_doprava: t("shipping", 100), p_telefon: t("phone", 40), p_jmeno: t("name", 200), p_firma: t("company", 200),
+        p_den: den,
       });
       if (error) {
         console.error("[api-orders] preview company:", error.message);
         return json({ error: "Firmu se nepodařilo určit" }, 500);
       }
       const r = (Array.isArray(data) ? data[0] : data) as { pouzit?: boolean; firma_id?: string | null } | null;
-      return json({ company: r?.pouzit ? await firmaProApi(svc, sid, r.firma_id ?? null) : null });
+      try {
+        if (r?.pouzit) return json({ company: await firmaProApi(svc, sid, r.firma_id ?? null, pobockaId, den) });
+        // Pravidla zapnutá, ale ten den ještě neplatí: zakázku přijímá hlavní
+        // firma. Servis bez pravidel (nebo s vypnutými) dostane null jako dosud.
+        const { data: nast } = await svc.from("firmy_prirazeni").select("zapnuto").eq("service_id", sid).maybeSingle();
+        return json({ company: (nast as { zapnuto?: boolean } | null)?.zapnuto ? await firmaProApi(svc, sid, null, pobockaId, den) : null });
+      } catch (e) {
+        console.error("[api-orders] preview company:", e instanceof Error ? e.message : e);
+        return json({ error: "Firmu se nepodařilo určit" }, 500);
+      }
     }
     const ext = (q.get("external_id") ?? "").trim();
     if (!ext) return json({ error: "Chybí parametr external_id" }, 400);
@@ -231,16 +272,21 @@ serve(async (req) => {
       return json({ error: "Objednávku se nepodařilo načíst" }, 500);
     }
     if (!o) return json({ error: "Objednávka neexistuje" }, 404);
-    const r = o as { ticket_id: string | null; claim_id: string | null; firma_id: string | null; firma_urcena: boolean | null };
+    const r = o as { ticket_id: string | null; claim_id: string | null; firma_id: string | null; firma_urcena: boolean | null; branch_id: string | null };
     const zt = await zakazka(svc, r.ticket_id);
     // Firma: po převodu ta ze zakázky (servis ji mohl změnit), jinak z pravidel.
     // Servis bez pravidel klíč `company` nemá – odpověď beze změny.
     let company: Awaited<ReturnType<typeof firmaProApi>> | undefined;
-    if (r.ticket_id) {
-      const { data: t } = await svc.from("tickets").select("firma_id").eq("id", r.ticket_id).maybeSingle();
-      if (t?.firma_id || r.firma_urcena) company = await firmaProApi(svc, sid, (t?.firma_id as string | null) ?? null);
-    } else if (r.firma_urcena) {
-      company = await firmaProApi(svc, sid, r.firma_id);
+    try {
+      if (r.ticket_id) {
+        const { data: t } = await svc.from("tickets").select("firma_id, branch_id").eq("id", r.ticket_id).maybeSingle();
+        if (t?.firma_id || r.firma_urcena) company = await firmaProApi(svc, sid, (t?.firma_id as string | null) ?? null, (t?.branch_id as string | null) ?? r.branch_id);
+      } else if (r.firma_urcena) {
+        company = await firmaProApi(svc, sid, r.firma_id, r.branch_id);
+      }
+    } catch (e) {
+      console.error("[api-orders] GET company:", e instanceof Error ? e.message : e);
+      return json({ error: "Firmu objednávky se nepodařilo načíst" }, 500);
     }
     return json({ order: { ...objednavkaProApi(o as never, zt, await reklamace(svc, r.claim_id)), ...(company ? { company } : {}) } });
   }
@@ -281,6 +327,14 @@ serve(async (req) => {
 
   const vysledky: { index: number; external_id: string; result: "created" | "updated" | "unchanged"; status: string; ticket_code: string | null }[] = [];
   const chyby: string[] = [];
+  // Objednávka je uložená, ale servis by o tom měl vědět (neshoda firmy).
+  const varovani: string[] = [];
+  /** Zákazník odsouhlasil list jiné firmy, než určují pravidla – nově zapsaná neshoda. */
+  const varujONeshode = (prefix: string, pred: unknown, po: unknown) => {
+    if (!po || typeof po !== "object" || JSON.stringify(pred ?? null) === JSON.stringify(po)) return;
+    const n = po as { podle_pravidel?: string; den?: string };
+    varovani.push(`${prefix}: consent.company_id: zákazník odsouhlasil zakázkový list jiné firmy, než kterou pravidla servisu určují k ${n.den ?? "dni souhlasu"} (podle pravidel „${n.podle_pravidel ?? "?"}“). Objednávka je uložená na firmu, kterou zákazník odsouhlasil; servis rozdíl uvidí u objednávky.`);
+  };
   const videna = new Set<string>();
 
   for (const [i, vstup] of polozky.entries()) {
@@ -326,8 +380,9 @@ serve(async (req) => {
         token_id: zaznam.id,
         ...(stav === "dorazilo" ? { dorazilo_at: new Date().toISOString() } : {}),
       };
-      const { error } = await svc.from("web_objednavky").insert(radek);
+      const { data: vlozeno, error } = await svc.from("web_objednavky").insert(radek).select("firma_neshoda").maybeSingle();
       if (!error) {
+        varujONeshode(prefix, null, (vlozeno as { firma_neshoda?: unknown } | null)?.firma_neshoda);
         await doplnPodpis(noveId, podpisNove, hodnotyNove.souhlas);
         vysledky.push({ index: i, external_id: p.externiCislo, result: "created", status: STAV_API[stav], ticket_code: null });
         continue;
@@ -372,14 +427,15 @@ serve(async (req) => {
     }
     // Stav se mění jen u objednávky, která je pořád v tom stavu, jak jsme ji
     // přečetli – servis ji mohl mezitím převést na zakázku.
-    const { data: zmeneno, error } = await svc.from("web_objednavky").update(zmena).eq("id", a.id).eq("stav", a.stav).select("stav");
+    const { data: zmeneno, error } = await svc.from("web_objednavky").update(zmena).eq("id", a.id).eq("stav", a.stav).select("stav, firma_neshoda");
     if (error) { chyby.push(`${prefix}: ${error.message}`); continue; }
     if (!zmeneno || zmeneno.length === 0) { chyby.push(`${prefix}: objednávku mezitím změnil servis, pošlete ji znovu`); continue; }
+    varujONeshode(prefix, a.firma_neshoda, (zmeneno[0] as { firma_neshoda?: unknown }).firma_neshoda);
     await doplnPodpis(a.id, podpis, zmena.souhlas);
     const novy = (zmeneno[0] as { stav: string }).stav as StavDb;
     vysledky.push({ index: i, external_id: p.externiCislo, result: "updated", status: STAV_API[novy] ?? novy, ticket_code: kod });
   }
 
-  const odpoved = { ok: chyby.length === 0, orders: vysledky, ...(chyby.length ? { errors: chyby } : {}) };
+  const odpoved = { ok: chyby.length === 0, orders: vysledky, ...(chyby.length ? { errors: chyby } : {}), ...(varovani.length ? { warnings: varovani } : {}) };
   return json(odpoved, chyby.length ? 207 : 200);
 });

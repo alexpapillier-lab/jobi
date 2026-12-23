@@ -6,7 +6,7 @@ shrnuti: Faktura vašim zákazníkům ze zakázky, DPH, QR platba, zálohy, dobr
 obrazovky: [invoices, settings:service_billing, customers]
 pruvodci: [faktury, faktury-souhrnna]
 klicova_slova: [faktura, automatická faktura, souhrnná faktura za měsíc, více firem, víc IČO, přiřazení firmy, b2b, číselná řada, číslo faktury, splatnost, ares, vrátit úhradu, export pro účetní, csv, po splatnosti, datum úhrady, odeslat e-mailem, vyúčtování, dph, neplátce, záloha, dobropis, variabilní symbol, idoklad, fakturoid, uzávěrka]
-overeno: 2026-12-10
+overeno: 2026-12-23
 ---
 
 ## Faktura ze zakázky
@@ -129,7 +129,7 @@ Cílem pravidla může být i hlavní firma.
 
 Podmínky jednoho pravidla musí platit všechny zároveň. Pravidla se procházejí shora dolů a platí **první, které sedí** – pořadí změníte šipkami. Když nesedí žádné, dostane zakázka firmu z řádku **Když žádné pravidlo nesedí**. Tlačítko **Odhad za 12 měsíců** ukáže, kolik zakázek a tržeb by na každé pravidlo připadlo. U řádku výchozí firmy jobi ukáže, kolik zakázek do ní od začátku platnosti pravidel skončilo a kolik z nich mělo zařízení zadané jen jako „Ostatní“ nebo „Jiné“ – u takových zakázek stojí za to zařízení doplnit.
 
-Firma se určí při založení zakázky – ručně, z webové objednávky, z rezervace i z importu – a přepočítá se, když změníte zařízení, zákazníka, pobočku nebo způsob předání. Jakmile zákazník zakázkový list podepíše nebo odsouhlasí, nebo je k zakázce faktura, firma se už sama nemění. Firmu vybranou ručně v detailu zakázky pravidla nepřepíšou; volbou **Podle pravidel** ji vrátíte pravidlům. Když při příjmu napíšete jen „Ostatní“ nebo „Jiné“ bez značky a modelu, jobi upozorní **Firma podle výchozího pravidla – doplňte zařízení**. Ve formuláři objednávky na vašem webu zákazník vidí ještě před souhlasem, která firma zakázku přijme.
+Firma se určí při založení zakázky – ručně, z webové objednávky, z rezervace i z importu – a přepočítá se, když změníte zařízení, zákazníka, pobočku nebo způsob předání. Jakmile zakázkový list nebo jiný doklad zakázky vytisknete či uložíte do PDF, zákazník ho podepíše nebo odsouhlasí, nebo je k zakázce faktura, firma se už sama nemění – v detailu zakázky to ukazuje štítek **Firma zamčená dokladem**. Ručně firmu změnit můžete dál; když už má zákazník doklad na původní firmu, jobi upozorní **Vytiskněte nový zakázkový list** a upozornění zmizí po novém tisku. U objednávky z webu rozhoduje o firmě den, kdy zákazník zakázkový list na webu odsouhlasil – i když objednávku převedete na zakázku později. Firmu vybranou ručně v detailu zakázky pravidla nepřepíšou; volbou **Podle pravidel** ji vrátíte pravidlům. Když při příjmu napíšete jen „Ostatní“ nebo „Jiné“ bez značky a modelu, jobi upozorní **Firma podle výchozího pravidla – doplňte zařízení**. Ve formuláři objednávky na vašem webu zákazník vidí ještě před souhlasem, která firma zakázku přijme.
 
 Firma bez IČO (třeba nově zakládaná) jde do pravidel dát, ale jobi ji v nastavení i u zakázky výrazně označí – doklady s ní by neměly odejít, dokud IČO nedoplníte.
 

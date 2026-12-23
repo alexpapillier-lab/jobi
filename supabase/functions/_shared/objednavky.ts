@@ -270,6 +270,12 @@ export type Souhlas = {
   document_version?: string;
   text_hash?: string;
   terms_url?: string;
+  /**
+   * Firma, jejíž zakázkový list zákazník na webu viděl a odsouhlasil:
+   * „main“ (hlavní firma servisu) nebo id firmy z `preview=company`.
+   * Databáze ověří, že odpovídá pravidlům ke dni signed_at (web_objednavky_firma).
+   */
+  company_id?: string;
   /** Kdy souhlas přišel do Jobi (server). */
   received_at?: string;
   /** Identifikátor obrázku podpisu v úložišti (veřejný tvar URL, čte se přes podepsaný odkaz). */
@@ -343,6 +349,11 @@ export function overSouhlas(vstup: unknown, ted: Date = new Date()): { souhlas: 
   const odkaz = t("terms_url", 500);
   if (odkaz === null || (odkaz && !/^https:\/\/\S+$/i.test(odkaz))) return "terms_url musí být https odkaz";
   if (odkaz) souhlas.terms_url = odkaz;
+  const firma = t("company_id", 40);
+  if (firma === null || (firma && !/^(main|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(firma))) {
+    return "company_id musí být „main“ nebo id firmy z preview=company";
+  }
+  if (firma) souhlas.company_id = firma.toLowerCase();
 
   const obr = c.signature_image;
   if (obr === undefined || obr === null || obr === "") return { souhlas };
@@ -601,7 +612,7 @@ export function objednavkaProApi(o: RadekObjednavky, zakazka: ZakazkaApi, reklam
     arrived_at: o.dorazilo_at ?? null,
     converted_at: o.prevedeno_at ?? null,
     consent: jeObjekt(o.souhlas)
-      ? { id: (o.souhlas as Souhlas).id, signed_at: (o.souhlas as Souhlas).signed_at, method: (o.souhlas as Souhlas).method, has_signature_image: !!(o.souhlas as Souhlas).signature_url }
+      ? { id: (o.souhlas as Souhlas).id, signed_at: (o.souhlas as Souhlas).signed_at, method: (o.souhlas as Souhlas).method, has_signature_image: !!(o.souhlas as Souhlas).signature_url, ...((o.souhlas as Souhlas).company_id ? { company_id: (o.souhlas as Souhlas).company_id } : {}) }
       : null,
     converted_to: zakazka ? "ticket" : reklamace ? "claim" : null,
     // Kód v Jobi – zakázky, nebo reklamace, když se objednávka převedla na ni.

@@ -402,6 +402,18 @@ describe("elektronické odsouhlasení (consent)", () => {
     expect(overSouhlas("ano", ted)).toMatch(/objekt/);
   });
 
+  it("company_id: firma, jejíž zakázkový list zákazník odsouhlasil (main nebo id firmy)", () => {
+    const z = { id: "X", signed_at: "2026-10-13T10:00:00Z" };
+    const hlavni = overSouhlas({ ...z, company_id: "main" }, ted);
+    expect(typeof hlavni === "object" && hlavni.souhlas.company_id).toBe("main");
+    const firma = overSouhlas({ ...z, company_id: "FA000000-0000-0000-0000-0000000000F2" }, ted);
+    expect(typeof firma === "object" && firma.souhlas.company_id).toBe("fa000000-0000-0000-0000-0000000000f2");
+    const bez = overSouhlas(z, ted);
+    expect(typeof bez === "object" && "company_id" in bez.souhlas).toBe(false);
+    expect(overSouhlas({ ...z, company_id: "Firma s.r.o." }, ted)).toMatch(/company_id musí být/);
+    expect(overSouhlas({ ...z, company_id: 5 }, ted)).toMatch(/company_id musí být/);
+  });
+
   it("jde v objednávce jako pole consent; null souhlas smaže", () => {
     const p = ok({ external_id: "a", consent: { id: "C1", signed_at: "2026-10-13T10:00:00Z", signature_image: PNG } });
     expect((p.hodnoty.souhlas as { id: string }).id).toBe("C1");
@@ -546,5 +558,15 @@ describe("objednávka → reklamace", () => {
     expect(navrhPuvodniZakazky(bezSn, [b, c]).jista).toBeNull();
     expect(navrhPuvodniZakazky(bezSn, [b]).jista).toBe(b);
     expect(navrhPuvodniZakazky(bezSn, []).kandidati).toEqual([]);
+  });
+});
+
+describe("neshoda firmy objednávky (zákazník odsouhlasil jinou firmu, než určují pravidla)", () => {
+  it("text pojmenuje obě firmy a den", async () => {
+    const { textNeshodyFirmy } = await import("./objednavky");
+    const nazev = (id: string | null) => (id ? "Opravy B s.r.o." : "Servis Praha");
+    expect(textNeshodyFirmy({ firmaId: null, podlePravidel: "f1", den: "2027-01-05" }, nazev))
+      .toBe("Zákazník na webu odsouhlasil zakázkový list firmy Servis Praha, pravidla k 5. 1. 2027 určují firmu Opravy B s.r.o.. Zakázka vznikne na firmě, kterou zákazník odsouhlasil; když ji změníte, vytiskněte mu nový zakázkový list.");
+    expect(textNeshodyFirmy({ firmaId: "f1", podlePravidel: null, den: null }, nazev)).toMatch(/firmy Opravy B s\.r\.o\., pravidla určují firmu Servis Praha\./);
   });
 });

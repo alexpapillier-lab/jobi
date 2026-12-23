@@ -45,6 +45,7 @@ import { dniVeStavu } from "../lib/dniVeStavu";
 import { useBranches, filterByBranch } from "../context/BranchContext";
 import { companyDataForBranch, getCachedBranch, setTicketBranch, type Branch } from "../lib/branches";
 import { companyDataForFirma, getCachedFirma, nastavFirmuZakazky, useFirmy } from "../lib/firmy";
+import { nactiVydaneDoklady, textJineFirmy, zamekFirmy } from "../lib/vydaneDoklady";
 import { firmaZakazkyPodlePravidel, nahledFirmy, usePravidlaFirem } from "../lib/firmyPravidla";
 import { BranchPickerDialog } from "../components/orders/BranchPickerDialog";
 import {
@@ -1441,7 +1442,18 @@ export default function Orders({
       const prev = cloudTicketsRef.current.find((t) => t.id === id)?.firmaId ?? null;
       setCloudTickets((list) => list.map((x) => (x.id === id ? { ...x, firmaId, firmaRucne: true, firmaPravidloId: null } : x)));
       void nastavFirmuZakazky("tickets", id, firmaId, pravidlaFiremZapnuta).then((res) => {
-        if (!res.error) { showToast(`Zakázka převedena na firmu ${nazev}.`, "success"); return; }
+        if (!res.error) {
+          showToast(`Zakázka převedena na firmu ${nazev}.`, "success");
+          // Zákazník už má doklad na původní firmu → výzva k novému tisku (štítek v detailu zůstává).
+          void nactiVydaneDoklady(id).then((doklady) => {
+            const zamek = zamekFirmy(doklady, firmaId);
+            if (zamek.jinaFirma && zamek.posledni) {
+              const puvodni = zamek.posledni.firmaId ? (firmy.find((f) => f.id === zamek.posledni?.firmaId)?.nazev ?? "jiná firma") : (nazevHlavniFirmy || "hlavní firma");
+              showToast(textJineFirmy(zamek.posledni, puvodni), "info");
+            }
+          });
+          return;
+        }
         setCloudTickets((list) => list.map((x) => (x.id === id ? { ...x, firmaId: prev } : x)));
         showToast(`Změna firmy se nepodařila: ${res.error}`, "error");
       });
