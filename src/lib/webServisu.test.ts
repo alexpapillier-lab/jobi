@@ -9,7 +9,7 @@ import { sestavKatalog } from "../../supabase/functions/_shared/verejnyKatalog";
 import {
   AKCENT_SABLONY, NAZVY_SABLON, SABLONY, VYCHOZI_WEB, adresaWebu, barvaTextuNa, normalizujWeb, prekazkaAdresyWebu, profilWebu, type WebNastaveni,
 } from "../../supabase/functions/_shared/webServisu/nastaveni";
-import { SKRIPT_WEBU, cspWebu, kc, otiskSkriptu, stromCeniku, vykresliWeb, type VstupWebu } from "../../supabase/functions/_shared/webServisu/vykresli";
+import { SKRIPT_WEBU, adresaModelu, cspWebu, kc, otiskSkriptu, sitemapWebu, strankyModelu, stromCeniku, vykresliWeb, type VstupWebu } from "../../supabase/functions/_shared/webServisu/vykresli";
 // @ts-expect-error – Worker je prostý JavaScript bez typů
 import worker from "../../infra/cloudflare/jobi-api-worker.js";
 
@@ -474,5 +474,110 @@ describe("šablona Puls", () => {
       expect(AKCENT_SABLONY[s]).toMatch(/^#[0-9a-f]{6}$/);
       expect(vykresliWeb(vstup({ sablona: s }))).toContain(`class="s-${s}"`);
     }
+  });
+});
+
+describe("stránky modelů a sitemap", () => {
+  it("adresa modelu je bez diakritiky a zvláštních znaků", () => {
+    expect(adresaModelu("iPhone 15 Pro Max")).toBe("iphone-15-pro-max");
+    expect(adresaModelu("  Žehlička (2024) / č. 5 ")).toBe("zehlicka-2024-c-5");
+    expect(adresaModelu("???")).toBe("");
+    expect(adresaModelu("a".repeat(100)).length).toBe(60);
+  });
+
+  it("stránku mají jen modely s veřejnou opravou; stejné názvy dostanou příponu", () => {
+    expect(strankyModelu(katalog).map((x) => x.adresa)).toEqual(["iphone-13", "ipad-air", "galaxy-s23"]);
+    const dva = sestavKatalog({}, [{ id: "z", name: "A" }, { id: "y", name: "B" }],
+      [{ id: "k", brand_id: "z", name: "A" }, { id: "l", brand_id: "y", name: "B" }],
+      [{ id: "m1", category_id: "k", name: "Mini 2" }, { id: "m2", category_id: "l", name: "mini-2" }, { id: "m3", category_id: "l", name: "!!!" }],
+      [{ id: "o", name: "Oprava", price: 100, estimated_time: null, model_ids: ["m1", "m2", "m3"] }]);
+    expect(strankyModelu(dva).map((x) => x.adresa)).toEqual(["mini-2", "mini-2-2"]);
+  });
+
+  it("stránka modelu má vlastní titulek, kanonickou adresu a jen svůj ceník", () => {
+    const stranka = strankyModelu(katalog)[0];
+    const h = vykresliWeb(vstup({ onas: "Text o nás", faq: [{ q: "Otázka?", a: "Odpověď." }] }, { stranka }));
+    expect(h).toContain("<title>Oprava iPhone 13 – ceník, Brno | Opravna Lumen</title>");
+    expect(h).toContain('<link rel="canonical" href="https://lumen.appjobi.com/oprava/iphone-13">');
+    expect(h).toContain("<h1>Oprava iPhone 13 – Brno</h1>");
+    expect(h).toContain("Ceník oprav iPhone 13");
+    expect(h).toContain("Výměna baterie");
+    expect(h).not.toContain("Galaxy S23");
+    expect(h).not.toContain("Text o nás");
+    expect(h).toContain('href="/#cenik"');
+    expect(h).toContain('href="/#faq"');
+    expect(h).toContain('href="#kontakt"');
+    expect(h).toContain('"makesOffer"');
+    expect(h).toContain(`Výměna baterie ${kc(1490)}`);
+  });
+
+  it("úvodní stránka na stránky modelů odkazuje, náhled v aplikaci ne", () => {
+    expect(vykresliWeb(vstup())).toContain('href="/oprava/galaxy-s23"');
+    expect(vykresliWeb(vstup({}, { nahled: true }))).not.toContain("/oprava/");
+  });
+
+  it("bez sekce ceníku stránka modelu není a sitemap má jen úvod", () => {
+    const bezCeniku = { sekce: { ...VYCHOZI_WEB.sekce, cenik: false } };
+    const h = vykresliWeb(vstup(bezCeniku, { stranka: strankyModelu(katalog)[0] }));
+    expect(h).toContain('<link rel="canonical" href="https://lumen.appjobi.com/">');
+    expect(sitemapWebu("https://lumen.appjobi.com", normalizujWeb(bezCeniku), katalog).match(/<loc>/g)).toHaveLength(1);
+  });
+
+  it("sitemap vypíše úvod a všechny stránky modelů", () => {
+    const x = sitemapWebu("https://lumen.appjobi.com", VYCHOZI_WEB, katalog);
+    expect(x.startsWith('<?xml version="1.0"')).toBe(true);
+    expect(x).toContain("<loc>https://lumen.appjobi.com/</loc>");
+    expect(x).toContain("<loc>https://lumen.appjobi.com/oprava/ipad-air</loc>");
+    expect(x.match(/<loc>/g)).toHaveLength(4);
+  });
+});
+
+describe("Worker: cesty webu servisu", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function prostredi(odpoved: (u: string) => Response) {
+    const ulozeno = new Map<string, Response>();
+    const volani: string[] = [];
+    vi.stubGlobal("caches", { default: {
+      match: async (r: Request) => ulozeno.get(r.url)?.clone(),
+      put: async (r: Request, o: Response) => { ulozeno.set(r.url, o); },
+    } });
+    vi.stubGlobal("fetch", async (u: string | Request) => { const a = typeof u === "string" ? u : u.url; volani.push(a); return odpoved(a); });
+    const cekani: Promise<unknown>[] = [];
+    return { volani, ctx: { waitUntil: (p: Promise<unknown>) => { cekani.push(p); } }, hotovo: () => Promise.all(cekani) };
+  }
+  const puvod = (u: string) => u.includes("sitemap")
+    ? new Response("<urlset/>", { headers: { "X-Jobi-Xml": "1" } })
+    : new Response("<!doctype html><h1>x</h1>", { headers: { "X-Jobi-Html": "1", "X-Jobi-Csp": "default-src 'none'" } });
+
+  it("stránka modelu jde k původu s cestou a má vlastní záznam v cache", async () => {
+    const p = prostredi(puvod);
+    const r1 = await worker.fetch(new Request("https://lumen.appjobi.com/oprava/iphone-13?x=1"), {}, p.ctx);
+    await p.hotovo();
+    expect(r1.status).toBe(200);
+    expect(r1.headers.get("Content-Type")).toContain("text/html");
+    expect(p.volani[0]).toContain("service=lumen&path=%2Foprava%2Fiphone-13");
+    expect((await worker.fetch(new Request("https://lumen.appjobi.com/oprava/iphone-13"), {}, p.ctx)).headers.get("X-Jobi-Cache")).toBe("HIT");
+    expect((await worker.fetch(new Request("https://lumen.appjobi.com/"), {}, p.ctx)).headers.get("X-Jobi-Cache")).toBe("MISS");
+    expect(p.volani).toHaveLength(2);
+  });
+
+  it("sitemap je XML a robots.txt na ni odkazuje", async () => {
+    const p = prostredi(puvod);
+    const r = await worker.fetch(new Request("https://lumen.appjobi.com/sitemap.xml"), {}, p.ctx);
+    expect(r.status).toBe(200);
+    expect(r.headers.get("Content-Type")).toContain("application/xml");
+    expect(r.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(await (await worker.fetch(new Request("https://lumen.appjobi.com/robots.txt"), {}, p.ctx)).text()).toContain("Sitemap: https://lumen.appjobi.com/sitemap.xml");
+  });
+
+  it("HTML místo sitemapy nevydá a nesmyslné cesty k původu nepustí", async () => {
+    const p = prostredi(() => new Response("<h1>x</h1>", { headers: { "X-Jobi-Html": "1" } }));
+    expect((await worker.fetch(new Request("https://lumen.appjobi.com/sitemap.xml"), {}, p.ctx)).status).toBe(503);
+    const pred = p.volani.length;
+    for (const c of ["/oprava/", "/oprava/A", "/oprava/a/b", "/oprava/..%2f", `/oprava/${"a".repeat(81)}`, "/sitemap.xml/x"]) {
+      expect((await worker.fetch(new Request(`https://lumen.appjobi.com${c}`), {}, p.ctx)).status).toBe(404);
+    }
+    expect(p.volani).toHaveLength(pred);
   });
 });

@@ -28,6 +28,8 @@ export type VstupWebu = {
   fonty: string;
   /** Náhled v aplikaci: noindex a žádné načítání formuláře. */
   nahled?: boolean;
+  /** Stránka jednoho modelu (/oprava/<adresa>); bez ní úvodní stránka. */
+  stranka?: StrankaModelu | null;
 };
 
 /* ---------- ceník jako strom ---------- */
@@ -218,6 +220,7 @@ details.mod>summary small{font:400 12.5px var(--mono);opacity:.7;white-space:now
 .opr .c{font:500 15px var(--mono);white-space:nowrap}
 .opr .tl{padding:8px 12px;font-size:14px}
 .pozn{margin-top:14px;font-size:14px;color:var(--tlum)}
+.vic{margin:0;padding:10px 16px;border-top:1px solid var(--linka);font-size:13.5px;color:var(--tlum)}
 .kroky{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--text);margin:0;padding:0;list-style:none}
 .kroky li{padding:20px 20px 0 0;border-right:1px solid var(--linka)}
 .kroky li+li{padding-left:20px}
@@ -300,6 +303,7 @@ const CSS_ATELIER = `.s-atelier{font-size:18px;line-height:1.65}
 .s-atelier .opr .t{font:400 13px var(--sans)}
 .s-atelier .opr .c{font:italic 400 20px var(--font)}
 .s-atelier .opr .tl{padding:9px 14px;font-size:11px}
+.s-atelier .vic{padding:10px 0;font:400 13.5px var(--sans)}
 .s-atelier .pozn{text-align:center;font:400 15px var(--sans)}
 .s-atelier .zp{text-align:center}
 .s-atelier .zp>label{font:500 12px var(--sans);letter-spacing:.12em;text-transform:uppercase;border-color:var(--linka);border-radius:99px}
@@ -373,6 +377,7 @@ const CSS_PULS = `.s-puls{color-scheme:dark}
 .s-puls details.mod[open]>summary{background:var(--akcent);color:var(--na)}
 .s-puls details.mod>summary small{font:600 13px var(--font);opacity:.8}
 .s-puls .opr li{padding:14px 20px}
+.s-puls .vic{padding:12px 20px}
 .s-puls .opr .t{font:500 13px var(--font)}
 .s-puls .opr .c{font:700 17px var(--font);letter-spacing:-.02em}
 .s-puls .zp>label{border-radius:99px;border-color:var(--linka);font-weight:600}
@@ -410,6 +415,47 @@ const KROKY: [string, string][] = [
 
 const telOdkaz = (t: string) => `tel:${t.replace(/[^\d+]/g, "")}`;
 
+/** Stránka modelu: vlastní adresa, titulek a ceník jen toho modelu. */
+export type StrankaModelu = { adresa: string; skupina: string; model: ModelCeniku };
+
+export const CESTA_MODELU = "/oprava/";
+const MAX_STRANEK = 2000;
+
+/** „iPhone 15 Pro Max“ → „iphone-15-pro-max“. */
+export function adresaModelu(nazev: string): string {
+  return nazev.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "");
+}
+
+/**
+ * Modely s veřejnou opravou a jejich adresy. Stejně pojmenované modely
+ * (stejný název u dvou značek) dostanou příponu -2, -3… v pořadí ceníku.
+ */
+export function strankyModelu(k: VerejnyKatalog): StrankaModelu[] {
+  const pouzite = new Set<string>();
+  const ven: StrankaModelu[] = [];
+  for (const s of stromCeniku(k).skupiny) {
+    for (const model of s.modely) {
+      if (ven.length >= MAX_STRANEK) return ven;
+      const zaklad = adresaModelu(model.nazev);
+      if (!zaklad) continue;
+      let adresa = zaklad;
+      for (let i = 2; pouzite.has(adresa); i++) adresa = `${zaklad}-${i}`;
+      pouzite.add(adresa);
+      ven.push({ adresa, skupina: s.nazev, model });
+    }
+  }
+  return ven;
+}
+
+const xml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** sitemap.xml: úvodní stránka a stránky modelů (jen když web ceník ukazuje). */
+export function sitemapWebu(adresa: string, web: WebNastaveni, k: VerejnyKatalog): string {
+  const adresy = [`${adresa}/`, ...(web.sekce.cenik ? strankyModelu(k).map((s) => `${adresa}${CESTA_MODELU}${s.adresa}`) : [])];
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+    adresy.map((a) => `<url><loc>${xml(a)}</loc></url>`).join("\n") + `\n</urlset>\n`;
+}
+
 function radekOpravy(o: VerejnaOprava, modelId: string, objednavat: Zpusoby): string {
   const slovo = objednavat.formular ? "Objednat" : "Rezervovat";
   const cena = o.price_incl_vat > 0 ? kc(o.price_incl_vat) : "na dotaz";
@@ -442,16 +488,27 @@ function blokObjednavky(v: VstupWebu, z: Zpusoby): string {
 }
 
 function sekceCenik(v: VstupWebu, objednavat: Zpusoby): string {
+  const dphVeta = v.katalog.vat.payer ? "Ceny jsou včetně DPH." : "Nejsme plátci DPH, ceny jsou konečné.";
+  if (v.stranka) {
+    const { model: m, skupina } = v.stranka;
+    return `<section id="cenik"><div class="w"><div class="nad"><div class="mono">${e(skupina)}</div><h2>Ceník oprav ${e(m.nazev)}</h2><p>${dphVeta} Když při opravě zjistíme něco navíc, nejdřív se ozveme.</p></div>` +
+      `<div class="sk"><div class="cen"><details class="mod" open><summary><span>${e(m.nazev)}</span>${m.od != null ? `<small>od ${kc(m.od)}</small>` : ""}</summary>` +
+      `<ul class="opr">${m.opravy.map((o) => radekOpravy(o, m.id, objednavat)).join("")}</ul></details></div></div>` +
+      `<p class="pozn"><a href="/#cenik">Celý ceník – všechna zařízení</a></p>` +
+      blokObjednavky(v, objednavat) + `</div></section>`;
+  }
+  const adresy = new Map(v.nahled ? [] : strankyModelu(v.katalog).map((s) => [s.model.id, s.adresa] as const));
   const { skupiny, obecne } = stromCeniku(v.katalog);
   if (skupiny.length === 0 && obecne.length === 0) {
     return `<section id="cenik"><div class="w"><div class="nad"><div class="mono">Ceník</div><h2>Kolik to bude stát</h2><p>Ceník připravujeme. Zavolejte nebo napište, cenu vám řekneme hned.</p></div></div></section>`;
   }
-  const dph = v.katalog.vat.payer ? "Ceny jsou včetně DPH." : "Nejsme plátci DPH, ceny jsou konečné.";
+  const dph = dphVeta;
   const telo = skupiny.map((s) =>
     `<div class="sk"><h3>${e(s.nazev)}</h3><div class="cen">` +
     s.modely.map((m) =>
       `<details class="mod" data-n="${e(s.nazev + " " + m.nazev)}"><summary><span>${e(m.nazev)}</span>${m.od != null ? `<small>od ${kc(m.od)}</small>` : ""}</summary>` +
-      `<ul class="opr">${m.opravy.map((o) => radekOpravy(o, m.id, objednavat)).join("")}</ul></details>`).join("") +
+      `<ul class="opr">${m.opravy.map((o) => radekOpravy(o, m.id, objednavat)).join("")}</ul>` +
+      (adresy.has(m.id) ? `<p class="vic"><a href="${CESTA_MODELU}${adresy.get(m.id)}">Opravy ${e(m.nazev)} na samostatné stránce</a></p>` : "") + `</details>`).join("") +
     `</div></div>`).join("") +
     (obecne.length
       ? `<div class="sk"><h3>Ostatní služby</h3><div class="cen"><details class="mod" data-n="Ostatní služby"${skupiny.length ? "" : " open"}><summary><span>Služby pro všechna zařízení</span></summary>` +
@@ -506,11 +563,23 @@ export function vykresliWeb(v: VstupWebu): string {
   zpusoby.neco = zpusoby.formular || zpusoby.rezervace;
   const objednavat = zpusoby.neco;
   const slovoAkce = zpusoby.formular ? "Objednat opravu" : "Rezervovat termín";
-  const nadpis = w.nadpis || `${p.nazev}${p.mesto ? ` – ${p.mesto}` : ""}`;
+  const st = v.stranka && w.sekce.cenik ? v.stranka : null;
   const obor = w.obor || "Servis a opravy";
-  const titulek = `${p.nazev} – ${obor.toLowerCase()}${p.mesto ? `, ${p.mesto}` : ""}`;
-  const popis = (w.podtitul || `${obor}${p.mesto ? ` – ${p.mesto}` : ""}. Ceník oprav a kontakt.`).slice(0, 200);
-  const casti = w.poradi.filter((k) => w.sekce[k]).map((k) => ({ k, html: sekce(k, v, zpusoby) })).filter((x) => x.html);
+  const nadpis = st ? `Oprava ${st.model.nazev}${p.mesto ? ` – ${p.mesto}` : ""}` : w.nadpis || `${p.nazev}${p.mesto ? ` – ${p.mesto}` : ""}`;
+  const titulek = st
+    ? `Oprava ${st.model.nazev} – ceník${p.mesto ? `, ${p.mesto}` : ""} | ${p.nazev}`
+    : `${p.nazev} – ${obor.toLowerCase()}${p.mesto ? `, ${p.mesto}` : ""}`;
+  const sCenou = st ? st.model.opravy.filter((o) => o.price_incl_vat > 0).slice(0, 3).map((o) => `${o.name} ${kc(o.price_incl_vat)}`).join(", ") : "";
+  const popis = (st
+    ? `Ceník oprav ${st.model.nazev}${p.mesto ? ` – ${p.mesto}` : ""}${sCenou ? `: ${sCenou}` : ""}. ${p.nazev}.`
+    : w.podtitul || `${obor}${p.mesto ? ` – ${p.mesto}` : ""}. Ceník oprav a kontakt.`).slice(0, 200);
+  const podtitul = st ? (st.model.od != null ? `Opravy ${st.model.nazev} od ${kc(st.model.od)}. Cenu znáte předem.` : "") : w.podtitul;
+  const kanonicka = st ? `${v.adresa}${CESTA_MODELU}${st.adresa}` : `${v.adresa}/`;
+  // Stránka modelu má jen ceník toho modelu a kontakt; ostatní sekce jsou na úvodní stránce.
+  const naStrance = (k: SekceWebu) => !st || k === "cenik" || k === "kontakt";
+  const vsechny = w.poradi.filter((k) => w.sekce[k]);
+  const casti = vsechny.filter(naStrance).map((k) => ({ k, html: sekce(k, st ? v : { ...v, stranka: null }, zpusoby) })).filter((x) => x.html);
+  const doma = st ? "/" : "";
   const prvni = p.pobocky[0];
   const adresa1 = [prvni?.ulice, [prvni?.psc, prvni?.mesto].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   const maCenik = casti.some((x) => x.k === "cenik");
@@ -523,6 +592,9 @@ export function vykresliWeb(v: VstupWebu): string {
     "@type": "LocalBusiness",
     name: p.nazev,
     url: v.adresa,
+    ...(st
+      ? { makesOffer: st.model.opravy.filter((o) => o.price_incl_vat > 0).slice(0, 40).map((o) => ({ "@type": "Offer", name: `${o.name} – ${st.model.nazev}`, price: o.price_incl_vat, priceCurrency: "CZK" })) }
+      : {}),
     ...(p.telefon ? { telephone: p.telefon } : {}),
     ...(p.email ? { email: p.email } : {}),
     ...(prvni && (prvni.ulice || prvni.mesto)
@@ -539,11 +611,11 @@ export function vykresliWeb(v: VstupWebu): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${e(titulek)}</title>
 <meta name="description" content="${e(popis)}">
-${v.nahled ? `<meta name="robots" content="noindex">` : `<link rel="canonical" href="${e(v.adresa)}/">`}
+${v.nahled ? `<meta name="robots" content="noindex">` : `<link rel="canonical" href="${e(kanonicka)}">`}
 <meta property="og:type" content="website">
 <meta property="og:title" content="${e(titulek)}">
 <meta property="og:description" content="${e(popis)}">
-<meta property="og:url" content="${e(v.adresa)}/">
+<meta property="og:url" content="${e(kanonicka)}">
 <meta property="og:locale" content="cs_CZ">
 <meta name="theme-color" content="${vz.bg}">
 <style>${fontFace(v.fonty)}:root{--bg:${vz.bg};--plocha:${vz.plocha};--text:${vz.text};--tlum:${vz.tlum};--linka:${vz.linka};--akcent:${akcent};--na:${barvaTextuNa(akcent)};--r:${w.rohy}px;--font:${vz.font};--sans:${BEZPATKOVE};--nadpis:${pismoNadpisu};--mono:"Plex Mono",ui-monospace,"SF Mono",Menlo,monospace}
@@ -554,14 +626,14 @@ ${CSS}${CSS_SABLONY[w.sablona]}</style>
 <a class="sr" href="#obsah">Přeskočit na obsah</a>
 <div class="lista"><div class="w"><span>${e(adresa1 || obor)}</span>${p.telefon ? `<a href="${e(telOdkaz(p.telefon))}">${e(p.telefon)}</a>` : ""}</div></div>
 <header class="hl"><div class="w">
-<a class="logo" href="#"><i aria-hidden="true">${e(p.nazev.trim().charAt(0).toUpperCase())}</i><span>${e(p.nazev)}</span></a>
-<nav aria-label="Hlavní">${casti.map((x) => `<a href="#${x.k}">${NAV[x.k]}</a>`).join("")}</nav>
+<a class="logo" href="${st ? "/" : "#"}"><i aria-hidden="true">${e(p.nazev.trim().charAt(0).toUpperCase())}</i><span>${e(p.nazev)}</span></a>
+<nav aria-label="Hlavní">${(st ? vsechny : casti.map((x) => x.k)).map((k) => `<a href="${naStrance(k) ? "" : doma}#${k}">${NAV[k]}</a>`).join("")}</nav>
 ${objednavat ? `<a class="tl" href="#objednavka">${slovoAkce}</a>` : p.telefon ? `<a class="tl" href="${e(telOdkaz(p.telefon))}">Zavolat</a>` : ""}
 </div></header>
 <div class="hero"><div class="w"><div>
 <div class="mono">${e(obor)}${p.mesto ? ` — ${e(p.mesto)}` : ""}</div>
 <h1>${e(nadpis)}</h1>
-${w.podtitul ? `<p>${e(w.podtitul)}</p>` : ""}
+${podtitul ? `<p>${e(podtitul)}</p>` : ""}
 <div class="ak">${hlavniAkce}${p.telefon ? `<a class="tl ob" href="${e(telOdkaz(p.telefon))}">${e(p.telefon)}</a>` : ""}</div>
 </div><div class="oblouk" aria-hidden="true"></div></div></div>
 <main id="obsah">
