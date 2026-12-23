@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sestavKatalog } from "../../supabase/functions/_shared/verejnyKatalog";
 import {
-  AKCENT_SABLONY, NAZVY_SABLON, SABLONY, VYCHOZI_WEB, adresaWebu, barvaTextuNa, normalizujWeb, prekazkaAdresyWebu, profilWebu, type WebNastaveni,
+  AKCENT_SABLONY, NAZVY_SABLON, REZERVOVANE_ADRESY, SABLONY, VYCHOZI_WEB, adresaWebu, barvaTextuNa, normalizujWeb, prekazkaAdresyWebu, profilWebu, type WebNastaveni,
 } from "../../supabase/functions/_shared/webServisu/nastaveni";
 import { SKRIPT_WEBU, adresaModelu, cspWebu, kc, otiskSkriptu, sitemapWebu, strankyModelu, stromCeniku, vykresliWeb, type VstupWebu } from "../../supabase/functions/_shared/webServisu/vykresli";
 // @ts-expect-error – Worker je prostý JavaScript bez typů
@@ -579,5 +579,39 @@ describe("Worker: cesty webu servisu", () => {
       expect((await worker.fetch(new Request(`https://lumen.appjobi.com${c}`), {}, p.ctx)).status).toBe(404);
     }
     expect(p.volani).toHaveLength(pred);
+  });
+});
+
+describe("Worker: vyhrazené subdomény nejsou weby servisů", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("každou vyhrazenou adresu pustí beze změny na její původ, 404 webu nevrací", async () => {
+    const volani: string[] = [];
+    vi.stubGlobal("caches", { default: { match: async () => undefined, put: async () => {} } });
+    vi.stubGlobal("fetch", async (u: string | Request) => { volani.push(typeof u === "string" ? u : u.url); return new Response("puvod", { status: 200 }); });
+    const ctx = { waitUntil: () => {} };
+    expect(REZERVOVANE_ADRESY.has("capture")).toBe(true);
+    for (const nazev of REZERVOVANE_ADRESY) {
+      if (nazev === "api") continue; // api.appjobi.com obsluhuje Worker sám
+      volani.length = 0;
+      const adresa = `https://${nazev}.appjobi.com/?ticket=1&token=2`;
+      const r = await worker.fetch(new Request(adresa), {}, ctx);
+      expect(r.status, nazev).toBe(200);
+      expect(await r.text(), nazev).toBe("puvod");
+      expect(volani, nazev).toEqual([adresa]);
+    }
+  });
+
+  it("nevyhrazená adresa je dál web servisu", async () => {
+    const volani: string[] = [];
+    vi.stubGlobal("caches", { default: { match: async () => undefined, put: async () => {} } });
+    vi.stubGlobal("fetch", async (u: string | Request) => { volani.push(typeof u === "string" ? u : u.url); return new Response("x", { status: 404 }); });
+    const r = await worker.fetch(new Request("https://lumen.appjobi.com/"), {}, { waitUntil: () => {} });
+    expect(r.status).toBe(404);
+    expect(volani[0]).toContain("public-site?service=lumen");
+  });
+
+  it("servis s vyhrazenou adresou web mít nemůže", () => {
+    for (const nazev of ["capture", "admin", "staging", "servisadmin", "rezervace"]) expect(prekazkaAdresyWebu(nazev), nazev).toContain("vyhrazená");
   });
 });
