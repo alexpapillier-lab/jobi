@@ -23,6 +23,7 @@ import { OwnerSettings } from "./Settings/OwnerSettings";
 import { Card, FieldLabel, TextInput, LanguagePicker } from "../lib/settingsUi";
 import { nastaveniZarukyZConfigu, normalizujMesice, VYCHOZI_ZARUKA_FIRMA, VYCHOZI_ZARUKA_SPOTREBITEL } from "../lib/zarukaOpravy";
 import { DphNastaveni } from "./Settings/DphNastaveni";
+import { SplatnostNastaveni } from "./Settings/SplatnostNastaveni";
 import { AutomatickaFakturaNastaveni } from "./Settings/AutomatickaFakturaNastaveni";
 import { SablonyDokumentuSection } from "./Settings/SablonyDokumentuSection";
 import { IntegrationsSettings } from "./Settings/IntegrationsSettings";
@@ -1256,6 +1257,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       {section.subsection === "service_billing" && (
         <>
           <DphNastaveni activeServiceId={activeServiceId} />
+          <SplatnostNastaveni activeServiceId={activeServiceId} />
           {activeServiceId && maModul("invoices") && <AutomatickaFakturaNastaveni activeServiceId={activeServiceId} smiUpravit={isAdmin} />}
           {activeServiceId && isAdmin && maModul("accounting") && <IntegrationsSettings activeServiceId={activeServiceId} />}
         </>

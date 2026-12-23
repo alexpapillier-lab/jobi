@@ -42,6 +42,10 @@ Co se stalo, uvidíte v historii zakázky („Automaticky vytvořena faktura FV�
 U odběratelů, kteří chtějí jednu fakturu za měsíc, zapněte na kartě zákazníka v části Fakturace **Souhrnná faktura za měsíc**. Jejich zakázky pak automatickou fakturu jednotlivě nedostanou. Prvního dne v měsíci jobi každému takovému zákazníkovi připraví koncept souhrnné faktury za vydané zakázky z minulého měsíce, zvlášť pro každou firmu. Zakázky, které už fakturu mají, se do ní nezapočítají. Hned ho připravíte tlačítkem **Připravit za minulý měsíc** v části Automatická faktura. Koncept zkontrolujete a vystavíte na stránce Faktury.
 
 
+## Splatnost
+
+Nová faktura má splatnost 14 dní od vystavení. Jiný počet dní nastavíte v **Nastavení → Firma → Fakturace a DPH → Splatnost faktur**. Platí pro faktury z aplikace, automatické faktury i faktury z API, pokud program splatnost sám nepošle. U jednotlivé faktury jde datum splatnosti v editoru změnit; už založených faktur se změna nastavení netýká.
+
 ## Odběratel z ARES
 
 Když v editoru faktury vypíšete odběrateli IČO, tlačítkem **Načíst z ARES** doplníte název firmy, DIČ a adresu z veřejného rejstříku. E-mail a telefon zůstanou, jak jste je napsali.
