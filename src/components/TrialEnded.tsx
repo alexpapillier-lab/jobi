@@ -6,6 +6,7 @@ import { SLEVA_ROCNI_PCT, TARIFY, cenaRocni, nactiMojePredplatne, nazevTarifu, p
 import { PrepinacPlatby } from "./PrepinacPlatby";
 import { formatCurrency } from "../lib/invoiceMath";
 import { textChyby } from "../utils/errorNormalizer";
+import { B } from "./vstupniVzhled";
 
 /**
  * Konec zkušebního období: aplikace se zamkne, dokud si servis nevybere plán.
@@ -140,7 +141,7 @@ export function TrialEnded({
               type="button"
               onClick={() => void pozadat()}
               disabled={busy}
-              style={{ width: "100%", padding: "12px 16px", borderRadius: 12, border: "none", background: busy ? "var(--muted)" : "var(--accent)", color: "#fff", fontWeight: 800, fontSize: 15, cursor: busy ? "wait" : "pointer" }}
+              style={{ width: "100%", padding: "12px 16px", borderRadius: 12, border: "none", background: busy ? "var(--muted)" : B.brand, color: busy ? "#fff" : B.ink, fontWeight: 800, fontSize: 15, cursor: busy ? "wait" : "pointer" }}
             >
               {busy ? "Odesílám…" : `Objednat tarif ${nazevTarifu(tarif)}`}
             </button>
