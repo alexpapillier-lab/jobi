@@ -6,14 +6,18 @@ import type { DocType, DocumentData, Party } from "./types.js";
 
 export type SampleKind = "short" | "long" | "empty";
 
+/**
+ * Smyšlený servis. Repozitář je veřejný – sem nepatří údaje žádné skutečné
+ * firmy ani osoby (doména example.cz je vyhrazená pro ukázky).
+ */
 const SERVICE: Party = {
-  name: "iSwap Repair Point Praha",
-  person: "Jakub Zima",
-  ico: "01028359",
-  address: "U Vokovické školy 299/4, 160 00 Praha",
-  phone: "+420 773 118 472",
-  email: "servis@iswap.cz",
-  web: "www.servis.iswap.cz",
+  name: "Ukázkový servis Praha",
+  person: "Petr Vzorný",
+  ico: "12345678",
+  address: "Ukázková 12, 110 00 Praha 1",
+  phone: "+420 123 456 789",
+  email: "servis@example.cz",
+  web: "www.example.cz",
 };
 
 const PHOTO = (label: string) =>
@@ -25,7 +29,11 @@ const LONG_TEXT =
   "Telefon přijat s nefunkční dotykovou vrstvou v pravém horním rohu displeje. Po rozebrání zjištěno mechanické poškození displeje a mírné prohnutí rámu; základní deska bez známek kontaktu s kapalinou, indikátory vlhkosti neaktivní. Kondice baterie 84 %, doporučena výměna do půl roku. Face ID funkční. ";
 
 export function sampleData(docType: DocType, kind: SampleKind = "short", service: Party = SERVICE): DocumentData {
-  const svc = { ...SERVICE, ...stripEmpty(service) };
+  // Servis, který o sobě něco vyplnil, uvidí v ukázce jen SVOJE údaje – prázdná
+  // pole se nedoplňují z ukázkového servisu (dřív se mu do hlavičky dostal
+  // cizí telefon a web). Ukázkový servis se použije jen když není vyplněno nic.
+  const vlastni = stripEmpty(service);
+  const svc = Object.keys(vlastni).length > 0 ? vlastni : SERVICE;
   if (kind === "empty") return { service: svc };
   const long = kind === "long";
 
@@ -112,7 +120,7 @@ export function sampleData(docType: DocType, kind: SampleKind = "short", service
     // Dlouhá ukázka: zakázka z objednávky na webu, zákazník list odsouhlasil
     // online – v kolonce podpisu převzetí je vidět, jak se to vytiskne.
     if (long) {
-      common.consent = { id: "ABC123", signedAt: "2026-10-13T12:32:00Z", method: "checkbox", source: "servis.iswap.cz", signerName: "Jan Novák", ip: "203.0.113.7", termsVersion: "v3", orderNumber: "SRV-2026-0123" };
+      common.consent = { id: "ABC123", signedAt: "2026-10-13T12:32:00Z", method: "checkbox", source: "servis.example.cz", signerName: "Jan Novák", ip: "203.0.113.7", termsVersion: "v3", orderNumber: "SRV-2026-0123" };
     }
   }
   return common;
