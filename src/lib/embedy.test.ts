@@ -8,8 +8,8 @@ import { adresyEmbedu, cenikSkript, formularSkript } from "../../supabase/functi
  * ověřit bez prohlížeče: platný JS, bezpečné vložení hodnot, izolované styly.
  */
 const PROD = "https://ijtvcgolsdsrquqbvjrz.supabase.co";
-const cenik = cenikSkript("iswap-praha", adresyEmbedu(PROD).katalogVerejny);
-const formular = formularSkript("iswap-praha", adresyEmbedu(PROD).formular, adresyEmbedu(PROD).katalog);
+const cenik = cenikSkript("ukazkovy-servis", adresyEmbedu(PROD).katalogVerejny);
+const formular = formularSkript("ukazkovy-servis", adresyEmbedu(PROD).formular, adresyEmbedu(PROD).katalog);
 
 function css(skript: string): string {
   // eslint-disable-next-line @typescript-eslint/no-implied-eval

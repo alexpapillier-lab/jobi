@@ -457,7 +457,7 @@ export type SouhrnCeniku = { znacek: number; kategorii: number; modelu: number; 
 
 /**
  * Ceník z API ZL (`/api/rest/device-type/{id}`, odpověď `{ response: … }`).
- * Model stejného jména ve dvou kategoriích (u iSwapu prázdná „Apple Watch“
+ * Model stejného jména ve dvou kategoriích (u jednoho servisu prázdná „Apple Watch“
  * vedle staré „Watch“ s ceníkem) se bere jednou – přednost má ten s ceníkem.
  * Model bez ceníku dostane řádek bez opravy (Jobi ho jen založí).
  */

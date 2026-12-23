@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Button, Card, Input, PageHeader, Pill } from "../../components/ui";
 import { DocumentIcon, DownloadIcon, PlusIcon } from "../../components/icons";
 import { formatCurrency } from "../../lib/invoiceMath";
+import { zobrazCislo } from "../../lib/invoiceNumbering";
 import {
   KIND_COLORS,
   KIND_LABELS,
@@ -560,10 +561,10 @@ function InvoiceRow({ invoice: inv, today, vybrana, onOpen, dataTour }: { invoic
             e.stopPropagation();
             onOpen();
           }}
-          aria-label={`${KIND_LABELS[kind]} ${inv.number || "koncept"}`}
+          aria-label={`${KIND_LABELS[kind]} ${zobrazCislo(inv.number) || "koncept"}`}
           style={{ font: "inherit", fontWeight: 700, color: "var(--text)", background: "none", border: 0, padding: 0, cursor: "pointer" }}
         >
-          <span>{inv.number || "Bez čísla"}</span>
+          <span>{zobrazCislo(inv.number) || "Bez čísla"}</span>
         </button>
         {kind !== "invoice" && (
           <span style={{ marginLeft: "var(--space-2)" }}>
@@ -604,9 +605,9 @@ function InvoiceCard({ invoice: inv, today, onOpen, dataTour }: { invoice: Invoi
   // Na kartě je málo místa – u zaplacené stačí datum úhrady.
   const spl = status === "paid" && inv.paid_at ? { text: `zaplaceno ${formatDate(inv.paid_at)}`, tone: "success" as const } : splatnostText(inv, status, today);
   return (
-    <button type="button" className="fa-karta" data-tour={dataTour} data-po-splatnosti={status === "overdue"} onClick={onOpen} aria-label={`${KIND_LABELS[kind]} ${inv.number || "koncept"}`} style={{ opacity: status === "cancelled" ? 0.7 : 1 }}>
+    <button type="button" className="fa-karta" data-tour={dataTour} data-po-splatnosti={status === "overdue"} onClick={onOpen} aria-label={`${KIND_LABELS[kind]} ${zobrazCislo(inv.number) || "koncept"}`} style={{ opacity: status === "cancelled" ? 0.7 : 1 }}>
       <span style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap", minWidth: 0 }}>
-        <span style={{ fontWeight: 700, whiteSpace: "nowrap" }}>{inv.number || "Bez čísla"}</span>
+        <span style={{ fontWeight: 700, whiteSpace: "nowrap" }}>{zobrazCislo(inv.number) || "Bez čísla"}</span>
         {kind !== "invoice" && <KindPill kind={kind} />}
       </span>
       <span style={{ fontWeight: 800, textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", textDecoration: status === "cancelled" ? "line-through" : undefined }}>

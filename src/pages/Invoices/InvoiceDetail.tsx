@@ -5,6 +5,7 @@ import { PROVIDER_LABELS, type IntegrationProvider } from "../../lib/integration
 import { CheckIcon, ChevronDownIcon, DocumentIcon, EditIcon, LinkIcon, MailIcon, TrashIcon, XIcon } from "../../components/icons";
 import { OverflowMenu, type OverflowMenuItem } from "../../components/orders/OverflowMenu";
 import { formatCurrency } from "../../lib/invoiceMath";
+import { zobrazCislo } from "../../lib/invoiceNumbering";
 import { zkopirovat } from "../../lib/schranka";
 import { pluralZakazky, pocetZakazek } from "../../lib/souhrnnaFaktura";
 import { InvoicePrintMenu } from "./InvoicePrintMenu";
@@ -131,7 +132,7 @@ export function InvoiceDetail({
       <div style={{ flex: 1, background: "rgba(0,0,0,0.4)" }} onClick={onClose} />
       <div
         role="dialog"
-        aria-label={`${KIND_LABELS[kind]} ${inv.number}`}
+        aria-label={`${KIND_LABELS[kind]} ${zobrazCislo(inv.number)}`}
         className="fa-detail"
         style={{
           width: 520,
@@ -147,7 +148,7 @@ export function InvoiceDetail({
           <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "var(--space-3)", marginBottom: "var(--space-2)" }}>
             <div style={{ minWidth: 0 }}>
               <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap" }}>
-                <h2 style={{ margin: 0, fontSize: "var(--text-xl)", fontWeight: 800, color: "var(--text)" }}>{inv.number}</h2>
+                <h2 style={{ margin: 0, fontSize: "var(--text-xl)", fontWeight: 800, color: "var(--text)" }}>{zobrazCislo(inv.number)}</h2>
                 {kind !== "invoice" && <KindPill kind={kind} />}
                 <StatusPill status={status} />
               </div>
@@ -299,7 +300,7 @@ export function InvoiceDetail({
                     style={{ display: "flex", justifyContent: "space-between", gap: "var(--space-3)", alignItems: "center", padding: "6px 8px", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", background: "var(--panel-2)", color: "var(--text)", cursor: "pointer", textAlign: "left", fontFamily: "inherit", fontSize: "var(--text-sm)" }}
                   >
                     <span style={{ minWidth: 0 }}>
-                      <span style={{ fontWeight: 700 }}>{KIND_LABELS[asKind(r)]} {r.number}</span>
+                      <span style={{ fontWeight: 700 }}>{KIND_LABELS[asKind(r)]} {zobrazCislo(r.number)}</span>
                       <span style={{ color: "var(--muted)" }}> · {popisVazby(inv, r)}</span>
                     </span>
                     <span style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-2)", flexShrink: 0 }}>

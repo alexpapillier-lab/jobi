@@ -569,7 +569,7 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
    * Pojistka proti dvojímu založení. Založení trvá několik volání (zákazník,
    * číslo, zápis, fotky) a na pomalé síti i pár sekund; tlačítko Vytvořit
    * zatím zůstávalo aktivní, takže druhé kliknutí nebo ⌘/Ctrl+Enter založilo
-   * stejnou zakázku podruhé s dalším číslem (iSwap Praha IRP26000373/374,
+   * stejnou zakázku podruhé s dalším číslem (servis v Praze IRP26000373/374,
    * 10. 11. 2026). Dokud jedno založení běží, další se odmítne.
    */
   const zakladaSeRef = useRef(false);

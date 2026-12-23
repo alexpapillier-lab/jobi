@@ -1,13 +1,13 @@
 /**
  * DPD GeoAPI v1 – čistá logika pro přepravu mezi pobočkami (Zásilky).
  *
- * Převzato z ověřené „Přepravy Praha ↔ Brno“ na servis.iswap
+ * Převzato z ověřené „Přepravy Praha ↔ Brno“ na servis.example
  * (functions/api/admin/internal-shipments.js): stejné typy zásilek,
  * stejný plátce i postup objednání svozu. Tady jen to, co jde testovat bez
  * sítě; volání DPD dělá edge funkce zasilka-dpd.
  *
  * Varianta podle toho, jestli je pobočka odeslání registrovaná adresa DPD
- * účtu (u iSwapu Praha ano, Brno ne – zjištěno na servis.iswap 23. 10.):
+ * účtu (u pražské pobočky ano, Brno ne – zjištěno na servis.example 23. 10.):
  *
  *   registrovaná, štítek  = „Standard“ + shopToHome (podání ve výdejně i
  *                           předání kurýrovi); když DPD Shop to Home odmítne,
@@ -17,7 +17,7 @@
  *                           přiveze kurýr, tisk DPD odmítá)
  *
  * Kurýr je od 9. 11. 2026 v obou směrech stejný jako zákaznický svoz na
- * servis.iswap.cz (confirm-order.js, dpdPickup): Collection, odesílatel =
+ * servis.example.cz (confirm-order.js, dpdPickup): Collection, odesílatel =
  * adresa pobočky, plátce jen DSW. Přání majitele – zákaznické svozy ho
  * nestojí 300 Kč jako dřívější svoz z Brna. Standard se svozem z registrované
  * adresy se pro kurýra už nepoužívá, ani když je pobočka u DPD registrovaná.
@@ -71,7 +71,7 @@ export const DPD_URL = { ostre: "https://geoapi.dpd.cz/v1", test: "https://geoap
 
 /**
  * Tisk štítků: arch A4 se čtyřmi pozicemi A6, štítek začíná v levém horním
- * rohu – tiskne se na štítkový papír 4×A6 (jako na servis.iswap, 7753e77).
+ * rohu – tiskne se na štítkový papír 4×A6 (jako na servis.example, 7753e77).
  * Samotné A6 se z běžné tiskárny vytisklo zvětšené přes celou A4.
  */
 export const TISK_STITKU = { printType: "PDF", printProperties: { pageSize: "A4", labelsPerPage: 4 } } as const;
@@ -144,7 +144,7 @@ export function teloZasilky(p: {
   adresaPlatce: AdresaPlatce;
   /**
    * Příjemce je registrovaná adresa účtu (Brno → Praha). Pak se zásilka
-   * posílá přesně jako zákaznický svoz na servis.iswap.cz: plátce jen
+   * posílá přesně jako zákaznický svoz na servis.example.cz: plátce jen
    * zákazník (DSW), bez adresy plátce.
    */
   prijemceJeUcet?: boolean;
@@ -155,7 +155,7 @@ export function teloZasilky(p: {
     deliveryOptions: { completeness: "CompleteOnly" },
     references: { ref1: p.reference, ...(poznamka ? { ref2: poznamka } : {}) },
     receiver: p.prijemce,
-    // Váhu DPD nevyžaduje – 1 kg na balík jako na servis.iswap.
+    // Váhu DPD nevyžaduje – 1 kg na balík jako na servis.example.
     parcels: Array.from({ length: p.balicku }, () => ({ references: { ref1: p.reference }, weightGrams: 1000 })),
   };
   if (p.varianta === "standard_shop" || p.varianta === "standard") {
@@ -173,7 +173,7 @@ export function teloZasilky(p: {
     shipmentType: p.varianta === "collection" ? "Collection" : "Return",
     sender: p.odesilatel,
     // Příjemce je adresa účtu (Brno → Praha): stejně jako zákaznický svoz na
-    // servis.iswap.cz jen DSW. Jinak (Praha → Brno) by DPD vrátilo
+    // servis.example.cz jen DSW. Jinak (Praha → Brno) by DPD vrátilo
     // ShipmentSpecificationError – plátce pak nese registrovanou adresu.
     payer: p.prijemceJeUcet ? { customer: { dsw: p.dsw } } : { customer: { dsw: p.dsw }, customerAddress: p.adresaPlatce },
     ...(p.varianta === "return" ? { services: { dpdReturn: true } } : {}),
@@ -212,7 +212,7 @@ export function registrovanaAdresa(seznam: unknown, psc: string | null | undefin
 
 /**
  * Plátce z GET /customers/{dsw}/addresses. Bez registrované adresy vrací DPD
- * u interní zásilky ShipmentSpecificationError (audit servis.iswap 23. 10.).
+ * u interní zásilky ShipmentSpecificationError (audit servis.example 23. 10.).
  * Přednost má adresa s PSČ hlavní pobočky; když API nic nevrátí, pošle se
  * fyzická adresa (schéma Payer Specs to dovoluje).
  */
@@ -251,7 +251,7 @@ export type StavZTrackingu = { status?: "in_transit" | "delivered"; text?: strin
 
 /* Kód 18 („additional information“) zapisuje DPD už při vytvoření štítku a 91
    je administrativní – nejsou to pohyby balíku. Stejně jako dpd-delivery-sync
-   na servis.iswap se bere poslední jiná událost, 18/91 jen když nic jiného není. */
+   na servis.example se bere poslední jiná událost, 18/91 jen když nic jiného není. */
 const INFORMACNI_KODY = new Set(["18", "91"]);
 
 function jeDoruceni(code: string, text: string): boolean {

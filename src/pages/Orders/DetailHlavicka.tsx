@@ -11,7 +11,7 @@ import { Button } from "../../components/ui";
 import { StatusPicker, PrintMenu, OverflowMenu } from "../../components/orders";
 import { CopyButton } from "../../components/CopyButton";
 import { PresenceAvatars } from "../../components/PresenceAvatars";
-import { ChatIcon, CheckIcon, CoinsIcon, DeviceIcon, DocumentIcon, EditIcon, HistoryIcon, InboxIcon, LinkIcon, PhoneIcon, PinIcon, SaveIcon, SearchIcon, TrashIcon } from "../../components/icons";
+import { ChatIcon, CheckIcon, ChevronDownIcon, CoinsIcon, DeviceIcon, DocumentIcon, EditIcon, HistoryIcon, InboxIcon, LinkIcon, PhoneIcon, PinIcon, SaveIcon, SearchIcon, TrashIcon } from "../../components/icons";
 import { formatCZ } from "../../components/tickets";
 import { TicketDniVeStavu } from "../../components/tickets/fields";
 import { dniVeStavu, type NastaveniDniVeStavu } from "../../lib/dniVeStavu";
@@ -114,6 +114,8 @@ type Props = {
   setDeleteTicketId: React.Dispatch<React.SetStateAction<string | null>>;
   setDeleteDialogOpen: React.Dispatch<React.SetStateAction<boolean>>;
   handleCloseDetail: () => Promise<void>;
+  /** Nový vzhled: pořadí v seznamu a přechod na sousední zakázku bez zavírání okna. */
+  navigace?: { pozice: number; celkem: number; onPredchozi?: () => void; onDalsi?: () => void };
 };
 
 export function DetailHlavicka({
@@ -178,13 +180,14 @@ export function DetailHlavicka({
   setDeleteTicketId,
   setDeleteDialogOpen,
   handleCloseDetail,
+  navigace,
 }: Props) {
   /* Ukázková zakázka z Prvních kroků: SMS, platba ani faktura se u ní
      nenabízí – databáze by je stejně odmítla (tickets.ukazka). */
   const ukazka = !detailedClaim && !!(detailedTicket?.ukazka ?? otevrenaZeSeznamu?.ukazka);
   return (
     <div style={{ flex: "0 0 auto", display: "flex", flexDirection: isNarrow ? "column" : "row", justifyContent: "space-between", gap: isNarrow ? 10 : 12, alignItems: isNarrow ? "stretch" : "flex-start", zIndex: 5, background: "var(--panel)", padding: 18, paddingBottom: 12, borderBottom: "1px solid var(--border)" }}>
-      <div style={{ minWidth: 0, paddingRight: 44 }}>
+      <div style={{ minWidth: 0, paddingRight: navigace && isNarrow ? 120 : 44 }}>
         {/* Zalamovat: stav, firma, pobočka a kolegové se jinak v úzkém detailu
             vysunou přes tlačítka vpravo (štítek firmy překrýval „Upravit“). */}
         <div style={{ fontWeight: 950, fontSize: 18, color: "var(--text)", display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
@@ -362,7 +365,7 @@ export function DetailHlavicka({
         )}
       </div>
 
-      <div style={{ display: "flex", gap: 10, alignItems: "center", /* Na mobilu se tlačítka nesmí lámat pod sebe – sloupec sežral šířku a název zakázky se zmáčkl na pár znaků. Radši jedna řada, kterou lze posunout. */ flexWrap: isNarrow ? "nowrap" : "wrap", overflowX: isNarrow ? "auto" : "visible", paddingRight: isNarrow ? 0 : 70, paddingBottom: isNarrow ? 2 : 0 }}>
+      <div style={{ display: "flex", gap: 10, alignItems: "center", /* Na mobilu se tlačítka nesmí lámat pod sebe – sloupec sežral šířku a název zakázky se zmáčkl na pár znaků. Radši jedna řada, kterou lze posunout. */ flexWrap: isNarrow ? "nowrap" : "wrap", overflowX: isNarrow ? "auto" : "visible", paddingRight: isNarrow ? 0 : navigace ? 200 : 70, paddingBottom: isNarrow ? 2 : 0 }}>
         {detailedClaim ? (
           isEditingClaim ? (
             <>
@@ -642,6 +645,17 @@ export function DetailHlavicka({
         )}
       </div>
 
+      {navigace && (
+        <div className="zak-okno__poradi">
+          <span className="zaz-panel__poradi">{navigace.pozice} z {navigace.celkem}</span>
+          <button type="button" className="zaz-panel__tl" aria-label="Předchozí zakázka" title="Předchozí zakázka v seznamu" disabled={!navigace.onPredchozi} onClick={navigace.onPredchozi}>
+            <ChevronDownIcon size={16} />
+          </button>
+          <button type="button" className="zaz-panel__tl zaz-panel__tl--dalsi" aria-label="Další zakázka" title="Další zakázka v seznamu" disabled={!navigace.onDalsi} onClick={navigace.onDalsi}>
+            <ChevronDownIcon size={16} />
+          </button>
+        </div>
+      )}
       {/* Close button - uvnitř náhledu, s odsazením aby nezasahoval mimo */}
       <Button variant="soft"
         onClick={handleCloseDetail} style={{ position: "absolute", top: 10, right: 10, zIndex: 2 }}

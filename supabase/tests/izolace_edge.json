@@ -150,6 +150,9 @@
     "public-catalog": {
       "poznamka": "slug servisu B, který veřejný ceník zapnutý nemá"
     },
+    "public-site": {
+      "poznamka": "slug servisu B, který nárok web_stranky nemá a web nezveřejnil – 404 se stejným tvarem jako neexistující adresa"
+    },
     "public-docs": {
       "smi_2xx": "statická dokumentace veřejného API"
     },

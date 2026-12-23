@@ -87,6 +87,20 @@ Tlačítko **Export pro účetní** stáhne doklady podle nastaveného filtru ja
 Kromě běžné faktury vystavíte **zálohovou fakturu** (třeba na drahý díl) a po zaplacení ji jedním kliknutím vyúčtujete – záloha se odečte. K vystavené faktuře jde vystavit **dobropis**: převezme položky faktury se zápornou cenou, takže stačí smazat nebo upravit, co se nevrací. Dobropisy dohromady nesmí přesáhnout částku faktury a fakturu, která dobropis má, nejde stornovat. Každý druh má vlastní číselnou řadu (FV, ZF, DB) a doklady na sebe odkazují.
 
 
+## Číslo faktury
+
+Koncept číslo nemá – v seznamu je vidět jako **Koncept**. Číslo z řady dostane doklad až ve chvíli, kdy ho **vystavíte**. Čísla tak jdou po sobě podle toho, jak doklady skutečně vystavujete, a smazaný koncept nenechá v řadě díru. Každý druh dokladu má vlastní řadu (faktury FV, zálohové faktury ZF, dobropisy DB) a každá firma servisu také. Rok v čísle je rok **data vystavení**, ne den, kdy na Vystavit kliknete: faktura s datem vystavení v prosinci, kterou vystavíte až v lednu, dostane další číslo loňské řady. Vystavit jde doklad s datem vystavení v loňském, letošním nebo příštím roce; jiný rok aplikace odmítne – upravte datum vystavení.
+
+Vlastní číslo můžete napsat do pole **Číslo faktury** v části Údaje dokladu; takové číslo se při vystavení nemění. Variabilní symbol se doplní z čísla, pokud ho nevyplníte sami.
+
+Faktury, kterým uběhla splatnost, se označí **Po splatnosti** samy – není potřeba stránku Faktury otevírat.
+
+## Vystavený doklad se nemění
+
+Upravit a smazat jde jen **koncept**. Jakmile doklad vystavíte, jeho číslo, data, odběratel, položky ani částky už změnit nejdou – hlídá to přímo databáze, ne jen tlačítka v aplikaci. Chybu opravíte **dobropisem** a novou fakturou. Vystavený doklad nejde ani smazat: buď ho stornujete (zůstane v přehledu přeškrtnutý), nebo k němu vystavíte dobropis. Stornovaný doklad už zpět nevrátíte a zaplacenou fakturu stornovat nejde – nejdřív vraťte úhradu.
+
+Dál jde měnit stav dokladu (odesláno, zaplaceno), způsob a datum úhrady a interní poznámka.
+
 ## Variabilní symbol
 
 **Variabilní symbol** se odvodí z čísla dokladu a vpředu má číslici druhu: 1 pro fakturu, 2 pro zálohovou, 3 pro dobropis. Faktura FV2026-0001 tak má symbol 120260001. Bez toho by faktura a zálohová faktura se stejným pořadovým číslem měly symbol shodný a banka by platby nerozeznala. Symbol si můžete u konkrétního dokladu přepsat.
