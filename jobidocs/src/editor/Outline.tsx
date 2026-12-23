@@ -4,6 +4,7 @@
  * lze bloky řadit i tady.
  */
 import { useState } from "react";
+import { klavesaJakoKlik } from "../components/klavesy";
 import { SLOT_LABELS, type Block, type SlotName, type Template } from "../../core/index";
 import type { Selection } from "./Canvas";
 import { blockLabel, slotItemLabel, BLOCK_TYPE_LABELS } from "./templateOps";
@@ -29,14 +30,14 @@ export function Outline({ template, selection, onSelect, onMoveBlock, onAddBlock
   const renderSlotGroup = (slots: SlotName[]) =>
     slots.map((slot) => (
       <div key={slot}>
-        <div className={`ol-slot ${isSel("slot", slot) ? "active" : ""}`} onClick={() => onSelect({ kind: "slot", id: slot })} role="button" tabIndex={0}>
+        <div className={`ol-slot ${isSel("slot", slot) ? "active" : ""}`} onClick={() => onSelect({ kind: "slot", id: slot })} role="button" tabIndex={0} onKeyDown={klavesaJakoKlik}>
           <span>{SLOT_LABELS[slot]}</span>
           <button type="button" className="icon-btn count" title="Přidat prvek" onClick={(e) => { e.stopPropagation(); onAddSlotItem(slot); }}>
             +
           </button>
         </div>
         {template.slots[slot].map((item) => (
-          <div key={item.id} className={`ol-item nested ${isSel("slotItem", item.id) ? "active" : ""}`} onClick={() => onSelect({ kind: "slotItem", id: item.id })} role="button" tabIndex={0}>
+          <div key={item.id} className={`ol-item nested ${isSel("slotItem", item.id) ? "active" : ""}`} onClick={() => onSelect({ kind: "slotItem", id: item.id })} role="button" tabIndex={0} onKeyDown={klavesaJakoKlik}>
             <span>{slotItemLabel(item)}</span>
           </div>
         ))}
@@ -52,6 +53,7 @@ export function Outline({ template, selection, onSelect, onMoveBlock, onAddBlock
           onClick={() => onSelect({ kind: "block", id: b.id })}
           role="button"
           tabIndex={0}
+          onKeyDown={klavesaJakoKlik}
           draggable={!nested}
           onDragStart={(e) => {
             if (nested) return;
