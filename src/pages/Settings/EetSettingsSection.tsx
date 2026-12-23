@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Button, Card, Input, Segmented, SettingRow, SettingRows } from "../../components/ui";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Button, Card, Input, Pill, Segmented, SettingRow, SettingRows } from "../../components/ui";
 import { showToast } from "../../components/Toast";
 import { useBranches } from "../../context/BranchContext";
 import { useFirmy } from "../../lib/firmy";
 import { safeLoadCompanyData } from "../../lib/companyData";
 import {
+  ChybaEet,
   coChybi,
+  eicProZobrazeni,
+  krokyEet,
+  nactiZkusebniPlatbyEet,
   dniDoKonceCertifikatu,
   jednotkaVypadaPlatne,
   nactiNastaveniEet,
@@ -38,15 +42,20 @@ const REZIMY: Array<{ value: EetRezim; label: string }> = [
 
 const datum = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("cs-CZ") : "—");
 
-/** Poplatník EET: firma (null = hlavní), nebo pobočka s vlastním IČO (jako na dokladech). */
+/** Poplatník EET: firma (null = hlavní), nebo pobočka s vlastním IČO, které nikdo jiný v servisu nemá. */
 type FirmaEet = { firmaId: string | null; branchId: string | null; nazev: string; dic: string };
+
+const klicFirmy = (f: Pick<FirmaEet, "firmaId" | "branchId">) => (f.branchId ? `p-${f.branchId}` : f.firmaId ?? "hlavni");
+const OK = "var(--success-text, #15803d)";
+const CHYBI = "var(--danger-text, var(--danger))";
 
 /**
  * Nastavení → Doplňkové služby → EET.
  *
- * Každá fakturující firma (hlavní + Firmy) má vlastní nastavení: kdo tržby
- * eviduje (Jobi / jiný systém / nikdo), EIČ, čísla evidenčních jednotek
- * (provozoven) a pokladní certifikát. Výchozí stav je „Neeviduje“.
+ * Jedna karta na poplatníka (IČO): kdo tržby eviduje, nahoře pokladní
+ * certifikát a EIČ (doplní se z certifikátu), pod tím čísla provozoven po
+ * pobočkách. Nahoře přehled, co komu chybí. Firmy, které neevidují, jsou
+ * sbalené do jednoho řádku. Výchozí stav je „Neeviduje“.
  * Ostrou evidenci zatím nejde zapnout – nejdřív zkouška na Playgroundu.
  */
 export function EetSettingsSection({ activeServiceId }: { activeServiceId: string }) {
@@ -54,13 +63,16 @@ export function EetSettingsSection({ activeServiceId }: { activeServiceId: strin
   const { branches, isMulti } = useBranches();
   const [nastaveni, setNastaveni] = useState<EetNastaveni[]>([]);
   const [jednotky, setJednotky] = useState<EetJednotka[]>([]);
+  const [zkousky, setZkousky] = useState<Map<string, number>>(new Map());
   const [nacteno, setNacteno] = useState(false);
+  const [rozbalene, setRozbalene] = useState<ReadonlySet<string>>(new Set());
 
   const nacti = useCallback(async () => {
     try {
       const r = await nactiNastaveniEet(activeServiceId);
       setNastaveni(r.nastaveni);
       setJednotky(r.jednotky);
+      setZkousky(await nactiZkusebniPlatbyEet(r.nastaveni.filter((n) => n.rezim === "jobi").map((n) => n.id)));
     } catch (e) {
       showToast(e instanceof Error ? e.message : "Nastavení EET se nepodařilo načíst.", "error");
     } finally {
@@ -82,6 +94,15 @@ export function EetSettingsSection({ activeServiceId }: { activeServiceId: strin
   // Samostatná pobočka eviduje pod sebou; firmám zbývají pobočky bez IČO a pobočky se shodným IČO.
   const pobockyFirem = isMulti ? branches.filter((b) => !samostatnyPoplatnik(b.ico, hlavni.ico, icaFirem)).map((b) => ({ id: b.id, nazev: b.name })) : [];
 
+  const sNastavenim = seznam.map((f) => ({ f, n: nastaveniFirmy(nastaveni, f.firmaId, f.branchId), klic: klicFirmy(f) }));
+  const jeSbalena = (x: { n: EetNastaveni | null; klic: string }) => (x.n?.rezim ?? "vypnuto") === "vypnuto" && !rozbalene.has(x.klic);
+  const karty = sNastavenim.filter((x) => !jeSbalena(x));
+  const sbalene = sNastavenim.filter(jeSbalena);
+  const rozbal = (klic: string) => {
+    setRozbalene((s) => new Set(s).add(klic));
+    window.setTimeout(() => document.getElementById(`eet-${klic}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
+
   return (
     <div style={{ display: "grid", gap: "var(--space-4)" }}>
       <Card>
@@ -93,44 +114,110 @@ export function EetSettingsSection({ activeServiceId }: { activeServiceId: strin
             Podrobný postup je v Nápovědě (článek „EET 2.0 v Jobi“).
           </>}
         />
+        {nacteno ? (
+          <div style={{ display: "grid", gap: 8 }} role="list" aria-label="Přehled EET po firmách">
+            {sNastavenim.map(({ f, n, klic }) => (
+              <RadekPrehledu key={klic} firma={f} nastaveni={n} jednotky={jednotky} zkusebnich={n ? zkousky.get(n.id) ?? 0 : 0} onOtevrit={() => rozbal(klic)} />
+            ))}
+          </div>
+        ) : null}
       </Card>
-      {!nacteno ? null : seznam.map((f) => (
-        <FirmaKarta
-          key={f.branchId ? `p-${f.branchId}` : f.firmaId ?? "hlavni"}
-          serviceId={activeServiceId}
-          firma={f}
-          nastaveni={nastaveniFirmy(nastaveni, f.firmaId, f.branchId)}
-          jednotky={jednotky}
-          pobocky={f.branchId ? [] : pobockyFirem}
-          onZmena={nacti}
-        />
+      {!nacteno ? null : karty.map(({ f, n, klic }) => (
+        <div key={klic} id={`eet-${klic}`} style={{ scrollMarginTop: 12 }}>
+          <FirmaKarta
+            serviceId={activeServiceId}
+            firma={f}
+            nastaveni={n}
+            jednotky={jednotky}
+            pobocky={f.branchId ? [] : pobockyFirem}
+            vychoziRezim={rozbalene.has(klic) ? "jobi" : undefined}
+            onZmena={nacti}
+          />
+        </div>
       ))}
+      {nacteno && sbalene.length > 0 && (
+        <Card>
+          <CardHeader title="Neevidují" description="Firmy, které tržby neevidují. Když některá začne přijímat platby hotově nebo kartou, nastavte jí EET." />
+          <div style={{ display: "grid" }}>
+            {sbalene.map(({ f, klic }, i) => (
+              <div key={klic} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "8px 0", borderTop: i ? "1px solid var(--border)" : undefined }}>
+                <span style={{ flex: "1 1 200px", minWidth: 0, fontSize: 14, fontWeight: 700, overflowWrap: "anywhere" }}>{f.nazev}</span>
+                <span style={{ fontSize: 13, color: "var(--muted)" }}>Neeviduje</span>
+                <Button size="sm" variant="ghost" onClick={() => rozbal(klic)} aria-label={`Nastavit EET – ${f.nazev}`}>Nastavit</Button>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
     </div>
   );
 }
 
-function FirmaKarta({ serviceId, firma, nastaveni: n, jednotky, pobocky, onZmena }: {
+/** Řádek přehledu: firma a čtyři kroky (certifikát, provozovna, zkušební platba, ostrý provoz). */
+function RadekPrehledu({ firma, nastaveni: n, jednotky, zkusebnich, onOtevrit }: {
+  firma: FirmaEet;
+  nastaveni: EetNastaveni | null;
+  jednotky: EetJednotka[];
+  zkusebnich: number;
+  onOtevrit: () => void;
+}) {
+  const rezim = n?.rezim ?? "vypnuto";
+  return (
+    <div role="listitem" style={{ display: "flex", gap: "6px 10px", alignItems: "center", flexWrap: "wrap", padding: "8px 10px", border: "1px solid var(--border)", borderRadius: "var(--radius-md, 10px)", background: "var(--panel-2)" }}>
+      <span style={{ flex: "1 1 180px", minWidth: 0, fontWeight: 800, fontSize: 14, overflowWrap: "anywhere" }}>{firma.nazev}</span>
+      {n && rezim === "jobi" ? (
+        <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          {krokyEet(n, jednotky, zkusebnich).map((k) => (
+            <Pill key={k.klic} dot color={k.hotovo ? OK : k.klic === "ostry" || k.klic === "zkouska" ? undefined : CHYBI}>
+              {k.nazev}: {k.text}
+            </Pill>
+          ))}
+        </span>
+      ) : rezim === "externi" ? (
+        <span style={{ fontSize: 13, color: "var(--muted)" }}>Eviduje jiný systém{n?.externiNazev ? ` (${n.externiNazev})` : ""}</span>
+      ) : (
+        <>
+          <span style={{ fontSize: 13, color: "var(--muted)" }}>Neeviduje</span>
+          <Button size="sm" variant="ghost" onClick={onOtevrit} aria-label={`Nastavit EET v přehledu – ${firma.nazev}`}>Nastavit</Button>
+        </>
+      )}
+    </div>
+  );
+}
+
+function FirmaKarta({ serviceId, firma, nastaveni: n, jednotky, pobocky, vychoziRezim, onZmena }: {
   serviceId: string;
   firma: FirmaEet;
   nastaveni: EetNastaveni | null;
   jednotky: EetJednotka[];
   pobocky: Array<{ id: string; nazev: string }>;
+  /** Karta otevřená tlačítkem „Nastavit“ začíná rovnou na „Eviduje Jobi“ (neuloženo). */
+  vychoziRezim?: EetRezim;
   onZmena: () => Promise<void>;
 }) {
-  const [rezim, setRezim] = useState<EetRezim>(n?.rezim ?? "vypnuto");
-  const [eic, setEic] = useState(n?.eic ?? (firma.dic.toUpperCase().startsWith("CZ") ? firma.dic.replace(/\s/g, "").toUpperCase() : ""));
+  const eicZDic = firma.dic.toUpperCase().startsWith("CZ") ? firma.dic.replace(/\s/g, "").toUpperCase() : "";
+  const ulozenyRezim: EetRezim = n?.rezim ?? "vypnuto";
+  const [rezim, setRezim] = useState<EetRezim>(ulozenyRezim === "vypnuto" && vychoziRezim ? vychoziRezim : ulozenyRezim);
+  const [eic, setEic] = useState(n?.eic ?? eicZDic);
   const [externi, setExterni] = useState(n?.externiNazev ?? "");
   const [dysko, setDysko] = useState(n?.dyskoEvidovat ?? true);
   const [pracuji, setPracuji] = useState(false);
 
+  // Rozpracovaná volba se nesmí ztratit, když se mezitím jen založí řádek
+  // nastavení (nahrání certifikátu před zapnutím) – proto podle uloženého režimu.
+  const predchoziRezim = useRef(ulozenyRezim);
   useEffect(() => {
-    setRezim(n?.rezim ?? "vypnuto");
+    if (predchoziRezim.current === ulozenyRezim) return;
+    predchoziRezim.current = ulozenyRezim;
+    setRezim(ulozenyRezim);
+  }, [ulozenyRezim]);
+  useEffect(() => {
     if (n?.eic) setEic(n.eic);
     setExterni(n?.externiNazev ?? "");
     setDysko(n?.dyskoEvidovat ?? true);
-  }, [n?.id, n?.rezim, n?.eic, n?.externiNazev, n?.dyskoEvidovat]);
+  }, [n?.id, n?.eic, n?.externiNazev, n?.dyskoEvidovat]);
 
-  const zmeneno = rezim !== (n?.rezim ?? "vypnuto") || (rezim === "jobi" && eic !== (n?.eic ?? "")) || (rezim === "externi" && externi !== (n?.externiNazev ?? "")) || (rezim === "jobi" && dysko !== (n?.dyskoEvidovat ?? true));
+  const zmeneno = rezim !== ulozenyRezim || (rezim === "jobi" && eic !== (n?.eic ?? "")) || (rezim === "externi" && externi !== (n?.externiNazev ?? "")) || (rezim === "jobi" && dysko !== (n?.dyskoEvidovat ?? true));
 
   const ulozit = async () => {
     setPracuji(true);
@@ -150,8 +237,17 @@ function FirmaKarta({ serviceId, firma, nastaveni: n, jednotky, pobocky, onZmena
     }
   };
 
+  // Certifikát a provozovny jdou vyplnit dřív, než se EET zapne: řádek nastavení
+  // se založí vypnutý a EIČ se pak doplní z certifikátu.
+  const zajistiNastaveni = async (): Promise<string> => {
+    if (n) return n.id;
+    const novy = await ulozNastaveniEet({ serviceId, firmaId: firma.firmaId, branchId: firma.branchId, rezim: "vypnuto", prostredi: "playground", eic: null });
+    return novy.id;
+  };
+
   const chybi = n ? coChybi(n, jednotky) : [];
   const dni = n ? dniDoKonceCertifikatu(n) : null;
+  const chybiEic = rezim === "jobi" && !eic.trim();
 
   return (
     <Card>
@@ -160,7 +256,7 @@ function FirmaKarta({ serviceId, firma, nastaveni: n, jednotky, pobocky, onZmena
         description={n?.rezim === "jobi"
           ? <>
               Eviduje Jobi od {datum(n.aktivniOd)} · {n.prostredi === "playground" ? "Playground (zkušební, nic se neeviduje)" : "ostrý provoz"}
-              {chybi.length ? <strong style={{ color: "var(--danger-text, var(--danger))" }}> · chybí {chybi.join(", ")}</strong> : null}
+              {chybi.length ? <strong style={{ color: CHYBI }}> · chybí {chybi.join(", ")}</strong> : null}
             </>
           : n?.rezim === "externi" ? `Tržby eviduje jiný systém${n.externiNazev ? ` (${n.externiNazev})` : ""} – Jobi je neposílá.` : "EET je vypnutá."}
       />
@@ -170,115 +266,129 @@ function FirmaKarta({ serviceId, firma, nastaveni: n, jednotky, pobocky, onZmena
           description="„Jiný systém“ = platby evidujete jinou pokladnou nebo terminálem s EET; Jobi je pak neposílá, aby nebyly dvakrát."
           control={<Segmented<EetRezim> value={rezim} onChange={setRezim} ariaLabel={`Evidence EET – ${firma.nazev}`} options={REZIMY} size="sm" />}
         />
-        {rezim === "jobi" && (
-          <SettingRow
-            label="EIČ"
-            description="Daňové identifikační číslo, pod kterým firma eviduje (obvykle DIČ, CZ…)."
-            control={<span style={{ width: 160, display: "inline-block" }}><Input value={eic} onChange={(e) => setEic(e.target.value)} placeholder="CZ12345678" aria-label={`EIČ – ${firma.nazev}`} /></span>}
-          />
-        )}
         {rezim === "externi" && (
           <SettingRow
             label="Název systému"
             description="Jen pro přehled (např. pokladna u terminálu)."
-            control={<span style={{ width: 200, display: "inline-block" }}><Input value={externi} onChange={(e) => setExterni(e.target.value)} placeholder="nepovinné" aria-label={`Systém EET – ${firma.nazev}`} maxLength={80} /></span>}
-          />
-        )}
-        {rezim === "jobi" && (
-          <SettingRow
-            label="Dýško patří"
-            description="Dýško, které si nechává firma, je její tržba a eviduje se. Dýško, které se rozdělí zaměstnancům, se neeviduje. Týká se dýška zapsaného zvlášť v okně platby."
-            control={<Segmented<"firme" | "zamestnancum"> value={dysko ? "firme" : "zamestnancum"} onChange={(v) => setDysko(v === "firme")} ariaLabel={`Dýško patří – ${firma.nazev}`} options={[{ value: "firme", label: "Firmě" }, { value: "zamestnancum", label: "Zaměstnancům" }]} size="sm" />}
+            control={<span style={{ width: 200, maxWidth: "100%", display: "inline-block" }}><Input value={externi} onChange={(e) => setExterni(e.target.value)} placeholder="nepovinné" aria-label={`Systém EET – ${firma.nazev}`} maxLength={80} /></span>}
           />
         )}
       </SettingRows>
-      {zmeneno && (
-        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 10 }}>
-          <Button variant="primary" onClick={() => void ulozit()} disabled={pracuji}>{pracuji ? "Ukládám…" : "Uložit"}</Button>
+
+      {rezim === "jobi" && (
+        <div style={{ display: "grid", gap: 16, marginTop: 14 }}>
+          <Certifikat nastaveni={n} dni={dni} zajistiNastaveni={zajistiNastaveni} onZmena={onZmena} nazev={firma.nazev} />
+          <SettingRows>
+            <SettingRow
+              label="EIČ"
+              description="Číslo, pod kterým firma eviduje (obvykle DIČ). Po nahrání certifikátu se vyplní samo – nemusíte ho opisovat."
+              control={<span style={{ width: 160, maxWidth: "100%", display: "inline-block" }}><Input value={eic} onChange={(e) => setEic(e.target.value)} placeholder="doplní certifikát" aria-label={`EIČ – ${firma.nazev}`} autoComplete="off" /></span>}
+            />
+          </SettingRows>
+          <Jednotky nastaveni={n} zajistiNastaveni={zajistiNastaveni} jednotky={n ? jednotky.filter((j) => j.nastaveniId === n.id) : []} pobocky={pobocky} onZmena={onZmena} />
+          <SettingRows>
+            <SettingRow
+              label="Dýško patří"
+              description="Dýško, které si nechává firma, je její tržba a eviduje se. Dýško, které se rozdělí zaměstnancům, se neeviduje. Týká se dýška zapsaného zvlášť v okně platby."
+              control={<Segmented<"firme" | "zamestnancum"> value={dysko ? "firme" : "zamestnancum"} onChange={(v) => setDysko(v === "firme")} ariaLabel={`Dýško patří – ${firma.nazev}`} options={[{ value: "firme", label: "Firmě" }, { value: "zamestnancum", label: "Zaměstnancům" }]} size="sm" />}
+            />
+          </SettingRows>
         </div>
       )}
-
-      {n?.rezim === "jobi" && (
-        <div style={{ display: "grid", gap: 14, marginTop: 16 }}>
-          <Jednotky nastaveni={n} jednotky={jednotky.filter((j) => j.nastaveniId === n.id)} pobocky={pobocky} onZmena={onZmena} />
-          <Certifikat nastaveni={n} dni={dni} onZmena={onZmena} />
+      {zmeneno && (
+        <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 12 }}>
+          {chybiEic ? <span style={{ fontSize: 13, color: "var(--muted)" }}>Nahrajte certifikát – EIČ se doplní samo.</span> : null}
+          <Button variant="primary" onClick={() => void ulozit()} disabled={pracuji || chybiEic}>{pracuji ? "Ukládám…" : rezim === "jobi" && n?.rezim !== "jobi" ? "Zapnout EET" : "Uložit"}</Button>
         </div>
       )}
     </Card>
   );
 }
 
-function Jednotky({ nastaveni, jednotky, pobocky, onZmena }: {
-  nastaveni: EetNastaveni;
+function Jednotky({ nastaveni, zajistiNastaveni, jednotky, pobocky, onZmena }: {
+  nastaveni: EetNastaveni | null;
+  zajistiNastaveni: () => Promise<string>;
   jednotky: EetJednotka[];
   pobocky: Array<{ id: string; nazev: string }>;
   onZmena: () => Promise<void>;
 }) {
-  // Pobočka s vlastním IČO: jedna jednotka (branch null = celý poplatník).
+  // Samostatná pobočka: jedna jednotka (branch null = celý poplatník).
   // Bez poboček jedna jednotka pro celý servis; s pobočkami každá zvlášť (a „ostatní“ jako záloha).
   const radky: Array<{ branchId: string | null; nazev: string }> = pobocky.length
     ? [...pobocky.map((p) => ({ branchId: p.id as string | null, nazev: p.nazev })), { branchId: null, nazev: "Pokladny bez pobočky" }]
     : [{ branchId: null, nazev: "Provozovna" }];
   return (
     <div style={{ display: "grid", gap: 8 }}>
-      <div style={{ fontWeight: 800, fontSize: 14 }}>Evidenční jednotky (provozovny)</div>
-      <div style={{ fontSize: 13, color: "var(--muted)" }}>Číslo, které finanční správa přidělila provozovně v DIS+ (končí 1–4, např. 11).</div>
+      <div style={{ fontWeight: 800, fontSize: 14 }}>Čísla provozoven (evidenční jednotky)</div>
+      <div style={{ fontSize: 13, color: "var(--muted)" }}>
+        Číslo, které finanční správa přidělila provozovně v DIS+ (končí 1–4, např. 11).
+        {pobocky.length ? " Vyplňte ho u poboček, kde tato firma přijímá platby; ostatní nechte prázdné." : ""}
+      </div>
       {radky.map((r) => (
-        <RadekJednotky key={r.branchId ?? "bez"} nastaveniId={nastaveni.id} branchId={r.branchId} nazev={r.nazev} hodnota={jednotky.find((j) => j.branchId === r.branchId)?.idJednotky ?? ""} onZmena={onZmena} />
+        <RadekJednotky key={`${nastaveni?.id ?? "nove"}-${r.branchId ?? "bez"}`} zajistiNastaveni={zajistiNastaveni} branchId={r.branchId} nazev={r.nazev} hodnota={jednotky.find((j) => j.branchId === r.branchId)?.idJednotky ?? ""} onZmena={onZmena} />
       ))}
     </div>
   );
 }
 
-function RadekJednotky({ nastaveniId, branchId, nazev, hodnota, onZmena }: { nastaveniId: string; branchId: string | null; nazev: string; hodnota: string; onZmena: () => Promise<void> }) {
+function RadekJednotky({ zajistiNastaveni, branchId, nazev, hodnota, onZmena }: { zajistiNastaveni: () => Promise<string>; branchId: string | null; nazev: string; hodnota: string; onZmena: () => Promise<void> }) {
   const [text, setText] = useState(hodnota);
   useEffect(() => setText(hodnota), [hodnota]);
   const ulozit = async () => {
     if (text.trim() === hodnota) return;
     try {
-      await ulozJednotkuEet(nastaveniId, branchId, text.trim() || null);
+      await ulozJednotkuEet(await zajistiNastaveni(), branchId, text.trim() || null);
       await onZmena();
-      showToast("Evidenční jednotka uložena.", "success");
+      showToast("Číslo provozovny uloženo.", "success");
     } catch (e) {
-      showToast(e instanceof Error ? e.message : "Jednotku se nepodařilo uložit.", "error");
+      showToast(e instanceof Error ? e.message : "Číslo provozovny se nepodařilo uložit.", "error");
       setText(hodnota);
     }
   };
   const podezrela = text.trim() && !jednotkaVypadaPlatne(text.trim());
   return (
     <label style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-      <span style={{ flex: "1 1 180px", fontSize: 14 }}>{nazev}</span>
+      <span style={{ flex: "1 1 180px", minWidth: 0, fontSize: 14, overflowWrap: "anywhere" }}>{nazev}</span>
       <span style={{ width: 120, display: "inline-block" }}>
-        <Input value={text} onChange={(e) => setText(e.target.value)} onBlur={() => void ulozit()} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} inputMode="numeric" placeholder="např. 11" aria-label={`Evidenční jednotka – ${nazev}`} />
+        <Input value={text} onChange={(e) => setText(e.target.value)} onBlur={() => void ulozit()} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} inputMode="numeric" placeholder="např. 11" aria-label={`Číslo provozovny – ${nazev}`} />
       </span>
       {podezrela ? <span style={{ fontSize: 12, color: "var(--warning-text, #b45309)" }}>Číslo z DIS+ obvykle končí 1–4 – zkontrolujte ho.</span> : null}
     </label>
   );
 }
 
-function Certifikat({ nastaveni: n, dni, onZmena }: { nastaveni: EetNastaveni; dni: number | null; onZmena: () => Promise<void> }) {
+function Certifikat({ nastaveni: n, dni, zajistiNastaveni, onZmena, nazev }: { nastaveni: EetNastaveni | null; dni: number | null; zajistiNastaveni: () => Promise<string>; onZmena: () => Promise<void>; nazev: string }) {
   const [soubor, setSoubor] = useState<File | null>(null);
   const [heslo, setHeslo] = useState("");
   const [pracuji, setPracuji] = useState(false);
   const [vstup, setVstup] = useState(0);
+  // Certifikát je vydaný pro jiné EIČ, než je vyplněné: text hlášky + nabídka přepsání.
+  const [nesedi, setNesedi] = useState<string | null>(null);
 
-  const nahrat = async () => {
+  const nahrat = async (prepsatEic = false) => {
     if (!soubor) return;
     setPracuji(true);
     try {
-      const r = await nahratCertifikatEet(n.id, soubor, heslo);
+      const r = await nahratCertifikatEet(await zajistiNastaveni(), soubor, heslo, prepsatEic);
       setSoubor(null);
       setHeslo("");
+      setNesedi(null);
       setVstup((x) => x + 1);
       await onZmena();
-      showToast(`Certifikát pro ${r.cn} uložen (platí do ${datum(r.platnyDo)}).`, "success");
+      showToast(`Certifikát uložen (platí do ${datum(r.platnyDo)}).${r.eicDoplneno ? " EIČ se doplnilo z certifikátu." : ""}`, "success");
     } catch (e) {
-      showToast(e instanceof Error ? e.message : "Certifikát se nepodařilo nahrát.", "error");
+      if (e instanceof ChybaEet && e.kod === "eic_nesedi") {
+        setNesedi(e.message);
+        await onZmena().catch(() => undefined);
+      } else {
+        showToast(e instanceof Error ? e.message : "Certifikát se nepodařilo nahrát.", "error");
+      }
     } finally {
       setPracuji(false);
     }
   };
   const smazat = async () => {
+    if (!n) return;
     if (!window.confirm("Smazat certifikát EET? Tržby této firmy se pak nebudou odesílat, dokud nenahrajete nový.")) return;
     try {
       await smazatCertifikatEet(n.id);
@@ -291,28 +401,37 @@ function Certifikat({ nastaveni: n, dni, onZmena }: { nastaveni: EetNastaveni; d
   return (
     <div style={{ display: "grid", gap: 8 }}>
       <div style={{ fontWeight: 800, fontSize: 14 }}>Pokladní certifikát</div>
-      {n.certCn ? (
+      {n?.certCn ? (
         <div style={{ fontSize: 14, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           <span>
-            {n.certCn} · platí do <strong style={{ color: dni !== null && dni < 30 ? "var(--danger-text, var(--danger))" : undefined }}>{datum(n.certPlatnyDo)}</strong>
+            {eicProZobrazeni(n.certCn)} · platí do <strong style={{ color: dni !== null && dni < 30 ? CHYBI : undefined }}>{datum(n.certPlatnyDo)}</strong>
             {dni !== null && dni < 0 ? " – vypršel" : dni !== null && dni < 30 ? ` – vyprší za ${dni} dní, požádejte v DIS+ o nový` : ""}
-            {testovaciCertifikat(n) && n.certCn !== n.eic ? <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>Testovací certifikát Playgroundu: zkušební tržby se posílají pod {n.certCn}, ne pod EIČ firmy. Před ostrým provozem nahrajte certifikát firmy z DIS+.</span> : null}
+            {testovaciCertifikat(n) && n.certCn !== n.eic ? <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>Testovací certifikát Playgroundu: zkušební tržby se posílají pod testovacím EIČ, ne pod EIČ firmy. Před ostrým provozem nahrajte certifikát firmy z DIS+.</span> : null}
           </span>
           <Button size="sm" variant="ghost" onClick={() => void smazat()}>Smazat</Button>
         </div>
       ) : (
-        <div style={{ fontSize: 13, color: "var(--danger-text, var(--danger))" }}>Certifikát není nahraný – tržby čekají a neodešlou se.</div>
+        <div style={{ fontSize: 13, color: CHYBI }}>Certifikát není nahraný{n?.rezim === "jobi" ? " – tržby čekají a neodešlou se" : ""}.</div>
       )}
       <div style={{ fontSize: 13, color: "var(--muted)" }}>
-        Soubor .p12 z DIS+ (certifikát pro EIČ {n.eic ?? "firmy"}). {n.prostredi === "playground" ? "Pro zkušební provoz na Playgroundu jde i veřejný testovací certifikát finanční správy. " : ""} Ukládá se jen zašifrovaný, heslo se neukládá. Nahrát ho může majitel nebo správce.
+        Soubor .p12 z DIS+. EIČ si Jobi přečte z certifikátu. {(n?.prostredi ?? "playground") === "playground" ? "Pro zkušební provoz na Playgroundu jde i veřejný testovací certifikát finanční správy. " : ""}Ukládá se jen zašifrovaný, heslo se neukládá. Nahrát ho může majitel nebo správce.
       </div>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-        <input key={vstup} type="file" accept=".p12,.pfx,application/x-pkcs12" onChange={(e) => setSoubor(e.target.files?.[0] ?? null)} aria-label="Soubor certifikátu" />
-        <span style={{ width: 180, display: "inline-block" }}>
-          <Input type="password" value={heslo} onChange={(e) => setHeslo(e.target.value)} placeholder="heslo k certifikátu" aria-label="Heslo k certifikátu" autoComplete="off" />
+        <input key={vstup} type="file" accept=".p12,.pfx,application/x-pkcs12" onChange={(e) => { setSoubor(e.target.files?.[0] ?? null); setNesedi(null); }} aria-label={`Soubor certifikátu – ${nazev}`} style={{ maxWidth: "100%" }} />
+        <span style={{ width: 180, maxWidth: "100%", display: "inline-block" }}>
+          <Input type="password" value={heslo} onChange={(e) => setHeslo(e.target.value)} placeholder="heslo k certifikátu" aria-label={`Heslo k certifikátu – ${nazev}`} autoComplete="off" />
         </span>
-        <Button size="sm" variant="primary" onClick={() => void nahrat()} disabled={!soubor || pracuji}>{pracuji ? "Nahrávám…" : n.certCn ? "Vyměnit" : "Nahrát"}</Button>
+        <Button size="sm" variant="primary" onClick={() => void nahrat()} disabled={!soubor || pracuji}>{pracuji ? "Nahrávám…" : n?.certCn ? "Vyměnit" : "Nahrát"}</Button>
       </div>
+      {nesedi ? (
+        <div role="alert" style={{ display: "grid", gap: 8, padding: "10px 12px", border: "1px solid var(--warning, #d97706)", borderRadius: "var(--radius-md, 10px)", background: "var(--warning-soft, transparent)", fontSize: 13 }}>
+          <span>{nesedi} Certifikát se neuložil. Je-li správně certifikát, použijte jeho EIČ. Je-li správně vyplněné EIČ, nahrajte certifikát té firmy.</span>
+          <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <Button size="sm" variant="primary" onClick={() => void nahrat(true)} disabled={!soubor || pracuji}>Použít EIČ z certifikátu</Button>
+            <Button size="sm" variant="ghost" onClick={() => setNesedi(null)}>Zrušit</Button>
+          </span>
+        </div>
+      ) : null}
     </div>
   );
 }

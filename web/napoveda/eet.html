@@ -124,12 +124,10 @@
 <h3 id="3-pokladni-certifikat">3. Pokladní certifikát</h3>
 <p>V&nbsp;DIS+ si pro každou firmu vygenerujte certifikát (soubor .p12) a&nbsp;zapamatujte si jeho heslo. Certifikát platí rok, pak je potřeba nový.</p>
 <h3 id="4-nastaveni-v-jobi">4. Nastavení v&nbsp;Jobi</h3>
-<p>V&nbsp;Nastavení → Doplňkové služby → EET u&nbsp;každé firmy (i&nbsp;u pobočky s&nbsp;vlastním IČO) vyberte, kdo tržby eviduje:</p>
-<ul>
-<li><b>Eviduje Jobi</b>: vyplňte EIČ (obvykle DIČ), čísla evidenčních jednotek pro pobočky a&nbsp;nahrajte certifikát s&nbsp;heslem. Nastavit to může majitel nebo správce servisu.</li>
-<li><b>Jiný systém</b>: tržby evidujete jinou pokladnou nebo terminálem. Jobi je pak neposílá, aby nebyly v&nbsp;evidenci dvakrát.</li>
-<li><b>Neeviduje</b>: výchozí stav. Hodí se pro firmy, kterých se EET netýká (například poplatník v&nbsp;paušálním režimu, který si zvolil EET OFF).</li>
-</ul>
+<p>V&nbsp;Nastavení → Doplňkové služby → EET má každá firma (IČO) jednu kartu. Nahoře je přehled všech firem: u&nbsp;těch, které evidují v&nbsp;Jobi, ukazuje certifikát a&nbsp;jeho platnost, číslo provozovny, zkušební platbu a&nbsp;ostrý provoz – co je hotové, je zelené, co chybí, červené. Firmy, které neevidují, jsou dole v&nbsp;jednom řádku s&nbsp;tlačítkem <b>Nastavit</b>.</p>
+<p>V&nbsp;kartě firmy vyberte, kdo tržby eviduje:</p>
+<p>- <b>Eviduje Jobi</b>: postupujte shora dolů.   1. <b>Pokladní certifikát</b>: vyberte soubor .p12 z&nbsp;DIS+, zadejte jeho heslo a&nbsp;klikněte na <b>Nahrát</b>.   2. <b>EIČ</b>: nemusíte ho opisovat, Jobi si ho přečte z&nbsp;certifikátu. Když už je vyplněné a&nbsp;certifikát je vydaný pro jiné, Jobi certifikát neuloží a&nbsp;nabídne <b>Použít EIČ z&nbsp;certifikátu</b>. Použijte ho jen tehdy, když je správně certifikát; jinak nahrajte certifikát té firmy.   3. <b>Čísla provozoven</b>: vyplňte číslo evidenční jednotky u&nbsp;každé pobočky, kde firma přijímá platby. Ostatní pobočky nechte prázdné.   4. Klikněte na <b>Zapnout EET</b>.</p>
+<p>Nastavit to může majitel nebo správce servisu. - <b>Jiný systém</b>: tržby evidujete jinou pokladnou nebo terminálem. Jobi je pak neposílá, aby nebyly v&nbsp;evidenci dvakrát. - <b>Neeviduje</b>: výchozí stav. Hodí se pro firmy, kterých se EET netýká (například poplatník v&nbsp;paušálním režimu, který si zvolil EET OFF).</p>
 <h3 id="5-zkouska">5. Zkouška</h3>
 <p>Nově zapnutá evidence běží na zkušebním prostředí finanční správy (Playground). Na zkoušku stačí veřejný testovací certifikát finanční správy z&nbsp;eet.gov.cz (vlastní certifikát z&nbsp;DIS+ zkušební prostředí nepřijímá). Zkušební tržby pak jdou pod testovacím EIČ, ne pod EIČ firmy. Zaplaťte zkušební platbu a&nbsp;v Historii Pokladny zkontrolujte, že má zelenou značku ✓ a&nbsp;v detailu platby stav „evidováno · Playground (zkušební)“. Před ostrou evidencí nahrajte certifikát firmy z&nbsp;DIS+ a&nbsp;na ostrou evidenci vám ji přepneme. Platby zapsané před přepnutím se do ostré evidence neposílají.</p>
 <p>Platby, které jste zapsali dřív, než jste EET zapnuli, se dodatečně neevidují.</p>

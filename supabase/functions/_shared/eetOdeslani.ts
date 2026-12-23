@@ -99,6 +99,21 @@ export function certifikatSedi(cn: string, eic: string | null, prostredi: EetPro
   return prostredi === "playground" && TESTOVACI_EIC.has(cn);
 }
 
+/**
+ * Co s EIČ při nahrání certifikátu:
+ *   – EIČ ještě není vyplněné → vezme se z certifikátu (CN), nic se nezadává ručně,
+ *   – EIČ sedí → beze změny,
+ *   – EIČ je jiné → odmítnout; přepíše se jen na výslovné přání (prepsat),
+ *   – veřejný testovací certifikát na Playgroundu → EIČ firmy se nemění
+ *     (jeho CN je sdílené testovací EIČ, ne EIČ firmy).
+ * eic v odpovědi = nová hodnota k uložení, null = neměnit.
+ */
+export function eicPoNahrani(cn: string, eic: string | null, prostredi: EetProstredi, prepsat = false): { ok: true; eic: string | null } | { ok: false } {
+  if (TESTOVACI_EIC.has(cn)) return prostredi === "playground" || !eic || eic === cn ? { ok: true, eic: null } : { ok: false };
+  if (!eic || prepsat) return { ok: true, eic: eic === cn ? null : cn };
+  return eic === cn ? { ok: true, eic: null } : { ok: false };
+}
+
 export const TEXT_PRODUKCE_ZAKAZANA = "Odesílání do ostré EET zatím není v Jobi zapnuté – tržba počká.";
 export const TEXT_CHYBI_JEDNOTKA = "Chybí číslo evidenční jednotky – doplňte ho v Nastavení → EET.";
 export const TEXT_CHYBI_CERTIFIKAT = "Chybí certifikát EET – nahrajte ho v Nastavení → EET.";

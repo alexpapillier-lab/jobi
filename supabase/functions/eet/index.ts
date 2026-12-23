@@ -4,7 +4,9 @@
  * Akce (přihlášený uživatel, token v Authorization):
  *   { action: "odeslat", trzbaId }      → hned po platbě: odešle tu tržbu (člen, který ji vidí)
  *   { action: "odeslat", serviceId }    → „Odeslat čekající“: až 20 tržeb servisu
- *   { action: "certifikat", nastaveniId, p12, heslo } → nahraje / vymění certifikát (majitel, správce)
+ *   { action: "certifikat", nastaveniId, p12, heslo, prepsatEic? } → nahraje / vymění certifikát (majitel, správce);
+ *       EIČ se doplní z certifikátu, když ještě není vyplněné. Jiné než vyplněné EIČ → 409 { kod: "eic_nesedi" };
+ *       s prepsatEic: true se EIČ nastavení přepíše podle certifikátu.
  *   { action: "certifikat_smazat", nastaveniId }      → smaže certifikát (majitel, správce)
  * Z cronu (eet_tick, tajemství z Vaultu):
  *   { secret, action: "fronta" }        → doposílá čekající tržby všech servisů
@@ -25,8 +27,8 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 import { mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 import { hlavniKlic, rozsifruj, zasifruj } from "../_shared/eetSifra.ts";
-import { certifikatSedi, odesliTrzbu, type TrzbaKOdeslani, type VysledekTrzby } from "../_shared/eetOdeslani.ts";
-import { RE_EIC } from "../_shared/eet.ts";
+import { eicPoNahrani, odesliTrzbu, type TrzbaKOdeslani, type VysledekTrzby } from "../_shared/eetOdeslani.ts";
+import { eicProZobrazeni, RE_EIC } from "../_shared/eet.ts";
 import { ChybaCertifikatu, rozbalP12 } from "./p12.ts";
 
 const corsHeaders = {
@@ -43,7 +45,7 @@ const ROZPOCET_MS = 40_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 class Chyba extends Error {
-  constructor(message: string, public status = 400) {
+  constructor(message: string, public status = 400, public kod: string | null = null) {
     super(message);
   }
 }
@@ -167,10 +169,13 @@ async function nahratCertifikat(svc: Svc, user: Svc, uid: string, body: Record<s
     if (e instanceof ChybaCertifikatu) throw new Chyba(e.message);
     throw new Chyba("Certifikát nejde přečíst.");
   }
-  if (!RE_EIC.test(r.cn)) throw new Chyba(`Certifikát nepatří poplatníkovi EET (CN „${r.cn.slice(0, 40)}“).`);
+  // CN mimo tvar EIČ se neopisuje do hlášky (může nést jméno nebo jiný osobní údaj).
+  if (!RE_EIC.test(r.cn)) throw new Chyba("Certifikát nepatří poplatníkovi EET – nahrajte pokladní certifikát z DIS+.");
   // Na Playgroundu jde i veřejný testovací certifikát (zkušební provoz); v produkci jen certifikát firmy.
-  if (!certifikatSedi(r.cn, n.eic, n.prostredi === "produkce" ? "produkce" : "playground")) {
-    throw new Chyba(`Certifikát je pro ${r.cn}, firma má EIČ ${n.eic}.`);
+  // EIČ se nezadává předem: prázdné se doplní z certifikátu, jiné se přepíše jen na výslovné přání.
+  const rozhodnuti = eicPoNahrani(r.cn, n.eic, n.prostredi === "produkce" ? "produkce" : "playground", body.prepsatEic === true);
+  if (!rozhodnuti.ok) {
+    throw new Chyba(`Certifikát je vydaný pro EIČ ${eicProZobrazeni(r.cn)}, v nastavení je ${eicProZobrazeni(n.eic)}.`, 409, "eic_nesedi");
   }
   if (r.platnyDo.getTime() < Date.now()) throw new Chyba(`Certifikát vypršel ${r.platnyDo.toISOString().slice(0, 10)}.`);
 
@@ -183,9 +188,10 @@ async function nahratCertifikat(svc: Svc, user: Svc, uid: string, body: Record<s
     p_platny_do: r.platnyDo.toISOString(),
     p_otisk: r.otisk,
     p_user_id: uid,
+    ...(rozhodnuti.eic ? { p_eic: rozhodnuti.eic } : {}),
   });
   if (error) throw new Chyba("Certifikát se nepodařilo uložit.", 500);
-  return json({ ok: true, cn: r.cn, platnyOd: r.platnyOd, platnyDo: r.platnyDo, otisk: r.otisk });
+  return json({ ok: true, cn: r.cn, platnyOd: r.platnyOd, platnyDo: r.platnyDo, otisk: r.otisk, eicDoplneno: !!rozhodnuti.eic });
 }
 
 async function smazatCertifikat(svc: Svc, user: Svc, uid: string, body: Record<string, unknown>) {
@@ -253,7 +259,7 @@ serve(async (req) => {
       default: return json({ error: "Neznámá akce" }, 400);
     }
   } catch (e) {
-    if (e instanceof Chyba) return json({ error: e.message }, e.status);
+    if (e instanceof Chyba) return json(e.kod ? { error: e.message, kod: e.kod } : { error: e.message }, e.status);
     // Bez detailu: chyba může nést část vstupu (soubor certifikátu, heslo).
     console.error("[eet]", e instanceof Error ? e.name : "chyba");
     return json({ error: "Interní chyba EET." }, 500);
