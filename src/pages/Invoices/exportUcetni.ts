@@ -190,18 +190,24 @@ export type VysledekPohody = {
   xml: string;
   pocet: number;
   /** Co se do dávky nedostalo a proč. */
-  vynechano: { koncepty: number; stornovane: number; ciziMena: number };
+  vynechano: { koncepty: number; stornovane: number };
+  /** Doklady v cizí měně – v dávce jsou, ale bez kurzu (Jobi ho neeviduje). */
+  ciziMena: number;
 };
 
 export function pohodaXml(doklady: Invoice[], polozky: PolozkyDokladu, volby: VolbyPohody): VysledekPohody {
-  const vynechano = { koncepty: 0, stornovane: 0, ciziMena: 0 };
+  const vynechano = { koncepty: 0, stornovane: 0 };
   const vybrane: Invoice[] = [];
   for (const i of doklady) {
     if (!jeDoklad(i)) vynechano.koncepty++;
+    /* Stornovaný doklad do dávky nejde: Pohoda příznak storna při importu
+       nepřijímá (inv:storno je jen pro export z Pohody) a stornující doklad
+       (inv:cancelDocument) umí vytvořit jen k faktuře, kterou už má. Účetní
+       storno provede v Pohodě ručně (Záznam → Storno); počet se hlásí. */
     else if (i.status === "cancelled") vynechano.stornovane++;
-    else if (mena(i) !== "CZK") vynechano.ciziMena++;
     else vybrane.push(i);
   }
+  const ciziMena = vybrane.filter((i) => mena(i) !== "CZK").length;
 
   const out: string[] = [];
   out.push('<?xml version="1.0" encoding="UTF-8"?>');
@@ -217,6 +223,13 @@ export function pohodaXml(doklady: Invoice[], polozky: PolozkyDokladu, volby: Vo
     const platba = zpusob === "cash" ? "cash" : zpusob === "card" ? "creditcard" : "draft";
     const souvisejici = i.related_invoice_id ? volby.cislaSouvisejicich?.get(i.related_invoice_id) ?? "" : "";
     const symVar = (i.variable_symbol || "").replace(/\D/g, "").slice(0, 20);
+    /* Cizí měna: částky jdou v inv:foreignCurrency a tuzemské se neuvádějí
+       (Pohoda je při cizí měně ignoruje). Kurz Jobi neeviduje – Pohoda ho
+       doplní z kurzového lístku podle svého nastavení. */
+    const cizi = mena(i) !== "CZK";
+    const blokMeny = cizi ? "inv:foreignCurrency" : "inv:homeCurrency";
+    // Dobropis plátce je opravný daňový doklad, u neplátce prostý dobropis.
+    const typ = kind === "credit_note" && platce ? "issuedCorrectiveTax" : POHODA_TYP[kind];
     const text =
       kind === "credit_note" && souvisejici
         ? `Dobropis k faktuře ${souvisejici}`
@@ -225,7 +238,7 @@ export function pohodaXml(doklady: Invoice[], polozky: PolozkyDokladu, volby: Vo
     out.push(` <dat:dataPackItem version="2.0" id="${xml(i.number, 64)}">`);
     out.push('  <inv:invoice version="2.0">');
     out.push("   <inv:invoiceHeader>");
-    out.push(`    <inv:invoiceType>${POHODA_TYP[kind]}</inv:invoiceType>`);
+    out.push(`    <inv:invoiceType>${typ}</inv:invoiceType>`);
     out.push(`    <inv:number><typ:numberRequested>${xml(i.number, 32)}</typ:numberRequested></inv:number>`);
     if (symVar) out.push(`    <inv:symVar>${symVar}</inv:symVar>`);
     if (souvisejici) out.push(`    <inv:originalDocument>${xml(souvisejici, 32)}</inv:originalDocument>`);
@@ -258,19 +271,20 @@ export function pohodaXml(doklady: Invoice[], polozky: PolozkyDokladu, volby: Vo
       // Ceny v Jobi jsou bez DPH.
       out.push("     <inv:payVAT>false</inv:payVAT>");
       out.push(`     ${sazbaPohoda(platce ? Number(p.vat_rate) : 0)}`);
-      out.push(`     <inv:homeCurrency><typ:unitPrice>${castka(Number(p.unit_price))}</typ:unitPrice></inv:homeCurrency>`);
+      out.push(`     <${blokMeny}><typ:unitPrice>${castka(Number(p.unit_price))}</typ:unitPrice></${blokMeny}>`);
       out.push("    </inv:invoiceItem>");
     }
     out.push("   </inv:invoiceDetail>");
     out.push("   <inv:invoiceSummary>");
     out.push(`    <inv:roundingDocument>${Math.abs(Number(i.rounding) || 0) >= 0.005 ? "math2one" : "none"}</inv:roundingDocument>`);
+    if (cizi) out.push(`    <inv:foreignCurrency><typ:currency><typ:ids>${xml(mena(i), 3)}</typ:ids></typ:currency><typ:amount>1</typ:amount></inv:foreignCurrency>`);
     out.push("   </inv:invoiceSummary>");
     out.push("  </inv:invoice>");
     out.push(" </dat:dataPackItem>");
   }
 
   out.push("</dat:dataPack>");
-  return { xml: out.join("\n") + "\n", pocet: vybrane.length, vynechano };
+  return { xml: out.join("\n") + "\n", pocet: vybrane.length, vynechano, ciziMena };
 }
 
 /** Název souboru exportu bez diakritiky: faktury_polozky_2026-12-22.csv apod. */

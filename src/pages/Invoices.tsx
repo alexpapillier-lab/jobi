@@ -1603,15 +1603,15 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
             idDavky: `jobi-${dnes}-${Date.now().toString(36)}`,
           });
           if (v.pocet === 0) {
-            showToast("Ve výběru není žádný doklad pro Pohodu (stornované doklady a doklady v cizí měně se nevyvážejí).", "info");
+            showToast("Ve výběru není žádný doklad pro Pohodu (koncepty a stornované doklady se nevyvážejí).", "info");
             return;
           }
           stahnoutSoubor(new Blob([v.xml], { type: "application/xml;charset=utf-8" }), nazevSouboru("pohoda", dnes), "application/xml");
-          const vynechane = [
-            v.vynechano.stornovane ? `stornované: ${v.vynechano.stornovane}` : "",
-            v.vynechano.ciziMena ? `v cizí měně: ${v.vynechano.ciziMena}` : "",
+          const poznamky = [
+            v.vynechano.stornovane ? `vynecháno stornovaných: ${v.vynechano.stornovane} – storno udělejte v Pohodě ručně` : "",
+            v.ciziMena ? `v cizí měně: ${v.ciziMena} – kurz doplní Pohoda, zkontrolujte ho` : "",
           ].filter(Boolean);
-          showToast(`Pohoda XML: ${v.pocet} ${slovo(v.pocet)}${vynechane.length ? ` (vynecháno – ${vynechane.join(", ")})` : ""}`, "success");
+          showToast(`Pohoda XML: ${v.pocet} ${slovo(v.pocet)}${poznamky.length ? ` (${poznamky.join("; ")})` : ""}`, "success");
           return;
         }
         const { csv, pocet } = druh === "polozky" ? csvPolozky(vystavene, polozky) : csvRozpisDph(vystavene, polozky);
