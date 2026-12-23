@@ -74,6 +74,8 @@ export type Kontext = {
   vychoziStav: "draft" | "issued";
   /** Dnešní datum YYYY-MM-DD (Praha). */
   dnes: string;
+  /** Výchozí splatnost servisu ve dnech (Nastavení → Fakturace); bez ní 14. */
+  splatnostDni?: number;
 };
 
 const JE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -177,7 +179,7 @@ export function overNovouFakturu(telo: unknown, k: Kontext): { faktura: NovaFakt
 
   // Data
   const issue_date = t.issue_date === undefined ? k.dnes : (jeDatum(t.issue_date) ? t.issue_date : (chyby.push("issue_date musí být datum YYYY-MM-DD"), k.dnes));
-  let due_date = pridejDny(issue_date, 14);
+  let due_date = pridejDny(issue_date, k.splatnostDni ?? 14);
   if (t.due_date !== undefined && t.due_days !== undefined) chyby.push("Pošlete buď due_date, nebo due_days, ne obojí");
   if (t.due_date !== undefined) {
     if (!jeDatum(t.due_date)) chyby.push("due_date musí být datum YYYY-MM-DD");

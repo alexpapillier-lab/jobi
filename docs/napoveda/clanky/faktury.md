@@ -46,6 +46,10 @@ U odběratelů, kteří chtějí jednu fakturu za měsíc, zapněte na kartě z�
 
 Faktury smí zakládat, vystavovat a měnit každý člen týmu, dokud mu to majitel nebo správce nezakáže: v **Nastavení → Tým** u člena vypněte oprávnění **Fakturace**. Takový člen faktury dál vidí, vytiskne a vyveze, ale nezaloží novou, nevystaví koncept, neoznačí fakturu jako zaplacenou ani ji nestornuje. Platba přijatá v Pokladně fakturu označí jako zaplacenou i jemu.
 
+## Splatnost
+
+Nová faktura má splatnost 14 dní od vystavení. Jiný počet dní nastavíte v **Nastavení → Firma → Fakturace a DPH → Splatnost faktur**. Platí pro faktury z aplikace, automatické faktury i faktury z API, pokud program splatnost sám nepošle. U jednotlivé faktury jde datum splatnosti v editoru změnit; už založených faktur se změna nastavení netýká.
+
 ## Odběratel z ARES
 
 Když v editoru faktury vypíšete odběrateli IČO, tlačítkem **Načíst z ARES** doplníte název firmy, DIČ a adresu z veřejného rejstříku. E-mail a telefon zůstanou, jak jste je napsali.

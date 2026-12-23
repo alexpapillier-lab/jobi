@@ -41,7 +41,7 @@ import {
   type RadekZakazky,
 } from "./fakturaZeZakazky.ts";
 
-/** Splatnost nové faktury – stejná jako v editoru (dnes + 14 dní). */
+/** Splatnost nové faktury, když ji servis v nastavení nezměnil (dnes + 14 dní). */
 export const SPLATNOST_DNI = 14;
 
 /** Řádek zakázky pro automatickou fakturu (SLOUPCE_ZAKAZKY + kontakt zákazníka). */
@@ -86,6 +86,8 @@ export type KontextFaktury = {
   jmenoTechnika: JmenoTechnika;
   /** Dnešek YYYY-MM-DD v Praze. */
   dnes?: string;
+  /** Výchozí splatnost servisu ve dnech; bez ní SPLATNOST_DNI. */
+  splatnostDni?: number;
 };
 
 export type Odberatel = {
@@ -146,7 +148,7 @@ function hlavicka(odberatel: Odberatel, k: KontextFaktury, polozky: ReturnType<t
       ...odberatel,
       ...sloupceDodavatele(udajeDodavatele(k.firmaServisu, k.pobocka, k.firma)),
       issue_date: dnes,
-      due_date: pridejDny(dnes, SPLATNOST_DNI),
+      due_date: pridejDny(dnes, k.splatnostDni ?? SPLATNOST_DNI),
       taxable_date: dnes,
       subtotal: s.subtotal,
       vat_amount: s.vat_amount,

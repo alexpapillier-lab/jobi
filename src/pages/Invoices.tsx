@@ -13,6 +13,7 @@ import { reportError, reportSilent } from "../lib/reportError";
 import { safeLoadCompanyData, companyCacheBelongsTo, defaultCompanyData, type CompanyData } from "../lib/companyData";
 import { loadServiceConfig } from "../lib/serviceSettingsSync";
 import { computeLine, computeTotals, emptyLineItem, type InvoiceLineItem } from "../lib/invoiceMath";
+import { useSplatnostDni } from "../hooks/useSplatnostDni";
 import { useServiceVat, sazbaProNovouPolozku } from "../hooks/useServiceVat";
 import { invoiceNumberToVS, jeCisloKonceptu, konceptCislo } from "../lib/invoiceNumbering";
 import { AutoFakturyLista } from "./Invoices/AutoFakturyLista";
@@ -258,6 +259,8 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
   /* Další firmy servisu: výběr firmy faktury a cache pro doklady a číselné řady. */
   const { firmy } = useFirmy(activeServiceId);
   const dph = useServiceVat(activeServiceId);
+  // Výchozí splatnost nových faktur (Nastavení → Fakturace a DPH).
+  const splatnost = useSplatnostDni(activeServiceId);
   const { activeBranchId, branchForNew } = useBranches();
   /** Sazba pro nové položky – neplátce DPH má 0. */
   const sazbaNoveVPolozky = sazbaProNovouPolozku(dph);
@@ -437,7 +440,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         related_invoice_id: null,
         status: "draft",
         issue_date: today,
-        due_date: addDaysIso(today, 14),
+        due_date: addDaysIso(today, splatnost),
         taxable_date: today,
         currency: "CZK",
         ...dodavatelZFirmy(cd),
@@ -492,7 +495,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         });
       }
     },
-    [activeServiceId, sazbaNoveVPolozky],
+    [activeServiceId, sazbaNoveVPolozky, splatnost],
   );
 
   const openEditInvoice = useCallback(
@@ -1083,7 +1086,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           variable_symbol: null,
           status: "draft",
           issue_date: today,
-          due_date: addDaysIso(today, 14),
+          due_date: addDaysIso(today, splatnost),
           taxable_date: kind === "proforma" ? null : today,
           subtotal: totals.subtotal,
           vat_amount: totals.vat_amount,
@@ -1131,7 +1134,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         });
       }
     },
-    [activeServiceId, logEvent, loadInvoices, openEditInvoice],
+    [activeServiceId, logEvent, loadInvoices, openEditInvoice, splatnost],
   );
 
   /** Vytvoří koncept se stejným obsahem a otevře ho v editoru. */
