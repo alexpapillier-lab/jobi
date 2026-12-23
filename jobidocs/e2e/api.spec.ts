@@ -575,3 +575,62 @@ test.describe("klíč okna", () => {
     expect(res.status).toBe(200);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Opravy z auditu 12/2026
+// ---------------------------------------------------------------------------
+
+test.describe("Přehled aktivit, kontext na disku a záloha pro jiný servis", () => {
+  let p: Prostredi;
+  test.beforeEach(async () => {
+    p = await spustApi({ sPdf: true });
+    await poslikontext(p.api);
+  });
+  test.afterEach(async () => zastav(p));
+
+  type Aktivity = { entries: Array<{ action: string; status: string; detail?: string }> };
+  const aktivity = async () => (await (await fetch(`${p.api}/v1/activity`)).json()) as Aktivity;
+
+  test("po tisku nezůstane v přehledu „zpracovává se…“", async () => {
+    // Přehled je společný pro celý proces – počítá se rozdíl, ne absolutní počet.
+    const pred = (await aktivity()).entries.length;
+    const r = await post(p.api, "/v2/print", { service_id: E2E_SERVICE_ID, doc_type: "zakazkovy_list", sample: "short", printer: "Testovací tiskárna" });
+    expect(r.status).toBe(200);
+    const a = await aktivity();
+    // Jeden tisk = jeden řádek (dřív dva: „zpracovává se…“ a výsledek).
+    expect(a.entries.length - pred).toBe(1);
+    expect(a.entries[0]).toMatchObject({ action: "print", status: "ok" });
+    expect(a.entries.some((e) => e.status === "pending")).toBe(false);
+  });
+
+  test("odmítnutý požadavek na tisk neskončí jako rozpracovaný", async () => {
+    const r = await post(p.api, "/v2/print", { service_id: E2E_SERVICE_ID, doc_type: "neexistujici_doklad", sample: "short" });
+    expect(r.status).toBeGreaterThanOrEqual(400);
+    // onResponse běží až po odeslání odpovědi – chvilku počkat.
+    await expect.poll(async () => (await aktivity()).entries.some((e) => e.status === "pending")).toBe(false);
+    expect((await aktivity()).entries[0]).toMatchObject({ action: "print", status: "error" });
+  });
+
+  test("přihlašovací token se neukládá na disk", async () => {
+    const TOKEN = "e2e-jen-zkusebni-token-0123456789";
+    await poslikontext(p.api, { supabaseUrl: "http://127.0.0.1:9", supabaseAnonKey: "e2e-anon", supabaseAccessToken: TOKEN });
+    const soubor = path.join(p.dataDir, "last-context.json");
+    await expect.poll(() => fs.existsSync(soubor), { timeout: 5000 }).toBe(true);
+    const obsah = fs.readFileSync(soubor, "utf-8");
+    expect(obsah).not.toContain(TOKEN);
+    expect(obsah).not.toContain("e2e-anon");
+    expect(JSON.parse(obsah)).not.toHaveProperty("auth");
+    expect(JSON.parse(obsah).context.activeServiceId).toBe(E2E_SERVICE_ID);
+    if (process.platform !== "win32") expect(fs.statSync(soubor).mode & 0o077).toBe(0);
+  });
+
+  test("údaje firmy z kontextu se použijí jen pro aktivní servis", async () => {
+    const html = async (serviceId: string) =>
+      (await post(p.api, "/v2/html", { service_id: serviceId, doc_type: "zakazkovy_list", sample: "short" })).text();
+    expect(await html(E2E_SERVICE_ID)).toContain("E2E testovací servis");
+    // Jiný servis nesmí dostat firmu toho aktivního (ukáže se ukázkový servis z jádra).
+    const cizi = await html("11111111-2222-4333-8444-555555555555");
+    expect(cizi).toContain('<section class="page" data-main');
+    expect(cizi).not.toContain("E2E testovací servis");
+  });
+});
