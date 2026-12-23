@@ -479,6 +479,8 @@ export default function App() {
   const [newOrderPrefill, setNewOrderPrefill] = useState<{ customerId?: string; rezervace?: Rezervace; objednavka?: WebObjednavka } | null>(null);
   const [invoicePrefill, setInvoicePrefill] = useState<any>(null);
   const [openInvoiceId, setOpenInvoiceId] = useState<string | null>(null);
+  /** Vratka v Pokladně → koncept dobropisu k faktuře (částka vratky). */
+  const [dobropisKFakture, setDobropisKFakture] = useState<{ invoiceId: string; castka: number } | null>(null);
 
   // UI config
   const [uiCfg, setUiCfg] = useState<UIConfig>(() => safeLoadUIConfig());
@@ -1814,6 +1816,8 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
                 prefillFromTicket={invoicePrefill}
                 onPrefillConsumed={() => setInvoicePrefill(null)}
                 openInvoiceId={openInvoiceId}
+                dobropisKFakture={dobropisKFakture}
+                onDobropisKFaktureConsumed={() => setDobropisKFakture(null)}
                 onOpenInvoiceIdConsumed={() => setOpenInvoiceId(null)}
                 onOpenTicket={(ticketId) => {
                   setOpenTicketIntent({ ticketId, mode: "detail", returnToPage: "invoices" });
@@ -1847,6 +1851,12 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
                   setOpenTicketIntent({ ticketId, mode: "detail", returnToPage: "pokladna" });
                   setActivePage("orders");
                 }}
+                onDobropisKFakture={invoicesAvailable && smiFakturovat ? (invoiceId, castka) => {
+                  setDobropisKFakture({ invoiceId, castka });
+                  setOpenInvoiceId(null);
+                  setInvoicePrefill(null);
+                  setActivePage("invoices");
+                } : undefined}
                 onOpenInvoice={invoicesAvailable ? (id) => {
                   setOpenInvoiceId(id);
                   setInvoicePrefill(null);

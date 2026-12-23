@@ -4,6 +4,13 @@ export type InvoiceLineItem = {
   unit: string;
   unit_price: number;
   vat_rate: number;
+  /**
+   * Jednotková cena VČETNĚ DPH, když byla cena zadána s daní (ceny oprav
+   * s DPH, API s `prices_include_vat`). Daň řádku se pak počítá „shora“:
+   * cena s daní − základ. Bez ní se počítá „zdola“ ze základu jako dřív,
+   * takže starší doklady vycházejí stejně.
+   */
+  unit_price_gross?: number | null;
 };
 
 export type ComputedLine = InvoiceLineItem & {
@@ -63,7 +70,36 @@ export function naHalere(n: number): number {
 
 const round2 = naHalere;
 
+/** Má řádek cenu zadanou s daní (počítá se shora)? */
+export function pocitaSeShora(item: Pick<InvoiceLineItem, "unit_price_gross" | "vat_rate">): boolean {
+  return item.unit_price_gross !== null && item.unit_price_gross !== undefined && Number.isFinite(item.unit_price_gross) && item.vat_rate > 0;
+}
+
+/**
+ * Ceny řádku z ceny včetně DPH: základ na haléře a cena s daní vedle něj.
+ * U nulové sazby (neplátce) je cena rovnou základ a nic navíc se neukládá.
+ */
+export function cenyZCenySDph(cenaSDph: number, sazba: number): Pick<InvoiceLineItem, "unit_price" | "unit_price_gross"> {
+  if (!(sazba > 0)) return { unit_price: naHalere(cenaSDph) };
+  return { unit_price: naHalere(cenaSDph / (1 + sazba / 100)), unit_price_gross: naHalere(cenaSDph) };
+}
+
+/**
+ * Řádek dokladu.
+ *
+ * Cena bez daně: základ = množství × cena, daň = základ × sazba (§ 37 písm. a
+ * zákona o DPH). Cena s daní: částka řádku = množství × cena s daní, základ =
+ * částka / (1 + sazba), daň = částka − základ (§ 37 písm. b; od 1. 4. 2019 bez
+ * zaokrouhleného koeficientu). Stejně počítají Fakturoid a iDoklad. Dřív se
+ * i u cen s daní počítala daň znovu ze zaokrouhleného základu a oprava za
+ * 100 Kč vyšla na 99,99 Kč.
+ */
 export function computeLine(item: InvoiceLineItem): ComputedLine {
+  if (pocitaSeShora(item)) {
+    const sDani = round2(item.qty * item.unit_price_gross!);
+    const zaklad = round2(sDani / (1 + item.vat_rate / 100));
+    return { ...item, line_total: zaklad, line_vat: round2(sDani - zaklad) };
+  }
   const line_total = round2(item.qty * item.unit_price);
   const line_vat = round2(line_total * (item.vat_rate / 100));
   return { ...item, line_total, line_vat };

@@ -3,7 +3,7 @@ import { useFirmy } from "../lib/firmy";
 import { safeLoadCompanyData } from "../lib/companyData";
 import { Button, Input, PageHeader, Segmented } from "../components/ui";
 import { StatusBadge } from "../components/tickets/StatusBadge";
-import { showToast } from "../components/Toast";
+import { showPersistentToast, showToast } from "../components/Toast";
 import { reportError } from "../lib/reportError";
 import { supabase } from "../lib/supabaseClient";
 import { useBranches } from "../context/BranchContext";
@@ -29,6 +29,7 @@ import {
   ulozPoznamku,
   uzavrit,
   vratit,
+  fakturaKPlatbe,
   zapisPohyb,
   PlatbaNeaktualni,
   zaplatit,
@@ -114,13 +115,15 @@ function stahniCsv(obsah: string, nazev: string) {
  * a nezaplacené faktury – jedno klepnutí na Hotově / Kartou), Historie
  * a Přehled s exportem pro účetní.
  */
-export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTicket, onOpenInvoice }: {
+export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTicket, onOpenInvoice, onDobropisKFakture }: {
   activeServiceId: string | null;
   nastaveni: NastaveniPokladny;
   aktivni: boolean;
   onOpenTicket: (ticketId: string) => void;
   /** Otevře fakturu (detail platby); bez modulu Faktury chybí. */
   onOpenInvoice?: (invoiceId: string) => void;
+  /** Po vratce platby, ke které patří faktura: založit koncept dobropisu. */
+  onDobropisKFakture?: (invoiceId: string, castka: number) => void;
 }) {
   const { activeBranchId, branchById, isMulti } = useBranches();
   const { statuses, getByKey } = useStatuses();
@@ -662,6 +665,16 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
             await poZapisu();
             void nactiKZ();
             showToast(`Vráceno ${kc(v.castka)}.`, "success");
+            // Vrácené peníze za vyfakturovanou věc se dokládají dobropisem.
+            if (onDobropisKFakture && activeServiceId) {
+              const faktura = await fakturaKPlatbe(activeServiceId, okno.pohyb).catch(() => null);
+              if (faktura) {
+                showPersistentToast(`K vratce patří faktura ${faktura.number}. Vrácené peníze doložte dobropisem.`, "info", {
+                  actionLabel: "Vytvořit dobropis",
+                  onAction: () => onDobropisKFakture(faktura.id, v.castka),
+                });
+              }
+            }
           }}
         />
       )}

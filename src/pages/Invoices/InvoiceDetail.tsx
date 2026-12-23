@@ -119,8 +119,10 @@ export function InvoiceDetail({
   if (status === "paid" && onVratitUhradu && !jenCteni) {
     menuItems.push({ label: "Vrátit úhradu", dividerBefore: true, title: "Omylem zaznamenaná úhrada – doklad se vrátí k úhradě", onSelect: onVratitUhradu });
   }
-  // Koncept nikdy nebyl vystaven – ten se maže, ne stornuje.
-  if (!isDraft && status !== "cancelled" && status !== "paid" && !jenCteni) {
+  // Koncept nikdy nebyl vystaven – ten se maže, ne stornuje. Faktura, která už
+  // odešla zákazníkovi, se neopravuje stornem, ale dobropisem (hlídá i databáze).
+  const odeslana = kind === "invoice" && (!!inv.sent_at || status === "sent");
+  if (!isDraft && status !== "cancelled" && status !== "paid" && !odeslana && !jenCteni) {
     menuItems.push({ label: "Stornovat", danger: true, dividerBefore: true, onSelect: onCancelInvoice });
   }
   if (isDraft && !jenCteni) {

@@ -14,7 +14,7 @@
  *   - zálohová faktura nemá DUZP.
  * Číslo dokladu přiděluje vždy server (řady FV / ZF / DB, s více IČO FVB…).
  */
-import { computeLine, computeTotals, naHalere, type InvoiceLineItem, type InvoiceTotals } from "./invoiceMath.ts";
+import { cenyZCenySDph, pocitaSeShora, computeLine, computeTotals, naHalere, type InvoiceLineItem, type InvoiceTotals } from "./invoiceMath.ts";
 import { invoiceDocumentData, type FakturaProDoklad, type FirmaProDoklad, type PolozkaProDoklad } from "./fakturaDokument.ts";
 
 export type DruhFaktury = "invoice" | "proforma" | "credit_note";
@@ -239,7 +239,7 @@ export function overNovouFakturu(telo: unknown, k: Kontext): { faktura: NovaFakt
       if (qty === null || cena === null) return;
       // Množství je vždy kladné (kontrola v databázi); dobropis má zápornou cenu.
       if (qty === 0) { chyby.push(`${p}.qty musí být větší než 0 (dobropis má zápornou unit_price)`); return; }
-      items.push({ name, qty: Math.round(qty * 1000) / 1000, unit, unit_price: cenaBezDph(cena, sazba, sDph), vat_rate: sazba });
+      items.push({ name, qty: Math.round(qty * 1000) / 1000, unit, ...(sDph ? cenyZCenySDph(cena, sazba) : { unit_price: naHalere(cena) }), vat_rate: sazba });
     });
   }
 
@@ -271,6 +271,8 @@ export function polozkyDoDb(items: InvoiceLineItem[]): PolozkaProDoklad[] {
     unit_price: it.unit_price,
     vat_rate: it.vat_rate,
     line_total: computeLine(it).line_total,
+    // Cena s daní jen u řádků počítaných shora; jinak se sloupec nevyplňuje.
+    ...(pocitaSeShora(it) ? { unit_price_gross: it.unit_price_gross } : {}),
   }));
 }
 

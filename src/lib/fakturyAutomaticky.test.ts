@@ -99,7 +99,7 @@ describe("složení automatické faktury", () => {
       supplier_ico: "22222222",
       supplier_bank_account: "123/0100",
       issue_date: "2027-01-15",
-      taxable_date: "2027-01-15",
+      taxable_date: "2027-01-12",
       due_date: "2027-01-29",
       total: 3132,
     });
