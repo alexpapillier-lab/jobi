@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sestavKatalog } from "../../supabase/functions/_shared/verejnyKatalog";
 import {
-  VYCHOZI_WEB, adresaWebu, barvaTextuNa, normalizujWeb, prekazkaAdresyWebu, profilWebu, type WebNastaveni,
+  AKCENT_SABLONY, NAZVY_SABLON, SABLONY, VYCHOZI_WEB, adresaWebu, barvaTextuNa, normalizujWeb, prekazkaAdresyWebu, profilWebu, type WebNastaveni,
 } from "../../supabase/functions/_shared/webServisu/nastaveni";
 import { SKRIPT_WEBU, cspWebu, kc, otiskSkriptu, stromCeniku, vykresliWeb, type VstupWebu } from "../../supabase/functions/_shared/webServisu/vykresli";
 // @ts-expect-error – Worker je prostý JavaScript bez typů
@@ -455,5 +455,24 @@ describe("šablona Ateliér", () => {
   it("obsah a pořadí sekcí jsou v obou šablonách stejné", () => {
     const bezStylu = (h: string) => h.replace(/<style>[\s\S]*?<\/style>/, "").replace(/class="s-[a-z]+"/, "").replace(/theme-color" content="[^"]+"/, "");
     expect(bezStylu(vykresliWeb(vstup({ sablona: "atelier" })))).toBe(bezStylu(vykresliWeb(vstup({}))));
+  });
+});
+
+describe("šablona Puls", () => {
+  it("je tmavá se svítivým akcentem a tmavým textem na něm", () => {
+    const h = vykresliWeb(vstup({ sablona: "puls" }));
+    expect(h).toContain('<body class="s-puls">');
+    expect(h).toContain("--bg:#0c0e11");
+    expect(h).toContain("--akcent:#c8ff3e;--na:#10141a");
+    expect(h).toContain(".s-puls{color-scheme:dark}");
+    expect(h).not.toContain(".s-atelier");
+  });
+
+  it("každá šablona má název, popis, barvu i vzhled", () => {
+    for (const s of SABLONY) {
+      expect(NAZVY_SABLON[s].nazev).toBeTruthy();
+      expect(AKCENT_SABLONY[s]).toMatch(/^#[0-9a-f]{6}$/);
+      expect(vykresliWeb(vstup({ sablona: s }))).toContain(`class="s-${s}"`);
+    }
   });
 });

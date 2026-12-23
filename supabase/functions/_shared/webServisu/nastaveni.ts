@@ -8,12 +8,13 @@
  * co zná, a délky textů mají strop.
  */
 
-export const SABLONY = ["dilna", "atelier"] as const;
+export const SABLONY = ["dilna", "atelier", "puls"] as const;
 export type Sablona = (typeof SABLONY)[number];
 
 export const NAZVY_SABLON: Record<Sablona, { nazev: string; popis: string }> = {
   dilna: { nazev: "Dílna", popis: "Věcná a technická: mřížka, bezpatkové písmo, ceník jako tabulka." },
   atelier: { nazev: "Ateliér", popis: "Klidná a elegantní: patkové písmo, hodně místa, ceník jako lístek." },
+  puls: { nazev: "Puls", popis: "Výrazná a tmavá: velké nadpisy, zaoblené panely, svítivá barva." },
 };
 
 /** „sablona“ = písmo, které k šabloně patří (Dílna bezpatkové, Ateliér patkové). */
@@ -53,7 +54,7 @@ export type WebNastaveni = {
   poradi: SekceWebu[];
 };
 
-export const AKCENT_SABLONY: Record<Sablona, string> = { dilna: "#ff4f1a", atelier: "#1f4d3a" };
+export const AKCENT_SABLONY: Record<Sablona, string> = { dilna: "#ff4f1a", atelier: "#1f4d3a", puls: "#c8ff3e" };
 
 export const MAX = { obor: 80, nadpis: 120, podtitul: 300, onas: 1500, otazka: 160, odpoved: 600, otazek: 12 } as const;
 

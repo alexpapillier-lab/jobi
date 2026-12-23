@@ -142,6 +142,7 @@ const BEZPATKOVE = `"Plex Sans", system-ui, -apple-system, "Segoe UI", sans-seri
 const VZHLED: Record<Sablona, { bg: string; plocha: string; text: string; tlum: string; linka: string; font: string; nadpis: Exclude<PismoNadpisu, "sablona"> }> = {
   dilna: { bg: "#f3f2ee", plocha: "#fbfaf8", text: "#15171b", tlum: "#62666e", linka: "#d6d3cb", font: BEZPATKOVE, nadpis: "bezpatkove" },
   atelier: { bg: "#f5efe4", plocha: "#fbf7ef", text: "#241f19", tlum: "#6f665a", linka: "#d9cfbe", font: PATKOVE, nadpis: "patkove" },
+  puls: { bg: "#0c0e11", plocha: "#16191e", text: "#f3f5f7", tlum: "#9aa1ab", linka: "#2a2f37", font: BEZPATKOVE, nadpis: "bezpatkove" },
 };
 
 const PISMO_NADPISU = {
@@ -232,7 +233,7 @@ details.mod>summary small{font:400 12.5px var(--mono);opacity:.7;white-space:now
 .zp>label{display:inline-flex;align-items:center;margin:0 8px 14px 0;padding:10px 14px;border:1px solid var(--text);border-radius:var(--r);font:600 14px var(--font);cursor:pointer}
 .zp>input:checked+label{background:var(--text);color:var(--bg)}.zp>input:focus-visible+label{outline:2px solid var(--akcent);outline-offset:2px}
 .zp-p{display:none}#zp-r:checked~.zp-pr,#zp-o:checked~.zp-po{display:block}
-#jobi-rezervace .jobi-rez{--jobi-akcent:var(--akcent)}
+#jobi-rezervace .jobi-rez{--jobi-akcent:var(--akcent)}#jobi-rezervace .jobi-rez__odeslat{color:var(--na)}
 .faq summary::after{content:"+";font:400 22px var(--mono);color:var(--akcent)}
 .faq details[open] summary::after{content:"–"}
 .faq summary::-webkit-details-marker{display:none}
@@ -336,7 +337,70 @@ const CSS_ATELIER = `.s-atelier{font-size:18px;line-height:1.65}
 .s-atelier .dole .tl{padding:13px 10px}.s-atelier .dole .tl.ob{border:0;text-decoration:underline;text-underline-offset:4px}
 }`;
 
-const CSS_SABLONY: Record<Sablona, string> = { dilna: "", atelier: CSS_ATELIER };
+/**
+ * Šablona Puls: tmavá, sekce jako zaoblené panely, plovoucí hlavička,
+ * obří nadpis verzálkami, ceník jako samostatné karty modelů. Zaoblení
+ * panelů se odvozuje od nastavení rohů (--r), tlačítka jsou vždy pilulky.
+ */
+const CSS_PULS = `.s-puls{color-scheme:dark}
+.s-puls h1,.s-puls h2,.s-puls h3{font-weight:700;letter-spacing:-.04em}
+.s-puls h2{font-size:clamp(34px,5.4vw,64px);line-height:.98}
+.s-puls .mono{font:600 13px/1.4 var(--font);letter-spacing:.08em;color:var(--akcent)}
+.s-puls .tl{font-weight:700;padding:13px 20px;border-radius:99px;justify-content:center}
+.s-puls .tl.ob{background:var(--plocha);box-shadow:inset 0 0 0 1px var(--linka)}
+.s-puls .lista{border:0;font:500 13px/1.3 var(--font)}
+.s-puls .hl{top:0;padding-top:10px;background:linear-gradient(var(--bg) 55%,transparent);border:0;margin-bottom:6px}
+.s-puls .hl .w{height:auto;gap:6px;padding:7px 7px 7px 20px;max-width:1132px;border-radius:99px;background:rgba(22,25,30,.86);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:inset 0 0 0 1px var(--linka)}
+.s-puls .logo{font-weight:700;font-size:19px;letter-spacing:-.03em;margin-right:auto}
+.s-puls .logo i{width:12px;height:12px;border-radius:50%;background:var(--akcent);font-size:0}
+.s-puls .hl nav{gap:0;margin-left:0}
+.s-puls .hl nav a{padding:9px 14px;border-radius:99px;font-size:14px;font-weight:500}
+.s-puls .hl nav a:hover{background:var(--bg)}
+.s-puls .hero{background:none;border:0}
+.s-puls .hero::before{inset:auto -10% 0 auto;width:60%;height:70%;background:radial-gradient(ellipse at 70% 60%,var(--akcent),transparent 65%);opacity:.14;filter:blur(40px)}
+.s-puls .hero .w{padding-block:56px 44px}
+.s-puls .hero h1{font-size:clamp(48px,10.5vw,148px);font-weight:700;text-transform:uppercase;letter-spacing:-.055em;line-height:.96;max-width:none;margin:18px 0 26px}
+.s-puls .hero p{font-size:20px}
+.s-puls main{gap:10px;padding-bottom:40px}
+.s-puls section{border:0;padding-block:0}
+.s-puls section>.w{background:var(--plocha);border-radius:calc(var(--r)*1.6 + 8px);padding:clamp(22px,4vw,52px);box-shadow:inset 0 0 0 1px var(--linka);max-width:1132px}
+.s-puls .hled input{border:0;border-radius:99px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--linka);padding:15px 22px}
+.s-puls .sk>h3{font:600 13px var(--font);letter-spacing:.08em}
+.s-puls .cen{border:0;background:none;display:grid;gap:8px;overflow:visible}
+.s-puls details.mod,.s-puls details.mod:last-child{border:0;border-radius:calc(var(--r) + 6px);background:var(--bg);box-shadow:inset 0 0 0 1px var(--linka);overflow:hidden}
+.s-puls details.mod>summary{padding:18px 20px;font-size:18px;font-weight:700;letter-spacing:-.02em}
+.s-puls details.mod>summary:hover{background:none;box-shadow:inset 0 0 0 1px var(--akcent);border-radius:inherit}
+.s-puls details.mod[open]>summary{background:var(--akcent);color:var(--na)}
+.s-puls details.mod>summary small{font:600 13px var(--font);opacity:.8}
+.s-puls .opr li{padding:14px 20px}
+.s-puls .opr .t{font:500 13px var(--font)}
+.s-puls .opr .c{font:700 17px var(--font);letter-spacing:-.02em}
+.s-puls .zp>label{border-radius:99px;border-color:var(--linka);font-weight:600}
+.s-puls .zp>input:checked+label{background:var(--akcent);color:var(--na);border-color:var(--akcent)}
+.s-puls .kroky{border-top:0;gap:10px}
+.s-puls .kroky li,.s-puls .kroky li+li{padding:22px;border:0;border-radius:calc(var(--r) + 6px);background:var(--bg);box-shadow:inset 0 0 0 1px var(--linka)}
+.s-puls .kroky li:first-child{background:var(--akcent);color:var(--na);box-shadow:none}
+.s-puls .kroky li:first-child b,.s-puls .kroky li:first-child p{color:inherit}
+.s-puls .kroky b{font:700 34px/1 var(--font);letter-spacing:-.04em}
+.s-puls .kroky h3{font-size:22px;margin-top:38px}
+.s-puls .onas p{font-size:clamp(20px,2.6vw,30px);line-height:1.35;letter-spacing:-.02em;font-weight:500;max-width:30em}
+.s-puls .faq details{border:0;border-radius:calc(var(--r) + 6px);background:var(--bg);box-shadow:inset 0 0 0 1px var(--linka);padding:0 20px;margin-bottom:8px}
+.s-puls .faq details:last-child{border:0}
+.s-puls .faq summary{font-weight:700;letter-spacing:-.02em}
+.s-puls .pob>div{padding:22px;border-radius:calc(var(--r) + 6px);background:var(--bg);box-shadow:inset 0 0 0 1px var(--linka)}
+.s-puls .pob{gap:10px}
+.s-puls .pob h3{font:600 13px var(--font);letter-spacing:.08em;color:var(--akcent)}
+.s-puls .pob .v{font-size:26px;font-weight:700;letter-spacing:-.03em}
+.s-puls .dole{border-top-color:var(--linka)}
+@media (max-width:900px){
+.s-puls .hl .w{margin-inline:10px;padding-left:16px}
+.s-puls .hero .w{padding-block:32px}
+.s-puls section{padding-inline:10px}
+.s-puls .kroky li,.s-puls .kroky li+li{padding:20px!important}.s-puls .kroky h3{margin-top:16px}
+.s-puls .opr li{padding:14px 16px}
+}`;
+
+const CSS_SABLONY: Record<Sablona, string> = { dilna: "", atelier: CSS_ATELIER, puls: CSS_PULS };
 
 const KROKY: [string, string][] = [
   ["Vyberete opravu", "V ceníku najdete své zařízení a cenu znáte dřív, než vyrazíte."],
