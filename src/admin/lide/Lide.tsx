@@ -181,7 +181,7 @@ function Pozvani({ onZavrit, onHotovo }: { onZavrit: () => void; onHotovo: (v: V
         </div>
         <div className="ow-pole"><span>Začít ze šablony</span><Sablony vyber={vyber} onVyber={setVyber} /></div>
         <div className="ow-pole"><span>Co bude smět</span><Zaskrtavani vyber={vyber} onZmena={setVyber} zakazano={odesilam} /></div>
-        <p className="ow-hlaska">Pozvánku přijme jen ten, kdo se přihlásí účtem jobi se stejným e-mailem. Přeposlaný odkaz nikomu jinému nepomůže. Vše ostatní (peníze firmy, provoz, nastavení, lidé) zůstává jen vám.</p>
+        <p className="ow-hlaska">Pozvánku přijme jen ten, kdo se přihlásí účtem jobi se stejným e-mailem a opíše ověřovací kód, který mu při přijetí pošleme na tu samou adresu. Přeposlaný odkaz nikomu jinému nepomůže. Do správy se pak dostane jen se zapnutým dvoufázovým ověřením. Vše ostatní (peníze firmy, provoz, nastavení, lidé) zůstává jen vám.</p>
         {chyba && <p className="ow-hlaska" data-ton="problem" role="alert">{chyba}</p>}
       </div>
       <div className="al-pozvani-pata">

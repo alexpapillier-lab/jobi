@@ -13,16 +13,16 @@ export type Pravomoc = (typeof PRAVOMOCI)[number];
 
 export const POPIS_PRAVOMOCI: Record<Pravomoc, { nazev: string; popis: string; citliva?: boolean; vzdy?: boolean }> = {
   servisy: { nazev: "Vidět servisy a jejich stav", popis: "Seznam servisů, aktivita, počet lidí a zakázek, pobočky a napojení.", vzdy: true },
-  kontakty: { nazev: "Vidět kontakty servisů", popis: "E-mail zakladatele a fakturační údaje. Každé nahlédnutí se zapisuje do záznamu.", citliva: true },
-  obchod: { nazev: "Pracovat s obchodem (zájemci, úkoly, příležitosti)", popis: "Zakládat a upravovat zájemce, úkoly, příležitosti a poznámky." },
-  trzby: { nazev: "Vidět tarify a tržby", popis: "Kdo má jaký tarif a moduly, kolik platí a jestli má zaplaceno.", citliva: true },
-  tarify: { nazev: "Měnit tarif a moduly", popis: "Zapnout nebo vypnout modul a prodloužit zkušební dobu. Vyžaduje „Vidět tarify a tržby“.", citliva: true },
-  oznameni: { nazev: "Spravovat oznámení a novinky", popis: "Psát a zveřejňovat oznámení, která uvidí servisy v aplikaci." },
+  kontakty: { nazev: "Vidět kontakty servisů a zájemců", popis: "E-mail zakladatele, fakturační údaje a kontaktní osoby v obchodu. Každé nahlédnutí se zapisuje do záznamu.", citliva: true },
+  obchod: { nazev: "Pracovat s obchodem (zájemci, úkoly, příležitosti)", popis: "Zakládat a upravovat zájemce, úkoly, příležitosti a poznámky. Kontaktní osoby uvidí jen spolu s „Vidět kontakty“, částky (odhad hodnoty, sjednané podmínky) jen spolu s „Vidět tarify a tržby“." },
+  trzby: { nazev: "Vidět tarify a tržby", popis: "Kdo má jaký tarif a moduly, kolik platí a jestli má zaplaceno. Vaše interní poznámky k platbám nevidí.", citliva: true },
+  tarify: { nazev: "Měnit moduly a zkušební dobu", popis: "Zapnout nebo vypnout modul a prodloužit zkušební dobu nejvýš o 30 dní. Přístup servisu do aplikace a servis, jehož je sám členem, měnit nesmí. Vyžaduje „Vidět tarify a tržby“.", citliva: true },
+  oznameni: { nazev: "Spravovat oznámení a novinky", popis: "Psát, zveřejňovat a stahovat oznámení, která uvidí servisy v aplikaci. Každá změna se zapisuje do záznamu." },
 };
 
 export type Sablona = "obchodnik" | "podpora" | "vlastni";
 export const SABLONY: Record<Exclude<Sablona, "vlastni">, { nazev: string; popis: string; pravomoci: readonly Pravomoc[] }> = {
-  obchodnik: { nazev: "Obchodník", popis: "Servisy, kontakty a obchod. Peníze nevidí.", pravomoci: ["servisy", "kontakty", "obchod"] },
+  obchodnik: { nazev: "Obchodník", popis: "Servisy, kontakty a obchod. Peníze ani částky nevidí.", pravomoci: ["servisy", "kontakty", "obchod"] },
   podpora: { nazev: "Podpora", popis: "Servisy a kontakty. Nic nemění.", pravomoci: ["servisy", "kontakty"] },
 };
 export const NAZEV_SABLONY: Record<Sablona, string> = { obchodnik: "Obchodník", podpora: "Podpora", vlastni: "Vlastní výběr" };
@@ -65,6 +65,16 @@ export function jaZOdpovedi(raw: unknown): Ja | null {
   const p = Array.isArray(o.pravomoci) ? PRAVOMOCI.filter((x) => (o.pravomoci as unknown[]).includes(x)) : [];
   if (!p.includes("servisy")) return null;
   return { vlastnik: false, pravomoci: p, jmeno: typeof o.jmeno === "string" && o.jmeno.trim() ? o.jmeno.trim() : null };
+}
+
+/** Pozvaný, kterému chybí relace po dvoufázovém ověření: server mu nedá nic, dokud si 2FA nezapne a nepřihlásí se s ním. */
+export function potreba2fa(raw: unknown): boolean {
+  return !!raw && typeof raw === "object" && (raw as { vlastnik?: unknown }).vlastnik !== true && (raw as { potreba2fa?: unknown }).potreba2fa === true;
+}
+
+/** Nejzazší den, na který smí pozvaný prodloužit zkušební dobu (server: nejvýš 30 dní dopředu). */
+export function stropZkusebni(ted: Date): string {
+  return new Date(ted.getTime() + 29 * 86_400_000).toISOString().slice(0, 10);
 }
 
 /** Sekce, které pozvaný vidí (kromě Přehledu a Servisů podle pravomoci). Vše ostatní je jen vlastníkovi. */

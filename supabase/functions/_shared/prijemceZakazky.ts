@@ -100,7 +100,8 @@ export function prijemceUplny(
     if (s(b.address_street) || s(b.address_city) || s(b.address_zip)) [ulice, mesto, psc] = [s(b.address_street), s(b.address_city), s(b.address_zip)];
     if (s(b.company_name)) nazev = s(b.company_name);
     // Jiné IČO = jiný subjekt; DIČ firmy servisu by u něj bylo špatně i prázdné.
-    if (s(b.ico)) { ico = s(b.ico); dic = s(b.dic); }
+    // … a zápis v rejstříku hlavní firmy k němu nepatří (companyDataForBranch).
+    if (s(b.ico)) { ico = s(b.ico); dic = s(b.dic); zapis = null; }
     else if (s(b.dic)) dic = s(b.dic);
   }
   if (firma) {

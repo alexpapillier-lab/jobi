@@ -6,7 +6,8 @@ import { useAdminData, type AdminData } from "./data";
 import { sestavSouhrny, sestavUkoly } from "./prehled";
 import { CASTI, MOBIL_DALSI, MOBIL_LISTA, NAZEV_SEKCE, ZALOZKY_SERVISU, kodPozvanky, parseCestu, sestavHash, type Cesta, type Sekce } from "./smerovani";
 import { JaProvider, useAdminJa } from "./lide/ja";
-import { castiProJa, sekceProJa, smiNaAdresu, type Ja } from "./lide/pravomoci";
+import { castiProJa, sekceProJa, smi, smiNaAdresu, type Ja } from "./lide/pravomoci";
+import { nastavRezimCrm } from "./crm/data";
 import { Pozvanka } from "./lide/Pozvanka";
 import { DetailPozvaneho, PrehledPozvaneho, ServisyPozvaneho } from "./lide/Pozvany";
 import { Ikona, Skelet } from "./ui";
@@ -117,6 +118,22 @@ export function AdminApp() {
   if (stavJa.nacitam) return <div className="ow ow-stred" style={{ display: "grid" }}>Ověřuji přístup…</div>;
   // Pozvánku přijímá účet, který do adminu ještě nesmí (vlastník ani už přijatý ji nepotřebují).
   if (pozvanka && !stavJa.ja) return <Pozvanka kod={pozvanka} email={session.user.email ?? null} onPrijato={stavJa.obnov} />;
+  // Pozvaný bez dvoufázového ověření: server mu nevydá nic, tady se dozví proč a co s tím.
+  if (!stavJa.ja && stavJa.potreba2fa) {
+    return (
+      <div className="ow ow-stred" style={{ display: "grid" }}>
+        <div>
+          <b>Zapněte si dvoufázové ověření</b>
+          Do správy jobi se dostanete jen s účtem chráněným dvoufázovým ověřením. Zapnete ho v jobi:
+          Nastavení → Můj účet → Přihlášení a zabezpečení. Potom se odhlaste, přihlaste znovu (s kódem z aplikace) a vraťte se sem.
+          <div style={{ marginTop: 16, display: "flex", gap: 8, justifyContent: "center" }}>
+            <button type="button" className="ow-btn" onClick={stavJa.obnov}>Už ho mám, zkusit znovu</button>
+            <a className="ow-btn" data-hlavni href="/servis/">Otevřít Jobi</a>
+          </div>
+        </div>
+      </div>
+    );
+  }
   // Skrytí rozhraní není ochrana: každé čtení i zápis znovu ověřuje databáze
   // (RLS, je_root_owner, admin_smi) a edge funkce. Tohle jen ušetří zmatek cizímu účtu.
   if (!stavJa.ja) {
@@ -154,7 +171,9 @@ function Owner({ ja, email }: { ja: Ja; email: string | null }) {
   const souhrny = useMemo(() => sestavSouhrny(data, ted), [data, ted]);
   // Úkoly z nákladů čtou tabulky jen pro vlastníka – pozvanému se nenačítají (PRAZDNA_DATA se nikdy „nenačtou“).
   const ukolyNakladu = useUkolyEkonomiky(vlastnik ? data : PRAZDNA_DATA);
-  // CRM potřebuje data i souhrny servisů (obrazovky Obchodu je čtou odsud); bez pravomoci „obchod“ vrátí server prázdno.
+  // CRM potřebuje data i souhrny servisů (obrazovky Obchodu je čtou odsud). Pozvaný čte přes
+  // funkce crm_*_cti (částky a kontakty podle pravomocí), bez „obchod“ se nečte nic.
+  nastavRezimCrm({ pozvany: !vlastnik, obchod: smi(ja, "obchod"), kontakty: smi(ja, "kontakty") });
   const ukolyCrm = usePropojeniCrm(data, souhrny);
   const ukoly = useMemo(() => [...sestavUkoly(data, souhrny, ted), ...ukolyNakladu, ...ukolyCrm], [data, souhrny, ted, ukolyNakladu, ukolyCrm]);
   const nalehavych = ukoly.filter((u) => u.ton !== "klid").length;

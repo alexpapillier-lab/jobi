@@ -132,7 +132,8 @@ test("telefon: filtr zespodu, souhrn a časová osa po dnech", async ({ page }) 
   // Časová osa: dny pod sebou, ne tabulka do strany.
   await page.locator('[data-tour="calendar-pohled-osa"]').click();
   await page.getByRole("group", { name: "Měřítko časové osy" }).getByRole("button", { name: "Týden" }).click();
-  await expect(page.locator('[data-testid="kalendar"] .kl-skupina--dnes').first()).toContainText("dnes");
+  // Starý vzhled: seznam dnů se skupinou „dnes“. Nový: pás dnů s vyznačeným dneškem.
+  await expect(page.locator('[data-testid="kalendar"] :is(.kl-skupina--dnes, [class*="osa-"][class*="--dnes"])').first()).toBeVisible();
   await nicNepretekaDoStrany(page);
   await page.locator('[data-tour="calendar-pohled-agenda"]').click();
 });

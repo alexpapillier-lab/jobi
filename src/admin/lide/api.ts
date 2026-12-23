@@ -21,12 +21,22 @@ export type VysledekPozvani = { email: string; odeslano: boolean; duvod: string 
 const sb = () => { if (!supabase) throw new Error("Chybí konfigurace Supabase."); return supabase as any; };
 const CHYBI = (e: { code?: string; message?: string }) => e.code === "PGRST202" || e.code === "42P01" || /could not find the function/i.test(e.message ?? "");
 
+/** Server akci odmítl (kód říká proč: 42501, neplatna, overeni_spatne, overeni_chybi, overeni_vycerpano, uz_ma). */
+export class OdmitnutoError extends Error {
+  kod: string; zbyva: number | null;
+  constructor(kod: string, zprava: string, zbyva?: unknown) { super(zprava); this.kod = kod; this.zbyva = typeof zbyva === "number" ? zbyva : null; }
+}
+
 /** Server ještě nemá migraci s lidmi a pravomocemi. */
 export class NenasazenoError extends Error { constructor() { super("Na serveru ještě není nasazená část s lidmi a pravomocemi."); } }
 
 async function rpc<T>(nazev: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await sb().rpc(nazev, args);
   if (error) { if (CHYBI(error)) throw new NenasazenoError(); throw new Error(error.message); }
+  // Odmítnutí bez výjimky ({"ok": false}) – server tak stihne pokus zapsat do záznamu.
+  if (data && typeof data === "object" && !Array.isArray(data) && (data as { ok?: unknown }).ok === false) {
+    throw new OdmitnutoError(String((data as { kod?: unknown }).kod ?? ""), String((data as { chyba?: unknown }).chyba ?? "Server akci odmítl."), (data as { zbyva?: unknown }).zbyva);
+  }
   return data as T;
 }
 
@@ -63,14 +73,14 @@ const demoZapis = (akce: string, nove: Record<string, unknown>, duvod: string | 
 // ── Čtení ───────────────────────────────────────────────────────────────────
 export async function nactiLidi(): Promise<Clovek[]> {
   if (jeDemo()) return demoLide;
-  const d = await rpc<unknown>("admin_lide_seznam");
-  return (Array.isArray(d) ? d : []).map((r) => clovekZRadku(r as Record<string, unknown>));
+  const d = await rpc<{ lide?: unknown }>("admin_lide_seznam");
+  return (Array.isArray(d?.lide) ? d.lide : []).map((r) => clovekZRadku(r as Record<string, unknown>));
 }
 
 export async function nactiZaznam(limit = 100): Promise<Zaznam[]> {
   if (jeDemo()) return demoZaznam;
   const { data, error } = await sb().from("owner_audit").select("id, at, kdo_email, entita, akce, service_id, puvodni, nove, duvod")
-    .in("entita", ["admin_clovek", "admin_akce"]).order("id", { ascending: false }).limit(limit);
+    .in("entita", ["admin_clovek", "admin_akce", "admin_pokus", "oznameni"]).order("id", { ascending: false }).limit(limit);
   if (error) throw new Error(error.message);
   return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
     id: Number(r.id), at: String(r.at), kdoEmail: (r.kdo_email as string | null) ?? null, entita: String(r.entita), akce: String(r.akce),
@@ -121,8 +131,18 @@ export async function odeberCloveka(c: Clovek, duvod: string): Promise<void> {
   await rpc("admin_clovek_odeber", { p_id: c.id, p_duvod: duvod.trim() || null });
 }
 
-/** Přijetí pozvánky přihlášeným účtem. Chybu vrací textem serveru (česky). */
-export async function prijmiPozvanku(kod: string): Promise<void> {
+/**
+ * Přijetí pozvánky, krok 1: server pošle na POZVANÝ e-mail šestimístný ověřovací kód.
+ * Do prohlížeče se kód nevrací – přijetí tak dokončí jen ten, kdo do schránky vidí.
+ */
+export async function posliOvereni(kod: string): Promise<{ platiMinut: number }> {
+  if (jeDemo()) return { platiMinut: 15 };
+  const o = await edge<{ plati_minut?: number }>("admin-lide", { action: "overeni", kod });
+  return { platiMinut: typeof o.plati_minut === "number" ? o.plati_minut : 15 };
+}
+
+/** Přijetí pozvánky, krok 2: kód z odkazu + ověřovací kód ze schránky. Odmítnutí = OdmitnutoError. */
+export async function prijmiPozvanku(kod: string, overeni: string): Promise<void> {
   if (jeDemo()) return;
-  await rpc("admin_pozvanka_prijmi", { p_kod: kod });
+  await rpc("admin_pozvanka_prijmi", { p_kod: kod, p_overeni: overeni });
 }

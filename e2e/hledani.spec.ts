@@ -10,7 +10,7 @@ test("zakázku najde hledání podle jména i podle čísla", async ({ page }) =
   const zakaznik = testovaciJmeno("Hledání");
   const kod = await zalozZakazku(page, { zakaznik, zarizeni: "Herní notebook" });
 
-  const hledani = page.getByPlaceholder("Vyhledávání…");
+  const hledani = page.getByPlaceholder(/^(Vyhledávání…|Hledat číslo, zákazníka, zařízení…)$/);
 
   await hledani.fill(zakaznik);
   await expect(vidZakazku(page, kod).first()).toBeVisible({ timeout: 20_000 });
@@ -41,7 +41,7 @@ test("zakázka bez čísla nesundá hledání", async ({ page }) => {
   const chyby: string[] = [];
   page.on("pageerror", (e) => chyby.push(String(e)));
   await prihlasSe(page);
-  const hledani = page.getByPlaceholder("Vyhledávání…");
+  const hledani = page.getByPlaceholder(/^(Vyhledávání…|Hledat číslo, zákazníka, zařízení…)$/);
   await hledani.fill("FIXTURE");
   await expect(page.getByText("FIXTURE zakazka bez cisla").first()).toBeVisible({ timeout: 20_000 });
   await hledani.fill("a");

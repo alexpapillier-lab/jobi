@@ -76,7 +76,7 @@ serve(async (req) => {
         adminNahled = true;
         adminKontakty = await adminSmi(userClient, "kontakty");
         // Čtení kontaktů se zapisuje (jednou denně na člověka); bez záznamu se kontakty nevydají.
-        if (adminKontakty && !(await adminZaznam(userClient, "kontakty_zobrazeni", { denne: true }))) adminKontakty = false;
+        if (adminKontakty && !(await adminZaznam(svc, userId, "kontakty_zobrazeni"))) adminKontakty = false;
       }
     }
 

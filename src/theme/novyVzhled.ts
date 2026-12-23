@@ -1,21 +1,29 @@
 /**
- * Nový vzhled („Kalibr“) – volitelný, výchozí vypnuto.
+ * Nový vzhled („Kalibr“) – výchozí pro všechny, starý jde vrátit.
  *
- * Zapíná se v Nastavení → Rozhraní a ukládá se do osobních voleb
- * (`app.novyVzhled` v UI_SETTINGS), takže se přenáší mezi zařízeními.
- * Dokud ho uživatel nezapne, na <html> se nic nemění a aplikace vypadá
- * přesně jako dřív, včetně všech motivů.
+ * Volba je v Nastavení → Rozhraní a ukládá se do osobních voleb
+ * (UI_SETTINGS, část `app`), takže se přenáší mezi zařízeními:
  *
- * Po zapnutí:
+ *   - `app.vzhled: "stary"` – člověk si výslovně vrátil starý vzhled;
+ *   - `app.vzhled: "novy"` nebo nic – nový vzhled.
+ *
+ * Starší klíč `app.novyVzhled` (true/false) sloužil v době, kdy byl nový
+ * vzhled jen na zapnutí. Jeho `false` neumí rozlišit „nikdy nezapnul“ od
+ * „zkusil a vypnul“, proto se z něj už NEČTE – obojí dostane nový vzhled
+ * a jednorázové oznámení, kde se vrací starý (oznameniNovehoVzhledu.ts).
+ * Dál se ale ZAPISUJE spolu s `vzhled`, aby se starší verze desktopové
+ * aplikace, která nový klíč nezná, řídila stejnou volbou.
+ *
+ * V novém vzhledu:
  *   - <html data-ui="kalibr"> – na tenhle atribut jsou navázané všechny
- *     styly v `styles/kalibr.css`;
+ *     styly v `styles/kalibr*.css`;
  *   - `data-theme` nese jen režim (light / dark). Pojmenované motivy mají
  *     v theme.css vlastní pravidla pro lištu a karty, která by se s novým
  *     vzhledem tloukla;
  *   - `data-ui-accent` nese akcent odvozený z vybraného motivu.
  *
- * Uložený motiv se NEPŘEPISUJE. Po vypnutí se vrátí přesně ten, který měl
- * uživatel předtím.
+ * Uložený motiv se NEPŘEPISUJE. Po návratu ke starému vzhledu se vrátí
+ * přesně ten, který měl uživatel předtím.
  */
 import { STORAGE_KEYS } from "../constants/storageKeys";
 
@@ -40,24 +48,42 @@ export function atributyVzhledu(
 
 let vzdy = false;
 /**
- * Stránka, která nový vzhled nenabízí jako volbu, ale má ho napořád (Jobi admin).
- * Volá se před vykreslením; uložené volby uživatele se nemění.
+ * Stránka, která nový vzhled nenabízí jako volbu, ale má ho napořád (Jobi admin) –
+ * i když si uživatel v aplikaci vrátil starý. Volá se před vykreslením; uložené volby se nemění.
  */
 export function vzdyNovyVzhled(): void {
   vzdy = true;
   if (typeof document !== "undefined") document.documentElement.setAttribute("data-ui", "kalibr");
 }
 
-/** Stav přepínače z uložených voleb – synchronně, ať se při startu neproblikne starý vzhled. */
+export type VolbaVzhledu = "novy" | "stary";
+
+/** Výslovná volba vzhledu z části `app` uložených voleb; nic = nerozhodl se. */
+export function volbaVzhledu(app: unknown): VolbaVzhledu | undefined {
+  const v = app && typeof app === "object" ? (app as { vzhled?: unknown }).vzhled : undefined;
+  return v === "novy" || v === "stary" ? v : undefined;
+}
+
+/** Nový vzhled platí pro každého, kdo si výslovně nevrátil starý. */
+export function novyVzhledZVoleb(app: unknown): boolean {
+  return volbaVzhledu(app) !== "stary";
+}
+
+/** Co uložit do `app` po přepnutí v Nastavení (včetně klíče pro starší verze aplikace). */
+export function zapisVolbyVzhledu(novy: boolean): { vzhled: VolbaVzhledu; novyVzhled: boolean } {
+  return { vzhled: novy ? "novy" : "stary", novyVzhled: novy };
+}
+
+/** Platný vzhled z uložených voleb – synchronně, ať se při startu neproblikne ten druhý. */
 export function prectiNovyVzhled(): boolean {
   if (vzdy) return true;
-  if (typeof window === "undefined") return false;
+  if (typeof window === "undefined") return true;
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.UI_SETTINGS);
-    if (!raw) return false;
-    return JSON.parse(raw)?.app?.novyVzhled === true;
+    if (!raw) return true;
+    return novyVzhledZVoleb(JSON.parse(raw)?.app);
   } catch {
-    return false;
+    return true;
   }
 }
 

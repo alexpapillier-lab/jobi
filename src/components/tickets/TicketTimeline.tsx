@@ -55,7 +55,7 @@ export function TicketTimeline({ tickets, getByKey, normalizeStatus, onClickDeta
   const groups = useMemo(() => groupByDay(tickets), [tickets]);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 0, position: "relative", paddingLeft: 32 }}>
+    <div className="zk-osa" style={{ display: "flex", flexDirection: "column", gap: 0, position: "relative", paddingLeft: 32 }}>
       {/* Vertical line */}
       <div style={{ position: "absolute", left: 11, top: 0, bottom: 0, width: 2, background: "var(--border)", borderRadius: 1 }} />
 
@@ -99,7 +99,7 @@ export function TicketTimeline({ tickets, getByKey, normalizeStatus, onClickDeta
               return (
                 <div
                   key={t.id}
-                  className="zk-karta"
+                  className="zk-karta zk-osa__radek"
                   data-zakazka-id={t.id}
                   onClick={() => onClickDetail(t.id)}
                   style={{
@@ -144,29 +144,33 @@ export function TicketTimeline({ tickets, getByKey, normalizeStatus, onClickDeta
 
                   <TicketCode code={t.code} dense>{smsBadge(smsUnreadByTicketId[t.id] ?? 0)}</TicketCode>
 
-                  <div style={{ display: "flex", alignItems: "center", gap: 5, flex: 1, minWidth: 0, overflow: "hidden" }}>
-                    <DeviceIcon size={13} color={statusColor} />
-                    <span style={{ fontWeight: 600, fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.deviceLabel || "—"}</span>
-                  </div>
+                  {/* Na širokém řádku obal nic nedělá (display: contents); na úzkém
+                      z něj je druhý řádek se zařízením a zákazníkem – viz theme.css. */}
+                  <div className="zk-osa__kdo">
+                    <div style={{ display: "flex", alignItems: "center", gap: 5, flex: 1, minWidth: 0, overflow: "hidden" }}>
+                      <DeviceIcon size={13} color={statusColor} />
+                      <span style={{ fontWeight: 600, fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.deviceLabel || "—"}</span>
+                    </div>
 
-                  <TicketCustomer name={t.customerName} />
-                  <TicketStitky t={t} />
+                    <TicketCustomer name={t.customerName} />
+                  </div>
+                  <div className="zk-osa__stitky"><TicketStitky t={t} /></div>
 
                   {(t.requestedRepair || t.issueShort) && (
-                    <div style={{ display: "flex", alignItems: "center", gap: 4, flex: 1, minWidth: 0, overflow: "hidden" }}>
+                    <div className="zk-osa__popis" style={{ display: "flex", alignItems: "center", gap: 4, flex: 1, minWidth: 0, overflow: "hidden" }}>
                       <WrenchIcon size={10} color="var(--muted)" />
                       <span style={{ fontSize: "var(--text-xs)", color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{(t.requestedRepair || t.issueShort || "").slice(0, 60)}</span>
                     </div>
                   )}
 
                   {meta?.label && (
-                    <span style={{ fontSize: "var(--text-xs)", fontWeight: 700, ...odznak, padding: "2px 7px", borderRadius: 5, whiteSpace: "nowrap", flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 4 }}>
+                    <span className="zk-osa__stav" style={{ fontSize: "var(--text-xs)", fontWeight: 700, ...odznak, padding: "2px 7px", borderRadius: 5, whiteSpace: "nowrap", flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 4 }}>
                       {meta.isFinal && <CheckIcon size={10} />}{meta.label}
                     </span>
                   )}
 
                   {finalPrice > 0 && (
-                    <span style={{ fontSize: 12, fontWeight: 700, color: stav.plnaVyplne ? "var(--text)" : "var(--accent)", whiteSpace: "nowrap", flexShrink: 0 }}>
+                    <span className="zk-osa__cena" style={{ fontSize: 12, fontWeight: 700, color: stav.plnaVyplne ? "var(--text)" : "var(--accent)", whiteSpace: "nowrap", flexShrink: 0 }}>
                       {korunami(finalPrice)}
                     </span>
                   )}

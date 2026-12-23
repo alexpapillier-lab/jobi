@@ -10,7 +10,7 @@ test("přihlášení pustí do aplikace se správným servisem", async ({ page }
   await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeVisible();
   // Že jsme ve správném servisu, ověří test zakázky podle čísla – v postranním
   // panelu je název zkrácený a v úzkém okně schovaný.
-  await expect(page.getByRole("button", { name: "+ Nová reklamace" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(\+ )?Nová reklamace$/ })).toBeVisible();
 });
 
 test("špatné heslo nepustí dál", async ({ page }) => {

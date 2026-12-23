@@ -15,7 +15,7 @@ import { nactiProfil, prodlouzZkusebni, zmenNarok } from "../servis/api";
 import { OBLASTI_MODULU, nazevModulu, type ProfilServisu } from "../servis/model";
 import { Neni, Prazdno, Skelet, Stav } from "../ui";
 import { useJa } from "./ja";
-import { POPIS_PRAVOMOCI, sekceProJa, smi } from "./pravomoci";
+import { POPIS_PRAVOMOCI, sekceProJa, smi, stropZkusebni } from "./pravomoci";
 
 const NA_STRANKU = 100;
 const NIKDY = new Date(0);
@@ -261,14 +261,14 @@ export function DetailPozvaneho({ id, souhrn, data, obnov }: { id: string; souhr
 
         {trzby && (
           <div className="ow-box" style={{ gridColumn: "span 12" }}>
-            <div className="ow-box-hlava">Tarif a moduly <span>{tarify ? "změna platí hned a zapíše se do záznamu" : "jen pro čtení"}</span></div>
+            <div className="ow-box-hlava">Tarif a moduly <span>{tarify ? "změna platí hned a zapíše se do záznamu; přístup do aplikace mění jen vlastník" : "jen pro čtení"}</span></div>
             <dl className="ow-fakta">
               <div><dt>Tarif</dt><dd>{souhrn.tarif ?? "–"}</dd></div>
               <div><dt>Měsíční cena</dt><dd>{souhrn.cenaMesicne !== null ? kc(souhrn.cenaMesicne) : "neplatí"}</dd></div>
               <div><dt>Platba tento měsíc</dt><dd>{souhrn.platba === "neaktivni" ? "–" : <Stav ton={souhrn.platbaOverit ? "pozor" : TON_PLATBY[souhrn.platba]}>{souhrn.platbaOverit ? "k ověření" : POPIS_STAVU[souhrn.platba]}</Stav>}</dd></div>
               {souhrn.zkusebniDo && (
                 <div><dt>Zkušební doba</dt><dd>do {datum(souhrn.zkusebniDo)}
-                  {tarify && <span className="al-zkusebni"><input className="ow-input" type="date" value={zkusebni} min={souhrn.zkusebniDo.slice(0, 10)} onChange={(e) => setZkusebni(e.target.value)} aria-label="Nový konec zkušební doby" />
+                  {tarify && <span className="al-zkusebni"><input className="ow-input" type="date" value={zkusebni} min={souhrn.zkusebniDo.slice(0, 10)} max={stropZkusebni(ted)} title="Nejvýš 30 dní dopředu; delší prodloužení udělá vlastník" onChange={(e) => setZkusebni(e.target.value)} aria-label="Nový konec zkušební doby" />
                     <button type="button" className="ow-btn" data-maly disabled={!zkusebni || !!pracuji} onClick={() => void prodluz()}>{pracuji === "zkusebni" ? "Ukládám…" : "Prodloužit"}</button></span>}
                 </dd></div>
               )}
@@ -283,7 +283,7 @@ export function DetailPozvaneho({ id, souhrn, data, obnov }: { id: string; souhr
                     <div className="ow-row" data-husty key={m}>
                       <span className="ow-row-text"><b>{nazevModulu(m)}</b>{n?.valid_until && plati && <small>do {datum(n.valid_until)}</small>}</span>
                       <Stav ton={plati ? "ok" : "klid"}>{plati ? "Zapnuto" : "Vypnuto"}</Stav>
-                      {tarify && <button type="button" className="ow-btn al-vzdy" data-maly disabled={!!pracuji} onClick={() => void prepni(m, !plati)}>{pracuji === m ? "…" : plati ? "Vypnout" : "Zapnout"}</button>}
+                      {tarify && m !== "access" && <button type="button" className="ow-btn al-vzdy" data-maly disabled={!!pracuji} onClick={() => void prepni(m, !plati)}>{pracuji === m ? "…" : plati ? "Vypnout" : "Zapnout"}</button>}
                     </div>
                   );
                 })}

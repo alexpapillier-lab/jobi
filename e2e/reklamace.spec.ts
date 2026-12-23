@@ -22,7 +22,7 @@ async function druhyClovek(browser: Browser): Promise<Page> {
 
 /** Založí reklamaci bez zakázky a počká na její detail (otevře se sám). */
 async function zalozReklamaci(page: Page, zakaznik: string, zarizeni: string) {
-  await page.getByRole("button", { name: "+ Nová reklamace" }).click();
+  await page.getByRole("button", { name: /^(\+ )?Nová reklamace$/ }).click();
   await page.getByRole("button", { name: "Reklamace bez propojení na zakázku" }).click();
   await vyplnReklamaci(page, { zakaznik, zarizeni });
   await page.getByRole("button", { name: "Vytvořit reklamaci" }).click();
@@ -43,7 +43,8 @@ test("dvě reklamace založené naráz dostanou různé kódy", async ({ page, b
     await expect(page.getByText(jmenoB).first()).toBeVisible({ timeout: 30_000 });
     await expect(technik.getByText(jmenoA).first()).toBeVisible({ timeout: 30_000 });
     // A mají kód ve tvaru R + rok + šest číslic.
-    await expect(page.getByText(/^R\d{8}$/).first()).toBeVisible();
+    // Bez kotev: v novém vzhledu je kód v záhlaví spolu s tlačítkem kopírování.
+    await expect(page.getByText(/\bR\d{8}\b/).first()).toBeVisible();
   } finally {
     await technik.context().close();
   }
@@ -72,7 +73,7 @@ test("neuložená reklamace zůstane ve formuláři, nezmizí", async ({ page })
     route.request().method() === "GET" ? route.continue() : route.abort("failed"),
   );
 
-  await page.getByRole("button", { name: "+ Nová reklamace" }).click();
+  await page.getByRole("button", { name: /^(\+ )?Nová reklamace$/ }).click();
   await page.getByRole("button", { name: "Reklamace bez propojení na zakázku" }).click();
   await vyplnReklamaci(page, { zakaznik: jmeno, zarizeni: "Tablet (bez zápisu)" });
   await page.getByRole("button", { name: "Vytvořit reklamaci" }).click();
@@ -94,7 +95,7 @@ test("diagnostika psaná v reklamaci se uloží do napojené zakázky", async ({
   const kod = await zalozZakazku(page, { zakaznik, zarizeni: "Notebook (reklamace)" });
 
   // Reklamace navázaná na zakázku – jen tam se diagnostika napojené zakázky ukazuje.
-  await page.getByRole("button", { name: "+ Nová reklamace" }).click();
+  await page.getByRole("button", { name: /^(\+ )?Nová reklamace$/ }).click();
   await page.getByPlaceholder("Vyhledat zakázku (kód, zákazník, SN, telefon…)").fill(kod);
   await page.getByRole("button", { name: new RegExp(kod) }).first().click();
   // Zákazník a zařízení se převezmou ze zakázky; popis závady je povinný.
@@ -130,7 +131,7 @@ test("reklamace, která není reklamací, se převede na zakázku – jednou a s
   const zakaznik = testovaciJmeno("Reklamace převod");
   const kod = await zalozZakazku(page, { zakaznik, zarizeni: "Telefon (převod reklamace)" });
 
-  await page.getByRole("button", { name: "+ Nová reklamace" }).click();
+  await page.getByRole("button", { name: /^(\+ )?Nová reklamace$/ }).click();
   await page.getByPlaceholder("Vyhledat zakázku (kód, zákazník, SN, telefon…)").fill(kod);
   await page.getByRole("button", { name: new RegExp(kod) }).first().click();
   await expect(page.getByPlaceholder("např. iPhone 13, notebook")).toHaveValue("Telefon (převod reklamace)", { timeout: 30_000 });
