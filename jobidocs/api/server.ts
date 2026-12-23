@@ -129,10 +129,31 @@ const jobiContext: {
 /** Přihlášení z Jobi – jen pro zápis/čtení šablon v Supabase. Nikdy se nevrací v GET /v1/context. */
 let supabaseAuth: SupabaseAuth | null = null;
 
-function pushActivity(action: "print" | "export", status: "ok" | "error" | "pending", detail?: string) {
-  activityLog.unshift({ ts: new Date().toISOString(), action, status, detail });
+/**
+ * Zapíše řádek do přehledu aktivit. Výsledek (ok / error) PŘEPÍŠE nejstarší
+ * rozpracovaný řádek téže akce – dřív k němu přibyl druhý řádek a „zpracovává
+ * se…“ v přehledu zůstalo viset navždy.
+ */
+function pushActivity(action: "print" | "export", status: "ok" | "error" | "pending", detail?: string): ActivityEntry {
+  if (status !== "pending") {
+    for (let i = activityLog.length - 1; i >= 0; i--) {
+      const e = activityLog[i];
+      if (e.action === action && e.status === "pending") {
+        e.status = status;
+        e.detail = detail;
+        e.ts = new Date().toISOString();
+        return e;
+      }
+    }
+  }
+  const entry: ActivityEntry = { ts: new Date().toISOString(), action, status, detail };
+  activityLog.unshift(entry);
   if (activityLog.length > MAX_ACTIVITY) activityLog.pop();
+  return entry;
 }
+
+/** Rozpracovaný řádek aktivity patřící k požadavku – uzavře ho onResponse. */
+const aktivitaPozadavku = new WeakMap<object, ActivityEntry>();
 
 type PrinterInfo = { name: string; status: string; available: boolean };
 
@@ -251,9 +272,20 @@ export async function startApiServer(port: number = PORT, userDataPath?: string,
       return reply;
     }
     if (request.method !== "POST") return;
-    if (p === "/v1/print" || p === "/v1/print-document" || p === "/v2/print") pushActivity("print", "pending", "zpracovává se…");
-    else if (p === "/v1/export" || p === "/v1/export-document" || p === "/v2/export") pushActivity("export", "pending", "zpracovává se…");
+    if (p === "/v1/print" || p === "/v1/print-document" || p === "/v2/print") aktivitaPozadavku.set(request, pushActivity("print", "pending", "zpracovává se…"));
+    else if (p === "/v1/export" || p === "/v1/export-document" || p === "/v2/export") aktivitaPozadavku.set(request, pushActivity("export", "pending", "zpracovává se…"));
   });
+
+  // Požadavek, který skončil dřív, než zapsal výsledek (neplatný vstup,
+  // přerušené spojení), nesmí nechat v přehledu „zpracovává se…“.
+  const uzavriAktivitu = (request: object, statusCode: number) => {
+    const e = aktivitaPozadavku.get(request);
+    if (!e || e.status !== "pending") return;
+    e.status = statusCode < 400 ? "ok" : "error";
+    e.detail = statusCode < 400 ? undefined : `požadavek odmítnut (${statusCode})`;
+  };
+  fastify.addHook("onResponse", async (request, reply) => uzavriAktivitu(request, reply.statusCode));
+  fastify.addHook("onRequestAbort", async (request) => uzavriAktivitu(request, 499));
 
   // Stejná hranice i pro CORS: cizí stránka nesmí odpověď ani přečíst.
   await fastify.register(cors, {
@@ -268,15 +300,24 @@ export async function startApiServer(port: number = PORT, userDataPath?: string,
 
   // Poslední kontext z Jobi přežije restart JobiDocs. Jobi ho posílá z webview,
   // které macOS na pozadí uspává, takže po restartu by JobiDocs mohl dlouho
-  // čekat na první PUT. Token má omezenou platnost; Jobi ho obnoví, jakmile běží.
+  // čekat na první PUT.
+  //
+  // Přihlášení (přístupový token) se na disk NEUKLÁDÁ – dřív leželo v tomhle
+  // souboru v čitelné podobě. Jobi ho pošle znovu do pár vteřin po startu;
+  // do té doby se šablony berou z uloženého kontextu. Soubor ze starší verze,
+  // který token ještě obsahuje, se při startu přepíše bez něj.
   const contextPath = path.join(baseDir, "last-context.json");
+  const zapisKontext = () =>
+    fs.mkdir(baseDir, { recursive: true })
+      .then(() => fs.writeFile(contextPath, JSON.stringify({ context: jobiContext, savedAt: new Date().toISOString() }), { encoding: "utf-8", mode: 0o600 }))
+      .then(() => fs.chmod(contextPath, 0o600).catch(() => {}));
   try {
-    const raw = JSON.parse(await fs.readFile(contextPath, "utf-8")) as { context?: typeof jobiContext; auth?: SupabaseAuth | null; savedAt?: string };
+    const raw = JSON.parse(await fs.readFile(contextPath, "utf-8")) as { context?: typeof jobiContext; auth?: unknown; savedAt?: string };
     if (raw?.context && Array.isArray(raw.context.services)) {
       Object.assign(jobiContext, raw.context);
-      supabaseAuth = raw.auth ?? null;
       fastify.log.info("[context] obnoven z disku (%s)", raw.savedAt ?? "?");
     }
+    if (raw && "auth" in raw) await zapisKontext().catch((e) => fastify.log.warn({ err: e }, "[context] přepsání starého souboru selhalo"));
   } catch {
     // první spuštění nebo poškozený soubor – počkáme na Jobi
   }
@@ -284,9 +325,7 @@ export async function startApiServer(port: number = PORT, userDataPath?: string,
   function persistContext() {
     if (contextSaveTimer) clearTimeout(contextSaveTimer);
     contextSaveTimer = setTimeout(() => {
-      fs.mkdir(baseDir, { recursive: true })
-        .then(() => fs.writeFile(contextPath, JSON.stringify({ context: jobiContext, auth: supabaseAuth, savedAt: new Date().toISOString() }), "utf-8"))
-        .catch((e) => fastify.log.warn({ err: e }, "[context] uložení selhalo"));
+      zapisKontext().catch((e) => fastify.log.warn({ err: e }, "[context] uložení selhalo"));
     }, 1000);
   }
 
@@ -307,8 +346,18 @@ export async function startApiServer(port: number = PORT, userDataPath?: string,
 
   async function resolveDocuments(serviceId: string, override?: DocumentsV2) {
     if (override) return { documents: normalizeDocuments(override), source: "draft" as const };
-    const loaded = await loadDocuments(serviceId, supabaseAuth, jobiContext.documentsConfig);
+    const loaded = await loadDocuments(serviceId, supabaseAuth, kontextSablon(serviceId));
     return { documents: loaded.documents, source: loaded.source };
+  }
+
+  // Šablony a údaje firmy v kontextu patří servisu, který je v Jobi právě
+  // aktivní. Jako záloha se smějí použít jen pro něj – jinému servisu by se
+  // jinak vytiskl doklad s cizí šablonou, logem a údaji firmy.
+  function kontextSablon(serviceId: string): Rec | null {
+    return serviceId === jobiContext.activeServiceId ? jobiContext.documentsConfig ?? null : null;
+  }
+  function kontextFirmy(serviceId: string) {
+    return serviceFromCompanyData(serviceId === jobiContext.activeServiceId ? jobiContext.companyData : null);
   }
 
   /** Varování, které samo o sobě tisk nezastaví, ale uživatel o něm musí vědět. */
@@ -319,7 +368,7 @@ export async function startApiServer(port: number = PORT, userDataPath?: string,
 
   function buildHtmlFrom(documents: DocumentsV2, req: RenderRequest): string {
     const template = templateFor(documents, req.docType);
-    const contextService = serviceFromCompanyData(jobiContext.companyData);
+    const contextService = kontextFirmy(req.serviceId);
     let data: DocumentData;
     if (req.sample) {
       data = sampleData(req.docType, req.sample, contextService);
@@ -433,7 +482,7 @@ export async function startApiServer(port: number = PORT, userDataPath?: string,
   fastify.get<{ Querystring: { service_id: string } }>("/v2/documents", async (req, reply) => {
     const serviceId = req.query?.service_id;
     if (!serviceId) return reply.status(400).send({ error: "service_id required" });
-    const loaded = await loadDocuments(serviceId, supabaseAuth, jobiContext.documentsConfig);
+    const loaded = await loadDocuments(serviceId, supabaseAuth, kontextSablon(serviceId));
     return { ...loaded, canManage: jobiContext.canManageDocuments !== false, online: !!supabaseAuth?.supabaseAccessToken };
   });
 
@@ -455,7 +504,7 @@ export async function startApiServer(port: number = PORT, userDataPath?: string,
     if (!serviceId) return reply.status(400).send({ error: "service_id required" });
     if (!isDocType(req.query?.doc_type)) return reply.status(400).send({ error: "doc_type invalid" });
     if (!supabaseAuth?.supabaseAccessToken) return { items: [], online: false };
-    const items = await loadRecent(serviceId, req.query.doc_type, serviceFromCompanyData(jobiContext.companyData), supabaseAuth);
+    const items = await loadRecent(serviceId, req.query.doc_type, kontextFirmy(serviceId), supabaseAuth);
     return { items, online: true };
   });
 
