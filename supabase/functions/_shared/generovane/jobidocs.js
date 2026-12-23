@@ -65,15 +65,15 @@ var VARIABLES = [
   { key: "dates.taxable", label: "Datum zdanitelného plnění", group: G.dates, sample: "3. 9. 2026" },
   { key: "handoff.receive", label: "Převzetí zařízení servisem", group: G.dates, sample: "Osobně" },
   { key: "handoff.return", label: "Převzetí zařízení zákazníkem", group: G.dates, sample: "Pomocí poštovní zásilky" },
-  { key: "service.name", label: "Název servisu", group: G.service, sample: "iSwap Repair Point Praha" },
-  { key: "service.person", label: "Kontaktní osoba", group: G.service, sample: "Jakub Zima" },
-  { key: "service.ico", label: "IČO servisu", group: G.service, sample: "01028359" },
+  { key: "service.name", label: "Název servisu", group: G.service, sample: "Ukázkový servis Praha" },
+  { key: "service.person", label: "Kontaktní osoba", group: G.service, sample: "Petr Vzorný" },
+  { key: "service.ico", label: "IČO servisu", group: G.service, sample: "12345678" },
   { key: "service.dic", label: "DIČ servisu", group: G.service, sample: "" },
   { key: "service.registration", label: "Zápis v rejstříku", group: G.service, sample: "zapsaná v obchodním rejstříku vedeném Krajským soudem v Plzni, oddíl C, vložka 0000" },
-  { key: "service.address", label: "Adresa servisu", group: G.service, sample: "U Vokovické školy 299/4, 160 00 Praha" },
-  { key: "service.phone", label: "Telefon servisu", group: G.service, sample: "+420 773 118 472" },
-  { key: "service.email", label: "E-mail servisu", group: G.service, sample: "servis@iswap.cz" },
-  { key: "service.web", label: "Web servisu", group: G.service, sample: "www.servis.iswap.cz" },
+  { key: "service.address", label: "Adresa servisu", group: G.service, sample: "Ukázková 12, 110 00 Praha 1" },
+  { key: "service.phone", label: "Telefon servisu", group: G.service, sample: "+420 123 456 789" },
+  { key: "service.email", label: "E-mail servisu", group: G.service, sample: "servis@example.cz" },
+  { key: "service.web", label: "Web servisu", group: G.service, sample: "www.example.cz" },
   { key: "totals.total", label: "Celková cena", group: G.price, sample: "5 990,00 Kč" },
   { key: "totals.subtotal", label: "Základ daně", group: G.price, sample: "4 950,41 Kč" },
   { key: "totals.vat", label: "DPH", group: G.price, sample: "1 039,59 Kč" },
@@ -97,12 +97,12 @@ var VARIABLES = [
   { key: "warranty.duration", label: "Záruční doba", group: G.other, sample: "12 měsíců" },
   { key: "warranty.until", label: "Záruka do", group: G.other, sample: "3. 9. 2027" },
   { key: "warranty.text", label: "Text záruky", group: G.other, sample: "" },
-  { key: "consent.text", label: "Elektronické odsouhlasení – celý řádek", group: G.consent, sample: "Elektronicky odsouhlaseno 13. 10. 2026 14:32 · ID ABC123 · formulář servis.iswap.cz" },
+  { key: "consent.text", label: "Elektronické odsouhlasení – celý řádek", group: G.consent, sample: "Elektronicky odsouhlaseno 13. 10. 2026 14:32 · ID ABC123 · formulář servis.example.cz" },
   { key: "consent.detail", label: "Elektronické odsouhlasení – IP a podmínky", group: G.consent, sample: "IP 203.0.113.7 · podmínky v3" },
   { key: "consent.id", label: "ID odsouhlasení", group: G.consent, sample: "ABC123" },
   { key: "consent.signedAt", label: "Odsouhlaseno (datum a čas)", group: G.consent, sample: "13. 10. 2026 14:32" },
   { key: "consent.method", label: "Způsob odsouhlasení", group: G.consent, sample: "zaškrtnutím souhlasu" },
-  { key: "consent.source", label: "Odkud souhlas přišel", group: G.consent, sample: "servis.iswap.cz" },
+  { key: "consent.source", label: "Odkud souhlas přišel", group: G.consent, sample: "servis.example.cz" },
   { key: "consent.signerName", label: "Kdo odsouhlasil", group: G.consent, sample: "Jan Novák" },
   { key: "consent.ip", label: "IP adresa při odsouhlasení", group: G.consent, sample: "203.0.113.7" },
   { key: "consent.termsVersion", label: "Verze podmínek", group: G.consent, sample: "v3" },
@@ -2767,7 +2767,7 @@ function css(t, theme, editor, browserPrint) {
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{font-family:${FONTS[theme.font] ?? FONTS.roboto};font-size:var(--fs);line-height:1.35;color:var(--text);background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-@page{size:A4;margin:0}
+@page{size:A4;margin:${browserPrint ? "0" : `${mm(m.top)} ${mm(m.right)} ${mm(m.bottom)} ${mm(m.left)}`}}
 .page{width:210mm;min-height:${browserPrint ? "auto" : "296.6mm"};padding:${mm(m.top)} ${mm(m.right)} ${mm(m.bottom)} ${mm(m.left)};display:flex;flex-direction:column;position:relative;background:#fff;break-after:page;page-break-after:always}
 /* :last-of-type, ne :last-child – za stránkami stojí v těle dokumentu ještě
    měřicí skript (viz fitScript níž), takže .page není posledním potomkem
@@ -2865,6 +2865,14 @@ table.summary{border-collapse:collapse;margin-left:auto;min-width:70mm}
 ${styleCss}
 ${editor ? EDITOR_CSS : ""}
 @media print{body{background:#fff;padding:0}.page{box-shadow:none;margin:0}}
+/* Řádek tabulky, podpisy a menší bloky se přes hranici listu nedělí – platí
+   pro tisk z JobiDocs, serverové PDF i tisk z prohlížeče. */
+.items tbody tr,.bottom,.sig-row,.blk-fields,.blk-columns,.blk-vatSummary,.blk-payment{break-inside:avoid;page-break-inside:avoid}
+${browserPrint ? "" : `/* Tisk z JobiDocs a serverové PDF (Chromium): okraje papíru drží @page, ne
+   výplň .page. Výplň platí jen pro první list – dlouhý doklad, který přeteče
+   na další list, na něm jinak začíná i končí u hrany papíru. Na obrazovce
+   (náhled, editor, měření) zůstává výplň, aby náhled vypadal jako papír. */
+@media print{.page{width:auto;padding:0;min-height:${mm(Math.max(0, 296.6 - (Number(m.top) || 0) - (Number(m.bottom) || 0)))}}}`}
 ${browserPrint ? `/* Tisk z prohlížeče: papír řídí prohlížeč a Safari na iOS nechá na obsah
    jen ~249 mm z A4. Co se přes tu hranici nevejde, se rozřízne – proto:
    - fotka na výšku smí mít nejvýš 190 mm (s hlavičkou a okraji je to ~223 mm),
@@ -2872,8 +2880,7 @@ ${browserPrint ? `/* Tisk z prohlížeče: papír řídí prohlížeč a Safari 
    - řádek tabulky, podpisový blok a menší bloky se přes hranici stránky
      nedělí, ale jdou celé na další list.
    Musí být AŽ ZA ostatními pravidly – přebíjí .photo-page .photo img výš. */
-.photo-page .photo img{max-height:190mm}
-.items tbody tr,.bottom,.sig-row,.blk-fields,.blk-columns,.blk-vatSummary,.blk-payment{break-inside:avoid;page-break-inside:avoid}` : ""}
+.photo-page .photo img{max-height:190mm}` : ""}
 `;
 }
 var EDITOR_CSS = `
@@ -2935,9 +2942,12 @@ var FIT_SKRIPT = `
       var chosen=steps[0];apply(chosen[0],chosen[1]);
       if(FIT){for(var i=0;i<steps.length;i++){apply(steps[i][0],steps[i][1]);chosen=steps[i];if(overflow()<=0.5)break;}}
       var over=overflow();var pages=document.querySelectorAll('.page').length;
-      if(over>0.5)pages+=Math.ceil(over/px(296.6));
+      var extra=0;
+      if(over>0.5){var mp=main(),cs=getComputedStyle(mp),pad=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0),list=px(296.6)-pad;extra=list>1?Math.max(1,Math.ceil((mp.getBoundingClientRect().height-pad-0.5)/list)-1):1;}
+      pages+=extra;
       var tots=document.querySelectorAll('[data-page-total]');
-      document.querySelectorAll('.page').forEach(function(p,i){p.querySelectorAll('[data-page-no]').forEach(function(e){e.textContent=String(i+1)});});
+      var n=0;
+      document.querySelectorAll('.page').forEach(function(p){n+=1+(p.hasAttribute('data-main')?extra:0);p.querySelectorAll('[data-page-no]').forEach(function(e){e.textContent=String(n)});});
       for(var j=0;j<tots.length;j++)tots[j].textContent=String(pages);
       finish(pages,chosen[0],over>0.5);
     }catch(e){finish(1,base,false);}
