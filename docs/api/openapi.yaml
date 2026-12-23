@@ -1031,7 +1031,20 @@ components:
                       url: { type: string, description: Vlastní odkaz na sledování (https); jinak ho jobi sestaví podle dopravce }
         consent: { $ref: "#/components/schemas/Souhlas" }
         note: { type: string, maxLength: 4000 }
-        data: { type: object, description: "Cokoli dalšího (cena dopravy, číslo platby…), nejvýš 20 kB. Jobi to jen uloží." }
+        data:
+          type: object
+          description: >-
+            Cokoli dalšího (cena dopravy, číslo platby…), nejvýš 20 kB. Jobi to jen uloží –
+            s jedinou výjimkou: `tisteny_list` u objednávky bez `consent` (zákazník si zakázkový
+            list vytiskl a podepsal na papír). Pak o firmě zakázky rozhoduje den tisku a firma
+            z hlavičky listu, stejně jako `signed_at` a `company_id` u souhlasu.
+          properties:
+            tisteny_list:
+              type: object
+              required: [printed_on]
+              properties:
+                printed_on: { type: string, format: date, description: "Pražský den prvního tisku listu", example: "2026-12-30" }
+                company_id: { type: string, description: "Firma z hlavičky listu: `main` nebo `company.id` z `preview=company`. Nepovinné.", example: main }
 
     Souhlas:
       type: [object, "null"]

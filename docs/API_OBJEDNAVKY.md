@@ -264,7 +264,27 @@ nemohl: nepatří servisu, je archivovaná nebo v den souhlasu ještě
 nevystavuje doklady. Bez `company_id` se firma určí pravidly ke dni
 `signed_at`. Po uloženém souhlasu se firma objednávky už nemění – ani
 pozdější úpravou objednávky, ani změnou pravidel v servisu; změní ji jen
-nový souhlas (jiné `id`).
+nový souhlas (jiné `id`) nebo `company_id` doplněné či změněné u téhož
+souhlasu (firma se pak určí znovu a případný rozdíl vrátí `warnings`).
+
+**Papírový zakázkový list.** Když si zákazník list vytiskne a podepíše na
+papír, objednávka `consent` nemá. Pošlete pak v `data` den tisku a firmu
+z hlavičky listu:
+
+```json
+"data": { "tisteny_list": { "printed_on": "2026-12-30", "company_id": "main" } }
+```
+
+`printed_on` je pražský den prvního tisku (`RRRR-MM-DD`), `company_id`
+(`main` nebo id firmy z `preview=company`) je nepovinné. Jobi s tím zachází
+stejně jako se souhlasem: o firmě rozhoduje den tisku, platí firma z listu,
+rozdíl proti pravidlům vrátí `warnings` a firma, která v den tisku
+vystavovat nemohla, skončí chybou položky. Dokud se den tisku a firma
+nezmění, firma objednávky zůstává; při převodu ji zakázka převezme a list se
+zapíše jako vydaný doklad. Objednávka se souhlasem (`consent`) má přednost –
+`tisteny_list` se u ní nepoužije. Ostatní klíče v `tisteny_list` (název,
+IČO) jobi jen uloží. Bez `consent` i bez `tisteny_list` rozhoduje den, kdy
+objednávka do jobi dorazila.
 
 ### Jak generovat ID
 

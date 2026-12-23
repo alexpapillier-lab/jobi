@@ -121,7 +121,7 @@ export async function nactiNeshodyFirem(serviceId: string): Promise<Map<string, 
 /** Text upozornění k neshodě firmy objednávky. `nazev` převádí id firmy (null = hlavní) na název. */
 export function textNeshodyFirmy(n: NeshodaFirmy, nazev: (firmaId: string | null) => string): string {
   const den = n.den && /^\d{4}-\d{2}-\d{2}$/.test(n.den) ? ` k ${Number(n.den.slice(8))}. ${Number(n.den.slice(5, 7))}. ${n.den.slice(0, 4)}` : "";
-  return `Zákazník na webu odsouhlasil zakázkový list firmy ${nazev(n.firmaId)}, pravidla${den} určují firmu ${nazev(n.podlePravidel)}. Zakázka vznikne na firmě, kterou zákazník odsouhlasil; když ji změníte, vytiskněte mu nový zakázkový list.`;
+  return `Zákazník má z webu zakázkový list firmy ${nazev(n.firmaId)}, pravidla${den} určují firmu ${nazev(n.podlePravidel)}. Zakázka vznikne na firmě z jeho listu; když ji změníte, vytiskněte mu nový zakázkový list.`;
 }
 
 /** Nevyřízené objednávky všechny, vyřízené (převedené, zrušené) jen posledních 20. */

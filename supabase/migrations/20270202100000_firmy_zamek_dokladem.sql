@@ -36,6 +36,10 @@
 --          ho vrátí jako varování a aplikace ho ukáže u objednávky. Nic se
 --          tiše nepřepíše. Firma, která servisu nepatří, je archivovaná nebo
 --          v den souhlasu ještě nevystavuje, zápis odmítne s vysvětlením.
+--        * papírový list vytištěný z webu (data.tisteny_list: printed_on,
+--          company_id) u objednávky bez souhlasu: totéž ke dni tisku
+--          (web_objednavky.firma_list_den); při převodu se list zapíše jako
+--          vydaný doklad, takže firmu zakázky zamkne.
 --        * web_objednavka_prevest: zakázka převezme firmu objednávky se
 --          souhlasem vždy (i když pravidla v den souhlasu ještě neplatila –
 --          pak je to hlavní firma) a souhlas se zapíše jako vydaný doklad.
@@ -117,11 +121,21 @@ begin
      or not public.pobocka_povolena(v_t.service_id, v_t.branch_id) then
     raise exception 'Zakázka neexistuje nebo k ní nemáte přístup' using errcode = '42501';
   end if;
+  -- Doklad vydává jen ten, kdo smí tisknout a exportovat (stejné právo jako tlačítka v aplikaci).
+  if not public.has_capability(v_t.service_id, v_uid, 'can_print_export') then
+    raise exception 'Na tisk a export dokladů nemáte oprávnění' using errcode = '42501';
+  end if;
   if p_firma_id is not null and not exists (select 1 from public.firmy f where f.id = p_firma_id and f.service_id = v_t.service_id) then
     raise exception 'Firma nepatří tomuto servisu.' using errcode = '23503';
   end if;
-  insert into public.zakazky_vydane_doklady (ticket_id, druh, zpusob, firma_id, vydal)
-  values (p_ticket_id, p_druh, p_zpusob, p_firma_id, v_uid);
+  -- Strop: zámek drží od prvního záznamu, stovky dalších řádků už nic nepřidají.
+  -- Doklad jiné firmy, než byl poslední, se zapíše vždy (aplikace podle něj upozorňuje).
+  if (select count(*) from public.zakazky_vydane_doklady d where d.ticket_id = p_ticket_id) < 200
+     or (select d.firma_id from public.zakazky_vydane_doklady d where d.ticket_id = p_ticket_id
+          order by d.vydano_at desc, d.id desc limit 1) is distinct from p_firma_id then
+    insert into public.zakazky_vydane_doklady (ticket_id, druh, zpusob, firma_id, vydal)
+    values (p_ticket_id, p_druh, p_zpusob, p_firma_id, v_uid);
+  end if;
   return jsonb_build_object('firma_id', v_t.firma_id, 'shoda', v_t.firma_id is not distinct from p_firma_id);
 end;
 $$;
@@ -137,6 +151,33 @@ comment on column public.web_objednavky.firma_souhlas_at is
 alter table public.web_objednavky add column if not exists firma_neshoda jsonb;
 comment on column public.web_objednavky.firma_neshoda is
   'Zákazník na webu odsouhlasil zakázkový list jiné firmy (souhlas.company_id), než kterou k tomu dni určují pravidla: { podle_pravidel: „main“ | id firmy, den }. Objednávka je na odsouhlasené firmě. null = shoda nebo web firmu neposlal.';
+
+alter table public.web_objednavky add column if not exists firma_list_den date;
+comment on column public.web_objednavky.firma_list_den is
+  'Den (pražský), kdy si zákazník na webu vytiskl papírový zakázkový list (data.tisteny_list.printed_on). Objednávka bez elektronického souhlasu má firmu určenou k tomuto dni a dokud se den nezmění, firma zůstává. null = bez tištěného listu.';
+
+-- Den tisku papírového listu z data.tisteny_list.printed_on (RRRR-MM-DD);
+-- chybějící nebo nečitelná hodnota = bez listu (API ji ověřuje předem).
+create or replace function public.tisteny_list_den(p_data jsonb)
+returns date
+language plpgsql
+immutable
+as $$
+declare
+  v text;
+begin
+  if p_data is null or jsonb_typeof(p_data) <> 'object' or jsonb_typeof(p_data -> 'tisteny_list') is distinct from 'object' then
+    return null;
+  end if;
+  v := p_data -> 'tisteny_list' ->> 'printed_on';
+  if v is null or v !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then
+    return null;
+  end if;
+  return v::date;
+exception when others then
+  return null;
+end;
+$$;
 
 -- Čas souhlasu z JSONu; nečitelná hodnota = bez času (API ji ověřuje předem).
 create or replace function public.souhlas_cas(p_souhlas jsonb)
@@ -163,7 +204,12 @@ as $$
 declare
   v record;
   v_souhlas_at timestamptz := public.souhlas_cas(new.souhlas);
-  v_odsouhlasena text := nullif(btrim(coalesce(new.souhlas ->> 'company_id', '')), '');
+  -- Papírový list platí jen u objednávky bez elektronického souhlasu.
+  v_list_den date := case when v_souhlas_at is null then public.tisteny_list_den(new.data) end;
+  v_odsouhlasena text := nullif(btrim(coalesce(
+    case when v_souhlas_at is not null then new.souhlas ->> 'company_id'
+         when v_list_den is not null then new.data -> 'tisteny_list' ->> 'company_id' end, '')), '');
+  v_pole text := case when v_souhlas_at is not null then 'consent.company_id' else 'data.tisteny_list.company_id' end;
   v_urcena text;
   v_den date;
   v_firma uuid;
@@ -176,16 +222,33 @@ begin
   -- i kdyby se mezitím změnilo zařízení, doprava nebo pravidla servisu.
   if tg_op = 'UPDATE' and old.firma_souhlas_at is not null and v_souhlas_at is not null
      and old.firma_souhlas_at = v_souhlas_at
-     and (old.souhlas ->> 'id') is not distinct from (new.souhlas ->> 'id') then
+     and (old.souhlas ->> 'id') is not distinct from (new.souhlas ->> 'id')
+     -- Web doplnil nebo změnil firmu podpisu: určí se znovu, ať JSON souhlasu a firma objednávky sedí.
+     and lower(coalesce(old.souhlas ->> 'company_id', '')) = lower(coalesce(new.souhlas ->> 'company_id', '')) then
     new.firma_id := old.firma_id;
     new.firma_pravidlo_id := old.firma_pravidlo_id;
     new.firma_urcena := old.firma_urcena;
     new.firma_souhlas_at := old.firma_souhlas_at;
+    new.firma_list_den := null;
     new.firma_neshoda := old.firma_neshoda;
     return new;
   end if;
-  -- Den, ke kterému pravidla platí: den souhlasu zákazníka, bez souhlasu den vzniku.
-  v_den := (coalesce(v_souhlas_at, new.created_at, now()) at time zone 'Europe/Prague')::date;
+  -- Tentýž papírový list (stejný den tisku i firma): firma zůstává stejně jako u souhlasu.
+  if tg_op = 'UPDATE' and v_souhlas_at is null and old.firma_souhlas_at is null
+     and v_list_den is not null and old.firma_list_den = v_list_den
+     and lower(coalesce(old.data -> 'tisteny_list' ->> 'company_id', '')) = lower(coalesce(new.data -> 'tisteny_list' ->> 'company_id', '')) then
+    new.firma_id := old.firma_id;
+    new.firma_pravidlo_id := old.firma_pravidlo_id;
+    new.firma_urcena := old.firma_urcena;
+    new.firma_souhlas_at := null;
+    new.firma_list_den := old.firma_list_den;
+    new.firma_neshoda := old.firma_neshoda;
+    return new;
+  end if;
+  -- Den, ke kterému pravidla platí: den souhlasu zákazníka, jinak den tisku
+  -- papírového listu, jinak den vzniku objednávky.
+  v_den := case when v_souhlas_at is null and v_list_den is not null then v_list_den
+                else (coalesce(v_souhlas_at, new.created_at, now()) at time zone 'Europe/Prague')::date end;
   select * into v from public.firmy_pro_objednavku(
     new.service_id, new.branch_id, new.zarizeni, new.model_id, new.doprava_tam,
     new.zakaznik_telefon, new.zakaznik_jmeno, new.zakaznik_firma, v_den
@@ -194,11 +257,12 @@ begin
   new.firma_id := case when v.pouzit then v.firma_id end;
   new.firma_pravidlo_id := case when v.pouzit then v.pravidlo_id end;
   new.firma_souhlas_at := v_souhlas_at;
+  new.firma_list_den := v_list_den;
   new.firma_neshoda := null;
   -- Web poslal, čí zakázkový list zákazník odsouhlasil. Platí podpis: když se
   -- liší od firmy podle pravidel k tomu dni, objednávka jde na odsouhlasenou
   -- firmu a rozdíl se zapíše (API ho vrátí jako varování, aplikace ho ukáže).
-  if v_souhlas_at is not null and v_odsouhlasena is not null then
+  if v_odsouhlasena is not null then
     v_odsouhlasena := lower(v_odsouhlasena);
     v_urcena := coalesce(new.firma_id::text, 'main');
     if v_odsouhlasena <> v_urcena then
@@ -206,21 +270,22 @@ begin
         v_firma := null;
       else
         if v_odsouhlasena !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
-          raise exception 'consent.company_id musí být „main“ nebo id firmy z preview=company.' using errcode = 'P0001';
+          raise exception '% musí být „main“ nebo id firmy z preview=company.', v_pole using errcode = 'P0001';
         end if;
         select f.id into v_firma from public.firmy f
          where f.id = v_odsouhlasena::uuid and f.service_id = new.service_id
            and not f.archivovana and (f.platna_od is null or f.platna_od <= v_den);
         if not found then
-          raise exception 'consent.company_id: firma, jejíž zakázkový list zákazník odsouhlasil, k tomuto servisu nepatří, je archivovaná nebo k % ještě nevystavuje doklady. Načtěte znovu preview=company a nechte zákazníka souhlas potvrdit znovu.',
-            to_char(v_den, 'FMDD. FMMM. YYYY')
+          raise exception '%: firma, jejíž zakázkový list zákazník odsouhlasil, k tomuto servisu nepatří, je archivovaná nebo k % ještě nevystavuje doklady. Načtěte znovu preview=company a nechte zákazníka souhlas potvrdit znovu.',
+            v_pole, to_char(v_den, 'FMDD. FMMM. YYYY')
             using errcode = 'P0001';
         end if;
       end if;
       new.firma_id := v_firma;
       new.firma_pravidlo_id := null;
       new.firma_urcena := true;
-      new.firma_neshoda := jsonb_build_object('podle_pravidel', v_urcena, 'den', v_den);
+      new.firma_neshoda := jsonb_build_object('podle_pravidel', v_urcena, 'den', v_den,
+        'zdroj', case when v_souhlas_at is not null then 'souhlas' else 'tisteny_list' end);
     end if;
   end if;
   return new;
@@ -230,7 +295,7 @@ revoke all on function public.web_objednavky_firma() from public, anon, authenti
 
 drop trigger if exists web_objednavky_firma on public.web_objednavky;
 create trigger web_objednavky_firma
-  before insert or update of branch_id, zarizeni, model_id, doprava_tam, zakaznik_telefon, zakaznik_jmeno, zakaznik_firma, souhlas
+  before insert or update of branch_id, zarizeni, model_id, doprava_tam, zakaznik_telefon, zakaznik_jmeno, zakaznik_firma, souhlas, data
   on public.web_objednavky
   for each row execute function public.web_objednavky_firma();
 
@@ -238,7 +303,9 @@ create trigger web_objednavky_firma
 --   * objednávka se souhlasem předá firmu zakázce vždy (firma ke dni souhlasu;
 --     když pravidla ten den ještě neplatila, je to hlavní firma),
 --   * souhlas se zapíše jako vydaný doklad s firmou objednávky – i když servis
---     při převodu vybral firmu ručně (aplikace pak na rozdíl upozorní).
+--     při převodu vybral firmu ručně (aplikace pak na rozdíl upozorní),
+--   * objednávka s papírovým listem vytištěným z webu (data.tisteny_list) se
+--     chová stejně: firma ke dni tisku, list se zapíše jako vydaný doklad.
 create or replace function public.web_objednavka_prevest(p_id uuid, p_ticket_id uuid)
 returns boolean
 language plpgsql
@@ -280,7 +347,7 @@ begin
   -- Firma objednávky na zakázku: když ji určila pravidla, nebo když zákazník
   -- na webu souhlasil (pak platí firma ke dni souhlasu, i hlavní). Jen dokud
   -- zakázka nemá vlastní souhlas ani ručně vybranou firmu.
-  if v_o.firma_urcena or v_o.souhlas is not null then
+  if v_o.firma_urcena or v_o.souhlas is not null or v_o.firma_list_den is not null then
     perform set_config('app.firma_automaticky', p_ticket_id::text, true);
     update public.tickets
        set firma_id = v_o.firma_id, firma_pravidlo_id = v_o.firma_pravidlo_id
@@ -302,6 +369,12 @@ begin
       insert into public.zakazky_vydane_doklady (ticket_id, druh, zpusob, firma_id, vydano_at, vydal)
       values (p_ticket_id, 'souhlas_web', 'web', v_o.firma_id, coalesce(public.souhlas_cas(v_o.souhlas), now()), null);
     end if;
+  elsif v_o.firma_list_den is not null then
+    -- Papírový list vytištěný z webu je zákaznický doklad: zapíše se s firmou
+    -- objednávky a dnem tisku (poledne pražského času), takže firmu zamkne.
+    insert into public.zakazky_vydane_doklady (ticket_id, druh, zpusob, firma_id, vydano_at, vydal)
+    values (p_ticket_id, 'zakazkovy_list', 'web', v_o.firma_id,
+            (v_o.firma_list_den::timestamp + interval '12 hours') at time zone 'Europe/Prague', null);
   end if;
   perform public.api_webhook_zarad(p_id, 'order.converted');
   return true;

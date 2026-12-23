@@ -384,6 +384,30 @@ export function slucSouhlas(stavajici: unknown, novy: Souhlas, ted: Date = new D
   return { souhlas: { ...novy, received_at: ted.toISOString() }, stejny: false };
 }
 
+/**
+ * Papírový zakázkový list vytištěný z webu (`data.tisteny_list`): zákazník ho
+ * podepíše na papír, takže objednávka nemá `consent`. Firmu pak určuje den
+ * tisku `printed_on` (RRRR-MM-DD, pražský den prvního tisku) a případně
+ * `company_id` (firma v hlavičce listu) – stejně jako `signed_at`
+ * a `company_id` u souhlasu. Vrací text chyby, nebo null.
+ */
+export function overTistenyList(vstup: unknown, ted: Date = new Date()): string | null {
+  if (vstup === undefined || vstup === null) return null;
+  if (!jeObjekt(vstup)) return "musí být objekt";
+  const den = vstup.printed_on;
+  if (typeof den !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(den) || Number.isNaN(new Date(`${den}T12:00:00Z`).getTime())
+    || new Date(`${den}T12:00:00Z`).toISOString().slice(0, 10) !== den) {
+    return "printed_on musí být den tisku ve tvaru RRRR-MM-DD";
+  }
+  if (new Date(`${den}T00:00:00Z`).getTime() > ted.getTime() + 24 * 3600_000) return "printed_on je v budoucnosti";
+  const firma = vstup.company_id;
+  if (firma !== undefined && firma !== null && firma !== ""
+    && (typeof firma !== "string" || !/^(main|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(firma.trim()))) {
+    return "company_id musí být „main“ nebo id firmy z preview=company";
+  }
+  return null;
+}
+
 export type VysledekOvereni = { ok: true; polozka: PolozkaObjednavky } | { ok: false; chyba: string };
 
 /**
@@ -525,7 +549,11 @@ export function overObjednavku(vstup: unknown, prefix: string): VysledekOvereni 
     else {
       const bajty = new TextEncoder().encode(JSON.stringify(r.data)).length;
       if (bajty > MAX_DATA_BAJTU) fail(`data má ${Math.round(bajty / 1024)} kB, limit je 20 kB`);
-      else h.data = r.data;
+      else {
+        const list = overTistenyList(r.data.tisteny_list);
+        if (list) fail(`data.tisteny_list: ${list}`);
+        else h.data = r.data;
+      }
     }
   }
 

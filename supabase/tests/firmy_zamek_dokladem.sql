@@ -74,6 +74,9 @@ insert into public.service_memberships (service_id, user_id, role) values
   ('fa000000-0000-0000-0000-00000000000a', 'fa000000-0000-0000-0000-0000000000a1', 'owner'),
   ('fa000000-0000-0000-0000-00000000000a', 'fa000000-0000-0000-0000-0000000000a3', 'member'),
   ('fa000000-0000-0000-0000-00000000000b', 'fa000000-0000-0000-0000-0000000000b1', 'owner');
+-- Člen smí tisknout a exportovat (výchozí právo z pozvánky).
+update public.service_memberships set capabilities = '{"can_print_export": true}'::jsonb
+ where service_id = 'fa000000-0000-0000-0000-00000000000a' and user_id = 'fa000000-0000-0000-0000-0000000000a3';
 insert into public.service_entitlements (service_id, module, valid_until, quota, zdroj) values
   ('fa000000-0000-0000-0000-00000000000a', 'access', null, null, 'rucne'),
   ('fa000000-0000-0000-0000-00000000000b', 'access', null, null, 'rucne');
@@ -223,7 +226,7 @@ insert into public.web_objednavky (id, service_id, externi_cislo, zarizeni, dopr
   -- Web ukázal firmu z pravidel, pravidla k 5. 1. (zásilka) určí jinou.
   ('fa000000-0000-0000-0000-000000000307', 'fa000000-0000-0000-0000-00000000000a', 'W-7b', 'Dyson V15', 'DPD', 'Petr Testovací',
    '{"id":"s7b","signed_at":"2027-01-05T10:00:00.000Z","method":"checkbox","company_id":"FA000000-0000-0000-0000-0000000000F2"}');
-select testy.rovno('true///{"den": "2027-01-05", "podle_pravidel": "fa000000-0000-0000-0000-0000000000f2"}',
+select testy.rovno('true///{"den": "2027-01-05", "zdroj": "souhlas", "podle_pravidel": "fa000000-0000-0000-0000-0000000000f2"}',
   (select firma_urcena || '/' || coalesce(firma_id::text, '') || '/' || coalesce(firma_pravidlo_id::text, '') || '/' || firma_neshoda::text from public.web_objednavky where id = 'fa000000-0000-0000-0000-000000000306'),
   '7 odsouhlasená hlavní firma platí, i když pravidla určují jinou; neshoda zapsaná');
 select testy.rovno('fa000000-0000-0000-0000-0000000000f2/fa000000-0000-0000-0000-0000000000f3',
@@ -339,5 +342,84 @@ select set_config('request.jwt.claims', '', true) \g /dev/null
 select testy.rovno('//false/true', (select coalesce(firma_id::text, '') || '/' || coalesce(firma_pravidlo_id::text, '') || '/' || firma_rucne || '/' || (intake_consent is not null)
     from public.tickets where id = 'fa000000-0000-0000-0000-000000000201'),
   '10 zakázka servisu bez firem: bez firmy, bez pravidla, ne ručně, souhlas přenesen');
+
+-- ── 11) Papírový zakázkový list vytištěný z webu (data.tisteny_list) ──
+-- Zákazník list vytiskne a podepíše na papír; objednávka nemá elektronický
+-- souhlas. Rozhoduje den tisku, ne den doručení ani převodu.
+insert into public.web_objednavky (id, service_id, externi_cislo, zarizeni, doprava_tam, zakaznik_jmeno, data, created_at) values
+  -- Tisk 30. 12. s původní hlavičkou (bez company_id), objednávka doručená v lednu.
+  ('fa000000-0000-0000-0000-000000000321', 'fa000000-0000-0000-0000-00000000000a', 'P-1', 'iPhone 13', 'Osobně', 'Petr Testovací', '{"tisteny_list":{"printed_on":"2026-12-30"}}', '2027-01-04 10:00+01'),
+  -- Tisk 31. 12. (poslední den) a 1. 1. (první den).
+  ('fa000000-0000-0000-0000-000000000322', 'fa000000-0000-0000-0000-00000000000a', 'P-2', 'iPhone 13', 'Osobně', 'Petr Testovací', '{"tisteny_list":{"printed_on":"2026-12-31","company_id":"main"}}', '2027-01-04 10:00+01'),
+  ('fa000000-0000-0000-0000-000000000323', 'fa000000-0000-0000-0000-00000000000a', 'P-3', 'iPhone 13', 'Osobně', 'Petr Testovací', '{"tisteny_list":{"printed_on":"2027-01-01","company_id":"fa000000-0000-0000-0000-0000000000f2"}}', '2026-12-30 10:00+01'),
+  -- List vytištěný na jinou firmu, než určují pravidla k tomu dni.
+  ('fa000000-0000-0000-0000-000000000324', 'fa000000-0000-0000-0000-00000000000a', 'P-4', 'iPhone 13', 'Osobně', 'Petr Testovací', '{"tisteny_list":{"printed_on":"2027-01-05","company_id":"fa000000-0000-0000-0000-0000000000f3"}}', '2027-01-06 10:00+01'),
+  -- Nečitelný den tisku = jako bez listu (den vzniku objednávky).
+  ('fa000000-0000-0000-0000-000000000325', 'fa000000-0000-0000-0000-00000000000a', 'P-5', 'iPhone 13', 'Osobně', 'Petr Testovací', '{"tisteny_list":{"printed_on":"včera"}}', '2027-01-04 10:00+01');
+select testy.rovno('/2026-12-30', (select coalesce(firma_id::text, '') || '/' || firma_list_den from public.web_objednavky where id = 'fa000000-0000-0000-0000-000000000321'),
+  '11 list vytištěný 30. 12., doručeno v lednu → hlavní firma');
+select testy.rovno('', (select coalesce(firma_id::text, '') from public.web_objednavky where id = 'fa000000-0000-0000-0000-000000000322'), '11 tisk 31. 12. → hlavní firma');
+select testy.rovno('fa000000-0000-0000-0000-0000000000f2', (select coalesce(firma_id::text, '') from public.web_objednavky where id = 'fa000000-0000-0000-0000-000000000323'), '11 tisk 1. 1. → firma podle pravidel, i když objednávka vznikla v prosinci');
+select testy.rovno('fa000000-0000-0000-0000-0000000000f3/fa000000-0000-0000-0000-0000000000f2/tisteny_list', (select firma_id || '/' || (firma_neshoda ->> 'podle_pravidel') || '/' || (firma_neshoda ->> 'zdroj') from public.web_objednavky where id = 'fa000000-0000-0000-0000-000000000324'),
+  '11 list jiné firmy než podle pravidel → platí list, neshoda zapsaná');
+select testy.rovno('fa000000-0000-0000-0000-0000000000f2/', (select firma_id || '/' || coalesce(firma_list_den::text, '') from public.web_objednavky where id = 'fa000000-0000-0000-0000-000000000325'),
+  '11 nečitelný den tisku → jako bez listu');
+select testy.zamek_ma_selhat($$insert into public.web_objednavky (service_id, externi_cislo, zarizeni, zakaznik_jmeno, data) values
+  ('fa000000-0000-0000-0000-00000000000a', 'P-6', 'iPhone 13', 'Petr Testovací', '{"tisteny_list":{"printed_on":"2026-12-30","company_id":"fa000000-0000-0000-0000-0000000000f3"}}')$$,
+  '11 list firmy, která v den tisku ještě nevystavovala, se odmítne', 'data.tisteny_list.company_id');
+-- Stejný list: pozdější úprava dat firmu nemění. Nový den tisku ji určí znovu.
+update public.web_objednavky set zarizeni = 'Dyson V15', data = data || '{"poznamka":"x"}' where id = 'fa000000-0000-0000-0000-000000000321';
+select testy.rovno('', (select coalesce(firma_id::text, '') from public.web_objednavky where id = 'fa000000-0000-0000-0000-000000000321'), '11 stejný list → firma se úpravou dat nemění');
+update public.web_objednavky set zarizeni = 'iPhone 13' where id = 'fa000000-0000-0000-0000-000000000321';
+-- Elektronický souhlas má před papírovým listem přednost.
+update public.web_objednavky set souhlas = '{"id":"p5","signed_at":"2026-12-29T10:00:00.000Z","method":"checkbox"}' where id = 'fa000000-0000-0000-0000-000000000325';
+select testy.rovno('//2026-12-29', (select coalesce(firma_id::text, '') || '/' || coalesce(firma_list_den::text, '') || '/' || (firma_souhlas_at at time zone 'UTC')::date from public.web_objednavky where id = 'fa000000-0000-0000-0000-000000000325'),
+  '11 elektronický souhlas má přednost před listem');
+-- Převod v lednu: zakázka by sama dostala lednovou firmu.
+insert into public.tickets (id, service_id, code, title, device_label, handoff_method, status, created_at) values
+  ('fa000000-0000-0000-0000-000000000131', 'fa000000-0000-0000-0000-00000000000a', 'Z31', 'iPhone 13', 'iPhone 13', 'Osobně', 'received', '2027-01-04 11:00+01');
+select testy.rovno('fa000000-0000-0000-0000-0000000000f2'::uuid, (select firma_id from public.tickets where id = 'fa000000-0000-0000-0000-000000000131'), '11 lednová zakázka má před převodem lednovou firmu');
+set local role authenticated;
+select testy.jako('fa000000-0000-0000-0000-0000000000a1');
+select testy.rovno(true, public.web_objednavka_prevest('fa000000-0000-0000-0000-000000000321', 'fa000000-0000-0000-0000-000000000131'), '11 převod objednávky s papírovým listem');
+reset role;
+select set_config('request.jwt.claims', '', true) \g /dev/null
+select testy.rovno('/false', (select coalesce(firma_id::text, '') || '/' || firma_rucne from public.tickets where id = 'fa000000-0000-0000-0000-000000000131'),
+  '11 list z 30. 12., převod v lednu → zakázka na hlavní firmě');
+select testy.rovno('web/zakazkovy_list//2026-12-30', (select zpusob || '/' || druh || '/' || coalesce(firma_id::text, '') || '/' || (vydano_at at time zone 'Europe/Prague')::date
+    from public.zakazky_vydane_doklady where ticket_id = 'fa000000-0000-0000-0000-000000000131'),
+  '11 papírový list je zapsaný jako vydaný doklad hlavní firmy se dnem tisku');
+update public.tickets set device_label = 'iPhone 14', handoff_method = 'Poštou' where id = 'fa000000-0000-0000-0000-000000000131';
+select testy.rovno(null::uuid, (select firma_id from public.tickets where id = 'fa000000-0000-0000-0000-000000000131'), '11 pozdější úprava zakázky firmu nezmění (zamčeno listem)');
+
+-- ── 12) company_id doplněné k témuž souhlasu později ──
+insert into public.web_objednavky (id, service_id, externi_cislo, zarizeni, doprava_tam, zakaznik_jmeno, souhlas, created_at) values
+  ('fa000000-0000-0000-0000-000000000326', 'fa000000-0000-0000-0000-00000000000a', 'D-1', 'iPhone 13', 'Osobně', 'Petr Testovací', '{"id":"d1","signed_at":"2027-01-05T10:00:00.000Z","method":"checkbox"}', '2027-01-05 11:00+01');
+select testy.rovno('fa000000-0000-0000-0000-0000000000f2', (select firma_id::text from public.web_objednavky where id = 'fa000000-0000-0000-0000-000000000326'), '12 bez company_id firma podle pravidel');
+update public.web_objednavky set souhlas = souhlas || '{"company_id":"fa000000-0000-0000-0000-0000000000f2"}' where id = 'fa000000-0000-0000-0000-000000000326';
+select testy.rovno('fa000000-0000-0000-0000-0000000000f2/true', (select firma_id || '/' || (firma_neshoda is null) from public.web_objednavky where id = 'fa000000-0000-0000-0000-000000000326'), '12 doplněná shodná firma: beze změny, bez neshody');
+update public.web_objednavky set souhlas = souhlas || '{"company_id":"fa000000-0000-0000-0000-0000000000f3"}' where id = 'fa000000-0000-0000-0000-000000000326';
+select testy.rovno('fa000000-0000-0000-0000-0000000000f3/fa000000-0000-0000-0000-0000000000f2', (select firma_id || '/' || (firma_neshoda ->> 'podle_pravidel') from public.web_objednavky where id = 'fa000000-0000-0000-0000-000000000326'),
+  '12 doplněná jiná firma: objednávka jde na podepsanou firmu a neshoda se zapíše (nic potichu)');
+update public.web_objednavky set zakaznik_jmeno = 'Petr Zkušební' where id = 'fa000000-0000-0000-0000-000000000326';
+select testy.rovno('fa000000-0000-0000-0000-0000000000f3', (select firma_id::text from public.web_objednavky where id = 'fa000000-0000-0000-0000-000000000326'), '12 stejný souhlas i firma → dál zamčeno');
+
+-- ── 13) Vydaný doklad: právo na tisk a strop počtu záznamů ──
+update public.service_memberships set capabilities = '{"can_print_export": false}'::jsonb
+ where service_id = 'fa000000-0000-0000-0000-00000000000a' and user_id = 'fa000000-0000-0000-0000-0000000000a3';
+set local role authenticated;
+select testy.jako('fa000000-0000-0000-0000-0000000000a3');
+select testy.zamek_ma_selhat($$select public.zakazka_doklad_vydan('fa000000-0000-0000-0000-000000000131', 'zakazkovy_list', 'tisk', null)$$, '13 člen bez práva na tisk doklad nezapíše', 'oprávnění');
+reset role;
+select set_config('request.jwt.claims', '', true) \g /dev/null
+insert into public.zakazky_vydane_doklady (ticket_id, druh, zpusob, firma_id) select 'fa000000-0000-0000-0000-000000000131', 'zakazkovy_list', 'tisk', null from generate_series(1, 199);
+set local role authenticated;
+select testy.jako('fa000000-0000-0000-0000-0000000000a1');
+select public.zakazka_doklad_vydan('fa000000-0000-0000-0000-000000000131', 'zakazkovy_list', 'tisk', null) \g /dev/null
+select public.zakazka_doklad_vydan('fa000000-0000-0000-0000-000000000131', 'zakazkovy_list', 'tisk', 'fa000000-0000-0000-0000-0000000000f2') \g /dev/null
+reset role;
+select set_config('request.jwt.claims', '', true) \g /dev/null
+select testy.rovno(201::bigint, testy.pocet($$select count(*) from public.zakazky_vydane_doklady where ticket_id = 'fa000000-0000-0000-0000-000000000131'$$),
+  '13 nad 200 záznamů se stejná firma už nezapisuje, doklad jiné firmy ano');
 
 rollback;

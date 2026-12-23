@@ -338,8 +338,9 @@ serve(async (req) => {
   /** Zákazník odsouhlasil list jiné firmy, než určují pravidla – nově zapsaná neshoda. */
   const varujONeshode = (prefix: string, pred: unknown, po: unknown) => {
     if (!po || typeof po !== "object" || JSON.stringify(pred ?? null) === JSON.stringify(po)) return;
-    const n = po as { podle_pravidel?: string; den?: string };
-    varovani.push(`${prefix}: consent.company_id: zákazník odsouhlasil zakázkový list jiné firmy, než kterou pravidla servisu určují k ${n.den ?? "dni souhlasu"} (podle pravidel „${n.podle_pravidel ?? "?"}“). Objednávka je uložená na firmu, kterou zákazník odsouhlasil; servis rozdíl uvidí u objednávky.`);
+    const n = po as { podle_pravidel?: string; den?: string; zdroj?: string };
+    const zListu = n.zdroj === "tisteny_list";
+    varovani.push(`${prefix}: ${zListu ? "data.tisteny_list.company_id" : "consent.company_id"}: zákazník ${zListu ? "má vytištěný" : "odsouhlasil"} zakázkový list jiné firmy, než kterou pravidla servisu určují k ${n.den ?? "dni souhlasu"} (podle pravidel „${n.podle_pravidel ?? "?"}“). Objednávka je uložená na firmu, kterou zákazník ${zListu ? "má na listu" : "odsouhlasil"}; servis rozdíl uvidí u objednávky.`);
   };
   const videna = new Set<string>();
 
