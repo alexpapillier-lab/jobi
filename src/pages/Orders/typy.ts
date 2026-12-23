@@ -19,7 +19,7 @@ import type { KlicFiltru } from "./dalsiFiltry";
 
 export type GroupKey = "all" | "active" | "final" | "reklamace" | "moje" | "presun" | "termin";
 export type ClaimsSubGroup = "all" | "active" | "final";
-export type DisplayMode = "list" | "grid" | "compact" | "compact-extra" | "timeline" | "stripe" | "status-grouped";
+export type DisplayMode = "list" | "grid" | "compact" | "compact-extra" | "timeline" | "status-grouped";
 export type UIConfig = {
   app: { fabNewOrderEnabled: boolean; uiScale: number; postupZakazky?: boolean };
   sidebar: { position: "left" | "right" | "bottom" };
