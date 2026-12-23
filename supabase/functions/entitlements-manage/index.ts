@@ -1,8 +1,9 @@
 /**
  * Edge Function: entitlements-manage
  *
- * Správa nároků servisů na placené moduly. Volat smí VÝHRADNĚ majitel
- * aplikace (root owner) – tabulka service_entitlements má RLS, která zápis
+ * Správa nároků servisů na placené moduly. Volat smí majitel aplikace
+ * (root owner) a pozvaní lidé z Jobi adminu s pravomocí „trzby“ (čtení)
+ * nebo „tarify“ (změny) – tabulka service_entitlements má RLS, která zápis
  * nikomu nepovoluje, takže se sem chodí přes service_role po ověření
  * identity. Stejný vzor jako services-list a error-logs-list.
  *
@@ -19,6 +20,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 import { mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
+import { adminSmi, adminZaznam, detailNaroku, kvotaOdmitnuta, narokOdmitnut } from "../_shared/adminPravomoci.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -66,10 +68,13 @@ serve(async (req) => {
     const rootOwnerId = Deno.env.get("ROOT_OWNER_ID")?.trim() || null;
     const isRootOwner =
       !!rootOwnerId && userRes.user.id.toLowerCase() === rootOwnerId.toLowerCase();
-    if (!isRootOwner) return json({ error: "Forbidden" }, 403);
-
     const body = await req.json().catch(() => ({}));
     const action = typeof body?.action === "string" ? body.action : "list";
+    // Vlastník smí vše. Pozvaný z Jobi adminu: čtení s pravomocí „trzby“, změny
+    // s pravomocí „tarify“ – rozhoduje databáze (admin_smi), odebrání platí hned.
+    if (!isRootOwner && !(await adminSmi(userClient, action === "list" ? "trzby" : "tarify"))) {
+      return json({ error: "Forbidden" }, 403);
+    }
     const svc = createClient(supabaseUrl, serviceKey);
 
     if (action === "list") {
@@ -92,7 +97,10 @@ serve(async (req) => {
       const { data: billingRows } = await svc
         .from("service_billing")
         .select("service_id, status, plan, branches_quantity, current_period_end, cancel_at_period_end, stripe_customer_id");
-      for (const b of billingRows ?? []) billing[b.service_id as string] = b;
+      for (const b of billingRows ?? []) {
+        // Identifikátor zákazníka u platební brány jen vlastníkovi.
+        billing[b.service_id as string] = isRootOwner ? b : { ...b, stripe_customer_id: undefined };
+      }
 
       const integrations: Record<string, string[]> = {};
       const { data: integRows } = await svc
@@ -128,7 +136,8 @@ serve(async (req) => {
         memberCounts,
         billing,
         integrations,
-        entitlements: (rows ?? []).map((r) => ({ ...r, service_name: names[r.service_id] ?? null })),
+        // Interní poznámka u nároku jen vlastníkovi.
+        entitlements: (rows ?? []).map((r) => ({ ...r, note: isRootOwner ? r.note : null, service_name: names[r.service_id] ?? null })),
       });
     }
 
@@ -143,12 +152,39 @@ serve(async (req) => {
     const { data: service } = await svc.from("services").select("id").eq("id", serviceId).maybeSingle();
     if (!service) return json({ error: "Servis nenalezen." }, 404);
 
+    if (action !== "grant" && action !== "revoke") return json({ error: `Neznámá akce "${action}".` }, 400);
+    const NEZAPSANO = "Změnu se nepodařilo zapsat do záznamu, proto se neprovedla. Zkuste to znovu.";
+    if (!isRootOwner) {
+      // Přístup do aplikace mění jen vlastník; nikdo si nepřidává moduly ve vlastním servisu.
+      const { data: clen, error: clenErr } = await svc.from("service_memberships").select("service_id")
+        .eq("service_id", serviceId).eq("user_id", userRes.user.id).limit(1);
+      if (clenErr) return json({ error: "Oprávnění se nepodařilo ověřit." }, 500);
+      const duvod = narokOdmitnut({ vlastnik: false, modul: module, clenServisu: (clen ?? []).length > 0 });
+      if (duvod) return json({ error: duvod }, 403);
+    }
+
+    // Kolik servis právě využívá (jen pro kontrolu pozvaného u modulů na kusy).
+    const vyuziti = async (): Promise<number | null> => {
+      if (module === "members") {
+        const { count, error } = await svc.from("service_memberships").select("service_id", { count: "exact", head: true })
+          .eq("service_id", serviceId).eq("skryty", false).eq("pozastaveno", false);
+        if (error) throw new Error("Využití se nepodařilo zjistit.");
+        return count ?? 0;
+      }
+      if (module === "branches") {
+        const { count, error } = await svc.from("branches").select("service_id", { count: "exact", head: true }).eq("service_id", serviceId);
+        if (error) throw new Error("Využití se nepodařilo zjistit.");
+        return count ?? 0;
+      }
+      return null;
+    };
+
     if (action === "grant") {
       // Pole, která tělo neposlalo, se nepřepisují – jinak by nastavení počtu
       // poboček smazalo poznámku i platnost, které se nastavovaly zvlášť.
       const { data: existing } = await svc
         .from("service_entitlements")
-        .select("valid_until, note, quota")
+        .select("valid_until, note, quota, active")
         .eq("service_id", serviceId)
         .eq("module", module)
         .maybeSingle();
@@ -156,7 +192,8 @@ serve(async (req) => {
       const validUntil = "validUntil" in (body ?? {})
         ? (typeof body.validUntil === "string" && body.validUntil.trim() ? body.validUntil : null)
         : (existing?.valid_until ?? null);
-      const note = "note" in (body ?? {})
+      // Poznámku pozvaný nevidí, proto ji ani nemění.
+      const note = isRootOwner && "note" in (body ?? {})
         ? (typeof body.note === "string" && body.note.trim() ? body.note : null)
         : (existing?.note ?? null);
 
@@ -177,6 +214,19 @@ serve(async (req) => {
       if (quota !== null && !QUOTA_MODULES.includes(module)) {
         return json({ error: `Modul "${module}" se nepočítá na kusy.` }, 400);
       }
+
+      // Pozvaný u modulů na kusy nic nesnižuje (počet, platnost, pod současné využití).
+      if (!isRootOwner && QUOTA_MODULES.includes(module)) {
+        const duvod = kvotaOdmitnuta({ vlastnik: false, kvotovy: true, akce: "grant", nova: quota, novaPlatnost: validUntil, puvodni: existing, vyuziti: await vyuziti() });
+        if (duvod) return json({ error: duvod }, 403);
+      }
+      // Zásah pozvaného se nejdřív zapíše do záznamu pod jeho jménem (včetně platnosti
+      // a počtu, před i po); bez záznamu se neprovede. Změny vlastníka zapisuje
+      // rozhraní adminu a trigger bezpecnostni_audit.
+      if (!isRootOwner && !(await adminZaznam(svc, userRes.user.id, "narok_udelen", {
+        serviceId,
+        detail: detailNaroku(module, { platnost: validUntil, kvota: quota }, existing),
+      }))) return json({ error: NEZAPSANO }, 503);
 
       const { error } = await svc.from("service_entitlements").upsert(
         {
@@ -201,6 +251,16 @@ serve(async (req) => {
     }
 
     if (action === "revoke") {
+      if (!isRootOwner) {
+        const duvod = kvotaOdmitnuta({ vlastnik: false, kvotovy: QUOTA_MODULES.includes(module), akce: "revoke", nova: null, novaPlatnost: null, puvodni: null, vyuziti: null });
+        if (duvod) return json({ error: duvod }, 403);
+        const { data: existing } = await svc.from("service_entitlements").select("valid_until, quota, active")
+          .eq("service_id", serviceId).eq("module", module).maybeSingle();
+        if (!(await adminZaznam(svc, userRes.user.id, "narok_odebran", {
+          serviceId,
+          detail: detailNaroku(module, null, existing),
+        }))) return json({ error: NEZAPSANO }, 503);
+      }
       // Záměrně se nemaže – historie, kdo co kdy měl, je k něčemu dobrá.
       const { error } = await svc
         .from("service_entitlements")
