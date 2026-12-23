@@ -74,6 +74,8 @@ export type Kontext = {
   vychoziStav: "draft" | "issued";
   /** Dnešní datum YYYY-MM-DD (Praha). */
   dnes: string;
+  /** Výchozí splatnost servisu ve dnech (Nastavení → Fakturace); bez ní 14. */
+  splatnostDni?: number;
 };
 
 const JE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -177,7 +179,7 @@ export function overNovouFakturu(telo: unknown, k: Kontext): { faktura: NovaFakt
 
   // Data
   const issue_date = t.issue_date === undefined ? k.dnes : (jeDatum(t.issue_date) ? t.issue_date : (chyby.push("issue_date musí být datum YYYY-MM-DD"), k.dnes));
-  let due_date = pridejDny(issue_date, 14);
+  let due_date = pridejDny(issue_date, k.splatnostDni ?? 14);
   if (t.due_date !== undefined && t.due_days !== undefined) chyby.push("Pošlete buď due_date, nebo due_days, ne obojí");
   if (t.due_date !== undefined) {
     if (!jeDatum(t.due_date)) chyby.push("due_date musí být datum YYYY-MM-DD");
@@ -514,7 +516,7 @@ export const SLOUPCE_FAKTURY =
   "id, kind, status, number, variable_symbol, api_external_id, zdroj, customer_id, ticket_id, related_invoice_id, firma_id, branch_id, " +
   "issue_date, due_date, taxable_date, paid_at, payment_method, currency, subtotal, vat_amount, total, rounding, notes, " +
   "supplier_name, supplier_ico, supplier_dic, supplier_address, supplier_email, supplier_phone, supplier_bank_account, supplier_iban, supplier_swift, " +
-  "customer_name, customer_ico, customer_dic, customer_address, customer_email, customer_phone, created_at, updated_at";
+  "customer_name, customer_ico, customer_dic, customer_address, customer_email, customer_phone, created_at, updated_at, supplier_vat_payer, supplier_registration";
 
 /** Faktura v podobě pro API (detail; seznam bez položek). */
 export function fakturaProApi(

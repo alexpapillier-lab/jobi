@@ -244,3 +244,15 @@ describe("Worker api.appjobi.com – faktury", () => {
     expect(r.headers.get("Content-Type")).toBe("text/plain");
   });
 });
+
+describe("splatnost faktury z API", () => {
+  const telo = { customer: { name: "Jan Novák" }, issue_date: "2027-01-15", items: [{ name: "Oprava", unit_price: 100 }] };
+  it("bez due_date a due_days platí výchozí splatnost servisu, bez nastavení 14 dní", () => {
+    expect(overNovouFakturu(telo, PLATCE).faktura?.due_date).toBe("2027-01-29");
+    expect(overNovouFakturu(telo, { ...PLATCE, splatnostDni: 30 }).faktura?.due_date).toBe("2027-02-14");
+  });
+  it("co pošle program, má přednost před nastavením", () => {
+    expect(overNovouFakturu({ ...telo, due_days: 7 }, { ...PLATCE, splatnostDni: 30 }).faktura?.due_date).toBe("2027-01-22");
+    expect(overNovouFakturu({ ...telo, due_date: "2027-03-01" }, { ...PLATCE, splatnostDni: 30 }).faktura?.due_date).toBe("2027-03-01");
+  });
+});
