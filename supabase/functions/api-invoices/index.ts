@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { splatnostDni } from "../_shared/splatnost.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { modulyProRozsah, NAZEV_MODULU, otisk, PREFIX, type Modul, type Rozsah } from "../_shared/tokeny.ts";
 import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
@@ -113,6 +114,7 @@ async function nastaveniServisu(svc: Svc, sid: string) {
     vychoziSazba: platceDph ? (Number.isFinite(sazba) ? sazba : 21) : 0,
     vychoziStav: config.apiFakturyVychoziStav === "issued" ? "issued" as const : "draft" as const,
     firma: (config.companyData ?? {}) as FirmaProDoklad,
+    splatnostDni: splatnostDni(config),
   };
 }
 
