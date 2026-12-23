@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase, supabaseUrl, supabaseFetch } from "../lib/supabaseClient";
 import { useIsRootOwner } from "../hooks/useIsRootOwner";
 import { showToast } from "./Toast";
+import { prihlasenyUzivatel } from "../lib/prihlasenyUzivatel";
 
 /**
  * Upozornění, že v otevřeném servisu nejsem člen.
@@ -34,8 +35,7 @@ export function CiziServis({ serviceId, onPristupZiskan }: {
     setChybiClenstvi(false);
     if (!serviceId || !supabase) return;
     void (async () => {
-      const { data: uzivatel } = await supabase!.auth.getUser();
-      const uid = uzivatel?.user?.id;
+      const uid = (await prihlasenyUzivatel())?.id;
       if (!uid || zruseno) return;
       const { data, error } = await supabase!
         .from("service_memberships")

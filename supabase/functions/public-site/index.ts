@@ -4,6 +4,7 @@ import { otiskKlienta, vyhodnotLimit } from "../_shared/limity.ts";
 import { zamceniServisu } from "../_shared/pristup.ts";
 import { tajnyKlic } from "../_shared/klice.ts";
 import { nastaveniFormulare } from "../_shared/objednavky.ts";
+import { nastaveniZConfigu } from "../_shared/rezervaceServis.ts";
 import { sestavKatalog } from "../_shared/verejnyKatalog.ts";
 import { adresaWebu, normalizujWeb, prekazkaAdresyWebu, profilWebu, smiWebVen } from "../_shared/webServisu/nastaveni.ts";
 import { cspWebu, otiskSkriptu, vykresliWeb } from "../_shared/webServisu/vykresli.ts";
@@ -37,6 +38,9 @@ const nenalezeno = () =>
     status: 404,
     headers: { ...cors, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=60" },
   });
+
+/** Produkční projekt – jen pro něj existuje Worker api.appjobi.com. */
+const PRODUKCE = "https://ijtvcgolsdsrquqbvjrz.supabase.co";
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -101,12 +105,20 @@ serve(async (req) => {
   const maFormular = formular.data === true &&
     nastaveniFormulare((config.objednavky as Record<string, unknown> | undefined)?.formular).zapnuto;
 
+  // Online rezervace má každý tarif; stačí, že je servis má zapnuté (stejná podmínka jako public-booking).
+  const maRezervace = nastaveniZConfigu(config.rezervace).zapnuto;
+  // Skript rezervací jde na produkci přes api.appjobi.com (cache na hraně), jinde přímo.
+  const skriptRezervaci = url.startsWith(PRODUKCE)
+    ? `https://api.appjobi.com/v1/booking.js?service=${encodeURIComponent(slug)}`
+    : `${url}/functions/v1/public-booking/embed.js?service=${encodeURIComponent(slug)}`;
+
   const html = vykresliWeb({
     profil: profilWebu(servis.name, config, pobocky.data ?? []),
     web,
     katalog: sestavKatalog(servis, znacky.data ?? [], kategorie.data ?? [], modely.data ?? [], opravy.data ?? []),
     adresa: adresaWebu(slug),
     objednavkaSkript: maFormular ? `${url}/functions/v1/public-order-form/embed.js?service=${encodeURIComponent(slug)}` : null,
+    rezervaceSkript: maRezervace ? skriptRezervaci : null,
     fonty: "/_jobi/fonts/",
   });
 
@@ -115,7 +127,7 @@ serve(async (req) => {
       ...cors,
       "Content-Type": "text/html; charset=utf-8",
       "X-Jobi-Html": "1",
-      "X-Jobi-Csp": cspWebu(await otiskSkriptu(), new URL(url).origin),
+      "X-Jobi-Csp": cspWebu(await otiskSkriptu(), new URL(url).origin, maRezervace),
       "Cache-Control": "public, max-age=300",
     },
   });

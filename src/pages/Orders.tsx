@@ -36,7 +36,7 @@ import { useDilNaCeste } from "./Orders/hooks/useDilNaCeste";
 import { SLOUPCE_DETAILU } from "../lib/sloupceZakazky";
 import { nastavStavRezervace } from "../lib/rezervace";
 import { navrhPuvodniZakazky, odesliWebhookyHned, prevedObjednavku, type WebObjednavka } from "../lib/objednavky";
-import { sloucZakazkuZDb, zapisZakazkyBezi } from "../lib/slouceniZakazky";
+import { podrzZmenyBehemDotazu, sloucZakazkuZDb, zapisZakazkyBezi } from "../lib/slouceniZakazky";
 import { drzeneKlice, poleZFormulare, sloucSRozepsanym, type PoleZakazky } from "../lib/editaceZamek";
 import { sjetNaKartu } from "../components/orders/PostupZakazky";
 import { useSbaleno } from "../components/orders/SbalitelnaSekce";
@@ -119,6 +119,7 @@ import { useFiltrSeznamu } from "./Orders/hooks/useFiltrSeznamu";
 import { useFakturyZakazek } from "./Orders/hooks/useFakturyZakazek";
 import { useAutomatickaFaktura } from "./Orders/hooks/useAutomatickaFaktura";
 import { useOdkudCestuji } from "./Orders/hooks/useOdkudCestuji";
+import { usePrednacteniDetailu } from "./Orders/hooks/usePrednacteniDetailu";
 import { stitekFaktury } from "../lib/fakturyZakazek";
 import { SeznamZakazek } from "./Orders/SeznamZakazek";
 import { NovaZakazkaPanel } from "./Orders/NovaZakazkaPanel";
@@ -1095,26 +1096,29 @@ export default function Orders({
    * Souběžná volání pro stejnou zakázku sdílí jeden dotaz: detail se otevírá
    * a zároveň se překresluje hlavička, to by jinak byly dva stejné dotazy.
    */
-  const dotahovaneZakazkyRef = useRef<Map<string, Promise<TicketEx | null>>>(new Map());
+  const dotahovaneZakazkyRef = useRef<Map<string, { beh: Promise<TicketEx | null>; predDotazem: TicketEx | undefined }>>(new Map());
   /** Zakázka, které se nepovedlo dotáhnout zbytek sloupců (typicky výpadek sítě). */
   const [nedotazenaZakazka, setNedotazenaZakazka] = useState<string | null>(null);
-  const zajistiPlnouZakazku = useCallback(async (ticketId: string): Promise<TicketEx | null> => {
+  const zajistiPlnouZakazku = useCallback(async (ticketId: string, volby?: { tise?: boolean }): Promise<TicketEx | null> => {
     const servis = activeServiceIdRef.current;
     const znama = cloudTicketsRef.current.find((t) => t.id === ticketId);
     if (znama?.uplna) return znama;
 
     const rozdelane = dotahovaneZakazkyRef.current;
-    let beh = rozdelane.get(ticketId);
-    if (!beh) {
-      beh = refetchTicketById(ticketId).finally(() => rozdelane.delete(ticketId));
-      rozdelane.set(ticketId, beh);
+    let dotaz = rozdelane.get(ticketId);
+    if (!dotaz) {
+      // `predDotazem`: podle něj se pozná, co se v paměti změnilo, než dorazila odpověď.
+      dotaz = { beh: refetchTicketById(ticketId).finally(() => rozdelane.delete(ticketId)), predDotazem: znama };
+      rozdelane.set(ticketId, dotaz);
     }
-    const plna = await beh;
+    const { predDotazem } = dotaz;
+    const plna = await dotaz.beh;
     // Mezitím přepnutý servis: zakázka starého servisu do paměti nového nepatří.
     if (activeServiceIdRef.current !== servis) return null;
     if (!plna) {
       // Ať se to dá poznat na obrazovce; „načítám…“ do nekonečna nikomu nic neřekne.
-      setNedotazenaZakazka(ticketId);
+      // Dotažení dopředu (najetí na řádek) chybu nehlásí – detail nikdo neotevřel.
+      if (!volby?.tise) setNedotazenaZakazka(ticketId);
       return cloudTicketsRef.current.find((t) => t.id === ticketId) ?? null;
     }
     setNedotazenaZakazka((p) => (p === ticketId ? null : p));
@@ -1128,11 +1132,14 @@ export default function Orders({
          zakázka reklamace, zakázka z jiné stránky) – přidá se. Seznam
          ukazuje jen řádky stránky ze serveru, takže se v něm navíc neobjeví. */
       if (serverSeznamRef.current && !prev.some((t) => t.id === ticketId)) return [...prev, plna];
-      return prev.map((t) => (t.id === ticketId ? sloucZakazkuZDb(t, plna, evidence, ticketId, ["performedRepairs", "discountType", "discountValue"]) : t));
+      return prev.map((t) => (t.id === ticketId ? podrzZmenyBehemDotazu(predDotazem, t, sloucZakazkuZDb(t, plna, evidence, ticketId, ["performedRepairs", "discountType", "discountValue"])) : t));
     });
     return plna;
   }, [refetchTicketById, evidenceZapisu]);
   zajistiPlnouZakazkuRef.current = zajistiPlnouZakazku;
+  // Najetí myší nebo stisk na řádku seznamu: zakázka se dotáhne dřív, než se detail otevře.
+  const dotahniDopredu = useCallback((id: string) => zajistiPlnouZakazku(id, { tise: true }), [zajistiPlnouZakazku]);
+  usePrednacteniDetailu(dotahniDopredu, !closeDetailWhen);
 
   /** Zakázka znovu načtená po konfliktu verzí nesmí shodit neuložené opravy ani rozepsanou diagnostiku. */
   const sloucitZDb = useCallback(

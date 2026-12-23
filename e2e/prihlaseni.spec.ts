@@ -17,7 +17,7 @@ test("špatné heslo nepustí dál", async ({ page }) => {
   await page.goto("/");
   await page.locator('input[type="email"]').fill(SERVIS.email);
   await page.locator('input[type="password"]').fill("rozhodne-spatne-heslo");
-  await page.getByRole("button", { name: "Přihlásit se" }).click();
+  await page.getByRole("button", { name: "Přihlásit se", exact: true }).click();
   await expect(page.locator('input[type="password"]')).toBeVisible();
   await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeHidden();
 });

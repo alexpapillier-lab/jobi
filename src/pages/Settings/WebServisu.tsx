@@ -4,6 +4,7 @@ import { showToast } from "../../components/Toast";
 import { Card, ColorField, Field, Input, Segmented, Select, Switch, Textarea } from "../../components/ui";
 import { mergeServiceConfig } from "../../lib/serviceSettingsSync";
 import { nastaveniFormulare } from "../../../supabase/functions/_shared/objednavky";
+import { nastaveniZConfigu } from "../../../supabase/functions/_shared/rezervaceServis";
 import { sestavKatalog, type VerejnyKatalog } from "../../../supabase/functions/_shared/verejnyKatalog";
 import {
   AKCENT_SABLONY, MAX, NAZVY_SEKCI, adresaWebu, jeBarva, normalizujWeb, prekazkaAdresyWebu, profilWebu,
@@ -79,6 +80,7 @@ export function WebServisu({ activeServiceId, slug, config, onConfig, maFormular
   }, [activeServiceId]);
 
   const formularZapnuty = maFormular && nastaveniFormulare((config?.objednavky as Record<string, unknown> | undefined)?.formular).zapnuto;
+  const rezervaceZapnute = nastaveniZConfigu(config?.rezervace).zapnuto;
   const prekazka = prekazkaAdresyWebu(slug);
   const adresa = slug && !prekazka ? adresaWebu(slug) : null;
 
@@ -93,12 +95,13 @@ export function WebServisu({ activeServiceId, slug, config, onConfig, maFormular
         katalog: data.katalog,
         adresa: adresa ?? "https://vase-adresa.appjobi.com",
         objednavkaSkript: formularZapnuty ? "nahled" : null,
+        rezervaceSkript: rezervaceZapnute ? "nahled" : null,
         fonty: "https://appjobi.com/fonts/",
         nahled: true,
       }));
     }, 250);
     return () => clearTimeout(t);
-  }, [data, web, adresa, formularZapnuty]);
+  }, [data, web, adresa, formularZapnuty, rezervaceZapnute]);
 
   const zmeneno = JSON.stringify(normalizujWeb(web)) !== JSON.stringify(ulozene);
   const uprav = (zmena: Partial<WebNastaveni>) => setWeb((w) => ({ ...w, ...zmena }));
@@ -246,11 +249,15 @@ export function WebServisu({ activeServiceId, slug, config, onConfig, maFormular
               </div>
             ))}
           </div>
-          {!formularZapnuty ? (
-            <p style={{ ...stylPopis, margin: "12px 0 0" }}>
-              Objednávka opravy na webu není: formulář objednávky máte vypnutý (záložka Na váš web). Web pak ukazuje ceník a kontakty.
-            </p>
-          ) : null}
+          <p style={{ ...stylPopis, margin: "12px 0 0" }}>
+            {formularZapnuty && rezervaceZapnute
+              ? "Zákazník si na webu vybere: přijde osobně a zvolí termín (vaše online rezervace), nebo pošle objednávku formulářem."
+              : formularZapnuty
+                ? "Objednává se formulářem objednávky. Když zapnete online rezervace (Komunikace se zákazníkem), přibude i výběr termínu."
+                : rezervaceZapnute
+                  ? "Objednává se výběrem termínu z vašich online rezervací. Formulář objednávky (i pro zaslání poštou) zapnete v záložce Na váš web."
+                  : "Objednat na webu teď nejde: formulář objednávky i online rezervace máte vypnuté. Web ukazuje ceník a kontakty."}
+          </p>
         </Card>
 
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", position: "sticky", bottom: 0, padding: "10px 0", background: "var(--bg)" }}>
@@ -273,7 +280,7 @@ export function WebServisu({ activeServiceId, slug, config, onConfig, maFormular
         <Nahled html={html} sirka={SIRKA[zarizeni]} />
         {chybaDat ? <div style={{ fontSize: 12, color: stylChyba }}>Ceník se pro náhled nepodařilo načíst.</div> : null}
         <div style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.5 }}>
-          Náhled ukazuje i neuložené změny. Hledání v ceníku a formulář objednávky v něm nefungují.
+          Náhled ukazuje i neuložené změny. Hledání v ceníku, formulář objednávky a rezervace v něm nefungují.
         </div>
       </div>
     </div>
