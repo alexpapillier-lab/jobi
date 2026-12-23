@@ -57,6 +57,59 @@ jobs:
       - name: Audit produkčních závislostí
         run: npm audit --omit=dev
 
+  # Desktopová aplikace JobiDocs: lokální API a skutečná aplikace v Electronu
+  # (jobidocs/e2e). Dřív se pouštěly jen ručně na počítači vývojáře, takže
+  # rozbitý tisk nebo editor šablon v aplikaci CI nepoznalo.
+  #
+  # Nic nesahá do ostrých dat: každý test má vlastní dočasný adresář a port.
+  jobidocs:
+    name: JobiDocs – API a aplikace
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            jobidocs/package-lock.json
+
+      # Kořen kvůli Playwrightu a sdílenému jádru, jobidocs kvůli Electronu.
+      - name: Instalace závislostí
+        run: |
+          npm ci
+          npm ci --prefix jobidocs
+
+      - name: Typecheck JobiDocs
+        working-directory: jobidocs
+        run: |
+          npx tsc --noEmit -p tsconfig.json
+          npx tsc --noEmit -p tsconfig.electron.json
+
+      - name: Build aplikace
+        working-directory: jobidocs
+        run: npm run build:electron
+
+      # Ubuntu 24.04 nedovolí Electronu vlastní sandbox bez práv navíc;
+      # povolení platí jen pro tenhle jednorázový stroj.
+      - name: Povolit sandbox Electronu
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Testy API a aplikace
+        run: xvfb-run -a npx playwright test -c jobidocs/playwright.config.ts
+
+      - name: Záznamy z testů
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: jobidocs-test-results
+          path: jobidocs/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
   # Skutečný typecheck edge funkcí v Deno (ne jen syntaxe). Seznam roste:
   # funkce, které se mění, se sem přidávají, aby je CI hlídalo i dál.
   deno:
