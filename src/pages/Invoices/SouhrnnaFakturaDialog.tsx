@@ -40,6 +40,8 @@ export type SouhrnnaFakturaPrefill = {
   vazby: { ticket_id: string; castka: number }[];
   zakazky: { id: string; code: string | null }[];
   poznamka: string;
+  /** Konec fakturovaného období – datum zdanitelného plnění (nejpozději dnešek). */
+  konecObdobi: Date;
   /** Pobočka, když jsou všechny vybrané zakázky z jedné. */
   branchId: string | null;
   /** Firma vybraných zakázek (vždy jedna – víc firem na jedné faktuře nejde). */
@@ -259,6 +261,7 @@ export function SouhrnnaFakturaDialog({
       vazby: vazbyZVyberu(zaskrtnute),
       zakazky: zaskrtnute.map((k) => ({ id: k.zakazka.id, code: k.zakazka.code })),
       poznamka: poznamkaSouhrnu(obdobi, zaskrtnute.length),
+      konecObdobi: obdobi.end,
       branchId: pobocky.size === 1 ? [...pobocky][0] : null,
       firmaId: zaskrtnute[0]?.zakazka.firmaId ?? null,
     };
