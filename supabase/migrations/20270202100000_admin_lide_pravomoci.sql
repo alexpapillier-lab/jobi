@@ -147,6 +147,15 @@ begin
 end $$;
 revoke all on function public._admin_audit(text, text, text, jsonb, jsonb, text, uuid, text) from public, anon, authenticated;
 
+-- Zápis změny nároku do Owner Audit Trail z funkcí, které smí i pozvaný s pravomocí
+-- (veřejná owner_audit_zapis(uuid, text, …) je jen pro vlastníka). Stejný řádek jako dřív.
+create or replace function public._admin_audit_narok(p_service_id uuid, p_typ text, p_pred jsonb, p_po jsonb, p_duvod text default null)
+returns bigint language sql security definer set search_path = public as $$
+  select public.owner_audit_zapis(p_service_id, null::uuid, split_part(p_typ, '.', 1), null::text, split_part(p_typ, '.', 2),
+                                  p_pred, p_po, left(p_duvod, 1000), null::text, false, null::bigint);
+$$;
+revoke all on function public._admin_audit_narok(uuid, text, jsonb, jsonb, text) from public, anon, authenticated;
+
 create or replace function public._admin_kod_hash(p_kod text)
 returns text language sql immutable set search_path = public as $$
   select encode(sha256(convert_to(coalesce(p_kod, ''), 'UTF8')), 'hex');
@@ -394,6 +403,16 @@ begin
       v_def := replace(v_def, 'n.fakturacni_email,', 'case when (select public.admin_smi(''kontakty'')) then n.fakturacni_email end,');
       v_def := replace(v_def, 'cd ->> ', '(case when (select public.admin_smi(''kontakty'')) then cd end) ->> ');
     end if;
+    -- Prodloužení zkušební doby zapisuje audit veřejnou owner_audit_zapis, která je jen
+    -- pro vlastníka – pozvanému s pravomocí „tarify“ by celé volání spadlo.
+    if r.f like 'public.owner_zkusebni_prodlouzit(%' then
+      if (length(v_def) - length(replace(v_def, 'public.owner_audit_zapis(p_service_id, ''narok.zkusebni_prodlouzeni'',', '')))
+           / length('public.owner_audit_zapis(p_service_id, ''narok.zkusebni_prodlouzeni'',') <> 1 then
+        raise exception 'admin_lide: owner_zkusebni_prodlouzit nemá očekávaný zápis auditu – přepis by nebyl jistý';
+      end if;
+      v_def := replace(v_def, 'public.owner_audit_zapis(p_service_id, ''narok.zkusebni_prodlouzeni'',',
+                              'public._admin_audit_narok(p_service_id, ''narok.zkusebni_prodlouzeni'',');
+    end if;
     execute v_def;
   end loop;
 
@@ -431,13 +450,14 @@ end $$;
 --   Funkce a politiky z kroku 8 vrátit opačným přepisem:
 --     replace(pg_get_functiondef(f), 'public.admin_smi(''<pravomoc>'')', 'public.je_root_owner()')
 --     alter policy <tabulka>_root on public.<tabulka> using ((select public.je_root_owner()));
---   (u jobi_faktury_servisy vrátit i obě maskování kontaktů, u owner_audit_vrat
+--   (u jobi_faktury_servisy vrátit i obě maskování kontaktů, u owner_zkusebni_prodlouzit
+--   _admin_audit_narok zpět na owner_audit_zapis, u owner_audit_vrat
 --   kontrolu je_root_owner() zpět na „perform public._crm_root();“), potom:
 --   drop function if exists public.admin_audit_akce(text, uuid, jsonb, boolean), public.admin_pozvanka_prijmi(text),
 --     public.admin_clovek_odeber(uuid, text), public.admin_clovek_nastav(uuid, text[], text, text),
 --     public.admin_clovek_email_stav(uuid, boolean), public.admin_clovek_pozvi_znovu(uuid),
 --     public.admin_clovek_pozvi(text, text, text[], text), public.admin_lide_seznam(), public.admin_ja(),
---     public._admin_kod_hash(text), public._admin_audit(text, text, text, jsonb, jsonb, text, uuid, text),
+--     public._admin_audit_narok(uuid, text, jsonb, jsonb, text), public._admin_kod_hash(text), public._admin_audit(text, text, text, jsonb, jsonb, text, uuid, text),
 --     public._admin_jen_vlastnik(), public.admin_smi(text), public._admin_pravomoci_norm(text[]),
 --     public.admin_pravomoci_katalog();
 --   drop table if exists public.admin_lide;

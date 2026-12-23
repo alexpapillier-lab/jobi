@@ -74,7 +74,7 @@ insert into auth.users (id, email, email_confirmed_at) values
 on conflict do nothing;
 insert into public.app_nastaveni (klic, hodnota) values ('root_owner_id', '00000000-0000-0000-0000-0000000000a1')
   on conflict (klic) do update set hodnota = excluded.hodnota;
-insert into public.services (id, name) values ('ad000000-0000-4000-8000-00000000a001', 'Admin test A');
+insert into public.services (id, name, zkusebni_do) values ('ad000000-0000-4000-8000-00000000a001', 'Admin test A', now() + interval '2 days');
 insert into public.service_memberships (service_id, user_id, role) values
   ('ad000000-0000-4000-8000-00000000a001', 'ad000000-0000-4000-8000-0000000000b6', 'owner');
 insert into public.service_settings (service_id, config) values
@@ -211,7 +211,12 @@ select testy.rovno((select (o ->> 'cenaMesicne')::numeric from jsonb_array_eleme
 select testy.rovno((select o -> 'fakturacniEmail' from jsonb_array_elements(public.jobi_faktury_servisy()) o where o ->> 'serviceId' = 'ad000000-0000-4000-8000-00000000a001'), 'null'::jsonb, '6 tarify bez kontaktů: fakturační e-mail skrytý');
 select testy.rovno((select o -> 'firma' from jsonb_array_elements(public.jobi_faktury_servisy()) o where o ->> 'serviceId' = 'ad000000-0000-4000-8000-00000000a001'),
                    '{"nazev":null,"ulice":null,"mesto":null,"psc":null,"ico":null,"dic":null,"email":null}'::jsonb, '6 tarify bez kontaktů: firma skrytá');
-select testy.rovno(testy.stav($$select public.owner_zkusebni_prodlouzit('ad000000-0000-4000-8000-00000000a001', now() + interval '5 days', 'test')$$) <> '42501', true, '6 tarify: zkušební dobu smí');
+select testy.rovno(testy.stav($$select public.owner_zkusebni_prodlouzit('ad000000-0000-4000-8000-00000000a001', now() + interval '5 days', 'test')$$), 'ok', '6 tarify: zkušební dobu prodlouží (včetně zápisu do záznamu)');
+reset role;
+select testy.rovno((select zkusebni_do > now() + interval '4 days' from public.services where id = 'ad000000-0000-4000-8000-00000000a001'), true, '6 tarify: zkušební doba je posunutá');
+select testy.rovno((select count(*)::int from public.owner_audit where entita = 'narok' and akce = 'zkusebni_prodlouzeni'
+                      and service_id = 'ad000000-0000-4000-8000-00000000a001' and kdo = 'ad000000-0000-4000-8000-0000000000b2'), 1, '6 tarify: prodloužení je v záznamu pod jeho jménem');
+set local role authenticated;
 select testy.rovno(testy.stav($$select public.crm_zajemce_duplicity('Nikdo', null, null)$$), '42501', '6 tarify: CRM odmítnuto');
 select testy.rovno((select count(*)::int from public.crm_zajemci), 0, '6 tarify: zájemce nečte');
 select testy.rovno(testy.stav($$select public.rust_oznameni_seznam()$$), '42501', '6 tarify: oznámení odmítnuta');
