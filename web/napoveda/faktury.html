@@ -103,10 +103,12 @@
           <li><a href="#export-pro-ucetni"><span class="n">08</span><span>Export pro účetní</span></a></li>
           <li><a href="#zalohova-faktura-a-dobropis"><span class="n">09</span><span>Zálohová faktura a dobropis</span></a></li>
           <li><a href="#vystaveny-doklad-se-nemeni"><span class="n">10</span><span>Vystavený doklad se nemění</span></a></li>
-          <li><a href="#variabilni-symbol"><span class="n">11</span><span>Variabilní symbol</span></a></li>
-          <li><a href="#idoklad-a-fakturoid"><span class="n">12</span><span>iDoklad a Fakturoid</span></a></li>
-          <li><a href="#vic-firem-v-jednom-servisu"><span class="n">13</span><span>Víc firem v jednom servisu</span></a></li>
-          <li><a href="#faktury-vasim-zakaznikum-a-faktury-za-jobi"><span class="n">14</span><span>Faktury vašim zákazníkům a faktury za jobi</span></a></li>
+          <li><a href="#storno-dobropis-a-vratka"><span class="n">11</span><span>Storno, dobropis a vratka</span></a></li>
+          <li><a href="#uzamceni-obdobi"><span class="n">12</span><span>Uzamčení období</span></a></li>
+          <li><a href="#variabilni-symbol"><span class="n">13</span><span>Variabilní symbol</span></a></li>
+          <li><a href="#idoklad-a-fakturoid"><span class="n">14</span><span>iDoklad a Fakturoid</span></a></li>
+          <li><a href="#vic-firem-v-jednom-servisu"><span class="n">15</span><span>Víc firem v jednom servisu</span></a></li>
+          <li><a href="#faktury-vasim-zakaznikum-a-faktury-za-jobi"><span class="n">16</span><span>Faktury vašim zákazníkům a faktury za jobi</span></a></li>
         </ol>
       </nav>
     </div>
@@ -150,6 +152,11 @@
 <h2 id="vystaveny-doklad-se-nemeni">Vystavený doklad se nemění</h2>
 <p>Upravit a&nbsp;smazat jde jen <b>koncept</b>. Jakmile doklad vystavíte, jeho číslo, data, odběratel, položky ani částky už změnit nejdou – hlídá to přímo databáze, ne jen tlačítka v&nbsp;aplikaci. Chybu opravíte <b>dobropisem</b> a&nbsp;novou fakturou. Vystavený doklad nejde ani smazat: buď ho stornujete (zůstane v&nbsp;přehledu přeškrtnutý), nebo k&nbsp;němu vystavíte dobropis. Stornovaný doklad už zpět nevrátíte a&nbsp;zaplacenou fakturu stornovat nejde – nejdřív vraťte úhradu.</p>
 <p>Dál jde měnit stav dokladu (odesláno, zaplaceno), způsob a&nbsp;datum úhrady a&nbsp;interní poznámka.</p>
+<h2 id="storno-dobropis-a-vratka">Storno, dobropis a&nbsp;vratka</h2>
+<p><b>Stornovat</b> jde fakturu, která ještě neodešla zákazníkovi – typicky překlep, kterého si všimnete hned. Fakturu, kterou jste už <b>odeslali e-mailem</b>, stornovat nejde: opraví se <b>dobropisem</b> (v&nbsp;detailu faktury ⋯ → Vystavit dobropis). Zálohovou fakturu stornovat jde i&nbsp;po odeslání.</p>
+<p>Když v&nbsp;<b>Pokladně</b> vrátíte zákazníkovi peníze za platbu, ke které patří vystavená faktura, jobi nabídne <b>Vytvořit dobropis</b>. Vznikne koncept dobropisu k&nbsp;té faktuře: při vrácení celé částky se všemi položkami, při částečné vratce s&nbsp;jedním řádkem na vrácenou částku (u&nbsp;plátce rozděleným podle sazeb DPH). Koncept zkontrolujte a&nbsp;vystavte.</p>
+<h2 id="uzamceni-obdobi">Uzamčení období</h2>
+<p>V&nbsp;<b>Nastavení → Firma → Fakturace a&nbsp;DPH</b> si můžete zvolit den, do kterého jsou doklady <b>uzamčené</b> – třeba konec měsíce, za který už má podklady účetní. Doklad s&nbsp;datem vystavení do toho dne včetně pak nejde vystavit ani stornovat; opravíte ho dobropisem s&nbsp;novějším datem. Zaznamenat úhradu jde dál. Uzamčení je volitelné a&nbsp;po instalaci vypnuté; vypnete ho smazáním data.</p>
 <h2 id="variabilni-symbol">Variabilní symbol</h2>
 <p><b>Variabilní symbol</b> se odvodí z&nbsp;čísla dokladu a&nbsp;vpředu má číslici druhu: 1 pro fakturu, 2 pro zálohovou, 3 pro dobropis. Faktura FV2026-0001 tak má symbol 120260001. Bez toho by faktura a&nbsp;zálohová faktura se stejným pořadovým číslem měly symbol shodný a&nbsp;banka by platby nerozeznala. Symbol si můžete u&nbsp;konkrétního dokladu přepsat.</p>
 <h2 id="idoklad-a-fakturoid">iDoklad a&nbsp;Fakturoid</h2>
