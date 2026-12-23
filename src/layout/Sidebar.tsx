@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useMemo } from "react";
 import { MenuItem } from "../components/ui";
 import { createPortal } from "react-dom";
 import { useIsRootOwner } from "../hooks/useIsRootOwner";
+import { maPrepinacServisu } from "./prepinacServisu";
 import { AppLogo } from "../components/AppLogo";
 import { useTheme } from "../theme/ThemeProvider";
 import { getLogoColors, type LogoPresetId } from "../lib/logoPresets";
@@ -504,6 +505,9 @@ export function Sidebar({
      „Nový servis“, a bez ní se druhá provozovna nedá v aplikaci vůbec
      založit. */
   const showServiceDropdown = services.length > 0 || isRootOwner;
+  /* Samostatný přepínač v panelu: v novém vzhledu jen tomu, kdo má z čeho
+     vybírat. Název servisu je u účtu a „Nový servis“ v nabídce účtu. */
+  const ukazPrepinacServisu = maPrepinacServisu({ pocetServisu: services.length, majitelAplikace: isRootOwner, novyVzhled });
   const displayName = (userProfile?.nickname?.trim() || userEmail?.split("@")[0] || "Admin").trim() || "Admin";
   const avatarUrl = userProfile?.avatarUrl?.trim() || null;
   const roleLabel = activeService?.role ? ROLE_LABELS[activeService.role] ?? null : null;
@@ -1007,8 +1011,8 @@ export function Sidebar({
   const prepinace = (
     <>
         {/* Výběr servisu – jen rozbalené; ve sbalené liště nese název servisu tooltip účtu. */}
-        {expanded && showServiceDropdown && (
-          <div ref={serviceMenuRef} style={{ position: "relative", padding: "0 4px" }}>
+        {expanded && ukazPrepinacServisu && (
+          <div ref={serviceMenuRef} data-prepinac-servisu style={{ position: "relative", padding: "0 4px" }}>
             <button
               ref={serviceMenuButtonRef}
               type="button"

@@ -9,7 +9,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, Segmented } from "../../components/ui";
-import { TicketCardList, TicketCardGrid, TicketCardCompact, TicketCardCompactExtra, TicketCardStripe, TicketTimeline, TicketStatusGrouped, ClaimStatusGrouped, CombinedStatusGrouped, ClaimCard, type TicketCardData } from "../../components/tickets";
+import { TicketCardList, TicketCardGrid, TicketCardCompact, TicketCardCompactExtra, TicketTimeline, TicketStatusGrouped, ClaimStatusGrouped, CombinedStatusGrouped, ClaimCard, type TicketCardData } from "../../components/tickets";
 import { PrintMenu, StatusPicker } from "../../components/orders";
 import { StatusFilter, type StatusFilterOption } from "../../components/orders/StatusFilter";
 import { DalsiFiltry, type MoznostFiltru } from "../../components/orders/DalsiFiltry";
@@ -358,8 +358,6 @@ export function SeznamZakazek({
         return wrap(<TicketCardCompactExtra ticket={cardData} meta={metaOrNull} onClick={onClick} statusPicker={statusNode} printButton={renderPrintButton(cardData, true)} zvyrazneni={zvyrazneni} />);
       case "grid":
         return wrap(<TicketCardGrid ticket={cardData} meta={metaOrNull} onClick={onClick} statusPicker={statusNode} printButton={renderPrintButton(cardData, true)} zvyrazneni={zvyrazneni} />);
-      case "stripe":
-        return wrap(<TicketCardStripe ticket={cardData} meta={metaOrNull} onClick={onClick} statusPicker={statusNode} printButton={renderPrintButton(cardData, true)} zvyrazneni={zvyrazneni} />);
       case "list":
       default:
         return wrap(<TicketCardList ticket={cardData} meta={metaOrNull} onClick={onClick} statusPicker={statusNode} printButton={renderPrintButton(cardData, true)} zvyrazneni={zvyrazneni} />);
@@ -592,7 +590,7 @@ export function SeznamZakazek({
               /* U plné výplně řádky těsně u sebe jako v Zakázkovém listu – mezery
                  mezi sytě barevnými pruhy by rozbily dojem souvislého seznamu. */
               gap: ordersCfg.displayMode === "grid" ? 12
-                : ordersCfg.displayMode === "compact-extra" || ordersCfg.displayMode === "stripe" || ordersCfg.zvyrazneniStavu === "plne" ? 2
+                : ordersCfg.displayMode === "compact-extra" || ordersCfg.zvyrazneniStavu === "plne" ? 2
                 : 6,
               minWidth: 0,
             }),
@@ -829,7 +827,7 @@ export function SeznamZakazek({
                 display: "grid",
                 gridTemplateColumns: ordersCfg.displayMode === "grid" ? "repeat(auto-fill, minmax(min(100%, 280px), 1fr))" : "minmax(min(100%, 260px), 1fr)",
                 gap: ordersCfg.displayMode === "grid" ? 12
-                  : ordersCfg.displayMode === "compact-extra" || ordersCfg.displayMode === "stripe" || ordersCfg.zvyrazneniStavu === "plne" ? 2
+                  : ordersCfg.displayMode === "compact-extra" || ordersCfg.zvyrazneniStavu === "plne" ? 2
                   : 6,
                 minWidth: 0,
               }}>
