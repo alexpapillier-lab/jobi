@@ -13,6 +13,7 @@ import { reportError, reportSilent } from "../lib/reportError";
 import { safeLoadCompanyData, companyCacheBelongsTo, defaultCompanyData, type CompanyData } from "../lib/companyData";
 import { loadServiceConfig } from "../lib/serviceSettingsSync";
 import { computeLine, computeTotals, emptyLineItem, type InvoiceLineItem } from "../lib/invoiceMath";
+import { useSplatnostDni } from "../hooks/useSplatnostDni";
 import { useServiceVat, sazbaProNovouPolozku } from "../hooks/useServiceVat";
 import { invoiceNumberToVS, jeCisloKonceptu, konceptCislo } from "../lib/invoiceNumbering";
 import { AutoFakturyLista } from "./Invoices/AutoFakturyLista";
@@ -95,6 +96,8 @@ type Props = {
   onOpenInvoiceIdConsumed?: () => void;
   /** When user wants to go to the linked order from invoice detail. */
   onOpenTicket?: (ticketId: string) => void;
+  /** Člen bez práva fakturovat: faktury jen čte, tiskne a vyváží. */
+  jenCteni?: boolean;
 };
 
 /**
@@ -253,10 +256,12 @@ function snapshot(inv: Partial<Invoice>, items: EditorLineItem[]): string {
  * (InvoiceDetail). Modální okna pro e-mail a náhled PDF zůstávají tady,
  * protože pracují se stejnými akcemi jako detail.
  */
-export default function Invoices({ activeServiceId, prefillFromTicket, onPrefillConsumed, openInvoiceId, onOpenInvoiceIdConsumed, onOpenTicket }: Props) {
+export default function Invoices({ activeServiceId, prefillFromTicket, onPrefillConsumed, openInvoiceId, onOpenInvoiceIdConsumed, onOpenTicket, jenCteni = false }: Props) {
   /* Další firmy servisu: výběr firmy faktury a cache pro doklady a číselné řady. */
   const { firmy } = useFirmy(activeServiceId);
   const dph = useServiceVat(activeServiceId);
+  // Výchozí splatnost nových faktur (Nastavení → Fakturace a DPH).
+  const splatnost = useSplatnostDni(activeServiceId);
   const { activeBranchId, branchForNew } = useBranches();
   /** Sazba pro nové položky – neplátce DPH má 0. */
   const sazbaNoveVPolozky = sazbaProNovouPolozku(dph);
@@ -376,7 +381,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
   // se zápis + nové načtení všech faktur opakovaly donekonečna.
   const zkusenePoSplatnostiRef = useRef<Set<string>>(new Set());
   useEffect(() => {
-    if (!activeServiceId || invoices.length === 0) return;
+    if (!activeServiceId || invoices.length === 0 || jenCteni) return;
     const today = todayIso();
     const zkusene = zkusenePoSplatnostiRef.current;
     const overdueIds = invoices
@@ -397,7 +402,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         reportSilent({ code: "invoices.mark_overdue_failed", error: e, source: "Invoices.markOverdue" });
       }
     })();
-  }, [invoices, activeServiceId, loadInvoices]);
+  }, [invoices, activeServiceId, loadInvoices, jenCteni]);
 
   // ─── Otevření editoru / detailu ────────────────────────────
 
@@ -436,7 +441,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         related_invoice_id: null,
         status: "draft",
         issue_date: today,
-        due_date: addDaysIso(today, 14),
+        due_date: addDaysIso(today, splatnost),
         taxable_date: today,
         currency: "CZK",
         ...dodavatelZFirmy(cd),
@@ -491,7 +496,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         });
       }
     },
-    [activeServiceId, sazbaNoveVPolozky],
+    [activeServiceId, sazbaNoveVPolozky, splatnost],
   );
 
   const openEditInvoice = useCallback(
@@ -1082,7 +1087,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           variable_symbol: null,
           status: "draft",
           issue_date: today,
-          due_date: addDaysIso(today, 14),
+          due_date: addDaysIso(today, splatnost),
           taxable_date: kind === "proforma" ? null : today,
           subtotal: totals.subtotal,
           vat_amount: totals.vat_amount,
@@ -1130,7 +1135,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         });
       }
     },
-    [activeServiceId, logEvent, loadInvoices, openEditInvoice],
+    [activeServiceId, logEvent, loadInvoices, openEditInvoice, splatnost],
   );
 
   /** Vytvoří koncept se stejným obsahem a otevře ho v editoru. */
@@ -1599,7 +1604,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           }
           const v = pohodaXml(vystavene, polozky, {
             icoDodavatele: ico,
-            platce: (d) => platceDokladu(dph.vatPayer, firma(d)),
+            platce: (d) => (typeof d.supplier_vat_payer === "boolean" ? d.supplier_vat_payer : platceDokladu(dph.vatPayer, firma(d))),
             cislaSouvisejicich: cisla,
             idDavky: `jobi-${dnes}-${Date.now().toString(36)}`,
           });
@@ -1726,8 +1731,9 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         onVytvorit={otevritSouhrnnou}
       />
       <InvoiceList
+        jenCteni={jenCteni}
         onUzaverka={() => setUzaverkaOpen(true)}
-        onSouhrnna={() => setSouhrnnaOpen(true)}
+        onSouhrnna={jenCteni ? undefined : () => setSouhrnnaOpen(true)}
         invoices={viditelne}
         loading={loading}
         filtr={filtr}
@@ -1747,6 +1753,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
 
       {showDetail && detailInvoice && (
         <InvoiceDetail
+          jenCteni={jenCteni}
           invoice={detailInvoice}
           items={detailItems}
           events={detailEvents}

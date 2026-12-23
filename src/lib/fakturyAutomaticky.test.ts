@@ -165,3 +165,11 @@ describe("souhrnná faktura za měsíc", () => {
     expect(minulyMesicVPraze(new Date("2027-03-31T22:30:00Z"))).toEqual({ rok: 2027, mesic: 3 });
   });
 });
+
+describe("splatnost automatické faktury", () => {
+  it("bere výchozí splatnost servisu z nastavení, bez ní 14 dní", () => {
+    expect(slozFakturuZakazky(zakazka(), null, kontext()).faktura.due_date).toBe("2027-01-29");
+    expect(slozFakturuZakazky(zakazka(), null, kontext({ splatnostDni: 30 })).faktura.due_date).toBe("2027-02-14");
+    expect(slozFakturuZakazky(zakazka(), null, kontext({ splatnostDni: 0 })).faktura.due_date).toBe("2027-01-15");
+  });
+});

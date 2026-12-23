@@ -26,6 +26,7 @@ const ALLOWED_KEYS = [
   "can_edit_service_settings",
   "can_view_statistics",
   "can_use_pokladna",
+  "can_manage_invoices",
 ];
 
 serve(async (req) => {
