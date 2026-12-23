@@ -12,11 +12,11 @@ export const PRAVOMOCI = ["servisy", "kontakty", "obchod", "trzby", "tarify", "o
 export type Pravomoc = (typeof PRAVOMOCI)[number];
 
 export const POPIS_PRAVOMOCI: Record<Pravomoc, { nazev: string; popis: string; citliva?: boolean; vzdy?: boolean }> = {
-  servisy: { nazev: "Vidět servisy a jejich stav", popis: "Seznam servisů, aktivita, počet lidí a zakázek, pobočky a napojení.", vzdy: true },
+  servisy: { nazev: "Vidět servisy a jejich stav", popis: "Seznam servisů, aktivita, počet lidí a zakázek, pobočky a stav napojení (bez názvů API tokenů, adres webhooků a textů chyb).", vzdy: true },
   kontakty: { nazev: "Vidět kontakty servisů a zájemců", popis: "E-mail zakladatele, fakturační údaje a kontaktní osoby v obchodu. Každé nahlédnutí se zapisuje do záznamu.", citliva: true },
   obchod: { nazev: "Pracovat s obchodem (zájemci, úkoly, příležitosti)", popis: "Zakládat a upravovat zájemce, úkoly, příležitosti a poznámky. Kontaktní osoby uvidí jen spolu s „Vidět kontakty“, částky (odhad hodnoty, sjednané podmínky) jen spolu s „Vidět tarify a tržby“." },
   trzby: { nazev: "Vidět tarify a tržby", popis: "Kdo má jaký tarif a moduly, kolik platí a jestli má zaplaceno. Vaše interní poznámky k platbám nevidí.", citliva: true },
-  tarify: { nazev: "Měnit moduly a zkušební dobu", popis: "Zapnout nebo vypnout modul a prodloužit zkušební dobu nejvýš o 30 dní. Přístup servisu do aplikace a servis, jehož je sám členem, měnit nesmí. Vyžaduje „Vidět tarify a tržby“.", citliva: true },
+  tarify: { nazev: "Měnit moduly a zkušební dobu", popis: "Zapnout nebo vypnout modul a prodloužit zkušební dobu nejvýš o 30 dní. Počty (členové, pobočky, SMS) nesnižuje ani neruší. Přístup servisu do aplikace a servis, jehož je sám členem, měnit nesmí. Vyžaduje „Vidět tarify a tržby“.", citliva: true },
   oznameni: { nazev: "Spravovat oznámení a novinky", popis: "Psát, zveřejňovat a stahovat oznámení, která uvidí servisy v aplikaci. Každá změna se zapisuje do záznamu." },
 };
 
@@ -98,4 +98,16 @@ export function castiProJa(sekce: Sekce, ja: Ja | null): readonly { id: string; 
 export function smiNaAdresu(ja: Ja | null, sekce: Sekce, cast?: string): boolean {
   if (!sekceProJa(ja).includes(sekce)) return false;
   return !cast || CASTI[sekce].length === 0 || castiProJa(sekce, ja).some((c) => c.id === cast);
+}
+
+/** Moduly počítané na kusy – stejný výčet jako QUOTA_MODULES v entitlements-manage. */
+export const MODULY_NA_KUSY: readonly string[] = ["branches", "sms", "members"];
+
+/**
+ * Smí pozvaný s „tarify“ modul přepnout? Přístup do aplikace nikdy; zapnutý modul
+ * počítaný na kusy nevypne (snížení by servis mohlo zamknout – to dělá jen vlastník).
+ */
+export function pozvanySmiPrepnout(modul: string, plati: boolean): boolean {
+  if (modul === "access") return false;
+  return !(plati && MODULY_NA_KUSY.includes(modul));
 }

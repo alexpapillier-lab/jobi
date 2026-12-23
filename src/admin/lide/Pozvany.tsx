@@ -15,7 +15,7 @@ import { nactiProfil, prodlouzZkusebni, zmenNarok } from "../servis/api";
 import { OBLASTI_MODULU, nazevModulu, type ProfilServisu } from "../servis/model";
 import { Neni, Prazdno, Skelet, Stav } from "../ui";
 import { useJa } from "./ja";
-import { POPIS_PRAVOMOCI, sekceProJa, smi, stropZkusebni } from "./pravomoci";
+import { POPIS_PRAVOMOCI, sekceProJa, smi, stropZkusebni, pozvanySmiPrepnout } from "./pravomoci";
 
 const NA_STRANKU = 100;
 const NIKDY = new Date(0);
@@ -283,7 +283,7 @@ export function DetailPozvaneho({ id, souhrn, data, obnov }: { id: string; souhr
                     <div className="ow-row" data-husty key={m}>
                       <span className="ow-row-text"><b>{nazevModulu(m)}</b>{n?.valid_until && plati && <small>do {datum(n.valid_until)}</small>}</span>
                       <Stav ton={plati ? "ok" : "klid"}>{plati ? "Zapnuto" : "Vypnuto"}</Stav>
-                      {tarify && m !== "access" && <button type="button" className="ow-btn al-vzdy" data-maly disabled={!!pracuji} onClick={() => void prepni(m, !plati)}>{pracuji === m ? "…" : plati ? "Vypnout" : "Zapnout"}</button>}
+                      {tarify && pozvanySmiPrepnout(m, plati) && <button type="button" className="ow-btn al-vzdy" data-maly disabled={!!pracuji} onClick={() => void prepni(m, !plati)}>{pracuji === m ? "…" : plati ? "Vypnout" : "Zapnout"}</button>}
                     </div>
                   );
                 })}

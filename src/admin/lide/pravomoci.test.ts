@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NAZVY_PRAVOMOCI } from "../../../supabase/functions/_shared/adminMail.ts";
 import { CASTI, SEKCE, kodPozvanky, parseCestu } from "../smerovani";
-import { POPIS_PRAVOMOCI, PRAVOMOCI, SABLONY, VLASTNIK, castiProJa, jaZOdpovedi, normalizujPravomoci, potreba2fa, prepniPravomoc, sablonaPodle, sekceProJa, smi, smiNaAdresu, stropZkusebni, type Ja } from "./pravomoci";
+import { POPIS_PRAVOMOCI, PRAVOMOCI, SABLONY, VLASTNIK, castiProJa, jaZOdpovedi, normalizujPravomoci, potreba2fa, prepniPravomoc, sablonaPodle, sekceProJa, smi, smiNaAdresu, stropZkusebni, type Ja, pozvanySmiPrepnout } from "./pravomoci";
 import { popisZaznamu, seznamPravomoci } from "./zaznam";
 import type { Zaznam } from "./api";
 
@@ -143,5 +143,21 @@ describe("záznam", () => {
   it("neznámé kódy pravomocí se do věty nedostanou", () => {
     expect(seznamPravomoci(["servisy", "<b>"])).toBe("vidět servisy a jejich stav");
     expect(seznamPravomoci(null)).toBe("nic");
+  });
+});
+
+describe("po druhé bezpečnostní kontrole", () => {
+  it("pozvaný nevypne modul počítaný na kusy ani přístup do aplikace", () => {
+    expect(pozvanySmiPrepnout("access", true)).toBe(false);
+    expect(pozvanySmiPrepnout("access", false)).toBe(false);
+    for (const m of ["members", "branches", "sms"]) {
+      expect(pozvanySmiPrepnout(m, true)).toBe(false);
+      expect(pozvanySmiPrepnout(m, false)).toBe(true);
+    }
+    expect(pozvanySmiPrepnout("invoices", true)).toBe(true);
+  });
+  it("popisy říkají, co server nedovolí", () => {
+    expect(POPIS_PRAVOMOCI.tarify.popis).toContain("nesnižuje ani neruší");
+    expect(POPIS_PRAVOMOCI.servisy.popis).toContain("bez názvů API tokenů");
   });
 });
