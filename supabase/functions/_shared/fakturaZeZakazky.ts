@@ -17,7 +17,7 @@
  *   - součty a DPH: `computeTotals` (invoiceMath.ts), stejné jako editor.
  */
 
-import { computeTotals, naHalere, type InvoiceLineItem, type InvoiceTotals } from "./invoiceMath.ts";
+import { cenyZCenySDph, computeTotals, naHalere, type InvoiceLineItem, type InvoiceTotals } from "./invoiceMath.ts";
 import { castkaSlevy, konecnaCena, type TypSlevy } from "./penize.ts";
 
 /** Délka názvu položky – iDoklad i Fakturoid berou 200 znaků, víc se při exportu ořízne. */
@@ -225,6 +225,45 @@ export function minulyMesicVPraze(ted = new Date()): { rok: number; mesic: numbe
   return m === 1 ? { rok: r - 1, mesic: 12 } : { rok: r, mesic: m - 1 };
 }
 
+/** Kalendářní den v Praze (RRRR-MM-DD) pro daný okamžik. */
+export function denVPraze(kdy: Date | string): string {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Prague", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(kdy));
+}
+
+/**
+ * Datum zdanitelného plnění dokladu: den, kdy plnění skončilo, nejpozději
+ * však den vystavení (u služby je plnění uskutečněno nejpozději vystavením
+ * dokladu, § 21 zákona o DPH). Bez známého dne plnění den vystavení.
+ */
+export function duzp(plneni: Date | string | null | undefined, denVystaveni: string): string {
+  if (!plneni) return denVystaveni;
+  const t = new Date(plneni);
+  if (Number.isNaN(t.getTime())) return denVystaveni;
+  const den = denVPraze(t);
+  return den < denVystaveni ? den : denVystaveni;
+}
+
+/**
+ * Data konceptu ve chvíli vystavení. Koncept nese datum vystavení ze dne,
+ * kdy vznikl; vystaví-li ho obsluha později, má být dokladem toho dne: datum
+ * vystavení se posune na dnešek a splatnost o stejný počet dní. Datum
+ * zdanitelného plnění se nemění (plnění proběhlo tehdy). Datum zadané před
+ * vznikem konceptu nebo do budoucna je záměr obsluhy a zůstává.
+ * Stejně se chová Fakturoid (datum mezi vznikem a uložením konceptu přepíše
+ * na den dokončení). Vrací null, když se nic nemění.
+ */
+export function dataPriVystaveni(
+  d: { issue_date?: string | null; due_date?: string | null; created_at?: string | null },
+  dnes: string,
+): { issue_date: string; due_date: string | null } | null {
+  if (!d.issue_date || !d.created_at || !(d.issue_date < dnes)) return null;
+  if (d.issue_date < denVPraze(d.created_at)) return null;
+  const den = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
+  const posun = den(dnes) - den(d.issue_date);
+  const splatnost = d.due_date ? new Date(den(d.due_date) + posun).toISOString().slice(0, 10) : null;
+  return { issue_date: dnes, due_date: splatnost };
+}
+
 // ─── Výběr kandidátů ─────────────────────────────────────────
 
 /** Datum vydání: koncový stav a přepnutí do něj (completed_at), jinak poslední změna. */
@@ -327,6 +366,16 @@ export function cenaBezDph(cena: number, dph: NastaveniDph): number {
   return naHalere(cena / (1 + dph.sazba / 100));
 }
 
+/**
+ * Ceny řádku faktury z ceny zakázky. Když má servis ceny oprav s DPH, řádek
+ * si vedle základu nese i cenu s daní a daň se počítá shora (computeLine) –
+ * faktura pak zní přesně na částku, kterou zákazník vidí u zakázky.
+ */
+export function cenyRadku(cena: number, dph: NastaveniDph): Pick<InvoiceLineItem, "unit_price" | "unit_price_gross"> {
+  if (!dph.cenySDph || !(dph.sazba > 0)) return { unit_price: naHalere(cena) };
+  return cenyZCenySDph(cena, dph.sazba);
+}
+
 function oriznout(text: string, max = MAX_NAZEV_POLOZKY): string {
   const t = text.replace(/\s+/g, " ").trim();
   return t.length <= max ? t : `${t.slice(0, max - 1).trimEnd()}…`;
@@ -366,7 +415,7 @@ export function polozkaZOpravy(o: OpravaZakazky, predpona: string, dph: Nastaven
     name: oriznout(`${predpona} · ${nazev}`),
     qty: hodinova ? o.hodiny! : 1,
     unit: o.type === "hourly" ? "h" : "ks",
-    unit_price: cenaBezDph(hodinova ? o.sazba ?? 0 : o.price ?? 0, dph),
+    ...cenyRadku(hodinova ? o.sazba ?? 0 : o.price ?? 0, dph),
     vat_rate: dph.sazba,
   };
 }
@@ -389,14 +438,14 @@ export function polozkyFakturyZeZakazky(z: Pick<ZakazkaProSouhrn, "deviceLabel" 
       name: nazevPolozkySModelem(z.deviceLabel, nazev),
       qty: hodinova ? o.hodiny! : 1,
       unit: o.type === "hourly" ? "h" : "ks",
-      unit_price: cenaBezDph(hodinova ? o.sazba ?? 0 : o.price ?? 0, dph),
+      ...cenyRadku(hodinova ? o.sazba ?? 0 : o.price ?? 0, dph),
       vat_rate: dph.sazba,
     };
   });
   const sleva = castkaSlevy(hruba(z.opravy), z.discountType, z.discountValue);
   if (sleva > 0) {
     const popis = z.discountType === "percentage" && (z.discountValue ?? 0) > 0 ? `Sleva ${String(z.discountValue).replace(".", ",")} %` : "Sleva";
-    out.push({ name: popis, qty: 1, unit: "ks", unit_price: -cenaBezDph(sleva, dph), vat_rate: dph.sazba });
+    out.push({ name: popis, qty: 1, unit: "ks", ...cenyRadku(-sleva, dph), vat_rate: dph.sazba });
   }
   return out;
 }
@@ -413,13 +462,13 @@ export function sestavPolozky(vybrane: Kandidat[], dph: NastaveniDph, rozpad = f
   for (const k of vybrane) {
     const z = k.zakazka;
     if (!rozpad || z.opravy.length === 0) {
-      out.push({ name: nazevRadkuZakazky(z), qty: 1, unit: "ks", unit_price: cenaBezDph(k.cena, dph), vat_rate: dph.sazba });
+      out.push({ name: nazevRadkuZakazky(z), qty: 1, unit: "ks", ...cenyRadku(k.cena, dph), vat_rate: dph.sazba });
       continue;
     }
     const predpona = [oznaceniZakazky(z), z.deviceLabel?.trim()].filter(Boolean).join(" · ");
     for (const o of z.opravy) out.push(polozkaZOpravy(o, predpona, dph));
     if (k.sleva > 0) {
-      out.push({ name: oriznout(`${oznaceniZakazky(z)} · Sleva`), qty: 1, unit: "ks", unit_price: -cenaBezDph(k.sleva, dph), vat_rate: dph.sazba });
+      out.push({ name: oriznout(`${oznaceniZakazky(z)} · Sleva`), qty: 1, unit: "ks", ...cenyRadku(-k.sleva, dph), vat_rate: dph.sazba });
     }
   }
   return out;

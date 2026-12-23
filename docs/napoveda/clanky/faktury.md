@@ -50,6 +50,12 @@ Faktury smí zakládat, vystavovat a měnit každý člen týmu, dokud mu to maj
 
 Nová faktura má splatnost 14 dní od vystavení. Jiný počet dní nastavíte v **Nastavení → Firma → Fakturace a DPH → Splatnost faktur**. Platí pro faktury z aplikace, automatické faktury i faktury z API, pokud program splatnost sám nepošle. U jednotlivé faktury jde datum splatnosti v editoru změnit; už založených faktur se změna nastavení netýká.
 
+## Ceny s DPH a data na dokladu
+
+Máte-li ceny oprav zadané **včetně DPH**, faktura ze zakázky zní přesně na částku ze zakázky: daň se u každého řádku počítá jako rozdíl ceny s daní a základu. Součet základu a daně tak vyjde na haléř stejně jako cena, kterou zákazník u zakázky vidí, a na faktuře nepřibývá řádek se zaokrouhlením haléřů. Když cenu nebo sazbu řádku v editoru přepíšete, počítá se řádek dál z ceny bez daně, kterou jste zadali. Dříve vystavených dokladů se změna netýká.
+
+**Datum vystavení** konceptu je den, kdy koncept vznikl. Vystavíte-li ho až později, jobi datum vystavení posune na dnešek a splatnost o stejný počet dní; **datum zdanitelného plnění** nechá. Datum, které jste sami nastavili před vznik konceptu nebo do budoucna, zůstává. Automatická faktura má datum zdanitelného plnění v den vydání zakázky, souhrnná faktura poslední den fakturovaného období (nejpozději v den vystavení). Datum zdanitelného plnění jde v editoru vždy přepsat.
+
 ## Odběratel z ARES
 
 Když v editoru faktury vypíšete odběrateli IČO, tlačítkem **Načíst z ARES** doplníte název firmy, DIČ a adresu z veřejného rejstříku. E-mail a telefon zůstanou, jak jste je napsali.
