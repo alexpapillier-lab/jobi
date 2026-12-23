@@ -3,6 +3,7 @@ import { Button, Card, Input, PageHeader, Pill } from "../../components/ui";
 import { DocumentIcon, DownloadIcon, PlusIcon } from "../../components/icons";
 import { formatCurrency } from "../../lib/invoiceMath";
 import { zobrazCislo } from "../../lib/invoiceNumbering";
+import { OverflowMenu } from "../../components/orders/OverflowMenu";
 import {
   KIND_COLORS,
   KIND_LABELS,
@@ -99,6 +100,7 @@ export function InvoiceList({
   onUzaverka,
   onSouhrnna,
   onExport,
+  onExportDalsi,
   onOpen,
   onPoradi,
   upozorneni,
@@ -121,6 +123,8 @@ export function InvoiceList({
   onSouhrnna?: () => void;
   /** Export pro účetní – dostane doklady podle aktuálního filtru. */
   onExport?: (doklady: Invoice[]) => void;
+  /** Další exporty podle aktuálního filtru: položky, rozpis DPH, Pohoda XML. */
+  onExportDalsi?: (druh: "polozky" | "dph" | "pohoda", doklady: Invoice[]) => void;
   onOpen: (inv: Invoice) => void;
   /** Doklady v pořadí, v jakém jsou právě vidět – pro šipky „předchozí / další“ v detailu. */
   onPoradi?: (doklady: Invoice[]) => void;
@@ -184,6 +188,17 @@ export function InvoiceList({
               >
                 Export pro účetní
               </Button>
+            )}
+            {onExportDalsi && hasAny && (
+              <OverflowMenu
+                ariaLabel="Další exporty pro účetní"
+                size={uzke ? "sm" : "md"}
+                items={[
+                  { label: "CSV s položkami", title: "Jeden řádek na položku dokladu", onSelect: () => onExportDalsi("polozky", serazene) },
+                  { label: "CSV s rozpisem DPH", title: "Základ a daň po sazbách, jeden řádek na doklad", onSelect: () => onExportDalsi("dph", serazene) },
+                  { label: "Pohoda XML", title: "Vydané doklady k importu do účetního programu Pohoda", onSelect: () => onExportDalsi("pohoda", serazene) },
+                ]}
+              />
             )}
             <Button data-tour="invoices-nova" variant="primary" size={uzke ? "sm" : "md"} icon={<PlusIcon size={16} />} onClick={onNew}>
               Nová faktura

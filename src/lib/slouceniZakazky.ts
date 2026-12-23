@@ -67,6 +67,41 @@ export function sloucZakazkuZDb<T extends OkamziteSloupce>(
   return sloucena;
 }
 
+const stejne = (a: unknown, b: unknown): boolean =>
+  a === b || (typeof a === "object" && typeof b === "object" && a !== null && b !== null && JSON.stringify(a) === JSON.stringify(b));
+
+/**
+ * Dotažení celé zakázky trvá jedno síťové kolo a řádek v paměti se během něj
+ * může změnit: člověk přepne stav v seznamu (úprava se ukáže hned, zápis
+ * teprve běží), nebo dorazí realtime. Odpověď dotazu je pak starší než to,
+ * co je na obrazovce, a nesmí to přepsat. (Dotahuje se i dopředu při najetí
+ * na řádek – usePrednacteniDetailu – takže „najet a hned přepnout stav“ je
+ * běžná cesta.)
+ *
+ * - `predDotazem`: řádek v paměti ve chvíli, kdy dotaz odešel,
+ * - `ted`: řádek v paměti ve chvíli, kdy dorazila odpověď,
+ * - `zDb`: odpověď (celá zakázka).
+ *
+ * Celý řádek, který mezitím přinesl realtime, zůstane, není-li odpověď
+ * novější. Jinak se na odpověď přenesou jen sloupce, které se v paměti během
+ * dotazu změnily; ostatní se berou z databáze.
+ */
+export function podrzZmenyBehemDotazu<T extends { version?: number; uplna?: boolean }>(predDotazem: T | undefined, ted: T, zDb: T): T {
+  if (!predDotazem || predDotazem === ted) return zDb;
+  const vDb = zDb.version ?? 0;
+  const vTed = ted.version ?? 0;
+  if (ted.uplna) return vDb > vTed ? zDb : ted;
+  // Řádek mezitím obnovil seznam (jiná verze) a odpověď není starší: platí odpověď.
+  if (vTed !== (predDotazem.version ?? 0) && vDb >= vTed) return zDb;
+  let vysledek = zDb;
+  for (const k of Object.keys(ted) as (keyof T)[]) {
+    if (k === "uplna" || stejne(ted[k], predDotazem[k])) continue;
+    if (vysledek === zDb) vysledek = { ...zDb };
+    vysledek[k] = ted[k];
+  }
+  return vysledek;
+}
+
 /** Přičte běžící zápis zakázky – volá se před odesláním do databáze. */
 export function zacniZapis(bezici: Map<string, number>, ticketId: string): void {
   bezici.set(ticketId, (bezici.get(ticketId) ?? 0) + 1);

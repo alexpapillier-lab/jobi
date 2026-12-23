@@ -7,9 +7,12 @@ import { showToast } from "./Toast";
 import { isDesktop } from "../lib/platform";
 import { zaznamenejOnboarding } from "../lib/telemetrie";
 import { isJobiDocsRunning, JOBIDOCS_DOWNLOAD_URL } from "../lib/jobidocs";
-import { TABULKA_SABLON } from "../lib/sablonyDokumentuWeb";
+import { TABULKA_SABLON } from "../lib/tabulkaSablon";
 import { NAPOVEDA_WEB, onboardingKroky, pocetHotovych, vsePovinneHotovo as vsePovinneHotovoZ } from "../lib/onboardingKroky";
 import { rootOwnerId } from "../lib/rootOwner";
+import { useNovyVzhled } from "../theme/useNovyVzhled";
+
+const KLIC_ROZBALENO = "jobsheet_prvni_kroky_rozbaleno";
 
 /** Kde jde ukázka smazat, i když jsou První kroky zavřené (HelpSupportSettings). */
 export const KDE_SMAZAT_UKAZKU = "Nastavení → Nápověda a podpora";
@@ -39,6 +42,10 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
   const [maDemo, setMaDemo] = useState(false);
   const [demoBezi, setDemoBezi] = useState(false);
   const [jobiDocsBezi, setJobiDocsBezi] = useState(false);
+  const novyVzhled = useNovyVzhled();
+  /* Nový vzhled: karta ukazuje jen další krok, celý seznam je na rozbalení. */
+  const [rozbaleno, setRozbaleno] = useState<boolean>(() => { try { return localStorage.getItem(KLIC_ROZBALENO) === "1"; } catch { return false; } });
+  const prepniRozbaleni = useCallback(() => setRozbaleno((v) => { try { localStorage.setItem(KLIC_ROZBALENO, v ? "0" : "1"); } catch { /* soukromý režim */ } return !v; }), []);
 
   // Tisk dokumentů jde jen přes JobiDocs a nový servis o něm nemá jak vědět –
   // první tisk zakázkového listu pak skončí u dialogu prohlížeče. Krok se
@@ -169,6 +176,64 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
     window.dispatchEvent(new CustomEvent("jobsheet:pruvodce", { detail: pruvodce }));
   };
 
+  if (novyVzhled) {
+    const dalsi = kroky.find((k) => !k.hotovo && !k.volitelny) ?? kroky.find((k) => !k.hotovo);
+    const akceKroku = (k: (typeof kroky)[number], hlavni: boolean) => (
+      <span className="pk__akce">
+        {(k.cil || k.odkaz) && (
+          <button type="button" className={`pk__tl${hlavni ? " pk__tl--hlavni" : ""}`} onClick={() => (k.odkaz ? window.open(k.odkaz, "_blank", "noopener") : jdi(k.cil))}>{k.akce ?? "Otevřít"}</button>
+        )}
+        <button type="button" className="pk__odkaz" title="Spustit průvodce k tomuto kroku" onClick={() => ukazJak(k.pruvodce)}>Ukázat, jak</button>
+        {k.napoveda && <button type="button" className="pk__odkaz" title="Otevřít návod v nápovědě" onClick={() => window.open(NAPOVEDA_WEB + k.napoveda, "_blank", "noopener")}>Návod</button>}
+      </span>
+    );
+    return (
+      <section className="pk" aria-label="První kroky">
+        <div className="pk__hlava">
+          <strong>První kroky</strong>
+          <span className="pk__kolik">{hotovych} z {kroky.length}</span>
+          <span className="pk__postup" aria-hidden="true"><i style={{ width: `${(hotovych / Math.max(1, kroky.length)) * 100}%` }} /></span>
+          <button type="button" className="pk__odkaz" aria-expanded={rozbaleno} onClick={prepniRozbaleni}>{rozbaleno ? "Jen další krok" : "Všechny kroky"}</button>
+          <button type="button" className="pk__x" onClick={() => void schovat()} title="Skrýt první kroky" aria-label="Skrýt první kroky"><XIcon size={16} /></button>
+        </div>
+        {!rozbaleno && dalsi && (
+          <div className="pk__dalsi">
+            <div>
+              <small>Další krok</small>
+              <b>{dalsi.label}</b>
+              <span>{dalsi.popis}</span>
+            </div>
+            {akceKroku(dalsi, true)}
+          </div>
+        )}
+        {rozbaleno && (
+          <>
+            <ol className="pk__seznam">
+              {kroky.map((k) => (
+                <li key={k.id} data-hotovo={k.hotovo ? "" : undefined}>
+                  <span className="pk__znak" aria-hidden="true">{k.hotovo && <CheckIcon size={12} />}</span>
+                  <div>
+                    <b>{k.label}{k.volitelny && <em> · nepovinné</em>}</b>
+                    <span>{k.popis}</span>
+                  </div>
+                  {!k.hotovo && akceKroku(k, k.id === dalsi?.id)}
+                </li>
+              ))}
+            </ol>
+            <div className="pk__ukazka">
+              <span>
+                {maDemo
+                  ? "Ukázkové zakázky jsou v aplikaci. Nic se z nich neodešle ani nezapočítá. Až si vše vyzkoušíte, smažte je jedním klikem."
+                  : "Nechcete zkoušet na ostrých datech? Přidáme několik vzorových zakázek, ze kterých se nic neodešle ani nezapočítá."}
+              </span>
+              <button type="button" className="pk__tl" onClick={() => void prepnoutDemo()} disabled={demoBezi}>{demoBezi ? "Pracuji…" : maDemo ? "Smazat ukázková data" : "Přidat ukázková data"}</button>
+            </div>
+          </>
+        )}
+      </section>
+    );
+  }
+
   return (
     <div
       style={{
@@ -201,7 +266,7 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
 
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         {kroky.map((k) => (
-          <div key={k.id} style={{ display: "flex", alignItems: "center", gap: 10, opacity: k.hotovo ? 0.6 : 1 }}>
+          <div key={k.id} style={{ display: "flex", alignItems: "center", gap: 10, /* Na telefonu se akce zalomí pod text; dřív text kroku zbyl na pár písmen na řádek. */ flexWrap: "wrap", opacity: k.hotovo ? 0.6 : 1 }}>
             <span
               aria-hidden
               style={{
@@ -218,7 +283,7 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
             >
               {k.hotovo && <CheckIcon size={12} />}
             </span>
-            <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ flex: "1 1 200px", minWidth: 0 }}>
               <span style={{ display: "block", fontSize: 13, fontWeight: 700, color: "var(--text)", textDecoration: k.hotovo ? "line-through" : "none" }}>
                 {k.label}
                 {k.volitelny && <span style={{ fontWeight: 500, color: "var(--muted)" }}> · nepovinné</span>}
@@ -226,7 +291,7 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
               <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{k.popis}</span>
             </span>
             {!k.hotovo && (
-              <span style={{ flex: "0 0 auto", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+              <span style={{ flex: "0 1 auto", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "flex-end", marginLeft: "auto" }}>
                 <button
                   type="button"
                   onClick={() => ukazJak(k.pruvodce)}

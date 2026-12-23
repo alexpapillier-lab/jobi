@@ -21,14 +21,14 @@ function dekoduj(text: string): string | null {
 }
 
 describe("QR platba za Jobi", () => {
-  it("účet majitele → IBAN", () => {
-    expect(ibanZCislaUctu("1029498249/5500")).toBe("CZ9855000000001029498249");
+  it("číslo účtu → IBAN", () => {
+    expect(ibanZCislaUctu("1000000005/5500")).toBe("CZ4255000000001000000005");
   });
 
   it("SPAYD s částkou, VS a zprávou bez diakritiky – a QR se dá přečíst", () => {
-    const p = prevedPlatbuMehoServisu({ nazev: "Servis Žluťoučký", castka: "400", obdobi: "2026-10", splatnost: "2026-10-26", dniPoSplatnosti: 0, ucet: "1029498249/5500", vs: "20261001" })!;
+    const p = prevedPlatbuMehoServisu({ nazev: "Servis Žluťoučký", castka: "400", obdobi: "2026-10", splatnost: "2026-10-26", dniPoSplatnosti: 0, ucet: "1000000005/5500", vs: "20261001" })!;
     const spayd = spaydPlatbyServisu(p, ibanZCislaUctu(p.ucet)!);
-    expect(spayd).toBe("SPD*1.0*ACC:CZ9855000000001029498249*AM:400.00*CC:CZK*X-VS:20261001*MSG:Jobi 2026-10 Servis Zlutoucky");
+    expect(spayd).toBe("SPD*1.0*ACC:CZ4255000000001000000005*AM:400.00*CC:CZK*X-VS:20261001*MSG:Jobi 2026-10 Servis Zlutoucky");
     expect(dekoduj(spayd)).toBe(spayd);
   });
 

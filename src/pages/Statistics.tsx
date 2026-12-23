@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, Card, Input, Segmented } from "../components/ui";
 import { XIcon } from "../components/icons";
 import { supabase } from "../lib/supabaseClient";
+import { prihlasenyUzivatel } from "../lib/prihlasenyUzivatel";
 import { fetchAllPages } from "../lib/fetchAllPages";
 import { loadLastReceivedPrices } from "../lib/purchaseOrders";
 import {
@@ -264,8 +265,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
     if (!supabase || !activeServiceId) return;
     let cancelled = false;
     void (async () => {
-      const { data: user } = await supabase!.auth.getUser();
-      const uid = user?.user?.id;
+      const uid = (await prihlasenyUzivatel())?.id;
       if (!uid) return;
       const { data: clenstvi } = await (supabase!.from("service_memberships") as any)
         .select("service_id")
