@@ -109,7 +109,7 @@ export function Report({ cesta, souhrny, data, kontext }: { cesta: Cesta; souhrn
             </Info></span>
           </h1>
           <p>Jedno shrnutí měsíce – k vytištění nebo stažení. Nic se neodesílá.</p>
-          <p className="ow-rs-jen-tisk">Jobi Owner · vytvořeno {dnes.toLocaleString("cs-CZ")}</p>
+          <p className="ow-rs-jen-tisk">Jobi admin · vytvořeno {dnes.toLocaleString("cs-CZ")}</p>
         </div>
         <div className="ek-hlava-akce ow-rs-netisk">
           <div className="ek-obdobi">

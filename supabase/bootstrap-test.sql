@@ -114,6 +114,8 @@ create table if not exists auth.users (
   updated_at timestamptz default now(),
   -- owner_servis_profil (poslední přihlášení členů servisu)
   last_sign_in_at timestamptz,
+  -- admin_pozvanka_prijmi (pozvánka do Jobi adminu jen pro ověřený e-mail)
+  email_confirmed_at timestamptz,
   deleted_at timestamptz
 );
 

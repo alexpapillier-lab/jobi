@@ -72,19 +72,35 @@ let verzeDat = 0;
 const posluchaci = new Set<() => void>();
 const nastav = (z: Partial<CrmStav>) => { stav = { ...stav, ...z }; verzeDat += 1; for (const f of posluchaci) f(); };
 
+/**
+ * Kdo čte. Vlastník čte tabulky přímo jako dřív. Pozvaný čte zájemce, příležitosti,
+ * CRM profily a kontakty přes funkce crm_*_cti(): server v nich skryje částky (bez
+ * pravomoci „trzby“) a kontakty vydá jen s pravomocí „kontakty“ – a čtení zapíše.
+ */
+let rezim = { pozvany: false, obchod: true, kontakty: true };
+export function nastavRezimCrm(r: { pozvany: boolean; obchod: boolean; kontakty: boolean }): void {
+  if (r.pozvany === rezim.pozvany && r.obchod === rezim.obchod && r.kontakty === rezim.kontakty) return;
+  rezim = r;
+  stav = PRAZDNY;
+}
+
 async function nacti(): Promise<void> {
   if (jeDemo()) { nastav({ ...demoStore(), nacitam: false, nacteno: true, chyba: null, nenasazeno: false }); return; }
   if (!supabase) return;
+  // Bez pravomoci „obchod“ není co číst (server by odmítl).
+  if (rezim.pozvany && !rezim.obchod) { nastav({ ...PRAZDNY, nacteno: true }); return; }
   const sb = klient();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- stejné řetězení filtrů nad tabulkou i nad funkcí
+  const zdroj = (tabulka: string): any => (rezim.pozvany ? sb.rpc(`${tabulka}_cti`) : sb.from(tabulka));
   nastav({ nacitam: true });
   const od90 = posunDen(denPraha(new Date()), -90);
   try {
     const [z, u, p, k, ko, po] = await Promise.all([
-      sb.from("crm_zajemci").select("*").is("archivovano_at", null).order("updated_at", { ascending: false }).limit(5000),
+      zdroj("crm_zajemci").select("*").is("archivovano_at", null).order("updated_at", { ascending: false }).limit(5000),
       sb.from("crm_ukoly").select("*").or(`stav.in.(otevreny,rozpracovany),dokonceno_at.gte.${od90}`).order("termin", { ascending: true, nullsFirst: false }).limit(5000),
-      sb.from("crm_prilezitosti").select("*").is("archivovano_at", null).order("created_at", { ascending: false }).limit(5000),
-      sb.from("crm_zakaznici").select("*").limit(10000),
-      sb.from("crm_kontakty").select("*").is("archivovano_at", null).limit(20000),
+      zdroj("crm_prilezitosti").select("*").is("archivovano_at", null).order("created_at", { ascending: false }).limit(5000),
+      zdroj("crm_zakaznici").select("*").limit(10000),
+      rezim.pozvany && !rezim.kontakty ? Promise.resolve({ data: [], error: null }) : zdroj("crm_kontakty").select("*").is("archivovano_at", null).limit(20000),
       sb.from("crm_poznamky").select("*").eq("typ", "pozadavek").is("archivovano_at", null).gte("created_at", od90).limit(2000),
     ]) as Odpoved[];
     const chyba = [z, u, p, k, ko, po].find((x) => x.error)?.error;

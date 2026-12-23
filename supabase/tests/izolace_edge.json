@@ -10,6 +10,7 @@
     "vyjimky.<název>: důvod, proč se funkce nevolá vůbec (nejde ji smysluplně zavolat ani odmítnout)."
   ],
   "funkce": {
+    "admin-lide": {},
     "alerts-check": {},
     "api-invoices": {
       "volajici": [
