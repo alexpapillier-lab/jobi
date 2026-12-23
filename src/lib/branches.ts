@@ -250,6 +250,9 @@ export function companyDataForBranch<T extends CompanyData | Record<string, unkn
     out.ico = branch.ico;
     // Jiné IČO = jiný plátce; DIČ firmy by na dokladu bylo špatně i prázdné.
     out.dic = branch.dic;
+    // Jiné IČO = jiný subjekt: zápis v rejstříku hlavní firmy na jeho doklad nepatří
+    // (pobočka vlastní zápis nemá – subjekt s vlastním zápisem se zakládá v Nastavení → Firmy).
+    out.registration = "";
   } else if (branch.dic.trim()) {
     out.dic = branch.dic;
   }
