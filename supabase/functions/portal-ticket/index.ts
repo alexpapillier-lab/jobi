@@ -21,6 +21,7 @@ import { normalizeE164 } from "../_shared/sms.ts";
 // deno-lint-ignore no-explicit-any
 type Svc = SupabaseClient<any, any, any>;
 import {
+  deviceLabel,
   kontaktPoVyprseni,
   nabidkaSeZmenila,
   odkazVyprsel,
@@ -128,7 +129,7 @@ async function upozornitServis(svc: Svc, ticket: TicketRow, udalost: UdalostUpoz
     const komu = prijemceUpozorneni(z.config, udajeServisu(z).email);
     if (!komu) return;
     const castka = ticket.quote_amount === null || ticket.quote_amount === undefined ? null : Number(ticket.quote_amount);
-    const zarizeni = ticket.device_label?.trim() || [ticket.device_brand, ticket.device_model].filter(Boolean).join(" ").trim() || null;
+    const zarizeni = deviceLabel(ticket) || null;
     const mail = { udalost, kod: ticket.code, zarizeni, castka: Number.isFinite(castka) ? castka : null, poznamka };
     const from = Deno.env.get("RESEND_FROM_EMAIL")?.trim() || "Jobi <onboarding@resend.dev>";
     const odp = await resendFetch({
