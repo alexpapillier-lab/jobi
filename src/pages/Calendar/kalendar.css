@@ -6,6 +6,9 @@
 }
 /* Na telefonu se posouvá celá stránka (hlavička odjede), ne jen spodní kousek pod ní. */
 .kl--uzky { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; border-radius: var(--radius-lg); }
+/* Posouvá <main> jako u Zakázek a Faktur; vlastní posuvník končil 130 px nad spodní lištou. */
+[data-tour="page-calendar"]:has(.kl--uzky) { height: auto !important; min-height: 100% !important; }
+[data-tour="page-calendar"]:has(.kl--uzky) .kl--uzky { height: auto; overflow: visible; }
 
 /* Globální efekt tlačítek (nadzvednutí, stín, zaoblení 16 px) do kalendáře nepatří –
    řádky by „plavaly“ přes sousední. */

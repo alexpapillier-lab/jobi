@@ -8,6 +8,9 @@
   padding: var(--space-5) var(--space-6) var(--space-6);
 }
 
+.fa-editor-hlavicka { padding: var(--space-3) var(--space-6); }
+.fa-editor-telo { padding: var(--space-5) var(--space-6) var(--space-8); }
+
 .fa-dlazdice {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -132,6 +135,16 @@
 
 @media (max-width: 900px) {
   .fa-stranka { padding: var(--space-4) var(--space-3) calc(var(--space-6) + 72px); }
+  /* Na telefonu posouvá celou stránku <main> jako u Zakázek. S vlastním
+     posuvníkem končil seznam 130 px nad okrajem (odsazení pro spodní lištu)
+     a vidět byly dvě faktury. Jen u seznamu – editor faktury pevnou výšku
+     potřebuje. */
+  [data-tour="page-invoices"]:has(.fa-stranka) { height: auto !important; }
+  [data-tour="page-invoices"]:has(.fa-stranka) .fa-stranka { height: auto; overflow: visible; padding-bottom: var(--space-3); }
+  /* Editor: druh dokladu se zalomí pod nadpis, dřív z něj zbylo „Nová fa…“. */
+  .fa-editor-hlavicka { flex-wrap: wrap; padding: var(--space-3); }
+  .fa-editor-hlavicka h2 { flex: 1 1 calc(100% - 60px); }
+  .fa-editor-telo { padding: var(--space-3) var(--space-3) var(--space-5); }
   .fa-dlazdice { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin: var(--space-3) 0; }
   /* Stavy se na úzkém displeji posouvají do strany, ne do čtyř řádků. */
   .fa-stavy { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }

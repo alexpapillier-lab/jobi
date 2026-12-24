@@ -17,7 +17,9 @@ export function PageHeader({
 }) {
   return (
     <div style={{ display: "flex", alignItems: "flex-start", gap: "var(--space-4)", flexWrap: "wrap" }}>
-      <div className="ui-page-header" style={{ flex: 1, minWidth: 0 }}>
+      {/* Základ 220 px: na telefonu se akce radši zalomí pod nadpis, než aby
+          podtitulek zůstal v úzkém sloupečku na čtyři řádky. */}
+      <div className="ui-page-header" style={{ flex: "1 1 220px", minWidth: 0 }}>
         <div className="ui-page-header__title">{title}</div>
         {subtitle && <div className="ui-page-header__subtitle">{subtitle}</div>}
       </div>

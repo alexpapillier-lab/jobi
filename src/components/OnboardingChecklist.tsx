@@ -281,7 +281,7 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
                 color: "#fff",
               }}
             >
-              {k.hotovo && <CheckIcon size={12} />}
+              {k.hotovo && <CheckIcon size={12} color="#fff" />}
             </span>
             <span style={{ flex: "1 1 200px", minWidth: 0 }}>
               <span style={{ display: "block", fontSize: 13, fontWeight: 700, color: "var(--text)", textDecoration: k.hotovo ? "line-through" : "none" }}>

@@ -1701,7 +1701,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                               transform: selected ? "scale(1.06)" : "none",
                             }}
                           >
-                            {selected ? <CheckIcon size={14} /> : null}
+                            {selected ? <CheckIcon size={14} color="#fff" /> : null}
                           </button>
                         );
                       })}
@@ -1863,7 +1863,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                                 boxShadow: `0 2px 8px var(--accent-glow)`,
                               }}
                             >
-                              <CheckIcon size={12} />
+                              <CheckIcon size={12} color="#fff" />
                             </div>
                           )}
                         </button>

@@ -172,8 +172,8 @@ export function InvoiceEditor({
     <div style={{ height: "100%", display: "flex", flexDirection: "column", overflow: "hidden" }}>
       {/* Hlavička */}
       <div
+        className="fa-editor-hlavicka"
         style={{
-          padding: "var(--space-3) var(--space-6)",
           borderBottom: "1px solid var(--border)",
           display: "flex",
           alignItems: "center",
@@ -198,7 +198,7 @@ export function InvoiceEditor({
       </div>
 
       {/* Tělo */}
-      <div style={{ flex: 1, overflow: "auto", padding: "var(--space-5) var(--space-6) var(--space-8)" }}>
+      <div className="fa-editor-telo" style={{ flex: 1, overflow: "auto" }}>
         <div style={{ maxWidth: 960, margin: "0 auto", display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
           {/* Odběratel */}
           <Card data-tour="invoices-odberatel">
