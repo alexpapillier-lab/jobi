@@ -41,7 +41,6 @@ import { spustHlidacFronty } from "./lib/frontaZapisu";
 spustHlidacFronty();
 import { AppTourOverlay, type TourStep } from "./components/AppTourOverlay";
 import { CentrumOznameni } from "./components/CentrumOznameni";
-import { useNovyVzhled } from "./theme/useNovyVzhled";
 import { novyVzhledZVoleb, zajistiSamostatnouVolbuVzhledu } from "./theme/novyVzhled";
 import { oznamNovyVzhled } from "./theme/oznameniNovehoVzhledu";
 import { nactiRozdelanehoPruvodce, ulozRozdelanehoPruvodce, type RozdelanyPruvodce } from "./lib/historieHlasek";
@@ -545,7 +544,6 @@ export default function App() {
   const [aktivniPruvodce, setAktivniPruvodce] = useState<Pruvodce | null>(null);
   const TOUR_STEPS: TourStep[] = useMemo(() => aktivniPruvodce?.kroky ?? [], [aktivniPruvodce]);
   const stavPruvodcu = useStavPruvodcu();
-  const novyVzhledApp = useNovyVzhled();
   /* Průvodce přerušený tlačítkem „Později“ – nabízí ho centrum oznámení (nový vzhled). */
   const [rozdelanyPruvodce, setRozdelanyPruvodce] = useState<RozdelanyPruvodce | null>(null);
   useEffect(() => { const uid = session?.user?.id; setRozdelanyPruvodce(uid ? nactiRozdelanehoPruvodce(uid) : null); }, [session?.user?.id]);
@@ -2134,7 +2132,8 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
           </div>
         )}
           <ToastContainer />
-          {novyVzhledApp && (
+          {/* Centrum oznámení je v obou vzhledech; otevírá ho položka „Oznámení“ v liště. */}
+          {(
             <CentrumOznameni
               novinky={stavPruvodcu.novinky.map((id) => pruvodciDostupni.find((p) => p.id === id)).filter((p): p is Pruvodce => !!p).map((p) => ({ id: p.id, nazev: p.nazev, popis: p.popis }))}
               rozdelany={(() => { const p = rozdelanyPruvodce ? pruvodciDostupni.find((x) => x.id === rozdelanyPruvodce.id) : null; return p && rozdelanyPruvodce ? { id: p.id, nazev: p.nazev, krok: Math.min(rozdelanyPruvodce.krok, p.kroky.length - 1), celkem: p.kroky.length } : null; })()}

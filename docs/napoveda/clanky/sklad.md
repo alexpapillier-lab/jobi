@@ -6,7 +6,7 @@ shrnuti: Díly a nákupní ceny, příjem skenem, historie pohybů, rezervace, m
 obrazovky: [inventory, statistics]
 pruvodci: [sklad, sklad-objednavky, statistiky]
 klicova_slova: [díl, náhradní díl, zásoby, minimum, objednávka, marže, EAN, čárový kód, čtečka, příjem zboží, výdej, přesun, historie pohybů, export, statistiky, tržby, zisk, dph, medián, doba opravy, členové, technik]
-overeno: 2026-12-10
+overeno: 2026-12-24
 ---
 
 Ve skladu jsou produkty, jejich počty a nákupní ceny. Produkt jde navázat na model zařízení i na konkrétní opravu, takže se při zadání opravy sám nabídne.
@@ -15,7 +15,7 @@ Ve skladu jsou produkty, jejich počty a nákupní ceny. Produkt jde navázat na
 Nahoře vidíte, co **dochází**, co **chybí na zakázky** (rezervováno víc kusů, než je skladem) a co je **na cestě** od dodavatele. Klik na dlaždici zúží seznam. Hledat jde podle názvu, kódu, **EAN** i modelu zařízení. Když do hledání naskenujete čárový kód čtečkou, otevře se rovnou ten díl.
 
 
-Klik na díl otevře **detail**: ceny a marži, kusy v každém skladu s tlačítky + a −, rezervace na zakázkách, spotřebu za posledních 90 dní s odhadem, na kolik dní díl vydrží, a **historii pohybů** – kdo, kdy a proč kusy přidal nebo ubral. Odtud jde díl také **přijmout**, **vydat** (s důvodem, třeba prodej přes pult), **přesunout** do jiného skladu nebo objednat. Na telefonu je detail přes celou obrazovku.
+Klik na díl otevře **detail**: ceny a marži, kusy v každém skladu s tlačítky + a −, rezervace na zakázkách, spotřebu za posledních 90 dní s odhadem, na kolik dní díl vydrží, a **historii pohybů** – kdo, kdy a proč kusy přidal nebo ubral. Odtud jde díl také **přijmout**, **vydat** (s důvodem, třeba prodej přes pult), **přesunout** do jiného skladu nebo objednat. Na telefonu je detail přes celou obrazovku. Na počítači jsou nad detailem šipky na **předchozí** a **další díl** podle právě zobrazeného seznamu.
 
 
 Když přijde dodávka, klikněte na **Příjem zboží** a skenujte čárové kódy – každý sken přidá jeden kus. Bez čtečky stačí napsat kus názvu. Neznámý EAN nabídne rovnou založit nový díl. Tlačítko Přijmout zapíše všechno najednou.

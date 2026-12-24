@@ -443,21 +443,35 @@ export function AppTourOverlay({
           background: "rgba(0,0,0,0.02)",
         }}
       >
-        <button
-          type="button"
-          onClick={onClose}
-          style={{
-            background: "none",
-            border: "none",
-            color: "var(--muted)",
-            fontSize: 13,
-            cursor: "pointer",
-            fontWeight: 500,
-            padding: "4px 0",
-          }}
-        >
-          Přeskočit průvodce
-        </button>
+        <span style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <button
+            type="button"
+            onClick={onClose}
+            style={{
+              background: "none",
+              border: "none",
+              color: "var(--muted)",
+              fontSize: 13,
+              cursor: "pointer",
+              fontWeight: 500,
+              padding: "4px 0",
+            }}
+          >
+            Přeskočit průvodce
+          </button>
+          {/* Odložení: krok se zapamatuje a pokračuje se z Oznámení. Stejné jako v novém vzhledu. */}
+          {onPozdeji && !isFirst && stepIndex < steps.length - 1 && (
+            <button
+              type="button"
+              data-pruvodce-pozdeji=""
+              onClick={onPozdeji}
+              title="Průvodce si zapamatuje krok; pokračovat jde z Oznámení"
+              style={{ background: "none", border: "none", color: "var(--muted)", fontSize: 13, cursor: "pointer", fontWeight: 500, padding: "4px 0", textDecoration: "underline" }}
+            >
+              Později
+            </button>
+          )}
+        </span>
         <div style={{ display: "flex", gap: 10 }}>
           {!isFirst && (
             <button

@@ -6,7 +6,7 @@ import { SectionHeading } from "../components/SectionHeading";
 import { PrehledSkladu, type FiltrZasoby } from "./Inventory/PrehledSkladu";
 import { SeznamDilu } from "./Inventory/SeznamDilu";
 import { DetailDilu } from "./Inventory/DetailDilu";
-import { PanelZaznamu } from "../components/PanelZaznamu";
+import { PanelZaznamu, RadekSipek } from "../components/PanelZaznamu";
 import { useNovyVzhled } from "../theme/useNovyVzhled";
 import { PohybDialog, type DruhPohybu } from "./Inventory/PohybDialog";
 import { PrijemSkenem } from "./Inventory/PrijemSkenem";
@@ -2766,7 +2766,13 @@ POPIS: Náhradní baterie pro iPhone 15 Pro Max
             >
               {detail}
             </PanelZaznamu>
-          ) : detail;
+          ) : isNarrow ? detail : (
+            /* Původní vzhled: detail zůstává ve sloupci vedle tabulky, šipky jsou nad ním. */
+            <div className="zaz-sloupec">
+              <RadekSipek ceho="díl" poradi={filteredProducts.map((p) => p.id)} otevreny={vybranyDil.id} onOtevrit={setVybranyDilId} />
+              {detail}
+            </div>
+          );
         })()}
       </div>
 
