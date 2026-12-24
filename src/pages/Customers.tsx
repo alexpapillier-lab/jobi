@@ -1,3 +1,4 @@
+import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
 import { useEffect, useMemo, useState, useCallback, useDeferredValue } from "react";
 import { showToast } from "../components/Toast";
 import { reportError } from "../lib/reportError";
@@ -141,6 +142,7 @@ export default function Customers({
   const [exportuji, setExportuji] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
+  useObnovaPoVypadku("zakaznici", !!customersError, () => setReloadTick((t) => t + 1));
 
   // Při přepnutí servisu nesmí zůstat otevřená karta ani filtr z cizího adresáře.
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getTypedSupabaseClient } from "../lib/typedSupabase";
 import { showToast } from "../components/Toast";
@@ -87,6 +88,7 @@ export default function SmsChatsPage({ activeServiceId, viditelna = true, onOpen
       setLoading(false);
     }
   }, [activeServiceId]);
+  useObnovaPoVypadku("sms", nenacteno, () => void nacist());
 
   useEffect(() => {
     setLoading(true);

@@ -1,3 +1,4 @@
+import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Button, PageHeader, Segmented } from "../components/ui";
 import { StatusBadge } from "../components/tickets/StatusBadge";
@@ -217,6 +218,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
 
   // Po výpadku karta nesmí tvrdit „nic není po termínu“.
   const nenacteno = chyba ? tr("Nenačteno.") : null;
+  useObnovaPoVypadku("dnes", !!chyba, obnovit);
   const denText = datumText(ted, { weekday: "long", day: "numeric", month: "long" });
   const dnesText = denText.charAt(0).toUpperCase() + denText.slice(1);
   const souhrn = [

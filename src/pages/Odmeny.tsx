@@ -1,3 +1,4 @@
+import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GiftIcon } from "../components/icons";
 import { Button } from "../components/ui";
@@ -67,6 +68,7 @@ export function Odmeny({ activeServiceId, onOpenTicket, onOtevritNastaveni, pokl
   const admin = !!data?.admin;
   const { clenove } = useClenoveServisu(activeServiceId, admin);
   const akce = useOdmenyAkce(activeServiceId, data, nacti);
+  useObnovaPoVypadku("odmeny", !!chyba && !nacitam, () => void nacti());
 
   /** Správci se jednou pro každý servis vybere měsíc k vyplacení; ruční volba má přednost. */
   const vybranoPro = useRef<string | null>(null);
