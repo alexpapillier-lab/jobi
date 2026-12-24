@@ -20,7 +20,7 @@ import { nazevZarizeniZakazky } from "./zarizeniZakazky.ts";
 import { buildSpayd } from "./spayd.ts";
 import { cenaZakazky, type TypSlevy } from "./penize.ts";
 import { radkyPoli, typyZarizeniZConfigu, type HodnotyPoli } from "./obory.ts";
-import { stavProPortal } from "./portalStav.ts";
+import { stavProPortal, jeVydanoNeboZruseno } from "./portalStav.ts";
 
 /**
  * Sloupce `tickets`, které portál vůbec načítá. Nic mimo tenhle seznam
@@ -399,7 +399,9 @@ export function sestavPayload(z: Zdroje) {
      Dřív měla schválená nabídka přednost vždy, takže po slevě nebo úpravě
      oprav ukazovala karta jednu částku a QR platba pod ní jinou. */
   let amount: number | null = null;
-  if (t.quote_status === "sent") amount = null;
+  // Vydaná nebo zrušená zakázka: „Zaplatit předem“ by vybízelo zaplatit podruhé.
+  // „Opraveno“ a „Dokončeno“ platbu nechávají – tam zákazník teprve přijde.
+  if (jeVydanoNeboZruseno(z.config, z.stav) || t.quote_status === "sent") amount = null;
   else if (totalPrice > 0) amount = totalPrice;
   else if (t.quote_status === "approved" && quoteAmount !== null && quoteAmount > 0) amount = quoteAmount;
 

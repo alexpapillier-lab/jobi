@@ -343,10 +343,14 @@ export function StatusesProvider({ children, activeServiceId }: { children: Reac
             .update({ order_index: hodnota(idx) })
             .eq("service_id", activeServiceId)
             .eq("key", st.key)
+            .select("key")
         )
       );
-    const najdiChybu = (vysledky: Array<{ error?: { message?: string } | null }>) =>
-      vysledky.find((r) => r?.error)?.error;
+    // Zápis bez oprávnění neskončí chybou, jen nezmění žádný řádek – pořadí by
+    // vypadalo uložené a po obnovení stránky by se vrátilo.
+    const najdiChybu = (vysledky: Array<{ data?: unknown[] | null; error?: { message?: string } | null }>) =>
+      vysledky.find((r) => r?.error)?.error
+        ?? (vysledky.some((r) => Array.isArray(r?.data) && r.data.length === 0) ? { message: "nemáte k tomu oprávnění" } : undefined);
     let chyba = najdiChybu(await zapis((idx) => DOCASNY_POSUN + idx));
     if (!chyba) chyba = najdiChybu(await zapis((idx) => idx));
     if (chyba) {

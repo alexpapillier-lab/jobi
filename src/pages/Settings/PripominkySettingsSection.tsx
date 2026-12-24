@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Card, Button } from "../../components/ui";
 import { showToast } from "../../components/Toast";
 import { NastaveniNenacteno } from "./components/NastaveniNenacteno";
-import { mergeServiceConfig, nactiServiceConfig } from "../../lib/serviceSettingsSync";
+import { nactiServiceConfig, ulozZmenuCasti } from "../../lib/serviceSettingsSync";
 import { prehledPripominek, ulozPripominku, zarizeniPripominky, zrusPripominku, type Pripominka } from "../../lib/pripominky";
 import {
   INTERVALY_MESICU,
@@ -60,10 +60,10 @@ export function PripominkySettingsSection({ activeServiceId, muzeMenit }: { acti
     // Při zapnutí se uloží pásmo počítače, ze kterého servis pracuje.
     if (zmena.zapnuto === true && !("casovaZona" in zmena)) dalsi.casovaZona = zonaPocitace();
     setUkladam(true);
-    const { error } = await mergeServiceConfig(activeServiceId, { pripominkyServisu: dalsi } as Record<string, unknown>);
+    const { error, hodnota } = await ulozZmenuCasti(activeServiceId, "pripominkyServisu", n, dalsi);
     setUkladam(false);
     if (error) { showToast("Nastavení se nepodařilo uložit: " + error, "error"); return; }
-    setN(dalsi);
+    setN(hodnota ? nastaveniPripominek({ pripominkyServisu: hodnota }) : dalsi);
     if ("zapnuto" in zmena) showToast(dalsi.zapnuto ? "Připomínky servisu zapnuty." : "Připomínky vypnuty. Naplánované počkají, nic se neodešle.", "success");
   };
 

@@ -1,0 +1,37 @@
+/** Zásilka z víc balíků a dvojí objednání přepravy. */
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { stavVsechBaliku } from "../../supabase/functions/_shared/ppl";
+
+const b = (status: string | null, at: string | null = null, text: string | null = status) => ({ status, text, at });
+
+describe("stav zásilky z víc balíků", () => {
+  it("doručeno až po všech balících, s časem posledního", () => {
+    expect(stavVsechBaliku([b("delivered", "2026-12-01"), b("in_transit")], 2)).toMatchObject({ status: "in_transit", text: "Doručeno 1 z 2 balíků" });
+    expect(stavVsechBaliku([b("delivered", "2026-12-03"), b("delivered", "2026-12-01")], 2)).toMatchObject({ status: "delivered", at: "2026-12-03" });
+  });
+  it("balík, o kterém dopravce neodpověděl, ještě doručený není", () => {
+    expect(stavVsechBaliku([b("delivered", "2026-12-01")], 2)?.status).toBe("in_transit");
+  });
+  it("jeden balík beze změny", () => {
+    for (const s of ["created", "in_transit", "delivered", "cancelled"]) expect(stavVsechBaliku([b(s)], 1)?.status).toBe(s);
+    expect(stavVsechBaliku([], 1)).toBeNull();
+  });
+  it("stornovaný balík nebrání doručení zbytku", () => {
+    expect(stavVsechBaliku([b("cancelled"), b("delivered", "2026-12-01")], 2)?.status).toBe("delivered");
+    expect(stavVsechBaliku([b("cancelled"), b("cancelled")], 2)?.status).toBe("cancelled");
+  });
+});
+
+it("DPD: místo se zabere před voláním dopravce", () => {
+  const f = readFileSync("supabase/functions/zasilka-dpd/index.ts", "utf8");
+  expect(f.indexOf('.from("ticket_shipment_dpd").insert(')).toBeGreaterThan(-1);
+  expect(f.indexOf('.from("ticket_shipment_dpd").insert(')).toBeLessThan(f.indexOf('dpdFetch(dpd, "/shipments"'));
+});
+
+it("PPL: přerušené založení jde zrušit", () => {
+  const f = readFileSync("supabase/functions/zasilka-ppl/index.ts", "utf8");
+  const zrusit = f.slice(f.indexOf("async function zrusit("));
+  expect(zrusit.indexOf("!o.batch_id")).toBeGreaterThan(-1);
+  expect(zrusit.indexOf("!o.batch_id")).toBeLessThan(zrusit.indexOf("ucetPpl("));
+});

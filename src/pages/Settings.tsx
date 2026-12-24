@@ -18,7 +18,7 @@ import { novyVzhledZVoleb, ulozVolbuVzhledu, volbaVzhledu, zapisVolbyVzhledu, ty
 import { STATUS_COLOR_PALETTE, getContrastText } from "../utils/statusColors";
 import { supabase, supabaseUrl, supabaseFetch } from "../lib/supabaseClient";
 import { getTypedSupabaseClient } from "../lib/typedSupabase";
-import { safeLoadCompanyData, defaultCompanyData, companyCacheBelongsTo, setCompanyCacheOwner } from "../lib/companyData";
+import { safeLoadCompanyData, defaultCompanyData, companyCacheBelongsTo, setCompanyCacheOwner, ulozKopiiFirmy } from "../lib/companyData";
 import { useActiveRole } from "../hooks/useActiveRole";
 import { useSettingsActions } from "./Settings/hooks/useSettingsActions";
 import { TeamSettings } from "./Settings/TeamSettings";
@@ -83,7 +83,8 @@ function kopirovat(text: string): void {
 import { getSessionId } from "../lib/errorLog";
 import { reportError } from "../lib/reportError";
 import { areSoundsEnabled, setSoundsEnabled } from "../lib/sounds";
-import { loadDocumentsConfigRawFromDB, saveDocumentsConfigAutoPrint } from "../lib/documentSettings";
+import { nactiConfigDokumentu, saveDocumentsConfigAutoPrint } from "../lib/documentSettings";
+import type { AutoPrintConfig } from "../lib/documentHelpers";
 import { isJobiDocsRunning, launchJobiDocsApp, openJobiDocsDownload } from "../lib/jobidocs";
 import { STORAGE_KEYS } from "../constants/storageKeys";
 import { subscribeServiceConfig, mergeServiceConfig, type ServiceConfig } from "../lib/serviceSettingsSync";
@@ -488,6 +489,8 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
     vydaniReklamaceOnStatusKey: null,
   });
   const [autoPrintFormLoading, setAutoPrintFormLoading] = useState(false);
+  const [autoPrintNenacteno, setAutoPrintNenacteno] = useState(false);
+  const [autoPrintPokus, setAutoPrintPokus] = useState(0);
   const [jobiDocsConnected, setJobiDocsConnected] = useState<boolean | null>(null);
   const [appVersion, setAppVersion] = useState<string>("…");
   const [smsPhoneRow, setSmsPhoneRow] = useState<{ twilio_number: string; forwarding_number: string | null } | null>(null);
@@ -538,8 +541,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
           const rozdelane = String(prev[klic] ?? "") !== String(ulozene[klic] ?? "");
           if (rozdelane) (next as Record<string, unknown>)[klic] = prev[klic];
         }
-        localStorage.setItem(STORAGE_KEYS.COMPANY, JSON.stringify(next));
-        setCompanyCacheOwner(activeServiceIdRef.current);
+        ulozKopiiFirmy(activeServiceIdRef.current, next);
         // Základ je to, co je na serveru – rozdělané změny tak zůstanou
         // v liště „Neuložené změny“ a nezmizí tiše.
         companySavedRef.current = zeServeru;
@@ -684,24 +686,25 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
     if (section.subsection !== "orders_tisk_dokumentu" || !activeServiceId) return;
     let cancelled = false;
     setAutoPrintFormLoading(true);
-    loadDocumentsConfigRawFromDB(activeServiceId).then((raw) => {
+    setAutoPrintNenacteno(false);
+    nactiConfigDokumentu(activeServiceId).then((r) => {
       if (cancelled) return;
       setAutoPrintFormLoading(false);
-      if (raw?.config?.autoPrint) {
-        const ap = raw.config.autoPrint;
-        setAutoPrintForm({
-          ticketListOnCreate: !!ap.ticketListOnCreate,
-          ticketListOnStatusKey: ap.ticketListOnStatusKey ?? null,
-          warrantyOnCreate: !!ap.warrantyOnCreate,
-          warrantyOnStatusKey: ap.warrantyOnStatusKey ?? null,
-          prijetiReklamaceOnCreate: !!ap.prijetiReklamaceOnCreate,
-          prijetiReklamaceOnStatusKey: ap.prijetiReklamaceOnStatusKey ?? null,
-          vydaniReklamaceOnStatusKey: ap.vydaniReklamaceOnStatusKey ?? null,
-        });
-      }
-    }).catch(() => { if (!cancelled) setAutoPrintFormLoading(false); });
+      // Bez načteného stavu by se ukázalo „vše vypnuto“ a uložení by to potvrdilo.
+      if (r.stav === "chyba") { setAutoPrintNenacteno(true); return; }
+      const ap = (r.stav === "ok" ? (r.config.autoPrint as Partial<AutoPrintConfig> | undefined) : undefined) ?? {};
+      setAutoPrintForm({
+        ticketListOnCreate: !!ap.ticketListOnCreate,
+        ticketListOnStatusKey: ap.ticketListOnStatusKey ?? null,
+        warrantyOnCreate: !!ap.warrantyOnCreate,
+        warrantyOnStatusKey: ap.warrantyOnStatusKey ?? null,
+        prijetiReklamaceOnCreate: !!ap.prijetiReklamaceOnCreate,
+        prijetiReklamaceOnStatusKey: ap.prijetiReklamaceOnStatusKey ?? null,
+        vydaniReklamaceOnStatusKey: ap.vydaniReklamaceOnStatusKey ?? null,
+      });
+    }).catch(() => { if (!cancelled) { setAutoPrintFormLoading(false); setAutoPrintNenacteno(true); } });
     return () => { cancelled = true; };
-  }, [section.subsection, activeServiceId]);
+  }, [section.subsection, activeServiceId, autoPrintPokus]);
 
   /** Hodinová sazba servisu (Kč/h) – výchozí pro položku „Hodinová práce“ v zakázce. */
   const [hodinovaSazbaText, setHodinovaSazbaText] = useState("");
@@ -847,11 +850,8 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
   }, [uiCfg]);
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEYS.COMPANY) {
-        const loaded = safeLoadCompanyData();
-        companySavedRef.current = loaded;
-        setCompanyData(loaded);
-      }
+      // Firemní údaje se z jiného okna nepřebírají: může v něm být jiný servis.
+      // Změny stejného servisu přijdou ze serveru (subscribeServiceConfig).
       if (e.key === STORAGE_KEYS.UI_SETTINGS) setUiCfg(safeLoadUIConfig());
     };
     window.addEventListener("storage", onStorage);
@@ -2910,13 +2910,18 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
             />
             {autoPrintFormLoading ? (
               <div style={{ padding: "var(--space-4)", textAlign: "center", color: "var(--muted)", fontSize: "var(--text-base)" }}>Načítání…</div>
+            ) : autoPrintNenacteno ? (
+              <NastaveniNenacteno co="Automatický tisk" onZnovu={() => setAutoPrintPokus((n) => n + 1)} />
             ) : (() => {
               type AutoPrintForm = typeof autoPrintForm;
               const ulozAutoPrint = async (patch: Partial<AutoPrintForm>) => {
-                const next = { ...autoPrintForm, ...patch };
-                setAutoPrintForm(next);
-                const ok = await saveDocumentsConfigAutoPrint(activeServiceId, next);
-                if (ok) hintTisk.show();
+                const pred = autoPrintForm;
+                setAutoPrintForm((f) => ({ ...f, ...patch }));
+                const ok = await saveDocumentsConfigAutoPrint(activeServiceId, patch);
+                if (ok) { hintTisk.show(); return; }
+                const zpet = Object.fromEntries(Object.keys(patch).map((k) => [k, pred[k as keyof AutoPrintForm]])) as Partial<AutoPrintForm>;
+                setAutoPrintForm((f) => ({ ...f, ...zpet }));
+                showToast("Automatický tisk se nepodařilo uložit.", "error");
               };
               const statusSelect = (value: string | null, onChange: (v: string | null) => void, label: string) => (
                 <select aria-label={label} value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}>
