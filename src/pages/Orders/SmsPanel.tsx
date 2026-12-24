@@ -84,6 +84,7 @@ export function SmsPanel({ detailedTicket, activeServiceId, sidebarPosition, onC
       <details style={{ padding: "6px 12px", borderBottom: "1px solid var(--border)", fontSize: 13, maxHeight: "45%", overflow: "auto" }}>
         <summary style={{ cursor: "pointer", fontWeight: 700 }}>{tr("Souhlasy zákazníka se SMS")}</summary>
         <SmsSouhlasy
+          key={`${detailedTicket.id}|${detailedTicket.customerPhone ?? ""}`}
           serviceId={(detailedTicket as { service_id?: string }).service_id ?? activeServiceId ?? null}
           telefon={detailedTicket.customerPhone}
           zpusob="prijem_zakazky"

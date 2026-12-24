@@ -448,7 +448,7 @@ export function CustomerDetail({
 
         <div className="zk-sekce">
           <div className="zk-sekce__nadpis">{tr("Komunikace a souhlasy")}</div>
-          <SmsSouhlasy serviceId={activeServiceId} telefon={customer.phone} zpusob="karta_zakaznika" />
+          <SmsSouhlasy key={`${customer.id}|${customer.phone ?? ""}`} serviceId={activeServiceId} telefon={customer.phone} zpusob="karta_zakaznika" />
           <NeposilatRecenze
             customer={customer}
             activeServiceId={activeServiceId}
