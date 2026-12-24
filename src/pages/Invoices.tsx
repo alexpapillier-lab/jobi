@@ -38,7 +38,7 @@ import { InvoiceEditor, type InvoiceCustomerMatch } from "./Invoices/InvoiceEdit
 import { InvoiceDetail } from "./Invoices/InvoiceDetail";
 import { sousedniZaznam } from "../lib/sousedniZaznam";
 import { SouhrnnaFakturaDialog, type SouhrnnaFakturaPrefill } from "./Invoices/SouhrnnaFakturaDialog";
-import {
+import { pluralFaktury, type ZpusobPlatby,
   KIND_ACCUSATIVE,
   KIND_LABELS,
   STATUS_LABELS,
@@ -292,6 +292,8 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
   const [editorItems, setEditorItems] = useState<EditorLineItem[]>([emptyLineItem(sazbaNoveVPolozky)]);
   /** Označení Zaplaceno se ptá na způsob platby (do uzávěrky). */
   const [platbaDialog, setPlatbaDialog] = useState<Invoice | null>(null);
+  /** Víc faktur označovaných naráz jako zaplacené. */
+  const [platbaVice, setPlatbaVice] = useState<{ doklady: Invoice[]; hotovo: () => void } | null>(null);
   const [uzaverkaOpen, setUzaverkaOpen] = useState(false);
   const [editorBaseline, setEditorBaseline] = useState("");
   /** Souhrnná faktura v editoru (null = běžný doklad). */
@@ -1052,6 +1054,37 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
       }
     },
     [logEvent, loadInvoices, showDetail, detailInvoice, openDetail],
+  );
+
+  /** Označí víc faktur naráz jako zaplacené stejným způsobem a dnem. Do historie každé se zapíše totéž co po jedné. */
+  const zaplatitVice = useCallback(
+    async (doklady: Invoice[], zpusob: ZpusobPlatby, paidAt: string, hotovo: () => void) => {
+      try {
+        // Jen doklady, které na úhradu pořád čekají – co mezitím zaplatil nebo stornoval kolega, zůstane.
+        const { data, error } = await typedSupabase
+          .from("invoices")
+          .update({ status: "paid", payment_method: zpusob, paid_at: paidAt })
+          .in("id", doklady.map((d) => d.id))
+          .in("status", ["issued", "sent", "overdue"])
+          .select("id");
+        if (error) throw error;
+        const zmenene = new Set((data ?? []).map((r) => r.id));
+        await Promise.all(doklady.filter((d) => zmenene.has(d.id)).map((d) => logEvent(d.id, "status_changed", { from: d.status, to: "paid", paid_at: paidAt })));
+        const vynechano = doklady.length - zmenene.size;
+        if (zmenene.size > 0) showToast(`Zaplaceno: ${pluralFaktury(zmenene.size)}`, "success");
+        if (vynechano > 0) showToast(`Beze změny: ${pluralFaktury(vynechano)} – mezitím mají jiný stav, nebo k nim nemáte oprávnění.`, "error");
+        hotovo();
+        loadInvoices();
+      } catch (err) {
+        reportError({
+          code: "invoices.bulk_paid_failed",
+          error: err,
+          userMessage: "Úhrady se nepodařilo zapsat: " + textChyby(err),
+          source: "Invoices.zaplatitVice",
+        });
+      }
+    },
+    [logEvent, loadInvoices],
   );
 
   /**
@@ -1828,6 +1861,17 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         }}
         onZrusit={() => setPlatbaDialog(null)}
       />
+      <ZpusobPlatbyDialog
+        open={!!platbaVice}
+        cislo=""
+        nadpis={platbaVice ? `Jak zákazníci zaplatili? (${pluralFaktury(platbaVice.doklady.length)})` : undefined}
+        onVybrat={(z, paidAt) => {
+          const v = platbaVice;
+          setPlatbaVice(null);
+          if (v) void zaplatitVice(v.doklady, z, paidAt, v.hotovo);
+        }}
+        onZrusit={() => setPlatbaVice(null)}
+      />
       <UzaverkaDialog open={uzaverkaOpen} onClose={() => setUzaverkaOpen(false)} invoices={viditelne} />
       <SouhrnnaFakturaDialog
         open={souhrnnaOpen}
@@ -1855,6 +1899,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         onNew={() => openNewInvoice()}
         onOpen={openDetail}
         onPoradi={setPoradiDokladu}
+        onZaplacene={jenCteni ? undefined : (doklady, hotovo) => { setShowDetail(false); setPlatbaVice({ doklady, hotovo }); }}
         upozorneni={<AutoFakturyLista activeServiceId={activeServiceId} invoices={invoices} obnova={invoices.length} onOpen={openDetail} onOpenTicket={onOpenTicket} />}
       />
 

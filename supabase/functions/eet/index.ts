@@ -280,6 +280,14 @@ serve(async (req) => {
         }
         throw new Chyba("Chybí tržba nebo servis.");
       }
+      case "stav": {
+        // Jen ano/ne pro člena servisu, který vidí nastavení EET (RLS). Hodnota tajemství se nevrací.
+        const serviceId = typeof body.serviceId === "string" ? body.serviceId : "";
+        if (!UUID.test(serviceId)) throw new Chyba("Neplatný servis.");
+        const { data: n } = await user.from("eet_nastaveni").select("id").eq("service_id", serviceId).limit(1);
+        if (!n?.length) throw new Chyba("Servis nenalezen.", 404);
+        return json({ ok: true, ostreOdesilaniPovoleno: Deno.env.get("EET_PRODUKCE") === "povolena" });
+      }
       case "certifikat": return await nahratCertifikat(svc, user, uid, body);
       case "certifikat_smazat": return await smazatCertifikat(svc, user, uid, body);
       default: return json({ error: "Neznámá akce" }, 400);

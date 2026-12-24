@@ -130,7 +130,16 @@
 <p>Nastavit to může majitel nebo správce servisu. - <b>Jiný systém</b>: tržby evidujete jinou pokladnou nebo terminálem. Jobi je pak neposílá, aby nebyly v&nbsp;evidenci dvakrát. - <b>Neeviduje</b>: výchozí stav. Hodí se pro firmy, kterých se EET netýká (například poplatník v&nbsp;paušálním režimu, který si zvolil EET OFF).</p>
 <h3 id="5-zkouska">5. Zkouška</h3>
 <p>Nově zapnutá evidence běží na zkušebním prostředí finanční správy (Playground). Na zkoušku stačí veřejný testovací certifikát finanční správy z&nbsp;eet.gov.cz (vlastní certifikát z&nbsp;DIS+ zkušební prostředí nepřijímá). Zkušební tržby pak jdou pod testovacím EIČ, ne pod EIČ firmy. Zaplaťte zkušební platbu a&nbsp;v Historii Pokladny zkontrolujte, že má zelenou značku ✓ a&nbsp;v detailu platby stav „evidováno · Playground (zkušební)“. Zkouška není povinná.</p>
-<p>Jakmile nahrajete certifikát firmy z&nbsp;DIS+, zkušební provoz pro tu firmu končí: v&nbsp;Nastavení → Doplňkové služby → EET i&nbsp;v Pokladně uvidíte „Připraveno na ostrý provoz, do zapnutí se nic neposílá“ a&nbsp;krok „Zkušební platba“ je označený jako nepotřebný. Platby zapisujte jako obvykle – do pokladny se zapíšou, finanční správě se zatím neposílají a&nbsp;v Pokladně kvůli nim nic nesvítí. Na ostrou evidenci vám firmu přepneme. Platby zapsané před přepnutím se do ostré evidence neposílají.</p>
+<p>Jakmile nahrajete certifikát firmy z&nbsp;DIS+, zkušební provoz pro tu firmu končí: v&nbsp;Nastavení → Doplňkové služby → EET i&nbsp;v Pokladně uvidíte „Připraveno na ostrý provoz, do zapnutí se nic neposílá“ a&nbsp;krok „Zkušební platba“ je označený jako nepotřebný. Platby zapisujte jako obvykle – do pokladny se zapíšou, finanční správě se zatím neposílají a&nbsp;v Pokladně kvůli nim nic nesvítí.</p>
+<h3 id="6-zapnuti-ostre-evidence">6. Zapnutí ostré evidence</h3>
+<p>Ostrou evidenci zapíná majitel nebo správce servisu v&nbsp;Nastavení → Doplňkové služby → EET. Jakmile má firma platný certifikát z&nbsp;DIS+, EIČ a&nbsp;číslo provozovny, objeví se na její kartě tlačítko „Zapnout ostrou evidenci“. Když je připravených firem víc, jde je zapnout najednou tlačítkem pod přehledem. Co případně chybí, karta napíše.</p>
+<p>Před zapnutím se Jobi zeptá, od kdy:</p>
+<ul>
+<li><b>Od půlnoci zvoleného dne</b> – výchozí je 1. 1. 2027. Evidence se zapne sama o&nbsp;půlnoci, nikdo nemusí nic mačkat. Platby před půlnocí se neevidují, platby po ní ano. Do té doby karta i&nbsp;Pokladna ukazují, kdy se evidence zapne, a&nbsp;naplánované zapnutí jde tlačítkem „Zrušit plán“ zrušit.</li>
+<li><b>Hned</b> – finanční správě jde už další platba.</li>
+</ul>
+<p>Od zapnutí se tržby posílají finanční správě pod EIČ firmy. Zpět do zkušebního režimu se firma v&nbsp;aplikaci vrátit nedá. Platby zapsané před zapnutím se do ostré evidence neposílají – ani ty, které zapíšete dodatečně s&nbsp;dřívějším časem platby.</p>
+<p>Když Nastavení nebo Pokladna píše, že odesílání finanční správě zatím není v&nbsp;Jobi povolené, nic se neděje: ostré tržby čekají ve frontě a&nbsp;odešlou se samy, jakmile odesílání povolíme.</p>
 <p>Platby, které jste zapsali dřív, než jste EET zapnuli, se dodatečně neevidují.</p>
 <h2 id="kde-vidim-ze-je-vsechno-v-poradku">Kde vidím, že je všechno v&nbsp;pořádku</h2>
 <p>V&nbsp;<b>Historii</b> Pokladny má každá evidovaná platba před částkou značku EET:</p>

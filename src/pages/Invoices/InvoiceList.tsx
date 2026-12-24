@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Button, Card, Input, PageHeader, Pill } from "../../components/ui";
-import { DocumentIcon, DownloadIcon, PlusIcon } from "../../components/icons";
+import { CheckIcon, DocumentIcon, DownloadIcon, PlusIcon } from "../../components/icons";
 import { formatCurrency } from "../../lib/invoiceMath";
 import { zobrazCislo } from "../../lib/invoiceNumbering";
 import { OverflowMenu } from "../../components/orders/OverflowMenu";
@@ -35,6 +35,7 @@ import {
   type RadiciKlic,
   type Razeni,
   type SumyMen,
+  cekaNaUhradu,
 } from "./prehled";
 import "./faktury.css";
 
@@ -104,6 +105,7 @@ export function InvoiceList({
   onExportDalsi,
   onOpen,
   onPoradi,
+  onZaplacene,
   upozorneni,
 }: {
   invoices: Invoice[];
@@ -131,6 +133,8 @@ export function InvoiceList({
   onOpen: (inv: Invoice) => void;
   /** Doklady v pořadí, v jakém jsou právě vidět – pro šipky „předchozí / další“ v detailu. */
   onPoradi?: (doklady: Invoice[]) => void;
+  /** Označit víc faktur naráz jako zaplacené; `hotovo` po úspěchu ukončí výběr. */
+  onZaplacene?: (doklady: Invoice[], hotovo: () => void) => void;
   /** Lišta pod hlavičkou (automatické koncepty a chyby). */
   upozorneni?: ReactNode;
 }) {
@@ -151,11 +155,21 @@ export function InvoiceList({
   }
   const videt = serazene.length > limit ? serazene.slice(0, limit) : serazene;
 
+  // Výběr víc faktur k označení jako zaplacené; null = běžný seznam.
+  const [vyber, setVyber] = useState<ReadonlySet<string> | null>(null);
+  const keKliknuti = useMemo(() => serazene.filter(cekaNaUhradu), [serazene]);
+  // Co filtr mezitím schoval, se neoznačí – platí jen to, co je vidět v seznamu.
+  const vybrane = vyber ? keKliknuti.filter((i) => vyber.has(i.id)) : [];
+  const prepni = (id: string) => setVyber((v) => { const n = new Set(v); if (!n.delete(id)) n.add(id); return n; });
+
   const hasAny = invoices.length > 0;
   const maDruhy = invoices.some((i) => asKind(i) !== "invoice");
   const zmen = (patch: Partial<FiltrFaktur>) => onFiltr({ ...filtr, ...patch });
   const filtrZapnuty = filtr.stav !== "all" || filtr.druh !== "all" || filtr.obdobi !== "vse" || filtr.firma !== "all" || filtr.hledat.trim() !== "";
   const soucetVyberu = useMemo(() => textSum(sectiPoMenach(vysledek.filter((i) => i.status !== "draft" && i.status !== "cancelled"))), [vysledek]);
+
+  const soucetVybranych = textSum(sectiPoMenach(vybrane));
+  const stavVyberu = (inv: Invoice): StavVyberu => (!vyber ? null : !cekaNaUhradu(inv) ? "nejde" : vyber.has(inv.id) ? "ano" : "ne");
 
   const kUhrade = textSum(prehled.kUhrade.sumy);
   const poSpl = textSum(prehled.poSplatnosti.sumy);
@@ -260,7 +274,7 @@ export function InvoiceList({
       ) : !hasAny ? (
         <EmptyState onNew={jenCteni ? undefined : onNew} />
       ) : (
-        <div style={{ background: "var(--panel)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", overflow: "hidden" }}>
+        <div style={{ background: "var(--panel)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", overflow: "clip" }}>
           <div className="fa-filtry">
             <div style={{ flex: "1 1 220px", minWidth: 0 }}>
               <Input
@@ -312,7 +326,30 @@ export function InvoiceList({
                 ))}
               </select>
             )}
+            {onZaplacene && !vyber && keKliknuti.length > 1 && (
+              <Button variant="soft" size="sm" data-testid="faktury-vybrat" onClick={() => setVyber(new Set())} style={{ marginLeft: "auto" }}>
+                Označit víc zaplacených
+              </Button>
+            )}
           </div>
+
+          {vyber && (
+            <div className="fa-vyber-lista" role="region" aria-label="Výběr faktur">
+              <span role="status">
+                <b>{vybrane.length === 0 ? "Vyberte zaplacené faktury" : `Vybráno ${vybrane.length}`}</b>
+                {vybrane.length > 0 && <> · {[soucetVybranych.hlavni, soucetVybranych.dalsi].filter(Boolean).join(" ")}</>}
+              </span>
+              <span style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", marginLeft: "auto" }}>
+                <Button variant="soft" size="sm" onClick={() => setVyber(vybrane.length === keKliknuti.length ? new Set() : new Set(keKliknuti.map((i) => i.id)))}>
+                  {vybrane.length === keKliknuti.length ? "Zrušit výběr" : `${uzke ? "Vše" : "Vybrat všechny"} (${keKliknuti.length})`}
+                </Button>
+                <Button variant="primary" size="sm" disabled={vybrane.length === 0} onClick={() => onZaplacene?.(vybrane, () => setVyber(null))}>
+                  Označit zaplacené
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => setVyber(null)}>Zpět</Button>
+              </span>
+            </div>
+          )}
 
           {serazene.length === 0 ? (
             <div style={{ textAlign: "center", padding: "var(--space-8) var(--space-4)", color: "var(--muted)", display: "flex", flexDirection: "column", alignItems: "center", gap: "var(--space-3)" }}>
@@ -326,7 +363,7 @@ export function InvoiceList({
           ) : uzke ? (
             <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)", padding: "var(--space-2)" }}>
               {videt.map((inv, i) => (
-                <InvoiceCard key={inv.id} invoice={inv} today={today} onOpen={() => onOpen(inv)} dataTour={i === 0 ? "invoices-prvni" : undefined} />
+                <InvoiceCard key={inv.id} invoice={inv} today={today} vyber={stavVyberu(inv)} onOpen={() => (vyber ? cekaNaUhradu(inv) && prepni(inv.id) : onOpen(inv))} dataTour={i === 0 ? "invoices-prvni" : undefined} />
               ))}
             </div>
           ) : (
@@ -334,6 +371,7 @@ export function InvoiceList({
               <table className="fa-tabulka">
                 <thead>
                   <tr>
+                    {vyber && <th style={{ width: 36 }}><span className="fa-jen-ctecka">Vybrat</span></th>}
                     <th>Doklad</th>
                     <SortTh klic="odberatel" razeni={razeni} onRazeni={onRazeni}>Odběratel</SortTh>
                     <SortTh klic="vystaveno" razeni={razeni} onRazeni={onRazeni}>Vystaveno</SortTh>
@@ -344,7 +382,7 @@ export function InvoiceList({
                 </thead>
                 <tbody>
                   {videt.map((inv, i) => (
-                    <InvoiceRow key={inv.id} invoice={inv} today={today} vybrana={inv.id === vybranaId} onOpen={() => onOpen(inv)} dataTour={i === 0 ? "invoices-prvni" : undefined} />
+                    <InvoiceRow key={inv.id} invoice={inv} today={today} vybrana={vyber ? vyber.has(inv.id) : inv.id === vybranaId} vyber={stavVyberu(inv)} onOpen={() => (vyber ? cekaNaUhradu(inv) && prepni(inv.id) : onOpen(inv))} dataTour={i === 0 ? "invoices-prvni" : undefined} />
                   ))}
                 </tbody>
               </table>
@@ -556,7 +594,10 @@ function splatnostText(inv: Invoice, status: InvoiceStatus, today: string): { te
   return zbyva > 0 ? { text: `za ${pluralDny(zbyva)}` } : null;
 }
 
-function InvoiceRow({ invoice: inv, today, vybrana, onOpen, dataTour }: { invoice: Invoice; today: string; vybrana: boolean; onOpen: () => void; /** Kotva průvodce (první řádek). */ dataTour?: string }) {
+/** null = běžný seznam; „nejde“ = doklad, který označit zaplacený nelze (koncept, dobropis, už zaplacený). */
+type StavVyberu = null | "ano" | "ne" | "nejde";
+
+function InvoiceRow({ invoice: inv, today, vybrana, vyber, onOpen, dataTour }: { invoice: Invoice; today: string; vybrana: boolean; vyber: StavVyberu; onOpen: () => void; /** Kotva průvodce (první řádek). */ dataTour?: string }) {
   const status = asStatus(inv.status);
   const kind = asKind(inv);
   const spl = splatnostText(inv, status, today);
@@ -567,8 +608,16 @@ function InvoiceRow({ invoice: inv, today, vybrana, onOpen, dataTour }: { invoic
       data-po-splatnosti={status === "overdue"}
       data-storno={status === "cancelled"}
       aria-selected={vybrana}
+      data-nejde={vyber === "nejde" || undefined}
       onClick={onOpen}
     >
+      {vyber && (
+        <td style={{ width: 36 }}>
+          {vyber !== "nejde" && (
+            <input type="checkbox" className="fa-zaskrtnout" checked={vyber === "ano"} aria-label={`Vybrat ${zobrazCislo(inv.number)}`} onClick={(e) => e.stopPropagation()} onChange={onOpen} />
+          )}
+        </td>
+      )}
       <td style={{ whiteSpace: "nowrap" }}>
         <button
           type="button"
@@ -614,14 +663,15 @@ function InvoiceRow({ invoice: inv, today, vybrana, onOpen, dataTour }: { invoic
   );
 }
 
-function InvoiceCard({ invoice: inv, today, onOpen, dataTour }: { invoice: Invoice; today: string; onOpen: () => void; dataTour?: string }) {
+function InvoiceCard({ invoice: inv, today, vyber, onOpen, dataTour }: { invoice: Invoice; today: string; vyber: StavVyberu; onOpen: () => void; dataTour?: string }) {
   const status = asStatus(inv.status);
   const kind = asKind(inv);
   // Na kartě je málo místa – u zaplacené stačí datum úhrady.
   const spl = status === "paid" && inv.paid_at ? { text: `zaplaceno ${formatDate(inv.paid_at)}`, tone: "success" as const } : splatnostText(inv, status, today);
   return (
-    <button type="button" className="fa-karta" data-tour={dataTour} data-po-splatnosti={status === "overdue"} onClick={onOpen} aria-label={`${KIND_LABELS[kind]} ${zobrazCislo(inv.number) || "koncept"}`} style={{ opacity: status === "cancelled" ? 0.7 : 1 }}>
+    <button type="button" className="fa-karta" data-tour={dataTour} data-po-splatnosti={status === "overdue"} onClick={onOpen} aria-pressed={vyber && vyber !== "nejde" ? vyber === "ano" : undefined} disabled={vyber === "nejde"} aria-label={`${KIND_LABELS[kind]} ${zobrazCislo(inv.number) || "koncept"}`} style={{ opacity: vyber === "nejde" ? 0.45 : status === "cancelled" ? 0.7 : 1 }}>
       <span style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap", minWidth: 0 }}>
+        {vyber && vyber !== "nejde" && <span className="fa-fajfka" data-ano={vyber === "ano"} aria-hidden="true">{vyber === "ano" && <CheckIcon size={12} color="#fff" />}</span>}
         <span style={{ fontWeight: 700, whiteSpace: "nowrap" }}>{zobrazCislo(inv.number) || "Bez čísla"}</span>
         {kind !== "invoice" && <KindPill kind={kind} />}
       </span>

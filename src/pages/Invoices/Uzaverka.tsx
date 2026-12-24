@@ -161,12 +161,15 @@ export function UzaverkaDialog({ open, onClose, invoices, nazevServisu }: { open
 export function ZpusobPlatbyDialog({
   open,
   cislo,
+  nadpis,
   dueDate,
   onVybrat,
   onZrusit,
 }: {
   open: boolean;
   cislo: string;
+  /** Jiný nadpis než otázka na jeden doklad (víc faktur naráz). */
+  nadpis?: string;
   /** Splatnost dokladu – nabídne se jako rychlá volba data. */
   dueDate?: string | null;
   onVybrat: (z: ZpusobPlatby, paidAt: string) => void;
@@ -190,7 +193,7 @@ export function ZpusobPlatbyDialog({
   return createPortal(
     <div role="dialog" aria-modal="true" aria-labelledby="platba-nadpis" data-escape-vlastni onMouseDown={(e) => e.stopPropagation()} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10_000, padding: 16 }}>
       <div style={{ background: "var(--panel)", color: "var(--text)", borderRadius: 14, border: "1px solid var(--border)", padding: 20, width: "min(100%, 440px)", display: "grid", gap: 12, boxShadow: "0 20px 60px rgba(0,0,0,0.35)" }}>
-        <h2 id="platba-nadpis" style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Jak zákazník zaplatil {cislo}?</h2>
+        <h2 id="platba-nadpis" style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>{nadpis ?? `Jak zákazník zaplatil ${cislo}?`}</h2>
         <div style={{ display: "grid", gap: 6 }}>
           <label htmlFor="platba-datum" style={{ fontSize: 12, fontWeight: 700, color: "var(--muted)" }}>Datum úhrady</label>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>

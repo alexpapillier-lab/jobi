@@ -319,7 +319,10 @@ select testy.rovno(testy.chyba($$select public.eet_vyradit((select id from publi
 -- Přepnutí firmy do produkce: neodeslané tržby z Playgroundu se neodešlou do ostré EET.
 select testy.rovno((select count(*)::int from public.eet_trzby where firma_id = 'ee000000-0000-4000-8000-0000000000f1' and prvni_odeslano_at is null and stav <> 'zruseno') > 0, true,
   '9 firma F1 má neodeslané tržby z Playgroundu');
-select public.eet_nastaveni_uloz('ee000000-0000-4000-8000-00000000000a', 'ee000000-0000-4000-8000-0000000000f1', 'jobi', 'produkce', 'CZ12345679');
+-- Ostrou evidenci zapíná eet_zapnout_ostrou (zkouší eet_zapnuti_ostre.sql); tady jen samotné přepnutí.
+reset role;
+select public.eet_prepni_do_ostre((select id from public.eet_nastaveni where service_id = 'ee000000-0000-4000-8000-00000000000a' and firma_id = 'ee000000-0000-4000-8000-0000000000f1'), now());
+set local role authenticated;
 select testy.rovno((select count(*)::int from public.eet_trzby where firma_id = 'ee000000-0000-4000-8000-0000000000f1'
   and (prostredi = 'produkce' or (prvni_odeslano_at is null and stav <> 'zruseno'))), 0,
   '9 po přepnutí do produkce se testovací tržby zruší, žádná se nepřesune do produkce');
