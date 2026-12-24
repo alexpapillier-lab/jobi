@@ -34,6 +34,7 @@ import { QuoteBuilder, soucetPolozek } from "./QuoteBuilder";
 import { korunami } from "../../lib/slevaZakazky";
 import { zkopirovat } from "../../lib/schranka";
 import { ConfirmDialog } from "../ConfirmDialog";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Karta „Zákaznický portál“ v detailu zakázky.
@@ -68,7 +69,7 @@ function QuoteSummary({ items, amount }: { items?: QuoteItem[]; amount?: number 
         </div>
       ))}
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, borderTop: "1px solid var(--border)", paddingTop: 3, fontWeight: 800 }}>
-        <span>Celkem</span>
+        <span>{tr("Celkem")}</span>
         <span style={{ whiteSpace: "nowrap" }}>{korunami(celkem)}</span>
       </div>
     </div>
@@ -275,9 +276,9 @@ export function PortalCard({
   const code = ticket.code ?? "";
   const phoneNorm = normalizePhone(ticket.customerPhone);
   const smsDisabledReason = !phoneNorm
-    ? "Zákazník nemá telefonní číslo"
+    ? tr("Zákazník nemá telefonní číslo")
     : !smsAvailable
-      ? "SMS nejsou pro tento servis aktivované"
+      ? tr("SMS nejsou pro tento servis aktivované")
       : null;
 
   const quoteStatus = fields.quoteStatus ?? "none";
@@ -306,7 +307,7 @@ export function PortalCard({
     }));
     if (zOprav.length > 0) return zOprav;
     const odhad = ticket.estimatedPrice ?? 0;
-    if (odhad > 0) return [{ id: "odhad", name: "Oprava", price: odhad, type: "manual" as const }];
+    if (odhad > 0) return [{ id: "odhad", name: "Oprava", price: odhad, type: "manual" as const }]; // bez-prekladu: položka nabídky pro zákazníka
     return [];
   }, [fields.quoteItems, ticket.performedRepairs, ticket.estimatedPrice]);
 
@@ -323,10 +324,10 @@ export function PortalCard({
   const copyLink = async () => {
     if (!url) return;
     try {
-      if (!(await zkopirovat(url))) throw new Error("Zápis do schránky se nepovedl");
-      showToast("Odkaz zkopírován", "success");
+      if (!(await zkopirovat(url))) throw new Error(tr("Zápis do schránky se nepovedl"));
+      showToast(tr("Odkaz zkopírován"), "success");
     } catch (error) {
-      reportError({ code: "portal.copy_failed", error, userMessage: "Odkaz se nepodařilo zkopírovat", source: "PortalCard", serviceId });
+      reportError({ code: "portal.copy_failed", error, userMessage: tr("Odkaz se nepodařilo zkopírovat"), source: "PortalCard", serviceId });
     }
   };
 
@@ -334,9 +335,9 @@ export function PortalCard({
     if (!url || !phoneNorm || busy) return;
     setBusy("sms");
     try {
-      await sendPortalSms({ serviceId, to: phoneNorm, body: `Stav zakázky ${code} sledujete zde: ${url}`, ticketId });
+      await sendPortalSms({ serviceId, to: phoneNorm, /* bez-prekladu: zpráva zákazníkovi */ body: `Stav zakázky ${code} sledujete zde: ${url}`, ticketId });
       await logPortalEvent(ticketId, serviceId, "link_sent", { to: phoneNorm });
-      showToast("SMS s odkazem odeslána", "success");
+      showToast(tr("SMS s odkazem odeslána"), "success");
       void refreshEvents();
     } catch (error) {
       reportError({ code: "portal.link_sms_failed", error, source: "PortalCard", serviceId, context: { ticketId } });
@@ -367,12 +368,12 @@ export function PortalCard({
           productIds: i.productIds,
         })),
       );
-      showToast("Položky přeneseny do provedených oprav", "success");
+      showToast(tr("Položky přeneseny do provedených oprav"), "success");
     } catch (error) {
       reportError({
         code: "portal.quote_transfer_failed",
         error,
-        userMessage: "Položky se nepodařilo uložit. Zkuste to znovu.",
+        userMessage: tr("Položky se nepodařilo uložit. Zkuste to znovu."),
         source: "PortalCard",
         serviceId,
         context: { ticketId },
@@ -387,11 +388,11 @@ export function PortalCard({
     const polozky = itemy.filter((i) => i.name.trim() !== "");
     const amount = soucetPolozek(polozky);
     if (polozky.length === 0) {
-      showToast("Přidejte do nabídky aspoň jednu položku", "error");
+      showToast(tr("Přidejte do nabídky aspoň jednu položku"), "error");
       return;
     }
     if (!Number.isFinite(amount) || amount <= 0) {
-      showToast("Nabídka musí mít cenu větší než nula", "error");
+      showToast(tr("Nabídka musí mít cenu větší než nula"), "error");
       return;
     }
     setBusy("quote");
@@ -405,22 +406,23 @@ export function PortalCard({
           await sendPortalSms({
             serviceId,
             to: phoneNorm,
+            // bez-prekladu: zpráva zákazníkovi
             body: `Cenová nabídka k zakázce ${code}: ${amount} Kč. Schválit nebo zamítnout můžete zde: ${url}`,
             ticketId,
           });
-          showToast("Nabídka odeslána", "success");
+          showToast(tr("Nabídka odeslána"), "success");
         } catch (error) {
           reportError({
             code: "portal.quote_sms_failed",
             error,
-            userMessage: "Nabídka je uložena, ale SMS se nepodařilo odeslat. Pošlete zákazníkovi odkaz ručně.",
+            userMessage: tr("Nabídka je uložena, ale SMS se nepodařilo odeslat. Pošlete zákazníkovi odkaz ručně."),
             source: "PortalCard",
             serviceId,
             context: { ticketId },
           });
         }
       } else {
-        showToast("Nabídka uložena. Odkaz na portál pošlete zákazníkovi ručně.", "info");
+        showToast(tr("Nabídka uložena. Odkaz na portál pošlete zákazníkovi ručně."), "info");
       }
       void refreshEvents();
     } catch (error) {
@@ -446,14 +448,14 @@ export function PortalCard({
             quote_decided_at: null,
             quote_decision_meta: null,
           },
-          popis: `Cenová nabídka · ${code}`,
+          popis: tr("Cenová nabídka · {code}", { code }),
           serviceId,
           chyba: error,
         });
-        showToast("Spojení vypadlo – nabídka se uloží sama, jakmile bude připojení. Rozepsané položky se neztratí.", "info");
+        showToast(tr("Spojení vypadlo – nabídka se uloží sama, jakmile bude připojení. Rozepsané položky se neztratí."), "info");
         return;
       }
-      reportError({ code: "portal.quote_send_failed", error, userMessage: "Nabídku se nepodařilo odeslat", source: "PortalCard", serviceId, context: { ticketId } });
+      reportError({ code: "portal.quote_send_failed", error, userMessage: tr("Nabídku se nepodařilo odeslat"), source: "PortalCard", serviceId, context: { ticketId } });
     } finally {
       setBusy(null);
     }
@@ -464,7 +466,7 @@ export function PortalCard({
     const t = await revokePortalToken(ticketId);
     applyFields({ portalToken: t });
     setZneplatnitOtevreno(false);
-    showToast("Starý odkaz už nefunguje. Nový odkaz pošlete zákazníkovi.", "success");
+    showToast(tr("Starý odkaz už nefunguje. Nový odkaz pošlete zákazníkovi."), "success");
     void refreshFields();
     void refreshEvents();
   };
@@ -475,15 +477,15 @@ export function PortalCard({
     try {
       const next = await cancelQuote(ticketId);
       applyFields(next);
-      showToast("Nabídka zrušena", "success");
+      showToast(tr("Nabídka zrušena"), "success");
     } catch (error) {
       if (error instanceof NabidkaUzRozhodnuta) {
-        showToast("Zákazník mezitím o nabídce rozhodl – nabídka zůstává, jak ji odsouhlasil.", "info");
+        showToast(tr("Zákazník mezitím o nabídce rozhodl – nabídka zůstává, jak ji odsouhlasil."), "info");
         void refreshFields();
         void refreshEvents();
         return;
       }
-      reportError({ code: "portal.quote_cancel_failed", error, userMessage: "Nabídku se nepodařilo zrušit", source: "PortalCard", serviceId, context: { ticketId } });
+      reportError({ code: "portal.quote_cancel_failed", error, userMessage: tr("Nabídku se nepodařilo zrušit"), source: "PortalCard", serviceId, context: { ticketId } });
     } finally {
       setBusy(null);
     }
@@ -495,15 +497,15 @@ export function PortalCard({
   const rozbaleno = !onToggle || otevreno;
   const naposledy = !serverOff && (
     <div style={{ ...muted, marginBottom: "var(--space-3)" }}>
-      {fields.portalLastOpenedAt ? `Naposledy otevřeno ${formatPortalDateTime(fields.portalLastOpenedAt)}` : "Zákazník odkaz zatím neotevřel"}
+      {fields.portalLastOpenedAt ? tr("Naposledy otevřeno {kdy}", { kdy: formatPortalDateTime(fields.portalLastOpenedAt) }) : tr("Zákazník odkaz zatím neotevřel")}
     </div>
   );
   /* Sbalená karta řekne aspoň to podstatné: v jakém stavu je nabídka. */
   const souhrnNabidky =
-    quoteStatus === "sent" ? "nabídka čeká na schválení"
-    : quoteStatus === "approved" ? "nabídka schválena"
-    : quoteStatus === "rejected" ? "nabídka zamítnuta"
-    : "odkaz, nabídka, podpis";
+    quoteStatus === "sent" ? tr("nabídka čeká na schválení")
+    : quoteStatus === "approved" ? tr("nabídka schválena")
+    : quoteStatus === "rejected" ? tr("nabídka zamítnuta")
+    : tr("odkaz, nabídka, podpis");
 
   return (
     <Card style={style}>
@@ -511,7 +513,7 @@ export function PortalCard({
         <SbalitelnaHlavicka
           icon={<LinkIcon size={16} />}
           barva={barva}
-          title="Zákaznický portál"
+          title={tr("Zákaznický portál")}
           otevreno={otevreno}
           onToggle={onToggle}
           ovlada={`portal-obsah-${ticketId}`}
@@ -520,16 +522,16 @@ export function PortalCard({
         />
       ) : (
         <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "var(--space-3)", flexWrap: "wrap" }}>
-          <SectionHeading icon={<LinkIcon size={16} />} barva={barva}>Zákaznický portál</SectionHeading>
+          <SectionHeading icon={<LinkIcon size={16} />} barva={barva}>{tr("Zákaznický portál")}</SectionHeading>
           {naposledy}
         </div>
       )}
 
       {!rozbaleno ? null : serverOff ? (
         <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", flexWrap: "wrap" }}>
-          <span style={muted}>Portál není na serveru zapnutý.</span>
+          <span style={muted}>{tr("Portál není na serveru zapnutý.")}</span>
           <Button size="sm" variant="ghost" onClick={() => setTokenAttempt((n) => n + 1)} disabled={tokenLoading}>
-            Zkusit znovu
+            {tr("Zkusit znovu")}
           </Button>
         </div>
       ) : (
@@ -551,51 +553,51 @@ export function PortalCard({
                 textDecoration: "none",
               }}
             >
-              {url || (tokenLoading ? "Vytvářím odkaz…" : "Odkaz není k dispozici")}
+              {url || (tokenLoading ? tr("Vytvářím odkaz…") : tr("Odkaz není k dispozici"))}
             </a>
             <Button size="sm" icon={<LinkIcon size={14} />} onClick={copyLink} disabled={!url}>
-              Kopírovat
+              {tr("Kopírovat")}
             </Button>
             <Button
               size="sm"
               onClick={sendLinkSms}
               disabled={!url || !!smsDisabledReason || busy !== null}
-              title={smsDisabledReason ?? "Odešle zákazníkovi SMS s odkazem na portál"}
+              title={smsDisabledReason ?? tr("Odešle zákazníkovi SMS s odkazem na portál")}
             >
-              {busy === "sms" ? "Odesílám…" : "Poslat SMS"}
+              {busy === "sms" ? tr("Odesílám…") : tr("Poslat SMS")}
             </Button>
           </div>
           <div style={{ ...muted, display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap", marginTop: "var(--space-2)" }}>
             <span>
               {fields.portalTokenExpiresAt
-                ? `Odkaz platí do ${formatPortalDateTime(fields.portalTokenExpiresAt)}.`
-                : "Odkaz platí, dokud je zakázka otevřená, a 90 dní po uzavření."}
+                ? tr("Odkaz platí do {kdy}.", { kdy: formatPortalDateTime(fields.portalTokenExpiresAt) })
+                : tr("Odkaz platí, dokud je zakázka otevřená, a 90 dní po uzavření.")}
             </span>
             <Button size="sm" variant="ghost" onClick={() => setZneplatnitOtevreno(true)} disabled={!url || busy !== null}>
-              Zneplatnit a vytvořit nový odkaz
+              {tr("Zneplatnit a vytvořit nový odkaz")}
             </Button>
           </div>
           <ConfirmDialog
             open={zneplatnitOtevreno}
-            title="Zneplatnit odkaz pro zákazníka?"
-            message="Současný odkaz přestane fungovat a vytvoří se nový. Hodí se, když se odkaz dostal k někomu, komu nepatří. Nový odkaz pak zákazníkovi pošlete znovu."
-            confirmLabel="Zneplatnit a vytvořit nový"
+            title={tr("Zneplatnit odkaz pro zákazníka?")}
+            message={tr("Současný odkaz přestane fungovat a vytvoří se nový. Hodí se, když se odkaz dostal k někomu, komu nepatří. Nový odkaz pak zákazníkovi pošlete znovu.")}
+            confirmLabel={tr("Zneplatnit a vytvořit nový")}
             variant="danger"
             onConfirm={zneplatnitOdkaz}
             onCancel={() => setZneplatnitOtevreno(false)}
           />
 
           <div style={block}>
-            <SectionHeading size="sm" icon={<CoinsIcon size={14} />}>Cenová nabídka</SectionHeading>
+            <SectionHeading size="sm" icon={<CoinsIcon size={14} />}>{tr("Cenová nabídka")}</SectionHeading>
             {quoteStatus === "sent" && (
               <div style={{ display: "grid", gap: "var(--space-2)" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap" }}>
                   <Pill color="var(--warning-text)" icon={<ClockIcon size={12} />}>
-                    Čeká na schválení{fields.quoteSentAt ? ` · odesláno ${formatPortalDateTime(fields.quoteSentAt)}` : ""}
+                    {fields.quoteSentAt ? tr("Čeká na schválení · odesláno {kdy}", { kdy: formatPortalDateTime(fields.quoteSentAt) }) : tr("Čeká na schválení")}
                   </Pill>
                   {fields.quoteNote && <span style={muted}>{fields.quoteNote}</span>}
                   <Button size="sm" variant="ghost" onClick={withdrawQuote} disabled={busy !== null}>
-                    {busy === "cancel" ? "Ruším…" : "Zrušit nabídku"}
+                    {busy === "cancel" ? tr("Ruším…") : tr("Zrušit nabídku")}
                   </Button>
                 </div>
                 <QuoteSummary items={fields.quoteItems} amount={fields.quoteAmount} />
@@ -605,12 +607,12 @@ export function PortalCard({
               <div style={{ display: "grid", gap: "var(--space-2)" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap" }}>
                   <Pill color="var(--success-text)" icon={<CheckIcon size={12} />}>
-                    Schváleno{fields.quoteDecidedAt ? ` ${formatPortalDateTime(fields.quoteDecidedAt)}` : ""}
+                    {tr("Schváleno")}{fields.quoteDecidedAt ? ` ${formatPortalDateTime(fields.quoteDecidedAt)}` : ""}
                   </Pill>
-                  {decisionNote && <span style={muted}>„{decisionNote}“</span>}
+                  {decisionNote && <span style={muted}>{tr("„{text}“", { text: decisionNote })}</span>}
                   {(fields.quoteItems ?? []).length > 0 && onQuoteApprovedRepairs && (
                     <Button size="sm" variant="soft" onClick={prenestDoOprav} disabled={busy !== null}>
-                      {busy === "prenest" ? "Přenáším…" : "Přenést do provedených oprav"}
+                      {busy === "prenest" ? tr("Přenáším…") : tr("Přenést do provedených oprav")}
                     </Button>
                   )}
                 </div>
@@ -621,12 +623,12 @@ export function PortalCard({
               <div style={{ display: "grid", gap: "var(--space-2)" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap" }}>
                   <Pill color="var(--danger-text)" icon={<XIcon size={12} />}>
-                    Zamítnuto{fields.quoteDecidedAt ? ` ${formatPortalDateTime(fields.quoteDecidedAt)}` : ""}
+                    {tr("Zamítnuto")}{fields.quoteDecidedAt ? ` ${formatPortalDateTime(fields.quoteDecidedAt)}` : ""}
                   </Pill>
-                  {fields.quoteAmount !== undefined && <span style={{ fontWeight: 700, textDecoration: "line-through", color: "var(--muted)" }}>{fields.quoteAmount} Kč</span>}
-                  {decisionNote && <span style={muted}>„{decisionNote}“</span>}
+                  {fields.quoteAmount !== undefined && <span style={{ fontWeight: 700, textDecoration: "line-through", color: "var(--muted)" }}>{`${fields.quoteAmount} Kč` /* bez-prekladu: měna servisu */}</span>}
+                  {decisionNote && <span style={muted}>{tr("„{text}“", { text: decisionNote })}</span>}
                   <Button size="sm" variant="primary" onClick={() => setComposing(true)}>
-                    Poslat novou nabídku
+                    {tr("Poslat novou nabídku")}
                   </Button>
                 </div>
               </div>
@@ -634,21 +636,21 @@ export function PortalCard({
             {showQuoteForm && (
               <div style={{ display: "grid", gap: "var(--space-3)" }}>
                 <div>
-                  <Label>Rozpis</Label>
+                  <Label>{tr("Rozpis")}</Label>
                   <QuoteBuilder items={itemy} onChange={setItemy} availableRepairs={availableRepairs} />
                 </div>
                 <div>
-                  <Label>Poznámka pro zákazníka</Label>
-                  <Input value={noteInput} onChange={(e) => setNoteInput(e.target.value)} placeholder="Např. displej je originální, oprava do dvou dnů" />
+                  <Label>{tr("Poznámka pro zákazníka")}</Label>
+                  <Input value={noteInput} onChange={(e) => setNoteInput(e.target.value)} placeholder={tr("Např. displej je originální, oprava do dvou dnů")} />
                 </div>
                 <div style={{ display: "flex", gap: "var(--space-2)", justifyContent: "flex-end" }}>
                   {quoteStatus === "rejected" && (
                     <Button size="sm" variant="ghost" onClick={() => setComposing(false)} disabled={busy !== null}>
-                      Zpět
+                      {tr("Zpět")}
                     </Button>
                   )}
                   <Button variant="primary" onClick={submitQuote} disabled={busy !== null || !url}>
-                    {busy === "quote" ? "Odesílám…" : "Poslat ke schválení"}
+                    {busy === "quote" ? tr("Odesílám…") : tr("Poslat ke schválení")}
                   </Button>
                 </div>
               </div>
@@ -656,27 +658,27 @@ export function PortalCard({
           </div>
 
           <div style={block}>
-            <SectionHeading size="sm" icon={<EditIcon size={14} />}>Podpis</SectionHeading>
+            <SectionHeading size="sm" icon={<EditIcon size={14} />}>{tr("Podpis")}</SectionHeading>
             {fields.intakeSignatureUrl ? (
               <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", flexWrap: "wrap" }}>
-                <a href={podpisUrl ?? fields.intakeSignatureUrl} target="_blank" rel="noreferrer" title="Otevřít podpis v novém okně">
+                <a href={podpisUrl ?? fields.intakeSignatureUrl} target="_blank" rel="noreferrer" title={tr("Otevřít podpis v novém okně")}>
                   <img
                     src={podpisUrl ?? fields.intakeSignatureUrl}
-                    alt="Podpis zákazníka"
+                    alt={tr("Podpis zákazníka")}
                     style={{ height: 48, maxWidth: 200, objectFit: "contain", background: "var(--panel-2)", borderRadius: "var(--radius-sm)", border: "1px solid var(--border)", display: "block" }}
                   />
                 </a>
-                <span style={muted}>Podepsáno {formatPortalDateTime(fields.intakeSignedAt)}</span>
+                <span style={muted}>{tr("Podepsáno {kdy}", { kdy: formatPortalDateTime(fields.intakeSignedAt) })}</span>
               </div>
             ) : (
-              <span style={muted}>Zatím nepodepsáno</span>
+              <span style={muted}>{tr("Zatím nepodepsáno")}</span>
             )}
           </div>
 
           <div style={block}>
-            <SectionHeading size="sm" icon={<HistoryIcon size={14} />}>Události</SectionHeading>
+            <SectionHeading size="sm" icon={<HistoryIcon size={14} />}>{tr("Události")}</SectionHeading>
             {events.length === 0 ? (
-              <span style={muted}>Zatím žádné události</span>
+              <span style={muted}>{tr("Zatím žádné události")}</span>
             ) : (
               <div style={{ display: "grid", gap: "var(--space-1)" }}>
                 {events.map((ev) => {
@@ -686,7 +688,7 @@ export function PortalCard({
                       <span style={{ ...muted, flexShrink: 0, minWidth: 92 }}>{formatPortalDateTime(ev.createdAt)}</span>
                       <span>
                         {portalEventLabel(ev.type)}
-                        {note && <span style={muted}> – „{note}“</span>}
+                        {note && <span style={muted}> – {tr("„{text}“", { text: note })}</span>}
                       </span>
                     </div>
                   );

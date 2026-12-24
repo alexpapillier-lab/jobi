@@ -8,6 +8,7 @@ import { Tr } from "./Tr";
 import { datumText, denMesic, denZkratka, nazevMesice } from "./format";
 import { kontrolaKodu, kontrolaSlovniku } from "../../scripts/preklad/kontrola";
 import { seberTexty } from "../../scripts/preklad/sber";
+import { castNavrhu, jeKod } from "../../scripts/preklad/navrhy";
 import { chybyPrekladu, type Heslo } from "../../scripts/preklad/slovnik";
 import { prectiOdpoved, rozdel, zkontroluj } from "../../scripts/preklad/soubory";
 
@@ -113,6 +114,24 @@ describe("překlady od překladatele", () => {
     const h = heslo(" · dnes", [" · dnes"], 7), podle = new Map([[h.id, h]]);
     expect(zkontroluj(new Map([[h.id, "· today"]]), podle)).toMatchObject({ prijate: { " · dnes": " · today" }, chyby: [], podezrele: [expect.stringContaining("delší")] });
     expect(zkontroluj(new Map([[h.id, "· {x}"], ["k_ffffffffff", "?"]]), podle)).toMatchObject({ prijate: {}, chyby: [expect.any(String)], nezname: ["k_ffffffffff"] });
+  });
+  it("svislítko v obyčejném textu nejsou tvary čísla a první tvar smí být bez proměnné", () => {
+    expect(chybyPrekladu("Cena: {a} | Sklad: {b} ks", "Price: {a} | Stock: {b} pcs")).toEqual([]);
+    expect(chybyPrekladu("režim (test | now | preview)", "mode (test | now | preview)")).toEqual([]);
+    expect(chybyPrekladu("1 strana|{p} strany|{p} stran", "1 page|{p} pages")).toEqual([]);
+  });
+  it("čistý JSON přečte celý, i když je ``` uvnitř překladu", () => {
+    const vstup = { k_0123456789: "```json {} ``` body", k_1123456789: "Second" };
+    expect([...prectiOdpoved(JSON.stringify(vstup)).values()]).toEqual(Object.values(vstup));
+  });
+  it("kód, právní texty, texty zákazníkům a slova pro program se do běžných návrhů nedostanou", () => {
+    const h = (cs: string, kde = "Zakázky › Panel: text", id = "zakazky"): Heslo => ({ id: "k_0", klic: cs, cs: [cs], oblast: { id, nazev: "", skupina: 1 }, kde: [kde], soubory: [], prevedene: false });
+    expect(jeKod(h("(function(){ document.title = 1 })()"))).toBe(true);
+    expect(castNavrhu(h("Uložit zakázku"))).toBe("aplikace");
+    expect(castNavrhu(h("Souhlasím se zasíláním SMS"))).toBe("pravni");
+    expect(castNavrhu(h("Sazba DPH"))).toBe("pravni");
+    expect(castNavrhu(h("Vaše zakázka je hotová", "Server › sms: text", "server"))).toBe("zakaznikum");
+    expect(castNavrhu(h("číslo účtu", "Nastavení › SKUPINY: text (keywords)", "nastaveni"))).toBe("strojove");
   });
   it("rozdělení nic neztratí", () => {
     const h = Array.from({ length: 601 }, (_, i) => ({ ...heslo(`t${i}`, [`t${i}`]), id: `k_${i}` }));

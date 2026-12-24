@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import type { Firma } from "../../lib/firmy";
 import { nactiVydaneDoklady, textJineFirmy, UDALOST_DOKLAD_VYDAN, zamekFirmy, type VydanyDoklad } from "../../lib/vydaneDoklady";
+import { tr } from "../../i18n/preklad";
+import { datumText } from "../../i18n/format";
 
 /**
  * Štítky u firmy zakázky (jen servis s víc firmami):
@@ -34,23 +36,23 @@ export function ZamekFirmyStitek({ ticketId, firmaId, firmy, nazevHlavni }: {
 
   const zamek = zamekFirmy(doklady, firmaId);
   if (!zamek.zamceno || !zamek.posledni) return null;
-  const nazev = (id: string | null) => (id ? (firmy.find((f) => f.id === id)?.nazev ?? "jiná firma") : (nazevHlavni || "hlavní firma"));
-  const den = zamek.od ? new Date(zamek.od).toLocaleDateString("cs-CZ") : "";
+  const nazev = (id: string | null) => (id ? (firmy.find((f) => f.id === id)?.nazev ?? tr("jiná firma")) : (nazevHlavni || tr("hlavní firma")));
+  const den = zamek.od ? datumText(new Date(zamek.od), { day: "numeric", month: "numeric", year: "numeric" }) : "";
   const zakladni = { display: "inline-flex", alignItems: "center", padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700 } as const;
 
   if (zamek.jinaFirma) {
     return (
       <span role="alert" data-testid="firma-novy-list" title={textJineFirmy(zamek.posledni, nazev(zamek.posledni.firmaId))}
         style={{ ...zakladni, border: "1px solid var(--danger)", color: "var(--danger-text)" }}>
-        Vytiskněte nový zakázkový list
+        {tr("Vytiskněte nový zakázkový list")}
       </span>
     );
   }
   return (
     <span data-testid="firma-zamcena"
-      title={`Zákazník má od ${den} doklad na firmu ${nazev(zamek.posledni.firmaId)}. Úprava zařízení, zákazníka, pobočky ani způsobu předání už firmu sama nezmění; ručně ji změnit jde.`}
+      title={tr("Zákazník má od {den} doklad na firmu {firmaId}. Úprava zařízení, zákazníka, pobočky ani způsobu předání už firmu sama nezmění; ručně ji změnit jde.", { den, firmaId: nazev(zamek.posledni.firmaId) })}
       style={{ ...zakladni, border: "1px solid var(--border)", background: "var(--panel-2)", color: "var(--muted)" }}>
-      Firma zamčená dokladem
+      {tr("Firma zamčená dokladem")}
     </span>
   );
 }

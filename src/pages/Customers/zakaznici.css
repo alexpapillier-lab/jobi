@@ -301,3 +301,9 @@
   .zk-slouceni-karty > .ui-btn { justify-self: center; }
   .zk-slouceni-radek { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
+
+/* Angličtina je místy delší: v užším panelu o něco menší hodnota, na telefonu podnadpis i na dva řádky. */
+html[lang="en"] .zk-cislo__v { font-size: 16px; }
+@media (max-width: 900px) {
+  html[lang="en"] .zk-podnadpis { white-space: normal; }
+}

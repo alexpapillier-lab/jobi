@@ -10,6 +10,7 @@
  * Modul úmyslně neví, odkud data jsou – dostane hotový stav a vrátí kroky.
  */
 import { zkratkaZConfigu, type ConfigSeZkratkou } from "./servisy";
+import { tr } from "../i18n/preklad";
 
 export type OnboardingKrok = {
   id: string;
@@ -90,31 +91,31 @@ export function onboardingKroky(stav: OnboardingStav): OnboardingKrok[] {
   return [
     {
       id: "firma",
-      label: "Vyplňte údaje firmy",
-      popis: "Název, IČO a adresa se tisknou v hlavičce příjemky a faktury.",
+      label: tr("Vyplňte údaje firmy"),
+      popis: tr("Název, IČO a adresa se tisknou v hlavičce příjemky a faktury."),
       hotovo: jeVyplneno(cd.name) && jeVyplneno(cd.ico) && jeVyplneno(cd.addressStreet) && jeVyplneno(cd.addressCity),
       cil: "service_basic",
-      akce: "Doplnit údaje",
+      akce: tr("Doplnit údaje"),
       pruvodce: { id: "nastaveni-firma", krok: 0 },
       napoveda: "/napoveda/prvni-kroky#co-nastavit-jako-prvni",
     },
     {
       id: "zkratka",
-      label: "Nastavte zkratku servisu",
-      popis: "Je z ní číslo zakázky, například SRV26000001.",
+      label: tr("Nastavte zkratku servisu"),
+      popis: tr("Je z ní číslo zakázky, například SRV26000001."),
       hotovo: zkratka,
       cil: "service_basic",
-      akce: "Nastavit zkratku",
+      akce: tr("Nastavit zkratku"),
       pruvodce: { id: "nastaveni-firma", krok: 1 },
       napoveda: "/napoveda/prvni-kroky#co-nastavit-jako-prvni",
     },
     {
       id: "kontakt",
-      label: "Doplňte telefon a e-mail",
-      popis: "Zákazník je uvidí na dokumentech i v odkazu na stav zakázky.",
+      label: tr("Doplňte telefon a e-mail"),
+      popis: tr("Zákazník je uvidí na dokumentech i v odkazu na stav zakázky."),
       hotovo: jeVyplneno(cd.phone) || jeVyplneno(cd.email),
       cil: "service_contact",
-      akce: "Doplnit kontakt",
+      akce: tr("Doplnit kontakt"),
       pruvodce: { id: "nastaveni-firma", krok: 6 },
       napoveda: "/napoveda/prvni-kroky#co-nastavit-jako-prvni",
     },
@@ -128,21 +129,21 @@ export function onboardingKroky(stav: OnboardingStav): OnboardingKrok[] {
     stav.desktop
       ? {
           id: "jobidocs",
-          label: "Nainstalujte JobiDocs pro tisk dokumentů",
-          popis: "Zakázkový a záruční list se tisknou jedním kliknutím, bez dialogu. Webová verze na appjobi.com je pak doplněk, třeba na tabletu u příjmu.",
+          label: tr("Nainstalujte JobiDocs pro tisk dokumentů"),
+          popis: tr("Zakázkový a záruční list se tisknou jedním kliknutím, bez dialogu. Webová verze na appjobi.com je pak doplněk, třeba na tabletu u příjmu."),
           hotovo: stav.jobiDocsBezi,
           cil: "orders_tisk_dokumentu",
-          akce: "Nastavit tisk",
+          akce: tr("Nastavit tisk"),
           pruvodce: { id: "nastaveni-tisk", krok: 1 },
           napoveda: "/napoveda/tisk-dokumentu",
         }
       : {
           id: "jobidocs",
-          label: "Upravte si vzhled dokumentů",
-          popis: "Zakázkový list, záruční list i faktura s vaším logem a texty. Upravíte je přímo tady a tisknete z detailu zakázky.",
+          label: tr("Upravte si vzhled dokumentů"),
+          popis: tr("Zakázkový list, záruční list i faktura s vaším logem a texty. Upravíte je přímo tady a tisknete z detailu zakázky."),
           hotovo: stav.sablonyUlozene === true,
           cil: "documents_sablony",
-          akce: "Upravit dokumenty",
+          akce: tr("Upravit dokumenty"),
           // Výchozí šablony fungují i bez úprav; krok nesmí držet seznam otevřený.
           volitelny: true,
           pruvodce: { id: "nastaveni-sablony", krok: 1 },
@@ -150,8 +151,8 @@ export function onboardingKroky(stav: OnboardingStav): OnboardingKrok[] {
         },
     {
       id: "zakazka",
-      label: "Založte první zakázku",
-      popis: "Vyzkoušejte si příjem i tisk, než přijde první zákazník.",
+      label: tr("Založte první zakázku"),
+      popis: tr("Vyzkoušejte si příjem i tisk, než přijde první zákazník."),
       // Ukázková zakázka se nepočítá – tu nezaložil zákazník, ale aplikace.
       hotovo: ostrychZakazek > 0,
       // Průvodce příjmem zakázky, krok „Klikněte na + Nová zakázka“.
@@ -160,11 +161,11 @@ export function onboardingKroky(stav: OnboardingStav): OnboardingKrok[] {
     },
     {
       id: "tym",
-      label: "Pozvěte kolegu",
-      popis: "Každý uvidí stejné zakázky a je poznat, kdo co udělal.",
+      label: tr("Pozvěte kolegu"),
+      popis: tr("Každý uvidí stejné zakázky a je poznat, kdo co udělal."),
       hotovo: stav.clenu > 1,
       cil: "service_team",
-      akce: "Pozvat",
+      akce: tr("Pozvat"),
       volitelny: true,
       pruvodce: { id: "nastaveni-tym", krok: 2 },
       napoveda: "/napoveda/tym-a-pobocky",

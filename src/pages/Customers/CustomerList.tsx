@@ -6,6 +6,9 @@ import {
 } from "./zakaznici";
 import { seraditStitky, type Stitek } from "./slouceni";
 import { StitekPill } from "./StitkyZakaznika";
+import { tr, trD } from "../../i18n/preklad";
+import { cisloText } from "../../i18n/format";
+import { Tr } from "../../i18n/Tr";
 
 export type CustomerRecord = {
   id: string;
@@ -86,7 +89,7 @@ export function CustomerList({
   }, [radky.length, videt]);
 
   const zobrazene = radky.slice(0, videt);
-  const filtrNazev = FILTRY.find((f) => f.id === filtr)?.nazev ?? "";
+  const filtrNazev = FILTRY.find((f) => f.id === filtr)?.nazev;
   const stitekNazev = stitky.find((s) => s.id === stitekFiltr)?.name ?? null;
   const filtruje = filtr !== "vse" || !!stitekFiltr;
 
@@ -100,16 +103,16 @@ export function CustomerList({
             type="search"
             enterKeyHint="search"
             autoComplete="off"
-            placeholder="Jméno, telefon, IČO, zařízení…"
-            aria-label="Hledat zákazníky"
+            placeholder={tr("Jméno, telefon, IČO, zařízení…")}
+            aria-label={tr("Hledat zákazníky")}
             value={dotaz}
             onChange={(e) => onDotaz(e.target.value)}
           />
           {dotaz && (
-            <button type="button" className="zk-hledani__smazat" aria-label="Vymazat hledání" onClick={() => onDotaz("")}>×</button>
+            <button type="button" className="zk-hledani__smazat" aria-label={tr("Vymazat hledání")} onClick={() => onDotaz("")}>×</button>
           )}
         </label>
-        <div className="zk-cipy" role="group" aria-label="Filtr zákazníků">
+        <div className="zk-cipy" role="group" aria-label={tr("Filtr zákazníků")}>
           {FILTRY.map((f) => (
             <button
               key={f.id}
@@ -119,50 +122,50 @@ export function CustomerList({
               data-filtr={f.id}
               onClick={() => onFiltr(filtr === f.id && f.id !== "vse" ? "vse" : f.id)}
             >
-              <span className="zk-cip__cele">{f.nazev}</span>
-              <span className="zk-cip__kratce">{f.kratce}</span>
-              <span className="zk-cip__pocet">{poctyFiltru[f.id].toLocaleString("cs-CZ")}</span>
+              <span className="zk-cip__cele">{trD(f.nazev)}</span>
+              <span className="zk-cip__kratce">{trD(f.kratce)}</span>
+              <span className="zk-cip__pocet">{cisloText(poctyFiltru[f.id])}</span>
             </button>
           ))}
         </div>
         <div className="zk-meta">
-          <span data-pocet-zakazniku>{dotaz || filtruje ? `Nalezeno ${radky.length.toLocaleString("cs-CZ")}` : pocetZakazniku(celkem)}</span>
+          <span data-pocet-zakazniku>{dotaz || filtruje ? tr("Nalezeno {pocet}", { pocet: cisloText(radky.length) }) : pocetZakazniku(celkem)}</span>
           {stitky.length > 0 && (
             <select
               className="zk-razeni zk-filtr-stitek"
-              aria-label="Filtr podle štítku"
+              aria-label={tr("Filtr podle štítku")}
               data-filtr-stitku
               value={stitekFiltr ?? ""}
               onChange={(e) => onStitekFiltr(e.target.value || null)}
             >
-              <option value="">Všechny štítky</option>
+              <option value="">{tr("Všechny štítky")}</option>
               {seraditStitky(stitky).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           )}
           <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
-            Řadit:
-            <select className="zk-razeni" aria-label="Řazení zákazníků" value={razeni} onChange={(e) => onRazeni(e.target.value as RazeniZakazniku)}>
-              {RAZENI.map((r) => <option key={r.id} value={r.id}>{r.nazev}</option>)}
+            {tr("Řadit:")}
+            <select className="zk-razeni" aria-label={tr("Řazení zákazníků")} value={razeni} onChange={(e) => onRazeni(e.target.value as RazeniZakazniku)}>
+              {RAZENI.map((r) => <option key={r.id} value={r.id}>{trD(r.nazev)}</option>)}
             </select>
           </label>
         </div>
       </div>
 
-      {loading && radky.length === 0 && <div className="zk-prazdne">Načítání zákazníků…</div>}
+      {loading && radky.length === 0 && <div className="zk-prazdne">{tr("Načítání zákazníků…")}</div>}
       {error && (
         <div className="zk-chyba" role="alert">
-          Zákazníky se nepodařilo načíst: {error}
-          {onRetry && <div style={{ marginTop: 8 }}><Button size="sm" onClick={onRetry}>Zkusit znovu</Button></div>}
+          {tr("Zákazníky se nepodařilo načíst: {error}", { error })}
+          {onRetry && <div style={{ marginTop: 8 }}><Button size="sm" onClick={onRetry}>{tr("Zkusit znovu")}</Button></div>}
         </div>
       )}
 
       {!error && !(loading && radky.length === 0) && (
-        <div data-tour="customers-seznam" role="list" aria-label="Zákazníci">
+        <div data-tour="customers-seznam" role="list" aria-label={tr("Zákazníci")}>
           {zobrazene.map(({ zakaznik: c, duvod }, i) => {
             const s = souhrn(c.id);
             const firma = c.company?.trim();
             const tagy = stitky.length > 0 ? stitkyZakaznika(c.id) : [];
-            const radka = duvod ?? [c.phone, !firma ? c.email : c.ico ? `IČO ${c.ico}` : null, c.addressCity].filter(Boolean).join(" · ");
+            const radka = duvod ?? [c.phone, !firma ? c.email : c.ico ? tr("IČO {ico}", { ico: c.ico }) : null, c.addressCity].filter(Boolean).join(" · ");
             return (
               <button
                 key={c.id}
@@ -177,7 +180,7 @@ export function CustomerList({
                 <span className="zk-avatar" data-barva={barvaAvataru(c.id)} aria-hidden>{inicialy(c.name || "?")}</span>
                 <span style={{ minWidth: 0 }}>
                   <span className="zk-jmeno" style={{ display: "block" }}>
-                    {c.name || "Bez jména"}
+                    {c.name || tr("Bez jména")}
                     {firma && <small> · {firma}</small>}
                     {tagy.length > 0 && (
                       <span className="zk-radek-tagy">
@@ -192,11 +195,11 @@ export function CustomerList({
                 </span>
                 <span className="zk-vpravo">
                   {s.otevrene > 0 ? (
-                    <span className="zk-stitek zk-stitek--otevrena">{s.otevrene === 1 ? "otevřená" : `${s.otevrene} otevřené`}</span>
+                    <span className="zk-stitek zk-stitek--otevrena">{s.otevrene === 1 ? tr("otevřená") : tr("{pocet} otevřené", { pocet: s.otevrene })}</span>
                   ) : duplicity.has(c.id) ? (
-                    <span className="zk-stitek zk-stitek--pozor">duplicita?</span>
+                    <span className="zk-stitek zk-stitek--pozor">{tr("duplicita?")}</span>
                   ) : !c.phone ? (
-                    <span className="zk-stitek zk-stitek--pozor">bez telefonu</span>
+                    <span className="zk-stitek zk-stitek--pozor">{tr("bez telefonu")}</span>
                   ) : (
                     <b>{pocetZakazek(s.pocet)}</b>
                   )}
@@ -209,7 +212,7 @@ export function CustomerList({
           {radky.length > videt && (
             <div ref={konecRef} className="zk-dalsi">
               <Button size="sm" variant="ghost" onClick={() => setVidet((v) => v + DAVKA * 5)}>
-                Zobrazit další ({(radky.length - videt).toLocaleString("cs-CZ")})
+                {tr("Zobrazit další ({pocet})", { pocet: cisloText(radky.length - videt) })}
               </Button>
             </div>
           )}
@@ -217,31 +220,33 @@ export function CustomerList({
           {radky.length === 0 && (
             celkem === 0 ? (
               <div className="zk-prazdne">
-                <b>Zatím žádní zákazníci</b>
-                Zákazník se do adresáře přidá sám, jakmile na něj založíte zakázku – jméno a telefon stačí zadat jednou.
-                Hotový seznam odjinud nahrajete z Excelu nebo CSV.
+                <Tr t="<b>Zatím žádní zákazníci</b>Zákazník se do adresáře přidá sám, jakmile na něj založíte zakázku – jméno a telefon stačí zadat jednou. Hotový seznam odjinud nahrajete z Excelu nebo CSV." b={(o) => <b>{o}</b>} />
                 {(onNovaZakazka || onImport) && (
                   <div className="zk-akce">
-                    {onNovaZakazka && <Button variant="primary" size="sm" onClick={onNovaZakazka}>Založit zakázku</Button>}
-                    {onImport && <Button size="sm" onClick={onImport}>Import ze souboru</Button>}
+                    {onNovaZakazka && <Button variant="primary" size="sm" onClick={onNovaZakazka}>{tr("Založit zakázku")}</Button>}
+                    {onImport && <Button size="sm" onClick={onImport}>{tr("Import ze souboru")}</Button>}
                   </div>
                 )}
               </div>
             ) : (
               <div className="zk-prazdne" data-prazdny-vysledek>
-                <b>Nic nenalezeno</b>
+                <b>{tr("Nic nenalezeno")}</b>
                 {(() => {
-                  const kde = [filtr !== "vse" ? `ve filtru „${filtrNazev}“` : null, stitekNazev ? `se štítkem „${stitekNazev}“` : null].filter(Boolean).join(" a ");
-                  return dotaz && kde
-                    ? `Hledáte „${dotaz.trim()}“ jen ${kde}.`
-                    : dotaz
-                      ? "Zkuste jiné jméno, telefon, IČO nebo zařízení."
-                      : `${kde.charAt(0).toUpperCase()}${kde.slice(1)} teď nikdo není.`;
+                  const filtrem = filtr !== "vse" && filtrNazev ? trD(filtrNazev) : null;
+                  if (!filtrem && !stitekNazev) return tr("Zkuste jiné jméno, telefon, IČO nebo zařízení.");
+                  // Celé věty: každý jazyk skládá filtr a štítek jinak.
+                  const h = { dotaz: dotaz.trim(), filtr: filtrem ?? "", stitek: stitekNazev ?? "" };
+                  if (dotaz) {
+                    if (filtrem && stitekNazev) return tr("Hledáte „{dotaz}“ jen ve filtru „{filtr}“ a se štítkem „{stitek}“.", h);
+                    return filtrem ? tr("Hledáte „{dotaz}“ jen ve filtru „{filtr}“.", h) : tr("Hledáte „{dotaz}“ jen se štítkem „{stitek}“.", h);
+                  }
+                  if (filtrem && stitekNazev) return tr("Ve filtru „{filtr}“ a se štítkem „{stitek}“ teď nikdo není.", h);
+                  return filtrem ? tr("Ve filtru „{filtr}“ teď nikdo není.", h) : tr("Se štítkem „{stitek}“ teď nikdo není.", h);
                 })()}
                 <div className="zk-akce">
-                  {filtr !== "vse" && <Button size="sm" onClick={() => onFiltr("vse")}>Zrušit filtr</Button>}
-                  {stitekFiltr && <Button size="sm" onClick={() => onStitekFiltr(null)}>Všechny štítky</Button>}
-                  {dotaz && <Button size="sm" onClick={() => onDotaz("")}>Vymazat hledání</Button>}
+                  {filtr !== "vse" && <Button size="sm" onClick={() => onFiltr("vse")}>{tr("Zrušit filtr")}</Button>}
+                  {stitekFiltr && <Button size="sm" onClick={() => onStitekFiltr(null)}>{tr("Všechny štítky")}</Button>}
+                  {dotaz && <Button size="sm" onClick={() => onDotaz("")}>{tr("Vymazat hledání")}</Button>}
                 </div>
               </div>
             )

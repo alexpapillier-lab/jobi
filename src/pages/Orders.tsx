@@ -141,6 +141,9 @@ import { PrichoziObjednavky } from "./Orders/PrichoziObjednavky";
 import { kdyOdmenyProText } from "../lib/odmeny";
 import { useRezimStrankovani } from "../hooks/useRezimStrankovani";
 import { nactiStranku, hraniceTerminu, type RadekStranky } from "./Orders/serverovySeznam";
+import { tr, trD } from "../i18n/preklad";
+import { kcText } from "../i18n/format";
+import { Tr } from "../i18n/Tr";
 
 export { safeLoadCompanyData } from "../lib/companyData";
 export { safeLoadDocumentsConfig } from "../lib/documentHelpers";
@@ -327,7 +330,7 @@ export default function Orders({
   const toastReserveShortages = useCallback((shortages: ReserveShortage[]) => {
     if (shortages.length === 0) return;
     const text = shortages
-      .map((s) => `Díl „${s.name}“ není skladem (rezervováno ${s.reservedTotal}, skladem ${s.stock})`)
+      .map((s) => tr("Díl „{name}“ není skladem (rezervováno {reservedTotal}, skladem {stock})", { name: s.name, reservedTotal: s.reservedTotal, stock: s.stock }))
       .join("; ");
     showToast(text, "info");
   }, []);
@@ -859,7 +862,7 @@ export default function Orders({
    * a zařízením původní zakázky (z okna Vytvořit reklamaci).
    */
   const zalozitPlacenouOpravu = (t: TicketEx): boolean => {
-    if (isDraftDirty(newDraft) && !window.confirm(`Máte rozepsanou novou zakázku. Nahradit ji údaji ze zakázky ${t.code ?? ""}?`)) return false;
+    if (isDraftDirty(newDraft) && !window.confirm(tr("Máte rozepsanou novou zakázku. Nahradit ji údaji ze zakázky {code}?", { code: t.code ?? "" }))) return false;
     setNewDraft((prev) => ({
       ...defaultDraft(),
       branchId: prev.branchId,
@@ -878,6 +881,7 @@ export default function Orders({
         deviceLabel: t.deviceLabel ?? "",
         serialOrImei: t.serialOrImei ?? "",
         devicePasscode: t.devicePasscode ?? "",
+        // bez-prekladu: poznámka se ukládá k zakázce
         deviceNote: t.code ? `Placená oprava po záruce – navazuje na zakázku ${t.code}` : "Placená oprava po záruce",
       }],
     }));
@@ -981,10 +985,10 @@ export default function Orders({
     () => dostupneDalsiFiltry.map((klic) => ({
       klic,
       moznosti:
-        MOZNOSTI_PEVNE[klic] ? MOZNOSTI_PEVNE[klic]!
-        : klic === "technik" ? [...clenove.clenove.map((c) => ({ value: c.userId, label: c.jmeno })), { value: NIC, label: "Nepřiděleno" }]
-        : klic === "typZarizeni" ? [...typyZarizeniAktivni.map((t) => ({ value: t.id, label: t.nazev })), { value: NIC, label: "Bez typu" }]
-        : [{ value: NIC, label: nazevHlavniFirmy || "Hlavní firma" }, ...firmy.map((f) => ({ value: f.id, label: f.nazev }))],
+        MOZNOSTI_PEVNE[klic] ? MOZNOSTI_PEVNE[klic]!.map((m) => ({ value: m.value, label: trD(m.label) }))
+        : klic === "technik" ? [...clenove.clenove.map((c) => ({ value: c.userId, label: c.jmeno })), { value: NIC, label: tr("Nepřiděleno") }]
+        : klic === "typZarizeni" ? [...typyZarizeniAktivni.map((t) => ({ value: t.id, label: t.nazev })), { value: NIC, label: tr("Bez typu") }]
+        : [{ value: NIC, label: nazevHlavniFirmy || tr("Hlavní firma") }, ...firmy.map((f) => ({ value: f.id, label: f.nazev }))],
     })),
     [dostupneDalsiFiltry, clenove.clenove, typyZarizeniAktivni, firmy, nazevHlavniFirmy],
   );
@@ -1456,35 +1460,39 @@ export default function Orders({
   /* Změna firmy (IČO) u zakázky nebo reklamace. Už vytištěné doklady a
      vystavená faktura zůstávají na původní firmu – proto potvrzení. */
   const zmenFirmu = useCallback((druh: "zakazka" | "reklamace", id: string, firmaId: string | null) => {
-    const nazev = firmaId ? (firmy.find((f) => f.id === firmaId)?.nazev ?? "vybraná firma") : (nazevHlavniFirmy || "hlavní firma");
+    const nazev = firmaId ? (firmy.find((f) => f.id === firmaId)?.nazev ?? tr("vybraná firma")) : (nazevHlavniFirmy || tr("hlavní firma"));
     const maFakturu = druh === "zakazka" && !!invoiceIdByTicketId[id];
-    if (!window.confirm(`Převést ${druh === "zakazka" ? "zakázku" : "reklamaci"} na firmu „${nazev}“?\n\nNové doklady vyjdou na tuto firmu. Co už je vytištěné${maFakturu ? " a vystavená faktura" : ""}, zůstává na původní firmu.`)) return;
+    if (!window.confirm(druh !== "zakazka"
+      ? tr("Převést reklamaci na firmu „{nazev}“?\n\nNové doklady vyjdou na tuto firmu. Co už je vytištěné, zůstává na původní firmu.", { nazev })
+      : maFakturu
+        ? tr("Převést zakázku na firmu „{nazev}“?\n\nNové doklady vyjdou na tuto firmu. Co už je vytištěné a vystavená faktura, zůstává na původní firmu.", { nazev })
+        : tr("Převést zakázku na firmu „{nazev}“?\n\nNové doklady vyjdou na tuto firmu. Co už je vytištěné, zůstává na původní firmu.", { nazev }))) return;
     if (druh === "zakazka") {
       const prev = cloudTicketsRef.current.find((t) => t.id === id)?.firmaId ?? null;
       setCloudTickets((list) => list.map((x) => (x.id === id ? { ...x, firmaId, firmaRucne: true, firmaPravidloId: null } : x)));
       void nastavFirmuZakazky("tickets", id, firmaId, pravidlaFiremZapnuta).then((res) => {
         if (!res.error) {
-          showToast(`Zakázka převedena na firmu ${nazev}.`, "success");
+          showToast(tr("Zakázka převedena na firmu {nazev}.", { nazev }), "success");
           // Zákazník už má doklad na původní firmu → výzva k novému tisku (štítek v detailu zůstává).
           void nactiVydaneDoklady(id).then((doklady) => {
             const zamek = zamekFirmy(doklady, firmaId);
             if (zamek.jinaFirma && zamek.posledni) {
-              const puvodni = zamek.posledni.firmaId ? (firmy.find((f) => f.id === zamek.posledni?.firmaId)?.nazev ?? "jiná firma") : (nazevHlavniFirmy || "hlavní firma");
+              const puvodni = zamek.posledni.firmaId ? (firmy.find((f) => f.id === zamek.posledni?.firmaId)?.nazev ?? tr("jiná firma")) : (nazevHlavniFirmy || tr("hlavní firma"));
               showToast(textJineFirmy(zamek.posledni, puvodni), "info");
             }
           });
           return;
         }
         setCloudTickets((list) => list.map((x) => (x.id === id ? { ...x, firmaId: prev } : x)));
-        showToast(`Změna firmy se nepodařila: ${res.error}`, "error");
+        showToast(tr("Změna firmy se nepodařila: {error}", { error: res.error }), "error");
       });
     } else {
       const prev = cloudClaims.find((c) => c.id === id)?.firma_id ?? null;
       setCloudClaims((list) => list.map((c) => (c.id === id ? { ...c, firma_id: firmaId } : c)));
       void nastavFirmuZakazky("warranty_claims", id, firmaId).then((res) => {
-        if (!res.error) { showToast(`Reklamace převedena na firmu ${nazev}.`, "success"); return; }
+        if (!res.error) { showToast(tr("Reklamace převedena na firmu {nazev}.", { nazev }), "success"); return; }
         setCloudClaims((list) => list.map((c) => (c.id === id ? { ...c, firma_id: prev } : c)));
-        showToast(`Změna firmy se nepodařila: ${res.error}`, "error");
+        showToast(tr("Změna firmy se nepodařila: {error}", { error: res.error }), "error");
       });
     }
   }, [firmy, nazevHlavniFirmy, invoiceIdByTicketId, cloudClaims, setCloudClaims, pravidlaFiremZapnuta]);
@@ -1492,23 +1500,25 @@ export default function Orders({
   /** Zpět na pravidla: server firmu přepočítá (i u zakázky s dokladem – je to výslovná volba). */
   const firmaPodlePravidel = useCallback((id: string) => {
     const maFakturu = !!invoiceIdByTicketId[id];
-    if (!window.confirm(`Nechat firmu zakázky určit pravidla?\n\nPravidla firmu přepočítají a zakázka už nebude mít ručně vybranou firmu.${maFakturu ? " Vystavená faktura zůstává na původní firmu." : ""}`)) return;
+    if (!window.confirm(maFakturu
+      ? tr("Nechat firmu zakázky určit pravidla?\n\nPravidla firmu přepočítají a zakázka už nebude mít ručně vybranou firmu. Vystavená faktura zůstává na původní firmu.")
+      : tr("Nechat firmu zakázky určit pravidla?\n\nPravidla firmu přepočítají a zakázka už nebude mít ručně vybranou firmu."))) return;
     void firmaZakazkyPodlePravidel(id).then((res) => {
-      if (res.error) { showToast(`Změna firmy se nepodařila: ${res.error}`, "error"); return; }
+      if (res.error) { showToast(tr("Změna firmy se nepodařila: {error}", { error: res.error }), "error"); return; }
       setCloudTickets((list) => list.map((x) => (x.id === id ? { ...x, firmaId: res.firmaId ?? null, firmaRucne: false, firmaPravidloId: res.pravidloId ?? null } : x)));
-      const nazev = res.firmaId ? (firmy.find((f) => f.id === res.firmaId)?.nazev ?? "vybraná firma") : (nazevHlavniFirmy || "hlavní firma");
-      showToast(`Firma podle pravidel: ${nazev}.`, "success");
+      const nazev = res.firmaId ? (firmy.find((f) => f.id === res.firmaId)?.nazev ?? tr("vybraná firma")) : (nazevHlavniFirmy || tr("hlavní firma"));
+      showToast(tr("Firma podle pravidel: {nazev}.", { nazev }), "success");
     });
   }, [firmy, nazevHlavniFirmy, invoiceIdByTicketId]);
 
   const setClaimStatus = async (claimId: string, next: string) => {
     const prev = cloudClaims.find((c) => c.id === claimId);
     if (prev && (prev.converted_ticket_id || prev.status === STAV_PREVEDENO)) {
-      showToast("Reklamace je převedená na zakázku – stav už nejde měnit.", "info");
+      showToast(tr("Reklamace je převedená na zakázku – stav už nejde měnit."), "info");
       return;
     }
     if (!statusKeysSet.has(next)) {
-      showToast("Neplatný status pro tento servis (obnovte statusy).", "error");
+      showToast(tr("Neplatný status pro tento servis (obnovte statusy)."), "error");
       return;
     }
     const completedAt = isFinal(next) ? new Date().toISOString() : null;
@@ -1597,6 +1607,7 @@ export default function Orders({
    * takže se poznává podle názvu. Při přechodu do něj se servis zeptá proč
    * (StornoDialog) a odpověď uloží do historie; stav se změní až po potvrzení.
    */
+  // bez-prekladu: stavy si servis pojmenovává sám, poznávají se podle českého slova
   const jeStornoStav = (key: string) => /cancel|storno/i.test(key) || /storn|zruš|nerealiz|neopraven|odmítn/i.test(getByKey(key)?.label ?? "");
 
   const setTicketStatus = async (ticketId: string, next: string) => {
@@ -1659,7 +1670,7 @@ export default function Orders({
     reportError({
       code: "orders.cancel_reason_failed",
       error: posledniChyba,
-      userMessage: "Zakázka je zrušená, ale důvod se nepodařilo zapsat do historie.",
+      userMessage: tr("Zakázka je zrušená, ale důvod se nepodařilo zapsat do historie."),
       source: "Orders.potvrdStorno",
       serviceId: activeServiceId,
     });
@@ -1668,7 +1679,7 @@ export default function Orders({
   const provedZmenuStavu = async (ticketId: string, next: string): Promise<boolean> => {
     // Guard: check if selectedStatusKey is valid (exists in statuses array)
     if (!statusKeysSet.has(next)) {
-      showToast("Neplatný status pro tento servis (obnovte statusy).", "error");
+      showToast(tr("Neplatný status pro tento servis (obnovte statusy)."), "error");
       return false;
     }
 
@@ -1703,7 +1714,7 @@ export default function Orders({
             if (!res) return;
             if (res.shortages.length > 0) {
               const chybelo = res.shortages.map((s) => `${s.name} ×${s.missing}`).join(", ");
-              showToast(`Odečteno ze skladu, chybělo: ${chybelo}`, "info");
+              showToast(tr("Odečteno ze skladu, chybělo: {chybelo}", { chybelo }), "info");
             }
             if (res.consumed > 0) void refreshTicketReservations(ticketId);
           });
@@ -1714,7 +1725,7 @@ export default function Orders({
           prevStatus && isFinal(String(prevStatus)) && !isFinal(next) &&
           ticketReservations.ticketId === ticketId && ticketReservations.rows.some((r) => r.status === "consumed")
         ) {
-          showToast("Díly odečtené ze skladu se vrácením stavu nevracejí – případně je naskladněte ručně.", "info");
+          showToast(tr("Díly odečtené ze skladu se vrácením stavu nevracejí – případně je naskladněte ručně."), "info");
         }
 
         const config = await loadDocumentsConfigFromDB(activeServiceId);
@@ -1784,11 +1795,11 @@ export default function Orders({
         setCloudTickets((prev) => prev.map((t) => (t.id === ticketId ? ({ ...t, status: prevStatus as any, statusChangedAt: prevStatusChangedAt } as TicketEx) : t)));
 
         console.error("[change_ticket_status] error", err);
-        const errorMessage = err?.message || "Neznámá chyba";
+        const errorMessage = err?.message || tr("Neznámá chyba");
         if (errorMessage.includes("Not authorized") || errorMessage.includes("permission")) {
-          showToast("Nemáte oprávnění měnit status zakázky", "error");
+          showToast(tr("Nemáte oprávnění měnit status zakázky"), "error");
         } else {
-        showToast(`Chyba při změně statusu: ${errorMessage}`, "error");
+        showToast(tr("Chyba při změně statusu: {errorMessage}", { errorMessage }), "error");
         }
         return false;
       }
@@ -1843,7 +1854,7 @@ export default function Orders({
         return false;
       }
       if (uiCfg.orders.customerPhoneRequired && !(upravene.customerPhone ?? detailedTicket.customerPhone ?? "").trim()) {
-        showToast("Telefon zákazníka je povinný. Vyplňte ho před uložením.", "error");
+        showToast(tr("Telefon zákazníka je povinný. Vyplňte ho před uložením."), "error");
         return false;
       }
 
@@ -1949,13 +1960,13 @@ export default function Orders({
     const { data: karta } = id
       ? await (supabase.from("customers") as any).select(SLOUPCE_KARTY).eq("id", id).eq("service_id", activeServiceId).maybeSingle()
       : { data: null };
-    if (!karta) throw new Error("Kartu nového zákazníka se nepodařilo najít ani založit. Zakázka se neuložila, zkuste to znovu.");
+    if (!karta) throw new Error(tr("Kartu nového zákazníka se nepodařilo najít ani založit. Zakázka se neuložila, zkuste to znovu."));
     const upravene = upravyProJinehoZakaznika(zaklad, editedTicket, karta as KartaZakaznika);
     // Do formuláře taky: po neúspěšném uložení se už neptat a nic neztratit.
     setEditedTicket(upravene);
     setDotazJinyZakaznik(null);
     const ok = await ulozZakazku(detailedTicket, zaklad, upravene);
-    if (ok && !zapisSkoncilVeFronteRef.current) showToast(`Zakázka je teď u zákazníka ${upravene.customerName ?? ""}.`, "success");
+    if (ok && !zapisSkoncilVeFronteRef.current) showToast(tr("Zakázka je teď u zákazníka {customerName}.", { customerName: upravene.customerName ?? "" }), "success");
   }, [detailedTicket, editedTicket, activeServiceId, ulozZakazku]);
 
   const handleCloseDetail = useCallback(async () => {
@@ -1975,7 +1986,7 @@ export default function Orders({
     const hasEditingClaimChanges = isEditingClaim && formularZmenen(formularReklamaceRef.current, editedClaim as Record<string, unknown>);
 
     if (hasEditingChanges || hasEditingClaimChanges) {
-      showToast("Máte neuložené změny. Uložte nebo zrušte úpravy.", "error");
+      showToast(tr("Máte neuložené změny. Uložte nebo zrušte úpravy."), "error");
       prejitNaRef.current = null;
       return;
     }
@@ -2000,9 +2011,9 @@ export default function Orders({
           return;
         }
         // Nad změnou, která teprve čeká ve frontě, by „uloženo“ byla lež.
-        if (!zapisSkoncilVeFronteRef.current) showToast("Změny uloženy", "success");
+        if (!zapisSkoncilVeFronteRef.current) showToast(tr("Změny uloženy"), "success");
       } catch (err) {
-        showToast("Chyba při ukládání změn: " + (err instanceof Error ? err.message : "Neznámá chyba"), "error");
+        showToast(tr("Chyba při ukládání změn: {chyba}", { chyba: err instanceof Error ? err.message : tr("Neznámá chyba") }), "error");
         prejitNaRef.current = null;
         return;
       }
@@ -2125,7 +2136,7 @@ export default function Orders({
       e.preventDefault();
       saveTicketChanges().then((ok) => {
         if (!ok) return;
-        if (!zapisSkoncilVeFronteRef.current) showToast("Změny uloženy", "success");
+        if (!zapisSkoncilVeFronteRef.current) showToast(tr("Změny uloženy"), "success");
         const page = returnToPage;
         const customerId = returnToCustomerIdRef.current;
         setDetailId(null);
@@ -2199,7 +2210,7 @@ export default function Orders({
     const cerstva = vPameti?.uplna && (vPameti.version ?? 0) >= (k.zDb.version ?? 0) ? vPameti : cerstvaSRozepsanym(k.zDb);
     setKonfliktUpravy(null);
     const ok = await ulozZakazku(cerstva, k.zDb);
-    if (ok && !zapisSkoncilVeFronteRef.current) showToast("Změny uloženy", "success");
+    if (ok && !zapisSkoncilVeFronteRef.current) showToast(tr("Změny uloženy"), "success");
   }, [konfliktUpravy, cerstvaSRozepsanym, ulozZakazku, cloudTicketsRef]);
 
   /** Konflikt → Načíst jeho verzi: zahodit rozepsaný formulář a vyplnit ho znovu z databáze. */
@@ -2211,7 +2222,7 @@ export default function Orders({
     originalTicketRef.current = JSON.parse(JSON.stringify(cerstva));
     naplnFormular(cerstva);
     setKonfliktUpravy(null);
-    showToast("Načtena aktuální verze zakázky, rozepsané úpravy formuláře jsou zahozené.", "info");
+    showToast(tr("Načtena aktuální verze zakázky, rozepsané úpravy formuláře jsou zahozené."), "info");
   }, [konfliktUpravy, refetchTicketById, cerstvaSRozepsanym, naplnFormular]);
 
   // Konec úprav (Uložit, Zrušit) – základ patří jen k probíhajícím úpravám.
@@ -2290,7 +2301,7 @@ export default function Orders({
         if (first && rezervaceId) {
           nastavStavRezervace(rezervaceId, "converted", first.id)
             .then((zmeneno) => {
-              if (!zmeneno) showToast("Rezervaci mezitím někdo vyřídil; zakázka je založená.", "info");
+              if (!zmeneno) showToast(tr("Rezervaci mezitím někdo vyřídil; zakázka je založená."), "info");
               window.dispatchEvent(new CustomEvent("jobsheet:rezervace-zmena"));
             })
             .catch((e) => devLog("[rezervace] označení převedené selhalo", e));
@@ -2301,7 +2312,7 @@ export default function Orders({
           const sid = activeServiceId;
           prevedObjednavku(objednavkaId, first.id)
             .then(async (zmeneno) => {
-              if (!zmeneno) showToast("Objednávku mezitím někdo vyřídil; zakázka je založená.", "info");
+              if (!zmeneno) showToast(tr("Objednávku mezitím někdo vyřídil; zakázka je založená."), "info");
               window.dispatchEvent(new CustomEvent("jobsheet:objednavky-zmena"));
               if (zmeneno && sid) void odesliWebhookyHned(sid);
               // Převod mohl na zakázku zapsat elektronický souhlas (a zvednout
@@ -2313,7 +2324,7 @@ export default function Orders({
             })
             .catch((e) => {
               devLog("[objednavky] převod selhal", e);
-              showToast("Zakázka je založená, ale objednávku se nepodařilo označit jako převedenou.", "error");
+              showToast(tr("Zakázka je založená, ale objednávku se nepodařilo označit jako převedenou."), "error");
             });
         }
         const config = await loadDocumentsConfigFromDB(activeServiceId);
@@ -2372,8 +2383,8 @@ export default function Orders({
       const zdroj = claim.source_ticket_id ? await zajistiPlnouZakazku(claim.source_ticket_id) : null;
       const handoff = getHandoffOptions();
       const draft = reklamaceNaZakazku(claim, {
-        handoffDefault: handoff.receiveMethods.includes("Osobně") ? "Osobně" : "",
-        handbackDefault: handoff.returnMethods.includes("Osobně") ? "Osobně" : "",
+        handoffDefault: handoff.receiveMethods.includes("Osobně") ? "Osobně" : "", // bez-prekladu: uložená hodnota
+        handbackDefault: handoff.returnMethods.includes("Osobně") ? "Osobně" : "", // bez-prekladu: uložená hodnota
         zdrojKod: zdroj?.code ?? null,
         // Diagnostika reklamace se píše do zdrojové zakázky (DetailReklamace).
         zdrojDiagnostika: zdroj?.uplna ? (zdroj.diagnosticText ?? null) : null,
@@ -2401,7 +2412,7 @@ export default function Orders({
           setEditedClaim({});
           setDetailClaimId(null);
           setDetailId(t.id);
-          if (uzavrena) showToast(`Reklamace ${claim.code} je převedená na zakázku ${t.code ?? ""}`, "success");
+          if (uzavrena) showToast(tr("Reklamace {code} je převedená na zakázku {code2}", { code: claim.code, code2: t.code ?? "" }), "success");
           const config = await loadDocumentsConfigFromDB(activeServiceId);
           if (config?.autoPrint?.ticketListOnCreate) printTicket(t, activeServiceId).then(() => {});
           if (activeServiceId) void runTicketCreatedAutomations(activeServiceId, t.id);
@@ -2427,11 +2438,11 @@ export default function Orders({
     dokoncitOdlozeneZapisyOprav();
     const zakazka = await zajistiPlnouZakazku(id);
     if (!zakazka) {
-      showToast("Napojenou zakázku se nepodařilo načíst.", "error");
+      showToast(tr("Napojenou zakázku se nepodařilo načíst."), "error");
       return;
     }
     if (!zakazka.diagnosticText?.trim() && !(zakazka.diagnosticPhotos?.length) && !(zakazka.diagnosticPhotosBefore?.length)) {
-      showToast("Reklamace zatím nemá diagnostiku.", "info");
+      showToast(tr("Reklamace zatím nemá diagnostiku."), "info");
       return;
     }
     // Číslo reklamace v hlavičce, původní zakázka pod ním (řádek „Původní zakázka“).
@@ -2453,7 +2464,7 @@ export default function Orders({
     if (!zaklad) return;
     const sid = activeServiceId ?? undefined;
     if (!sid) {
-      showToast("Vyberte servis pro tisk.", "error");
+      showToast(tr("Vyberte servis pro tisk."), "error");
       return;
     }
     // Rozepsané zákroky se před tiskem dopíšou; tiskne se to, co je na
@@ -2513,7 +2524,7 @@ export default function Orders({
     // Šedý štítek: odkud zakázka je, když to není vybraná pobočka (v pohledu
     // „Všechny pobočky“ vždy). Oranžový: kde fyzicky je, když ne doma.
     pobocka: hasBranches && t.branchId && t.branchId !== activeBranchId ? (branchById(t.branchId)?.name ?? null) : null,
-    umisteni: zasilkyZapnuty && hasBranches ? stitekUmisteni(umisteniZakazky(t), (id) => branchById(id)?.name ?? "jiná pobočka", (z) => odkudCestuji.get(z)) : null,
+    umisteni: zasilkyZapnuty && hasBranches ? stitekUmisteni(umisteniZakazky(t), (id) => branchById(id)?.name ?? tr("jiná pobočka"), (z) => odkudCestuji.get(z)) : null,
     umisteniVaruje: zasilkyZapnuty && hasBranches ? dniBezZmenyJinde(t, nastaveniZasilek.upozorneniDni) : null,
     requestedRepair: t.requestedRepair,
     createdAt: t.createdAt,
@@ -2833,15 +2844,16 @@ export default function Orders({
             return (
               <div role="status" style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 12, padding: "10px 14px", borderRadius: 12, border: "1px solid color-mix(in srgb, var(--warning) 45%, transparent)", background: "var(--warning-soft)", color: "var(--text)", fontSize: 14 }}>
                 <div style={{ flex: "1 1 260px" }}>
-                  <strong>Zákazník má půjčené náhradní zařízení:</strong> {z.nazev}{z.seriove ? ` (SN ${z.seriove})` : ""}.
-                  {" "}Při vydání si ho převezměte zpět{kauce ? ` a vraťte kauci ${kauce.toLocaleString("cs-CZ")} Kč` : ""}.
+                  {kauce
+                    ? <Tr t="<strong>Zákazník má půjčené náhradní zařízení:</strong> {nazev}. Při vydání si ho převezměte zpět a vraťte kauci {kauce}." strong={(o) => <strong>{o}</strong>} nazev={z.nazev + (z.seriove ? ` (SN ${z.seriove})` : "")} kauce={kcText(kauce)} />
+                    : <Tr t="<strong>Zákazník má půjčené náhradní zařízení:</strong> {nazev}. Při vydání si ho převezměte zpět." strong={(o) => <strong>{o}</strong>} nazev={z.nazev + (z.seriove ? ` (SN ${z.seriove})` : "")} />}
                 </div>
                 <button
                   type="button"
                   onClick={() => void ulozZapujcku(detailedTicket.id, doplnKdo(z, { ...z, vraceno: dnesDatum() }, { id: session?.user?.id, jmeno: userProfile?.nickname }))}
                   style={{ border: "1px solid var(--border)", background: "var(--panel)", color: "var(--text)", borderRadius: 10, padding: "6px 12px", fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}
                 >
-                  Převzato zpět
+                  {tr("Převzato zpět")}
                 </button>
               </div>
             );
@@ -3003,14 +3015,14 @@ export default function Orders({
       />
       <ConfirmDialog
         open={deleteDialogOpen}
-        title="Smazat zakázku"
-        message="Opravdu chcete tuto zakázku přesunout do smazaných?"
-        confirmLabel="Smazat"
-        cancelLabel="Zrušit"
+        title={tr("Smazat zakázku")}
+        message={tr("Opravdu chcete tuto zakázku přesunout do smazaných?")}
+        confirmLabel={tr("Smazat")}
+        cancelLabel={tr("Zrušit")}
         variant="danger"
         onConfirm={async () => {
           if (!deleteTicketId || !supabase || !activeServiceId) {
-            throw new Error("Chyba: není připojení k databázi");
+            throw new Error(tr("Chyba: není připojení k databázi"));
           }
           
           const { error } = await (supabase as any).rpc("soft_delete_ticket", {
@@ -3022,7 +3034,7 @@ export default function Orders({
             throw error;
           }
           
-          showToast("Zakázka smazána", "success");
+          showToast(tr("Zakázka smazána"), "success");
           /* Ze seznamu hned, ne až po přenačtení. Měkké smazání je z pohledu
              databáze obyčejná úprava řádku, takže živá aktualizace ho jako
              zmizení nepozná – zakázka po smazání dál svítila v seznamu
@@ -3052,10 +3064,10 @@ export default function Orders({
 
       <ConfirmDialog
         open={neodeslanyKomentar != null}
-        title="Neodeslaný komentář"
-        message="U zakázky máš rozepsaný interní komentář, který ještě není uložený. Odeslat ho, nebo zahodit?"
-        confirmLabel="Odeslat"
-        cancelLabel="Zahodit"
+        title={tr("Neodeslaný komentář")}
+        message={tr("U zakázky máš rozepsaný interní komentář, který ještě není uložený. Odeslat ho, nebo zahodit?")}
+        confirmLabel={tr("Odeslat")}
+        cancelLabel={tr("Zahodit")}
         onConfirm={async () => {
           const id = neodeslanyKomentar;
           if (!id) return;
@@ -3078,10 +3090,10 @@ export default function Orders({
 
       <ConfirmDialog
         open={deleteClaimDialogOpen}
-        title="Smazat reklamaci"
-        message="Opravdu chcete smazat tuto reklamaci? Tato akce je nevratná."
-        confirmLabel="Smazat"
-        cancelLabel="Zrušit"
+        title={tr("Smazat reklamaci")}
+        message={tr("Opravdu chcete smazat tuto reklamaci? Tato akce je nevratná.")}
+        confirmLabel={tr("Smazat")}
+        cancelLabel={tr("Zrušit")}
         variant="danger"
         onConfirm={async () => {
           if (!deleteClaimId) return;
@@ -3121,12 +3133,12 @@ export default function Orders({
 
       <ConfirmDialog
         open={!!prevodReklamace}
-        title="Není to reklamace – založit zakázku?"
+        title={tr("Není to reklamace – založit zakázku?")}
         message={prevodReklamace
-          ? `Z reklamace ${prevodReklamace.code} vznikne nová zakázka ve stavu Přijato s datem přijetí reklamace, zákazníkem, zařízením (včetně IMEI, značky a modelu), popisem závady, stavem zařízení, příslušenstvím, přijímacími fotkami, reklamovanými opravami v diagnostice a komentáři. Reklamace se uzavře stavem „Převedeno na zakázku“ a odkáže na novou zakázku. Převod nejde vrátit ani zopakovat.`
+          ? tr("Z reklamace {code} vznikne nová zakázka ve stavu Přijato s datem přijetí reklamace, zákazníkem, zařízením (včetně IMEI, značky a modelu), popisem závady, stavem zařízení, příslušenstvím, přijímacími fotkami, reklamovanými opravami v diagnostice a komentáři. Reklamace se uzavře stavem „Převedeno na zakázku“ a odkáže na novou zakázku. Převod nejde vrátit ani zopakovat.", { code: prevodReklamace.code })
           : ""}
-        confirmLabel="Založit zakázku"
-        cancelLabel="Zrušit"
+        confirmLabel={tr("Založit zakázku")}
+        cancelLabel={tr("Zrušit")}
         onConfirm={async () => {
           const claim = prevodReklamace;
           setPrevodReklamace(null);
@@ -3163,12 +3175,12 @@ export default function Orders({
           setCloudTickets((list) => list.map((x) => (x.id === t.id ? { ...x, branchId: b.id } : x)));
           void setTicketBranch(t.id, b.id).then((res) => {
             if (!res.error) {
-              showToast(`Zakázka přesunuta na pobočku ${b.name}`, "success");
+              showToast(tr("Zakázka přesunuta na pobočku {name}", { name: b.name }), "success");
               return;
             }
             if (jeTrvalaChyba(res.error)) {
               setCloudTickets((list) => list.map((x) => (x.id === t.id ? { ...x, branchId: prev } : x)));
-              showToast(`Přesun se nepodařil: ${res.error}`, "error");
+              showToast(tr("Přesun se nepodařil: {error}", { error: res.error }), "error");
               return;
             }
             /* Výpadek spojení: přesun zůstane na obrazovce a fronta ho dopíše.
@@ -3179,11 +3191,11 @@ export default function Orders({
               tabulka: "tickets",
               id: t.id,
               data: { branch_id: b.id },
-              popis: `Přesun na pobočku · ${popisZakazky(t.id)}`,
+              popis: tr("Přesun na pobočku · {id}", { id: popisZakazky(t.id) }),
               serviceId: activeServiceIdRef.current,
               chyba: res.error,
             });
-            showToast("Spojení vypadlo – přesun se uloží sám, jakmile bude připojení.", "info");
+            showToast(tr("Spojení vypadlo – přesun se uloží sám, jakmile bude připojení."), "info");
           });
         }}
       />
@@ -3226,10 +3238,10 @@ export default function Orders({
       )}
       <ConfirmDialog
         open={!!dotazJinyZakaznik && isEditing && dotazJinyZakaznik.ticketId === detailId}
-        title="Je to jiný zákazník?"
-        message={`Změnili jste jméno i telefon (${dotazJinyZakaznik?.pred ?? ""} → ${dotazJinyZakaznik?.po ?? ""}). Pokud je to někdo jiný, zakázka se přesune na jeho kartu a údaje původního zákazníka se z ní odstraní. Pokud jen opravujete údaje, karta zůstane.`}
-        confirmLabel="Je to jiný zákazník"
-        cancelLabel="Jen opravuji údaje"
+        title={tr("Je to jiný zákazník?")}
+        message={tr("Změnili jste jméno i telefon ({pred} → {po}). Pokud je to někdo jiný, zakázka se přesune na jeho kartu a údaje původního zákazníka se z ní odstraní. Pokud jen opravujete údaje, karta zůstane.", { pred: dotazJinyZakaznik?.pred ?? "", po: dotazJinyZakaznik?.po ?? "" })}
+        confirmLabel={tr("Je to jiný zákazník")}
+        cancelLabel={tr("Jen opravuji údaje")}
         onConfirm={ulozJinehoZakaznika}
         onCancel={() => void ulozStejnehoZakaznika()}
         onDismiss={() => setDotazJinyZakaznik(null)}

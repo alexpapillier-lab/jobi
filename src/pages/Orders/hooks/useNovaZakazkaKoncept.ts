@@ -37,6 +37,7 @@ import {
 } from "../koncept";
 import { isEmailValid, isPhoneValid, isZipValid, isIcoValid } from "../formatovani";
 import type { NewOrderDraft, OrdersProps, PolozkaQrFoceni } from "../typy";
+import { tr, trN } from "../../../i18n/preklad";
 
 type Vstup = {
   activeServiceId: string | null;
@@ -176,14 +177,14 @@ export function useNovaZakazkaKoncept({
     // Rozepsanou zakázku nepřepisovat bez dotazu.
     // Pojistka: rezervace patří ke svému servisu, i kdyby záměr přežil přepnutí.
     const r = newOrderPrefill.rezervace && newOrderPrefill.rezervace.service_id === activeServiceId ? newOrderPrefill.rezervace : undefined;
-    if (r && isDraftDirty(newDraft) && !window.confirm("Máte rozepsanou novou zakázku. Nahradit ji údaji z rezervace?")) {
+    if (r && isDraftDirty(newDraft) && !window.confirm(tr("Máte rozepsanou novou zakázku. Nahradit ji údaji z rezervace?"))) {
       onNewOrderPrefillConsumed();
       return;
     }
     // Objednávka z webu (API, formulář): stejná cesta, mapování v lib/objednavky.
     const o = newOrderPrefill.objednavka && newOrderPrefill.objednavka.service_id === activeServiceId ? newOrderPrefill.objednavka : undefined;
     if (o) {
-      if (isDraftDirty(newDraft) && !window.confirm(`Máte rozepsanou novou zakázku. Nahradit ji údaji z objednávky ${o.externi_cislo}?`)) {
+      if (isDraftDirty(newDraft) && !window.confirm(tr("Máte rozepsanou novou zakázku. Nahradit ji údaji z objednávky {externi_cislo}?", { externi_cislo: o.externi_cislo }))) {
         onNewOrderPrefillConsumed();
         return;
       }
@@ -212,6 +213,7 @@ export function useNovaZakazkaKoncept({
           // Model z ceníku má přednost: podle názvu se pak nabídnou opravy z ceníku.
           deviceLabel: r.model_name || r.device_label,
           requestedRepair: r.repair_name ?? "",
+          // bez-prekladu: poznámka se ukládá k zakázce
           deviceNote: [r.model_name && r.model_name !== r.device_label ? `Zákazník uvedl: ${r.device_label}` : "", r.note ? `Z rezervace: ${r.note}` : ""].filter(Boolean).join(" · "),
           estimatedPrice: r.price_estimate ?? undefined,
           // Termín z rezervace + délka opravy z ceníku = předpokládané dokončení.
@@ -250,12 +252,12 @@ export function useNovaZakazkaKoncept({
           .eq("service_id", activeServiceId)
           .single();
 
-        if (error || !data) throw error ?? new Error("Zákazník nenalezen");
+        if (error || !data) throw error ?? new Error(tr("Zákazník nenalezen"));
         const zakaznik = data as ZakaznikDoKonceptu;
         const rozepsany = newDraftRef.current;
         if (konceptJinehoZakaznika(rozepsany, zakaznik)) {
-          const koho = rozepsany.customerName.trim() || "jiného zákazníka";
-          if (window.confirm(`Máte rozepsanou zakázku (${koho}). Zahodit ji a začít novou pro zákazníka ${zakaznik.name ?? ""}?`)) {
+          const koho = rozepsany.customerName.trim() || tr("jiného zákazníka");
+          if (window.confirm(tr("Máte rozepsanou zakázku ({koho}). Zahodit ji a začít novou pro zákazníka {name}?", { koho, name: zakaznik.name ?? "" }))) {
             discardNewOrderRef.current();
             setNewDraft((prev) => konceptSeZakaznikem({ ...defaultDraft(), branchId: prev.branchId }, zakaznik));
           }
@@ -264,7 +266,7 @@ export function useNovaZakazkaKoncept({
         }
       } catch (err) {
         console.error("[Orders] Error loading customer for prefill:", err);
-        showToast("Údaje zákazníka se nepodařilo načíst. Vyhledejte ho ve formuláři podle jména nebo telefonu.", "error");
+        showToast(tr("Údaje zákazníka se nepodařilo načíst. Vyhledejte ho ve formuláři podle jména nebo telefonu."), "error");
       }
       // Okno příjmu se otevře až s načtenými údaji zákazníka. Dřív se otevíralo
       // souběžně s načítáním a při pomalejší odpovědi zůstalo prázdné.
@@ -569,21 +571,21 @@ export function useNovaZakazkaKoncept({
   const errors = useMemo(() => {
     const e: Record<string, string> = {};
     newDraft.devices.forEach((dev, i) => {
-      if (!dev.deviceLabel.trim()) e[`deviceLabel_${i}`] = "Vyplňte zařízení.";
+      if (!dev.deviceLabel.trim()) e[`deviceLabel_${i}`] = tr("Vyplňte zařízení.");
       // Záruční oprava bez data nákupu ani dokladu se u dodavatele neuplatní.
-      if (chybiPodkladZaruky(dev)) e[`zaruka_${i}`] = "U záruční opravy vyplňte datum nákupu nebo doklad o koupi.";
+      if (chybiPodkladZaruky(dev)) e[`zaruka_${i}`] = tr("U záruční opravy vyplňte datum nákupu nebo doklad o koupi.");
       // Vlastní pole typu: povinné jde vždy splnit „zákazník neví“.
       if (dev.deviceType) {
         const typ = typyZarizeni.find((t) => t.id === dev.deviceType);
-        if (Object.keys(chybyHodnot(typ, dev.deviceFields ?? {})).length > 0) e[`poleZarizeni_${i}`] = "Doplňte údaje zařízení, nebo zaškrtněte „zákazník neví“.";
+        if (Object.keys(chybyHodnot(typ, dev.deviceFields ?? {})).length > 0) e[`poleZarizeni_${i}`] = tr("Doplňte údaje zařízení, nebo zaškrtněte „zákazník neví“.");
       }
     });
     const phoneRequired = customerPhoneRequired;
-    if (phoneRequired && !newDraft.customerPhone.trim()) e.customerPhone = "Telefon je povinný.";
-    else if (!isPhoneValid(newDraft.customerPhone)) e.customerPhone = "Telefon vypadá neplatně.";
-    if (!isEmailValid(newDraft.customerEmail)) e.customerEmail = "E-mail vypadá neplatně.";
-    if (!isZipValid(newDraft.addressZip)) e.addressZip = "PSČ musí mít 5 číslic.";
-    if (!isIcoValid(newDraft.ico)) e.ico = "IČO musí mít 8 číslic.";
+    if (phoneRequired && !newDraft.customerPhone.trim()) e.customerPhone = tr("Telefon je povinný.");
+    else if (!isPhoneValid(newDraft.customerPhone)) e.customerPhone = tr("Telefon vypadá neplatně.");
+    if (!isEmailValid(newDraft.customerEmail)) e.customerEmail = tr("E-mail vypadá neplatně.");
+    if (!isZipValid(newDraft.addressZip)) e.addressZip = tr("PSČ musí mít 5 číslic.");
+    if (!isIcoValid(newDraft.ico)) e.ico = tr("IČO musí mít 8 číslic.");
     return e;
   }, [newDraft, customerPhoneRequired, typyZarizeni]);
 
@@ -595,14 +597,14 @@ export function useNovaZakazkaKoncept({
   const createBlockedReason = useMemo(() => {
     const keys = Object.keys(errors);
     if (keys.length === 0) return null;
-    if (keys.some((k) => k.startsWith("deviceLabel_"))) return "Chybí zařízení";
-    if (keys.some((k) => k.startsWith("zaruka_"))) return "Chybí podklad záruky";
-    if (keys.some((k) => k.startsWith("poleZarizeni_"))) return "Chybí údaj zařízení";
-    if (errors.customerPhone) return errors.customerPhone === "Telefon je povinný." ? "Chybí telefon" : "Neplatný telefon";
-    if (errors.customerEmail) return "Neplatný e-mail";
-    if (errors.addressZip) return "Neplatné PSČ";
-    if (errors.ico) return "Neplatné IČO";
-    return "Zkontrolujte vyplněné údaje";
+    if (keys.some((k) => k.startsWith("deviceLabel_"))) return tr("Chybí zařízení");
+    if (keys.some((k) => k.startsWith("zaruka_"))) return tr("Chybí podklad záruky");
+    if (keys.some((k) => k.startsWith("poleZarizeni_"))) return tr("Chybí údaj zařízení");
+    if (errors.customerPhone) return errors.customerPhone === tr("Telefon je povinný.") ? tr("Chybí telefon") : tr("Neplatný telefon");
+    if (errors.customerEmail) return tr("Neplatný e-mail");
+    if (errors.addressZip) return tr("Neplatné PSČ");
+    if (errors.ico) return tr("Neplatné IČO");
+    return tr("Zkontrolujte vyplněné údaje");
   }, [errors]);
 
   /**
@@ -683,8 +685,7 @@ export function useNovaZakazkaKoncept({
         setDraftCapturePreviewUrls((prev) => {
           const added = Math.max(0, data.urls!.length - prev.length);
           if (showAddedToast && added > 0) {
-            const suffix = added === 1 ? "fotka" : added >= 2 && added <= 4 ? "fotky" : "fotek";
-            showToast(`Načteno ${added} ${suffix} z mobilu`, "success");
+            showToast(trN(added, "Načteno {n} fotka z mobilu", "Načteno {n} fotky z mobilu", "Načteno {n} fotek z mobilu"), "success");
           }
           return data.urls!;
         });

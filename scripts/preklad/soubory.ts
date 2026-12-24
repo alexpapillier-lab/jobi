@@ -39,7 +39,10 @@ export function rozdel(hesla: Heslo[]): { oblast: string; skupina: number; radky
 /** Přečte odpověď: naše řádky, `{ "k_…": "English" }`, i zabalené do ``` nebo s řečí kolem. */
 export function prectiOdpoved(text: string): Map<string, string> {
   const bloky = [...text.matchAll(/```(?:json)?\s*([\s\S]*?)```/g)].map((m) => m[1]);
-  const kusy = bloky.length ? bloky : [text];
+  // Čistý JSON se nedělí: ``` může být i uvnitř překladu.
+  let cely = false;
+  try { JSON.parse(text); cely = true; } catch { /* odpověď s řečí kolem */ }
+  const kusy = bloky.length && !cely ? bloky : [text];
   const out = new Map<string, string>();
   for (const kus of kusy) {
     const od = kus.search(/[[{]/), po = Math.max(kus.lastIndexOf("]"), kus.lastIndexOf("}"));

@@ -3,6 +3,7 @@
  * listu, Excelu…). Oddělovač se pozná sám (středník, čárka, tabulátor),
  * uvozovky podle RFC 4180, BOM z Excelu se zahodí.
  */
+import { trText } from "../i18n/preklad";
 export type CsvTabulka = { hlavicka: string[]; radky: string[][]; oddelovac: string };
 
 export function poznejOddelovac(prvniRadek: string): string {
@@ -80,18 +81,19 @@ export const ZKRACENE_CISLO = /^\d([.,]\d+)?E\+\d+$/i;
 export type PoleZakaznika = "name" | "phone" | "email" | "company" | "ico" | "dic" | "address_street" | "address_city" | "address_zip" | "note";
 
 export const POPIS_POLE: Record<PoleZakaznika, string> = {
-  name: "Jméno",
-  phone: "Telefon",
-  email: "E-mail",
-  company: "Firma",
-  ico: "IČO",
-  dic: "DIČ",
-  address_street: "Ulice",
-  address_city: "Město",
-  address_zip: "PSČ",
-  note: "Poznámka",
+  name: trText("Jméno"),
+  phone: trText("Telefon"),
+  email: trText("E-mail"),
+  company: trText("Firma"),
+  ico: trText("IČO"),
+  dic: trText("DIČ"),
+  address_street: trText("Ulice"),
+  address_city: trText("Město"),
+  address_zip: trText("PSČ"),
+  note: trText("Poznámka"),
 };
 
+// bez-prekladu-od: názvy sloupců v souboru zákazníka
 const VZORY: Array<[PoleZakaznika, RegExp]> = [
   ["phone", /^(tel|telefon|phone|mobil|mobile)|^(číslo|cislo)\s*(tel|mobil)/i],
   ["email", /mail/i],
@@ -104,6 +106,8 @@ const VZORY: Array<[PoleZakaznika, RegExp]> = [
   ["note", /^(pozn|note|komentář|komentar)/i],
   ["name", /^(jméno|jmeno|zákazník|zakaznik|name|customer|příjmení|prijmeni|kontakt)/i],
 ];
+
+// bez-prekladu-do
 
 /** Odhadne, který sloupec je které pole; nepoznané sloupce zůstanou nepřiřazené. */
 export function odhadniMapovani(hlavicka: string[]): Array<PoleZakaznika | null> {

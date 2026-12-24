@@ -23,6 +23,7 @@ import { border, card } from "./styly";
 import { CastDetailuProvider } from "./castDetailu";
 import { useNovyVzhled } from "../../theme/useNovyVzhled";
 import { useIsNarrow } from "../../hooks/useIsNarrow";
+import { tr } from "../../i18n/preklad";
 
 type Props = {
   detailId: string | null;
@@ -135,11 +136,11 @@ export function DetailZakazky({
       <div data-detail-nacita style={{ ...card, marginTop: 16, color: "var(--muted)", fontSize: 13, display: "flex", alignItems: "center", gap: 10 }}>
         {nedotazenaZakazka === detailId ? (
           <>
-            <span>Zakázku se nepodařilo načíst – zkontrolujte připojení.</span>
-            <Button variant="soft" onClick={() => { setNedotazenaZakazka(null); void zajistiPlnouZakazku(detailId!); }}>Zkusit znovu</Button>
+            <span>{tr("Zakázku se nepodařilo načíst – zkontrolujte připojení.")}</span>
+            <Button variant="soft" onClick={() => { setNedotazenaZakazka(null); void zajistiPlnouZakazku(detailId!); }}>{tr("Zkusit znovu")}</Button>
           </>
         ) : (
-          <span>Načítám zakázku…</span>
+          <span>{tr("Načítám zakázku…")}</span>
         )}
       </div>
     )}
@@ -153,7 +154,7 @@ export function DetailZakazky({
                 <CastDetailuProvider value="hlavni">{prehled}{dalsiKarty}</CastDetailuProvider>
                 {komentare}
               </div>
-              <aside className="zk-detail__bok" aria-label="Zákazník a přidělení">
+              <aside className="zk-detail__bok" aria-label={tr("Zákazník a přidělení")}>
                 <CastDetailuProvider value="bok">{prehled}{dalsiKarty}</CastDetailuProvider>
               </aside>
             </div>

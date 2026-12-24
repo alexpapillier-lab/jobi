@@ -3,6 +3,8 @@ import { Button } from "../ui";
 import { SectionHeading } from "../SectionHeading";
 import { ChatIcon } from "../icons";
 import { formatCZ, type TicketComment } from "./types";
+import { tr } from "../../i18n/preklad";
+import { Tr } from "../../i18n/Tr";
 
 const border = "1px solid var(--border)";
 
@@ -56,7 +58,7 @@ export function TicketComments({
   return (
     <div style={{ ...card, marginTop: 16 }}>
       <SectionHeading icon={<ChatIcon size={16} />} size="sm">
-        Interní komentáře (chat)
+        {tr("Interní komentáře (chat)")}
       </SectionHeading>
 
       <div style={{ marginTop: 10, display: "grid", gap: 10 }}>
@@ -124,7 +126,7 @@ export function TicketComments({
                         color: "var(--muted)",
                       }}
                     >
-                      Připnuto
+                      {tr("Připnuto")}
                     </div>
                   )}
                 </div>
@@ -143,17 +145,17 @@ export function TicketComments({
                       cursor: "pointer",
                       fontFamily: "inherit",
                     }}
-                    title={c.pinned ? "Odepnout" : "Připnout"}
+                    title={c.pinned ? tr("Odepnout") : tr("Připnout")}
                   >
-                    {c.pinned ? "Odepnout" : "Připnout"}
+                    {c.pinned ? tr("Odepnout") : tr("Připnout")}
                   </button>
                   {isOwn && onEdit && !isEditing && (
                     <button
                       onClick={() => startEdit(c)}
                       style={{ padding: "8px 10px", borderRadius: 12, border, background: "var(--panel)", color: "var(--text)", fontWeight: 950, cursor: "pointer", fontFamily: "inherit" }}
-                      title="Upravit komentář"
+                      title={tr("Upravit komentář")}
                     >
-                      Upravit
+                      {tr("Upravit")}
                     </button>
                   )}
                 </div>
@@ -172,8 +174,8 @@ export function TicketComments({
                     }}
                   />
                   <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-                    <Button variant="soft" size="sm" onClick={() => setEditingId(null)}>Zrušit</Button>
-                    <Button variant="primary" size="sm" onClick={() => void saveEdit()} disabled={!editText.trim()}>Uložit</Button>
+                    <Button variant="soft" size="sm" onClick={() => setEditingId(null)}>{tr("Zrušit")}</Button>
+                    <Button variant="primary" size="sm" onClick={() => void saveEdit()} disabled={!editText.trim()}>{tr("Uložit")}</Button>
                   </div>
                 </div>
               ) : (
@@ -183,14 +185,14 @@ export function TicketComments({
           );
         })}
 
-        {comments.length === 0 && <div style={{ color: "var(--muted)" }}>Zatím žádné komentáře.</div>}
+        {comments.length === 0 && <div style={{ color: "var(--muted)" }}>{tr("Zatím žádné komentáře.")}</div>}
 
         <div style={{ display: "grid", gap: 8 }}>
           <textarea
             value={draft}
             onChange={(e) => onDraftChange(ticketId, e.target.value)}
             style={{ ...baseFieldTextArea, minHeight: 90 }}
-            placeholder="Napiš interní komentář k zakázce…"
+            placeholder={tr("Napiš interní komentář k zakázce…")}
             onKeyDown={(e) => {
               // Enter odešle jako v chatu, Shift+Enter udělá nový řádek.
               // Při psaní s diakritikou přes IME (isComposing) Enter jen potvrzuje znak.
@@ -203,10 +205,10 @@ export function TicketComments({
 
           <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center" }}>
             <div style={{ color: "var(--muted)", fontSize: 12 }}>
-              <b>Enter</b> odešle, <b>Shift+Enter</b> nový řádek.
+              <Tr t="<b>Enter</b> odešle, <b2>Shift+Enter</b2> nový řádek." b={(o) => <b>{o}</b>} b2={(o) => <b>{o}</b>} />
             </div>
             <Button variant="primary" onClick={() => onAdd(ticketId)}>
-              Přidat komentář
+              {tr("Přidat komentář")}
             </Button>
           </div>
         </div>

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui";
 import { BARVY_STITKU, nazevStitku, seraditStitky, stitekExistuje, type BarvaStitku, type Stitek } from "./slouceni";
+import { tr, trD } from "../../i18n/preklad";
 
 /** Barevný štítek (v seznamu i na kartě). */
 export function StitekPill({ stitek, maly, onOdebrat }: { stitek: Stitek; maly?: boolean; onOdebrat?: () => void }) {
@@ -8,7 +9,7 @@ export function StitekPill({ stitek, maly, onOdebrat }: { stitek: Stitek; maly?:
     <span className={`zk-tag${maly ? " zk-tag--maly" : ""}`} data-barva-stitku={stitek.color} data-stitek={stitek.name}>
       {stitek.name}
       {onOdebrat && (
-        <button type="button" className="zk-tag__x" aria-label={`Odebrat štítek ${stitek.name}`} onClick={onOdebrat}>×</button>
+        <button type="button" className="zk-tag__x" aria-label={tr("Odebrat štítek {nazev}", { nazev: stitek.name })} onClick={onOdebrat}>×</button>
       )}
     </span>
   );
@@ -81,10 +82,10 @@ export function StitkyZakaznika({ stitky, prirazene, smiUpravovat, onPrepnout, o
       {smiUpravovat && (
         <div className="zk-menu" ref={ref}>
           <button type="button" className="zk-tag zk-tag--pridat" aria-haspopup="dialog" aria-expanded={otevreno} onClick={() => setOtevreno((o) => !o)}>
-            + Štítek
+            {tr("+ Štítek")}
           </button>
           {otevreno && (
-            <div ref={nabidkaRef} className="zk-menu__obsah zk-tagy-nabidka" role="dialog" aria-label="Štítky zákazníka">
+            <div ref={nabidkaRef} className="zk-menu__obsah zk-tagy-nabidka" role="dialog" aria-label={tr("Štítky zákazníka")}>
               {stitky.length > 0 && (
                 <div className="zk-tagy-nabidka__seznam">
                   {seraditStitky(stitky).map((s) => (
@@ -104,26 +105,26 @@ export function StitkyZakaznika({ stitky, prirazene, smiUpravovat, onPrepnout, o
                 </div>
               )}
               <div className="zk-tagy-nabidka__novy">
-                <div className="zk-formular-skupina" style={{ margin: "4px 0 6px" }}>Nový štítek</div>
+                <div className="zk-formular-skupina" style={{ margin: "4px 0 6px" }}>{tr("Nový štítek")}</div>
                 <div className="zk-hledani" style={{ padding: "0 8px" }}>
                   <input
-                    aria-label="Název nového štítku"
-                    placeholder="Např. Stálý zákazník"
+                    aria-label={tr("Název nového štítku")}
+                    placeholder={tr("Např. Stálý zákazník")}
                     maxLength={40}
                     value={novy}
                     onChange={(e) => setNovy(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void zalozit(); } }}
                   />
                 </div>
-                <div className="zk-barvy" role="radiogroup" aria-label="Barva štítku">
+                <div className="zk-barvy" role="radiogroup" aria-label={tr("Barva štítku")}>
                   {BARVY_STITKU.map((b) => (
                     <button
                       key={b.id}
                       type="button"
                       role="radio"
                       aria-checked={barva === b.id}
-                      aria-label={b.nazev}
-                      title={b.nazev}
+                      aria-label={trD(b.nazev)}
+                      title={trD(b.nazev)}
                       className="zk-barva"
                       data-barva-stitku={b.id}
                       onClick={() => setBarva(b.id)}
@@ -131,7 +132,7 @@ export function StitkyZakaznika({ stitky, prirazene, smiUpravovat, onPrepnout, o
                   ))}
                 </div>
                 <Button size="sm" variant="primary" disabled={!nazev || pracuji} onClick={() => void zalozit()} style={{ width: "100%" }}>
-                  {existujici ? (prirazene.has(existujici.id) ? "Už přiřazeno" : `Přiřadit „${existujici.name}“`) : "Založit a přiřadit"}
+                  {existujici ? (prirazene.has(existujici.id) ? tr("Už přiřazeno") : tr("Přiřadit „{nazev}“", { nazev: existujici.name })) : tr("Založit a přiřadit")}
                 </Button>
               </div>
             </div>

@@ -13,6 +13,7 @@ import { NIC_SE_NEZMENILO, nicSeNezmenilo } from "./nicSeNezmenilo";
 import { getSupabaseClient } from "./supabaseClient";
 import { reportSilent } from "./reportError";
 import { fetchAllPages } from "./fetchAllPages";
+import { tr, trText } from "../i18n/preklad";
 
 export type PurchaseOrderStatus = "draft" | "ordered" | "received" | "cancelled";
 
@@ -75,7 +76,7 @@ export type Reservation = {
  */
 export type PoVysledek<T> = { data: T; error?: string; nedostupne?: boolean };
 
-export const HLASKA_NEDOSTUPNE = "Objednávky nejsou na serveru zapnuté";
+export const HLASKA_NEDOSTUPNE = trText("Objednávky nejsou na serveru zapnuté");
 
 type DbChyba = { code?: string; message?: string; details?: string } | null | undefined;
 
@@ -102,7 +103,7 @@ function jeUnikatniKolize(err: DbChyba): boolean {
 
 function selhani<T>(prazdne: T, err: DbChyba): PoVysledek<T> {
   if (jeChybaChybejicihoObjektu(err)) return { data: prazdne, nedostupne: true, error: err?.message };
-  return { data: prazdne, error: err?.message ?? "Neznámá chyba" };
+  return { data: prazdne, error: err?.message ?? tr("Neznámá chyba") };
 }
 
 function bezKlienta<T>(prazdne: T): PoVysledek<T> {
@@ -219,7 +220,7 @@ export async function saveSupplier(serviceId: string | null, s: SupplierInput): 
   const supabase = getSupabaseClient();
   if (!supabase || !serviceId) return bezKlienta(null);
   const name = s.name.trim();
-  if (!name) return { data: null, error: "Název dodavatele je povinný" };
+  if (!name) return { data: null, error: tr("Název dodavatele je povinný") };
   const radek = {
     id: s.id ?? uuid(),
     service_id: serviceId,
@@ -370,7 +371,7 @@ export async function createOrder(
       }
       vlozeno = res.data as OrderRow;
     }
-    if (!vlozeno) return { data: null, error: "Číslo objednávky se nepodařilo přidělit" };
+    if (!vlozeno) return { data: null, error: tr("Číslo objednávky se nepodařilo přidělit") };
 
     let polozky: PurchaseOrderItem[] = [];
     const platne = items.filter((it) => it.productId && it.qty > 0);
@@ -411,7 +412,7 @@ export async function updateOrder(order: PurchaseOrder, patch: OrderPatch): Prom
   const supabase = getSupabaseClient();
   if (!supabase) return bezKlienta(null);
   if (patch.status && patch.status !== order.status && !PRECHODY[order.status].includes(patch.status)) {
-    return { data: null, error: `Objednávku ve stavu „${order.status}“ nejde přepnout na „${patch.status}“` };
+    return { data: null, error: tr("Objednávku ve stavu „{status}“ nejde přepnout na „{novy}“", { status: order.status, novy: String(patch.status) }) };
   }
   const radek: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (patch.note !== undefined) radek.note = patch.note?.trim() || null;
@@ -438,7 +439,7 @@ export async function updateOrder(order: PurchaseOrder, patch: OrderPatch): Prom
 export async function deleteOrder(order: PurchaseOrder): Promise<PoVysledek<boolean>> {
   const supabase = getSupabaseClient();
   if (!supabase) return bezKlienta(false);
-  if (order.status !== "draft") return { data: false, error: "Smazat jde jen návrh objednávky" };
+  if (order.status !== "draft") return { data: false, error: tr("Smazat jde jen návrh objednávky") };
   try {
     const items = await (supabase.from("inventory_purchase_order_items") as any).delete().eq("order_id", order.id);
     if (items.error) return selhani(false, items.error);
@@ -544,6 +545,7 @@ export function onOrderQty(orders: PurchaseOrder[]): Map<string, number> {
 
 /* ---------- text objednávky pro schránku a e-mail ---------- */
 
+// bez-prekladu-od: text objednávky pro dodavatele
 export function textObjednavky(
   order: { number: string; note: string | null; items: { productId: string; qty: number }[] },
   supplier: Supplier | null,
@@ -559,6 +561,7 @@ export function textObjednavky(
   const pata = order.note ? ["", `Poznámka: ${order.note}`] : [];
   return [...hlava, "", ...radky, ...pata].join("\n");
 }
+// bez-prekladu-do
 
 /* ---------- rezervace dílů ze zakázky ---------- */
 /*
@@ -638,7 +641,7 @@ export async function reserveForRepair(
       reserved: cislo(d.reserved, 0),
       shortages: shortages.map((s: any) => ({
         productId: String(s?.product_id ?? ""),
-        name: String(s?.name ?? "Díl"),
+        name: String(s?.name ?? tr("Díl")),
         stock: cislo(s?.stock, 0),
         reservedTotal: cislo(s?.reserved_total, 0),
       })),
@@ -688,7 +691,7 @@ export async function consumeTicketReservations(ticketId: string, warehouseId?: 
       consumed: cislo(d.consumed, 0),
       shortages: shortages.map((s: any) => ({
         productId: String(s?.product_id ?? ""),
-        name: String(s?.name ?? "Díl"),
+        name: String(s?.name ?? tr("Díl")),
         requested: cislo(s?.requested, 0),
         consumed: cislo(s?.consumed, 0),
         missing: cislo(s?.missing, 0),
@@ -734,7 +737,7 @@ export async function loadTicketReservations(ticketId: string): Promise<TicketRe
       qty: cislo(r.qty, 1),
       status: r.status,
       repairEntryId: r.repair_entry_id ?? null,
-      productName: names.get(r.product_id) ?? "Neznámý díl",
+      productName: names.get(r.product_id) ?? tr("Neznámý díl"),
       createdAt: r.created_at,
     }));
   } catch (e) {
@@ -883,7 +886,7 @@ export async function objednatDilProZakazku(
 ): Promise<PoVysledek<PurchaseOrder | null>> {
   const supabase = getSupabaseClient();
   if (!supabase || !serviceId) return bezKlienta(null);
-  if (!item.productId || !(item.qty > 0)) return { data: null, error: "Chybí díl nebo množství" };
+  if (!item.productId || !(item.qty > 0)) return { data: null, error: tr("Chybí díl nebo množství") };
   try {
     let dotaz = (supabase.from("inventory_purchase_orders") as any)
       .select(ORDER_COLS)

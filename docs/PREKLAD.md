@@ -43,7 +43,7 @@ Kdo změní český text v převedené části, změní i klíč: kontrola si ř
 
 ### Porovnání před převodem a po něm
 
-- Scénář obrazovky stojí na `e2e-vykon/mock/preklad.ts` (`prohlidka`). `PREKLAD_JAZYKY=cs PREKLAD_OTISK=<složka>` uloží texty a snímky; první běh patří **před** převod. Potom `node scripts/preklad/porovnej-otisky.ts <před> <po>`.
+- Scénář obrazovky stojí na `e2e-vykon/mock/preklad.ts` (`prohlidka`). `PREKLAD_JAZYKY=cs PREKLAD_OTISK=<složka>` uloží texty a snímky; první běh patří **před** převod. Potom `node scripts/preklad/porovnej-otisky.ts <před> <po>`. Po anglickém běhu ještě `node scripts/preklad/stejne-texty.ts <cs> <en>`: vypíše texty stejné v obou jazycích, protože česká slova bez háčků a čárek kontrola „zbylá čeština“ nepozná.
 - `node scripts/preklad/porovnej-zdroj.ts <větev>` porovná české texty přímo v kódu, i ty, které scénář neukáže. Zbýt smějí jen věty, které se schválně spojily.
 
 ### Co zůstává česky i v převedeném souboru
@@ -56,6 +56,9 @@ Kdo změní český text v převedené části, změní i klíč: kontrola si ř
 
 - `npm run preklad:export` uloží texty bez překladu do `~/Downloads/jobi-preklad-en` (soubory JSON, zadání pro ChatGPT se slovníčkem, návod).
 - `npm run preklad:import` načte odpovědi ze složky `2-hotove`. Překlad se ztracenou proměnnou, značkou nebo tvarem čísla odmítne, dlouhé a podezřelé vypíše. `--zkouska` nic nezapíše.
+- Texty, jejichž obrazovka ještě není převedená, jdou do zásoby `scripts/preklad/navrhy-en.json`. Ta se do aplikace nebalí, takže nezvětšuje stahování a nikdo neuvidí překlad, který člověk nečetl. Vložené skripty a stránky se nepřebírají vůbec.
+- Při převodu obrazovky vypíše `npm run preklad:navrhy` návrhy pro chybějící texty a `-- --zapis` je přesune do slovníku. Potom je přečtěte v diffu a slaďte se slovníkem: ChatGPT píše „Could not“ a „Handover method“, slovník „Couldn’t“ a „Return method“.
+- Přebírá se jen část `aplikace`. Části `pravni` (souhlasy, GDPR, záruky, daně, EET), `zakaznikum` (SMS, e-maily, portál, doklady, výchozí hodnoty servisu) a `strojove` (hledaná slova, hodnoty pro program) čekají na rozhodnutí. Česká hledaná slova musí fungovat dál, anglická se k nim jen přidají.
 - Klíč `k_…` se počítá z českého textu, takže vydrží přesun souboru i převod na `tr()`. Export jde spustit i nad nepřevedenými částmi; překlad pak čeká ve slovníku. Výjimkou jsou věty, které se při převodu spojí nebo rozdělí. Ty se objeví v dalším exportu.
 
 ## Mapa: kolik čeho je
@@ -115,8 +118,9 @@ Právní texty (obchodní podmínky, GDPR, záruční podmínky) se strojově ne
 
 ## Pořadí prací
 
-1. **Hotovo:** základ, kontroly, export a import, Kalendář, menu, Dnes, hlášky a chyby.
-2. Zákazníci, Zakázky, společná okna (po menších PR).
+1. **Hotovo:** základ, kontroly, export a import, Kalendář, menu, Dnes, hlášky a chyby, Zákazníci, seznam zakázek.
+2. Příjem zakázky (okno Nová zakázka), detail zakázky, reklamace a historie, První kroky – hotovo. Dál společná okna (po menších PR).
+   V detailu zůstává česky vlákno SMS (`SmsChat`, přijde se SMS chaty) a platba s automatickou fakturou (`ZaplatitZakazku`, `AutoFakturaUpozorneni`, až po náběhu EET). Česky se dál ukládají důvody storna, názvy oprav, poznámky a diagnostika při převodu reklamace a texty zpráv zákazníkům; česky zůstávají i řádky automatické faktury v historii a výchozí kontrolní seznamy podle oboru.
 3. Kódy chyb místo znění a stav s vlastností „storno“.
 4. Sklad, Zařízení, Statistiky, zásilky, SMS chaty.
 5. Nastavení a průvodci; přepínač jazyka u účtu, stále jen pro majitele.

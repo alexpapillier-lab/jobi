@@ -6,6 +6,8 @@ import { showToast } from "../Toast";
 import { type DevicesData, type InventoryData } from "../../lib/catalogStorage";
 import { type PerformedRepair } from "./types";
 import { technikPrace } from "../../lib/rootOwner";
+import { tr } from "../../i18n/preklad";
+import { cisloText, kcText } from "../../i18n/format";
 
 export function PerformedRepairItem({
   repair,
@@ -60,7 +62,7 @@ export function PerformedRepairItem({
     const costs = ctiCisloZPole(costsValue);
     const time = ctiCisloZPole(timeValue);
     if (price === null || costs === null || time === null) {
-      if (!tise) showToast(`${price === null ? "Cena" : costs === null ? "Náklady" : "Čas"} není číslo – opravte ho a uložte znovu.`, "error");
+      if (!tise) showToast(price === null ? tr("Cena není číslo – opravte ho a uložte znovu.") : costs === null ? tr("Náklady není číslo – opravte ho a uložte znovu.") : tr("Čas není číslo – opravte ho a uložte znovu."), "error");
       return null;
     }
     const cas = Math.round(time);
@@ -88,7 +90,7 @@ export function PerformedRepairItem({
     e.preventDefault();
     if (!ulozitProZakazku()) return;
     setIsEditing(false);
-    showToast("Uloženo", "success");
+    showToast(tr("Uloženo"), "success");
   };
 
   // Find repair in catalog by ID or by name
@@ -117,12 +119,11 @@ export function PerformedRepairItem({
         <div style={{ flex: 1 }}>
           <div style={{ fontWeight: 700, fontSize: 13, color: "var(--text)" }}>{repair.name}</div>
           {repair.type === "selected" && (
-            <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>Z katalogu</div>
+            <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>{tr("Z katalogu")}</div>
           )}
           {repair.type === "hourly" && (
             <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>
-              Hodinová práce · {(repair.hodiny ?? 0).toLocaleString("cs-CZ")} h × {(repair.sazba ?? 0).toLocaleString("cs-CZ")} Kč/h
-              {technikPrace(repair) ? ` · ${technikPrace(repair)}` : ""}
+              {tr("Hodinová práce · {hodiny} h × {sazba}/h", { hodiny: cisloText(repair.hodiny ?? 0), sazba: kcText(repair.sazba ?? 0) })}{technikPrace(repair) ? ` · ${technikPrace(repair)}` : ""}
             </div>
           )}
           {/* Odměny týmu: prémie je jen za opravu nabídnutou navíc, ne za tu, se kterou zákazník přišel. */}
@@ -130,11 +131,11 @@ export function PerformedRepairItem({
             <button
               type="button"
               onClick={() => onUpdateFields(repair.id, { nabidnuto: !repair.nabidnuto })}
-              title={repair.nabidnuto ? "Oprava nabídnutá zákazníkovi navíc – počítá se do odměn. Kliknutím zrušíte." : "Zatím se do odměn nepočítá. Kliknutím označíte jako nabídnutou zákazníkovi navíc – odměna se připíše podle nastavení odměn (výchozí po vydání zakázky)."}
+              title={repair.nabidnuto ? tr("Oprava nabídnutá zákazníkovi navíc – počítá se do odměn. Kliknutím zrušíte.") : tr("Zatím se do odměn nepočítá. Kliknutím označíte jako nabídnutou zákazníkovi navíc – odměna se připíše podle nastavení odměn (výchozí po vydání zakázky).")}
               aria-pressed={!!repair.nabidnuto}
               style={{ marginTop: 4, display: "inline-flex", alignItems: "center", gap: 5, padding: "2px 8px", borderRadius: 999, border: `1px solid ${repair.nabidnuto ? "var(--accent)" : "var(--border)"}`, background: repair.nabidnuto ? "var(--accent-soft)" : "transparent", color: repair.nabidnuto ? "var(--accent)" : "var(--muted)", fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}
             >
-              {repair.nabidnuto ? "✓ Nabídnuto navíc" : "Nabídnuto navíc?"}
+              {repair.nabidnuto ? tr("✓ Nabídnuto navíc") : tr("Nabídnuto navíc?")}
             </button>
           )}
         </div>
@@ -153,7 +154,7 @@ export function PerformedRepairItem({
                 fontSize: 12,
               }}
             >
-              Upravit
+              {tr("Upravit")}
             </button>
           )}
           <button
@@ -169,7 +170,7 @@ export function PerformedRepairItem({
               fontSize: 12,
             }}
           >
-            Odstranit
+            {tr("Odstranit")}
           </button>
         </div>
       </div>
@@ -179,7 +180,7 @@ export function PerformedRepairItem({
           onUlozit={(fields) => {
             onUpdateFields?.(repair.id, fields);
             setIsEditing(false);
-            showToast("Uloženo", "success");
+            showToast(tr("Uloženo"), "success");
           }}
           onZrusit={() => setIsEditing(false)}
         />
@@ -187,11 +188,11 @@ export function PerformedRepairItem({
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {/* Price */}
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <label style={{ fontSize: 12, color: "var(--muted)" }}>Cena (Kč):</label>
+            <label style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Cena (Kč):")}</label>
             <input
               type="text"
               inputMode="decimal"
-              aria-label="Cena (Kč)"
+              aria-label={tr("Cena (Kč)")}
               onKeyDown={naEnter}
               value={priceValue}
               onChange={(e) => setPriceValue(e.target.value)}
@@ -208,11 +209,11 @@ export function PerformedRepairItem({
 
           {/* Costs */}
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <label style={{ fontSize: 12, color: "var(--muted)" }}>Náklady (Kč):</label>
+            <label style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Náklady (Kč):")}</label>
             <input
               type="text"
               inputMode="decimal"
-              aria-label="Náklady (Kč)"
+              aria-label={tr("Náklady (Kč)")}
               onKeyDown={naEnter}
               value={costsValue}
               onChange={(e) => setCostsValue(e.target.value)}
@@ -229,11 +230,11 @@ export function PerformedRepairItem({
 
           {/* Time */}
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <label style={{ fontSize: 12, color: "var(--muted)" }}>Čas (min):</label>
+            <label style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Čas (min):")}</label>
             <input
               type="text"
               inputMode="numeric"
-              aria-label="Čas (min)"
+              aria-label={tr("Čas (min)")}
               onKeyDown={naEnter}
               value={timeValue}
               onChange={(e) => setTimeValue(e.target.value)}
@@ -250,10 +251,10 @@ export function PerformedRepairItem({
 
           {/* Products */}
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <label style={{ fontSize: 12, color: "var(--muted)" }}>Produkty:</label>
+            <label style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Produkty:")}</label>
             <div style={{ position: "relative" }}>
               <input
-                placeholder="Hledat produkt…"
+                placeholder={tr("Hledat produkt…")}
                 value={productSearch}
                 onChange={(e) => setProductSearch(e.target.value)}
                 style={{
@@ -298,10 +299,10 @@ export function PerformedRepairItem({
                           <div style={{ fontWeight: 600 }}>{p.name} {p.sku && `(${p.sku})`}</div>
                           {p.modelIds.length > 0 && (
                             <div style={{ fontSize: 11, color: "var(--muted)" }}>
-                              Modely: {p.modelIds.map((mid) => {
+                              {tr("Modely: {modely}", { modely: p.modelIds.map((mid) => {
                                 const model = devicesData?.models.find((m) => m.id === mid);
                                 return model?.name;
-                              }).filter(Boolean).join(", ")}
+                              }).filter(Boolean).join(", ") })}
                             </div>
                           )}
                         </div>
@@ -365,7 +366,7 @@ export function PerformedRepairItem({
                     const h = ulozitProZakazku();
                     if (!h) return;
                     setIsEditing(false);
-                    showToast("Uloženo", "success");
+                    showToast(tr("Uloženo"), "success");
                   }}
                   style={{
                     padding: "8px 12px",
@@ -379,7 +380,7 @@ export function PerformedRepairItem({
                     flex: 1,
                   }}
                 >
-                  Uložit pouze pro zakázku
+                  {tr("Uložit pouze pro zakázku")}
                 </button>
                 <button
                   onClick={() => {
@@ -400,7 +401,7 @@ export function PerformedRepairItem({
                     flex: 1,
                   }}
                 >
-                  Uložit i do ceníku
+                  {tr("Uložit i do ceníku")}
                 </button>
               </>
             ) : (
@@ -409,7 +410,7 @@ export function PerformedRepairItem({
                   const h = ulozitProZakazku();
                   if (!h) return;
                   setIsEditing(false);
-                  showToast("Uloženo", "success");
+                  showToast(tr("Uloženo"), "success");
                 }}
                 style={{
                   padding: "8px 12px",
@@ -423,7 +424,7 @@ export function PerformedRepairItem({
                   flex: 1,
                 }}
               >
-                Uložit
+                {tr("Uložit")}
               </button>
             )}
             <button
@@ -446,32 +447,32 @@ export function PerformedRepairItem({
                 fontSize: 12,
               }}
             >
-              Zrušit
+              {tr("Zrušit")}
             </button>
           </div>
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <span style={{ fontSize: 12, color: "var(--muted)" }}>Cena:</span>
+            <span style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Cena:")}</span>
             <span style={{ fontWeight: 700, fontSize: 13, color: "var(--text)" }}>
-              {repair.price !== undefined ? formatCurrency(repair.price) : "Neuvedeno"}
+              {repair.price !== undefined ? formatCurrency(repair.price) : tr("Neuvedeno")}
             </span>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <span style={{ fontSize: 12, color: "var(--muted)" }}>Náklady:</span>
+            <span style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Náklady:")}</span>
             <span style={{ fontWeight: 700, fontSize: 13, color: "var(--text)" }}>
-              {repair.costs !== undefined ? formatCurrency(repair.costs) : "Neuvedeno"}
+              {repair.costs !== undefined ? formatCurrency(repair.costs) : tr("Neuvedeno")}
             </span>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <span style={{ fontSize: 12, color: "var(--muted)" }}>Čas:</span>
+            <span style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Čas:")}</span>
             <span style={{ fontWeight: 700, fontSize: 13, color: "var(--text)" }}>
-              {repair.estimatedTime !== undefined ? `${repair.estimatedTime} min` : "Neuvedeno"}
+              {repair.estimatedTime !== undefined ? tr("{estimatedTime} min", { estimatedTime: repair.estimatedTime }) : tr("Neuvedeno")}
             </span>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <span style={{ fontSize: 12, color: "var(--muted)" }}>Produkty:</span>
+            <span style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Produkty:")}</span>
             {selectedProductIds.length > 0 ? (
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                 {selectedProductIds.map((pid) => {
@@ -484,7 +485,7 @@ export function PerformedRepairItem({
                 })}
               </div>
             ) : (
-              <span style={{ fontSize: 12, color: "var(--muted)" }}>Neuvedeno</span>
+              <span style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Neuvedeno")}</span>
             )}
           </div>
         </div>
@@ -519,15 +520,15 @@ function HodinovaPraceUprava({
     <div style={{ display: "grid", gap: 8 }}>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 120px), 1fr))", gap: 8 }}>
         <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
-          Hodiny
+          {tr("Hodiny")}
           <input type="number" min={0} step={0.25} value={hodiny} onChange={(e) => setHodiny(e.target.value)} style={input} />
         </label>
         <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
-          Sazba (Kč/h)
+          {tr("Sazba (Kč/h)")}
           <input type="number" min={0} step={10} value={sazba} onChange={(e) => setSazba(e.target.value)} style={input} />
         </label>
         <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
-          Technik
+          {tr("Technik")}
           <input type="text" value={technik} onChange={(e) => setTechnik(e.target.value)} style={input} />
         </label>
       </div>
@@ -540,10 +541,10 @@ function HodinovaPraceUprava({
             disabled={!(h > 0 && sz > 0)}
             style={{ padding: "6px 12px", borderRadius: 8, border: "none", background: "var(--accent)", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
           >
-            Uložit
+            {tr("Uložit")}
           </button>
           <button type="button" onClick={onZrusit} style={{ padding: "6px 12px", borderRadius: 8, border, background: "transparent", color: "var(--text)", fontSize: 12, cursor: "pointer" }}>
-            Zrušit
+            {tr("Zrušit")}
           </button>
         </div>
       </div>

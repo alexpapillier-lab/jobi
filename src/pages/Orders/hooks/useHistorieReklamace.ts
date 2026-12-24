@@ -8,6 +8,7 @@ import { useAuth } from "../../../auth/AuthProvider";
 import { autorProOstatni } from "../../../lib/rootOwner";
 import type { ZaznamHistorie } from "../HistorieZakazkyModal";
 import { nactiPrezdivkyClenu } from "../../../lib/profilyClenu";
+import { tr } from "../../../i18n/preklad";
 
 export function useHistorieReklamace(claimHistoryModalOpen: boolean, detailClaimId: string | null, activeServiceId: string | null) {
   const { session } = useAuth();
@@ -45,7 +46,7 @@ export function useHistorieReklamace(claimHistoryModalOpen: boolean, detailClaim
         );
       } catch (err) {
         console.error("[Orders] claim history load error", err);
-        setClaimHistoryError(err instanceof Error ? err.message : "Nelze načíst historii");
+        setClaimHistoryError(err instanceof Error ? err.message : tr("Nelze načíst historii"));
         setClaimHistoryEntries([]);
       } finally {
         setClaimHistoryLoading(false);

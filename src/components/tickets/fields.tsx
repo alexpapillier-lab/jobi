@@ -2,6 +2,8 @@ import { DeviceIcon, WrenchIcon } from "./icons";
 import { formatCZDate } from "./types";
 import { textTerminu, type StavTerminu } from "../../lib/terminZakazky";
 import { textDniVeStavu } from "../../lib/dniVeStavu";
+import { tr, trN } from "../../i18n/preklad";
+import { datumCasText } from "../../i18n/format";
 
 /**
  * Sdílené prvky karty zakázky.
@@ -128,7 +130,7 @@ export function TicketTechnik({ name }: { name?: string | null }) {
   if (!name) return null;
   return (
     <span
-      title={`Technik: ${name}`}
+      title={tr("Technik: {name}", { name })}
       style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--accent)", background: "var(--accent-soft)", borderRadius: 999, padding: "1px 8px", whiteSpace: "nowrap", flexShrink: 0 }}
     >
       {name}
@@ -147,7 +149,7 @@ export function TicketPobocka({ label }: { label?: string | null }) {
   if (!label) return null;
   return (
     <span
-      title={`Přijato na pobočce ${label}`}
+      title={tr("Přijato na pobočce {label}", { label })}
       style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--muted)", background: "color-mix(in srgb, currentColor 10%, transparent)", border: "1px solid color-mix(in srgb, currentColor 35%, transparent)", borderRadius: 999, padding: "0 7px", whiteSpace: "nowrap", flexShrink: 0 }}
     >
       {label}
@@ -160,7 +162,7 @@ export function TicketFaktura({ cislo }: { cislo?: string | null }) {
   if (!cislo) return null;
   return (
     <span
-      title={`Vyfakturováno v ${cislo}`}
+      title={tr("Vyfakturováno v {cislo}", { cislo })}
       style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--success-text)", background: "color-mix(in srgb, currentColor 10%, transparent)", border: "1px solid color-mix(in srgb, currentColor 35%, transparent)", borderRadius: 999, padding: "0 7px", whiteSpace: "nowrap", flexShrink: 0 }}
     >
       {cislo}
@@ -173,10 +175,10 @@ export function TicketZapujcka({ nazev }: { nazev?: string | null }) {
   if (!nazev) return null;
   return (
     <span
-      title={`Zákazník má půjčené náhradní zařízení ${nazev} – při vydání si ho převezměte zpět`}
+      title={tr("Zákazník má půjčené náhradní zařízení {nazev} – při vydání si ho převezměte zpět", { nazev })}
       style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--warning-text)", background: "color-mix(in srgb, currentColor 10%, transparent)", border: "1px solid color-mix(in srgb, currentColor 35%, transparent)", borderRadius: 999, padding: "0 7px", whiteSpace: "nowrap", flexShrink: 0 }}
     >
-      Vrátit náhradní zařízení
+      {tr("Vrátit náhradní zařízení")}
     </span>
   );
 }
@@ -189,11 +191,11 @@ export function TicketUmisteni({ label, varovani }: { label?: string | null; var
   if (!label) return null;
   // „Brno → Hlavní pobočka“ (odkud → kam), bez známé odchozí pobočky „→ Hlavní pobočka“.
   const naCeste = label.includes("→");
-  const zaklad = naCeste ? `Na cestě: ${label.replace(/^→\s*/, "")}` : `Fyzicky na pobočce ${label}`;
+  const zaklad = naCeste ? tr("Na cestě: {label}", { label: label.replace(/^→\s*/, "") }) : tr("Fyzicky na pobočce {label}", { label });
   const barva = varovani ? "var(--danger)" : "var(--warning)";
   return (
     <span
-      title={varovani ? `${zaklad} · ${varovani} dní bez změny` : zaklad}
+      title={varovani ? `${zaklad} · ${trN(varovani, "{n} dní bez změny", "{n} dní bez změny", "{n} dní bez změny")}` : zaklad}
       style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "inherit", background: `color-mix(in srgb, ${barva} 28%, transparent)`, border: `1px solid ${barva}`, borderRadius: 999, padding: "0 7px", whiteSpace: "nowrap", flexShrink: 0 }}
     >
       {label}{varovani ? ` · ${varovani} d` : ""}
@@ -210,10 +212,10 @@ export function TicketTermin({ stav }: { stav?: StavTerminu | null }) {
   const text = textTerminu(stav ?? null);
   if (!stav || !text) return null;
   const barva = stav.druh === "po" ? "var(--danger)" : stav.druh === "dnes" ? "var(--warning)" : "var(--muted)";
-  const datum = new Date(stav.cas).toLocaleString("cs-CZ", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+  const datum = datumCasText(new Date(stav.cas), { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
   return (
     <span
-      title={`Předpokládané dokončení ${datum}`}
+      title={tr("Předpokládané dokončení {datum}", { datum })}
       style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "inherit", background: `color-mix(in srgb, ${barva} ${stav.druh === "blizi" ? 14 : 28}%, transparent)`, border: `1px solid ${barva}`, borderRadius: 999, padding: "0 7px", whiteSpace: "nowrap", flexShrink: 0 }}
     >
       {text}
@@ -232,7 +234,7 @@ export function TicketDniVeStavu({ dni }: { dni?: number | null }) {
   return (
     <span
       data-stitek="dni-ve-stavu"
-      title={`${text} – zkontrolujte, jestli nemá být ve stavu dál`}
+      title={tr("{text} – zkontrolujte, jestli nemá být ve stavu dál", { text })}
       style={{ fontSize: "var(--text-xs)", fontWeight: 800, color: "#fff", background: "var(--danger-strong)", border: "1px solid var(--danger-strong)", borderRadius: 999, padding: "0 7px", whiteSpace: "nowrap", flexShrink: 0 }}
     >
       {text}

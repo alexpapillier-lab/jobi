@@ -42,6 +42,7 @@ import type { AutoFakturaDetailu } from "./hooks/useAutomatickaFaktura";
 import { AutoFakturaUpozorneni } from "./AutoFakturaUpozorneni";
 import type { NastaveniPokladny } from "../../lib/pokladna";
 import { ZaplatitZakazku } from "./ZaplatitZakazku";
+import { tr } from "../../i18n/preklad";
 
 type Props = {
   isNarrow: boolean;
@@ -196,21 +197,21 @@ export function DetailHlavicka({
           {/* Číslo zakázky umí i řádek seznamu, takže v hlavičce nebliká pomlčka,
               než se dotáhne zbytek sloupců. */}
           {detailedClaim ? detailedClaim.code : (otevrenaZeSeznamu?.code ?? "—")}
-          <CopyButton value={detailedClaim ? detailedClaim.code : otevrenaZeSeznamu?.code} label={detailedClaim ? "číslo reklamace" : "číslo zakázky"} size={14} />
-          {detailedClaim && <span style={{ fontSize: 12, padding: "4px 10px", borderRadius: 8, background: "linear-gradient(180deg, rgba(20,184,166,0.4) 0%, rgba(15,118,110,0.3) 100%)", color: "#134e4a", fontWeight: 800, border: "1px solid rgba(13,148,136,0.5)", boxShadow: "0 1px 3px rgba(0,0,0,0.08)" }}>Reklamace</span>}
+          <CopyButton value={detailedClaim ? detailedClaim.code : otevrenaZeSeznamu?.code} label={detailedClaim ? tr("číslo reklamace") : tr("číslo zakázky")} size={14} />
+          {detailedClaim && <span style={{ fontSize: 12, padding: "4px 10px", borderRadius: 8, background: "linear-gradient(180deg, rgba(20,184,166,0.4) 0%, rgba(15,118,110,0.3) 100%)", color: "#134e4a", fontWeight: 800, border: "1px solid rgba(13,148,136,0.5)", boxShadow: "0 1px 3px rgba(0,0,0,0.08)" }}>{tr("Reklamace")}</span>}
           {ukazka && (
             <span
-              title="Ukázková zakázka na vyzkoušení. Nic se z ní neodešle (SMS, e-mail), nezapočítá do statistik ani nevyfakturuje. Smažete ji v Prvních krocích."
+              title={tr("Ukázková zakázka na vyzkoušení. Nic se z ní neodešle (SMS, e-mail), nezapočítá do statistik ani nevyfakturuje. Smažete ji v Prvních krocích.")}
               style={{ fontSize: 12, padding: "4px 10px", borderRadius: 8, background: "var(--panel-2, rgba(234,179,8,0.15))", color: "var(--text)", fontWeight: 800, border: "1px dashed var(--border)" }}
             >
-              Ukázka
+              {tr("Ukázka")}
             </span>
           )}
           {/* Stav přímo v hlavičce – pilulka je zároveň přepínač stavu. */}
           {detailedClaim && !isEditingClaim && (
             detailedClaim.converted_ticket_id || detailedClaim.status === STAV_PREVEDENO ? (
               // Převedená reklamace je uzavřená napořád – stav se nepřepíná.
-              <span data-tour="reklamace-stav" title="Reklamace se převedla na zakázku; stav už nejde měnit." style={{ display: "inline-flex", alignItems: "center", padding: "4px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700, background: META_PREVEDENO.bg, color: META_PREVEDENO.fg }}>
+              <span data-tour="reklamace-stav" title={tr("Reklamace se převedla na zakázku; stav už nejde měnit.")} style={{ display: "inline-flex", alignItems: "center", padding: "4px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700, background: META_PREVEDENO.bg, color: META_PREVEDENO.fg }}>
                 {META_PREVEDENO.label}
               </span>
             ) : (
@@ -225,7 +226,7 @@ export function DetailHlavicka({
             return (
               <span data-tour="detail-stav" onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                 <StatusPicker value={detailStatus} statuses={statuses as any} getByKey={getByKey as any} onChange={(next) => setTicketStatus(detailedTicket.id, next)} size="sm" actionsByStatus={statusActionsMap} />
-                {isFinal(detailStatus) && <span title="Dokončená zakázka" style={{ display: "inline-flex", color: "var(--accent)" }}><CheckIcon size={14} /></span>}
+                {isFinal(detailStatus) && <span title={tr("Dokončená zakázka")} style={{ display: "inline-flex", color: "var(--accent)" }}><CheckIcon size={14} /></span>}
                 {nastaveniDniVeStavu && <TicketDniVeStavu dni={dniVeStavu({ status: detailStatus, statusChangedAt: detailedTicket.statusChangedAt }, nastaveniDniVeStavu)} />}
               </span>
             );
@@ -244,7 +245,11 @@ export function DetailHlavicka({
                   <span
                     role="status"
                     title={kolegoveVDetailu
-                      .map((k) => `${k.jmeno}: ${k.upravuje ? "upravuje" : "má otevřeno"}${casHodiny(k.od) ? ` od ${casHodiny(k.od)}` : ""}`)
+                      .map((k) => {
+                        const cas = casHodiny(k.od);
+                        if (k.upravuje) return cas ? tr("{jmeno}: upravuje od {cas}", { jmeno: k.jmeno, cas }) : tr("{jmeno}: upravuje", { jmeno: k.jmeno });
+                        return cas ? tr("{jmeno}: má otevřeno od {cas}", { jmeno: k.jmeno, cas }) : tr("{jmeno}: má otevřeno", { jmeno: k.jmeno });
+                      })
                       .join("\n")}
                     style={{
                       display: "inline-flex",
@@ -270,7 +275,7 @@ export function DetailHlavicka({
               jakoStitek
               firmy={firmy}
               nazevHlavni={nazevHlavniFirmy}
-              ariaLabel={detailedClaim ? "Firma reklamace" : "Firma zakázky"}
+              ariaLabel={detailedClaim ? tr("Firma reklamace") : tr("Firma zakázky")}
               hodnota={detailedClaim ? (detailedClaim as { firma_id?: string | null }).firma_id : detailedTicket?.firmaId}
               onZmena={(firmaId) => {
                 if (detailedClaim) onZmenaFirmy("reklamace", detailedClaim.id, firmaId);
@@ -279,7 +284,7 @@ export function DetailHlavicka({
               auto={!detailedClaim && detailedTicket && pravidlaFiremZapnuta && onFirmaPodlePravidel ? {
                 jeVybrana: !detailedTicket.firmaRucne,
                 onVyber: () => onFirmaPodlePravidel(detailedTicket.id),
-                popis: detailedTicket.firmaId ? (firmy.find((f) => f.id === detailedTicket.firmaId)?.nazev ?? "jiná firma") : (nazevHlavniFirmy || "hlavní firma"),
+                popis: detailedTicket.firmaId ? (firmy.find((f) => f.id === detailedTicket.firmaId)?.nazev ?? tr("jiná firma")) : (nazevHlavniFirmy || tr("hlavní firma")),
               } : undefined}
             />
           )}
@@ -287,9 +292,9 @@ export function DetailHlavicka({
             const fid = detailedClaim ? (detailedClaim as { firma_id?: string | null }).firma_id : detailedTicket?.firmaId;
             const f = fid ? firmy.find((x) => x.id === fid) : null;
             return f && !f.ico.trim() ? (
-              <span role="alert" data-testid="firma-bez-ico-detail" title="Firma nemá vyplněné IČO (Nastavení → Firmy) – na zakázkovém listu, faktuře i v portálu bude chybět."
+              <span role="alert" data-testid="firma-bez-ico-detail" title={tr("Firma nemá vyplněné IČO (Nastavení → Firmy) – na zakázkovém listu, faktuře i v portálu bude chybět.")}
                 style={{ display: "inline-flex", alignItems: "center", padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700, border: "1px solid var(--danger)", color: "var(--danger-text)" }}>
-                Firma bez IČO
+                {tr("Firma bez IČO")}
               </span>
             ) : null;
           })()}
@@ -302,11 +307,11 @@ export function DetailHlavicka({
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); setMoveBranchOpen(true); }}
-                title="Pobočka zakázky – kliknutím přesunout"
+                title={tr("Pobočka zakázky – kliknutím přesunout")}
                 style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 8px", borderRadius: 999, border: "1px solid var(--border)", background: "var(--panel-2)", color: "var(--muted)", fontSize: 11, fontWeight: 600, cursor: "pointer" }}
               >
                 <PinIcon size={11} />
-                {b?.name ?? "Bez pobočky"}
+                {b?.name ?? tr("Bez pobočky")}
               </button>
             );
           })()}
@@ -327,7 +332,7 @@ export function DetailHlavicka({
                   cursor: detailedTicket.customerId ? "pointer" : "default",
                   color: "var(--muted)",
                 }}
-                title={detailedTicket.customerId ? "Otevřít profil zákazníka" : undefined}
+                title={detailedTicket.customerId ? tr("Otevřít profil zákazníka") : undefined}
                 onMouseEnter={(e) => {
                   if (detailedTicket.customerId) {
                     e.currentTarget.style.color = "var(--text)";
@@ -356,7 +361,7 @@ export function DetailHlavicka({
               <a href={`tel:${tel.replace(/\s/g, "")}`} style={{ color: "var(--text)", fontWeight: 600, textDecoration: "none" }}>
                 {formatPhoneNumber(tel)}
               </a>
-              <CopyButton value={tel} label="telefon" />
+              <CopyButton value={tel} label={tr("telefon")} />
             </div>
           );
         })()}
@@ -374,15 +379,15 @@ export function DetailHlavicka({
         {detailedClaim ? (
           isEditingClaim ? (
             <>
-              <Button variant="primary" onClick={() => saveClaimChanges().then((ok) => ok && showToast("Změny uloženy", "success"))} title="Uložit změny" icon={<SaveIcon size={16} />}>
-                Uložit
+              <Button variant="primary" onClick={() => saveClaimChanges().then((ok) => ok && showToast(tr("Změny uloženy"), "success"))} title={tr("Uložit změny")} icon={<SaveIcon size={16} />}>
+                {tr("Uložit")}
               </Button>
-              <Button variant="soft" onClick={() => { setIsEditingClaim(false); setEditedClaim({}); }} title="Zrušit úpravy">Zrušit</Button>
+              <Button variant="soft" onClick={() => { setIsEditingClaim(false); setEditedClaim({}); }} title={tr("Zrušit úpravy")}>{tr("Zrušit")}</Button>
             </>
           ) : (
             <>
-              <Button variant="primary" onClick={startEditingClaim} title="Upravit reklamaci" icon={<EditIcon size={16} />}>
-                Upravit
+              <Button variant="primary" onClick={startEditingClaim} title={tr("Upravit reklamaci")} icon={<EditIcon size={16} />}>
+                {tr("Upravit")}
               </Button>
               {canPrintExport && (
                 <PrintMenu
@@ -390,14 +395,14 @@ export function DetailHlavicka({
                   rows={[
                     {
                       key: "prijemka_reklamace",
-                      label: "Přijetí reklamace",
+                      label: tr("Přijetí reklamace"),
                       icon: <DocumentIcon size={14} />,
                       onPrint: () => runClaimDocument("print"),
                       onExport: () => runClaimDocument("export"),
                     },
                     {
                       key: "vydejka_reklamace",
-                      label: "Výdejka reklamace",
+                      label: tr("Výdejka reklamace"),
                       icon: <DocumentIcon size={14} />,
                       onPrint: () => runClaimDocument("print", "vydejka_reklamace"),
                       onExport: () => runClaimDocument("export", "vydejka_reklamace"),
@@ -406,7 +411,7 @@ export function DetailHlavicka({
                     ...(detailedClaim.source_ticket_id
                       ? [{
                           key: "diagnostic",
-                          label: "Diagnostický protokol",
+                          label: tr("Diagnostický protokol"),
                           icon: <DocumentIcon size={14} />,
                           onPrint: () => { void tiskDiagnostikyReklamace("print"); },
                           onExport: () => { void tiskDiagnostikyReklamace("export"); },
@@ -419,30 +424,30 @@ export function DetailHlavicka({
                 <Button
                   variant="soft"
                   onClick={() => { setDetailId(detailedClaim.source_ticket_id!); setDetailClaimId(null); }}
-                  title="Otevřít původní zakázku"
+                  title={tr("Otevřít původní zakázku")}
                   icon={<LinkIcon size={14} />}
                 >
-                  Otevřít zakázku
+                  {tr("Otevřít zakázku")}
                 </Button>
               )}
               {onPrevestNaZakazku && (
                 <Button
                   variant="soft"
                   onClick={onPrevestNaZakazku}
-                  title="Zjistilo se, že nejde o reklamaci: založí se z ní běžná zakázka (Přijato) a reklamace se uzavře."
+                  title={tr("Zjistilo se, že nejde o reklamaci: založí se z ní běžná zakázka (Přijato) a reklamace se uzavře.")}
                   data-tour="reklamace-prevest"
                   icon={<InboxIcon size={14} />}
                 >
-                  Není to reklamace
+                  {tr("Není to reklamace")}
                 </Button>
               )}
               <OverflowMenu
-                ariaLabel="Další akce"
+                ariaLabel={tr("Další akce")}
                 items={[
-                  { label: "Historie", icon: <HistoryIcon size={14} />, onSelect: () => setClaimHistoryModalOpen(true) },
-                  ...(onPrevestNaZakazku ? [{ label: "Není to reklamace → založit zakázku", icon: <InboxIcon size={14} />, onSelect: onPrevestNaZakazku }] : []),
+                  { label: tr("Historie"), icon: <HistoryIcon size={14} />, onSelect: () => setClaimHistoryModalOpen(true) },
+                  ...(onPrevestNaZakazku ? [{ label: tr("Není to reklamace → založit zakázku"), icon: <InboxIcon size={14} />, onSelect: onPrevestNaZakazku }] : []),
                   {
-                    label: "Smazat reklamaci",
+                    label: tr("Smazat reklamaci"),
                     icon: <TrashIcon size={14} />,
                     danger: true,
                     dividerBefore: true,
@@ -454,8 +459,8 @@ export function DetailHlavicka({
           )
         ) : isEditing ? (
           <>
-            <Button variant="primary" onClick={saveTicketChanges} title="Uložit změny" icon={<SaveIcon size={16} />}>
-              Uložit
+            <Button variant="primary" onClick={saveTicketChanges} title={tr("Uložit změny")} icon={<SaveIcon size={16} />}>
+              {tr("Uložit")}
             </Button>
             <Button
               variant="soft"
@@ -463,15 +468,15 @@ export function DetailHlavicka({
                 setIsEditing(false);
                 setEditedTicket({});
               }}
-              title="Zrušit úpravy"
+              title={tr("Zrušit úpravy")}
             >
-              Zrušit
+              {tr("Zrušit")}
             </Button>
           </>
         ) : (
           <>
-            <Button variant="primary" onClick={startEditing} title="Upravit zakázku" data-tour="detail-upravit" icon={<EditIcon size={16} />}>
-              Upravit
+            <Button variant="primary" onClick={startEditing} title={tr("Upravit zakázku")} data-tour="detail-upravit" icon={<EditIcon size={16} />}>
+              {tr("Upravit")}
             </Button>
 
             {detailedTicket && !ukazka && pokladna && activeServiceId && (
@@ -492,7 +497,7 @@ export function DetailHlavicka({
                 rows={[
                   {
                     key: "ticket",
-                    label: "Zakázkový list",
+                    label: tr("Zakázkový list"),
                     icon: <DocumentIcon size={14} />,
                     onPrint: () => { printTicket(detailedTicket, activeServiceId); },
                     onExport: () => { exportTicketToPDF(detailedTicket, activeServiceId); },
@@ -500,7 +505,7 @@ export function DetailHlavicka({
                   ...((detailedTicket.diagnosticText || (detailedTicket.diagnosticPhotos && detailedTicket.diagnosticPhotos.length > 0))
                     ? [{
                         key: "diagnostic",
-                        label: "Diagnostický protokol",
+                        label: tr("Diagnostický protokol"),
                         icon: <SearchIcon size={14} />,
                         onPrint: () => { printDiagnosticProtocol(detailedTicket, activeServiceId); },
                         onExport: () => { exportDiagnosticProtocolToPDF(detailedTicket, activeServiceId); },
@@ -508,7 +513,7 @@ export function DetailHlavicka({
                     : []),
                   {
                     key: "warranty",
-                    label: "Záruční list",
+                    label: tr("Záruční list"),
                     icon: <DocumentIcon size={14} />,
                     onPrint: () => { printWarranty(detailedTicket, activeServiceId); },
                     onExport: () => { exportWarrantyToPDF(detailedTicket, activeServiceId); },
@@ -516,7 +521,7 @@ export function DetailHlavicka({
                   ...(detailedTicket.loaner
                     ? [{
                         key: "zapujcka",
-                        label: "Smlouva o zápůjčce",
+                        label: tr("Smlouva o zápůjčce"),
                         icon: <DeviceIcon size={14} />,
                         onPrint: () => { printZapujcku(detailedTicket, activeServiceId); },
                         onExport: () => { exportZapujckuToPDF(detailedTicket, activeServiceId); },
@@ -529,11 +534,11 @@ export function DetailHlavicka({
             {detailedTicket && !ukazka && smsAvailable && (
               <Button variant="soft"
                 onClick={() => { setSmsPanelOpen(true); }} style={{ position: "relative" }}
-                title="SMS chat se zákazníkem"
+                title={tr("SMS chat se zákazníkem")}
                 data-tour="detail-sms"
                 icon={<ChatIcon size={16} />}
               >
-                SMS
+                {tr("SMS")}
                 {smsUnreadCount > 0 && !smsPanelOpen && (
                   <span
                     style={{
@@ -568,10 +573,10 @@ export function DetailHlavicka({
                   key="open-invoice"
                   variant={autoKoncept ? "primary" : "soft"}
                   onClick={() => onOpenInvoice(existingInvoiceId)}
-                  title={autoKoncept ? "Automaticky připravený koncept – zkontrolujte ho a vystavte" : "Otevřít fakturu k této zakázce"}
+                  title={autoKoncept ? tr("Automaticky připravený koncept – zkontrolujte ho a vystavte") : tr("Otevřít fakturu k této zakázce")}
                   icon={<CoinsIcon size={14} />}
                 >
-                  {autoKoncept ? "Zkontrolovat a vystavit fakturu" : "Přejít na fakturu"}
+                  {autoKoncept ? tr("Zkontrolovat a vystavit fakturu") : tr("Přejít na fakturu")}
                 </Button>
               ) : onCreateInvoice ? (
                 <span id="detail-vystavit-fakturu" style={{ display: "contents" }}>
@@ -606,10 +611,10 @@ export function DetailHlavicka({
                       items: items.length > 0 ? items : undefined,
                     });
                   }}
-                  title="Vytvořit fakturu z této zakázky"
+                  title={tr("Vytvořit fakturu z této zakázky")}
                   icon={<CoinsIcon size={14} />}
                 >
-                  Vystavit fakturu
+                  {tr("Vystavit fakturu")}
                 </Button>
                 </span>
               ) : null;
@@ -617,31 +622,31 @@ export function DetailHlavicka({
 
             {detailedTicket && (
               <OverflowMenu
-                ariaLabel="Další akce"
+                ariaLabel={tr("Další akce")}
                 items={[
-                  { label: "Historie", icon: <HistoryIcon size={14} />, onSelect: () => setTicketHistoryModalOpen(true) },
+                  { label: tr("Historie"), icon: <HistoryIcon size={14} />, onSelect: () => setTicketHistoryModalOpen(true) },
                   {
-                    label: "Založit reklamaci z této zakázky",
+                    label: tr("Založit reklamaci z této zakázky"),
                     icon: <InboxIcon size={14} />,
                     onSelect: () => onNovaReklamaceZeZakazky(detailedTicket),
                   },
-                  ...(hasBranches ? [{ label: "Přesunout na pobočku…", icon: <PinIcon size={14} />, onSelect: () => setMoveBranchOpen(true) }] : []),
+                  ...(hasBranches ? [{ label: tr("Přesunout na pobočku…"), icon: <PinIcon size={14} />, onSelect: () => setMoveBranchOpen(true) }] : []),
                   // Karta zakázky do chatu místo opisování čísla – nejčastější důvod, proč si lidé v servisu píšou.
                   ...(chatZapnuty ? [{
-                    label: "Sdílet do chatu",
+                    label: tr("Sdílet do chatu"),
                     icon: <ChatIcon size={14} />,
                     onSelect: () => {
                       const kod = detailedTicket.code || "";
                       window.dispatchEvent(new CustomEvent("jobi:chat-otevrit", {
                         detail: {
-                          text: `#${kod} – ${detailedTicket.deviceLabel || "zakázka"}, ${detailedTicket.customerName || ""} `,
+                          text: `#${kod} – ${detailedTicket.deviceLabel || tr("zakázka")}, ${detailedTicket.customerName || ""} `,
                           zminka: { typ: "zakazka", id: detailedTicket.id, popis: kod },
                         },
                       }));
                     },
                   }] : []),
                   {
-                    label: "Smazat zakázku",
+                    label: tr("Smazat zakázku"),
                     icon: <TrashIcon size={14} />,
                     danger: true,
                     dividerBefore: true,
@@ -659,11 +664,11 @@ export function DetailHlavicka({
 
       {navigace && (
         <div className="zak-okno__poradi">
-          <span className="zaz-panel__poradi">{navigace.pozice} z {navigace.celkem}</span>
-          <button type="button" className="zaz-panel__tl" aria-label="Předchozí zakázka" title="Předchozí zakázka v seznamu" disabled={!navigace.onPredchozi} onClick={navigace.onPredchozi}>
+          <span className="zaz-panel__poradi">{tr("{pozice} z {celkem}", { pozice: navigace.pozice, celkem: navigace.celkem })}</span>
+          <button type="button" className="zaz-panel__tl" aria-label={tr("Předchozí zakázka")} title={tr("Předchozí zakázka v seznamu")} disabled={!navigace.onPredchozi} onClick={navigace.onPredchozi}>
             <ChevronDownIcon size={16} />
           </button>
-          <button type="button" className="zaz-panel__tl zaz-panel__tl--dalsi" aria-label="Další zakázka" title="Další zakázka v seznamu" disabled={!navigace.onDalsi} onClick={navigace.onDalsi}>
+          <button type="button" className="zaz-panel__tl zaz-panel__tl--dalsi" aria-label={tr("Další zakázka")} title={tr("Další zakázka v seznamu")} disabled={!navigace.onDalsi} onClick={navigace.onDalsi}>
             <ChevronDownIcon size={16} />
           </button>
         </div>
@@ -671,7 +676,7 @@ export function DetailHlavicka({
       {/* Close button - uvnitř náhledu, s odsazením aby nezasahoval mimo */}
       <Button variant="soft"
         onClick={handleCloseDetail} style={{ position: "absolute", top: 10, right: 10, zIndex: 2 }}
-        aria-label="Zavřít"
+        aria-label={tr("Zavřít")}
       >
         ×
       </Button>

@@ -3,6 +3,7 @@ import { formatCZ } from "../../components/tickets";
 import type { StatusMeta } from "../../state/StatusesStore";
 import type { TicketEx } from "./typy";
 import { card } from "./styly";
+import { tr } from "../../i18n/preklad";
 
 /** Reklamace se stejným zařízením (v historii zakázky). */
 export type ReklamaceZarizeni = { id: string; code: string | null; created_at: string; status: string | null; notes: string | null };
@@ -44,7 +45,7 @@ export function HistorieZarizeni({
 
   return (
     <div style={{ ...card, gridColumn: "1 / -1" }} data-tour={dataTour}>
-      <div style={{ fontWeight: 950, fontSize: 14, color: "var(--text)", marginBottom: 10 }}><HashIcon size={14} /> Historie zařízení ({radky.length}×)</div>
+      <div style={{ fontWeight: 950, fontSize: 14, color: "var(--text)", marginBottom: 10 }}><HashIcon size={14} /> {tr("Historie zařízení ({pocet}×)", { pocet: radky.length })}</div>
       <div style={{ display: "grid", gap: 6 }}>
         {radky.map((x) => {
           const statusKey = x.typ === "zakazka" ? x.t.status : x.r.status;
@@ -63,13 +64,13 @@ export function HistorieZarizeni({
               type="button"
               onClick={otevrit}
               disabled={!otevrit}
-              title={x.typ === "zakazka" ? "Otevřít zakázku" : "Otevřít reklamaci"}
+              title={x.typ === "zakazka" ? tr("Otevřít zakázku") : tr("Otevřít reklamaci")}
               style={{ display: "grid", gap: 2, width: "100%", padding: "8px 12px", textAlign: "left", border: `1px solid ${zvyraznit ? "color-mix(in srgb, var(--accent) 45%, transparent)" : "var(--border)"}`, borderRadius: 10, background: "var(--panel-2)", color: "var(--text)", fontSize: 13, cursor: otevrit ? "pointer" : "default", fontFamily: "inherit" }}
             >
               <span style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 <strong>{(x.typ === "zakazka" ? x.t.code : x.r.code) ?? "—"}</strong>
                 <span style={{ color: "var(--muted)" }}>{x.datum ? formatCZ(x.datum) : ""}</span>
-                {x.typ === "reklamace" && <span style={{ fontSize: 11, fontWeight: 700, padding: "1px 8px", borderRadius: 999, background: "rgba(20,184,166,0.14)", color: "#0f766e" }}>reklamace</span>}
+                {x.typ === "reklamace" && <span style={{ fontSize: 11, fontWeight: 700, padding: "1px 8px", borderRadius: 999, background: "rgba(20,184,166,0.14)", color: "#0f766e" }}>{tr("reklamace")}</span>}
                 {stav && <span style={{ fontSize: 11, fontWeight: 700, padding: "1px 8px", borderRadius: 999, background: stav.bg, color: stav.fg }}>{stav.label}</span>}
                 {zvyraznit && popisekZvyraznene && <span style={{ fontSize: 11, fontWeight: 700, color: "var(--accent-citelny, var(--accent))" }}>{popisekZvyraznene}</span>}
               </span>

@@ -12,6 +12,7 @@ import { SLOUPCE_SEZNAMU } from "../../../lib/sloupceZakazky";
 import { mapSupabaseTicketToTicketEx } from "../mapovani";
 import type { TicketEx } from "../typy";
 import type { WarrantyClaimRow } from "./useWarrantyClaims";
+import { tr } from "../../../i18n/preklad";
 
 /**
  * Kolik zakázek se natáhne v prvním kole.
@@ -207,7 +208,7 @@ export function useNacitaniZakazek(activeServiceId: string | null, celySeznam: b
           return; // This request is stale, ignore it
         }
         console.error("[Orders] Error loading tickets:", err);
-        setTicketsError(normalizeError(err) || "Neznámá chyba při načítání zakázek");
+        setTicketsError(normalizeError(err) || tr("Neznámá chyba při načítání zakázek"));
         setCloudTickets([]);
         setTicketsLoading(false);
         setTicketsPartial(false);
@@ -250,7 +251,7 @@ export function useNacitaniZakazek(activeServiceId: string | null, celySeznam: b
         setCloudClaims(data ?? []);
       } catch (err) {
         if (myReqId !== claimsReqIdRef.current) return;
-        setClaimsError(normalizeError(err) || "Chyba při načítání reklamací");
+        setClaimsError(normalizeError(err) || tr("Chyba při načítání reklamací"));
         setCloudClaims([]);
       } finally {
         if (myReqId === claimsReqIdRef.current) setClaimsLoading(false);

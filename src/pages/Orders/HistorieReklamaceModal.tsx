@@ -7,6 +7,7 @@ import { Button } from "../../components/ui";
 import { formatCZ } from "../../components/tickets";
 import type { StatusMeta } from "../../state/StatusesStore";
 import type { ZaznamHistorie } from "./HistorieZakazkyModal";
+import { tr } from "../../i18n/preklad";
 
 type Props = {
   entries: ZaznamHistorie[];
@@ -20,7 +21,7 @@ export function HistorieReklamaceModal({ entries, loading, error, onClose, getBy
   return createPortal(
     <div
       role="dialog"
-      aria-label="Historie reklamace"
+      aria-label={tr("Historie reklamace")}
       style={{
         position: "fixed",
         inset: 0,
@@ -50,20 +51,20 @@ export function HistorieReklamaceModal({ entries, loading, error, onClose, getBy
         onClick={(e) => e.stopPropagation()}
       >
         <div style={{ padding: "16px 20px", borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ fontWeight: 950, fontSize: 16 }}>Historie reklamace</div>
-          <Button variant="soft" size="sm" onClick={onClose}>Zavřít</Button>
+          <div style={{ fontWeight: 950, fontSize: 16 }}>{tr("Historie reklamace")}</div>
+          <Button variant="soft" size="sm" onClick={onClose}>{tr("Zavřít")}</Button>
         </div>
         <div style={{ padding: 16, overflowY: "auto", flex: 1 }}>
-          {loading && <div style={{ color: "var(--muted)", padding: 12 }}>Načítám…</div>}
+          {loading && <div style={{ color: "var(--muted)", padding: 12 }}>{tr("Načítám…")}</div>}
           {error && <div style={{ color: "rgba(239,68,68,0.9)", padding: 12 }}>{error}</div>}
           {!loading && !error && entries.length === 0 && (
-            <div style={{ color: "var(--muted)", padding: 12 }}>Žádné záznamy v historii.</div>
+            <div style={{ color: "var(--muted)", padding: 12 }}>{tr("Žádné záznamy v historii.")}</div>
           )}
           {!loading && !error && entries.length > 0 && (
             <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
               {entries.map((e) => {
-                const actionLabel = e.action === "created" ? "Vytvořena" : e.action === "status_changed" ? "Změna stavu" : e.action === "updated" ? "Upravena" : e.action === "converted_to_ticket" ? "Převedena na zakázku" : e.action;
-                const who = e.nickname || (e.changed_by ? "Kolega bez přezdívky" : "Systém");
+                const actionLabel = e.action === "created" ? tr("Vytvořena") : e.action === "status_changed" ? tr("Změna stavu") : e.action === "updated" ? tr("Upravena") : e.action === "converted_to_ticket" ? tr("Převedena na zakázku") : e.action;
+                const who = e.nickname || (e.changed_by ? tr("Kolega bez přezdívky") : tr("Systém"));
                 const details = (e.details || {}) as Record<string, unknown>;
                 const statusOld = details.status_old;
                 const statusNew = details.status_new;
@@ -72,11 +73,11 @@ export function HistorieReklamaceModal({ entries, loading, error, onClose, getBy
                     <div style={{ fontWeight: 700 }}>{actionLabel}</div>
                     {e.action === "status_changed" && statusOld != null && statusNew != null && (
                       <div style={{ fontWeight: 600, color: "var(--muted)", marginTop: 4 }}>
-                        Stav: {getByKey(String(statusOld))?.label ?? String(statusOld)} → {getByKey(String(statusNew))?.label ?? String(statusNew)}
+                        {tr("Stav: {label} → {label2}", { label: getByKey(String(statusOld))?.label ?? String(statusOld), label2: getByKey(String(statusNew))?.label ?? String(statusNew) })}
                       </div>
                     )}
                     {e.action === "converted_to_ticket" && details.ticket_code != null && (
-                      <div style={{ fontWeight: 600, color: "var(--muted)", marginTop: 4 }}>Zakázka {String(details.ticket_code)} – nešlo o reklamaci</div>
+                      <div style={{ fontWeight: 600, color: "var(--muted)", marginTop: 4 }}>{tr("Zakázka {ticket_code} – nešlo o reklamaci", { ticket_code: String(details.ticket_code) })}</div>
                     )}
                     <div style={{ color: "var(--muted)", marginTop: 2 }}>{formatCZ(e.created_at)} · {who}</div>
                   </li>

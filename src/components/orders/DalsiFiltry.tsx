@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { Button, Select } from "../ui";
 import { POPISY_FILTRU, type KlicFiltru, type VybraneFiltry } from "../../pages/Orders/dalsiFiltry";
+import { tr, trD } from "../../i18n/preklad";
 
 export type MoznostFiltru = { value: string; label: string };
 
@@ -32,18 +33,18 @@ export function DalsiFiltry({
       <style>{STYL}</style>
       {!nejaky && (
         <Button size="sm" className="zak-dalsi-filtry__tl" aria-expanded={otevreno} aria-controls={id} onClick={() => setOtevreno(!otevreno)}>
-          Další filtry
+          {tr("Další filtry")}
         </Button>
       )}
-      <div id={id} role="group" aria-label="Další filtry zakázek" className="zak-dalsi-filtry__obsah">
+      <div id={id} role="group" aria-label={tr("Další filtry zakázek")} className="zak-dalsi-filtry__obsah">
       {filtry.map(({ klic, moznosti }) => {
         const hodnota = vybrane[klic] ?? "";
-        const nazev = POPISY_FILTRU[klic].nazev;
+        const nazev = trD(POPISY_FILTRU[klic].nazev);
         return (
           <label key={klic} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: "var(--muted)" }}>
             <span>{nazev}</span>
             <Select
-              aria-label={`Filtr: ${nazev}`}
+              aria-label={tr("Filtr: {nazev}", { nazev })}
               data-filtr={klic}
               value={hodnota}
               onChange={(e) => onChange(klic, e.target.value)}
@@ -55,7 +56,7 @@ export function DalsiFiltry({
                 ...(hodnota ? { borderColor: "var(--accent)", background: "var(--accent-soft)", color: "var(--text)" } : {}),
               }}
             >
-              <option value="">Vše</option>
+              <option value="">{tr("Vše")}</option>
               {moznosti.map((m) => (
                 <option key={m.value} value={m.value}>{m.label}</option>
               ))}
@@ -69,7 +70,7 @@ export function DalsiFiltry({
           onClick={onZrusitVse}
           style={{ border: "none", background: "transparent", color: "var(--accent)", fontSize: 13, fontWeight: 600, cursor: "pointer", padding: "4px 6px", fontFamily: "inherit" }}
         >
-          Zrušit filtry
+          {tr("Zrušit filtry")}
         </button>
       )}
       </div>

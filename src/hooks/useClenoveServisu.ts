@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { useAuth } from "../auth/AuthProvider";
 import { JMENO_SYSTEM, bezRootOwnera, skrytyRootOwner } from "../lib/rootOwner";
+import { trD } from "../i18n/preklad";
 
 /**
  * Členové servisu pro výběr technika a překlad id → jméno.
@@ -42,7 +43,7 @@ export function useClenoveServisu(serviceId: string | null, zapnuto: boolean) {
   const jmeno = useCallback(
     (userId: string | null | undefined): string | null => {
       if (!userId) return null;
-      if (skrytyRootOwner(userId, mojeId)) return JMENO_SYSTEM;
+      if (skrytyRootOwner(userId, mojeId)) return trD(JMENO_SYSTEM);
       return podleId.get(userId)?.jmeno ?? null;
     },
     [podleId, mojeId]

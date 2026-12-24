@@ -11,11 +11,12 @@ import { TABULKA_SABLON } from "../lib/tabulkaSablon";
 import { NAPOVEDA_WEB, onboardingKroky, pocetHotovych, vsePovinneHotovo as vsePovinneHotovoZ } from "../lib/onboardingKroky";
 import { rootOwnerId } from "../lib/rootOwner";
 import { useNovyVzhled } from "../theme/useNovyVzhled";
+import { tr, trD, trText } from "../i18n/preklad";
 
 const KLIC_ROZBALENO = "jobsheet_prvni_kroky_rozbaleno";
 
 /** Kde jde ukázka smazat, i když jsou První kroky zavřené (HelpSupportSettings). */
-export const KDE_SMAZAT_UKAZKU = "Nastavení → Nápověda a podpora";
+export const KDE_SMAZAT_UKAZKU = trText("Nastavení → Nápověda a podpora");
 
 /**
  * První kroky nového servisu.
@@ -123,7 +124,7 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
       return;
     }
     setMaDemo((p) => !p);
-    showToast(maDemo ? "Ukázková data smazána" : "Ukázkové zakázky přidány – najdete je v Zakázkách. Nic se z nich neodešle ani nezapočítá.", "success");
+    showToast(maDemo ? tr("Ukázková data smazána") : tr("Ukázkové zakázky přidány – najdete je v Zakázkách. Nic se z nich neodešle ani nezapočítá."), "success");
     // Ceník i seznam zakázek se překreslí z realtime; sklad si načte své.
   }, [activeServiceId, maDemo]);
 
@@ -153,7 +154,7 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
   const schovat = useCallback(async () => {
     setSkryto(true);
     // S kartou mizí i tlačítko na smazání ukázky – říct, kde zůstává.
-    if (maDemo) showToast(`Ukázková data zůstávají. Smažete je v ${KDE_SMAZAT_UKAZKU}.`, "info");
+    if (maDemo) showToast(tr("Ukázková data zůstávají. Smažete je v {KDE_SMAZAT_UKAZKU}.", { KDE_SMAZAT_UKAZKU: trD(KDE_SMAZAT_UKAZKU) }), "info");
     await mergeServiceConfig(activeServiceId, { onboarding_hidden: true });
   }, [activeServiceId, maDemo]);
 
@@ -181,25 +182,25 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
     const akceKroku = (k: (typeof kroky)[number], hlavni: boolean) => (
       <span className="pk__akce">
         {(k.cil || k.odkaz) && (
-          <button type="button" className={`pk__tl${hlavni ? " pk__tl--hlavni" : ""}`} onClick={() => (k.odkaz ? window.open(k.odkaz, "_blank", "noopener") : jdi(k.cil))}>{k.akce ?? "Otevřít"}</button>
+          <button type="button" className={`pk__tl${hlavni ? " pk__tl--hlavni" : ""}`} onClick={() => (k.odkaz ? window.open(k.odkaz, "_blank", "noopener") : jdi(k.cil))}>{k.akce ?? tr("Otevřít")}</button>
         )}
-        <button type="button" className="pk__odkaz" title="Spustit průvodce k tomuto kroku" onClick={() => ukazJak(k.pruvodce)}>Ukázat, jak</button>
-        {k.napoveda && <button type="button" className="pk__odkaz" title="Otevřít návod v nápovědě" onClick={() => window.open(NAPOVEDA_WEB + k.napoveda, "_blank", "noopener")}>Návod</button>}
+        <button type="button" className="pk__odkaz" title={tr("Spustit průvodce k tomuto kroku")} onClick={() => ukazJak(k.pruvodce)}>{tr("Ukázat, jak")}</button>
+        {k.napoveda && <button type="button" className="pk__odkaz" title={tr("Otevřít návod v nápovědě")} onClick={() => window.open(NAPOVEDA_WEB + k.napoveda, "_blank", "noopener")}>{tr("Návod")}</button>}
       </span>
     );
     return (
-      <section className="pk" aria-label="První kroky">
+      <section className="pk" data-prvni-kroky="" aria-label={tr("První kroky")}>
         <div className="pk__hlava">
-          <strong>První kroky</strong>
-          <span className="pk__kolik">{hotovych} z {kroky.length}</span>
+          <strong>{tr("První kroky")}</strong>
+          <span className="pk__kolik">{tr("{hotovych} z {celkem}", { hotovych, celkem: kroky.length })}</span>
           <span className="pk__postup" aria-hidden="true"><i style={{ width: `${(hotovych / Math.max(1, kroky.length)) * 100}%` }} /></span>
-          <button type="button" className="pk__odkaz" aria-expanded={rozbaleno} onClick={prepniRozbaleni}>{rozbaleno ? "Jen další krok" : "Všechny kroky"}</button>
-          <button type="button" className="pk__x" onClick={() => void schovat()} title="Skrýt první kroky" aria-label="Skrýt první kroky"><XIcon size={16} /></button>
+          <button type="button" className="pk__odkaz" aria-expanded={rozbaleno} onClick={prepniRozbaleni}>{rozbaleno ? tr("Jen další krok") : tr("Všechny kroky")}</button>
+          <button type="button" className="pk__x" onClick={() => void schovat()} title={tr("Skrýt první kroky")} aria-label={tr("Skrýt první kroky")}><XIcon size={16} /></button>
         </div>
         {!rozbaleno && dalsi && (
           <div className="pk__dalsi">
             <div>
-              <small>Další krok</small>
+              <small>{tr("Další krok")}</small>
               <b>{dalsi.label}</b>
               <span>{dalsi.popis}</span>
             </div>
@@ -213,7 +214,7 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
                 <li key={k.id} data-hotovo={k.hotovo ? "" : undefined}>
                   <span className="pk__znak" aria-hidden="true">{k.hotovo && <CheckIcon size={12} />}</span>
                   <div>
-                    <b>{k.label}{k.volitelny && <em> · nepovinné</em>}</b>
+                    <b>{k.label}{k.volitelny && <em> {tr("· nepovinné")}</em>}</b>
                     <span>{k.popis}</span>
                   </div>
                   {!k.hotovo && akceKroku(k, k.id === dalsi?.id)}
@@ -223,10 +224,10 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
             <div className="pk__ukazka">
               <span>
                 {maDemo
-                  ? "Ukázkové zakázky jsou v aplikaci. Nic se z nich neodešle ani nezapočítá. Až si vše vyzkoušíte, smažte je jedním klikem."
-                  : "Nechcete zkoušet na ostrých datech? Přidáme několik vzorových zakázek, ze kterých se nic neodešle ani nezapočítá."}
+                  ? tr("Ukázkové zakázky jsou v aplikaci. Nic se z nich neodešle ani nezapočítá. Až si vše vyzkoušíte, smažte je jedním klikem.")
+                  : tr("Nechcete zkoušet na ostrých datech? Přidáme několik vzorových zakázek, ze kterých se nic neodešle ani nezapočítá.")}
               </span>
-              <button type="button" className="pk__tl" onClick={() => void prepnoutDemo()} disabled={demoBezi}>{demoBezi ? "Pracuji…" : maDemo ? "Smazat ukázková data" : "Přidat ukázková data"}</button>
+              <button type="button" className="pk__tl" onClick={() => void prepnoutDemo()} disabled={demoBezi}>{demoBezi ? tr("Pracuji…") : maDemo ? tr("Smazat ukázková data") : tr("Přidat ukázková data")}</button>
             </div>
           </>
         )}
@@ -239,6 +240,7 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
   const viditelne = rozbaleno || !dalsi ? kroky : [dalsi];
   return (
     <div
+      data-prvni-kroky=""
       style={{
         border: "1px solid var(--accent)",
         background: "var(--accent-soft)",
@@ -251,9 +253,9 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
     >
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <div style={{ fontWeight: 900, fontSize: 15, color: "var(--text)", flex: 1, minWidth: 0 }}>
-          První kroky
+          {tr("První kroky")}
           <span style={{ marginLeft: 8, fontWeight: 700, fontSize: 13, color: "var(--muted)", fontVariantNumeric: "tabular-nums" }}>
-            {hotovych} z {kroky.length}
+            {tr("{hotovych} z {celkem}", { hotovych, celkem: kroky.length })}
           </span>
         </div>
         <button
@@ -262,14 +264,14 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
           onClick={prepniRozbaleni}
           style={{ border: "none", background: "transparent", color: "var(--muted)", fontSize: 12, fontWeight: 600, cursor: "pointer", padding: "7px 4px", textDecoration: "underline", textUnderlineOffset: 3, fontFamily: "inherit" }}
         >
-          {rozbaleno ? "Jen další krok" : "Všechny kroky"}
+          {rozbaleno ? tr("Jen další krok") : tr("Všechny kroky")}
         </button>
         <button
           type="button"
           onClick={() => void schovat()}
-          title="Skrýt první kroky"
+          title={tr("Skrýt první kroky")}
           className="ui-dotyk ui-dotyk--ikona"
-          aria-label="Skrýt první kroky"
+          aria-label={tr("Skrýt první kroky")}
           style={{ border: "none", background: "transparent", color: "var(--muted)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 4 }}
         >
           <XIcon size={16} />
@@ -298,7 +300,7 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
             <span style={{ flex: "1 1 200px", minWidth: 0 }}>
               <span style={{ display: "block", fontSize: 13, fontWeight: 700, color: "var(--text)", textDecoration: k.hotovo ? "line-through" : "none" }}>
                 {k.label}
-                {k.volitelny && <span style={{ fontWeight: 500, color: "var(--muted)" }}> · nepovinné</span>}
+                {k.volitelny && <span style={{ fontWeight: 500, color: "var(--muted)" }}> {tr("· nepovinné")}</span>}
               </span>
               <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{k.popis}</span>
             </span>
@@ -307,19 +309,19 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
                 <button
                   type="button"
                   onClick={() => ukazJak(k.pruvodce)}
-                  title="Spustit průvodce k tomuto kroku"
+                  title={tr("Spustit průvodce k tomuto kroku")}
                   style={{ border: "none", background: "transparent", color: "var(--muted)", fontSize: 12, fontWeight: 600, cursor: "pointer", padding: "7px 4px", textDecoration: "underline", textUnderlineOffset: 3, fontFamily: "inherit" }}
                 >
-                  Ukázat, jak
+                  {tr("Ukázat, jak")}
                 </button>
                 {k.napoveda && (
                   <button
                     type="button"
                     onClick={() => window.open(NAPOVEDA_WEB + k.napoveda, "_blank", "noopener")}
-                    title="Otevřít návod v nápovědě"
+                    title={tr("Otevřít návod v nápovědě")}
                     style={{ border: "none", background: "transparent", color: "var(--muted)", fontSize: 12, fontWeight: 600, cursor: "pointer", padding: "7px 4px", textDecoration: "underline", textUnderlineOffset: 3, fontFamily: "inherit" }}
                   >
-                    Návod
+                    {tr("Návod")}
                   </button>
                 )}
                 {(k.cil || k.odkaz) && (
@@ -328,7 +330,7 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
                     onClick={() => (k.odkaz ? window.open(k.odkaz, "_blank", "noopener") : jdi(k.cil))}
                     className="ui-dotyk" style={{ padding: "5px 12px", borderRadius: 999, border: "1px solid var(--accent)", background: "var(--panel)", color: "var(--accent)", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
                   >
-                    {k.akce ?? "Otevřít"}
+                    {k.akce ?? tr("Otevřít")}
                   </button>
                 )}
               </span>
@@ -340,8 +342,8 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
       {rozbaleno && <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", borderTop: "1px solid var(--border)", paddingTop: 10 }}>
         <span style={{ fontSize: 12, color: "var(--muted)", flex: 1, minWidth: 180 }}>
           {maDemo
-            ? "Ukázkové zakázky jsou v aplikaci. Nic se z nich neodešle ani nezapočítá. Až si vše vyzkoušíte, smažte je jedním klikem."
-            : "Nechcete zkoušet na ostrých datech? Přidáme několik vzorových zakázek, ze kterých se nic neodešle ani nezapočítá."}
+            ? tr("Ukázkové zakázky jsou v aplikaci. Nic se z nich neodešle ani nezapočítá. Až si vše vyzkoušíte, smažte je jedním klikem.")
+            : tr("Nechcete zkoušet na ostrých datech? Přidáme několik vzorových zakázek, ze kterých se nic neodešle ani nezapočítá.")}
         </span>
         <button
           type="button"
@@ -349,7 +351,7 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
           disabled={demoBezi}
           style={{ padding: "5px 12px", borderRadius: 999, border: "1px solid var(--border)", background: "var(--panel)", color: "var(--text)", fontSize: 12, fontWeight: 700, cursor: demoBezi ? "wait" : "pointer" }}
         >
-          {demoBezi ? "Pracuji…" : maDemo ? "Smazat ukázková data" : "Přidat ukázková data"}
+          {demoBezi ? tr("Pracuji…") : maDemo ? tr("Smazat ukázková data") : tr("Přidat ukázková data")}
         </button>
       </div>}
     </div>

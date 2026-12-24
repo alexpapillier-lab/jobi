@@ -7,6 +7,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { CASTI, prectiNavrhy } from "./navrhy.ts";
 import { KOREN } from "./oblasti.ts";
 import { seberVse } from "./slovnik.ts";
 import { rozdel } from "./soubory.ts";
@@ -14,8 +15,9 @@ import { rozdel } from "./soubory.ts";
 const arg = process.argv.slice(2);
 const kam = arg.includes("--kam") ? arg[arg.indexOf("--kam") + 1] : join(homedir(), "Downloads", "jobi-preklad-en");
 const slovnik = JSON.parse(readFileSync(join(KOREN, "src/i18n/en.json"), "utf8")) as Record<string, string>;
+const navrhy = prectiNavrhy();
 const vse = [...seberVse().hesla.values()];
-const hesla = arg.includes("--vse") ? vse : vse.filter((h) => !slovnik[h.klic]);
+const hesla = arg.includes("--vse") ? vse : vse.filter((h) => !slovnik[h.klic] && !CASTI.some((c) => navrhy[c][h.klic]));
 const casti = rozdel(hesla);
 
 const kPrekladu = join(kam, "1-k-prekladu"), hotove = join(kam, "2-hotove");

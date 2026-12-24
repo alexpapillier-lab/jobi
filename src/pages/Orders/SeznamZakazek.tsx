@@ -29,6 +29,8 @@ import { usePoradiZakazek } from "../../lib/poradiZakazek";
 import type { RucniPoradiSkupin } from "../../components/tickets/RucniPoradi";
 import { TabulkaZakazek, RadekZakazky, RadekReklamace, hustotaTabulky } from "../../components/tickets/TabulkaZakazek";
 import { useNovyVzhled } from "../../theme/useNovyVzhled";
+import { tr } from "../../i18n/preklad";
+import { Tr } from "../../i18n/Tr";
 
 /** Řádek smíšeného seznamu (Vše / Dokončené se zapnutým míšením reklamací). */
 export type RadekSeznamu =
@@ -253,7 +255,7 @@ export function SeznamZakazek({
           if (openQuickPrintTicketRef.current?.id === t.id) { setOpenQuickPrintTicket(null); return; }
           void zajistiPlnouZakazku(t.id).then((plna) => setOpenQuickPrintTicket(plna));
         }}
-        title="Tisk"
+        title={tr("Tisk")}
         className="zk-tisk"
         style={{ display: "flex", alignItems: "center", justifyContent: "center", width: sz, height: sz, minWidth: sz, minHeight: sz, borderRadius: small ? 6 : 8, border: "1px solid var(--border)", background: "var(--panel)", color: "var(--text)", cursor: "pointer", fontSize: small ? 12 : 14, flexShrink: 0 }}
       ><PrintIcon size={small ? 13 : 15} /></button>
@@ -273,8 +275,8 @@ export function SeznamZakazek({
         size="sm"
         label={null}
         rows={[
-          { key: "prijemka_reklamace", label: "Přijetí reklamace", icon: <DocumentIcon size={14} />, onPrint: () => tiskReklamace(claimId, "print", "prijemka_reklamace"), onExport: () => tiskReklamace(claimId, "export", "prijemka_reklamace") },
-          { key: "vydejka_reklamace", label: "Výdejka reklamace", icon: <DocumentIcon size={14} />, onPrint: () => tiskReklamace(claimId, "print", "vydejka_reklamace"), onExport: () => tiskReklamace(claimId, "export", "vydejka_reklamace") },
+          { key: "prijemka_reklamace", label: tr("Přijetí reklamace"), icon: <DocumentIcon size={14} />, onPrint: () => tiskReklamace(claimId, "print", "prijemka_reklamace"), onExport: () => tiskReklamace(claimId, "export", "prijemka_reklamace") },
+          { key: "vydejka_reklamace", label: tr("Výdejka reklamace"), icon: <DocumentIcon size={14} />, onPrint: () => tiskReklamace(claimId, "print", "vydejka_reklamace"), onExport: () => tiskReklamace(claimId, "export", "vydejka_reklamace") },
         ]}
       />
       </span>
@@ -418,8 +420,8 @@ export function SeznamZakazek({
             {query && (
               <button
                 type="button"
-                aria-label="Vymazat hledání"
-                title="Vymazat hledání (Esc)"
+                aria-label={tr("Vymazat hledání")}
+                title={tr("Vymazat hledání (Esc)")}
                 onClick={() => {
                   setQuery("");
                   searchInputRef.current?.focus();
@@ -441,36 +443,36 @@ export function SeznamZakazek({
           akce – hlavní je jen Nová zakázka, reklamace je vedlejší tlačítko. */}
       {novyVzhled ? (
         <div className="zk-hlava">
-          <div className="zk-hlava__nadpis">Zakázky</div>
+          <div className="zk-hlava__nadpis">{tr("Zakázky")}</div>
           <div className="zk-hlava__hledani">
-            {poleHledani("Hledat číslo, zákazníka, zařízení…")}
+            {poleHledani(tr("Hledat číslo, zákazníka, zařízení…"))}
           </div>
           <div className="zk-hlava__akce">
-            <Button data-tour="orders-new-claim-btn" onClick={onNovaReklamace}>Nová reklamace</Button>
-            <Button variant="primary" data-tour="orders-new-btn" onClick={openNewOrder}>+ Nová zakázka</Button>
+            <Button data-tour="orders-new-claim-btn" onClick={onNovaReklamace}>{tr("Nová reklamace")}</Button>
+            <Button variant="primary" data-tour="orders-new-btn" onClick={openNewOrder}>{tr("+ Nová zakázka")}</Button>
           </div>
         </div>
       ) : (
       <>
       {/* Header */}
       <div>
-        <div style={{ fontSize: 22, fontWeight: 950, color: "var(--text)" }}>Zakázky</div>
+        <div style={{ fontSize: 22, fontWeight: 950, color: "var(--text)" }}>{tr("Zakázky")}</div>
       </div>
 
       {/* Toolbar */}
       <div style={{ display: "flex", justifyContent: "space-between", gap: 16, alignItems: "flex-start", flexWrap: "wrap" }}>
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", flex: 1, minWidth: 0 }}>
           <div style={{ position: "relative", width: 360, maxWidth: "100%", minWidth: 0 }}>
-            {poleHledani("Vyhledávání…")}
+            {poleHledani(tr("Vyhledávání…"))}
           </div>
           <Button variant="primary" data-tour="orders-new-btn" onClick={openNewOrder}>
-            + Nová zakázka
+            {tr("+ Nová zakázka")}
           </Button>
           <Button variant="primary"
             data-tour="orders-new-claim-btn"
             onClick={onNovaReklamace}
           >
-            + Nová reklamace
+            {tr("+ Nová reklamace")}
           </Button>
         </div>
       </div>
@@ -482,18 +484,18 @@ export function SeznamZakazek({
       <div data-tour="orders-groups">
         <Segmented<GroupKey>
           dataTour="orders-filters"
-          ariaLabel="Filtr zakázek"
+          ariaLabel={tr("Filtr zakázek")}
           value={activeGroup}
           onChange={setActiveGroup}
           options={[
-            { value: "all", label: groupLabel("Vše", groupCounts.all) },
-            { value: "active", label: groupLabel("Aktivní", groupCounts.active) },
-            ...(pridelovaniTechnika ? [{ value: "moje" as GroupKey, label: groupLabel("Moje", groupCounts.moje) }] : []),
-            ...(filtrPresunu ? [{ value: "presun" as GroupKey, label: groupLabel("Přesuny", groupCounts.presun) }] : []),
+            { value: "all", label: groupLabel(tr("Vše"), groupCounts.all) },
+            { value: "active", label: groupLabel(tr("Aktivní"), groupCounts.active) },
+            ...(pridelovaniTechnika ? [{ value: "moje" as GroupKey, label: groupLabel(tr("Moje"), groupCounts.moje) }] : []),
+            ...(filtrPresunu ? [{ value: "presun" as GroupKey, label: groupLabel(tr("Přesuny"), groupCounts.presun) }] : []),
             // Termíny jen když je co hlásit – servis, který termíny nevyplňuje, záložku nepotřebuje.
-            ...(groupCounts.termin > 0 || activeGroup === "termin" ? [{ value: "termin" as GroupKey, label: groupLabel("Termíny", groupCounts.termin) }] : []),
-            { value: "final", label: groupLabel("Dokončené", groupCounts.final) },
-            { value: "reklamace", label: groupLabel("Reklamace", groupCounts.reklamace) },
+            ...(groupCounts.termin > 0 || activeGroup === "termin" ? [{ value: "termin" as GroupKey, label: groupLabel(tr("Termíny"), groupCounts.termin) }] : []),
+            { value: "final", label: groupLabel(tr("Dokončené"), groupCounts.final) },
+            { value: "reklamace", label: groupLabel(tr("Reklamace", undefined, "zalozka"), groupCounts.reklamace) },
           ]}
         />
       </div>
@@ -513,13 +515,13 @@ export function SeznamZakazek({
           <div data-tour="orders-claims-subfilter" style={{ marginTop: 10 }}>
             <Segmented<ClaimsSubGroup>
               size="sm"
-              ariaLabel="Filtr reklamací"
+              ariaLabel={tr("Filtr reklamací")}
               value={claimsSubGroup}
               onChange={setClaimsSubGroup}
               options={[
-                { value: "all", label: "Vše" },
-                { value: "active", label: "Aktivní" },
-                { value: "final", label: "Dokončené" },
+                { value: "all", label: tr("Vše") },
+                { value: "active", label: tr("Aktivní") },
+                { value: "final", label: tr("Dokončené") },
               ]}
             />
           </div>
@@ -529,12 +531,12 @@ export function SeznamZakazek({
       {showSecondaryFiltersRow && (
           <Segmented
             dataTour="orders-filters"
-            ariaLabel="Filtr stavů"
+            ariaLabel={tr("Filtr stavů")}
             size="sm"
             value={activeStatusKey ?? ""}
             onChange={(key) => setActiveStatusKey(key === "" ? null : key)}
             options={[
-              { value: "", label: "Všechny stavy" },
+              { value: "", label: tr("Všechny stavy") },
               ...quickStatuses.map((st) => ({ value: st.key, label: st.label, title: st.label })),
             ]}
           />
@@ -543,17 +545,17 @@ export function SeznamZakazek({
       {/* Loading/Error states */}
       {statusesLoading && (
         <div style={{ padding: 24, textAlign: "center", color: "var(--muted)" }}>
-          Načítání statusů...
+          {tr("Načítání statusů...")}
         </div>
       )}
       {statusesError && (
         <div style={{ padding: 24, textAlign: "center", color: "rgba(239,68,68,0.9)", background: "rgba(239,68,68,0.1)", borderRadius: 12, border: "1px solid rgba(239,68,68,0.3)" }}>
-          Chyba při načítání statusů: {statusesError}
+          {tr("Chyba při načítání statusů: {statusesError}", { statusesError })}
         </div>
       )}
       {ticketsLoading && (
         <div style={{ padding: 24, textAlign: "center", color: "var(--muted)" }}>
-          Načítání zakázek...
+          {tr("Načítání zakázek...")}
         </div>
       )}
       {/* Seznam je vidět dřív, než dojedou všechny zakázky. Bez téhle věty by
@@ -561,7 +563,7 @@ export function SeznamZakazek({
           tvrdilo, že starší zakázka neexistuje. */}
       {!ticketsLoading && ticketsPartial && (
         <div style={{ padding: "4px 2px 8px", fontSize: "var(--text-xs)", color: "var(--muted)" }}>
-          Načítají se starší zakázky – počty a hledání zatím nemusí být úplné.
+          {tr("Načítají se starší zakázky – počty a hledání zatím nemusí být úplné.")}
         </div>
       )}
       {ticketsError && activeGroup !== "reklamace" && (
@@ -570,7 +572,7 @@ export function SeznamZakazek({
         </div>
       )}
       {claimsLoading && activeGroup === "reklamace" && (
-        <div style={{ padding: 24, textAlign: "center", color: "var(--muted)" }}>Načítání reklamací…</div>
+        <div style={{ padding: 24, textAlign: "center", color: "var(--muted)" }}>{tr("Načítání reklamací…")}</div>
       )}
       {claimsError && (
         <div style={{ padding: 24, textAlign: "center", color: "rgba(239,68,68,0.9)", background: "rgba(239,68,68,0.1)", borderRadius: 12, border: "1px solid rgba(239,68,68,0.3)" }}>
@@ -672,7 +674,6 @@ export function SeznamZakazek({
         {pageSize > 0 && listLength > pageSize && !(ordersCfg.displayMode === "status-grouped" && activeGroup !== "reklamace") && (() => {
           const from = ordersPage * effectivePageSize + 1;
           const to = Math.min((ordersPage + 1) * effectivePageSize, listLength);
-          const label = activeGroup === "reklamace" ? "reklamací" : "zakázek";
           const maxPageButtons = 7;
           const showPageNumbers = totalOrdersPages <= maxPageButtons;
           const getPageNumbers = (): number[] => {
@@ -727,12 +728,14 @@ export function SeznamZakazek({
               }}
             >
               <span style={{ fontSize: 13, color: "var(--muted)", fontWeight: 500 }}>
-                Zobrazeno <strong style={{ color: "var(--text)", fontWeight: 700 }}>{from}–{to}</strong> z {listLength} {label}
+                {activeGroup === "reklamace"
+                  ? <Tr t="Zobrazeno <strong>{from}–{to}</strong> z {celkem} reklamací" strong={(o) => <strong style={{ color: "var(--text)", fontWeight: 700 }}>{o}</strong>} from={from} to={to} celkem={listLength} />
+                  : <Tr t="Zobrazeno <strong>{from}–{to}</strong> z {celkem} zakázek" strong={(o) => <strong style={{ color: "var(--text)", fontWeight: 700 }}>{o}</strong>} from={from} to={to} celkem={listLength} />}
               </span>
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <button
                   type="button"
-                  aria-label="Předchozí stránka"
+                  aria-label={tr("Předchozí stránka")}
                   onClick={() => setOrdersPage((p) => Math.max(0, p - 1))}
                   disabled={ordersPage === 0}
                   style={{
@@ -756,7 +759,7 @@ export function SeznamZakazek({
                       <button
                         key={p}
                         type="button"
-                        aria-label={`Stránka ${p + 1}`}
+                        aria-label={tr("Stránka {p}", { p: p + 1 })}
                         aria-current={isCurrent ? "page" : undefined}
                         onClick={() => setOrdersPage(p)}
                         style={{
@@ -780,7 +783,7 @@ export function SeznamZakazek({
                 )}
                 <button
                   type="button"
-                  aria-label="Další stránka"
+                  aria-label={tr("Další stránka")}
                   onClick={() => setOrdersPage((p) => Math.min(totalOrdersPages - 1, p + 1))}
                   disabled={ordersPage >= totalOrdersPages - 1}
                   style={{
@@ -806,7 +809,7 @@ export function SeznamZakazek({
         {activeGroup === "active" && aktivniReklamace.length > 0 && (
           <div data-testid="aktivni-reklamace" style={{ gridColumn: "1 / -1", marginTop: 16, minWidth: 0 }}>
             <SectionHeading size="sm">
-              Aktivní reklamace
+              {tr("Aktivní reklamace")}
               <span style={{ marginLeft: 6, fontSize: "var(--text-xs)", color: "var(--muted)", fontWeight: 600 }}>{aktivniReklamace.length}</span>
             </SectionHeading>
             {ordersCfg.displayMode === "status-grouped" ? (
@@ -841,10 +844,10 @@ export function SeznamZakazek({
                   data-testid="aktivni-reklamace-dalsi"
                   onClick={() => setAktivnichReklamaciVidet((n) => n + AKTIVNI_REKLAMACE_DALSI)}
                 >
-                  Zobrazit další ({Math.min(AKTIVNI_REKLAMACE_DALSI, aktivniReklamace.length - aktivniReklamaceVidet.length)})
+                  {tr("Zobrazit další ({pocet})", { pocet: Math.min(AKTIVNI_REKLAMACE_DALSI, aktivniReklamace.length - aktivniReklamaceVidet.length) })}
                 </Button>
                 <span style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>
-                  Zobrazeno {aktivniReklamaceVidet.length} z {aktivniReklamace.length} · všechny jsou i v záložce Reklamace
+                  {tr("Zobrazeno {pocet} z {celkem} · všechny jsou i v záložce Reklamace", { pocet: aktivniReklamaceVidet.length, celkem: aktivniReklamace.length })}
                 </span>
               </div>
             )}
@@ -886,26 +889,26 @@ export function SeznamZakazek({
                   <div style={{ fontSize: 16, fontWeight: 700, color: "var(--text)" }}>
                     {nicNeexistuje
                       ? jeReklamace
-                        ? "Zatím žádné reklamace"
-                        : "Zatím žádné zakázky"
+                        ? tr("Zatím žádné reklamace")
+                        : tr("Zatím žádné zakázky")
                       : jeReklamace
-                        ? "Žádné reklamace neodpovídají filtru"
-                        : "Žádné zakázky neodpovídají filtru"}
+                        ? tr("Žádné reklamace neodpovídají filtru")
+                        : tr("Žádné zakázky neodpovídají filtru")}
                   </div>
                   <div style={{ fontSize: 13, maxWidth: 460 }}>
                     {nicNeexistuje
                       ? jeReklamace
-                        ? "Reklamaci založíte tlačítkem „+ Nová reklamace“ nahoře – navazuje na už dokončenou zakázku."
-                        : "Začněte příjmem prvního zařízení: jméno, telefon a co je rozbité. Číslo zakázky i doklad k tisku vzniknou samy."
+                        ? tr("Reklamaci založíte tlačítkem „+ Nová reklamace“ nahoře – navazuje na už dokončenou zakázku.")
+                        : tr("Začněte příjmem prvního zařízení: jméno, telefon a co je rozbité. Číslo zakázky i doklad k tisku vzniknou samy.")
                       : jeReklamace
-                        ? "Zkuste změnit vyhledávání nebo vytvořte reklamaci"
-                        : "Zkuste změnit filtry nebo vytvořte novou zakázku"}
+                        ? tr("Zkuste změnit vyhledávání nebo vytvořte reklamaci")
+                        : tr("Zkuste změnit filtry nebo vytvořte novou zakázku")}
                   </div>
                   {nicNeexistuje && !jeReklamace && (
                     // Jiný popis než tlačítko v liště schválně: dvě tlačítka se
                     // stejným názvem na jedné obrazovce se nedají rozlišit ani
                     // odečítačkou, ani testem.
-                    <Button variant="primary" onClick={openNewOrder}>Přijmout první zakázku</Button>
+                    <Button variant="primary" onClick={openNewOrder}>{tr("Přijmout první zakázku")}</Button>
                   )}
                 </>
               );
@@ -931,7 +934,7 @@ function FiltrDlouhoVeStavu({ zapnuto, pocet, onChange }: { zapnuto: boolean; po
       data-tour="orders-dlouho-ve-stavu"
       aria-pressed={zapnuto}
       onClick={() => onChange(!zapnuto)}
-      title={zapnuto ? "Zrušit filtr – ukázat všechny zakázky" : "Ukázat jen zakázky, které jsou ve svém stavu déle, než máte nastavené"}
+      title={zapnuto ? tr("Zrušit filtr – ukázat všechny zakázky") : tr("Ukázat jen zakázky, které jsou ve svém stavu déle, než máte nastavené")}
       style={{
         display: "inline-flex",
         alignItems: "center",
@@ -949,7 +952,7 @@ function FiltrDlouhoVeStavu({ zapnuto, pocet, onChange }: { zapnuto: boolean; po
       }}
     >
       <ClockIcon size={14} />
-      <span>Dlouho ve stavu ({pocet})</span>
+      <span>{tr("Dlouho ve stavu ({pocet})", { pocet })}</span>
       {zapnuto && <XIcon size={13} />}
     </button>
   );

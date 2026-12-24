@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { showToast } from "../../components/Toast";
 import { supabase } from "../../lib/supabaseClient";
 import { podepsFotku } from "../../lib/podepsaneFotky";
+import { tr } from "../../i18n/preklad";
 
 type Props = {
   photoLightbox: { urls: string[]; index: number; ticketCode?: string };
@@ -19,7 +20,7 @@ export function FotoLightbox({ photoLightbox, fotkyLightboxu, onClose }: Props) 
   return createPortal(
     <div
       role="dialog"
-      aria-label="Zvětšit fotku"
+      aria-label={tr("Zvětšit fotku")}
       style={{
         position: "fixed",
         inset: 0,
@@ -50,7 +51,7 @@ export function FotoLightbox({ photoLightbox, fotkyLightboxu, onClose }: Props) 
           fontWeight: 700,
           lineHeight: 1,
         }}
-        aria-label="Zavřít"
+        aria-label={tr("Zavřít")}
       >
         ×
       </button>
@@ -71,7 +72,7 @@ export function FotoLightbox({ photoLightbox, fotkyLightboxu, onClose }: Props) 
             a.download = name;
             a.click();
             URL.revokeObjectURL(a.href);
-            showToast("Fotka stažena", "success");
+            showToast(tr("Fotka stažena"), "success");
           } catch {
             window.open(url, "_blank");
           }
@@ -90,11 +91,11 @@ export function FotoLightbox({ photoLightbox, fotkyLightboxu, onClose }: Props) 
           fontWeight: 600,
         }}
       >
-        Stáhnout
+        {tr("Stáhnout")}
       </button>
       <img
         src={fotkyLightboxu[photoLightbox.index] ?? photoLightbox.urls[photoLightbox.index]}
-        alt={`Diagnostika ${photoLightbox.index + 1}`}
+        alt={tr("Diagnostika {index}", { index: photoLightbox.index + 1 })}
         style={{ maxWidth: "100%", maxHeight: "90vh", objectFit: "contain" }}
         onClick={(e) => e.stopPropagation()}
       />

@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { Segmented } from "../ui";
 import { type DevicesData, type InventoryData, type DeviceRepair, safeLoadInventoryData } from "../../lib/catalogStorage";
 import { RepairPicker } from "./RepairPicker";
+import { tr } from "../../i18n/preklad";
+import { cisloText, kcText } from "../../i18n/format";
 
 export function PerformedRepairAdder({
   availableRepairs,
@@ -33,6 +35,7 @@ export function PerformedRepairAdder({
   const [mode, setMode] = useState<"select" | "manual" | "hourly">("select");
   // Hodinová práce: hodiny × sazba. Sazba se předvyplní ze servisu, ale jde
   // ji pro konkrétní práci přepsat (expresní příplatek, sleva).
+  // bez-prekladu: název opravy se ukládá a tiskne na doklady
   const [praceNazev, setPraceNazev] = useState("Práce technika");
   const [praceHodiny, setPraceHodiny] = useState("1");
   const [praceSazba, setPraceSazba] = useState(vychoziSazba && vychoziSazba > 0 ? String(vychoziSazba) : "");
@@ -99,7 +102,7 @@ export function PerformedRepairAdder({
       setManualRepairProductSearch("");
     } else if (mode === "hourly" && hodinyCislo > 0 && sazbaCislo > 0) {
       onAdd({
-        name: praceNazev.trim() || "Práce technika",
+        name: praceNazev.trim() || "Práce technika", // bez-prekladu: ukládá se
         type: "hourly",
         hodiny: hodinyCislo,
         sazba: sazbaCislo,
@@ -115,14 +118,14 @@ export function PerformedRepairAdder({
   return (
     <div style={{ display: "grid", gap: 10 }}>
       <Segmented
-        ariaLabel="Způsob zadání opravy"
+        ariaLabel={tr("Způsob zadání opravy")}
         size="sm"
         value={mode}
         onChange={setMode}
         options={[
-          { value: "select", label: "Vybrat z katalogu" },
-          { value: "manual", label: "Manuálně zadat" },
-          { value: "hourly", label: "Hodinová práce" },
+          { value: "select", label: tr("Vybrat z katalogu") },
+          { value: "manual", label: tr("Manuálně zadat") },
+          { value: "hourly", label: tr("Hodinová práce") },
         ]}
       />
 
@@ -132,7 +135,7 @@ export function PerformedRepairAdder({
             <RepairPicker
               value={selectedRepairId}
               repairs={availableRepairs.map((r) => ({ id: r.id, name: r.name, price: r.price || 0 }))}
-              placeholder="Vyberte opravu..."
+              placeholder={tr("Vyberte opravu...")}
               onChange={(repairId) => {
                 setSelectedRepairId(repairId);
                 if (repairId) {
@@ -159,7 +162,7 @@ export function PerformedRepairAdder({
                 textAlign: "center",
               }}
             >
-              Pro toto zařízení nejsou v katalogu žádné opravy. Použijte manuální zadání.
+              {tr("Pro toto zařízení nejsou v katalogu žádné opravy. Použijte manuální zadání.")}
             </div>
           )}
         </div>
@@ -171,13 +174,13 @@ export function PerformedRepairAdder({
             type="text"
             value={praceNazev}
             onChange={(e) => setPraceNazev(e.target.value)}
-            placeholder="Popis práce (např. Diagnostika, Čištění)"
-            aria-label="Popis práce"
+            placeholder={tr("Popis práce (např. Diagnostika, Čištění)")}
+            aria-label={tr("Popis práce")}
             style={{ padding: "10px 12px", borderRadius: 10, border, background: "var(--panel)", color: "var(--text)", fontSize: 13, fontFamily: "inherit", width: "100%" }}
           />
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 140px), 1fr))", gap: 8 }}>
             <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
-              Hodiny
+              {tr("Hodiny")}
               <input
                 type="number"
                 min={0}
@@ -188,24 +191,24 @@ export function PerformedRepairAdder({
               />
             </label>
             <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
-              Sazba (Kč/h)
+              {tr("Sazba (Kč/h)")}
               <input
                 type="number"
                 min={0}
                 step={10}
                 value={praceSazba}
                 onChange={(e) => setPraceSazba(e.target.value)}
-                placeholder={vychoziSazba ? String(vychoziSazba) : "např. 800"}
+                placeholder={vychoziSazba ? String(vychoziSazba) : tr("např. 800")}
                 style={{ padding: "10px 12px", borderRadius: 10, border, background: "var(--panel)", color: "var(--text)", fontSize: 13, fontFamily: "inherit", width: "100%" }}
               />
             </label>
             <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
-              Technik
+              {tr("Technik")}
               <input
                 type="text"
                 value={praceTechnik}
                 onChange={(e) => setPraceTechnik(e.target.value)}
-                placeholder="Kdo pracoval"
+                placeholder={tr("Kdo pracoval")}
                 style={{ padding: "10px 12px", borderRadius: 10, border, background: "var(--panel)", color: "var(--text)", fontSize: 13, fontFamily: "inherit", width: "100%" }}
               />
             </label>
@@ -213,10 +216,10 @@ export function PerformedRepairAdder({
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <span style={{ fontSize: 13, color: "var(--muted)" }}>
               {hodinyCislo > 0 && sazbaCislo > 0
-                ? `${hodinyCislo.toLocaleString("cs-CZ")} h × ${sazbaCislo.toLocaleString("cs-CZ")} Kč = ${praceCena.toLocaleString("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Kč`
+                ? tr("{hodiny} h × {sazba} = {cena}", { hodiny: cisloText(hodinyCislo), sazba: kcText(sazbaCislo), cena: kcText(praceCena, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })
                 : !vychoziSazba
-                  ? "Výchozí sazbu nastavíte v Nastavení → Ceny → Hodinová práce."
-                  : "Zadejte hodiny a sazbu."}
+                  ? tr("Výchozí sazbu nastavíte v Nastavení → Ceny → Hodinová práce.")
+                  : tr("Zadejte hodiny a sazbu.")}
             </span>
             <button
               type="button"
@@ -224,7 +227,7 @@ export function PerformedRepairAdder({
               disabled={!(hodinyCislo > 0 && sazbaCislo > 0)}
               style={{ padding: "10px 16px", borderRadius: 10, border: "none", background: "var(--accent)", color: "#fff", fontWeight: 700, fontSize: 13, cursor: hodinyCislo > 0 && sazbaCislo > 0 ? "pointer" : "not-allowed", opacity: hodinyCislo > 0 && sazbaCislo > 0 ? 1 : 0.6 }}
             >
-              Přidat práci
+              {tr("Přidat práci")}
             </button>
           </div>
         </div>
@@ -236,7 +239,7 @@ export function PerformedRepairAdder({
           type="text"
           value={manualRepairName}
           onChange={(e) => setManualRepairName(e.target.value)}
-          placeholder="Napište název opravy..."
+          placeholder={tr("Napište název opravy...")}
           style={{
             padding: "10px 12px",
             borderRadius: 10,
@@ -261,7 +264,7 @@ export function PerformedRepairAdder({
                     type="number"
                     value={manualRepairPrice}
                     onChange={(e) => setManualRepairPrice(e.target.value)}
-                    placeholder="Cena (Kč)"
+                    placeholder={tr("Cena (Kč)")}
                     style={{
                       padding: "10px 12px",
                       borderRadius: 10,
@@ -276,7 +279,7 @@ export function PerformedRepairAdder({
                     type="number"
                     value={manualRepairTime}
                     onChange={(e) => setManualRepairTime(e.target.value)}
-                    placeholder="Čas (min)"
+                    placeholder={tr("Čas (min)")}
                     style={{
                       padding: "10px 12px",
                       borderRadius: 10,
@@ -292,7 +295,7 @@ export function PerformedRepairAdder({
                   type="number"
                   value={manualRepairCosts}
                   onChange={(e) => setManualRepairCosts(e.target.value)}
-                  placeholder="Náklady (Kč, volitelné)"
+                  placeholder={tr("Náklady (Kč, volitelné)")}
                   style={{
                     padding: "10px 12px",
                     borderRadius: 10,
@@ -305,11 +308,11 @@ export function PerformedRepairAdder({
                 />
                 <div>
                   <label style={{ fontSize: 12, color: "var(--muted)", marginBottom: 4, display: "block" }}>
-                    Produkty (samodoplnovací výběr, volitelné)
+                    {tr("Produkty (samodoplnovací výběr, volitelné)")}
                   </label>
                   <div style={{ position: "relative" }}>
                     <input
-                      placeholder="Hledat produkt…"
+                      placeholder={tr("Hledat produkt…")}
                       value={manualRepairProductSearch}
                       onChange={(e) => setManualRepairProductSearch(e.target.value)}
                       style={{
@@ -355,10 +358,10 @@ export function PerformedRepairAdder({
                                 <div style={{ fontWeight: 600 }}>{p.name} {p.sku && `(${p.sku})`}</div>
                                 {p.modelIds.length > 0 && (
                                   <div style={{ fontSize: 11, color: "var(--muted)" }}>
-                                    Modely: {p.modelIds.map((mid) => {
+                                    {tr("Modely: {modely}", { modely: p.modelIds.map((mid) => {
                                       const model = devicesData?.models.find((m) => m.id === mid);
                                       return model?.name;
-                                    }).filter(Boolean).join(", ")}
+                                    }).filter(Boolean).join(", ") })}
                                   </div>
                                 )}
                               </div>
@@ -443,7 +446,7 @@ export function PerformedRepairAdder({
               : "not-allowed",
         }}
       >
-        Přidat opravu
+        {tr("Přidat opravu")}
       </button>
       {/* Zřídka: opravu rovnou uložit i do ceníku modelu – proto malé, vedle hlavního tlačítka. */}
       {mode === "manual" && matchingModel && onAddToModel && (
@@ -467,7 +470,7 @@ export function PerformedRepairAdder({
             setManualRepairProductSearch("");
           }}
           disabled={!manualRepairName.trim()}
-          title={`Uloží opravu do ceníku modelu „${matchingModel.name}“ a přidá ji na zakázku`}
+          title={tr("Uloží opravu do ceníku modelu „{name}“ a přidá ji na zakázku", { name: matchingModel.name })}
           style={{
             padding: "6px 10px",
             borderRadius: 8,
@@ -480,7 +483,7 @@ export function PerformedRepairAdder({
             fontFamily: "inherit",
           }}
         >
-          + také do ceníku modelu „{matchingModel.name}“
+          {tr("+ také do ceníku modelu „{name}“", { name: matchingModel.name })}
         </button>
       )}
       </div>

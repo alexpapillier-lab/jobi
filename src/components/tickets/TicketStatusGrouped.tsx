@@ -8,6 +8,7 @@ import { WrenchIcon } from "./icons";
 import { seraditSkupinu, useTahRadku, type RucniPoradiSkupin } from "./RucniPoradi";
 import { DalsiVeSkupine, useLimitSkupin } from "./limitSkupin";
 import { promenneOvladani, promenneRadku, stylStavu, type StylStavu, type ZvyrazneniStavu } from "../../lib/zvyrazneniStavu";
+import { tr } from "../../i18n/preklad";
 
 type Props = {
   tickets: TicketCardData[];
@@ -173,7 +174,7 @@ export function TicketStatusGrouped({ tickets, statuses, normalizeStatus, onClic
 
     if (unassigned.length > 0) {
       result.unshift({
-        status: { key: "__unassigned__", label: "Bez statusu", bg: "var(--muted)", isFinal: false },
+        status: { key: "__unassigned__", label: tr("Bez statusu"), bg: "var(--muted)", isFinal: false },
         tickets: unassigned,
       });
     }
@@ -235,7 +236,7 @@ export function TicketStatusGrouped({ tickets, statuses, normalizeStatus, onClic
         );
       })}
       {groups.length === 0 && (
-        <div style={{ padding: 24, textAlign: "center", color: "var(--muted)" }}>Žádné zakázky</div>
+        <div style={{ padding: 24, textAlign: "center", color: "var(--muted)" }}>{tr("Žádné zakázky")}</div>
       )}
     </div>
   );

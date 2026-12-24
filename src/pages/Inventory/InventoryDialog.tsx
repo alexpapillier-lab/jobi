@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../../components/ui";
 import { XIcon } from "../../components/icons";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Modální okno pro stránku Sklad (naskladnění, nový produkt).
@@ -104,7 +105,7 @@ export function InventoryDialog({
               <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginTop: "var(--space-1)" }}>{subtitle}</div>
             )}
           </div>
-          <Button variant="ghost" size="sm" iconOnly aria-label="Zavřít" icon={<XIcon size={16} />} onClick={onClose} />
+          <Button variant="ghost" size="sm" iconOnly aria-label={tr("Zavřít")} icon={<XIcon size={16} />} onClick={onClose} />
         </div>
         <div style={{ padding: "var(--space-5)", overflowY: "auto", minHeight: 0 }}>{children}</div>
       </div>

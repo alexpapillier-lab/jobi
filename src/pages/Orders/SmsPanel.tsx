@@ -10,6 +10,7 @@ import { SmsSouhlasy } from "../../components/SmsSouhlasy";
 import type { TicketEx, UIConfig } from "./typy";
 import { telefonCitelne } from "../../lib/smsPrehled";
 import { normalizePhone } from "../../lib/phone";
+import { tr } from "../../i18n/preklad";
 
 type Props = {
   detailedTicket: TicketEx;
@@ -54,10 +55,10 @@ export function SmsPanel({ detailedTicket, activeServiceId, sidebarPosition, onC
       <div style={{ flex: "0 0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: 12, borderBottom: "1px solid var(--border)" }}>
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontWeight: 700, fontSize: 15, color: "var(--text)" }}>
-            {detailedTicket.customerName?.trim() || "Zákazník"}
+            {detailedTicket.customerName?.trim() || tr("Zákazník")}
           </div>
           <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>
-            {detailedTicket.code && <span style={{ marginRight: 8 }}>Zakázka {detailedTicket.code}</span>}
+            {detailedTicket.code && <span style={{ marginRight: 8 }}>{tr("Zakázka {code}", { code: detailedTicket.code })}</span>}
             {detailedTicket.customerPhone?.trim() && <span>{telefonCitelne(normalizePhone(detailedTicket.customerPhone) ?? detailedTicket.customerPhone.trim())}</span>}
           </div>
         </div>
@@ -67,7 +68,7 @@ export function SmsPanel({ detailedTicket, activeServiceId, sidebarPosition, onC
             variant="ghost"
             size="sm"
             data-testid="sms-panel-do-chatu"
-            title="Otevřít tuto konverzaci na stránce SMS chaty"
+            title={tr("Otevřít tuto konverzaci na stránce SMS chaty")}
             onClick={() => {
               onClose();
               window.dispatchEvent(new CustomEvent("jobsheet:navigate", {
@@ -75,13 +76,13 @@ export function SmsPanel({ detailedTicket, activeServiceId, sidebarPosition, onC
               }));
             }}
           >
-            SMS chaty ↗
+            {tr("SMS chaty ↗")}
           </Button>
         )}
-        <Button variant="soft" onClick={onClose} style={{ width: 36, height: 36 }} aria-label="Zavřít">×</Button>
+        <Button variant="soft" onClick={onClose} style={{ width: 36, height: 36 }} aria-label={tr("Zavřít")}>×</Button>
       </div>
       <details style={{ padding: "6px 12px", borderBottom: "1px solid var(--border)", fontSize: 13, maxHeight: "45%", overflow: "auto" }}>
-        <summary style={{ cursor: "pointer", fontWeight: 700 }}>Souhlasy zákazníka se SMS</summary>
+        <summary style={{ cursor: "pointer", fontWeight: 700 }}>{tr("Souhlasy zákazníka se SMS")}</summary>
         <SmsSouhlasy
           serviceId={(detailedTicket as { service_id?: string }).service_id ?? activeServiceId ?? null}
           telefon={detailedTicket.customerPhone}

@@ -4,6 +4,8 @@
  * u 3 000+ zákazníků nic nepočítá zbytečně při každém písmenu.
  */
 import { bezDiakritiky } from "../../lib/bezDiakritiky";
+import { tr, trN, trText } from "../../i18n/preklad";
+import { cisloText } from "../../i18n/format";
 export { bezDiakritiky };
 import type { CustomerRecord } from "./CustomerList";
 
@@ -47,7 +49,7 @@ export function seskupZarizeni(zakazky: readonly Pick<ZakazkaZakaznika, "title" 
       byl.pocet += 1;
       if (!byl.nazev && nazev) byl.nazev = nazev;
     } else {
-      m.set(klic, { nazev: nazev || "Zařízení", serial, pocet: 1 });
+      m.set(klic, { nazev: nazev || tr("Zařízení", undefined, "jedno"), serial, pocet: 1 });
     }
   }
   return [...m.values()].sort((a, b) => b.pocet - a.pocet || a.nazev.localeCompare(b.nazev, "cs"));
@@ -99,7 +101,7 @@ export function shodaHledani(c: CustomerRecord, idx: IndexHledani, souhrn: Souhr
   if (!q) return { duvod: null };
   const slova = q.split(/\s+/).filter(Boolean);
   if (slova.every((s) => idx.text.includes(s))) {
-    if (c.ico && c.ico.includes(q.replace(/\s/g, "")) && q.replace(/\D/g, "").length >= 3) return { duvod: `IČO ${c.ico}` };
+    if (c.ico && c.ico.includes(q.replace(/\s/g, "")) && q.replace(/\D/g, "").length >= 3) return { duvod: tr("IČO {ico}", { ico: c.ico }) };
     if (c.email && bezDiakritiky(c.email).includes(q) && !bezDiakritiky(c.name).includes(q)) return { duvod: c.email };
     return { duvod: null };
   }
@@ -111,7 +113,7 @@ export function shodaHledani(c: CustomerRecord, idx: IndexHledani, souhrn: Souhr
   for (let i = 0; i < idx.zarizeni.length; i++) {
     if (slova.every((s) => idx.zarizeni[i].includes(s))) {
       const z = souhrn.zarizeni[i];
-      return { duvod: `zařízení: ${z.nazev}${z.serial ? ` · ${z.serial}` : ""}` };
+      return { duvod: tr("zařízení: {nazev}{cislo}", { nazev: z.nazev, cislo: z.serial ? ` · ${z.serial}` : "" }) };
     }
   }
   return null;
@@ -168,11 +170,11 @@ export function najdiDuplicity(zakaznici: readonly CustomerRecord[]): Map<string
 
 export type FiltrZakazniku = "vse" | "otevrena" | "firmy" | "bez_telefonu" | "duplicity";
 export const FILTRY: { id: FiltrZakazniku; nazev: string; kratce: string }[] = [
-  { id: "vse", nazev: "Všichni", kratce: "Všichni" },
-  { id: "otevrena", nazev: "Otevřená zakázka", kratce: "Otevřená" },
-  { id: "firmy", nazev: "Firmy", kratce: "Firmy" },
-  { id: "bez_telefonu", nazev: "Bez telefonu", kratce: "Bez tel." },
-  { id: "duplicity", nazev: "Možné duplicity", kratce: "Duplicity" },
+  { id: "vse", nazev: trText("Všichni"), kratce: trText("Všichni") },
+  { id: "otevrena", nazev: trText("Otevřená zakázka"), kratce: trText("Otevřená") },
+  { id: "firmy", nazev: trText("Firmy"), kratce: trText("Firmy") },
+  { id: "bez_telefonu", nazev: trText("Bez telefonu"), kratce: trText("Bez tel.") },
+  { id: "duplicity", nazev: trText("Možné duplicity"), kratce: trText("Duplicity") },
 ];
 
 export function odpovidaFiltru(
@@ -197,10 +199,10 @@ export function odpovidaFiltru(
 
 export type RazeniZakazniku = "jmeno" | "naposledy" | "zakazky" | "nove";
 export const RAZENI: { id: RazeniZakazniku; nazev: string }[] = [
-  { id: "jmeno", nazev: "Jméno" },
-  { id: "naposledy", nazev: "Naposledy v servisu" },
-  { id: "zakazky", nazev: "Počet zakázek" },
-  { id: "nove", nazev: "Nově přidaní" },
+  { id: "jmeno", nazev: trText("Jméno") },
+  { id: "naposledy", nazev: trText("Naposledy v servisu") },
+  { id: "zakazky", nazev: trText("Počet zakázek") },
+  { id: "nove", nazev: trText("Nově přidaní") },
 ];
 
 const porovnatJmena = (a: CustomerRecord, b: CustomerRecord) => (a.name || "").localeCompare(b.name || "", "cs");
@@ -251,31 +253,26 @@ export function relativneDatum(iso: string | null | undefined, ted: Date = new D
   if (Number.isNaN(d.getTime())) return "";
   const zacatek = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const dni = Math.round((zacatek(ted) - zacatek(d)) / 86_400_000);
-  if (dni <= 0) return "dnes";
-  if (dni === 1) return "včera";
-  if (dni < 7) return `před ${dni} dny`;
-  if (dni < 14) return "před týdnem";
-  if (dni < 31) return `před ${Math.floor(dni / 7)} týdny`;
+  if (dni <= 0) return tr("dnes");
+  if (dni === 1) return tr("včera");
+  if (dni < 7) return tr("před {dni} dny", { dni });
+  if (dni < 14) return tr("před týdnem");
+  if (dni < 31) return tr("před {tydnu} týdny", { tydnu: Math.floor(dni / 7) });
   const mesice = Math.floor(dni / 30.44);
-  if (mesice < 12) return mesice <= 1 ? "před měsícem" : `před ${mesice} měs.`;
+  if (mesice < 12) return mesice <= 1 ? tr("před měsícem") : tr("před {mesice} měs.", { mesice });
   const roky = Math.floor(dni / 365.25);
-  if (roky <= 1) return "před rokem";
-  return roky < 5 ? `před ${roky} roky` : `před ${roky} lety`;
+  if (roky <= 1) return tr("před rokem");
+  return roky < 5 ? tr("před {roky} roky", { roky }) : tr("před {roky} lety", { roky });
 }
 
 /** 1 zakázka, 2–4 zakázky, 0 a 5+ zakázek. */
 export function pocetZakazek(n: number): string {
-  if (n === 1) return "1 zakázka";
-  if (n >= 2 && n <= 4) return `${n} zakázky`;
-  return `${n} zakázek`;
+  return trN(n, "{n} zakázka", "{n} zakázky", "{n} zakázek");
 }
 
 /** 1 zákazník, 2–4 zákazníci, 0 a 5+ zákazníků. */
 export function pocetZakazniku(n: number): string {
-  const s = n.toLocaleString("cs-CZ");
-  if (n === 1) return "1 zákazník";
-  if (n >= 2 && n <= 4) return `${s} zákazníci`;
-  return `${s} zákazníků`;
+  return trN(n, "{pocet} zákazník", "{pocet} zákazníci", "{pocet} zákazníků", { pocet: cisloText(n) });
 }
 
 /**

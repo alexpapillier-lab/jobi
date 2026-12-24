@@ -31,6 +31,8 @@ import { printZapujcku } from "./tiskZakazky";
 import { ZObjednavky } from "./PrichoziObjednavky";
 import { card } from "./styly";
 import { useCastDetailu } from "./castDetailu";
+import { nazevPredani } from "../../lib/handoffOptions";
+import { tr } from "../../i18n/preklad";
 
 type Props = {
   detailedTicket: TicketEx;
@@ -115,16 +117,16 @@ export function DetailDalsiKarty({
       <div style={{ marginTop: 20, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 16 }}>
         {v("bok") && maInfoOZakaznikovi && (
         <div style={{ ...card, opacity: 0.85 }}>
-          <SectionHeading size="sm">Dodatečné informace o zákazníkovi</SectionHeading>
+          <SectionHeading size="sm">{tr("Dodatečné informace o zákazníkovi")}</SectionHeading>
           <div style={{ display: "grid", gap: 6, fontSize: 13 }}>
             {detailedTicket.customerCompany && (
               <div>
-                <span style={{ color: "var(--muted)" }}>Firma:</span> {detailedTicket.customerCompany}
+                <span style={{ color: "var(--muted)" }}>{tr("Firma:")}</span> {detailedTicket.customerCompany}
               </div>
             )}
             {detailedTicket.customerIco && (
               <div>
-                <span style={{ color: "var(--muted)" }}>IČO:</span> {detailedTicket.customerIco}
+                <span style={{ color: "var(--muted)" }}>{tr("IČO:")}</span> {detailedTicket.customerIco}
               </div>
             )}
             {detailedTicket.customerInfo && (
@@ -148,16 +150,16 @@ export function DetailDalsiKarty({
 
         {v("hlavni") && (
         <div style={{ ...card, opacity: 0.85 }}>
-          <SectionHeading size="sm">Technické detaily</SectionHeading>
+          <SectionHeading size="sm">{tr("Technické detaily")}</SectionHeading>
           <div style={{ display: "grid", gap: 6, fontSize: 13 }}>
             {detailedTicket.devicePasscode && (
               <div>
-                <span style={{ color: "var(--muted)" }}>Heslo/kód:</span> {detailedTicket.devicePasscode}
+                <span style={{ color: "var(--muted)" }}>{tr("Heslo/kód:")}</span> {detailedTicket.devicePasscode}
               </div>
             )}
             {detailedTicket.deviceCondition && (
               <div style={{ marginTop: 4 }}>
-                <div style={{ color: "var(--muted)", marginBottom: 4 }}>Popis stavu:</div>
+                <div style={{ color: "var(--muted)", marginBottom: 4 }}>{tr("Popis stavu:")}</div>
                 <div style={{ padding: 8, borderRadius: 8, background: "var(--panel-2)", fontSize: 12, lineHeight: 1.4 }}>
                   {detailedTicket.deviceCondition}
                 </div>
@@ -165,7 +167,7 @@ export function DetailDalsiKarty({
             )}
             {detailedTicket.deviceAccessories && (
               <div style={{ marginTop: 4 }}>
-                <div style={{ color: "var(--muted)", marginBottom: 4 }}>Příslušenství:</div>
+                <div style={{ color: "var(--muted)", marginBottom: 4 }}>{tr("Příslušenství:")}</div>
                 <div style={{ padding: 8, borderRadius: 8, background: "var(--panel-2)", fontSize: 12, lineHeight: 1.4 }}>
                   {detailedTicket.deviceAccessories}
                 </div>
@@ -173,7 +175,7 @@ export function DetailDalsiKarty({
             )}
             {detailedTicket.deviceNote && (
               <div style={{ marginTop: 4 }}>
-                <div style={{ color: "var(--muted)", marginBottom: 4 }}>Poznámka:</div>
+                <div style={{ color: "var(--muted)", marginBottom: 4 }}>{tr("Poznámka:")}</div>
                 <div style={{ padding: 8, borderRadius: 8, background: "var(--panel-2)", fontSize: 12, lineHeight: 1.4 }}>
                   {detailedTicket.deviceNote}
                 </div>
@@ -182,17 +184,17 @@ export function DetailDalsiKarty({
             <div style={{ marginTop: 6, display: "flex", gap: 8, flexWrap: "wrap" }}>
               {detailedTicket.handoffMethod && (
                 <div style={{ fontSize: 12, color: "var(--muted)" }}>
-                  <InboxIcon size={14} /> Převzetí: {detailedTicket.handoffMethod}
+                  <InboxIcon size={14} /> {tr("Převzetí: {handoffMethod}", { handoffMethod: nazevPredani(detailedTicket.handoffMethod) })}
                 </div>
               )}
               {detailedTicket.handbackMethod && (
                 <div style={{ fontSize: 12, color: "var(--muted)" }}>
-                  <OutboxIcon size={14} /> Předání: {detailedTicket.handbackMethod}
+                  <OutboxIcon size={14} /> {tr("Předání: {handbackMethod}", { handbackMethod: nazevPredani(detailedTicket.handbackMethod) })}
                 </div>
               )}
               {detailedTicket.externalId && (
                 <div style={{ fontSize: 12, color: "var(--muted)" }}>
-                  <LinkIcon size={14} /> Ext: {detailedTicket.externalId}
+                  <LinkIcon size={14} /> {tr("Ext: {externalId}", { externalId: detailedTicket.externalId })}
                 </div>
               )}
               {/* Objednávka z webu a elektronické odsouhlasení zakázkového listu. */}
@@ -230,13 +232,13 @@ export function DetailDalsiKarty({
 
       {v("bok") && zasilkyZapnuty && hasBranches && activeServiceId && (
         <div id="detail-presun" data-tour="detail-kde-je" style={{ ...card, ...stylSekce("presun"), marginTop: 16 }}>
-          <SectionHeading icon={<PinIcon size={16} />} barva={BARVA_SEKCE.presun}>Kde je zakázka</SectionHeading>
+          <SectionHeading icon={<PinIcon size={16} />} barva={BARVA_SEKCE.presun}>{tr("Kde je zakázka")}</SectionHeading>
           <KdeJeZakazka
             key={detailedTicket.id}
             ticket={detailedTicket}
             serviceId={activeServiceId}
             branches={branches}
-            nazevPobocky={(id) => branchById(id)?.name ?? "jiná pobočka"}
+            nazevPobocky={(id) => branchById(id)?.name ?? tr("jiná pobočka")}
             onOtevritZasilky={(shipmentId) => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "zasilky", ...(shipmentId ? { openShipmentId: shipmentId } : {}) } }))}
             onHistorie={(zasilky) => setHistorieZasilek({ ticketId: detailedTicket.id, zasilky })}
             dniBezZmeny={dniBezZmenyJinde(detailedTicket, nastaveniZasilek.upozorneniDni)}
@@ -246,21 +248,21 @@ export function DetailDalsiKarty({
 
       {v("hlavni") && !skryteSekce.has("nahradni") && (
       <div id="detail-zapujcka" style={{ ...card, ...stylSekce("nahradni"), marginTop: 16 }}>
-        <SectionHeading icon={<DeviceIcon size={16} />} barva={BARVA_SEKCE.nahradni}>Náhradní zařízení</SectionHeading>
+        <SectionHeading icon={<DeviceIcon size={16} />} barva={BARVA_SEKCE.nahradni}>{tr("Náhradní zařízení")}</SectionHeading>
         <ZapujckaKarta
           zapujcka={detailedTicket.loaner}
           onChange={(z) => void ulozZapujcku(detailedTicket.id, z)}
           onTisk={() => void printZapujcku(detailedTicket, activeServiceId)}
           katalog={nahradniZarizeni}
           branchId={hasBranches ? detailedTicket.branchId ?? null : null}
-          nazevPobocky={(id) => branchById(id)?.name ?? "jiná pobočka"}
+          nazevPobocky={(id) => branchById(id)?.name ?? tr("jiná pobočka")}
           aktor={{ id: currentUserId, jmeno: currentUserNickname }}
           pujcenaJinde={(() => {
             // Které zařízení je právě u jiného zákazníka (viz pujceneKusy).
             const out: Record<string, string> = {};
             for (const p of pujceneKusy) {
               if (p.id === detailedTicket.id) continue;
-              out[p.katalogId] = p.code ?? "jiná zakázka";
+              out[p.katalogId] = p.code ?? tr("jiná zakázka");
             }
             return out;
           })()}
@@ -270,7 +272,7 @@ export function DetailDalsiKarty({
 
       {v("bok") && pridelovaniTechnika && (
         <div id="detail-technik" data-tour="detail-technik" style={{ ...card, ...stylSekce("technik"), marginTop: 16 }}>
-          <SectionHeading icon={<UserIcon size={16} />} barva={BARVA_SEKCE.technik}>Technik</SectionHeading>
+          <SectionHeading icon={<UserIcon size={16} />} barva={BARVA_SEKCE.technik}>{tr("Technik")}</SectionHeading>
           <TechnikZakazky
             clenove={clenoveServisu}
             hodnota={detailedTicket.assignedTo}
@@ -282,7 +284,7 @@ export function DetailDalsiKarty({
 
       {v("bok") && casNaOpraveZapnuto && activeServiceId && (
         <div id="detail-cas" data-tour="detail-cas" style={{ ...card, ...stylSekce("cas"), marginTop: 16 }}>
-          <SectionHeading icon={<HistoryIcon size={16} />} barva={BARVA_SEKCE.cas}>Čas na opravě</SectionHeading>
+          <SectionHeading icon={<HistoryIcon size={16} />} barva={BARVA_SEKCE.cas}>{tr("Čas na opravě")}</SectionHeading>
           <CasNaOprave
             serviceId={activeServiceId}
             ticketId={detailedTicket.id}
@@ -291,7 +293,7 @@ export function DetailDalsiKarty({
             sazba={hodinovaSazba}
             zaokrouhleniMinut={zaokrouhleniPrace}
             uzPridano={(detailedTicket.performedRepairs ?? []).some((r) => r.type === "hourly" && r.zMereni)}
-            onPridatHodinovouPraci={(prace) => addPerformedRepair(detailedTicket.id, { name: "Práce technika", type: "hourly", zMereni: true, ...prace })}
+            onPridatHodinovouPraci={(prace) => /* bez-prekladu: název opravy se ukládá a tiskne na doklady */ addPerformedRepair(detailedTicket.id, { name: "Práce technika", type: "hourly", zMereni: true, ...prace })}
           />
         </div>
       )}
@@ -308,13 +310,13 @@ export function DetailDalsiKarty({
           maSeriove={!!detailedTicket.serialOrImei?.trim()}
           ukazka={detailedTicket.ukazka}
           styl={{ ...card, marginTop: 16 }}
-          nadpis={<SectionHeading icon={<ClockIcon size={16} />} barva="#0284c7">Příští servis</SectionHeading>}
+          nadpis={<SectionHeading icon={<ClockIcon size={16} />} barva="#0284c7">{tr("Příští servis")}</SectionHeading>}
         />
       )}
 
       {v("hlavni") && !skryteSekce.has("kontrola") && (
       <div id="detail-kontrola" data-tour="detail-kontrola" style={{ ...card, ...stylSekce("kontrola"), marginTop: 16 }}>
-        <SectionHeading icon={<CheckIcon size={16} />} barva={BARVA_SEKCE.kontrola}>Kontrola po opravě</SectionHeading>
+        <SectionHeading icon={<CheckIcon size={16} />} barva={BARVA_SEKCE.kontrola}>{tr("Kontrola po opravě")}</SectionHeading>
         <KontrolaPoOprave
           kontrola={detailedTicket.testChecklist}
           sablony={kontrolniSeznamy}

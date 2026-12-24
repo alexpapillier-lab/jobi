@@ -42,6 +42,8 @@ import {
   type KanalPripominky,
   type NastaveniPripominek,
 } from "../../../supabase/functions/_shared/pripominky";
+import { tr, trD, trText } from "../../i18n/preklad";
+import { datumText } from "../../i18n/format";
 
 const stylPole: React.CSSProperties = {
   padding: "8px 10px",
@@ -54,22 +56,25 @@ const stylPole: React.CSSProperties = {
   boxSizing: "border-box",
 };
 
-const datumCZ = (iso: string) => new Date(iso + (iso.length === 10 ? "T12:00:00" : "")).toLocaleDateString("cs-CZ");
+/** Hlášky `chybaData` ze společného kódu – tady jen kvůli překladu. */
+export const CHYBY_DATA = [trText("Zadejte datum."), trText("Datum musí být v budoucnu."), trText("Nejvýš 5 let dopředu.")];
+
+const datumCZ = (iso: string) => datumText(new Date(iso + (iso.length === 10 ? "T12:00:00" : "")), { day: "numeric", month: "numeric", year: "numeric" });
 
 function textSouhlasu(kanal: KanalPripominky, s: StavSouhlasu): string {
   if (kanal === "sms") {
     return {
-      ano: "Zákazník má souhlas s obchodními SMS na tento telefon.",
-      ne: "Zákazník nemá zaznamenaný souhlas s obchodními SMS (marketing) na tento telefon. Bez něj SMS připomínka neodejde. Souhlas zaznamenáte v panelu SMS nebo v kartě zákazníka.",
-      odvolano: "Zákazník souhlas se SMS odvolal (nebo poslal STOP). SMS připomínka neodejde.",
-      bez_kontaktu: "Zakázka nemá platný telefon – SMS připomínka neodejde.",
+      ano: tr("Zákazník má souhlas s obchodními SMS na tento telefon."),
+      ne: tr("Zákazník nemá zaznamenaný souhlas s obchodními SMS (marketing) na tento telefon. Bez něj SMS připomínka neodejde. Souhlas zaznamenáte v panelu SMS nebo v kartě zákazníka."),
+      odvolano: tr("Zákazník souhlas se SMS odvolal (nebo poslal STOP). SMS připomínka neodejde."),
+      bez_kontaktu: tr("Zakázka nemá platný telefon – SMS připomínka neodejde."),
     }[s];
   }
   return {
-    ano: "Zákazník má souhlas s obchodními e-maily na tuto adresu.",
-    ne: "Zákazník nemá zaznamenaný souhlas s obchodními e-maily na tuto adresu. Bez něj e-mailová připomínka neodejde. Souhlas se SMS pro e-mail neplatí.",
-    odvolano: "Zákazník se z obchodních e-mailů odhlásil nebo souhlas odvolal. E-mailová připomínka neodejde.",
-    bez_kontaktu: "Zakázka nemá platný e-mail – e-mailová připomínka neodejde.",
+    ano: tr("Zákazník má souhlas s obchodními e-maily na tuto adresu."),
+    ne: tr("Zákazník nemá zaznamenaný souhlas s obchodními e-maily na tuto adresu. Bez něj e-mailová připomínka neodejde. Souhlas se SMS pro e-mail neplatí."),
+    odvolano: tr("Zákazník se z obchodních e-mailů odhlásil nebo souhlas odvolal. E-mailová připomínka neodejde."),
+    bez_kontaktu: tr("Zakázka nemá platný e-mail – e-mailová připomínka neodejde."),
   }[s];
 }
 
@@ -151,16 +156,17 @@ export function PripominkaServisu({ serviceId, ticketId, telefon, email, custome
   };
 
   const vyslednyDatum = interval === "datum" ? datum : datumPoIntervalu(dnes, interval);
-  const chyba = chybaData(vyslednyDatum, dnes)
-    ?? (text.trim() ? null : "Napište text připomínky.")
-    ?? (podobne.length > 0 && nahradit === undefined ? "Vyberte, jestli jde o totéž zařízení." : null);
+  const chybaVDatu = chybaData(vyslednyDatum, dnes);
+  const chyba = (chybaVDatu ? trD(chybaVDatu) : null)
+    ?? (text.trim() ? null : tr("Napište text připomínky."))
+    ?? (podobne.length > 0 && nahradit === undefined ? tr("Vyberte, jestli jde o totéž zařízení.") : null);
 
   const uloz = async () => {
     if (chyba) return;
     setUkladam(true);
     try {
       await ulozPripominku(ticketId, vyslednyDatum, kanal, text.trim(), nahradit ?? null);
-      showToast(cekajici ? "Připomínka změněna." : `Připomínka naplánována na ${datumCZ(vyslednyDatum)}.`, "success");
+      showToast(cekajici ? tr("Připomínka změněna.") : tr("Připomínka naplánována na {vyslednyDatum}.", { vyslednyDatum: datumCZ(vyslednyDatum) }), "success");
       setUpravuji(false);
       await nacti();
     } catch (e) {
@@ -175,7 +181,7 @@ export function PripominkaServisu({ serviceId, ticketId, telefon, email, custome
     setUkladam(true);
     try {
       await zrusPripominku(cekajici.id);
-      showToast("Připomínka zrušena.", "success");
+      showToast(tr("Připomínka zrušena."), "success");
       await nacti();
     } catch (e) {
       showToast(e instanceof Error ? e.message : String(e), "error");
@@ -189,7 +195,7 @@ export function PripominkaServisu({ serviceId, ticketId, telefon, email, custome
     setUkladam(true);
     try {
       await zaznamenejEmailSouhlas(serviceId, emailZakazky, ticketId, zneniEmailSouhlasu(nazevServisu, emailZakazky));
-      showToast("Souhlas s e-maily zaznamenán.", "success");
+      showToast(tr("Souhlas s e-maily zaznamenán."), "success");
       setSouhlasPotvrzen(false);
       await nactiSouhlas();
     } catch (e) {
@@ -212,16 +218,16 @@ export function PripominkaServisu({ serviceId, ticketId, telefon, email, custome
             {cekajici ? (
               <div>
                 <div style={{ fontWeight: 700 }}>
-                  {datumCZ(cekajici.datum)} · {cekajici.kanal === "sms" ? "SMS" : "e-mail"}
-                  {cekajici.stav === "odesila" && <span style={{ color: "var(--muted)", fontWeight: 500 }}> · {NAZVY_STAVU.odesila}</span>}
+                  {datumCZ(cekajici.datum)} · {cekajici.kanal === "sms" ? tr("SMS") : tr("e-mail")}
+                  {cekajici.stav === "odesila" && <span style={{ color: "var(--muted)", fontWeight: 500 }}> · {trD(NAZVY_STAVU.odesila)}</span>}
                 </div>
                 <div style={{ color: "var(--muted)", marginTop: 2, whiteSpace: "pre-wrap" }}>{cekajici.text}</div>
               </div>
             ) : (
               <div style={{ color: "var(--muted)" }}>
                 {pripominka
-                  ? `Poslední připomínka: ${NAZVY_STAVU[pripominka.stav]}${pripominka.detail ? ` – ${pripominka.detail}` : ""}.`
-                  : "Bez připomínky. Zákazníkovi můžete připomenout příští servis zařízení."}
+                  ? tr("Poslední připomínka: {stav}.", { stav: trD(NAZVY_STAVU[pripominka.stav]) + (pripominka.detail ? ` – ${pripominka.detail}` : "") })
+                  : tr("Bez připomínky. Zákazníkovi můžete připomenout příští servis zařízení.")}
               </div>
             )}
             {kanalNahledu && stavNahledu && stavNahledu !== "ano" && (
@@ -229,10 +235,10 @@ export function PripominkaServisu({ serviceId, ticketId, telefon, email, custome
             )}
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <Button variant={cekajici ? "soft" : "primary"} disabled={ukladam || cekajici?.stav === "odesila"} onClick={() => void zacniUpravu()}>
-                {cekajici ? "Změnit" : "Naplánovat připomínku"}
+                {cekajici ? tr("Změnit") : tr("Naplánovat připomínku")}
               </Button>
               {cekajici && cekajici.stav === "planovano" && (
-                <Button variant="ghost" disabled={ukladam} onClick={() => void zrus()}>Zrušit připomínku</Button>
+                <Button variant="ghost" disabled={ukladam} onClick={() => void zrus()}>{tr("Zrušit připomínku")}</Button>
               )}
             </div>
           </>
@@ -241,42 +247,43 @@ export function PripominkaServisu({ serviceId, ticketId, telefon, email, custome
         {upravuji && (
           <>
             <div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", marginBottom: 4 }}>Kdy</div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", marginBottom: 4 }}>{tr("Kdy")}</div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
                 {INTERVALY_MESICU.map((m) => (
                   <Button key={m} variant={interval === m ? "primary" : "soft"} onClick={() => setKdy(m)}>
-                    {m < 12 ? `za ${m} měs.` : m === 12 ? "za rok" : `za ${m / 12} roky`}
+                    {m < 12 ? tr("za {m} měs.", { m }) : m === 12 ? tr("za rok") : tr("za {m} roky", { m: m / 12 })}
                   </Button>
                 ))}
                 <Button variant={interval === "datum" ? "primary" : "soft"} onClick={() => { setKdy("datum"); if (!datum) setDatum(datumPoIntervalu(dnes, nastaveni.intervalMesicu)); }}>
-                  Přesné datum
+                  {tr("Přesné datum")}
                 </Button>
                 {interval === "datum" && (
-                  <input type="date" aria-label="Datum příštího servisu" value={datum} onChange={(e) => setDatum(e.target.value)} style={stylPole} />
+                  <input type="date" aria-label={tr("Datum příštího servisu")} value={datum} onChange={(e) => setDatum(e.target.value)} style={stylPole} />
                 )}
               </div>
-              {interval !== "datum" && <div style={{ color: "var(--muted)", fontSize: 12, marginTop: 4 }}>Připomínka odejde {datumCZ(vyslednyDatum)} mezi 9. a 19. hodinou.</div>}
+              {interval !== "datum" && <div style={{ color: "var(--muted)", fontSize: 12, marginTop: 4 }}>{tr("Připomínka odejde {vyslednyDatum} mezi 9. a 19. hodinou.", { vyslednyDatum: datumCZ(vyslednyDatum) })}</div>}
             </div>
 
             <div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", marginBottom: 4 }}>Kanál</div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", marginBottom: 4 }}>{tr("Kanál")}</div>
               <div style={{ display: "flex", gap: 6 }}>
-                <Button variant={kanal === "sms" ? "primary" : "soft"} onClick={() => setKanal("sms")}>SMS</Button>
-                <Button variant={kanal === "email" ? "primary" : "soft"} onClick={() => setKanal("email")}>E-mail</Button>
+                <Button variant={kanal === "sms" ? "primary" : "soft"} onClick={() => setKanal("sms")}>{tr("SMS")}</Button>
+                <Button variant={kanal === "email" ? "primary" : "soft"} onClick={() => setKanal("email")}>{tr("E-mail")}</Button>
               </div>
               {stavNahledu && (
                 <div style={{ color: stavNahledu === "ano" ? "var(--text)" : "var(--muted)", fontSize: 12, marginTop: 4 }}>{textSouhlasu(kanal, stavNahledu)}</div>
               )}
               {kanal === "email" && stavNahledu === "ne" && emailZakazky && (
                 <div style={{ marginTop: 8, padding: 10, borderRadius: 10, background: "var(--panel-2)", fontSize: 12 }}>
-                  <div style={{ fontWeight: 600, marginBottom: 4 }}>Zákazník souhlasí teď?</div>
+                  <div style={{ fontWeight: 600, marginBottom: 4 }}>{tr("Zákazník souhlasí teď?")}</div>
+                  {/* Znění souhlasu se ukládá jako doklad, proto zůstává česky. */}
                   <div style={{ color: "var(--muted)", marginBottom: 6 }}>„{zneniEmailSouhlasu(nazevServisu, emailZakazky)}“</div>
                   <label style={{ display: "inline-flex", gap: 6, alignItems: "center", cursor: "pointer" }}>
                     <input type="checkbox" checked={souhlasPotvrzen} onChange={(e) => setSouhlasPotvrzen(e.target.checked)} />
-                    Zákazník s tímto zněním u této zakázky výslovně souhlasil
+                    {tr("Zákazník s tímto zněním u této zakázky výslovně souhlasil")}
                   </label>
                   <div style={{ marginTop: 6 }}>
-                    <Button variant="soft" disabled={!souhlasPotvrzen || ukladam} onClick={() => void zaznamenejSouhlas()}>Zaznamenat souhlas</Button>
+                    <Button variant="soft" disabled={!souhlasPotvrzen || ukladam} onClick={() => void zaznamenejSouhlas()}>{tr("Zaznamenat souhlas")}</Button>
                   </div>
                 </div>
               )}
@@ -284,23 +291,23 @@ export function PripominkaServisu({ serviceId, ticketId, telefon, email, custome
 
             {podobne.length > 0 && (
               <div style={{ padding: 10, borderRadius: 10, border: "1px solid var(--border)", fontSize: 12 }}>
-                <div style={{ fontWeight: 600, marginBottom: 4 }}>Zákazník už má připomínku pro „{deviceLabel}“</div>
-                <div style={{ color: "var(--muted)", marginBottom: 6 }}>Zařízení nemá sériové číslo, takže nejde poznat, jestli je to stejný kus. Vyberte:</div>
+                <div style={{ fontWeight: 600, marginBottom: 4 }}>{tr("Zákazník už má připomínku pro „{deviceLabel}“", { deviceLabel: deviceLabel ?? "" })}</div>
+                <div style={{ color: "var(--muted)", marginBottom: 6 }}>{tr("Zařízení nemá sériové číslo, takže nejde poznat, jestli je to stejný kus. Vyberte:")}</div>
                 {podobne.map((p) => (
                   <label key={p.id} style={{ display: "flex", gap: 6, alignItems: "center", cursor: "pointer", marginBottom: 4 }}>
                     <input type="radio" name={`podobna-${ticketId}`} checked={nahradit === p.id} onChange={() => setNahradit(p.id)} />
-                    Totéž zařízení – nahradit připomínku {datumCZ(p.datum)} (zakázka {p.tickets?.code ?? ""})
+                    {tr("Totéž zařízení – nahradit připomínku {datum} (zakázka {code})", { datum: datumCZ(p.datum), code: p.tickets?.code ?? "" })}
                   </label>
                 ))}
                 <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: "pointer" }}>
                   <input type="radio" name={`podobna-${ticketId}`} checked={nahradit === null} onChange={() => setNahradit(null)} />
-                  Jiné zařízení – ponechat obě připomínky
+                  {tr("Jiné zařízení – ponechat obě připomínky")}
                 </label>
               </div>
             )}
 
             <div>
-              <label htmlFor={`pripominka-text-${ticketId}`} style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--muted)", marginBottom: 4 }}>Text</label>
+              <label htmlFor={`pripominka-text-${ticketId}`} style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--muted)", marginBottom: 4 }}>{tr("Text")}</label>
               <textarea
                 id={`pripominka-text-${ticketId}`}
                 value={text}
@@ -309,12 +316,12 @@ export function PripominkaServisu({ serviceId, ticketId, telefon, email, custome
                 onChange={(e) => setText(e.target.value)}
                 style={{ ...stylPole, width: "100%", resize: "vertical" }}
               />
-              <div style={{ color: "var(--muted)", fontSize: 12 }}>Proměnné jako v automatizacích: {"{{customer_name}}"}, {"{{device_label}}"}, {"{{service_name}}"}, {"{{service_phone}}"}.</div>
+              <div style={{ color: "var(--muted)", fontSize: 12 }}>{tr("Proměnné jako v automatizacích: {{customer_name}}, {{device_label}}, {{service_name}}, {{service_phone}}.")}</div>
             </div>
             {chyba && <div role="alert" style={{ color: "#dc2626", fontSize: 12 }}>{chyba}</div>}
             <div style={{ display: "flex", gap: 8 }}>
-              <Button variant="primary" disabled={ukladam || !!chyba} onClick={() => void uloz()}>{ukladam ? "Ukládám…" : "Uložit"}</Button>
-              <Button variant="ghost" disabled={ukladam} onClick={() => setUpravuji(false)}>Zpět</Button>
+              <Button variant="primary" disabled={ukladam || !!chyba} onClick={() => void uloz()}>{ukladam ? tr("Ukládám…") : tr("Uložit")}</Button>
+              <Button variant="ghost" disabled={ukladam} onClick={() => setUpravuji(false)}>{tr("Zpět")}</Button>
             </div>
           </>
         )}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../ui";
+import { tr, trD, trText } from "../../i18n/preklad";
 
 /**
  * Otázky při stornu zakázky.
@@ -11,12 +12,12 @@ import { Button } from "../ui";
  * jde do historie zakázky, stav se změní až po potvrzení.
  */
 export const DUVODY_STORNA = [
-  "Zákazník si opravu rozmyslel",
-  "Cena byla pro zákazníka vysoká",
-  "Zařízení je neopravitelné",
-  "Díl není k dispozici",
-  "Zákazník si zařízení nevyzvedl",
-  "Jiný důvod",
+  trText("Zákazník si opravu rozmyslel"),
+  trText("Cena byla pro zákazníka vysoká"),
+  trText("Zařízení je neopravitelné"),
+  trText("Díl není k dispozici"),
+  trText("Zákazník si zařízení nevyzvedl"),
+  trText("Jiný důvod"),
 ] as const;
 
 export type DuvodStorna = (typeof DUVODY_STORNA)[number];
@@ -81,17 +82,17 @@ export function StornoDialog({
     >
       <div style={{ background: "var(--panel)", color: "var(--text)", borderRadius: 14, border: "1px solid var(--border)", padding: 20, width: "min(100%, 460px)", display: "grid", gap: 14, boxShadow: "0 20px 60px rgba(0,0,0,0.35)" }}>
         <div>
-          <h2 id="storno-dialog-nadpis" style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Proč zakázka končí?</h2>
+          <h2 id="storno-dialog-nadpis" style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>{tr("Proč zakázka končí?")}</h2>
           <div style={{ color: "var(--muted)", fontSize: 13, marginTop: 4 }}>
-            Zakázka přejde do stavu „{nazevStavu}“. Důvod se zapíše do historie zakázky.
+            {tr("Zakázka přejde do stavu „{nazevStavu}“. Důvod se zapíše do historie zakázky.", { nazevStavu })}
           </div>
         </div>
 
-        <div role="radiogroup" aria-label="Důvod storna" style={{ display: "grid", gap: 6 }}>
+        <div role="radiogroup" aria-label={tr("Důvod storna")} style={{ display: "grid", gap: 6 }}>
           {DUVODY_STORNA.map((d) => (
             <label key={d} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 10, border: "1px solid var(--border)", background: duvod === d ? "var(--accent-soft)" : "transparent", cursor: "pointer", fontSize: 13 }}>
               <input type="radio" name="duvod-storna" checked={duvod === d} onChange={() => setDuvod(d)} />
-              {d}
+              {trD(d)}
             </label>
           ))}
         </div>
@@ -99,14 +100,14 @@ export function StornoDialog({
         <textarea
           value={poznamka}
           onChange={(e) => setPoznamka(e.target.value)}
-          placeholder="Poznámka (nepovinné) – co přesně zákazník řekl, co se zkoušelo…"
+          placeholder={tr("Poznámka (nepovinné) – co přesně zákazník řekl, co se zkoušelo…")}
           rows={3}
           style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--panel-2)", color: "var(--text)", fontSize: 13, fontFamily: "inherit", resize: "vertical" }}
         />
 
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-          <Button variant="ghost" onClick={onZrusit} disabled={ceka}>Zpět</Button>
-          <Button variant="primary" onClick={potvrdit} disabled={ceka}>{ceka ? "Ukládám…" : "Potvrdit storno"}</Button>
+          <Button variant="ghost" onClick={onZrusit} disabled={ceka}>{tr("Zpět")}</Button>
+          <Button variant="primary" onClick={potvrdit} disabled={ceka}>{ceka ? tr("Ukládám…") : tr("Potvrdit storno")}</Button>
         </div>
       </div>
     </div>,

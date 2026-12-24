@@ -11,7 +11,7 @@
  * (migrace 20261230100000_zakazka_ve_stavu_od.sql, plní ho trigger).
  * Výchozí = vypnuto (žádný stav).
  */
-import { trN } from "../i18n/preklad";
+import { tr, trN } from "../i18n/preklad";
 
 export const KLIC_DNI_VE_STAVU = "dni_ve_stavu";
 export const MAX_DNI_VE_STAVU = 365;
@@ -113,7 +113,7 @@ export function pocetDni(n: number): string {
 
 /** Text štítku: „V tomto stavu 5 dní“. */
 export function textDniVeStavu(n: number): string {
-  return `V tomto stavu ${pocetDni(n)}`;
+  return tr("V tomto stavu {dni}", { dni: pocetDni(n) });
 }
 
 /**

@@ -13,6 +13,7 @@ import { nactiZasilkyPplZasilek } from "../../../lib/prepravaPpl";
 import { getCachedBranch } from "../../../lib/branches";
 import { nactiPrezdivkyClenu } from "../../../lib/profilyClenu";
 import { nactiVysledekZakazky, zaznamHistorie } from "../../../lib/automatickaFaktura";
+import { tr } from "../../../i18n/preklad";
 
 /**
  * Přeprava zakázky (zásilky mezi pobočkami, DPD, PPL) jako řádky historie.
@@ -28,7 +29,7 @@ async function nactiPrepravu(ticketId: string, serviceId: string): Promise<Zazna
       nactiObjednavkyDpdZasilek(ids).catch(() => []),
       nactiZasilkyPplZasilek(ids).catch(() => []),
     ]);
-    const nazev = (id: string) => getCachedBranch(serviceId, id)?.name ?? "jiná pobočka";
+    const nazev = (id: string) => getCachedBranch(serviceId, id)?.name ?? tr("jiná pobočka");
     return historiePrepravy(ticketId, zasilky, dpd, nazev, ppl).map((u) => ({
       id: u.id,
       action: "preprava",
@@ -107,8 +108,8 @@ export function useHistorieZakazky(ticketHistoryModalOpen: boolean, detailId: st
         console.error("[Orders] ticket history load error", err);
         const code = (err as { code?: string })?.code;
         const msg = code === "PGRST205"
-          ? "Historie zatím není k dispozici. V databázi chybí tabulka – spusť migraci (např. supabase db push)."
-          : (err instanceof Error ? err.message : "Nelze načíst historii");
+          ? tr("Historie zatím není k dispozici. V databázi chybí tabulka – spusť migraci (např. supabase db push).")
+          : (err instanceof Error ? err.message : tr("Nelze načíst historii"));
         setTicketHistoryError(msg);
         setTicketHistoryEntries([]);
       } finally {

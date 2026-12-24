@@ -16,6 +16,8 @@ import {
   vytvorZasilku,
   type Zasilka,
 } from "../../lib/zasilky";
+import { tr, trN } from "../../i18n/preklad";
+import { datumCasText } from "../../i18n/format";
 
 /**
  * Karta „Kde je zakázka“ v detailu (modul Přesuny mezi pobočkami).
@@ -92,17 +94,17 @@ export function KdeJeZakazka({
     try {
       const z = koncept ?? (await vytvorZasilku({ serviceId, fromBranchId: odkud, toBranchId: cil }));
       await pridejDoZasilky(z.id, ticket.id);
-      showToast(`Přidáno do zásilky ${cisloZasilky(z)} (${nazevPobocky(odkud)} → ${nazevPobocky(cil)}). Odešlete ji na stránce Zásilky.`, "success");
+      showToast(tr("Přidáno do zásilky {cislo} ({odkud} → {cil}). Odešlete ji na stránce Zásilky.", { cislo: cisloZasilky(z), odkud: nazevPobocky(odkud), cil: nazevPobocky(cil) }), "success");
       await nacti();
     } catch (error) {
-      reportError({ code: "zasilky.add_failed", error, userMessage: error instanceof Error ? error.message : "Nepodařilo se přidat do zásilky.", source: "KdeJeZakazka", serviceId, context: { ticketId: ticket.id } });
+      reportError({ code: "zasilky.add_failed", error, userMessage: error instanceof Error ? error.message : tr("Nepodařilo se přidat do zásilky."), source: "KdeJeZakazka", serviceId, context: { ticketId: ticket.id } });
     } finally {
       setZauzlovano(false);
     }
   };
 
   const vKonceptu = historie.find((z) => z.status === "draft");
-  const datum = (iso: string | null) => (iso ? new Date(iso).toLocaleString("cs-CZ", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+  const datum = (iso: string | null) => (iso ? datumCasText(new Date(iso), { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
   const muted: React.CSSProperties = { fontSize: 12, color: "var(--muted)" };
   const odkaz: React.CSSProperties = { background: "none", border: "none", padding: 0, cursor: "pointer", color: "var(--accent)", fontWeight: 700, fontFamily: "inherit", fontSize: "inherit" };
 
@@ -124,59 +126,64 @@ export function KdeJeZakazka({
               const z = historie.find((x) => x.id === u.shipmentId);
               return (
                 <>
-                  zásilka{" "}
-                  <button type="button" onClick={() => onOtevritZasilky(u.shipmentId)} style={odkaz}>{z ? cisloZasilky(z) : "otevřít"}</button>
-                  {" "}· převezme se na stránce Zásilky
+                  {tr("zásilka")}{" "}
+                  <button type="button" onClick={() => onOtevritZasilky(u.shipmentId)} style={odkaz}>{z ? cisloZasilky(z) : tr("otevřít")}</button>
+                  {" "}{tr("· převezme se na stránce Zásilky")}
                 </>
               );
             })()}
           </span>
         )}
-        {u.druh !== "doma" && ticket.branchId && <span style={muted}>Přijato a vydá se: {domaci}</span>}
+        {u.druh !== "doma" && ticket.branchId && <span style={muted}>{tr("Přijato a vydá se: {domaci}", { domaci })}</span>}
       </div>
       {dniBezZmeny ? (
         <div style={{ fontSize: 13, fontWeight: 700, color: "var(--danger-text)", background: "var(--danger-soft)", borderRadius: 8, padding: "6px 10px" }}>
-          Zakázka je mimo svou pobočku už {dniBezZmeny} {dniBezZmeny === 1 ? "den" : dniBezZmeny < 5 ? "dny" : "dní"} bez změny. Zkontrolujte, jestli se na ní pracuje, nebo ji pošlete zpět.
+          {trN(
+            dniBezZmeny,
+            "Zakázka je mimo svou pobočku už {n} den bez změny. Zkontrolujte, jestli se na ní pracuje, nebo ji pošlete zpět.",
+            "Zakázka je mimo svou pobočku už {n} dny bez změny. Zkontrolujte, jestli se na ní pracuje, nebo ji pošlete zpět.",
+            "Zakázka je mimo svou pobočku už {n} dní bez změny. Zkontrolujte, jestli se na ní pracuje, nebo ji pošlete zpět.",
+          )}
         </div>
       ) : null}
 
       {u.druh !== "na_ceste" && odkud && (
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           {vKonceptu ? (
-            <span style={muted}>V konceptu zásilky {cisloZasilky(vKonceptu)} ({nazevPobocky(vKonceptu.fromBranchId)} → {nazevPobocky(vKonceptu.toBranchId)}), čeká na odeslání.</span>
+            <span style={muted}>{tr("V konceptu zásilky {cislo} ({odkud} → {kam}), čeká na odeslání.", { cislo: cisloZasilky(vKonceptu), odkud: nazevPobocky(vKonceptu.fromBranchId), kam: nazevPobocky(vKonceptu.toBranchId) })}</span>
           ) : (
             <>
               {branches.length > 2 && (
-                <select className="ui-input" aria-label="Cílová pobočka" value={cil} onChange={(e) => setCil(e.target.value)} style={{ width: "auto" }}>
+                <select className="ui-input" aria-label={tr("Cílová pobočka")} value={cil} onChange={(e) => setCil(e.target.value)} style={{ width: "auto" }}>
                   {branches.filter((b) => b.id !== odkud).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
                 </select>
               )}
               <Button data-tour="detail-pridat-do-zasilky" size="sm" variant="soft" onClick={() => void pridat()} disabled={zauzlovano || !cil}>
-                {cil ? `Přidat do zásilky do pobočky ${nazevPobocky(cil)}` : "Přidat do zásilky"}
+                {cil ? tr("Přidat do zásilky do pobočky {cil}", { cil: nazevPobocky(cil) }) : tr("Přidat do zásilky")}
               </Button>
-              {koncept && <span style={muted}>přidá se do otevřeného konceptu {cisloZasilky(koncept)}</span>}
+              {koncept && <span style={muted}>{tr("přidá se do otevřeného konceptu {cislo}", { cislo: cisloZasilky(koncept) })}</span>}
             </>
           )}
-          <Button size="sm" variant="ghost" onClick={() => onOtevritZasilky(vKonceptu?.id)}>{vKonceptu ? `Otevřít ${cisloZasilky(vKonceptu)}` : "Otevřít Zásilky"}</Button>
+          <Button size="sm" variant="ghost" onClick={() => onOtevritZasilky(vKonceptu?.id)}>{vKonceptu ? tr("Otevřít {cislo}", { cislo: cisloZasilky(vKonceptu) }) : tr("Otevřít Zásilky")}</Button>
         </div>
       )}
 
       {historie.length > 0 && (
         <div style={{ display: "grid", gap: 4, paddingTop: 8, borderTop: "1px solid var(--border)" }}>
-          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", color: "var(--muted)" }}>Zásilky</div>
+          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", color: "var(--muted)" }}>{tr("Zásilky")}</div>
           {historie.map((z) => (
             <div key={z.id} style={{ display: "grid", gap: 2 }}>
               <div style={{ display: "flex", gap: 8, alignItems: "baseline", fontSize: 13, flexWrap: "wrap" }}>
-                <button type="button" onClick={() => onOtevritZasilky(z.id)} style={odkaz} title="Otevřít zásilku">{cisloZasilky(z)}</button>
+                <button type="button" onClick={() => onOtevritZasilky(z.id)} style={odkaz} title={tr("Otevřít zásilku")}>{cisloZasilky(z)}</button>
                 <span>{nazevPobocky(z.fromBranchId)} → {nazevPobocky(z.toBranchId)}</span>
                 <span style={muted}>
-                  {z.status === "draft" ? "koncept" : z.status === "sent" ? `odesláno ${datum(z.sentAt)}` : z.status === "cancelled" ? `stornováno ${datum(z.cancelledAt)}` : `převzato ${datum(z.receivedAt)}`}
+                  {z.status === "draft" ? tr("koncept") : z.status === "sent" ? tr("odesláno {sentAt}", { sentAt: datum(z.sentAt) }) : z.status === "cancelled" ? tr("stornováno {cancelledAt}", { cancelledAt: datum(z.cancelledAt) }) : tr("převzato {receivedAt}", { receivedAt: datum(z.receivedAt) })}
                   {z.trackingNumber ? ` · ${z.trackingNumber}` : ""}
                 </span>
               </div>
               {pohybZakazkyVZasilce(z, ticket.id).map((e, i) => (
                 <div key={`${e.kdy}-${i}`} style={{ ...muted, paddingLeft: 12 }}>
-                  {datum(e.kdy)} · {e.text}{e.kdo ? ` · ${jmeno(e.kdo) ?? "člen týmu"}` : ""}
+                  {datum(e.kdy)} · {e.text}{e.kdo ? ` · ${jmeno(e.kdo) ?? tr("člen týmu")}` : ""}
                 </div>
               ))}
             </div>

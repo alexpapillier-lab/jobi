@@ -1,4 +1,5 @@
 import type { Firma } from "../../lib/firmy";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Výběr firmy (IČO) zakázky nebo reklamace. Ukáže se jen servisu, který má
@@ -27,7 +28,7 @@ export function VyberFirmy({ firmy, hodnota, nazevHlavni, onZmena, ariaLabel, ja
     <select
       className={jakoStitek ? undefined : "ui-input"}
       aria-label={ariaLabel}
-      title="Firma (IČO), na kterou vyjdou doklady zakázky"
+      title={tr("Firma (IČO), na kterou vyjdou doklady zakázky")}
       data-testid="vyber-firmy"
       value={auto?.jeVybrana ? "__auto__" : (hodnota ?? "")}
       disabled={disabled}
@@ -38,12 +39,12 @@ export function VyberFirmy({ firmy, hodnota, nazevHlavni, onZmena, ariaLabel, ja
       }}
       style={styl}
     >
-      {auto && <option value="__auto__">{auto.popis ? `Podle pravidel: ${auto.popis}` : "Firma podle pravidel"}</option>}
-      <option value="">{nazevHlavni || "Hlavní firma"}</option>
+      {auto && <option value="__auto__">{auto.popis ? tr("Podle pravidel: {popis}", { popis: auto.popis }) : tr("Firma podle pravidel")}</option>}
+      <option value="">{nazevHlavni || tr("Hlavní firma")}</option>
       {nabidka.map((f) => (
-        <option key={f.id} value={f.id}>{f.nazev}{f.archivovana ? " (archivovaná)" : ""}</option>
+        <option key={f.id} value={f.id}>{f.archivovana ? tr("{nazev} (archivovaná)", { nazev: f.nazev }) : f.nazev}</option>
       ))}
-      {neznama && <option value={hodnota!}>Neznámá firma</option>}
+      {neznama && <option value={hodnota!}>{tr("Neznámá firma")}</option>}
     </select>
   );
 }

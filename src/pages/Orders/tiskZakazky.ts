@@ -23,6 +23,7 @@ import type { TicketEx } from "./typy";
 import { typyZarizeniServisu } from "../../lib/typyZarizeniCache";
 
 import { textChyby } from "../../utils/errorNormalizer";
+import { tr } from "../../i18n/preklad";
 // Tisk a export PDF probíhají přes JobiDocs (localhost:3847); ve webové verzi přes tiskový dialog prohlížeče.
 // Jobi posílá typovaná data dokumentu, šablonu i formátování drží JobiDocs.
 
@@ -152,7 +153,7 @@ export async function nactiDatumDiagnostiky(ticketId: string): Promise<string | 
 export async function runTicketDocument(mode: DocMode, docType: DocTypeForPrint, ticket: TicketEx, serviceId?: string | null, cisla?: { number: string; relatedNumber?: string; prijato?: string }) {
   const sid = serviceId ?? undefined;
   if (!sid) {
-    showToast(mode === "print" ? "Vyberte servis pro tisk." : "Vyberte servis pro export.", "error");
+    showToast(mode === "print" ? tr("Vyberte servis pro tisk.") : tr("Vyberte servis pro export."), "error");
     return;
   }
   // Firma na dokladu = firma zakázky v databázi v okamžiku tisku. Okno může
@@ -239,17 +240,17 @@ export function showExportSuccessToast(filePath: string) {
   const shortPath = filePath.replace(/^.*[/\\]/, "");
   // Ve webu soubor jen spadne do složky Stažené – není co otevírat ve Finderu.
   if (isWeb()) {
-    showToast(`PDF uložen: ${shortPath}`, "success");
+    showToast(tr("PDF uložen: {shortPath}", { shortPath }), "success");
     return;
   }
-  showPersistentToast(`PDF uložen: ${shortPath}`, "success", {
-    actionLabel: "Otevřít složku",
+  showPersistentToast(tr("PDF uložen: {shortPath}", { shortPath }), "success", {
+    actionLabel: tr("Otevřít složku"),
     onAction: async () => {
       try {
         const { revealItemInDir } = await import("@tauri-apps/plugin-opener");
         await revealItemInDir(filePath);
       } catch (err) {
-        showToast("Nelze otevřít složku: " + (textChyby(err)), "error");
+        showToast(tr("Nelze otevřít složku: {chyba}", { chyba: textChyby(err) }), "error");
       }
     },
   });

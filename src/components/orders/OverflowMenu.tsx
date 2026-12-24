@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Button } from "../ui/Button";
 import { MenuItem } from "../ui/MenuItem";
 import { MoreIcon } from "../icons";
+import { tr } from "../../i18n/preklad";
 
 export type OverflowMenuItem = {
   label: ReactNode;
@@ -23,7 +24,7 @@ export type OverflowMenuItem = {
  */
 export function OverflowMenu({
   items,
-  ariaLabel = "Další akce",
+  ariaLabel = tr("Další akce"),
   size = "md",
 }: {
   items: OverflowMenuItem[];

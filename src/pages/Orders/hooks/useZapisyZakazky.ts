@@ -22,6 +22,7 @@ import type { KontrolaPoOpraveData } from "../../../lib/kontrolniSeznamy";
 import type { ZapujckaData } from "../../../lib/zapujcka";
 import type { DirtyFlags, TicketEx } from "../typy";
 import type { useEvidenceZapisu } from "./useEvidenceZapisu";
+import { tr } from "../../../i18n/preklad";
 
 type Evidence = ReturnType<typeof useEvidenceZapisu>;
 
@@ -136,7 +137,7 @@ export function useZapisyZakazky({
   /** Číslo zakázky do výpisu neuložených změn; když ho neznáme, aspoň zákazník. */
   const popisZakazky = useCallback((ticketId: string): string => {
     const t = cloudTicketsRef.current.find((x) => x.id === ticketId);
-    return t?.code || t?.customerName || "zakázka";
+    return t?.code || t?.customerName || tr("zakázka");
   }, []);
 
   const sOkamzitymZapisem = useCallback(async <T,>(ticketId: string, zapis: () => Promise<T>): Promise<T> => {
@@ -187,7 +188,7 @@ export function useZapisyZakazky({
               tabulka: "tickets",
               id: ticketId,
               data: { performed_repairs: repairs },
-              popis: `Provedené opravy · ${popisZakazky(ticketId)}`,
+              popis: tr("Provedené opravy · {ticketId}", { ticketId: popisZakazky(ticketId) }),
               serviceId: activeServiceIdRef.current,
               chyba: err,
             });
@@ -348,7 +349,7 @@ export function useZapisyZakazky({
       }).catch((err) => {
         devLog("[sleva] zápis selhal", err);
         if (jeTrvalaChyba(err)) {
-          showToast(`Slevu se nepodařilo uložit: ${err instanceof Error ? err.message : (err as { message?: string })?.message ?? "neznámá chyba"}`, "error");
+          showToast(tr("Slevu se nepodařilo uložit: {chyba}", { chyba: err instanceof Error ? err.message : (err as { message?: string })?.message ?? tr("neznámá chyba") }), "error");
           return;
         }
         ulozNaPozdeji({
@@ -356,7 +357,7 @@ export function useZapisyZakazky({
           tabulka: "tickets",
           id: ticketId,
           data,
-          popis: `Sleva · ${popisZakazky(ticketId)}`,
+          popis: tr("Sleva · {ticketId}", { ticketId: popisZakazky(ticketId) }),
           serviceId: activeServiceIdRef.current,
           chyba: err,
         });
@@ -379,7 +380,7 @@ export function useZapisyZakazky({
         // Opakování by nepomohlo (chybí právo, zakázka zmizela). Zpět na stav
         // z databáze – jinak by karta ukazovala něco, co po obnovení zmizí.
         setCloudTickets((prev) => prev.map((t) => (t.id === ticketId ? { ...t, loaner: puvodni } : t)));
-        showToast("Půjčení zařízení se nepodařilo uložit", "error");
+        showToast(tr("Půjčení zařízení se nepodařilo uložit"), "error");
         return;
       }
       // Výpadek spojení: zadané údaje si necháme a frontu je dopíše sama.
@@ -388,11 +389,11 @@ export function useZapisyZakazky({
         tabulka: "tickets",
         id: ticketId,
         data: { loaner: zapujcka },
-        popis: `Půjčení zařízení · ${popisZakazky(ticketId)}`,
+        popis: tr("Půjčení zařízení · {ticketId}", { ticketId: popisZakazky(ticketId) }),
         serviceId: activeServiceIdRef.current,
         chyba: error,
       });
-      showToast("Spojení vypadlo – půjčení se uloží samo, jakmile bude připojení. Neztratí se.", "info");
+      showToast(tr("Spojení vypadlo – půjčení se uloží samo, jakmile bude připojení. Neztratí se."), "info");
     }
   }, []);
 
@@ -416,7 +417,7 @@ export function useZapisyZakazky({
     devLog("[technik] zápis selhal", error);
     if (jeTrvalaChyba(error)) {
       setCloudTickets((prev) => prev.map((t) => (t.id === ticketId ? { ...t, assignedTo: puvodni } : t)));
-      showToast("Technika se nepodařilo uložit", "error");
+      showToast(tr("Technika se nepodařilo uložit"), "error");
       return;
     }
     ulozNaPozdeji({
@@ -424,11 +425,11 @@ export function useZapisyZakazky({
       tabulka: "tickets",
       id: ticketId,
       data: { assigned_to: userId },
-      popis: "Zakázka · technik",
+      popis: tr("Zakázka · technik"),
       serviceId: activeServiceId,
       chyba: error,
     });
-    showToast("Spojení vypadlo – technik se uloží, jakmile bude připojení.", "info");
+    showToast(tr("Spojení vypadlo – technik se uloží, jakmile bude připojení."), "info");
   }, [activeServiceId, sOkamzitymZapisem]);
 
 
@@ -455,7 +456,7 @@ export function useZapisyZakazky({
       devLog("[kontrola] zápis selhal", error);
       if (jeTrvalaChyba(error)) {
         setCloudTickets((prev) => prev.map((t) => (t.id === ticketId ? { ...t, testChecklist: puvodni } : t)));
-        showToast("Kontrolu se nepodařilo uložit", "error");
+        showToast(tr("Kontrolu se nepodařilo uložit"), "error");
         return;
       }
       ulozNaPozdeji({
@@ -463,11 +464,11 @@ export function useZapisyZakazky({
         tabulka: "tickets",
         id: ticketId,
         data: { test_checklist: kontrola },
-        popis: `Kontrola po opravě · ${popisZakazky(ticketId)}`,
+        popis: tr("Kontrola po opravě · {ticketId}", { ticketId: popisZakazky(ticketId) }),
         serviceId: activeServiceIdRef.current,
         chyba: error,
       });
-      showToast("Spojení vypadlo – kontrola se uloží sama, jakmile bude připojení. Neztratí se.", "info");
+      showToast(tr("Spojení vypadlo – kontrola se uloží sama, jakmile bude připojení. Neztratí se."), "info");
     }
   }, []);
   /**
@@ -499,7 +500,7 @@ export function useZapisyZakazky({
         if (!error) return zapsano(spojeny);
         devLog("[diagnostika] zápis selhal", error);
         if (jeTrvalaChyba(error)) {
-          showToast("Diagnostiku se nepodařilo uložit", "error");
+          showToast(tr("Diagnostiku se nepodařilo uložit"), "error");
           return;
         }
         ulozNaPozdeji({
@@ -507,7 +508,7 @@ export function useZapisyZakazky({
           tabulka: "tickets",
           id: ticketId,
           data: spojeny,
-          popis: `Diagnostika · ${popisZakazky(ticketId)}`,
+          popis: tr("Diagnostika · {ticketId}", { ticketId: popisZakazky(ticketId) }),
           serviceId: activeServiceIdRef.current,
           chyba: error,
         });

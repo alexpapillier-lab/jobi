@@ -19,6 +19,7 @@ import { popisDoOdkazu } from "../../lib/diagnosticPhotoWatermark";
 import { BARVA_SEKCE, stylSekce } from "../../lib/sekceDetailu";
 import type { DirtyFlags, FotoLightboxStav, PolozkaQrFoceni, TicketEx } from "./typy";
 import { card, fieldLabel, baseFieldInput, baseFieldTextArea } from "./styly";
+import { tr } from "../../i18n/preklad";
 
 type Props = {
   detailedTicket: TicketEx;
@@ -58,16 +59,16 @@ export function DetailDiagnostika({
       <SbalitelnaHlavicka
         icon={<SearchIcon size={16} />}
         barva={BARVA_SEKCE.diagnostika}
-        title="Diagnostika"
+        title={tr("Diagnostika")}
         otevreno={detailDiagnostikaOpen}
         onToggle={prepnoutDetailDiagnostiku}
         ovlada="detail-diagnostika-obsah"
-        souhrn="protokol, fotky"
+        souhrn={tr("protokol, fotky")}
       />
       {detailDiagnostikaOpen && (
       <div id="detail-diagnostika-obsah" style={{ display: "grid", gap: 12 }}>
         <div>
-          <div style={fieldLabel}>Diagnostický protokol</div>
+          <div style={fieldLabel}>{tr("Diagnostický protokol")}</div>
           <textarea
             value={detailedTicket.diagnosticText || ""}
             onChange={(e) => {
@@ -81,19 +82,19 @@ export function DetailDiagnostika({
               );
             }}
             style={baseFieldTextArea}
-            placeholder="Zadejte výsledky diagnostiky zařízení..."
+            placeholder={tr("Zadejte výsledky diagnostiky zařízení...")}
             rows={6}
           />
         </div>
         
         <div>
-          <div style={fieldLabel}>Fotky před</div>
+          <div style={fieldLabel}>{tr("Fotky před")}</div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 8 }}>
             {(detailedTicket.diagnosticPhotosBefore || []).map((photoUrl, idx) => (
                 <div key={idx} style={{ position: "relative" }}>
                   <FotkaZakazky
                     url={photoUrl}
-                    alt={`Fotka před ${idx + 1}`}
+                    alt={tr("Fotka před {idx}", { idx: idx + 1 })}
                     role="button"
                     tabIndex={0}
                     onClick={() =>
@@ -177,9 +178,9 @@ export function DetailDiagnostika({
                   for (let attempt = 0; attempt < 2; attempt++) {
                     try {
                       const { data: refreshData, error: refreshErr } = await supabase.auth.refreshSession();
-                      if (refreshErr && attempt === 0) throw new Error("Session vypršela.");
+                      if (refreshErr && attempt === 0) throw new Error(tr("Session vypršela."));
                       const token = refreshData?.session?.access_token ?? (await supabase.auth.getSession()).data?.session?.access_token;
-                      if (!token) throw new Error("Nejste přihlášeni.");
+                      if (!token) throw new Error(tr("Nejste přihlášeni."));
                       const res = await supabaseFetch(`${supabaseUrl}/functions/v1/capture-create-token`, {
                         method: "POST",
                         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, apikey: supabaseAnonKey },
@@ -188,11 +189,12 @@ export function DetailDiagnostika({
                       const raw = await res.text();
                       const data: { url?: string; error?: string } = raw ? JSON.parse(raw) : {};
                       if (!res.ok) throw new Error(data.error || res.statusText);
-                      if (data.url) setCaptureQRItems([{ deviceLabel: detailedTicket.deviceLabel || "Zakázka", url: popisDoOdkazu(data.url, { cislo: detailedTicket.code, servis: serviceName }) }]);
+                      if (data.url) setCaptureQRItems([{ deviceLabel: detailedTicket.deviceLabel || tr("Zakázka"), url: popisDoOdkazu(data.url, { cislo: detailedTicket.code, servis: serviceName }) }]);
                       return;
                     } catch (err) {
                       lastErr = err;
                       const msg = textChyby(err);
+                      // bez-prekladu: hláška z lib/supabaseClient
                       if (attempt === 0 && (msg.includes("síťový modul") || msg.includes("Nelze načíst"))) {
                         resetTauriFetchState();
                         continue;
@@ -200,17 +202,17 @@ export function DetailDiagnostika({
                       break;
                     }
                   }
-                  showToast(normalizeError(lastErr) || "Nepodařilo vytvořit QR odkaz.", "error");
+                  showToast(normalizeError(lastErr) || tr("Nepodařilo vytvořit QR odkaz."), "error");
                 } finally {
                   setCaptureQRLoading(false);
                 }
               }}
               disabled={!supabase || !activeServiceId || !detailedTicket?.id || diagnosticPhotosUploading || captureQRLoading} style={{ fontSize: 13 }}
             >
-              {captureQRLoading ? "Vytvářím…" : "Vyfotit z telefonu"}
+              {captureQRLoading ? tr("Vytvářím…") : tr("Vyfotit z telefonu")}
             </Button>
             )}
-            <VyberFotek popisek="Nahrát soubory" disabled={diagnosticPhotosUploading} style={{ ...baseFieldInput, padding: "8px 12px", margin: 0 }}>
+            <VyberFotek popisek={tr("Nahrát soubory")} disabled={diagnosticPhotosUploading} style={{ ...baseFieldInput, padding: "8px 12px", margin: 0 }}>
               <input
                 type="file"
                 accept="image/*"
@@ -237,7 +239,7 @@ export function DetailDiagnostika({
                       )
                     );
                   } catch (err) {
-                    showToast(`Nahrání fotky se nezdařilo: ${normalizeError(err) || "neznámá chyba"}`, "error");
+                    showToast(tr("Nahrání fotky se nezdařilo: {err}", { err: normalizeError(err) || tr("neznámá chyba") }), "error");
                   } finally {
                     setDiagnosticPhotosUploading(false);
                   }
@@ -247,13 +249,13 @@ export function DetailDiagnostika({
           </div>
         </div>
         <div>
-          <div style={fieldLabel}>Diagnostické fotografie</div>
+          <div style={fieldLabel}>{tr("Diagnostické fotografie")}</div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 8 }}>
             {(detailedTicket.diagnosticPhotos || []).map((photoUrl, idx) => (
               <div key={idx} style={{ position: "relative" }}>
                 <FotkaZakazky
                   url={photoUrl}
-                  alt={`Diagnostika ${idx + 1}`}
+                  alt={tr("Diagnostika {idx}", { idx: idx + 1 })}
                   role="button"
                   tabIndex={0}
                   onClick={() => setPhotoLightbox({ urls: detailedTicket.diagnosticPhotos || [], index: idx, ticketCode: detailedTicket.code })}
@@ -326,11 +328,11 @@ export function DetailDiagnostika({
                     const doRequest = async (retry = false): Promise<Response> => {
                       const { data: refreshData, error: refreshErr } = await client.auth.refreshSession();
                       if (refreshErr && !retry) {
-                        throw new Error("Session vypršela. Odhlaste se a přihlaste znovu.");
+                        throw new Error(tr("Session vypršela. Odhlaste se a přihlaste znovu."));
                       }
                       const token = refreshData?.session?.access_token ?? (await client.auth.getSession()).data?.session?.access_token;
                       if (!token) {
-                        throw new Error("Nejste přihlášeni.");
+                        throw new Error(tr("Nejste přihlášeni."));
                       }
                       return supabaseFetch(`${supabaseUrl}/functions/v1/capture-create-token`, {
                         method: "POST",
@@ -346,34 +348,35 @@ export function DetailDiagnostika({
                     let data: { url?: string; error?: string; detail?: string } = {};
                     try { if (raw) data = JSON.parse(raw); } catch {}
                     if (!res.ok) {
-                      if (res.status === 401) throw new Error("Přihlášení vypršelo. Odhlaste se a přihlaste znovu.");
-                      throw new Error(data?.error || data?.detail || res.statusText || "Chyba serveru");
+                      if (res.status === 401) throw new Error(tr("Přihlášení vypršelo. Odhlaste se a přihlaste znovu."));
+                      throw new Error(data?.error || data?.detail || res.statusText || tr("Chyba serveru"));
                     }
                     if (data?.error) throw new Error(data.error);
-                    if (!data?.url) throw new Error("Chybí URL v odpovědi");
-                    setCaptureQRItems([{ deviceLabel: (detailedTicket?.deviceLabel) || "Zakázka", url: popisDoOdkazu(data.url, { cislo: detailedTicket.code, servis: serviceName }) }]);
+                    if (!data?.url) throw new Error(tr("Chybí URL v odpovědi"));
+                    setCaptureQRItems([{ deviceLabel: (detailedTicket?.deviceLabel) || tr("Zakázka"), url: popisDoOdkazu(data.url, { cislo: detailedTicket.code, servis: serviceName }) }]);
                     return;
                   } catch (err) {
                     lastErr = err;
                     const msg = textChyby(err);
-                    if (attempt === 0 && (msg.includes("síťový modul") || msg.includes("Nelze načíst"))) {
+                    // bez-prekladu: hláška z lib/supabaseClient
+                      if (attempt === 0 && (msg.includes("síťový modul") || msg.includes("Nelze načíst"))) {
                       resetTauriFetchState();
                       continue;
                     }
                     break;
                   }
                 }
-                showToast(normalizeError(lastErr) || "Nepodařilo vytvořit QR odkaz.", "error");
+                showToast(normalizeError(lastErr) || tr("Nepodařilo vytvořit QR odkaz."), "error");
               } finally {
                 setCaptureQRLoading(false);
               }
             }}
             disabled={!supabase || !activeServiceId || !detailedTicket?.id || diagnosticPhotosUploading || captureQRLoading} style={{ fontSize: 13 }}
             >
-              {captureQRLoading ? "Vytvářím…" : "Vyfotit z telefonu"}
+              {captureQRLoading ? tr("Vytvářím…") : tr("Vyfotit z telefonu")}
             </Button>
             )}
-            <VyberFotek popisek="Nahrát soubory" disabled={diagnosticPhotosUploading} style={{ ...baseFieldInput, padding: "8px 12px", margin: 0 }}>
+            <VyberFotek popisek={tr("Nahrát soubory")} disabled={diagnosticPhotosUploading} style={{ ...baseFieldInput, padding: "8px 12px", margin: 0 }}>
               <input
                 type="file"
                 accept="image/*"
@@ -409,7 +412,7 @@ export function DetailDiagnostika({
                       );
                     } catch (err) {
                       showToast(
-                        `Nahrání fotky se nezdařilo: ${normalizeError(err) || "neznámá chyba"}`,
+                        tr("Nahrání fotky se nezdařilo: {err}", { err: normalizeError(err) || tr("neznámá chyba") }),
                         "error"
                       );
                     } finally {
@@ -420,7 +423,7 @@ export function DetailDiagnostika({
                       new Promise<string>((resolve, reject) => {
                         const r = new FileReader();
                         r.onload = () => resolve(r.result as string);
-                        r.onerror = () => reject(new Error("Načtení souboru selhalo"));
+                        r.onerror = () => reject(new Error(tr("Načtení souboru selhalo")));
                         r.readAsDataURL(file);
                       });
                     try {
@@ -434,14 +437,14 @@ export function DetailDiagnostika({
                         )
                       );
                     } catch (_) {
-                      showToast("Nepodařilo se načíst vybrané soubory.", "error");
+                      showToast(tr("Nepodařilo se načíst vybrané soubory."), "error");
                     }
                   }
                 }}
               />
             </VyberFotek>
             {diagnosticPhotosUploading && (
-              <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>Nahrávám…</span>
+              <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>{tr("Nahrávám…")}</span>
             )}
           </div>
         </div>

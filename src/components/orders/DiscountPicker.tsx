@@ -2,6 +2,7 @@ import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { MenuItem } from "../ui";
 import { createPortal } from "react-dom";
 import { CheckIcon } from "../icons";
+import { tr } from "../../i18n/preklad";
 
 type DiscountPickerProps = {
   discountType: "percentage" | "amount" | null;
@@ -21,9 +22,9 @@ export function DiscountPicker({ discountType, discountValue, onChange }: Discou
   }, [discountValue]);
 
   const options: Array<{ value: "percentage" | "amount" | null; label: string }> = [
-    { value: null, label: "Bez slevy" },
-    { value: "percentage", label: "Sleva %" },
-    { value: "amount", label: "Sleva (Kč)" },
+    { value: null, label: tr("Bez slevy") },
+    { value: "percentage", label: tr("Sleva %") },
+    { value: "amount", label: tr("Sleva (Kč)") },
   ];
 
   const selected = options.find((o) => o.value === discountType) ?? options[0];
@@ -173,7 +174,7 @@ export function DiscountPicker({ discountType, discountValue, onChange }: Discou
           type="number"
           value={inputValue}
           onChange={(e) => handleInputChange(e.target.value)}
-          placeholder={discountType === "percentage" ? "%" : "Kč"}
+          placeholder={discountType === "percentage" ? "%" : tr("Kč")}
           style={{
             padding: "6px 10px",
             borderRadius: 6,

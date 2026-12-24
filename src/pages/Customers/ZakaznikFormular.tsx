@@ -6,6 +6,8 @@ import { nactiFirmuZAres, normalizujIco } from "../../lib/ares";
 import type { EditDraft } from "./hooks/useCustomerActions";
 import type { CustomerRecord } from "./CustomerList";
 import { bezNulyZaPredvolbou } from "../../../supabase/functions/_shared/telefon";
+import { tr } from "../../i18n/preklad";
+import { Tr } from "../../i18n/Tr";
 
 export const PRAZDNY_FORMULAR: EditDraft = {
   name: "", phone: "", email: "", addressStreet: "", addressCity: "", addressZip: "", company: "", ico: "", dic: "", info: "",
@@ -30,11 +32,11 @@ const cislic = (v: string) => v.replace(/[^\d]/g, "").length;
 
 export function chybyFormulare(d: EditDraft): Record<string, string> {
   const e: Record<string, string> = {};
-  if (!d.name.trim()) e.name = "Jméno je povinné.";
-  if (d.phone.trim() && (cislic(d.phone) < 9 || cislic(d.phone) > 15)) e.phone = "Telefon vypadá neplatně.";
-  if (d.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim())) e.email = "E-mail vypadá neplatně.";
-  if (d.addressZip.trim() && cislic(d.addressZip) !== 5) e.zip = "PSČ musí mít 5 číslic.";
-  if (d.ico.trim() && cislic(d.ico) !== 8) e.ico = "IČO musí mít 8 číslic.";
+  if (!d.name.trim()) e.name = tr("Jméno je povinné.");
+  if (d.phone.trim() && (cislic(d.phone) < 9 || cislic(d.phone) > 15)) e.phone = tr("Telefon vypadá neplatně.");
+  if (d.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim())) e.email = tr("E-mail vypadá neplatně.");
+  if (d.addressZip.trim() && cislic(d.addressZip) !== 5) e.zip = tr("PSČ musí mít 5 číslic.");
+  if (d.ico.trim() && cislic(d.ico) !== 8) e.ico = tr("IČO musí mít 8 číslic.");
   return e;
 }
 
@@ -101,7 +103,7 @@ export function ZakaznikFormular({ open, rezim, vychozi, ukladam, onUlozit, onZa
   const nactiAres = async () => {
     const ico = normalizujIco(draft.ico);
     if (!ico) {
-      setAres({ stav: "chyba", zprava: "Zadejte 8místné IČO." });
+      setAres({ stav: "chyba", zprava: tr("Zadejte 8místné IČO.") });
       return;
     }
     setAres({ stav: "nacitam" });
@@ -116,9 +118,9 @@ export function ZakaznikFormular({ open, rezim, vychozi, ukladam, onUlozit, onZa
         addressCity: f.addressCity || p.addressCity,
         addressZip: f.addressZip || p.addressZip,
       }));
-      setAres({ stav: "ok", zprava: "Doplněno z ARES: název, DIČ a sídlo. Zkontrolujte a uložte." });
+      setAres({ stav: "ok", zprava: tr("Doplněno z ARES: název, DIČ a sídlo. Zkontrolujte a uložte.") });
     } catch (err) {
-      setAres({ stav: "chyba", zprava: err instanceof Error ? err.message : "ARES teď neodpovídá." });
+      setAres({ stav: "chyba", zprava: err instanceof Error ? err.message : tr("ARES teď neodpovídá.") });
     }
   };
 
@@ -129,7 +131,7 @@ export function ZakaznikFormular({ open, rezim, vychozi, ukladam, onUlozit, onZa
   };
 
   const chyba = (k: string) => (pokus && chyby[k] ? <div className="zk-chyba-pole">{chyby[k]}</div> : null);
-  const nadpis = rezim === "novy" ? "Nový zákazník" : "Upravit zákazníka";
+  const nadpis = rezim === "novy" ? tr("Nový zákazník") : tr("Upravit zákazníka");
 
   return createPortal(
     <>
@@ -156,48 +158,48 @@ export function ZakaznikFormular({ open, rezim, vychozi, ukladam, onUlozit, onZa
           <div>
             <div style={{ fontWeight: 800, fontSize: 16 }}>{nadpis}</div>
             <div style={{ color: "var(--muted)", fontSize: 12, marginTop: 2 }}>
-              {rezim === "novy" ? "Stačí jméno; telefon pak spojí zákazníka se zakázkami." : "Změna se zapíše do historie zákazníka."}
+              {rezim === "novy" ? tr("Stačí jméno; telefon pak spojí zákazníka se zakázkami.") : tr("Změna se zapíše do historie zákazníka.")}
             </div>
           </div>
-          <Button variant="ghost" size="sm" onClick={zavrit}>Zavřít</Button>
+          <Button variant="ghost" size="sm" onClick={zavrit}>{tr("Zavřít")}</Button>
         </div>
 
         {open && (
           <div className="zk-okno__telo">
             {kolize && (
               <div className="zk-pruh zk-pruh--duplicita" role="alert" style={{ margin: "12px 0 0" }}>
-                <span>Tento telefon už má <b>{kolize.name || "jiný zákazník"}</b>. Dva zákazníci nemůžou mít stejné číslo.</span>
-                <Button size="sm" onClick={() => onOtevritKolizi(kolize.id)}>Otevřít kartu</Button>
+                <span><Tr t="Tento telefon už má <b>{jmeno}</b>. Dva zákazníci nemůžou mít stejné číslo." b={(o) => <b>{o}</b>} jmeno={kolize.name || tr("jiný zákazník")} /></span>
+                <Button size="sm" onClick={() => onOtevritKolizi(kolize.id)}>{tr("Otevřít kartu")}</Button>
               </div>
             )}
 
-            <div className="zk-formular-skupina">Kontakt</div>
+            <div className="zk-formular-skupina">{tr("Kontakt")}</div>
             <div className="zk-formular-mrizka">
               <div className="zk-pole zk-pole--cela">
-                <Label>Jméno a příjmení *</Label>
-                <Input aria-label="Jméno a příjmení" autoComplete="off" value={draft.name} onChange={nastav("name")} invalid={pokus && !!chyby.name} />
+                <Label>{tr("Jméno a příjmení *")}</Label>
+                <Input aria-label={tr("Jméno a příjmení")} autoComplete="off" value={draft.name} onChange={nastav("name")} invalid={pokus && !!chyby.name} />
                 {chyba("name")}
               </div>
               <div className="zk-pole">
-                <Label>Telefon</Label>
-                <Input aria-label="Telefon" type="tel" inputMode="tel" autoComplete="off" value={draft.phone} onChange={(e) => nastav("phone")({ target: { value: bezNulyZaPredvolbou(e.target.value) } })} invalid={pokus && !!chyby.phone} />
+                <Label>{tr("Telefon")}</Label>
+                <Input aria-label={tr("Telefon")} type="tel" inputMode="tel" autoComplete="off" value={draft.phone} onChange={(e) => nastav("phone")({ target: { value: bezNulyZaPredvolbou(e.target.value) } })} invalid={pokus && !!chyby.phone} />
                 {chyba("phone")}
               </div>
               <div className="zk-pole">
-                <Label>E-mail</Label>
-                <Input aria-label="E-mail" type="email" inputMode="email" autoComplete="off" value={draft.email} onChange={nastav("email")} invalid={pokus && !!chyby.email} />
+                <Label>{tr("E-mail")}</Label>
+                <Input aria-label={tr("E-mail")} type="email" inputMode="email" autoComplete="off" value={draft.email} onChange={nastav("email")} invalid={pokus && !!chyby.email} />
                 {chyba("email")}
               </div>
             </div>
 
-            <div className="zk-formular-skupina">Firma</div>
+            <div className="zk-formular-skupina">{tr("Firma")}</div>
             <div className="zk-formular-mrizka">
               <div className="zk-pole">
-                <Label>IČO</Label>
+                <Label>{tr("IČO")}</Label>
                 <div className="zk-ico-radek">
-                  <Input aria-label="IČO" inputMode="numeric" autoComplete="off" value={draft.ico} onChange={nastav("ico")} invalid={pokus && !!chyby.ico} />
+                  <Input aria-label={tr("IČO")} inputMode="numeric" autoComplete="off" value={draft.ico} onChange={nastav("ico")} invalid={pokus && !!chyby.ico} />
                   <Button size="sm" onClick={() => void nactiAres()} disabled={ares.stav === "nacitam"}>
-                    {ares.stav === "nacitam" ? "Načítám…" : "Načíst z ARES"}
+                    {ares.stav === "nacitam" ? tr("Načítám…") : tr("Načíst z ARES")}
                   </Button>
                 </div>
                 {chyba("ico")}
@@ -206,61 +208,61 @@ export function ZakaznikFormular({ open, rezim, vychozi, ukladam, onUlozit, onZa
                 )}
               </div>
               <div className="zk-pole">
-                <Label>DIČ</Label>
-                <Input aria-label="DIČ" autoComplete="off" value={draft.dic} onChange={nastav("dic")} />
+                <Label>{tr("DIČ")}</Label>
+                <Input aria-label={tr("DIČ")} autoComplete="off" value={draft.dic} onChange={nastav("dic")} />
               </div>
               <div className="zk-pole zk-pole--cela">
-                <Label>Firma</Label>
-                <Input aria-label="Firma" autoComplete="off" value={draft.company} onChange={nastav("company")} />
+                <Label>{tr("Firma")}</Label>
+                <Input aria-label={tr("Firma")} autoComplete="off" value={draft.company} onChange={nastav("company")} />
               </div>
             </div>
 
-            <div className="zk-formular-skupina">Adresa</div>
+            <div className="zk-formular-skupina">{tr("Adresa")}</div>
             <div className="zk-formular-mrizka">
               <div className="zk-pole zk-pole--cela">
-                <Label>Ulice</Label>
-                <Input aria-label="Adresa – ulice" autoComplete="off" value={draft.addressStreet} onChange={nastav("addressStreet")} />
+                <Label>{tr("Ulice")}</Label>
+                <Input aria-label={tr("Adresa – ulice")} autoComplete="off" value={draft.addressStreet} onChange={nastav("addressStreet")} />
               </div>
             </div>
             <div className="zk-formular-mrizka zk-formular-mrizka--3" style={{ marginTop: 10 }}>
               <div className="zk-pole">
-                <Label>Město</Label>
-                <Input aria-label="Město" autoComplete="off" value={draft.addressCity} onChange={nastav("addressCity")} />
+                <Label>{tr("Město")}</Label>
+                <Input aria-label={tr("Město")} autoComplete="off" value={draft.addressCity} onChange={nastav("addressCity")} />
               </div>
               <div className="zk-pole">
-                <Label>PSČ</Label>
-                <Input aria-label="PSČ" inputMode="numeric" autoComplete="off" value={draft.addressZip} onChange={nastav("addressZip")} invalid={pokus && !!chyby.zip} />
+                <Label>{tr("PSČ")}</Label>
+                <Input aria-label={tr("PSČ")} inputMode="numeric" autoComplete="off" value={draft.addressZip} onChange={nastav("addressZip")} invalid={pokus && !!chyby.zip} />
                 {chyba("zip")}
               </div>
             </div>
 
-            <div className="zk-formular-skupina">Poznámka</div>
+            <div className="zk-formular-skupina">{tr("Poznámka")}</div>
             <textarea
-              aria-label="Informace"
+              aria-label={tr("Informace")}
               className="zk-poznamka-pole"
-              placeholder="Např. volat až po 16. hodině, platí převodem…"
+              placeholder={tr("Např. volat až po 16. hodině, platí převodem…")}
               value={draft.info}
               onChange={nastav("info")}
               rows={3}
             />
-            <div className="zk-napoveda-pole">Poznámka se ukáže nahoře na kartě zákazníka.</div>
+            <div className="zk-napoveda-pole">{tr("Poznámka se ukáže nahoře na kartě zákazníka.")}</div>
           </div>
         )}
 
         <div className="zk-okno__pata">
-          <Button onClick={zavrit}>Zrušit</Button>
+          <Button onClick={zavrit}>{tr("Zrušit")}</Button>
           <Button variant="primary" aria-disabled={!canSave} disabled={ukladam} onClick={() => void ulozit()}>
-            {rezim === "novy" ? "Založit zákazníka" : "Uložit"}
+            {rezim === "novy" ? tr("Založit zákazníka") : tr("Uložit")}
           </Button>
         </div>
       </div>
 
       <ConfirmDialog
         open={potvrditZavreni}
-        title="Zahodit rozepsané změny?"
-        message={rezim === "novy" ? "Zákazník ještě není založený. Když okno zavřete, přijdete o vyplněné údaje." : "Úpravy zákazníka nejsou uložené. Když okno zavřete, přijdete o ně."}
-        confirmLabel="Zahodit"
-        cancelLabel="Zpět k úpravám"
+        title={tr("Zahodit rozepsané změny?")}
+        message={rezim === "novy" ? tr("Zákazník ještě není založený. Když okno zavřete, přijdete o vyplněné údaje.") : tr("Úpravy zákazníka nejsou uložené. Když okno zavřete, přijdete o ně.")}
+        confirmLabel={tr("Zahodit")}
+        cancelLabel={tr("Zpět k úpravám")}
         variant="danger"
         onConfirm={() => {
           setPotvrditZavreni(false);
