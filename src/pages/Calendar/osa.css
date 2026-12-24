@@ -5,7 +5,7 @@
  * Barvy a zaoblení bere z proměnných právě platného vzhledu.
  */
 .kl .osa { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--panel); overflow: auto; }
-.kl .osa--tyden { display: grid; grid-auto-rows: auto; min-height: 420px; align-content: start; }
+.kl .osa--tyden { display: grid; grid-auto-rows: auto; min-height: 360px; align-content: start; }
 .kl .osa--tyden:not(.osa--skupiny) { grid-template-rows: auto 1fr; }
 .kl .osa-radek { display: contents; }
 
