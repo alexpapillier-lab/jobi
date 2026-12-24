@@ -25,7 +25,7 @@
         if (!r.ok) throw new Error(d && d.error ? d.error : '');
         return d;
       });
-    });
+    }, function () { throw new Error('Nepodařilo se spojit se serverem – zkontrolujte připojení k internetu a zkuste to znovu.'); });
   }
 
   if (!/^[0-9a-f-]{36}$/i.test(token)) { chyba('Odkaz pro odhlášení je neplatný nebo neúplný.'); return; }
@@ -45,6 +45,11 @@
       nadpis.textContent = 'Odhlášeno';
       text.textContent = 'Hotovo. Od ' + d.servis + ' vám e-mailem už nepřijdou připomínky servisu ani jiná obchodní sdělení.';
       tlacitko.hidden = true;
-    }).catch(function (e) { tlacitko.disabled = false; chyba(e.message); });
+    }).catch(function (e) {
+      // Tlačítko zůstává: po výpadku jde odhlášení zkusit znovu.
+      chyba(e.message);
+      tlacitko.disabled = false;
+      tlacitko.hidden = false;
+    });
   });
 })();

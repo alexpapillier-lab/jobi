@@ -244,6 +244,8 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
   const [customEndDate, setCustomEndDate] = useState("");
   const [rezimPorovnani, setRezimPorovnani] = useState<RezimPorovnani>("predchozi");
   const [drillDown, setDrillDown] = useState<DrillDown>(null);
+  /** Měsíc vybraný v grafu a období, ke kterému se druhým klikem vrátit. */
+  const [mesicZGrafu, setMesicZGrafu] = useState<{ year: number; month: number; pred: { periodType: PeriodType; posun: number } } | null>(null);
   const [rezimDph, setRezimDph] = useState<RezimDph>(() => nactiRezimDph());
   const [reloadToken, setReloadToken] = useState(0);
 
@@ -323,9 +325,11 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
   /** Řada pro graf a křivky: 24 měsíců končících měsícem konce období. */
   const rada = useMemo<DateRange>(() => {
     const now = new Date();
-    const konec = obdobi && obdobi.end < now ? obdobi.end : now;
+    // Měsíc vybraný v grafu grafem nehýbe: řada zůstává podle období před klikem.
+    const o = mesicZGrafu ? rozsahObdobi(mesicZGrafu.pred.periodType, mesicZGrafu.pred.posun, customStartDate, customEndDate, now) : obdobi;
+    const konec = o && o.end < now ? o.end : now;
     return { start: new Date(konec.getFullYear(), konec.getMonth() - (MESICU_RADY - 1), 1), end: konec };
-  }, [obdobi]);
+  }, [obdobi, mesicZGrafu, customStartDate, customEndDate]);
 
   // ---------- Agregace ze serveru ----------
   const [serverStats, setServerStats] = useState<StatistikyPrehled | null>(null);
@@ -745,9 +749,11 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
   );
   const prevKpisSurove = useMemo<Kpis | null>(() => {
     if (!porovnaniAktivni) return null;
-    if (serverStats) return serverStats.kpiPredchozi;
+    // Srovnávací období se stejným zúžením (stav, oprava, zařízení). `kpiPredchozi`
+    // zúžení nezná a jedna oprava se srovnávala s celým předchozím obdobím.
+    if (serverStats) return serverPred?.kpi ?? serverStats.kpiPredchozi;
     return skupinyPredchozi ? computeKpisObdobi(skupinyPredchozi, costSources, jeKoncovyZakazky, jeStornoZakazky) : PRAZDNE_KPI;
-  }, [porovnaniAktivni, serverStats, skupinyPredchozi, costSources, jeKoncovyZakazky, jeStornoZakazky]);
+  }, [porovnaniAktivni, serverStats, serverPred, skupinyPredchozi, costSources, jeKoncovyZakazky, jeStornoZakazky]);
   const rozpracovanoSurove = useMemo(
     () => serverStats?.rozpracovano ?? spocitejRozpracovano(filteredSkupiny.rozpracovane, costSources),
     [serverStats, filteredSkupiny, costSources],
@@ -854,8 +860,15 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
 
   // ---------- Zúžení výběru ----------
   const vybratMesic = useCallback((year: number, month: number) => {
-    setDrillDown((prev) => (prev?.type === "month" && prev.year === year && prev.month === month ? null : { type: "month", year, month }));
-  }, []);
+    // Klik do grafu přepne období na ten měsíc. Dřív jen zúžil zvolené období,
+    // takže měsíc mimo něj ukázal samé nuly. Druhý klik vrátí, co bylo předtím.
+    const dnes = new Date();
+    const stejny = mesicZGrafu?.year === year && mesicZGrafu.month === month;
+    const pred = mesicZGrafu?.pred ?? { periodType, posun };
+    setPeriodType(stejny ? pred.periodType : "month");
+    setPosun(stejny ? pred.posun : Math.min(0, (year - dnes.getFullYear()) * 12 + month - dnes.getMonth()));
+    setMesicZGrafu(stejny ? null : { year, month, pred });
+  }, [mesicZGrafu, periodType, posun]);
   const vybratZebricek = useCallback((druh: DruhZebricku, nazev: string) => {
     setDrillDown((prev) => (prev?.type === druh && prev.value === nazev ? null : { type: druh, value: nazev }));
   }, []);
@@ -880,6 +893,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
   const zmenObdobi = useCallback((next: PeriodType) => {
     setPeriodType(next);
     setPosun(0);
+    setMesicZGrafu(null);
     // Měsíc ze zúžení by v jiném období nedával smysl.
     setDrillDown((d) => (d?.type === "month" ? null : d));
     if (next !== "custom") {
@@ -893,12 +907,14 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
     setZalozka("prehled");
     setPeriodType(obdobiZOdkazu.periodType);
     setPosun(obdobiZOdkazu.posun);
+    setMesicZGrafu(null);
     setDrillDown(null);
     setCustomStartDate("");
     setCustomEndDate("");
   }, [obdobiZOdkazu]);
   const posunout = useCallback((o: number) => {
     setPosun((p) => Math.min(0, p + o));
+    setMesicZGrafu(null);
     setDrillDown((d) => (d?.type === "month" ? null : d));
   }, []);
 
@@ -1352,7 +1368,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
         </div>
         <TrendGraf
           mesice={mesice}
-          vybrany={drillDown?.type === "month" ? { year: drillDown.year, monthIndex: drillDown.month } : null}
+          vybrany={mesicZGrafu ? { year: mesicZGrafu.year, monthIndex: mesicZGrafu.month } : null}
           onVyber={vybratMesic}
           uzky={uzky}
         />

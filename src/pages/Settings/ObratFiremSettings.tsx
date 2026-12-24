@@ -4,7 +4,7 @@ import { SectionHeading } from "../../components/SectionHeading";
 import { showToast } from "../../components/Toast";
 import { formatCurrency } from "../../lib/invoiceMath";
 import { HLAVNI, KLIC_OBRATU_MIMO, LIMIT_DPH, LIMIT_DPH_IHNED, nactiObratFirem, normalizujObratMimo, stavLimitu, type Firma, type ObratFirmy } from "../../lib/firmy";
-import { mergeServiceConfig, nactiServiceConfig } from "../../lib/serviceSettingsSync";
+import { nactiServiceConfig, ulozZmenuCasti } from "../../lib/serviceSettingsSync";
 
 const kc = (n: number) => formatCurrency(n, "CZK");
 const BARVY = ["var(--accent)", "var(--warning)", "var(--warning)", "var(--danger)", "var(--danger)"];
@@ -54,10 +54,10 @@ export function ObratFiremSettings({ activeServiceId, firmy, nazevHlavni }: { ac
       (dalsi[klic] ??= {})[String(rok)] = Math.round(n * 100) / 100;
     }
     setUkladam(true);
-    const r = await mergeServiceConfig(activeServiceId, { [KLIC_OBRATU_MIMO]: dalsi });
+    const r = await ulozZmenuCasti(activeServiceId, KLIC_OBRATU_MIMO, mimo, dalsi);
     setUkladam(false);
     if (r.error) { showToast(`Uložení selhalo: ${r.error}`, "error"); return; }
-    setMimo(dalsi);
+    setMimo(r.hodnota ? normalizujObratMimo(r.hodnota) : dalsi);
     setUpravy({});
     showToast("Obrat mimo jobi uložen.", "success");
   };

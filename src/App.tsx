@@ -91,7 +91,7 @@ import { getLogoColors, LOGO_PRESETS } from "./lib/logoPresets";
 import type { LogoPresetId } from "./lib/logoPresets";
 import type { ThemeMode } from "./theme/ThemeProvider";
 import { STORAGE_KEYS } from "./constants/storageKeys";
-import { safeLoadCompanyData } from "./lib/companyData";
+import { nastavServisOkna, safeLoadCompanyData } from "./lib/companyData";
 import { useCheckForAppUpdate } from "./hooks/useCheckForAppUpdate";
 import { useSmsNotifications } from "./hooks/useSmsNotifications";
 import {
@@ -938,6 +938,7 @@ export default function App() {
 
   // Clear service-scoped cache when activeServiceId changes
   useEffect(() => {
+    nastavServisOkna(activeServiceId);
     const prevServiceId = prevActiveServiceIdRef.current;
     if (prevServiceId !== activeServiceId) {
       clearOnServiceChange(prevServiceId, activeServiceId);

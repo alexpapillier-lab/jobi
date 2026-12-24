@@ -418,10 +418,12 @@ export function normalizeE164(phone: string): string {
   phone = bezNulyZaPredvolbou(phone);
   const digits = phone.replace(/\D/g, "");
   if (!digits.length) return phone.trim().startsWith("+") ? phone.trim() : `+${phone.trim()}`;
-  if (digits.length === 9 && /^[79]/.test(digits)) return `+420${digits}`;
+  // Česká mobilní čísla začínají 6, 7 i 9. Bez šestky z „603 123 456“ vzniklo
+  // +603… a zákazník nikdy nedostal žádnou SMS.
+  if (digits.length === 9 && /^[679]/.test(digits)) return `+420${digits}`;
   // Slovenské mobilní číslo s vnitrostátní nulou (0905…); česká čísla nulu nemají.
   if (digits.length === 10 && digits.startsWith("09")) return `+421${digits.slice(1)}`;
-  if (digits.length === 10 && digits.startsWith("0") && /^0[79]/.test(digits)) return `+420${digits.slice(1)}`;
+  if (digits.length === 10 && digits.startsWith("0") && /^0[679]/.test(digits)) return `+420${digits.slice(1)}`;
   if (digits.startsWith("420") && digits.length === 12) return `+${digits}`;
   if (digits.startsWith("00420") && digits.length === 14) return `+420${digits.slice(5)}`;
   const withPlus = digits.startsWith("+") ? digits : `+${digits}`;
@@ -435,7 +437,7 @@ export function normalizeE164(phone: string): string {
 export function normalizeE164Prichozi(phone: string): string {
   const digits = phone.replace(/\D/g, "");
   if (digits.length === 9 && /^[5-9]/.test(digits)) return `+420${digits}`;
-  if (digits.length === 10 && digits.startsWith("0") && /^0[79]/.test(digits)) return `+420${digits.slice(1)}`;
+  if (digits.length === 10 && digits.startsWith("0") && /^0[679]/.test(digits)) return `+420${digits.slice(1)}`;
   if (digits.startsWith("420") && digits.length === 12) return `+${digits}`;
   return `+${digits}`;
 }

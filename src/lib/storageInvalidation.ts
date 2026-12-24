@@ -1,3 +1,4 @@
+import { companyCacheBelongsTo } from "./companyData";
 import { STORAGE_KEYS } from "../constants/storageKeys";
 import { zahodKonceptySms } from "./konceptSms";
 import { zahodKonceptyChatu } from "./konceptChatu";
@@ -84,11 +85,12 @@ export function clearOnServiceChange(prevServiceId: string | null, nextServiceId
     // jiného servisu. Teď se odloží pod klíč předchozího servisu a při
     // návratu k němu se vrátí; Nastavení je při načtení pošle do DB, pokud
     // tam ještě nejsou.
+    //
+    // Společná kopie se odkládá jen tehdy, když opravdu patří předchozímu
+    // servisu – mohlo ji přepsat druhé okno. Sama se tu nemaže: druhé okno
+    // na ní může stát, a tohle okno si bere kopii svého servisu.
     const company = localStorage.getItem(STORAGE_KEYS.COMPANY);
-    if (company) localStorage.setItem(`${STORAGE_KEYS.COMPANY}__${prevServiceId}`, company);
-    const restored = localStorage.getItem(`${STORAGE_KEYS.COMPANY}__${nextServiceId}`);
-    if (restored) localStorage.setItem(STORAGE_KEYS.COMPANY, restored);
-    else localStorage.removeItem(STORAGE_KEYS.COMPANY);
+    if (company && companyCacheBelongsTo(prevServiceId)) localStorage.setItem(`${STORAGE_KEYS.COMPANY}__${prevServiceId}`, company);
     localStorage.removeItem(STORAGE_KEYS.DOCUMENTS_CONFIG);
     // DEVICES and INVENTORY are now per-service; do not clear on service change
 

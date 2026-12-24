@@ -111,3 +111,19 @@ export function stavProPortal(
   const d = zmenenoOd ? new Date(zmenenoOd) : null;
   return { krok: volba, od: d && !Number.isNaN(d.getTime()) ? d.toISOString() : null };
 }
+
+/**
+ * Má zákazník zařízení zpátky, nebo se zakázka zrušila? Podle volby servisu,
+ * jinak podle názvu ukončeného stavu. „Opraveno“ a „Dokončeno“ sem nepatří:
+ * část servisů jimi myslí „hotovo, čeká na vyzvednutí“.
+ */
+export function jeVydanoNeboZruseno(
+  config: Record<string, unknown> | null | undefined,
+  stav: { key: string; label: string; is_final: boolean } | null,
+): boolean {
+  if (!stav?.is_final) return false;
+  const volba = normalizujPortalStav(config?.[KLIC_PORTAL_STAV]).kroky[stav.key];
+  if (volba === "predano" || volba === "ukonceno") return true;
+  const t = bezDiakritiky(stav.label);
+  return /zrus|storno|neoprav|vracen|odmit|vydan|predan|vyzvednut[oa]?\b/.test(t) && !/nevyzved/.test(t);
+}

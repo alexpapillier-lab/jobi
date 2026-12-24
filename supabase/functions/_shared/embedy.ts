@@ -493,6 +493,7 @@ const JS_FORMULAR = String.raw`  var host = document.getElementById("jobi-objedn
     if (moznosti.placeholder) { vstup.placeholder = moznosti.placeholder; }
     if (moznosti.autocomplete) { vstup.setAttribute("autocomplete", moznosti.autocomplete); }
     if (moznosti.inputmode) { vstup.setAttribute("inputmode", moznosti.inputmode); }
+    if (moznosti.max) { vstup.maxLength = moznosti.max; }
     if (moznosti.povinne) { vstup.setAttribute("aria-required", "true"); }
     obal.appendChild(vstup);
     var popis = [];
@@ -600,7 +601,7 @@ const JS_FORMULAR = String.raw`  var host = document.getElementById("jobi-objedn
       if (typ) { model.obal.hidden = true; }
       s1.appendChild(typ ? radek([typ.obal, model.obal]) : model.obal);
     }
-    var zarizeni = pole(kategorie.length ? "Napište zařízení" : "Zařízení", "text", { povinne: true, placeholder: "např. iPhone 13, notebook Lenovo T14", autocomplete: "off" });
+    var zarizeni = pole(kategorie.length ? "Napište zařízení" : "Zařízení", "text", { max: 200, povinne: true, placeholder: "např. iPhone 13, notebook Lenovo T14", autocomplete: "off" });
     if (kategorie.length) { zarizeni.obal.hidden = true; }
     s1.appendChild(zarizeni.obal);
 
@@ -618,10 +619,10 @@ const JS_FORMULAR = String.raw`  var host = document.getElementById("jobi-objedn
     opravyObal.hidden = true;
     s1.appendChild(opravyObal);
 
-    var zavada = pole("Popis závady", "textarea", { povinne: true, placeholder: "Co se stalo a jak se závada projevuje" });
+    var zavada = pole("Popis závady", "textarea", { max: 4000, povinne: true, placeholder: "Co se stalo a jak se závada projevuje" });
     var zavadaPovinne = zavada.obal.querySelector(".jobi-o__povinne");
     s1.appendChild(zavada.obal);
-    var seriove = pole("Sériové číslo / IMEI", "text", { autocomplete: "off", napoveda: "Najdete ho v nastavení zařízení nebo na krabici." });
+    var seriove = pole("Sériové číslo / IMEI", "text", { max: 100, autocomplete: "off", napoveda: "Najdete ho v nastavení zařízení nebo na krabici." });
     s1.appendChild(seriove.obal);
     form.appendChild(s1);
 
@@ -701,9 +702,9 @@ const JS_FORMULAR = String.raw`  var host = document.getElementById("jobi-objedn
 
     // ── 2. Kontakt ──
     var s2 = sekce(2, "Kontakt na vás");
-    var jmeno = pole("Jméno a příjmení", "text", { povinne: true, autocomplete: "name" });
-    var telefon = pole("Telefon", "tel", { povinne: true, autocomplete: "tel", inputmode: "tel", placeholder: "+420" });
-    var email = pole("E-mail", "email", { autocomplete: "email", inputmode: "email" });
+    var jmeno = pole("Jméno a příjmení", "text", { max: 200, povinne: true, autocomplete: "name" });
+    var telefon = pole("Telefon", "tel", { max: 40, povinne: true, autocomplete: "tel", inputmode: "tel", placeholder: "+420" });
+    var email = pole("E-mail", "email", { max: 200, autocomplete: "email", inputmode: "email" });
     s2.appendChild(jmeno.obal);
     s2.appendChild(radek([telefon.obal, email.obal]));
     form.appendChild(s2);
@@ -720,16 +721,16 @@ const JS_FORMULAR = String.raw`  var host = document.getElementById("jobi-objedn
     s3.appendChild(prepinac);
     var adresa = el("div", "jobi-o__adresa");
     adresa.appendChild(el("p", "jobi-o__napoveda", "Kam vám zařízení po opravě pošleme zpět."));
-    var ulice = pole("Ulice a číslo", "text", { povinne: true, autocomplete: "street-address" });
-    var mesto = pole("Město", "text", { povinne: true, autocomplete: "address-level2" });
-    var psc = pole("PSČ", "text", { autocomplete: "postal-code", inputmode: "numeric" });
+    var ulice = pole("Ulice a číslo", "text", { max: 200, povinne: true, autocomplete: "street-address" });
+    var mesto = pole("Město", "text", { max: 120, povinne: true, autocomplete: "address-level2" });
+    var psc = pole("PSČ", "text", { max: 20, autocomplete: "postal-code", inputmode: "numeric" });
     adresa.appendChild(ulice.obal);
     adresa.appendChild(radek([mesto.obal, psc.obal], "jobi-o__radek--psc"));
     adresa.hidden = true;
     s3.appendChild(adresa);
     function prepni() { adresa.hidden = !postou.vstup.checked; }
     osobne.vstup.addEventListener("change", prepni); postou.vstup.addEventListener("change", prepni);
-    var pozn = pole("Poznámka pro servis", "textarea", { placeholder: "Např. kdy se vám hodí volat" });
+    var pozn = pole("Poznámka pro servis", "textarea", { max: 4000, placeholder: "Např. kdy se vám hodí volat" });
     pozn.vstup.rows = 2;
     s3.appendChild(pozn.obal);
     form.appendChild(s3);
@@ -858,14 +859,16 @@ const JS_FORMULAR = String.raw`  var host = document.getElementById("jobi-objedn
           sms_consent: Object.keys(smsVolby).reduce(function (acc, d) { if (smsVolby[d].vstup.checked) { acc[d] = smsZneni[d]; } return acc; }, {}),
         }),
       })
-        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (b) { return { ok: r.ok, b: b }; }); })
+        // Každý prohlížeč hlásí výpadek jinak a anglicky („Load failed“, „NetworkError…“).
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (b) { return { ok: r.ok, b: b }; }); },
+          function () { throw new Error("Odeslání se nezdařilo – zkontrolujte připojení a zkuste to znovu."); })
         .then(function (res) {
           if (!res.ok) { throw new Error(res.b && res.b.error ? res.b.error : "Odeslání se nezdařilo. Zkuste to prosím znovu."); }
           hotovo(res.b.number || "", postou.vstup.checked);
         })
         .catch(function (e) {
           tlacitko.disabled = false; tlacitko.textContent = "Odeslat objednávku";
-          chyba.textContent = e && e.message && e.message !== "Failed to fetch" ? e.message : "Odeslání se nezdařilo – zkontrolujte připojení a zkuste to znovu.";
+          chyba.textContent = e && e.message ? e.message : "Odeslání se nezdařilo. Zkuste to prosím znovu.";
           chyba.hidden = false;
         });
     });

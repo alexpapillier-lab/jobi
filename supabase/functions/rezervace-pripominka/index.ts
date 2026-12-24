@@ -119,8 +119,9 @@ async function posliSms(svc: SupabaseClient, serviceId: string, servis: Servis, 
 
   const rozbor = rozborSms(textProSms(smsPripominky(servis.kontakt, r.preferred_at)), servis.nazevSms, await jePrvniZprava(svc, serviceId, to), { doplnky: servis.smsDoplnky, ucel: "servisni" });
   if (rozbor.prilisDlouha) return ["chyba", "SMS neodešla: text je příliš dlouhý."];
-  // Klíč podle rezervace – opakovaný běh stejnou připomínku nezaplatí dvakrát.
-  const rez = await rezervujSms(svc as unknown as SmsKlient & SmsRpc, serviceId, rozbor.segmentu, `rez-pripominka-${r.id.replace(/-/g, "")}`, "automatizace");
+  // Klíč podle rezervace a termínu – opakovaný běh stejnou připomínku nezaplatí
+  // dvakrát, ale po přesunu na jiný den nová připomínka odejde.
+  const rez = await rezervujSms(svc as unknown as SmsKlient & SmsRpc, serviceId, rozbor.segmentu, `rez-pripominka-${r.id.replace(/-/g, "")}-${new Date(r.preferred_at).getTime()}`, "automatizace");
   if (rez.vysledek === "chyba") return ["chyba", "SMS neodešla: balíček SMS se nepodařilo ověřit."];
   if (rez.vysledek === "vycerpano") return ["nedostupne", `SMS neodešla: ${rez.zprava}`];
   if (rez.vysledek === "pojistka") return ["nedostupne", `SMS neodešla: ${rez.zprava}`];

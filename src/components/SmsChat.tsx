@@ -18,6 +18,7 @@ import { SendIcon } from "./icons";
 import { Button } from "./ui";
 import { tr, trN } from "../i18n/preklad";
 import { casText, denMesic, denZkratka } from "../i18n/format";
+import { normalizeE164 } from "../../supabase/functions/_shared/sms";
 
 /** Kolik zpráv se načte najednou; starší po kliknutí na „Načíst starší zprávy“. */
 const STRANKA_ZPRAV = 200;
@@ -25,18 +26,6 @@ const SLOUPCE_ZPRAV = "id, direction, body, sent_at, read_at, status, chyba_kod"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- RPC nejsou v generovaných typech
 const rpcSms = (fn: string, args: Record<string, unknown>) => (getTypedSupabaseClient() as any)?.rpc(fn, args) as Promise<{ data: unknown; error: unknown }> | undefined;
-
-/** E.164 for Twilio. Czech: +420 + 9 digits (no leading 0). */
-function normalizeE164(phone: string): string {
-  const digits = phone.replace(/\D/g, "");
-  if (!digits.length) return phone.trim().startsWith("+") ? phone.trim() : `+${phone.trim()}`;
-  if (digits.length === 9 && /^[79]/.test(digits)) return `+420${digits}`;
-  if (digits.length === 10 && digits.startsWith("0") && /^0[79]/.test(digits)) return `+420${digits.slice(1)}`;
-  if (digits.startsWith("420") && digits.length === 12) return `+${digits}`;
-  if (digits.startsWith("00420") && digits.length === 14) return `+420${digits.slice(5)}`;
-  const withPlus = digits.startsWith("+") ? digits : `+${digits}`;
-  return withPlus.replace(/^\+0+/, "+") || "+";
-}
 
 function formatMessageTime(iso: string): string {
   const d = new Date(iso);
