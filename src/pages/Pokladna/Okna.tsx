@@ -44,7 +44,7 @@ export function Okno({ titulek, podtitulek, onClose, children, sirka = 460 }: { 
             <h2 style={{ margin: 0, fontSize: 18, fontWeight: 850 }}>{titulek}</h2>
             {podtitulek ? <div style={{ color: "var(--muted)", fontSize: 13, marginTop: 4 }}>{podtitulek}</div> : null}
           </div>
-          <button type="button" aria-label="Zavřít" onClick={onClose} style={{ border: "none", background: "transparent", color: "var(--muted)", fontSize: 22, lineHeight: 1, cursor: "pointer", padding: 4 }}>×</button>
+          <button type="button" aria-label="Zavřít" onClick={onClose} style={{ border: "none", background: "transparent", color: "var(--muted)", fontSize: 22, lineHeight: 1, cursor: "pointer", padding: 4, minWidth: 36, minHeight: 36, margin: "-3px -8px 0 0" }}>×</button>
         </div>
         {children}
       </div>
