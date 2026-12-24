@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Advanced, Button, Card, SettingRow, SettingRows, Switch } from "../../components/ui";
 import { showToast } from "../../components/Toast";
 import { supabase } from "../../lib/supabaseClient";
 import { kodRezervace } from "../../lib/webKody";
 import { useEntitlements } from "../../hooks/useEntitlements";
-import { nactiServiceConfig, mergeServiceConfig } from "../../lib/serviceSettingsSync";
+import { nactiServiceConfig, ulozZmenuCasti } from "../../lib/serviceSettingsSync";
 import { MAX_ZAVRENYCH_OBDOBI, zavrenoZConfigu } from "../../../supabase/functions/_shared/rezervaceTermin";
 import { VYCHOZI_NASTAVENI_REZERVACI, nastaveniRezervaciZConfigu, souhrnDnu, type NastaveniRezervaci } from "../../lib/rezervace";
 import { zkopirovat } from "../../lib/schranka";
@@ -44,6 +44,9 @@ export function RezervaceSettingsSection({ activeServiceId }: { activeServiceId:
   const [nacitam, setNacitam] = useState(true);
   const [chybaNacteni, setChybaNacteni] = useState(false);
 
+  /* Naposledy uložený stav: podle něj se pozná, co se změnilo. */
+  const ulozene = useRef<NastaveniRezervaci>(VYCHOZI_NASTAVENI_REZERVACI);
+
   useEffect(() => {
     if (!activeServiceId || !supabase) {
       setNacitam(false);
@@ -65,7 +68,9 @@ export function RezervaceSettingsSection({ activeServiceId }: { activeServiceId:
         return;
       }
       setChybaNacteni(false);
-      setNastaveni(nastaveniRezervaciZConfigu(nactene.stav === "ok" ? (nactene.config as any)?.rezervace : undefined));
+      const zDb = nastaveniRezervaciZConfigu(nactene.stav === "ok" ? (nactene.config as any)?.rezervace : undefined);
+      ulozene.current = zDb;
+      setNastaveni(zDb);
       setSlugUlozeny(sluzba?.data?.public_slug ?? "");
       setNacitam(false);
     })();
@@ -77,8 +82,12 @@ export function RezervaceSettingsSection({ activeServiceId }: { activeServiceId:
     if (!activeServiceId) return;
     try {
       // Chyba se vrací, nevyhazuje – `catch` sám by ji minul.
-      const r = await mergeServiceConfig(activeServiceId, { rezervace: next });
+      const r = await ulozZmenuCasti(activeServiceId, "rezervace", ulozene.current, next);
       if (r.error) throw new Error(r.error);
+      if (!r.hodnota) return;
+      const zapsane = nastaveniRezervaciZConfigu(r.hodnota);
+      ulozene.current = zapsane;
+      setNastaveni((ted) => (ted === next ? zapsane : ted));
     } catch (e) {
       console.error("[Rezervace] uložení selhalo", e);
       showToast("Nastavení se nepodařilo uložit", "error");

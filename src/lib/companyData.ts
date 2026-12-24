@@ -60,6 +60,39 @@ export function setCompanyCacheOwner(serviceId: string | null): void {
   }
 }
 
+/**
+ * Servis otevřený v tomhle okně.
+ *
+ * Kopie firemních údajů je v prohlížeči jedna pro všechna okna. Kdo měl v jednom
+ * okně jeden servis a ve druhém jiný, dostal v prvním na dokladech údaje druhého.
+ * Každý servis má proto i vlastní kopii a okno si bere tu svoji.
+ */
+let servisOkna: string | null = null;
+export function nastavServisOkna(serviceId: string | null): void {
+  servisOkna = serviceId;
+}
+
+const klicServisu = (serviceId: string) => `${STORAGE_KEYS.COMPANY}__${serviceId}`;
+
+/** Uloží kopii firemních údajů servisu (společnou i jeho vlastní). */
+export function ulozKopiiFirmy(serviceId: string | null, data: unknown): void {
+  try {
+    const text = JSON.stringify(data);
+    localStorage.setItem(STORAGE_KEYS.COMPANY, text);
+    if (serviceId) localStorage.setItem(klicServisu(serviceId), text);
+    setCompanyCacheOwner(serviceId);
+  } catch {
+    /* prohlížeč bez úložiště */
+  }
+}
+
+/** Společná kopie, jen když nepatří servisu z jiného okna; jinak vlastní kopie servisu. */
+function kopieTohotoOkna(): string | null {
+  const vlastnik = localStorage.getItem(COMPANY_OWNER_KEY);
+  if (servisOkna && vlastnik && vlastnik !== servisOkna) return localStorage.getItem(klicServisu(servisOkna));
+  return localStorage.getItem(STORAGE_KEYS.COMPANY);
+}
+
 /** Patří uložená kopie tomuhle servisu? U neznámého původu vrací false. */
 export function companyCacheBelongsTo(serviceId: string | null): boolean {
   if (!serviceId) return false;
@@ -72,7 +105,7 @@ export function companyCacheBelongsTo(serviceId: string | null): boolean {
 
 export function safeLoadCompanyData(): CompanyData {
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.COMPANY);
+    const raw = kopieTohotoOkna();
     if (!raw) return defaultCompanyData();
     const parsed = JSON.parse(raw);
     const d = defaultCompanyData();
@@ -114,14 +147,16 @@ export function safeLoadCompanyData(): CompanyData {
  * databáze (uživatel v Nastavení právě něco změnil) a přepsáním by se ztratila.
  */
 export async function doplnFiremniUdajeZDb(serviceId: string | null): Promise<void> {
-  if (!serviceId || companyCacheBelongsTo(serviceId)) return;
+  if (!serviceId) return;
+  if (companyCacheBelongsTo(serviceId)) {
+    try {
+      const spolecna = localStorage.getItem(STORAGE_KEYS.COMPANY);
+      if (spolecna) localStorage.setItem(klicServisu(serviceId), spolecna);
+    } catch { /* prohlížeč bez úložiště */ }
+    return;
+  }
   const config = await loadServiceConfig(serviceId);
   const zDb = (config?.companyData ?? null) as Partial<CompanyData> | null;
   if (!zDb || typeof zDb !== "object") return;
-  try {
-    localStorage.setItem(STORAGE_KEYS.COMPANY, JSON.stringify({ ...defaultCompanyData(), ...zDb }));
-    setCompanyCacheOwner(serviceId);
-  } catch {
-    /* prohlížeč bez úložiště – dokumenty pak vyjdou bez firemních údajů jako dosud */
-  }
+  ulozKopiiFirmy(serviceId, { ...defaultCompanyData(), ...zDb });
 }

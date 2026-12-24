@@ -1,8 +1,8 @@
 import { useCallback, useRef } from "react";
 import { supabase } from "../../../lib/supabaseClient";
+import { ulozKopiiFirmy } from "../../../lib/companyData";
 import { showToast } from "../../../components/Toast";
 import { useStatuses, type StatusMeta } from "../../../state/StatusesStore";
-import { STORAGE_KEYS } from "../../../constants/storageKeys";
 
 type CompanyData = {
   abbreviation: string;
@@ -65,6 +65,22 @@ export function useSettingsActions({ activeServiceId }: UseSettingsActionsParams
         if (countError) throw countError;
         if ((count ?? 0) > 0) {
           showToast(`Status používá ${count} zakázek – nejdřív je přeřaďte na jiný status.`, "error");
+          return;
+        }
+        // Reklamace mají stejné stavy a zakázka z koše se dá obnovit – obojí by
+        // po smazání zůstalo se stavem, který neexistuje.
+        const [reklamace, kos] = await Promise.all([
+          (supabase.from("warranty_claims") as any).select("id", { count: "exact", head: true }).eq("service_id", activeServiceId).eq("status", key),
+          supabase.from("tickets").select("id", { count: "exact", head: true }).eq("service_id", activeServiceId).eq("status", key).not("deleted_at", "is", null),
+        ]);
+        if (reklamace.error) throw reklamace.error;
+        if (kos.error) throw kos.error;
+        if ((reklamace.count ?? 0) > 0) {
+          showToast(`Status používají reklamace (${reklamace.count}) – nejdřív je přeřaďte na jiný status.`, "error");
+          return;
+        }
+        if ((kos.count ?? 0) > 0) {
+          showToast(`Status mají zakázky v koši (${kos.count}). Obnovte je a přeřaďte, nebo status jen přejmenujte.`, "error");
           return;
         }
         const { data: smazane, error } = await (supabase.from("service_statuses") as any).delete().eq("service_id", activeServiceId).eq("key", key).select("key");
@@ -236,7 +252,7 @@ export function useSettingsActions({ activeServiceId }: UseSettingsActionsParams
   const saveServiceSettings = useCallback(
     async (companyData: CompanyData) => {
       // Save to localStorage (for backward compatibility)
-      localStorage.setItem(STORAGE_KEYS.COMPANY, JSON.stringify(companyData));
+      ulozKopiiFirmy(activeServiceId, companyData);
 
       // Uloží se do service_settings v DB – abbreviation zůstává i na
       // vrcholu configu (čte ho useOrderActions.ts přímo odtud kvůli

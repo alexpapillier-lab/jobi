@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Card, Button } from "../../components/ui";
 import { nactiServiceConfig, mergeServiceConfig, subscribeServiceConfig } from "../../lib/serviceSettingsSync";
 import { useConfigNacteno } from "./useConfigNacteno";
@@ -15,6 +16,8 @@ import { showToast } from "../../components/Toast";
 export function KontrolniSeznamySettingsSection({ activeServiceId }: { activeServiceId: string | null }) {
   const [sablony, setSablony] = useState<SablonaKontroly[]>(VYCHOZI_SABLONY);
   const [rozbalena, setRozbalena] = useState<string | null>(null);
+  /* Mazání a obnovení výchozích se ptá: šablony jsou společné pro celý servis. */
+  const [potvrdit, setPotvrdit] = useState<{ smazat: SablonaKontroly } | "vychozi" | null>(null);
   const { nacteno, oznacNacteno } = useConfigNacteno(activeServiceId);
   const [chybaNacteni, setChybaNacteni] = useState(false);
 
@@ -97,7 +100,7 @@ export function KontrolniSeznamySettingsSection({ activeServiceId }: { activeSer
                 >
                   {otevrena ? "▾" : "▸"} {s.nazev} <span style={{ color: "var(--muted)", fontWeight: 500 }}>· {s.polozky.length} položek{s.klicovaSlova.length === 0 ? " · obecná" : ""}</span>
                 </button>
-                <Button size="sm" variant="ghost" onClick={() => void ulozit(sablony.filter((x) => x.id !== s.id))} disabled={sablony.length <= 1}>
+                <Button size="sm" variant="ghost" onClick={() => setPotvrdit({ smazat: s })} disabled={sablony.length <= 1}>
                   Smazat
                 </Button>
               </div>
@@ -105,7 +108,7 @@ export function KontrolniSeznamySettingsSection({ activeServiceId }: { activeSer
                 <div data-tour="settings-kontrola-editor" style={{ display: "grid", gap: 8 }}>
                   <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
                     Název
-                    <input className="ui-input ui-input--sm" type="text" value={s.nazev} onChange={(e) => uprav(s.id, { nazev: e.target.value })} style={input} />
+                    <input className="ui-input ui-input--sm" type="text" key={s.nazev} defaultValue={s.nazev} onBlur={(e) => { const nazev = e.target.value.trim(); if (!nazev) { e.target.value = s.nazev; return; } if (nazev !== s.nazev) uprav(s.id, { nazev }); }} style={input} />
                   </label>
                   <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
                     Klíčová slova v názvu zařízení (oddělená čárkou)
@@ -135,9 +138,25 @@ export function KontrolniSeznamySettingsSection({ activeServiceId }: { activeSer
           );
         })}
         <div>
-          <Button data-tour="settings-kontrola-obnovit" size="sm" variant="ghost" onClick={() => void ulozit(VYCHOZI_SABLONY)}>Obnovit výchozí šablony</Button>
+          <Button data-tour="settings-kontrola-obnovit" size="sm" variant="ghost" onClick={() => setPotvrdit("vychozi")}>Obnovit výchozí šablony</Button>
         </div>
       </div>
+      <ConfirmDialog
+        open={potvrdit !== null}
+        title={potvrdit === "vychozi" ? "Obnovit výchozí šablony?" : "Smazat šablonu?"}
+        message={potvrdit === "vychozi"
+          ? "Vaše vlastní šablony kontroly zmizí všem v servisu a nahradí je výchozí. Kontroly uložené v zakázkách zůstanou."
+          : potvrdit ? `„${potvrdit.smazat.nazev}“ zmizí všem v servisu. Kontroly uložené v zakázkách zůstanou.` : ""}
+        confirmLabel={potvrdit === "vychozi" ? "Obnovit výchozí" : "Smazat"}
+        variant="danger"
+        onConfirm={async () => {
+          const co = potvrdit;
+          if (co === "vychozi") await ulozit(VYCHOZI_SABLONY);
+          else if (co) await ulozit(sablony.filter((x) => x.id !== co.smazat.id));
+          setPotvrdit(null);
+        }}
+        onCancel={() => setPotvrdit(null)}
+      />
     </Card>
   );
 }

@@ -1,7 +1,8 @@
 import { srozumitelnaChyba } from "../../lib/srozumitelnaChyba";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Advanced, Button, Card, Input, SettingRow, SettingRows, Switch, useSavedHint } from "../../components/ui";
 import { nactiServiceConfig, mergeServiceConfig, subscribeServiceConfig } from "../../lib/serviceSettingsSync";
+import { PoleCastky } from "../../components/ui/PoleCastky";
 import { useConfigNacteno } from "./useConfigNacteno";
 import { showToast } from "../../components/Toast";
 import { formatCurrency } from "../../lib/invoiceMath";
@@ -60,6 +61,7 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
   const hint = useSavedHint();
   const [nove, setNove] = useState<{ nazev: string; hledat: string; typ: TypOdmeny; hodnota: string; komu: KomuOdmena }>({ nazev: "", hledat: "", typ: "castka", hodnota: "", komu: "pridal" });
   const [zkouska, setZkouska] = useState("");
+  const hodnotaPred = useRef(0);
   const [formularNovy, setFormularNovy] = useState(false);
 
   useEffect(() => {
@@ -194,7 +196,15 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
                       <input className="ui-input ui-input--sm" aria-label="Text v názvu opravy" value={p.hledat} onChange={(e) => setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, hledat: e.target.value } : x)) }))} onBlur={(e) => { const v = e.target.value.trim(); if (v) uprav(p.id, { hledat: v }); }} style={{ ...pole, width: 180 }} />
                     </td>
                     <td style={{ ...td, whiteSpace: "nowrap" }}>
-                      <input className="ui-input ui-input--sm" aria-label="Hodnota odměny" inputMode="decimal" value={String(p.hodnota)} onChange={(e) => setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, hodnota: Number(e.target.value.replace(",", ".")) || 0 } : x)) }))} onBlur={(e) => { const v = Number(e.target.value.replace(",", ".")); if (Number.isFinite(v) && v > 0) uprav(p.id, { hodnota: v }); }} style={{ ...pole, width: 80, textAlign: "right" }} />
+                      <PoleCastky className="ui-input ui-input--sm" aria-label="Hodnota odměny" nezaporna value={p.hodnota}
+                        onFocus={() => { hodnotaPred.current = p.hodnota; }}
+                        onChange={(e) => setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, hodnota: Number(e.target.value) || 0 } : x)) }))}
+                        onBlur={() => {
+                          // Prázdné pole není odměna 0 Kč: vrátí se hodnota, která tam byla.
+                          if (p.hodnota <= 0) { setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, hodnota: hodnotaPred.current } : x)) })); return; }
+                          if (p.hodnota !== hodnotaPred.current) uprav(p.id, { hodnota: p.hodnota });
+                        }}
+                        style={{ ...pole, width: 80, textAlign: "right" }} />
                       <select className="ui-input ui-input--sm" aria-label="Typ odměny" value={p.typ} onChange={(e) => uprav(p.id, { typ: e.target.value as TypOdmeny })} style={{ ...pole, marginLeft: 6 }}>
                         <option value="castka">Kč</option>
                         <option value="procento">% z ceny</option>

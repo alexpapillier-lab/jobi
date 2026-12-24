@@ -71,7 +71,7 @@ describe("public-booking: termín, zařízení a formulář", () => {
 
   it("kalendář nenabízí minulost a termín se posílá v pražském čase", () => {
     expect(zdroj).toContain("datum.vstup.min = dnes.datum");
-    expect(zdroj).toContain("prazskyTermin(datum.vstup.value, casSel.vstup.value || n.od)");
+    expect(zdroj).toContain("prazskyTermin(datum.vstup.value, casSel.vstup.value || prvniCas)");
     expect(zdroj).not.toMatch(/new Date\(datum\.vstup\.value \+ "T" \+ \(casSel/);
   });
 

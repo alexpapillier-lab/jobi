@@ -112,6 +112,7 @@
     var kontakt = [d.servis.telefon ? 'tel. ' + d.servis.telefon : '', d.servis.adresa || '', d.servis.email || ''].filter(Boolean).join(' · ');
     $('kontakt').textContent = kontakt ? (d.servis.name ? d.servis.name + ' · ' : '') + kontakt : '';
     if (r.stav === 'cancelled') { $('nadpis').textContent = 'Rezervace je zrušená'; $('text').textContent = d.duvod || ''; return; }
+    if (r.stav === 'converted') { $('nadpis').textContent = 'Servis už z rezervace založil zakázku'; $('text').textContent = d.duvod || ''; return; }
     $('nadpis').textContent = r.stav === 'confirmed' ? 'Vaše rezervace je potvrzená' : 'Vaše rezervace čeká na potvrzení';
     if (!d.muze) { $('text').textContent = d.duvod || ''; return; }
     $('text').textContent = 'Nemůžete přijít? Termín si změňte nebo rezervaci zrušte – servis dostane zprávu.';
