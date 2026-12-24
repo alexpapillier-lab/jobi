@@ -1,3 +1,4 @@
+import { PoleCastky } from "../ui/PoleCastky";
 import { useState } from "react";
 import { RepairPicker } from "./RepairPicker";
 import { XIcon } from "../icons";
@@ -102,9 +103,7 @@ export function QuoteBuilder({
                 aria-label={tr("Název položky")}
                 style={vstup}
               />
-              <input
-                type="number"
-                inputMode="decimal"
+              <PoleCastky
                 value={polozka.price ?? 0}
                 onChange={(e) => upravit(polozka.id, { price: Number(e.target.value) || 0 })}
                 aria-label={tr("Cena položky {name}", { name: polozka.name })}
@@ -182,9 +181,7 @@ export function QuoteBuilder({
           aria-label={tr("Název vlastní položky")}
           style={{ ...vstup, flex: "1 1 160px", minWidth: 0 }}
         />
-        <input
-          type="number"
-          inputMode="decimal"
+        <PoleCastky
           value={rucniCena}
           onChange={(e) => setRucniCena(e.target.value)}
           onKeyDown={(e) => {

@@ -1,3 +1,4 @@
+import { PoleCastky } from "../ui/PoleCastky";
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { MenuItem } from "../ui";
 import { createPortal } from "react-dom";
@@ -170,8 +171,7 @@ export function DiscountPicker({ discountType, discountValue, onChange }: Discou
       </div>
 
       {discountType && (
-        <input
-          type="number"
+        <PoleCastky
           value={inputValue}
           onChange={(e) => handleInputChange(e.target.value)}
           placeholder={discountType === "percentage" ? "%" : tr("Kč")}

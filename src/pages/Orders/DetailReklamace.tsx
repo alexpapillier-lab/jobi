@@ -4,6 +4,7 @@
  * a komentáře. Z příjmu reklamace navíc reklamované opravy, poznámka pro
  * technika, způsob převzetí, přijímací fotky a štítek převodu na zakázku.
  */
+import { PoleCastky } from "../../components/ui/PoleCastky";
 import type React from "react";
 import { Button } from "../../components/ui";
 import { SectionHeading } from "../../components/SectionHeading";
@@ -333,9 +334,7 @@ export function DetailReklamace({
                     />
                     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                       <label style={{ fontSize: 12, color: "var(--muted)", whiteSpace: "nowrap" }}>{tr("Cena (Kč)")}</label>
-                      <input
-                        type="number"
-                        min={0}
+                      <PoleCastky nezaporna
                         value={item.price ?? ""}
                         onChange={(e) => {
                           const v = e.target.value;
@@ -349,9 +348,7 @@ export function DetailReklamace({
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                       <label style={{ fontSize: 12, color: "var(--muted)", whiteSpace: "nowrap" }}>{tr("Náklad (Kč)")}</label>
-                      <input
-                        type="number"
-                        min={0}
+                      <PoleCastky nezaporna
                         value={item.cost ?? ""}
                         onChange={(e) => {
                           const v = e.target.value;

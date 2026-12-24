@@ -1,3 +1,4 @@
+import { PoleCastky } from "../ui/PoleCastky";
 import { modelyProZarizeni } from "../../lib/nazevZarizeni";
 import { hledac } from "../../lib/bezDiakritiky";
 import { useEffect, useState } from "react";
@@ -181,10 +182,7 @@ export function PerformedRepairAdder({
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 140px), 1fr))", gap: 8 }}>
             <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
               {tr("Hodiny")}
-              <input
-                type="number"
-                min={0}
-                step={0.25}
+              <PoleCastky nezaporna
                 value={praceHodiny}
                 onChange={(e) => setPraceHodiny(e.target.value)}
                 style={{ padding: "10px 12px", borderRadius: 10, border, background: "var(--panel)", color: "var(--text)", fontSize: 13, fontFamily: "inherit", width: "100%" }}
@@ -192,10 +190,7 @@ export function PerformedRepairAdder({
             </label>
             <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
               {tr("Sazba (Kč/h)")}
-              <input
-                type="number"
-                min={0}
-                step={10}
+              <PoleCastky nezaporna
                 value={praceSazba}
                 onChange={(e) => setPraceSazba(e.target.value)}
                 placeholder={vychoziSazba ? String(vychoziSazba) : tr("např. 800")}
@@ -260,8 +255,7 @@ export function PerformedRepairAdder({
             <>
               <div style={{ display: "grid", gap: 8 }}>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 8 }}>
-                  <input
-                    type="number"
+                  <PoleCastky
                     value={manualRepairPrice}
                     onChange={(e) => setManualRepairPrice(e.target.value)}
                     placeholder={tr("Cena (Kč)")}
@@ -291,8 +285,7 @@ export function PerformedRepairAdder({
                     }}
                   />
                 </div>
-                <input
-                  type="number"
+                <PoleCastky
                   value={manualRepairCosts}
                   onChange={(e) => setManualRepairCosts(e.target.value)}
                   placeholder={tr("Náklady (Kč, volitelné)")}

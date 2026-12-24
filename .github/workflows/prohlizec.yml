@@ -1,0 +1,49 @@
+name: Prohlížečové testy
+
+# Aplikace nad falešnými daty (e2e-vykon/mock) – bez serveru a bez hesel.
+# Hlídá opravy, které jinde vidět nejsou: dvojklik, koncepty, výpadky, tlačítko
+# Zpět, fotky, angličtina. Měření rychlosti zůstává ve „Výkon aplikace“.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prohlizec-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prohlizec:
+    name: Prohlížeč (${{ matrix.dil }}/5)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        dil: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Prohlížeč Chromium
+        # Stahování se občas zasekne, proto omezený čas a další pokus.
+        run: |
+          for pokus in 1 2 3; do
+            timeout 240 npx playwright install chromium && exit 0
+            echo "::warning::Stažení prohlížeče se nepovedlo (pokus $pokus)."
+          done
+          exit 1
+      - name: Testy
+        run: npm run test:mock -- --shard=${{ matrix.dil }}/5
+      - name: Záznam z pádů
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: prohlizec-pady-${{ matrix.dil }}
+          path: test-results/
+          retention-days: 7
