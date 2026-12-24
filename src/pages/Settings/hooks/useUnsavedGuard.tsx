@@ -24,6 +24,12 @@ export function UnsavedGuardProvider({ register, children }: { register: Registe
   return <UnsavedGuardContext.Provider value={register}>{children}</UnsavedGuardContext.Provider>;
 }
 
+/** Totéž jako prvek – pro formuláře, které před načtením vracejí nic a hook by musel stát až za tím. */
+export function HlidejNeulozene(handle: UnsavedHandle) {
+  useRegisterUnsaved(handle);
+  return null;
+}
+
 /** Zavolat v každém renderu formuláře; při odmontování se odhlásí sám. */
 export function useRegisterUnsaved(handle: UnsavedHandle) {
   const register = useContext(UnsavedGuardContext);

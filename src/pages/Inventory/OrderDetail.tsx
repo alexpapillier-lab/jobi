@@ -1,6 +1,6 @@
 import { PoleCastky } from "../../components/ui/PoleCastky";
 import { hledac } from "../../lib/bezDiakritiky";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Label, Pill } from "../../components/ui";
 import { MailIcon, PlusIcon, TrashIcon } from "../../components/icons";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
@@ -106,6 +106,8 @@ export function OrderDetail({
   onReceived: () => Promise<void>;
 }) {
   const [items, setItems] = useState<LokalniPolozka[]>(() => zPolozek(order));
+  /** Položky, jak byly naposledy v databázi – proti nim se pozná, co se změnilo. */
+  const videl = useRef(order.items);
   const [note, setNote] = useState(order.note ?? "");
   const [expectedAt, setExpectedAt] = useState(order.expectedAt ? order.expectedAt.slice(0, 10) : "");
   const [hledani, setHledani] = useState("");
@@ -146,7 +148,7 @@ export function OrderDetail({
     reportError({ code: `inventory.po.${kod}`, error: e, userMessage: `${text}: ${e ?? tr("neznámá chyba")}`, source: "OrderDetail" });
 
   const ulozitPolozky = async (nove: LokalniPolozka[]) => {
-    const r = await updateItems(order.id, naVstup(nove));
+    const r = await updateItems(order.id, naVstup(nove), videl.current);
     if (r.error && !r.nedostupne) {
       chyba("items_failed", r.error, tr("Položky se nepodařilo uložit"));
       /*
@@ -159,7 +161,18 @@ export function OrderDetail({
        * řádek zmizí hned a je vidět, že se přidání nepovedlo.
        */
       setItems(zPolozek(order));
+      await onChanged();
       return false;
+    }
+    if (!r.error) {
+      // Řádky, které mezitím přibyly odjinud, se ukážou; rozepsaná pole zůstanou.
+      const znama = new Set(videl.current.map((it) => it.id));
+      videl.current = r.data;
+      setItems((prev) => {
+        const mam = new Set(prev.map((it) => it.id));
+        const nova = zPolozek({ ...order, items: r.data }).filter((it) => !mam.has(it.id) && !znama.has(it.id) && !nove.some((x) => x.id === it.id));
+        return nova.length > 0 ? [...prev, ...nova] : prev;
+      });
     }
     await onChanged();
     return true;
@@ -214,6 +227,7 @@ export function OrderDetail({
     setPracuje(false);
     if (r.error) {
       chyba("order_failed", r.error, tr("Objednávku se nepodařilo označit"));
+      await onChanged();
       return;
     }
     showToast(tr("Objednávka {number} označena jako objednaná", { number: order.number }), "success");
@@ -224,6 +238,7 @@ export function OrderDetail({
     const r = await updateOrder(order, { status: "cancelled" });
     if (r.error) {
       chyba("cancel_failed", r.error, tr("Objednávku se nepodařilo zrušit"));
+      await onChanged();
       return;
     }
     showToast(tr("Objednávka {number} zrušena", { number: order.number }), "success");

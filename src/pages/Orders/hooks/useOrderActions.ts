@@ -454,6 +454,10 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
       let customerId: string | null = null;
       if (customerMatchDecision === "rejected" && !newDraft.customerId) {
         customerId = null;
+      } else if ((newDraft as { kartaZReklamace?: boolean }).kartaZReklamace && newDraft.customerId) {
+        // Převod reklamace: karta je daná. Hledání podle telefonu z reklamace by po
+        // sloučení karet nebo změně čísla našlo někoho jiného, nebo založilo novou.
+        customerId = newDraft.customerId;
       } else {
         customerId = await ensureCustomerIdForTicketSnapshot(
           {

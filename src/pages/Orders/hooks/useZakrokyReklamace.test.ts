@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { zakrokyDoSloupce } from "./useZakrokyReklamace";
+import { spojZakroky, zakrokyDoSloupce } from "./useZakrokyReklamace";
 import { parseClaimResolutionItems, zakrokZCeniku } from "../reklamaceZakroky";
 import { claimDocumentData } from "../../../lib/documentData";
 import type { WarrantyClaimRow } from "./useWarrantyClaims";
@@ -47,5 +47,17 @@ describe("zákroky reklamace → databáze → výdejka", () => {
   it("náklad zákroku se uloží a načte zpět vedle ceny pro zákazníka", () => {
     const sloupec = zakrokyDoSloupce([{ id: "a", name: "Nový cyklon", price: 0, cost: 650 }]);
     expect(parseClaimResolutionItems(sloupec)).toEqual([{ id: "a", name: "Nový cyklon", price: 0, cost: 650 }]);
+  });
+
+  it("dva technici u jedné reklamace: zůstanou zákroky obou", () => {
+    const [a, b, c] = [{ id: "a", name: "Kontrola" }, { id: "b", name: "Kolegův konektor", price: 490 }, { id: "c", name: "Moje baterie", price: 800 }];
+    const j = (...x: object[]) => JSON.stringify(x);
+    const r = spojZakroky(j(a), j(a, c), j(a, b));
+    expect(parseClaimResolutionItems(r.hodnota).map((x) => x.id).sort()).toEqual(["a", "b", "c"]);
+    // Rozepsaný bezejmenný řádek na obrazovce zůstane.
+    expect(r.doplnit([a, c, { id: "d", name: "" }]).map((x) => x.id)).toEqual(["a", "c", "d", "b"]);
+    // Co kolega smazal, se nevrátí; co jsem smazal já, taky ne.
+    expect(parseClaimResolutionItems(spojZakroky(j(a, b), j(a, b, c), j(a)).hodnota).map((x) => x.id)).toEqual(["a", "c"]);
+    expect(parseClaimResolutionItems(spojZakroky(j(a, b), j(a), j(a, b, c)).hodnota).map((x) => x.id)).toEqual(["a", "c"]);
   });
 });

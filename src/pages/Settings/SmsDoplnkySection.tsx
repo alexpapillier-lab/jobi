@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { HlidejNeulozene } from "./hooks/useUnsavedGuard";
 import { Button, Card, Field, Input, SettingRow, SettingRows, Switch } from "../../components/ui";
 import { showToast } from "../../components/Toast";
 import { NastaveniNenacteno } from "./components/NastaveniNenacteno";
@@ -51,20 +52,22 @@ export function SmsDoplnkySection({ serviceId }: { serviceId: string }) {
   const set = <K extends keyof DoplnkySms>(k: K, v: DoplnkySms[K]) => setDraft({ ...draft, [k]: v });
 
   const uloz = async () => {
-    if (chybaPodpisu || chybaDovetku) return;
+    if (chybaPodpisu || chybaDovetku) return false;
     setUkladam(true);
     const hodnota: DoplnkySms = { ...draft, podpisText: draft.podpisText.trim(), stopText: draft.stopText.trim() };
     const { error } = await mergeServiceConfig(serviceId, { [KLIC_DOPLNKU_SMS]: hodnota } as Record<string, unknown>);
     setUkladam(false);
-    if (error) { showToast("Nastavení se nepodařilo uložit: " + error, "error"); return; }
+    if (error) { showToast("Nastavení se nepodařilo uložit: " + error, "error"); return false; }
     setDraft(hodnota);
     showToast("Podpis a odhlášení v SMS uloženo.", "success");
+    return true;
   };
 
   const vychoziPodpis = nazev ? `- ${nazevDoPodpisu(nazev)}` : "- Název servisu";
 
   return (
     <Card data-testid="sms-doplnky">
+      <HlidejNeulozene dirty={zmeneno} save={async () => { if (!(await uloz())) throw new Error("Změny se neuložily."); }} discard={() => setDraft(null)} />
       <div style={{ marginBottom: "var(--space-3)" }}>
         <div style={{ fontWeight: 900, fontSize: "var(--text-base)", color: "var(--text)" }}>Podpis a odhlášení v SMS</div>
         <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginTop: 2, lineHeight: 1.5 }}>

@@ -121,6 +121,7 @@ export function DphNastaveni({ activeServiceId }: { activeServiceId: string | nu
                     inputMode="decimal"
                     value={draft.sazba}
                     onChange={(e) => setDraft((d) => ({ ...d, sazba: e.target.value }))}
+                    aria-label="Výchozí sazba DPH v procentech"
                     placeholder="21"
                     style={{ width: 88, textAlign: "right" }}
                   />

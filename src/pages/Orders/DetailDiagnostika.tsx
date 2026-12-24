@@ -71,7 +71,7 @@ export function DetailDiagnostika({
       <div id="detail-diagnostika-obsah" style={{ display: "grid", gap: 12 }}>
         <div>
           <div style={fieldLabel}>{tr("Diagnostický protokol")}</div>
-          <textarea
+          <textarea aria-label={tr("Diagnostický protokol")}
             value={detailedTicket.diagnosticText || ""}
             onChange={(e) => {
               setDirtyFlags((prev) => ({ ...prev, diagnosticText: true }));

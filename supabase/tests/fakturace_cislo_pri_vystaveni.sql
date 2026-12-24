@@ -16,6 +16,8 @@
 \set ON_ERROR_STOP 1
 \set QUIET 1
 set client_min_messages = warning;
+-- Splatnost se počítá v pražském čase; s UTC by test mezi půlnocí a druhou ranní padal.
+set timezone = 'Europe/Prague';
 
 create schema if not exists testy;
 grant usage on schema testy to authenticated, anon;

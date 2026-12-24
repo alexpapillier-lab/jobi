@@ -1,5 +1,6 @@
 import { podminkyHledani } from "../../lib/bezDiakritiky";
 import { useEffect, useMemo, useState } from "react";
+import { useRegisterUnsaved } from "./hooks/useUnsavedGuard";
 import { Button, Card } from "../../components/ui";
 import { SectionHeading } from "../../components/SectionHeading";
 import { PlusIcon, TrashIcon } from "../../components/icons";
@@ -180,15 +181,19 @@ export function PravidlaFiremSettings({ activeServiceId, firmy, nazevHlavni }: {
   });
 
   const uloz = async () => {
-    if (nastaveni && !nastaveni.platneOd) { showToast("Vyplňte, od kdy pravidla platí.", "error"); return; }
+    if (nastaveni && !nastaveni.platneOd) { showToast("Vyplňte, od kdy pravidla platí.", "error"); return false; }
     setUkladam(true);
     const r = await ulozPravidla(activeServiceId, nastaveni, pravidla, puvodniIds);
     setUkladam(false);
-    if (r.error) { showToast(`Uložení selhalo: ${r.error}`, "error"); return; }
+    if (r.error) { showToast(`Uložení selhalo: ${r.error}`, "error"); return false; }
     showToast("Pravidla uložena.", "success");
     setOdhad(null);
     setVerze((v) => v + 1);
+    return true;
   };
+
+  const zahod = () => { const [n, ps] = JSON.parse(ulozene) as [NastaveniPrirazeni | null, Pravidlo[]]; setNastaveni(n); setPravidla(ps); };
+  useRegisterUnsaved({ dirty: zmeneno, save: async () => { if (!(await uloz())) throw new Error("Změny se neuložily."); }, discard: zahod });
 
   const spocitejOdhad = async () => {
     setOdhadNacitam(true);
@@ -364,7 +369,7 @@ export function PravidlaFiremSettings({ activeServiceId, firmy, nazevHlavni }: {
             </div>
             <div style={{ display: "flex", gap: 8 }}>
               {zmeneno && (
-                <Button size="sm" variant="ghost" disabled={ukladam} onClick={() => { const [n, ps] = JSON.parse(ulozene) as [NastaveniPrirazeni | null, Pravidlo[]]; setNastaveni(n); setPravidla(ps); }}>Zahodit změny</Button>
+                <Button size="sm" variant="ghost" disabled={ukladam} onClick={zahod}>Zahodit změny</Button>
               )}
               <Button data-tour="firmy-pravidla-ulozit" size="sm" variant="primary" onClick={() => void uloz()} disabled={!zmeneno || ukladam}>{ukladam ? "Ukládám…" : "Uložit pravidla"}</Button>
             </div>

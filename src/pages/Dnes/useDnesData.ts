@@ -155,9 +155,9 @@ export function useDnesData({
       for (const r of (nove.data ?? []) as Rezervace[]) if (!vsechny.some((x) => x.id === r.id)) vsechny.push(r);
       setRezervace(vsechny);
     } catch (error) {
-      // Stará databáze bez rezervací – sekce zůstane prázdná.
+      // Při výpadku zůstanou poslední načtené rezervace tohoto servisu.
       reportSilent({ code: "dnes.bookings_failed", error, source: "Dnes", serviceId });
-      setRezervace([]);
+      setRezervace((prev) => prev.filter((r) => r.service_id === serviceId));
     }
   }, [serviceId]);
 

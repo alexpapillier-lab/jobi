@@ -86,7 +86,7 @@ function useZpusobyPrevzeti(serviceId: string | undefined): string[] {
 
 function StatusSelect({ value, onChange, statuses }: { value: string; onChange: (v: string) => void; statuses: StatusMeta[] }) {
   return (
-    <select className="ui-input" value={value} onChange={(e) => onChange(e.target.value)} style={selectStyle}>
+    <select aria-label="Stav" className="ui-input" value={value} onChange={(e) => onChange(e.target.value)} style={selectStyle}>
       {!value && <option value="">– vyberte stav –</option>}
       {value && !statuses.some((s) => s.key === value) && <option value={value}>(neznámý stav: {value})</option>}
       {statuses.map((s) => (
@@ -101,8 +101,8 @@ function HoursInput({
 }: { value: string; unit: HourUnit; onValue: (v: string) => void; onUnit: (u: HourUnit) => void; placeholder?: string }) {
   return (
     <div style={{ display: "flex", gap: "var(--space-2)", minWidth: 0 }}>
-      <Input type="number" min={1} step={1} inputMode="numeric" value={value} placeholder={placeholder} onChange={(e) => onValue(e.target.value)} style={{ flex: "1 1 80px", minWidth: 0 }} />
-      <select className="ui-input" value={unit} onChange={(e) => onUnit(e.target.value as HourUnit)} style={{ ...selectStyle, width: "auto", flex: "0 0 auto" }}>
+      <Input aria-label="Počet" type="number" min={1} step={1} inputMode="numeric" value={value} placeholder={placeholder} onChange={(e) => onValue(e.target.value)} style={{ flex: "1 1 80px", minWidth: 0 }} />
+      <select aria-label="Jednotka času" className="ui-input" value={unit} onChange={(e) => onUnit(e.target.value as HourUnit)} style={{ ...selectStyle, width: "auto", flex: "0 0 auto" }}>
         <option value="hours">hodin</option>
         <option value="days">dní</option>
       </select>

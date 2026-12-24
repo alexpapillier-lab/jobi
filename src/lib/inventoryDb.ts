@@ -2,6 +2,7 @@
  * Inventory DB – načítání a ukládání kategorií produktů a produktů do Supabase.
  */
 
+import { sloucData } from "./sloucitSnimky";
 import { fetchAllPages } from "./fetchAllPages";
 import { getSupabaseClient } from "./supabaseClient";
 
@@ -433,6 +434,57 @@ export function rozdilSkladu(data: InventoryData, predchozi: InventoryData, serv
   };
 }
 
+/** Můj rozdíl (`chci` − `videl`) přičtený k tomu, co je v databázi teď; nikdy pod nulu. */
+export function slozStav(chci: number, videl: number, vDb: number): number {
+  return Math.max(0, vDb + (chci - videl));
+}
+
+/**
+ * Rozdělané změny skladu přenesené na čerstvá data z databáze. Produkt, na
+ * který sáhl kolega i já, se spojí po polích: moje je jen to, co jsem změnil,
+ * a u kusů jen můj rozdíl. Dřív vyhrál celý můj řádek a vrátil kolegovu cenu
+ * i kus odepsaný na zakázku.
+ */
+export function sloucSklad(zaklad: InventoryData, moje: InventoryData, jejich: InventoryData): InventoryData {
+  const vysledek = sloucData(zaklad as unknown as Record<string, unknown>, moje as unknown as Record<string, unknown>, jejich as unknown as Record<string, unknown>) as unknown as InventoryData;
+  const podleId = (d: InventoryData) => new Map(d.products.map((p) => [p.id, p]));
+  const [z, m, j] = [podleId(zaklad), podleId(moje), podleId(jejich)];
+  return {
+    ...vysledek,
+    products: vysledek.products.map((p) => {
+      const [pz, pm, pj] = [z.get(p.id), m.get(p.id), j.get(p.id)];
+      if (!pz || !pm || !pj || p === pj) return p;
+      const spojeny: Record<string, unknown> = { ...pj };
+      const [rz, rm] = [pz, pm] as unknown as Record<string, unknown>[];
+      for (const pole of new Set([...Object.keys(rz), ...Object.keys(rm)])) {
+        if (JSON.stringify(rz[pole]) !== JSON.stringify(rm[pole])) spojeny[pole] = rm[pole];
+      }
+      const kusy: Record<string, number> = {};
+      const [kz, km, kj] = [pz.stockByWarehouse ?? {}, pm.stockByWarehouse ?? {}, pj.stockByWarehouse ?? {}];
+      for (const w of new Set([...Object.keys(kz), ...Object.keys(km), ...Object.keys(kj)])) {
+        const n = slozStav(km[w] ?? 0, kz[w] ?? 0, kj[w] ?? 0);
+        if (n > 0) kusy[w] = n;
+      }
+      // Produkt bez rozpisu po skladech (starý tvar) drží jen celkové číslo.
+      const maRozpis = !!(pz.stockByWarehouse || pm.stockByWarehouse || pj.stockByWarehouse);
+      return {
+        ...(spojeny as unknown as typeof p),
+        ...(maRozpis ? { stockByWarehouse: kusy } : {}),
+        stock: maRozpis ? Object.values(kusy).reduce((a, b) => a + b, 0) : slozStav(pm.stock, pz.stock, pj.stock),
+      };
+    }),
+  };
+}
+
+/**
+ * Co už se od daného snímku zapisovalo. Když uložení spadne až po zápisu počtů
+ * (nebo se jen ztratí odpověď), opakuje se proti témuž snímku – bez téhle
+ * paměti by se rozdíl přičetl podruhé.
+ */
+/** zaklad: počet, od kterého se rozdíl ještě nezapsal; chci/cil: poslední pokus. */
+type PokusStavu = { zaklad: number; chci: number; cil: number };
+const pokusyStavu = new WeakMap<InventoryData, Map<string, PokusStavu>>();
+
 /**
  * Uloží data skladu do databáze.
  *
@@ -451,12 +503,47 @@ async function ulozitStavy(
   supabase: any,
   keZmene: { product_id: string; warehouse_id: string; service_id: string; quantity: number }[],
   keSmazani: { product_id: string; warehouse_id: string }[],
+  /** Co klient viděl naposledy; bez toho se zapisují počty tak, jak jsou. */
+  drive?: InventoryData,
+  serviceId = "",
 ): Promise<string | undefined> {
+  /* Zapisuje se rozdíl proti tomu, co je v databázi teď, ne počet z obrazovky.
+     Když kolega mezitím odepsal kus na zakázku, klik na „+“ ho jinak vrátil. */
+  const pokusy: Map<string, PokusStavu> = (drive && pokusyStavu.get(drive)) || new Map();
+  const potvrd = (r: { product_id: string; warehouse_id: string }) => {
+    const p = pokusy.get(`${r.product_id}|${r.warehouse_id}`);
+    if (p) p.zaklad = p.chci;
+  };
+  if (drive) {
+    pokusyStavu.set(drive, pokusy);
+    const klic = (r: { product_id: string; warehouse_id: string }) => `${r.product_id}|${r.warehouse_id}`;
+    const videl = new Map(stavyProduktu(drive, serviceId).map((r) => [klic(r), r.quantity]));
+    const produkty = [...new Set([...keZmene, ...keSmazani].map((r) => r.product_id))];
+    const vDb = new Map<string, number>();
+    for (let i = 0; i < produkty.length; i += 100) {
+      const { data, error } = await supabase
+        .from("inventory_stock").select("product_id, warehouse_id, quantity").in("product_id", produkty.slice(i, i + 100)).limit(1000);
+      if (error) return error.message;
+      for (const r of data ?? []) vDb.set(klic(r), Number(r.quantity) || 0);
+    }
+    const chci = [...keZmene, ...keSmazani.map((r) => ({ ...r, service_id: serviceId, quantity: 0 }))]
+      .map((r) => {
+        const ted = vDb.get(klic(r)) ?? 0;
+        const minule = pokusy.get(klic(r));
+        const zaklad = !minule ? videl.get(klic(r)) ?? 0 : minule.cil === ted ? minule.chci : minule.zaklad;
+        const cil = slozStav(r.quantity, zaklad, ted);
+        pokusy.set(klic(r), { zaklad, chci: r.quantity, cil });
+        return { ...r, quantity: cil };
+      });
+    keZmene = chci.filter((r) => r.quantity > 0);
+    keSmazani = chci.filter((r) => r.quantity === 0);
+  }
   if (keZmene.length > 0) {
     const { error } = await supabase
       .from("inventory_stock")
       .upsert(keZmene, { onConflict: "product_id,warehouse_id" });
     if (error) return error.message;
+    keZmene.forEach(potvrd);
   }
   // Nulové stavy se neukládají – řádek se maže. Po jednom, protože složený
   // klíč nejde vyjádřit jedním `in()`.
@@ -467,6 +554,7 @@ async function ulozitStavy(
       .eq("product_id", r.product_id)
       .eq("warehouse_id", r.warehouse_id);
     if (error) return error.message;
+    potvrd(r);
   }
   return undefined;
 }
@@ -500,6 +588,13 @@ export async function saveInventoryToDb(
       if (error) return { error: error.message };
     }
     // Sklady musí být v databázi dřív než stavy, které na ně ukazují.
+    // Výchozí smí být v databázi jen jeden: ostatním se příznak nejdřív vezme.
+    const novyVychozi = skladyKeZmene.find((w) => w.is_default);
+    if (novyVychozi) {
+      const { error } = await (supabase.from("inventory_warehouses") as any)
+        .update({ is_default: false }).eq("service_id", serviceId).eq("is_default", true).neq("id", novyVychozi.id);
+      if (error) return { error: error.message };
+    }
     if (skladyKeZmene.length > 0) {
       const { error } = await (supabase.from("inventory_warehouses") as any).upsert(skladyKeZmene, { onConflict: "id" });
       if (error) return { error: error.message };
@@ -512,7 +607,7 @@ export async function saveInventoryToDb(
       const error = await upsertProduktu(supabase, produktyKeZmene);
       if (error) return { error: error.message };
     }
-    const chyba = await ulozitStavy(supabase, stavyKeZmene, stavyKeSmazani);
+    const chyba = await ulozitStavy(supabase, stavyKeZmene, stavyKeSmazani, predchozi, serviceId);
     if (chyba) return { error: chyba };
     // Sklad se maže až nakonec – databáze nepustí smazat poslední.
     if (skladyKeSmazani.length > 0) {

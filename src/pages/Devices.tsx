@@ -1,4 +1,5 @@
 import { jenPoVypadku, odebirejZmeny } from "../lib/zivyOdber";
+import { castkaZTextu } from "../lib/castkaZPole";
 import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
 import { dekodujText } from "../lib/tabulkaZeSouboru";
 import { bezDiakritiky } from "../lib/bezDiakritiky";
@@ -114,6 +115,8 @@ const ROZDELANO_MAX_STARI_MS = 24 * 60 * 60 * 1000;
 const OPAKOVAT_PO_MS = 8000;
 
 let snimekZarizeni: { sid: string; data: DevicesData } | null = null;
+/** Stav databáze, ze kterého vychází to, co je na obrazovce. Bez něj by uložení vrátilo ceny, které mezitím změnil kolega. */
+const zakladCeniku = (sid: string) => (snimekZarizeni?.sid === sid ? snimekZarizeni.data : undefined);
 let opakovaniZarizeni: ReturnType<typeof setTimeout> | null = null;
 let ulozZarizeniZnovu: (() => void) | null = null;
 
@@ -943,13 +946,13 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
           }
         }
       } else if (line.startsWith('CENA:') && currentRepair) {
-        const price = parseInt(line.substring(5).trim());
+        const price = parseFloat(castkaZTextu(line.substring(5)));
         if (!isNaN(price)) currentRepair.price = price;
       } else if (line.startsWith('ČAS:') && currentRepair) {
         const time = parseInt(line.substring(4).trim());
         if (!isNaN(time)) currentRepair.time = time;
       } else if (line.startsWith('NÁKLADY:') && currentRepair) {
-        const costs = parseInt(line.substring(8).trim());
+        const costs = parseFloat(castkaZTextu(line.substring(8)));
         if (!isNaN(costs)) currentRepair.costs = costs;
       } else if (line.startsWith('PRODUKTY:') && currentRepair) {
         const products = line.substring(9).trim().split(',').map(p => p.trim()).filter(p => p);
@@ -1066,7 +1069,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
     setData(newData);
     loadedEmptyRef.current = false;
     // Okamžitě uložit do DB – nečekat na debounce (uživatel může rychle reloadnout)
-    saveDevicesToDb(activeServiceId, newData).then((r) => {
+    saveDevicesToDb(activeServiceId, newData, zakladCeniku(activeServiceId)).then((r) => {
       if (!r.error) return;
       showToast(tr("Chyba uložení ceníku: {chyba} Zkouším dál.", { chyba: r.error }), "error");
       nahlasCekani(`zarizeni:${activeServiceId}`, tr("Ceník a zařízení · neuložené změny"), r.error);
@@ -1096,7 +1099,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
     if (!activeServiceId) return;
     setData(nova);
     loadedEmptyRef.current = false;
-    saveDevicesToDb(activeServiceId, nova).then((r) => {
+    saveDevicesToDb(activeServiceId, nova, zakladCeniku(activeServiceId)).then((r) => {
       if (!r.error) return;
       showToast(tr("Chyba uložení ceníku: {chyba} Zkouším dál.", { chyba: r.error }), "error");
       nahlasCekani(`zarizeni:${activeServiceId}`, tr("Ceník a zařízení · neuložené změny"), r.error);
@@ -1119,7 +1122,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
       ),
     };
     setData(nova);
-    saveDevicesToDb(activeServiceId, nova).then((r) => {
+    saveDevicesToDb(activeServiceId, nova, zakladCeniku(activeServiceId)).then((r) => {
       if (r.error) {
         showToast(tr("Změnu viditelnosti se nepodařilo uložit: {chyba} Zkouším dál.", { chyba: r.error }), "error");
         nahlasCekani(`zarizeni:${activeServiceId}`, tr("Ceník a zařízení · neuložené změny"), r.error);
@@ -1150,7 +1153,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
       ),
     } as DevicesData;
     setData(nova);
-    saveDevicesToDb(activeServiceId, nova).then((r) => {
+    saveDevicesToDb(activeServiceId, nova, zakladCeniku(activeServiceId)).then((r) => {
       if (!r.error) return;
       showToast(tr("Změnu viditelnosti se nepodařilo uložit: {chyba} Zkouším dál.", { chyba: r.error }), "error");
       nahlasCekani(`zarizeni:${activeServiceId}`, tr("Ceník a zařízení · neuložené změny"), r.error);

@@ -194,6 +194,7 @@ export function HelpSupportSettings({ activeServiceId, onSpustitPruvodce, muzeSp
             onChange={(e) => { setZprava(e.target.value); setOdeslano(false); }}
             rows={5}
             maxLength={4000}
+            aria-label="Popis chyby"
             placeholder="Např. Při tisku zakázkového listu se okno zavře a nic se nevytiskne. Stalo se to poprvé dnes ráno."
             className="ui-input"
             style={{ resize: "vertical", fontFamily: "inherit", lineHeight: 1.6, padding: "10px 12px" }}

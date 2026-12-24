@@ -192,6 +192,7 @@ export function TicketComments({
             value={draft}
             onChange={(e) => onDraftChange(ticketId, e.target.value)}
             style={{ ...baseFieldTextArea, minHeight: 90 }}
+            aria-label={tr("Napiš interní komentář k zakázce…")}
             placeholder={tr("Napiš interní komentář k zakázce…")}
             onKeyDown={(e) => {
               // Enter odešle jako v chatu, Shift+Enter udělá nový řádek.
