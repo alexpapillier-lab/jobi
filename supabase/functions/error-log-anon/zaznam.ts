@@ -23,7 +23,7 @@ function kratky(v: unknown): string | null {
 }
 
 /** Technická pole kontextu, která smějí do logu. */
-const POVOLENY_KONTEXT = ["session_id", "misto", "status", "kod", "automat", "dev"] as const;
+const POVOLENY_KONTEXT = ["zapis_odmitnut", "session_id", "misto", "status", "kod", "automat", "dev"] as const;
 
 export type Zaznam = {
   service_id: null;
