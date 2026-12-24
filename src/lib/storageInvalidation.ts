@@ -44,7 +44,8 @@ export function clearOnSignOut(): void {
     localStorage.removeItem(ADDITIONAL_KEYS.CUSTOMERS);
     localStorage.removeItem(ADDITIONAL_KEYS.TICKETS);
     localStorage.removeItem(ADDITIONAL_KEYS.COMMENTS);
-    localStorage.removeItem(ADDITIONAL_KEYS.NEW_ORDER_DRAFT);
+    // I koncepty odložené při přepnutí servisu (klíč__<id servisu>).
+    clearKeysByPrefix(ADDITIONAL_KEYS.NEW_ORDER_DRAFT);
     localStorage.removeItem(ADDITIONAL_KEYS.STATUSES);
     localStorage.removeItem(ADDITIONAL_KEYS.PENDING_INVITE_TOKEN);
     

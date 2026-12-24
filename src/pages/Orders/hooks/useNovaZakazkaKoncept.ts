@@ -31,6 +31,7 @@ import {
   bezCizichSouhlasu,
   konceptJinehoZakaznika,
   konceptSeZakaznikem,
+  vymenKonceptPriPrepnuti,
   type ZakaznikDoKonceptu,
 } from "../koncept";
 import { isEmailValid, isPhoneValid, isZipValid, isIcoValid } from "../formatovani";
@@ -146,6 +147,19 @@ export function useNovaZakazkaKoncept({
     safeSaveDraft(draftDirty ? newDraft : null);
     window.dispatchEvent(new CustomEvent("jobsheet:draft-count", { detail: { count: draftBadgeCount } }));
   }, [newDraft, draftDirty, draftBadgeCount]);
+
+  // Přepnutí servisu: stránka zůstává připojená, takže by rozepsaný zákazník
+  // z předchozího servisu zůstal ve formuláři toho nového.
+  const servisKonceptuRef = useRef(activeServiceId);
+  useEffect(() => {
+    const drivejsi = servisKonceptuRef.current;
+    if (!activeServiceId || drivejsi === activeServiceId) return;
+    servisKonceptuRef.current = activeServiceId;
+    if (!drivejsi) return;
+    const vraceny = vymenKonceptPriPrepnuti(drivejsi, activeServiceId, newDraftRef.current);
+    discardNewOrderRef.current();
+    setNewDraft(vraceny);
+  }, [activeServiceId]);
 
   useEffect(() => {
     if (!newOrderPrefill) return;

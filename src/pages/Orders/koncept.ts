@@ -13,9 +13,12 @@ export const NEW_ORDER_MORE_OPEN_KEY = "jobsheet_new_order_more_open_v1";
 /** Zda jsou u zařízení v nové zakázce rozbalené „Další údaje zařízení“. */
 export const NEW_ORDER_DEVICE_MORE_OPEN_KEY = "jobsheet_new_order_device_more_open_v1";
 export const NEW_ORDER_CUSTOMER_MORE_OPEN_KEY = "jobsheet_new_order_customer_more_open_v1";
-export function safeLoadDraft(): NewOrderDraft | null {
+/** Koncept odložený při přepnutí servisu. Maže se při odhlášení (předpona klíče). */
+const klicServisu = (serviceId: string) => `${NEW_ORDER_DRAFT_KEY}__${serviceId}`;
+
+export function safeLoadDraft(klic: string = NEW_ORDER_DRAFT_KEY): NewOrderDraft | null {
   try {
-    const raw = localStorage.getItem(NEW_ORDER_DRAFT_KEY);
+    const raw = localStorage.getItem(klic);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return null;
@@ -77,13 +80,25 @@ export function safeLoadDraft(): NewOrderDraft | null {
   }
 }
 
-export function safeSaveDraft(draft: NewOrderDraft | null) {
+export function safeSaveDraft(draft: NewOrderDraft | null, klic: string = NEW_ORDER_DRAFT_KEY) {
   try {
-    if (!draft) localStorage.removeItem(NEW_ORDER_DRAFT_KEY);
-    else localStorage.setItem(NEW_ORDER_DRAFT_KEY, JSON.stringify(draft));
+    if (!draft) localStorage.removeItem(klic);
+    else localStorage.setItem(klic, JSON.stringify(draft));
   } catch {
     // ignore
   }
+}
+
+/**
+ * Přepnutí servisu: rozepsaná zakázka se odloží ke svému servisu a vrátí se
+ * ta, kterou má rozepsanou nový. Zákazník, pobočka ani opravy z ceníku do
+ * jiného servisu nepatří.
+ */
+export function vymenKonceptPriPrepnuti(drivejsi: string, novy: string, rozepsany: NewOrderDraft): NewOrderDraft {
+  safeSaveDraft(isDraftDirty(rozepsany) ? rozepsany : null, klicServisu(drivejsi));
+  const vraceny = safeLoadDraft(klicServisu(novy)) ?? defaultDraft();
+  safeSaveDraft(null, klicServisu(novy));
+  return vraceny;
 }
 export function defaultDeviceRow(): DeviceRow {
   const handoffOpts = getHandoffOptions();
