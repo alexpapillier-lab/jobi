@@ -765,3 +765,33 @@ select.ui-input--sm { padding: 7px var(--space-8) 7px var(--space-3); }
 @keyframes strankaNacitaIn {
   to { opacity: 1; }
 }
+
+/* Pruh poboček na telefonu: jeden řádek, víc poboček se posouvá do strany. */
+.app-pobocky--uzka .ui-segmented {
+  flex-wrap: nowrap;
+  width: max-content;
+}
+.app-pobocky--uzka .ui-segmented__option { white-space: nowrap; }
+
+/* Rozbalovací řádky při příjmu: na dotyku větší plocha, na počítači beze změny. */
+@media (max-width: 900px) {
+  .prijem-rozbalit { min-height: 40px; }
+  .sleva-volba { min-height: 34px; }
+}
+
+/* Postup zakázky na telefonu: jen řada koleček a další krok. Vypsané pod sebou
+   zabraly kroky celou obrazovku; názvy zůstávají pro čtečky. */
+@media (max-width: 600px) {
+  .postup-zakazky { gap: var(--space-2) !important; }
+  .postup-zakazky ol,
+  .postup-zakazky li { gap: var(--space-1) !important; }
+  .postup-zakazky__popis {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .postup-zakazky li { position: relative; }
+  .postup-zakazky__spojka { width: 8px !important; }
+}

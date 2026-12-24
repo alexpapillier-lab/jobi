@@ -176,8 +176,8 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
     window.dispatchEvent(new CustomEvent("jobsheet:pruvodce", { detail: pruvodce }));
   };
 
+  const dalsi = kroky.find((k) => !k.hotovo && !k.volitelny) ?? kroky.find((k) => !k.hotovo);
   if (novyVzhled) {
-    const dalsi = kroky.find((k) => !k.hotovo && !k.volitelny) ?? kroky.find((k) => !k.hotovo);
     const akceKroku = (k: (typeof kroky)[number], hlavni: boolean) => (
       <span className="pk__akce">
         {(k.cil || k.odkaz) && (
@@ -234,6 +234,9 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
     );
   }
 
+  /* Původní vzhled ukazuje taky jen další krok: celý seznam zabral na telefonu
+     obrazovku a na notebooku odsunul zakázky pod okraj. */
+  const viditelne = rozbaleno || !dalsi ? kroky : [dalsi];
   return (
     <div
       style={{
@@ -255,6 +258,14 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
         </div>
         <button
           type="button"
+          aria-expanded={rozbaleno}
+          onClick={prepniRozbaleni}
+          style={{ border: "none", background: "transparent", color: "var(--muted)", fontSize: 12, fontWeight: 600, cursor: "pointer", padding: "7px 4px", textDecoration: "underline", textUnderlineOffset: 3, fontFamily: "inherit" }}
+        >
+          {rozbaleno ? "Jen další krok" : "Všechny kroky"}
+        </button>
+        <button
+          type="button"
           onClick={() => void schovat()}
           title="Skrýt první kroky"
           aria-label="Skrýt první kroky"
@@ -265,7 +276,7 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        {kroky.map((k) => (
+        {viditelne.map((k) => (
           <div key={k.id} style={{ display: "flex", alignItems: "center", gap: 10, /* Na telefonu se akce zalomí pod text; dřív text kroku zbyl na pár písmen na řádek. */ flexWrap: "wrap", opacity: k.hotovo ? 0.6 : 1 }}>
             <span
               aria-hidden
@@ -296,7 +307,7 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
                   type="button"
                   onClick={() => ukazJak(k.pruvodce)}
                   title="Spustit průvodce k tomuto kroku"
-                  style={{ border: "none", background: "transparent", color: "var(--muted)", fontSize: 12, fontWeight: 600, cursor: "pointer", padding: "5px 2px", textDecoration: "underline", textUnderlineOffset: 3, fontFamily: "inherit" }}
+                  style={{ border: "none", background: "transparent", color: "var(--muted)", fontSize: 12, fontWeight: 600, cursor: "pointer", padding: "7px 4px", textDecoration: "underline", textUnderlineOffset: 3, fontFamily: "inherit" }}
                 >
                   Ukázat, jak
                 </button>
@@ -305,7 +316,7 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
                     type="button"
                     onClick={() => window.open(NAPOVEDA_WEB + k.napoveda, "_blank", "noopener")}
                     title="Otevřít návod v nápovědě"
-                    style={{ border: "none", background: "transparent", color: "var(--muted)", fontSize: 12, fontWeight: 600, cursor: "pointer", padding: "5px 2px", textDecoration: "underline", textUnderlineOffset: 3, fontFamily: "inherit" }}
+                    style={{ border: "none", background: "transparent", color: "var(--muted)", fontSize: 12, fontWeight: 600, cursor: "pointer", padding: "7px 4px", textDecoration: "underline", textUnderlineOffset: 3, fontFamily: "inherit" }}
                   >
                     Návod
                   </button>
@@ -325,7 +336,7 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
         ))}
       </div>
 
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", borderTop: "1px solid var(--border)", paddingTop: 10 }}>
+      {rozbaleno && <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", borderTop: "1px solid var(--border)", paddingTop: 10 }}>
         <span style={{ fontSize: 12, color: "var(--muted)", flex: 1, minWidth: 180 }}>
           {maDemo
             ? "Ukázkové zakázky jsou v aplikaci. Nic se z nich neodešle ani nezapočítá. Až si vše vyzkoušíte, smažte je jedním klikem."
@@ -339,7 +350,7 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
         >
           {demoBezi ? "Pracuji…" : maDemo ? "Smazat ukázková data" : "Přidat ukázková data"}
         </button>
-      </div>
+      </div>}
     </div>
   );
 }

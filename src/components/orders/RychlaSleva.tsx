@@ -35,6 +35,7 @@ export function TlacitkaSlev({
             type="button"
             aria-pressed={aktivni}
             onClick={() => (aktivni ? onChange(null, 0) : onChange(s.typ, s.hodnota))}
+            className="sleva-volba"
             style={stylTlacitka(aktivni)}
           >
             {popisSlevy(s)}
@@ -97,6 +98,7 @@ export function SlevaNovaZakazka({
               setVlastniOtevreno(true);
             }
           }}
+          className="sleva-volba"
           style={stylTlacitka(vlastniHodnota)}
         >
           {ukazatVlastni ? "Bez vlastní slevy" : "Vlastní…"}

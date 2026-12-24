@@ -172,6 +172,7 @@
   .fa-dlazdice { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin: var(--space-3) 0; }
   /* Stavy se na úzkém displeji posouvají do strany, ne do čtyř řádků. */
   .fa-stavy { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
+  .fa-stav { padding: 9px 12px; }
   .fa-filtry { padding: var(--space-2); }
   .fa-vyber { flex: 1 1 40%; max-width: none; }
 }
