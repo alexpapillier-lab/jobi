@@ -160,7 +160,7 @@ function isAnonymousCustomerName(name: string | null | undefined): boolean {
 }
 
 // Helper: ensure customer exists and return ID
-async function ensureCustomerIdForTicketSnapshot(
+export async function ensureCustomerIdForTicketSnapshot(
   snapshot: {
     customer_phone?: string | null;
     customer_name?: string | null;
