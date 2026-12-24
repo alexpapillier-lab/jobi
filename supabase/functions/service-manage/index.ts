@@ -1,7 +1,8 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { PLATNOST_EXPORT_S, podepsFotky } from "../_shared/podepsaneFotky.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
+import { EXPORTOVANE_TABULKY, SKRYTE_SLOUPCE, jeSoukromaZprava, razeniTabulky } from "../_shared/exportServisu.ts";
 import { mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 
 const corsHeaders = {
@@ -10,73 +11,9 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-/**
- * Tabulky, které se exportují podle service_id. Pořadí je jen kvůli
- * čitelnosti výsledného souboru – jde o kompletní obsah servisu.
- */
-const SERVICE_TABLES = [
-  "service_settings",
-  "service_statuses",
-  "service_memberships",
-  "service_invites",
-  "service_entitlements",
-  "service_billing",
-  "service_integrations",
-  "service_phone_numbers",
-  "service_document_settings",
-  "service_document_templates",
-  "document_profiles",
-  "branches",
-  "customers",
-  "customer_history",
-  "device_categories",
-  "device_brands",
-  "device_models",
-  "repairs",
-  "tickets",
-  "ticket_comments",
-  "ticket_history",
-  "ticket_documents",
-  "ticket_portal_events",
-  "warranty_claims",
-  "warranty_claim_history",
-  "invoice_series",
-  "invoices",
-  "inventory_warehouses",
-  "inventory_suppliers",
-  "inventory_product_categories",
-  "inventory_products",
-  "inventory_stock",
-  "inventory_reservations",
-  "inventory_purchase_orders",
-  "automation_rules",
-  "automation_runs",
-  "sms_automations",
-  "sms_conversations",
-  "api_tokens",
-  "capture_tokens",
-  "error_logs",
-] as const;
-
-/**
- * Sloupce, které se z exportu vyhazují: tajemství (hash tokenu, klíče k
- * integracím) by se v souboru předávaném zákazníkovi objevit neměla a k ničemu
- * mu nejsou – token se z hashe zpět nedopočítá.
- */
-/* Sloupce, které z exportu vypadnou. Kromě tajemství sem patří i odkazy,
-   které fungují jako heslo: kdo dostane exportní soubor, dostal by s ním
-   jinak platné vstupenky do zákaznického portálu a do pozvánek. */
-const REDACTED_COLUMNS: Record<string, string[]> = {
-  api_tokens: ["token_hash"],
-  capture_tokens: ["token"],
-  service_integrations: ["config"],
-  service_invites: ["token"],
-  tickets: ["portal_token"],
-};
-
 /** Načte celou tabulku po tisícovkách, aby export nespadl na limitu dotazu. */
 async function fetchAll(
-  svc: ReturnType<typeof createClient>,
+  svc: SupabaseClient,
   table: string,
   column: string,
   value: string | string[],
@@ -86,13 +23,15 @@ async function fetchAll(
   for (let od = 0; ; od += KROK) {
     let q = svc.from(table).select("*").range(od, od + KROK - 1);
     q = Array.isArray(value) ? q.in(column, value) : q.eq(column, value);
+    // Bez pevného řazení může databáze mezi stránkami pořadí změnit a řádek vynechat.
+    for (const sloupec of razeniTabulky(table)) q = q.order(sloupec);
     const { data, error } = await q;
     if (error) throw new Error(`${table}: ${error.message}`);
     const davka = (data ?? []) as Record<string, unknown>[];
     out.push(...davka);
     if (davka.length < KROK) break;
   }
-  const skryt = REDACTED_COLUMNS[table];
+  const skryt = SKRYTE_SLOUPCE[table];
   if (!skryt) return out;
   return out.map((r) => {
     const kopie = { ...r };
@@ -109,7 +48,7 @@ function poDavkach(ids: string[], velikost = 200): string[][] {
 }
 
 async function fetchByParents(
-  svc: ReturnType<typeof createClient>,
+  svc: SupabaseClient,
   table: string,
   column: string,
   ids: string[],
@@ -151,7 +90,7 @@ function komentarBezRootOwnera(r: Record<string, unknown>, root: string): Record
 }
 
 /** Kompletní obsah servisu jako jeden JSON – přenositelnost dat podle GDPR. */
-async function exportService(svc: ReturnType<typeof createClient>, serviceId: string) {
+async function exportService(svc: SupabaseClient, serviceId: string) {
   const tabulky: Record<string, Record<string, unknown>[]> = {};
 
   const { data: servis, error: servisErr } = await svc.from("services").select("*").eq("id", serviceId).maybeSingle();
@@ -159,9 +98,13 @@ async function exportService(svc: ReturnType<typeof createClient>, serviceId: st
   if (!servis) throw new Error("Servis neexistuje.");
   tabulky.services = [servis as Record<string, unknown>];
 
-  for (const t of SERVICE_TABLES) {
-    tabulky[t] = await fetchAll(svc, t, "service_id", serviceId);
+  // Po několika najednou – jedna po druhé by export velkého servisu trval zbytečně dlouho.
+  for (let i = 0; i < EXPORTOVANE_TABULKY.length; i += 6) {
+    const skupina = EXPORTOVANE_TABULKY.slice(i, i + 6);
+    const vysledky = await Promise.all(skupina.map((t) => fetchAll(svc, t, "service_id", serviceId)));
+    skupina.forEach((t, k) => { tabulky[t] = vysledky[k]; });
   }
+  tabulky.chat_messages = (tabulky.chat_messages ?? []).filter((r) => !jeSoukromaZprava(r));
 
   // Skryté členství (majitel aplikace kvůli podpoře) se do exportu nedává.
   // Export se předává zákazníkovi, takže by to bylo nejjednodušší místo, kde
@@ -178,6 +121,10 @@ async function exportService(svc: ReturnType<typeof createClient>, serviceId: st
   tabulky.invoice_events = await fetchByParents(svc, "invoice_events", "invoice_id", idsFaktur);
   const idsObjednavek = (tabulky.inventory_purchase_orders ?? []).map((r) => String(r.id));
   tabulky.inventory_purchase_order_items = await fetchByParents(svc, "inventory_purchase_order_items", "order_id", idsObjednavek);
+  const idsZasilek = (tabulky.ticket_shipments ?? []).map((r) => String(r.id));
+  tabulky.ticket_shipment_items = await fetchByParents(svc, "ticket_shipment_items", "shipment_id", idsZasilek);
+  const idsZakazek = (tabulky.tickets ?? []).map((r) => String(r.id));
+  tabulky.zakazky_vydane_doklady = await fetchByParents(svc, "zakazky_vydane_doklady", "ticket_id", idsZakazek);
   const idsKonverzaci = (tabulky.sms_conversations ?? []).map((r) => String(r.id));
   tabulky.sms_messages = await fetchByParents(svc, "sms_messages", "conversation_id", idsKonverzaci);
   const idsCapture = (tabulky.capture_tokens ?? []).map((r) => String(r.id));
@@ -223,7 +170,7 @@ async function exportService(svc: ReturnType<typeof createClient>, serviceId: st
  * ceníku), tam se odkaz skládá po staru a nevyprší.
  */
 async function listServiceFiles(
-  svc: ReturnType<typeof createClient>,
+  svc: SupabaseClient,
   serviceId: string,
   podepsat: boolean,
 ): Promise<{ bucket: string; path: string; url: string; url_expires_at?: string }[]> {
@@ -260,7 +207,7 @@ async function listServiceFiles(
 
 /** Smaže soubory z úložiště – databáze se o ně sama nepostará. */
 async function deleteFiles(
-  svc: ReturnType<typeof createClient>,
+  svc: SupabaseClient,
   soubory: { bucket: string; path: string }[],
 ): Promise<number> {
   const podleBucketu = new Map<string, string[]>();

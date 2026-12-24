@@ -238,7 +238,7 @@ serve(async (req) => {
   } catch (error) {
     console.error("[capture-upload] error:", error);
     return new Response(
-      JSON.stringify({ error: error.message || "Nastala neočekávaná chyba." }),
+      JSON.stringify({ error: (error as Error).message || "Nastala neočekávaná chyba." }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

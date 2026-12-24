@@ -86,7 +86,7 @@ export function ImportZakazek({
     if (!open || !activeServiceId || !supabase) return;
     let zruseno = false;
     void fetchAllPages<{ code: string | null }>((from, to) =>
-      (supabase!.from("tickets") as any).select("code").eq("service_id", activeServiceId).is("deleted_at", null).range(from, to),
+      (supabase!.from("tickets") as any).select("code").eq("service_id", activeServiceId).is("deleted_at", null).order("id").range(from, to),
     ).then((r) => {
       if (zruseno) return;
       if (r.error) {
