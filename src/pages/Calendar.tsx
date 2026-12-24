@@ -139,6 +139,10 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
   const novyVzhled = useNovyVzhled();
   /* Nový vzhled: týden jako řádky podle techniků. Volba se pamatuje v prohlížeči. */
   const [seskupit, setSeskupit] = useState(() => { try { return localStorage.getItem("jobsheet_calendar_seskupit") === "1"; } catch { return false; } });
+  /* Původní vzhled: dosavadní časová osa zůstává výchozí; osa po dnech
+     (přetažení termínu, seskupení podle technika) je volba navíc. */
+  const [osaPoDnechVolba, setOsaPoDnechVolba] = useState(() => { try { return localStorage.getItem("jobsheet_calendar_osa") === "dny"; } catch { return false; } });
+  const prepniOsu = useCallback(() => setOsaPoDnechVolba((v) => { try { localStorage.setItem("jobsheet_calendar_osa", v ? "puvodni" : "dny"); } catch { /* volba se jen nezapamatuje */ } return !v; }), []);
   const prepniSeskupeni = useCallback(() => setSeskupit((v) => { try { localStorage.setItem("jobsheet_calendar_seskupit", v ? "0" : "1"); } catch { /* volba se jen nezapamatuje */ } return !v; }), []);
   const [zvyraznena, setZvyraznena] = useState<string | null>(null);
 
@@ -862,8 +866,11 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
       onDen={(den) => { setBaseDate(den); if (!isNarrow) setTimelineView("day"); }}
     />
   );
-  /* Nový vzhled: podnadpis mluví o tom, co je na ose vidět, ne vždy o tomto týdnu. */
-  const podnadpis = novyVzhled && !agenda
+  /* Osa po dnech: v novém vzhledu vždy, v původním na počítači po zapnutí volby.
+     Na telefonu zůstává původní vzhled u svého seznamu. */
+  const poDnechOsa = novyVzhled || (osaPoDnechVolba && !isNarrow);
+  /* Podnadpis pak mluví o tom, co je na ose vidět, ne vždy o tomto týdnu. */
+  const podnadpis = poDnechOsa && !agenda
     ? (() => {
         const { rangeStart, rangeEnd } = computeTimelineRange(isNarrow && timelineView !== "month" ? "day" : timelineView, baseDate);
         const n = filteredItems.filter((i) => isActive(i) && i.expectedAt && i.expectedAt >= rangeStart && i.expectedAt < rangeEnd).length;
@@ -911,10 +918,13 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
             {navigaceOsy}
             <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
               {meritko}
-              {novyVzhled && ukazatTechniky && timelineView === "week" && (
+              {!novyVzhled && (
+                <Button size="sm" variant={osaPoDnechVolba ? "primary" : "soft"} aria-pressed={osaPoDnechVolba} onClick={prepniOsu} data-osa-po-dnech="" title="Dny vedle sebe: termín přetáhnete myší na jiný den a techniky jde dát pod sebe. Vypnutím se vrátí původní časová osa.">Po dnech</Button>
+              )}
+              {poDnechOsa && ukazatTechniky && timelineView === "week" && (
                 <Button size="sm" variant={seskupit ? "primary" : "soft"} aria-pressed={seskupit} onClick={prepniSeskupeni} title="Každý technik dostane vlastní řádek">Seskupit podle technika</Button>
               )}
-              {!novyVzhled && <Button size="sm" variant={legenda ? "primary" : "soft"} iconOnly aria-label="Legenda časové osy" aria-pressed={legenda} title="Co znamenají barvy a pruhy" onClick={() => setLegenda((v) => !v)} icon={<span aria-hidden="true" style={{ fontWeight: 800 }}>?</span>} />}
+              {!poDnechOsa && <Button size="sm" variant={legenda ? "primary" : "soft"} iconOnly aria-label="Legenda časové osy" aria-pressed={legenda} title="Co znamenají barvy a pruhy" onClick={() => setLegenda((v) => !v)} icon={<span aria-hidden="true" style={{ fontWeight: 800 }}>?</span>} />}
             </span>
           </div>
         )}
@@ -949,7 +959,7 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
           <>
             {rezervacePanel("pruh")}
             <div style={{ height: rezervace.length > 0 ? 12 : 0 }} />
-            {novyVzhled ? osaPoDnech : <Timeline
+            {poDnechOsa ? osaPoDnech : <Timeline
               items={filteredItems}
               view={timelineView}
               baseDate={baseDate}

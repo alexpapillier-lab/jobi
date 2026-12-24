@@ -22,7 +22,6 @@ export function PanelZaznamu({ nazev, ceho, poradi, otevreny, onOtevrit, onZavri
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const soused = sousedniZaznam(poradi, otevreny);
   useEffect(() => {
     if (blokovano) return;
     const naKlavesu = (e: KeyboardEvent) => {
@@ -46,13 +45,7 @@ export function PanelZaznamu({ nazev, ceho, poradi, otevreny, onOtevrit, onZavri
   return (
     <div ref={ref} className="zaz-panel" role="complementary" aria-label={nazev} data-panel-zaznamu="">
       <div className="zaz-panel__lista">
-        <span className="zaz-panel__poradi">{soused.pozice > 0 ? `${soused.pozice} z ${poradi.length}` : ""}</span>
-        <button type="button" className="zaz-panel__tl" aria-label={`Předchozí ${ceho}`} title={`Předchozí ${ceho}`} disabled={!soused.predchozi} onClick={() => soused.predchozi && onOtevrit(soused.predchozi)}>
-          <ChevronDownIcon size={16} />
-        </button>
-        <button type="button" className="zaz-panel__tl zaz-panel__tl--dalsi" aria-label={`Další ${ceho}`} title={`Další ${ceho}`} disabled={!soused.dalsi} onClick={() => soused.dalsi && onOtevrit(soused.dalsi)}>
-          <ChevronDownIcon size={16} />
-        </button>
+        <SipkyZaznamu ceho={ceho} poradi={poradi} otevreny={otevreny} onOtevrit={onOtevrit} />
         <button type="button" className="zaz-panel__tl" aria-label={`Zavřít ${nazev.toLowerCase()}`} title="Zavřít (Esc)" onClick={onZavrit}>
           <XIcon size={16} />
         </button>
@@ -60,4 +53,28 @@ export function PanelZaznamu({ nazev, ceho, poradi, otevreny, onOtevrit, onZavri
       {children}
     </div>
   );
+}
+
+/**
+ * Pořadí „x z y“ a šipky na předchozí a další záznam. V novém vzhledu jsou
+ * v liště panelu zprava, v původním nad kartou vedle seznamu (`RadekSipek`).
+ */
+export function SipkyZaznamu({ ceho, poradi, otevreny, onOtevrit }: { ceho: string; poradi: string[]; otevreny: string; onOtevrit: (id: string) => void }) {
+  const soused = sousedniZaznam(poradi, otevreny);
+  return (
+    <>
+      <span className="zaz-panel__poradi">{soused.pozice > 0 ? `${soused.pozice} z ${poradi.length}` : ""}</span>
+      <button type="button" className="zaz-panel__tl" aria-label={`Předchozí ${ceho}`} title={`Předchozí ${ceho}`} disabled={!soused.predchozi} onClick={() => soused.predchozi && onOtevrit(soused.predchozi)}>
+        <ChevronDownIcon size={16} />
+      </button>
+      <button type="button" className="zaz-panel__tl zaz-panel__tl--dalsi" aria-label={`Další ${ceho}`} title={`Další ${ceho}`} disabled={!soused.dalsi} onClick={() => soused.dalsi && onOtevrit(soused.dalsi)}>
+        <ChevronDownIcon size={16} />
+      </button>
+    </>
+  );
+}
+
+/** Původní vzhled: šipky nad kartou, která zůstává ve sloupci vedle seznamu. */
+export function RadekSipek(p: { ceho: string; poradi: string[]; otevreny: string; onOtevrit: (id: string) => void }) {
+  return <div className="zaz-sipky" data-sipky-zaznamu=""><SipkyZaznamu {...p} /></div>;
 }

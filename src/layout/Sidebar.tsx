@@ -120,7 +120,7 @@ function OdmenyIcon({ size = 20 }: { size?: number }) {
   );
 }
 /**
- * Položka „Oznámení“ (jen nový vzhled): otevírá centrum oznámení a ukazuje,
+ * Položka „Oznámení“ (oba vzhledy): otevírá centrum oznámení a ukazuje,
  * kolik hlášek člověk ještě neviděl. Centrum samo žije v App (CentrumOznameni).
  */
 function PolozkaOznameni({ expanded }: { expanded: boolean }) {
@@ -145,6 +145,32 @@ function PolozkaOznameni({ expanded }: { expanded: boolean }) {
         )}
       </span>
       {expanded && <span style={{ fontSize: 14, fontWeight: 600 }}>Oznámení</span>}
+    </button>
+  );
+}
+
+/** Původní vzhled: malý zvonek v řádku Průvodce. Otevírá stejné centrum oznámení. */
+function ZvonekOznameni({ vpravo }: { vpravo: number }) {
+  const { neprectene } = useHistorieHlasek();
+  return (
+    <button
+      type="button"
+      data-oznameni-tlacitko=""
+      onClick={(e) => { e.stopPropagation(); window.dispatchEvent(new CustomEvent("jobi:oznameni")); }}
+      aria-label={neprectene > 0 ? `Oznámení, ${neprectene} nepřečtených` : "Oznámení"}
+      title="Oznámení – chyby, novinky a rozdělaný průvodce"
+      style={{ position: "absolute", right: vpravo, top: "50%", transform: "translateY(-50%)", width: 26, height: 26, display: "grid", placeItems: "center", border: "none", borderRadius: 8, background: "transparent", color: neprectene > 0 ? "var(--accent)" : "var(--muted)", cursor: "pointer", padding: 0 }}
+      onMouseEnter={(e) => { e.currentTarget.style.background = "var(--panel-2)"; }}
+      onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
+    >
+      <span style={{ position: "relative", display: "inline-flex" }}>
+        <BellIcon size={16} />
+        {neprectene > 0 && (
+          <span aria-hidden style={{ position: "absolute", top: -5, right: -7, minWidth: 13, height: 13, padding: "0 3px", borderRadius: 999, background: "var(--accent)", color: "var(--accent-fg)", fontSize: 9, fontWeight: 700, display: "grid", placeItems: "center" }}>
+            {neprectene > 9 ? "9+" : neprectene}
+          </span>
+        )}
+      </span>
     </button>
   );
 }
@@ -1464,7 +1490,9 @@ export function Sidebar({
       >
         {/* Průvodce a novinky: otazník nad Nastavením, s odznakem neprošlých novinek.
             Křížek vedle (v rozbalené liště) novinky zavře bez procházení průvodců. */}
-        {novyVzhled && <PolozkaOznameni expanded={expanded} />}
+        {/* Nový vzhled má pro Oznámení vlastní řádek. Původní vzhled dostal jen malý
+            zvonek v řádku Průvodce, ať se navigace nad ním neposune ani o řádek. */}
+        {(novyVzhled || !onHelp) && <PolozkaOznameni expanded={expanded} />}
         {onHelp && (
           <div style={{ position: "relative" }}>
           <button
@@ -1505,11 +1533,12 @@ export function Sidebar({
               )}
             </span>
             {expanded && (
-              <span style={{ fontSize: 14, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", paddingRight: helpBadge > 0 && onZavritNovinky ? 28 : 0 }}>
+              <span style={{ fontSize: 14, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", paddingRight: (helpBadge > 0 && onZavritNovinky ? 28 : 0) + (novyVzhled ? 0 : 30) }}>
                 Průvodce{helpBadge > 0 ? ` · ${helpBadge} ${helpBadge === 1 ? "novinka" : "novinky"}` : ""}
               </span>
             )}
           </button>
+          {expanded && !novyVzhled && <ZvonekOznameni vpravo={helpBadge > 0 && onZavritNovinky ? 34 : 6} />}
           {expanded && helpBadge > 0 && onZavritNovinky && (
             <button
               type="button"

@@ -409,7 +409,7 @@ export function BottomNav({
               </div>
             )}
 
-            {novyVzhled && (
+            {(
               <button
                 type="button"
                 data-oznameni-tlacitko=""
