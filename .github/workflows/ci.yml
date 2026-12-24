@@ -103,6 +103,11 @@ jobs:
         working-directory: jobidocs
         run: node node_modules/electron/install.js
 
+      # Jen vážné nálezy: JobiDocs poslouchá pouze na vlastním počítači.
+      - name: Audit produkčních závislostí JobiDocs
+        working-directory: jobidocs
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Typecheck JobiDocs
         working-directory: jobidocs
         run: |
