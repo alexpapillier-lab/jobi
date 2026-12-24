@@ -1,6 +1,7 @@
 import { Fragment, useMemo } from "react";
 import { barvyPruhu } from "../../lib/barvyStavu";
 import { addDays, computeTimelineRange, formatTime, isOverdue, isoDen, isSameDay, nazevDne, type CalendarItem, type TimelineView } from "./model";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Časová osa na telefonu: místo tabulky o osmi sloupcích dny pod sebou,
@@ -39,8 +40,8 @@ export function OsaSeznam({ items, view, baseDate, now, onOpen }: {
   if (dny.length === 0) {
     return (
       <div className="kl-prazdne">
-        <h2>V tomto měsíci nic</h2>
-        <p>Žádné zakázky ani rezervace s termínem.</p>
+        <h2>{tr("V tomto měsíci nic")}</h2>
+        <p>{tr("Žádné zakázky ani rezervace s termínem.")}</p>
       </div>
     );
   }
@@ -53,11 +54,11 @@ export function OsaSeznam({ items, view, baseDate, now, onOpen }: {
         return (
           <section key={isoDen(den)} aria-label={nazevDne(den)}>
             <div className={`kl-skupina${dnes ? " kl-skupina--dnes" : ""}`}>
-              {nazevDne(den)}{dnes ? " · dnes" : ""}
+              {nazevDne(den)}{dnes ? tr(" · dnes") : ""}
               <span className="kl-skupina__pocet">{polozky.length}</span>
             </div>
             <div className="kl-osa-den">
-              {polozky.length === 0 && <div className="kl-osa-prazdno">Nic naplánováno.</div>}
+              {polozky.length === 0 && <div className="kl-osa-prazdno">{tr("Nic naplánováno.")}</div>}
               {polozky.map(({ item, kdy }) => {
                 const pred = !tedVlozeno && kdy.getTime() > now.getTime();
                 if (pred) tedVlozeno = true;
@@ -67,23 +68,23 @@ export function OsaSeznam({ items, view, baseDate, now, onOpen }: {
                 const cas = item.isBooking && item.konec ? `${formatTime(kdy)}–${formatTime(item.konec)}` : formatTime(kdy);
                 return (
                   <Fragment key={`${item.type}-${item.id}`}>
-                    {pred && <div className="kl-osa-ted">teď {formatTime(now)}</div>}
+                    {pred && <div className="kl-osa-ted">{tr("teď {cas}", { cas: formatTime(now) })}</div>}
                     <button
                       type="button"
                       className={`kl-osa-radek${isOverdue(item, now) ? " kl-osa-radek--po" : ""}`}
                       style={barvy}
                       onClick={() => onOpen(item)}
-                      aria-label={`${item.isBooking ? `Rezervace ${item.customerName}` : item.code} – ${item.deviceLabel}, ${cas}${isOverdue(item, now) ? " (po termínu)" : ""}`}
+                      aria-label={`${item.isBooking ? tr("Rezervace {jmeno}", { jmeno: item.customerName }) : item.code} – ${item.deviceLabel}, ${cas}${isOverdue(item, now) ? tr(" (po termínu)") : ""}`}
                     >
                       <span className="kl-osa-radek__l">
-                        {item.isBooking ? "Rezervace" : <span className="kl-kod">{item.code}</span>} · {item.deviceLabel}
+                        {item.isBooking ? tr("Rezervace") : <span className="kl-kod">{item.code}</span>} · {item.deviceLabel}
                       </span>
                       <span className="kl-osa-radek__cas">{cas}</span>
                     </button>
                   </Fragment>
                 );
               })}
-              {!tedVlozeno && <div className="kl-osa-ted">teď {formatTime(now)}</div>}
+              {!tedVlozeno && <div className="kl-osa-ted">{tr("teď {cas}", { cas: formatTime(now) })}</div>}
             </div>
           </section>
         );

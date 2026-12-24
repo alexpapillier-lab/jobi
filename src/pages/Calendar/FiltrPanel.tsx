@@ -2,6 +2,7 @@ import { Button } from "../../components/ui";
 import { Spodek } from "./Spodek";
 import { StatusBadge } from "../../components/tickets/StatusBadge";
 import { barvaTechnika, inicialy } from "./VytizeniTechniku";
+import { tr, trN } from "../../i18n/preklad";
 
 /**
  * Filtr kalendáře: předvolby (rozpracované / všechny), technik a stavy.
@@ -49,21 +50,21 @@ export function FiltrPanel({ anchor, dole, statuses, vybrane, onVybrane, pocty, 
   };
 
   return (
-    <Spodek ariaLabel="Filtr statusů" dataTour="calendar-filtr-okno" anchor={anchor} dole={dole} sirka={320} onClose={onClose}>
-      <div className="kl-spodek__titul">Filtr</div>
+    <Spodek ariaLabel={tr("Filtr statusů")} dataTour="calendar-filtr-okno" anchor={anchor} dole={dole} sirka={320} onClose={onClose}>
+      <div className="kl-spodek__titul">{tr("Filtr")}</div>
 
-      <div className="kl-seg" role="group" aria-label="Předvolby filtru" style={{ display: "flex" }}>
-        <button type="button" aria-pressed={jeRozpracovane} onClick={() => onVybrane(new Set(rozpracovane))}>Rozpracované</button>
-        <button type="button" aria-pressed={jeVse} onClick={() => onVybrane(new Set())}>Všechny</button>
+      <div className="kl-seg" role="group" aria-label={tr("Předvolby filtru")} style={{ display: "flex" }}>
+        <button type="button" aria-pressed={jeRozpracovane} onClick={() => onVybrane(new Set(rozpracovane))}>{tr("Rozpracované")}</button>
+        <button type="button" aria-pressed={jeVse} onClick={() => onVybrane(new Set())}>{tr("Všechny")}</button>
       </div>
 
       {technici.length > 0 && (
         <div style={{ display: "grid", gap: 6 }}>
-          <div className="kl-spodek__popisek">Technik</div>
-          <div className="kl-cipy-vyber" role="group" aria-label="Technik">
-            <button type="button" aria-pressed={technik === null} onClick={() => onTechnik(null)}>Všichni</button>
+          <div className="kl-spodek__popisek">{tr("Technik")}</div>
+          <div className="kl-cipy-vyber" role="group" aria-label={tr("Technik")}>
+            <button type="button" aria-pressed={technik === null} onClick={() => onTechnik(null)}>{tr("Všichni")}</button>
             {mojeId && technici.some((t) => t.userId === mojeId) && (
-              <button type="button" aria-pressed={technik === mojeId} onClick={() => onTechnik(mojeId)}>Jen moje</button>
+              <button type="button" aria-pressed={technik === mojeId} onClick={() => onTechnik(mojeId)}>{tr("Jen moje")}</button>
             )}
             {technici
               .filter((t) => t.userId !== mojeId)
@@ -73,13 +74,13 @@ export function FiltrPanel({ anchor, dole, statuses, vybrane, onVybrane, pocty, 
                   {t.jmeno}
                 </button>
               ))}
-            <button type="button" aria-pressed={technik === NEPRIDELENE} onClick={() => onTechnik(NEPRIDELENE)}>Nepřidělené</button>
+            <button type="button" aria-pressed={technik === NEPRIDELENE} onClick={() => onTechnik(NEPRIDELENE)}>{tr("Nepřidělené")}</button>
           </div>
         </div>
       )}
 
       <div style={{ display: "grid" }}>
-        <div className="kl-spodek__popisek" style={{ marginBottom: 2 }}>Stavy</div>
+        <div className="kl-spodek__popisek" style={{ marginBottom: 2 }}>{tr("Stavy")}</div>
         <div style={{ maxHeight: dole ? "38vh" : 280, overflowY: "auto" }}>
           {statuses.map((s) => {
             const checked = vybrane.size === 0 || vybrane.has(s.key);
@@ -88,7 +89,7 @@ export function FiltrPanel({ anchor, dole, statuses, vybrane, onVybrane, pocty, 
               <label key={s.key} className="kl-zaskrt">
                 <input type="checkbox" checked={checked} onChange={() => prepni(s.key)} />
                 {s.bg ? <StatusBadge label={s.label} bg={s.bg} fg={s.fg} isFinal={s.isFinal} size="md" /> : <span>{s.label}</span>}
-                <span className="kl-zaskrt__pocet">{s.isFinal && n === 0 ? "jen na časové ose" : n}</span>
+                <span className="kl-zaskrt__pocet">{s.isFinal && n === 0 ? tr("jen na časové ose") : n}</span>
               </label>
             );
           })}
@@ -97,7 +98,7 @@ export function FiltrPanel({ anchor, dole, statuses, vybrane, onVybrane, pocty, 
 
       <div className="kl-spodek__paticka">
         <Button variant="primary" onClick={onClose} style={dole ? undefined : { width: "100%", justifyContent: "center" }}>
-          Zobrazit {vysledek === 1 ? "1 položku" : vysledek >= 2 && vysledek <= 4 ? `${vysledek} položky` : `${vysledek} položek`}
+          {trN(vysledek, "Zobrazit {n} položku", "Zobrazit {n} položky", "Zobrazit {n} položek")}
         </Button>
       </div>
     </Spodek>

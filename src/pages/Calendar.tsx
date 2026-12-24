@@ -7,6 +7,8 @@ import { SearchIcon, XIcon } from "../components/icons";
 import { supabase } from "../lib/supabaseClient";
 import { fetchAllPages } from "../lib/fetchAllPages";
 import { SLOUPCE_SEZNAMU } from "../lib/sloupceZakazky";
+import { tr } from "../i18n/preklad";
+import { datumText } from "../i18n/format";
 
 /*
  * Kalendář jen zobrazuje a mění termín (update jediného sloupce), takže
@@ -349,7 +351,7 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
         nactenoProRef.current = activeServiceId;
         zastaraleRef.current = false;
       } catch (e: any) {
-        if (!zruseno) setError(srozumitelnaChyba(e?.message || "Chyba při načítání"));
+        if (!zruseno) setError(srozumitelnaChyba(e?.message || tr("Chyba při načítání")));
       } finally {
         if (behemRef.current.aktivni === behem) behemRef.current.aktivni = null;
         nacitaRef.current = false;
@@ -398,7 +400,7 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
       if (zruseno) return;
       const chyba = t1.error || t2.error || c1.error || c2.error;
       if (chyba) {
-        setError(srozumitelnaChyba((chyba as { message?: string }).message || "Chyba při načítání"));
+        setError(srozumitelnaChyba((chyba as { message?: string }).message || tr("Chyba při načítání")));
         return;
       }
       const dT = [...(t1.data || []), ...(t2.data || [])].map((r: any) => mapSupabaseTicketToTicketEx(r));
@@ -476,7 +478,8 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
       out.push({
         type: "booking",
         id: r.id,
-        code: "Rezervace",
+        code: tr("Rezervace"),
+        novaRezervace: r.status === "new",
         deviceLabel: r.model_name || r.device_label || "—",
         issue: (r.repair_name || "").slice(0, 80) || "—",
         customerName: r.customer_name || "—",
@@ -484,7 +487,7 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
         expectedAt: new Date(i[0]),
         completedAt: null,
         statusKey: null,
-        statusLabel: r.status === "new" ? "Nová rezervace" : "Potvrzená rezervace",
+        statusLabel: r.status === "new" ? tr("Nová rezervace") : tr("Potvrzená rezervace"),
         statusBg: "var(--info)",
         isFinal: false,
         isClaim: false,
@@ -528,7 +531,7 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
       const at = item.expectedAt;
       if (at && at >= weekStart && at < weekEnd) thisWeek += 1;
     }
-    return { text: `${pluralTerminy(thisWeek)} tento týden`, overdue };
+    return { text: tr("{terminy} tento týden", { terminy: pluralTerminy(thisWeek) }), overdue };
   }, [filteredItems, now]);
 
   /* Souhrn pro čipy v hlavičce. */
@@ -588,20 +591,20 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
           .select("id");
         if (updErr) throw updErr;
         // Bez práva databáze zápis tiše vynechá (žádná chyba, žádný řádek) – nesmí to skončit hláškou „Termín změněn“.
-        if (!zmeneno?.length) throw { code: "PGRST116", message: "Termín se nezapsal – chybí právo, nebo položka už neexistuje." };
+        if (!zmeneno?.length) throw { code: "PGRST116", message: tr("Termín se nezapsal – chybí právo, nebo položka už neexistuje.") };
         zapsano({ expected_completion_at: iso });
         setZvyraznena(item.id);
         window.setTimeout(() => setZvyraznena((z) => (z === item.id ? null : z)), 2500);
         if (bezZpet) {
-          showToast("Termín vrácen");
+          showToast(tr("Termín vrácen"));
         } else {
           /* „Zpět“ – rychlé volby a +1 den se ukládají jedním klepnutím, tak ať
              jde omyl hned vrátit. Toast zmizí sám po 8 s. */
           const novy: CalendarItem = { ...item, expectedAt: iso ? new Date(iso) : null };
           const id = showPersistentToast(
-            iso ? `Termín změněn na ${new Date(iso).toLocaleString("cs-CZ", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}` : "Termín zrušen",
+            iso ? tr("Termín změněn na {kdy}", { kdy: datumText(new Date(iso), { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) }) : tr("Termín zrušen"),
             "success",
-            { actionLabel: "Zpět", onAction: () => { removeToast(id); void rescheduleRef.current(novy, previous, true); }, subtitle: item.code },
+            { actionLabel: tr("Zpět", undefined, "vzít zpět"), onAction: () => { removeToast(id); void rescheduleRef.current(novy, previous, true); }, subtitle: item.code },
           );
           window.setTimeout(() => removeToast(id), 8000);
         }
@@ -618,18 +621,18 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
             tabulka: table,
             id: item.id,
             data: { expected_completion_at: iso },
-            popis: `Termín · ${item.code || item.id}`,
+            popis: tr("Termín · {code}", { code: item.code || item.id }),
             serviceId: activeServiceId,
             chyba: e,
           });
-          showToast("Spojení vypadlo – termín se uloží sám, jakmile bude připojení. Neztratí se.", "info");
+          showToast(tr("Spojení vypadlo – termín se uloží sám, jakmile bude připojení. Neztratí se."), "info");
           return;
         }
         revert();
         reportError({
           code: "calendar.reschedule_failed",
           error: e,
-          userMessage: "Termín se nepodařilo změnit.",
+          userMessage: tr("Termín se nepodařilo změnit."),
           source: "Calendar.rescheduleItem",
           serviceId: activeServiceId,
           context: { table, itemId: item.id },
@@ -708,7 +711,7 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
   /* ---------- Stavy stránky ---------- */
 
   if (!activeServiceId) {
-    return <div style={{ padding: 24, color: "var(--muted)", textAlign: "center" }}>Vyberte službu v postranním panelu.</div>;
+    return <div style={{ padding: 24, color: "var(--muted)", textAlign: "center" }}>{tr("Vyberte službu v postranním panelu.")}</div>;
   }
   if (loading) {
     return <Kostra isNarrow={isNarrow} />;
@@ -716,10 +719,10 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
   if (error) {
     return (
       <div className="kl-prazdne" role="alert">
-        <h2>Kalendář se nenačetl</h2>
-        <p>Zkontrolujte připojení a zkuste to znovu. Termíny změněné bez připojení se uloží samy.</p>
+        <h2>{tr("Kalendář se nenačetl")}</h2>
+        <p>{tr("Zkontrolujte připojení a zkuste to znovu. Termíny změněné bez připojení se uloží samy.")}</p>
         <p style={{ fontSize: 12 }}>{error}</p>
-        <Button variant="primary" onClick={() => { setError(null); obnov(); }}>Zkusit znovu</Button>
+        <Button variant="primary" onClick={() => { setError(null); obnov(); }}>{tr("Zkusit znovu")}</Button>
       </div>
     );
   }
@@ -734,13 +737,13 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
         type="search"
         value={hledat}
         onChange={(e) => setHledat(e.target.value)}
-        placeholder="Hledat zakázku, zákazníka…"
-        aria-label="Hledat v kalendáři"
+        placeholder={tr("Hledat zakázku, zákazníka…")}
+        aria-label={tr("Hledat v kalendáři")}
         autoFocus={isNarrow}
         enterKeyHint="search"
       />
       {hledat && (
-        <button type="button" aria-label="Smazat hledání" onClick={() => setHledat("")} style={{ border: "none", background: "none", padding: 4, cursor: "pointer", color: "var(--muted)", display: "grid" }}>
+        <button type="button" aria-label={tr("Smazat hledání")} onClick={() => setHledat("")} style={{ border: "none", background: "none", padding: 4, cursor: "pointer", color: "var(--muted)", display: "grid" }}>
           <XIcon size={14} />
         </button>
       )}
@@ -748,9 +751,9 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
   );
 
   const prepinacPohledu = (
-    <div className="kl-seg" role="group" aria-label="Pohled" data-tour="calendar-pohled">
-      <button type="button" aria-pressed={agenda} data-tour="calendar-pohled-agenda" onClick={() => setMainView("agenda")}>Agenda</button>
-      <button type="button" aria-pressed={!agenda} data-tour="calendar-pohled-osa" onClick={() => setMainView("timeline")}>Časová osa</button>
+    <div className="kl-seg" role="group" aria-label={tr("Pohled")} data-tour="calendar-pohled">
+      <button type="button" aria-pressed={agenda} data-tour="calendar-pohled-agenda" onClick={() => setMainView("agenda")}>{tr("Agenda")}</button>
+      <button type="button" aria-pressed={!agenda} data-tour="calendar-pohled-osa" onClick={() => setMainView("timeline")}>{tr("Časová osa")}</button>
     </div>
   );
 
@@ -762,28 +765,28 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
       size={isNarrow ? "md" : "sm"}
       iconOnly={isNarrow}
       className={isNarrow ? "kl-ikona" : undefined}
-      aria-label={zmenFiltru > 0 ? `Filtr statusů (upraven)` : "Filtr statusů"}
+      aria-label={zmenFiltru > 0 ? tr("Filtr statusů (upraven)") : tr("Filtr statusů")}
       aria-expanded={statusFilterOpen}
       aria-haspopup="dialog"
       icon={<FiltrIkona />}
       onClick={() => setStatusFilterOpen((o) => !o)}
       style={{ position: "relative" }}
     >
-      {isNarrow ? undefined : "Filtr"}
+      {isNarrow ? undefined : tr("Filtr")}
       {zmenFiltru > 0 && <span className="kl-ikona__tecka" aria-hidden="true">{zmenFiltru}</span>}
     </Button>
     </span>
   );
 
   const cipy = (
-    <div className="kl-cipy" role="group" aria-label="Souhrn">
+    <div className="kl-cipy" role="group" aria-label={tr("Souhrn")}>
       {subtitle.overdue > 0 ? (
-        <button type="button" className="kl-cip kl-cip--danger" onClick={() => skocNa('[data-skupina="overdue"]')}>Po termínu <b>{subtitle.overdue}</b></button>
+        <button type="button" className="kl-cip kl-cip--danger" onClick={() => skocNa('[data-skupina="overdue"]')}>{tr("Po termínu")} <b>{subtitle.overdue}</b></button>
       ) : (
-        <span className="kl-cip kl-cip--ok">✓ Nic po termínu</span>
+        <span className="kl-cip kl-cip--ok">{tr("✓ Nic po termínu")}</span>
       )}
-      <button type="button" className="kl-cip" onClick={() => skocNa('[data-skupina="today"]')} disabled={souhrn.dnes === 0}>Dnes <b>{souhrn.dnes}</b></button>
-      <button type="button" className="kl-cip" onClick={() => skocNa('[data-skupina="tomorrow"]')} disabled={souhrn.zitra === 0}>Zítra <b>{souhrn.zitra}</b></button>
+      <button type="button" className="kl-cip" onClick={() => skocNa('[data-skupina="today"]')} disabled={souhrn.dnes === 0}>{tr("Dnes")} <b>{souhrn.dnes}</b></button>
+      <button type="button" className="kl-cip" onClick={() => skocNa('[data-skupina="tomorrow"]')} disabled={souhrn.zitra === 0}>{tr("Zítra")} <b>{souhrn.zitra}</b></button>
       {souhrn.rez > 0 && (
         <button
           type="button"
@@ -793,11 +796,11 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
             window.setTimeout(() => korenRef.current?.querySelector("[data-rezervace-panel]")?.scrollIntoView({ block: "start", behavior: "smooth" }), 60);
           }}
         >
-          Rezervace <b>{souhrn.rez}</b>
+          {tr("Rezervace", undefined, "počet")} <b>{souhrn.rez}</b>
         </button>
       )}
       {souhrn.bez > 0 && (
-        <button type="button" className="kl-cip" onClick={() => { setRozbalenoBez(true); skocNa('[data-skupina="none"]'); }}>Bez termínu <b>{souhrn.bez}</b></button>
+        <button type="button" className="kl-cip" onClick={() => { setRozbalenoBez(true); skocNa('[data-skupina="none"]'); }}>{tr("Bez termínu")} <b>{souhrn.bez}</b></button>
       )}
     </div>
   );
@@ -806,17 +809,17 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
 
   const navigaceOsy = (
     <div className="kl-navigace">
-      <Button size="sm" variant="soft" iconOnly aria-label="Předchozí období" onClick={() => shiftBase(-1)} icon={<span aria-hidden="true" style={{ fontSize: 18, lineHeight: 1 }}>‹</span>} style={isNarrow ? { width: 40, height: 40 } : undefined} />
+      <Button size="sm" variant="soft" iconOnly aria-label={tr("Předchozí období")} onClick={() => shiftBase(-1)} icon={<span aria-hidden="true" style={{ fontSize: 18, lineHeight: 1 }}>‹</span>} style={isNarrow ? { width: 40, height: 40 } : undefined} />
       <span className="kl-navigace__rozsah" style={isNarrow ? undefined : { minWidth: 210, textAlign: "center" }}>{rangeLabel}</span>
-      <Button size="sm" variant="soft" iconOnly aria-label="Další období" onClick={() => shiftBase(1)} icon={<span aria-hidden="true" style={{ fontSize: 18, lineHeight: 1 }}>›</span>} style={isNarrow ? { width: 40, height: 40 } : undefined} />
-      <Button size="sm" variant="soft" onClick={() => setBaseDate(new Date())} style={isNarrow ? { height: 40 } : undefined}>Dnes</Button>
+      <Button size="sm" variant="soft" iconOnly aria-label={tr("Další období")} onClick={() => shiftBase(1)} icon={<span aria-hidden="true" style={{ fontSize: 18, lineHeight: 1 }}>›</span>} style={isNarrow ? { width: 40, height: 40 } : undefined} />
+      <Button size="sm" variant="soft" onClick={() => setBaseDate(new Date())} style={isNarrow ? { height: 40 } : undefined}>{tr("Dnes")}</Button>
     </div>
   );
   const meritko = (
-    <div className="kl-seg" role="group" aria-label="Měřítko časové osy" data-tour="calendar-meritko">
+    <div className="kl-seg" role="group" aria-label={tr("Měřítko časové osy")} data-tour="calendar-meritko">
       {(["day", "week", "month"] as const).map((v) => (
         <button key={v} type="button" aria-pressed={timelineView === v} onClick={() => setTimelineView(v)}>
-          {v === "day" ? "Den" : v === "week" ? "Týden" : "Měsíc"}
+          {v === "day" ? tr("Den") : v === "week" ? tr("Týden") : tr("Měsíc")}
         </button>
       ))}
     </div>
@@ -880,7 +883,10 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
     ? (() => {
         const { rangeStart, rangeEnd } = computeTimelineRange(isNarrow && timelineView !== "month" ? "day" : timelineView, baseDate);
         const n = filteredItems.filter((i) => isActive(i) && i.expectedAt && i.expectedAt >= rangeStart && i.expectedAt < rangeEnd).length;
-        return `${pluralTerminy(n)} v zobrazeném ${timelineView === "month" ? "měsíci" : isNarrow || timelineView === "day" ? "dni" : "týdnu"}`;
+        const terminy = pluralTerminy(n);
+        return timelineView === "month" ? tr("{terminy} v zobrazeném měsíci", { terminy })
+          : isNarrow || timelineView === "day" ? tr("{terminy} v zobrazeném dni", { terminy })
+            : tr("{terminy} v zobrazeném týdnu", { terminy });
       })()
     : subtitle.text;
 
@@ -889,8 +895,8 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
       <header className="kl-hlava">
         <div className="kl-hlava__r1">
           <div className="kl-hlava__nazev">
-            <h1>Kalendář</h1>
-            <div className="kl-hlava__sub">{podnadpis}{hledat ? ` · hledáte „${hledat}“` : ""}</div>
+            <h1>{tr("Kalendář")}</h1>
+            <div className="kl-hlava__sub">{podnadpis}{hledat ? tr(" · hledáte „{hledat}“", { hledat }) : ""}</div>
           </div>
           <div className="kl-hlava__akce">
             {isNarrow ? (
@@ -898,7 +904,7 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
                 variant={hledatOtevreno || hledat ? "primary" : "soft"}
                 iconOnly
                 className="kl-ikona"
-                aria-label="Hledat"
+                aria-label={tr("Hledat")}
                 aria-expanded={hledatOtevreno}
                 icon={<SearchIcon size={18} />}
                 onClick={() => { if (hledatOtevreno) setHledat(""); setHledatOtevreno((v) => !v); }}
@@ -925,12 +931,12 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
             <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
               {meritko}
               {!novyVzhled && (
-                <Button size="sm" variant={osaPoDnechVolba ? "primary" : "soft"} aria-pressed={osaPoDnechVolba} onClick={prepniOsu} data-osa-po-dnech="" title="Dny vedle sebe: termín přetáhnete myší na jiný den a techniky jde dát pod sebe. Vypnutím se vrátí původní časová osa.">Po dnech</Button>
+                <Button size="sm" variant={osaPoDnechVolba ? "primary" : "soft"} aria-pressed={osaPoDnechVolba} onClick={prepniOsu} data-osa-po-dnech="" title={tr("Dny vedle sebe: termín přetáhnete myší na jiný den a techniky jde dát pod sebe. Vypnutím se vrátí původní časová osa.")}>{tr("Po dnech")}</Button>
               )}
               {poDnechOsa && ukazatTechniky && timelineView === "week" && (
-                <Button size="sm" variant={seskupit ? "primary" : "soft"} aria-pressed={seskupit} onClick={prepniSeskupeni} title="Každý technik dostane vlastní řádek">Seskupit podle technika</Button>
+                <Button size="sm" variant={seskupit ? "primary" : "soft"} aria-pressed={seskupit} onClick={prepniSeskupeni} title={tr("Každý technik dostane vlastní řádek")}>{tr("Seskupit podle technika")}</Button>
               )}
-              {!poDnechOsa && <Button size="sm" variant={legenda ? "primary" : "soft"} iconOnly aria-label="Legenda časové osy" aria-pressed={legenda} title="Co znamenají barvy a pruhy" onClick={() => setLegenda((v) => !v)} icon={<span aria-hidden="true" style={{ fontWeight: 800 }}>?</span>} />}
+              {!poDnechOsa && <Button size="sm" variant={legenda ? "primary" : "soft"} iconOnly aria-label={tr("Legenda časové osy")} aria-pressed={legenda} title={tr("Co znamenají barvy a pruhy")} onClick={() => setLegenda((v) => !v)} icon={<span aria-hidden="true" style={{ fontWeight: 800 }}>?</span>} />}
             </span>
           </div>
         )}
@@ -947,7 +953,7 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
               {agendaEl}
             </div>
             {sOstranou && (
-              <aside className="kl-strana" aria-label="Přehled">
+              <aside className="kl-strana" aria-label={tr("Přehled")}>
                 {rezervacePanel("strana")}
                 {ukazatTechniky && <VytizeniTechniku items={filteredItems} now={now} technici={technici} technik={technik} onTechnik={setTechnik} />}
               </aside>
@@ -1003,7 +1009,7 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
 function Kostra({ isNarrow }: { isNarrow: boolean }) {
   return (
     <div className={`kl${isNarrow ? " kl--uzky" : ""}`} aria-busy="true">
-      <span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>Načítání kalendáře…</span>
+      <span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>{tr("Načítání kalendáře…")}</span>
       <div className="kl-hlava">
         <div className="kl-kostra__blok" style={{ width: 140, height: 26 }} />
         <div className="kl-kostra__blok" style={{ width: 200, height: 14 }} />

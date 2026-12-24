@@ -1,4 +1,6 @@
 import { addDays, isoDen, startOfDay, startOfWeek } from "./model";
+import { tr, trN } from "../../i18n/preklad";
+import { datumText } from "../../i18n/format";
 
 /**
  * Pás týdne: sedm dní s počtem termínů a pruhem vytížení. Klepnutí na den
@@ -19,14 +21,14 @@ export function TydenniPas({ now, poDnech, otevreno, kompaktni, onDen }: {
   const max = Math.max(5, ...dny.map((d) => poDnech.get(isoDen(d)) ?? 0));
 
   return (
-    <div className="kl-tyden" role="group" aria-label="Termíny tento týden">
+    <div className="kl-tyden" role="group" aria-label={tr("Termíny tento týden")}>
       {dny.map((d) => {
         const k = isoDen(d);
         const n = poDnech.get(k) ?? 0;
         const minuly = d.getTime() < dnes;
         const jeDnes = d.getTime() === dnes;
         const zavreno = !otevreno(d);
-        const nazev = d.toLocaleDateString("cs-CZ", { weekday: "short" });
+        const nazev = datumText(d, { weekday: "short" });
         const cls = ["kl-den", jeDnes && "kl-den--dnes", minuly && "kl-den--minuly", !minuly && !jeDnes && zavreno && n === 0 && "kl-den--zavreno"].filter(Boolean).join(" ");
         return (
           <button
@@ -35,7 +37,7 @@ export function TydenniPas({ now, poDnech, otevreno, kompaktni, onDen }: {
             className={cls}
             disabled={minuly || n === 0}
             aria-current={jeDnes ? "date" : undefined}
-            aria-label={`${d.toLocaleDateString("cs-CZ", { weekday: "long", day: "numeric", month: "numeric" })}: ${n} termínů`}
+            aria-label={trN(n, "{den}: {n} termínů", "{den}: {n} termínů", "{den}: {n} termínů", { den: datumText(d, { weekday: "long", day: "numeric", month: "numeric" }) })}
             onClick={() => onDen(k)}
           >
             <div className="kl-den__nazev">{kompaktni ? `${nazev} ${d.getDate()}` : nazev}</div>

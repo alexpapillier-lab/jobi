@@ -15,6 +15,7 @@ import {
   type CalendarItem,
   type SkupinaAgendy,
 } from "./model";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Agenda – aktivní zakázky, reklamace a rezervace z webu podle termínu:
@@ -53,15 +54,15 @@ type Props = {
 /** Levý sloupec řádku – podle skupiny. */
 function casBunka(group: string, item: CalendarItem, now: Date): { den?: string; hod: string; po?: string } {
   const at = item.expectedAt;
-  if (!at) return { hod: "—", den: `přijato ${formatDayMonth(item.createdAt)}` };
+  if (!at) return { hod: "—", den: tr("přijato {den}", { den: formatDayMonth(item.createdAt) }) };
   const hod = item.isBooking && item.konec ? `${formatTime(at)}` : formatTime(at);
   if (group === "overdue") {
-    const den = isSameDay(at, now) ? "dnes" : isSameDay(at, addDays(now, -1)) ? "včera" : formatWeekdayDay(at);
+    const den = isSameDay(at, now) ? tr("dnes") : isSameDay(at, addDays(now, -1)) ? tr("včera") : formatWeekdayDay(at);
     return { den, hod, po: overdueLabel(at, now) };
   }
   if (group === "today") {
     const za = at.getTime() - now.getTime();
-    return { hod, den: za < 3 * 3_600_000 ? `za ${za < 3_600_000 ? `${Math.max(1, Math.round(za / 60_000))} min` : `${Math.floor(za / 3_600_000)} h`}` : undefined };
+    return { hod, den: za < 3 * 3_600_000 ? (za < 3_600_000 ? tr("za {n} min", { n: Math.max(1, Math.round(za / 60_000)) }) : tr("za {n} h", { n: Math.floor(za / 3_600_000) })) : undefined };
   }
   if (group === "nextweek" || group === "later") return { den: formatWeekdayDay(at), hod };
   return { hod };
@@ -84,16 +85,16 @@ export function Agenda({
   if (groups.length === 0) {
     return zuzeno ? (
       <div className="kl-prazdne">
-        <h2>Nic neodpovídá</h2>
-        <p>Filtr nebo hledání skrývá všechny termíny.</p>
-        {onZrusitZuzeni && <Button onClick={onZrusitZuzeni}>Zrušit filtr</Button>}
+        <h2>{tr("Nic neodpovídá")}</h2>
+        <p>{tr("Filtr nebo hledání skrývá všechny termíny.")}</p>
+        {onZrusitZuzeni && <Button onClick={onZrusitZuzeni}>{tr("Zrušit filtr")}</Button>}
       </div>
     ) : (
       <div className="kl-prazdne">
         <div className="kl-prazdne__ikona"><ClockIcon size={24} /></div>
-        <h2>Zatím žádné termíny</h2>
-        <p>Termín nastavíte v detailu zakázky v poli Předpokládaný termín dokončení. U rezervací z webu ho vyplní zákazník.</p>
-        {onNovaZakazka && <Button variant="primary" icon={<PlusIcon size={14} />} onClick={onNovaZakazka}>Nová zakázka</Button>}
+        <h2>{tr("Zatím žádné termíny")}</h2>
+        <p>{tr("Termín nastavíte v detailu zakázky v poli Předpokládaný termín dokončení. U rezervací z webu ho vyplní zákazník.")}</p>
+        {onNovaZakazka && <Button variant="primary" icon={<PlusIcon size={14} />} onClick={onNovaZakazka}>{tr("Nová zakázka")}</Button>}
       </div>
     );
   }
@@ -119,15 +120,15 @@ export function Agenda({
 
     const stitek = item.isBooking ? (
       <>
-        <span className={`kl-stitek ${item.statusLabel.startsWith("Nová") ? "kl-stitek--nova" : "kl-stitek--ok"}`}>{item.statusLabel.replace(" rezervace", "")}</span>
-        {(item.kolize ?? 0) > 0 && <span className="kl-stitek kl-stitek--warn">Kolize</span>}
+        <span className={`kl-stitek ${item.novaRezervace ? "kl-stitek--nova" : "kl-stitek--ok"}`}>{item.novaRezervace ? tr("Nová", undefined, "rezervace") : tr("Potvrzená", undefined, "rezervace")}</span>
+        {(item.kolize ?? 0) > 0 && <span className="kl-stitek kl-stitek--warn">{tr("Kolize")}</span>}
       </>
     ) : item.statusBg ? (
       <StatusBadge label={item.statusLabel} bg={item.statusBg} fg={item.statusFg} isFinal={item.isFinal} />
     ) : (
       <span className="kl-stitek kl-stitek--sede">{item.statusLabel}</span>
     );
-    const reklamace = item.isClaim ? <span className="kl-stitek kl-stitek--rez" title="Reklamace">Reklamace</span> : null;
+    const reklamace = item.isClaim ? <span className="kl-stitek kl-stitek--rez" title={tr("Reklamace")}>{tr("Reklamace")}</span> : null;
 
     const terminTlacitko = (
       <Button
@@ -136,8 +137,8 @@ export function Agenda({
         variant={otevrenoTlacitko ? "primary" : "soft"}
         iconOnly={isNarrow || item.isBooking}
         className={isNarrow ? "kl-termin-btn" : undefined}
-        aria-label={item.isBooking ? `Přesunout rezervaci ${item.customerName}` : `Změnit termín ${item.code}`}
-        title={item.isBooking ? "Přesunout rezervaci" : item.expectedAt ? "Změnit termín" : "Dát termín"}
+        aria-label={item.isBooking ? tr("Přesunout rezervaci {jmeno}", { jmeno: item.customerName }) : tr("Změnit termín {code}", { code: item.code })}
+        title={item.isBooking ? tr("Přesunout rezervaci") : item.expectedAt ? tr("Změnit termín") : tr("Dát termín")}
         icon={<ClockIcon size={isNarrow ? 18 : 14} />}
         onClick={(e) => {
           e.stopPropagation();
@@ -145,7 +146,7 @@ export function Agenda({
           else setReschedule({ item, anchor: e.currentTarget });
         }}
       >
-        {isNarrow || item.isBooking ? undefined : item.expectedAt ? "Termín" : "Dát termín"}
+        {isNarrow || item.isBooking ? undefined : item.expectedAt ? tr("Termín") : tr("Dát termín")}
       </Button>
     );
 
@@ -166,7 +167,7 @@ export function Agenda({
           {isNarrow && tc.den && <div className="kl-cas__den">{tc.den}</div>}
           <div className="kl-cas__hod">{!isNarrow && tc.den && group.key !== "today" ? `${tc.den} ${tc.hod}` : tc.hod}</div>
           {!isNarrow && group.key === "today" && tc.den && <div className="kl-cas__den">{tc.den}</div>}
-          {item.isBooking && item.konec && <div className="kl-cas__den">do {formatTime(item.konec)}</div>}
+          {item.isBooking && item.konec && <div className="kl-cas__den">{tr("do {cas}", { cas: formatTime(item.konec) })}</div>}
           {tc.po && <span className="kl-cas__po">{tc.po}</span>}
         </div>
 
@@ -174,7 +175,7 @@ export function Agenda({
           <>
             <div className="kl-radek__stred">
               <div className="kl-radek__r1">
-                {item.isBooking ? <span className="kl-stitek kl-stitek--rez">Rezervace</span> : <span className="kl-kod">{item.code}</span>}
+                {item.isBooking ? <span className="kl-stitek kl-stitek--rez">{tr("Rezervace")}</span> : <span className="kl-kod">{item.code}</span>}
                 {reklamace}
                 {stitek}
               </div>
@@ -189,7 +190,7 @@ export function Agenda({
         ) : (
           <>
             <div style={{ display: "flex", gap: 4, alignItems: "center", minWidth: 0 }}>
-              {item.isBooking ? <span className="kl-stitek kl-stitek--rez">Rezervace</span> : <span className="kl-kod">{item.code}</span>}
+              {item.isBooking ? <span className="kl-stitek kl-stitek--rez">{tr("Rezervace")}</span> : <span className="kl-kod">{item.code}</span>}
             </div>
             <div className="kl-text kl-zarizeni" title={zarizeni}>{zarizeni}</div>
             <div className="kl-text kl-zakaznik" title={item.customerName}>{item.customerName}</div>
@@ -198,20 +199,20 @@ export function Agenda({
             <div className="kl-akce">
               {item.isBooking ? (
                 <Button size="sm" variant="primary" onClick={(e) => { e.stopPropagation(); onAkceRezervace?.(item, "zalozit"); }}>
-                  Založit zakázku
+                  {tr("Založit zakázku")}
                 </Button>
               ) : item.expectedAt ? (
                 <Button
                   size="sm"
                   variant="ghost"
-                  title={group.key === "overdue" ? "Zítra ve stejný čas" : "Posunout termín o den"}
-                  aria-label={`Posunout ${item.code} o den`}
+                  title={group.key === "overdue" ? tr("Zítra ve stejný čas") : tr("Posunout termín o den")}
+                  aria-label={tr("Posunout {code} o den", { code: item.code })}
                   onClick={(e) => {
                     e.stopPropagation();
                     onReschedule(item, plusDen(item.expectedAt!, group.key === "overdue", now).toISOString());
                   }}
                 >
-                  +1 den
+                  {tr("+1 den")}
                 </Button>
               ) : null}
               {terminTlacitko}
@@ -226,8 +227,8 @@ export function Agenda({
     <div>
       {!hasDated && (
         <div className="kl-prazdne" style={{ paddingBottom: 20 }}>
-          <h2>Žádné zakázky s termínem</h2>
-          <p>Termín nastavíte tlačítkem u zakázky níže (rozbalte Bez termínu) nebo v detailu zakázky.</p>
+          <h2>{tr("Žádné zakázky s termínem")}</h2>
+          <p>{tr("Termín nastavíte tlačítkem u zakázky níže (rozbalte Bez termínu) nebo v detailu zakázky.")}</p>
         </div>
       )}
 
