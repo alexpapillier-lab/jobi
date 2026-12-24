@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Card, Button } from "../../components/ui";
 import { showToast } from "../../components/Toast";
-import { loadServiceConfig, mergeServiceConfig } from "../../lib/serviceSettingsSync";
+import { NastaveniNenacteno } from "./components/NastaveniNenacteno";
+import { mergeServiceConfig, nactiServiceConfig } from "../../lib/serviceSettingsSync";
 import { prehledPripominek, ulozPripominku, zarizeniPripominky, zrusPripominku, type Pripominka } from "../../lib/pripominky";
 import {
   INTERVALY_MESICU,
@@ -32,11 +33,16 @@ export function PripominkySettingsSection({ activeServiceId, muzeMenit }: { acti
   const [n, setN] = useState<NastaveniPripominek | null>(null);
   const [prehled, setPrehled] = useState<{ nadchazejici: Pripominka[]; vyrizene: Pripominka[] } | null>(null);
   const [ukladam, setUkladam] = useState(false);
+  const [nenacteno, setNenacteno] = useState(false);
   const [upravaData, setUpravaData] = useState<{ id: string; datum: string } | null>(null);
 
   const nacti = useCallback(async () => {
     if (!activeServiceId) return;
-    setN(nastaveniPripominek(await loadServiceConfig(activeServiceId)));
+    const r = await nactiServiceConfig(activeServiceId);
+    setNenacteno(r.stav === "chyba");
+    // Výchozí hodnoty se při výpadku nedosazují: uložení by přepsalo skutečné nastavení.
+    if (r.stav === "chyba") return;
+    setN(nastaveniPripominek(r.stav === "ok" ? r.config : null));
     try {
       setPrehled(await prehledPripominek(activeServiceId));
     } catch {
@@ -46,7 +52,7 @@ export function PripominkySettingsSection({ activeServiceId, muzeMenit }: { acti
 
   useEffect(() => { void nacti(); }, [nacti]);
 
-  if (!n) return null;
+  if (!n) return nenacteno ? <NastaveniNenacteno co="Připomínky servisu" onZnovu={() => void nacti()} /> : null;
 
   const uloz = async (zmena: Partial<NastaveniPripominek>) => {
     if (!activeServiceId) return;
