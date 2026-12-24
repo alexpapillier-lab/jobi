@@ -7,7 +7,7 @@ import { seradPodleModelu } from "../../../lib/poradiOprav";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 import { loadDevicesFromDb } from "../../../lib/devicesDb";
-import { nazevSeZnackou } from "../../../lib/nazevZarizeni";
+import { nazevSeZnackou, opravyProZarizeni } from "../../../lib/nazevZarizeni";
 import { loadInventoryFromDb, type Product as SkladProdukt } from "../../../lib/inventoryDb";
 import { loadReservations, loadTicketOrderItems, type TicketOrderItem } from "../../../lib/purchaseOrders";
 import { safeLoadDevicesData, type DevicesData, type InventoryData, type DeviceRepair } from "../../../lib/catalogStorage";
@@ -134,19 +134,10 @@ export function useKatalogASklad(activeServiceId: string | null, detailId: strin
       const trimmed = (label || "").trim();
       if (!trimmed) return [];
       if (!devicesData || !Array.isArray(devicesData.models) || !Array.isArray(devicesData.repairs)) return [];
-      const deviceName = trimmed.toLowerCase();
-      const matchingModels = devicesData.models.filter(
-        (m) => m && m.name && (m.name.toLowerCase().includes(deviceName) || deviceName.includes(m.name.toLowerCase()))
-      );
-      const modelIds = matchingModels.map((m) => m.id).filter(Boolean);
-      if (modelIds.length === 0) return [];
       // V pořadí, jaké má oprava u modelu zařízení (Zařízení → opravy → šipky u modelu).
-      return seradPodleModelu(
-        devicesData.repairs.filter((r) => r && r.modelIds && r.modelIds.some((mid: string) => modelIds.includes(mid))),
-        modelIds,
-      );
+      return opravyProZarizeni(trimmed, modelsWithHierarchy, devicesData.repairs, seradPodleModelu);
     },
-    [devicesData]
+    [devicesData, modelsWithHierarchy]
   );
 
   return {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bezDiakritiky, podminkyHledani, vzorHledani } from "./bezDiakritiky";
+import { bezDiakritiky, hledac, podminkyHledani, vzorHledani } from "./bezDiakritiky";
 
 const najde = (dotaz: string, hodnota: string) => new RegExp(vzorHledani(dotaz), "iu").test(hodnota);
 
@@ -9,6 +9,16 @@ describe("bezDiakritiky", () => {
     expect(bezDiakritiky("ZK261000")).toBe("zk261000");
     expect(bezDiakritiky("")).toBe("");
   });
+});
+
+describe("hledac", () => {
+  it("bez háčků, po slovech a v libovolném pořadí přes víc polí", () => {
+    expect(hledac("vymena 13")("Výměna displeje", "iPhone 13")).toBe(true);
+    expect(hledac("displej iphone")("iPhone 13 displej")).toBe(true);
+    expect(hledac("displej 14")("iPhone 13 displej")).toBe(false);
+    expect(hledac("ABC-1")("Baterie", null, "abc-12")).toBe(true);
+  });
+  it("prázdný dotaz odpovídá všemu", () => expect(hledac("  ")("cokoli")).toBe(true));
 });
 
 describe("vzorHledani", () => {
