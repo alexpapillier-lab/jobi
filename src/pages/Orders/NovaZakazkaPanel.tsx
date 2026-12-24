@@ -358,7 +358,7 @@ export function NovaZakazkaPanel({
     }}
     onClick={(e) => e.stopPropagation()}
   >
-    <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", position: "sticky", top: 0, left: 0, right: 0, zIndex: 3, background: "var(--panel)", margin: "0 -18px 0", padding: "18px 18px 12px", borderBottom: "1px solid var(--border)", flexWrap: novyVzhled ? "wrap" : undefined }}>
+    <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", position: "sticky", top: 0, left: 0, right: 0, zIndex: 3, background: "linear-gradient(var(--panel), var(--panel)), var(--bg)", margin: "0 -18px 0", padding: "18px 18px 12px", borderBottom: "1px solid var(--border)", flexWrap: novyVzhled ? "wrap" : undefined }}>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontWeight: 950, fontSize: 16, color: "var(--text)" }}>Nová zakázka</div>
         {/* Hlavička je lepivá, takže tenhle popisek na telefonu ukrajoval
@@ -1035,7 +1035,7 @@ export function NovaZakazkaPanel({
     </div>
 
     {/* ===== Patička – lepivá ===== */}
-    <div style={{ display: "flex", flexDirection: isNarrow ? "column" : "row", alignItems: isNarrow ? "stretch" : "center", gap: 10, justifyContent: "space-between", position: "sticky", bottom: 0, left: 0, right: 0, zIndex: 3, background: "var(--panel)", margin: "14px -18px 0", padding: 18, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
+    <div style={{ display: "flex", flexDirection: isNarrow ? "column" : "row", alignItems: isNarrow ? "stretch" : "center", gap: 10, justifyContent: "space-between", position: "sticky", bottom: 0, left: 0, right: 0, zIndex: 3, background: "linear-gradient(var(--panel), var(--panel)), var(--bg)", margin: "14px -18px 0", padding: 18, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
       {!isNarrow && <span style={{ fontSize: 12, color: "var(--muted)" }}>Rozpracované údaje se ukládají automaticky</span>}
       <div style={{ display: "flex", alignItems: "center", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
         {submitAttempted && createBlockedReason && (
