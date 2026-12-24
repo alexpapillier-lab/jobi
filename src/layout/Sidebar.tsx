@@ -656,21 +656,28 @@ export function Sidebar({
      vidět všechny (hustotaListy.ts). Nový vzhled má řádky nízké, tam se stáhnou hlavně mezery. */
   const navOblastRef = useRef<HTMLDivElement>(null);
   const jobiDocsRef = useRef<HTMLDivElement>(null);
+  /* Řádek Nastavení je dole mimo navigaci, ale v původním vzhledu se stahuje s ní.
+     Kdyby se do místa nepočítal, každá změna výšky by změnila i místo pro navigaci
+     a lišta by se přepočítávala pořád dokola (poskakovala). Součet je stálý. */
+  const nastaveniRef = useRef<HTMLDivElement>(null);
   const [mistoNavigace, setMistoNavigace] = useState(0);
   useEffect(() => {
     const el = navOblastRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
-    const zmer = () => setMistoNavigace(el.clientHeight - (jobiDocsRef.current ? jobiDocsRef.current.offsetHeight + 6 : 0));
+    const vyska = (e: HTMLElement | null) => e?.getBoundingClientRect().height ?? 0;
+    const zmer = () => setMistoNavigace(Math.round(
+      vyska(el) + (novyVzhled ? 0 : vyska(nastaveniRef.current)) - (jobiDocsRef.current ? vyska(jobiDocsRef.current) + 6 : 0),
+    ));
     zmer();
     const ro = new ResizeObserver(zmer);
     ro.observe(el);
     if (jobiDocsRef.current) ro.observe(jobiDocsRef.current);
     return () => ro.disconnect();
-  }, [horizontal]);
+  }, [horizontal, novyVzhled]);
   const pocetPolozek = navGroups.reduce((n, g) => n + g.length, 0);
   const hustota = novyVzhled
     ? hustotaNovehoVzhledu(mistoNavigace, pocetPolozek, navGroups.length - 1)
-    : hustotaListy(mistoNavigace, pocetPolozek, navGroups.length - 1);
+    : hustotaListy(mistoNavigace, pocetPolozek + 1, navGroups.length - 1);
 
   // Aktivní stránka (třeba otevřená zkratkou) má být v liště vidět i tam, kde se posouvá.
   useEffect(() => {
@@ -1629,7 +1636,7 @@ export function Sidebar({
           )}
           </div>
         )}
-        {renderNavButton(SETTINGS_ITEM)}
+        <div ref={nastaveniRef} style={{ display: "flex", flexDirection: "column" }}>{renderNavButton(SETTINGS_ITEM)}</div>
 
         {/* Účet */}
         <div ref={userMenuRef} style={{ position: "relative" }}>
