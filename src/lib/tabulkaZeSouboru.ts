@@ -8,6 +8,7 @@
  *   - Jméno a příjmení ve dvou sloupcích se spojí (dřív se příjmení zahodilo).
  */
 import { parseCsv, type CsvTabulka } from "./csv";
+import { tr, trText } from "../i18n/preklad";
 
 /** Text souboru: UTF-16 podle BOM, jinak UTF-8, a co není platné UTF-8, je Windows-1250. */
 export function dekodujText(bajty: Uint8Array): string {
@@ -20,8 +21,13 @@ export function dekodujText(bajty: Uint8Array): string {
   }
 }
 
+/** Název spojeného sloupce. Podle něj se pozná, že jde o jméno; na obrazovku jde přes trD. */
+export const SPOJENE_JMENO = trText("Jméno a příjmení");
+
+// bez-prekladu-od: názvy sloupců v souboru zákazníka
 const RE_JMENO = /^(k[rř]estn[ií]\s+)?jm[eé]no(\s+z[aá]kazn[ií]ka)?$|^first[\s_]?name$/i;
 const RE_PRIJMENI = /^p[rř][ií]jmen[ií](\s+z[aá]kazn[ií]ka)?$|^(last[\s_]?name|surname)$/i;
+// bez-prekladu-do
 
 /** Sloupce „Jméno“ a „Příjmení“ → jeden „Jméno a příjmení“ na místě prvního z nich. */
 export function spojJmenoAPrijmeni(t: CsvTabulka): CsvTabulka {
@@ -39,7 +45,7 @@ export function spojJmenoAPrijmeni(t: CsvTabulka): CsvTabulka {
   };
   return {
     ...t,
-    hlavicka: uprav(t.hlavicka, "Jméno a příjmení"),
+    hlavicka: uprav(t.hlavicka, SPOJENE_JMENO),
     radky: t.radky.map((r) => uprav(r, [r[j], r[p]].map((x) => (x ?? "").trim()).filter(Boolean).join(" "))),
   };
 }
@@ -48,7 +54,7 @@ export function spojJmenoAPrijmeni(t: CsvTabulka): CsvTabulka {
 export async function nactiTabulku(soubor: Blob): Promise<CsvTabulka> {
   const bajty = new Uint8Array(await soubor.arrayBuffer());
   if (bajty[0] === 0xd0 && bajty[1] === 0xcf && bajty[2] === 0x11 && bajty[3] === 0xe0) {
-    throw new Error("Tohle je starý formát Excelu (.xls). Otevřete soubor v Excelu a uložte ho jako .xlsx nebo CSV.");
+    throw new Error(tr("Tohle je starý formát Excelu (.xls). Otevřete soubor v Excelu a uložte ho jako .xlsx nebo CSV."));
   }
   if (bajty[0] === 0x50 && bajty[1] === 0x4b) {
     const { prectiXlsx } = await import("./xlsxCteni");
@@ -56,7 +62,7 @@ export async function nactiTabulku(soubor: Blob): Promise<CsvTabulka> {
     try {
       bunky = await prectiXlsx(bajty);
     } catch {
-      throw new Error("Sešit se nepodařilo přečíst. Uložte ho v Excelu znovu jako .xlsx, nebo jako CSV.");
+      throw new Error(tr("Sešit se nepodařilo přečíst. Uložte ho v Excelu znovu jako .xlsx, nebo jako CSV."));
     }
     const radky = bunky.map((r) => Array.from(r ?? [], (b) => String(b ?? "").trim())).filter((r) => r.some((b) => b !== ""));
     const hlavicka = radky.shift() ?? [];

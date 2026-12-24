@@ -9,6 +9,8 @@ import {
   druhyTelefon, jePresun, nicKPresunu, popisPresunu, radkySlouceni, volbyProServer, vyslednaHodnota,
   type PoleSlouceni, type PresunSlouceni, type VolbaPole,
 } from "./slouceni";
+import { tr, trD } from "../../i18n/preklad";
+import { Tr } from "../../i18n/Tr";
 
 type Props = {
   open: boolean;
@@ -67,7 +69,7 @@ export function SloucitZakazniky({ open, activeServiceId, cil: cilVychozi, zdroj
       .then(({ data, error }: { data: unknown; error: { message?: string } | null }) => {
         if (zruseno) return;
         const presun = (data as { zdroj?: unknown } | null)?.zdroj;
-        setNahled({ klic, presun: !error && jePresun(presun) ? presun : null, chyba: error ? error.message ?? "Náhled se nepodařilo načíst." : null });
+        setNahled({ klic, presun: !error && jePresun(presun) ? presun : null, chyba: error ? error.message ?? tr("Náhled se nepodařilo načíst.") : null });
       });
     return () => { zruseno = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -109,14 +111,14 @@ export function SloucitZakazniky({ open, activeServiceId, cil: cilVychozi, zdroj
     });
     setSlucuji(false);
     if (error) {
-      setChyba(srozumitelnaChyba(error.message) || "Sloučení se nepodařilo. Nic se nezměnilo.");
+      setChyba(srozumitelnaChyba(error.message) || tr("Sloučení se nepodařilo. Nic se nezměnilo."));
       return;
     }
     const presun = (data as { presunuto?: unknown } | null)?.presunuto;
     onHotovo(cil.id, jePresun(presun) ? presun : null);
   };
 
-  const popisKarty = (c: CustomerRecord) => [c.phone, c.email, c.company, c.addressCity].filter(Boolean).join(" · ") || "Bez kontaktu";
+  const popisKarty = (c: CustomerRecord) => [c.phone, c.email, c.company, c.addressCity].filter(Boolean).join(" · ") || tr("Bez kontaktu");
 
   return createPortal(
     <>
@@ -130,7 +132,7 @@ export function SloucitZakazniky({ open, activeServiceId, cil: cilVychozi, zdroj
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Sloučit zákazníky"
+        aria-label={tr("Sloučit zákazníky")}
         aria-hidden={!open}
         className="zk-okno"
         data-otevreno={open ? "true" : "false"}
@@ -139,79 +141,79 @@ export function SloucitZakazniky({ open, activeServiceId, cil: cilVychozi, zdroj
       >
         <div className="zk-okno__hlava">
           <div>
-            <div style={{ fontWeight: 800, fontSize: 16 }}>Sloučit zákazníky</div>
+            <div style={{ fontWeight: 800, fontSize: 16 }}>{tr("Sloučit zákazníky")}</div>
             <div style={{ color: "var(--muted)", fontSize: 12, marginTop: 2 }}>
-              Zakázky a ostatní záznamy přejdou na jednu kartu, druhá karta zmizí. Zapíše se do historie.
+              {tr("Zakázky a ostatní záznamy přejdou na jednu kartu, druhá karta zmizí. Zapíše se do historie.")}
             </div>
           </div>
-          <Button variant="ghost" size="sm" onClick={zavrit}>Zavřít</Button>
+          <Button variant="ghost" size="sm" onClick={zavrit}>{tr("Zavřít")}</Button>
         </div>
 
         {open && cilVychozi && (
           <div className="zk-okno__telo">
             {!druha ? (
               <>
-                <div className="zk-formular-skupina">S kterou kartou sloučit kartu „{cilVychozi.name}“?</div>
+                <div className="zk-formular-skupina">{tr("S kterou kartou sloučit kartu „{jmeno}“?", { jmeno: cilVychozi.name })}</div>
                 <label className="zk-hledani">
                   <span className="zk-hledani__ikona" aria-hidden>⌕</span>
                   <input
                     type="search"
                     autoComplete="off"
-                    placeholder="Jméno, telefon, e-mail…"
-                    aria-label="Najít kartu ke sloučení"
+                    placeholder={tr("Jméno, telefon, e-mail…")}
+                    aria-label={tr("Najít kartu ke sloučení")}
                     value={hledat}
                     onChange={(e) => setHledat(e.target.value)}
                   />
                 </label>
-                <div role="list" aria-label="Karty ke sloučení" style={{ marginTop: 8 }}>
+                <div role="list" aria-label={tr("Karty ke sloučení")} style={{ marginTop: 8 }}>
                   {vyber.map((c) => (
                     <button key={c.id} type="button" role="listitem" className="zk-slouceni-volba" data-kandidat={c.id} onClick={() => setVybranyZdroj(c)}>
-                      <b>{c.name || "Bez jména"}</b>
-                      {navrhy.some((n) => n.id === c.id) && <span className="zk-stitek zk-stitek--pozor">možná duplicita</span>}
+                      <b>{c.name || tr("Bez jména")}</b>
+                      {navrhy.some((n) => n.id === c.id) && <span className="zk-stitek zk-stitek--pozor">{tr("možná duplicita")}</span>}
                       <span>{popisKarty(c)}</span>
                     </button>
                   ))}
-                  {vyber.length === 0 && <div className="zk-napoveda-pole">Nikoho takového nenacházím.</div>}
+                  {vyber.length === 0 && <div className="zk-napoveda-pole">{tr("Nikoho takového nenacházím.")}</div>}
                 </div>
               </>
             ) : cil && zdroj ? (
               <>
                 <div className="zk-slouceni-karty">
                   <div className="zk-slouceni-karta zk-slouceni-karta--cil" data-cil-slouceni>
-                    <small>Zůstane</small>
-                    <b>{cil.name || "Bez jména"}</b>
+                    <small>{tr("Zůstane")}</small>
+                    <b>{cil.name || tr("Bez jména")}</b>
                     <span>{popisKarty(cil)}</span>
                   </div>
-                  <Button size="sm" variant="ghost" aria-label="Prohodit, která karta zůstane" title="Prohodit" onClick={() => setProhozeno((p) => !p)}>⇄</Button>
+                  <Button size="sm" variant="ghost" aria-label={tr("Prohodit, která karta zůstane")} title={tr("Prohodit")} onClick={() => setProhozeno((p) => !p)}>⇄</Button>
                   <div className="zk-slouceni-karta" data-zdroj-slouceni>
-                    <small>Sloučí se a zmizí</small>
-                    <b>{zdroj.name || "Bez jména"}</b>
+                    <small>{tr("Sloučí se a zmizí")}</small>
+                    <b>{zdroj.name || tr("Bez jména")}</b>
                     <span>{popisKarty(zdroj)}</span>
                   </div>
                 </div>
 
-                <div className="zk-formular-skupina">Co se přesune</div>
+                <div className="zk-formular-skupina">{tr("Co se přesune")}</div>
                 <div className="zk-pruh zk-pruh--info" data-nahled-presunu style={{ margin: 0 }}>
                   {aktualniNahled?.chyba ? (
                     <span style={{ color: "var(--danger-text)" }}>{aktualniNahled.chyba}</span>
                   ) : aktualniNahled?.presun && nicKPresunu(aktualniNahled.presun, sFakturami) ? (
-                    <span>Z druhé karty nic nepřejde – nemá zakázky ani jiné záznamy. Sloučením jen zmizí.</span>
+                    <span>{tr("Z druhé karty nic nepřejde – nemá zakázky ani jiné záznamy. Sloučením jen zmizí.")}</span>
                   ) : aktualniNahled?.presun ? (
-                    <span>Na kartu „{cil.name}“ přejde: <b>{popisPresunu(aktualniNahled.presun, sFakturami)}</b>.</span>
+                    <span><Tr t="Na kartu „{jmeno}“ přejde: <b>{co}</b>." b={(o) => <b>{o}</b>} jmeno={cil.name} co={popisPresunu(aktualniNahled.presun, sFakturami)} /></span>
                   ) : (
-                    <span>Počítám…</span>
+                    <span>{tr("Počítám…")}</span>
                   )}
                 </div>
 
-                <div className="zk-formular-skupina">Údaje na sloučené kartě</div>
+                <div className="zk-formular-skupina">{tr("Údaje na sloučené kartě")}</div>
                 <div className="zk-slouceni-pole">
                   {radky.map((r) => {
                     const volba = volby[r.pole] ?? r.vychozi;
                     return (
                       <div key={r.pole} className="zk-slouceni-radek" data-pole-slouceni={r.pole}>
-                        <div className="zk-slouceni-radek__nazev">{r.nazev}</div>
+                        <div className="zk-slouceni-radek__nazev">{trD(r.nazev)}</div>
                         {r.volba ? (
-                          <div className="zk-slouceni-radek__volby" role="radiogroup" aria-label={r.nazev}>
+                          <div className="zk-slouceni-radek__volby" role="radiogroup" aria-label={trD(r.nazev)}>
                             {(r.pole === "note" ? (["cil", "zdroj", "oba"] as const) : (["cil", "zdroj"] as const)).map((v) => (
                               <label key={v} className="zk-slouceni-moznost">
                                 <input
@@ -220,14 +222,14 @@ export function SloucitZakazniky({ open, activeServiceId, cil: cilVychozi, zdroj
                                   checked={volba === v}
                                   onChange={() => setVolby((p) => ({ ...p, [r.pole]: v }))}
                                 />
-                                <span>{v === "oba" ? "Obě poznámky" : vyslednaHodnota(r, v)}</span>
+                                <span>{v === "oba" ? tr("Obě poznámky") : vyslednaHodnota(r, v)}</span>
                               </label>
                             ))}
                           </div>
                         ) : (
                           <div className="zk-slouceni-radek__hodnota">
                             {r.cil || r.zdroj}
-                            {!r.cil && <small> · převezme se</small>}
+                            {!r.cil && <small> {tr("· převezme se")}</small>}
                           </div>
                         )}
                       </div>
@@ -237,8 +239,7 @@ export function SloucitZakazniky({ open, activeServiceId, cil: cilVychozi, zdroj
 
                 {druhy && (
                   <div className="zk-napoveda-pole" data-druhy-telefon style={{ marginTop: 10 }}>
-                    Číslo {druhy} se zapíše do poznámky karty. Jeho SMS konverzace zůstane pod tímto číslem; pokud na něm zákazník
-                    odmítl SMS (STOP), platí odmítnutí i pro ponechané číslo.
+                    {tr("Číslo {telefon} se zapíše do poznámky karty. Jeho SMS konverzace zůstane pod tímto číslem; pokud na něm zákazník odmítl SMS (STOP), platí odmítnutí i pro ponechané číslo.", { telefon: druhy })}
                   </div>
                 )}
 
@@ -251,17 +252,17 @@ export function SloucitZakazniky({ open, activeServiceId, cil: cilVychozi, zdroj
         <div className="zk-okno__pata">
           {druha && !zdrojVychozi && (
             <Button variant="ghost" onClick={() => { setVybranyZdroj(null); setProhozeno(false); setVolby({}); }} disabled={slucuji}>
-              Jiná karta
+              {tr("Jiná karta")}
             </Button>
           )}
-          <Button onClick={zavrit} disabled={slucuji}>Zrušit</Button>
+          <Button onClick={zavrit} disabled={slucuji}>{tr("Zrušit")}</Button>
           <Button
             variant="primary"
             data-potvrdit-slouceni
             disabled={!cil || !zdroj || slucuji || !aktualniNahled?.presun}
             onClick={() => void sloucit()}
           >
-            {slucuji ? "Slučuji…" : "Sloučit"}
+            {slucuji ? tr("Slučuji…") : tr("Sloučit")}
           </Button>
         </div>
       </div>

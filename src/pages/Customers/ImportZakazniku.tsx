@@ -5,7 +5,9 @@ import { Button } from "../../components/ui";
 import { supabase } from "../../lib/supabaseClient";
 import { normalizePhone } from "../../lib/phone";
 import { POPIS_POLE, ZKRACENE_CISLO, odhadniMapovani, type CsvTabulka, type PoleZakaznika } from "../../lib/csv";
-import { nactiTabulku, spojJmenoAPrijmeni } from "../../lib/tabulkaZeSouboru";
+import { SPOJENE_JMENO, nactiTabulku, spojJmenoAPrijmeni } from "../../lib/tabulkaZeSouboru";
+import { tr, trD, trN } from "../../i18n/preklad";
+import { Tr } from "../../i18n/Tr";
 
 /**
  * Import zákazníků z CSV – přechod z jiného systému (MyRepair, Zakázkový
@@ -71,12 +73,12 @@ export function ImportZakazniku({
     try {
       t = spojJmenoAPrijmeni(await nactiTabulku(soubor));
     } catch (e) {
-      setChyba(e instanceof Error ? srozumitelnaChyba(e.message) : "Soubor se nepodařilo přečíst.");
+      setChyba(e instanceof Error ? srozumitelnaChyba(e.message) : tr("Soubor se nepodařilo přečíst."));
       setTabulka(null);
       return;
     }
     if (t.hlavicka.length === 0 || t.radky.length === 0) {
-      setChyba("Soubor je prázdný nebo v něm chybí hlavička se sloupci.");
+      setChyba(tr("Soubor je prázdný nebo v něm chybí hlavička se sloupci."));
       setTabulka(null);
       return;
     }
@@ -181,18 +183,18 @@ export function ImportZakazniku({
       <div style={{ background: "var(--panel)", color: "var(--text)", borderRadius: 14, border: "1px solid var(--border)", padding: 20, width: "min(100%, 860px)", maxHeight: "90vh", overflow: "auto", display: "grid", gap: 14, boxShadow: "0 20px 60px rgba(0,0,0,0.35)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
           <div>
-            <h2 id="import-zakazniku-nadpis" style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Import zákazníků ze souboru</h2>
+            <h2 id="import-zakazniku-nadpis" style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>{tr("Import zákazníků ze souboru")}</h2>
             <div style={{ color: "var(--muted)", fontSize: 13, marginTop: 4 }}>
-              Export z jiného systému nebo tabulka z Excelu. První řádek jsou názvy sloupců. Zákazník, jehož telefon už máte, se přeskočí.
+              {tr("Export z jiného systému nebo tabulka z Excelu. První řádek jsou názvy sloupců. Zákazník, jehož telefon už máte, se přeskočí.")}
             </div>
           </div>
-          <Button size="sm" variant="ghost" onClick={onClose} disabled={bezi}>Zavřít</Button>
+          <Button size="sm" variant="ghost" onClick={onClose} disabled={bezi}>{tr("Zavřít")}</Button>
         </div>
 
         {!vysledek && (
           <label style={{ display: "grid", gap: 6, fontSize: 13 }}>
-            <span style={{ color: "var(--muted)" }}>Soubor (Excel .xlsx, CSV nebo TXT)</span>
-            <input type="file" accept=".csv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="Soubor CSV" disabled={bezi} onChange={(e) => { const f = e.target.files?.[0]; if (f) void nactiSoubor(f); }} style={{ ...input, padding: "8px 10px", cursor: "pointer" }} />
+            <span style={{ color: "var(--muted)" }}>{tr("Soubor (Excel .xlsx, CSV nebo TXT)")}</span>
+            <input type="file" accept=".csv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label={tr("Soubor CSV")} disabled={bezi} onChange={(e) => { const f = e.target.files?.[0]; if (f) void nactiSoubor(f); }} style={{ ...input, padding: "8px 10px", cursor: "pointer" }} />
           </label>
         )}
         {chyba && <div role="alert" style={{ color: "#dc2626", fontSize: 13 }}>{chyba}</div>}
@@ -200,7 +202,7 @@ export function ImportZakazniku({
         {tabulka && priprava && !vysledek && (
           <>
             <div style={{ fontSize: 13, color: "var(--muted)" }}>
-              {nazevSouboru} · {tabulka.radky.length} řádků · oddělovač „{tabulka.oddelovac === "\t" ? "tabulátor" : tabulka.oddelovac}“
+              {tr("{soubor} · {pocet} řádků · oddělovač „{oddelovac}“", { soubor: nazevSouboru, pocet: tabulka.radky.length, oddelovac: tabulka.oddelovac === "\t" ? tr("tabulátor") : tabulka.oddelovac })}
             </div>
             <div style={{ overflowX: "auto" }}>
               <table style={{ borderCollapse: "collapse", fontSize: 12, minWidth: "100%" }}>
@@ -208,10 +210,10 @@ export function ImportZakazniku({
                   <tr>
                     {tabulka.hlavicka.map((h, i) => (
                       <th key={i} style={{ textAlign: "left", padding: "6px 6px", borderBottom: "1px solid var(--border)", verticalAlign: "top", minWidth: 140 }}>
-                        <div style={{ fontWeight: 700, marginBottom: 4, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 200 }}>{h || `Sloupec ${i + 1}`}</div>
-                        <select aria-label={`Význam sloupce ${h || i + 1}`} value={mapovani[i] ?? ""} onChange={(e) => setMapovani((prev) => prev.map((m, j) => (j === i ? ((e.target.value || null) as PoleZakaznika | null) : m)))} style={input}>
-                          <option value="">– nepoužít –</option>
-                          {POLE.map((p) => <option key={p} value={p}>{POPIS_POLE[p]}</option>)}
+                        <div style={{ fontWeight: 700, marginBottom: 4, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 200 }}>{h === SPOJENE_JMENO ? trD(h) : h || tr("Sloupec {cislo}", { cislo: i + 1 })}</div>
+                        <select aria-label={tr("Význam sloupce {sloupec}", { sloupec: h === SPOJENE_JMENO ? trD(h) : h || i + 1 })} value={mapovani[i] ?? ""} onChange={(e) => setMapovani((prev) => prev.map((m, j) => (j === i ? ((e.target.value || null) as PoleZakaznika | null) : m)))} style={input}>
+                          <option value="">{tr("– nepoužít –")}</option>
+                          {POLE.map((p) => <option key={p} value={p}>{trD(POPIS_POLE[p])}</option>)}
                         </select>
                       </th>
                     ))}
@@ -228,17 +230,17 @@ export function ImportZakazniku({
                 </tbody>
               </table>
             </div>
-            {!maJmeno && <div role="alert" style={{ color: "#dc2626", fontSize: 13 }}>Určete, který sloupec je jméno (nebo firma).</div>}
+            {!maJmeno && <div role="alert" style={{ color: "#dc2626", fontSize: 13 }}>{tr("Určete, který sloupec je jméno (nebo firma).")}</div>}
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
               <div style={{ fontSize: 13 }}>
-                <b>{priprava.novych}</b> nových
-                {priprava.existuje > 0 ? <> · <b>{priprava.existuje}</b> už máte (přeskočí se)</> : null}
-                {priprava.bezTelefonu > 0 ? <> · <b>{priprava.bezTelefonu}</b> bez telefonu (založí se, duplicity se u nich nepoznají)</> : null}
-                {priprava.zkracenych > 0 ? <div style={{ marginTop: 4 }}>Počet telefonů, které Excel zkrátil (třeba 4,2E+11): <b>{priprava.zkracenych}</b>. Neuloží se. Nastavte v Excelu sloupci formát Text nebo Číslo a uložte soubor znovu.</div> : null}
-                {priprava.prazdnych > 0 ? <> · {priprava.prazdnych} prázdných řádků</> : null}
+                <Tr t="<b>{pocet}</b> nových" b={(o) => <b>{o}</b>} pocet={priprava.novych} />
+                {priprava.existuje > 0 ? <> · <Tr t="<b>{pocet}</b> už máte (přeskočí se)" b={(o) => <b>{o}</b>} pocet={priprava.existuje} /></> : null}
+                {priprava.bezTelefonu > 0 ? <> · <Tr t="<b>{pocet}</b> bez telefonu (založí se, duplicity se u nich nepoznají)" b={(o) => <b>{o}</b>} pocet={priprava.bezTelefonu} /></> : null}
+                {priprava.zkracenych > 0 ? <div style={{ marginTop: 4 }}><Tr t="Počet telefonů, které Excel zkrátil (třeba 4,2E+11): <b>{pocet}</b>. Neuloží se. Nastavte v Excelu sloupci formát Text nebo Číslo a uložte soubor znovu." b={(o) => <b>{o}</b>} pocet={priprava.zkracenych} /></div> : null}
+                {priprava.prazdnych > 0 ? <> · {tr("{pocet} prázdných řádků", { pocet: priprava.prazdnych })}</> : null}
               </div>
               <Button variant="primary" onClick={() => void importovat()} disabled={bezi || !maJmeno || priprava.novych + priprava.bezTelefonu === 0}>
-                {bezi ? `Importuji… ${postup} %` : `Importovat ${priprava.novych + priprava.bezTelefonu} zákazníků`}
+                {bezi ? tr("Importuji… {postup} %", { postup }) : trN(priprava.novych + priprava.bezTelefonu, "Importovat {n} zákazníků", "Importovat {n} zákazníků", "Importovat {n} zákazníků")}
               </Button>
             </div>
           </>
@@ -246,9 +248,14 @@ export function ImportZakazniku({
 
         {vysledek && (
           <div style={{ display: "grid", gap: 8, fontSize: 14 }}>
-            <div style={{ fontWeight: 800 }}>Hotovo</div>
-            <div>Založeno <b>{vysledek.novych}</b> zákazníků{vysledek.preskoceno > 0 ? `, ${vysledek.preskoceno} přeskočeno (telefon už v servisu byl)` : ""}{vysledek.bezTelefonu > 0 ? `, z toho ${vysledek.bezTelefonu} bez telefonu` : ""}{vysledek.chyb > 0 ? `, ${vysledek.chyb} se nepodařilo uložit` : ""}.</div>
-            <div><Button variant="primary" onClick={onClose}>Zavřít</Button></div>
+            <div style={{ fontWeight: 800 }}>{tr("Hotovo")}</div>
+            <div>
+              <Tr t="Založeno <b>{pocet}</b> zákazníků" b={(o) => <b>{o}</b>} pocet={vysledek.novych} />
+              {vysledek.preskoceno > 0 ? tr(", {pocet} přeskočeno (telefon už v servisu byl)", { pocet: vysledek.preskoceno }) : ""}
+              {vysledek.bezTelefonu > 0 ? tr(", z toho {pocet} bez telefonu", { pocet: vysledek.bezTelefonu }) : ""}
+              {vysledek.chyb > 0 ? tr(", {pocet} se nepodařilo uložit", { pocet: vysledek.chyb }) : ""}.
+            </div>
+            <div><Button variant="primary" onClick={onClose}>{tr("Zavřít")}</Button></div>
           </div>
         )}
       </div>

@@ -4,6 +4,7 @@ import { ulozNaPozdeji, jeTrvalaChyba, primyZapis } from "../../../lib/frontaZap
 import { showToast } from "../../../components/Toast";
 import { normalizePhone } from "../../../lib/phone";
 import { type CustomerRecord } from "../CustomerList";
+import { tr } from "../../../i18n/preklad";
 
 export type EditDraft = {
   name: string;
@@ -95,7 +96,7 @@ export function useCustomerActions({ activeServiceId, onSave, onKolize }: UseCus
         return;
       }
     }
-    showToast("Zákazník s tímto telefonním číslem už existuje", "error");
+    showToast(tr("Zákazník s tímto telefonním číslem už existuje"), "error");
   };
 
   /**
@@ -130,12 +131,12 @@ export function useCustomerActions({ activeServiceId, onSave, onKolize }: UseCus
           await ohlasKolizi(telefon);
           return null;
         }
-        showToast("Zákazníka se nepodařilo založit: " + (error.message || "neznámá chyba"), "error");
+        showToast(tr("Zákazníka se nepodařilo založit: {chyba}", { chyba: error.message || tr("neznámá chyba") }), "error");
         return null;
       }
       const novy = mapSupabaseCustomerToCustomerRecord(data);
       onSave(novy, novy.id);
-      showToast("Zákazník založen", "success");
+      showToast(tr("Zákazník založen"), "success");
       return novy.id;
     } finally {
       setIsSaving(false);
@@ -261,11 +262,11 @@ export function useCustomerActions({ activeServiceId, onSave, onKolize }: UseCus
             tabulka: "customers",
             id: customer.id,
             data: payload,
-            popis: `Zákazník · ${editDraft.name.trim() || customer.name || "detail"}`,
+            popis: tr("Zákazník · {jmeno}", { jmeno: editDraft.name.trim() || customer.name || "detail" }),
             serviceId: activeServiceId,
             chyba: error,
           });
-          showToast("Spojení vypadlo – změny zákazníka se uloží samy, jakmile bude připojení. Neztratí se.", "info");
+          showToast(tr("Spojení vypadlo – změny zákazníka se uloží samy, jakmile bude připojení. Neztratí se."), "info");
           // Na obrazovce ať je hned to, co člověk zadal; do databáze to dojde z fronty.
           const nowIso = new Date().toISOString();
           onSave(
@@ -288,14 +289,14 @@ export function useCustomerActions({ activeServiceId, onSave, onKolize }: UseCus
           return true; // Okno se zavře – změna není ztracená, jen čeká ve frontě.
         }
 
-        showToast("Chyba při ukládání zákazníka: " + (error.message || "Neznámá chyba"), "error");
+        showToast(tr("Chyba při ukládání zákazníka: {chyba}", { chyba: error.message || tr("Neznámá chyba") }), "error");
         return false; // Don't close modal on error
       }
 
       // Detect conflict: no error but no data returned (0 rows updated due to version mismatch)
       if (!data && expectedVersion !== undefined) {
         console.warn("[Customers] CONFLICT DETECTED - no data returned, version mismatch likely");
-        showToast("Zákazníka mezitím upravil někdo jiný. Vaše rozepsané údaje jsem nechal v okně – zkontrolujte je a uložte znovu.", "error");
+        showToast(tr("Zákazníka mezitím upravil někdo jiný. Vaše rozepsané údaje jsem nechal v okně – zkontrolujte je a uložte znovu."), "error");
 
         // Re-fetch the customer from DB
         try {
@@ -342,7 +343,7 @@ export function useCustomerActions({ activeServiceId, onSave, onKolize }: UseCus
 
       if (!data) {
         console.error("[Customers] update returned no data (and no version check was used)");
-        showToast("Chyba: server nevrátil data", "error");
+        showToast(tr("Chyba: server nevrátil data"), "error");
         return false; // Don't close modal
       }
 
@@ -389,7 +390,7 @@ export function useCustomerActions({ activeServiceId, onSave, onKolize }: UseCus
 
       const finalCustomerId = data.id || nextId || customer.id;
       onSave(updatedCustomer, finalCustomerId);
-      showToast("Uloženo", "success");
+      showToast(tr("Uloženo"), "success");
       return true; // Success - close modal
     } finally {
       setIsSaving(false);

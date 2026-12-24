@@ -4,6 +4,7 @@ import { reportError } from "../../lib/reportError";
 import { nactiNeposilatRecenze, ulozNeposilatRecenze } from "../../lib/recenze";
 import { useActiveRole } from "../../hooks/useActiveRole";
 import type { CustomerRecord } from "./CustomerList";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Přepínač „Neposílat žádosti o recenzi“ v detailu zákazníka.
@@ -48,21 +49,21 @@ export function NeposilatRecenze({
     setUkladam(false);
     if (!res.ok) {
       setHodnota(!dalsi);
-      reportError({ code: "customers.review_opt_out_failed", error: res.error, userMessage: "Změnu se nepodařilo uložit", source: "Customers.NeposilatRecenze", serviceId: activeServiceId });
+      reportError({ code: "customers.review_opt_out_failed", error: res.error, userMessage: tr("Změnu se nepodařilo uložit"), source: "Customers.NeposilatRecenze", serviceId: activeServiceId });
       return;
     }
     if (res.version != null) onVersion(res.version);
-    showToast(dalsi ? "Zákazník nedostane žádost o recenzi" : "Žádosti o recenzi zapnuty", "success");
+    showToast(dalsi ? tr("Zákazník nedostane žádost o recenzi") : tr("Žádosti o recenzi zapnuty"), "success");
   };
 
   return (
     <label
-      title={smiUpravit ? undefined : "Nemáte oprávnění upravovat zákazníky"}
+      title={smiUpravit ? undefined : tr("Nemáte oprávnění upravovat zákazníky")}
       style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: 10, alignItems: "center", padding: "10px 0 2px", fontSize: 13, color: "var(--text)", cursor: smiUpravit ? "pointer" : "not-allowed", opacity: smiUpravit ? 1 : 0.6 }}
     >
       <span>
-        <b>Neposílat žádosti o recenzi</b>
-        <span style={{ display: "block", color: "var(--muted)", fontSize: 12 }}>Automatizace v Nastavení → Komunikace se zákazníkem</span>
+        <b>{tr("Neposílat žádosti o recenzi")}</b>
+        <span style={{ display: "block", color: "var(--muted)", fontSize: 12 }}>{tr("Automatizace v Nastavení → Komunikace se zákazníkem")}</span>
       </span>
       <input
         type="checkbox"

@@ -30,6 +30,8 @@ import {
 import "./Customers/zakaznici.css";
 import { useNovyVzhled } from "../theme/useNovyVzhled";
 import { PanelZaznamu, RadekSipek } from "../components/PanelZaznamu";
+import { tr, trN } from "../i18n/preklad";
+import { cisloText } from "../i18n/format";
 
 type CustomersProps = {
   activeServiceId: string | null;
@@ -224,7 +226,7 @@ export default function Customers({
       } catch (err) {
         if (zruseno) return;
         console.error("[Customers] Error loading customers:", err);
-        setCustomersError(err instanceof Error ? err.message : "Neznámá chyba při načítání zákazníků");
+        setCustomersError(err instanceof Error ? err.message : tr("Neznámá chyba při načítání zákazníků"));
         setCustomers([]);
       } finally {
         if (!zruseno) setCustomersLoading(false);
@@ -432,20 +434,20 @@ export default function Customers({
         .select("id");
       if (error) throw error;
       if (!smazanoOpravdu(data)) {
-        showToast("Zákazník se nesmazal – nemáte oprávnění „Správa zákazníků“, nebo už neexistuje.", "error");
+        showToast(tr("Zákazník se nesmazal – nemáte oprávnění „Správa zákazníků“, nebo už neexistuje."), "error");
         throw new Error("customer_not_deleted");
       }
-      showToast("Zákazník smazán", "success");
+      showToast(tr("Zákazník smazán"), "success");
       setCustomers((prev) => prev.filter((c) => c.id !== customerId));
       setZakazkyServisu((prev) => prev.filter((z) => z.customerId !== customerId));
       if (openId === customerId) setOpenId(null);
     } catch (err) {
       if (err instanceof Error && err.message === "customer_not_deleted") throw err;
-      const zprava = err instanceof Error ? err.message : "Neznámá chyba";
+      const zprava = err instanceof Error ? err.message : tr("Neznámá chyba");
       reportError({
         code: "customers.error_message_failed",
         error: err,
-        userMessage: `Chyba při mazání zákazníka: ${zprava}`,
+        userMessage: tr("Chyba při mazání zákazníka: {chyba}", { chyba: zprava }),
         source: "Customers.errorMessage",
       });
       throw err;
@@ -476,7 +478,7 @@ export default function Customers({
           .select("tag_id");
     // Bez práva RLS zápis tiše odmítne (prázdné pole) – nehlásit úspěch.
     if (error || (!prirazeno && !smazanoOpravdu(data))) {
-      showToast(prirazeno ? "Štítek se nepodařilo přiřadit." : "Štítek se nepodařilo odebrat.", "error");
+      showToast(prirazeno ? tr("Štítek se nepodařilo přiřadit.") : tr("Štítek se nepodařilo odebrat."), "error");
       return;
     }
     setVazbyStitku((prev) => {
@@ -497,7 +499,7 @@ export default function Customers({
       .single();
     if (error || !data) {
       showToast(
-        (error as { code?: string } | null)?.code === "23505" ? `Štítek „${nazev}“ už existuje.` : "Štítek se nepodařilo založit.",
+        (error as { code?: string } | null)?.code === "23505" ? tr("Štítek „{nazev}“ už existuje.", { nazev }) : tr("Štítek se nepodařilo založit."),
         "error",
       );
       return null;
@@ -511,7 +513,7 @@ export default function Customers({
   const poSlouceni = useCallback(async (cilId: string, presun: PresunSlouceni | null) => {
     setSlouceni(null);
     showToast(
-      presun && !nicKPresunu(presun, maModul("invoices")) ? `Sloučeno. Přešlo: ${popisPresunu(presun, maModul("invoices"))}.` : "Zákazníci sloučeni.",
+      presun && !nicKPresunu(presun, maModul("invoices")) ? tr("Sloučeno. Přešlo: {co}.", { co: popisPresunu(presun, maModul("invoices")) }) : tr("Zákazníci sloučeni."),
       "success",
     );
     setReloadTick((t) => t + 1);
@@ -531,16 +533,18 @@ export default function Customers({
       );
       if (error) {
         const zprava = (error as { message?: string }).message ?? "";
-        showToast(zprava.includes("vlastník nebo správce") ? "Export smí jen vlastník nebo správce servisu." : "Export se nepodařil. Zkuste to znovu.", "error");
+        const chybiPravo = zprava.includes("vlastník nebo správce"); // bez-prekladu: hláška z databáze
+
+        showToast(chybiPravo ? tr("Export smí jen vlastník nebo správce servisu.") : tr("Export se nepodařil. Zkuste to znovu."), "error");
         return;
       }
       // Méně řádků, než server napočítal = něco se cestou ztratilo. Neúplný soubor nestahovat.
       if (!exportUplny(data)) {
-        showToast("Export se nenačetl celý. Zkuste to znovu.", "error");
+        showToast(tr("Export se nenačetl celý. Zkuste to znovu."), "error");
         return;
       }
       stahnoutSoubor(sestavCsv(data), `zakaznici-${new Date().toISOString().slice(0, 10)}.csv`, "text/csv;charset=utf-8");
-      showToast(`Exportováno: ${pocetZakazniku(data.length)}`, "success");
+      showToast(tr("Exportováno: {pocet}", { pocet: pocetZakazniku(data.length) }), "success");
     } finally {
       setExportuji(false);
     }
@@ -567,51 +571,51 @@ export default function Customers({
       {!naKarte && (
         <div className="zk-hlavicka">
           <div style={{ marginRight: "auto", minWidth: 0 }}>
-            <h1 className="zk-nadpis">Zákazníci</h1>
+            <h1 className="zk-nadpis">{tr("Zákazníci")}</h1>
             {customers.length > 0 && (
               <div className="zk-podnadpis">
                 {pocetZakazniku(customers.length)}
-                {otevreneCelkem > 0 && ` · ${otevreneCelkem.toLocaleString("cs-CZ")} s otevřenou zakázkou`}
+                {otevreneCelkem > 0 && tr(" · {pocet} s otevřenou zakázkou", { pocet: cisloText(otevreneCelkem) })}
               </div>
             )}
           </div>
           <div className="zk-akce">
             {!isNarrow && (
-              <Button variant="ghost" size="sm" title="Zákazníci v Kontaktech telefonu – aktualizují se sami" onClick={doTelefonu}>
-                Do telefonu
+              <Button variant="ghost" size="sm" title={tr("Zákazníci v Kontaktech telefonu – aktualizují se sami")} onClick={doTelefonu}>
+                {tr("Do telefonu")}
               </Button>
             )}
             {!isNarrow && smiExportovat && customers.length > 0 && (
-              <Button size="sm" variant="ghost" data-export-zakazniku disabled={exportuji} onClick={() => void exportovat()} title="Všichni zákazníci do souboru CSV (Excel)">
-                {exportuji ? "Exportuji…" : "Export CSV"}
+              <Button size="sm" variant="ghost" data-export-zakazniku disabled={exportuji} onClick={() => void exportovat()} title={tr("Všichni zákazníci do souboru CSV (Excel)")}>
+                {exportuji ? tr("Exportuji…") : tr("Export CSV")}
               </Button>
             )}
             {!isNarrow && smiUpravovat && (
-              <Button data-tour="customers-import" size="sm" onClick={() => setImportOpen(true)} title="Nahrát zákazníky z Excelu nebo CSV (třeba export z jiného programu)">
-                Import ze souboru
+              <Button data-tour="customers-import" size="sm" onClick={() => setImportOpen(true)} title={tr("Nahrát zákazníky z Excelu nebo CSV (třeba export z jiného programu)")}>
+                {tr("Import ze souboru")}
               </Button>
             )}
             {smiUpravovat && (
               <Button variant="primary" size="sm" data-novy-zakaznik onClick={() => { setKolize(null); setFormular("novy"); }}>
-                + Zákazník
+                {tr("+ Zákazník")}
               </Button>
             )}
             {isNarrow && (
-              <MenuTecky popis="Další akce se zákazníky">
+              <MenuTecky popis={tr("Další akce se zákazníky")}>
                 {(zavrit) => (
                   <>
                     {smiUpravovat && (
                       <button type="button" data-tour="customers-import" className="zk-menu__polozka" role="menuitem" onClick={() => { zavrit(); setImportOpen(true); }}>
-                        Import ze souboru
+                        {tr("Import ze souboru")}
                       </button>
                     )}
                     {smiExportovat && customers.length > 0 && (
                       <button type="button" data-export-zakazniku className="zk-menu__polozka" role="menuitem" disabled={exportuji} onClick={() => { zavrit(); void exportovat(); }}>
-                        Export CSV
+                        {tr("Export CSV")}
                       </button>
                     )}
                     <button type="button" className="zk-menu__polozka" role="menuitem" onClick={() => { zavrit(); doTelefonu(); }}>
-                      Zákazníci do telefonu
+                      {tr("Zákazníci do telefonu")}
                     </button>
                   </>
                 )}
@@ -628,7 +632,7 @@ export default function Customers({
         existujiciTelefony={new Set(customers.map((c) => normalizePhone(c.phone)).filter((p): p is string => !!p))}
         onHotovo={(v) => {
           setReloadTick((t) => t + 1);
-          showToast(v.novych > 0 ? `Založeno ${v.novych} zákazníků` : "Žádný nový zákazník", v.chyb > 0 ? "error" : "success");
+          showToast(v.novych > 0 ? trN(v.novych, "Založeno {n} zákazníků", "Založeno {n} zákazníků", "Založeno {n} zákazníků") : tr("Žádný nový zákazník"), v.chyb > 0 ? "error" : "success");
         }}
       />
 
@@ -697,7 +701,7 @@ export default function Customers({
           );
           if (vPanelu) {
             return selectedCustomer && openId ? (
-              <PanelZaznamu nazev="Karta zákazníka" ceho="zákazník" poradi={poradi} otevreny={openId} onOtevrit={otevrit} onZavrit={() => setOpenId(null)} blokovano={dialogOtevreny}>
+              <PanelZaznamu nazev={tr("Karta zákazníka")} ceho={tr("zákazník")} poradi={poradi} otevreny={openId} onOtevrit={otevrit} onZavrit={() => setOpenId(null)} blokovano={dialogOtevreny}>
                 {karta}
               </PanelZaznamu>
             ) : null;
@@ -705,7 +709,7 @@ export default function Customers({
           /* Původní vzhled: karta zůstává ve sloupci vedle seznamu, šipky jsou nad ní. */
           return !isNarrow || selectedCustomer ? (
             <div style={{ minWidth: 0 }}>
-              {!isNarrow && selectedCustomer && openId && <RadekSipek ceho="zákazník" poradi={poradi} otevreny={openId} onOtevrit={otevrit} />}
+              {!isNarrow && selectedCustomer && openId && <RadekSipek ceho={tr("zákazník")} poradi={poradi} otevreny={openId} onOtevrit={otevrit} />}
               {karta}
             </div>
           ) : null;

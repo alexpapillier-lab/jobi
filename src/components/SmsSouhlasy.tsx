@@ -11,6 +11,9 @@ import {
   zneniSouhlasu,
   type DruhSouhlasu,
 } from "../../supabase/functions/_shared/smsSouhlas";
+import { tr, trD } from "../i18n/preklad";
+import { jazyk } from "../i18n/jazyk";
+import { localeJazyka } from "../i18n/format";
 
 /**
  * Komunikační preference zákazníka pro SMS (evidence `sms_souhlasy`).
@@ -30,7 +33,7 @@ type Stav = {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- RPC nejsou v generovaných typech
 const rpc = (fn: string, args: Record<string, unknown>) => (supabase as any).rpc(fn, args) as Promise<{ data: unknown; error: { message?: string } | null }>;
 
-const datum = (iso: string) => new Date(iso).toLocaleString("cs-CZ", { dateStyle: "short", timeStyle: "short" });
+const datum = (iso: string) => new Date(iso).toLocaleString(localeJazyka(), { dateStyle: jazyk() === "cs" ? "short" : "medium", timeStyle: "short" });
 
 export function SmsSouhlasy({
   serviceId,
@@ -59,7 +62,7 @@ export function SmsSouhlasy({
   const nacti = useCallback(async () => {
     if (!supabase || !serviceId || !platny) return;
     const { data, error } = await rpc("sms_souhlasy_stav", { p_service: serviceId, p_telefon: e164 });
-    if (error) { setChyba("Souhlasy se nepodařilo načíst."); return; }
+    if (error) { setChyba(tr("Souhlasy se nepodařilo načíst.")); return; }
     setChyba(null);
     if (e164) setNacteno({ telefon: e164, stav: data as Stav });
   }, [serviceId, e164, platny]);
@@ -71,7 +74,7 @@ export function SmsSouhlasy({
   const zapis = async (druh: DruhSouhlasu, udelen: boolean) => {
     if (!supabase) return;
     if (udelen && zpusob === "karta_zakaznika" && !doklad.trim()) {
-      showToast("Uveďte, čím je souhlas doložen.", "error");
+      showToast(tr("Uveďte, čím je souhlas doložen."), "error");
       return;
     }
     setUkladam(true);
@@ -85,10 +88,10 @@ export function SmsSouhlasy({
       p_doklad: zpusob === "prijem_zakazky" ? { ticket_id: ticketId } : udelen ? { poznamka: doklad.trim() } : {},
     });
     setUkladam(false);
-    if (error) { showToast(error.message || "Nepodařilo se uložit.", "error"); return; }
+    if (error) { showToast(error.message || tr("Nepodařilo se uložit."), "error"); return; }
     setZaznam(null);
     setDoklad("");
-    showToast(udelen ? "Souhlas zaznamenán" : "Odvolání zaznamenáno", "success");
+    showToast(udelen ? tr("Souhlas zaznamenán") : tr("Odvolání zaznamenáno"), "success");
     // Chat nad tímhle panelem si podle toho přepočítá upozornění u pole zprávy.
     window.dispatchEvent(new CustomEvent(UDALOST_SMS_SOUHLAS, { detail: { telefon: e164 } }));
     void nacti();
@@ -96,51 +99,51 @@ export function SmsSouhlasy({
 
   return (
     <div style={{ marginTop: 12, padding: 12, borderRadius: 12, border: "1px solid var(--border)", background: "var(--panel)" }}>
-      <div style={{ fontWeight: 900, fontSize: 12, color: "var(--muted)" }}>Souhlasy se SMS</div>
-      {chyba && !stav && <div style={{ fontSize: 12, color: "var(--danger-text)", marginTop: 6 }}>{chyba} <button type="button" onClick={() => void nacti()} style={{ background: "none", border: 0, padding: 0, font: "inherit", fontWeight: 700, color: "inherit", textDecoration: "underline", cursor: "pointer" }}>Zkusit znovu</button></div>}
+      <div style={{ fontWeight: 900, fontSize: 12, color: "var(--muted)" }}>{tr("Souhlasy se SMS")}</div>
+      {chyba && !stav && <div style={{ fontSize: 12, color: "var(--danger-text)", marginTop: 6 }}>{chyba} <button type="button" onClick={() => void nacti()} style={{ background: "none", border: 0, padding: 0, font: "inherit", fontWeight: 700, color: "inherit", textDecoration: "underline", cursor: "pointer" }}>{tr("Zkusit znovu")}</button></div>}
       {DRUHY_SOUHLASU.map((druh) => {
         const a = stav?.aktualni?.[druh];
         const popis = !stav
-          ? (chyba ? "Nezjištěno" : "Zjišťuji…")
+          ? (chyba ? tr("Nezjištěno") : tr("Zjišťuji…"))
           : a
-          ? `${a.udelen ? "Udělen" : "Odvolán"} ${datum(a.at)} ${POPIS_ZPUSOBU[a.zpusob] ?? a.zpusob}`
-          : druh === "servisni" ? "Bez souhlasu – neposílají se (jen ruční odpověď na zprávu zákazníka do 24 h)" : "Bez souhlasu – neposílají se";
+          ? `${a.udelen ? tr("Udělen") : tr("Odvolán")} ${datum(a.at)} ${trD(POPIS_ZPUSOBU[a.zpusob] ?? a.zpusob)}`
+          : druh === "servisni" ? tr("Bez souhlasu – neposílají se (jen ruční odpověď na zprávu zákazníka do 24 h)") : tr("Bez souhlasu – neposílají se");
         return (
           <div key={druh} style={{ marginTop: 8, fontSize: 13 }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               <div>
-                <strong>{NAZEV_DRUHU[druh]}</strong>
+                <strong>{trD(NAZEV_DRUHU[druh])}</strong>
                 <div style={{ fontSize: 12, color: a && !a.udelen ? "var(--danger)" : "var(--muted)" }}>{popis}</div>
               </div>
               <div style={{ display: "flex", gap: 6 }}>
                 {stav && !(a?.udelen) && (
                   <button type="button" disabled={ukladam} onClick={() => setZaznam(zaznam === druh ? null : druh)} className="ui-btn ui-btn--soft ui-btn--sm">
-                    Zaznamenat souhlas
+                    {tr("Zaznamenat souhlas")}
                   </button>
                 )}
                 {a?.udelen && (
                   <button type="button" disabled={ukladam} onClick={() => void zapis(druh, false)} className="ui-btn ui-btn--soft ui-btn--sm">
-                    Odvolat
+                    {tr("Odvolat")}
                   </button>
                 )}
               </div>
             </div>
             {zaznam === druh && (
               <div style={{ marginTop: 6, padding: 8, borderRadius: 8, background: "var(--panel-2)", fontSize: 12 }}>
-                <div>Znění: „{zneniSouhlasu(druh, nazevServisu ?? "")}“</div>
+                <div>{tr("Znění: „{zneni}“", { zneni: zneniSouhlasu(druh, nazevServisu ?? "") })}</div>
                 {zpusob === "karta_zakaznika" ? (
                   <input
                     value={doklad}
                     onChange={(e) => setDoklad(e.target.value)}
-                    placeholder="Čím je doloženo (např. podepsaný formulář ze 12. 12.)"
+                    placeholder={tr("Čím je doloženo (např. podepsaný formulář ze 12. 12.)")}
                     style={{ marginTop: 6, width: "100%" }}
                     maxLength={300}
                   />
                 ) : (
-                  <div style={{ marginTop: 6, color: "var(--muted)" }}>Zákazník souhlasil při příjmu této zakázky (doklad: zakázka).</div>
+                  <div style={{ marginTop: 6, color: "var(--muted)" }}>{tr("Zákazník souhlasil při příjmu této zakázky (doklad: zakázka).")}</div>
                 )}
                 <button type="button" disabled={ukladam} onClick={() => void zapis(druh, true)} className="ui-btn ui-btn--primary ui-btn--sm" style={{ marginTop: 6 }}>
-                  Uložit souhlas
+                  {tr("Uložit souhlas")}
                 </button>
               </div>
             )}
@@ -150,15 +153,15 @@ export function SmsSouhlasy({
       {!!stav?.historie?.length && (
         <div style={{ marginTop: 8 }}>
           <button type="button" onClick={() => setHistorie(!historie)} className="ui-btn ui-btn--soft ui-btn--sm">
-            {historie ? "Skrýt historii" : `Historie (${stav.historie.length})`}
+            {historie ? tr("Skrýt historii") : tr("Historie ({pocet})", { pocet: stav.historie.length })}
           </button>
           {historie && (
             <ul style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: 12, color: "var(--muted)" }}>
               {stav.historie.map((h, i) => (
                 <li key={i}>
-                  {datum(h.at)} · {NAZEV_DRUHU[h.druh]} · {h.udelen ? "udělen" : "odvolán"} {POPIS_ZPUSOBU[h.zpusob] ?? h.zpusob}
+                  {datum(h.at)} · {trD(NAZEV_DRUHU[h.druh])} · {h.udelen ? tr("udělen") : tr("odvolán")} {trD(POPIS_ZPUSOBU[h.zpusob] ?? h.zpusob)}
                   {h.zneni ? ` · „${h.zneni}“` : ""}
-                  {typeof h.doklad?.poznamka === "string" ? ` · doklad: ${h.doklad.poznamka}` : ""}
+                  {typeof h.doklad?.poznamka === "string" ? tr(" · doklad: {doklad}", { doklad: h.doklad.poznamka }) : ""}
                 </li>
               ))}
             </ul>

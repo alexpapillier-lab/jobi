@@ -70,13 +70,16 @@ function zbylaCestina(seznam: string[], dat: string[]): string[] {
   const slovnik = en as Record<string, string>;
   return seznam.filter((t) => {
     const cisty = t.replace(/^@[\w-]+: /, "").trim();
-    if (slovnik[cisty] && slovnik[cisty] !== cisty && !Object.values(slovnik).includes(cisty) && !dat.includes(cisty)) return true;
+    if (dat.includes(cisty)) return false;
+    if (slovnik[cisty] && slovnik[cisty] !== cisty && !Object.values(slovnik).includes(cisty)) return true;
+    // Iniciály v kolečku.
+    if (/^\p{Lu}{1,2}$/u.test(cisty)) return false;
     // Měna patří k zemi servisu, ne k jazyku: „1 490 Kč“ zůstává.
     // Klávesa zkratky (⌘+ř) je místo na klávesnici, ne text.
     let zbytek = cisty.replace(/Kč/g, "").replace(/(⌘|Ctrl)\+\S$/, "");
     for (const d of dat) if (CESKY.test(d)) zbytek = zbytek.split(d).join("");
     // Krátká slova bez háčků („do 11:00“, „vy“).
-    return CESKY.test(zbytek) || /(^|[·(,] ?)(do|od|dnes|vy|ne|ano|na|za|pro|po|ks)( |$)/.test(zbytek);
+    return CESKY.test(zbytek) || /(^|[·(,] ?|\d )(do|od|dnes|vy|ne|ano|na|za|pro|po|z|ks)( |$)/.test(zbytek);
   });
 }
 
@@ -111,6 +114,8 @@ export type Nastaveni = {
   prevedeno: string;
   /** Další předvolby aplikace (`jobsheet_ui_settings_v1`). */
   app?: Record<string, unknown>;
+  /** Co si do obrazovky přinesl člověk sám (třeba názvy sloupců v souboru). */
+  vlastni?: string[];
   /** Kolik různých stavů má průchod nejméně zapsat. */
   nejmene: number;
 };
@@ -149,7 +154,7 @@ export function prohlidka(nazev: string, n: Nastaveni, scenar: (s: Scena) => Pro
 
         const vysledek: Record<string, { texty: string[]; uriznute: string[] }> = {};
         const cesky: string[] = [], uzke: string[] = [];
-        const dat = dataServisu(data);
+        const dat = [...dataServisu(data), ...(n.vlastni ?? [])].sort((a, b) => b.length - a.length);
         const krok = async (nazevKroku: string) => {
           await page.waitForTimeout(250);
           vysledek[nazevKroku] = { texty: await texty(page), uriznute: await uriznute(page, n.prevedeno) };

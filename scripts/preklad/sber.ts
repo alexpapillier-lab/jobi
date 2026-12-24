@@ -271,7 +271,7 @@ export function doporucenaDelka(cs: string): number {
 }
 
 /** Krátká čeština bez háčků („do {cas}“, „vy“) – sama od sebe nevypadá jako věta. */
-const KRATKA_CESTINA = /^(vy|ano|ne|ks|celkem|zdarma)$|(^|[\s·(])(do|od|dnes|vy|ne|ano|na|za|pro|po|ze|ks|nebo) (?=[\p{L}\d{])|[\s·(](dnes|vy|ks)$/u;
+const KRATKA_CESTINA = /^(vy|ano|ne|ks|celkem|zdarma)$|(^|[\s·(])(do|od|dnes|vy|ne|ano|na|za|pro|po|z|ze|ks|nebo) (?=[\p{L}\d{])|[\s·(](dnes|vy|ks)$/u;
 
 type Verdikt = { ano: true } | { ano: false; riziko?: string; mozna?: boolean };
 
@@ -299,7 +299,7 @@ function posud(n: ts.StringLiteral | ts.NoSubstitutionTemplateLiteral | ts.Templ
   if (cesky) return { ano: true };
   if (dite.parent && ts.isJsxAttribute(dite.parent) && !VIDITELNE_ATRIBUTY.has(dite.parent.name.getText(sf))) return { ano: false };
   // Bez háčků a čárek: jen tam, kde je jisté, že to někdo uvidí.
-  if (!PISMENA.test(text)) return { ano: false };
+  if (!PISMENA.test(text)) return { ano: false, mozna: KRATKA_CESTINA.test(text) };
   if (sourozenecCesky(dite, text, sf)) return { ano: true };
   for (let q: ts.Node = dite; q.parent; q = q.parent) {
     const r = q.parent;

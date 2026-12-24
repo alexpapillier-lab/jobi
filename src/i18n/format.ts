@@ -7,6 +7,7 @@
  * Tohle NENÍ pro doklady, exporty ani částky. Ty se řídí zemí servisu.
  */
 import { jazyk, type Jazyk } from "./jazyk";
+import { tr } from "./preklad";
 
 const LOCALE: Record<Jazyk, string> = { cs: "cs-CZ", en: "en-GB" };
 
@@ -27,6 +28,17 @@ export function casText(d: Date, volby: Intl.DateTimeFormatOptions = { hour: "2-
 export function datumCasText(d: Date, volby: Intl.DateTimeFormatOptions): string {
   const slovy = jazyk() !== "cs" && volby.month === "numeric" ? { ...volby, month: "short" as const } : volby;
   return d.toLocaleString(localeJazyka(), slovy);
+}
+
+/** Počet s oddělením tisíců („3 482“ / „3,482“). Na částky ne, ty se řídí zemí servisu. */
+export function cisloText(n: number): string {
+  return n.toLocaleString(localeJazyka());
+}
+
+/** „a, b a c“ / „a, b and c“. */
+export function vyctemText(casti: readonly string[]): string {
+  if (casti.length < 2) return casti[0] ?? "";
+  return tr("{casti} a {posledni}", { casti: casti.slice(0, -1).join(", "), posledni: casti[casti.length - 1] });
 }
 
 /** „6. 9.“ psané ručně s obyčejnou mezerou / „6 Sep“. */
