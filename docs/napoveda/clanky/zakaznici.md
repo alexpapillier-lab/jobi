@@ -35,6 +35,8 @@ Na telefonu se karta otevře přes celou obrazovku a tlačítka Volat, SMS a + Z
 
 Tlačítkem **Upravit** opravíte jméno, telefon, e-mail, firmu, IČO, DIČ a adresu pro doklady. U firmy stačí napsat IČO a kliknout na **Načíst z ARES** – doplní se název, DIČ a sídlo. Každá změna se zapíše do **historie změn** zákazníka, takže je vidět, kdo a kdy údaje přepsal. Údaje se pak použijí v nových zakázkách i na fakturách.
 
+Když v zakázce přes **Upravit** přepíšete jméno i telefon zároveň, jobi se při uložení zeptá, jestli je to jiný zákazník. **Je to jiný zákazník** přesune zakázku na jeho kartu (najde ji podle telefonu, nebo založí novou) a odstraní ze zakázky e-mail, adresu, firmu a poznámku toho původního. **Jen opravuji údaje** nechá zakázku na původní kartě; údaje na kartě samotné opravíte v Zákaznících. Klávesou Esc se vrátíte k úpravám, nic se neuloží.
+
 Upravovat, mazat, importovat a zakládat zákazníky v adresáři může jen ten, kdo má oprávnění **Správa zákazníků**. Ostatní kartu jen čtou; zákazníka při příjmu zakázky založí každý.
 
 ## Štítky
