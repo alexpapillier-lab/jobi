@@ -718,3 +718,64 @@ test.describe("Počet kopií podle typu dokladu", () => {
     expect((await tiskni({ doc_type: "zakazkovy_list", documents: dokumenty.documents })).tisk.kopie).toBeUndefined();
   });
 });
+
+test.describe("Naposledy vytištěno a tisk znovu", () => {
+  let p: Prostredi;
+  test.beforeAll(async () => { p = await spustApi({ sPdf: true }); });
+  test.afterAll(async () => { await p.server.fastify.close(); });
+
+  type Zaznam = { id: string; docType: string; number?: string; printer: string; copies: number; ok: boolean; error?: string; pdf?: unknown };
+  const historie = async (servis = E2E_SERVICE_ID) => ((await (await fetch(`${p.api}/v2/print-history?service_id=${servis}`)).json()) as { entries: Zaznam[] }).entries;
+  const DATA = { number: "Z-2026-0042", service: { name: "Ukázkový servis" }, customer: { name: "Jana Vzorná" } };
+
+  test("tisk dokladu z jobi se zapamatuje a jde zopakovat na stejnou tiskárnu", async () => {
+    expect(await historie()).toEqual([]);
+    const r = await post(p.api, "/v2/print", { service_id: E2E_SERVICE_ID, doc_type: "zakazkovy_list", data: DATA, printer: "Dolní", copies: 2 });
+    expect(r.status).toBe(200);
+
+    const [z] = await historie();
+    expect(z).toMatchObject({ docType: "zakazkovy_list", number: "Z-2026-0042", printer: "Dolní", copies: 2, ok: true });
+    // Samotné PDF (údaje zákazníka) se ven neposílá.
+    expect(z.pdf).toBeUndefined();
+
+    const pred = p.tisky.length;
+    const znovu = await post(p.api, "/v2/reprint", { service_id: E2E_SERVICE_ID, id: z.id });
+    expect(znovu.status).toBe(200);
+    expect(p.tisky).toHaveLength(pred + 1);
+    expect(p.tisky.at(-1)).toMatchObject({ tiskarna: "Dolní", kopie: 2, velikost: p.tisky[pred - 1].velikost });
+  });
+
+  test("zkušební tisk z editoru a ukázková data se neevidují", async () => {
+    const pred = (await historie()).length;
+    await post(p.api, "/v2/print", { service_id: E2E_SERVICE_ID, doc_type: "zakazkovy_list", sample: "short" });
+    const dokumenty = (await (await fetch(`${p.api}/v2/documents?service_id=${E2E_SERVICE_ID}`)).json()) as { documents: unknown };
+    await post(p.api, "/v2/print", { service_id: E2E_SERVICE_ID, doc_type: "zakazkovy_list", data: DATA, documents: dokumenty.documents });
+    expect(await historie()).toHaveLength(pred);
+  });
+
+  test("cizí servis tisk nevidí ani nezopakuje; neznámé id dostane srozumitelnou chybu", async () => {
+    const [z] = await historie();
+    expect(await historie("jiny-servis")).toEqual([]);
+    const cizi = await post(p.api, "/v2/reprint", { service_id: "jiny-servis", id: z.id });
+    expect(cizi.status).toBe(404);
+    const nic = await post(p.api, "/v2/reprint", { service_id: E2E_SERVICE_ID, id: "neexistuje" });
+    expect(nic.status).toBe(404);
+    expect(((await nic.json()) as { error: string }).error).toContain("vytiskněte doklad znovu z jobi");
+    expect((await post(p.api, "/v2/reprint", { service_id: E2E_SERVICE_ID })).status).toBe(400);
+  });
+
+  test("doklad, který se nevytiskl, zůstane v seznamu a jde vytisknout později", async () => {
+    const q = await spustApi({ sPdf: true, selhaniTisku: "Tiskárna neodpovídá" });
+    try {
+      const r = await post(q.api, "/v2/print", { service_id: E2E_SERVICE_ID, doc_type: "faktura", data: { ...DATA, number: "FV-7" } });
+      expect(r.status).toBeGreaterThanOrEqual(400);
+      const z = ((await (await fetch(`${q.api}/v2/print-history?service_id=${E2E_SERVICE_ID}`)).json()) as { entries: Zaznam[] }).entries[0];
+      expect(z).toMatchObject({ docType: "faktura", number: "FV-7", ok: false, error: "Tiskárna neodpovídá" });
+      // Tiskárna pořád neodpovídá – opakování selže a záznam zůstává.
+      expect((await post(q.api, "/v2/reprint", { service_id: E2E_SERVICE_ID, id: z.id })).status).toBeGreaterThanOrEqual(400);
+    } finally {
+      await q.server.fastify.close();
+    }
+  });
+});
+

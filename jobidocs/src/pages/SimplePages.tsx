@@ -1,6 +1,6 @@
 /** Tiskárna, Aktivity, O aplikaci – jednoduché stránky bez šablon. */
 import { useCallback, useEffect, useState } from "react";
-import { api, electron, type ActivityEntry, type Printer } from "../api";
+import { api, electron, type ActivityEntry, type PrintHistoryEntry, type Printer } from "../api";
 import { JobiDocsUpdateCard } from "../components/JobiDocsUpdateCard";
 import { DOC_TYPES, DOC_TYPE_LABELS } from "../../core/index";
 
@@ -93,7 +93,22 @@ export function PrinterPage({ serviceId, serviceName }: { serviceId: string | nu
 export function ActivityPage() {
   const [entries, setEntries] = useState<ActivityEntry[]>([]);
   const [onlyErrors, setOnlyErrors] = useState(false);
-  const load = useCallback(async () => setEntries(await api.activity().catch(() => [])), []);
+  const [tisky, setTisky] = useState<PrintHistoryEntry[]>([]);
+  const [znovu, setZnovu] = useState<{ id: string; stav: "tisknu" | "ok" | "chyba"; text?: string } | null>(null);
+  const load = useCallback(async () => {
+    setEntries(await api.activity().catch(() => []));
+    setTisky(await api.printHistory().catch(() => []));
+  }, []);
+  const tiskniZnovu = async (id: string) => {
+    setZnovu({ id, stav: "tisknu" });
+    try {
+      await api.reprint(id);
+      setZnovu({ id, stav: "ok" });
+    } catch (e) {
+      setZnovu({ id, stav: "chyba", text: e instanceof Error ? e.message : String(e) });
+    }
+    void load();
+  };
   useEffect(() => {
     void load();
     const t = setInterval(() => void load(), 3000);
@@ -102,6 +117,34 @@ export function ActivityPage() {
   const shown = entries.filter((e) => !onlyErrors || e.status === "error");
   return (
     <div className="glass-panel">
+      <h2 style={{ marginTop: 0 }}>Naposledy vytištěno</h2>
+      {tisky.length === 0 ? (
+        <p style={{ color: "var(--muted)", fontSize: 13 }}>Zatím žádný doklad vytištěný z jobi od spuštění aplikace. Doklady se tu drží jen do ukončení JobiDocs, nejdéle 12 hodin.</p>
+      ) : (
+        <ul className="jd-tisky" style={{ listStyle: "none", padding: 0, margin: "0 0 20px" }}>
+          {tisky.map((t) => (
+            <li key={t.id} style={{ display: "flex", gap: 10, alignItems: "center", padding: "8px 0", borderTop: "1px solid var(--border)", fontSize: 13 }}>
+              <span style={{ flex: 1 }}>
+                <b>{DOC_TYPE_LABELS[t.docType as keyof typeof DOC_TYPE_LABELS] ?? t.docType}</b>
+                {t.number ? ` ${t.number}` : ""}
+                <span style={{ color: "var(--muted)" }}>
+                  {" · "}
+                  {new Date(t.at).toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" })}
+                  {" · "}
+                  {t.printer === "default" ? "výchozí tiskárna" : citelnyNazev(t.printer)}
+                  {t.copies > 1 ? ` · ${t.copies}×` : ""}
+                </span>
+                {!t.ok && <span className="ed-status err"> Nevytištěno{t.error ? `: ${t.error}` : ""}</span>}
+                {znovu?.id === t.id && znovu.stav === "ok" && <span className="ed-status ok"> Odesláno na tiskárnu</span>}
+                {znovu?.id === t.id && znovu.stav === "chyba" && <span className="ed-status err"> {znovu.text}</span>}
+              </span>
+              <button type="button" className="ui-btn ui-btn-sm" onClick={() => void tiskniZnovu(t.id)} disabled={znovu?.stav === "tisknu"} aria-label={`Tisknout znovu ${t.number ?? ""}`.trim()}>
+                {znovu?.id === t.id && znovu.stav === "tisknu" ? "Tisknu…" : "Tisknout znovu"}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="ed-toolbar" style={{ marginBottom: 12 }}>
         <h2 style={{ margin: 0 }}>Aktivity</h2>
         <span className="spacer" />

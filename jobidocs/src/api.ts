@@ -23,6 +23,7 @@ export function hlavickyApi(dalsi?: Record<string, string>): Record<string, stri
 
 export type { Context, LoadedDocuments, ServiceEntry } from "./storage/types";
 export type Printer = { name: string; status: string; available: boolean };
+export type PrintHistoryEntry = { id: string; at: string; docType: string; number?: string; printer: string; copies: number; ok: boolean; error?: string };
 export type ActivityEntry = { ts: string; action: "print" | "export"; status: "ok" | "error" | "pending"; detail?: string };
 
 async function json<T>(res: Response): Promise<T> {
@@ -64,6 +65,14 @@ export const api = {
   },
   async saveSettings(serviceId: string, preferred_printer_name: string, copies?: Record<string, number>): Promise<void> {
     await json(await fetch(`${API_BASE}/v1/settings?service_id=${encodeURIComponent(serviceId)}`, { method: "PUT", headers: hlavickyApi({ "Content-Type": "application/json" }), body: JSON.stringify(copies ? { preferred_printer_name, copies } : { preferred_printer_name }) }));
+  },
+  /** Naposledy tištěné doklady aktivního servisu (jen z paměti běžící aplikace). */
+  async printHistory(): Promise<PrintHistoryEntry[]> {
+    const d = await json<{ entries: PrintHistoryEntry[] }>(await fetch(`${API_BASE}/v2/print-history`, { headers: hlavickyApi() }));
+    return d.entries ?? [];
+  },
+  async reprint(id: string): Promise<void> {
+    await json(await fetch(`${API_BASE}/v2/reprint`, { method: "POST", headers: hlavickyApi({ "Content-Type": "application/json" }), body: JSON.stringify({ id }) }));
   },
   async activity(): Promise<ActivityEntry[]> {
     const d = await json<{ entries: ActivityEntry[] }>(await fetch(`${API_BASE}/v1/activity`, { headers: hlavickyApi() }));

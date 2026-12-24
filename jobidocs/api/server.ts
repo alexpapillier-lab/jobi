@@ -19,6 +19,7 @@ import { setDocumentsConfigPath } from "./documentsConfig.js";
 import { printPdf } from "./print.js";
 import { loadDocuments, saveDocuments, type SupabaseAuth } from "./documentsStore.js";
 import { loadRecent } from "./recent.js";
+import { HistorieTisku } from "./printHistory.js";
 import { cisloUlohy, platneCisloUlohy, stavTiskoveUlohy, type SpusteniPrikazu } from "./printJob.js";
 import {
   DOC_TYPES,
@@ -582,11 +583,46 @@ export async function startApiServer(port: number = PORT, userDataPath?: string,
     }
   });
 
+  // Naposledy tištěné doklady (jen v paměti) a jejich opakování.
+  const historieTisku = new HistorieTisku();
+  const cisloDokladu = (r: RenderRequest): string | undefined => {
+    const n = (r.data as { number?: unknown } | undefined)?.number;
+    return typeof n === "string" && n.trim() ? n.trim().slice(0, 60) : undefined;
+  };
+
+  fastify.get<{ Querystring: { service_id?: string } }>("/v2/print-history", async (req, reply) => {
+    const serviceId = req.query?.service_id || jobiContext.activeServiceId || "";
+    if (!serviceId) return reply.status(400).send({ error: "service_id required" });
+    return { entries: historieTisku.seznam(serviceId) };
+  });
+
+  fastify.post<{ Body: { id?: string; service_id?: string } }>("/v2/reprint", async (req, reply) => {
+    const serviceId = req.body?.service_id || jobiContext.activeServiceId || "";
+    const id = req.body?.id;
+    if (!serviceId || typeof id !== "string") return reply.status(400).send({ error: "id and service_id required" });
+    const z = historieTisku.najdi(id, serviceId);
+    if (!z) return reply.status(404).send({ error: "Tenhle tisk už v paměti není – vytiskněte doklad znovu z jobi." });
+    try {
+      // Stejná tiskárna a počet kopií jako napoprvé, ne dnešní nastavení.
+      const jobId = z.copies > 1 ? await printPdfFn(z.pdf, z.printer === "default" ? undefined : z.printer, z.copies) : await printPdfFn(z.pdf, z.printer === "default" ? undefined : z.printer);
+      historieTisku.oznac(id, true);
+      pushActivity("print", "ok", [z.printer, jobId ? `(${jobId})` : "", "znovu"].filter(Boolean).join(" "));
+      return { ok: true, status: "queued", job: cisloUlohy(jobId) ?? undefined, printer: z.printer, copies: z.copies };
+    } catch (err) {
+      const duvod = err instanceof Error ? err.message : String(err);
+      historieTisku.oznac(id, false, duvod);
+      pushActivity("print", "error", duvod);
+      return sendError(reply, err);
+    }
+  });
+
   fastify.post<{ Body: V2Body }>("/v2/print", async (req, reply) => {
     const r = parseV2(req.body, reply);
     if (!r) return;
+    let pdfKTisku: Buffer | null = null;
     try {
       const pdf = await buildPdf(r);
+      pdfKTisku = pdf;
       const { printer, jobId, copies } = await printBuffer(
         r.serviceId,
         pdf,
@@ -596,11 +632,19 @@ export async function startApiServer(port: number = PORT, userDataPath?: string,
         req.body?.copies ?? (req.body?.documents ? 1 : undefined),
       );
       pushActivity("print", "ok", [printer, jobId ? `(${jobId})` : "", copies > 1 ? `${copies}×` : ""].filter(Boolean).join(" "));
+      // Zkušební tisk z editoru (rozpracované šablony, ukázková data) se neeviduje.
+      if (r.data && !r.documents) historieTisku.pridej({ serviceId: r.serviceId, docType: r.docType, number: cisloDokladu(r), printer, copies, ok: true }, pdf);
       // `job` je číslo úlohy pro dotaz na /v2/print-job; `job_id` zůstává
       // kvůli starším verzím Jobi (celý řádek z příkazu lp).
       return { ok: true, status: "queued", job_id: jobId || undefined, job: cisloUlohy(jobId) ?? undefined, printer, copies };
     } catch (err) {
       pushActivity("print", "error", err instanceof Error ? err.message : String(err));
+      // Doklad, který se vykreslil, ale nevytiskl (tiskárna vypnutá, bez
+      // papíru), jde po odstranění závady vytisknout znovu rovnou odsud.
+      if (pdfKTisku && r.data && !r.documents) {
+        const nastaveni = await getSettings(r.serviceId).catch(() => ({}) as ServiceSettings);
+        historieTisku.pridej({ serviceId: r.serviceId, docType: r.docType, number: cisloDokladu(r), printer: req.body?.printer || nastaveni.preferred_printer_name || "default", copies: req.body?.copies != null ? pocetKopii(req.body.copies) : pocetKopii(nastaveni.copies?.[r.docType]), ok: false, error: err instanceof Error ? err.message : String(err) }, pdfKTisku);
+      }
       return sendError(reply, err);
     }
   });
