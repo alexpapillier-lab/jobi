@@ -29,7 +29,7 @@ import {
 } from "./Customers/zakaznici";
 import "./Customers/zakaznici.css";
 import { useNovyVzhled } from "../theme/useNovyVzhled";
-import { PanelZaznamu } from "../components/PanelZaznamu";
+import { PanelZaznamu, RadekSipek } from "../components/PanelZaznamu";
 
 type CustomersProps = {
   activeServiceId: string | null;
@@ -698,7 +698,13 @@ export default function Customers({
               </PanelZaznamu>
             ) : null;
           }
-          return !isNarrow || selectedCustomer ? <div style={{ minWidth: 0 }}>{karta}</div> : null;
+          /* Původní vzhled: karta zůstává ve sloupci vedle seznamu, šipky jsou nad ní. */
+          return !isNarrow || selectedCustomer ? (
+            <div style={{ minWidth: 0 }}>
+              {!isNarrow && selectedCustomer && openId && <RadekSipek ceho="zákazník" poradi={poradi} otevreny={openId} onOtevrit={otevrit} />}
+              {karta}
+            </div>
+          ) : null;
         })()}
       </div>
 

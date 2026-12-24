@@ -32,6 +32,8 @@ Nad seznamem zakázek je karta **První kroky**. Odškrtává se sama, jak věci
 
 U každého bodu je tlačítko **Ukázat, jak**, které spustí průvodce přímo na správné obrazovce, a odkaz **Návod** na podrobný článek v nápovědě. Kartu jde křížkem schovat; nic tím neblokujete.
 
+Průvodce nemusíte projít najednou. Od druhého kroku je v něm odkaz **Později**: průvodce si zapamatuje, kde jste skončili, a pokračujete z **Oznámení** tlačítkem **Pokračovat** (nebo ho tam zahodíte). Oznámení otevřete zvonkem v postranní liště – v původním vzhledu je v řádku Průvodce, na telefonu v nabídce **Více**. Najdete tam i novinky ve funkcích a chybové hlášky, které jste už zavřeli.
+
 ## Zkušební období
 
 Prvních 30 dní od založení servisu máte jobi zdarma se všemi standardními funkcemi. Ve zkušebním období nejsou jen SMS a souhrnné statistiky za více servisů. Kolik dní zbývá, uvidíte v **{{nastaveni:service_subscription}}**, kde si také vyberete tarif. Platba se sama nespustí. Podrobnosti v návodu [Předplatné, tarify a doplňky](/napoveda/predplatne).

@@ -57,6 +57,33 @@ describe("funkce jsou v původním i novém vzhledu", () => {
     const osa = cti("pages/Calendar/osa.css");
     expect(osa).toContain(".kl .osa-karta");
     expect(osa).not.toContain("data-ui");
+
+  it("šipky předchozí / další jsou u Zákazníků i Skladu v obou vzhledech", () => {
+    for (const soubor of ["pages/Customers.tsx", "pages/Inventory.tsx"]) {
+      const zdroj = cti(soubor);
+      expect(zdroj, soubor).toContain("<PanelZaznamu");
+      expect(zdroj, soubor).toContain("<RadekSipek");
+    }
+    expect(cti("styles/theme.css")).toContain("\n.zaz-sipky {");
+  });
+
+  it.each([
+    ["App.tsx", "centrum oznámení"],
+    ["components/chat/ChatPlovouci.tsx", "Nová zpráva v chatu"],
+  ])("%s se neptá na vzhled (%s)", (soubor) => {
+    expect(cti(soubor)).not.toMatch(/useNovyVzhled/);
+  });
+
+  it("Oznámení jdou otevřít z lišty i z nabídky Více v obou vzhledech a průvodce jde odložit", () => {
+    const lista = cti("layout/Sidebar.tsx");
+    expect(lista).toContain("<ZvonekOznameni");
+    expect(lista).toContain("<PolozkaOznameni");
+    expect(cti("layout/BottomNav.tsx")).not.toMatch(/novyVzhled && \(\s*<button\s+type="button"\s+data-oznameni-tlacitko/);
+    expect(cti("components/AppTourOverlay.tsx")).toContain("data-pruvodce-pozdeji");
+    const spolecne = cti("styles/theme.css");
+    for (const trida of [".oz {", ".chat-nova__okno"]) expect(spolecne, trida).toContain(trida);
+    const kalibr = readdirSync(join(src, "styles")).filter((f) => f.startsWith("kalibr")).map((f) => cti(`styles/${f}`)).join("\n");
+    expect(kalibr).not.toMatch(/\.oz__|\.chat-nova/);
   });
 
   it("karty zakázek původního vzhledu jdou otevřít z klávesnice jako řádek tabulky", () => {
