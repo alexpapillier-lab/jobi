@@ -82,6 +82,33 @@ select testy.rovno((select count(*)::int from public.crm_zakaznici where service
 select testy.rovno((select count(*)::int from public.jobi_faktury where cislo like 'VYKON-%'), 2, 'RLS: root vidí obě faktury');
 reset role;
 
+-- Zápis chyby přihlášeným: index volá _chyba_otisk právy toho, kdo zapisuje.
+select testy.jako('7e1c0000-0000-4000-8000-0000000000b1');
+set local role authenticated;
+insert into public.error_logs (service_id, user_id, code, message, context, platform) values
+  ('7e1c0000-0000-4000-8000-00000000a001', '7e1c0000-0000-4000-8000-0000000000b1', 'vykon.zapis', 'Selhalo 3', '{}', 'web');
+reset role;
+select testy.rovno(1::bigint, (select count(*) from public.error_logs where code = 'vykon.zapis'), 'přihlášený zapíše chybu do protokolu');
+
+-- Totéž obecně: žádný index ani kontrola na tabulce, kam smí přihlášený
+-- zapisovat, nesmí volat funkci, na kterou nemá právo.
+select testy.rovno(null::text, (
+  select string_agg(distinct x.tab || ' → ' || x.fce, ', ')
+    from (
+      select i.indrelid::regclass::text as tab, i.indrelid as rel, d.refobjid::regprocedure::text as fce, d.refobjid as f
+        from pg_index i join pg_depend d on d.classid = 'pg_class'::regclass and d.objid = i.indexrelid and d.refclassid = 'pg_proc'::regclass
+      union all
+      select k.conrelid::regclass::text, k.conrelid, d.refobjid::regprocedure::text, d.refobjid
+        from pg_constraint k join pg_depend d on d.classid = 'pg_constraint'::regclass and d.objid = k.oid and d.refclassid = 'pg_proc'::regclass
+       where k.contype = 'c' and k.conrelid <> 0
+    ) x
+    join pg_class c on c.oid = x.rel
+   where c.relnamespace = 'public'::regnamespace
+     and (has_table_privilege('authenticated', x.rel, 'INSERT') or has_table_privilege('authenticated', x.rel, 'UPDATE'))
+     and exists (select 1 from pg_policy p where p.polrelid = x.rel and p.polcmd in ('a', 'w', '*'))
+     and not has_function_privilege('authenticated', x.f, 'EXECUTE')
+), 'indexy a kontroly nevolají funkce bez práva zapisujícího');
+
 rollback;
 \o
 \echo 'owner_vykon.sql: vše OK'

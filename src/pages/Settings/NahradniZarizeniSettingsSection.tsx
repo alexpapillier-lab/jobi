@@ -187,7 +187,7 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
       )}
       <div style={{ display: "grid", gap: 8 }}>
         {seznam.length > 0 && (
-          <div aria-hidden style={{ ...radek, padding: "0 13px", fontSize: 11, fontWeight: 700, letterSpacing: 0.4, textTransform: "uppercase", color: "var(--muted)" }}>
+          <div aria-hidden className="nast-nahradni-zahlavi" style={{ ...radek, padding: "0 13px", fontSize: 11, fontWeight: 700, letterSpacing: 0.4, textTransform: "uppercase", color: "var(--muted)" }}>
             <span>Zařízení</span>
             <span>Sériové číslo</span>
             {pobocky && <span>Pobočka</span>}
@@ -202,6 +202,7 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
               type="button"
               data-tour={i === 0 ? "settings-nahradni-prvni" : undefined}
               data-testid="nahradni-zarizeni"
+              className="nast-nahradni-radek"
               data-nazev={z.nazev}
               onClick={() => setDetailId(z.id)}
               title="Otevřít detail: stav, historie zápůjček, úpravy"
@@ -222,7 +223,7 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
           );
         })}
         {seznam.length > 0 && <div style={{ fontSize: 12, color: "var(--muted)", padding: "4px 4px 0" }}>Nové zařízení:</div>}
-        <div data-tour="settings-nahradni-nove" style={mrizka}>
+        <div data-tour="settings-nahradni-nove" className="nast-nahradni-nove" style={mrizka}>
           <input className="ui-input ui-input--sm" type="text" value={novy.nazev} onChange={(e) => setNovy({ ...novy, nazev: e.target.value })} placeholder="např. iPhone SE 2020, černý" aria-label="Nové zařízení" style={input} onKeyDown={(e) => { if (e.key === "Enter") pridat(); }} />
           <input className="ui-input ui-input--sm" type="text" value={novy.seriove ?? ""} onChange={(e) => setNovy({ ...novy, seriove: e.target.value })} placeholder="SN / IMEI" aria-label="Nové sériové číslo" style={input} />
           <input className="ui-input ui-input--sm" type="text" value={novy.prislusenstvi ?? ""} onChange={(e) => setNovy({ ...novy, prislusenstvi: e.target.value })} placeholder="nabíječka, kryt" aria-label="Nové příslušenství" style={input} />

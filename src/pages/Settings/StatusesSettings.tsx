@@ -140,7 +140,7 @@ export function StatusesSettings({ uiCfg, setUiCfg, onCreateStatus, onDeleteStat
 
           <div>
             <FieldLabel>Barva statusu</FieldLabel>
-            <div style={{ display: "grid", gap: 12 }}>
+            <div style={{ display: "grid", gap: 12, paddingTop: 6 }}>
               {/* Paleta předvybraných barev */}
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(40px, 1fr))", gap: 8 }}>
                 {STATUS_COLOR_PALETTE.map((color, idx) => {

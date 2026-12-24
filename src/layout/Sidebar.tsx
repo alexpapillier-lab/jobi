@@ -150,8 +150,8 @@ function PolozkaOznameni({ expanded }: { expanded: boolean }) {
   );
 }
 
-/** Původní vzhled: malý zvonek v řádku Průvodce. Otevírá stejné centrum oznámení. */
-function ZvonekOznameni({ vpravo }: { vpravo: number }) {
+/** Malý zvonek: v řádku Průvodce (`vpravo` = odsazení od kraje) nebo v menu dole (bez `vpravo`). */
+function ZvonekOznameni({ vpravo }: { vpravo?: number }) {
   const { neprectene } = useHistorieHlasek();
   return (
     <button
@@ -160,7 +160,7 @@ function ZvonekOznameni({ vpravo }: { vpravo: number }) {
       onClick={(e) => { e.stopPropagation(); window.dispatchEvent(new CustomEvent("jobi:oznameni")); }}
       aria-label={neprectene > 0 ? `Oznámení, ${neprectene} nepřečtených` : "Oznámení"}
       title="Oznámení – chyby, novinky a rozdělaný průvodce"
-      style={{ position: "absolute", right: vpravo, top: "50%", transform: "translateY(-50%)", width: 26, height: 26, display: "grid", placeItems: "center", border: "none", borderRadius: 8, background: "transparent", color: neprectene > 0 ? "var(--accent)" : "var(--muted)", cursor: "pointer", padding: 0 }}
+      style={{ ...(vpravo === undefined ? { flexShrink: 0, width: 32, height: 32 } : { position: "absolute", right: vpravo, top: "50%", transform: "translateY(-50%)", width: 26, height: 26 }), display: "grid", placeItems: "center", border: "none", borderRadius: 8, background: "transparent", color: neprectene > 0 ? "var(--accent)" : "var(--muted)", cursor: "pointer", padding: 0 }}
       onMouseEnter={(e) => { e.currentTarget.style.background = "var(--panel-2)"; }}
       onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
     >
@@ -770,6 +770,7 @@ export function Sidebar({
   );
 
   if (horizontal) {
+    const tlacitkoDole: React.CSSProperties = { flexShrink: 0, width: 32, height: 32, display: "grid", placeItems: "center", border: "none", borderRadius: 8, background: "transparent", color: "var(--muted)", cursor: "pointer", padding: 0 };
     const horizontalItems: NavItem[] = [...navGroups.flat(), SETTINGS_ITEM];
     return (
       <div
@@ -833,6 +834,26 @@ export function Sidebar({
         </nav>
 
         <div style={{ width: 1, height: 20, background: "var(--border)", margin: "0 10px", flexShrink: 0 }} />
+
+        {/* Hledání, Průvodce a Oznámení: ve svislé liště mají svá místa, menu dole je dřív nemělo. */}
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new CustomEvent(UDALOST_OTEVRIT_PALETU))}
+          aria-label="Hledat a přejít"
+          title={`Hledat a přejít · ${zkratkaPalety}`}
+          style={tlacitkoDole}
+        >
+          <SearchIcon size={16} />
+        </button>
+        {onHelp && (
+          <button type="button" data-tour="sidebar-help" onClick={onHelp} aria-label="Průvodce a novinky" title={helpBadge > 0 ? `Průvodce · ${helpBadge} ${helpBadge === 1 ? "novinka" : "novinky"}` : "Průvodce touto stránkou"} style={tlacitkoDole}>
+            <span style={{ position: "relative", display: "inline-flex" }}>
+              <HelpIcon size={16} />
+              {helpBadge > 0 && <span aria-hidden style={{ position: "absolute", top: -3, right: -4, width: 7, height: 7, borderRadius: 999, background: "var(--accent)" }} />}
+            </span>
+          </button>
+        )}
+        <ZvonekOznameni />
 
         {/* User avatar */}
         <div style={{ flexShrink: 0 }} ref={userMenuRef}>
