@@ -1457,7 +1457,7 @@ export default function Orders({
     odlozenaDiagnostikaRef,
     odlozenaSlevaRef,
   });
-  const nahrajFotky = useFotkyZakazky({ activeServiceId, serviceName: serviceName ?? null, cloudTicketsRef, setCloudTickets, setNahravam: setDiagnosticPhotosUploading, ulozDiagnostikuZakazky });
+  const { nahrajFotky, keSmazani: fotkaKeSmazani, setKeSmazani: setFotkaKeSmazani, smazFotku } = useFotkyZakazky({ activeServiceId, serviceName: serviceName ?? null, cloudTicketsRef, setCloudTickets, setNahravam: setDiagnosticPhotosUploading, ulozDiagnostikuZakazky });
 
   /* Změna firmy (IČO) u zakázky nebo reklamace. Už vytištěné doklady a
      vystavená faktura zůstávají na původní firmu – proto potvrzení. */
@@ -2823,7 +2823,7 @@ export default function Orders({
             captureQRLoading={captureQRLoading}
             setCaptureQRLoading={setCaptureQRLoading}
             diagnosticPhotosUploading={diagnosticPhotosUploading}
-            nahrajFotky={nahrajFotky}
+            nahrajFotky={nahrajFotky} smazatFotku={setFotkaKeSmazani}
             setCaptureQRItems={setCaptureQRItems}
             commentsFor={commentsFor}
             commentDraftByTicket={commentDraftByTicket}
@@ -2946,7 +2946,7 @@ export default function Orders({
                 captureQRLoading={captureQRLoading}
                 setCaptureQRLoading={setCaptureQRLoading}
                 diagnosticPhotosUploading={diagnosticPhotosUploading}
-                nahrajFotky={nahrajFotky}
+                nahrajFotky={nahrajFotky} smazatFotku={setFotkaKeSmazani}
                 setCaptureQRItems={setCaptureQRItems}
               />
             }
@@ -3015,6 +3015,16 @@ export default function Orders({
         onPotvrdit={potvrdStorno}
         onZrusit={() => setStornoDotaz(null)}
       />
+      <ConfirmDialog
+        open={fotkaKeSmazani !== null}
+        title={tr("Smazat fotku?")}
+        message={tr("Fotka se smaže natrvalo a nepůjde obnovit.")}
+        confirmLabel={tr("Smazat fotku")}
+        variant="danger"
+        onConfirm={smazFotku}
+        onCancel={() => setFotkaKeSmazani(null)}
+      />
+
       <ConfirmDialog
         open={deleteDialogOpen}
         title={tr("Smazat zakázku")}

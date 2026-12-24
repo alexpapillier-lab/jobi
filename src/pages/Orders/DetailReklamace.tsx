@@ -16,9 +16,8 @@ import { FotkaZakazky } from "../../components/FotkaZakazky";
 import { VyberFotek } from "../../components/orders/VyberFotek";
 import { showToast } from "../../components/Toast";
 import { supabase, supabaseUrl, supabaseAnonKey, supabaseFetch, resetTauriFetchState } from "../../lib/supabaseClient";
-import type { NahrajFotkyZakazky } from "./hooks/useFotkyZakazky";
-import { deleteDiagnosticPhotoFromStorage, isDiagnosticPhotoStorageUrl } from "../../lib/diagnosticPhotosStorage";
-import { reportSilent } from "../../lib/reportError";
+import type { FotkaKeSmazani, NahrajFotkyZakazky } from "./hooks/useFotkyZakazky";
+import { SmazatFotkuTlacitko } from "./SmazatFotkuTlacitko";
 import { textChyby, normalizeError } from "../../utils/errorNormalizer";
 import { popisDoOdkazu } from "../../lib/diagnosticPhotoWatermark";
 import { BARVA_SEKCE, stylSekce } from "../../lib/sekceDetailu";
@@ -66,6 +65,7 @@ type Props = {
   setCaptureQRLoading: React.Dispatch<React.SetStateAction<boolean>>;
   diagnosticPhotosUploading: boolean;
   nahrajFotky: NahrajFotkyZakazky;
+  smazatFotku: (f: FotkaKeSmazani) => void;
   setCaptureQRItems: React.Dispatch<React.SetStateAction<PolozkaQrFoceni[] | null>>;
   commentsFor: (ticketId: string) => TicketComment[];
   commentDraftByTicket: Record<string, string>;
@@ -105,6 +105,7 @@ export function DetailReklamace({
   setCaptureQRLoading,
   diagnosticPhotosUploading,
   nahrajFotky,
+  smazatFotku,
   setCaptureQRItems,
   commentsFor,
   commentDraftByTicket,
@@ -488,40 +489,7 @@ export function DetailReklamace({
                       onKeyDown={(e) => e.key === "Enter" && setPhotoLightbox({ urls: sourceTicket.diagnosticPhotosBefore || [], index: idx, ticketCode: sourceTicket.code })}
                       style={{ width: 120, height: 120, objectFit: "cover", borderRadius: 8, border: "1px solid var(--border)", cursor: "pointer" }}
                     />
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        (async () => {
-                          const url = (sourceTicket.diagnosticPhotosBefore || [])[idx];
-                          if (url && isDiagnosticPhotoStorageUrl(url) && supabase) {
-                            try {
-                              await deleteDiagnosticPhotoFromStorage(supabase, url);
-                            } catch (e) {
-                              // Fotka zůstane v úložišti jako sirotek – uživateli
-                              // to nevadí, ale hromadí se to a nikdo by si toho
-                              // nevšiml. Proto se to aspoň zaloguje.
-                              reportSilent({ code: "orders.photo_delete_failed", error: e, source: "Orders.deleteDiagnosticPhoto" });
-                            }
-                          }
-                          const zbyva = (sourceTicket.diagnosticPhotosBefore || []).filter((_, i) => i !== idx);
-                          ulozDiagnostikuZakazky(sourceTicket.id, { diagnostic_photos_before: zbyva }, true);
-                          setCloudTickets((prev) =>
-                            prev.map((t) =>
-                              t.id === sourceTicket.id
-                                ? { ...t, diagnosticPhotosBefore: (t.diagnosticPhotosBefore || []).filter((_, i) => i !== idx) }
-                                : t
-                            )
-                          );
-                        })();
-                      }}
-                      style={{
-                        position: "absolute", top: 4, right: 4, width: 24, height: 24, borderRadius: "50%",
-                        background: "rgba(239, 68, 68, 0.9)", color: "white", border: "none", cursor: "pointer",
-                        display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 700,
-                      }}
-                    >
-                      ×
-                    </button>
+                    <SmazatFotkuTlacitko onClick={() => smazatFotku({ zakazka: sourceTicket, pole: "diagnosticPhotosBefore", url: photoUrl })} />
                   </div>
                 ))}
               </div>
@@ -541,47 +509,7 @@ export function DetailReklamace({
                     onKeyDown={(e) => e.key === "Enter" && setPhotoLightbox({ urls: sourceTicket.diagnosticPhotos || [], index: idx, ticketCode: sourceTicket.code })}
                     style={{ width: 120, height: 120, objectFit: "cover", borderRadius: 8, border: "1px solid var(--border)", cursor: "pointer" }}
                   />
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      (async () => {
-                      const url = (sourceTicket.diagnosticPhotos || [])[idx];
-                      if (url && isDiagnosticPhotoStorageUrl(url) && supabase) {
-                        try {
-                          await deleteDiagnosticPhotoFromStorage(supabase, url);
-                        } catch (e) {
-                          reportSilent({ code: "orders.photo_delete_failed", error: e, source: "Orders.deleteDiagnosticPhoto" });
-                        }
-                      }
-                      const zbyva = (sourceTicket.diagnosticPhotos || []).filter((_, i) => i !== idx);
-                      ulozDiagnostikuZakazky(sourceTicket.id, { diagnostic_photos: zbyva }, true);
-                      setCloudTickets((prev) =>
-                        prev.map((t) =>
-                          t.id === sourceTicket.id ? { ...t, diagnosticPhotos: (t.diagnosticPhotos || []).filter((_, i) => i !== idx) } : t
-                        )
-                      );
-                    })();
-                    }}
-                    style={{
-                      position: "absolute",
-                      top: 4,
-                      right: 4,
-                      width: 24,
-                      height: 24,
-                      borderRadius: "50%",
-                      background: "rgba(239, 68, 68, 0.9)",
-                      color: "white",
-                      border: "none",
-                      cursor: "pointer",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      fontSize: 14,
-                      fontWeight: 700,
-                    }}
-                  >
-                    ×
-                  </button>
+                  <SmazatFotkuTlacitko onClick={() => smazatFotku({ zakazka: sourceTicket, pole: "diagnosticPhotos", url: photoUrl })} />
                 </div>
               ))}
             </div>

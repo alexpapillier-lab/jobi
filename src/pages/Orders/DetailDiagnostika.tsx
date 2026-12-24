@@ -12,9 +12,8 @@ import { FotkaZakazky } from "../../components/FotkaZakazky";
 import { VyberFotek } from "../../components/orders/VyberFotek";
 import { showToast } from "../../components/Toast";
 import { supabase, supabaseUrl, supabaseAnonKey, supabaseFetch, resetTauriFetchState } from "../../lib/supabaseClient";
-import type { NahrajFotkyZakazky } from "./hooks/useFotkyZakazky";
-import { deleteDiagnosticPhotoFromStorage, isDiagnosticPhotoStorageUrl } from "../../lib/diagnosticPhotosStorage";
-import { reportSilent } from "../../lib/reportError";
+import type { FotkaKeSmazani, NahrajFotkyZakazky } from "./hooks/useFotkyZakazky";
+import { SmazatFotkuTlacitko } from "./SmazatFotkuTlacitko";
 import { textChyby, normalizeError } from "../../utils/errorNormalizer";
 import { popisDoOdkazu } from "../../lib/diagnosticPhotoWatermark";
 import { BARVA_SEKCE, stylSekce } from "../../lib/sekceDetailu";
@@ -36,6 +35,7 @@ type Props = {
   setCaptureQRLoading: React.Dispatch<React.SetStateAction<boolean>>;
   diagnosticPhotosUploading: boolean;
   nahrajFotky: NahrajFotkyZakazky;
+  smazatFotku: (f: FotkaKeSmazani) => void;
   setCaptureQRItems: React.Dispatch<React.SetStateAction<PolozkaQrFoceni[] | null>>;
 };
 
@@ -53,6 +53,7 @@ export function DetailDiagnostika({
   setCaptureQRLoading,
   diagnosticPhotosUploading,
   nahrajFotky,
+  smazatFotku,
   setCaptureQRItems,
 }: Props) {
   return (
@@ -122,49 +123,7 @@ export function DetailDiagnostika({
                       cursor: "pointer",
                     }}
                   />
-                  <button
-                    onClick={async (e) => {
-                      e.stopPropagation();
-                      const url = (detailedTicket.diagnosticPhotosBefore || [])[idx];
-                      if (url && isDiagnosticPhotoStorageUrl(url)) {
-                        try {
-                          await deleteDiagnosticPhotoFromStorage(supabase, url);
-                        } catch (e) {
-                          reportSilent({ code: "orders.photo_delete_failed", error: e, source: "Orders.deleteDiagnosticPhoto" });
-                        }
-                      }
-                      setDirtyFlags((prev) => ({ ...prev, diagnosticPhotos: true }));
-                      setCloudTickets((prev) =>
-                        prev.map((t) =>
-                          t.id === detailedTicket.id
-                            ? {
-                                ...t,
-                                diagnosticPhotosBefore: (t.diagnosticPhotosBefore || []).filter((_, i) => i !== idx),
-                              }
-                            : t
-                        )
-                      );
-                    }}
-                    style={{
-                      position: "absolute",
-                      top: 4,
-                      right: 4,
-                      width: 24,
-                      height: 24,
-                      borderRadius: "50%",
-                      background: "rgba(239, 68, 68, 0.9)",
-                      color: "white",
-                      border: "none",
-                      cursor: "pointer",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      fontSize: 14,
-                      fontWeight: 700,
-                    }}
-                  >
-                    ×
-                  </button>
+                  <SmazatFotkuTlacitko onClick={() => smazatFotku({ zakazka: detailedTicket, pole: "diagnosticPhotosBefore", url: photoUrl })} />
                 </div>
               ))}
           </div>
@@ -250,48 +209,7 @@ export function DetailDiagnostika({
                     cursor: "pointer",
                   }}
                 />
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    (async () => {
-                    const photoUrl = (detailedTicket.diagnosticPhotos || [])[idx];
-                    if (photoUrl && isDiagnosticPhotoStorageUrl(photoUrl)) {
-                      try {
-                        await deleteDiagnosticPhotoFromStorage(supabase, photoUrl);
-                      } catch (_) {
-                        // Orphan v Storage; odstraníme jen z UI
-                      }
-                    }
-                    setDirtyFlags((prev) => ({ ...prev, diagnosticPhotos: true }));
-                    setCloudTickets((prev) =>
-                      prev.map((t) =>
-                        t.id === detailedTicket.id
-                          ? { ...t, diagnosticPhotos: (t.diagnosticPhotos || []).filter((_, i) => i !== idx) }
-                          : t
-                      )
-                    );
-                  })();
-                  }}
-                  style={{
-                    position: "absolute",
-                    top: 4,
-                    right: 4,
-                    width: 24,
-                    height: 24,
-                    borderRadius: "50%",
-                    background: "rgba(239, 68, 68, 0.9)",
-                    color: "white",
-                    border: "none",
-                    cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: 14,
-                    fontWeight: 700,
-                  }}
-                >
-                  ×
-                </button>
+                <SmazatFotkuTlacitko onClick={() => smazatFotku({ zakazka: detailedTicket, pole: "diagnosticPhotos", url: photoUrl })} />
               </div>
             ))}
           </div>

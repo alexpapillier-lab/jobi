@@ -479,10 +479,10 @@ export function useZapisyZakazky({
    * uložení otevřete zakázku a klikněte na Uložit“. Kdo si toho nevšiml,
    * přišel o napsaný protokol i o nahrané fotky – ty zůstaly v úložišti,
    * ale zakázka o nich nevěděla. Text se posílá s krátkým odkladem (píše se
-   * po písmenech), fotky hned.
+   * po písmenech), fotky hned. Vrací, jestli okamžitý zápis opravdu prošel.
    */
-  const ulozDiagnostikuZakazky = useCallback((ticketId: string, patch: { diagnostic_text?: string; diagnostic_photos?: string[]; diagnostic_photos_before?: string[] }, hned: boolean) => {
-    if (!supabase) return;
+  const ulozDiagnostikuZakazky = useCallback((ticketId: string, patch: { diagnostic_text?: string; diagnostic_photos?: string[]; diagnostic_photos_before?: string[] }, hned: boolean): Promise<boolean> => {
+    if (!supabase) return Promise.resolve(false);
     const odlozene = odlozenaDiagnostikaRef.current;
     const cekajici = odlozene.get(ticketId);
     /* Čekající zápis se s novým sloučí, nezahodí. Patche jsou různé sloupce
@@ -491,31 +491,34 @@ export function useZapisyZakazky({
        nikdo nevšiml až do přenačtení. */
     const spojeny = cekajici ? { ...cekajici.patch, ...patch } : patch;
     if (cekajici) clearTimeout(cekajici.casovac);
-    const proved = () => {
+    const proved = async (): Promise<boolean> => {
       odlozene.delete(ticketId);
-      void (async () => {
-        const zapsano = primyZapis("tickets", ticketId);
-        const { error } = await sOkamzitymZapisem<{ error: unknown }>(ticketId, () =>
-          (supabase!.from("tickets") as any).update(spojeny).eq("id", ticketId));
-        if (!error) return zapsano(spojeny);
-        devLog("[diagnostika] zápis selhal", error);
-        if (jeTrvalaChyba(error)) {
-          showToast(tr("Diagnostiku se nepodařilo uložit"), "error");
-          return;
-        }
-        ulozNaPozdeji({
-          klic: `tickets:${ticketId}:diagnostika`,
-          tabulka: "tickets",
-          id: ticketId,
-          data: spojeny,
-          popis: tr("Diagnostika · {ticketId}", { ticketId: popisZakazky(ticketId) }),
-          serviceId: activeServiceIdRef.current,
-          chyba: error,
-        });
-      })();
+      const zapsano = primyZapis("tickets", ticketId);
+      const { error } = await sOkamzitymZapisem<{ error: unknown }>(ticketId, () =>
+        (supabase!.from("tickets") as any).update(spojeny).eq("id", ticketId));
+      if (!error) {
+        zapsano(spojeny);
+        return true;
+      }
+      devLog("[diagnostika] zápis selhal", error);
+      if (jeTrvalaChyba(error)) {
+        showToast(tr("Diagnostiku se nepodařilo uložit"), "error");
+        return false;
+      }
+      ulozNaPozdeji({
+        klic: `tickets:${ticketId}:diagnostika`,
+        tabulka: "tickets",
+        id: ticketId,
+        data: spojeny,
+        popis: tr("Diagnostika · {ticketId}", { ticketId: popisZakazky(ticketId) }),
+        serviceId: activeServiceIdRef.current,
+        chyba: error,
+      });
+      return false;
     };
-    if (hned) proved();
-    else odlozene.set(ticketId, { casovac: setTimeout(proved, 600), proved, patch: spojeny });
+    if (hned) return proved();
+    odlozene.set(ticketId, { casovac: setTimeout(proved, 600), proved, patch: spojeny });
+    return Promise.resolve(false);
   }, [popisZakazky, sOkamzitymZapisem]);
 
   const updatePerformedRepairFields = useCallback((ticketId: string, repairId: string, fields: Partial<PerformedRepair>) => {
