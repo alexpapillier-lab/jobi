@@ -63,6 +63,8 @@ Termín změníte tlačítkem s hodinami u zakázky (na počítači **Termín**)
 
 **Časová osa** ukazuje na počítači zakázky jako pruhy od přijetí do termínu (vysvětlení barev je pod tlačítkem **?**), na telefonu dny pod sebou s časem a čarou „teď“. Den, týden a měsíc přepnete pod šipkami.
 
+Na počítači jde časová osa zobrazit i **po dnech**: každý den je sloupec s kartami zakázek, vlevo jsou zakázky po termínu a vpravo ty bez termínu. Kartu přetáhnete myší na jiný den a termín se hned uloží (do minulosti přetáhnout nejde, změnu vrátíte tlačítkem **Zpět** v hlášce). Když servis přiděluje techniky, tlačítko **Seskupit podle technika** dá v týdnu každému technikovi vlastní řádek. V novém vzhledu je osa po dnech vždy; v původním vzhledu ji zapnete tlačítkem **Po dnech** vedle přepínače Den / Týden / Měsíc a stejným tlačítkem se vrátíte k pruhům. Volba se pamatuje v prohlížeči.
+
 ## Detail zakázky a řádek kroků
 
 Nahoře v detailu zakázky je **řádek kroků** od přijetí po předání se zvýrazněným dalším krokem a tlačítkem, které na něj skočí. Fotky, kontrola, nabídka a faktura jsou nepovinné; jakmile je hotové všechno povinné, řádek zmizí. Kdo ho už nepotřebuje, skryje ho křížkem nebo v **{{nastaveni:appearance_ui}}**.
