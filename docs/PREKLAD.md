@@ -119,7 +119,7 @@ Právní texty (obchodní podmínky, GDPR, záruční podmínky) se strojově ne
 ## Pořadí prací
 
 1. **Hotovo:** základ, kontroly, export a import, Kalendář, menu, Dnes, hlášky a chyby, Zákazníci, seznam zakázek.
-2. Příjem zakázky (okno Nová zakázka), detail zakázky, reklamace a historie – hotovo. Dál společná okna (po menších PR).
+2. Příjem zakázky (okno Nová zakázka), detail zakázky, reklamace a historie, První kroky – hotovo. Dál společná okna (po menších PR).
    V detailu zůstává česky vlákno SMS (`SmsChat`, přijde se SMS chaty) a platba s automatickou fakturou (`ZaplatitZakazku`, `AutoFakturaUpozorneni`, až po náběhu EET). Česky se dál ukládají důvody storna, názvy oprav, poznámky a diagnostika při převodu reklamace a texty zpráv zákazníkům; česky zůstávají i řádky automatické faktury v historii a výchozí kontrolní seznamy podle oboru.
 3. Kódy chyb místo znění a stav s vlastností „storno“.
 4. Sklad, Zařízení, Statistiky, zásilky, SMS chaty.
