@@ -40,6 +40,7 @@ import { DetailZasilky } from "./Zasilky/DetailZasilky";
 import { NovaZasilkaDialog } from "./Zasilky/NovaZasilkaDialog";
 import { IkonaAuto, IkonaKrabice, IkonaPozor, IkonaPrijem, pocetZakazek } from "./Zasilky/spolecne";
 import "./Zasilky/zasilky.css";
+import { tr, trN } from "../i18n/preklad";
 
 /**
  * Stránka Zásilky – modul „Přesuny mezi pobočkami“.
@@ -71,7 +72,7 @@ export default function Zasilky({
   const { branches, branchById, activeBranchId, branchForNew } = useBranches();
   const { getByKey, isFinal } = useStatuses();
   const isNarrow = useIsNarrow();
-  const nazevPobocky = useCallback((id: string) => branchById(id)?.name ?? "jiná pobočka", [branchById]);
+  const nazevPobocky = useCallback((id: string) => branchById(id)?.name ?? tr("jiná pobočka"), [branchById]);
   const { jmeno } = useClenoveServisu(activeServiceId, true);
 
   const [zasilky, setZasilky] = useState<Zasilka[]>([]);
@@ -155,7 +156,7 @@ export default function Zasilky({
       setNenacteno(false);
     } catch (error) {
       setNenacteno(true);
-      reportError({ code: "zasilky.load_failed", error, userMessage: "Zásilky se nepodařilo načíst.", source: "Zasilky", serviceId: servis });
+      reportError({ code: "zasilky.load_failed", error, userMessage: tr("Zásilky se nepodařilo načíst."), source: "Zasilky", serviceId: servis });
     } finally {
       setNacitam(false);
     }
@@ -201,7 +202,7 @@ export default function Zasilky({
     let zruseno = false;
     nactiZakazkyNaPobocce(activeServiceId, konceptOdkud)
       .then((r) => { if (!zruseno) setKandidati(r); })
-      .catch((error) => reportError({ code: "zasilky.candidates_failed", error, userMessage: "Zakázky na pobočce se nepodařilo načíst.", source: "Zasilky", serviceId: activeServiceId }));
+      .catch((error) => reportError({ code: "zasilky.candidates_failed", error, userMessage: tr("Zakázky na pobočce se nepodařilo načíst."), source: "Zasilky", serviceId: activeServiceId }));
     return () => { zruseno = true; };
   }, [activeServiceId, konceptOdkud, verze]);
   /* Položky konceptu znát i když nejsou mezi kandidáty (nová položka ze skeneru). */
@@ -218,7 +219,7 @@ export default function Zasilky({
     if (!otevritZasilku || vyrizenyOdkaz.current === otevritZasilku.n || nacitam) return;
     const z = zasilky.find((x) => x.id === otevritZasilku.id);
     vyrizenyOdkaz.current = otevritZasilku.n;
-    if (!z) { showToast("Zásilku se nepodařilo najít.", "error"); return; }
+    if (!z) { showToast(tr("Zásilku se nepodařilo najít."), "error"); return; }
     setDotaz(""); setTrasa(""); setSmer("vse"); setJenChybi(false);
     setStav(z.status === "draft" || z.status === "sent" ? "aktivni" : z.status);
     setOtevrenaId(z.id);
@@ -251,7 +252,7 @@ export default function Zasilky({
       await nacti();
       return true;
     } catch (error) {
-      reportError({ code: "zasilky.action_failed", error, userMessage: error instanceof Error ? error.message : "Akce se nepodařila.", source: "Zasilky", serviceId: activeServiceId });
+      reportError({ code: "zasilky.action_failed", error, userMessage: error instanceof Error ? error.message : tr("Akce se nepodařila."), source: "Zasilky", serviceId: activeServiceId });
       return false;
     } finally {
       setZauzlovano(false);
@@ -270,7 +271,7 @@ export default function Zasilky({
       const z = await vytvorZasilku({ serviceId: activeServiceId, fromBranchId: v.odkud, toBranchId: v.kam });
       nova.id = z.id;
       if (v.pridat.length > 0) await pridejDoZasilkyVice(z.id, v.pridat);
-    }, v.pridat.length > 0 ? `Zásilka založena, přidáno: ${pocetZakazek(v.pridat.length)}.` : "Zásilka založena.");
+    }, v.pridat.length > 0 ? tr("Zásilka založena, přidáno: {zakazky}.", { zakazky: pocetZakazek(v.pridat.length) }) : tr("Zásilka založena."));
     if (nova.id) {
       setNovaOtevrena(false);
       if (stav !== "aktivni" && stav !== "draft") setStav("aktivni");
@@ -294,7 +295,7 @@ export default function Zasilky({
     try {
       await printHtmlInBrowser(html);
     } catch (error) {
-      reportError({ code: "zasilky.print_failed", error, userMessage: "Protokol se nepodařilo vytisknout.", source: "Zasilky", serviceId: activeServiceId });
+      reportError({ code: "zasilky.print_failed", error, userMessage: tr("Protokol se nepodařilo vytisknout."), source: "Zasilky", serviceId: activeServiceId });
     }
   };
 
@@ -321,9 +322,9 @@ export default function Zasilky({
     if (nenacteno && zasilky.length === 0) {
       return (
         <div className="zs-prazdne">
-          <div className="zs-prazdne__nadpis">Zásilky se nepodařilo načíst</div>
-          <p>Nezmizely, jen se k nim teď aplikace nedostala. Zkontrolujte připojení.</p>
-          <Button size="sm" variant="soft" onClick={() => { setNacitam(true); void nacti(); }}>Zkusit znovu</Button>
+          <div className="zs-prazdne__nadpis">{tr("Zásilky se nepodařilo načíst")}</div>
+          <p>{tr("Nezmizely, jen se k nim teď aplikace nedostala. Zkontrolujte připojení.")}</p>
+          <Button size="sm" variant="soft" onClick={() => { setNacitam(true); void nacti(); }}>{tr("Zkusit znovu")}</Button>
         </div>
       );
     }
@@ -331,17 +332,17 @@ export default function Zasilky({
     if (filtrovano) {
       return (
         <div className="zs-prazdne">
-          <div className="zs-prazdne__nadpis">Nic neodpovídá filtru</div>
-          <Button size="sm" variant="soft" onClick={() => { setDotaz(""); setTrasa(""); setSmer("vse"); setJenChybi(false); }}>Zrušit filtry</Button>
+          <div className="zs-prazdne__nadpis">{tr("Nic neodpovídá filtru")}</div>
+          <Button size="sm" variant="soft" onClick={() => { setDotaz(""); setTrasa(""); setSmer("vse"); setJenChybi(false); }}>{tr("Zrušit filtry")}</Button>
         </div>
       );
     }
     const texty: Record<FiltrStavu, [string, string]> = {
-      aktivni: ["Nic není rozpracované", "Žádný koncept ani zásilka na cestě. Novou zásilku založíte tlačítkem nahoře."],
-      draft: ["Žádný koncept", "Koncept vznikne tlačítkem + Nová zásilka nebo z detailu zakázky (karta Kde je zakázka)."],
-      sent: [mojePobocka ? "K vám ani od vás nic nejede" : "Nic není na cestě", "Až některá pobočka zásilku odešle, objeví se tady a u Zásilek v navigaci uvidíte číslo."],
-      received: ["Zatím žádná převzatá zásilka", "Převzaté zásilky tu zůstanou pro dohledání."],
-      cancelled: ["Žádná stornovaná zásilka", ""],
+      aktivni: [tr("Nic není rozpracované"), tr("Žádný koncept ani zásilka na cestě. Novou zásilku založíte tlačítkem nahoře.")],
+      draft: [tr("Žádný koncept"), tr("Koncept vznikne tlačítkem + Nová zásilka nebo z detailu zakázky (karta Kde je zakázka).")],
+      sent: [mojePobocka ? tr("K vám ani od vás nic nejede") : tr("Nic není na cestě"), tr("Až některá pobočka zásilku odešle, objeví se tady a u Zásilek v navigaci uvidíte číslo.")],
+      received: [tr("Zatím žádná převzatá zásilka"), tr("Převzaté zásilky tu zůstanou pro dohledání.")],
+      cancelled: [tr("Žádná stornovaná zásilka"), ""],
     };
     const [nadpis, text] = texty[stav];
     return (
@@ -376,7 +377,7 @@ export default function Zasilky({
       onNacti={() => void nacti()}
       onOpenTicket={onOpenTicket}
       onProtokol={() => void tiskProtokolu(otevrena)}
-      onOdeslat={() => (otevrena.polozky.length === 0 ? setPotvrditPrazdnou(true) : void akce(() => odesliZasilku(otevrena.id), "Zásilka odeslána."))}
+      onOdeslat={() => (otevrena.polozky.length === 0 ? setPotvrditPrazdnou(true) : void akce(() => odesliZasilku(otevrena.id), tr("Zásilka odeslána.")))}
       onSmazat={() => setPotvrditSmazani(true)}
       onStorno={() => setPotvrditStorno(true)}
       onZpet={isNarrow ? () => setOtevrenaId(null) : undefined}
@@ -387,11 +388,11 @@ export default function Zasilky({
     <div style={{ display: "grid", gap: 16 }}>
       {!(isNarrow && otevrena) && (
         <PageHeader
-          title="Zásilky"
+          title={tr("Zásilky")}
           subtitle={mojePobocka
-            ? `Zakázky na cestě mezi pobočkami. „K nám“ a „od nás“ se počítá vůči pobočce ${nazevPobocky(mojePobocka)}.`
-            : "Zakázky na cestě mezi pobočkami. Pro rozlišení „k nám“ a „od nás“ vyberte pobočku v liště nahoře."}
-          actions={!malo ? <Button data-tour="zasilky-nova" variant="primary" onClick={() => setNovaOtevrena(true)} disabled={zauzlovano}>+ Nová zásilka</Button> : undefined}
+            ? tr("Zakázky na cestě mezi pobočkami. „K nám“ a „od nás“ se počítá vůči pobočce {pobocka}.", { pobocka: nazevPobocky(mojePobocka) })
+            : tr("Zakázky na cestě mezi pobočkami. Pro rozlišení „k nám“ a „od nás“ vyberte pobočku v liště nahoře.")}
+          actions={!malo ? <Button data-tour="zasilky-nova" variant="primary" onClick={() => setNovaOtevrena(true)} disabled={zauzlovano}>{tr("+ Nová zásilka")}</Button> : undefined}
         />
       )}
 
@@ -399,9 +400,9 @@ export default function Zasilky({
         <div className="zs-panel">
           <div className="zs-prazdne">
             <span className="zs-prazdne__ikona"><IkonaAuto size={36} /></span>
-            <div className="zs-prazdne__nadpis">Zásilky potřebují aspoň dvě pobočky</div>
-            <p>Zásilkou posíláte zakázky z jedné pobočky na druhou – na opravu a zpátky. Aplikace pak ví, kde zařízení fyzicky je.</p>
-            <Button variant="primary" onClick={() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "settings", subsection: "service_branches" } }))}>Přidat pobočku</Button>
+            <div className="zs-prazdne__nadpis">{tr("Zásilky potřebují aspoň dvě pobočky")}</div>
+            <p>{tr("Zásilkou posíláte zakázky z jedné pobočky na druhou – na opravu a zpátky. Aplikace pak ví, kde zařízení fyzicky je.")}</p>
+            <Button variant="primary" onClick={() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "settings", subsection: "service_branches" } }))}>{tr("Přidat pobočku")}</Button>
           </div>
         </div>
       ) : isNarrow && otevrena ? (
@@ -411,15 +412,15 @@ export default function Zasilky({
           <div className="zs-ukoly" data-tour="zasilky-ukoly">
             <button type="button" className={`zs-ukol${ukoly.kPrevzeti > 0 ? " zs-ukol--hot" : ""}`} aria-pressed={ukolZapnuty("prevzit")} disabled={ukoly.kPrevzeti === 0} onClick={() => filtrUkolu("prevzit")}>
               <span className="zs-ukol__ikona"><IkonaPrijem /></span>
-              <span><span className="zs-ukol__cislo" style={{ display: "block" }}>{ukoly.kPrevzeti}</span><span className="zs-ukol__text">{mojePobocka ? `jede k nám – převzít` : "na cestě – převzít"}</span></span>
+              <span><span className="zs-ukol__cislo" style={{ display: "block" }}>{ukoly.kPrevzeti}</span><span className="zs-ukol__text">{mojePobocka ? tr("jede k nám – převzít") : tr("na cestě – převzít")}</span></span>
             </button>
             <button type="button" className="zs-ukol" aria-pressed={ukolZapnuty("odeslat")} disabled={ukoly.koncepty === 0} onClick={() => filtrUkolu("odeslat")}>
               <span className="zs-ukol__ikona"><IkonaKrabice /></span>
-              <span><span className="zs-ukol__cislo" style={{ display: "block" }}>{ukoly.koncepty}</span><span className="zs-ukol__text">{ukoly.koncepty === 1 ? "koncept čeká" : "konceptů čeká"} na odeslání</span></span>
+              <span><span className="zs-ukol__cislo" style={{ display: "block" }}>{ukoly.koncepty}</span><span className="zs-ukol__text">{trN(ukoly.koncepty, "koncept čeká na odeslání", "konceptů čeká na odeslání", "konceptů čeká na odeslání")}</span></span>
             </button>
             <button type="button" className={`zs-ukol${ukoly.chybi > 0 ? " zs-ukol--warn" : ""}`} aria-pressed={ukolZapnuty("chybi")} disabled={ukoly.chybi === 0} onClick={() => filtrUkolu("chybi")}>
               <span className="zs-ukol__ikona"><IkonaPozor /></span>
-              <span><span className="zs-ukol__cislo" style={{ display: "block" }}>{ukoly.chybi}</span><span className="zs-ukol__text">{ukoly.chybi === 1 ? "zásilce" : "zásilkám"} něco chybí při převzetí</span></span>
+              <span><span className="zs-ukol__cislo" style={{ display: "block" }}>{ukoly.chybi}</span><span className="zs-ukol__text">{trN(ukoly.chybi, "zásilce něco chybí při převzetí", "zásilkám něco chybí při převzetí", "zásilkám něco chybí při převzetí")}</span></span>
             </button>
           </div>
 
@@ -450,8 +451,8 @@ export default function Zasilky({
                 <div className="zs-panel">
                   <div className="zs-prazdne">
                     <span className="zs-prazdne__ikona"><IkonaKrabice /></span>
-                    <div className="zs-prazdne__nadpis">Vyberte zásilku vlevo</div>
-                    <p>Nebo založte novou: vyberete odkud a kam, přidáte zakázky (třeba čtečkou čárových kódů), vytisknete předávací protokol a odešlete.</p>
+                    <div className="zs-prazdne__nadpis">{tr("Vyberte zásilku vlevo")}</div>
+                    <p>{tr("Nebo založte novou: vyberete odkud a kam, přidáte zakázky (třeba čtečkou čárových kódů), vytisknete předávací protokol a odešlete.")}</p>
                   </div>
                 </div>
               )
@@ -476,38 +477,40 @@ export default function Zasilky({
 
       <ConfirmDialog
         open={potvrditSmazani}
-        title="Smazat koncept zásilky?"
-        message="Zakázky v něm zůstanou, kde jsou – koncept se jich nedotýká."
-        confirmLabel="Smazat"
+        title={tr("Smazat koncept zásilky?")}
+        message={tr("Zakázky v něm zůstanou, kde jsou – koncept se jich nedotýká.")}
+        confirmLabel={tr("Smazat")}
         onCancel={() => setPotvrditSmazani(false)}
         onConfirm={async () => {
           setPotvrditSmazani(false);
           if (!otevrena) return;
-          await akce(() => smazKoncept(otevrena.id), "Koncept smazán.");
+          await akce(() => smazKoncept(otevrena.id), tr("Koncept smazán."));
           setOtevrenaId(null);
         }}
       />
       <ConfirmDialog
         open={potvrditPrazdnou}
-        title={otevrena ? `Odeslat zásilku ${cisloZasilky(otevrena)} bez zakázek?` : "Odeslat prázdnou zásilku?"}
-        message="Zásilka nemá žádné zakázky – hodí se, když vezete díly, nářadí nebo dokumenty. Co v ní je, napište do poznámky. Cílová pobočka pak jen potvrdí převzetí."
-        confirmLabel="Odeslat"
+        title={otevrena ? tr("Odeslat zásilku {cislo} bez zakázek?", { cislo: cisloZasilky(otevrena) }) : tr("Odeslat prázdnou zásilku?")}
+        message={tr("Zásilka nemá žádné zakázky – hodí se, když vezete díly, nářadí nebo dokumenty. Co v ní je, napište do poznámky. Cílová pobočka pak jen potvrdí převzetí.")}
+        confirmLabel={tr("Odeslat")}
         onCancel={() => setPotvrditPrazdnou(false)}
         onConfirm={async () => {
           setPotvrditPrazdnou(false);
           if (!otevrena) return;
-          await akce(() => odesliZasilku(otevrena.id), "Zásilka odeslána.");
+          await akce(() => odesliZasilku(otevrena.id), tr("Zásilka odeslána."));
         }}
       />
       <ConfirmDialog
         open={potvrditStorno}
-        title={otevrena ? `Stornovat zásilku ${cisloZasilky(otevrena)}?` : "Stornovat zásilku?"}
+        title={otevrena ? tr("Stornovat zásilku {cislo}?", { cislo: cisloZasilky(otevrena) }) : tr("Stornovat zásilku?")}
         message={otevrena
-          ? `Nepřevzaté zakázky (${nepreveztePolozky(otevrena).length}) se vrátí na pobočku ${nazevPobocky(otevrena.fromBranchId)}, odkud zásilka vyjela. Už převzaté zůstanou, kde jsou. Zásilka zůstane v přehledu jako stornovaná.${
-              dpdZive ? (jdeZrusit(dpdZive) ? ` Objednaná přeprava DPD se zruší${dpdZive.pickupOrderId ? " i se svozem" : ""}.` : " Balík DPD už je na cestě – jeho vrácení řešte s DPD.") : ""}${
-              pplZive ? (jdeZrusitPpl(pplZive) ? " Zásilka PPL se u PPL stornuje." : " PPL už zásilku převzalo – její vrácení řešte s PPL.") : ""}`
+          ? [
+              tr("Nepřevzaté zakázky ({pocet}) se vrátí na pobočku {pobocka}, odkud zásilka vyjela. Už převzaté zůstanou, kde jsou. Zásilka zůstane v přehledu jako stornovaná.", { pocet: nepreveztePolozky(otevrena).length, pobocka: nazevPobocky(otevrena.fromBranchId) }),
+              dpdZive && (!jdeZrusit(dpdZive) ? tr("Balík DPD už je na cestě – jeho vrácení řešte s DPD.") : dpdZive.pickupOrderId ? tr("Objednaná přeprava DPD se zruší i se svozem.") : tr("Objednaná přeprava DPD se zruší.")),
+              pplZive && (jdeZrusitPpl(pplZive) ? tr("Zásilka PPL se u PPL stornuje.") : tr("PPL už zásilku převzalo – její vrácení řešte s PPL.")),
+            ].filter(Boolean).join(" ")
           : ""}
-        confirmLabel="Stornovat"
+        confirmLabel={tr("Stornovat")}
         onCancel={() => setPotvrditStorno(false)}
         onConfirm={async () => {
           setPotvrditStorno(false);
@@ -518,7 +521,7 @@ export default function Zasilky({
             if (pplZive && jdeZrusitPpl(pplZive)) await zrusitPpl(otevrena.id);
             await stornujZasilku(otevrena.id);
             if (varovani) showToast(varovani, "error");
-          }, "Zásilka stornována.");
+          }, tr("Zásilka stornována."));
           setStav("cancelled");
         }}
       />
