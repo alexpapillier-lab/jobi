@@ -47,7 +47,7 @@ export function useTlacitkoZpet<T extends string>(zapnuto: boolean, stranka: T, 
   const zasobnik = useRef<string[]>([]);
   const strankaRef = useRef(stranka);
   const prejdiRef = useRef(prejdi);
-  prejdiRef.current = prejdi;
+  useEffect(() => { prejdiRef.current = prejdi; });
 
   useEffect(() => {
     zasobnik.current = poPrechodu(zasobnik.current, strankaRef.current, stranka);
