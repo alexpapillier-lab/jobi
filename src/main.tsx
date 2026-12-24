@@ -33,6 +33,8 @@ import { zapniZapisNeosetrenychChyb } from "./lib/neosetreneChyby";
 import { zapniHlaseniCsp } from "./lib/cspHlaseni";
 import { oznacProstredi } from "./lib/prostredi";
 import { zapniOchranuCiselnychPoli } from "./lib/ciselnaPole";
+import { jazyk } from "./i18n/jazyk";
+import { nactiSlovnik } from "./i18n/preklad";
 
 // Stará záložka po vydání nové verze webu: chybějící modul = jedno obnovení.
 zapniObnovuPoChybeModulu();
@@ -44,7 +46,7 @@ oznacProstredi();
 // Kolečko myši nesmí měnit hodnotu číselných polí (cena, sleva, počet kusů).
 zapniOchranuCiselnychPoli(document);
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
+const vykresli = () => ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <ErrorBoundary>
       <AuthProvider>
@@ -55,3 +57,11 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     </ErrorBoundary>
   </React.StrictMode>
 );
+
+// Česky se nic nenačítá a vykreslí se hned jako dřív. V jiném jazyce se napřed
+// stáhne slovník; když se to nepovede, zůstane čeština.
+if (jazyk() === "cs") vykresli();
+else {
+  document.documentElement.lang = jazyk();
+  void nactiSlovnik().finally(vykresli);
+}

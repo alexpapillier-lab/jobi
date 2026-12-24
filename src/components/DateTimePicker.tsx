@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useRef, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { tr } from "../i18n/preklad";
+import { datumText, denZkratka, nazevMesice } from "../i18n/format";
 
 type DateTimePickerProps = {
   /** ISO string nebo null */
@@ -52,9 +54,6 @@ const baseInput: React.CSSProperties = {
   fontSize: 14,
   fontFamily: "system-ui, -apple-system, sans-serif",
 };
-
-const WEEKDAYS = ["Po", "Út", "St", "Čt", "Pá", "So", "Ne"];
-const MONTHS = ["Leden", "Únor", "Březen", "Duben", "Květen", "Červen", "Červenec", "Srpen", "Září", "Říjen", "Listopad", "Prosinec"];
 
 const denMistne = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
 
@@ -192,8 +191,8 @@ export function DateTimePicker({
   const nextMonth = () => setCalendarMonth((m) => new Date(m.getFullYear(), m.getMonth() + 1, 1));
 
   const displayDate = dateStr
-    ? new Date(dateStr + "T12:00:00").toLocaleDateString("cs-CZ", { day: "numeric", month: "short", year: "numeric" })
-    : "Vyberte datum";
+    ? datumText(new Date(dateStr + "T12:00:00"), { day: "numeric", month: "short", year: "numeric" })
+    : tr("Vyberte datum");
 
   return (
     <div ref={containerRef} style={{ display: "flex", flexDirection: "column", gap: 10, ...style }}>
@@ -211,7 +210,7 @@ export function DateTimePicker({
               textAlign: "left",
               appearance: "none",
             }}
-            title="Datum"
+            title={tr("Datum")}
           >
             {displayDate}
           </button>
@@ -234,15 +233,15 @@ export function DateTimePicker({
               }}
             >
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-                <button type="button" onClick={prevMonth} aria-label="Předchozí měsíc" style={calNavBtn}>‹</button>
+                <button type="button" onClick={prevMonth} aria-label={tr("Předchozí měsíc")} style={calNavBtn}>‹</button>
                 <span style={{ fontWeight: 700, fontSize: 14, color: "var(--text)" }}>
-                  {MONTHS[calendarMonth.getMonth()]} {calendarMonth.getFullYear()}
+                  {nazevMesice(calendarMonth.getMonth())} {calendarMonth.getFullYear()}
                 </span>
-                <button type="button" onClick={nextMonth} aria-label="Další měsíc" style={calNavBtn}>›</button>
+                <button type="button" onClick={nextMonth} aria-label={tr("Další měsíc")} style={calNavBtn}>›</button>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 4 }}>
-                {WEEKDAYS.map((w) => (
-                  <div key={w} style={{ textAlign: "center", fontSize: 11, fontWeight: 600, color: "var(--muted)", padding: "4px 0" }}>{w}</div>
+                {Array.from({ length: 7 }, (_, i) => (
+                  <div key={`d-${i}`} style={{ textAlign: "center", fontSize: 11, fontWeight: 600, color: "var(--muted)", padding: "4px 0" }}>{denZkratka(i)}</div>
                 ))}
                 {days.map((day, i) => {
                   if (day === null) return <div key={`e-${i}`} />;
@@ -257,7 +256,7 @@ export function DateTimePicker({
                       onClick={() => pickDay(day)}
                       data-selected={vybrany ? "" : undefined}
                       aria-current={dnesni ? "date" : undefined}
-                      title={dnesni ? "Dnes" : undefined}
+                      title={dnesni ? tr("Dnes") : undefined}
                       style={{
                         ...calDayBtn,
                         ...(dnesni && !vybrany ? { boxShadow: "inset 0 0 0 2px var(--accent)", color: "var(--accent)", fontWeight: 800 } : {}),
@@ -286,7 +285,7 @@ export function DateTimePicker({
             disabled={disabled || !dateStr}
             placeholder="h"
             style={timeCellStyle}
-            title="Hodiny"
+            title={tr("Hodiny")}
           />
           <span style={{ color: "var(--muted)", fontWeight: 700, fontSize: 14 }}>:</span>
           <input
@@ -302,7 +301,7 @@ export function DateTimePicker({
             disabled={disabled || !dateStr}
             placeholder="m"
             style={timeCellStyle}
-            title="Minuty"
+            title={tr("Minuty")}
           />
         </div>
       </div>
@@ -311,10 +310,10 @@ export function DateTimePicker({
           {showPresets && (
             <>
               <button type="button" onClick={presetToday} disabled={disabled} style={presetBtnStyle}>
-                Dnes 17:00
+                {tr("Dnes 17:00")}
               </button>
               <button type="button" onClick={presetTomorrow} disabled={disabled} style={presetBtnStyle}>
-                Zítra 12:00
+                {tr("Zítra 12:00")}
               </button>
             </>
           )}
@@ -328,7 +327,7 @@ export function DateTimePicker({
               opacity: value ? 1 : 0.6,
             }}
           >
-            Smazat
+            {tr("Smazat", undefined, "datum")}
           </button>
         </div>
       )}

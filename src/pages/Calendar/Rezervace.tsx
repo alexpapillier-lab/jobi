@@ -18,6 +18,8 @@ import {
   presunRezervaci,
   sledujRezervace,
 } from "../../lib/rezervace";
+import { tr, trD, trN, trText } from "../../i18n/preklad";
+import { casText, datumText } from "../../i18n/format";
 
 /**
  * Rezervace z webu v Kalendáři.
@@ -96,25 +98,23 @@ export function seradOtevrene(rezervace: Rezervace[]): Rezervace[] {
 }
 
 const STITEK: Record<Rezervace["status"], { text: string; cls: string }> = {
-  new: { text: "Nová", cls: "kl-stitek--nova" },
-  confirmed: { text: "Potvrzená", cls: "kl-stitek--ok" },
-  converted: { text: "Zakázka založena", cls: "kl-stitek--sede" },
-  cancelled: { text: "Zrušená", cls: "kl-stitek--sede" },
+  new: { text: trText("Nová", "rezervace"), cls: "kl-stitek--nova" },
+  confirmed: { text: trText("Potvrzená", "rezervace"), cls: "kl-stitek--ok" },
+  converted: { text: trText("Zakázka založena", "rezervace"), cls: "kl-stitek--sede" },
+  cancelled: { text: trText("Zrušená", "rezervace"), cls: "kl-stitek--sede" },
 };
-const stitek = (status: Rezervace["status"]) => <span className={`kl-stitek ${STITEK[status].cls}`}>{STITEK[status].text}</span>;
+const stitek = (status: Rezervace["status"]) => <span className={`kl-stitek ${STITEK[status].cls}`}>{trD(STITEK[status].text, undefined, "rezervace")}</span>;
 
 /** „zítra 10:00“ / „pá 11. 12. 10:00“ – nejbližší rezervace v proužku. */
 function kdyKratce(iso: string, ted: number): string {
   const d = new Date(iso);
   const dnes = new Date(ted);
   const zitra = new Date(dnes.getFullYear(), dnes.getMonth(), dnes.getDate() + 1);
-  const cas = d.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" });
-  if (d.toDateString() === dnes.toDateString()) return `dnes ${cas}`;
-  if (d.toDateString() === zitra.toDateString()) return `zítra ${cas}`;
-  return `${d.toLocaleDateString("cs-CZ", { weekday: "short", day: "numeric", month: "numeric" })} ${cas}`;
+  const cas = casText(d);
+  if (d.toDateString() === dnes.toDateString()) return tr("dnes {cas}", { cas });
+  if (d.toDateString() === zitra.toDateString()) return tr("zítra {cas}", { cas });
+  return `${datumText(d, { weekday: "short", day: "numeric", month: "numeric" })} ${cas}`;
 }
-
-const pluralRezervace = (n: number) => (n >= 5 ? `${n} rezervací` : `${n} rezervace`);
 
 /**
  * Panel rezervací. `strana` = box v pravém sloupci (počítač), `pruh` =
@@ -184,7 +184,7 @@ export function RezervacePanel({
 
   if (rezervace.length === 0) return null;
 
-  const jmenoPodleId = (id: string) => rezervace.find((x) => x.id === id)?.customer_name ?? "jiný zákazník";
+  const jmenoPodleId = (id: string) => rezervace.find((x) => x.id === id)?.customer_name ?? tr("jiný zákazník");
 
   const radek = (r: Rezervace) => {
     const otevrena = r.status === "new" || r.status === "confirmed";
@@ -198,21 +198,22 @@ export function RezervacePanel({
         <div className="kl-rez__hlava">
           <span className="kl-rez__jmeno">{r.customer_name}</span>
           {stitek(r.status)}
-          {prosla && <span className="kl-stitek kl-stitek--danger">Termín minul</span>}
+          {prosla && <span className="kl-stitek kl-stitek--danger">{tr("Termín minul")}</span>}
           {kol.length > 0 && (
-            <span className="kl-stitek kl-stitek--warn" title={`Ve stejnou dobu: ${kol.map(jmenoPodleId).join(", ")}`}>
-              Kolize s {kol.length === 1 ? jmenoPodleId(kol[0]) : `${kol.length} rezervacemi`}
+            <span className="kl-stitek kl-stitek--warn" title={tr("Ve stejnou dobu: {jmena}", { jmena: kol.map(jmenoPodleId).join(", ") })}>
+              {kol.length === 1 ? tr("Kolize s {jmeno}", { jmeno: jmenoPodleId(kol[0]) }) : tr("Kolize s {n} rezervacemi", { n: kol.length })}
             </span>
           )}
         </div>
         <div>
-          <b>termín {popisTerminu(r)}</b>
-          {r.duration_min ? <span className="muted" style={{ color: "var(--muted)" }}>{` · cca ${r.duration_min >= 60 ? `${Math.round((r.duration_min / 60) * 10) / 10} h` : `${r.duration_min} min`}`}</span> : null}
+          <b>{tr("termín {kdy}", { kdy: popisTerminu(r) })}</b>
+          {r.duration_min ? <span className="muted" style={{ color: "var(--muted)" }}>{tr(" · cca {kolik}", { kolik: r.duration_min >= 60 ? `${Math.round((r.duration_min / 60) * 10) / 10} h` : `${r.duration_min} min` })}</span> : null}
         </div>
         <div>
           {r.device_label}{r.model_name && r.model_name !== r.device_label ? ` (${r.model_name})` : ""}
           {r.repair_name ? ` · ${r.repair_name}` : ""}
-          {r.price_estimate ? ` · cca ${r.price_estimate.toLocaleString("cs-CZ")} Kč` : ""}
+          {/* bez-prekladu: částka a měna patří k zemi servisu, jazyk je nemění */}
+          {r.price_estimate ? tr(" · cca {kolik}", { kolik: `${r.price_estimate.toLocaleString("cs-CZ")} Kč` }) : ""}
         </div>
         <div className="kl-rez__kontakt">
           {telefon ? <a href={`tel:${telefon}`} onClick={(e) => e.stopPropagation()}>{r.customer_phone}</a> : null}
@@ -233,14 +234,14 @@ export function RezervacePanel({
           <div className="kl-rez__akce">
             {otevrena && (
               <>
-                <Button size="sm" variant="primary" onClick={() => onZalozitZakazku(r)}>Založit zakázku</Button>
-                {r.status === "new" && <Button size="sm" variant="soft" onClick={() => setDialog({ r, akce: "potvrdit" })}>Potvrdit</Button>}
-                <Button size="sm" variant="soft" onClick={() => setDialog({ r, akce: "presunout" })}>Přesunout</Button>
-                <Button size="sm" variant="ghost" onClick={() => setDialog({ r, akce: "zrusit" })}>Zrušit</Button>
+                <Button size="sm" variant="primary" onClick={() => onZalozitZakazku(r)}>{tr("Založit zakázku")}</Button>
+                {r.status === "new" && <Button size="sm" variant="soft" onClick={() => setDialog({ r, akce: "potvrdit" })}>{tr("Potvrdit")}</Button>}
+                <Button size="sm" variant="soft" onClick={() => setDialog({ r, akce: "presunout" })}>{tr("Přesunout")}</Button>
+                <Button size="sm" variant="ghost" onClick={() => setDialog({ r, akce: "zrusit" })}>{tr("Zrušit")}</Button>
               </>
             )}
             {r.status === "converted" && r.ticket_id && (
-              <Button size="sm" variant="soft" onClick={() => onOpenTicket(r.ticket_id!)}>Otevřít zakázku</Button>
+              <Button size="sm" variant="soft" onClick={() => onOpenTicket(r.ticket_id!)}>{tr("Otevřít zakázku")}</Button>
             )}
           </div>
         )}
@@ -251,13 +252,13 @@ export function RezervacePanel({
   const nejblizsi = otevrene.find((r) => r.preferred_at && new Date(r.preferred_at).getTime() >= ted);
   const pocetKolizi = otevrene.filter((r) => (kolize.get(r.id) ?? []).length > 0).length;
   const souhrn = [
-    nejblizsi?.preferred_at ? `Nejbližší ${kdyKratce(nejblizsi.preferred_at, ted)}` : null,
-    pocetKolizi > 0 ? "kolize termínů" : null,
-  ].filter(Boolean).join(" · ") || (uzavrene.length > 0 ? `Vyřízené (${uzavrene.length})` : "");
+    nejblizsi?.preferred_at ? tr("Nejbližší {kdy}", { kdy: kdyKratce(nejblizsi.preferred_at, ted) }) : null,
+    pocetKolizi > 0 ? tr("kolize termínů") : null,
+  ].filter(Boolean).join(" · ") || (uzavrene.length > 0 ? tr("Vyřízené ({n})", { n: uzavrene.length }) : "");
 
   const vyrizeneTlacitko = uzavrene.length > 0 && (
     <Button size="sm" variant="ghost" onClick={() => setZobrazitUzavrene((v) => !v)}>
-      {zobrazitUzavrene ? "Skrýt vyřízené" : `Vyřízené (${uzavrene.length})`}
+      {zobrazitUzavrene ? tr("Skrýt vyřízené") : tr("Vyřízené ({n})", { n: uzavrene.length })}
     </Button>
   );
 
@@ -265,7 +266,7 @@ export function RezervacePanel({
     <>
       {otevrene.length === 0 && !zobrazitUzavrene && (
         <div style={{ fontSize: 13, color: "var(--muted)", padding: "10px 12px", borderTop: varianta === "pruh" ? "1px solid var(--border)" : undefined }}>
-          Žádná nevyřízená rezervace.
+          {tr("Žádná nevyřízená rezervace.")}
         </div>
       )}
       <ul ref={seznamRef} className="kl-rez-seznam">
@@ -293,10 +294,10 @@ export function RezervacePanel({
 
   if (varianta === "strana") {
     return (
-      <section data-tour="calendar-rezervace" data-rezervace-panel aria-label="Rezervace z webu" className="kl-box">
+      <section data-tour="calendar-rezervace" data-rezervace-panel aria-label={tr("Rezervace z webu")} className="kl-box">
         <div className="kl-box__hlava">
-          Rezervace z webu
-          {otevrene.length > 0 && <span className="kl-stitek kl-stitek--nova">{otevrene.length} k vyřízení</span>}
+          {tr("Rezervace z webu")}
+          {otevrene.length > 0 && <span className="kl-stitek kl-stitek--nova">{tr("{n} k vyřízení", { n: otevrene.length })}</span>}
           <span className="kl-vpravo">{vyrizeneTlacitko}</span>
         </div>
         {seznam}
@@ -306,12 +307,12 @@ export function RezervacePanel({
   }
 
   return (
-    <section data-tour="calendar-rezervace" data-rezervace-panel aria-label="Rezervace z webu" className="kl-pruh">
+    <section data-tour="calendar-rezervace" data-rezervace-panel aria-label={tr("Rezervace z webu")} className="kl-pruh">
       <button type="button" className="kl-pruh__hlava" aria-expanded={rozbaleno} onClick={() => onOtevreno(!rozbaleno)}>
         <span className="kl-pruh__ikona" aria-hidden="true"><CalendarCheckIcon /></span>
         <span style={{ minWidth: 0 }}>
           <span className="kl-pruh__titul" style={{ display: "block" }}>
-            {otevrene.length > 0 ? `${pluralRezervace(otevrene.length)} z webu k vyřízení` : "Rezervace z webu"}
+            {otevrene.length > 0 ? trN(otevrene.length, "{n} rezervace z webu k vyřízení", "{n} rezervace z webu k vyřízení", "{n} rezervací z webu k vyřízení") : tr("Rezervace z webu")}
           </span>
           {souhrn && <span className="kl-pruh__sub" style={{ display: "block" }}>{souhrn}</span>}
         </span>
@@ -332,8 +333,8 @@ function CalendarCheckIcon() {
   );
 }
 
-const NADPIS: Record<AkceRezervace, string> = { potvrdit: "Potvrdit rezervaci", presunout: "Přesunout rezervaci", zrusit: "Zrušit rezervaci" };
-const TLACITKO: Record<AkceRezervace, string> = { potvrdit: "Potvrdit", presunout: "Přesunout", zrusit: "Zrušit rezervaci" };
+const NADPIS: Record<AkceRezervace, string> = { potvrdit: trText("Potvrdit rezervaci"), presunout: trText("Přesunout rezervaci"), zrusit: trText("Zrušit rezervaci") };
+const TLACITKO: Record<AkceRezervace, string> = { potvrdit: trText("Potvrdit"), presunout: trText("Přesunout"), zrusit: trText("Zrušit rezervaci") };
 
 /**
  * Dialog jedné akce s rezervací. Nejdřív se změní stav (podmíněně – kolega
@@ -393,25 +394,25 @@ export function RezervaceAkceDialog({
       if (akce === "presunout") zmeneno = !!termin && (await presunRezervaci(r.id, termin));
       else zmeneno = await nastavStavRezervace(r.id, akce === "potvrdit" ? "confirmed" : "cancelled");
       if (!zmeneno) {
-        showToast("Rezervaci mezitím vyřídil někdo jiný", "info");
+        showToast(tr("Rezervaci mezitím vyřídil někdo jiný"), "info");
         onHotovo();
         return;
       }
-      const hotovo = akce === "potvrdit" ? "Rezervace potvrzená" : akce === "presunout" ? "Rezervace přesunutá" : "Rezervace zrušená";
+      const hotovo = akce === "potvrdit" ? tr("Rezervace potvrzená") : akce === "presunout" ? tr("Rezervace přesunutá") : tr("Rezervace zrušená");
       if (!email && !sms) {
-        showToast(`${hotovo}. Zákazníkovi jsme nic neposílali.`, "success");
+        showToast(tr("{hotovo}. Zákazníkovi jsme nic neposílali.", { hotovo }), "success");
         onHotovo();
         return;
       }
       const v = await oznamZakaznikovi(r.id, akce === "potvrdit" ? "potvrzeno" : akce === "presunout" ? "presunuto" : "zruseno", { email, sms });
-      if (v.chyba) showToast(`${hotovo}, ale oznámení neodešlo: ${v.chyba}`, "error");
+      if (v.chyba) showToast(tr("{hotovo}, ale oznámení neodešlo: {chyba}", { hotovo, chyba: v.chyba }), "error");
       else if (v.zaznam) {
         const p = popisOznameni(v.zaznam);
-        showToast(`${hotovo}. ${p.text.replace(/ · .*$/, "")}.`, p.ok ? "success" : "info");
+        showToast(`${hotovo}. ${p.bezCasu}.`, p.ok ? "success" : "info");
       } else showToast(hotovo, "success");
       onHotovo();
     } catch {
-      setChyba("Změnu se nepodařilo uložit. Zkuste to prosím znovu.");
+      setChyba(tr("Změnu se nepodařilo uložit. Zkuste to prosím znovu."));
       setPracuji(false);
     }
   };
@@ -423,7 +424,9 @@ export function RezervaceAkceDialog({
     </label>
   );
 
-  const terminText = (iso: string | null) => (iso ? new Date(iso).toLocaleString("cs-CZ", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : "bez termínu");
+  const terminText = (iso: string | null) => (iso ? datumText(new Date(iso), { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : tr("bez termínu"));
+
+  const kdoKoliduje = kolidujici.map((x) => `${x.customer_name} (${terminText(x.preferred_at)})`).join(", ");
 
   return createPortal(
     <div
@@ -435,46 +438,48 @@ export function RezervaceAkceDialog({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={NADPIS[akce]}
+        aria-label={trD(NADPIS[akce])}
         onClick={(e) => e.stopPropagation()}
         style={{ background: "var(--panel)", borderRadius: 16, padding: 24, maxWidth: 440, width: "92%", boxShadow: "0 25px 60px rgba(0,0,0,0.3)", border: "1px solid var(--border)", display: "grid", gap: 14 }}
       >
-        <div style={{ fontWeight: 900, fontSize: 18, color: "var(--text)" }}>{NADPIS[akce]}</div>
+        <div style={{ fontWeight: 900, fontSize: 18, color: "var(--text)" }}>{trD(NADPIS[akce])}</div>
         <div style={{ fontSize: 14, color: "var(--muted)", lineHeight: 1.5 }}>
           <b style={{ color: "var(--text)" }}>{r.customer_name}</b> · {r.device_label}
           <br />
-          Termín: {terminText(r.preferred_at)}
-          {akce === "zrusit" && <><br />Zrušení nejde vrátit.</>}
+          {tr("Termín: {kdy}", { kdy: terminText(r.preferred_at) })}
+          {akce === "zrusit" && <><br />{tr("Zrušení nejde vrátit.")}</>}
         </div>
 
         {akce === "presunout" && (
           <div style={{ display: "grid", gap: 6, fontSize: 13 }}>
-            <span style={{ color: "var(--muted)" }}>Nový termín</span>
+            <span style={{ color: "var(--muted)" }}>{tr("Nový termín")}</span>
             <DateTimePicker value={termin} onChange={setTermin} disabled={pracuji} />
           </div>
         )}
 
         {kolidujici.length > 0 && (
           <div role="status" style={{ fontSize: 13, padding: 10, borderRadius: 10, background: "var(--warning-soft, rgba(245,158,11,0.12))", color: "var(--warning-text, #b45309)" }}>
-            Ve stejnou dobu {kolidujici.length === 1 ? "má rezervaci" : "mají rezervaci"} i {kolidujici.map((x) => `${x.customer_name} (${terminText(x.preferred_at)})`).join(", ")}.
+            {kolidujici.length === 1
+              ? tr("Ve stejnou dobu má rezervaci i {kdo}.", { kdo: kdoKoliduje })
+              : tr("Ve stejnou dobu mají rezervaci i {kdo}.", { kdo: kdoKoliduje })}
           </div>
         )}
 
         <div style={{ display: "grid", gap: 8, padding: 12, borderRadius: 10, border: "1px solid var(--border)" }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>Dát vědět zákazníkovi</div>
-          {zaskrtavatko(email, setEmail, !maEmail, "Poslat e-mail", maEmail ? r.customer_email! : "Zákazník nevyplnil e-mail – zavolejte mu.")}
-          {maSms && zaskrtavatko(sms, setSms, false, "Poslat SMS", "Jen se souhlasem zákazníka se servisními SMS; čerpá z balíčku.")}
+          <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>{tr("Dát vědět zákazníkovi")}</div>
+          {zaskrtavatko(email, setEmail, !maEmail, tr("Poslat e-mail"), maEmail ? r.customer_email! : tr("Zákazník nevyplnil e-mail – zavolejte mu."))}
+          {maSms && zaskrtavatko(sms, setSms, false, tr("Poslat SMS"), tr("Jen se souhlasem zákazníka se servisními SMS; čerpá z balíčku."))}
           <div style={{ fontSize: 12, color: "var(--muted)" }}>
-            Text je pevný: {akce === "zrusit" ? "omluva a výzva domluvit jiný termín" : "termín, zařízení a oprava z ceníku"} a kontakt na vás.
+            {akce === "zrusit" ? tr("Text je pevný: omluva a výzva domluvit jiný termín a kontakt na vás.") : tr("Text je pevný: termín, zařízení a oprava z ceníku a kontakt na vás.")}
           </div>
         </div>
 
         {chyba && <div role="alert" style={{ color: "var(--danger-text)", fontSize: 13 }}>{chyba}</div>}
 
         <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
-          <Button variant="soft" onClick={onClose} disabled={pracuji}>Zpět</Button>
+          <Button variant="soft" onClick={onClose} disabled={pracuji}>{tr("Zpět")}</Button>
           <Button variant={akce === "zrusit" ? "danger" : "primary"} onClick={() => void proved()} disabled={!lzeProvest}>
-            {pracuji ? "Ukládám…" : TLACITKO[akce]}
+            {pracuji ? tr("Ukládám…") : trD(TLACITKO[akce])}
           </Button>
         </div>
       </div>
