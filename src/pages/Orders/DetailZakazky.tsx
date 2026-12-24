@@ -90,6 +90,8 @@ export function DetailZakazky({
     data-jobi-rozdelano={(detailId || detailClaimId) ? "" : undefined}
     className="zk-detail"
     data-sloupce={dvaSloupce ? "" : undefined}
+    // Zavřený detail je jen průhledný; inert do něj nepustí klávesnici ani čtečku.
+    inert={!(detailId || detailClaimId)}
     style={{
       position: "fixed",
       /* Vystředění okraji, ne translate(-50%, -50%): posun o půlku
