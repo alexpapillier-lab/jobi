@@ -63,7 +63,7 @@ export function DetailDiagnostika({
         otevreno={detailDiagnostikaOpen}
         onToggle={prepnoutDetailDiagnostiku}
         ovlada="detail-diagnostika-obsah"
-        souhrn="protokol, fotky"
+        souhrn={tr("protokol, fotky")}
       />
       {detailDiagnostikaOpen && (
       <div id="detail-diagnostika-obsah" style={{ display: "grid", gap: 12 }}>

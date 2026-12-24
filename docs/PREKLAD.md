@@ -43,7 +43,7 @@ Kdo změní český text v převedené části, změní i klíč: kontrola si ř
 
 ### Porovnání před převodem a po něm
 
-- Scénář obrazovky stojí na `e2e-vykon/mock/preklad.ts` (`prohlidka`). `PREKLAD_JAZYKY=cs PREKLAD_OTISK=<složka>` uloží texty a snímky; první běh patří **před** převod. Potom `node scripts/preklad/porovnej-otisky.ts <před> <po>`.
+- Scénář obrazovky stojí na `e2e-vykon/mock/preklad.ts` (`prohlidka`). `PREKLAD_JAZYKY=cs PREKLAD_OTISK=<složka>` uloží texty a snímky; první běh patří **před** převod. Potom `node scripts/preklad/porovnej-otisky.ts <před> <po>`. Po anglickém běhu ještě `node scripts/preklad/stejne-texty.ts <cs> <en>`: vypíše texty stejné v obou jazycích, protože česká slova bez háčků a čárek kontrola „zbylá čeština“ nepozná.
 - `node scripts/preklad/porovnej-zdroj.ts <větev>` porovná české texty přímo v kódu, i ty, které scénář neukáže. Zbýt smějí jen věty, které se schválně spojily.
 
 ### Co zůstává česky i v převedeném souboru
@@ -116,8 +116,8 @@ Právní texty (obchodní podmínky, GDPR, záruční podmínky) se strojově ne
 ## Pořadí prací
 
 1. **Hotovo:** základ, kontroly, export a import, Kalendář, menu, Dnes, hlášky a chyby, Zákazníci, seznam zakázek.
-2. Příjem zakázky (okno Nová zakázka) a detail zakázky – hotovo. Dál reklamace a historie, společná okna (po menších PR).
-   V detailu zůstává česky vlákno SMS (`SmsChat`, přijde se SMS chaty) a platba s automatickou fakturou (`ZaplatitZakazku`, `AutoFakturaUpozorneni`, až po náběhu EET). Česky se dál ukládají důvody storna, názvy oprav a texty zpráv zákazníkům.
+2. Příjem zakázky (okno Nová zakázka), detail zakázky, reklamace a historie – hotovo. Dál společná okna (po menších PR).
+   V detailu zůstává česky vlákno SMS (`SmsChat`, přijde se SMS chaty) a platba s automatickou fakturou (`ZaplatitZakazku`, `AutoFakturaUpozorneni`, až po náběhu EET). Česky se dál ukládají důvody storna, názvy oprav, poznámky a diagnostika při převodu reklamace a texty zpráv zákazníkům; česky zůstávají i řádky automatické faktury v historii a výchozí kontrolní seznamy podle oboru.
 3. Kódy chyb místo znění a stav s vlastností „storno“.
 4. Sklad, Zařízení, Statistiky, zásilky, SMS chaty.
 5. Nastavení a průvodci; přepínač jazyka u účtu, stále jen pro majitele.

@@ -77,7 +77,8 @@ function priprav(): Tabulky {
   return data;
 }
 
-const VLASTNI = ["Nový zákrok", "Nejde zvuk", "Něco", "Nesmysl"];
+/** Co do obrazovky přinesl člověk nebo co se ukládá česky (poznámky převodu, výchozí kontrolní seznamy podle oboru). */
+const VLASTNI = ["Nejde zvuk", "Něco", "Nesmysl", "Originál", "Převedeno z reklamace R26000004 – nejde o reklamaci.", "Z objednávky W111 (servis.example.test)\nDoprava zpět: Osobně", "Telefon a tablet (8)", "Notebook a počítač (8)", "Obecná kontrola (4)"];
 const PREVEDENO = '.zk-detail,[role=listbox],[role=menu],[role=dialog],[data-tour="nova-reklamace"]';
 
 async function ovladani({ page, prejdi, data }: Scena) {

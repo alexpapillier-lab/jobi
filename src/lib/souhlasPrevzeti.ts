@@ -1,6 +1,9 @@
 import { supabase } from "./supabaseClient";
 import type { DocumentData } from "../../jobidocs/core/types";
 import { formatDateTime, consentText } from "../../jobidocs/core/variables";
+import { datumCasText } from "../i18n/format";
+import { jazyk } from "../i18n/jazyk";
+import { tr, trD } from "../i18n/preklad";
 import { POPIS_METODY, type MetodaSouhlasu, type Souhlas } from "../../supabase/functions/_shared/objednavky";
 
 /**
@@ -72,25 +75,35 @@ export function obrazekPodpisuPrevzeti(p: PodpisPrevzeti): string | undefined {
 
 /** „Elektronicky odsouhlaseno 13. 10. 2026 14:32 · ID ABC123 · formulář servis.example.cz“ – stejný text jako v tisku. */
 export function textSouhlasu(c: SouhlasZakazky): string {
+  if (jazyk() !== "cs") {
+    const zdroj = (c.source ?? "").trim();
+    return [tr("Elektronicky odsouhlaseno {kdy}", { kdy: casSouhlasu(c.signed_at) }).trim(), c.id ? `ID ${c.id}` : "", zdroj].filter(Boolean).join(" · ");
+  }
   return consentText({ service: {}, consent: souhlasDoDokumentu(c) });
+}
+
+/** Čas souhlasu v pražském čase; česky stejný zápis jako v tisku. */
+function casSouhlasu(kdy: string | undefined | null): string {
+  if (jazyk() === "cs" || !kdy || Number.isNaN(Date.parse(kdy))) return formatDateTime(kdy);
+  return datumCasText(new Date(kdy), { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Prague" });
 }
 
 /** Řádky detailu souhlasu (štítek, hodnota) – jen vyplněné. */
 export function detailSouhlasu(c: SouhlasZakazky): Array<[string, string]> {
   const radky: Array<[string, string | undefined]> = [
-    ["ID odsouhlasení", c.id],
-    ["Odsouhlaseno", formatDateTime(c.signed_at)],
-    ["Způsob", POPIS_METODY[c.method as MetodaSouhlasu] ?? c.method],
-    ["Kdo", c.signer_name],
-    ["Objednávka", c.external_id ? `${c.external_id}${c.source ? ` (${c.source})` : ""}` : c.source],
-    ["IP adresa", c.ip],
-    ["Prohlížeč", c.user_agent],
-    ["Verze podmínek", c.terms_version],
-    ["Verze dokumentu", c.document_version],
-    ["Otisk textu", c.text_hash],
-    ["Podmínky", c.terms_url],
-    ["Přijato do jobi", formatDateTime(c.received_at)],
-    ["Přeneseno na zakázku", formatDateTime(c.transferred_at)],
+    [tr("ID odsouhlasení"), c.id],
+    [tr("Odsouhlaseno"), casSouhlasu(c.signed_at)],
+    [tr("Způsob"), c.method in POPIS_METODY ? trD(POPIS_METODY[c.method as MetodaSouhlasu]) : c.method],
+    [tr("Kdo"), c.signer_name],
+    [tr("Objednávka"), c.external_id ? `${c.external_id}${c.source ? ` (${c.source})` : ""}` : c.source],
+    [tr("IP adresa"), c.ip],
+    [tr("Prohlížeč"), c.user_agent],
+    [tr("Verze podmínek"), c.terms_version],
+    [tr("Verze dokumentu"), c.document_version],
+    [tr("Otisk textu"), c.text_hash],
+    [tr("Podmínky"), c.terms_url],
+    [tr("Přijato do jobi"), casSouhlasu(c.received_at)],
+    [tr("Přeneseno na zakázku"), casSouhlasu(c.transferred_at)],
   ];
   return radky.filter((r): r is [string, string] => typeof r[1] === "string" && r[1].trim() !== "");
 }

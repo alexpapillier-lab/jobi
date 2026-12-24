@@ -33,6 +33,9 @@ import { border, borderError, card, fieldLabel, fieldHint, fieldMuted, subHeadin
 import { CaptureQrModal } from "./CaptureQrModal";
 import type { useNovaReklamaceKoncept } from "./hooks/useNovaReklamaceKoncept";
 import { useDotazeniZakazek } from "./hooks/useDotazeniZakazek";
+import { tr } from "../../i18n/preklad";
+import { kcText } from "../../i18n/format";
+import { Tr } from "../../i18n/Tr";
 
 type Props = {
   r: ReturnType<typeof useNovaReklamaceKoncept>;
@@ -103,7 +106,7 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
         data-jobi-rozdelano=""
         data-tour="nova-reklamace"
         role="dialog"
-        aria-label="Nová reklamace"
+        aria-label={tr("Nová reklamace")}
         style={{
           position: "fixed",
           inset: 0,
@@ -127,18 +130,18 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", position: "sticky", top: 0, zIndex: 3, background: "linear-gradient(var(--panel), var(--panel)), var(--bg)", margin: "0 -18px 0", padding: "18px 18px 12px", borderBottom: "1px solid var(--border)" }}>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: 950, fontSize: 16, color: "var(--text)" }}>Nová reklamace</div>
+            <div style={{ fontWeight: 950, fontSize: 16, color: "var(--text)" }}>{tr("Nová reklamace")}</div>
             {!isNarrow && (
               <div style={{ color: "var(--muted)", fontSize: 12, marginTop: 4 }}>
-                Stav se automaticky nastaví na <b>Přijato</b>. Reklamaci vyřiďte do {LHUTA_VYRIZENI_DNI} dnů od přijetí.
+                <Tr t="Stav se automaticky nastaví na <b>Přijato</b>. Reklamaci vyřiďte do {LHUTA_VYRIZENI_DNI} dnů od přijetí." b={(o) => <b>{o}</b>} LHUTA_VYRIZENI_DNI={LHUTA_VYRIZENI_DNI} />
               </div>
             )}
           </div>
           {hasBranches && (
             <select
               className="ui-input"
-              aria-label="Pobočka reklamace"
-              title="Pobočka – u reklamace k zakázce se převezme pobočka zakázky"
+              aria-label={tr("Pobočka reklamace")}
+              title={tr("Pobočka – u reklamace k zakázce se převezme pobočka zakázky")}
               value={k.branchId ?? branchForNew?.id ?? ""}
               onChange={(e) => set("branchId", e.target.value || null)}
               style={{ width: "auto", maxWidth: 200, padding: "6px 10px", fontSize: 12, fontWeight: 600 }}
@@ -153,34 +156,33 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
               firmy={firmy}
               hodnota={k.firmaId}
               nazevHlavni={nazevHlavniFirmy}
-              ariaLabel="Firma reklamace"
+              ariaLabel={tr("Firma reklamace")}
               onZmena={(firmaId) => r.setKoncept((p) => ({ ...p, firmaId }))}
             />
           )}
-          <Button variant="soft" iconOnly icon={<XIcon size={16} />} aria-label="Zavřít" title="Zavřít (rozpracované údaje zůstanou uložené)" onClick={r.zavri} />
+          <Button variant="soft" iconOnly icon={<XIcon size={16} />} aria-label={tr("Zavřít")} title={tr("Zavřít (rozpracované údaje zůstanou uložené)")} onClick={r.zavri} />
         </div>
 
         <div style={{ marginTop: 14, display: "grid", gap: 14 }}>
           {k.objednavka && (
             <div role="status" data-tour="nova-reklamace-objednavka" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 13, padding: "8px 12px", borderRadius: 10, background: "var(--accent-soft)", border: "1px solid color-mix(in srgb, var(--accent) 35%, transparent)" }}>
               <span>
-                Z objednávky <strong>{k.objednavka.cislo}</strong>{k.objednavka.zdroj ? ` (${k.objednavka.zdroj})` : ""} – po založení reklamace se objednávka vyřídí.
+                <Tr t="Z objednávky <strong>{cislo}</strong>{x} – po založení reklamace se objednávka vyřídí." strong={(o) => <strong>{o}</strong>} cislo={k.objednavka.cislo} x={k.objednavka.zdroj ? ` (${k.objednavka.zdroj})` : ""} />
               </span>
               <button
                 type="button"
                 onClick={() => set("objednavka", null)}
-                title="Reklamace se založí, objednávka zůstane v příchozích"
+                title={tr("Reklamace se založí, objednávka zůstane v příchozích")}
                 style={{ fontSize: 12, color: "var(--accent-citelny, var(--accent))", background: "none", border: "none", cursor: "pointer", padding: 4, fontWeight: 700 }}
               >
-                Odpojit objednávku
+                {tr("Odpojit objednávku")}
               </button>
             </div>
           )}
           {k.prijata && (
             <div role="status" style={{ display: "grid", gap: 6, fontSize: 13, padding: "8px 12px", borderRadius: 10, background: "var(--accent-soft)", border: "1px solid color-mix(in srgb, var(--accent) 35%, transparent)" }}>
               <span>
-                Ze zakázky <strong>{k.prijata.kod ?? "—"}</strong> – údaje z příjmu (SN, stav, příslušenství, převzetí, fotky) jsou převzaté.
-                {" "}Níže vyberte <strong>původní zakázku</strong>, jejíž opravu zákazník reklamuje.
+                <Tr t="Ze zakázky <strong>{kod}</strong> – údaje z příjmu (SN, stav, příslušenství, převzetí, fotky) jsou převzaté. Níže vyberte <strong2>původní zakázku</strong2>, jejíž opravu zákazník reklamuje." strong={(o) => <strong>{o}</strong>} strong2={(o) => <strong>{o}</strong>} kod={k.prijata.kod ?? "—"} />
               </span>
               <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
                 <input
@@ -188,22 +190,21 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
                   checked={k.prijata.smazat}
                   onChange={(e) => r.setKoncept((p) => (p.prijata ? { ...p, prijata: { ...p.prijata, smazat: e.target.checked } } : p))}
                 />
-                Po založení reklamace přesunout zakázku {k.prijata.kod ?? ""} do smazaných (ať zařízení není v systému dvakrát)
+                {tr("Po založení reklamace přesunout zakázku {kod} do smazaných (ať zařízení není v systému dvakrát)", { kod: k.prijata.kod ?? "" })}
               </label>
             </div>
           )}
           {/* ===== ZDROJOVÁ ZAKÁZKA ===== */}
           <div data-tour="nova-reklamace-zdroj" style={{ ...card, ...stylSekce("opravy") }}>
-            <SectionHeading icon={<InboxIcon size={16} />} size="sm" barva={BARVA_SEKCE.opravy}>Zdrojová zakázka</SectionHeading>
+            <SectionHeading icon={<InboxIcon size={16} />} size="sm" barva={BARVA_SEKCE.opravy}>{tr("Zdrojová zakázka")}</SectionHeading>
             {k.zdroj ? (
               <div style={{ display: "grid", gap: 10 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                   <span style={{ fontSize: 13, color: "var(--muted)" }}>
-                    Zakázka: <strong style={{ color: "var(--text)" }}>{k.zdroj.kod ?? "—"}</strong>
-                    {r.nacitamZdroj && " · načítám…"}
+                    <Tr t="Zakázka: <strong>{kod}</strong>{nacitamZdroj}" strong={(o) => <strong style={{ color: "var(--text)" }}>{o}</strong>} kod={k.zdroj.kod ?? "—"} nacitamZdroj={r.nacitamZdroj ? tr(" · načítám…") : ""} />
                   </span>
                   <button type="button" onClick={r.zpetNaVyber} style={{ fontSize: 12, color: "var(--accent-citelny, var(--accent))", background: "none", border: "none", cursor: "pointer", padding: 4, fontWeight: 700 }}>
-                    Zpět na výběr
+                    {tr("Zpět na výběr")}
                   </button>
                 </div>
 
@@ -211,27 +212,27 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
                     po záruce servis založit může (vstřícnost, spor o datum). */}
                 {!r.nacitamZdroj && (zaruka === null ? (
                   <div style={{ fontSize: 12, color: "var(--muted)" }}>
-                    Záruka na opravu u zakázky není uvedená (zakázka nebyla vydaná nebo je z doby před evidencí záruky).
+                    {tr("Záruka na opravu u zakázky není uvedená (zakázka nebyla vydaná nebo je z doby před evidencí záruky).")}
                   </div>
                 ) : zaruka.platna ? (
                   <div role="status" data-tour="nova-reklamace-zaruka" style={{ fontSize: 13, fontWeight: 600, color: "var(--success-text)", padding: "8px 10px", background: "color-mix(in srgb, var(--success) 12%, transparent)", borderRadius: 8, border: "1px solid color-mix(in srgb, var(--success) 40%, transparent)" }}>
-                    V záruce do {zaruka.datum}
+                    {tr("V záruce do {datum}", { datum: zaruka.datum })}
                   </div>
                 ) : (
                   <div role="status" data-tour="nova-reklamace-zaruka" style={{ fontSize: 13, color: "var(--warning-text)", padding: "8px 10px", background: "color-mix(in srgb, var(--warning) 14%, transparent)", borderRadius: 8, border: "1px solid color-mix(in srgb, var(--warning) 45%, transparent)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-                    <span><strong>Po záruce</strong> (skončila {zaruka.datum}). Reklamaci můžete založit i tak, nebo přijmout zařízení jako placenou opravu.</span>
+                    <span><Tr t="<strong>Po záruce</strong> (skončila {datum}). Reklamaci můžete založit i tak, nebo přijmout zařízení jako placenou opravu." strong={(o) => <strong>{o}</strong>} datum={zaruka.datum} /></span>
                     {onPlacenaOprava && (
                       <Button variant="soft" size="sm" onClick={() => onPlacenaOprava(k.zdroj!.ticketId)}>
-                        Založit placenou opravu
+                        {tr("Založit placenou opravu")}
                       </Button>
                     )}
                   </div>
                 ))}
 
                 <div data-tour="nova-reklamace-opravy">
-                  <div style={subHeading}>Co zákazník reklamuje</div>
+                  <div style={subHeading}>{tr("Co zákazník reklamuje")}</div>
                   {k.zdroj.opravy.length === 0 ? (
-                    <div style={{ ...fieldMuted, marginTop: 0 }}>Zakázka nemá zapsané provedené opravy – popište závadu níž.</div>
+                    <div style={{ ...fieldMuted, marginTop: 0 }}>{tr("Zakázka nemá zapsané provedené opravy – popište závadu níž.")}</div>
                   ) : (
                     <div style={{ display: "grid", gap: 6 }}>
                       {k.zdroj.opravy.map((o) => {
@@ -246,7 +247,7 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
                               }
                             />
                             <span style={{ flex: 1, minWidth: 0, fontWeight: 600 }}>{o.name}</span>
-                            {typeof o.price === "number" && <span style={{ color: "var(--muted)" }}>{o.price.toLocaleString("cs-CZ")} Kč</span>}
+                            {typeof o.price === "number" && <span style={{ color: "var(--muted)" }}>{kcText(o.price)}</span>}
                           </label>
                         );
                       })}
@@ -256,9 +257,9 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
               </div>
             ) : k.bezZakazky ? (
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                <span style={{ fontSize: 13, color: "var(--muted)" }}>Bez propojení na zakázku – zákazníka a zařízení vyplňte ručně.</span>
+                <span style={{ fontSize: 13, color: "var(--muted)" }}>{tr("Bez propojení na zakázku – zákazníka a zařízení vyplňte ručně.")}</span>
                 <button type="button" onClick={r.zpetNaVyber} style={{ fontSize: 12, color: "var(--accent-citelny, var(--accent))", background: "none", border: "none", cursor: "pointer", padding: 4, fontWeight: 700 }}>
-                  Zpět na výběr
+                  {tr("Zpět na výběr")}
                 </button>
               </div>
             ) : (
@@ -266,18 +267,18 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
                 <input
                   type="text"
                   autoFocus
-                  placeholder="Vyhledat zakázku (kód, zákazník, SN, telefon…)"
+                  placeholder={tr("Vyhledat zakázku (kód, zákazník, SN, telefon…)")}
                   value={dotaz}
                   onChange={(e) => setDotaz(e.target.value)}
                   style={{ ...baseFieldInput, marginBottom: 10 }}
                 />
                 {(k.objednavka || k.prijata) && !dotaz.trim() && r.navrhy.length > 0 && (
-                  <div style={{ ...subHeading, marginTop: 0 }}>Navrženo podle SN a telefonu {k.prijata ? "z přijaté zakázky" : "z objednávky"}</div>
+                  <div style={{ ...subHeading, marginTop: 0 }}>{k.prijata ? tr("Navrženo podle SN a telefonu z přijaté zakázky") : tr("Navrženo podle SN a telefonu z objednávky")}</div>
                 )}
                 <div style={{ maxHeight: 240, overflowY: "auto", display: "grid", gap: 6, marginBottom: 10 }}>
                   {nalezene.length === 0 ? (
                     <div style={{ padding: 12, color: "var(--muted)", fontSize: 13 }}>
-                      {dotaz.trim() ? "Žádná zakázka nevyhovuje. Zadejte jiný výraz nebo založte reklamaci bez zakázky." : "Zadejte hledaný výraz nebo založte reklamaci bez zakázky."}
+                      {dotaz.trim() ? tr("Žádná zakázka nevyhovuje. Zadejte jiný výraz nebo založte reklamaci bez zakázky.") : tr("Zadejte hledaný výraz nebo založte reklamaci bez zakázky.")}
                     </div>
                   ) : (
                     nalezene.map((t) => (
@@ -292,39 +293,39 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
                         {" · "}
                         {t.customerName ?? "—"}
                         {t.deviceLabel ? ` · ${t.deviceLabel}` : ""}
-                        {t.serialOrImei ? <span style={{ color: "var(--muted)" }}> · SN {t.serialOrImei}</span> : null}
+                        {t.serialOrImei ? <span style={{ color: "var(--muted)" }}> {tr("· SN {serialOrImei}", { serialOrImei: t.serialOrImei })}</span> : null}
                         {t.createdAt ? <span style={{ color: "var(--muted)" }}> · {formatCZ(t.createdAt)}</span> : null}
                       </button>
                     ))
                   )}
                 </div>
                 <Button variant="soft" size="sm" onClick={r.bezZakazky}>
-                  Reklamace bez propojení na zakázku
+                  {tr("Reklamace bez propojení na zakázku")}
                 </Button>
-                <div style={fieldMuted}>Bez zakázky – zákazník přinesl opravu odjinud. Diagnostika a komentáře se pak píší jen do reklamace.</div>
+                <div style={fieldMuted}>{tr("Bez zakázky – zákazník přinesl opravu odjinud. Diagnostika a komentáře se pak píší jen do reklamace.")}</div>
               </>
             )}
           </div>
 
           {/* ===== ZÁKAZNÍK ===== */}
           <div data-tour="nova-reklamace-zakaznik" style={{ ...card, ...stylSekce("zakaznik") }}>
-            <SectionHeading icon={<UserIcon size={16} />} size="sm" barva={BARVA_SEKCE.zakaznik}>Zákazník</SectionHeading>
+            <SectionHeading icon={<UserIcon size={16} />} size="sm" barva={BARVA_SEKCE.zakaznik}>{tr("Zákazník")}</SectionHeading>
             <div style={{ display: "grid", gridTemplateColumns: isNarrow ? "1fr" : "1fr 1fr", gap: 10 }}>
               <div style={{ minWidth: 0 }}>
-                <div style={{ ...fieldLabel, marginTop: 0 }}>Jméno</div>
+                <div style={{ ...fieldLabel, marginTop: 0 }}>{tr("Jméno")}</div>
                 {k.customerId ? (
                   <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 12px", border: "1px solid var(--accent)", borderRadius: 12, background: "var(--accent-soft)", minHeight: 40 }}>
                     <span style={{ color: "var(--accent-citelny, var(--accent))", display: "inline-flex" }}><UserIcon size={15} /></span>
-                    <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{k.customerName.trim() || "Bez jména"}</span>
-                    <button type="button" onClick={() => set("customerId", null)} title="Odpojit kartu zákazníka a upravit údaje ručně" style={{ background: "none", border: "none", padding: 0, color: "var(--accent-citelny, var(--accent))", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>
-                      Změnit
+                    <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{k.customerName.trim() || tr("Bez jména")}</span>
+                    <button type="button" onClick={() => set("customerId", null)} title={tr("Odpojit kartu zákazníka a upravit údaje ručně")} style={{ background: "none", border: "none", padding: 0, color: "var(--accent-citelny, var(--accent))", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>
+                      {tr("Změnit")}
                     </button>
                   </div>
                 ) : (
                   <CustomerAutocomplete
                     id="nova-reklamace-jmeno"
                     value={k.customerName}
-                    placeholder="Jméno zákazníka"
+                    placeholder={tr("Jméno zákazníka")}
                     inputStyle={baseFieldInput}
                     search={searchCustomers}
                     onSelect={(m) => {
@@ -348,7 +349,7 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
                 )}
               </div>
               <div style={{ minWidth: 0 }}>
-                <div style={{ ...fieldLabel, marginTop: 0 }}>Telefon{customerPhoneRequired ? " *" : ""}</div>
+                <div style={{ ...fieldLabel, marginTop: 0 }}>{tr("Telefon")}{customerPhoneRequired ? " *" : ""}</div>
                 <input
                   id="nova-reklamace-telefon"
                   value={formatPhoneNumber(k.customerPhone)}
@@ -362,68 +363,68 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
             </div>
             <div style={{ display: "grid", gridTemplateColumns: isNarrow ? "1fr" : "1fr 1fr 160px", gap: 10 }}>
               <div>
-                <div style={fieldLabel}>E-mail</div>
-                <input type="email" value={k.customerEmail} onChange={(e) => set("customerEmail", e.target.value)} style={{ ...baseFieldInput, border: ramecek("customerEmail") }} placeholder="e-mail zákazníka" />
+                <div style={fieldLabel}>{tr("E-mail")}</div>
+                <input type="email" value={k.customerEmail} onChange={(e) => set("customerEmail", e.target.value)} style={{ ...baseFieldInput, border: ramecek("customerEmail") }} placeholder={tr("e-mail zákazníka")} />
                 {err("customerEmail")}
               </div>
               <div>
-                <div style={fieldLabel}>Firma</div>
-                <input value={k.company} onChange={(e) => set("company", e.target.value)} style={baseFieldInput} placeholder="Název firmy" />
+                <div style={fieldLabel}>{tr("Firma")}</div>
+                <input value={k.company} onChange={(e) => set("company", e.target.value)} style={baseFieldInput} placeholder={tr("Název firmy")} />
               </div>
               <div>
-                <div style={fieldLabel}>IČO</div>
-                <input inputMode="numeric" value={formatIco(k.ico)} onChange={(e) => set("ico", e.target.value.replace(/[^\d]/g, ""))} style={{ ...baseFieldInput, border: ramecek("ico") }} maxLength={9} placeholder="IČO" />
+                <div style={fieldLabel}>{tr("IČO")}</div>
+                <input inputMode="numeric" value={formatIco(k.ico)} onChange={(e) => set("ico", e.target.value.replace(/[^\d]/g, ""))} style={{ ...baseFieldInput, border: ramecek("ico") }} maxLength={9} placeholder={tr("IČO")} />
                 {err("ico")}
               </div>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: isNarrow ? "1fr 1fr" : "2fr 1fr 160px", gap: 10 }}>
               <div style={{ gridColumn: isNarrow ? "1 / -1" : "auto" }}>
-                <div style={fieldLabel}>Ulice</div>
-                <input value={k.addressStreet} onChange={(e) => set("addressStreet", e.target.value)} style={baseFieldInput} placeholder="Ulice, č.p." />
+                <div style={fieldLabel}>{tr("Ulice")}</div>
+                <input value={k.addressStreet} onChange={(e) => set("addressStreet", e.target.value)} style={baseFieldInput} placeholder={tr("Ulice, č.p.")} />
               </div>
               <div>
-                <div style={fieldLabel}>Město</div>
-                <input value={k.addressCity} onChange={(e) => set("addressCity", e.target.value)} style={baseFieldInput} placeholder="Město" />
+                <div style={fieldLabel}>{tr("Město")}</div>
+                <input value={k.addressCity} onChange={(e) => set("addressCity", e.target.value)} style={baseFieldInput} placeholder={tr("Město")} />
               </div>
               <div>
-                <div style={fieldLabel}>PSČ</div>
-                <input inputMode="numeric" value={formatZipCode(k.addressZip)} onChange={(e) => set("addressZip", e.target.value.replace(/[^\d]/g, ""))} style={{ ...baseFieldInput, border: ramecek("addressZip") }} maxLength={6} placeholder="PSČ" />
+                <div style={fieldLabel}>{tr("PSČ")}</div>
+                <input inputMode="numeric" value={formatZipCode(k.addressZip)} onChange={(e) => set("addressZip", e.target.value.replace(/[^\d]/g, ""))} style={{ ...baseFieldInput, border: ramecek("addressZip") }} maxLength={6} placeholder={tr("PSČ")} />
                 {err("addressZip")}
               </div>
             </div>
-            <div style={fieldLabel}>Poznámka k zákazníkovi</div>
-            <input value={k.customerInfo} onChange={(e) => set("customerInfo", e.target.value)} style={baseFieldInput} placeholder="Volá jen odpoledne, preferuje SMS" />
+            <div style={fieldLabel}>{tr("Poznámka k zákazníkovi")}</div>
+            <input value={k.customerInfo} onChange={(e) => set("customerInfo", e.target.value)} style={baseFieldInput} placeholder={tr("Volá jen odpoledne, preferuje SMS")} />
           </div>
 
           {/* ===== ZAŘÍZENÍ ===== */}
           <div data-tour="nova-reklamace-zarizeni" style={{ ...card, ...stylSekce("zarizeni") }}>
-            <SectionHeading icon={<DeviceIcon size={16} />} size="sm" barva={BARVA_SEKCE.zarizeni}>Zařízení</SectionHeading>
-            <div style={{ ...fieldLabel, marginTop: 0 }}>Zařízení *</div>
-            <input value={k.deviceLabel} onChange={(e) => set("deviceLabel", e.target.value)} style={{ ...baseFieldInput, border: ramecek("deviceLabel") }} placeholder="např. iPhone 13, notebook" />
+            <SectionHeading icon={<DeviceIcon size={16} />} size="sm" barva={BARVA_SEKCE.zarizeni}>{tr("Zařízení", undefined, "jedno")}</SectionHeading>
+            <div style={{ ...fieldLabel, marginTop: 0 }}>{tr("Zařízení *")}</div>
+            <input value={k.deviceLabel} onChange={(e) => set("deviceLabel", e.target.value)} style={{ ...baseFieldInput, border: ramecek("deviceLabel") }} placeholder={tr("např. iPhone 13, notebook")} />
             {err("deviceLabel")}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 10 }}>
               <div>
-                <div style={fieldLabel}>IMEI / SN</div>
-                <input value={k.serialOrImei} onChange={(e) => set("serialOrImei", e.target.value)} style={baseFieldInput} placeholder="Sériové číslo nebo IMEI" />
+                <div style={fieldLabel}>{tr("IMEI / SN")}</div>
+                <input value={k.serialOrImei} onChange={(e) => set("serialOrImei", e.target.value)} style={baseFieldInput} placeholder={tr("Sériové číslo nebo IMEI")} />
               </div>
               <div>
-                <div style={fieldLabel}>Heslo / kód</div>
-                <input value={k.devicePasscode} onChange={(e) => set("devicePasscode", e.target.value)} style={baseFieldInput} placeholder="Kód k odemčení" />
-              </div>
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 10 }}>
-              <div>
-                <div style={fieldLabel}>Popis stavu</div>
-                <input value={k.deviceCondition} onChange={(e) => set("deviceCondition", e.target.value)} style={baseFieldInput} placeholder="Stav při převzetí reklamace – oděrky, prasklina…" />
-              </div>
-              <div>
-                <div style={fieldLabel}>Příslušenství</div>
-                <input value={k.deviceAccessories} onChange={(e) => set("deviceAccessories", e.target.value)} style={baseFieldInput} placeholder="Nabíječka, pouzdro" />
+                <div style={fieldLabel}>{tr("Heslo / kód")}</div>
+                <input value={k.devicePasscode} onChange={(e) => set("devicePasscode", e.target.value)} style={baseFieldInput} placeholder={tr("Kód k odemčení")} />
               </div>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 10 }}>
               <div>
-                <div style={fieldLabel}>Způsob převzetí</div>
+                <div style={fieldLabel}>{tr("Popis stavu")}</div>
+                <input value={k.deviceCondition} onChange={(e) => set("deviceCondition", e.target.value)} style={baseFieldInput} placeholder={tr("Stav při převzetí reklamace – oděrky, prasklina…")} />
+              </div>
+              <div>
+                <div style={fieldLabel}>{tr("Příslušenství")}</div>
+                <input value={k.deviceAccessories} onChange={(e) => set("deviceAccessories", e.target.value)} style={baseFieldInput} placeholder={tr("Nabíječka, pouzdro")} />
+              </div>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 10 }}>
+              <div>
+                <div style={fieldLabel}>{tr("Způsob převzetí")}</div>
                 <HandoffMethodSelect options={handoff.receiveMethods} value={k.handoffMethod} onChange={(v) => set("handoffMethod", v)} triggerStyle={baseFieldInput} />
               </div>
             </div>
@@ -431,45 +432,45 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
 
           {/* ===== REKLAMOVANÁ ZÁVADA ===== */}
           <div data-tour="nova-reklamace-zavada" style={{ ...card, ...stylSekce("diagnostika") }}>
-            <SectionHeading icon={<NoteIcon size={16} />} size="sm" barva={BARVA_SEKCE.diagnostika}>Reklamovaná závada</SectionHeading>
-            <div style={{ ...fieldLabel, marginTop: 0 }}>Popis reklamované závady *</div>
+            <SectionHeading icon={<NoteIcon size={16} />} size="sm" barva={BARVA_SEKCE.diagnostika}>{tr("Reklamovaná závada")}</SectionHeading>
+            <div style={{ ...fieldLabel, marginTop: 0 }}>{tr("Popis reklamované závady *")}</div>
             <textarea
               id="nova-reklamace-popis"
               value={k.popisZavady}
               onChange={(e) => set("popisZavady", e.target.value)}
               rows={3}
               style={{ ...baseFieldTextArea, minHeight: 72, border: ramecek("popisZavady") }}
-              placeholder="Co zákazník reklamuje – projevy závady, od kdy se objevuje"
+              placeholder={tr("Co zákazník reklamuje – projevy závady, od kdy se objevuje")}
             />
             {err("popisZavady")}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: 10 }}>
               <div>
-                <div style={fieldLabel}>Předpokládaný termín vyřízení</div>
+                <div style={fieldLabel}>{tr("Předpokládaný termín vyřízení")}</div>
                 <DateTimePicker value={k.terminVyrizeni} onChange={(v) => set("terminVyrizeni", v)} inputStyle={baseFieldInput} />
                 <div style={fieldMuted}>
-                  {k.terminVyrizeni ? "" : "Nevyplněno = zákonná lhůta. "}
-                  Ze zákona do {LHUTA_VYRIZENI_DNI} dnů od přijetí, tj. {formatCZ(lhuta)}.
+                  {k.terminVyrizeni ? "" : tr("Nevyplněno = zákonná lhůta. ")}
+                {tr("Ze zákona do {dni} dnů od přijetí, tj. {lhuta}.", { dni: LHUTA_VYRIZENI_DNI, lhuta: formatCZ(lhuta) })}
                   {k.terminVyrizeni && (
-                    <> {" "}<button type="button" onClick={() => set("terminVyrizeni", null)} style={{ background: "none", border: "none", padding: 0, color: "var(--accent-citelny, var(--accent))", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>Použít zákonnou lhůtu</button></>
+                    <> {" "}<button type="button" onClick={() => set("terminVyrizeni", null)} style={{ background: "none", border: "none", padding: 0, color: "var(--accent-citelny, var(--accent))", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>{tr("Použít zákonnou lhůtu")}</button></>
                   )}
                 </div>
               </div>
             </div>
-            <div style={fieldLabel}>Poznámka pro technika</div>
-            <textarea value={k.poznamkaTechnik} onChange={(e) => set("poznamkaTechnik", e.target.value)} style={{ ...baseFieldTextArea, minHeight: 56 }} placeholder="Zákazník si přeje zachovat data" />
+            <div style={fieldLabel}>{tr("Poznámka pro technika")}</div>
+            <textarea value={k.poznamkaTechnik} onChange={(e) => set("poznamkaTechnik", e.target.value)} style={{ ...baseFieldTextArea, minHeight: 56 }} placeholder={tr("Zákazník si přeje zachovat data")} />
           </div>
 
           {/* ===== PŘIJÍMACÍ FOTKY ===== */}
           <div data-tour="nova-reklamace-fotky" style={{ ...card }}>
-            <div style={subHeading}>Přijímací fotky</div>
-            <div style={{ ...fieldMuted, marginTop: 0, marginBottom: 10 }}>Fotky se po vytvoření reklamace nahrají a připojí k ní (stav zařízení při převzetí).</div>
+            <div style={subHeading}>{tr("Přijímací fotky")}</div>
+            <div style={{ ...fieldMuted, marginTop: 0, marginBottom: 10 }}>{tr("Fotky se po vytvoření reklamace nahrají a připojí k ní (stav zařízení při převzetí).")}</div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
               {k.fotky.map((dataUrl, idx) => (
                 <div key={idx} style={{ position: "relative" }}>
-                  <img src={dataUrl} alt={`Fotka ${idx + 1}`} style={{ width: 80, height: 80, objectFit: "cover", borderRadius: 8, border: "1px solid var(--border)" }} />
+                  <img src={dataUrl} alt={tr("Fotka {idx}", { idx: idx + 1 })} style={{ width: 80, height: 80, objectFit: "cover", borderRadius: 8, border: "1px solid var(--border)" }} />
                   <button
                     type="button"
-                    aria-label="Odebrat fotku"
+                    aria-label={tr("Odebrat fotku")}
                     onClick={() => r.odeberFotku(idx)}
                     style={{ position: "absolute", top: 4, right: 4, width: 22, height: 22, borderRadius: "50%", background: "rgba(239, 68, 68, 0.9)", color: "white", border: "none", cursor: "pointer", display: "grid", placeItems: "center", padding: 0 }}
                   >
@@ -479,15 +480,15 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
               ))}
               {r.qrFotky.map((url, idx) => (
                 <div key={`qr-${idx}`} style={{ position: "relative" }}>
-                  <FotkaZakazky url={url} alt={`QR fotka ${idx + 1}`} style={{ width: 80, height: 80, objectFit: "cover", borderRadius: 8, border: "1px solid var(--border)" }} />
+                  <FotkaZakazky url={url} alt={tr("QR fotka {idx}", { idx: idx + 1 })} style={{ width: 80, height: 80, objectFit: "cover", borderRadius: 8, border: "1px solid var(--border)" }} />
                   <div style={{ position: "absolute", left: 4, right: 4, bottom: 4, fontSize: "var(--text-xs)", fontWeight: 700, borderRadius: 6, background: "rgba(0,0,0,0.55)", color: "white", textAlign: "center", padding: "2px 4px" }}>
-                    z mobilu
+                    {tr("z mobilu")}
                   </div>
                 </div>
               ))}
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8, alignItems: "center" }}>
-              <VyberFotek popisek={<><CameraIcon size={14} /> Nahrát fotky</>} style={{ ...baseFieldInput, width: "auto", padding: "6px 12px", display: "inline-flex", alignItems: "center", gap: 6, fontSize: "var(--text-sm)", fontWeight: 600 }}>
+              <VyberFotek popisek={<><CameraIcon size={14} /> {tr("Nahrát fotky")}</>} style={{ ...baseFieldInput, width: "auto", padding: "6px 12px", display: "inline-flex", alignItems: "center", gap: 6, fontSize: "var(--text-sm)", fontWeight: 600 }}>
                 <input
                   type="file"
                   accept="image/*"
@@ -501,8 +502,8 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
                 />
               </VyberFotek>
               {!naTelefonu && (
-                <Button variant="soft" size="sm" onClick={() => void r.vyfotitZTelefonu()} disabled={r.qrNacitam} title="QR kód pro nafocení z telefonu. Fotky se připojí po kliknutí na „Vytvořit reklamaci“.">
-                  {r.qrNacitam ? "Vytvářím…" : "Vyfotit z telefonu (QR)"}
+                <Button variant="soft" size="sm" onClick={() => void r.vyfotitZTelefonu()} disabled={r.qrNacitam} title={tr("QR kód pro nafocení z telefonu. Fotky se připojí po kliknutí na „Vytvořit reklamaci“.")}>
+                  {r.qrNacitam ? tr("Vytvářím…") : tr("Vyfotit z telefonu (QR)")}
                 </Button>
               )}
             </div>
@@ -511,22 +512,22 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
 
         {/* ===== Patička – lepivá ===== */}
         <div style={{ display: "flex", flexDirection: isNarrow ? "column" : "row", alignItems: isNarrow ? "stretch" : "center", gap: 10, justifyContent: "space-between", position: "sticky", bottom: 0, zIndex: 3, background: "linear-gradient(var(--panel), var(--panel)), var(--bg)", margin: "14px -18px 0", padding: 18, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
-          {!isNarrow && <span style={{ fontSize: 12, color: "var(--muted)" }}>Rozpracované údaje se ukládají automaticky</span>}
+          {!isNarrow && <span style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Rozpracované údaje se ukládají automaticky")}</span>}
           <div style={{ display: "flex", alignItems: "center", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
             {r.submitAttempted && r.duvod && (
               <span role="status" style={{ fontSize: 12, color: "var(--muted)" }}>{r.duvod}</span>
             )}
-            <Button variant="soft" onClick={r.zahod} title="Zahodit rozpracovanou reklamaci">
-              Zrušit
+            <Button variant="soft" onClick={r.zahod} title={tr("Zahodit rozpracovanou reklamaci")}>
+              {tr("Zrušit")}
             </Button>
             <Button
               variant="primary"
               onClick={() => void r.vytvorit()}
               aria-disabled={!r.lzeVytvorit || r.vytvarim}
-              title={r.duvod ? `Nejde vytvořit: ${r.duvod}` : "Vytvořit reklamaci (⌘/Ctrl+Enter)"}
+              title={r.duvod ? tr("Nejde vytvořit: {duvod}", { duvod: r.duvod }) : tr("Vytvořit reklamaci (⌘/Ctrl+Enter)")}
               data-tour="nova-reklamace-vytvorit"
             >
-              {r.vytvarim ? "Vytvářím…" : "Vytvořit reklamaci"}
+              {r.vytvarim ? tr("Vytvářím…") : tr("Vytvořit reklamaci")}
             </Button>
           </div>
         </div>
@@ -538,7 +539,7 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
           onClose={r.zavriQr}
           draftCaptureTokenRef={r.qrTokenRef}
           draftCaptureLiveCount={r.qrPocet}
-          nazevKonceptu="rozpracované reklamace"
+          nazevKonceptu={tr("rozpracované reklamace")}
         />
       )}
     </>,

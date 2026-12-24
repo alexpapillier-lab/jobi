@@ -371,26 +371,26 @@ export type MoznostiOvereni = {
  */
 export function chybyReklamace(k: KonceptReklamace, m: MoznostiOvereni): Record<string, string> {
   const e: Record<string, string> = {};
-  if (m.telefonPovinny && !k.customerPhone.trim()) e.customerPhone = "Telefon je povinný.";
-  else if (!isPhoneValid(k.customerPhone)) e.customerPhone = "Telefon vypadá neplatně.";
-  if (!isEmailValid(k.customerEmail)) e.customerEmail = "E-mail vypadá neplatně.";
-  if (!isZipValid(k.addressZip)) e.addressZip = "PSČ musí mít 5 číslic.";
-  if (!isIcoValid(k.ico)) e.ico = "IČO musí mít 8 číslic.";
-  if (!k.deviceLabel.trim()) e.deviceLabel = "Vyplňte zařízení.";
-  if (!k.popisZavady.trim()) e.popisZavady = "Popište, co zákazník reklamuje.";
+  if (m.telefonPovinny && !k.customerPhone.trim()) e.customerPhone = tr("Telefon je povinný.");
+  else if (!isPhoneValid(k.customerPhone)) e.customerPhone = tr("Telefon vypadá neplatně.");
+  if (!isEmailValid(k.customerEmail)) e.customerEmail = tr("E-mail vypadá neplatně.");
+  if (!isZipValid(k.addressZip)) e.addressZip = tr("PSČ musí mít 5 číslic.");
+  if (!isIcoValid(k.ico)) e.ico = tr("IČO musí mít 8 číslic.");
+  if (!k.deviceLabel.trim()) e.deviceLabel = tr("Vyplňte zařízení.");
+  if (!k.popisZavady.trim()) e.popisZavady = tr("Popište, co zákazník reklamuje.");
   return e;
 }
 
 /** Krátký důvod k tlačítku „Vytvořit reklamaci“ (pořadí jako ve formuláři). */
 export function duvodBlokace(chyby: Record<string, string>): string | null {
   if (Object.keys(chyby).length === 0) return null;
-  if (chyby.customerPhone) return chyby.customerPhone === "Telefon je povinný." ? "Chybí telefon" : "Neplatný telefon";
-  if (chyby.customerEmail) return "Neplatný e-mail";
-  if (chyby.addressZip) return "Neplatné PSČ";
-  if (chyby.ico) return "Neplatné IČO";
-  if (chyby.deviceLabel) return "Chybí zařízení";
-  if (chyby.popisZavady) return "Chybí popis závady";
-  return "Zkontrolujte vyplněné údaje";
+  if (chyby.customerPhone) return chyby.customerPhone === tr("Telefon je povinný.") ? tr("Chybí telefon") : tr("Neplatný telefon");
+  if (chyby.customerEmail) return tr("Neplatný e-mail");
+  if (chyby.addressZip) return tr("Neplatné PSČ");
+  if (chyby.ico) return tr("Neplatné IČO");
+  if (chyby.deviceLabel) return tr("Chybí zařízení");
+  if (chyby.popisZavady) return tr("Chybí popis závady");
+  return tr("Zkontrolujte vyplněné údaje");
 }
 
 /** Zákonný termín vyřízení: přijetí + 30 dní. */
@@ -470,8 +470,8 @@ export function lzePrevestNaZakazku(
   claim: Pick<WarrantyClaimRow, "status"> & { converted_ticket_id?: string | null },
   isFinal: (key: string) => boolean,
 ): { ok: true } | { ok: false; duvod: string } {
-  if (claim.converted_ticket_id || claim.status === STAV_PREVEDENO) return { ok: false, duvod: "Reklamace už je převedená na zakázku." };
-  if (claim.status && isFinal(claim.status)) return { ok: false, duvod: "Uzavřenou reklamaci nejde převést na zakázku." };
+  if (claim.converted_ticket_id || claim.status === STAV_PREVEDENO) return { ok: false, duvod: tr("Reklamace už je převedená na zakázku.") };
+  if (claim.status && isFinal(claim.status)) return { ok: false, duvod: tr("Uzavřenou reklamaci nejde převést na zakázku.") };
   return { ok: true };
 }
 
@@ -488,6 +488,7 @@ export type PodkladyPrevodu = {
   reklamovane?: ReklamovanaOprava[];
 };
 
+// bez-prekladu-od: text se ukládá do diagnostiky zakázky a tiskne na protokol
 /** Text diagnostiky nové zakázky: reklamované opravy, zákroky z reklamace a diagnostika zdrojové zakázky. */
 export function diagnostikaZReklamace(claimCode: string, p: PodkladyPrevodu): string {
   const casti: string[] = [];
@@ -512,6 +513,7 @@ export function diagnostikaZReklamace(claimCode: string, p: PodkladyPrevodu): st
   }
   return casti.join("\n\n");
 }
+// bez-prekladu-do
 
 /** Řádek `ticket_comments` tak, jak ho převod čte ze zdrojové zakázky. */
 export type KomentarKPrevodu = {
@@ -571,6 +573,7 @@ export type KonceptZakazkyZReklamace = NewOrderDraft & {
  */
 export function reklamaceNaZakazku(claim: WarrantyClaimRow, p: PodkladyPrevodu = {}): KonceptZakazkyZReklamace {
   const s = (v: string | null | undefined) => (v ?? "").trim();
+  // bez-prekladu: název zařízení se ukládá k zakázce
   const nazev = s(claim.device_label) || [s(claim.device_brand), s(claim.device_model)].filter(Boolean).join(" ") || "Zařízení z reklamace";
   const zarizeni: DeviceRow = {
     deviceLabel: nazev,
@@ -585,6 +588,7 @@ export function reklamaceNaZakazku(claim: WarrantyClaimRow, p: PodkladyPrevodu =
     requestedRepair: s(claim.notes),
     handoffMethod: s((claim as { handoff_method?: string | null }).handoff_method) || (p.handoffDefault ?? ""),
     handbackMethod: p.handbackDefault ?? "",
+    // bez-prekladu: poznámka se ukládá k zakázce
     deviceNote: [s(claim.device_note), `Převedeno z reklamace ${claim.code} – nejde o reklamaci.`].filter(Boolean).join("\n"),
     externalId: "",
     estimatedPrice: undefined,
