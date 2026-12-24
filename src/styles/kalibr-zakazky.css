@@ -176,6 +176,9 @@ html[data-ui="kalibr"] .zk-odznak-sms {
   justify-content: center;
 }
 html[data-ui="kalibr"] .zk-odznak-reklamace {
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: 1px;
   padding: 0 6px;
   border-radius: var(--radius-2xs);
   border: 1px solid color-mix(in srgb, currentColor 35%, transparent);

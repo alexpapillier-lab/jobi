@@ -996,8 +996,9 @@
          podle celého odkazu by se karta s fotkami překreslovala pořád dokola
          a zákazníkovi by mizel otevřený náhled. */
       photos: fp([ticket.photosBefore, ticket.photos].map(bezPodpisuSeznam)),
-      // Uzavření zakázky kartu s podpisem schová, proto je stav součástí otisku.
-      sign: fp([ticket.intakeSignedAt, bezPodpisu(ticket.intakeSignatureUrl), ticket.status, ticket.progress]),
+      // Uzavření zakázky kartu s podpisem schová. Jiná změna stavu ji překreslit
+      // nesmí: zákazníkovi by zmizel rozkreslený podpis i zaškrtnuté souhlasy.
+      sign: fp([ticket.intakeSignedAt, bezPodpisu(ticket.intakeSignatureUrl), jeHotova(ticket)]),
     };
     /* Nejčerstvější odkazy si schováme vždycky, i když se karta nepřekresluje –
        lightbox z nich bere obrázek až v okamžiku otevření. */
@@ -1017,9 +1018,9 @@
     }
     if (changed('price')) renderPrice(ticket, payment, service);
     if (changed('photos')) renderPhotos();
-    // Podpis: rozkreslený podpis zachovat, překreslit jen při změně dat nebo když je pole prázdné
-    const drawing = state.sig && state.sig.hasInk() && !ticket.intakeSignedAt;
-    if (first || state.fingerprints.sign !== fps.sign || (force && !drawing)) {
+    // Podpis se překreslí jen při změně podpisu nebo uzavření zakázky. Schválení
+    // nabídky (force) ho nechá být, jinak by zmizel rozkreslený podpis i souhlasy.
+    if (first || state.fingerprints.sign !== fps.sign) {
       // Změnila se data → stará hláška o chybě už neplatí.
       if (state.fingerprints.sign !== fps.sign) state.signError = '';
       renderSign(ticket);

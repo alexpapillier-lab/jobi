@@ -219,11 +219,11 @@ export function CustomerList({
               <div className="zk-prazdne">
                 <b>Zatím žádní zákazníci</b>
                 Zákazník se do adresáře přidá sám, jakmile na něj založíte zakázku – jméno a telefon stačí zadat jednou.
-                Hotový seznam odjinud nahrajete z CSV.
+                Hotový seznam odjinud nahrajete z Excelu nebo CSV.
                 {(onNovaZakazka || onImport) && (
                   <div className="zk-akce">
                     {onNovaZakazka && <Button variant="primary" size="sm" onClick={onNovaZakazka}>Založit zakázku</Button>}
-                    {onImport && <Button size="sm" onClick={onImport}>Import z CSV</Button>}
+                    {onImport && <Button size="sm" onClick={onImport}>Import ze souboru</Button>}
                   </div>
                 )}
               </div>

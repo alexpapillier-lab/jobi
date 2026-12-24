@@ -1,3 +1,4 @@
+import { UpozorneniNaUcet } from "../components/UpozorneniNaUcet";
 import { useMemo, useState, useEffect, useRef, useCallback, type ChangeEvent, type ReactNode } from "react";
 import { prijmiPozvanku } from "../lib/pozvanky";
 import { SouhlasyPriPrijmuSection } from "./Settings/SouhlasyPriPrijmuSection";
@@ -1244,6 +1245,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                   <Input id={id} aria-describedby={describedBy} value={companyData.bankAccount} onChange={(e) => upravFirmu("bankAccount", e.target.value)} placeholder="123456789/0100" />
                 )}
               </Field>
+              <UpozorneniNaUcet ucet={companyData.bankAccount} iban={companyData.iban} />
               <Advanced label="IBAN a SWIFT (platby ze zahraničí)" defaultOpen={!!(companyData.iban || companyData.swift)}>
                 <div className="ui-field-grid" style={{ paddingTop: "var(--space-2)" }}>
                   <Field label="IBAN" optional>

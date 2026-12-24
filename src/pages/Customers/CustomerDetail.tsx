@@ -111,6 +111,9 @@ type CustomerDetailProps = {
   duplicity: CustomerRecord[];
   tickets: TicketLite[];
   ticketsLoading: boolean;
+  /** Zakázky se nepodařilo přečíst – prázdný seznam neznamená „žádné“. */
+  ticketsChyba?: boolean;
+  onZakazkyZnovu?: () => void;
   customerHistory: CustomerHistoryEntry[];
   customerHistoryLoading: boolean;
   activeServiceId: string | null;
@@ -136,7 +139,7 @@ type CustomerDetailProps = {
 };
 
 export function CustomerDetail({
-  customer, souhrn, duplicity, tickets, ticketsLoading, customerHistory, customerHistoryLoading, activeServiceId,
+  customer, souhrn, duplicity, tickets, ticketsLoading, ticketsChyba = false, onZakazkyZnovu, customerHistory, customerHistoryLoading, activeServiceId,
   smiUpravovat, isNarrow, onZpet, onUpravit, onOtevritZakaznika, onOpenTicket, onOpenSmsChat, onOpenInvoice,
   onSave, onDelete, prazdnyAdresar, stitky, prirazeneStitky, onPrepnoutStitek, onZalozitStitek, onSloucit,
 }: CustomerDetailProps) {
@@ -344,8 +347,8 @@ export function CustomerDetail({
 
         <div className="zk-cisla">
           <div className="zk-cislo"><div className="zk-cislo__k">Zakázek</div><div className="zk-cislo__v">{ticketsLoading ? "…" : tickets.length || souhrn.pocet}</div></div>
-          <div className="zk-cislo zk-cislo--zvyraznene"><div className="zk-cislo__k">Otevřené</div><div className="zk-cislo__v">{ticketsLoading ? "…" : otevrene.length}</div></div>
-          <div className="zk-cislo" title="Součet uzavřených zakázek po slevě"><div className="zk-cislo__k">Utraceno</div><div className="zk-cislo__v">{ticketsLoading ? "…" : <>{Math.round(utraceno).toLocaleString("cs-CZ")} <small>Kč</small></>}</div></div>
+          <div className="zk-cislo zk-cislo--zvyraznene"><div className="zk-cislo__k">Otevřené</div><div className="zk-cislo__v">{ticketsLoading ? "…" : ticketsChyba ? "—" : otevrene.length}</div></div>
+          <div className="zk-cislo" title="Součet uzavřených zakázek po slevě"><div className="zk-cislo__k">Utraceno</div><div className="zk-cislo__v">{ticketsLoading ? "…" : ticketsChyba ? "—" : <>{Math.round(utraceno).toLocaleString("cs-CZ")} <small>Kč</small></>}</div></div>
           <div className="zk-cislo"><div className="zk-cislo__k">Naposledy</div><div className="zk-cislo__v">{relativneDatum(serazene[0]?.createdAt ?? souhrn.posledni) || "—"}</div></div>
         </div>
 
@@ -383,7 +386,12 @@ export function CustomerDetail({
               )}
             </div>
             {zobrazeneUzavrene.map(radekZakazky)}
-            {tickets.length === 0 && (
+            {ticketsChyba && (
+              <div className="zk-napoveda-pole" role="alert">
+                Zakázky se nepodařilo načíst. <button type="button" className="zk-odkaz" onClick={onZakazkyZnovu}>Zkusit znovu</button>
+              </div>
+            )}
+            {!ticketsChyba && tickets.length === 0 && (
               <div className="zk-napoveda-pole">
                 Zatím žádné zakázky. <button type="button" className="zk-odkaz" onClick={novaZakazka}>Založit první zakázku</button>
               </div>

@@ -346,11 +346,15 @@ function AdresaServisu({ activeServiceId, slug, chybaNacteni, onSlug }: { active
     if (slug && !adresa && !window.confirm("Smazat adresu servisu? Ceník, formulář objednávky, rezervace i sklad na vašem webu přestanou fungovat.")) return;
     if (slug && adresa && !window.confirm(`Změnit adresu z „${slug}“ na „${adresa}“? Kód, který už máte vložený na webu, přestane fungovat – vložte ho tam znovu.`)) return;
     setUkladam(true);
-    const { error } = await (supabase.from("services") as never as { update: (v: unknown) => { eq: (a: string, b: string) => Promise<{ error: { message: string } | null }> } })
-      .update({ public_slug: adresa || null }).eq("id", activeServiceId);
+    const { data: zmenene, error } = await (supabase.from("services") as never as { update: (v: unknown) => { eq: (a: string, b: string) => { select: (s: string) => Promise<{ data: unknown[] | null; error: { message: string } | null }> } } })
+      .update({ public_slug: adresa || null }).eq("id", activeServiceId).select("id");
     setUkladam(false);
     if (error) {
       showToast("Adresu se nepodařilo uložit – nejspíš ji už používá jiný servis.", "error");
+      return;
+    }
+    if (!zmenene?.length) {
+      showToast("Změna se neuložila – nemáte k ní oprávnění, nebo je servis jen pro čtení.", "error");
       return;
     }
     onSlug(adresa || null);

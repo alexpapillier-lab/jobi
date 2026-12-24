@@ -160,7 +160,7 @@ serve(async (req) => {
   } catch (error) {
     console.error("[capture-claim-draft] error:", error);
     return new Response(
-      JSON.stringify({ error: error.message || "Nastala chyba." }),
+      JSON.stringify({ error: (error as Error).message || "Nastala chyba." }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

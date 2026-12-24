@@ -404,13 +404,15 @@ async function logRun(
 
 /** Existuje k pravidlu a zakázce úspěšné spuštění? */
 async function hasOkRun(svc: SupabaseClient, ruleId: string, ticketId: string): Promise<boolean> {
-  const { data } = await svc
+  const { data, error } = await svc
     .from("automation_runs")
     .select("id")
     .eq("rule_id", ruleId)
     .eq("ticket_id", ticketId)
     .eq("result", "ok")
     .limit(1);
+  // Nevíme, jestli už zpráva odešla – radši neposlat nic než podruhé.
+  if (error) throw new Error(`Kontrola dřívějšího spuštění: ${error.message}`);
   return Array.isArray(data) && data.length > 0;
 }
 
@@ -1097,14 +1099,29 @@ async function runStatusAgeRule(svc: SupabaseClient, ctx: ServiceCtx, rule: Rule
 
   // Poslední spuštění pravidla na každé zakázce (jakýkoli výsledek).
   const lastRun = new Map<string, { ran_at: Date; result: RunResult }>();
-  const { data: runs } = await svc
-    .from("automation_runs")
-    .select("ticket_id, ran_at, result")
-    .eq("rule_id", rule.id)
-    .in("ticket_id", ids)
-    .order("ran_at", { ascending: false });
-  for (const r of (runs ?? []) as Array<{ ticket_id: string; ran_at: string; result: RunResult }>) {
-    if (!lastRun.has(r.ticket_id)) lastRun.set(r.ticket_id, { ran_at: new Date(r.ran_at), result: r.result });
+  for (let i = 0; i < ids.length; i += 100) {
+    const davka = ids.slice(i, i + 100);
+    /* Po stránkách: odpověď má nejvýš 1000 řádků. Zakázka, jejíž záznam by se
+       nevešel, by vypadala jako „ještě neposláno“ a zákazník by dostal zprávu
+       znovu. Ze stejného důvodu chyba čtení pravidlo zastaví. */
+    for (let od = 0; ; od += 1000) {
+      const { data: runs, error: runsErr } = await svc
+        .from("automation_runs")
+        .select("ticket_id, ran_at, result")
+        .eq("rule_id", rule.id)
+        .in("ticket_id", davka)
+        .order("ran_at", { ascending: false })
+        .order("id")
+        .range(od, od + 999);
+      if (runsErr) {
+        await logRun(svc, rule, null, "error", `Načtení dřívějších spuštění: ${runsErr.message}`, counters);
+        return;
+      }
+      for (const r of (runs ?? []) as Array<{ ticket_id: string; ran_at: string; result: RunResult }>) {
+        if (!lastRun.has(r.ticket_id)) lastRun.set(r.ticket_id, { ran_at: new Date(r.ran_at), result: r.result });
+      }
+      if ((runs ?? []).length < 1000) break;
+    }
   }
 
   for (const ticket of tickets) {
@@ -1168,12 +1185,18 @@ async function runEventRules(svc: SupabaseClient, ctx: ServiceCtx, rules: Rule[]
     if (!mine.length) continue;
 
     // Už zpracované události tohoto pravidla (detail začíná „event:<id>“).
-    const { data: done } = await svc
+    const { data: done, error: doneErr } = await svc
       .from("automation_runs")
       .select("detail")
       .eq("rule_id", rule.id)
       .gte("ran_at", new Date(now.getTime() - 2 * EVENT_LOOKBACK_MS).toISOString())
-      .like("detail", "event:%");
+      .like("detail", "event:%")
+      .order("ran_at", { ascending: false });
+    if (doneErr) {
+      // Bez seznamu zpracovaných by se události poslaly znovu.
+      await logRun(svc, rule, null, "error", `Načtení zpracovaných událostí: ${doneErr.message}`, counters);
+      continue;
+    }
     const doneIds = new Set<string>();
     for (const r of (done ?? []) as Array<{ detail: string | null }>) {
       const m = /^event:([0-9a-f-]{36})/i.exec(r.detail ?? "");

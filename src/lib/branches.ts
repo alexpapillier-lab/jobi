@@ -9,6 +9,8 @@
  * Tenhle modul je jediné místo s typy a přístupem k tabulce `branches`;
  * stav (aktivní pobočka, seznam) drží `BranchContext`.
  */
+import { NIC_SE_NEZMENILO, nicSeNezmenilo } from "./nicSeNezmenilo";
+import { primyZapis } from "./frontaZapisu";
 import { supabase } from "./supabaseClient";
 import type { CompanyData } from "./companyData";
 
@@ -132,21 +134,27 @@ export async function saveBranch(serviceId: string, input: BranchInput): Promise
 
 export async function deleteBranch(id: string): Promise<{ error?: string }> {
   if (!supabase) return { error: "Supabase není k dispozici" };
-  const { error } = await (supabase.from("branches") as any).delete().eq("id", id);
-  return error ? { error: humanizeBranchError(error.message ?? String(error)) } : {};
+  const { data, error } = await (supabase.from("branches") as any).delete().eq("id", id).select("id");
+  if (error) return { error: humanizeBranchError(error.message ?? String(error)) };
+  return nicSeNezmenilo(data) ? { error: NIC_SE_NEZMENILO } : {};
 }
 
 export async function setBranchDefault(id: string): Promise<{ error?: string }> {
   if (!supabase) return { error: "Supabase není k dispozici" };
-  const { error } = await (supabase.from("branches") as any).update({ is_default: true }).eq("id", id);
-  return error ? { error: humanizeBranchError(error.message ?? String(error)) } : {};
+  const { data, error } = await (supabase.from("branches") as any).update({ is_default: true }).eq("id", id).select("id");
+  if (error) return { error: humanizeBranchError(error.message ?? String(error)) };
+  return nicSeNezmenilo(data) ? { error: NIC_SE_NEZMENILO } : {};
 }
 
 /** Přesun zakázky na jinou pobočku. */
 export async function setTicketBranch(ticketId: string, branchId: string): Promise<{ error?: string }> {
   if (!supabase) return { error: "Supabase není k dispozici" };
-  const { error } = await (supabase.from("tickets") as any).update({ branch_id: branchId }).eq("id", ticketId);
-  return error ? { error: error.message } : {};
+  const zapsano = primyZapis("tickets", ticketId);
+  const { data, error } = await (supabase.from("tickets") as any).update({ branch_id: branchId }).eq("id", ticketId).select("id");
+  if (error) return { error: error.message };
+  if (nicSeNezmenilo(data)) return { error: NIC_SE_NEZMENILO };
+  zapsano({ branch_id: branchId });
+  return {};
 }
 
 /** Domovská pobočka člena (sám sobě, nebo owner/admin komukoli). */

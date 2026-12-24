@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { reportSilent } from "../../../lib/reportError";
 import { supabase } from "../../../lib/supabaseClient";
-import { ulozNaPozdeji, jeTrvalaChyba } from "../../../lib/frontaZapisu";
+import { ulozNaPozdeji, jeTrvalaChyba, primyZapis } from "../../../lib/frontaZapisu";
 import { showToast } from "../../../components/Toast";
 import { addWatermarkToImageBlob } from "../../../lib/diagnosticPhotoWatermark";
 import { uploadDiagnosticPhoto } from "../../../lib/diagnosticPhotosStorage";
@@ -281,6 +281,7 @@ export function useWarrantyClaims(activeServiceId: string | null) {
       }
       const payload: Record<string, any> = { status: newStatusKey };
       if (completedAt) payload.completed_at = completedAt;
+      const zapsano = primyZapis("warranty_claims", claimId);
       const { error } = await (supabase.from("warranty_claims") as any)
         .update(payload)
         .eq("id", claimId);
@@ -304,6 +305,7 @@ export function useWarrantyClaims(activeServiceId: string | null) {
         showToast(`Chyba při změně statusu reklamace: ${error.message}`, "error");
         return false;
       }
+      zapsano(payload);
       return true;
     },
     [activeServiceId]
@@ -322,11 +324,13 @@ export function useWarrantyClaims(activeServiceId: string | null) {
         showToast("Chybí připojení.", "error");
         return null;
       }
+      const zapsano = primyZapis("warranty_claims", claimId);
       const { data, error } = await (supabase.from("warranty_claims") as any)
         .update(payload)
         .eq("id", claimId)
         .select()
         .single();
+      if (!error) zapsano(payload as Record<string, unknown>);
       if (error) {
         /*
          * Reklamace se do teď ukládala na jeden pokus: při výpadku spojení
@@ -364,9 +368,13 @@ export function useWarrantyClaims(activeServiceId: string | null) {
         showToast("Chybí připojení.", "error");
         return false;
       }
-      const { error } = await (supabase.from("warranty_claims") as any).delete().eq("id", claimId);
+      const { data: smazane, error } = await (supabase.from("warranty_claims") as any).delete().eq("id", claimId).select("id");
       if (error) {
         showToast(`Chyba při mazání reklamace: ${error.message}`, "error");
+        return false;
+      }
+      if (!smazane?.length) {
+        showToast("Reklamace se nesmazala – nemáte k tomu oprávnění, nebo už ji smazal někdo jiný.", "error");
         return false;
       }
       showToast("Reklamace smazána", "success");

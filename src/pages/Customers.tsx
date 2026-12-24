@@ -301,6 +301,7 @@ export default function Customers({
   // ── Karta: zakázky (s cenou) a historie ────────────────────────────
   const [customerTickets, setCustomerTickets] = useState<TicketLite[]>([]);
   const [customerTicketsLoading, setCustomerTicketsLoading] = useState(false);
+  const [customerTicketsChyba, setCustomerTicketsChyba] = useState(false);
   const [customerHistory, setCustomerHistory] = useState<CustomerHistoryEntry[]>([]);
   const [customerHistoryLoading, setCustomerHistoryLoading] = useState(false);
   const [ticketsTick, setTicketsTick] = useState(0);
@@ -323,6 +324,7 @@ export default function Customers({
         if (zruseno) return;
         if (error) console.error("[Customers] Error loading customer tickets:", error);
         setCustomerTickets(error || !data ? [] : data.map(mapTicket));
+        setCustomerTicketsChyba(!!error);
         setCustomerTicketsLoading(false);
       });
     return () => { zruseno = true; };
@@ -411,7 +413,7 @@ export default function Customers({
       return true;
     }
     if (!selectedCustomer) return false;
-    const ok = await saveEdit(selectedCustomer, d);
+    const ok = await saveEdit(selectedCustomer, d, vychoziFormulare);
     if (!ok) return false;
     setFormular(null);
     setCustomerHistory(await nactiHistorii(selectedCustomer.id));
@@ -585,8 +587,8 @@ export default function Customers({
               </Button>
             )}
             {!isNarrow && smiUpravovat && (
-              <Button data-tour="customers-import" size="sm" onClick={() => setImportOpen(true)} title="Nahrát zákazníky z CSV (export z jiného systému nebo Excelu)">
-                Import z CSV
+              <Button data-tour="customers-import" size="sm" onClick={() => setImportOpen(true)} title="Nahrát zákazníky z Excelu nebo CSV (třeba export z jiného programu)">
+                Import ze souboru
               </Button>
             )}
             {smiUpravovat && (
@@ -600,7 +602,7 @@ export default function Customers({
                   <>
                     {smiUpravovat && (
                       <button type="button" data-tour="customers-import" className="zk-menu__polozka" role="menuitem" onClick={() => { zavrit(); setImportOpen(true); }}>
-                        Import z CSV
+                        Import ze souboru
                       </button>
                     )}
                     {smiExportovat && customers.length > 0 && (
@@ -668,9 +670,11 @@ export default function Customers({
               customer={selectedCustomer}
               souhrn={openId ? souhrn(openId) : prazdnySouhrn()}
               duplicity={duplicityVybraneho}
-              prazdnyAdresar={customers.length === 0 && !customersLoading}
+              prazdnyAdresar={customers.length === 0 && !customersLoading && !customersError}
               tickets={customerTickets}
               ticketsLoading={customerTicketsLoading}
+              ticketsChyba={customerTicketsChyba}
+              onZakazkyZnovu={() => setTicketsTick((t) => t + 1)}
               customerHistory={customerHistory}
               customerHistoryLoading={customerHistoryLoading}
               activeServiceId={activeServiceId}

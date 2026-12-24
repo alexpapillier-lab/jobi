@@ -126,8 +126,10 @@ function proberStare(polozky: PolozkaFronty[]): PolozkaFronty[] {
 /**
  * Zařadí zápis, který se nepovedl, k pozdějšímu odeslání.
  *
- * Volá se z místa, kde `update` selhal. Stejný `klic` přepíše starší
- * záznam – ve frontě má být poslední známý cílový stav, ne jeho historie.
+ * Volá se z místa, kde `update` selhal. Stejný `klic` se spojí se starším
+ * záznamem: u společných sloupců platí novější hodnota, ostatní zůstanou.
+ * Zápisy posílají jen změněná pole – kdyby novější záznam starší nahradil,
+ * první ze dvou úprav bez spojení by se ztratila.
  */
 export function ulozNaPozdeji(vstup: {
   klic: string;
@@ -138,12 +140,14 @@ export function ulozNaPozdeji(vstup: {
   serviceId?: string | null;
   chyba?: unknown;
 }): void {
-  const polozky = proberStare(nacti()).filter((p) => p.klic !== vstup.klic);
+  const vse = proberStare(nacti());
+  const drivejsi = vse.find((p) => p.klic === vstup.klic && p.tabulka === vstup.tabulka && p.id === vstup.id);
+  const polozky = vse.filter((p) => p.klic !== vstup.klic);
   polozky.push({
     klic: vstup.klic,
     tabulka: vstup.tabulka,
     id: vstup.id,
-    data: vstup.data,
+    data: { ...drivejsi?.data, ...vstup.data },
     popis: vstup.popis,
     serviceId: vstup.serviceId ?? null,
     vlozeno: Date.now(),
@@ -153,6 +157,29 @@ export function ulozNaPozdeji(vstup: {
   });
   zapis(polozky);
   naplanujOdeslani();
+}
+
+/**
+ * Přímý zápis (mimo frontu) do řádku, který může mít ve frontě starší změnu.
+ *
+ * Fronta čeká na další pokus i půl hodiny. Kdo mezitím stav nebo jiné pole
+ * změnil znovu a zápis už prošel, tomu by fronta novější hodnotu přepsala
+ * starou. Zavolat před zápisem; vrácená funkce po úspěchu odebere zapsané
+ * sloupce ze všeho, co ve frontě čekalo už před ním. Co přibylo až během
+ * zápisu, je novější a zůstává.
+ */
+export function primyZapis(tabulka: string, id: string): (data: Record<string, unknown>) => void {
+  const cekalo = new Set(nacti().filter((p) => p.tabulka === tabulka && p.id === id).map((p) => p.poradi));
+  return (data) => {
+    if (cekalo.size === 0) return;
+    const pred = nacti();
+    const po = pred.flatMap((p) => {
+      if (p.tabulka !== tabulka || p.id !== id || !p.poradi || !cekalo.has(p.poradi)) return [p];
+      const zbytek = Object.fromEntries(Object.entries(p.data).filter(([k]) => !(k in data)));
+      return Object.keys(zbytek).length > 0 ? [{ ...p, data: zbytek }] : [];
+    });
+    if (JSON.stringify(po) !== JSON.stringify(pred)) zapis(po);
+  };
 }
 
 let citac = 0;

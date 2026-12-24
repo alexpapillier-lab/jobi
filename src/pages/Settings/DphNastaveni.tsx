@@ -60,18 +60,24 @@ export function DphNastaveni({ activeServiceId }: { activeServiceId: string | nu
       throw new Error("Sazba DPH musí být mezi 0 a 100.");
     }
     setUklada(true);
-    const { error } = await supabase
+    const { data: zmenene, error } = await supabase
       .from("services")
       .update({
         vat_payer: draft.platce,
         default_vat_rate: cislo,
         prices_include_vat: draft.cenySDph,
       } as never)
-      .eq("id", activeServiceId);
+      .eq("id", activeServiceId)
+      .select("id");
     setUklada(false);
     if (error) {
       showToast(`Uložení selhalo: ${error.message}`, "error");
       throw error;
+    }
+    // Odmítnutou změnu databáze nehlásí jako chybu – jen nic nezmění.
+    if (!zmenene?.length) {
+      showToast("Změna se neuložila – nemáte k ní oprávnění, nebo je servis jen pro čtení.", "error");
+      throw new Error("Změna se neuložila – nemáte k ní oprávnění, nebo je servis jen pro čtení.");
     }
     const ulozeno: Draft = { ...draft, sazba: String(cislo) };
     setDraft(ulozeno);

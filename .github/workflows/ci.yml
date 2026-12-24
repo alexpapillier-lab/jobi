@@ -207,7 +207,42 @@ jobs:
             supabase/functions/zasilka-dpd/index.ts \
             supabase/functions/_shared/adminMail.ts \
             supabase/functions/_shared/adminPravomoci.ts \
-            supabase/functions/admin-lide/index.ts
+            supabase/functions/admin-lide/index.ts \
+            supabase/functions/api-orders/index.ts \
+            supabase/functions/api-webhooks/index.ts \
+            supabase/functions/api-write/index.ts \
+            supabase/functions/billing-checkout/index.ts \
+            supabase/functions/billing-portal/index.ts \
+            supabase/functions/billing-prices/index.ts \
+            supabase/functions/billing-webhook/index.ts \
+            supabase/functions/capture-claim-draft/index.ts \
+            supabase/functions/capture-create-token/index.ts \
+            supabase/functions/capture-list-draft/index.ts \
+            supabase/functions/capture-upload/index.ts \
+            supabase/functions/eet/index.ts \
+            supabase/functions/entitlements-manage/index.ts \
+            supabase/functions/error-log-anon/index.ts \
+            supabase/functions/error-logs-list/index.ts \
+            supabase/functions/gdpr-anonymizace/index.ts \
+            supabase/functions/invoice-export/index.ts \
+            supabase/functions/kontakt-web/index.ts \
+            supabase/functions/kontakty/index.ts \
+            supabase/functions/kurz-cnb/index.ts \
+            supabase/functions/password-reset-confirm/index.ts \
+            supabase/functions/password-reset-request/index.ts \
+            supabase/functions/platby-pripominka/index.ts \
+            supabase/functions/provize-mail/index.ts \
+            supabase/functions/public-docs/index.ts \
+            supabase/functions/public-inventory/index.ts \
+            supabase/functions/public-webhook-ping/index.ts \
+            supabase/functions/service-delete-own/index.ts \
+            supabase/functions/service-manage/index.ts \
+            supabase/functions/services-list/index.ts \
+            supabase/functions/sms-voice/index.ts \
+            supabase/functions/support-report/index.ts \
+            supabase/functions/team-remove-member/index.ts \
+            supabase/functions/team-set-capabilities/index.ts \
+            supabase/functions/team-update-role/index.ts
       - name: deno test (skládání SMS)
         run: deno test --no-prompt supabase/functions/_shared/smsDoplnky_test.ts
 

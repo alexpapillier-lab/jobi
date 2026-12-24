@@ -1,3 +1,4 @@
+import { chybaFunkce } from "../../lib/edgeFunctionError";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { Button, MenuItem, Pill, Segmented, SettingRow, SettingRows } from "../../components/ui";
 import { createPortal } from "react-dom";
@@ -648,7 +649,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
       });
 
       if (error) {
-        throw error;
+        throw await chybaFunkce(error, "zkuste to prosím znovu");
       }
 
       if (data?.error) {
@@ -692,7 +693,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
       });
 
       if (error) {
-        throw error;
+        throw await chybaFunkce(error, "zkuste to prosím znovu");
       }
 
       if (data?.error) {
@@ -1383,7 +1384,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
                         },
                         ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
                       });
-                      if (fnError) throw fnError;
+                      if (fnError) throw await chybaFunkce(fnError, "Oprávnění se nepodařilo uložit.");
                       if (data?.error) throw new Error(data.error);
                     } else {
                       const { error: rpcError } = await (supabase as any).rpc("set_member_capabilities", {

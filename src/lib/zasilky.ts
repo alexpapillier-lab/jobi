@@ -14,6 +14,7 @@
  * ať se zakázky z druhé pobočky přehodí i bez práva na ně zapisovat.
  * Schéma: supabase/migrations/20260916120000_zasilky_mezi_pobockami.sql.
  */
+import { NIC_SE_NEZMENILO, nicSeNezmenilo } from "./nicSeNezmenilo";
 import { bezDiakritiky } from "./bezDiakritiky";
 import { supabase } from "./supabaseClient";
 
@@ -387,8 +388,9 @@ export async function ulozHlavickuZasilky(id: string, patch: { carrier?: string;
   if (patch.carrier !== undefined) row.carrier = patch.carrier.trim() || null;
   if (patch.trackingNumber !== undefined) row.tracking_number = patch.trackingNumber.trim() || null;
   if (patch.note !== undefined) row.note = patch.note.trim() || null;
-  const { error } = await (supabase.from("ticket_shipments") as any).update(row).eq("id", id);
+  const { data, error } = await (supabase.from("ticket_shipments") as any).update(row).eq("id", id).select("id");
   if (error) throw new Error(error.message);
+  if (nicSeNezmenilo(data)) throw new Error(NIC_SE_NEZMENILO);
 }
 
 export async function pridejDoZasilky(shipmentId: string, ticketId: string): Promise<void> {
@@ -402,14 +404,16 @@ export async function pridejDoZasilky(shipmentId: string, ticketId: string): Pro
 
 export async function odeberZeZasilky(shipmentId: string, ticketId: string): Promise<void> {
   if (!supabase) throw new Error("Supabase není k dispozici");
-  const { error } = await (supabase.from("ticket_shipment_items") as any).delete().eq("shipment_id", shipmentId).eq("ticket_id", ticketId);
+  const { data, error } = await (supabase.from("ticket_shipment_items") as any).delete().eq("shipment_id", shipmentId).eq("ticket_id", ticketId).select("id");
   if (error) throw new Error(error.message);
+  if (nicSeNezmenilo(data)) throw new Error(NIC_SE_NEZMENILO);
 }
 
 export async function smazKoncept(id: string): Promise<void> {
   if (!supabase) throw new Error("Supabase není k dispozici");
-  const { error } = await (supabase.from("ticket_shipments") as any).delete().eq("id", id).eq("status", "draft");
+  const { data, error } = await (supabase.from("ticket_shipments") as any).delete().eq("id", id).eq("status", "draft").select("id");
   if (error) throw new Error(error.message);
+  if (nicSeNezmenilo(data)) throw new Error(NIC_SE_NEZMENILO);
 }
 
 export async function odesliZasilku(id: string): Promise<void> {

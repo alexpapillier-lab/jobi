@@ -25,7 +25,7 @@ export function MigraceSettings({ activeServiceId }: { activeServiceId: string |
     if (!activeServiceId || !supabase) return;
     setNacitam(true);
     const r = await fetchAllPages<{ phone: string | null }>((from, to) =>
-      (supabase!.from("customers") as any).select("phone").eq("service_id", activeServiceId).range(from, to),
+      (supabase!.from("customers") as any).select("phone").eq("service_id", activeServiceId).order("id").range(from, to),
     );
     setNacitam(false);
     if (r.error) {
@@ -46,7 +46,7 @@ export function MigraceSettings({ activeServiceId }: { activeServiceId: string |
         <div style={{ marginBottom: "var(--space-3)" }}>
           <div style={{ fontWeight: 900, fontSize: "var(--text-base)", color: "var(--text)" }}>Migrace z jiného systému</div>
           <div style={text}>
-            Přechod ze Zakázkového listu, MyRepair nebo z tabulky v Excelu. Všechno jde přes CSV: první řádek jsou názvy sloupců, oddělovač se pozná sám a sloupce jdou před importem přemapovat. Co už v servisu je (telefon zákazníka, číslo zakázky, název v katalogu), se přeskočí – import jde bez obav spustit víckrát.
+            Přechod ze Zakázkového listu, MyRepair nebo z tabulky v Excelu. Stačí sešit .xlsx nebo CSV: první řádek jsou názvy sloupců, oddělovač se pozná sám a sloupce jdou před importem přemapovat. Co už v servisu je (telefon zákazníka, číslo zakázky, název v katalogu), se přeskočí – import jde bez obav spustit víckrát.
           </div>
         </div>
 

@@ -4,6 +4,7 @@
  * profily autorů. Vyneseno z Orders.tsx beze změny obsahu; efekt s profily
  * autorů teď běží dřív (jen doplňuje vlastní stav).
  */
+import { nicSeNezmenilo } from "../../../lib/nicSeNezmenilo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../../../lib/supabaseClient";
@@ -182,7 +183,8 @@ export function useKomentare({ activeServiceId, session, userProfile }: Vstup) {
       ...p,
       [ticketId]: (p[ticketId] ?? []).map((c) => (c.id === commentId ? { ...c, text } : c)),
     }));
-    const { error } = await (supabase.from("ticket_comments") as any).update({ content: text }).eq("id", commentId);
+    const { data: zmenene, error: chyba } = await (supabase.from("ticket_comments") as any).update({ content: text }).eq("id", commentId).select("id");
+    const error = chyba ?? (nicSeNezmenilo(zmenene) ? new Error("Změnu komentáře databáze neprovedla (chybí právo).") : null);
     if (error) {
       setCommentsByTicket((p) => ({
         ...p,

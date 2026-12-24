@@ -1,3 +1,4 @@
+import { UpozorneniNaUcet } from "../../components/UpozorneniNaUcet";
 import { useEffect, useMemo, useState } from "react";
 import { Button, Card, Pill } from "../../components/ui";
 import { SectionHeading } from "../../components/SectionHeading";
@@ -341,6 +342,7 @@ export function BranchesSettings({ activeServiceId, abbreviation }: { activeServ
                 <TextInput value={editing.iban} onChange={(e) => setEditing({ ...editing, iban: e.target.value })} placeholder="CZ…" style={inputStyle} />
               </div>
             </div>
+            <UpozorneniNaUcet ucet={editing.bankAccount} iban={editing.iban} />
             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--text-sm)", color: "var(--text)", cursor: "pointer" }}>
               <input type="checkbox" checked={editing.isDefault} onChange={(e) => setEditing({ ...editing, isDefault: e.target.checked })} />
               Výchozí pobočka (nové zakázky bez zvolené pobočky, starší klienti, API)

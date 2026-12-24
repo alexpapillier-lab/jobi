@@ -67,11 +67,16 @@ export function useSettingsActions({ activeServiceId }: UseSettingsActionsParams
           showToast(`Status používá ${count} zakázek – nejdřív je přeřaďte na jiný status.`, "error");
           return;
         }
-        const { error } = await (supabase.from("service_statuses") as any).delete().eq("service_id", activeServiceId).eq("key", key);
+        const { data: smazane, error } = await (supabase.from("service_statuses") as any).delete().eq("service_id", activeServiceId).eq("key", key).select("key");
 
         if (error) {
           console.error("[Settings] deleteStatus failed", error);
           showToast(`Chyba při mazání statusu: ${error.message || "Neznámá chyba"}`, "error");
+          return;
+        }
+
+        if (!smazane?.length) {
+          showToast("Status se nesmazal – nemáte k tomu oprávnění, nebo už ho smazal někdo jiný.", "error");
           return;
         }
 

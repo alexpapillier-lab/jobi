@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { supabase } from "../../../lib/supabaseClient";
-import { ulozNaPozdeji, jeTrvalaChyba } from "../../../lib/frontaZapisu";
+import { ulozNaPozdeji, jeTrvalaChyba, primyZapis } from "../../../lib/frontaZapisu";
 import { showToast } from "../../../components/Toast";
 import { normalizePhone } from "../../../lib/phone";
 import { type CustomerRecord } from "../CustomerList";
@@ -57,6 +57,29 @@ type UseCustomerActionsParams = {
 };
 
 const SLOUPCE_KARTY = "id,service_id,name,phone,email,company,ico,dic,address_street,address_city,address_zip,note,created_at,updated_at,version";
+
+function sloupceKarty(d: EditDraft): Record<string, string | null> {
+  return {
+    name: d.name.trim() || null,
+    phone: d.phone.trim() || null,
+    email: d.email.trim() || null,
+    address_street: d.addressStreet.trim() || null,
+    address_city: d.addressCity.trim() || null,
+    address_zip: d.addressZip.trim() || null,
+    company: d.company.trim() || null,
+    ico: d.ico.trim() || null,
+    dic: d.dic.trim() || null,
+    note: d.info.trim() || null,
+  };
+}
+
+/** Sloupce, které člověk ve formuláři opravdu změnil. S telefonem jde i jeho porovnávací tvar. */
+export function zmenyZakaznika(d: EditDraft, zaklad: EditDraft): Record<string, string | null> {
+  const drive = sloupceKarty(zaklad);
+  const zmeny = Object.fromEntries(Object.entries(sloupceKarty(d)).filter(([k, v]) => v !== drive[k]));
+  if ("phone" in zmeny) zmeny.phone_norm = normalizePhone(d.phone.trim()) ?? null;
+  return zmeny;
+}
 
 export function useCustomerActions({ activeServiceId, onSave, onKolize }: UseCustomerActionsParams) {
   const [isSaving, setIsSaving] = useState(false);
@@ -119,7 +142,12 @@ export function useCustomerActions({ activeServiceId, onSave, onKolize }: UseCus
     }
   };
 
-  const saveEdit = async (customer: CustomerRecord, editDraft: EditDraft) => {
+  /**
+   * `zaklad` = hodnoty, se kterými se formulář otevřel. Ukládají se jen pole,
+   * která se od nich liší: kartu mezitím mohl upravit kolega a živé obnovení
+   * posune i `version`, takže zámek verze by celý starý formulář pustil.
+   */
+  const saveEdit = async (customer: CustomerRecord, editDraft: EditDraft, zaklad: EditDraft) => {
     if (!customer || !supabase || !activeServiceId) return;
     setIsSaving(true);
 
@@ -141,23 +169,8 @@ export function useCustomerActions({ activeServiceId, onSave, onKolize }: UseCus
 
       // Prepare payload for Supabase update
       const newPhone = editDraft.phone.trim();
-      const payload: Record<string, any> = {
-        name: editDraft.name.trim() || null,
-        phone: newPhone || null,
-        email: editDraft.email.trim() || null,
-        address_street: editDraft.addressStreet.trim() || null,
-        address_city: editDraft.addressCity.trim() || null,
-        address_zip: editDraft.addressZip.trim() || null,
-        company: editDraft.company.trim() || null,
-        ico: editDraft.ico.trim() || null,
-        dic: editDraft.dic.trim() || null,
-        note: editDraft.info.trim() || null,
-      };
-
-      // Always set phone_norm from phone using normalizePhone
-      // normalizePhone returns string | null, ensure we never set undefined
-      const phoneNorm = normalizePhone(newPhone) ?? null;
-      payload.phone_norm = phoneNorm;
+      const payload = zmenyZakaznika(editDraft, zaklad);
+      if (Object.keys(payload).length === 0) return true; // Nic se nezměnilo – není co ukládat.
 
       // Build diff for history (only changed fields)
       const diff: Record<string, { old: any; new: any }> = {};
@@ -189,6 +202,7 @@ export function useCustomerActions({ activeServiceId, onSave, onKolize }: UseCus
       };
 
       for (const [dbField, keys] of Object.entries(fieldMap)) {
+        if (!(dbField in payload)) continue;
         const oldValue = original[keys.oldKey] || null;
         const newValue = payload[dbField] || null;
 
@@ -218,9 +232,11 @@ export function useCustomerActions({ activeServiceId, onSave, onKolize }: UseCus
       // maybeSingle(): při konfliktu verze se neaktualizuje žádný řádek a
       // single() by na to odpověděl chybou PGRST116 – uživatel by viděl
       // obecné „Chyba při ukládání“ místo hlášky o souběžné úpravě níže.
+      const zapsano = primyZapis("customers", customer.id);
       const { data, error } = await updateQuery
         .select("id,name,phone,email,address_street,address_city,address_zip,company,ico,dic,note,created_at,updated_at,version")
         .maybeSingle();
+      if (!error && data) zapsano(payload);
 
       if (error) {
         console.error("[Customers] Error updating customer:", error);

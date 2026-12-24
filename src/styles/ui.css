@@ -188,7 +188,7 @@
 
 .ui-segmented__option[aria-pressed="true"] {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-citelny, var(--accent));
   border-color: var(--accent);
 }
 
@@ -361,7 +361,7 @@
 }
 .ui-menu-item[aria-pressed="true"] {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-citelny, var(--accent));
   font-weight: 700;
 }
 .ui-menu-item:disabled {

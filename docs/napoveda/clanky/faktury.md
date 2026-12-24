@@ -17,7 +17,7 @@ Fakturu vystavíte přímo ze zakázky, položky se převezmou z provedených op
 
 **Čísla faktur** přiděluje jobi samo, v řadě podle druhu a roku: FV2026-0001 pro fakturu, ZF pro zálohovou fakturu a DB pro dobropis. Nová řada začíná každý rok od 0001. Když máte víc firem (IČO), dostane každá vlastní řadu s kódem firmy, například FVB2026-0001 – kód nastavíte v **{{nastaveni:service_firmy}}**. Ruční nastavení řady jobi nemá.
 
-**Splatnost** je u nové faktury 14 dní; datum splatnosti změníte přímo ve faktuře. Plátcovství DPH a výchozí sazbu nastavíte v **{{nastaveni:service_billing}}**, číslo účtu pro QR platbu v **{{nastaveni:service_basic}}**.
+**Splatnost** je u nové faktury 14 dní; datum splatnosti změníte přímo ve faktuře. Plátcovství DPH a výchozí sazbu nastavíte v **{{nastaveni:service_billing}}**, číslo účtu pro QR platbu v **{{nastaveni:service_contact}}**.
 
 
 Když nejste plátce DPH, mají položky sazbu 0 % a jinou zvolit nejde; do patičky faktury se doplní věta, že nejste plátce.
@@ -72,7 +72,7 @@ E-mail se předvyplní adresou zákazníka z faktury. Když napíšete jinou adr
 
 ## QR platba
 
-Na faktuře může být **QR platba**, takže zákazník zaplatí telefonem a nemusíte hlídat variabilní symbol. Stačí vyplnit číslo účtu, IBAN si jobi odvodí.
+Na faktuře může být **QR platba**, takže zákazník zaplatí telefonem a nemusíte hlídat variabilní symbol. Stačí vyplnit číslo účtu, IBAN si jobi odvodí. Překlep v čísle účtu jobi pozná podle kontrolního součtu a upozorní na něj hned u pole.
 
 
 ## Přehled a hledání faktur

@@ -2,6 +2,8 @@
  * Devices DB – načítání a ukládání značek, kategorií, modelů a oprav do Supabase.
  */
 
+import { fetchAllPages } from "./fetchAllPages";
+import { sloucData } from "./sloucitSnimky";
 import { getSupabaseClient } from "./supabaseClient";
 
 export type Brand = {
@@ -130,175 +132,204 @@ function jeChybaChybejicihoSloupce(err: { code?: string; message?: string } | nu
 
 export type LoadDevicesResult = { data: DevicesData; error?: string };
 
-/** Načte data zařízení z databáze pro daný servis. Při chybě vrací error, data mohou být prázdné. */
-export async function loadDevicesFromDb(serviceId: string | null): Promise<LoadDevicesResult> {
+const PRAZDNY_CENIK: DevicesData = { brands: [], categories: [], models: [], repairs: [] };
+
+/** Pořadí řádků, jak je opravdu v databázi (id → order_index). */
+type Poradi = Map<string, number>;
+type StavVDatabazi = { data: DevicesData; poradi: Poradi; error?: string };
+
+async function nactiStav(serviceId: string): Promise<StavVDatabazi> {
   const supabase = getSupabaseClient();
-  if (!supabase || !serviceId) {
-    return { data: { brands: [], categories: [], models: [], repairs: [] } };
-  }
+  // Po stránkách: bez toho vrátí server nejvýš 1000 řádků a zbytek ceníku by chyběl.
+  const nacti = (tabulka: string, sloupce: string, razeni: string[]) =>
+    fetchAllPages<any>((od, doo) => {
+      let q = (supabase!.from(tabulka) as any).select(sloupce).eq("service_id", serviceId);
+      for (const r of razeni) q = q.order(r);
+      return q.order("id").range(od, doo);
+    });
 
   // Sekvenčně místo paralelně – méně tlak na connection pool (PGRST683)
-  const brandsRes = await (supabase.from("device_brands") as any).select("id, name, created_at, public_visible").eq("service_id", serviceId).order("created_at");
-  const categoriesRes = await (supabase.from("device_categories") as any).select("id, brand_id, name, created_at, public_visible").eq("service_id", serviceId).order("order_index").order("created_at");
-  const modelsRes = await (supabase.from("device_models") as any).select("id, category_id, name, created_at, public_visible").eq("service_id", serviceId).order("order_index").order("created_at");
-  const vybratOpravy = (sloupce: string) =>
-    (supabase.from("repairs") as any).select(sloupce).eq("service_id", serviceId).order("order_index").order("created_at");
-  let repairsRes = await vybratOpravy(`${ZAKLADNI_SLOUPCE_OPRAV}, ${NOVE_SLOUPCE_OPRAV.join(", ")}`);
-  if (repairsRes.error && jeChybaChybejicihoSloupce(repairsRes.error)) repairsRes = await vybratOpravy(ZAKLADNI_SLOUPCE_OPRAV);
+  const brandsRes = await nacti("device_brands", "id, name, created_at, public_visible", ["created_at"]);
+  const categoriesRes = await nacti("device_categories", "id, brand_id, name, created_at, public_visible, order_index", ["order_index", "created_at"]);
+  const modelsRes = await nacti("device_models", "id, category_id, name, created_at, public_visible, order_index", ["order_index", "created_at"]);
+  const opravy = (sloupce: string) => nacti("repairs", `${sloupce}, order_index`, ["order_index", "created_at"]);
+  let repairsRes = await opravy(`${ZAKLADNI_SLOUPCE_OPRAV}, ${NOVE_SLOUPCE_OPRAV.join(", ")}`);
+  if (repairsRes.error && jeChybaChybejicihoSloupce(repairsRes.error)) repairsRes = await opravy(ZAKLADNI_SLOUPCE_OPRAV);
 
   const err = brandsRes.error || categoriesRes.error || modelsRes.error || repairsRes.error;
   if (err) {
     const msg = (err as { message?: string }).message ?? String(err);
     console.warn("[devicesDb] Load error:", msg);
-    return { data: { brands: [], categories: [], models: [], repairs: [] }, error: msg };
+    return { data: PRAZDNY_CENIK, poradi: new Map(), error: msg };
   }
-
+  const poradi: Poradi = new Map();
+  for (const r of [...categoriesRes.data, ...modelsRes.data, ...repairsRes.data]) poradi.set(r.id, Number(r.order_index ?? 0));
   return {
     data: {
-      brands: (brandsRes.data ?? []).map(mapBrandRow),
-      categories: (categoriesRes.data ?? []).map(mapCategoryRow),
-      models: (modelsRes.data ?? []).map(mapModelRow),
-      repairs: (repairsRes.data ?? []).map(mapRepairRow),
+      brands: brandsRes.data.map(mapBrandRow),
+      categories: categoriesRes.data.map(mapCategoryRow),
+      models: modelsRes.data.map(mapModelRow),
+      repairs: repairsRes.data.map(mapRepairRow),
     },
+    poradi,
   };
 }
 
-/** Uloží data zařízení do databáze. Používá upsert a smaže odstraněné záznamy. */
-/* Ukládání ceníku po řadě. Každé uložení zapisuje celý ceník; když běžela
-   dvě najednou (rychlé přetahování oprav, změna během ukládání), mohlo
-   starší doběhnout až po novějším a vrátit pořadí i úpravy zpátky. */
-let frontaUkladani: Promise<unknown> = Promise.resolve();
+/** Načte data zařízení z databáze pro daný servis. Při chybě vrací error, data mohou být prázdné. */
+export async function loadDevicesFromDb(serviceId: string | null): Promise<LoadDevicesResult> {
+  if (!getSupabaseClient() || !serviceId) return { data: PRAZDNY_CENIK };
+  const { data, error } = await nactiStav(serviceId);
+  return error ? { data, error } : { data };
+}
 
-export function saveDevicesToDb(serviceId: string | null, data: DevicesData): Promise<{ error?: string }> {
-  const krok = frontaUkladani.then(() => ulozDevicesToDb(serviceId, data));
+/* Ukládání ceníku po řadě. Když běžela dvě uložení najednou (rychlé
+   přetahování oprav, změna během ukládání), mohlo starší doběhnout až po
+   novějším a vrátit pořadí i úpravy zpátky. */
+let frontaUkladani: Promise<unknown> = Promise.resolve();
+/** Poslední úspěšné uložení: z čeho vycházelo a co zapsalo. */
+let posledniUlozeni: { zaklad: DevicesData; data: DevicesData } | null = null;
+
+/**
+ * Uloží ceník do databáze.
+ *
+ * `zaklad` je stav databáze, ze kterého `data` vznikla. Zapíše se jen to, co
+ * se od něj liší, a smaže se jen to, co uživatel sám smazal. Dřív se posílal
+ * celý ceník a mazalo se „co v mých datech není“: kdo měl data načtená před
+ * kolegovou úpravou (třeba po probuzení notebooku), smazal jeho nové opravy
+ * a vrátil jeho ceny. Bez `zaklad` se nemaže nic.
+ */
+export function saveDevicesToDb(serviceId: string | null, data: DevicesData, zaklad: DevicesData = PRAZDNY_CENIK): Promise<{ error?: string }> {
+  const krok = frontaUkladani.then(async () => {
+    /* Předchozí uložení vycházelo ze stejného základu a už proběhlo – rozdíl
+       se počítá proti tomu, co zapsalo. Jinak by se jeho změna, kterou
+       uživatel mezitím vzal zpátky, brala jako cizí a zůstala. */
+    const odkud = posledniUlozeni && zaklad !== PRAZDNY_CENIK && posledniUlozeni.zaklad === zaklad ? posledniUlozeni.data : zaklad;
+    const vysledek = await ulozDevicesToDb(serviceId, data, odkud);
+    if (!vysledek.error) posledniUlozeni = { zaklad, data };
+    return vysledek;
+  });
   frontaUkladani = krok.catch(() => undefined);
   return krok;
 }
 
-async function ulozDevicesToDb(serviceId: string | null, data: DevicesData): Promise<{ error?: string }> {
+type Tabulka = "device_brands" | "device_categories" | "device_models" | "repairs";
+type Radek = Record<string, unknown> & { id: string };
+
+function radkyCeniku(d: DevicesData, serviceId: string, poradi: (id: string, i: number) => number): Record<Tabulka, Radek[]> {
+  return {
+    device_brands: d.brands.map((b) => ({
+      id: b.id, service_id: serviceId, name: b.name, public_visible: b.publicVisible !== false, created_at: b.createdAt,
+    })),
+    device_categories: d.categories.map((c, i) => ({
+      id: c.id, service_id: serviceId, brand_id: c.brandId, name: c.name, public_visible: c.publicVisible !== false,
+      order_index: poradi(c.id, i), created_at: c.createdAt,
+    })),
+    device_models: d.models.map((m, i) => ({
+      id: m.id, service_id: serviceId, category_id: m.categoryId, name: m.name, public_visible: m.publicVisible !== false,
+      order_index: poradi(m.id, i), created_at: m.createdAt,
+    })),
+    repairs: d.repairs.map((r, i) => ({
+      id: r.id, service_id: serviceId, name: r.name, price: r.price, estimated_time: r.estimatedTime,
+      details: r.details ?? "", costs: r.costs ?? null, model_ids: r.modelIds ?? [], product_ids: r.productIds ?? [],
+      public_visible: r.publicVisible !== false, public_hidden_model_ids: r.publicHiddenModelIds ?? [],
+      warranty_months: r.warrantyMonths ?? null, model_order: r.modelOrder ?? {},
+      order_index: poradi(r.id, i), created_at: r.createdAt,
+    })),
+  };
+}
+
+export type RozdilCeniku = { tabulka: Tabulka; keSmazani: string[]; keZmene: Radek[] }[];
+
+/** Co zapsat, aby se z ceníku v databázi (`vDb`) stal `cil`. */
+export function rozdilCeniku(cil: DevicesData, vDb: DevicesData, poradi: ReadonlyMap<string, number>, serviceId: string): RozdilCeniku {
+  const nove = radkyCeniku(cil, serviceId, (_id, i) => i);
+  const stare = radkyCeniku(vDb, serviceId, (id, i) => poradi.get(id) ?? i);
+  return (["device_brands", "device_categories", "device_models", "repairs"] as const).map((tabulka) => {
+    const drive = new Map(stare[tabulka].map((r) => [r.id, JSON.stringify(r)]));
+    const zustavaji = new Set(nove[tabulka].map((r) => r.id));
+    return {
+      tabulka,
+      keSmazani: stare[tabulka].map((r) => r.id).filter((id) => !zustavaji.has(id)),
+      keZmene: nove[tabulka].filter((r) => drive.get(r.id) !== JSON.stringify(r)),
+    };
+  });
+}
+
+const PO_KOLIKA = 200;
+function poDavkach<T>(seznam: T[]): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < seznam.length; i += PO_KOLIKA) out.push(seznam.slice(i, i + PO_KOLIKA));
+  return out;
+}
+
+async function ulozDevicesToDb(serviceId: string | null, data: DevicesData, zaklad: DevicesData): Promise<{ error?: string }> {
   const supabase = getSupabaseClient();
   if (!supabase || !serviceId) {
     return { error: "No Supabase or serviceId" };
   }
+  // Chyba čtení uložení zastaví – nenačtený ceník vypadá jako prázdný.
+  const ted = await nactiStav(serviceId);
+  if (ted.error) return { error: ted.error };
+  const rozdil = rozdilCeniku(sloucData(zaklad, data, ted.data), ted.data, ted.poradi, serviceId);
 
-  const brandIds = new Set(data.brands.map((b) => b.id));
-  const categoryIds = new Set(data.categories.map((c) => c.id));
-  const modelIds = new Set(data.models.map((m) => m.id));
-  const repairIds = new Set(data.repairs.map((r) => r.id));
-
-  /* Mazání toho, co v datech není. Dřív se to dělalo po jednom a bez
-     kontroly chyb: když zápis uprostřed selhal, zůstal ceník rozpůlený
-     a funkce to nepoznala. Čtení se kontroluje taky – nenačtený seznam
-     vypadá jako prázdný a smazalo by se tím všechno. */
-  const smazChybejici = async (
-    tabulka: string,
-    zustavaji: Set<string>,
-  ): Promise<string | null> => {
-    const { data: existujici, error } = await (supabase.from(tabulka) as any).select("id").eq("service_id", serviceId);
-    if (error) return `Nepodařilo se načíst ${tabulka}: ${error.message}`;
-    const kSmazani = (existujici ?? []).map((x: { id: string }) => x.id).filter((id: string) => !zustavaji.has(id));
-    if (kSmazani.length === 0) return null;
-    const { error: delErr } = await (supabase.from(tabulka) as any).delete().in("id", kSmazani);
-    return delErr ? `Nepodařilo se smazat z ${tabulka}: ${delErr.message}` : null;
-  };
-
-  // Pořadí je dané vazbami: nejdřív opravy, pak modely, kategorie a značky.
-  for (const [tabulka, zustavaji] of [
-    ["repairs", repairIds],
-    ["device_models", modelIds],
-    ["device_categories", categoryIds],
-    ["device_brands", brandIds],
-  ] as const) {
-    const chyba = await smazChybejici(tabulka, zustavaji);
-    if (chyba) return { error: chyba };
-  }
-
-
-  // 5) Upsert brands
-  if (data.brands.length > 0) {
-    const rows = data.brands.map((b) => ({
-      id: b.id,
-      service_id: serviceId,
-      name: b.name,
-      public_visible: b.publicVisible !== false,
-      created_at: b.createdAt,
-    }));
-    const { error } = await (supabase.from("device_brands") as any).upsert(rows, { onConflict: "id" });
-    if (error) {
-      console.warn("[devicesDb] Upsert brands error:", (error as { message?: string }).message ?? error);
-      return { error: (error as { message?: string }).message ?? "Chyba ukládání značek" };
+  // Mazání od konce vazeb: nejdřív opravy, pak modely, kategorie a značky.
+  for (const { tabulka, keSmazani } of [...rozdil].reverse()) {
+    for (const davka of poDavkach(keSmazani)) {
+      const { error } = await (supabase.from(tabulka) as any).delete().in("id", davka);
+      if (error) return { error: `Nepodařilo se smazat z ${tabulka}: ${error.message}` };
     }
   }
-
-  // 6) Upsert categories
-  if (data.categories.length > 0) {
-    const rows = data.categories.map((c, i) => ({
-      id: c.id,
-      service_id: serviceId,
-      brand_id: c.brandId,
-      name: c.name,
-      public_visible: c.publicVisible !== false,
-      order_index: i,
-      created_at: c.createdAt,
-    }));
-    const { error } = await (supabase.from("device_categories") as any).upsert(rows, { onConflict: "id" });
-    if (error) {
-      console.warn("[devicesDb] Upsert categories error:", (error as { message?: string }).message ?? error);
-      return { error: (error as { message?: string }).message ?? "Chyba ukládání kategorií" };
+  for (const { tabulka, keZmene } of rozdil) {
+    for (const davka of poDavkach(keZmene)) {
+      let { error } = await (supabase.from(tabulka) as any).upsert(davka, { onConflict: "id" });
+      if (error && tabulka === "repairs" && jeChybaChybejicihoSloupce(error)) {
+        const bezNovych = davka.map((r) => {
+          const kopie: Record<string, unknown> = { ...r };
+          for (const sl of NOVE_SLOUPCE_OPRAV) delete kopie[sl];
+          return kopie;
+        });
+        ({ error } = await (supabase.from(tabulka) as any).upsert(bezNovych, { onConflict: "id" }));
+      }
+      if (error) {
+        console.warn(`[devicesDb] Upsert ${tabulka} error:`, error.message ?? error);
+        return { error: error.message ?? "Chyba ukládání ceníku" };
+      }
     }
   }
-
-  // 7) Upsert models
-  if (data.models.length > 0) {
-    const rows = data.models.map((m, i) => ({
-      id: m.id,
-      service_id: serviceId,
-      category_id: m.categoryId,
-      name: m.name,
-      public_visible: m.publicVisible !== false,
-      order_index: i,
-      created_at: m.createdAt,
-    }));
-    const { error } = await (supabase.from("device_models") as any).upsert(rows, { onConflict: "id" });
-    if (error) {
-      console.warn("[devicesDb] Upsert models error:", (error as { message?: string }).message ?? error);
-      return { error: (error as { message?: string }).message ?? "Chyba ukládání modelů" };
-    }
-  }
-
-  // 8) Upsert repairs
-  if (data.repairs.length > 0) {
-    const rows = data.repairs.map((r, i) => ({
-      id: r.id,
-      service_id: serviceId,
-      name: r.name,
-      price: r.price,
-      estimated_time: r.estimatedTime,
-      details: r.details ?? "",
-      costs: r.costs ?? null,
-      model_ids: r.modelIds ?? [],
-      product_ids: r.productIds ?? [],
-      public_visible: r.publicVisible !== false,
-      public_hidden_model_ids: r.publicHiddenModelIds ?? [],
-      warranty_months: r.warrantyMonths ?? null,
-      model_order: r.modelOrder ?? {},
-      order_index: i,
-      created_at: r.createdAt,
-    }));
-    let { error } = await (supabase.from("repairs") as any).upsert(rows, { onConflict: "id" });
-    if (error && jeChybaChybejicihoSloupce(error)) {
-      const bezNovych = rows.map((r) => {
-        const kopie: Record<string, unknown> = { ...r };
-        for (const sl of NOVE_SLOUPCE_OPRAV) delete kopie[sl];
-        return kopie;
-      });
-      ({ error } = await (supabase.from("repairs") as any).upsert(bezNovych, { onConflict: "id" }));
-    }
-    if (error) {
-      console.warn("[devicesDb] Upsert repairs error:", (error as { message?: string }).message ?? error);
-      return { error: (error as { message?: string }).message ?? "Chyba ukládání oprav" };
-    }
-  }
-
   return {};
+}
+
+/** Bez práva (can_edit_devices) RLS zápis tiše odmítne: žádná chyba, žádný řádek. */
+const BEZ_PRAVA_CENIK = "Do ceníku nemáte právo zapisovat.";
+
+type HodnotyOpravy = { price: number; costs?: number; estimatedTime: number; productIds?: string[] };
+
+/** Přepíše cenu, náklady, čas a díly jedné opravy v ceníku (z detailu zakázky). */
+export async function upravOpravuVCeniku(serviceId: string, id: string, h: HodnotyOpravy): Promise<{ error?: string }> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return { error: "Chybí připojení." };
+  const { data, error } = await (supabase.from("repairs") as any)
+    .update({ price: h.price, costs: h.costs ?? null, estimated_time: h.estimatedTime, product_ids: h.productIds ?? [] })
+    .eq("service_id", serviceId)
+    .eq("id", id)
+    .select("id");
+  if (error) return { error: error.message };
+  return data?.length ? {} : { error: BEZ_PRAVA_CENIK };
+}
+
+/** Založí opravu u modelu v ceníku (z detailu zakázky); řadí se na konec. */
+export async function pridejOpravuDoCeniku(serviceId: string, o: HodnotyOpravy & { name: string; modelId: string }): Promise<{ id?: string; error?: string }> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return { error: "Chybí připojení." };
+  const { data: posledni } = await (supabase.from("repairs") as any)
+    .select("order_index").eq("service_id", serviceId).order("order_index", { ascending: false }).limit(1).maybeSingle();
+  const { data, error } = await (supabase.from("repairs") as any)
+    .insert({
+      service_id: serviceId, name: o.name, price: o.price, costs: o.costs ?? null, estimated_time: o.estimatedTime,
+      details: "", model_ids: [o.modelId], product_ids: o.productIds ?? [], order_index: Number(posledni?.order_index ?? -1) + 1,
+    })
+    .select("id")
+    .single();
+  if (error) return { error: error.code === "42501" ? BEZ_PRAVA_CENIK : error.message };
+  return { id: data.id };
 }
