@@ -298,3 +298,38 @@ async function ulozDevicesToDb(serviceId: string | null, data: DevicesData, zakl
   }
   return {};
 }
+
+/** Bez práva (can_edit_devices) RLS zápis tiše odmítne: žádná chyba, žádný řádek. */
+const BEZ_PRAVA_CENIK = "Do ceníku nemáte právo zapisovat.";
+
+type HodnotyOpravy = { price: number; costs?: number; estimatedTime: number; productIds?: string[] };
+
+/** Přepíše cenu, náklady, čas a díly jedné opravy v ceníku (z detailu zakázky). */
+export async function upravOpravuVCeniku(serviceId: string, id: string, h: HodnotyOpravy): Promise<{ error?: string }> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return { error: "Chybí připojení." };
+  const { data, error } = await (supabase.from("repairs") as any)
+    .update({ price: h.price, costs: h.costs ?? null, estimated_time: h.estimatedTime, product_ids: h.productIds ?? [] })
+    .eq("service_id", serviceId)
+    .eq("id", id)
+    .select("id");
+  if (error) return { error: error.message };
+  return data?.length ? {} : { error: BEZ_PRAVA_CENIK };
+}
+
+/** Založí opravu u modelu v ceníku (z detailu zakázky); řadí se na konec. */
+export async function pridejOpravuDoCeniku(serviceId: string, o: HodnotyOpravy & { name: string; modelId: string }): Promise<{ id?: string; error?: string }> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return { error: "Chybí připojení." };
+  const { data: posledni } = await (supabase.from("repairs") as any)
+    .select("order_index").eq("service_id", serviceId).order("order_index", { ascending: false }).limit(1).maybeSingle();
+  const { data, error } = await (supabase.from("repairs") as any)
+    .insert({
+      service_id: serviceId, name: o.name, price: o.price, costs: o.costs ?? null, estimated_time: o.estimatedTime,
+      details: "", model_ids: [o.modelId], product_ids: o.productIds ?? [], order_index: Number(posledni?.order_index ?? -1) + 1,
+    })
+    .select("id")
+    .single();
+  if (error) return { error: error.code === "42501" ? BEZ_PRAVA_CENIK : error.message };
+  return { id: data.id };
+}

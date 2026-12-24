@@ -8,13 +8,13 @@ import { WrenchIcon } from "../../components/icons";
 import { PerformedRepairItem, PerformedRepairAdder, DiscountPicker, TlacitkaSlev, type PerformedRepair } from "../../components/orders";
 import { DilyOpravy } from "../../components/orders/DilyOpravy";
 import { showToast } from "../../components/Toast";
-import { STORAGE_KEYS } from "../../constants/storageKeys";
+import { pridejOpravuDoCeniku, upravOpravuVCeniku } from "../../lib/devicesDb";
 import { formatCurrency } from "../../lib/invoiceMath";
 import { castkaSlevy, hrubaCena, konecnaCena } from "../../lib/slevaZakazky";
 import { najdiPravidlo, type PravidloOdmeny } from "../../lib/odmeny";
 import type { PrednastavenaSleva } from "../../lib/prednastaveneSlevy";
 import { BARVA_SEKCE, stylSekce } from "../../lib/sekceDetailu";
-import { safeLoadDevicesData, type DevicesData, type InventoryData, type DeviceRepair } from "../../lib/catalogStorage";
+import { type DevicesData, type InventoryData, type DeviceRepair } from "../../lib/catalogStorage";
 import type { TicketReservation, TicketOrderItem } from "../../lib/purchaseOrders";
 import type { Product as SkladProdukt } from "../../lib/inventoryDb";
 import type { NovaProvedenaOprava, TicketEx } from "./typy";
@@ -97,6 +97,11 @@ export function DetailOpravy({
                 onUpdateTime={(repairId, time) => updatePerformedRepairTime(detailedTicket.id, repairId, time)}
                 onUpdateProducts={(repairId, productIds) => updatePerformedRepairProducts(detailedTicket.id, repairId, productIds)}
                 onUpdateFields={(repairId, fields) => updatePerformedRepairFields(detailedTicket.id, repairId, fields)}
+                onUlozDoCeniku={activeServiceId ? async (id, h) => {
+                  const { error } = await upravOpravuVCeniku(activeServiceId, id, h);
+                  if (error) showToast(`Na zakázce uloženo, do ceníku ne: ${error}`, "error");
+                  else showToast("Uloženo na zakázce i v ceníku", "success");
+                } : undefined}
                 devicesData={devicesData}
                 inventoryData={inventoryData}
                 odmenaMozna={najdiPravidlo(pravidlaOdmen, repair.name) !== null}
@@ -202,32 +207,17 @@ export function DetailOpravy({
            práce jde na doklad zákazníkovi a majitel má být neviditelný. */
         vychoziTechnik={jeRootOwnerId(currentUserId) ? undefined : currentUserNickname ?? undefined}
         vychoziTechnikId={jeRootOwnerId(currentUserId) ? undefined : currentUserId ?? undefined}
-        onAddToModel={(repairData) => {
-          // Add repair to model in Devices
-          const currentDevices = safeLoadDevicesData();
-          const newRepair: DeviceRepair = {
-            id: `${Date.now()}_${Math.random()}`,
-            modelIds: [repairData.modelId],
-            name: repairData.name,
-            price: repairData.price || 0,
-            estimatedTime: repairData.estimatedTime || 0,
-            details: "",
-            costs: repairData.costs,
-            productIds: repairData.productIds,
-            createdAt: new Date().toISOString(),
-          };
-          const updatedDevices = {
-            ...currentDevices,
-            repairs: [...currentDevices.repairs, newRepair],
-          };
-          try {
-            localStorage.setItem(STORAGE_KEYS.DEVICES, JSON.stringify(updatedDevices));
-            // Also add to current ticket
-            addPerformedRepair(detailedTicket.id, { name: repairData.name, type: "manual" });
-            showToast(`Oprava "${repairData.name}" byla přidána k modelu a do zakázky.`, "success");
-          } catch (_e) {
-            showToast("Chyba při ukládání opravy k modelu.", "error");
-          }
+        onAddToModel={async (r) => {
+          if (!activeServiceId) return;
+          const hodnoty = { price: r.price ?? 0, costs: r.costs, estimatedTime: r.estimatedTime ?? 0, productIds: r.productIds };
+          const res = await pridejOpravuDoCeniku(activeServiceId, { ...hodnoty, name: r.name, modelId: r.modelId });
+          // Na zakázku patří oprava tak jako tak – ceník je jen navíc.
+          addPerformedRepair(detailedTicket.id, {
+            name: r.name, type: res.id ? "selected" : "manual", repairId: res.id,
+            price: r.price, costs: r.costs, estimatedTime: r.estimatedTime, productIds: r.productIds,
+          });
+          if (res.id) showToast(`Oprava „${r.name}“ je na zakázce i v ceníku.`, "success");
+          else showToast(`Oprava je na zakázce, do ceníku se neuložila: ${res.error}`, "error");
         }}
       />
     </div>
