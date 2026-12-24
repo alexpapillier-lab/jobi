@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { nastavTypyZarizeni } from "../../../lib/typyZarizeniCache";
 import { supabase } from "../../../lib/supabaseClient";
-import { mergeServiceConfig, subscribeServiceConfig } from "../../../lib/serviceSettingsSync";
+import { mergeServiceConfig, nactiServiceConfig, subscribeServiceConfig } from "../../../lib/serviceSettingsSync";
 import { presunMistniMoznosti, setDeviceOptions, sjednotMoznosti, type DeviceOptions } from "../../../lib/deviceOptions";
 import { typyZarizeniZConfigu, type TypZarizeni } from "../../../../supabase/functions/_shared/obory";
 import { VYCHOZI_ZAOKROUHLENI_PRACE, normalizujZaokrouhleni } from "../../../lib/usekyPrace";
@@ -90,15 +90,13 @@ export function useNastaveniServisu(activeServiceId: string | null) {
 
   const nactiConfigServisu = useCallback(() => {
     if (!activeServiceId || !supabase) return;
-    (supabase.from("service_settings") as any)
-      .select("config")
-      .eq("service_id", activeServiceId)
-      .maybeSingle()
-      .then(async ({ data, error }: any) => {
-        pouzijConfigServisu(data?.config);
-        if (error) return;
+    nactiServiceConfig(activeServiceId)
+      .then(async (r) => {
+        const config = r.stav === "ok" ? r.config : undefined;
+        pouzijConfigServisu(config);
+        if (r.stav === "chyba") return;
         // Seznamy z tohoto počítače jednou přenést do servisu (nic se neztratí).
-        const spojene = await presunMistniMoznosti(activeServiceId, data?.config, (patch) => mergeServiceConfig(activeServiceId, patch));
+        const spojene = await presunMistniMoznosti(activeServiceId, config, (patch) => mergeServiceConfig(activeServiceId, patch));
         setMoznostiZarizeni(spojene);
         setDeviceOptions(spojene);
       })

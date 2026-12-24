@@ -20,6 +20,7 @@
  * přepisuje při načtení i při realtime události.
  */
 import { supabase } from "./supabaseClient";
+import { sdilenePriStartu } from "./sdileneCteni";
 
 export type ServiceConfig = {
   abbreviation?: string;
@@ -43,7 +44,16 @@ export type NactenyServiceConfig =
   | { stav: "prazdno" }
   | { stav: "chyba"; chyba: unknown };
 
+/**
+ * Aktuální config. Při startu se na něj ptá řada míst naráz – sdílejí jeden
+ * dotaz (každý dostane vlastní kopii); uložení nastavení sdílení hned ukončí.
+ */
 export async function nactiServiceConfig(serviceId: string): Promise<NactenyServiceConfig> {
+  const r = await sdilenePriStartu(`service_settings:${serviceId}`, () => nactiZDatabaze(serviceId), (v) => v.stav !== "chyba");
+  return r.stav === "ok" ? { stav: "ok", config: structuredClone(r.config) } : r;
+}
+
+async function nactiZDatabaze(serviceId: string): Promise<NactenyServiceConfig> {
   if (!supabase) return { stav: "chyba", chyba: new Error("Supabase není k dispozici") };
   try {
     const { data, error } = await (supabase.from("service_settings") as any)

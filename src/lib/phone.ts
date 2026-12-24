@@ -22,10 +22,8 @@ export function normalizePhone(phone: string | null | undefined): string | null 
   // Prázdný string → null
   if (cleaned.length === 0) return null;
   
-  // Pokud začíná na 00, nahradit za +
-  if (cleaned.startsWith("00")) {
-    cleaned = "+" + cleaned.slice(2);
-  }
+  // Mezinárodní předvolba zapsaná jako 00… i omylem jako +00… → +…
+  cleaned = cleaned.replace(/^\+?00/, "+");
   
   // Pokud začíná na +, ponechat
   if (cleaned.startsWith("+")) {
