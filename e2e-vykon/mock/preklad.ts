@@ -79,7 +79,7 @@ function zbylaCestina(seznam: string[], dat: string[]): string[] {
     let zbytek = cisty.replace(/Kč/g, "").replace(/(⌘|Ctrl)\+\S$/, "");
     for (const d of dat) if (CESKY.test(d)) zbytek = zbytek.split(d).join("");
     // Krátká slova bez háčků („do 11:00“, „vy“).
-    return CESKY.test(zbytek) || /(^|[·(,] ?|\d )(do|od|dnes|vy|ne|ano|na|za|pro|po|z|ks)( |$)/.test(zbytek);
+    return CESKY.test(zbytek) || /(^|[·(,] ?|\d )(do|od|bez|dnes|vy|ne|ano|na|za|pro|po|z|ks)( |$)/.test(zbytek);
   });
 }
 

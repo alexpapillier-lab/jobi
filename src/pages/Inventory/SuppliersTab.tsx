@@ -4,6 +4,7 @@ import { EditIcon, PlusIcon, TrashIcon, UserIcon } from "../../components/icons"
 import { SectionHeading } from "../../components/SectionHeading";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { HLASKA_NEDOSTUPNE, type Supplier, type SupplierInput } from "../../lib/purchaseOrders";
+import { tr, trD, trN } from "../../i18n/preklad";
 
 type SupplierFormState = { name: string; email: string; phone: string; website: string; leadDays: string; note: string };
 
@@ -71,11 +72,11 @@ export function SupplierForm({
       style={{ display: "grid", gap: "var(--space-3)" }}
     >
       <div>
-        <Label>Název dodavatele</Label>
+        <Label>{tr("Název dodavatele")}</Label>
         <Input
           value={f.name}
           onChange={nastav("name")}
-          placeholder="např. MobilDíly s.r.o."
+          placeholder={tr("např. MobilDíly s.r.o.")}
           autoFocus={autoFocus}
           required
           style={{ marginTop: "var(--space-1)" }}
@@ -83,38 +84,38 @@ export function SupplierForm({
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "var(--space-3)" }}>
         <div>
-          <Label>E-mail</Label>
-          <Input type="email" value={f.email} onChange={nastav("email")} placeholder="objednavky@dodavatel.cz" style={{ marginTop: "var(--space-1)" }} />
+          <Label>{tr("E-mail")}</Label>
+          <Input type="email" value={f.email} onChange={nastav("email")} placeholder={tr("objednavky@dodavatel.cz")} style={{ marginTop: "var(--space-1)" }} />
         </div>
         <div>
-          <Label>Telefon</Label>
+          <Label>{tr("Telefon")}</Label>
           <Input type="tel" value={f.phone} onChange={nastav("phone")} placeholder="+420 …" style={{ marginTop: "var(--space-1)" }} />
         </div>
         <div>
-          <Label>Web</Label>
-          <Input value={f.website} onChange={nastav("website")} placeholder="https://…" style={{ marginTop: "var(--space-1)" }} />
+          <Label>{tr("Web")}</Label>
+          <Input value={f.website} onChange={nastav("website")} placeholder={"https://…"} style={{ marginTop: "var(--space-1)" }} />
         </div>
         <div>
-          <Label>Doba dodání (dny)</Label>
-          <Input type="number" min={0} value={f.leadDays} onChange={nastav("leadDays")} placeholder="např. 3" style={{ marginTop: "var(--space-1)" }} />
+          <Label>{tr("Doba dodání (dny)")}</Label>
+          <Input type="number" min={0} value={f.leadDays} onChange={nastav("leadDays")} placeholder={tr("např. 3")} style={{ marginTop: "var(--space-1)" }} />
         </div>
       </div>
       <div>
-        <Label>Poznámka</Label>
+        <Label>{tr("Poznámka")}</Label>
         <textarea
           className="ui-input"
           value={f.note}
           onChange={nastav("note")}
-          placeholder="Podmínky, minimální objednávka, kontaktní osoba…"
+          placeholder={tr("Podmínky, minimální objednávka, kontaktní osoba…")}
           style={{ marginTop: "var(--space-1)", minHeight: 56, resize: "vertical" }}
         />
       </div>
       <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--space-2)" }}>
         <Button variant="ghost" onClick={onCancel} disabled={saving}>
-          Zrušit
+          {tr("Zrušit")}
         </Button>
-        <Button type="submit" variant="primary" disabled={!platny || saving} title={platny ? undefined : "Zadejte název dodavatele"}>
-          {initial ? "Uložit změny" : "Přidat dodavatele"}
+        <Button type="submit" variant="primary" disabled={!platny || saving} title={platny ? undefined : tr("Zadejte název dodavatele")}>
+          {initial ? tr("Uložit změny") : tr("Přidat dodavatele")}
         </Button>
       </div>
     </form>
@@ -174,7 +175,7 @@ export function SuppliersTab({
   return (
     <div className="ui-card" style={{ display: "flex", flexDirection: "column" }}>
       <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", flexWrap: "wrap" }}>
-        <SectionHeading icon={<UserIcon size={16} />}>Dodavatelé</SectionHeading>
+        <SectionHeading icon={<UserIcon size={16} />}>{tr("Dodavatelé")}</SectionHeading>
         <div style={{ marginLeft: "auto", marginBottom: "var(--space-3)" }}>
           <Button
             variant="primary"
@@ -185,13 +186,13 @@ export function SuppliersTab({
               setPridavam(true);
             }}
           >
-            Nový dodavatel
+            {tr("Nový dodavatel")}
           </Button>
         </div>
       </div>
 
       {nedostupne && (
-        <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginBottom: "var(--space-3)" }}>{HLASKA_NEDOSTUPNE}</div>
+        <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginBottom: "var(--space-3)" }}>{trD(HLASKA_NEDOSTUPNE)}</div>
       )}
 
       {pridavam && (
@@ -203,8 +204,8 @@ export function SuppliersTab({
       {suppliers.length === 0 && !pridavam ? (
         <div style={{ padding: "var(--space-6) var(--space-4)", textAlign: "center", color: "var(--muted)", fontSize: "var(--text-base)" }}>
           {nedostupne
-            ? "Až budou objednávky na serveru zapnuté, přidáte tu dodavatele a přiřadíte je produktům."
-            : "Zatím žádný dodavatel. Přidejte prvního a přiřaďte ho produktům – objednávky se pak seskupí podle něj."}
+            ? tr("Až budou objednávky na serveru zapnuté, přidáte tu dodavatele a přiřadíte je produktům.")
+            : tr("Zatím žádný dodavatel. Přidejte prvního a přiřaďte ho produktům – objednávky se pak seskupí podle něj.")}
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
@@ -223,25 +224,25 @@ export function SuppliersTab({
                 <div style={{ flex: "1 1 220px", minWidth: 0 }}>
                   <div style={{ fontWeight: 800, fontSize: "var(--text-base)", color: "var(--text)" }}>{s.name}</div>
                   <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: 2, overflowWrap: "anywhere" }}>
-                    {kontakty.length > 0 ? kontakty.join(" · ") : "Bez kontaktu"}
+                    {kontakty.length > 0 ? kontakty.join(" · ") : tr("Bez kontaktu")}
                   </div>
                   {s.note && (
                     <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: 2, overflowWrap: "anywhere" }}>{s.note}</div>
                   )}
                 </div>
                 <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", whiteSpace: "nowrap" }}>
-                  {s.leadDays !== null ? `Dodání ${s.leadDays} ${s.leadDays === 1 ? "den" : s.leadDays >= 2 && s.leadDays <= 4 ? "dny" : "dní"}` : "Dodání neuvedeno"}
+                  {s.leadDays !== null ? trN(s.leadDays, "Dodání {n} den", "Dodání {n} dny", "Dodání {n} dní") : tr("Dodání neuvedeno")}
                 </div>
                 <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", whiteSpace: "nowrap" }}>
-                  {pocet} {pocet === 1 ? "produkt" : pocet >= 2 && pocet <= 4 ? "produkty" : "produktů"}
+                  {trN(pocet, "{n} produkt", "{n} produkty", "{n} produktů")}
                 </div>
                 <div style={{ display: "flex", gap: "var(--space-1)" }}>
                   <Button
                     variant="ghost"
                     size="sm"
                     iconOnly
-                    aria-label="Upravit dodavatele"
-                    title="Upravit"
+                    aria-label={tr("Upravit dodavatele")}
+                    title={tr("Upravit")}
                     icon={<EditIcon size={14} />}
                     onClick={() => {
                       setPridavam(false);
@@ -252,8 +253,8 @@ export function SuppliersTab({
                     variant="danger"
                     size="sm"
                     iconOnly
-                    aria-label="Smazat dodavatele"
-                    title={pocet > 0 ? `Nejde smazat – odkazuje se na něj ${pocet} produktů` : "Smazat"}
+                    aria-label={tr("Smazat dodavatele")}
+                    title={pocet > 0 ? tr("Nejde smazat – odkazuje se na něj {pocet} produktů", { pocet }) : tr("Smazat")}
                     icon={<TrashIcon size={14} />}
                     onClick={() => setKeSmazani(s)}
                   />
@@ -266,16 +267,16 @@ export function SuppliersTab({
 
       <ConfirmDialog
         open={keSmazani !== null}
-        title={keSmazani && (pocetProduktu.get(keSmazani.id) ?? 0) > 0 ? "Dodavatele nejde smazat" : "Smazat dodavatele?"}
+        title={keSmazani && (pocetProduktu.get(keSmazani.id) ?? 0) > 0 ? tr("Dodavatele nejde smazat") : tr("Smazat dodavatele?")}
         message={
           keSmazani
             ? (pocetProduktu.get(keSmazani.id) ?? 0) > 0
-              ? `Na dodavatele „${keSmazani.name}“ se odkazuje ${pocetProduktu.get(keSmazani.id)} produktů. Nejdřív jim v editoru produktu nastavte jiného dodavatele, nebo dodavatele odeberte.`
-              : `Dodavatel „${keSmazani.name}“ se odstraní ze seznamu. Hotové objednávky zůstanou, jen bez odkazu na něj.`
+              ? tr("Na dodavatele „{name}“ se odkazuje {pocet} produktů. Nejdřív jim v editoru produktu nastavte jiného dodavatele, nebo dodavatele odeberte.", { name: keSmazani.name, pocet: pocetProduktu.get(keSmazani.id) ?? 0 })
+              : tr("Dodavatel „{name}“ se odstraní ze seznamu. Hotové objednávky zůstanou, jen bez odkazu na něj.", { name: keSmazani.name })
             : ""
         }
-        confirmLabel={keSmazani && (pocetProduktu.get(keSmazani.id) ?? 0) > 0 ? "Rozumím" : "Smazat"}
-        cancelLabel="Zrušit"
+        confirmLabel={keSmazani && (pocetProduktu.get(keSmazani.id) ?? 0) > 0 ? tr("Rozumím") : tr("Smazat")}
+        cancelLabel={tr("Zrušit")}
         variant={keSmazani && (pocetProduktu.get(keSmazani.id) ?? 0) > 0 ? "default" : "danger"}
         onConfirm={async () => {
           if (!keSmazani) return;

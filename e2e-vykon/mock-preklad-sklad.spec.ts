@@ -100,11 +100,13 @@ const DIALOG = '[role="dialog"]:not([aria-hidden="true"]):not([inert]),[role="al
 const STRANKA = `[data-tour="inventory-main"],.sk-lista,.sk-detail,${DIALOG},[data-hlasky]`;
 const VLASTNI = ["Displej iPhone 15", "Neznámá věc", "Kabel", "Originál", "iPhone 99", "Nový kus", "qqq", "8591111111112", "OBJ-2026-0099", "Zadní regál"];
 
-prohlidka("sklad", { data: priprav, prevedeno: STRANKA, vlastni: VLASTNI, nejmene: 30 }, async ({ page, vzhled, zarizeni, krok, zkus, prejdi }) => {
+prohlidka("sklad", { data: priprav, prevedeno: STRANKA, vlastni: VLASTNI, nejmene: 30 }, async ({ page, data, vzhled, zarizeni, krok, zkus, prejdi }) => {
   const telefon = zarizeni === "telefon";
   const vPanelu = telefon || vzhled === "novy";
   const dialog = page.locator(DIALOG).filter({ visible: true }).last();
   const zavri = async () => { await page.keyboard.press("Escape"); await page.waitForTimeout(200); };
+  /** Hlášky mizí samy po pár vteřinách; další krok je nemá zachytit jen někdy. */
+  const bezHlasek = async () => { while (await zkus("[data-hlasky] [title]")) await page.waitForTimeout(400); };
   const detail = page.locator(".sk-detail");
   const otevri = async (n: string) => { await page.locator(`[data-dil="${n}"]`).click(); await detail.waitFor(); await page.waitForTimeout(1100); };
   const zavriDetail = async () => {
@@ -144,9 +146,14 @@ prohlidka("sklad", { data: priprav, prevedeno: STRANKA, vlastni: VLASTNI, nejmen
     await zavri();
   }
   await detail.locator(".sk-akce__tl--prijem").click();
-  await page.route("**/rest/v1/rpc/sklad_pohyb", (r) => r.fulfill({ status: 200, headers: { "content-type": "application/json", "access-control-allow-origin": "*" }, body: JSON.stringify([{ product_id: id(21), warehouse_id: id(11), quantity: 3 }]) }));
+  await page.route("**/rest/v1/rpc/sklad_pohyb", (r) => {
+    // Stejný stav vrátí i příští načtení skladu, ať výsledek nezávisí na tom, kdy přijde.
+    data.inventory_stock.find((x) => x.product_id === id(21) && x.warehouse_id === id(11))!.quantity = 3;
+    return r.fulfill({ status: 200, headers: { "content-type": "application/json", "access-control-allow-origin": "*" }, body: JSON.stringify([{ product_id: id(21), warehouse_id: id(11), quantity: 3 }]) });
+  });
   await dialog.locator('button[type="submit"]').click();
   await krok("prijato");
+  await bezHlasek();
   await detail.locator(".sk-paticka button").first().click();
   await krok("upravit");
   await dialog.locator("input").nth(2).fill("iPhone");
@@ -168,6 +175,7 @@ prohlidka("sklad", { data: priprav, prevedeno: STRANKA, vlastni: VLASTNI, nejmen
   }
   await dialog.locator("button").last().click();
   await krok("sken-prijato");
+  await bezHlasek();
 
   // Nový díl a nový dodavatel z formuláře.
   await zkus('[data-tour="inventory-novy"]');
@@ -182,6 +190,7 @@ prohlidka("sklad", { data: priprav, prevedeno: STRANKA, vlastni: VLASTNI, nejmen
   await krok("novy-nula");
   await dialog.locator("button").last().click();
   await krok("novy-pridan");
+  await bezHlasek();
 
   // Správa skladu.
   const sprava = page.locator('[data-tour="inventory-main"] > div > button[aria-expanded]').last();
@@ -191,6 +200,7 @@ prohlidka("sklad", { data: priprav, prevedeno: STRANKA, vlastni: VLASTNI, nejmen
   await karta.locator("input").first().fill("Zadní regál");
   await karta.locator("input").first().press("Enter");
   await krok("sprava-novy-sklad");
+  await bezHlasek();
   await karta.locator("button.ui-btn--danger:enabled").first().click();
   await krok("sprava-smazat-sklad");
   await zavri();

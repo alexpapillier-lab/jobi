@@ -1,13 +1,14 @@
 import { useId, useState } from "react";
 import { Button, Field, Input, Select } from "../../components/ui";
 import { InventoryDialog } from "./InventoryDialog";
-import { pohybSkladu, presunSkladu, type NovyStav } from "../../lib/skladPohyby";
+import { DUVODY_VYDEJE, pohybSkladu, presunSkladu, type NovyStav } from "../../lib/skladPohyby";
 import type { DilSkladu } from "./SeznamDilu";
+import { tr, trD, trText } from "../../i18n/preklad";
+import { ksText } from "../../i18n/format";
 
 export type DruhPohybu = "prijem" | "vydej" | "presun";
 
-const NADPIS: Record<DruhPohybu, string> = { prijem: "Příjem na sklad", vydej: "Výdej ze skladu", presun: "Přesun mezi sklady" };
-const DUVODY_VYDEJE = ["Prodej přes pult", "Reklamace dodavateli", "Poškozený / vadný kus", "Vlastní spotřeba", "Jiný důvod"];
+const NADPIS: Record<DruhPohybu, string> = { prijem: trText("Příjem na sklad"), vydej: trText("Výdej ze skladu"), presun: trText("Přesun mezi sklady") };
 
 /**
  * Příjem, výdej nebo přesun jednoho dílu. Jde přes RPC (jedna transakce,
@@ -34,7 +35,7 @@ export function PohybDialog({
 }) {
   const open = !!druh && !!dil;
   return (
-    <InventoryDialog open={open} onClose={onZavrit} title={druh ? NADPIS[druh] : ""} subtitle={dil?.name} width={460}>
+    <InventoryDialog open={open} onClose={onZavrit} title={druh ? trD(NADPIS[druh]) : ""} subtitle={dil?.name} width={460}>
       {open && (
         <FormularPohybu
           key={`${druh}-${dil.id}`}
@@ -100,9 +101,9 @@ function FormularPohybu({
         setChyba(r.error);
         return;
       }
-      const jmeno = (id: string) => sklady.find((s) => s.id === id)?.name ?? "sklad";
+      const jmeno = (id: string) => sklady.find((s) => s.id === id)?.name ?? tr("sklad");
       const hlaska =
-        druh === "prijem" ? `Přijato ${n} ks` : druh === "vydej" ? `Vydáno ${n} ks` : `Přesunuto ${n} ks: ${jmeno(sklad)} → ${jmeno(cil)}`;
+        druh === "prijem" ? tr("Přijato {ks}", { ks: ksText(n) }) : druh === "vydej" ? tr("Vydáno {ks}", { ks: ksText(n) }) : tr("Přesunuto {ks}: {sklad} → {cil}", { ks: ksText(n), sklad: jmeno(sklad), cil: jmeno(cil) });
       onHotovo(r.data, sklady.length > 1 && druh !== "presun" ? `${hlaska} (${jmeno(sklad)})` : hlaska);
       onZavrit();
     } finally {
@@ -120,23 +121,23 @@ function FormularPohybu({
     >
       {sklady.length > 1 && (
         <div style={{ display: "grid", gridTemplateColumns: druh === "presun" ? "1fr 1fr" : "1fr", gap: 10 }}>
-          <Field label={druh === "presun" ? "Ze skladu" : druh === "prijem" ? "Do skladu" : "Ze skladu"}>
+          <Field label={druh === "presun" ? tr("Ze skladu") : druh === "prijem" ? tr("Do skladu") : tr("Ze skladu")}>
             {({ id }) => (
               <Select id={id} value={sklad} onChange={(e) => setSklad(e.target.value)}>
                 {sklady.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.name}{druh !== "prijem" ? ` (${ks(s.id)} ks)` : ""}
+                    {s.name}{druh !== "prijem" ? ` (${ksText(ks(s.id))})` : ""}
                   </option>
                 ))}
               </Select>
             )}
           </Field>
           {druh === "presun" && (
-            <Field label="Do skladu">
+            <Field label={tr("Do skladu")}>
               {({ id }) => (
                 <Select id={id} value={cil} onChange={(e) => setCil(e.target.value)}>
                   {sklady.filter((s) => s.id !== sklad).map((s) => (
-                    <option key={s.id} value={s.id}>{s.name} ({ks(s.id)} ks)</option>
+                    <option key={s.id} value={s.id}>{s.name} ({ksText(ks(s.id))})</option>
                   ))}
                 </Select>
               )}
@@ -146,12 +147,12 @@ function FormularPohybu({
       )}
 
       <Field
-        label="Počet kusů"
+        label={tr("Počet kusů")}
         htmlFor={idPoctu}
-        hint={druh === "prijem" ? `Teď skladem ${ks(sklad)} ks, po příjmu ${ks(sklad) + (platne ? n : 0)} ks.` : `Ve skladu je ${ks(sklad)} ks.`}
+        hint={druh === "prijem" ? tr("Teď skladem {ks} ks, po příjmu {po}.", { ks: ks(sklad), po: ksText(ks(sklad) + (platne ? n : 0)) }) : tr("Ve skladu je {ks}.", { ks: ksText(ks(sklad)) })}
       >
         <div className="sk-krokovac sk-krokovac--velky">
-          <button type="button" aria-label="O kus méně" disabled={!(n > 1)} onClick={() => setPocet(String(Math.max(1, (n || 1) - 1)))}>−</button>
+          <button type="button" aria-label={tr("O kus méně")} disabled={!(n > 1)} onClick={() => setPocet(String(Math.max(1, (n || 1) - 1)))}>−</button>
           <input
             id={idPoctu}
             inputMode="numeric"
@@ -159,27 +160,27 @@ function FormularPohybu({
             onChange={(e) => setPocet(e.target.value.replace(/[^\d]/g, ""))}
             onFocus={(e) => e.currentTarget.select()}
           />
-          <button type="button" aria-label="O kus více" disabled={n >= maxKs} onClick={() => setPocet(String((n || 0) + 1))}>+</button>
+          <button type="button" aria-label={tr("O kus více")} disabled={n >= maxKs} onClick={() => setPocet(String((n || 0) + 1))}>+</button>
         </div>
       </Field>
 
       {druh === "vydej" && (
-        <Field label="Důvod výdeje" hint="Díly na zakázku se odepisují samy při dokončení zakázky.">
+        <Field label={tr("Důvod výdeje")} hint={tr("Díly na zakázku se odepisují samy při dokončení zakázky.")}>
           {({ id }) => (
             <Select id={id} value={duvod} onChange={(e) => setDuvod(e.target.value)}>
-              {DUVODY_VYDEJE.map((d) => <option key={d}>{d}</option>)}
+              {DUVODY_VYDEJE.map((d) => <option key={d} value={d}>{trD(d)}</option>)}
             </Select>
           )}
         </Field>
       )}
       {druh !== "presun" && (
-        <Field label="Poznámka" optional>
+        <Field label={tr("Poznámka")} optional>
           {({ id }) => (
             <Input
               id={id}
               value={poznamka}
               maxLength={300}
-              placeholder={druh === "prijem" ? "Např. číslo dodacího listu" : ""}
+              placeholder={druh === "prijem" ? tr("Např. číslo dodacího listu") : ""}
               onChange={(e) => setPoznamka(e.target.value)}
             />
           )}
@@ -187,14 +188,14 @@ function FormularPohybu({
       )}
 
       {druh !== "prijem" && ks(sklad) === 0 && (
-        <div className="sk-rada">V tomhle skladu není žádný kus.</div>
+        <div className="sk-rada">{tr("V tomhle skladu není žádný kus.")}</div>
       )}
       {chyba && <div className="sk-rada" role="alert" style={{ background: "var(--danger-soft)", color: "var(--danger-text)" }}>{chyba}</div>}
 
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-        <Button variant="ghost" onClick={onZavrit}>Zrušit</Button>
+        <Button variant="ghost" onClick={onZavrit}>{tr("Zrušit")}</Button>
         <Button type="submit" variant={druh === "vydej" ? "danger" : "primary"} disabled={!platne || pracuje}>
-          {pracuje ? "Ukládám…" : druh === "prijem" ? `Přijmout ${platne ? n : ""} ks` : druh === "vydej" ? `Vydat ${platne ? n : ""} ks` : `Přesunout ${platne ? n : ""} ks`}
+          {pracuje ? tr("Ukládám…") : druh === "prijem" ? tr("Přijmout {ks}", { ks: ksText(platne ? n : "") }) : druh === "vydej" ? tr("Vydat {ks}", { ks: ksText(platne ? n : "") }) : tr("Přesunout {ks}", { ks: ksText(platne ? n : "") })}
         </Button>
       </div>
     </form>

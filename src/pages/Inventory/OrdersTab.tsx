@@ -5,15 +5,13 @@ import { SectionHeading } from "../../components/SectionHeading";
 import type { Product, Warehouse } from "../../lib/inventoryDb";
 import { HLASKA_NEDOSTUPNE, type PurchaseOrder, type PurchaseOrderStatus, type Supplier } from "../../lib/purchaseOrders";
 import { OrderDetail, StavPill, formatDatum } from "./OrderDetail";
+import { tr, trD, trN } from "../../i18n/preklad";
+import { ksText } from "../../i18n/format";
 
-const formatKc = new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "CZK", maximumFractionDigits: 0 });
+const formatKc = new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "CZK", maximumFractionDigits: 0 }); // bez-prekladu: měna servisu
 
 type Filtr = "active" | PurchaseOrderStatus | "all";
 
-function sklonuj(n: number, tvary: [string, string, string]) {
-  const t = n === 1 ? tvary[0] : n >= 2 && n <= 4 ? tvary[1] : tvary[2];
-  return `${n} ${t}`;
-}
 
 /**
  * Záložka Objednávky: čísla nahoře, návrh objednávky pod minimem, seznam
@@ -62,7 +60,7 @@ export function OrdersTab({
   const objednane = orders.filter((o) => o.status === "ordered");
   const naCeste = objednane.reduce((a, o) => a + o.items.reduce((b, it) => b + Math.max(0, it.qty - it.receivedQty), 0), 0);
 
-  const dodavatel = (id: string | null) => (id ? suppliers.find((s) => s.id === id)?.name ?? "Neznámý dodavatel" : "Bez dodavatele");
+  const dodavatel = (id: string | null) => (id ? suppliers.find((s) => s.id === id)?.name ?? tr("Neznámý dodavatel") : tr("Bez dodavatele"));
   const celkem = (o: PurchaseOrder) => o.items.reduce((a, it) => a + it.qty * (it.unitPrice ?? 0), 0);
 
   const zobrazene = orders.filter((o) => {
@@ -96,31 +94,31 @@ export function OrdersTab({
   return (
     <>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "var(--space-3)" }}>
-        <div style={kpi} title="Rozpracované objednávky, které ještě nebyly odeslány dodavateli.">
-          <span style={kpiPopisek}>Návrhy</span>
+        <div style={kpi} title={tr("Rozpracované objednávky, které ještě nebyly odeslány dodavateli.")}>
+          <span style={kpiPopisek}>{tr("Návrhy")}</span>
           <span style={kpiHodnota}>{navrhy}</span>
         </div>
-        <div style={kpi} title="Objednávky odeslané dodavateli, které čekají na přijetí.">
-          <span style={kpiPopisek}>Objednáno</span>
+        <div style={kpi} title={tr("Objednávky odeslané dodavateli, které čekají na přijetí.")}>
+          <span style={kpiPopisek}>{tr("Objednáno")}</span>
           <span style={{ ...kpiHodnota, color: objednane.length > 0 ? "var(--info-text)" : "var(--text)" }}>{objednane.length}</span>
         </div>
-        <div style={kpi} title="Součet kusů z objednaných a dosud nepřijatých položek.">
-          <span style={kpiPopisek}>Kusů na cestě</span>
+        <div style={kpi} title={tr("Součet kusů z objednaných a dosud nepřijatých položek.")}>
+          <span style={kpiPopisek}>{tr("Kusů na cestě")}</span>
           <span style={kpiHodnota}>{naCeste}</span>
         </div>
       </div>
 
       <div className="ui-card" style={{ display: "flex", flexDirection: "column" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", flexWrap: "wrap" }}>
-          <SectionHeading icon={<InboxIcon size={16} />}>Objednávky</SectionHeading>
+          <SectionHeading icon={<InboxIcon size={16} />}>{tr("Objednávky")}</SectionHeading>
           <div style={{ marginLeft: "auto", marginBottom: "var(--space-3)", display: "flex", gap: "var(--space-2)", alignItems: "center", flexWrap: "wrap" }}>
             {podMinimem > 0 && !nedostupne && (
               <span
-                title="Díly pod minimem, kterým kusy chybí i po započtení objednaných. Na záložce Produkty je počet „Dochází“ bez objednaných kusů."
+                title={tr("Díly pod minimem, kterým kusy chybí i po započtení objednaných. Na záložce Produkty je počet „Dochází“ bez objednaných kusů.")}
                 style={{ fontSize: "var(--text-xs)", color: "var(--warning-text)", display: "inline-flex", alignItems: "center", gap: 4 }}
               >
                 <WarningIcon size={12} />
-                {sklonuj(podMinimem, ["díl", "díly", "dílů"])} k doplnění
+                {trN(podMinimem, "{n} díl k doplnění", "{n} díly k doplnění", "{n} dílů k doplnění")}
               </span>
             )}
             <Button
@@ -129,20 +127,20 @@ export function OrdersTab({
               disabled={nedostupne || navrhuji || podMinimem === 0}
               title={
                 nedostupne
-                  ? HLASKA_NEDOSTUPNE
+                  ? trD(HLASKA_NEDOSTUPNE)
                   : podMinimem === 0
-                    ? "Žádný produkt není pod minimem – není co navrhnout."
-                    : "Pro každý produkt pod minimem doplní návrh objednávky u jeho dodavatele."
+                    ? tr("Žádný produkt není pod minimem – není co navrhnout.")
+                    : tr("Pro každý produkt pod minimem doplní návrh objednávky u jeho dodavatele.")
               }
               onClick={() => void onNavrhnout()}
             >
-              {navrhuji ? "Navrhuji…" : "Navrhnout objednávku pod minimem"}
+              {navrhuji ? tr("Navrhuji…") : tr("Navrhnout objednávku pod minimem")}
             </Button>
           </div>
         </div>
 
         {nedostupne && (
-          <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginBottom: "var(--space-3)" }}>{HLASKA_NEDOSTUPNE}</div>
+          <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginBottom: "var(--space-3)" }}>{trD(HLASKA_NEDOSTUPNE)}</div>
         )}
 
         {orders.length === 0 ? (
@@ -150,11 +148,9 @@ export function OrdersTab({
             <span style={{ color: "var(--muted)", display: "inline-flex" }}>
               <InboxIcon size={28} />
             </span>
-            <div style={{ fontSize: "var(--text-lg)", fontWeight: 800, color: "var(--text)" }}>Zatím žádná objednávka</div>
+            <div style={{ fontSize: "var(--text-lg)", fontWeight: 800, color: "var(--text)" }}>{tr("Zatím žádná objednávka")}</div>
             <div style={{ fontSize: "var(--text-base)", color: "var(--muted)", maxWidth: 460 }}>
-              Nastavte produktům minimální zásobu a dodavatele. Tlačítko „Navrhnout objednávku pod minimem“ pak připraví návrh pro každého
-              dodavatele; návrh upravíte, označíte jako objednaný a po dodání ho jedním kliknutím přijmete na sklad. Jednotlivý díl přidáte
-              do návrhu i tlačítkem „Objednat“ u produktu.
+              {tr("Nastavte produktům minimální zásobu a dodavatele. Tlačítko „Navrhnout objednávku pod minimem“ pak připraví návrh pro každého dodavatele; návrh upravíte, označíte jako objednaný a po dodání ho jedním kliknutím přijmete na sklad. Jednotlivý díl přidáte do návrhu i tlačítkem „Objednat“ u produktu.")}
             </div>
           </div>
         ) : (
@@ -162,22 +158,22 @@ export function OrdersTab({
             <div style={{ marginBottom: "var(--space-3)" }}>
               <Segmented
                 size="sm"
-                ariaLabel="Filtr objednávek"
+                ariaLabel={tr("Filtr objednávek")}
                 value={filtr}
                 onChange={setFiltr}
                 options={[
-                  { value: "active", label: "Rozpracované" },
-                  { value: "draft", label: "Návrhy" },
-                  { value: "ordered", label: "Objednané" },
-                  { value: "received", label: "Přijaté" },
-                  { value: "cancelled", label: "Zrušené" },
-                  { value: "all", label: "Vše" },
+                  { value: "active", label: tr("Rozpracované") },
+                  { value: "draft", label: tr("Návrhy") },
+                  { value: "ordered", label: tr("Objednané") },
+                  { value: "received", label: tr("Přijaté") },
+                  { value: "cancelled", label: tr("Zrušené") },
+                  { value: "all", label: tr("Vše") },
                 ]}
               />
             </div>
             {zobrazene.length === 0 ? (
               <div style={{ padding: "var(--space-5)", textAlign: "center", color: "var(--muted)", fontSize: "var(--text-base)" }}>
-                Žádná objednávka v tomhle stavu.
+                {tr("Žádná objednávka v tomhle stavu.")}
               </div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
@@ -213,16 +209,16 @@ export function OrdersTab({
                         <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: 2 }}>{dodavatel(o.supplierId)}</div>
                       </div>
                       <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", whiteSpace: "nowrap" }}>
-                        {sklonuj(o.items.length, ["položka", "položky", "položek"])} · {kusy} ks
+                        {trN(o.items.length, "{n} položka", "{n} položky", "{n} položek")} · {ksText(kusy)}
                       </div>
                       <div style={{ fontSize: "var(--text-sm)", fontWeight: 800, whiteSpace: "nowrap", minWidth: 90, textAlign: "right" }}>
                         {formatKc.format(celkem(o))}
                       </div>
                       <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", whiteSpace: "nowrap", minWidth: 150, textAlign: "right" }}>
-                        {o.status === "draft" && `Vytvořeno ${formatDatum(o.createdAt)}`}
-                        {o.status === "ordered" && `Objednáno ${formatDatum(o.orderedAt)}${o.expectedAt ? ` · očekáváno ${formatDatum(o.expectedAt)}` : ""}`}
-                        {o.status === "received" && `Přijato ${formatDatum(o.receivedAt)}`}
-                        {o.status === "cancelled" && `Zrušeno ${formatDatum(o.updatedAt)}`}
+                        {o.status === "draft" && tr("Vytvořeno {createdAt}", { createdAt: formatDatum(o.createdAt) })}
+                        {o.status === "ordered" && [tr("Objednáno {orderedAt}", { orderedAt: formatDatum(o.orderedAt) }), o.expectedAt && tr("očekáváno {expectedAt}", { expectedAt: formatDatum(o.expectedAt) })].filter(Boolean).join(" · ")}
+                        {o.status === "received" && tr("Přijato {receivedAt}", { receivedAt: formatDatum(o.receivedAt) })}
+                        {o.status === "cancelled" && tr("Zrušeno {updatedAt}", { updatedAt: formatDatum(o.updatedAt) })}
                       </div>
                     </button>
                   );

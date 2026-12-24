@@ -3,8 +3,11 @@ import { Button, Field, Select } from "../../components/ui";
 import { PoleCisla } from "../Zasilky/spolecne";
 import { InventoryDialog } from "./InventoryDialog";
 import { najdiPodleKodu, odpovidaDotazu, vypadaJakoEan } from "../../lib/skladDily";
-import { pohybSkladu, type NovyStav } from "../../lib/skladPohyby";
+import { pohybSkladu, POZNAMKA_SKENEM, type NovyStav } from "../../lib/skladPohyby";
 import type { DilSkladu } from "./SeznamDilu";
+import { tr, trN } from "../../i18n/preklad";
+import { ksText } from "../../i18n/format";
+import { Tr } from "../../i18n/Tr";
 
 type Radek = { dil: DilSkladu; ks: number };
 
@@ -44,8 +47,8 @@ export function PrijemSkenem({
     <InventoryDialog
       open={open}
       onClose={onZavrit}
-      title="Příjem zboží"
-      subtitle="Naskenujte čárový kód nebo napište název. Každý sken přidá 1 kus."
+      title={tr("Příjem zboží")}
+      subtitle={tr("Naskenujte čárový kód nebo napište název. Každý sken přidá 1 kus.")}
       width={560}
     >
       {open && (
@@ -116,16 +119,16 @@ function Formular({
       const dil = shody[0];
       const uz = radky.find((r) => r.dil.id === dil.id)?.ks ?? 0;
       pridat(dil);
-      return { ok: true, text: `+1 ${dil.name} (v příjmu ${uz + 1} ks)` };
+      return { ok: true, text: tr("+1 {name} (v příjmu {ks})", { name: dil.name, ks: ksText(uz + 1) }) };
     }
     if (shody.length > 1) {
       setNavrhy(shody);
       setNeznamy(null);
-      return { ok: false, text: "Víc dílů odpovídá – vyberte níže." };
+      return { ok: false, text: tr("Víc dílů odpovídá – vyberte níže.") };
     }
     setNavrhy([]);
     setNeznamy(vypadaJakoEan(kod) ? kod.replace(/\s+/g, "") : null);
-    return { ok: false, text: `„${kod}“ ve skladu není.` };
+    return { ok: false, text: tr("„{kod}“ ve skladu není.", { kod }) };
   };
 
   const celkem = radky.reduce((a, r) => a + r.ks, 0);
@@ -139,17 +142,18 @@ function Formular({
          na starších servisech chybí): sklad se založí tady, ne slepá ulička. */
       const kam = sklad || (await zajistiSklad());
       if (!kam) {
-        setChyba("Sklad se ještě načítá, zkuste to za chvíli.");
+        setChyba(tr("Sklad se ještě načítá, zkuste to za chvíli."));
         return;
       }
       await predZapisem();
-      const r = await pohybSkladu(kam, radky.map((x) => ({ productId: x.dil.id, qty: x.ks })), "prijem", "Příjem skenem");
+      const r = await pohybSkladu(kam, radky.map((x) => ({ productId: x.dil.id, qty: x.ks })), "prijem", POZNAMKA_SKENEM);
       if (!r.data) {
         setChyba(r.error);
         return;
       }
-      const doSkladu = sklady.length > 1 ? ` do skladu ${sklady.find((s) => s.id === kam)?.name ?? ""}` : "";
-      onHotovo(r.data, `Přijato ${celkem} ks (${radky.length} ${radky.length === 1 ? "díl" : radky.length < 5 ? "díly" : "dílů"})${doSkladu}`);
+      const dilu = trN(radky.length, "{n} díl", "{n} díly", "{n} dílů");
+      const nazev = sklady.find((s) => s.id === kam)?.name ?? "";
+      onHotovo(r.data, sklady.length > 1 ? tr("Přijato {ks} ({dilu}) do skladu {sklad}", { ks: ksText(celkem), dilu, sklad: nazev }) : tr("Přijato {ks} ({dilu})", { ks: ksText(celkem), dilu }));
       onZavrit();
     } finally {
       setPracuje(false);
@@ -160,9 +164,9 @@ function Formular({
     return (
       <div style={{ display: "grid", gap: 12, justifyItems: "start" }}>
         <div className="sk-rada sk-rada--info">
-          Ve skladu zatím není žádný produkt. Nejdřív založte díl – pak ho tady najdete podle názvu, kódu nebo EAN a přidáte kusy.
+          {tr("Ve skladu zatím není žádný produkt. Nejdřív založte díl – pak ho tady najdete podle názvu, kódu nebo EAN a přidáte kusy.")}
         </div>
-        <Button variant="ghost" onClick={onZavrit}>Zavřít</Button>
+        <Button variant="ghost" onClick={onZavrit}>{tr("Zavřít")}</Button>
       </div>
     );
   }
@@ -170,7 +174,7 @@ function Formular({
   return (
     <div style={{ display: "grid", gap: 14 }}>
       {sklady.length > 1 && (
-        <Field label="Do skladu">
+        <Field label={tr("Do skladu")}>
           {({ id }) => (
             <Select id={id} value={sklad} onChange={(e) => setSklad(e.target.value)}>
               {sklady.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -179,15 +183,15 @@ function Formular({
         </Field>
       )}
 
-      <PoleCisla popis="Naskenujte EAN nebo napište název dílu" akce="Přidat" onKod={onKod} dataTour="inventory-restock-sken" />
+      <PoleCisla popis={tr("Naskenujte EAN nebo napište název dílu")} akce={tr("Přidat")} onKod={onKod} dataTour="inventory-restock-sken" />
 
       {navrhy.length > 0 && (
-        <div className="sk-sken-seznam" aria-label="Nalezené díly">
+        <div className="sk-sken-seznam" aria-label={tr("Nalezené díly")}>
           {navrhy.map((p) => (
             <button key={p.id} type="button" className="sk-sken-polozka" style={{ border: 0, borderBottom: "1px solid var(--border)", font: "inherit", textAlign: "left", cursor: "pointer", color: "var(--text)" }} onClick={() => pridat(p)}>
               <div>
                 <div style={{ fontWeight: 700 }}>{p.name}</div>
-                <div className="sk-tlumene">{[p.sku, p.barcode].filter(Boolean).join(" · ") || "bez kódu"} · skladem {p.stock} ks</div>
+                <div className="sk-tlumene">{[p.sku, p.barcode].filter(Boolean).join(" · ") || tr("bez kódu")} · {tr("skladem {ks}", { ks: ksText(p.stock) })}</div>
               </div>
               <span className="sk-stitek sk-stitek--cesta">+1</span>
             </button>
@@ -197,37 +201,37 @@ function Formular({
 
       {neznamy && onNovyDil && (
         <div className="sk-rada sk-rada--info" style={{ display: "flex", gap: 10, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
-          <span>Kód <span className="sk-kod">{neznamy}</span> zatím nemá žádný díl.</span>
-          <Button size="sm" variant="soft" onClick={() => onNovyDil(neznamy)}>Založit díl s tímto EAN</Button>
+          <span><Tr t="Kód <span>{neznamy}</span> zatím nemá žádný díl." span={(o) => <span className="sk-kod">{o}</span>} neznamy={neznamy} /></span>
+          <Button size="sm" variant="soft" onClick={() => onNovyDil(neznamy)}>{tr("Založit díl s tímto EAN")}</Button>
         </div>
       )}
 
       {radky.length > 0 ? (
-        <div className="sk-sken-seznam" aria-label="Díly v příjmu">
+        <div className="sk-sken-seznam" aria-label={tr("Díly v příjmu")}>
           {radky.map((r) => (
             <div key={r.dil.id} className={`sk-sken-polozka${posledni === r.dil.id ? " sk-sken-polozka--nova" : ""}`}>
               <div>
                 <div style={{ fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.dil.name}</div>
-                <div className="sk-tlumene">skladem {r.dil.stockByWarehouse[sklad] ?? 0} → {(r.dil.stockByWarehouse[sklad] ?? 0) + r.ks} ks</div>
+                <div className="sk-tlumene">{tr("skladem {ks} → {po}", { ks: r.dil.stockByWarehouse[sklad] ?? 0, po: ksText((r.dil.stockByWarehouse[sklad] ?? 0) + r.ks) })}</div>
               </div>
               <div className="sk-krokovac">
-                <button type="button" aria-label={`O kus méně: ${r.dil.name}`} onClick={() => pridat(r.dil, -1)}>−</button>
+                <button type="button" aria-label={tr("O kus méně: {name}", { name: r.dil.name })} onClick={() => pridat(r.dil, -1)}>−</button>
                 <strong>{r.ks}</strong>
-                <button type="button" aria-label={`O kus více: ${r.dil.name}`} onClick={() => pridat(r.dil, 1)}>+</button>
+                <button type="button" aria-label={tr("O kus více: {name}", { name: r.dil.name })} onClick={() => pridat(r.dil, 1)}>+</button>
               </div>
             </div>
           ))}
         </div>
       ) : (
-        <div className="sk-tlumene" style={{ textAlign: "center", padding: "12px 0" }}>Zatím nic naskenováno.</div>
+        <div className="sk-tlumene" style={{ textAlign: "center", padding: "12px 0" }}>{tr("Zatím nic naskenováno.")}</div>
       )}
 
       {chyba && <div className="sk-rada" role="alert" style={{ background: "var(--danger-soft)", color: "var(--danger-text)" }}>{chyba}</div>}
 
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
-        <Button variant="ghost" onClick={onZavrit}>Zrušit</Button>
+        <Button variant="ghost" onClick={onZavrit}>{tr("Zrušit")}</Button>
         <Button variant="primary" disabled={radky.length === 0 || pracuje} onClick={() => void prijmout()}>
-          {pracuje ? "Přijímám…" : `Přijmout ${celkem} ks`}
+          {pracuje ? tr("Přijímám…") : tr("Přijmout {ks}", { ks: ksText(celkem) })}
         </Button>
       </div>
     </div>

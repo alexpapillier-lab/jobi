@@ -13,6 +13,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { tr } from "../i18n/preklad";
 
 /**
  * Náhodné id souboru. `crypto.randomUUID` je až od Safari 15.4, a starší
@@ -78,7 +79,7 @@ export async function nahrajObrazekProduktu(
   productId: string,
   file: File,
 ): Promise<string> {
-  if (!supabase) throw new Error("Supabase není k dispozici");
+  if (!supabase) throw new Error(tr("Supabase není k dispozici"));
   const blob = await zmensiObrazek(file);
   const pripona = blob.type === "image/png" ? "png" : blob.type === "image/webp" ? "webp" : "jpg";
   const cesta = `${serviceId}/${productId}/${nahodneId()}.${pripona}`;

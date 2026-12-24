@@ -17,14 +17,15 @@ import { fetchAllPages } from "./fetchAllPages";
 import { jeTrvalaChyba, neulozeneZmeny, ulozNaPozdeji } from "./frontaZapisu";
 import { jeChybaChybejicihoObjektu, type PoVysledek } from "./purchaseOrders";
 import { mapInventura, mapPolozka, mapSouhrn, type Inventura, type PolozkaInventury, type SouhrnInventury } from "./inventura";
+import { tr, trText } from "../i18n/preklad";
 
-export const HLASKA_INVENTURA_NEDOSTUPNA = "Inventura zatím není na serveru zapnutá.";
+export const HLASKA_INVENTURA_NEDOSTUPNA = trText("Inventura zatím není na serveru zapnutá.");
 
 type DbChyba = { code?: string; message?: string; details?: string } | null | undefined;
 
 function selhani<T>(prazdne: T, err: DbChyba): PoVysledek<T> {
   if (jeChybaChybejicihoObjektu(err)) return { data: prazdne, nedostupne: true, error: err?.message };
-  return { data: prazdne, error: err?.message ?? "Neznámá chyba" };
+  return { data: prazdne, error: err?.message ?? tr("Neznámá chyba") };
 }
 
 const INVENTURA_COLS =
@@ -132,7 +133,7 @@ export async function zapsatNapocitano(
   cisloInventury: string
 ): Promise<VysledekZapisu> {
   const supabase = getSupabaseClient();
-  if (!supabase) return { stav: "chyba", zprava: "Aplikace není připojená k databázi." };
+  if (!supabase) return { stav: "chyba", zprava: tr("Aplikace není připojená k databázi.") };
   const klic = `inventory_stocktake_items:${polozka.id}:napocitano`;
   const popis = cisloInventury ? `Inventura ${cisloInventury} · ${polozka.nazev}` : `Inventura · ${polozka.nazev}`;
   let chyba: unknown = null;
@@ -145,7 +146,7 @@ export async function zapsatNapocitano(
       chyba = error;
     } else if (!Array.isArray(data) || data.length === 0) {
       // 204 bez řádku = zápis se nekonal (chybí právo, řádek zmizel). Viz frontaZapisu.
-      return { stav: "chyba", zprava: "Počet se nezapsal – nemáte právo k inventuře, nebo řádek už neexistuje." };
+      return { stav: "chyba", zprava: tr("Počet se nezapsal – nemáte právo k inventuře, nebo řádek už neexistuje.") };
     } else {
       /*
        * Starší zápis téhož řádku mohl předtím spadnout do fronty (výpadek sítě)
@@ -162,7 +163,7 @@ export async function zapsatNapocitano(
     chyba = e;
   }
   if (jeTrvalaChyba(chyba)) {
-    const zprava = (chyba as { message?: string })?.message ?? "Počet se nepodařilo uložit.";
+    const zprava = (chyba as { message?: string })?.message ?? tr("Počet se nepodařilo uložit.");
     return { stav: "chyba", zprava };
   }
   ulozNaPozdeji({ klic, tabulka: "inventory_stocktake_items", id: polozka.id, data: { napocitano }, popis, serviceId, chyba });

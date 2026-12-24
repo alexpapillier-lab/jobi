@@ -3,6 +3,8 @@ import { Button } from "../../components/ui";
 import { BoxIcon } from "../../components/icons";
 import { minimalniZasoba } from "../../lib/inventoryDb";
 import { stavDilu, type DilProVypocet, type StavDilu } from "../../lib/skladDily";
+import { tr, trD, trText } from "../../i18n/preklad";
+import { ksText } from "../../i18n/format";
 
 /** Díl, jak ho vidí seznam a detail (podmnožina produktu ze skladu). */
 export type DilSkladu = DilProVypocet & {
@@ -12,12 +14,12 @@ export type DilSkladu = DilProVypocet & {
 };
 
 const PO_KOLIKA = 100;
-const formatKc = new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "CZK", maximumFractionDigits: 0 });
+const formatKc = new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "CZK", maximumFractionDigits: 0 }); // bez-prekladu: měna servisu
 
-export const POPIS_STAVU: Record<StavDilu, string> = { ok: "Skladem", dochazi: "Dochází", vyprodano: "Vyprodáno" };
+export const POPIS_STAVU: Record<StavDilu, string> = { ok: trText("Skladem"), dochazi: trText("Dochází"), vyprodano: trText("Vyprodáno") };
 
 export function StitekStavu({ stav }: { stav: StavDilu }) {
-  return <span className={`sk-stitek sk-stitek--${stav}`}>{POPIS_STAVU[stav]}</span>;
+  return <span className={`sk-stitek sk-stitek--${stav}`}>{trD(POPIS_STAVU[stav])}</span>;
 }
 
 export function NahledDilu({ url }: { url?: string }) {
@@ -59,13 +61,13 @@ export function SeznamDilu({
   const viditelne = dily.slice(0, limit);
 
   return (
-    <div className="sk-seznam" aria-label="Díly na skladě">
+    <div className="sk-seznam" aria-label={tr("Díly na skladě")}>
       <div className="sk-seznam__hlava" aria-hidden="true">
-        <span>Díl</span>
-        <span className="sk-sl-stav">Stav</span>
-        <span className="sk-r sk-sl-kusy">Skladem</span>
-        <span className="sk-r sk-sl-rez">Rezervace</span>
-        <span className="sk-r sk-sl-cena">Prodej</span>
+        <span>{tr("Díl")}</span>
+        <span className="sk-sl-stav">{tr("Stav")}</span>
+        <span className="sk-r sk-sl-kusy">{tr("Skladem")}</span>
+        <span className="sk-r sk-sl-rez">{tr("Rezervace", {}, "dílu")}</span>
+        <span className="sk-r sk-sl-cena">{tr("Prodej", {}, "cena")}</span>
       </div>
       {viditelne.map((p) => {
         const n = kusy(p);
@@ -92,20 +94,20 @@ export function SeznamDilu({
             </span>
             <span className="sk-sl-stav"><StitekStavu stav={stav} /></span>
             <span className="sk-r sk-sl-kusy">
-              <span className={`sk-kusy sk-kusy--${stav}`}>{n} ks</span>
+              <span className={`sk-kusy sk-kusy--${stav}`}>{ksText(n)}</span>
               <span className={`sk-pruh sk-pruh--${stav}`} style={{ display: "block" }}><i style={{ width: `${naplneni}%` }} /></span>
               {/* Na telefonu není sloupec rezervací – štítky jdou pod počet. */}
               {(rez > 0 || cesta > 0) && (
                 <span className="sk-stitky sk-jen-mobil">
-                  {rez > 0 && <span className="sk-stitek sk-stitek--rez">Rez. {rez}</span>}
-                  {cesta > 0 && <span className="sk-stitek sk-stitek--cesta">Na cestě {cesta}</span>}
+                  {rez > 0 && <span className="sk-stitek sk-stitek--rez">{tr("Rez. {pocet}", { pocet: rez })}</span>}
+                  {cesta > 0 && <span className="sk-stitek sk-stitek--cesta">{tr("Na cestě {pocet}", { pocet: cesta })}</span>}
                 </span>
               )}
             </span>
             <span className="sk-r sk-sl-rez">
               <span className="sk-stitky">
-                {rez > 0 && <span className="sk-stitek sk-stitek--rez" title="Rezervováno pro zakázky">{rez} rez.</span>}
-                {cesta > 0 && <span className="sk-stitek sk-stitek--cesta" title="Objednáno, ještě nedorazilo">+{cesta} na cestě</span>}
+                {rez > 0 && <span className="sk-stitek sk-stitek--rez" title={tr("Rezervováno pro zakázky")}>{tr("{pocet} rez.", { pocet: rez })}</span>}
+                {cesta > 0 && <span className="sk-stitek sk-stitek--cesta" title={tr("Objednáno, ještě nedorazilo")}>{tr("+{pocet} na cestě", { pocet: cesta })}</span>}
                 {rez === 0 && cesta === 0 && <span className="sk-tlumene">—</span>}
               </span>
             </span>
@@ -114,10 +116,10 @@ export function SeznamDilu({
         );
       })}
       <div className="sk-vic">
-        <span>Zobrazeno {viditelne.length} z {dily.length}</span>
+        <span>{tr("Zobrazeno {pocet} z {celkem}", { pocet: viditelne.length, celkem: dily.length })}</span>
         {dily.length > limit && (
           <Button variant="soft" size="sm" onClick={() => setLimit((l) => l + PO_KOLIKA * 2)}>
-            Zobrazit další
+            {tr("Zobrazit další")}
           </Button>
         )}
       </div>
