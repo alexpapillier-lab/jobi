@@ -58,6 +58,9 @@ export default function SmsChatsPage({ activeServiceId, viditelna = true, onOpen
   const [vybranyZaloha, setVybranyZaloha] = useState<SmsPrehledRadek | null>(null);
   const [novaSms, setNovaSms] = useState(false);
 
+  /** Poslední načtení selhalo – prázdno pak neznamená „žádné SMS“. */
+  const [nenacteno, setNenacteno] = useState(false);
+
   const zalozkaRef = useRef(zalozka);
   useEffect(() => {
     zalozkaRef.current = zalozka;
@@ -73,9 +76,11 @@ export default function SmsChatsPage({ activeServiceId, viditelna = true, onOpen
     try {
       const radky = await nactiSmsPrehled(c, activeServiceId, false);
       setAktivni(radky);
+      setNenacteno(false);
       if (!jenAktivni && zalozkaRef.current === "archiv") setArchiv(await nactiSmsPrehled(c, activeServiceId, true));
       return radky;
     } catch (error) {
+      setNenacteno(true);
       reportSilent({ code: "sms.prehled_failed", error, source: "SmsChatsPage.nacist" });
       return [];
     } finally {
@@ -97,8 +102,11 @@ export default function SmsChatsPage({ activeServiceId, viditelna = true, onOpen
     if (zalozka !== "archiv" || !activeServiceId || !c) return;
     let zruseno = false;
     void nactiSmsPrehled(c, activeServiceId, true)
-      .then((r) => { if (!zruseno) setArchiv(r); })
-      .catch((error) => reportSilent({ code: "sms.prehled_failed", error, source: "SmsChatsPage.archiv" }));
+      .then((r) => { if (!zruseno) { setArchiv(r); setNenacteno(false); } })
+      .catch((error) => {
+        if (!zruseno) { setArchiv((p) => p ?? []); setNenacteno(true); }
+        reportSilent({ code: "sms.prehled_failed", error, source: "SmsChatsPage.archiv" });
+      });
     return () => { zruseno = true; };
   }, [zalozka, activeServiceId]);
 
@@ -343,6 +351,12 @@ export default function SmsChatsPage({ activeServiceId, viditelna = true, onOpen
               )}
               {nacitaSe ? (
                 <>{[0, 1, 2, 3].map((i) => <div key={i} className="sms-kostra" />)}</>
+              ) : nenacteno && zobrazene.length === 0 && !hledani.trim() ? (
+                <div className="sms-prazdne" role="alert">
+                  <strong>SMS se nepodařilo načíst</strong>
+                  Zprávy nezmizely, jen se k nim teď aplikace nedostala. Zkontrolujte připojení.
+                  <Button size="sm" onClick={() => { setLoading(true); void nacist(); }}>Zkusit znovu</Button>
+                </div>
               ) : zobrazene.length === 0 && !(syntheticVSeznamu && zalozka !== "archiv") ? (
                 <PrazdnySeznam zalozka={zalozka} hledani={hledani} zadneChaty={aktivni.length === 0} onZrusitHledani={() => setHledani("")} onVse={() => setZalozka("vse")} />
               ) : (
