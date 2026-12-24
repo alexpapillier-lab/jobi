@@ -6,6 +6,7 @@ import { nazevZarizeniZakazky } from "../../supabase/functions/_shared/zarizeniZ
 import { supabase } from "./supabaseClient";
 import { normalizeE164 } from "../../supabase/functions/_shared/sms";
 import { emailProSouhlas, type KanalPripominky, type StavPripominky } from "../../supabase/functions/_shared/pripominky";
+import { tr } from "../i18n/preklad";
 
 export type Pripominka = {
   id: string;
@@ -34,13 +35,13 @@ const SLOUPCE = "id, ticket_id, datum, kanal, text, stav, detail, odeslano_at, u
  */
 export async function ulozPripominku(ticketId: string, datum: string, kanal: KanalPripominky, text: string, nahradit?: string | null): Promise<string> {
   const { data, error } = await db().rpc("pripominka_ulozit", { p_ticket_id: ticketId, p_datum: datum, p_kanal: kanal, p_text: text, p_nahradit: nahradit ?? null });
-  if (error) throw new Error(error.message || "Připomínku se nepodařilo uložit.");
+  if (error) throw new Error(error.message || tr("Připomínku se nepodařilo uložit."));
   return String(data);
 }
 
 export async function zrusPripominku(id: string): Promise<void> {
   const { error } = await db().rpc("pripominka_zrusit", { p_id: id });
-  if (error) throw new Error(error.message || "Připomínku se nepodařilo zrušit.");
+  if (error) throw new Error(error.message || tr("Připomínku se nepodařilo zrušit."));
 }
 
 /** Čekající připomínka zakázky (po opakované opravě je u nejnovější zakázky). */
@@ -74,6 +75,7 @@ export type StavSouhlasu = "ano" | "ne" | "odvolano" | "bez_kontaktu";
  * sms_souhlasy): SMS podle telefonu, e-mail podle adresy. Souhlas jednoho
  * kanálu neplatí pro druhý. Jen pro informaci – rozhoduje server před odesláním.
  */
+// bez-prekladu-od: hodnoty stavu, ne text
 export async function souhlasSPripominkou(
   serviceId: string,
   kanal: KanalPripominky,
@@ -98,10 +100,12 @@ export async function souhlasSPripominkou(
   if (!m) return "ne";
   return m.udelen ? "ano" : "odvolano";
 }
+// bez-prekladu-do
 
 /** Znění souhlasu s marketingovými e-maily – ukáže se zákazníkovi a uloží do evidence. */
 export function zneniEmailSouhlasu(nazevServisu: string, email: string): string {
   const s = nazevServisu.trim() || "servisu";
+  // bez-prekladu: znění souhlasu, které zákazník odsouhlasil (ukládá se jako doklad)
   return `Souhlasím se zasíláním připomínek servisu a dalších obchodních sdělení od ${s} e-mailem na adresu ${email}. Souhlas mohu kdykoli odvolat odkazem v e-mailu.`;
 }
 
@@ -118,7 +122,7 @@ export async function zaznamenejEmailSouhlas(serviceId: string, email: string, t
     p_zneni: zneni,
     p_doklad: { ticket_id: ticketId },
   });
-  if (error) throw new Error(error.message || "Souhlas se nepodařilo uložit.");
+  if (error) throw new Error(error.message || tr("Souhlas se nepodařilo uložit."));
 }
 
 /**

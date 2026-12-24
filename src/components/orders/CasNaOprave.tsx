@@ -7,6 +7,8 @@ import { formatCurrency } from "../../lib/invoiceMath";
 import { JMENO_SYSTEM, jeRootOwnerId, skrytyRootOwner } from "../../lib/rootOwner";
 
 import { textChyby } from "../../utils/errorNormalizer";
+import { tr, trD, trText } from "../../i18n/preklad";
+import { casText, datumCasText, cisloText } from "../../i18n/format";
 /**
  * Karta „Čas na opravě“ v detailu zakázky (jen když to servis zapnul).
  *
@@ -91,11 +93,11 @@ export function CasNaOprave({
   const celkem = sekundyCelkem(useky, null, null, ted);
   const zapomenute = useky.filter((u) => jeZapomenuty(u, ted));
   // Úsek majitele aplikace je pro ostatní práce „systému“ (majitel je neviditelný).
-  const jmeno = (id: string) => (skrytyRootOwner(id, userId) ? JMENO_SYSTEM : jmena[id] ?? prezdivky[id] ?? (id === userId ? "Já" : "Kolega"));
+  const jmeno = (id: string) => (skrytyRootOwner(id, userId) ? trD(JMENO_SYSTEM) : jmena[id] ?? prezdivky[id] ?? (id === userId ? tr("Já") : tr("Kolega")));
   const maSazbu = typeof sazba === "number" && sazba > 0;
   const castka = maSazbu && celkem > 0 ? castkaZaCas(celkem, sazba) : null;
   const hodiny = hodinyKUctovani(celkem, zaokrouhleniMinut);
-  const popisZaokrouhleni = (ZAOKROUHLENI_PRACE.find((z) => z.minut === zaokrouhleniMinut)?.label ?? "Každá započatá čtvrthodina").toLowerCase();
+  const popisZaokrouhleni = trD(ZAOKROUHLENI_PRACE.find((z) => z.minut === zaokrouhleniMinut)?.label ?? trText("Každá započatá čtvrthodina")).toLowerCase();
 
   const pridatHodinovouPraci = () => {
     if (!onPridatHodinovouPraci || !maSazbu || hodiny <= 0) return;
@@ -103,9 +105,10 @@ export function CasNaOprave({
     // pro zákazníka) nezapisuje – práce zůstane bez jména.
     const nejvic = nejvytizenejsi(useky, ted);
     const technikUserId = nejvic && !jeRootOwnerId(nejvic) ? nejvic : undefined;
-    const technik = technikUserId ? jmeno(technikUserId) : undefined;
+    // bez-prekladu: jméno se ukládá k opravě a tiskne na doklady
+    const technik = technikUserId ? jmena[technikUserId] ?? prezdivky[technikUserId] ?? (technikUserId === userId ? "Já" : "Kolega") : undefined;
     onPridatHodinovouPraci({ hodiny, sazba, technik, technikUserId });
-    showToast(`Přidána hodinová práce ${hodiny.toLocaleString("cs-CZ")} h × ${formatCurrency(sazba)}.`, "success");
+    showToast(tr("Přidána hodinová práce {hodiny} h × {sazba}.", { hodiny: cisloText(hodiny), sazba: formatCurrency(sazba) }), "success");
   };
 
   const start = async () => {
@@ -115,7 +118,7 @@ export function CasNaOprave({
       await spustPraci(serviceId, ticketId);
       await nacti();
     } catch (e) {
-      showToast("Práci se nepodařilo spustit: " + (textChyby(e)), "error");
+      showToast(tr("Práci se nepodařilo spustit: {chyba}", { chyba: textChyby(e) }), "error");
     } finally {
       setCeka(false);
     }
@@ -127,7 +130,7 @@ export function CasNaOprave({
       await zastavPraci();
       await nacti();
     } catch {
-      showToast("Práci se nepodařilo zastavit", "error");
+      showToast(tr("Práci se nepodařilo zastavit"), "error");
     } finally {
       setCeka(false);
     }
@@ -137,26 +140,26 @@ export function CasNaOprave({
     <div style={{ display: "grid", gap: 10 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <div style={{ fontSize: 13, color: "var(--muted)" }}>
-          Celkem na zakázce <b style={{ color: "var(--text)" }}>{formatDelka(celkem)}</b>
+          {tr("Celkem na zakázce")} <b style={{ color: "var(--text)" }}>{formatDelka(celkem)}</b>
           {castka !== null && (
-            <span title={`Odhad podle sazby servisu ${formatCurrency(sazba as number)}/h. Účtuje se: ${popisZaokrouhleni}.`}>
+            <span title={tr("Odhad podle sazby servisu {sazba}/h. Účtuje se: {popisZaokrouhleni}.", { sazba: formatCurrency(sazba as number), popisZaokrouhleni })}>
               {" "}· ≈ <b style={{ color: "var(--text)" }}>{formatCurrency(castka)}</b>
             </span>
           )}
-          {bezi && <span> · právě běží</span>}
+          {bezi && <span> {tr("· právě běží")}</span>}
           {zapomenute.length > 0 && (
-            <span title={`Úsek, který běží déle než ${MAX_OTEVRENY_USEK_HODIN} h, se do součtu započítá jen ${MAX_OTEVRENY_USEK_HODIN} h.`}>
-              {" "}· {zapomenute.length === 1 ? "jeden úsek se zapomněl zastavit" : `${zapomenute.length} úseky se zapomněly zastavit`}
+            <span title={tr("Úsek, který běží déle než {hodin} h, se do součtu započítá jen {hodin} h.", { hodin: MAX_OTEVRENY_USEK_HODIN })}>
+              {" "}· {zapomenute.length === 1 ? tr("jeden úsek se zapomněl zastavit") : tr("{pocet} úseky se zapomněly zastavit", { pocet: zapomenute.length })}
             </span>
           )}
         </div>
         {mujBezici ? (
           <Button variant="danger" size="sm" onClick={() => void stop()} disabled={ceka}>
-            Zastavit · {formatDelka(delkaSekund(mujBezici, ted))}
+            {tr("Zastavit · {delka}", { delka: formatDelka(delkaSekund(mujBezici, ted)) })}
           </Button>
         ) : (
           <Button variant="primary" size="sm" onClick={() => void start()} disabled={ceka || !userId}>
-            Spustit práci
+            {tr("Spustit práci")}
           </Button>
         )}
       </div>
@@ -165,18 +168,18 @@ export function CasNaOprave({
           {useky.slice(0, 8).map((u) => (
             <li key={u.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 12, padding: "6px 8px", borderRadius: 8, background: u.ended_at ? "var(--panel-2)" : "var(--accent-soft)" }}>
               <span>
-                <b>{jmeno(u.user_id)}</b> · {new Date(u.started_at).toLocaleString("cs-CZ", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}
-                {u.ended_at ? ` – ${new Date(u.ended_at).toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" })}` : " – běží"}
+                <b>{jmeno(u.user_id)}</b> · {datumCasText(new Date(u.started_at), { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}
+                {u.ended_at ? ` – ${casText(new Date(u.ended_at))}` : tr(" – běží")}
               </span>
               <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
                 <b>{formatDelka(delkaSekund(u, ted))}</b>
                 {u.user_id === userId && u.ended_at && (
-                  <button type="button" onClick={() => void smazUsek(u.id).then(nacti).catch(() => showToast("Úsek se nepodařilo smazat", "error"))} aria-label="Smazat úsek" title="Smazat úsek" style={{ background: "transparent", border: "none", color: "var(--muted)", cursor: "pointer", fontSize: 14 }}>×</button>
+                  <button type="button" onClick={() => void smazUsek(u.id).then(nacti).catch(() => showToast(tr("Úsek se nepodařilo smazat"), "error"))} aria-label={tr("Smazat úsek")} title={tr("Smazat úsek")} style={{ background: "transparent", border: "none", color: "var(--muted)", cursor: "pointer", fontSize: 14 }}>×</button>
                 )}
               </span>
             </li>
           ))}
-          {useky.length > 8 && <li style={{ fontSize: 12, color: "var(--muted)" }}>… a dalších {useky.length - 8}</li>}
+          {useky.length > 8 && <li style={{ fontSize: 12, color: "var(--muted)" }}>{tr("… a dalších {pocet}", { pocet: useky.length - 8 })}</li>}
         </ul>
       )}
       {maSazbu && celkem > 0 && onPridatHodinovouPraci && (
@@ -186,9 +189,9 @@ export function CasNaOprave({
             size="sm"
             onClick={pridatHodinovouPraci}
             disabled={uzPridano || bezi}
-            title={uzPridano ? "Hodinová práce z měření už v provedených opravách je." : bezi ? "Nejdřív zastavte běžící práci, ať se započítá celý čas." : undefined}
+            title={uzPridano ? tr("Hodinová práce z měření už v provedených opravách je.") : bezi ? tr("Nejdřív zastavte běžící práci, ať se započítá celý čas.") : undefined}
           >
-            {uzPridano ? "Hodinová práce už je v opravách" : `Přidat jako hodinovou práci · ${hodiny.toLocaleString("cs-CZ")} h × ${formatCurrency(sazba as number)}`}
+            {uzPridano ? tr("Hodinová práce už je v opravách") : tr("Přidat jako hodinovou práci · {hodiny} h × {sazba}", { hodiny: cisloText(hodiny), sazba: formatCurrency(sazba as number) })}
           </Button>
         </div>
       )}

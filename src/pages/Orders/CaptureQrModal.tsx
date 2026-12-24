@@ -10,6 +10,8 @@ import { DeviceIcon } from "../../components/icons";
 import { showToast } from "../../components/Toast";
 import { qrDataUrl } from "../../../jobidocs/src/qr";
 import { zkopirovat } from "../../lib/schranka";
+import { tr, trN } from "../../i18n/preklad";
+import { Tr } from "../../i18n/Tr";
 
 type Props = {
   items: Array<{ deviceLabel: string; url: string }>;
@@ -21,11 +23,11 @@ type Props = {
   nazevKonceptu?: string;
 };
 
-export function CaptureQrModal({ items, onClose, draftCaptureTokenRef, draftCaptureLiveCount, nazevKonceptu = "rozpracované zakázky" }: Props) {
+export function CaptureQrModal({ items, onClose, draftCaptureTokenRef, draftCaptureLiveCount, nazevKonceptu = tr("rozpracované zakázky") }: Props) {
   return createPortal(
     <div
       role="dialog"
-      aria-label="Vyfotit z telefonu"
+      aria-label={tr("Vyfotit z telefonu")}
       style={{
         position: "fixed",
         inset: 0,
@@ -57,21 +59,21 @@ export function CaptureQrModal({ items, onClose, draftCaptureTokenRef, draftCapt
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <SectionHeading icon={<DeviceIcon size={18} />}>Vyfotit z telefonu</SectionHeading>
+        <SectionHeading icon={<DeviceIcon size={18} />}>{tr("Vyfotit z telefonu")}</SectionHeading>
         <p style={{ margin: 0, fontSize: 14, color: "var(--text-secondary)", textAlign: "center" }}>
           {/* Token se čte při vykreslení schválně (stejně jako dřív v Orders.tsx): zapisuje ho obsluha kliknutí těsně před otevřením okna. */}
           {/* eslint-disable-next-line react-hooks/refs */}
           {draftCaptureTokenRef.current
-            ? `Naskenujte QR kód mobilem. Vyfocené fotky se po zavření tohoto okna načtou do ${nazevKonceptu}.`
+            ? tr("Naskenujte QR kód mobilem. Vyfocené fotky se po zavření tohoto okna načtou do {nazevKonceptu}.", { nazevKonceptu })
             : items.length > 1
-            ? "Naskenujte QR kód podle zařízení. Fotka se uloží k příslušné zakázce."
-            : "Naskenujte QR kód mobilem. Otevře se stránka pro vyfocení diagnostiky – fotka se uloží přímo k zakázce."}
+            ? tr("Naskenujte QR kód podle zařízení. Fotka se uloží k příslušné zakázce.")
+            : tr("Naskenujte QR kód mobilem. Otevře se stránka pro vyfocení diagnostiky – fotka se uloží přímo k zakázce.")}
         </p>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 20, justifyContent: "center" }}>
           {items.map((item, i) => (
             <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
               {items.length > 1 && (
-                <div style={{ fontWeight: 700, fontSize: 14, color: "var(--text)", textAlign: "center" }}>{item.deviceLabel || `Zakázka ${i + 1}`}</div>
+                <div style={{ fontWeight: 700, fontSize: 14, color: "var(--text)", textAlign: "center" }}>{item.deviceLabel || tr("Zakázka {i}", { i: i + 1 })}</div>
               )}
               <div style={{ background: "white", padding: 12, borderRadius: 12 }}>
                 {/* QR se kreslí lokálně. Dřív se tahal z api.qrserver.com,
@@ -81,16 +83,16 @@ export function CaptureQrModal({ items, onClose, draftCaptureTokenRef, draftCapt
                     fakturách. */}
                 <img
                   src={qrDataUrl(item.url, 220, "L")}
-                  alt={`QR pro ${item.deviceLabel || "zakázku"}`}
+                  alt={tr("QR pro {deviceLabel}", { deviceLabel: item.deviceLabel || tr("zakázku") })}
                   style={{ display: "block", width: 220, height: 220 }}
                 />
               </div>
               <Button variant="soft"
                 onClick={() => {
-                  void zkopirovat(item.url).then((ok) => showToast(ok ? "Odkaz zkopírován" : "Kopírování se nepovedlo", ok ? "success" : "error"));
+                  void zkopirovat(item.url).then((ok) => showToast(ok ? tr("Odkaz zkopírován") : tr("Kopírování se nepovedlo"), ok ? "success" : "error"));
                 }} style={{ fontSize: 12 }}
               >
-                Kopírovat odkaz
+                {tr("Kopírovat odkaz")}
               </Button>
             </div>
           ))}
@@ -98,14 +100,14 @@ export function CaptureQrModal({ items, onClose, draftCaptureTokenRef, draftCapt
         {/* eslint-disable-next-line react-hooks/refs */}
         {draftCaptureTokenRef.current && (
           <div style={{ fontSize: 12, color: "var(--muted)", textAlign: "center" }}>
-            Aktuálně nafoceno: <b style={{ color: "var(--text)" }}>{draftCaptureLiveCount}</b>. Zavřete až po nafocení všech fotek.
+            <Tr t="Aktuálně nafoceno: <b>{draftCaptureLiveCount}</b>. Zavřete až po nafocení všech fotek." b={(o) => <b style={{ color: "var(--text)" }}>{o}</b>} draftCaptureLiveCount={draftCaptureLiveCount} />
           </div>
         )}
         <Button variant="soft" onClick={onClose} style={{ marginTop: 8 }}>
           {/* eslint-disable-next-line react-hooks/refs */}
           {draftCaptureTokenRef.current
-            ? `Zavřít (${draftCaptureLiveCount} ${draftCaptureLiveCount === 1 ? "fotka" : draftCaptureLiveCount >= 2 && draftCaptureLiveCount <= 4 ? "fotky" : "fotek"})`
-            : "Zavřít"}
+            ? trN(draftCaptureLiveCount, "Zavřít ({n} fotka)", "Zavřít ({n} fotky)", "Zavřít ({n} fotek)")
+            : tr("Zavřít")}
         </Button>
       </div>
     </div>,

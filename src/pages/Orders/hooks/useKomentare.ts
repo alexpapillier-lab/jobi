@@ -16,6 +16,7 @@ import { type SupabaseTicketCommentRow, mapSupabaseCommentRow } from "../mapovan
 import { JMENO_SYSTEM, skrytyRootOwner } from "../../../lib/rootOwner";
 import { nactiProfilyClenu } from "../../../lib/profilyClenu";
 import { nactiKoncept, ulozKoncept } from "../../../lib/konceptKomentare";
+import { tr, trD } from "../../../i18n/preklad";
 
 /**
  * Komentář majitele aplikace se ostatním ukáže jako od „Systému“ – bez
@@ -25,7 +26,7 @@ import { nactiKoncept, ulozKoncept } from "../../../lib/konceptKomentare";
 function komentarProMe(row: SupabaseTicketCommentRow, mojeId: string | null): TicketComment {
   const c = mapSupabaseCommentRow(row);
   if (!skrytyRootOwner(c.author_id, mojeId)) return c;
-  return { ...c, author: JMENO_SYSTEM, author_id: null, author_nickname: null, author_avatar_url: null };
+  return { ...c, author: trD(JMENO_SYSTEM), author_id: null, author_nickname: null, author_avatar_url: null };
 }
 
 type Vstup = {
@@ -165,7 +166,7 @@ export function useKomentare({ activeServiceId, session, userProfile }: Vstup) {
     if (error || !data) {
       console.error("[Orders] Error adding comment:", error);
       // Toast + zápis do logu chyb: dřív selhání nezanechalo žádnou stopu.
-      reportError({ code: "orders.comment_add_failed", error, userMessage: "Nepodařilo se uložit komentář.", source: "Orders.addComment", serviceId: activeServiceId });
+      reportError({ code: "orders.comment_add_failed", error, userMessage: tr("Nepodařilo se uložit komentář."), source: "Orders.addComment", serviceId: activeServiceId });
       nastavKoncept(ticketId, text);
       return false;
     }
@@ -184,13 +185,13 @@ export function useKomentare({ activeServiceId, session, userProfile }: Vstup) {
       [ticketId]: (p[ticketId] ?? []).map((c) => (c.id === commentId ? { ...c, text } : c)),
     }));
     const { data: zmenene, error: chyba } = await (supabase.from("ticket_comments") as any).update({ content: text }).eq("id", commentId).select("id");
-    const error = chyba ?? (nicSeNezmenilo(zmenene) ? new Error("Změnu komentáře databáze neprovedla (chybí právo).") : null);
+    const error = chyba ?? (nicSeNezmenilo(zmenene) ? new Error(tr("Změnu komentáře databáze neprovedla (chybí právo).")) : null);
     if (error) {
       setCommentsByTicket((p) => ({
         ...p,
         [ticketId]: (p[ticketId] ?? []).map((c) => (c.id === commentId ? { ...c, text: prev.text } : c)),
       }));
-      reportError({ code: "orders.comment_edit_failed", error, userMessage: "Komentář se nepodařilo upravit.", source: "Orders.editComment", serviceId: activeServiceId });
+      reportError({ code: "orders.comment_edit_failed", error, userMessage: tr("Komentář se nepodařilo upravit."), source: "Orders.editComment", serviceId: activeServiceId });
     }
   };
 

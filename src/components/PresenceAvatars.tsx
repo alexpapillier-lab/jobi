@@ -1,4 +1,5 @@
 import type { TicketViewer } from "../lib/presence";
+import { tr } from "../i18n/preklad";
 
 /**
  * Bubliny „kdo tu je“: avatary kolegů, kteří mají otevřenou stejnou
@@ -12,8 +13,8 @@ export function PresenceAvatars({ viewers, size = 22 }: { viewers: TicketViewer[
   const overlap = Math.round(size * 0.35);
   return (
     <div
-      title={`Právě tu je i: ${viewers.map((v) => v.nickname).join(", ")}`}
-      aria-label={`Zakázku má otevřenou i ${viewers.map((v) => v.nickname).join(", ")}`}
+      title={tr("Právě tu je i: {viewers}", { viewers: viewers.map((v) => v.nickname).join(", ") })}
+      aria-label={tr("Zakázku má otevřenou i {viewers}", { viewers: viewers.map((v) => v.nickname).join(", ") })}
       style={{ display: "inline-flex", alignItems: "center", flexShrink: 0 }}
     >
       {shown.map((v, i) => (

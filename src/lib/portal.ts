@@ -11,6 +11,9 @@ import { primyZapis } from "./frontaZapisu";
 import { supabase, supabaseUrl, supabaseFetch } from "./supabaseClient";
 import { reportSilent } from "./reportError";
 import { novyKlicPozadavku } from "./idempotence";
+import { tr, trD, trText } from "../i18n/preklad";
+import { datumCasText } from "../i18n/format";
+import { jazyk } from "../i18n/jazyk";
 
 export const PORTAL_BASE_URL = "https://appjobi.com/z/";
 
@@ -93,18 +96,18 @@ export type PortalTicketFields = {
 };
 
 export const PORTAL_EVENT_LABELS: Record<PortalEventType, string> = {
-  opened: "Zákazník otevřel portál",
-  quote_sent: "Cenová nabídka odeslána",
-  quote_approved: "Zákazník schválil nabídku",
-  quote_rejected: "Zákazník nabídku zamítl",
-  signed: "Zákazník podepsal převzetí",
-  pickup_confirmed: "Zákazník potvrdil vyzvednutí",
-  link_sent: "Odkaz odeslán SMS",
-  link_revoked: "Odkaz zneplatněn, vytvořen nový",
+  opened: trText("Zákazník otevřel portál"),
+  quote_sent: trText("Cenová nabídka odeslána"),
+  quote_approved: trText("Zákazník schválil nabídku"),
+  quote_rejected: trText("Zákazník nabídku zamítl"),
+  signed: trText("Zákazník podepsal převzetí"),
+  pickup_confirmed: trText("Zákazník potvrdil vyzvednutí"),
+  link_sent: trText("Odkaz odeslán SMS"),
+  link_revoked: trText("Odkaz zneplatněn, vytvořen nový"),
 };
 
 export function portalEventLabel(type: string): string {
-  return (PORTAL_EVENT_LABELS as Record<string, string>)[type] ?? type;
+  return (PORTAL_EVENT_LABELS as Record<string, string>)[type] ? trD((PORTAL_EVENT_LABELS as Record<string, string>)[type]) : type;
 }
 
 export function portalUrl(token: string): string {
@@ -119,6 +122,7 @@ export function formatPortalDateTime(iso: string | undefined | null): string {
   const hh = String(d.getHours()).padStart(2, "0");
   const mm = String(d.getMinutes()).padStart(2, "0");
   const year = d.getFullYear() === new Date().getFullYear() ? "" : ` ${d.getFullYear()}`;
+  if (jazyk() !== "cs") return datumCasText(d, { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}), hour: "2-digit", minute: "2-digit" });
   return `${d.getDate()}. ${d.getMonth() + 1}.${year} ${hh}:${mm}`;
 }
 
@@ -162,7 +166,7 @@ export function mapPortalTicketFields(row: Record<string, unknown> | null | unde
 }
 
 function client() {
-  if (!supabase) throw new Error("Supabase není k dispozici");
+  if (!supabase) throw new Error(tr("Supabase není k dispozici"));
   // Nové tabulky/sloupce nejsou v generovaných typech – stejně jako jinde v Orders se jde přes any.
   return supabase as any;
 }
@@ -171,6 +175,7 @@ function client() {
 export async function ensurePortalToken(ticketId: string): Promise<string> {
   const { data, error } = await client().rpc("ensure_portal_token", { p_ticket_id: ticketId });
   if (error) throw error;
+  // bez-prekladu: technická chyba
   if (typeof data !== "string" || !data) throw new Error("ensure_portal_token nevrátilo token");
   return data;
 }
@@ -190,6 +195,7 @@ export function odkazPortaluVyprsel(expiresAt: string | undefined, ted: Date = n
 export async function revokePortalToken(ticketId: string): Promise<string> {
   const { data, error } = await client().rpc("portal_zneplatnit_odkaz", { p_ticket_id: ticketId });
   if (error) throw error;
+  // bez-prekladu: technická chyba
   if (typeof data !== "string" || !data) throw new Error("portal_zneplatnit_odkaz nevrátilo token");
   return data;
 }
@@ -240,7 +246,7 @@ export async function sendQuote(params: { ticketId: string; amount: number; note
 /** Zákazník o nabídce mezitím rozhodl – rušit už není co. */
 export class NabidkaUzRozhodnuta extends Error {
   constructor() {
-    super("Zákazník mezitím o nabídce rozhodl.");
+    super(tr("Zákazník mezitím o nabídce rozhodl."));
     this.name = "NabidkaUzRozhodnuta";
   }
 }
@@ -314,10 +320,10 @@ export function mapPortalEventRow(row: Record<string, unknown>): PortalEvent {
 
 /** Odešle SMS přes edge funkci `sms-send` (stejně jako automatizace stavů v Orders). Vyhodí chybu se zprávou pro uživatele. */
 export async function sendPortalSms(params: { serviceId: string; to: string; body: string; ticketId: string }): Promise<void> {
-  if (!supabase) throw new Error("Supabase není k dispozici");
+  if (!supabase) throw new Error(tr("Supabase není k dispozici"));
   const { data: sessionData } = await supabase.auth.getSession();
   const token = sessionData?.session?.access_token;
-  if (!token) throw new Error("Nejste přihlášeni");
+  if (!token) throw new Error(tr("Nejste přihlášeni"));
   const res = await supabaseFetch(`${supabaseUrl}/functions/v1/sms-send`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -330,5 +336,5 @@ export async function sendPortalSms(params: { serviceId: string; to: string; bod
   } catch {
     // tělo není JSON – rozhoduje HTTP status
   }
-  if (!res.ok || data.error) throw new Error(data.error ?? "SMS se nepodařilo odeslat");
+  if (!res.ok || data.error) throw new Error(data.error ?? tr("SMS se nepodařilo odeslat"));
 }

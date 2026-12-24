@@ -5,6 +5,7 @@ import { ChevronDownIcon, DownloadIcon, PrintIcon } from "../icons";
 import { isJobiDocsRunning, launchJobiDocsApp } from "../../lib/jobidocs";
 import { isWeb } from "../../lib/platform";
 import { tr } from "../../i18n/preklad";
+import { jazyk } from "../../i18n/jazyk";
 
 export type PrintMenuRow = {
   key: string;
@@ -26,7 +27,7 @@ export type PrintMenuRow = {
  */
 export function PrintMenu({
   rows,
-  label = "Tisk",
+  label = tr("Tisk"),
   size = "md",
   dataTour,
 }: {
@@ -45,7 +46,8 @@ export function PrintMenu({
   const [running, setRunning] = useState<boolean | null>(web ? true : null);
   const [launching, setLaunching] = useState(false);
 
-  const MENU_WIDTH = 300;
+  // Anglické názvy dokumentů jsou delší, do 300 px se vedle dvou tlačítek nevejdou.
+  const MENU_WIDTH = jazyk() === "cs" ? 300 : 360;
 
   useLayoutEffect(() => {
     if (!open || !btnRef.current) return;

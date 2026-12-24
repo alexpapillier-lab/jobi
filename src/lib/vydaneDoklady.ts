@@ -12,6 +12,7 @@
  * (druh „souhlas_web“, zapisuje převod objednávky na serveru).
  */
 import { supabase } from "./supabaseClient";
+import { tr } from "../i18n/preklad";
 
 export type DruhVydanehoDokladu = "zakazkovy_list" | "zarucni_list" | "diagnosticky_protokol" | "smlouva_zapujcka" | "souhlas_web";
 
@@ -111,6 +112,6 @@ export function zamekFirmy(doklady: VydanyDoklad[], firmaZakazky: string | null 
 /** Text upozornění, když je doklad u zákazníka na jinou firmu než zakázka. */
 export function textJineFirmy(posledni: VydanyDoklad, nazevFirmyDokladu: string): string {
   return posledni.zpusob === "web"
-    ? `Zákazník na webu odsouhlasil zakázkový list firmy ${nazevFirmyDokladu}. Zakázka je teď na jiné firmě – vytiskněte nový zakázkový list a nechte ho zákazníkem potvrdit.`
-    : `Vydaný doklad je na firmu ${nazevFirmyDokladu}. Zakázka je teď na jiné firmě – vytiskněte nový zakázkový list.`;
+    ? tr("Zákazník na webu odsouhlasil zakázkový list firmy {firma}. Zakázka je teď na jiné firmě – vytiskněte nový zakázkový list a nechte ho zákazníkem potvrdit.", { firma: nazevFirmyDokladu })
+    : tr("Vydaný doklad je na firmu {firma}. Zakázka je teď na jiné firmě – vytiskněte nový zakázkový list.", { firma: nazevFirmyDokladu });
 }

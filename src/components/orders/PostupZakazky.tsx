@@ -1,5 +1,6 @@
 import { Button } from "../ui";
 import { CheckIcon } from "../icons";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Asistent postupu v detailu zakázky.
@@ -42,7 +43,7 @@ export function PostupZakazky({ kroky, onSkryt }: {
     <div
       role="group"
       className="postup-zakazky"
-      aria-label={`Postup zakázky, hotovo ${hotovych} z ${kroky.length}`}
+      aria-label={tr("Postup zakázky, hotovo {hotovych} z {pocet}", { hotovych, pocet: kroky.length })}
       style={{
         display: "flex",
         alignItems: "center",
@@ -90,7 +91,7 @@ export function PostupZakazky({ kroky, onSkryt }: {
                 }}
               >
                 {k.label}
-                {k.volitelny && !k.hotovo && <span style={{ fontWeight: 500 }}> · nepovinné</span>}
+                {k.volitelny && !k.hotovo && <span style={{ fontWeight: 500 }}> {tr("· nepovinné")}</span>}
               </span>
               {i < kroky.length - 1 && (
                 <span aria-hidden className="postup-zakazky__spojka" style={{ width: 14, height: 2, background: "var(--border)", flexShrink: 0 }} />
@@ -101,7 +102,7 @@ export function PostupZakazky({ kroky, onSkryt }: {
       </ol>
 
       <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-        <span style={{ fontSize: 12, color: "var(--muted)", whiteSpace: "nowrap" }}>Další krok</span>
+        <span style={{ fontSize: 12, color: "var(--muted)", whiteSpace: "nowrap" }}>{tr("Další krok")}</span>
         {dalsi.onAkce && dalsi.akce ? (
           <Button size="sm" variant="primary" onClick={dalsi.onAkce}>{dalsi.akce}</Button>
         ) : (
@@ -111,8 +112,8 @@ export function PostupZakazky({ kroky, onSkryt }: {
           <button
             type="button"
             onClick={onSkryt}
-            aria-label="Skrýt asistenta postupu"
-            title="Skrýt asistenta postupu (znovu zapnete v Nastavení → Rozhraní)"
+            aria-label={tr("Skrýt asistenta postupu")}
+            title={tr("Skrýt asistenta postupu (znovu zapnete v Nastavení → Rozhraní)")}
             style={{
               marginLeft: 4,
               width: 28,

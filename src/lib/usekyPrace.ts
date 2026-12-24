@@ -16,6 +16,7 @@
  * (konstanta `c_otevreny_strop`). Když se změní tady, musí se změnit i tam –
  * jinak bude karta zakázky říkat něco jiného než Statistiky.
  */
+import { trText } from "../i18n/preklad";
 
 /** Nejdelší úsek, který se u nezastavených stopek ještě počítá jako práce. */
 export const MAX_OTEVRENY_USEK_HODIN = 12;
@@ -81,12 +82,12 @@ export function jeZapomenuty(usek: Usek, ted: number = Date.now()): boolean {
  * 0 = nezaokrouhlovat. Výchozí je čtvrthodina – tak servisy účtují ručně.
  */
 export const ZAOKROUHLENI_PRACE = [
-  { minut: 0, label: "Nezaokrouhlovat (na minuty)" },
-  { minut: 5, label: "Každých započatých 5 minut" },
-  { minut: 10, label: "Každých započatých 10 minut" },
-  { minut: 15, label: "Každá započatá čtvrthodina" },
-  { minut: 30, label: "Každá započatá půlhodina" },
-  { minut: 60, label: "Každá započatá hodina" },
+  { minut: 0, label: trText("Nezaokrouhlovat (na minuty)") },
+  { minut: 5, label: trText("Každých započatých 5 minut") },
+  { minut: 10, label: trText("Každých započatých 10 minut") },
+  { minut: 15, label: trText("Každá započatá čtvrthodina") },
+  { minut: 30, label: trText("Každá započatá půlhodina") },
+  { minut: 60, label: trText("Každá započatá hodina") },
 ] as const;
 export const VYCHOZI_ZAOKROUHLENI_PRACE = 15;
 

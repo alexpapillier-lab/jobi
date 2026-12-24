@@ -1,5 +1,6 @@
 [
   "supabase/functions/_shared/objednavky.ts#POPIS_STAVU",
+  "supabase/functions/_shared/pripominky.ts#NAZVY_STAVU",
   "supabase/functions/_shared/smsSouhlas.ts#NAZEV_DRUHU",
   "supabase/functions/_shared/smsSouhlas.ts#POPIS_ZPUSOBU",
   "supabase/functions/_shared/zpusobPredani.ts#DRUH_PREDANI_LABELS"

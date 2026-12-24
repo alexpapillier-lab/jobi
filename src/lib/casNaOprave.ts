@@ -1,5 +1,6 @@
 import { supabase } from "./supabaseClient";
 import { nactiPrezdivkyClenu } from "./profilyClenu";
+import { tr } from "../i18n/preklad";
 
 /**
  * Čas na opravě – stopky technika na zakázce (tabulka ticket_work_sessions).
@@ -30,7 +31,7 @@ export async function nactiUseky(ticketId: string): Promise<UsekPrace[]> {
  * dva běžící úseky ani při dvou otevřených oknech.
  */
 export async function spustPraci(serviceId: string, ticketId: string): Promise<UsekPrace> {
-  if (!supabase) throw new Error("Bez připojení");
+  if (!supabase) throw new Error(tr("Bez připojení"));
   const { data, error } = await (supabase as any).rpc("spust_praci", { p_service_id: serviceId, p_ticket_id: ticketId });
   if (error) throw error;
   return data as UsekPrace;
