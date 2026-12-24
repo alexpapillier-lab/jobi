@@ -114,7 +114,7 @@ export function EetSettingsSection({ activeServiceId }: { activeServiceId: strin
   };
 
   return (
-    <div style={{ display: "grid", gap: "var(--space-4)" }}>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "var(--space-4)" }}>
       <Card>
         <CardHeader
           title="Evidence tržeb (EET 2.0)"
@@ -125,7 +125,7 @@ export function EetSettingsSection({ activeServiceId }: { activeServiceId: strin
           </>}
         />
         {nacteno ? (
-          <div style={{ display: "grid", gap: 8 }} role="list" aria-label="Přehled EET po firmách">
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8 }} role="list" aria-label="Přehled EET po firmách">
             {sNastavenim.map(({ f, n, klic }) => (
               <RadekPrehledu key={klic} firma={f} nastaveni={n} jednotky={jednotky} zkusebnich={n ? zkousky.get(n.id) ?? 0 : 0} onOtevrit={() => rozbal(klic)} />
             ))}
@@ -148,7 +148,7 @@ export function EetSettingsSection({ activeServiceId }: { activeServiceId: strin
       {nacteno && sbalene.length > 0 && (
         <Card>
           <CardHeader title="Neevidují" description="Firmy, které tržby neevidují. Když některá začne přijímat platby hotově nebo kartou, nastavte jí EET." />
-          <div style={{ display: "grid" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)" }}>
             {sbalene.map(({ f, klic }, i) => (
               <div key={klic} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "8px 0", borderTop: i ? "1px solid var(--border)" : undefined }}>
                 <span style={{ flex: "1 1 200px", minWidth: 0, fontSize: 14, fontWeight: 700, overflowWrap: "anywhere" }}>{f.nazev}</span>
@@ -176,9 +176,9 @@ function RadekPrehledu({ firma, nastaveni: n, jednotky, zkusebnich, onOtevrit }:
     <div role="listitem" style={{ display: "flex", gap: "6px 10px", alignItems: "center", flexWrap: "wrap", padding: "8px 10px", border: "1px solid var(--border)", borderRadius: "var(--radius-md, 10px)", background: "var(--panel-2)" }}>
       <span style={{ flex: "1 1 180px", minWidth: 0, fontWeight: 800, fontSize: 14, overflowWrap: "anywhere" }}>{firma.nazev}</span>
       {n && rezim === "jobi" ? (
-        <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        <span style={{ display: "flex", gap: 6, flexWrap: "wrap", minWidth: 0 }}>
           {krokyEet(n, jednotky, zkusebnich).map((k) => (
-            <Pill key={k.klic} dot={!k.nepotrebny} color={k.hotovo ? OK : k.nepotrebny || k.klic === "ostry" || k.klic === "zkouska" ? undefined : CHYBI}>
+            <Pill key={k.klic} dot={!k.nepotrebny} style={{ whiteSpace: "normal" }} color={k.hotovo ? OK : k.nepotrebny || k.klic === "ostry" || k.klic === "zkouska" ? undefined : CHYBI}>
               {k.nazev}: {k.text}
             </Pill>
           ))}
@@ -288,7 +288,7 @@ function FirmaKarta({ serviceId, firma, nastaveni: n, jednotky, pobocky, vychozi
       </SettingRows>
 
       {rezim === "jobi" && (
-        <div style={{ display: "grid", gap: 16, marginTop: 14 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16, marginTop: 14 }}>
           <Certifikat nastaveni={n} dni={dni} zajistiNastaveni={zajistiNastaveni} onZmena={onZmena} nazev={firma.nazev} />
           <SettingRows>
             <SettingRow
@@ -330,7 +330,7 @@ function Jednotky({ nastaveni, zajistiNastaveni, jednotky, pobocky, onZmena }: {
     ? [...pobocky.map((p) => ({ branchId: p.id as string | null, nazev: p.nazev })), { branchId: null, nazev: "Pokladny bez pobočky" }]
     : [{ branchId: null, nazev: "Provozovna" }];
   return (
-    <div style={{ display: "grid", gap: 8 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8 }}>
       <div style={{ fontWeight: 800, fontSize: 14 }}>Čísla provozoven (evidenční jednotky)</div>
       <div style={{ fontSize: 13, color: "var(--muted)" }}>
         Číslo, které finanční správa přidělila provozovně v DIS+ (končí 1–4, např. 11).
@@ -412,7 +412,7 @@ function Certifikat({ nastaveni: n, dni, zajistiNastaveni, onZmena, nazev }: { n
   };
 
   return (
-    <div style={{ display: "grid", gap: 8 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8 }}>
       <div style={{ fontWeight: 800, fontSize: 14 }}>Pokladní certifikát</div>
       {n?.certCn ? (
         <div style={{ fontSize: 14, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
@@ -430,7 +430,7 @@ function Certifikat({ nastaveni: n, dni, zajistiNastaveni, onZmena, nazev }: { n
         Soubor .p12 z DIS+. EIČ si Jobi přečte z certifikátu. {(n?.prostredi ?? "playground") === "playground" ? "Pro zkušební provoz na Playgroundu jde i veřejný testovací certifikát finanční správy. " : ""}Ukládá se jen zašifrovaný, heslo se neukládá. Nahrát ho může majitel nebo správce.
       </div>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-        <input key={vstup} type="file" accept=".p12,.pfx,application/x-pkcs12" onChange={(e) => { setSoubor(e.target.files?.[0] ?? null); setNesedi(null); }} aria-label={`Soubor certifikátu – ${nazev}`} style={{ maxWidth: "100%" }} />
+        <input key={vstup} type="file" accept=".p12,.pfx,application/x-pkcs12" onChange={(e) => { setSoubor(e.target.files?.[0] ?? null); setNesedi(null); }} aria-label={`Soubor certifikátu – ${nazev}`} style={{ maxWidth: "100%", minWidth: 0 }} />
         <span style={{ width: 180, maxWidth: "100%", display: "inline-block" }}>
           <Input type="password" value={heslo} onChange={(e) => setHeslo(e.target.value)} placeholder="heslo k certifikátu" aria-label={`Heslo k certifikátu – ${nazev}`} autoComplete="off" />
         </span>
