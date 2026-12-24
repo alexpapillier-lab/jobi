@@ -14,6 +14,7 @@
  * ať se zakázky z druhé pobočky přehodí i bez práva na ně zapisovat.
  * Schéma: supabase/migrations/20260916120000_zasilky_mezi_pobockami.sql.
  */
+import { bezDiakritiky } from "./bezDiakritiky";
 import { supabase } from "./supabaseClient";
 
 export type StavZasilky = "draft" | "sent" | "received" | "cancelled";
@@ -721,10 +722,10 @@ export function nabidkaDoKonceptu(
   const domu: ZakazkaZasilky[] = [];
   const ostatni: ZakazkaZasilky[] = [];
   const uz = new Set(opts.vZasilce);
-  const q = opts.hledat.trim().toLowerCase();
+  const q = bezDiakritiky(opts.hledat.trim());
   for (const t of kandidati) {
     if (uz.has(t.id) || t.transitShipmentId) continue;
-    if (q && !`${t.code} ${t.title} ${t.customerName} ${t.serial}`.toLowerCase().includes(q)) continue;
+    if (q && !bezDiakritiky(`${t.code} ${t.title} ${t.customerName} ${t.serial}`).includes(q)) continue;
     if (muzeJetDomu(t, opts.cilovaPobockaId, opts.stavyDomu)) { domu.push(t); continue; }
     if (!opts.iHotove && t.status && opts.jeHotova(t.status)) continue;
     ostatni.push(t);

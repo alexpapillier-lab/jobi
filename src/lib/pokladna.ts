@@ -14,6 +14,7 @@
  * can_use_pokladna, pobočku a vypnutý servis), čtení přímo z tabulek přes RLS.
  * Schéma: supabase/migrations/20261104120000_pokladna.sql.
  */
+import { podminkyHledani } from "./bezDiakritiky";
 import { supabase } from "./supabaseClient";
 import { hrubaCena, konecnaCena, type TypSlevy } from "./slevaZakazky";
 import { jeVydanyStav } from "./recenze";
@@ -755,7 +756,7 @@ export async function hledejZakazky(serviceId: string, dotaz: string): Promise<K
   const q = dotaz.trim().replace(/[%,()]/g, " ").trim();
   if (!supabase || q.length < 2) return [];
   const { data, error } = await db().from("tickets").select(SLOUPCE_ZAKAZKY).eq("service_id", serviceId).eq("ukazka", false).is("deleted_at", null)
-    .or(`code.ilike.%${q}%,customer_name.ilike.%${q}%,customer_phone.ilike.%${q}%,title.ilike.%${q}%`)
+    .or(podminkyHledani(["code", "customer_name", "customer_phone", "title"], q).join(","))
     .order("created_at", { ascending: false }).limit(20);
   if (error) throw chyba(error, "Hledání se nepovedlo.");
   return zakazkyNaPolozky(serviceId, ((data ?? []) as Record<string, unknown>[]).map(mapZakazka));

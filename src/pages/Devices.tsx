@@ -1,3 +1,4 @@
+import { bezDiakritiky } from "../lib/bezDiakritiky";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { posunVPoradi, presunKPolozce } from "../lib/poradiSeznamu";
 import { poradiVModelu, posunVModelu, presunVModelu } from "../lib/poradiOprav";
@@ -766,14 +767,14 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
   }, [data.categories, data.models, selection]);
 
   const filteredRepairs = useMemo(() => {
-    const q = repairSearchQuery.trim().toLowerCase();
-    const modelName = new Map(data.models.map((m) => [m.id, m.name.toLowerCase()]));
+    const q = bezDiakritiky(repairSearchQuery.trim());
+    const modelName = new Map(data.models.map((m) => [m.id, bezDiakritiky(m.name)]));
     const vyfiltrovane = data.repairs.filter((r) => {
       if (scopeModelIds && !r.modelIds?.some((m) => scopeModelIds.has(m))) return false;
       if (!q) return true;
       return (
-        r.name.toLowerCase().includes(q) ||
-        (r.details ?? "").toLowerCase().includes(q) ||
+        bezDiakritiky(r.name).includes(q) ||
+        bezDiakritiky(r.details ?? "").includes(q) ||
         (r.modelIds ?? []).some((m) => modelName.get(m)?.includes(q))
       );
     });

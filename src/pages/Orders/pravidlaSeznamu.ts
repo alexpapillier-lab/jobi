@@ -7,13 +7,14 @@
  * test parity rozdíl ohlásí.
  */
 import { jeMimoPobocku, umisteniZakazky } from "../../lib/zasilky";
+import { bezDiakritiky } from "../../lib/bezDiakritiky";
 import { podleTerminu, type StavTerminu } from "../../lib/terminZakazky";
 import type { ClaimsSubGroup, GroupKey, TicketEx } from "./typy";
 import type { WarrantyClaimRow } from "./hooks/useWarrantyClaims";
 
-/** Hledaný text tak, jak ho porovnává seznam (ořezaný, malými písmeny). */
+/** Hledaný text tak, jak ho porovnává seznam (ořezaný, malými písmeny, bez háčků a čárek). */
 export function normalizujHledani(text: string): string {
-  return text.trim().toLowerCase();
+  return bezDiakritiky(text.trim());
 }
 
 /**
@@ -27,16 +28,16 @@ export function odpovidaHledaniZakazky(t: TicketEx, q: string): boolean {
   const qDigits = q.replace(/\D/g, "");
   const phoneDigits = (t.customerPhone ?? "").replace(/\D/g, "");
   return (
-    (t.code ?? "").toLowerCase().includes(q) ||
-    (t.customerName ?? "").toLowerCase().includes(q) ||
-    (t.customerPhone ?? "").toLowerCase().includes(q) ||
+    bezDiakritiky(t.code ?? "").includes(q) ||
+    bezDiakritiky(t.customerName ?? "").includes(q) ||
+    bezDiakritiky(t.customerPhone ?? "").includes(q) ||
     (qDigits.length >= 3 && phoneDigits.includes(qDigits)) ||
-    (t.deviceLabel ?? "").toLowerCase().includes(q) ||
-    (t.serialOrImei ?? "").toLowerCase().includes(q) ||
-    (t.issueShort ?? "").toLowerCase().includes(q) ||
-    (t.externalId ?? "").toLowerCase().includes(q) ||
+    bezDiakritiky(t.deviceLabel ?? "").includes(q) ||
+    bezDiakritiky(t.serialOrImei ?? "").includes(q) ||
+    bezDiakritiky(t.issueShort ?? "").includes(q) ||
+    bezDiakritiky(t.externalId ?? "").includes(q) ||
     // Vlastní pole zařízení (číslo rámu, SN baterie…) – bez citlivých, ty databáze do textu nedává.
-    (t.deviceFieldsHledani ?? "").toLowerCase().includes(q)
+    bezDiakritiky(t.deviceFieldsHledani ?? "").includes(q)
   );
 }
 
@@ -44,12 +45,12 @@ export function odpovidaHledaniZakazky(t: TicketEx, q: string): boolean {
 export function odpovidaHledaniReklamace(c: WarrantyClaimRow, q: string): boolean {
   if (!q) return true;
   return !!(
-    c.code?.toLowerCase().includes(q) ||
-    c.customer_name?.toLowerCase().includes(q) ||
+    bezDiakritiky(c.code ?? "").includes(q) ||
+    bezDiakritiky(c.customer_name ?? "").includes(q) ||
     c.customer_phone?.replace(/\s/g, "").includes(q.replace(/\s/g, "")) ||
-    c.device_serial?.toLowerCase().includes(q) ||
-    c.device_label?.toLowerCase().includes(q) ||
-    c.notes?.toLowerCase().includes(q)
+    bezDiakritiky(c.device_serial ?? "").includes(q) ||
+    bezDiakritiky(c.device_label ?? "").includes(q) ||
+    bezDiakritiky(c.notes ?? "").includes(q)
   );
 }
 
