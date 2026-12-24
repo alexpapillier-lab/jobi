@@ -113,3 +113,15 @@ export function odhadniMapovani(hlavicka: string[]): Array<PoleZakaznika | null>
     return null;
   });
 }
+
+/**
+ * Buňka CSV pro export: středník jako oddělovač (český Excel), uvozovky podle potřeby.
+ * Text začínající =, +, -, @ dostane apostrof, ať ho tabulka nespustí jako
+ * vzorec – jména a poznámky píšou i cizí lidé ve veřejných formulářích.
+ * Čísla a telefony („-250,00“, „+420 601…“) zůstávají, jak jsou.
+ */
+export function bunkaCsv(hodnota: string): string {
+  let v = hodnota;
+  if (/^[=@\t\r]/.test(v) || (/^[+-]/.test(v) && !/^[+-]?[\d\s()/.,-]+$/.test(v))) v = `'${v}`;
+  return /[";\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+}

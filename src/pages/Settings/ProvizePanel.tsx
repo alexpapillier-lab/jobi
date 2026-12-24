@@ -1,3 +1,4 @@
+import { dekodujText } from "../../lib/tabulkaZeSouboru";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { Card } from "../../lib/settingsUi";
@@ -486,7 +487,7 @@ export function ProvizePanel({ services }: { services: Service[] }) {
 
   const vyberSoubor = async (f: File | undefined) => {
     if (!f) return;
-    const { radky } = radkyZCsv(await f.text());
+    const { radky } = radkyZCsv(dekodujText(new Uint8Array(await f.arrayBuffer())));
     if (souborRef.current) souborRef.current.value = "";
     if (radky.length === 0) {
       showToast("V souboru nejsou žádné řádky se zakázkami. Je to export listu RAW?", "error");

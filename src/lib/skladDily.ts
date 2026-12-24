@@ -8,6 +8,7 @@
  * minimem“ se na dvou místech počítalo jinak (dlaždice 182, objednávky 236).
  */
 
+import { bunkaCsv } from "./csv";
 import { minimalniZasoba } from "./inventoryDb";
 
 export type DilProVypocet = {
@@ -182,8 +183,7 @@ export function seradDily<T extends DilProVypocet>(dily: T[], razeni: Razeni, ku
 /* ---------------- export ---------------- */
 
 function bunka(v: string | number | null | undefined): string {
-  const s = v === null || v === undefined ? "" : String(v);
-  return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  return bunkaCsv(v === null || v === undefined ? "" : String(v));
 }
 
 /**

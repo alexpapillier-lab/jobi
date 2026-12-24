@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { CustomerRecord } from "./CustomerList";
 import {
-  bunkaCsv, druhyTelefon, exportUplny, jeBarvaStitku, jePresun, nazevStitku, nicKPresunu, popisPresunu, radkySlouceni, sestavCsv,
+  druhyTelefon, exportUplny, jeBarvaStitku, jePresun, nazevStitku, nicKPresunu, popisPresunu, radkySlouceni, sestavCsv,
   seraditStitky, stitekExistuje, volbyProServer, vyslednaHodnota, type RadekExportu,
 } from "./slouceni";
+import { bunkaCsv } from "../../lib/csv";
 
 const k = (o: Partial<CustomerRecord>): CustomerRecord => ({
   id: "x", name: "", ticketIds: [], createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z", ...o,
