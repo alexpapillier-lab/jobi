@@ -82,6 +82,8 @@ export default function Zasilky({
   const [nastaveni, setNastaveni] = useState<NastaveniZasilek>(() => normalizujNastaveniZasilek(undefined));
   const stavyDomu = nastaveni.stavyDomu;
   const [nacitam, setNacitam] = useState(true);
+  /** Poslední načtení selhalo – prázdný seznam pak neznamená, že zásilky nejsou. */
+  const [nenacteno, setNenacteno] = useState(false);
   const [verze, setVerze] = useState(0);
 
   const [stav, setStav] = useState<FiltrStavu>("aktivni");
@@ -106,6 +108,7 @@ export default function Zasilky({
     setZasilkyPpl(new Map());
     setOtevrenaId(null);
     setNacitam(true);
+    setNenacteno(false);
     setDpd(null);
     setPpl(null);
     setNastaveni(normalizujNastaveniZasilek(undefined));
@@ -147,7 +150,9 @@ export default function Zasilky({
       setObjednavkyDpd(dpdMapa);
       setZasilkyPpl(pplMapa);
       setVerze((v) => v + 1);
+      setNenacteno(false);
     } catch (error) {
+      setNenacteno(true);
       reportError({ code: "zasilky.load_failed", error, userMessage: "Zásilky se nepodařilo načíst.", source: "Zasilky", serviceId: servis });
     } finally {
       setNacitam(false);
@@ -311,6 +316,15 @@ export default function Zasilky({
   const malo = branches.length < 2;
 
   const prazdnySeznam = (() => {
+    if (nenacteno && zasilky.length === 0) {
+      return (
+        <div className="zs-prazdne">
+          <div className="zs-prazdne__nadpis">Zásilky se nepodařilo načíst</div>
+          <p>Nezmizely, jen se k nim teď aplikace nedostala. Zkontrolujte připojení.</p>
+          <Button size="sm" variant="soft" onClick={() => { setNacitam(true); void nacti(); }}>Zkusit znovu</Button>
+        </div>
+      );
+    }
     const filtrovano = !!dotaz || !!trasa || smer !== "vse" || jenChybi;
     if (filtrovano) {
       return (
@@ -379,7 +393,7 @@ export default function Zasilky({
         />
       )}
 
-      {malo && zasilky.length === 0 && !nacitam ? (
+      {malo && zasilky.length === 0 && !nacitam && !nenacteno ? (
         <div className="zs-panel">
           <div className="zs-prazdne">
             <span className="zs-prazdne__ikona"><IkonaAuto size={36} /></span>

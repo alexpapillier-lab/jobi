@@ -462,8 +462,11 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
   
   
   // State for service settings from DB
-  const [_serviceSettingsLoading, setServiceSettingsLoading] = useState(false);
-  const [_serviceSettingsError, setServiceSettingsError] = useState<string | null>(null);
+  const [, setServiceSettingsLoading] = useState(false);
+  const [serviceSettingsError, setServiceSettingsError] = useState<string | null>(null);
+  /** Servis, jehož údaje firmy opravdu dorazily ze serveru. Bez toho se nesmí ukládat (viz saveCompany). */
+  const [firmaNactenaPro, setFirmaNactenaPro] = useState<string | null>(null);
+  const [pokusNacteni, setPokusNacteni] = useState(0);
   const [ordersShowClaimsInList, setOrdersShowClaimsInList] = useState(false);
   const [autoPrintForm, setAutoPrintForm] = useState<{
     ticketListOnCreate: boolean;
@@ -590,8 +593,11 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
 
         if (error) throw error;
 
+        // Mezitím přepnutý servis: tahle odpověď patří tomu předchozímu.
+        if (activeServiceIdRef.current !== activeServiceId) return;
         const config = (data?.config ?? {}) as ServiceConfig;
         if (data?.config) applyServiceConfig(config);
+        setFirmaNactenaPro(activeServiceId);
 
         // Jednorázová migrace: firemní údaje dřív žily jen v localStorage
         // každého zařízení. Když je DB ještě nemá a tady vyplněné jsou,
@@ -622,7 +628,15 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
     };
 
     loadServiceSettings();
-  }, [activeServiceId, applyServiceConfig]);
+  }, [activeServiceId, applyServiceConfig, pokusNacteni]);
+
+  // Po výpadku načíst znovu, jakmile je zařízení zase online.
+  useEffect(() => {
+    if (!serviceSettingsError) return;
+    const znovu = () => setPokusNacteni((n) => n + 1);
+    window.addEventListener("online", znovu);
+    return () => window.removeEventListener("online", znovu);
+  }, [serviceSettingsError]);
 
   // Realtime: firemní údaje a nabídky změněné kolegou/jiným zařízením se
   // propíšou i bez obnovení stránky.
@@ -1011,6 +1025,15 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
   };
 
   const saveCompany = async (kde: SekceFirmy = "vse") => {
+    /* Ukládá se celý objekt údajů firmy najednou. Dokud nedorazil ze serveru,
+       je ve formuláři prázdno nebo stará kopie z prohlížeče a uložení by
+       přepsalo IČO, účet i kontakty. */
+    if (supabase && activeServiceId && firmaNactenaPro !== activeServiceId) {
+      const zprava = "Údaje firmy se zatím nenačetly ze serveru, proto je teď nejde uložit. Zkusím je načíst znovu, vaše změny zůstanou.";
+      showToast(zprava, "error");
+      setPokusNacteni((n) => n + 1);
+      throw new Error(zprava);
+    }
     const problem = validateCompany(companyData, kde);
     if (problem) {
       const hlida = kde === "vse" ? [...POLE_SEKCE.service_basic, ...POLE_SEKCE.service_contact] : POLE_SEKCE[kde];
@@ -1130,9 +1153,17 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
         />
       )}
 
+      {serviceSettingsError && ["start_overview", "service_basic", "service_contact"].includes(section.subsection) && (
+        <div role="alert" className="nast-vypadek">
+          <span>Nastavení servisu se nepodařilo načíst. Uložené údaje nezmizely, jen se k nim teď aplikace nedostala.</span>
+          <Button size="sm" variant="soft" onClick={() => setPokusNacteni((n) => n + 1)}>Načíst znovu</Button>
+        </div>
+      )}
+
       {section.subsection === "start_overview" && (
         <ZacinameSection
-          polozky={stavNastaveni.polozky}
+          // Bez načtených údajů by přehled tvrdil „Chybí“ i u vyplněných věcí.
+          polozky={serviceSettingsError ? [] : stavNastaveni.polozky}
           skupiny={categories}
           onOtevrit={(sub) => requestSection(sectionFor(sub))}
           muzeSpravovat={!!isAdmin}
