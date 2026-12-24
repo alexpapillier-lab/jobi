@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Card, Input, SettingRow, SettingRows, Switch, useSavedHint } from "../../components/ui";
 import { nactiServiceConfig, mergeServiceConfig, subscribeServiceConfig } from "../../lib/serviceSettingsSync";
 import { useConfigNacteno } from "./useConfigNacteno";
@@ -22,16 +22,26 @@ import {
 export function PortalUpozorneniSettingsSection({ activeServiceId, muzeMenit }: { activeServiceId: string; muzeMenit: boolean }) {
   const [n, setN] = useState<NastaveniPortalUpozorneni>(VYCHOZI_PORTAL_UPOZORNENI);
   const [adresa, setAdresa] = useState("");
+  /** Adresa naposledy převzatá z nastavení – podle ní se pozná rozepsaná. */
+  const prevzata = useRef("");
   const { nacteno, oznacNacteno } = useConfigNacteno(activeServiceId);
   const hint = useSavedHint();
   const zamceno = !nacteno || !muzeMenit;
 
   useEffect(() => {
     let zruseno = false;
+    // Jiný servis začíná načisto, rozepsaná adresa předchozího se nepřenáší.
+    prevzata.current = "";
+    setAdresa("");
     const prevezmi = (config: Record<string, unknown>) => {
       const x = normalizujPortalUpozorneni(config[KLIC_PORTAL_UPOZORNENI]);
       setN(x);
-      setAdresa(x.adresa ?? "");
+      // Nastavení chodí i samo (vlastní uložení přepínače, jiné zařízení).
+      // Rozepsanou adresu nesmí přepsat – dřív zmizela pod rukama.
+      const nova = x.adresa ?? "";
+      const pred = prevzata.current;
+      prevzata.current = nova;
+      setAdresa((a) => (a === pred ? nova : a));
     };
     nactiServiceConfig(activeServiceId).then((r) => {
       if (zruseno || r.stav === "chyba") return;
