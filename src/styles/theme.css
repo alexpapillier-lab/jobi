@@ -1199,3 +1199,144 @@ button:active:not(:disabled), a:active, [role="button"]:active {
   color: var(--muted);
 }
 
+
+/* ---------- Příjem zakázky: kroky (Zákazník → Zařízení → Další údaje) – oba vzhledy ----------
+   Nový vzhled je má jako řádek pod hlavičkou. Původní vzhled jako tři malé
+   odznaky přímo v řádku hlavičky (.zk-kroky--vradku), aby se formulář neposunul. */
+.zk-kroky {
+  flex: 1 0 100%;
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.zk-krok {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.zk-krok:hover {
+  background: var(--panel-2);
+}
+.zk-krok__cislo {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.zk-krok[data-stav="chybi"] .zk-krok__cislo {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.zk-krok[data-stav="hotovo"] .zk-krok__cislo {
+  background: var(--success);
+  border-color: var(--success);
+  color: #101820;
+}
+.zk-krok__nazev {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.zk-krok__shrnuti {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+/* Stav slovy jen pro odečítačky – vidoucí ho čte z kolečka. */
+.zk-krok__stav {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* Sekce formuláře nesmí po sjetí skončit pod lepivou hlavičkou. */
+.zk-prijem [data-tour="nova-zakaznik"],
+.zk-prijem [data-tour="nova-zarizeni"],
+.zk-prijem [data-tour="nova-dalsi-udaje"] {
+  scroll-margin-top: 132px;
+}
+@media (max-width: 600px) {
+  .zk-krok__shrnuti {
+    display: none;
+  }
+  .zk-krok {
+    padding: 6px 8px;
+    gap: 6px;
+    justify-content: center;
+  }
+}
+
+
+/* Původní vzhled: nenápadné odznaky v řádku hlavičky, bez shrnutí. */
+.zk-kroky--vradku {
+  flex: 1 1 auto;
+  justify-content: center;
+  gap: 6px;
+}
+.zk-kroky--vradku .zk-krok {
+  flex: 0 0 auto;
+  gap: 6px;
+  padding: 3px 10px 3px 4px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+.zk-kroky--vradku .zk-krok:hover {
+  background: var(--panel-2);
+}
+.zk-kroky--vradku .zk-krok__cislo {
+  width: 18px;
+  height: 18px;
+  font-size: 11px;
+}
+.zk-kroky--vradku .zk-krok[data-stav="hotovo"] .zk-krok__cislo {
+  color: #fff;
+}
+.zk-kroky--vradku .zk-krok__shrnuti {
+  display: none;
+}
+.zk-kroky--vradku ~ * {
+  flex-shrink: 0;
+}
+/* Hlavička původního vzhledu je nižší než v novém. */
+.zk-prijem--puvodni [data-tour="nova-zakaznik"],
+.zk-prijem--puvodni [data-tour="nova-zarizeni"],
+.zk-prijem--puvodni [data-tour="nova-dalsi-udaje"] {
+  scroll-margin-top: 92px;
+}
+/* Když je v hlavičce výběr pobočky i firmy, zbude místo jen na kolečka; název je v nápovědě tlačítka. */
+.zk-kroky--jen-kola .zk-krok {
+  padding: 3px;
+}
+.zk-kroky--jen-kola .zk-krok__nazev {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

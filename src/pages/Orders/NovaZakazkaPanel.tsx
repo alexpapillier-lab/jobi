@@ -274,11 +274,33 @@ export function NovaZakazkaPanel({
   const kZaskrtnuti = druhyKZaskrtnuti(platne, newDraft.smsSouhlasy);
   /* Nový vzhled (Nastavení → Rozhraní): pruh kroků pod hlavičkou. */
   const novyVzhled = useNovyVzhled();
-  const kroky = novyVzhled ? krokyPrijmu(newDraft, errors) : [];
+  const kroky = krokyPrijmu(newDraft, errors);
   const sjetNaKrok = (cil: string) => {
     if (cil === "nova-dalsi-udaje") setNewOrderMoreOpen(true);
     newOrderBodyRef.current?.querySelector(`[data-tour="${cil}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
+  /* Kroky příjmu jsou v obou vzhledech: nový je má jako řádek pod hlavičkou,
+     původní jako tři malé odznaky v řádku hlavičky – formulář se neposune. */
+  const pruhKroku = (
+    <nav className={`zk-kroky${novyVzhled ? "" : ` zk-kroky--vradku${hasBranches && firmy.length > 0 ? " zk-kroky--jen-kola" : ""}`}`} aria-label="Kroky příjmu">
+      {kroky.map((k, i) => (
+        <button
+          key={k.id}
+          type="button"
+          className="zk-krok"
+          data-stav={k.stav}
+          data-krok={k.id}
+          onClick={() => sjetNaKrok(k.cil)}
+          title={k.stav === "hotovo" ? "Vyplněno – přejít na krok" : k.stav === "nepovinne" ? "Nepovinné – přejít na krok" : "Chybí povinné údaje – přejít na krok"}
+        >
+          <span className="zk-krok__cislo" aria-hidden="true">{k.stav === "hotovo" ? <CheckIcon size={12} /> : i + 1}</span>
+          <span className="zk-krok__nazev">{k.nazev}</span>
+          {k.shrnuti && <span className="zk-krok__shrnuti">{k.shrnuti}</span>}
+          <span className="zk-krok__stav">{k.stav === "hotovo" ? "vyplněno" : k.stav === "nepovinne" ? "nepovinné" : "chybí údaje"}</span>
+        </button>
+      ))}
+    </nav>
+  );
   return createPortal(
     <>
   <div
@@ -305,7 +327,7 @@ export function NovaZakazkaPanel({
   <div
     // Rozdělaná práce: tichá obnova webu (lib/aktualizaceWebu) čeká, dokud je panel otevřený.
     data-jobi-rozdelano={isNewOpen ? "" : undefined}
-    className="zk-prijem"
+    className={`zk-prijem${novyVzhled ? "" : " zk-prijem--puvodni"}`}
     style={{
       position: "fixed",
       // Vystředění okraji, ne translate(-50%, -50%) – viz detail zakázky níž (rozmazaný text ve WebKitu).
@@ -347,6 +369,7 @@ export function NovaZakazkaPanel({
           </div>
         )}
       </div>
+      {!novyVzhled && !isNarrow && pruhKroku}
       {hasBranches && (
         <select
           className="ui-input"
@@ -370,26 +393,7 @@ export function NovaZakazkaPanel({
         auto={firmaPodlePravidel ? { jeVybrana: newDraft.firmaId === undefined, onVyber: () => setNewDraft((p) => { const { firmaId: _f, ...bez } = p; return bez; }) } : undefined}
       />
       <Button variant="soft" iconOnly icon={<XIcon size={16} />} aria-label="Zavřít" title="Zavřít (rozpracované údaje zůstanou uložené)" onClick={closeNewOrder} />
-      {novyVzhled && (
-        <nav className="zk-kroky" aria-label="Kroky příjmu">
-          {kroky.map((k, i) => (
-            <button
-              key={k.id}
-              type="button"
-              className="zk-krok"
-              data-stav={k.stav}
-              data-krok={k.id}
-              onClick={() => sjetNaKrok(k.cil)}
-              title={k.stav === "hotovo" ? "Vyplněno – přejít na krok" : k.stav === "nepovinne" ? "Nepovinné – přejít na krok" : "Chybí povinné údaje – přejít na krok"}
-            >
-              <span className="zk-krok__cislo" aria-hidden="true">{k.stav === "hotovo" ? <CheckIcon size={12} /> : i + 1}</span>
-              <span className="zk-krok__nazev">{k.nazev}</span>
-              {k.shrnuti && <span className="zk-krok__shrnuti">{k.shrnuti}</span>}
-              <span className="zk-krok__stav">{k.stav === "hotovo" ? "vyplněno" : k.stav === "nepovinne" ? "nepovinné" : "chybí údaje"}</span>
-            </button>
-          ))}
-        </nav>
-      )}
+      {novyVzhled && pruhKroku}
     </div>
 
     <div ref={newOrderBodyRef} style={{ marginTop: 14, display: "grid", gap: 14 }}>
