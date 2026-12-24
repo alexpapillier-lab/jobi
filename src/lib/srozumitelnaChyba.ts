@@ -25,6 +25,15 @@ const PREKLADY: [RegExp, string][] = [
   [/JWT expired|invalid JWT|Invalid Refresh Token(?:: [\w ]+)?|Auth session missing!?/gi, "přihlášení vypršelo, přihlaste se prosím znovu"],
   [/JSON object requested, multiple \(or no\) rows returned|Cannot coerce the result to a single JSON object/gi, "záznam se nenašel – buď ho mezitím někdo smazal, nebo k němu nemáte přístup"],
   [/Edge Function returned a non-2xx status code/gi, `server požadavek odmítl, ${ZNOVU}`],
+  // Odpovědi našich serverových funkcí.
+  [/\b(?:Unauthorized|Missing authorization header|Missing or invalid authorization header|Invalid authorization header format)\b/g, "přihlášení vypršelo, přihlaste se prosím znovu"],
+  [/\b(?:User is not a member of this service|Not a member of this service)\b/g, "v tomhle servisu nejste členem týmu"],
+  [/\b(?:User must be owner or admin to view team members|Only owner or admin can provision SMS)\b/g, "může to jen majitel nebo správce servisu"],
+  [/\bOnly owner can (?:change another owner's role|assign owner role)/g, "roli majitele může měnit jen majitel servisu"],
+  [/\bOnly root owner can manage services\b|\bForbidden\b/g, PRAVA],
+  [/\bInvalid phone number\b/g, "telefonní číslo není platné"],
+  [/\bMissing (?:or invalid field|required fields?)(?:: [\w, ()]+)?/g, "chybí povinný údaj"],
+  [/\b(?:Internal (?:server )?error|Server configuration error|Method not allowed|Failed to (?:create|check) [a-z ]+)\b/gi, `na serveru se něco pokazilo, ${ZNOVU}`],
   [/(?:AbortError: )?(?:signal is aborted without reason|The (?:user|operation) (?:was )?aborted(?: a request)?|Fetch is aborted)/gi, `požadavek se přerušil, ${ZNOVU}`],
 ];
 

@@ -29,6 +29,12 @@ describe("srozumitelnaChyba", () => {
       expect(s).toMatch(/^Chyba: [a-zčďěňřšťůžáéíóúý]/);
     }
   });
+  it("odpovědi serverových funkcí", () => {
+    expect(srozumitelnaChyba("Unauthorized")).toBe("Přihlášení vypršelo, přihlaste se prosím znovu");
+    expect(srozumitelnaChyba("Missing required fields: serviceId, userId")).toBe("Chybí povinný údaj");
+    expect(srozumitelnaChyba("SMS neodešla: Internal error")).toBe("SMS neodešla: na serveru se něco pokazilo, zkuste to prosím znovu");
+    expect(srozumitelnaChyba("Only owner can change another owner's role")).toBe("Roli majitele může měnit jen majitel servisu");
+  });
   it("českou hlášku nemění", () => {
     const s = "Zakázku se nepodařilo uložit. Zkuste to znovu (kód 42).";
     expect(srozumitelnaChyba(s)).toBe(s);
