@@ -45,6 +45,7 @@ export {
   cenaBezDph,
   nazevPolozkySModelem,
   oznaceniZakazky,
+  denPlneniText,
   nazevRadkuZakazky,
   polozkaZOpravy,
   polozkyFakturyZeZakazky,

@@ -5,6 +5,7 @@ import {
   cenaBezDph,
   datumVydaniZakazky,
   jeFiremniZakaznik,
+  denPlneniText,
   nazevRadkuZakazky,
   obdobiOdDo,
   obdobiZMesice,
@@ -153,10 +154,10 @@ describe("položky a součty", () => {
   const platce = { sazba: sazbaProNovouPolozku({ vatPayer: true, defaultVatRate: 21 }), cenySDph: false };
   const neplatce = { sazba: sazbaProNovouPolozku({ vatPayer: false, defaultVatRate: 21 }), cenySDph: true };
 
-  it("řádek za zakázku: číslo · zařízení · opravy, cena po slevě", () => {
+  it("řádek za zakázku: číslo · den plnění · zařízení · opravy, cena po slevě", () => {
     const z = zakazka({ code: "SRV26000123", opravy: [{ name: "Displej", price: 2000 }, { name: "Baterie", price: 1000 }], discountType: "amount", discountValue: 500 });
     const polozky = sestavPolozky(vyber([z]).kandidati, platce);
-    expect(polozky).toEqual([{ name: "Zakázka SRV26000123 · iPhone 13 · Displej, Baterie", qty: 1, unit: "ks", unit_price: 2500, vat_rate: 21 }]);
+    expect(polozky).toEqual([{ name: "Zakázka SRV26000123 · plnění 10. 9. 2026 · iPhone 13 · Displej, Baterie", qty: 1, unit: "ks", unit_price: 2500, vat_rate: 21 }]);
   });
 
   it("neplátce DPH má sazbu 0 a cenu beze změny", () => {
@@ -189,9 +190,9 @@ describe("položky a součty", () => {
     const vybrane = vyber([z]).kandidati;
     const polozky = sestavPolozky(vybrane, platce, true);
     expect(polozky.map((p) => p.name)).toEqual([
-      "Zakázka SRV26000200 · iPhone 13 · Diagnostika",
-      "Zakázka SRV26000200 · iPhone 13 · Mikropájení (Petr)",
-      "Zakázka SRV26000200 · Sleva",
+      "Zakázka SRV26000200 · plnění 10. 9. 2026 · iPhone 13 · Diagnostika",
+      "Zakázka SRV26000200 · plnění 10. 9. 2026 · iPhone 13 · Mikropájení (Petr)",
+      "Zakázka SRV26000200 · plnění 10. 9. 2026 · Sleva",
     ]);
     expect(polozky[1]).toMatchObject({ qty: 1.5, unit: "h", unit_price: 1200 });
     expect(polozky[2].unit_price).toBe(-230);
@@ -202,9 +203,17 @@ describe("položky a součty", () => {
     expect(polozky.every((p) => p.qty > 0)).toBe(true);
   });
 
+  it("den plnění je pražský den vydání, bez data se vynechá", () => {
+    // 23:30 UTC 30. 11. je v Praze už 1. 12.
+    expect(denPlneniText("2026-11-30T23:30:00Z")).toBe("plnění 1. 12. 2026");
+    expect(denPlneniText(null)).toBe("");
+    expect(denPlneniText("nesmysl")).toBe("");
+    expect(nazevRadkuZakazky(zakazka({ code: "SRV1" }))).toBe("Zakázka SRV1 · iPhone 13 · Výměna displeje");
+  });
+
   it("dlouhý název se ořízne pod limit účetnictví", () => {
     const z = zakazka({ opravy: Array.from({ length: 30 }, (_, i) => ({ name: `Oprava číslo ${i + 1}`, price: 100 })) });
-    const nazev = nazevRadkuZakazky(z);
+    const nazev = nazevRadkuZakazky(z, "2026-12-24T10:00:00Z");
     expect(nazev.length).toBeLessThanOrEqual(MAX_NAZEV_POLOZKY);
     expect(nazev.endsWith("…")).toBe(true);
   });
