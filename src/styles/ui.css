@@ -460,6 +460,22 @@ label.ui-setting-row { cursor: pointer; }
   div.ui-setting-row > .ui-setting-row__control {
     justify-content: flex-start;
   }
+  /* Telefon: na nižší tlačítko se prstem špatně trefuje. */
+  .ui-btn--sm,
+  .ui-segmented__option,
+  .zk-razeni,
+  .ui-dotyk {
+    min-height: 34px;
+  }
+  .ui-btn--icon.ui-btn--sm,
+  .ui-dotyk--ikona {
+    min-width: 34px;
+  }
+  /* Velikost má v řádku seznamu přímo na sobě. */
+  .zk-tisk {
+    min-width: 34px !important;
+    min-height: 34px !important;
+  }
 }
 
 /* --------------------------------------------------------------------------

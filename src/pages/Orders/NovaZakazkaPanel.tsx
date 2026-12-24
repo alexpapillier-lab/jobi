@@ -327,6 +327,9 @@ export function NovaZakazkaPanel({
   <div
     // Rozdělaná práce: tichá obnova webu (lib/aktualizaceWebu) čeká, dokud je panel otevřený.
     data-jobi-rozdelano={isNewOpen ? "" : undefined}
+    // Zavřený panel je jen průhledný. Bez inert do něj vedl Tab a Enter uměl
+    // potvrdit neviditelné tlačítko; čtečka ho četla jako součást stránky.
+    inert={!isNewOpen}
     className={`zk-prijem${novyVzhled ? "" : " zk-prijem--puvodni"}`}
     style={{
       position: "fixed",

@@ -145,7 +145,7 @@ export function Odmeny({ activeServiceId, onOpenTicket, onOtevritNastaveni, pokl
 
       <div style={{ ...popisek, marginTop: -8, lineHeight: 1.5 }}>
         {vetaPobocky && <span data-testid="odmeny-pobocka" style={{ color: data?.pobockaNeumi ? "var(--text)" : "var(--muted)", marginRight: 10 }}>{vetaPobocky}</span>}
-        <button type="button" aria-expanded={napoveda} onClick={() => setNapoveda((n) => !n)} style={{ ...odkaz, fontWeight: 500, textDecoration: "underline" }}>Jak odměny fungují?</button>
+        <button type="button" className="ui-dotyk" aria-expanded={napoveda} onClick={() => setNapoveda((n) => !n)} style={{ ...odkaz, fontWeight: 500, textDecoration: "underline" }}>Jak odměny fungují?</button>
         {napoveda && data && (
           <div style={{ marginTop: 6, padding: 10, borderRadius: 10, border, background: "var(--panel)", color: "var(--text)" }}>
             Prémie za opravy nabídnuté zákazníkovi navíc. Oprava označená na zakázce „Nabídnuto navíc“ se připíše sama {kdyPripiseOdmenu(data.kdy.rezim, data.kdy.stavNazev)}.
