@@ -444,3 +444,39 @@ describe("přehled EET po firmách", () => {
     expect(krokyEet({ ...zaklad, prostredi: "produkce", certCn: "CZ00000019", certPlatnyDo: "2029-12-01T00:00:00Z" }, [], 0, ted)[3]).toMatchObject({ hotovo: false, text: "chybí certifikát firmy" });
   });
 });
+
+describe("připraveno na ostrý provoz (ostrý certifikát ve zkušebním režimu)", () => {
+  const zaklad = { id: "n1", firmaId: null, branchId: null, rezim: "jobi" as const, prostredi: "playground" as const, eic: "CZ12345678", aktivniOd: null, externiNazev: null, dyskoEvidovat: true, certCn: "CZ12345678", certPlatnyOd: null, certPlatnyDo: "2029-12-01T00:00:00Z", certNahranAt: null };
+  const ted = new Date("2026-12-24T10:00:00Z");
+
+  it("pozná jen zkušební režim s ostrým certifikátem", async () => {
+    const { pripravenoNaOstry } = await import("./eet");
+    expect(pripravenoNaOstry(zaklad)).toBe(true);
+    expect(pripravenoNaOstry({ ...zaklad, certCn: "CZ00000019" })).toBe(false); // testovací certifikát = zkušební provoz
+    expect(pripravenoNaOstry({ ...zaklad, certCn: null })).toBe(false);
+    expect(pripravenoNaOstry({ ...zaklad, prostredi: "produkce" })).toBe(false);
+    expect(pripravenoNaOstry({ ...zaklad, rezim: "vypnuto" })).toBe(false);
+  });
+
+  it("přehled: zkušební platba není potřeba, ostrý provoz čeká na zapnutí", async () => {
+    const { krokyEet } = await import("./eet");
+    const k = krokyEet(zaklad, [{ nastaveniId: "n1", branchId: null, idJednotky: "11" }], 0, ted);
+    expect(k[2]).toMatchObject({ klic: "zkouska", nepotrebny: true, hotovo: false, text: "není potřeba" });
+    expect(k[3]).toMatchObject({ klic: "ostry", hotovo: false, text: "připraveno, čeká na zapnutí" });
+    // dřívější zkušební platby (před ostrým certifikátem) se dál počítají jako prošlá zkouška
+    expect(krokyEet(zaklad, [], 23, ted)[2]).toMatchObject({ hotovo: true, text: "prošla (23×)" });
+    // testovací certifikát: zkouška se dál čeká
+    expect(krokyEet({ ...zaklad, certCn: "CZ00000019" }, [], 0, ted)[2]).toMatchObject({ hotovo: false, text: "zatím žádná" });
+  });
+
+  it("ostrý certifikát se na zkušební prostředí neposílá", async () => {
+    const { odesliTrzbu, TEXT_PLAYGROUND_JEN_TESTOVACI } = await import("../../supabase/functions/_shared/eetOdeslani.ts");
+    let volano = 0;
+    const v = await odesliTrzbu(
+      { id: "t1", nastaveni_id: "n1", service_id: "s1", prostredi: "playground", eic: "CZ12345678", id_jednotky: "11", id_pokl: "P1", porad_cis: "2026/1", dat_trzby: "2026-12-24T10:00:00+01:00", celk_trzba: 100, druh: "trzba", prvni_odeslano_at: null } as never,
+      { nactiCertifikat: async () => ({ klic: "x", cert: "y", cn: "CZ12345678" }) as never, fetch: (async () => { volano++; return new Response(""); }) as never, produkcePovolena: false } as never,
+    );
+    expect(v).toMatchObject({ vysledek: "odlozeno", text: TEXT_PLAYGROUND_JEN_TESTOVACI });
+    expect(volano).toBe(0);
+  });
+});

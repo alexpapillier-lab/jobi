@@ -128,6 +128,7 @@ export function eicPoNahrani(
 }
 
 export const TEXT_PRODUKCE_ZAKAZANA = "Odesílání do ostré EET zatím není v Jobi zapnuté – tržba počká.";
+export const TEXT_PLAYGROUND_JEN_TESTOVACI = "Zkušební prostředí přijímá jen testovací certifikát – s ostrým certifikátem se do zapnutí ostré evidence nic neposílá.";
 export const TEXT_CHYBI_JEDNOTKA = "Chybí číslo evidenční jednotky – doplňte ho v Nastavení → EET.";
 export const TEXT_CHYBI_CERTIFIKAT = "Chybí certifikát EET – nahrajte ho v Nastavení → EET.";
 
@@ -169,6 +170,10 @@ export async function odesliTrzbu(t: TrzbaKOdeslani, z: Zavislosti): Promise<Vys
     // Text jde do eet_trzby.chyba_text a eet_pokusy – EIČ fyzické osoby (rodné číslo) jen zkráceně.
     return odmitnuto(`Certifikát EET patří ${eicProZobrazeni(cert.cn)}, tržba je za ${eicProZobrazeni(t.eic)} – nahrajte certifikát této firmy.`);
   }
+  // Pojistka: zkušební prostředí přijímá jen veřejné testovací certifikáty. Ostrý
+  // certifikát se tam neposílá (tržba by skončila chybou, kterou obsluha nevyřeší).
+  // Databáze takové tržby vůbec nezakládá (eet_jen_pripraveno); tohle kryje souběh.
+  if (t.prostredi === "playground" && cert.cn && !TESTOVACI_EIC.has(cert.cn)) return odlozeno(TEXT_PLAYGROUND_JEN_TESTOVACI);
   // Zkušební provoz s veřejným testovacím certifikátem: EIČ firmy na Playground nejde.
   // Jen ve zprávě – kontrola před odesláním (predOdeslanim) dál porovnává uložená Data tržby.
   const zprava: EetData = cert.cn && cert.cn !== t.eic ? { ...data, eicPopl: cert.cn } : data;
