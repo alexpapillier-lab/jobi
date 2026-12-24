@@ -29,7 +29,7 @@ import { useDnesData, usePridelovaniTechnika } from "./Dnes/useDnesData";
 import { nactiRozsahDnes, ulozRozsahDnes } from "./Dnes/predvolby";
 import { useObjednavky, zalozitZakazkuZObjednavky, StitekObjednavky } from "./Orders/PrichoziObjednavky";
 import { jeOtevrena, popisDopravy, sledovaciOdkazy } from "../lib/objednavky";
-import { pocetDni, pozadejFiltrDlouho, spoctiZapomenute } from "../lib/dniVeStavu";
+import { mesicBezeZmeny, pocetDni, pozadejFiltrDlouho, spoctiZapomenute, VYPNUTO_DNI_VE_STAVU } from "../lib/dniVeStavu";
 
 /**
  * Dnes – jedna obrazovka pro technika bez klikání.
@@ -170,6 +170,9 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
     () => spoctiZapomenute(zakazky, nastaveniDniVeStavu, statuses.map((s) => s.key), ted),
     [zakazky, nastaveniDniVeStavu, statuses, ted],
   );
+  // Servis bez nastaveného hlídání: aspoň to, na co měsíc nikdo nesáhl.
+  // Výchozí konstanta = nastavení se ještě nenačetlo, karta by jen problikla.
+  const bezeZmeny = useMemo(() => nastaveniDniVeStavu === VYPNUTO_DNI_VE_STAVU ? [] : mesicBezeZmeny(zakazky, nastaveniDniVeStavu, ted), [zakazky, nastaveniDniVeStavu, ted]);
   const pocetZapomenutych = zapomenute.reduce((a, z) => a + z.pocet, 0);
   const nazevPripraveno = useMemo(() => {
     const k = [...role.kPrevzeti][0];
@@ -502,6 +505,20 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
                 />
               )),
             ]}
+          </SekceKarta>
+        )}
+
+        {!nacitam && bezeZmeny.length > 0 && (
+          <SekceKarta
+            dataTour="dnes-beze-zmeny"
+            titulek="Měsíc beze změny"
+            popis="Rozpracované zakázky, které 30 dní nikdo nepřepnul do jiného stavu. Nejstarší jsou první."
+            pocet={bezeZmeny.length}
+            ton="warning"
+            prazdno=""
+            akce={<Button variant="ghost" size="sm" title="Nastavit, po kolika dnech v kterém stavu upozornit" onClick={() => otevriStranku("settings", "orders_dni_ve_stavu")}>Nastavit hlídání</Button>}
+          >
+            {bezeZmeny.map(({ zakazka, dni }) => radek(zakazka, pocetDni(dni), "warning"))}
           </SekceKarta>
         )}
 
