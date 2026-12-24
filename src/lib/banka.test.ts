@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ibanZCislaUctu } from "./banka";
+import { ibanSedi, ibanZCislaUctu, upozorneniNaUcet } from "./banka";
 
 describe("ibanZCislaUctu", () => {
   it("odvodí IBAN z příkladu ČNB (19-2000145399/0800 → CZ65 0800 0000 1920 0014 5399)", () => {
@@ -59,5 +59,22 @@ describe("ibanZCislaUctu – hraniční případy", () => {
 
   it("neověřuje modulo 11 českého čísla účtu – nesmyslné číslo projde (nález, nízká)", () => {
     expect(ibanZCislaUctu("1234567891/0100")).not.toBeNull();
+  });
+});
+
+describe("upozorneniNaUcet", () => {
+  it("správný účet i prázdná pole jsou bez upozornění", () => {
+    for (const [u, i] of [["19-2000145399/0800", ""], ["2000145399/0800", "CZ79 0800 0000 0020 0014 5399"], ["", ""], ["", "DE89370400440532013000"], ["CZ6508000000192000145399", ""]]) {
+      expect(upozorneniNaUcet(u, i), u + i).toBeNull();
+    }
+  });
+  it("jedna špatná nebo prohozená číslice", () => {
+    for (const u of ["2000145398/0800", "2000154399/0800", "91-2000145399/0800"]) expect(upozorneniNaUcet(u, ""), u).toMatch(/překlep/);
+    expect(upozorneniNaUcet("", "CZ6508000000192000145398")).toMatch(/IBANu/);
+    expect(ibanSedi("CZ650800000019200014539")).toBe(false);
+  });
+  it("chybějící kód banky a účet, který neodpovídá IBANu", () => {
+    expect(upozorneniNaUcet("2000145399", "")).toMatch(/kód banky/);
+    expect(upozorneniNaUcet("2000145399/0800", "CZ6508000000192000145399")).toMatch(/jinému účtu/);
   });
 });

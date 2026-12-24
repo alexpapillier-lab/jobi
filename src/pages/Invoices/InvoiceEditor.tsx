@@ -1,3 +1,4 @@
+import { UpozorneniNaUcet } from "../../components/UpozorneniNaUcet";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Button, Card, Input, Label, MenuItem, Segmented } from "../../components/ui";
 import { SectionHeading } from "../../components/SectionHeading";
@@ -455,6 +456,7 @@ export function InvoiceEditor({
               <Field label="IBAN" value={invoice.supplier_iban || ""} onChange={(v) => updateField("supplier_iban", v)} />
               <Field label="SWIFT" value={invoice.supplier_swift || ""} onChange={(v) => updateField("supplier_swift", v)} />
             </FieldGrid>
+            <UpozorneniNaUcet ucet={invoice.supplier_bank_account} iban={invoice.supplier_iban} />
           </Collapsible>
 
           {/* Poznámky */}

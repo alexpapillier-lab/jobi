@@ -102,7 +102,9 @@ function generateSpaydString(inv: Invoice): string {
   parts.push(`ACC:${iban}`);
   parts.push(`AM:${inv.total.toFixed(2)}`);
   parts.push(`CC:${(inv.currency || "").trim() || "CZK"}`);
-  if (inv.variable_symbol) parts.push(`X-VS:${inv.variable_symbol}`);
+  // Banky berou nejvýš 10 číslic; písmena nebo pomlčky by zneplatnily celý kód.
+  const vs = (inv.variable_symbol || "").replace(/\D/g, "").slice(0, 10);
+  if (vs) parts.push(`X-VS:${vs}`);
   const nazev = inv.kind === "proforma" ? "Zálohová faktura" : "Faktura";
   const msg = `${nazev} ${inv.number || ""}`.trim();
   if (msg) parts.push(`MSG:${msg}`);

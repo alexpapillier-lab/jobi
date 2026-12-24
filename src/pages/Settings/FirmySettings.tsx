@@ -1,3 +1,4 @@
+import { UpozorneniNaUcet } from "../../components/UpozorneniNaUcet";
 import { useState } from "react";
 import { Button, Card, Pill } from "../../components/ui";
 import { SectionHeading } from "../../components/SectionHeading";
@@ -174,6 +175,7 @@ export function FirmySettings({ activeServiceId, hlavniFirma }: { activeServiceI
               {pole("iban", "IBAN", { placeholder: "CZ…" })}
               {pole("swift", "SWIFT")}
             </div>
+            <UpozorneniNaUcet ucet={editace.bankAccount} iban={editace.iban} />
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
               <Button variant="soft" onClick={() => setEditace(null)} disabled={ukladam}>Zrušit</Button>
               <Button data-tour="firmy-ulozit" variant="primary" onClick={() => void uloz()} disabled={ukladam}>{ukladam ? "Ukládám…" : "Uložit firmu"}</Button>
