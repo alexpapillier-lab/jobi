@@ -2,6 +2,7 @@ import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
 import { srozumitelnaChyba } from "../lib/srozumitelnaChyba";
 import { nactiServiceConfig } from "../lib/serviceSettingsSync";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePriPrepnutiServisu } from "../hooks/usePriPrepnutiServisu";
 import { Button } from "../components/ui";
 import { showToast, showPersistentToast, removeToast } from "../components/Toast";
 import { SearchIcon, XIcon } from "../components/icons";
@@ -189,6 +190,14 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
       if (nonFinalKeys.length > 0) setSelectedStatusKeys(new Set(nonFinalKeys));
     }
   }, [statuses]);
+
+  // Stavy a technici jsou v každém servisu jiní – starý filtr by zakázky nového skryl.
+  usePriPrepnutiServisu(activeServiceId, () => {
+    hasInitializedFilter.current = false;
+    setSelectedStatusKeys(new Set());
+    setTechnik(null);
+    setHledat("");
+  });
 
   /**
    * Kalendář zůstává po první návštěvě připojený (App ho jen schová), takže
