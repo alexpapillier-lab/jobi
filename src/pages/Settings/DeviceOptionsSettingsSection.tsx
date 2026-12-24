@@ -110,7 +110,7 @@ export function DeviceOptionsSettingsSection({ activeServiceId }: { activeServic
             {options.deviceConditions.map((item, idx) => (
               <div key={idx} style={rowStyle}>
                 <span style={{ color: "var(--text)", fontSize: 13 }}>{item}</span>
-                <button type="button" onClick={() => removeCondition(idx)} style={{ padding: "4px 8px", fontSize: 11, border: "none", background: "var(--panel-2)", color: "var(--muted)", borderRadius: 6, cursor: "pointer" }}>Odstranit</button>
+                <button type="button" onClick={() => removeCondition(idx)} className="ui-dotyk" style={{ padding: "4px 8px", fontSize: 11, border: "none", background: "var(--panel-2)", color: "var(--muted)", borderRadius: 6, cursor: "pointer" }}>Odstranit</button>
               </div>
             ))}
           </div>
@@ -125,7 +125,7 @@ export function DeviceOptionsSettingsSection({ activeServiceId }: { activeServic
             {options.deviceAccessories.map((item, idx) => (
               <div key={idx} style={rowStyle}>
                 <span style={{ color: "var(--text)", fontSize: 13 }}>{item}</span>
-                <button type="button" onClick={() => removeAccessory(idx)} style={{ padding: "4px 8px", fontSize: 11, border: "none", background: "var(--panel-2)", color: "var(--muted)", borderRadius: 6, cursor: "pointer" }}>Odstranit</button>
+                <button type="button" onClick={() => removeAccessory(idx)} className="ui-dotyk" style={{ padding: "4px 8px", fontSize: 11, border: "none", background: "var(--panel-2)", color: "var(--muted)", borderRadius: 6, cursor: "pointer" }}>Odstranit</button>
               </div>
             ))}
           </div>

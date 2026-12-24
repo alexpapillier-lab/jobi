@@ -131,7 +131,8 @@ export function SloucitZakazniky({ open, activeServiceId, cil: cilVychozi, zdroj
         role="dialog"
         aria-modal="true"
         aria-label="Sloučit zákazníky"
-        aria-hidden={!open}
+        // Zavřené okno je jen průhledné; inert do něj nepustí klávesnici ani čtečku.
+        inert={!open}
         className="zk-okno"
         data-otevreno={open ? "true" : "false"}
         data-slouceni={open ? "otevreno" : "zavreno"}

@@ -144,7 +144,8 @@ export function ZakaznikFormular({ open, rezim, vychozi, ukladam, onUlozit, onZa
         role="dialog"
         aria-modal="true"
         aria-label={nadpis}
-        aria-hidden={!open}
+        // Zavřené okno je jen průhledné; inert do něj nepustí klávesnici ani čtečku.
+        inert={!open}
         className="zk-okno"
         data-otevreno={open ? "true" : "false"}
         data-upravy-zakaznika={open ? "otevreno" : "zavreno"}

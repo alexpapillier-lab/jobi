@@ -268,8 +268,9 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
           type="button"
           onClick={() => void schovat()}
           title="Skrýt první kroky"
+          className="ui-dotyk ui-dotyk--ikona"
           aria-label="Skrýt první kroky"
-          style={{ border: "none", background: "transparent", color: "var(--muted)", cursor: "pointer", display: "inline-flex", padding: 4 }}
+          style={{ border: "none", background: "transparent", color: "var(--muted)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 4 }}
         >
           <XIcon size={16} />
         </button>
@@ -325,7 +326,7 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
                   <button
                     type="button"
                     onClick={() => (k.odkaz ? window.open(k.odkaz, "_blank", "noopener") : jdi(k.cil))}
-                    style={{ padding: "5px 12px", borderRadius: 999, border: "1px solid var(--accent)", background: "var(--panel)", color: "var(--accent)", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
+                    className="ui-dotyk" style={{ padding: "5px 12px", borderRadius: 999, border: "1px solid var(--accent)", background: "var(--panel)", color: "var(--accent)", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
                   >
                     {k.akce ?? "Otevřít"}
                   </button>
