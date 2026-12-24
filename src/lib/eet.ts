@@ -30,6 +30,8 @@ export type EetNastaveni = {
   certPlatnyOd: string | null;
   certPlatnyDo: string | null;
   certNahranAt: string | null;
+  /** Od kdy běží ostrá evidence; v budoucnosti u zkušebního režimu = naplánované zapnutí. */
+  ostryOd?: string | null;
 };
 
 export type EetJednotka = { nastaveniId: string; branchId: string | null; idJednotky: string };
@@ -114,6 +116,69 @@ export function pripravenoNaOstry(n: Pick<EetNastaveni, "rezim" | "prostredi" | 
 }
 
 export const TEXT_PRIPRAVENO = "Připraveno na ostrý provoz, do zapnutí se nic neposílá.";
+export const TEXT_ODESILANI_NEPOVOLENO = "Odesílání finanční správě zatím není v Jobi povolené. Ostré tržby počkají ve frontě a odešlou se samy, jakmile ho provozovatel Jobi povolí.";
+
+export const TEXT_OSTRA_BEZ_CERTIFIKATU = "Chybí certifikát firmy – ostré tržby čekají a neodešlou se, dokud ho správce nenahraje v Nastavení → EET.";
+
+/** Ostrá evidence běží, ale certifikát firmy chybí nebo je nahraný jen testovací. */
+export function ostraBezCertifikatu(n: Pick<EetNastaveni, "rezim" | "prostredi" | "certCn">): boolean {
+  return n.rezim === "jobi" && n.prostredi === "produkce" && (!n.certCn || testovaciCertifikat(n));
+}
+
+/** Výchozí začátek ostré evidence: povinnost platí od 1. 1. 2027. */
+export const VYCHOZI_DEN_OSTRE = "2027-01-01";
+
+/** Posun pražského času proti UTC v daném okamžiku (minuty; zima 60, léto 120). */
+function posunPrahy(okamzik: number): number {
+  const c = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Prague", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(new Date(okamzik));
+  const h = (t: string) => Number(c.find((x) => x.type === t)?.value);
+  return Math.round((Date.UTC(h("year"), h("month") - 1, h("day"), h("hour"), h("minute"), h("second")) - okamzik) / 60000);
+}
+
+/**
+ * Půlnoc (začátek dne) pražského času jako okamžik v UTC – nezávisle na tom,
+ * v jakém pásmu běží zařízení. Např. 2027-01-01 → 2026-12-31T23:00:00.000Z.
+ * Vrací null pro neplatné datum.
+ */
+export function pulnocPraha(den: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(den);
+  if (!m) return null;
+  const utc = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  if (new Date(utc).toISOString().slice(0, 10) !== den) return null;
+  const okamzik = utc - posunPrahy(utc) * 60000;
+  // Posun se počítá v cílovém okamžiku (kvůli dnům se změnou času).
+  return new Date(utc - posunPrahy(okamzik) * 60000).toISOString();
+}
+
+/** Čas zapnutí česky v pražském čase, např. „1. 1. 2027 v 0:00“. */
+export function casZapnuti(iso: string): string {
+  const d = new Date(iso);
+  const den = d.toLocaleDateString("cs-CZ", { timeZone: "Europe/Prague", day: "numeric", month: "numeric", year: "numeric" });
+  const cas = d.toLocaleTimeString("cs-CZ", { timeZone: "Europe/Prague", hour: "numeric", minute: "2-digit" });
+  return `${den} v ${cas}`;
+}
+
+/** Ostrá evidence je naplánovaná a ještě nezačala (zkušební režim s časem zapnutí). */
+export function naplanovanaOstra(n: Pick<EetNastaveni, "rezim" | "prostredi" | "ostryOd">): boolean {
+  return n.rezim === "jobi" && n.prostredi === "playground" && !!n.ostryOd;
+}
+
+/**
+ * Proč poplatník ještě nemůže do ostré evidence; null = připraven. Zrcadlo
+ * eet_ostra_prekazka v databázi (ta rozhoduje, tady jen pro tlačítko a text).
+ */
+export function ostraPrekazka(n: EetNastaveni, jednotky: readonly EetJednotka[], od: Date | null = null, ted = new Date()): string | null {
+  if (n.rezim !== "jobi") return "Firma tržby v Jobi neeviduje.";
+  if (n.prostredi === "produkce") return "Ostrá evidence už běží.";
+  if (!n.certCn) return "Chybí certifikát.";
+  if (testovaciCertifikat(n)) return "Nahraný je testovací certifikát – nahrajte certifikát firmy z DIS+.";
+  const hranice = Math.max(ted.getTime(), od?.getTime() ?? 0);
+  if (!n.certPlatnyDo || new Date(n.certPlatnyDo).getTime() <= hranice) return "Certifikát vypršel nebo vyprší dřív, než má ostrá evidence začít.";
+  if (!n.eic) return "Chybí EIČ.";
+  if (n.certCn !== n.eic) return "Certifikát patří jinému EIČ, než má firma vyplněné.";
+  if (!jednotky.some((j) => j.nastaveniId === n.id && j.idJednotky.trim())) return "Chybí číslo provozovny.";
+  return null;
+}
 
 /** nepotrebny = krok se u tohoto poplatníka nedělá (nezobrazuje se jako chybějící ani hotový). */
 export type EetKrok = { klic: "certifikat" | "provozovna" | "zkouska" | "ostry"; nazev: string; hotovo: boolean; text: string; nepotrebny?: boolean };
@@ -139,7 +204,7 @@ export function krokyEet(n: EetNastaveni, jednotky: readonly EetJednotka[], zkus
     pripraveno && zkusebnich === 0
       ? { klic: "zkouska", nazev: "Zkušební platba", hotovo: false, nepotrebny: true, text: "není potřeba" }
       : { klic: "zkouska", nazev: "Zkušební platba", hotovo: zkusebnich > 0 || ostry, text: zkusebnich > 0 ? `prošla (${zkusebnich}×)` : ostry ? "přeskočena" : "zatím žádná" },
-    { klic: "ostry", nazev: "Ostrý provoz", hotovo: ostry && certOk && !testovaci, text: ostry ? (testovaci ? "chybí certifikát firmy" : "zapnutý") : pripraveno && certOk ? "připraveno, čeká na zapnutí" : "zatím zkušební" },
+    { klic: "ostry", nazev: "Ostrý provoz", hotovo: ostry && certOk && !testovaci, text: ostry ? (testovaci ? "chybí certifikát firmy" : "zapnutý") : pripraveno && n.ostryOd ? `zapne se ${casZapnuti(n.ostryOd)}` : pripraveno && certOk ? "připraveno, čeká na zapnutí" : "zatím zkušební" },
   ];
 }
 
@@ -183,6 +248,7 @@ export function mapNastaveni(r: Record<string, unknown>): EetNastaveni {
     certPlatnyOd: strN(r.cert_platny_od),
     certPlatnyDo: strN(r.cert_platny_do),
     certNahranAt: strN(r.cert_nahran_at),
+    ostryOd: strN(r.ostry_od),
   };
 }
 
@@ -298,6 +364,37 @@ export async function nahratCertifikatEet(nastaveniId: string, soubor: File, hes
   let s = "";
   for (let i = 0; i < bajty.length; i += 0x8000) s += String.fromCharCode(...bajty.subarray(i, i + 0x8000));
   return volatEet({ action: "certifikat", nastaveniId, p12: btoa(s), heslo, ...(prepsatEic ? { prepsatEic: true } : {}) }, "Certifikát se nepodařilo nahrát.");
+}
+
+export type VysledekZapnuti = { nastaveniId: string; zapnuto: boolean; od: string | null; duvod: string | null };
+
+/**
+ * Zapne ostrou evidenci (od = null hned, jinak naplánuje). nastaveniIds = null
+ * znamená všechny poplatníky servisu ve zkušebním režimu; server u každého
+ * ověří připravenost a nepřipravené vrátí s důvodem.
+ */
+export async function zapnoutOstrouEet(serviceId: string, nastaveniIds: readonly string[] | null, od: string | null): Promise<VysledekZapnuti[]> {
+  if (!supabase) throw new Error("Není připojení k databázi.");
+  const { data, error } = await db().rpc("eet_zapnout_ostrou", { p_service_id: serviceId, p_nastaveni_ids: nastaveniIds ? [...nastaveniIds] : null, p_od: od });
+  if (error) throw chyba(error, "Ostrou evidenci se nepodařilo zapnout.");
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({ nastaveniId: str(r.nastaveni_id), zapnuto: r.zapnuto === true, od: strN(r.od), duvod: strN(r.duvod) }));
+}
+
+export async function zrusitPlanOstreEet(serviceId: string, nastaveniId: string): Promise<boolean> {
+  if (!supabase) throw new Error("Není připojení k databázi.");
+  const { data, error } = await db().rpc("eet_zrusit_plan_ostre", { p_service_id: serviceId, p_nastaveni_id: nastaveniId });
+  if (error) throw chyba(error, "Plán se nepodařilo zrušit.");
+  return data === true;
+}
+
+/** Je v Jobi povolené odesílání do ostré EET? null = nepodařilo se zjistit. */
+export async function nactiOstreOdesilaniEet(serviceId: string): Promise<boolean | null> {
+  try {
+    const r = await volatEet<{ ostreOdesilaniPovoleno?: unknown }>({ action: "stav", serviceId }, "Stav EET se nepodařilo načíst.");
+    return typeof r.ostreOdesilaniPovoleno === "boolean" ? r.ostreOdesilaniPovoleno : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function smazatCertifikatEet(nastaveniId: string): Promise<void> {

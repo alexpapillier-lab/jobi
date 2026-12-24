@@ -438,7 +438,7 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
       />
 
       {/* EET: ostrý certifikát, ale ostrá evidence ještě neběží – klidná informace, nic k řešení. */}
-      {eetAktivni && <EetPripraveno nastaveni={eetNastaveni} />}
+      {eetAktivni && <EetPripraveno serviceId={activeServiceId} nastaveni={eetNastaveni} />}
 
       {/* EET: platby firmy bez nastavené EET se neevidují – říct to, ne mlčet. */}
       {eetAktivni && activeServiceId && <EetNeevidovano serviceId={activeServiceId} verze={eetVerze} firmy={firmy} pobocky={branches} />}
