@@ -72,9 +72,12 @@ let apiStartError: string | null = null;
  */
 async function printPdfElectronWindows(
   pdfBuffer: Buffer,
-  printerName?: string
+  printerName?: string,
+  copies = 1
 ): Promise<string> {
   if (pdfBuffer.length === 0) throw new Error("PDF je prázdný");
+  // Počet kopií z nastavení servisu (Tiskárna → Počet kopií); vždy 1–10.
+  const kopii = Number.isInteger(copies) && copies > 1 ? Math.min(copies, 10) : 1;
 
   const tmpPath = path.join(os.tmpdir(), `jobidocs-print-${Date.now()}.pdf`);
   await fs.writeFile(tmpPath, pdfBuffer);
@@ -95,6 +98,7 @@ async function printPdfElectronWindows(
           silent: true,
           printBackground: true,
           ...(printerName ? { deviceName: printerName } : {}),
+          ...(kopii > 1 ? { copies: kopii } : {}),
         },
         (success, failureReason) => {
           if (success) resolve();
