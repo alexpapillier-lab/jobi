@@ -231,7 +231,8 @@ test("faktura ze zakázky firmy: odběratel je firma a DIČ se vezme z karty", a
   await expect(karta.getByRole("heading", { name: osoba })).toBeVisible({ timeout: 20_000 });
 
   await karta.getByRole("button", { name: "+ Nová zakázka" }).click();
-  await expect(page.getByPlaceholder("Jan Novák")).toHaveValue(osoba, { timeout: 20_000 });
+  // Známý zákazník se ukáže jako karta, ne jako políčko se jménem.
+  await expect(page.getByTitle("Vybrat jiného zákazníka nebo zadat nového")).toBeVisible({ timeout: 20_000 });
   await page.getByPlaceholder("Název nebo typ zařízení…").first().fill("MacBook (firma)");
   await page.getByPlaceholder("Výměna displeje, výměna baterie, diagnostika").first().fill("Zakázka z automatického testu");
   await page.getByRole("button", { name: "Vytvořit zakázku" }).click();

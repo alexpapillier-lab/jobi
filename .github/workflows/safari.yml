@@ -41,12 +41,16 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Prohlížeč WebKit
-        # Stahování se občas zasekne (24. 12. 2026 stálo 20 minut) – po čtyřech
-        # minutách se přeruší a zkusí znovu.
+        # Stahování se občas zasekne (24. 12. 2026 stálo 20 minut) – po osmi
+        # minutách se přeruší a zkusí znovu. Přerušený apt-get běží dál a drží
+        # zámek, proto se před dalším pokusem ukončí a rozdělaná instalace dokončí.
         run: |
           for pokus in 1 2 3; do
-            timeout 240 npx playwright install --with-deps webkit && exit 0
+            timeout 480 npx playwright install --with-deps webkit && exit 0
             echo "::warning::Stažení prohlížeče se nepovedlo (pokus $pokus)."
+            sudo pkill -x apt-get || true
+            sleep 3
+            sudo dpkg --configure -a || true
           done
           exit 1
       - name: Proklikání

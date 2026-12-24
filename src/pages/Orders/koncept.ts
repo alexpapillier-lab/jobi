@@ -4,6 +4,7 @@
  * Vyneseno z Orders.tsx beze změny obsahu.
  */
 import { getHandoffOptions } from "../../lib/handoffOptions";
+import { normalizePhone } from "../../lib/phone";
 import type { DeviceRow, NewOrderDraft } from "./typy";
 
 export const NEW_ORDER_DRAFT_KEY = "jobsheet_new_order_draft_v1";
@@ -143,4 +144,66 @@ export function isDraftDirty(d: NewOrderDraft) {
     }
   }
   return false;
+}
+
+/** Zákazník z databáze, jak ho předvyplňuje „+ Nová zakázka“ z karty zákazníka. */
+export type ZakaznikDoKonceptu = {
+  id: string;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  company: string | null;
+  ico: string | null;
+  address_street: string | null;
+  address_city: string | null;
+  address_zip: string | null;
+  note: string | null;
+};
+
+/**
+ * Patří rozepsaná zakázka někomu jinému než tomuhle zákazníkovi?
+ * Samotný zákazník bez zařízení (formulář se jen otevřel a zavřel) se jako
+ * rozepsaná práce nepočítá.
+ */
+export function konceptJinehoZakaznika(d: NewOrderDraft, z: ZakaznikDoKonceptu): boolean {
+  const jiny = d.customerId ? d.customerId !== z.id : d.customerName.trim() !== "" && d.customerName.trim() !== (z.name ?? "").trim();
+  if (!jiny) return false;
+  const bezZakaznika = { ...defaultDraft(), devices: d.devices, diagnosticPhotosBefore: d.diagnosticPhotosBefore };
+  return isDraftDirty(bezZakaznika);
+}
+
+/**
+ * Souhlasy se SMS patří k telefonnímu číslu. Vybere-li se jiný zákazník s jiným
+ * číslem, zaškrtnutí od předchozího se zahodí (předem zaškrtávané druhy se
+ * podle nastavení servisu doplní znovu).
+ */
+export function bezCizichSouhlasu(d: NewOrderDraft, novyTelefon: string | null | undefined): NewOrderDraft {
+  const drive = normalizePhone(d.customerPhone);
+  if (!drive || drive === normalizePhone(novyTelefon ?? "")) return d;
+  return { ...d, smsSouhlasy: undefined, smsSouhlasyPredvyplneno: undefined };
+}
+
+/**
+ * Doplní zákazníka do konceptu. U téhož zákazníka zůstává, co už je napsané,
+ * a doplní se jen prázdná pole. U jiného se vymění všechny údaje najednou:
+ * dřív se vyměnila jen vazba (customerId) a zakázka zákazníka B nesla jméno
+ * a telefon zákazníka A z předchozího otevření formuláře.
+ */
+export function konceptSeZakaznikem(d: NewOrderDraft, z: ZakaznikDoKonceptu): NewOrderDraft {
+  const stejny = d.customerId === z.id;
+  const vyber = (rozepsane: string, zKarty: string | null) => (stejny && rozepsane.trim() ? rozepsane : zKarty ?? "");
+  const customerPhone = vyber(d.customerPhone, z.phone);
+  return {
+    ...bezCizichSouhlasu(d, customerPhone),
+    customerId: z.id,
+    customerName: vyber(d.customerName, z.name),
+    customerPhone,
+    customerEmail: vyber(d.customerEmail, z.email),
+    addressStreet: vyber(d.addressStreet, z.address_street),
+    addressCity: vyber(d.addressCity, z.address_city),
+    addressZip: vyber(d.addressZip, z.address_zip),
+    company: vyber(d.company, z.company),
+    ico: vyber(d.ico, z.ico),
+    customerInfo: vyber(d.customerInfo, z.note),
+  };
 }

@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { bezCizichSouhlasu, defaultDraft, konceptJinehoZakaznika, konceptSeZakaznikem, type ZakaznikDoKonceptu } from "./koncept";
+
+const zakaznik = (id: string, name: string, phone: string): ZakaznikDoKonceptu => ({
+  id, name, phone, email: null, company: null, ico: null, address_street: null, address_city: null, address_zip: null, note: null,
+});
+const A = zakaznik("a", "Zákazník A", "111");
+const B = zakaznik("b", "Zákazník B", "222");
+const seZarizenim = (d: ReturnType<typeof defaultDraft>) => ({ ...d, devices: [{ ...d.devices[0], deviceLabel: "Mobil" }] });
+
+describe("nová zakázka z karty zákazníka", () => {
+  it("po otevření u A a pak u B nese všechny údaje B, ne jen vazbu", () => {
+    const poA = konceptSeZakaznikem(defaultDraft(), { ...A, company: "Firma A", ico: "12345679" });
+    const poB = konceptSeZakaznikem(poA, B);
+    expect(poB).toMatchObject({ customerId: "b", customerName: "Zákazník B", customerPhone: "222", company: "", ico: "" });
+  });
+
+  it("u téhož zákazníka zůstane, co už je přepsané", () => {
+    const d = { ...konceptSeZakaznikem(defaultDraft(), A), customerPhone: "999", customerEmail: "" };
+    expect(konceptSeZakaznikem(d, { ...A, email: "a@example.test" })).toMatchObject({ customerPhone: "999", customerEmail: "a@example.test" });
+  });
+
+  it("ptá se jen u rozepsané práce pro někoho jiného", () => {
+    const jenA = konceptSeZakaznikem(defaultDraft(), A);
+    expect(konceptJinehoZakaznika(jenA, B)).toBe(false);
+    expect(konceptJinehoZakaznika(seZarizenim(jenA), B)).toBe(true);
+    expect(konceptJinehoZakaznika(seZarizenim(jenA), A)).toBe(false);
+    expect(konceptJinehoZakaznika(seZarizenim(defaultDraft()), B)).toBe(false);
+    expect(konceptJinehoZakaznika(seZarizenim({ ...defaultDraft(), customerName: "Někdo" }), B)).toBe(true);
+  });
+
+  it("souhlas se SMS nepřejde na zákazníka s jiným číslem", () => {
+    const d = { ...defaultDraft(), customerPhone: "+420 777 000 111", smsSouhlasy: { servisni: "znění" }, smsSouhlasyPredvyplneno: true };
+    expect(bezCizichSouhlasu(d, "777000222")).toMatchObject({ smsSouhlasy: undefined, smsSouhlasyPredvyplneno: undefined });
+    expect(bezCizichSouhlasu(d, "+420777000111").smsSouhlasy).toEqual({ servisni: "znění" });
+    expect(bezCizichSouhlasu({ ...d, customerPhone: "" }, "777000222").smsSouhlasy).toEqual({ servisni: "znění" });
+    expect(konceptSeZakaznikem(d, { ...B, phone: "+420777000222" }).smsSouhlasy).toBeUndefined();
+  });
+});

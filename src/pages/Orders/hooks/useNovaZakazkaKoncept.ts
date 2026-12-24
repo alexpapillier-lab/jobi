@@ -28,6 +28,10 @@ import {
   safeSaveDraft,
   defaultDraft,
   isDraftDirty,
+  bezCizichSouhlasu,
+  konceptJinehoZakaznika,
+  konceptSeZakaznikem,
+  type ZakaznikDoKonceptu,
 } from "../koncept";
 import { isEmailValid, isPhoneValid, isZipValid, isIcoValid } from "../formatovani";
 import type { NewOrderDraft, OrdersProps, PolozkaQrFoceni } from "../typy";
@@ -115,6 +119,11 @@ export function useNovaZakazkaKoncept({
   /** Rozbalený úplný seznam oprav z ceníku u zařízení (index → true). */
   const [catalogShowAll, setCatalogShowAll] = useState<Record<number, boolean>>({});
   const createTicketRef = useRef<() => void>(() => {});
+  const newDraftRef = useRef(newDraft);
+  useEffect(() => {
+    newDraftRef.current = newDraft;
+  }, [newDraft]);
+  const discardNewOrderRef = useRef<() => void>(() => {});
   const newOrderBodyRef = useRef<HTMLDivElement | null>(null);
   const draftDirty = useMemo(() => isDraftDirty(newDraft), [newDraft]);
 
@@ -140,7 +149,8 @@ export function useNovaZakazkaKoncept({
 
   useEffect(() => {
     if (!newOrderPrefill) return;
-    setShouldOpenNew(true);
+    // Z karty zákazníka otevře okno až efekt níž, s načtenými údaji.
+    if (!newOrderPrefill.customerId) setShouldOpenNew(true);
     // Rezervace z webu: údaje zákazníka a zařízení rovnou do formuláře.
     // Rozepsanou zakázku nepřepisovat bez dotazu.
     // Pojistka: rezervace patří ke svému servisu, i kdyby záměr přežil přepnutí.
@@ -219,29 +229,21 @@ export function useNovaZakazkaKoncept({
           .eq("service_id", activeServiceId)
           .single();
 
-        if (error || !data) {
-          console.error("[Orders] Error loading customer for prefill:", error);
-          return;
+        if (error || !data) throw error ?? new Error("Zákazník nenalezen");
+        const zakaznik = data as ZakaznikDoKonceptu;
+        const rozepsany = newDraftRef.current;
+        if (konceptJinehoZakaznika(rozepsany, zakaznik)) {
+          const koho = rozepsany.customerName.trim() || "jiného zákazníka";
+          if (window.confirm(`Máte rozepsanou zakázku (${koho}). Zahodit ji a začít novou pro zákazníka ${zakaznik.name ?? ""}?`)) {
+            discardNewOrderRef.current();
+            setNewDraft((prev) => konceptSeZakaznikem({ ...defaultDraft(), branchId: prev.branchId }, zakaznik));
+          }
+        } else {
+          setNewDraft((prev) => konceptSeZakaznikem(prev, zakaznik));
         }
-
-        setNewDraft((prev) => {
-          const shouldPrefill = !prev.customerId;
-          return {
-            ...prev,
-            customerId: data.id,
-            customerName: shouldPrefill || !prev.customerName.trim() ? (data.name || "") : prev.customerName,
-            customerPhone: shouldPrefill || !prev.customerPhone.trim() ? (data.phone || "") : prev.customerPhone,
-            customerEmail: shouldPrefill || !prev.customerEmail.trim() ? (data.email || "") : prev.customerEmail,
-            addressStreet: shouldPrefill || !prev.addressStreet.trim() ? (data.address_street || "") : prev.addressStreet,
-            addressCity: shouldPrefill || !prev.addressCity.trim() ? (data.address_city || "") : prev.addressCity,
-            addressZip: shouldPrefill || !prev.addressZip.trim() ? (data.address_zip || "") : prev.addressZip,
-            company: shouldPrefill || !prev.company.trim() ? (data.company || "") : prev.company,
-            ico: shouldPrefill || !prev.ico.trim() ? (data.ico || "") : prev.ico,
-            customerInfo: shouldPrefill || !prev.customerInfo.trim() ? (data.note || "") : prev.customerInfo,
-          };
-        });
       } catch (err) {
         console.error("[Orders] Error loading customer for prefill:", err);
+        showToast("Údaje zákazníka se nepodařilo načíst. Vyhledejte ho ve formuláři podle jména nebo telefonu.", "error");
       }
       // Okno příjmu se otevře až s načtenými údaji zákazníka. Dřív se otevíralo
       // souběžně s načítáním a při pomalejší odpovědi zůstalo prázdné.
@@ -250,7 +252,9 @@ export function useNovaZakazkaKoncept({
   }, [newOrderPrefill?.customerId, supabase, activeServiceId, onNewOrderPrefillConsumed]);
 
   useEffect(() => {
-    const onReq = () => setShouldOpenNew(true);
+    const onReq = (e: Event) => {
+      if (!(e as CustomEvent<{ customerId?: string }>).detail?.customerId) setShouldOpenNew(true);
+    };
     window.addEventListener("jobsheet:request-new-order" as any, onReq);
     return () => window.removeEventListener("jobsheet:request-new-order" as any, onReq);
      
@@ -341,7 +345,7 @@ export function useNovaZakazkaKoncept({
   /** Výběr zákazníka z našeptávače – vyplní celý blok a nastaví customerId. */
   const applyCustomerMatch = useCallback((m: CustomerMatch & { ico?: string | null; address_street?: string | null; address_zip?: string | null; note?: string | null }) => {
     setNewDraft((prev) => ({
-      ...prev,
+      ...bezCizichSouhlasu(prev, m.phone),
       customerId: m.id,
       customerName: m.name || "",
       customerPhone: m.phone || "",
@@ -632,6 +636,9 @@ export function useNovaZakazkaKoncept({
     setExpandedDeviceIdx(0);
     closeNewOrder();
   };
+  useEffect(() => {
+    discardNewOrderRef.current = discardNewOrder;
+  });
   // Nově přidané zařízení je rozbalené; po smazání drží index v mezích.
   useEffect(() => {
     setExpandedDeviceIdx((idx) => Math.min(idx, Math.max(0, newDraft.devices.length - 1)));
