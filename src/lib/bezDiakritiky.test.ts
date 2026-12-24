@@ -32,4 +32,8 @@ describe("vzorHledani", () => {
   it("podmínky jsou v uvozovkách", () => {
     expect(podminkyHledani(["name", "company"], "ab")).toEqual(['name.imatch."[aáäąâà]b"', 'company.imatch."[aáäąâà]b"']);
   });
+  it("víc slov nemusí být za sebou, čísla drží pohromadě", () => {
+    expect(podminkyHledani(["name"], "x k")).toEqual(['and(name.imatch."x",name.imatch."k")']);
+    expect(podminkyHledani(["phone"], "777 12")).toEqual(['phone.imatch."777 12"']);
+  });
 });

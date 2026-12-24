@@ -48,8 +48,16 @@ export function vzorHledani(dotaz: string): string {
     .join("");
 }
 
-/** `sloupec.imatch."vzor"` pro víc sloupců, připravené do `.or(…)`. */
+/**
+ * Podmínky pro víc sloupců, připravené do `.or(…)`. Víc slov nemusí být za
+ * sebou: „novak jan“ najde „Jan Novák“ (všechna slova v témže sloupci).
+ */
 export function podminkyHledani(sloupce: readonly string[], dotaz: string): string[] {
-  const vzor = vzorHledani(dotaz);
-  return sloupce.map((s) => `${s}.imatch."${vzor}"`);
+  const slova = dotaz.trim().split(/\s+/);
+  // Bez písmen je to telefon nebo číslo zakázky – ty drží pohromadě.
+  const vzory = slova.length > 1 && slova.length <= 6 && /[a-z]/.test(bezDiakritiky(dotaz)) ? slova.map(vzorHledani) : [vzorHledani(dotaz)];
+  return sloupce.map((s) => {
+    const casti = vzory.map((v) => `${s}.imatch."${v}"`);
+    return casti.length > 1 ? `and(${casti.join(",")})` : casti[0];
+  });
 }

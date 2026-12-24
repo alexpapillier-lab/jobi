@@ -18,12 +18,32 @@ export function normalizujHledani(text: string): string {
 }
 
 /**
- * Odpovídá zakázka hledání? `q` už normalizované (normalizujHledani).
+ * Slova hledání, která stačí najít každé zvlášť („novak iphone“, „Novák Jan“).
+ * Prázdné = porovnává se jen celý text: jedno slovo, nebo samá čísla (telefon
+ * „777 123 456“ se nesmí rozpadnout na trojice, které sedí na kdeco).
+ */
+export function slovaHledani(q: string): string[] {
+  if (!/[a-z]/.test(q)) return [];
+  const slova = q.split(/\s+/).filter(Boolean);
+  return slova.length > 1 ? slova : [];
+}
+
+/**
+ * Odpovídá zakázka hledání? Celý text najednou, nebo každé slovo v kterémkoli poli.
+ */
+export function odpovidaHledaniZakazky(t: TicketEx, q: string): boolean {
+  if (obsahujeZakazka(t, q)) return true;
+  const slova = slovaHledani(q);
+  return slova.length > 0 && slova.every((s) => obsahujeZakazka(t, s));
+}
+
+/**
+ * Obsahuje některé pole zakázky text? `q` už normalizované (normalizujHledani).
  * Telefon se porovnává i po číslicích, aby „777123“ našlo „+420 777 123 456“.
  * Všechna pole přes `?? ""`: zakázka bez čísla (import, veřejné API) dřív
  * shodila celou stránku na `toLowerCase` of null.
  */
-export function odpovidaHledaniZakazky(t: TicketEx, q: string): boolean {
+function obsahujeZakazka(t: TicketEx, q: string): boolean {
   if (!q) return true;
   const qDigits = q.replace(/\D/g, "");
   const phoneDigits = (t.customerPhone ?? "").replace(/\D/g, "");
@@ -41,8 +61,14 @@ export function odpovidaHledaniZakazky(t: TicketEx, q: string): boolean {
   );
 }
 
-/** Odpovídá reklamace hledání? `q` už normalizované. */
+/** Odpovídá reklamace hledání? Stejně jako zakázka: celý text, nebo každé slovo. */
 export function odpovidaHledaniReklamace(c: WarrantyClaimRow, q: string): boolean {
+  if (obsahujeReklamace(c, q)) return true;
+  const slova = slovaHledani(q);
+  return slova.length > 0 && slova.every((s) => obsahujeReklamace(c, s));
+}
+
+function obsahujeReklamace(c: WarrantyClaimRow, q: string): boolean {
   if (!q) return true;
   return !!(
     bezDiakritiky(c.code ?? "").includes(q) ||

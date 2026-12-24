@@ -39,6 +39,9 @@ test("hledání nerozlišuje háčky a čárky – v zakázkách ani v našeptá
   const hledani = page.getByPlaceholder(/^(Vyhledávání…|Hledat číslo, zákazníka, zařízení…)$/);
   await hledani.fill(bez);
   await expect(vidZakazku(page, kod).first()).toBeVisible({ timeout: 20_000 });
+  // Slova z různých polí a v jiném pořadí: zařízení + příjmení.
+  await hledani.fill(`tablet ${znacka} stastny`);
+  await expect(vidZakazku(page, kod).first()).toBeVisible({ timeout: 20_000 });
   await hledani.fill("");
 
   // Našeptávač v nové zakázce se ptá databáze: ověří i zápis podmínky.
