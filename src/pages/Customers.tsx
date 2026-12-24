@@ -411,7 +411,7 @@ export default function Customers({
       return true;
     }
     if (!selectedCustomer) return false;
-    const ok = await saveEdit(selectedCustomer, d);
+    const ok = await saveEdit(selectedCustomer, d, vychoziFormulare);
     if (!ok) return false;
     setFormular(null);
     setCustomerHistory(await nactiHistorii(selectedCustomer.id));
