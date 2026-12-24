@@ -31,7 +31,14 @@ export function hustotaListy(misto: number, polozek: number, oddelovacu: number)
   return { radek, ikona: Math.max(NEJMENSI_IKONA, Math.min(NEJVETSI_IKONA, radek - 8)), mezera };
 }
 
-/** Nový vzhled: řádky mají pevných 36 px, na nižší obrazovce se stáhnou jen mezery. */
-export function mezeraNovehoVzhledu(misto: number, polozek: number, oddelovacu: number): number {
-  return misto <= 0 || vyskaListy({ radek: 36, ikona: 0, mezera: VOLNA.mezera }, polozek, oddelovacu) <= misto ? VOLNA.mezera : 1;
+const RADEK_NOVY = 36;
+const NEJMENSI_RADEK_NOVY = 30;
+
+/** Nový vzhled: řádky mají 36 px. Na nižší obrazovce se stáhnou nejdřív mezery, pak i řádky. */
+export function hustotaNovehoVzhledu(misto: number, polozek: number, oddelovacu: number): HustotaListy {
+  const volna = { radek: RADEK_NOVY, ikona: 24, mezera: VOLNA.mezera };
+  if (misto <= 0 || polozek <= 0 || vyskaListy(volna, polozek, oddelovacu) <= misto) return volna;
+  const mezera = 1;
+  const volne = misto - vyskaListy({ radek: 0, ikona: 0, mezera }, polozek, oddelovacu);
+  return { radek: Math.max(NEJMENSI_RADEK_NOVY, Math.min(RADEK_NOVY, Math.floor(volne / polozek))), ikona: 24, mezera };
 }

@@ -55,7 +55,8 @@ export function PostupZakazky({ kroky, onSkryt }: {
         marginBottom: 16,
       }}
     >
-      <ol style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", listStyle: "none", margin: 0, padding: 0, flex: 1, minWidth: 0 }}>
+      {/* Základ `auto`: když se kroky nevejdou na řádek, zaberou celou šířku a další krok jde pod ně. */}
+      <ol style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", listStyle: "none", margin: 0, padding: 0, flex: "1 1 auto", minWidth: 0 }}>
         {kroky.map((k, i) => {
           const jeDalsi = k.id === dalsi.id;
           return (

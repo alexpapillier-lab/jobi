@@ -339,7 +339,7 @@ function sklonuj(n: number, tvary: [string, string, string]) {
 /** Počet za popiskem volby ve filtru – tlumeně, aby nesoupeřil s textem. */
 function Pocet({ n }: { n: number }) {
   return (
-    <span style={{ marginLeft: "var(--space-1)", opacity: 0.7, fontVariantNumeric: "tabular-nums" }}>
+    <span style={{ marginLeft: "var(--space-1)", fontVariantNumeric: "tabular-nums" }}>
       {n}
     </span>
   );
