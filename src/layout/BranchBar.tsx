@@ -32,7 +32,7 @@ export function BranchBar({ narrow = false }: { narrow?: boolean }) {
       role="region"
       aria-label="Aktivní pobočka"
       data-testid="branch-bar"
-      className="app-pobocky"
+      className={narrow ? "app-pobocky app-pobocky--uzka" : "app-pobocky"}
       style={{
         display: "flex",
         alignItems: "center",
@@ -44,7 +44,9 @@ export function BranchBar({ narrow = false }: { narrow?: boolean }) {
         minHeight: 40,
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", minWidth: 0, color: activeBranch ? "var(--accent)" : "var(--muted)" }}>
+      {/* Na telefonu aktivní pobočku ukazuje zvýrazněné tlačítko – popisek by zabral druhý řádek. */}
+      {!narrow && (
+      <div className="app-pobocky__popis" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", minWidth: 0, color: activeBranch ? "var(--accent)" : "var(--muted)" }}>
         <span aria-hidden style={{ display: "flex", flexShrink: 0 }}>
           <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z" />
@@ -56,6 +58,7 @@ export function BranchBar({ narrow = false }: { narrow?: boolean }) {
           {activeBranch?.name ?? "Všechny pobočky"}
         </span>
       </div>
+      )}
       <div style={{ marginLeft: narrow ? 0 : "auto", minWidth: 0, maxWidth: "100%", overflowX: "auto" }}>
         <Segmented<string>
           size="sm"

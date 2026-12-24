@@ -218,7 +218,7 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
         ) : loading ? (
           <div style={{ color: "var(--muted)", fontSize: "var(--text-base)", padding: "var(--space-3) 0" }}>Načítám…</div>
         ) : sorted.length === 0 ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", paddingTop: "var(--space-2)" }}>
             <div style={{ fontSize: "var(--text-base)", color: "var(--text)" }}>Zatím nemáte žádné pravidlo. Začněte jednou z šablon – text si pak upravíte.</div>
             <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : "repeat(3, minmax(0, 1fr))", gap: "var(--space-3)" }}>
               {PRESETS.map((p) => (

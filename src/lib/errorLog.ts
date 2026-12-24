@@ -143,21 +143,25 @@ export async function logError({ code, error, source, serviceId, context }: LogE
 
     lastSentByKey.set(dedupeKey, Date.now());
 
-    if (!userId) {
-      // RLS bez platného přihlášení zápis nepustí. Chyby z přihlašovací
-      // obrazovky, z prošlého přihlášení nebo z PINu jdou přes veřejnou
-      // funkci error-log-anon (bez uživatele a servisu, s předponou anon.).
-      await client.functions.invoke("error-log-anon", {
+    /** Zápis přes server bez vazby na člověka a servis (s předponou anon.). */
+    const zapisPresServer = (navic: ErrorLogContext = {}) =>
+      client.functions.invoke("error-log-anon", {
         body: {
           code,
           message,
           stack,
           source: source ?? null,
-          context: { ...(context ?? {}), ...znacky },
+          context: { ...(context ?? {}), ...znacky, ...navic },
           app_version: import.meta.env.VITE_APP_VERSION ?? null,
           platform: detectPlatform(),
         },
       });
+
+    if (!userId) {
+      // RLS bez platného přihlášení zápis nepustí. Chyby z přihlašovací
+      // obrazovky, z prošlého přihlášení nebo z PINu jdou přes veřejnou
+      // funkci error-log-anon (bez uživatele a servisu, s předponou anon.).
+      await zapisPresServer();
       return;
     }
 
@@ -187,7 +191,11 @@ export async function logError({ code, error, source, serviceId, context }: LogE
     const vysledek = await tabulka.insert(zaznam);
     // RLS pustí jen servis, kde je člověk členem. Uložený aktivní servis může
     // být starý (odebraný člen) – pak radši zápis bez servisu než žádný.
-    if (vysledek?.error && servis) await tabulka.insert({ ...zaznam, service_id: null });
+    const druhy = vysledek?.error && servis ? await tabulka.insert({ ...zaznam, service_id: null }) : vysledek;
+    // Databáze odmítla i tohle: v prosinci 2026 kvůli chybějícímu právu mlčky
+    // zahazovala všechny chyby přihlášených. Ať je to příště vidět, jde
+    // záznam přes server a nese kód odmítnutí.
+    if (druhy?.error) await zapisPresServer({ zapis_odmitnut: String((druhy.error as { code?: string }).code || "neznamy") });
   } catch {
     // Logování chyb nesmí samo shodit aplikaci.
   }
