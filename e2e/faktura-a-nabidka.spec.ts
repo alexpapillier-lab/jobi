@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { nahodnyTelefon, prihlasSe, rozbalSekci, testovaciJmeno, vidZakazku, zalozZakazku } from "./pomocnici";
+import { nahodnyTelefon, prihlasSe, rozbalSekci, SERVIS, testovaciJmeno, vidZakazku, zalozZakazku } from "./pomocnici";
 
 /**
  * Peníze: cenová nabídka pro zákazníka a faktura ze zakázky.
@@ -242,4 +242,49 @@ test("faktura ze zakázky firmy: odběratel je firma a DIČ se vezme z karty", a
   await expect.poll(pole, { timeout: 20_000 }).toContain("CZ12345679");
   expect(await pole()).toContain(firma);
   expect(await pole()).toContain("12345679");
+});
+
+test("víc faktur jde označit zaplacené najednou", async ({ page }) => {
+  test.setTimeout(120_000);
+  const zachyt = { url: "", apikey: "", auth: "" };
+  page.on("request", (r) => {
+    const h = r.headers();
+    if (!r.url().includes("/rest/v1/") || !h["apikey"] || !h["authorization"]) return;
+    Object.assign(zachyt, { url: new URL(r.url()).origin, apikey: h["apikey"], auth: h["authorization"] });
+  });
+  await prihlasSe(page);
+  const hlavicky = { apikey: zachyt.apikey, Authorization: zachyt.auth, "Content-Type": "application/json", Prefer: "return=representation" };
+
+  // Dvě vystavené faktury jednoho odběratele rovnou do databáze.
+  const odberatel = testovaciJmeno("Hromadná úhrada");
+  const ids: string[] = [];
+  for (let i = 0; i < 2; i++) {
+    const o = await page.request.post(`${zachyt.url}/rest/v1/invoices`, {
+      headers: hlavicky,
+      data: { service_id: SERVIS.id, number: `KONCEPT-e2e-${Date.now()}-${i}`, status: "draft", customer_name: odberatel, issue_date: "2026-12-01", due_date: "2026-12-15", subtotal: 100, total: 100 },
+    });
+    expect(o.status(), await o.text()).toBeLessThan(300);
+    const id = ((await o.json()) as { id: string }[])[0].id;
+    ids.push(id);
+    // Bez položky databáze doklad vystavit nedovolí.
+    const p = await page.request.post(`${zachyt.url}/rest/v1/invoice_items`, { headers: hlavicky, data: { invoice_id: id, name: "Oprava", qty: 1, unit_price: 100, line_total: 100 } });
+    expect(p.status(), await p.text()).toBeLessThan(300);
+    const v = await page.request.patch(`${zachyt.url}/rest/v1/invoices?id=eq.${id}`, { headers: hlavicky, data: { status: "issued" } });
+    expect(v.status(), await v.text()).toBeLessThan(300);
+  }
+
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "invoices" } })));
+  const stranka = page.locator('[data-tour="page-invoices"]');
+  await stranka.getByPlaceholder("Číslo, odběratel, IČO, VS nebo částka").fill(odberatel);
+  await stranka.getByTestId("faktury-vybrat").click({ timeout: 30_000 });
+  const potvrdit = stranka.getByRole("button", { name: "Označit zaplacené", exact: true });
+  await expect(potvrdit).toBeDisabled();
+  await stranka.getByRole("button", { name: "Vybrat všechny (2)" }).click();
+  await potvrdit.click();
+  await page.getByRole("dialog", { name: /Jak zákazníci zaplatili/ }).getByRole("button", { name: "Převodem" }).click();
+  await expect(page.getByText("Zaplaceno: 2 faktury").first()).toBeVisible({ timeout: 20_000 });
+  // Výběr po uložení skončí a v databázi jsou obě zaplacené převodem.
+  await expect(potvrdit).toHaveCount(0);
+  const po = await page.request.get(`${zachyt.url}/rest/v1/invoices?id=in.(${ids.join(",")})&select=status,payment_method`, { headers: hlavicky });
+  expect(await po.json()).toEqual([{ status: "paid", payment_method: "transfer" }, { status: "paid", payment_method: "transfer" }]);
 });

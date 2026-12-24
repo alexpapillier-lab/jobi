@@ -88,6 +88,8 @@ V otevřeném dokladu jsou vpravo nahoře šipky na **předchozí** a **další 
 
 Při označení faktury jako zaplacené se jobi zeptá, čím a kdy zákazník platil (hotově, kartou, převodem). Datum úhrady je předvyplněné na dnešek. Zaplacená faktura se pak tiskne s poznámkou „Uhrazeno“, dnem a způsobem úhrady a bez QR platby, aby ji zákazník nezaplatil podruhé. Když zapisujete platbu z výpisu zpětně, vyberte den, kdy peníze přišly. Tlačítko **Uzávěrka** nad seznamem faktur pak ukáže **denní uzávěrku**: zaplacené doklady daného dne rozdělené podle způsobu platby, s tiskem pro předání pokladny. Šipkami přejdete na předchozí nebo další den. Uzávěrka počítá jen doklady vybrané pobočky.
 
+Když přišlo **víc úhrad najednou**, třeba z výpisu, klepněte nad seznamem na **Označit víc zaplacených**. Zaškrtněte faktury (nebo je vyberte všechny podle nastaveného filtru), zvolte **Označit zaplacené** a jednou vyberte den a způsob platby. Platí pro všechny vybrané, takže faktury placené jinak nebo v jiný den označte zvlášť.
+
 Když jste úhradu zaznamenali omylem, v detailu faktury zvolte v nabídce **⋯** možnost **Vrátit úhradu**. Faktura se vrátí do stavu před úhradou (u faktury po splatnosti rovnou mezi faktury po splatnosti) a v historii dokladu zůstane, kdo a kdy úhradu vrátil. Úhradu zapsanou v Pokladně takhle vrátit nejde. Vraťte ji stornem pohybu v Pokladně, aby seděla hotovost, a faktura se vrátí sama.
 
 
