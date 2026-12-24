@@ -3,6 +3,7 @@ import { MenuItem } from "../ui";
 import { createPortal } from "react-dom";
 import { type StatusMeta } from "../../state/StatusesStore";
 import { CheckIcon, ChatIcon, PrintIcon } from "../icons";
+import { tr } from "../../i18n/preklad";
 
 type StatusPickerProps = {
   value: string;
@@ -242,7 +243,7 @@ export function StatusPicker({ value, statuses, getByKey, onChange, size = "md",
         }}
         aria-haspopup="listbox"
         aria-expanded={open}
-        title="Změnit stav"
+        title={tr("Změnit stav")}
       >
         <span
           className="zk-stav-volba__tecka"
@@ -258,7 +259,7 @@ export function StatusPicker({ value, statuses, getByKey, onChange, size = "md",
             border: `1px solid ${current?.bg ? `${current.bg}60` : "transparent"}`,
           }}
         />
-        <span style={{ maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", flex: size === "sm" ? 1 : undefined, minWidth: 0, textAlign: "left" }}>{current?.label ?? "Status"}</span>
+        <span style={{ maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", flex: size === "sm" ? 1 : undefined, minWidth: 0, textAlign: "left" }}>{current?.label ?? tr("Status")}</span>
         <span style={{ opacity: 0.65, fontWeight: 900, marginLeft: size === "sm" ? "auto" : 2 }}>▾</span>
       </button>
 

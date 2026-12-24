@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { Button } from "../ui/Button";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Seskupení podle stavu: každá skupina vykreslí nejdřív KARET_VE_SKUPINE
@@ -22,10 +23,10 @@ export function DalsiVeSkupine({ zobrazeno, celkem, onDalsi }: { zobrazeno: numb
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 8px", fontSize: 12, color: "var(--muted)" }}>
       <span>
-        Zobrazeno {zobrazeno} z {celkem}
+        {tr("Zobrazeno {zobrazeno} z {celkem}", { zobrazeno, celkem })}
       </span>
       <Button size="sm" variant="soft" data-testid="skupina-dalsi" onClick={onDalsi}>
-        Zobrazit další ({Math.min(KARET_DALSICH, celkem - zobrazeno)})
+        {tr("Zobrazit další ({pocet})", { pocet: Math.min(KARET_DALSICH, celkem - zobrazeno) })}
       </Button>
     </div>
   );

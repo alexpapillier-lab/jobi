@@ -16,7 +16,7 @@ export function localeJazyka(): string {
 }
 
 export function datumText(d: Date, volby: Intl.DateTimeFormatOptions): string {
-  const slovy = jazyk() !== "cs" && volby.month === "numeric" ? { ...volby, month: "short" as const } : volby;
+  const slovy = jazyk() !== "cs" && (volby.month === "numeric" || volby.month === "2-digit") ? { ...volby, month: "short" as const } : volby;
   return d.toLocaleDateString(localeJazyka(), slovy);
 }
 
@@ -26,7 +26,7 @@ export function casText(d: Date, volby: Intl.DateTimeFormatOptions = { hour: "2-
 
 /** Datum i čas najednou („út 6. 9. 14:00“ / „Tue 6 Sep, 14:00“). */
 export function datumCasText(d: Date, volby: Intl.DateTimeFormatOptions): string {
-  const slovy = jazyk() !== "cs" && volby.month === "numeric" ? { ...volby, month: "short" as const } : volby;
+  const slovy = jazyk() !== "cs" && (volby.month === "numeric" || volby.month === "2-digit") ? { ...volby, month: "short" as const } : volby;
   return d.toLocaleString(localeJazyka(), slovy);
 }
 
@@ -44,6 +44,11 @@ export function vyctemText(casti: readonly string[]): string {
 /** „6. 9.“ psané ručně s obyčejnou mezerou / „6 Sep“. */
 export function denMesic(d: Date): string {
   return jazyk() === "cs" ? `${d.getDate()}. ${d.getMonth() + 1}.` : datumText(d, { day: "numeric", month: "short" });
+}
+
+/** „6.9.2026“ bez mezer (karty v seznamu) / „6 Sep 2026“. */
+export function denMesicRok(d: Date): string {
+  return jazyk() === "cs" ? `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}` : datumText(d, { day: "numeric", month: "short", year: "numeric" });
 }
 
 /** Pondělí = 0 … neděle = 6; „Po“ / „Mon“. */

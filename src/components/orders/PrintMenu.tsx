@@ -4,6 +4,7 @@ import { Button } from "../ui/Button";
 import { ChevronDownIcon, DownloadIcon, PrintIcon } from "../icons";
 import { isJobiDocsRunning, launchJobiDocsApp } from "../../lib/jobidocs";
 import { isWeb } from "../../lib/platform";
+import { tr } from "../../i18n/preklad";
 
 export type PrintMenuRow = {
   key: string;
@@ -97,7 +98,7 @@ export function PrintMenu({
   }, [open, web]);
 
   const gated = !web && running === false;
-  const disabledTitle = gated ? "Nejdřív spusťte JobiDocs" : undefined;
+  const disabledTitle = gated ? tr("Nejdřív spusťte JobiDocs") : undefined;
 
   const menu = open ? (
     <div
@@ -144,7 +145,7 @@ export function PrintMenu({
             }}
           />
           <span style={{ flex: 1 }}>
-            {running === true ? "JobiDocs připojen" : running === false ? "JobiDocs neběží" : "Zjišťuji JobiDocs…"}
+            {running === true ? tr("JobiDocs připojen") : running === false ? tr("JobiDocs neběží") : tr("Zjišťuji JobiDocs…")}
           </span>
           {running === false && (
             <Button
@@ -160,7 +161,7 @@ export function PrintMenu({
                 }
               }}
             >
-              {launching ? "Spouštím…" : "Spustit"}
+              {launching ? tr("Spouštím…") : tr("Spustit")}
             </Button>
           )}
         </div>
@@ -186,26 +187,26 @@ export function PrintMenu({
             variant="soft"
             icon={<PrintIcon size={13} />}
             disabled={gated}
-            title={disabledTitle ?? "Vytisknout"}
+            title={disabledTitle ?? tr("Vytisknout")}
             onClick={() => {
               setOpen(false);
               row.onPrint();
             }}
           >
-            Tisk
+            {tr("Tisk")}
           </Button>
           <Button
             size="sm"
             variant="soft"
             icon={<DownloadIcon size={13} />}
             disabled={gated}
-            title={disabledTitle ?? "Uložit jako PDF"}
+            title={disabledTitle ?? tr("Uložit jako PDF")}
             onClick={() => {
               setOpen(false);
               row.onExport();
             }}
           >
-            PDF
+            {tr("PDF")}
           </Button>
         </div>
       ))}
@@ -221,7 +222,7 @@ export function PrintMenu({
         icon={<PrintIcon size={16} />}
         aria-haspopup="menu"
         aria-expanded={open}
-        title="Tisk a export dokumentů"
+        title={tr("Tisk a export dokumentů")}
         onClick={() => setOpen((v) => !v)}
       >
         {label}

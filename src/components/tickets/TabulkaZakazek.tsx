@@ -2,6 +2,7 @@ import React from "react";
 import { type TicketCardData, computeFinalPrice, korunami, formatCZDate } from "./types";
 import { TicketStitky } from "./fields";
 import { promenneOvladani, promenneRadku, stylStavu, type ZvyrazneniStavu } from "../../lib/zvyrazneniStavu";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Seznam zakázek v novém vzhledu: tabulka se sloupci.
@@ -54,13 +55,13 @@ export function hustotaTabulky(zobrazeni: string): HustotaTabulky {
 
 export function TabulkaZakazek({ husty, children }: { husty?: HustotaTabulky; children: React.ReactNode }) {
   return (
-    <div className="zk-tabulka" data-husty={husty === "extra" ? "extra" : husty ? "" : undefined} role="table" aria-label="Zakázky">
+    <div className="zk-tabulka" data-husty={husty === "extra" ? "extra" : husty ? "" : undefined} role="table" aria-label={tr("Zakázky")}>
       <div className="zk-tabulka__hlavicka" role="row">
-        <span role="columnheader">Číslo</span>
-        <span role="columnheader">{husty === "extra" ? "Zařízení" : "Zařízení a závada"}</span>
-        <span role="columnheader">Zákazník</span>
-        <span role="columnheader" className="zk-tabulka__cena">Cena</span>
-        <span role="columnheader">Stav</span>
+        <span role="columnheader">{tr("Číslo")}</span>
+        <span role="columnheader">{husty === "extra" ? tr("Zařízení") : tr("Zařízení a závada")}</span>
+        <span role="columnheader">{tr("Zákazník")}</span>
+        <span role="columnheader" className="zk-tabulka__cena">{tr("Cena")}</span>
+        <span role="columnheader">{tr("Stav")}</span>
       </div>
       {children}
     </div>
@@ -121,7 +122,7 @@ export function RadekTabulky({ kod, datum, zaKodem, predNazvem, zarizeni, zavada
 /** Odznak nepřečtených SMS hned za číslem zakázky. */
 export function OdznakSms({ pocet }: { pocet: number }) {
   if (pocet <= 0) return null;
-  return <span className="zk-odznak-sms" title={`Nepřečtené SMS: ${pocet}`}>{pocet > 99 ? "99+" : pocet}</span>;
+  return <span className="zk-odznak-sms" title={tr("Nepřečtené SMS: {pocet}", { pocet })}>{pocet > 99 ? "99+" : pocet}</span>;
 }
 
 export function RadekZakazky({ ticket: t, smsNeprectene = 0, ...rest }: {
@@ -153,7 +154,7 @@ export function RadekReklamace({ claim: c, ...rest }: {
     <RadekTabulky
       kod={c.code}
       datum={c.created_at}
-      predNazvem={<span className="zk-odznak-reklamace">Reklamace</span>}
+      predNazvem={<span className="zk-odznak-reklamace">{tr("Reklamace")}</span>}
       zarizeni={c.device_label}
       zavada={c.notes ? c.notes.slice(0, 120) : null}
       zakaznik={c.customer_name}

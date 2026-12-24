@@ -20,6 +20,7 @@ import type { WarrantyClaimInsert, WarrantyClaimRow } from "../pages/Orders/hook
 import type { DeviceRow, NewOrderDraft } from "../pages/Orders/typy";
 import type { ClaimResolutionItem } from "../pages/Orders/reklamaceZakroky";
 import { isEmailValid, isIcoValid, isPhoneValid, isZipValid } from "../pages/Orders/formatovani";
+import { tr } from "../i18n/preklad";
 
 /** Zákonná lhůta na vyřízení reklamace spotřebitele (dny). */
 export const LHUTA_VYRIZENI_DNI = 30;
@@ -29,7 +30,7 @@ export const STAV_PREVEDENO = "prevedeno_na_zakazku";
 
 export const META_PREVEDENO: StatusMeta = {
   key: STAV_PREVEDENO,
-  label: "Převedeno na zakázku",
+  get label() { return tr("Převedeno na zakázku"); },
   bg: "#64748b",
   fg: "#ffffff",
   isFinal: true,

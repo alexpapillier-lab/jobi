@@ -4,6 +4,8 @@ import { TicketCode, TicketCustomer, TicketStitky } from "./fields";
 import { DeviceIcon, WrenchIcon } from "./icons";
 import { CheckIcon } from "../icons";
 import { promenneRadku, stylStavu, type ZvyrazneniStavu } from "../../lib/zvyrazneniStavu";
+import { tr, trN } from "../../i18n/preklad";
+import { denZkratka, denMesicRok } from "../../i18n/format";
 
 type Props = {
   tickets: TicketCardData[];
@@ -40,12 +42,11 @@ function groupByDay(tickets: TicketCardData[]): { date: string; label: string; t
     .sort((a, b) => b[0].localeCompare(a[0]))
     .map(([key, tix]) => {
       let label: string;
-      if (key === todayKey) label = "Dnes";
-      else if (key === yesterdayKey) label = "Včera";
+      if (key === todayKey) label = tr("Dnes");
+      else if (key === yesterdayKey) label = tr("Včera");
       else {
         const d = new Date(key);
-        const dayNames = ["Ne", "Po", "Út", "St", "Čt", "Pá", "So"];
-        label = `${dayNames[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`;
+        label = `${denZkratka((d.getDay() + 6) % 7)} ${denMesicRok(d)}`;
       }
       return { date: key, label, tickets: tix };
     });
@@ -79,7 +80,7 @@ export function TicketTimeline({ tickets, getByKey, normalizeStatus, onClickDeta
               {group.label}
             </span>
             <span style={{ fontSize: 11, color: "var(--muted)" }}>
-              {group.tickets.length} {group.tickets.length === 1 ? "zakázka" : group.tickets.length < 5 ? "zakázky" : "zakázek"}
+              {trN(group.tickets.length, "{n} zakázka", "{n} zakázky", "{n} zakázek")}
             </span>
           </div>
 
@@ -182,7 +183,7 @@ export function TicketTimeline({ tickets, getByKey, normalizeStatus, onClickDeta
       ))}
 
       {groups.length === 0 && (
-        <div style={{ padding: 24, textAlign: "center", color: "var(--muted)" }}>Žádné zakázky</div>
+        <div style={{ padding: 24, textAlign: "center", color: "var(--muted)" }}>{tr("Žádné zakázky")}</div>
       )}
     </div>
   );

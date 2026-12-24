@@ -115,8 +115,8 @@ Právní texty (obchodní podmínky, GDPR, záruční podmínky) se strojově ne
 
 ## Pořadí prací
 
-1. **Hotovo:** základ, kontroly, export a import, Kalendář, menu, Dnes, hlášky a chyby, Zákazníci.
-2. Zakázky, společná okna (po menších PR).
+1. **Hotovo:** základ, kontroly, export a import, Kalendář, menu, Dnes, hlášky a chyby, Zákazníci, seznam zakázek.
+2. Detail a příjem zakázky, reklamace, společná okna (po menších PR).
 3. Kódy chyb místo znění a stav s vlastností „storno“.
 4. Sklad, Zařízení, Statistiky, zásilky, SMS chaty.
 5. Nastavení a průvodci; přepínač jazyka u účtu, stále jen pro majitele.

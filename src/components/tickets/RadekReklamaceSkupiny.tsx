@@ -4,6 +4,7 @@ import { RadekMobil } from "./RadekMobil";
 import { WrenchIcon } from "./icons";
 import { TicketCode, TicketCustomer, TicketDate, TicketDevice } from "./fields";
 import { promenneOvladani, promenneRadku, type StylStavu } from "../../lib/zvyrazneniStavu";
+import { tr } from "../../i18n/preklad";
 
 export type ReklamaceRadku = {
   id: string;
@@ -25,7 +26,7 @@ function OdznakReklamace({ plna }: { plna: boolean }) {
         borderRadius: 999, padding: "0 7px", whiteSpace: "nowrap", flexShrink: 0,
       }}
     >
-      Reklamace
+      {tr("Reklamace")}
     </span>
   );
 }

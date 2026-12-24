@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon, ChevronDownIcon, XIcon } from "../icons";
+import { tr } from "../../i18n/preklad";
 
 export type StatusFilterOption = { key: string; label: string; bg?: string; count: number };
 
@@ -72,7 +73,7 @@ export function StatusFilter({
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={current ? `Filtr podle stavu: ${current.label}` : "Filtr podle stavu"}
+        aria-label={current ? tr("Filtr podle stavu: {label}", { label: current.label }) : tr("Filtr podle stavu")}
         onClick={() => setOpen((o) => !o)}
         style={{
           display: "inline-flex",
@@ -91,15 +92,15 @@ export function StatusFilter({
         }}
       >
         {current ? tecka(current.bg) : null}
-        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{current ? current.label : "Všechny stavy"}</span>
+        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{current ? current.label : tr("Všechny stavy")}</span>
         {current && <span style={{ color: "var(--muted)", fontWeight: 500 }}>{current.count}</span>}
         {!current && <ChevronDownIcon size={14} />}
       </button>
       {current && (
         <button
           type="button"
-          aria-label="Zrušit filtr podle stavu"
-          title="Zrušit filtr podle stavu"
+          aria-label={tr("Zrušit filtr podle stavu")}
+          title={tr("Zrušit filtr podle stavu")}
           onClick={() => onChange(null)}
           style={{ position: "absolute", right: 6, top: "50%", transform: "translateY(-50%)", width: 22, height: 22, display: "grid", placeItems: "center", border: "none", borderRadius: 7, background: "transparent", color: "var(--muted)", cursor: "pointer" }}
         >
@@ -109,12 +110,12 @@ export function StatusFilter({
       {open && (
         <div
           role="listbox"
-          aria-label="Stavy zakázek"
+          aria-label={tr("Stavy zakázek")}
           style={{ position: "absolute", top: "calc(100% + 6px)", left: 0, zIndex: 60, width: 280, maxWidth: "calc(100vw - 32px)", maxHeight: 380, overflowY: "auto", padding: 6, borderRadius: 12, border: "1px solid var(--border)", background: "var(--panel)", backdropFilter: "var(--blur)", WebkitBackdropFilter: "var(--blur)", boxShadow: "var(--shadow)" }}
         >
-          {polozka(null, "Všechny stavy", total)}
+          {polozka(null, tr("Všechny stavy"), total)}
           {options.map((o) => polozka(o.key, o.label, o.count, o.bg))}
-          {options.length === 0 && <div style={{ padding: "8px 10px", fontSize: 12, color: "var(--muted)" }}>V tomto výběru nejsou žádné zakázky.</div>}
+          {options.length === 0 && <div style={{ padding: "8px 10px", fontSize: 12, color: "var(--muted)" }}>{tr("V tomto výběru nejsou žádné zakázky.")}</div>}
         </div>
       )}
     </div>

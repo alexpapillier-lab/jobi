@@ -523,6 +523,7 @@ export function useFiltrSeznamu({
     zaznamuStinu += 1;
     reportSilent({
       code: "orders.strankovani_rozdil",
+      // bez-prekladu: záznam chyby pro nás
       error: new Error("Serverový seznam zakázek se liší od prohlížeče"),
       source: "useFiltrSeznamu.stin",
       serviceId: server.serviceId,

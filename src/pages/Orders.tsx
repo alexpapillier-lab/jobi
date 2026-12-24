@@ -140,6 +140,7 @@ import { PrichoziObjednavky } from "./Orders/PrichoziObjednavky";
 import { kdyOdmenyProText } from "../lib/odmeny";
 import { useRezimStrankovani } from "../hooks/useRezimStrankovani";
 import { nactiStranku, hraniceTerminu, type RadekStranky } from "./Orders/serverovySeznam";
+import { tr, trD } from "../i18n/preklad";
 
 export { safeLoadCompanyData } from "../lib/companyData";
 export { safeLoadDocumentsConfig } from "../lib/documentHelpers";
@@ -973,10 +974,10 @@ export default function Orders({
     () => dostupneDalsiFiltry.map((klic) => ({
       klic,
       moznosti:
-        MOZNOSTI_PEVNE[klic] ? MOZNOSTI_PEVNE[klic]!
-        : klic === "technik" ? [...clenove.clenove.map((c) => ({ value: c.userId, label: c.jmeno })), { value: NIC, label: "Nepřiděleno" }]
-        : klic === "typZarizeni" ? [...typyZarizeniAktivni.map((t) => ({ value: t.id, label: t.nazev })), { value: NIC, label: "Bez typu" }]
-        : [{ value: NIC, label: nazevHlavniFirmy || "Hlavní firma" }, ...firmy.map((f) => ({ value: f.id, label: f.nazev }))],
+        MOZNOSTI_PEVNE[klic] ? MOZNOSTI_PEVNE[klic]!.map((m) => ({ value: m.value, label: trD(m.label) }))
+        : klic === "technik" ? [...clenove.clenove.map((c) => ({ value: c.userId, label: c.jmeno })), { value: NIC, label: tr("Nepřiděleno") }]
+        : klic === "typZarizeni" ? [...typyZarizeniAktivni.map((t) => ({ value: t.id, label: t.nazev })), { value: NIC, label: tr("Bez typu") }]
+        : [{ value: NIC, label: nazevHlavniFirmy || tr("Hlavní firma") }, ...firmy.map((f) => ({ value: f.id, label: f.nazev }))],
     })),
     [dostupneDalsiFiltry, clenove.clenove, typyZarizeniAktivni, firmy, nazevHlavniFirmy],
   );
@@ -2501,7 +2502,7 @@ export default function Orders({
     // Šedý štítek: odkud zakázka je, když to není vybraná pobočka (v pohledu
     // „Všechny pobočky“ vždy). Oranžový: kde fyzicky je, když ne doma.
     pobocka: hasBranches && t.branchId && t.branchId !== activeBranchId ? (branchById(t.branchId)?.name ?? null) : null,
-    umisteni: zasilkyZapnuty && hasBranches ? stitekUmisteni(umisteniZakazky(t), (id) => branchById(id)?.name ?? "jiná pobočka", (z) => odkudCestuji.get(z)) : null,
+    umisteni: zasilkyZapnuty && hasBranches ? stitekUmisteni(umisteniZakazky(t), (id) => branchById(id)?.name ?? tr("jiná pobočka"), (z) => odkudCestuji.get(z)) : null,
     umisteniVaruje: zasilkyZapnuty && hasBranches ? dniBezZmenyJinde(t, nastaveniZasilek.upozorneniDni) : null,
     requestedRepair: t.requestedRepair,
     createdAt: t.createdAt,

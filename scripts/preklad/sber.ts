@@ -315,6 +315,8 @@ function posud(n: ts.StringLiteral | ts.NoSubstitutionTemplateLiteral | ts.Templ
     if (ts.isCallExpression(r)) return { ano: /toast|confirm|alert|prompt/i.test(r.expression.getText(sf)) && vypadaJakoVeta(text) };
     break;
   }
+  // Stín, okraj („0 2px 8px …“) je styl, ne text.
+  if (/^[\d\s]*\dpx\b/.test(text)) return { ano: false };
   return { ano: false, mozna: MOZNA_VETA.test(text) || KRATKA_CESTINA.test(text) };
 }
 /** Slova bez háčků, u kterých stroj nepozná, jestli je někdo uvidí („Vyberte datum“). */

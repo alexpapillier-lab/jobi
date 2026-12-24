@@ -2,6 +2,7 @@ import { RadekReklamaceSkupiny } from "./RadekReklamaceSkupiny";
 import React, { useMemo } from "react";
 import type { StatusMeta } from "../../state/StatusesStore";
 import { stylStavu, type ZvyrazneniStavu } from "../../lib/zvyrazneniStavu";
+import { tr } from "../../i18n/preklad";
 
 type ClaimLike = {
   id: string;
@@ -52,7 +53,7 @@ export function ClaimStatusGrouped({ claims, statuses, normalizeStatus, onClickD
 
     if (unassigned.length > 0) {
       result.unshift({
-        status: { key: "__unassigned__", label: "Bez statusu", bg: "var(--muted)", isFinal: false },
+        status: { key: "__unassigned__", label: tr("Bez statusu"), bg: "var(--muted)", isFinal: false },
         claims: unassigned,
       });
     }
@@ -105,7 +106,7 @@ export function ClaimStatusGrouped({ claims, statuses, normalizeStatus, onClickD
         );
       })}
       {groups.length === 0 && (
-        <div style={{ padding: 24, textAlign: "center", color: "var(--muted)" }}>Žádné reklamace</div>
+        <div style={{ padding: 24, textAlign: "center", color: "var(--muted)" }}>{tr("Žádné reklamace")}</div>
       )}
     </div>
   );

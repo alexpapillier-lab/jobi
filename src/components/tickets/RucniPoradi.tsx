@@ -1,6 +1,7 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { useIsNarrow } from "../../hooks/useIsNarrow";
 import { seradit, type Polozka, type PoradiServisu } from "../../lib/poradiZakazek";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Ruční pořadí v zobrazení „Podle statusu“: na počítači se řádek přetáhne
@@ -34,7 +35,7 @@ export function useTahRadku(rucni: RucniPoradiSkupin | undefined) {
         return (
           <button
             type="button"
-            aria-label={smer === "nahoru" ? "Posunout nahoru" : "Posunout dolů"}
+            aria-label={smer === "nahoru" ? tr("Posunout nahoru") : tr("Posunout dolů")}
             disabled={!soused}
             onClick={(e) => { e.stopPropagation(); if (soused) rucni.presun(stav, ids, id, soused, smer === "dolu"); }}
             style={{ width: 30, flex: 1, minHeight: 24, border: "1px solid var(--border)", borderRadius: 6, background: "var(--panel)", color: soused ? "var(--text)" : "var(--muted)", opacity: soused ? 1 : 0.4, fontSize: 12, padding: 0, cursor: soused ? "pointer" : "default" }}
@@ -85,7 +86,7 @@ export function useTahRadku(rucni: RucniPoradiSkupin | undefined) {
           borderRadius: 8,
         }}
       >
-        <span aria-hidden="true" title="Přetáhněte pro změnu pořadí" style={{ cursor: "grab", color: "var(--muted)", fontSize: 14, lineHeight: 1, letterSpacing: -2, userSelect: "none", flexShrink: 0, padding: "0 2px" }}>⋮⋮</span>
+        <span aria-hidden="true" title={tr("Přetáhněte pro změnu pořadí")} style={{ cursor: "grab", color: "var(--muted)", fontSize: 14, lineHeight: 1, letterSpacing: -2, userSelect: "none", flexShrink: 0, padding: "0 2px" }}>⋮⋮</span>
         <div style={{ flex: 1, minWidth: 0 }}>{obsah}</div>
       </div>
     );
