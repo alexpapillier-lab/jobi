@@ -41,6 +41,17 @@ V CI hlídá `src/i18n/preklad.test.ts`: v převedených souborech nesmí být t
 
 Kdo změní český text v převedené části, změní i klíč: kontrola si řekne o nový anglický překlad.
 
+### Porovnání před převodem a po něm
+
+- Scénář obrazovky stojí na `e2e-vykon/mock/preklad.ts` (`prohlidka`). `PREKLAD_JAZYKY=cs PREKLAD_OTISK=<složka>` uloží texty a snímky; první běh patří **před** převod. Potom `node scripts/preklad/porovnej-otisky.ts <před> <po>`.
+- `node scripts/preklad/porovnej-zdroj.ts <větev>` porovná české texty přímo v kódu, i ty, které scénář neukáže. Zbýt smějí jen věty, které se schválně spojily.
+
+### Co zůstává česky i v převedeném souboru
+
+- Text ukládaný do databáze (poznámka zakázky z objednávky): čtou ho i kolegové s jiným jazykem. Řádek nese `bez-prekladu: důvod`, celý úsek `bez-prekladu-od: důvod` až `bez-prekladu-do`.
+- Texty ze souborů společných se serverem (`supabase/functions/_shared`) se překládají při zobrazení přes `trD`; konstanty vyjmenovává `scripts/preklad/sdilene.json`.
+- Stavy zakázek pojmenovává servis, nepřekládají se. Karty na stránce Dnes navíc poznávají „hotovo“ a „čeká na díl“ podle českých slov v názvu nebo klíči (`src/lib/dnes.ts`): servis s anglickými názvy stavů potřebuje roli stavu uloženou v nastavení (krok 7).
+
 ## Export a import překladů
 
 - `npm run preklad:export` uloží texty bez překladu do `~/Downloads/jobi-preklad-en` (soubory JSON, zadání pro ChatGPT se slovníčkem, návod).
@@ -104,8 +115,8 @@ Právní texty (obchodní podmínky, GDPR, záruční podmínky) se strojově ne
 
 ## Pořadí prací
 
-1. **Hotovo:** základ, kontroly, export a import, Kalendář.
-2. Menu a společná okna, Dnes, Zákazníci, Zakázky (po menších PR).
+1. **Hotovo:** základ, kontroly, export a import, Kalendář, menu, Dnes, hlášky a chyby.
+2. Zákazníci, Zakázky, společná okna (po menších PR).
 3. Kódy chyb místo znění a stav s vlastností „storno“.
 4. Sklad, Zařízení, Statistiky, zásilky, SMS chaty.
 5. Nastavení a průvodci; přepínač jazyka u účtu, stále jen pro majitele.
@@ -116,9 +127,9 @@ Právní texty (obchodní podmínky, GDPR, záruční podmínky) se strojově ne
 
 Zapnout angličtinu českým servisům jde po kroku 6. Prodej do zahraničí vyžaduje i kroky 7 a 8.
 
-## K rozhodnutí majitele
+## Rozhodnutí majitele (24. 12. 2026)
 
-1. **Jazyk = uživatel, země = servis.** Doporučení: ano.
-2. **První země.** Doporučení: nejdřív angličtina pro cizojazyčné zaměstnance českých servisů, potom Slovensko (eura, blízké prostředí), pak Irsko (eura, angličtina). Británii a USA později kvůli daním a platbám.
-3. **Jazyk dokladů a zpráv.** Doporučení: podle servisu, s možností změnit u zakázky.
-4. **Funkce svázané s českými zákony.** Doporučení: EET a ARES jinde skrýt, daně nastavit podle země, právní texty nechat zkontrolovat právníkem.
+1. **Jazyk = uživatel, země = servis.** Přepnutí jazyka nikdy nezmění částku ani měnu.
+2. **První země:** nejdřív angličtina pro cizojazyčné zaměstnance českých servisů, potom Slovensko a Irsko. Británie a USA později.
+3. **Jazyk dokladů a zpráv** podle servisu, s možností změnit u zakázky.
+4. **Funkce svázané s českými zákony:** EET a ARES jinde skrýt, daně podle země, právní texty zkontroluje právník.

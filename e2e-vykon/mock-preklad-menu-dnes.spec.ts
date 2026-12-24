@@ -25,7 +25,7 @@ function priprav(): Tabulky {
 }
 
 // Banner s novinkami a panely nápovědy, SMS a chatu patří do dalších částí.
-const MENU = 'nav,aside,[data-tour="page-dnes"]';
+const MENU = 'nav:not([aria-label="Kroky příjmu"]),aside,[data-tour="page-dnes"]';
 
 prohlidka("menu-dnes", { data: priprav, prevedeno: MENU, app: { dnesVNavigaci: true }, nejmene: 6 }, async ({ page, zarizeni, krok, zkus, prejdi }) => {
   await prejdi("dnes");

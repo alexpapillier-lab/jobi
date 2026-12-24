@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import { normalizeError } from "../utils/errorNormalizer";
+import { tr } from "../i18n/preklad";
 
 type ConfirmDialogProps = {
   open: boolean;
@@ -24,7 +25,7 @@ export function ConfirmDialog({
   title,
   message,
   confirmLabel = "Potvrdit",
-  cancelLabel = "Zrušit",
+  cancelLabel = tr("Zrušit"),
   onConfirm,
   onCancel,
   onDismiss,

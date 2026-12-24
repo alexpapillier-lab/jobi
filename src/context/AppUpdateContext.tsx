@@ -13,6 +13,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { textChyby } from "../utils/errorNormalizer";
+import { tr } from "../i18n/preklad";
 export type UpdatePhase = "idle" | "checking" | "available" | "downloading" | "ready" | "error";
 
 export type AppUpdateState = {
@@ -106,13 +107,13 @@ export function humanizeUpdateError(err: unknown): string {
   const msg = textChyby(err);
   const low = msg.toLowerCase();
   if (jeSitovaChyba(msg)) {
-    return "Nepodařilo se spojit se serverem aktualizací. Zkusí se to znovu za minutu; jinak zkontrolujte připojení.";
+    return tr("Nepodařilo se spojit se serverem aktualizací. Zkusí se to znovu za minutu; jinak zkontrolujte připojení.");
   }
   if (low.includes("signature") || low.includes("pubkey") || low.includes("verify")) {
-    return "Stažená verze neprošla ověřením podpisu. Aktualizace se nenainstalovala.";
+    return tr("Stažená verze neprošla ověřením podpisu. Aktualizace se nenainstalovala.");
   }
   if (low.includes("permission") || low.includes("denied")) {
-    return "Aplikace nemá oprávnění se přepsat. Zkuste ji spustit z složky Aplikace.";
+    return tr("Aplikace nemá oprávnění se přepsat. Zkuste ji spustit z složky Aplikace.");
   }
   return msg;
 }
@@ -151,7 +152,7 @@ export async function pripravUpdateKeStazeni(
  * staženou verzi nepřišel – jinak by ji zkoušel stahovat znovu.
  */
 export function hlaskaSelhaniRestartu(err: unknown): string {
-  return `Restart se nezdařil: ${humanizeUpdateError(err)} Zavřete a spusťte aplikaci ručně – stažená verze se nainstaluje sama.`;
+  return tr("Restart se nezdařil: {chyba} Zavřete a spusťte aplikaci ručně – stažená verze se nainstaluje sama.", { chyba: humanizeUpdateError(err) });
 }
 
 export function AppUpdateProvider({ children }: { children: React.ReactNode }) {

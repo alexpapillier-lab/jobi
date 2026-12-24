@@ -5,8 +5,8 @@
  * Totéž hlídá v CI src/i18n/preklad.test.ts.
  */
 import ts from "typescript";
-import { VYJIMKA, klicSlovniku } from "./sber.ts";
-import { prectiSoubor, prevedeneSoubory } from "./oblasti.ts";
+import { klicSlovniku, vyjmuteRadky } from "./sber.ts";
+import { prectiSoubor, prevedeneSoubory, sdileneKonstanty } from "./oblasti.ts";
 import { chybyPrekladu, seberVse, serazeny } from "./slovnik.ts";
 
 /** Chyby v převedených souborech: text napevno, české formátování data, překlad dřív než slovník. */
@@ -17,8 +17,9 @@ export function kontrolaKodu(): string[] {
     for (const j of sber.jednotky) if (j.druh !== "prevedene") chyby.push(`${soubor}:${j.radek} text napevno „${j.cs[0].slice(0, 60)}“ – obalte ho tr()`);
     for (const n of sber.nejiste) chyby.push(`${soubor}:${n.radek} „${n.text}“ – ${n.duvod}`);
     for (const r of sber.rizika) chyby.push(`${soubor}:${r.radek} „${r.text}“ – ${r.duvod}; v jiném jazyce přestane platit`);
-    kod.split("\n").forEach((r, i, radky) => {
-      if (/["']cs-CZ["']/.test(r) && !VYJIMKA.test(r) && !VYJIMKA.test(radky[i - 1] ?? "")) chyby.push(`${soubor}:${i + 1} „cs-CZ“ napevno – použijte src/i18n/format.ts`);
+    const vyjmute = vyjmuteRadky(kod);
+    kod.split("\n").forEach((r, i) => {
+      if (/["']cs-CZ["']/.test(r) && !vyjmute.has(i)) chyby.push(`${soubor}:${i + 1} „cs-CZ“ napevno – použijte src/i18n/format.ts`);
     });
     for (const j of sber.jednotky) {
       if (!ts.isCallExpression(j.uzel) || !/^trN?$/.test(j.uzel.expression.getText())) continue;
@@ -38,6 +39,14 @@ export function kontrolaSlovniku(slovnik: Record<string, string>): string[] {
       const klic = klicSlovniku(j.cs, j.vyznam);
       if (!slovnik[klic] && !(j.vyznam && slovnik[klicSlovniku(j.cs)])) chyby.push(`${soubor}:${j.radek} chybí anglicky „${klic}“ – doplňte src/i18n/en.json`);
     }
+  for (const { soubor, jmeno } of sdileneKonstanty()) {
+    const vni = seberVse([soubor]).sbery.get(soubor)!.jednotky.filter((j) => {
+      for (let p: ts.Node | undefined = j.uzel; p; p = p.parent) if (ts.isVariableDeclaration(p) && p.name.getText() === jmeno) return true;
+      return false;
+    });
+    if (!vni.length) chyby.push(`${soubor}: konstanta ${jmeno} tu není nebo nemá žádný text – opravte scripts/preklad/sdilene.json`);
+    for (const j of vni) if (!slovnik[klicSlovniku(j.cs)]) chyby.push(`${soubor}:${j.radek} chybí anglicky „${klicSlovniku(j.cs)}“ – doplňte src/i18n/en.json`);
+  }
   for (const [klic, en] of Object.entries(slovnik)) for (const ch of chybyPrekladu(klic, en)) chyby.push(`en.json „${klic}“ → „${en}“: ${ch}`);
   if (JSON.stringify(Object.keys(slovnik)) !== JSON.stringify(Object.keys(serazeny(slovnik)))) chyby.push("en.json není seřazený – spusťte node scripts/preklad/kontrola.ts --serad");
   return [...new Set(chyby)];

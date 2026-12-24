@@ -4,6 +4,7 @@
  */
 
 import { STORAGE_KEYS } from "../constants/storageKeys";
+import { trText } from "../i18n/preklad";
 
 export type ShortcutId =
   | "help"
@@ -28,6 +29,7 @@ export const ALL_SHORTCUT_IDS: ShortcutId[] = [
   "orders_new", "orders_search", "order_detail_edit", "order_detail_save", "order_detail_save_close", "order_print",
 ];
 
+// bez-prekladu-od: klávesy
 export const DEFAULT_SHORTCUTS: Record<ShortcutId, string> = {
   help: "Shift+?",
   nav_dnes: "t",
@@ -46,24 +48,25 @@ export const DEFAULT_SHORTCUTS: Record<ShortcutId, string> = {
   order_detail_save_close: "Enter",
   order_print: "Ctrl+P",
 };
+// bez-prekladu-do
 
 export const SHORTCUT_LABELS: Record<ShortcutId, string> = {
-  help: "Nápověda zkratek",
-  nav_dnes: "Přepnout na Dnes",
-  nav_orders: "Přepnout na Zakázky",
-  nav_calendar: "Přepnout na Kalendář",
-  nav_invoices: "Přepnout na Faktury",
-  nav_inventory: "Přepnout na Sklad",
-  nav_devices: "Přepnout na Zařízení",
-  nav_customers: "Přepnout na Zákazníky",
-  nav_statistics: "Přepnout na Statistiky",
-  nav_settings: "Přepnout na Nastavení",
-  orders_new: "Nová zakázka",
-  orders_search: "Vyhledávání v zakázkách",
-  order_detail_edit: "Režim úprav (detail zakázky)",
-  order_detail_save: "Uložit změny (detail zakázky)",
-  order_detail_save_close: "Uložit a zavřít (detail zakázky)",
-  order_print: "Tisk zakázkového listu",
+  help: trText("Nápověda zkratek"),
+  nav_dnes: trText("Přepnout na Dnes"),
+  nav_orders: trText("Přepnout na Zakázky"),
+  nav_calendar: trText("Přepnout na Kalendář"),
+  nav_invoices: trText("Přepnout na Faktury"),
+  nav_inventory: trText("Přepnout na Sklad"),
+  nav_devices: trText("Přepnout na Zařízení"),
+  nav_customers: trText("Přepnout na Zákazníky"),
+  nav_statistics: trText("Přepnout na Statistiky"),
+  nav_settings: trText("Přepnout na Nastavení"),
+  orders_new: trText("Nová zakázka"),
+  orders_search: trText("Vyhledávání v zakázkách"),
+  order_detail_edit: trText("Režim úprav (detail zakázky)"),
+  order_detail_save: trText("Uložit změny (detail zakázky)"),
+  order_detail_save_close: trText("Uložit a zavřít (detail zakázky)"),
+  order_print: trText("Tisk zakázkového listu"),
 };
 
 export const SHORTCUTS_CHANGED_EVENT = "jobsheet:keyboard-shortcuts-changed";

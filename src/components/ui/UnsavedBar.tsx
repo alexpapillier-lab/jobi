@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Button } from "./Button";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Lišta „Neuložené změny“.
@@ -20,7 +21,7 @@ export function UnsavedBar({
   saving = false,
   onSave,
   onDiscard,
-  label = "Neuložené změny",
+  label = tr("Neuložené změny"),
 }: {
   dirty: boolean;
   saving?: boolean;
@@ -50,10 +51,11 @@ export function UnsavedBar({
       </span>
       <span className="ui-unsaved-bar__actions">
         <Button variant="soft" size="sm" onClick={onDiscard} disabled={saving}>
-          Zahodit
+          {tr("Zahodit")}
         </Button>
+        {/* bez-prekladu: klávesy */}
         <Button variant="primary" size="sm" onClick={onSave} disabled={saving} title="⌘/Ctrl+S">
-          {saving ? "Ukládám…" : "Uložit"}
+          {saving ? tr("Ukládám…") : tr("Uložit")}
         </Button>
       </span>
     </div>

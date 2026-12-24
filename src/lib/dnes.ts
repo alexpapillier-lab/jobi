@@ -22,6 +22,7 @@
  * za „připraveno“ poslední nekoncový stav v pořadí (typicky Připraveno /
  * Hotovo před Vydáno).
  */
+import { tr } from "../i18n/preklad";
 
 export type ZakazkaDnes = {
   id: string;
@@ -65,7 +66,7 @@ export function mapujZakazkuDnes(r: Record<string, unknown>): ZakazkaDnes {
   return {
     id: String(r.id ?? ""),
     code: s(r.code),
-    title: s(r.title) ?? "Zařízení",
+    title: s(r.title) ?? tr("Zařízení", undefined, "jedno"),
     customerName: s(r.customer_name) ?? "",
     status: s(r.status),
     createdAt: s(r.created_at) ?? new Date(0).toISOString(),

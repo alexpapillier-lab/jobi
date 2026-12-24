@@ -1,4 +1,5 @@
 import { ohlasZobrazenouChybu } from "../lib/zobrazeneChyby";
+import { tr } from "../i18n/preklad";
 
 function getErrorCode(error: unknown): string | undefined {
   if (error && typeof error === "object" && "code" in error && typeof (error as { code: unknown }).code === "string") {
@@ -31,57 +32,58 @@ export function textChybyBezZapisu(error: unknown): string {
 }
 
 export function normalizeError(error: unknown): string {
-  if (!error) return "Neznámá chyba";
+  if (!error) return tr("Neznámá chyba");
 
   const errorMessage = textChyby(error);
   const errorCode = getErrorCode(error);
   
   // Servis bez předplatného, nad limitem tarifu nebo pozastavený člen (zápisová brána v DB).
+  // bez-prekladu: hláška z databáze, podle které se pozná
   if (errorMessage.includes("Servis je jen pro čtení")) {
-    return "Servis je jen pro čtení – předplatné skončilo, servis je nad limitem tarifu, nebo je váš účet pozastavený.";
+    return tr("Servis je jen pro čtení – předplatné skončilo, servis je nad limitem tarifu, nebo je váš účet pozastavený.");
   }
 
   // Permission errors
   if (errorMessage.includes("Not authorized") || errorMessage.includes("permission") || errorCode === "PGRST301") {
-    return "Nemáte oprávnění k této akci";
+    return tr("Nemáte oprávnění k této akci");
   }
   
   // Supabase project restoring / maintenance (503, 502)
   if (
     /503|502|unavailable|maintenance|restoring/i.test(errorMessage)
   ) {
-    return "Cloud je dočasně nedostupný (pravděpodobně probíhá obnova projektu). Zkuste to za několik minut.";
+    return tr("Cloud je dočasně nedostupný (pravděpodobně probíhá obnova projektu). Zkuste to za několik minut.");
   }
   
   // Edge Function unreachable (Tauri desktop / network / functions not deployed)
   if (/failed to send a request to the edge function|edge function/i.test(errorMessage)) {
-    return "Nelze volat cloudovou funkci (tým). Zkontrolujte připojení k internetu a že je projekt Supabase dostupný. V desktopové aplikaci zkuste restartovat.";
+    return tr("Nelze volat cloudovou funkci (tým). Zkontrolujte připojení k internetu a že je projekt Supabase dostupný. V desktopové aplikaci zkuste restartovat.");
   }
 
   // Network / connection errors
   if (
     /fetch|network|failed to fetch|load failed|timeout|connection|err_connection/i.test(errorMessage)
   ) {
-    return "Nelze se připojit k cloudu. Zkontrolujte připojení k internetu a zkuste to znovu.";
+    return tr("Nelze se připojit k cloudu. Zkontrolujte připojení k internetu a zkuste to znovu.");
   }
   
   // Supabase specific
   if (errorCode === "PGRST116") {
-    return "Položka nebyla nalezena";
+    return tr("Položka nebyla nalezena");
   }
   
-  return errorMessage || "Došlo k neočekávané chybě.";
+  return errorMessage || tr("Došlo k neočekávané chybě.");
 }
 
 /** Pro hlášku „e-mail nebyl odeslán“ u pozvánky: při Resend 403 (jen na svůj e-mail) vrátí srozumitelný návod. */
 export function formatInviteEmailReason(reason: string): string {
-  if (!reason) return "E-mail se nepodařilo odeslat.";
+  if (!reason) return tr("E-mail se nepodařilo odeslat.");
   const r = reason.toLowerCase();
   if (
     (r.includes("403") || r.includes("validation_error")) &&
     (r.includes("your own email") || r.includes("verify a domain") || r.includes("only send"))
   ) {
-    return "S adresou onboarding@resend.dev můžeš posílat jen na svůj e-mail. Aby šly pozvánky i ostatním: v Resend ověř doménu a v Supabase (Edge Functions → Secrets) nastav RESEND_FROM_EMAIL, např. Jobi <noreply@tvoje-domena.cz>.";
+    return tr("S adresou onboarding@resend.dev můžeš posílat jen na svůj e-mail. Aby šly pozvánky i ostatním: v Resend ověř doménu a v Supabase (Edge Functions → Secrets) nastav RESEND_FROM_EMAIL, např. Jobi <noreply@tvoje-domena.cz>.");
   }
   return reason;
 }

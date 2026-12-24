@@ -765,3 +765,9 @@ select.ui-input--sm { padding: 7px var(--space-8) 7px var(--space-3); }
 @keyframes strankaNacitaIn {
   to { opacity: 1; }
 }
+
+/* Anglické názvy v postranní liště jsou delší („Customers“, „Statistics“) a se
+   zkratkou vedle se uřezávaly: zkratka se ukáže až u položky, na které člověk je. */
+html[lang="en"] .app-lista__polozka:not(:hover):not(:focus-visible) .app-lista__zkratka {
+  display: none;
+}

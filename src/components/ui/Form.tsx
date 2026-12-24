@@ -1,5 +1,6 @@
 import { useId, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { Input } from "./Input";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Formulářové prvky – jeden vzhled pro celé Nastavení (a kdekoli jinde).
@@ -50,7 +51,7 @@ export function Field({
       <label className="ui-field__label" htmlFor={id}>
         {label}
         {required && <span className="ui-field__required" aria-hidden="true">*</span>}
-        {optional && <span className="ui-field__optional">(nepovinné)</span>}
+        {optional && <span className="ui-field__optional">{tr("(nepovinné)")}</span>}
       </label>
       {typeof children === "function" ? children({ id, describedBy, invalid: !!error }) : children}
       {error ? <div className="ui-field__error" id={errorId} role="alert">{error}</div> : null}
@@ -132,6 +133,7 @@ export function ColorField({
   return (
     <span className="ui-color">
       <input type="color" value={platna} onChange={(e) => onChange(e.target.value)} aria-label={ariaLabel} />
+      {/* bez-prekladu: hex je název zápisu barvy */}
       <Input value={value} onChange={(e) => onChange(e.target.value)} aria-label={`${ariaLabel} (hex)`} style={{ width: 110, fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }} maxLength={7} />
     </span>
   );
@@ -141,7 +143,7 @@ export function ColorField({
  * Pokročilé volby schované pod rozbalením – zřídka používané věci,
  * aby nepřekážely těm běžným.
  */
-export function Advanced({ label = "Pokročilé", children, defaultOpen = false }: { label?: string; children: ReactNode; defaultOpen?: boolean }) {
+export function Advanced({ label = tr("Pokročilé"), children, defaultOpen = false }: { label?: string; children: ReactNode; defaultOpen?: boolean }) {
   return (
     <details className="ui-advanced" open={defaultOpen || undefined}>
       <summary>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { naFrontu, odesliFrontu, type PolozkaFronty } from "../lib/frontaZapisu";
+import { tr, trN } from "../i18n/preklad";
 
 /**
  * Ukazatel neuložených změn.
@@ -21,7 +22,7 @@ export function NeulozeneZmeny() {
   return (
     <div
       role="status"
-      aria-label={`Neuložené změny: ${polozky.length}`}
+      aria-label={tr("Neuložené změny: {pocet}", { pocet: polozky.length })}
       data-neulozene-zmeny={polozky.length}
       style={{
         position: "fixed",
@@ -82,7 +83,7 @@ export function NeulozeneZmeny() {
             flexShrink: 0,
           }}
         />
-        {polozky.length === 1 ? "1 změna čeká na uložení" : `${polozky.length} změn čeká na uložení`}
+        {trN(polozky.length, "{n} změna čeká na uložení", "{n} změn čeká na uložení", "{n} změn čeká na uložení")}
       </button>
 
       {rozbaleno && (
@@ -94,15 +95,14 @@ export function NeulozeneZmeny() {
                 {p.zaseknuto && (
                   <span style={{ color: "var(--danger, #dc2626)" }}>
                     {" "}
-                    · nedaří se uložit{p.posledniChyba ? `: ${p.posledniChyba}` : ""}
+                    {p.posledniChyba ? tr("· nedaří se uložit: {chyba}", { chyba: p.posledniChyba }) : tr("· nedaří se uložit")}
                   </span>
                 )}
               </li>
             ))}
           </ul>
           <p style={{ margin: 0, fontSize: 12, color: "var(--muted)" }}>
-            Změny se uloží samy, jakmile bude spojení. Zůstávají uložené i po zavření aplikace.
-            {zaseknute > 0 ? " U změn, které se nedaří uložit, to sama nezkouší – použijte tlačítko níž." : ""}
+            {tr("Změny se uloží samy, jakmile bude spojení. Zůstávají uložené i po zavření aplikace.")}{zaseknute > 0 && ` ${tr("U změn, které se nedaří uložit, to sama nezkouší – použijte tlačítko níž.")}`}
           </p>
           <button
             type="button"
@@ -128,7 +128,7 @@ export function NeulozeneZmeny() {
               fontWeight: 700,
             }}
           >
-            {odesila ? "Zkouším…" : "Zkusit uložit hned"}
+            {odesila ? tr("Zkouším…") : tr("Zkusit uložit hned")}
           </button>
         </div>
       )}

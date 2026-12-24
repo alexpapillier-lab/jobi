@@ -72,9 +72,11 @@ function zbylaCestina(seznam: string[], dat: string[]): string[] {
     const cisty = t.replace(/^@[\w-]+: /, "").trim();
     if (slovnik[cisty] && slovnik[cisty] !== cisty && !Object.values(slovnik).includes(cisty) && !dat.includes(cisty)) return true;
     // Měna patří k zemi servisu, ne k jazyku: „1 490 Kč“ zůstává.
-    let zbytek = cisty.replace(/Kč/g, "");
+    // Klávesa zkratky (⌘+ř) je místo na klávesnici, ne text.
+    let zbytek = cisty.replace(/Kč/g, "").replace(/(⌘|Ctrl)\+\S$/, "");
     for (const d of dat) if (CESKY.test(d)) zbytek = zbytek.split(d).join("");
-    return CESKY.test(zbytek);
+    // Krátká slova bez háčků („do 11:00“, „vy“).
+    return CESKY.test(zbytek) || /(^|[·(,] ?)(do|od|dnes|vy|ne|ano|na|za|pro|po|ks)( |$)/.test(zbytek);
   });
 }
 

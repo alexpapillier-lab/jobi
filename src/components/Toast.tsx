@@ -7,6 +7,7 @@ import { useNovyVzhled } from "../theme/useNovyVzhled";
 import { HlaskyNove, dobaHlasky, rozdelHlasky, useEscZavreHlasku, NEJVYS_HLASEK } from "./HlaskyNove";
 import { zapisHlasku } from "../lib/historieHlasek";
 import { srozumitelnaChyba } from "../lib/srozumitelnaChyba";
+import { tr, trD } from "../i18n/preklad";
 
 type Toast = {
   id: string;
@@ -43,16 +44,18 @@ function playToastSound(type: "success" | "error" | "info") {
   if (type === "error") playDeleted();
 }
 
+// bez-prekladu: podle textu se pozná hláška vyhozená z kódu, na obrazovku jde přeložená
 const NETWORK_MODULE_ERR = "Nelze načíst síťový modul";
 
 export function showToast(puvodni: string, type: "success" | "error" | "info" = "success") {
   if (type === "error") ohlasChybovyToast(puvodni);
-  const message = type === "error" ? srozumitelnaChyba(puvodni) : puvodni;
+  // Hlášky ze serveru a z nepřevedených částí se přeloží podle znění, když je ve slovníku.
+  const message = trD(type === "error" ? srozumitelnaChyba(puvodni) : puvodni);
   playToastSound(type);
 
-  if (type === "error" && message.includes(NETWORK_MODULE_ERR)) {
+  if (type === "error" && puvodni.includes(NETWORK_MODULE_ERR)) {
     showPersistentToast(message, "error", {
-      actionLabel: "Zkusit znovu",
+      actionLabel: tr("Zkusit znovu"),
       onAction: () => resetTauriFetchState(),
     });
     return;
@@ -111,7 +114,8 @@ export function showPersistentToast(
   }
 ): string {
   if (type === "error") ohlasChybovyToast(puvodni);
-  const message = type === "error" ? srozumitelnaChyba(puvodni) : puvodni;
+  // Hlášky ze serveru a z nepřevedených částí se přeloží podle znění, když je ve slovníku.
+  const message = trD(type === "error" ? srozumitelnaChyba(puvodni) : puvodni);
   if (!options.silent) playToastSound(type);
   const id = `toast-${++toastId}`;
   toasts.push({
@@ -207,7 +211,7 @@ function HlaskyPuvodni({ hlasky }: { hlasky: Toast[] }) {
             cursor: "pointer",
           }}
         >
-          + {ceka} další · zobrazit
+          {tr("+ {ceka} další · zobrazit", { ceka })}
         </button>
       )}
     </div>,
@@ -332,7 +336,7 @@ function ToastItem({ toast }: { toast: Toast }) {
         userSelect: "text",
         WebkitUserSelect: "text",
       }}
-      title={isPersistent ? undefined : toast.onNavigate ? "Kliknutím otevřít chat" : "Kliknutím zavřete"}
+      title={isPersistent ? undefined : toast.onNavigate ? tr("Kliknutím otevřít chat") : tr("Kliknutím zavřete")}
     >
       {isSuccess && (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -412,8 +416,8 @@ function ToastItem({ toast }: { toast: Toast }) {
       {(isPersistent || isError) && (
         <button
           type="button"
-          aria-label="Zavřít"
-          title="Zavřít (Esc)"
+          aria-label={tr("Zavřít")}
+          title={tr("Zavřít (Esc)")}
           onClick={(e) => {
             e.stopPropagation();
             toast.onDismiss?.();

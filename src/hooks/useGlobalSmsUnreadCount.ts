@@ -5,6 +5,7 @@ import { normalizePhone } from "../lib/phone";
 import { smsDoNotNotifyRef } from "./useSmsNotifications";
 import { naSmsPrecteno } from "../lib/smsPrecteni";
 import { nactiNeprecteneCelkem, type KlientPrehledu } from "../lib/smsPrehled";
+import { tr } from "../i18n/preklad";
 
 export type InboundSmsNavigatePayload = {
   phone: string;
@@ -92,12 +93,12 @@ export function useGlobalSmsUnreadCount(
 
         let preview = String(row.body ?? "").trim().replace(/\s+/g, " ");
         if (preview.length > 120) preview = preview.slice(0, 117) + "…";
-        if (!preview) preview = "(prázdná zpráva)";
+        if (!preview) preview = tr("(prázdná zpráva)");
 
         const name = conv.customer_name?.trim();
         const title = name
-          ? `Nová SMS · ${name}`
-          : `Nová SMS · ${formatPhoneShort(conv.customer_phone)}`;
+          ? tr("Nová SMS · {kdo}", { kdo: name })
+          : tr("Nová SMS · {kdo}", { kdo: formatPhoneShort(conv.customer_phone) });
 
         showIncomingSmsToast(title, preview, () => {
           navigateRef.current?.({

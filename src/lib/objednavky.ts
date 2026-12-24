@@ -14,6 +14,8 @@ import {
   type SledovaciCislo,
   type StavDb,
 } from "../../supabase/functions/_shared/objednavky";
+import { tr, trD } from "../i18n/preklad";
+import { datumText } from "../i18n/format";
 
 /**
  * Objednávky oprav z webu servisu (tabulka web_objednavky). Zvenku je
@@ -120,8 +122,10 @@ export async function nactiNeshodyFirem(serviceId: string): Promise<Map<string, 
 
 /** Text upozornění k neshodě firmy objednávky. `nazev` převádí id firmy (null = hlavní) na název. */
 export function textNeshodyFirmy(n: NeshodaFirmy, nazev: (firmaId: string | null) => string): string {
-  const den = n.den && /^\d{4}-\d{2}-\d{2}$/.test(n.den) ? ` k ${Number(n.den.slice(8))}. ${Number(n.den.slice(5, 7))}. ${n.den.slice(0, 4)}` : "";
-  return `Zákazník má z webu zakázkový list firmy ${nazev(n.firmaId)}, pravidla${den} určují firmu ${nazev(n.podlePravidel)}. Zakázka vznikne na firmě z jeho listu; když ji změníte, vytiskněte mu nový zakázkový list.`;
+  const firmy = { firma: nazev(n.firmaId), spravna: nazev(n.podlePravidel) };
+  if (!n.den || !/^\d{4}-\d{2}-\d{2}$/.test(n.den)) return tr("Zákazník má z webu zakázkový list firmy {firma}, pravidla určují firmu {spravna}. Zakázka vznikne na firmě z jeho listu; když ji změníte, vytiskněte mu nový zakázkový list.", firmy);
+  const den = datumText(new Date(`${n.den}T12:00:00`), { day: "numeric", month: "numeric", year: "numeric" });
+  return tr("Zákazník má z webu zakázkový list firmy {firma}, pravidla k {den} určují firmu {spravna}. Zakázka vznikne na firmě z jeho listu; když ji změníte, vytiskněte mu nový zakázkový list.", { ...firmy, den });
 }
 
 /** Nevyřízené objednávky všechny, vyřízené (převedené, zrušené) jen posledních 20. */
@@ -237,7 +241,7 @@ export function sledovaciOdkazy(o: Pick<WebObjednavka, "sledovaci_cisla">): { te
 
 /** „Na cestě · DPD“, „Dorazilo“… – krátký stav pro řádek seznamu. */
 export function popisDopravy(o: Pick<WebObjednavka, "stav" | "doprava_tam">): string {
-  const stav = POPIS_STAVU[o.stav] ?? o.stav;
+  const stav = trD(POPIS_STAVU[o.stav] ?? o.stav);
   return o.doprava_tam && jeOtevrena(o.stav) && o.stav !== "dorazilo" ? `${stav} · ${o.doprava_tam}` : stav;
 }
 
@@ -265,6 +269,7 @@ export type PodkladyPrijmu = {
   branchIdDefault?: string | null;
 };
 
+// bez-prekladu-od: text se ukládá do zakázky a čtou ho i kolegové s jiným jazykem
 /**
  * Objednávka → koncept nové zakázky (stejná cesta jako rezervace z webu):
  * zákazník, zařízení, SN/IMEI, heslo, příslušenství, závada jako požadovaná
@@ -403,6 +408,7 @@ export function objednavkaNaKonceptReklamace(o: WebObjednavka, k: KonceptReklama
     objednavka: { id: o.id, cislo: o.externi_cislo, zdroj: s(o.zdroj) || null },
   };
 }
+// bez-prekladu-do
 
 const jenZnaky = (v: string | null | undefined) => (v ?? "").replace(/[^0-9a-z]/gi, "").toUpperCase();
 const telefon9 = (v: string | null | undefined) => (v ?? "").replace(/\D/g, "").slice(-9);
