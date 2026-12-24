@@ -336,7 +336,7 @@ export const SKUPINY: SkupinaDef[] = [
     ikona: "advanced",
     stranky: [
       { key: "service_migrace", label: "Migrace z jiného systému", rozsah: "servis",
-        popis: "Jednorázový převod zákazníků, zakázek a ceníku z CSV nebo jiného programu.",
+        popis: "Jednorázový převod zákazníků, zakázek a ceníku z Excelu, CSV nebo jiného programu.",
         keywords: ["migrace", "import", "csv", "přechod", "zakázkový list", "myrepair", "zákazníci", "zakázky", "ceník", "excel", "export"], vidi: admin },
       { key: "service_gdpr", label: "Ochrana údajů", rozsah: "servis",
         popis: "Anonymizace zákazníků, kteří u vás dlouho nebyli (GDPR).",

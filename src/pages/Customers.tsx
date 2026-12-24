@@ -587,8 +587,8 @@ export default function Customers({
               </Button>
             )}
             {!isNarrow && smiUpravovat && (
-              <Button data-tour="customers-import" size="sm" onClick={() => setImportOpen(true)} title="Nahrát zákazníky z CSV (export z jiného systému nebo Excelu)">
-                Import z CSV
+              <Button data-tour="customers-import" size="sm" onClick={() => setImportOpen(true)} title="Nahrát zákazníky z Excelu nebo CSV (třeba export z jiného programu)">
+                Import ze souboru
               </Button>
             )}
             {smiUpravovat && (
@@ -602,7 +602,7 @@ export default function Customers({
                   <>
                     {smiUpravovat && (
                       <button type="button" data-tour="customers-import" className="zk-menu__polozka" role="menuitem" onClick={() => { zavrit(); setImportOpen(true); }}>
-                        Import z CSV
+                        Import ze souboru
                       </button>
                     )}
                     {smiExportovat && customers.length > 0 && (

@@ -8,7 +8,7 @@ import { prihlasSe, nahodnyTelefon, testovaciJmeno } from "./pomocnici";
 test("CSV se zákazníky se naimportuje a duplicitní telefon se přeskočí", async ({ page }) => {
   await prihlasSe(page);
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "customers" } })));
-  await page.getByRole("button", { name: "Import z CSV" }).click();
+  await page.getByRole("button", { name: "Import ze souboru" }).click();
 
   const jmeno = testovaciJmeno("Import");
   const telefon = nahodnyTelefon();
@@ -21,7 +21,7 @@ test("CSV se zákazníky se naimportuje a duplicitní telefon se přeskočí", a
   ].join("\r\n");
   await page.getByLabel("Soubor CSV").setInputFiles({ name: "zakaznici.csv", mimeType: "text/csv", buffer: Buffer.from("\uFEFF" + csv, "utf8") });
 
-  const dialog = page.getByRole("dialog", { name: "Import zákazníků z CSV" });
+  const dialog = page.getByRole("dialog", { name: "Import zákazníků ze souboru" });
   // Prázdný řádek parser zahodí už při čtení.
   await expect(dialog).toContainText("3 řádků");
   // Sloupce se poznaly podle hlavičky.

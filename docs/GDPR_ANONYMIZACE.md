@@ -50,6 +50,9 @@ Kde: **Nastavení → Firma → Ochrana údajů** (jen majitel a správce servis
 | portál (`ticket_portal_events`) | `meta` (IP, prohlížeč, odkaz na podpis); událost a čas zůstávají |
 | log automatizací (`automation_runs`) | detail („SMS na +420…“, „E-mail na …“); předpona `event:<id>` zůstává kvůli odfiltrování zpracovaných událostí |
 | online rezervace, ze které vznikla zakázka | jméno, telefon, e-mail, poznámka |
+| objednávka z webu (`web_objednavky`) převedená na zakázku nebo reklamaci | jméno, kontakty, adresy, výdejní místo, heslo zařízení, poznámka; firma, IČO a DIČ zůstávají |
+| připomínky servisu a žádosti o recenzi | text připomínky a kam se poslala; telefon a e-mail žádosti |
+| přijímací fotky reklamace | odkazy i soubory, pokud je nepoužívá jiná (ponechaná) reklamace nebo zakázka |
 
 ### Zůstane – a proč
 
@@ -193,7 +196,7 @@ Pořadí je jedno, ale bez funkce se nemažou soubory a bez migrace nefunguje ni
 - **Detail zakázky** zatím anonymizaci nijak neoznačuje (jen jménem
   „Anonymizovaný zákazník“) a historie zakázky o ní nemá záznam – záznam je
   v protokolu servisu. `Orders.tsx` se v tomhle kroku neměnil.
-- **Online rezervace, ze které nikdy nevznikla zakázka,** se nepočítá – nemá
+- **Online rezervace a objednávka z webu, ze které nikdy nevznikla zakázka,** se nepočítá – nemá
   vazbu na zákazníka. Rezervace mají krátký život, ale pravidlo pro ně chybí.
 - **Reklamace bez karty i bez zdrojové zakázky** se neanonymizují.
 - **`ticket_documents`** (uložené PDF) aplikace dnes nepoužívá; kdyby se
