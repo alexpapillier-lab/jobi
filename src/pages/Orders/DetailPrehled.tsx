@@ -162,6 +162,7 @@ export function DetailPrehled({
               style={{
                 fontSize: 15,
                 fontWeight: 800,
+                overflowWrap: "anywhere",
                 color: "var(--text)",
                 cursor: detailedTicket.customerId ? "pointer" : "default",
               }}
@@ -189,7 +190,7 @@ export function DetailPrehled({
             {detailedTicket.customerEmail && (
               <div style={{ fontSize: 13, color: "var(--text)", display: "flex", alignItems: "center", gap: 6 }}>
                 <MailIcon size={14} />
-                <span>{detailedTicket.customerEmail}</span>
+                <span style={{ overflowWrap: "anywhere" }}>{detailedTicket.customerEmail}</span>
                 <CopyButton value={detailedTicket.customerEmail} label={tr("e-mail")} />
               </div>
             )}
@@ -197,7 +198,7 @@ export function DetailPrehled({
               0 && (
               <div style={{ fontSize: 13, color: "var(--text)", display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>
                 <PinIcon size={14} />
-                <span>
+                <span style={{ overflowWrap: "anywhere" }}>
                   {[detailedTicket.customerAddressStreet, detailedTicket.customerAddressCity, detailedTicket.customerAddressZip]
                     .filter(Boolean)
                     .join(", ")}
@@ -217,7 +218,7 @@ export function DetailPrehled({
           <SectionHeading icon={<DeviceIcon size={16} />} barva={BARVA_SEKCE.zarizeni}>{tr("Zařízení", undefined, "jedno")}</SectionHeading>
           <div style={{ display: "grid", gap: 8 }}>
             <div style={{ fontSize: 15, fontWeight: 800, color: "var(--text)", display: "flex", alignItems: "center", gap: 6 }}>
-              <span>{detailedTicket.deviceLabel}</span>
+              <span style={{ overflowWrap: "anywhere" }}>{detailedTicket.deviceLabel}</span>
               <CopyButton value={detailedTicket.deviceLabel} label={tr("název zařízení")} />
             </div>
             {(() => {
@@ -235,7 +236,7 @@ export function DetailPrehled({
                         return (
                           <div key={r.id} style={{ display: "contents" }}>
                             <span style={{ color: "var(--muted)" }}>{r.nazev}</span>
-                            <span>{r.hodnota}{citlive ? <span style={{ color: "var(--muted)", fontSize: 11 }}> {tr("· jen interně")}</span> : null}</span>
+                            <span style={{ overflowWrap: "anywhere" }}>{r.hodnota}{citlive ? <span style={{ color: "var(--muted)", fontSize: 11 }}> {tr("· jen interně")}</span> : null}</span>
                           </div>
                         );
                       })}
@@ -277,6 +278,8 @@ export function DetailPrehled({
               style={{
                 fontSize: 14,
                 fontWeight: 700,
+                // I dlouhý odkaz nebo adresa bez mezery se zalomí a nevyteče z karty.
+                overflowWrap: "anywhere",
                 color: "var(--text)",
                 marginTop: 8,
                 padding: 10,

@@ -166,7 +166,7 @@ export function DetailReklamace({
       <SectionHeading icon={<UserIcon size={16} />} barva={BARVA_SEKCE.zakaznik}>{tr("Zákazník")}</SectionHeading>
       {!isEditingClaim ? (
         <div style={{ display: "grid", gap: 8 }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: "var(--text)" }}>{c.customer_name ?? "—"}</div>
+          <div style={{ fontSize: 15, fontWeight: 800, overflowWrap: "anywhere", color: "var(--text)" }}>{c.customer_name ?? "—"}</div>
           {c.customer_phone && (
             <div style={{ fontSize: 13, color: "var(--text)", display: "flex", alignItems: "center", gap: 6 }}>
               <PhoneIcon size={14} />
@@ -176,19 +176,19 @@ export function DetailReklamace({
           {c.customer_email && (
             <div style={{ fontSize: 13, color: "var(--text)", display: "flex", alignItems: "center", gap: 6 }}>
               <MailIcon size={14} />
-              <span>{c.customer_email}</span>
+              <span style={{ overflowWrap: "anywhere" }}>{c.customer_email}</span>
             </div>
           )}
           {[c.customer_address_street, c.customer_address_city, c.customer_address_zip].filter(Boolean).length > 0 && (
             <div style={{ fontSize: 13, color: "var(--text)", display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>
               <PinIcon size={14} />
-              <span>{[c.customer_address_street, c.customer_address_city, c.customer_address_zip].filter(Boolean).join(", ")}</span>
+              <span style={{ overflowWrap: "anywhere" }}>{[c.customer_address_street, c.customer_address_city, c.customer_address_zip].filter(Boolean).join(", ")}</span>
             </div>
           )}
           {(c.customer_company || c.customer_ico) && (
             <div style={{ fontSize: 13, color: "var(--text)", marginTop: 4 }}>{[c.customer_company, c.customer_ico].filter(Boolean).join(" · ")}</div>
           )}
-          {c.customer_info && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4, whiteSpace: "pre-wrap" }}>{c.customer_info}</div>}
+          {c.customer_info && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{c.customer_info}</div>}
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -208,7 +208,7 @@ export function DetailReklamace({
       <SectionHeading icon={<DeviceIcon size={16} />} barva={BARVA_SEKCE.zarizeni}>{tr("Zařízení", undefined, "jedno")}</SectionHeading>
       {!isEditingClaim ? (
         <div style={{ display: "grid", gap: 8 }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: "var(--text)" }}>{c.device_label || c.device_serial || "—"}</div>
+          <div style={{ fontSize: 15, fontWeight: 800, overflowWrap: "anywhere", color: "var(--text)" }}>{c.device_label || c.device_serial || "—"}</div>
           {c.device_serial && (
             <div style={{ fontSize: 13, color: "var(--text)", display: "flex", alignItems: "center", gap: 6 }}>
               <HashIcon size={14} />
@@ -269,7 +269,7 @@ export function DetailReklamace({
       <div style={{ fontWeight: 950, fontSize: 14, color: "var(--text)", marginBottom: 12 }}><NoteIcon size={14} /> {tr("Popis reklamované závady")}</div>
       {!isEditingClaim ? (
         <div style={{ display: "grid", gap: 10 }}>
-          <div style={{ fontSize: 14, color: "var(--text)", whiteSpace: "pre-wrap" }}>{c.notes || "—"}</div>
+          <div style={{ fontSize: 14, color: "var(--text)", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{c.notes || "—"}</div>
           {reklamovane.length > 0 && (
             <div>
               <div style={fieldLabel}>{sourceTicket?.code ? tr("Reklamované opravy ze zakázky {code}", { code: sourceTicket.code }) : tr("Reklamované opravy")}</div>
@@ -283,7 +283,7 @@ export function DetailReklamace({
           {c.device_note && (
             <div>
               <div style={fieldLabel}>{tr("Poznámka pro technika")}</div>
-              <div style={{ fontSize: 13, color: "var(--text)", whiteSpace: "pre-wrap" }}>{c.device_note}</div>
+              <div style={{ fontSize: 13, color: "var(--text)", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{c.device_note}</div>
             </div>
           )}
         </div>
