@@ -9,6 +9,7 @@
  * jednu tlumenou větu a dál fungovat. Nic odsud nesmí shodit sklad.
  */
 
+import { NIC_SE_NEZMENILO, nicSeNezmenilo } from "./nicSeNezmenilo";
 import { getSupabaseClient } from "./supabaseClient";
 import { reportSilent } from "./reportError";
 import { fetchAllPages } from "./fetchAllPages";
@@ -247,8 +248,9 @@ export async function deleteSupplier(id: string): Promise<PoVysledek<boolean>> {
   const supabase = getSupabaseClient();
   if (!supabase) return bezKlienta(false);
   try {
-    const res = await (supabase.from("inventory_suppliers") as any).delete().eq("id", id);
+    const res = await (supabase.from("inventory_suppliers") as any).delete().eq("id", id).select("id");
     if (res.error) return selhani(false, res.error);
+    if (nicSeNezmenilo(res.data)) return { data: false, error: NIC_SE_NEZMENILO };
     return { data: true };
   } catch (e) {
     return selhani(false, { message: (e as Error)?.message });
@@ -440,8 +442,9 @@ export async function deleteOrder(order: PurchaseOrder): Promise<PoVysledek<bool
   try {
     const items = await (supabase.from("inventory_purchase_order_items") as any).delete().eq("order_id", order.id);
     if (items.error) return selhani(false, items.error);
-    const res = await (supabase.from("inventory_purchase_orders") as any).delete().eq("id", order.id);
+    const res = await (supabase.from("inventory_purchase_orders") as any).delete().eq("id", order.id).select("id");
     if (res.error) return selhani(false, res.error);
+    if (nicSeNezmenilo(res.data)) return { data: false, error: NIC_SE_NEZMENILO };
     return { data: true };
   } catch (e) {
     return selhani(false, { message: (e as Error)?.message });
