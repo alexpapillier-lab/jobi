@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import { normalizeError } from "../utils/errorNormalizer";
 
@@ -32,6 +32,7 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) {
@@ -67,7 +68,11 @@ export function ConfirmDialog({
         e.preventDefault();
         handleDismiss();
       } else if (e.key === "Enter") {
+        // Fokus na tlačítku dialogu: Enter ať zmáčkne to, na kterém stojí.
+        if (e.target instanceof HTMLButtonElement && panelRef.current?.contains(e.target)) return;
         e.preventDefault();
+        // Držený Enter, kterým se dialog otevřel, ho nesmí hned potvrdit.
+        if (e.repeat) return;
         if (!pending) handleConfirm();
       }
     };
@@ -93,6 +98,10 @@ export function ConfirmDialog({
       onClick={handleDismiss}
     >
       <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         style={{
           background: "var(--panel)",
           borderRadius: 16,
@@ -113,7 +122,7 @@ export function ConfirmDialog({
             {error}
           </div>
         )}
-        <div style={{ display: "flex", gap: 12, justifyContent: "flex-end" }}>
+        <div style={{ display: "flex", gap: 12, justifyContent: "flex-end", flexWrap: "wrap" }}>
           <button
             onClick={handleCancel}
             disabled={pending}
