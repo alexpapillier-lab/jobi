@@ -3,6 +3,7 @@ import { casVPrehledu, nahledPosledni, type Kanal, type PrehledKanalu } from "..
 import { BellOffIcon, HashIcon, PinIcon } from "../icons";
 import { Znak } from "../Znak";
 import { Avatar } from "./ChatZprava";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Seznam konverzací chatu: kanál servisu, pobočky a lidé, u každé poslední
@@ -74,16 +75,16 @@ export function ChatKonverzace({ kanaly, prehled, aktivniKanal, userId, jmeno, z
       .sort((a, b) => (cas(a) === cas(b) ? a.nazev.localeCompare(b.nazev, "cs") : cas(a) < cas(b) ? 1 : -1));
     return [
       { nazev: "", polozky: kanaly.filter((k) => k.typ === "servis") },
-      { nazev: "Pobočky", polozky: kanaly.filter((k) => k.typ === "pobocka") },
-      { nazev: "Lidé", polozky: lide },
+      { nazev: tr("Pobočky"), polozky: kanaly.filter((k) => k.typ === "pobocka") },
+      { nazev: tr("Lidé"), polozky: lide },
     ];
   }, [kanaly, prehled]);
 
   return (
-    <div role="listbox" aria-label="Kanály" style={{ display: "flex", flexDirection: "column", padding: "4px 6px 8px" }}>
+    <div role="listbox" aria-label={tr("Kanály")} style={{ display: "flex", flexDirection: "column", padding: "4px 6px 8px" }}>
       {skupiny.map((s) =>
         s.polozky.length === 0 ? null : (
-          <div key={s.nazev || "servis"} role="group" aria-label={s.nazev || "Servis"}>
+          <div key={s.nazev || "servis"} role="group" aria-label={s.nazev || tr("Servis")}>
             {s.nazev && (
               <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", fontWeight: 800, textTransform: "uppercase", letterSpacing: 0.4, padding: "10px 8px 2px" }}>{s.nazev}</div>
             )}
@@ -98,7 +99,7 @@ export function ChatKonverzace({ kanaly, prehled, aktivniKanal, userId, jmeno, z
                   type="button"
                   role="option"
                   aria-selected={k.kanal === aktivniKanal}
-                  aria-label={`${k.nazev}${nep ? `, ${p!.neprectene} nepřečtených` : ""}${p && p.zminky > 0 ? ", zmínka vás" : ""}`}
+                  aria-label={`${k.nazev}${nep ? tr(", {pocet} nepřečtených", { pocet: p!.neprectene }) : ""}${p && p.zminky > 0 ? tr(", zmínka vás") : ""}`}
                   onClick={() => onVyber(k.kanal)}
                   data-kanal={k.kanal}
                   style={{
@@ -122,7 +123,7 @@ export function ChatKonverzace({ kanaly, prehled, aktivniKanal, userId, jmeno, z
                     <span style={{ display: "flex", justifyContent: "space-between", gap: 6, alignItems: "baseline" }}>
                       <span style={{ fontWeight: nep ? 900 : 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {k.nazev}
-                        {ztlumeny && <span title="Ztlumeno" style={{ marginLeft: 4, opacity: 0.6, fontSize: 12 }}><Znak emoji="🔕" ikona={<BellOffIcon size={12} />} /></span>}
+                        {ztlumeny && <span title={tr("Ztlumeno")} style={{ marginLeft: 4, opacity: 0.6, fontSize: 12 }}><Znak emoji="🔕" ikona={<BellOffIcon size={12} />} /></span>}
                       </span>
                       {p?.posledni && <span style={{ fontSize: 11, color: "var(--muted)", flex: "0 0 auto" }}>{casVPrehledu(p.posledni.createdAt)}</span>}
                     </span>

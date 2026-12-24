@@ -10,7 +10,9 @@
  * Kdyby web běžel dřív, než je migrace v databázi, načte se seznam starým
  * způsobem (bez poslední zprávy) po dávkách – nikdy ne jedním obřím `.in()`.
  */
-import { popisStavuSms } from "../../supabase/functions/_shared/smsDorucenky";
+import { popisStavuSms, type PopisStavu } from "../../supabase/functions/_shared/smsDorucenky";
+import { tr, trD } from "../i18n/preklad";
+import { casText, denMesic, denZkratka } from "../i18n/format";
 
 export type SmsPrehledRadek = {
   id: string;
@@ -157,19 +159,27 @@ export function casVSeznamu(iso: string | null, ted: Date = new Date()): string 
   vcera.setDate(vcera.getDate() - 1);
   const tyden = new Date(dnes);
   tyden.setDate(tyden.getDate() - 6);
-  if (d >= dnes) return d.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" });
-  if (d >= vcera) return "včera";
-  if (d >= tyden) return ["Ne", "Po", "Út", "St", "Čt", "Pá", "So"][d.getDay()];
-  if (d.getFullYear() === ted.getFullYear()) return `${d.getDate()}. ${d.getMonth() + 1}.`;
-  return `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()}`;
+  if (d >= dnes) return casText(d);
+  if (d >= vcera) return tr("včera");
+  if (d >= tyden) return denZkratka((d.getDay() + 6) % 7);
+  if (d.getFullYear() === ted.getFullYear()) return denMesic(d);
+  return `${denMesic(d)} ${d.getFullYear()}`;
 }
 
 /** Náhled poslední zprávy na jeden řádek; odchozí s „Vy: “. */
 export function nahledZpravy(r: Pick<SmsPrehledRadek, "posledni_text" | "posledni_smer">, max = 120): string {
   const text = (r.posledni_text ?? "").replace(/\s+/g, " ").trim();
-  if (!text) return r.posledni_smer ? "(prázdná zpráva)" : "";
+  if (!text) return r.posledni_smer ? tr("(prázdná zpráva)") : "";
   const kratce = text.length > max ? `${text.slice(0, max - 1)}…` : text;
-  return r.posledni_smer === "outbound" ? `Vy: ${kratce}` : kratce;
+  return r.posledni_smer === "outbound" ? tr("Vy: {text}", { text: kratce }) : kratce;
+}
+
+/** Stav odchozí SMS (`_shared/smsDorucenky`, sdílí ho server) v jazyce rozhraní. */
+export function stavSmsText(status: string | null | undefined, chybaKod?: string | null): PopisStavu {
+  const s = popisStavuSms(status, chybaKod);
+  const kod = (chybaKod ?? "").trim();
+  // Neznámý kód je uvnitř věty, ve slovníku je na jeho místě {k}.
+  return { ...s, text: trD(s.text), vysvetleni: kod ? trD(s.vysvetleni.replace(kod, "{k}"), { k: kod }) : trD(s.vysvetleni) };
 }
 
 /** Poslední odeslaná zpráva se nedoručila (nebo byla zrušena). */
@@ -232,9 +242,9 @@ export function nazevDne(iso: string, ted: Date = new Date()): string {
   const dnes = new Date(ted.getFullYear(), ted.getMonth(), ted.getDate());
   const den = new Date(d.getFullYear(), d.getMonth(), d.getDate());
   const rozdil = Math.round((dnes.getTime() - den.getTime()) / 86_400_000);
-  if (rozdil === 0) return "Dnes";
-  if (rozdil === 1) return "Včera";
-  const datum = `${d.getDate()}. ${d.getMonth() + 1}.`;
-  if (rozdil > 1 && rozdil < 7) return `${["Ne", "Po", "Út", "St", "Čt", "Pá", "So"][d.getDay()]} ${datum}`;
+  if (rozdil === 0) return tr("Dnes");
+  if (rozdil === 1) return tr("Včera");
+  const datum = denMesic(d);
+  if (rozdil > 1 && rozdil < 7) return `${denZkratka((d.getDay() + 6) % 7)} ${datum}`;
   return d.getFullYear() === ted.getFullYear() ? datum : `${datum} ${d.getFullYear()}`;
 }

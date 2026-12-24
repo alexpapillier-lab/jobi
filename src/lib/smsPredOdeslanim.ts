@@ -9,6 +9,8 @@
  * Rozhoduje server, tady jde jen o upozornění předem – když stav neznáme,
  * nic se nehlásí ani neblokuje.
  */
+import { tr } from "../i18n/preklad";
+import { casText } from "../i18n/format";
 
 export type ZaznamSouhlasu = { udelen: boolean; at: string; zpusob: string };
 export type StavSouhlasu = { aktualni?: Partial<Record<string, ZaznamSouhlasu>> };
@@ -45,20 +47,22 @@ export function upozorneniSouhlasu(m: MoznostOdeslani | null, ted: Date = new Da
   if (m.smi) {
     if (!m.odpovedDo) return null;
     const dnes = m.odpovedDo.toDateString() === ted.toDateString();
-    const cas = m.odpovedDo.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" });
+    const cas = casText(m.odpovedDo);
     return {
-      text: `Zákazník nemá souhlas se servisními SMS. Odpovědět na jeho zprávu můžete do ${dnes ? "dnešních" : "zítřejších"} ${cas}.`,
+      text: dnes
+        ? tr("Zákazník nemá souhlas se servisními SMS. Odpovědět na jeho zprávu můžete do dnešních {cas}.", { cas })
+        : tr("Zákazník nemá souhlas se servisními SMS. Odpovědět na jeho zprávu můžete do zítřejších {cas}.", { cas }),
       zavazne: false,
     };
   }
   if (m.duvod === "stop") {
-    return { text: "Zákazník odhlásil SMS odpovědí STOP. Zprávy mu nepůjdou, dokud sám nepošle START.", zavazne: true };
+    return { text: tr("Zákazník odhlásil SMS odpovědí STOP. Zprávy mu nepůjdou, dokud sám nepošle START."), zavazne: true };
   }
   if (m.duvod === "odvolano") {
-    return { text: "Zákazník servisní SMS odvolal. Zpráva se neodešle – odpovědět jde jen do 24 h od jeho vlastní zprávy.", zavazne: true };
+    return { text: tr("Zákazník servisní SMS odvolal. Zpráva se neodešle – odpovědět jde jen do 24 h od jeho vlastní zprávy."), zavazne: true };
   }
   return {
-    text: "Zákazník nemá zaznamenaný souhlas se servisními SMS, zpráva se neodešle. Zaznamenejte souhlas v části Souhlasy zákazníka se SMS, nebo počkejte, až napíše sám.",
+    text: tr("Zákazník nemá zaznamenaný souhlas se servisními SMS, zpráva se neodešle. Zaznamenejte souhlas v části Souhlasy zákazníka se SMS, nebo počkejte, až napíše sám."),
     zavazne: true,
   };
 }
@@ -71,6 +75,6 @@ export type ZbyvaSms = { aktivni: boolean; limit?: number | null; spotrebovano?:
 /** Text o balíčku k počtu SMS v psané zprávě (null = neukazovat). */
 export function textZbyva(z: ZbyvaSms | null, segmentu: number): { text: string; malo: boolean } | null {
   if (!z?.aktivni || z.zbyva == null || z.limit == null) return null;
-  if (z.zbyva < segmentu) return { text: `v balíčku zbývá jen ${z.zbyva} SMS – zpráva se neodešle`, malo: true };
-  return { text: `zbývá ${z.zbyva} z ${z.limit} SMS tento měsíc`, malo: z.zbyva - segmentu < Math.max(10, z.limit * 0.05) };
+  if (z.zbyva < segmentu) return { text: tr("v balíčku zbývá jen {zbyva} SMS – zpráva se neodešle", { zbyva: z.zbyva }), malo: true };
+  return { text: tr("zbývá {zbyva} z {limit} SMS tento měsíc", { zbyva: z.zbyva, limit: z.limit }), malo: z.zbyva - segmentu < Math.max(10, z.limit * 0.05) };
 }

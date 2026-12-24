@@ -3,6 +3,7 @@ import { BoltIcon } from "./icons";
 import { loadRules } from "../lib/automations";
 import { NAZVY_ZDROJU, nactiPromenne, dosaditDoOdpovedi, nahledSablony, rychleOdpovediZPravidel, type RychlaOdpoved, type ZdrojOdpovedi } from "../lib/rychleOdpovedi";
 import { reportError } from "../lib/reportError";
+import { tr, trD } from "../i18n/preklad";
 
 /**
  * Tlačítko „Rychlé odpovědi“ u pole zprávy v SMS chatu (stránka SMS chaty
@@ -59,7 +60,7 @@ export function SmsRychleOdpovedi({
       onVlozit(text, chybi);
       setOtevreno(false);
     } catch (error) {
-      reportError({ code: "sms.rychla_odpoved_failed", error, userMessage: "Rychlou odpověď se nepodařilo připravit", source: "SmsRychleOdpovedi", serviceId });
+      reportError({ code: "sms.rychla_odpoved_failed", error, userMessage: tr("Rychlou odpověď se nepodařilo připravit"), source: "SmsRychleOdpovedi", serviceId });
     } finally {
       setVkladam(null);
     }
@@ -81,10 +82,10 @@ export function SmsRychleOdpovedi({
         data-testid="sms-rychle-odpovedi"
         disabled={disabled}
         onClick={() => setOtevreno((o) => !o)}
-        aria-label="Rychlé odpovědi"
+        aria-label={tr("Rychlé odpovědi")}
         aria-expanded={otevreno}
         aria-haspopup="menu"
-        title="Rychlé odpovědi – vloží hotový text, neodešle ho"
+        title={tr("Rychlé odpovědi – vloží hotový text, neodešle ho")}
         style={{
           width: 40,
           height: 40,
@@ -103,7 +104,7 @@ export function SmsRychleOdpovedi({
       {otevreno && (
         <div
           role="menu"
-          aria-label="Rychlé odpovědi"
+          aria-label={tr("Rychlé odpovědi")}
           data-testid="sms-rychle-odpovedi-nabidka"
           style={{
             position: "absolute",
@@ -121,13 +122,13 @@ export function SmsRychleOdpovedi({
           }}
         >
           <div style={{ padding: "6px 8px", fontSize: 12, color: "var(--muted)" }}>
-            Vybraný text se vloží do pole zprávy. Před odesláním ho můžete upravit.
+            {tr("Vybraný text se vloží do pole zprávy. Před odesláním ho můžete upravit.")}
           </div>
           {nacitam && !odpovedi ? (
-            <div style={{ padding: 12, fontSize: 13, color: "var(--muted)" }}>Načítám…</div>
+            <div style={{ padding: 12, fontSize: 13, color: "var(--muted)" }}>{tr("Načítám…")}</div>
           ) : !odpovedi || odpovedi.length === 0 ? (
             <div style={{ padding: 12, fontSize: 13, color: "var(--text)" }}>
-              Zatím nemáte žádné rychlé odpovědi.
+              {tr("Zatím nemáte žádné rychlé odpovědi.")}
             </div>
           ) : (
             skupiny.map((z) => {
@@ -135,7 +136,7 @@ export function SmsRychleOdpovedi({
               if (polozky.length === 0) return null;
               return (
                 <div key={z} style={{ marginTop: 4 }}>
-                  <div style={{ padding: "6px 8px 2px", fontSize: 11, fontWeight: 800, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 0.4 }}>{NAZVY_ZDROJU[z]}</div>
+                  <div style={{ padding: "6px 8px 2px", fontSize: 11, fontWeight: 800, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 0.4 }}>{trD(NAZVY_ZDROJU[z])}</div>
                   {polozky.map((o) => (
                     <button
                       key={o.id}
@@ -172,7 +173,7 @@ export function SmsRychleOdpovedi({
               onClick={otevritNastaveni}
               style={{ border: "none", background: "none", padding: 0, color: "var(--accent)", fontSize: 12, cursor: "pointer", textDecoration: "underline", fontFamily: "inherit" }}
             >
-              Upravit rychlé odpovědi (Nastavení → Automatizace)
+              {tr("Upravit rychlé odpovědi (Nastavení → Automatizace)")}
             </button>
           </div>
         </div>

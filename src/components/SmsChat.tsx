@@ -6,16 +6,18 @@ import { getTypedSupabaseClient } from "../lib/typedSupabase";
 import { showToast } from "./Toast";
 import { novyKlicPozadavku } from "../lib/idempotence";
 import { oznacKonverzaciPrectenou, chatJeVidet, maNeprectenePrichozi, type KlientPrecteni } from "../lib/smsPrecteni";
-import { popisStavuSms, poradiStavu, smiPrepsatStav } from "../../supabase/functions/_shared/smsDorucenky";
+import { poradiStavu, smiPrepsatStav } from "../../supabase/functions/_shared/smsDorucenky";
 import { SmsRychleOdpovedi } from "./SmsRychleOdpovedi";
 import { vlozitText } from "../lib/rychleOdpovedi";
-import { klicDne, nazevDne } from "../lib/smsPrehled";
+import { klicDne, nazevDne, stavSmsText } from "../lib/smsPrehled";
 import { odebirejZmeny } from "../lib/zivyOdber";
 import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
 import { moznostOdeslani, textZbyva, upozorneniSouhlasu, UDALOST_SMS_SOUHLAS, type StavSouhlasu, type ZbyvaSms } from "../lib/smsPredOdeslanim";
 import { Znak } from "./Znak";
 import { SendIcon } from "./icons";
 import { Button } from "./ui";
+import { tr, trN } from "../i18n/preklad";
+import { casText, denMesic, denZkratka } from "../i18n/format";
 
 /** Kolik zpráv se načte najednou; starší po kliknutí na „Načíst starší zprávy“. */
 const STRANKA_ZPRAV = 200;
@@ -47,15 +49,14 @@ function formatMessageTime(iso: string): string {
   const yearAgo = new Date(today);
   yearAgo.setFullYear(yearAgo.getFullYear() - 1);
 
-  const time = d.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" });
+  const time = casText(d);
   if (d >= today) return time;
-  if (d >= yesterday) return `včera ${time}`;
+  if (d >= yesterday) return tr("včera {time}", { time });
   if (d >= weekAgo) {
-    const day = ["Ne", "Po", "Út", "St", "Čt", "Pá", "So"][d.getDay()];
-    return `${day} ${time}`;
+    return `${denZkratka((d.getDay() + 6) % 7)} ${time}`;
   }
-  if (d >= yearAgo) return `${d.getDate()}. ${d.getMonth() + 1}. ${time}`;
-  return `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()} ${time}`;
+  if (d >= yearAgo) return `${denMesic(d)} ${time}`;
+  return `${denMesic(d)} ${d.getFullYear()} ${time}`;
 }
 
 export type SmsMessage = {
@@ -111,8 +112,8 @@ export function SmsChat({
   customerName: _customerName,
   onInboundMarkedRead,
   onConversationCreated,
-  placeholder = "Napište zprávu…",
-  popisekOdeslani = "Odeslat",
+  placeholder = tr("Napište zprávu…"),
+  popisekOdeslani = tr("Odeslat"),
   upozorneniNadPsanim,
 }: SmsChatProps) {
   const onInboundMarkedReadRef = useRef(onInboundMarkedRead);
@@ -418,7 +419,7 @@ export function SmsChat({
       .limit(STRANKA_ZPRAV);
     setNacitamStarsi(false);
     // Výpadek není konec historie: tlačítko zůstane, ať to jde zkusit znovu.
-    if (error) { showToast("Starší zprávy se nepodařilo načíst. Zkuste to prosím znovu.", "error"); return; }
+    if (error) { showToast(tr("Starší zprávy se nepodařilo načíst. Zkuste to prosím znovu."), "error"); return; }
     const starsi = (data ?? []).reverse().map((r) => ({ ...r, direction: r.direction as "inbound" | "outbound", pending: false }));
     setJsouStarsi(starsi.length === STRANKA_ZPRAV);
     if (!starsi.length) return;
@@ -486,7 +487,7 @@ export function SmsChat({
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData?.session?.access_token;
       if (!token) {
-        throw new Error("Nejste přihlášeni");
+        throw new Error(tr("Nejste přihlášeni"));
       }
       const idempotencyKey = novyKlicPozadavku();
       const res = await supabaseFetch(`${supabaseUrl}/functions/v1/sms-send`, {
@@ -513,7 +514,7 @@ export function SmsChat({
         if (!res.ok) data = { error: raw || `HTTP ${res.status}` };
       }
       if (!res.ok) {
-        const msg = (data.detail ?? data.error ?? raw) || `Chyba ${res.status}`;
+        const msg = (data.detail ?? data.error ?? raw) || tr("Chyba {kod}", { kod: res.status });
         throw new Error(msg);
       }
       const errMsg = data.error;
@@ -537,7 +538,7 @@ export function SmsChat({
     } catch (e) {
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
       setInput(body);
-      const msg = e instanceof Error ? e.message : "Zpráva se neodeslala";
+      const msg = e instanceof Error ? e.message : tr("Zpráva se neodeslala");
       showToast(msg, "error");
       console.error("[SmsChat] send error", e);
     } finally {
@@ -559,22 +560,22 @@ export function SmsChat({
     return (
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 48, color: "var(--muted)", textAlign: "center" }}>
         <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ marginBottom: 12, opacity: 0.6 }} />
-        <p style={{ fontSize: 13 }}>Zákazník nemá uložené telefonní číslo.</p>
+        <p style={{ fontSize: 13 }}>{tr("Zákazník nemá uložené telefonní číslo.")}</p>
       </div>
     );
   }
 
   if (loading) {
     return (
-      <div style={{ padding: 24, textAlign: "center", color: "var(--muted)" }}>Načítám…</div>
+      <div style={{ padding: 24, textAlign: "center", color: "var(--muted)" }}>{tr("Načítám…")}</div>
     );
   }
 
   if (chybaNacteni) {
     return (
       <div role="alert" style={{ padding: 32, textAlign: "center", color: "var(--muted)", fontSize: 13 }}>
-        <p style={{ margin: "0 0 12px" }}>Konverzaci se nepodařilo načíst. Jobi to za chvíli zkusí znovu.</p>
-        <Button size="sm" variant="soft" onClick={zkusZnovu}>Zkusit znovu</Button>
+        <p style={{ margin: "0 0 12px" }}>{tr("Konverzaci se nepodařilo načíst. Jobi to za chvíli zkusí znovu.")}</p>
+        <Button size="sm" variant="soft" onClick={zkusZnovu}>{tr("Zkusit znovu")}</Button>
       </div>
     );
   }
@@ -582,14 +583,14 @@ export function SmsChat({
   if (!active) {
     return (
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 48, color: "var(--muted)", textAlign: "center" }}>
-        <p style={{ fontSize: 13, marginBottom: 12 }}>SMS pro tento servis nejsou aktivované.</p>
+        <p style={{ fontSize: 13, marginBottom: 12 }}>{tr("SMS pro tento servis nejsou aktivované.")}</p>
         {/* Dřív odkaz „#/settings“ – aplikace adresu s # nečte, takže nic neudělal. */}
         <button
           type="button"
           onClick={() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "settings", subsection: "service_sms" } }))}
           style={{ fontSize: 13, color: "var(--accent)", textDecoration: "underline", background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit" }}
         >
-          Aktivovat SMS v nastavení
+          {tr("Aktivovat SMS v nastavení")}
         </button>
       </div>
     );
@@ -617,12 +618,12 @@ export function SmsChat({
             disabled={nacitamStarsi}
             style={{ alignSelf: "center", margin: "0 0 8px", padding: "4px 12px", borderRadius: 999, border: "1px solid var(--border)", background: "var(--panel)", color: "var(--accent)", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
           >
-            {nacitamStarsi ? "Načítám…" : "Načíst starší zprávy"}
+            {nacitamStarsi ? tr("Načítám…") : tr("Načíst starší zprávy")}
           </button>
         )}
         {messages.map((msg, idx) => {
           const prev = messages[idx - 1];
-          const stav = msg.direction === "outbound" && !msg.pending ? popisStavuSms(msg.status, msg.chyba_kod) : null;
+          const stav = msg.direction === "outbound" && !msg.pending ? stavSmsText(msg.status, msg.chyba_kod) : null;
           // Stav nenápadně jen u poslední odchozí zprávy; nedoručená je vidět vždy.
           const ukazatStav = !!stav && (stav.druh === "nedoruceno" || stav.druh === "zruseno" || msg.id === posledniOdchoziId);
           const novyDen = !prev || klicDne(prev.sent_at) !== klicDne(msg.sent_at);
@@ -643,11 +644,11 @@ export function SmsChat({
                 <div
                   data-testid="sms-nove-zpravy"
                   role="separator"
-                  aria-label="Nové zprávy"
+                  aria-label={tr("Nové zprávy")}
                   style={{ alignSelf: "stretch", display: "flex", alignItems: "center", gap: 8, margin: "4px 0 8px", color: "var(--danger)", fontSize: "var(--text-xs)", fontWeight: 800 }}
                 >
                   <span style={{ flex: 1, height: 1, background: "var(--danger)", opacity: 0.45 }} />
-                  Nové zprávy
+                  {tr("Nové zprávy")}
                   <span style={{ flex: 1, height: 1, background: "var(--danger)", opacity: 0.45 }} />
                 </div>
               )}
@@ -672,7 +673,7 @@ export function SmsChat({
                 </span>
               )}
               {msg.pending && msg.direction === "outbound" && (
-                <span style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: 2, marginRight: 2 }}>Odesílá se…</span>
+                <span style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: 2, marginRight: 2 }}>{tr("Odesílá se…")}</span>
               )}
               {ukazatStav && stav && (stav.druh === "nedoruceno" || stav.druh === "zruseno" ? (
                 <div
@@ -803,14 +804,15 @@ export function SmsChat({
         </div>
         {chybiUdaje.some((m) => input.includes(m)) && (
           <div data-testid="sms-rychla-odpoved-doplnit" role="status" style={{ marginTop: 6, fontSize: 12, color: "var(--warning-text)" }}>
-            Doplňte před odesláním: {chybiUdaje.filter((m) => input.includes(m)).join(", ")}
-            {!ticketId && " – chat není spojený se zakázkou, údaje zakázky jobi nezná."}
+            {ticketId
+              ? tr("Doplňte před odesláním: {udaje}", { udaje: chybiUdaje.filter((m) => input.includes(m)).join(", ") })
+              : tr("Doplňte před odesláním: {udaje} – chat není spojený se zakázkou, údaje zakázky jobi nezná.", { udaje: chybiUdaje.filter((m) => input.includes(m)).join(", ") })}
           </div>
         )}
         {input.trim() && (
           <div style={{ marginTop: 6, fontSize: 12, color: rozbor.prilisDlouha ? "var(--danger)" : "var(--muted)", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4 }}>
             {rozbor.prilisDlouha
-              ? `${hlaskaPrilisDlouha(rozbor)} Zpráva se neodešle.`
+              ? `${hlaskaPrilisDlouha(rozbor)} ${tr("Zpráva se neodešle.")}`
               : (
                 <span
                   data-testid="sms-pocet"
@@ -823,11 +825,12 @@ export function SmsChat({
                     fontWeight: rozbor.segmentu > 1 ? 700 : 400,
                   }}
                 >
-                  {`${rozbor.znaku} znaků · ${rozbor.segmentu} SMS${rozbor.gsm7 ? "" : " (znaky mimo GSM – 70 na SMS)"}`}
+                  {trN(rozbor.znaku, "{n} znaků · {segmentu} SMS", "{n} znaků · {segmentu} SMS", "{n} znaků · {segmentu} SMS", { segmentu: rozbor.segmentu })}
+                  {!rozbor.gsm7 && tr(" (znaky mimo GSM – 70 na SMS)")}
                 </span>
               )}
-            {!rozbor.prilisDlouha && rozbor.doplnenaIdentifikace && ` · na konec se doplní podpis „${rozbor.radekPodpisu}“`}
-            {!rozbor.prilisDlouha && rozbor.doplnenoOdhlaseni && " · první zpráva: na konec se doplní odhlášení STOP"}
+            {!rozbor.prilisDlouha && rozbor.doplnenaIdentifikace && tr(" · na konec se doplní podpis „{podpis}“", { podpis: rozbor.radekPodpisu ?? "" })}
+            {!rozbor.prilisDlouha && rozbor.doplnenoOdhlaseni && tr(" · první zpráva: na konec se doplní odhlášení STOP")}
             {!rozbor.prilisDlouha && (() => {
               const z = textZbyva(zbyva, rozbor.segmentu);
               return z ? <span data-testid="sms-zbyva" style={{ color: z.malo ? "var(--warning-text)" : undefined, fontWeight: z.malo ? 700 : undefined }}>{` · ${z.text}`}</span> : null;
@@ -839,7 +842,7 @@ export function SmsChat({
             data-testid="sms-nahled-odeslani"
             style={{ marginTop: 4, padding: "6px 8px", borderRadius: 8, border: "1px dashed var(--border)", background: "var(--panel-2)", fontSize: 12, color: "var(--text)", whiteSpace: "pre-wrap", wordBreak: "break-word" }}
           >
-            <div style={{ fontSize: 11, color: "var(--muted)", fontWeight: 700, marginBottom: 2 }}>Odejde přesně takto</div>
+            <div style={{ fontSize: 11, color: "var(--muted)", fontWeight: 700, marginBottom: 2 }}>{tr("Odejde přesně takto")}</div>
             {rozbor.text}
           </div>
         )}

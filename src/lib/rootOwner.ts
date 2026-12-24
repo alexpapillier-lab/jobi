@@ -22,8 +22,7 @@ const ROOT_OWNER_ID: string | null = import.meta.env.VITE_ROOT_OWNER_ID?.trim() 
 /** Jak se ostatním ukáže autor akce, kterou udělal majitel aplikace. */
 export const JMENO_SYSTEM = trText("Systém");
 /** Jak se ostatním ukáže autor zprávy v chatu týmu od majitele aplikace. */
-// bez-prekladu: obrazovka chatu se teprve bude převádět
-export const JMENO_PODPORA = "Podpora jobi";
+export const JMENO_PODPORA = trText("Podpora jobi");
 
 export function rootOwnerId(): string | null {
   return ROOT_OWNER_ID;

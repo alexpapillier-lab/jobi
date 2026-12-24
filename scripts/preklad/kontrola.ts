@@ -41,7 +41,7 @@ export function kontrolaSlovniku(slovnik: Record<string, string>): string[] {
     }
   for (const { soubor, jmeno } of sdileneKonstanty()) {
     const vni = seberVse([soubor]).sbery.get(soubor)!.jednotky.filter((j) => {
-      for (let p: ts.Node | undefined = j.uzel; p; p = p.parent) if (ts.isVariableDeclaration(p) && p.name.getText() === jmeno) return true;
+      for (let p: ts.Node | undefined = j.uzel; p; p = p.parent) if ((ts.isVariableDeclaration(p) || ts.isFunctionDeclaration(p)) && p.name?.getText() === jmeno) return true;
       return false;
     });
     if (!vni.length) chyby.push(`${soubor}: konstanta ${jmeno} tu není nebo nemá žádný text – opravte scripts/preklad/sdilene.json`);

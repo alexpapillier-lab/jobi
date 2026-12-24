@@ -7,6 +7,8 @@ import { showToast } from "../Toast";
 import { PaperclipIcon, XIcon } from "../icons";
 import { Znak } from "../Znak";
 import { Avatar } from "./ChatZprava";
+import { tr } from "../../i18n/preklad";
+import { Tr } from "../../i18n/Tr";
 
 /**
  * Psaní zprávy: Enter odešle, Shift+Enter nový řádek. Po `#` našeptává
@@ -219,7 +221,7 @@ export function ChatPsani({ serviceId, kanal, clenove, predvyplneni, onPredvypln
           const p = await nahrajPrilohu(serviceId, f);
           zmenKonceptChatu(klic, (k) => ({ prilohy: [...k.prilohy, p] }));
         } catch (e) {
-          showToast(e instanceof Error ? e.message : "Přílohu se nepodařilo nahrát", "error");
+          showToast(e instanceof Error ? e.message : tr("Přílohu se nepodařilo nahrát"), "error");
         } finally {
           zmenKonceptChatu(klic, (k) => ({ nahravam: k.nahravam - 1 }));
         }
@@ -287,7 +289,7 @@ export function ChatPsani({ serviceId, kanal, clenove, predvyplneni, onPredvypln
       {otevreno && (
         <div
           role="listbox"
-          aria-label="Návrhy zmínek"
+          aria-label={tr("Návrhy zmínek")}
           style={{
             position: "absolute",
             left: 8,
@@ -303,18 +305,18 @@ export function ChatPsani({ serviceId, kanal, clenove, predvyplneni, onPredvypln
             zIndex: 2,
           }}
         >
-          {skupina("Zakázky", zakazky)}
-          {skupina("Zákazníci", zakaznici)}
-          {skupina("Lidé", lide)}
+          {skupina(tr("Zakázky"), zakazky)}
+          {skupina(tr("Zákazníci"), zakaznici)}
+          {skupina(tr("Lidé"), lide)}
         </div>
       )}
 
       {uprava && (
         <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--text-xs)", color: "var(--muted)" }}>
           <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            <b style={{ color: "var(--accent)" }}>Upravujete zprávu</b> · {nahledZpravy(uprava, 60)} · Esc zruší
+            <Tr t="<b>Upravujete zprávu</b> · {zprava} · Esc zruší" b={(o) => <b style={{ color: "var(--accent)" }}>{o}</b>} zprava={nahledZpravy(uprava, 60)} />
           </span>
-          <button type="button" aria-label="Zrušit úpravu" onClick={zrusUpravu} style={{ border: "none", background: "none", color: "var(--muted)", cursor: "pointer", padding: 2, display: "inline-flex" }}>
+          <button type="button" aria-label={tr("Zrušit úpravu")} onClick={zrusUpravu} style={{ border: "none", background: "none", color: "var(--muted)", cursor: "pointer", padding: 2, display: "inline-flex" }}>
             <XIcon size={12} />
           </button>
         </div>
@@ -325,12 +327,12 @@ export function ChatPsani({ serviceId, kanal, clenove, predvyplneni, onPredvypln
           {prilohy.map((p) => (
             <span key={p.path} style={{ display: "inline-flex", alignItems: "center", gap: 6, border: "1px solid var(--border)", borderRadius: 999, padding: "3px 6px 3px 10px", fontSize: "var(--text-xs)", color: "var(--text)", background: "var(--panel-2, var(--panel))", maxWidth: "100%" }}>
               <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</span>
-              <button type="button" aria-label={`Odebrat přílohu ${p.name}`} onClick={() => zmenKonceptChatu(klic, (k) => ({ prilohy: k.prilohy.filter((x) => x.path !== p.path) }))} style={{ border: "none", background: "none", color: "var(--muted)", cursor: "pointer", padding: 2, display: "inline-flex" }}>
+              <button type="button" aria-label={tr("Odebrat přílohu {name}", { name: p.name })} onClick={() => zmenKonceptChatu(klic, (k) => ({ prilohy: k.prilohy.filter((x) => x.path !== p.path) }))} style={{ border: "none", background: "none", color: "var(--muted)", cursor: "pointer", padding: 2, display: "inline-flex" }}>
                 <XIcon size={12} />
               </button>
             </span>
           ))}
-          {nahravam > 0 && <span style={{ fontSize: "var(--text-xs)", color: "var(--muted)", alignSelf: "center" }}>Nahrává se…</span>}
+          {nahravam > 0 && <span style={{ fontSize: "var(--text-xs)", color: "var(--muted)", alignSelf: "center" }}>{tr("Nahrává se…")}</span>}
         </div>
       )}
 
@@ -350,8 +352,8 @@ export function ChatPsani({ serviceId, kanal, clenove, predvyplneni, onPredvypln
         {!uprava && <button
           type="button"
           className="zpr-nastroj"
-          aria-label="Přiložit soubor"
-          title="Přiložit obrázek nebo PDF (max 15 MB)"
+          aria-label={tr("Přiložit soubor")}
+          title={tr("Přiložit obrázek nebo PDF (max 15 MB)")}
           onClick={() => soubor.current?.click()}
           style={{ border: "1px solid var(--border)", background: "var(--panel)", color: "var(--muted)", borderRadius: 10, width: 36, height: 36, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flex: "0 0 auto", fontSize: 18 }}
         >
@@ -362,8 +364,8 @@ export function ChatPsani({ serviceId, kanal, clenove, predvyplneni, onPredvypln
           ref={pole}
           value={text}
           rows={1}
-          placeholder="Napište zprávu… (# zakázka, @ kolega)"
-          aria-label="Text zprávy"
+          placeholder={tr("Napište zprávu… (# zakázka, @ kolega)")}
+          aria-label={tr("Text zprávy")}
           aria-autocomplete="list"
           aria-expanded={otevreno}
           onChange={(e) => {
@@ -395,8 +397,8 @@ export function ChatPsani({ serviceId, kanal, clenove, predvyplneni, onPredvypln
         <button
           type="button"
           className="zpr-odeslat"
-          aria-label={uprava ? "Uložit úpravu" : "Odeslat zprávu"}
-          title={uprava ? "Uložit (Enter)" : "Odeslat (Enter)"}
+          aria-label={uprava ? tr("Uložit úpravu") : tr("Odeslat zprávu")}
+          title={uprava ? tr("Uložit (Enter)") : tr("Odeslat (Enter)")}
           onClick={odesli}
           disabled={(!text.trim() && prilohy.length === 0) || nahravam > 0}
           style={{

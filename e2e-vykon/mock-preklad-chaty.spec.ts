@@ -68,7 +68,7 @@ function priprav(): Tabulky {
     { message_id: id(207), user_id: TECHNIK2, emoji: "👍", created_at: den(0, 9, 40) },
   ];
   data.automation_rules = [
-    { id: id(401), service_id: SERVIS, name: "Hotovo k vyzvednutí", active: true, sort_order: 1, trigger: { type: "manual" }, action: { type: "sms", template: "Dobrý den, zakázka {{code}} za {{total_price}} je hotová." } },
+    { id: id(401), service_id: SERVIS, name: "Hotovo k vyzvednutí", active: true, sort_order: 1, trigger: { type: "manual" }, action: { type: "sms", template: "Dobrý den, zakázka {{code}} je hotová, cena {{total_price}} Kč." } },
     { id: id(402), service_id: SERVIS, name: "Příjem", active: true, sort_order: 2, trigger: { type: "ticket_created" }, action: { type: "sms", template: "Přijali jsme {{device_label}}." } },
     { id: id(403), service_id: SERVIS, name: "Recenze", active: true, sort_order: 3, trigger: { type: "status_changed" }, action: { type: "review_request", template: "Ohodnoťte nás: {{review_url}}", review_url: "https://recenze.test" } },
   ];
@@ -77,9 +77,13 @@ function priprav(): Tabulky {
 
 type Rizeni = { souhlas: "udelen" | "zadny" | "stop" | "odvolano"; zbyva: number; vypadek: Set<string>; prazdno: boolean };
 
+/** Čím průchod za běhu mění odpovědi serveru. */
+const rizeni = new WeakMap<Page, Rizeni>();
+
 /** Funkce databáze, které falešný server nezná. */
-async function funkce(page: Page, data: Tabulky): Promise<Rizeni> {
+async function server(page: Page, data: Tabulky): Promise<void> {
   const r: Rizeni = { souhlas: "zadny", zbyva: 120, vypadek: new Set(), prazdno: false };
+  rizeni.set(page, r);
   const odpovedi: Record<string, (telo: Radek) => unknown> = {
     sms_prehled: (t) => (r.prazdno ? [] : data.sms_conversations.filter((k) => !!k.archived === !!t.p_archiv)),
     sms_neprectene_celkem: () => 2,
@@ -106,17 +110,17 @@ async function funkce(page: Page, data: Tabulky): Promise<Rizeni> {
     if (!r.vypadek.has(`${route.request().method()} ${tabulka}`)) return route.fallback();
     return route.fulfill({ status: 500, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ message: "canceling statement due to statement timeout" }) });
   });
-  return r;
 }
 
 const bezHlasek = async (page: Page, zkus: (co: string) => Promise<boolean>) => {
   while (await zkus("[data-hlasky] [title]")) await page.waitForTimeout(400);
 };
 /** Co si píše servis sám: texty SMS a proměnné v nich, dokud je nepřekládá Nastavení. */
-const vlastni = ["Servis", "[Číslo zakázky]", "[Celková cena]", "[Zařízení]", "Číslo zakázky", "Celková cena", "Zařízení", "faktura.pdf", "foto.png", "Výkonnostní servis", "nic takového", "Odpověď zákazníkovi"];
+const vlastni = ["Servis", "[Číslo zakázky]", "[Celková cena]", "[Zařízení]", "Číslo zakázky", "Celková cena", "Zařízení", "faktura.pdf", "foto.png", "Výkonnostní servis", "nic takového", "Odpověď zákazníkovi",
+  "Dobrý den, zakázka", "je hotová", "Přijali jsme", "Ohodnoťte nás", "Ano, přijďte.", "mrkneš na to?", "Já"];
 
-prohlidka("chaty-sms", { data: priprav, prevedeno: "[data-tour=page-sms], [data-hlasky]", vlastni, nejmene: 18 }, async ({ page, data, zarizeni, krok, zkus, prejdi }) => {
-  const r = await funkce(page, data);
+prohlidka("chaty-sms", { data: priprav, server, prevedeno: "[data-tour=page-sms], [data-hlasky]", vlastni, nejmene: 18 }, async ({ page, zarizeni, krok, zkus, prejdi }) => {
+  const r = rizeni.get(page)!;
   const pole = page.locator("[data-tour=sms-zprava]").filter({ visible: true });
   const seznam = async () => { if (zarizeni === "telefon") await zkus("[data-tour=page-sms] [data-zpet]"); await page.waitForTimeout(200); };
   await prejdi("sms");
@@ -232,8 +236,8 @@ prohlidka("chaty-sms", { data: priprav, prevedeno: "[data-tour=page-sms], [data-
   await seznam();
 });
 
-prohlidka("chaty-sms-prazdne", { data: priprav, prevedeno: "[data-tour=page-sms], [data-hlasky]", vlastni, nejmene: 3 }, async ({ page, data, krok, zkus, prejdi }) => {
-  const r = await funkce(page, data);
+prohlidka("chaty-sms-prazdne", { data: priprav, server, prevedeno: "[data-tour=page-sms], [data-hlasky]", vlastni, nejmene: 3 }, async ({ page, data, krok, zkus, prejdi }) => {
+  const r = rizeni.get(page)!;
   r.vypadek.add("sms_prehled");
   await prejdi("sms");
   await krok("nenacteno");
@@ -253,8 +257,8 @@ prohlidka("chaty-sms-prazdne", { data: priprav, prevedeno: "[data-tour=page-sms]
   await krok("sms-neaktivni");
 });
 
-prohlidka("chat-tymu", { data: priprav, prevedeno: "[data-chat-panel], [data-chat-bublina], [data-hlasky]", vlastni, nejmene: 18 }, async ({ page, data, zarizeni, krok, zkus }) => {
-  const r = await funkce(page, data);
+prohlidka("chat-tymu", { data: priprav, server, prevedeno: "[data-chat-panel], [data-chat-bublina], [data-hlasky]", vlastni, nejmene: 18 }, async ({ page, zarizeni, krok, zkus }) => {
+  const r = rizeni.get(page)!;
   const panel = page.locator("[data-chat-panel]");
   const pole = panel.locator("textarea").filter({ visible: true });
   await krok("bublina");

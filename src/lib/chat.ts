@@ -20,6 +20,9 @@
 import { podminkyHledani, vzorHledani } from "./bezDiakritiky";
 import { supabase } from "./supabaseClient";
 import { devWarn } from "./devLog";
+import { tr } from "../i18n/preklad";
+import { jazyk } from "../i18n/jazyk";
+import { datumText, denMesic, denZkratka } from "../i18n/format";
 
 // ---------------------------------------------------------------------------
 // Typy
@@ -119,7 +122,7 @@ export function otevriZminku(z: Zminka): void {
 
 export function klicKanalu(typ: TypKanalu, id?: string | null): string {
   if (typ === "servis") return KANAL_SERVIS;
-  if (!id) throw new Error(`Kanál typu ${typ} potřebuje id`);
+  if (!id) throw new Error(`Kanál typu ${typ} potřebuje id`); // bez-prekladu: chyba v programu, ne hláška
   return `${typ}:${id}`;
 }
 
@@ -277,7 +280,10 @@ export function inicialy(jmeno: string | null | undefined): string {
   return (prvni + druhe).toUpperCase();
 }
 
+// bez-prekladu: jen pro češtinu
 const DNY = ["ne", "po", "út", "st", "čt", "pá", "so"];
+/** „út“ / „Tue“. */
+const denMaly = (d: Date) => (jazyk() === "cs" ? DNY[d.getDay()] : denZkratka((d.getDay() + 6) % 7));
 
 /** Čas zprávy: dnes jen hodina, tenhle týden den + hodina, jinak datum. */
 export function formatCasZpravy(iso: string, ted: Date = new Date()): string {
@@ -287,14 +293,14 @@ export function formatCasZpravy(iso: string, ted: Date = new Date()): string {
   const stejnyDen = d.getFullYear() === ted.getFullYear() && d.getMonth() === ted.getMonth() && d.getDate() === ted.getDate();
   if (stejnyDen) return hodina;
   const rozdilDni = (ted.getTime() - d.getTime()) / 86_400_000;
-  if (rozdilDni > 0 && rozdilDni < 6) return `${DNY[d.getDay()]} ${hodina}`;
+  if (rozdilDni > 0 && rozdilDni < 6) return `${denMaly(d)} ${hodina}`;
   const rok = d.getFullYear() === ted.getFullYear() ? "" : ` ${d.getFullYear()}`;
-  return `${d.getDate()}. ${d.getMonth() + 1}.${rok} ${hodina}`;
+  return `${denMesic(d)}${rok} ${hodina}`;
 }
 
 /** Souhrn pro upozornění a náhled: text bez řádků, s přílohou. */
 export function nahledZpravy(z: Pick<ZpravaChatu, "text" | "attachments" | "deletedAt">, max = 90): string {
-  if (z.deletedAt) return "Zpráva smazána";
+  if (z.deletedAt) return tr("Zpráva smazána");
   const t = z.text.replace(/\s+/g, " ").trim();
   const priloha = z.attachments.length > 0 ? (t ? " 📎" : `📎 ${z.attachments[0].name}`) : "";
   const cely = t + priloha;
@@ -439,7 +445,7 @@ function polePriloh(v: unknown): PrilohaChatu[] {
     .filter((p) => p && typeof p === "object" && typeof (p as PrilohaChatu).path === "string")
     .map((p) => ({
       path: String((p as PrilohaChatu).path),
-      name: String((p as PrilohaChatu).name ?? (p as PrilohaChatu).path.split("/").pop() ?? "soubor"),
+      name: String((p as PrilohaChatu).name ?? (p as PrilohaChatu).path.split("/").pop() ?? tr("soubor")),
       type: String((p as PrilohaChatu).type ?? ""),
       size: Number((p as PrilohaChatu).size ?? 0) || 0,
     }));
@@ -470,7 +476,7 @@ export function mapujReakci(r: Record<string, unknown>): ReakceChatu | null {
 
 export async function nactiKanaly(serviceId: string): Promise<Kanal[]> {
   const k = klient();
-  if (!k) return [{ kanal: KANAL_SERVIS, typ: "servis", id: null, nazev: "Servis", avatarUrl: null }];
+  if (!k) return [{ kanal: KANAL_SERVIS, typ: "servis", id: null, nazev: tr("Servis"), avatarUrl: null }];
   const { data, error } = await k.rpc("chat_kanaly", { p_service_id: serviceId });
   if (error) throw new Error(textChyby(error));
   const radky: unknown[] = Array.isArray(data) ? data : [];
@@ -480,9 +486,9 @@ export async function nactiKanaly(serviceId: string): Promise<Kanal[]> {
     .map((r) => {
       const kanal = String(r.kanal);
       const { typ, id } = rozlozKlic(kanal);
-      return { kanal, typ, id, nazev: String(r.nazev ?? (typ === "servis" ? "Servis" : kanal)), avatarUrl: typeof r.avatar_url === "string" ? r.avatar_url : null };
+      return { kanal, typ, id, nazev: String(r.nazev ?? (typ === "servis" ? tr("Servis") : kanal)), avatarUrl: typeof r.avatar_url === "string" ? r.avatar_url : null };
     });
-  if (!kanaly.some((x) => x.typ === "servis")) kanaly.unshift({ kanal: KANAL_SERVIS, typ: "servis", id: null, nazev: "Servis", avatarUrl: null });
+  if (!kanaly.some((x) => x.typ === "servis")) kanaly.unshift({ kanal: KANAL_SERVIS, typ: "servis", id: null, nazev: tr("Servis"), avatarUrl: null });
   return seradKanaly(kanaly);
 }
 
@@ -500,7 +506,7 @@ async function nactiReakce(ids: string[]): Promise<Map<string, ReakceChatu[]>> {
   if (!k || ids.length === 0) return mapa;
   const { data, error } = await k.from("chat_reactions").select("message_id, user_id, emoji, created_at").in("message_id", ids);
   if (error) {
-    devWarn("[chat] reakce se nenačetly:", error);
+    /* bez-prekladu: záznam pro vývojáře */ devWarn("[chat] reakce se nenačetly:", error);
     return mapa;
   }
   for (const r of (data ?? []) as Record<string, unknown>[]) {
@@ -547,7 +553,7 @@ export async function nactiPripnutou(serviceId: string, kanal: string): Promise<
 /** Jeden pokus o zápis zprávy z fronty. Duplicita = už tam je = hotovo. */
 async function zapisZpravu(p: NeodeslanaZprava): Promise<ZpravaChatu> {
   const k = klient();
-  if (!k) throw new Error("Databáze není dostupná");
+  if (!k) throw new Error(tr("Databáze není dostupná"));
   const radek = {
     id: p.id,
     service_id: p.serviceId,
@@ -573,7 +579,7 @@ export function jeTrvalaChybaChatu(err: unknown): boolean {
   const kod = typeof err === "object" && err !== null && "code" in err ? String((err as { code: unknown }).code) : "";
   if (kod === "42501") return true;
   const t = textChyby(err).toLowerCase();
-  if (t.includes("jen pro čtení")) return true;
+  if (t.includes("jen pro čtení")) return true; // bez-prekladu: hláška z databáze
   return t.includes("row-level security") || t.includes("violates") || t.includes("not authorized") || t.includes("permission denied");
 }
 
@@ -623,7 +629,7 @@ export async function odesliFrontuChatu(onOdeslano?: (z: ZpravaChatu) => void): 
         onOdeslano?.(z);
       } catch (e) {
         if (jeTrvalaChybaChatu(e)) {
-          devWarn("[chat] zpráva se nedá odeslat, zahazuje se:", textChyby(e));
+          /* bez-prekladu: záznam pro vývojáře */ devWarn("[chat] zpráva se nedá odeslat, zahazuje se:", textChyby(e));
           ulozFrontu(odeberZFronty(nactiFrontu(), p.id));
           continue;
         }
@@ -697,7 +703,7 @@ export async function oznacPrecteno(serviceId: string, kanal: string): Promise<v
   const k = klient();
   if (!k) return;
   const { error } = await k.rpc("chat_precteno", { p_service_id: serviceId, p_kanal: kanal });
-  if (error) devWarn("[chat] označení přečteno selhalo:", error);
+  if (error) /* bez-prekladu: záznam pro vývojáře */ devWarn("[chat] označení přečteno selhalo:", error);
 }
 
 export async function nactiNeprectene(serviceId: string): Promise<Record<string, number>> {
@@ -833,11 +839,11 @@ export function prehledPoZprave(
 
 /** Text řádku v seznamu konverzací: „Ty: …“, „Petra: …“, „📎 soubor“. */
 export function nahledPosledni(p: PosledniZprava | null, v: { userId: string; jmeno: (id: string) => string; jeDm: boolean }): string {
-  if (!p) return "Zatím žádné zprávy";
-  if (p.smazana) return "Zpráva smazána";
+  if (!p) return tr("Zatím žádné zprávy");
+  if (p.smazana) return tr("Zpráva smazána");
   const t = p.text.replace(/\s+/g, " ").trim();
-  const obsah = t || (p.priloh > 0 ? "📎 Příloha" : "");
-  if (p.senderId === v.userId) return `Ty: ${obsah}`;
+  const obsah = t || (p.priloh > 0 ? tr("📎 Příloha") : "");
+  if (p.senderId === v.userId) return tr("Ty: {obsah}", { obsah });
   if (v.jeDm) return obsah;
   const jmeno = v.jmeno(p.senderId).split(" ")[0];
   return `${jmeno}: ${obsah}`;
@@ -850,10 +856,10 @@ export function casVPrehledu(iso: string, ted: Date = new Date()): string {
   if (stejnyDen(d, ted)) return `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
   const vcera = new Date(ted);
   vcera.setDate(ted.getDate() - 1);
-  if (stejnyDen(d, vcera)) return "Včera";
+  if (stejnyDen(d, vcera)) return tr("Včera");
   const rozdilDni = (ted.getTime() - d.getTime()) / 86_400_000;
-  if (rozdilDni > 0 && rozdilDni < 6) return DNY[d.getDay()];
-  return `${d.getDate()}. ${d.getMonth() + 1}.`;
+  if (rozdilDni > 0 && rozdilDni < 6) return denMaly(d);
+  return denMesic(d);
 }
 
 // ---------------------------------------------------------------------------
@@ -864,20 +870,21 @@ function stejnyDen(a: Date, b: Date): boolean {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 
+// bez-prekladu: jen pro češtinu
 const DNY_DLOUHE = ["neděle", "pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota"];
 
 /** Popisek dne nad zprávami: „Dnes“, „Včera“, „pondělí 7. 12.“, „3. 1. 2026“. */
 export function popisekDne(iso: string, ted: Date = new Date()): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  if (stejnyDen(d, ted)) return "Dnes";
+  if (stejnyDen(d, ted)) return tr("Dnes");
   const vcera = new Date(ted);
   vcera.setDate(ted.getDate() - 1);
-  if (stejnyDen(d, vcera)) return "Včera";
+  if (stejnyDen(d, vcera)) return tr("Včera");
   const rozdilDni = (ted.getTime() - d.getTime()) / 86_400_000;
-  if (rozdilDni > 0 && rozdilDni < 6) return `${DNY_DLOUHE[d.getDay()]} ${d.getDate()}. ${d.getMonth() + 1}.`;
+  if (rozdilDni > 0 && rozdilDni < 6) return `${jazyk() === "cs" ? DNY_DLOUHE[d.getDay()] : datumText(d, { weekday: "long" })} ${denMesic(d)}`;
   const rok = d.getFullYear() === ted.getFullYear() ? "" : ` ${d.getFullYear()}`;
-  return `${d.getDate()}. ${d.getMonth() + 1}.${rok}`;
+  return `${denMesic(d)}${rok}`;
 }
 
 /** Začíná zpráva nový den oproti předchozí (nebo je první)? */
@@ -920,7 +927,7 @@ export function posledniVlastniUpravitelna(zpravy: readonly ZpravaChatu[], userI
 /** Upraví text (a zmínky) vlastní zprávy. `edited_at` nastaví databáze. */
 export async function upravZpravu(id: string, text: string, mentions: Zminka[]): Promise<ZpravaChatu> {
   const k = klient();
-  if (!k) throw new Error("Databáze není dostupná");
+  if (!k) throw new Error(tr("Databáze není dostupná"));
   const { data, error } = await k.from("chat_messages").update({ text, mentions }).eq("id", id).select("*").single();
   if (error) throw new Error(textChyby(error));
   return mapujZpravu(data as Record<string, unknown>);
@@ -928,14 +935,14 @@ export async function upravZpravu(id: string, text: string, mentions: Zminka[]):
 
 export async function pripni(id: string, pinned: boolean): Promise<void> {
   const k = klient();
-  if (!k) throw new Error("Databáze není dostupná");
+  if (!k) throw new Error(tr("Databáze není dostupná"));
   const { error } = await k.from("chat_messages").update({ pinned }).eq("id", id);
   if (error) throw new Error(textChyby(error));
 }
 
 export async function smaz(id: string): Promise<void> {
   const k = klient();
-  if (!k) throw new Error("Databáze není dostupná");
+  if (!k) throw new Error(tr("Databáze není dostupná"));
   const { error } = await k.from("chat_messages").update({ deleted_at: new Date().toISOString() }).eq("id", id);
   if (error) throw new Error(textChyby(error));
 }
@@ -943,7 +950,7 @@ export async function smaz(id: string): Promise<void> {
 /** Přidá, nebo odebere vlastní reakci. */
 export async function reaguj(messageId: string, userId: string, emoji: string, pridat: boolean): Promise<void> {
   const k = klient();
-  if (!k) throw new Error("Databáze není dostupná");
+  if (!k) throw new Error(tr("Databáze není dostupná"));
   if (pridat) {
     const { error } = await k.from("chat_reactions").insert({ message_id: messageId, user_id: userId, emoji });
     if (error && !jeDuplicita(error)) throw new Error(textChyby(error));
@@ -1011,8 +1018,8 @@ function bezpecnyNazev(name: string): string {
 
 export async function nahrajPrilohu(serviceId: string, file: File): Promise<PrilohaChatu> {
   const k = klient();
-  if (!k) throw new Error("Databáze není dostupná");
-  if (file.size > MAX_PRILOHA_B) throw new Error(`Soubor je větší než ${Math.round(MAX_PRILOHA_B / 1024 / 1024)} MB`);
+  if (!k) throw new Error(tr("Databáze není dostupná"));
+  if (file.size > MAX_PRILOHA_B) throw new Error(tr("Soubor je větší než {mb} MB", { mb: Math.round(MAX_PRILOHA_B / 1024 / 1024) }));
   const name = bezpecnyNazev(file.name || (file.type.startsWith("image/") ? "obrazek.png" : "soubor"));
   const path = `${serviceId}/${novyId()}/${name}`;
   const { error } = await k.storage.from(BUCKET_PRILOH).upload(path, file, { contentType: file.type || undefined, upsert: false });
@@ -1037,7 +1044,7 @@ export function podepsanaPriloha(path: string): Promise<string | null> {
     try {
       const { data, error } = await k.storage.from(BUCKET_PRILOH).createSignedUrl(path, PLATNOST_PRILOHY_S);
       if (error || !data?.signedUrl) {
-        devWarn("[chat] podpis přílohy selhal:", path, error);
+        /* bez-prekladu: záznam pro vývojáře */ devWarn("[chat] podpis přílohy selhal:", path, error);
         return null;
       }
       podpisy.set(path, { url: data.signedUrl, platiDo: Date.now() + PLATNOST_PRILOHY_S * 1000 });

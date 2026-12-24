@@ -3,6 +3,7 @@ import { EMOJI_REAKCI, formatCasZpravy, inicialy, otevriZminku, rozdelTextPodleZ
 import { EditIcon, PinIcon, SmileIcon, TrashIcon, XIcon } from "../icons";
 import { Znak } from "../Znak";
 import { ChatPriloha } from "./ChatPriloha";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Jedna bublina zprávy: moje vpravo, cizí vlevo se jménem a fotkou.
@@ -33,7 +34,7 @@ export function TextSeZminkami({ text, mentions, moje }: { text: string; mention
             key={i}
             type="button"
             onClick={() => otevriZminku(c.zminka)}
-            title={c.zminka.typ === "zakazka" ? "Otevřít zakázku" : "Otevřít zákazníka"}
+            title={c.zminka.typ === "zakazka" ? tr("Otevřít zakázku") : tr("Otevřít zákazníka")}
             style={{ ...styl, border: "none", font: "inherit", lineHeight: "inherit", background: styl.background, display: "inline" }}
           >
             {c.text}
@@ -171,7 +172,7 @@ export function ChatZprava({ zprava: z, moje, pokracovani, jmeno, avatarUrl, use
           }}
         >
           {smazana ? (
-            <i style={{ opacity: 0.75 }}>Zpráva smazána</i>
+            <i style={{ opacity: 0.75 }}>{tr("Zpráva smazána")}</i>
           ) : (
             <>
               {z.text && <TextSeZminkami text={z.text} mentions={z.mentions} moje={moje} />}
@@ -189,10 +190,10 @@ export function ChatZprava({ zprava: z, moje, pokracovani, jmeno, avatarUrl, use
                 key={m.id}
                 type="button"
                 onClick={() => onPrevzit(m)}
-                title={`Přiřadit zakázku ${m.popis} sobě`}
+                title={tr("Přiřadit zakázku {zakazka} sobě", { zakazka: m.popis })}
                 style={{ border: "1px solid var(--accent)", background: "var(--accent-soft)", color: "var(--accent)", borderRadius: 999, padding: "3px 10px", fontSize: "var(--text-xs)", fontWeight: 800, cursor: "pointer" }}
               >
-                Přebírám {zakazky.length > 1 ? m.popis : ""}
+                {zakazky.length > 1 ? tr("Přebírám {zakazka}", { zakazka: m.popis }) : <>{tr("Přebírám")} </>}
               </button>
             ))}
           </div>
@@ -205,7 +206,7 @@ export function ChatZprava({ zprava: z, moje, pokracovani, jmeno, avatarUrl, use
                 key={emoji}
                 type="button"
                 onClick={() => onReagovat(z, emoji)}
-                aria-label={`${emoji} ${s.pocet}${s.moje ? ", vaše reakce" : ""}`}
+                aria-label={`${emoji} ${s.pocet}${s.moje ? tr(", vaše reakce") : ""}`}
                 aria-pressed={s.moje}
                 style={{
                   border: `1px solid ${s.moje ? "var(--accent)" : "var(--border)"}`,
@@ -228,19 +229,19 @@ export function ChatZprava({ zprava: z, moje, pokracovani, jmeno, avatarUrl, use
           {cekajici ? (
             z.stav === "chyba" ? (
               <>
-                <span style={{ color: "var(--danger)" }}>Neodesláno – zkusí se znovu</span>
+                <span style={{ color: "var(--danger)" }}>{tr("Neodesláno – zkusí se znovu")}</span>
                 <button type="button" onClick={() => onZahodit(z)} style={{ border: "none", background: "none", color: "var(--danger)", cursor: "pointer", padding: 0, textDecoration: "underline", font: "inherit" }}>
-                  zahodit
+                  {tr("zahodit")}
                 </button>
               </>
             ) : (
-              <span>Odesílá se…</span>
+              <span>{tr("Odesílá se…")}</span>
             )
           ) : (
             <>
               <span>{formatCasZpravy(z.createdAt)}</span>
-              {z.editedAt && !smazana && <span>· upraveno</span>}
-              {z.pinned && !smazana && <span>· připnuto</span>}
+              {z.editedAt && !smazana && <span>{tr("· upraveno")}</span>}
+              {z.pinned && !smazana && <span>{tr("· připnuto")}</span>}
             </>
           )}
         </div>
@@ -261,12 +262,12 @@ export function ChatZprava({ zprava: z, moje, pokracovani, jmeno, avatarUrl, use
           }}
         >
           {vyberReakce ? (
-            <div role="group" aria-label="Vybrat reakci" style={{ display: "flex", gap: 2, background: "var(--panel)", border: "1px solid var(--border)", borderRadius: 999, padding: 2, boxShadow: "var(--shadow-soft)" }}>
+            <div role="group" aria-label={tr("Vybrat reakci")} style={{ display: "flex", gap: 2, background: "var(--panel)", border: "1px solid var(--border)", borderRadius: 999, padding: 2, boxShadow: "var(--shadow-soft)" }}>
               {EMOJI_REAKCI.map((e) => (
                 <button
                   key={e}
                   type="button"
-                  aria-label={`Reagovat ${e}`}
+                  aria-label={tr("Reagovat {emoji}", { emoji: e })}
                   onClick={() => {
                     onReagovat(z, e);
                     setVyberReakce(false);
@@ -276,27 +277,27 @@ export function ChatZprava({ zprava: z, moje, pokracovani, jmeno, avatarUrl, use
                   {e}
                 </button>
               ))}
-              <button type="button" aria-label="Zavřít výběr reakce" onClick={() => setVyberReakce(false)} style={{ ...ikonTlacitko, border: "none", background: "transparent" }}>
+              <button type="button" aria-label={tr("Zavřít výběr reakce")} onClick={() => setVyberReakce(false)} style={{ ...ikonTlacitko, border: "none", background: "transparent" }}>
                 <XIcon size={12} />
               </button>
             </div>
           ) : (
             <>
-              <button type="button" aria-label="Reagovat" title="Reagovat" onClick={() => setVyberReakce(true)} style={ikonTlacitko}>
+              <button type="button" aria-label={tr("Reagovat")} title={tr("Reagovat")} onClick={() => setVyberReakce(true)} style={ikonTlacitko}>
                 <Znak emoji="☺" ikona={<SmileIcon size={14} />} />
               </button>
               {muzuUpravit && (
-                <button type="button" aria-label="Upravit zprávu" title="Upravit" onClick={() => onUpravit?.(z)} style={ikonTlacitko}>
+                <button type="button" aria-label={tr("Upravit zprávu")} title={tr("Upravit")} onClick={() => onUpravit?.(z)} style={ikonTlacitko}>
                   <EditIcon size={13} />
                 </button>
               )}
               {muzuPripnout && (
-                <button type="button" aria-label={z.pinned ? "Odepnout zprávu" : "Připnout zprávu"} title={z.pinned ? "Odepnout" : "Připnout"} onClick={() => onPripnout(z)} style={{ ...ikonTlacitko, color: z.pinned ? "var(--accent)" : ikonTlacitko.color }}>
+                <button type="button" aria-label={z.pinned ? tr("Odepnout zprávu") : tr("Připnout zprávu")} title={z.pinned ? tr("Odepnout") : tr("Připnout")} onClick={() => onPripnout(z)} style={{ ...ikonTlacitko, color: z.pinned ? "var(--accent)" : ikonTlacitko.color }}>
                   <PinIcon size={13} />
                 </button>
               )}
               {muzuSmazat && (
-                <button type="button" aria-label="Smazat zprávu" title="Smazat" onClick={() => onSmazat(z)} style={{ ...ikonTlacitko, color: "var(--danger)" }}>
+                <button type="button" aria-label={tr("Smazat zprávu")} title={tr("Smazat")} onClick={() => onSmazat(z)} style={{ ...ikonTlacitko, color: "var(--danger)" }}>
                   <TrashIcon size={13} />
                 </button>
               )}

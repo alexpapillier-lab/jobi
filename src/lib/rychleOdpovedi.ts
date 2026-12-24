@@ -15,6 +15,7 @@
  * uživateli (tlačítko Odeslat / Enter).
  */
 import { nazevZarizeniZakazky } from "../../supabase/functions/_shared/zarizeniZakazky.ts";
+import { tr, trText, type TextKPrekladu } from "../i18n/preklad";
 import { TEMPLATE_VARIABLES, type AutomationRule } from "./automations";
 import { castkaBezMeny } from "./invoiceMath";
 import { cenaZakazky } from "../../supabase/functions/_shared/penize";
@@ -33,16 +34,18 @@ export type RychlaOdpoved = {
   zdroj: ZdrojOdpovedi;
 };
 
-export const NAZVY_ZDROJU: Record<ZdrojOdpovedi, string> = {
-  rucni: "Rychlé odpovědi",
-  automatizace: "Texty automatických SMS",
-  recenze: "Žádost o recenzi",
+export const NAZVY_ZDROJU: Record<ZdrojOdpovedi, TextKPrekladu> = {
+  rucni: trText("Rychlé odpovědi"),
+  automatizace: trText("Texty automatických SMS"),
+  recenze: trText("Žádost o recenzi"),
 };
 
 /** Popisky proměnných pro místa, která nejde doplnit („[Celková cena]“). */
 const POPISKY: Record<string, string> = {
   ...Object.fromEntries(TEMPLATE_VARIABLES.map((v) => [v.key, v.label])),
+  // bez-prekladu: vkládá se do textu SMS pro zákazníka
   review_url: "Odkaz na recenze",
+  // bez-prekladu: totéž
   days: "Počet dní",
 };
 
@@ -74,7 +77,7 @@ export function rychleOdpovediZPravidel(pravidla: ReadonlyArray<PravidloRadek>):
       // Odkaz na recenze je v pravidle, ne u zakázky – dosadí se hned.
       const odkaz = (a.review_url ?? "").trim();
       const s = odkaz ? text.replace(/\{\{\s*review_url\s*\}\}/g, odkaz) : text;
-      recenze.push({ id: p.id, nazev: p.name?.trim() || "Žádost o recenzi", text: s, zdroj: "recenze" });
+      recenze.push({ id: p.id, nazev: p.name?.trim() || tr("Žádost o recenzi"), text: s, zdroj: "recenze" });
     }
   }
   return [...rucni, ...auto, ...recenze];
