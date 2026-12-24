@@ -580,11 +580,14 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
 
       try {
         const zapsano = primyZapis(table, item.id);
-        const { error: updErr } = await (supabase.from(table) as any)
+        const { data: zmeneno, error: updErr } = await (supabase.from(table) as any)
           .update({ expected_completion_at: iso })
           .eq("id", item.id)
-          .eq("service_id", activeServiceId);
+          .eq("service_id", activeServiceId)
+          .select("id");
         if (updErr) throw updErr;
+        // Bez práva databáze zápis tiše vynechá (žádná chyba, žádný řádek) – nesmí to skončit hláškou „Termín změněn“.
+        if (!zmeneno?.length) throw { code: "PGRST116", message: "Termín se nezapsal – chybí právo, nebo položka už neexistuje." };
         zapsano({ expected_completion_at: iso });
         setZvyraznena(item.id);
         window.setTimeout(() => setZvyraznena((z) => (z === item.id ? null : z)), 2500);
