@@ -98,8 +98,52 @@ export async function mergeServiceConfig(
   return {};
 }
 
+/** Zápisy jedné části configu jdou po sobě: druhý musí číst výsledek prvního. */
+const frontaZapisu = new Map<string, Promise<unknown>>();
+
+/** Pole, která se v `nove` liší od `puvodni`. */
+export function zmenenaPole<T extends object>(puvodni: T, nove: T): Partial<T> {
+  const zmena: Partial<T> = {};
+  for (const k of Object.keys(nove) as Array<keyof T>) {
+    if (JSON.stringify(puvodni[k]) !== JSON.stringify(nove[k])) zmena[k] = nove[k];
+  }
+  return zmena;
+}
+
+/**
+ * Uloží jen změněná pole jedné části configu (rezervace, připomínky…).
+ *
+ * `mergeServiceConfig` nahradí celou část tím, co má obrazovka v paměti. Kdo měl
+ * Nastavení otevřené od rána, vrátil tak jedním přepínačem i otevírací dobu,
+ * kterou mezitím změnil kolega. Tady se před zápisem načte aktuální stav
+ * a přepíše se v něm jen to, co se opravdu změnilo. Beze změny se nezapisuje.
+ */
+export function ulozZmenuCasti<T extends object>(
+  serviceId: string,
+  klic: string,
+  puvodni: T,
+  nove: T,
+): Promise<{ error?: string; hodnota?: Record<string, unknown> }> {
+  const zmena = zmenenaPole(puvodni, nove);
+  if (Object.keys(zmena).length === 0) return Promise.resolve({});
+  const fronta = `${serviceId}:${klic}`;
+  const zapis = async () => {
+    const r = await nactiZDatabaze(serviceId);
+    if (r.stav === "chyba") return { error: "Nepodařilo se načíst aktuální nastavení." };
+    const vDb = r.stav === "ok" ? r.config[klic] : undefined;
+    const hodnota = vDb && typeof vDb === "object" && !Array.isArray(vDb) ? { ...vDb, ...zmena } : { ...nove };
+    const { error } = await mergeServiceConfig(serviceId, { [klic]: hodnota });
+    return error ? { error } : { hodnota: hodnota as Record<string, unknown> };
+  };
+  const slib = (frontaZapisu.get(fronta) ?? Promise.resolve()).then(zapis, zapis);
+  frontaZapisu.set(fronta, slib);
+  return slib;
+}
+
 /** Událost po úspěšném uložení configu v této záložce (detail: { serviceId, patch }). */
 export const UDALOST_ZMENY_CONFIGU = "jobsheet:service-config-changed";
+
+let poradiKanalu = 0;
 
 /**
  * Realtime odběr změn configu daného servisu. Vrací funkci na odhlášení.
@@ -114,8 +158,11 @@ export function subscribeServiceConfig(
   jmenoKanalu = "default",
 ): () => void {
   if (!supabase) return () => {};
+  // Pořadové číslo: dvě místa se stejným jménem by dostala jeden společný kanál
+  // a odhlášení jednoho by druhému tiše vypnulo změny od kolegů.
+  poradiKanalu += 1;
   const channel = supabase
-    .channel(`service_settings:${serviceId}:${jmenoKanalu}`)
+    .channel(`service_settings:${serviceId}:${jmenoKanalu}:${poradiKanalu}`)
     .on(
       "postgres_changes",
       { event: "*", schema: "public", table: "service_settings", filter: `service_id=eq.${serviceId}` },

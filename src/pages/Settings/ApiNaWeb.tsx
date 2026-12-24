@@ -96,9 +96,10 @@ function FormularObjednavky({ activeServiceId, slug, config, onConfig, bezAdresy
       return;
     }
     setFormular(dalsi);
-    const r = await mergeServiceConfig(activeServiceId, { objednavky: { formular: dalsi } } as never);
+    const objednavky = (config.objednavky as Record<string, unknown> | undefined) ?? {};
+    const r = await mergeServiceConfig(activeServiceId, { objednavky: { ...objednavky, formular: dalsi } } as never);
     if (r.error) { showToast(`Nastavení formuláře se nepodařilo uložit: ${r.error}`, "error"); return; }
-    onConfig({ ...config, objednavky: { ...((config.objednavky as Record<string, unknown> | undefined) ?? {}), formular: dalsi } });
+    onConfig({ ...config, objednavky: { ...objednavky, formular: dalsi } });
   }, [activeServiceId, config, onConfig]);
 
   return (

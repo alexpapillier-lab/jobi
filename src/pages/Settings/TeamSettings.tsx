@@ -662,14 +662,8 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
       setRemoveUserId(null);
       setRemoveServiceId(null);
 
-      // Reload team members
-      const { data: membersData } = await supabase.functions.invoke("team-list", {
-        body: { serviceId: removeServiceId },
-        ...(session?.access_token ? { headers: { Authorization: `Bearer ${session.access_token}` } } : {}),
-      });
-      if (membersData && !membersData.error) {
-        setTeamMembers(membersData.members || []);
-      }
+      // Včetně poboček a volných míst; dřív po změně role zmizely pobočky všech.
+      await reloadPendingInvites();
     } catch (err: any) {
       console.error("[TeamSettings] Error removing member:", err);
       showToast(`Chyba při odebírání člena: ${normalizeError(err)}`, "error");
@@ -707,14 +701,8 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
       setRoleChangeNewRole(null);
       setRoleChangeServiceId(null);
 
-      // Reload team members
-      const { data: membersData } = await supabase.functions.invoke("team-list", {
-        body: { serviceId: roleChangeServiceId },
-        ...(session?.access_token ? { headers: { Authorization: `Bearer ${session.access_token}` } } : {}),
-      });
-      if (membersData && !membersData.error) {
-        setTeamMembers(membersData.members || []);
-      }
+      // Včetně poboček a volných míst; dřív po změně role zmizely pobočky všech.
+      await reloadPendingInvites();
     } catch (err: any) {
       console.error("[TeamSettings] Error updating role:", err);
       showToast(`Chyba při změně role: ${normalizeError(err)}`, "error");

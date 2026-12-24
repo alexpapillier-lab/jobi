@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { showToast } from "../../components/Toast";
 import { Card, ColorField, Field, Input, Segmented, Select, Switch, Textarea } from "../../components/ui";
-import { mergeServiceConfig } from "../../lib/serviceSettingsSync";
+import { useRegisterUnsaved } from "./hooks/useUnsavedGuard";
+import { ulozZmenuCasti } from "../../lib/serviceSettingsSync";
 import { nastaveniFormulare } from "../../../supabase/functions/_shared/objednavky";
 import { nastaveniZConfigu } from "../../../supabase/functions/_shared/rezervaceServis";
 import { sestavKatalog, type VerejnyKatalog } from "../../../supabase/functions/_shared/verejnyKatalog";
@@ -107,6 +108,10 @@ export function WebServisu({ activeServiceId, slug, config, onConfig, maFormular
   const zmeneno = JSON.stringify(normalizujWeb(web)) !== JSON.stringify(ulozene);
   const uprav = (zmena: Partial<WebNastaveni>) => setWeb((w) => ({ ...w, ...zmena }));
 
+  const zahod = () => { setWeb(ulozene); setAkcentText(ulozene.akcent ?? ""); };
+  // Rozepsané texty webu se při přepnutí sekce nesmí tiše zahodit.
+  useRegisterUnsaved({ dirty: zmeneno, save: uloz, discard: zahod });
+
   async function uloz() {
     if (!activeServiceId || config === null) return;
     if (akcentText.trim() && !jeBarva(akcentText.trim())) {
@@ -119,13 +124,13 @@ export function WebServisu({ activeServiceId, slug, config, onConfig, maFormular
       return;
     }
     setUkladam(true);
-    const { error } = await mergeServiceConfig(activeServiceId, { web: cisty } as never);
+    const { error, hodnota } = await ulozZmenuCasti(activeServiceId, "web", ulozene, cisty);
     setUkladam(false);
     if (error) {
       showToast(`Uložení se nepovedlo: ${error}`, "error");
       return;
     }
-    onConfig({ ...config, web: cisty });
+    onConfig({ ...config, web: hodnota ?? cisty });
     showToast(cisty.zverejneno ? "Uloženo. Na webu se změna projeví do pěti minut." : "Uloženo. Web zatím není zveřejněný.", "success");
   }
 
@@ -271,7 +276,7 @@ export function WebServisu({ activeServiceId, slug, config, onConfig, maFormular
 
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", position: "sticky", bottom: 0, padding: "10px 0", background: "var(--bg)" }}>
           <Tlacitko hlavni onClick={() => void uloz()} disabled={!zmeneno || ukladam}>{ukladam ? "Ukládám…" : "Uložit web"}</Tlacitko>
-          {zmeneno ? <Tlacitko onClick={() => { setWeb(ulozene); setAkcentText(ulozene.akcent ?? ""); }} disabled={ukladam}>Zahodit změny</Tlacitko> : null}
+          {zmeneno ? <Tlacitko onClick={zahod} disabled={ukladam}>Zahodit změny</Tlacitko> : null}
           {zmeneno ? <span style={{ fontSize: 13, color: "var(--muted)" }}>Neuložené změny</span> : null}
         </div>
       </div>

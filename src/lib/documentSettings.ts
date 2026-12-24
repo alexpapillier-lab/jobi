@@ -137,7 +137,7 @@ export async function saveDocumentsConfigAutoPrint(
   serviceId: string | null,
   autoPrint: Partial<AutoPrintConfig>
 ): Promise<boolean> {
-  return ulozCast(serviceId, "autoPrint", () => autoPrint, "documentSettings.saveAutoPrint");
+  return ulozCast(serviceId, "autoPrint", (stavajici) => ({ ...(stavajici ?? {}), ...autoPrint }), "documentSettings.saveAutoPrint");
 }
 
 import type { WarrantyCertificateExtras } from "./documentHelpers";

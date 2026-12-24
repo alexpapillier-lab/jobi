@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Card, Input, Segmented, SettingRow, SettingRows, useSavedHint } from "../../components/ui";
 import { showToast } from "../../components/Toast";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { supabase, supabaseUrl, supabaseFetch } from "../../lib/supabaseClient";
-import { nactiServiceConfig, mergeServiceConfig } from "../../lib/serviceSettingsSync";
+import { nactiServiceConfig, ulozZmenuCasti } from "../../lib/serviceSettingsSync";
 import {
   MAX_PRIJEMCU,
   nastaveniReportuZConfigu,
@@ -71,6 +71,7 @@ function stahniPdf(base64: string, nazev: string) {
 
 export function StatistikyReportSection({ activeServiceId }: { activeServiceId: string | null }) {
   const [nastaveni, setNastaveni] = useState<NastaveniReportu>(nastaveniReportuZConfigu(undefined));
+  const ulozene = useRef<NastaveniReportu>(nastaveni);
   const [nacitam, setNacitam] = useState(true);
   const [chybaNacteni, setChybaNacteni] = useState(false);
   const [novyEmail, setNovyEmail] = useState("");
@@ -106,7 +107,9 @@ export function StatistikyReportSection({ activeServiceId }: { activeServiceId: 
         return;
       }
       setChybaNacteni(false);
-      setNastaveni(nastaveniReportuZConfigu(nactene.stav === "ok" ? nactene.config.statistiky_report : undefined));
+      const zDb = nastaveniReportuZConfigu(nactene.stav === "ok" ? nactene.config.statistiky_report : undefined);
+      ulozene.current = zDb;
+      setNastaveni(zDb);
       setNacitam(false);
       void nactiOdeslani();
     })();
@@ -116,11 +119,16 @@ export function StatistikyReportSection({ activeServiceId }: { activeServiceId: 
   const uloz = useCallback(async (next: NastaveniReportu) => {
     setNastaveni(next);
     if (!activeServiceId) return;
-    const r = await mergeServiceConfig(activeServiceId, { statistiky_report: next });
+    const r = await ulozZmenuCasti(activeServiceId, "statistiky_report", ulozene.current, next);
     if (r.error) {
       console.error("[StatistikyReport] uložení selhalo", r.error);
       showToast("Nastavení se nepodařilo uložit", "error");
       return;
+    }
+    if (r.hodnota) {
+      const zapsane = nastaveniReportuZConfigu(r.hodnota);
+      ulozene.current = zapsane;
+      setNastaveni((ted) => (ted === next ? zapsane : ted));
     }
     hint.show();
   }, [activeServiceId, hint]);
