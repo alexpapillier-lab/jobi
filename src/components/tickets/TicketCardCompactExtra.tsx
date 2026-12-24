@@ -54,7 +54,7 @@ export function TicketCardCompactExtra({ ticket: t, meta, onClick, statusPicker,
         flexShrink: 0, marginLeft: 10,
       }} />
 
-      <div style={{ flex: 1, minWidth: 0, padding: "5px 10px", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+      <div style={{ flex: 1, minWidth: 0, padding: "2px 10px", display: "flex", alignItems: "center", gap: "2px 8px", flexWrap: "wrap" }}>
         <TicketCode code={t.code} dense />
         <TicketDate value={t.createdAt} />
         <TicketDevice label={t.deviceLabel} dense />
