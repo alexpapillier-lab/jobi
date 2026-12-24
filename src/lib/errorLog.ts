@@ -167,9 +167,7 @@ export async function logError({ code, error, source, serviceId, context }: LogE
     if (!servis) {
       try { servis = localStorage.getItem("jobsheet_active_service_id_v1"); } catch { /* bez úložiště */ }
     }
-    await (client.from("error_logs") as unknown as {
-      insert: (v: Record<string, unknown>) => Promise<unknown>;
-    }).insert({
+    const zaznam = {
       service_id: servis,
       user_id: userId,
       code,
@@ -182,7 +180,14 @@ export async function logError({ code, error, source, serviceId, context }: LogE
       context: { ...(context ?? {}), ...znacky },
       app_version: import.meta.env.VITE_APP_VERSION ?? null,
       platform: detectPlatform(),
-    });
+    };
+    const tabulka = client.from("error_logs") as unknown as {
+      insert: (v: Record<string, unknown>) => Promise<{ error: unknown } | null>;
+    };
+    const vysledek = await tabulka.insert(zaznam);
+    // RLS pustí jen servis, kde je člověk členem. Uložený aktivní servis může
+    // být starý (odebraný člen) – pak radši zápis bez servisu než žádný.
+    if (vysledek?.error && servis) await tabulka.insert({ ...zaznam, service_id: null });
   } catch {
     // Logování chyb nesmí samo shodit aplikaci.
   }
