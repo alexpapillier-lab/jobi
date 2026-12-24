@@ -2,19 +2,28 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, electron, type ActivityEntry, type Printer } from "../api";
 import { JobiDocsUpdateCard } from "../components/JobiDocsUpdateCard";
+import { DOC_TYPES, DOC_TYPE_LABELS } from "../../core/index";
+
+/** „EPSON_XP_6000_Series“ → „EPSON XP 6000 Series“; k tisku jde dál původní název. */
+const citelnyNazev = (name: string) => name.replace(/_+/g, " ").trim() || name;
+const stejneKopie = (a: Record<string, number>, b: Record<string, number>) => DOC_TYPES.every((t) => (a[t] ?? 1) === (b[t] ?? 1));
 
 export function PrinterPage({ serviceId, serviceName }: { serviceId: string | null; serviceName: string }) {
   const [printers, setPrinters] = useState<Printer[]>([]);
   const [selected, setSelected] = useState("");
   const [saved, setSaved] = useState<string | null>(null);
+  const [kopie, setKopie] = useState<Record<string, number>>({});
+  const [ulozeneKopie, setUlozeneKopie] = useState<Record<string, number>>({});
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
 
   const load = useCallback(async () => {
     setPrinters(await api.printers().catch(() => []));
     if (serviceId) {
-      const s = await api.settings(serviceId).catch(() => ({}) as { preferred_printer_name?: string });
+      const s = await api.settings(serviceId).catch(() => ({}) as { preferred_printer_name?: string; copies?: Record<string, number> });
       setSaved(s.preferred_printer_name ?? null);
       setSelected(s.preferred_printer_name ?? "");
+      setKopie(s.copies ?? {});
+      setUlozeneKopie(s.copies ?? {});
     }
   }, [serviceId]);
 
@@ -26,8 +35,9 @@ export function PrinterPage({ serviceId, serviceName }: { serviceId: string | nu
     if (!serviceId) return;
     setState("saving");
     try {
-      await api.saveSettings(serviceId, selected);
+      await api.saveSettings(serviceId, selected, kopie);
       setSaved(selected);
+      setUlozeneKopie(kopie);
       setState("saved");
     } catch {
       setState("error");
@@ -46,14 +56,28 @@ export function PrinterPage({ serviceId, serviceName }: { serviceId: string | nu
           <option value="">Výchozí tiskárna systému</option>
           {printers.map((p) => (
             <option key={p.name} value={p.name}>
-              {p.name}
+              {citelnyNazev(p.name)}
               {p.available ? "" : " (nedostupná)"}
             </option>
           ))}
         </select>
       </div>
+      <h3 style={{ marginBottom: 4 }}>Počet kopií</h3>
+      <p style={{ color: "var(--muted)", fontSize: 13, marginTop: 0 }}>Kolikrát se doklad vytiskne při tisku z jobi – třeba zakázkový list dvakrát, jeden pro zákazníka. Zkušební tisk z editoru je vždy jednou.</p>
+      {DOC_TYPES.map((t) => (
+        <div className="in-row" key={t}>
+          <label htmlFor={`kopie-${t}`}>{DOC_TYPE_LABELS[t]}</label>
+          <select id={`kopie-${t}`} className="ui-select" style={{ width: "auto" }} value={String(kopie[t] ?? 1)} onChange={(e) => setKopie((k) => ({ ...k, [t]: Number(e.target.value) }))} disabled={!serviceId}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <option key={n} value={n}>
+                {n}×
+              </option>
+            ))}
+          </select>
+        </div>
+      ))}
       <div className="in-actions">
-        <button type="button" className="ui-btn ui-btn-primary" onClick={() => void save()} disabled={!serviceId || state === "saving" || selected === (saved ?? "")}>
+        <button type="button" className="ui-btn ui-btn-primary" onClick={() => void save()} disabled={!serviceId || state === "saving" || (selected === (saved ?? "") && stejneKopie(kopie, ulozeneKopie))}>
           {state === "saving" ? "Ukládám…" : "Uložit"}
         </button>
         <button type="button" className="ui-btn" onClick={() => void load()}>

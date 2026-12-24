@@ -33,7 +33,7 @@ type Prostredi = {
   api: string;
   dataDir: string;
   /** Co se poslalo na „tiskárnu“. */
-  tisky: Array<{ velikost: number; tiskarna?: string }>;
+  tisky: Array<{ velikost: number; tiskarna?: string; kopie?: number }>;
   /** Kolikrát se volal převod HTML → PDF a s jakým HTML. */
   rendery: string[];
 };
@@ -52,9 +52,9 @@ async function spustApi(options?: { sPdf?: boolean; selhaniTisku?: string; klicO
           return falesnePdf();
         }
       : undefined,
-    printPdfNative: async (pdf: Buffer, tiskarna?: string) => {
+    printPdfNative: async (pdf: Buffer, tiskarna?: string, kopie?: number) => {
       if (options?.selhaniTisku) throw new Error(options.selhaniTisku);
-      tisky.push({ velikost: pdf.length, tiskarna });
+      tisky.push({ velikost: pdf.length, tiskarna, kopie });
       return "test-job-1";
     },
     listPrintersNative: async () => [{ name: "Testovací tiskárna", status: "idle", available: true }],
@@ -668,5 +668,53 @@ test.describe("Stav tiskové úlohy", () => {
       const r = await fetch(`${p.api}/v2/print-job?job=${encodeURIComponent(job)}`);
       expect(r.status, job).toBe(400);
     }
+  });
+});
+
+test.describe("Počet kopií podle typu dokladu", () => {
+  let p: Prostredi;
+  test.beforeAll(async () => { p = await spustApi({ sPdf: true }); });
+  test.afterAll(async () => { await p.server.fastify.close(); });
+
+  const nastav = (telo: unknown) => fetch(`${p.api}/v1/settings?service_id=${E2E_SERVICE_ID}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(telo) });
+  const tiskni = async (telo: Record<string, unknown>) => {
+    const r = await post(p.api, "/v2/print", { service_id: E2E_SERVICE_ID, sample: "short", ...telo });
+    expect(r.status).toBe(200);
+    return { odpoved: (await r.json()) as { copies?: number }, tisk: p.tisky.at(-1)! };
+  };
+
+  test("bez nastavení se tiskne jednou a příkaz k tisku se nemění", async () => {
+    const { odpoved, tisk } = await tiskni({ doc_type: "zakazkovy_list" });
+    expect(odpoved.copies).toBe(1);
+    expect(tisk.kopie).toBeUndefined();
+  });
+
+  test("nastavený počet platí jen pro svůj typ dokladu a přežije uložení tiskárny", async () => {
+    expect((await nastav({ preferred_printer_name: "Testovací tiskárna", copies: { zakazkovy_list: 2, faktura: 1, "x; rm": 3, zarucni_list: 99 } })).status).toBe(200);
+    const ulozeno = (await (await fetch(`${p.api}/v1/settings?service_id=${E2E_SERVICE_ID}`)).json()) as { copies?: Record<string, number> };
+    // Jedna kopie se neukládá, nesmyslný klíč se zahodí, horní mez je 10.
+    expect(ulozeno.copies).toEqual({ zakazkovy_list: 2, zarucni_list: 10 });
+
+    expect((await tiskni({ doc_type: "zakazkovy_list" })).tisk).toMatchObject({ kopie: 2, tiskarna: "Testovací tiskárna" });
+    expect((await tiskni({ doc_type: "faktura" })).tisk.kopie).toBeUndefined();
+
+    // Starší okno JobiDocs ukládá jen tiskárnu – kopie tím nesmí zmizet.
+    await nastav({ preferred_printer_name: "Jiná" });
+    expect((await tiskni({ doc_type: "zakazkovy_list" })).tisk).toMatchObject({ kopie: 2, tiskarna: "Jiná" });
+    // A uložení kopií nesmí smazat tiskárnu.
+    await nastav({ copies: { zakazkovy_list: 3 } });
+    expect((await tiskni({ doc_type: "zakazkovy_list" })).tisk).toMatchObject({ kopie: 3, tiskarna: "Jiná" });
+  });
+
+  test("počet z požadavku má přednost; zkušební tisk z editoru je vždy jednou", async () => {
+    await nastav({ copies: { zakazkovy_list: 3 } });
+    expect((await tiskni({ doc_type: "zakazkovy_list", copies: 1 })).tisk.kopie).toBeUndefined();
+    expect((await tiskni({ doc_type: "zakazkovy_list", copies: 4 })).tisk.kopie).toBe(4);
+    for (const spatne of [0, -2, 2.5, "abc", 1000]) {
+      const k = (await tiskni({ doc_type: "zakazkovy_list", copies: spatne })).odpoved.copies;
+      expect(k === 1 || k === 10, String(spatne)).toBe(true);
+    }
+    const dokumenty = (await (await fetch(`${p.api}/v2/documents?service_id=${E2E_SERVICE_ID}`)).json()) as { documents: unknown };
+    expect((await tiskni({ doc_type: "zakazkovy_list", documents: dokumenty.documents })).tisk.kopie).toBeUndefined();
   });
 });

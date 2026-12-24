@@ -13,7 +13,8 @@ const LP_TIMEOUT_MS = 20000;
  */
 export async function printPdf(
   pdfBuffer: Buffer,
-  printerName?: string
+  printerName?: string,
+  copies = 1
 ): Promise<string> {
   if (pdfBuffer.length === 0) {
     throw new Error("PDF je prázdný");
@@ -23,7 +24,9 @@ export async function printPdf(
 
   await fs.writeFile(tmpPath, pdfBuffer);
 
-  const args = printerName ? ["-d", printerName, tmpPath] : [tmpPath];
+  // Počet kopií jen jako celé číslo v mezích – jde do příkazu systému.
+  const n = Number.isInteger(copies) && copies > 1 ? Math.min(copies, 10) : 1;
+  const args = [...(printerName ? ["-d", printerName] : []), ...(n > 1 ? ["-n", String(n)] : []), tmpPath];
 
   // Dočasné PDF obsahuje údaje zákazníka – smazat ho i když tisk selže.
   // Zpoždění dává CUPS čas soubor načíst.

@@ -1,9 +1,31 @@
 import fs from "fs/promises";
 import path from "path";
 
-type ServiceSettings = {
+export type ServiceSettings = {
   preferred_printer_name?: string;
+  /** Kolik kopií se tiskne podle typu dokladu (klíč = typ dokladu). Chybí = jedna. */
+  copies?: Record<string, number>;
 };
+
+export const MAX_KOPII = 10;
+
+/** Počet kopií v povolených mezích; cokoli jiného než celé číslo 1–10 je jedna kopie. */
+export function pocetKopii(v: unknown): number {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v) : NaN;
+  return Number.isInteger(n) && n >= 1 ? Math.min(n, MAX_KOPII) : 1;
+}
+
+/** Uložené kopie: jen známé tvary, jedna kopie se neukládá (je to výchozí stav). */
+export function ocisteneKopie(v: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!v || typeof v !== "object" || Array.isArray(v)) return out;
+  for (const [typ, n] of Object.entries(v as Record<string, unknown>)) {
+    if (!/^[a-z_]{1,40}$/.test(typ)) continue;
+    const k = pocetKopii(n);
+    if (k > 1) out[typ] = k;
+  }
+  return out;
+}
 
 type SettingsFile = {
   services: Record<string, ServiceSettings>;
