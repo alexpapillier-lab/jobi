@@ -529,3 +529,7 @@ h1, h2 { letter-spacing: -0.028em; font-stretch: 92%; }
   /* Pozadí se stáhne až s odloženým snímkem (app.js, data-src), ne hned při načtení úvodu. */
   .feat.big .shot:not(.phones) .app:has(img[data-src])::after { background-image: none; }
 }
+
+/* Úvodní stránka: klíčová slova nad heslem v nadpisu H1 */
+.hero-text h1 .h1-kicker { display: block; margin: 0 0 18px; font-size: 15px; line-height: 1.4; font-weight: 600; letter-spacing: 0.01em; color: var(--c-accent-text); }
+@media (max-width: 860px) { .hero-text h1 .h1-kicker { font-size: 14px; margin-bottom: 14px; } }

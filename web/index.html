@@ -23,6 +23,9 @@
   <link rel="preload" href="/fonts/ibm-plex-sans-var-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/kalibr.css?v=202612111200">
   <script type="application/ld+json">
+  {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Pro jaké servisy je jobi určené?", "acceptedAnswer": {"@type": "Answer", "text": "Pro servisy a opravny, které přijímají zakázky na opravu: elektronika, jízdní kola, domácí spotřebiče, kávovary, hodinky, nářadí a další. Katalog zařízení, ceník oprav, stavy zakázek i texty zpráv si nastavíte podle svého oboru. Oborové moduly jobi nemá. Vzniklo v servisu elektroniky, a co vašemu provozu chybí, můžeme doplnit v rámci úprav na míru."}}, {"@type": "Question", "name": "Vedeme zakázky v Excelu. Proč přejít na servisní program?", "acceptedAnswer": {"@type": "Answer", "text": "Tabulka stačí, dokud je zakázek pár a pracuje v ní jeden člověk. Servisní program přidá, co tabulka neumí: zákazník sám vidí stav opravy, cenu schválí z telefonu, díl se rezervuje ze skladu a faktura se vystaví ze zakázky bez přepisování. Srovnání bod po bodu a šablonu pro evidenci zakázek v Excelu zdarma najdete na stránce Jobi, nebo Excel."}}, {"@type": "Question", "name": "Přecházíme z jiného systému. Dá se převést zakázky a zákazníky?", "acceptedAnswer": {"@type": "Answer", "text": "Převod řešíme individuálně. Napište, z jakého systému přecházíte a v jaké podobě z něj umíte data dostat. Podíváme se na ně a řekneme, co se dá převést a jak. Napsat o přechodu"}}, {"@type": "Question", "name": "Jak funguje zkušební období?", "acceptedAnswer": {"@type": "Answer", "text": "Trvá 30 dní od založení servisu v jobi a je zdarma. SMS a souhrnné statistiky za několik servisů v něm nejsou. Po 30 dnech se aplikace uzamkne a odemkne se, jakmile vám po výběru tarifu vystavíme fakturu. Platba se sama nespustí a data zůstávají uložená."}}, {"@type": "Question", "name": "Jak se za jobi platí?", "acceptedAnswer": {"@type": "Answer", "text": "Převodem na fakturu, měsíčně nebo ročně. Roční platba je o 15 % levnější. Faktura přijde e-mailem s QR platbou a má splatnost 14 dní. Ceny jsou konečné, nejsme plátci DPH."}}, {"@type": "Question", "name": "Funguje jobi pro více poboček a více firem?", "acceptedAnswer": {"@type": "Answer", "text": "Ano. Další pobočky přidáte od tarifu Business: ten má v ceně jednu pobočku, Enterprise dvě a každá další stojí 490 Kč měsíčně. Členům týmu vyberete pobočky, ke kterým mají přístup. Od tarifu Business můžete mít v jednom servisu i více firem (IČO) a doklady se vystavují za tu správnou."}}, {"@type": "Question", "name": "Dá se jobi upravit podle našeho servisu?", "acceptedAnswer": {"@type": "Answer", "text": "Většinu věcí si nastavíte sami: stavy zakázek, povinná pole, dokumenty, pravidla pro SMS a e-maily nebo oprávnění týmu. Co nastavit nejde, můžeme doprogramovat. Rozsah, termín a cenu domlouváme u každé úpravy zvlášť. Příklady najdete v části Úpravy na míru."}}, {"@type": "Question", "name": "S kým budu řešit dotazy a požadavky?", "acceptedAnswer": {"@type": "Answer", "text": "Přímo s vývojářem, který jobi programuje. Dotazy i požadavky posílejte na info@appjobi.com."}}]}
+  </script>
+  <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
@@ -41,7 +44,7 @@
   }
   </script>
   <script src="/site-config.js?v=202612062001" defer></script>
-  <link rel="stylesheet" href="/kalibr-v3.css?v=202612101500">
+  <link rel="stylesheet" href="/kalibr-v3.css?v=202612241500">
   <!-- Snímky pod úvodem se načítají až při posunu (app.js, data-src). Bez JavaScriptu se ukážou hned. -->
   <noscript><style>img[data-src]{display:none!important}</style></noscript>
   <link rel="stylesheet" href="/ukazky.css?v=202612101500">
@@ -98,7 +101,7 @@
 <section class="hero" aria-labelledby="hero-h">
   <div class="wrap hero-grid2">
     <div class="hero-text">
-      <h1 id="hero-h">Váš servis.<br>Pod&nbsp;kontrolou.</h1>
+      <h1 id="hero-h"><span class="h1-kicker">Servisní software pro servisy a&nbsp;opravny</span> Váš servis.<br>Pod&nbsp;kontrolou.</h1>
       <p class="lead">Zakázky, sklad, fakturace a&nbsp;komunikace v&nbsp;jednom systému. Jobi vzniklo přímo v&nbsp;servisním provozu a&nbsp;přizpůsobí se tomu, jak pracujete.</p>
       <div class="actions">
         <a class="btn btn-primary" href="/servis/?registrace=1">Vyzkoušet 30&nbsp;dní zdarma</a>
@@ -436,7 +439,11 @@
         <summary><span>Pro jaké servisy je jobi určené?</span><span class="tog" aria-hidden="true"></span></summary>
         <p>Pro servisy a&nbsp;opravny, které přijímají zakázky na opravu: elektronika, jízdní kola, domácí spotřebiče, kávovary, hodinky, nářadí a&nbsp;další. Katalog zařízení, ceník oprav, stavy zakázek i&nbsp;texty zpráv si nastavíte podle svého oboru. Oborové moduly jobi nemá. Vzniklo v&nbsp;servisu elektroniky, a&nbsp;co vašemu provozu chybí, můžeme doplnit v&nbsp;rámci <a class="link" href="/upravy-na-miru">úprav na míru</a>.</p>
       </details>
-            <details id="prechod">
+      <details id="excel">
+        <summary><span>Vedeme zakázky v&nbsp;Excelu. Proč přejít na servisní program?</span><span class="tog" aria-hidden="true"></span></summary>
+        <p>Tabulka stačí, dokud je zakázek pár a&nbsp;pracuje v&nbsp;ní jeden člověk. Servisní program přidá, co tabulka neumí: zákazník sám vidí stav opravy, cenu schválí z&nbsp;telefonu, díl se rezervuje ze skladu a&nbsp;faktura se vystaví ze zakázky bez přepisování. Srovnání bod po bodu a&nbsp;šablonu pro evidenci zakázek v&nbsp;Excelu zdarma najdete na stránce <a class="link" href="/jobi-vs-excel">Jobi, nebo Excel</a>.</p>
+      </details>
+      <details id="prechod">
         <summary><span>Přecházíme z&nbsp;jiného systému. Dá se převést zakázky a&nbsp;zákazníky?</span><span class="tog" aria-hidden="true"></span></summary>
         <p>Převod řešíme individuálně. Napište, z&nbsp;jakého systému přecházíte a&nbsp;v&nbsp;jaké podobě z&nbsp;něj umíte data dostat. Podíváme se na ně a&nbsp;řekneme, co se dá převést a&nbsp;jak. <a class="link" href="mailto:info@appjobi.com?subject=P%C5%99echod%20do%20Jobi">Napsat o&nbsp;přechodu</a></p>
       </details>
@@ -495,7 +502,7 @@
       <nav class="col" aria-labelledby="pat-produkt">
         <h2 id="pat-produkt">Produkt</h2>
         <a href="/funkce">Přehled funkcí</a>
-        <a href="/funkce/zakazky">Zakázky</a>
+        <a href="/funkce/zakazky">Evidence zakázek</a>
         <a href="/funkce/komunikace">Komunikace</a>
         <a href="/funkce/fakturace">Fakturace</a>
         <a href="/funkce/sklad">Sklad</a>
