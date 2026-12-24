@@ -56,6 +56,8 @@ const baseInput: React.CSSProperties = {
 const WEEKDAYS = ["Po", "Út", "St", "Čt", "Pá", "So", "Ne"];
 const MONTHS = ["Leden", "Únor", "Březen", "Duben", "Květen", "Červen", "Červenec", "Srpen", "Září", "Říjen", "Listopad", "Prosinec"];
 
+const denMistne = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+
 export function DateTimePicker({
   value,
   onChange,
@@ -65,7 +67,8 @@ export function DateTimePicker({
   showPresets = false,
 }: DateTimePickerProps) {
   const d = value ? new Date(value) : null;
-  const dateStr = d ? d.toISOString().slice(0, 10) : "";
+  // Místní datum: přes toISOString by termín krátce po půlnoci ukázal předchozí den.
+  const dateStr = d ? denMistne(d) : "";
   const hour = d ? d.getHours() : 12;
   const minute = d ? d.getMinutes() : 0;
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -102,8 +105,12 @@ export function DateTimePicker({
   }, [calendarOpen, placePopup]);
 
   useEffect(() => {
-    if (calendarOpen && d) setCalendarMonth(new Date(d.getFullYear(), d.getMonth(), 1));
-  }, [calendarOpen, d]);
+    // Závislost na hodnotě, ne na objektu Date: ten je při každém vykreslení
+    // nový, takže se kalendář dokola vracel na vybraný měsíc a šipky nefungovaly.
+    if (!calendarOpen || !value) return;
+    const vybrany = new Date(value);
+    setCalendarMonth(new Date(vybrany.getFullYear(), vybrany.getMonth(), 1));
+  }, [calendarOpen, value]);
 
   useEffect(() => {
     if (!calendarOpen) return;
@@ -123,19 +130,6 @@ export function DateTimePicker({
       onChange(base.toISOString());
     },
     [d, onChange]
-  );
-
-  const setDateOnly = useCallback(
-    (v: string) => {
-      if (!v) {
-        onChange(null);
-        return;
-      }
-      const next = new Date(v);
-      next.setHours(hour, minute, 0, 0);
-      onChange(next.toISOString());
-    },
-    [hour, minute, onChange]
   );
 
   const presetToday = useCallback(() => {
@@ -182,7 +176,7 @@ export function DateTimePicker({
 
   const daysInMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0).getDate();
   const ted = new Date();
-  const dnesStr = `${ted.getFullYear()}-${String(ted.getMonth() + 1).padStart(2, "0")}-${String(ted.getDate()).padStart(2, "0")}`;
+  const dnesStr = denMistne(ted);
   const firstDay = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1).getDay();
   const startOffset = firstDay === 0 ? 6 : firstDay - 1;
   const days: (number | null)[] = [...Array(startOffset).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
@@ -190,7 +184,7 @@ export function DateTimePicker({
   const pickDay = (day: number) => {
     const next = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), day);
     next.setHours(hour, minute, 0, 0);
-    setDateOnly(next.toISOString().slice(0, 10));
+    onChange(next.toISOString());
     setCalendarOpen(false);
   };
 
@@ -240,11 +234,11 @@ export function DateTimePicker({
               }}
             >
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-                <button type="button" onClick={prevMonth} style={calNavBtn}>‹</button>
+                <button type="button" onClick={prevMonth} aria-label="Předchozí měsíc" style={calNavBtn}>‹</button>
                 <span style={{ fontWeight: 700, fontSize: 14, color: "var(--text)" }}>
                   {MONTHS[calendarMonth.getMonth()]} {calendarMonth.getFullYear()}
                 </span>
-                <button type="button" onClick={nextMonth} style={calNavBtn}>›</button>
+                <button type="button" onClick={nextMonth} aria-label="Další měsíc" style={calNavBtn}>›</button>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 4 }}>
                 {WEEKDAYS.map((w) => (

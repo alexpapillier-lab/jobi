@@ -9,6 +9,9 @@ import { pripojBackend, vytvorData } from "../e2e-vykon/mock/backend";
  * nic nevyhodí nezachycenou chybu a neobjeví se obrazovka „Došlo k chybě aplikace“.
  * Data jsou falešná (e2e-vykon/mock), k žádnému serveru se nepřipojuje.
  *
+ * Hlídá i nekonečné překreslování (stránka v klidu pořád mění DOM): nespadne,
+ * jen vybíjí telefon a některá tlačítka přestanou fungovat.
+ *
  * Pořadí kliknutí určuje SEED – stejné číslo zopakuje stejný průchod.
  * VADNE=1 navíc po přihlášení každou čtvrtou odpověď serveru rozbije nebo
  * zdrží: aplikace smí hlásit chyby, ale nesmí spadnout.
@@ -85,6 +88,21 @@ for (const [vzhled, sirka] of [["novy", 390], ["stary", 390], ["novy", 1280]] as
           .catch(() => "(stránka se přenačetla)");
         kroky.push(krok ?? "–");
         await page.waitForTimeout(60);
+        if (kroky.length % 4 === 0) {
+          // V klidu (300 ms po kliknutí) se má měnit nanejvýš pár desítek uzlů.
+          const zmen = await page
+            .evaluate(async () => {
+              await new Promise((r) => setTimeout(r, 300));
+              let n = 0;
+              const o = new MutationObserver((m) => { n += m.length; });
+              o.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+              await new Promise((r) => setTimeout(r, 250));
+              o.disconnect();
+              return n;
+            })
+            .catch(() => 0);
+          if (zmen > 3000) pady.push(`Nekonečné překreslování: ${zmen} změn za 250 ms (po: ${kroky.slice(-4).join(" > ")})`);
+        }
         if (krok === null || kroky.length % 25 === 0) {
           await page.keyboard.press("Escape");
           await otevri();
