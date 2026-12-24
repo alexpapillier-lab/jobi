@@ -315,7 +315,15 @@ async function sledovat(svc: Svc, o: Radek, ucet?: Ucet): Promise<Radek> {
 }
 
 async function sledovatVse(svc: Svc) {
-  const { data } = await svc.from("ticket_shipment_ppl").select(SLOUPCE).in("status", ZIVE).limit(200);
+  // Nejdéle nesledované první a bez starých nepodaných štítků – jinak by při
+  // víc než 200 řádcích zabíraly místo zásilkám, které jsou opravdu na cestě.
+  const hranice = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  const { data, error } = await svc.from("ticket_shipment_ppl").select(SLOUPCE)
+    .in("status", ZIVE)
+    .or(`status.eq.in_transit,created_at.gte.${hranice}`)
+    .order("tracking_at", { ascending: true, nullsFirst: true })
+    .limit(200);
+  if (error) throw new Chyba(`Zásilky PPL se nepodařilo načíst: ${error.message}`, 500);
   const ucty = new Map<string, Ucet | null>();
   let hotovo = 0, doruceno = 0;
   const chyby: string[] = [];
