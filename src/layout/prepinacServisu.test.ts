@@ -4,21 +4,20 @@ import { join } from "node:path";
 import { maPrepinacServisu } from "./prepinacServisu";
 
 describe("přepínač servisu", () => {
-  it("nový vzhled: s jediným servisem přepínač není", () => {
-    expect(maPrepinacServisu({ pocetServisu: 1, majitelAplikace: false, novyVzhled: true })).toBe(false);
-    expect(maPrepinacServisu({ pocetServisu: 0, majitelAplikace: false, novyVzhled: true })).toBe(false);
+  it("s jediným servisem přepínač není", () => {
+    expect(maPrepinacServisu({ pocetServisu: 1, majitelAplikace: false })).toBe(false);
+    expect(maPrepinacServisu({ pocetServisu: 0, majitelAplikace: false })).toBe(false);
   });
 
-  it("nový vzhled: ve více servisech a majiteli aplikace zůstává", () => {
-    expect(maPrepinacServisu({ pocetServisu: 2, majitelAplikace: false, novyVzhled: true })).toBe(true);
-    expect(maPrepinacServisu({ pocetServisu: 1, majitelAplikace: true, novyVzhled: true })).toBe(true);
-    expect(maPrepinacServisu({ pocetServisu: 0, majitelAplikace: true, novyVzhled: true })).toBe(true);
+  it("ve více servisech a majiteli aplikace zůstává", () => {
+    expect(maPrepinacServisu({ pocetServisu: 2, majitelAplikace: false })).toBe(true);
+    expect(maPrepinacServisu({ pocetServisu: 1, majitelAplikace: true })).toBe(true);
+    expect(maPrepinacServisu({ pocetServisu: 0, majitelAplikace: true })).toBe(true);
   });
 
-  it("starý vzhled se nemění: přepínač má i člen jediného servisu", () => {
-    expect(maPrepinacServisu({ pocetServisu: 1, majitelAplikace: false, novyVzhled: false })).toBe(true);
-    expect(maPrepinacServisu({ pocetServisu: 0, majitelAplikace: false, novyVzhled: false })).toBe(false);
-    expect(maPrepinacServisu({ pocetServisu: 0, majitelAplikace: true, novyVzhled: false })).toBe(true);
+  it("pravidlo nezávisí na vzhledu – původní i nový se chovají stejně", () => {
+    const zdroj = readFileSync(join(__dirname, "prepinacServisu.ts"), "utf-8");
+    expect(zdroj).not.toMatch(/novyVzhled\s*[?:]/);
   });
 
   it("postranní panel i menu „Více“ se řídí stejným pravidlem", () => {

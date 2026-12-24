@@ -1,3 +1,4 @@
+import { podminkyHledani } from "../../lib/bezDiakritiky";
 import { useEffect, useRef, useState } from "react";
 import { getTypedSupabaseClient } from "../../lib/typedSupabase";
 import { normalizePhone } from "../../lib/phone";
@@ -45,9 +46,7 @@ export function NovaSms({ serviceId, onVybrat, onZavrit }: {
     const casovac = setTimeout(async () => {
       setHledam(true);
       const cislice = t.replace(/\D/g, "");
-      // Jen znaky, které nerozbijí výraz `or` v PostgREST.
-      const bezpecne = t.replace(/[%,()*\\"]/g, " ").trim();
-      const podminky = [`name.ilike."*${bezpecne}*"`];
+      const podminky = podminkyHledani(["name"], t);
       if (cislice.length >= 3) podminky.push(`phone_norm.like.*${cislice}*`);
       const { data } = await client
         .from("customers")

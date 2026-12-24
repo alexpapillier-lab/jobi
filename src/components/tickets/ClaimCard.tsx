@@ -88,6 +88,11 @@ export function ClaimCard({ claim: c, displayMode, statusColor, statusLabel, isF
     overflow: "hidden",
     display: "flex",
   };
+  /* Kartu jde otevřít i z klávesnice (Tab, Enter) – stejně jako řádek tabulky. */
+  const klavesa = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return;
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); }
+  };
   const hover = {
     onMouseEnter: (e: React.MouseEvent<HTMLDivElement>) => {
       e.currentTarget.style.transform = "translateY(-1px)";
@@ -101,7 +106,7 @@ export function ClaimCard({ claim: c, displayMode, statusColor, statusLabel, isF
 
   if (displayMode === "compact-extra") {
     return (
-      <div className="zk-karta" onClick={onClick} style={{ ...zaklad, borderRadius: 6, alignItems: "center", transition: "transform 0.1s ease, box-shadow 0.1s ease" }} {...hover}>
+      <div className="zk-karta" role="button" tabIndex={0} onKeyDown={klavesa} onClick={onClick} style={{ ...zaklad, borderRadius: 6, alignItems: "center", transition: "transform 0.1s ease, box-shadow 0.1s ease" }} {...hover}>
         <div style={{ width: 8, height: 8, borderRadius: 4, background: plna ? stav.barvaPisma : statusColor, flexShrink: 0, marginLeft: 10 }} />
         <div style={{ flex: 1, minWidth: 0, padding: "5px 10px", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <span style={{ fontWeight: 800, fontSize: 12, color: barvaKodu, whiteSpace: "nowrap", flexShrink: 0, minWidth: 60 }}>{c.code}</span>
@@ -122,7 +127,7 @@ export function ClaimCard({ claim: c, displayMode, statusColor, statusLabel, isF
 
   if (displayMode === "list") {
     return (
-      <div className="zk-karta" onClick={onClick} style={{ ...zaklad, padding: 0, borderRadius: 10, position: "relative", boxShadow: "0 1px 2px rgba(0,0,0,0.03)", transition: "transform 0.12s ease, box-shadow 0.12s ease" }} {...hover}>
+      <div className="zk-karta" role="button" tabIndex={0} onKeyDown={klavesa} onClick={onClick} style={{ ...zaklad, padding: 0, borderRadius: 10, position: "relative", boxShadow: "0 1px 2px rgba(0,0,0,0.03)", transition: "transform 0.12s ease, box-shadow 0.12s ease" }} {...hover}>
         <div style={{ width: stav.sirkaProuzku, background: statusColor, flexShrink: 0, borderRadius: "10px 0 0 10px" }} />
         <div style={{ flex: 1, minWidth: 0, padding: "var(--space-2) var(--space-3)", display: "flex", alignItems: "center", gap: 8, minHeight: 24, flexWrap: "wrap" }}>
           <span style={{ fontWeight: 800, fontSize: 13, color: barvaKodu, whiteSpace: "nowrap", flexShrink: 0 }}>{c.code}</span>
@@ -153,7 +158,7 @@ export function ClaimCard({ claim: c, displayMode, statusColor, statusLabel, isF
       ? { background: "rgba(0,0,0,0.12)", borderBottom: `1px solid ${stav.ramecek}` }
       : { background: `linear-gradient(135deg, ${statusColor}15, ${statusColor}06)`, borderBottom: `1px solid ${statusColor}18` };
     return (
-      <div className="zk-karta" onClick={onClick} style={{ ...zaklad, borderRadius: 14, flexDirection: "column", boxShadow: "0 1px 4px rgba(0,0,0,0.04)", transition: "transform 0.15s ease, box-shadow 0.15s ease" }} {...hover}>
+      <div className="zk-karta" role="button" tabIndex={0} onKeyDown={klavesa} onClick={onClick} style={{ ...zaklad, borderRadius: 14, flexDirection: "column", boxShadow: "0 1px 4px rgba(0,0,0,0.04)", transition: "transform 0.15s ease, box-shadow 0.15s ease" }} {...hover}>
         <div style={{ padding: "8px 12px", ...hlavicka, display: "flex", alignItems: "center", gap: 6, minWidth: 0, flexWrap: "wrap" }}>
           <span style={{ fontWeight: 800, fontSize: 12, color: barvaKodu, whiteSpace: "nowrap", flexShrink: 0 }}>{c.code}</span>
           <span style={{ fontSize: "var(--text-xs)", color: "var(--muted)", whiteSpace: "nowrap", flexShrink: 0 }}>{dateStr}</span>
@@ -183,7 +188,7 @@ export function ClaimCard({ claim: c, displayMode, statusColor, statusLabel, isF
 
   // Výchozí: kompaktní režim
   return (
-    <div className="zk-karta" onClick={onClick} style={{ ...zaklad, padding: 0, borderRadius: 10, boxShadow: "0 1px 3px rgba(0,0,0,0.03)", transition: "transform 0.12s ease, box-shadow 0.12s ease" }} {...hover}>
+    <div className="zk-karta" role="button" tabIndex={0} onKeyDown={klavesa} onClick={onClick} style={{ ...zaklad, padding: 0, borderRadius: 10, boxShadow: "0 1px 3px rgba(0,0,0,0.03)", transition: "transform 0.12s ease, box-shadow 0.12s ease" }} {...hover}>
       <div style={{ width: 4, background: statusColor, flexShrink: 0 }} />
       <div style={{ flex: 1, minWidth: 0, padding: "8px 12px", display: "flex", flexDirection: "column", gap: 5 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 6, minHeight: 24, flexWrap: "wrap" }}>

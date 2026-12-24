@@ -336,8 +336,9 @@ if [ "${SQL_TESTY:-0}" = "1" ]; then
     PSQL_PRED="$PGBIN/psql -h 127.0.0.1 -p $PORT -U postgres -d ${DB}_pred -v ON_ERROR_STOP=1 -X -q"
     $PSQL_PRED -f "$BOOTSTRAP" >/dev/null 2>&1
     for f in $(ls "$MIGRATIONS_DIR"/*.sql | sort); do
-      # 20261231200*_rls_clenstvi_jednou_za_dotaz*: totéž pro členství (tickets, warranty_claims).
-      case "$(basename "$f")" in 2026121309*_rls_jednou_za_dotaz*|20261231200*_rls_clenstvi_jednou_za_dotaz*) continue ;; esac
+      # 20261231200*_rls_clenstvi_jednou_za_dotaz*: totéž pro členství (tickets, warranty_claims);
+      # 202702131000*/202702141000*_rls_clenstvi_*: dalších šestnáct tabulek (staví na funkcích z 20261213090000).
+      case "$(basename "$f")" in 2026121309*_rls_jednou_za_dotaz*|20261231200*_rls_clenstvi_jednou_za_dotaz*|202702131000*_rls_clenstvi_*|202702141000*_rls_clenstvi_*) continue ;; esac
       $PSQL_PRED -f "$f" >/dev/null 2>&1 || { echo "CHYBA při stavbě DB bez RLS migrací: $(basename "$f")"; exit 1; }
     done
     "$PGBIN/psql" -h 127.0.0.1 -p "$PORT" -U postgres -q -c "create database ${DB}_soubeh template ${DB}_pred;"

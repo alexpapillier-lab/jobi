@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { supabase, supabaseUrl, supabaseFetch, resetTauriFetchState } from "../../../lib/supabaseClient";
 import { devLog, devWarn } from "../../../lib/devLog";
-import { ulozNaPozdeji, jeTrvalaChyba } from "../../../lib/frontaZapisu";
+import { ulozNaPozdeji, jeTrvalaChyba, primyZapis } from "../../../lib/frontaZapisu";
 import { normalizePhone } from "../../../lib/phone";
 import { normalizeE164 } from "../../../../supabase/functions/_shared/sms";
 import { showToast } from "../../../components/Toast";
@@ -10,8 +10,16 @@ import { uploadDiagnosticPhoto } from "../../../lib/diagnosticPhotosStorage";
 import { mapSupabaseTicketToTicketEx, type TicketEx } from "../../Orders";
 import { zkratkaZConfigu } from "../../../lib/servisy";
 import { SLOUPCE_DETAILU } from "../../../lib/sloupceZakazky";
-import { jeNasZapis, konfliktniPole, zmenenaPole, zmenilaSeVerze, type PoleZakazky } from "../../../lib/editaceZamek";
+import { jeNasZapis, konfliktniPole, normalizuj, zmenenaPole, zmenilaSeVerze, type PoleZakazky } from "../../../lib/editaceZamek";
 import { dokladSouhlasu, souhlasyKZapisu } from "../../../lib/souhlasyPriPrijmu";
+
+function pamatovanaZkratka(klic: string): string {
+  try {
+    return localStorage.getItem(klic) || "SRV";
+  } catch {
+    return "SRV";
+  }
+}
 
 // Helper: load service settings for code generation
 async function loadServiceSettingsForCode(
@@ -22,16 +30,16 @@ async function loadServiceSettingsForCode(
     return "SRV";
   }
   
+  /* Při výpadku se nastavení nemusí načíst. Dřív pak zakázka dostala náhradní
+     předponu SRV místo zkratky servisu – číslo už se nezmění a řada má díru.
+     Proto druhý pokus a pak zkratka, kterou tenhle počítač zná z minula. */
+  const klicZkratky = `jobi_zkratka_servisu_${activeServiceId}`;
   try {
-    const { data, error } = await supabase
-      .from("service_settings")
-      .select("config")
-      .eq("service_id", activeServiceId)
-      .maybeSingle();
-    
-    if (error || !data) {
-      return "SRV";
-    }
+    const precti = () => supabase.from("service_settings").select("config").eq("service_id", activeServiceId).maybeSingle();
+    let { data, error } = await precti();
+    if (error) ({ data, error } = await precti());
+    if (error) return pamatovanaZkratka(klicZkratky);
+    if (!data) return "SRV";
     
     const typedData = data as { config: any };
     if (!typedData.config) {
@@ -41,10 +49,12 @@ async function loadServiceSettingsForCode(
     // Zkratka leží v configu na dvou místech a musí se hledat na obou –
     // podrobnosti proč jsou u `zkratkaZConfigu`. Sdílené s ukázkovými daty,
     // ať vzorová zakázka nedostane jinou předponu než ta příští ostrá.
-    return zkratkaZConfigu(typedData.config);
+    const zkratka = zkratkaZConfigu(typedData.config);
+    try { localStorage.setItem(klicZkratky, zkratka); } catch { /* bez úložiště se jen nezapamatuje */ }
+    return zkratka;
   } catch (err) {
     console.error("[makeCode] Error loading service settings:", err);
-    return "SRV";
+    return pamatovanaZkratka(klicZkratky);
   }
 }
 
@@ -329,6 +339,69 @@ function zaradDoFronty(
   });
   showToast("Spojení vypadlo – zakázka se uloží sama, jakmile bude připojení. Změny se neztratí.", "info");
 }
+
+/** Sloupce, které uložení detailu zapisuje, složené ze zakázky v paměti. */
+function radekDetailu(t: TicketEx, zakaznikId: string | null, ocekavano: unknown): Record<string, unknown> {
+  return {
+    title: t.deviceLabel || "Nová zakázka",
+    status: t.status,
+    notes: t.requestedRepair || t.issueShort || "",
+    customer_id: zakaznikId ?? null,
+    customer_name: t.customerName || null,
+    customer_phone: t.customerPhone || null,
+    customer_email: t.customerEmail || null,
+    customer_address_street: t.customerAddressStreet || null,
+    customer_address_city: t.customerAddressCity || null,
+    customer_address_zip: t.customerAddressZip || null,
+    customer_company: t.customerCompany || null,
+    customer_ico: t.customerIco || null,
+    customer_info: t.customerInfo || null,
+    device_serial: t.serialOrImei || null,
+    device_passcode: t.devicePasscode || null,
+    device_condition: t.deviceCondition || null,
+    device_accessories: t.deviceAccessories?.trim() || null,
+    device_note: t.deviceNote || null,
+    warranty_claim: t.warrantyClaim ?? null,
+    purchase_date: t.warrantyClaim ? (t.purchaseDate || null) : null,
+    purchase_proof: t.warrantyClaim ? (t.purchaseProof || null) : null,
+    find_my_off: t.findMyOff ?? null,
+    external_id: t.externalId || null,
+    handoff_method: t.handoffMethod || null,
+    handback_method: t.handbackMethod || null,
+    estimated_price: t.estimatedPrice || null,
+    performed_repairs: t.performedRepairs ?? [],
+    diagnostic_text: t.diagnosticText ?? "",
+    diagnostic_photos: t.diagnosticPhotos ?? [],
+    diagnostic_photos_before: t.diagnosticPhotosBefore ?? [],
+    discount_type: t.discountType ?? null,
+    discount_value: t.discountValue ?? null,
+    expected_completion_at: ocekavano ?? null,
+  };
+}
+
+/**
+ * Do fronty jen to, co se ve formuláři změnilo. Fronta zapisuje bez kontroly
+ * verze a klidně o hodinu později: celý řádek by kolegovi vrátil stav, opravy
+ * i všechno ostatní, na co člověk bez spojení vůbec nesáhl.
+ * `drzet` = sloupce rozepsané mimo formulář; jejich základ je místní, takže
+ * by jako změna vidět nebyly.
+ */
+export function zmenyProFrontu(payload: Record<string, unknown>, zaklad: TicketEx, drzet: ReadonlySet<string>): Record<string, unknown> {
+  const drive = radekDetailu(zaklad, zaklad.customerId ?? null, (zaklad as { expected_completion_at?: unknown }).expected_completion_at);
+  return Object.fromEntries(
+    Object.entries(payload).filter(([k, v]) => !(k in drive) || drzet.has(k) || normalizuj(v) !== normalizuj(drive[k])),
+  );
+}
+
+/** Klíče zakázky v paměti → sloupce, které může držet neuložená práce v detailu. */
+const SLOUPCE_ROZEPSANE: Record<string, string> = {
+  diagnosticText: "diagnostic_text",
+  diagnosticPhotos: "diagnostic_photos",
+  diagnosticPhotosBefore: "diagnostic_photos_before",
+  performedRepairs: "performed_repairs",
+  discountType: "discount_type",
+  discountValue: "discount_value",
+};
 
 export function useOrderActions(deps: UseOrderActionsDeps) {
   const {
@@ -655,7 +728,9 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
 
     /** Zápis je bezpečně ve frontě: pro uživatele je hotovo. */
     const doFrontyAHotovo = (payload: Record<string, unknown>, chyba: unknown): boolean => {
-      zaradDoFronty(payload, detailedTicket, activeServiceId, chyba);
+      const drzet = new Set([...(soubeh?.vynechat ?? [])].map((k) => SLOUPCE_ROZEPSANE[k] ?? k));
+      const zmeny = soubeh ? zmenyProFrontu(payload, soubeh.zaklad, drzet) : payload;
+      if (Object.keys(zmeny).length > 0) zaradDoFronty(zmeny, detailedTicket, activeServiceId, chyba);
       /* Režim úprav se ukončí stejně jako po povedeném uložení. Dřív se
          vracelo `false`, takže detail zůstal v úpravách – a protože zavření
          detailu neuložené úpravy nepustí, nešlo z rozdělané zakázky odejít
@@ -745,41 +820,11 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
         );
       }
 
-      const payload: any = {
-        title: updated.deviceLabel || "Nová zakázka",
-        status: updated.status,
-        notes: updated.requestedRepair || updated.issueShort || "",
-        customer_id: resolvedCustomerId ?? null,
-        customer_name: updated.customerName || null,
-        customer_phone: updated.customerPhone || null,
-        customer_email: updated.customerEmail || null,
-        customer_address_street: updated.customerAddressStreet || null,
-        customer_address_city: updated.customerAddressCity || null,
-        customer_address_zip: updated.customerAddressZip || null,
-        customer_company: updated.customerCompany || null,
-        customer_ico: updated.customerIco || null,
-        customer_info: updated.customerInfo || null,
-        device_serial: updated.serialOrImei || null,
-        device_passcode: updated.devicePasscode || null,
-        device_condition: updated.deviceCondition || null,
-        device_accessories: updated.deviceAccessories?.trim() || null,
-        device_note: updated.deviceNote || null,
-        warranty_claim: updated.warrantyClaim ?? null,
-        purchase_date: updated.warrantyClaim ? (updated.purchaseDate || null) : null,
-        purchase_proof: updated.warrantyClaim ? (updated.purchaseProof || null) : null,
-        find_my_off: updated.findMyOff ?? null,
-        external_id: updated.externalId || null,
-        handoff_method: updated.handoffMethod || null,
-        handback_method: updated.handbackMethod || null,
-        estimated_price: updated.estimatedPrice || null,
-        performed_repairs: updated.performedRepairs ?? [],
-        diagnostic_text: updated.diagnosticText ?? "",
-        diagnostic_photos: updated.diagnosticPhotos ?? [],
-        diagnostic_photos_before: updated.diagnosticPhotosBefore ?? [],
-        discount_type: updated.discountType ?? null,
-        discount_value: updated.discountValue ?? null,
-        expected_completion_at: (editedTicket as any).expectedCompletionAt !== undefined ? (editedTicket as any).expectedCompletionAt : (detailedTicket as any).expected_completion_at ?? null,
-      };
+      const payload: any = radekDetailu(
+        updated,
+        resolvedCustomerId,
+        (editedTicket as any).expectedCompletionAt !== undefined ? (editedTicket as any).expectedCompletionAt : (detailedTicket as any).expected_completion_at,
+      );
       // Typ a pole jen při jejich úpravě: databáze hodnoty ověřuje proti
       // nastavení a nezměněné pole staré zakázky tak nikdy neodmítne.
       if (editedTicket.deviceType !== undefined || editedTicket.deviceFields !== undefined) {
@@ -863,6 +908,7 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
         updateQuery = updateQuery.eq("version", expectedVersion);
       }
       
+      const zapsano = primyZapis("tickets", detailedTicket.id);
       const { data, error } = await updateQuery
         /* Celá sada sloupců, ne jen ty zapisované: z odpovědi se skládá řádek
            v paměti. Dřív v ní chyběla kontrola po opravě, zápůjčka a pobočka,
@@ -878,6 +924,7 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
            která zakázku znovu načte a řekne, co se stalo. */
         .maybeSingle();
 
+      if (!error && data) zapsano(payload);
       devLog("[SaveTicket] RESULT", { data, error, expectedVersion });
 
       if (error) {

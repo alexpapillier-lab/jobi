@@ -1,3 +1,4 @@
+import { UpozorneniNaUcet } from "../../components/UpozorneniNaUcet";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Button, Card, Input, Label, MenuItem, Segmented } from "../../components/ui";
 import { SectionHeading } from "../../components/SectionHeading";
@@ -172,8 +173,8 @@ export function InvoiceEditor({
     <div style={{ height: "100%", display: "flex", flexDirection: "column", overflow: "hidden" }}>
       {/* Hlavička */}
       <div
+        className="fa-editor-hlavicka"
         style={{
-          padding: "var(--space-3) var(--space-6)",
           borderBottom: "1px solid var(--border)",
           display: "flex",
           alignItems: "center",
@@ -198,7 +199,7 @@ export function InvoiceEditor({
       </div>
 
       {/* Tělo */}
-      <div style={{ flex: 1, overflow: "auto", padding: "var(--space-5) var(--space-6) var(--space-8)" }}>
+      <div className="fa-editor-telo" style={{ flex: 1, overflow: "auto" }}>
         <div style={{ maxWidth: 960, margin: "0 auto", display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
           {/* Odběratel */}
           <Card data-tour="invoices-odberatel">
@@ -455,6 +456,7 @@ export function InvoiceEditor({
               <Field label="IBAN" value={invoice.supplier_iban || ""} onChange={(v) => updateField("supplier_iban", v)} />
               <Field label="SWIFT" value={invoice.supplier_swift || ""} onChange={(v) => updateField("supplier_swift", v)} />
             </FieldGrid>
+            <UpozorneniNaUcet ucet={invoice.supplier_bank_account} iban={invoice.supplier_iban} />
           </Collapsible>
 
           {/* Poznámky */}

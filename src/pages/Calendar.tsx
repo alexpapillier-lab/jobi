@@ -1,3 +1,5 @@
+import { srozumitelnaChyba } from "../lib/srozumitelnaChyba";
+import { nactiServiceConfig } from "../lib/serviceSettingsSync";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../components/ui";
 import { showToast, showPersistentToast, removeToast } from "../components/Toast";
@@ -17,7 +19,7 @@ const SLOUPCE_KALENDARE_REKLAMACE =
   "id,code,status,device_label,notes,customer_name,created_at,expected_completion_at,completed_at,converted_ticket_id,branch_id";
 import { maSeObnovit, POJISTKA_OMEZENY_MS } from "../lib/obnovaKalendare";
 import { reportError } from "../lib/reportError";
-import { ulozNaPozdeji, jeTrvalaChyba } from "../lib/frontaZapisu";
+import { ulozNaPozdeji, jeTrvalaChyba, primyZapis } from "../lib/frontaZapisu";
 import { useStatuses } from "../state/StatusesStore";
 import { useIsNarrow } from "../hooks/useIsNarrow";
 import { mapSupabaseTicketToTicketEx, type TicketEx } from "./Orders";
@@ -138,6 +140,10 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
   const novyVzhled = useNovyVzhled();
   /* Nový vzhled: týden jako řádky podle techniků. Volba se pamatuje v prohlížeči. */
   const [seskupit, setSeskupit] = useState(() => { try { return localStorage.getItem("jobsheet_calendar_seskupit") === "1"; } catch { return false; } });
+  /* Původní vzhled: dosavadní časová osa zůstává výchozí; osa po dnech
+     (přetažení termínu, seskupení podle technika) je volba navíc. */
+  const [osaPoDnechVolba, setOsaPoDnechVolba] = useState(() => { try { return localStorage.getItem("jobsheet_calendar_osa") === "dny"; } catch { return false; } });
+  const prepniOsu = useCallback(() => setOsaPoDnechVolba((v) => { try { localStorage.setItem("jobsheet_calendar_osa", v ? "puvodni" : "dny"); } catch { /* volba se jen nezapamatuje */ } return !v; }), []);
   const prepniSeskupeni = useCallback(() => setSeskupit((v) => { try { localStorage.setItem("jobsheet_calendar_seskupit", v ? "0" : "1"); } catch { /* volba se jen nezapamatuje */ } return !v; }), []);
   const [zvyraznena, setZvyraznena] = useState<string | null>(null);
 
@@ -152,13 +158,10 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
   useEffect(() => {
     if (!activeServiceId || !supabase) return;
     let zruseno = false;
-    void (supabase.from("service_settings") as any)
-      .select("config")
-      .eq("service_id", activeServiceId)
-      .maybeSingle()
-      .then(({ data }: { data: { config?: Record<string, unknown> } | null }) => {
+    void nactiServiceConfig(activeServiceId)
+      .then((r) => {
         if (zruseno) return;
-        const config = data?.config ?? {};
+        const config = r.stav === "ok" ? r.config : {};
         setPridelovani(config.pridelovani_technika !== false);
         setKalendarServisu(nastaveniNavrhuZConfigu(config).kalendar);
       }, () => {});
@@ -346,7 +349,7 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
         nactenoProRef.current = activeServiceId;
         zastaraleRef.current = false;
       } catch (e: any) {
-        if (!zruseno) setError(e?.message || "Chyba při načítání");
+        if (!zruseno) setError(srozumitelnaChyba(e?.message || "Chyba při načítání"));
       } finally {
         if (behemRef.current.aktivni === behem) behemRef.current.aktivni = null;
         nacitaRef.current = false;
@@ -395,7 +398,7 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
       if (zruseno) return;
       const chyba = t1.error || t2.error || c1.error || c2.error;
       if (chyba) {
-        setError((chyba as { message?: string }).message || "Chyba při načítání");
+        setError(srozumitelnaChyba((chyba as { message?: string }).message || "Chyba při načítání"));
         return;
       }
       const dT = [...(t1.data || []), ...(t2.data || [])].map((r: any) => mapSupabaseTicketToTicketEx(r));
@@ -577,11 +580,16 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
       const revert = () => apply(previous);
 
       try {
-        const { error: updErr } = await (supabase.from(table) as any)
+        const zapsano = primyZapis(table, item.id);
+        const { data: zmeneno, error: updErr } = await (supabase.from(table) as any)
           .update({ expected_completion_at: iso })
           .eq("id", item.id)
-          .eq("service_id", activeServiceId);
+          .eq("service_id", activeServiceId)
+          .select("id");
         if (updErr) throw updErr;
+        // Bez práva databáze zápis tiše vynechá (žádná chyba, žádný řádek) – nesmí to skončit hláškou „Termín změněn“.
+        if (!zmeneno?.length) throw { code: "PGRST116", message: "Termín se nezapsal – chybí právo, nebo položka už neexistuje." };
+        zapsano({ expected_completion_at: iso });
         setZvyraznena(item.id);
         window.setTimeout(() => setZvyraznena((z) => (z === item.id ? null : z)), 2500);
         if (bezZpet) {
@@ -864,8 +872,11 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
       onDen={(den) => { setBaseDate(den); if (!isNarrow) setTimelineView("day"); }}
     />
   );
-  /* Nový vzhled: podnadpis mluví o tom, co je na ose vidět, ne vždy o tomto týdnu. */
-  const podnadpis = novyVzhled && !agenda
+  /* Osa po dnech: v novém vzhledu vždy, v původním na počítači po zapnutí volby.
+     Na telefonu zůstává původní vzhled u svého seznamu. */
+  const poDnechOsa = novyVzhled || (osaPoDnechVolba && !isNarrow);
+  /* Podnadpis pak mluví o tom, co je na ose vidět, ne vždy o tomto týdnu. */
+  const podnadpis = poDnechOsa && !agenda
     ? (() => {
         const { rangeStart, rangeEnd } = computeTimelineRange(isNarrow && timelineView !== "month" ? "day" : timelineView, baseDate);
         const n = filteredItems.filter((i) => isActive(i) && i.expectedAt && i.expectedAt >= rangeStart && i.expectedAt < rangeEnd).length;
@@ -913,10 +924,13 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
             {navigaceOsy}
             <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
               {meritko}
-              {novyVzhled && ukazatTechniky && timelineView === "week" && (
+              {!novyVzhled && (
+                <Button size="sm" variant={osaPoDnechVolba ? "primary" : "soft"} aria-pressed={osaPoDnechVolba} onClick={prepniOsu} data-osa-po-dnech="" title="Dny vedle sebe: termín přetáhnete myší na jiný den a techniky jde dát pod sebe. Vypnutím se vrátí původní časová osa.">Po dnech</Button>
+              )}
+              {poDnechOsa && ukazatTechniky && timelineView === "week" && (
                 <Button size="sm" variant={seskupit ? "primary" : "soft"} aria-pressed={seskupit} onClick={prepniSeskupeni} title="Každý technik dostane vlastní řádek">Seskupit podle technika</Button>
               )}
-              {!novyVzhled && <Button size="sm" variant={legenda ? "primary" : "soft"} iconOnly aria-label="Legenda časové osy" aria-pressed={legenda} title="Co znamenají barvy a pruhy" onClick={() => setLegenda((v) => !v)} icon={<span aria-hidden="true" style={{ fontWeight: 800 }}>?</span>} />}
+              {!poDnechOsa && <Button size="sm" variant={legenda ? "primary" : "soft"} iconOnly aria-label="Legenda časové osy" aria-pressed={legenda} title="Co znamenají barvy a pruhy" onClick={() => setLegenda((v) => !v)} icon={<span aria-hidden="true" style={{ fontWeight: 800 }}>?</span>} />}
             </span>
           </div>
         )}
@@ -951,7 +965,7 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
           <>
             {rezervacePanel("pruh")}
             <div style={{ height: rezervace.length > 0 ? 12 : 0 }} />
-            {novyVzhled ? osaPoDnech : <Timeline
+            {poDnechOsa ? osaPoDnech : <Timeline
               items={filteredItems}
               view={timelineView}
               baseDate={baseDate}

@@ -57,8 +57,8 @@ begin
    where service_id = a and user_id = '00000000-0000-0000-0000-00000000d902';
 
   insert into public.tickets (id, service_id, branch_id, code, title, status, customer_name, device_label) values
-    (t1, a, b1, 'Z-1', 'Oprava 1', 'hotovo', 'Jméno ze zakázky', 'Telefon Ukázka 1'),
-    (t2, a, b2, 'Z-2', 'Oprava 2', 'prijato', null, null);
+    (t1, a, b1, 'Z-1', 'Telefon Ukázka 1', 'hotovo', 'Jméno ze zakázky', null),
+    (t2, a, b2, 'Z-2', 'Nová zakázka', 'prijato', null, 'Starší název');
   insert into public.customers (id, service_id, name, phone_norm) values
     ('d9000000-0000-0000-0000-0000000000f2', a, 'Zákazník Dva', '+420700000002');
 
@@ -100,7 +100,8 @@ select testy.rovno('d9000000-0000-0000-0000-0000000000c2'::uuid, (select id from
 select testy.rovno(2, (select neprectene from public.sms_prehled('d9000000-0000-0000-0000-00000000000a') where id = 'd9000000-0000-0000-0000-0000000000c1'), '1 K1: 2 nepřečtené');
 select testy.rovno('Přijdu dnes', (select posledni_text from public.sms_prehled('d9000000-0000-0000-0000-00000000000a') where id = 'd9000000-0000-0000-0000-0000000000c1'), '1 K1: poslední zpráva');
 select testy.rovno('Z-1', (select ticket_code from public.sms_prehled('d9000000-0000-0000-0000-00000000000a') where id = 'd9000000-0000-0000-0000-0000000000c1'), '1 K1: kód zakázky');
-select testy.rovno('Telefon Ukázka 1', (select ticket_zarizeni from public.sms_prehled('d9000000-0000-0000-0000-00000000000a') where id = 'd9000000-0000-0000-0000-0000000000c1'), '1 K1: zařízení');
+select testy.rovno('Telefon Ukázka 1', (select ticket_zarizeni from public.sms_prehled('d9000000-0000-0000-0000-00000000000a') where id = 'd9000000-0000-0000-0000-0000000000c1'), '1 K1: zařízení (nová zakázka ho má jen v title)');
+select testy.rovno('Starší název', (select ticket_zarizeni from public.sms_prehled('d9000000-0000-0000-0000-00000000000a') where id = 'd9000000-0000-0000-0000-0000000000c2'), '1 K2: náhradní title se nepoužije, platí device_label');
 select testy.rovno('Jméno ze zakázky', (select zobrazene_jmeno from public.sms_prehled('d9000000-0000-0000-0000-00000000000a') where id = 'd9000000-0000-0000-0000-0000000000c1'), '1 K1: jméno ze zakázky, když konverzace ani karta jméno nemá');
 select testy.rovno('Zákazník Dva', (select zobrazene_jmeno from public.sms_prehled('d9000000-0000-0000-0000-00000000000a') where id = 'd9000000-0000-0000-0000-0000000000c2'), '1 K2: jméno z karty zákazníka');
 select testy.rovno('d9000000-0000-0000-0000-0000000000f2'::uuid, (select customer_id from public.sms_prehled('d9000000-0000-0000-0000-00000000000a') where id = 'd9000000-0000-0000-0000-0000000000c2'), '1 K2: id karty zákazníka');

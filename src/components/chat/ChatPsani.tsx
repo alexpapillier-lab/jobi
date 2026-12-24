@@ -1,3 +1,4 @@
+import { hledac } from "../../lib/bezDiakritiky";
 import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type CSSProperties, type KeyboardEvent } from "react";
 import { nahrajPrilohu, najdiRozepsanouZminku, napovezZminky, nahledZpravy, vlozZminku, zminkyVTextu, type NapovedaZminky, type PrilohaChatu, type RozepsanaZminka, type Zminka, type ZpravaChatu } from "../../lib/chat";
 import type { ClenServisu } from "../../hooks/useClenoveServisu";
@@ -120,8 +121,8 @@ export function ChatPsani({ serviceId, clenove, predvyplneni, onPredvyplneniPouz
       setRozepsana(r);
       setVybrano(0);
       if (r.znak === "@") {
-        const d = r.dotaz.toLowerCase();
-        setPolozky(clenove.filter((c) => c.jmeno.toLowerCase().includes(d)).slice(0, 8).map((c) => ({ typ: "clen", id: c.userId, popis: c.jmeno, detail: "" })));
+        const sedi = hledac(r.dotaz);
+        setPolozky(clenove.filter((c) => sedi(c.jmeno)).slice(0, 8).map((c) => ({ typ: "clen", id: c.userId, popis: c.jmeno, detail: "" })));
         return;
       }
       // Krátká prodleva, ať se při psaní neptá databáze na každé písmeno;

@@ -1,3 +1,4 @@
+import { srozumitelnaChyba } from "../../lib/srozumitelnaChyba";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { hraniceMesice, klicMesice, serverNeznaPobocku, sPobockou } from "../../lib/odmeny";
@@ -52,7 +53,7 @@ export function useOdmenyData(activeServiceId: string | null, mesic: string, act
     const pobockaNeumi = !!pobocka?.error && serverNeznaPobocku(pobocka.error);
     const chybaDotazu = vse.error ?? (pobockaNeumi ? null : pobocka?.error);
     if (chybaDotazu) {
-      setChyba(chybaDotazu.message);
+      setChyba(srozumitelnaChyba(chybaDotazu.message));
       setStav(null);
       return;
     }

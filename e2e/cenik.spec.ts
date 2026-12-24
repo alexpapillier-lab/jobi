@@ -65,8 +65,8 @@ test("neúspěšný zápis ceníku se opakuje, dokud neprojde", async ({ page })
   await page.getByLabel("Hledat opravu").first().fill(oprava);
   await expect(page.locator(`:text-is("${oprava}"):visible`).first()).toBeVisible({ timeout: 20_000 });
 
-  // Shodí se jen zápisy ceníku; zbytek aplikace zůstane použitelný.
-  await page.route(/\/rest\/v1\/device_/, (route) =>
+  // Shodí se jen zápisy ceníku (i samotných oprav – posílá se jen to, co se změnilo); zbytek aplikace zůstane použitelný.
+  await page.route(/\/rest\/v1\/(device_|repairs)/, (route) =>
     route.request().method() === "GET" ? route.continue() : route.abort("failed"),
   );
 
@@ -82,7 +82,7 @@ test("neúspěšný zápis ceníku se opakuje, dokud neprojde", async ({ page })
   await expect(ukazatel).toBeVisible({ timeout: 60_000 });
   await expect(ukazatel).toContainText("čeká na uložení");
 
-  await page.unroute(/\/rest\/v1\/device_/);
+  await page.unroute(/\/rest\/v1\/(device_|repairs)/);
   await expect(ukazatel).toHaveCount(0, { timeout: 90_000 });
   await pockejNaZapis(page);
 

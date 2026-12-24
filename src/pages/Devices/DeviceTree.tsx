@@ -20,6 +20,8 @@ export const TREE_OPEN_KEY = "jobsheet_devices_tree_open";
 
 export type DeviceTreeProps = {
   data: DevicesData;
+  /** Ceník se nepodařilo přečíst – prázdno neznamená „žádné značky“. */
+  nenacteno?: boolean;
   selection: Selection | null;
   onSelect: (sel: Selection | null) => void;
   /** Uzel, který se právě přejmenovává (řídí kontejner – spouští ho i hlavička vpravo a F2). */
@@ -181,6 +183,7 @@ const STYLE = `
 
 export function DeviceTree({
   data,
+  nenacteno = false,
   selection,
   onSelect,
   renaming,
@@ -414,7 +417,10 @@ export function DeviceTree({
         onKeyDown={onKeyDown}
         style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: 1, paddingBottom: "var(--space-2)" }}
       >
-        {isEmpty && !searching && (
+        {isEmpty && nenacteno && (
+          <div style={{ padding: "var(--space-4) var(--space-2)", color: "var(--muted)", fontSize: "var(--text-base)", textAlign: "center" }}>Značky se nepodařilo načíst.</div>
+        )}
+        {isEmpty && !nenacteno && !searching && (
           <div style={{ padding: "var(--space-4) var(--space-2) var(--space-2)", color: "var(--muted)", fontSize: "var(--text-base)", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: "var(--space-2)" }}>
             <span>Zatím žádné značky. Ceník začíná značkou, pod ní jsou kategorie a modely.</span>
             {/* Otevře pole „Přidat značku“ hned pod textem – stejné, jako kliknout na řádek. */}

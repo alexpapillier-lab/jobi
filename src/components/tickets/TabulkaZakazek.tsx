@@ -26,6 +26,8 @@ type RadekProps = {
   datum?: string | null;
   /** Odznak za číslem (reklamace, nepřečtené SMS). */
   zaKodem?: React.ReactNode;
+  /** Odznak před názvem zařízení – do úzkého sloupce s číslem se nevejde. */
+  predNazvem?: React.ReactNode;
   zarizeni?: string | null;
   zavada?: string | null;
   zakaznik?: string | null;
@@ -65,7 +67,7 @@ export function TabulkaZakazek({ husty, children }: { husty?: HustotaTabulky; ch
   );
 }
 
-export function RadekTabulky({ kod, datum, zaKodem, zarizeni, zavada, zakaznik, stitky, cena = 0, meta, zvyrazneni = "jemne", onClick, statusPicker, printButton, zakazkaId }: RadekProps) {
+export function RadekTabulky({ kod, datum, zaKodem, predNazvem, zarizeni, zavada, zakaznik, stitky, cena = 0, meta, zvyrazneni = "jemne", onClick, statusPicker, printButton, zakazkaId }: RadekProps) {
   const stav = stylStavu(meta?.bg, zvyrazneni, meta?.isFinal);
   const barva = meta?.bg || "var(--border)";
   return (
@@ -93,7 +95,7 @@ export function RadekTabulky({ kod, datum, zaKodem, zarizeni, zavada, zakaznik, 
         {datum && <span className="zk-radek__datum">{formatCZDate(datum)}</span>}
       </span>
       <span className="zk-radek__zarizeni" role="cell">
-        <span className="zk-radek__nazev">{zarizeni || "—"}</span>
+        <span className="zk-radek__nazev">{predNazvem}{zarizeni || "—"}</span>
         {zavada && <span className="zk-radek__zavada">{zavada}</span>}
       </span>
       <span className="zk-radek__zakaznik" role="cell">
@@ -151,7 +153,7 @@ export function RadekReklamace({ claim: c, ...rest }: {
     <RadekTabulky
       kod={c.code}
       datum={c.created_at}
-      zaKodem={<span className="zk-odznak-reklamace">Reklamace</span>}
+      predNazvem={<span className="zk-odznak-reklamace">Reklamace</span>}
       zarizeni={c.device_label}
       zavada={c.notes ? c.notes.slice(0, 120) : null}
       zakaznik={c.customer_name}

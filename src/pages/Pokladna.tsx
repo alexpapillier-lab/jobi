@@ -57,6 +57,7 @@ import { Historie } from "./Pokladna/Historie";
 import { DetailPlatby } from "./Pokladna/DetailPlatby";
 import { EetKReseni } from "./Pokladna/EetKReseni";
 import { EetNeevidovano } from "./Pokladna/EetNeevidovano";
+import { EetPripraveno } from "./Pokladna/EetPripraveno";
 import { Prehled } from "./Pokladna/Prehled";
 import { kc } from "./Pokladna/format";
 
@@ -256,7 +257,10 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
   useEffect(() => {
     if (!activeServiceId || hledat.trim().length < 2) { setNalezene(null); return; }
     const id = window.setTimeout(() => {
-      void hledejZakazky(activeServiceId, hledat).then(setNalezene).catch(() => setNalezene([]));
+      void hledejZakazky(activeServiceId, hledat).then(setNalezene).catch((e) => {
+        setNalezene(null);
+        reportError({ code: "pokladna.search_failed", error: e, userMessage: "Hledání se nepovedlo – zkuste to znovu.", source: "Pokladna", serviceId: activeServiceId });
+      });
     }, 280);
     return () => window.clearTimeout(id);
   }, [activeServiceId, hledat]);
@@ -435,6 +439,9 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
           )
         ) : undefined}
       />
+
+      {/* EET: ostrý certifikát, ale ostrá evidence ještě neběží – klidná informace, nic k řešení. */}
+      {eetAktivni && <EetPripraveno serviceId={activeServiceId} nastaveni={eetNastaveni} />}
 
       {/* EET: platby firmy bez nastavené EET se neevidují – říct to, ne mlčet. */}
       {eetAktivni && activeServiceId && <EetNeevidovano serviceId={activeServiceId} verze={eetVerze} firmy={firmy} pobocky={branches} />}

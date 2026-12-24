@@ -306,7 +306,7 @@ export const SKUPINY: SkupinaDef[] = [
         popis: "Světlý nebo tmavý režim, barva a logo aplikace.",
         keywords: ["tmavý", "světlý", "barva", "motiv", "téma", "akcent", "vzhled", "logo", "ikona", "podle systému", "dark mode", "předvolby", "zl", "zakázkový list"] },
       { key: "appearance_ui", label: "Rozhraní", rozsah: "osobni",
-        popis: "Jak se vám aplikace ovládá: nový nebo starý vzhled, velikost, zobrazení zakázek, navigace a úvodní stránka.",
+        popis: "Jak se vám aplikace ovládá: původní nebo nový vzhled, velikost, zobrazení zakázek, navigace a úvodní stránka.",
         keywords: ["rozhraní", "nový vzhled", "starý vzhled", "původní vzhled", "vrátit vzhled", "měřítko", "velikost", "zvuky", "plovoucí tlačítko", "zobrazení zakázek", "seznam", "mřížka", "kompaktní", "sidebar", "postranní panel", "navigace", "efekty", "výkon", "rozostření", "zvýraznění stavu", "asistent postupu", "postup zakázky", "kroky", "dnes", "po přihlášení", "úvodní stránka", "domovská stránka", "start", "přehled dne", "moje zakázky"] },
       { key: "orders_filters", label: "Filtry a stránkování", rozsah: "osobni",
         popis: "Rychlé a další filtry nad seznamem zakázek (převzetí, odevzdání, stáří, čeká na díl…) a počet zakázek na stránce.",
@@ -336,7 +336,7 @@ export const SKUPINY: SkupinaDef[] = [
     ikona: "advanced",
     stranky: [
       { key: "service_migrace", label: "Migrace z jiného systému", rozsah: "servis",
-        popis: "Jednorázový převod zákazníků, zakázek a ceníku z CSV nebo jiného programu.",
+        popis: "Jednorázový převod zákazníků, zakázek a ceníku z Excelu, CSV nebo jiného programu.",
         keywords: ["migrace", "import", "csv", "přechod", "zakázkový list", "myrepair", "zákazníci", "zakázky", "ceník", "excel", "export"], vidi: admin },
       { key: "service_gdpr", label: "Ochrana údajů", rozsah: "servis",
         popis: "Anonymizace zákazníků, kteří u vás dlouho nebyli (GDPR).",

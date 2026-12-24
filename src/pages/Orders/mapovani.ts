@@ -21,6 +21,16 @@ export type SupabaseTicketCommentRow = {
   created_at: string;
 };
 
+/**
+ * Opravy zapsané přes API nebo importem nemusí mít `id`. Úpravy a mazání
+ * v detailu ale opravu hledají podle něj – dvě bez id by se měnily naráz.
+ * Pořadí v poli je stálé, takže doplněné id vyjde při každém načtení stejně.
+ */
+export function opravySId<T extends { id?: string }>(opravy: unknown): T[] {
+  if (!Array.isArray(opravy)) return [];
+  return (opravy as T[]).filter((o) => o && typeof o === "object").map((o, i) => (o.id ? o : { ...o, id: `bez-id-${i}` }));
+}
+
 export function mapSupabaseCommentRow(row: SupabaseTicketCommentRow): TicketComment {
   return {
     id: row.id,
@@ -81,7 +91,7 @@ export function mapSupabaseTicketToTicketEx(supabaseTicket: any): TicketEx {
     deviceNote: supabaseTicket.device_note || undefined,
     externalId: supabaseTicket.external_id || undefined,
     estimatedPrice: supabaseTicket.estimated_price || undefined,
-    performedRepairs: supabaseTicket.performed_repairs || [],
+    performedRepairs: opravySId(supabaseTicket.performed_repairs),
     testChecklist: supabaseTicket.test_checklist || undefined,
     loaner: supabaseTicket.loaner || undefined,
     diagnosticText: supabaseTicket.diagnostic_text || undefined,

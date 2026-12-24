@@ -6,7 +6,7 @@ shrnuti: Karta zákazníka, hledání, filtry a štítky, rychlé akce, sloučen
 obrazovky: [customers, settings:communication_kontakty, settings:service_gdpr]
 pruvodci: [zakaznici, nastaveni-gdpr]
 klicova_slova: [zákazník, adresář, kontakt, historie zákazníka, nový zákazník, duplicita, sloučit zákazníky, štítek, ares, dič, zavolat, imei, import zákazníků, export zákazníků, csv, kontakty v telefonu, gdpr, anonymizace]
-overeno: 2026-12-10
+overeno: 2026-12-24
 ---
 
 ## Jak zákazník vzniká
@@ -26,6 +26,8 @@ Pod hledáním jsou filtry **Otevřená zakázka**, **Firmy**, **Bez telefonu** 
 Karta začíná kontakty a tlačítky **Zavolat**, **SMS**, **E-mail** a **+ Nová zakázka** (otevře příjem s tímto zákazníkem už vyplněným). Poznámka k zákazníkovi, třeba „volat až po 16. hodině“, je hned nahoře, aby ji nikdo nepřehlédl.
 
 Pod tím je přehled: počet zakázek, otevřené zakázky, kolik zákazník u vás utratil (součet uzavřených zakázek po slevě) a kdy byl v servisu naposledy. Následují otevřené zakázky, jeho zařízení (seskupená podle sériového čísla, s počtem oprav), historie zakázek a se zapnutým modulem Faktury i jeho faktury. Kliknutím otevřete detail.
+
+Na počítači jsou nad kartou šipky na **předchozího** a **dalšího zákazníka** a pořadí v seznamu (například „2 z 51“) – listují v tom pořadí, v jakém je seznam právě seřazený a vyfiltrovaný.
 
 Na telefonu se karta otevře přes celou obrazovku a tlačítka Volat, SMS a + Zakázka jsou pořád dole po ruce. Zpět na seznam vede **‹ Zákazníci** nahoře.
 
@@ -69,7 +71,7 @@ Majitel a administrátor stáhnou celý adresář tlačítkem **Export CSV** (na
 
 ## Import zákazníků z jiného systému
 
-Tlačítko **Import z CSV** na stránce Zákazníci (na telefonu v nabídce **⋯**) nahraje zákazníky najednou z exportu jiného programu nebo z tabulky v Excelu uložené jako CSV. Sloupce se poznají podle názvů v hlavičce a jdou ručně opravit. Zákazník s telefonem, který už v jobi máte, se přeskočí, takže import můžete spustit i opakovaně. Více v článku [Online rezervace, Jobi Web, import dat a API](/napoveda/import-a-api).
+Tlačítko **Import ze souboru** na stránce Zákazníci (na telefonu v nabídce **⋯**) nahraje zákazníky najednou z exportu jiného programu nebo z tabulky v Excelu (.xlsx nebo CSV). Sloupce se poznají podle názvů v hlavičce a jdou ručně opravit. Zákazník s telefonem, který už v jobi máte, se přeskočí, takže import můžete spustit i opakovaně. Více v článku [Online rezervace, Jobi Web, import dat a API](/napoveda/import-a-api).
 
 ## Ochrana osobních údajů
 

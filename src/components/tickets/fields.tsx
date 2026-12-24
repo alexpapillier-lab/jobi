@@ -233,7 +233,7 @@ export function TicketDniVeStavu({ dni }: { dni?: number | null }) {
     <span
       data-stitek="dni-ve-stavu"
       title={`${text} – zkontrolujte, jestli nemá být ve stavu dál`}
-      style={{ fontSize: "var(--text-xs)", fontWeight: 800, color: "#fff", background: "var(--danger)", border: "1px solid var(--danger)", borderRadius: 999, padding: "0 7px", whiteSpace: "nowrap", flexShrink: 0 }}
+      style={{ fontSize: "var(--text-xs)", fontWeight: 800, color: "#fff", background: "var(--danger-strong)", border: "1px solid var(--danger-strong)", borderRadius: 999, padding: "0 7px", whiteSpace: "nowrap", flexShrink: 0 }}
     >
       {text}
     </span>

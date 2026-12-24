@@ -77,6 +77,9 @@ export type BottomNavProps = {
   pocetKonceptu?: number;
 };
 
+/** Původní vzhled má --panel průsvitný (v barevných motivech jen 40 %); přes popisky lišty by prosvítal obsah stránky. */
+const PLNY_PANEL = "linear-gradient(var(--panel), var(--panel)), var(--bg)";
+
 export function BottomNav({
   active,
   onNavigate,
@@ -142,7 +145,7 @@ export function BottomNav({
   const isRootOwner = useIsRootOwner();
   /* V novém vzhledu se s jediným servisem nic nerozbaluje – řádek je jen
      informace. „Nový servis“ je v Nastavení → Můj účet. */
-  const canSwitchService = !!setActiveServiceId && maPrepinacServisu({ pocetServisu: services.length, majitelAplikace: isRootOwner, novyVzhled });
+  const canSwitchService = !!setActiveServiceId && maPrepinacServisu({ pocetServisu: services.length, majitelAplikace: isRootOwner });
 
   const displayName = userProfile?.nickname || userEmail || "Účet";
   const avatarUrl = userProfile?.avatarUrl;
@@ -186,7 +189,7 @@ export function BottomNav({
               height: 16,
               padding: "0 4px",
               borderRadius: 8,
-              background: "var(--danger)",
+              background: "var(--danger-strong)",
               color: "#fff",
               fontSize: 10,
               fontWeight: 700,
@@ -238,7 +241,7 @@ export function BottomNav({
               left: 0,
               right: 0,
               bottom: `calc(var(--bottom-nav-h) + var(--safe-bottom))`,
-              background: "var(--panel)",
+              background: PLNY_PANEL,
               backdropFilter: "var(--blur)",
               WebkitBackdropFilter: "var(--blur)",
               borderTop: "1px solid var(--border)",
@@ -409,7 +412,7 @@ export function BottomNav({
               </div>
             )}
 
-            {novyVzhled && (
+            {(
               <button
                 type="button"
                 data-oznameni-tlacitko=""
@@ -462,7 +465,7 @@ export function BottomNav({
           right: 0,
           height: `calc(var(--bottom-nav-h) + var(--safe-bottom))`,
           paddingBottom: "var(--safe-bottom)",
-          background: "var(--panel)",
+          background: PLNY_PANEL,
           backdropFilter: "var(--blur)",
           WebkitBackdropFilter: "var(--blur)",
           borderTop: "1px solid var(--border)",

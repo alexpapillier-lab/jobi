@@ -29,7 +29,7 @@ import { useDnesData, usePridelovaniTechnika } from "./Dnes/useDnesData";
 import { nactiRozsahDnes, ulozRozsahDnes } from "./Dnes/predvolby";
 import { useObjednavky, zalozitZakazkuZObjednavky, StitekObjednavky } from "./Orders/PrichoziObjednavky";
 import { jeOtevrena, popisDopravy, sledovaciOdkazy } from "../lib/objednavky";
-import { pocetDni, pozadejFiltrDlouho, spoctiZapomenute } from "../lib/dniVeStavu";
+import { mesicBezeZmeny, pocetDni, pozadejFiltrDlouho, spoctiZapomenute, VYPNUTO_DNI_VE_STAVU } from "../lib/dniVeStavu";
 
 /**
  * Dnes – jedna obrazovka pro technika bez klikání.
@@ -170,6 +170,9 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
     () => spoctiZapomenute(zakazky, nastaveniDniVeStavu, statuses.map((s) => s.key), ted),
     [zakazky, nastaveniDniVeStavu, statuses, ted],
   );
+  // Servis bez nastaveného hlídání: aspoň to, na co měsíc nikdo nesáhl.
+  // Výchozí konstanta = nastavení se ještě nenačetlo, karta by jen problikla.
+  const bezeZmeny = useMemo(() => nastaveniDniVeStavu === VYPNUTO_DNI_VE_STAVU ? [] : mesicBezeZmeny(zakazky, nastaveniDniVeStavu, ted), [zakazky, nastaveniDniVeStavu, ted]);
   const pocetZapomenutych = zapomenute.reduce((a, z) => a + z.pocet, 0);
   const nazevPripraveno = useMemo(() => {
     const k = [...role.kPrevzeti][0];
@@ -211,6 +214,8 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
     />
   );
 
+  // Po výpadku karta nesmí tvrdit „nic není po termínu“.
+  const nenacteno = chyba ? "Nenačteno." : null;
   const denText = ted.toLocaleDateString("cs-CZ", { weekday: "long", day: "numeric", month: "long" });
   const dnesText = denText.charAt(0).toUpperCase() + denText.slice(1);
   const souhrn = [
@@ -273,7 +278,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
           pocet={sekce.po_terminu.length}
           ton="danger"
           nacitam={nacitam}
-          prazdno="Nic není po termínu. Termín zadáte v detailu zakázky v poli Předpokládaný termín dokončení."
+          prazdno={nenacteno ?? "Nic není po termínu. Termín zadáte v detailu zakázky v poli Předpokládaný termín dokončení."}
         >
           {sekce.po_terminu.map((z) => radek(z, poTerminu(z.expectedAt, ted), "danger"))}
         </SekceKarta>
@@ -298,7 +303,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
                   onClick={() => pozadejFiltrDlouho(z.stav)}
                   titulek={m?.label ?? z.stav}
                   podtitulek={`limit ${pocetDni(limit)} · nejdéle ${pocetDni(z.nejdeleDni)}`}
-                  vpravo={<span style={{ minWidth: 22, padding: "1px var(--space-2)", borderRadius: "var(--radius-pill)", background: "var(--danger)", color: "#fff", fontSize: "var(--text-xs)", fontWeight: 800, textAlign: "center" }}>{z.pocet}</span>}
+                  vpravo={<span style={{ minWidth: 22, padding: "1px var(--space-2)", borderRadius: "var(--radius-pill)", background: "var(--danger-strong)", color: "#fff", fontSize: "var(--text-xs)", fontWeight: 800, textAlign: "center" }}>{z.pocet}</span>}
                   title={`Zobrazit zakázky ve stavu „${m?.label ?? z.stav}“ po limitu`}
                 />
               );
@@ -313,7 +318,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
           pocet={sekce.dnes_termin.length}
           ton="warning"
           nacitam={nacitam}
-          prazdno="Na dnešek žádný termín. Kalendář ukáže, co je naplánované na další dny."
+          prazdno={nenacteno ?? "Na dnešek žádný termín. Kalendář ukáže, co je naplánované na další dny."}
           akce={<Button variant="ghost" size="sm" onClick={() => otevriStranku("calendar")}>Kalendář</Button>}
         >
           {sekce.dnes_termin.map((z) => radek(z, terminDnes(z.expectedAt), "warning"))}
@@ -326,7 +331,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
           pocet={sekce.rezervace.length}
           ton="info"
           nacitam={nacitam}
-          prazdno="Na dnešek nikdo rezervaci nemá. Online rezervace zapnete v Nastavení → Komunikace se zákazníkem → Online rezervace."
+          prazdno={nenacteno ?? "Na dnešek nikdo rezervaci nemá. Online rezervace zapnete v Nastavení → Komunikace se zákazníkem → Online rezervace."}
         >
           {sekce.rezervace.map((r) => {
             const plna = rezervace.find((x) => x.id === r.id);
@@ -385,7 +390,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
             popis={`Zařízení poslaná přes web. Dorazilo ${pocetDorazilo}, na cestě ${pocetNaCeste}.`}
             pocet={objednavkyKVyrizeni.length}
             ton="info"
-            prazdno="Žádná objednávka nečeká. Vyřízené najdete v Zakázkách nahoře v Příchozích objednávkách."
+            prazdno={nenacteno ?? "Žádná objednávka nečeká. Vyřízené najdete v Zakázkách nahoře v Příchozích objednávkách."}
             akce={<Button variant="ghost" size="sm" onClick={() => otevriStranku("orders")}>Zakázky</Button>}
           >
             {objednavkyKVyrizeni.map((o) => {
@@ -415,7 +420,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
           ton="success"
           nacitam={nacitam}
           prazdno={
-            nazevPripraveno
+            nenacteno ? nenacteno : nazevPripraveno
               ? `Nic nečeká na vyzvednutí. Hotovou zakázku přepněte do stavu „${nazevPripraveno}“ a objeví se tady.`
               : <>Servis nemá stav pro hotové zakázky. Přidejte ho v <LinkNastaveni sub="orders_statuses">Nastavení → Statusy zakázek</LinkNastaveni>.</>
           }
@@ -430,7 +435,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
           pocet={sekce.ceka_dil.length}
           ton="warning"
           nacitam={nacitam}
-          prazdno="Na díl nic nečeká. Díl objednaný z detailu zakázky („Objednat u dodavatele“) se tu objeví sám."
+          prazdno={nenacteno ?? "Na díl nic nečeká. Díl objednaný z detailu zakázky („Objednat u dodavatele“) se tu objeví sám."}
         >
           {sekce.ceka_dil.map((z) => radek(z, dilNaCeste.has(z.id) ? `objednáno · ${ceka(z, ted)}` : `čeká ${ceka(z, ted)}`, "warning"))}
         </SekceKarta>
@@ -442,7 +447,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
           pocet={sekce.ceka_zakaznik.length}
           ton="accent"
           nacitam={nacitam}
-          prazdno="Nikdo nemá nevyřízenou nabídku. Nabídku ke schválení pošlete z detailu zakázky přes portál."
+          prazdno={nenacteno ?? "Nikdo nemá nevyřízenou nabídku. Nabídku ke schválení pošlete z detailu zakázky přes portál."}
         >
           {sekce.ceka_zakaznik.map((z) => radek(z, z.quoteStatus === "sent" ? `nabídka · ${ceka(z, ted)}` : `čeká ${ceka(z, ted)}`, "accent"))}
         </SekceKarta>
@@ -455,7 +460,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
             pocet={sekce.moje.length}
             ton="accent"
             nacitam={nacitam}
-            prazdno="Nemáte přidělenou žádnou rozpracovanou zakázku. V detailu zakázky si ji vezmete tlačítkem Přidělit mně."
+            prazdno={nenacteno ?? "Nemáte přidělenou žádnou rozpracovanou zakázku. V detailu zakázky si ji vezmete tlačítkem Přidělit mně."}
           >
             {sekce.moje.map((z) =>
               radek(
@@ -505,6 +510,20 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
           </SekceKarta>
         )}
 
+        {!nacitam && bezeZmeny.length > 0 && (
+          <SekceKarta
+            dataTour="dnes-beze-zmeny"
+            titulek="Měsíc beze změny"
+            popis="Rozpracované zakázky, které 30 dní nikdo nepřepnul do jiného stavu. Nejstarší jsou první."
+            pocet={bezeZmeny.length}
+            ton="warning"
+            prazdno=""
+            akce={<Button variant="ghost" size="sm" title="Nastavit, po kolika dnech v kterém stavu upozornit" onClick={() => otevriStranku("settings", "orders_dni_ve_stavu")}>Nastavit hlídání</Button>}
+          >
+            {bezeZmeny.map(({ zakazka, dni }) => radek(zakazka, pocetDni(dni), "warning"))}
+          </SekceKarta>
+        )}
+
         {mimoPobocku.length > 0 && (
           <SekceKarta
             dataTour="dnes-mimo-pobocku"
@@ -526,7 +545,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
             popis="Chat týmu – kanály s novými zprávami."
             pocet={celkemNeprectenych}
             ton="info"
-            prazdno="Všechno přečtené. Chat otevřete bublinou vpravo dole."
+            prazdno={nenacteno ?? "Všechno přečtené. Chat otevřete bublinou vpravo dole."}
             akce={<Button variant="ghost" size="sm" onClick={() => otevriChat()}>Otevřít chat</Button>}
           >
             {neprectene.map((k) => (
@@ -535,7 +554,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
                 onClick={() => otevriChat({ kanal: k.kanal })}
                 titulek={k.nazev}
                 podtitulek={k.kanal.startsWith("dm:") ? "Soukromá zpráva" : k.kanal.startsWith("pobocka:") ? "Pobočka" : "Celý servis"}
-                vpravo={<span style={{ minWidth: 22, padding: "1px var(--space-2)", borderRadius: "var(--radius-pill)", background: "var(--danger)", color: "#fff", fontSize: "var(--text-xs)", fontWeight: 800, textAlign: "center" }}>{k.pocet > 99 ? "99+" : k.pocet}</span>}
+                vpravo={<span style={{ minWidth: 22, padding: "1px var(--space-2)", borderRadius: "var(--radius-pill)", background: "var(--danger-strong)", color: "#fff", fontSize: "var(--text-xs)", fontWeight: 800, textAlign: "center" }}>{k.pocet > 99 ? "99+" : k.pocet}</span>}
                 title="Otevřít kanál v chatu"
               />
             ))}

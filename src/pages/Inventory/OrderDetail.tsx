@@ -1,3 +1,4 @@
+import { hledac } from "../../lib/bezDiakritiky";
 import { useEffect, useMemo, useState } from "react";
 import { Button, Label, Pill } from "../../components/ui";
 import { MailIcon, PlusIcon, TrashIcon } from "../../components/icons";
@@ -277,10 +278,11 @@ export function OrderDetail({
     ? `mailto:${encodeURIComponent(supplier.email)}?subject=${encodeURIComponent(`Objednávka ${order.number}`)}&body=${encodeURIComponent(text())}`
     : null;
 
-  const hledane = hledani.trim().toLowerCase();
+  const hledane = hledani.trim();
+  const sedi = hledac(hledane);
   const nalezene = hledane
     ? products
-        .filter((p) => p.name.toLowerCase().includes(hledane) || (p.sku ?? "").toLowerCase().includes(hledane) || (p.supplierSku ?? "").toLowerCase().includes(hledane))
+        .filter((p) => sedi(p.name, p.sku, p.supplierSku))
         .slice(0, 8)
     : [];
 

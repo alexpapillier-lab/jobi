@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { prihlasSe, rozbalSekci, testovaciJmeno, vidZakazku, zalozZakazku } from "./pomocnici";
+import { nahodnyTelefon, prihlasSe, rozbalSekci, SERVIS, testovaciJmeno, vidZakazku, zalozZakazku } from "./pomocnici";
 
 /**
  * Peníze: cenová nabídka pro zákazníka a faktura ze zakázky.
@@ -212,4 +212,80 @@ test("e-mail s fakturou: text skládá server, jiná adresa se musí potvrdit", 
   expect(poslano!.jina_adresa).toBe(true);
   expect(poslano).not.toHaveProperty("subject");
   expect(poslano).not.toHaveProperty("body");
+});
+
+test("faktura ze zakázky firmy: odběratel je firma a DIČ se vezme z karty", async ({ page }) => {
+  test.setTimeout(120_000);
+  const osoba = testovaciJmeno("Kontaktní Osoba");
+  const firma = `Zkušební firma ${osoba.split(" ").pop()} s.r.o.`;
+  await prihlasSe(page);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "customers" } })));
+  await page.locator("[data-novy-zakaznik]:visible").click({ timeout: 30_000 });
+  await page.getByLabel("Jméno a příjmení").fill(osoba);
+  await page.getByLabel("Telefon").fill(nahodnyTelefon());
+  await page.getByLabel("IČO", { exact: true }).fill("12345679");
+  await page.getByLabel("DIČ", { exact: true }).fill("CZ12345679");
+  await page.getByLabel("Firma", { exact: true }).fill(firma);
+  await page.getByRole("button", { name: "Založit zákazníka" }).click();
+  const karta = page.locator("[data-karta-zakaznika]:visible").first();
+  await expect(karta.getByRole("heading", { name: osoba })).toBeVisible({ timeout: 20_000 });
+
+  await karta.getByRole("button", { name: "+ Nová zakázka" }).click();
+  // Známý zákazník se ukáže jako karta, ne jako políčko se jménem.
+  await expect(page.getByTitle("Vybrat jiného zákazníka nebo zadat nového")).toBeVisible({ timeout: 20_000 });
+  await page.getByPlaceholder("Název nebo typ zařízení…").first().fill("MacBook (firma)");
+  await page.getByPlaceholder("Výměna displeje, výměna baterie, diagnostika").first().fill("Zakázka z automatického testu");
+  await page.getByRole("button", { name: "Vytvořit zakázku" }).click();
+  await page.getByRole("button", { name: /Vystavit fakturu/ }).first().click({ timeout: 30_000 });
+
+  await expect(page.getByText("Nová faktura")).toBeVisible({ timeout: 30_000 });
+  // Vyplněného odběratele editor ukazuje jako souhrn, ne jako políčka.
+  const editor = page.locator('[data-tour="page-invoices"]');
+  await expect(editor.getByText(/IČO 12345679 · DIČ CZ12345679/)).toBeVisible({ timeout: 20_000 });
+  await expect(editor.getByText(firma).first()).toBeVisible();
+});
+
+test("víc faktur jde označit zaplacené najednou", async ({ page }) => {
+  test.setTimeout(120_000);
+  const zachyt = { url: "", apikey: "", auth: "" };
+  page.on("request", (r) => {
+    const h = r.headers();
+    if (!r.url().includes("/rest/v1/") || !h["apikey"] || !h["authorization"]) return;
+    Object.assign(zachyt, { url: new URL(r.url()).origin, apikey: h["apikey"], auth: h["authorization"] });
+  });
+  await prihlasSe(page);
+  const hlavicky = { apikey: zachyt.apikey, Authorization: zachyt.auth, "Content-Type": "application/json", Prefer: "return=representation" };
+
+  // Dvě vystavené faktury jednoho odběratele rovnou do databáze.
+  const odberatel = testovaciJmeno("Hromadná úhrada");
+  const ids: string[] = [];
+  for (let i = 0; i < 2; i++) {
+    const o = await page.request.post(`${zachyt.url}/rest/v1/invoices`, {
+      headers: hlavicky,
+      data: { service_id: SERVIS.id, number: `KONCEPT-e2e-${Date.now()}-${i}`, status: "draft", customer_name: odberatel, issue_date: "2026-12-01", due_date: "2026-12-15", subtotal: 100, total: 100 },
+    });
+    expect(o.status(), await o.text()).toBeLessThan(300);
+    const id = ((await o.json()) as { id: string }[])[0].id;
+    ids.push(id);
+    // Bez položky databáze doklad vystavit nedovolí.
+    const p = await page.request.post(`${zachyt.url}/rest/v1/invoice_items`, { headers: hlavicky, data: { invoice_id: id, name: "Oprava", qty: 1, unit_price: 100, line_total: 100 } });
+    expect(p.status(), await p.text()).toBeLessThan(300);
+    const v = await page.request.patch(`${zachyt.url}/rest/v1/invoices?id=eq.${id}`, { headers: hlavicky, data: { status: "issued" } });
+    expect(v.status(), await v.text()).toBeLessThan(300);
+  }
+
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "invoices" } })));
+  const stranka = page.locator('[data-tour="page-invoices"]');
+  await stranka.getByPlaceholder("Číslo, odběratel, IČO, VS nebo částka").fill(odberatel);
+  await stranka.getByTestId("faktury-vybrat").click({ timeout: 30_000 });
+  const potvrdit = stranka.getByRole("button", { name: "Označit zaplacené", exact: true });
+  await expect(potvrdit).toBeDisabled();
+  await stranka.getByRole("button", { name: "Vybrat všechny (2)" }).click();
+  await potvrdit.click();
+  await page.getByRole("dialog", { name: /Jak zákazníci zaplatili/ }).getByRole("button", { name: "Převodem" }).click();
+  await expect(page.getByText("Zaplaceno: 2 faktury").first()).toBeVisible({ timeout: 20_000 });
+  // Výběr po uložení skončí a v databázi jsou obě zaplacené převodem.
+  await expect(potvrdit).toHaveCount(0);
+  const po = await page.request.get(`${zachyt.url}/rest/v1/invoices?id=in.(${ids.join(",")})&select=status,payment_method`, { headers: hlavicky });
+  expect(await po.json()).toEqual([{ status: "paid", payment_method: "transfer" }, { status: "paid", payment_method: "transfer" }]);
 });

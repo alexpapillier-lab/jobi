@@ -1,3 +1,5 @@
+import { dekodujText } from "../lib/tabulkaZeSouboru";
+import { bezDiakritiky } from "../lib/bezDiakritiky";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { posunVPoradi, presunKPolozce } from "../lib/poradiSeznamu";
 import { poradiVModelu, posunVModelu, presunVModelu } from "../lib/poradiOprav";
@@ -288,7 +290,9 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
 
       let invProducts = invDb.products;
       const hasDbInventory = invDb.productCategories.length > 0 || invDb.products.length > 0;
-      if (!hasDbInventory) {
+      // Jen když se sklad opravdu přečetl. Po výpadku by se stará kopie z localStorage
+      // zapsala jako celý snímek – přes skutečné zásoby (viz Inventory.tsx).
+      if (!hasDbInventory && !invRes.error) {
         const fromStorage = loadInventoryFromKey(getInventoryKey(activeServiceId)) as {
           productCategories?: { id: string; name: string; modelIds?: string[]; createdAt: string }[];
           products?: { id: string; name: string; modelIds: string[]; stock: number; price: number; sku?: string; description?: string; imageUrl?: string; repairIds?: string[]; categoryId?: string; createdAt: string }[];
@@ -352,7 +356,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
         return;
       }
       justLoadedRef.current = false;
-      saveDevicesToDb(activeServiceId, data).then((r) => {
+      saveDevicesToDb(activeServiceId, data, snimek ?? undefined).then((r) => {
         if (r.error) {
           showToast("Chyba uložení ceníku: " + r.error + " Zkouším dál, změny se neztratí.", "error");
           nahlasCekani(`zarizeni:${activeServiceId}`, "Ceník a zařízení · neuložené změny", r.error);
@@ -393,14 +397,15 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
         naplanujOpakovaniZarizeni(1000);
         return;
       }
-      void saveDevicesToDb(activeServiceId, dataRef.current).then((r) => {
+      const ukladana = dataRef.current;
+      void saveDevicesToDb(activeServiceId, ukladana, snimekZarizeni.data).then((r) => {
         if (r.error) {
           nahlasCekani(`zarizeni:${activeServiceId}`, "Ceník a zařízení · neuložené změny", r.error);
           // Chybu, kterou opakování nespraví, nemá smysl zkoušet donekonečna.
           if (!jeTrvalaChyba(r.error)) naplanujOpakovaniZarizeni(OPAKOVAT_PO_MS);
           return;
         }
-        snimekZarizeni = { sid: activeServiceId, data: dataRef.current };
+        snimekZarizeni = { sid: activeServiceId, data: ukladana };
         zapomenRozdelanaZarizeni(activeServiceId);
         nahlasCekani(`zarizeni:${activeServiceId}`, null);
         oznamZmenuKatalogu(activeServiceId);
@@ -766,14 +771,14 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
   }, [data.categories, data.models, selection]);
 
   const filteredRepairs = useMemo(() => {
-    const q = repairSearchQuery.trim().toLowerCase();
-    const modelName = new Map(data.models.map((m) => [m.id, m.name.toLowerCase()]));
+    const q = bezDiakritiky(repairSearchQuery.trim());
+    const modelName = new Map(data.models.map((m) => [m.id, bezDiakritiky(m.name)]));
     const vyfiltrovane = data.repairs.filter((r) => {
       if (scopeModelIds && !r.modelIds?.some((m) => scopeModelIds.has(m))) return false;
       if (!q) return true;
       return (
-        r.name.toLowerCase().includes(q) ||
-        (r.details ?? "").toLowerCase().includes(q) ||
+        bezDiakritiky(r.name).includes(q) ||
+        bezDiakritiky(r.details ?? "").includes(q) ||
         (r.modelIds ?? []).some((m) => modelName.get(m)?.includes(q))
       );
     });
@@ -935,13 +940,8 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const text = event.target?.result as string;
-        const preview = parseImportFile(text);
-        setImportPreview(preview);
-      };
-      reader.readAsText(file);
+      // Poznámkový blok i Excel na českých Windows ukládají ve Windows-1250.
+      void file.arrayBuffer().then((b) => setImportPreview(parseImportFile(dekodujText(new Uint8Array(b)))));
     }
   };
 
@@ -1279,6 +1279,7 @@ DETALY: Výměna opotřebované baterie
           </div>
           <input
             type="file"
+            aria-label="Soubor k importu"
             accept=".txt"
             onChange={handleFileSelect}
             style={{ ...inputStyle, padding: "8px 12px", cursor: "pointer" }}
@@ -1402,6 +1403,7 @@ DETALY: Výměna opotřebované baterie
   const tree = (
     <DeviceTree
       data={data}
+      nenacteno={!!devicesLoadError}
       selection={selection}
       onSelect={selectNode}
       renaming={renaming}
@@ -1420,6 +1422,7 @@ DETALY: Výměna opotřebované baterie
   const repairsPane = (
     <RepairsPane
       data={data}
+      nenacteno={!!devicesLoadError}
       products={inventoryData.products}
       selection={selection}
       onSelect={selectNode}
@@ -1477,7 +1480,7 @@ DETALY: Výměna opotřebované baterie
             fontSize: "var(--text-base)",
           }}
         >
-          <span>Chyba načítání: {devicesLoadError}</span>
+          <span title={devicesLoadError}>Ceník se nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu.</span>
           <Button
             variant="primary"
             size="sm"

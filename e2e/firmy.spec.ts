@@ -51,6 +51,8 @@ test("firma se přidá, pravidlo ji vybere u zakázky, jde změnit a smazat", as
     const pravidla = page.locator('[data-tour="firmy-pravidla"]');
     await expect(pravidla).toBeVisible({ timeout: 20_000 });
     const nastavit = pravidla.getByRole("button", { name: "Nastavit pravidla" });
+    // Karta se nejdřív načítá: počkat na jedno z tlačítek, teprve pak se rozhodovat.
+    await expect(nastavit.or(pravidla.getByRole("button", { name: "Přidat pravidlo" })).first()).toBeVisible({ timeout: 20_000 });
     if (await nastavit.isVisible().catch(() => false)) await nastavit.click();
     else await pravidla.getByRole("button", { name: "Přidat pravidlo" }).click();
     await pravidla.getByLabel("Přiřazovat automaticky").check();

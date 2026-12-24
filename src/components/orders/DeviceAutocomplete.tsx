@@ -1,3 +1,4 @@
+import { hledac } from "../../lib/bezDiakritiky";
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { MenuItem } from "../ui";
 import { createPortal } from "react-dom";
@@ -24,16 +25,8 @@ export function DeviceAutocomplete({ value, onChange, models, error }: DeviceAut
 
   const filteredModels = useMemo(() => {
     if (!value.trim()) return models.slice(0, 10);
-    const query = value.toLowerCase();
-    return models
-      .filter(
-        (m) =>
-          m.fullName.toLowerCase().includes(query) ||
-          m.name.toLowerCase().includes(query) ||
-          m.brandName.toLowerCase().includes(query) ||
-          m.categoryName.toLowerCase().includes(query)
-      )
-      .slice(0, 10);
+    const sedi = hledac(value);
+    return models.filter((m) => sedi(m.brandName, m.categoryName, m.name, m.fullName)).slice(0, 10);
   }, [value, models]);
 
   useLayoutEffect(() => {

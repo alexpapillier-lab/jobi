@@ -14,6 +14,7 @@
  * Výběr odpovědi jen PŘEDVYPLNÍ pole zprávy. Odeslání je vždycky na
  * uživateli (tlačítko Odeslat / Enter).
  */
+import { nazevZarizeniZakazky } from "../../supabase/functions/_shared/zarizeniZakazky.ts";
 import { TEMPLATE_VARIABLES, type AutomationRule } from "./automations";
 import { castkaBezMeny } from "./invoiceMath";
 import { cenaZakazky } from "../../supabase/functions/_shared/penize";
@@ -96,6 +97,7 @@ export function formatAdresa(a: { street?: string | null; city?: string | null; 
 export type ZakazkaProSablonu = {
   code?: string | null;
   customer_name?: string | null;
+  title?: string | null;
   device_label?: string | null;
   device_brand?: string | null;
   device_model?: string | null;
@@ -129,12 +131,6 @@ export function dniOd(od: string | null | undefined, ted: Date = new Date()): st
   return String(Math.max(0, Math.floor((ted.getTime() - t) / 86_400_000)));
 }
 
-function zarizeni(z: ZakazkaProSablonu): string {
-  const l = (z.device_label ?? "").trim();
-  if (l) return l;
-  return [z.device_brand, z.device_model].map((x) => (x ?? "").trim()).filter(Boolean).join(" ");
-}
-
 function cena(z: ZakazkaProSablonu): string {
   const opravy = Array.isArray(z.performed_repairs) ? (z.performed_repairs as Array<{ price?: number | null }>) : [];
   if (opravy.length === 0) return "";
@@ -160,7 +156,7 @@ export function promenneProSablonu(input: {
   return {
     code: z?.code ?? "",
     customer_name: z?.customer_name ?? "",
-    device_label: z ? zarizeni(z) : "",
+    device_label: z ? nazevZarizeniZakazky(z) : "",
     status: z ? input.stavLabel || z.status || "" : "",
     total_price: z ? cena(z) : "",
     notes: z?.notes ?? "",
@@ -211,7 +207,7 @@ export function vlozitText(puvodni: string, vlozit: string, start: number, end: 
 // Načtení údajů pro dosazení (jen čtení, kromě odkazu na portál – viz níže)
 
 const SLOUPCE_ZAKAZKY =
-  "code, customer_name, device_label, device_brand, device_model, status, notes, expected_completion_at, " +
+  "code, customer_name, title, device_label, device_brand, device_model, status, notes, expected_completion_at, " +
   "status_changed_at, performed_repairs, discount_type, discount_value, portal_token, branch_id";
 
 /**

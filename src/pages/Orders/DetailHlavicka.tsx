@@ -475,6 +475,8 @@ export function DetailHlavicka({
 
             {detailedTicket && !ukazka && pokladna && activeServiceId && (
               <ZaplatitZakazku
+                // Každá zakázka má vlastní – pozdní odpověď ani otevřené okno platby nesmí přejít na další.
+                key={detailedTicket.id}
                 ticketId={detailedTicket.id}
                 serviceId={activeServiceId}
                 branchId={detailedTicket.branchId ?? null}
@@ -588,11 +590,16 @@ export function DetailHlavicka({
                     onCreateInvoice({
                       ticketId: t.id,
                       customerId: t.customerId || undefined,
-                      customerName: t.customerName || t.customerCompany || undefined,
-                      customerEmail: t.customerEmail || undefined,
-                      customerPhone: t.customerPhone || undefined,
-                      customerIco: t.customerIco || undefined,
-                      customerAddress: [t.customerAddressStreet, t.customerAddressCity, t.customerAddressZip].filter(Boolean).join(", ") || undefined,
+                      odberatelZakazky: {
+                        customer_name: t.customerName ?? null,
+                        customer_company: t.customerCompany ?? null,
+                        customer_ico: t.customerIco ?? null,
+                        customer_email: t.customerEmail ?? null,
+                        customer_phone: t.customerPhone ?? null,
+                        customer_address_street: t.customerAddressStreet ?? null,
+                        customer_address_city: t.customerAddressCity ?? null,
+                        customer_address_zip: t.customerAddressZip ?? null,
+                      },
                       branchId: t.branchId ?? null,
                       firmaId: t.firmaId ?? null,
                       items: items.length > 0 ? items : undefined,

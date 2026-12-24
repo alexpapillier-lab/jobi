@@ -2,11 +2,11 @@
 id: prijem-zakazky
 kategorie: zakazky
 nazev: Příjem a zpracování zakázky
-shrnuti: Nová zakázka, filtry v seznamu zakázek, zařízení, řádek kroků, hodinová práce, kontrola po opravě, náhradní zařízení a povinná pole.
+shrnuti: Nová zakázka, hledání a filtry v seznamu zakázek, zařízení, řádek kroků, hodinová práce, kontrola po opravě, náhradní zařízení a povinná pole.
 obrazovky: [orders, calendar, settings:orders_prace, settings:orders_kontrola, settings:orders_nahradni, settings:orders_required_fields, settings:orders_navrh_terminu, settings:orders_filters]
 pruvodci: [nova-zakazka, detail-zakazky, kalendar, nastaveni-prace, nastaveni-kontrola, nastaveni-nahradni, nastaveni-povinna-pole]
-klicova_slova: [nová zakázka, příjem, zařízení, fotky, stopky, kauce, zápůjčka, checklist, termín dokončení, hotovo do, odhad termínu, kalendář, agenda, po termínu, změnit termín, vytížení, filtr zakázek, další filtry, převzetí, odevzdání, poštou, osobně, kurýrem, filtr podle technika, filtr podle firmy, b2b, stáří zakázky, čeká na díl, záruční oprava, pozáruční, bez faktury, vyfakturováno]
-overeno: 2026-12-14
+klicova_slova: [nová zakázka, hledání, najít zakázku, vyhledat, bez háčků, příjem, zařízení, fotky, stopky, kauce, zápůjčka, checklist, termín dokončení, hotovo do, odhad termínu, kalendář, agenda, po termínu, změnit termín, vytížení, filtr zakázek, další filtry, převzetí, odevzdání, poštou, osobně, kurýrem, filtr podle technika, filtr podle firmy, b2b, stáří zakázky, čeká na díl, záruční oprava, pozáruční, bez faktury, vyfakturováno]
+overeno: 2026-12-24
 ---
 
 ## Nová zakázka
@@ -17,12 +17,20 @@ Novou zakázku založíte tlačítkem **+ Nová zakázka** nad seznamem, nebo kl
 Zákazníka stačí začít psát a jobi napoví z těch, které už máte. U firmy vyplníte název a IČO ručně; jobi u něj jen ohlídá, že má osm číslic. Zařízení vyberete z katalogu, nebo napíšete ručně; když je model v katalogu, nabídnou se k němu rovnou opravy i s cenami.
 
 
+Nahoře ve formuláři jsou tři kroky – **Zákazník**, **Zařízení** a **Další údaje**. Kolečko u kroku ukazuje, jestli je vyplněný (fajfka), nebo v něm ještě chybí povinný údaj; kliknutím na krok na tu část formuláře sjedete a „Další údaje“ se přitom rozbalí. V novém vzhledu jsou kroky jako řádek pod hlavičkou, v původním jako malé odznaky vedle nadpisu (na telefonu v původním vzhledu nejsou).
+
 Do jedné zakázky se vejde víc zařízení. U každého se zvlášť eviduje stav při převzetí, příslušenství a fotky.
 
 
+## Hledání zakázky
+
+Do pole nad seznamem napište číslo zakázky, jméno, telefon, zařízení, sériové číslo nebo IMEI. Nemusíte psát háčky ani mezery v telefonu: „dvorak“ najde Dvořáka a „777123“ najde +420 777 123 456. Víc slov může být v libovolném pořadí a každé se může týkat něčeho jiného – „novak iphone“ najde iPhone od pana Nováka.
+
+Odkudkoli v aplikaci funguje **Hledat nebo skočit**: stiskněte **Ctrl+K** (na Macu **⌘K**) nebo klikněte na lupu v postranní liště. Napište název stránky („fak“ → Faktury), „nová zakázka“, nebo rovnou číslo, jméno či zařízení – volba **Hledat v zakázkách** otevře seznam s vyplněným hledáním. Šipkami vyberete, Enter potvrdí, Esc okno zavře.
+
 ## Filtry v seznamu zakázek
 
-Nad seznamem zakázek vyberete skupinu (Aktivní, Vše, Dokončené…) a stav. Vedle filtru podle stavu jsou další filtry. Na začátku jsou zapnuté jen **Převzetí** a **Odevzdání**; které chcete mít, zaškrtnete v **{{nastaveni:orders_filters}}** v kartě **Další filtry zakázek**. U každého filtru pak nad seznamem vyberete jednu hodnotu:
+Nad seznamem zakázek vyberete skupinu (Aktivní, Vše, Dokončené…) a stav. Vedle filtru podle stavu jsou další filtry. Na začátku jsou zapnuté jen **Převzetí** a **Odevzdání**; které chcete mít, zaškrtnete v **{{nastaveni:orders_filters}}** v kartě **Další filtry zakázek**. Na telefonu je otevřete tlačítkem **Další filtry**. U každého filtru pak nad seznamem vyberete jednu hodnotu:
 
 - **Převzetí** – jak zařízení přišlo do servisu: **Osobně**, **Poštou / zásilkou** nebo **Kurýrem**,
 - **Odevzdání** – jak se zařízení vrací zákazníkovi (na zakázce Způsob předání), se stejnými možnostmi,
@@ -57,12 +65,16 @@ Termín změníte tlačítkem s hodinami u zakázky (na počítači **Termín**)
 
 **Časová osa** ukazuje na počítači zakázky jako pruhy od přijetí do termínu (vysvětlení barev je pod tlačítkem **?**), na telefonu dny pod sebou s časem a čarou „teď“. Den, týden a měsíc přepnete pod šipkami.
 
+Na počítači jde časová osa zobrazit i **po dnech**: každý den je sloupec s kartami zakázek, vlevo jsou zakázky po termínu a vpravo ty bez termínu. Kartu přetáhnete myší na jiný den a termín se hned uloží (do minulosti přetáhnout nejde, změnu vrátíte tlačítkem **Zpět** v hlášce). Když servis přiděluje techniky, tlačítko **Seskupit podle technika** dá v týdnu každému technikovi vlastní řádek. V novém vzhledu je osa po dnech vždy; v původním vzhledu ji zapnete tlačítkem **Po dnech** vedle přepínače Den / Týden / Měsíc a stejným tlačítkem se vrátíte k pruhům. Volba se pamatuje v prohlížeči.
+
 ## Detail zakázky a řádek kroků
 
 Nahoře v detailu zakázky je **řádek kroků** od přijetí po předání se zvýrazněným dalším krokem a tlačítkem, které na něj skočí. Fotky, kontrola, nabídka a faktura jsou nepovinné; jakmile je hotové všechno povinné, řádek zmizí. Kdo ho už nepotřebuje, skryje ho křížkem nebo v **{{nastaveni:appearance_ui}}**.
 
 Když už zařízení se stejným sériovým číslem nebo IMEI u vás dřív bylo, ukáže detail zakázky kartu **Historie zařízení**: dřívější zakázky i reklamace, nejnovější nahoře, s datem, stavem a tím, co se opravovalo. Klepnutím zakázku nebo reklamaci otevřete.
 
+
+Mezi zakázkami se dá listovat bez zavírání okna: vpravo nahoře v okně zakázky je pořadí v seznamu (například „3 z 25“) a šipky na **předchozí** a **další zakázku**. Jdou v tom pořadí, v jakém je seznam právě seřazený a vyfiltrovaný. Řádek v seznamu otevřete i z klávesnice – tabulátorem na něj dojdete a potvrdíte klávesou Enter. Funguje to stejně v původním i novém vzhledu.
 
 ## Interní komentáře
 

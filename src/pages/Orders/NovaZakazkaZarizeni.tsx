@@ -298,7 +298,7 @@ export function NovaZakazkaZarizeni({
                                 {mimoCenik.map((r) => (
                                   <span
                                     key={r.id}
-                                    style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 6px 5px 10px", borderRadius: 999, border: "1px solid var(--accent)", background: "var(--accent-soft)", color: "var(--accent)", fontSize: 12, fontWeight: 600 }}
+                                    style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 6px 5px 10px", borderRadius: 999, border: "1px solid var(--accent)", background: "var(--accent-soft)", color: "var(--accent-citelny, var(--accent))", fontSize: 12, fontWeight: 600 }}
                                   >
                                     <CheckIcon size={12} />
                                     <span>{r.name}</span>
@@ -406,7 +406,7 @@ export function NovaZakazkaZarizeni({
                                 <button
                                   type="button"
                                   onClick={() => nastavTermin(navrh.termin)}
-                                  style={{ padding: "2px 8px", borderRadius: 999, border: "1px solid var(--border)", background: "transparent", color: "var(--accent)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
+                                  style={{ padding: "2px 8px", borderRadius: 999, border: "1px solid var(--border)", background: "transparent", color: "var(--accent-citelny, var(--accent))", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
                                 >
                                   Použít
                                 </button>
@@ -444,6 +444,7 @@ export function NovaZakazkaZarizeni({
                             <div style={{ ...fieldLabel, marginTop: 0 }}>Datum nákupu</div>
                             <input
                               type="date"
+                              aria-label="Datum nákupu"
                               value={dev.purchaseDate}
                               max={new Date().toISOString().slice(0, 10)}
                               onChange={(e) =>
@@ -540,7 +541,7 @@ export function NovaZakazkaZarizeni({
                           </div>
                         )}
                         {drive.length > 0 && (
-                          <div role="note" style={{ color: "var(--accent)", background: "var(--accent-soft)", borderRadius: 8, padding: "6px 8px" }}>
+                          <div role="note" style={{ color: "var(--accent-citelny, var(--accent))", background: "var(--accent-soft)", borderRadius: 8, padding: "6px 8px" }}>
                             Zařízení už u vás bylo ({drive.length}×):{" "}
                             {drive
                               .slice(0, 3)

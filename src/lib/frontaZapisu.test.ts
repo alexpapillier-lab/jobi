@@ -47,7 +47,7 @@ vi.mock("./supabaseClient", () => ({
 
 vi.mock("./errorLog", () => ({ logError: async () => {} }));
 
-const { ulozNaPozdeji, odesliFrontu, neulozeneZmeny, vycistiFrontu, naFrontu, jeTrvalaChyba, nahlasCekani } = await import("./frontaZapisu");
+const { ulozNaPozdeji, primyZapis, odesliFrontu, neulozeneZmeny, vycistiFrontu, naFrontu, jeTrvalaChyba, nahlasCekani } = await import("./frontaZapisu");
 
 function pametovyStorage() {
   const m = new Map<string, string>();
@@ -97,6 +97,31 @@ describe("fronta neuložených změn", () => {
     const f = neulozeneZmeny();
     expect(f).toHaveLength(1);
     expect(f[0].data).toEqual({ title: "Druhý" });
+  });
+
+  it("dvě úpravy různých polí bez spojení se spojí, první se neztratí", () => {
+    ulozNaPozdeji(polozka("customers:t1:detail", { note: "VIP", email: "a" }));
+    ulozNaPozdeji(polozka("customers:t1:detail", { address_city: "Brno", email: "b" }));
+    expect(neulozeneZmeny().map((p) => p.data)).toEqual([{ note: "VIP", email: "b", address_city: "Brno" }]);
+  });
+
+  it("novější přímý zápis odebere stejné sloupce ze starších čekajících změn", () => {
+    ulozNaPozdeji(polozka("tickets:t1:detail", { status: "stary", notes: "zůstane" }));
+    ulozNaPozdeji(polozka("tickets:t1:status", { status: "stary" }));
+    ulozNaPozdeji({ ...polozka("tickets:t2:status", { status: "jiná zakázka" }), id: "t2" });
+    primyZapis("tickets", "t1")({ status: "novy" });
+    expect(neulozeneZmeny().map((p) => [p.klic, p.data])).toEqual([
+      ["tickets:t1:detail", { notes: "zůstane" }],
+      ["tickets:t2:status", { status: "jiná zakázka" }],
+    ]);
+  });
+
+  it("co se do fronty dostalo až během přímého zápisu, zůstává", () => {
+    ulozNaPozdeji(polozka("tickets:t1:status", { status: "první" }));
+    const zapsano = primyZapis("tickets", "t1");
+    ulozNaPozdeji(polozka("tickets:t1:status", { status: "nejnovější" }));
+    zapsano({ status: "druhý" });
+    expect(neulozeneZmeny().map((p) => p.data)).toEqual([{ status: "nejnovější" }]);
   });
 
   it("různé klíče se odešlou obě", async () => {

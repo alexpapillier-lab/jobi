@@ -119,12 +119,15 @@
   --info-strong: #075985;     /* bílý text 7,44:1 */
 
   --danger-text: #b91c1c;   /* 6,04:1 */
-  --warning-text: #c2410c;  /* 4,83:1 */
-  --success-text: #15803d;  /* 4,68:1 */
+  --warning-text: #9a3412;  /* i na barevném štítku přes 6:1 (#c2410c tam měla 4,0) */
+  --success-text: #166534;  /* i na barevném štítku přes 6:1 (#15803d tam měla 4,2) */
   --info-text: #0369a1;     /* 5,54:1 */
 
   /* Accent */
   --accent: #2563eb;
+  /* Text na zvýrazněné ploše – v každém motivu ten s vyšším kontrastem. Bez něj
+     (do 24. 12. 2026) dědily bubliny SMS a hlášky barvu okolního textu. */
+  --accent-fg: #ffffff;
   --accent-soft: rgba(37, 99, 235, 0.15);
   --accent-hover: #1d4ed8;
   --accent-glow: rgba(37, 99, 235, 0.4);
@@ -187,6 +190,7 @@
   --glow: 0 0 30px rgba(96, 165, 250, 0.4);
 
   --accent: #60a5fa;
+  --accent-fg: #111827;
   --accent-soft: rgba(96, 165, 250, 0.2);
   --accent-hover: #3b82f6;
   --accent-glow: rgba(96, 165, 250, 0.5);
@@ -210,6 +214,7 @@
   --glow: 0 0 30px rgba(14, 165, 233, 0.5);
 
   --accent: #0ea5e9;
+  --accent-fg: #111827;
   --accent-soft: rgba(14, 165, 233, 0.25);
   --accent-hover: #0284c7;
   --accent-glow: rgba(14, 165, 233, 0.6);
@@ -232,6 +237,7 @@
   --glow: 0 0 30px rgba(34, 197, 94, 0.5);
 
   --accent: #22c55e;
+  --accent-fg: #111827;
   --accent-soft: rgba(34, 197, 94, 0.25);
   --accent-hover: #16a34a;
   --accent-glow: rgba(34, 197, 94, 0.6);
@@ -254,6 +260,7 @@
   --glow: 0 0 30px rgba(249, 115, 22, 0.5);
 
   --accent: #f97316;
+  --accent-fg: #111827;
   --accent-soft: rgba(249, 115, 22, 0.25);
   --accent-hover: #ea580c;
   --accent-glow: rgba(249, 115, 22, 0.6);
@@ -276,6 +283,7 @@
   --glow: 0 0 30px rgba(139, 92, 246, 0.5);
 
   --accent: #8b5cf6;
+  --accent-fg: #111827;
   --accent-soft: rgba(139, 92, 246, 0.25);
   --accent-hover: #7c3aed;
   --accent-glow: rgba(139, 92, 246, 0.6);
@@ -298,6 +306,7 @@
   --glow: 0 0 30px rgba(236, 72, 153, 0.5);
 
   --accent: #ec4899;
+  --accent-fg: #111827;
   --accent-soft: rgba(236, 72, 153, 0.25);
   --accent-hover: #db2777;
   --accent-glow: rgba(236, 72, 153, 0.6);
@@ -321,6 +330,7 @@
   --glow: 0 0 25px rgba(14, 165, 233, 0.3);
 
   --accent: #0ea5e9;
+  --accent-fg: #111827;
   --accent-soft: rgba(14, 165, 233, 0.2);
   --accent-hover: #0284c7;
   --accent-glow: rgba(14, 165, 233, 0.4);
@@ -343,6 +353,7 @@
   --glow: 0 0 25px rgba(34, 197, 94, 0.3);
 
   --accent: #22c55e;
+  --accent-fg: #111827;
   --accent-soft: rgba(34, 197, 94, 0.2);
   --accent-hover: #16a34a;
   --accent-glow: rgba(34, 197, 94, 0.4);
@@ -365,6 +376,7 @@
   --glow: 0 0 25px rgba(249, 115, 22, 0.3);
 
   --accent: #f97316;
+  --accent-fg: #111827;
   --accent-soft: rgba(249, 115, 22, 0.2);
   --accent-hover: #ea580c;
   --accent-glow: rgba(249, 115, 22, 0.4);
@@ -387,6 +399,7 @@
   --glow: 0 0 25px rgba(139, 92, 246, 0.3);
 
   --accent: #8b5cf6;
+  --accent-fg: #111827;
   --accent-soft: rgba(139, 92, 246, 0.2);
   --accent-hover: #7c3aed;
   --accent-glow: rgba(139, 92, 246, 0.4);
@@ -409,12 +422,55 @@
   --glow: 0 0 25px rgba(236, 72, 153, 0.3);
 
   --accent: #ec4899;
+  --accent-fg: #111827;
   --accent-soft: rgba(236, 72, 153, 0.2);
   --accent-hover: #db2777;
   --accent-glow: rgba(236, 72, 153, 0.4);
 
   color-scheme: light;
 }
+
+/* Stavové barvy textu v tmavých barevných motivech. Do 24. 12. 2026 se dědily
+   tmavé odstíny určené pro bílé pozadí, takže „Zaplaceno“ nebo „Chybí“ nebylo
+   na barevném panelu vidět (kontrast 1,0–1,6:1). */
+[data-theme="blue"],
+[data-theme="green"],
+[data-theme="orange"],
+[data-theme="purple"],
+[data-theme="pink"] {
+  --danger-text: #fecaca;
+  --warning-text: #fed7aa;
+  --success-text: #bbf7d0;
+  --info-text: #bae6fd;
+}
+
+/* Text v barvě motivu na světle podbarvené ploše (vybraná položka menu, přepínač,
+   filtr). Samotný --accent je na písmo moc bledý, proto tmavší – v tmavých
+   motivech světlejší – odstín téže barvy. Kde není, platí --accent. */
+[data-theme="paper-mint"] { --accent-citelny: #0f766e; }
+[data-theme="sand-ink"] { --accent-citelny: #92400e; }
+[data-theme="light-blue"] { --accent-citelny: #0369a1; }
+[data-theme="light-green"] { --accent-citelny: #166534; }
+[data-theme="light-orange"] { --accent-citelny: #9a3412; }
+[data-theme="light-purple"] { --accent-citelny: #6d28d9; }
+[data-theme="light-pink"] { --accent-citelny: #be185d; }
+[data-theme="blue"] { --accent-citelny: #bae6fd; }
+[data-theme="green"] { --accent-citelny: #bbf7d0; }
+[data-theme="orange"] { --accent-citelny: #ffedd5; }
+[data-theme="purple"] { --accent-citelny: #ddd6fe; }
+[data-theme="pink"] { --accent-citelny: #fbcfe8; }
+
+/* Hlavní tlačítko nese bílý text; na těchto odstínech měl kontrast jen 2,6–3,2:1.
+   Táž barva, o stupeň tmavší. (Nový vzhled má vlastní pravidlo.) */
+/* Výchozí šedá nápověda v polích se na tmavých a sytých motivech ztrácela. */
+html:is([data-theme="blue"], [data-theme="green"], [data-theme="orange"], [data-theme="purple"], [data-theme="pink"]):not([data-ui="kalibr"]) :is(input, textarea)::placeholder { color: var(--text); opacity: 0.72; }
+html:is([data-theme="dark"], [data-theme="synthwave"]):not([data-ui="kalibr"]) :is(input, textarea)::placeholder { color: var(--muted); opacity: 0.85; }
+
+html[data-theme="paper-mint"]:not([data-ui="kalibr"]) .ui-btn--primary { background: linear-gradient(135deg, #0d9488, #0f766e); }
+html[data-theme="sand-ink"]:not([data-ui="kalibr"]) .ui-btn--primary { background: linear-gradient(135deg, #b45309, #92400e); }
+html[data-theme$="green"]:not([data-ui="kalibr"]) .ui-btn--primary { background: linear-gradient(135deg, #15803d, #166534); }
+html[data-theme$="orange"]:not([data-ui="kalibr"]) .ui-btn--primary { background: linear-gradient(135deg, #c2410c, #9a3412); }
+html[data-theme="dark"]:not([data-ui="kalibr"]) .ui-btn--primary { background: linear-gradient(135deg, #3b82f6, #2563eb); }
 
 /* Synthwave: tlačítka a panely = tenká neonová linie, ne velký glow */
 
@@ -436,6 +492,7 @@
   --glow: 0 0 20px rgba(94, 234, 212, 0.25);
 
   --accent: #14B8A6;
+  --accent-fg: #111827;
   --accent-soft: rgba(20, 184, 166, 0.15);
   --accent-hover: #0EA5A4;
   --accent-glow: rgba(94, 234, 212, 0.35);
@@ -460,6 +517,7 @@
   --glow: 0 0 20px rgba(252, 211, 77, 0.25);
 
   --accent: #F59E0B;
+  --accent-fg: #111827;
   --accent-soft: rgba(245, 158, 11, 0.15);
   --accent-hover: #D97706;
   --accent-glow: rgba(252, 211, 77, 0.35);
@@ -484,6 +542,7 @@
   --glow: 0 0 20px rgba(147, 197, 253, 0.3);
 
   --accent: #2563EB;
+  --accent-fg: #ffffff;
   --accent-soft: rgba(37, 99, 235, 0.15);
   --accent-hover: #1D4ED8;
   --accent-glow: rgba(147, 197, 253, 0.4);
@@ -508,6 +567,7 @@
   --glow: 0 0 20px rgba(196, 181, 253, 0.3);
 
   --accent: #7C3AED;
+  --accent-fg: #ffffff;
   --accent-soft: rgba(124, 58, 237, 0.15);
   --accent-hover: #6D28D9;
   --accent-glow: rgba(196, 181, 253, 0.4);
@@ -546,6 +606,7 @@
   --glow: none;
 
   --accent: #1d6ff2;
+  --accent-fg: #ffffff;
   --accent-soft: rgba(29, 111, 242, 0.12);
   --accent-hover: #1558c8;
   --accent-glow: rgba(29, 111, 242, 0.22);
@@ -655,6 +716,7 @@ html[data-theme="zl"] .ui-card {
   --glow: 0 0 30px rgba(126, 249, 255, 0.45);
 
   --accent: #ff2bd6;
+  --accent-fg: #111827;
   --accent-soft: rgba(255, 43, 214, 0.22);
   --accent-hover: #ff5ce0;
   --accent-glow: rgba(255, 43, 214, 0.6);
@@ -852,6 +914,18 @@ body {
   -webkit-backdrop-filter: var(--blur);
 }
 
+/* Co se vznáší nad stránkou (okna, nabídky, panel SMS), má plné pozadí. Barva
+   panelu je v původním vzhledu průsvitná a rozmazání pod ní prohlížeč uvnitř
+   jiného rozmazaného okna neudělá – prosvítal pak ostrý text zespodu. */
+[data-theme] [style*="position: fixed"][style*="background: var(--panel)"],
+[data-theme] [role="dialog"][style*="background: var(--panel)"],
+[data-theme] [role="menu"][style*="background: var(--panel)"],
+[data-theme] [role="listbox"][style*="background: var(--panel)"] {
+  background: linear-gradient(var(--panel), var(--panel)), var(--bg) !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 .glass-panel:hover {
   box-shadow: var(--shadow-hover);
   transform: translateY(-4px) scale(1.02);
@@ -1046,4 +1120,352 @@ button:active:not(:disabled), a:active, [role="button"]:active {
   .zk-osa__stitky:empty { display: none; }
   .zk-osa__stitky > * { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .zk-osa__popis { order: 5; flex: 1 1 100% !important; }
+}
+
+/* ---------- Předchozí / další záznam: pořadí „x z y“ a šipky ----------
+   Okno zakázky, detail dokladu a panel zprava. Společné pro oba vzhledy:
+   barvy, rámeček i zaoblení se berou z proměnných právě platného vzhledu. */
+.zaz-panel__poradi {
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.zaz-panel__tl {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--muted);
+  cursor: pointer;
+}
+.zaz-panel__tl:hover:not(:disabled) {
+  background: var(--panel-2);
+  color: var(--text);
+}
+.zaz-panel__tl:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.zaz-panel__tl svg { transform: rotate(180deg); }
+.zaz-panel__tl--dalsi svg { transform: none; }
+.zaz-panel__tl:last-child svg { transform: none; }
+.zak-okno__poradi {
+  position: absolute;
+  top: 10px;
+  right: 58px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.zak-okno__poradi .zaz-panel__poradi { margin-right: 4px; white-space: nowrap; }
+@media (max-width: 640px) {
+  .zak-okno__poradi .zaz-panel__poradi { display: none; }
+}
+
+/* Karta zakázky jde otevřít i z klávesnice (Tab, Enter) – v obou vzhledech. */
+.zk-karta:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Hledat nebo skočit (⌘K / Ctrl+K) – společné pro oba vzhledy ---------- */
+.app-paleta__zkratka {
+  flex: 0 0 auto;
+  font: inherit;
+  font-size: 11px;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 5px;
+  line-height: 1.5;
+}
+
+.app-paleta-pozadi {
+  position: fixed;
+  inset: 0;
+  z-index: 15000;
+  background: rgba(16, 24, 32, 0.4);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 12vh 16px 16px;
+}
+.app-paleta {
+  width: 100%;
+  max-width: 560px;
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 12px);
+  box-shadow: 0 24px 64px rgba(16, 24, 32, 0.28);
+  overflow: hidden;
+}
+.app-paleta__pole {
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  padding: 14px 16px;
+  outline: none;
+}
+.app-paleta__seznam {
+  overflow-y: auto;
+  padding: 6px;
+}
+.app-paleta__polozka {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 14px;
+}
+.app-paleta__polozka[aria-selected="true"] {
+  background: var(--accent-soft);
+}
+.app-paleta__nazev {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-paleta__druh {
+  flex: 0 0 auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+.app-paleta__napoveda {
+  border-top: 1px solid var(--border);
+  padding: 8px 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+
+/* Původní vzhled: šipky předchozí / další nad kartou zákazníka a detailem dílu. */
+.zaz-sipky {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+/* Sklad: sloupec s detailem drží při posunu nahoře i se šipkami nad ním. */
+.zaz-sloupec { min-width: 0; position: sticky; top: 12px; }
+.zaz-sloupec .sk-detail { position: static; max-height: calc(100vh / var(--ui-scale, 1) - 68px); }
+
+/* Přesunuto z kalibr-kostra.css – funkce je v obou vzhledech. */
+.oz {
+  position: fixed;
+  bottom: 16px;
+  z-index: 11900;
+  width: min(360px, calc(100vw - 24px));
+  max-height: min(520px, calc(100vh - 32px));
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  animation: hlaskaDovnitr 0.2s ease both;
+}
+.oz--uzky {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: auto;
+  max-height: 72vh;
+  border-radius: 16px 16px 0 0;
+  padding-bottom: calc(var(--bottom-nav-h) + var(--safe-bottom, 0px));
+}
+.oz__hlava { display: flex; align-items: center; gap: 8px; padding: 12px 10px 12px 14px; border-bottom: 1px solid var(--border); font-weight: 600; }
+.oz__hlava > span { margin-right: auto; }
+.oz__telo { overflow-y: auto; padding: 6px 8px 10px; }
+.oz h3 { display: flex; justify-content: space-between; align-items: center; margin: 10px 6px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+.oz__pol { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 8px 6px; border-radius: var(--radius-sm); font-size: 13.5px; line-height: 1.4; }
+.oz__pol b { font-weight: 600; overflow-wrap: anywhere; }
+.oz__pol small { display: block; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.oz__znak { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; margin-top: 1px; font-size: 12px; color: #fff; background: var(--accent); }
+.oz__znak svg { color: #fff; stroke: #fff; }
+.oz__znak--info { color: var(--accent-fg); }
+.oz__znak--success { background: var(--success-strong, #15803d); }
+.oz__znak--error { background: var(--danger-strong, #b91c1c); }
+.oz__akce { display: flex; gap: 6px; margin-top: 6px; }
+.oz__tl { padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; box-shadow: none; transform: none; }
+.oz__tl--hlavni { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.oz__odkaz { padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; text-decoration: underline; cursor: pointer; box-shadow: none; transform: none; }
+.oz__x { width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: var(--radius-xs); background: none; color: var(--muted); cursor: pointer; padding: 0; box-shadow: none; transform: none; }
+.oz__x:hover { background: var(--panel-2); color: var(--text); box-shadow: none; transform: none; }
+.oz__prazdno { display: grid; justify-items: center; gap: 4px; padding: 28px 16px; text-align: center; color: var(--muted); font-size: 13px; }
+.oz__prazdno b { color: var(--text); font-size: 14px; }
+
+/* Přesunuto z kalibr-stranky.css – funkce je v obou vzhledech. */
+.chat-nova { position: relative; flex: 0 0 auto; }
+.chat-nova__tl { display: inline-flex; align-items: center; gap: 6px; height: 32px; min-width: 32px; padding: 0 9px; justify-content: center; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; box-shadow: none; transform: none; }
+.chat-nova__tl:hover { background: var(--panel-2); box-shadow: none; transform: none; }
+.chat-nova__okno { position: absolute; top: calc(100% + 6px); right: 0; z-index: 5; width: 250px; max-width: 80vw; padding: 8px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow); }
+.chat-nova__okno input { width: 100%; box-sizing: border-box; height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); color: var(--text); font: inherit; font-size: 13.5px; }
+.chat-nova__seznam { max-height: 240px; overflow-y: auto; margin: 6px 0 4px; }
+.chat-nova__seznam button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 6px 8px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); font: inherit; font-size: 13.5px; font-weight: 600; text-align: left; cursor: pointer; box-shadow: none; transform: none; }
+.chat-nova__seznam button:hover,
+.chat-nova__seznam button:focus-visible { background: var(--panel-2); box-shadow: none; transform: none; }
+.chat-nova__seznam button > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-nova__seznam p { margin: 8px; font-size: 13px; color: var(--muted); }
+.chat-nova__okno small { display: block; padding: 4px 8px 2px; font-size: 12px; color: var(--muted); }
+/* Původní vzhled má --panel průsvitný (v barevných motivech jen 40 %); centrum oznámení
+   i výběr „Nová zpráva“ leží nad obsahem, proto plný podklad. */
+.oz, .chat-nova__okno { background: linear-gradient(var(--panel), var(--panel)), var(--bg); }
+
+/* ---------- Příjem zakázky: kroky (Zákazník → Zařízení → Další údaje) – oba vzhledy ----------
+   Nový vzhled je má jako řádek pod hlavičkou. Původní vzhled jako tři malé
+   odznaky přímo v řádku hlavičky (.zk-kroky--vradku), aby se formulář neposunul. */
+.zk-kroky {
+  flex: 1 0 100%;
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.zk-krok {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.zk-krok:hover {
+  background: var(--panel-2);
+}
+.zk-krok__cislo {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.zk-krok[data-stav="chybi"] .zk-krok__cislo {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.zk-krok[data-stav="hotovo"] .zk-krok__cislo {
+  background: var(--success);
+  border-color: var(--success);
+  color: #101820;
+}
+.zk-krok__nazev {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.zk-krok__shrnuti {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+/* Stav slovy jen pro odečítačky – vidoucí ho čte z kolečka. */
+.zk-krok__stav {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* Sekce formuláře nesmí po sjetí skončit pod lepivou hlavičkou. */
+.zk-prijem [data-tour="nova-zakaznik"],
+.zk-prijem [data-tour="nova-zarizeni"],
+.zk-prijem [data-tour="nova-dalsi-udaje"] {
+  scroll-margin-top: 132px;
+}
+@media (max-width: 600px) {
+  .zk-krok__shrnuti {
+    display: none;
+  }
+  .zk-krok {
+    padding: 6px 8px;
+    gap: 6px;
+    justify-content: center;
+  }
+}
+
+
+/* Původní vzhled: nenápadné odznaky v řádku hlavičky, bez shrnutí. */
+.zk-kroky--vradku {
+  flex: 1 1 auto;
+  justify-content: center;
+  gap: 6px;
+}
+.zk-kroky--vradku .zk-krok {
+  flex: 0 0 auto;
+  gap: 6px;
+  padding: 3px 10px 3px 4px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+.zk-kroky--vradku .zk-krok:hover {
+  background: var(--panel-2);
+}
+.zk-kroky--vradku .zk-krok__cislo {
+  width: 18px;
+  height: 18px;
+  font-size: 11px;
+}
+.zk-kroky--vradku .zk-krok[data-stav="hotovo"] .zk-krok__cislo {
+  color: #fff;
+}
+.zk-kroky--vradku .zk-krok__shrnuti {
+  display: none;
+}
+.zk-kroky--vradku ~ * {
+  flex-shrink: 0;
+}
+/* Hlavička původního vzhledu je nižší než v novém. */
+.zk-prijem--puvodni [data-tour="nova-zakaznik"],
+.zk-prijem--puvodni [data-tour="nova-zarizeni"],
+.zk-prijem--puvodni [data-tour="nova-dalsi-udaje"] {
+  scroll-margin-top: 92px;
+}
+/* Když je v hlavičce výběr pobočky i firmy, zbude místo jen na kolečka; název je v nápovědě tlačítka. */
+.zk-kroky--jen-kola .zk-krok {
+  padding: 3px;
+}
+.zk-kroky--jen-kola .zk-krok__nazev {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

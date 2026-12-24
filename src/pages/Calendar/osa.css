@@ -1,0 +1,95 @@
+/*
+ * Časová osa Kalendáře po dnech (OsaPoDnech) – společná pro oba vzhledy.
+ * Sloupec je den termínu; karta nese zařízení, čas, zákazníka a stav.
+ * V novém vzhledu je to jediná osa, v původním volba „Po dnech“ vedle měřítka.
+ * Barvy a zaoblení bere z proměnných právě platného vzhledu.
+ */
+.kl .osa { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--panel); overflow: auto; }
+.kl .osa--tyden { display: grid; grid-auto-rows: auto; min-height: 360px; align-content: start; }
+.kl .osa--tyden:not(.osa--skupiny) { grid-template-rows: auto 1fr; }
+.kl .osa-radek { display: contents; }
+
+.kl .osa-hl { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; font-size: 13px; font-weight: 600; color: var(--text); background: var(--panel-2); border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); white-space: nowrap; position: sticky; top: 0; z-index: 2; }
+.kl .osa-hl span { font-weight: 500; font-size: 12px; color: var(--muted); }
+.kl .osa-hl--dnes { color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); background: var(--accent-soft); }
+.kl .osa-hl--po { color: var(--danger-text, var(--danger)); background: color-mix(in srgb, var(--danger, #b42318) 10%, var(--panel)); }
+
+.kl .osa-sl { display: flex; flex-direction: column; gap: 8px; padding: 10px; min-width: 0; border-right: 1px solid var(--border); }
+.kl .osa--skupiny .osa-sl { border-bottom: 1px solid var(--border); }
+.kl .osa-sl--dnes { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.kl .osa-sl--zavreno, .kl .osa-bunka--zavreno { background-image: repeating-linear-gradient(135deg, transparent 0 8px, color-mix(in srgb, var(--muted) 9%, transparent) 8px 16px); }
+.kl .osa-zavreno { font-size: 12px; color: var(--muted); text-align: center; padding-top: 6px; }
+.kl .osa [data-cil] { outline: 2px dashed var(--accent); outline-offset: -3px; background-color: var(--accent-soft); }
+
+.kl .osa-kdo { display: flex; align-items: flex-start; gap: 8px; padding: 12px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--panel); position: sticky; left: 0; z-index: 1; min-width: 0; min-height: 88px; }
+.kl .osa-kdo > span:last-child { display: grid; min-width: 0; }
+.kl .osa-kdo b { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kl .osa-kdo small { font-size: 12px; color: var(--muted); }
+.kl .osa-kdo__nikdo { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1px dashed var(--muted); color: var(--muted); font-size: 11px; font-weight: 700; flex-shrink: 0; }
+
+/* Karta: barevný levý okraj je barva stavu zakázky. */
+.kl .osa-karta { display: grid; gap: 2px; width: 100%; min-width: 0; text-align: left; padding: 8px 10px 8px 12px; border: 1px solid var(--border); border-left: 4px solid var(--osa-barva, var(--accent)); border-radius: var(--radius-sm); background: var(--panel); color: var(--text); font: inherit; cursor: pointer; box-shadow: none; transform: none; }
+.kl .osa-karta:hover { border-color: color-mix(in srgb, var(--text) 28%, var(--border)); border-left-color: var(--osa-barva, var(--accent)); box-shadow: 0 2px 8px rgba(16, 24, 32, 0.10); transform: none; }
+.kl .osa-karta:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.kl .osa-karta[draggable="true"] { cursor: grab; }
+.kl .osa-karta--tazena { opacity: 0.45; }
+.kl .osa-karta--nova { box-shadow: 0 0 0 2px var(--accent); }
+.kl .osa-karta__nazev { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kl .osa-karta__radek { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12.5px; color: var(--muted); }
+.kl .osa-karta__cas { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kl .osa-karta__kdo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kl .osa-karta__stav { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: block; }
+.kl .osa-karta__stav i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--osa-barva, var(--accent)); margin-right: 6px; }
+.kl .osa-karta--po { border-color: color-mix(in srgb, var(--danger, #b42318) 45%, var(--border)); border-left-color: var(--danger, #b42318); background: color-mix(in srgb, var(--danger, #b42318) 5%, var(--panel)); }
+.kl .osa-karta--po .osa-karta__cas { color: var(--danger-text, var(--danger)); }
+.kl .osa-karta--rez { border-style: dashed; border-left-style: solid; background: color-mix(in srgb, var(--osa-barva) 6%, var(--panel)); }
+.kl .osa-karta--hotovo { opacity: 0.6; }
+.kl .osa-karta--mala { display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-left-width: 3px; font-size: 12.5px; }
+.kl .osa-karta--mala .osa-karta__nazev { font-size: 12.5px; font-weight: 500; }
+
+/* Den */
+.kl .osa--den { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.kl .osa--den-strana { grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); }
+.kl .osa-hodina { display: grid; grid-template-columns: 64px minmax(0, 1fr); min-height: 56px; border-bottom: 1px solid var(--border); }
+.kl .osa-hodina__cas { padding: 6px 10px; font-size: 12px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; border-right: 1px solid var(--border); }
+.kl .osa-hodina__telo { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 6px 10px; min-width: 0; }
+.kl .osa-ted { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid var(--danger, #b42318); pointer-events: none; z-index: 1; }
+.kl .osa-ted span { position: absolute; right: 6px; bottom: 2px; font-size: 11px; font-weight: 600; color: var(--danger-text, var(--danger)); background: var(--panel); padding: 0 4px; border-radius: 4px; }
+.kl .osa-strana { border-left: 1px solid var(--border); align-self: stretch; }
+.kl .osa-seznam { display: grid; gap: 8px; padding: 10px; }
+
+/* Měsíc */
+.kl .osa--mesic { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.kl .osa-bunka { display: flex; flex-direction: column; gap: 4px; min-height: 118px; padding: 6px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); min-width: 0; }
+.kl .osa-bunka--mimo { opacity: 0.45; }
+.kl .osa-bunka__den { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 0 2px; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; box-shadow: none; transform: none; }
+.kl .osa-bunka__den:hover { background: none; box-shadow: none; transform: none; color: var(--accent); }
+.kl .osa-bunka__den b { font-size: 13px; font-weight: 600; min-width: 24px; line-height: 22px; text-align: center; border-radius: 999px; }
+.kl .osa-bunka__den span { font-size: 11px; color: var(--muted); }
+.kl .osa-bunka--dnes .osa-bunka__den b { background: var(--accent); color: var(--accent-fg); padding: 0 6px; }
+.kl .osa-dalsi { align-self: flex-start; border: 0; background: none; padding: 0 4px; font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; box-shadow: none; transform: none; }
+.kl .osa-dalsi:hover { color: var(--accent); background: none; box-shadow: none; transform: none; }
+
+/* Telefon */
+.kl .osa--telefon { border: 0; background: none; overflow: visible; display: grid; gap: 14px; }
+.kl .osa-pas { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.kl .osa-pas__den { display: grid; justify-items: center; gap: 0; padding: 6px 0 4px; min-height: 60px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); color: var(--text); font: inherit; font-size: 12px; box-shadow: none; transform: none; }
+.kl .osa-pas__den b { font-size: 16px; font-weight: 600; }
+.kl .osa-pas__den--zavreno { color: var(--muted); background: var(--panel-2); }
+.kl .osa-pas__den--dnes b { color: var(--accent); }
+.kl .osa-pas__den[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.kl .osa-pas__tecky { height: 10px; line-height: 10px; font-size: 14px; color: var(--accent); letter-spacing: 1px; }
+.kl .osa-nadpis { display: flex; justify-content: space-between; margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.kl .osa-nadpis--po { color: var(--danger-text, var(--danger)); }
+.kl .osa--telefon .osa-seznam { padding: 8px 0 0; }
+.kl .osa--telefon .osa-karta { padding: 10px 12px 10px 14px; }
+.kl .osa-nic { font-size: 13px; color: var(--muted); padding: 8px 2px; }
+.kl .osa--skupiny .osa-karta .kl-technik-avatar { display: none; }
+
+/* Pruh „rezervace z webu“ nad osou se nesmí smrsknout: osa je vysoká a ve
+   sloupci s pevnou výškou z něj jinak zbyl jen prázdný rámeček. */
+.kl .kl-pruh { flex-shrink: 0; }
+/* Záhlaví dne drží při posunu nahoře. V původním vzhledu je --panel-2
+   průsvitné, proto pod ním leží plná barva pozadí – karty neprosvítají. */
+.kl .osa-hl { background: linear-gradient(var(--panel-2), var(--panel-2)), var(--bg); }
+.kl .osa-kdo { background: linear-gradient(var(--panel), var(--panel)), var(--bg); }

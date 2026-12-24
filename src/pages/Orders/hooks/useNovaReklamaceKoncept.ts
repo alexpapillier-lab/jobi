@@ -36,9 +36,12 @@ function vychoziPrevzeti(): string {
   return moznosti.includes("Osobně") ? "Osobně" : "";
 }
 
-function nactiUlozeny(): KonceptReklamace {
+/** Koncept odložený při přepnutí servisu. Maže se při odhlášení (předpona klíče). */
+const klicServisu = (serviceId: string) => `${NOVA_REKLAMACE_KONCEPT_KEY}__${serviceId}`;
+
+function nactiUlozeny(klic: string = NOVA_REKLAMACE_KONCEPT_KEY): KonceptReklamace {
   try {
-    const raw = localStorage.getItem(NOVA_REKLAMACE_KONCEPT_KEY);
+    const raw = localStorage.getItem(klic);
     if (raw) return nactiKoncept(JSON.parse(raw), vychoziPrevzeti()) ?? vychoziKoncept(vychoziPrevzeti());
   } catch {
     // poškozený koncept – začne se znovu
@@ -46,10 +49,10 @@ function nactiUlozeny(): KonceptReklamace {
   return vychoziKoncept(vychoziPrevzeti());
 }
 
-function ulozKoncept(k: KonceptReklamace | null) {
+function ulozKoncept(k: KonceptReklamace | null, klic: string = NOVA_REKLAMACE_KONCEPT_KEY) {
   try {
-    if (!k) localStorage.removeItem(NOVA_REKLAMACE_KONCEPT_KEY);
-    else localStorage.setItem(NOVA_REKLAMACE_KONCEPT_KEY, JSON.stringify(k));
+    if (!k) localStorage.removeItem(klic);
+    else localStorage.setItem(klic, JSON.stringify(k));
   } catch {
     // Plné úložiště (fotky jako data URL) – koncept zůstane aspoň v paměti.
   }
@@ -199,6 +202,35 @@ export function useNovaReklamaceKoncept({
     ulozKoncept(null);
     setSubmitAttempted(false);
   }, []);
+
+  // Přepnutí servisu: rozepsaná reklamace (zákazník, původní zakázka) zůstane
+  // u svého servisu a vrátí se ta, kterou má rozepsanou ten nový.
+  const servisKonceptuRef = useRef<string | null>(null);
+  const konceptRef = useRef(koncept);
+  useEffect(() => {
+    konceptRef.current = koncept;
+  }, [koncept]);
+  useEffect(() => {
+    const drivejsi = servisKonceptuRef.current;
+    if (!activeServiceId || drivejsi === activeServiceId) return;
+    servisKonceptuRef.current = activeServiceId;
+    if (!drivejsi) {
+      // Stránka se právě připojila – vrátit, co se u servisu odložilo.
+      if (!jeKonceptRozepsany(konceptRef.current)) {
+        const odlozeny = nactiUlozeny(klicServisu(activeServiceId));
+        ulozKoncept(null, klicServisu(activeServiceId));
+        if (jeKonceptRozepsany(odlozeny)) setKoncept(odlozeny);
+      }
+      return;
+    }
+    ulozKoncept(jeKonceptRozepsany(konceptRef.current) ? konceptRef.current : null, klicServisu(drivejsi));
+    const vraceny = nactiUlozeny(klicServisu(activeServiceId));
+    ulozKoncept(null, klicServisu(activeServiceId));
+    vycisti();
+    setNavrhy([]);
+    setOtevreno(false);
+    setKoncept(vraceny);
+  }, [activeServiceId, vycisti]);
 
   /** Zrušit: zahodí koncept – rozepsaný jen po potvrzení. */
   const zahod = useCallback(() => {

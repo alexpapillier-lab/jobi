@@ -46,6 +46,9 @@
   box-shadow: none !important;
 }
 
+/* Ikona se v těsné liště nesmí smrsknout na nulu (telefon: „Upravit“ bez tužky). */
+.ui-btn > svg { flex-shrink: 0; }
+
 /* Velikosti */
 .ui-btn--sm { padding: 6px var(--space-3); font-size: var(--text-sm); border-radius: var(--radius-xs); }
 .ui-btn--lg { padding: 12px var(--space-5); font-size: var(--text-lg); }
@@ -56,6 +59,8 @@
   color: #fff;
   box-shadow: 0 4px 12px var(--accent-glow);
 }
+/* Obecné `svg { color: var(--icon) }` by na barevném tlačítku nechalo ikonu šedou. */
+.ui-btn--primary svg { color: inherit; }
 .ui-btn--primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 18px var(--accent-glow); }
 .ui-btn--primary:active:not(:disabled) { transform: translateY(0); box-shadow: 0 2px 8px var(--accent-glow); }
 
@@ -78,7 +83,7 @@
    nejvýraznější prvek na obrazovce vedle "Uložit". Zčervená až na hover. */
 .ui-btn--danger {
   background: transparent;
-  color: var(--danger);
+  color: var(--danger-text);
   border-color: var(--border);
 }
 .ui-btn--danger:hover:not(:disabled) { background: var(--danger-soft); border-color: var(--danger); }
@@ -183,7 +188,7 @@
 
 .ui-segmented__option[aria-pressed="true"] {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-citelny, var(--accent));
   border-color: var(--accent);
 }
 
@@ -246,6 +251,7 @@
  * modifikátorem, aby se u něj nic neposunulo.
  */
 .ui-label {
+  display: block;
   color: var(--muted);
   font-size: var(--text-sm);
 }
@@ -355,7 +361,7 @@
 }
 .ui-menu-item[aria-pressed="true"] {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-citelny, var(--accent));
   font-weight: 700;
 }
 .ui-menu-item:disabled {

@@ -27,6 +27,8 @@ V seznamu zakázek je vedle filtru podle stavu tlačítko **Dlouho ve stavu** s 
 
 Na stránce **Dnes** je karta **Zapomenuté zakázky**. Ukazuje, kolik rozpracovaných zakázek je v jednotlivých stavech déle, než máte nastavené, a u každého stavu i nejdelší dobu. Klikněte na stav a otevře se seznam zakázek s tímto stavem a zapnutým filtrem Dlouho ve stavu. Tlačítko Zobrazit v Zakázkách ukáže všechny najednou. Karta se objeví, jen když je hlídání zapnuté a nějaká zakázka limit překročila. Konečné stavy (třeba Vydáno) karta nepočítá. Jde jen o upozornění v aplikaci, zákazníkovi se nic neposílá.
 
+Dokud hlídání nastavené nemáte, ukazuje Dnes kartu **Měsíc beze změny** se zakázkami, které 30 dní nikdo nepřepnul do jiného stavu. Nejstarší jsou první a kliknutím otevřete detail. Po nastavení vlastních limitů ji nahradí Zapomenuté zakázky.
+
 ## K čemu jsou automatizace
 
 Automatizace za vás pošle zákazníkovi zprávu ve chvíli, kdy se se zakázkou něco stane. Nemusíte nikomu volat, že je oprava hotová, a nezapomenete na zákazníka, který si zařízení týden nevyzvedl. Pravidla nastavíte v **{{nastaveni:communication_automations}}**. Pravidlo má vždy dvě části: **kdy** se spustí a **co** udělá.

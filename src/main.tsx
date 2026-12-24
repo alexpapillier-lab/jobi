@@ -24,15 +24,21 @@ import "./styles/kalibr-zakazky.css";
 import "./styles/kalibr-detail.css";
 import "./styles/kalibr-kostra.css";
 import "./styles/kalibr-stranky.css";
-import "./styles/kalibr-kalendar.css";
+// Osa Kalendáře po dnech – společná pro oba vzhledy; stojí na místě dřívějšího kalibr-kalendar.css.
+import "./pages/Calendar/osa.css";
 import "./styles/mobile.css";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { zapniObnovuPoChybeModulu } from "./lib/aktualizaceWebu";
+import { zapniZapisNeosetrenychChyb } from "./lib/neosetreneChyby";
+import { zapniHlaseniCsp } from "./lib/cspHlaseni";
 import { oznacProstredi } from "./lib/prostredi";
 import { zapniOchranuCiselnychPoli } from "./lib/ciselnaPole";
 
 // Stará záložka po vydání nové verze webu: chybějící modul = jedno obnovení.
 zapniObnovuPoChybeModulu();
+// Výjimky a odmítnuté sliby, které nikdo nezachytil, do přehledu chyb.
+zapniZapisNeosetrenychChyb();
+zapniHlaseniCsp();
 // Proti stagingu (npm run dev:staging…) štítek STAGING, ať se nesplete s produkcí.
 oznacProstredi();
 // Kolečko myši nesmí měnit hodnotu číselných polí (cena, sleva, počet kusů).

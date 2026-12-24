@@ -119,3 +119,13 @@ describe("portál v prohlížeči zná všechny kroky", () => {
     for (const k of [...KROKY_PORTALU, "ukonceno"]) expect(js, k).toMatch(new RegExp(`\\b${k}:\\s*\\{`));
   });
 });
+
+describe("podpis v portálu", () => {
+  it("nepřekresluje se při změně stavu ani po schválení nabídky – zákazníkovi by zmizel rozkreslený podpis a souhlasy", () => {
+    const zdroj = readFileSync(join(__dirname, "../../web/z/portal.js"), "utf-8");
+    const otisk = zdroj.match(/\n\s*sign: fp\(.*\),/)?.[0] ?? "";
+    expect(otisk).toContain("jeHotova(ticket)");
+    expect(otisk).not.toMatch(/ticket\.progress|ticket\.status/);
+    expect(zdroj).toMatch(/if \(first \|\| state\.fingerprints\.sign !== fps\.sign\) \{/);
+  });
+});

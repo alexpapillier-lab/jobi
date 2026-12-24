@@ -8,6 +8,7 @@
  *
  * Servis bez dalších firem se nechová nijak jinak než dřív.
  */
+import { NIC_SE_NEZMENILO, nicSeNezmenilo } from "./nicSeNezmenilo";
 import { useEffect, useState } from "react";
 import { supabase } from "./supabaseClient";
 import type { CompanyData } from "./companyData";
@@ -202,14 +203,16 @@ export async function ulozFirmu(serviceId: string, f: FirmaInput): Promise<{ fir
 
 export async function archivujFirmu(id: string, archivovana: boolean): Promise<{ error?: string }> {
   if (!supabase) return { error: "Supabase není k dispozici" };
-  const { error } = await (supabase.from("firmy") as any).update({ archivovana }).eq("id", id);
-  return error ? { error: lidskaChyba(String(error.message ?? error)) } : {};
+  const { data, error } = await (supabase.from("firmy") as any).update({ archivovana }).eq("id", id).select("id");
+  if (error) return { error: lidskaChyba(String(error.message ?? error)) };
+  return nicSeNezmenilo(data) ? { error: NIC_SE_NEZMENILO } : {};
 }
 
 export async function smazFirmu(id: string): Promise<{ error?: string }> {
   if (!supabase) return { error: "Supabase není k dispozici" };
-  const { error } = await (supabase.from("firmy") as any).delete().eq("id", id);
-  return error ? { error: lidskaChyba(String(error.message ?? error)) } : {};
+  const { data, error } = await (supabase.from("firmy") as any).delete().eq("id", id).select("id");
+  if (error) return { error: lidskaChyba(String(error.message ?? error)) };
+  return nicSeNezmenilo(data) ? { error: NIC_SE_NEZMENILO } : {};
 }
 
 /** Firma zakázky / reklamace; null = hlavní firma. */

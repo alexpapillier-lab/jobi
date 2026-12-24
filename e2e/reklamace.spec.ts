@@ -97,7 +97,8 @@ test("diagnostika psaná v reklamaci se uloží do napojené zakázky", async ({
   // Reklamace navázaná na zakázku – jen tam se diagnostika napojené zakázky ukazuje.
   await page.getByRole("button", { name: /^(\+ )?Nová reklamace$/ }).click();
   await page.getByPlaceholder("Vyhledat zakázku (kód, zákazník, SN, telefon…)").fill(kod);
-  await page.getByRole("button", { name: new RegExp(kod) }).first().click();
+  // Jen v okně reklamace – v seznamu za ním je tlačítkem i řádek zakázky.
+  await page.getByRole("dialog", { name: "Nová reklamace" }).getByRole("button", { name: new RegExp(kod) }).first().click();
   // Zákazník a zařízení se převezmou ze zakázky; popis závady je povinný.
   await expect(page.getByPlaceholder("např. iPhone 13, notebook")).toHaveValue("Notebook (reklamace)", { timeout: 30_000 });
   await vyplnReklamaci(page, { popis: "Po opravě nejde nabíjet" });
@@ -133,7 +134,8 @@ test("reklamace, která není reklamací, se převede na zakázku – jednou a s
 
   await page.getByRole("button", { name: /^(\+ )?Nová reklamace$/ }).click();
   await page.getByPlaceholder("Vyhledat zakázku (kód, zákazník, SN, telefon…)").fill(kod);
-  await page.getByRole("button", { name: new RegExp(kod) }).first().click();
+  // Jen v okně reklamace – v seznamu za ním je tlačítkem i řádek zakázky.
+  await page.getByRole("dialog", { name: "Nová reklamace" }).getByRole("button", { name: new RegExp(kod) }).first().click();
   await expect(page.getByPlaceholder("např. iPhone 13, notebook")).toHaveValue("Telefon (převod reklamace)", { timeout: 30_000 });
   const popis = `Zákazník polil telefon ${Date.now().toString(36)}`;
   await vyplnReklamaci(page, { popis });

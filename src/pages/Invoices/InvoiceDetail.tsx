@@ -37,6 +37,7 @@ export function InvoiceDetail({
   invoice: inv,
   jenCteni = false,
   items,
+  stavNacteni = "hotovo",
   events,
   navigace,
   onClose,
@@ -64,6 +65,8 @@ export function InvoiceDetail({
 }: {
   invoice: Invoice;
   items: InvoiceItem[];
+  /** Položky a historie se teprve čtou, nebo se je nepodařilo přečíst. */
+  stavNacteni?: "nacita" | "chyba" | "hotovo";
   events: InvoiceEvent[];
   /** Nový vzhled: pořadí v seznamu a šipky na sousední doklad. Bez ní se lišta neukáže. */
   navigace?: { pozice: number; celkem: number; onPredchozi?: () => void; onDalsi?: () => void };
@@ -364,7 +367,7 @@ export function InvoiceDetail({
                   {items.length === 0 && (
                     <tr>
                       <td colSpan={5} style={{ padding: "var(--space-2) 0", color: "var(--muted)" }}>
-                        Faktura nemá žádné položky.
+                        {stavNacteni === "nacita" ? "Načítám…" : stavNacteni === "chyba" ? "Položky se nepodařilo načíst." : "Faktura nemá žádné položky."}
                       </td>
                     </tr>
                   )}
@@ -396,7 +399,7 @@ export function InvoiceDetail({
 
           <DetailSection title="Historie">
             {events.length === 0 ? (
-              <p style={{ margin: 0, fontSize: "var(--text-sm)", color: "var(--muted)" }}>Žádné události.</p>
+              <p style={{ margin: 0, fontSize: "var(--text-sm)", color: "var(--muted)" }}>{stavNacteni === "nacita" ? "Načítám…" : stavNacteni === "chyba" ? "Historii se nepodařilo načíst." : "Žádné události."}</p>
             ) : (
               <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column" }}>
                 {events.map((ev, i) => (

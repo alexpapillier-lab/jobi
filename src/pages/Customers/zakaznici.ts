@@ -3,12 +3,10 @@
  * řazení, duplicity, souhrn zakázek). Odděleně, ať jdou otestovat a ať se
  * u 3 000+ zákazníků nic nepočítá zbytečně při každém písmenu.
  */
+import { bezDiakritiky } from "../../lib/bezDiakritiky";
+export { bezDiakritiky };
 import type { CustomerRecord } from "./CustomerList";
 
-/** Malá písmena bez háčků a čárek: na telefonu se píše „dvoracek“, ne „Dvořáček“. */
-export function bezDiakritiky(s: string): string {
-  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-}
 
 /** Zakázka v rozsahu, který seznam potřebuje (jedna úzká dávka pro celý servis). */
 export type ZakazkaZakaznika = {

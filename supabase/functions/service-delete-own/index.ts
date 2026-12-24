@@ -16,7 +16,7 @@
  * servisu, který maže. Nic jiného funkce neumí.
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 import { mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 
@@ -34,7 +34,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Soubory servisu v úložišti: složka <service_id>/ a podpisy podle zakázek. */
 async function souboryServisu(
-  svc: ReturnType<typeof createClient>,
+  svc: SupabaseClient,
   serviceId: string,
 ): Promise<{ bucket: string; path: string }[]> {
   // PostgREST vystavuje jen public schéma, na storage.objects se proto chodí
@@ -46,7 +46,7 @@ async function souboryServisu(
 
 /** Smaže soubory z úložiště – databáze se o ně sama nepostará. */
 async function smazSoubory(
-  svc: ReturnType<typeof createClient>,
+  svc: SupabaseClient,
   soubory: { bucket: string; path: string }[],
 ): Promise<number> {
   const podleBucketu = new Map<string, string[]>();

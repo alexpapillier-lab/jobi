@@ -1,9 +1,9 @@
+import { hledac } from "../../lib/bezDiakritiky";
 import { useState, useEffect, useRef } from "react";
 import { ctiCisloZPole } from "../../lib/ciselnaPole";
 import { formatCurrency } from "../../lib/invoiceMath";
 import { showToast } from "../Toast";
-import { STORAGE_KEYS } from "../../constants/storageKeys";
-import { type DevicesData, type InventoryData, safeLoadDevicesData } from "../../lib/catalogStorage";
+import { type DevicesData, type InventoryData } from "../../lib/catalogStorage";
 import { type PerformedRepair } from "./types";
 import { technikPrace } from "../../lib/rootOwner";
 
@@ -15,6 +15,7 @@ export function PerformedRepairItem({
   onUpdateTime,
   onUpdateProducts,
   onUpdateFields,
+  onUlozDoCeniku,
   devicesData,
   inventoryData,
   odmenaMozna = false,
@@ -27,6 +28,8 @@ export function PerformedRepairItem({
   onUpdateProducts: (repairId: string, productIds: string[]) => void;
   /** Hodinová práce: hodiny, sazba a technik se ukládají naráz (cena se z nich počítá). */
   onUpdateFields?: (repairId: string, fields: Partial<PerformedRepair>) => void;
+  /** Zapíše hodnoty i do ceníku servisu (databáze). Bez něj se nabídne jen uložení na zakázku. */
+  onUlozDoCeniku?: (catalogId: string, h: { price: number; costs?: number; estimatedTime: number; productIds?: string[] }) => void;
   devicesData?: DevicesData;
   inventoryData?: InventoryData;
   /** Na opravu sedí pravidlo odměn – ukázat přepínač „nabídnuto navíc“. */
@@ -188,6 +191,7 @@ export function PerformedRepairItem({
             <input
               type="text"
               inputMode="decimal"
+              aria-label="Cena (Kč)"
               onKeyDown={naEnter}
               value={priceValue}
               onChange={(e) => setPriceValue(e.target.value)}
@@ -208,6 +212,7 @@ export function PerformedRepairItem({
             <input
               type="text"
               inputMode="decimal"
+              aria-label="Náklady (Kč)"
               onKeyDown={naEnter}
               value={costsValue}
               onChange={(e) => setCostsValue(e.target.value)}
@@ -228,6 +233,7 @@ export function PerformedRepairItem({
             <input
               type="text"
               inputMode="numeric"
+              aria-label="Čas (min)"
               onKeyDown={naEnter}
               value={timeValue}
               onChange={(e) => setTimeValue(e.target.value)}
@@ -264,7 +270,7 @@ export function PerformedRepairItem({
                 <div style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 1000, background: "var(--panel)", border, borderRadius: 8, marginTop: 4, maxHeight: 200, overflowY: "auto" }}>
                   {availableProducts
                     .filter((p) =>
-                      p.name.toLowerCase().includes(productSearch.toLowerCase()) &&
+                      hledac(productSearch)(p.name) &&
                       !selectedProductIds.includes(p.id)
                     )
                     .slice(0, 10)
@@ -352,7 +358,7 @@ export function PerformedRepairItem({
 
           {/* Action buttons */}
           <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
-            {catalogRepair ? (
+            {catalogRepair && onUlozDoCeniku ? (
               <>
                 <button
                   onClick={() => {
@@ -380,22 +386,7 @@ export function PerformedRepairItem({
                     const h = ulozitProZakazku();
                     if (!h) return;
                     setIsEditing(false);
-                    // Update catalog
-                    const currentDevices = safeLoadDevicesData();
-                    const updatedDevices = {
-                      ...currentDevices,
-                      repairs: currentDevices.repairs.map((r) =>
-                        r.id === catalogRepair.id
-                          ? { ...r, price: h.price, costs: h.costs, estimatedTime: h.time, productIds: selectedProductIds }
-                          : r
-                      ),
-                    };
-                    try {
-                      localStorage.setItem(STORAGE_KEYS.DEVICES, JSON.stringify(updatedDevices));
-                      showToast("Uloženo do katalogu", "success");
-                    } catch (_e) {
-                      showToast("Chyba při ukládání", "error");
-                    }
+                    onUlozDoCeniku?.(catalogRepair.id, { price: h.price ?? catalogRepair.price, costs: h.costs, estimatedTime: h.time ?? catalogRepair.estimatedTime, productIds: selectedProductIds });
                   }}
                   style={{
                     padding: "8px 12px",
@@ -409,7 +400,7 @@ export function PerformedRepairItem({
                     flex: 1,
                   }}
                 >
-                  Uložit do katalogu
+                  Uložit i do ceníku
                 </button>
               </>
             ) : (

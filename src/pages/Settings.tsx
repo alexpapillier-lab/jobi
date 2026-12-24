@@ -1,3 +1,4 @@
+import { UpozorneniNaUcet } from "../components/UpozorneniNaUcet";
 import { useMemo, useState, useEffect, useRef, useCallback, type ChangeEvent, type ReactNode } from "react";
 import { prijmiPozvanku } from "../lib/pozvanky";
 import { SouhlasyPriPrijmuSection } from "./Settings/SouhlasyPriPrijmuSection";
@@ -12,7 +13,7 @@ import { jeZvyrazneni, VYCHOZI_ZVYRAZNENI, type ZvyrazneniStavu } from "../lib/z
 import { prevedZobrazeniZakazek } from "../lib/zobrazeniZakazek";
 import { useStatuses, type StatusMeta } from "../state/StatusesStore";
 import { useTheme, splitTheme, themeFor, type ThemeMode, type ThemeAccent, type ThemePreference } from "../theme/ThemeProvider";
-import { novyVzhledZVoleb, volbaVzhledu, zapisVolbyVzhledu, type VolbaVzhledu } from "../theme/novyVzhled";
+import { novyVzhledZVoleb, ulozVolbuVzhledu, volbaVzhledu, zapisVolbyVzhledu, type VolbaVzhledu } from "../theme/novyVzhled";
 import { STATUS_COLOR_PALETTE, getContrastText } from "../utils/statusColors";
 import { supabase, supabaseUrl, supabaseFetch } from "../lib/supabaseClient";
 import { getTypedSupabaseClient } from "../lib/typedSupabase";
@@ -1244,6 +1245,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                   <Input id={id} aria-describedby={describedBy} value={companyData.bankAccount} onChange={(e) => upravFirmu("bankAccount", e.target.value)} placeholder="123456789/0100" />
                 )}
               </Field>
+              <UpozorneniNaUcet ucet={companyData.bankAccount} iban={companyData.iban} />
               <Advanced label="IBAN a SWIFT (platby ze zahraničí)" defaultOpen={!!(companyData.iban || companyData.swift)}>
                 <div className="ui-field-grid" style={{ paddingTop: "var(--space-2)" }}>
                   <Field label="IBAN" optional>
@@ -1701,7 +1703,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                               transform: selected ? "scale(1.06)" : "none",
                             }}
                           >
-                            {selected ? <CheckIcon size={14} /> : null}
+                            {selected ? <CheckIcon size={14} color="#fff" /> : null}
                           </button>
                         );
                       })}
@@ -1863,7 +1865,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                                 boxShadow: `0 2px 8px var(--accent-glow)`,
                               }}
                             >
-                              <CheckIcon size={12} />
+                              <CheckIcon size={12} color="#fff" />
                             </div>
                           )}
                         </button>
@@ -2063,21 +2065,29 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
           <Card>
             <CardHeader
               title="Vzhled aplikace"
-              description="Jobi má nový, klidnější a přehlednější vzhled. Kdo je zvyklý na původní, může se k němu tady kdykoli vrátit – o žádné nastavení nepřijde."
+              description="Vyberte si, jak má Jobi vypadat. Oba vzhledy umí totéž a o žádné nastavení nepřijdete, ať zvolíte kterýkoli."
               right={hintNovyVzhled.node}
             />
             <SettingRows>
               <SettingRow
-                clickable
-                label="Používat nový vzhled"
-                description="Vypnutím se vrátíte ke starému vzhledu. Platí jen pro vás a přenese se na vaše další zařízení. Váš motiv zůstává uložený; v novém vzhledu se z něj použije světlý nebo tmavý režim a barva akcentu."
+                label="Vzhled"
+                description="Platí jen pro vás a přenese se na vaše další zařízení. Původní vzhled je ten, na který jste byli zvyklí; zůstane vám, dokud si ho sami nezměníte. Váš motiv zůstává uložený; v novém vzhledu se z něj použije světlý nebo tmavý režim a barva akcentu."
                 control={
-                  <input
-                    type="checkbox"
-                    data-prepinac-vzhledu
-                    checked={uiCfg.app.novyVzhled !== false}
-                    onChange={(e) => updateUi({ ...uiCfg, app: { ...uiCfg.app, ...zapisVolbyVzhledu(e.target.checked) } }, hintNovyVzhled)}
-                  />
+                  <div data-prepinac-vzhledu={uiCfg.app.novyVzhled !== false ? "novy" : "stary"}>
+                    <Segmented<VolbaVzhledu>
+                      size="sm"
+                      ariaLabel="Vzhled aplikace"
+                      value={uiCfg.app.novyVzhled !== false ? "novy" : "stary"}
+                      onChange={(v) => {
+                        ulozVolbuVzhledu(v === "novy");
+                        updateUi({ ...uiCfg, app: { ...uiCfg.app, ...zapisVolbyVzhledu(v === "novy") } }, hintNovyVzhled);
+                      }}
+                      options={[
+                        { value: "stary", label: "Původní" },
+                        { value: "novy", label: "Nový" },
+                      ]}
+                    />
+                  </div>
                 }
               />
             </SettingRows>

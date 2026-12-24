@@ -1,3 +1,4 @@
+import { srozumitelnaChyba } from "../../lib/srozumitelnaChyba";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Button, Label, Pill, Segmented } from "../../components/ui";
@@ -213,7 +214,7 @@ export function SouhrnnaFakturaDialog({
         reportSilent({ code: "invoices.souhrnna_load_failed", error: e, source: "SouhrnnaFakturaDialog" });
         setZakazky([]);
         setVyfakturovano(new Map());
-        setChyba(e instanceof Error ? e.message : "Zakázky se nepodařilo načíst.");
+        setChyba(e instanceof Error ? srozumitelnaChyba(e.message) : "Zakázky se nepodařilo načíst.");
       } finally {
         if (dotaz === dotazRef.current) setNacitam(false);
       }

@@ -1,3 +1,4 @@
+import { bunkaCsv } from "../lib/csv";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, Card, Input, Segmented } from "../components/ui";
 import { XIcon } from "../components/icons";
@@ -197,11 +198,6 @@ function matchesDrill(t: TicketEx, d: Exclude<DrillDown, null>, datum: string | 
     default:
       return true;
   }
-}
-
-/** Hodnota do CSV – středník jako oddělovač (české Excel), uvozovky podle potřeby. */
-function csvCell(value: string): string {
-  return /[";\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 
 function navigovat(page: "devices" | "inventory" | "orders", openTicketId?: string) {
@@ -955,7 +951,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
       ];
     });
     // BOM, aby Excel poznal UTF-8.
-    const csv = "﻿" + [header, ...rows].map((r) => r.map(csvCell).join(";")).join("\r\n");
+    const csv = "﻿" + [header, ...rows].map((r) => r.map(bunkaCsv).join(";")).join("\r\n");
     stahnoutSoubor(csv, `statistiky-${new Date().toISOString().slice(0, 10)}.csv`, "text/csv;charset=utf-8");
   }, [zakazkyObdobi, nazevStavu, costSources, jeStornoZakazky, jeKoncovyZakazky, vydaneIds, prepocet, dphServisu]);
 

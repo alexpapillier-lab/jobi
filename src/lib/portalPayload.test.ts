@@ -70,7 +70,6 @@ const TAJNE = {
   diagnostic_text: "TAJNE-diagnostika",
   device_note: "TAJNE-poznamka",
   customer_info: "TAJNE-info",
-  title: "TAJNE-nazev",
   portal_token: "TAJNE-token",
   quote_decision_meta: { ip: "TAJNE-ip" },
   external_id: "TAJNE-externi",
@@ -155,7 +154,6 @@ describe("TICKET_COLUMNS – co portál z tickets čte", () => {
       "test_checklist",
       "loaner",
       "external_id",
-      "title",
       "portal_token",
       "quote_decision_meta",
     ];
@@ -492,6 +490,9 @@ describe("převody hodnot z databáze", () => {
       "Apple iPhone 13",
     );
     expect(deviceLabel(zakazka({ device_label: "  ", device_brand: null, device_model: null }))).toBe("");
+    // Aplikace ukládá název zařízení do title (totéž je na zakázkovém listu).
+    expect(deviceLabel(zakazka({ title: "iPhone 14 Pro", device_label: null, device_brand: null, device_model: null }))).toBe("iPhone 14 Pro");
+    expect(deviceLabel(zakazka({ title: "Nová zakázka", device_label: null, device_brand: null, device_model: null }))).toBe("");
   });
 
   it("strOrNull ořeže a z prázdna udělá null", () => {

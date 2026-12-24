@@ -13,6 +13,8 @@
   var url = (CONFIG.supabaseUrl || '').replace(/\/$/, '') + '/functions/v1/rezervace-zakaznik?t=' + encodeURIComponent(token);
   var $ = function (id) { return document.getElementById(id); };
   var DNY = ['', 'pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek', 'sobota', 'neděle'];
+  // „V neděli“, „Ve středu“ – den v hlášce o zavřeno.
+  var V_DEN = ['', 'V pondělí', 'V úterý', 'Ve středu', 'Ve čtvrtek', 'V pátek', 'V sobotu', 'V neděli'];
   var data = null;
 
   function nacti(metoda, telo) {
@@ -52,7 +54,7 @@
   function chybaDne(den) {
     var o = data.oteviraci;
     if (!den) return 'Vyberte prosím den.';
-    if (o.dny.indexOf(denVTydnu(den)) === -1) return 'V ' + DNY[denVTydnu(den)] + ' máme zavřeno, vyberte prosím jiný den.';
+    if (o.dny.indexOf(denVTydnu(den)) === -1) return V_DEN[denVTydnu(den)] + ' máme zavřeno, vyberte prosím jiný den.';
     if (o.zavreno.indexOf(den) !== -1) return 'V tento den máme zavřeno (svátek nebo dovolená), vyberte prosím jiný den.';
     return '';
   }
@@ -62,7 +64,8 @@
     sel.innerHTML = '';
     var chyba = chybaDne(den);
     $('chybaDne').textContent = den ? chyba : '';
-    if (chyba) return;
+    if (chyba) { bezCasu(sel, 'Nejdřív vyberte den'); return; }
+    sel.disabled = false;
     var nejdriv = Date.now() + (o.nejdrivMin || 60) * 60000;
     for (var m = minuty(o.od); m < minuty(o.do); m += o.krokMin) {
       if (prazskyTermin(den, hhmm(m)).getTime() < nejdriv) continue;
@@ -71,7 +74,19 @@
       opt.textContent = hhmm(m);
       sel.appendChild(opt);
     }
-    if (!sel.options.length) $('chybaDne').textContent = 'V tento den už žádný volný čas nenabízíme, vyberte prosím jiný den.';
+    if (!sel.options.length) {
+      bezCasu(sel, 'Žádný volný čas');
+      $('chybaDne').textContent = 'V tento den už žádný volný čas nenabízíme, vyberte prosím jiný den.';
+    }
+  }
+
+  /** Prázdný výběr času vypadal jako rozbité pole – řekne, proč v něm nic není. */
+  function bezCasu(sel, text) {
+    var opt = document.createElement('option');
+    opt.value = '';
+    opt.textContent = text;
+    sel.appendChild(opt);
+    sel.disabled = true;
   }
 
   function konec(nadpis, text) {

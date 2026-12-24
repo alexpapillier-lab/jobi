@@ -444,3 +444,110 @@ describe("přehled EET po firmách", () => {
     expect(krokyEet({ ...zaklad, prostredi: "produkce", certCn: "CZ00000019", certPlatnyDo: "2029-12-01T00:00:00Z" }, [], 0, ted)[3]).toMatchObject({ hotovo: false, text: "chybí certifikát firmy" });
   });
 });
+
+describe("připraveno na ostrý provoz (ostrý certifikát ve zkušebním režimu)", () => {
+  const zaklad = { id: "n1", firmaId: null, branchId: null, rezim: "jobi" as const, prostredi: "playground" as const, eic: "CZ12345678", aktivniOd: null, externiNazev: null, dyskoEvidovat: true, certCn: "CZ12345678", certPlatnyOd: null, certPlatnyDo: "2029-12-01T00:00:00Z", certNahranAt: null };
+  const ted = new Date("2026-12-24T10:00:00Z");
+
+  it("pozná jen zkušební režim s ostrým certifikátem", async () => {
+    const { pripravenoNaOstry } = await import("./eet");
+    expect(pripravenoNaOstry(zaklad)).toBe(true);
+    expect(pripravenoNaOstry({ ...zaklad, certCn: "CZ00000019" })).toBe(false); // testovací certifikát = zkušební provoz
+    expect(pripravenoNaOstry({ ...zaklad, certCn: null })).toBe(false);
+    expect(pripravenoNaOstry({ ...zaklad, prostredi: "produkce" })).toBe(false);
+    expect(pripravenoNaOstry({ ...zaklad, rezim: "vypnuto" })).toBe(false);
+  });
+
+  it("přehled: zkušební platba není potřeba, ostrý provoz čeká na zapnutí", async () => {
+    const { krokyEet } = await import("./eet");
+    const k = krokyEet(zaklad, [{ nastaveniId: "n1", branchId: null, idJednotky: "11" }], 0, ted);
+    expect(k[2]).toMatchObject({ klic: "zkouska", nepotrebny: true, hotovo: false, text: "není potřeba" });
+    expect(k[3]).toMatchObject({ klic: "ostry", hotovo: false, text: "připraveno, čeká na zapnutí" });
+    // dřívější zkušební platby (před ostrým certifikátem) se dál počítají jako prošlá zkouška
+    expect(krokyEet(zaklad, [], 23, ted)[2]).toMatchObject({ hotovo: true, text: "prošla (23×)" });
+    // testovací certifikát: zkouška se dál čeká
+    expect(krokyEet({ ...zaklad, certCn: "CZ00000019" }, [], 0, ted)[2]).toMatchObject({ hotovo: false, text: "zatím žádná" });
+  });
+
+  it("ostrý certifikát se na zkušební prostředí neposílá", async () => {
+    const { odesliTrzbu, TEXT_PLAYGROUND_JEN_TESTOVACI } = await import("../../supabase/functions/_shared/eetOdeslani.ts");
+    let volano = 0;
+    const v = await odesliTrzbu(
+      { id: "t1", nastaveni_id: "n1", service_id: "s1", prostredi: "playground", eic: "CZ12345678", id_jednotky: "11", id_pokl: "P1", porad_cis: "2026/1", dat_trzby: "2026-12-24T10:00:00+01:00", celk_trzba: 100, druh: "trzba", prvni_odeslano_at: null } as never,
+      { nactiCertifikat: async () => ({ klic: "x", cert: "y", cn: "CZ12345678" }) as never, fetch: (async () => { volano++; return new Response(""); }) as never, produkcePovolena: false } as never,
+    );
+    expect(v).toMatchObject({ vysledek: "odlozeno", text: TEXT_PLAYGROUND_JEN_TESTOVACI });
+    expect(volano).toBe(0);
+  });
+});
+
+describe("zapnutí ostré evidence", () => {
+  const zaklad = { id: "n1", firmaId: null, branchId: null, rezim: "jobi" as const, prostredi: "playground" as const, eic: "CZ12345678", aktivniOd: null, externiNazev: null, dyskoEvidovat: true, certCn: "CZ12345678", certPlatnyOd: null, certPlatnyDo: "2029-12-01T00:00:00Z", certNahranAt: null, ostryOd: null as string | null };
+  const jednotky = [{ nastaveniId: "n1", branchId: null, idJednotky: "11" }];
+  const ted = new Date("2026-12-24T10:00:00Z");
+
+  it("půlnoc pražského času nezávisle na pásmu zařízení", async () => {
+    const { pulnocPraha } = await import("./eet");
+    expect(pulnocPraha("2027-01-01")).toBe("2026-12-31T23:00:00.000Z"); // zimní čas
+    expect(pulnocPraha("2027-07-01")).toBe("2027-06-30T22:00:00.000Z"); // letní čas
+    expect(pulnocPraha("2027-03-28")).toBe("2027-03-27T23:00:00.000Z"); // den přechodu na letní čas začíná ještě v zimním
+    expect(pulnocPraha("2027-03-29")).toBe("2027-03-28T22:00:00.000Z");
+    expect(pulnocPraha("2027-10-31")).toBe("2027-10-30T22:00:00.000Z"); // den přechodu zpět začíná v letním
+    expect(pulnocPraha("2027-11-01")).toBe("2027-10-31T23:00:00.000Z");
+    expect(pulnocPraha("2027-02-30")).toBeNull();
+    expect(pulnocPraha("1. 1. 2027")).toBeNull();
+    expect(pulnocPraha("")).toBeNull();
+  });
+
+  it("čas zapnutí se píše v pražském čase", async () => {
+    const { casZapnuti } = await import("./eet");
+    expect(casZapnuti("2026-12-31T23:00:00.000Z").replace(/\u00a0/g, " ")).toBe("1. 1. 2027 v 0:00");
+  });
+
+  it("překážky zapnutí odpovídají serveru", async () => {
+    const { ostraPrekazka } = await import("./eet");
+    expect(ostraPrekazka(zaklad, jednotky, null, ted)).toBeNull();
+    expect(ostraPrekazka(zaklad, [], null, ted)).toBe("Chybí číslo provozovny.");
+    expect(ostraPrekazka(zaklad, [{ nastaveniId: "jine", branchId: null, idJednotky: "11" }], null, ted)).toBe("Chybí číslo provozovny.");
+    expect(ostraPrekazka({ ...zaklad, certCn: "CZ00000019" }, jednotky, null, ted)).toMatch(/testovací certifikát/);
+    expect(ostraPrekazka({ ...zaklad, certCn: null }, jednotky, null, ted)).toBe("Chybí certifikát.");
+    expect(ostraPrekazka({ ...zaklad, eic: "CZ87654321" }, jednotky, null, ted)).toMatch(/jinému EIČ/);
+    expect(ostraPrekazka({ ...zaklad, certPlatnyDo: "2026-12-24T09:00:00Z" }, jednotky, null, ted)).toMatch(/vypršel/);
+    // certifikát musí platit i v naplánovaném čase zapnutí
+    expect(ostraPrekazka({ ...zaklad, certPlatnyDo: "2026-12-31T12:00:00Z" }, jednotky, null, ted)).toBeNull();
+    expect(ostraPrekazka({ ...zaklad, certPlatnyDo: "2026-12-31T12:00:00Z" }, jednotky, new Date("2026-12-31T23:00:00Z"), ted)).toMatch(/vyprší dřív/);
+    expect(ostraPrekazka({ ...zaklad, prostredi: "produkce" }, jednotky, null, ted)).toBe("Ostrá evidence už běží.");
+    expect(ostraPrekazka({ ...zaklad, rezim: "externi" }, jednotky, null, ted)).toMatch(/neeviduje/);
+  });
+
+  it("ostrá evidence bez certifikátu firmy to říká jasně", async () => {
+    const { coChybi, krokyEet, pripravenoNaOstry, ostraBezCertifikatu } = await import("./eet");
+    expect(ostraBezCertifikatu({ ...zaklad, prostredi: "produkce", certCn: null })).toBe(true);
+    expect(ostraBezCertifikatu({ ...zaklad, prostredi: "produkce", certCn: "CZ00000019" })).toBe(true);
+    expect(ostraBezCertifikatu({ ...zaklad, prostredi: "produkce" })).toBe(false);
+    expect(ostraBezCertifikatu({ ...zaklad, certCn: null })).toBe(false); // zkušební režim: tržba čeká jako dřív
+    const ostry = { ...zaklad, prostredi: "produkce" as const, ostryOd: "2026-12-23T23:00:00.000Z" };
+    // certifikát mezi naplánováním a zapnutím někdo smazal
+    const bez = { ...ostry, certCn: null, certPlatnyDo: null };
+    expect(coChybi(bez, jednotky, ted)).toEqual(["certifikát"]);
+    expect(krokyEet(bez, jednotky, 0, ted)[0]).toMatchObject({ hotovo: false, text: "není nahraný" });
+    expect(krokyEet(bez, jednotky, 0, ted)[3].hotovo).toBe(false);
+    expect(pripravenoNaOstry(bez)).toBe(false);
+    // … nebo nahradil testovacím
+    const test = { ...ostry, certCn: "CZ00000019" };
+    expect(coChybi(test, jednotky, ted)[0]).toMatch(/^certifikát pro /);
+    expect(krokyEet(test, jednotky, 0, ted)[3]).toMatchObject({ hotovo: false, text: "chybí certifikát firmy" });
+  });
+
+  it("naplánované zapnutí je vidět v přehledu", async () => {
+    const { krokyEet, naplanovanaOstra } = await import("./eet");
+    const plan = { ...zaklad, ostryOd: "2026-12-31T23:00:00.000Z" };
+    expect(naplanovanaOstra(plan)).toBe(true);
+    expect(naplanovanaOstra(zaklad)).toBe(false);
+    expect(naplanovanaOstra({ ...plan, prostredi: "produkce" })).toBe(false);
+    const k = krokyEet(plan, jednotky, 0, ted);
+    expect(k[3].hotovo).toBe(false);
+    expect(k[3].text.replace(/\u00a0/g, " ")).toBe("zapne se 1. 1. 2027 v 0:00");
+    expect(krokyEet({ ...plan, prostredi: "produkce" }, jednotky, 0, ted)[3]).toMatchObject({ hotovo: true, text: "zapnutý" });
+  });
+});

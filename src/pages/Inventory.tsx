@@ -6,7 +6,7 @@ import { SectionHeading } from "../components/SectionHeading";
 import { PrehledSkladu, type FiltrZasoby } from "./Inventory/PrehledSkladu";
 import { SeznamDilu } from "./Inventory/SeznamDilu";
 import { DetailDilu } from "./Inventory/DetailDilu";
-import { PanelZaznamu } from "../components/PanelZaznamu";
+import { PanelZaznamu, RadekSipek } from "../components/PanelZaznamu";
 import { useNovyVzhled } from "../theme/useNovyVzhled";
 import { PohybDialog, type DruhPohybu } from "./Inventory/PohybDialog";
 import { PrijemSkenem } from "./Inventory/PrijemSkenem";
@@ -28,6 +28,7 @@ import { useIsNarrow } from "../hooks/useIsNarrow";
 import { useStrankaAktivni } from "../lib/strankaAktivni";
 import { useBranches } from "../context/BranchContext";
 import { STORAGE_KEYS, getInventoryKey } from "../constants/storageKeys";
+import { dekodujText } from "../lib/tabulkaZeSouboru";
 import { loadDevicesFromDb } from "../lib/devicesDb";
 import {
   loadInventoryFromDb, saveInventoryToDb, celkemKusu, vychoziSklad, stavyZeStarehoTvaru, minimalniZasoba,
@@ -387,6 +388,10 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
   const canEditInventory = hasCapability("can_edit_inventory");
 
   const [data, setData] = useState<InventoryData>(EMPTY_INVENTORY);
+  /* „Ještě se čte“ a „nepodařilo se přečíst“ se musí poznat od prázdného skladu –
+     jinak výpadek vypadá, jako by zmizely všechny díly. */
+  const [stavNacteni, setStavNacteni] = useState<"nacita" | "chyba" | "hotovo">("nacita");
+  const zkusitHnedRef = useRef<(() => void) | null>(null);
   const [selectedBrandId, setSelectedBrandId] = useState<string | null>(null);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
@@ -507,6 +512,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
     // Jiný servis = jiná data; starý snímek by dal nesmyslný rozdíl.
     posledniUlozeno = null;
     nactenoRef.current = false;
+    setStavNacteni("nacita");
     /* Co je v datech, než se začne číst. Základ pro sloučení níž. */
     const predNactenim = dataRef.current;
     (async () => {
@@ -514,10 +520,23 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
       if (cancelled) return;
       if (!devicesRes.error) setDevicesData(devicesRes.data);
 
-      const loadRes = await loadInventoryFromDb(activeServiceId);
+      let loadRes = await loadInventoryFromDb(activeServiceId);
+      /* Neúspěšné čtení NENÍ prázdný sklad. Do 24. 12. 2026 se s ním tak
+         zacházelo: stará kopie z localStorage se zapsala do databáze přes
+         skutečné zásoby a rozdělané změny se porovnaly s prázdnem. Teď se
+         čeká a zkouší znovu; dokud sklad neznáme, nic se nezapisuje. */
+      for (let pokus = 0; loadRes.error && !cancelled; pokus++) {
+        setStavNacteni("chyba");
+        await new Promise<void>((hotovo) => {
+          const casovac = setTimeout(hotovo, Math.min(30_000, 3000 * 2 ** pokus));
+          zkusitHnedRef.current = () => { clearTimeout(casovac); hotovo(); };
+        });
+        if (cancelled) return;
+        loadRes = await loadInventoryFromDb(activeServiceId);
+      }
       if (cancelled) return;
       let invData = loadRes.data;
-      const hasDb = !loadRes.error && (invData.productCategories.length > 0 || invData.products.length > 0);
+      const hasDb = (invData.productCategories.length > 0 || invData.products.length > 0);
       if (!hasDb) {
         const fromStorage = loadInventoryFromKey(getInventoryKey(activeServiceId));
         const legacy = loadInventoryFromKey(STORAGE_KEYS.INVENTORY);
@@ -572,6 +591,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
       const pribyloBehemCteni = prazdnyZaklad && meziTim !== predNactenim;
       const spojeno = pribyloBehemCteni ? sloucData(predNactenim, meziTim, zDatabaze) : zDatabaze;
       nactenoRef.current = true;
+      setStavNacteni("hotovo");
       /* Produkt přidaný před dočtením nese počet kusů ještě ve starém tvaru
          (jedno číslo), protože v tu chvíli nebyl znám žádný sklad. Teď už
          sklady známe, tak se kusy zařadí do výchozího. */
@@ -2001,13 +2021,8 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const text = event.target?.result as string;
-        const preview = parseImportFile(text);
-        setImportPreview(preview);
-      };
-      reader.readAsText(file);
+      // Poznámkový blok i Excel na českých Windows ukládají ve Windows-1250.
+      void file.arrayBuffer().then((b) => setImportPreview(parseImportFile(dekodujText(new Uint8Array(b)))));
     }
   };
 
@@ -2179,6 +2194,7 @@ POPIS: Náhradní baterie pro iPhone 15 Pro Max
           </div>
           <input
             type="file"
+            aria-label="Soubor k importu"
             accept=".txt"
             onChange={handleFileSelect}
             style={{ ...inputStyle, padding: "8px 12px", cursor: "pointer" }}
@@ -2446,7 +2462,7 @@ POPIS: Náhradní baterie pro iPhone 15 Pro Max
     <div data-tour="inventory-main" style={{ display: "flex", flexDirection: "column", gap: "var(--space-5)" }}>
       <PageHeader
         title="Sklad"
-        subtitle={`${sklonuj(data.products.length, ["produkt", "produkty", "produktů"])} · ${sklonuj(data.warehouses.length, ["sklad", "sklady", "skladů"])}`}
+        subtitle={stavNacteni !== "hotovo" && data.products.length === 0 ? (stavNacteni === "chyba" ? "Sklad se nenačetl" : "Načítám…") : `${sklonuj(data.products.length, ["produkt", "produkty", "produktů"])} · ${sklonuj(data.warehouses.length, ["sklad", "sklady", "skladů"])}`}
         actions={
           zalozka === "products" && !isNarrow ? (
           <>
@@ -2528,7 +2544,7 @@ POPIS: Náhradní baterie pro iPhone 15 Pro Max
 
       {zalozka === "products" && (
       <>
-      <PrehledSkladu
+      {(stavNacteni === "hotovo" || data.products.length > 0) && <PrehledSkladu
         dochazi={prehled.dochazi}
         vyprodano={prehled.vyprodano}
         chybiNaZakazky={prehled.chybi}
@@ -2538,7 +2554,7 @@ POPIS: Náhradní baterie pro iPhone 15 Pro Max
         bezNakupniCeny={prehled.bezNakupni}
         filtr={productStockFilter}
         onFiltr={setProductStockFilter}
-      />
+      />}
 
       {!canAdjustInventoryQuantity && !canEditInventory && (
         <div className="sk-rada sk-rada--info">Sklad máte jen pro čtení. Díly a počty kusů mění člen s právem upravovat sklad.</div>
@@ -2547,11 +2563,19 @@ POPIS: Náhradní baterie pro iPhone 15 Pro Max
       {/* DÍLY – seznam vlevo, detail vybraného dílu vpravo (na telefonu přes celou obrazovku). */}
       <div className={`sk-rozlozeni${vybranyDil && !isNarrow && !vPanelu ? "" : " sk-rozlozeni--bez-detailu"}`}>
         <div className="sk-panel" data-tour="inventory-products">
-          {data.products.length === 0 ? (
+          {data.products.length === 0 && stavNacteni !== "hotovo" ? (
+            <div style={{ padding: "var(--space-4)" }} role={stavNacteni === "chyba" ? "alert" : "status"}>
+              <PrazdnyStav
+                nadpis={stavNacteni === "chyba" ? "Sklad se nepodařilo načíst" : "Načítám sklad…"}
+                text={stavNacteni === "chyba" ? "Díly nezmizely, jen se k nim teď aplikace nedostala. Zkouší to sama dál." : ""}
+                akce={stavNacteni === "chyba" ? <Button variant="soft" onClick={() => zkusitHnedRef.current?.()}>Zkusit znovu</Button> : null}
+              />
+            </div>
+          ) : data.products.length === 0 ? (
             <div style={{ padding: "var(--space-4)" }}>
               <PrazdnyStav
                 nadpis="Zatím žádné díly"
-                text="Přidejte první díl s nákupní cenou, nebo naimportujte celý sklad z CSV. Díl navázaný na opravu se pak při přidání na zakázku sám rezervuje."
+                text="Přidejte první díl s nákupní cenou, nebo nahrajte celý sklad z textového souboru (vzor je v importu). Díl navázaný na opravu se pak při přidání na zakázku sám rezervuje."
                 akce={
                   <>
                     {canEditInventory && (
@@ -2561,7 +2585,7 @@ POPIS: Náhradní baterie pro iPhone 15 Pro Max
                     )}
                     {canEditInventory && (
                       <Button variant="soft" icon={<DownloadIcon size={14} />} onClick={() => setShowImport(true)}>
-                        Import z CSV
+                        Import ze souboru
                       </Button>
                     )}
                     {/* Průvodce skladem spouští App.tsx (posluchač jobsheet:pruvodce). */}
@@ -2766,7 +2790,13 @@ POPIS: Náhradní baterie pro iPhone 15 Pro Max
             >
               {detail}
             </PanelZaznamu>
-          ) : detail;
+          ) : isNarrow ? detail : (
+            /* Původní vzhled: detail zůstává ve sloupci vedle tabulky, šipky jsou nad ním. */
+            <div className="zaz-sloupec">
+              <RadekSipek ceho="díl" poradi={filteredProducts.map((p) => p.id)} otevreny={vybranyDil.id} onOtevrit={setVybranyDilId} />
+              {detail}
+            </div>
+          );
         })()}
       </div>
 

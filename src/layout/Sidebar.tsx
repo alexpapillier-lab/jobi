@@ -120,7 +120,7 @@ function OdmenyIcon({ size = 20 }: { size?: number }) {
   );
 }
 /**
- * Položka „Oznámení“ (jen nový vzhled): otevírá centrum oznámení a ukazuje,
+ * Položka „Oznámení“ (oba vzhledy): otevírá centrum oznámení a ukazuje,
  * kolik hlášek člověk ještě neviděl. Centrum samo žije v App (CentrumOznameni).
  */
 function PolozkaOznameni({ expanded }: { expanded: boolean }) {
@@ -145,6 +145,32 @@ function PolozkaOznameni({ expanded }: { expanded: boolean }) {
         )}
       </span>
       {expanded && <span style={{ fontSize: 14, fontWeight: 600 }}>Oznámení</span>}
+    </button>
+  );
+}
+
+/** Původní vzhled: malý zvonek v řádku Průvodce. Otevírá stejné centrum oznámení. */
+function ZvonekOznameni({ vpravo }: { vpravo: number }) {
+  const { neprectene } = useHistorieHlasek();
+  return (
+    <button
+      type="button"
+      data-oznameni-tlacitko=""
+      onClick={(e) => { e.stopPropagation(); window.dispatchEvent(new CustomEvent("jobi:oznameni")); }}
+      aria-label={neprectene > 0 ? `Oznámení, ${neprectene} nepřečtených` : "Oznámení"}
+      title="Oznámení – chyby, novinky a rozdělaný průvodce"
+      style={{ position: "absolute", right: vpravo, top: "50%", transform: "translateY(-50%)", width: 26, height: 26, display: "grid", placeItems: "center", border: "none", borderRadius: 8, background: "transparent", color: neprectene > 0 ? "var(--accent)" : "var(--muted)", cursor: "pointer", padding: 0 }}
+      onMouseEnter={(e) => { e.currentTarget.style.background = "var(--panel-2)"; }}
+      onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
+    >
+      <span style={{ position: "relative", display: "inline-flex" }}>
+        <BellIcon size={16} />
+        {neprectene > 0 && (
+          <span aria-hidden style={{ position: "absolute", top: -5, right: -7, minWidth: 13, height: 13, padding: "0 3px", borderRadius: 999, background: "var(--accent)", color: "var(--accent-fg)", fontSize: 9, fontWeight: 700, display: "grid", placeItems: "center" }}>
+            {neprectene > 9 ? "9+" : neprectene}
+          </span>
+        )}
+      </span>
     </button>
   );
 }
@@ -507,7 +533,7 @@ export function Sidebar({
   const showServiceDropdown = services.length > 0 || isRootOwner;
   /* Samostatný přepínač v panelu: v novém vzhledu jen tomu, kdo má z čeho
      vybírat. Název servisu je u účtu a „Nový servis“ v nabídce účtu. */
-  const ukazPrepinacServisu = maPrepinacServisu({ pocetServisu: services.length, majitelAplikace: isRootOwner, novyVzhled });
+  const ukazPrepinacServisu = maPrepinacServisu({ pocetServisu: services.length, majitelAplikace: isRootOwner });
   const displayName = (userProfile?.nickname?.trim() || userEmail?.split("@")[0] || "Admin").trim() || "Admin";
   const avatarUrl = userProfile?.avatarUrl?.trim() || null;
   const roleLabel = activeService?.role ? ROLE_LABELS[activeService.role] ?? null : null;
@@ -677,7 +703,7 @@ export function Sidebar({
           minWidth: compact ? 16 : 18,
           height: compact ? 16 : 18,
           borderRadius: "var(--radius-pill)",
-          background: "var(--danger)",
+          background: "var(--danger-strong)",
           color: "#fff",
           fontSize: "var(--text-xs)",
           fontWeight: 700,
@@ -694,13 +720,13 @@ export function Sidebar({
     );
   };
 
-  /* Nový vzhled (Nastavení → Rozhraní): hledání a rychlý skok ⌘K / Ctrl+K. */
+  /* Hledání a rychlý skok ⌘K / Ctrl+K – v obou vzhledech. */
   const zkratkaPalety = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl+K";
   const prikazyPalety: Prikaz[] = [
     { klic: "akce:nova-zakazka", nazev: "Nová zakázka", druh: "Akce" },
     ...[...navGroups.flat(), SETTINGS_ITEM].map((n): Prikaz => ({ klic: `nav:${n.key}`, nazev: n.label, druh: "Stránka", zkratka: shortcuts[n.key] ?? null })),
   ];
-  const paleta = novyVzhled ? (
+  const paleta = (
     <PaletaPrikazu
       prikazy={prikazyPalety}
       onVyber={(klic, dotaz) => {
@@ -709,7 +735,7 @@ export function Sidebar({
         else if (klic.startsWith("nav:")) onNavigate(klic.slice(4) as NavKey);
       }}
     />
-  ) : null;
+  );
 
   if (horizontal) {
     const horizontalItems: NavItem[] = [...navGroups.flat(), SETTINGS_ITEM];
@@ -978,7 +1004,7 @@ export function Sidebar({
             pointerEvents: expanded ? "auto" : "none",
           }}
         >
-          <span className="app-lista__popis" style={{ fontWeight: 600, fontSize: "var(--text-base)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: isActive ? "var(--accent)" : "var(--text)" }}>
+          <span className="app-lista__popis" style={{ fontWeight: 600, fontSize: "var(--text-base)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: isActive ? "var(--accent-citelny, var(--accent))" : "var(--text)" }}>
             {item.label}
           </span>
           {shortcut && (
@@ -1338,6 +1364,34 @@ export function Sidebar({
           </div>
         </div>
 
+        {/* Původní vzhled: hledání je malé tlačítko v záhlaví lišty, ať se položky
+            navigace neposunou. Nový vzhled má pro něj vlastní řádek níž. */}
+        {expanded && !novyVzhled && (
+          <button
+            type="button"
+            data-hledat-v-liste=""
+            onClick={() => window.dispatchEvent(new CustomEvent(UDALOST_OTEVRIT_PALETU))}
+            aria-label="Hledat nebo skočit"
+            title={`Hledat nebo skočit · ${zkratkaPalety}`}
+            style={{
+              width: 32,
+              height: 32,
+              flexShrink: 0,
+              border: "1px solid var(--border)",
+              borderRadius: "var(--radius-xs)",
+              background: "var(--panel-2)",
+              color: "var(--muted)",
+              display: "grid",
+              placeItems: "center",
+              cursor: "pointer",
+              transition: "background 0.2s, color 0.2s",
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.color = "var(--accent)"; }}
+            onMouseLeave={(e) => { e.currentTarget.style.color = "var(--muted)"; }}
+          >
+            <SearchIcon size={16} />
+          </button>
+        )}
         {expanded && onTogglePin && (
           <button
             type="button"
@@ -1436,7 +1490,9 @@ export function Sidebar({
       >
         {/* Průvodce a novinky: otazník nad Nastavením, s odznakem neprošlých novinek.
             Křížek vedle (v rozbalené liště) novinky zavře bez procházení průvodců. */}
-        {novyVzhled && <PolozkaOznameni expanded={expanded} />}
+        {/* Nový vzhled má pro Oznámení vlastní řádek. Původní vzhled dostal jen malý
+            zvonek v řádku Průvodce, ať se navigace nad ním neposune ani o řádek. */}
+        {(novyVzhled || !onHelp) && <PolozkaOznameni expanded={expanded} />}
         {onHelp && (
           <div style={{ position: "relative" }}>
           <button
@@ -1477,11 +1533,12 @@ export function Sidebar({
               )}
             </span>
             {expanded && (
-              <span style={{ fontSize: 14, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", paddingRight: helpBadge > 0 && onZavritNovinky ? 28 : 0 }}>
+              <span style={{ fontSize: 14, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", paddingRight: (helpBadge > 0 && onZavritNovinky ? 28 : 0) + (novyVzhled ? 0 : 30) }}>
                 Průvodce{helpBadge > 0 ? ` · ${helpBadge} ${helpBadge === 1 ? "novinka" : "novinky"}` : ""}
               </span>
             )}
           </button>
+          {expanded && !novyVzhled && <ZvonekOznameni vpravo={helpBadge > 0 && onZavritNovinky ? 34 : 6} />}
           {expanded && helpBadge > 0 && onZavritNovinky && (
             <button
               type="button"

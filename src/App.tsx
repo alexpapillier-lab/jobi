@@ -41,8 +41,7 @@ import { spustHlidacFronty } from "./lib/frontaZapisu";
 spustHlidacFronty();
 import { AppTourOverlay, type TourStep } from "./components/AppTourOverlay";
 import { CentrumOznameni } from "./components/CentrumOznameni";
-import { useNovyVzhled } from "./theme/useNovyVzhled";
-import { novyVzhledZVoleb } from "./theme/novyVzhled";
+import { novyVzhledZVoleb, zajistiSamostatnouVolbuVzhledu } from "./theme/novyVzhled";
 import { oznamNovyVzhled } from "./theme/oznameniNovehoVzhledu";
 import { nactiRozdelanehoPruvodce, ulozRozdelanehoPruvodce, type RozdelanyPruvodce } from "./lib/historieHlasek";
 import { NapovedaPanel } from "./components/NapovedaPanel";
@@ -82,7 +81,7 @@ function vychoziPripnuti(ulozene: unknown): boolean {
   }
   return typeof ulozene === "boolean" ? ulozene : false;
 }
-import { loadDocumentsConfigRawFromDB } from "./lib/documentSettings";
+import { ctenarConfiguDokumentu } from "./lib/documentSettings";
 import { useActiveRole } from "./hooks/useActiveRole";
 import { getLogoColors, LOGO_PRESETS } from "./lib/logoPresets";
 import type { LogoPresetId } from "./lib/logoPresets";
@@ -499,7 +498,11 @@ export default function App() {
     // Oznámení o novém vzhledu až po stažení voleb: teprve pak je jisté, že ho
     // člověk neviděl na jiném zařízení a že si nevrátil starý vzhled.
     const ucetZalozen = session.user.created_at;
-    return startPersonalPreferencesSync(() => oznamNovyVzhled(ucetZalozen));
+    return startPersonalPreferencesSync(() => {
+      // Dřívější volba vzhledu se jednou přepíše do vlastního klíče (viz theme/novyVzhled.ts).
+      zajistiSamostatnouVolbuVzhledu();
+      oznamNovyVzhled(ucetZalozen);
+    });
   }, [session?.user?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- datum založení účtu se s uživatelem nemění
 
   // Faktury: nárok servisu A zároveň to, že si je uživatel neskryl.
@@ -541,7 +544,6 @@ export default function App() {
   const [aktivniPruvodce, setAktivniPruvodce] = useState<Pruvodce | null>(null);
   const TOUR_STEPS: TourStep[] = useMemo(() => aktivniPruvodce?.kroky ?? [], [aktivniPruvodce]);
   const stavPruvodcu = useStavPruvodcu();
-  const novyVzhledApp = useNovyVzhled();
   /* Průvodce přerušený tlačítkem „Později“ – nabízí ho centrum oznámení (nový vzhled). */
   const [rozdelanyPruvodce, setRozdelanyPruvodce] = useState<RozdelanyPruvodce | null>(null);
   useEffect(() => { const uid = session?.user?.id; setRozdelanyPruvodce(uid ? nactiRozdelanehoPruvodce(uid) : null); }, [session?.user?.id]);
@@ -718,7 +720,7 @@ export default function App() {
       if (novinky.length === 1) {
         showPersistentToast(`Novinka: ${novinky[0].nazev}`, "info", { actionLabel: "Projít průvodce", onAction: () => spustPruvodce(novinky[0]), subtitle: novinky[0].popis, silent: true, onDismiss: () => zavritNovinky([novinky[0].id]) });
       } else if (novinky.length > 1) {
-        showPersistentToast(`${novinky.length} novinky v jobi`, "info", {
+        showPersistentToast(`${novinky.length} ${novinky.length < 5 ? "novinky" : "novinek"} v jobi`, "info", {
           actionLabel: "Zobrazit",
           onAction: () => {
             setOpenSettingsToSubsection({ category: "app", subsection: "about_help" });
@@ -885,15 +887,17 @@ export default function App() {
 
   // Push services + activeServiceId + documentsConfig (z DB) + companyData + jobidocsLogo + Supabase auth + canManageDocuments do JobiDocs
   useEffect(() => {
-    if (services.length === 0 || !supabase) return;
+    // Web JobiDocs nic neposílá (pushContextToJobiDocs tam hned skončí) – bez
+    // téhle podmínky by každá karta každých 5 s zbytečně stahovala šablony.
+    if (isWeb() || services.length === 0 || !supabase) return;
     const client = supabase;
+    const nactiConfigDokladu = ctenarConfiguDokumentu();
 
     const push = async () => {
-      const [dbConfig, sessionData] = await Promise.all([
-        loadDocumentsConfigRawFromDB(activeServiceId),
+      const [documentsConfig, sessionData] = await Promise.all([
+        nactiConfigDokladu(activeServiceId),
         client.auth.getSession(),
       ]);
-      const documentsConfig = dbConfig?.config ?? null;
       const session = sessionData.data?.session;
       const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
       const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY) as string | undefined;
@@ -2128,7 +2132,8 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
           </div>
         )}
           <ToastContainer />
-          {novyVzhledApp && (
+          {/* Centrum oznámení je v obou vzhledech; otevírá ho položka „Oznámení“ v liště. */}
+          {(
             <CentrumOznameni
               novinky={stavPruvodcu.novinky.map((id) => pruvodciDostupni.find((p) => p.id === id)).filter((p): p is Pruvodce => !!p).map((p) => ({ id: p.id, nazev: p.nazev, popis: p.popis }))}
               rozdelany={(() => { const p = rozdelanyPruvodce ? pruvodciDostupni.find((x) => x.id === rozdelanyPruvodce.id) : null; return p && rozdelanyPruvodce ? { id: p.id, nazev: p.nazev, krok: Math.min(rozdelanyPruvodce.krok, p.kroky.length - 1), celkem: p.kroky.length } : null; })()}

@@ -6,13 +6,14 @@
  *   - CSV s rozpisem DPH po sazbách (jeden řádek na doklad).
  *
  * Koncepty se nevyvážejí nikde – nejsou to doklady. Stornované doklady se
- * do Pohody nevyvážejí (v CSV zůstávají se stavem), stejně jako doklady
- * v cizí měně: export počítá jen s korunami.
+ * do Pohody nevyvážejí (v CSV zůstávají se stavem). Doklady v cizí měně
+ * v dávce jsou, ale bez kurzu – Jobi ho neeviduje.
  *
  * Struktura Pohoda XML odpovídá schématům výrobce
  * (stormware.cz/schema/version_2/invoice.xsd, type.xsd, data.xsd).
  * Skutečný import do Pohody ověřuje účetní.
  */
+import { bunkaCsv } from "../../lib/csv";
 import { computeLine, pocitaSeShora } from "../../lib/invoiceMath";
 import { asKind, asStatus, asZpusobPlatby, KIND_LABELS, STATUS_LABELS, type Invoice, type InvoiceItem, type InvoiceKind } from "./types";
 
@@ -30,9 +31,7 @@ function serazene(polozky: PolozkyDokladu, id: string) {
 // ─── CSV ─────────────────────────────────────────────────────
 
 function csvBunka(v: string): string {
-  // Vzorce v Excelu (=, +, -, @ na začátku) se neprovedou – buňka se brání apostrofem.
-  const bezpecne = /^[=+\-@\t\r]/.test(v) && !/^-?\d/.test(v) ? `'${v}` : v;
-  return /[";\n\r]/.test(bezpecne) ? `"${bezpecne.replace(/"/g, '""')}"` : bezpecne;
+  return bunkaCsv(v);
 }
 
 function csvCislo(n: number, mist = 2): string {
@@ -144,6 +143,8 @@ function xml(v: string | null | undefined, max?: number): string {
   // eslint-disable-next-line no-control-regex
   let s = String(v ?? "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "").trim();
   if (max && s.length > max) s = s.slice(0, max);
+  // Půlka emoji (po zkrácení nebo z cizího textu) není platný znak – Pohoda by odmítla celý soubor.
+  s = s.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]/g, (z) => (z.length === 2 ? z : ""));
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 

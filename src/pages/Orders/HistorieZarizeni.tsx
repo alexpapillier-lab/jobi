@@ -71,7 +71,7 @@ export function HistorieZarizeni({
                 <span style={{ color: "var(--muted)" }}>{x.datum ? formatCZ(x.datum) : ""}</span>
                 {x.typ === "reklamace" && <span style={{ fontSize: 11, fontWeight: 700, padding: "1px 8px", borderRadius: 999, background: "rgba(20,184,166,0.14)", color: "#0f766e" }}>reklamace</span>}
                 {stav && <span style={{ fontSize: 11, fontWeight: 700, padding: "1px 8px", borderRadius: 999, background: stav.bg, color: stav.fg }}>{stav.label}</span>}
-                {zvyraznit && popisekZvyraznene && <span style={{ fontSize: 11, fontWeight: 700, color: "var(--accent)" }}>{popisekZvyraznene}</span>}
+                {zvyraznit && popisekZvyraznene && <span style={{ fontSize: 11, fontWeight: 700, color: "var(--accent-citelny, var(--accent))" }}>{popisekZvyraznene}</span>}
               </span>
               <span style={{ color: "var(--muted)", fontSize: 12 }}>{popis}</span>
             </button>

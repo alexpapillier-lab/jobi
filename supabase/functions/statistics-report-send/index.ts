@@ -217,7 +217,12 @@ async function planovanyBeh(svc: Svc, ted: Date, dryRun: boolean) {
       continue;
     }
     const obdobi = obdobiReportu(nastaveni.frekvence, ted, "predchozi");
-    if (await uzOdeslano(svc, r.service_id, obdobi.klic)) {
+    const odeslanoDrive = await uzOdeslano(svc, r.service_id, obdobi.klic).catch((e) => e instanceof Error ? e : new Error(String(e)));
+    if (odeslanoDrive instanceof Error) {
+      chyby.push({ service_id: r.service_id, chyba: odeslanoDrive.message });
+      continue;
+    }
+    if (odeslanoDrive) {
       preskoceno.push({ service_id: r.service_id, duvod: `už odesláno (${obdobi.klic})` });
       continue;
     }
@@ -255,7 +260,7 @@ async function planovanyBeh(svc: Svc, ted: Date, dryRun: boolean) {
 }
 
 async function uzOdeslano(svc: Svc, serviceId: string, klic: string): Promise<boolean> {
-  const { data } = await svc
+  const { data, error } = await svc
     .from("statistiky_report_odeslani")
     .select("id")
     .eq("service_id", serviceId)
@@ -263,6 +268,8 @@ async function uzOdeslano(svc: Svc, serviceId: string, klic: string): Promise<bo
     .eq("planovane", true)
     .eq("ok", true)
     .limit(1);
+  // Nevíme, jestli už report odešel – vynechat, další běh to zkusí znovu.
+  if (error) throw new Error(`Kontrola odeslaných reportů: ${error.message}`);
   return (data ?? []).length > 0;
 }
 

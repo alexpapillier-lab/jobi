@@ -75,6 +75,7 @@ export function AktualizaceZXlsx({
       <input
         ref={vstup}
         type="file"
+        aria-label="Soubor XLSX k nahrání"
         accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         onChange={(e) => void vyberSoubor(e)}
         disabled={ctu}

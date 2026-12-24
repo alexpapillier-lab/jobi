@@ -269,15 +269,38 @@ export function NovaZakazkaPanel({
     if (!maTelefon || !predemKlic || nazevSms === null) return;
     const druhy = predemKlic.split(",") as typeof predemDruhy;
     setNewDraft((p) => sPredvyplnenymiSouhlasy(p, druhy, (d) => zneniPredvyplnene(d, nazevSms)));
-  }, [maTelefon, predemKlic, nazevSms, setNewDraft]);
+    // Příznak se ruší při výběru zákazníka s jiným číslem – pak se předvyplní znovu.
+  }, [maTelefon, predemKlic, nazevSms, setNewDraft, newDraft.smsSouhlasyPredvyplneno]);
   const kZaskrtnuti = druhyKZaskrtnuti(platne, newDraft.smsSouhlasy);
   /* Nový vzhled (Nastavení → Rozhraní): pruh kroků pod hlavičkou. */
   const novyVzhled = useNovyVzhled();
-  const kroky = novyVzhled ? krokyPrijmu(newDraft, errors) : [];
+  const kroky = krokyPrijmu(newDraft, errors);
   const sjetNaKrok = (cil: string) => {
     if (cil === "nova-dalsi-udaje") setNewOrderMoreOpen(true);
     newOrderBodyRef.current?.querySelector(`[data-tour="${cil}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
+  /* Kroky příjmu jsou v obou vzhledech: nový je má jako řádek pod hlavičkou,
+     původní jako tři malé odznaky v řádku hlavičky – formulář se neposune. */
+  const pruhKroku = (
+    <nav className={`zk-kroky${novyVzhled ? "" : ` zk-kroky--vradku${hasBranches && firmy.length > 0 ? " zk-kroky--jen-kola" : ""}`}`} aria-label="Kroky příjmu">
+      {kroky.map((k, i) => (
+        <button
+          key={k.id}
+          type="button"
+          className="zk-krok"
+          data-stav={k.stav}
+          data-krok={k.id}
+          onClick={() => sjetNaKrok(k.cil)}
+          title={k.stav === "hotovo" ? "Vyplněno – přejít na krok" : k.stav === "nepovinne" ? "Nepovinné – přejít na krok" : "Chybí povinné údaje – přejít na krok"}
+        >
+          <span className="zk-krok__cislo" aria-hidden="true">{k.stav === "hotovo" ? <CheckIcon size={12} /> : i + 1}</span>
+          <span className="zk-krok__nazev">{k.nazev}</span>
+          {k.shrnuti && <span className="zk-krok__shrnuti">{k.shrnuti}</span>}
+          <span className="zk-krok__stav">{k.stav === "hotovo" ? "vyplněno" : k.stav === "nepovinne" ? "nepovinné" : "chybí údaje"}</span>
+        </button>
+      ))}
+    </nav>
+  );
   return createPortal(
     <>
   <div
@@ -304,7 +327,7 @@ export function NovaZakazkaPanel({
   <div
     // Rozdělaná práce: tichá obnova webu (lib/aktualizaceWebu) čeká, dokud je panel otevřený.
     data-jobi-rozdelano={isNewOpen ? "" : undefined}
-    className="zk-prijem"
+    className={`zk-prijem${novyVzhled ? "" : " zk-prijem--puvodni"}`}
     style={{
       position: "fixed",
       // Vystředění okraji, ne translate(-50%, -50%) – viz detail zakázky níž (rozmazaný text ve WebKitu).
@@ -335,7 +358,7 @@ export function NovaZakazkaPanel({
     }}
     onClick={(e) => e.stopPropagation()}
   >
-    <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", position: "sticky", top: 0, left: 0, right: 0, zIndex: 3, background: "var(--panel)", margin: "0 -18px 0", padding: "18px 18px 12px", borderBottom: "1px solid var(--border)", flexWrap: novyVzhled ? "wrap" : undefined }}>
+    <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", position: "sticky", top: 0, left: 0, right: 0, zIndex: 3, background: "linear-gradient(var(--panel), var(--panel)), var(--bg)", margin: "0 -18px 0", padding: "18px 18px 12px", borderBottom: "1px solid var(--border)", flexWrap: novyVzhled ? "wrap" : undefined }}>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontWeight: 950, fontSize: 16, color: "var(--text)" }}>Nová zakázka</div>
         {/* Hlavička je lepivá, takže tenhle popisek na telefonu ukrajoval
@@ -346,6 +369,7 @@ export function NovaZakazkaPanel({
           </div>
         )}
       </div>
+      {!novyVzhled && !isNarrow && pruhKroku}
       {hasBranches && (
         <select
           className="ui-input"
@@ -369,26 +393,7 @@ export function NovaZakazkaPanel({
         auto={firmaPodlePravidel ? { jeVybrana: newDraft.firmaId === undefined, onVyber: () => setNewDraft((p) => { const { firmaId: _f, ...bez } = p; return bez; }) } : undefined}
       />
       <Button variant="soft" iconOnly icon={<XIcon size={16} />} aria-label="Zavřít" title="Zavřít (rozpracované údaje zůstanou uložené)" onClick={closeNewOrder} />
-      {novyVzhled && (
-        <nav className="zk-kroky" aria-label="Kroky příjmu">
-          {kroky.map((k, i) => (
-            <button
-              key={k.id}
-              type="button"
-              className="zk-krok"
-              data-stav={k.stav}
-              data-krok={k.id}
-              onClick={() => sjetNaKrok(k.cil)}
-              title={k.stav === "hotovo" ? "Vyplněno – přejít na krok" : k.stav === "nepovinne" ? "Nepovinné – přejít na krok" : "Chybí povinné údaje – přejít na krok"}
-            >
-              <span className="zk-krok__cislo" aria-hidden="true">{k.stav === "hotovo" ? <CheckIcon size={12} /> : i + 1}</span>
-              <span className="zk-krok__nazev">{k.nazev}</span>
-              {k.shrnuti && <span className="zk-krok__shrnuti">{k.shrnuti}</span>}
-              <span className="zk-krok__stav">{k.stav === "hotovo" ? "vyplněno" : k.stav === "nepovinne" ? "nepovinné" : "chybí údaje"}</span>
-            </button>
-          ))}
-        </nav>
-      )}
+      {novyVzhled && pruhKroku}
     </div>
 
     <div ref={newOrderBodyRef} style={{ marginTop: 14, display: "grid", gap: 14 }}>
@@ -431,7 +436,7 @@ export function NovaZakazkaPanel({
             <div style={{ ...fieldLabel, marginTop: 0 }}>Jméno</div>
             {newDraft.customerId ? (
               <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 12px", border: "1px solid var(--accent)", borderRadius: 12, background: "var(--accent-soft)", minHeight: 40 }}>
-                <span style={{ color: "var(--accent)", display: "inline-flex", flex: "0 0 auto" }}><UserIcon size={15} /></span>
+                <span style={{ color: "var(--accent-citelny, var(--accent))", display: "inline-flex", flex: "0 0 auto" }}><UserIcon size={15} /></span>
                 <div style={{ flex: 1, minWidth: 0, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   <span style={{ fontWeight: 700 }}>{newDraft.customerName.trim() || "Bez jména"}</span>
                   {newDraft.customerPhone.trim() && <span style={{ color: "var(--muted)" }}> · {formatPhoneNumber(newDraft.customerPhone)}</span>}
@@ -444,7 +449,7 @@ export function NovaZakazkaPanel({
                     setCustomerMatchDecision("undecided");
                     setMatchedCustomer(null);
                   }}
-                  style={{ background: "none", border: "none", padding: 0, color: "var(--accent)", fontWeight: 700, fontSize: 12, cursor: "pointer", flex: "0 0 auto" }}
+                  style={{ background: "none", border: "none", padding: 0, color: "var(--accent-citelny, var(--accent))", fontWeight: 700, fontSize: 12, cursor: "pointer", flex: "0 0 auto" }}
                   title="Vybrat jiného zákazníka nebo zadat nového"
                 >
                   Změnit
@@ -1030,7 +1035,7 @@ export function NovaZakazkaPanel({
     </div>
 
     {/* ===== Patička – lepivá ===== */}
-    <div style={{ display: "flex", flexDirection: isNarrow ? "column" : "row", alignItems: isNarrow ? "stretch" : "center", gap: 10, justifyContent: "space-between", position: "sticky", bottom: 0, left: 0, right: 0, zIndex: 3, background: "var(--panel)", margin: "14px -18px 0", padding: 18, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
+    <div style={{ display: "flex", flexDirection: isNarrow ? "column" : "row", alignItems: isNarrow ? "stretch" : "center", gap: 10, justifyContent: "space-between", position: "sticky", bottom: 0, left: 0, right: 0, zIndex: 3, background: "linear-gradient(var(--panel), var(--panel)), var(--bg)", margin: "14px -18px 0", padding: 18, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
       {!isNarrow && <span style={{ fontSize: 12, color: "var(--muted)" }}>Rozpracované údaje se ukládají automaticky</span>}
       <div style={{ display: "flex", alignItems: "center", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
         {submitAttempted && createBlockedReason && (

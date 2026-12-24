@@ -1,3 +1,4 @@
+import { srozumitelnaChyba } from "../../lib/srozumitelnaChyba";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ibanZCislaUctu } from "../../lib/banka";
 import { supabase } from "../../lib/supabaseClient";
@@ -46,7 +47,7 @@ export function PlatbyServisuPanel() {
     const hodnota = ucetPole.trim().replace(/\s+/g, "");
     if (!ibanZCislaUctu(hodnota)) { setChyba("Číslo účtu nejde převést na IBAN – zadejte ho jako 123456789/0100 nebo IBAN."); return; }
     const { error } = await (supabase.from("platby_prijem") as any).upsert({ id: true, ucet: hodnota, updated_at: new Date().toISOString() });
-    if (error) { setChyba(error.message); return; }
+    if (error) { setChyba(srozumitelnaChyba(error.message)); return; }
     setChyba(null);
     setUcet(hodnota);
     setUcetPole(hodnota);
@@ -56,7 +57,7 @@ export function PlatbyServisuPanel() {
     if (!supabase) return;
     // deno-lint-ignore no-explicit-any
     const { data, error } = await (supabase as any).rpc("platby_prehled", { p_obdobi: obdobi });
-    if (error) { setChyba(error.message); setSeznam(null); return; }
+    if (error) { setChyba(srozumitelnaChyba(error.message)); setSeznam(null); return; }
     setChyba(null);
     setSeznam(Array.isArray(data) ? data.map(prevedPlatbu) : []);
     setRozepsane({});

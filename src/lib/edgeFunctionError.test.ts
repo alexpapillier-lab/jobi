@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { kodChybyFunkce, textChybyFunkce } from "./edgeFunctionError";
+import { chybaFunkce, kodChybyFunkce, textChybyFunkce } from "./edgeFunctionError";
 
 const FN_CHYBA = "Edge Function returned a non-2xx status code";
 
@@ -49,5 +49,17 @@ describe("kodChybyFunkce", () => {
     expect(await kodChybyFunkce(httpChyba(JSON.stringify({ error: "x" })))).toBeNull();
     expect(await kodChybyFunkce(httpChyba("<html>", 502))).toBeNull();
     expect(await kodChybyFunkce(new Error("síť"))).toBeNull();
+  });
+});
+
+describe("chybaFunkce", () => {
+  it("nese důvod ze serveru, ne větu o non-2xx", async () => {
+    const err = Object.assign(new Error("Edge Function returned a non-2xx status code"), {
+      context: new Response(JSON.stringify({ error: "Před odesíláním ověřte svůj e-mail." }), { status: 403 }),
+    });
+    expect((await chybaFunkce(err, "x")).message).toBe("Před odesíláním ověřte svůj e-mail.");
+  });
+  it("bez důvodu použije výchozí text", async () => {
+    expect((await chybaFunkce(new Error("Edge Function returned a non-2xx status code"), "Zkuste to znovu.")).message).toBe("Zkuste to znovu.");
   });
 });
