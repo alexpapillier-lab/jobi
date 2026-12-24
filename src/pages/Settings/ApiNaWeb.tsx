@@ -272,12 +272,13 @@ function SkladNaWeb({ activeServiceId, slug, maSklad, rezim, onRezim, bezAdresy 
     if (!activeServiceId || !supabase) return;
     const puvodni = rezim;
     onRezim(novy);
-    const { error } = await (supabase.from("services") as never as { update: (v: unknown) => { eq: (a: string, b: string) => Promise<{ error: { message: string } | null }> } })
+    const { data: zmenene, error } = await (supabase.from("services") as never as { update: (v: unknown) => { eq: (a: string, b: string) => { select: (s: string) => Promise<{ data: unknown[] | null; error: { message: string } | null }> } } })
       .update({ inventory_availability_mode: novy })
-      .eq("id", activeServiceId);
-    if (error) {
+      .eq("id", activeServiceId)
+      .select("id");
+    if (error || !zmenene?.length) {
       onRezim(puvodni);
-      showToast("Režim se nepodařilo uložit: " + error.message, "error");
+      showToast(error ? "Režim se nepodařilo uložit: " + error.message : "Změna se neuložila – nemáte k ní oprávnění, nebo je servis jen pro čtení.", "error");
     } else {
       showToast("Uloženo", "success");
     }

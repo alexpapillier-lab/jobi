@@ -9,10 +9,11 @@ export function useOdmenyAkce(activeServiceId: string | null, data: Prehled | nu
   const rozhodni = useCallback(async (r: RucniOdmena, stav: "schvaleno" | "zamitnuto", duvod?: string) => {
     if (!supabase || !data?.admin) return false;
     // deno-lint-ignore no-explicit-any
-    const { error } = await (supabase as any).from("odmeny_rucni")
+    const { data: zmenene, error } = await (supabase as any).from("odmeny_rucni")
       .update({ stav, duvod_zamitnuti: stav === "zamitnuto" ? (duvod?.trim() || null) : null })
-      .eq("id", r.id);
+      .eq("id", r.id).select("id");
     if (error) { showToast(`Uložení selhalo: ${error.message}`, "error"); return false; }
+    if (!zmenene?.length) { showToast("Odměna se nezměnila – nemáte k tomu oprávnění, nebo ji mezitím někdo smazal.", "error"); void nacti(); return false; }
     showToast(stav === "schvaleno" ? `Odměna pro ${r.jmeno} schválena.` : "Odměna zamítnuta.", "success");
     void nacti();
     return true;

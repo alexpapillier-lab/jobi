@@ -861,8 +861,10 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
 
         let invoiceId: string;
         if (editingId) {
-          const { error } = await typedSupabase.from("invoices").update(payload).eq("id", editingId);
+          const { data: zmenene, error } = await typedSupabase.from("invoices").update(payload).eq("id", editingId).select("id");
           if (error) throw error;
+          // Bez téhle kontroly by se k nezměněné hlavičce přepsaly položky a „uloženo“ by nebyla pravda.
+          if (!zmenene?.length) throw new Error("nemáte k tomu oprávnění");
           invoiceId = editingId;
         } else {
           const { data, error } = await typedSupabase
@@ -1153,8 +1155,9 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
   const deleteInvoice = useCallback(
     async (inv: Invoice) => {
       try {
-        const { error } = await typedSupabase.from("invoices").update({ deleted_at: new Date().toISOString() }).eq("id", inv.id);
+        const { data: smazane, error } = await typedSupabase.from("invoices").update({ deleted_at: new Date().toISOString() }).eq("id", inv.id).select("id");
         if (error) throw error;
+        if (!smazane?.length) throw new Error("nemáte k tomu oprávnění");
         await logEvent(inv.id, "deleted", {});
         showToast("Koncept smazán", "success");
         loadInvoices();
