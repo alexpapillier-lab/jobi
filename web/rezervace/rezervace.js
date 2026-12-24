@@ -13,6 +13,8 @@
   var url = (CONFIG.supabaseUrl || '').replace(/\/$/, '') + '/functions/v1/rezervace-zakaznik?t=' + encodeURIComponent(token);
   var $ = function (id) { return document.getElementById(id); };
   var DNY = ['', 'pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek', 'sobota', 'neděle'];
+  // „V neděli“, „Ve středu“ – den v hlášce o zavřeno.
+  var V_DEN = ['', 'V pondělí', 'V úterý', 'Ve středu', 'Ve čtvrtek', 'V pátek', 'V sobotu', 'V neděli'];
   var data = null;
 
   function nacti(metoda, telo) {
@@ -52,7 +54,7 @@
   function chybaDne(den) {
     var o = data.oteviraci;
     if (!den) return 'Vyberte prosím den.';
-    if (o.dny.indexOf(denVTydnu(den)) === -1) return 'V ' + DNY[denVTydnu(den)] + ' máme zavřeno, vyberte prosím jiný den.';
+    if (o.dny.indexOf(denVTydnu(den)) === -1) return V_DEN[denVTydnu(den)] + ' máme zavřeno, vyberte prosím jiný den.';
     if (o.zavreno.indexOf(den) !== -1) return 'V tento den máme zavřeno (svátek nebo dovolená), vyberte prosím jiný den.';
     return '';
   }
