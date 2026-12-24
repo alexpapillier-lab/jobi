@@ -104,6 +104,7 @@ import {
 } from "./Settings/strukturaNastaveni";
 import { SettingsPageHeader } from "./Settings/components/SettingsPageHeader";
 import { ZacinameSection } from "./Settings/ZacinameSection";
+import { NastaveniNenacteno } from "./Settings/components/NastaveniNenacteno";
 import { useStavNastaveni } from "./Settings/hooks/useStavNastaveni";
 import { SettingsNav } from "./Settings/components/SettingsNav";
 import "./Settings/nastaveni.css";
@@ -462,8 +463,11 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
   
   
   // State for service settings from DB
-  const [_serviceSettingsLoading, setServiceSettingsLoading] = useState(false);
-  const [_serviceSettingsError, setServiceSettingsError] = useState<string | null>(null);
+  const [, setServiceSettingsLoading] = useState(false);
+  const [serviceSettingsError, setServiceSettingsError] = useState<string | null>(null);
+  /** Servis, jehož údaje firmy opravdu dorazily ze serveru. Bez toho se nesmí ukládat (viz saveCompany). */
+  const [firmaNactenaPro, setFirmaNactenaPro] = useState<string | null>(null);
+  const [pokusNacteni, setPokusNacteni] = useState(0);
   const [ordersShowClaimsInList, setOrdersShowClaimsInList] = useState(false);
   const [autoPrintForm, setAutoPrintForm] = useState<{
     ticketListOnCreate: boolean;
@@ -590,8 +594,11 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
 
         if (error) throw error;
 
+        // Mezitím přepnutý servis: tahle odpověď patří tomu předchozímu.
+        if (activeServiceIdRef.current !== activeServiceId) return;
         const config = (data?.config ?? {}) as ServiceConfig;
         if (data?.config) applyServiceConfig(config);
+        setFirmaNactenaPro(activeServiceId);
 
         // Jednorázová migrace: firemní údaje dřív žily jen v localStorage
         // každého zařízení. Když je DB ještě nemá a tady vyplněné jsou,
@@ -622,7 +629,15 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
     };
 
     loadServiceSettings();
-  }, [activeServiceId, applyServiceConfig]);
+  }, [activeServiceId, applyServiceConfig, pokusNacteni]);
+
+  // Po výpadku načíst znovu, jakmile je zařízení zase online.
+  useEffect(() => {
+    if (!serviceSettingsError) return;
+    const znovu = () => setPokusNacteni((n) => n + 1);
+    window.addEventListener("online", znovu);
+    return () => window.removeEventListener("online", znovu);
+  }, [serviceSettingsError]);
 
   // Realtime: firemní údaje a nabídky změněné kolegou/jiným zařízením se
   // propíšou i bez obnovení stránky.
@@ -752,6 +767,8 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
   }, [activeServiceId]);
 
   const saveHodinovaSazba = useCallback(async (text: string): Promise<boolean> => {
+    // Nenačtená sazba je v poli prázdná; pouhé opuštění pole by ji smazalo.
+    if (supabase && activeServiceId && firmaNactenaPro !== activeServiceId) return false;
     if (!activeServiceId || !supabase) return false;
     const cislo = parseFloat(text.replace(",", "."));
     const hodnota = Number.isFinite(cislo) && cislo > 0 ? Math.round(cislo * 100) / 100 : null;
@@ -769,7 +786,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       showToast("Sazbu se nepodařilo uložit", "error");
       return false;
     }
-  }, [activeServiceId]);
+  }, [activeServiceId, firmaNactenaPro]);
 
   /**
    * Výchozí záruka na opravu. Čte ji trigger v databázi při vydání zakázky
@@ -1011,6 +1028,15 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
   };
 
   const saveCompany = async (kde: SekceFirmy = "vse") => {
+    /* Ukládá se celý objekt údajů firmy najednou. Dokud nedorazil ze serveru,
+       je ve formuláři prázdno nebo stará kopie z prohlížeče a uložení by
+       přepsalo IČO, účet i kontakty. */
+    if (supabase && activeServiceId && firmaNactenaPro !== activeServiceId) {
+      const zprava = "Údaje firmy se zatím nenačetly ze serveru, proto je teď nejde uložit. Zkusím je načíst znovu, vaše změny zůstanou.";
+      showToast(zprava, "error");
+      setPokusNacteni((n) => n + 1);
+      throw new Error(zprava);
+    }
     const problem = validateCompany(companyData, kde);
     if (problem) {
       const hlida = kde === "vse" ? [...POLE_SEKCE.service_basic, ...POLE_SEKCE.service_contact] : POLE_SEKCE[kde];
@@ -1130,9 +1156,14 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
         />
       )}
 
+      {serviceSettingsError && ["start_overview", "service_basic", "service_contact", "orders_prace", "orders_reklamace"].includes(section.subsection) && (
+        <NastaveniNenacteno onZnovu={() => setPokusNacteni((n) => n + 1)} />
+      )}
+
       {section.subsection === "start_overview" && (
         <ZacinameSection
-          polozky={stavNastaveni.polozky}
+          // Bez načtených údajů by přehled tvrdil „Chybí“ i u vyplněných věcí.
+          polozky={serviceSettingsError ? [] : stavNastaveni.polozky}
           skupiny={categories}
           onOtevrit={(sub) => requestSection(sectionFor(sub))}
           muzeSpravovat={!!isAdmin}
@@ -2642,6 +2673,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                     step={1}
                     value={zarukaSpotrebitelText}
                     onChange={(e) => setZarukaSpotrebitelText(e.target.value)}
+                    disabled={!!supabase && firmaNactenaPro !== activeServiceId}
                     onBlur={(e) => { void saveZarukaOpravy("spotrebitel", e.target.value).then((ok) => { if (ok) hintZaruka.show(); }); }}
                     aria-label="Výchozí záruka na opravu pro spotřebitele v měsících"
                     unit="měsíců"
@@ -2661,6 +2693,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                     step={1}
                     value={zarukaFirmaText}
                     onChange={(e) => setZarukaFirmaText(e.target.value)}
+                    disabled={!!supabase && firmaNactenaPro !== activeServiceId}
                     onBlur={(e) => { void saveZarukaOpravy("firma", e.target.value).then((ok) => { if (ok) hintZaruka.show(); }); }}
                     aria-label="Výchozí záruka na opravu pro firmu v měsících"
                     unit="měsíců"
@@ -2735,6 +2768,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                     step={10}
                     value={hodinovaSazbaText}
                     onChange={(e) => setHodinovaSazbaText(e.target.value)}
+                    disabled={!!supabase && firmaNactenaPro !== activeServiceId}
                     onBlur={(e) => { void saveHodinovaSazba(e.target.value).then((ok) => { if (ok) hintSazba.show(); }); }}
                     placeholder="800"
                     aria-label="Výchozí hodinová sazba v Kč za hodinu"

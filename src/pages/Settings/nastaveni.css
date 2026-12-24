@@ -314,3 +314,6 @@
   .nast-nahradni-nove > :first-child { grid-column: 1 / -1; }
   .nast-nahradni-radek { grid-template-columns: minmax(0, 1fr) auto !important; }
 }
+
+/* Výpadek při načítání nastavení servisu. */
+.nast-vypadek { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--danger-soft); color: var(--text); font-size: var(--text-base); }

@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { Button, Card, Field, Input, SettingRow, SettingRows, Switch } from "../../components/ui";
 import { showToast } from "../../components/Toast";
-import { mergeServiceConfig } from "../../lib/serviceSettingsSync";
+import { NastaveniNenacteno } from "./components/NastaveniNenacteno";
+import { mergeServiceConfig, UDALOST_ZMENY_CONFIGU } from "../../lib/serviceSettingsSync";
 import {
   chybaVlastnihoDovetku,
   chybaVlastnihoPodpisu,
@@ -40,6 +41,8 @@ export function SmsDoplnkySection({ serviceId }: { serviceId: string }) {
   }, [draft, nazev]);
 
   if (!nastaveni || !draft || !nahled) return null;
+  // Událost změny nastavení je zároveň pokyn, aby si ho useSmsNastaveni načetl znovu.
+  if (nastaveni.nenacteno) return <NastaveniNenacteno co="Podpis a odhlášení v SMS" onZnovu={() => window.dispatchEvent(new CustomEvent(UDALOST_ZMENY_CONFIGU, { detail: { serviceId, patch: {} } }))} />;
 
   const chybaPodpisu = chybaVlastnihoPodpisu(draft.podpisText);
   const chybaDovetku = chybaVlastnihoDovetku(draft.stopText);
