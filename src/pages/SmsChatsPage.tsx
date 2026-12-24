@@ -360,7 +360,7 @@ export default function SmsChatsPage({ activeServiceId, viditelna = true, onOpen
                       className={["sms-radek", r.id === vybranyId ? "sms-radek--vybrany" : "", r.neprectene > 0 ? "sms-radek--neprectene" : ""].filter(Boolean).join(" ")}
                       onClick={() => vybrat(r)}
                     >
-                      <span className="sms-kolecko" style={{ background: r.zobrazene_jmeno ? barvaKolecka(r.id) : "var(--muted)" }} aria-hidden>
+                      <span className="sms-kolecko" style={{ background: r.zobrazene_jmeno ? barvaKolecka(r.id) : "#5b6672" }} aria-hidden>
                         {inicialy(r.zobrazene_jmeno)}
                       </span>
                       <span className="sms-radek__tx">
@@ -494,7 +494,7 @@ function OtevrenyChat({ radek, synthetic, serviceId, isNarrow, stav, onZpet, onO
         {isNarrow ? (
           <Button variant="ghost" iconOnly icon={<span aria-hidden>←</span>} aria-label="Zpět na seznam konverzací" onClick={onZpet} style={{ minWidth: "var(--touch-min)", minHeight: "var(--touch-min)", fontSize: "var(--text-lg)" }} />
         ) : (
-          <span className="sms-kolecko" style={{ background: zobrazeneJmeno && radek ? barvaKolecka(radek.id) : "var(--muted)" }} aria-hidden>{inicialy(zobrazeneJmeno)}</span>
+          <span className="sms-kolecko" style={{ background: zobrazeneJmeno && radek ? barvaKolecka(radek.id) : "#5b6672" }} aria-hidden>{inicialy(zobrazeneJmeno)}</span>
         )}
         <div className="sms-chat__kdo">
           <div className="sms-chat__jmeno" data-testid="sms-chat-jmeno">{jmeno}</div>

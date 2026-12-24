@@ -75,12 +75,12 @@
   font-weight: 700; font-size: 13px; color: #fff; user-select: none;
 }
 .zk-avatar--velky { width: 56px; height: 56px; font-size: 19px; }
-.zk-avatar[data-barva="1"] { background: #5b7cf0; }
-.zk-avatar[data-barva="2"] { background: #2e9e78; }
-.zk-avatar[data-barva="3"] { background: #d9822b; }
-.zk-avatar[data-barva="4"] { background: #8a63d2; }
-.zk-avatar[data-barva="5"] { background: #d0567a; }
-.zk-avatar[data-barva="6"] { background: #4a9bc1; }
+.zk-avatar[data-barva="1"] { background: #4167ee; }
+.zk-avatar[data-barva="2"] { background: #268262; }
+.zk-avatar[data-barva="3"] { background: #a7621e; }
+.zk-avatar[data-barva="4"] { background: #845bd0; }
+.zk-avatar[data-barva="5"] { background: #ca4068; }
+.zk-avatar[data-barva="6"] { background: #357a9b; }
 
 .zk-stitek { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: var(--radius-pill); white-space: nowrap; }
 .zk-stitek--otevrena { background: var(--accent-soft); color: var(--accent-citelny, var(--accent)); }
