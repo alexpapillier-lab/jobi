@@ -18,6 +18,7 @@ import { ulozNaPozdeji, jeTrvalaChyba } from "../lib/frontaZapisu";
 import { usePodepsaneFotky } from "../hooks/usePodepsaneFotky";
 import { normalizePhone } from "../lib/phone";
 import { STORAGE_KEYS } from "../constants/storageKeys";
+import { zmenyReklamace } from "./Orders/zmenyReklamace";
 import { useOrderActions } from "./Orders/hooks/useOrderActions";
 import { useStatusActionsMap, runStatusChangeAutomations, runTicketCreatedAutomations } from "./Orders/hooks/useAutomations";
 import { type WarrantyClaimRow, useWarrantyClaims } from "./Orders/hooks/useWarrantyClaims";
@@ -1518,6 +1519,9 @@ export default function Orders({
     }
   };
 
+  const setClaimStatusRef = useRef(setClaimStatus);
+  setClaimStatusRef.current = setClaimStatus;
+
   const startEditingClaim = useCallback(() => {
     if (!detailedClaim) return;
     const formular = {
@@ -1555,31 +1559,21 @@ export default function Orders({
      * z chvíle, kdy se úpravy otevřely, by zákrok přidaný mezitím přepsal.
      */
     if (!(await ulozZakrokyHned())) return false;
-    const payload: Record<string, unknown> = {};
-    const c = { ...detailedClaim, ...editedClaim };
-    if (c.customer_name !== undefined) payload.customer_name = c.customer_name || null;
-    if (c.customer_phone !== undefined) payload.customer_phone = c.customer_phone || null;
-    if (c.customer_email !== undefined) payload.customer_email = c.customer_email || null;
-    if (c.customer_address_street !== undefined) payload.customer_address_street = c.customer_address_street || null;
-    if (c.customer_address_city !== undefined) payload.customer_address_city = c.customer_address_city || null;
-    if (c.customer_address_zip !== undefined) payload.customer_address_zip = c.customer_address_zip || null;
-    if (c.customer_company !== undefined) payload.customer_company = c.customer_company || null;
-    if (c.customer_ico !== undefined) payload.customer_ico = c.customer_ico || null;
-    if (c.customer_info !== undefined) payload.customer_info = c.customer_info || null;
-    if (c.device_label !== undefined) payload.device_label = c.device_label || null;
-    if (c.device_serial !== undefined) payload.device_serial = c.device_serial || null;
-    if (c.device_brand !== undefined) payload.device_brand = c.device_brand || null;
-    if (c.device_model !== undefined) payload.device_model = c.device_model || null;
-    if (c.device_condition !== undefined) payload.device_condition = c.device_condition || null;
-    if (c.device_accessories !== undefined) payload.device_accessories = c.device_accessories || null;
-    if (c.device_note !== undefined) payload.device_note = c.device_note || null;
-    if (c.device_passcode !== undefined) payload.device_passcode = c.device_passcode || null;
-    if (c.notes !== undefined) payload.notes = c.notes || "";
-    if (c.status !== undefined) payload.status = c.status;
-    if ("expected_completion_at" in c && (c as any).expected_completion_at !== undefined) payload.expected_completion_at = (c as any).expected_completion_at;
-    const updated = await updateClaim(detailedClaim.id, payload as any, detailedClaim.code ?? undefined);
-    if (!updated) return false;
-    setCloudClaims((prev) => prev.map((cl) => (cl.id === detailedClaim.id ? { ...cl, ...updated } : cl)));
+    /*
+     * Jen pole, která se ve formuláři opravdu změnila. Celý formulář by přepsal
+     * i to, co mezitím udělal kolega: vrátil by starý stav u reklamace, kterou
+     * právě dokončil nebo převedl na zakázku.
+     */
+    const { status, ...payload } = zmenyReklamace(formularReklamaceRef.current as Record<string, unknown> | null, editedClaim as Record<string, unknown>);
+    if (Object.keys(payload).length > 0) {
+      // Úspěch hlásí volající („Změny uloženy“), druhá hláška by byla navíc.
+      const updated = await updateClaim(detailedClaim.id, payload as any, detailedClaim.code ?? undefined, { tiche: true });
+      if (!updated) return false;
+      setCloudClaims((prev) => prev.map((cl) => (cl.id === detailedClaim.id ? { ...cl, ...updated } : cl)));
+    }
+    /* Stav jde stejnou cestou jako přepínač v hlavičce: datum dokončení,
+       automatický tisk a zámek reklamace převedené na zakázku. */
+    if (typeof status === "string") await setClaimStatusRef.current(detailedClaim.id, status);
     setIsEditingClaim(false);
     setEditedClaim({});
     return true;
