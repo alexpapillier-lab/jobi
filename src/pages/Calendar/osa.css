@@ -91,5 +91,5 @@
 .kl .kl-pruh { flex-shrink: 0; }
 /* Záhlaví dne drží při posunu nahoře. V původním vzhledu je --panel-2
    průsvitné, proto pod ním leží plná barva pozadí – karty neprosvítají. */
-.kl .osa-hl { background-image: linear-gradient(var(--panel-2), var(--panel-2)); background-color: var(--bg, #fff); }
-.kl .osa-kdo { background-image: linear-gradient(var(--panel), var(--panel)); background-color: var(--bg, #fff); }
+.kl .osa-hl { background: linear-gradient(var(--panel-2), var(--panel-2)), var(--bg); }
+.kl .osa-kdo { background: linear-gradient(var(--panel), var(--panel)), var(--bg); }

@@ -24,6 +24,8 @@ import "./styles/kalibr-zakazky.css";
 import "./styles/kalibr-detail.css";
 import "./styles/kalibr-kostra.css";
 import "./styles/kalibr-stranky.css";
+// Osa Kalendáře po dnech – společná pro oba vzhledy; stojí na místě dřívějšího kalibr-kalendar.css.
+import "./pages/Calendar/osa.css";
 import "./styles/mobile.css";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { zapniObnovuPoChybeModulu } from "./lib/aktualizaceWebu";
