@@ -66,7 +66,9 @@ export function useObjednavky(activeServiceId: string | null, upozornitNaNove = 
     const onViditelnost = () => { if (document.visibilityState === "visible") void nacti(); };
     window.addEventListener("jobsheet:objednavky-zmena", onZmena);
     document.addEventListener("visibilitychange", onViditelnost);
-    const interval = window.setInterval(() => void nacti(), 60_000);
+    // Skrytá karta se neptá – při návratu do okna se načte hned (onViditelnost) a nové
+    // objednávky hlásí realtime.
+    const interval = window.setInterval(() => { if (document.visibilityState === "visible") void nacti(); }, 60_000);
     return () => {
       odhlasit();
       window.removeEventListener("jobsheet:objednavky-zmena", onZmena);
