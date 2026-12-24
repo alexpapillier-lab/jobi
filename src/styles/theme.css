@@ -1271,5 +1271,6 @@ button:active:not(:disabled), a:active, [role="button"]:active {
 .chat-nova__seznam button > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-nova__seznam p { margin: 8px; font-size: 13px; color: var(--muted); }
 .chat-nova__okno small { display: block; padding: 4px 8px 2px; font-size: 12px; color: var(--muted); }
-/* Původní vzhled má --panel průsvitný; centrum oznámení leží nad obsahem, proto plný podklad. */
-.oz { background: linear-gradient(var(--panel), var(--panel)), var(--bg); }
+/* Původní vzhled má --panel průsvitný (v barevných motivech jen 40 %); centrum oznámení
+   i výběr „Nová zpráva“ leží nad obsahem, proto plný podklad. */
+.oz, .chat-nova__okno { background: linear-gradient(var(--panel), var(--panel)), var(--bg); }

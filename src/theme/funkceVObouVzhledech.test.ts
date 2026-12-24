@@ -57,6 +57,7 @@ describe("funkce jsou v původním i novém vzhledu", () => {
     const osa = cti("pages/Calendar/osa.css");
     expect(osa).toContain(".kl .osa-karta");
     expect(osa).not.toContain("data-ui");
+  });
 
   it("šipky předchozí / další jsou u Zákazníků i Skladu v obou vzhledech", () => {
     for (const soubor of ["pages/Customers.tsx", "pages/Inventory.tsx"]) {
