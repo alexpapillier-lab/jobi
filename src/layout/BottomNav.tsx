@@ -77,6 +77,9 @@ export type BottomNavProps = {
   pocetKonceptu?: number;
 };
 
+/** Původní vzhled má --panel průsvitný (v barevných motivech jen 40 %); přes popisky lišty by prosvítal obsah stránky. */
+const PLNY_PANEL = "linear-gradient(var(--panel), var(--panel)), var(--bg)";
+
 export function BottomNav({
   active,
   onNavigate,
@@ -238,7 +241,7 @@ export function BottomNav({
               left: 0,
               right: 0,
               bottom: `calc(var(--bottom-nav-h) + var(--safe-bottom))`,
-              background: "var(--panel)",
+              background: PLNY_PANEL,
               backdropFilter: "var(--blur)",
               WebkitBackdropFilter: "var(--blur)",
               borderTop: "1px solid var(--border)",
@@ -462,7 +465,7 @@ export function BottomNav({
           right: 0,
           height: `calc(var(--bottom-nav-h) + var(--safe-bottom))`,
           paddingBottom: "var(--safe-bottom)",
-          background: "var(--panel)",
+          background: PLNY_PANEL,
           backdropFilter: "var(--blur)",
           WebkitBackdropFilter: "var(--blur)",
           borderTop: "1px solid var(--border)",
