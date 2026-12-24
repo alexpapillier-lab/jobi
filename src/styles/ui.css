@@ -83,7 +83,7 @@
    nejvýraznější prvek na obrazovce vedle "Uložit". Zčervená až na hover. */
 .ui-btn--danger {
   background: transparent;
-  color: var(--danger);
+  color: var(--danger-text);
   border-color: var(--border);
 }
 .ui-btn--danger:hover:not(:disabled) { background: var(--danger-soft); border-color: var(--danger); }
@@ -251,6 +251,7 @@
  * modifikátorem, aby se u něj nic neposunulo.
  */
 .ui-label {
+  display: block;
   color: var(--muted);
   font-size: var(--text-sm);
 }

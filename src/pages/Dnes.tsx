@@ -301,7 +301,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
                   onClick={() => pozadejFiltrDlouho(z.stav)}
                   titulek={m?.label ?? z.stav}
                   podtitulek={`limit ${pocetDni(limit)} · nejdéle ${pocetDni(z.nejdeleDni)}`}
-                  vpravo={<span style={{ minWidth: 22, padding: "1px var(--space-2)", borderRadius: "var(--radius-pill)", background: "var(--danger)", color: "#fff", fontSize: "var(--text-xs)", fontWeight: 800, textAlign: "center" }}>{z.pocet}</span>}
+                  vpravo={<span style={{ minWidth: 22, padding: "1px var(--space-2)", borderRadius: "var(--radius-pill)", background: "var(--danger-strong)", color: "#fff", fontSize: "var(--text-xs)", fontWeight: 800, textAlign: "center" }}>{z.pocet}</span>}
                   title={`Zobrazit zakázky ve stavu „${m?.label ?? z.stav}“ po limitu`}
                 />
               );
@@ -552,7 +552,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
                 onClick={() => otevriChat({ kanal: k.kanal })}
                 titulek={k.nazev}
                 podtitulek={k.kanal.startsWith("dm:") ? "Soukromá zpráva" : k.kanal.startsWith("pobocka:") ? "Pobočka" : "Celý servis"}
-                vpravo={<span style={{ minWidth: 22, padding: "1px var(--space-2)", borderRadius: "var(--radius-pill)", background: "var(--danger)", color: "#fff", fontSize: "var(--text-xs)", fontWeight: 800, textAlign: "center" }}>{k.pocet > 99 ? "99+" : k.pocet}</span>}
+                vpravo={<span style={{ minWidth: 22, padding: "1px var(--space-2)", borderRadius: "var(--radius-pill)", background: "var(--danger-strong)", color: "#fff", fontSize: "var(--text-xs)", fontWeight: 800, textAlign: "center" }}>{k.pocet > 99 ? "99+" : k.pocet}</span>}
                 title="Otevřít kanál v chatu"
               />
             ))}

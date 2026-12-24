@@ -15,7 +15,7 @@
 .sms-zalozky { margin: 0 var(--space-3) var(--space-2); }
 .sms-zalozky .ui-segmented { width: 100%; }
 .sms-zalozky .ui-segmented > button { flex: 1; }
-.sms-zalozka-pocet { display: inline-flex; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 4px; border-radius: var(--radius-pill); background: var(--danger); color: #fff; font-size: 11px; font-weight: 800; align-items: center; justify-content: center; }
+.sms-zalozka-pocet { display: inline-flex; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 4px; border-radius: var(--radius-pill); background: var(--danger-strong); color: #fff; font-size: 11px; font-weight: 800; align-items: center; justify-content: center; }
 .sms-radky { flex: 1; min-height: 0; overflow-y: auto; border-top: 1px solid var(--border); }
 
 .sms-radek { display: flex; gap: var(--space-3); width: 100%; padding: 10px var(--space-3); border: none; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); text-align: left; font: inherit; cursor: pointer; }
@@ -33,7 +33,7 @@
 .sms-radek--neprectene .sms-radek__jmeno, .sms-radek--neprectene .sms-radek__nahled { font-weight: 800; color: var(--text); }
 .sms-radek--neprectene .sms-radek__cas { color: var(--accent); font-weight: 800; }
 
-.sms-odznak { flex: 0 0 auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--danger); color: #fff; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+.sms-odznak { flex: 0 0 auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--danger-strong); color: #fff; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
 .sms-kod { font-size: 11px; color: var(--muted); background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius-xs); padding: 0 6px; }
 .sms-nedoruceno { font-size: 11px; font-weight: 700; color: var(--danger-text); }
 

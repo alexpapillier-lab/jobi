@@ -358,6 +358,7 @@ export function UpravaZakazky({
                   <div style={fieldLabel}>Datum nákupu</div>
                   <input
                     type="date"
+                    aria-label="Datum nákupu"
                     value={editedTicket.purchaseDate || ""}
                     max={new Date().toISOString().slice(0, 10)}
                     onChange={(e) => setEditedTicket((p) => ({ ...p, purchaseDate: e.target.value }))}

@@ -186,7 +186,7 @@ export function BottomNav({
               height: 16,
               padding: "0 4px",
               borderRadius: 8,
-              background: "var(--danger)",
+              background: "var(--danger-strong)",
               color: "#fff",
               fontSize: 10,
               fontWeight: 700,

@@ -722,7 +722,7 @@ export default function App() {
       if (novinky.length === 1) {
         showPersistentToast(`Novinka: ${novinky[0].nazev}`, "info", { actionLabel: "Projít průvodce", onAction: () => spustPruvodce(novinky[0]), subtitle: novinky[0].popis, silent: true, onDismiss: () => zavritNovinky([novinky[0].id]) });
       } else if (novinky.length > 1) {
-        showPersistentToast(`${novinky.length} novinky v jobi`, "info", {
+        showPersistentToast(`${novinky.length} ${novinky.length < 5 ? "novinky" : "novinek"} v jobi`, "info", {
           actionLabel: "Zobrazit",
           onAction: () => {
             setOpenSettingsToSubsection({ category: "app", subsection: "about_help" });

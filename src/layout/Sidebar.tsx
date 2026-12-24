@@ -677,7 +677,7 @@ export function Sidebar({
           minWidth: compact ? 16 : 18,
           height: compact ? 16 : 18,
           borderRadius: "var(--radius-pill)",
-          background: "var(--danger)",
+          background: "var(--danger-strong)",
           color: "#fff",
           fontSize: "var(--text-xs)",
           fontWeight: 700,

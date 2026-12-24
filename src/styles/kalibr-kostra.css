@@ -234,7 +234,7 @@ html[data-ui="kalibr"] .app-spodni__odznak {
   height: 18px;
   padding: 0 4px;
   border-radius: 999px;
-  background: var(--danger);
+  background: var(--danger-strong);
   color: #fff;
   font-size: 11px;
   font-weight: 600;

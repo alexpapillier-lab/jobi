@@ -444,6 +444,7 @@ export function NovaZakazkaZarizeni({
                             <div style={{ ...fieldLabel, marginTop: 0 }}>Datum nákupu</div>
                             <input
                               type="date"
+                              aria-label="Datum nákupu"
                               value={dev.purchaseDate}
                               max={new Date().toISOString().slice(0, 10)}
                               onChange={(e) =>
