@@ -262,7 +262,7 @@ export function HistorieZakazkyModal({ entries, loading, error, expandedId, setE
                               border: "1px solid var(--border)",
                               borderRadius: 6,
                               background: "var(--bg)",
-                              color: "var(--accent)",
+                              color: "var(--accent-citelny, var(--accent))",
                               fontSize: 11,
                               fontWeight: 600,
                               cursor: "pointer",

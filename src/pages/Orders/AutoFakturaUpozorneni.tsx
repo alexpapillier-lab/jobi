@@ -45,7 +45,7 @@ export function AutoFakturaUpozorneni({
         <span>Automaticky připraven koncept faktury{v.cislo ? ` ${v.cislo}` : ""}{v.zprava ? ` – ${v.zprava}` : ""}.</span>
         {onOpenInvoice && (
           <button type="button" onClick={() => onOpenInvoice(id)}
-            style={{ background: "none", border: 0, padding: 0, color: "var(--accent)", fontWeight: 700, cursor: "pointer", fontSize: 13 }}>
+            style={{ background: "none", border: 0, padding: 0, color: "var(--accent-citelny, var(--accent))", fontWeight: 700, cursor: "pointer", fontSize: 13 }}>
             Zkontrolovat
           </button>
         )}

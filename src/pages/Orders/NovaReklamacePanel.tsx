@@ -170,7 +170,7 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
                 type="button"
                 onClick={() => set("objednavka", null)}
                 title="Reklamace se založí, objednávka zůstane v příchozích"
-                style={{ fontSize: 12, color: "var(--accent)", background: "none", border: "none", cursor: "pointer", padding: 4, fontWeight: 700 }}
+                style={{ fontSize: 12, color: "var(--accent-citelny, var(--accent))", background: "none", border: "none", cursor: "pointer", padding: 4, fontWeight: 700 }}
               >
                 Odpojit objednávku
               </button>
@@ -202,7 +202,7 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
                     Zakázka: <strong style={{ color: "var(--text)" }}>{k.zdroj.kod ?? "—"}</strong>
                     {r.nacitamZdroj && " · načítám…"}
                   </span>
-                  <button type="button" onClick={r.zpetNaVyber} style={{ fontSize: 12, color: "var(--accent)", background: "none", border: "none", cursor: "pointer", padding: 4, fontWeight: 700 }}>
+                  <button type="button" onClick={r.zpetNaVyber} style={{ fontSize: 12, color: "var(--accent-citelny, var(--accent))", background: "none", border: "none", cursor: "pointer", padding: 4, fontWeight: 700 }}>
                     Zpět na výběr
                   </button>
                 </div>
@@ -257,7 +257,7 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
             ) : k.bezZakazky ? (
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <span style={{ fontSize: 13, color: "var(--muted)" }}>Bez propojení na zakázku – zákazníka a zařízení vyplňte ručně.</span>
-                <button type="button" onClick={r.zpetNaVyber} style={{ fontSize: 12, color: "var(--accent)", background: "none", border: "none", cursor: "pointer", padding: 4, fontWeight: 700 }}>
+                <button type="button" onClick={r.zpetNaVyber} style={{ fontSize: 12, color: "var(--accent-citelny, var(--accent))", background: "none", border: "none", cursor: "pointer", padding: 4, fontWeight: 700 }}>
                   Zpět na výběr
                 </button>
               </div>
@@ -314,9 +314,9 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
                 <div style={{ ...fieldLabel, marginTop: 0 }}>Jméno</div>
                 {k.customerId ? (
                   <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 12px", border: "1px solid var(--accent)", borderRadius: 12, background: "var(--accent-soft)", minHeight: 40 }}>
-                    <span style={{ color: "var(--accent)", display: "inline-flex" }}><UserIcon size={15} /></span>
+                    <span style={{ color: "var(--accent-citelny, var(--accent))", display: "inline-flex" }}><UserIcon size={15} /></span>
                     <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{k.customerName.trim() || "Bez jména"}</span>
-                    <button type="button" onClick={() => set("customerId", null)} title="Odpojit kartu zákazníka a upravit údaje ručně" style={{ background: "none", border: "none", padding: 0, color: "var(--accent)", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>
+                    <button type="button" onClick={() => set("customerId", null)} title="Odpojit kartu zákazníka a upravit údaje ručně" style={{ background: "none", border: "none", padding: 0, color: "var(--accent-citelny, var(--accent))", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>
                       Změnit
                     </button>
                   </div>
@@ -450,7 +450,7 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
                   {k.terminVyrizeni ? "" : "Nevyplněno = zákonná lhůta. "}
                   Ze zákona do {LHUTA_VYRIZENI_DNI} dnů od přijetí, tj. {formatCZ(lhuta)}.
                   {k.terminVyrizeni && (
-                    <> {" "}<button type="button" onClick={() => set("terminVyrizeni", null)} style={{ background: "none", border: "none", padding: 0, color: "var(--accent)", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>Použít zákonnou lhůtu</button></>
+                    <> {" "}<button type="button" onClick={() => set("terminVyrizeni", null)} style={{ background: "none", border: "none", padding: 0, color: "var(--accent-citelny, var(--accent))", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>Použít zákonnou lhůtu</button></>
                   )}
                 </div>
               </div>

@@ -1004,7 +1004,7 @@ export function Sidebar({
             pointerEvents: expanded ? "auto" : "none",
           }}
         >
-          <span className="app-lista__popis" style={{ fontWeight: 600, fontSize: "var(--text-base)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: isActive ? "var(--accent)" : "var(--text)" }}>
+          <span className="app-lista__popis" style={{ fontWeight: 600, fontSize: "var(--text-base)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: isActive ? "var(--accent-citelny, var(--accent))" : "var(--text)" }}>
             {item.label}
           </span>
           {shortcut && (

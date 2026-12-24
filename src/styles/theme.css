@@ -430,6 +430,44 @@
   color-scheme: light;
 }
 
+/* Stavové barvy textu v tmavých barevných motivech. Do 24. 12. 2026 se dědily
+   tmavé odstíny určené pro bílé pozadí, takže „Zaplaceno“ nebo „Chybí“ nebylo
+   na barevném panelu vidět (kontrast 1,0–1,6:1). */
+[data-theme="blue"],
+[data-theme="green"],
+[data-theme="orange"],
+[data-theme="purple"],
+[data-theme="pink"] {
+  --danger-text: #fecaca;
+  --warning-text: #fed7aa;
+  --success-text: #bbf7d0;
+  --info-text: #bae6fd;
+}
+
+/* Text v barvě motivu na světle podbarvené ploše (vybraná položka menu, přepínač,
+   filtr). Samotný --accent je na písmo moc bledý, proto tmavší – v tmavých
+   motivech světlejší – odstín téže barvy. Kde není, platí --accent. */
+[data-theme="paper-mint"] { --accent-citelny: #0f766e; }
+[data-theme="sand-ink"] { --accent-citelny: #92400e; }
+[data-theme="light-blue"] { --accent-citelny: #0369a1; }
+[data-theme="light-green"] { --accent-citelny: #166534; }
+[data-theme="light-orange"] { --accent-citelny: #9a3412; }
+[data-theme="light-purple"] { --accent-citelny: #6d28d9; }
+[data-theme="light-pink"] { --accent-citelny: #be185d; }
+[data-theme="blue"] { --accent-citelny: #bae6fd; }
+[data-theme="green"] { --accent-citelny: #bbf7d0; }
+[data-theme="orange"] { --accent-citelny: #ffedd5; }
+[data-theme="purple"] { --accent-citelny: #ddd6fe; }
+[data-theme="pink"] { --accent-citelny: #fbcfe8; }
+
+/* Hlavní tlačítko nese bílý text; na těchto odstínech měl kontrast jen 2,6–3,2:1.
+   Táž barva, o stupeň tmavší. (Nový vzhled má vlastní pravidlo.) */
+html[data-theme="paper-mint"]:not([data-ui="kalibr"]) .ui-btn--primary { background: linear-gradient(135deg, #0d9488, #0f766e); }
+html[data-theme="sand-ink"]:not([data-ui="kalibr"]) .ui-btn--primary { background: linear-gradient(135deg, #b45309, #92400e); }
+html[data-theme$="green"]:not([data-ui="kalibr"]) .ui-btn--primary { background: linear-gradient(135deg, #15803d, #166534); }
+html[data-theme$="orange"]:not([data-ui="kalibr"]) .ui-btn--primary { background: linear-gradient(135deg, #c2410c, #9a3412); }
+html[data-theme="dark"]:not([data-ui="kalibr"]) .ui-btn--primary { background: linear-gradient(135deg, #3b82f6, #2563eb); }
+
 /* Synthwave: tlačítka a panely = tenká neonová linie, ne velký glow */
 
 /* ========== Světlá témata (Paper Mint, Sand & Ink, Sky Blueprint, Lilac Frost) ========== */
