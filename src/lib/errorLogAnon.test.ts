@@ -48,4 +48,15 @@ describe("logError bez přihlášení", () => {
     await logError({ code: "ui.jiny_kod", error: "Něco selhalo", serviceId: "s-cizi" });
     expect(insert.mock.calls.map(([z]) => z.service_id)).toEqual(["s-cizi", null]);
   });
+
+  it("databáze odmítá všechno: chyba se neztratí, jde přes server i s kódem odmítnutí", async () => {
+    uzivatel = "u1";
+    insert.mockResolvedValue({ error: { code: "42501" } });
+    await logError({ code: "ui.odmitnuty_zapis", error: "Něco selhalo", serviceId: "s1" });
+    insert.mockResolvedValue({ error: null });
+    expect(insert).toHaveBeenCalledTimes(2);
+    const [nazev, volby] = invoke.mock.calls[0] as unknown as [string, { body: { context: Record<string, unknown> } }];
+    expect(nazev).toBe("error-log-anon");
+    expect(volby.body.context.zapis_odmitnut).toBe("42501");
+  });
 });
