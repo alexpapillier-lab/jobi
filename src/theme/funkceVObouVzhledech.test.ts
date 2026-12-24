@@ -33,6 +33,21 @@ describe("funkce jsou v původním i novém vzhledu", () => {
     expect(kalibr).not.toMatch(/html\[data-ui="kalibr"\] \.zak-okno__poradi\s*\{/);
   });
 
+  it("hledání ⌘K / Ctrl+K je v obou vzhledech", () => {
+    const lista = cti("layout/Sidebar.tsx");
+    expect(lista).not.toMatch(/novyVzhled\s*\?\s*\(\s*<PaletaPrikazu/);
+    expect(lista).toContain("data-hledat-v-liste");
+    expect(cti("styles/theme.css")).toContain("\n.app-paleta {");
+    const kalibr = readdirSync(join(src, "styles")).filter((f) => f.startsWith("kalibr")).map((f) => cti(`styles/${f}`)).join("\n");
+    expect(kalibr).not.toMatch(/html\[data-ui="kalibr"\] \.app-paleta\b/);
+  });
+
+  it("hlášky mají v obou vzhledech stejná pravidla (nejvýš tři, chyba nezmizí, Esc)", () => {
+    const toast = cti("components/Toast.tsx");
+    for (const pravidlo of ["rozdelHlasky(", "dobaHlasky(", "useEscZavreHlasku("]) expect(toast, pravidlo).toContain(pravidlo);
+    expect(cti("components/HlaskyNove.tsx")).toContain("useEscZavreHlasku(videt");
+  });
+
   it("karty zakázek původního vzhledu jdou otevřít z klávesnice jako řádek tabulky", () => {
     for (const soubor of ["TicketCardList", "TicketCardCompact", "TicketCardCompactExtra", "TicketCardGrid", "ClaimCard", "TabulkaZakazek"]) {
       const zdroj = cti(`components/tickets/${soubor}.tsx`);

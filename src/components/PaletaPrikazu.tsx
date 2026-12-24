@@ -6,8 +6,8 @@ import { filtrujPrikazy, type Prikaz } from "../lib/paletaPrikazu";
 export const UDALOST_OTEVRIT_PALETU = "jobsheet:otevrit-paletu";
 
 /**
- * Hledání a rychlý skok (⌘K / Ctrl+K). Vykresluje se jen v novém vzhledu
- * (Nastavení → Rozhraní); styly má v styles/kalibr-kostra.css.
+ * Hledání a rychlý skok (⌘K / Ctrl+K). V obou vzhledech; styly má ve
+ * společném styles/theme.css.
  */
 export function PaletaPrikazu({ prikazy, onVyber }: { prikazy: Prikaz[]; onVyber: (klic: string, dotaz: string) => void }) {
   const [otevreno, setOtevreno] = useState(false);

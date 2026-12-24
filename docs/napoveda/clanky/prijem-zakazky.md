@@ -24,6 +24,8 @@ Do jedné zakázky se vejde víc zařízení. U každého se zvlášť eviduje s
 
 Do pole nad seznamem napište číslo zakázky, jméno, telefon, zařízení, sériové číslo nebo IMEI. Nemusíte psát háčky ani mezery v telefonu: „dvorak“ najde Dvořáka a „777123“ najde +420 777 123 456. Víc slov může být v libovolném pořadí a každé se může týkat něčeho jiného – „novak iphone“ najde iPhone od pana Nováka.
 
+Odkudkoli v aplikaci funguje **Hledat nebo skočit**: stiskněte **Ctrl+K** (na Macu **⌘K**) nebo klikněte na lupu v postranní liště. Napište název stránky („fak“ → Faktury), „nová zakázka“, nebo rovnou číslo, jméno či zařízení – volba **Hledat v zakázkách** otevře seznam s vyplněným hledáním. Šipkami vyberete, Enter potvrdí, Esc okno zavře.
+
 ## Filtry v seznamu zakázek
 
 Nad seznamem zakázek vyberete skupinu (Aktivní, Vše, Dokončené…) a stav. Vedle filtru podle stavu jsou další filtry. Na začátku jsou zapnuté jen **Převzetí** a **Odevzdání**; které chcete mít, zaškrtnete v **{{nastaveni:orders_filters}}** v kartě **Další filtry zakázek**. Na telefonu je otevřete tlačítkem **Další filtry**. U každého filtru pak nad seznamem vyberete jednu hodnotu:

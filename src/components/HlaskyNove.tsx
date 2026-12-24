@@ -4,7 +4,8 @@ import { CheckIcon, XIcon } from "./icons";
 import { useIsNarrow } from "../hooks/useIsNarrow";
 
 /**
- * Hlášky v novém vzhledu. Stejná fronta jako Toast.tsx, jiné chování:
+ * Hlášky v novém vzhledu. Stejná fronta i pravidla jako Toast.tsx (nejvýš
+ * tři, chyba sama nezmizí, Esc), jiná podoba a místo:
  *  - vlevo dole vedle postranní lišty (vpravo nahoře jsou tlačítka stránky,
  *    vpravo dole „+“ a chat), na telefonu nad spodní navigací;
  *  - nejvýš tři najednou, další čekají pod „+ N další“;
@@ -61,6 +62,26 @@ function Odpocet({ ms, stoji, onKonec }: { ms: number; stoji: boolean; onKonec: 
   return <i className="hl__cas" style={{ animationDuration: `${ms}ms` }} />;
 }
 
+/**
+ * Esc zavře nejnovější hlášku – pokud zrovna nepatří oknu, nabídce nebo
+ * rozepsanému poli. Stejné v původním i novém vzhledu.
+ */
+export function useEscZavreHlasku<T>(posledni: T | undefined, zavri: (h: T) => void): void {
+  useEffect(() => {
+    if (!posledni) return;
+    const naKlavesu = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const cil = e.target as HTMLElement | null;
+      if (cil && (cil.tagName === "INPUT" || cil.tagName === "TEXTAREA" || cil.tagName === "SELECT" || cil.isContentEditable)) return;
+      if (cil?.closest('[role="dialog"], [role="menu"]')) return;
+      for (const o of document.querySelectorAll<HTMLElement>('[role="dialog"], [aria-modal="true"], [data-panel-zaznamu]')) if (o.getAttribute("aria-hidden") !== "true" && o.getClientRects().length > 0) return;
+      zavri(posledni);
+    };
+    window.addEventListener("keydown", naKlavesu);
+    return () => window.removeEventListener("keydown", naKlavesu);
+  });
+}
+
 function levyOkrajObsahu(): number {
   const main = document.querySelector("main");
   const x = main ? main.getBoundingClientRect().left : 0;
@@ -90,20 +111,7 @@ export function HlaskyNove({ hlasky, onZavrit }: { hlasky: Hlaska[]; onZavrit: (
   const zavri = (h: Hlaska) => { h.onDismiss?.(); onZavrit(h.id); };
 
   /* Esc zavře nejnovější hlášku – pokud zrovna nepatří oknu, nabídce nebo rozepsanému poli. */
-  const posledni = videt[videt.length - 1];
-  useEffect(() => {
-    if (!posledni) return;
-    const naKlavesu = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      const cil = e.target as HTMLElement | null;
-      if (cil && (cil.tagName === "INPUT" || cil.tagName === "TEXTAREA" || cil.tagName === "SELECT" || cil.isContentEditable)) return;
-      if (cil?.closest('[role="dialog"], [role="menu"]')) return;
-      for (const o of document.querySelectorAll<HTMLElement>('[role="dialog"], [aria-modal="true"], [data-panel-zaznamu]')) if (o.getAttribute("aria-hidden") !== "true" && o.getClientRects().length > 0) return;
-      zavri(posledni);
-    };
-    window.addEventListener("keydown", naKlavesu);
-    return () => window.removeEventListener("keydown", naKlavesu);
-  });
+  useEscZavreHlasku(videt[videt.length - 1], zavri);
 
   if (hlasky.length === 0) return null;
 
