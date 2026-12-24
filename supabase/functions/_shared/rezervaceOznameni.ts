@@ -10,8 +10,8 @@
  * poznámka. Jen model a oprava z ceníku, termín a kontakt na servis.
  * Šablony žijí v `_shared`, aby je hlídal vitest nad stejným kódem.
  */
-import { escapeHtml as esc } from "./html.ts";
-import type { KontaktServisu } from "./bookingMail.ts";
+import { TEXT_ZMENY, TLACITKO_ZMENY, type KontaktServisu } from "./bookingMail.ts";
+import { zakaznickyMailHtml } from "./zakaznickyMail.ts";
 
 export const AKCE_OZNAMENI = ["potvrzeno", "presunuto", "zruseno"] as const;
 export type AkceOznameni = (typeof AKCE_OZNAMENI)[number];
@@ -73,29 +73,27 @@ function uvodniVeta(akce: AkceOznameni, r: RezervaceProOznameni): string {
     : "vaši rezervaci jsme bohužel museli zrušit. Omlouváme se. Pokud chcete domluvit jiný termín, ozvěte se nám prosím.";
 }
 
-function kontaktRadek(servis: KontaktServisu): string {
-  return [servis.telefon ? `tel. ${servis.telefon}` : "", servis.adresa ?? "", servis.email ?? ""].filter(Boolean).join(" · ");
-}
+const NADPIS_OZNAMENI: Record<AkceOznameni, string> = {
+  potvrzeno: "Rezervace je potvrzená",
+  presunuto: "Rezervace má nový termín",
+  zruseno: "Rezervace je zrušená",
+};
 
 export function htmlOznameni(akce: AkceOznameni, servis: KontaktServisu, r: RezervaceProOznameni, odkazZmeny: string | null = null): string {
-  const nazev = servis.name ?? "servis";
-  const kontakt = kontaktRadek(servis);
   const oprava = r.repair_name && r.oprava_z_ceniku ? r.repair_name : null;
-  const radky = akce === "zruseno"
-    ? ""
-    : `<table cellpadding="6" style="border-collapse:collapse">
-${r.model_name ? `<tr><td style="color:#666">Zařízení</td><td><b>${esc(r.model_name)}</b></td></tr>` : ""}
-${oprava ? `<tr><td style="color:#666">Oprava</td><td><b>${esc(oprava)}</b></td></tr>` : ""}
-<tr><td style="color:#666">Termín</td><td><b>${esc(r.preferred_at ? terminSlovy(r.preferred_at) : "upřesníme po telefonu")}</b></td></tr>
-</table>`;
-  return `<div style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:15px;color:#111;line-height:1.5">
-<p>Dobrý den,</p>
-<p>${esc(uvodniVeta(akce, r))}</p>
-${radky}
-${akce !== "zruseno" && odkazZmeny ? `<p>Nemůžete přijít? <a href="${esc(odkazZmeny)}">Změňte si termín nebo rezervaci zrušte</a> – jde to nejpozději hodinu před termínem.</p>` : ""}
-<p style="margin-top:20px"><b>${esc(nazev)}</b>${kontakt ? `<br>${esc(kontakt)}` : ""}</p>
-<p style="color:#888;font-size:12px;margin-top:24px">Tento e-mail vám poslal servis k rezervaci z jeho webu.</p>
-</div>`;
+  const sOdkazem = akce !== "zruseno" && !!odkazZmeny;
+  return zakaznickyMailHtml({
+    servis,
+    nadpis: NADPIS_OZNAMENI[akce],
+    odstavce: ["Dobrý den,", uvodniVeta(akce, r)],
+    radky: akce === "zruseno" ? [] : [
+      ["Zařízení", r.model_name ?? ""],
+      ["Oprava", oprava ?? ""],
+      ["Termín", r.preferred_at ? terminSlovy(r.preferred_at) : "upřesníme po telefonu"],
+    ],
+    ...(sOdkazem ? { zaver: [TEXT_ZMENY], tlacitko: { text: TLACITKO_ZMENY, odkaz: odkazZmeny as string } } : {}),
+    poznamka: "Tento e-mail vám poslal servis k rezervaci z jeho webu.",
+  });
 }
 
 /** Text SMS. Název servisu a odhlášení doplní sms-send podle pravidel sdíleného čísla. */

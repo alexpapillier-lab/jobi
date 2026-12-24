@@ -49,6 +49,45 @@ export async function loadDocumentsConfigRawFromDB(
 }
 
 /**
+ * Čtení nastavení dokumentů pro pravidelné předávání do JobiDocs (App.tsx,
+ * každých 5 s). Celý config (šablony s logem, i přes 100 kB) se stáhne jen
+ * po změně; jinak se ověří jen `version` a `updated_at` (verzi zvyšuje
+ * trigger při každé úpravě, čas pozná i smazaný a znovu založený řádek).
+ *
+ * Když se ověření nepodaří (výpadek sítě), vrátí se naposledy načtený config
+ * téhož servisu – JobiDocs tak offline nepřijde o šablonu.
+ */
+export function ctenarConfiguDokumentu(): (serviceId: string | null) => Promise<Record<string, unknown> | null> {
+  let posledni: { serviceId: string; znacka: string; config: Record<string, unknown> | null } | null = null;
+  return async (serviceId) => {
+    if (!serviceId || !supabase) return null;
+    const drzene = posledni?.serviceId === serviceId ? posledni : null;
+    try {
+      const { data, error } = await supabase
+        .from("service_document_settings")
+        .select("version, updated_at")
+        .eq("service_id", serviceId)
+        .maybeSingle();
+      if (error) return drzene?.config ?? null;
+      const radek = data as { version?: number | null; updated_at?: string | null } | null;
+      const znacka = radek ? `${radek.version ?? ""}|${radek.updated_at ?? ""}` : "neni";
+      if (drzene && drzene.znacka === znacka) return drzene.config;
+      if (!radek) {
+        posledni = { serviceId, znacka, config: null };
+        return null;
+      }
+      const r = await nactiConfig(serviceId);
+      if (r.stav === "chyba") return drzene?.config ?? null;
+      const config = r.stav === "ok" ? r.config : null;
+      posledni = { serviceId, znacka, config };
+      return config;
+    } catch {
+      return drzene?.config ?? null;
+    }
+  };
+}
+
+/**
  * Totéž, ale rozliší „servis ještě nic nemá“ (`prazdno` – platí výchozí
  * šablony) od „nepodařilo se načíst“ (`chyba`). Tisk to rozlišit musí:
  * při výpadku spojení by jinak doklad vyjel ve výchozí šabloně bez loga.
