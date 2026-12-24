@@ -27,6 +27,12 @@ export function TicketCardGrid({ ticket: t, meta, onClick, statusPicker, printBu
   return (
     <div
       className="zk-karta"
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); }
+      }}
       data-zakazka-id={t.id}
       onClick={onClick}
       style={{

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../../components/ui";
+import { MailIcon, PhoneIcon } from "../../components/icons";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { showToast } from "../../components/Toast";
 import { useStatuses } from "../../state/StatusesStore";
@@ -313,9 +314,9 @@ export function CustomerDetail({
 
         {!isNarrow && (
           <div className="zk-rychle">
-            {telefon ? <a className={btn()} href={telOdkaz(telefon)}>☎ Zavolat</a> : <Button disabled title="Zákazník nemá telefon">☎ Zavolat</Button>}
+            {telefon ? <a className={btn()} href={telOdkaz(telefon)}><PhoneIcon size={15} /> Zavolat</a> : <Button disabled title="Zákazník nemá telefon" icon={<PhoneIcon size={15} />}>Zavolat</Button>}
             {muzeSms && <Button onClick={otevritSms}>✉ SMS</Button>}
-            {email && <a className={btn()} href={`mailto:${email}`}>@ E-mail</a>}
+            {email && <a className={btn()} href={`mailto:${email}`}><MailIcon size={15} /> E-mail</a>}
             <Button data-tour="customers-nova-zakazka" variant="primary" onClick={novaZakazka}>+ Nová zakázka</Button>
           </div>
         )}
@@ -467,7 +468,7 @@ export function CustomerDetail({
       {isNarrow && strankaAktivni &&
         createPortal(
           <div className="zk-lepive" data-lepive-akce>
-            {telefon ? <a className={btn()} href={telOdkaz(telefon)}>☎ Volat</a> : email ? <a className={btn()} href={`mailto:${email}`}>@ E-mail</a> : null}
+            {telefon ? <a className={btn()} href={telOdkaz(telefon)}><PhoneIcon size={15} /> Volat</a> : email ? <a className={btn()} href={`mailto:${email}`}><MailIcon size={15} /> E-mail</a> : null}
             {muzeSms && <Button onClick={otevritSms}>✉ SMS</Button>}
             <Button data-tour="customers-nova-zakazka" variant="primary" onClick={novaZakazka}>+ Zakázka</Button>
           </div>,

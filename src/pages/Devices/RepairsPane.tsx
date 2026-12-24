@@ -1,3 +1,4 @@
+import { hledac } from "../../lib/bezDiakritiky";
 import { useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { Button, Card, Input, Label } from "../../components/ui";
 import { ChevronDownIcon, EditIcon, PlusIcon, SearchIcon, TrashIcon, WrenchIcon, XIcon } from "../../components/icons";
@@ -449,14 +450,16 @@ export function RepairForm({
   compact?: boolean;
 }) {
   const inputStyle: React.CSSProperties = compact ? { padding: "8px 10px", boxShadow: "none" } : { boxShadow: "none" };
-  const modelQ = draft.modelSearch.trim().toLowerCase();
-  const productQ = draft.productSearch.trim().toLowerCase();
+  const modelQ = draft.modelSearch.trim();
+  const sediModel = hledac(modelQ);
+  const productQ = draft.productSearch.trim();
+  const sediProdukt = hledac(productQ);
   const modelSuggestions = modelQ
-    ? models.filter((m) => m.name.toLowerCase().includes(modelQ) && !draft.modelIds.includes(m.id)).slice(0, 10)
+    ? models.filter((m) => sediModel(m.name) && !draft.modelIds.includes(m.id)).slice(0, 10)
     : [];
   const productSuggestions = productQ
     ? products
-        .filter((x) => x.name.toLowerCase().includes(productQ) && !draft.productIds.includes(x.id))
+        .filter((x) => sediProdukt(x.name) && !draft.productIds.includes(x.id))
         /* Produkt bez vazby na vybraný model se dřív vůbec nenabídl, takže nově
            založený díl nešlo k opravě připojit. Nabízíme všechny; přiřazené první. */
         .sort(

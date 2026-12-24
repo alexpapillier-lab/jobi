@@ -4,7 +4,7 @@ import { ohlasChybovyToast } from "../lib/zobrazeneChyby";
 import { playSaved, playDeleted, areSoundsEnabled } from "../lib/sounds";
 import { resetTauriFetchState } from "../lib/supabaseClient";
 import { useNovyVzhled } from "../theme/useNovyVzhled";
-import { HlaskyNove } from "./HlaskyNove";
+import { HlaskyNove, dobaHlasky, rozdelHlasky, useEscZavreHlasku, NEJVYS_HLASEK } from "./HlaskyNove";
 import { zapisHlasku } from "../lib/historieHlasek";
 
 type Toast = {
@@ -152,11 +152,25 @@ export function ToastContainer() {
 
   const novyVzhled = useNovyVzhled();
   if (toasts.length === 0) return null;
-  /* Nový vzhled má vlastní podobu i pravidla hlášek; fronta je společná. */
+  /* Podoba a místo hlášek se liší podle vzhledu; fronta i pravidla jsou společné. */
   if (novyVzhled) return <HlaskyNove hlasky={[...toasts]} onZavrit={removeToast} />;
+  return <HlaskyPuvodni hlasky={[...toasts]} />;
+}
+
+/**
+ * Hlášky v původním vzhledu: vpravo nahoře, barevné jako vždy. Pravidla má
+ * stejná jako nový vzhled – nejvýš tři najednou (chyby mají přednost, zbytek
+ * pod „+ N další“), chyba sama nezmizí a nejnovější hlášku zavře Esc.
+ */
+function HlaskyPuvodni({ hlasky }: { hlasky: Toast[] }) {
+  const [rozbaleno, setRozbaleno] = useState(false);
+  const { videt, ceka } = rozdelHlasky(hlasky, rozbaleno);
+  useEffect(() => { if (hlasky.length <= NEJVYS_HLASEK) setRozbaleno(false); }, [hlasky.length]);
+  useEscZavreHlasku(videt[videt.length - 1], (h) => { h.onDismiss?.(); removeToast(h.id); });
 
   return createPortal(
     <div
+      data-hlasky=""
       style={{
         position: "fixed",
         top: 20,
@@ -168,9 +182,31 @@ export function ToastContainer() {
         pointerEvents: "none",
       }}
     >
-      {toasts.map((toast) => (
+      {videt.map((toast) => (
         <ToastItem key={toast.id} toast={toast} />
       ))}
+      {ceka > 0 && (
+        <button
+          type="button"
+          data-hlasky-dalsi=""
+          onClick={() => setRozbaleno(true)}
+          style={{
+            alignSelf: "flex-end",
+            pointerEvents: "auto",
+            padding: "6px 12px",
+            borderRadius: 999,
+            border: "1px solid var(--border)",
+            background: "var(--panel)",
+            color: "var(--text)",
+            boxShadow: "0 4px 12px rgba(0,0,0,0.12)",
+            fontSize: 13,
+            fontWeight: 600,
+            cursor: "pointer",
+          }}
+        >
+          + {ceka} další · zobrazit
+        </button>
+      )}
     </div>,
     document.body
   );
@@ -181,6 +217,8 @@ function ToastItem({ toast }: { toast: Toast }) {
   const isSuccess = toast.type === "success";
   const isError = toast.type === "error";
   const isPersistent = toast.persistent === true;
+  /* Chyba sama nezmizí – zavře ji klik, křížek nebo Esc. Stejné pravidlo jako v novém vzhledu. */
+  const nezmizi = dobaHlasky(toast) === 0;
   // Pozadí toastu. Text je bílý, takže se používají TMAVŠÍ varianty stavových
   // barev – syté odstíny mají pod bílým textem kontrast jen 2,5:1 (zelená)
   // a 3,8:1 (červená), tedy pod hranicí čitelnosti. Tmavší dávají 5,0:1 a 6,5:1.
@@ -199,24 +237,24 @@ function ToastItem({ toast }: { toast: Toast }) {
   const lastTickRef = useRef(0);
 
   const scheduleRemoval = useCallback(() => {
-    if (isPersistent || remainingRef.current <= 0) return;
+    if (nezmizi || remainingRef.current <= 0) return;
     lastTickRef.current = Date.now();
     timerRef.current = setTimeout(() => {
       removeToast(toast.id);
     }, remainingRef.current);
-  }, [toast.id, isPersistent]);
+  }, [toast.id, nezmizi]);
 
   useEffect(() => {
-    if (isPersistent) return;
+    if (nezmizi) return;
     remainingRef.current = toast.duration;
     scheduleRemoval();
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, [toast.id, toast.duration, isPersistent, scheduleRemoval]);
+  }, [toast.id, toast.duration, nezmizi, scheduleRemoval]);
 
   useEffect(() => {
-    if (isPersistent) return;
+    if (nezmizi) return;
     if (hovered) {
       if (timerRef.current) {
         clearTimeout(timerRef.current);
@@ -231,7 +269,7 @@ function ToastItem({ toast }: { toast: Toast }) {
         removeToast(toast.id);
       }
     }
-  }, [hovered, isPersistent, toast.id, scheduleRemoval]);
+  }, [hovered, nezmizi, toast.id, scheduleRemoval]);
 
   const handleAnimationEnd = (e: React.AnimationEvent) => {
     if (e.animationName === "toastSlideOut" && isClosing) {
@@ -366,12 +404,13 @@ function ToastItem({ toast }: { toast: Toast }) {
         </button>
       )}
       {/* Trvalý toast se dřív dal zavřít jen akcí (nebo „Později“, když ho
-          měl) – novinky tak visely, dokud uživatel nešel do průvodce. */}
-      {isPersistent && (
+          měl) – novinky tak visely, dokud uživatel nešel do průvodce.
+          Křížek má i chyba: sama nezmizí, tak musí být vidět, čím ji zavřít. */}
+      {(isPersistent || isError) && (
         <button
           type="button"
           aria-label="Zavřít"
-          title="Zavřít"
+          title="Zavřít (Esc)"
           onClick={(e) => {
             e.stopPropagation();
             toast.onDismiss?.();

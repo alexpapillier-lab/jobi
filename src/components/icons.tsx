@@ -27,6 +27,8 @@ function Svg({ size = 16, color = "currentColor", children }: IconProps & { chil
       strokeLinejoin="round"
       aria-hidden="true"
       focusable="false"
+      // V těsném řádku se má zkrátit text, ne zmizet ikona.
+      style={{ flexShrink: 0 }}
     >
       {children}
     </svg>

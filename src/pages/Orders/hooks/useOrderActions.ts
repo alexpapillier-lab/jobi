@@ -13,6 +13,14 @@ import { SLOUPCE_DETAILU } from "../../../lib/sloupceZakazky";
 import { jeNasZapis, konfliktniPole, zmenenaPole, zmenilaSeVerze, type PoleZakazky } from "../../../lib/editaceZamek";
 import { dokladSouhlasu, souhlasyKZapisu } from "../../../lib/souhlasyPriPrijmu";
 
+function pamatovanaZkratka(klic: string): string {
+  try {
+    return localStorage.getItem(klic) || "SRV";
+  } catch {
+    return "SRV";
+  }
+}
+
 // Helper: load service settings for code generation
 async function loadServiceSettingsForCode(
   supabase: any,
@@ -22,16 +30,16 @@ async function loadServiceSettingsForCode(
     return "SRV";
   }
   
+  /* Při výpadku se nastavení nemusí načíst. Dřív pak zakázka dostala náhradní
+     předponu SRV místo zkratky servisu – číslo už se nezmění a řada má díru.
+     Proto druhý pokus a pak zkratka, kterou tenhle počítač zná z minula. */
+  const klicZkratky = `jobi_zkratka_servisu_${activeServiceId}`;
   try {
-    const { data, error } = await supabase
-      .from("service_settings")
-      .select("config")
-      .eq("service_id", activeServiceId)
-      .maybeSingle();
-    
-    if (error || !data) {
-      return "SRV";
-    }
+    const precti = () => supabase.from("service_settings").select("config").eq("service_id", activeServiceId).maybeSingle();
+    let { data, error } = await precti();
+    if (error) ({ data, error } = await precti());
+    if (error) return pamatovanaZkratka(klicZkratky);
+    if (!data) return "SRV";
     
     const typedData = data as { config: any };
     if (!typedData.config) {
@@ -41,10 +49,12 @@ async function loadServiceSettingsForCode(
     // Zkratka leží v configu na dvou místech a musí se hledat na obou –
     // podrobnosti proč jsou u `zkratkaZConfigu`. Sdílené s ukázkovými daty,
     // ať vzorová zakázka nedostane jinou předponu než ta příští ostrá.
-    return zkratkaZConfigu(typedData.config);
+    const zkratka = zkratkaZConfigu(typedData.config);
+    try { localStorage.setItem(klicZkratky, zkratka); } catch { /* bez úložiště se jen nezapamatuje */ }
+    return zkratka;
   } catch (err) {
     console.error("[makeCode] Error loading service settings:", err);
-    return "SRV";
+    return pamatovanaZkratka(klicZkratky);
   }
 }
 

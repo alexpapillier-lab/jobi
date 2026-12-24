@@ -17,6 +17,7 @@
  *   - součty a DPH: `computeTotals` (invoiceMath.ts), stejné jako editor.
  */
 
+import { nazevZarizeniZakazky } from "./zarizeniZakazky.ts";
 import { cenyZCenySDph, computeTotals, naHalere, type InvoiceLineItem, type InvoiceTotals } from "./invoiceMath.ts";
 import { castkaSlevy, konecnaCena, type TypSlevy } from "./penize.ts";
 
@@ -56,7 +57,7 @@ export type ZakazkaProSouhrn = {
 
 /** Sloupce `tickets`, které faktura potřebuje – jedno místo pro select i mapování. */
 export const SLOUPCE_ZAKAZKY =
-  "id, code, status, created_at, updated_at, completed_at, customer_id, customer_name, customer_company, customer_ico, device_label, device_brand, device_model, performed_repairs, discount_type, discount_value, branch_id, firma_id";
+  "id, code, status, created_at, updated_at, completed_at, customer_id, customer_name, customer_company, customer_ico, title, device_label, device_brand, device_model, performed_repairs, discount_type, discount_value, branch_id, firma_id";
 
 export type RadekZakazky = {
   id: string;
@@ -69,6 +70,7 @@ export type RadekZakazky = {
   customer_name: string | null;
   customer_company: string | null;
   customer_ico: string | null;
+  title?: string | null;
   device_label: string | null;
   device_brand?: string | null;
   device_model?: string | null;
@@ -113,7 +115,7 @@ export function opravyZJsonuS(json: unknown, jmenoTechnika: JmenoTechnika): Opra
 }
 
 export function zakazkaZRadkuS(r: RadekZakazky, jmenoTechnika: JmenoTechnika): ZakazkaProSouhrn {
-  const zarizeni = r.device_label?.trim() || [r.device_brand, r.device_model].filter((x) => x && x.trim()).join(" ") || null;
+  const zarizeni = nazevZarizeniZakazky(r) || null;
   const typ = r.discount_type === "percentage" || r.discount_type === "amount" ? r.discount_type : null;
   const sleva = cislo(r.discount_value);
   return {

@@ -281,7 +281,7 @@ const jsonKlice = (o: Record<string, number>) =>
 function pripady(): Pripad[] {
   const out: Pripad[] = [];
   const skupiny: GroupKey[] = ["all", "active", "final", "moje", "presun", "termin", "reklamace"];
-  const hledani = ["", "čížek", "ŘEHOŘ", "cloud", "777 123", "nová zakázka", "—", "imei35", "EXT-1", "  displej ", "r2610", "šk1"];
+  const hledani = ["", "čížek", "ŘEHOŘ", "cloud", "777 123", "nová zakázka", "—", "imei35", "EXT-1", "  displej ", "r2610", "šk1", "cizek", "Rehorova", "nabijet", "novakova iphone", "Čížek  Štěpán", "dvorak 602 111", "samsung nesmysl"];
   for (const skupina of skupiny)
     for (const stav of [null, "in_progress", "done", "received"])
       for (const h of hledani)

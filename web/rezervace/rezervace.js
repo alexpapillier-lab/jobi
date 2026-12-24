@@ -62,7 +62,8 @@
     sel.innerHTML = '';
     var chyba = chybaDne(den);
     $('chybaDne').textContent = den ? chyba : '';
-    if (chyba) return;
+    if (chyba) { bezCasu(sel, 'Nejdřív vyberte den'); return; }
+    sel.disabled = false;
     var nejdriv = Date.now() + (o.nejdrivMin || 60) * 60000;
     for (var m = minuty(o.od); m < minuty(o.do); m += o.krokMin) {
       if (prazskyTermin(den, hhmm(m)).getTime() < nejdriv) continue;
@@ -71,7 +72,19 @@
       opt.textContent = hhmm(m);
       sel.appendChild(opt);
     }
-    if (!sel.options.length) $('chybaDne').textContent = 'V tento den už žádný volný čas nenabízíme, vyberte prosím jiný den.';
+    if (!sel.options.length) {
+      bezCasu(sel, 'Žádný volný čas');
+      $('chybaDne').textContent = 'V tento den už žádný volný čas nenabízíme, vyberte prosím jiný den.';
+    }
+  }
+
+  /** Prázdný výběr času vypadal jako rozbité pole – řekne, proč v něm nic není. */
+  function bezCasu(sel, text) {
+    var opt = document.createElement('option');
+    opt.value = '';
+    opt.textContent = text;
+    sel.appendChild(opt);
+    sel.disabled = true;
   }
 
   function konec(nadpis, text) {

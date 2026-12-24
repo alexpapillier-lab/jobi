@@ -1,4 +1,4 @@
--- Test migrací 20270213100000–08 (rls_clenstvi_*): po přepsání čtecích politik
+-- Test migrací 20270213100000–08 a 20270214100000–06 (rls_clenstvi_*): po přepsání čtecích politik
 -- vidí každý uživatel STEJNÉ řádky jako s původním zněním.
 --   psql … -f supabase/tests/rls_clenstvi_seznamy.sql   (DB ze všech migrací)
 -- Vše v transakci s rollbackem. Napřed se přečte, co kdo vidí s nynějšími
@@ -85,6 +85,12 @@ insert into public.web_objednavky (service_id, externi_cislo, branch_id, ticket_
 insert into public.ticket_history (ticket_id, service_id, action) select id, service_id, 'updated' from public.tickets where service_id::text like '5e000000%';
 insert into public.ticket_comments (ticket_id, service_id, content) select id, service_id, code from public.tickets where service_id::text like '5e000000%';
 insert into public.warranty_claim_history (warranty_claim_id, service_id, action) select id, service_id, 'updated' from public.warranty_claims where service_id::text like '5e000000%';
+insert into public.service_statuses (service_id, key, label) values ('5e000000-0000-4000-8000-000000000001', 'rls_test', 'RLS test'), ('5e000000-0000-4000-8000-000000000002', 'rls_test', 'RLS test');
+insert into public.inventory_products (service_id, name) values ('5e000000-0000-4000-8000-000000000001', 'P'), ('5e000000-0000-4000-8000-000000000002', 'P');
+insert into public.inventory_stock (product_id, warehouse_id, service_id) values (gen_random_uuid(), gen_random_uuid(), '5e000000-0000-4000-8000-000000000001'), (gen_random_uuid(), gen_random_uuid(), '5e000000-0000-4000-8000-000000000002');
+insert into public.automation_rules (service_id, trigger, action) values ('5e000000-0000-4000-8000-000000000001', '{"type":"manual"}', '{"type":"notify"}'), ('5e000000-0000-4000-8000-000000000002', '{"type":"manual"}', '{"type":"notify"}');
+insert into public.service_entitlements (service_id, module) values ('5e000000-0000-4000-8000-000000000001', 'rls_test'), ('5e000000-0000-4000-8000-000000000002', 'rls_test');
+insert into public.ticket_portal_events (ticket_id, service_id, type) select id, service_id, 'opened' from public.tickets where service_id::text like '5e000000%';
 
 set local session_replication_role = origin;
 
@@ -95,7 +101,7 @@ declare u record; t text; v_n int; v_o text;
 begin
   for u in select id, email from auth.users where email like '%@rls.test' loop
     perform testy.prihlas(u.id);
-    foreach t in array array['customers', 'web_objednavky', 'ticket_history', 'repairs', 'invoices', 'ticket_comments', 'warranty_claim_history', 'device_models', 'api_read_hits'] loop
+    foreach t in array array['customers', 'web_objednavky', 'ticket_history', 'repairs', 'invoices', 'ticket_comments', 'warranty_claim_history', 'device_models', 'api_read_hits', 'service_statuses', 'inventory_products', 'inventory_stock', 'ticket_portal_events', 'automation_rules', 'branches', 'service_entitlements'] loop
       execute 'set local role authenticated';
       execute format('select count(*), md5(coalesce(string_agg(x::text, ''|'' order by x::text), '''')) from public.%I x where x.service_id::text like ''5e000000%%''', t) into v_n, v_o;
       execute 'reset role';
@@ -126,6 +132,21 @@ alter policy device_models_select_members on public.device_models using (exists 
 alter policy api_read_hits_select_members on public.api_read_hits using (exists (
   select 1 from public.service_memberships m where m.service_id = api_read_hits.service_id and m.user_id = auth.uid()));
 
+alter policy service_statuses_select_by_membership on public.service_statuses using (exists (
+  select 1 from public.service_memberships m where m.service_id = service_statuses.service_id and m.user_id = auth.uid()));
+alter policy inventory_products_select_members on public.inventory_products using (exists (
+  select 1 from public.service_memberships m where m.service_id = inventory_products.service_id and m.user_id = auth.uid()));
+alter policy inventory_stock_select_members on public.inventory_stock using (exists (
+  select 1 from public.service_memberships m where m.service_id = inventory_stock.service_id and m.user_id = auth.uid()));
+alter policy ticket_portal_events_select_service_members on public.ticket_portal_events using (exists (
+  select 1 from public.service_memberships m where m.service_id = ticket_portal_events.service_id and m.user_id = auth.uid()));
+alter policy automation_rules_select_service_members on public.automation_rules using (exists (
+  select 1 from public.service_memberships m where m.service_id = automation_rules.service_id and m.user_id = auth.uid()));
+alter policy branches_select_by_membership on public.branches using (exists (
+  select 1 from public.service_memberships m where m.service_id = branches.service_id and m.user_id = auth.uid()));
+alter policy service_entitlements_select_members on public.service_entitlements using (exists (
+  select 1 from public.service_memberships m where m.service_id = service_entitlements.service_id and m.user_id = auth.uid()));
+
 select testy.precti('puvodne');
 
 select testy.rovno(p.radku || ' ' || p.otisk, n.radku || ' ' || n.otisk, n.uzivatel || ' ' || n.tabulka || ' (' || n.radku || ' řádků)')
@@ -133,9 +154,10 @@ select testy.rovno(p.radku || ' ' || p.otisk, n.radku || ' ' || n.otisk, n.uziva
  where n.kdy = 'ted' and p.kdy = 'puvodne' order by n.tabulka, n.uzivatel;
 
 -- Kontrola samotného testu: pravidla opravdu rozlišují.
-select testy.rovno(63, (select count(*)::int from vysledky where kdy = 'ted'), '7 uživatelů × 9 tabulek');
+select testy.rovno(112, (select count(*)::int from vysledky where kdy = 'ted'), '7 uživatelů × 16 tabulek');
 select testy.rovno(2, (select radku from vysledky where kdy = 'ted' and uzivatel = 'vlastnik@rls.test' and tabulka = 'customers'), 'vlastník vidí zákazníky A, ne vypnutého B');
 select testy.rovno(0, (select sum(radku)::int from vysledky where kdy = 'ted' and uzivatel = 'cizi@rls.test'), 'cizí uživatel nevidí nic');
 select testy.rovno(4, (select radku from vysledky where kdy = 'ted' and uzivatel = 'vlastnik@rls.test' and tabulka = 'web_objednavky'), 'vlastník vidí objednávky všech poboček');
 select testy.rovno(true, (select radku < 4 from vysledky where kdy = 'ted' and uzivatel = 'domovska@rls.test' and tabulka = 'web_objednavky'), 'člen jen s domovskou pobočkou jich vidí méně');
+select testy.rovno(0, (select count(*)::int from (select tabulka from vysledky where kdy = 'ted' group by 1 having max(radku) = 0) x), 'v každé tabulce někdo něco vidí');
 rollback;

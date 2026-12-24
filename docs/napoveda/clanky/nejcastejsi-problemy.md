@@ -6,7 +6,7 @@ shrnuti: Zapomenuté heslo, aplikace se nepřipojí, chybějící stránka nebo 
 obrazovky: [settings:about_help, settings:appearance_modules, settings:orders_deleted, settings:service_subscription, settings:profile_me]
 pruvodci: []
 klicova_slova: [nejde, nefunguje, chyba, problém, heslo, zapomenuté heslo, pin, přepnutí účtu, dvoufázové ověření, 2fa, ověřovací aplikace, kód z aplikace, nevidím, chybí, nahlásit chybu, podpora, ukázková data, připojení, cloud není dostupný, offline, internet, oznámení od jobi, proužek, údržba, novinka]
-overeno: 2026-12-15
+overeno: 2026-12-24
 ---
 
 ## Zapomněl jsem heslo
@@ -33,6 +33,10 @@ Zařízení odeberete tamtéž tlačítkem **Odebrat**. Když odeberete posledn�
 ## Nahoře v aplikaci je proužek Oznámení od Jobi
 
 Tímhle proužkem vám dáváme vědět o novinkách, plánované údržbě nebo důležité změně v Jobi. Najednou se ukážou nejvýš dvě oznámení a každé zmizí samo po skončení období, kdy má být vidět. Když ho už nepotřebujete, zavřete ho křížkem vpravo. Zavření si pamatuje jen tohle zařízení a prohlížeč, na jiném počítači ho uvidíte znovu. Má-li oznámení odkaz **Více informací**, otevře se v novém okně s podrobnostmi.
+## Červená hláška nezmizí
+
+To je záměr: hláška o chybě zůstane, dokud ji nezavřete, abyste ji nepřehlédli. Zavřete ji křížkem, kliknutím nebo klávesou **Esc**. Potvrzení jako „Uloženo“ zmizí samo za pár vteřin. Najednou jsou vidět nejvýš tři hlášky; když jich přijde víc, ostatní se rozbalí tlačítkem **+ další · zobrazit**.
+
 ## Aplikace se nepřipojí ke cloudu
 
 Když se jobi po spuštění nemůže spojit s cloudem, ukáže po pár vteřinách **Trvá to déle než obvykle** a tlačítko **Zkusit znovu**. Když se cloud neozve ani pak, objeví se **Cloud není dostupný** s důvodem a odpočtem dalšího pokusu. Jobi to zkouší samo dál, nejdřív po pár vteřinách, později jednou za minutu. Jakmile se spojení vrátí, aplikace se načte sama. Zkontrolujte internet, nebo klikněte na **Zkusit znovu**.

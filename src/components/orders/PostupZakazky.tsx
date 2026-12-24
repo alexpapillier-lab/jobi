@@ -75,7 +75,7 @@ export function PostupZakazky({ kroky, onSkryt }: {
                   border: k.hotovo || jeDalsi ? "none" : "2px solid var(--border)",
                 }}
               >
-                {k.hotovo ? <CheckIcon size={12} /> : i + 1}
+                {k.hotovo ? <CheckIcon size={12} color="#fff" /> : i + 1}
               </span>
               <span
                 style={{
@@ -97,7 +97,7 @@ export function PostupZakazky({ kroky, onSkryt }: {
         })}
       </ol>
 
-      <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
         <span style={{ fontSize: 12, color: "var(--muted)", whiteSpace: "nowrap" }}>Další krok</span>
         {dalsi.onAkce && dalsi.akce ? (
           <Button size="sm" variant="primary" onClick={dalsi.onAkce}>{dalsi.akce}</Button>

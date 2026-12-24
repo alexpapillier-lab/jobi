@@ -17,6 +17,8 @@ async function nastav(page: Page, rezim: string, novyVzhled: boolean) {
       const klic = "jobsheet_ui_settings_v1";
       const cfg = JSON.parse(localStorage.getItem(klic) || "{}");
       cfg.app = { ...(cfg.app ?? {}), vzhled: novy ? "novy" : "stary", novyVzhled: novy };
+      // Volba vzhledu má vlastní klíč, který má přednost (theme/novyVzhled.ts).
+      localStorage.setItem("jobsheet_vzhled_v1", novy ? "novy" : "stary");
       cfg.orders = { ...(cfg.orders ?? {}), displayMode: r, zvyrazneniStavu: "plne" };
       localStorage.setItem(klic, JSON.stringify(cfg));
       window.dispatchEvent(new CustomEvent("jobsheet:ui-updated"));
@@ -66,6 +68,7 @@ test("telefon: seznam zakázek se v žádném zobrazení neposouvá do stran", a
       const klic = "jobsheet_ui_settings_v1";
       const cfg = JSON.parse(localStorage.getItem(klic) || "{}");
       if (cfg.app) { delete cfg.app.vzhled; delete cfg.app.novyVzhled; }
+      localStorage.setItem("jobsheet_vzhled_v1", "novy");
       cfg.orders = { ...(cfg.orders ?? {}), displayMode: "list", zvyrazneniStavu: "jemne" };
       localStorage.setItem(klic, JSON.stringify(cfg));
       window.dispatchEvent(new CustomEvent("jobsheet:ui-updated"));

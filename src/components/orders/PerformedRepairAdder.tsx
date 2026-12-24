@@ -1,3 +1,5 @@
+import { modelyProZarizeni } from "../../lib/nazevZarizeni";
+import { hledac } from "../../lib/bezDiakritiky";
 import { useEffect, useState } from "react";
 import { Segmented } from "../ui";
 import { type DevicesData, type InventoryData, type DeviceRepair, safeLoadInventoryData } from "../../lib/catalogStorage";
@@ -55,13 +57,7 @@ export function PerformedRepairAdder({
   const inventoryData = inventoryDataProp ?? lokalniInventar;
   
   // Find matching model
-  const matchingModel = deviceLabel && devicesData ? (() => {
-    const deviceName = deviceLabel.toLowerCase();
-    const matchingModels = devicesData.models.filter(
-      (m) => m && m.name && (m.name.toLowerCase().includes(deviceName) || deviceName.includes(m.name.toLowerCase()))
-    );
-    return matchingModels.length > 0 ? matchingModels[0] : null;
-  })() : null;
+  const matchingModel = devicesData ? modelyProZarizeni(deviceLabel, devicesData.models)[0]?.[0] ?? null : null;
   
   // Díly k výběru: přednostně ty navázané na rozpoznaný model; když se model
   // nepozná nebo na něj nic navázané není, celý sklad. Prázdný výběr by
@@ -331,7 +327,7 @@ export function PerformedRepairAdder({
                       <div style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 1000, background: "var(--panel)", border, borderRadius: 8, marginTop: 4, maxHeight: 200, overflowY: "auto" }}>
                         {availableProducts
                           .filter((p) =>
-                            p.name.toLowerCase().includes(manualRepairProductSearch.toLowerCase()) &&
+                            hledac(manualRepairProductSearch)(p.name) &&
                             !manualRepairProductIds.includes(p.id)
                           )
                           .slice(0, 10)

@@ -4,6 +4,7 @@ import { authStorage } from "./authStorage";
 import { zachytNavratZOvereni } from "./overeniEmailu";
 import { zachytChybuOAuthWeb } from "./chybaOAuth";
 
+import { vycistiSdilene, zapomenSdilene } from "./sdileneCteni";
 import { textChyby } from "../utils/errorNormalizer";
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 // Veřejný klíč Supabase: nový publishable (sb_publishable_…), dokud ho build
@@ -89,8 +90,17 @@ if (typeof document !== "undefined") {
   });
 }
 
-/** V Tauri webviewu výchozí fetch blokuje cross-origin (Supabase). Používáme Tauri HTTP plugin. */
+/** Uložení nastavení servisu ukončí sdílení čtení ze startu – zapisuje se z víc míst, tady projdou všechna. */
 export function supabaseFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  if (url.includes("/rpc/update_service_settings")) zapomenSdilene("service_settings:");
+  // Přihlášení: co se přečetlo dřív (bez uživatele nebo pod jiným), se dál nesdílí.
+  if (url.includes("/auth/v1/token") && !url.includes("refresh_token")) vycistiSdilene();
+  return posliSupabase(input, init);
+}
+
+/** V Tauri webviewu výchozí fetch blokuje cross-origin (Supabase). Používáme Tauri HTTP plugin. */
+function posliSupabase(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   return (async () => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : (input as Request).url;
     const inTauri = isTauri();

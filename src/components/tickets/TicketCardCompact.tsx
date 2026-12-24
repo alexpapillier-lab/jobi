@@ -24,6 +24,12 @@ export function TicketCardCompact({ ticket: t, meta, onClick, statusPicker, prin
   return (
     <div
       className="zk-karta"
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); }
+      }}
       data-zakazka-id={t.id}
       onClick={onClick}
       style={{
@@ -54,10 +60,12 @@ export function TicketCardCompact({ ticket: t, meta, onClick, statusPicker, prin
       <div style={{ width: 4, background: bg, flexShrink: 0 }} />
 
       {/*
-        Jeden řádek místo dvou – stejně jako u režimu "list".
+        Jeden řádek místo dvou – stejně jako u režimu "list", jen s menším
+        svislým okrajem: „Kompaktní“ musí být nižší než „Seznam“ a vyšší než
+        „Kompaktní extra“ (hlídá e2e/zakazky-hustota.spec.ts).
         Oprava sedí ve volném středu a roztahuje se podle místa.
       */}
-      <div style={{ flex: 1, minWidth: 0, padding: "var(--space-2) var(--space-3)", display: "flex", alignItems: "center", gap: "var(--space-2)", minHeight: 24, flexWrap: "wrap" }}>
+      <div style={{ flex: 1, minWidth: 0, padding: "var(--space-1) var(--space-3)", display: "flex", alignItems: "center", gap: "var(--space-2)", minHeight: 24, flexWrap: "wrap" }}>
         <TicketCode code={t.code} />
         <TicketDate value={t.createdAt} />
         <MetaSeparator />

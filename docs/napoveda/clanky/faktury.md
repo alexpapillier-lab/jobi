@@ -6,12 +6,14 @@ shrnuti: Faktura vašim zákazníkům ze zakázky, DPH, QR platba, zálohy, dobr
 obrazovky: [invoices, settings:service_billing, customers]
 pruvodci: [faktury, faktury-souhrnna]
 klicova_slova: [faktura, automatická faktura, souhrnná faktura za měsíc, více firem, víc IČO, přiřazení firmy, b2b, číselná řada, číslo faktury, splatnost, ares, vrátit úhradu, export pro účetní, csv, po splatnosti, datum úhrady, odeslat e-mailem, vyúčtování, dph, neplátce, záloha, dobropis, variabilní symbol, idoklad, fakturoid, uzávěrka]
-overeno: 2026-12-23
+overeno: 2026-12-24
 ---
 
 ## Faktura ze zakázky
 
 Fakturu vystavíte přímo ze zakázky, položky se převezmou z provedených oprav.
+
+**Odběratel** se vyplní ze zakázky a z karty zákazníka. Když má zákazník IČO, vystaví se faktura na název firmy, ne na kontaktní osobu, a doplní se i DIČ z karty. Všechno můžete před vystavením přepsat.
 
 **Čísla faktur** přiděluje jobi samo, v řadě podle druhu a roku: FV2026-0001 pro fakturu, ZF pro zálohovou fakturu a DB pro dobropis. Nová řada začíná každý rok od 0001. Když máte víc firem (IČO), dostane každá vlastní řadu s kódem firmy, například FVB2026-0001 – kód nastavíte v **{{nastaveni:service_firmy}}**. Ruční nastavení řady jobi nemá.
 
@@ -80,9 +82,13 @@ Dlaždice nad seznamem ukazují, kolik je **k úhradě** (vystavené a odeslané
 Seznam jde filtrovat podle stavu, období, druhu dokladu a u více IČO podle firmy. Hledat můžete podle čísla, odběratele, IČO, variabilního symbolu nebo částky. Kliknutím na název sloupce seznam seřadíte. V detailu faktury vidíte, jestli byla odeslána a kdy je splatná, a variabilní symbol zkopírujete jedním kliknutím.
 
 
+V otevřeném dokladu jsou vpravo nahoře šipky na **předchozí** a **další doklad** a pořadí v seznamu. Listují podle toho, jak je přehled právě seřazený a vyfiltrovaný, takže nemusíte doklad zavírat a hledat další řádek.
+
 ## Zaplaceno a denní uzávěrka
 
 Při označení faktury jako zaplacené se jobi zeptá, čím a kdy zákazník platil (hotově, kartou, převodem). Datum úhrady je předvyplněné na dnešek. Zaplacená faktura se pak tiskne s poznámkou „Uhrazeno“, dnem a způsobem úhrady a bez QR platby, aby ji zákazník nezaplatil podruhé. Když zapisujete platbu z výpisu zpětně, vyberte den, kdy peníze přišly. Tlačítko **Uzávěrka** nad seznamem faktur pak ukáže **denní uzávěrku**: zaplacené doklady daného dne rozdělené podle způsobu platby, s tiskem pro předání pokladny. Šipkami přejdete na předchozí nebo další den. Uzávěrka počítá jen doklady vybrané pobočky.
+
+Když přišlo **víc úhrad najednou**, třeba z výpisu, klepněte nad seznamem na **Označit víc zaplacených**. Zaškrtněte faktury (nebo je vyberte všechny podle nastaveného filtru), zvolte **Označit zaplacené** a jednou vyberte den a způsob platby. Platí pro všechny vybrané, takže faktury placené jinak nebo v jiný den označte zvlášť.
 
 Když jste úhradu zaznamenali omylem, v detailu faktury zvolte v nabídce **⋯** možnost **Vrátit úhradu**. Faktura se vrátí do stavu před úhradou (u faktury po splatnosti rovnou mezi faktury po splatnosti) a v historii dokladu zůstane, kdo a kdy úhradu vrátil. Úhradu zapsanou v Pokladně takhle vrátit nejde. Vraťte ji stornem pohybu v Pokladně, aby seděla hotovost, a faktura se vrátí sama.
 

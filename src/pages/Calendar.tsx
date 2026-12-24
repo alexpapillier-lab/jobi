@@ -1,3 +1,4 @@
+import { nactiServiceConfig } from "../lib/serviceSettingsSync";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../components/ui";
 import { showToast, showPersistentToast, removeToast } from "../components/Toast";
@@ -152,13 +153,10 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
   useEffect(() => {
     if (!activeServiceId || !supabase) return;
     let zruseno = false;
-    void (supabase.from("service_settings") as any)
-      .select("config")
-      .eq("service_id", activeServiceId)
-      .maybeSingle()
-      .then(({ data }: { data: { config?: Record<string, unknown> } | null }) => {
+    void nactiServiceConfig(activeServiceId)
+      .then((r) => {
         if (zruseno) return;
-        const config = data?.config ?? {};
+        const config = r.stav === "ok" ? r.config : {};
         setPridelovani(config.pridelovani_technika !== false);
         setKalendarServisu(nastaveniNavrhuZConfigu(config).kalendar);
       }, () => {});

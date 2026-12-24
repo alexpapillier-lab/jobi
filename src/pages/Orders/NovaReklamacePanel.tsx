@@ -9,6 +9,7 @@
  * vykresluje jen otevřené (koncept žije v localStorage, ne v DOM) – jinak
  * by jeho pole se stejnými popisky kolidovala se schovaným příjmem zakázky.
  */
+import { bezDiakritiky } from "../../lib/bezDiakritiky";
 import { useMemo, useState } from "react";
 import { VyberFirmy } from "../../components/orders/VyberFirmy";
 import type { Firma } from "../../lib/firmy";
@@ -55,16 +56,16 @@ type Props = {
 
 /** Napovídání zdrojové zakázky: kód, zákazník, SN/IMEI, telefon. */
 function najdiZakazky(tickets: TicketEx[], dotaz: string): TicketEx[] {
-  const q = dotaz.trim().toLowerCase();
+  const q = bezDiakritiky(dotaz.trim());
   if (!q) return tickets.slice(0, 8);
   const cisla = q.replace(/\s/g, "");
   return tickets
     .filter(
       (t) =>
-        t.code?.toLowerCase().includes(q) ||
-        t.customerName?.toLowerCase().includes(q) ||
-        t.serialOrImei?.toLowerCase().includes(q) ||
-        t.deviceLabel?.toLowerCase().includes(q) ||
+        bezDiakritiky(t.code ?? "").includes(q) ||
+        bezDiakritiky(t.customerName ?? "").includes(q) ||
+        bezDiakritiky(t.serialOrImei ?? "").includes(q) ||
+        bezDiakritiky(t.deviceLabel ?? "").includes(q) ||
         (cisla.length >= 3 && t.customerPhone?.replace(/\s/g, "").includes(cisla))
     )
     .slice(0, 12);

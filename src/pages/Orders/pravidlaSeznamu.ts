@@ -7,49 +7,76 @@
  * test parity rozdíl ohlásí.
  */
 import { jeMimoPobocku, umisteniZakazky } from "../../lib/zasilky";
+import { bezDiakritiky } from "../../lib/bezDiakritiky";
 import { podleTerminu, type StavTerminu } from "../../lib/terminZakazky";
 import type { ClaimsSubGroup, GroupKey, TicketEx } from "./typy";
 import type { WarrantyClaimRow } from "./hooks/useWarrantyClaims";
 
-/** Hledaný text tak, jak ho porovnává seznam (ořezaný, malými písmeny). */
+/** Hledaný text tak, jak ho porovnává seznam (ořezaný, malými písmeny, bez háčků a čárek). */
 export function normalizujHledani(text: string): string {
-  return text.trim().toLowerCase();
+  return bezDiakritiky(text.trim());
 }
 
 /**
- * Odpovídá zakázka hledání? `q` už normalizované (normalizujHledani).
+ * Slova hledání, která stačí najít každé zvlášť („novak iphone“, „Novák Jan“).
+ * Prázdné = porovnává se jen celý text: jedno slovo, nebo samá čísla (telefon
+ * „777 123 456“ se nesmí rozpadnout na trojice, které sedí na kdeco).
+ */
+export function slovaHledani(q: string): string[] {
+  if (!/[a-z]/.test(q)) return [];
+  const slova = q.split(/\s+/).filter(Boolean);
+  return slova.length > 1 ? slova : [];
+}
+
+/**
+ * Odpovídá zakázka hledání? Celý text najednou, nebo každé slovo v kterémkoli poli.
+ */
+export function odpovidaHledaniZakazky(t: TicketEx, q: string): boolean {
+  if (obsahujeZakazka(t, q)) return true;
+  const slova = slovaHledani(q);
+  return slova.length > 0 && slova.every((s) => obsahujeZakazka(t, s));
+}
+
+/**
+ * Obsahuje některé pole zakázky text? `q` už normalizované (normalizujHledani).
  * Telefon se porovnává i po číslicích, aby „777123“ našlo „+420 777 123 456“.
  * Všechna pole přes `?? ""`: zakázka bez čísla (import, veřejné API) dřív
  * shodila celou stránku na `toLowerCase` of null.
  */
-export function odpovidaHledaniZakazky(t: TicketEx, q: string): boolean {
+function obsahujeZakazka(t: TicketEx, q: string): boolean {
   if (!q) return true;
   const qDigits = q.replace(/\D/g, "");
   const phoneDigits = (t.customerPhone ?? "").replace(/\D/g, "");
   return (
-    (t.code ?? "").toLowerCase().includes(q) ||
-    (t.customerName ?? "").toLowerCase().includes(q) ||
-    (t.customerPhone ?? "").toLowerCase().includes(q) ||
+    bezDiakritiky(t.code ?? "").includes(q) ||
+    bezDiakritiky(t.customerName ?? "").includes(q) ||
+    bezDiakritiky(t.customerPhone ?? "").includes(q) ||
     (qDigits.length >= 3 && phoneDigits.includes(qDigits)) ||
-    (t.deviceLabel ?? "").toLowerCase().includes(q) ||
-    (t.serialOrImei ?? "").toLowerCase().includes(q) ||
-    (t.issueShort ?? "").toLowerCase().includes(q) ||
-    (t.externalId ?? "").toLowerCase().includes(q) ||
+    bezDiakritiky(t.deviceLabel ?? "").includes(q) ||
+    bezDiakritiky(t.serialOrImei ?? "").includes(q) ||
+    bezDiakritiky(t.issueShort ?? "").includes(q) ||
+    bezDiakritiky(t.externalId ?? "").includes(q) ||
     // Vlastní pole zařízení (číslo rámu, SN baterie…) – bez citlivých, ty databáze do textu nedává.
-    (t.deviceFieldsHledani ?? "").toLowerCase().includes(q)
+    bezDiakritiky(t.deviceFieldsHledani ?? "").includes(q)
   );
 }
 
-/** Odpovídá reklamace hledání? `q` už normalizované. */
+/** Odpovídá reklamace hledání? Stejně jako zakázka: celý text, nebo každé slovo. */
 export function odpovidaHledaniReklamace(c: WarrantyClaimRow, q: string): boolean {
+  if (obsahujeReklamace(c, q)) return true;
+  const slova = slovaHledani(q);
+  return slova.length > 0 && slova.every((s) => obsahujeReklamace(c, s));
+}
+
+function obsahujeReklamace(c: WarrantyClaimRow, q: string): boolean {
   if (!q) return true;
   return !!(
-    c.code?.toLowerCase().includes(q) ||
-    c.customer_name?.toLowerCase().includes(q) ||
+    bezDiakritiky(c.code ?? "").includes(q) ||
+    bezDiakritiky(c.customer_name ?? "").includes(q) ||
     c.customer_phone?.replace(/\s/g, "").includes(q.replace(/\s/g, "")) ||
-    c.device_serial?.toLowerCase().includes(q) ||
-    c.device_label?.toLowerCase().includes(q) ||
-    c.notes?.toLowerCase().includes(q)
+    bezDiakritiky(c.device_serial ?? "").includes(q) ||
+    bezDiakritiky(c.device_label ?? "").includes(q) ||
+    bezDiakritiky(c.notes ?? "").includes(q)
   );
 }
 

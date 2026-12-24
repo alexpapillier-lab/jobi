@@ -1,3 +1,4 @@
+import { podminkyHledani } from "../../lib/bezDiakritiky";
 import { useEffect, useMemo, useState } from "react";
 import { Button, Card } from "../../components/ui";
 import { SectionHeading } from "../../components/SectionHeading";
@@ -67,11 +68,10 @@ function VyberZakazniku({ serviceId, ids, jmena, onZmena }: { serviceId: string;
     if (q.length < 2 || !supabase) { setNalezeno([]); return; }
     let zruseno = false;
     const t = setTimeout(() => {
-      const vzor = `%${q.replace(/[%_,()]/g, " ")}%`;
       void (supabase!.from("customers") as any)
         .select("id, name, company")
         .eq("service_id", serviceId)
-        .or(`name.ilike.${vzor},company.ilike.${vzor}`)
+        .or(podminkyHledani(["name", "company"], q).join(","))
         .limit(8)
         .then(({ data }: { data: { id: string; name: string | null; company: string | null }[] | null }) => {
           if (!zruseno) setNalezeno((data ?? []).map((c) => ({ id: c.id, jmeno: [c.name, c.company].filter(Boolean).join(" · ") || "Bez jména" })));

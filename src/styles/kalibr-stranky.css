@@ -206,41 +206,8 @@ html[data-ui="kalibr"] .zaz-panel__lista {
   background: var(--panel);
   border-bottom: 1px solid var(--border);
 }
-html[data-ui="kalibr"] .zaz-panel__poradi {
-  margin-right: auto;
-  font-size: 12px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-html[data-ui="kalibr"] .zaz-panel__tl {
-  width: 32px;
-  height: 32px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--panel);
-  color: var(--muted);
-  cursor: pointer;
-}
-html[data-ui="kalibr"] .zaz-panel__tl:hover:not(:disabled) {
-  background: var(--panel-2);
-  color: var(--text);
-}
-html[data-ui="kalibr"] .zaz-panel__tl:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-html[data-ui="kalibr"] .zaz-panel__tl svg {
-  transform: rotate(180deg);
-}
-html[data-ui="kalibr"] .zaz-panel__tl--dalsi svg {
-  transform: none;
-}
-html[data-ui="kalibr"] .zaz-panel__tl:last-child svg {
-  transform: none;
-}
+/* Pořadí „x z y“ a tlačítka se šipkami (.zaz-panel__poradi, .zaz-panel__tl) jsou v theme.css –
+   používá je i okno zakázky a detail dokladu v původním vzhledu. */
 
 /* Díl ve Skladu v panelu zprava: karta dílu se v panelu neposouvá sama a křížek má lišta panelu. */
 html[data-ui="kalibr"] .zaz-panel .sk-detail {
