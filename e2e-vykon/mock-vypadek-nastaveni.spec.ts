@@ -60,6 +60,7 @@ test("nenačtená hodinová sazba se kliknutím do pole nesmaže", async ({ page
   await page.locator('[data-tour="orders-list"]').waitFor({ timeout: 30_000 });
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "settings", subsection: "orders_prace" } })));
   const sazba = page.getByLabel("Výchozí hodinová sazba v Kč za hodinu");
+  await expect(page.getByText("Nastavení servisu se nepodařilo načíst")).toBeVisible();
   await expect(sazba).toBeDisabled();
   expect(zapisu).toBe(0);
   vypadek = false;
