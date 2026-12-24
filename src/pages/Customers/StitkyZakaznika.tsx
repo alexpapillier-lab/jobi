@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui";
 import { BARVY_STITKU, nazevStitku, seraditStitky, stitekExistuje, type BarvaStitku, type Stitek } from "./slouceni";
 
@@ -39,6 +39,18 @@ export function StitkyZakaznika({ stitky, prirazene, smiUpravovat, onPrepnout, o
     return () => { document.removeEventListener("pointerdown", venku); document.removeEventListener("keydown", esc); };
   }, [otevreno]);
 
+  // Nabídka se drží v obrazovce. S každým přiřazeným štítkem se tlačítko posouvá
+  // doprava a na telefonu by z ní část barev a tlačítko vyjely ven.
+  const nabidkaRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const el = nabidkaRef.current;
+    if (!otevreno || !el) return;
+    el.style.marginLeft = "0px";
+    const r = el.getBoundingClientRect();
+    const posun = Math.max(8 - r.left, Math.min(0, window.innerWidth - 8 - r.right));
+    if (posun) el.style.marginLeft = `${posun}px`;
+  });
+
   const moje = seraditStitky(stitky.filter((s) => prirazene.has(s.id)));
   if (!smiUpravovat && moje.length === 0) return null;
 
@@ -72,7 +84,7 @@ export function StitkyZakaznika({ stitky, prirazene, smiUpravovat, onPrepnout, o
             + Štítek
           </button>
           {otevreno && (
-            <div className="zk-menu__obsah zk-tagy-nabidka" role="dialog" aria-label="Štítky zákazníka">
+            <div ref={nabidkaRef} className="zk-menu__obsah zk-tagy-nabidka" role="dialog" aria-label="Štítky zákazníka">
               {stitky.length > 0 && (
                 <div className="zk-tagy-nabidka__seznam">
                   {seraditStitky(stitky).map((s) => (

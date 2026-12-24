@@ -6,7 +6,7 @@ shrnuti: Reklamace, pokladna s denní uzávěrkou, zásilky mezi pobočkami s DP
 obrazovky: [orders, pokladna, zasilky, settings:service_pokladna, settings:orders_zasilky]
 pruvodci: [nova-reklamace, zasilky, nastaveni-chat]
 klicova_slova: [reklamace, záruka, pokladna, hotovost, uzávěrka, zásilka, dpd, ppl, štítek ppl, chat, zmínka, upozornění, sms v chatu, zákazníci sms]
-overeno: 2026-12-12
+overeno: 2026-12-24
 ---
 
 **Reklamace** se zakládají tlačítkem **Nová reklamace** na stránce Zakázky a mají vlastní filtr v seznamu. Najdete je i v oprávněních týmu; člen s vybranými pobočkami vidí jen reklamace těchto poboček.
@@ -24,7 +24,7 @@ V detailu reklamace je karta **Historie zařízení**. Ukazuje všechny zakázky
 Podobně funguje **přeprava PPL** s vaší smlouvou u PPL: v detailu zásilky zadejte počet balíků a klikněte na **Vytvořit štítek PPL**. Štítek se otevře k tisku a číslo zásilky se zapíše do zásilky. Kurýra PPL jobi neobjednává. Z pobočky, kterou máte v Nastavení → Firma → Pobočky označenou jako **Pobočka má pravidelný svoz PPL**, vezme balík pravidelný svoz. Z ostatních poboček podejte balík se štítkem na výdejním místě PPL. Když máte zapnuté DPD i PPL, nabídne jobi u zásilky z pobočky se svozem PPL rovnou PPL, u ostatních DPD; dopravce můžete přepnout. Jinak to nastavíte pro jednotlivé trasy v Nastavení → Přesuny mezi pobočkami u volby **Výchozí dopravce podle trasy** (třeba Hlavní pobočka → Brno: PPL). Druhý dopravce zůstane v zásilce na výběr. Zásilku PPL zrušíte, dokud ji PPL nepřevezme.
 
 
-**Týmový chat** slouží k domluvě uvnitř servisu. Otevírá se bublinou vpravo dole. V seznamu konverzací je kanál celého servisu, kanály poboček a soukromé zprávy s kolegy; u každé konverzace vidíte poslední zprávu a počet nepřečtených (modré číslo se zavináčem znamená, že vás někdo zmínil). Na počítači jde panel tlačítkem ⤢ rozšířit, aby byl seznam konverzací vedle zpráv; na telefonu se nejdřív ukáže seznam a klepnutím otevřete konverzaci.
+**Týmový chat** slouží k domluvě uvnitř servisu. Otevírá se bublinou vpravo dole. V seznamu konverzací je kanál celého servisu, kanály poboček a soukromé zprávy s kolegy; u každé konverzace vidíte poslední zprávu a počet nepřečtených (modré číslo se zavináčem znamená, že vás někdo zmínil). Na počítači jde panel tlačítkem ⤢ rozšířit, aby byl seznam konverzací vedle zpráv; na telefonu se nejdřív ukáže seznam a klepnutím otevřete konverzaci. Tlačítko **Nová zpráva** v hlavičce chatu otevře výběr s hledáním: napište jméno kolegy nebo název kanálu a rovnou pište.
 
 Ve zprávě napište **#** a číslo zakázky nebo jméno zákazníka, případně **@** a jméno kolegy. Zmínka zakázky nebo zákazníka po kliknutí otevře jeho detail. Zprávy, které vás zmiňují, jsou zvýrazněné a nad nepřečtenými zprávami je čára **Nové zprávy**. Vlastní zprávu upravíte tužkou u zprávy nebo šipkou nahoru v prázdném poli. Přílohy (fotky, PDF) uvidí jen ti, kdo vidí samotnou zprávu.
 
