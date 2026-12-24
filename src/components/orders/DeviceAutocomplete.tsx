@@ -2,6 +2,7 @@ import { hledac } from "../../lib/bezDiakritiky";
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { MenuItem } from "../ui";
 import { createPortal } from "react-dom";
+import { tr } from "../../i18n/preklad";
 
 type DeviceAutocompleteProps = {
   value: string;
@@ -101,7 +102,7 @@ export function DeviceAutocomplete({ value, onChange, models, error }: DeviceAut
             inputRef.current?.blur();
           }
         }}
-        placeholder="Název nebo typ zařízení…"
+        placeholder={tr("Název nebo typ zařízení…")}
         style={{
           width: "100%",
           padding: "10px 12px",

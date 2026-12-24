@@ -41,7 +41,7 @@ import { border, borderError, card, fieldLabel, fieldHint, fieldMuted, subHeadin
 import { NovaZakazkaZarizeni } from "./NovaZakazkaZarizeni";
 import { useNavrhTerminu } from "./hooks/useNavrhTerminu";
 import { useNazevServisuProSms } from "../../lib/smsNahled";
-import { DRUHY_SOUHLASU, zneniSouhlasu } from "../../../supabase/functions/_shared/smsSouhlas";
+import { DRUHY_SOUHLASU, NAZEV_DRUHU, zneniSouhlasu } from "../../../supabase/functions/_shared/smsSouhlas";
 import { useDotazeniZakazek } from "./hooks/useDotazeniZakazek";
 import { loadServiceConfig } from "../../lib/serviceSettingsSync";
 import { druhyKZaskrtnuti, jeRecenzePredvyplnena, platneSouhlasy, predemZaskrtnuteDruhy, sPredvyplnenymiSouhlasy, souhlasyPredvyplnit, zneniPredvyplnene } from "../../lib/souhlasyPriPrijmu";
@@ -49,6 +49,10 @@ import { normalizeE164 } from "../../../supabase/functions/_shared/sms";
 import { krokyPrijmu } from "./krokyPrijmu";
 import { useNovyVzhled } from "../../theme/useNovyVzhled";
 import { CheckIcon } from "../../components/icons";
+import { tr, trD } from "../../i18n/preklad";
+import { jazyk } from "../../i18n/jazyk";
+import { datumText } from "../../i18n/format";
+import { Tr } from "../../i18n/Tr";
 
 const ZADNE_SOUHLASY: ReturnType<typeof platneSouhlasy> = {};
 
@@ -282,7 +286,7 @@ export function NovaZakazkaPanel({
   /* Kroky příjmu jsou v obou vzhledech: nový je má jako řádek pod hlavičkou,
      původní jako tři malé odznaky v řádku hlavičky – formulář se neposune. */
   const pruhKroku = (
-    <nav className={`zk-kroky${novyVzhled ? "" : ` zk-kroky--vradku${hasBranches && firmy.length > 0 ? " zk-kroky--jen-kola" : ""}`}`} aria-label="Kroky příjmu">
+    <nav className={`zk-kroky${novyVzhled ? "" : ` zk-kroky--vradku${hasBranches && firmy.length > 0 ? " zk-kroky--jen-kola" : ""}`}`} aria-label={tr("Kroky příjmu")}>
       {kroky.map((k, i) => (
         <button
           key={k.id}
@@ -291,12 +295,12 @@ export function NovaZakazkaPanel({
           data-stav={k.stav}
           data-krok={k.id}
           onClick={() => sjetNaKrok(k.cil)}
-          title={k.stav === "hotovo" ? "Vyplněno – přejít na krok" : k.stav === "nepovinne" ? "Nepovinné – přejít na krok" : "Chybí povinné údaje – přejít na krok"}
+          title={k.stav === "hotovo" ? tr("Vyplněno – přejít na krok") : k.stav === "nepovinne" ? tr("Nepovinné – přejít na krok") : tr("Chybí povinné údaje – přejít na krok")}
         >
           <span className="zk-krok__cislo" aria-hidden="true">{k.stav === "hotovo" ? <CheckIcon size={12} /> : i + 1}</span>
           <span className="zk-krok__nazev">{k.nazev}</span>
           {k.shrnuti && <span className="zk-krok__shrnuti">{k.shrnuti}</span>}
-          <span className="zk-krok__stav">{k.stav === "hotovo" ? "vyplněno" : k.stav === "nepovinne" ? "nepovinné" : "chybí údaje"}</span>
+          <span className="zk-krok__stav">{k.stav === "hotovo" ? tr("vyplněno") : k.stav === "nepovinne" ? tr("nepovinné") : tr("chybí údaje")}</span>
         </button>
       ))}
     </nav>
@@ -360,12 +364,12 @@ export function NovaZakazkaPanel({
   >
     <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", position: "sticky", top: 0, left: 0, right: 0, zIndex: 3, background: "linear-gradient(var(--panel), var(--panel)), var(--bg)", margin: "0 -18px 0", padding: "18px 18px 12px", borderBottom: "1px solid var(--border)", flexWrap: novyVzhled ? "wrap" : undefined }}>
       <div style={{ minWidth: 0 }}>
-        <div style={{ fontWeight: 950, fontSize: 16, color: "var(--text)" }}>Nová zakázka</div>
+        <div style={{ fontWeight: 950, fontSize: 16, color: "var(--text)" }}>{tr("Nová zakázka")}</div>
         {/* Hlavička je lepivá, takže tenhle popisek na telefonu ukrajoval
             řádky z každé obrazovky formuláře. Na širokém displeji zůstává. */}
         {!isNarrow && (
           <div style={{ color: "var(--muted)", fontSize: 12, marginTop: 4 }}>
-            Stav se automaticky nastaví na <b>Přijato</b>.
+            <Tr t="Stav se automaticky nastaví na <b>Přijato</b>." b={(o) => <b>{o}</b>} />
           </div>
         )}
       </div>
@@ -373,8 +377,8 @@ export function NovaZakazkaPanel({
       {hasBranches && (
         <select
           className="ui-input"
-          aria-label="Pobočka nové zakázky"
-          title="Pobočka – určí zkratku v čísle zakázky a údaje na dokumentech"
+          aria-label={tr("Pobočka nové zakázky")}
+          title={tr("Pobočka – určí zkratku v čísle zakázky a údaje na dokumentech")}
           value={newDraft.branchId ?? branchForNew?.id ?? ""}
           onChange={(e) => setNewDraft((p) => ({ ...p, branchId: e.target.value || null }))}
           style={{ width: "auto", maxWidth: 200, padding: "6px 10px", fontSize: 12, fontWeight: 600 }}
@@ -388,11 +392,11 @@ export function NovaZakazkaPanel({
         firmy={firmy}
         hodnota={newDraft.firmaId}
         nazevHlavni={nazevHlavniFirmy}
-        ariaLabel="Firma nové zakázky"
+        ariaLabel={tr("Firma nové zakázky")}
         onZmena={(firmaId) => setNewDraft((p) => ({ ...p, firmaId }))}
         auto={firmaPodlePravidel ? { jeVybrana: newDraft.firmaId === undefined, onVyber: () => setNewDraft((p) => { const { firmaId: _f, ...bez } = p; return bez; }) } : undefined}
       />
-      <Button variant="soft" iconOnly icon={<XIcon size={16} />} aria-label="Zavřít" title="Zavřít (rozpracované údaje zůstanou uložené)" onClick={closeNewOrder} />
+      <Button variant="soft" iconOnly icon={<XIcon size={16} />} aria-label={tr("Zavřít")} title={tr("Zavřít (rozpracované údaje zůstanou uložené)")} onClick={closeNewOrder} />
       {novyVzhled && pruhKroku}
     </div>
 
@@ -404,25 +408,25 @@ export function NovaZakazkaPanel({
           .filter((d) => d.label)
           .map((d) => {
             const v = firmaPodlePravidel(d);
-            if (!v.pouzit) return { text: `${d.label} → pravidla ještě neplatí (${nazevHlavniFirmy || "hlavní firma"})`, bezIco: null as string | null, neurcene: false };
+            if (!v.pouzit) return { text: tr("{label} → pravidla ještě neplatí ({firma})", { label: d.label, firma: nazevHlavniFirmy || tr("hlavní firma") }), bezIco: null as string | null, neurcene: false };
             const f = v.firmaId ? firmy.find((x) => x.id === v.firmaId) : null;
             // Žádné pravidlo nesedělo, protože zařízení je jen „Ostatní“ / „Jiné“ nebo Dyson bez řady.
             const neurcene = v.pravidloId === null && zarizeniNeurcene({ label: d.label });
-            return { text: `${d.label} → ${v.firmaId ? (f?.nazev ?? "neznámá firma") : (nazevHlavniFirmy || "hlavní firma")}`, bezIco: f && !f.ico.trim() ? f.nazev : null, neurcene };
+            return { text: `${d.label} → ${v.firmaId ? (f?.nazev ?? tr("neznámá firma")) : (nazevHlavniFirmy || tr("hlavní firma"))}`, bezIco: f && !f.ico.trim() ? f.nazev : null, neurcene };
           });
         const bezIco = [...new Set(radky.map((r) => r.bezIco).filter((x): x is string => !!x))];
         const neurcene = radky.some((r) => r.neurcene);
         return radky.length > 0 ? (
           <div data-testid="firma-podle-pravidel" style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.5 }}>
-            Firma podle pravidel: {radky.map((r) => r.text).join(" · ")}
+            {tr("Firma podle pravidel: {radky}", { radky: radky.map((r) => r.text).join(" · ") })}
             {neurcene && (
               <div data-testid="firma-doplnte-zarizeni" style={{ color: "var(--warning-text)" }}>
-                Firma podle výchozího pravidla – doplňte zařízení (značku a model), ať se zakázka přiřadí správně.
+                {tr("Firma podle výchozího pravidla – doplňte zařízení (značku a model), ať se zakázka přiřadí správně.")}
               </div>
             )}
             {bezIco.length > 0 && (
               <div role="alert" style={{ color: "var(--danger-text)", fontWeight: 700 }}>
-                Pozor: {bezIco.join(", ")} nemá IČO – na zakázkovém listu bude chybět.
+                {tr("Pozor: {firmy} nemá IČO – na zakázkovém listu bude chybět.", { firmy: bezIco.join(", ") })}
               </div>
             )}
           </div>
@@ -430,15 +434,15 @@ export function NovaZakazkaPanel({
       })()}
       {/* ===== ZÁKAZNÍK – rychlá část ===== */}
       <div data-tour="nova-zakaznik" style={{ ...card, ...stylSekce("zakaznik") }}>
-        <SectionHeading icon={<UserIcon size={16} />} size="sm" barva={BARVA_SEKCE.zakaznik}>Zákazník</SectionHeading>
+        <SectionHeading icon={<UserIcon size={16} />} size="sm" barva={BARVA_SEKCE.zakaznik}>{tr("Zákazník")}</SectionHeading>
         <div style={{ display: "grid", gridTemplateColumns: isNarrow ? "1fr" : "1fr 1fr", gap: 10 }}>
           <div style={{ minWidth: 0 }}>
-            <div style={{ ...fieldLabel, marginTop: 0 }}>Jméno</div>
+            <div style={{ ...fieldLabel, marginTop: 0 }}>{tr("Jméno")}</div>
             {newDraft.customerId ? (
               <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 12px", border: "1px solid var(--accent)", borderRadius: 12, background: "var(--accent-soft)", minHeight: 40 }}>
                 <span style={{ color: "var(--accent-citelny, var(--accent))", display: "inline-flex", flex: "0 0 auto" }}><UserIcon size={15} /></span>
                 <div style={{ flex: 1, minWidth: 0, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  <span style={{ fontWeight: 700 }}>{newDraft.customerName.trim() || "Bez jména"}</span>
+                  <span style={{ fontWeight: 700 }}>{newDraft.customerName.trim() || tr("Bez jména")}</span>
                   {newDraft.customerPhone.trim() && <span style={{ color: "var(--muted)" }}> · {formatPhoneNumber(newDraft.customerPhone)}</span>}
                   {newDraft.customerEmail.trim() && <span style={{ color: "var(--muted)" }}> · {newDraft.customerEmail.trim()}</span>}
                 </div>
@@ -450,9 +454,9 @@ export function NovaZakazkaPanel({
                     setMatchedCustomer(null);
                   }}
                   style={{ background: "none", border: "none", padding: 0, color: "var(--accent-citelny, var(--accent))", fontWeight: 700, fontSize: 12, cursor: "pointer", flex: "0 0 auto" }}
-                  title="Vybrat jiného zákazníka nebo zadat nového"
+                  title={tr("Vybrat jiného zákazníka nebo zadat nového")}
                 >
-                  Změnit
+                  {tr("Změnit")}
                 </button>
               </div>
             ) : (
@@ -461,7 +465,7 @@ export function NovaZakazkaPanel({
                   id="new-order-name"
                   value={newDraft.customerName}
                   autoFocus
-                  placeholder="Jan Novák"
+                  placeholder={tr("Jan Novák")}
                   inputStyle={baseFieldInput}
                   search={searchCustomers}
                   onSelect={(m) => applyCustomerMatch(m as CustomerMatch & { ico?: string | null; address_street?: string | null; address_zip?: string | null; note?: string | null })}
@@ -470,13 +474,13 @@ export function NovaZakazkaPanel({
                     setCustomerMatchDecision("undecided");
                   }}
                 />
-                <div style={fieldMuted}>Bez jména bude zakázka anonymní. Začněte psát – existující zákazníky nabídneme.</div>
+                <div style={fieldMuted}>{tr("Bez jména bude zakázka anonymní. Začněte psát – existující zákazníky nabídneme.")}</div>
               </>
             )}
           </div>
 
           <div style={{ minWidth: 0 }}>
-            <div style={{ ...fieldLabel, marginTop: 0 }}>Telefon{customerPhoneRequired ? " *" : ""}</div>
+            <div style={{ ...fieldLabel, marginTop: 0 }}>{tr("Telefon")}{customerPhoneRequired ? " *" : ""}</div>
             <input
               id="new-order-phone"
               value={formatPhoneNumber(newDraft.customerPhone)}
@@ -554,7 +558,7 @@ export function NovaZakazkaPanel({
             {newDraft.customerPhone.trim() && (
               <div style={{ marginTop: 8, fontSize: 12 }} data-tour="nova-sms-souhlasy">
                 <div style={{ ...fieldMuted, marginBottom: 4 }}>
-                  Zákazník souhlasí (nepovinné, zaškrtněte jen na jeho výslovný pokyn):
+                  {tr("Zákazník souhlasí (nepovinné, zaškrtněte jen na jeho výslovný pokyn):")}
                 </div>
                 {DRUHY_SOUHLASU.map((druh) => {
                   const zneni = zneniSouhlasu(druh, nazevSms ?? "");
@@ -575,15 +579,17 @@ export function NovaZakazkaPanel({
                         }}
                       />
                       <span>
+                        {/* Znění se ukládá do evidence přesně tak, jak platí; v jiném jazyce se jen řekne, o který souhlas jde. */}
+                        {jazyk() !== "cs" && <b>{trD(NAZEV_DRUHU[druh])}: </b>}
                         {zneni}
                         {!platnyOd && druh === "recenze" && jeRecenzePredvyplnena(newDraft.smsSouhlasy?.recenze) && (
                           <span style={fieldMuted}>
-                            {" "}– předvyplněno, zákazníkovi řekněte, že to může odmítnout (pak odškrtněte)
+                            {" "}{tr("– předvyplněno, zákazníkovi řekněte, že to může odmítnout (pak odškrtněte)")}
                           </span>
                         )}
                         {platnyOd && (
                           <span style={fieldMuted}>
-                            {" "}– platný souhlas z {new Date(platnyOd).toLocaleDateString("cs-CZ")}, odvolat jde v kartě zákazníka
+                            {" "}{tr("– platný souhlas z {datum}, odvolat jde v kartě zákazníka", { datum: datumText(new Date(platnyOd), { day: "numeric", month: "numeric", year: "numeric" }) })}
                           </span>
                         )}
                       </span>
@@ -614,7 +620,7 @@ export function NovaZakazkaPanel({
                       cursor: "pointer",
                     }}
                   >
-                    Zákazník souhlasí se vším
+                    {tr("Zákazník souhlasí se vším")}
                   </button>
                 )}
               </div>
@@ -632,13 +638,13 @@ export function NovaZakazkaPanel({
                 }}
               >
                 <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text)", marginBottom: 8 }}>
-                  Chcete zákazníka přiřadit k této zakázce?
+                  {tr("Chcete zákazníka přiřadit k této zakázce?")}
                 </div>
                 <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 10 }}>
-                  <div><strong>Jméno:</strong> {matchedCustomer.name}</div>
-                  {matchedCustomer.phone && <div><strong>Telefon:</strong> {matchedCustomer.phone}</div>}
-                  {matchedCustomer.email && <div><strong>E-mail:</strong> {matchedCustomer.email}</div>}
-                  {matchedCustomer.company && <div><strong>Firma:</strong> {matchedCustomer.company}</div>}
+                  <div><strong>{tr("Jméno:")}</strong> {matchedCustomer.name}</div>
+                  {matchedCustomer.phone && <div><strong>{tr("Telefon:")}</strong> {matchedCustomer.phone}</div>}
+                  {matchedCustomer.email && <div><strong>{tr("E-mail:")}</strong> {matchedCustomer.email}</div>}
+                  {matchedCustomer.company && <div><strong>{tr("Firma:")}</strong> {matchedCustomer.company}</div>}
                 </div>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   <Button
@@ -676,7 +682,7 @@ export function NovaZakazkaPanel({
                       })();
                     }}
                   >
-                    Přiřadit zákazníka
+                    {tr("Přiřadit zákazníka")}
                   </Button>
                   <Button
                     variant="ghost"
@@ -686,7 +692,7 @@ export function NovaZakazkaPanel({
                       setMatchedCustomer(null);
                     }}
                   >
-                    Ne, pokračovat bez přiřazení
+                    {tr("Ne, pokračovat bez přiřazení")}
                   </Button>
                 </div>
               </div>
@@ -709,10 +715,10 @@ export function NovaZakazkaPanel({
               style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "6px 0", background: "none", border: "none", cursor: "pointer", color: "var(--text)", textAlign: "left" }}
             >
               <span style={{ display: "inline-flex", color: "var(--muted)", transform: newOrderCustomerMoreOpen ? "rotate(180deg)" : "none", transition: "transform 120ms ease" }}><ChevronDownIcon size={14} /></span>
-              <span style={{ ...subHeading, marginBottom: 0 }}>Další údaje zákazníka</span>
+              <span style={{ ...subHeading, marginBottom: 0 }}>{tr("Další údaje zákazníka")}</span>
               {!newOrderCustomerMoreOpen && (
                 <span style={{ color: "var(--muted)", fontSize: 12, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  e-mail, firma, IČO, adresa, poznámka
+                  {tr("e-mail, firma, IČO, adresa, poznámka")}
                 </span>
               )}
             </button>
@@ -720,28 +726,28 @@ export function NovaZakazkaPanel({
               <div id="new-order-customer-more">
                 <div style={{ display: "grid", gridTemplateColumns: isNarrow ? "1fr" : "1fr 1fr 160px", gap: 10 }}>
                   <div>
-                    <div style={{ ...fieldLabel, marginTop: 0 }}>E-mail</div>
+                    <div style={{ ...fieldLabel, marginTop: 0 }}>{tr("E-mail")}</div>
                     <input
                       id="new-order-email"
                       type="email"
                       value={newDraft.customerEmail}
                       onChange={(e) => setNewDraft((p) => ({ ...p, customerEmail: e.target.value }))}
                       style={{ ...baseFieldInput, border: showError("customerEmail") ? borderError : border }}
-                      placeholder="jan.novak@email.cz"
+                      placeholder={tr("jan.novak@email.cz")}
                     />
                     {showError("customerEmail") && <div style={fieldHint}>{errors.customerEmail}</div>}
                   </div>
                   <div>
-                    <div style={{ ...fieldLabel, marginTop: 0 }}>Firma</div>
+                    <div style={{ ...fieldLabel, marginTop: 0 }}>{tr("Firma")}</div>
                     <input
                       value={newDraft.company}
                       onChange={(e) => setNewDraft((p) => ({ ...p, company: e.target.value }))}
                       style={baseFieldInput}
-                      placeholder="Novák s.r.o."
+                      placeholder={tr("Novák s.r.o.")}
                     />
                   </div>
                   <div>
-                    <div style={{ ...fieldLabel, marginTop: 0 }}>IČO</div>
+                    <div style={{ ...fieldLabel, marginTop: 0 }}>{tr("IČO")}</div>
                     <input
                       id="new-order-ico"
                       inputMode="numeric"
@@ -762,25 +768,25 @@ export function NovaZakazkaPanel({
                     by sebral půlku šířky, proto tam jsou dva sloupce. */}
                 <div style={{ display: "grid", gridTemplateColumns: isNarrow ? "1fr 1fr" : "2fr 1fr 160px", gap: 10 }}>
                   <div style={{ gridColumn: isNarrow ? "1 / -1" : "auto" }}>
-                    <div style={fieldLabel}>Ulice</div>
+                    <div style={fieldLabel}>{tr("Ulice")}</div>
                     <input
                       value={newDraft.addressStreet}
                       onChange={(e) => setNewDraft((p) => ({ ...p, addressStreet: e.target.value }))}
                       style={baseFieldInput}
-                      placeholder="Dlouhá 12"
+                      placeholder={tr("Dlouhá 12")}
                     />
                   </div>
                   <div>
-                    <div style={fieldLabel}>Město</div>
+                    <div style={fieldLabel}>{tr("Město")}</div>
                     <input
                       value={newDraft.addressCity}
                       onChange={(e) => setNewDraft((p) => ({ ...p, addressCity: e.target.value }))}
                       style={baseFieldInput}
-                      placeholder="Praha"
+                      placeholder={tr("Praha")}
                     />
                   </div>
                   <div>
-                    <div style={fieldLabel}>PSČ</div>
+                    <div style={fieldLabel}>{tr("PSČ")}</div>
                     <input
                       id="new-order-zip"
                       inputMode="numeric"
@@ -797,12 +803,12 @@ export function NovaZakazkaPanel({
                   </div>
                 </div>
 
-                <div style={fieldLabel}>Poznámka k zákazníkovi</div>
+                <div style={fieldLabel}>{tr("Poznámka k zákazníkovi")}</div>
                 <textarea
                   value={newDraft.customerInfo}
                   onChange={(e) => setNewDraft((p) => ({ ...p, customerInfo: e.target.value }))}
                   style={{ ...baseFieldTextArea, minHeight: 64 }}
-                  placeholder="Volá jen odpoledne, preferuje SMS"
+                  placeholder={tr("Volá jen odpoledne, preferuje SMS")}
                 />
               </div>
             )}
@@ -843,15 +849,15 @@ export function NovaZakazkaPanel({
       {/* ===== NÁHRADNÍ ZAŘÍZENÍ – zápůjčka už při příjmu, smlouva se vytiskne po založení ===== */}
       {!skryteSekce.has("nahradni") && (
         <div style={{ ...card, ...stylSekce("nahradni") }}>
-          <SectionHeading icon={<DeviceIcon size={16} />} size="sm" barva={BARVA_SEKCE.nahradni}>Náhradní zařízení</SectionHeading>
+          <SectionHeading icon={<DeviceIcon size={16} />} size="sm" barva={BARVA_SEKCE.nahradni}>{tr("Náhradní zařízení")}</SectionHeading>
           <ZapujckaKarta
             priZalozeni
             zapujcka={newDraft.zapujcka ?? undefined}
             onChange={(z) => setNewDraft((p) => ({ ...p, zapujcka: z }))}
             katalog={nahradniZarizeni}
             branchId={hasBranches ? (newDraft.branchId ?? branchForNew?.id ?? null) : null}
-            nazevPobocky={(id) => branches.find((b) => b.id === id)?.name ?? "jiná pobočka"}
-            pujcenaJinde={Object.fromEntries(pujceneKusy.map((p) => [p.katalogId, p.code ?? "jiná zakázka"]))}
+            nazevPobocky={(id) => branches.find((b) => b.id === id)?.name ?? tr("jiná pobočka")}
+            pujcenaJinde={Object.fromEntries(pujceneKusy.map((p) => [p.katalogId, p.code ?? tr("jiná zakázka")]))}
             aktor={aktor}
           />
         </div>
@@ -869,10 +875,10 @@ export function NovaZakazkaPanel({
         >
           <span style={{ display: "inline-flex", color: "var(--muted)", transform: newOrderMoreOpen ? "rotate(180deg)" : "none", transition: "transform 120ms ease" }}><ChevronDownIcon size={16} /></span>
           <span aria-hidden="true" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 22, height: 22, borderRadius: 6, background: `${BARVA_SEKCE.diagnostika}22`, color: BARVA_SEKCE.diagnostika, flexShrink: 0 }}><SearchIcon size={14} /></span>
-          <span style={{ fontWeight: 950, fontSize: "var(--text-base)" }}>Další údaje</span>
+          <span style={{ fontWeight: 950, fontSize: "var(--text-base)" }}>{tr("Další údaje")}</span>
           {!newOrderMoreOpen && (
             <span style={{ color: "var(--muted)", fontSize: 12, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              přijímací fotky
+              {tr("přijímací fotky")}
             </span>
           )}
         </button>
@@ -881,14 +887,14 @@ export function NovaZakazkaPanel({
           <div id="new-order-more" style={{ padding: 12, paddingTop: 0, display: "grid", gap: 16 }}>
             {/* Přijímací fotky – nahrají se po vytvoření zakázky */}
             <div id="new-order-photos-before">
-              <div style={subHeading}>Přijímací fotky</div>
-              <div style={{ ...fieldMuted, marginTop: 0, marginBottom: 10 }}>Fotky se po vytvoření zakázky automaticky nahrají a připojí k zakázce.</div>
+              <div style={subHeading}>{tr("Přijímací fotky")}</div>
+              <div style={{ ...fieldMuted, marginTop: 0, marginBottom: 10 }}>{tr("Fotky se po vytvoření zakázky automaticky nahrají a připojí k zakázce.")}</div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
                 {(newDraft.diagnosticPhotosBefore || []).map((dataUrl, idx) => (
                   <div key={idx} style={{ position: "relative" }}>
                     <img
                       src={dataUrl}
-                      alt={`Fotka ${idx + 1}`}
+                      alt={tr("Fotka {n}", { n: idx + 1 })}
                       style={{
                         width: 80,
                         height: 80,
@@ -899,7 +905,7 @@ export function NovaZakazkaPanel({
                     />
                     <button
                       type="button"
-                      aria-label="Odebrat fotku"
+                      aria-label={tr("Odebrat fotku")}
                       onClick={() =>
                         setNewDraft((p) => ({
                           ...p,
@@ -930,7 +936,7 @@ export function NovaZakazkaPanel({
                   <div key={`draft-${idx}`} style={{ position: "relative" }}>
                     <FotkaZakazky
                       url={photoUrl}
-                      alt={`QR fotka ${idx + 1}`}
+                      alt={tr("QR fotka {n}", { n: idx + 1 })}
                       style={{
                         width: 80,
                         height: 80,
@@ -954,13 +960,13 @@ export function NovaZakazkaPanel({
                         padding: "2px 4px",
                       }}
                     >
-                      z mobilu
+                      {tr("z mobilu")}
                     </div>
                   </div>
                 ))}
               </div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8, alignItems: "center" }}>
-                <VyberFotek popisek={<><CameraIcon size={14} /> Nahrát fotky</>} style={{ ...baseFieldInput, width: "auto", padding: "6px 12px", display: "inline-flex", alignItems: "center", gap: 6, fontSize: "var(--text-sm)", fontWeight: 600 }}>
+                <VyberFotek popisek={<><CameraIcon size={14} /> {tr("Nahrát fotky")}</>} style={{ ...baseFieldInput, width: "auto", padding: "6px 12px", display: "inline-flex", alignItems: "center", gap: 6, fontSize: "var(--text-sm)", fontWeight: 600 }}>
                   <input
                     ref={newOrderPhotosBeforeInputRef}
                     type="file"
@@ -975,7 +981,7 @@ export function NovaZakazkaPanel({
                         new Promise<string>((resolve, reject) => {
                           const r = new FileReader();
                           r.onload = () => resolve(r.result as string);
-                          r.onerror = () => reject(new Error("Načtení selhalo"));
+                          r.onerror = () => reject(new Error(tr("Načtení selhalo")));
                           r.readAsDataURL(f);
                         });
                       Promise.all(files.map(reader)).then((urls) => {
@@ -993,15 +999,15 @@ export function NovaZakazkaPanel({
                   size="sm"
                   onClick={async () => {
                     if (!supabase || !supabaseUrl || !supabaseAnonKey || !activeServiceId) {
-                      showToast("Chybí připojení nebo aktivní služba.", "error");
+                      showToast(tr("Chybí připojení nebo aktivní služba."), "error");
                       return;
                     }
                     setCaptureQRLoading(true);
                     try {
                       const { data: refreshData, error: refreshErr } = await supabase.auth.refreshSession();
-                      if (refreshErr) throw new Error("Session vypršela.");
+                      if (refreshErr) throw new Error(tr("Session vypršela."));
                       const authToken = refreshData?.session?.access_token ?? (await supabase.auth.getSession()).data?.session?.access_token;
-                      if (!authToken) throw new Error("Nejste přihlášeni.");
+                      if (!authToken) throw new Error(tr("Nejste přihlášeni."));
                       const res = await supabaseFetch(`${supabaseUrl}/functions/v1/capture-create-token`, {
                         method: "POST",
                         headers: { "Content-Type": "application/json", Authorization: `Bearer ${authToken}`, apikey: supabaseAnonKey },
@@ -1014,18 +1020,18 @@ export function NovaZakazkaPanel({
                       setDraftCaptureLiveCount(0);
                       if (data.token) draftCaptureTokenRef.current = data.token;
                       if (data.url) {
-                        setCaptureQRItems([{ deviceLabel: "Přijímací fotky (před vytvořením zakázky)", url: popisDoOdkazu(data.url, { servis: serviceName }) }]);
+                        setCaptureQRItems([{ deviceLabel: tr("Přijímací fotky (před vytvořením zakázky)"), url: popisDoOdkazu(data.url, { servis: serviceName }) }]);
                       }
                     } catch (err) {
-                      showToast(normalizeError(err) || "Nepodařilo se vytvořit QR pro focení.", "error");
+                      showToast(normalizeError(err) || tr("Nepodařilo se vytvořit QR pro focení."), "error");
                     } finally {
                       setCaptureQRLoading(false);
                     }
                   }}
                   disabled={captureQRLoading}
-                  title="Zobrazit QR kód pro nafocení přijímacích fotek z telefonu. Zakázka se nevytvoří – fotky se připojí po kliknutí na „Vytvořit zakázku“."
+                  title={tr("Zobrazit QR kód pro nafocení přijímacích fotek z telefonu. Zakázka se nevytvoří – fotky se připojí po kliknutí na „Vytvořit zakázku“.")}
                 >
-                  {captureQRLoading ? "Vytvářím…" : "Vyfotit z telefonu (QR)"}
+                  {captureQRLoading ? tr("Vytvářím…") : tr("Vyfotit z telefonu (QR)")}
                 </Button>
                 )}
               </div>
@@ -1037,16 +1043,16 @@ export function NovaZakazkaPanel({
 
     {/* ===== Patička – lepivá ===== */}
     <div style={{ display: "flex", flexDirection: isNarrow ? "column" : "row", alignItems: isNarrow ? "stretch" : "center", gap: 10, justifyContent: "space-between", position: "sticky", bottom: 0, left: 0, right: 0, zIndex: 3, background: "linear-gradient(var(--panel), var(--panel)), var(--bg)", margin: "14px -18px 0", padding: 18, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
-      {!isNarrow && <span style={{ fontSize: 12, color: "var(--muted)" }}>Rozpracované údaje se ukládají automaticky</span>}
+      {!isNarrow && <span style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Rozpracované údaje se ukládají automaticky")}</span>}
       <div style={{ display: "flex", alignItems: "center", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
         {submitAttempted && createBlockedReason && (
           <span role="status" style={{ fontSize: 12, color: "var(--muted)" }}>{createBlockedReason}</span>
         )}
-        <Button variant="soft" onClick={discardNewOrder} title="Zahodit rozpracovanou zakázku">
-          Zrušit
+        <Button variant="soft" onClick={discardNewOrder} title={tr("Zahodit rozpracovanou zakázku")}>
+          {tr("Zrušit")}
         </Button>
-        <Button variant="primary" onClick={createTicket} disabled={zakladaSe} aria-disabled={!canCreate} title="Vytvořit zakázku (⌘/Ctrl+Enter)" data-tour="nova-vytvorit">
-          {zakladaSe ? "Zakládám…" : "Vytvořit zakázku"}
+        <Button variant="primary" onClick={createTicket} disabled={zakladaSe} aria-disabled={!canCreate} title={tr("Vytvořit zakázku (⌘/Ctrl+Enter)")} data-tour="nova-vytvorit">
+          {zakladaSe ? tr("Zakládám…") : tr("Vytvořit zakázku")}
         </Button>
       </div>
     </div>

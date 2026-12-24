@@ -62,3 +62,9 @@ export function nazevMesice(index: number): string {
   if (jazyk() === "cs") return ["Leden", "Únor", "Březen", "Duben", "Květen", "Červen", "Červenec", "Srpen", "Září", "Říjen", "Listopad", "Prosinec"][index];
   return new Date(2024, index, 1).toLocaleDateString(localeJazyka(), { month: "long" });
 }
+
+/** Částka na obrazovku bez haléřů navíc („1 490 Kč“). Měna i zápis patří k zemi servisu, jazyk je nemění. */
+export function kcText(n: number, volby?: Intl.NumberFormatOptions): string {
+  // bez-prekladu: měna servisu
+  return `${n.toLocaleString("cs-CZ", volby)} Kč`;
+}

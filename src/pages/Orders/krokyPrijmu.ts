@@ -7,6 +7,7 @@
  * sjede. Stav se počítá ze stejných chyb, podle kterých se povoluje
  * tlačítko „Vytvořit zakázku“ – nic se nevaliduje podruhé.
  */
+import { tr } from "../../i18n/preklad";
 export type KrokPrijmu = {
   id: "zakaznik" | "zarizeni" | "dalsi";
   nazev: string;
@@ -38,21 +39,21 @@ export function krokyPrijmu(koncept: Koncept, chyby: Record<string, string>): Kr
   return [
     {
       id: "zakaznik",
-      nazev: "Zákazník",
+      nazev: tr("Zákazník"),
       shrnuti: jmeno || telefon || null,
       stav: !chybaZakaznika && (jmeno || telefon) ? "hotovo" : "chybi",
       cil: "nova-zakaznik",
     },
     {
       id: "zarizeni",
-      nazev: "Zařízení",
-      shrnuti: vyplnena.length === 0 ? null : vyplnena.length === 1 ? vyplnena[0] : `${vyplnena.length} zařízení`,
+      nazev: tr("Zařízení", undefined, "jedno"),
+      shrnuti: vyplnena.length === 0 ? null : vyplnena.length === 1 ? vyplnena[0] : tr("{pocet} zařízení", { pocet: vyplnena.length }),
       stav: !chybaZarizeni && vyplnena.length > 0 && vyplnena.length === zarizeni.length ? "hotovo" : "chybi",
       cil: "nova-zarizeni",
     },
     {
       id: "dalsi",
-      nazev: "Další údaje",
+      nazev: tr("Další údaje"),
       shrnuti: fotek > 0 ? `fotky: ${fotek}` : null,
       stav: "nepovinne",
       cil: "nova-dalsi-udaje",

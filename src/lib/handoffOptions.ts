@@ -4,16 +4,29 @@
  */
 
 import { STORAGE_KEYS } from "../constants/storageKeys";
+import { trD, trText } from "../i18n/preklad";
 
 export type HandoffOptions = {
   receiveMethods: string[];
   returnMethods: string[];
 };
 
+const ZNAME_ZPUSOBY: string[] = [trText("Osobně"), trText("Poštou")];
+
+/**
+ * Text na obrazovku. Do zakázky se ukládá původní hodnota („Osobně“), v jiném
+ * jazyce se jen ukáže přeložená; vlastní způsoby servisu zůstávají, jak si je napsal.
+ */
+export function nazevPredani(hodnota: string): string {
+  return ZNAME_ZPUSOBY.includes(hodnota) ? trD(hodnota) : hodnota;
+}
+
+// bez-prekladu-od: hodnoty uložené v zakázkách
 const DEFAULT_OPTIONS: HandoffOptions = {
   receiveMethods: ["Osobně", "Poštou"],
   returnMethods: ["Osobně", "Poštou"],
 };
+// bez-prekladu-do
 
 function loadRaw(): Partial<HandoffOptions> {
   try {

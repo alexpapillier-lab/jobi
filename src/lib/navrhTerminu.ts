@@ -21,6 +21,8 @@
  * Vypnout jde v Nastavení → Průběh zakázky → Návrh termínu (config.navrh_terminu = false).
  */
 import { jeStatniSvatekCz } from "../../supabase/functions/_shared/svatky";
+import { tr, trN } from "../i18n/preklad";
+import { datumText } from "../i18n/format";
 
 export const KLIC_NAVRH_TERMINU = "navrh_terminu";
 export const MIN_VZORKU = 5;
@@ -266,23 +268,13 @@ export function spocitejNavrh(
 
 // ─── text ───────────────────────────────────────────────────────────────────
 
-const DNY_ZKR = ["ne", "po", "út", "st", "čt", "pá", "so"];
-
-function sklonuj(n: number, jeden: string, dva: string, pet: string): string {
-  if (n === 1) return jeden;
-  if (n >= 2 && n <= 4) return dva;
-  return pet;
-}
-
 /** „Obvykle hotovo do čt 11. 12. (medián 2 dny, 37 podobných zakázek)“ */
 export function textNavrhu(n: NavrhTerminu): string {
-  const d = new Date(n.termin);
-  const datum = `${DNY_ZKR[d.getDay()]} ${d.getDate()}. ${d.getMonth() + 1}.`;
+  const datum = datumText(new Date(n.termin), { weekday: "short", day: "numeric", month: "numeric" });
   const doba = n.medianDni === 0
-    ? "týž den"
-    : `${n.medianDni} ${n.pracovniDny ? sklonuj(n.medianDni, "pracovní den", "pracovní dny", "pracovních dní") : sklonuj(n.medianDni, "den", "dny", "dní")}`;
-  const zakazek = `${n.pocet} ${sklonuj(n.pocet, "podobná zakázka", "podobné zakázky", "podobných zakázek")}`;
-  return `Obvykle hotovo do ${datum} (medián ${doba}, ${zakazek})`;
+    ? tr("týž den")
+    : n.pracovniDny ? trN(n.medianDni, "{n} pracovní den", "{n} pracovní dny", "{n} pracovních dní") : trN(n.medianDni, "{n} den", "{n} dny", "{n} dní");
+  return trN(n.pocet, "Obvykle hotovo do {datum} (medián {doba}, {n} podobná zakázka)", "Obvykle hotovo do {datum} (medián {doba}, {n} podobné zakázky)", "Obvykle hotovo do {datum} (medián {doba}, {n} podobných zakázek)", { datum, doba });
 }
 
 /** Řádek z RPC navrh_terminu_vzorky → vzorek. */

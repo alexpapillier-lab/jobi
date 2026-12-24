@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Button } from "../ui";
 import { formatCurrency } from "../../lib/invoiceMath";
 import { dnesDatum, doplnKdo, rozdelPodlePobocky, type Aktor, type NahradniZarizeni, type ZapujckaData } from "../../lib/zapujcka";
+import { tr } from "../../i18n/preklad";
+import { datumText } from "../../i18n/format";
 
 /**
  * Karta „Náhradní zařízení“ v detailu zakázky.
@@ -17,7 +19,7 @@ export function ZapujckaKarta({
   katalog = [],
   pujcenaJinde = {},
   branchId = null,
-  nazevPobocky = () => "jiná pobočka",
+  nazevPobocky = () => tr("jiná pobočka"),
   aktor = null,
 }: {
   zapujcka: ZapujckaData | undefined;
@@ -54,7 +56,7 @@ export function ZapujckaKarta({
       <div style={{ display: "grid", gap: 8 }}>
         {katalog.length > 0 && (
           <label style={stitek}>
-            Vybrat ze seznamu servisu
+            {tr("Vybrat ze seznamu servisu")}
             <select
               value={navrh.katalogId ?? ""}
               onChange={(e) => {
@@ -67,22 +69,22 @@ export function ZapujckaKarta({
               }}
               style={input}
             >
-              <option value="">– vyplnit ručně –</option>
+              <option value="">{tr("– vyplnit ručně –")}</option>
               {(() => {
                 const { vlastni, jine } = rozdelPodlePobocky(katalog, branchId);
                 const polozka = (k: NahradniZarizeni) => (
                   <option key={k.id} value={k.id}>
-                    {k.nazev}{k.seriove ? ` · ${k.seriove}` : ""}{pujcenaJinde[k.id] ? ` (půjčeno – ${pujcenaJinde[k.id]})` : ""}
+                    {k.nazev}{k.seriove ? ` · ${k.seriove}` : ""}{pujcenaJinde[k.id] ? " " + tr("(půjčeno – {kod})", { kod: pujcenaJinde[k.id] }) : ""}
                   </option>
                 );
                 if (jine.length === 0) return vlastni.map(polozka);
                 return (
                   <>
-                    <optgroup label="Na této pobočce">{vlastni.map(polozka)}</optgroup>
-                    <optgroup label="Na jiných pobočkách">
+                    <optgroup label={tr("Na této pobočce")}>{vlastni.map(polozka)}</optgroup>
+                    <optgroup label={tr("Na jiných pobočkách")}>
                       {jine.map((k) => (
                         <option key={k.id} value={k.id}>
-                          {k.nazev}{k.seriove ? ` · ${k.seriove}` : ""} – {nazevPobocky(k.branchId!)}{pujcenaJinde[k.id] ? ` (půjčeno – ${pujcenaJinde[k.id]})` : ""}
+                          {k.nazev}{k.seriove ? ` · ${k.seriove}` : ""} – {nazevPobocky(k.branchId!)}{pujcenaJinde[k.id] ? " " + tr("(půjčeno – {kod})", { kod: pujcenaJinde[k.id] }) : ""}
                         </option>
                       ))}
                     </optgroup>
@@ -94,38 +96,38 @@ export function ZapujckaKarta({
         )}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: 8 }}>
           <label style={stitek}>
-            Zařízení
-            <input type="text" value={navrh.nazev} onChange={(e) => setNavrh({ ...navrh, nazev: e.target.value })} placeholder="např. iPhone SE 2020, černý" style={input} autoFocus={katalog.length === 0} />
+            {tr("Zařízení", undefined, "jedno")}
+            <input type="text" value={navrh.nazev} onChange={(e) => setNavrh({ ...navrh, nazev: e.target.value })} placeholder={tr("např. iPhone SE 2020, černý")} style={input} autoFocus={katalog.length === 0} />
           </label>
           <label style={stitek}>
-            Sériové číslo / IMEI
+            {tr("Sériové číslo / IMEI")}
             <input type="text" value={navrh.seriove ?? ""} onChange={(e) => setNavrh({ ...navrh, seriove: e.target.value })} style={input} />
           </label>
           <label style={stitek}>
-            Příslušenství
-            <input type="text" value={navrh.prislusenstvi ?? ""} onChange={(e) => setNavrh({ ...navrh, prislusenstvi: e.target.value })} placeholder="nabíječka, kryt…" style={input} />
+            {tr("Příslušenství")}
+            <input type="text" value={navrh.prislusenstvi ?? ""} onChange={(e) => setNavrh({ ...navrh, prislusenstvi: e.target.value })} placeholder={tr("nabíječka, kryt…")} style={input} />
           </label>
           <label style={stitek}>
-            Kauce (Kč)
-            <input type="number" min={0} step={100} value={navrh.kauce ?? ""} onChange={(e) => setNavrh({ ...navrh, kauce: e.target.value === "" ? undefined : Number(e.target.value) })} placeholder="0 = bez kauce" style={input} />
+            {tr("Kauce (Kč)")}
+            <input type="number" min={0} step={100} value={navrh.kauce ?? ""} onChange={(e) => setNavrh({ ...navrh, kauce: e.target.value === "" ? undefined : Number(e.target.value) })} placeholder={tr("0 = bez kauce")} style={input} />
           </label>
           <label style={stitek}>
-            Půjčeno dne
+            {tr("Půjčeno dne")}
             <input type="date" value={navrh.pujceno} onChange={(e) => setNavrh({ ...navrh, pujceno: e.target.value })} style={input} />
           </label>
           {!priZalozeni && (
             <label style={stitek}>
-              Vráceno dne
+              {tr("Vráceno dne")}
               <input type="date" value={navrh.vraceno ?? ""} onChange={(e) => setNavrh({ ...navrh, vraceno: e.target.value || null })} style={input} />
             </label>
           )}
         </div>
         <label style={stitek}>
-          Poznámka (stav zařízení při půjčení, dohodnuté podmínky)
+          {tr("Poznámka (stav zařízení při půjčení, dohodnuté podmínky)")}
           <input type="text" value={navrh.poznamka ?? ""} onChange={(e) => setNavrh({ ...navrh, poznamka: e.target.value })} style={input} />
         </label>
         <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
-          <Button size="sm" variant="ghost" onClick={() => setUpravuji(false)}>Zrušit</Button>
+          <Button size="sm" variant="ghost" onClick={() => setUpravuji(false)}>{tr("Zrušit")}</Button>
           <Button
             size="sm"
             variant="primary"
@@ -142,7 +144,7 @@ export function ZapujckaKarta({
               setUpravuji(false);
             }}
           >
-            {priZalozeni ? "Přidat k zakázce" : "Uložit půjčení"}
+            {priZalozeni ? tr("Přidat k zakázce") : tr("Uložit půjčení")}
           </Button>
         </div>
       </div>
@@ -152,13 +154,13 @@ export function ZapujckaKarta({
   if (!zapujcka) {
     return (
       <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-        <Button size="sm" variant="soft" onClick={zacitUpravu}>Půjčit náhradní zařízení</Button>
+        <Button size="sm" variant="soft" onClick={zacitUpravu}>{tr("Půjčit náhradní zařízení")}</Button>
         <span style={{ fontSize: 12, color: "var(--muted)" }}>
           {priZalozeni
-            ? "Smlouva o zápůjčce se vytiskne po založení zakázky."
+            ? tr("Smlouva o zápůjčce se vytiskne po založení zakázky.")
             : katalog.length > 0
-            ? `Vyberete ze seznamu servisu (${katalog.length}) nebo vyplníte ručně; vytiskne se smlouva o zápůjčce.`
-            : "Zapíše se, co si zákazník odnáší, a vytiskne se smlouva o zápůjčce. Stálý seznam zařízení jde sepsat v Nastavení → Doplňkové služby → Náhradní zařízení."}
+            ? tr("Vyberete ze seznamu servisu ({pocet}) nebo vyplníte ručně; vytiskne se smlouva o zápůjčce.", { pocet: katalog.length })
+            : tr("Zapíše se, co si zákazník odnáší, a vytiskne se smlouva o zápůjčce. Stálý seznam zařízení jde sepsat v Nastavení → Doplňkové služby → Náhradní zařízení.")}
         </span>
       </div>
     );
@@ -175,24 +177,24 @@ export function ZapujckaKarta({
           </div>
           <div style={{ color: "var(--muted)" }}>
             {zapujcka.prislusenstvi ? `${zapujcka.prislusenstvi} · ` : ""}
-            {zapujcka.kauce ? `kauce ${formatCurrency(zapujcka.kauce)}` : "bez kauce"}
-            {" · půjčeno "}{new Date(zapujcka.pujceno).toLocaleDateString("cs-CZ")}
-            {vraceno ? ` · vráceno ${new Date(zapujcka.vraceno!).toLocaleDateString("cs-CZ")}` : ""}
+            {zapujcka.kauce ? tr("kauce {castka}", { castka: formatCurrency(zapujcka.kauce) }) : tr("bez kauce")}
+            {" · "}{tr("půjčeno {datum}", { datum: datumText(new Date(zapujcka.pujceno), { day: "numeric", month: "numeric", year: "numeric" }) })}
+            {vraceno ? " · " + tr("vráceno {datum}", { datum: datumText(new Date(zapujcka.vraceno!), { day: "numeric", month: "numeric", year: "numeric" }) }) : ""}
           </div>
           {zapujcka.poznamka && <div style={{ color: "var(--muted)" }}>{zapujcka.poznamka}</div>}
           <div style={{ marginTop: 4 }}>
             <span style={{ display: "inline-block", padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: vraceno ? "var(--panel-2)" : "var(--accent-soft)", color: vraceno ? "var(--muted)" : "var(--accent)" }}>
-              {vraceno ? "Vráceno" : "U zákazníka"}
+              {vraceno ? tr("Vráceno") : tr("U zákazníka")}
             </span>
           </div>
         </div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          {onTisk && <Button size="sm" variant="soft" onClick={onTisk}>Smlouva o zápůjčce</Button>}
+          {onTisk && <Button size="sm" variant="soft" onClick={onTisk}>{tr("Smlouva o zápůjčce")}</Button>}
           {!vraceno && !priZalozeni && (
-            <Button size="sm" variant="primary" onClick={() => zmenit({ ...zapujcka, vraceno: dnesDatum() })}>Vráceno</Button>
+            <Button size="sm" variant="primary" onClick={() => zmenit({ ...zapujcka, vraceno: dnesDatum() })}>{tr("Vráceno")}</Button>
           )}
-          <Button size="sm" variant="ghost" onClick={zacitUpravu}>Upravit</Button>
-          <Button size="sm" variant="ghost" onClick={() => zmenit(null)} title="Odebrat záznam o půjčení">Odebrat</Button>
+          <Button size="sm" variant="ghost" onClick={zacitUpravu}>{tr("Upravit")}</Button>
+          <Button size="sm" variant="ghost" onClick={() => zmenit(null)} title={tr("Odebrat záznam o půjčení")}>{tr("Odebrat")}</Button>
         </div>
       </div>
     </div>

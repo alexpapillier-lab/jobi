@@ -5,6 +5,7 @@
  * opakovaná závada, „minule jsme měnili displej“). IMEI se navíc dá ověřit
  * kontrolní číslicí (Luhn), takže překlep z klávesnice je vidět hned.
  */
+import { tr } from "../i18n/preklad";
 export function normalizujSeriove(s: string | null | undefined): string {
   return (s ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "");
 }
@@ -80,11 +81,11 @@ export function stavSerioveho(s: string | null | undefined): StavSerioveho {
   const n = normalizujSeriove(s);
   if (!n) return { druh: "prazdne", platne: true };
   if (/^\d{13,17}$/.test(n)) {
-    if (n.length !== 15) return { druh: "imei", platne: false, hlaska: `IMEI má 15 číslic, zadáno ${n.length}.` };
-    if (!platnyImei(n)) return { druh: "imei", platne: false, hlaska: "IMEI nevypadá platně – nesedí kontrolní číslice, zkontrolujte překlep." };
-    return { druh: "imei", platne: true, hlaska: "IMEI je platné." };
+    if (n.length !== 15) return { druh: "imei", platne: false, hlaska: tr("IMEI má 15 číslic, zadáno {pocet}.", { pocet: n.length }) };
+    if (!platnyImei(n)) return { druh: "imei", platne: false, hlaska: tr("IMEI nevypadá platně – nesedí kontrolní číslice, zkontrolujte překlep.") };
+    return { druh: "imei", platne: true, hlaska: tr("IMEI je platné.") };
   }
-  if (vypadaJakoAppleSeriove(n)) return { druh: "apple", platne: true, hlaska: "Sériové číslo Apple ve správném tvaru." };
+  if (vypadaJakoAppleSeriove(n)) return { druh: "apple", platne: true, hlaska: tr("Sériové číslo Apple ve správném tvaru.") };
   return { druh: "jine", platne: true };
 }
 

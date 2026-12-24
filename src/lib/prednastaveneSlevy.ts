@@ -40,8 +40,11 @@ export function normalizujSlevy(raw: unknown): PrednastavenaSleva[] {
 
 /** „10 %“ nebo „200 Kč“ – text na tlačítko. */
 export function hodnotaSlevy(s: Pick<PrednastavenaSleva, "typ" | "hodnota">): string {
+  // Celé číslo se tady píše bez mezery po tisících („1500 Kč“), jako vždycky.
+  // bez-prekladu-od: měna a zápis čísel patří k zemi servisu
   const cislo = Number.isInteger(s.hodnota) ? String(s.hodnota) : s.hodnota.toLocaleString("cs-CZ", { maximumFractionDigits: 2 });
   return s.typ === "percentage" ? `${cislo} %` : `${cislo} Kč`;
+  // bez-prekladu-do
 }
 
 /** Popisek tlačítka: název a hodnota, nebo jen hodnota. */

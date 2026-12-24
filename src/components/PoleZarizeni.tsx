@@ -15,6 +15,7 @@ import {
   type PoleZarizeni,
   type TypZarizeni,
 } from "../../supabase/functions/_shared/obory";
+import { tr, trD, trText } from "../i18n/preklad";
 
 const stylPole: React.CSSProperties = {
   width: "100%",
@@ -28,6 +29,16 @@ const stylPole: React.CSSProperties = {
 };
 const stylPopisku: React.CSSProperties = { fontSize: 12, fontWeight: 600, color: "var(--muted)", marginBottom: 4 };
 
+/** Chyby vrací sdílená `chybyHodnot` (server i aplikace) česky; tady jsou kvůli slovníku a překládají se při zobrazení. */
+export const CHYBY_HODNOT = [
+  trText("Vyplňte, nebo zaškrtněte „zákazník neví“."),
+  trText("Zadejte číslo."),
+  trText("Zadejte datum."),
+  trText("Vyberte ano, nebo ne."),
+  trText("Vyberte z nabídky."),
+  trText("Nejvýš 500 znaků."),
+];
+
 /** Výběr typu zařízení (archivované typy se nenabízejí, zvolený zůstává vidět). */
 export function VyberTypuZarizeni({ typy, hodnota, onZmena }: {
   typy: TypZarizeni[];
@@ -37,7 +48,7 @@ export function VyberTypuZarizeni({ typy, hodnota, onZmena }: {
   const nabidka = typy.filter((t) => !t.archivovano || t.id === hodnota);
   if (nabidka.length === 0) return null;
   return (
-    <div role="radiogroup" aria-label="Typ zařízení" style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
+    <div role="radiogroup" aria-label={tr("Typ zařízení")} style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
       {nabidka.map((t) => {
         const on = t.id === hodnota;
         return (
@@ -47,7 +58,7 @@ export function VyberTypuZarizeni({ typy, hodnota, onZmena }: {
             role="radio"
             aria-checked={on}
             onClick={() => onZmena(on ? null : t.id)}
-            title={on ? "Zrušit výběr typu" : `Typ zařízení: ${t.nazev}`}
+            title={on ? tr("Zrušit výběr typu") : tr("Typ zařízení: {nazev}", { nazev: t.nazev })}
             style={{
               padding: "5px 11px",
               borderRadius: 999,
@@ -59,7 +70,7 @@ export function VyberTypuZarizeni({ typy, hodnota, onZmena }: {
               cursor: "pointer",
             }}
           >
-            {t.nazev}{t.archivovano ? " (archiv)" : ""}
+            {t.archivovano ? tr("{nazev} (archiv)", { nazev: t.nazev }) : t.nazev}
           </button>
         );
       })}
@@ -70,6 +81,7 @@ export function VyberTypuZarizeni({ typy, hodnota, onZmena }: {
 function hodnotaProVstup(p: PoleZarizeni, hodnoty: HodnotyPoli): string {
   const h = hodnoty[p.id];
   if (!h || h.neznamo || h.v === null || h.v === undefined) return "";
+  // bez-prekladu: hodnota voleb výběru, ne text
   if (typeof h.v === "boolean") return h.v ? "ano" : "ne";
   return String(h.v);
 }
@@ -127,8 +139,8 @@ export function FormularPoliZarizeni({ typ, hodnoty, onZmena, ukazChyby = false,
           vstup = (
             <select {...spolecne} value={hodnotaProVstup(p, hodnoty)} onChange={(e) => nastav(p, e.target.value === "" ? null : e.target.value === "ano")}>
               <option value="">—</option>
-              <option value="ano">Ano</option>
-              <option value="ne">Ne</option>
+              <option value="ano">{tr("Ano")}</option>
+              <option value="ne">{tr("Ne")}</option>
             </select>
           );
         } else if (p.typ === "datum") {
@@ -163,17 +175,17 @@ export function FormularPoliZarizeni({ typ, hodnoty, onZmena, ukazChyby = false,
           <div key={p.id}>
             <label htmlFor={id} style={{ ...stylPopisku, display: "flex", gap: 6, alignItems: "baseline" }}>
               <span>{h?.n && h.n !== p.nazev ? h.n : p.nazev}{p.povinne && !jenCteni ? " *" : ""}</span>
-              {p.citlive && <span title="Jen interně: nejde do portálu, na doklady ani do hledání" style={{ fontWeight: 500, fontSize: 11 }}>· jen interně</span>}
-              {jenCteni && <span style={{ fontWeight: 500, fontSize: 11 }}>· archivované</span>}
+              {p.citlive && <span title={tr("Jen interně: nejde do portálu, na doklady ani do hledání")} style={{ fontWeight: 500, fontSize: 11 }}>· {tr("jen interně")}</span>}
+              {jenCteni && <span style={{ fontWeight: 500, fontSize: 11 }}>· {tr("archivované")}</span>}
             </label>
             {vstup}
             {p.povinne && !jenCteni && (
               <label style={{ display: "inline-flex", gap: 6, alignItems: "center", marginTop: 4, fontSize: 12, color: "var(--muted)", cursor: "pointer" }}>
                 <input type="checkbox" checked={neznamo} onChange={(e) => nastav(p, null, e.target.checked)} />
-                Zákazník neví
+                {tr("Zákazník neví")}
               </label>
             )}
-            {chyba && <div role="alert" style={{ marginTop: 4, fontSize: 12, color: "#dc2626" }}>{chyba}</div>}
+            {chyba && <div role="alert" style={{ marginTop: 4, fontSize: 12, color: "#dc2626" }}>{trD(chyba)}</div>}
           </div>
         );
       })}

@@ -2,6 +2,7 @@ import { useRef, type CSSProperties, type ReactNode } from "react";
 import { Button } from "../ui";
 import { CameraIcon } from "../icons";
 import { useFoceniNaTelefonu } from "../../hooks/useFoceniNaTelefonu";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Výběr fotek k zakázce.
@@ -55,10 +56,10 @@ export function VyberFotek({ children, popisek, disabled, style }: VyberFotekPro
     <span ref={obal} style={{ display: "contents" }}>
       {children}
       <Button variant="soft" size="sm" disabled={disabled} onClick={() => otevri(true)} icon={<CameraIcon size={14} />}>
-        Vyfotit
+        {tr("Vyfotit")}
       </Button>
       <Button variant="soft" size="sm" disabled={disabled} onClick={() => otevri(false)}>
-        Z galerie
+        {tr("Z galerie")}
       </Button>
     </span>
   );
