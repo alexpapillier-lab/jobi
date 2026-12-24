@@ -29,7 +29,7 @@ function priprav(): Tabulky {
 const CSV = "Jméno;Telefon;E-mail;Poznámka\nTest Jedna;777 123 001;t1@example.test;x\nTest Dva;;t2@example.test;\nTest Tři;4,20777E+11;;\n;;;\n";
 
 // Pás se zprávami, SMS a chat patří do dalších částí.
-const STRANKA = '.zk-stranka,.zk-okno,.zk-menu__obsah,[role="alertdialog"],[role="dialog"]:not([aria-hidden="true"]),.zk-lepive';
+const STRANKA = '.zk-stranka,.zk-okno,.zk-menu__obsah,[role="alertdialog"],[role="dialog"]:not([aria-hidden="true"]):not([inert]),.zk-lepive';
 
 prohlidka("zakaznici", { data: priprav, prevedeno: STRANKA, vlastni: ["Jméno", "Telefon", "E-mail", "Poznámka", "Test Tři"], nejmene: 14 }, async ({ page, data, vzhled, zarizeni, krok, zkus, prejdi }) => {
   const cors = { "content-type": "application/json", "access-control-allow-origin": "*" };
