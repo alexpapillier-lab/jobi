@@ -32,6 +32,7 @@ export function CustomerAutocomplete({
   autoFocus,
   id,
   invalid,
+  "aria-label": popisek,
 }: {
   value: string;
   onChange: (text: string) => void;
@@ -42,6 +43,7 @@ export function CustomerAutocomplete({
   autoFocus?: boolean;
   id?: string;
   invalid?: boolean;
+  "aria-label"?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [matches, setMatches] = useState<CustomerMatch[]>([]);
@@ -192,6 +194,7 @@ export function CustomerAutocomplete({
         autoComplete="off"
         role="combobox"
         aria-autocomplete="list"
+        aria-label={popisek}
         aria-expanded={open}
         aria-invalid={invalid || undefined}
         aria-busy={loading || undefined}

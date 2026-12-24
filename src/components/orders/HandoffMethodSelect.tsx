@@ -10,9 +10,10 @@ type HandoffMethodSelectProps = {
   placeholder?: string;
   extraOption?: string;
   triggerStyle?: React.CSSProperties;
+  "aria-label"?: string;
 };
 
-export function HandoffMethodSelect({ options, value, onChange, placeholder = "—", extraOption, triggerStyle }: HandoffMethodSelectProps) {
+export function HandoffMethodSelect({ options, value, onChange, placeholder = "—", extraOption, triggerStyle, "aria-label": popisek }: HandoffMethodSelectProps) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -112,6 +113,9 @@ export function HandoffMethodSelect({ options, value, onChange, placeholder = "�
       <button
         ref={buttonRef}
         type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={popisek ? `${popisek}: ${value || placeholder}` : undefined}
         onClick={() => setOpen(!open)}
         style={{
           ...triggerStyle,

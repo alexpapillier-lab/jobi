@@ -404,6 +404,7 @@ export function SeznamZakazek({
             <input
               ref={searchInputRef}
               data-tour="orders-search"
+              aria-label={placeholder}
               placeholder={placeholder}
               value={query}
               onChange={(e) => setQuery(e.target.value)}

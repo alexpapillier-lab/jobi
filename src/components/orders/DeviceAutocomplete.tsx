@@ -15,9 +15,10 @@ type DeviceAutocompleteProps = {
     categoryName: string;
   }>;
   error?: boolean;
+  "aria-label"?: string;
 };
 
-export function DeviceAutocomplete({ value, onChange, models, error }: DeviceAutocompleteProps) {
+export function DeviceAutocomplete({ value, onChange, models, error, "aria-label": popisek }: DeviceAutocompleteProps) {
   const [open, setOpen] = useState(false);
   const [focusedIndex, setFocusedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -76,6 +77,7 @@ export function DeviceAutocomplete({ value, onChange, models, error }: DeviceAut
       <input
         ref={inputRef}
         type="text"
+        aria-label={popisek}
         value={value}
         onChange={(e) => {
           onChange(e.target.value);

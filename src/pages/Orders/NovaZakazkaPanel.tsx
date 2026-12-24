@@ -464,7 +464,7 @@ export function NovaZakazkaPanel({
               </div>
             ) : (
               <>
-                <CustomerAutocomplete
+                <CustomerAutocomplete aria-label={tr("Jméno")}
                   id="new-order-name"
                   value={newDraft.customerName}
                   autoFocus
@@ -484,7 +484,7 @@ export function NovaZakazkaPanel({
 
           <div style={{ minWidth: 0 }}>
             <div style={{ ...fieldLabel, marginTop: 0 }}>{tr("Telefon")}{customerPhoneRequired ? " *" : ""}</div>
-            <input
+            <input aria-label={tr("Telefon")}
               id="new-order-phone"
               value={formatPhoneNumber(newDraft.customerPhone)}
               inputMode="tel"
@@ -733,7 +733,7 @@ export function NovaZakazkaPanel({
                 <div style={{ display: "grid", gridTemplateColumns: isNarrow ? "1fr" : "1fr 1fr 160px", gap: 10 }}>
                   <div>
                     <div style={{ ...fieldLabel, marginTop: 0 }}>{tr("E-mail")}</div>
-                    <input
+                    <input aria-label={tr("E-mail")}
                       id="new-order-email"
                       type="email"
                       value={newDraft.customerEmail}
@@ -745,7 +745,7 @@ export function NovaZakazkaPanel({
                   </div>
                   <div>
                     <div style={{ ...fieldLabel, marginTop: 0 }}>{tr("Firma")}</div>
-                    <input
+                    <input aria-label={tr("Firma")}
                       value={newDraft.company}
                       onChange={(e) => setNewDraft((p) => ({ ...p, company: e.target.value }))}
                       style={baseFieldInput}
@@ -754,7 +754,7 @@ export function NovaZakazkaPanel({
                   </div>
                   <div>
                     <div style={{ ...fieldLabel, marginTop: 0 }}>{tr("IČO")}</div>
-                    <input
+                    <input aria-label={tr("IČO")}
                       id="new-order-ico"
                       inputMode="numeric"
                       value={formatIco(newDraft.ico)}
@@ -775,7 +775,7 @@ export function NovaZakazkaPanel({
                 <div style={{ display: "grid", gridTemplateColumns: isNarrow ? "1fr 1fr" : "2fr 1fr 160px", gap: 10 }}>
                   <div style={{ gridColumn: isNarrow ? "1 / -1" : "auto" }}>
                     <div style={fieldLabel}>{tr("Ulice")}</div>
-                    <input
+                    <input aria-label={tr("Ulice")}
                       value={newDraft.addressStreet}
                       onChange={(e) => setNewDraft((p) => ({ ...p, addressStreet: e.target.value }))}
                       style={baseFieldInput}
@@ -784,7 +784,7 @@ export function NovaZakazkaPanel({
                   </div>
                   <div>
                     <div style={fieldLabel}>{tr("Město")}</div>
-                    <input
+                    <input aria-label={tr("Město")}
                       value={newDraft.addressCity}
                       onChange={(e) => setNewDraft((p) => ({ ...p, addressCity: e.target.value }))}
                       style={baseFieldInput}
@@ -793,7 +793,7 @@ export function NovaZakazkaPanel({
                   </div>
                   <div>
                     <div style={fieldLabel}>{tr("PSČ")}</div>
-                    <input
+                    <input aria-label={tr("PSČ")}
                       id="new-order-zip"
                       inputMode="numeric"
                       value={formatZipCode(newDraft.addressZip)}
@@ -810,7 +810,7 @@ export function NovaZakazkaPanel({
                 </div>
 
                 <div style={fieldLabel}>{tr("Poznámka k zákazníkovi")}</div>
-                <textarea
+                <textarea aria-label={tr("Poznámka k zákazníkovi")}
                   value={newDraft.customerInfo}
                   onChange={(e) => setNewDraft((p) => ({ ...p, customerInfo: e.target.value }))}
                   style={{ ...baseFieldTextArea, minHeight: 64 }}

@@ -159,7 +159,7 @@ export function NovaZakazkaZarizeni({
                     </>
                   )}
                   <div style={{ ...fieldLabel, marginTop: 0 }}>{tr("Zařízení", undefined, "jedno")} *</div>
-                  <DeviceAutocomplete
+                  <DeviceAutocomplete aria-label={tr("Zařízení", undefined, "jedno")}
                     value={dev.deviceLabel}
                     onChange={(value) =>
                       setNewDraft((p) => ({
@@ -191,7 +191,7 @@ export function NovaZakazkaZarizeni({
                   <div style={{ display: "grid", gridTemplateColumns: isNarrow ? "1fr" : "1fr 260px", gap: 10 }}>
                     <div data-tour="nova-pozadovana-oprava">
                       <div style={fieldLabel}>{tr("Požadovaná oprava")}</div>
-                      <textarea
+                      <textarea aria-label={tr("Požadovaná oprava")}
                         value={dev.requestedRepair}
                         onChange={(e) =>
                           setNewDraft((p) => ({
@@ -398,7 +398,7 @@ export function NovaZakazkaZarizeni({
                         const stejny = !!navrh && !!dev.expectedCompletionAt && new Date(dev.expectedCompletionAt).getTime() === new Date(navrh.termin).getTime();
                         return (
                           <>
-                            <DateTimePicker value={dev.expectedCompletionAt ?? null} onChange={nastavTermin} inputStyle={baseFieldInput} />
+                            <DateTimePicker aria-label={tr("Předpokládaný termín dokončení")} value={dev.expectedCompletionAt ?? null} onChange={nastavTermin} inputStyle={baseFieldInput} />
                             {navrh && !stejny && (
                               <div
                                 data-testid={`navrh-terminu-${idx}`}
@@ -462,7 +462,7 @@ export function NovaZakazkaZarizeni({
                           </div>
                           <div>
                             <div style={{ ...fieldLabel, marginTop: 0 }}>{tr("Doklad o koupi")}</div>
-                            <input
+                            <input aria-label={tr("Doklad o koupi")}
                               value={dev.purchaseProof}
                               onChange={(e) =>
                                 setNewDraft((p) => ({
@@ -520,7 +520,7 @@ export function NovaZakazkaZarizeni({
                     const drive = najdiStejneZarizeni(cloudTickets, sn);
                     return (
                       <>
-                        <input
+                        <input aria-label={typ?.serioveCislo ?? tr("IMEI / SN")}
                           value={sn}
                           onChange={(e) =>
                             setNewDraft((p) => ({
@@ -562,7 +562,7 @@ export function NovaZakazkaZarizeni({
                 </div>
                 {(!typ?.skrytHeslo || !!dev.devicePasscode) && <div>
                   <div style={{ ...fieldLabel, marginTop: 0 }}>{tr("Heslo / kód")}</div>
-                  <input
+                  <input aria-label={tr("Heslo / kód")}
                     value={dev.devicePasscode}
                     onChange={(e) =>
                       setNewDraft((p) => ({
@@ -579,7 +579,7 @@ export function NovaZakazkaZarizeni({
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 10 }}>
                 <div>
                   <div style={fieldLabel}>{tr("Popis stavu")}</div>
-                  <input
+                  <input aria-label={tr("Popis stavu")}
                     list="new-order-device-condition-list"
                     value={dev.deviceCondition}
                     onChange={(e) =>
@@ -597,7 +597,7 @@ export function NovaZakazkaZarizeni({
                 </div>
                 <div>
                   <div style={fieldLabel}>{tr("Příslušenství")}</div>
-                  <input
+                  <input aria-label={tr("Příslušenství")}
                     list="new-order-device-accessories-list"
                     value={dev.deviceAccessories}
                     onChange={(e) =>
@@ -618,7 +618,7 @@ export function NovaZakazkaZarizeni({
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 10 }}>
                 <div>
                   <div style={fieldLabel}>{tr("Způsob převzetí")}</div>
-                  <HandoffMethodSelect
+                  <HandoffMethodSelect aria-label={tr("Způsob převzetí")}
                     options={getHandoffOptions().receiveMethods}
                     value={dev.handoffMethod}
                     onChange={(v) =>
@@ -632,7 +632,7 @@ export function NovaZakazkaZarizeni({
                 </div>
                 <div>
                   <div style={fieldLabel}>{tr("Způsob předání")}</div>
-                  <HandoffMethodSelect
+                  <HandoffMethodSelect aria-label={tr("Způsob předání")}
                     options={getHandoffOptions().returnMethods}
                     value={dev.handbackMethod}
                     onChange={(v) =>
@@ -649,7 +649,7 @@ export function NovaZakazkaZarizeni({
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 10 }}>
                 <div>
                   <div style={fieldLabel}>{tr("Externí identifikace")}</div>
-                  <input
+                  <input aria-label={tr("Externí identifikace")}
                     value={dev.externalId}
                     onChange={(e) =>
                       setNewDraft((p) => ({
@@ -663,7 +663,7 @@ export function NovaZakazkaZarizeni({
                 </div>
                 <div>
                   <div style={fieldLabel}>{tr("Předpokládaná cena")}</div>
-                  <PoleCastky nezaporna
+                  <PoleCastky aria-label={tr("Předpokládaná cena")} nezaporna
                     value={dev.estimatedPrice ?? ""}
                     onChange={(e) =>
                       setNewDraft((p) => ({
@@ -685,7 +685,7 @@ export function NovaZakazkaZarizeni({
               </div>
 
               <div style={fieldLabel}>{tr("Poznámka pro technika")}</div>
-              <textarea
+              <textarea aria-label={tr("Poznámka pro technika")}
                 value={dev.deviceNote}
                 onChange={(e) =>
                   setNewDraft((p) => ({
