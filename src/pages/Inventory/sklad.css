@@ -155,7 +155,7 @@
   /* Úkoly jako vodorovný pás – na telefonu nesmí odsunout seznam o obrazovku níž. */
   .sk-ukoly {
     display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
-    margin: 0 calc(-1 * var(--space-4, 16px)); padding: 0 var(--space-4, 16px);
+    margin: 0 calc(-1 * var(--pad-12)); padding: 0 var(--pad-12);
   }
   .sk-ukoly::-webkit-scrollbar { display: none; }
   .sk-ukol { flex: 0 0 auto; min-width: 128px; padding: 8px 12px; gap: 8px; border-radius: 12px; }
@@ -172,7 +172,7 @@
   .sk-hledani { flex-wrap: nowrap; }
   .sk-hledani__pole { flex: 1 1 0; }
   .sk-hledani__pole input { min-height: 44px; font-size: 16px; }
-  .sk-cipy { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 0 14px; }
+  .sk-cipy { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--pad-12)); padding: 0 var(--pad-12); }
   .sk-cipy::-webkit-scrollbar { display: none; }
   .sk-cip { min-height: 36px; }
 
