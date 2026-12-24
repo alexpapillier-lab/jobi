@@ -1,3 +1,4 @@
+import { chybaFunkce } from "../../lib/edgeFunctionError";
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { MenuItem } from "../../components/ui";
@@ -178,7 +179,7 @@ export function OwnerSettings({ services, refreshServices, setActiveServiceId, j
         body,
         ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
       });
-      if (error) throw error;
+      if (error) throw await chybaFunkce(error, "Servis se nepodařilo vytvořit.");
       if (data?.error) throw new Error(data.error);
       await refreshServices();
       setCreateOpen(false);
