@@ -49,7 +49,7 @@ export type NactenyServiceConfig =
  * dotaz (každý dostane vlastní kopii); uložení nastavení sdílení hned ukončí.
  */
 export async function nactiServiceConfig(serviceId: string): Promise<NactenyServiceConfig> {
-  const r = await sdilenePriStartu(`service_settings:${serviceId}`, () => nactiZDatabaze(serviceId), (v) => v.stav !== "chyba");
+  const r = await sdilenePriStartu(`service_settings:${serviceId}`, () => nactiZDatabaze(serviceId), (v) => v.stav === "ok");
   return r.stav === "ok" ? { stav: "ok", config: structuredClone(r.config) } : r;
 }
 
