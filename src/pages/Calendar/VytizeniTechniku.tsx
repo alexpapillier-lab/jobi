@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { addDays, isActive, startOfWeek, pluralTerminy, type CalendarItem } from "./model";
 import { NEPRIDELENE, type FiltrTechnika, type TechnikVolba } from "./FiltrPanel";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Vytížení techniků tento týden: kolik aktivních zakázek s termínem v tomto
@@ -24,7 +25,7 @@ export function inicialy(jmeno: string): string {
 
 export function TechnikAvatar({ userId, jmeno }: { userId: string; jmeno: string }) {
   return (
-    <span className="kl-technik-avatar" style={{ background: barvaTechnika(userId) }} title={jmeno} aria-label={`Technik ${jmeno}`}>
+    <span className="kl-technik-avatar" style={{ background: barvaTechnika(userId) }} title={jmeno} aria-label={tr("Technik {jmeno}", { jmeno })}>
       {inicialy(jmeno)}
     </span>
   );
@@ -47,7 +48,7 @@ export function VytizeniTechniku({ items, now, technici, technik, onTechnik }: {
     }
     const out = technici.map((t) => ({ id: t.userId, jmeno: t.jmeno, n: pocty.get(t.userId) ?? 0 }));
     const bez = pocty.get(NEPRIDELENE) ?? 0;
-    if (bez > 0) out.push({ id: NEPRIDELENE, jmeno: "Bez technika", n: bez });
+    if (bez > 0) out.push({ id: NEPRIDELENE, jmeno: tr("Bez technika"), n: bez });
     return out.sort((a, b) => b.n - a.n);
   }, [items, now, technici]);
 
@@ -55,9 +56,9 @@ export function VytizeniTechniku({ items, now, technici, technik, onTechnik }: {
   const max = Math.max(5, ...radky.map((r) => r.n));
 
   return (
-    <section className="kl-box" aria-label="Vytížení techniků">
+    <section className="kl-box" aria-label={tr("Vytížení techniků")}>
       <div className="kl-box__hlava">
-        Vytížení techniků <span className="kl-vpravo" style={{ fontSize: 12, fontWeight: 500, color: "var(--muted)" }}>do konce týdne</span>
+        {tr("Vytížení techniků")} <span className="kl-vpravo" style={{ fontSize: 12, fontWeight: 500, color: "var(--muted)" }}>{tr("do konce týdne")}</span>
       </div>
       <div className="kl-box__telo" style={{ gap: 2 }}>
         {radky.map((r) => {
@@ -69,7 +70,7 @@ export function VytizeniTechniku({ items, now, technici, technik, onTechnik }: {
               className="kl-technik"
               aria-pressed={technik === r.id}
               onClick={() => onTechnik(technik === r.id ? null : r.id)}
-              title={technik === r.id ? "Zrušit filtr technika" : `Jen zakázky: ${r.jmeno}`}
+              title={technik === r.id ? tr("Zrušit filtr technika") : tr("Jen zakázky: {jmeno}", { jmeno: r.jmeno })}
             >
               <span className="kl-technik-avatar" style={{ background: barva }}>{r.id === NEPRIDELENE ? "?" : inicialy(r.jmeno)}</span>
               <span style={{ display: "grid", gap: 3, minWidth: 0 }}>

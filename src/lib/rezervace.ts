@@ -2,6 +2,8 @@ import { supabase } from "./supabaseClient";
 import { zavrenoZConfigu, type ZavrenoOdDo } from "../../supabase/functions/_shared/rezervaceTermin";
 import type { AkceOznameni, ZaznamOznameni } from "../../supabase/functions/_shared/rezervaceOznameni";
 import type { ZaznamHistorie } from "../../supabase/functions/_shared/rezervaceServis";
+import { tr, trD, trText } from "../i18n/preklad";
+import { datumText, denZkratka } from "../i18n/format";
 
 export type { AkceOznameni, ZaznamOznameni, ZavrenoOdDo, ZaznamHistorie };
 
@@ -136,11 +138,11 @@ export type VysledekOznameni = { ok: boolean; zaznam?: ZaznamOznameni; chyba?: s
  * se souhlasem zákazníka a balíčkem. Nevyhazuje – chyba se vrací.
  */
 export async function oznamZakaznikovi(bookingId: string, akce: AkceOznameni, kanaly: { email: boolean; sms: boolean }): Promise<VysledekOznameni> {
-  if (!supabase) return { ok: false, chyba: "Nejste připojeni." };
+  if (!supabase) return { ok: false, chyba: tr("Nejste připojeni.") };
   try {
     const { data, error } = await supabase.functions.invoke("rezervace-oznameni", { body: { booking_id: bookingId, akce, email: kanaly.email, sms: kanaly.sms } });
     if (error) {
-      let zprava = "Oznámení se nepodařilo odeslat.";
+      let zprava = tr("Oznámení se nepodařilo odeslat.");
       const ctx = (error as { context?: Response }).context;
       if (ctx && typeof ctx.json === "function") {
         const t = await ctx.json().catch(() => null) as { error?: string } | null;
@@ -151,30 +153,33 @@ export async function oznamZakaznikovi(bookingId: string, akce: AkceOznameni, ka
     const d = (data ?? {}) as { ok?: boolean; zaznam?: ZaznamOznameni };
     return { ok: d.ok === true, zaznam: d.zaznam };
   } catch {
-    return { ok: false, chyba: "Oznámení se nepodařilo odeslat." };
+    return { ok: false, chyba: tr("Oznámení se nepodařilo odeslat.") };
   }
 }
 
-const NAZEV_AKCE: Record<ZaznamOznameni["akce"], string> = { potvrzeno: "potvrzení", presunuto: "oznámení o změně termínu", zruseno: "zrušení", pripomenuto: "připomínku" };
+const NAZEV_AKCE: Record<ZaznamOznameni["akce"], string> = { potvrzeno: trText("potvrzení"), presunuto: trText("oznámení o změně termínu"), zruseno: trText("zrušení"), pripomenuto: trText("připomínku") };
 
 /** „Zákazník dostal potvrzení e-mailem a SMS · 9. 12. 14:30“ / proč nedostal nic. */
-export function popisOznameni(z: ZaznamOznameni): { text: string; ok: boolean } {
-  const kdy = new Date(z.at).toLocaleString("cs-CZ", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
-  const kanaly = [z.email === "odeslano" ? "e-mailem" : null, z.sms === "odeslano" ? "SMS" : null].filter(Boolean);
-  if (kanaly.length > 0) return { text: `Zákazník dostal ${NAZEV_AKCE[z.akce]} ${kanaly.join(" a ")} · ${kdy}`, ok: true };
-  if (z.email === "nepozadano" && z.sms === "nepozadano") return { text: `Zákazníkovi se ${NAZEV_AKCE[z.akce]} neposílalo · ${kdy}`, ok: false };
-  const proc = z.pozn || (z.email === "bez_kontaktu" ? "Zákazník nevyplnil e-mail." : "Oznámení se nepodařilo odeslat.");
-  return { text: `Zákazníkovi nic neodešlo (${NAZEV_AKCE[z.akce]}): ${proc} · ${kdy}`, ok: false };
+export function popisOznameni(z: ZaznamOznameni): { text: string; bezCasu: string; ok: boolean } {
+  const kdy = datumText(new Date(z.at), { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+  const vysledek = (bezCasu: string, ok: boolean) => ({ text: `${bezCasu} · ${kdy}`, bezCasu, ok });
+  const co = trD(NAZEV_AKCE[z.akce]);
+  const email = z.email === "odeslano", sms = z.sms === "odeslano";
+  if (email || sms) return vysledek(tr("Zákazník dostal {co} {cim}", { co, cim: email && sms ? tr("e-mailem a SMS") : email ? tr("e-mailem") : tr("SMS", undefined, "čím") }), true);
+  if (z.email === "nepozadano" && z.sms === "nepozadano") return vysledek(tr("Zákazníkovi se {co} neposílalo", { co }), false);
+  // Důvod ze serveru je česky; přeloží se, když je ve slovníku.
+  const proc = z.pozn ? trD(z.pozn) : z.email === "bez_kontaktu" ? tr("Zákazník nevyplnil e-mail.") : tr("Oznámení se nepodařilo odeslat.");
+  return vysledek(tr("Zákazníkovi nic neodešlo ({co}): {proc}", { co, proc }), false);
 }
 
 /** „Zákazník sám přesunul termín z út 10. 12. 10:00 na čt 12. 12. 14:00 · 9. 12. 18:05“. */
 export function popisHistorie(z: ZaznamHistorie): string {
   const f = (iso: string | null) =>
-    iso ? new Date(iso).toLocaleString("cs-CZ", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : "bez termínu";
-  const kdy = new Date(z.at).toLocaleString("cs-CZ", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+    iso ? datumText(new Date(iso), { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : tr("bez termínu");
+  const kdy = datumText(new Date(z.at), { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
   return z.akce === "zrusil"
-    ? `Zákazník sám zrušil rezervaci (termín ${f(z.z)}) · ${kdy}`
-    : `Zákazník sám přesunul termín z ${f(z.z)} na ${f(z.na)} – potvrďte ho · ${kdy}`;
+    ? tr("Zákazník sám zrušil rezervaci (termín {puvodni}) · {kdy}", { puvodni: f(z.z), kdy })
+    : tr("Zákazník sám přesunul termín z {puvodni} na {novy} – potvrďte ho · {kdy}", { puvodni: f(z.z), novy: f(z.na), kdy });
 }
 
 /** Výchozí délka návštěvy, když rezervace nemá odhad délky opravy. */
@@ -223,11 +228,9 @@ export function sledujRezervace(serviceId: string, onZmena: (typ: "INSERT" | "UP
 }
 
 export function popisTerminu(r: Pick<Rezervace, "preferred_at">): string {
-  if (!r.preferred_at) return "kdykoliv";
-  return new Date(r.preferred_at).toLocaleString("cs-CZ", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+  if (!r.preferred_at) return tr("kdykoliv");
+  return datumText(new Date(r.preferred_at), { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
 }
-
-const ZKRATKY_DNU = ["Po", "Út", "St", "Čt", "Pá", "So", "Ne"];
 
 /** „Po–Pá“, „Po, St, Pá“, „Po–So, Ne“ – tři a víc dnů za sebou zkrátí pomlčkou. Dny 1 = pondělí … 7 = neděle. */
 export function souhrnDnu(dny: number[]): string {
@@ -237,8 +240,8 @@ export function souhrnDnu(dny: number[]): string {
   while (i < serazene.length) {
     let j = i;
     while (j + 1 < serazene.length && serazene[j + 1] === serazene[j] + 1) j++;
-    const od = ZKRATKY_DNU[serazene[i] - 1];
-    const doo = ZKRATKY_DNU[serazene[j] - 1];
+    const od = denZkratka(serazene[i] - 1);
+    const doo = denZkratka(serazene[j] - 1);
     useky.push(j - i >= 2 ? `${od}–${doo}` : j === i ? od : `${od}, ${doo}`);
     i = j + 1;
   }

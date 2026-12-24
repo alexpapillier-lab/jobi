@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { barvyPruhu } from "../../lib/barvyStavu";
 import { computeTimelineRange, formatFull, formatTime, isOverdue, type CalendarItem, type TimelineView } from "./model";
+import { tr } from "../../i18n/preklad";
+import { datumText } from "../../i18n/format";
 
 /**
  * Časová osa (Gantt).
@@ -115,7 +117,7 @@ export function Timeline({ items, view, baseDate, now, isNarrow, hasStatusFilter
         d.setDate(d.getDate() + i);
         return {
           // Do úzkého sloupce se „po 31.“ nevejde – zbyde samotné číslo dne.
-          label: isNarrow ? String(d.getDate()) : d.toLocaleDateString("cs-CZ", { weekday: "short", day: "numeric" }),
+          label: isNarrow ? String(d.getDate()) : datumText(d, { weekday: "short", day: "numeric" }),
           left: i * columnWidth,
         };
       });
@@ -147,7 +149,7 @@ export function Timeline({ items, view, baseDate, now, isNarrow, hasStatusFilter
         }}
       >
         <LegendItem swatch={<span style={{ width: 22, height: 8, borderRadius: 2, background: "var(--accent)", display: "inline-block" }} />}>
-          Plný pruh = do termínu
+          {tr("Plný pruh = do termínu")}
         </LegendItem>
         <LegendItem
           swatch={
@@ -162,17 +164,17 @@ export function Timeline({ items, view, baseDate, now, isNarrow, hasStatusFilter
             />
           }
         >
-          Vytrácející se = bez termínu
+          {tr("Vytrácející se = bez termínu")}
         </LegendItem>
         <LegendItem swatch={<span style={{ width: 22, height: 8, borderRadius: 2, boxSizing: "border-box", border: "2px solid var(--danger)", display: "inline-block" }} />}>
-          Červený rámeček = po termínu
+          {tr("Červený rámeček = po termínu")}
         </LegendItem>
         <LegendItem swatch={<span style={{ width: 2, height: 12, background: "var(--danger)", display: "inline-block" }} />}>
-          Červená čára = teď
+          {tr("Červená čára = teď")}
         </LegendItem>
         {items.some((i) => i.isBooking) && (
           <LegendItem swatch={<span style={{ width: 22, height: 8, borderRadius: 2, background: "var(--info)", display: "inline-block" }} />}>
-            Modrý = rezervace z webu (návštěva)
+            {tr("Modrý = rezervace z webu (návštěva)")}
           </LegendItem>
         )}
       </div>
@@ -207,7 +209,7 @@ export function Timeline({ items, view, baseDate, now, isNarrow, hasStatusFilter
                 letterSpacing: "0.5px",
               }}
             >
-              Zakázka
+              {tr("Zakázka")}
             </div>
             <div style={{ width: timelineWidth, flexShrink: 0, position: "relative", borderLeft: "1px solid var(--border)" }}>
               {timeHeaderCells.map((cell, i) => (
@@ -248,14 +250,14 @@ export function Timeline({ items, view, baseDate, now, isNarrow, hasStatusFilter
                 boxShadow: "0 0 8px rgba(239,68,68,0.6)",
                 pointerEvents: "none",
               }}
-              title={`Teď: ${view === "day" ? formatTime(now) : now.toLocaleDateString("cs-CZ", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`}
+              title={tr("Teď: {kdy}", { kdy: view === "day" ? formatTime(now) : datumText(now, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) })}
             />
           )}
 
           {visibleBars.length === 0 ? (
             <div style={{ padding: 48, textAlign: "center", color: "var(--muted)", fontSize: "var(--text-base)" }}>
-              Žádné zakázky ani reklamace v tomto období.
-              {hasStatusFilter && " Zkuste změnit filtr statusů."}
+              {tr("Žádné zakázky ani reklamace v tomto období.")}
+              {hasStatusFilter && ` ${tr("Zkuste změnit filtr statusů.")}`}
             </div>
           ) : (
             visibleBars.map((bar, idx) => {
@@ -317,11 +319,11 @@ export function Timeline({ items, view, baseDate, now, isNarrow, hasStatusFilter
                         whiteSpace: "nowrap",
                       }}
                     >
-                      {item.isBooking ? `Rez. · ${item.customerName}` : item.code}
+                      {item.isBooking ? tr("Rez. · {jmeno}", { jmeno: item.customerName }) : item.code}
                     </span>
                     {item.isClaim && (
                       <span
-                        title="Reklamace"
+                        title={tr("Reklamace")}
                         style={{
                           fontSize: "var(--text-xs)",
                           fontWeight: 800,
@@ -353,7 +355,7 @@ export function Timeline({ items, view, baseDate, now, isNarrow, hasStatusFilter
                       onMouseEnter={onEnter}
                       onMouseMove={onMove}
                       onMouseLeave={onLeave}
-                      aria-label={`${item.code} – ${item.deviceLabel}${bar.overdue ? " (po termínu)" : ""}`}
+                      aria-label={`${item.code} – ${item.deviceLabel}${bar.overdue ? tr(" (po termínu)") : ""}`}
                       style={{
                         position: "absolute",
                         left: leftPx,
@@ -411,23 +413,23 @@ export function Timeline({ items, view, baseDate, now, isNarrow, hasStatusFilter
               {hovered.bar.item.code}
               {hovered.bar.item.isClaim && (
                 <span style={{ fontSize: "var(--text-xs)", background: "var(--info-soft)", color: "var(--info-text)", padding: "1px 5px", borderRadius: "var(--radius-2xs)" }}>
-                  Reklamace
+                  {tr("Reklamace")}
                 </span>
               )}
               {hovered.bar.overdue && (
                 <span style={{ fontSize: "var(--text-xs)", background: "var(--danger-soft)", color: "var(--danger-text)", padding: "1px 5px", borderRadius: "var(--radius-2xs)" }}>
-                  Po termínu
+                  {tr("Po termínu")}
                 </span>
               )}
             </div>
-            <div style={{ marginBottom: 2 }}><strong>Zařízení:</strong> {hovered.bar.item.deviceLabel}</div>
+            <div style={{ marginBottom: 2 }}><strong>{tr("Zařízení:")}</strong> {hovered.bar.item.deviceLabel}</div>
             {hovered.bar.item.issue !== "—" && (
-              <div style={{ marginBottom: 2, color: "var(--muted)" }}><strong>Problém:</strong> {hovered.bar.item.issue}</div>
+              <div style={{ marginBottom: 2, color: "var(--muted)" }}><strong>{tr("Problém:")}</strong> {hovered.bar.item.issue}</div>
             )}
-            <div style={{ marginBottom: 2 }}><strong>Zákazník:</strong> {hovered.bar.item.customerName}</div>
-            <div style={{ marginBottom: 2 }}><strong>Status:</strong> {hovered.bar.item.statusLabel}</div>
+            <div style={{ marginBottom: 2 }}><strong>{tr("Zákazník:")}</strong> {hovered.bar.item.customerName}</div>
+            <div style={{ marginBottom: 2 }}><strong>{tr("Status:")}</strong> {hovered.bar.item.statusLabel}</div>
             <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: 4 }}>
-              {formatFull(hovered.bar.start)} → {hovered.bar.hasUnknownEnd ? "bez termínu" : formatFull(hovered.bar.end)}
+              {formatFull(hovered.bar.start)} → {hovered.bar.hasUnknownEnd ? tr("bez termínu") : formatFull(hovered.bar.end)}
             </div>
           </div>,
           document.body

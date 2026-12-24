@@ -6,6 +6,9 @@
  * předpokládaný termín, dokončeno); co z nich která část vyvodí
  * (konec pruhu, skupina v agendě), si spočítá sama.
  */
+import { jazyk } from "../../i18n/jazyk";
+import { tr, trN } from "../../i18n/preklad";
+import { casText, datumText } from "../../i18n/format";
 
 export type CalendarItemType = "ticket" | "claim" | "booking";
 
@@ -31,6 +34,8 @@ export type CalendarItem = {
   isClaim: boolean;
   /** Rezervace z webu: termín návštěvy, ne termín dokončení. */
   isBooking?: boolean;
+  /** Rezervace čeká na potvrzení (jinak je potvrzená). */
+  novaRezervace?: boolean;
   /** Kolik jiných otevřených rezervací se s touhle časově překrývá. */
   kolize?: number;
   /** Rezervace: konec návštěvy (termín + délka opravy) – konec pruhu na časové ose. */
@@ -91,22 +96,22 @@ export function isSameDay(a: Date, b: Date): boolean {
 }
 
 export function formatTime(d: Date): string {
-  return d.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" });
+  return casText(d);
 }
 
 /** „6. 9.“ */
 export function formatDayMonth(d: Date): string {
-  return d.toLocaleDateString("cs-CZ", { day: "numeric", month: "numeric" });
+  return datumText(d, { day: "numeric", month: "numeric" });
 }
 
 /** „st 6. 9.“ */
 export function formatWeekdayDay(d: Date): string {
-  return d.toLocaleDateString("cs-CZ", { weekday: "short", day: "numeric", month: "numeric" });
+  return datumText(d, { weekday: "short", day: "numeric", month: "numeric" });
 }
 
 /** „6. 9. 2026 14:30“ */
 export function formatFull(d: Date): string {
-  return d.toLocaleDateString("cs-CZ", {
+  return datumText(d, {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -122,20 +127,16 @@ export function formatFull(d: Date): string {
 export function overdueLabel(expectedAt: Date, now: Date): string {
   const diff = Math.max(0, now.getTime() - expectedAt.getTime());
   const minutes = Math.floor(diff / 60_000);
-  if (minutes < 60) return `o ${Math.max(1, minutes)} min`;
+  if (minutes < 60) return tr("o {n} min", { n: Math.max(1, minutes) });
   const hours = Math.floor(diff / 3_600_000);
-  if (hours < 24) return `o ${hours} h`;
+  if (hours < 24) return tr("o {n} h", { n: hours });
   const days = Math.floor(diff / DAY_MS);
-  if (days === 1) return "o 1 den";
-  if (days < 5) return `o ${days} dny`;
-  return `o ${days} dní`;
+  return trN(days, "o {n} den", "o {n} dny", "o {n} dní");
 }
 
 /** 0 termínů, 1 termín, 2–4 termíny, 5+ termínů */
 export function pluralTerminy(n: number): string {
-  if (n === 1) return "1 termín";
-  if (n >= 2 && n <= 4) return `${n} termíny`;
-  return `${n} termínů`;
+  return trN(n, "{n} termín", "{n} termíny", "{n} termínů");
 }
 
 /* ---------- Rozsah časové osy ---------- */
@@ -155,13 +156,14 @@ export function computeTimelineRange(view: TimelineView, baseDate: Date): { rang
 
 export function formatTimelineRangeLabel(view: TimelineView, rangeStart: Date, rangeEnd: Date): string {
   if (view === "day") {
-    return rangeStart.toLocaleDateString("cs-CZ", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    // „Wednesday, 9 December 2026“ se na telefon nevejde, anglicky stačí zkratka dne.
+    return datumText(rangeStart, { weekday: jazyk() === "cs" ? "long" : "short", day: "numeric", month: "long", year: "numeric" });
   }
   if (view === "week") {
     const last = new Date(rangeEnd.getTime() - 1);
-    return `${rangeStart.toLocaleDateString("cs-CZ", { day: "numeric", month: "short" })} – ${last.toLocaleDateString("cs-CZ", { day: "numeric", month: "short", year: "numeric" })}`;
+    return `${datumText(rangeStart, { day: "numeric", month: "short" })} – ${datumText(last, { day: "numeric", month: "short", year: "numeric" })}`;
   }
-  return rangeStart.toLocaleDateString("cs-CZ", { month: "long", year: "numeric" });
+  return datumText(rangeStart, { month: "long", year: "numeric" });
 }
 
 /** Aktivní = nemá finální status. Jen takové mají v agendě smysl. */
@@ -193,7 +195,7 @@ export type SkupinaAgendy = {
 
 /** „Středa 16. 12.“ */
 export function nazevDne(d: Date): string {
-  const t = d.toLocaleDateString("cs-CZ", { weekday: "long", day: "numeric", month: "numeric" });
+  const t = datumText(d, { weekday: "long", day: "numeric", month: "numeric" });
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
@@ -237,18 +239,18 @@ export function skupinyAgendy(items: CalendarItem[], now: Date): SkupinaAgendy[]
 
   const podleTerminu = (a: CalendarItem, b: CalendarItem) => (a.expectedAt?.getTime() ?? 0) - (b.expectedAt?.getTime() ?? 0);
   const out: SkupinaAgendy[] = [
-    { key: "overdue", title: "Po termínu", items: overdue.sort(podleTerminu), danger: true, collapsible: false },
-    { key: "today", title: "Dnes", den: isoDen(today), items: dnes.sort(podleTerminu), danger: false, collapsible: false },
-    { key: "tomorrow", title: `Zítra · ${tomorrow.toLocaleDateString("cs-CZ", { weekday: "short", day: "numeric", month: "numeric" })}`, den: isoDen(tomorrow), items: zitra.sort(podleTerminu), danger: false, collapsible: false },
+    { key: "overdue", title: tr("Po termínu"), items: overdue.sort(podleTerminu), danger: true, collapsible: false },
+    { key: "today", title: tr("Dnes"), den: isoDen(today), items: dnes.sort(podleTerminu), danger: false, collapsible: false },
+    { key: "tomorrow", title: tr("Zítra · {den}", { den: datumText(tomorrow, { weekday: "short", day: "numeric", month: "numeric" }) }), den: isoDen(tomorrow), items: zitra.sort(podleTerminu), danger: false, collapsible: false },
   ];
   for (let d = dayAfter; d < nextMonday; d = addDays(d, 1)) {
     const k = isoDen(d);
     out.push({ key: `d-${k}`, title: nazevDne(d), den: k, items: (dny.get(k) ?? []).sort(podleTerminu), danger: false, collapsible: false });
   }
   out.push(
-    { key: "nextweek", title: "Příští týden", items: pristi.sort(podleTerminu), danger: false, collapsible: false },
-    { key: "later", title: "Později", items: pozdeji.sort(podleTerminu), danger: false, collapsible: false },
-    { key: "none", title: "Bez termínu", items: bez.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()), danger: false, collapsible: true },
+    { key: "nextweek", title: tr("Příští týden"), items: pristi.sort(podleTerminu), danger: false, collapsible: false },
+    { key: "later", title: tr("Později"), items: pozdeji.sort(podleTerminu), danger: false, collapsible: false },
+    { key: "none", title: tr("Bez termínu"), items: bez.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()), danger: false, collapsible: true },
   );
   return out.filter((g) => g.items.length > 0);
 }
@@ -280,22 +282,22 @@ export function rychleVolby(now: Date, soucasny: Date | null, otevreno: (d: Date
   const out: RychlaVolba[] = [];
   const za2 = new Date(now.getTime() + 2 * 3_600_000);
   za2.setMinutes(Math.ceil(za2.getMinutes() / 15) * 15, 0, 0);
-  out.push({ klic: "za2h", popisek: "Za 2 h", iso: za2.toISOString(), den: isoDen(za2) });
+  out.push({ klic: "za2h", popisek: tr("Za 2 h"), iso: za2.toISOString(), den: isoDen(za2) });
   if (now.getHours() * 60 + now.getMinutes() <= 16 * 60 + 30) {
     const d = new Date(now);
     d.setHours(17, 0, 0, 0);
-    out.push({ klic: "dnes", popisek: "Dnes 17:00", iso: d.toISOString(), den: isoDen(d) });
+    out.push({ klic: "dnes", popisek: tr("Dnes 17:00"), iso: d.toISOString(), den: isoDen(d) });
   }
   const zitra = addDays(startOfDay(now), 1);
   zitra.setHours(10, 0, 0, 0);
-  out.push({ klic: "zitra", popisek: "Zítra 10:00", iso: zitra.toISOString(), den: isoDen(zitra) });
+  out.push({ klic: "zitra", popisek: tr("Zítra 10:00"), iso: zitra.toISOString(), den: isoDen(zitra) });
   let dalsi = addDays(zitra, 1);
   for (let i = 0; i < 14 && !otevreno(dalsi); i++) dalsi = addDays(dalsi, 1);
-  const kratce = dalsi.toLocaleDateString("cs-CZ", { weekday: "short", day: "numeric", month: "numeric" });
+  const kratce = datumText(dalsi, { weekday: "short", day: "numeric", month: "numeric" });
   out.push({ klic: "dalsi", popisek: `${kratce.charAt(0).toUpperCase()}${kratce.slice(1)} 10:00`, iso: dalsi.toISOString(), den: isoDen(dalsi) });
   if (soucasny) {
     const plus = addDays(soucasny, 1);
-    out.push({ klic: "plus1", popisek: "+1 den", iso: plus.toISOString(), den: isoDen(plus) });
+    out.push({ klic: "plus1", popisek: tr("+1 den"), iso: plus.toISOString(), den: isoDen(plus) });
   }
   return out;
 }
