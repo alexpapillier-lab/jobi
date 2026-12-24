@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Button, Card, Input, Pill, Segmented, SettingRow, SettingRows } from "../../components/ui";
 import { showToast } from "../../components/Toast";
 import { useBranches } from "../../context/BranchContext";
@@ -12,6 +13,15 @@ import {
   krokyEet,
   pripravenoNaOstry,
   TEXT_PRIPRAVENO,
+  TEXT_ODESILANI_NEPOVOLENO,
+  VYCHOZI_DEN_OSTRE,
+  casZapnuti,
+  nactiOstreOdesilaniEet,
+  naplanovanaOstra,
+  ostraPrekazka,
+  pulnocPraha,
+  zapnoutOstrouEet,
+  zrusitPlanOstreEet,
   nactiZkusebniPlatbyEet,
   dniDoKonceCertifikatu,
   jednotkaVypadaPlatne,
@@ -59,7 +69,8 @@ const CHYBI = "var(--danger-text, var(--danger))";
  * certifikát a EIČ (doplní se z certifikátu), pod tím čísla provozoven po
  * pobočkách. Nahoře přehled, co komu chybí. Firmy, které neevidují, jsou
  * sbalené do jednoho řádku. Výchozí stav je „Neeviduje“.
- * Ostrou evidenci zatím nejde zapnout – nejdřív zkouška na Playgroundu.
+ * Ostrou evidenci zapíná majitel nebo správce tlačítkem – hned, nebo od
+ * zvoleného dne (výchozí 1. 1. 2027); připravenost ověřuje server.
  */
 export function EetSettingsSection({ activeServiceId }: { activeServiceId: string }) {
   const { firmy } = useFirmy(activeServiceId);
@@ -69,6 +80,15 @@ export function EetSettingsSection({ activeServiceId }: { activeServiceId: strin
   const [zkousky, setZkousky] = useState<Map<string, number>>(new Map());
   const [nacteno, setNacteno] = useState(false);
   const [rozbalene, setRozbalene] = useState<ReadonlySet<string>>(new Set());
+  /** Je v Jobi povolené odesílání do ostré EET (null = nezjištěno). */
+  const [odesilani, setOdesilani] = useState<boolean | null>(null);
+  /** Otevřené potvrzení zapnutí: koho se týká. */
+  const [zapinam, setZapinam] = useState<Array<{ id: string; nazev: string }> | null>(null);
+  useEffect(() => {
+    let zruseno = false;
+    void nactiOstreOdesilaniEet(activeServiceId).then((v) => { if (!zruseno) setOdesilani(v); });
+    return () => { zruseno = true; };
+  }, [activeServiceId]);
 
   const nacti = useCallback(async () => {
     try {
@@ -108,13 +128,15 @@ export function EetSettingsSection({ activeServiceId }: { activeServiceId: strin
   const jeSbalena = (x: { n: EetNastaveni | null; klic: string }) => (x.n?.rezim ?? "vypnuto") === "vypnuto" && !rozbalene.has(x.klic);
   const karty = sNastavenim.filter((x) => !jeSbalena(x));
   const sbalene = sNastavenim.filter(jeSbalena);
+  const pripraveni = sNastavenim.flatMap(({ f, n }) => (n && ostraPrekazka(n, jednotky) === null ? [{ id: n.id, nazev: f.nazev }] : []));
+  const ostraTyka = nastaveni.some((n) => n.rezim === "jobi" && (n.prostredi === "produkce" || naplanovanaOstra(n)));
   const rozbal = (klic: string) => {
     setRozbalene((s) => new Set(s).add(klic));
     window.setTimeout(() => document.getElementById(`eet-${klic}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
   };
 
   return (
-    <div style={{ display: "grid", gap: "var(--space-4)" }}>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "var(--space-4)" }}>
       <Card>
         <CardHeader
           title="Evidence tržeb (EET 2.0)"
@@ -125,13 +147,33 @@ export function EetSettingsSection({ activeServiceId }: { activeServiceId: strin
           </>}
         />
         {nacteno ? (
-          <div style={{ display: "grid", gap: 8 }} role="list" aria-label="Přehled EET po firmách">
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8 }} role="list" aria-label="Přehled EET po firmách">
             {sNastavenim.map(({ f, n, klic }) => (
               <RadekPrehledu key={klic} firma={f} nastaveni={n} jednotky={jednotky} zkusebnich={n ? zkousky.get(n.id) ?? 0 : 0} onOtevrit={() => rozbal(klic)} />
             ))}
           </div>
         ) : null}
+        {nacteno && pripraveni.length > 1 ? (
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 12 }}>
+            <Button size="sm" variant="primary" onClick={() => setZapinam(pripraveni)} style={{ whiteSpace: "normal", maxWidth: "100%", height: "auto", minHeight: 32, textAlign: "left" }}>Zapnout ostrou evidenci u všech připravených ({pripraveni.length})</Button>
+            <span style={{ fontSize: 13, color: "var(--muted)", flex: "1 1 220px", minWidth: 0 }}>Hned, nebo od zvoleného dne – třeba od 1. 1. 2027. Před zapnutím se zeptáme.</span>
+          </div>
+        ) : null}
+        {nacteno && (ostraTyka || pripraveni.length > 0) && odesilani === false ? (
+          <div role="status" data-testid="eet-odesilani-nepovoleno" style={{ marginTop: 12, padding: "8px 12px", border: "1px solid var(--border)", borderRadius: "var(--radius-md, 10px)", background: "var(--panel-2)", fontSize: 13, color: "var(--muted)" }}>
+            {TEXT_ODESILANI_NEPOVOLENO}
+          </div>
+        ) : null}
       </Card>
+      {zapinam ? (
+        <DialogOstra
+          serviceId={activeServiceId}
+          koho={zapinam}
+          odesilani={odesilani}
+          onZavrit={() => setZapinam(null)}
+          onHotovo={async () => { setZapinam(null); await nacti(); }}
+        />
+      ) : null}
       {!nacteno ? null : karty.map(({ f, n, klic }) => (
         <div key={klic} id={`eet-${klic}`} style={{ scrollMarginTop: 12 }}>
           <FirmaKarta
@@ -142,13 +184,14 @@ export function EetSettingsSection({ activeServiceId }: { activeServiceId: strin
             pobocky={f.branchId ? [] : pobockyFirem}
             vychoziRezim={rozbalene.has(klic) ? "jobi" : undefined}
             onZmena={nacti}
+            onZapnoutOstrou={n ? () => setZapinam([{ id: n.id, nazev: f.nazev }]) : undefined}
           />
         </div>
       ))}
       {nacteno && sbalene.length > 0 && (
         <Card>
           <CardHeader title="Neevidují" description="Firmy, které tržby neevidují. Když některá začne přijímat platby hotově nebo kartou, nastavte jí EET." />
-          <div style={{ display: "grid" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)" }}>
             {sbalene.map(({ f, klic }, i) => (
               <div key={klic} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "8px 0", borderTop: i ? "1px solid var(--border)" : undefined }}>
                 <span style={{ flex: "1 1 200px", minWidth: 0, fontSize: 14, fontWeight: 700, overflowWrap: "anywhere" }}>{f.nazev}</span>
@@ -160,6 +203,144 @@ export function EetSettingsSection({ activeServiceId }: { activeServiceId: strin
         </Card>
       )}
     </div>
+  );
+}
+
+/** Blok karty: zapnutí ostré evidence, naplánovaný čas a jeho zrušení. Jen u firmy s ostrým certifikátem ve zkušebním režimu. */
+function OstraEvidence({ serviceId, nastaveni: n, jednotky, nazev, onZapnout, onZmena }: {
+  serviceId: string;
+  nastaveni: EetNastaveni;
+  jednotky: EetJednotka[];
+  nazev: string;
+  onZapnout?: () => void;
+  onZmena: () => Promise<void>;
+}) {
+  const [pracuji, setPracuji] = useState(false);
+  const prekazka = ostraPrekazka(n, jednotky);
+  const planovano = naplanovanaOstra(n);
+  const zrusit = async () => {
+    setPracuji(true);
+    try {
+      const zruseno = await zrusitPlanOstreEet(serviceId, n.id);
+      await onZmena();
+      showToast(zruseno ? "Naplánované zapnutí je zrušené. Do zapnutí se dál nic neposílá." : "Plán už zrušit nejde – ostrá evidence právě začala.", zruseno ? "success" : "error");
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : "Plán se nepodařilo zrušit.", "error");
+    } finally {
+      setPracuji(false);
+    }
+  };
+  return (
+    <div data-testid="eet-ostra" style={{ display: "flex", gap: "8px 12px", alignItems: "center", flexWrap: "wrap", marginTop: 14, padding: "10px 12px", border: "1px solid var(--border)", borderRadius: "var(--radius-md, 10px)", background: "var(--panel-2)" }}>
+      <div style={{ flex: "1 1 240px", minWidth: 0, fontSize: 13, color: "var(--muted)", lineHeight: 1.5 }}>
+        <div style={{ fontWeight: 800, fontSize: 14, color: "var(--text)" }}>Ostrá evidence</div>
+        {planovano
+          ? <>Zapne se sama <strong style={{ color: "var(--text)" }}>{casZapnuti(n.ostryOd as string)}</strong>. Platby před tímto časem se neevidují, platby po něm už ano.</>
+          : prekazka
+          ? <>Zatím nejde zapnout: <strong style={{ color: CHYBI }}>{prekazka}</strong></>
+          : <>Vše je připravené. Od zapnutí jdou tržby této firmy finanční správě.</>}
+      </div>
+      {planovano
+        ? <Button size="sm" variant="ghost" onClick={() => void zrusit()} disabled={pracuji} aria-label={`Zrušit naplánované zapnutí – ${nazev}`}>Zrušit plán</Button>
+        : !prekazka && onZapnout
+        ? <Button size="sm" variant="primary" onClick={onZapnout} aria-label={`Zapnout ostrou evidenci – ${nazev}`}>Zapnout ostrou evidenci</Button>
+        : null}
+    </div>
+  );
+}
+
+/** Potvrzení zapnutí ostré evidence: od zvoleného dne (půlnoc pražského času), nebo hned. */
+function DialogOstra({ serviceId, koho, odesilani, onZavrit, onHotovo }: {
+  serviceId: string;
+  koho: Array<{ id: string; nazev: string }>;
+  odesilani: boolean | null;
+  onZavrit: () => void;
+  onHotovo: () => Promise<void>;
+}) {
+  const dnes = new Date();
+  const vychoziOd = pulnocPraha(VYCHOZI_DEN_OSTRE);
+  const jdePlanovat = !!vychoziOd && new Date(vychoziOd).getTime() > dnes.getTime();
+  const [kdy, setKdy] = useState<"den" | "hned">(jdePlanovat ? "den" : "hned");
+  const [den, setDen] = useState(jdePlanovat ? VYCHOZI_DEN_OSTRE : "");
+  const [pracuji, setPracuji] = useState(false);
+  const [chyba, setChyba] = useState<string | null>(null);
+  const od = kdy === "den" ? pulnocPraha(den) : null;
+  const denVMinulosti = kdy === "den" && !!od && new Date(od).getTime() <= Date.now();
+  const lzePotvrdit = !pracuji && (kdy === "hned" || (!!od && !denVMinulosti));
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !pracuji) { e.preventDefault(); onZavrit(); } };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [pracuji, onZavrit]);
+
+  const potvrdit = async () => {
+    setPracuji(true);
+    setChyba(null);
+    try {
+      const v = await zapnoutOstrouEet(serviceId, koho.map((k) => k.id), od);
+      const ne = v.filter((x) => !x.zapnuto);
+      if (ne.length) {
+        const jmeno = (id: string) => koho.find((k) => k.id === id)?.nazev ?? "firma";
+        setChyba(ne.map((x) => `${jmeno(x.nastaveniId)}: ${x.duvod ?? "nejde zapnout"}`).join(" "));
+        if (ne.length < v.length) await onHotovo().catch(() => {});
+        return;
+      }
+      await onHotovo();
+      showToast(od ? `Ostrá evidence se zapne ${casZapnuti(od)}.` : "Ostrá evidence je zapnutá – tržby od teď jdou finanční správě.", "success");
+    } catch (e) {
+      setChyba(e instanceof Error ? e.message : "Ostrou evidenci se nepodařilo zapnout.");
+    } finally {
+      setPracuji(false);
+    }
+  };
+
+  const volba = (hodnota: "den" | "hned", popis: ReactNode) => (
+    <label style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "10px 12px", border: `1px solid ${kdy === hodnota ? "var(--accent)" : "var(--border)"}`, borderRadius: 10, cursor: "pointer", fontSize: 14, color: "var(--text)" }}>
+      <input type="radio" name="eet-ostra-kdy" checked={kdy === hodnota} onChange={() => setKdy(hodnota)} style={{ marginTop: 3 }} />
+      <span style={{ minWidth: 0, flex: 1 }}>{popis}</span>
+    </label>
+  );
+
+  return createPortal(
+    <div data-escape-vlastni style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10000, padding: 12 }} onClick={() => { if (!pracuji) onZavrit(); }}>
+      <div role="dialog" aria-modal="true" aria-labelledby="eet-ostra-titulek" style={{ background: "var(--panel)", borderRadius: 16, padding: 20, maxWidth: 480, width: "100%", maxHeight: "calc(100vh - 24px)", overflowY: "auto", boxShadow: "0 25px 60px rgba(0,0,0,0.3)", border: "1px solid var(--border)" }} onClick={(e) => e.stopPropagation()}>
+        <div id="eet-ostra-titulek" style={{ fontWeight: 900, fontSize: 18, marginBottom: 8, color: "var(--text)" }}>Zapnout ostrou evidenci tržeb?</div>
+        <div style={{ fontSize: 14, color: "var(--muted)", lineHeight: 1.5, display: "grid", gap: 10 }}>
+          <div>
+            Od zapnutí se každá platba hotově, kartou nebo QR kódem u pultu posílá <strong style={{ color: "var(--text)" }}>finanční správě</strong> pod EIČ firmy. Platby zapsané před zapnutím se neevidují.
+          </div>
+          <div style={{ overflowWrap: "anywhere" }}>
+            {koho.length === 1 ? "Firma: " : `Firmy (${koho.length}): `}<strong style={{ color: "var(--text)" }}>{koho.map((k) => k.nazev).join(", ")}</strong>
+          </div>
+          <div style={{ display: "grid", gap: 8 }}>
+            {volba("den", <>
+              <strong>Od půlnoci zvoleného dne</strong>
+              <span style={{ display: "block", marginTop: 6 }}>
+                <input type="date" value={den} onChange={(e) => { setDen(e.target.value); setKdy("den"); }} aria-label="Den, od kterého se eviduje" style={{ maxWidth: "100%", padding: "6px 8px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--panel)", color: "var(--text)", fontSize: 14 }} />
+              </span>
+              <span style={{ display: "block", marginTop: 6, fontSize: 13, color: "var(--muted)" }}>
+                {od && !denVMinulosti ? `Zapne se sama ${casZapnuti(od)}. Nikdo nemusí o půlnoci nic mačkat.` : denVMinulosti ? "Tento den už začal – vyberte pozdější, nebo zapněte hned." : "Vyberte den."}
+              </span>
+            </>)}
+            {volba("hned", <>
+              <strong>Hned</strong>
+              <span style={{ display: "block", marginTop: 4, fontSize: 13, color: "var(--muted)" }}>Už další platba půjde finanční správě.</span>
+            </>)}
+          </div>
+          <div style={{ fontSize: 13 }}>
+            Zapnutí nejde v aplikaci vrátit zpět do zkušebního režimu. Naplánované zapnutí jde do jeho začátku zrušit.
+            {odesilani === false ? ` ${TEXT_ODESILANI_NEPOVOLENO}` : ""}
+          </div>
+        </div>
+        {chyba ? <div role="alert" style={{ color: CHYBI, fontSize: 13, marginTop: 12, overflowWrap: "anywhere" }}>{chyba}</div> : null}
+        <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", flexWrap: "wrap", marginTop: 16 }}>
+          <Button variant="ghost" onClick={onZavrit} disabled={pracuji}>Zrušit</Button>
+          <Button variant="primary" onClick={() => void potvrdit()} disabled={!lzePotvrdit}>{pracuji ? "Zapínám…" : kdy === "hned" ? "Zapnout hned" : "Naplánovat zapnutí"}</Button>
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -176,9 +357,9 @@ function RadekPrehledu({ firma, nastaveni: n, jednotky, zkusebnich, onOtevrit }:
     <div role="listitem" style={{ display: "flex", gap: "6px 10px", alignItems: "center", flexWrap: "wrap", padding: "8px 10px", border: "1px solid var(--border)", borderRadius: "var(--radius-md, 10px)", background: "var(--panel-2)" }}>
       <span style={{ flex: "1 1 180px", minWidth: 0, fontWeight: 800, fontSize: 14, overflowWrap: "anywhere" }}>{firma.nazev}</span>
       {n && rezim === "jobi" ? (
-        <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        <span style={{ display: "flex", gap: 6, flexWrap: "wrap", minWidth: 0 }}>
           {krokyEet(n, jednotky, zkusebnich).map((k) => (
-            <Pill key={k.klic} dot={!k.nepotrebny} color={k.hotovo ? OK : k.nepotrebny || k.klic === "ostry" || k.klic === "zkouska" ? undefined : CHYBI}>
+            <Pill key={k.klic} dot={!k.nepotrebny} style={{ whiteSpace: "normal" }} color={k.hotovo ? OK : k.nepotrebny || k.klic === "ostry" || k.klic === "zkouska" ? undefined : CHYBI}>
               {k.nazev}: {k.text}
             </Pill>
           ))}
@@ -195,7 +376,7 @@ function RadekPrehledu({ firma, nastaveni: n, jednotky, zkusebnich, onOtevrit }:
   );
 }
 
-function FirmaKarta({ serviceId, firma, nastaveni: n, jednotky, pobocky, vychoziRezim, onZmena }: {
+function FirmaKarta({ serviceId, firma, nastaveni: n, jednotky, pobocky, vychoziRezim, onZmena, onZapnoutOstrou }: {
   serviceId: string;
   firma: FirmaEet;
   nastaveni: EetNastaveni | null;
@@ -204,6 +385,8 @@ function FirmaKarta({ serviceId, firma, nastaveni: n, jednotky, pobocky, vychozi
   /** Karta otevřená tlačítkem „Nastavit“ začíná rovnou na „Eviduje Jobi“ (neuloženo). */
   vychoziRezim?: EetRezim;
   onZmena: () => Promise<void>;
+  /** Otevře potvrzení zapnutí ostré evidence pro tuto firmu. */
+  onZapnoutOstrou?: () => void;
 }) {
   const eicZDic = firma.dic.toUpperCase().startsWith("CZ") ? firma.dic.replace(/\s/g, "").toUpperCase() : "";
   const ulozenyRezim: EetRezim = n?.rezim ?? "vypnuto";
@@ -265,8 +448,12 @@ function FirmaKarta({ serviceId, firma, nastaveni: n, jednotky, pobocky, vychozi
         title={firma.nazev}
         description={n?.rezim === "jobi"
           ? <>
-              {pripravenoNaOstry(n)
+              {naplanovanaOstra(n) && pripravenoNaOstry(n)
+                ? `Ostrá evidence se zapne ${casZapnuti(n.ostryOd as string)}. Do té doby se nic neposílá.`
+                : pripravenoNaOstry(n)
                 ? TEXT_PRIPRAVENO
+                : n.prostredi === "produkce" && n.ostryOd
+                ? `Ostrá evidence běží od ${casZapnuti(n.ostryOd)}.`
                 : <>Eviduje Jobi od {datum(n.aktivniOd)} · {n.prostredi === "playground" ? "Playground (zkušební, nic se neeviduje)" : "ostrý provoz"}</>}
               {chybi.length ? <strong style={{ color: CHYBI }}> · chybí {chybi.join(", ")}</strong> : null}
             </>
@@ -287,8 +474,12 @@ function FirmaKarta({ serviceId, firma, nastaveni: n, jednotky, pobocky, vychozi
         )}
       </SettingRows>
 
+      {n && ulozenyRezim === "jobi" && rezim === "jobi" && pripravenoNaOstry(n) ? (
+        <OstraEvidence serviceId={serviceId} nastaveni={n} jednotky={jednotky} nazev={firma.nazev} onZapnout={onZapnoutOstrou} onZmena={onZmena} />
+      ) : null}
+
       {rezim === "jobi" && (
-        <div style={{ display: "grid", gap: 16, marginTop: 14 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16, marginTop: 14 }}>
           <Certifikat nastaveni={n} dni={dni} zajistiNastaveni={zajistiNastaveni} onZmena={onZmena} nazev={firma.nazev} />
           <SettingRows>
             <SettingRow
@@ -330,7 +521,7 @@ function Jednotky({ nastaveni, zajistiNastaveni, jednotky, pobocky, onZmena }: {
     ? [...pobocky.map((p) => ({ branchId: p.id as string | null, nazev: p.nazev })), { branchId: null, nazev: "Pokladny bez pobočky" }]
     : [{ branchId: null, nazev: "Provozovna" }];
   return (
-    <div style={{ display: "grid", gap: 8 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8 }}>
       <div style={{ fontWeight: 800, fontSize: 14 }}>Čísla provozoven (evidenční jednotky)</div>
       <div style={{ fontSize: 13, color: "var(--muted)" }}>
         Číslo, které finanční správa přidělila provozovně v DIS+ (končí 1–4, např. 11).
@@ -412,7 +603,7 @@ function Certifikat({ nastaveni: n, dni, zajistiNastaveni, onZmena, nazev }: { n
   };
 
   return (
-    <div style={{ display: "grid", gap: 8 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8 }}>
       <div style={{ fontWeight: 800, fontSize: 14 }}>Pokladní certifikát</div>
       {n?.certCn ? (
         <div style={{ fontSize: 14, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
@@ -430,7 +621,7 @@ function Certifikat({ nastaveni: n, dni, zajistiNastaveni, onZmena, nazev }: { n
         Soubor .p12 z DIS+. EIČ si Jobi přečte z certifikátu. {(n?.prostredi ?? "playground") === "playground" ? "Pro zkušební provoz na Playgroundu jde i veřejný testovací certifikát finanční správy. " : ""}Ukládá se jen zašifrovaný, heslo se neukládá. Nahrát ho může majitel nebo správce.
       </div>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-        <input key={vstup} type="file" accept=".p12,.pfx,application/x-pkcs12" onChange={(e) => { setSoubor(e.target.files?.[0] ?? null); setNesedi(null); }} aria-label={`Soubor certifikátu – ${nazev}`} style={{ maxWidth: "100%" }} />
+        <input key={vstup} type="file" accept=".p12,.pfx,application/x-pkcs12" onChange={(e) => { setSoubor(e.target.files?.[0] ?? null); setNesedi(null); }} aria-label={`Soubor certifikátu – ${nazev}`} style={{ maxWidth: "100%", minWidth: 0 }} />
         <span style={{ width: 180, maxWidth: "100%", display: "inline-block" }}>
           <Input type="password" value={heslo} onChange={(e) => setHeslo(e.target.value)} placeholder="heslo k certifikátu" aria-label={`Heslo k certifikátu – ${nazev}`} autoComplete="off" />
         </span>
