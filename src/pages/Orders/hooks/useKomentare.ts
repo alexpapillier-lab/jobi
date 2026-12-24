@@ -172,7 +172,8 @@ export function useKomentare({ activeServiceId, session, userProfile }: Vstup) {
     }
 
     const c = mapSupabaseCommentRow(data as SupabaseTicketCommentRow);
-    setCommentsByTicket((p) => ({ ...p, [ticketId]: [...(p[ticketId] ?? []), c] }));
+    // Realtime ho mohl přidat dřív, než přišla odpověď – jinak by tu byl dvakrát.
+    setCommentsByTicket((p) => ({ ...p, [ticketId]: [...(p[ticketId] ?? []).filter((x) => x.id !== c.id), c] }));
     return true;
   };
 

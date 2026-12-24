@@ -33,6 +33,7 @@ import { zapniZapisNeosetrenychChyb } from "./lib/neosetreneChyby";
 import { zapniHlaseniCsp } from "./lib/cspHlaseni";
 import { oznacProstredi } from "./lib/prostredi";
 import { zapniOchranuCiselnychPoli } from "./lib/ciselnaPole";
+import { hlidejDvojklik } from "./lib/dvojklik";
 import { jazyk } from "./i18n/jazyk";
 import { nactiSlovnik } from "./i18n/preklad";
 
@@ -45,6 +46,8 @@ zapniHlaseniCsp();
 oznacProstredi();
 // Kolečko myši nesmí měnit hodnotu číselných polí (cena, sleva, počet kusů).
 zapniOchranuCiselnychPoli(document);
+// Druhá půlka dvojkliku nesmí zavřít okno, které první otevřela.
+hlidejDvojklik();
 
 const vykresli = () => ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
