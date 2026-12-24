@@ -1,0 +1,56 @@
+name: Proklikání v Safari
+
+# Naslepo prokliká celou aplikaci v prohlížeči WebKit (jádro Safari) a hledá
+# pády. Hlavní E2E sada jede jen v Chromiu, na iPhonu ale nic jiného než Safari
+# není. Data jsou falešná (e2e-vykon/mock), bez přístupu k serveru a bez hesel.
+#
+# Neblokuje slučování: jede jednou týdně, ručně (jde zadat číslo průchodu)
+# a při změně téhle kontroly.
+on:
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "Číslo průchodu – stejné číslo zopakuje stejné klikání"
+        type: string
+        default: ""
+  schedule:
+    - cron: "40 4 * * 1"
+  pull_request:
+    paths:
+      - "e2e-safari/**"
+      - "playwright.safari.config.ts"
+      - ".github/workflows/safari.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: safari-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  safari:
+    name: Safari – hledání pádů
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Prohlížeč WebKit
+        run: npx playwright install --with-deps webkit
+      - name: Proklikání
+        env:
+          # Bez zadaného čísla pokaždé jiný průchod (číslo běhu), ale zopakovatelný.
+          SEED: ${{ github.event.inputs.seed || github.run_number }}
+        run: npx playwright test -c playwright.safari.config.ts
+      - name: Snímky z pádů
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: safari-pady
+          path: test-results/
+          retention-days: 7
