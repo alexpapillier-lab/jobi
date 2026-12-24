@@ -6,6 +6,7 @@ import { resetTauriFetchState } from "../lib/supabaseClient";
 import { useNovyVzhled } from "../theme/useNovyVzhled";
 import { HlaskyNove, dobaHlasky, rozdelHlasky, useEscZavreHlasku, NEJVYS_HLASEK } from "./HlaskyNove";
 import { zapisHlasku } from "../lib/historieHlasek";
+import { srozumitelnaChyba } from "../lib/srozumitelnaChyba";
 
 type Toast = {
   id: string;
@@ -44,8 +45,9 @@ function playToastSound(type: "success" | "error" | "info") {
 
 const NETWORK_MODULE_ERR = "Nelze načíst síťový modul";
 
-export function showToast(message: string, type: "success" | "error" | "info" = "success") {
-  if (type === "error") ohlasChybovyToast(message);
+export function showToast(puvodni: string, type: "success" | "error" | "info" = "success") {
+  if (type === "error") ohlasChybovyToast(puvodni);
+  const message = type === "error" ? srozumitelnaChyba(puvodni) : puvodni;
   playToastSound(type);
 
   if (type === "error" && message.includes(NETWORK_MODULE_ERR)) {
@@ -95,7 +97,7 @@ export function showIncomingSmsToast(title: string, bodyPreview: string, onOpenC
 }
 
 export function showPersistentToast(
-  message: string,
+  puvodni: string,
   type: "success" | "error" | "info",
   options: {
     actionLabel: string;
@@ -108,7 +110,8 @@ export function showPersistentToast(
     onDismiss?: () => void;
   }
 ): string {
-  if (type === "error") ohlasChybovyToast(message);
+  if (type === "error") ohlasChybovyToast(puvodni);
+  const message = type === "error" ? srozumitelnaChyba(puvodni) : puvodni;
   if (!options.silent) playToastSound(type);
   const id = `toast-${++toastId}`;
   toasts.push({

@@ -1,3 +1,4 @@
+import { srozumitelnaChyba } from "../../lib/srozumitelnaChyba";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button, Card, Input, Pill, Segmented, SettingRow, SettingRows } from "../../components/ui";
@@ -289,7 +290,7 @@ function DialogOstra({ serviceId, koho, odesilani, onZavrit, onHotovo }: {
       await onHotovo();
       showToast(od ? `Ostrá evidence se zapne ${casZapnuti(od)}.` : "Ostrá evidence je zapnutá – tržby od teď jdou finanční správě.", "success");
     } catch (e) {
-      setChyba(e instanceof Error ? e.message : "Ostrou evidenci se nepodařilo zapnout.");
+      setChyba(e instanceof Error ? srozumitelnaChyba(e.message) : "Ostrou evidenci se nepodařilo zapnout.");
     } finally {
       setPracuji(false);
     }

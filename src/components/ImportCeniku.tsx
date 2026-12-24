@@ -1,3 +1,4 @@
+import { srozumitelnaChyba } from "../lib/srozumitelnaChyba";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "./ui";
@@ -82,7 +83,7 @@ export function ImportCeniku({
     try {
       t = await nactiTabulku(soubor);
     } catch (e) {
-      setChyba(e instanceof Error ? e.message : "Soubor se nepodařilo přečíst.");
+      setChyba(e instanceof Error ? srozumitelnaChyba(e.message) : "Soubor se nepodařilo přečíst.");
       setTabulka(null);
       return;
     }

@@ -1,3 +1,4 @@
+import { srozumitelnaChyba } from "../../lib/srozumitelnaChyba";
 import { useState, useEffect } from "react";
 import { useAuth } from "../../auth/AuthProvider";
 import { showToast } from "../../components/Toast";
@@ -44,7 +45,7 @@ export function DeletedTicketsSettings({ activeServiceId }: DeletedTicketsSettin
           .order("deleted_at", { ascending: false });
 
         if (fetchError) {
-          setError(`Chyba při načítání smazaných zakázek: ${fetchError.message}`);
+          setError(`Chyba při načítání smazaných zakázek: ${srozumitelnaChyba(fetchError.message)}`);
           setDeletedTickets([]);
           setDeletedByMap({});
           setLoading(false);

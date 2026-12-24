@@ -1,3 +1,4 @@
+import { srozumitelnaChyba } from "../../lib/srozumitelnaChyba";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button, Input, Segmented } from "../../components/ui";
@@ -238,7 +239,7 @@ export function PlatbaOkno({
     try {
       await onPotvrdit({ castka: zaokr.castka, zaokrouhleni: zaokr.zaokrouhleni, zpusob, zaloha, dysko, klic, klicDysko, eetEvidovat: zpusob === "transfer" && eetAktivni && naProvozovne ? true : null, casPlatby: cas.cas });
     } catch (e) {
-      setChyba(e instanceof Error ? e.message : "Platbu se nepodařilo zapsat.");
+      setChyba(e instanceof Error ? srozumitelnaChyba(e.message) : "Platbu se nepodařilo zapsat.");
       setPracuji(false);
     }
   };
@@ -398,7 +399,7 @@ export function ZapisOkno({
       const z = sKategorii ? zpusob : "cash";
       await onPotvrdit({ druh, castka, zpusob: z, kategorie: sKategorii ? kat.trim() || null : null, popis: popis.trim() || null, klic, eetEvidovat: druh === "prijem" && z === "transfer" && eetAktivni && naProvozovne ? true : null, firmaId: druh === "prijem" && firmaId ? firmaId : null });
     } catch (e) {
-      setChyba(e instanceof Error ? e.message : "Pohyb se nepodařilo zapsat.");
+      setChyba(e instanceof Error ? srozumitelnaChyba(e.message) : "Pohyb se nepodařilo zapsat.");
       setPracuji(false);
     }
   };
@@ -474,7 +475,7 @@ export function PrevodOkno({ z, pokladny, nazevPobocky, onClose, onPotvrdit }: {
     try {
       await onPotvrdit({ doId, castka, popis: popis.trim() || null });
     } catch (e) {
-      setChyba(e instanceof Error ? e.message : "Převod se nepodařilo zapsat.");
+      setChyba(e instanceof Error ? srozumitelnaChyba(e.message) : "Převod se nepodařilo zapsat.");
       setPracuji(false);
     }
   };
@@ -542,7 +543,7 @@ export function UzaverkaOkno({ pokladna, ocekavano, posledni, onClose, onPotvrdi
         : null;
       await onPotvrdit({ napocitano, platidla, poznamka: poznamka.trim() || null });
     } catch (e) {
-      setChyba(e instanceof Error ? e.message : "Uzávěrku se nepodařilo uložit.");
+      setChyba(e instanceof Error ? srozumitelnaChyba(e.message) : "Uzávěrku se nepodařilo uložit.");
       setPracuji(false);
     }
   };
@@ -616,7 +617,7 @@ export function StornoOkno({ popis, onClose, onPotvrdit }: { popis: ReactNode; o
     try {
       await onPotvrdit(duvod.trim() || null);
     } catch (e) {
-      setChyba(e instanceof Error ? e.message : "Storno se nepodařilo zapsat.");
+      setChyba(e instanceof Error ? srozumitelnaChyba(e.message) : "Storno se nepodařilo zapsat.");
       setPracuji(false);
     }
   };
@@ -660,7 +661,7 @@ export function VratkaOkno({ popis, zbyva, zpusob, onClose, onPotvrdit }: {
     try {
       await onPotvrdit({ castka, duvod: duvod.trim() || null, klic });
     } catch (e) {
-      setChyba(e instanceof Error ? e.message : "Vratku se nepodařilo zapsat.");
+      setChyba(e instanceof Error ? srozumitelnaChyba(e.message) : "Vratku se nepodařilo zapsat.");
       setPracuji(false);
     }
   };

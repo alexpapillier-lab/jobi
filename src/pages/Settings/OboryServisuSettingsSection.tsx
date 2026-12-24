@@ -1,3 +1,4 @@
+import { srozumitelnaChyba } from "../../lib/srozumitelnaChyba";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, Button } from "../../components/ui";
 import { showToast } from "../../components/Toast";
@@ -36,7 +37,7 @@ export function OboryServisuSettingsSection({ activeServiceId }: { activeService
     try {
       setStav(await nactiStavProNahled(activeServiceId));
     } catch (e) {
-      setChyba(e instanceof Error ? e.message : String(e));
+      setChyba(e instanceof Error ? srozumitelnaChyba(e.message) : String(e));
     }
   }, [activeServiceId]);
 

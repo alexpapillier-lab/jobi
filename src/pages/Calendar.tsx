@@ -1,3 +1,4 @@
+import { srozumitelnaChyba } from "../lib/srozumitelnaChyba";
 import { nactiServiceConfig } from "../lib/serviceSettingsSync";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../components/ui";
@@ -348,7 +349,7 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
         nactenoProRef.current = activeServiceId;
         zastaraleRef.current = false;
       } catch (e: any) {
-        if (!zruseno) setError(e?.message || "Chyba při načítání");
+        if (!zruseno) setError(srozumitelnaChyba(e?.message || "Chyba při načítání"));
       } finally {
         if (behemRef.current.aktivni === behem) behemRef.current.aktivni = null;
         nacitaRef.current = false;
@@ -397,7 +398,7 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
       if (zruseno) return;
       const chyba = t1.error || t2.error || c1.error || c2.error;
       if (chyba) {
-        setError((chyba as { message?: string }).message || "Chyba při načítání");
+        setError(srozumitelnaChyba((chyba as { message?: string }).message || "Chyba při načítání"));
         return;
       }
       const dT = [...(t1.data || []), ...(t2.data || [])].map((r: any) => mapSupabaseTicketToTicketEx(r));

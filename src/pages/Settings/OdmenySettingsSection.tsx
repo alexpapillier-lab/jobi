@@ -1,3 +1,4 @@
+import { srozumitelnaChyba } from "../../lib/srozumitelnaChyba";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Advanced, Button, Card, Input, SettingRow, SettingRows, Switch, useSavedHint } from "../../components/ui";
 import { nactiServiceConfig, mergeServiceConfig, subscribeServiceConfig } from "../../lib/serviceSettingsSync";
@@ -352,7 +353,7 @@ function AutoSchvalovani({ activeServiceId }: { activeServiceId: string | null }
     void (supabase as any).from("odmeny_auto_schvaleni").select("user_id").eq("service_id", activeServiceId)
       .then(({ data, error }: { data: { user_id: string }[] | null; error: { message: string } | null }) => {
         if (zruseno) return;
-        if (error) { setChyba(error.message); setNacteno(false); return; }
+        if (error) { setChyba(srozumitelnaChyba(error.message)); setNacteno(false); return; }
         setChyba(null);
         setZapnuti(new Set((data ?? []).map((r) => String(r.user_id))));
         setNacteno(true);

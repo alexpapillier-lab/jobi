@@ -1,3 +1,4 @@
+import { srozumitelnaChyba } from "../../lib/srozumitelnaChyba";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { Card } from "../../lib/settingsUi";
@@ -125,8 +126,8 @@ export function FakturyJobiPanel() {
     // Bez migrace (starší DB) dotazy selžou – panel funguje dál bez upozornění.
     setRucniPristup(new Set(r.error ? [] : (r.data ?? []).map((x: { service_id: string }) => x.service_id)));
     setPrevedene(new Set(p.error ? [] : (p.data ?? []).map((x: { service_id: string }) => x.service_id)));
-    if (s.error) { setChyba(s.error.message); return; }
-    if (f.error) { setChyba(f.error.message); return; }
+    if (s.error) { setChyba(srozumitelnaChyba(s.error.message)); return; }
+    if (f.error) { setChyba(srozumitelnaChyba(f.error.message)); return; }
     setChyba(null);
     setServisy(Array.isArray(s.data) ? s.data : []);
     setFaktury((f.data ?? []).map((x: FakturaJobi) => ({ ...x, castka: Number(x.castka), mesicu: Number(x.mesicu) || 1 })));

@@ -1,3 +1,4 @@
+import { srozumitelnaChyba } from "../lib/srozumitelnaChyba";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { formatCurrency } from "../lib/invoiceMath";
@@ -52,7 +53,7 @@ export function ProvizeSdilene({ activeServiceId, onOpenTicket }: { activeServic
     const { data: d, error } = await (supabase as any).rpc("provize_moje", { p_service_id: activeServiceId });
     setNacitam(false);
     if (error) {
-      setChyba(error.message);
+      setChyba(srozumitelnaChyba(error.message));
       setData(null);
       return;
     }
