@@ -204,6 +204,9 @@ prohlidka("sklad", { data: priprav, prevedeno: STRANKA, vlastni: VLASTNI, nejmen
   await karta.locator("button.ui-btn--danger:enabled").first().click();
   await krok("sprava-smazat-sklad");
   await zavri();
+  await karta.locator(`button[aria-label="Smazat kategorii"], button[aria-label="Delete category"]`).filter({ visible: true }).first().click();
+  await krok("sprava-smazat-kategorii");
+  await zavri();
 
   // Import.
   if (telefon) await page.locator(".sk-hledani button[aria-expanded]").click();
