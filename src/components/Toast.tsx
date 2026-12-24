@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
+import { ohlasChybovyToast } from "../lib/zobrazeneChyby";
 import { playSaved, playDeleted, areSoundsEnabled } from "../lib/sounds";
 import { resetTauriFetchState } from "../lib/supabaseClient";
 import { useNovyVzhled } from "../theme/useNovyVzhled";
@@ -44,6 +45,7 @@ function playToastSound(type: "success" | "error" | "info") {
 const NETWORK_MODULE_ERR = "Nelze načíst síťový modul";
 
 export function showToast(message: string, type: "success" | "error" | "info" = "success") {
+  if (type === "error") ohlasChybovyToast(message);
   playToastSound(type);
 
   if (type === "error" && message.includes(NETWORK_MODULE_ERR)) {
@@ -106,6 +108,7 @@ export function showPersistentToast(
     onDismiss?: () => void;
   }
 ): string {
+  if (type === "error") ohlasChybovyToast(message);
   if (!options.silent) playToastSound(type);
   const id = `toast-${++toastId}`;
   toasts.push({

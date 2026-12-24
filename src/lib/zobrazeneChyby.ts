@@ -32,11 +32,15 @@ function kodChyby(error: unknown): string | null {
   return null;
 }
 
+/** Kdy naposledy šla chyba do zápisu přes pomocníky textu – viz ohlasChybovyToast. */
+let posledniZapis = 0;
+
 export function ohlasZobrazenouChybu(error: unknown, text: string, oblast: "ui" | "auth" = "ui"): void {
   if (typeof window === "undefined") return;
+  if (!text || !text.trim()) return;
+  posledniZapis = Date.now();
   // Jednotkové testy chyby vyvolávají schválně.
   if (import.meta.env.MODE === "test") return;
-  if (!text || !text.trim()) return;
   const kod = kodChyby(error);
   void import("./errorLog")
     .then(({ logError }) =>
@@ -48,4 +52,37 @@ export function ohlasZobrazenouChybu(error: unknown, text: string, oblast: "ui" 
       }),
     )
     .catch(() => undefined);
+}
+
+/**
+ * Selhání, ne výzva k doplnění („Vyplňte jméno“, „Vyberte pobočku“) – ta je
+ * běžnou součástí práce a do přehledu chyb nepatří.
+ */
+const SELHANI = /chyba|nepodařil|selhal|server nevrátil|nelze se připojit/i;
+
+/**
+ * Text toastu pro zápis, nebo null, když se zapsat nemá.
+ *
+ * Toasty píše každá stránka po svém a mohou obsahovat název od člověka
+ * („Nepodařilo se smazat zákazníka „Jan Novák““). Obsah uvozovek se proto
+ * vynechá; e-maily, telefony a IMEI maskuje až logError.
+ */
+export function textToastuKZapisu(zprava: string): string | null {
+  if (!SELHANI.test(zprava)) return null;
+  return zprava.replace(/„[^“”"]*[“”"]/g, "„…“").replace(/"[^"]*"/g, '"…"').trim() || null;
+}
+
+/** Jak dlouho po zápisu přes pomocníky textu se toast bere jako tatáž chyba. */
+const STEJNA_CHYBA_MS = 1000;
+
+/**
+ * Chybový toast. Většina stránek skládá text sama, mimo pomocníky výš – bez
+ * tohohle by „Chyba při změně statusu“ nebo „Chyba při vytváření zakázky“
+ * viděl jen člověk u počítače.
+ */
+export function ohlasChybovyToast(zprava: string): void {
+  // Text prošel pomocníkem (normalizeError…) a je zapsaný v původním znění.
+  if (Date.now() - posledniZapis < STEJNA_CHYBA_MS) return;
+  const text = textToastuKZapisu(zprava);
+  if (text) ohlasZobrazenouChybu(null, text);
 }
