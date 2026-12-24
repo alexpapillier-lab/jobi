@@ -438,6 +438,8 @@ export function DeviceTree({
           if (row.type === "add") {
             const key = `add:${row.kind}:${row.parentId ?? "root"}`;
             const isOpen = adding?.kind === row.kind && adding.parentId === row.parentId;
+            // Prázdný ceník má nad řádkem velké tlačítko „Přidat značku“; dvakrát totéž mátlo.
+            if (isEmpty && !nenacteno && !searching && !isOpen) return null;
             return (
               <AddRow
                 key={key}

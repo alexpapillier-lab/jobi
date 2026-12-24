@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { BellIcon, CheckIcon, XIcon } from "./icons";
 import { useIsNarrow } from "../hooks/useIsNarrow";
@@ -25,7 +25,7 @@ export function CentrumOznameni({ novinky, rozdelany, onPruvodce, onZahoditRozde
 }) {
   const uzky = useIsNarrow();
   const [otevreno, setOtevreno] = useState(false);
-  const [vlevo, setVlevo] = useState(16);
+  const [misto, setMisto] = useState<CSSProperties>({ left: 0 });
   const [ted, setTed] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
   const { polozky } = useHistorieHlasek();
@@ -39,7 +39,15 @@ export function CentrumOznameni({ novinky, rozdelany, onPruvodce, onZahoditRozde
   useLayoutEffect(() => {
     if (!otevreno) return;
     const main = document.querySelector("main");
-    setVlevo(Math.max(0, Math.round(main ? main.getBoundingClientRect().left : 0)) + 8);
+    const m = main?.getBoundingClientRect();
+    const zvonek = document.querySelector("[data-oznameni-tlacitko]")?.getBoundingClientRect();
+    // Panel se otevře na straně, kde je zvonek – i s menu vpravo nebo dole.
+    const vpravo = !!zvonek && zvonek.left > window.innerWidth / 2;
+    const odKraje = (v: number) => Math.max(0, Math.round(v)) + 8;
+    setMisto({
+      ...(vpravo ? { left: "auto", right: odKraje(window.innerWidth - (m?.right ?? window.innerWidth)) } : { left: odKraje(m?.left ?? 0) }),
+      ...(zvonek && m && zvonek.top >= m.bottom - 1 ? { bottom: odKraje(window.innerHeight - zvonek.top + 6) } : {}),
+    });
     setTed(Date.now());
     // Otevřením jsou hlášky přečtené; odznak u položky zmizí.
     oznacHlaskyPrectene();
@@ -63,7 +71,7 @@ export function CentrumOznameni({ novinky, rozdelany, onPruvodce, onZahoditRozde
   const spust = (id: string, krok?: number) => { setOtevreno(false); onPruvodce(id, krok); };
 
   return createPortal(
-    <div ref={ref} className={`oz${uzky ? " oz--uzky" : ""}`} role="dialog" aria-label={tr("Oznámení")} style={uzky ? undefined : { left: vlevo }}>
+    <div ref={ref} className={`oz${uzky ? " oz--uzky" : ""}`} role="dialog" aria-label={tr("Oznámení")} style={uzky ? undefined : misto}>
       <div className="oz__hlava">
         <span>{tr("Oznámení")}</span>
         {polozky.length > 0 && <button type="button" className="oz__odkaz" onClick={vymazHistoriiHlasek}>{tr("Vymazat hlášky")}</button>}

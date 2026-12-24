@@ -1552,7 +1552,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
         <CiziServis serviceId={activeServiceId} onPristupZiskan={() => { void refreshServices(); }} />
         <StatusesProvider activeServiceId={activeServiceId}>
         {/* Uvnitř StatusesProvider: sekce „Zákazníci – SMS“ ukazuje stav zakázky. */}
-        <ChatPlovouci serviceId={activeServiceId} userId={session.user.id} profil={userProfile ? { nickname: userProfile.nickname, avatarUrl: userProfile.avatarUrl } : null} zapnuto={chatZapnuty && hasModule("tym")} bublinaSkryta={activePage === "invoices" || (isNarrowFab && activePage === "inventory")} sms={smsEnabled ? { neprectene: globalSmsUnreadCount } : null} />
+        <ChatPlovouci serviceId={activeServiceId} userId={session.user.id} profil={userProfile ? { nickname: userProfile.nickname, avatarUrl: userProfile.avatarUrl } : null} zapnuto={chatZapnuty && hasModule("tym")} bublinaSkryta={activePage === "invoices" || (isNarrowFab && activePage === "inventory")} odsazeni={{ vpravo: uiCfg.sidebar.position === "right" ? (uiCfg.sidebar.pinned ? 220 : 68) : 0, dole: uiCfg.sidebar.position === "bottom" ? 40 : 0 }} sms={smsEnabled ? { neprectene: globalSmsUnreadCount } : null} />
         <BranchProvider serviceId={activeServiceId} userId={presenceUserId} enabled={hasModule("branches")}>
         <AppTourOverlay
           active={isTourActive}

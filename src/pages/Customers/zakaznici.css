@@ -265,6 +265,8 @@
   .zk-hlavicka { flex-wrap: nowrap; }
   .zk-podnadpis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .zk-hlavicka .zk-akce { flex-wrap: nowrap; flex: none; }
+  .zk-cip { padding: 9px 13px; }
+  .zk-tag--pridat { padding: 6px 12px; }
   .zk-cip__cele { display: none; }
   .zk-cip__kratce { display: inline; }
   .zk-rozlozeni { grid-template-columns: minmax(0, 1fr); }

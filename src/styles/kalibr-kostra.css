@@ -251,7 +251,7 @@ html[data-ui="kalibr"] .app-spodni__odznak {
   html[data-ui="kalibr"] .app-pobocky {
     flex-wrap: nowrap !important;
   }
-  html[data-ui="kalibr"] .app-pobocky > div:first-child {
+  html[data-ui="kalibr"] .app-pobocky > .app-pobocky__popis {
     display: none !important;
   }
   html[data-ui="kalibr"] .app-pobocky .ui-segmented {
