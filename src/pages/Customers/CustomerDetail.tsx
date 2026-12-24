@@ -347,6 +347,7 @@ export function CustomerDetail({
           </div>
         )}
 
+        <div className="zk-cisla-obal">
         <div className="zk-cisla">
           <div className="zk-cislo"><div className="zk-cislo__k">{tr("Zakázek")}</div><div className="zk-cislo__v">{ticketsLoading ? "…" : tickets.length || souhrn.pocet}</div></div>
           <div className="zk-cislo zk-cislo--zvyraznene"><div className="zk-cislo__k">{tr("Otevřené")}</div><div className="zk-cislo__v">{ticketsLoading ? "…" : ticketsChyba ? "—" : otevrene.length}</div></div>
@@ -354,6 +355,7 @@ export function CustomerDetail({
             // bez-prekladu: částka se řídí zemí servisu
             ticketsLoading ? "…" : ticketsChyba ? "—" : <>{Math.round(utraceno).toLocaleString("cs-CZ")} <small>Kč</small></>}</div></div>
           <div className="zk-cislo"><div className="zk-cislo__k">{tr("Naposledy")}</div><div className="zk-cislo__v">{relativneDatum(serazene[0]?.createdAt ?? souhrn.posledni) || "—"}</div></div>
+        </div>
         </div>
 
         {ticketsLoading && <div className="zk-prazdne">{tr("Načítání zakázek…")}</div>}

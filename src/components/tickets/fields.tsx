@@ -150,7 +150,7 @@ export function TicketPobocka({ label }: { label?: string | null }) {
   return (
     <span
       title={tr("Přijato na pobočce {label}", { label })}
-      style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--muted)", background: "color-mix(in srgb, currentColor 10%, transparent)", border: "1px solid color-mix(in srgb, currentColor 35%, transparent)", borderRadius: 999, padding: "0 7px", whiteSpace: "nowrap", flexShrink: 0 }}
+      style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--muted)", background: "color-mix(in srgb, currentColor 10%, transparent)", border: "1px solid color-mix(in srgb, currentColor 35%, transparent)", borderRadius: 999, padding: "0 7px", whiteSpace: "nowrap", minWidth: 0, maxWidth: "min(100%, 220px)", overflow: "hidden", textOverflow: "ellipsis" }}
     >
       {label}
     </span>
@@ -196,7 +196,7 @@ export function TicketUmisteni({ label, varovani }: { label?: string | null; var
   return (
     <span
       title={varovani ? `${zaklad} · ${trN(varovani, "{n} dní bez změny", "{n} dní bez změny", "{n} dní bez změny")}` : zaklad}
-      style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "inherit", background: `color-mix(in srgb, ${barva} 28%, transparent)`, border: `1px solid ${barva}`, borderRadius: 999, padding: "0 7px", whiteSpace: "nowrap", flexShrink: 0 }}
+      style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "inherit", background: `color-mix(in srgb, ${barva} 28%, transparent)`, border: `1px solid ${barva}`, borderRadius: 999, padding: "0 7px", whiteSpace: "nowrap", minWidth: 0, maxWidth: "min(100%, 320px)", overflow: "hidden", textOverflow: "ellipsis" }}
     >
       {label}{varovani ? ` · ${varovani} d` : ""}
     </span>

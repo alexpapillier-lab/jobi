@@ -375,7 +375,7 @@ export function DetailHlavicka({
         )}
       </div>
 
-      <div style={{ display: "flex", gap: 10, alignItems: "center", /* Na mobilu se tlačítka nesmí lámat pod sebe – sloupec sežral šířku a název zakázky se zmáčkl na pár znaků. Radši jedna řada, kterou lze posunout. */ flexWrap: isNarrow ? "nowrap" : "wrap", overflowX: isNarrow ? "auto" : "visible", paddingRight: isNarrow ? 0 : navigace ? 200 : 70, paddingBottom: isNarrow ? 2 : 0 }}>
+      <div style={{ display: "flex", gap: 10, alignItems: "center", /* Na mobilu se tlačítka nesmí lámat pod sebe – sloupec sežral šířku a název zakázky se zmáčkl na pár znaků. Radši jedna řada, kterou lze posunout. */ flexWrap: isNarrow ? "nowrap" : "wrap", overflowX: isNarrow ? "auto" : "visible", paddingRight: isNarrow ? 0 : navigace ? 200 : 70, paddingBottom: isNarrow ? 2 : 0, /* Posuvná řada ořízne i odznak, který z tlačítka SMS přečnívá nahoru. */ paddingTop: isNarrow ? 8 : 0 }}>
         {detailedClaim ? (
           isEditingClaim ? (
             <>
