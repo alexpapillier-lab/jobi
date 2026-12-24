@@ -32,6 +32,7 @@ import {
   konceptJinehoZakaznika,
   konceptSeZakaznikem,
   vymenKonceptPriPrepnuti,
+  vyzvedniOdlozenyKoncept,
   type ZakaznikDoKonceptu,
 } from "../koncept";
 import { isEmailValid, isPhoneValid, isZipValid, isIcoValid } from "../formatovani";
@@ -150,12 +151,18 @@ export function useNovaZakazkaKoncept({
 
   // Přepnutí servisu: stránka zůstává připojená, takže by rozepsaný zákazník
   // z předchozího servisu zůstal ve formuláři toho nového.
-  const servisKonceptuRef = useRef(activeServiceId);
+  const servisKonceptuRef = useRef<string | null>(null);
   useEffect(() => {
     const drivejsi = servisKonceptuRef.current;
     if (!activeServiceId || drivejsi === activeServiceId) return;
     servisKonceptuRef.current = activeServiceId;
-    if (!drivejsi) return;
+    if (!drivejsi) {
+      // Stránka se právě připojila (třeba po obrazovce „Zkušební období
+      // skončilo“ v jiném servisu) – vrátit, co se u servisu odložilo.
+      const odlozeny = isDraftDirty(newDraftRef.current) ? null : vyzvedniOdlozenyKoncept(activeServiceId);
+      if (odlozeny) setNewDraft(odlozeny);
+      return;
+    }
     const vraceny = vymenKonceptPriPrepnuti(drivejsi, activeServiceId, newDraftRef.current);
     discardNewOrderRef.current();
     setNewDraft(vraceny);

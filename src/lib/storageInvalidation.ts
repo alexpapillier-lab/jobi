@@ -3,6 +3,7 @@ import { STORAGE_KEYS } from "../constants/storageKeys";
 // Keys that are not in STORAGE_KEYS but are used in the app
 const ADDITIONAL_KEYS = {
   NEW_ORDER_DRAFT: "jobsheet_new_order_draft_v1",
+  NEW_CLAIM_DRAFT: "jobi_nova_reklamace_koncept_v1",
   CUSTOMERS: "jobsheet_customers_v1",
   COMMENTS: "jobsheet_ticket_comments_v1",
   TICKETS: "jobsheet_tickets_v1",
@@ -46,6 +47,7 @@ export function clearOnSignOut(): void {
     localStorage.removeItem(ADDITIONAL_KEYS.COMMENTS);
     // I koncepty odložené při přepnutí servisu (klíč__<id servisu>).
     clearKeysByPrefix(ADDITIONAL_KEYS.NEW_ORDER_DRAFT);
+    clearKeysByPrefix(ADDITIONAL_KEYS.NEW_CLAIM_DRAFT);
     localStorage.removeItem(ADDITIONAL_KEYS.STATUSES);
     localStorage.removeItem(ADDITIONAL_KEYS.PENDING_INVITE_TOKEN);
     
@@ -91,6 +93,7 @@ export function clearOnServiceChange(prevServiceId: string | null, nextServiceId
     localStorage.removeItem(ADDITIONAL_KEYS.TICKETS);
     localStorage.removeItem(ADDITIONAL_KEYS.COMMENTS);
     localStorage.removeItem(ADDITIONAL_KEYS.NEW_ORDER_DRAFT);
+    localStorage.removeItem(ADDITIONAL_KEYS.NEW_CLAIM_DRAFT);
     localStorage.removeItem(ADDITIONAL_KEYS.STATUSES);
     
     // Note: ACTIVE_SERVICE_ID is updated (not cleared) in App.tsx

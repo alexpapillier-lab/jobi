@@ -61,8 +61,10 @@ describe("přepnutí servisu s rozepsanou zakázkou", () => {
 
   it("odhlášení odložené koncepty smaže", () => {
     vymenKonceptPriPrepnuti("s1", "s2", seZarizenim(konceptSeZakaznikem(defaultDraft(), A)));
-    expect(data.size).toBe(1);
+    data.set("jobi_nova_reklamace_koncept_v1", "{}");
+    data.set("jobi_nova_reklamace_koncept_v1__s1", "{}");
+    expect(data.size).toBe(3);
     clearOnSignOut();
-    expect([...data.keys()].filter((k) => k.includes("new_order_draft"))).toEqual([]);
+    expect([...data.keys()]).toEqual([]);
   });
 });

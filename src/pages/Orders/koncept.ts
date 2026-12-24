@@ -96,9 +96,14 @@ export function safeSaveDraft(draft: NewOrderDraft | null, klic: string = NEW_OR
  */
 export function vymenKonceptPriPrepnuti(drivejsi: string, novy: string, rozepsany: NewOrderDraft): NewOrderDraft {
   safeSaveDraft(isDraftDirty(rozepsany) ? rozepsany : null, klicServisu(drivejsi));
-  const vraceny = safeLoadDraft(klicServisu(novy)) ?? defaultDraft();
-  safeSaveDraft(null, klicServisu(novy));
-  return vraceny;
+  return vyzvedniOdlozenyKoncept(novy) ?? defaultDraft();
+}
+
+/** Odložený koncept servisu; vyzvednutím se z úložiště odebere. */
+export function vyzvedniOdlozenyKoncept(serviceId: string): NewOrderDraft | null {
+  const odlozeny = safeLoadDraft(klicServisu(serviceId));
+  if (odlozeny) safeSaveDraft(null, klicServisu(serviceId));
+  return odlozeny;
 }
 export function defaultDeviceRow(): DeviceRow {
   const handoffOpts = getHandoffOptions();
