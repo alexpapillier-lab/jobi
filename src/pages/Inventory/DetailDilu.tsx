@@ -117,7 +117,7 @@ export function DetailDilu({
   const obsah = (
     <aside className="sk-panel sk-detail" aria-label={`Detail dílu ${dil.name}`}>
       <div className="sk-detail__hlava">
-        <Button variant="ghost" size="sm" className="sk-detail__zpet" onClick={onZavrit}>
+        <Button variant="ghost" size="sm" data-zpet="" className="sk-detail__zpet" onClick={onZavrit}>
           ← Zpět na seznam
         </Button>
         <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>

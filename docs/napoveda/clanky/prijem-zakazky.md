@@ -28,6 +28,8 @@ Do pole nad seznamem napište číslo zakázky, jméno, telefon, zařízení, s�
 
 Odkudkoli v aplikaci funguje **Hledat nebo skočit**: stiskněte **Ctrl+K** (na Macu **⌘K**) nebo klikněte na lupu v postranní liště. Napište název stránky („fak“ → Faktury), „nová zakázka“, nebo rovnou číslo, jméno či zařízení – volba **Hledat v zakázkách** otevře seznam s vyplněným hledáním. Šipkami vyberete, Enter potvrdí, Esc okno zavře.
 
+Ve webové verzi funguje i tlačítko **Zpět** prohlížeče (na telefonu přejetí prstem od kraje): zavře otevřené okno, zakázku nebo konverzaci, potom vrátí předchozí stránku jobi. Z aplikace odejde, až když už není kam se vracet. Neuložené změny ani neodeslaný komentář tím nezahodíte, jobi se zachová stejně jako při zavření křížkem.
+
 ## Filtry v seznamu zakázek
 
 Nad seznamem zakázek vyberete skupinu (Aktivní, Vše, Dokončené…) a stav. Vedle filtru podle stavu jsou další filtry. Na začátku jsou zapnuté jen **Převzetí** a **Odevzdání**; které chcete mít, zaškrtnete v **{{nastaveni:orders_filters}}** v kartě **Další filtry zakázek**. Na telefonu je otevřete tlačítkem **Další filtry**. U každého filtru pak nad seznamem vyberete jednu hodnotu:

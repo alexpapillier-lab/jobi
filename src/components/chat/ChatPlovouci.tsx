@@ -470,7 +470,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
       {/* Hlavička */}
       <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "8px 8px 8px 10px", borderBottom: "1px solid var(--border)", position: "relative" }} ref={volbyRef}>
         {!siroky && !seznamKonverzaci && (uzky || sekce === "sms") && (
-          <button type="button" aria-label="Zpět na konverzace" onClick={() => setSeznamKonverzaci(true)} style={{ ...hlavickoveTlacitko, color: "var(--accent)", fontSize: 22, fontWeight: 800 }}>
+          <button type="button" data-zpet aria-label="Zpět na konverzace" onClick={() => setSeznamKonverzaci(true)} style={{ ...hlavickoveTlacitko, color: "var(--accent)", fontSize: 22, fontWeight: 800 }}>
             ‹
           </button>
         )}
@@ -524,7 +524,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
             {siroky ? "⤡" : "⤢"}
           </button>
         )}
-        <button type="button" aria-label="Zavřít chat" onClick={() => setOtevreno(false)} style={hlavickoveTlacitko}>
+        <button type="button" data-zpet={uzky && (siroky || seznamKonverzaci) ? "" : undefined} aria-label="Zavřít chat" onClick={() => setOtevreno(false)} style={hlavickoveTlacitko}>
           <XIcon size={18} />
         </button>
 
