@@ -228,6 +228,8 @@ test("registrace pustí nového majitele rovnou na založení servisu", async ({
    */
   await expect(page.getByText("První kroky").first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Vyplňte údaje firmy").first()).toBeVisible();
+  // Karta ukazuje jen další krok, zbytek je pod odkazem.
+  await page.getByRole("button", { name: "Všechny kroky" }).click();
   await expect(page.getByText("Založte první zakázku").first()).toBeVisible();
   // Zkratku si servis odvodil sám při zakládání, takže jeden krok je hotový
   // hned – seznam nesmí tvrdit, že je hotové všechno ani že nic.

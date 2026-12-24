@@ -62,6 +62,22 @@ export function SettingsNav({
   }, []);
   // Po každém vykreslení (jiná stránka, hledání, nová výška) se obsah menu mění.
   useLayoutEffect(() => { if (!isNarrow) zmerOkraje(); });
+  /*
+   * Otevřená stránka má být v menu vidět i tehdy, když ji neotevřel klik v něm
+   * (odkaz z Přehledu, průvodce, hledání). Jen jednou pro každou stránku –
+   * jinak by menu při ručním posouvání skákalo zpátky.
+   */
+  const srovnanoPro = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const el = navRef.current;
+    if (isNarrow || !el || !vyskaSloupce || srovnanoPro.current === aktivni) return;
+    const polozka = el.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!polozka) return;
+    srovnanoPro.current = aktivni;
+    const s = el.getBoundingClientRect();
+    const p = polozka.getBoundingClientRect();
+    if (p.top < s.top || p.bottom > s.bottom) el.scrollTop += p.top - s.top - s.height / 2;
+  }, [aktivni, isNarrow, vyskaSloupce]);
   useEffect(() => {
     if (isNarrow) { setVyskaSloupce(undefined); return; }
     let naplanovano = 0;

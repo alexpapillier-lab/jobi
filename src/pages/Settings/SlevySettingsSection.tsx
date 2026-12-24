@@ -101,12 +101,12 @@ export function SlevySettingsSection({ activeServiceId }: { activeServiceId: str
       )}
       <div style={{ display: "grid", gap: 8 }}>
         {slevy.length > 0 && (
-          <div style={{ ...mrizka, fontSize: 12, color: "var(--muted)", padding: "0 4px" }}>
+          <div className="nast-sleva-zahlavi" style={{ ...mrizka, fontSize: 12, color: "var(--muted)", padding: "0 4px" }}>
             <span>Typ</span><span>Hodnota</span><span>Popisek (nepovinný)</span><span />
           </div>
         )}
         {slevy.map((s, i) => (
-          <div key={s.id} style={mrizka} data-testid="prednastavena-sleva" data-tour={i === 0 ? "settings-slevy-prvni" : undefined}>
+          <div key={s.id} className="nast-sleva" style={mrizka} data-testid="prednastavena-sleva" data-tour={i === 0 ? "settings-slevy-prvni" : undefined}>
             <select className="ui-input ui-input--sm"
               value={s.typ}
               aria-label={`Typ slevy ${hodnotaSlevy(s)}`}
@@ -150,7 +150,7 @@ export function SlevySettingsSection({ activeServiceId }: { activeServiceId: str
         {slevy.length === 0 && !chybaNacteni && (
           <div style={{ color: "var(--muted)", fontSize: 13 }}>Zatím žádná. Přidejte třeba 10 % pro stálé zákazníky nebo 200 Kč za dlouhé čekání.</div>
         )}
-        <div data-tour="settings-slevy-nova" style={{ ...mrizka, paddingTop: 8, borderTop: slevy.length > 0 ? "1px solid var(--border)" : "none" }}>
+        <div data-tour="settings-slevy-nova" className="nast-sleva" style={{ ...mrizka, paddingTop: 8, borderTop: slevy.length > 0 ? "1px solid var(--border)" : "none" }}>
           <select className="ui-input ui-input--sm" value={novaTyp} onChange={(e) => setNovaTyp(e.target.value as "percentage" | "amount")} aria-label="Typ nové slevy" style={input}>
             <option value="percentage">Procenta</option>
             <option value="amount">Kč</option>

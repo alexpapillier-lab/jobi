@@ -41,6 +41,7 @@ export function PostupZakazky({ kroky, onSkryt }: {
   return (
     <div
       role="group"
+      className="postup-zakazky"
       aria-label={`Postup zakázky, hotovo ${hotovych} z ${kroky.length}`}
       style={{
         display: "flex",
@@ -78,6 +79,7 @@ export function PostupZakazky({ kroky, onSkryt }: {
                 {k.hotovo ? <CheckIcon size={12} color="#fff" /> : i + 1}
               </span>
               <span
+                className="postup-zakazky__popis"
                 style={{
                   fontSize: 12,
                   fontWeight: jeDalsi ? 800 : 600,
@@ -90,7 +92,7 @@ export function PostupZakazky({ kroky, onSkryt }: {
                 {k.volitelny && !k.hotovo && <span style={{ fontWeight: 500 }}> · nepovinné</span>}
               </span>
               {i < kroky.length - 1 && (
-                <span aria-hidden style={{ width: 14, height: 2, background: "var(--border)", margin: "0 2px", flexShrink: 0 }} />
+                <span aria-hidden className="postup-zakazky__spojka" style={{ width: 14, height: 2, background: "var(--border)", flexShrink: 0 }} />
               )}
             </li>
           );
@@ -112,8 +114,8 @@ export function PostupZakazky({ kroky, onSkryt }: {
             title="Skrýt asistenta postupu (znovu zapnete v Nastavení → Rozhraní)"
             style={{
               marginLeft: 4,
-              width: 24,
-              height: 24,
+              width: 28,
+              height: 28,
               borderRadius: 6,
               border: "none",
               background: "transparent",

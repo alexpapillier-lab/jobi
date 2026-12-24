@@ -18,6 +18,7 @@ import { useNovyVzhled } from "../theme/useNovyVzhled";
 import { PaletaPrikazu, UDALOST_OTEVRIT_PALETU } from "../components/PaletaPrikazu";
 import { KLIC_HLEDANI, pozadejHledaniVZakazkach, type Prikaz } from "../lib/paletaPrikazu";
 import { BellIcon, SearchIcon } from "../components/icons";
+import { hustotaListy, mezeraNovehoVzhledu, VOLNA } from "./hustotaListy";
 import { useHistorieHlasek } from "../lib/historieHlasek";
 import { tr, trD, trN, trText } from "../i18n/preklad";
 
@@ -150,8 +151,8 @@ function PolozkaOznameni({ expanded }: { expanded: boolean }) {
   );
 }
 
-/** Původní vzhled: malý zvonek v řádku Průvodce. Otevírá stejné centrum oznámení. */
-function ZvonekOznameni({ vpravo }: { vpravo: number }) {
+/** Malý zvonek: v řádku Průvodce (`vpravo` = odsazení od kraje) nebo v menu dole (bez `vpravo`). */
+function ZvonekOznameni({ vpravo }: { vpravo?: number }) {
   const { neprectene } = useHistorieHlasek();
   return (
     <button
@@ -160,7 +161,7 @@ function ZvonekOznameni({ vpravo }: { vpravo: number }) {
       onClick={(e) => { e.stopPropagation(); window.dispatchEvent(new CustomEvent("jobi:oznameni")); }}
       aria-label={neprectene > 0 ? tr("Oznámení, {pocet} nepřečtených", { pocet: neprectene }) : tr("Oznámení")}
       title={tr("Oznámení – chyby, novinky a rozdělaný průvodce")}
-      style={{ position: "absolute", right: vpravo, top: "50%", transform: "translateY(-50%)", width: 26, height: 26, display: "grid", placeItems: "center", border: "none", borderRadius: 8, background: "transparent", color: neprectene > 0 ? "var(--accent)" : "var(--muted)", cursor: "pointer", padding: 0 }}
+      style={{ ...(vpravo === undefined ? { flexShrink: 0, width: 32, height: 32 } : { position: "absolute", right: vpravo, top: "50%", transform: "translateY(-50%)", width: 26, height: 26 }), display: "grid", placeItems: "center", border: "none", borderRadius: 8, background: "transparent", color: neprectene > 0 ? "var(--accent)" : "var(--muted)", cursor: "pointer", padding: 0 }}
       onMouseEnter={(e) => { e.currentTarget.style.background = "var(--panel-2)"; }}
       onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
     >
@@ -651,6 +652,37 @@ export function Sidebar({
       document.removeEventListener("mousedown", handleClickOutside, true);
     };
   }, [serviceMenuOpen]);
+  /* Původní vzhled: když se položky na výšku nevejdou, stáhnou se tak, aby byly
+     vidět všechny (hustotaListy.ts). Nový vzhled má řádky nízké, tomu stačí menší mezery. */
+  const navOblastRef = useRef<HTMLDivElement>(null);
+  const jobiDocsRef = useRef<HTMLDivElement>(null);
+  const [mistoNavigace, setMistoNavigace] = useState(0);
+  useEffect(() => {
+    const el = navOblastRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const zmer = () => setMistoNavigace(el.clientHeight - (jobiDocsRef.current ? jobiDocsRef.current.offsetHeight + 6 : 0));
+    zmer();
+    const ro = new ResizeObserver(zmer);
+    ro.observe(el);
+    if (jobiDocsRef.current) ro.observe(jobiDocsRef.current);
+    return () => ro.disconnect();
+  }, [horizontal]);
+  const pocetPolozek = navGroups.reduce((n, g) => n + g.length, 0);
+  const hustota = novyVzhled
+    ? { ...VOLNA, mezera: mezeraNovehoVzhledu(mistoNavigace, pocetPolozek, navGroups.length - 1) }
+    : hustotaListy(mistoNavigace, pocetPolozek, navGroups.length - 1);
+
+  // Aktivní stránka (třeba otevřená zkratkou) má být v liště vidět i tam, kde se posouvá.
+  useEffect(() => {
+    const oblast = navOblastRef.current;
+    const aktivni = oblast?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!oblast || !aktivni) return;
+    const o = oblast.getBoundingClientRect();
+    const a = aktivni.getBoundingClientRect();
+    if (a.top < o.top) oblast.scrollTop -= o.top - a.top + 6;
+    else if (a.bottom > o.bottom) oblast.scrollTop += a.bottom - o.bottom + 6;
+  }, [active, hustota.radek]);
+
   const renderAvatar = (size: number) => (
     <>
       {avatarUrl ? (
@@ -739,6 +771,7 @@ export function Sidebar({
   );
 
   if (horizontal) {
+    const tlacitkoDole: React.CSSProperties = { flexShrink: 0, width: 32, height: 32, display: "grid", placeItems: "center", border: "none", borderRadius: 8, background: "transparent", color: "var(--muted)", cursor: "pointer", padding: 0 };
     const horizontalItems: NavItem[] = [...navGroups.flat(), SETTINGS_ITEM];
     return (
       <div
@@ -802,6 +835,26 @@ export function Sidebar({
         </nav>
 
         <div style={{ width: 1, height: 20, background: "var(--border)", margin: "0 10px", flexShrink: 0 }} />
+
+        {/* Hledání, Průvodce a Oznámení: ve svislé liště mají svá místa, menu dole je dřív nemělo. */}
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new CustomEvent(UDALOST_OTEVRIT_PALETU))}
+          aria-label={tr("Hledat a přejít")}
+          title={tr("Hledat a přejít · {zkratka}", { zkratka: zkratkaPalety })}
+          style={tlacitkoDole}
+        >
+          <SearchIcon size={16} />
+        </button>
+        {onHelp && (
+          <button type="button" data-tour="sidebar-help" onClick={onHelp} aria-label={tr("Průvodce a novinky")} title={helpBadge > 0 ? `${tr("Průvodce")} · ${trN(helpBadge, "{n} novinka", "{n} novinky", "{n} novinky")}` : tr("Průvodce touto stránkou")} style={tlacitkoDole}>
+            <span style={{ position: "relative", display: "inline-flex" }}>
+              <HelpIcon size={16} />
+              {helpBadge > 0 && <span aria-hidden style={{ position: "absolute", top: -3, right: -4, width: 7, height: 7, borderRadius: 999, background: "var(--accent)" }} />}
+            </span>
+          </button>
+        )}
+        <ZvonekOznameni />
 
         {/* User avatar */}
         <div style={{ flexShrink: 0 }} ref={userMenuRef}>
@@ -939,7 +992,7 @@ export function Sidebar({
           border: "none",
           background: isActive ? "var(--accent-soft)" : "transparent",
           color: isActive ? "var(--accent)" : "var(--text)",
-          padding: expanded ? "10px 12px" : "12px 4px",
+          padding: expanded ? `${(hustota.radek - hustota.ikona) / 2}px 12px` : `${Math.min(12, Math.max(3, (hustota.radek - 28) / 2))}px 4px`,
           borderRadius: 16,
           display: "flex",
           alignItems: "center",
@@ -982,7 +1035,7 @@ export function Sidebar({
           />
         )}
         <span style={{ position: "relative", display: "flex", flexShrink: 0 }}>
-          <IconBox size={expanded ? 40 : 28}>
+          <IconBox size={expanded ? hustota.ikona : Math.min(28, hustota.ikona)}>
             <IconComponent size={iconSize} />
           </IconBox>
           {renderBadge(badgeCountFor(item.key), !expanded)}
@@ -1025,7 +1078,8 @@ export function Sidebar({
                 whiteSpace: "nowrap",
               }}
             >
-              {shortcut}
+              {/* „⌘2“ místo „⌘+2“: delší zkratka ukrajovala z názvu („Statist…“). */}
+              {shortcut.replace(/⌘\+/g, "⌘")}
             </kbd>
           )}
         </div>
@@ -1455,8 +1509,8 @@ export function Sidebar({
           když je lišta rozbalená – ve sbalené je container na hraně
           použitelné šířky (36px na 28px ikonu) a odsazení by ikony
           zmáčklo. */}
-      <div style={{ flex: "1 1 0", minHeight: 0, overflowY: "auto", overflowX: "hidden", scrollbarWidth: "thin", WebkitOverflowScrolling: "touch", padding: expanded ? "6px 10px" : 0 }}>
-        <nav aria-label={tr("Hlavní navigace")} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <div ref={navOblastRef} style={{ flex: "1 1 0", minHeight: 0, overflowY: "auto", overflowX: "hidden", scrollbarWidth: "thin", WebkitOverflowScrolling: "touch", padding: expanded ? "6px 10px" : 0 }}>
+        <nav aria-label={tr("Hlavní navigace")} style={{ display: "flex", flexDirection: "column", gap: hustota.mezera }}>
           {navGroups.map((group, gi) => (
             <React.Fragment key={gi}>
               {gi > 0 && (
@@ -1472,7 +1526,7 @@ export function Sidebar({
 
         {/* JobiDocs je desktopový doplněk – ve webu se tiskne přímo z prohlížeče. */}
         {isDesktop() && (
-          <div style={{ marginTop: 6, flexShrink: 0 }}>
+          <div ref={jobiDocsRef} style={{ marginTop: 6, flexShrink: 0 }}>
             <JobiDocsStatus onFirstConnect={onJobiDocsFirstConnect} compact={!expanded} />
           </div>
         )}

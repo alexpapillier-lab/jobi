@@ -490,6 +490,7 @@ export function NovaZakazkaZarizeni({
                       onClick={() => setNewOrderDeviceMoreOpen((v) => !v)}
                       aria-expanded={newOrderDeviceMoreOpen}
                       aria-controls={`new-order-device-more-${idx}`}
+              className="prijem-rozbalit"
                       style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "6px 0", background: "none", border: "none", cursor: "pointer", color: "var(--text)", textAlign: "left" }}
                     >
                       <span style={{ display: "inline-flex", color: "var(--muted)", transform: newOrderDeviceMoreOpen ? "rotate(180deg)" : "none", transition: "transform 120ms ease" }}><ChevronDownIcon size={14} /></span>
