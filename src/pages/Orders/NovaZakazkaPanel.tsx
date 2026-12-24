@@ -663,7 +663,7 @@ export function NovaZakazkaPanel({
 
                         // Bez načtené karty nic nepřiřazovat ani nabídku nezavírat.
                         if (error || !data) {
-                          showToast("Zákazníka se nepodařilo načíst. Zkuste to prosím znovu.", "error");
+                          showToast(tr("Zákazníka se nepodařilo načíst. Zkuste to prosím znovu."), "error");
                           return;
                         }
                         // Prefill only empty fields

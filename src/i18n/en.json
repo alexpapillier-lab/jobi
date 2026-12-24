@@ -942,6 +942,7 @@
   "Zákazník:": "Customer:",
   "Zákazníka mezitím upravil někdo jiný. Vaše rozepsané údaje jsem nechal v okně – zkontrolujte je a uložte znovu.": "Someone else edited this customer in the meantime. Your entries are still in the window – check them and save again.",
   "Zákazníka nelze upravit": "The customer can’t be edited",
+  "Zákazníka se nepodařilo načíst. Zkuste to prosím znovu.": "Couldn’t load the customer. Please try again.",
   "Zákazníka se nepodařilo založit: {chyba}": "Couldn’t create the customer: {chyba}",
   "Zákazníkovi nic neodešlo ({co}): {proc}": "Nothing was sent to the customer ({co}): {proc}",
   "Zákazníkovi se {co} neposílalo": "The customer was not sent {co}",
