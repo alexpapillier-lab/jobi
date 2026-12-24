@@ -183,7 +183,8 @@ export function prohlidka(nazev: string, n: Nastaveni, scenar: (s: Scena) => Pro
         expect(chyby).toEqual([]);
         expect.soft([...new Set(cesky.map((c) => c.replace(/^[^–]* – /, "")))], "zbylá čeština").toEqual([]);
         // Co je úzké i česky, není chyba překladu; pozná se to porovnáním s českým průchodem.
-        if (jazyk !== "cs") expect.soft([...new Set(uzke)], "uříznuté texty").toEqual([]);
+        // V CI (Linux) se písmo vykreslí jinak široké, tam by výsledek o skutečných počítačích nic neříkal.
+        if (jazyk !== "cs" && !process.env.CI) expect.soft([...new Set(uzke)], "uříznuté texty").toEqual([]);
         expect(await page.locator("html").getAttribute("lang")).toBe(jazyk);
         expect(Object.keys(vysledek).length).toBeGreaterThanOrEqual(n.nejmene);
       });

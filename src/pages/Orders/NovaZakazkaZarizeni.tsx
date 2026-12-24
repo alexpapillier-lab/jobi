@@ -5,6 +5,7 @@
  *
  * Vyneseno z Orders.tsx beze změny obsahu; stav konceptu drží kontejner.
  */
+import { PoleCastky } from "../../components/ui/PoleCastky";
 import type React from "react";
 import { Button } from "../../components/ui";
 import { SectionHeading } from "../../components/SectionHeading";
@@ -662,8 +663,7 @@ export function NovaZakazkaZarizeni({
                 </div>
                 <div>
                   <div style={fieldLabel}>{tr("Předpokládaná cena")}</div>
-                  <input
-                    type="number"
+                  <PoleCastky nezaporna
                     value={dev.estimatedPrice ?? ""}
                     onChange={(e) =>
                       setNewDraft((p) => ({
@@ -674,8 +674,6 @@ export function NovaZakazkaZarizeni({
                     }
                     style={baseFieldInput}
                     placeholder="2 500"
-                    min="0"
-                    step="1"
                   />
                   <div style={fieldMuted}>
                     {tr("V Kč. Cena, se kterou zákazník předem souhlasí – už po slevě.")}

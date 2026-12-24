@@ -3,6 +3,7 @@
  * a nabídkou změny zákazníka), zařízení, záruka, převzetí, termín.
  * Vyneseno z Orders.tsx beze změny obsahu; editedTicket drží kontejner.
  */
+import { PoleCastky } from "../../components/ui/PoleCastky";
 import type React from "react";
 import { SectionHeading } from "../../components/SectionHeading";
 import { DateTimePicker } from "../../components/DateTimePicker";
@@ -409,8 +410,7 @@ export function UpravaZakazky({
             </div>
             <div>
               <div style={fieldLabel}>{tr("Předpokládaná cena")}</div>
-              <input
-                type="number"
+              <PoleCastky nezaporna
                 value={editedTicket.estimatedPrice ?? ""}
                 onChange={(e) => {
                   const n = e.target.value.trim() === "" ? undefined : Number(e.target.value);
@@ -418,8 +418,6 @@ export function UpravaZakazky({
                 }}
                 style={baseFieldInput}
                 placeholder="2 500"
-                min="0"
-                step="1"
               />
               <div style={fieldMuted}>{tr("V Kč. Cena, se kterou zákazník při příjmu souhlasil – tiskne se na zakázkový list.")}</div>
             </div>

@@ -1,3 +1,4 @@
+import { PoleCastky } from "../ui/PoleCastky";
 import { hledac } from "../../lib/bezDiakritiky";
 import { useState, useEffect, useRef } from "react";
 import { ctiCisloZPole } from "../../lib/ciselnaPole";
@@ -521,11 +522,11 @@ function HodinovaPraceUprava({
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 120px), 1fr))", gap: 8 }}>
         <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
           {tr("Hodiny")}
-          <input type="number" min={0} step={0.25} value={hodiny} onChange={(e) => setHodiny(e.target.value)} style={input} />
+          <PoleCastky nezaporna value={hodiny} onChange={(e) => setHodiny(e.target.value)} style={input} />
         </label>
         <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
           {tr("Sazba (Kč/h)")}
-          <input type="number" min={0} step={10} value={sazba} onChange={(e) => setSazba(e.target.value)} style={input} />
+          <PoleCastky nezaporna value={sazba} onChange={(e) => setSazba(e.target.value)} style={input} />
         </label>
         <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
           {tr("Technik")}
