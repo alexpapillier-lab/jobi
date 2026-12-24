@@ -82,7 +82,7 @@ function vychoziPripnuti(ulozene: unknown): boolean {
   }
   return typeof ulozene === "boolean" ? ulozene : false;
 }
-import { loadDocumentsConfigRawFromDB } from "./lib/documentSettings";
+import { ctenarConfiguDokumentu } from "./lib/documentSettings";
 import { useActiveRole } from "./hooks/useActiveRole";
 import { getLogoColors, LOGO_PRESETS } from "./lib/logoPresets";
 import type { LogoPresetId } from "./lib/logoPresets";
@@ -885,15 +885,17 @@ export default function App() {
 
   // Push services + activeServiceId + documentsConfig (z DB) + companyData + jobidocsLogo + Supabase auth + canManageDocuments do JobiDocs
   useEffect(() => {
-    if (services.length === 0 || !supabase) return;
+    // Web JobiDocs nic neposílá (pushContextToJobiDocs tam hned skončí) – bez
+    // téhle podmínky by každá karta každých 5 s zbytečně stahovala šablony.
+    if (isWeb() || services.length === 0 || !supabase) return;
     const client = supabase;
+    const nactiConfigDokladu = ctenarConfiguDokumentu();
 
     const push = async () => {
-      const [dbConfig, sessionData] = await Promise.all([
-        loadDocumentsConfigRawFromDB(activeServiceId),
+      const [documentsConfig, sessionData] = await Promise.all([
+        nactiConfigDokladu(activeServiceId),
         client.auth.getSession(),
       ]);
-      const documentsConfig = dbConfig?.config ?? null;
       const session = sessionData.data?.session;
       const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
       const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY) as string | undefined;
