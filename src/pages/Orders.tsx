@@ -19,6 +19,7 @@ import { usePodepsaneFotky } from "../hooks/usePodepsaneFotky";
 import { normalizePhone } from "../lib/phone";
 import { STORAGE_KEYS } from "../constants/storageKeys";
 import { zmenyReklamace } from "./Orders/zmenyReklamace";
+import { procNejdeOtevrit } from "./Orders/neotevrenaZakazka";
 import { ensureCustomerIdForTicketSnapshot, useOrderActions } from "./Orders/hooks/useOrderActions";
 import { moznaJinyZakaznik, SLOUPCE_KARTY, telefonProKartu, upravyProJinehoZakaznika, type KartaZakaznika } from "../lib/jinyZakaznik";
 import { useStatusActionsMap, runStatusChangeAutomations, runTicketCreatedAutomations } from "./Orders/hooks/useAutomations";
@@ -669,6 +670,13 @@ export default function Orders({
   }, [ticketsLoading]);
 
   /** Intent, pro který se právě dotahuje zakázka mimo stránku (serverové stránkování). */
+  /** Zakázky, jejichž poslední dotažení skončilo výpadkem (ne tím, že neexistují). */
+  const vypadekDotazeniRef = useRef<Set<string>>(new Set());
+  const ohlasNeotevrenou = (id: string, nalezena: TicketEx | null) => {
+    const pobocka = nalezena?.branchId ? branchById(nalezena.branchId)?.name ?? null : null;
+    const h = procNejdeOtevrit({ vypadek: vypadekDotazeniRef.current.has(id), nalezena: !!nalezena, pobocka });
+    showToast(h.text, h.druh);
+  };
   const intentDotahujeRef = useRef<typeof openTicketIntent>(null);
   /** zajistiPlnouZakazku je definovaná níž (potřebuje evidenci zápisů). */
   const zajistiPlnouZakazkuRef = useRef<((id: string) => Promise<TicketEx | null>) | null>(null);
@@ -727,8 +735,8 @@ export default function Orders({
                 returnToCustomerIdRef.current = returnToCustomerId;
                 if (openSmsPanel) setSmsPanelOpen(true);
               } else {
-                // Server nic nevrátil (smazaná, cizí servis, RLS) nebo je z jiné pobočky.
-                showToast("Zakázka nebyla nalezena – nejspíš byla smazána.", "info");
+                // Server nic nevrátil (smazaná, cizí servis, RLS), spojení vypadlo, nebo je z jiné pobočky.
+                ohlasNeotevrenou(ticketId, plna);
               }
               onOpenTicketIntentConsumed();
             });
@@ -736,7 +744,7 @@ export default function Orders({
         }
         // Odkaz z faktury nebo zákazníka na zakázku, která už není (smazaná,
         // jiná pobočka) – bez hlášky by kliknutí vypadalo, že nic neudělalo.
-        if ((mode ?? "detail") === "detail") showToast("Zakázka nebyla nalezena – nejspíš byla smazána.", "info");
+        if ((mode ?? "detail") === "detail") ohlasNeotevrenou(ticketId, cloudTicketsRef.current.find((t) => t.id === ticketId) ?? null);
         onOpenTicketIntentConsumed();
       }
     }
@@ -1063,6 +1071,7 @@ export default function Orders({
   const refetchTicketById = useCallback(async (ticketId: string): Promise<TicketEx | null> => {
     if (!activeServiceId || !supabase) return null;
     
+    vypadekDotazeniRef.current.delete(ticketId);
     try {
       const { data, error } = await (supabase
         .from("tickets") as any)
@@ -1073,6 +1082,8 @@ export default function Orders({
       
       if (error) {
         console.error("[Orders] Error re-fetching ticket:", error);
+        // PGRST116 = řádek neexistuje; cokoli jiného je výpadek, ne smazaná zakázka.
+        if (error.code !== "PGRST116") vypadekDotazeniRef.current.add(ticketId);
         return null;
       }
       
@@ -1083,6 +1094,7 @@ export default function Orders({
       return null;
     } catch (err) {
       console.error("[Orders] Exception re-fetching ticket:", err);
+      vypadekDotazeniRef.current.add(ticketId);
       return null;
     }
   }, [activeServiceId, supabase]);

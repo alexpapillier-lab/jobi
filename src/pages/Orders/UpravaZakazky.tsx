@@ -19,6 +19,7 @@ import { chybiPodkladZaruky } from "../../lib/zarizeniHistorie";
 import { BARVA_SEKCE, stylSekce } from "../../lib/sekceDetailu";
 import type { ModelWithHierarchy, ShodaZakaznika, TicketEx } from "./typy";
 import { card, fieldLabel, fieldMuted, baseFieldInput, baseFieldTextArea } from "./styly";
+import { showToast } from "../../components/Toast";
 
 type Props = {
   detailedTicket: TicketEx;
@@ -145,13 +146,17 @@ export function UpravaZakazky({
                       onClick={async () => {
                         // Load full customer data for prefill
                         if (!supabase || !activeServiceId) return;
-                        const { data } = await (supabase
+                        const { data, error } = await (supabase
                           .from("customers") as any)
                           .select("id,name,phone,email,company,ico,address_street,address_city,address_zip,note")
                           .eq("id", matchedCustomerEdit.id)
                           .eq("service_id", activeServiceId)
                           .single();
                         
+                        if (error || !data) {
+                          showToast("Zákazníka se nepodařilo načíst. Zkuste to prosím znovu.", "error");
+                          return;
+                        }
                         if (data) {
                           // Audit: Log customer data loaded from DB
                           devLog("[EditTicket] Customer data loaded from DB:", {

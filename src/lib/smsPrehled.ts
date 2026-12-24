@@ -211,7 +211,8 @@ export function inicialy(jmeno: string | null | undefined): string {
   return (a + b).toUpperCase();
 }
 
-const BARVY = ["#7c5cff", "#e2725b", "#1a9f8f", "#d4a017", "#4a7bd8", "#c2477f", "#5a8f29"];
+/** Bílé iniciály na nich mají kontrast aspoň 4,5 : 1. */
+const BARVY = ["#7452ff", "#cf4225", "#158174", "#926e10", "#3b70d5", "#c1457e", "#507f24"];
 /** Stálá barva kolečka podle id konverzace. */
 export function barvaKolecka(id: string): string {
   let h = 0;

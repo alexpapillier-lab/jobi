@@ -648,29 +648,32 @@ export function NovaZakazkaPanel({
                       // Load full customer data for prefill
                       (async () => {
                         if (!supabase || !activeServiceId) return;
-                        const { data } = await (supabase
+                        const { data, error } = await (supabase
                           .from("customers") as any)
                           .select("id,name,phone,email,company,ico,address_street,address_city,address_zip,note")
                           .eq("id", matchedCustomer.id)
                           .eq("service_id", activeServiceId)
                           .single();
 
-                        if (data) {
-                          // Prefill only empty fields
-                          setNewDraft((prev) => ({
-                            ...prev,
-                            customerId: data.id,
-                            customerName: !prev.customerName.trim() ? (data.name || "") : prev.customerName,
-                            customerPhone: !prev.customerPhone.trim() ? (data.phone || "") : prev.customerPhone,
-                            customerEmail: !prev.customerEmail.trim() ? (data.email || "") : prev.customerEmail,
-                            addressStreet: !prev.addressStreet.trim() ? (data.address_street || "") : prev.addressStreet,
-                            addressCity: !prev.addressCity.trim() ? (data.address_city || "") : prev.addressCity,
-                            addressZip: !prev.addressZip.trim() ? (data.address_zip || "") : prev.addressZip,
-                            company: !prev.company.trim() ? (data.company || "") : prev.company,
-                            ico: !prev.ico.trim() ? (data.ico || "") : prev.ico,
-                            customerInfo: !prev.customerInfo.trim() ? (data.note || "") : prev.customerInfo,
-                          }));
+                        // Bez načtené karty nic nepřiřazovat ani nabídku nezavírat.
+                        if (error || !data) {
+                          showToast("Zákazníka se nepodařilo načíst. Zkuste to prosím znovu.", "error");
+                          return;
                         }
+                        // Prefill only empty fields
+                        setNewDraft((prev) => ({
+                          ...prev,
+                          customerId: data.id,
+                          customerName: !prev.customerName.trim() ? (data.name || "") : prev.customerName,
+                          customerPhone: !prev.customerPhone.trim() ? (data.phone || "") : prev.customerPhone,
+                          customerEmail: !prev.customerEmail.trim() ? (data.email || "") : prev.customerEmail,
+                          addressStreet: !prev.addressStreet.trim() ? (data.address_street || "") : prev.addressStreet,
+                          addressCity: !prev.addressCity.trim() ? (data.address_city || "") : prev.addressCity,
+                          addressZip: !prev.addressZip.trim() ? (data.address_zip || "") : prev.addressZip,
+                          company: !prev.company.trim() ? (data.company || "") : prev.company,
+                          ico: !prev.ico.trim() ? (data.ico || "") : prev.ico,
+                          customerInfo: !prev.customerInfo.trim() ? (data.note || "") : prev.customerInfo,
+                        }));
                         setCustomerMatchDecision("accepted");
                         setMatchedCustomer(null);
                       })();
