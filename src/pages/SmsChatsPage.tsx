@@ -371,7 +371,7 @@ export default function SmsChatsPage({ activeServiceId, viditelna = true, onOpen
                         <span className="sms-radek__text">
                           <span className="sms-radek__nahled">{nahledZpravy(r) || telefonKratce(r.customer_phone)}</span>
                           {r.neprectene > 0 && (
-                            <span className="sms-odznak" aria-label={`${r.neprectene} nepřečtené`}>{r.neprectene > 99 ? "99+" : r.neprectene}</span>
+                            <span className="sms-odznak" aria-label={`Nepřečteno: ${r.neprectene}`}>{r.neprectene > 99 ? "99+" : r.neprectene}</span>
                           )}
                         </span>
                         {(r.ticket_code || nedor) && (
