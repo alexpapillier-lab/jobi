@@ -6,10 +6,12 @@
  * hledání v zakázkách se předá seznamu zakázek, který už hledat umí –
  * žádné druhé hledání vedle něj nevzniká.
  */
+import { tr, trText, type TextKPrekladu } from "../i18n/preklad";
 export type Prikaz = {
   klic: string;
   nazev: string;
-  druh: "Stránka" | "Akce" | "Hledání";
+  /** Stránka, Akce, nebo Hledání (trText); přeloží se až v PaletaPrikazu. */
+  druh: TextKPrekladu;
   /** Klávesová zkratka, jen pro zobrazení. */
   zkratka?: string | null;
 };
@@ -27,7 +29,7 @@ export function filtrujPrikazy(prikazy: readonly Prikaz[], dotaz: string): Prika
      pořadím v liště, ale „sk“ má dát Sklad dřív než cokoli se „sk“ uvnitř. */
   const zacina = shody.filter((p) => bezDiakritiky(p.nazev).startsWith(d));
   const obsahuje = shody.filter((p) => !bezDiakritiky(p.nazev).startsWith(d));
-  return [...zacina, ...obsahuje, { klic: KLIC_HLEDANI, nazev: `Hledat „${text}“ v zakázkách`, druh: "Hledání" }];
+  return [...zacina, ...obsahuje, { klic: KLIC_HLEDANI, nazev: tr("Hledat „{text}“ v zakázkách", { text }), druh: trText("Hledání") }];
 }
 
 /* ---- předání hledaného textu seznamu zakázek ---- */

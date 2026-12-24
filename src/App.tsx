@@ -35,6 +35,7 @@ import { useChatZapnuty } from "./hooks/useChatZapnuty";
 import { CiziServis } from "./components/CiziServis";
 import { pouzijMeritko } from "./lib/velikostRozhrani";
 import { spustHlidacFronty } from "./lib/frontaZapisu";
+import { tr, trD, trN } from "./i18n/preklad";
 
 /* Fronta neuložených změn běží od startu: co nestihl minulý běh aplikace,
    se dopíše hned, jak je spojení. */
@@ -293,6 +294,7 @@ export default function App() {
       const dluzi = kPripomenuti(data.map(prevedPlatbu), new Date());
       if (dluzi.length === 0) return;
       try { localStorage.setItem(klic, "1"); } catch { /* ignorovat */ }
+      // bez-prekladu-od: jen pro majitele Jobi, administrace zůstává česky
       const text = dluzi.map((d) => `${d.nazev} ${new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: 0 }).format(d.cenaMesicne)} Kč${d.nahlasenoAt ? " (hlásí zaplaceno – ověřte v bance)" : d.dni > 0 ? ` (${d.dni} ${d.dni === 1 ? "den" : d.dni < 5 ? "dny" : "dní"} po splatnosti)` : ""}`).join(", ");
       showPersistentToast(`Platby servisů: ${text}`, "info", {
         actionLabel: "Otevřít Owner",
@@ -302,6 +304,7 @@ export default function App() {
         },
         subtitle: "Zaplacení zapište v Owner → Platby servisů.",
       });
+      // bez-prekladu-do
     });
     return () => { zruseno = true; };
   }, [jeRootOwner]);
@@ -681,6 +684,7 @@ export default function App() {
   }, [odkazStatistik, session, servicesLoaded, services]);
   const kontextAgenta = useMemo(
     () => ({
+      // bez-prekladu: jde podpoře, ne uživateli
       role: jeRootOwner ? "majitel aplikace" : isAdmin ? "majitel/správce servisu" : "člen týmu",
       web: isWeb(),
       moduly: (Object.entries(kontextPruvodcu.moduly) as Array<[string, boolean | undefined]>).filter(([, v]) => v).map(([k]) => k),
@@ -718,10 +722,10 @@ export default function App() {
       ulozStavPruvodcu(uid, ulozit);
       nastavStavPruvodcu({ dostupne: pruvodciDostupni, videno: ulozit.videno, novinky: ulozit.neprosle });
       if (novinky.length === 1) {
-        showPersistentToast(`Novinka: ${novinky[0].nazev}`, "info", { actionLabel: "Projít průvodce", onAction: () => spustPruvodce(novinky[0]), subtitle: novinky[0].popis, silent: true, onDismiss: () => zavritNovinky([novinky[0].id]) });
+        showPersistentToast(tr("Novinka: {nazev}", { nazev: novinky[0].nazev }), "info", { actionLabel: tr("Projít průvodce"), onAction: () => spustPruvodce(novinky[0]), subtitle: novinky[0].popis, silent: true, onDismiss: () => zavritNovinky([novinky[0].id]) });
       } else if (novinky.length > 1) {
-        showPersistentToast(`${novinky.length} ${novinky.length < 5 ? "novinky" : "novinek"} v jobi`, "info", {
-          actionLabel: "Zobrazit",
+        showPersistentToast(trN(novinky.length, "{n} novinky v jobi", "{n} novinky v jobi", "{n} novinek v jobi"), "info", {
+          actionLabel: tr("Zobrazit"),
           onAction: () => {
             setOpenSettingsToSubsection({ category: "app", subsection: "about_help" });
             setActivePage("settings");
@@ -764,7 +768,7 @@ export default function App() {
       const r = { id: aktivniPruvodce.id, krok: tourStep };
       ulozRozdelanehoPruvodce(uid, r);
       setRozdelanyPruvodce(r);
-      showToast("Průvodce je přerušený – pokračovat můžete z Oznámení.", "info");
+      showToast(tr("Průvodce je přerušený – pokračovat můžete z Oznámení."), "info");
     }
     setIsTourActive(false);
   }, [session?.user?.id, aktivniPruvodce, tourStep]);
@@ -1270,33 +1274,33 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
   const pageTitle = useMemo(() => {
     switch (activePage) {
       case "dnes":
-        return "Dnes";
+        return tr("Dnes");
       case "orders":
-        return "Zakázky";
+        return tr("Zakázky");
       case "calendar":
-        return "Kalendář";
+        return tr("Kalendář");
       case "inventory":
-        return "Sklad";
+        return tr("Sklad");
       case "devices":
-        return "Zařízení";
+        return tr("Zařízení");
       case "customers":
-        return "Customers";
+        return tr("Customers");
       case "statistics":
-        return "Statistiky";
+        return tr("Statistiky");
       case "provize":
-        return "Provize";
+        return tr("Provize");
       case "odmeny":
-        return "Odměny";
+        return tr("Odměny");
       case "invoices":
-        return "Faktury";
+        return tr("Faktury");
       case "zasilky":
-        return "Zásilky";
+        return tr("Zásilky");
       case "pokladna":
-        return "Pokladna";
+        return tr("Pokladna");
       case "settings":
-        return "Settings";
+        return tr("Settings");
       default:
-        return "jobi";
+        return "jobi"; // bez-prekladu: název
     }
   }, [activePage]);
 
@@ -1320,11 +1324,11 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
     if (appUpdate.phase === "ready") {
       if (lastShownUpdateVersionRef.current === key) return;
       lastShownUpdateVersionRef.current = key;
-      showPersistentToast(`Verze ${v} je připravená.`, "info", {
-        subtitle: "Nainstaluje se při restartu aplikace, trvá to pár sekund.",
-        actionLabel: "Restartovat",
+      showPersistentToast(tr("Verze {v} je připravená.", { v }), "info", {
+        subtitle: tr("Nainstaluje se při restartu aplikace, trvá to pár sekund."),
+        actionLabel: tr("Restartovat"),
         onAction: () => { void appUpdate.relaunch(); },
-        secondaryLabel: "Později",
+        secondaryLabel: tr("Později"),
         onSecondaryAction: () => {},
         silent: true,
       });
@@ -1333,10 +1337,10 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
     if (appUpdate.phase === "available" && !appUpdate.autoDownload) {
       if (lastShownUpdateVersionRef.current === key) return;
       lastShownUpdateVersionRef.current = key;
-      showPersistentToast(`Je k dispozici verze ${v}.`, "info", {
-        actionLabel: "Stáhnout",
+      showPersistentToast(tr("Je k dispozici verze {v}.", { v }), "info", {
+        actionLabel: tr("Stáhnout"),
         onAction: () => { void appUpdate.downloadAndInstall(); },
-        secondaryLabel: "Podrobnosti",
+        secondaryLabel: tr("Podrobnosti"),
         onSecondaryAction: openUpdateSettings,
         silent: true,
       });
@@ -1351,7 +1355,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
     try {
       const seen = localStorage.getItem("jobsheet_last_seen_version");
       if (seen && seen !== v) {
-        showToast(`Aplikace je aktualizovaná na verzi ${v}.`, "success");
+        showToast(tr("Aplikace je aktualizovaná na verzi {v}.", { v }), "success");
       }
       localStorage.setItem("jobsheet_last_seen_version", v);
     } catch {
@@ -1379,7 +1383,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
     return (
       <ThemeProvider>
         <div style={{ position: "fixed", inset: 0, display: "grid", placeItems: "center", background: "var(--bg, #f5f5f5)", color: "var(--muted, #666)", fontFamily: "system-ui, -apple-system, sans-serif", fontSize: 14 }}>
-          Načítám…
+          {tr("Načítám…")}
         </div>
       </ThemeProvider>
     );
@@ -1562,10 +1566,10 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
         />
         <ConfirmDialog
           open={showJobiDocsDownloadPrompt}
-          title="Stáhnout JobiDocs"
-          message="Pro tisk a export PDF je potřeba aplikace JobiDocs. Chcete ji stáhnout a nainstalovat?"
-          confirmLabel="Stáhnout"
-          cancelLabel="Později"
+          title={tr("Stáhnout JobiDocs")}
+          message={tr("Pro tisk a export PDF je potřeba aplikace JobiDocs. Chcete ji stáhnout a nainstalovat?")}
+          confirmLabel={tr("Stáhnout")}
+          cancelLabel={tr("Později")}
           onConfirm={async () => {
             await openJobiDocsDownload();
             try {
@@ -1914,7 +1918,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
               }}
             >
               <div style={{ fontWeight: 800, fontSize: 16, color: "var(--text)" }}>{pageTitle}</div>
-              <div style={{ color: "var(--muted)", marginTop: 6 }}>Placeholder page.</div>
+              <div style={{ color: "var(--muted)", marginTop: 6 }}>{tr("Placeholder page.")}</div>
             </div>
           )}
 
@@ -1940,7 +1944,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
                 onClick={() => {
                   window.dispatchEvent(new CustomEvent("jobsheet:request-new-order", { detail: {} }));
                 }}
-                title="Nová zakázka"
+                title={tr("Nová zakázka")}
                 style={{
                   position: "fixed",
                   right: uiCfg.sidebar.position === "right" ? (uiCfg.sidebar.pinned ? 242 : 90) : 22,
@@ -2011,7 +2015,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
             createPortal(
               <div
                 role="dialog"
-                aria-label="Nápověda klávesových zkratek"
+                aria-label={tr("Nápověda klávesových zkratek")}
                 style={{
                   position: "fixed",
                   inset: 0,
@@ -2040,7 +2044,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-                    <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "var(--text)" }}>Klávesové zkratky</h2>
+                    <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "var(--text)" }}>{tr("Klávesové zkratky")}</h2>
                     <button
                       type="button"
                       onClick={() => setShortcutsHelpOpen(false)}
@@ -2054,7 +2058,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
                         fontWeight: 600,
                       }}
                     >
-                      Zavřít
+                      {tr("Zavřít")}
                     </button>
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -2070,7 +2074,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
                           borderBottom: "1px solid var(--border)",
                         }}
                       >
-                        <span style={{ color: "var(--text)", fontSize: 14 }}>{SHORTCUT_LABELS[id]}</span>
+                        <span style={{ color: "var(--text)", fontSize: 14 }}>{trD(SHORTCUT_LABELS[id])}</span>
                         <kbd
                           style={{
                             padding: "4px 8px",
@@ -2120,14 +2124,14 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
             role="status"
             style={{ position: "fixed", left: "50%", bottom: 76, transform: "translateX(-50%)", zIndex: 1200, display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", borderRadius: 14, border: "1px solid var(--border)", background: "var(--panel)", boxShadow: "var(--shadow)", fontSize: 13, color: "var(--text)", maxWidth: "calc(100vw - 32px)" }}
           >
-            <span>Je připravená nová verze jobi.</span>
+            <span>{tr("Je připravená nová verze jobi.")}</span>
             <button
               type="button"
               onClick={aktualizaceWebu.obnovit}
-              title={`Běží build ${AKTUALNI_BUILD}`}
+              title={tr("Běží build {build}", { build: AKTUALNI_BUILD })}
               style={{ padding: "6px 12px", borderRadius: 10, border: "none", background: "var(--accent)", color: "#fff", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: 13 }}
             >
-              Obnovit
+              {tr("Obnovit")}
             </button>
           </div>
         )}

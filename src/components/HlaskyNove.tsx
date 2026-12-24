@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CheckIcon, XIcon } from "./icons";
 import { useIsNarrow } from "../hooks/useIsNarrow";
+import { tr } from "../i18n/preklad";
 
 /**
  * Hlášky v novém vzhledu. Stejná fronta i pravidla jako Toast.tsx (nejvýš
@@ -119,7 +120,7 @@ export function HlaskyNove({ hlasky, onZavrit }: { hlasky: Hlaska[]; onZavrit: (
     <div className={`hl-sloupec${uzky ? " hl-sloupec--uzky" : ""}${stoji ? " hl-sloupec--stoji" : ""}`} style={uzky ? undefined : { left: vlevo }} data-hlasky="" onMouseEnter={() => setStoji(true)} onMouseLeave={() => setStoji(false)}>
       {ceka > 0 && (
         <button type="button" className="hl-dalsi" onClick={() => setRozbaleno(true)}>
-          + {ceka} {ceka === 1 ? "další" : "další"} · zobrazit
+          {tr("+ {ceka} další · zobrazit", { ceka })}
         </button>
       )}
       {videt.map((h) => {
@@ -144,7 +145,7 @@ export function HlaskyNove({ hlasky, onZavrit }: { hlasky: Hlaska[]; onZavrit: (
                 </div>
               )}
             </div>
-            <button type="button" className="hl__x" aria-label="Zavřít hlášku" title="Zavřít (Esc)" onClick={() => zavri(h)}><XIcon size={15} /></button>
+            <button type="button" className="hl__x" aria-label={tr("Zavřít hlášku")} title={tr("Zavřít (Esc)")} onClick={() => zavri(h)}><XIcon size={15} /></button>
             {ms > 0 && <Odpocet key={h.createdAt} ms={ms} stoji={stoji} onKonec={() => onZavrit(h.id)} />}
           </div>
         );

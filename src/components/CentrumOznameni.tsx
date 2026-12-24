@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { BellIcon, CheckIcon, XIcon } from "./icons";
 import { useIsNarrow } from "../hooks/useIsNarrow";
 import { oznacHlaskyPrectene, predJakDlouho, useHistorieHlasek, vymazHistoriiHlasek } from "../lib/historieHlasek";
+import { tr } from "../i18n/preklad";
 
 /** Událost, kterou centrum otevírá položka „Oznámení“ v postranní liště a v nabídce Více. */
 export const UDALOST_OZNAMENI = "jobi:oznameni";
@@ -70,31 +71,31 @@ export function CentrumOznameni({ novinky, rozdelany, onPruvodce, onZahoditRozde
   const spust = (id: string, krok?: number) => { setOtevreno(false); onPruvodce(id, krok); };
 
   return createPortal(
-    <div ref={ref} className={`oz${uzky ? " oz--uzky" : ""}`} role="dialog" aria-label="Oznámení" style={uzky ? undefined : misto}>
+    <div ref={ref} className={`oz${uzky ? " oz--uzky" : ""}`} role="dialog" aria-label={tr("Oznámení")} style={uzky ? undefined : misto}>
       <div className="oz__hlava">
-        <span>Oznámení</span>
-        {polozky.length > 0 && <button type="button" className="oz__odkaz" onClick={vymazHistoriiHlasek}>Vymazat hlášky</button>}
-        <button type="button" className="oz__x" aria-label="Zavřít oznámení" title="Zavřít (Esc)" onClick={() => setOtevreno(false)}><XIcon size={16} /></button>
+        <span>{tr("Oznámení")}</span>
+        {polozky.length > 0 && <button type="button" className="oz__odkaz" onClick={vymazHistoriiHlasek}>{tr("Vymazat hlášky")}</button>}
+        <button type="button" className="oz__x" aria-label={tr("Zavřít oznámení")} title={tr("Zavřít (Esc)")} onClick={() => setOtevreno(false)}><XIcon size={16} /></button>
       </div>
       <div className="oz__telo">
         {prazdne && (
           <div className="oz__prazdno">
             <BellIcon size={22} />
-            <b>Nic nového</b>
-            <span>Chyby, novinky a rozdělaný průvodce se objeví tady.</span>
+            <b>{tr("Nic nového")}</b>
+            <span>{tr("Chyby, novinky a rozdělaný průvodce se objeví tady.")}</span>
           </div>
         )}
         {rozdelany && (
           <section>
-            <h3>Rozdělaný průvodce</h3>
+            <h3>{tr("Rozdělaný průvodce")}</h3>
             <div className="oz__pol">
               <span className="oz__znak oz__znak--info" aria-hidden="true"><b>i</b></span>
               <div>
                 <b>{rozdelany.nazev}</b>
-                <small>krok {rozdelany.krok + 1} z {rozdelany.celkem}</small>
+                <small>{tr("krok {krok} z {celkem}", { krok: rozdelany.krok + 1, celkem: rozdelany.celkem })}</small>
                 <div className="oz__akce">
-                  <button type="button" className="oz__tl oz__tl--hlavni" onClick={() => spust(rozdelany.id, rozdelany.krok)}>Pokračovat</button>
-                  <button type="button" className="oz__tl" onClick={onZahoditRozdelany}>Zahodit</button>
+                  <button type="button" className="oz__tl oz__tl--hlavni" onClick={() => spust(rozdelany.id, rozdelany.krok)}>{tr("Pokračovat")}</button>
+                  <button type="button" className="oz__tl" onClick={onZahoditRozdelany}>{tr("Zahodit")}</button>
                 </div>
               </div>
             </div>
@@ -102,14 +103,14 @@ export function CentrumOznameni({ novinky, rozdelany, onPruvodce, onZahoditRozde
         )}
         {novinky.length > 0 && (
           <section>
-            <h3>Novinky <button type="button" className="oz__odkaz" onClick={() => onZavritNovinky(novinky.map((n) => n.id))}>Už je znám</button></h3>
+            <h3>{tr("Novinky")} <button type="button" className="oz__odkaz" onClick={() => onZavritNovinky(novinky.map((n) => n.id))}>{tr("Už je znám")}</button></h3>
             {novinky.map((n) => (
               <div key={n.id} className="oz__pol">
                 <span className="oz__znak oz__znak--info" aria-hidden="true"><b>i</b></span>
                 <div>
                   <b>{n.nazev}</b>
                   <small>{n.popis}</small>
-                  <div className="oz__akce"><button type="button" className="oz__tl" onClick={() => spust(n.id)}>Projít průvodce</button></div>
+                  <div className="oz__akce"><button type="button" className="oz__tl" onClick={() => spust(n.id)}>{tr("Projít průvodce")}</button></div>
                 </div>
               </div>
             ))}
@@ -117,7 +118,7 @@ export function CentrumOznameni({ novinky, rozdelany, onPruvodce, onZahoditRozde
         )}
         {polozky.length > 0 && (
           <section>
-            <h3>Hlášky</h3>
+            <h3>{tr("Hlášky")}</h3>
             {polozky.map((p) => (
               <div key={p.id} className="oz__pol">
                 <span className={`oz__znak oz__znak--${p.druh}`} aria-hidden="true">{p.druh === "success" ? <CheckIcon size={12} /> : <b>{p.druh === "error" ? "!" : "i"}</b>}</span>

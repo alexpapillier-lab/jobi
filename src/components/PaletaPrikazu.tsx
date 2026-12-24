@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { filtrujPrikazy, type Prikaz } from "../lib/paletaPrikazu";
+import { tr, trD } from "../i18n/preklad";
 
 /** Tlačítko v liště paletu otevírá touhle událostí – stav drží paleta sama. */
 export const UDALOST_OTEVRIT_PALETU = "jobsheet:otevrit-paletu";
@@ -48,14 +49,14 @@ export function PaletaPrikazu({ prikazy, onVyber }: { prikazy: Prikaz[]; onVyber
 
   return createPortal(
     <div className="app-paleta-pozadi" onMouseDown={(e) => { if (e.target === e.currentTarget) setOtevreno(false); }}>
-      <div className="app-paleta" role="dialog" aria-modal="true" aria-label="Hledat nebo skočit">
+      <div className="app-paleta" role="dialog" aria-modal="true" aria-label={tr("Hledat nebo skočit")}>
         <input
           autoFocus
           className="app-paleta__pole"
           value={dotaz}
           onChange={(e) => { setDotaz(e.target.value); setVyber(0); }}
-          placeholder="Stránka, akce nebo číslo zakázky, jméno, zařízení…"
-          aria-label="Hledat nebo skočit"
+          placeholder={tr("Stránka, akce nebo číslo zakázky, jméno, zařízení…")}
+          aria-label={tr("Hledat nebo skočit")}
           role="combobox"
           aria-expanded="true"
           aria-controls="app-paleta-seznam"
@@ -80,11 +81,11 @@ export function PaletaPrikazu({ prikazy, onVyber }: { prikazy: Prikaz[]; onVyber
             >
               <span className="app-paleta__nazev">{p.nazev}</span>
               {p.zkratka && <kbd className="app-paleta__zkratka">{p.zkratka}</kbd>}
-              <span className="app-paleta__druh">{p.druh}</span>
+              <span className="app-paleta__druh">{trD(p.druh)}</span>
             </div>
           ))}
         </div>
-        <div className="app-paleta__napoveda">↑↓ výběr · Enter otevřít · Esc zavřít</div>
+        <div className="app-paleta__napoveda">{tr("↑↓ výběr · Enter otevřít · Esc zavřít")}</div>
       </div>
     </div>,
     document.body

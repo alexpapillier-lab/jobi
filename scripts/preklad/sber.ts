@@ -17,6 +17,21 @@ const PISMENA = /\p{L}{2}/u;
 
 /** Řádkem s touhle poznámkou (na něm nebo nad ním) se text z překladu vyjme. Důvod je povinný. */
 export const VYJIMKA = /bez-prekladu:\s*\S+/;
+/** Celý úsek: `// bez-prekladu-od: důvod` … `// bez-prekladu-do`. */
+const VYJIMKA_OD = /bez-prekladu-od:\s*\S+/;
+const VYJIMKA_DO = /bez-prekladu-do\b/;
+/** Čísla řádků (od 0), kterých se překlad netýká. */
+export function vyjmuteRadky(kod: string): Set<number> {
+  const out = new Set<number>();
+  let uvnitr = false;
+  kod.split("\n").forEach((r, i) => {
+    if (VYJIMKA_OD.test(r)) uvnitr = true;
+    if (uvnitr) out.add(i);
+    if (VYJIMKA_DO.test(r)) uvnitr = false;
+    if (VYJIMKA.test(r)) out.add(i).add(i + 1);
+  });
+  return out;
+}
 
 /** Atributy, které člověk vidí nebo mu je přečte čtečka. */
 const VIDITELNE_ATRIBUTY = new Set([
@@ -255,6 +270,9 @@ export function doporucenaDelka(cs: string): number {
   return Math.max(cs.length + 6, Math.ceil(cs.length * 1.4));
 }
 
+/** Krátká čeština bez háčků („do {cas}“, „vy“) – sama od sebe nevypadá jako věta. */
+const KRATKA_CESTINA = /^(vy|ano|ne|ks|celkem|zdarma)$|(^|[\s·(])(do|od|dnes|vy|ne|ano|na|za|pro|po|ze|ks|nebo) (?=[\p{L}\d{])|[\s·(](dnes|vy|ks)$/u;
+
 type Verdikt = { ano: true } | { ano: false; riziko?: string; mozna?: boolean };
 
 /** Je textový literál vidět, nebo jen něco řídí? */
@@ -297,7 +315,7 @@ function posud(n: ts.StringLiteral | ts.NoSubstitutionTemplateLiteral | ts.Templ
     if (ts.isCallExpression(r)) return { ano: /toast|confirm|alert|prompt/i.test(r.expression.getText(sf)) && vypadaJakoVeta(text) };
     break;
   }
-  return { ano: false, mozna: MOZNA_VETA.test(text) };
+  return { ano: false, mozna: MOZNA_VETA.test(text) || KRATKA_CESTINA.test(text) };
 }
 /** Slova bez háčků, u kterých stroj nepozná, jestli je někdo uvidí („Vyberte datum“). */
 const MOZNA_VETA = /^[+·]?\s*[\p{Lu}\d][\p{L}\d]*( [\p{L}\d:-]+)+[.…?!]?$/u;
@@ -351,12 +369,12 @@ export type VolbySberu = { oblast?: string };
 
 export function seberTexty(soubor: string, kod: string, volby: VolbySberu = {}): Sber {
   const sf = ts.createSourceFile(soubor, kod, ts.ScriptTarget.Latest, true, /\.[jt]sx$/.test(soubor) ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-  const radkyKodu = kod.split("\n");
+  const vyjmute = vyjmuteRadky(kod);
   const vysl: Sber = { jednotky: [], rizika: [], nejiste: [] };
   const radekUzlu = (n: ts.Node) => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
   const vyjmuto = (n: ts.Node) => {
     const r = radekUzlu(n);
-    return VYJIMKA.test(radkyKodu[r - 1] ?? "") || VYJIMKA.test(radkyKodu[r - 2] ?? "");
+    return vyjmute.has(r - 1);
   };
   const pridej = (druh: Druh, uzel: ts.Node, cs: string[], j: Jmena, dalsi: Partial<Jednotka> = {}) => {
     if (vyjmuto(uzel)) return;

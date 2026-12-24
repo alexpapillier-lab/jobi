@@ -23,6 +23,12 @@ export function casText(d: Date, volby: Intl.DateTimeFormatOptions = { hour: "2-
   return d.toLocaleTimeString(localeJazyka(), volby);
 }
 
+/** Datum i čas najednou („út 6. 9. 14:00“ / „Tue 6 Sep, 14:00“). */
+export function datumCasText(d: Date, volby: Intl.DateTimeFormatOptions): string {
+  const slovy = jazyk() !== "cs" && volby.month === "numeric" ? { ...volby, month: "short" as const } : volby;
+  return d.toLocaleString(localeJazyka(), slovy);
+}
+
 /** „6. 9.“ psané ručně s obyčejnou mezerou / „6 Sep“. */
 export function denMesic(d: Date): string {
   return jazyk() === "cs" ? `${d.getDate()}. ${d.getMonth() + 1}.` : datumText(d, { day: "numeric", month: "short" });

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { showToast } from "../components/Toast";
+import { tr } from "../i18n/preklad";
 
 /**
  * Nové (nepotvrzené) rezervace z webu: počet pro odznak u Kalendáře
@@ -28,13 +29,13 @@ export function useNoveRezervace(serviceId: string | null): number {
         const radek = (p.new ?? {}) as { customer_name?: unknown; historie?: unknown };
         const jmeno = typeof radek.customer_name === "string" && radek.customer_name.trim() ? radek.customer_name.trim().slice(0, 60) : null;
         if (p.eventType === "INSERT") {
-          showToast(jmeno ? `Nová rezervace z webu: ${jmeno}` : "Nová rezervace z webu", "info");
+          showToast(jmeno ? tr("Nová rezervace z webu: {jmeno}", { jmeno }) : tr("Nová rezervace z webu"), "info");
         } else if (p.eventType === "UPDATE" && Array.isArray(radek.historie) && radek.historie.length > 0) {
           // Zákazník sám změnil rezervaci přes odkaz z e-mailu (právě teď, ne stará změna).
           const z = radek.historie[radek.historie.length - 1] as { at?: string; akce?: string };
           if (z?.at && !ohlasene.has(z.at) && Date.now() - new Date(z.at).getTime() < 2 * 60_000) {
             ohlasene.add(z.at);
-            showToast(`${jmeno ?? "Zákazník"} ${z.akce === "zrusil" ? "zrušil rezervaci" : "změnil termín rezervace – potvrďte ho v Kalendáři"}`, "info");
+            showToast(z.akce === "zrusil" ? tr("{kdo} zrušil rezervaci", { kdo: jmeno ?? tr("Zákazník") }) : tr("{kdo} změnil termín rezervace – potvrďte ho v Kalendáři", { kdo: jmeno ?? tr("Zákazník") }), "info");
           }
         }
         void nacti();

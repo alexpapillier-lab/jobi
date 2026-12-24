@@ -58,6 +58,13 @@ export function souboryKPrekladu(): string[] {
 }
 export const prectiSoubor = (soubor: string) => readFileSync(join(KOREN, soubor), "utf8");
 
+/**
+ * Konstanty ze souborů, které sdílí i server („soubor#KONSTANTA“). Zůstávají
+ * bez obalení, aplikace je překládá při zobrazení přes `trD` – kontrola proto
+ * hlídá aspoň to, že mají anglický překlad.
+ */
+export const sdileneKonstanty = () => (JSON.parse(prectiSoubor("scripts/preklad/sdilene.json")) as string[]).map((x) => { const [soubor, jmeno] = x.split("#"); return { soubor, jmeno }; });
+
 /** Soubory, které už jsou převedené – hlídá je src/i18n/preklad.test.ts. */
 export function prevedeneSoubory(): string[] {
   const vzory = JSON.parse(prectiSoubor("scripts/preklad/prevedeno.json")) as string[];

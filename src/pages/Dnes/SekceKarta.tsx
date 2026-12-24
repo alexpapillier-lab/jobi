@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Card } from "../../components/ui";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Jedna sekce stránky Dnes: karta s nadpisem, počtem a seznamem řádků.
@@ -59,7 +60,7 @@ export function SekceKarta({
           <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap" }}>
             <h2 style={{ margin: 0, fontSize: "var(--text-lg)", fontWeight: 800, color: "var(--text)" }}>{titulek}</h2>
             <span
-              aria-label={`${pocet} položek`}
+              aria-label={tr("{pocet} položek", { pocet })}
               style={{
                 minWidth: 24,
                 padding: "1px var(--space-2)",
@@ -81,7 +82,7 @@ export function SekceKarta({
       </div>
 
       {children.length === 0 ? (
-        <div style={{ fontSize: "var(--text-base)", color: "var(--muted)", lineHeight: 1.45 }}>{nacitam ? "Načítám…" : prazdno}</div>
+        <div style={{ fontSize: "var(--text-base)", color: "var(--muted)", lineHeight: 1.45 }}>{nacitam ? tr("Načítám…") : prazdno}</div>
       ) : (
         <div role="list" style={{ display: "flex", flexDirection: "column", gap: 2, margin: "0 calc(-1 * var(--space-2))" }}>
           {radky}
@@ -104,7 +105,7 @@ export function SekceKarta({
             fontFamily: "inherit",
           }}
         >
-          {vse ? "Zobrazit méně" : `Zobrazit všech ${children.length}`}
+          {vse ? tr("Zobrazit méně") : tr("Zobrazit všech {pocet}", { pocet: children.length })}
         </button>
       )}
     </Card>

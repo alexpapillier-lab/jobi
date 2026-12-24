@@ -1,5 +1,6 @@
 import { useBranches } from "../context/BranchContext";
 import { Segmented } from "../components/ui";
+import { tr } from "../i18n/preklad";
 
 /**
  * Lišta s aktivní pobočkou nad obsahem stránky.
@@ -23,14 +24,14 @@ export function BranchBar({ narrow = false }: { narrow?: boolean }) {
   if (!isMulti) return null;
 
   const options = [
-    { value: VSECHNY, label: "Všechny pobočky" },
+    { value: VSECHNY, label: tr("Všechny pobočky") },
     ...branches.filter((b) => !b.pozastavena).map((b) => ({ value: b.id, label: b.name })),
   ];
 
   return (
     <div
       role="region"
-      aria-label="Aktivní pobočka"
+      aria-label={tr("Aktivní pobočka")}
       data-testid="branch-bar"
       className={narrow ? "app-pobocky app-pobocky--uzka" : "app-pobocky"}
       style={{
@@ -53,16 +54,16 @@ export function BranchBar({ narrow = false }: { narrow?: boolean }) {
             <circle cx="12" cy="10" r="3" />
           </svg>
         </span>
-        <span style={{ fontSize: "var(--text-xs)", fontWeight: 600, whiteSpace: "nowrap" }}>Pobočka</span>
+        <span style={{ fontSize: "var(--text-xs)", fontWeight: 600, whiteSpace: "nowrap" }}>{tr("Pobočka")}</span>
         <span style={{ fontSize: "var(--text-sm)", fontWeight: 800, color: "var(--text)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-          {activeBranch?.name ?? "Všechny pobočky"}
+          {activeBranch?.name ?? tr("Všechny pobočky")}
         </span>
       </div>
       )}
       <div style={{ marginLeft: narrow ? 0 : "auto", minWidth: 0, maxWidth: "100%", overflowX: "auto" }}>
         <Segmented<string>
           size="sm"
-          ariaLabel="Přepnout pobočku"
+          ariaLabel={tr("Přepnout pobočku")}
           dataTour="pobocka-lista"
           value={activeBranchId ?? VSECHNY}
           onChange={(v) => setActiveBranchId(v === VSECHNY ? null : v)}
