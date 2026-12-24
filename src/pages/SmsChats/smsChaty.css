@@ -3,8 +3,8 @@
 .sms-stranka { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: var(--pad-24); }
 .sms-stranka--uzka { padding: var(--pad-12); }
 .sms-hlavicka { display: flex; align-items: center; gap: var(--space-3); flex-shrink: 0; margin-bottom: var(--space-4); }
-.sms-hlavicka h1 { font-size: var(--text-2xl); font-weight: 900; color: var(--text); margin: 0; }
-.sms-pill { font-size: var(--text-xs); font-weight: 700; color: var(--danger-text); background: var(--danger-soft); border-radius: var(--radius-pill); padding: 2px 10px; }
+.sms-hlavicka h1 { font-size: var(--text-2xl); font-weight: 900; color: var(--text); margin: 0; white-space: nowrap; }
+.sms-pill { white-space: nowrap; font-size: var(--text-xs); font-weight: 700; color: var(--danger-text); background: var(--danger-soft); border-radius: var(--radius-pill); padding: 2px 10px; }
 .sms-telo { display: flex; gap: var(--space-4); flex: 1; min-height: 0; }
 
 /* Seznam */
@@ -57,7 +57,7 @@
 .sms-zakazka { flex-shrink: 0; display: flex; align-items: center; gap: var(--space-3); margin: var(--space-3) var(--space-4) 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel-2); font-size: var(--text-sm); }
 .sms-zakazka__tx { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sms-stav { flex: 0 0 auto; font-size: 11px; font-weight: 800; border-radius: var(--radius-pill); padding: 2px 8px; background: var(--info-soft); color: var(--info-text); }
-.sms-souhlasy { flex-shrink: 0; margin: var(--space-2) var(--space-4) 0; font-size: var(--text-sm); max-height: 45%; overflow: auto; }
+.sms-souhlasy { flex-shrink: 0; margin: var(--space-2) var(--space-4) 0; padding-bottom: var(--space-2); border-bottom: 1px solid var(--border); font-size: var(--text-sm); max-height: 45%; overflow: auto; }
 .sms-souhlasy summary { cursor: pointer; color: var(--muted); font-weight: 700; }
 .sms-chat__vlakno { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .sms-stranka--uzka .sms-chat { border-radius: var(--radius-md); }
@@ -71,4 +71,6 @@
 .sms-nova__nalezy { flex: 1; min-height: 0; overflow-y: auto; border-top: 1px solid var(--border); margin: 0 calc(-1 * var(--space-3)); }
 .sms-nova__pozn { margin: 0; font-size: var(--text-xs); color: var(--muted); }
 .sms-hlavicka__mezera { flex: 1; }
+/* Na telefonu se odznak vedle nadpisu nevejde; počet ukazuje záložka Nepřečtené. */
+@media (max-width: 600px) { .sms-hlavicka .sms-pill { display: none; } }
 .sms-nova__nalezy .sms-radek__jmeno, .sms-nova__nalezy .sms-radek__nahled { display: block; }
