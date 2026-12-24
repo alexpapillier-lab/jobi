@@ -89,7 +89,7 @@ describe("anglický web", () => {
 
   for (const [en, cs] of Object.entries(PAROVANI)) {
     it(`hreflang ${en} ↔ ${cs} se odkazují navzájem`, () => {
-      const ocekavane = { cs, en, "x-default": en };
+      const ocekavane = { cs, en, "x-default": cs };
       expect(alternativy(cti(`en/${en === "/en/" ? "index" : en.slice(4)}.html`))).toEqual(ocekavane);
       expect(alternativy(cti(souborCs(cs)))).toEqual(ocekavane);
       expect(cti(souborCs(cs))).toContain(`<a class="nav-login" href="${en}" hreflang="en" lang="en">English</a>`);
