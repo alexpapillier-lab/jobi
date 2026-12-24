@@ -1,3 +1,4 @@
+import { klicKonceptuSms, nactiKonceptSms, ulozKonceptSms } from "../lib/konceptSms";
 import { rozborSms, hlaskaPrilisDlouha, useSmsNastaveni } from "../lib/smsNahled";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { supabase, supabaseUrl, supabaseFetch } from "../lib/supabaseClient";
@@ -118,9 +119,17 @@ export function SmsChat({
   const [active, setActive] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<SmsMessage[]>([]);
-  const [input, setInput] = useState("");
+  const phoneNorm = customerPhone ? normalizeE164(customerPhone) : "";
+  /* Rozepsaný text přežije zavření zakázky i přepnutí konverzace (lib/konceptSms). */
+  const klicKonceptu = klicKonceptuSms(serviceId, phoneNorm, ticketId);
+  const [input, setInputStav] = useState(() => nactiKonceptSms(klicKonceptu));
+  const setInput = useCallback((text: string) => {
+    setInputStav(text);
+    ulozKonceptSms(klicKonceptu, text);
+  }, [klicKonceptu]);
   /** Místa z rychlé odpovědi, která nešlo doplnit („[Celková cena]“) – upozornění pod polem. */
-  const [chybiUdaje, setChybiUdaje] = useState<string[]>([]);
+  // U obnoveného konceptu se poznají podle hranatých závorek, upozornění se jinam neukládá.
+  const [chybiUdaje, setChybiUdaje] = useState<string[]>(() => input.match(/\[[^\]\n]+\]/g) ?? []);
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(true);
   /** První zpráva, která byla při otevření chatu nepřečtená – nad ní čára „Nové zprávy“. */
@@ -137,8 +146,6 @@ export function SmsChat({
   // zprávě a skutečný počet segmentů. Příliš dlouhá zpráva se neodešle.
   const smsNastaveni = useSmsNastaveni(serviceId);
   const nazevServisu = smsNastaveni?.nazev ?? null;
-
-  const phoneNorm = customerPhone ? normalizeE164(customerPhone) : "";
 
   const scrollToBottom = useCallback((smooth = true) => {
     messagesEndRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "end" });
@@ -498,7 +505,7 @@ export function SmsChat({
     } finally {
       setSending(false);
     }
-  }, [active, conversationId, input, phoneNorm, sending, serviceId, ticketId ?? null, scrollToBottom, rozbor.prilisDlouha, rozbor.text, nactiZbyva]);
+  }, [active, conversationId, input, phoneNorm, sending, serviceId, ticketId ?? null, scrollToBottom, rozbor.prilisDlouha, rozbor.text, nactiZbyva, setInput]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
