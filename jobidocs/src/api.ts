@@ -59,11 +59,11 @@ export const api = {
     const d = await json<{ printers: Printer[] }>(await fetch(`${API_BASE}/v1/printers`, { headers: hlavickyApi() }));
     return d.printers ?? [];
   },
-  async settings(serviceId: string): Promise<{ preferred_printer_name?: string }> {
+  async settings(serviceId: string): Promise<{ preferred_printer_name?: string; copies?: Record<string, number> }> {
     return json(await fetch(`${API_BASE}/v1/settings?service_id=${encodeURIComponent(serviceId)}`, { headers: hlavickyApi() }));
   },
-  async saveSettings(serviceId: string, preferred_printer_name: string): Promise<void> {
-    await json(await fetch(`${API_BASE}/v1/settings?service_id=${encodeURIComponent(serviceId)}`, { method: "PUT", headers: hlavickyApi({ "Content-Type": "application/json" }), body: JSON.stringify({ preferred_printer_name }) }));
+  async saveSettings(serviceId: string, preferred_printer_name: string, copies?: Record<string, number>): Promise<void> {
+    await json(await fetch(`${API_BASE}/v1/settings?service_id=${encodeURIComponent(serviceId)}`, { method: "PUT", headers: hlavickyApi({ "Content-Type": "application/json" }), body: JSON.stringify(copies ? { preferred_printer_name, copies } : { preferred_printer_name }) }));
   },
   async activity(): Promise<ActivityEntry[]> {
     const d = await json<{ entries: ActivityEntry[] }>(await fetch(`${API_BASE}/v1/activity`, { headers: hlavickyApi() }));

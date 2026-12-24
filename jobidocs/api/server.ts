@@ -13,7 +13,7 @@ import cors from "@fastify/cors";
 import path from "path";
 import fs from "fs/promises";
 import { listPrinters } from "./printers.js";
-import { getSettings, putSettings, setSettingsPath } from "./settings.js";
+import { getSettings, ocisteneKopie, pocetKopii, putSettings, setSettingsPath, type ServiceSettings } from "./settings.js";
 import { setProfilesPath } from "./profiles.js";
 import { setDocumentsConfigPath } from "./documentsConfig.js";
 import { printPdf } from "./print.js";
@@ -170,7 +170,7 @@ export type StartOptions = {
    */
   klicOkna?: string;
   /** Nativní tisk pro platformy bez CUPS (Windows). Bez něj se použije lp. */
-  printPdfNative?: (pdf: Buffer, printerName?: string) => Promise<string>;
+  printPdfNative?: (pdf: Buffer, printerName?: string, copies?: number) => Promise<string>;
   /** Náhrada systémových příkazů (lpstat) v testech. */
   spustPrikaz?: SpusteniPrikazu;
   listPrintersNative?: () => Promise<PrinterInfo[]>;
@@ -401,10 +401,16 @@ export async function startApiServer(port: number = PORT, userDataPath?: string,
     return mergeLetterhead(pdf, documents.brand.letterheadPdfUrl, (m) => warnUser(action, m));
   }
 
-  async function printBuffer(serviceId: string, pdf: Buffer, explicitPrinter?: string): Promise<{ printer: string; jobId: string }> {
-    const printer = explicitPrinter || (await getSettings(serviceId)).preferred_printer_name;
-    const jobId = await printPdfFn(pdf, printer);
-    return { printer: printer ?? "default", jobId };
+  /**
+   * `copies` z požadavku má přednost; jinak platí, co si servis na tomhle
+   * počítači nastavil pro daný typ dokladu (Tiskárna → Počet kopií).
+   */
+  async function printBuffer(serviceId: string, pdf: Buffer, explicitPrinter?: string, docType?: string, explicitCopies?: unknown): Promise<{ printer: string; jobId: string; copies: number }> {
+    const nastaveni = await getSettings(serviceId);
+    const printer = explicitPrinter || nastaveni.preferred_printer_name;
+    const copies = explicitCopies != null ? pocetKopii(explicitCopies) : pocetKopii(docType ? nastaveni.copies?.[docType] : undefined);
+    const jobId = copies > 1 ? await printPdfFn(pdf, printer, copies) : await printPdfFn(pdf, printer);
+    return { printer: printer ?? "default", jobId, copies };
   }
 
   function sendError(reply: FastifyReply, err: unknown) {
@@ -469,10 +475,16 @@ export async function startApiServer(port: number = PORT, userDataPath?: string,
     return getSettings(serviceId);
   });
 
-  fastify.put<{ Querystring: { service_id: string }; Body: { preferred_printer_name?: string } }>("/v1/settings", async (req, reply) => {
+  fastify.put<{ Querystring: { service_id: string }; Body: { preferred_printer_name?: string; copies?: unknown } }>("/v1/settings", async (req, reply) => {
     const serviceId = req.query?.service_id;
     if (!serviceId) return reply.status(400).send({ error: "service_id required" });
-    return putSettings(serviceId, { preferred_printer_name: req.body?.preferred_printer_name });
+    // Mění se jen to, co v požadavku je: uložení kopií nesmí smazat tiskárnu
+    // a naopak. Starší okno JobiDocs posílá jen tiskárnu.
+    const telo = (req.body ?? {}) as Record<string, unknown>;
+    const zmena: Partial<ServiceSettings> = {};
+    if ("preferred_printer_name" in telo) zmena.preferred_printer_name = typeof telo.preferred_printer_name === "string" ? telo.preferred_printer_name : undefined;
+    if ("copies" in telo) zmena.copies = ocisteneKopie(telo.copies);
+    return putSettings(serviceId, zmena);
   });
 
   // Starší Jobi si přes /v1/profiles doplňovalo šablonu pro tisk z prohlížeče. Už není co doplňovat.
@@ -524,6 +536,8 @@ export async function startApiServer(port: number = PORT, userDataPath?: string,
     mode?: "print" | "editor";
     show_placeholders?: boolean;
     printer?: string;
+    /** Počet kopií (1–10). Bez něj platí nastavení servisu pro typ dokladu. */
+    copies?: number;
     target_path?: string;
   };
 
@@ -573,11 +587,18 @@ export async function startApiServer(port: number = PORT, userDataPath?: string,
     if (!r) return;
     try {
       const pdf = await buildPdf(r);
-      const { printer, jobId } = await printBuffer(r.serviceId, pdf, req.body?.printer);
-      pushActivity("print", "ok", [printer, jobId ? `(${jobId})` : ""].filter(Boolean).join(" "));
+      const { printer, jobId, copies } = await printBuffer(
+        r.serviceId,
+        pdf,
+        req.body?.printer,
+        req.body?.doc_type,
+        // Zkušební tisk z editoru (posílá rozpracované šablony) je vždy jedna kopie.
+        req.body?.copies ?? (req.body?.documents ? 1 : undefined),
+      );
+      pushActivity("print", "ok", [printer, jobId ? `(${jobId})` : "", copies > 1 ? `${copies}×` : ""].filter(Boolean).join(" "));
       // `job` je číslo úlohy pro dotaz na /v2/print-job; `job_id` zůstává
       // kvůli starším verzím Jobi (celý řádek z příkazu lp).
-      return { ok: true, status: "queued", job_id: jobId || undefined, job: cisloUlohy(jobId) ?? undefined, printer };
+      return { ok: true, status: "queued", job_id: jobId || undefined, job: cisloUlohy(jobId) ?? undefined, printer, copies };
     } catch (err) {
       pushActivity("print", "error", err instanceof Error ? err.message : String(err));
       return sendError(reply, err);

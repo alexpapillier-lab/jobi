@@ -7,7 +7,7 @@
  * v náhledu.
  */
 import { test, expect } from "@playwright/test";
-import { pockejNaApi, poslikontext, spustAplikaci, ukonci, type SpustenaAplikace } from "./pomocnici";
+import { E2E_SERVICE_ID, pockejNaApi, poslikontext, spustAplikaci, ukonci, type SpustenaAplikace } from "./pomocnici";
 
 let a: SpustenaAplikace;
 
@@ -97,4 +97,25 @@ test("úprava jednoho dokladu nezmění druhý", async () => {
   await okno.locator(".doc-type-tabs button", { hasText: "Zakázkový list" }).click();
   await expect(pismo).toHaveValue(nove);
   await expect(okno.locator(".doc-type-tabs button.active .tab-dot")).toBeVisible();
+});
+
+test("Tiskárna: počet kopií podle dokladu se uloží a přežije znovunačtení", async () => {
+  const { okno } = a;
+  await okno.getByRole("button", { name: "Tiskárna" }).click();
+  const kopie = okno.locator("#kopie-zakazkovy_list");
+  await expect(kopie).toHaveValue("1");
+  const ulozit = okno.getByRole("button", { name: "Uložit", exact: true });
+  await expect(ulozit).toBeDisabled();
+
+  await kopie.selectOption("2");
+  await ulozit.click();
+  await expect(okno.locator(".ed-status.ok")).toContainText("Uloženo");
+
+  const ulozeno = (await (await fetch(`${a.api}/v1/settings?service_id=${E2E_SERVICE_ID}`)).json()) as { copies?: Record<string, number> };
+  expect(ulozeno.copies).toEqual({ zakazkovy_list: 2 });
+
+  await okno.reload();
+  await okno.getByRole("button", { name: "Tiskárna" }).click();
+  await expect(okno.locator("#kopie-zakazkovy_list")).toHaveValue("2");
+  await expect(okno.locator("#kopie-faktura")).toHaveValue("1");
 });
