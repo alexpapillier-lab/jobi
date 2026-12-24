@@ -393,7 +393,7 @@ function NahledDialog({
               <thead>
                 <tr>
                   {["Zákazník", "Poslední aktivita", "Zakázek"].map((h) => (
-                    <th key={h} style={{ position: "sticky", top: 0, background: "var(--panel)", textAlign: "left", padding: "6px 10px", borderBottom: "1px solid var(--border)", color: "var(--muted)", fontSize: 12, fontWeight: 600 }}>{h}</th>
+                    <th key={h} style={{ position: "sticky", top: 0, background: "linear-gradient(var(--panel), var(--panel)), var(--bg)", textAlign: "left", padding: "6px 10px", borderBottom: "1px solid var(--border)", color: "var(--muted)", fontSize: 12, fontWeight: 600 }}>{h}</th>
                   ))}
                 </tr>
               </thead>

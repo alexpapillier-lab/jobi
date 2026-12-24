@@ -87,6 +87,17 @@ describe("funkce jsou v původním i novém vzhledu", () => {
     expect(kalibr).not.toMatch(/\.oz__|\.chat-nova/);
   });
 
+  it("kroky příjmu zakázky jsou v obou vzhledech", () => {
+    const prijem = cti("pages/Orders/NovaZakazkaPanel.tsx");
+    expect(prijem).toContain("const kroky = krokyPrijmu(newDraft, errors);");
+    expect(prijem).toMatch(/\{novyVzhled && pruhKroku\}/);
+    expect(prijem).toMatch(/\{!novyVzhled && !isNarrow && pruhKroku\}/);
+    const spolecne = cti("styles/theme.css");
+    for (const trida of ["\n.zk-krok {", "\n.zk-kroky--vradku {"]) expect(spolecne, trida).toContain(trida);
+    const kalibr = readdirSync(join(src, "styles")).filter((f) => f.startsWith("kalibr")).map((f) => cti(`styles/${f}`)).join("\n");
+    expect(kalibr).not.toMatch(/\.zk-krok[\w-]*\s*\{/);
+  });
+
   it("karty zakázek původního vzhledu jdou otevřít z klávesnice jako řádek tabulky", () => {
     for (const soubor of ["TicketCardList", "TicketCardCompact", "TicketCardCompactExtra", "TicketCardGrid", "ClaimCard", "TabulkaZakazek"]) {
       const zdroj = cti(`components/tickets/${soubor}.tsx`);

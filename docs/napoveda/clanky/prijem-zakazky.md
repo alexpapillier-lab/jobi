@@ -17,6 +17,8 @@ Novou zakázku založíte tlačítkem **+ Nová zakázka** nad seznamem, nebo kl
 Zákazníka stačí začít psát a jobi napoví z těch, které už máte. U firmy vyplníte název a IČO ručně; jobi u něj jen ohlídá, že má osm číslic. Zařízení vyberete z katalogu, nebo napíšete ručně; když je model v katalogu, nabídnou se k němu rovnou opravy i s cenami.
 
 
+Nahoře ve formuláři jsou tři kroky – **Zákazník**, **Zařízení** a **Další údaje**. Kolečko u kroku ukazuje, jestli je vyplněný (fajfka), nebo v něm ještě chybí povinný údaj; kliknutím na krok na tu část formuláře sjedete a „Další údaje“ se přitom rozbalí. V novém vzhledu jsou kroky jako řádek pod hlavičkou, v původním jako malé odznaky vedle nadpisu (na telefonu v původním vzhledu nejsou).
+
 Do jedné zakázky se vejde víc zařízení. U každého se zvlášť eviduje stav při převzetí, příslušenství a fotky.
 
 
