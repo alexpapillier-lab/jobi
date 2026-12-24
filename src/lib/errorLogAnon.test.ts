@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
  * Bez platného přihlášení (prošlý token, přihlašovací obrazovka, PIN) RLS
  * zápis do error_logs nepustí – chyba jde přes veřejnou funkci error-log-anon.
  */
-const insert = vi.fn(async () => ({ error: null }));
+const insert = vi.fn(async (_: Record<string, unknown>): Promise<{ error: unknown }> => ({ error: null }));
 const invoke = vi.fn(async () => ({ data: null, error: null }));
 let uzivatel: string | null = null;
 
@@ -40,5 +40,12 @@ describe("logError bez přihlášení", () => {
     await logError({ code: "ui.zobrazena_chyba", error: "Nepodařilo se uložit" });
     expect(insert).toHaveBeenCalledTimes(1);
     expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it("servis, kde člověk není členem: zapíše se aspoň bez servisu", async () => {
+    uzivatel = "u1";
+    insert.mockResolvedValueOnce({ error: { code: "42501" } });
+    await logError({ code: "ui.jiny_kod", error: "Něco selhalo", serviceId: "s-cizi" });
+    expect(insert.mock.calls.map(([z]) => z.service_id)).toEqual(["s-cizi", null]);
   });
 });
