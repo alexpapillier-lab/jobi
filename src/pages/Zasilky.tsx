@@ -1,3 +1,4 @@
+import { odebirejZmeny } from "../lib/zivyOdber";
 import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, PageHeader } from "../components/ui";
@@ -177,13 +178,11 @@ export default function Zasilky({
     if (!activeServiceId || !supabase) return;
     const odhlasit = subscribeZasilky(activeServiceId, naplanuj);
     // Zakázky se mění i mimo zásilky (stav, přesun pobočky).
-    const kanal = supabase
-      .channel(`zasilky-tickets:${activeServiceId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "tickets", filter: `service_id=eq.${activeServiceId}` }, naplanuj)
-      .subscribe();
+    const odhlasitZakazky = odebirejZmeny(`zasilky-tickets:${activeServiceId}`, (kanal) =>
+      kanal.on("postgres_changes", { event: "*", schema: "public", table: "tickets", filter: `service_id=eq.${activeServiceId}` }, naplanuj), naplanuj);
     return () => {
       odhlasit();
-      void supabase?.removeChannel(kanal);
+      odhlasitZakazky();
       if (casovac.current) clearTimeout(casovac.current);
     };
   }, [activeServiceId, nacti, naplanuj]);

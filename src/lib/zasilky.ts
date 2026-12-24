@@ -14,6 +14,7 @@
  * ať se zakázky z druhé pobočky přehodí i bez práva na ně zapisovat.
  * Schéma: supabase/migrations/20260916120000_zasilky_mezi_pobockami.sql.
  */
+import { odebirejZmeny } from "./zivyOdber";
 import { NIC_SE_NEZMENILO, nicSeNezmenilo } from "./nicSeNezmenilo";
 import { bezDiakritiky } from "./bezDiakritiky";
 import { supabase } from "./supabaseClient";
@@ -572,12 +573,10 @@ export async function pocetPrichozichZasilek(serviceId: string, branchId: string
  */
 export function subscribeZasilky(serviceId: string, onChange: () => void, v: { jenHlavicky?: boolean } = {}): () => void {
   if (!supabase) return () => {};
-  let channel = supabase
-    .channel(`ticket_shipments:${serviceId}:${v.jenHlavicky ? "h" : "v"}:${Math.random().toString(36).slice(2, 8)}`)
-    .on("postgres_changes", { event: "*", schema: "public", table: "ticket_shipments", filter: `service_id=eq.${serviceId}` }, () => onChange());
-  if (!v.jenHlavicky) channel = channel.on("postgres_changes", { event: "*", schema: "public", table: "ticket_shipment_items" }, () => onChange());
-  channel.subscribe();
-  return () => { void supabase!.removeChannel(channel); };
+  return odebirejZmeny(`ticket_shipments:${serviceId}:${v.jenHlavicky ? "h" : "v"}`, (kanal) => {
+    const k = kanal.on("postgres_changes", { event: "*", schema: "public", table: "ticket_shipments", filter: `service_id=eq.${serviceId}` }, () => onChange());
+    return v.jenHlavicky ? k : k.on("postgres_changes", { event: "*", schema: "public", table: "ticket_shipment_items" }, () => onChange());
+  }, () => onChange());
 }
 
 /**

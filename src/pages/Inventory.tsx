@@ -1,3 +1,4 @@
+import { jenPoVypadku, odebirejZmeny } from "../lib/zivyOdber";
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useState, useRef } from "react";
 import { usePriPrepnutiServisu } from "../hooks/usePriPrepnutiServisu";
 import { createPortal } from "react-dom";
@@ -1169,8 +1170,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
         void loadDevicesFromDb(activeServiceId).then((r) => { if (!r.error) setDevicesData(r.data); });
       }, 800);
     };
-    const channel = supabase
-      .channel(topic)
+    const odhlasit = odebirejZmeny(topic, (kanal) => kanal
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "inventory_products", filter: `service_id=eq.${activeServiceId}` },
@@ -1200,12 +1200,11 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
         "postgres_changes",
         { event: "*", schema: "public", table: "repairs", filter: `service_id=eq.${activeServiceId}` },
         reloadDevices
-      )
-      .subscribe();
+      ), jenPoVypadku(() => { reloadInventory(); reloadDevices(); }));
     return () => {
       if (reloadTimer) clearTimeout(reloadTimer);
       if (devicesReloadTimer) clearTimeout(devicesReloadTimer);
-      if (supabase) supabase.removeChannel(channel);
+      odhlasit();
     };
   }, [activeServiceId]);
 

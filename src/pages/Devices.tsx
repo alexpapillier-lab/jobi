@@ -1,3 +1,4 @@
+import { jenPoVypadku, odebirejZmeny } from "../lib/zivyOdber";
 import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
 import { dekodujText } from "../lib/tabulkaZeSouboru";
 import { bezDiakritiky } from "../lib/bezDiakritiky";
@@ -465,19 +466,18 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
       }, 2000);
     };
     const topic = `devices:${activeServiceId}`;
-    const channel = supabase
-      .channel(topic)
+    const odhlasit = odebirejZmeny(topic, (kanal) => kanal
       .on("postgres_changes", { event: "*", schema: "public", table: "device_brands", filter: `service_id=eq.${activeServiceId}` }, scheduleDevicesReload)
       .on("postgres_changes", { event: "*", schema: "public", table: "device_categories", filter: `service_id=eq.${activeServiceId}` }, scheduleDevicesReload)
       .on("postgres_changes", { event: "*", schema: "public", table: "device_models", filter: `service_id=eq.${activeServiceId}` }, scheduleDevicesReload)
       .on("postgres_changes", { event: "*", schema: "public", table: "repairs", filter: `service_id=eq.${activeServiceId}` }, scheduleDevicesReload)
       .on("postgres_changes", { event: "*", schema: "public", table: "inventory_products", filter: `service_id=eq.${activeServiceId}` }, scheduleInventoryReload)
-      .on("postgres_changes", { event: "*", schema: "public", table: "inventory_product_categories", filter: `service_id=eq.${activeServiceId}` }, scheduleInventoryReload)
-      .subscribe();
+      .on("postgres_changes", { event: "*", schema: "public", table: "inventory_product_categories", filter: `service_id=eq.${activeServiceId}` }, scheduleInventoryReload),
+      jenPoVypadku(() => { scheduleDevicesReload(); scheduleInventoryReload(); }));
     return () => {
       if (reloadTimer) clearTimeout(reloadTimer);
       if (inventoryReloadTimer) clearTimeout(inventoryReloadTimer);
-      if (supabase) supabase.removeChannel(channel);
+      odhlasit();
     };
   }, [activeServiceId]);
 
