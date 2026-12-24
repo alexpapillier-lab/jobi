@@ -49,7 +49,9 @@ function obsahujeZakazka(t: TicketEx, q: string): boolean {
   const phoneDigits = (t.customerPhone ?? "").replace(/\D/g, "");
   return (
     bezDiakritiky(t.code ?? "").includes(q) ||
-    bezDiakritiky(t.customerName ?? "").includes(q) ||
+    // Stejný text dosazuje za prázdné jméno hledání na serveru (zakazky_seznam); na obrazovku nejde.
+    // Zrušit jen společně s tou funkcí, jinak se výsledky rozejdou.
+    bezDiakritiky(t.customerName || "Cloud Customer").includes(q) ||
     bezDiakritiky(t.customerPhone ?? "").includes(q) ||
     (qDigits.length >= 3 && phoneDigits.includes(qDigits)) ||
     bezDiakritiky(t.deviceLabel ?? "").includes(q) ||

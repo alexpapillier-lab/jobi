@@ -342,7 +342,7 @@ export function DetailHlavicka({
                   e.currentTarget.style.color = "var(--muted)";
                 }}
               >
-                {detailedTicket.customerName}
+                {detailedTicket.customerName || tr("Bez jména")}
               </span>
               {" · "}
               {formatCZ(detailedTicket.createdAt)}

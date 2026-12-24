@@ -61,7 +61,7 @@ function KanbanCard({
         <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.deviceLabel || "—"}</span>
       </div>
       <div style={{ fontSize: 11, color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-        {t.customerName}
+        {t.customerName || "—"}
       </div>
       {t.termin && <div style={{ display: "flex" }}><TicketTermin stav={t.termin} /></div>}
     </div>
