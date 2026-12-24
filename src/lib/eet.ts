@@ -118,6 +118,13 @@ export function pripravenoNaOstry(n: Pick<EetNastaveni, "rezim" | "prostredi" | 
 export const TEXT_PRIPRAVENO = "Připraveno na ostrý provoz, do zapnutí se nic neposílá.";
 export const TEXT_ODESILANI_NEPOVOLENO = "Odesílání finanční správě zatím není v Jobi povolené. Ostré tržby počkají ve frontě a odešlou se samy, jakmile ho provozovatel Jobi povolí.";
 
+export const TEXT_OSTRA_BEZ_CERTIFIKATU = "Chybí certifikát firmy – ostré tržby čekají a neodešlou se, dokud ho správce nenahraje v Nastavení → EET.";
+
+/** Ostrá evidence běží, ale certifikát firmy chybí nebo je nahraný jen testovací. */
+export function ostraBezCertifikatu(n: Pick<EetNastaveni, "rezim" | "prostredi" | "certCn">): boolean {
+  return n.rezim === "jobi" && n.prostredi === "produkce" && (!n.certCn || testovaciCertifikat(n));
+}
+
 /** Výchozí začátek ostré evidence: povinnost platí od 1. 1. 2027. */
 export const VYCHOZI_DEN_OSTRE = "2027-01-01";
 

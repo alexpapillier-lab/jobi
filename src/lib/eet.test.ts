@@ -521,7 +521,11 @@ describe("zapnutí ostré evidence", () => {
   });
 
   it("ostrá evidence bez certifikátu firmy to říká jasně", async () => {
-    const { coChybi, krokyEet, pripravenoNaOstry } = await import("./eet");
+    const { coChybi, krokyEet, pripravenoNaOstry, ostraBezCertifikatu } = await import("./eet");
+    expect(ostraBezCertifikatu({ ...zaklad, prostredi: "produkce", certCn: null })).toBe(true);
+    expect(ostraBezCertifikatu({ ...zaklad, prostredi: "produkce", certCn: "CZ00000019" })).toBe(true);
+    expect(ostraBezCertifikatu({ ...zaklad, prostredi: "produkce" })).toBe(false);
+    expect(ostraBezCertifikatu({ ...zaklad, certCn: null })).toBe(false); // zkušební režim: tržba čeká jako dřív
     const ostry = { ...zaklad, prostredi: "produkce" as const, ostryOd: "2026-12-23T23:00:00.000Z" };
     // certifikát mezi naplánováním a zapnutím někdo smazal
     const bez = { ...ostry, certCn: null, certPlatnyDo: null };

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { casZapnuti, nactiOstreOdesilaniEet, naplanovanaOstra, pripravenoNaOstry, TEXT_ODESILANI_NEPOVOLENO, TEXT_PRIPRAVENO, type EetNastaveni } from "../../lib/eet";
+import { casZapnuti, nactiOstreOdesilaniEet, naplanovanaOstra, ostraBezCertifikatu, pripravenoNaOstry, TEXT_ODESILANI_NEPOVOLENO, TEXT_OSTRA_BEZ_CERTIFIKATU, TEXT_PRIPRAVENO, type EetNastaveni } from "../../lib/eet";
 
 /**
  * Klidná informace pro obsluhu: firma má ostrý certifikát, ale ostrá evidence
@@ -20,7 +20,9 @@ export function EetPripraveno({ serviceId, nastaveni }: { serviceId: string | nu
   }, [serviceId, ostre]);
 
   const ceka = ostre && povoleno === false;
-  if (!pripravene.length && !ceka) return null;
+  // Ostrá evidence běží, ale certifikát firmy chybí (smazaný nebo nahrazený testovacím): říct to hned, ne až u odeslání.
+  const bezCertifikatu = evidujici.some(ostraBezCertifikatu);
+  if (!pripravene.length && !ceka && !bezCertifikatu) return null;
   const planovane = pripravene.filter(naplanovanaOstra);
   const casy = [...new Set(planovane.map((n) => n.ostryOd as string))];
   const kolik = pripravene.length === evidujici.length ? "" : ` (u ${pripravene.length} z ${evidujici.length} firem)`;
@@ -32,7 +34,7 @@ export function EetPripraveno({ serviceId, nastaveni }: { serviceId: string | nu
     <div role="status" data-testid="eet-pripraveno" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "8px 14px", borderRadius: 14, border: "1px solid var(--border)", background: "var(--panel-2)", fontSize: 13, color: "var(--muted)" }}>
       <span style={{ minWidth: 0 }}>
         <strong style={{ color: "var(--text)" }}>EET:</strong>{" "}
-        {text ? `${text} ` : ""}{ceka ? `${TEXT_ODESILANI_NEPOVOLENO} ` : ""}Platby zapisujte jako obvykle.
+        {bezCertifikatu ? <strong data-testid="eet-chybi-certifikat" style={{ color: "var(--danger, #dc2626)" }}>{TEXT_OSTRA_BEZ_CERTIFIKATU} </strong> : null}{text ? `${text} ` : ""}{ceka ? `${TEXT_ODESILANI_NEPOVOLENO} ` : ""}Platby zapisujte jako obvykle.
       </span>
     </div>
   );
