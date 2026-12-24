@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { hlavniSkriptZIndexu, jeCasNaReload, novaVerzeJeKompletni } from "./aktualizaceWebu";
+import { hlavniSkriptZIndexu, jeCasNaReload, jeOtevrenyDialog, novaVerzeJeKompletni } from "./aktualizaceWebu";
 
 const stav = (o: Partial<Parameters<typeof jeCasNaReload>[0]>) => ({ skryta: false, klidMs: 0, dialog: false, neulozeno: 0, ...o });
 
@@ -47,5 +47,23 @@ describe("je nová verze celá na serveru", () => {
   it("neprojde bez sítě", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
     expect(await novaVerzeJeKompletni("/servis/")).toBe(false);
+  });
+});
+
+describe("rozdělaná práce na stránce", () => {
+  const sOkny = (...ariaHidden: (string | null)[]) =>
+    vi.stubGlobal("document", { querySelectorAll: () => ariaHidden.map((h) => ({ getAttribute: () => h })) });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("okna zavřená přes aria-hidden obnově nebrání", () => {
+    sOkny("true", "true");
+    expect(jeOtevrenyDialog()).toBe(false);
+  });
+
+  it("jediné otevřené okno stačí, aby se čekalo", () => {
+    sOkny("true", "false");
+    expect(jeOtevrenyDialog()).toBe(true);
+    sOkny(null);
+    expect(jeOtevrenyDialog()).toBe(true);
   });
 });
