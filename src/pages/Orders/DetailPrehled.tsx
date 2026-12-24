@@ -175,7 +175,7 @@ export function DetailPrehled({
                 e.currentTarget.style.opacity = "1";
               }}
             >
-              {detailedTicket.customerName}
+              {detailedTicket.customerName || tr("Bez jména")}
             </div>
             <CopyButton value={detailedTicket.customerName} label={tr("jméno")} />
             </div>
