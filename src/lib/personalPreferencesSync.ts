@@ -24,6 +24,7 @@ import { SHORTCUTS_CHANGED_EVENT } from "./keyboardShortcuts";
 import { THEME_PREFERENCE_STORAGE_KEY } from "../theme/ThemeProvider";
 import { KLIC_PORADI_ZAKAZEK, UDALOST_PORADI_ZAKAZEK } from "./poradiZakazek";
 import { prihlasenyUzivatel } from "./prihlasenyUzivatel";
+import { KLIC_VOLBY_VZHLEDU } from "../theme/novyVzhled";
 
 /** Klíče v localStorage, které se sdílí. Přidat další stačí sem. */
 const SYNCED_KEYS = [
@@ -37,6 +38,9 @@ const SYNCED_KEYS = [
   STORAGE_KEYS.KEYBOARD_SHORTCUTS,
   // Ruční pořadí zakázek ve stavech – každý má své, ať ho má i na telefonu.
   KLIC_PORADI_ZAKAZEK,
+  // Původní / nový vzhled – zvlášť, aby volbu nepřepsala starší verze aplikace,
+  // která ji v UI_SETTINGS nezná (viz theme/novyVzhled.ts).
+  KLIC_VOLBY_VZHLEDU,
 ] as const;
 type SyncedKey = (typeof SYNCED_KEYS)[number];
 
@@ -49,6 +53,7 @@ const REFRESH_EVENT: Record<SyncedKey, string> = {
   [STORAGE_KEYS.INVENTORY_DISPLAY_MODE]: "jobsheet:inventory-display-mode-changed",
   [STORAGE_KEYS.KEYBOARD_SHORTCUTS]: SHORTCUTS_CHANGED_EVENT,
   [KLIC_PORADI_ZAKAZEK]: UDALOST_PORADI_ZAKAZEK,
+  [KLIC_VOLBY_VZHLEDU]: "jobsheet:ui-updated",
 };
 
 /**

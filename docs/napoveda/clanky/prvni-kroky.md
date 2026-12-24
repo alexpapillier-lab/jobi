@@ -6,7 +6,7 @@ shrnuti: Jak si založit účet a servis, co najdete v aplikaci hned po registra
 obrazovky: [dnes, orders, settings:start_overview, settings:service_basic, settings:service_subscription, settings:about_help, settings:appearance_ui]
 pruvodci: [uvod, dnes, nastaveni-firma, nova-zakazka]
 klicova_slova: [nový vzhled, starý vzhled, původní vzhled, vrátit vzhled, začínáme, google, přihlášení přes google, účet google, co chybí, přehled nastavení, registrace, ares, ičo, založení účtu, začátek, zkušební verze, trial, zdarma, ukázková data, zkratka, první kroky]
-overeno: 2026-12-23
+overeno: 2026-12-24
 ---
 
 ## Založení účtu
@@ -52,8 +52,8 @@ Doporučujeme tohle pořadí, zabere asi 15 minut:
 
 Pak už jen [první zakázka](/napoveda/prijem-zakazky).
 
-## Nový a starý vzhled
+## Nový a původní vzhled
 
-Jobi má nový, klidnější vzhled a používá ho každý, kdo si nevybral jinak. Funkce, data ani nastavení se jím nemění; barvy stavů zakázek a zvolené zobrazení zakázek zůstávají.
+Jobi má dva vzhledy a oba umí totéž: stejné funkce, stejná data, stejné nastavení. Liší se jen podobou. Nový, klidnější vzhled dostane každý, kdo si nevybral jinak; barvy stavů zakázek a zvolené zobrazení zakázek zůstávají v obou.
 
-Kdo je zvyklý na původní vzhled, vrátí se k němu v **{{nastaveni:appearance_ui}}**: nahoře na stránce vypněte **Používat nový vzhled**. Stejným přepínačem ho zase zapnete. Volba platí jen pro vás, kolegům se nic nezmění, a přenese se na vaše další zařízení (web, telefon i aplikace v počítači). Váš barevný motiv zůstává uložený a po návratu ke starému vzhledu se použije celý; v novém vzhledu se z něj bere světlý nebo tmavý režim a barva akcentu.
+Vybrat si můžete v **{{nastaveni:appearance_ui}}**: nahoře na stránce je volba **Vzhled** s možnostmi **Původní** a **Nový**. Kdo je zvyklý na původní vzhled, zvolí Původní a zůstane mu, dokud si ho sám nezmění – aktualizace aplikace ani přihlášení na jiném zařízení ho zpátky nepřepnou. Volba platí jen pro vás, kolegům se nic nezmění, a přenese se na vaše další zařízení (web, telefon i aplikace v počítači). Váš barevný motiv zůstává uložený a v původním vzhledu se použije celý; v novém vzhledu se z něj bere světlý nebo tmavý režim a barva akcentu.

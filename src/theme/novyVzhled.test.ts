@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { atributyVzhledu, prectiNovyVzhled, pouzijAtributyVzhledu, novyVzhledZVoleb, volbaVzhledu, zapisVolbyVzhledu } from "./novyVzhled";
@@ -104,7 +104,7 @@ describe("nový vzhled – uložená volba", () => {
     const nastaveni = readFileSync(join(__dirname, "../pages/Settings.tsx"), "utf-8");
     expect(nastaveni).toContain("vzhled: volbaVzhledu(parsed?.app)");
     expect(nastaveni).toContain("vzhledOznamen: true");
-    expect(nastaveni).toContain("zapisVolbyVzhledu(e.target.checked)");
+    expect(nastaveni).toContain('zapisVolbyVzhledu(v === "novy")');
   });
 });
 
@@ -169,5 +169,70 @@ describe("kalibr.css", () => {
       expect(sms, trida).toContain(`className="${trida}"`);
       expect(chat, trida).toContain(`className="${trida}"`);
     }
+  });
+});
+
+describe("volba vzhledu ve vlastním klíči", () => {
+  const UI = "jobsheet_ui_settings_v1";
+  const KLIC = "jobsheet_vzhled_v1";
+  beforeEach(() => {
+    const data = new Map<string, string>();
+    const uloziste = {
+      getItem: (k: string) => (data.has(k) ? (data.get(k) as string) : null),
+      setItem: (k: string, v: string) => void data.set(k, v),
+      removeItem: (k: string) => void data.delete(k),
+    };
+    vi.stubGlobal("localStorage", uloziste);
+    vi.stubGlobal("window", { localStorage: uloziste, dispatchEvent: () => true });
+    vi.stubGlobal("CustomEvent", class { constructor(public type: string) {} });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("původní vzhled drží, i když starší aplikace přepíše UI_SETTINGS bez `vzhled`", async () => {
+    const m = await import("./novyVzhled");
+    m.ulozVolbuVzhledu(false);
+    localStorage.setItem(UI, JSON.stringify({ app: m.zapisVolbyVzhledu(false) }));
+    expect(m.prectiNovyVzhled()).toBe(false);
+    // Starší verze zná jen `novyVzhled` a zbytek `app` při uložení zahodí.
+    localStorage.setItem(UI, JSON.stringify({ app: { novyVzhled: false } }));
+    expect(m.prectiNovyVzhled()).toBe(false);
+    // Ani úplně smazané volby vzhled nevrátí na výchozí.
+    localStorage.removeItem(UI);
+    expect(m.prectiNovyVzhled()).toBe(false);
+    localStorage.setItem(UI, "{poškozeno");
+    expect(m.prectiNovyVzhled()).toBe(false);
+  });
+
+  it("vlastní klíč má přednost a čte se holý i v uvozovkách", async () => {
+    const m = await import("./novyVzhled");
+    localStorage.setItem(UI, JSON.stringify({ app: { vzhled: "novy" } }));
+    localStorage.setItem(KLIC, "stary");
+    expect(m.volbaVzhledu({ vzhled: "novy" })).toBe("stary");
+    localStorage.setItem(KLIC, '"novy"');
+    expect(m.volbaVzhledu({ vzhled: "stary" })).toBe("novy");
+    localStorage.setItem(KLIC, "nesmysl");
+    expect(m.volbaVzhledu({ vzhled: "stary" })).toBe("stary");
+  });
+
+  it("dřívější volba se jednou přepíše do vlastního klíče; bez volby se nic nevymýšlí", async () => {
+    const m = await import("./novyVzhled");
+    expect(m.zajistiSamostatnouVolbuVzhledu()).toBe(false);
+    localStorage.setItem(UI, JSON.stringify({ app: { novyVzhled: false } }));
+    expect(m.zajistiSamostatnouVolbuVzhledu()).toBe(false);
+    expect(localStorage.getItem(KLIC)).toBeNull();
+    localStorage.setItem(UI, JSON.stringify({ app: { vzhled: "stary" } }));
+    expect(m.zajistiSamostatnouVolbuVzhledu()).toBe(true);
+    expect(localStorage.getItem(KLIC)).toBe("stary");
+    expect(m.zajistiSamostatnouVolbuVzhledu()).toBe(false);
+  });
+
+  it("klíč se synchronizuje mezi zařízeními a Nastavení ho zapisuje", async () => {
+    const { readFileSync } = await import("node:fs");
+    const sync = readFileSync(new URL("../lib/personalPreferencesSync.ts", import.meta.url), "utf-8");
+    expect(sync).toMatch(/SYNCED_KEYS = \[[^\]]*KLIC_VOLBY_VZHLEDU/s);
+    const nastaveni = readFileSync(new URL("../pages/Settings.tsx", import.meta.url), "utf-8");
+    expect(nastaveni).toContain("ulozVolbuVzhledu(v === \"novy\")");
+    expect(nastaveni).toContain('label: "Původní"');
+    expect(nastaveni).toContain('label: "Nový"');
   });
 });
