@@ -194,6 +194,9 @@ html[data-ui="kalibr"] .zaz-panel {
   /* Dole místo pro plovoucí tlačítka (chat, nová zakázka), aby nezakryla konec karty. */
   padding: 0 16px 96px;
 }
+/* Karta má overflow: hidden, takže by se ve sloupci smrskla na výšku panelu
+   a její konec by se uřízl místo posouvání. */
+html[data-ui="kalibr"] .zaz-panel > * { flex: none; }
 html[data-ui="kalibr"] .zaz-panel__lista {
   position: sticky;
   top: 0;

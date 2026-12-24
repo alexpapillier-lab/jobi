@@ -19,7 +19,8 @@ import { usePodepsaneFotky } from "../hooks/usePodepsaneFotky";
 import { normalizePhone } from "../lib/phone";
 import { STORAGE_KEYS } from "../constants/storageKeys";
 import { zmenyReklamace } from "./Orders/zmenyReklamace";
-import { useOrderActions } from "./Orders/hooks/useOrderActions";
+import { ensureCustomerIdForTicketSnapshot, useOrderActions } from "./Orders/hooks/useOrderActions";
+import { moznaJinyZakaznik, SLOUPCE_KARTY, telefonProKartu, upravyProJinehoZakaznika, type KartaZakaznika } from "../lib/jinyZakaznik";
 import { useStatusActionsMap, runStatusChangeAutomations, runTicketCreatedAutomations } from "./Orders/hooks/useAutomations";
 import { type WarrantyClaimRow, useWarrantyClaims } from "./Orders/hooks/useWarrantyClaims";
 import { NovaReklamacePanel } from "./Orders/NovaReklamacePanel";
@@ -1821,7 +1822,7 @@ export default function Orders({
    * paměti ji nedonesl realtime, formulář se jí netýká. Pak se uloží znovu
    * nad čerstvou verzí, bez ptaní (nejvýš dvakrát, pak už dialog).
    */
-  const ulozZakazku = useCallback(async (zakazka: TicketEx | undefined, zakladVstup: TicketEx | null): Promise<boolean> => {
+  const ulozZakazku = useCallback(async (zakazka: TicketEx | undefined, zakladVstup: TicketEx | null, upravene: Partial<TicketEx> = editedTicket): Promise<boolean> => {
     let detailedTicket = zakazka;
     let zaklad = zakladVstup;
     for (let pokus = 0; ; pokus++) {
@@ -1829,7 +1830,7 @@ export default function Orders({
       if (!detailedTicket) {
         return false;
       }
-      if (uiCfg.orders.customerPhoneRequired && !(editedTicket.customerPhone ?? detailedTicket.customerPhone ?? "").trim()) {
+      if (uiCfg.orders.customerPhoneRequired && !(upravene.customerPhone ?? detailedTicket.customerPhone ?? "").trim()) {
         showToast("Telefon zákazníka je povinný. Vyplňte ho před uložením.", "error");
         return false;
       }
@@ -1838,14 +1839,14 @@ export default function Orders({
       const znovu: { zDb: TicketEx | null } = { zDb: null };
       const ok = await saveTicketChangesAction({
         detailedTicket,
-        editedTicket,
+        editedTicket: upravene,
         soubeh: zakladPokusu && zakladPokusu.id === detailedTicket.id
           ? {
               zaklad: zakladPokusu,
               vynechat: drzeneKlice(dirtyFlagsRef.current, zapisZakazkyBezi(detailedTicket.id, evidenceZapisu())),
               naseZapisy: naseZapisyRef.current,
               onKonflikt: ({ zDb, zmeny, konflikty }) => {
-                const prepise = poleZFormulare(konflikty, editedTicket);
+                const prepise = poleZFormulare(konflikty, upravene);
                 if (prepise.length === 0 && pokus < 2) {
                   znovu.zDb = zDb;
                   return;
@@ -1901,10 +1902,49 @@ export default function Orders({
     }
   }, [editedTicket, saveTicketChangesAction, activeServiceId, uiCfg.orders.customerPhoneRequired, evidenceZapisu, kolegoveVDetailu, mojeId, cerstvaSRozepsanym, neulozeneOpravyRef]);
 
-  const saveTicketChanges = useCallback(
-    (): Promise<boolean> => ulozZakazku(detailedTicket, isEditing ? zakladUpravyRef.current : null),
-    [ulozZakazku, detailedTicket, isEditing]
-  );
+  /** Úprava přepsala jméno i telefon – čeká se, jestli jde o jiného člověka (src/lib/jinyZakaznik.ts). */
+  const [dotazJinyZakaznik, setDotazJinyZakaznik] = useState<{ ticketId: string; pred: string; po: string } | null>(null);
+
+  const saveTicketChanges = useCallback(async (): Promise<boolean> => {
+    const zaklad = isEditing ? zakladUpravyRef.current : null;
+    if (detailedTicket && zaklad?.id === detailedTicket.id && moznaJinyZakaznik(zaklad, editedTicket)) {
+      setDotazJinyZakaznik({ ticketId: detailedTicket.id, pred: zaklad.customerName, po: (editedTicket.customerName ?? "").trim() });
+      return false;
+    }
+    return ulozZakazku(detailedTicket, zaklad);
+  }, [ulozZakazku, detailedTicket, isEditing, editedTicket]);
+
+  const ulozStejnehoZakaznika = useCallback(async () => {
+    setDotazJinyZakaznik(null);
+    await ulozZakazku(detailedTicket, zakladUpravyRef.current);
+  }, [ulozZakazku, detailedTicket]);
+
+  /** Jiný člověk: najít jeho kartu podle telefonu, nebo ji založit, a uložit zakázku k ní. */
+  const ulozJinehoZakaznika = useCallback(async () => {
+    const zaklad = zakladUpravyRef.current;
+    if (!detailedTicket || !zaklad || !supabase || !activeServiceId) return;
+    const vlastni = upravyProJinehoZakaznika(zaklad, editedTicket, null);
+    const id = await ensureCustomerIdForTicketSnapshot({
+      customer_name: vlastni.customerName?.trim() || null,
+      customer_phone: telefonProKartu(vlastni.customerPhone ?? ""),
+      customer_email: vlastni.customerEmail || null,
+      customer_company: vlastni.customerCompany || null,
+      customer_ico: vlastni.customerIco || null,
+      customer_address_street: vlastni.customerAddressStreet || null,
+      customer_address_city: vlastni.customerAddressCity || null,
+      customer_address_zip: vlastni.customerAddressZip || null,
+    }, activeServiceId);
+    const { data: karta } = id
+      ? await (supabase.from("customers") as any).select(SLOUPCE_KARTY).eq("id", id).eq("service_id", activeServiceId).maybeSingle()
+      : { data: null };
+    if (!karta) throw new Error("Kartu nového zákazníka se nepodařilo najít ani založit. Zakázka se neuložila, zkuste to znovu.");
+    const upravene = upravyProJinehoZakaznika(zaklad, editedTicket, karta as KartaZakaznika);
+    // Do formuláře taky: po neúspěšném uložení se už neptat a nic neztratit.
+    setEditedTicket(upravene);
+    setDotazJinyZakaznik(null);
+    const ok = await ulozZakazku(detailedTicket, zaklad, upravene);
+    if (ok && !zapisSkoncilVeFronteRef.current) showToast(`Zakázka je teď u zákazníka ${upravene.customerName ?? ""}.`, "success");
+  }, [detailedTicket, editedTicket, activeServiceId, ulozZakazku]);
 
   const handleCloseDetail = useCallback(async () => {
     devLog("[Close] clicked - about to save?");
@@ -2065,7 +2105,7 @@ export default function Orders({
     /* Otevřený příjem leží nad detailem a Enter (i ⌘/Ctrl+Enter = Vytvořit
        zakázku) patří jemu. Dřív se spustilo obojí: vznikla zakázka a zároveň
        se uložil a zavřel detail pod ní. */
-    if (!detailId || !isEditing || isNewOpen) return;
+    if (!detailId || !isEditing || isNewOpen || dotazJinyZakaznik) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Enter") return;
       const target = e.target as Node | null;
@@ -2084,7 +2124,7 @@ export default function Orders({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [detailId, isEditing, isNewOpen, saveTicketChanges, returnToPage, onReturnToPage]);
+  }, [detailId, isEditing, isNewOpen, dotazJinyZakaznik, saveTicketChanges, returnToPage, onReturnToPage]);
 
   /** Vyplní formulář Upravit ze zakázky a zapamatuje si ji jako základ pro kontrolu souběhu. */
   const naplnFormular = useCallback((detailedTicket: TicketEx) => {
@@ -3172,6 +3212,16 @@ export default function Orders({
           onZpet={() => setKonfliktUpravy(null)}
         />
       )}
+      <ConfirmDialog
+        open={!!dotazJinyZakaznik && isEditing && dotazJinyZakaznik.ticketId === detailId}
+        title="Je to jiný zákazník?"
+        message={`Změnili jste jméno i telefon (${dotazJinyZakaznik?.pred ?? ""} → ${dotazJinyZakaznik?.po ?? ""}). Pokud je to někdo jiný, zakázka se přesune na jeho kartu a údaje původního zákazníka se z ní odstraní. Pokud jen opravujete údaje, karta zůstane.`}
+        confirmLabel="Je to jiný zákazník"
+        cancelLabel="Jen opravuji údaje"
+        onConfirm={ulozJinehoZakaznika}
+        onCancel={() => void ulozStejnehoZakaznika()}
+        onDismiss={() => setDotazJinyZakaznik(null)}
+      />
       {dotazKolegaUpravuje && dotazKolegaUpravuje.ticketId === detailId && detailedTicket && !isEditing && (
         <KolegaUpravujeDialog
           jmeno={dotazKolegaUpravuje.jmeno}
