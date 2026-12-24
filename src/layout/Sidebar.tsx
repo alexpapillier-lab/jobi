@@ -694,13 +694,13 @@ export function Sidebar({
     );
   };
 
-  /* Nový vzhled (Nastavení → Rozhraní): hledání a rychlý skok ⌘K / Ctrl+K. */
+  /* Hledání a rychlý skok ⌘K / Ctrl+K – v obou vzhledech. */
   const zkratkaPalety = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl+K";
   const prikazyPalety: Prikaz[] = [
     { klic: "akce:nova-zakazka", nazev: "Nová zakázka", druh: "Akce" },
     ...[...navGroups.flat(), SETTINGS_ITEM].map((n): Prikaz => ({ klic: `nav:${n.key}`, nazev: n.label, druh: "Stránka", zkratka: shortcuts[n.key] ?? null })),
   ];
-  const paleta = novyVzhled ? (
+  const paleta = (
     <PaletaPrikazu
       prikazy={prikazyPalety}
       onVyber={(klic, dotaz) => {
@@ -709,7 +709,7 @@ export function Sidebar({
         else if (klic.startsWith("nav:")) onNavigate(klic.slice(4) as NavKey);
       }}
     />
-  ) : null;
+  );
 
   if (horizontal) {
     const horizontalItems: NavItem[] = [...navGroups.flat(), SETTINGS_ITEM];
@@ -1338,6 +1338,34 @@ export function Sidebar({
           </div>
         </div>
 
+        {/* Původní vzhled: hledání je malé tlačítko v záhlaví lišty, ať se položky
+            navigace neposunou. Nový vzhled má pro něj vlastní řádek níž. */}
+        {expanded && !novyVzhled && (
+          <button
+            type="button"
+            data-hledat-v-liste=""
+            onClick={() => window.dispatchEvent(new CustomEvent(UDALOST_OTEVRIT_PALETU))}
+            aria-label="Hledat nebo skočit"
+            title={`Hledat nebo skočit · ${zkratkaPalety}`}
+            style={{
+              width: 32,
+              height: 32,
+              flexShrink: 0,
+              border: "1px solid var(--border)",
+              borderRadius: "var(--radius-xs)",
+              background: "var(--panel-2)",
+              color: "var(--muted)",
+              display: "grid",
+              placeItems: "center",
+              cursor: "pointer",
+              transition: "background 0.2s, color 0.2s",
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.color = "var(--accent)"; }}
+            onMouseLeave={(e) => { e.currentTarget.style.color = "var(--muted)"; }}
+          >
+            <SearchIcon size={16} />
+          </button>
+        )}
         {expanded && onTogglePin && (
           <button
             type="button"
