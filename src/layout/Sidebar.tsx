@@ -507,7 +507,7 @@ export function Sidebar({
   const showServiceDropdown = services.length > 0 || isRootOwner;
   /* Samostatný přepínač v panelu: v novém vzhledu jen tomu, kdo má z čeho
      vybírat. Název servisu je u účtu a „Nový servis“ v nabídce účtu. */
-  const ukazPrepinacServisu = maPrepinacServisu({ pocetServisu: services.length, majitelAplikace: isRootOwner, novyVzhled });
+  const ukazPrepinacServisu = maPrepinacServisu({ pocetServisu: services.length, majitelAplikace: isRootOwner });
   const displayName = (userProfile?.nickname?.trim() || userEmail?.split("@")[0] || "Admin").trim() || "Admin";
   const avatarUrl = userProfile?.avatarUrl?.trim() || null;
   const roleLabel = activeService?.role ? ROLE_LABELS[activeService.role] ?? null : null;

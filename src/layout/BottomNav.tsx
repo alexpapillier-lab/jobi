@@ -142,7 +142,7 @@ export function BottomNav({
   const isRootOwner = useIsRootOwner();
   /* V novém vzhledu se s jediným servisem nic nerozbaluje – řádek je jen
      informace. „Nový servis“ je v Nastavení → Můj účet. */
-  const canSwitchService = !!setActiveServiceId && maPrepinacServisu({ pocetServisu: services.length, majitelAplikace: isRootOwner, novyVzhled });
+  const canSwitchService = !!setActiveServiceId && maPrepinacServisu({ pocetServisu: services.length, majitelAplikace: isRootOwner });
 
   const displayName = userProfile?.nickname || userEmail || "Účet";
   const avatarUrl = userProfile?.avatarUrl;
